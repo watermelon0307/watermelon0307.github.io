@@ -1,0 +1,44 @@
+import {withBrowser,overflow} from './browser.mjs';
+import assert from 'node:assert/strict';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/agents/skills',size:'small'});
+  p.setDefaultTimeout(45000);
+  const button=t=>p.getByRole('button',{name:t,exact:true}).last();
+  const row=p.getByText('模型成本拆解',{exact:true}).last();
+  await p.getByPlaceholder('搜尋技能或用途').fill('模型成本');
+  const toggle=p.getByRole('switch',{name:'打開「模型成本拆解」'});
+  await toggle.waitFor();assert.equal(await toggle.getAttribute('aria-checked'),'false');
+  await toggle.click();
+  await row.click();
+  const body=p.getByLabel('做法',{exact:true}).last();
+  const old=await body.inputValue();
+  assert.match(old,/快取/);
+  await body.fill('只看本月用量與成功任務。');
+  await button('儲存').click();
+  await row.click();
+  await p.getByText(/過去的版本/).last().click();
+  await p.locator('.ag-texts details summary').last().click();
+  await button('載入這一版').click();
+  assert.equal(await body.inputValue(),old);
+  await button('儲存').click();
+  const info=await p.evaluate(async()=>{
+    const S=await import('/chizu/ai/skills.mjs'),r=await import('/chizu/core/registry.mjs');
+    const id='cost-engineering';
+    const ctx=personaId=>({source:'user',personaId});
+    S.saveSkill(id,{who:['teacher']});
+    const run=(name,args,actor)=>r.runTool(name,args,ctx(actor));
+    const find=async actor=>(await run('find_skills',{query:'模型成本'},actor)).data.map(x=>x.name);
+    const list=[await find('teacher'),await find('chizu')];
+    const a=await run('use_skill',{name:id},'teacher');
+    let failed=false;
+    try{await run('use_skill',{name:id},'chizu');}catch{failed=true;}
+    for(let n=0;n<16;n++)S.saveSkill(id,{body:'修改 '+n});
+    const revisions=S.revisions(id).length;
+    const parsed=S.parseSkill(S.skillToText(S.skillOf(id)));
+    S.resetSkill(id);
+    return {list,failed,found:a.data===S.skillOf(id).body,revisions,body:parsed.body,reset:S.skillOf(id).on};
+  });
+  assert.deepEqual(info,{list:[['cost-engineering'],[]],failed:true,found:true,revisions:10,body:'修改 15',reset:false});
+  assert.deepEqual(await overflow(p),[]);assert.deepEqual(p.errors,[]);
+  console.log('✓ 工坊搜尋、預設關閉、權限交集、回復文字、十版上限及 SKILL.md 往返');
+});

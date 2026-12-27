@@ -8,6 +8,7 @@ import { signal, effect } from '../core/lib.mjs';
 import { store, ready } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { db } from '../core/db.mjs';
+import {shareableOwner,mayUseFile} from '../core/file-access.mjs';
 import { blobs, blobIdsIn } from '../core/blobs.mjs';
 import { shortId } from '../core/id.mjs';
 import { localTz, toISO, nowISO, today, addDays, diffDays, startOfWeek, atISO, toDate, ymd } from '../core/time.mjs';
@@ -108,8 +109,8 @@ function onChange(e) {
     const o = after || before; if (!o) continue; const born = after && !after.deletedAt && !before, gone = before && !before.deletedAt && (!after || after.deletedAt), t = born ? 'create' : gone ? 'delete' : after && !after.deletedAt ? 'update' : null; if (!t) continue;
     if (o.kind === 'note' && t !== 'delete' && !o.secret) { if (born) wake(list, who, 'note.created', (f) => { const c = f.trigger; return (!c.folderId || folderIn(o.folderId, c.folderId)) && tagged(o, c.tags) && (!c.noteType || o.type === c.noteType); }, () => settle(o.id)); else if (before.blocks !== o.blocks || before.title !== o.title) for (const f of list) if (f.trigger.type === 'note.updated' && !(e.source === 'flow' && who.has(f.id)) && (f.trigger.noteId ? f.trigger.noteId === o.id : !f.trigger.folderId || folderIn(o.folderId, f.trigger.folderId))) { const k = f.id + '|' + o.id; clearTimeout(quietly.get(k)); quietly.set(k, setTimeout(async () => { quietly.delete(k); const d = await noteData(o.id); if (d) fire(f, d); }, Math.max(1, Number(f.trigger.quietMinutes ?? 5) * 60) * 1000)); } }
     if (o.kind === 'task') { const mine = (f) => !f.trigger.projectId || f.trigger.projectId === o.projectId; if (born) wake(list, who, 'task.created', mine, () => taskOut(o)); if (t === 'update' && o.status === 'done' && before.status !== 'done') wake(list, who, 'task.done', mine, () => taskOut(o)); }
-    if (o.kind === 'record') wake(list, who, 'record.changed', (f) => { const c = f.trigger, on = c.on || 'any'; return c.collectionId === o.collectionId && (on === 'any' || on === t) && (!c.field || (t === 'update' && valueOf(before, c.field) !== valueOf(o, c.field))); }, () => { const fields = store.peek(o.collectionId)?.fields || []; return { record: recordRow(o, fields), recordId: o.id, title: o.title || '', change: t, before: before ? recordRow(before, fields) : null }; });
-    if (t !== 'delete' && e.source !== 'flow') files(before, o, list, who);
+    if (o.kind === 'record'&&shareableOwner(t==='delete'?before:o)&&(!before||shareableOwner(before))) wake(list, who, 'record.changed', (f) => { const c = f.trigger, on = c.on || 'any'; return c.collectionId === o.collectionId && (on === 'any' || on === t) && (!c.field || (t === 'update' && valueOf(before, c.field) !== valueOf(o, c.field))); }, () => { const fields = store.peek(o.collectionId)?.fields || []; return { record: recordRow(o, fields), recordId: o.id, title: o.title || '', change: t, before: before ? recordRow(before, fields) : null }; });
+    if (t !== 'delete' && e.source !== 'flow' && shareableOwner(o)) files(before, o, list, who);
   }
 }
 const valueOf = (o, id) => JSON.stringify(id === 'title' ? o.title : o.props?.[id]);
@@ -122,7 +123,7 @@ function settle(id) { return new Promise((ok) => { let last = null, n = 0; const
 async function noteData(id) { const o = store.peek(id); if (!o || o.deletedAt || o.secret) return null; const { noteMarkdown } = await import('./nodes/shape.mjs'); return noteFor(o, await noteMarkdown(o)); }
 async function files(before, o, list, who) {
   const old = before ? blobIdsIn(before) : new Set(), fresh = [...blobIdsIn(o)].filter((id) => !old.has(id)); if (!fresh.length) return;
-  for (const id of fresh.slice(0, 50)) { const b = await blobs.get(id); if (b) wake(list, who, 'file.added', (f) => !f.trigger.types?.length || f.trigger.types.includes(kindOfFile(b.mime, b.name)), () => ({ file: fileRow(b), fileId: b.id, name: b.name || '', size: b.size })); }
+  for (const id of fresh.slice(0, 50)) { const b = await blobs.get(id); if (mayUseFile(b)) wake(list, who, 'file.added', (f) => !f.trigger.types?.length || f.trigger.types.includes(kindOfFile(b.mime, b.name)), () => ({ file: fileRow(b), fileId: b.id, name: b.name || '', size: b.size })); }
 }
 
 // ---------- 監聽類 ----------

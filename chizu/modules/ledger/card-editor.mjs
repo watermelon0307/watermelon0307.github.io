@@ -1,0 +1,164 @@
+import { html, useState, useRef, useLayoutEffect } from '../../core/lib.mjs';
+import { store } from '../../core/store.mjs';
+import { blobs } from '../../core/blobs.mjs';
+import { Btn, IconBtn, Seg, sheet, toast, pickFiles, cx } from '../../core/ui.mjs';
+import { Cover, TINTS, tintOf, artworks, illustration } from './card-face.mjs';
+import { adjust, aspect, frame, material, orient } from './card-frame.mjs';
+import { photoFile, useSaveCard } from './card-photo.mjs';
+import { shut } from './lock.mjs';
+import { missingEntries, veiled } from './data.mjs';
+import { me } from '../../core/account.mjs';
+import { screen } from './deferred.mjs';
+import { maskPhoto } from './receipt-photo.mjs';
+
+const Solid=screen(()=>import('./card-model.mjs'),'CardModel');
+function preview(a,look,art){
+  if(veiled())return;
+  const source=a.id&&a.id!=='none'?store.get(a.id):null,owner=me.peek().id;
+  if(source&&(source.deletedAt||missingEntries(source.id)))return;
+  const design={art,tint:tintOf(a),...frame(look),finish:material(look.finish),pat:look.pat,img:look.img,draft:look.draft};
+  sheet(({close})=>html`<${Solid} design=${design} source=${source} owner=${owner} close=${close}/>`,
+    {title:'立體卡面',icon:'cube',privateArea:'money',size:'m'});
+}
+
+const colors={cheese:'黃',caramel:'焦糖',matcha:'綠',sea:'藍',taro:'紫',strawberry:'粉紅',cocoa:'可可',gray:'灰'};
+const finish=[{v:'gloss',label:'亮面'},{v:'foil',label:'珠光'},{v:'matte',label:'霧面'}];
+const patterns=[{v:'',label:'素色'},{v:'stripe',label:'條紋'},{v:'dot',label:'圓點'}];
+
+function gesture(points) {
+  const [a,b=a]=points.values();
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
+}
+function reposition(look,change,points) {
+  const update=e=>{
+    if(!points.has(e.pointerId))return;
+    const old=gesture(points);
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    const next=gesture(points),r=e.currentTarget.getBoundingClientRect();
+    change({...look,...adjust(look,r.width,r.height,next.x-old.x,next.y-old.y,
+      old.d>1?next.d/old.d:1,old.x-r.left,old.y-r.top)});
+  };
+  const clear=e=>points.delete(e.pointerId);
+  return {
+    onPointerDown:e=>{
+      if(e.button!==0||points.size>=2)return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      points.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    },
+    onPointerMove:update,onLostPointerCapture:clear,onPointerUp:clear,onPointerCancel:clear,
+    onKeyDown:e=>{
+      const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+      if(!dir)return;
+      e.preventDefault();
+      change({...look,...adjust(look,aspect*100,100,dir[0]*5,dir[1]*5)});
+    }
+  };
+}
+
+export function CardEditor({a,amount,change,loading,setLoading,binding}) {
+  const look=a.look||{},photo=!!(look.draft||look.img),art=illustration(a);
+  const points=useRef(new Map()),job=useRef(0);
+  const [mode,setMode]=useState(photo?'photo':art<0?'plain':'art'),[error,setError]=useState('');
+  const reset=()=>change({...look,turn:0,mirror:false,...frame()});
+  const pick=async file=>{
+    if(!file||shut()||loading)return;
+    const seq=++job.current;
+    setLoading(true);setError('');
+    try{
+      const data=await photoFile(file);
+      if(seq===job.current&&!shut()){
+        change({...data,finish:look.finish});
+        setMode('photo');
+      }
+    }catch(e){if(seq===job.current)setError(e.message);}
+    finally{if(seq===job.current)setLoading(false);}
+  };
+  useLayoutEffect(()=>()=>{job.current++;points.current.clear();},[]);
+  // 舊封面沒有寬高資料。開啟編輯器才量尺寸，不把舊圖再編碼一次。
+  useLayoutEffect(()=>{
+    if(!/^blob_[0-9A-Z]{26}$/.test(look.img)||look.ratio)return;
+    let active=true;
+    const img=new Image();
+    blobs.url(look.img).then(async url=>{
+      if(!active||!url)return;
+      img.src=url;await img.decode();
+      if(active&&!shut())change({...look,ratio:img.naturalWidth/img.naturalHeight,...frame()});
+    }).catch(()=>{if(active)setError('找不到原照片，請重新匯入。');});
+    return ()=>{active=false;};
+  },[look.img,look.ratio]);
+  const choose=alt=>{change({...alt,finish:look.finish});setError('');};
+  const tabs=[{v:'art',label:'插畫'},{v:'photo',label:'我的照片'},{v:'plain',label:'純色'}];
+  const drag=mode==='photo'&&photo;
+  return html`<div class="le-designer" onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();pick(e.dataTransfer.files[0]);}}
+      onPaste=${e=>{if(e.clipboardData?.files.length){e.preventDefault();pick(e.clipboardData.files[0]);}}}>
+    <div class=${cx('le-card-preview',drag&&'is-moving')} ...${drag?reposition(look,change,points.current):{}}
+        tabindex=${drag?0:null} role=${drag?'group':null} aria-label=${drag?'照片取景，可拖曳、雙指縮放或使用方向鍵':null}>
+      <${Cover} a=${a} big editing=${drag} amount=${amount} binding=${!!binding}>${binding}</${Cover}>
+    </div>
+    <div class="le-design-row"><b>卡片質感</b>
+      <${Seg} size="s" label="卡片質感" options=${finish} value=${material(look.finish)} onChange=${finish=>change({...look,finish})}/>
+    </div>
+    <${Seg} label="卡面來源" block options=${tabs} value=${mode} onChange=${setMode}/>
+    ${mode==='art'&&html`<div class="le-art-options" role="group" aria-label="插畫封面">
+      ${[4,5,6,7,0,1,2,3].map(i=>html`<button type="button" key=${i} aria-pressed=${art===i} onClick=${()=>choose({art:i})}>
+        <i class=${'art-'+i}></i>${artworks[i]}</button>`)}
+    </div>`}
+    ${mode==='plain'&&html`<div class="le-colors">
+      <div role="group" aria-label="顏色">${TINTS.map(t=>html`<button type="button" key=${t}
+        aria-pressed=${art<0&&!photo&&tintOf(a)===t} aria-label=${colors[t]} class=${'t-'+t}
+        onClick=${()=>choose({tint:t,art:-1,pat:look.pat})}><i/></button>`)}</div>
+      <${Seg} block label="花樣" value=${look.pat||''} options=${patterns}
+        onChange=${pat=>choose({tint:tintOf(a),art:-1,pat:pat||null})}/>
+    </div>`}
+    ${drag&&html`<div class="le-frame">
+      <label>縮放<input type="range" aria-label="照片縮放" value=${Math.round(frame(look).zoom*100)} min="100" max="400"
+        onInput=${e=>change({...look,zoom:+e.target.value/100})}/><span>${Math.round(frame(look).zoom*100)}%</span></label>
+      <div class="le-design-row">
+        <div class="le-acts">
+          <${IconBtn} label="向左旋轉照片" n="rotate-ccw" onClick=${()=>change(orient(look,'left'))}/>
+          <${IconBtn} label="向右旋轉照片" n="rotate-cw" onClick=${()=>change(orient(look,'right'))}/>
+          <${IconBtn} label="水平翻轉照片" n="flip-horizontal-2" on=${!!look.mirror} onClick=${()=>change(orient(look,'mirror'))}/>
+          ${look.draft instanceof Blob&&html`<${IconBtn} label="遮住敏感資料" n="eye-off" disabled=${loading}
+            onClick=${()=>maskPhoto(look.draft,draft=>change({...look,draft}),'匯入的照片')}/>`}
+        </div>
+        <${Btn} size="s" kind="plain" onClick=${reset}>重設取景</${Btn}>
+      </div>
+    </div>`}
+    <div class="le-design-row">
+      <${Btn} kind="soft" icon="image" disabled=${loading} onClick=${async()=>{const [f]=await pickFiles({accept:'image/*'});pick(f);}}>
+        ${loading?'處理中…':photo?'更換照片':'匯入照片'}</${Btn}>
+      ${!binding&&!veiled()&&html`<${Btn} kind="soft" icon="cube" disabled=${loading}
+        onClick=${()=>preview(a,look,art)}>立體預覽</${Btn}>`}
+      ${photo&&html`<${Btn} size="s" kind="plain" onClick=${()=>{choose({});setMode('art');}}>移除照片</${Btn}>`}
+    </div>
+    ${error&&html`<p role="alert">${error}</p>`}
+    ${drag&&look.draft instanceof Blob&&html`<div class="le-frame-store">
+      <label><input type="checkbox" checked=${!!look.cropToFrame} disabled=${loading}
+        onChange=${e=>change({...look,cropToFrame:e.currentTarget.checked})}/>只保留取景範圍</label>
+      <p class="cz-dim">${look.cropToFrame?'儲存後無法再向外移動取景。':'會保留整張照片，方便日後重新取景。'}</p>
+    </div>`}
+    ${mode==='photo'&&html`<p class="cz-dim">可拖曳取景。請避開卡號、證件與其他私密資料。</p>`}
+  </div>`;
+}
+
+export function openCard(id) {
+  if(shut())return;
+  return sheet(({close})=>{
+    const a=store.get(id),[look,setLook]=useState(a?.look||{}),[busy,save]=useSaveCard(id),[loading,set]=useState(false);
+    if(shut()||!a||a.deletedAt)return null;
+    if(missingEntries(id))return html`<p>請先解鎖相關帳本，再修改卡面。</p>`;
+    return html`<form class="le-form le-card-form" onSubmit=${e=>{
+      e.preventDefault();
+      if(loading)return;
+      save(look,value=>{
+        if(missingEntries(id))throw Error('請先解鎖相關帳本。');
+        store.update(id,{look:value},{label:'更換卡面'});
+        close();toast('已更換卡面',{undo:true,icon:'check-circle'});
+      });
+    }}>
+      <${CardEditor} a=${{...a,look}} change=${setLook} loading=${loading} setLoading=${set}/>
+      <footer><${Btn} kind="plain" onClick=${()=>close()}>取消</${Btn}><span class="sp"/>
+        <${Btn} type="submit" kind="primary" disabled=${loading||busy}>儲存卡面</${Btn}></footer>
+    </form>`;
+  },{title:'設計卡面',icon:'image',size:'m',privateArea:'money'}).done;
+}

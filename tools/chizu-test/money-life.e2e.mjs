@@ -1,0 +1,114 @@
+// 芝芝的健康模組與 MOFUTOPIA 只有本人在本機操作才接到起司錢包。
+import assert from 'node:assert/strict';
+import {withBrowser,overflow} from './browser.mjs';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/today',size:'desktop'});
+  p.setDefaultTimeout(35000);
+  await p.waitForSelector('.cz-page');
+  const day=await p.evaluate(async()=>{
+    const [{store:S},{settings:G},T,L,D]=await Promise.all(['core/store','core/settings','core/time','modules/ledger/data','modules/pets/data']
+      .map(x=>import('/chizu/'+x+'.mjs')));
+    G.set('ledger.currency','CNY');
+    const day=T.addDays(T.today(),-1);
+    const v=S.create('health',{type:'visit',title:'私人看診資料',place:'地點甲',doctor:'醫師甲',note:'私人備註',date:day});
+    S.create('health',{type:'visit',title:'下星期',date:T.addDays(T.today(),6)});
+    window.life={S,G,T,L,D,v};
+    location.hash='#/health/visits';
+    return day;
+  });
+  const btn=(name,root=p)=>root.getByRole('button',{name,exact:true}).first();
+  const visit=name=>p.locator('.he-visit').filter({hasText:name}).first();
+  const editor=p.locator('.le-add');
+  await btn('更多',visit('下星期')).click();
+  await p.getByText('照這次再約',{exact:true}).first().waitFor();
+  assert.equal(await p.getByText('記看診費',{exact:true}).count(),0);
+  await p.keyboard.press('Escape');
+  const start=async()=>{
+    await btn('更多',visit('私人看診資料')).click();
+    await p.getByText('記看診費',{exact:true}).first().click();
+    await btn('填寫費用').click();
+    await editor.waitFor();
+    assert.doesNotMatch(await editor.innerText(),/私人|醫師甲|地點甲/);
+  };
+  await start();
+  await p.keyboard.press('Escape');
+  await editor.waitFor({state:'detached'});
+  assert.equal(await p.evaluate(()=>life.S.all('expense').length),0);
+  await start();
+  await editor.locator('.le-amt input').fill('210');
+  await editor.locator('.le-ok').click();
+  await editor.waitFor({state:'detached'});
+  const medical=await p.evaluate(()=>{
+    const {S,v}=life,e=S.all('expense')[0];
+    return {n:S.all('expense').length,title:e.title,day:e.date,category:e.category,price:e.amount,linked:JSON.stringify(e).includes(v.id),raw:JSON.stringify(e)};
+  });
+  assert.doesNotMatch(medical.raw,/私人|醫師甲|地點甲/);
+  delete medical.raw;
+  assert.deepEqual(medical,{n:1,title:'醫療費用',day,category:'health',price:210,linked:false});
+  const out=await p.evaluate(()=>{
+    const {S,T,L,D}=life;
+    const petId=S.create('pet',{title:'奶油',species:'cat',home:T.today()}).id;
+    const b=S.create('lbook',{title:'其他帳本',currency:'CNY',solo:true,me:'a',members:[{id:'a',name:'我'}]});
+    const q={type:'out',title:'寵物支出',petId,category:'pet',amount:58.5,currency:'CNY',petCat:'food',date:T.today()};
+    const first=D.saveCost(q);
+    L.refund(first,{amount:5});
+    D.saveCost({...q,type:'in',category:'gain',petCat:'claim',amount:12});
+    D.saveCost({...q,amount:15.5,currency:'USD',rate:7,title:'墊子'});
+    D.saveCost({...q,amount:39,currency:'EUR',title:'待換算'});
+    L.save({...q,bookId:b.id,title:'其他帳本的支出',amount:178.88});
+    L.save({...q,account:L.saveAcc(null,{type:'cash',title:'隱藏帳戶',hide:true}).id,title:'隱藏支出',amount:117});
+    window.life.q=q;
+    location.hash='#/pets/wallet';
+    return D.costs(petId).length;
+  });
+  assert.equal(out,5);
+  const wallet=p.locator('.mf-wa').first();
+  await wallet.waitFor();
+  assert.match(await wallet.innerText(),/¥ 162/);
+  assert.match(await wallet.innerText(),/理賠收回 ¥ 12，實際 ¥ 150/);
+  assert.match(await wallet.innerText(),/1 筆缺匯率/);
+  assert.doesNotMatch(await p.locator('.cz-page').innerText(),/隱藏支出|其他帳本的支出/);
+  await p.getByRole('button',{name:'記一筆',exact:true}).last().click();
+  await p.locator('.mf-form').last().waitFor();
+  const privacy=await p.evaluate(()=>{
+    const {D,S,G,T,q}=life;
+    const deny=()=>{try{D.saveCost(q);return false;}catch{return true;}};
+    G.set('ledger.veil',true);
+    return [D.costs().length,D.week(q.petId,T.today()).cost.length,deny()];
+  });
+  assert.deepEqual(privacy,[0,0,true]);
+  await wallet.waitFor({state:'detached'});
+  assert.equal(await p.locator('.mf-form').count(),0);
+  assert.doesNotMatch(await p.locator('.cz-page').innerText(),/墊子|理賠收回|162/);
+  await p.evaluate(()=>{life.G.set('ledger.veil',undefined);});
+  await wallet.waitFor();
+  assert.equal(await p.locator('.mf-form').count(),0,'取消隱藏後不可重現舊的寵物帳本草稿');
+  await p.keyboard.press('Escape');
+  await p.evaluate(async()=>{
+    life.lock=await import('/chizu/modules/ledger/lock.mjs');
+    await life.lock.setPin('815274');
+  });
+  await wallet.waitFor();
+  await p.getByRole('button',{name:'記一筆',exact:true}).last().click();
+  await p.locator('.mf-form').getByRole('spinbutton',{name:'金額'}).fill('61');
+  const result=await p.evaluate(()=>{
+    const {D,q,lock,L}=life;
+    lock.close();
+    const blocked=fn=>{try{fn(q);return false;}catch{return true;}};
+    return [D.costs().length,blocked(D.saveCost),blocked(L.save)];
+  });
+  assert.deepEqual(result,[0,true,true]);
+  await p.locator('.mf-form').waitFor({state:'detached'});
+  await p.locator('.cz-sheet').waitFor({state:'detached'});
+  assert.doesNotMatch(await p.locator('.cz-page').innerText(),/墊子|理賠收回|162/);
+  assert.ok(await p.evaluate(()=>life.lock.tryPin('815274')));
+  await wallet.waitFor();
+  assert.match(await wallet.innerText(),/¥ 162/);
+  await p.evaluate(()=>{location.hash='#/health/visits';});
+  await start();
+  await editor.locator('.le-amt input').fill('90');
+  await p.evaluate(()=>life.lock.close());
+  await editor.waitFor({state:'detached'});
+  assert.equal(await p.evaluate(()=>life.S.all('expense').filter(e=>e.category==='health').length),1);
+  assert.deepEqual(await overflow(p),[]);
+});

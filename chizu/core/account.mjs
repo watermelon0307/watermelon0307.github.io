@@ -14,7 +14,7 @@ export const inShell = () => !!shell();
 function stored() { try { const r = JSON.parse(localStorage.getItem(KEY) || 'null'), s = r?.currentSession || r; return s?.access_token ? s : null; } catch { return null; } }
 const view = (s) => ({ signedIn: !!s, id: s?.user?.id || '', name: s?.user?.user_metadata?.name || s?.user?.user_metadata?.full_name || s?.user?.email?.split('@')[0] || '' });
 export const me = signal(view(stored()));
-const sync = () => { const n = view(stored()); if (n.id !== me.peek().id || n.signedIn !== me.peek().signedIn) me.value = n; };
+const sync = () => { const n = view(stored()); if (n.id !== me.peek().id || n.signedIn !== me.peek().signedIn) { coins.value = null; me.value = n; } };
 if (typeof addEventListener === 'function') { addEventListener('storage', (e) => { if (e.key === KEY || !e.key) sync(); }); addEventListener('focus', sync); }
 
 export async function config() { if (!cfg) { if (!window.YOWEN_AUTH_CONFIG) await loadScript(new URL('yowen-auth-config.js', ROOT).href); const c = window.YOWEN_AUTH_CONFIG || {}; cfg = { url: String(c.supabaseUrl || '').replace(/\/+$/, ''), key: String(c.supabasePublishableKey || c.supabaseAnonKey || '') }; cfg.ai = cfg.url ? cfg.url + '/functions/v1/llm' : ''; } return cfg; }

@@ -1,27 +1,35 @@
 // 設定、垃圾桶、時光機。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', R: 'core/registry.mjs', G: 'core/settings.mjs', C: 'core/checkpoint.mjs', B: 'core/blobs.mjs', K: 'core/secrets.mjs', D: 'modules/trash/data.mjs', L: 'ai/rules.mjs', A: 'core/samples.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', seed, hash = '#/today') => {
-    const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
+    const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page');
+    // 首頁可以先顯示，但要等所有模組都登記完成，才能核對完整的設定清單。
+    await p.waitForFunction(async () => !(await import('/chizu/shell/state.mjs')).booting.value);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.hash = () => p.evaluate(() => location.hash); p.go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(500); }; if (seed) p.id = await p.S(seed); await p.go(hash); return p;
   };
   const wait = (p, ms = 400) => p.waitForTimeout(ms), btn = (p, name, o = {}) => p.getByRole('button', { name, ...o });
   await Promise.all([
     T('設定：八個分類、搜尋、每一節都打得開；手機先清單再進去；舊的網址照樣到得了', async () => {
-      const p = await start('phone', null, '#/settings'), ids = await p.S(({ R }) => [...R.modules.values()].flatMap((m) => (m.settings || []).map((s) => s.id))); assert.ok(ids.length >= 18); assert.deepEqual(await p.locator('.se-nav b').allInnerTexts(), ['芝芝的起司罐', '個人化', '介面與操作', '通知與提醒', 'AI 與語音', '隱私與安全', '資料與同步', '帳號與會員']);
+      const p = await start('phone', null, '#/settings'), ids = await p.S(({ R }) => [...R.modules.values()].flatMap((m) => (m.settings || []).map((s) => s.id))); await p.waitForSelector('.se-nav b'); assert.ok(ids.length >= 18); assert.deepEqual(await p.locator('.se-nav b').allInnerTexts(), ['芝芝的起司罐', '個人化', '介面與操作', '通知與提醒', 'AI 與語音', '隱私與安全', '資料與同步', '帳號與會員']);
       await p.getByPlaceholder('找設定').first().fill('推播'); await wait(p); assert.deepEqual(await p.locator('.se-nav b').allInnerTexts(), ['通知']); await p.locator('.se-nav a').click(); await wait(p); assert.equal(await p.hash(), '#/settings/remind'); assert.equal(await p.locator('.se-d h1').innerText(), '通知與提醒');
-      for (const id of ids) { await p.go('#/settings/' + id); await p.waitForSelector('.se-p > *'); assert.equal(await p.locator('.se-d .cz-note.t-bad').count(), 0, id); assert.deepEqual(await overflow(p), [], id + ' 太寬'); }
+      for (const id of ids) { await p.go('#/settings/' + id); await p.waitForSelector('.se-p > *').catch(e => { throw new Error('載入設定頁「' + id + '」逾時', { cause: e }); });
+        assert.equal(await p.locator('.se-d .cz-note.t-bad').count(), 0, id); assert.deepEqual(await overflow(p), [], id + ' 太寬'); }
       const at = []; for (const id of ['alerts', 'privacy', 'you', 'look', 'calendar', 'keys', 'about']) { await p.go('#/settings/' + id); at.push(await p.locator('.se-d h1').innerText()); } assert.deepEqual(at, ['通知與提醒', '隱私與安全', '芝芝的起司罐', '個人化', '日程', '快捷鍵', '帳號與會員']);
       await btn(p, '返回').first().click(); await wait(p); assert.equal(await p.hash(), '#/settings'); assert.deepEqual(p.errors, []);
     }),
     T('起司罐：稱呼、自我介紹、記得的事加改刪和單獨關掉；側邊欄藏一個、底欄換一格', async () => {
-      const p = await start('desktop', null, '#/settings/you'); await p.getByLabel('怎麼稱呼你').last().fill('小魚'); await p.getByLabel('關於你').last().fill('養了兩隻貓'); await btn(p, '新增').first().click(); await wait(p); await p.keyboard.type('對花生過敏'); await p.keyboard.press('Enter'); await wait(p, 500); assert.deepEqual(await p.S(({ G }) => [G.peek('ai.call'), G.peek('ai.about'), G.peek('ai.memory')[0].text]), ['小魚', '養了兩隻貓', '對花生過敏']);
+      const p = await start('desktop', null, '#/settings/you'); await p.getByLabel('怎麼稱呼你').last().fill('小魚'); await p.getByLabel('關於你').last().fill('養了兩隻貓'); await btn(p, '新增',{exact:true}).first().click();
+      const editor=p.getByRole('textbox',{name:'記憶內容',exact:true});
+      await editor.fill('對花生過敏');
+      await btn(p,'儲存',{exact:true}).click();
+      await editor.waitFor({state:'detached'});
+      assert.deepEqual(await p.S(({ G }) => [G.peek('ai.call'), G.peek('ai.about'), G.peek('ai.memory')[0].text]), ['小魚', '養了兩隻貓', '對花生過敏']);
       const said = () => p.S(async () => (await import('/chizu/ai/context.mjs')).systemPrompt((await import('/chizu/ai/personas.mjs')).personaOf('chizu'))); assert.match(await said(), /小魚[\s\S]*對花生過敏/); await p.getByRole('switch', { name: /使用「對花生過敏/ }).click(); await wait(p); assert.doesNotMatch(await said(), /花生/); await p.getByRole('switch', { name: /使用「對花生過敏/ }).click(); await wait(p);
       await btn(p, /^忘掉/).click(); await wait(p); assert.equal(await p.S(({ G }) => (G.peek('ai.memory') || []).length), 0); await btn(p, '復原').click(); await wait(p); assert.equal(await p.S(({ G }) => G.peek('ai.memory').length), 1);
       await p.go('#/settings/nav'); const main = p.locator('.se-d'), nav = () => p.locator('.sh-nav').first().innerText(); assert.match(await nav(), /手帳/); await main.getByRole('button', { name: /隱藏.*手帳|手帳.*隱藏/ }).first().click(); await wait(p, 500); assert.doesNotMatch(await nav(), /手帳/); assert.ok(!(await p.S(({ G }) => JSON.stringify(G.peek('nav.tree')))).includes('journal')); await btn(p, /底欄第 2 格/).click(); await wait(p); await p.getByRole('menuitemcheckbox', { name: '待辦', exact: true }).or(p.getByRole('menuitem', { name: '待辦', exact: true })).or(p.getByRole('menuitemradio', { name: '待辦', exact: true })).first().click(); await wait(p); assert.equal((await p.S(({ G }) => G.peek('nav.bar')))[1], 'tasks');

@@ -10,9 +10,9 @@ import { device, dropDevice, target, here } from '../sync/run.mjs';
 import { Section, List, Row, Btn, IconBtn, Icon, Note, Progress, cx, menu, sheet, toast, confirm, prompt, useAsync, isPhone } from '../../core/ui.mjs';
 
 const num = (n) => Math.round(n || 0).toLocaleString('en-US');
-async function wallet() { const r = await api('/wallet'); if (!r.ok) throw new Error('目前讀不到虹幣'); const w = await r.json(); coins.value = w.coins; return w; }
+async function wallet() { const owner=me.peek().id; const r = await api('/wallet'); if (!r.ok) throw new Error('目前讀不到虹幣'); const w = await r.json(); if(!owner||owner!==me.peek().id)throw Error('帳號已切換'); coins.value = w.coins; return w; }
 export function Account() {
-  const u = me.value, on = online.value, [q, bad, again] = useAsync(() => (u.signedIn && on ? quota() : null), [u.signedIn, on]), [w, wbad, againW] = useAsync(() => (u.signedIn && on ? wallet() : null), [u.signedIn, on]);
+  const u = me.value, on = online.value, [q, bad, again] = useAsync(() => (u.signedIn && on ? quota() : null), [u.id,u.signedIn, on]), [w, wbad, againW] = useAsync(() => (u.signedIn && on ? wallet() : null), [u.id,u.signedIn, on]);
   if (!u.signedIn) return html`<${Section} title="帳號"><${List}><${Row} icon="user" title="尚未登入" sub="登入後可使用官方 AI 與虹幣，本機功能不受影響" end=${html`<${Btn} size="s" kind="primary" onClick=${() => openWarmth()}>登入</${Btn}>`} /></${List}></${Section}>`;
   const till = q && (q.via === 'pass' ? q.passUntil : q.tierUntil), used = q?.used?.chat || 0, lim = q?.limits?.chat || 0;
   return html`<${Section} title="帳號"><${List}><${Row} icon="user" title=${u.name || '餘溫帳號'} sub="與餘溫共用帳號" end=${html`<${Btn} size="s" onClick=${() => openWarmth('Settings.dc.html')}>管理</${Btn}>`} /></${List}></${Section}>

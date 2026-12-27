@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {withBrowser,overflow} from './browser.mjs';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/ledger/accounts',size:'phone'});
+  p.setDefaultTimeout(40000);
+  const btn=name=>p.getByRole('button',{name,exact:true}).first();
+  const go=page=>p.evaluate(path=>location.hash='#/ledger/'+path,page);
+  await btn('加帳戶').waitFor();
+  const data=await p.evaluate(async()=>{
+    const [L,P,A,R,O,T,S]=await Promise.all(['modules/ledger/data','modules/ledger/possessions','modules/ledger/assets','modules/ledger/position','modules/ledger/order-data','core/time','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
+    L.saveAcc(null,{title:'禮品卡',type:'giftcard',now:2000,expires:T.addDays(T.today(),7)});
+    const x=P.putItem({title:'耳機',price:1200,assessed:'600',qty:1,unit:'組',state:'owned',date:T.today(),warranty:T.addDays(T.today(),180)});
+    const y=O.saveOrder({title:'文具',gross:360,payable:true,qty:2});
+    L.save({title:'硬碟',amount:900,invoice:'AB-11223344'});
+    const pos=R.netPosition();
+    A.assetSnapshot(pos.worth);
+    const snap=S.store.all('assetshot')[0];
+    return [pos.worth.n,pos.worth.plus,pos.worth.minus,snap.net,snap.rows.length,x.id,y.id];
+  });
+  assert.deepEqual(data.slice(0,5),[2240,2600,360,2240,3]);
+  await btn('禮品卡').click();await p.waitForSelector('.le-gift-face');
+  assert.deepEqual(await overflow(p),[]);
+  await go('items?t=assets');await p.waitForSelector('.le-shelf');
+  assert.match(await p.locator('.le-shelf').innerText(),/600/);
+  await p.locator('.le-shelf button').first().click();
+  await btn('修改物品').click();
+  const inp=p.getByRole('textbox',{name:'目前估值'});
+  await inp.fill('560');await inp.press('Enter');
+  await p.getByText(/已計入實物資產.*560/).first().waitFor();
+  await go('items?t=warranty');await p.locator('.le-shelf').getByText(/保固到/).waitFor();
+  assert.match(await p.locator('.le-shelf').innerText(),/保固到/);
+  await go('invoices');await p.waitForSelector('.le-invoices');
+  assert.match(await p.locator('.le-invoices').innerText(),/AB-11223344/);
+  const next=await p.evaluate(async id=>{
+    const [P,R,T]=await Promise.all(['modules/ledger/possessions','modules/ledger/position','core/time'].map(n=>import('/chizu/'+n+'.mjs')));
+    const x=P.items().find(r=>r.id===id);
+    const before=R.netPosition().worth.n;
+    const y=P.putItem({...x,state:'sold',sale:640,soldAt:T.today()},x);
+    return [before,R.netPosition().worth.n,y.assessments.length];
+  },data[5]);
+  assert.deepEqual(next,[2200,1640,3]);
+  assert.deepEqual(await overflow(p),[]);
+  assert.deepEqual(p.errors,[]);
+});

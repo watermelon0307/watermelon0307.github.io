@@ -409,7 +409,13 @@ test('瀏覽器：畫面、操作、報讀、主題、匯出', { timeout: 60000 
     const mini = { viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true }, tip = (page, id) => page.locator(`#${id} .cht-tip`), box = (page, sel) => page.locator(sel).first().boundingBox();
     const check = (name, fn) => t.test(name, fn);
 
-    await Promise.all([
+    // 整組逾時時，尚在排隊的子測試可能不會結束。讓外層能進入 finally 關閉瀏覽器與測試站。
+    const interrupted = new Promise((_, reject) => {
+      const stop = () => reject(t.signal.reason);
+      if (t.signal.aborted) stop();
+      else t.signal.addEventListener('abort', stop, { once: true });
+    });
+    const checks = Promise.all([
       ...[['320', mini], ['手機', 'phone'], ['桌面', 'desktop']].flatMap(([name, size]) => [false, true].map((dark) => check(`每種圖：${name}${dark ? '深色' : '淺色'}，沒有錯誤、不捲動、字不疊`, async () => {
         const page = await show(undefined, { size, dark });
         assert.deepEqual(page.errors, []); assert.deepEqual(await overflow(page), []); assert.deepEqual(await page.evaluate(crowded), []);
@@ -575,5 +581,6 @@ test('瀏覽器：畫面、操作、報讀、主題、匯出', { timeout: 60000 
         await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(100); assert.deepEqual(page.errors, []); await page.context().close();
       })
     ]);
+    await Promise.race([checks, interrupted]);
   });
 });

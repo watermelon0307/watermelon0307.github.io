@@ -1,0 +1,33 @@
+{
+  "id": "./money.html",
+  "name": "芝芝起司錢包 CHEESE MONEY",
+  "short_name": "起司錢包",
+  "description": "把生活裡的每一筆小事，收進自己的小金庫。",
+  "lang": "zh-Hant-TW",
+  "start_url": "./money.html#/ledger",
+  "scope": "./money.html",
+  "display": "standalone",
+  "background_color": "#fffaf0",
+  "theme_color": "#fffaf0",
+  "categories": ["finance", "lifestyle", "productivity"],
+  "icons": [
+    {"src":"icons/money-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"icons/money-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"icons/money.svg","sizes":"any","type":"image/svg+xml"}
+  ],
+  "shortcuts": [
+    {"name":"記一筆","url":"./money.html#/ledger?new=out"},
+    {"name":"待確認帳單","url":"./money.html#/ledger/review"},
+    {"name":"匯入帳單","url":"./money.html#/ledger/import"},
+    {"name":"我的銀行卡","url":"./money.html#/ledger/bank"}
+  ],
+  "share_target": {
+    "action":"./money.html?receive=1","method":"POST","enctype":"multipart/form-data",
+    "params":{"title":"title","text":"text","files":[
+      {"name":"files","accept":["image/jpeg","image/png","image/webp","image/heic","image/heif","application/pdf","text/csv","text/plain","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".csv",".xlsx",".ofx",".qfx",".qif",".json",".eml",".cbook",".cproof"]}
+    ]}
+  },
+  "file_handlers":[
+    {"action":"./money.html","accept":{"text/csv":[".csv"],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":[".xlsx"],"application/pdf":[".pdf"],"application/json":[".json"],"application/x-ofx":[".ofx",".qfx"],"application/octet-stream":[".cbook",".cproof"]}}
+  ]
+}

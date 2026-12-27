@@ -1,8 +1,9 @@
+import { library } from './library.mjs';
 // 現成的點子：一句話對得上就用這裡的設計打底，再加上使用者自己說的欄位。沒有模型也做得出來。
 //   tables 是資料庫的設計（格式見 database/design.mjs，第一份是主要的）；home 是首頁的卡片 [種類, 哪一份, 設定]，設定裡的欄位用名稱寫
 //   種類：add 快速記一筆、stat 數字、chart 圖表、list 幾筆（due：照日期從最早的排，過期的在最前面）；open：只看還沒完成的
 const T = (id, title, icon, main, fields, views) => ({ id, title, icon, main, fields, ...(views && { views }) });
-export const IDEAS = [
+const basic = [
   { id: 'plants', words: /植物|盆栽|多肉|澆水|園藝|花草/, title: '植物日記', icon: 'sprout', tint: 'matcha', desc: '哪盆該澆水、長得怎麼樣', tables: [
     T('plant', '植物', 'sprout', '名字', [['品種', 'text'], ['位置', 'select', ['陽台', '窗邊', '書桌', '浴室']], ['幾天澆一次', 'number', { default: 7 }], ['上次澆水', 'date'], ['下次澆水', 'formula', { formula: 'IF(EMPTY({上次澆水}), TODAY(), DATEADD({上次澆水}, {幾天澆一次}, "day"))', result: 'date' }], ['照片', 'image'], ['備註', 'longtext']], [['gallery', '我的植物', { cover: '照片', show: ['位置', '下次澆水'] }], ['table', '澆水表', { sort: [['下次澆水']], show: ['位置', '幾天澆一次', '上次澆水', '下次澆水'] }]]),
     T('care', '照顧紀錄', 'droplets', '做了什麼', [['植物', 'relation', { to: 'plant' }], ['種類', 'select', ['澆水', '施肥', '換盆', '修剪', '除蟲']], ['日期', 'date', { default: 'now' }], ['照片', 'image']], [['table', '全部', { sort: [['日期', 'desc']] }], ['calendar', '日曆', { date: '日期' }]])],
@@ -69,8 +70,9 @@ export const IDEAS = [
   { id: 'car', words: /機車|汽車|車子|保養|加油|里程/, title: '愛車手冊', icon: 'car', tint: 'cocoa', desc: '保養、加油、里程', tables: [
     T('log', '紀錄', 'wrench', '項目', [['種類', 'select', ['加油', '保養', '維修', '保險', '停車']], ['日期', 'date', { default: 'now' }], ['里程', 'number', { format: { unit: '公里' } }], ['花費', 'currency'], ['下次', 'date'], ['單據', 'image']], [['table', '全部', { sort: [['日期', 'desc']] }], ['board', '種類', { group: '種類', show: ['日期', '花費'] }], ['calendar', '下次', { date: '下次' }]])],
     home: [['add', 'log', { title: '記一筆', fields: ['種類', '里程', '花費'] }], ['list', 'log', { title: '接下來', field: '下次', n: 4 }], ['chart', 'log', { title: '每月花費', group: '日期', unit: 'month', chart: 'bar', fn: 'sum', field: '花費' }], ['stat', 'log', { title: '現在里程', fn: 'max', field: '里程' }]] },
-  { id: 'taste', words: /咖啡|茶|香水|酒|保養品|化妝|品飲|試喝/, title: '品味筆記', icon: 'coffee', tint: 'caramel', desc: '喝過、用過的，喜不喜歡', tables: [
+  { id: 'taste', words: /咖啡|茶|香水|保養品|化妝|品飲|試喝/, title: '品味筆記', icon: 'coffee', tint: 'caramel', desc: '喝過、用過的，喜不喜歡', tables: [
     T('one', '品項', 'coffee', '名稱', [['品牌', 'text'], ['種類', 'select', []], ['評分', 'rating'], ['日期', 'date', { default: 'now' }], ['價格', 'currency'], ['味道', 'tags'], ['照片', 'image'], ['心得', 'longtext']], [['gallery', '照片', { cover: '照片', show: ['評分', '品牌'] }], ['table', '排行', { sort: [['評分', 'desc']] }]])],
     home: [['add', 'one', { title: '記一個', fields: ['品牌', '評分', '味道'] }], ['list', 'one', { title: '最喜歡的', field: '評分', n: 5 }], ['chart', 'one', { title: '各種類', group: '種類', chart: 'donut' }]] }
 ];
-export const byWords = (t) => { let best = null, n = 0; for (const x of IDEAS) { const k = (t.match(new RegExp(x.words.source, 'g')) || []).length; if (k > n) { best = x; n = k; } } return best; };
+export const IDEAS=[...basic,...library];
+export const byWords = (t) => { const match=library.find(i=>t.includes(i.title));if(match)return match; let best = null, n = 0; for (const x of basic) { const k = (t.match(new RegExp(x.words.source, 'g')) || []).length; if (k > n) { best = x; n = k; } } return best; };

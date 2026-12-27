@@ -947,7 +947,7 @@
 
   // ---------- 元件樣式（介面工作室 › 元件；localStorage warmth.ui.parts）：選過才載 os/ui-parts.js（它再載 ui-parts.css），沒選過什麼都不做 ----------
   // 遊戲、3D 場景和有自己整套美術的頁面不套
-  var PARTS_OFF = /^(|Home|Abyss|Amethyst|Arrival|Atlas|Avatar|BoardClub|BoardWorkshop|CardClub|CatPanic|ChessClub|Closet|Debate|DrawParty|Dream|EternalNight|Farm|Festival|Gallery|GameCreator|HeartPanic|Hop|Letters|LiarManor|Library|Manor|Mood|Mystery|NeonCity|Nocturne|OST|Pet|PetMaker|Play|RoundTable|Shadow|Space|Stage|Table|TrpgClub|Tycoon|Undercover|Universe|Voyage|Wander|Weather|Werewolf|XiangqiClub|Studio|StudioPro|IconStudio|Keyboard|Components|.*[Dd]emo|bg-.*|Bg.*|BG.*)$/;
+  var PARTS_OFF = /^(|Home|Abyss|Amethyst|Arrival|Atlas|Avatar|BoardClub|BoardWorkshop|CardClub|CatPanic|ChessClub|Closet|Debate|DrawParty|Dream|EternalNight|Farm|Gallery|GameCreator|HeartPanic|Hop|Letters|LiarManor|Library|Manor|Mood|Mystery|NeonCity|Nocturne|OST|Pet|PetMaker|Play|RoundTable|Shadow|Space|Stage|Table|TrpgClub|Tycoon|Undercover|Universe|Voyage|Wander|Weather|Werewolf|XiangqiClub|Studio|StudioPro|IconStudio|Keyboard|Components|.*[Dd]emo|bg-.*|Bg.*|BG.*)$/;
   (function () {
     if (PARTS_OFF.test(PAGE || '')) return;
     var asked = false;
@@ -1007,11 +1007,23 @@
     var rr = r.getBoundingClientRect(), b = a.getBoundingClientRect();
     return b.bottom > rr.bottom - (rr.height * 0.16);
   }
+  // 桌面以外的舊入口（通知連結、搜尋結果）也要先到應用中心。只檢查點開的畫面，不攔截接收中的訊息與通話。
+  function launchURL(url) {
+    if (!url) return url;
+    var u = new URL(url);
+    if (!/\/(?:Angel|Couple|Letters|Messages)(?:\.dc)?\.html$/.test(u.pathname) &&
+        !(/\/Home(?:\.dc)?\.html$/.test(u.pathname) && /^#phone(?:\/|$)/.test(u.hash))) return url;
+    try {
+      var owned = JSON.parse(localStorage.getItem('warmth.market.builtin') || '[]');
+      if (Array.isArray(owned) && owned.indexOf('talkpack') >= 0) return url;
+    } catch (e) { /* 讀不到解鎖紀錄時讓使用者查看應用中心 */ }
+    return pageURL('Market.html#talkpack');
+  }
   function go(target, from) {
     var href = pageFile(target);
     var url = pageURL(href);
     if (host && host.nav && url) {
-      host.nav(url, { from: from ? topRect(from) : null });
+      host.nav(launchURL(url), { from: from ? topRect(from) : null });
       return;
     }
     location.href = href;
@@ -1028,14 +1040,14 @@
     var np = (href.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
     if (canNest(np)) { openNested(np); return; }
     var tile = a.querySelector('.tile') || a;
-    host.nav(url, { from: topRect(tile), mode: isTabbar(a) ? 'tab' : '' });
+    host.nav(launchURL(url), { from: topRect(tile), mode: isTabbar(a) ? 'tab' : '' });
   }, false);
 
   // ---------- 疊一層：在這個畫面裡面打開另一個畫面（聊天裡的朋友圈、錢包），不用跳出 App；返回就收起來 ----------
   // （錢包 2026-12 起不在主畫面，住在聊天的「我」分頁裡；預熱只載第一個，也就是朋友圈）
   var NESTABLE = { Main: ['Moments', 'Wallet', 'Pay', 'Link'], Studio: ['IconStudio', 'Keyboard'] }, PREWARM = { Main: 1 }, nest = null;
   // 獨立開頁或舊版外殼沒有 pageFile 時，使用同一批檔名產生的相容清單。
-  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  var PLAIN_PG = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   function pageFile(target) {
     if (host && typeof host.pageFile === 'function') return host.pageFile(target);
     var text = String(target || ''), match = /^([a-zA-Z0-9_-]+)([?#].*)?$/.exec(text);
@@ -1221,6 +1233,8 @@
     if (NEST && PAGE === 'Moments' && window.YWMomSo && window.YWMomSo.on()) return true;
     var r = findRoot();
     if (!r) return true;
+    // 芝芝內層有自己的導覽和「回餘溫」。外層看不到 iframe 裡的按鈕，不要再補浮動的主畫面鍵。
+    if (PAGE === 'Chizu' && document.querySelector('#ch-app:not([hidden]) iframe')) return true;
     // 錢包有固定返回鍵。明細暫時擋住它時，外殼不應再疊一顆「回到聊天」。
     if (PAGE === 'Link') return true; // The RPC can finish after the shell checks for a back button.
     if (PAGE === 'Store' && r.querySelector('.st-top [data-s="back"]')) return true;

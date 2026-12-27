@@ -428,4 +428,89 @@ AI 資料權限|AI data permissions|AI のデータ許可|AI 데이터 권한
 習慣 {0} / {1}|Habits {0} / {1}|習慣 {0} / {1}|습관 {0} / {1}
 健康、習慣與心情|Health, habits, and mood|健康、習慣、気分|건강, 습관, 기분
 {0}：{1} 件|{0}: {1}|{0}：{1} 件|{0}: {1}건
+使用範圍|Where to use this|利用範囲|사용 범위
+回答時引用|Use in replies|回答に使用|답변에 활용
+記憶工具與語意搜尋|Memory tools and semantic search|記憶ツールと意味検索|기억 도구 및 의미 검색
+手動分享與匯出|Manual sharing and export|手動共有と書き出し|수동 공유 및 내보내기
+停用或到期後，回答和記憶工具都無法讀取這條記憶。|Replies and tools cannot use disabled or expired memories.|オフまたは期限切れの記憶は、回答とツールから利用できません。|꺼졌거나 만료된 기억은 답변과 도구에서 사용할 수 없어요.
+記憶已變更，請重新開啟。|Memory changed. Open it again.|記憶が更新されました。開き直してください。|기억이 변경되었습니다. 다시 열어 주세요.
+來源已移除或不可讀取|Source unavailable|出典を開けません|출처를 열 수 없음
+記憶狀態|Memory status|記憶の状態|기억 상태
+全部狀態|Any status|すべての状態|모든 상태
+私密記憶|Private memory|非公開の記憶|비공개 기억
+限制使用|Limited access|利用制限あり|제한된 접근
+記憶管理|Manage memories|記憶の管理|기억 관리
+新增記憶|New memory|記憶を追加|기억 추가
+記憶內容|Memory text|記憶の内容|기억 내용
+記憶分類|Memory type|記憶の種類|기억 유형
+搜尋記憶、資料夾或標籤|Find memories, folders or tags|記憶、フォルダ、タグを検索|기억, 폴더, 태그 검색
+記憶海圖|Memory map|記憶マップ|기억 지도
+語意搜尋|Semantic search|意味検索|의미 검색
+顯示私密記憶|Show private memories|非公開の記憶を表示|비공개 기억 표시
+隱藏私密記憶|Hide private memories|非公開の記憶を隠す|비공개 기억 숨기기
+記憶來源|Source|出典|출처
+不交給模型、工具或起司罐匯出。|Excluded from models, tools and exports.|モデル、ツール、書き出しから除外します。|모델과 도구, 내보내기에서 제외해요.
+傳送並搜尋|Send and search|送信して検索|전송 및 검색
+搜尋要選取的記憶|Search memories|選択する記憶を検索|선택할 기억 검색
+核對所選|Review selection|選んだ内容を確認|선택 항목 확인
+全選結果|Select matches|検索結果をすべて選択|검색 결과 전체 선택
+下載 Markdown|Download Markdown|Markdown を保存|Markdown 다운로드
+下載 JSON|Download JSON|JSON を保存|JSON 다운로드
+匯入所選|Import selected|選択した項目を読み込む|선택 항목 가져오기
+沒有符合的記憶|No matching memories|該当する記憶はありません|일치하는 기억 없음
+沒有新的記憶|No new memories|新しい記憶はありません|새 기억 없음
+匯入記憶|Import memories|記憶を読み込む|기억 가져오기
+不引用|Exclude from replies|回答に使わない|답변에 사용 안 함
+不供搜尋|Exclude from search|検索から除外|검색 제외
+禁止分享|Sharing off|共有しない|공유 안 함
+從餘溫備忘錄加入|From Warmth memos|Warmth メモから追加|Warmth 메모에서 추가
+複製到餘溫備忘錄|Copy to Warmth memos|Warmth メモにコピー|Warmth 메모로 복사
+請選擇個人的純文字備忘錄。|Choose a personal plain text memo.|個人のプレーンテキストメモを選んでください。|개인 일반 텍스트 메모를 선택하세요.
+已複製到餘溫備忘錄|Copied to Warmth memos|Warmth メモにコピーしました|Warmth 메모로 복사됨
+只複製所選文字到一則新備忘錄。餘溫可依備忘錄權限使用，日後修改或刪除記憶不會更新副本。|Only the selected text goes into a new memo. Warmth can use it under memo permissions. Later edits and deletions do not change this copy.|選んだ文章だけを新しいメモにコピーします。Warmth のメモ権限が適用されます。元の記憶を編集、削除してもコピーは変わりません。|선택한 텍스트만 새 메모로 복사합니다. Warmth 메모 권한이 적용되며 원본을 편집하거나 삭제해도 사본은 유지됩니다.
+重複的內容會略過。匯入後預設停用，請逐條確認。|Duplicates are skipped. Imported memories stay off until you enable them individually.|重複は除外します。読み込んだ記憶はオフのため、1 件ずつ確認してください。|중복을 건너뜁니다. 가져온 기억은 하나씩 확인할 때까지 꺼진 상태로 유지됩니다.
+檔案含原文、主題、分類、標籤、資料夾、到期日與使用設定。檔案沒有加密，請妥善保存。|Includes text, topic, type, tags, folder, expiry and access settings. Store this unencrypted file securely.|本文、主題、分類、タグ、フォルダ、期限、利用設定を含みます。暗号化されていないため安全に保管してください。|원문, 주제, 유형, 태그, 폴더, 만료일 및 권한이 포함됩니다. 암호화되지 않은 파일이므로 안전하게 보관하세요.
+只傳送問題和勾選的文字，最多 80 條。|Only the question and up to 80 selected texts will be sent.|質問と選択したテキスト 80 件までを送信します。|질문과 선택한 텍스트 최대 80개만 보냅니다.
+從自己的純文字備忘錄挑選段落，原本的備忘錄會保留。|Choose text from personal memos. Originals stay intact.|自分のテキストメモから段落を選びます。元のメモは残ります。|개인 텍스트 메모에서 단락을 선택합니다. 원본은 유지됩니다.
+請檢查日期|Check dates|日付を確認|날짜 확인
+已重複|Duplicate|登録済み|중복
+不匯入|Skip|スキップ|제외
+時段重疊|Overlap|時間が重複|시간 겹침
+替換目前的課表草稿？|Replace this timetable draft?|編集中の時間割を置き換えますか？|현재 시간표 초안을 바꿀까요?
+只更換輸入框，已儲存的日程會保留。|Only the draft changes. Saved events stay in your calendar.|入力中の内容のみ置き換えます。保存した予定は残ります。|입력 중인 내용만 바뀝니다. 저장된 일정은 그대로 남습니다.
+替換草稿|Replace draft|下書きを置き換え|초안 바꾸기
+課名|Subject|科目名|과목명
+未讀到課程，請手動輸入。|No classes found. Enter your classes by hand.|授業を認識できませんでした。手入力してください。|수업을 찾지 못했습니다. 직접 입력하세요.
+行程已變更，請重新核對。|Your schedule changed. Review it again.|予定が変わりました。もう一度確認してください。|일정이 바뀌었습니다. 다시 확인하세요.
+匯入課表|Import timetable|時間割を読み込む|시간표 가져오기
+已匯入課表|Timetable imported|時間割を読み込みました|시간표를 가져왔습니다
+第一天|First day|初日|첫날
+上課週期|Class frequency|授業の繰り返し|수업 주기
+每兩週|Every other week|隔週|격주
+每門課從範圍內的第一次上課起算。|Each subject starts with its first class in this date range.|科目ごとに期間内の最初の授業から始まります。|과목별로 기간 내 첫 수업부터 시작합니다.
+匯入試算表|Import sheet|表を読み込む|표 가져오기
+裝置辨識|Read on device|端末で読み取る|기기에서 인식
+辨識課表圖片|Scan timetable|時間割の画像を読み取る|시간표 사진 읽기
+工作表|Worksheet|シート|워크시트
+每週課表|Weekly timetable|週間時間割|주간 시간표
+整理成逐行課表|List one class per line|1行1授業に変換|한 줄에 한 수업씩 정리
+仍要匯入重疊的課程|Include overlapping classes|重なる授業も読み込む|겹치는 수업도 가져오기
+課表太大，請分批匯入。|Timetable too large. Split it into smaller files.|時間割を分けて読み込んでください。|시간표가 너무 큽니다. 나눠서 가져오세요.
+找不到可讀的工作表。|No readable sheets found.|読み取れるシートがありません。|읽을 수 있는 시트가 없습니다.
+請選擇一年以內的日期範圍。|Choose a date range of up to a year.|1年以内の期間を選んでください。|기간을 1년 이내로 선택하세요.
+請檢查課表週期。|Check the class frequency.|授業の周期を確認してください。|수업 주기를 확인하세요.
+已有安排|Busy|予定あり|일정 있음
+已略過 {p} 次重複課程|Skipped {p} duplicate session[s]|重複する授業を {p} 回除外|중복 수업 {p}회 제외
+{0} 堂課 · {1} 次|{0} classes · {1} sessions|{0} 科目 · {1} 回|{0}개 과목 · {1}회
+時段重疊 · {0}|Overlaps · {0}|時間の重複 · {0}|시간 겹침 · {0}
+匯入 {p} 堂課|Import {p} class[es]|{p} 科目を読み込む|수업 {p}개 가져오기
+可貼上試算表，第一列放星期，第一欄填起訖時間。也可以每行填星期、開始、結束、課名、教室。|Paste a table with weekdays across the top and times in the first column. Or enter weekday, start, end, subject and room on each line.|1行目に曜日、1列目に時間を入れた表を貼り付けます。曜日、開始、終了、科目名、教室の順に1行ずつ入力することもできます。|첫 행에 요일, 첫 열에 시간을 적은 표를 붙여 넣으세요. 각 줄에 요일, 시작, 종료, 과목, 교실을 입력해도 됩니다.
+請選擇 CSV、TSV、TXT 或 XLSX 課表。|Choose a CSV, TSV, TXT or XLSX timetable.|CSV、TSV、TXT、XLSX の時間割を選択してください。|CSV, TSV, TXT, XLSX 시간표를 선택하세요.
+每次最多匯入 100 堂課。|Import up to 100 classes at a time.|一度に100科目まで読み込めます。|한 번에 수업을 100개까지 가져올 수 있습니다.
+請檢查課表的引號及分隔符號。|Check quotation marks and separators.|引用符と区切り文字を確認してください。|따옴표와 구분자를 확인하세요.
+同一天出現多次，請檢查星期欄。|A weekday appears more than once. Check the headings.|同じ曜日が複数あります。見出しを確認してください。|요일이 중복됩니다. 첫 행을 확인하세요.
+重疊的時段太多，請縮小日期範圍或分批匯入。|Too many overlaps. Shorten the date range or import in batches.|重なる予定が多すぎます。期間を短くするか分けて読み込んでください。|겹치는 일정이 너무 많습니다. 기간을 줄이거나 나눠서 가져오세요.
+請選擇 16 MB 以內的課表圖片。|Choose a timetable image up to 16 MB.|16 MB 以下の時間割の画像を選択してください。|16 MB 이하의 시간표 이미지를 선택하세요.
+讀不到完整的課表，請改用表格或文字。|Unable to read the full timetable. Try a sheet or text.|時間割を読み取れません。表かテキストを使ってください。|시간표를 읽을 수 없습니다. 표나 텍스트를 사용하세요.
+請檢查第 {0} 行的星期、完整起訖時間、課名和日期範圍。|Check the weekday, start and end times, subject and date range on lines {0}.|{0} 行目の曜日、開始と終了時刻、科目名、期間を確認してください。|{0}행의 요일, 시작 및 종료 시각, 과목, 날짜 범위를 확인하세요.
 `;

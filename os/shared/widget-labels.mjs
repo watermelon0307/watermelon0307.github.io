@@ -1,5 +1,12 @@
 // Public labels only. Reading this module does not load any preview or application code.
 const names={
+  money:["起司錢包","起司钱包","チーズ財布","치즈 지갑","Cheese Wallet"],
+  addMoney:["記一筆","记一笔","記録","기록","Add entry"],
+  moneyBills:["帳單","账单","明細","내역","Entries"],
+  moneySubs:["訂閱","订阅","定期支払い","구독","Subscriptions"],
+  moneyFund:["存錢罐","存钱罐","貯金箱","저금통","Savings"],
+  moneyBudget:["預算","预算","予算","예산","Budget"],
+  moneyTools:["芝芝小組件","芝芝小组件","ウィジェット","위젯","Widgets"],
   clock:["時鐘","时钟","時計","시계","Clock"],
   month:["月曆","月历","月間カレンダー","월간 달력","Month"],
   tasks:["待辦","待办","タスク","할 일","Tasks"],

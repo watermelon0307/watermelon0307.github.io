@@ -91,7 +91,6 @@ AI 中心|AI Center|AI センター|AI 센터
 紀念冊|Keepsakes|記念帳|기념첩
 重要的日子與它的樣子|Important days, remembered|大切な日とその姿|소중한 날의 기록
 廚房|Kitchen|キッチン|주방
-冰箱、食譜、購物清單|Fridge, recipes, shopping list|冷蔵庫・レシピ・買い物リスト|냉장고, 레시피, 장보기
 閱讀燈|Reading lamp|読書灯|독서등
 只剩文字的閱讀畫面|A text-only reading view|文字だけの読書画面|글자만 남긴 읽기 화면
 記帳|Ledger|家計簿|가계부

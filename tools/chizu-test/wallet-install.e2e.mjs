@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {withBrowser,SIZES,overflow} from './browser.mjs';
+
+await withBrowser(async({browser,url})=>{
+  const ctx=await browser.newContext({...SIZES.phone,timezoneId:'Asia/Taipei',locale:'zh-TW'});
+  const p=await ctx.newPage(),errors=[];
+  p.on('pageerror',e=>errors.push(e.message));
+  p.setDefaultTimeout(155000);
+  const home=url+'/chizu/money.html';
+  await p.goto(home+'?sw');
+  await p.waitForSelector('.le-cheese .le-wallet');
+  assert.equal(await p.locator('html').getAttribute('data-solo'),'ledger');
+  assert.match(await p.title(),/CHEESE MONEY/);
+  assert.equal(await p.locator('.sh.is-solo').count(),1);
+  const app=await p.evaluate(async()=>fetch(document.querySelector('[rel=manifest]').href).then(r=>r.json()));
+  assert.equal(new URL(app.start_url,home).href,home+'#/ledger');
+  assert.equal(new URL(app.share_target.action,home).href,home+'?receive=1');
+  for(const ext of ['.cbook','.cproof']){
+    assert.ok(app.share_target.params.files[0].accept.includes(ext));
+    assert.ok(app.file_handlers.some(h=>Object.values(h.accept).flat().includes(ext)));
+  }
+  assert.deepEqual(await overflow(p),[]);
+  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await p.evaluate(async()=>{
+    const [L,S]=await Promise.all(['modules/ledger/data','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
+    L.saveAcc(null,{title:'錢包共用',type:'cash',now:580});
+    await S.flush();
+  });
+  await ctx.setOffline(true);
+  await p.goto('about:blank');
+  await p.goto(home+'#/ledger/accounts');
+  await p.waitForSelector('.le-stack');
+  assert.match(await p.locator('.le-stack').innerText(),/錢包共用/);
+  await p.goto(home+'#/ledger');
+  await p.locator('.le-wallet').waitFor();
+  const send=async file=>{
+    await p.evaluate(async file=>{
+      const form=document.createElement('form');
+      form.action='/chizu/money.html?receive=1';form.method='POST';form.enctype='multipart/form-data';
+      const input=document.createElement('input');
+      if(file){
+        input.type='file';input.name='files';
+        const bag=new DataTransfer();
+        if(file==='book'){
+          const {makeBookFile}=await import('/chizu/modules/ledger/book-package.mjs');
+          const pass='離線測試共同帳本';
+          bag.items.add(await makeBookFile({
+            app:'chizu-ledger',v:1,book:{id:'lbook_trip26',title:'離線散步',currency:'TWD',members:[{name:'雨',id:'a'},{name:'雲',id:'b'}],owner:'a'},
+            sender:'a',recipient:'b',role:'edit',list:[],gone:[]
+          },'2026-12-26',{format:'sealed',pass,repeat:pass}));
+        }else bag.items.add(new File(['名稱,日期,金額\n計程車,2026-12-25,-140'],'local.csv',{type:'text/csv'}));
+        input.files=bag.files;
+      }else{input.name='text';input.value='午餐120元';}
+      form.append(input);document.body.append(form);form.submit();
+    },file);
+    await p.waitForSelector('.le-wallet-pickup',{timeout:30000});
+    assert.equal(p.url(),home+'#/ledger');
+    assert.deepEqual(await overflow(p),[]);
+    assert.equal(await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.all('expense').length),0);
+  };
+  await send(false);
+  await p.getByRole('button',{name:'預覽文字'}).click();
+  await p.getByRole('dialog').first().waitFor();
+  assert.match(await p.locator('textarea').first().inputValue(),/午餐120/);
+  await p.goto('about:blank');await p.goto(home+'#/ledger');
+  await p.locator('.le-wallet').waitFor();
+  await send(true);
+  await p.getByRole('button',{name:/預覽交易明細/}).click();
+  await p.getByRole('dialog').first().waitFor();
+  assert.match(await p.getByRole('dialog').first().innerText(),/計程車/);
+  const records=await p.evaluate(async()=>{
+    const {store}=await import('/chizu/core/store.mjs');
+    return [store.all('expense').length,store.all('moneydraft').length,(await caches.keys()).includes('chizu-share')];
+  });
+  assert.deepEqual(records,[0,0,false]);
+  await p.goto('about:blank');await p.goto(home+'#/ledger');
+  await p.locator('.le-wallet').waitFor();
+  await send('book');
+  await p.getByRole('button',{name:/預覽共同帳本/}).click();
+  await p.locator('input[type=password][aria-label="檔案密碼"]').fill('離線測試共同帳本');
+  await p.getByRole('button',{name:'解鎖並核對'}).click();
+  await p.locator('.le-exchange').getByText('離線散步').waitFor();
+  assert.equal(await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.all('lbook').length),0);
+  await p.locator('.le-exchange').getByRole('button',{name:'取消'}).click();
+  await p.getByRole('button',{name:'捨棄分享'}).click();
+  await p.goto('about:blank');await p.goto(url+'/chizu/#/ledger');
+  await p.waitForSelector('.le-wallet');
+  assert.equal(await p.locator('.le-wallet-pickup').count(),0);
+  assert.match(await p.locator('.le-wallet').innerText(),/錢包共用/);
+  assert.deepEqual(errors,[]);
+  await ctx.close();
+  console.log('✓ 獨立錢包入口、離線重開、文字、CSV 與共同帳本系統分享、預覽不入帳，和芝芝使用同區資料');
+});

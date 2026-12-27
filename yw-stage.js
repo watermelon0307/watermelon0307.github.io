@@ -432,7 +432,7 @@
       live();
       return ids.size ? files.stageTitles(ids) : [];
     }
-    function festival(id,withCues=false){
+    function preview(id,withCues=false){
       live();
       const row=files.read(id);
       check(row.kind==='stage'&&one(id),'missing_file',404);
@@ -442,7 +442,7 @@
       check(!staging.detached,'book_changed',409);
       return {id,title:row.title,rev:row.rev,script:production(body,staging.visual)};
     }
-    return Object.freeze({read,save,step,festival,lookUsage});
+    return Object.freeze({read,save,step,preview,lookUsage});
   }
   root.YWStage=Object.freeze({format,sets,feelings,max,script,ready,next,open,projection,production,splitProduction,
     edition,maxEdition,visualKeys,figures,visual,directions,portable,unpack,slotCount});

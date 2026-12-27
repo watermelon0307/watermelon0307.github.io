@@ -1,0 +1,66 @@
+import {withBrowser,overflow} from './browser.mjs';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/money.html#/ledger/invoices',size:'small',fixedTime:'2026-12-27T13:20:00+08:00'});
+  p.setDefaultTimeout(30000);
+  const shelf=p.locator('.le-invoices'),ticket=p.locator('.le-slip-view'),rows=shelf.locator('article');
+  const b=(name,root=ticket)=>root.getByRole('button',{name,exact:true}).first();
+  await shelf.waitFor();
+  assert.equal(await rows.count(),0);
+  const id=await p.evaluate(async()=>{
+    const [{newId},L,{store}]=await Promise.all(['core/id','modules/ledger/data','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
+    const base={shop:'星河文具店',date:'2026-12-26',currency:'TWD',type:'out',category:'study'};
+    const split={...base,paperKey:newId('paper'),paperCount:2,invoice:'AB-12345678',time:'16:23'};
+    const one=L.save({...split,amount:82,title:'素描本',items:[{name:'素描本',n:2,amount:82}]});
+    L.save({...split,amount:13,title:'橡皮擦',items:[{name:'橡皮擦',n:1,amount:13}]});
+    L.save({...base,date:'2026-12-14',amount:105,title:'購買文具',items:[{name:'素描本',n:2,amount:90},{name:'橡皮擦',n:1,amount:15}]});
+    for(let j=0;j<100;j++)store.create('expense',{...base,date:'2026-12-03',amount:25,items:[{name:'鉛筆',n:1,amount:25}],title:'工作用品'.repeat(10)});
+    return one.id;
+  });
+  const top=rows.filter({hasText:'AB-12345678'});
+  await top.waitFor();
+  assert.equal(await top.count(),1);
+  await b('收據卡',top).click();
+  await ticket.waitFor();
+  assert.match(await ticket.locator('footer').innerText(),/95/);
+  const item=ticket.locator('button.le-slip-row').filter({hasText:'素描本'});
+  await item.click();
+  const history=ticket.locator('.le-slip-history p');
+  assert.equal(await history.count(),2);
+  assert.match(await history.first().innerText(),/41/);
+  assert.match(await history.last().innerText(),/45/);
+  assert.deepEqual(await overflow(p),[]);
+  const [dl]=await Promise.all([p.waitForEvent('download'),b('儲存收據卡').click()]);
+  assert.match(dl.suggestedFilename(),/起司收據卡-2026-12-26\.png$/);
+  const png=await readFile(await dl.path());
+  assert.equal(png.readUInt32BE(16),960);
+  assert.equal(png.readUInt32BE(20)>400,true);
+  await b('加入物品').click();
+  const form=p.locator('.le-item-form');
+  await form.waitFor();
+  assert.equal(await form.getByRole('textbox',{name:'物品名稱',exact:true}).inputValue(),'素描本');
+  assert.equal(await form.getByRole('textbox',{name:'購買金額',exact:true}).inputValue(),'82');
+  assert.equal(await form.getByRole('textbox',{name:'數量或容量',exact:true}).inputValue(),'2');
+  await b('儲存物品',form).click();
+  await form.waitFor({state:'detached'});
+  const data=await p.evaluate(async()=>{
+    const {store}=await import('/chizu/core/store.mjs');
+    const x=store.all('possession')[0];
+    return [store.all('expense').length,x.price,x.qty,x.expenseId];
+  });
+  assert.deepEqual(data,[103,82,2,id]);
+  await p.evaluate(async id=>{
+    const {store}=await import('/chizu/core/store.mjs');
+    store.update(id,{note:'資料已改變'});
+  },id);
+  await ticket.waitFor({state:'detached'});
+  await b('收據卡',top).click();
+  await ticket.waitFor();
+  await p.evaluate(async()=>(await import('/chizu/core/settings.mjs')).settings.set('ledger.veil',true));
+  await ticket.waitFor({state:'detached'});
+  assert.equal(await shelf.getByText(/AB-12345678/).count(),0);
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 超過百筆、整張收據、實付單價、圖片、建立物品、切換隱私與版本');
+});

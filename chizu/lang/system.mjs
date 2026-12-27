@@ -1013,4 +1013,67 @@ Google 地圖|Google Maps|Google マップ|Google 지도
 {0}{1} 字|{0}{1} characters|{0}{1} 文字|{0}{1}자
 {0}・{1}改過|{0} · edited {1}|{0}・{1}に編集|{0} · {1} 수정
 還有 {0} 段|{0} more parts|残り {0} 箇所|{0}개 부분 더
+起司錢包同步|Sync Cheese Wallet|チーズウォレットの同期|치즈 지갑 동기화
+已停止錢包同步，既有檔案仍保留。|Wallet sync stopped. Existing files are kept.|ウォレットの同期を停止しました。既存のファイルは残ります。|지갑 동기화를 중지했어요. 기존 파일은 유지돼요.
+本次同步結束後再開啟。|Enable after this sync finishes.|今回の同期が終わってから有効にしてください。|현재 동기화가 끝난 후 켜주세요.
+同步起司錢包？|Sync Cheese Wallet?|チーズウォレットを同期しますか？|치즈 지갑을 동기화할까요?
+開啟並同步|Enable and sync|有効にして同期|켜고 동기화
+請先解鎖錢包和個別帳本。|Unlock your wallet and each locked book first.|ウォレットと個別の帳簿を先に解除してください。|지갑과 잠긴 가계부를 먼저 잠금 해제해주세요.
+未啟用。請先連接有加密密碼的同步空間。|Off. Connect to an encrypted sync space first.|未設定です。暗号化された同期先に接続してください。|꺼져 있어요. 암호화된 동기화 공간에 먼저 연결해주세요.
+關閉中。錢包留在這台裝置。|Off. This wallet stays on this device.|オフです。この端末にウォレットを保存します。|꺼져 있어요. 지갑은 이 기기에 보관돼요.
+已暫停。解鎖錢包和帳本後再同步。|Paused. Unlock the wallet and books before syncing.|一時停止中です。ウォレットと帳簿を解除してから同期してください。|일시 정지돼 있어요. 지갑과 가계부를 잠금 해제 후 동기화해주세요.
+已加密同步帳目和照片。|Entries and photos synced with encryption.|明細と写真を暗号化して同期しました。|내역과 사진을 암호화해 동기화했어요.
+已開啟，下次同步時會加入錢包。|Enabled. The wallet will join the next sync.|設定済みです。次回から同期されます。|설정했어요. 다음에 지갑도 함께 동기화돼요.
+讀取錢包同步清單|Reading wallet sync data|同期するウォレットを確認中|지갑 동기화 내역을 확인 중
+錢包紀錄|Wallet entry|ウォレットの履歴|지갑 내역
+錢包附件|Wallet attachment|ウォレットの添付ファイル|지갑 첨부 파일
+同步位置或權限已變更，請重試。|Sync destination or permission changed. Try again.|同期先または権限が変わりました。もう一度お試しください。|동기화 위치나 권한이 변경됐어요. 다시 시도해주세요.
+請先連接加密的同步空間。|Connect to an encrypted sync space first.|暗号化された同期先に接続してください。|암호화된 동기화 공간에 먼저 연결해주세요.
+錢包已鎖定或同步授權已變更。|The wallet was locked or sync access changed.|ウォレットがロックされたか、同期の許可が変わりました。|지갑이 잠겼거나 동기화 권한이 변경됐어요.
+選擇備份內容，存成一個檔案。|Choose what to include in one backup file.|保存する内容を選び、1つのファイルにまとめます。|백업할 내용을 선택해 파일 하나로 저장하세요.
+包含起司錢包|Include Cheese Wallet|チーズウォレットを含める|치즈 지갑 포함
+選擇後會備份帳本、帳戶與收支，建議加密。|Includes books, accounts and transactions. Encryption is recommended.|帳簿、口座と収支を含めます。暗号化を推奨します。|가계부, 계좌 및 입출금 내역이 포함돼요. 암호화를 권장해요.
+儲存未加密的錢包資料？|Save wallet data without encryption?|ウォレットを暗号化せずに保存しますか？|지갑 데이터를 암호화 없이 저장할까요?
+取得檔案的人能讀取你的帳目。你也可以返回填寫密碼。|Anyone with the file can read your entries. Go back to set a password.|ファイルを持つ人が明細を読めます。戻ってパスワードを設定できます。|파일을 가진 사람은 누구나 내역을 볼 수 있어요. 돌아가서 암호를 설정할 수 있어요.
+仍要儲存|Save anyway|このまま保存|계속 저장
+這份備份包含錢包資料。|This backup includes wallet data.|ウォレットのデータを含みます。|이 백업에는 지갑 데이터가 포함돼요.
+這份備份不含錢包，現有帳目會保留。|Wallet excluded. Your current entries will be kept.|ウォレットは含まれません。現在の明細は残ります。|지갑이 제외돼 기존 내역은 그대로 유지돼요.
+一般資料與附件（不含錢包）|Data and files except wallet|通常データと添付ファイル（ウォレットを除く）|일반 데이터 및 첨부 파일 (지갑 제외)
+一般資料（不含檔案與錢包）|Data except files and wallet|通常データ（ファイルとウォレットを除く）|일반 데이터 (파일과 지갑 제외)
+一般資料已同步|General data synced|一般データを同期しました|일반 데이터 동기화 완료
+錢包同步關閉|Wallet sync off|ウォレット同期オフ|지갑 동기화 꺼짐
+錢包同步暫停|Wallet sync paused|ウォレット同期を一時停止|지갑 동기화 일시 정지
+錢包加密同步|Encrypted wallet sync|ウォレットの暗号化同期|지갑 암호화 동기화
+錢包只可同步至加密空間。|Wallet sync requires encryption.|ウォレットの同期には暗号化が必要です。|지갑 동기화에는 암호화가 필요해요.
+錢包同步檔缺少加密保護。|This wallet sync file lacks encryption.|同期ファイルが暗号化されていません。|지갑 동기화 파일이 암호화되지 않았어요.
+同步清單內容有誤。|Invalid sync list.|同期リストに誤りがあります。|잘못된 동기화 목록이에요.
+同步紀錄編號有誤。|Invalid sync entry ID.|同期データの識別子が不正です。|동기화 항목 ID가 올바르지 않아요.
+這不是錢包同步清單。|A wallet sync list is required.|ウォレット用の同期リストが必要です。|지갑 동기화 목록이 필요해요.
+請確認錢包同步檔的紀錄類型。|Check the record type in the wallet sync file.|同期ファイルのレコードの種類を確認してください。|지갑 동기화 파일의 기록 유형을 확인해주세요.
+只經過你選的地方。錢包預設關閉，連接加密空間後可另行開啟。|Only through your chosen destination. Wallet sync is off by default. Enable it separately in an encrypted space.|選択した同期先だけを使用します。ウォレットは初期状態でオフです。暗号化した同期先で個別に有効にできます。|선택한 위치에만 동기화해요. 지갑은 기본적으로 꺼져 있으며 암호화된 공간에서 따로 켤 수 있어요.
+每台裝置填相同密碼。忘記就無法還原。留空可同步一般內容，錢包需另行開啟並使用加密空間。|Use the same password on each device. It cannot be recovered. Leave it blank for general data. Wallet sync requires separate consent and encryption.|各端末に同じパスワードを設定してください。紛失すると復元できません。空欄なら通常データのみです。ウォレットの同期には個別の許可と暗号化が必要です。|기기마다 같은 암호를 입력하세요. 분실하면 복원할 수 없어요. 비워두면 일반 데이터만 동기화돼요. 지갑은 별도 허용 및 암호화가 필요해요.
+起司錢包同步預設關閉，可在加密空間另行開啟。手動備份芝芝時，可另選「包含起司錢包」。|Wallet sync is off by default. Enable it in an encrypted space. For a manual backup, select Include Cheese Wallet.|初期状態では同期しません。暗号化した同期先で有効にできます。手動バックアップでは「チーズウォレットを含める」を選択できます。|지갑 동기화는 기본적으로 꺼져 있으며 암호화된 공간에서 켤 수 있어요. 수동 백업 시 치즈 지갑 포함을 선택할 수 있어요.
+連接不同帳號或網站，請重新填寫密碼。|Enter your password again for a different account or site.|別のアカウントやサイトに接続するには、パスワードを再入力してください。|다른 계정이나 사이트에 연결하려면 비밀번호를 다시 입력하세요.
+本次同步結束後再關閉。|Wait for this sync to finish before disconnecting.|今回の同期が終わってから接続を解除してください。|이번 동기화가 끝난 후 연결을 해제하세요.
+這台已永久刪除 {0} 筆錢包紀錄。其他裝置也會收到刪除記號。|This device permanently deleted {0} wallet entries. Syncing will remove them on other devices too.|この端末でウォレットの記録を {0} 件完全に削除しました。同期すると他の端末からも削除されます。|이 기기에서 지갑 기록 {0}건을 영구 삭제했습니다. 동기화하면 다른 기기에서도 삭제됩니다.
+其他裝置永久刪除了 {0} 筆錢包紀錄。確認後這台也會刪除。|Another device permanently deleted {0} wallet entries. Confirm to delete them here too.|他の端末でウォレットの記録を {0} 件完全に削除しました。確認するとこの端末からも削除されます。|다른 기기에서 지갑 기록 {0}건을 영구 삭제했습니다. 확인하면 이 기기에서도 삭제됩니다.
+請先選擇要保留的版本。|Choose a version to keep.|残すバージョンを選んでください。|유지할 버전을 선택하세요.
+有 {0} 筆錢包紀錄在不同裝置改過，請選擇要保留的版本。|{0} wallet entries were edited on multiple devices. Choose which version to keep.|複数の端末で変更されたウォレットの記録が {0} 件あります。残すバージョンを選んでください。|여러 기기에서 수정한 지갑 기록이 {0}건 있어요. 유지할 버전을 선택하세요.
+請重新同步，再比對版本。|Sync again to compare versions.|もう一度同期してバージョンを比較してください。|다시 동기화한 후 버전을 비교하세요.
+錢包紀錄已更新，請重新同步。|Wallet entries changed. Sync again.|記録が更新されました。もう一度同期してください。|지갑 기록이 변경되었습니다. 다시 동기화하세요.
+請先解鎖錢包、顯示金額，再核對版本。|Unlock the wallet and show amounts before comparing versions.|ウォレットのロックを解除し、金額を表示してから比較してください。|지갑 잠금을 해제하고 금액을 표시한 후 버전을 확인하세요.
+請選擇要保留的版本。確認後才會更新帳目。|Select the whole entry you want to keep. Nothing changes until you confirm.|残す記録をひとつ選んでください。確定するまで変更されません。|기록 전체를 선택하세요. 확인하기 전에는 변경되지 않습니다.
+尚未選擇 · {0}|Still to choose · {0}|未選択 · {0}|선택 대기 · {0}
+保留選擇並同步|Keep and sync|選択を保存して同期|선택 저장 및 동기화
+比對版本|Compare versions|バージョンを比較|버전 비교
+比對錢包版本|Compare wallet entries|記録を比較|지갑 기록 비교
+其他裝置|Other device|他の端末|다른 기기
+預算幣別|Budget currency|予算通貨|예산 통화
+目標幣別|Goal currency|目標通貨|목표 통화
+預留幣別|Reserve currency|取り置き通貨|예비금 통화
+上一筆|Previous entry|前の記録|이전 기록
+下一筆|Next entry|次の記録|다음 기록
+錢包變更尚未同步。|Wallet changes have not synced yet.|ウォレットの変更はまだ同期されていません。|지갑 변경 사항이 아직 동기화되지 않았어요.
+等待確認|Awaiting confirmation|確認待ち|확인 대기 중
+重新同步|Sync again|再同期|다시 동기화
 `;

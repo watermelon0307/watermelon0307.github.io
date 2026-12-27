@@ -489,14 +489,26 @@
     const w = (b.x1 - b.x0) / s.w, h = (b.y1 - b.y0) / s.h;
     return w > 0 && h > 0 ? [b.x0 / s.w, b.y0 / s.h, w, h] : null;
   };
-  async function recognize(blob, onProgress) {
+  // 財務收據只能用 App 內建的 Vision 或隨 App 打包的文字辨識，不會退回網頁版下載路徑。
+  async function recognizeLocal(blob) {
+    if (!native() || !["ios", "android"].includes(platform())) throw err("ocr", "無法使用裝置辨識。");
+    if (!blob?.size || blob.size > 25 * 1024 * 1024 || !/^image\/(?:png|jpeg|webp)$/i.test(blob.type)) {
+      throw err("type", "請使用可讀取的圖片。");
+    }
+    // 芝芝在同源子頁面中。不同頁面的 Blob 建構子不相等，辨識引擎會把它當成空陣列。
+    const image = blob instanceof Blob ? blob : new Blob([await blob.arrayBuffer()], { type: blob.type });
+    return recognize(image, undefined, true);
+  }
+  async function recognize(blob, onProgress, localOnly = false) {
     if (!blob) return { text: "", engine: "", lines: [] };
     const n = native();
     if (n && platform() === "ios") {
       const r = await n.recognize({ image: await blobB64(blob) });
       return { text: String((r && r.text) || "").slice(0, 4000), engine: "vision", lines: normLines(r && r.lines) || [] };
     }
+    if (localOnly && !tessLocal()) throw err("ocr", "無法使用裝置辨識。");
     const T = await loadTess();
+    if (localOnly && !tessLocal()) throw err("ocr", "無法使用裝置辨識。");
     clearTimeout(tessIdle);
     if (!tessW) tessW = T.createWorker(["chi_tra", "eng"], 1, Object.assign({ logger: (m) => { if (onProgress && m && m.status) try { onProgress(m); } catch { /* 略過 */ } } }, tessPaths()));
     const w = await Promise.resolve(tessW).catch((e) => { tessW = null; throw e; });
@@ -1148,7 +1160,7 @@
   window.YWScreen = Object.freeze({
     version: 2,
     get status() { return status(); },
-    can, start, stop, snapshot, pickImage, recognize, release, on, send,
+    can, start, stop, snapshot, pickImage, recognize, recognizeLocal, release, on, send,
     openShare, openSettings, glance,
     /** Android 返回鍵：有面板就先關面板 */
     handleBack() { if (sheet) { closeSheet(); return true; } return false; },

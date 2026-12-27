@@ -3,16 +3,19 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const QR = readFileSync(fileURLToPath(new URL('../../vendor/qrcode-generator/qrcode.js', import.meta.url)), 'utf8');
 const LM = 'modules/ledger/', MODS = { S: 'core/store.mjs', L: LM + 'data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', G: 'core/settings.mjs', P: 'ai/rules.mjs', X: LM + 'tools.mjs', D: LM + 'read.mjs', V: LM + 'invoice.mjs', B: LM + 'split.mjs', U: LM + 'subdata.mjs', I: LM + 'insight.mjs', E: LM + 'export.mjs', C: LM + 'capture.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/ledger', seed) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(600);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; return (${fn})({ ...m, a: ${JSON.stringify(a ?? null)} }); })`);
-    p.all = (kind = 'expense') => p.S(({ S, a }) => S.all(a), kind); if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(700); return p;
+    p.all = (kind = 'expense') => p.S(({ S, a }) => S.all(a), kind); if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash);
+    // 等非同步分頁載入後才量畫面，避免測到前一頁。
+    if (hash.startsWith('#/ledger')) await p.waitForSelector('.le');
+    return p;
   };
   const wait = (p, ms = 350) => p.waitForTimeout(ms), btn = (p, name, o) => p.getByRole('button', { name, ...o }), text = (p, s) => p.locator(s).first().textContent();
   await Promise.all([
@@ -28,7 +31,7 @@ await withBrowser(async ({ open }) => {
         const d = new Date(), day = `${d.getFullYear() - 1911}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`, L = `AB12345678${day}1234000000640000006900000000${'12345675'}${'x'.repeat(22)}==:**********:3:3:1:milk tea:1:55:rice ball:2:25:`, R = '**egg:1:0', c = document.createElement('canvas'); c.width = 900; c.height = 520; const g = c.getContext('2d'); g.fillStyle = '#f4f1ea'; g.fillRect(0, 0, 900, 520);
         [[L, 70], [R + ' '.repeat(60), 500]].forEach(([t, x]) => { const q = globalThis.QRC(0, 'L'); q.addData(t, 'Byte'); q.make(); const n = q.getModuleCount(), u = Math.floor(320 / n); g.fillStyle = '#fff'; g.fillRect(x - 24, 76, n * u + 48, n * u + 48); g.fillStyle = '#1c1a18'; for (let r = 0; r < n; r++) for (let k = 0; k < n; k++) if (q.isDark(r, k)) g.fillRect(x + k * u, 100 + r * u, u, u); }); return c.toDataURL('image/png'); });
       const scan = async () => { const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(() => import('/chizu/modules/ledger/capture.mjs').then((m) => { m.openScan('photo'); }))]); await fc.setFiles({ name: 'r.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64') }); await p.waitForSelector('.le-bat', { timeout: 9000 }); await wait(p); };
-      await scan(); assert.equal(await p.locator('.le-bat li').count(), 1); assert.equal(await p.locator('.le-bat-n input').inputValue(), '105'); assert.ok(await btn(p, '分開記').count()); await btn(p, '記下 1 筆').click(); await wait(p, 500); const [e] = await p.all(); assert.equal(e.invoice, 'AB12345678'); assert.equal(e.amount, 105); assert.equal(e.vat, '12345675'); assert.ok(e.receipt); assert.deepEqual(e.items.slice(0, 2).map((x) => [x.name, x.amount]), [['milk tea', 55], ['rice ball', 50]]);
+      await scan(); assert.equal(await p.locator('.le-bat li').count(), 1); assert.equal(await p.locator('.le-bat-n input').inputValue(), '105'); assert.ok(await btn(p, '分開記').count()); await btn(p, '記下 1 筆').click(); await wait(p, 500); const [e] = await p.all(); assert.equal(e.invoice, 'AB12345678'); assert.equal(e.amount, 105); assert.equal(e.vat, '12345675'); assert.ok(e.receipt); assert.equal(e.items[2]?.name,'egg'); assert.deepEqual(e.items.slice(0, 2).map((x) => [x.name, x.amount]), [['milk tea', 55], ['rice ball', 50]]);
       await scan(); assert.match(await p.locator('.le-bat li').getAttribute('class'), /is-off/); assert.deepEqual(p.errors, []);
     }),
     T('電子發票明細檔：作廢的不算、民國日期、品項對回去；統編記得店名', async () => {
@@ -55,7 +58,7 @@ await withBrowser(async ({ open }) => {
     }),
     T('訂閱：分類、每月合計、試用、漲價會記、用過、取消之後紀錄還在', async () => {
       const p = await start('desktop', '#/ledger/fixed?t=sub', ({ L, T, S }) => { const D = (n) => T.addDays(T.today(), n), mk = (title, amount, o) => L.saveSub(null, { as: 'sub', type: 'out', title, amount, category: 'fun', every: { unit: 'month', n: 1 }, start: D(5), auto: true, remind: 1, ...o }).id, a = mk('Netflix', 390, { grp: 'media', share: ['小魚', '阿哲'] }), b = mk('修圖軟體', 330, { grp: 'soft', trial: true, start: D(1) }), c = mk('雲端空間', 1200, { grp: 'cloud', every: { unit: 'year', n: 1 } }); S.update(c, { uses: [D(-40)] }); return [a, b, c]; });
-      const body = () => p.locator('.cz-pb').first().textContent(); let t = await body(); assert.match(t, /3 個訂閱/); assert.match(t, /1 天後開始扣 \$330|明天/); const m = await p.S(({ L, S, U, a }) => [Math.round(L.perMonth(S.get(a[0]))), Math.round(L.perMonth(S.get(a[2]))), U.idle(S.get(a[2])), U.onTrial(S.get(a[1])), U.idle(S.get(a[0]))], p.id); assert.deepEqual(m, [130, 100, 40, true, 0], '沒有記過使用的不會說它沒在用');
+      await p.waitForSelector('.le-cost-sum'); const body = () => p.locator('.cz-pb').first().textContent(); let t = await body(); assert.match(t, /3 個訂閱/); assert.match(t, /1 天後開始扣 \$330|明天/); const m = await p.S(({ L, S, U, a }) => [Math.round(L.perMonth(S.get(a[0]))), Math.round(L.perMonth(S.get(a[2]))), U.idle(S.get(a[2])), U.onTrial(S.get(a[1])), U.idle(S.get(a[0]))], p.id); assert.deepEqual(m, [130, 100, 40, true, 0], '沒有記過使用的不會說它沒在用');
       const rem = await p.S(async ({ X }) => (await X.ledgerReminders({ from: Date.now() - 864e5, to: Date.now() + 2 * 864e5 })).filter((x) => /修圖/.test(x.title)).map((x) => [x.title, x.body])); assert.ok(rem.some((x) => /免費試用.*結束/.test(x[0]) && /先取消/.test(x[1])), JSON.stringify(rem));
       await p.S(({ L, S, T, a }) => { S.update(a[0], { last: T.addDays(T.today(), -25) }); L.saveSub(a[0], { ...S.get(a[0]), amount: 440 }); }, p.id); await p.locator('.le-row', { hasText: 'Netflix' }).first().click(); await wait(p, 500); const one = p.locator('.le-one'); t = await one.textContent(); assert.match(t, /漲了 \$50/); assert.match(t, /和 2 個人分/); await btn(p, '今天用了').click(); await wait(p); assert.match(await one.textContent(), /用了 1 天/); await btn(p, '取消訂閱').click(); await wait(p, 500); await btn(p, '用不到了').click(); await btn(p, '我已經取消了').click(); await wait(p, 600);
       const s = await p.S(({ S, L, a }) => { const x = S.get(a[0]); return [x.paused, x.ended.why, x.prices.length > 0, L.live(x), !!x.deletedAt]; }, p.id); assert.deepEqual(s.slice(0, 2).concat(s.slice(3)), [true, '用不到了', false, false]); assert.match(await body(), /取消/); assert.deepEqual(p.errors, []);
@@ -73,7 +76,7 @@ await withBrowser(async ({ open }) => {
     }),
     T('帳戶：虛擬點數不算進資產、信用卡帳單、對帳補差額、封存、以前的餘額', async () => {
       const p = await start('desktop', '#/ledger/accounts', ({ L, T }) => { const D = (n) => T.addDays(T.today(), n), a = L.saveAcc(null, { title: '現金', type: 'cash', now: 2000 }), k = L.saveAcc(null, { title: '國泰卡', type: 'card', now: 0, close: +D(-3).slice(8) > 28 ? 20 : +D(-3).slice(8), due: 5, limit: 50000 }), pt = L.saveAcc(null, { title: '虹幣', type: 'point', currency: 'pt:虹幣', now: 88000 }); L.save({ title: '外套', amount: 1500, account: k.id, category: 'shop', date: D(-6) }); L.save({ title: '餐', amount: 100, account: a.id, category: 'food', date: D(-1) }); return [a.id, k.id, pt.id]; });
-      const w = await p.S(({ L, T, S, a }) => ({ w: L.worth(), bill: L.billOf(S.get(a[1])), old: L.balance(S.get(a[0]), T.addDays(T.today(), -2)), pts: L.points().length }), p.id); assert.equal(w.w.n, 400); assert.equal(w.pts, 1); assert.equal(w.bill.left, 1500); assert.equal(w.old, 2000); const t = await p.locator('.cz-pb').first().textContent(); assert.match(t, /88,000 虹幣/); assert.match(t, /不算進|另外算|點數/);
+      const w = await p.S(({ L, T, S, a }) => ({ w: L.worth(), bill: L.billOf(S.get(a[1])), old: L.balance(S.get(a[0]), T.addDays(T.today(), -2)), pts: L.points().length }), p.id); assert.equal(w.w.n, 400); assert.equal(w.pts, 1); assert.equal(w.bill.left, 1500); assert.equal(w.old, 2000); await p.waitForSelector('.le-asset-heading'); const t = await p.locator('.cz-pb').first().textContent(); assert.match(t, /88,000 虹幣/); assert.match(t, /不算進|另外算|點數/);
       await p.evaluate((h) => { location.hash = h; }, '#/ledger/acc/' + p.id[0]); await wait(p, 600); await btn(p, '對帳').click(); await wait(p, 600); const ck = p.locator('.le-ck').first(); await p.locator('.cz-sheet input').first().fill('1850'); await wait(p); assert.match(await p.locator('.cz-sheet').textContent(), /實際少了\$50/); await btn(p.locator('.cz-sheet'), /補一筆|調整/).first().click(); await wait(p, 500); assert.equal(await p.S(({ L, S, a }) => L.balance(S.get(a[0])), p.id), 1850); assert.ok(ck);
       await p.S(({ L, S, a }) => { S.update(a[0], { closed: true }); return L.accounts().length; }, p.id); assert.equal((await p.all()).length >= 2, true); await p.evaluate(() => { location.hash = '#/ledger/accounts'; }); await wait(p, 500); assert.match(await p.locator('.le-old').textContent(), /現金/); assert.deepEqual(p.errors, []);
     }),

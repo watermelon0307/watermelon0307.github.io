@@ -1,11 +1,11 @@
 // 健康管理：杯子、夜晚、天氣、藥單、看診、趨勢、用說的、提醒不寫出名稱、AI 和搜尋讀不到。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', H: 'modules/health/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', G: 'core/settings.mjs', X: 'modules/health/tools.mjs', Q: 'core/search.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/health', seed, more) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00', ...more }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(700);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);

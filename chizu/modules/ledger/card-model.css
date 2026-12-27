@@ -1,0 +1,46 @@
+.le-card-model {grid-template-columns:minmax(0,1fr)}
+.le-card-model > footer {flex-wrap:wrap;justify-content:flex-end}
+.le-proof-desk {
+  position:relative;isolation:isolate;border-radius:var(--r-l);overflow:hidden;
+  background:
+    radial-gradient(ellipse at 64% 130%,#fffdf6,transparent 60%),
+    radial-gradient(ellipse at 29% 28%,#fffdf2 2%,#ffeac2 54%,#edc67e);
+  box-shadow:inset 0 0 0 1px #b2732a22;
+}
+[data-mode=dark] .le-proof-desk {
+  background:radial-gradient(ellipse at 44% 111%,#ad7e4a66,#66483626 57%,transparent 72%),
+    radial-gradient(ellipse at 34% 25%,#65462e,#30231b 61%,#1b1615);
+  box-shadow:inset 0 0 0 1px #ffedbc20;
+}
+.le-proof-stage {
+  position:relative;width:100%;aspect-ratio:1.36;touch-action:none;cursor:grab;
+  display:grid;place-items:center;perspective:800px;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
+}
+.le-proof-stage::before {
+  content:"";position:absolute;bottom:7%;width:80%;height:8%;border-radius:50%;transform:scaleX(var(--span,1));
+  background:radial-gradient(ellipse,#6d370b77 0%,transparent 69%);filter:blur(4px);z-index:-1;
+}
+[data-mode=dark] .le-proof-stage::before {background:radial-gradient(ellipse,#160901cf,transparent 69%)}
+.le-proof-stage:focus-visible {outline-offset:-5px;border-radius:inherit}
+.le-proof-stage:active {cursor:grabbing}
+.le-proof-wait {position:absolute;inset:0;display:grid;place-items:center}
+.le-proof-stage > canvas {position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 9px 11px #64290929)}
+.le-proof-stack {position:relative;width:83%;aspect-ratio:1.58;transform-style:preserve-3d}
+.le-proof-stack > *,.le-proof-stack::after {
+  position:absolute;inset:0;width:100%;height:100%;border-radius:5.1% / 8%;pointer-events:none;
+}
+.le-proof-stack > i {
+  background:linear-gradient(112deg,#9e4d08,#ffe9a5,#ffb842,#d68821,#ffdf88,#ea9f4c,#fffbc1);
+}
+.le-proof-stack > canvas,.le-proof-stack::after {backface-visibility:hidden;transform:translateZ(2.65px)}
+.le-proof-stack > canvas:last-child {transform:rotateY(180deg) translateZ(2.65px)}
+.le-proof-stack::after {
+  content:"";transform:translateZ(2.75px);
+  background:linear-gradient(117deg,transparent 40%,#ffffff60 48%,#fff2 50%,transparent 58%) var(--glow) center / 200% 100%;
+  box-shadow:inset 0 1px 1px 1px #fffffbad,inset 0 -1px 1px 1px #8a390a47;
+}
+[data-finish=matte] .le-proof-stack::after {opacity:.22}
+[data-finish=foil] .le-proof-stack::after {
+  background:linear-gradient(116deg,transparent 29%,#84fff54a 43%,#ccaeff50 47%,#fff7 49%,#ffbdb459 52%,#ffe9a847 56%,transparent 70%) var(--glow) center / 200% 100%;
+}

@@ -113,6 +113,16 @@
                 <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".device.WalletWidget"
+            android:label="@string/wallet_title" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/wallet_widget_info" />
+        </receiver>
     </application>
 
     <!-- 排除名單要比對 App 的中文名稱（「銀行」「支付」…）：Android 11 起要宣告想看到哪些 App 才查得到名稱。

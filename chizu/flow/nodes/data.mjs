@@ -1,4 +1,5 @@
 // 讀芝芝自己的資料：日程、空檔、待辦、筆記、資料庫。只讀不改；設了密碼的筆記、健康與證件這類私密資料不會出現。
+import {shareableOwner} from '../../core/file-access.mjs';
 import { store } from '../../core/store.mjs';
 import { kindInfo } from '../../core/registry.mjs';
 import { occurrences, gapsOn, openTasks, tasksOn, isTaskOpen, isLate, byUrgency } from '../../core/agenda.mjs';
@@ -129,10 +130,10 @@ defineNode({
   outputs: [{ id: 'rows', name: '資料清單', type: 'list', sample: [{ id: 'record_sample', title: '森林木屋參考圖', 狀態: '還沒整理', 標籤: ['森林', '暖光'] }] }, { id: 'count', name: '幾筆', type: 'number', sample: 1 }, { id: 'text', name: '文字結果', type: 'longtext', sample: '有 1 筆\n- 森林木屋參考圖（狀態：還沒整理）' }],
   perm: 'database.read', summary: (p) => `${p.collectionId ? clip(store.peek(p.collectionId)?.title || '已刪掉的資料庫', 14) : '還沒選資料庫'}${p.conditions?.rules?.length ? `・${p.conditions.rules.length} 個條件` : ''}`,
   run: async ({ params: p, scope }) => {
-    const c = store.peek(p.collectionId); if (!c || c.kind !== 'collection' || c.deletedAt) throw fail(p.collectionId ? '找不到這個資料庫，可能已刪除，請重新選擇' : '還沒選資料庫。', 'notfound'); if (c.secret || kindInfo(c.system || '').private) throw fail(`「${clip(c.title, 20)}」為私密資料，無法讀取`, 'denied');
+    const c = store.peek(p.collectionId); if (!c || c.kind !== 'collection' || c.deletedAt) throw fail(p.collectionId ? '找不到這個資料庫，可能已刪除，請重新選擇' : '還沒選資料庫。', 'notfound'); if (!shareableOwner(c) || kindInfo(c.system || '').private) throw fail(`「${clip(c.title, 20)}」為私密資料，無法讀取`, 'denied');
     const fields = c.fields || [], sort = String(p.sort || ''), key = sort.replace(/^-/, ''), f = fieldBy(fields, key), get = (r) => (key === 'title' ? r.title : f ? r[f.name] : r[key]);
     // 條件可以用欄位名稱，也可以用欄位代號（改了欄位名稱也不會斷）
-    let rows = store.all('record', { archived: false }).filter((r) => r.collectionId === c.id && !r.secret).sort((a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt)).filter((r) => eachPass(p.conditions, { ...(r.props || {}), ...recordRow(r, fields) }, scope)).map((r) => recordRow(r, fields));
+    let rows = store.all('record', { archived: false }).filter((r) => r.collectionId === c.id && shareableOwner(r)).sort((a, b) => (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt)).filter((r) => eachPass(p.conditions, { ...(r.props || {}), ...recordRow(r, fields) }, scope)).map((r) => recordRow(r, fields));
     if (key) { const rank = (r) => { const v = get(r), i = f?.options?.findIndex((o) => o.name === v) ?? -1; return i >= 0 ? i : v; }; rows = [...rows].sort((a, b) => sortBy(rank(a), rank(b), sort[0] === '-')); }
     const count = rows.length; rows = rows.slice(0, clampNum(p.limit, 100, 1, 500)); return { rows, count, text: rowsText(rows, count) };
   }

@@ -87,12 +87,12 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",137191,"476aaadd04dab850acbe3c135837270035d385d3829171a603f376679b779db6"],
+  ["os/bridge.js",138144,"4c6cf4d7a4bb2620516f9f036ddc71d83b1598081c0dd651f673f84f4cd80acd"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",260399,"b24d37785cb8f19523818d968bf6d94cef30e01d86ffcffa0796e00097d680e8"],
+  ["os/i18n.js",260399,"99f1e556c19a205e51fa65394349e24d1a623bd876f6c439d1a92efe8e562aca"],
   ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -109,11 +109,6 @@ const STAGE_CUES=["os/stage/cues.mjs","os/stage/showcase.mjs","os/stage/cues.css
   "os/stage/strings.mjs","os/stage/figures.mjs","os/stage/backdrop.mjs"];
 // PLAY keeps its small lobby and instructions locally only after use.
 // No credentials, private game projections or actions go into Cache Storage.
-// Only static stage assets persist. All performances, ballots and rights
-// are freshly projected by an authenticated RPC on each visit.
-const FESTIVAL_BUNDLE=["os/Festival.html","os/festival/app.mjs","os/festival/views.mjs","os/festival/scene.mjs",
-  "os/festival/copy.mjs","os/festival/session.mjs","os/festival/strings.mjs","os/festival/styles.css",
-  "os/festival/rill.mjs","os/festival/rill-control.mjs","os/festival/rill-views.mjs","os/festival/rill-player.mjs","os/festival/rill-score.mjs","os/festival/shoal.mjs"];
 // 芝芝 AI（os/Chizu.html）：打開過才留；芝芝本人（chizu/）有自己的離線清單
 const HUB_BUNDLE=["os/Chizu.html","os/chizu/app.mjs","os/chizu/hub.css","os/chizu/peek.webp"];
 // 遊戲（os/Games.html）：打開過才留；封面看到才載
@@ -265,8 +260,6 @@ const APP_REOPEN = [
   [...GITHUB_BUNDLE, ...FILES_BUNDLE, "os/mcp-vault.js"],
   [...WIDGET_BUNDLE, "os/shared/markup.mjs"], LOCK_BUNDLE,
   ...["os/Developer.html","os/MyApp.html"].map(entry=>[entry,...SDK_BUNDLE.filter(p=>p!==entry),"os/shared/markup.mjs"]), [...MARKET_BUNDLE,...MARKET_SHARED],
-  [...FESTIVAL_BUNDLE, ...SHARED_UI, SHARED_LIVE, "os/air/music.mjs","os/air/program.mjs","os/air/session.mjs",
-    "os/stage/cast.mjs","os/stage/media.mjs",...STAGE_CUES],
   [...TRAVEL_BUNDLE, "os/shared/markup.mjs", "os/album-store.js"], [...GAMES_BUNDLE, "os/shared/markup.mjs"], [...HUB_BUNDLE, "os/shared/markup.mjs", "os/mcp-vault.js"],
   [...AIR_BUNDLE, "os/air/program-file.mjs", ...SHARED_UI, SHARED_LIVE, SHARED_AUDIO, "os/stage/cast.mjs"],
   [...TRPG_BUNDLE, ...TABLE_BUNDLE, ...FILES_BUNDLE, ...WORKSPACE_BUNDLE, "os/mood-store.js", "os/album-store.js"],
@@ -458,7 +451,7 @@ const SHELL_LIST = [
   // 生命檔案（聊天室資料卡、角色搜尋的角色頁、記憶館「看完整成長」進來）：角色的人生故事、成長、經歷、興趣與目標、夢
   ...ACADEMY_BUNDLE, ...ACADEMY_LESSONS,
   SHARED_REVIEW,
-  ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...FESTIVAL_BUNDLE, ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE, ...GAMES_BUNDLE, ...HUB_BUNDLE,
+  ...SDK_BUNDLE, ...MARKET_BUNDLE.filter(p=>!SDK_BUNDLE.includes(p)), ...STAGE_CUES.filter(p=>!STUDIO_PATH.includes(p)), ...TRAVEL_BUNDLE, ...GAMES_BUNDLE, ...HUB_BUNDLE,
   ...WIDGET_BUNDLE, ...LOCK_BUNDLE, ...AIR_BUNDLE, ...FILES_BUNDLE, ...GITHUB_BUNDLE, ...TABLE_BUNDLE, ...TRPG_BUNDLE, ...STUDIO_PATH, ...RENDER_2D, ...RENDER_3D,
   ...ANGEL_BUNDLE, ...WORKSPACE_BUNDLE, ...NOCTURNE_BUNDLE, ...READ_BUNDLE, ...SCHEDULE_BUNDLE, ...GIFTS_BUNDLE, ...LIFE_BUNDLE, ...MEMFILE_BUNDLE, ...GROUPCALL_BUNDLE, ...TA_PHONE_BUNDLE, ...CLOCK_BUNDLE, ...DREAM_BUNDLE,
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
@@ -484,7 +477,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (FLOW_BUNDLE.includes(path) || DREAM_SKINS.includes(path)) return false;
   if (NOTE_REVIEW.includes(path) || path===SHARED_REVIEW) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
-  if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || FESTIVAL_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
+  if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
   if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;
@@ -1396,7 +1389,7 @@ async function pairedAsset(key) {
 // 只有使用者前景載入、沒命中快取的公開程式或指定靜態頁能重試一次。
 // 不重送表單、API、帶個人參數的頁面，也不延伸到安裝或預載流程。
 const retryDocuments=new Set([ANGEL_BUNDLE,WORKSPACE_BUNDLE,NOCTURNE_BUNDLE,READ_BUNDLE,SCHEDULE_BUNDLE,GIFTS_BUNDLE,LIFE_BUNDLE,MEMFILE_BUNDLE,GROUPCALL_BUNDLE,TA_PHONE_BUNDLE,SETTINGS_BUNDLE,
-  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,FESTIVAL_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
+  ACADEMY_BUNDLE,SDK_BUNDLE,MARKET_BUNDLE,TRAVEL_BUNDLE,GAMES_BUNDLE,HUB_BUNDLE,FLOW_BUNDLE,WIDGET_BUNDLE,LOCK_BUNDLE,AIR_BUNDLE,TABLE_BUNDLE,TRPG_BUNDLE,FILES_BUNDLE,GITHUB_BUNDLE,STAGE_BUNDLE,OUTFIT_BUNDLE,VIEWER_BUNDLE]
   .map(bundle=>new URL(bundle[0],SCOPE).href));
 const retriedAssets=new Map();
 async function retryAsset(req,url,first) {
@@ -1573,6 +1566,11 @@ self.addEventListener("fetch", (event) => {
   if (credentialed(req,url)) return;
   if (url.protocol === "https:" && COVER_HOST.test(url.hostname) && (req.destination === "image" || /\.(jpe?g|png|webp)$/i.test(url.pathname))) { event.respondWith(cover(event, req)); return; }
   if (url.origin !== self.location.origin || !req.url.startsWith(SCOPE)) return;   // 外部的 API、字型、登入：不碰
+  // 舊捷徑或離線快取不能重新啟動已下架的展演頁。私人分鏡和歷史檔案仍保留。
+  if (/^os\/(?:Festival\.html(?:[?#]|$)|festival\/)/.test(url.href.slice(SCOPE.length))) {
+    event.respondWith(Promise.resolve(new Response('此應用已移除', {status:410,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}})));
+    return;
+  }
   if (url.pathname.endsWith("/sw.js") || /^api(?:\/|\?|$)/i.test(url.href.slice(SCOPE.length))) return;
   if (req.mode === "navigate") {
     if (!/(\/|\.html)$/.test(url.pathname)) return;   // 不是頁面檔（例：/intro 會被轉到 /intro/）：交給瀏覽器

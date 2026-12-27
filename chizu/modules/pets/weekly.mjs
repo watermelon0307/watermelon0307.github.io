@@ -10,7 +10,7 @@ import { Btn, IconBtn, Icon, Img, lightbox, toast, AreaLock } from '../../core/u
 import * as D from './data.mjs';
 import { Frame, wText, TypeIc, leftText } from './ui.mjs';
 import { PetBody, dressed } from './scene.mjs';
-import { money } from './wallet.mjs';
+import { money,sumCost } from './wallet.mjs';
 
 export const monday = (d = today()) => addDays(d, 1 - weekday(d));
 // 整段話太長，畫面查不到對照：外語時一句一句先換好再接起來
@@ -22,7 +22,7 @@ export function wrap(p, w) {
   const m = w.moments.find((x) => x.first) || w.moments.find((x) => x.title); if (m) out.push(T(`最值得收藏的是「${m.first || m.title}」那天。`)); return out.join('');
 }
 export function Weekly({ pet: p, query }) {
-  const pane = usePane(), [from, setFrom] = useState(query.w || monday()), [busy, setB] = useState(false), w = D.week(p.id, from), was = D.week(p.id, addDays(from, -7)), now = from === monday(), key = `${p.id}:${from}`, said = settings.get('pets.weekly', {})[key], cost = w.cost.reduce((a, e) => a + (e.amount || 0), 0), cur = settings.get('ledger.currency', 'TWD'), dif = (a, b, u) => (a && b && a !== b ? `上週 ${b}${u}` : '');
+  const pane = usePane(), [from, setFrom] = useState(query.w || monday()), [busy, setB] = useState(false), w = D.week(p.id, from), was = D.week(p.id, addDays(from, -7)), now = from === monday(), key = `${p.id}:${from}`, said = settings.get('pets.weekly', {})[key], cost = sumCost(w.cost), cur = settings.get('ledger.currency', 'TWD'), dif = (a, b, u) => (a && b && a !== b ? `上週 ${b}${u}` : '');
   const ai = async () => { setB(true); try { const t = await complete({ area: 'pets', use: 'write', system: '你幫飼主寫寵物的一週小結，溫柔、具體、兩三句，繁體中文（台灣用語）。只能用給你的紀錄，沒有的就不要提，不評論健康狀態、不給醫療建議、不自稱寵物。', prompt: JSON.stringify({ 名字: D.nameOf(p), 期間: `${w.from} 到 ${w.to}`, 餵食次數: w.feed || undefined, 吃了: w.kinds, 照護: w.care || undefined, 活動分鐘: w.act || undefined, 照片: w.photos.length || undefined, 手帳: w.moments.map((m) => [m.date, m.first, m.title, m.text].filter(Boolean).join('　')) }) }); settings.set('pets.weekly', (o = {}) => Object.fromEntries([...Object.entries(o).filter(([k]) => k !== key), [key, String(t).trim()]].slice(-60))); } catch (e) { toast(e.message || '現在寫不出來', { tone: 'bad' }); } setB(false); };
   const Num = ({ n, u, t, note }) => html`<div class="mf-wn"><span>${t}</span><b class=${n ? '' : 'is-none'}>${n || '未記錄'}${n ? html`<small>${unit(n, u)}</small>` : ''}</b>${note && html`<i>${note}</i>`}</div>`, Line = ({ icon, t, v, note }) => html`<li><${Icon} n=${icon} /><span>${t}</span><b class=${v ? '' : 'is-none'}>${v || '未記錄'}</b>${note && html`<small>${note}</small>`}</li>`;
   return html`<${Frame} title=${`${D.nameOf(p)}的一週小生活`} en="PAWS WEEKLY" class="mf-wk" back=${() => pane.go('#/pets/diary')} more=${() => [{ label: '印出或存成 PDF', icon: 'printer', run: () => import('./paper.mjs').then((m) => m.printWeek(p, w, said || wrap(p, w))) }]}>

@@ -12,7 +12,7 @@ export const TYPES = [
   { id: 'study', name: '書房', desc: '上課、讀書、複習', color: 'sea', pages: ['#/notes', '#/cards'], set: { sound: { rain: 0.35 }, focus: 25 } },
   { id: 'create', name: '創作房', desc: '畫畫、寫東西、做作品', color: 'strawberry', pages: ['#/canvas', '#/assets'], set: {} },
   { id: 'work', name: '工作室', desc: '專案、待辦、日程', color: 'cheese', pages: ['#/projects', '#/tasks', '#/calendar'], set: {} },
-  { id: 'life', name: '客廳', desc: '家裡的事和休閒', color: 'matcha', pages: ['#/kitchen', '#/ledger'], set: {} },
+  { id: 'life', name: '客廳', desc: '家裡的事和休閒', color: 'matcha', pages: ['#/ledger', '#/things'], set: {} },
   { id: 'meet', name: '會議室', desc: '開會、上課，不被打斷', color: 'cocoa', pages: ['#/meeting', '#/notes'], set: { quiet: true } },
   { id: 'rest', name: '臥室', desc: '睡前寫幾句，放點聲音', color: 'taro', pages: ['#/journal'], set: { quiet: true, look: { mode: 'dark' }, sound: { waves: 0.35 } } },
   { id: 'blank', name: '空房間', desc: '自己慢慢擺', color: 'caramel', pages: [], set: {} }

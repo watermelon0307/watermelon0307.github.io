@@ -29,12 +29,10 @@ export function year(y) {
 export const yearsWith = () => { const s = new Set(L.pick({}).map((e) => +e.date.slice(0, 4))); s.add(+today().slice(0, 4)); return [...s].sort((a, b) => b - a); };
 
 // ── 現金流 ── 手上的錢，加上已經排好的固定收支，再照平常的花費往下推
-export const liquid = () => L.accounts().filter((a) => ['cash', 'bank', 'epay', 'card'].includes(a.type) && !L.isPoint(a.currency));
-/** 平常一天花多少：最近 90 天、不含固定收支。記不到 14 天就不算 */
+export {liquid} from './forecast.mjs';
+import {predict} from './forecast.mjs';
 export function daily() { const T = today(), l = L.pick({ from: addDays(T, -90), to: addDays(T, -1), type: 'out', fixed: false }); if (!l.length) return null; const n = diffDays(l.at(-1).date, T); return n < 14 ? null : { v: L.total(l).out / n, n }; }
-export function flow(days, { usual = true } = {}) {
-  const T = today(), to = addDays(T, days), acc = liquid(), d = daily(), per = usual && d ? d.v : 0, start = acc.reduce((n, a) => n + (L.toBase({ currency: a.currency }, L.balance(a)) || 0), 0), ids = new Set(acc.map((a) => a.id)), ev = [];
-  for (const { sub: s, date } of L.ahead(addDays(T, 1), to)) { const v = L.toBase(s, s.amount); if (v == null) continue; if (s.type === 'move') { const a = ids.has(s.account), b = ids.has(s.to); if (a !== b) ev.push({ date, name: L.nameOf(s), v: b ? v : -v, sub: s }); continue; } ev.push({ date, name: L.nameOf(s), v: s.type === 'in' ? v : -v, sub: s }); }
-  const by = new Map(); for (const e of ev) by.set(e.date, (by.get(e.date) || 0) + e.v); let v = start, low = { date: T, v }; const line = [{ date: T, value: Math.round(v) }]; for (let i = 1; i <= days; i++) { const k = addDays(T, i); v += (by.get(k) || 0) - per; line.push({ date: k, value: Math.round(v) }); if (v < low.v) low = { date: k, v }; }
-  return { start, end: v, low, line, ev, per, d, in: ev.filter((e) => e.v > 0).reduce((n, e) => n + e.v, 0), out: -ev.filter((e) => e.v < 0).reduce((n, e) => n + e.v, 0), acc, to, none: !store.count('account') };
+export function flow(days,{usual=true,trial=[]}={}){
+  const d=daily(),per=usual&&d?Math.max(0,d.v):0;
+  return {...predict(days,{per,trial}),d};
 }

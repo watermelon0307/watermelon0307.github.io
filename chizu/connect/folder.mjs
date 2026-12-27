@@ -48,7 +48,7 @@ export const folderFiles = {
   put: (conn, path, data, { type, ifMatch, overwrite = true } = {}) => named(async () => {
     const old = await fileAt(conn, path).then((h) => h.getFile(), () => null);
     if (old && !overwrite) throw fail('conflict', `「${path}」已經存在`, {});
-    if (ifMatch && old && tagOf(old) !== ifMatch) throw fail('conflict', `「${path}」在別的地方改過了`, { steps: ['先重新讀取，再改一次'] });
+    if (ifMatch && (!old || tagOf(old) !== ifMatch)) throw fail('conflict', `「${path}」在別的地方改過了`, { steps: ['先重新讀取，再改一次'] });
     const h = await fileAt(conn, path, true), w = await h.createWritable(), blob = toBlob(data, type);
     try { await w.write(blob); await w.close(); } catch (e) { await w.abort?.().catch(() => {}); throw e; }        // 寫到一半失敗時，原本的檔案不會被動到
     return { path, etag: tagOf(await h.getFile()), size: blob.size };

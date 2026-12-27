@@ -1,6 +1,9 @@
 // 會動到資料的步驟：筆記、待辦、日程、收件箱、資料庫、通知、信件、檔案、備份、還原點、MCP。
 // 寫入都經過 util 的 write，可以整批撤銷；重複執行時更新同一份，不會多出一樣的。
+import {appAllows} from '../../core/app-access.mjs';
+import {shareableOwner} from '../../core/file-access.mjs';
 import { store } from '../../core/store.mjs';
+import { moneyRecord } from '../../modules/ledger/scope.mjs';
 import { settings } from '../../core/settings.mjs';
 import { db } from '../../core/db.mjs';
 import { blobs } from '../../core/blobs.mjs';
@@ -21,7 +24,8 @@ const notes = () => import('../../modules/notes/data.mjs');
 const blocksOf = async (md, title = '') => { const { mdToBlocks } = await import('../../fmt/md.mjs'), r = mdToBlocks(String(md || ''), { tex: true }); return r.title && r.title.trim() !== title ? mdToBlocks(String(md), { tex: true, keepTitle: true }).blocks : r.blocks; };
 const tagList = (v) => uniq(asList(v).flatMap((t) => String(typeof t === 'object' ? t.word || t.title || t.name || '' : t).split(/[,，、\s]+/)).map((t) => t.trim().replace(/^#/, '')).filter(Boolean)).slice(0, 20);
 const one = (v) => { const x = Array.isArray(v) ? v[0] : v; return x && typeof x === 'object' ? x.id : String(x ?? '').trim(); };
-const live = (id, kind, name) => { const o = store.peek(id); if (!o || o.kind !== kind || o.deletedAt) throw fail(`找不到這${name}，可能已刪除，請重新選擇`, 'notfound'); return o; };
+const live = (id, kind, name) => { const o = store.peek(id);
+  if(o&&['collection','record'].includes(kind)&&(!appAllows(o,true)||!shareableOwner(o)))throw fail('資料庫未開放工作流寫入。','denied'); if (!o || o.kind !== kind || o.deletedAt) throw fail(`找不到這${name}，可能已刪除，請重新選擇`, 'notfound'); return o; };
 
 // ---------- 筆記 ----------
 defineNode({
@@ -120,7 +124,7 @@ defineNode({
   outputs: [{ id: 'record', name: '資料內容', type: 'json', sample: { id: 'record_sample', title: '森林木屋參考圖' } }, { id: 'recordId', name: '資料編號', type: 'text', sample: 'record_sample' }],
   perm: 'database.write', summary: (p) => (p.collectionId ? `${p.recordId ? '改' : '加到'}「${clip(titleOf(store.peek(p.collectionId)) || '已刪掉的資料庫', 14)}」` : '還沒選資料庫'),
   preview: async ({ params: p }) => `會${p.recordId ? '修改' : '新增'}「${titleOf(live(p.collectionId, 'collection', '個資料庫'))}」的一筆：\n${bullets(Object.entries(p.values || {}).map(([k, v]) => `${k}：${clip(toText(v), 60)}`))}`,
-  run: async (ctx) => { const p = ctx.params, c = live(p.collectionId, 'collection', '個資料庫'), { title, props, lost } = cellsOf(c, p.values); if (lost.length) ctx.log(`「${titleOf(c)}」沒有這些欄位，先略過：${lost.join('、')}`, 'warn'); const old = one(p.recordId) ? live(one(p.recordId), 'record', '筆資料') : null; const { value, undoId } = await write(`自動化：寫進「${clip(titleOf(c), 20)}」`, () => (old ? { object: store.update(old.id, { ...(title !== undefined ? { title } : {}), props: { ...old.props, ...props } }) } : upsert(ctx, 'record', { title: title || '', collectionId: c.id, home: c.home || undefined, props }, { key: dedupeKey(ctx, [title, props], p.dedupe) }))); return { record: recordRow(value.object, c.fields), recordId: value.object.id, undoId, $undo: undoId }; }, undo: undoOf
+  run: async (ctx) => { const p = ctx.params, c = live(p.collectionId, 'collection', '個資料庫'), { title, props, lost } = cellsOf(c, p.values); if (lost.length) ctx.log(`「${titleOf(c)}」沒有這些欄位，先略過：${lost.join('、')}`, 'warn'); const old = one(p.recordId) ? live(one(p.recordId), 'record', '筆資料') : null; if(old&&old.collectionId!==c.id)throw fail('這筆資料不在指定表格。','denied'); const { value, undoId } = await write(`自動化：寫進「${clip(titleOf(c), 20)}」`, () => (old ? { object: store.update(old.id, { ...(title !== undefined ? { title } : {}), props: { ...old.props, ...props } }) } : upsert(ctx, 'record', { title: title || '', collectionId: c.id, home: c.home || undefined, props }, { key: dedupeKey(ctx, [title, props], p.dedupe) }))); return { record: recordRow(value.object, c.fields), recordId: value.object.id, undoId, $undo: undoId }; }, undo: undoOf
 });
 
 // ---------- 通知 ----------
@@ -160,7 +164,7 @@ defineNode({
 });
 
 // ---------- 備份、還原點 ----------
-const WHERE = () => [{ v: 'device', label: '下載至裝置' }, ...connectionsFor({ can: 'files' }).map((c) => ({ v: c.id, label: c.name }))], SCOPE = [{ v: 'all', label: '全部資料' }, { v: 'light', label: '全部資料，不含檔案' }, { v: 'notes', label: '只有筆記（Markdown）' }];
+const WHERE = () => [{ v: 'device', label: '下載至裝置' }, ...connectionsFor({ can: 'files' }).map((c) => ({ v: c.id, label: c.name }))], SCOPE = [{ v: 'all', label: '一般資料與附件（不含錢包）' }, { v: 'light', label: '一般資料（不含檔案與錢包）' }, { v: 'notes', label: '只有筆記（Markdown）' }];
 defineNode({
   type: 'backup.run', name: '備份', desc: '下載或備份至雲端', icon: 'archive', group: 'action', level: 'create', keywords: '備份 webdav 匯出 打包 雲端',
   fields: [{ id: 'target', label: '儲存位置', type: 'select', required: true, options: WHERE, hint: '雲端備份需先設定應用連接' }, { id: 'what', label: '備份內容', type: 'select', default: 'all', options: SCOPE }, { id: 'incremental', label: '無變動略過', type: 'toggle', default: true }, T('folder', '子資料夾', { default: '芝芝備份', advanced: true, when: (p) => p.target && p.target !== 'device' }), { id: 'keep', label: '保留份數', type: 'number', default: 14, min: 0, max: 365, advanced: true, when: (p) => p.target && p.target !== 'device', hint: '自動刪除最舊備份，0 為全部保留' }],
@@ -168,10 +172,10 @@ defineNode({
   perm: (p) => (p.target && p.target !== 'device' ? ['backup.run', 'backup.upload'] : 'backup.run'), summary: (p) => `${SCOPE.find((s) => s.v === (p.what || 'all'))?.label}・${WHERE().find((w) => w.v === p.target)?.label || '還沒選存到哪裡'}`,
   preview: async ({ params: p }) => `會備份${SCOPE.find((s) => s.v === (p.what || 'all'))?.label}，存到${WHERE().find((w) => w.v === p.target)?.label || '你選的地方'}。`,
   run: async (ctx) => {
-    const p = ctx.params, key = `flow.backup.${ctx.flow?.id}.${ctx.node?.id}`, last = (await db.kvGet(key)) || {}, what = p.what || 'all', list = what === 'notes' ? store.all('note', { archived: true }) : store.everything({ trash: true }), stamp = `${what}|${list.length}|${list.reduce((m, o) => Math.max(m, Date.parse(o.updatedAt) || 0), 0)}|${list.reduce((n, o) => n + (o.version || 0), 0)}`;
+    const p = ctx.params, key = `flow.backup.${ctx.flow?.id}.${ctx.node?.id}`, last = (await db.kvGet(key)) || {}, what = p.what || 'all', list = what === 'notes' ? store.all('note', { archived: true }) : [...store.everything(),...store.everything({trash:true})].filter(o=>!moneyRecord(o)), stamp = `${what}|${list.length}|${list.reduce((m, o) => Math.max(m, Date.parse(o.updatedAt) || 0), 0)}|${list.reduce((n, o) => n + (o.version || 0), 0)}`;
     if (p.incremental && last.stamp === stamp && last.target === p.target) { ctx.log('無變動，略過備份'); return { text: '無變動，略過備份', files: 0, bytes: 0, name: last.name || '' }; }
     let blob, name, count = list.length;
-    if (what === 'notes') { const { vaultZip } = await import('../../modules/notes/files.mjs'), r = await vaultZip(list.filter((n) => !n.secret && !n.deletedAt)); blob = new Blob([r], { type: 'application/zip' }); name = `芝芝筆記-${today()}.zip`; } else { const { makeBackup } = await import('../../modules/sync/backup.mjs'), r = await makeBackup({ files: what === 'all' }); blob = r.blob; name = r.name; count = r.count; }
+    if (what === 'notes') { const { vaultZip } = await import('../../modules/notes/files.mjs'), r = await vaultZip(list.filter((n) => !n.secret && !n.deletedAt)); blob = new Blob([r], { type: 'application/zip' }); name = `芝芝筆記-${today()}.zip`; } else { const { makeBackup } = await import('../../modules/sync/backup.mjs'), r = await makeBackup({ files: what === 'all',wallet:false }); blob = r.blob; name = r.name; count = r.count; }
     if (!p.target || p.target === 'device') (await import('../../core/ui.mjs')).download(blob, name);
     else { const f = filesOf(p.target), dir = safeName(p.folder ?? '芝芝備份'), path = (n) => (dir ? `${dir}/${n}` : n); if (dir) await f.mkdir(dir).catch(() => {}); await f.put(path(name), blob, { signal: ctx.signal, type: blob.type }); const mine = uniq([...(last.names || []), name]), keep = Number(p.keep ?? 14); last.names = mine; if (keep > 0) for (const n of mine.slice(0, Math.max(0, mine.length - keep))) { await f.remove(path(n), { signal: ctx.signal }).catch(() => {}); last.names = last.names.filter((x) => x !== n); } }
     await db.kvSet(key, { stamp, target: p.target, at: nowISO(), name, names: last.names || [] }); return { text: `備份了 ${count} ${what === 'notes' ? '則筆記' : '筆資料'}，共 ${sizeText(blob.size)}`, files: 1, bytes: blob.size, name };
@@ -192,5 +196,5 @@ defineNode({
   outputs: [{ id: 'result', name: '結果', type: 'json', sample: { ok: true } }, { id: 'text', name: '結果文字', type: 'longtext', sample: '完成' }],
   perm: (p) => 'mcp.call:' + (servers().find((s) => s.v === p.server)?.label || p.server || ''), summary: (p) => (p.tool ? show(p.tool) : '還沒選工具'),
   preview: async ({ params: p }) => `會呼叫 MCP 工具「${p.tool}」，送出：\n${clip(typeof p.args === 'string' ? p.args : JSON.stringify(p.args ?? {}, null, 2), 400)}`,
-  run: async (ctx) => { const p = ctx.params, { mcp } = await import('../../ai/mcp.mjs'), w = await mcp(); let args = p.args ?? {}; if (typeof args === 'string') { try { args = args.trim() ? JSON.parse(args) : {}; } catch { throw fail('JSON 格式錯誤', 'format'); } } const r = await w.run(p.server, p.tool, args, { confirmed: true, signal: ctx.signal }); if (!r.ok) throw fail(clip(r.text || 'MCP 服務回報失敗', 300), 'tool'); return { result: r.structured ?? r.text ?? null, text: r.text || '' }; }
+  run: async (ctx) => { const p = ctx.params, { runConnected } = await import('../../ai/mcp.mjs'); let args = p.args ?? {}; if (typeof args === 'string') { try { args = args.trim() ? JSON.parse(args) : {}; } catch { throw fail('JSON 格式錯誤', 'format'); } } const r = await runConnected(p.server,p.tool,args,{signal:ctx.signal}); return { result: r.structured ?? r.text ?? null, text: r.text || '' }; }
 });

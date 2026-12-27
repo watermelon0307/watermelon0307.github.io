@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 T('對照表：每行四欄、佔位符一致、英韓沒有漏翻的字', async () => {
@@ -14,21 +14,27 @@ T('對照表：每行四欄、佔位符一致、英韓沒有漏翻的字', async
   }
   assert.deepEqual(bad.slice(0, 20), []);
 });
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (l, size, hash) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page');
     await p.evaluate(async (l) => { const { store } = await import('/chizu/core/store.mjs'), { today } = await import('/chizu/core/time.mjs'); store.create('task', { title: '今天的設定', status: 'todo', start: today() }); store.create('note', { title: '首頁' }); await store.flush(); localStorage.setItem('warmth.lang', l); }, l);
-    await p.reload(); await p.waitForSelector('.cz-page'); await p.waitForTimeout(700); await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(700); return p;
+    // 冷啟動載入字表和模組時會先出現骨架頁，等目標文字真的出現再核對。
+    await p.reload(); await p.waitForSelector('.cz-page');
+    await p.evaluate((h) => { location.hash = h; }, hash);
+    await p.getByText(hash==='#/tasks'?'今天的設定':'语言').first().waitFor();
+    return p;
   };
   await Promise.all([
     ...[['en', "Today's tasks", 'Language'], ['ja', '今日のタスク', '言語'], ['ko', '오늘 할 일', '언어']].map(([l, tasks, word]) => T(`${l}：畫面換語言，標題照使用者寫的，手機不超出`, async () => {
       const p = await start(l, 'phone', '#/tasks'); const text = await p.evaluate(() => document.body.innerText); assert.ok(text.includes('今天的設定'), '使用者的標題不能被換掉'); assert.equal(await p.evaluate(() => document.documentElement.lang), l);
-      for (const h of ['#/settings/lang', '#/flow/settings', '#/today']) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(700); assert.deepEqual(await overflow(p), [], h); if (h.includes('lang')) assert.ok((await p.evaluate(() => document.body.innerText)).includes(word)); if (h === '#/today') assert.ok((await p.evaluate(() => document.body.innerText)).includes(tasks)); }
+      for (const h of ['#/settings/lang', '#/flow/settings', '#/today']) { await p.evaluate((h) => { location.hash = h; }, h); if(h.includes('flow'))await p.waitForSelector('.fs-set');
+        else await p.getByText(h.includes('lang')?word:tasks).first().waitFor();
+        assert.deepEqual(await overflow(p), [], h); if (h.includes('lang')) assert.ok((await p.evaluate(() => document.body.innerText)).includes(word)); if (h === '#/today') assert.ok((await p.evaluate(() => document.body.innerText)).includes(tasks)); }
       assert.equal(await p.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('task')[0].title), '今天的設定');
     })),
     T('簡體：由餘溫的字表轉；設定裡換語言會重新打開', async () => {
       const p = await start('zh-Hans', 'phone', '#/settings/lang'); assert.ok((await p.evaluate(() => document.body.innerText)).includes('语言'));
-      await p.evaluate(async () => { const { setLang } = await import('/chizu/core/lang.mjs'); setTimeout(() => setLang('zh-Hant'), 50); }); await p.waitForTimeout(1800); assert.ok((await p.evaluate(() => document.body.innerText)).includes('語言')); assert.equal(await p.evaluate(() => localStorage.getItem('warmth.lang')), 'zh-Hant');
+      await p.evaluate(async () => { const { setLang } = await import('/chizu/core/lang.mjs'); setTimeout(() => setLang('zh-Hant'), 50); }); await p.getByText('語言').first().waitFor(); assert.ok((await p.evaluate(() => document.body.innerText)).includes('語言')); assert.equal(await p.evaluate(() => localStorage.getItem('warmth.lang')), 'zh-Hant');
     })
   ]);
 });

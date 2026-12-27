@@ -1,3 +1,4 @@
+import { areaOf } from '../../core/privacy.mjs';
 // 垃圾桶：30 天後自動清掉；清掉時一起收走已經沒有人用到的檔案。
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -5,7 +6,7 @@ import { db } from '../../core/db.mjs';
 import { blobs } from '../../core/blobs.mjs';
 
 export const days = () => settings.get('trash.days', 30);
-const HIDE = new Set(['chat']);
+const HIDE = new Set(['chat',...areaOf('money').kinds]);
 export const dead = () => store.everything({ trash: true }).filter((o) => !HIDE.has(o.kind)).sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt));
 /** 同一次（時間完全一樣）刪掉的放在一起，可以一起放回去 */
 export function batches(list) { const out = []; for (const o of list) { const g = out[out.length - 1]; if (g && g.at === o.deletedAt) { g.list.push(o); } else out.push({ key: o.id, at: o.deletedAt, list: [o] }); } return out; }

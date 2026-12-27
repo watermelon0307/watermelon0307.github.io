@@ -45,11 +45,27 @@ function sweep(order, goal) {
 
 // 每個節點的理想位置＝上一層（或下一層）鄰居的中位數；沒有鄰居的留在原位
 function settle(list, side, tilt) {
-  const want = new Map();
-  for (const v of list) { const near = v[side].map((s) => (side === 'up' ? s.a.pos + s.pa : s.b.pos + s.pb)).sort((a, b) => a - b); if (near.length) want.set(v, middle(near)); }
-  const free = list.filter((v) => want.has(v)).sort((a, b) => want.get(a) - want.get(b) || (tilt ? b.pos - a.pos : a.pos - b.pos));
-  let k = 0; const next = list.map((v) => (want.has(v) ? free[k++] : v));
-  next.forEach((v, i) => { v.pos = i; list[i] = v; });
+  if (list.length < 2) return;
+  const free = [], up = side === 'up';
+  for (const v of list) {
+    const edges = v[side];
+    if (!edges.length) continue;
+    let want;
+    if (edges.length === 1) {
+      const s = edges[0];
+      want = up ? s.a.pos + s.pa : s.b.pos + s.pb;
+    } else {
+      const near = edges.map(s => up ? s.a.pos + s.pa : s.b.pos + s.pb);
+      if (near.length > 2) near.sort((a, b) => a - b);
+      want = middle(near);
+    }
+    free.push({ v, want });
+  }
+  free.sort((a, b) => a.want - b.want || (tilt ? b.v.pos - a.v.pos : a.v.pos - b.v.pos));
+  for (let i = 0, k = 0; i < list.length; i++) {
+    if (list[i][side].length) list[i] = free[k++].v;
+    list[i].pos = i;
+  }
 }
 function middle(p) {
   const m = p.length >> 1; if (p.length % 2) return p[m]; if (p.length === 2) return (p[0] + p[1]) / 2;
@@ -61,29 +77,77 @@ function swapNeighbors(order) {
   for (let again = 0, better = true; better && again < 12; again++) {
     better = false;
     for (const list of order) for (let i = 0; i + 1 < list.length; i++) {
-      const v = list[i], w = list[i + 1], now = pairCross(v, w), then = pairCross(w, v);
-      if (then < now) { list[i] = w; list[i + 1] = v; w.pos = i; v.pos = i + 1; better = true; }
+      const v = list[i], w = list[i + 1];
+      if (swapGain(v, w) > 0) { list[i] = w; list[i + 1] = v; w.pos = i; v.pos = i + 1; better = true; }
     }
   }
 }
-// v 在 w 左邊時，兩者的線彼此交叉幾次
-function pairCross(v, w) {
-  const count = (a, b, at) => { let c = 0; for (const s of a) for (const t of b) if (at(s) > at(t) + 1e-9) c++; return c; };
-  return count(v.up, w.up, (s) => s.a.pos + s.pa) + count(v.down, w.down, (s) => s.b.pos + s.pb);
+// 相鄰兩點只有彼此的連線需要比較。一次計算兩種順序的差值，保留相同端點的容差。
+function swapGain(v, w) {
+  let gain = 0;
+  for (const s of v.up) {
+    const x = s.a.pos + s.pa;
+    for (const t of w.up) {
+      const y = t.a.pos + t.pa;
+      if (x > y + 1e-9) gain++;
+      else if (y > x + 1e-9) gain--;
+    }
+  }
+  for (const s of v.down) {
+    const x = s.b.pos + s.pb;
+    for (const t of w.down) {
+      const y = t.b.pos + t.pb;
+      if (x > y + 1e-9) gain++;
+      else if (y > x + 1e-9) gain--;
+    }
+  }
+  return gain;
 }
 
-// 總交叉數。照上端排好後，下端的「逆序對」就是交叉（用累加樹算，線很多也快）
+// 上端相同的線按下端從小到大排，彼此不算交叉。合併排序只計算嚴格的逆序對，
+// 避免每一層每一輪都建立端點集合、排名表和累加樹。兩個陣列在各層間重用。
+function inversions(a, temp, start, end) {
+  if (end - start <= 16) {
+    let n = 0;
+    for (let i = start + 1; i < end; i++) {
+      const x = a[i];
+      let j = i;
+      while (j > start && x < a[j - 1]) { a[j] = a[j - 1]; j--; }
+      a[j] = x;
+      n += i - j;
+    }
+    return n;
+  }
+  const mid = (start + end) >> 1;
+  let n = inversions(a, temp, start, mid) + inversions(a, temp, mid, end);
+  if (a[mid - 1] <= a[mid]) return n;
+  for (let i = start; i < mid; i++) temp[i] = a[i];
+  let i = start, j = mid;
+  for (let k = start; i < mid; k++) {
+    if (j === end || temp[i] <= a[j]) a[k] = temp[i++];
+    else { a[k] = a[j++]; n += mid - i; }
+  }
+  return n;
+}
+
 export function countCrossings(layers) {
+  const low = [], temp = [], segs = [];
   let total = 0;
   for (const list of layers) {
-    const segs = list.flatMap((v) => v.down.map((s) => ({ top: v.pos + s.pa, low: s.b.pos + s.pb }))).sort((a, b) => a.top - b.top || a.low - b.low); if (segs.length < 2) continue;
-    const slots = [...new Set(segs.map((s) => s.low))].sort((a, b) => a - b), at = new Map(slots.map((v, i) => [v, i])), tree = new Int32Array(slots.length + 1); let seen = 0;
-    for (let i = 0; i < segs.length;) {
-      let j = i; while (j < segs.length && segs[j].top === segs[i].top) j++;      // 同一個出口出來的線不算互相交叉
-      for (let k = i; k < j; k++) { let below = 0; for (let t = at.get(segs[k].low) + 1; t > 0; t -= t & -t) below += tree[t]; total += seen - below; }
-      for (let k = i; k < j; k++) { for (let t = at.get(segs[k].low) + 1; t < tree.length; t += t & -t) tree[t]++; seen++; }
-      i = j;
+    let size = 0;
+    for (const v of list) {
+      for (const s of v.down) {
+        const edge = segs[size] || (segs[size] = {});
+        edge.top = v.pos + s.pa;
+        edge.low = s.b.pos + s.pb;
+        size++;
+      }
     }
+    if (size < 2) continue;
+    segs.length = size;
+    segs.sort((a, b) => a.top - b.top || a.low - b.low);
+    for (let i = 0; i < size; i++) low[i] = segs[i].low;
+    total += inversions(low, temp, 0, size);
   }
   return total;
 }

@@ -15,8 +15,9 @@ export default defineModule({
   commands: [
     { id: 'notes.new', title: '寫一篇筆記', icon: 'pen-line', keywords: '新筆記 空白 note', keys: 'alt+shift+n', run: () => go('#/notes/' + keepFresh(makeNote()).id) },
     { id: 'notes.today', title: '今天的每日筆記', icon: 'calendar-days', keywords: '日記 日誌 daily', keys: 'alt+d', run: () => go('#/notes/' + daily(undefined, { create: true }).id) },
+    { id: 'notes.exchange',title:'筆記對照',icon:'arrow-left-right',keywords:'同步 目錄 Obsidian Markdown WebDAV Memos Flomo',run:()=>go('#/agents/exchange') },
     { id: 'notes.import', title: '匯入筆記', icon: 'file-up', keywords: 'obsidian notion markdown word 搬家', run: async () => (await import('./files.mjs')).openImport() },
-    ...(host() ? [{ id: 'notes.memo', title: '備忘錄', icon: 'notepad', keywords: '備忘 memo 便條', run: () => go('#/notes?view=memo') }] : [])
+    { id: 'notes.memo', title: '備忘錄', icon: 'notepad', keywords: '備忘 memo 便條', run: () => go('#/notes?view=memo') }
   ],
   quick: [{ id: 'note', title: '筆記', act: '寫筆記', icon: 'note', tint: 'taro', order: 3, tool: 'create_note', plain: true, files: true, verb: '存成筆記', run: () => go('#/notes/' + keepFresh(makeNote()).id), args: (t, { files }) => ({ title: t.split('\n')[0].trim().slice(0, 60), markdown: t.split('\n').slice(1).join('\n').trim(), files }) }],
   widgets: [W('daily', '今天寫幾句', '直接寫進今天的每日筆記', 'calendar-days', ['m', 's', 'l']), W('pick', '一篇筆記', '把常看的一篇放在今日', 'pin', ['m', 's', 'l'])],

@@ -537,4 +537,81 @@ export default `
 {n} 筆到期待確認|{n} due to confirm|期限の確認待ち {n} 件|확인할 만기 {n}건
 {0}，{1} 天後|{0}, in {1} days|{0}、{1} 日後|{0}, {1}일 뒤
 30 天內沒有|None in 30 days|30 日以内はなし|30일 안에 없음
+隨身|Carry-on|手荷物|휴대품
+已加入行李|Added to packing list|持ち物に追加しました|짐 목록에 추가했습니다
+依預報整理行李|Pack for the weather|天気に合わせた持ち物|날씨에 맞춰 짐 꾸리기
+已列入|On your list|追加済み|목록에 있음
+降雨機率|Chance of rain|降水確率|강수 확률
+最大風速|Peak wind|最大風速|최대 풍속
+紫外線指數|UV index|紫外線指数|자외선 지수
+選擇預報日期|Choose a day|予報日を選択|예보 날짜 선택
+搜尋城市|Find city|都市を検索|도시 검색
+重選城市|Change city|都市を変更|도시 변경
+更新預報|Refresh forecast|予報を更新|예보 새로고침
+取得預報|Get forecast|予報を見る|예보 가져오기
+停止查詢|Stop search|検索を中止|검색 중지
+資料來源|Source|提供元|출처
+天氣未提供|No weather data|天気情報なし|날씨 정보 없음
+這個城市沒有可用的預報。|No forecast is available for this city.|この都市の予報はありません。|이 도시의 예보가 없습니다.
+雨具|Rain gear|雨具|우비
+可能下雨|Possible rain|雨の可能性|비 올 가능성
+保暖外套|Warm coat|防寒コート|따뜻한 외투
+薄外套|Light jacket|薄手の上着|가벼운 겉옷
+早晚偏涼|Cool mornings or evenings|朝晩は涼しめ|아침저녁으로 쌀쌀
+日夜溫差較大|Large day and night temperature range|昼夜の寒暖差|일교차가 큼
+防曬用品|Sun protection|日焼け対策|자외선 차단 용품
+紫外線較強|High UV|強い紫外線|자외선 강함
+水壺|Water bottle|水筒|물병
+白天偏熱|Hot during the day|日中の暑さ|더운 낮
+防風外套|Windbreaker|ウインドブレーカー|바람막이
+風速較高|Strong wind|強い風|강한 바람
+防滑鞋|Shoes with grip|滑りにくい靴|미끄럼 방지 신발
+可能下雪|Possible snow|雪の可能性|눈 올 가능성
+票券|Tickets|チケット|티켓
+旅費|Expenses|旅費|여행 경비
+已結束|Ended|終了|종료됨
+想去哪裡走走？|Where to next?|次はどこへ？|다음 여행지는 어디인가요?
+新增旅程|New trip|旅行を追加|여행 추가
+查看旅程|View trip|旅程を見る|여행 보기
+旅程已變更，請重新開啟。|This trip changed. Reopen it.|旅程が変わりました。開き直してください。|여행 정보가 바뀌었습니다. 다시 여세요.
+找餐廳|Restaurants|レストランを探す|식당 찾기
+天氣預報|Forecast|天気予報|날씨 예보
+地點或關鍵字|Place or keyword|場所やキーワード|장소 또는 키워드
+Google 天氣搜尋|Google weather search|Google で天気を検索|Google 날씨 검색
+Apple 地圖|Apple Maps|Apple マップ|Apple 지도
+探索目的地|Explore destination|目的地を探す|목적지 탐색
+隨身工具|Travel tools|旅先のツール|여행 도구
+匯出旅程|Export trip|旅程を書き出す|여행 내보내기
+日曆 ICS|ICS calendar|カレンダー ICS|ICS 달력
+與其他安排重疊|Overlaps other plans|他の予定と重複|다른 일정과 겹침
+記旅費|Add cost|旅費を記録|경비 추가
+新增行程|Add stop|予定を追加|일정 추가
+這天還有空白|No stops yet|この日は空いています|아직 일정이 없습니다
+批量安排|Plan multiple stops|まとめて予定を作成|일정 일괄 추가
+新增行李|Add packing item|持ち物を追加|짐 추가
+收拾進度|Packing progress|荷造りの進捗|짐 꾸리기 진행률
+旅行票券|Travel tickets|旅行チケット|여행 티켓
+加入票券|Add ticket|チケットを追加|티켓 추가
+使用日期|Use date|利用日|사용일
+旅程|Trip|旅行|여행
+旅行選單|Trip menu|旅行メニュー|여행 메뉴
+編輯旅行|Edit trip|旅行を編集|여행 편집
+這次旅程目前無法查看。|Trip unavailable.|この旅程を今は表示できません。|여행을 볼 수 없습니다.
+旅程足跡|Trips|旅行の記録|여행 기록
+搜尋旅程、目的地|Search trips or places|旅行・目的地を検索|여행, 목적지 검색
+沒有符合的旅程。|No matching trips.|一致する旅行はありません。|일치하는 여행이 없습니다.
+加入行李 {p} 件|Pack {p} item[s]|持ち物を {p} 件追加|짐 {p}개 추가
+旅程日期不在預報內，以下是當地近期天氣。|Trip dates are outside the forecast. Showing upcoming local weather.|旅行日は予報の範囲外です。直近の天気を表示します。|여행 날짜가 예보 기간 밖이라 가까운 날씨를 표시합니다.
+只顯示已取得預報的旅程日期。|Only trip dates with a forecast are shown.|旅程のうち予報のある日だけ表示します。|예보가 있는 여행 날짜만 표시됩니다.
+當地日期 · 攝氏溫度 · 每日最高降雨機率。空白資料以「—」標示。|Local dates, °C and peak daily rain chance. A dash means unavailable.|現地の日付、摂氏、1日の最高降水確率です。情報がない場合は「—」です。|현지 날짜, 섭씨, 일일 최대 강수 확률입니다. 자료 없음은 ‘—’로 표시됩니다.
+點「搜尋城市」只會將上方的城市名稱送到 Open-Meteo。請勿填入住址。|Find city sends only the city name above to Open-Meteo. Leave out street addresses.|都市名のみを Open-Meteo に送信します。住所は入力しないでください。|도시 검색을 누르면 위 도시 이름만 Open-Meteo에 전송합니다. 집 주소는 입력하지 마세요.
+請輸入 2 到 80 個字的城市名稱。|Enter a city name of 2 to 80 characters.|都市名を2～80文字で入力してください。|도시 이름을 2자에서 80자로 입력하세요.
+只傳送所選城市的約略座標。旅行日期和行李清單留在本機。|Only approximate city coordinates are sent. Trip dates and packing lists stay on your device.|都市のおおよその座標だけを送信します。日程と持ち物は端末に残ります。|도시의 대략적인 좌표만 전송합니다. 날짜와 짐 목록은 기기에 남습니다.
+找不到這個城市，可以改用當地名稱或英文。|City not found. Try the local or English name.|都市が見つかりません。現地の名前か英語でお試しください。|도시를 찾을 수 없습니다. 현지 언어나 영어로 검색하세요.
+沒取得完整預報，請稍後重試。|Incomplete forecast. Try again later.|予報が不完全です。しばらくしてからやり直してください。|예보가 불완전합니다. 나중에 다시 시도하세요.
+無法查詢城市，請確認網路連線。|Check your connection and try finding the city again.|接続を確認してもう一度検索してください。|네트워크 연결을 확인하고 다시 검색하세요.
+這次回傳的資料太大，已停止讀取。|The response was too large to read.|データが大きすぎるため読み込みを中止しました。|데이터가 너무 커서 읽기를 중지했습니다.
+純本機模式下不會查詢外部地圖或天氣。|Local-only mode blocks external maps and weather.|端末のみのモードでは外部の地図や天気を検索できません。|기기 전용 모드에서는 외부 지도나 날씨를 검색할 수 없습니다.
+地圖與天氣會先讓你確認查詢位置。|Review the location before looking up maps or weather.|地図や天気は場所を確認してから検索できます。|장소를 확인한 다음 지도와 날씨를 검색합니다.
+開啟外部網站時會帶入上面的地點或關鍵字。芝芝不會取得你的即時位置。|External sites receive the place or keyword above. Your live location is never requested.|外部サイトには上の文字列を渡します。現在地は取得しません。|외부 사이트에는 위 장소나 키워드가 전달됩니다. 현재 위치는 가져오지 않습니다.
 `;

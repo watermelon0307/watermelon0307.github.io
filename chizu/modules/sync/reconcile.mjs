@@ -24,7 +24,8 @@ function mix(base, a, b) {
  * local：Map(id→物件)；meta：{ id: { vv, k, gone } }；base：{ id: [{ vv, o }] 這樣東西最近幾次的樣子 }；remotes：[{ items:[{ id, vv, o }|{ id, vv, gone }] }]；me：這台的編號
  * → { put, gone, conflicts:[{ id, mine, lost }], changed }；meta 和 base 直接改
  */
-export function reconcile({ local, meta, base, remotes, me }) {
+export function reconcile({ local, meta, base, remotes, me, chooseWhole }) {
+  const versions=new Map();
   const put = new Map(), gone = new Set(), conflicts = [], bump = (m) => { m.vv = { ...m.vv, [me]: (m.vv[me] || 0) + 1 }; }; let changed = false;
   for (const o of local.values()) { const k = stamp(o), m = meta[o.id]; if (!m) { meta[o.id] = { vv: isPrefs(o) ? {} : { [me]: 1 }, k }; changed = true; } else if (m.gone || m.k !== k) { bump(m); m.k = k; delete m.gone; changed = true; } }
   for (const id in meta) if (!meta[id].gone && !local.has(id)) { bump(meta[id]); meta[id].gone = true; delete meta[id].k; delete base[id]; changed = true; }
@@ -38,7 +39,26 @@ export function reconcile({ local, meta, base, remotes, me }) {
     if (e.gone) { m.vv = vv; bump(m); continue; }
     if (m.gone) { take(e.id, e.o, vv); bump(meta[e.id]); continue; }
     if (same(mine, e.o)) { m.vv = vv; continue; }
+    if(chooseWhole){
+      // 同一筆金額與帳戶、幣別不能分欄拼湊。等完整清單到齊再請本人挑選。
+      const group=versions.get(e.id)||[{o:mine,vv:m.vv,local:!!local.get(e.id)&&same(local.get(e.id),mine)}];
+      if(!group.some(x=>same(x.o,e.o)))group.push({o:e.o,vv:e.vv,device:r.name,source:r.id});
+      versions.set(e.id,group);
+      m.vv=vv;
+      bump(m);
+      continue;
+    }
     const x = mix(root(base[e.id], e.vv), mine, e.o); if (!same(x.o, mine)) take(e.id, x.o, vv); else meta[e.id].vv = vv; if (!same(x.o, e.o)) bump(meta[e.id]); base[e.id] = note(base[e.id], e.vv, e.o); if (x.lost && !isPrefs(mine)) conflicts.push({ id: e.id, mine, lost: x.lost, where: x.where || [] });
+  }
+  if(versions.size){
+    const picks=chooseWhole(versions);
+    for(const [id,group] of versions){
+      const mine=now(id),chosen=group[picks.get(id)];
+      if(!chosen)throw Error('請先選擇要保留的版本。');
+      if(!same(mine,chosen.o))take(id,chosen.o,meta[id].vv);
+      for(const other of group)if(other!==chosen)
+        conflicts.push({id,mine,lost:other.o,resolved:true});
+    }
   }
   for (const id in meta) if (id[0] === '@' && !Object.keys(meta[id].vv).length) { bump(meta[id]); changed = true; }
   for (const id in meta) if (!meta[id].gone) { const o = now(id); if (o) base[id] = note(base[id], meta[id].vv, o); }

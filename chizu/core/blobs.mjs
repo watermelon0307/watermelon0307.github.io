@@ -5,24 +5,50 @@ import { newId } from './id.mjs';
 import { nowISO } from './time.mjs';
 
 const urls = new Map(), pending = new Map();
+function release(id) {
+  pending.delete(id);
+  if (urls.has(id)) { URL.revokeObjectURL(urls.get(id)); urls.delete(id); }
+}
 export const blobs = {
-  async put(blob, { name = blob.name || '未命名', id = newId('blob') } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO() }]); return id; },
+  async put(blob, { name = blob.name || '未命名', id = newId('blob'),private:restricted=false } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO(),...(restricted&&{private:true}) }]); release(id); return id; },
+  async addPrivate(rows,name){
+    const at=nowISO();
+    if(rows.length)await db.addBlobs(rows.map(({id,blob})=>({id,blob,name,mime:blob.type,size:blob.size,at,private:true})));
+  },
   get: (id) => db.get('blobs', id),
   async blob(id) { return (await db.get('blobs', id))?.blob || null; },
   async url(id) {
     if (!id) return null; if (urls.has(id)) return urls.get(id);
-    if (!pending.has(id)) pending.set(id, db.get('blobs', id).then((r) => { pending.delete(id); if (!r) return null; const u = URL.createObjectURL(r.blob); urls.set(id, u); return u; }));
+    if (!pending.has(id)) {
+      const job = db.get('blobs', id).then(r => {
+        if (pending.get(id) !== job || !r) return null;
+        const url = URL.createObjectURL(r.blob);
+        urls.set(id,url);
+        return url;
+      }).finally(() => { if (pending.get(id) === job) pending.delete(id); });
+      pending.set(id,job);
+    }
     return pending.get(id);
   },
-  async remove(ids) { ids = [].concat(ids); await db.write('blobs', [], ids); ids.forEach((i) => { if (urls.has(i)) { URL.revokeObjectURL(urls.get(i)); urls.delete(i); } }); },
+  async remove(ids) { ids = [].concat(ids); await db.write('blobs', [], ids); ids.forEach(release); },
   all: () => db.all('blobs'), keys: () => db.keys('blobs')
 };
 // 元件裡用：const src = useBlobUrl(id)（id 也可以直接是網址）
 export function useBlobUrl(id) {
   const direct = typeof id === 'string' && !id.startsWith('blob_') ? id : null;
-  const [u, set] = useState(direct || urls.get(id) || null);
-  useEffect(() => { if (direct || !id) { set(direct); return; } let live = true; blobs.url(id).then((x) => live && set(x)); return () => { live = false; }; }, [id]);
-  return direct || u;
+  const [, set] = useState(null);
+  useEffect(() => {
+    if (direct || !id) return;
+    let live = true;
+    const read = () => blobs.url(id).then(url => {
+      if (live) set(url);
+    }).catch(() => { if (live) set(null); });
+    read();
+    window.addEventListener('chizu:blobs',read);
+    return () => { live = false; window.removeEventListener('chizu:blobs',read); };
+  }, [id]);
+  // 取下一張照片的空檔不能顯示上一張卡片或收據。
+  return direct || urls.get(id) || null;
 }
 // 找出物件裡引用到的所有 blob id（清理沒人用的檔案、匯出備份時用）
 export function blobIdsIn(value, out = new Set()) { if (typeof value === 'string') { if (/^blob_[0-9A-Z]{26}$/.test(value)) out.add(value); } else if (value && typeof value === 'object') for (const k in value) blobIdsIn(value[k], out); return out; }

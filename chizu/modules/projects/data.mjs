@@ -14,7 +14,7 @@ export const COLUMNS = () => [{ id: 'todo', name: '待處理', color: 'cocoa' },
 export const colsOf = (p) => (p.columns?.length ? p.columns : COLUMNS());
 
 const NONE = [], group = (kind) => computed(() => { const m = new Map(); for (const o of store.all(kind, { archived: false })) if (o.projectId) { const l = m.get(o.projectId); l ? l.push(o) : m.set(o.projectId, [o]); } return m; });
-const byTask = group('task'), byMoney = group('expense'), byTime = group('session');
+const byTask = group('task'), byTime = group('session');
 export const tasksOf = (id) => byTask.value.get(id) || NONE, alive = (id) => tasksOf(id).filter((t) => t.status !== 'cancelled');
 const inside = (t) => t.parentId && store.peek(t.parentId)?.projectId === t.projectId && !store.peek(t.parentId).deletedAt;
 
@@ -40,7 +40,6 @@ export function burn(p) {
   const end = p.due && p.due > T ? p.due : T, n = diffDays(from, end), step = Math.max(1, Math.ceil(n / 36)), days = [...new Set([...Array.from({ length: Math.floor(n / step) + 1 }, (_, i) => i * step), diffDays(from, T), n])].sort((a, b) => a - b); return days.map((i) => { const d = addDays(from, i); return { date: d, 剩下: d <= T ? l.filter((t) => born(t) <= d).filter((t) => !(t.status === 'done' && dateOf(t.doneAt || t.updatedAt) <= d)).length : null, ...(p.due && { 照期限: Math.max(0, Math.round(l.length * (1 - i / Math.max(1, diffDays(from, p.due))) * 10) / 10) }) }; });
 }
 export const minutesOf = (p) => ({ spent: tasksOf(p.id).reduce((n, t) => n + (t.spentMinutes || 0), 0) + (byTime.value.get(p.id) || NONE).filter((s) => !s.taskId && s.type !== 'break').reduce((n, s) => n + (s.minutes || 0), 0), plan: alive(p.id).reduce((n, t) => n + (t.estimate || 0), 0) });
-export const moneyOf = (p) => (byMoney.value.get(p.id) || NONE).reduce((n, e) => n + (e.type === 'in' ? -1 : e.type === 'out' ? 1 : 0) * (e.amount || 0) * (e.rate || 1), 0);
 export const lately = (p, n = 7) => alive(p.id).filter((t) => t.status === 'done' && t.doneAt && dateOf(t.doneAt) > addDays(today(), -n)).sort((a, b) => Date.parse(b.doneAt) - Date.parse(a.doneAt));
 
 // ── 階段 ──

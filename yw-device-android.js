@@ -94,6 +94,14 @@
     var u = String(url || "");
     if (/^(io\.github\.watermelon0307\.)?warmth:/.test(u)) {
       var path = u.replace(/^(io\.github\.watermelon0307\.)?warmth:\/\//, "").split(/[?#]/)[0];
+      if (path === "wallet") {
+        // 捷徑只能選入口，不能在網址指定金額、帳戶或觸發寫入。
+        var paths = { add:"?new=out", bills:"/list", budget:"/budget", subs:"/fixed?t=sub", funds:"/funds", widgets:"/widgets" };
+        var view = new URL(u).searchParams.get("view");
+        var target = Object.prototype.hasOwnProperty.call(paths,view) ? paths[view] : "";
+        O.nav(new URL("os/Chizu.html#/ledger" + target,W.document.baseURI).href,{});
+        return true;
+      }
       if (path === "screen" || path === "capture") { W.YWDevice && W.YWDevice.screenSense.openPanel({}); return true; }   // 泡泡的「給 TA 看這個畫面」
       u = path === "watch" ? "watch" : path === "nudge" ? "chat" : path === "device" ? "device" : "";
     }
@@ -284,6 +292,11 @@
     var app = args.app ? ctx.core.apps.find(args.app) : null;
     return nat(ctx, "notificationsRecent", { app: app ? app.id : (args.app || ""), since: Number(args.since) || 0, limit: Number(args.limit) || 10 }).then(function (r) {
       if (!r.ok) return r;
+      if (args.by === "chizu.ledger") {
+        r.logWhat = "核對付款通知";
+        r.logPreview = "";
+        return r;
+      }
       r.logPreview = clip((r.items || []).map(function (x) { return x.appName + "｜" + x.title + "：" + x.text; }).join("\n"), 300);
       if (!(r.items || []).length) r.logPreview = "（沒有新的通知）";
       return r;
@@ -366,6 +379,23 @@
     if (lastInfo && !(args && args.fresh)) return { ok: true, info: lastInfo };
     return nat(ctx, "capabilities", {}).then(function (r) { if (r.ok && r.android) lastInfo = r.android; return r.ok ? { ok: true, info: lastInfo || {} } : r; });
   };
+  methods["widget.wallet"] = function (args, ctx) {
+    if (args.action === "pin" && args.approved === true)
+      return nat(ctx, "walletCard", { action:"pin", approved:true });
+    if (args.action === "clear" || args.action === "status") return nat(ctx, "walletCard", { action: args.action });
+    if (args.action !== "save" || args.approved !== true || typeof args.currency !== "string" || !/^[A-Z]{3}$/.test(args.currency))
+      return fail("denied", "請在起司錢包確認當日摘要");
+    var card = { action:"save", approved:true, currency:args.currency };
+    var fields = ["spending", "available", "progress", "renewal"];
+    for (var i = 0; i < fields.length; i++) {
+      var key = fields[i], amount = args[key];
+      if (key !== "spending" && amount == null) continue;
+      if (!Number.isFinite(amount) || Math.abs(amount) > 1e14 || key === "progress" && (amount < 0 || amount > 1) || key === "renewal" && amount < 0)
+        return fail("error", "錢包摘要的數字不完整");
+      card[key] = amount;
+    }
+    return nat(ctx, "walletCard", card);
+  };
   methods["android.guide"] = function (args) {
     var g = guide(args && args.id, (args && args.brand) || (lastInfo && lastInfo.brand) || "");
     return g ? { ok: true, guide: g } : fail("unsupported", "沒有這一項的說明");
@@ -373,6 +403,9 @@
 
   /* ---------- 原生事件 → 核心（先過隱私開關） ---------- */
   function listen(ctx) {
+    if (W.document && W.document.addEventListener) {
+      W.document.addEventListener("yowen:logout",function () { methods["widget.wallet"]({action:"clear"},ctx); });
+    }
     var p = ctx.core.native.plugin(PLUGIN);
     if (!p || typeof p.addListener !== "function") return;
     var on = function (type, fn) { try { p.addListener(type, function (d) { try { fn(d || {}); } catch (e) { /* 一個事件壞掉不影響其他 */ } }); } catch (e) { /* 略過 */ } };

@@ -1,10 +1,10 @@
 // 吃什麼：dish 是自己加的菜或店。
-//   dish  title、way 'out' 外食｜'order' 外送｜'home' 自己煮｜null 都可以、meals ['早餐'…]（空的是都可以）、price、rate 1–5、tags、note、off 先不要選、eaten [{ date, meal }]
+//   dish  title、way 'out' 外食｜'order' 外送｜null 都可以、meals ['早餐'…]（空的是都可以）、price、rate 1–5、tags、note、off 先不要選、eaten [{ date, meal }]
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, addDays, diffDays } from '../../core/time.mjs';
 
-export const MEALS = ['早餐', '午餐', '點心', '晚餐', '宵夜'], WAYS = [['out', '外食', 'store'], ['order', '外送', 'bike'], ['home', '自己煮', 'chef-hat']];
+export const MEALS = ['早餐', '午餐', '點心', '晚餐', '宵夜'], WAYS = [['out', '外食', 'store'], ['order', '外送', 'bike']];
 export const wayName = (w) => WAYS.find((x) => x[0] === w)?.[1] || '';
 export const mealNow = (h = new Date().getHours()) => (h < 4 ? '宵夜' : h < 10 ? '早餐' : h < 15 ? '午餐' : h < 17 ? '點心' : h < 21 ? '晚餐' : '宵夜');
 export const all = () => store.all('dish').sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0) || (a.title || '').localeCompare(b.title || '', 'zh-Hant'));
@@ -15,7 +15,7 @@ export const filterNow = () => ({ way: '', max: 0, days: 3, ...settings.get('eat
 export function parse(text) {
   let t = ` ${String(text || '').trim()} `; const o = { title: '', meals: [], way: null, price: null, tags: [] };
   t = t.replace(/\s#(\S+)/g, (_, x) => { o.tags.push(x); return ' '; }); for (const m of MEALS) t = t.replace(new RegExp(`\\s${m}(?=\\s)`), () => { o.meals.push(m); return ''; });
-  t = t.replace(/\s(外食|內用|外送|外帶|自己煮|自煮|在家煮)(?=\s)/, (_, x) => { o.way = /外送|外帶/.test(x) ? 'order' : /煮/.test(x) ? 'home' : 'out'; return ''; }).replace(/\s(?:NT)?\$?(\d{1,5})\s*(?:元|塊)?(?=\s)/, (_, n) => { o.price = +n; return ''; }); o.title = t.trim().replace(/\s+/g, ' ').slice(0, 60); return o;
+  t = t.replace(/\s(外食|內用|外送|外帶)(?=\s)/, (_, x) => { o.way = /外送|外帶/.test(x) ? 'order' : 'out'; return ''; }).replace(/\s(?:NT)?\$?(\d{1,5})\s*(?:元|塊)?(?=\s)/, (_, n) => { o.price = +n; return ''; }); o.title = t.trim().replace(/\s+/g, ' ').slice(0, 60); return o;
 }
 export function add(list, label) {
   const have = new Set(all().map((d) => d.title)), l = list.map((x) => (typeof x === 'string' ? parse(x) : x)).filter((x) => x.title && !have.has(x.title) && have.add(x.title)); if (!l.length) return [];

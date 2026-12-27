@@ -5,3 +5,24 @@
 .sy-cors { font-size: var(--fs-s); line-height: 1.6; color: var(--ink-2); } .sy-cors summary { min-height: 36px; display: flex; align-items: center; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .sy-cors p { margin: 4px 0 8px; } .sy-cors pre { font-family: var(--f-mono); font-size: var(--fs-x); background: var(--fill); border-radius: var(--r-m); padding: 12px; overflow: auto; margin: 0 0 8px; } .sy-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .sy-file { display: grid; gap: 2px; margin: 0; } .sy-file b { font-weight: var(--w-t); } .sy-file span { font-size: var(--fs-s); color: var(--ink-2); }
 @container pane (max-width: 600px) { .sy-top { padding: 16px; } .sy-act { width: 100%; } .sy-act > * { flex: 1; } .sy-ways { grid-template-columns: 1fr; } }
 .sy .cz-list > .cz-field.is-row { padding: 8px 0 12px; }
+
+.sy-compare { display:grid; gap:14px; min-width:0; }
+.sy-compare header, .sy-compare footer { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.sy-compare > header { justify-content:space-between; }
+.sy-compare > footer { justify-content:flex-end; }
+.sy-options { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,216px),1fr)); gap:12px; }
+.sy-options label { padding:14px; border:1px solid var(--line-2); border-radius:var(--r-m); cursor:pointer; overflow-wrap:anywhere; min-width:0; }
+.sy-options .is-picked { background:var(--fill); box-shadow:inset 0 0 0 2px var(--sea-ink); }
+.sy-options input { accent-color:var(--sea-ink); width:18px; height:18px; }
+.sy-options dl { display:grid; gap:10px; margin:12px 0 0; }
+.sy-compare > header b { overflow-wrap:anywhere; }
+.sy-options header strong { font-variant-numeric:tabular-nums; font-size:var(--fs-t); margin-inline-start:auto; }
+.sy-options dl > div { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
+.sy-options dd { margin:0; white-space:pre-wrap; font-variant-numeric:tabular-nums; }
+.sy-options small,.sy-options dt { color:var(--ink-2); font-size:var(--fs-s); }
+
+
+.sy-now.is-review { flex-wrap:wrap; row-gap:8px; }
+.sy-now.is-review > .ic { color:var(--ink-2); }
+.sy-now .sy-check { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+@container pane (max-width:600px) { .sy-now .sy-check { width:100%; } }

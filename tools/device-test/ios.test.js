@@ -25,6 +25,8 @@ function fakePlugin(over = {}) {
     nudgeStatus: rec('nudgeStatus', { rules: [], pending: [] }),
     widgetUpdate: rec('widgetUpdate', { ok: true }),
     widgetClear: rec('widgetClear', { ok: true }),
+    agendaPick: rec('agendaPick',{ok:true,items:[]}),
+    walletCard: rec('walletCard', { ok: true }),
     charactersSet: rec('charactersSet', (a) => ({ count: a.characters.length })),
   };
   Object.assign(p, over);
@@ -304,6 +306,12 @@ module.exports = async function (t) {
     env.__native.fire('deeplink', { url: 'warmth://watch' });
     await run();
     t.eq(navs.pop(), 'os/Watch.html', 'warmth://watch → 一起看');
+    env.__native.fire('deeplink', { url: 'io.github.watermelon0307.warmth://wallet?view=add&amount=300' });
+    await run();
+    t.eq(navs.pop(), 'os/Chizu.html#/ledger?new=out', '快速記帳只開草稿，不接受外部金額');
+    env.__native.fire('deeplink', { url: 'warmth://wallet?view=__proto__' });
+    await run();
+    t.eq(navs.pop(), 'os/Chizu.html#/ledger', '未知的錢包入口只打開首頁');
     env.__native.fire('deeplink', { url: 'warmth://chat?character=official_shenyan' });
     await run();
     t.eq([navs.pop(), ss.get('wos.openConv')], ['os/Main.dc.html', 'c_1'], 'warmth://chat?character= → 找到一對一聊天再打開');
@@ -336,6 +344,25 @@ module.exports = async function (t) {
     sub({ type: 'message', message: { sender: 'user', kind: 'text', content: '嗯' } });
     await run();
     t.eq(fp.last('widgetUpdate'), { characterId: 'official_shenyan', name: '沈硯', line: '', mood: '', at: 99, avatar: undefined }, 'TA 傳訊息：更新小工具；預設不帶 TA 說的話（鎖定畫面看得到）');
+    const windowDays = {kind:'task',from:'2026-12-25',to:'2026-12-30',timezone:'Asia/Taipei'};
+    const result = await D.call('agenda.pick',{...windowDays, calendarId:'不能替使用者選清單'});
+    t.ok(result.ok && Array.isArray(result.items),'帶入提醒事項');
+    t.eq(fp.last('agendaPick'),windowDays,'只能選時段，清單一定要在原生視窗選');
+    t.ok(!(await D.call('agenda.pick',{...windowDays,kind:'all'})).ok,'不可一次讀整個資料庫');
+    D.privacy.pauseAll(true);
+    t.ok(!(await D.call('agenda.pick',windowDays)).ok,'裝置暫停期間不可讀取');
+    t.eq(fp.count('agendaPick'),1,'不送不合規的裝置請求');
+    D.privacy.pauseAll(false);
+    const summary = { action:'save', approved:true, currency:'TWD', spending:820, available:1920, progress:0.425, renewal:149 };
+    await D.call('widget.wallet', { ...summary, merchant:'不得送出', name:'不得送出', line:'不得送出' });
+    t.eq(fp.last('walletCard'),summary,'只送出錢包欄位白名單');
+    for (const bad of [{approved:false},{progress:2},{currency:'bad'},{spending:'abc'},{action:'share'}]) {
+      const x=await D.call('widget.wallet',{ ...summary, ...bad });
+      t.eq(x.ok,false,'拒絕未授權及非數字摘要');
+    }
+    t.eq(fp.count('walletCard'),1,'拒絕的內容不傳給原生層');
+    await D.call('widget.wallet',{action:'clear',spending:900});
+    t.eq(fp.last('walletCard'),{action:'clear'},'撤回顯示時不帶數字');
     t.eq((await D.call('widget.prefs', {})).line, false, '「小工具顯示 TA 說的話」預設關');
     await D.call('widget.prefs', { line: true });
     t.eq(fp.last('widgetUpdate').line, '今天也辛苦了', '她打開之後：小工具馬上帶上最後一句（去掉標記）');

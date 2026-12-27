@@ -11,6 +11,7 @@ const P={
   memo:'M6 5.5h12v14H6zM9 3.8v3.4M15 3.8v3.4M9 11h6M9 14.5h4',
   flow:'M4.5 5h6v5h-6zM13.5 14h6v5h-6zM7.5 10v4a2.5 2.5 0 0 0 2.5 2.5h3.5',
   all:'M5 5h5.5v5.5H5zM13.5 5H19v5.5h-5.5zM5 13.5h5.5V19H5zM13.5 13.5H19V19h-5.5z',
+  wallet:'M4 8V6a2 2 0 0 1 2-2h10v4M4 8h16v12H6a2 2 0 0 1-2-2ZM20 12h-4a2 2 0 0 0 0 4h4',
   board:'M5 5h4v14H5zM10.5 5h4v9h-4zM16 5h3v11.5h-3z',
   desk:'M4 4.5h7v7H4zM13 4.5h7v4h-7zM13 10.5h7v9h-7zM4 13.5h7v6H4z',
   files:'M4 7.5a2 2 0 0 1 2-2h3.6l2 2.3H18a2 2 0 0 1 2 2v6.7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z',
@@ -28,7 +29,7 @@ const svg=d=>h`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[d]}"/></
 const QUICK=[['#/today','今日','today'],['#/tasks','待辦','check'],['#/calendar','日程','day'],['#/notes','筆記','note'],['#/flow','自動化','flow'],['#/apps','全部','all']];
 // 圖示、名稱、說明、目的地；說明後面的 id 是讀到真實狀態時要換掉的那一行
 const AREAS=[
-  ['projects','專案',[['board','專案看板','進度、任務與里程碑','#/projects'],['desk','工作空間','今天、釘選與桌面布局','Workspace.html','todo'],['files','檔案','文件、資料夾與回收站','Files.html'],['memo','備忘錄','隨手記，也能從桌面打開','#/notes?view=memo','memo']]],
+  ['projects','專案',[['board','專案看板','進度、任務與里程碑','#/projects'],['desk','工作空間','今天、釘選與桌面布局','Workspace.html','todo'],['files','檔案','文件、資料夾與回收站','Files.html'],['wallet','起司錢包','記帳、預算、訂閱與資產','#/ledger'],['memo','備忘錄','隨手記錄、搜尋與整理','#/notes?view=memo','memo']]],
   ['code','程式碼',[['git','GitHub','帶倉庫進來改，看過差異再推','GitHub.html','git'],['code','開發者控制台','編輯、預覽與發行 SDK 應用','Developer.html'],['app','我的應用','描述一句，做出小程式','Market.html#mine','apps'],['bug','開發者中心','API、Webhook 與執行紀錄','#/dev']]],
   ['connect','連接',[['chip','芝芝的模型','API Key、用途與上限','#/ai/models'],['globe','角色的模型','聊天角色使用的 AI','AI.html','ai'],['plug','MCP 服務','接上外部工具','#/ai/connect','mcp'],['all','萬物互聯','工具市集、外賣與 QQ','Connect.html']]],
   ['skills','技能',[['star','Skills','教芝芝做事的方法','#/ai/skills'],['flow','Flow Studio','工作流與背景執行','Flow.html'],['lock','權限','哪些事要先問你','#/ai/perms']]],
@@ -55,12 +56,19 @@ async function live() {
 live();W.onVisibility?.(on=>{if (on)live();});
 
 /* 芝芝：第一次要用才載入；關掉只是收起來，回來還在原處 */
-let app=null;
+let app=null, pending='';
+function deliver(){
+  if (!pending || !app?.contentWindow?.WOS?.open) return;
+  const hash=pending;pending='';app.contentWindow.WOS.open(hash);
+}
 function open(hash) {
   layer.hidden=false;root.classList.add('is-app');main.inert=true;
-  if (app) {app.contentWindow?.WOS?.open?.(hash);app.focus();return;}
+  if (app) {pending=hash;deliver();app.focus();return;}
   app=document.createElement('iframe');app.title='芝芝';app.allow='microphone; camera; clipboard-read; clipboard-write; fullscreen; screen-wake-lock';app.src='../chizu/index.html'+hash;
-  app.addEventListener('load',()=>layer.classList.add('is-on'),{once:true});layer.append(app);
+  // 啟動中連點不同捷徑時，只套用最後一個目的地。等芝芝自己的導覽也準備好。
+  app.addEventListener('load',()=>{layer.classList.add('is-on');deliver();},{once:true});
+  app.addEventListener('chizu-ready',deliver);
+  layer.append(app);
 }
 function close() {layer.hidden=true;root.classList.remove('is-app');main.inert=false;}
 const under=W.handleBack;

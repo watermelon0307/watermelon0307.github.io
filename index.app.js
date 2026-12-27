@@ -52888,7 +52888,7 @@ function ywCoreApp(e) {
   api.post('/api/core/stage/actors/:cid/review',run((c,h,b)=>stageActor(c,b||{})));
   api.get('/api/core/stage',run((c,h)=>ywVirtualFiles(A,h).listing({stage:true,q:c.req.query('q')||'',
     cursor:Number(c.req.query('cursor')||0)})));
-  api.get('/api/core/stage/:id/festival',run((c,h)=>ywDirector(A,h).festival(c.req.param('id'),c.req.query('cues')==='1')));
+  api.get('/api/core/stage/:id/preview',run((c,h)=>ywDirector(A,h).preview(c.req.param('id'),c.req.query('cues')==='1')));
   api.get('/api/core/stage/:id',run((c,h)=>ywDirector(A,h).read(c.req.param('id'))));
   api.post('/api/core/stage',run((c,h,b)=>ywDirector(A,h).save(b)));
   api.post('/api/core/stage/:id/step',run((c,h,b)=>ywDirector(A,h).step(c.req.param('id'),b)));

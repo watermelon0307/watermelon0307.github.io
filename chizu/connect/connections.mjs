@@ -24,7 +24,7 @@ const patch = (id, change) => settings.set(KEY, (l = []) => l.map((c) => (c.id =
 function handleOf(c, { secretOf, keep }) {
   const s = serviceOf(c.service);
   const conn = {
-    id: c.id, name: c.name || s.name, service: s, config: c.config, allow: c.allow || [],
+    id: c.id, revision: c.revision, name: c.name || s.name, service: s, config: c.config, allow: c.allow || [],
     has: (field) => !!secretOf.has(field),
     secret: (field, url) => secretOf.get(field, url),
     keep, // (field, value)：服務自己換到新的權杖時存回去
@@ -84,7 +84,8 @@ export async function addConnection(serviceId, { name, config = {}, secrets: sec
   const c = { id: 'conn_' + shortId(8), service: s.id, name: nameFor(box.name, result), config: conn.config, secrets: {}, allow: box.allow, createdAt: nowISO(), usedAt: null, status: statusOf(result) };
   if (folder) await db.kvSet(FOLDER + c.id, folder);
   settings.set(KEY, (l = []) => [...l, c]);
-  await saveSecrets(c, s, box.secret);
+  try { await saveSecrets(c, s, box.secret); }
+  catch (e) { await dropConnection(c.id); throw e; }
   return peek(c.id);
 }
 // 同一個服務連第二個帳號時，用帳號名稱區分
@@ -95,9 +96,13 @@ export async function updateConnection(id, { name, allow, config, secrets: secre
   const s = serviceOf(c.service), next = config ? tidy(s, { ...c.config, ...config }) : c.config;
   if (config) {
     const before = hostsFor(s, c.config).join(), after = hostsFor(s, next).join(), kept = Object.keys(c.secrets || {}).filter((f) => !secret?.[f]);
+    if (s.can.includes('project-source') && kept.length && JSON.stringify(next) !== JSON.stringify(c.config)) {
+      throw fail('setup','變更專案或轉接位置時，請另建連線。');
+    }
     if (before !== after && kept.length) throw fail('setup', '換了主機，金鑰和密碼要重新貼一次', { steps: ['這樣原本的密碼才不會被送到別的地方'] });
   }
-  patch(id, { ...(name !== undefined ? { name: name.trim() || s.name } : {}), ...(allow ? { allow } : {}), ...(config ? { config: next } : {}) });
+  const revision = s.can.includes('project-source') && (config || allow || secret) ? { revision: (c.revision || 0) + 1 } : {};
+  patch(id, { ...revision, ...(name !== undefined ? { name: name.trim() || s.name } : {}), ...(allow ? { allow } : {}), ...(config ? { config: next } : {}) });
   if (folder) await db.kvSet(FOLDER + id, folder);
   if (secret && Object.keys(secret).length) await saveSecrets(peek(id), s, secret);
   return peek(id);
@@ -105,17 +110,17 @@ export async function updateConnection(id, { name, allow, config, secrets: secre
 
 const statusOf = (r) => (r ? { ok: true, at: nowISO(), who: r.who || '', note: r.note || '', warn: r.warn || '' } : null);
 const badStatus = (e) => ({ ok: false, at: nowISO(), code: e.code || 'server', message: e.message });
-async function check(conn) {
+async function check(conn, { tryWriting = false } = {}) {
   const s = conn.service, r = (await s.test(conn)) || {};
-  if (s.files?.tryWrite && conn.allow.includes('update') && !r.warn) { try { await tryWrite(conn, s.files); r.note = [r.note, '可以讀寫'].filter(Boolean).join('・'); } catch (e) { r.warn = `可以讀，但不能寫：${e.message}`; } }
+  if (tryWriting && s.files?.tryWrite && conn.allow.includes('update') && conn.allow.includes('delete') && !r.warn) { try { await tryWrite(conn, s.files); r.note = [r.note, '可以讀寫'].filter(Boolean).join('・'); } catch (e) { r.warn = `可以讀，但不能寫：${e.message}`; } }
   return { ok: true, ...r };
 }
 // 備份要真的寫得進去才算通：寫一個小檔再刪掉
-async function tryWrite(conn, files) { const f = '.chizu-check.txt'; await files.put(conn, f, '芝芝的連線測試，可以刪除', {}); await files.remove(conn, f, {}); }
+async function tryWrite(conn, files) { const f = '.chizu-check-' + shortId(14) + '.txt'; await files.put(conn, f, '芝芝的連線測試，可以刪除', { overwrite:false }); await files.remove(conn, f, {}); }
 /** 不丟錯：{ ok, who, note, warn } 或 { ok:false, error } */
-export async function testConnection(id) {
+export async function testConnection(id, options) {
   const c = peek(id);
-  try { const r = await check(handle(c)); patch(id, (x) => ({ status: { ...statusOf(r), who: r.who || x.status?.who || '' } })); return r; }
+  try { const r = await check(handle(c),options); patch(id, (x) => ({ status: { ...statusOf(r), who: r.who || x.status?.who || '' } })); return r; }
   catch (e) { const error = asConnectError(e); if (c) patch(id, (x) => ({ status: { ...badStatus(error), who: x.status?.who || '' } })); return { ok: false, error }; }
 }
 export const asConnectError = (e) => (e instanceof ConnectError ? e : fail('server', e?.message || '出了一點問題'));
@@ -128,6 +133,7 @@ export async function dropConnection(id) {
   settings.set(KEY, (l = []) => l.filter((x) => x.id !== id));
   for (const n of Object.values(c.secrets || {})) await secrets.remove(n);
   await db.kvDel(FOLDER + id);
+  await db.kvDel('notes.exchange.' + id);
   return { flows, revoked };
 }
 
@@ -150,7 +156,7 @@ function allowed(c, s, level) {
   throw fail('denied', `你沒有允許「${c.name}」${LEVEL_NAMES[level]}`, { steps: [`到第三方連接的「${c.name}」打開「${LEVEL_NAMES[level]}」`] });
 }
 // 每分鐘最多記一次，避免迴圈裡一直寫設定
-const used = (id) => { const c = peek(id); if (!c.usedAt || Date.now() - Date.parse(c.usedAt) > 60000 || c.status?.ok === false) patch(id, (x) => ({ usedAt: nowISO(), status: x.status?.ok === false ? { ...x.status, ok: true, code: undefined, message: undefined, at: nowISO() } : x.status })); };
+const used = (id) => { const c = peek(id); if (!c) return; if (!c.usedAt || Date.now() - Date.parse(c.usedAt) > 60000 || c.status?.ok === false) patch(id, (x) => ({ usedAt: nowISO(), status: x.status?.ok === false ? { ...x.status, ok: true, code: undefined, message: undefined, at: nowISO() } : x.status })); };
 const broken = (id, e) => { if (['auth', 'expired', 'cors', 'missing'].includes(e.code)) patch(id, (x) => ({ status: { ...badStatus(e), who: x.status?.who || '' } })); };
 async function guarded(id, level, fn) {
   const c = peek(id); const conn = handle(c); allowed(c, conn.service, level);

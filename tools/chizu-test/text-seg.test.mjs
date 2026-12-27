@@ -101,3 +101,11 @@ test('檔案規矩：詞庫 60 KB 以內、不用 lookbehind、沒有外部網�
     assert.doesNotMatch(src, /\bDate\.now\(|new Date\(\)|Math\.random\(|localStorage|document\./, `${name} 應該是純函式`);
   }
 });
+both('同批重複內容的文字、位置與詞類跟逐筆分詞一致',()=>{
+  const cutsByRun=new Map();
+  for(const s of ['聚會記錄，咖啡三十元。','12:03，聚會記錄，咖啡三十元。','聚會記錄，咖啡三十元。聚會記錄','2026.12 喝咖啡、在家辦公','東京で楽しかったです。','喝咖啡、在家辦公','小林·一誠，東京で楽しかったです。']){
+    assert.deepEqual(tokens(s,{cutsByRun}),tokens(s));
+    assert.deepEqual(tokens(s,{spaces:true,cutsByRun}),tokens(s,{spaces:true}));
+  }
+  assert.ok(cutsByRun.size>0);
+});

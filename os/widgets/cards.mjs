@@ -2,6 +2,7 @@ import {h} from '../shared/markup.mjs';
 import {widgetTitle} from '../shared/widget-labels.mjs';
 import {t,lang} from './strings.mjs';
 const icons={
+  money:'M3 8V6a2 2 0 0 1 2-2h13v4M3 6a2 2 0 0 0 2 2h16v12H5a2 2 0 0 1-2-2V6Zm18 6h-4a2 2 0 0 0 0 4h4',
   clock:'M12 7v5l4 2M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
   month:'M6 4h12a2 2 0 0 1 2 2v14H4V6a2 2 0 0 1 2-2ZM8 2v4M16 2v4M4 9h16M8 13h2M14 13h2M8 16h2',
   tasks:'M3 6l2 2 4-5M12 6h9M3 13l2 2 4-5M12 13h9M4 20h5m3 0h9',
@@ -16,6 +17,9 @@ const icons={
 };
 export const title=k=>widgetTitle(k,lang());
 export const route={
+  money:'Chizu.html#/ledger',addMoney:'Chizu.html#/ledger?new=out',moneyBills:'Chizu.html#/ledger/list',
+  moneySubs:'Chizu.html#/ledger/fixed?t=sub',moneyFund:'Chizu.html#/ledger/funds',
+  moneyBudget:'Chizu.html#/ledger/budget',moneyTools:'Chizu.html#/ledger/widgets',
   clock:'Clock.dc.html',month:'Settings.dc.html#todo',tasks:'Settings.dc.html#todo',
   agenda:'Settings.dc.html#todo',files:'Files.html',table:'Files.html',stage:'Stage.html',receipts:'Universe.html'
 };
@@ -51,6 +55,10 @@ function clock(now) {
   </div>`;
 }
 function rows(kind,size,value,now){
+  if(kind==='money'){
+    const actions=['addMoney','moneyBills','moneyBudget','moneySubs','moneyFund','moneyTools'].slice(0,size==='l'?6:size==='m'?3:1);
+    return h`<div class="money-actions">${actions.map(k=>btn('open',title(k),k))}</div>`;
+  }
   if(kind==='month')return month(now);
   if(kind==='clock')return clock(now);
   if(!value)return h`<p class="blank">${icon('locked')} ${t('內容已隱藏')}</p>`;

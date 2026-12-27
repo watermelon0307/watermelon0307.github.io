@@ -2,12 +2,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import process from 'node:process';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, { timeout: 60000 }, fn));
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/today', o = {}) => { const p = await open({ size, path: '/chizu/' + hash, clock: '10:00', ...o }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(400); p.all = (kind) => p.evaluate(async (k) => (await import('/chizu/core/store.mjs')).store.all(k), kind); p.day = (n) => p.evaluate(async (n) => { const { today, addDays } = await import('/chizu/core/time.mjs'); return addDays(today(), n); }, n); return p; };
   const plus = async (p) => { await p.locator('.sh-plus').first().click(); await p.waitForSelector('.sh-cap'); await p.waitForTimeout(250); return p.locator('.sh-cap textarea'); }, on = (p) => p.locator('.sh-to .is-on').textContent(), write = async (p, box, t) => { await box.fill(t); await p.waitForTimeout(420); };
   await Promise.all([
@@ -23,7 +23,9 @@ await withBrowser(async ({ open }) => {
     }),
     T('一次好幾件、看不出來的放收件箱、關掉再打開字還在', async () => {
       const p = await start('desktop'), box = await plus(p); await write(p, box, '忽然想到可以把陽台改成小花園'); assert.equal(await on(p), '收件箱'); assert.equal(await p.locator('.sh-plan').count(), 0); await p.keyboard.press('Escape'); await p.waitForSelector('.sh-cap', { state: 'detached' }); const again = await plus(p); assert.equal(await again.inputValue(), '忽然想到可以把陽台改成小花園');
-      await p.getByRole('button', { name: '放進收件箱' }).click(); await p.waitForTimeout(400); assert.equal((await p.all('inbox')).length, 1); const b2 = await plus(p); assert.equal(await b2.inputValue(), '', '存好就清掉'); await write(p, b2, '買牛奶\n下週一交報告\n後天早上九點看牙醫'); assert.equal(await p.locator('.sh-plan').count(), 3); assert.equal(await p.locator('.sh-to .is-on').count(), 0); await p.getByRole('button', { name: '建立 3 項' }).click(); await p.waitForTimeout(500); assert.equal((await p.all('task')).length, 2); assert.equal((await p.all('event')).length, 1); assert.deepEqual(p.errors, []);
+      await p.getByRole('button', { name: '放進收件箱' }).click(); await p.waitForTimeout(400); assert.equal((await p.all('inbox')).length, 1); const b2 = await plus(p); assert.equal(await b2.inputValue(), '', '存好就清掉'); await write(p, b2, '買牛奶\n下週一交報告\n後天早上九點看牙醫');
+      await p.locator('.sh-plan').first().waitFor();
+      assert.equal(await p.locator('.sh-plan').count(), 3); assert.equal(await p.locator('.sh-to .is-on').count(), 0); await p.getByRole('button', { name: '建立 3 項' }).click(); await p.waitForTimeout(500); assert.equal((await p.all('task')).length, 2); assert.equal((await p.all('event')).length, 1); assert.deepEqual(p.errors, []);
     }),
     T('筆記：空的直接開一篇；打了字就存成內容，Enter 是換行', async () => {
       const p = await start(), box = await plus(p); await p.locator('.sh-q', { hasText: '筆記' }).click(); await p.waitForFunction(() => /#\/notes\/./.test(location.hash)); await p.waitForTimeout(300);

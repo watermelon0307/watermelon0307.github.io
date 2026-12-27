@@ -7,7 +7,7 @@ const show = (state, title, text) => { document.body.dataset.state = state; docu
 const waiting = () => { try { return JSON.parse(sessionStorage.getItem(WAITING)); } catch { return null; } };
 
 function deliver() {
-  const ch = new BroadcastChannel(CHANNEL), message = { type: 'back', params };
+  const ch = new BroadcastChannel(CHANNEL+'.'+params.state), message = { type: 'back', params };
   return new Promise((done) => {
     const t = setTimeout(() => { ch.close(); done(false); }, 1500);
     ch.onmessage = (e) => { if (e.data?.type === 'got' && e.data.state === params.state) { clearTimeout(t); ch.close(); done(true); } };

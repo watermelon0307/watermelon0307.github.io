@@ -1,14 +1,15 @@
 // 流程裡的「檔案」可能是 Blob、blob 編號、檔案物件或 { blobId }：上傳前統一成 { blob, name }。
 import { blobs, blobIdsIn } from '../core/blobs.mjs';
+import {mayUseFile} from '../core/file-access.mjs';
 import { store } from '../core/store.mjs';
 import { fail } from './errors.mjs';
 
 export async function fileIn(value, label = '檔案') {
   const v = Array.isArray(value) ? value[0] : value;
   if (v instanceof Blob) return { blob: v, name: v.name || label };
-  if (v?.blob instanceof Blob) return { blob: v.blob, name: v.name || label };
+  if (v?.blob instanceof Blob&&mayUseFile(v)) return { blob: v.blob, name: v.name || label };
   const obj = typeof v === 'string' && !v.startsWith('blob_') ? store.get(v) : v, id = typeof v === 'string' && v.startsWith('blob_') ? v : [...blobIdsIn(obj)][0], got = id && await blobs.get(id);
-  if (!got) throw fail('bad', `找不到要送出的${label}`, { steps: ['確認上一步真的有產生檔案', '檔案可能已經刪掉了'] });
+  if (!mayUseFile(got)) throw fail('bad', `找不到要送出的${label}`, { steps: ['確認上一步真的有產生檔案', '檔案可能已經刪掉了'] });
   return { blob: got.blob, name: obj?.name || obj?.title || got.name };
 }
 // 下載回來的檔案收進芝芝，後面的步驟可以接著用

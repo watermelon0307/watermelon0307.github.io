@@ -13,7 +13,7 @@ import { Mini } from './mini.mjs';
 import { turn, launch, coinText, flows } from './parts.mjs';
 
 loadCSS(new URL('./market.css', import.meta.url).href);
-const TONE = { day: 'cheese', notes: 'matcha', study: 'taro', work: 'sea', create: 'strawberry', life: 'caramel', safe: 'cocoa', net: 'gray' };
+const TONE = { day: 'cheese', notes: 'matcha', study: 'taro', work: 'sea', create: 'strawberry', life: 'caramel', money:'matcha',homecare:'sea',journey:'taro', safe: 'cocoa', net: 'gray' };
 const made = new Map(), flowFor = (t) => { if (!made.has(t.id)) { try { made.set(t.id, t.make({})); } catch (e) { console.warn('模板畫不出來', t.id, e); made.set(t.id, null); } } return made.get(t.id); };
 const shelf = (t) => SHELVES.find((s) => s.id === t.group);
 
@@ -27,7 +27,7 @@ function needs(t) {
 function Detail({ t }) {
   const pane = usePane(), [vars, setVars] = useState(() => Object.fromEntries(t.vars.map((v) => [v.id, v.default]))), [tried, setTried] = useState(false), def = useMemo(() => ({ fields: t.vars.map((v) => (v.options === null ? { ...v, options: () => connectionsFor({ can: 'files' }).map((c) => ({ v: c.id, label: c.name })) } : v)) }), [t]);
   const flow = useMemo(() => { try { return t.make(vars); } catch { return flowFor(t); } }, [t, vars]), miss = unfilled(def, vars), need = needs(t), lack = need.filter((n) => n.ok === false), cost = estimate(flow).perRun[1], perms = neededPermissions(flow).map(permInfo), near = TEMPLATES.filter((x) => x.group === t.group && x.id !== t.id).slice(0, 3);
-  const keep = () => { const { id, ...x } = flow; return store.create('flow', { ...x, tags: [({ day: '生活管理', notes: '知識管理', study: '學習計畫', work: '工作', create: '影音創作', life: '生活', safe: '資料', net: '資料同步' })[t.group]] }, { label: `加入「${t.title}」` }); };
+  const keep = () => { const { id, ...x } = flow; return store.create('flow', { ...x, tags: [({ day: '生活管理', notes: '知識管理', study: '學習計畫', work: '工作', create: '影音創作', life: '生活', money:'記帳',homecare:'花園與物品',journey:'旅行',safe: '資料', net: '資料同步' })[t.group]] }, { label: `加入「${t.title}」` }); };
   const ready = () => { if (!miss.length) return true; setTried(true); toast(`先填「${miss[0].label}」`, { tone: 'warn' }); return false; };
   const use = async () => { if (!ready()) return; const f = keep(), bad = validate(f).find((x) => x.level === 'error'); if (bad) { toast(`還差一點：${bad.text}`, { tone: 'warn' }); return pane.go(`#/flow/edit/${f.id}${bad.node ? '?node=' + bad.node : ''}`); } pane.go((await turn(f, true, pane)) ? '#/flow' : '#/flow/edit/' + f.id); };
   return html`<${Page} wide class="mk-one" title=${html`<${Up} to="#/flow/market" label="返回模板市場" /><h1>${t.title}</h1>`} sub=${t.desc}>
@@ -40,6 +40,7 @@ function Detail({ t }) {
     ${near.length > 0 && html`<section class="mk-near"><h2>同一類的</h2><div class="mk-cards">${near.map((x) => html`<${Card} key=${x.id} t=${x} pane=${pane} />`)}</div></section>`}</${Page}>`;
 }
 export default function Market({ route }) {
+  const [expanded,setExpanded]=useState([]);
   const pane = usePane(), one = route.path[1] && templateOf(route.path[1]), [q, setQ] = useState(''), [group, setGroup] = useState(''), used = new Set(flows().map((f) => f.templateId).filter(Boolean)), s = q.trim().toLowerCase();
   if (one) return html`<${Detail} key=${one.id} t=${one} />`;
   if (route.path[1]) return html`<${Page} title=${html`<${Up} to="#/flow/market" /><h1>模板市場</h1>`}><${Empty} icon="layout-template" title="找不到模板" text="可能已更名或移除" action=${html`<${Btn} onClick=${() => pane.go('#/flow/market')}>全部模板</${Btn}>`} /></${Page}>`;
@@ -47,5 +48,9 @@ export default function Market({ route }) {
   return html`<${Page} wide class="mk" title=${html`<${Title}>模板市場</${Title}>`} sub=${`${TEMPLATES.length} 個自動化模板`}>
     <div class="mk-find"><${Search} value=${q} onInput=${setQ} placeholder="搜尋模板" /></div>
     <div class="mk-tabs" role="group" aria-label="分類"><${Chip} on=${!group} onClick=${() => setGroup('')}>全部</${Chip}>${SHELVES.map((x) => html`<${Chip} key=${x.id} on=${group === x.id} onClick=${() => setGroup(group === x.id ? '' : x.id)}>${x.name}</${Chip}>`)}</div>
-    ${!list.length ? html`<${Empty} small icon="search" title="找不到模板" text="可改用智慧生成" action=${html`<${Btn} onClick=${() => pane.go('#/flow/new?text=' + encodeURIComponent(q.trim()))}>用「${q.trim()}」建立</${Btn}>`} />` : SHELVES.filter((g) => list.some((t) => t.group === g.id)).map((g) => html`<section key=${g.id} class="mk-shelf"><h2><${Tile} n=${g.icon} tone=${TONE[g.id]} size=${32} />${g.name}</h2><div class="mk-cards">${list.filter((t) => t.group === g.id).map((t) => html`<${Card} key=${t.id} t=${t} pane=${pane} used=${used.has(t.id)} />`)}</div></section>`)}</${Page}>`;
+    ${!list.length ? html`<${Empty} small icon="search" title="找不到模板" text="可改用智慧生成" action=${html`<${Btn} onClick=${() => pane.go('#/flow/new?text=' + encodeURIComponent(q.trim()))}>用「${q.trim()}」建立</${Btn}>`} />` : SHELVES.filter((g) => list.some((t) => t.group === g.id)).map((g) => html`<section key=${g.id} class="mk-shelf"><h2><${Tile} n=${g.icon} tone=${TONE[g.id]} size=${32} />${g.name}</h2><div class="mk-cards">${list.filter(t=>t.group===g.id).slice(0,group||s||expanded.includes(g.id)?list.length:4).map((t) => html`<${Card} key=${t.id} t=${t} pane=${pane} used=${used.has(t.id)} />`)}</div>
+        ${!s&&!group&&list.filter(t=>t.group===g.id).length>4&&html`<${Btn} size="s" onClick=${()=>setExpanded(xs=>xs.includes(g.id)?xs.filter(x=>x!==g.id):[...xs,g.id])}>
+          ${expanded.includes(g.id)?'收起':'查看全部 '+list.filter(t=>t.group===g.id).length+' 份'+g.name+'模板'}
+        </${Btn}>`}
+      </section>`)}</${Page}>`;
 }

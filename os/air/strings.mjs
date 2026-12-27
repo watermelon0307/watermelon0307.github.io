@@ -241,7 +241,6 @@ const rows=`
 已連線 · 中繼|已连线 · 中继|接続済み · 中継|연결됨 · 중계|Connected · Relay
 已連線 · 直連|已连线 · 直连|接続済み · 直接|연결됨 · 직접|Connected · Direct
 僅使用中繼|仅使用中继|中継のみ|중계만|Relay only
-公開展演|公开展演|公開公演|공개 공연|Public theatre
 關閉|关闭|閉じる|닫기|Close
 確認|确认|確認|확인|Confirm
 取消|取消|キャンセル|취소|Cancel

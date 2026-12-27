@@ -1,0 +1,88 @@
+import { layoutOf } from './layouts.mjs';
+import { bankFile } from './bank-files.mjs';
+import {postingIndex} from './posting.mjs';
+import { jsonRows,mapFields } from './columns.mjs';
+import { parseDelimited } from '../../calc/csv.mjs';
+
+const clean = x => String(x ?? '').replace(/^\uFEFF/,'').trim();
+const header = row => row.some(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c)) && row.some(c=>/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));
+export function table(rows) {
+  const at=rows.slice(0,100).findIndex(header), [head,...body]=rows.slice(Math.max(at,0)).map(r=>r.map(clean));
+  if (!head) return [];
+  if(head.length>256)throw Error('請先移除額外欄位，保留帳單明細再匯入。');
+  const profile=layoutOf(head);
+  const wallet=head.some(x=>/交易对方|交易對方/.test(x)) && head.some(x=>/收[\/／]支|付款方式|当前状态/.test(x));
+  const status=head.findIndex(x=>/当前状态|目前狀態|交易狀態|交易状态|訂單狀態|订单状态|^status$|^state$|取引ステータス|支付状态|發票狀態/i.test(x));
+  const {type:direction,origin,reference,title,cat}=mapFields(head);
+  const refundOf=r=>/退[款費费貨货]|refund|reversal|返金/i.test([r[direction],r[title],r[cat]].join(' '))&&!/^(支出|out|debit|DR)$/i.test(r[direction]||'');
+  const cancelled=r=>/关闭|關閉|失败|失敗|撤销|撤銷|未支付|取消|待付款|作廢|無效|未完成|失効|キャンセル|failed|void|pending|cancel|declined|rejected|reverted/i.test(r[status]||'');
+  const neutral=r=>direction>=0 && wallet && /不[计計]收支|中性|^\/?$/.test(r[direction]);
+  // 同檔明列退款與原單號時，保留標為已退款的原消費，避免只算退款。
+  const originals=new Set(body.filter(r=>r[origin]&&refundOf(r)&&!cancelled(r)&&!neutral(r)).map(r=>r[origin]));
+  const out=[head]; let skipped=0;
+  if(profile)Object.defineProperty(out,'profile',{value:profile});
+  if (wallet && !head.some(x=>/幣別|币种|currency/i.test(x))) out[0]=[...head,'幣別'];
+  for (const row of body) {
+    if(row.every(x=>!x)||head.every((h,i)=>h===row[i]))continue;
+    const reversed=/已全[额額部]退款|已退款|^refunded$/i.test(row[status]||'');
+    if(cancelled(row)||neutral(row)||(reversed&&!refundOf(row)&&!originals.has(row[reference]))){skipped++;continue;}
+    if (out[0].length>head.length) row[head.length]='CNY';
+    out.push(row);
+  }
+  if(skipped)Object.defineProperty(out,'skipped',{value:skipped});
+  return out;
+}
+export {pdfTable} from './pdf-table.mjs';
+export async function statement(file) {
+  if (file.size>25000000) throw new Error('附件超過 25 MB，請先分段。');
+  if (/\.pdf$/i.test(file.name)) {
+    const {readBillPDF}=await import('./pdf-lines.mjs');
+    const {billTable}=await import('./pdf-table.mjs');
+    return billTable(await readBillPDF(file));
+  }
+  const data=new Uint8Array(await file.arrayBuffer());
+  if (/\.xlsx$/i.test(file.name)) {
+    const {Book,fromXLSX,toCSV}=await import('../../calc/sheet.mjs');
+    const sheets=new Book(fromXLSX(data),{now:new Date().toISOString()}).sheets.filter(s=>!s.hidden);
+    const options=sheets.map(s=>table(parseDelimited(toCSV(s,{visible:true,bom:false}),{delimiter:','}).rows));
+    const matched=options.filter(rows=>rows[0]&&header(rows[0]));
+    if (matched.length>1) throw new Error('有多張交易工作表，請分別另存後匯入。');
+    return matched[0]||options[0]||[];
+  }
+  const enc=data[0]===255&&data[1]===254?'utf-16le':data[0]===254&&data[1]===255?'utf-16be':'utf-8';
+  let text=new TextDecoder(enc).decode(data);
+  if(/\.(?:ndjson|jsonl)$/i.test(file.name)){
+    const items=text.split(/\r?\n/).filter(x=>x.trim());
+    if(items.length>50000)throw Error('請分成數份交易檔案再匯入。');
+    return table(jsonRows('['+items.join(',')+']'));
+  }
+  if (/\.json$/i.test(file.name)) return table(jsonRows(text));
+  if (text.includes('\uFFFD')) {
+    for (const encoding of ['gb18030','big5','shift_jis','euc-kr','windows-1252']) {
+      const candidate=new TextDecoder(encoding).decode(data);
+      if (/交易时间|支付宝|微信|交易日期|金額|日付|取引日|거래일시|Buchungstag|Libellé|Descrição|Bokföringsdag/.test(candidate)&&!candidate.includes('\uFFFD')) {text=candidate;break;}
+    }
+  }
+  const parsed=bankFile(file.name,text);
+  if(parsed)return parsed;
+  const lines=text.split(/\r?\n/), first=lines.slice(0,100).findIndex(l=>header(l.split(/[,;\t]/)));
+  return table(parseDelimited(first>0?lines.slice(first).join('\n'):text).rows);
+}
+export function separate(entries,existing) {
+  const signature=e=>JSON.stringify([e.bookId||'',e.date,e.type,!!e.refundOf,Number(e.amount),e.currency,e.account||'',e.to||'',e.targetCur||'',e.targetAmount||0,clean(e.title).replace(/^'(?=[=+@-])/,'').toLowerCase(),clean(e.shop)]);
+  const reference=e=>e.reference&&JSON.stringify([e.bookId||'',e.currency,e.reference,e.type,!!e.refundOf]);
+  const keys=new Map(),refs=new Set(),fresh=[],repeats=[],converted=postingIndex(existing);
+  const register=e=>{
+    const k=signature(e),ref=reference(e);
+    if(ref)refs.add(ref);
+    // 兩筆都有明確且不同的交易編號時，視為不同筆購買。
+    keys.set(k,!ref||keys.get(k)==='unsigned'?'unsigned':'signed');
+  };
+  existing.forEach(register);
+  for(const item of entries){
+    const key=signature(item);
+    (converted(item)?.length!==0||refs.has(reference(item))||keys.get(key)==='unsigned'||(!item.reference&&keys.has(key))?repeats:fresh).push(item);
+    register(item);
+  }
+  return {fresh,repeats};
+}

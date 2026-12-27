@@ -8,6 +8,7 @@ import { drawIsle, drawCloud, drawMini, spot, unspot, inside, tint, TIMES, IH } 
 import { fx } from '../../pixel/room.mjs';
 import { hm } from '../../core/time.mjs';
 import { reduced, cx } from '../../core/ui.mjs';
+import { playVisible } from '../../pixel/frames.mjs';
 import { season, sky, timeNow, land, sizeOf } from './world.mjs';
 
 export const dpr = () => Math.min(3, window.devicePixelRatio || 1);
@@ -33,7 +34,10 @@ export const DecoPic = ({ id, scale = 1.5 }) => html`<${Pic} k=${id + season()} 
 export const MiniPic = ({ isle, size = 48, big }) => html`<${Pic} k=${isle + big + season() + land()} make=${() => drawMini(isle, { size: big ?? 0, season: season(), theme: land() })} size=${size} />`;
 export function FolkPic({ who, hat, pose = 'idle', scale = 2, size, still, label }) {
   const r = useRef(), d = dpr(), s = size ? Math.max(1, Math.floor((size * d) / FH)) : Math.max(1, Math.round(scale * d));
-  useEffect(() => { const x = r.current.getContext('2d'), P = ACTS[pose] || ACTS.idle; let i = 0, t; const step = () => { x.imageSmoothingEnabled = false; x.clearRect(0, 0, FW * s, FH * s); x.drawImage(folkPic({ who, hat }, pose, i, 0), 0, 0, FW * s, FH * s); i = (i + 1) % P.n; if (!still && !reduced.peek()) t = setTimeout(step, P.ms); }; step(); return () => clearTimeout(t); }, [who, hat, pose, s, still]);
+  useEffect(() => { const x = r.current.getContext('2d'), P = ACTS[pose] || ACTS.idle; let i = 0; const step = () => { x.imageSmoothingEnabled = false; x.clearRect(0, 0, FW * s, FH * s); x.drawImage(folkPic({ who, hat }, pose, i, 0), 0, 0, FW * s, FH * s); i = (i + 1) % P.n; };
+    step();
+    if (!still && !reduced.peek() && P.n > 1) return playVisible(r.current, P.ms, step);
+  }, [who, hat, pose, s, still, reduced.value]);
   return html`<canvas ref=${r} class="hi-pic" width=${FW * s} height=${FH * s} style=${{ width: (FW * s) / d + 'px', height: (FH * s) / d + 'px' }} role=${label ? 'img' : undefined} aria-label=${label} aria-hidden=${label ? undefined : 'true'} />`;
 }
 /** 夜裡有燈會亮的東西，才留兩張 */
@@ -77,7 +81,7 @@ export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, on
     for (const x of s.actors) { const [a, b] = P(x.u, x.v); l.push({ who: x, a, b, z: b + 0.5, c: folkPic(x.f, x.pose, x.i, e.n) }); } return l.sort((x, y) => x.z - y.z);
   };
   useEffect(() => {
-    if (!w) return; const x = cv.current.getContext('2d'), r = rand('fall'), drops = Array.from({ length: 46 }, () => [r(), r(), 0.6 + r() * 0.8]); let raf = 0, was = 0, acc = 0, seen = true, clock = 0;
+    if (!w) return; const x = cv.current.getContext('2d'), r = rand('fall'), drops = Array.from({ length: 46 }, () => [r(), r(), 0.6 + r() * 0.8]); let clock = 0;
     s.draw = () => {
       if (!s.bg) return; const { o: e, W: ww, k: kk } = s, white = tint('#FFFFFF', e.n); x.imageSmoothingEnabled = false; x.setTransform(kk, 0, 0, kk, 0, 0); x.drawImage(s.bg, 0, 0);
       [[0.18, 8, 0.0032], [0.66, 20, 0.0021], [0.42, 32, 0.0014]].forEach(([a, y, v], i) => { if (i === 2 && e.sky === 'sun') return; const c = s.cl[i === 1 ? 1 : 0]; x.drawImage(c, Math.round(((a * ww + clock * v) % (ww + 30)) - 26), y); });
@@ -85,9 +89,15 @@ export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, on
       for (const a of s.actors) { const [ax, ay] = spot(s.m.size, ww, a.u, a.v); for (const f of a.fx) { const q = f.t < 0.5 ? 0 : f.t < 0.75 ? 0.6 : 0.9; x.drawImage(keep('x' + f.kind + f.color + q, () => bake(fx(f.kind, f.color, q))), Math.round(ax + f.dx), Math.round(ay - 24 - f.t * 14)); } }
       if (e.sky === 'rain') { x.fillStyle = tint('#C9DEEA', e.n); for (const [a, b, v] of drops) { const y = (b * IH + clock * 0.13 * v) % IH, X = (a * ww + 400 - y * 0.18) % ww; x.fillRect(Math.round(X), Math.round(y), 1, 4); } } else if (e.sky === 'snow' || (e.season === 'spring' && e.sky === 'sun' && e.time !== 'night')) { const pet = e.sky !== 'snow'; x.fillStyle = pet ? '#F6C9CF' : white; drops.slice(0, pet ? 9 : 40).forEach(([a, b, v]) => { const y = (b * IH + clock * 0.016 * v) % IH, X = (a * ww + Math.sin(clock / 900 + b * 9) * 6 + ww + (pet ? clock * 0.006 : 0)) % ww; x.fillRect(Math.round(X), Math.round(y), pet ? 2 : v > 1 ? 2 : 1, pet ? 1 : v > 1 ? 2 : 1); }); }
     };
-    s.draw(); if (still || reduced.peek()) return; const loop = (t) => { raf = requestAnimationFrame(loop); const dt = Math.min(140, t - (was || t)); was = t; acc += dt; if (!seen || acc < 50) return; clock += acc; for (const a of s.actors) a.step(acc, s.m); acc = 0; s.draw(); }; raf = requestAnimationFrame(loop);
-    const io = new IntersectionObserver((e) => { seen = e[0].isIntersecting; }); io.observe(cv.current); return () => { cancelAnimationFrame(raf); io.disconnect(); s.draw = null; };
-  }, [w, k, W, still]);
+    s.draw();
+    const stop = !still && !reduced.peek() ? playVisible(cv.current, 50, elapsed => {
+      const dt = Math.min(140, elapsed);
+      clock += dt;
+      for (const a of s.actors) a.step(dt, s.m);
+      s.draw();
+    }) : null;
+    return () => { stop?.(); s.draw = null; };
+  }, [w, k, W, still, reduced.value]);
   useEffect(() => { s.draw?.(); });
   // 做到一個習慣：大家開心一下，一個人跑去那株旁邊澆水
   useEffect(() => { const h = (e) => { const p = s.m.plants.find((x) => x.i === e.detail.id); if (!p) return; s.actors.forEach((a, i) => { if (a.fix) return; a.set('happy', 1500 + i * 150); a.pop('heart', '#F0A7A7'); }); const a = s.actors[0]; if (a && !a.fix) setTimeout(() => a.to(p.u + (p.u > 0 ? -0.17 : 0.17), p.v - 0.02, 'water', 6000), 1500); s.draw?.(); }; window.addEventListener('isle:did', h); return () => window.removeEventListener('isle:did', h); }, []);

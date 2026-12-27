@@ -148,7 +148,11 @@ test('跨日與多日全天', () => {
 test('很多筆一起展開：照時間排、同一天全天在前、刪除與封存的略過', () => {
   const list = R.expandAll([WED, allDay('2026-12-23'), timed('2026-12-23', '09:00', '10:00', { id: 'm' }), { ...WED, id: 'x', deletedAt: '2026-12-01T00:00:00+08:00' }, { ...WED, id: 'y', archived: true }, null, { id: 'bad' }], { from: '2026-12-23', to: '2026-12-30' });
   assert.deepEqual(list.map((o) => o.key), ['d@2026-12-23', 'm@2026-12-23', 'e@2026-12-23', 'e@2026-12-30']);
-  assert.equal(R.expandAll([WED, { ...WED, id: 'z' }], { from: '2026-12-23', to: '2027-12-30', limit: 3 }).length, 3);
+  const events = [WED, { ...WED, id: 'z' }], range = {from: '2026-12-23', to: '2027-12-30'};
+  const sample = R.expandAll(events, {...range,limit:3});
+  assert.equal(sample.length, 3);
+  assert.deepEqual(sample.map(o=>o.key),['e@2026-12-23','z@2026-12-23','e@2026-12-30']);
+  assert.deepEqual(sample,R.expandAll(events,range).slice(0,3));
 });
 
 test('下一次', () => {

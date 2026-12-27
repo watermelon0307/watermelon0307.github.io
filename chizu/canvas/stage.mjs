@@ -43,9 +43,22 @@ export class Stage {
     this.started = true; this.wireDebt = false;
     // 移動中只有露出沒畫過的地方才重畫；停下來再補一次清楚的
     for (const sheet of [this.under, this.over]) {
-      if (sheet.dirty || !sheet.covers(cam) || (rest && !sheet.crisp(cam))) sheet.draw(cam); else if (moved) sheet.place(cam);
+      if (sheet.dirty || !sheet.covers(cam, this.moving && !rest) || (rest && !sheet.crisp(cam))) {
+        // 改變可見區後，舊的排程由這次實際要畫的連線取代。
+        if(sheet.pending)sheet.pending.length=0;
+        sheet.draw(cam);
+        // 只在整張圖都落在畫布內時，才能重用超出原視口的空白。待算的連線完成後整層重畫。
+        const overview = this.region?.overview;
+        if (overview && !this.s.moving.size && !this.s.liveEdges.size) {
+          const area = cam.visible(sheet.pad - 16);
+          const lines = unionBoxes(this.s.wires.index.items.values());
+          sheet.whole = containsBox(area, overview.bounds) && (!lines || containsBox(area, lines));
+        }
+      } else {
+        if (moved) sheet.place(cam);
+        if(sheet.pending?.length)this.prepareWires(sheet);
+      }
     }
-    if (this.wireDebt) this.dirty();
     if (this.moving && rest) { this.setMoving(false); this.settle(); }
     this.paintLive(cam);
     // 停下來那一刻才排進來的更新（換清楚的圖），也要有下一幀來做
@@ -99,6 +112,9 @@ export class Stage {
   // ——— 誰該出現 ———
   needsCull(cam) {
     if (!this.region || this.region.version !== this.s.model.version || this.region.pins !== this.pins()) return true;
+    // 已經縮到整面參考板都在畫面內，而且每張卡片都只顯示色塊。跨回細節門檻時重新分層。
+    const overview = this.region.overview;
+    if (overview) return cam.zoom >= overview.limit || !containsBox(cam.visible(60), overview.bounds);
     const k = cam.zoom / this.region.zoom;
     return k > 1.25 || k < 0.8 || !containsBox(this.region.box, cam.visible(60));
   }
@@ -121,6 +137,15 @@ export class Stage {
       else this.boxes.push(n);
     }
     for (const id of pins) if (!want.has(id) && !model.isHidden(id)) want.set(id, model.get(id));
+    if (!want.size && !inks.length && near.length > MAX_DOM && near.length === model.index.size) {
+      let longest = 0;
+      for (const n of near) longest = Math.max(longest, n.w, n.h);
+      const limit = Math.min(0.22, LOD_STEPS[0] / longest);
+      if (cam.zoom < limit) {
+        const bounds = unionBoxes(near);
+        if (containsBox(cam.visible(60), bounds)) this.region.overview = { limit, bounds };
+      }
+    }
     this.sortLayers(inks, want);
     this.mountDiff(want, cam);
     this.under.dirty = this.over.dirty = true;
@@ -134,6 +159,11 @@ export class Stage {
   // 筆畫多半疊在最上面，全部畫進同一張 canvas 最省；只有被別的節點蓋住的，才要用 DOM 排進正確的上下順序。
   // 反過來，縮成色塊的小節點如果疊在大節點（例如圖片）上面，就要畫在上層那張，不然會被遮掉
   sortLayers(inks, want) {
+    if(!inks.length && !want.size){
+      const ranks=this.s.model.ranks();
+      this.boxes.sort((a,b)=>ranks.get(a.id)-ranks.get(b.id));
+      return;
+    }
     const { model } = this.s, ranks = model.ranks(), ink = new Set(inks.map((n) => n.id)), small = new Set(this.boxes.filter((n) => !this.s.isContainer(n)).map((n) => n.id)), covered = new Set(), above = new Set();
     if (ink.size || small.size) for (const n of want.values()) {
       if (this.s.isContainer(n)) continue;
@@ -311,15 +341,37 @@ export class Stage {
     const mark = s.marks.get(id), width = mark?.width || edgeWidth(edge);
     return { edge, route, width, dash: dashOf(edge, width), color: s.theme.color(mark?.color || edge.color, 'var(--ink-3)') || s.theme.color('var(--ink-3)'), labelColor: edge.color ? s.theme.color('var(--ink)') : null, dim: s.dimmed(id) };
   }
+  // 先補路線快取，整批好了才重畫該層。另一層以及已畫完的上千個色塊不必每一幀重畫。
+  prepareWires(sheet) {
+    const {s}=this, start=now(), budget=this.moving?3:6;
+    const pending=sheet.pending;
+    while(pending.length){
+      const id=pending.pop();
+      if(!s.wires.routes.has(id)&&s.model.edge(id))s.wires.route(id);
+      if(now()-start>=budget)break;
+    }
+    if(!pending.length)sheet.dirty=true;
+    this.wireDebt=true;
+  }
+
   edgesIn(area, over) {
-    const { s } = this, t0 = now(), out = [];
+    const { s } = this, out = [];
+    const sheet=over?this.over:this.under;
+    let remaining = this.moving?2:6;
     for (const id of s.wires.index.query(area)) {
       if (s.liveEdges.has(id) && !s.copying) continue;
       const edge = s.model.edge(id);
-      if (!edge || s.wires.isOver(edge) !== over) continue;
-      // 第一次看到兩千條線時分幾幀算完，不要一次卡住
-      if (!s.wires.routes.has(id) && now() - t0 > 7) { this.wireDebt = true; continue; }
+      if (!edge || edge.hidden || s.wires.isOver(edge) !== over) continue;
+      // 只計入新路線的時間。遍歷已算好的連線就用完預算時，最後幾條會一直輪不到。
+      const missing = !s.wires.routes.has(id);
+      if (missing && remaining <= 0) {
+        this.wireDebt = true;
+        if(sheet)(sheet.pending??=[]).push(id);
+        continue;
+      }
+      const start = missing ? now() : 0;
       const it = this.edgeItem(id);
+      if (missing) remaining -= now() - start;
       if (it && overlaps(inflate(it.route.box, 20), area)) out.push(it);
     }
     return out;
@@ -357,12 +409,18 @@ export class Stage {
 
   paintUnder(ctx, area, cam) {
     const { s } = this, model = s.model, boxOf = this.stillBox;
-    const waiting = this.queue.map((id) => model.get(id)).filter(Boolean), still = (n) => (s.copying || !s.moving.has(n.id)) && model.get(n.id) === n, all = [...this.boxes, ...waiting].filter((n) => still(n) && !s.typeOf(n).ink);
+    const frames = [], boxes = [];
+    const collect = n => {
+      if (!n || (!s.copying && s.moving.has(n.id)) || model.get(n.id) !== n || s.typeOf(n).ink) return;
+      (s.isContainer(n) ? frames : boxes).push(n);
+    };
+    this.boxes.forEach(collect);
+    for(const id of this.queue)collect(model.get(id));
     const wires = this.edgesIn(area, false), opt = { boxOf, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) };
-    paintBoxes(ctx, all.filter((n) => s.isContainer(n)), opt);
+    paintBoxes(ctx, frames, opt);
     this.paintWires(ctx, wires, cam);
-    paintBoxes(ctx, all.filter((n) => !s.isContainer(n)), opt);
-    return all.length > 0 || wires.length > 0;
+    paintBoxes(ctx, boxes, opt);
+    return frames.length + boxes.length + wires.length > 0;
   }
   paintOver(ctx, area, cam) {
     const { s } = this, inks = this.inks.filter((n) => (s.copying || !s.moving.has(n.id)) && !s.hiddenInk.has(n.id)), wires = this.edgesIn(area, true);

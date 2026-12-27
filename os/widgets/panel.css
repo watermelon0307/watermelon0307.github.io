@@ -140,3 +140,7 @@
   #panel main {padding-inline:7px}
   #panel article.editing {padding-inline:6px}
 }
+#panel article[data-id=money] {--hue:#439c82}
+#panel .money-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(106px,100%),1fr));gap:9px;flex:1}
+#panel .money-actions button {min-height:48px;border-radius:16px;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#panel .money-actions button:first-child {color:white;background:#21715d}

@@ -1,3 +1,4 @@
+import { WORKSHOP } from './skill-library.mjs';
 // 內建技能。寫法和一般的 SKILL.md 一樣：什麼時候用、怎麼做、交出什麼、不要做什麼。
 const skill = (id, icon, title, desc, body) => ({ id, icon, title, desc, body: body.trim(), builtin: true, on: true, who: null, from: '內建' });
 
@@ -213,5 +214,6 @@ export const BUILTIN_SKILLS = [
 
 ## 不要
 - 不要說「看你自己」。
-- 健康、法律、投資的決定要提醒找專業的人確認。`)
+- 健康、法律、投資的決定要提醒找專業的人確認。`),
+  ...WORKSHOP
 ];

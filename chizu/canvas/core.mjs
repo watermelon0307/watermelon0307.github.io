@@ -74,19 +74,23 @@ export class Core {
     this.root.addEventListener('focusout', () => setTimeout(() => this.blurred(), 0));
     this.off.push(() => ro.disconnect(), () => document.removeEventListener('visibilitychange', hide), () => document.fonts?.removeEventListener?.('loadingdone', fonts), watchTheme(() => { this.theme.refresh(); this.stage.refreshAll(); this.fire('theme'); this.invalidate(); }));
     this.motion = matchMedia('(prefers-reduced-motion: reduce)');
-    this.measureHost(true);
-    const v = this.model.view;
-    if (v) this.cam.set(v); else this.fitContent(0);
+    if (this.model.view) this.cam.set(this.model.view);
+    this.measureHost();
     this.invalidate();
   }
 
-  measureHost(first) {
+  measureHost() {
     const w = this.root.clientWidth, h = this.root.clientHeight;
     if (!w || !h) return;
-    const fresh = this.cam.w <= 1;
+    const fresh = !this.measured;
+    this.measured = true;
     this.cam.resize(w, h);
-    // 一開始藏在沒展開的分頁裡：等真的有大小了再對位
-    if (fresh && !first && !this.model.view) this.fitContent(0);
+    // 隱藏分頁裡的鏡頭還沒有可用尺寸，等第一個可見畫面再決定縮放。
+    if (fresh && (this.pendingFit || !this.model.view)) {
+      const fit = this.pendingFit;
+      this.pendingFit = null;
+      this.fitContent(0, fit?.ids, fit?.opts);
+    }
     this.stage.worldT = ''; this.stage.region = null; this.stage.dirty();
     this.fire('resize'); this.invalidate();
   }
@@ -125,7 +129,8 @@ export class Core {
   invalidate() { if (!this.raf && !this.dead) this.raf = requestAnimationFrame(this.frame); }
   frame = () => {
     this.raf = 0;
-    if (this.dead) return;
+    // 此時若跑到 onRest，1 × 1 的預設視野會被當成使用者已儲存的視角。
+    if (this.dead || !this.measured) return;
     const t = performance.now(), c = this.cam;
     this.input?.flush();
     if (c.moving) c.step(t);
@@ -309,12 +314,15 @@ export class Core {
 
   setDoc(doc, { keepView = true } = {}) {
     this.input?.cancel(); this.keys?.settle(); this.finishEdit(true); this.endMode?.(true); this.links?.dropPending();
-    const view = this.cam.view, changed = this.model.reload(doc);
+    const view = this.measured ? this.cam.view : this.model.view, changed = this.model.reload(doc);
     this.wires.reset();
     for (const id of [...this.stage.views.keys()]) if (!this.model.get(id)) this.stage.unmount(id);
     this.stage.reloaded(changed);
     this.dropMissing();
-    if (!keepView) { if (doc?.view) this.cam.set(doc.view); else this.fitContent(0); } else this.model.view = view;
+    if (!keepView) {
+      this.pendingFit = null;
+      if (doc?.view) this.cam.set(doc.view); else this.fitContent(0);
+    } else this.model.view = view;
     this.fire('doc'); this.input?.rehover(); this.invalidate();
   }
 
@@ -426,14 +434,27 @@ export class Core {
   }
 
   // ——— 鏡頭 ———
-  fly(view, ms = 280) { this.cam.flyTo(view, { now: performance.now(), ms: this.still ? 0 : ms }); this.invalidate(); }
+  fly(view, ms = 280) {
+    if (!this.measured) {
+      this.pendingFit = null;
+      this.cam.set(view);
+      this.model.view = this.cam.view;
+      return;
+    }
+    this.cam.flyTo(view, { now: performance.now(), ms: this.still ? 0 : ms });
+    this.invalidate();
+  }
   contentBox(ids = null) {
     const list = ids ? this.model.expand(ids) : [...this.model.nodes.keys()], boxes = [];
     for (const id of list) { const n = this.model.get(id); if (n && n.type !== 'group' && !this.model.isHidden(id)) boxes.push(this.model.box(id)); }
     if (!ids) for (const e of this.model.edges.values()) for (const end of [e.from, e.to]) if (!end.node) boxes.push({ x: end.x, y: end.y, w: 0, h: 0 });
     return unionBoxes(boxes);
   }
-  fitContent(ms = 280, ids = null, opts) { const b = this.contentBox(ids); if (b) this.fly(this.cam.fitView(b, opts), ms); else this.fly({ x: 0, y: 0, zoom: 1 }, ms); }
+  fitContent(ms = 280, ids = null, opts) {
+    if (!this.measured) { this.pendingFit = { ids, opts }; return; }
+    const b = this.contentBox(ids);
+    this.fly(b ? this.cam.fitView(b, opts) : { x: 0, y: 0, zoom: 1 }, ms);
+  }
 
   // ——— 走訪順序 ———
   tabOrder() {

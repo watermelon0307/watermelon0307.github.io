@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import {withBrowser,overflow} from './browser.mjs';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/ledger/rules',size:'small'});
+  p.setDefaultTimeout(40000);
+  const btn=name=>p.getByRole('button',{name,exact:true}).first();
+  await p.waitForSelector('.le-rules');
+  const checks=await p.evaluate(async()=>{
+    const [R,L,D,S,T,G]=await Promise.all(['modules/ledger/rule-data','modules/ledger/data','modules/ledger/review-data','core/store','core/time','core/settings'].map(n=>import('/chizu/'+n+'.mjs')));
+    const month=R.saveRule({title:'月底費用',subject:'固定費用',day:31,amount:190,assign:'home',event:'monthly',action:'draft'});
+    const ends=R.saveRule({title:'月結報告',event:'monthEnd',action:'show'});
+    L.save({title:'交通費',amount:36,date:'2024-02-03'});
+    const counts=[];
+    const count=day=>counts.push(R.suggestions(day).length);
+    count('2024-02-29');
+    R.setSuggestion(month.id,true);R.setSuggestion(ends.id,true);
+    count('2024-02-28');count('2024-02-29');
+    counts.push(S.store.all('moneydraft').length);
+    G.settings.set('ledger.veil',true);count('2024-02-29');
+    G.settings.set('ledger.veil',false);
+    R.setSuggestion(month.id,false);R.setSuggestion(ends.id,false);
+    const r=R.saveRule({title:'收據整理',source:'mail',event:'pending',action:'tag',label:'電子收據'});
+    D.enqueue([{title:'參考書',category:'study',amount:80,date:T.today()}],'mail');
+    R.setSuggestion(r.id,true);
+    const [suggested]=R.suggestions();
+    R.setSuggestion(r.id,false);
+    let denied=false;
+    try{R.applyRule(suggested,new Set([suggested.rows[0].id]));}catch{denied=true;}
+    return [counts,denied,D.pending()[0].tags.length];
+  });
+  assert.deepEqual(checks,[[0,0,2,0,0],true,0]);
+  await p.getByRole('switch',{name:'收據整理 · 顯示建議'}).click();
+  await p.locator('.le-rule-matches').waitFor();
+  await p.evaluate(()=>location.hash='#/ledger');
+  await p.locator('.le-assistant button').filter({hasText:'有 1 項財務規則建議'}).click();
+  await btn('查看建議').click();await p.locator('.le-rule-preview').waitFor();
+  assert.match(await p.locator('.le-rule-preview').innerText(),/參考書/);
+  await btn('關閉').click();await btn('今天略過').click();
+  await p.locator('.le-rule-matches').waitFor({state:'detached'});
+  assert.deepEqual(await overflow(p),[]);
+  assert.deepEqual(p.errors,[]);
+});

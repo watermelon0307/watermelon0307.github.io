@@ -6,13 +6,15 @@ import { today, diffDays, fmtRelDay, fmtShort, fmtDuration, dateOf } from '../..
 import { Icon, IconBtn, Btn, Area, Progress, cx, menu, prompt, pickDate, useSize, toast } from '../../core/ui.mjs';
 import { LineChart } from '../../charts/index.mjs';
 import { TaskRow, AddLine } from '../tasks/parts.mjs';
-import { nextOf, progressOf, forecast, burn, minutesOf, moneyOf, lately, marksOf, newMark, alive } from './data.mjs';
+import * as Ledger from '../ledger/data.mjs';
+import {assignedBook,projectEntries} from '../ledger/project-book.mjs';
+import { nextOf, progressOf, forecast, burn, minutesOf, lately, marksOf, newMark, alive } from './data.mjs';
 import { isTaskOpen, isLate } from '../../core/agenda.mjs';
 import { openPlan } from './create.mjs';
 
 const num = (n) => Math.round(n).toLocaleString('zh-TW');
 export async function addMark(p, at) { const title = await prompt({ title: '加一個里程碑', text: '到這一天要看得到什麼成果', placeholder: '例如：初稿給老師看', ok: '選日期' }); if (!title?.trim()) return; const d = await pickDate(at, null, { quick: false }); if (!d) return; store.update(p.id, { marks: [...(store.peek(p.id).marks || []), newMark(title.trim(), d)] }, { label: `加里程碑「${title.trim()}」` }); }
-export async function setBudget(p) { const v = await prompt({ title: '預算', text: '記帳時選了這個專案的支出，會從這裡扣', value: p.budget || '', placeholder: '例如 20000', type: 'number', ok: '存起來' }); if (v == null) return; const n = Number(v); store.update(p.id, { budget: v === '' || !Number.isFinite(n) || n <= 0 ? null : n }, { label: '改預算' }); }
+export async function setBudget(p) { const v = await prompt({ title: '預算', text: '有獨立帳本時，只計算該帳本的支出與退款', value: p.budget || '', placeholder: '例如 20000', type: 'number', ok: '存起來' }); if (v == null) return; const n = Number(v); store.update(p.id, { budget: v === '' || !Number.isFinite(n) || n <= 0 ? null : n }, { label: '改預算' }); }
 
 export function Overview({ p, size, openId, openTask, toList }) {
   const list = nextOf(p), late = alive(p.id).filter((t) => isLate(t)), wait = alive(p.id).filter((t) => isTaskOpen(t) && t.status === 'waiting'), left = alive(p.id).filter(isTaskOpen).length, show = list.slice(0, 6), n = left - show.length - wait.length, save = (desc) => store.update(p.id, { desc }, { label: '改專案說明', merge: 'pd' + p.id });
@@ -48,9 +50,10 @@ function Pace({ p }) {
   return html`<section class="pr-box"><h3>進度</h3><p class="pr-big"><b>${r.done}</b><span>/ ${r.total} 件做完</span></p>${tell && html`<p class="pr-tell">${tell}</p>`}${data && html`<${LineChart} data=${data} x="date" height=${148} bare legend=${false} table=${false} min=${0} area=${false} valueLabels="none" series=${[{ key: '剩下', name: '還剩幾件', color: 'caramel' }, ...(p.due ? [{ key: '照期限', name: '照期限該剩', dash: true, muted: true }] : [])]} /><p class="pr-key"><span><i />還剩幾件</span>${p.due && html`<span><i class="is-dash" />照期限該剩的</span>`}</p>`}</section>`;
 }
 function Spent({ p }) {
-  const t = minutesOf(p), m = moneyOf(p), row = ({ name, value, max, text, onClick, to }) => html`<div class="pr-sp"><div><span>${to ? html`<a href=${to}>${name}<${Icon} n="caret-right" /></a>` : name}</span><b>${text}</b>${onClick && html`<${IconBtn} n="pencil" size="s" label=${'改' + name} onClick=${onClick} />`}</div>${max > 0 && html`<${Progress} value=${value} max=${max} tone=${value > max ? 'strawberry' : 'caramel'} label=${name} />`}</div>`;
+  const book=assignedBook(p.id), hidden=Ledger.veiled()||book&&!Ledger.readable(book);
+  const t = minutesOf(p), m = hidden?0:Ledger.total(projectEntries({id:p.id,personal:!book})).out, row = ({ name, value, max, text, onClick, to }) => html`<div class="pr-sp"><div><span>${to ? html`<a href=${to}>${name}<${Icon} n="caret-right" /></a>` : name}</span><b>${text}</b>${onClick && html`<${IconBtn} n="pencil" size="s" label=${'改' + name} onClick=${onClick} />`}</div>${max > 0 && html`<${Progress} value=${value} max=${max} tone=${value > max ? 'strawberry' : 'caramel'} label=${name} />`}</div>`;
   if (!t.spent && !t.plan && !m && !p.budget) return html`<button type="button" class="pr-more pr-setb" onClick=${() => setBudget(p)}><${Icon} n="wallet" />設預算</button>`;
-  return html`<section class="pr-box">${(t.spent > 0 || t.plan > 0) && row({ name: '時間', value: t.spent, max: t.plan, text: t.spent ? `${fmtDuration(t.spent)}${t.plan ? `，原本估 ${fmtDuration(t.plan)}` : ''}` : `估 ${fmtDuration(t.plan)}` })}${p.budget || m ? row({ name: '預算', value: m, max: p.budget, text: p.budget ? `花了 ${num(m)}，還有 ${num(p.budget - m)}` : `花了 ${num(m)}`, onClick: () => setBudget(p), to: m ? '#/ledger?project=' + p.id : null }) : html`<button type="button" class="pr-more" onClick=${() => setBudget(p)}><${Icon} n="wallet" />設預算</button>`}</section>`;
+  return html`<section class="pr-box">${(t.spent > 0 || t.plan > 0) && row({ name: '時間', value: t.spent, max: t.plan, text: t.spent ? `${fmtDuration(t.spent)}${t.plan ? `，原本估 ${fmtDuration(t.plan)}` : ''}` : `估 ${fmtDuration(t.plan)}` })}${hidden?html`<a class="pr-more" href=${'#/ledger/costs?id='+p.id}>專案帳本</a>`:p.budget || m ? row({ name: '預算', value: m, max: p.budget, text: p.budget ? `花了 ${num(m)}，還有 ${num(p.budget - m)}` : `花了 ${num(m)}`, onClick: () => setBudget(p), to: '#/ledger/costs?id=' + p.id + (book?'':'&source=tags') }) : html`<button type="button" class="pr-more" onClick=${() => setBudget(p)}><${Icon} n="wallet" />設預算</button>`}</section>`;
 }
 function Lately({ p, openTask }) {
   const l = lately(p, 14); if (!l.length) return null;

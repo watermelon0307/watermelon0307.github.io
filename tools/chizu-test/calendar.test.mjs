@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, shots = process.env.SHOTS, T = (name, fn) => (only && !name.includes(only) ? null : test(name, fn));
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   // 都在下週的星期三操作，跟現在幾點沒有關係
   const start = async (size = 'desktop', view = 'week', { hash, seed = true, clock } = {}) => {
     const p = await open({ size, clock, path: '/chizu/#/calendar' }); p.setDefaultTimeout(5000); await p.waitForSelector('.ca');
@@ -70,7 +70,15 @@ await withBrowser(async ({ open }) => {
       const p = await start('phone', 'day'), a = await p.at(0, '14:10'); assert.deepEqual(await overflow(p), []); await p.touchscreen.tap(a.x, a.y); await p.waitForSelector('.ca-ev.is-wait'); assert.equal(await p.isVisible('.ca-quick'), false); await p.locator('.ca-ev.is-wait').tap(); await p.waitForSelector('.ca-quick'); await p.locator('.ca-quick input').fill('剪頭髮'); await p.waitForTimeout(150); await shot(p, 'ph-quick'); await p.locator('.ca-quick [type=submit]').tap(); await p.waitForTimeout(400); assert.equal((await p.ev('剪頭髮')).s, `${p.day} 14:00`);
       const c = await p.context().newCDPSession(p), touch = (type, x, y) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }), r = await p.locator('.ca-day .ca-ev', { hasText: '剪頭髮' }).boundingBox(), x = r.x + 60, y = r.y + 20;
       await touch('touchStart', x, y); await p.waitForTimeout(300); for (let i = 1; i <= 8; i++) { await touch('touchMove', x, y + i * 13); await p.waitForTimeout(16); } await p.waitForTimeout(80); await touch('touchEnd'); await p.waitForTimeout(300); assert.equal((await p.ev('剪頭髮')).s, `${p.day} 16:00`, '按住再拖兩小時');
-      const m = await p.at(0, '12:00'); await touch('touchStart', 300, m.y); for (let i = 1; i <= 6; i++) { await touch('touchMove', 300 - i * 32, m.y + 2); await p.waitForTimeout(12); } await touch('touchEnd'); await p.waitForTimeout(350); assert.equal(await p.evaluate(() => location.hash), '#/calendar/' + await p.on_(1), '往左滑是隔天'); assert.match(await p.textContent('.ca-ws .is-on'), new RegExp(String(+(await p.on_(1)).slice(8)))); assert.deepEqual(p.errors, []);
+      const m = await p.at(0, '12:00');
+      // 左滑要在 600 毫秒內完成。依序送出同一次滑動的事件，不在每個位置停下來等 CDP 往返。
+      const swipe = [touch('touchStart', 300, m.y)];
+      for (let i = 1; i <= 6; i++) swipe.push(touch('touchMove', 300 - i * 32, m.y + 2));
+      swipe.push(touch('touchEnd'));
+      await Promise.all(swipe);
+      const next = '#/calendar/' + await p.on_(1);
+      await p.waitForURL(url => url.hash === next, { timeout: 5000 });
+      assert.equal(await p.evaluate(() => location.hash), next, '往左滑是隔天'); assert.match(await p.textContent('.ca-ws .is-on'), new RegExp(String(+(await p.on_(1)).slice(8)))); assert.deepEqual(p.errors, []);
     }),
     T('手機的月曆：點一天看清單；提醒連過來會打開那一個', async () => {
       const p = await start('phone', 'month'); await p.locator(`.ca-ms-g button:not(.is-off)`, { hasText: String(+p.day.slice(8)) }).first().waitFor(); assert.match(await p.textContent('.ca-pm section'), /設計週會/); await shot(p, 'ph-month'); await p.locator('.ca-pm .ca-r', { hasText: '設計週會' }).tap(); await p.waitForSelector('.ca-card'); assert.match(await p.textContent('.ca-card'), /10:00 – 11:00[\s\S]*三樓/); await p.keyboard.press('Escape'); await p.waitForTimeout(350);

@@ -1,16 +1,19 @@
 // 收支管理：記一筆、算式、轉帳與餘額、外幣、預算、固定收支、用說的、匯入匯出、AI 預設讀不到。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', L: 'modules/ledger/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', P: 'ai/rules.mjs', G: 'core/settings.mjs', X: 'modules/ledger/tools.mjs', C: 'modules/ledger/calc.mjs', I: 'modules/ledger/io.mjs', D: 'modules/ledger/read.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/ledger', seed, more) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00', ...more }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(700);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; return (${fn})({ ...m, a: ${JSON.stringify(a ?? null)} }); })`);
     p.say = (t) => p.S(async ({ P, a }) => { const r = (await P.plan(a))[0]; return r && [r.tool.name, r.args]; }, t); p.all = (kind = 'expense') => p.S(({ S, a }) => S.all(a).map(({ createdAt, updatedAt, rev, ...o }) => o), kind);
-    if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(800); return p;
+    if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash);
+    // 等非同步分頁載入後才量畫面，避免測到前一頁。
+    if (hash.startsWith('#/ledger')) await p.waitForSelector('.le');
+    return p;
   };
   const wait = (p, ms = 300) => p.waitForTimeout(ms), btn = (p, name, o) => p.getByRole('button', { name, ...o }), key = async (p, s) => { for (const k of s) await p.getByRole('group', { name: '數字鍵' }).getByRole('button', { name: { '+': '加', '×': '乘', '−': '減' }[k] || k, exact: true }).click(); };
   await Promise.all([
@@ -34,7 +37,10 @@ await withBrowser(async ({ open }) => {
       const p = await start('desktop', '#/ledger', ({ L }) => { const a = L.saveAcc(null, { title: '現金', type: 'cash', now: 1000 }), b = L.saveAcc(null, { title: '銀行', type: 'bank', now: 5000 }); L.save({ amount: 300, account: a.id, category: 'food' }); L.save({ type: 'in', amount: 800, account: b.id, category: 'pay' }); L.save({ type: 'move', amount: 2000, account: b.id, to: a.id }); return [a.id, b.id]; });
       const bal = () => p.S(({ L, S, a }) => a.map((i) => L.balance(S.get(i))), p.id); assert.deepEqual(await bal(), [2700, 3800]); assert.match(await p.locator('.le-accs').textContent(), /現金\$2,700.*銀行\$3,800/); assert.match(await p.locator('.le-sum').textContent(), /支出\$300/, '轉帳不算支出');
       await p.locator('.le-accs button', { hasText: '現金' }).click(); await wait(p); assert.equal(await p.locator('.le-row').count(), 2); await btn(p, '改帳戶').click(); await wait(p, 500); const box = p.getByRole('textbox', { name: '現在有多少' }); assert.equal(await box.inputValue(), '2700'); await box.fill('2650'); await btn(p, '儲存', { exact: true }).click(); await wait(p, 400); assert.deepEqual(await bal(), [2650, 3800]);
-      await p.S(({ S, a }) => S.remove(a), p.id[0]); await wait(p); assert.equal((await p.all()).length, 3); assert.deepEqual(p.errors, []);
+      const before = await p.all();
+      assert.equal(before.filter(e=>!e.adjust).length,3);
+      assert.deepEqual(before.filter(e=>e.adjust).map(e=>[e.amount,e.type,e.account]),[[50,'move',p.id[0]]]);
+      await p.S(({ S, a }) => S.remove(a), p.id[0]); await wait(p); assert.deepEqual((await p.all()).map(e=>e.id),before.map(e=>e.id)); assert.deepEqual(p.errors, []);
     }),
     T('外幣：沒有匯率不亂算；填了就換算；改匯率不動舊帳', async () => {
       const p = await start('desktop', '#/ledger', ({ L }) => { L.save({ amount: 1000, currency: 'JPY', category: 'shop' }); L.save({ amount: 100, category: 'food' }); }); assert.match(await p.locator('.le-sum').textContent(), /\$100[\s\S]*1 筆外幣還沒設匯率/); const tot = () => p.S(({ L }) => L.total(L.pick({})).out);

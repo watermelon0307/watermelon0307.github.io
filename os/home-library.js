@@ -14,6 +14,26 @@
     var root = W.root();
     if (!root || !inst || !inst.A || root.__hl) return;
     root.__hl = true;
+    D.RETIRED.forEach(function (id) { delete inst.A[id]; });
+    if (inst.A.notes) inst.A.notes.href = 'Chizu.html#/notes?view=memo';
+    if (inst.A.phone) { inst.A.phone.n = '通信'; inst.A.phone.k += ' 通訊 SMS'; }
+    if (inst.A.angel) inst.A.angel.k += ' AEGEL NET AEGEL.NET ANGEL NET';
+    // 舊版模板會另加預設元件。只過濾實際呈現的清單，使用者的備忘、訊息和信件仍留在原處。
+    var order = inst.WORDER.slice(), loadWidgets = inst.wLoad.bind(inst);
+    inst.wLoad = function () {
+      var state = loadWidgets();
+      state.wl = D.visibleWidgets(state.wl);
+      return state;
+    };
+    function refreshWidgets() {
+      var open = D.unlocked('phone');
+      inst.WORDER = order.filter(function (k) { return open || (k !== 'mail' && k !== 'sms'); });
+      var state = inst.state, wl = D.visibleWidgets(state.wl);
+      if (wl.length !== state.wl.length || !open && state.phone) {
+        inst.setState({ wl: wl, phone: open && state.phone });
+      }
+    }
+    refreshWidgets();
     inst.openDesk = function (tab) { import('./desk/panel.mjs').then(function (m) { m.open(inst, W, tab); }).catch(function () { W.toast('現在打不開，請稍後再試'); }); };
     // 拿掉一個圖示：底下說一聲，可以復原
     inst.removed = function (n, was) { import('./desk/picker.mjs').then(function (m) { m.snack(m.T('gone', { n: n }), m.T('undo'), function () { inst.deskUndo(was); }); }).catch(function () { /* 只是少一行提示 */ }); };
@@ -27,18 +47,29 @@
     } catch (e) { /* 讀不到排版 */ }
     // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
     // 外殼再扣掉遊戲、3D 這類不留在背景的頁面。舊外殼沒有 setAppCatalog 時，桌面照舊只放常用的五個。
-    try {
-      var catalog = [];
+    function catalogSync() {
+      try {
+      var catalog = [], hidden = inst.offHome();
       Object.keys(inst.A).forEach(function (id) {
+        if (hidden[id]) return;
         var a = inst.A[id], href = a && a.href;
         if (typeof href !== 'string' || !/^[A-Za-z0-9_-]+(\.dc)?\.html$/.test(href)) return;
         catalog.push({ page: href.replace(/(\.dc)?\.html$/, ''), file: href, name: String(a.n || ''), keys: String(a.k || '') });
       });
       catalog.push({page:'Widgets',file:'Widgets.html',name:'小組件',keys:'桌面 小組件 Widget 工作空間'});
-      catalog.push({page:'Messages',file:'Messages.dc.html',name:'短信',keys:'通訊 簡訊 短信'});
+      if (!hidden.phone) catalog.push({page:'Messages',file:'Messages.dc.html',name:'通信',keys:'電話 通訊 簡訊 短信 SMS 聯絡人'});
       var shell = window.parent !== window && window.parent.WarmthOS;
       if (shell && typeof shell.setAppCatalog === 'function') shell.setAppCatalog(catalog);
-    } catch (e) { /* 外殼不在或不同源：略過 */ }
+      } catch (e) { /* 外殼不在或不同源：略過 */ }
+    }
+    catalogSync();
+    window.addEventListener('storage', function (e) {
+      if (!e.key || /(^|:)warmth\.market\.builtin$/.test(e.key)) {
+        refreshWidgets();
+        catalogSync();
+        if (inst.state.fo && !D.unlocked('phone') && !inst.state.F[inst.state.fo]) inst.setState({fo:null});
+      }
+    });
     import('./context-menu.js').then(({registerMenu})=>{
       const key='warmth.home.labels.v1';
       const read=()=>{
@@ -151,10 +182,11 @@
       });
       root.dataset.iconMenus='ready';
     }).catch(()=>{ /* 舊離線快取仍使用原本的桌面手勢 */ });
-    // 主畫面上的「通訊」：短信頁的分頁、應用中心與 App 資料庫用 Home.dc.html#phone/<分頁> 打開
+    // 主畫面上的「通信」：短信頁的分頁、應用中心與 App 資料庫用 Home.dc.html#phone/<分頁> 打開
     function fromHash() {
       var m = /^#phone(?:\/(recent|contacts|keypad))?$/.exec(location.hash); if (!m) return;
       history.replaceState(history.state, '', location.pathname + location.search);
+      if (!D.unlocked('phone')) { W.go('Market.html#talkpack'); return; }
       inst.setState({ phone: true, missed: 0, contact: null, fo: null, tab: m[1] || inst.state.tab });
     }
     window.addEventListener('hashchange', fromHash); fromHash();

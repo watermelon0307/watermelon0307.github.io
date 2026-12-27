@@ -38,7 +38,7 @@ function fixture(t){
     add:(title,kind='text',parent='',text='')=>files.write({op:'create',id:randomUUID(),title,kind,parent,text})};
 }
 
-test('all 19,683 full layouts on 2, 3 and 4 columns stay ordered, bounded and non-overlapping',()=>{
+test('all 59,049 full layouts on 2, 3 and 4 columns stay ordered, bounded and non-overlapping',()=>{
   let count=0;
   for(let i=0;i<3**core.kinds.length;i++){
     const items=core.kinds.map((k,n)=>item(k,core.sizes[Math.floor(i/3**n)%3]));
@@ -58,7 +58,7 @@ test('all 19,683 full layouts on 2, 3 and 4 columns stay ordered, bounded and no
       count++;
     }
   }
-  assert.equal(count,19683);
+  assert.equal(count,59049);
   assert.deepEqual(core.pack([],2),[]);
   assert.throws(()=>core.pack(core.defaults(),1),/invalid_widget/);
 });
@@ -270,4 +270,15 @@ test('only selected sources are read, receipts can disappear, failure never serv
   f.state.active='d1';
   f.host.calendar=()=>{f.state.activeProfile=false;return {items:[info],total:1};};
   assert.throws(()=>f.read('d1',true),/profile_changed/);
+});
+
+test('wallet card holds shortcut actions only and cannot grant a finance data scope',t=>{
+  const f=fixture(t);
+  const entries=[item('money','l')];
+  f.write(layout(entries));
+  assert.deepEqual(f.read('d1',true).board.items,entries);
+  assert.deepEqual(f.read('d1',true).data,{});
+  assert.equal(core.scopes.includes('money'),false);
+  assert.throws(()=>f.write(grant('money',1)),/invalid_widget/);
+  assert.deepEqual(f.db.getSetting(key).boards[0].items,entries);
 });

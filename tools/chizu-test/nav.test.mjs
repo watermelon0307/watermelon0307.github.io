@@ -27,8 +27,11 @@ await withBrowser(async ({ open }) => {
       await p.S(({ N }) => N.setNav('full')); await wait(p); assert.deepEqual(await p.S(({ G }) => [G.get('nav.mode', null), G.get('nav.mode.mid')]), [null, 'full']); assert.match(await side(p).getAttribute('class'), /is-full/); assert.deepEqual([...(await overflow(p)), ...(await overflow(l)), ...p.errors, ...l.errors], []);
     }),
     T('手機：今日、日程、建立、應用、我的；抽屜裡有全部，往左推收起來', async () => {
-      const p = await start('phone'), bar = p.locator('.sh-bar'); assert.deepEqual((await bar.locator('a').allInnerTexts()).map((s) => s.trim()), ['今日', '日程', '應用', '我的']); await bar.getByRole('link', { name: '我的' }).click(); await wait(p, 600); assert.equal(await p.evaluate(() => location.hash), '#/me');
-      await btn(p, '打開選單').click(); await wait(p); assert.match(await over(p).innerText(), /生活空間[\s\S]*收支管理/); const box = await over(p).locator('.sh-nav').boundingBox(); assert.ok(box.width < 330);
+      const p = await start('phone'), bar = p.locator('.sh-bar');
+      // 殼層會先畫出「應用、我的」，等模組完成註冊再核對整列順序。
+      await bar.getByRole('link',{name:'日程',exact:true}).waitFor();
+      assert.deepEqual((await bar.locator('a').allInnerTexts()).map((s) => s.trim()), ['今日', '日程', '應用', '我的']); await bar.getByRole('link', { name: '我的' }).click(); await wait(p, 600); assert.equal(await p.evaluate(() => location.hash), '#/me');
+      await btn(p, '打開選單').click(); await wait(p); assert.match(await over(p).innerText(), /生活空間[\s\S]*起司錢包/); const box = await over(p).locator('.sh-nav').boundingBox(); assert.ok(box.width < 330);
       await over(p).evaluate(async (el) => { const t = (x) => new Touch({ identifier: 1, target: el, clientX: x, clientY: 400 }), f = (type, x) => el.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t(x)], changedTouches: [t(x)], bubbles: true, cancelable: true })); f('touchstart', 260); for (const x of [240, 200, 150]) f('touchmove', x); f('touchend', 150); }); await wait(p); assert.equal(await has(over(p)), false);
       await bar.getByRole('link', { name: '日程' }).click({ button: 'right' }); await wait(p, 300); await p.getByRole('menuitem', { name: '換成別的' }).click(); await wait(p, 300); await p.getByRole('menuitemradio', { name: '筆記', exact: true }).click(); await wait(p); assert.deepEqual((await bar.locator('a').allInnerTexts()).map((s) => s.trim()), ['今日', '筆記', '應用', '我的']); assert.deepEqual(await p.S(({ G }) => G.get('nav.bar')), ['today', 'notes', 'apps', 'me']);
       await p.go('#/settings/nav', 900); await btn(p, '恢復預設').click(); await wait(p); assert.equal(await p.S(({ G }) => G.get('nav.bar', null)), null); assert.deepEqual([...(await overflow(p)), ...p.errors], []);

@@ -22,7 +22,7 @@ export default {
     if (to.protocol !== 'https:' || !HOSTS.includes(to.hostname)) return no(403, '轉接沒有放行這個主機：' + to.hostname);
     const headers = new Headers(req.headers);
     DROP.forEach((k) => headers.delete(k));
-    const res = await fetch(to, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : req.body, redirect: 'follow' });
+    const res = await fetch(to, { method: req.method, headers, body: ['GET', 'HEAD'].includes(req.method) ? undefined : req.body, redirect: 'error' });
     const out = new Headers(res.headers);
     for (const [k, v] of Object.entries(open())) out.set(k, v);
     return new Response(res.body, { status: res.status, headers: out });

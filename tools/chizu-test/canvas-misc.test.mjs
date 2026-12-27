@@ -111,10 +111,40 @@ test('setDoc：換一份文件時保留還在的選取與視野；keepView:false
 
 test('沒有給視野就自動看全部；host 一開始沒有大小，展開後才對位', async () => {
   const page = await board(open, { css: '#host{display:none}', doc: { nodes: [box('a', 5000, 5000), box('b', 6000, 5600)], edges: [] } });
-  await page.evaluate(() => { document.getElementById('host').style.display = 'block'; }); await still(page);
+  // 至少經過一次鏡頭的靜止間隔再顯示，避免只驗到在同一幀打開的情況。
+  await page.waitForTimeout(240);
+  await frames(page);
+  await page.evaluate(() => { document.getElementById('host').style.display = 'block'; });
+  // 顯示原本隱藏的容器後，尺寸觀察和分幀掛載可能晚於鏡頭靜止。
+  await page.locator('.cv-node').nth(1).waitFor({state:'visible'});
+  await still(page);
   const c = await page.evaluate(() => { const b = window.s.contentBox(), p = window.s.toScreen(b.x, b.y), q = window.s.toScreen(b.x + b.w, b.y + b.h); return [p.x, p.y, q.x, q.y]; });
   assert.ok(c[0] >= 0 && c[1] >= 0 && c[2] <= 1440 && c[3] <= 900, c.join());
   assert.equal(await page.locator('.cv-node').count(), 2);
+});
+
+test('隱藏分頁先保存視角、指定節點、替換文件，展開後各自對位', async () => {
+  for (const use of ['saved', 'set', 'fit', 'replace']) {
+    const saved = { x: 5060, y: 5040, zoom: 1.25 };
+    const page = await board(open, {
+      css: '#host{display:none}', doc: doc([box('a', 5000, 5000), box('b', 6000, 5600)], [], saved),
+      setup: "opt.onView = (v) => log.push(['view', v])"
+    });
+    await page.evaluate((use) => {
+      if (use === 'set') window.s.setView({ x: 6060, y: 5640, zoom: 0.75 });
+      if (use === 'fit') window.s.fit(['b'], { maxZoom: 0.85 });
+      if (use === 'replace') window.s.setDoc({ nodes: [window.s.node('b')], edges: [] }, { keepView: false });
+    }, use);
+    await page.waitForTimeout(240);
+    await frames(page);
+    assert.equal((await calls(page, 'view')).length, 0, use);
+    await page.evaluate(() => { document.getElementById('host').style.display = 'block'; });
+    await page.locator('.cv-node').first().waitFor();
+    await still(page);
+    const zoom = { set: 0.75, fit: 0.85, replace: 1 }[use];
+    assert.deepEqual(await page.evaluate(() => window.s.view), use === 'saved' ? saved : { x: 6060, y: 5640, zoom }, use);
+    await page.context().close();
+  }
 });
 
 test('setOptions：中途改成唯讀會存下打到一半的字，之後不能改；再改回來就恢復', async () => {

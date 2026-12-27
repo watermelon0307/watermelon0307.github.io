@@ -1,6 +1,7 @@
 // 模組、物件種類、工具、指令、小工具的登錄處。
 // 芝芝 AI、指令面板、自動化、造物（App 產生器）、開發者中心看到的都是同一份工具清單。
 import { signal, untracked } from './lib.mjs';
+import { appAllows } from './app-access.mjs';
 import { store } from './store.mjs';
 import { settings } from './settings.mjs';
 import { secrets } from './secrets.mjs';
@@ -44,7 +45,12 @@ export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看，規則在 privacy.mjs。grants：這段對話同意過的類別
 export const areaOfObject = (o) => areaOfKind(o?.kind, kinds.get(o?.kind));
-export const readStateOf = (o) => readOf(o, kinds.get(o?.kind));
+export function readStateOf(o){
+  // 收支等共用種類由核心登錄，權限仍由所屬資料區的模組檢查。
+  const info=kinds.get(o?.kind),guard=areaOfKind(o?.kind,info).guard;
+  if(!appAllows(o)||guard&&!modules.get(guard)?.aiAllows?.(o))return 'never';
+  return readOf(o,info);
+}
 export const canShareWithAI = (o, grants) => granted(readStateOf(o), areaOfObject(o), grants);
 // 使用者自己裝的外掛、自己設的 Webhook，授權在安裝時給過了，這裡只擋關閉的類別和上鎖的內容。自己附進對話的也是
 export const canLeave = (o) => !['never', 'off'].includes(readStateOf(o));
@@ -76,7 +82,21 @@ export async function allowRead(areas, ctx = {}) {
 }
 export const toolLog = signal([]);
 const MAXLOG = 400;
-function writeLog(e) { const list = [secrets.redact(e), ...toolLog.peek()].slice(0, MAXLOG); toolLog.value = list; settings.set('log.tools', list.slice(0, 120)); }
+// 日誌不受各本帳的解鎖狀態保護。敏感操作只留執行狀態，避免參數、結果、錯誤或復原捷徑繞過鎖定。
+function safeLog(e) {
+  const t = tools.get(e.tool);
+  if (!t?.redactLog && !t?.mcp && !String(e.tool).startsWith('mcp_') && !areaOfTool(t, modules.get(t?.module))?.secret && e.tool !== 'show_tool_log') return e;
+  const { id, tool, perm, at, source, ok, ms } = e;
+  return { id, tool, perm, at, source, ok, ms, title: t?.title || '私密操作', private: true, ...(!ok && { error: '未完成' }) };
+}
+export function protectLogs() {
+  const list = toolLog.peek(), clean = list.map(safeLog);
+  if (!clean.some((v,i)=>v!==list[i])) return;
+  toolLog.value = clean;
+  const persisted = settings.peek('log.tools', []);
+  if (JSON.stringify(persisted) !== JSON.stringify(clean.slice(0,120))) settings.set('log.tools',clean.slice(0,120));
+}
+function writeLog(e) { const list = [secrets.redact(safeLog(e)), ...toolLog.peek()].slice(0, MAXLOG); toolLog.value = list; settings.set('log.tools', list.slice(0, 120)); }
 untracked(() => { toolLog.value = settings.peek('log.tools', []); });
 
 export class Denied extends Error {}

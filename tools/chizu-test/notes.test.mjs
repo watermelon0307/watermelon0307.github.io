@@ -2,11 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, shots = process.env.SHOTS, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', D: 'modules/notes/data.mjs', M: 'fmt/md.mjs', B: 'fmt/blocks.mjs', V: 'core/versions.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', F: 'modules/notes/files.mjs', X: 'modules/notes/secret.mjs', C: 'core/settings.mjs', L: 'ai/rules.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', { hash = '#/notes', seed = true } = {}) => {
     const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(5000); await p.waitForSelector('.cz-page');
     // S 資料、D 筆記的函式、M Markdown…都拿得到；最後一個是參數

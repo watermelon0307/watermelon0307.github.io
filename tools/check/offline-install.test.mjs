@@ -40,12 +40,6 @@ const sdkAssets=[...sdkEntries,'yw-release.js','os/market-api.js','os/developer/
   'os/shared/markup.mjs','os/skin/MyApp.css',
   'os/myapps.js','os/myapp.js','os/applab.css',
   ...['app.mjs','player.mjs','strings.mjs','example.mjs','styles.css'].map(name=>'os/developer/'+name)];
-const stageCues=['cues.mjs','showcase.mjs','cues.css','ambience.mjs','strings.mjs','figures.mjs','backdrop.mjs'].map(k=>'os/stage/'+k);
-const festival='os/Festival.html';
-const festivalFiles=[festival,...['app.mjs','views.mjs','scene.mjs','copy.mjs','session.mjs','strings.mjs','styles.css',
-  'rill.mjs','rill-control.mjs','rill-views.mjs','rill-player.mjs','rill-score.mjs','shoal.mjs'].map(n=>'os/festival/'+n),
-  'os/shared/markup.mjs','os/shared/uuid.mjs','os/shared/live.mjs','os/air/music.mjs','os/air/program.mjs','os/air/session.mjs',
-  'os/stage/cast.mjs','os/stage/media.mjs',...stageCues];
 const hub='os/Chizu.html',hubFiles=[hub,'os/chizu/app.mjs','os/chizu/hub.css','os/chizu/peek.webp'];
 const games='os/Games.html',gameFiles=[games,...['app.mjs','catalog.mjs','saves.mjs','games.css'].map(n=>'os/games/'+n)];
 const trips='os/Travel.html';
@@ -99,8 +93,6 @@ const retained={
   school:[academy],course:[academy,lessons[0]],'school-outage':[academy],
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
-  festival:[festival],'festival-workshop':[festival,stage,documents],'festival-shot-outage':[festival],'festival-troupe':[festival,air,stage],'festival-outage':[festival],'festival-set-outage':[festival],'festival-css-outage':[festival],
-  'rill-outage':[festival],'rill-player-outage':[festival],'rill-audio-outage':[festival],
   'live-outage':[air],'air-live-outage':[air],
   museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
@@ -138,9 +130,6 @@ const outage={
   'widgets-outage':'os/widgets/cards.mjs','widgets-core-outage':'yw-widgets.js',
   'school-outage':'os/academy/exam.mjs','course-outage':lessons[0],
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
-  'festival-shot-outage':'os/stage/showcase.mjs','festival-css-outage':'os/stage/cues.css',
-  'festival-outage':'os/festival/scene.mjs','festival-set-outage':'os/stage/backdrop.mjs',
-  'rill-outage':'os/festival/rill-control.mjs','rill-player-outage':'os/festival/shoal.mjs','rill-audio-outage':'os/festival/rill-score.mjs',
   'live-outage':sharedLive,'air-live-outage':sharedLive,
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
   'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
@@ -178,7 +167,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','festival','festival-workshop','festival-troupe','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['museum','groups','link','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -377,7 +366,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const file of ['os/notes/assistant.mjs','os/notes/panel.mjs','os/shared/private-model.mjs','os/notes/dialog.mjs','os/notes/task-panel.mjs','os/notes/tasks.mjs']){
       assert.ok(usedNotes.includes(file)&&listed.has(scope+file)&&!WARM_LIST.includes(scope+file),file);
     }
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,festival,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -415,7 +404,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===center)),[...centerFiles,'os/wx-themes.js','os/look-kit.js','os/statusbar.js','os/wall-lib.js','os/preferences.js','os/icons.js']);
     for(const path of sdkEntries)assert.deepEqual(
       Array.from(APP_REOPEN.find(b=>b[0]===path)).sort(),[...sdkAssets].sort());
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===festival)),festivalFiles);
+    assert.ok(!APP_REOPEN.some(files=>files.some(f=>/^os\/(?:Festival\.html|festival\/)/.test(f))));
     const doorway=APP_REOPEN.find(b=>b[0]===hub);
     for(const path of [...hubFiles,'os/shared/markup.mjs','os/mcp-vault.js'])assert(doorway.includes(path)&&listed.has(scope+path),path);
     const lounge=APP_REOPEN.find(b=>b[0]===games);
@@ -432,7 +421,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===designer)),[...new Set([...designerFiles,...skinFiles,...artFiles])]);
     for(const file of [...artFiles,...designerFiles].filter(f=>f.startsWith('theme-studio/')))
       assert.ok(!WARM_LIST.includes(scope+file)&&!REOPEN.includes(scope+file),'Load on demand '+file);
-    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...hubFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...festivalFiles,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
+    for(const path of [...courseFiles,...lessons,...sdkAssets,...centerFiles,...gameFiles,...hubFiles,...tripFiles.filter(p=>p!=='os/travel-steps.js'),...cityTable,...radioFiles,...museumFiles,...groupFiles,...linkClient,...render2D,...render3D,viewer,stage,avatar,'os/stage/views.mjs','os/stage/story.mjs','os/stage/figures.mjs']) {
       if(path!==pickerHelper)assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'only after use '+path);
       assert.ok(listed.has(scope+path),path);
     }

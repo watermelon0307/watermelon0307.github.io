@@ -36,11 +36,15 @@ export async function withBrowser(fn, { args = [] } = {}) {
   const done = () => free();
   process.once('exit', done);
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });
-  const { chromium } = require('playwright');
-  const browser = await chromium.launch({ args, env: { ...process.env, LANG: 'C.UTF-8' } });   // 沒有設語系時，下載的中文檔名會變成 download
+  const engine=process.env.CHIZU_BROWSER||'chromium';
+  if(!['chromium','webkit','firefox'].includes(engine))throw Error('CHIZU_BROWSER 必須是 chromium、webkit 或 firefox');
+  const browser = await require('playwright')[engine].launch({ args, env: { ...process.env, LANG: 'C.UTF-8' } });   // 沒有設語系時，下載的中文檔名會變成 download
   try {
-    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [], clock } = {}) => {
-      const ctx = await browser.newContext({ ...(SIZES[size] || size), deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
+    const open = async ({ size = 'phone', dark = false, path = '/chizu/', reduced = false, dsf = 1, init, permissions = [], clock, fixedTime, language } = {}) => {
+      // Firefox 不提供 isMobile。仍保留指定的視窗尺寸與觸控能力。
+      const viewport={...(SIZES[size]||size)};
+      if(engine==='firefox')delete viewport.isMobile;
+      const ctx = await browser.newContext({ ...viewport, deviceScaleFactor: dsf, colorScheme: dark ? 'dark' : 'light', reducedMotion: reduced ? 'reduce' : 'no-preference', locale: 'zh-TW', timezoneId: 'Asia/Taipei', permissions, serviceWorkers: 'block' });
       const page = await ctx.newPage();
       page.setDefaultTimeout(15000);
       page.errors = [];
@@ -49,7 +53,10 @@ export async function withBrowser(fn, { args = [] } = {}) {
       page.on('console', (m) => { if (m.type() === 'error' && !(m.text().startsWith('Failed to load resource') && m.location().url?.startsWith(site.url))) page.errors.push('console ' + m.text().slice(0, 400)); });
       page.on('response', (r) => { const u = r.url().slice(site.url.length); if (r.status() >= 400 && r.url().startsWith(site.url) && !LATER.test(u)) page.errors.push(r.status() + ' ' + u); });
       // clock：'09:00' 表示頁面以為現在是今天早上九點，之後照常走（結果會隨時刻變的測試用）
-      if (clock) await page.clock.install({ time: new Date(`${new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' })}T${clock}:00+08:00`) });
+      // 換月、跨年與不同語言都在載入應用之前設定，避免中途重載打斷背景模組。
+      if (language) await page.addInitScript(l=>localStorage.setItem('warmth.lang',l),language);
+      if (fixedTime) await page.clock.setFixedTime(new Date(fixedTime));
+      else if (clock) await page.clock.install({ time: new Date(`${new Date().toLocaleDateString('sv', { timeZone: 'Asia/Taipei' })}T${clock}:00+08:00`) });
       // 無畫面的 Chromium 一問「能不能離線辨識語音」整頁就當掉，測試裡拿掉這個問法
       await page.addInitScript(() => { for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) if (window[k]?.available) Object.defineProperty(window[k], 'available', { value: undefined }); });
       if (init) await page.addInitScript(init);
@@ -67,3 +74,13 @@ export const overflow = (page) => page.evaluate(() => {
   for (const el of document.body.querySelectorAll('*')) { const r = el.getBoundingClientRect(); if (r.width && r.right > w + 1 && getComputedStyle(el).position !== 'fixed') { bad.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 2).join('.')} 右緣 ${Math.round(r.right)}`); if (bad.length > 5) break; } }
   return bad.length ? bad : ['捲動寬度 ' + document.documentElement.scrollWidth];
 });
+
+// 給單檔內依序跑的 node:test。每例使用獨立的 context，結束後釋放分頁，
+// 避免前一次的背景計時、畫布和提醒影響下一例。多分頁測試可在同一例內共用。
+export async function withTestCases(fn,options) {
+  const {afterEach}=await import('node:test');
+  return withBrowser(runner=>{
+    afterEach(()=>Promise.all(runner.browser.contexts().map(ctx=>ctx.close())));
+    return fn(runner);
+  },options);
+}

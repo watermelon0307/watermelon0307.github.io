@@ -12,6 +12,7 @@ import * as W from './world.mjs';
 import { Frame, Leaf, Box, Dot, lineOf, isNext, iconOf } from './ui.mjs';
 import { IsleScene, MiniPic, DecoPic, PlantPic } from './scene.mjs';
 import { create } from './edit.mjs';
+import { Landscape,Depth } from './miniature.mjs';
 
 const HELLO = [['慢慢來，今天也在這裡', 5], ['今天也在慢慢發芽', 11], ['海風剛剛好', 14], ['午後的島很安靜', 17], ['夕陽下的小島', 19], ['今天辛苦了，島都亮著燈', 24]];
 export const hello = () => HELLO.find(([, h]) => +hm().slice(0, 2) < h)[0];
@@ -28,8 +29,8 @@ export function Home({ query = {} }) {
   const list = html`<${Today} on=${on} ok=${ok} go=${pane.go} />`;
   const world = html`<div class="hi-world">
       <nav class="hi-isles" aria-label="六座島">${W.ISLES.map((x) => { const l = on.filter((h) => W.isleOf(h) === x.id), n = l.filter((h) => doneOn(h, T)).length; return html`<button type="button" key=${x.id} class=${cx(x.id === cur && 'is-on')} aria-pressed=${x.id === cur} aria-label=${`${x.name}${l.length ? `，今天 ${n}／${l.length}` : ''}`} onClick=${() => pick(x.id)}><${MiniPic} isle=${x.id} size=${44} /><b>${x.name}</b><small>${l.length ? `${n}/${l.length}` : ' '}</small></button>`; })}</nav>
-      <section class="hi-isle"><${IsleScene} model=${m} api=${api} height=${wide ? 340 : pane.width < 420 ? 236 : 280} say=${say} label=${`${isle.name}，${isle.desc}`} onFolk=${(f, p) => { const x = W.folk().find((y) => y.who === f.who); if (!x) return; W.petFolk(x); setSay({ ...p, text: W.sayOf(x) }); }} onPlant=${(id) => pane.go('#/habits/' + id)} />
-        <footer><div><b>${isle.name}</b><small>${isle.desc}・${W.SKY[W.sky()]}</small></div><${IconBtn} n="camera" label="拍一張" onClick=${async () => { const { snap } = await import('./album.mjs'); await snap(api.current.shot(4), cur); toast('收進相簿了', { icon: 'camera', action: { label: '看相簿', run: () => pane.go('#/habits/album') } }); }} /><${Btn} size="s" icon="hammer" onClick=${() => setEdit(true)}>佈置</${Btn}></footer></section></div>`;
+      <section class="hi-isle"><${Landscape} model=${m} api=${api} height=${wide ? 340 : pane.width < 420 ? 236 : 280} say=${say} label=${`${isle.name}，${isle.desc}`} onFolk=${(f, p) => { const x = W.folk().find((y) => y.who === f.who); if (!x) return; W.petFolk(x); setSay({ ...p, text: W.sayOf(x) }); }} onPlant=${(id) => pane.go('#/habits/' + id)} />
+        <footer><div><b>${isle.name}</b><small>${isle.desc}・${W.SKY[W.sky()]}</small></div><${Depth}/><${IconBtn} n="camera" label="拍一張" onClick=${async () => { const frame=api.current?.shot?.(4); if(!frame)return toast('小島還在準備中'); const { snap } = await import('./album.mjs'); await snap(frame, cur); toast('收進相簿了', { icon: 'camera', action: { label: '看相簿', run: () => pane.go('#/habits/album') } }); }} /><${Btn} size="s" icon="hammer" onClick=${() => setEdit(true)}>佈置</${Btn}></footer></section></div>`;
   if (edit) return html`<${Build} isle=${cur} onPick=${pick} close=${() => setEdit(false)} />`;
   return html`<${Frame} top wide class="hi-home" ids=${on.map((h) => h.id)} title=${html`<span class="hi-mark"><b>習慣島</b>${lang !== 'en' && html`<i>HABITOPIA</i>`}</span>`} actions=${html`<${Leaf} onClick=${() => pane.go('#/habits/shop')} />`} more=${() => [{ label: '芝芝管家', icon: 'sparkle', run: () => import('./coach.mjs').then((c) => c.openCoach()) }, { label: '佈置小島', icon: 'hammer', run: () => setEdit(true) }, { label: away ? '結束休息' : '休息模式', icon: 'moon', run: () => (away ? comeBack() : import('./rest.mjs').then((c) => c.openRest())) }, { label: '居民', icon: 'users', run: () => pane.go('#/habits/folk') }, { label: '相簿', icon: 'image', run: () => pane.go('#/habits/album') }]}>
     <div class="hi-hi"><div><small>${day(T)}</small><h2>${hello()}</h2></div><button type="button" class="hi-lv" onClick=${() => pane.go('#/habits/me')} aria-label=${`Lv.${lv.lv} ${lv.title}，再 ${lv.left} 次升級`}><b>Lv.${lv.lv}</b><span>${lv.title}</span><${Progress} value=${lv.at} max=${lv.max} label="離下一級" /></button></div>
@@ -50,7 +51,7 @@ export function Draw() {
 }
 const HELLO_MODEL = () => ({ ...W.modelOf('dawn'), folk: [{ who: 'sprout', name: '小芽' }], plants: [{ i: 'x', kind: 'daisy', stage: 5, color: '#F3B2B2', u: -0.3, v: 0.55 }, { i: 'y', kind: 'mini', stage: 4, color: '#DE8B7B', u: 0.42, v: 0.5 }] });
 function Welcome() {
-  return html`<${Frame} top wide class="hi-home hi-hello" title=${html`<span class="hi-mark"><b>習慣島</b>${lang !== 'en' && html`<i>HABITOPIA</i>`}</span>`}><div class="hi-first"><section class="hi-isle"><${IsleScene} model=${HELLO_MODEL()} height=${260} label="一座還沒有名字的小島" /></section><p class="hi-slogan">慢慢生活，慢慢成島。</p><h3>先養一個就好</h3><p>每個習慣是一株植物，做到的日子越多長得越高。漏掉一天不會枯掉。</p><${Btn} kind="primary" size="l" onClick=${() => create()}>養第一個習慣</${Btn}><${Btn} kind="plain" onClick=${() => import('./modes.mjs').then((m) => m.openModes())}>看看十種養成方式</${Btn}></div></${Frame}>`;
+  return html`<${Frame} top wide class="hi-home hi-hello" title=${html`<span class="hi-mark"><b>習慣島</b>${lang !== 'en' && html`<i>HABITOPIA</i>`}</span>`}><div class="hi-first"><section class="hi-isle"><${Landscape} model=${HELLO_MODEL()} height=${260} label="一座還沒有名字的小島" /><${Depth}/></section><p class="hi-slogan">慢慢生活，慢慢成島。</p><h3>先養一個就好</h3><p>每個習慣是一株植物，做到的日子越多長得越高。漏掉一天不會枯掉。</p><${Btn} kind="primary" size="l" onClick=${() => create()}>養第一個習慣</${Btn}><${Btn} kind="plain" onClick=${() => import('./modes.mjs').then((m) => m.openModes())}>看看十種養成方式</${Btn}></div></${Frame}>`;
 }
 
 // ── 佈置 ──

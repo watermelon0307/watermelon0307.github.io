@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {withBrowser,overflow} from './browser.mjs';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/ledger/books',size:'small'});
+  p.setDefaultTimeout(45000);
+  const btn=name=>p.getByRole('button',{name,exact:true}).first();
+  await btn('匯入別人給的').waitFor();
+  const meta=await p.evaluate(async()=>{
+    const [{store},L,{blobs},F]=await Promise.all(['core/store','modules/ledger/data','core/blobs','modules/ledger/book-exchange'].map(x=>import('/chizu/'+x+'.mjs')));
+    const c=document.createElement('canvas');c.width=188;c.height=100;
+    const g=c.getContext('2d');g.fillStyle='#fc8';g.fillRect(0,0,c.width,c.height);g.fillStyle='#123';g.fillText('RECEIPT 120',15,30);
+    const img=await blobs.put(await new Promise(done=>c.toBlob(done)),{name:'私人檔名.png',private:true});
+    const b=store.create('lbook',{title:'旅行',currency:'TWD',me:'m1',members:[{id:'m1',name:'花'},{id:'m2',name:'島'}]});
+    const o={bookId:b.id,receipt:img,payer:'m1',split:{mode:'even',parts:{m1:1,m2:1}},amount:120};
+    const e=L.save({...o,title:'火車票'}),other=L.save({...o,title:'客運票'});
+    const packet=JSON.stringify(F.packBook(b.id,'edit'));
+    location.hash='#/ledger/book/'+b.id;
+    return {img,first:e.id,second:other.id,packet};
+  });
+  assert.doesNotMatch(meta.packet,/blob_|私人檔名/);
+  const show=async()=>{
+    await btn('帳本設定').click();
+    await p.getByText('共用收據',{exact:true}).last().click();
+    await p.locator('.le-proof-list').first().waitFor();
+  };
+  await show();
+  const choose=()=>p.getByRole('switch',{name:'選取 火車票'}).click();
+  assert.equal(await btn('存成加密檔').isDisabled(),true);
+  const pw='local-dummy-only';
+  await choose();
+  await p.getByRole('switch',{name:'確認照片內容'}).click();
+  await p.locator('input[type=password]').first().fill(pw);
+  await p.locator('input[type=password]').last().fill(pw);
+  assert.deepEqual(await overflow(p),[]);
+  const wait=p.waitForEvent('download');await btn('存成加密檔').click();
+  const file=await wait,buffer=await readFile(await file.path());
+  assert.doesNotMatch(buffer.toString('utf8'),/私人檔名|火車票|expense_|blob_|local-dummy/);
+  await p.evaluate(async id=>{
+    const {store}=await import('/chizu/core/store.mjs');
+    store.update(id,{receipt:null});
+  },meta.first);
+  await show();await p.getByRole('tab',{name:'匯入收據'}).click();
+  const pick=p.waitForEvent('filechooser');await btn('選擇加密收據檔').click();
+  await (await pick).setFiles({name:'sample.cproof',buffer,mimeType:'application/octet-stream'});
+  const input=p.locator('input[type=password]').first();
+  await input.fill('incorrect');await btn('打開並預覽').click();
+  await p.getByRole('alert').filter({hasText:/密碼|解密/}).first().waitFor();
+  await input.fill(pw);await btn('打開並預覽').click();
+  await p.getByText(/可附上 1 張/).first().waitFor();
+  assert.equal(await btn('附上所選照片').isDisabled(),true);
+  await choose();await btn('附上所選照片').click();
+  await p.getByRole('dialog').waitFor({state:'detached'});
+  const saved=await p.evaluate(async meta=>{
+    const [{store},{blobs},B]=await Promise.all(['core/store','core/blobs','modules/ledger/book-receipts'].map(n=>import('/chizu/'+n+'.mjs')));
+    const e=store.peek(meta.first),x=await blobs.get(e.receipt);
+    return [!!x?.private,x?.mime,store.peek(meta.second).receipt===meta.img,B.choices(store.peek(e.bookId)).map(y=>y.id)];
+  },meta);
+  assert.deepEqual(saved,[true,'image/jpeg',true,[meta.second]]);
+  assert.deepEqual(p.errors,[]);
+});

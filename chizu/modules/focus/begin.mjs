@@ -4,6 +4,7 @@ import { settings } from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { SCENES } from '../../pixel/scenes.mjs';
+import {studyKey,studyInfo} from './study-room.mjs';
 import { start, startSteps, next, rest, prefs, setPrefs, nameOf } from './clock.mjs';
 import { playSound, playing, auto, setMix, mix } from './sound.mjs';
 import { modeOf } from './acts.mjs';
@@ -16,7 +17,7 @@ export const again = () => { chime(); next(); };
 export const breathe = (m) => rest(m);
 
 /** 換場景；開著「跟著場景換音景」就一起換 */
-export function setScene(id) { settings.set('focus.scene', id); if (SCENES[id] && settings.peek('focus.follow', true)) setMix(SCENES[id].mix); }
+export function setScene(id) { settings.set('focus.scene', id); const s=id===studyKey?studyInfo:SCENES[id]; if (s?.mix && settings.peek('focus.follow', true)) setMix(s.mix); }
 
 // ── 自訂預設：一組場景＋計時＋音景 ──
 export const presets = () => store.all('focusset').sort((a, b) => a.createdAt.localeCompare(b.createdAt));

@@ -10,7 +10,7 @@ export async function shrink(file, max = 1600) {
     const type = file.type === 'image/png' || file.type === 'image/webp' ? 'image/webp' : 'image/jpeg', blob = await new Promise((ok) => c.toBlob(ok, type, 0.88)); return { blob: blob && blob.size < file.size ? blob : file, ...size };
   } catch { throw new Error('這張圖打不開，換 JPG 或 PNG 試試'); }
 }
-export async function saveImage(file, max) { const r = await shrink(file, max); return { blobId: await blobs.put(r.blob, { name: file.name || '圖片' }), ratio: r.w / r.h || 1, w: r.w, h: r.h, name: file.name || '' }; }
+export async function saveImage(file,max,{private:restricted=false}={}) { const r = await shrink(file, max); return { blobId: await blobs.put(r.blob,{name:file.name||'圖片',private:restricted}), ratio: r.w / r.h || 1, w: r.w, h: r.h, name: file.name || '' }; }
 /** 拖進來、貼上的東西裡的圖片；網頁拖來的只有網址，抓得到才算 */
 export async function imagesFrom(dt) {
   const files = [...(dt?.files || [])].filter((f) => f.type.startsWith('image/')); if (files.length) return files;

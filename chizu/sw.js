@@ -25,8 +25,39 @@ self.addEventListener('message', (e) => { if (e.data?.type === 'cz-skip') self.s
 // 字體切片、餘溫共用的程式：第一次用到時存起來；有舊的先給舊的，背景再更新
 async function runtime(req, event, once) { const c = await caches.open(RUN), hit = await c.match(req, { ignoreVary: true }), net = () => fetch(req).then((r) => { if (r.ok && r.type === 'basic') c.put(req, r.clone()).catch(() => {}); return r; }); if (hit) { if (!once) event.waitUntil(net().catch(() => {})); return hit; } return net(); }
 async function share(req) { const f = await req.formData(), c = await caches.open(SHARE), files = f.getAll('files').filter((x) => x && x.size), meta = { title: f.get('title') || '', text: f.get('text') || '', url: f.get('url') || '', files: files.map((x) => ({ name: x.name, type: x.type })) }; await Promise.all(files.map((x, i) => c.put(abs('share/' + i), new Response(x, { headers: { 'content-type': x.type || 'application/octet-stream' } })))); await c.put(abs('share/meta'), new Response(JSON.stringify(meta))); return Response.redirect(abs('./?share=1#/inbox'), 303); }
+// 財務分享只放記憶體，且必須由起司錢包頁面以單次識別碼領取。沒有存入一般收件箱或 CacheStorage。
+const receipts=new Map();
+const cleanReceipts=()=>{for(const [k,row] of receipts)if(row.until<Date.now())receipts.delete(k);};
+const openWallet=id=>Response.redirect(abs('money.html?intake='+id+'#/ledger'),303);
+async function receiveMoney(req){
+  if(req.mode!=='navigate'||!/^multipart\/form-data\b/i.test(req.headers.get('content-type')||''))
+    return new Response('請從系統分享選單開啟錢包。',{status:400});
+  cleanReceipts();
+  if(+(req.headers.get('content-length')||0)>28*1024*1024)return openWallet('limit');
+  const f=await req.formData(),files=f.getAll('files').filter(x=>x instanceof File&&x.size);
+  const words=[f.get('title'),f.get('text')].filter((s,i,a)=>typeof s==='string'&&s.trim()&&a.indexOf(s)===i).join('\n');
+  if(files.length>6||files.reduce((n,x)=>n+x.size,0)>25*1024*1024||words.length>100000)return openWallet('limit');
+  if(!files.length&&!words)return openWallet('empty');
+  const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
+  while(receipts.size>=3)receipts.delete(receipts.keys().next().value);
+  receipts.set(id,{files,words,until:Date.now()+90000});
+  setTimeout(()=>receipts.delete(id),91000);
+  return openWallet(id);
+}
+self.addEventListener('message',e=>{
+  if(e.data?.type!=='cz-wallet-collect'||!e.ports[0]||!e.source?.url)return;
+  const sender=new URL(e.source.url);
+  if(sender.origin+sender.pathname!==abs('money.html'))return;
+  cleanReceipts();
+  const id=e.data.id,row=receipts.get(id);
+  receipts.delete(id);
+  e.ports[0].postMessage(row?{files:row.files,words:row.words}:null);
+});
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url); if (url.origin !== self.location.origin) return;
+  if(req.method==='POST'&&url.href===abs('money.html?receive=1')){
+    e.respondWith(receiveMoney(req).catch(()=>openWallet('empty')));return;
+  }
   if (req.method === 'POST' && url.href === abs('share')) { e.respondWith(share(req)); return; }
   if (req.method !== 'GET' || req.headers.has('range') || req.cache === 'no-store' || url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/files.js')) return;
   const clean = url.origin + url.pathname;

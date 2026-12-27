@@ -37,8 +37,35 @@ it('表格：拖欄寬、拖換欄、拖列、Alt+方向鍵搬列', async (p) =>
   await cell(p, 0, 0).hover(); const g = await mid(p.locator('.vw-tr[data-r="0"] [data-grip]')), to = await cell(p, 3, 0).boundingBox(); await drag(p, g, [g[0], to.y + to.height - 4]); assert.deepEqual((await p.evaluate(() => titles())).slice(0, 4), ['找三家估價', '拆舊廚具', '廚房水電改管', '量尺寸、畫平面圖']);
   await pick(p, 3, 0); await keys(p, 'Alt+ArrowUp', 'Alt+ArrowUp'); assert.equal((await p.evaluate(() => titles())).indexOf('量尺寸、畫平面圖'), 1);
 });
-it('表格：一萬筆也只畫看得到的，捲動、篩選都快', async (p) => {
-  await seed(p, { big: 10000, pics: false }); await mount(p, 'table'); assert.ok(await p.locator('.vw-tr').count() < 60); const t = await p.evaluate(async () => { const el = document.querySelector('.vw-t'), out = []; for (let i = 0; i < 40; i++) { const s = performance.now(); el.scrollTop += 420; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); out.push(performance.now() - s); } return out.sort((a, b) => a - b); });
+it('表格：長表格重用列時保留可見區的操作，不能把勾選或焦點移給新資料', async p=>{
+  await seed(p,{big:500,pics:false});
+  await mount(p,'table');
+  const rows=p.locator('.vw-tr');
+  const first=rows.first().getByRole('checkbox').first();
+  await first.click();
+  await first.focus();
+  const before=await rows.first().locator('.vw-t-t').textContent();
+  await p.locator('.vw-t').evaluate(el=>{el.scrollTop=42*150;});
+  await p.locator('.vw-tr[data-r="150"]').waitFor();
+  assert.equal(await p.locator('.vw-tr :focus').count(),0);
+  assert.equal(await p.locator('.vw-tr.is-on').count(),0);
+  const all=await rows.evaluateAll(rs=>rs.map(r=>[+r.dataset.r,+r.getAttribute('aria-rowindex')]));
+  assert.ok(all.length<60 && all.length>10);
+  assert.ok(all.every(([n,a],i)=>n===all[0][0]+i && a===n+2));
+  const now=p.locator('.vw-tr[data-r="150"]');
+  const title=await now.locator('.vw-t-t').textContent();
+  assert.notEqual(before,title);
+  await now.getByRole('checkbox').first().click();
+  await p.locator('.vw-tr[data-r="150"].is-on').waitFor();
+  await p.locator('.vw-t').evaluate(el=>{el.scrollTop=0;});
+  await p.locator('.vw-tr[data-r="0"].is-on').waitFor();
+  assert.equal(await rows.first().locator('.vw-t-t').textContent(),before);
+  await p.locator('.vw-t').evaluate(el=>{el.scrollTop=42*150;});
+  await p.locator('.vw-tr[data-r="150"].is-on').waitFor();
+  assert.equal(await now.locator('.vw-t-t').textContent(),title);
+});
+it('表格：一萬筆也只畫看得到的，捲動、篩選都快', {timed:true}, async (p) => {
+  await seed(p, { big: 10000, pics: false }); await mount(p, 'table'); await p.locator('.vw-tr[data-r="0"]').waitFor(); assert.ok(await p.locator('.vw-tr').count() < 60); const t = await p.evaluate(async () => { const el = document.querySelector('.vw-t'), out = []; for (let i = 0; i < 40; i++) { const s = performance.now(); el.scrollTop += 420; await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); out.push(performance.now() - s); } return out.sort((a, b) => a - b); });
   assert.ok(t[20] < 60, `中位數 ${t[20].toFixed(0)}ms`); assert.ok(await p.locator('.vw-tr').first().evaluate((e) => +e.dataset.r > 300), '真的有捲到下面'); const s = await p.evaluate(async () => { const s = performance.now(); setView({ filter: { op: 'and', rules: [{ field: 'cost', op: 'gt', value: 8000 }] }, sort: [{ field: 'cost', dir: 'desc' }] }); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); return performance.now() - s; }); assert.ok(s < 700, `篩選加排序 ${s.toFixed(0)}ms`); assert.match(await p.locator('.vw-tr[data-r="0"]').innerText(), /\$86,000/);
 });
 it('看板：拖到別欄就改狀態、同一欄拖著排、在欄裡新增、收起來', async (p) => {
@@ -55,7 +82,8 @@ it('篩選：加條件、選值、看得到標籤、清掉；排序與分組', a
   assert.equal(await p.locator('.vw-tr').count(), 5); assert.match(await p.locator('.vw-chip').innerText(), /房間.*廚房/); await p.locator('.vw-chip button').nth(1).click(); await wait(p, 150); assert.equal(await p.locator('.vw-tr').count(), 16);
   await p.evaluate(() => setView({ group: 'room', sort: [{ field: 'cost', dir: 'desc' }] })); await wait(p, 200); assert.deepEqual((await p.locator('.vw-t-gl').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), ['廚房 5', '客廳 7', '浴室 2', '臥室 2']); assert.match(await p.locator('.vw-tr').first().innerText(), /訂系統櫃/);
 });
-it('日曆：拖到別天、拉長、點一天新增、沒日期的拖進來', async (p) => {
+// 以月中週一為拖曳起點，週日向右一格會超出日曆，測不到日期移動。
+it('日曆：拖到別天、拉長、點一天新增、沒日期的拖進來', {fixedTime:'2026-12-14T10:00:00+08:00'}, async (p) => {
   await seed(p); await mount(p, 'calendar', { date: 'span' }); const ev = p.locator('.vw-ev', { hasText: '訂系統櫃' }).first(), b = await ev.boundingBox(), w = (await p.locator('.vw-cal-c').first().boundingBox()).width; await drag(p, [b.x + 12, b.y + 10], [b.x + 12 + w, b.y + 10]); assert.equal((await val(p, '訂系統櫃', 'span')).start, await day(p, 1));
   assert.equal((await val(p, '訂系統櫃', 'span')).end, await day(p, 15), '長度不變'); await p.evaluate(() => { const a = time.startOfWeek(D(0), 1); src().set(ids['挑窗簾'], 'span', { start: a, end: time.addDays(a, 4) }); }); await wait(p, 200); const g = await p.locator('.vw-ev', { hasText: '挑窗簾' }).first().boundingBox(), was = (await val(p, '挑窗簾', 'span')).start; await drag(p, [g.x + w * 2.5, g.y + 10], [g.x + w * 3.5, g.y + 10]); assert.equal((await val(p, '挑窗簾', 'span')).start, await p.evaluate((d) => time.addDays(d, 1), was), '抓著中間拖，也只移一天'); const n = await p.evaluate(() => src().items.length); await p.locator('.vw-cal-c').nth(4).dblclick({ position: { x: 90, y: 90 } }); await wait(p, 500); assert.equal(await p.evaluate(() => src().items.length), n + 1, '空白處點兩下新增一筆'); assert.equal((await p.evaluate(() => src().get(src().items.at(-1), 'span'))).start, await p.locator('.vw-cal-c').nth(4).getAttribute('data-day'));
 });
@@ -99,6 +127,22 @@ it('看法的分頁：加一個、改名、複製、刪掉', async (p) => {
 const only = process.env.ONLY;
 test('視圖引擎', { concurrency: 4 }, async (t) => {
   await withBrowser(async ({ open }) => {
-    const todo = cases.filter((c) => !only || c.name.includes(only)); let i = 0; const run = async () => { while (i < todo.length) { const { name, opts, act } = todo[i++]; await t.test(name, async () => { const p = await open({ path: '/chizu/icons/names.json', size: 'desktop', ...opts }); try { await views(p); await act(p); assert.deepEqual(p.errors, []); } catch (e) { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/fail-${name.slice(0, 8)}.png` }).catch(() => {}); throw e; } finally { await p.context().close(); } }); } }; await Promise.all([run(), run(), run(), run()]);
+    const todo = cases.filter(c=>!only||c.name.includes(only));
+    const check=({name,opts:{timed,...opts}={},act})=>t.test(name,async()=>{
+      const p=await open({path:'/chizu/icons/names.json',size:'desktop',...opts});
+      try {
+        await views(p);
+        await act(p);
+        assert.deepEqual(p.errors,[]);
+      } catch(e){
+        if(process.env.SHOTS)await p.screenshot({path:`${process.env.SHOTS}/fail-${name.slice(0,8)}.png`}).catch(()=>{});
+        throw e;
+      } finally {await p.context().close();}
+    });
+    // 計時案例單獨量影格，不和另外三個分頁的載入、拖曳與排版搶同一個合成器。
+    for(const c of todo.filter(c=>c.opts?.timed))await check(c);
+    const queue=todo.filter(c=>!c.opts?.timed);
+    const run=async()=>{while(queue.length)await check(queue.shift());};
+    await Promise.all([run(),run(),run(),run()]);
   });
 });

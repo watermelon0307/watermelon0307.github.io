@@ -132,3 +132,54 @@ test('相似的筆記：同主題排前面，不包含自己', () => {
   for (const d of CORPUS) { const near = ix.similar(d.id, 5); assert.ok(near.length <= 5 && near.every((x) => x.id !== d.id && x.score > 0 && x.words.length)); }
   assert.deepEqual(ix.similar('沒有這篇', 3), []);
 });
+
+test('壓縮編號時跳過刪除的文件，仍保留跨越長距離的詞頻與多欄位命中', () => {
+  const ix = new SearchIndex();
+  const row = { title:'旅行筆記', tags:['旅行'], text:'旅行 旅行 旅行 東京' };
+  ix.add('頭',row);
+  for (let i=0;i<1100;i++) ix.add('筆'+i,{ title:'手記' });
+  ix.add('尾',{...row,text:'東京 旅行'});
+  ix.remove('筆0');
+  ix.remove('筆100');
+  const back = SearchIndex.from(JSON.stringify(ix));
+  assert.equal(back.size,1100);
+  assert.ok(!back.has('筆0') && !back.has('筆100'));
+  for (const q of ['旅行','東京','tag:旅行 旅行','旅行 東京']) {
+    assert.deepEqual(back.search(q),ix.search(q));
+  }
+  back.add('新',{title:'東京'});
+  assert.deepEqual(new Set(ids(back,'東京')), new Set(['頭','尾','新']));
+});
+
+test('只改日期與種類時搜尋立即更新，標籤和內文變動時舊命中不殘留', () => {
+  const ix = new SearchIndex(), row = { title:'手帳', text:'抄寫旅費', tags:['舊資料'] };
+  ix.add('a',{...row,kind:'task',time:'2025-02-01T09:30:00Z'});
+  ix.add('b',{...row,kind:'note',time:'2025-03-01T09:30:00Z'});
+  assert.equal(ids(ix,'旅費')[0],'b');
+  ix.add('a',{...row,kind:'note',time:'2026-01-01T09:30:00Z'});
+  assert.deepEqual(ix.search('旅費',{kinds:['note']}).map(x=>x.id),['a','b']);
+  ix.add('a',{...row,tags:['新資料'],text:'抄寫日期'});
+  assert.deepEqual(ids(ix,'旅費'),['b']);
+  assert.deepEqual(ids(ix,'tag:舊資料'),['b']);
+  assert.deepEqual(ids(ix,'tag:新資料'),['a']);
+});
+
+test('改名與移除會清掉字首表的舊詞，其他文件、其他欄位還用得到的仍可用單字搜尋', () => {
+  const ix = new SearchIndex();
+  ix.add('a', {title:'旅費',tags:['旅費'],text:'旅費'});
+  ix.add('b', {title:'旅費'});
+  for (let i=0;i<1000;i++) ix.add('a', {title:'案'+String.fromCharCode(0x4e00+i),text:'旅費'});
+  assert.equal(ix.docFreq('旅'),2);
+  ix.remove('b');
+  assert.equal(ix.docFreq('旅'),1);
+  assert.deepEqual(ids(ix,'旅'),['a']);
+  assert.equal(ix.heads.get('案').size,1);
+  ix.remove('a');
+  assert.equal(ix.heads.size,0);
+  assert.equal(ix.docFreq('旅'),0);
+  ix.add('c', {tags:['旅費']});
+  assert.deepEqual(ids(ix,'旅'),['c']);
+  const other=SearchIndex.from(JSON.stringify(ix));
+  other.remove('c');
+  assert.equal(other.heads.size,0);
+});

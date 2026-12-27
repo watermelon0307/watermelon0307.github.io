@@ -22,8 +22,10 @@ export function folderRemote(root) {
 }
 
 /** WebDAV：Nextcloud、群暉、ownCloud、堅果雲… */
+// 試連線的密碼只留在這次呼叫的閉包。寫入成功後才交給機密管理。
+const credential=(secret,host)=>typeof secret==='function'?secret(host):secrets.use(secret,host);
 export function davRemote({ url, user, secret }) {
-  const base = url.replace(/\/*$/, '/'), host = new URL(base).hostname, made = new Set(), head = async () => ({ authorization: 'Basic ' + btoa(String.fromCharCode(...U(`${user}:${await secrets.use(secret, host)}`))) }), at = (p) => base + p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
+  const base = url.replace(/\/*$/, '/'), host = new URL(base).hostname, made = new Set(), head = async () => ({ authorization: 'Basic ' + btoa(String.fromCharCode(...U(`${user}:${await credential(secret,host)}`))) }), at = (p) => base + p.split('/').filter(Boolean).map(encodeURIComponent).join('/');
   const mk = async (path) => { let p = ''; for (const s of path.split('/').filter(Boolean)) { p += s + '/'; if (made.has(p)) continue; await ask(at(p) + '/', { method: 'MKCOL', headers: await head(), ok: [405, 409, 301] }, '建立資料夾'); made.add(p); } };
   return {
     async list(path) {
@@ -47,7 +49,7 @@ export async function sign({ method, url, headers = {}, hash, region, id, key, n
 /** S3 相容的空間：AWS、Cloudflare R2、Backblaze B2、MinIO… */
 export function s3Remote({ endpoint, bucket, region = 'auto', prefix = 'chizu', id, secret }) {
   const base = endpoint.replace(/\/*$/, '') + '/' + bucket, host = new URL(base).hostname, root = prefix.replace(/^\/+|\/+$/g, ''), key = (p) => (root ? root + '/' : '') + p, at = (p) => base + '/' + key(p).split('/').map(enc3986).join('/');
-  const go = async (method, url, what, bytes, ok) => { const hash = hex(await crypto.subtle.digest('SHA-256', bytes || new Uint8Array())); return ask(url, { method, headers: await sign({ method, url, hash, region, id, key: await secrets.use(secret, host) }), body: bytes, ok }, what); };
+  const go = async (method, url, what, bytes, ok) => { const hash = hex(await crypto.subtle.digest('SHA-256', bytes || new Uint8Array())); return ask(url, { method, headers: await sign({ method, url, hash, region, id, key: await credential(secret,host) }), body: bytes, ok }, what); };
   return {
     async list(path) { const out = new Map(), pre = key(path.replace(/\/*$/, '/')); let next = ''; do { const q = new URLSearchParams({ 'list-type': '2', prefix: pre, ...(next && { 'continuation-token': next }) }), r = await go('GET', `${base}?${q}`, '讀取清單'); if (r.status === 404) throw new SyncError(`找不到「${bucket}」這個儲存桶。`); const x = new DOMParser().parseFromString(await r.text(), 'application/xml'), t = (n, k) => n.getElementsByTagName(k)[0]?.textContent || ''; for (const n of x.getElementsByTagName('Contents')) { const name = t(n, 'Key').slice(pre.length); if (name && !name.includes('/')) out.set(name, { tag: t(n, 'ETag') || t(n, 'LastModified'), size: +t(n, 'Size') || 0 }); } next = t(x, 'IsTruncated') === 'true' ? t(x, 'NextContinuationToken') : ''; } while (next); return out; },
     async get(path) { const r = await go('GET', at(path), '下載'); return r.status === 404 ? null : new Uint8Array(await r.arrayBuffer()); },

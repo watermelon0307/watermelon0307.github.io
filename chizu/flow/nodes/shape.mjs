@@ -1,5 +1,6 @@
 // 芝芝的物件 → 流程裡傳來傳去的樣子：欄位好懂、不帶內部資料，變數選單與範本都照這個寫。
 // 引擎觸發時給的 note、task、event、record、file 也用這裡的函式，才會和節點的輸出一樣。
+import {shareableOwner} from '../../core/file-access.mjs';
 import { store } from '../../core/store.mjs';
 import { routeOf, titleOf } from '../../core/registry.mjs';
 import { catName, PRIORITIES, TASK_STATUS } from '../../core/kinds.mjs';
@@ -39,7 +40,7 @@ function cellValue(f, v) {
   if (v === undefined || v === null) return ['multi', 'tags', 'relation', 'file', 'image'].includes(f.type) ? [] : f.type === 'check' ? false : null;
   const opt = (id) => f.options?.find((o) => o.id === id)?.name ?? id;
   if (f.type === 'select' || f.type === 'status') return opt(v); if (f.type === 'multi') return [].concat(v).map(opt);
-  if (f.type === 'relation' || f.type === 'person') return [].concat(v).map((id) => { const o = store.peek(id); return o ? titleOf(o) : id; });
+  if (f.type === 'relation' || f.type === 'person') return [].concat(v).map((id) => { const o = store.peek(id); return shareableOwner(o)?titleOf(o):null; }).filter(Boolean);
   return v;
 }
 /** 欄位名稱、代號都接受 → 欄位定義 */
@@ -54,7 +55,10 @@ export function toCell(f, v) {
     case 'tags': return [].concat(typeof v === 'string' ? v.split(/[、,，\n]/) : v).map((x) => String(x).trim().replace(/^#/, '')).filter(Boolean);
     case 'check': return typeof v === 'string' ? /^(true|是|1|yes|on|有|v|✓)$/i.test(v.trim()) : !!v;
     case 'number': case 'currency': case 'percent': case 'rating': case 'progress': case 'vote': { const n = typeof v === 'number' ? v : Number(String(v).replace(/[^\d.eE+-]/g, '')); return Number.isFinite(n) ? n : null; }
-    case 'relation': return [].concat(v).map((x) => (typeof x === 'object' ? x.id : store.has(x) ? x : store.all('record').find((r) => r.title === String(x).trim() && (!f.relation?.collectionId || r.collectionId === f.relation.collectionId))?.id)).filter(Boolean);
+    case 'relation': return [].concat(v).map(x=>{
+      const ref=typeof x==='object'?x?.id:String(x).trim();
+      return store.all('record').find(r=>(r.id===ref||r.title===ref)&&(!f.relation?.collectionId||r.collectionId===f.relation.collectionId)&&shareableOwner(r))?.id;
+    }).filter(Boolean);
     default: return typeof v === 'object' && !Array.isArray(v) ? v.title || v.name || JSON.stringify(v) : v;
   }
 }

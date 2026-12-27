@@ -1,11 +1,11 @@
 // 習慣島：規則（連續、比例、休息、一週幾次、隔幾天）、打勾和補記、說的、提醒。島嶼那一層在 habits-isle.test.mjs。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', D: 'modules/habits/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', H: 'modules/habits/tools.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/habits', seed) => {
     const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);

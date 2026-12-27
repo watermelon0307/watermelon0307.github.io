@@ -11,6 +11,7 @@ import { toast } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
+import { loadView } from './pane.mjs';
 import { loadLang } from '../core/lang.mjs';
 import { booting, update, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
 import { openPalette } from './palette.mjs';
@@ -36,9 +37,6 @@ await loadLang();
 const root = document.getElementById('app');
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
 await ready; loaded.value = true;
-await loadModules(); booting.value = false;
-for (const m of modules.values()) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
-startReminders();
 
 // 手機鍵盤的高度：底部的玻璃與面板跟著往上讓
 const vv = window.visualViewport; if (vv) { const kb = () => { const k = Math.round(innerHeight - vv.height - vv.offsetTop), on = k > 90, d = document.documentElement; d.toggleAttribute('data-kb', on); d.style.setProperty('--kb', on ? k + 'px' : '0px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }
@@ -51,14 +49,36 @@ addEventListener('beforeunload', (e) => { if (saveState.peek() !== 'saved') { fl
 let warned = false; effect(() => { if (saveState.value === 'error' && !warned) { warned = true; toast('這台裝置的空間不夠，最新的修改還沒存進去', { tone: 'bad', action: { label: '看怎麼處理', run: () => go('#/sync') }, ms: 12000 }); } else if (saveState.value === 'saved') warned = false; });
 store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && navigator.storage?.persist) { settings.set('persist', 'asked'); navigator.storage.persist().then((ok) => settings.set('persist', ok ? 'yes' : 'no'), () => {}); } });
 
+// 獨立開啟錢包時，先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
+// 其他模組仍照常註冊，保持跨工具選擇器和提醒可用。兩階段共用同一份模組，只開機一次。
+function boot(m) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
+let first;
+if (document.documentElement.hasAttribute('data-money') && route.peek().id === 'ledger') {
+  await loadModules(['ledger']);
+  first = modules.get('ledger');
+  if (first) {
+    boot(first);
+    try { await loadView(first.id); } catch { /* Pane 提供頁面載入失敗與重試。 */ }
+  }
+}
+await loadModules(); booting.value = false;
+for (const m of modules.values()) if (m !== first) boot(m);
+startReminders();
+
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑
 const q = new URLSearchParams(location.search);
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(null, '', location.pathname + location.hash);
-if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
+if(document.documentElement.hasAttribute('data-money')){
+  const token=q.get('intake');
+  if(token)history.replaceState(history.state,'',location.pathname+location.hash);
+  import('../modules/ledger/launch.mjs').then(m=>m.startWallet(token)).catch(()=>toast('無法接收分享，請從錢包手動匯入。'));
+}else if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
 // 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
 // 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
 const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
 window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
+
+window.frameElement?.dispatchEvent(new Event('chizu-ready'));
 
 // 離線與更新（本機開發時不裝，避免一直看到舊的）
 if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {

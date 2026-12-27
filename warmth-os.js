@@ -36,7 +36,7 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
-  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Festival","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -50,7 +50,7 @@
   try { if (!localStorage.getItem("warmth.intro.v3")) { const st = introSettings(); st.theme = "abyss"; st.v = 3; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.setItem("warmth.intro.v3", "1"); } } catch { /* 略過 */ }
   const dreamTheme = () => { let th = introSettings().theme || "abyss"; if (th === "auto") th = seasonal(); return DREAMS[th] ? th : "abyss"; };
   const NAMES = {
-    Home: "主畫面", Main: "聊天", Messages: "短信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
+    Home: "主畫面", Main: "聊天", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "我的", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
@@ -99,11 +99,10 @@
   NAMES.Undercover = "誰是臥底";   // 桌遊俱樂部・誰是臥底 UNDERCOVER（os/Undercover.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/undercover-engine.js、AI os/undercover-ai.js，存檔 localStorage warmth.undercover.*
   NAMES.EternalNight = "永夜圓桌";   // 桌遊俱樂部・永夜圓桌 ETERNAL NIGHT（os/EternalNight.html，從桌遊俱樂部的遊戲目錄進去，不是主畫面 App）：規則 os/eternal-engine.js、AI os/eternal-ai.js，存檔 localStorage warmth.eternal.*
   NAMES.Developer = "開發者控制台";
-  NAMES.Festival = "公開展演";
   NAMES.Travel = "旅行";   // 旅行（os/Travel.html）：地球儀、TA 自己去或一起去的旅行與遊記、只存這台裝置的行跡；模組在 os/travel/
-  NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，在應用中心取得，也從桌遊俱樂部的遊戲目錄進去）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
+  NAMES.DrawParty = "傳話遊戲";   // 傳話遊戲 DRAW PARTY（os/DrawParty.html，從遊戲目錄進入）：畫畫傳話十二種玩法＋你畫我猜；和 AI 角色在這台裝置上玩，或用房間碼和真人朋友聯機（os/dp-online.js，伺服器 supabase/migrations/*_warmth_link_party.sql）
   NAMES.HeartPanic = "大心臟";   // 桌遊俱樂部・大心臟 HEART PANIC（os/HeartPanic.html，從桌遊俱樂部的遊戲目錄進去）：規則 os/heart-engine.js、AI os/heart-ai.js，存檔 localStorage warmth.heart.*
-  NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從應用中心取得）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
+  NAMES.Hop = "兔兔跳跳";   // 兔兔跳跳（os/Hop.html，從遊戲目錄進入）：按住蓄力、放開就跳的 3D 休閒小遊戲；規則 os/hop-engine.js、畫面 os/hop-scene.js、介面 os/hop.js，存檔 localStorage warmth.hop.v1
   NAMES.Air = "群組電台"; // ANGEL FM
   NAMES.Modules = "模組商城";
   NAMES.Table = "好友戰役"; // WARMTH TABLE
@@ -1223,7 +1222,6 @@
     BoardWorkshop: { a: "#D9C79C", b: "#23302B", d: "M12 3.4l7.5 4.3v8.6L12 20.6l-7.5-4.3V7.7zM9.2 15.4l.8-2.6 4.6-4.6 1.8 1.8-4.6 4.6z" },
     CardClub: { a: "#F6D2F0", b: "#1F1D4A", d: "M6.5 5.5h7a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 5 18V7a1.5 1.5 0 0 1 1.5-1.5zM15 7.4l2.9.8a1.5 1.5 0 0 1 1 1.8l-2.6 9.7a1.5 1.5 0 0 1-1.8 1l-1.4-.4M10 9.6l2 2.4-2 2.4-2-2.4z" },
     Developer: { a:"#759FDB", b:"#242A57", d:"M9 7L3 12l6 5m6-10 6 5-6 5M14 3l-4 18" },
-    Festival: { a: "#E1A06D", b: "#722C59", d: "M3 5h18v14H3zM4 6q6 4 1 10v3M20 6q-6 4-1 10v3M12 7.5l1.4 3.1 3.1.3-2.3 2.2.7 3.2-2.9-1.7-2.9 1.7.7-3.2-2.3-2.2 3.1-.3Z" },
     Travel: { a: "#F3D9BE", b: "#3E6C86", d: "M12 4a8 8 0 1 0 5.6 13.7M12 4c-2.3 2.3-3.4 4.9-3.4 8s1.1 5.7 3.4 8M4.3 9.3h8.4M4.3 14.7h9.2M12 4c1 1 1.8 2.1 2.4 3.2M20.5 6.2l-6.2 6.1 2 .8.8 2.1z" },
     DrawParty: { a: "#FBE6E3", b: "#B8634D", d: "M4.5 4h9a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2H9.2L6 15.2v-2.7H4.5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM6.6 8.3h.01M9 8.3h.01M11.4 8.3h.01M19.4 9.6l1.9 1.9-7.6 7.6-2.7.8.8-2.7zM17.9 11.1l1.9 1.9" },
     Hop: { a: "#D9F5EA", b: "#E27FAE", d: "M12 9.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.1 9.9C8.7 8 8 5 8.9 3.9c1-1.1 2.6 1.6 2.6 5.7M13.9 9.9c1.4-1.9 2.1-4.9 1.2-6-1-1.1-2.6 1.6-2.6 5.7M10.4 13.6h.01M13.6 13.6h.01M11.2 15.6c.5.5 1.1.5 1.6 0M6.5 21h11" },
@@ -1504,13 +1502,13 @@
     if (w.frame.parentNode !== w.body) w.body.prepend(w.frame);
   }
   // 「加入應用」的常用清單：這五個不用等主畫面載入就能放進桌面、工作區、啟動還原
-  const desktopApps=new Map([['Main','聊天'],['Notes','備忘錄'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
+  const desktopApps=new Map([['Main','聊天'],['Chizu','芝芝 AI'],['WorldBook','世界書'],['Album','相簿'],['Clock','時鐘']]);
   // 可以放進桌面的 App＝主畫面的 A 表（os/home-library.js 用 WarmthOS.setAppCatalog 交給外殼），扣掉不留在背景的遊戲、3D、有自己背景音的頁面（NO_WARM）。
   // 主畫面還沒交清單（舊的離線快取、載入失敗）時只有上面那五個，照實說。
   const appCatalog=new Map();
   let catalogDone=null;
   const catalogReady=new Promise((ok)=>{catalogDone=ok;});
-  const deskable=(page)=>typeof page==='string'&&page!=='Home'&&!NO_WARM.has(page)&&(desktopApps.has(page)||appCatalog.has(page));
+  const deskable=(page)=>typeof page==='string'&&page!=='Home'&&!NO_WARM.has(page)&&(desktopApps.has(page)||appCatalog.has(page)||page==='Notes');
   function catalogLoaded(ms){
     if(appCatalog.size)return Promise.resolve(true);
     return Promise.race([catalogReady,new Promise((ok)=>setTimeout(()=>ok(false),ms))]);
@@ -3099,7 +3097,7 @@
   // 2026-12：新霓市改成像素版（os/NeonEntry.html）。文字版 NeonCity.dc.html 的檔案還在，但所有入口（主畫面、短信、朋友圈、聊天選單…）都開像素版
   const MERGED = { MCP: ["Connect", ""], Eats: ["Connect", "#food"], Photos: ["Album", ""], NeonCity: ["NeonEntry", ""], AppLab: ["Market", ""], Me: ["Settings", ""] };   // 相簿：舊的設計稿 Photos.dc.html 一律打開新的 os/Album.html
   // 移除的功能：舊通知、舊訊息裡的連結還可能指過來。檔案已經不在，打開只會是一片白
-  const GONE = new Set(["Theater", "Scripts", "World", "Casebook", "Isles", "Knowledge", "Ledger", "Play", "Voyage", "Quill"]);
+  const GONE = new Set(["Festival", "Theater", "Scripts", "World", "Casebook", "Isles", "Knowledge", "Ledger", "Play", "Voyage", "Quill"]);
   function nav(url, opts = {}) {
     let page = pageOf(url), into = "";
     if (!page) return false;
@@ -3120,7 +3118,7 @@
     if (!wins.length) return false;
     if (page === wins[0].page) {
       home();
-      // Home.dc.html#phone/contacts：回到主畫面並打開「通訊」的那一頁（home-library.js 收）
+      // Home.dc.html#phone/contacts：回到主畫面並打開「通信」的那一頁（home-library.js 收）
       const h = /#phone(?:\/[a-z]+)?$/.exec(url);
       if (h) try { wins[0].frame.contentWindow.location.hash = h[0].slice(1); } catch { /* 還沒載好 */ }
       return true;

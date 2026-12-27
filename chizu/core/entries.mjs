@@ -16,7 +16,7 @@ export const PARTS = {
 // parts：[入口, 在同一頁切換時的短名]
 export const HUBS = [
   { id: 'h:do', name: '任務與目標', icon: 'list-checks', tint: 'matcha', desc: '待辦、計畫、目標', parts: [['tasks', '待辦'], ['planner', '計畫'], ['goals', '目標']] },
-  { id: 'h:know', name: '知識庫', icon: 'library', tint: 'taro', desc: '筆記、資料庫、參考板', parts: [['notes', '筆記'], ['database', '資料庫'], ['board', '參考板']] },
+  { id: 'h:know', name: '知識庫', icon: 'library', tint: 'taro', desc: '筆記、資料庫、參考板', parts: [['notes', '筆記'], ['database', '資料庫'], ['board', '參考板'], ['brain', '知識問答']] },
   { id: 'h:self', name: '自律空間', icon: 'sprout', tint: 'matcha', desc: '習慣島、專注', parts: [['habits', '習慣島'], ['focus', '專注']] },
   { id: 'h:ai', name: '芝芝助手', icon: 'cat', tint: 'cheese', desc: '對話、AI 中心', parts: [['chat', '對話'], ['agents', 'AI 中心']] },
   { id: 'h:auto', name: '自動化工作室', icon: 'workflow', tint: 'sea', desc: '自動化、開發者中心', parts: [['flow', '自動化'], ['dev', '開發者中心']] },

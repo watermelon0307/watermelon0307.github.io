@@ -68,9 +68,9 @@ function conceptOf(key) {
   return CONCEPT.get(key);
 }
 
-function profile(item) {
+function profile(item, cutsByRun) {
   const out = new Map(), facts = new Set(), title = titleOf(item);
-  for (const [text, w] of [[title, 2.5], [item.text, 1]]) for (const t of tokens(text)) {
+  for (const [text, w] of [[title, 2.5], [item.text, 1]]) for (const t of tokens(text, { cutsByRun })) {
     const key = fold(t.text);
     if (t.type === 'num' && /^\d[\d,.]*$/.test(key) && key.length > 2) facts.add(key.replace(/,/g, ''));
     if (key.length < 2 || !['word', 'latin', 'tag'].includes(t.type) || isStop(t.text) || VAGUE.has(key)) continue;
@@ -141,7 +141,8 @@ const bare = (s) => s.replace(/[\d一二三四五六七八九十]+/g, '0');
 const onlyNumbersDiffer = (a, b) => a !== b && bare(a) === bare(b);
 
 function samePairs(docs) {
-  const n = docs.length, list = docs.map(profile), df = new Map(), where = new Map(), out = [], dot = new Float64Array(n);
+  const cutsByRun = new Map();
+  const n = docs.length, list = docs.map(item => profile(item, cutsByRun)), df = new Map(), where = new Map(), out = [], dot = new Float64Array(n);
   for (const p of list) for (const k of p.words.keys()) df.set(k, (df.get(k) || 0) + 1);
   const common = Math.min(50, Math.max(6, n * 0.05)); // 太多份都有的詞不拿來找對象，幾千份也不必兩兩全比
   list.forEach((p, i) => {

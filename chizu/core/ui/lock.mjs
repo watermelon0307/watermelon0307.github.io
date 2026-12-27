@@ -5,4 +5,4 @@ import { areaOf, readState } from '../privacy.mjs';
 import { usePane } from '../router.mjs';
 import { Icon } from './base.mjs';
 
-export const AreaLock = ({ area }) => { const pane = usePane(), r = readState(areaOf(area)); return html`<button type="button" class="cz-lock" onClick=${() => pane.go('#/settings/privacy')}><${Icon} n="lock" />${settings.get('sync.to') ? '會跟著同步' : '只存在這台裝置'}・${r === 'off' ? 'AI 讀不到' : 'AI 會先問你'}</button>`; };
+export const AreaLock = ({ area,locationLabel }) => { const pane = usePane(), r = readState(areaOf(area)); return html`<button type="button" class="cz-lock" onClick=${() => pane.go('#/settings/privacy')}><${Icon} n="lock" />${locationLabel||(settings.get('sync.to')?'會跟著同步':'只存在這台裝置')}・${r === 'off' ? 'AI 讀不到' : 'AI 會先問你'}</button>`; };

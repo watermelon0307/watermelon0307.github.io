@@ -1,0 +1,15 @@
+.le-pdf-select,.le-pdf-detail {grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+.le-pdf-select > header {background:var(--fill);border-radius:var(--r-m);padding:15px}
+.le-pdf-select > header strong {font-size:1.125rem;font-weight:var(--w-t);font-variant-numeric:tabular-nums}
+.le-pdf-select > header p,.le-pdf-detail details > p {font-size:var(--fs-s);line-height:1.65;margin-top:6px;color:var(--ink-2)}
+.le-pdf-select .le-warn,.le-pdf-detail .le-warn {color:var(--tone);font-size:var(--fs-s)}
+.le-pdf-line {display:flex;align-items:center;gap:12px;min-height:62px;padding-block:11px;border-bottom:1px solid var(--line-2)}
+.le-pdf-line > div {display:grid;flex:1;gap:3px;min-width:0}
+.le-pdf-line small {color:var(--ink-2);font-size:var(--fs-s)}
+.le-pdf-line .cz-btn {max-width:46%}
+.le-pdf-page {overflow:auto;max-height:34vh;max-height:34dvh;background:var(--fill);border:1px solid var(--line-2);border-radius:var(--r-m);overscroll-behavior:contain}
+.le-pdf-page img {width:100%;max-width:none;height:auto;display:block}
+.le-pdf-page.is-large img {width:215%}
+.le-pdf-detail details > summary {cursor:pointer}
+.le-pdf-detail details[open] {background:var(--fill);padding:12px;border-radius:var(--r-b)}
+.le-pdf-detail footer,.le-pdf-select footer {flex-wrap:wrap}

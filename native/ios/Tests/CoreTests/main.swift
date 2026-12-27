@@ -106,6 +106,33 @@ eq(lq.take(now: 3000), [], "拿過就沒有")
 lq.push("io.github.watermelon0307.warmth://old", now: 0)
 eq(lq.take(now: 700_000), [], "10 分鐘以前的不算")
 
+let local = TimeZone(secondsFromGMT: 8 * 3600)!
+var walletCalendar = Calendar(identifier: .gregorian)
+walletCalendar.timeZone = local
+let snapshotTime: Int64 = 1_798_000_000_000
+if let money = MoneySnapshot.make(now: snapshotTime, currency: "TWD", spending: 820, available: 1920,
+                                  progress: 0.425, renewal: 149, calendar: walletCalendar) {
+    check(money.valid(at: snapshotTime, calendar: walletCalendar), "當日有效")
+    check(!money.valid(at: money.expires, calendar: walletCalendar), "跨日後不讀前一天摘要")
+    check(!money.valid(at: snapshotTime - 1, calendar: walletCalendar), "時間回撥不讀摘要")
+    check(money.expires <= snapshotTime + 86400000, "不超過一天")
+    let bytes = try JSONEncoder().encode(money)
+    let json = try JSONSerialization.jsonObject(with: bytes) as! [String: Any]
+    eq(Set(json.keys), Set(["madeAt","expires","currency","spending","available","progress","renewal"]), "只含數字與幣別")
+} else { check(false, "可建立當日錢包摘要") }
+check(MoneySnapshot.make(now: snapshotTime, currency: "twd", spending: 0) == nil, "幣別代碼格式")
+check(MoneySnapshot.make(now: snapshotTime, currency: "USD", spending: .infinity) == nil, "非有限數字")
+check(MoneySnapshot.make(now: snapshotTime, currency: "JPY", spending: 0, progress: 1.1) == nil, "進度上限")
+eq(LinkMath.parse(LinkMath.make("wallet", [("view","add")]))?.query["view"], "add", "捷徑只開記帳表單")
+
+let agenda = AgendaWindow(from: "2026-03-08", through: "2026-03-08", timezone: "America/New_York")!
+eq(agenda.end.timeIntervalSince(agenda.start), 23 * 3600, "跨日光節約時間的一天")
+check(AgendaWindow(from: "2026-01-01", through: "2026-01-31", timezone: "Asia/Taipei") != nil, "日程可帶入整個月")
+check(AgendaWindow(from: "2026-01-01", through: "2026-02-01", timezone: "Asia/Taipei") == nil, "最多 31 天")
+check(AgendaWindow(from: "2026-02-29", through: "2026-03-01", timezone: "UTC") == nil, "日期不能自動進位")
+eq(agenda.reminder(DateComponents(year: 2026, month: 3, day: 8)), ["due":"2026-03-08"], "全天提醒不加時間")
+eq(agenda.reminder(DateComponents(timeZone: local, year: 2026, month: 3, day: 9, hour: 1, minute: 28)), ["due":"2026-03-08", "time":"13:28"], "依日曆時區帶入提醒")
+check(agenda.reminder(DateComponents(year: 2026, month: 3, day: 7)) == nil, "範圍外不帶入")
 try? FileManager.default.removeItem(at: tmp)
 print("\nWarmthCore：\(passed) 過、\(failed) 失敗")
 exit(failed == 0 ? 0 : 1)

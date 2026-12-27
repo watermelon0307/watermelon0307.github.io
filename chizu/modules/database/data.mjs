@@ -13,21 +13,40 @@ export const see = (id) => settings.set('db.seen', (o = {}) => Object.fromEntrie
 export const rows = (cid) => store.all('record').filter((r) => r.collectionId === cid);
 export const viewOf = (id) => settings.get('db.view', {})[id], setView = (id, v) => settings.set('db.view', (o = {}) => Object.fromEntries([...Object.entries(o).filter(([k]) => k !== id), [id, v]].slice(-80)));
 /** 一筆 → { 欄位名稱: 看得懂的字 } */
-export function plain(cid, r) { const s = collectionSource(cid), out = {}; for (const f of s.fields) { const t = textOf(f, s.get(r, f.id), (id) => titleOf(store.peek(id) || {})); if (t !== '' && t != null) out[f.name] = String(t).slice(0, 400); } return out; }
+export function plain(cid,r,permitted){
+  const s=collectionSource(cid),out=Object.create(null);
+  // 彙總或其下游公式可能讀取另一份表格的資料。工具只顯示能逐筆核對權限的直接關聯。
+  const linked=permitted&&s.fields.some(f=>['relation','person','rollup'].includes(f.type));
+  for(const f of s.fields){
+    if(linked&&['formula','rollup'].includes(f.type))continue;
+    const text=textOf(f,s.get(r,f.id),id=>{
+      const o=store.peek(id);
+      return !o||permitted&&!permitted(o)?'':titleOf(o);
+    });
+    if(text!==''&&text!=null)out[f.name]=String(text).slice(0,400);
+  }
+  return out;
+}
 
 /** { 欄位名稱: 文字 } → 填進去。沒有的選項自己加，看不懂的收在 bad 裡，不硬塞 */
-export function fill(cid, id, values) {
-  const bad = []; for (const [name, v] of Object.entries(values || {})) { const s = collectionSource(cid), f = s.fields.find((x) => x.name === name || x.id === name) || s.fields.find((x) => x.name.toLowerCase() === String(name).toLowerCase()); if (!f || !editable(f)) { bad.push(name); continue; } const val = read(cid, f, v); if (val === undefined) bad.push(name); else writeRecord(id, f, val); } return bad;
+export function fill(cid, id, values,permitted) {
+  const bad = []; for (const [name, v] of Object.entries(values || {})) { const s = collectionSource(cid), f = s.fields.find((x) => x.name === name || x.id === name) || s.fields.find((x) => x.name.toLowerCase() === String(name).toLowerCase()); if (!f || !editable(f)) { bad.push(name); continue; } // 雙向關聯也會回寫對方，交由使用者在資料頁直接操作。
+    if(permitted&&(f.relation?.back||(['relation','person'].includes(f.type)&&[].concat(store.peek(id)?.props?.[f.id]||[]).some(key=>!permitted(store.peek(key)))))){
+      bad.push(name);continue;
+    }
+    const val = read(cid, f, v,permitted); if (val === undefined) bad.push(name); else writeRecord(id, f, val); } return bad;
 }
-export function read(cid, f, v) {
+export function read(cid, f, v,permitted) {
   if (v == null || v === '') return null; if (typeof v === 'boolean' && f.type === 'check') return v;
-  if (f.type === 'relation' || f.type === 'person') { const names = [].concat(v).flatMap((x) => String(x).split(/[,，、]/)).map((x) => x.trim()).filter(Boolean), pool = f.relation?.collectionId ? rows(f.relation.collectionId) : store.all(f.type === 'person' ? 'person' : f.relation?.kind && f.relation.kind !== 'any' ? f.relation.kind : 'record'), ids = names.map((n) => (store.has(n) ? n : pool.find((o) => o.title === n)?.id)).filter(Boolean); return !ids.length ? undefined : f.type === 'person' && !f.many ? ids[0] : f.relation?.many === false ? ids[0] : ids; }
+  if (f.type === 'relation' || f.type === 'person') { const names = [].concat(v).flatMap((x) => String(x).split(/[,，、]/)).map((x) => x.trim()).filter(Boolean), pool = f.relation?.collectionId ? rows(f.relation.collectionId) : store.all(f.type === 'person' ? 'person' : f.relation?.kind && f.relation.kind !== 'any' ? f.relation.kind : 'record'), allowed=permitted?pool.filter(permitted):pool,
+    ids=names.map(n=>!permitted&&store.has(n)?n:allowed.find(o=>o.id===n||o.title===n)?.id).filter(Boolean);
+    if(permitted&&ids.length!==names.length)return undefined; return !ids.length ? undefined : f.type === 'person' && !f.many ? ids[0] : f.relation?.many === false ? ids[0] : ids; }
   return parseValue(f, Array.isArray(v) ? v.join('、') : String(v), { create: (name) => { const c = store.peek(cid), now = c.fields.find((x) => x.id === f.id), old = optionOf(now, name); if (old) return old; const o = newOption(name, now.options); store.update(cid, { fields: c.fields.map((x) => (x.id === f.id ? { ...x, options: [...(x.options || []), o] } : x)) }); return o; } });
 }
 /** 加好幾筆；records 的欄位用名稱 */
-export function addMany(cid, records) {
+export function addMany(cid, records,permitted) {
   const bad = new Set(), main = (store.peek(cid).fields.find((f) => f.id === 'title') || { name: '名稱' }).name;
-  const ids = store.tx(records.length > 1 ? `新增 ${records.length} 筆` : '新增一筆', () => records.map((r) => { const { [main]: t, 名稱: t2, title: t3, ...rest } = r, o = newRecord(store.peek(cid), {}, { title: String(t ?? t2 ?? t3 ?? '').trim() }); for (const b of fill(cid, o.id, rest)) bad.add(b); return o.id; })); return { ids, bad: [...bad] };
+  const ids = store.tx(records.length > 1 ? `新增 ${records.length} 筆` : '新增一筆', () => records.map((r) => { const { [main]: t, 名稱: t2, title: t3, ...rest } = r, o = newRecord(store.peek(cid), {}, { title: String(t ?? t2 ?? t3 ?? '').trim() }); for (const b of fill(cid, o.id, rest,permitted)) bad.add(b); return o.id; })); return { ids, bad: [...bad] };
 }
 
 // ── 匯入表格 ──

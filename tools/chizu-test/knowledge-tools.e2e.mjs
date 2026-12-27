@@ -1,0 +1,43 @@
+import {withBrowser} from './browser.mjs';
+import assert from 'node:assert/strict';
+
+await withBrowser(async({open})=>{
+  const p=await open({size:'desktop',path:'/chizu/#/brain'});
+  await p.locator('.kb-search').first().waitFor();
+  const r=await p.evaluate(async()=>{
+    const [{store:S},R,P,N,{newBlock},T]=await Promise.all(['core/store','core/registry','core/privacy','modules/notes/data','fmt/blocks','modules/brain/library'].map(x=>import('/chizu/'+x+'.mjs')));
+    const make=(title,text)=>N.makeNote({title,blocks:[newBlock('paragraph',{content:text})]});
+    const note=make('手工裝幀','書封以霧金為主色。');
+    const deck=S.create('deck',{title:'簡單日文'});
+    S.create('card',{deckId:deck.id,front:'夕焼け',back:'晚霞'});
+    S.create('card',{deckId:'not-a-deck',front:'晚霞',back:'失效資料'});
+    S.create('research',{title:'顏料研究',sources:[{id:'red',title:'朱砂',text:'朱砂紅色'},{id:'green',title:'孔雀石',text:'綠色顏料'}]});
+    const ask={question:'書封'},ctx={source:'ai',grants:new Set(['know'])};
+    const run=(name,args,opts=ctx)=>R.runTool('knowledge_'+name,args,opts);
+    const count=async()=> (await run('sources',{})).count;
+    const out=[await count()];
+    P.setKind('deck',false);out.push(await count());P.setKind('deck',true);
+    const hit=(await run('find',ask)).data[0];
+    out.push(hit.quote,(await run('passage',hit)).data.quote);
+    const ref=(await run('find',{question:'孔雀石',kind:'research'})).data[0];
+    out.push(ref.ref,(await run('passage',ref)).data.quote);
+    const deny=async fn=>{try{await fn();return false;}catch{return true;}};
+    out.push(await deny(()=>run('passage',{...hit,quote:'書封以銅金為主色。'})));
+    const a={...ask,title:'印刷說明',sources:[hit]};
+    out.push(await deny(()=>run('save',a,{...ctx,confirm:()=>false})));
+    out.push(await deny(()=>run('save',a,{...ctx,confirm:()=>{S.update(note.id,{title:'改了標題'});return true;}})));
+    out.push(S.all('note').length);
+    const sources=(await run('find',ask)).data;
+    const saved=await run('save',{...a,sources},{...ctx,confirm:({preview})=>preview?.text.includes('書封以霧金')});
+    out.push(S.get(saved.data.id).knowledgeAnswer,!!saved.undoId,await count());
+    const controller=new AbortController();controller.abort();
+    out.push(await deny(()=>T.ask('霧金',T.library(),{signal:controller.signal})));
+    P.setRead(P.areaOf('know'),'off');
+    out.push(await deny(()=>run('find',ask)),(await run('find',ask,{source:'flow'})).data.length,T.library().length);
+    out.push(JSON.stringify(R.toolLog.peek()).includes('霧金'));
+    return out;
+  });
+  assert.deepEqual(r,[4,3,'書封以霧金為主色。','書封以霧金為主色。','green','綠色顏料',true,true,true,1,true,true,4,true,true,0,4,false]);
+  assert.deepEqual(p.errors,[]);
+  console.log('筆記、卡片與研究來源、權限、撤銷、過期結果及工具日誌通過');
+});

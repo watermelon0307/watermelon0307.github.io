@@ -80,3 +80,20 @@ html[data-studio="habits"][data-mode="dark"] { --accent: #a9c988; --accent-ink: 
 @container pane (max-width: 760px) { .hi-two { grid-template-columns: minmax(0, 1fr); gap: 24px; } .hi-side { max-width: 460px; width: 100%; margin: 0 auto; } .hi-main { max-width: 460px; width: 100%; margin: 0 auto; } }
 @container pane (max-width: 600px) { .hi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; } .hi-tile { padding: 0 10px 10px; } .hi-bed { margin: 0 -10px 8px; } .hi-isles { grid-template-columns: repeat(6, 76px); overflow-x: auto; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; } .hi-isles::-webkit-scrollbar { display: none; } .hi-shop { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .hi-shop article { padding: 10px 4px; } .hi-lv { width: 100%; } }
 @media (max-width: 480px) { .hi-pick { grid-template-columns: repeat(3, minmax(0, 1fr)); } .hi-pick.is-plant { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+
+.hi-isle .hi-depth {flex:none;display:inline-grid;place-items:center;line-height:1;font-size:var(--fs-s);font-weight:var(--w-t);
+  min-width:42px;min-height:37px;border:1px solid var(--line);color:var(--ink);border-radius:13px;background:var(--surface)}
+.hi-isle .hi-depth[aria-pressed=true] {color:var(--accent-ink);background:var(--accent)}
+.hi-first .hi-isle {position:relative}
+.hi-first .hi-depth {position:absolute;top:9px;right:9px}
+.hi-mini {position:relative;isolation:isolate;overflow:hidden;background:#b9dadd;line-height:1.4}
+.hi-mini canvas {position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.hi-mini canvas:active {cursor:grabbing}
+.hi-mini canvas:focus-visible {outline:3px solid var(--ink);outline-offset:-4px}
+.hi-mini > span,.hi-mini > b,.hi-dial {position:absolute;left:50%;transform:translateX(-50%);border-radius:18px;
+  font-size:var(--fs-s);color:var(--ink);background:var(--surface);max-width:91%;box-shadow:0 4px 11px #24362621}
+.hi-mini > span,.hi-mini > b {top:10px;width:max-content;padding:6px 12px;pointer-events:none}
+.hi-dial {display:flex;bottom:7px;align-items:center;padding:1px 3px;gap:2px}
+.hi-dial .cz-ib {width:34px;height:34px}
+.hi-dial .cz-btn {white-space:nowrap}
+@container pane (max-width:379px){.hi-isle > footer {padding-inline:8px;gap:4px}.hi-isle > footer small {font-size:.69rem}}

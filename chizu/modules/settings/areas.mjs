@@ -1,3 +1,4 @@
+import { contextual, searchable } from '../../ai/memory.mjs';
 // AI 資料權限：八類，讀取和修改分開。設定的「隱私與安全」和 AI 中心的「權限」是同一張。
 import { html } from '../../core/lib.mjs';
 import { kinds, modules, isOn, toolList } from '../../core/registry.mjs';
@@ -22,7 +23,7 @@ export function AreaTable() {
   const row = (a) => {
     const r = readState(a), w = writeState(a), l = kindsIn(a), out = l.filter((k) => kindOff(k.kind)), states = a.secret ? ['off', 'ask'] : ['off', 'ask', 'allow'];
     const pick = (e) => menu(e.currentTarget, l.map((k) => ({ label: k.name, icon: k.icon, checked: !kindOff(k.kind), run: () => setKind(k.kind, kindOff(k.kind)) })), { title: '包含哪些' });
-    const sub = a.each ? (mem.length ? `${mem.filter((m) => !m.off).length} / ${mem.length} 條可以使用` : '還沒有記住的事') : l.length ? (out.length ? `不含${out.map((k) => k.name).join('、')}` : l.slice(0, 5).map((k) => k.name).join('、')) : '目前沒有這類資料';
+    const sub = a.each ? (mem.length ? `${mem.filter(m=>contextual(m)||searchable(m)).length} / ${mem.length} 條可以使用` : '還沒有記住的事') : l.length ? (out.length ? `不含${out.map((k) => k.name).join('、')}` : l.slice(0, 5).map((k) => k.name).join('、')) : '目前沒有這類資料';
     return html`<li key=${a.id} class=${cx(r === 'off' && 'is-off')}><${Icon} n=${a.icon} /><button type="button" class="se-ar-n" onClick=${a.each ? () => go('#/settings/you') : l.length ? pick : undefined} disabled=${!a.each && !l.length}><b>${a.name}</b><small>${sub}</small></button>
       <div class="se-ar-c"><span>讀取</span><${Select} size="s" label=${`讀取${a.name}`} value=${r} options=${opts(a.each ? ['off', 'allow'] : states)} onChange=${async (v) => { if (await open(a, '讀取', v)) setRead(a, v); }} /></div>
       <div class="se-ar-c"><span>修改</span><${Select} size="s" label=${`修改${a.name}`} value=${w} disabled=${r === 'off'} options=${opts(states)} onChange=${async (v) => { if (await open(a, '修改', v)) setWrite(a, v); }} /></div></li>`;

@@ -1,3 +1,5 @@
+import {apps,tablesOf} from './lookups.mjs';
+export {apps,tablesOf};
 // 自訂應用的設計圖（plan）：從一句話想出來、檢查、做成真的、再倒回來分享。還沒按「做出來」之前不會動到任何資料。
 //   plan { title, icon, tint, desc, by:'rules'|'ai'|'file', tables:[資料庫的設計＋ id], home:[[種類, 哪一份, 設定]] }
 //   做好之後：capp { title, icon, color, note, tables:[資料庫 id], cards:[{ id, of:資料庫 id, type, … }] }，資料庫的 appId 指回來
@@ -9,7 +11,7 @@ import { createMany, fieldOf, shape } from '../database/design.mjs';
 import { complete, aiReady } from '../../ai/agent.mjs';
 import { IDEAS, byWords } from './ideas.mjs';
 
-const TYPES = new Set(FIELD_TYPES.map((t) => t.type)), TINTS = ['cheese', 'caramel', 'strawberry', 'taro', 'sea', 'matcha', 'cocoa'], CARDS = ['stat', 'chart', 'list', 'add'], S = (v, n = 24) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const TYPES = new Set(FIELD_TYPES.map((t) => t.type)), TINTS = ['cheese', 'caramel', 'strawberry', 'taro', 'sea', 'matcha', 'cocoa'], CARDS = ['stat', 'chart', 'list', 'add'], S = (v, n = 24) => String(['string','number'].includes(typeof v)?v:'').replace(/\s+/g, ' ').trim().slice(0, n);
 
 // ── 欄位的種類從名字猜 ──
 const BY = [[/照片|圖片|相片|截圖|封面|立繪|單據|發票|收據/, 'image'], [/網址|連結|網站/, 'url'], [/電話|手機/, 'phone'], [/信箱|e-?mail/i, 'email'], [/價格|價錢|金額|花費|費用|成本|售價|租金|預算|薪水|多少錢|票價/, 'currency'], [/評分|星等|喜歡(的)?程度|好不好|推薦/, 'rating'], [/狀態|進度|階段/, 'status'], [/日期|日子|時間|哪天|哪一天|期限|到期|生日|截止|上次|下次/, 'date'], [/多久|時長|花多少時間/, 'duration'], [/地址|位置|地點|在哪/, 'location'], [/比例|百分|折扣/, 'percent'], [/數量|次數|幾|個數|人數|年齡|重量|體重|身高|頁數|字數|分數|庫存|里程|溫度|公斤|杯數/, 'number'], [/標籤|關鍵字|味道/, 'tags'], [/有沒有|是否|完成|好了沒|做了沒|付款了|買了沒/, 'check'], [/備註|心得|內容|說明|感想|描述|過程|筆記|簡介|原因/, 'longtext'], [/種類|分類|類型|類別|品牌|系列|平台|部位|心情/, 'select'], [/檔案|附件/, 'file']];
@@ -49,16 +51,28 @@ export async function design(text, { signal, ai = aiReady('write') } = {}) {
 // ── 檢查：模型寫的、別人給的檔案，都先過這裡 ──
 export function clean(p) {
   if (!p || typeof p !== 'object') throw new Error('看不懂這份設計'); const ids = new Set(), tables = (Array.isArray(p.tables) ? p.tables : []).slice(0, 6).map((t, i) => {
+    if(!t||typeof t!=='object'||Array.isArray(t))return null;
     const id = S(t?.id, 30) || 't' + i, seen = new Set(), main = S(t?.main, 16) || '名稱'; seen.add(main); if (ids.has(id)) return null; ids.add(id);
     const fields = (Array.isArray(t.fields) ? t.fields : []).slice(0, 24).map((f) => { const [n, type, x] = Array.isArray(f) ? f : [f?.name, f?.type, f?.options || f?.x], name = S(n, 16); if (!name || seen.has(name)) return null; seen.add(name); const k = TYPES.has(type) ? type : typeByName(name); return [name, k, ...(Array.isArray(x) ? [x.slice(0, 30).map((o) => S(o, 20)).filter(Boolean)] : x && typeof x === 'object' ? [pickOpts(x)] : [])]; }).filter(Boolean);
-    const names = new Set([...seen]), ok = (n) => names.has(n), views = (Array.isArray(t.views) ? t.views : []).slice(0, 8).filter((v) => Array.isArray(v) && /^(table|list|board|gallery|masonry|calendar|timeline|gantt|matrix|map|tree|dashboard)$/.test(v[0])).map(([type, name, o = {}]) => [type, S(name, 12), Object.fromEntries(Object.entries(o || {}).map(([k, v]) => (['group', 'date', 'cover', 'at', 'x', 'y'].includes(k) ? (ok(v) ? [k, v] : null) : k === 'show' ? [k, [].concat(v).filter(ok)] : k === 'sort' ? [k, [].concat(v).filter((s) => ok([].concat(s)[0])).map((s) => [].concat(s))] : null)).filter(Boolean))]);
+    const names = new Set([...seen]), ok = (n) => names.has(n), views = (Array.isArray(t.views) ? t.views : []).slice(0, 8).filter((v) => Array.isArray(v) && typeof v[0]==='string' && /^(table|list|board|gallery|masonry|calendar|timeline|gantt|matrix|map|tree|dashboard)$/.test(v[0])).map(([type, name, o = {}]) => [type, S(name, 12), Object.fromEntries(Object.entries(o || {}).map(([k, v]) => (['group', 'date', 'cover', 'at', 'x', 'y'].includes(k) ? (ok(v) ? [k, v] : null) : k === 'show' ? [k, [...new Set([].concat(v).filter(ok))]] : k === 'sort' ? [k, [].concat(v).filter((s) => ok([].concat(s)[0])).slice(0,24).map((s) => [Array.isArray(s)?s[0]:s,Array.isArray(s)&&s[1]==='desc'?'desc':'asc'])] : null)).filter(Boolean))]);
     return { id, title: S(t.title, 16) || '資料', icon: icon(t.icon, 'database'), main, fields, ...(views.length && { views }) };
   }).filter(Boolean);
   for (const t of tables) t.fields = t.fields.map(([n, k, x]) => (k === 'relation' ? (ids.has(x?.to) ? [n, k, x] : [n, 'text']) : x === undefined ? [n, k] : [n, k, x]));
-  const home = (Array.isArray(p.home) ? p.home : []).slice(0, 12).map((c) => { const [type, of, o = {}] = Array.isArray(c) ? c : [c?.type, c?.of, c], t = tables.find((x) => x.id === of); if (!t || !CARDS.includes(type)) return null; const ok = (n) => t.fields.some((f) => f[0] === n), q = { title: S(o.title, 14) }; if (type === 'add') return [type, of, { ...q, fields: [].concat(o.fields || []).filter(ok).slice(0, 5) }]; if (ok(o.group)) q.group = o.group; if (ok(o.field)) q.field = o.field; if (type === 'chart' && !q.group) return null; if (type === 'list' && !q.field) q.field = undefined; q.fn = /^(count|sum|avg|min|max|done|filled|latest|earliest)$/.test(o.fn) ? o.fn : 'count'; if (!q.field && !['count', 'done'].includes(q.fn)) q.fn = 'count'; if (type === 'chart') { q.chart = /^(hbar|bar|line|area|donut|treemap|funnel|radar)$/.test(o.chart) ? o.chart : 'bar'; q.unit = /^(day|week|month|year)$/.test(o.unit) ? o.unit : 'month'; } if (type === 'list') { q.n = Math.min(12, Math.max(3, +o.n || 5)); if (o.due) q.due = true; } if (o.open) q.open = true; return [type, of, q]; }).filter(Boolean);
-  return { title: S(p.title, 16) || '我的應用', icon: icon(p.icon, 'wand-sparkles'), tint: TINTS.includes(p.tint) ? p.tint : 'cheese', desc: S(p.desc, 40), by: p.by || 'file', tables, home: home.length ? home : tables.slice(0, 2).flatMap((t) => [['add', t.id, { title: `加${t.title}`, fields: t.fields.slice(0, 3).map((f) => f[0]) }], ['stat', t.id, { title: t.title, fn: 'count' }], ['list', t.id, { title: '最近的', n: 5 }]]) };
+  const home = (Array.isArray(p.home) ? p.home : []).slice(0, 12).map((c) => { const [type, of, o = {}] = Array.isArray(c) ? c : [c?.type, c?.of, c], t = tables.find((x) => x.id === of); if (!t || !o || typeof o!=='object' || !CARDS.includes(type)) return null; const ok = (n) => t.fields.some((f) => f[0] === n), q = { title: S(o.title, 14) }; if (type === 'add') return [type, of, { ...q, fields: [].concat(o.fields || []).filter(ok).slice(0, 5) }]; if (ok(o.group)) q.group = o.group; if (ok(o.field)) q.field = o.field; if (type === 'chart' && !q.group) return null; if (type === 'list' && !q.field) q.field = undefined; q.fn = typeof o.fn==='string' && /^(count|sum|avg|min|max|done|filled|latest|earliest)$/.test(o.fn) ? o.fn : 'count'; if (!q.field && !['count', 'done'].includes(q.fn)) q.fn = 'count'; if (type === 'chart') { q.chart = typeof o.chart==='string' && /^(hbar|bar|line|area|donut|treemap|funnel|radar)$/.test(o.chart) ? o.chart : 'bar'; q.unit = typeof o.unit==='string' && /^(day|week|month|year)$/.test(o.unit) ? o.unit : 'month'; } if (type === 'list') { q.n = Math.min(12, Math.max(3, Math.floor(Number(S(o.n,3))) || 5)); if (o.due) q.due = true; } if (o.open) q.open = true; return [type, of, q]; }).filter(Boolean);
+  return { title: S(p.title, 16) || '我的應用', icon: icon(p.icon, 'wand-sparkles'), tint: TINTS.includes(p.tint) ? p.tint : 'cheese', desc: S(p.desc, 40), by: ['rules','ai','file'].includes(p.by)?p.by:'file', tables, home: home.length ? home : tables.slice(0, 2).flatMap((t) => [['add', t.id, { title: `加${t.title}`, fields: t.fields.slice(0, 3).map((f) => f[0]) }], ['stat', t.id, { title: t.title, fn: 'count' }], ['list', t.id, { title: '最近的', n: 5 }]]) };
 }
-const icon = (n, or) => (/^[a-z][a-z0-9-]{1,40}$/.test(n || '') ? n : or), pickOpts = (x) => Object.fromEntries(['to', 'many', 'default', 'format', 'formula', 'result', 'max', 'currency'].filter((k) => x[k] !== undefined).map((k) => [k, x[k]]));
+const icon=(n,or)=>typeof n==='string'&&/^[a-z][a-z0-9-]{1,40}$/.test(n)?n:or;
+function pickOpts(x){
+  const o={};
+  for(const [key,size] of Object.entries({to:30,format:64,formula:2048,result:24,currency:12})){
+    if(typeof x[key]==='string')o[key]=x[key].slice(0,size);
+  }
+  if(typeof x.many==='boolean')o.many=x.many;
+  if(Number.isFinite(x.max)&&x.max>0)o.max=Math.min(10000,x.max);
+  if(typeof x.default==='boolean'||Number.isFinite(x.default))o.default=x.default;
+  if(typeof x.default==='string')o.default=x.default.slice(0,128);
+  return o;
+}
 
 // ── 做出來 ──
 export const homeOf = (app, cid) => `#/genesis/${app}/${cid}`;
@@ -66,14 +80,12 @@ const cardOf = ([type, of, o], cid) => { const f = store.peek(cid).fields, by = 
 const settle = (app, cid) => store.update(cid, { appId: app, home: homeOf(app, cid) });
 export function build(p) {
   return store.tx(`做「${p.title}」`, () => {
-    const app = store.create('capp', { title: p.title, icon: p.icon, color: p.tint, note: p.desc || '', tables: [], cards: [] }), ids = createMany(p.tables.map((t) => ({ tint: p.tint, ...t }))), list = p.tables.map((t) => ids[t.id]); list.forEach((id) => settle(app.id, id));
+    const app = store.create('capp', { toolMode:'manual', title: p.title, icon: p.icon, color: p.tint, note: p.desc || '', tables: [], cards: [] }), ids = createMany(p.tables.map((t) => ({ tint: p.tint, ...t }))), list = p.tables.map((t) => ids[t.id]); list.forEach((id) => settle(app.id, id));
     store.update(app.id, { tables: list, cards: p.home.map((c) => cardOf(c, ids[c[1]])) }); return app.id;
   });
 }
 
 // ── 做好之後 ──
-export const apps = () => store.all('capp').sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.createdAt.localeCompare(a.createdAt));
-export const tablesOf = (app) => (app.tables || []).map((id) => store.get(id)).filter((c) => c && !c.deletedAt);
 export const cardsOf = (app) => { const on = new Set(tablesOf(app).map((c) => c.id)); return (app.cards || []).filter((c) => on.has(c.of)); };
 /** 加一頁：design 是資料庫的設計，不給就是空白的 */
 export function addTable(appId, d = { title: '新的一頁', icon: 'database', main: '名稱', fields: [['狀態', 'status'], ['日期', 'date']] }) {
@@ -94,7 +106,7 @@ export function planOf(id) {
   return { title: titleOf(app), icon: app.icon, tint: app.color, desc: app.note || '', tables, home };
 }
 export const toFile = (id) => JSON.stringify({ app: 'chizu', type: 'app', version: 1, design: planOf(id) }, null, 2);
-export function fromFile(text) { let j; try { j = JSON.parse(text); } catch { throw new Error('這不是應用設計檔'); } if (j?.type !== 'app' || !j.design?.tables) throw new Error('這不是應用設計檔'); const p = clean({ ...j.design, by: 'file' }); if (!p.tables.length) throw new Error('這份設計是空的'); return p; }
+export function fromFile(text) { if(typeof text!=='string'||text.length>2000000)throw Error('請選擇 2 MB 以內的設計檔。'); let j; try { j = JSON.parse(text); } catch { throw new Error('這不是應用設計檔'); } if (j?.type !== 'app' || !j.design?.tables) throw new Error('這不是應用設計檔'); const p = clean({ ...j.design, by: 'file' }); if (!p.tables.length) throw new Error('這份設計是空的'); return p; }
 
 // ── 再說一句，改一改：只會多東西，不會刪 ──
 /** @returns {{ rename?, fields:[欄位設計], table?:設計, cid }|null} */

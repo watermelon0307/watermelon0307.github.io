@@ -170,7 +170,7 @@ test('reading slots checkpoint only reached scenes, require review and carry end
     return latest;
   };
   assert.deepEqual(row.visual,look);
-  assert(!JSON.stringify(play.festival(id)).includes(art.id));
+  assert(!JSON.stringify(play.preview(id)).includes(art.id));
   assert(!files.read(id).body.includes(art.id));
   const mark={slot:2,name:'最後一班車'};
   assert.throws(()=>play.step(id,{...step(row,'mark'),...mark}),/position_changed/);
@@ -226,7 +226,7 @@ test('direction edits preserve progress. Revision, capacity, deletion and older 
   files.commitScript({id,title:'舊客戶端',rev:6,text:JSON.stringify(story())},()=>true);
   const stale=play.read(id);
   assert(stale.detached);assert.deepEqual(stale.visual,[]);
-  assert.throws(()=>play.festival(request.id,true),/book_changed/);
+  assert.throws(()=>play.preview(request.id,true),/book_changed/);
   assert.throws(()=>play.save({...request,rev:7,version:stale.position.version}),/book_changed/);
   const ok=play.save({...request,rev:7,version:stale.position.version,resetBook:true});
   assert.equal(ok.rev,8);assert(!ok.detached);
@@ -349,9 +349,9 @@ test('an explicit production shares only built-ins and keeps private reference I
   const original={...YWStage.visual('a'),art,air:'rain',light:'warm',sound:'chimes',frame:'left',
     figures:[{role:'B',figure:'post'}]};
   play.save({...request,visual:[original]});
-  const plain=play.festival(request.id);
+  const plain=play.preview(request.id);
   assert.deepEqual(plain.script,YWStage.projection(request.script));
-  const film=play.festival(request.id,true),c=film.script.cues;
+  const film=play.preview(request.id,true),c=film.script.cues;
   assert.deepEqual(c.s1,{air:'rain',light:'warm',frame:'left',sound:'chimes',tone:'glass',figures:{r1:'none',r2:'post'}});
   assert.deepEqual(c.s3.figures,{r1:'none',r2:'none'});
   assert.doesNotMatch(JSON.stringify(film),/private-name|secret-role|守燈人|舊友|hidden_backdrop|ddddd|cast|slots|position|art":\{/);
@@ -359,11 +359,11 @@ test('an explicit production shares only built-ins and keeps private reference I
   assert.deepEqual(data.script,plain.script);
   assert.deepEqual(data.visual,[{...original,id:'s1',art:null,figures:[{role:'r2',figure:'post'}]}]);
   const copy=play.save({...request,...data,id:randomUUID(),cast:[],title:'另存的作品'});
-  assert.deepEqual(play.festival(copy.id,true).script,film.script);
+  assert.deepEqual(play.preview(copy.id,true).script,film.script);
   assert.deepEqual(play.read(request.id).visual,[original]);
   assert.equal(play.read(request.id).cast[0].cid,casting.cid);
   state.live=false;
-  assert.throws(()=>play.festival(request.id,true),/profile_changed/);
+  assert.throws(()=>play.preview(request.id,true),/profile_changed/);
 });
 test('sharing, receiving or replaying directions cannot introduce another role, scene, private file, URL or extra key',()=>{
   const film=YWStage.production(story(),[]);

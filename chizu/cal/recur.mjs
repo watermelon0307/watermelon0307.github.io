@@ -145,8 +145,13 @@ function sorted(out, keys, limit = Infinity) {
   let list = out;
   if (!inOrder && (max - min + 1) * n < Number.MAX_SAFE_INTEGER) {
     // 時刻與原本的位置合成一個數字，交給數字陣列排；比自訂比較函式快好幾倍，同時刻也維持原順序
-    const packed = Float64Array.from(keys, (k, i) => (k - min) * n + i).sort();
-    list = Array.from(packed, (v) => out[v % n]);
+    const packed = new Float64Array(n);
+    for (let i = 0; i < n; i++) packed[i] = (keys[i] - min) * n + i;
+    packed.sort();
+    // 直接依索引讀回，省去逐項轉換的中間開銷。僅取前幾筆時也不必重排整份結果。
+    const count = Number.isInteger(limit) && limit >= 0 ? Math.min(n, limit) : n;
+    list = new Array(count);
+    for (let i = 0; i < count; i++) list[i] = out[packed[i] % n];
   } else if (!inOrder) list = keys.map((_, i) => i).sort((a, b) => keys[a] - keys[b] || a - b).map((i) => out[i]);
   return list.length > limit ? list.slice(0, limit) : list;
 }

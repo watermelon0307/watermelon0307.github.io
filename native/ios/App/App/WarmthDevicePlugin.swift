@@ -40,6 +40,8 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "nudgeStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetUpdate", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "widgetClear", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "agendaPick", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "walletCard", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "charactersSet", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "controlStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "controlRun", returnType: CAPPluginReturnPromise),
@@ -325,6 +327,47 @@ public class WarmthDevicePlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve(["ok": true])
     }
 
+    @objc func walletCard(_ call: CAPPluginCall) {
+        guard let store = store else {
+            call.reject("此安裝版本不支援小工具共用資料。", "UNSUPPORTED")
+            return
+        }
+        let file = MoneySnapshot.file
+        switch call.getString("action") {
+        case "status":
+            let now = warmthNowMs()
+            if let data = store.read(MoneySnapshot.self, file), data.valid(at: now) {
+                call.resolve(["ok": true, "active": true, "expires": Double(data.expires)])
+            } else {
+                store.remove(file)
+                call.resolve(["ok": true, "active": false])
+            }
+            return
+        case "clear":
+            store.remove(file)
+        case "save":
+            guard call.getBool("approved") == true, let amount = call.getDouble("spending"),
+                  let snap = MoneySnapshot.make(now: warmthNowMs(), currency: call.getString("currency") ?? "",
+                      spending: amount, available: call.getDouble("available"),
+                      progress: call.getDouble("progress"), renewal: call.getDouble("renewal")) else {
+                call.reject("無法辨識這份錢包摘要。", "INVALID")
+                return
+            }
+            do {
+                let d = try JSONEncoder().encode(snap)
+                try d.write(to: store.url(file), options: [.atomic, .completeFileProtection])
+            } catch {
+                call.reject("無法更新錢包小工具。", "WRITE_FAILED")
+                return
+            }
+        default:
+            call.reject("未知的小工具操作。", "INVALID")
+            return
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: MoneySnapshot.kind)
+        call.resolve(["ok": true])
+    }
+
     @objc func charactersSet(_ call: CAPPluginCall) {
         let raw = (call.getArray("characters") as? [[String: Any]]) ?? []
         let list: [CharacterRef] = raw.prefix(80).compactMap { d in
@@ -587,6 +630,108 @@ extension WarmthDevicePlugin {
             store.requestWriteOnlyAccessToEvents { ok, _ in save(ok) }
         } else {
             store.requestAccess(to: .event) { ok, _ in save(ok) }
+        }
+    }
+}
+
+// 和「感知」分開。每次都要使用者在系統視窗選一個清單；不開背景監聽，不回傳帳號、備註、邀請或會議連結。
+extension WarmthDevicePlugin {
+    @objc func agendaPick(_ call: CAPPluginCall) {
+        guard let kind = call.getString("kind"), kind == "event" || kind == "task",
+              let from = call.getString("from"), let to = call.getString("to"),
+              let tz = call.getString("timezone"), let span = AgendaWindow(from: from, through: to, timezone: tz) else {
+            call.reject("請選 1 到 31 天。", "RANGE")
+            return
+        }
+        DispatchQueue.main.async { [weak self] in
+            guard let vc = self?.bridge?.viewController, vc.presentedViewController == nil,
+                  UIApplication.shared.applicationState == .active else {
+                call.reject("請在前景開啟芝芝。", "BUSY")
+                return
+            }
+            let isTask = kind == "task"
+            let what = isTask ? "未完成的提醒事項" : "行事曆中的日程"
+            let ask = UIAlertController(title: "允許芝芝預覽\(what)？",
+                message: "\(from) 至 \(to)（\(tz)）\n接下來可選一份清單。確認匯入後才會儲存。", preferredStyle: .alert)
+            ask.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in call.resolve(["ok": true,"cancelled": true]) })
+            ask.addAction(UIAlertAction(title: "選取清單", style: .default) { _ in
+                let store = EKEventStore()
+                let access: (Bool, Error?) -> Void = { ok, _ in
+                    DispatchQueue.main.async {
+                        guard ok else { call.reject("未取得讀取權限，可在「設定」調整。", "DENIED"); return }
+                        let lists = store.calendars(for: isTask ? .reminder : .event)
+                        guard !lists.isEmpty else { call.reject("沒有可選取的清單。", "EMPTY"); return }
+                        let picker = UIAlertController(title: isTask ? "選取提醒清單" : "選取行事曆",
+                            message: "\(from) 至 \(to)", preferredStyle: .alert)
+                        picker.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in call.resolve(["ok": true,"cancelled": true]) })
+                        for list in lists {
+                            let name = [list.source?.title, list.title].compactMap { $0 }.joined(separator: " · ")
+                            picker.addAction(UIAlertAction(title: name, style: .default) { _ in
+                                if isTask {
+                                    WarmthDevicePlugin.readTasks(call, store, list, span)
+                                } else {
+                                    WarmthDevicePlugin.readEvents(call, store, list, span)
+                                }
+                            })
+                        }
+                        // 已授權時回呼可能早於上一張視窗消失。系統權限提示也可能還在關閉中。
+                        WarmthDevicePlugin.presentLists(call, vc, picker, 12)
+                    }
+                }
+                if #available(iOS 17.0, *) {
+                    if isTask { store.requestFullAccessToReminders(completion: access) }
+                    else { store.requestFullAccessToEvents(completion: access) }
+                } else {
+                    store.requestAccess(to: isTask ? .reminder : .event, completion: access)
+                }
+            })
+            vc.present(ask, animated: true)
+        }
+    }
+
+    private static func presentLists(_ call: CAPPluginCall, _ vc: UIViewController,
+                                     _ picker: UIAlertController, _ attempts: Int) {
+        if UIApplication.shared.applicationState == .active, vc.viewIfLoaded?.window != nil,
+           vc.presentedViewController == nil {
+            vc.present(picker, animated: true)
+        } else if attempts > 0 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { presentLists(call, vc, picker, attempts - 1) }
+        } else {
+            call.reject("請回到芝芝再選取。", "BUSY")
+        }
+    }
+
+    private static func readEvents(_ call: CAPPluginCall, _ store: EKEventStore, _ list: EKCalendar, _ span: AgendaWindow) {
+        let predicate = store.predicateForEvents(withStart: span.start, end: span.end, calendars: [list])
+        let events = store.events(matching: predicate).filter { $0.status != .canceled }
+        guard events.count <= 250 else { call.reject("超過 250 筆，請縮短日期範圍。", "LIMIT"); return }
+        let f = ISO8601DateFormatter()
+        let items: [[String: Any]] = events.compactMap { event in
+            guard let from = event.startDate, let to = event.endDate else { return nil }
+            let tz = event.timeZone ?? TimeZone.current
+            return ["title": String((event.title ?? "").prefix(160)),
+                    "from": event.isAllDay ? span.day(from, in: tz) : f.string(from: from),
+                    "to": event.isAllDay ? span.day(to, in: tz) : f.string(from: to),
+                    "allDay": event.isAllDay, "free": event.availability == .free,
+                    "place": String((event.location ?? "").prefix(240))]
+        }
+        call.resolve(["ok": true, "items": items])
+    }
+
+    private static func readTasks(_ call: CAPPluginCall, _ store: EKEventStore, _ list: EKCalendar, _ span: AgendaWindow) {
+        let predicate = store.predicateForIncompleteReminders(withDueDateStarting: span.start, ending: span.end, calendars: [list])
+        store.fetchReminders(matching: predicate) { [store] result in
+            _ = store
+            guard let reminders = result else { call.reject("無法讀取提醒清單。", "DENIED"); return }
+            guard reminders.count <= 250 else { call.reject("超過 250 筆，請縮短日期範圍。", "LIMIT"); return }
+            let items: [[String: Any]] = reminders.compactMap { r in
+                guard !r.isCompleted, let due = r.dueDateComponents, let fields = span.reminder(due) else { return nil }
+                var item: [String: Any] = fields
+                item["task"] = true
+                item["title"] = String((r.title ?? "").prefix(160))
+                return item
+            }
+            call.resolve(["ok": true, "items": items])
         }
     }
 }

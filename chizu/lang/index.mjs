@@ -1,5 +1,7 @@
 // 對照表，一個檔案一塊功能。加新的句子：照 lang.mjs 的 addWords 寫一行
 import base from './base.mjs';
+import brain from './brain.mjs';
+import cards from './cards.mjs';
 import shell from './shell.mjs';
 import mods from './mods.mjs';
 import base1 from './core.mjs';
@@ -20,5 +22,6 @@ import pets from './pets.mjs';
 import isle from './isle.mjs';
 import focus from './focus.mjs';
 import ledger from './ledger.mjs';
+import collection from './collection.mjs';
 
-export default [ledger, focus, isle, pets, talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];
+export default [brain, cards, collection, ledger, focus, isle, pets, talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];

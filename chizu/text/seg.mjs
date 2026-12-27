@@ -156,25 +156,31 @@ const DOT = /[·・.]/;
 // 「安安靜靜」「開開心心」：本身就是一個詞
 const isDoubled = (f, i) => f[i] === f[i + 1] && f[i + 2] === f[i + 3] && f[i + 2] !== undefined && f[i] !== f[i + 2] && !NUMERAL.includes(f[i]);
 
-function pushCjk(src, f, from, to, out) {
+function pushCjk(src, f, from, to, out, cutsByRun) {
   const run = f.slice(from, to), parts = run.split(DOT);
   if (parts.length > 1 && !KANA_RE.test(run)) {
     const name = dottedName(run);
     if (name) {
-      if (name[0] > 0) pushCjk(src, f, from, from + name[0], out);
+      if (name[0] > 0) pushCjk(src, f, from, from + name[0], out, cutsByRun);
       out.push({ text: src.slice(from + name[0], from + name[1]), from: from + name[0], to: from + name[1], type: 'word', cls: null });
-      if (from + name[1] < to) pushCjk(src, f, from + name[1], to, out);
+      if (from + name[1] < to) pushCjk(src, f, from + name[1], to, out, cutsByRun);
       return;
     }
     let at = from;
     for (const p of parts) {
-      if (p) pushCjk(src, f, at, at + p.length, out);
+      if (p) pushCjk(src, f, at, at + p.length, out, cutsByRun);
       at += p.length;
       if (at < to) out.push({ text: src[at], from: at, to: ++at, type: 'punct', cls: null });
     }
     return;
   }
-  const original = src.slice(from, to), cuts = KANA_RE.test(run) ? splitKana(original) : bestSplit(run, hintsOf(original));
+  // 大批筆記常有相同段落。只重用這次比對的斷詞位置；文字、起訖位置仍取自每份原文。
+  const original = src.slice(from, to);
+  let cuts = cutsByRun?.get(original);
+  if (!cuts) {
+    cuts = KANA_RE.test(run) ? splitKana(original) : bestSplit(run, hintsOf(original));
+    if (cutsByRun && original.length <= 120 && cutsByRun.size < 2048) cutsByRun.set(original, cuts);
+  }
   let last = 0;
   for (const end of cuts) {
     const key = run.slice(last, end), cls = classOfFolded(key) || (key.length === 4 && isDoubled(key, 0) ? 'a' : null);
@@ -189,14 +195,14 @@ const isTagStart = (f, i) => i === 0 || /[\s，。、；：,;:(（「[]/.test(f[
 const tagEnd = (f, i) => i + (/^[\p{L}\p{N}_/-]+/u.exec(f.slice(i, i + 60))?.[0].length || 0);
 
 // → [{ text, from, to, type, cls }]；type：word｜num｜latin｜url｜email｜emoji｜tag｜punct（要空白時還有 space），cls 是詞庫類別（查不到為 null）
-export function tokens(text, { spaces = false } = {}) {
+export function tokens(text, { spaces = false, cutsByRun } = {}) {
   const src = String(text ?? ''), f = fold(src), out = [];
   TOKEN.lastIndex = 0;
   for (let m; (m = TOKEN.exec(f));) {
     const type = SOURCES[m.findIndex((g, k) => k > 0 && g !== undefined) - 1][0], from = m.index;
     let to = from + m[0].length;
     if (type === 'space' && !spaces) continue;
-    if (type === 'cjk') { pushCjk(src, f, from, to, out); continue; }
+    if (type === 'cjk') { pushCjk(src, f, from, to, out, cutsByRun); continue; }
     if (type === 'url') { to = from + m[0].replace(/[.,;:!?)\]}]+$/, '').length; TOKEN.lastIndex = to; } // 句尾的標點不算網址
     if (type === 'punct' && f[from] === '#' && isTagStart(f, from)) {
       const end = tagEnd(f, from + 1);

@@ -13,13 +13,35 @@ async function key() {
   return k;
 }
 const read = async () => (await db.kvGet(K)) || {};
+// 把已核對的憑證與所屬的連線一起換掉。明文不會進入其他設定。
+export async function commitSecrets(changes, entries = [], check = () => {}) {
+  const prepared = [];
+  for (const {name, value, hosts = [], note = ''} of changes) {
+    if (!name || (!value && value !== null)) throw new Error('名稱和內容都要填');
+    if (value === null) { prepared.push([name, null]); continue; }
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), enc.encode(value));
+    prepared.push([name, {iv, box, hosts, note, tail: value.length > 8 ? value.slice(-4) : '', at: nowISO()}]);
+  }
+  const rows = [...entries];
+  if (prepared.length) {
+    const all = {...await read()};
+    for (const [name, cell] of prepared) {
+      if (!cell) delete all[name];
+      else all[name] = {...cell, usedAt: all[name]?.usedAt || null};
+    }
+    rows.push([K, all]);
+  }
+  check();
+  await db.kvBatch(rows);
+  for (const {name, value} of changes) if (value === null) live.delete(name); else live.set(name, value);
+  if (prepared.length) secretsSig.value++;
+}
 export const secrets = {
   // hosts：這個機密只能送去哪些主機（空的＝不限）；note：給自己看的說明
   async set(name, value, { hosts = [], note = '' } = {}) {
-    name = String(name).trim(); if (!name || !value) throw new Error('名稱和內容都要填');
-    const iv = crypto.getRandomValues(new Uint8Array(12)), box = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), enc.encode(value));
-    const all = await read(); all[name] = { iv, box, hosts, note, tail: value.length > 8 ? value.slice(-4) : '', at: nowISO(), usedAt: all[name]?.usedAt || null };
-    await db.kvSet(K, all); live.set(name, value); secretsSig.value++;
+    if (!value) throw new Error('名稱和內容都要填');
+    await commitSecrets([{name: String(name).trim(), value, hosts, note}]);
   },
   // 只改可以送去哪裡、說明，不用重新輸入內容
   async edit(name, { hosts, note } = {}) { const all = await read(), s = all[name]; if (!s) throw new Error(`找不到「${name}」`); if (hosts) s.hosts = hosts; if (note !== undefined) s.note = note; await db.kvSet(K, all); secretsSig.value++; },
@@ -43,3 +65,16 @@ export const secrets = {
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, /pass(word)?|token|secret|api[-_]?key|authorization|cookie/i.test(k) && typeof x === 'string' ? '••••' : secrets.redact(x)]));
   }
 };
+
+// 僅供短暫的單次匯入。明文只留在閉包，不進入金鑰清單、資料庫或跨分頁的快取。
+export function oneTimeBearer(host,value,signal,until) {
+  if(signal.aborted||!Number.isFinite(until)||!value||/[\r\n]/.test(value))throw Error('授權無法使用。');
+  const clear=()=>{value='';clearTimeout(timer);signal.removeEventListener('abort',clear);};
+  const timer=setTimeout(clear,Math.max(0,until-Date.now()));
+  signal.addEventListener('abort',clear,{once:true});
+  return url=>{
+    if(!value||Date.now()>=until||url.protocol!=='https:'||url.host!==host||url.username||url.password)
+      throw Error('這次授權已結束或讀取網址不符。');
+    return 'Bearer '+value;
+  };
+}

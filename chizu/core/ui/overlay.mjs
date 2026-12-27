@@ -16,28 +16,56 @@ import { Icon, IconBtn, Btn, Guard, Tile } from './base.mjs';
 const stack = signal([]), toasts = signal([]);
 let ignore = 0;
 // 手機的返回手勢要先關浮層：打開時多一格歷史，關閉時退掉
-if (typeof addEventListener === 'function') addEventListener('popstate', () => { if (ignore) { ignore--; popDone(); if (!ignore) stack.peek().forEach((l) => l.wait && !l.closing && mark(l)); return; } const top = stack.peek().at(-1); if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); } });
+if (typeof addEventListener === 'function') addEventListener('popstate', () => {
+  if (ignore) {
+    ignore--;
+    popDone();
+    // WebKit 會合併同一輪的多次返回。收到前一次的結果後才退下一層。
+    if (ignore) history.back();
+    else stack.peek().forEach(l => l.wait && !l.closing && mark(l));
+    return;
+  }
+  const top = stack.peek().at(-1);
+  if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); }
+});
 // 上一層還在退的時候先等它退完再加，不然會多退一步、離開整個頁面
 const mark = (l) => { l.wait = false; l.hist = true; history.pushState({ ov: l.id }, ''); };
 function openLayer(o) {
   const id = shortId(), layer = { id, at: performance.now(), from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
   if (isPhone.peek() && o.type !== 'menu-pop') { if (ignore) layer.wait = true; else mark(layer); }
-  stack.value = [...stack.peek(), layer]; layer.close = (v) => closeLayer(id, v); return layer;
+  // 快速連開面板時直接卸下已結束的上一層，避免它繼續重繪舊表單、搶回焦點。
+  // 手機仍由 popstate 完成原有的歷史清理。
+  const active = stack.peek().filter(l => !l.closing);
+  stack.value = [...active, layer]; layer.close = (v) => closeLayer(id, v); return layer;
 }
 function closeLayer(id, value, fromPop) {
   const l = stack.peek().find((x) => x.id === id); if (!l || l.closing) return;
   l.closing = true; l.resolve(value); stack.value = [...stack.peek()];
-  if (l.hist && !fromPop) { l.hist = false; ignore++; popStart(); history.back(); }
-  setTimeout(() => { stack.value = stack.peek().filter((x) => x.id !== id); try { if (!l.keepFocus && l.from?.isConnected && !isPhone.peek()) l.from.focus({ preventScroll: true }); } catch { /* 原本的按鈕不在了 */ } }, 240);
+  if (l.hist && !fromPop) { l.hist = false; popStart(); if (++ignore === 1) history.back(); }
+  setTimeout(() => {
+    if (!stack.peek().includes(l)) return;
+    stack.value = stack.peek().filter((x) => x.id !== id);
+    try {
+      if (!l.keepFocus && l.from?.isConnected && !isPhone.peek()) l.from.focus({ preventScroll: true });
+    } catch { /* 原本的按鈕不在了 */ }
+  }, 240);
 }
 export const closeAll = () => stack.peek().slice().reverse().forEach((l) => closeLayer(l.id));
+// 鎖定時不能讓正在退場的面板和提示繼續顯示私密內容。先結束對話，保留返回手勢的歷史清理。
+export const hasPrivateLayer=area=>stack.peek().some(l=>l.privateArea===area);
+export function dismissPrivate(){
+  stack.peek().forEach(layer=>{layer.keepFocus=true;});
+  closeAll();
+  stack.value=[];
+  toasts.value=[];
+}
 export const hasLayer = () => stack.value.some((l) => !l.closing);
 
 export function sheet(render, opts = {}) { const l = openLayer({ type: 'sheet', render, ...opts }); return { close: l.close, done: l.done }; }
 export const dialog = (render, opts = {}) => sheet(render, { center: true, size: 's', ...opts });
 export const confirm = ({ title, text, ok = '確定', cancel = '取消', danger, icon, body }) => dialog(({ close }) => html`<div class="cz-ask">${icon && html`<span class=${cx('cz-ask-ic', danger && 't-bad')}><${Icon} n=${icon} size=${26} /></span>`}<h3>${title}</h3>${text && html`<p>${text}</p>`}${body}<footer>${cancel && html`<${Btn} onClick=${() => close(false)} data-auto=${danger ? '' : undefined}>${cancel}</${Btn}>`}<${Btn} kind=${danger ? 'danger' : 'primary'} onClick=${() => close(true)} data-auto=${danger ? undefined : ''}>${ok}</${Btn}></footer></div>`, { bare: true }).done.then((v) => !!v);
 export const alertBox = (title, text, opts) => confirm({ title, text, ok: '知道了', cancel: null, ...opts });
-export const prompt = ({ title, text, value = '', placeholder = '', ok = '儲存', multiline, type, validate }) => dialog(({ close }) => html`<${PromptBody} ...${{ title, text, value, placeholder, ok, multiline, type, validate, close }} />`, { bare: true }).done.then((v) => (v === undefined ? null : v));
+export const prompt = ({ title, text, value = '', placeholder = '', ok = '儲存', multiline, type, validate, privateArea }) => dialog(({ close }) => html`<${PromptBody} ...${{ title, text, value, placeholder, ok, multiline, type, validate, close }} />`, { bare: true, privateArea }).done.then((v) => (v === undefined ? null : v));
 function PromptBody({ title, text, value, placeholder, ok, multiline, type, validate, close }) {
   const [v, set] = useState(value), [err, setErr] = useState(''), r = useRef();
   useEffect(() => { const t = setTimeout(() => { r.current?.focus(); r.current?.select?.(); }, 80); return () => clearTimeout(t); }, []);
@@ -63,20 +91,21 @@ function MenuList({ items, close, title }) {
   const key = (e) => { const bs = [...r.current.querySelectorAll('button:not(:disabled)')], i = bs.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus(); } else if (e.key === 'ArrowLeft' && sub) setSub(null); else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey) bs.find((b) => b.textContent.trim().toLowerCase().startsWith(e.key.toLowerCase()))?.focus(); };
   return html`<div class="cz-menu" role="menu" ref=${r} onKeyDown=${key}>${(title || sub) && html`<div class="cz-menu-t">${sub ? html`<button type="button" class="cz-menu-b" onClick=${() => setSub(null)}><${Icon} n="caret-left" />${sub.label}</button>` : title}</div>`}${list.filter(Boolean).map((it, i) => (it === '-' ? html`<hr key=${i} />` : it.head ? html`<div key=${i} class="cz-menu-t" role="presentation">${it.head}</div>` : html`<button type="button" role=${it.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-checked=${it.checked === undefined ? undefined : !!it.checked} key=${i} class=${cx(it.danger && 'is-danger', it.checked && 'is-on')} disabled=${it.disabled} onClick=${() => { if (it.sub) { setSub(it); return; } close(it); setTimeout(() => it.run?.(), 0); }}>${it.color ? html`<i class="cz-dot" style=${{ background: it.color }} />` : it.icon ? html`<${Icon} n=${it.icon} />` : null}<span>${it.label}${it.hint && html`<small>${it.hint}</small>`}</span>${it.keys && html`<kbd class="cz-kbd">${showKey(it.keys)}</kbd>`}${it.checked && html`<${Icon} n="check" class="end" />`}${it.sub && html`<${Icon} n="caret-right" class="end" />`}</button>`))}</div>`;
 }
-function Pop({ l }) {
+// layer 會原地記錄歷史狀態。另傳 closing，讓讀取 signals 的面板收到新的屬性、立即停止接收輸入。
+function Pop({ l, closing }) {
   const r = useRef(), [pos, set] = useState(null);
   const place = () => { const el = r.current; if (!el) return; const b = el.getBoundingClientRect(), a = l.rect, m = 10, w = el.offsetWidth, h = el.offsetHeight; let x = Math.min(a.left, innerWidth - w - m), y = a.bottom + 6; if (y + h > innerHeight - m) y = a.top - h - 6 >= m ? a.top - h - 6 : Math.max(m, innerHeight - h - m); set({ left: Math.max(m, x) + 'px', top: y + 'px', transformOrigin: `${Math.max(12, a.left - x + 14)}px ${y < a.top ? '100%' : '0'}` }); return b; };
   useLayoutEffect(() => { place(); const ro = new ResizeObserver(place); ro.observe(r.current); return () => ro.disconnect(); }, []);
-  return html`<div class=${cx('cz-pop', l.cls, l.closing && 'is-out')} ref=${r} style=${{ ...(pos || { visibility: 'hidden' }), width: l.width ? l.width + 'px' : undefined }}>${l.render ? html`<${Guard}>${l.render({ close: l.close })}</${Guard}>` : html`<${MenuList} items=${l.items} close=${l.close} title=${l.title} />`}</div>`;
+  return html`<div class=${cx('cz-pop', l.cls, closing && 'is-out')} ref=${r} style=${{ ...(pos || { visibility: 'hidden' }), width: l.width ? l.width + 'px' : undefined }}>${l.render ? html`<${Guard}>${l.render({ close: l.close })}</${Guard}>` : html`<${MenuList} items=${l.items} close=${l.close} title=${l.title} />`}</div>`;
 }
-function Sheet({ l }) {
+function Sheet({ l, closing }) {
   const box = useRef(), g = useRef({}), phone = isPhone.value, side = l.side && !phone, center = (l.center || !l.side) && !phone;
-  useEffect(() => { const el = box.current; if (!el) return; const a = el.querySelector('[data-auto],[autofocus]'); if (!phone) (a || el).focus({ preventScroll: true }); }, []);
+  useEffect(() => { const el = box.current; if (!el) return; const a = el.querySelector('[data-auto],[autofocus]'); if (!phone && !l.closing && stack.peek().at(-1)?.id===l.id && !el.contains(document.activeElement)) (a || el).focus({ preventScroll: true }); }, []);
   // 手機：抓著上緣往下拖就關閉
   const down = (e) => { if (!phone) return; const o = g.current; o.y = e.clientY; o.t = e.timeStamp; o.d = 0; e.currentTarget.setPointerCapture(e.pointerId); box.current.style.transition = 'none'; };
   const move = (e) => { const o = g.current; if (o.y == null) return; o.d = Math.max(0, e.clientY - o.y); box.current.style.transform = `translateY(${o.d}px)`; };
   const up = (e) => { const o = g.current; if (o.y == null) return; const v = o.d / Math.max(1, e.timeStamp - o.t); o.y = null; const el = box.current; el.style.transition = ''; if (o.d > 110 || (v > 0.55 && o.d > 24)) { el.style.transform = ''; l.close(); } else el.style.transform = ''; };
-  return html`<div class=${cx('cz-sheet-w', side ? 'is-side' : center ? 'is-center' : 'is-bottom', l.closing && 'is-out', l.cls === 'is-light' && 'is-light-w', l.clear && 'is-clear')} onPointerDown=${(e) => { if (e.target === e.currentTarget && !l.sticky) l.close(); }}><div class=${cx('cz-sheet', 'sz-' + (l.size || 'm'), l.bare && 'is-bare', l.cls)} ref=${box} role="dialog" aria-modal="true" aria-label=${l.title || '面板'} tabindex="-1">${phone && html`<div class="cz-grab" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} />`}${!l.bare && html`<header class="cz-sheet-h">${l.icon && html`<${Tile} n=${l.icon} main />`}${l.sub ? html`<div><h3>${l.title}</h3><small>${l.sub}</small></div>` : html`<h3>${l.title}</h3>`}<span class="sp" />${l.actions?.({ close: l.close })}<${IconBtn} n="x" label="關閉" onClick=${() => l.close()} /></header>`}<div class="cz-sheet-b"><${Guard}>${l.render({ close: l.close })}</${Guard}></div></div></div>`;
+  return html`<div inert=${closing} class=${cx('cz-sheet-w', side ? 'is-side' : center ? 'is-center' : 'is-bottom', closing && 'is-out', l.cls === 'is-light' && 'is-light-w', l.clear && 'is-clear')} onPointerDown=${(e) => { if (e.target === e.currentTarget && !l.sticky) l.close(); }}><div class=${cx('cz-sheet', 'sz-' + (l.size || 'm'), l.bare && 'is-bare', l.cls)} ref=${box} role="dialog" aria-modal="true" aria-label=${l.title || '面板'} tabindex="-1">${phone && html`<div class="cz-grab" onPointerDown=${down} onPointerMove=${move} onPointerUp=${up} onPointerCancel=${up} />`}${!l.bare && html`<header class="cz-sheet-h">${l.icon && html`<${Tile} n=${l.icon} main />`}${l.sub ? html`<div><h3>${l.title}</h3><small>${l.sub}</small></div>` : html`<h3>${l.title}</h3>`}<span class="sp" />${l.actions?.({ close: l.close })}<${IconBtn} n="x" label="關閉" onClick=${() => l.close()} /></header>`}<div class="cz-sheet-b"><${Guard}>${l.render({ close: l.close })}</${Guard}></div></div></div>`;
 }
 export function Overlays() {
   const list = stack.value;
@@ -85,7 +114,7 @@ export function Overlays() {
       const top = stack.peek().filter((l) => !l.closing).at(-1); if (!top) return;
       if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (!top.sticky) top.close(); return; }
       if (e.key !== 'Tab') return;                                                  // 焦點留在最上層的浮層裡
-      const box = [...document.querySelectorAll('.cz-sheet,.cz-pop')].at(-1); if (!box) return;
+      const box = [...document.querySelectorAll('.cz-sheet-w:not(.is-out) > .cz-sheet,.cz-pop:not(.is-out)')].at(-1); if (!box) return;
       const f = [...box.querySelectorAll('a[href],button:not(:disabled),input:not(:disabled),textarea,select,[tabindex]:not([tabindex="-1"]),[contenteditable=true]')].filter((x) => x.offsetParent); if (!f.length) return;
       const i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1 || i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
     };
@@ -93,7 +122,7 @@ export function Overlays() {
   }, []);
   // 手機開著底部面板：之前的提示先收起來（那是上一件事），新的提示換到上面，都不擋住面板的按鈕
   const low = isPhone.value ? stack.value.findLast((l) => l.type === 'sheet' && !l.closing) : null;
-  return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} /></div>` : html`<${Sheet} key=${l.id} l=${l} />`))}</div>
+  return html`<div class="cz-over">${list.map((l) => (l.type === 'menu-pop' ? html`<div key=${l.id} class="cz-pop-w" inert=${!!l.closing} onPointerDown=${(e) => { if (e.target === e.currentTarget) l.close(); }} onContextMenu=${(e) => { if (e.target === e.currentTarget) { e.preventDefault(); l.close(); } }}><${Pop} l=${l} closing=${!!l.closing} /></div>` : html`<${Sheet} key=${l.id} l=${l} closing=${!!l.closing} />`))}</div>
   <div class=${cx('cz-toasts', low && 'is-top')} role="status" aria-live="polite">${toasts.value.filter((t) => !low || t.at > low.at).map((t) => html`<div key=${t.id} class=${cx('cz-toast', t.tone && 't-' + t.tone, t.out && 'is-out', t.scene && mascotOn() && 'has-art')}>${t.scene && mascotOn() ? html`<${Art} scene=${t.scene} size=${44} />` : (t.icon || t.tone) && html`<${Icon} n=${t.icon || { bad: 'warning-circle', warn: 'warning', ok: 'check-circle' }[t.tone]} />`}<span>${t.text}</span>${t.acts.map((a) => html`<button type="button" key=${a.label} onClick=${() => { a.run(); toasts.value = toasts.peek().filter((x) => x.id !== t.id); }}>${a.label}</button>`)}</div>`)}</div>`;
 }
 // 全螢幕看圖：可左右換張、雙指縮放

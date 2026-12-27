@@ -30,13 +30,23 @@ await withBrowser(async ({ open }) => {
 
   await test('即時預覽跟著變，而且不會被點到或唸出來', async () => {
     const r = await run(() => { const e = document.querySelector('.lk-pv'); return { inert: e.inert, hidden: e.getAttribute('aria-hidden') }; }); assert.deepEqual(r, { inert: true, hidden: 'true' });
-    const col = () => run(() => getComputedStyle(document.querySelector('.lk-pv .cz-btn')).backgroundColor), a = await col(); await page.locator('.lk-dots button', { hasText: '松林' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'pine'); await page.waitForTimeout(400); assert.notEqual(await col(), a); await page.locator('.lk-dots button', { hasText: '奶油起司' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'origin');
+    const col = () => run(() => getComputedStyle(document.querySelector('.lk-pv .cz-btn')).backgroundColor), a = await col(); await page.locator('.lk-dots button', { hasText: '松林' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'pine'); await page.waitForFunction(before => getComputedStyle(document.querySelector('.lk-pv .cz-btn')).backgroundColor !== before, a);
+    assert.notEqual(await col(), a); await page.locator('.lk-dots button', { hasText: '奶油起司' }).click(); await page.waitForFunction(() => document.documentElement.dataset.theme === 'origin');
   });
 
   await test('關掉吉祥物：整個介面都沒有貓，換成圖示，空白頁還是說得清楚', async () => {
     await page.getByRole('switch', { name: '顯示芝芝吉祥物' }).click(); await page.waitForTimeout(200);
-    for (const h of ['today', 'notes', 'inbox', 'projects']) { await run((x) => { location.hash = '#/' + x; }, h); await page.waitForTimeout(500); assert.equal(await page.locator('.sh-main svg.mz').count(), 0, h + ' 還有貓'); if (h !== 'today') assert.ok(await page.locator('.cz-empty .cz-empty-ic svg').count(), h + ' 的空白頁要有圖示'); }
-    await run(async (m) => { (await import(m.set)).settings.set('mascot.show', undefined); }, M); await run(() => { location.hash = '#/notes'; }); await page.waitForSelector('.cz-empty svg.mz');
+    try {
+      for (const [h, root] of Object.entries({ today: '.td', notes: '.nt', inbox: '.ib', projects: '.pr' })) {
+        await run((x) => { location.hash = '#/' + x; }, h);
+        await page.waitForSelector(root);
+        assert.equal(await page.locator('.sh-main svg.mz').count(), 0, h + ' 還有貓');
+        if (h !== 'today') assert.ok(await page.locator(root + ' .cz-empty .cz-empty-ic svg').count(), h + ' 的空白頁要有圖示');
+      }
+    } finally {
+      await run(async (m) => { (await import(m.set)).settings.set('mascot.show', undefined); }, M);
+    }
+    await run(() => { location.hash = '#/notes'; }); await page.waitForSelector('.nt .cz-empty svg.mz');
   });
 
   await test('情境：完成、失敗會換上對的那一張；關掉動畫就不動', async () => {
@@ -45,10 +55,10 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('四種風格 × 手機、平板、電腦：首頁、待辦、個人化都沒有左右超出，也沒有錯誤', async () => {
-    await Promise.all([['small', false], ['tablet', true], ['desktop', false]].map(async ([size, dark]) => {
+    for (const [size, dark] of [['small', false], ['tablet', true], ['desktop', false]]) {
       const p = await open({ size, dark, path: '/chizu/#/today' }); await p.waitForSelector('.td', { timeout: 30000 });
-      for (const s of ['cream', 'zen', 'journal', 'desk']) { await p.evaluate(async ([m, x]) => { await (await import(m)).pickStyle(x); }, [M.theme, s]); for (const h of ['today', 'tasks', 'settings/style']) { await p.evaluate((x) => { location.hash = '#/' + x; }, h); await p.waitForTimeout(320); await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime < 1e4).map((a) => a.finished.catch(() => 0)))); assert.deepEqual(await overflow(p), [], `${size} ${s} ${h}`); } }
+      for (const s of ['cream', 'zen', 'journal', 'desk']) { await p.evaluate(async ([m, x]) => { await (await import(m)).pickStyle(x); }, [M.theme, s]); for (const [h, root] of Object.entries({ today: '.td', tasks: '.ts', 'settings/style': '.lk-styles' })) { await p.evaluate((x) => { location.hash = '#/' + x; }, h); await p.waitForSelector(root); await p.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().endTime < 1e4).map((a) => a.finished.catch(() => 0)))); assert.deepEqual(await overflow(p), [], `${size} ${s} ${h}`); } }
       assert.deepEqual(p.errors.filter((e) => !/404/.test(e)), []); await p.context().close();
-    }));
+    }
   });
 });

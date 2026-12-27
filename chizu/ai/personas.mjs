@@ -1,8 +1,9 @@
-// 芝芝的八位助手，加上使用者自己做的。每位有自己的個性、提示詞、可用的工具、知識範圍與技能。
+// 芝芝的常用與專項助手，加上使用者自己做的。每位有自己的個性、提示詞、可用的工具、知識範圍與技能。
 // 都存成 kind:'persona' 物件；內建的也能改：改過的欄位另存一筆 base:'<內建 id>' 蓋在上面，刪掉那一筆就是還原。
 //   { title, icon, color, role 職稱, desc 一句話介紹, nature 個性, voice:{ tone, length, lead }, prompt 提示詞（可以有 {{變數}}）, vars:[{ name, value }],
 //     greeting 開場白, tips:[可以這樣說], tools:{ mode:'all'|'pick'|'none', modules:[], names:[], perms:[] 沒寫就是六類都可以, mcp:[] 能用哪幾台 MCP 服務，沒寫就是都可以 },
 //     scope:{ mode:'all'|'pick', spaces, folders, tags, projects, ids } 只在這些地方找資料, refs:[] 每次都先讀的內容, provider 指定連線, base? }
+import {SPECIALISTS,specialistIds} from './specialists.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { modules, titleOf } from '../core/registry.mjs';
@@ -19,7 +20,8 @@ export const PERSONAS = [
   { id: 'engineer', title: '芝芝工程師', icon: 'code', color: '#A9CDB0', role: '開發', desc: '讀程式、找錯、做小 App', prompt: '你現在是工程師。先重現問題再下判斷；給出能直接用的程式碼，附一行說明怎麼驗證；不確定的 API 不要編造。', greeting: '貼上程式碼或錯誤訊息，先說你預期會發生什麼。', tools: pick('genesis', 'flow', 'snippets', 'dev', 'toolbox', 'datalab', 'database', 'projects', 'notes', 'tasks'), tips: ['幫我做一個追番的 App', '這段程式碼哪裡有問題', '把這個流程自動化'] },
   { id: 'editor', title: '芝芝編輯', icon: 'pencil-line', color: '#D9C7A3', role: '寫作', desc: '改寫、校對、續寫、統整', prompt: '你現在是編輯。保留作者的語氣，改動要小而準；校對時列出改了哪裡、為什麼；續寫前先說明你讀到的方向。', greeting: '把稿子貼上來。想改得更順、更短，還是換一種口氣？', tools: pick('notes', 'writer', 'creator', 'story', 'brain', 'journal', 'translate', 'lexicon', 'snippets'), tips: ['把這段改得更口語', '挑出錯字和不順的地方', '幫這篇想五個標題'] },
   { id: 'analyst', title: '芝芝分析師', icon: 'chart-line-up', color: '#8FB8DE', role: '數據', desc: '看表格、算數字、找趨勢', prompt: '你現在是分析師。計算一律用工具，不要心算；先說結論，再附數字和算法；樣本太少或資料有缺就直接說明。', greeting: '要看哪一份數字？我先說結論，再給你算法。', tools: pick('database', 'sheet', 'datalab', 'dashboards', 'ledger', 'time', 'habits', 'tasks', 'calc', 'subs'), tips: ['這個月花最多的是什麼', '我最近的時間都用在哪', '這張表有沒有異常值'] },
-  { id: 'runner', title: '芝芝執行助手', icon: 'lightning', color: '#F0C987', role: '執行', desc: '照步驟把事情做完', prompt: '你現在負責把事情做完。先列出步驟，一步一步執行並回報；遇到要刪除、寄出、花錢的步驟停下來確認；某一步失敗就說明原因和替代做法。', greeting: '說出你要的結果，我一步一步做，遇到要刪除或寄出的會先問你。', tools: { mode: 'all' }, tips: ['把收件箱清空', '幫這批筆記加標籤', '備份今天改過的東西'] }
+  { id: 'runner', title: '芝芝執行助手', icon: 'lightning', color: '#F0C987', role: '執行', desc: '照步驟把事情做完', prompt: '你現在負責把事情做完。先列出步驟，一步一步執行並回報；遇到要刪除、寄出、花錢的步驟停下來確認；某一步失敗就說明原因和替代做法。', greeting: '說出你要的結果，我一步一步做，遇到要刪除或寄出的會先問你。', tools: { mode: 'all' }, tips: ['把收件箱清空', '幫這批筆記加標籤', '備份今天改過的東西'] },
+  ...SPECIALISTS
 ];
 
 // ---------- 個性 ----------
@@ -64,8 +66,19 @@ const overrides = () => new Map(store.all('persona').filter((o) => o.base).map((
 const own = (o) => ({ ...o, custom: true, desc: o.desc || o.role || '' });
 export const builtinOf = (id) => PERSONAS.find((p) => p.id === id) || null;
 // 完整名單；with 是要不要連收起來的一起給（管理頁用）
+export function hiddenPersonas(){
+  const off=settings.get('ai.personas.off',[]),on=settings.get('ai.guides',[]);
+  return [...off,...[...specialistIds].filter(id=>!on.includes(id))];
+}
+export function showPersona(id,on){
+  if(specialistIds.has(id)){
+    settings.set('ai.guides',(keys=[])=>on?[...new Set([...keys,id])]:keys.filter(x=>x!==id));
+    return;
+  }
+  settings.set('ai.personas.off',(keys=[])=>on?keys.filter(x=>x!==id):[...new Set([...keys,id])]);
+}
 export function personaList({ all = false } = {}) {
-  const off = all ? [] : settings.get('ai.personas.off', []), over = overrides();
+  const off = all ? [] : hiddenPersonas(), over = overrides();
   return [...PERSONAS.filter((p) => !off.includes(p.id)).map((p) => overlay(p, over.get(p.id))), ...store.all('persona', { archived: false }).filter((o) => !o.base).map(own)];
 }
 // 原始設定（提示詞沒有代入變數）：編輯、複製、匯出用
@@ -92,6 +105,13 @@ const ownsContent = (id) => !!modules.get(id)?.kinds?.length || ['notes', 'tasks
 export function allowedTools(persona, tools) {
   const t = persona.tools || { mode: 'all' }, chat = (x) => !x.module || x.module === 'chat';
   if (t.mode === 'none') return [];
+  if(t.limited){
+    const meta=['ask_user','use_tool','find_tools','use_skill','find_skills'];
+    return tools.filter(x=>!x.mcp&&x.perm==='read'&&(
+      (x.module==='chat'&&meta.includes(x.name))||
+      (t.names?.includes(x.name)&&!(scoped(persona)&&ownsContent(x.module)))
+    ));
+  }
   return tools.filter((x) => (t.mode !== 'pick' || chat(x) || t.modules?.includes(x.module) || t.names?.includes(x.name))
     && (!t.perms || t.perms.includes(x.perm) || (chat(x) && !x.mcp && x.perm === 'read'))
     && (!t.mcp || !x.mcp || t.mcp.includes(x.mcp.sid))

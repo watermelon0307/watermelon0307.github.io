@@ -1,11 +1,11 @@
 // 自動化的執行引擎：順序、分支、迴圈、重試、逾時、預算、確認、暫停、重開後接著跑、撤銷、觸發。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser } from './browser.mjs';
+import { withTestCases } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', G: 'core/settings.mjs', D: 'core/db.mjs', F: 'flow/index.mjs', K: 'core/secrets.mjs', B: 'flow/engine/bus.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (o = {}) => {
     const p = await open({ size: 'desktop', path: '/chizu/#/today', clock: '10:00', ...o }); p.setDefaultTimeout(8000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(700);
     p.F = (fn, a) => p.evaluate(`Promise.race([new Promise((_, no) => setTimeout(() => no(new Error('等太久')), 20000)), Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then(async (l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.D = m.D.db; m.K = m.K.secrets; m.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); m.st = (r) => Object.fromEntries(Object.entries(r.nodes).map(([k, n]) => [k, n.status])); m.make = (o) => { const f = m.F.normalize({ ...m.F.blankFlow({}), executionMode: 'auto', title: '測試', ...o }); f.granted = m.F.neededPermissions(f); return m.S.create('flow', f); }; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })])`); return p;
@@ -43,14 +43,23 @@ await withBrowser(async ({ open }) => {
       assert.deepEqual(r.a.slice(0, 2), ['completed', 3], JSON.stringify(r)); assert.equal(r.b[0], 'partial', JSON.stringify(r.b)); assert.equal(r.b[1].z, 'skipped'); assert.match(r.tasks[0], /看一下：/); assert.deepEqual(r.c, ['rolled_back', false], JSON.stringify(r)); assert.deepEqual([r.d[0], r.d[1].z], ['partial', 'done']); assert.equal(r.g[1], 'auth'); assert.match(r.g[0], /登入憑證/);
     }),
     T('權限：沒允許的不做；網址是變數時執行當下再核對；工具也要允許', async () => {
-      const p = await start(); await p.route('https://b.test/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'x' }));
+      const p = await start();
+      // 啟用攔截會關閉整頁快取。先載入測試模組，保留原有 20 秒給後面的授權與執行檢查。
+      await p.evaluate(urls => Promise.all(urls.map(u => import('/chizu/' + u))).then(() => true), Object.values(MODS));
+      await p.route('https://b.test/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, body: 'x' }));
       const r = await p.F(async ({ F, make, S }) => { const f = make({ nodes: [{ id: 'n', type: 'note.create', params: { title: '偷寫' } }] }); S.update(f.id, { granted: [] }); const a = await F.runFlow(f.id).done, h = make({ nodes: [{ id: 's', type: 'data.set', params: { vars: { u: 'https://b.test/x' } } }, { id: 'h', type: 'http.request', dependsOn: ['s'], params: { url: '{{s.u}}' } }] }), perms = F.neededPermissions(h), b = await F.runFlow(h.id).done; S.update(h.id, { granted: ['network.request:a.test'] }); const c = await F.runFlow(h.id).done; return { a: [a.status, a.error.code, S.all('note').length], perms, b: b.status, c: [c.status, c.error?.message], d: F.diagnose(a).title }; });
       assert.deepEqual(r.a, ['failed', 'permission', 0]); assert.deepEqual(r.perms, ['network.request:*']); assert.equal(r.b, 'completed', JSON.stringify(r)); assert.match(r.c[1], /b\.test/); assert.match(r.d, /沒有權限/);
     }),
     T('確認後執行：先列出全部要做的事，同意才動手，不同意就什麼都沒改', async () => {
       const p = await start(), r = await p.F(async ({ F, make, S, sleep }) => {
-        const f = make({ executionMode: 'approval', nodes: [{ id: 'a', type: 'task.create', params: { title: '甲' } }, { id: 'b', type: 'note.create', dependsOn: ['a'], params: { title: '乙', content: '內容' } }] }), one = F.runFlow(f.id); await sleep(300); const w = one.run.peek(), ask = w.nodes.a.ask, before = S.all('task').length; F.approve(one.id, 'a', { ok: false }); const x = await one.done;
-        const two = F.runFlow(f.id); await sleep(300); F.approve(two.id, 'a', { ok: true }); const y = await two.done; return { s: w.status, ask, before, x: [x.status, S.all('task').length], y: [y.status, S.all('task').length, S.all('note').length] };
+        // 節點初次載入會讀取相依模組。確認視窗未出現前送出選擇會被忽略。
+        const waitForPlan=async job=>{
+          const end=Date.now()+9000;
+          while(!job.run.peek().nodes.a?.ask&&Date.now()<end)await sleep(25);
+          if(!job.run.peek().nodes.a?.ask)throw Error('流程未顯示確認內容，狀態為 '+job.run.peek().status);
+        };
+        const f = make({ executionMode: 'approval', nodes: [{ id: 'a', type: 'task.create', params: { title: '甲' } }, { id: 'b', type: 'note.create', dependsOn: ['a'], params: { title: '乙', content: '內容' } }] }), one = F.runFlow(f.id); await waitForPlan(one); const w = one.run.peek(), ask = w.nodes.a.ask, before = S.all('task').length; F.approve(one.id, 'a', { ok: false }); const x = await one.done;
+        const two = F.runFlow(f.id); await waitForPlan(two); F.approve(two.id, 'a', { ok: true }); const y = await two.done; return { s: w.status, ask, before, x: [x.status, S.all('task').length], y: [y.status, S.all('task').length, S.all('note').length] };
       });
       assert.equal(r.s, 'approval', JSON.stringify(r)); assert.equal(r.ask.list.length, 2); assert.match(r.ask.list[0].text, /甲/); assert.equal(r.before, 0); assert.equal(r.x[0], 'cancelled'); assert.deepEqual(r.y, ['completed', 1, 1]);
     }),

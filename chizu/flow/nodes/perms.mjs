@@ -1,5 +1,6 @@
 // 流程用到的權限：代號 → 白話名稱、會碰到什麼、屬於哪一級。權限頁、執行前的確認、分享頁都用這一份。
 // 對外連線的權限會帶對象（network.request:api.github.com），換了對象就要重新允許。
+import { reviewOf } from '../reviews.mjs';
 import { tools, PERMS } from '../../core/registry.mjs';
 import { nodeList } from '../registry.mjs';
 
@@ -54,6 +55,10 @@ export const hostText = (h) => (h === '*' ? '網址由變數決定的網站' : h
 /** 權限代號 → { id, name, level, levelName, desc, icon, target } */
 export function permInfo(perm) {
   const [base, target] = splitPerm(perm); let d = LIST[base];
+  if(base==='review.count'){
+    const r=reviewOf(target);
+    if(r)return {id:perm,name:r.title,level:'read',levelName:PERMS.read,desc:r.desc+'只傳回符合筆數。',icon:r.icon,target};
+  }
   if (base.startsWith('tool.')) { const t = tools.get(base.slice(5)); d = t ? P(t.title, t.perm, t.desc || '', t.icon || 'wrench') : P(base.slice(5), 'update', '工具未安裝或已停用', 'wrench'); }
   if (!d) { const n = nodeList({ withTools: false }).find((x) => typeof x.perm !== 'function' && [].concat(x.perm || []).includes(perm)); d = n ? P(n.name, n.level, n.desc, n.icon) : P(base, 'external', '', 'shield'); }
   const name = !target ? d.name : base === 'network.request' ? `連到 ${hostText(target)}` : base === 'mcp.call' ? `使用 MCP 工具：${target}` : base === 'rss.read' ? `讀取 ${hostText(target)} 的文章` : `${d.name}：${target}`;

@@ -1002,4 +1002,15 @@ Markdown、Word、網頁、純文字，還有 Obsidian、Notion 匯出的壓縮�
 找不到這則備忘|Memo not found|メモが見つかりません|메모를 찾을 수 없음
 空間不夠，沒有存進備忘錄|Not saved: storage is full|容量不足で保存できません|공간 부족으로 저장 안 됨
 備忘錄的資料要先整理，請打開備忘錄一次|Open Memos once to update its data|メモ帳を一度開いて整理してください|메모장을 한 번 열어 정리해 주세요
+快速記下想法，在筆記裡繼續編輯|Jot down an idea and edit it in Notes|アイデアを記録し、ノートで編集|아이디어를 빠르게 기록하고 노트에서 편집하세요
+查看、搜尋、整理餘溫備忘錄|View, search and organize Warmth memos|Warmth のメモを表示、検索、整理する|Warmth 메모 보기, 검색 및 정리
+編輯備忘|Edit memo|メモを編集|메모 편집
+儲存備忘|Save memo|メモを保存|메모 저장
+備忘錄已更新|Memo updated|メモを更新しました|메모가 업데이트됐습니다
+這則備忘已移動或上鎖。|This memo was moved or locked.|メモが移動またはロックされました。|메모가 이동되었거나 잠겼습니다.
+段落已變更，請重新打開。|The paragraphs changed. Reopen this memo.|段落が変更されました。開き直してください。|문단이 변경되었습니다. 메모를 다시 여세요.
+請留一行文字或標題|Add a title or some text|タイトルか本文を入力してください|제목 또는 내용을 입력하세요
+找不到這則備忘，或備忘已上鎖|This memo is missing or locked|メモが見つからないか、ロックされています|메모가 없거나 잠겼습니다
+完整編輯器|Full editor|詳細エディター|전체 편집기
+備忘已在別處變更，請重新打開核對。|The memo was edited elsewhere. Reopen it to check the changes.|メモが別の場所で変更されました。開き直して確認してください。|메모가 다른 곳에서 변경되었습니다. 다시 열어서 확인하세요.
 `;

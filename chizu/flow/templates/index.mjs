@@ -1,8 +1,9 @@
 // 現成的自動化。每個都是完整的流程：選好、填幾格（vars）、看過權限就能用。
 // needs 說明要先準備什麼：conn 連線、ai 模型（沒有也能跑的不列）、data 要有的資料、device 裝置的功能。
+import {reviews} from '../reviews.mjs';
 import { normalize, layout } from '../model.mjs';
 
-export const SHELVES = [{ id: 'day', name: '日常', icon: 'sun' }, { id: 'notes', name: '筆記與知識', icon: 'notebook-pen' }, { id: 'study', name: '學習', icon: 'graduation-cap' }, { id: 'work', name: '專案與工作', icon: 'folder-kanban' }, { id: 'create', name: '創作與素材', icon: 'palette' }, { id: 'life', name: '生活', icon: 'heart' }, { id: 'safe', name: '備份與整理', icon: 'shield-check' }, { id: 'net', name: '網路與服務', icon: 'globe' }];
+export const SHELVES = [{ id: 'day', name: '日常', icon: 'sun' }, { id: 'notes', name: '筆記與知識', icon: 'notebook-pen' }, { id: 'study', name: '學習', icon: 'graduation-cap' }, { id: 'work', name: '專案與工作', icon: 'folder-kanban' }, { id: 'create', name: '創作與素材', icon: 'palette' }, { id: 'life', name: '生活', icon: 'heart' }, {id:'money',name:'起司錢包',icon:'wallet'}, {id:'homecare',name:'花園與物品',icon:'sprout'}, {id:'journey',name:'旅行',icon:'luggage'}, { id: 'safe', name: '備份與整理', icon: 'shield-check' }, { id: 'net', name: '網路與服務', icon: 'globe' }];
 const day = (time) => ({ type: 'repeat', every: 'day', time }), week = (d, time) => ({ type: 'repeat', every: 'week', days: [d].flat(), time }), month = (d, time) => ({ type: 'repeat', every: 'month', monthDay: d, time });
 // 步驟：S(id, 種類, 名稱, 參數, 接在誰後面)；沒寫就接在前一個後面，寫 [] 是從頭開始
 const S = (id, type, name, params = {}, on, more) => ({ id, type, name, params, on, ...more });
@@ -15,6 +16,16 @@ const NOTE = '#/notes/{{note.noteId}}';
 const V = { time: (v, label = '幾點') => ({ id: 'time', label, type: 'time', default: v, required: true }), project: { id: 'project', label: '專案', type: 'project', hint: '不選就是全部。' }, place: { id: 'place', label: '天氣地點', type: 'place', required: true }, box: { id: 'box', label: '信箱', type: 'connection', service: 'mail', required: true }, folder: { id: 'folder', label: '目標資料夾', type: 'folder' }, collection: { id: 'collection', label: '資料庫', type: 'collection', required: true } };
 const N = { mail: { kind: 'conn', id: 'mail', label: '信箱' }, cloud: { kind: 'conn', id: 'files', label: 'WebDAV、S3 或資料夾' }, audio: { kind: 'ai', id: 'audio', label: '語音模型' }, see: { kind: 'ai', id: 'vision', label: '圖片模型' }, ai: { kind: 'ai', id: 'chat', label: 'AI 模型' }, cards: { kind: 'data', id: 'cards', label: '知識卡' }, ledger: { kind: 'data', id: 'ledger', label: '記帳紀錄' } };
 
+// 每項定義只產生未啟用的設計。通知不包含帳戶名稱、金額、位置或物品明細。
+const checks=reviews.map(r=>{
+  const [unit,n]=r.at,clock=r.at.slice(-5),time=v=>unit==='d'?day(v):unit==='m'?month(+n,v):week(+n,v);
+  return [r.id,r.group,r.icon,r.title,r.desc,{vars:[V.time(clock)]},v=>[
+    time(v.time),
+    S('check','review.count',r.title,{rule:r.id}),
+    when('any','有需要核對的項目嗎','{{check.count}}','gt',0),
+    tell('芝芝提醒','有項目需要查看，請開啟應用確認。',r.open,'any:true')
+  ]];
+});
 const LIST = [
   // ---------- 日常 ----------
   ['morning', 'day', 'sun', '晨間簡報', '彙整今日行程與待辦', { vars: [V.time('07:00')] }, (v) => [day(v.time), S('calendar', 'calendar.get_events', '讀取行程', { range: 'today' }), S('tasks', 'tasks.get_pending', '讀取待辦', { scope: 'today' }, []), ai('整理今天的行程與待辦，快到期的放最前面，三段以內。', '今天的行程：\n{{calendar.text}}\n\n待辦：\n{{tasks.text}}', ['calendar', 'tasks']), note('晨間簡報 {{current_date}}', '{{summary.text}}', ['簡報']), tell('早安，今天的簡報好了', '{{calendar.count}} 個行程、{{tasks.count}} 件待辦', NOTE)]],
@@ -65,11 +76,12 @@ const LIST = [
   ['mail', 'net', 'mail', '郵件待辦', '將重要郵件轉為待辦', { needs: [N.mail], vars: [V.box, { id: 'query', label: '篩選郵件', type: 'text', placeholder: 'from:老師' }] }, (v) => [{ type: 'mail', connection: v.box, query: v.query }, S('todos', 'ai.extract', '找出要做的事', { input: '{{trigger.subject}}\n{{trigger.text}}', what: 'tasks' }), when('any', '有要做的嗎', '{{todos.count}}', 'gt', 0), S('add', 'task.create', '新增待辦', { list: '{{todos.items}}' }, 'any:true'), tell('從信裡找到 {{todos.count}} 件事', '{{trigger.subject}}', '#/tasks')]],
   ['github', 'net', 'git-branch', '版本通知', '專案發布新版時通知', { vars: [{ id: 'repo', label: '專案', type: 'text', required: true, placeholder: 'owner/name' }] }, (v) => [{ type: 'github', repo: v.repo, events: ['release'] }, tell('{{trigger.title}}', '{{trigger.text | limit:120}}')]],
   ['webhook', 'net', 'webhook', '外部通知', '接收外部資料至收件箱', { vars: [{ id: 'topic', label: '主題名稱', type: 'text', required: true, hint: '用猜不到的字，知道名稱的人都能送。' }, { id: 'agree', label: '同意經由 ntfy 轉送', type: 'toggle', required: true }] }, (v) => [{ type: 'webhook', topic: v.topic, agree: v.agree }, S('box', 'inbox.add', '放進收件箱', { text: '{{trigger.title}}\n{{trigger.text}}' })]],
-  ['watch-page', 'net', 'globe', '網站監測', '網站異常時通知', { vars: [{ id: 'url', label: '網址', type: 'text', required: true, placeholder: 'https://example.com/health' }] }, (v) => [{ type: 'schedule', cron: '*/30 * * * *' }, S('get', 'http.request', '連一次', { method: 'GET', url: v.url, as: 'text' }, undefined, { onError: { mode: 'branch', retries: 1, waitSeconds: 10 } }), S('why', 'error.catch', '哪裡出錯', {}, 'get:error'), tell('網站連不上', '{{why.message}}')]]
+  ['watch-page', 'net', 'globe', '網站監測', '網站異常時通知', { vars: [{ id: 'url', label: '網址', type: 'text', required: true, placeholder: 'https://example.com/health' }] }, (v) => [{ type: 'schedule', cron: '*/30 * * * *' }, S('get', 'http.request', '連一次', { method: 'GET', url: v.url, as: 'text' }, undefined, { onError: { mode: 'branch', retries: 1, waitSeconds: 10 } }), S('why', 'error.catch', '哪裡出錯', {}, 'get:error'), tell('網站連不上', '{{why.message}}')]],
+  ...checks
 ];
 /** id 只要不變，升級模板內容不會影響使用者已經建立的流程 */
 export const TEMPLATES = LIST.map(([id, group, icon, title, desc, { needs = [], vars = [] }, steps], i) => ({
   id, no: i + 1, name: title, title, desc, group, icon, official: true, needs, vars,
-  make: (v = {}) => { const val = { ...Object.fromEntries(vars.map((x) => [x.id, x.default])), ...v }, [trigger, ...list] = steps(val); return layout(normalize({ title, desc, icon, trigger, nodes: chain(list), templateId: id, executionMode: 'approval' })); }
+  make: (v = {}) => { const val = { ...Object.fromEntries(vars.map((x) => [x.id, x.default])), ...v }, [trigger, ...list] = steps(val); return layout(normalize({ title, desc, icon, trigger, nodes: chain(list), templateId: id, executionMode: 'approval',...(list.some(n=>n.type==='review.count')&&{logging:{enabled:false}}) })); }
 }));
 export const templateOf = (id) => TEMPLATES.find((t) => t.id === id) || null;

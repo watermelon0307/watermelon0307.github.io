@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="wallet_title">起司錢包</string>
+    <string name="wallet_widget_description">記一筆、查帳單和預算。可在錢包選擇分享當日摘要。</string>
+    <string name="wallet_options">小工具設定</string>
+    <string name="wallet_spend">今日支出  %1$s %2$s</string>
+    <string name="wallet_left">預算剩餘\n%1$s</string>
+    <string name="wallet_fixed">下次訂閱\n%1$s</string>
+    <string name="wallet_saved">存錢進度\n%1$s</string>
+    <string name="wallet_budget">剩餘預算</string>
+    <string name="wallet_subs">訂閱管家</string>
+    <string name="wallet_funds">存錢罐</string>
+    <string name="wallet_new">＋ 記一筆</string>
+    <string name="wallet_bills">看帳單</string>
+    <style name="WalletWidgetItem">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textColor">#5C4028</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">10sp</item>
+        <item name="android:autoSizeMaxTextSize">14sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>

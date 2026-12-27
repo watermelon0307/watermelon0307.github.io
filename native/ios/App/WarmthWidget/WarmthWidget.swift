@@ -170,7 +170,6 @@ private struct WarmthBackdrop: View {
     }
 }
 
-@main
 struct WarmthWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "WarmthLastWord", provider: WarmthProvider()) { entry in
@@ -179,5 +178,160 @@ struct WarmthWidget: Widget {
         .configurationDisplayName("TA 的最後一句")
         .description("TA 最近跟妳說的話或心情；點一下回到聊天。")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+// 鎖定畫面不讀取摘要。主畫面預設也只放捷徑，當日數字必須在 App 內手動分享。
+struct MoneyEntry: TimelineEntry {
+    let date: Date
+    let snapshot: MoneySnapshot?
+}
+struct MoneyProvider: TimelineProvider {
+    func placeholder(in context: Context) -> MoneyEntry {
+        MoneyEntry(date: Date(), snapshot: nil)
+    }
+
+    private func entry(_ context: Context) -> MoneyEntry {
+        let now = Date()
+        guard context.family != .accessoryRectangular, !context.isPreview,
+              let store = WarmthStore.shared(),
+              let record = store.read(MoneySnapshot.self, MoneySnapshot.file),
+              record.valid(at: Int64(now.timeIntervalSince1970 * 1000)) else {
+            return MoneyEntry(date: now, snapshot: nil)
+        }
+        return MoneyEntry(date: now, snapshot: record)
+    }
+
+    func getSnapshot(in context: Context, completion: @escaping (MoneyEntry) -> Void) {
+        completion(entry(context))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MoneyEntry>) -> Void) {
+        let first = entry(context)
+        var entries = [first]
+        if let snap = first.snapshot {
+            entries.append(MoneyEntry(date: Date(timeIntervalSince1970: Double(snap.expires) / 1000), snapshot: nil))
+        }
+        completion(Timeline(entries: entries, policy: .never))
+    }
+}
+
+struct MoneyWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.colorScheme) private var scheme
+    let entry: MoneyEntry
+    private var ink: Color { scheme == .dark ? Color(red: 0.88,green: 0.97,blue: 0.91) : Color(red: 0.06,green: 0.28,blue: 0.22) }
+    private var mint: Color { scheme == .dark ? Color(red: 0.075,green: 0.19,blue: 0.16) : Color(red: 0.88,green: 0.96,blue: 0.91) }
+    private var paper: Color { scheme == .dark ? Color(red: 0.11,green: 0.12,blue: 0.12) : Color(red: 1,green: 0.99,blue: 0.95) }
+    private var fill: LinearGradient { LinearGradient(colors: [paper, mint], startPoint: .topLeading, endPoint: .bottomTrailing) }
+    private var add: URL? { URL(string: LinkMath.make("wallet", [("view","add")])) }
+
+    private func money(_ value: Double, _ code: String) -> String {
+        let f = NumberFormatter()
+        f.locale = Locale(identifier: "zh_TW")
+        f.numberStyle = .currency
+        f.currencyCode = code
+        f.currencySymbol = code == "TWD" ? "NT$ " : code + " "
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = 4
+        return f.string(from: NSNumber(value: value)) ?? "—"
+    }
+
+    @ViewBuilder
+    private func shortcut(_ view: String, _ label: String, _ symbol: String) -> some View {
+        if let url = URL(string: LinkMath.make("wallet", [("view", view)])) {
+            Link(destination: url) {
+                Label(label, systemImage: symbol)
+                    .font(.caption.bold()).padding(.vertical, 8).padding(.horizontal, 6)
+                    .frame(maxWidth: .infinity).background(ink.opacity(0.08), in: Capsule())
+            }
+        }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Label("起司錢包", systemImage: "wallet.pass").font(.subheadline.bold())
+                Spacer()
+                if let snapshot = entry.snapshot {
+                    Text(Date(timeIntervalSince1970: Double(snapshot.madeAt) / 1000), style: .time)
+                        .font(.caption2).opacity(0.73).privacySensitive()
+                }
+            }
+            Spacer(minLength: 0)
+            if let snap = entry.snapshot {
+                HStack(alignment: .top, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("今日支出").font(.caption)
+                        Text(money(snap.spending, snap.currency)).font(.title3.bold())
+                        if let available = snap.available {
+                            Text("預算餘額 " + money(available, snap.currency)).font(.caption2)
+                        }
+                    }
+                    if family == .systemMedium {
+                        Spacer(minLength: 0)
+                        VStack(alignment: .leading, spacing: 3) {
+                            if let progress = snap.progress {
+                                Text("存錢罐 " + progress.formatted(.percent.precision(.fractionLength(0...1))))
+                                ProgressView(value: progress).tint(ink).frame(maxWidth: 120)
+                            }
+                            if let amount = snap.renewal {
+                                Text("下次訂閱 " + money(amount, snap.currency))
+                            }
+                        }.font(.caption)
+                    }
+                }.monospacedDigit().privacySensitive()
+            } else {
+                Text("CHIZHI MONEY").font(.caption2.bold()).tracking(1.1).opacity(0.7)
+                Text("記下今天的收支").font(.headline)
+            }
+            Spacer(minLength: 0)
+            if family == .systemMedium {
+                HStack(spacing: 6) {
+                    shortcut("add", "記一筆", "plus")
+                    shortcut("bills", "帳單", "list.bullet")
+                    shortcut("budget", "預算", "chart.pie")
+                }
+            } else {
+                Label("記一筆", systemImage: "plus.circle.fill").font(.subheadline.bold())
+            }
+        }
+        .foregroundColor(ink)
+        .minimumScaleFactor(0.63).lineLimit(1)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .widgetURL(add)
+    }
+
+    @ViewBuilder
+    var body: some View {
+        if family == .accessoryRectangular {
+            VStack(alignment: .leading) {
+                Label("起司錢包", systemImage: "wallet.pass").font(.headline)
+                Text("＋ 快速記帳").font(.caption)
+            }.widgetURL(add).warmthBackground(family)
+        } else if #available(iOS 17.0, *) {
+            card.containerBackground(for: .widget) { fill }
+        } else {
+            card.padding(12).background(fill)
+        }
+    }
+}
+
+struct MoneyWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: MoneySnapshot.kind, provider: MoneyProvider()) { entry in
+            MoneyWidgetView(entry: entry)
+        }
+        .configurationDisplayName("起司錢包")
+        .description("快速記帳、查看帳單與預算。鎖定畫面只放捷徑。")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+@main
+struct WarmthWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        WarmthWidget()
+        MoneyWidget()
     }
 }

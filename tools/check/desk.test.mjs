@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const code = readFileSync(new URL('../../os/desk.js', import.meta.url), 'utf8');
-const APPS = { dream: 'M1 1', diary: 'M2 2', chat: 'M3 3', notes: 'M4 4', mood: 'M5 5', store: 'M6 6', hop: 'M7 7', couple: 'M8 8', angel: 'M9 9', mail: 'M1 2', phone: 'M1 3' };
+const APPS = { dream: 'M1 1', diary: 'M2 2', chat: 'M3 3', notes: 'M4 4', mood: 'M5 5', store: 'M6 6', hop: 'M7 7', buddy: 'M6 7', couple: 'M8 8', angel: 'M9 9', mail: 'M1 2', phone: 'M1 3' };
 function desk(store = {}) {
   const icons = { APPS: Object.fromEntries(Object.entries(APPS).map(([k, d]) => [k, { n: k + '名', c: ['#ffffff', '#000000'], d }])), NAME2ID: {} };
   const ctx = { window: { WarmthIcons: icons }, localStorage: { getItem: (k) => store[k] ?? null } };
@@ -22,13 +22,24 @@ const plain = (v) => JSON.parse(JSON.stringify(v));
   assert.equal(D.app('chat'), null);
   assert.equal(D.app('sc_focus').href, 'Chizu.html#/focus');
   // 使用者點名的捷徑都在第一類
-  assert.deepEqual(plain(D.groups()[0][2]), ['notes', 'dream', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'diary']);
+  assert.deepEqual(plain(D.groups()[0][2]), ['dream', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_pets', 'diary']);
   // 沒取得的應用中心 App 不列
   assert.ok(!D.groups().some((g) => g[2].includes('hop')));
 }
 {
-  const D = desk({ 'warmth.market.builtin': '["hop"]', 'warmth.home.labels.v1': '{"sc_focus":" 番茄 ","dream":""}', 'warmth.myapps': JSON.stringify({ list: [{ id: 'abcd', name: '我的小工具', home: true }, { id: 'zzzz', name: '沒放', home: false }, { id: '../x', name: '壞', home: true }] }) }).WarmthDesk;
-  assert.ok(D.groups().some((g) => g[2].includes('hop')));
+  const D = desk({ 'warmth.market.builtin': '["hop","festival","drawparty","phone","buddy"]', 'warmth.home.labels.v1': '{"sc_focus":" 番茄 ","dream":""}', 'warmth.myapps': JSON.stringify({ list: [{ id: 'abcd', name: '我的小工具', home: true }, { id: 'zzzz', name: '沒放', home: false }, { id: '../x', name: '壞', home: true }] }) }).WarmthDesk;
+  assert.ok(D.groups().some((g) => g[2].includes('buddy')));
+  assert.deepEqual(plain(D.got()), ['buddy']);
+  for (const id of ['hop', 'drawparty', 'festival', 'sc_kitchen', 'sms']) {
+    assert.equal(D.item(id), null);
+    assert.ok(!D.groups().some(g=>g[2].includes(id)));
+    assert.ok(D.off(D.VER).includes(id));
+  }
+  assert.ok(D.groups().find(g=>g[0]==='chizu')[2].includes('notes'));
+  const widgets = [{id:'w1',k:'wx'}, {id:'w3',k:'bottle'}, {id:'w2',k:'mail'}, {id:'w4',k:'bottle'}, {id:'w5',k:'mail'}, {id:'w6',k:'sms'}];
+  assert.deepEqual(plain(D.visibleWidgets(widgets)).map(w=>w.id), ['w1','w4']);
+  const unlocked = desk({ 'warmth.market.builtin': '["talkpack"]' }).WarmthDesk;
+  assert.deepEqual(plain(unlocked.visibleWidgets(widgets)).map(w=>w.id), ['w1','w4','w5','w6']);
   assert.deepEqual(plain(D.groups().at(-1)), ['mine', '我的 App', ['my_abcd']]);
   assert.equal(D.item('sc_focus').n, '番茄'); assert.equal(D.item('sc_focus').n0, '專注番茄鐘'); assert.equal(D.app('sc_focus').n, '番茄');
   assert.equal(D.item('dream').n, 'dream名'); assert.equal(D.item('my_zzzz'), null);

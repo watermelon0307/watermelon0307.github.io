@@ -7,7 +7,8 @@ import { secrets } from '../core/secrets.mjs';
 import { api, me, coins, shell } from '../core/account.mjs';
 import { shortId } from '../core/id.mjs';
 import { areaOf, readState } from '../core/privacy.mjs';
-import { addUse, overLimit } from './limits.mjs';
+import { amount,officialError,record,estimate,receipts } from './charges.mjs';
+import { addUse, overLimit, usedIn } from './limits.mjs';
 
 export const PRESETS = [
   { id: 'warmth', type: 'warmth', name: '官方芝芝 AI', note: '用餘溫帳號登入就能用，不用自己準備金鑰；依餘溫的額度與虹幣計算', icon: 'cat', models: [{ id: 'warmth-basic', name: '基本' }, { id: 'warmth-advanced', name: '進階' }] },
@@ -36,9 +37,16 @@ export function pickProvider(use = 'chat', want) {
 export const aiReady = (use, area) => navigator.onLine !== false && !!pickProvider(use) && !(area && readState(areaOf(area)) === 'off');
 
 export class AIError extends Error { constructor(m, code, extra) { super(m); this.code = code; Object.assign(this, extra); } }
-async function fail(r, p) {
+async function fail(r, p, meter) {
   let j = null; const t = await r.text().catch(() => ''); try { j = JSON.parse(t); } catch { /* 不是 JSON */ }
   const msg = j?.error?.message || j?.message || (typeof j?.error === 'string' ? j.error : '') || t.slice(0, 160), code = j?.error?.code || j?.code || r.status;
+  if(meter && p.type==='warmth'){
+    meter.status=officialError(j,r.status);
+    if(meter.status==='pending'||meter.status==='refunded'||meter.status==='reused'){
+      const note={pending:'費用尚待確認，請先核對餘溫用量與交易明細。',refunded:'官方已退回這次使用的額度或虹幣。',reused:'本次重送沒有新增扣款。'};
+      throw new AIError('官方芝芝 AI 未能完成。'+note[meter.status], 'billing', {billing:meter.status,retry:false});
+    }
+  }
   if (r.status === 401 || r.status === 403) throw new AIError(p.type === 'warmth' ? '登入過期了，重新登入餘溫帳號就好' : `${p.name} 說金鑰不對或沒有權限`, 'auth');
   if (r.status === 402) throw new AIError(msg || '這個月的免費額度用完了', 'quota', { detail: j });
   if (r.status === 404) throw new AIError(`${p.name} 找不到這個模型或網址，請到模型中心檢查`, 'model');
@@ -62,16 +70,25 @@ async function openai(p, o) {
   if (p.type === 'warmth') {
     body.max_tokens = Math.min(o.maxTokens || 2048, 4096); body.warmth = { p: 'task', k: 'chizu', id: o.reqId };
     res = await api('/v1/chat/completions', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (res.headers.get('x-warmth-coins')) coins.value = +res.headers.get('x-warmth-coins'); paid = +res.headers.get('x-warmth-rc') || 0;   // 先是預扣，串流最後會再報實際扣多少
+    const balance=amount(res.headers.get('x-warmth-coins'));
+    if(balance!=null&&o.meter.owner===me.peek().id)coins.value=balance;
+    o.meter.hold=amount(res.headers.get('x-warmth-rc'));
+    if(!/event-stream/.test(res.headers.get('content-type')||''))o.meter.cost=o.meter.hold;
+    paid=o.meter.cost??0;
   } else {
     if (o.maxTokens || p.maxOut) body.max_tokens = o.maxTokens || p.maxOut; body.stream_options = { include_usage: true };
     const url = p.base.replace(/\/+$/, '') + '/chat/completions', key = p.secret ? await secrets.use(p.secret, host(url)) : '';
     res = await fetch(url, { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : null) }, body: JSON.stringify(body) }).catch((e) => netFail(e, p));
   }
-  if (!res.ok) await fail(res, p);
+  if (!res.ok) await fail(res, p, o.meter);
   let text = '', usage = null, stop = ''; const calls = [], extra = {};
   const take = (d) => { if (d.content) { const s = typeof d.content === 'string' ? d.content : d.content.map((x) => x.text || '').join(''); text += s; o.onText?.(s, text); } if (d.reasoning_content && p.type !== 'warmth') extra.reasoning_content = (extra.reasoning_content || '') + d.reasoning_content; for (const c of d.tool_calls || []) { const i = c.index ?? calls.length, x = (calls[i] ||= { id: '', name: '', s: '' }); if (c.id) x.id = c.id; if (c.function?.name) x.name += c.function.name; if (c.function?.arguments) x.s += c.function.arguments; } };
-  if (/event-stream/.test(res.headers.get('content-type') || '')) { for await (const j of sse(res)) { if (j.rc != null) { paid = j.rc; if (j.left != null) coins.value = j.left; continue; } if (j.error) throw new AIError(j.error.message || '回覆中斷了', j.error.code || 'server'); const c = j.choices?.[0]; if (c?.delta) take(c.delta); if (c?.finish_reason) stop = c.finish_reason; if (j.usage) usage = j.usage; } }
+  if (/event-stream/.test(res.headers.get('content-type') || '')) { for await (const j of sse(res)) { if (j.rc != null && p.type==='warmth') {
+      const actual=amount(j.rc),left=amount(j.left);
+      if(actual!=null){paid=actual;o.meter.cost=actual;}
+      if(left!=null&&o.meter.owner===me.peek().id)coins.value=left;
+      continue;
+    } if (j.error) throw new AIError(j.error.message || '回覆中斷了', j.error.code || 'server'); const c = j.choices?.[0]; if (c?.delta) take(c.delta); if (c?.finish_reason) stop = c.finish_reason; if (j.usage) usage = j.usage; } }
   else { const j = await res.json(), c = j.choices?.[0]; if (!c) throw new AIError('收到的回覆是空的，請再試一次', 'empty'); take({ ...c.message, tool_calls: c.message.tool_calls?.map((x, index) => ({ ...x, index })) }); stop = c.finish_reason; usage = j.usage; }
   return { text, stop, calls: calls.filter((c) => c?.name).map((c) => ({ id: c.id || 'call_' + shortId(), name: c.name, args: parseArgs(c.s) })), raw: Object.keys(extra).length ? extra : undefined, usage: usage && { in: usage.prompt_tokens || 0, out: usage.completion_tokens || 0 }, coins: paid };
 }
@@ -104,10 +121,53 @@ async function anthropic(p, o) {
   return { text, calls, stop, raw: blocks.filter(Boolean), usage };
 }
 
+// 真正達到上限時維持硬停止。只在有同類統計、預估本次可能超過剩餘量時請使用者決定。
+async function preflight(p,o,skip,owner){
+  if(isLocal(p))return;
+  const limits=settings.peek('ai.limits',{}), rows=receipts(owner);
+  const guess=estimate(rows,p.id,o.use);
+  const warnings=[];
+  for(const span of ['day','month']){
+    const budget=limits[span];
+    if(!budget)continue;
+    const used=usedIn(span,{skip,get:settings.peek});
+    for(const [k,unit,n] of [['tokens','Token',guess.tokens],['coins','虹幣',guess.max]]){
+      if(n&&+budget[k]>0&&used[k]+n>+budget[k])warnings.push((span==='day'?'今天':'本月')+'剩 '+Math.max(0,+budget[k]-used[k])+' '+unit+'，依近期紀錄，本次可能使用 '+n+' '+unit+'。');
+    }
+    if(p.type==='warmth'&&+budget.coins>0&&rows.some(r=>r.status==='pending'&&r.hold>0))
+      warnings.push('還有未結算的虹幣，請先核對交易。');
+  }
+  if(!warnings.length)return;
+  const ask=o.confirmBudget;
+  if(!ask||!await ask([...new Set(warnings)].join('\n')))throw new AIError('這次可能超過設定的用量，已暫停。','limit');
+  const over=overLimit(skip);
+  if(over)throw new AIError(over.text,'limit');
+}
 export async function chat(o) {
   const p = o.provider || pickProvider(o.use); if (!p) throw new AIError('還沒有可以用的模型', 'none');
   const local = (id) => isLocal(providers().find((x) => x.id === id) || {}), over = !isLocal(p) && overLimit(local); if (over) throw new AIError(over.text, 'limit');
-  const t0 = performance.now(), r = await (p.type === 'anthropic' ? anthropic : openai)(p, { reqId: shortId(12), ...o }); note(p, r, performance.now() - t0); return { ...r, provider: p.id };
+  const owner=me.peek().id,meter={owner};
+  await preflight(p,o,local,owner);
+  if(o.signal?.aborted)throw new DOMException('已取消','AbortError');
+  if(owner!==me.peek().id)throw new AIError('帳號已切換，請重新確認。','auth');
+  if(o.canSend&&!o.canSend())throw new AIError('權限或來源資料已變更，請重新確認。','none');
+  const t0=performance.now(),entry={provider:p,purpose:o.use,owner,local:isLocal(p),walletTask:o.walletTask};
+  try {
+    const r = await (p.type === 'anthropic' ? anthropic : openai)(p, { reqId: shortId(12), ...o, meter });
+    if (p.type==='warmth'&&!r.text?.trim()&&!r.calls?.length)throw new AIError('未收到完整的回覆，請核對用量。','empty');
+    const ms=performance.now()-t0,unsettled=meter.hold!=null&&meter.cost==null;
+    if(owner===me.peek().id){
+      note(p,r,ms);
+      record({...entry,...meter,usage:r.usage,status:unsettled?'pending':'complete',ms});
+    }
+    return { ...r, provider: p.id, ...(unsettled&&{billing:'pending'}) };
+  } catch(e) {
+    if(owner===me.peek().id){
+      const status=meter.status||(p.type==='warmth'?'pending':e.name==='AbortError'?'cancelled':'failed');
+      record({...entry,...meter,status,ms:performance.now()-t0});
+    }
+    throw e;
+  }
 }
 // 有些服務會在清單裡附上規格（上下文長度、看不看得懂圖、會不會用工具）；沒附的就不寫，不用猜的
 function specOf(m) {
@@ -123,9 +183,10 @@ export async function listModels(p) {
 }
 export async function testProvider(p) { const t = performance.now(), r = await chat({ provider: p, messages: [{ role: 'user', content: '只回一個字：好' }], maxTokens: 1024 }); return { ms: Math.round(performance.now() - t), text: r.text.trim(), usage: r.usage }; }
 // 嵌入向量（語意搜尋用）；連線沒有這個功能就丟錯，搜尋會退回離線索引
-export async function embed(p, texts) {
+export async function embed(p, texts, beforeSend) {
   const url = p.base.replace(/\/+$/, '') + '/embeddings', key = p.secret ? await secrets.use(p.secret, host(url)) : '', t0 = performance.now();
   const over = !isLocal(p) && overLimit((id) => isLocal(providers().find((x) => x.id === id) || {})); if (over) throw new AIError(over.text, 'limit');
+  if(typeof beforeSend==='function')beforeSend();
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : null) }, body: JSON.stringify({ model: p.embedModel, input: texts }) }).catch((e) => netFail(e, p));
   if (!r.ok) await fail(r, p);
   const j = await r.json(); note(p, { usage: { in: j.usage?.prompt_tokens || j.usage?.total_tokens || 0, out: 0 } }, performance.now() - t0);

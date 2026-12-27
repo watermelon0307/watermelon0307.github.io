@@ -471,4 +471,17 @@ AI 自習室|AI study room|AI自習室|AI 자습실
 {n} 小時–{o} 小時|{n}–{o} h|{n}〜{o}時間|{n}~{o}시간
 沒有這一頁|Page not found|ページがありません|페이지가 없어요
 回專注首頁|Back to Focus|集中のホームへ|집중 홈으로
+芝芝的書房|Chizu's study|チーズの書斎|치즈의 서재
+3D 起司貓|3D cat|3D ネコ|3D 고양이
+翻書聲、鳥鳴|Page turns and birds|ページをめくる音と鳥の声|책장 넘기는 소리와 새소리
+芝芝在休息|Chizu is resting|チーズは休憩中|치즈가 쉬고 있어요
+芝芝收好東西了|Chizu has tidied up|チーズは片づけを終えました|치즈가 정리를 마쳤어요
+芝芝在書桌前等你|Chizu is at the desk|チーズは机の前にいます|치즈가 책상 앞에 있어요
+芝芝在翻書|Chizu is reading|チーズは読書中|치즈가 책을 읽어요
+芝芝在打字|Chizu is typing|チーズは入力中|치즈가 타자를 쳐요
+芝芝在聽音樂|Chizu is listening to music|チーズは音楽を聴いています|치즈가 음악을 들어요
+芝芝在畫畫|Chizu is drawing|チーズはお絵かき中|치즈가 그림을 그려요
+芝芝在寫筆記|Chizu is taking notes|チーズはノートを取っています|치즈가 필기하고 있어요
+芝芝也跟著暫停了|Chizu paused too|チーズも一時停止中|치즈도 잠시 멈췄어요
+靜態畫面|Still view|静止画|정지 화면
 `;

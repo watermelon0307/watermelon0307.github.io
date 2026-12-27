@@ -4,6 +4,8 @@
 //   petplan   { petId, type, title, times:['08:00'] 每天 ｜ every:{ n, unit } + next 週期, days, start, end, dose, clinic, who, note, paused }
 //   petfood petreport petmoment petdevice 見各自的檔案。花費記在收支（expense.petId），不另存一份。
 // 沒有紀錄就是「未記錄」：這裡只整理事實，不推測健康狀態，也沒有任何因為沒登入、沒記而扣分的東西。
+import * as ledger from '../ledger/data.mjs';
+import { isOn } from '../../core/registry.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, addDays, addMonths, diffDays, hm, mins, weekday, daysOf } from '../../core/time.mjs';
@@ -114,7 +116,30 @@ export const lowFood = (f) => f.left != null && ((f.low && f.left <= f.low) || (
 
 // ── 花費：在收支裡，這裡只是看其中寵物的部分 ──
 export const COSTS = [['food', '食品零食', 'bone', 'caramel'], ['medical', '醫療保健', 'stethoscope', 'strawberry'], ['daily', '生活用品', 'package-open', 'sea'], ['groom', '美容清潔', 'bath', 'taro'], ['toy', '玩具娛樂', 'toy-brick', 'matcha'], ['other', '其他', 'shapes', 'gray']];
-export const costs = (petId, from, to) => store.where('expense', (e) => (e.petCat || e.petId || e.category === 'pet') && (!petId || !e.petId || e.petId === petId) && (!from || e.date >= from) && (!to || e.date <= to));
+// 寵物帳本只使用未分冊的個人收支，不跨入獨立、共享、上鎖或專案帳本。
+export const walletReady=()=>isOn('ledger')&&!ledger.veiled();
+const visible=e=>e?.kind==='expense'&&ledger.readable(e)&&!e.archived&&!e.bookId&&!e.split&&!e.locked&&!e.secret&&!e.private&&
+  !ledger.isPoint(e.currency)&&e.type!=='move'&&(!e.account||!ledger.accOf(e.account)?.hide);
+export const petExpense=e=>walletReady()&&visible(e)&&!!(e.petId||e.petCat||e.category==='pet');
+export function costs(petId,from,to){
+  if(!walletReady())return [];
+  const list=[];
+  for(const e of store.all('expense',{archived:false})){
+    if(from&&e.date<from||to&&e.date>to||!visible(e))continue;
+    // 退款沿用原支出的寵物與用途，不當成保險理賠。
+    const original=e.refundOf&&e.refundOf!=='external'?store.get(e.refundOf):null;
+    const base=original||e;
+    if(!petExpense(base)||petId&&base.petId&&base.petId!==petId)continue;
+    list.push(original?{...e,petId:base.petId,petCat:base.petCat,payer:base.payer}:e);
+  }
+  return list;
+}
+export function saveCost(input){
+  const old=input.id&&store.peek(input.id);
+  if(!walletReady()||input.id&&(!petExpense(old)||!ledger.editable(old)))throw Error('請先在起司錢包核對這筆交易。');
+  if(!input.amount||input.amount!==ledger.round(input.amount,input.currency))throw Error('請核對金額和幣別的小數位數');
+  return ledger.save(input);
+}
 
 // ── 手帳 ──
 export const FIRSTS = ['第一次回家', '第一次洗澡', '第一次散步', '第一次學會指令', '第一次見到雪', '第一次過生日', '第一次看醫生', '第一次交朋友'];
@@ -126,6 +151,6 @@ export function photoOfDay(petId) { const l = photosOf(petId); if (!l.length) re
 // ── 這一週：有幾筆就說幾筆，沒有就是「未記錄」 ──
 export function week(petId, from, to = addDays(from, 6)) {
   const L = logs(petId, { from, to }), of = (t) => L.filter((o) => (Array.isArray(t) ? t.includes(o.type) : o.type === t) && !o.skip), days = daysOf(from, to), W = of('weight'), ph = photosOf(petId, from, to), was = weights(petId).filter((x) => x.date < from).at(-1), F = of('feed'), end = to < today() ? to : today();
-  return { from, to, feed: F.length, feedG: sumOf(F), kinds: [...new Set(F.map((o) => o.what || o.food).filter(Boolean))], water: of('water').length, waterMl: sumOf(of('water')), care: of(CARE).length, act: sumOf(of(['play', 'walk'])), actN: of(['play', 'walk']).length, weight: W.at(-1)?.value ?? null, weightWas: W.length > 1 ? W[0].value : was?.value ?? null, med: of(MEDICAL), sym: of('symptom'), photos: ph, moments: moments(petId).filter((m) => m.date >= from && m.date <= to), cost: costs(petId, from, to).filter((e) => e.type !== 'in' && e.petId === petId), feedDays: days.filter((d) => d <= end).map((d) => ({ d, n: F.filter((o) => o.date === d).length })), next: upcoming(petId).filter((x) => x.date > to).slice(0, 3), total: L.length };
+  return { from, to, feed: F.length, feedG: sumOf(F), kinds: [...new Set(F.map((o) => o.what || o.food).filter(Boolean))], water: of('water').length, waterMl: sumOf(of('water')), care: of(CARE).length, act: sumOf(of(['play', 'walk'])), actN: of(['play', 'walk']).length, weight: W.at(-1)?.value ?? null, weightWas: W.length > 1 ? W[0].value : was?.value ?? null, med: of(MEDICAL), sym: of('symptom'), photos: ph, moments: moments(petId).filter((m) => m.date >= from && m.date <= to), cost: costs(petId, from, to).filter((e) => (e.type !== 'in' || e.refundOf) && e.petId === petId), feedDays: days.filter((d) => d <= end).map((d) => ({ d, n: F.filter((o) => o.date === d).length })), next: upcoming(petId).filter((x) => x.date > to).slice(0, 3), total: L.length };
 }
 export { hm, mins };

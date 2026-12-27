@@ -5,11 +5,10 @@ import { Btn, Input, Field, Chip, sheet, toast, cx } from '../../core/ui.mjs';
 import { Sparkline } from '../../charts/index.mjs';
 import * as L from './data.mjs';
 import * as I from './insight.mjs';
-import { CatIcon } from './parts.mjs';
+export { CatLine } from './parts.mjs';
 
 export const tone = (t) => `color-mix(in oklab, var(--${t}) 62%, var(--${t}-ink))`;
 export const Card = ({ title, say, action, children, class: c }) => html`<section class=${cx('le-card', c)}><header><h2>${title}</h2>${action}</header>${say && html`<p class="le-say">${say}</p>`}${children}</section>`;
-export const CatLine = ({ g, top, onClick, more }) => html`<button type="button" class=${cx('le-cl', 't-' + g.cat.tint)} disabled=${!onClick} onClick=${onClick}><${CatIcon} c=${g.cat} size="s" /><span><b>${g.cat.name}</b><small>${Math.round(g.part * 100)}%${more ? '・' + more : ''}</small></span><em>${L.fmt(g.amount)}</em><i><u style=${{ width: (g.amount / top) * 100 + '%' }} /></i></button>`;
 /** 排行：商家、標籤。onPick 給了就能點 */
 export function Rank({ title, list, onPick, n = 5 }) { const [open, set] = useState(false), l = open ? list : list.slice(0, n), top = list[0]?.amount || 1; return html`<${Card} title=${title} class="is-rank"><ol>${l.map((g, i) => html`<li key=${g.name}><button type="button" disabled=${!onPick} onClick=${() => onPick?.(g.name)}><i>${i + 1}</i><span><b>${g.name}</b><u style=${{ width: (g.amount / top) * 100 + '%' }} /></span><small>${g.n} 筆</small><em>${L.fmt(g.amount)}</em></button></li>`)}</ol>${list.length > n && html`<${Btn} size="s" kind="plain" onClick=${() => set(!open)}>${open ? '只看前幾名' : `還有 ${list.length - n} 個`}</${Btn}>`}</${Card}>`; }
 const Split = ({ a, b, onPick }) => { const all = a.v + b.v || 1; return html`<div class="le-sp"><div role="img" aria-label=${`${a.name} ${Math.round((a.v / all) * 100)}%，${b.name} ${Math.round((b.v / all) * 100)}%`}><i class=${'t-' + a.tint} style=${{ flexGrow: Math.max(0, a.v) }} /><i class=${'t-' + b.tint} style=${{ flexGrow: Math.max(0, b.v) }} /></div>${[a, b].map((x) => html`<button type="button" key=${x.name} class=${'t-' + x.tint} disabled=${!onPick || !x.n} onClick=${() => onPick(x.q)}><u /><span>${x.name}</span><small>${Math.round((x.v / all) * 100)}%</small><b>${L.fmt(x.v)}</b></button>`)}</div>`; };

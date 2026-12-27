@@ -29,6 +29,7 @@ function fakePlugin(over = {}) {
     overlayStatus: rec('overlayStatus', { showing: false, permission: 'denied' }),
     usageToday: rec('usageToday', { items: [{ pkg: 'com.ss.android.ugc.aweme', name: '抖音', minutes: 40 }, { pkg: 'com.xingin.xhs', name: '小紅書', minutes: 25 }, { pkg: 'com.ss.android.ugc.aweme.lite', name: '抖音極速版', minutes: 10 }, { pkg: 'com.android.chrome', name: 'Chrome', minutes: 5 }] }),
     usageRange: rec('usageRange', { items: [] }),
+    walletCard: rec('walletCard', { active:true }),
     nudgeSet: rec('nudgeSet', (a) => ({ rules: a.rules.length })),
     nudgeClear: rec('nudgeClear', {}),
     nudgeStatus: rec('nudgeStatus', { rules: [], scheduled: false }),
@@ -86,6 +87,30 @@ function fakeScreen(env, opt = {}) {
 }
 
 module.exports = async function (t) {
+  t.section('起司錢包只收確認過的數字，點捷徑不會直接記帳');
+  {
+    const {D,env,fp}=boot(t);
+    const card={action:'save',approved:true,currency:'TWD',spending:820,available:-300,progress:.425,renewal:120};
+    const picked=await D.call('widget.wallet',{...card,account:'私人帳戶',merchant:'店家',picture:'不送出'});
+    t.ok(picked.ok,'可以手動分享摘要');
+    t.eq(fp.last('walletCard'),card,'不傳送欄位以外的資料');
+    for(const bad of [{approved:false},{spending:Infinity},{spending:'3'},{currency:'USD-123'},{progress:2},{renewal:-10}]){
+      t.ok(!(await D.call('widget.wallet',{...card,...bad})).ok,'拒絕未授權或錯誤欄位');
+    }
+    t.eq(fp.count('walletCard'),1,'不送出無效的內容');
+    await D.call('widget.wallet',{action:'pin',approved:true,account:'忽略'});
+    t.eq(fp.last('walletCard'),{action:'pin',approved:true},'單獨要求系統釘選');
+    await D.call('widget.wallet',{action:'clear',spending:37});
+    t.eq(fp.last('walletCard'),{action:'clear'},'撤回不夾帶數字');
+    const routes=[];
+    env.document={baseURI:'https://watermelon0307.github.io/',querySelector:()=>({})};
+    env.URL=URL;env.setTimeout=fn=>fn();
+    env.WarmthOS={nav:x=>routes.push(x)};
+    env.__native.fire('deeplink',{url:'io.github.watermelon0307.warmth://wallet?view=add&amount=499'});
+    env.__native.fire('deeplink',{url:'io.github.watermelon0307.warmth://wallet?view=__proto__'});
+    t.eq(routes,['https://watermelon0307.github.io/os/Chizu.html#/ledger?new=out',
+      'https://watermelon0307.github.io/os/Chizu.html#/ledger'],'捷徑只能切到允許的畫面');
+  }
   t.section('只在 Android App 版啟用');
   {
     let { D } = boot(t);
@@ -186,6 +211,9 @@ module.exports = async function (t) {
     const log = D.privacy.entries()[0];
     t.eq([log.feature, log.byName], ['notifications.read', '沈硯'], '記進「TA 讀過什麼」');
     t.ok(/LINE｜小安：晚上要不要一起吃飯/.test(log.preview), '紀錄有摘要');
+    await D.notifications.recent({app:'line',by:'chizu.ledger',byName:'起司錢包'});
+    const entry=D.privacy.entries()[0];
+    t.ok(entry.byName==='起司錢包'&&!entry.preview&&!/小安|吃飯/.test(JSON.stringify(entry)),'錢包查詢保留操作紀錄，不保存通知內容');
     D.privacy.set('notifications.reply', true);
     r = await D.notifications.reply({ key: 'k1', text: '好啊' });
     t.eq([r.ok, r.code, fp.count('notificationsReply')], [false, 'need-confirm', 0], '沒有她確認：不送、也不叫原生');

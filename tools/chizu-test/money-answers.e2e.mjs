@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict';
+import {withBrowser,overflow} from './browser.mjs';
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/ledger/desk',size:'small'});
+  await p.waitForSelector('.le-desk');
+  const result=await p.evaluate(async()=>{
+    const [L,O,A,S,R,V,D,B,T,H]=await Promise.all(['modules/ledger/data','modules/ledger/order-data','modules/ledger/ai-access',
+      'core/store','core/registry','core/privacy','modules/ledger/reports','modules/ledger/review-data','core/time','core/settings'].map(n=>import('/chizu/'+n+'.mjs')));
+    const {store}=S,user={source:'ai',consent:async()=>true,confirm:async()=>true};
+    const area=V.areaOf('money');V.setRead(area,'ask');V.setWrite(area,'ask');
+    const run=(n,a={})=>R.runTool(n,a,user),deny=async f=>{try{return !!(await f())?.error;}catch{return true;}};
+    const out={},now=T.today(),day=T.addDays(now,1);
+    const a=L.saveAcc(null,{type:'bank',title:'銀行',now:1000,bank:{issuer:'測試銀行',last4:'0813'}});
+    L.saveAcc(null,{type:'card',close:18,due:6,title:'個人信用帳戶',now:-30,bank:{issuer:'測試銀行',last4:'9026'}});
+    L.saveAcc(null,{type:'point',currency:'pt:點數',title:'獎勵點數',now:88888});
+    const hidden=L.saveAcc(null,{type:'bank',hide:true,title:'不開放的卡片',now:43000});
+    const shot=rows=>A.toolAllows({kind:'assetshot',rows});
+    out.snapshot=[shot([{id:a.id}]),shot([{id:hidden.id}]),shot([{id:a.id,hidden:true}]),shot([{id:'shared_0'}]),shot([])];
+    const b=L.saveAcc(null,{title:'另存',type:'epay',now:23000});
+    const priv=store.create('lbook',{title:'私人帳本',solo:true,me:'a',members:[{id:'a',name:'我'}]});
+    L.save({type:'out',category:'food',title:'不開放的資料',amount:8,bookId:priv.id,account:b.id});
+    const recurring=(title,amount,account)=>L.saveSub(null,{as:'fixed',type:'out',amount,currency:'TWD',start:day,end:day,
+      title,account,next:day,every:{unit:'month',n:1},auto:false});
+    recurring('水費',99,a.id);recurring('不開放的扣款',777,hidden.id);
+    const order=O.saveOrder({title:'帆布包',number:'order-no-example',gross:80,payable:true,due:day,note:'商品私密備註'});
+    O.saveCoupon({title:'週末折價券',discount:5,expires:day});
+    B.enqueue([{type:'out',amount:77,title:'未確認訂單',account:a.id}],'shot');
+    const full=[];
+    for(const op of ['net_position','cash_projection','payments_due','card_bills','order_status'])full.push(await run('finance_'+op));
+    out.all=full.map(x=>x.message);
+    out.safe=!/不開放|獎勵點數|9026|0813|43000|43,000|22,992|22,?992|order-no|私密備註|個人信用帳戶|未確認訂單|777/.test(JSON.stringify(full));
+    const reserved=O.saveCoupon({title:'已保留的券',discount:5,expires:day});
+    const invisible=O.saveOrder({title:'不開放的訂單',gross:80,due:day,couponId:reserved.id});
+    store.update(invisible.id,{private:true});
+    out.coupon=D.report('哪些優惠券快到期？',{ai:true}).links.length;
+    store.update(invisible.id,{private:false});
+    O.cancel(store.get(invisible.id));
+    out.pending=[D.report('有幾筆待確認帳單？').heading,D.report('有幾筆待確認帳單？',{ai:true}).heading];
+    out.blocked=[await deny(()=>run('create_expense',{type:'out',amount:1,account:hidden.title})),
+      await deny(()=>run('finance_cash_projection',{days:1000}))];
+    const tr=await run('create_expense',{type:'move',amount:40,account:a.id,to:b.id,fee:2});
+    out.move=[L.balance(a),L.total(L.pick({account:a.id})).out];
+    out.blocked.push(await deny(()=>run('delete_expenses',{ids:tr.ids})));
+    A.shareWithTools(null,false);
+    out.denied=JSON.stringify(await run('finance_order_status',{status:'unpaid'}));
+    A.shareWithTools(null,true);H.settings.set('ledger.veil',true);
+    out.blocked.push(await deny(()=>run('finance_order_status')));
+    H.settings.set('ledger.veil',false);
+    return out;
+  });
+  assert.match(result.all[0],/淨資產.*890/);
+  assert.match(result.all[1],/目前餘額.*1,000/);
+  assert.match(result.all[2],/水費/);
+  assert.match(result.all[3],/待還.*30/);
+  assert.match(result.all[4],/帆布包/);
+  assert.deepEqual(result.snapshot,[true,false,false,false,false]);
+  assert.equal(result.safe,true);assert.equal(result.coupon,1);
+  assert.deepEqual(result.move,[958,2]);
+  assert.deepEqual(result.blocked,[true,true,true,true]);
+  assert.doesNotMatch(result.denied,/帆布包/);
+  assert.match(result.pending[0],/1 筆/);assert.doesNotMatch(result.pending[1],/1 筆/);
+  await p.getByRole('button',{name:'哪些訂單還沒付款？'}).click();
+  await p.getByText('1 筆購物訂單').first().waitFor();
+  await p.locator('.le-pairline').filter({hasText:'帆布包'}).first().click();
+  await p.waitForURL(/ledger\/orders\?id=/);
+  assert.deepEqual(await overflow(p),[]);
+  assert.deepEqual(p.errors,[]);
+});

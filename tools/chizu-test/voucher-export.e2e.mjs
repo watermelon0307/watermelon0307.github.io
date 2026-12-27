@@ -1,0 +1,61 @@
+// 品項清單來自當前搜尋，不能順便帶出發票、照片、私人帳戶和其他帳本。
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {withBrowser,overflow} from './browser.mjs';
+
+await withBrowser(async({open})=>{
+  const p=await open({size:'small',path:'/chizu/money.html#/ledger/invoices',fixedTime:'2026-12-27T12:00:00+08:00'});
+  p.setDefaultTimeout(30000);
+  const b=(name,root=p)=>root.getByRole('button',{name,exact:true}).first();
+  const panel=p.locator('.le-slip-export');
+  await p.locator('.le-invoices').waitFor();
+  const id=await p.evaluate(async()=>{
+    const [{newId},L]=await Promise.all(['core/id','modules/ledger/data'].map(n=>import('/chizu/'+n+'.mjs')));
+    const a=L.saveAcc(null,{type:'bank',title:'個人銀行',now:10000});
+    const base={type:'out',date:'2026-12-26',shop:'星河文具店',currency:'TWD',account:a.id,note:'不得流出'};
+    const group={...base,paperKey:newId('paper'),paperCount:2,invoice:'ZS84521094'};
+    const x=L.save({...group,title:'素描本',amount:82,items:[{name:'素描本',amount:82,n:2}]});
+    L.save({...group,title:'橡皮擦',amount:13,items:[{name:'=橡皮擦',amount:13,n:1}]});
+    L.save({...base,title:'其他購買',amount:150,invoice:'ZB74217590',items:[{name:'文具袋',amount:150,n:1}]});
+    return x.id;
+  });
+  await p.getByPlaceholder('發票號碼、品項、商家或日期').fill('ZS-8452');
+  await b('匯出品項 CSV').click();
+  await panel.waitFor();
+  const ck=panel.getByRole('checkbox',{name:'包含發票號碼'});
+  assert.equal(await ck.isChecked(),false);
+  assert.match(await panel.innerText(),/1 張收據 · 2 列/);
+  assert.doesNotMatch(await panel.innerText(),/ZS8452/);
+  await ck.click();
+  assert.match(await panel.innerText(),/ZS8452/);
+  assert.deepEqual(await overflow(p),[]);
+  await ck.click();
+  const [file]=await Promise.all([p.waitForEvent('download'),b('下載 CSV',panel).click()]);
+  const text=await readFile(await file.path(),'utf8');
+  assert.equal(text.trim().split('\n').length,3);
+  assert.doesNotMatch(text,/發票號碼|ZS84521094|個人銀行|不得流出|文具袋/);
+  assert.match(text,/,95,素描本,2,82,41,/);
+  assert.match(text,/,,'=橡皮擦,1,13,13,/);
+  await panel.waitFor({state:'detached'});
+  await p.evaluate(()=>location.hash='#/ledger/desk');
+  const ask=async q=>{
+    await p.getByRole('searchbox',{name:'查帳問題'}).fill(q);
+    await b('查帳').click();
+    return p.locator('.le-desk [role=status]').innerText();
+  };
+  assert.match(await ask('幫我整理這個月「素描本」的收據'),/2 筆/);
+  await b('匯出品項 CSV').click();
+  await panel.waitFor();
+  assert.match(await panel.innerText(),/1 張收據 · 2 列/);
+  await p.evaluate(async id=>(await import('/chizu/core/store.mjs')).store.update(id,{time:'17:20'}),id);
+  await p.getByText('資料已變更或無匯出權限，請重新選擇。',{exact:true}).waitFor();
+  assert.equal(await b('下載 CSV',panel).count(),0);
+  await p.keyboard.press('Escape');
+  assert.match(await ask('「素描本」上次買多少？'),/82/);
+  const first=p.locator('.le-query-hit').first();
+  assert.match(await first.innerText(),/每件均價.*41/);
+  await first.click();
+  await p.locator('.le-slip').waitFor();
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 收據搜尋、品項及隱私預覽、過期匯出、計算單價與查帳回到收據卡');
+});

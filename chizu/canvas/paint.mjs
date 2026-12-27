@@ -43,7 +43,8 @@ function trimmed(route, cutA, cutB) {
 }
 
 export function traceLine(to, route, cutA = 0, cutB = 0) {
-  const pts = trimmed(route, cutA, cutB);
+  // 遠看或沒有端點時路徑只讀，直接沿用快取的座標。
+  const pts = cutA || cutB ? trimmed(route, cutA, cutB) : route.pts;
   to.moveTo(pts[0].x, pts[0].y);
   if (route.kind === 'curve') return to.bezierCurveTo(pts[1].x, pts[1].y, pts[2].x, pts[2].y, pts[3].x, pts[3].y);
   // 轉折磨圓：半徑不超過相鄰線段的一半
@@ -104,7 +105,7 @@ export function tracePoly(to, pts, close) { pts.forEach((p, i) => (i ? to.lineTo
 export function paintEdges(ctx, items, { zoom, paperAt, heads = zoom > 0.22 }) {
   const batches = new Map(), thin = 0.9 / zoom;
   for (const it of items) {
-    const width = Math.max(it.width, thin), key = `${it.color}|${width}|${it.dash.join()}|${it.dim ? 1 : 0}`;
+    const width = Math.max(it.width, thin), key = `${it.color}|${width}|${it.dash.length?it.dash.join():''}|${it.dim ? 1 : 0}`;
     let b = batches.get(key);
     if (!b) batches.set(key, (b = { ...it, width, list: [] }));
     b.list.push(it);

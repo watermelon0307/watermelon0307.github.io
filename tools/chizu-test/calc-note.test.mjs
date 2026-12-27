@@ -22,6 +22,9 @@ test('變數：中文、含空白的運算、改名、用到後面的變數、�
   lines([['單價 = 120\n數量 = 3\n單價*數量+50', '410'], ['單價 = 120\n數量 = 3\n單價乘以數量', '360'], ['A = 5\na * 2', '10'], ['稅率 = 5%\n1200 + 稅率', '1,260'], ['稅率 = 5%\n1200 * (1 + 稅率)', '1,260'], ['x = 1\nx = x + 1\nx', '2'], ['總計 = 100 * 3\n總計', '300']]);
   assert.deepEqual(shown('單價 * 3'), ['錯誤：還沒有「單價」。先在上面寫一行「單價 = 數字」。']);
   assert.match(shown('後面 = 後來 * 2\n後來 = 3')[0], /「後來」在第 2 行才出現/);
+  assert.equal(shown('單價 = 1\n單價表 = 3\n單價表 * 2 + 單價').at(-1), '7');
+  assert.equal(shown('A = 2\na1 = 5\na11 = 7\nA11+a1+A').at(-1), '14');
+  assert.match(shown('A = 2\nA_other+1').at(-1), /還沒有/);
   assert.deepEqual(shown('單價 * 2', { vars: { 單價: 99 } }), ['198']);
   assert.match(shown('constructor + 1')[0], /還沒有「constructor」/);
 });

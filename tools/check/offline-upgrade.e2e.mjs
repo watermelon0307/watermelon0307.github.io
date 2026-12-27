@@ -327,7 +327,6 @@ const developer=process.env.OFFLINE_SDK==='1'?await import('./offline-developer.
 const groups=process.env.OFFLINE_GROUP==='1'?await import('./offline-group.mjs'):null;
 const fm=process.env.OFFLINE_FM==='1'?await import('./offline-fm.mjs'):null;
 const air=process.env.OFFLINE_AIR==='1'?await import('./offline-air.mjs'):null;
-const festival=process.env.OFFLINE_FESTIVAL==='1'?await import('./offline-festival.mjs'):null;
 const trips=process.env.OFFLINE_TRIPS==='1'?await import('./offline-travel.mjs'):null;
 const table=process.env.OFFLINE_TABLE==='1'?await import('./offline-table.mjs'):null;
 const calendarImport=process.env.OFFLINE_ICS==='1'?await import('./calendar-import-browser.mjs'):null;
@@ -598,10 +597,6 @@ async function checkChat(expected) {
     if(air&&expected===build){
       report.air=await air.verify(page,build,()=>boot(build));
       pass('群組電台更新後離線重開，未登入不能播出，快取不含節目資料');
-    }
-    if(festival&&expected===build){
-      report.festival=await festival.verify(page,build,()=>boot(build));
-      pass('展演離線重開劇本送審預覽，不含私人設定，不會投稿或保留觀眾資料');
     }
     if(trips&&expected===build){
       report.trips=await trips.verify(page,()=>boot(build));
@@ -1087,7 +1082,6 @@ try {
   if (table) report.originalModule=await table.prepare(page,old);
   if (academy) await academy.prepare(page,old);
   if (developer) await developer.prepare(page,old);
-  if (festival) await festival.prepare(page,old);
   if (groups) await groups.prepare(page,old);
   if (fm) await fm.prepare(page,old);
   if (air) await air.prepare(page,old);
@@ -1269,18 +1263,6 @@ try {
     finally {offline=false;await context.setOffline(false);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，離線啟動舊版不會送出請求');
-  }
-  if(festival)for(drop of ['os/stage/cues.css','os/festival/rill-control.mjs','os/festival/shoal.mjs','os/festival/rill-score.mjs']){
-    const state=await update();
-    assert.equal(state,'redundant','展演缺少場景要保留上一版');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
-    offline=true;
-    await context.setOffline(true);
-    try {await boot(old);await festival.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
-    await page.goto(base+'/check.html');
-    pass(drop+' 更新中斷時，仍可離線核對上一版劇本');
   }
   if(trips)for(const path of trips.files){
     drop=path;

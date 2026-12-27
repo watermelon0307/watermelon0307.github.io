@@ -132,7 +132,13 @@ test('畫到一半按 Esc 取消，不留下任何東西', async () => {
   assert.equal(await inkHeight(page, 300, 200, 300), 0, '畫面上也沒有殘影');
 });
 
-const pencil = async (page) => { await tool(page, 'pen', { size: 6 }); await stroke(page, wobble(line(200, 300, 600, 300, 40), 1)); await stroke(page, wobble(line(200, 400, 600, 400, 40), 1)); };
+// 橡皮擦和套索要操作兩條手寫筆畫。在慢速環境中，滑鼠事件間距可能超過 420 毫秒，
+// 所以這裡明確關閉停筆修形。上面另有預設開啟時，停住與不停住的測試。
+const pencil = async (page) => {
+  await tool(page, 'pen', { size: 6, fix: false });
+  for (const y of [300,400]) await stroke(page, wobble(line(200, y, 600, y, 40), 1));
+  assert.equal((await nodes(page)).filter(n => n.type === 'ink').length, 2);
+};
 test('橡皮擦（整筆）：碰到就整筆不見，一次拖過去算一次操作', async () => {
   const page = await board(open, { doc: doc([box('a', 350, 330, { h: 30 })]) });
   await pencil(page); await forget(page);

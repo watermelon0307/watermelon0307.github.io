@@ -22,7 +22,7 @@
   var S = { st: 'pending', list: null, c: null, sure: {}, full: {} };
   var TABS = [['pending', '審核中'], ['reported', '被檢舉'], ['approved', '已上架'], ['rejected', '被退回'], ['hidden', '已下架'], ['', '最近全部']];
   var ST = { pending: ['審核中', 'pending'], approved: ['已上架', 'approved'], rejected: ['被退回', 'rejected'], hidden: ['已下架', 'hidden'] };
-  var KIND = { sdk: 'SDK 應用', stage: '展演劇本', table: '跑團模組', app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
+  var KIND = { sdk: 'SDK 應用', stage: '封存劇本', table: '跑團模組', app: 'App', theme: '主題', statusbar: '狀態欄', wallpaper: '桌布', icons: '圖示包', bubble: '聊天氣泡' };
   var BY = { reports: '玩家檢舉（3 人）', ops: '營運', review: '自動審核' };
   var REP = { malware: '偷資料、惡意程式', sexual: '色情或露骨', minor: '涉及未成年', hate: '仇恨或歧視', harass: '騷擾、霸凌', spam: '廣告、洗版', privacy: '洩露個人資料', copyright: '抄襲、侵權', other: '其他' };   // 跟 os/market.js 的 REPORTS 一樣
   // App 試跑的沙盒：沒有 allow-same-origin（碰不到後台的登入資料），CSP 不准連網、不准載外部東西
@@ -90,7 +90,7 @@
     h += '<div class="op-body" style="white-space:pre-wrap">' + esc(x.descr || '（作者沒有寫說明）') + (x.tags && x.tags.length ? '\n' + x.tags.map(function (t) { return esc('#' + t); }).join(' ') : '') + '</div>';
     h += '<div id="mkc' + esc(id) + '">' + (S.full[id] ? content(id) : '<button type="button" class="op-btn" data-o="mk-see" data-id="' + esc(id) + '">' + (x.kind === 'app' ? '看原始碼、試跑' : '看完整內容') + '</button>') + '</div>';
     var acts = [];
-    if (x.status !== 'approved' || rp.length) acts.push('<button type="button" class="op-btn ok" data-o="mk-ok" data-id="' + esc(id) + '">' + (rp.length ? '沒問題，駁回檢舉並上架' : '沒問題，上架') + '</button>');
+    if (x.kind !== 'stage' && (x.status !== 'approved' || rp.length)) acts.push('<button type="button" class="op-btn ok" data-o="mk-ok" data-id="' + esc(id) + '">' + (rp.length ? '沒問題，駁回檢舉並上架' : '沒問題，上架') + '</button>');
     if (x.status === 'pending') acts.push('<button type="button" class="op-btn no" data-o="mk-no" data-id="' + esc(id) + '">退回</button>');
     if (x.status !== 'hidden' && x.status !== 'pending') acts.push('<button type="button" class="op-btn no" data-o="mk-hide" data-id="' + esc(id) + '">下架</button>');
     acts.push('<button type="button" class="op-btn no" data-o="mk-del" data-id="' + esc(id) + '">' + (S.sure[id] ? '確定刪除（找不回來）' : '刪除') + '</button>');
@@ -117,10 +117,7 @@
       if (!c.script || !c.manifest || c.manifest.format!=='warmth.stage.edition/1' || !Array.isArray(c.script.scenes)) {
         return h+'<p class="ol-reports">缺少完整劇本，請重新載入。</p>';
       }
-      h += '<p class="op-fine">公開展演。請核對所有分支、舞台名、簡介與公開演出授權。不得含有聯絡方式、私人對話或引導離站的內容。</p>' +
-        '<pre>'+esc(JSON.stringify(c.script,null,2))+'</pre><p class="op-fine">SHA-256 · '+esc(c.manifest.sha)+'</p>';
-      if (c.withdrawn) return h+'<p class="ol-reports">作者已撤回，不能重新開放演出。</p>';
-      return h+'<label><input type="checkbox" id="mkreview'+esc(id)+'"> 已核對原稿、署名、全年齡規範與公開演出授權</label>';
+      return h+'<p class="op-fine">此服務已停用。原稿僅供查核，不能再上架。</p><pre>'+esc(JSON.stringify(c.script,null,2))+'</pre>';
     }
     if (r.kind === 'table') {
       var doc=c.module, stamp=c.manifest;
@@ -166,7 +163,8 @@
     var id = Number(b.getAttribute('data-id')), k = String(id), ta = document.getElementById('mkwhy' + k), why = ta ? ta.value.trim() : '';
     var target=(S.list||[]).find(function (x){return String(x.id)===k;});
     if (!target || !b.isConnected) return;
-    if (action==='approve' && (target.kind==='table'||target.kind==='stage'||target.kind==='sdk')) {
+    if (action==='approve' && target.kind==='stage') return;
+    if (action==='approve' && (target.kind==='table'||target.kind==='sdk')) {
       var copy=S.full[k], ack=document.getElementById('mkreview'+k);
       if (!copy || copy.kind!==target.kind || copy.content.withdrawn || !ack || !ack.checked) {
         H.toast(target.kind==='sdk'?'請先查看原始碼並核對授權。已撤回的版本無法重新上架。':'請先查看完整劇本，核對授權與分級。已撤回的版本無法重新上架。');

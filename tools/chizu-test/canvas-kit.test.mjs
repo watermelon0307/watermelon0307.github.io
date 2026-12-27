@@ -1,5 +1,14 @@
 // 畫布測試共用的開場（這個檔本身沒有測試項目）：在同源的空白頁裡放一張畫布，記錄所有回呼，並提供滑鼠、觸控、觸控筆的操作。
 // 測試頁只在記憶體裡產生，不會留在 chizu/。
+import {afterEach} from 'node:test';
+
+// 測試共用一個瀏覽器，畫布的分頁只屬於當次測試。釋放前一次的動畫和繪圖記憶體。
+const active=new Set();
+afterEach(async()=>{
+  const contexts=[...active];
+  active.clear();
+  await Promise.all(contexts.map(ctx=>ctx.close()));
+});
 const PAGE = (dark, extra) => `<!doctype html><html lang="zh-Hant" data-mode="${dark ? 'dark' : 'light'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>畫布測試</title>
 <link rel="stylesheet" href="/chizu/css/tokens.css"><link rel="stylesheet" href="/chizu/css/themes.css"><link rel="stylesheet" href="/chizu/css/base.css"><link rel="stylesheet" href="/chizu/canvas/canvas.css">
 <style>html,body{height:100%}#host{position:fixed;inset:0}${extra || ''}</style></head><body><div id="host"></div><button id="after">外面的按鈕</button></body></html>`;
@@ -7,6 +16,9 @@ const PAGE = (dark, extra) => `<!doctype html><html lang="zh-Hant" data-mode="${
 /** 開一頁並建立畫布。options 是可序列化的設定；setup 是字串，在建立前執行，可以改 options（放函式用） */
 export async function board(open, { size = 'desktop', dark = false, reduced = false, dsf = 1, doc = { nodes: [], edges: [], view: { x: 0, y: 0, zoom: 1 } }, options = {}, setup = '', css = '', init, permissions } = {}) {
   const page = await open({ path: '/chizu/canvas/canvas.css', size, dark, reduced, dsf, init, permissions });
+  const ctx=page.context();
+  active.add(ctx);
+  ctx.once('close',()=>active.delete(ctx));
   await page.setContent(PAGE(dark, css), { waitUntil: 'load' });
   await page.evaluate(async ({ doc, options, setup }) => {
     const mod = await import('/chizu/canvas/surface.mjs'), log = (window.log = []);
@@ -57,7 +69,7 @@ export async function dragFrom(page, p, dx, dy, { keys = [], steps = 8 } = {}) {
 export async function touches(page) {
   const cdp = await page.context().newCDPSession(page), on = new Map();
   // 每次只送「有變化的那幾根手指」：放開時送的是離開的那根，不是還留著的
-  const send = (type, ids) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: ids.map((id) => ({ id, ...on.get(id), radiusX: 8, radiusY: 8, force: 0.5 })) });
+  const send = (type, ids, timestamp) => cdp.send('Input.dispatchTouchEvent', { type, timestamp, touchPoints: ids.map((id) => ({ id, ...on.get(id), radiusX: 8, radiusY: 8, force: 0.5 })) });
   const api = {
     down: async (id, x, y) => { on.set(id, { x, y }); await send('touchStart', [id]); },
     move: async (id, x, y) => { on.set(id, { x, y }); await send('touchMove', [id]); },
@@ -65,6 +77,29 @@ export async function touches(page) {
     up: async (id) => { await send('touchEnd', on.size > 1 ? [id] : []); on.delete(id); },
     cancel: async () => { on.clear(); await send('touchCancel', []); },
     tap: async (x, y) => { await api.down(0, x, y); await api.up(0); await frames(page); },
+    // 手勢的時間由觸控事件帶進去，避免把測試機每次等待繪圖或傳輸的時間也算成手指停住。
+    doubleTap: async (x, y) => {
+      const t = Date.now() / 1000;
+      on.set(0, { x, y });
+      await Promise.all([
+        send('touchStart', [0], t - .22), send('touchEnd', [], t - .16),
+        send('touchStart', [0], t - .06), send('touchEnd', [], t)
+      ]);
+      on.delete(0);
+      await frames(page);
+    },
+    flick: async (a, b) => {
+      const t = Date.now() / 1000;
+      on.set(0, a);
+      await send('touchStart', [0], t - .084);
+      for (let i = 1; i <= 6; i++) {
+        on.set(0, { x: a.x + (b.x - a.x) * i / 6, y: a.y + (b.y - a.y) * i / 6 });
+        await send('touchMove', [0], t - (7 - i) * .012);
+      }
+      await send('touchEnd', [], t);
+      on.delete(0);
+      await frames(page);
+    },
     drag: async (a, b, { steps = 8, wait = 0, rest = 0 } = {}) => { await api.down(0, a.x, a.y); if (wait) await page.waitForTimeout(wait); for (let i = 1; i <= steps; i++) { await api.move(0, a.x + ((b.x - a.x) * i) / steps, a.y + ((b.y - a.y) * i) / steps); await page.waitForTimeout(8); } if (rest) await page.waitForTimeout(rest); await api.up(0); await frames(page); }
   };
   return api;

@@ -5,11 +5,11 @@ import { settings } from './settings.mjs';
 
 export const AREAS = [
   { id: 'plan', name: '待辦與日程', icon: 'calendar-check', read: 'ask', write: 'ask', kinds: ['task', 'event', 'calendar', 'project', 'goal', 'habit', 'session', 'space', 'countdown', 'timer'], mods: ['tasks', 'calendar', 'planner', 'projects', 'habits', 'focus', 'today', 'countdown', 'time', 'home'] },
-  { id: 'know', name: '筆記與知識庫', icon: 'library', read: 'ask', write: 'ask', kinds: [], mods: ['notes', 'inbox', 'journal', 'trash', 'spaces', 'database', 'board', 'sticky', 'files', 'media', 'cards', 'bookmarks', 'clipper', 'reader', 'brain', 'research', 'memo', 'contacts', 'writer', 'mail', 'meeting'] },
-  { id: 'mind', name: '個人記憶', icon: 'brain', read: 'allow', write: 'allow', each: true, kinds: [], mods: [], tools: ['remember'] },
+  { id: 'know', name: '筆記與知識庫', icon: 'library', read: 'ask', write: 'ask', kinds: [], mods: ['notes', 'inbox', 'journal', 'trash', 'spaces', 'database', 'board', 'sticky', 'files', 'media', 'cards', 'bookmarks', 'clipper', 'reader', 'brain', 'research', 'memo', 'translate', 'contacts', 'writer', 'mail', 'meeting'] },
+  { id: 'mind', name: '個人記憶', icon: 'brain', read: 'allow', write: 'ask', each: true, kinds: [], mods: [], tools: ['remember'] },
   { id: 'health', name: '健康紀錄', icon: 'heart-pulse', read: 'off', write: 'off', secret: true, kinds: ['health', 'med', 'mood', 'cycle'], mods: ['health', 'mood'] },
   { id: 'pets', name: '寵物紀錄', icon: 'paw-print', read: 'off', write: 'off', secret: true, kinds: ['pet', 'petlog', 'petplan', 'petfood', 'petreport', 'petmoment', 'petdevice'], mods: ['pets'] },
-  { id: 'money', name: '財務紀錄', icon: 'wallet', read: 'off', write: 'off', secret: true, kinds: ['expense', 'account', 'budget', 'sub', 'fund', 'lbook', 'receipt'], mods: ['ledger', 'subs', 'receipts'] }
+  { id: 'money', guard:'ledger', name: '財務紀錄', icon: 'wallet', read: 'off', write: 'off', secret: true, kinds: ['expense', 'moneytemplate', 'moneyrule', 'moneydraft', 'moneyorder', 'moneycoupon', 'account', 'budget', 'envelope', 'assetshot', 'sub', 'fund', 'lbook', 'receipt', 'moneyday', 'possession', 'outfit'], mods: ['ledger', 'subs', 'receipts', 'wardrobe', 'things'] }
 ];
 const BY = new Map(AREAS.map((a) => [a.id, a])), KIND = new Map(AREAS.flatMap((a) => a.kinds.map((k) => [k, a]))), MOD = new Map(AREAS.flatMap((a) => a.mods.map((m) => [m, a]))), TOOL = new Map(AREAS.flatMap((a) => (a.tools || []).map((t) => [t, a])));
 export const areaOf = (id) => BY.get(id) || null;
@@ -35,6 +35,6 @@ export const kindOff = (kind) => settings.get('ai.kinds', {})[kind] === false;
 export const setKind = (kind, on) => settings.set('ai.kinds', (o = {}) => { const n = { ...o }; if (on) delete n[kind]; else n[kind] = false; return Object.keys(n).length ? n : undefined; });
 
 // 一筆內容現在的狀態：'never' 上鎖｜'off'｜'ask'｜'allow'
-export function readOf(o, info) { if (!o || o.secret) return 'never'; if (kindOff(o.kind)) return 'off'; return readState(areaOfKind(o.kind, info)); }
+export function readOf(o, info) { if (!o || o.secret || info?.ai === false) return 'never'; if (kindOff(o.kind) || (o.kind==='card' && kindOff('deck'))) return 'off'; return readState(areaOfKind(o.kind, info)); }
 // grants：這段對話已經同意過的類別
 export const ok = (state, area, grants) => state === 'allow' || (state === 'ask' && !!grants?.has(area.id));

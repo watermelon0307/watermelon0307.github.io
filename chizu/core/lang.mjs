@@ -97,5 +97,6 @@ function kids(l) {
 export const wrapH = (h) => (type, props, ...c) => {
   if (typeof type !== 'string') return h(type, props, ...c);
   let p = props; if (p) for (const k of ATTR) if (typeof p[k] === 'string' && HAN.test(p[k])) { if (p === props) p = { ...props }; p[k] = tr(p[k]); }
-  return h(type, p, ...kids(c));
+  // 原樣保留標有 translate=no 的文字，例如交易名稱剛好和介面用語相同。
+  return h(type, p, ...(p?.translate==='no'?c:kids(c)));
 };

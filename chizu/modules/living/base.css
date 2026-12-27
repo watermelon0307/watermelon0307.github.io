@@ -1,0 +1,52 @@
+/* 生活模組共用的清單與表單。表單也會從首頁和助理開啟。 */
+.lv-body,.lv-grid,.lv-stack,.lv-form,.lv-list { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--gap,16px); align-content:start; min-width:0 }
+.lv-body { container:living / inline-size; max-width:1200px; margin-inline:auto }
+.lv-body,.lv-body button,.lv-form,.lv-stack { overflow-wrap:anywhere }
+.lv-body :is(p,h2,h3),.lv-form :is(p,h2,h3),.lv-stack :is(p,h2,h3) { margin:0 }
+.lv-body h2,.lv-stack h2,.lv-form h2 { font-size:var(--fs-t); font-weight:var(--w-t) }
+.lv-body h3,.lv-stack h3 {font-size:var(--fs-b)}
+.lv-stack > p,.lv-form > p { line-height:1.65;white-space:pre-line }
+.lv-stack :is(small,.lv-meta),.lv-body small,.lv-form small { font-size:var(--fs-s);color:var(--ink-2);line-height:1.6 }
+.lv-row,.lv-card > header,.lv-line,.lv-open,.lv-mini { display:flex;align-items:center;gap:8px;min-width:0;text-align:start }
+.lv-row,.lv-card > header { flex-wrap:wrap }
+.lv-card > header { justify-content:space-between }
+.lv-line { min-height:56px }
+.lv-open { flex:1 1 0; gap:12px; min-height:48px; padding:8px 0;color:inherit }
+.lv-open > span { min-width:0;display:grid;gap:4px;overflow-wrap:anywhere }
+.lv-line > .cz-btn { flex-shrink:0 }
+.lv-open .cz-ic { color:var(--ink-2) }
+.lv-thumb,.lv-mini img { width:48px;height:48px;object-fit:cover;border-radius:var(--r-b);flex:none }
+.lv-view { width:100%;max-height:70dvh;object-fit:contain;display:block }
+.lv-list { gap:0 }
+.lv-list > * + * { border-top:1px solid var(--line-2) }
+.lv-card { padding:16px; border:1px solid var(--line-2); border-radius:var(--r-m); background:var(--surface); display:grid;gap:12px;min-width:0;align-content:start }
+.lv-cards { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(268px,100%),1fr));gap:12px;align-items:start }
+.lv-nav { display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line-2);padding-bottom:8px;max-width:100%;overflow:auto }
+.lv-nav button { flex:1 0 auto;display:grid;justify-items:center;align-content:center;gap:4px;font-size:var(--fs-s);min-height:48px;padding:6px;border:1px solid transparent;color:var(--ink-2);border-radius:var(--r-b) }
+.lv-nav button[aria-current] { background:var(--accent-soft);border-color:var(--accent-line);color:var(--ink);font-weight:var(--w-t) }
+.lv-intro { display:grid;gap:16px;align-content:center;padding:20px 16px; background:linear-gradient(112deg,var(--surface) 46%,color-mix(in srgb,var(--matcha-soft) 70%,var(--surface)));border:1px solid var(--line-2);border-radius:var(--r-m) }
+.lv-intro h2 { font-size:var(--fs-h);line-height:1.3 }
+.lv-stat {display:flex;gap:16px;flex-wrap:wrap;align-items:baseline}
+.lv-stat span {display:flex;align-items:baseline;gap:6px;color:var(--ink-2);font-size:var(--fs-s)}
+.lv-stat strong { color:var(--ink);font-size:var(--fs-h);font-variant-numeric:tabular-nums }
+.lv-search { display:flex;align-items:center;gap:8px;flex-wrap:wrap }
+.lv-search > :first-child { flex:1 1 160px;min-width:0 }
+.lv-pair { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start }
+.lv-pair > * {min-width:0}
+.lv-warn,.lv-stack .lv-warn,.lv-form .lv-warn { color:var(--bad);line-height:1.5;font-size:var(--fs-s) }
+.lv-chips { display:flex;gap:8px;flex-wrap:wrap;align-items:center }
+.lv-text {white-space:pre-wrap;line-height:1.7}
+.lv-form footer { padding-top:8px; border-top:1px solid var(--line-2) }
+.lv-figure { display:block;width:100%;max-height:260px;object-fit:cover;border-radius:var(--r-m);background:var(--surface-2) }
+.lv-actions { display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px }
+@container living (min-width:620px) {
+ .lv-nav button { display:flex;align-items:center;justify-content:center;gap:8px;font-size:var(--fs-b);min-height:44px }
+ .lv-card { padding:20px }
+ .lv-intro { padding:24px }
+}
+@container living (min-width:760px) {
+ .lv-grid { grid-template-columns:minmax(0,1.65fr) minmax(292px,1fr); align-items:start }
+ .lv-grid.is-even { grid-template-columns:repeat(2,minmax(0,1fr)) }
+}
+@media (hover:hover) { .lv-open:hover b {text-decoration:underline;text-underline-offset:.25em} .lv-nav button:not([aria-current]):hover{background:var(--fill)} }
+@media(pointer:coarse){.lv-form footer .cz-btn,.lv-actions .cz-btn,.lv-line .cz-btn{min-height:44px}}

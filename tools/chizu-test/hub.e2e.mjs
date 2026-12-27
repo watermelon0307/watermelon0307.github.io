@@ -33,7 +33,7 @@ await withAngel(async page=>{
     await f.evaluate(()=>WOS.chizu.open('#/today'));await page.waitForTimeout(500);await c.evaluate(()=>{location.hash='#/notes';});await page.waitForTimeout(500);await c.evaluate(()=>{location.hash='#/tasks';});await page.waitForTimeout(500);
     await back();assert.equal(await c.evaluate(()=>location.hash),'#/notes');await back();assert.equal(await c.evaluate(()=>location.hash),'#/today');assert.equal(await shut(),false);
     await c.click('[aria-label=回餘溫]');await page.waitForTimeout(300);assert.equal(await shut(),true);
-    // 備忘錄：和餘溫同一份；上鎖的只說有幾則；記一則、點一則打開原本那一頁；讀不懂的舊格式不寫
+    // 備忘錄：和餘溫同一份；上鎖的只說有幾則；普通文字在芝芝內編輯，複雜版面交給原編輯器；讀不懂的舊格式不寫
     const memo=(id,title,v,o)=>({id,title,folder:'',tags:[],at:Date.now(),made:Date.now(),order:0,del:0,lock:false,arch:false,blocks:[{id:'b'+id,t:'p',v}],decos:[],share:{},...o});
     const put=(notes,v=2)=>page.evaluate(d=>localStorage.setItem('warmth.notes',d),JSON.stringify({v,folders:[],tags:[],notes,tpls:[],sort:{},view:'grid',pass:'',budget:6000,sampleV:1}));
     await put([memo('m1','週末要買','貓砂'),memo('m2','不能看','密語',{lock:true}),memo('m3','丟掉的','舊',{del:1})]);
@@ -41,7 +41,23 @@ await withAngel(async page=>{
     const shown=await c.textContent('.nt-list');assert.ok(shown.includes('週末要買')&&shown.includes('1 則上鎖'));assert.ok(!/不能看|密語|丟掉的/.test(shown));
     await c.fill('.nt-memo input','週三看牙醫');await c.click('.nt-memo button');await c.waitForFunction(()=>document.querySelectorAll('.nt-list .nt-row').length===2);
     const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes);assert.deepEqual(saved.map(n=>n.title),['週三看牙醫','週末要買','不能看','丟掉的']);assert.equal(saved[2].blocks[0].v,'密語');
-    await c.click('.nt-list .nt-row:has-text("週末要買")');await until('Notes.dc.html','點一則備忘');const n=await frame('Notes.dc.html');await n.waitForFunction(()=>/貓砂/.test([document.body?.innerText,...[...document.querySelectorAll('textarea,input')].map(x=>x.value)].join('\n')));
+    await c.click('.nt-list .nt-row:has-text("週末要買")');
+    const draft=c.locator('.nt-draft');await draft.waitFor();
+    assert.equal(await top(),'Chizu.html');
+    assert.equal(await draft.locator('textarea').inputValue(),'貓砂');
+    await draft.locator('textarea').fill('補貓砂與文具');
+    await draft.getByRole('button',{name:'置頂',exact:true}).click();
+    await draft.getByRole('button',{name:'儲存備忘'}).click();
+    await draft.waitFor({state:'detached'});
+    const notes=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).notes);
+    const edited=notes.find(n=>n.id==='m1');
+    assert.equal(edited.blocks[0].v,'補貓砂與文具');
+    assert.equal(edited.pin,true);
+    assert.deepEqual(notes.find(n=>n.id==='m2'),saved.find(n=>n.id==='m2'));
+    assert.equal(await top(),'Chizu.html');
+    await put([...notes,memo('m4','有標題的備忘','',{blocks:[{id:'hd',t:'h1',v:'本週要買貓砂'}]})]);
+    await c.click('.nt-list .nt-row:has-text("有標題的備忘")');
+    await until('Notes.dc.html','從芝芝打開舊版面備忘');const n=await frame('Notes.dc.html');await n.waitForFunction(()=>/貓砂/.test([document.body?.innerText,...[...document.querySelectorAll('textarea,input')].map(x=>x.value)].join('\n')));
     await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);for (let i=0;i<3&&await top()!=='Chizu.html';i++) {await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);}await until('Chizu.html','從備忘錄回來');
     await put([],1);await c.waitForFunction(()=>/先整理一次/.test(document.querySelector('.nt-list')?.textContent||''));assert.equal(await c.locator('.nt-memo').count(),0);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).v),1);
     await put([]);

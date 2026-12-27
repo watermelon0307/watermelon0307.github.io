@@ -51,7 +51,11 @@ export class SearchIndex {
     this.docs[n] = doc;
     this.byId.set(id, n);
     this.total += doc.len - (was ? was.len : 0);
-    this.#reindex(n, was, doc);
+    // 只改時間或種類時，保留原有的分詞與全文快取；doc 本身已換新，排序和篩選仍會跟著更新。
+    if (!was || was.text !== doc.text || was.title !== doc.title ||
+        was.tags.length !== doc.tags.length || was.tags.some((tag, i) => tag !== doc.tags[i])) {
+      this.#reindex(n, was, doc);
+    }
     return this;
   }
 
@@ -71,9 +75,22 @@ export class SearchIndex {
     this.bodies.delete(n);
     const oldWords = new Set(), words = new Set();
     for (const field of FIELDS) {
-      const post = this.post[field], before = was ? termsOf(fieldText(was, field), oldWords) : NONE, after = doc ? termsOf(fieldText(doc, field), words) : NONE;
+      const post = this.post[field], from = was ? fieldText(was, field) : '', to = doc ? fieldText(doc, field) : '';
+      if (from === to) {
+        // 欄位未變動就不用再比對每個索引詞。英文單字可能跨欄重複，文件計數仍要包含這裡。
+        if (from) eachTerm(fold(from), (key, isWord) => { if (isWord) { oldWords.add(key); words.add(key); } });
+        continue;
+      }
+      const before = from ? termsOf(from, oldWords) : NONE, after = to ? termsOf(to, words) : NONE;
       for (const [key, count] of after) if (before.get(key) !== count) { if (!putPosting(post, key, n, Math.min(count, MAX_TF))) this.#noteHead(key); }
-      for (const key of before.keys()) if (!after.has(key)) dropPosting(post, key, n);
+      for (const key of before.keys()) {
+        if (after.has(key) || !dropPosting(post, key, n)) continue;
+        // 清單空了。字首表由標題、標籤、內文共用，最後一個欄位移除才一併清除。
+        if (key.length !== 2 || key.charCodeAt(0) < 0x2e80) continue;
+        if (this.post.title.has(key) || this.post.tags.has(key) || this.post.text.has(key)) continue;
+        const set = this.heads.get(key[0]);
+        if (set?.delete(key) && !set.size) this.heads.delete(key[0]);
+      }
     }
     for (const w of words) if (!oldWords.has(w)) this.vocab.set(w, (this.vocab.get(w) || 0) + 1);
     for (const w of oldWords) if (!words.has(w)) { const c = this.vocab.get(w) - 1; if (c > 0) this.vocab.set(w, c); else this.vocab.delete(w); }
@@ -91,9 +108,10 @@ export class SearchIndex {
     return FIELDS.map((field) => {
       const post = this.post[field];
       if (form.head) return this.#union([...(this.heads.get(form.head) || [])].map((k) => post.get(k)).filter(Boolean));
+      if (form.keys.length === 1) return post.get(form.keys[0]) || null;
       const lists = form.keys.map((k) => post.get(k));
       if (lists.some((l) => !l)) return null;
-      return lists.length === 1 ? lists[0] : intersect(lists);
+      return intersect(lists);
     });
   }
   #union(lists) {
@@ -113,10 +131,11 @@ export class SearchIndex {
   #scoreForm(form, S) {
     const { tfw, best, which } = S, lists = this.#lists(form), docs = [], avg = this.total / Math.max(1, this.size) || 1;
     FIELDS.forEach((field, i) => {
+      const weight = WEIGHT[field];
       for (const p of lists[i] || []) {
         const n = docOf(p), doc = this.docs[n], norm = field === 'text' ? 1 - B + B * doc.len / avg : field === 'title' ? 0.75 + doc.title.length / 60 : 1;
         if (!tfw[n]) docs.push(n);
-        tfw[n] += WEIGHT[field] * tfOf(p) / norm;
+        tfw[n] += weight * tfOf(p) / norm;
       }
     });
     const idf = Math.log(1 + (this.size - docs.length + 0.5) / (docs.length + 0.5));
@@ -131,10 +150,20 @@ export class SearchIndex {
   // 上位詞：單看一個線索沒有把握（「行程」不一定是旅行），同時出現好幾種才可信。
   #scoreCues(cues, S) {
     const { tfw, best, which } = S, docs = [], trust = cues.members ? MEMBER_TRUST : CUE_TRUST;
+    // 同一線索同時命中標題、內文與標籤仍只算一次。沿用編號，不必為每個線索建立集合。
+    const seen = new Uint32Array(this.docs.length);
+    let mark = 0;
     for (const key of cues) {
-      const form = formOf(key), seen = new Set();
-      if (form) for (const l of this.#lists(form)) if (l) for (const p of l) seen.add(docOf(p));
-      for (const n of seen) { if (!tfw[n]) docs.push(n); tfw[n]++; }
+      const form = formOf(key);
+      if (!form) continue;
+      mark++;
+      for (const list of this.#lists(form)) if (list) for (const p of list) {
+        const n = docOf(p);
+        if (seen[n] === mark) continue;
+        seen[n] = mark;
+        if (!tfw[n]) docs.push(n);
+        tfw[n]++;
+      }
     }
     const sure = docs.reduce((c, n) => c + (tfw[n] > 1 ? 1 : 0), 0), idf = Math.log(1 + (this.size - sure + 0.5) / (sure + 0.5));
     for (const n of docs) {
@@ -198,11 +227,14 @@ export class SearchIndex {
     if (query.words.length < 2 && groups.every((g) => g.forms.every((f) => f.keys.length < 2))) return 1;
     const body = this.#body(d);
     let k = 1;
-    groups.forEach((g, i) => {
-      const form = g.forms[used[i][d]];
+    const met = [];
+    for (let i = 0; i < groups.length; i++) {
+      const g = groups[i], form = g.forms[used[i][d]];
       if (form && form.keys.length > 1 && !body.includes(form.text)) k *= 1 - 0.55 / groups.length;
-    });
-    const met = groups.filter((g) => !g.bonus).map((g) => g.forms[used[groups.indexOf(g)][d]]?.text), near = met.length > 1 && met.every((w) => w && body.includes(w)) ? closeness(body, met) : 0; // 用實際命中的寫法（查「蕃茄」命中「番茄」）
+      if (!g.bonus) met.push(form?.text);
+    }
+    // 用實際命中的寫法（查「蕃茄」命中「番茄」）。
+    const near = met.length > 1 && met.every((w) => w && body.includes(w)) ? closeness(body, met) : 0;
     return k * (1 + 0.25 * near);
   }
 
@@ -254,13 +286,27 @@ export class SearchIndex {
   similar(id, k = 6) {
     const me = this.byId.get(id);
     if (me === undefined) return [];
-    const mine = this.#profile(this.docs[me]), rough = new Map(), out = [];
-    for (const t of mine.terms.slice(0, 24)) {
-      const found = new Set();
-      for (const l of this.#lists(t.form)) for (const p of l || []) found.add(docOf(p));
-      if (found.size < this.size * 0.5 || this.size < 20) for (const d of found) if (d !== me) rough.set(d, (rough.get(d) || 0) + t.weight * t.weight);
+    const mine = this.#profile(this.docs[me]), out = [];
+    // 同一份資料的標題、標籤和內文可能都命中。每個代表詞只計一次，保留第一次命中的順序。
+    const seen = new Uint8Array(this.docs.length), rough = new Float64Array(this.docs.length);
+    const found = [], docs = [];
+    for (let i = 0; i < Math.min(24, mine.terms.length); i++) {
+      const t = mine.terms[i];
+      found.length = 0;
+      for (const list of this.#lists(t.form)) if (list) for (const p of list) {
+        const d = docOf(p);
+        if (seen[d] === i + 1) continue;
+        seen[d] = i + 1;
+        found.push(d);
+      }
+      if (this.size >= 20 && found.length >= this.size * 0.5) continue;
+      for (const d of found) if (d !== me) {
+        if (!rough[d]) docs.push(d);
+        rough[d] += t.weight * t.weight;
+      }
     }
-    for (const [d] of [...rough].sort((x, y) => y[1] - x[1]).slice(0, Math.max(24, k * 3))) {
+    const limit = Math.max(24, Math.trunc(k * 3));
+    for (const d of topOf(docs, rough, limit).sort((x, y) => rough[y] - rough[x]).slice(0, limit)) {
       const { score, words } = compare(mine, this.#profile(this.docs[d]));
       if (score >= 0.08) out.push({ id: this.docs[d].id, score: Math.round(score * 1000) / 1000, words, time: this.docs[d].time });
     }
@@ -268,7 +314,17 @@ export class SearchIndex {
   }
   // 大約出現在幾份文件：只看清單長度，不真的取交集。算代表詞的份量夠準，而且快很多。
   #roughFreq(form) {
-    return Math.max(...FIELDS.map((f) => Math.min(...form.keys.map((k) => this.post[f].get(k)?.length || 0))));
+    let best = 0;
+    for (const f of FIELDS) {
+      let fewest = Infinity;
+      const post = this.post[f];
+      for (const key of form.keys) {
+        fewest = Math.min(fewest, post.get(key)?.length || 0);
+        if (fewest <= best) break;
+      }
+      best = Math.max(best, fewest);
+    }
+    return best;
   }
   // 一份文件的代表詞與主題
   #profile(doc) {
@@ -289,8 +345,10 @@ export class SearchIndex {
 
   // ---------- 存檔 ----------
   toJSON() {
-    const live = [], number = new Map();
-    this.docs.forEach((d, n) => { if (d) { number.set(n, live.length); live.push(d); } });
+    // 沒有刪除造成的空位就沿用原編號。需要緊縮時，對照表的長度只和文件數有關。
+    const number = this.free.length ? new Uint32Array(this.docs.length) : null;
+    const live = number ? [] : this.docs;
+    if (number) this.docs.forEach((d, n) => { if (d) { number[n] = live.length; live.push(d); } });
     const pack = (post) => [...post].map(([key, list]) => [key, encode(list, number)]);
     return { v: 1, docs: live.map((d) => [d.id, d.title, d.text, d.tags, d.kind, d.time, d.day]), title: pack(this.post.title), tags: pack(this.post.tags), text: pack(this.post.text), vocab: [...this.vocab] };
   }
@@ -310,7 +368,9 @@ const NONE = new Map();
 // 只要前幾名時不必把一萬筆全部排序：先找出門檻分數，低於門檻的直接不看
 function topOf(list, score, k) {
   if (list.length <= k) return list;
-  const line = Float64Array.from(list, (d) => score[d]).sort()[list.length - k];
+  const values = new Float64Array(list.length);
+  for (let i = 0; i < list.length; i++) values[i] = score[list[i]];
+  const line = values.sort()[list.length - k];
   return list.filter((d) => score[d] >= line);
 }
 const fieldText = (doc, field) => (field === 'tags' ? doc.tags.join('\n') : doc[field]);
@@ -331,7 +391,9 @@ function putPosting(post, key, n, tf) {
 function dropPosting(post, key, n) {
   const list = post.get(key), at = list ? lowerBound(list, n * 16) : -1;
   if (at < 0 || docOf(list[at]) !== n) return;
-  if (list.length === 1) post.delete(key); else list.splice(at, 1);
+  if (list.length === 1) return post.delete(key);
+  if (at === list.length - 1) list.pop(); else list.splice(at, 1);
+  return false;
 }
 
 function termsOf(text, words) {
@@ -394,11 +456,11 @@ function closeness(body, words) {
 // 編號差值＋次數，每 14 位元一個字元（避開控制字元與代理對，JSON 不必跳脫），比數字陣列小一半以上。
 const BASE = 0x100, MORE = 0x4000;
 function encode(list, number) {
-  const nums = list.map((p) => number.get(docOf(p)) * 16 + tfOf(p));
   let out = '', last = 0;
-  for (const p of nums) {
-    let v = p - last * 16;
-    last = docOf(p);
+  for (const p of list) {
+    const n = number ? number[docOf(p)] : docOf(p);
+    let v = (n - last) * 16 + tfOf(p);
+    last = n;
     while (v >= MORE) { out += String.fromCharCode(BASE + (MORE | (v & (MORE - 1)))); v = Math.floor(v / MORE); }
     out += String.fromCharCode(BASE + v);
   }

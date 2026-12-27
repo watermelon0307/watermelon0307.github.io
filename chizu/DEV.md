@@ -353,6 +353,11 @@ export default defineModule({
 
 **介面語言**：原文是繁體；簡體由主站 `yw-hans.js` 轉；英、日、韓查 `lang/`，一行一句 `繁中|English|日本語|한국어`，`{n}` 是數字、`{0}` 是任何字。新增介面文字時要一起補四欄（`tools/chizu-test/lang.test.mjs` 會檢查格式）。英文比中文長：按鈕列、標題要能換行或左右滑，不要寫死寬度。
 
+### 知識問答
+
+- `#/brain` 從知識庫進入。`modules/brain/evidence.mjs` 的摘錄保留字串位置和段落編號，繁簡與全形比對只用來標亮。`library.mjs` 限定來源及有效版本，`panels.mjs` 逐段確認送給模型的內容。`core/entries.mjs` 只在既有知識庫分頁加上 `brain`。`lang/index.mjs` 加上此模組的語言表。
+- `knowledge_sources`、`knowledge_find`、`knowledge_passage`、`knowledge_save` 都在「筆記與知識庫」授權下。附件只在畫面當次使用。`modules/media/view.mjs` 與 `modules/research/view.mjs` 分別接上本機文件問答和來源標亮。新增可讀類型時同步檢查父項、封存、刪除、上鎖、應用開關、AI 類型權限和版本變更。詳見 [資料與驗收說明](MONEY.md#與餘溫及芝芝的交接)。
+
 ## 7¾. 比較大的模組：Mofutopia、習慣島、專注小島、收支管理
 
 外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民、`scenes.mjs` 專注場景（名稱另放 `scene-names.mjs`，啟動時不必載入畫圖的程式）。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
@@ -371,15 +376,22 @@ export default defineModule({
 
 Mofutopia（`modules/pets/`）：體重、用藥、療程只記錄和提醒，不判斷健康與否、不改劑量；沒記的顯示「未記錄」。
 
-收支管理（`modules/ledger/`）
+起司錢包（`modules/ledger/`）
+- [芝芝記帳中心 2.0 交接](MONEY.md) 包含獨立錢包、頁面、卡片取景、資料與權限邊界、測試入口。
 - **一筆**：`kind:'expense'`，`type` 是 `out`／`in`／`move`。`shop`、`tags`、`need`（必要或想要，沒寫就照分類）、`invoice`、`items`、`receipt` 都是選填。退款是 `type:'in'` 加 `refundOf`，**從原本那一類的支出扣掉，不算收入**；還錢是 `type:'move'` 加 `settle:{from,to}`，不算收支。算總額一律用 `data.total()`，不要自己加。
 - **分帳**（`split.mjs`）：`split.parts` 放份數，不放算好的錢；`sharesOf()` 保證加起來等於總額。沒有帳本時自己是 `me`、別人用名字；共同帳本（`kind:'lbook'`）用成員 id，`book.me` 是這台裝置上的使用者。
 - **共同帳本沒有伺服器**：`books.mjs` 用檔案交換，同一筆照 id 合併、比較新的留下，刪掉的也會帶過去。檔案不含帳戶、餘額、收據照片。匯入的每一欄都要過 `cleanBook()`。
 - **固定、訂閱、分期都是 `kind:'sub'`**，用 `as` 分。價格變動只有在已經扣過款之後才記；「很久沒用」只看使用者自己按的紀錄，沒按過就不說。
 - **虛擬點數**的幣別是 `pt:名稱`，`isPoint()` 的帳戶不進淨值、不進收支。
 - **金額一律用 `data.fmt()` 顯示**，遮住或上鎖時會變成圓點；匯出、提醒、分享才用 `plain()`。圖表要傳 `format=${fm}` 並關掉表格，不然軸線會露出數字。
-- **上鎖**（`lock.mjs`）只鎖畫面，PIN 存雜湊、只在這台裝置（IndexedDB `ledger.lock`），不同步也不匯出。新增的頁面、小工具、工具都要先看 `shut()`；`create_expense` 例外，鎖著也能記新的。
+- **上鎖**（`lock.mjs`）只鎖畫面，PIN 存雜湊、只在這台裝置（IndexedDB `ledger.lock`），不同步也不匯出。新增的頁面、小工具、工具都要先看 `shut()`；僅限使用者自己以 `create_expense` 或 `create_expenses` 追加不指定帳戶與帳本的新收支，鎖著時只回筆數。
 - **發票 QR Code** 用 `core/qr-read.mjs` 在裝置上解，不連網。照片只有使用者按了「用 AI 讀」而且開放了財務紀錄，才會送出去。
+
+收藏館（`modules/collection/`）
+- `#/collection` 打開收藏館，`#/collection?new=1` 新增，`#/collection/<record id>` 編輯。首頁小工具 `collection.current` 顯示進行中的作品。
+- 作品是 `collection.system === 'collection'` 底下的 `record`。封面、標籤和標題沿用共用欄位。進度、總數、心得和評分放在 `props`。讀取用 `works()`，寫入走 `saveWork()`，進度與完成日期的規則在 `model.mjs`。
+- 助手工具有 `list_works`、`add_work`、`update_work`、`remove_work`，沿用「筆記與知識庫」的權限。離線可說「收藏動畫《飛行日記》」「《飛行日記》看到第 4 集」「搜尋收藏館 飛行」。同名且同單位時不會自動選一部修改。
+- 跑 `node --test tools/chizu-test/collection.test.mjs` 和 `node tools/chizu-test/collection.e2e.mjs` 驗證資料與操作。
 
 ## 8. 元件與常用作法
 

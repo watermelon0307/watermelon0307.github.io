@@ -285,6 +285,36 @@ struct WidgetSnapshot: Codable, Equatable {
     var avatarFile: String?
 }
 
+// 單次選擇顯示的當日摘要。不要把帳號、商家、交易內容、訂閱名稱放入小工具的共享區。
+struct MoneySnapshot: Codable, Equatable {
+    static let file = "cheese-wallet.json"
+    static let kind = "ChizhiCheeseWallet"
+    let madeAt: Int64
+    let expires: Int64
+    let currency: String
+    let spending: Double
+    let available: Double?
+    let progress: Double?
+    let renewal: Double?
+
+    static func make(now: Int64, currency: String, spending: Double, available: Double? = nil,
+                     progress: Double? = nil, renewal: Double? = nil, calendar: Calendar = .current) -> MoneySnapshot? {
+        guard currency.utf8.count == 3, currency.utf8.allSatisfy({ $0 >= 65 && $0 <= 90 }),
+              [spending, available, renewal].compactMap({ $0 }).allSatisfy({ $0.isFinite && abs($0) <= 1e14 }),
+              progress.map({ $0.isFinite && (0...1).contains($0) }) ?? true,
+              renewal.map({ $0 >= 0 }) ?? true else { return nil }
+        let date = Date(timeIntervalSince1970: Double(now) / 1000)
+        guard let end = calendar.dateInterval(of: .day, for: date)?.end else { return nil }
+        let expires = min(Int64(end.timeIntervalSince1970 * 1000), now + 86400000)
+        return MoneySnapshot(madeAt: now, expires: expires, currency: currency, spending: spending,
+                             available: available, progress: progress, renewal: renewal)
+    }
+    func valid(at now: Int64, calendar: Calendar = .current) -> Bool {
+        now >= madeAt && now < expires && calendar.isDate(Date(timeIntervalSince1970: Double(now) / 1000),
+                                                        inSameDayAs: Date(timeIntervalSince1970: Double(madeAt) / 1000))
+    }
+}
+
 struct CharacterRef: Codable, Equatable {
     var id: String
     var name: String
@@ -332,5 +362,51 @@ final class LinkQueue {
         let a = (store.read([PendingLink].self, "links.json") ?? []).filter { now - $0.at < 600_000 }
         store.remove("links.json")
         return a.map { $0.url }
+    }
+}
+
+// 使用本地日曆加天數，讓日光節約時間的 23 或 25 小時日也只算一天。
+struct AgendaWindow {
+    let start: Date
+    let end: Date
+    let zone: TimeZone
+    let calendar: Calendar
+
+    init?(from: String, through: String, timezone: String) {
+        guard let zone = TimeZone(identifier: timezone), from.utf8.count == 10, through.utf8.count == 10 else { return nil }
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = zone
+        let f = DateFormatter()
+        f.calendar = c
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = zone
+        f.dateFormat = "yyyy-MM-dd"
+        f.isLenient = false
+        guard let start = f.date(from: from), let last = f.date(from: through),
+              f.string(from: start) == from, f.string(from: last) == through, start <= last,
+              let days = c.dateComponents([.day], from: start, to: last).day, days < 31,
+              let end = c.date(byAdding: .day, value: 1, to: last) else { return nil }
+        self.zone = zone
+        self.calendar = c
+        self.start = start
+        self.end = end
+    }
+
+    func day(_ date: Date, in tz: TimeZone? = nil) -> String {
+        let parts = calendar.dateComponents(in: tz ?? zone, from: date)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    func reminder(_ parts: DateComponents) -> [String: String]? {
+        guard parts.year != nil, parts.month != nil, parts.day != nil else { return nil }
+        var c = parts.calendar ?? calendar
+        c.timeZone = parts.timeZone ?? zone
+        guard let date = c.date(from: parts), date >= start, date < end else { return nil }
+        var value = ["due": day(date)]
+        if parts.hour != nil {
+            let v = calendar.dateComponents([.hour, .minute], from: date)
+            value["time"] = String(format: "%02d:%02d", v.hour ?? 0, v.minute ?? 0)
+        }
+        return value
     }
 }

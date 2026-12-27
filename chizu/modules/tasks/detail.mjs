@@ -45,6 +45,9 @@ export function TaskPane({ id, close, back, open }) {
     <${StepsBlock} t=${t} up=${up} />
     ${(kids.length > 0 || live) && html`<section class="ts-sec"><header><h3>子待辦</h3>${kids.length > 0 && html`<small>${kids.filter((k) => !isTaskOpen(k)).length}/${kids.length}</small>`}<span class="sp" /><${IconBtn} n="plus" size="s" label="加一件子待辦" onClick=${async () => { const r = await runTool('create_task', { title: '新的子待辦', parentId: id, ...(t.projectId && { project: t.projectId }) }, { source: 'user' }); open?.(store.peek(r.ids[0])); }} /></header>${kids.length > 0 && html`<div class="ts-l" role="list">${kids.map((k) => html`<div key=${k.id} class="ts-i"><${TaskRow} t=${k} hide=${['project']} onOpen=${open} /></div>`)}</div>`}</section>`}
     <${NoteBlock} t=${t} up=${up} />
+    ${(!live || t.review) && html`<section class="ts-sec"><header><h3>任務回顧</h3></header>
+      <${Area} aria-label="任務回顧" value=${t.review || ''} placeholder="遇到什麼困難？下次想怎麼做？" onInput=${review => up({review},'任務回顧','review')} />
+    </section>`}
     <${Relations} id=${id} title="相關的內容" />
     <p class="ts-foot">${fmtDate(t.createdAt)}加的${again ? `・做過 ${again} 次，最近一次是${fmtRelDay(dateOf(t.doneLog.at(-1).at))}` : ''}${t.status === 'done' && t.doneAt ? `・${fmtRelDay(dateOf(t.doneAt))}${hasTime(t.doneAt) ? ' ' + timeOf(t.doneAt) : ''}做完` : ''}</p>
   </${Page}>`;

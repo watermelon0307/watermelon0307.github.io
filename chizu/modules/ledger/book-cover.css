@@ -1,0 +1,50 @@
+/* 封面只改這本帳。書標紙和內頁共用文字、配色和裁角。 */
+.le-bound-book {width:100%;min-width:0;max-width:442px;margin-inline:auto;container-type:inline-size;padding-bottom:6px}
+.le-books {align-items:start}
+.le-bound-book > .le-cov.le-bound, .le-jacket-studio .le-card-preview .le-cov.le-bound {
+  aspect-ratio:1.58;min-height:0;width:100%;margin:0;padding:6% 6% 6% 10%;
+  justify-content:center;align-items:flex-start;gap:0;border-radius:6px 17px 17px 6px;
+  box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 2px #542a1252,0 1px 0 #9a7955,
+    0 2px 0 #fff7e3,0 3px 0 #dfc9aa,0 4px 0 #fff7e3,0 5px 1px #856844,0 10px 15px #39241318
+}
+.le-cov.le-wallet-face.le-bound.is-img::after {background:none}
+.le-cov.le-wallet-face.le-bound.is-art::before {opacity:.12}
+.le-cov.le-bound .le-book-spine {
+  position:absolute;inset:0 auto 0 0;display:block;width:6%;
+  background:linear-gradient(90deg,#32200f4d,transparent 25%,#fff2 67%,#391c0f40 84%,#fff3 96%,transparent)
+}
+.le-cov.le-wallet-face.le-bound .le-book-page {
+  display:flex;flex-direction:column;align-items:flex-start;max-width:69%;gap:.25em;
+  text-align:left;min-width:0;background:var(--pg);color:var(--pg-text);font-size:.92rem;
+  box-shadow:0 2px 5px #3f230f35;line-height:1.4;border-radius:14px;padding:4% 5%
+}
+.le-book-page>span:first-child {display:flex;align-items:center;gap:7px;color:var(--pg-accent);--ic:17px;font:600 .73rem/1.4 sans-serif;letter-spacing:.04em}
+.le-book-page strong {overflow-wrap:anywhere;font-size:1.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.le-book-page .le-book-value {font-size:1.24em;font-variant-numeric:tabular-nums;font-weight:650;overflow-wrap:anywhere;line-height:1.3;letter-spacing:-.01em}
+.le-bound.le-cov .le-book-page small {color:var(--pg-accent);text-shadow:none;font-size:.84em}
+.le-cov.le-bound .le-book-page[data-cut=compact] {border-radius:9px}
+.le-cov.le-bound .le-book-page[data-cut=print] {border-radius:1px;font-family:serif;border-block:2px solid var(--pg-accent)}
+.le-cov.le-bound .le-book-page[data-cut=line] {border-radius:0;border-bottom:2px solid var(--pg-accent)}
+.le-cov.le-bound .le-book-page[data-cut=frame] {border:double 3px var(--pg-accent)}
+.le-cov.le-bound .le-book-page[data-cut=plain] {border-radius:2px;box-shadow:none}
+.le-cov.le-bound .le-book-page[data-cut=shadow] {box-shadow:0 4px 0 var(--pg-mark),0 7px 10px #3f230f44}
+.le-cov.le-bound .le-book-page[data-cut=round] {border-radius:26px}
+.le-cov.le-bound .le-book-page[data-cut=folder] {border-radius:3px 15px 15px 3px;border-left:4px solid var(--pg-mark)}
+.le .le-covered-sum {grid-template-columns:minmax(0,1fr)}
+@container(max-width:300px){
+  .le-cov.le-wallet-face.le-bound .le-book-page {font-size:.8rem;max-width:83%;padding:3% 4%}
+}
+@media (prefers-reduced-motion:reduce){
+ .le-cov.le-wallet-face.le-bound {transform:none}
+}
+
+.le-book-switch {display:grid;gap:10px}
+.le-book-switch>div:first-child {display:flex;align-items:center;gap:8px}
+.le-book-switch>div:first-child>:first-child {flex:1;min-width:0}
+.le-books .le-book {min-width:0;overflow-wrap:anywhere}
+.le-books .le-big small {display:block;color:var(--ink-2);font-size:var(--fs-x);font-weight:var(--w-m)}
+.le-books.is-list {grid-template-columns:minmax(0,1fr);gap:8px}
+.le-books.is-list .le-card {display:grid;grid-template-columns:minmax(0,1fr) fit-content(47%);padding-block:13px;gap:3px 9px}
+.le-books.is-list .le-card header {grid-column:1}
+.le-books.is-list .le-say {grid-column:1}
+.le-books.is-list .le-big {grid-area:1/2/3/3;text-align:right;font-size:var(--fs-t);align-self:center}

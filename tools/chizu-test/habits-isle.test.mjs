@@ -1,11 +1,11 @@
 // 習慣島的島嶼那一層：十種養成方式、六座島與島民、佈置、種子、休息、自動記錄、計時、管家、參觀與一起養、足跡。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn)), H = 'modules/habits/';
 const MODS = { S: 'core/store.mjs', X: 'core/settings.mjs', D: H + 'data.mjs', W: H + 'world.mjs', T: 'core/time.mjs', R: 'core/registry.mjs', L: 'core/leaf.mjs', C: H + 'coach.mjs', P: H + 'plans.mjs', V: H + 'visit.mjs', G: H + 'together.mjs', Q: H + 'code.mjs', K: H + 'links.mjs', ST: H + 'stats.mjs', F: 'modules/focus/clock.mjs', A: 'ai/rules.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/habits', seed) => {
     const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.X = m.X.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; m.sleep = (ms) => new Promise((r) => setTimeout(r, ms)); m.grow = (o, days, v) => { const h = m.D.createHabit(o); m.S.update(h.id, { logs: Object.fromEntries(days.map((n) => [m.T.addDays(m.T.today(), -n), v ?? o.target ?? 1])) }); return h.id; }; return (${fn})(m); })`);

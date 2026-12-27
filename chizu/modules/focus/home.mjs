@@ -14,6 +14,7 @@ import { begin, room, presets, keepPreset, runPreset, linkOf, chime } from './be
 import { pickTask, Prefs } from './parts.mjs';
 import { playing } from './sound.mjs';
 import { Running, Controls, Over, Aside, Care } from './now.mjs';
+import { studyKey,describe } from './study-room.mjs';
 import { Stage, sceneNow, sceneName, me, doing } from './stage.mjs';
 import { modeNow, setMode, openModes, argsOf } from './modes.mjs';
 import { site, settle } from './yard.mjs';
@@ -24,7 +25,7 @@ import { canFloat, float } from './float.mjs';
 
 const LEN = [15, 25, 45, 60, 90];
 export const openPrefs = () => sheet(() => html`<${Prefs} />`, { title: '專注的習慣', center: true, size: 's' });
-const lineOf = (r, act) => { const m = me(); if (!r || r.kind === 'over') return r?.was === 'focus' ? `${m.name}收好東西了` : '小島正在等待你的專注'; if (!r.from) return r.kind === 'break' ? '休息先停著' : `${m.name}停下來等你`; return `${m.name}${doing(r.kind, act)}`; };
+const lineOf = (r, act) => { if(sceneNow()===studyKey)return describe(r); const m = me(); if (!r || r.kind === 'over') return r?.was === 'focus' ? `${m.name}收好東西了` : '小島正在等待你的專注'; if (!r.from) return r.kind === 'break' ? '休息先停著' : `${m.name}停下來等你`; return `${m.name}${doing(r.kind, act)}`; };
 
 export function Home({ query }) {
   const pane = usePane(), wide = pane.width >= 860, r = now(), on = r && isRunning(r), [pick, setPick] = useState({ taskId: null, title: '' }), act = r ? r.act || 'other' : pick.act || guess(pick.title, null), scene = sceneNow();
@@ -35,7 +36,7 @@ export function Home({ query }) {
   }, [query.start, query.task, query.preset, query.mode]);
   useEffect(() => { const l = settle(); if (l.length) toast(l.length > 3 ? `收到 ${l.length} 件禮物，放在習慣島了` : `收到${l.map((g) => `「${g.name}」`).join('')}，放在習慣島了`, { icon: 'gift' }); }, []);
   const more = () => [{ label: '補記一段', icon: 'clock-counter-clockwise', run: () => openLog() }, { label: '調整長度和休息', icon: 'sliders-horizontal', run: openPrefs }, canFloat() && { label: '桌面懸浮鐘', icon: 'picture-in-picture-2', run: () => float() }, !r && { label: '存成預設', icon: 'bookmark', run: () => savePreset(pick) }, { label: '工地', icon: 'hammer', run: () => pane.go('#/focus/site') }];
-  const view = html`<section class="fo-view"><${Stage} scene=${scene} kind=${on ? r.kind : r ? 'over' : ''} act=${act} height=${wide ? 330 : pane.width < 420 ? 212 : 260} label=${`${sceneName(scene)}，${lineOf(r, act)}`} />
+  const view = html`<section class="fo-view"><${Stage} scene=${scene} paused=${on&&!r.from} kind=${on ? r.kind : r ? 'over' : ''} act=${act} height=${wide ? 330 : pane.width < 420 ? 212 : 260} label=${`${sceneName(scene)}，${lineOf(r, act)}`} />
     <footer><div><b>${lineOf(r, act)}</b><small>${sceneName(scene)}</small></div><${IconBtn} n=${playing.value ? 'volume-2' : 'volume-x'} label="環境音" on=${playing.value} onClick=${(e) => popover(e.currentTarget, ({ close }) => html`<${QuickMix} go=${(h) => { close(); pane.go(h); }} />`, { width: 300 })} /><${IconBtn} n="maximize" label="沉浸畫面" onClick=${() => { room.value = r?.deep ? 'deep' : true; }} /></footer></section>`;
   const main = html`<section class=${cx('fo-now', r && 'k-' + r.kind)}>${r ? on ? html`<${Running} r=${r} deep=${r.deep} /><${Controls} r=${r} />${r.kind === 'break' ? html`<${Care} />` : html`<${Aside} />`}` : html`<${Over} r=${r} go=${pane.go} />` : html`<${Ready} pick=${pick} setPick=${setPick} go=${pane.go} />`}</section>`;
   return html`<${Frame} top wide class="fo-home" title=${html`<span class="fo-mark"><b>專注小島</b>${lang !== 'en' && html`<i>FOCUS ISLAND</i>`}</span>`} ids=${r?.taskId ? [r.taskId] : []} text=${() => `今天專注了 ${fmtDuration(minutesOn())}`} actions=${html`<${Leaf} onClick=${() => pane.go('#/focus/site')} />`} more=${more}>

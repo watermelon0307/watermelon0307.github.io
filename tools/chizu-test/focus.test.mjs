@@ -1,16 +1,22 @@
 // 專注：計時、暫停、時間到、休息、重新整理接得回來、補記、沉浸畫面、用說的。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', C: 'modules/focus/clock.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', G: 'core/settings.mjs', N: 'modules/focus/sound.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/focus', seed, more) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00', ...more }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.run = () => p.S(({ C }) => C.now()); p.logs = () => p.S(({ S }) => S.all('session').map((s) => ({ min: s.minutes, taskId: s.taskId, title: s.title, type: s.type, at: s.startAt, end: s.endAt })));
-    if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, typeof hash === 'function' ? hash(p.id) : hash); await p.waitForTimeout(800); return p;
+    if (seed) p.id = await p.S(seed);
+    const target = typeof hash === 'function' ? hash(p.id) : hash;
+    await p.evaluate((h) => { location.hash = h; }, target);
+    // 載入分頁後才會處理開始參數，等這一段確實開始再測重新整理。
+    await p.waitForSelector('.fo-home .cz-ph');
+    if (target.includes('start=')) await p.waitForURL(url => url.hash === '#/focus');
+    return p;
   };
   const wait = (p, ms = 300) => p.waitForTimeout(ms), task = ({ S }) => S.create('task', { title: '寫報告', firstStep: '打開大綱', estimate: 60 }).id;
   await Promise.all([

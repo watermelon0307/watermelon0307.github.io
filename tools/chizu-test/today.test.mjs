@@ -1,11 +1,11 @@
 // 我的今日：空白收成一行、勾選小工具、拖曳換位、拉大小、多套佈局、依時段切換、輸入卡。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', G: 'core/settings.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'modules/today/layout.mjs', M: 'core/samples.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', { seed, clock = '10:00', hash } = {}) => {
     const p = await open({ size, path: '/chizu/#/today', clock }); p.setDefaultTimeout(6000);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
@@ -17,7 +17,11 @@ await withBrowser(async ({ open }) => {
     T('還沒有內容的收成一行，加了就展開；也可以不顯示或照樣放卡片', async () => {
       const p = await start('desktop'), row = (t) => p.locator('.td-lines .td-sl', { hasText: t });
       assert.deepEqual(await p.cards(), ['health.day', 'today.focus', 'health.mood', 'today.week']); for (const t of ['今日行程', '今日待辦', '習慣島', '最近筆記']) assert.equal(await row(t).count(), 1, t);
-      await row('今日待辦').getByRole('button', { name: '加待辦' }).click(); await wait(p, 500); await p.keyboard.type('買牛奶'); await p.keyboard.press('Enter'); await wait(p, 700); assert.ok((await p.cards()).includes('today.tasks')); assert.equal(await row('今日待辦').count(), 0); assert.match(await p.locator('[data-id="today.tasks"]').textContent(), /0 \/ 1.*買牛奶/s);
+      await row('今日待辦').getByRole('button', { name: '加待辦' }).click();
+      await p.locator('.sh-cap-in textarea:focus').waitFor();
+      await p.keyboard.type('買牛奶'); await p.keyboard.press('Enter');
+      await p.locator('[data-id="today.tasks"]').getByText('買牛奶').first().waitFor();
+      assert.ok((await p.cards()).includes('today.tasks')); assert.equal(await row('今日待辦').count(), 0); assert.match(await p.locator('[data-id="today.tasks"]').textContent(), /0 \/ 1.*買牛奶/s);
       await p.S(({ G }) => G.set('today.blank', 'hide')); await wait(p); assert.equal(await p.locator('.td-lines').count(), 0); await p.S(({ G }) => G.set('today.blank', 'show')); await wait(p); assert.equal((await p.cards()).length, 8); assert.deepEqual(p.errors, []);
     }),
     T('編輯：勾選、拿掉再放回去、用選單和方向鍵改大小', async () => {

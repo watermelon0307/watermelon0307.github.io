@@ -51,16 +51,33 @@ class Unreadable extends Error {}
 /** 變數、換算表和前面幾行的結果。 */
 class Notebook {
   constructor({ now, vars, rates }, names) {
-    this.now = now ? parseISO(String(now)) || parseDate(String(now)) : null; this.names = names; this.vars = new Map(); this.rates = []; this.lines = [];
+    this.now = now ? parseISO(String(now)) || parseDate(String(now)) : null; this.names = names; this.vars = new Map(); this.prefix = {}; this.rates = []; this.lines = [];
     for (const [k, v] of Object.entries(vars || {})) this.setVar(k, typeof v === 'number' ? new Amount(v) : v);
     for (const [code, v] of Object.entries(rates || {})) if (MONEY.has(code.toLowerCase())) this.rates.push({ a: currencyUnit(MONEY.get(code.toLowerCase())), b: currencyUnit(CURRENCIES[0]), rate: +v });
   }
-  setVar(name, value) { this.vars.set(name.toLowerCase(), value); this.sorted = null; }
-  /** 最長的名字先比，「單價表」才不會被「單價」搶走。 */
+  // 一次插入，只沿著算式開頭往下找。長清單不用每算一行就重排所有變數。
+  setVar(name, value) {
+    const key = name.toLowerCase();
+    if (!key) return;
+    this.vars.set(key, value);
+    let node = this.prefix;
+    for (const ch of key) {
+      node.next ??= new Map();
+      if (!node.next.has(ch)) node.next.set(ch, {});
+      node = node.next.get(ch);
+    }
+    node.name = key;
+  }
+  /** 取最長的完整名字。「單價表」不被「單價」搶走，x 不會配到 x1。 */
   varAt(s) {
-    this.sorted ??= [...this.vars.keys()].sort((a, b) => b.length - a.length);
     const low = s.toLowerCase();
-    return this.sorted.find((name) => low.startsWith(name) && !(/[a-z0-9_]$/.test(name) && /[a-z0-9_]/.test(low[name.length] || ''))) ?? null;
+    let node = this.prefix, match = null;
+    for (const ch of low) {
+      node = node.next?.get(ch);
+      if (!node) break;
+      if (node.name && !(/[a-z0-9_]$/.test(ch) && /[a-z0-9_]/.test(low[node.name.length] || ''))) match = node.name;
+    }
+    return match;
   }
   today(offset = 0) { if (!this.now) throw new NoteError('這裡拿不到今天的日期。'); return new DateValue(Math.floor(this.now.serial) + offset, 'date'); }
   /** sum、avg 看「上面這一段」：往上到空白行或標題為止；total 看整份。加總的那一行自己不會再被加進去。 */
@@ -69,9 +86,9 @@ class Notebook {
     for (let i = this.lines.length - 1; i >= 0; i--) {
       const l = this.lines[i];
       if (kind !== 'total' && (l.kind === 'heading' || (l.kind === 'blank' && out.length))) break;
-      if (l.amount instanceof Amount && !l.amount.pct && !l.aggregate) out.unshift(l.amount);
+      if (l.amount instanceof Amount && !l.amount.pct && !l.aggregate) out.push(l.amount);
     }
-    return out;
+    return out.reverse();
   }
   aggregate(kind) {
     if (kind === 'prev') { const l = this.lines.findLast ? this.lines.findLast((x) => x.amount) : [...this.lines].reverse().find((x) => x.amount); if (!l) throw new NoteError('上面還沒有算好的結果。'); return l.amount; }
@@ -366,12 +383,13 @@ function shiftDate(d, a, sign) {
 // ── 一行一行算 ──────────────────────────────────────────────
 const HALF = { '（': '(', '）': ')', '，': ',', '．': '.', '＊': '*', '／': '/', '＋': '+', '－': '-', '＝': '=', '％': '%', '：': ':', '　': ' ' };
 const half = (s) => s.replace(/[（），．＊／＋－＝％：　０-９Ａ-Ｚａ-ｚ]/g, (c) => HALF[c] || String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); // 一個字換一個字，位置才對得上
-const NAME = /^\s*((?![\d.,]+\s*[:=])[^=:+*/^()%<>]*[\p{L}\p{M}][^=:+*/^()%<>]*?)\s*(=|:(?!\/\/))(?!=)\s*(?=\S)/u;
+// 先定位分隔符，再檢查名稱。沒有等號的長文字也只掃一次。
+const NAME = /^([^=:+*/^()%<>]+)(=|:(?!\/\/))(?!=)\s*(?=\S)/u;
 
 /** 把一行拆成「名字」和「算式」；1 美金 = 32.1 元 這種是在訂換算。 */
 function splitName(text) {
   const m = NAME.exec(text);
-  if (!m || (m[2] === ':' && /(?:^|[^A-Za-z\d])\d{1,2}$/.test(m[1]) && /^\d{2}(?!\d)/.test(text.slice(m[0].length)))) return { name: null, at: 0 };
+  if (!m || !/[\p{L}\p{M}]/u.test(m[1]) || (m[2] === ':' && /(?:^|[^A-Za-z\d])\d{1,2}$/.test(m[1]) && /^\d{2}(?!\d)/.test(text.slice(m[0].length)))) return { name: null, at: 0 };
   return { name: m[1].trim().replace(/^[-*•]\s+/, ''), at: m[0].length, sign: m[2] };
 }
 function customRate(name, value, book) {
@@ -427,7 +445,7 @@ function tryRead(text, book, offset) {
  */
 export function evaluateNote(text, { now = null, vars = null, rates = null } = {}) {
   const rows = String(text ?? '').split(/\r\n?|\n/), names = new Map();
-  rows.forEach((row, i) => { const { name } = splitName(half(row)); if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), i + 1); });
+  rows.forEach((row, i) => { const { name } = splitName(half(row.slice(0, MAX_LINE))); if (name && !names.has(name.toLowerCase())) names.set(name.toLowerCase(), i + 1); });
   const book = new Notebook({ now, vars, rates }, names);
   return rows.map((row, i) => { const r = evaluateLine(row, book); book.lines.push(r); const { amount, aggregate, ...out } = r; return { line: i + 1, ...out }; });
 }

@@ -17,3 +17,25 @@
 @container pane (max-width: 519px) { .se-ar li { grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); padding: 10px 0 12px; } .se-ar .se-ar-h { display: none; } .se-ar-n { grid-column: 2 / 4; } .se-ar-c:nth-of-type(1) { grid-column: 2; } .se-ar-c > span { display: block; } .se-ar em, .se-ar li > .cz-btn { grid-column: 2 / 4; } }
 .se-keys-h { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; } .se-keys-h > :first-child { flex: 1; } .se-keys ul { list-style: none; margin: 0; padding: 0; } .se-keys li { display: flex; align-items: center; gap: 12px; min-height: calc(46px + var(--dy, 0px)); border-bottom: 1px solid var(--line-2); --ic: 18px; } .se-keys li > .ic { color: var(--ink-2); } .se-keys li > span { flex: 1; } .se-keys h3 { margin: 28px 0 4px; font-size: var(--fs-b); font-weight: var(--w-t); } .se-key { display: inline-flex; gap: 6px; min-height: 36px; align-items: center; padding: 0 8px; border-radius: var(--r-s); } .se-key.is-none { font-size: var(--fs-s); color: var(--ink-3); } @media (hover: hover) { .se-key:hover { background: var(--fill); } }
 .se-rec { display: grid; gap: 12px; } .se-rec-b { height: 96px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--field); color: var(--ink-2); } .se-rec-b .cz-kbd { font-size: var(--fs-t); padding: 6px 12px; height: auto; } .se-rec p { margin: 0; font-size: var(--fs-s); color: var(--ink-2); } .se-rec p.is-bad { color: var(--bad); } .se-rec-f { display: flex; }
+
+/* 起司罐的使用範圍與逐條核對 */
+.se-memory-access { padding:10px 12px; border:1px solid var(--line-2); border-radius:var(--r-b); background:var(--surface) }
+.se-memory-access summary { padding:6px 0; cursor:pointer; font-weight:600 }
+.se-memory-access[open] summary { margin-bottom:8px }
+.se-memory-filter,.se-memory-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.se-memory-filter { padding:6px 12px }
+.se-memory-filter small { margin-inline-start:auto; color:var(--ink-2) }
+.se-memory-bar { font-size:var(--fs-s) }
+.se-memory-bar > :first-child { margin-inline-end:auto }
+.se-memory-pick { min-width:0; grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.se-memory-explain { display:grid; gap:6px; font-size:var(--fs-s); color:var(--ink-2) }
+.se-memory-list { display:grid; grid-template-columns:minmax(0,1fr); max-height:min(46vh,450px); overflow:auto; overscroll-behavior:contain; padding:3px; border:1px solid var(--line-2); border-radius:var(--r-l); background:var(--surface) }
+.se-memory-list > p { padding:10px }
+.se-memory-item { display:flex; align-items:center; gap:10px; min-height:48px; padding:12px; text-align:start; border-radius:var(--r-b); overflow-wrap:anywhere }
+.se-memory-item + .se-memory-item { border-top:1px solid var(--line-2) }
+.se-memory-item > .ic { flex:none; color:var(--ink-3) }
+.se-memory-item > span { display:grid; gap:4px; white-space:pre-wrap; min-width:0 }
+.se-memory-item small { color:var(--ink-2) }
+.se-memory-item[aria-checked=true] { background:var(--fill) }
+.se-memory-item[aria-checked=true] > .ic { color:var(--ink) }
+.se-memory-item:disabled { opacity:.6 }

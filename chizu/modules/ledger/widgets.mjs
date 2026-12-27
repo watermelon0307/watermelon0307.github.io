@@ -33,11 +33,44 @@ export function next({ size }) {
   return html`<${Box} title="固定收支" to="#/ledger/fixed"><div class="le-w-l"><${Due} />${l.map(({ sub: s, date }) => html`<${Go} key=${s.id + date} to="#/ledger/fixed" class="le-row"><${CatIcon} c=${iconFor(s)} /><span class="le-row-t"><b>${L.nameOf(s)}</b><small>${say(date)}</small></span><span class=${cx('le-a', 'is-' + s.type)}><b>${s.type === 'in' ? '+' : ''}${L.fmt(s.amount, s.currency)}</b></span></${Go}>`)}${!l.length && !L.dueSubs().length && html`<p class="td-quiet">接下來 30 天沒有固定收支。</p>`}</div></${Box}>`;
 }
 export function fund({ size }) {
-  if (shut()) return html`<${Shut} title="存錢目標" to="#/ledger/budget" />`;
-  const l = L.funds().filter((f) => !f.done).slice(0, { s: 1, m: 2, l: 4 }[size]); return html`<${Box} title="存錢目標" to="#/ledger/budget">${l.length ? html`<div class="le-w-l">${l.map((f) => html`<${Funds1} key=${f.id} f=${f} />`)}</div>` : html`<p class="td-quiet">還沒有存錢目標。</p>`}</${Box}>`;
+  if (shut()) return html`<${Shut} title="存錢目標" to="#/ledger/funds" />`;
+  const l = L.funds().filter((f) => !f.done).slice(0, { s: 1, m: 2, l: 4 }[size]); return html`<${Box} title="存錢目標" to="#/ledger/funds">${l.length ? html`<div class="le-w-l">${l.map((f) => html`<${Funds1} key=${f.id} f=${f} />`)}</div>` : html`<p class="td-quiet">還沒有存錢目標。</p>`}</${Box}>`;
 }
 const act = { label: '記一筆', run: () => openEntry() }, hid = (to = '#/ledger') => ({ text: '上鎖了', to });
 month.line = () => { if (shut()) return hid(); const { list, t } = spend(); return { text: list.length ? `花了 ${L.fmt(t.out)}` : '還沒有紀錄', to: '#/ledger', blank: !list.length && !L.budgetOf('all'), act }; };
 recent.line = () => { if (shut()) return hid(); const e = L.pick({ to: today() })[0]; return { text: e ? `${L.nameOf(e)} ${L.fmt(e.amount, e.currency)}` : '還沒有紀錄', to: '#/ledger', blank: !e, act }; };
 next.line = () => { if (shut()) return hid('#/ledger/fixed'); const d = L.dueSubs().filter((s) => !s.auto).length, s = soon()[0]; return { text: d ? `${d} 筆到期待確認` : s ? `${L.nameOf(s.sub)}，${diffDays(today(), s.date)} 天後` : '30 天內沒有', to: '#/ledger/fixed', blank: !d && !s }; };
-fund.line = () => { if (shut()) return hid('#/ledger/budget'); const f = L.funds().find((x) => !x.done), x = f && L.fundOf(f); return { text: f ? `${titleOf(f)}，${x.p >= 1 ? '存到了' : `${Math.floor(x.p * 100)}%`}` : '還沒有目標', to: '#/ledger/budget', blank: !f }; };
+fund.line = () => { if (shut()) return hid('#/ledger/funds'); const f = L.funds().find((x) => !x.done), x = f && L.fundOf(f); return { text: f ? `${titleOf(f)}，${x.p >= 1 ? '存到了' : `${Math.floor(x.p * 100)}%`}` : '還沒有目標', to: '#/ledger/funds', blank: !f }; };
+
+const budgetLink='#/ledger/budget', renewalLink='#/ledger/fixed?t=sub';
+function todayAmount(){
+  const day=today(), t=L.total(L.pick({from:day,to:day}));
+  return {text:L.fmt(t.out),detail:t.n?`${t.n} 筆交易${t.miss?' · 部分缺匯率':''}`:'今天還沒記帳',to:'#/ledger/journal?day='+day,act};
+}
+function budgetAmount(){
+  const x=L.budgetOf('all');
+  return {text:x?.miss?'待核對匯率':x?(x.over?'超出 ':'剩下 ')+L.fmt(Math.abs(x.left)):'設定本月預算',to:budgetLink,
+    detail:x?`已支出 ${L.fmt(x.used)}${x.miss?' · 部分缺匯率':''}`:'開始追蹤生活支出',blank:!x};
+}
+function nextCharge(){
+  const s=L.subs().filter(s=>L.live(s)&&L.asOf(s)==='sub').sort((a,b)=>a.next.localeCompare(b.next))[0];
+  return {text:s?L.nameOf(s):'還沒有訂閱',detail:s?`${s.next} · ${L.fmt(s.amount,s.currency)}`:'新增訂閱與到期提醒',to:renewalLink,blank:!s};
+}
+function metric(title,load,to){
+  function Widget(){
+    if(shut())return html`<${Shut} title=${title} to=${to}/>`;
+    const x=load();
+    return html`<${Box} title=${title} to=${x.to} action=${html`<${Eye}/>${x.act&&html`<${Add}/>`}`}>
+      <${Go} to=${x.to} class="le-w"><p class="le-w-n"><b>${x.text}</b></p><small>${x.detail}</small></${Go}>
+    </${Box}>`;
+  }
+  Widget.line=()=>{
+    if(shut())return hid(to);
+    const x=load();
+    return {...x,text:title+' · '+x.text+(title==='下次訂閱扣款'&&!x.blank?' · '+x.detail:'')};
+  };
+  return Widget;
+}
+export const daySpend=metric('今日支出',todayAmount,'#/ledger/journal');
+export const budgetLeft=metric('本月預算',budgetAmount,budgetLink);
+export const renewal=metric('下次訂閱扣款',nextCharge,renewalLink);

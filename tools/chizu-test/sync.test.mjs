@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 import { reconcile, entries, cmp } from '../../chizu/modules/sync/reconcile.mjs';
 import { sign } from '../../chizu/modules/sync/remotes.mjs';
 
@@ -40,7 +40,7 @@ const files = new Map(), srv = createServer((q, r) => {
     const l = [...files].filter(([k]) => k.startsWith(p) && !k.slice(p.length).includes('/')); return l.length ? end(207, `<?xml version="1.0"?><D:multistatus xmlns:D="DAV:"><D:response><D:href>${p}</D:href><D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>${l.map(([k, f]) => `<D:response><D:href>${encodeURI(k)}</D:href><D:propstat><D:prop><D:getetag>${f.t.replace(/"/g, '&quot;')}</D:getetag><D:getcontentlength>${f.b.length}</D:getcontentlength><D:resourcetype/></D:prop></D:propstat></D:response>`).join('')}</D:multistatus>`) : end(404); });
 });
 await new Promise((ok) => srv.listen(0, '127.0.0.1', ok)); const PORT = srv.address().port;
-if (!only || only.split(',').some((k) => !k.startsWith('規則'))) await withBrowser(async ({ open }) => {
+if (!only || only.split(',').some((k) => !k.startsWith('規則'))) await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', seed, hash = '#/today') => {
     const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
@@ -51,8 +51,10 @@ if (!only || only.split(',').some((k) => !k.startsWith('規則'))) await withBro
   const titles = (p) => p.S(({ S }) => S.everything().map((o) => o.title).sort());
   await Promise.all([
     T('同步：兩台接同一個地方，內容、圖片、偏好互相到；各改各的都留著；刪除會跟', async () => {
-      const a = await start('desktop', async ({ S, B, G }) => { const r = await B.blobs.put(new Blob(['圖'], { type: 'image/png' }), { name: 'a.png' }), id = r.id || r; G.set('ai.about', '養貓'); return [S.create('note', { title: '第一篇', cover: id }).id, id]; }), b = await start('phone', ({ S }) => S.create('task', { title: '手機的待辦' }).id), [n, img] = a.id;
-      await join(a, 'r1'); await a.getByText('都一樣了').waitFor(); await join(b, 'r1'); await b.getByText('都一樣了').waitFor(); assert.deepEqual(await titles(b), ['手機的待辦', '第一篇'].sort()); assert.equal(await b.S(async ({ B, a: x }) => { const f = await B.blobs.get(x); return (await f.blob.text()) + f.name; }, img), '圖a.png'); assert.equal(await b.S(({ G }) => G.peek('ai.about')), '養貓'); assert.deepEqual(await overflow(b), []);
+      const a = await start('desktop', async ({ S, B, G }) => { const r = await B.blobs.put(new Blob(['圖'], { type: 'image/png' }), { name: 'a.png', private: true }), id = r.id || r; G.set('ai.about', '養貓'); return [S.create('note', { title: '第一篇', cover: id }).id, id]; }), b = await start('phone', ({ S }) => S.create('task', { title: '手機的待辦' }).id), [n, img] = a.id;
+      await join(a, 'r1'); await a.getByText('都一樣了').waitFor(); await join(b, 'r1'); await b.getByText('都一樣了').waitFor(); assert.deepEqual(await titles(b), ['手機的待辦', '第一篇'].sort()); assert.equal(await b.S(async ({ B, a: x }) => { const f = await B.blobs.get(x); return (await f.blob.text()) + f.name; }, img), '圖a.png');
+      assert.equal(await b.S(async ({ B, a: x }) => (await B.blobs.get(x)).private, img),true);
+      assert.equal(await b.S(({ G }) => G.peek('ai.about')), '養貓'); assert.deepEqual(await overflow(b), []);
       await b.S(({ S, a: x }) => S.update(x, { title: '手機改的' }), n); await a.S(({ S, a: x }) => S.update(x, { tags: ['電腦加的'] }), n); await btn(a, '現在同步').click(); await wait(a, 900); await btn(b, '現在同步').click(); await wait(b, 900); await btn(a, '現在同步').click(); await wait(a, 900); for (const p of [a, b]) assert.deepEqual(await p.S(({ S, a: x }) => [S.peek(x).title, S.peek(x).tags], n), ['手機改的', ['電腦加的']]); assert.match(await a.locator('.sy').innerText(), /手機|iPhone|Android|電腦/); assert.match(await a.locator('.sh-save').innerText(), /已同步/);
       await a.S(({ S, a: x }) => S.remove(x), n); await a.S(({ Y }) => Y.sync()); await b.S(({ Y }) => Y.sync()); assert.ok(await b.S(({ S, a: x }) => !!S.peek(x).deletedAt, n)); await b.S(({ S, a: x }) => S.destroy(x), n); await b.S(({ Y }) => Y.sync()); await a.S(({ Y }) => Y.sync()); assert.equal(await a.S(({ S, a: x }) => S.has(x), n), false); assert.deepEqual([...a.errors, ...b.errors].filter((x) => !/status of 40[45]/.test(x)), []);
     }),
@@ -64,7 +66,7 @@ if (!only || only.split(',').some((k) => !k.startsWith('規則'))) await withBro
     }),
     T('同步：放在資料夾；重新接上不會蓋掉新改的；少了很多東西會先停', async () => {
       const p = await start('desktop', ({ S }) => Array.from({ length: 30 }, (_, i) => S.create('note', { title: '篇' + i }).id)); const link = () => p.S(async ({ Y }) => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('room', { create: true }); return Y.connect({ type: 'folder', name: 'room' }, { dir: d }); }); await link(); await p.S(({ S, a }) => S.update(a, { title: '第一版' }), p.id[0]); await p.S(({ Y }) => Y.sync()); await p.S(({ Y }) => Y.disconnect()); await p.S(({ S, a }) => S.update(a, { title: '斷線後改的' }), p.id[0]); await link(); assert.equal(await p.S(({ S, a }) => S.peek(a).title, p.id[0]), '斷線後改的');
-      await p.S(({ S, a }) => S.destroy(a), p.id.slice(1)); await p.go('#/sync'); await btn(p, '現在同步').click(); await wait(p, 700); assert.match(await p.locator('.sy-now').innerText(), /少了 29 樣/); await btn(p, '看怎麼辦').click(); await wait(p); await btn(p, '照樣同步').click(); await wait(p, 900); assert.match(await p.locator('.sy-now').innerText(), /都一樣了/); await p.S(({ G }) => G.set('ai.localOnly', true)); assert.ok(await p.S(({ Y }) => Y.sync()));
+      await p.S(({ S, a }) => S.destroy(a), p.id.slice(1)); await p.go('#/sync'); await btn(p, '現在同步').click(); await wait(p, 700); assert.match(await p.locator('.sy-now').innerText(), /少了 29 樣/); await btn(p, '看怎麼辦').click(); await wait(p); await btn(p, '照樣同步').click(); await wait(p, 900); assert.match(await p.locator('.sy-now').innerText(), /都一樣了/); assert.equal(await p.S(({ S })=>S.all('note').length),1,'重連後的舊紀錄不會把已移除的筆記放回來'); await p.S(({ G }) => G.set('ai.localOnly', true)); assert.ok(await p.S(({ Y }) => Y.sync()));
     }),
     T('備份：上密碼、放回（加進來、整個換掉）、金鑰不在裡面、壞檔案說清楚', async () => {
       const p = await start('phone', async ({ S, B, K, G }) => { const r = await B.blobs.put(new Blob(['照片'])); S.create('note', { title: '有圖', cover: r.id || r }); S.create('task', { title: '乙' }); await K.secrets.set('k', 'super-secret-key'); G.set('cal.step', 30); return S.all('note')[0].id; }, '#/sync'); await btn(p, '備份成檔案').click(); await wait(p); await p.getByLabel('密碼', { exact: true }).last().fill('喵'); const [d] = await Promise.all([p.waitForEvent('download'), btn(p, '存成檔案').click()]), path = await d.path(); assert.match(d.suggestedFilename(), /^芝芝備份-.+\.chizu$/); await wait(p); assert.match(await p.locator('.sy-top').innerText(), /上次備份/); assert.equal(await p.S(async ({ U }) => { const r = await U.makeBackup(); return new TextDecoder().decode(await r.blob.arrayBuffer()).includes('super-secret'); }), false);

@@ -20,10 +20,12 @@ export class Sheet {
   }
 
   // 目前看得到的範圍有沒有超出上次畫的
-  covers(cam) {
+  covers(cam, moving = false) {
     const c = this.cam;
     if (!c || c.w !== cam.w || c.h !== cam.h) return false;
     const k = cam.zoom / c.zoom;
+    // 僅在移動中允許把已覆蓋整張圖的縮圖繼續縮小。一般查詢維持原倍率限制，停下由 crisp 補回實際線寬。
+    if (this.whole) return k <= 2.2 && k >= (moving ? 0.11 : 0.45);
     if (k > 2.2 || k < 0.45) return false;
     const hw = (cam.w / 2 + this.pad) / c.zoom, hh = (cam.h / 2 + this.pad) / c.zoom, vw = cam.w / 2 / cam.zoom, vh = cam.h / 2 / cam.zoom;
     return Math.abs(cam.x - c.x) + vw <= hw + 0.01 && Math.abs(cam.y - c.y) + vh <= hh + 0.01;
@@ -32,6 +34,7 @@ export class Sheet {
   crisp(cam) { const c = this.cam; return !!c && c.zoom === cam.zoom && c.x === cam.x && c.y === cam.y; }
 
   draw(cam, dpr = globalThis.devicePixelRatio) {
+    this.whole = false;
     this.fit(cam);
     const ctx = this.el.getContext('2d'), k = cam.zoom * this.dpr;
     ctx.setTransform(1, 0, 0, 1, 0, 0);

@@ -13,6 +13,7 @@
 //   opts.header     false（預設）| '文字'（置中）| { left, center, right }；第一頁有大標題，預設不印頁首，要印給 firstHeader:true
 //   opts.footer     同上，預設 '{page} / {pages}'；false：不要
 //                   文字裡可以放 {page} 第幾頁、{pages} 共幾頁、{title} 標題
+//   opts.verify    個人資料列印前再檢查一次存取範圍，失效時拋出錯誤
 //   opts.urls       true：連結後面印出網址（印成紙本才需要）
 import { PAGE_STYLE } from './html-style.mjs';
 import { escapeText } from './chars.mjs';
@@ -96,6 +97,7 @@ async function run(html, title, opts) {
   const agent = navigator.userAgent;
   if (IN_APP.test(agent)) throw new PrintError('這個 App 裡的瀏覽器不能列印。請從右上角選單選「用瀏覽器開啟」，再列印一次');
   if (typeof window.print !== 'function') throw new PrintError('這個瀏覽器沒有列印功能，請改用 Chrome、Safari 或 Firefox');
+  opts.verify?.();
   const page = printDocument(html, title, opts);
   if (/Android.*Firefox\//.test(agent)) return openTab(page);                        // 這個瀏覽器印不了 iframe
   const box = await load(page), win = box.contentWindow, doc = box.contentDocument;
@@ -103,6 +105,7 @@ async function run(html, title, opts) {
   for (const d of doc.querySelectorAll('details')) d.open = true;                    // 收起來的也要印出來
   if (!hasMarginBoxes()) repeatBars(doc, title, opts);
   await settle(doc);
+  try { opts.verify?.(); } catch(e) { box.remove(); throw e; }
   // 存成 PDF 的檔名，有的瀏覽器看外面這一頁的標題
   const was = document.title, name = title || doc.title;
   if (name) document.title = name;

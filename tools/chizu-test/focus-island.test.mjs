@@ -1,12 +1,12 @@
 // 專注小島：十二種方式、自動接下去、階段、心流、葉幣與工地、音景、預設、自習室、統計、用說的。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 import { phaseAt } from '../../chizu/modules/focus/hall-time.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', C: 'modules/focus/clock.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', G: 'core/settings.mjs', N: 'modules/focus/sound.mjs', Y: 'modules/focus/yard.mjs', H: 'modules/focus/hall.mjs', B: 'modules/focus/begin.mjs', A: 'modules/focus/stats.mjs', F: 'core/leaf.mjs', P: 'modules/focus/split.mjs', M: 'modules/focus/acts.mjs', K: 'modules/habits/code.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/focus', seed, more) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00', ...more }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
@@ -60,7 +60,22 @@ await withBrowser(async ({ open }) => {
       const s = await p.S(({ P }) => ['寫報告 90 分鐘', '複習考試，四段', '每段 40 分鐘，三段練吉他', '看書'].map((t) => { const q = P.splitUp(t, { minutes: 25, rest: 5 }); return [q.title, q.steps.length, q.steps[0].minutes, q.steps[0].act]; })); assert.deepEqual(s, [['寫報告', 3, 30, 'work'], ['複習考試', 4, 25, 'study'], ['練吉他', 3, 40, 'music'], ['看書', 3, 25, 'read']]); assert.deepEqual(p.errors, []);
     }),
     T('每一頁在小手機、平板、英文都不會左右超出；深色也沒有錯誤', async () => {
-      for (const [size, o] of [['phone', {}], ['tablet', { dark: true }]]) { const p = await start(size, '#/focus', null, o); for (const h of ['', '/scene', '/sound', '/log', '/site', '/plan', '/plan?ai=1', '/hall', '/hall/open50', '/hall/none', '/nope']) { await p.evaluate((x) => { location.hash = '#/focus' + x; }, h); await wait(p, 450); assert.ok(await p.locator('.fo .cz-ph').count(), h); assert.deepEqual(await overflow(p), [], size + h); } assert.deepEqual(p.errors, []); }
+      const locales=[['phone',{}],['tablet',{dark:true}],['small',{init:()=>localStorage.setItem('warmth.lang','en')}]];
+      for(const [size,o] of locales){
+        const p=await start(size,'#/focus',null,o);
+        // 路由會非同步載入。等標題和字型排好，避免量到前一頁。
+        await p.waitForSelector('.fo-home .cz-ph');
+        for(const h of ['', '/scene', '/sound', '/log', '/site', '/plan', '/plan?ai=1', '/hall', '/hall/open50', '/hall/none', '/nope']){
+          await p.evaluate(x=>{location.hash='#/focus'+x;},h);
+          await p.waitForFunction(x=>location.hash==='#/focus'+x,h);
+          await p.waitForSelector('.fo .cz-ph');
+          await p.evaluate(()=>document.fonts.ready.then(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())))));
+          assert.ok(await p.locator('.fo .cz-ph').count(),size+h);
+          assert.deepEqual(await overflow(p),[],size+h);
+        }
+        assert.deepEqual(p.errors,[]);
+        await p.context().close();
+      }
     })
   ].filter(Boolean));
 });

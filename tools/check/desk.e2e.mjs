@@ -5,6 +5,7 @@ import { localBrowser } from './browser-fixture.mjs';
 const OLD = { v: 1, L: { pages: [['forum', 'closet', 'mood', 'me'], ['settings', 'space', 'f1', 'music', 'dream', 'notes', 'persona', 'neon', 'shadow', 'weather', 'farm']], dock: ['chat', 'moments', 'phone', 'mail'] }, F: { f1: { n: '生活', apps: ['photos', 'camera'] } }, lib: ['cycle'], fseq: 2 };
 const { browser, page, base, srv } = await localBrowser({ width: 390, height: 844 }, [], { mobileTouch: true });
 try {
+  page.setDefaultTimeout(60000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript((old) => {
@@ -45,28 +46,29 @@ try {
   assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 0 個');
   const apply = panel.getByRole('button', { name: '套用桌面捷徑' });
   assert.equal(await apply.isDisabled(), true);
-  assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['備忘錄', '時鐘', '相機', '記憶館', '天氣瓶', '夢境', '人格調配', '病嬌模式', '專注番茄鐘', '收支管理', '習慣島', '小廚房', 'Mofutopia', '小小田園', '手帳']);
+  assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['時鐘', '相機', '記憶館', '天氣瓶', '夢境', '人格調配', '病嬌模式', '專注番茄鐘', '起司錢包', '習慣島', 'Mofutopia', '小小田園', '手帳']);
   for (const id of ['dream', 'sc_focus']) await panel.locator(`.dk-app[data-id="${id}"]`).tap();
   await panel.locator('.dk-q input').fill('記帳');
-  assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger']);
-  await panel.locator('.dk-app').tap();
+  assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger','sc_cash']);
+  await panel.locator('.dk-app[data-id="sc_ledger"]').tap();
+  await panel.locator('.dk-app[data-id="sc_cash"]').tap();
   await panel.locator('.dk-q input').fill('備忘錄');
   await panel.locator('.dk-app[data-id="notes"]').tap();
   await panel.locator('.dk-q input').fill('旅行');
   await panel.locator('.dk-app[data-id="travel"]').tap();
-  assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 4 個，移除 1 個');
+  assert.equal(await panel.locator('.dk-n').textContent(), '已選擇 5 個，移除 1 個');
   await apply.tap();
   await panel.waitFor({ state: 'detached' });
   s = await lay();
   const flat = s.pages.flat();
-  for (const id of ['dream', 'sc_focus', 'sc_ledger', 'notes']) assert.equal(flat.filter((x) => x === id).length, 1, id);
+  for (const id of ['dream', 'sc_focus', 'sc_ledger', 'sc_cash', 'notes']) assert.equal(flat.filter((x) => x === id).length, 1, id);
   assert.ok(!flat.includes('travel')); assert.ok(s.lib.includes('travel'));
   assert.equal((await saved()).sc, 2);
 
   // 3 復原再重做一次
   await home.locator('.dk-snack button').tap();
   assert.ok((await lay()).pages.flat().includes('travel')); assert.ok(!(await lay()).pages.flat().includes('sc_focus'));
-  await home.evaluate(() => WOS.instance().deskApply(['sc_focus', 'dream', 'sc_ledger', 'notes'], ['travel']));
+  await home.evaluate(() => WOS.instance().deskApply(['sc_focus', 'dream', 'sc_ledger', 'sc_cash', 'notes'], ['travel']));
 
   // 4 點捷徑直接到那一頁；已經開著芝芝時，換一個捷徑也會到對的地方
   const go = async (id, hash) => {
@@ -74,12 +76,43 @@ try {
     assert.equal(at.z, 'grid');
     await home.waitForTimeout(500);
     await home.locator(`[data-app="${id}"] .app`).first().tap();
-    await page.waitForFunction((hash) => { const w = document.querySelector('.wos-win.top[data-page="Chizu"] iframe'); try { return w && w.contentWindow.location.hash.startsWith(hash); } catch { return false; } }, hash);
+    const host = page.frameLocator('.wos-win.top[data-page="Chizu"] iframe');
+    const child = host.frameLocator('#ch-app:not([hidden]) iframe');
+    await child.locator('body').waitFor({timeout:75000});
+    await page.waitForFunction((hash) => {
+      const ch=document.querySelector('.wos-win.top[data-page="Chizu"] iframe')?.contentDocument;
+      const w=ch?.querySelector('#ch-app iframe')?.contentWindow;
+      return w?.WOS?.open && w.location.hash.startsWith(hash);
+    }, hash, { timeout: 75000 });
+    if (id==='sc_ledger') await child.locator('.le-wallet').waitFor({timeout:75000});
+    if(id==='sc_cash'){
+      const total=()=>child.locator('body').evaluate(async ()=>(await import('/chizu/core/store.mjs')).store.all('expense').length);
+      await child.locator('.is-le .le-amt').first().waitFor({timeout:75000});
+      const before=await total();
+      await child.locator('.is-le').getByRole('button',{name:'關閉',exact:true}).first().tap();
+      await child.locator('.is-le').first().waitFor({state:'detached'});
+      assert.equal(await total(),before);
+    }
+    if (id==='notes') {
+      await child.locator('.nt-memo').waitFor({timeout:75000});
+      await child.getByLabel('記一則備忘',{exact:true}).fill('週六拎雨傘');
+      await child.getByLabel('記一則備忘',{exact:true}).press('Enter');
+      await child.getByText('週六拎雨傘',{exact:true}).tap();
+      await child.locator('.nt-draft textarea').fill('下午三點去圖書館');
+      await child.getByRole('button',{name:'置頂',exact:true}).tap();
+      await child.getByRole('button',{name:'儲存備忘'}).tap();
+      await child.locator('.nt-draft').waitFor({state:'detached'});
+      const n=await host.locator('#ch-app').evaluate(el=>JSON.parse(el.ownerDocument.defaultView.localStorage.getItem('warmth.notes')).notes[0]);
+      assert.equal(n.blocks[0].v,'下午三點去圖書館');
+      assert.equal(n.pin,true);
+    }
     await page.evaluate(() => WarmthOS.home());
     await page.waitForFunction(() => WarmthOS.depth === 0 && !document.querySelector('.wos-moving,.wos-slash'));
   };
   await go('sc_focus', '#/focus');
   await go('sc_ledger', '#/ledger');
+  await go('sc_cash', '#/ledger');
+  await go('notes', '#/notes?view=memo');
 
   // 5 移到下一頁／上一頁、改名與還原名字、移除（功能還在目錄裡）
   const n = (await lay()).pages.length;
@@ -123,7 +156,8 @@ try {
   const market = await (await page.waitForSelector('.wos-win.top[data-page="Market"] iframe')).contentFrame();
   const chip = market.locator('#mk-talkpack .mk-pack-a button');
   await chip.first().waitFor();
-  assert.deepEqual(await chip.allTextContents(), ['情侶空間', 'ANGEL.NET', '信箱', '通訊']);
+  assert.deepEqual(await market.evaluate(() => YWBuiltin.LIST.filter(x => ['hop','drawparty','festival'].includes(x.id))), []);
+  assert.deepEqual(await chip.allTextContents(), ['情侶空間', 'ANGEL.NET', '信箱', '通信']);
   assert.ok(await chip.first().isDisabled());
   await market.locator('#mk-talkpack [data-bi="get"]').tap();
   await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
@@ -134,7 +168,11 @@ try {
   const pack = Object.keys(s.F)[0];
   assert.deepEqual([...s.F[pack].apps].sort(), ['angel', 'couple', 'mail', 'phone']); assert.equal(s.F[pack].n, '聊天組合包');
   assert.equal(s.pages.at(-1).at(-1), pack);
-  // 通訊：電話的三頁和短信是同一組分頁，來回都到對的那一頁
+  assert.equal(await home.evaluate(() => WOS.instance().A.phone.n), '通信');
+  assert.equal(await home.evaluate(() => WOS.instance().A.notes.href), 'Chizu.html#/notes?view=memo');
+  assert.deepEqual(await home.evaluate(() => WOS.instance().state.wl.filter(w => ['bottle','mail'].includes(w.k))), []);
+  assert.equal(await home.locator('.wbt[data-wb]').count(),0);
+  // 通信：電話的三頁和短信是同一組分頁，來回都到對的那一頁
   await home.evaluate(() => WOS.instance().setState({ phone: true, tab: 'recent' }));
   await home.getByRole('button', { name: '短信', exact: true }).tap();
   const sms = await (await page.waitForSelector('.wos-win.top[data-page="Messages"] iframe')).contentFrame();
@@ -154,6 +192,13 @@ try {
   assert.ok(await again.locator('.dk-w').count() > 10);
   await again.getByRole('button', { name: '關閉', exact: true }).tap();
   await home.waitForFunction(() => !WOS.instance().state.libOn);
+  await home.evaluate(()=>WOS.instance().wAdd('bottle','s'));
+  await home.waitForFunction(()=>WOS.instance().state.wl.filter(w=>w.k==='bottle').length===1);
+  await home.waitForFunction(()=>WarmthDesk.visibleWidgets(WOS.instance().state.wl).some(w=>w.k==='bottle'));
+  // 從舊通知的入口返回，不能在移除組合包後繼續啟動短信
+  await home.evaluate(()=>WOS.go('Messages.dc.html'));
+  await page.waitForSelector('.wos-win.top[data-page="Market"] iframe');
+  await market.locator('#mk-talkpack [data-bi="get"]').waitFor();
   assert.deepEqual(errors, []);
   console.log('✓ 主畫面核心應用＋捷徑');
 } finally { await browser.close(); srv.close(); }

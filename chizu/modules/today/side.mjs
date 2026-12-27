@@ -1,8 +1,9 @@
 // 右側的小工具：挑幾個一直放在旁邊，換到哪一頁都看得到。和芝芝的側邊助手共用右邊那一欄，一次放一種。
-import { html, useRef } from '../../core/lib.mjs';
+import { drawers } from './drawers.mjs';
+import { html, useRef,useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { widgets, modules, widgetList, moduleList, regSig } from '../../core/registry.mjs';
-import { Btn, IconBtn, Icon, Empty, sheet, useAsync, useSort, moveIn, cx, loadCSS } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Search, Empty, sheet, useAsync, useSort, moveIn, cx, loadCSS } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { showAI } from '../../shell/state.mjs';
 import { load, ready, Body } from './board.mjs';
@@ -17,6 +18,8 @@ export default function Side({ onClose }) {
 }
 const pick = () => sheet(() => html`<${Pick} />`, { title: '選擇小工具', icon: 'squares-four', size: 's' });
 function Pick() {
+  const [q,set]=useState('');
   const has = new Set(settings.get('kit.items', KIT)), order = moduleList().map((m) => m.id), l = widgetList().filter((w) => (w.sizes || ['m']).some((s) => s === 's' || s === 'm')).sort((a, b) => order.indexOf(a.module) - order.indexOf(b.module));
-  return html`<div class="cz-list">${l.map((w) => html`<button type="button" key=${w.id} class="cz-row" role="checkbox" aria-checked=${has.has(w.id)} onClick=${() => flip(w.id)}><span class="cz-row-main"><span class=${cx('cz-row-ic', 't-' + (w.tint || modules.get(w.module)?.tint || 'cheese'))}><${Icon} n=${w.icon} /></span><span class="cz-row-tx"><b>${w.title}</b></span></span><${Icon} n=${has.has(w.id) ? 'check' : 'plus'} /></button>`)}</div>`;
+  const match=l.filter(w=>[w.title,w.desc,w.drawer].join(' ').toLowerCase().includes(q.trim().toLowerCase()));
+  return html`<${Search} value=${q} onInput=${set} placeholder="搜尋小工具"/><div class="cz-list">${drawers(match,has,!!q.trim(),(w) => html`<button type="button" key=${w.id} class="cz-row" role="checkbox" aria-checked=${has.has(w.id)} onClick=${() => flip(w.id)}><span class="cz-row-main"><span class=${cx('cz-row-ic', 't-' + (w.tint || modules.get(w.module)?.tint || 'cheese'))}><${Icon} n=${w.icon} /></span><span class="cz-row-tx"><b>${w.title}</b></span></span><${Icon} n=${has.has(w.id) ? 'check' : 'plus'} /></button>`)}</div>`;
 }

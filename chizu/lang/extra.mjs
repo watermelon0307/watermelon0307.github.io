@@ -558,4 +558,33 @@ AI 筆記整理|AI note tidying|AI ノート整理|AI 노트 정리
 提醒我複習|Remind me to review|復習をお知らせ|복습 알려 주기
 {n} 條|{n} automation[s]|{n} 件|{n}개
 模型與金鑰|Models & keys|モデルとキー|모델과 키
+製作簡報|Create slides|スライドを作る|슬라이드 만들기
+簡報設計|Slide editor|スライドの編集|슬라이드 편집기
+製作簡報會先用整理結果。若留白，則用來源內容與補充文字。以 ## 分段。|Slides use the result, or the sources and added text if the result is empty. Start each section with ##.|整理結果が空のときは元の資料と補足を使います。各セクションは ## で区切ります。|정리 결과가 비어 있으면 원본과 추가 텍스트를 사용해요. 각 단락을 ##로 시작하세요.
+PDF、DOCX、XLSX、PPTX、CSV、文字、字幕、圖片、錄音與影片。連結讀不到時，可以直接貼上內容。|PDF, DOCX, XLSX, PPTX, CSV, text, subtitles, images, audio and video. If a link fails, paste its contents.|PDF・DOCX・XLSX・PPTX・CSV・テキスト・字幕・画像・録音・動画に対応。開けないリンクは内容を貼り付けてください。|PDF, DOCX, XLSX, PPTX, CSV, 텍스트, 자막, 사진, 녹음, 동영상. 링크를 열 수 없으면 내용을 붙여넣으세요.
+簡報段落|Slide sections|セクション|슬라이드 구역
+簡報預覽|Preview slides|スライドのプレビュー|슬라이드 미리보기
+這段內容較長，已自動分頁。|This section continues on additional slides.|長いセクションを複数ページに分けました。|긴 단락을 여러 슬라이드로 나누었어요.
+簡報配色|Slide palette|配色|슬라이드 색상
+複製段落|Duplicate section|セクションを複製|구역 복제
+刪除段落|Delete section|セクションを削除|구역 삭제
+復原段落操作|Undo section change|セクション操作を戻す|구역 변경 취소
+投影片標題|Slide title|スライドのタイトル|슬라이드 제목
+投影片內容|Slide text|スライドの内容|슬라이드 본문
+每行一個重點。|One idea per line.|1 行に 1 項目。|한 줄에 한 가지 내용을 입력하세요.
+新增段落|Add section|セクションを追加|구역 추가
+套用大綱|Use outline|構成を反映|개요 적용
+請先填妥每段標題。|Give each section a title.|各セクションにタイトルを付けてください。|각 구역에 제목을 입력하세요.
+離開工作室前請下載簡報，或套用大綱後存成筆記。|Before leaving, download the slides or apply the outline and save it as a note.|閉じる前にスライドをダウンロードするか、構成を反映してノートに保存してください。|나가기 전에 슬라이드를 다운로드하거나 개요를 적용하고 노트로 저장하세요.
+日光|Sunlit|陽光|햇살
+遠海|Ocean|海|바다
+晚霞|Sunset|夕焼け|노을
+月夜|Moonlight|月夜|달밤
+分欄|Split|段組み|나누기
+引言|Quote|引用|인용
+準備簡報草稿|Prepare a slide draft|スライドの下書きを作る|슬라이드 초안 만들기
+簡報草稿已開啟或逾時，請重新製作。|This draft was opened or expired. Create it again.|開封済みまたは期限切れです。もう一度作成してください。|이미 열었거나 만료된 초안이에요. 다시 만들어 주세요.
+每頁可編輯。長表會自動分頁。|Editable slides. Longer tables continue across slides.|全ページを編集できます。長い表は複数ページに分かれます。|모든 슬라이드를 편집할 수 있어요. 긴 표는 자동으로 나눠요.
+報表太長，請縮短期間或改用 Excel。|Shorten the date range or use Excel for this long report.|期間を短くするか、Excel で書き出してください。|보고서가 너무 길어요. 기간을 줄이거나 Excel을 선택하세요.
+簡報太長，請分段製作。|The deck is too long. Split it into shorter parts.|長いため、分割して作成してください。|슬라이드가 너무 길어요. 나누어 만들어 주세요.
 `;

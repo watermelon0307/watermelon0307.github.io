@@ -1,7 +1,9 @@
 // 外面的資料與其他功能的統計：天氣、網路請求、訂閱來源、檔案、記憶卡、習慣、專注、收支、空間、生日、訂閱。
 import { store } from '../../core/store.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import {walletReady} from './review.mjs';
+import { titleOf,canLeave } from '../../core/registry.mjs';
 import { blobs, blobIdsIn } from '../../core/blobs.mjs';
+import {mayUseFile,restrictedFiles} from '../../core/file-access.mjs';
 import { db } from '../../core/db.mjs';
 import { today, addDays, dateOf, diffDays, fmtRelDay, fmtDuration } from '../../core/time.mjs';
 import { defineNode } from '../registry.mjs';
@@ -72,16 +74,15 @@ defineNode({
 /** 檔案編號、物件、輸出（{ blobId }、fileRow）→ 檔案那一筆；找不到時說明 */
 export async function fileOf(v) {
   const x = Array.isArray(v) ? v[0] : v, id = typeof x === 'string' && x.startsWith('blob_') ? x : [...blobIdsIn(typeof x === 'string' ? store.peek(x) : x)][0], got = id && (await blobs.get(id));
-  if (!got) throw fail('找不到這個檔案，可能已刪除，請重新選擇', 'notfound'); return got;
+  if (!mayUseFile(got)) throw fail('找不到這個檔案，可能已刪除，請重新選擇', 'notfound'); return got;
 }
 /** 檔案 → 文字（文字檔、文件、試算表、PDF、電子書） */
 export async function fileText(b, { signal } = {}) {
   const ext = /\.([a-z0-9]+)$/i.exec(b.name || '')?.[1]?.toLowerCase() || '', kind = kindOfFile(b.mime, b.name);
   if (ext === 'pdf' || kind === 'pdf') {
-    const pdf = await import('../../../vendor/pdfjs/pdf.min.mjs'); pdf.GlobalWorkerOptions.workerSrc = new URL('../../../vendor/pdfjs/pdf.worker.min.mjs', import.meta.url).href;
-    const doc = await pdf.getDocument({ data: new Uint8Array(await b.blob.arrayBuffer()), isEvalSupported: false }).promise, out = [];
-    for (let i = 1; i <= doc.numPages; i++) { stopped(signal); const c = await (await doc.getPage(i)).getTextContent(); out.push(c.items.map((t) => t.str + (t.hasEOL ? '\n' : '')).join('').trim()); } doc.destroy();
-    const text = out.filter(Boolean).join('\n\n'); if (!text) throw fail(`「${b.name}」為掃描圖片，無文字可讀`, 'format'); return text;
+    const {pdfText}=await import('../../connect/pdf-read.mjs');
+    const text=await pdfText(b.blob,{signal});
+    if (!text) throw fail(`「${b.name}」為掃描圖片，無文字可讀`, 'format'); return text;
   }
   if (['xlsx', 'docx', 'pptx'].includes(ext)) return officeText(ext, new Uint8Array(await b.blob.arrayBuffer()), b.name);
   if (['image', 'audio', 'video'].includes(kind)) throw fail(`「${b.name}」是${FILE_KIND[kind]}，無文字可讀。${kind === 'image' ? '可改用「看圖說明」。' : kind === 'audio' ? '可改用「錄音轉文字」。' : ''}`, 'format');
@@ -107,7 +108,7 @@ defineNode({
 });
 const FILE = { id: 'blob_sample', name: '企劃書.pdf', mime: 'application/pdf', kind: 'pdf', size: 482113, at: '2026-12-24T09:30:00+08:00' };
 // 放大量檔案時不能把內容全部讀進記憶體：只逐筆拿資訊
-async function fileList() { const out = []; for (const id of await db.keys('blobs')) { const b = await db.get('blobs', id); if (b) out.push(fileRow(b)); } return out; }
+async function fileList() { const out = [], blocked=restrictedFiles(); for (const id of await db.keys('blobs')) { const b = await db.get('blobs', id); if (mayUseFile(b,blocked)) out.push(fileRow(b)); } return out; }
 defineNode({
   type: 'file.list', name: '找檔案', desc: '列出存在芝芝裡的檔案', icon: 'folder-open', group: 'data', keywords: '檔案 清單 附件 圖片 影片',
   fields: [{ id: 'query', label: '檔名包含', type: 'text', vars: true }, { id: 'types', label: '檔案種類', type: 'multi', default: [], options: FILE_TYPES, hint: '不選就是全部。' }, { id: 'days', label: '最近加入', type: 'number', min: 1, max: 3650, placeholder: '不限' }, LIMIT(50)],
@@ -127,9 +128,9 @@ defineNode({
   type: 'cards.due', name: '待複習卡片', desc: '今日待複習的記憶卡', icon: 'layers', group: 'data', keywords: '記憶卡 複習 單字 間隔',
   fields: [{ id: 'deckId', label: '卡組', type: 'object', kinds: ['deck'], hint: '不選就是全部。' }, LIMIT(50)],
   outputs: [{ id: 'cards', name: '卡片清單', type: 'list', sample: [{ id: 'card_sample', front: '木漏れ日', back: '從樹葉間灑下來的陽光', deck: '日文單字' }] }, COUNT('幾張', 12), TEXT('有 12 張要複習\n- 日文單字：12 張')],
-  perm: 'cards.read', summary: (p) => (p.deckId ? clip(titleOf(store.peek(p.deckId)) || '已刪掉的卡組', 16) : '全部卡組'),
+  perm: 'cards.read', summary: (p) => (p.deckId ? (canLeave(store.peek(p.deckId)) ? clip(titleOf(store.peek(p.deckId)), 16) : '指定卡組') : '全部卡組'),
   run: async ({ params: p }) => {
-    const { dueCards } = await import('../../text/index.mjs'), all = dueCards(store.all('card', { archived: false }).filter((c) => !p.deckId || c.deckId === p.deckId).map((c) => ({ ...c, ...c.srs, id: c.id })), new Date()), by = new Map(); for (const c of all) by.set(c.deckId, (by.get(c.deckId) || 0) + 1);
+    const { flowDue } = await import('../../modules/cards/data.mjs'), all = flowDue(p.deckId), by = new Map(); for (const c of all) by.set(c.deckId, (by.get(c.deckId) || 0) + 1);
     const deck = (id) => (store.peek(id) ? titleOf(store.peek(id)) : '沒有分組'); return { cards: all.slice(0, clampNum(p.limit, 50, 1, 500)).map((c) => ({ id: c.id, front: c.front, back: c.back, deck: deck(c.deckId) })), count: all.length, text: all.length ? `有 ${all.length} 張要複習\n${bullets([...by].map(([id, n]) => `${deck(id)}：${n} 張`))}` : '今天沒有要複習的卡片。' };
   }
 });
@@ -160,7 +161,7 @@ defineNode({
   fields: [{ ...PASTDAYS, default: 'month' }],
   outputs: [{ id: 'total', name: '支出總額', type: 'number', sample: 8420 }, { id: 'income', name: '收入總額', type: 'number', sample: 32000 }, { id: 'groups', name: '依分類', type: 'list', sample: [{ name: '吃飯', amount: 3200, count: 18 }] }, TEXT('這個月支出 NT$8,420\n- 吃飯：NT$3,200')],
   perm: 'ledger.read', summary: (p) => pastName({ range: p.range || 'month' }),
-  run: async ({ params: p }) => { const M = await import('../../modules/ledger/data.mjs'), range = p.range || 'month', [from, to] = daySpan(range), cur = M.base(), list = M.pick({ from, to }), t = M.total(list), groups = M.byCat(list).map((g) => ({ name: g.cat.name, amount: M.round(g.amount), count: g.n })), total = M.round(t.out), income = M.round(t.in), name = pastName({ range }); return { total, income, groups, text: list.length ? `${name}支出 ${money(total, cur)}${income ? `，收入 ${money(income, cur)}` : ''}${t.miss ? `（另有 ${t.miss} 筆外幣沒有匯率，沒有算進來）` : ''}\n${bullets(groups.slice(0, 12).map((g) => `${g.name}：${money(g.amount, cur)}`))}`.trim() : `${name}沒有記帳。` }; }
+  run: async ({ params: p }) => { const {M,allowedExpense}=await walletReady(), range = p.range || 'month', [from, to] = daySpan(range), cur = M.base(), list = M.pick({ from, to }).filter(e=>allowedExpense(e,true)), t = M.total(list), groups = M.byCat(list).map((g) => ({ name: g.cat.name, amount: M.round(g.amount), count: g.n })), total = M.round(t.out), income = M.round(t.in), name = pastName({ range }); return { total, income, groups, text: list.length ? `${name}支出 ${money(total, cur)}${income ? `，收入 ${money(income, cur)}` : ''}${t.miss ? `（另有 ${t.miss} 筆外幣沒有匯率，沒有算進來）` : ''}\n${bullets(groups.slice(0, 12).map((g) => `${g.name}：${money(g.amount, cur)}`))}`.trim() : `${name}沒有記帳。` }; }
 });
 // 下一次生日：國曆或農曆；2/29 平年算 2/28；只寫月日也可以
 async function nextBirthday(o, from) {
@@ -180,5 +181,5 @@ defineNode({
   fields: [{ id: 'days', label: '天數範圍', type: 'number', default: 7, min: 0, max: 366 }],
   outputs: [{ id: 'items', name: '訂閱清單', type: 'list', sample: [{ id: 'record_sample', title: '音樂', amount: 149, currency: 'TWD', next: '2026-12-28', days: 4 }] }, COUNT('幾個', 1), TEXT('- 音樂：NT$149，還有 4 天')],
   perm: 'subs.read', summary: (p) => `${p.days ?? 7} 天內`,
-  run: async ({ params: p }) => { const M = await import('../../modules/ledger/data.mjs'), T = today(), n = clampNum(p.days, 7, 0, 366), end = addDays(T, n), home = new Set(store.all('collection').filter((c) => c.system === 'subs').map((c) => c.id)), old = store.all('record', { archived: false }).filter((r) => home.has(r.collectionId) && r.props?.next && r.props.next >= T && r.props.next <= end && !r.props.paused).map((r) => ({ id: r.id, title: titleOf(r), amount: +r.props.amount || 0, currency: r.props.currency || 'TWD', next: r.props.next, days: diffDays(T, r.props.next) })), fixed = M.ahead(T, end).filter((x) => x.sub.type === 'out').map(({ sub: s, date }) => ({ id: s.id, title: M.nameOf(s), amount: s.amount, currency: s.currency || M.base(), next: date, days: diffDays(T, date) })), items = [...fixed, ...old].sort((a, b) => a.days - b.days); return { items, count: items.length, text: items.length ? bullets(items.map((x) => `${x.title}：${money(x.amount, x.currency)}，${x.days ? `還有 ${x.days} 天` : '就是今天'}`)) : `${n} 天內沒有要扣款的。` }; }
+  run: async ({ params: p }) => { const {M,allowed}=await walletReady(), T = today(), n = clampNum(p.days, 7, 0, 366), end = addDays(T, n), home = new Set(store.all('collection').filter((c) => c.system === 'subs'&&canLeave(c)).map((c) => c.id)), old = store.all('record', { archived: false }).filter((r) => canLeave(r)&&home.has(r.collectionId) && r.props?.next && r.props.next >= T && r.props.next <= end && !r.props.paused).map((r) => ({ id: r.id, title: titleOf(r), amount: +r.props.amount || 0, currency: r.props.currency || 'TWD', next: r.props.next, days: diffDays(T, r.props.next) })), fixed = M.ahead(T, end).filter(({sub})=>sub.type==='out'&&allowed(sub,true)&&(!sub.account||!M.accOf(sub.account)?.hide)).map(({ sub: s, date }) => ({ id: s.id, title: M.nameOf(s), amount: s.amount, currency: s.currency || M.base(), next: date, days: diffDays(T, date) })), items = [...fixed, ...old].sort((a, b) => a.days - b.days); return { items, count: items.length, text: items.length ? bullets(items.map((x) => `${x.title}：${money(x.amount, x.currency)}，${x.days ? `還有 ${x.days} 天` : '就是今天'}`)) : `${n} 天內沒有要扣款的。` }; }
 });

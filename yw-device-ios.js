@@ -100,6 +100,11 @@
     (m[2] || "").split("&").forEach(function (kv) { if (!kv) return; var i = kv.indexOf("="); try { q[decodeURIComponent(kv.slice(0, i < 0 ? kv.length : i))] = i < 0 ? "" : decodeURIComponent(kv.slice(i + 1).replace(/\+/g, " ")); } catch (e) { /* 壞掉的參數略過 */ } });
     var path = m[1].toLowerCase();
     if (path === "chat" || path === "ask" || path === "nudge") return { page: "Main", character: q.character || "" };
+    if (path === "wallet") {
+      // 鎖屏和捷徑只接受固定入口，網址帶入的其他內容不會成為交易。
+      var targets = { add: "?new=out", bills: "/list", budget: "/budget", subs: "/fixed?t=sub", funds: "/funds", widgets: "/widgets" };
+      return { wallet: "#/ledger" + (Object.prototype.hasOwnProperty.call(targets, q.view) ? targets[q.view] : "") };
+    }
     if (path === "watch") return { page: "Watch" };
     if (path === "screen") return { screen: true, character: q.character || "" };   // 給 TA 看畫面（螢幕感知的面板）
     if (path === "share") return { page: "Main", share: true };   // 分享進來的東西由外殼交給 TA（yw-device-iphone.js），交完打開那段聊天
@@ -120,6 +125,10 @@
     whenOS(function () {
       // 多重身分：別的身分排的通知（網址帶 idn=）不在目前這個身分裡開聊天（yw-device-web.js 的 YWPushSched.foreign 會打開快速切換）
       try { if (t.conv && W.YWPushSched && typeof W.YWPushSched.foreign === "function" && W.YWPushSched.foreign(url)) return; } catch (e) { /* 照原本的開 */ }
+      if (t.wallet) {
+        W.WarmthOS.nav(new URL("os/Chizu.html" + t.wallet, W.document.baseURI).href, {});
+        return;
+      }
       if (t.screen) { if (W.YWDevice) W.YWDevice.screenSense.openPanel({ characterId: t.character }); return; }
       if (t.conv) { openConv(t.conv); return; }
       if (t.character) { convOf(t.character).then(function (cid) { if (cid) openConv(cid); else openPage("Main"); }); return; }
@@ -265,8 +274,35 @@
     });
   };
 
-  /** 小工具要不要顯示 TA 說的話（預設不要：鎖定畫面、借手機的人都看得到）。{line} 有給就改，回目前的設定 */
+  // 每一次都會由原生系統詢問，讀取期間若暫停，捨棄回傳內容。
+  methods["agenda.pick"] = function (args,ctx) {
+    var date=/^\d{4}-\d{2}-\d{2}$/;
+    if (ctx.core.privacy.paused || (args.kind!=="task" && args.kind!=="event") ||
+        typeof args.timezone !== "string" || !/^[A-Za-z0-9_+./-]{1,64}$/.test(args.timezone) ||
+        !date.test(args.from) || !date.test(args.to)) return fail("denied","請確認日期和裝置權限");
+    var cancelled=false;
+    var off=ctx.core.on("privacy",function (p) { if (p.paused) cancelled=true; });
+    return nat(ctx,"agendaPick",{kind:args.kind,from:args.from,to:args.to,timezone:args.timezone}).then(function (r) {
+      return cancelled || ctx.core.privacy.paused ? fail("denied","已暫停，這次選取的內容已捨棄") : r;
+    }).finally(off);
+  };
   var lastWidget = null;
+  // 僅送出使用者確認的數字。鎖屏永遠只連到表單。
+  methods["widget.wallet"] = function (args, ctx) {
+    if (args.action === "clear" || args.action === "status") return nat(ctx, "walletCard", { action: args.action });
+    if (args.action !== "save" || args.approved !== true || typeof args.currency !== "string" || !/^[A-Z]{3}$/.test(args.currency))
+      return fail("denied", "請在起司錢包確認當日摘要");
+    var card = { action:"save", approved:true, currency:args.currency };
+    var fields = ["spending", "available", "progress", "renewal"];
+    for (var i = 0; i < fields.length; i++) {
+      var key = fields[i], amount = args[key];
+      if (key !== "spending" && amount == null) continue;
+      if (!Number.isFinite(amount) || Math.abs(amount) > 1e14 || key === "progress" && (amount < 0 || amount > 1) || key === "renewal" && amount < 0)
+        return fail("error", "錢包摘要的數字不完整");
+      card[key] = amount;
+    }
+    return nat(ctx, "walletCard", card);
+  };
   function widgetLineOn() { return String(lsGet(LS_WIDGET_LINE, 0)) === "1"; }
   methods["widget.prefs"] = function (args, ctx) {
     if (args && typeof args.line === "boolean") {
@@ -384,6 +420,9 @@
 
   /* ---------- 原生事件 → 核心（先過隱私開關） ---------- */
   function listen(ctx) {
+    if (W.document && W.document.addEventListener) {
+      W.document.addEventListener("yowen:logout", function () { methods["widget.wallet"]({action:"clear"},ctx); });
+    }
     var p = ctx.core.native.plugin(PLUGIN);
     if (!p || typeof p.addListener !== "function") return;
     var on = function (type, fn) { try { p.addListener(type, function (d) { try { fn(d || {}); } catch (e) { /* 一個事件壞掉不影響其他 */ } }); } catch (e) { /* 略過 */ } };

@@ -330,9 +330,23 @@ struct RemoteEventIntent: AppIntent {
     }
 }
 
+struct WalletEntryIntent: AppIntent {
+    static var title: LocalizedStringResource = "起司錢包記一筆"
+    static var description = IntentDescription("打開支出草稿，填寫並確認後才會加入帳本。")
+    static var openAppWhenRun: Bool = true
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        try WarmthIntentBox.open(LinkMath.make("wallet", [("view", "add")]))
+        return .result()
+    }
+}
+
 struct WarmthShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: AskTAIntent(), phrases: ["在\(.applicationName)問 TA", "跟\(.applicationName)說一句話"])
         AppShortcut(intent: OpenChatIntent(), phrases: ["打開\(.applicationName)的聊天"])
+        AppShortcut(intent: WalletEntryIntent(), phrases: ["用\(.applicationName)記一筆"])
     }
 }

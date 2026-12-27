@@ -2,7 +2,15 @@
 (function () {
   var s = {}, d = document.documentElement, q = new URLSearchParams(location.search);
   try { s = JSON.parse(localStorage.getItem('chizu.settings') || '{}') || {}; } catch (e) { /* 讀不到就用預設 */ }
+  // Chromium 請鍵盤縮小可排版範圍。WebKit 不接受這個 viewport 參數，沿用 visualViewport。
+  var viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport && 'virtualKeyboard' in navigator && !/interactive-widget/.test(viewport.content))
+    viewport.content += ', interactive-widget=resizes-content';
   // 「自動」：在餘溫裡跟著餘溫的霧／夜，單獨打開時跟著系統
+  if(d.hasAttribute('data-money')){
+    window.addEventListener('beforeinstallprompt',function(ev){ev.preventDefault();window.czMoneyInstall=ev;});
+    window.addEventListener('appinstalled',function(){delete window.czMoneyInstall;});
+  }
   var night = function () { try { if (window.top !== window) return localStorage.getItem('warmth.ui.tone') === 'night'; } catch (e) { /* 跨網域嵌入 */ } return matchMedia('(prefers-color-scheme: dark)').matches; };
   var mode = s['theme.mode'] || 'auto', dark = mode === 'dark' || (mode === 'auto' && night());
   var id = (dark && s['theme.night']) || s['theme.id'] || 'origin', mine = (s['theme.mine'] || []).filter(function (t) { return t.id === id; })[0];

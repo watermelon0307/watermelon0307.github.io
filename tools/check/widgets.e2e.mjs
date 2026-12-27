@@ -111,11 +111,11 @@ try{
   assert.deepEqual((await sequence()).slice(0,2),['clock','month']);
   await click('after','clock');
   await view.locator('[data-size-of=clock]').selectOption('l');
-  await click('add','files');await click('add','stage');await click('add','table');await click('add','receipts');
+  await click('add','files');await click('add','stage');await click('add','table');await click('add','receipts');await click('add','money');
   await fits();
   await click('save');await quiet();
   const board=(await inspect()).board;
-  assert.equal(board.items.length,8);assert.equal(board.items[1].size,'l');
+  assert.equal(board.items.length,9);assert.equal(board.items[1].size,'l');
   assert.equal(board.revision,1);
   await allowed('files');await view.getByText(filename,{exact:true}).waitFor();
   assert.ok(!JSON.stringify(await inspect()).includes(secret));
@@ -123,7 +123,7 @@ try{
   assert.deepEqual((await inspect()).data.receipts,{last:null});
   await click('pin');await click('grant','shortcut');await quiet();
   assert.equal((await inspect()).shortcut,true);
-  console.log('✓ Reordering, keyboard and pointer controls, 8 widgets, file names only, local shortcut');
+  console.log('✓ Reordering, keyboard and pointer controls, 9 widgets, file names only, local shortcut');
   await view.locator('#desk').selectOption('d2');await quiet();
   await view.waitForFunction(()=>document.querySelector('#desk').value==='d2');
   assert.equal(await view.locator('article').count(),4);

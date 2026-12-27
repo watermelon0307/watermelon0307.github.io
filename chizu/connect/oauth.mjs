@@ -15,38 +15,50 @@ export const CHANNEL = 'chizu.oauth', WAITING = 'chizu.oauth.wait', BACK = 'chiz
 const random = (n = 32) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 const asApp = () => globalThis.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 
-async function authorizeUrl(p, { clientId, scopes, state, verifier, loginHint, quiet }) {
+async function authorizeUrl(p, { clientId, scopes, state, verifier, loginHint, quiet, once }) {
   const u = new URL(p.authorize), q = { client_id: clientId, redirect_uri: redirectUri(), response_type: p.flow === 'pkce' ? 'code' : 'token', scope: scopes.join(' '), state, ...p.extra };
+  if (once) {
+    delete q.include_granted_scopes; delete q.token_access_type;
+    if(p.name==='Google')q.prompt='select_account';
+  }
   if (verifier) Object.assign(q, { code_challenge: b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(verifier)))), code_challenge_method: 'S256' });
   if (loginHint) q.login_hint = loginHint;
   if (quiet) q.prompt = 'none';
   for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v);
   return u.href;
 }
-function popup() {
+function popup(name) {
   const w = 520, h = 680, x = Math.max(0, (screen.availWidth - w) / 2), y = Math.max(0, (screen.availHeight - h) / 2);
-  try { return window.open('about:blank', 'chizu-oauth', `popup,width=${w},height=${h},left=${x},top=${y}`); } catch { return null; }
+  try { return window.open('about:blank', name, `popup,width=${w},height=${h},left=${x},top=${y}`); } catch { return null; }
 }
 
 /**
  * 登入並取得授權 → { access, refresh, expiresAt, scope }。一定要在使用者按下按鈕的當下呼叫，不然小視窗會被擋。
  * resume：整頁離開時要記住的東西（回來後由 takeReturn 交還）；onAway(true) 表示即將離開這一頁
  */
-export async function signIn(providerId, { clientId, scopes, loginHint = '', signal, resume = null, onAway } = {}) {
-  const p = PROVIDERS[providerId], w = asApp() ? null : popup(), state = random(16), verifier = p.flow === 'pkce' ? random(48) : '';   // 視窗要在任何 await 之前開
-  const url = await authorizeUrl(p, { clientId, scopes, state, verifier, loginHint });
-  if (!w) {
-    sessionStorage.setItem(WAITING, JSON.stringify({ providerId, clientId, state, verifier, resume, hash: location.hash }));
-    onAway?.(true); location.assign(url);
-    return new Promise(() => {});                                                  // 這一頁要離開了
-  }
-  w.location.href = url;
-  try { return await settle(p, await answer(state, { signal, seconds: 600 }), { clientId, verifier }); } finally { try { w.close(); } catch { /* 對方網站切斷了關聯，使用者自己關 */ } }
+export async function signIn(providerId, { clientId, scopes, loginHint = '', signal, resume = null, onAway, once = false } = {}) {
+  const p = PROVIDERS[providerId];
+  if (!p || signal?.aborted) throw fail('stopped', '無法開始授權');
+  const state = random(16), w = !once && asApp() ? null : popup('chizu-oauth-'+state), verifier = p.flow === 'pkce' ? random(48) : '';   // 視窗要在任何 await 之前開
+  if (!w && once) throw fail('unsupported', '無法開啟授權視窗。請使用能開啟彈出視窗的瀏覽器，或直接匯入檔案。');
+  try {
+    const url = await authorizeUrl(p, { clientId, scopes, state, verifier, loginHint, once });
+    if(signal?.aborted)throw fail('stopped','已取消授權');
+    if (!w) {
+      sessionStorage.setItem(WAITING, JSON.stringify({ providerId, clientId, state, verifier, resume, hash: location.hash }));
+      onAway?.(true); location.assign(url);
+      return new Promise(() => {});                                                  // 這一頁要離開了
+    }
+    w.location.href = url;
+    const back = await answer(state, { signal, seconds: 600 });
+    if(signal?.aborted)throw fail('stopped','已取消授權');
+    return await settle(p, back, { clientId, verifier, signal });
+  } finally { try { w?.close(); } catch { /* 對方網站切斷了關聯，使用者自己關 */ } }
 }
 // 等 oauth.html 把網址上的結果傳回來。state 不對的一律不理，避免別的網頁冒充
 function answer(state, { signal, seconds }) {
   return new Promise((ok, no) => {
-    const ch = new BroadcastChannel(CHANNEL), end = (fn, v) => { clearTimeout(t); ch.close(); removeEventListener('message', onPost); signal?.removeEventListener('abort', onStop); fn(v); };
+    const ch = new BroadcastChannel(CHANNEL+'.'+state), end = (fn, v) => { clearTimeout(t); ch.close(); removeEventListener('message', onPost); signal?.removeEventListener('abort', onStop); fn(v); };
     const take = (d) => { if (d?.type !== 'back' || d.params?.state !== state) return; ch.postMessage({ type: 'got', state }); end(ok, d.params); };
     const onPost = (e) => { if (e.origin === location.origin) take(e.data); }, onStop = () => end(no, fail('stopped', '已經取消授權'));
     const t = setTimeout(() => end(no, fail('timeout', '等太久了，授權沒有完成', { steps: ['再按一次，在跳出的視窗登入並允許'] })), seconds * 1000);
@@ -60,15 +72,16 @@ function refusal(p, { error, error_description: why = '' }) {
   if (/unauthorized_client|invalid_client/.test(error)) return fail('auth', `${p.name} 不認得這組 Client ID`, { steps: ['重新複製一次 Client ID', '確認應用程式類型選的是「網頁」或「單頁應用程式」'], detail: why });
   return fail('auth', `${p.name} 沒有完成授權`, { steps: ['照設定步驟檢查權限範圍與回傳網址'], detail: why || error });
 }
-async function settle(p, back, { clientId, verifier }) {
+async function settle(p, back, { clientId, verifier, signal }) {
   if (back.error) throw refusal(p, back);
+  if (!(p.flow==='token'?back.access_token:back.code))throw fail('auth','沒有取得授權，請重試。');
   if (p.flow === 'token') return { access: back.access_token, refresh: '', scope: back.scope || '', expiresAt: soon(back.expires_in) };
-  return exchange(p, { grant_type: 'authorization_code', code: back.code, code_verifier: verifier, redirect_uri: redirectUri(), client_id: clientId });
+  return exchange(p, { grant_type: 'authorization_code', code: back.code, code_verifier: verifier, redirect_uri: redirectUri(), client_id: clientId },signal);
 }
 const soon = (seconds) => new Date(Date.now() + (+seconds || 3600) * 1000).toISOString();
-async function exchange(p, form) {
+async function exchange(p, form,signal) {
   const bad = (detail) => ({ code: /invalid_grant|expired/i.test(detail) ? 'expired' : 'auth', message: /invalid_grant|expired/i.test(detail) ? `${p.name} 的授權已經失效` : `${p.name} 沒有給權杖`, steps: ['按「重新授權」再登入一次', '第一次設定的話，確認應用程式類型和回傳網址都照步驟填'] });
-  const { data } = await request(p.token, { method: 'POST', form, name: p.name, hints: { 400: bad, 401: bad }, cors: { message: `${p.name} 不讓這個網頁換取權杖`, steps: p.name === 'Microsoft' ? ['應用程式的平台要選「單頁應用程式（SPA）」，不是「Web」'] : ['確認回傳網址和設定步驟裡的一模一樣'], copy: null } });
+  const { data } = await request(p.token, { method: 'POST', signal, redirect:'error', form, name: p.name, hints: { 400: bad, 401: bad }, cors: { message: `${p.name} 不讓這個網頁換取權杖`, steps: p.name === 'Microsoft' ? ['應用程式的平台要選「單頁應用程式（SPA）」，不是「Web」'] : ['確認回傳網址和設定步驟裡的一模一樣'], copy: null } });
   return { access: data.access_token, refresh: data.refresh_token || '', scope: data.scope || '', expiresAt: soon(data.expires_in) };
 }
 

@@ -1,4 +1,5 @@
 // 編輯首頁：換一套佈局、勾選要放的小工具、依時段切換。卡片本身的拖曳和大小在 board.mjs。
+import { drawers } from './drawers.mjs';
 import { html, useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { widgets, widgetList, modules, moduleList } from '../../core/registry.mjs';
@@ -45,5 +46,5 @@ export const openGallery = (layoutId) => sheet(() => html`<${Gallery} layoutId=$
 function Gallery({ layoutId }) {
   const [q, set] = useState(''), l = layouts().find((x) => x.id === layoutId) || currentLayout(), has = new Set(l.items.map((i) => i.id)), hit = (w) => !q || [w.title, w.desc, modules.get(w.module)?.name].join(' ').toLowerCase().includes(q.trim().toLowerCase());
   const list = widgetList().filter(hit), order = moduleList().map((m) => m.id), by = new Map(); for (const w of list) by.set(w.module, [...(by.get(w.module) || []), w]);
-  return html`<div class="td-gal"><${Search} value=${q} onInput=${set} placeholder="找小工具" />${[...by].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ws]) => html`<section key=${id}><h4>${modules.get(id)?.name}</h4><${List}>${ws.map((w) => html`<${Row} key=${w.id} icon=${w.icon} title=${w.title} sub=${w.desc} onClick=${() => flip(l.id, w)} end=${html`<${Toggle} on=${has.has(w.id)} label=${w.title} onChange=${() => flip(l.id, w)} />`} />`)}</${List}></section>`)}${!list.length && html`<${Empty} small title="沒有找到" />`}</div>`;
+  return html`<div class="td-gal"><${Search} value=${q} onInput=${set} placeholder="找小工具" />${[...by].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0])).map(([id, ws]) => html`<section key=${id}><h4>${modules.get(id)?.name}</h4><${List}>${drawers(ws,has,!!q.trim(),(w) => html`<${Row} key=${w.id} icon=${w.icon} title=${w.title} sub=${w.desc} onClick=${() => flip(l.id, w)} end=${html`<${Toggle} on=${has.has(w.id)} label=${w.title} onChange=${() => flip(l.id, w)} />`} />`)}</${List}></section>`)}${!list.length && html`<${Empty} small title="沒有找到" />`}</div>`;
 }

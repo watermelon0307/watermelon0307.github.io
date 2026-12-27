@@ -22,7 +22,8 @@
     'games', 'gifts', 'chizu', 'market', 'academy', 'farm', 'travel', 'chat', 'moments'];
   var OFF = { 1: ['dream', 'persona', 'shadow', 'wallet', 'library', 'identity'], 2: ['notes', 'clock', 'camera', 'memory', 'weather'] };
   // 在應用中心取得了才能放上桌面。組合包一次取得好幾個，放上桌面時收成一個資料夾
-  var MARKET = ['buddy', 'roundtable', 'paint', 'timelab', 'drawparty', 'hop', 'festival'];
+  var MARKET = ['buddy', 'roundtable', 'paint', 'timelab'];
+  var RETIRED = ['drawparty', 'hop', 'festival', 'sc_kitchen', 'sms'];
   var PACKS = { talkpack: ['couple', 'angel', 'mail', 'phone'] };
 
   // ---------- 功能捷徑（圖示線稿：Lucide，ISC） ----------
@@ -41,10 +42,12 @@
       d: 'M10 2h4M12 14L15 11M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0' },
     sc_habits: { n: '習慣島', href: 'Chizu.html#/habits', g: 'gMe', c: ['#DDF0D2', '#7DB46C'], k: 'Habitopia 打卡 習慣 島嶼',
       d: 'M13 8c0-2.76-2.46-5-5.5-5S2 5.24 2 8h2l1-1 1 1h4M13 7.14A5.82 5.82 0 0 1 16.5 6c3.04 0 5.5 2.24 5.5 5h-3l-1-1-1 1h-3M5.89 9.71c-2.15 2.15-2.3 5.47-.35 7.43l4.24-4.25.7-.7.71-.71 2.12-2.12c-1.95-1.96-5.27-1.8-7.42.35M11 15.5c.5 2.5-.17 4.5-1 6.5h4c2-5.5-.5-12-1-14' },
-    sc_ledger: { n: '收支管理', href: 'Chizu.html#/ledger', g: 'gMood', c: ['#FFEBC2', '#D9A441'], k: '記帳 帳本 預算 訂閱 花費',
+    sc_ledger: { n: '起司錢包', href: 'Chizu.html#/ledger', g: 'gMood', c: ['#FFE9A6', '#CC790B'], k: '收支管理 記帳 帳本 預算 訂閱 花費 資產 Cheese Wallet CHIZHI MONEY',
       d: 'M3 11h3.75a2 2 0 0 1 1.6.8l.45.6a4 4 0 0 0 6.4 0l.45-.6a2 2 0 0 1 1.6-.8H21M3 7h18M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2z' },
-    sc_kitchen: { n: '小廚房', href: 'Chizu.html#/kitchen', g: 'gCloset', c: ['#FFE8C9', '#D69A5B'], k: '食譜 冰箱 採買 餐單 吃什麼 美食手帳',
-      d: 'M10 11v5M14 11v5M6 12.65c0-.457-.316-.844-.727-1.041A4 4 0 0 1 7.52 4.034a1.53 1.53 0 0 0 1.367-.547 4 4 0 0 1 6.225 0 1.53 1.53 0 0 0 1.367.547 4 4 0 0 1 2.248 7.575c-.411.197-.727.584-.727 1.04V19a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2zM6 16h12' },
+    sc_cash: { n: '記一筆', href: 'Chizu.html#/ledger?new=out', g: 'gMood', c: ['#FFE9A6', '#CC790B'], k: '起司錢包 快速記帳 消費 记一笔 Quick entry',
+      d: 'M5 3h14v18l-3-2-4 2-4-2-3 2zM9 10h6M12 7v6' },
+    sc_garden: { n: '芝芝花園', href: 'Chizu.html#/garden', g: 'gMood', c: ['#DFEED7', '#70A176'], k: '植物 盆栽 澆水 花盆 照護',
+      d: 'M12 18v-6M4 5h2a6 6 0 0 1 6 6v1h-2a6 6 0 0 1-6-6zM20 3h-2a6 6 0 0 0-6 6v1h2a6 6 0 0 0 6-6zM4 17h16M6 17l1 4h10l1-4' },
     sc_pets: { n: 'Mofutopia', href: 'Chizu.html#/pets', g: 'gChat', c: ['#DCEEFF', '#7FB6E6'], k: '寵物 毛孩 貓 狗 照護 疫苗 餵食',
       d: 'M9 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M16 8a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M18 16a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045q-.64-2.065-2.7-2.705A3.5 3.5 0 0 1 5.5 10Z' },
     sc_health: { n: '健康管理', href: 'Chizu.html#/health', g: 'gCycle', c: ['#FFDDE2', '#E4798C'], k: '睡眠 運動 喝水 心情 體重',
@@ -83,12 +86,12 @@
     sc_debate: { of: 'debate', href: 'Debate.html', k: '辯論 討論 題目' },
   };
   var GROUPS = [
-    ['pick', '常加的', ['notes', 'clock', 'camera', 'memory', 'weather', 'dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_kitchen', 'sc_pets', 'farm', 'diary']],
+    ['pick', '常加的', ['clock', 'camera', 'memory', 'weather', 'dream', 'persona', 'shadow', 'sc_focus', 'sc_ledger', 'sc_habits', 'sc_pets', 'farm', 'diary']],
     ['social', '聊天與陪伴', ['chat', 'moments', 'phone', 'mail', 'forum', 'angel', 'couple', 'gifts', 'anima', 'memory', 'library', 'sc_book', 'roundtable', 'buddy']],
-    ['life', '生活', ['me', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'notes', 'clock', 'wallet', 'sc_shop', 'timelab']],
-    ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon', 'drawparty', 'hop']],
-    ['create', '創作與學習', ['sc_stage', 'festival', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
-    ['chizu', '芝芝', ['chizu', 'sc_ask', 'sc_today', 'sc_tasks', 'sc_calendar', 'sc_notes', 'sc_health', 'sc_sticky', 'sc_flow']],
+    ['life', '生活', ['me', 'closet', 'mood', 'cycle', 'photos', 'camera', 'music', 'weather', 'clock', 'wallet', 'sc_shop', 'timelab']],
+    ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon']],
+    ['create', '創作與學習', ['sc_stage', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
+    ['chizu', '芝芝', ['chizu', 'sc_ask', 'sc_today', 'sc_tasks', 'sc_calendar', 'sc_notes', 'notes', 'sc_ledger', 'sc_cash', 'sc_garden', 'sc_health', 'sc_sticky', 'sc_flow']],
     ['system', '系統', ['market', 'sc_studio', 'sc_look', 'sc_sound', 'sc_link', 'sc_data', 'sc_widgets', 'sc_agent']]
   ];
 
@@ -119,15 +122,27 @@
   function find(id) { return SC[id] || icons[id] || (String(id).indexOf('my_') === 0 ? mine().filter(function (m) { return m.id === id; })[0] : null); }
   /** 名字與線稿：捷徑、內建 App、自己做的 App 都查得到（改過的名字優先；n0＝原本的名字） */
   function item(id) {
-    var a = find(id); if (!a || !a.d) return null;
+    var a = find(id); if (RETIRED.indexOf(id) >= 0 || !a || !a.d) return null;
     var l = get(LABELS), n = l && typeof l === 'object' && typeof l[id] === 'string' && l[id].trim();
     return { id: id, n: n ? n.slice(0, 20) : a.n, n0: a.n, k: a.k || '', d: a.d, c: a.c, img: a.img || '' };
   }
   /** 要先在應用中心取得的 App；got()＝已經取得的（組合包拆成裡面的 App） */
   function gated() { return Object.keys(PACKS).reduce(function (a, k) { return a.concat(PACKS[k]); }, MARKET); }
-  function got() { return arr(get('warmth.market.builtin')).reduce(function (a, id) { return a.concat(PACKS[id] || id); }, []); }
+  function got() {
+    var owned = arr(get('warmth.market.builtin'));
+    return MARKET.concat(Object.keys(PACKS)).reduce(function (a, id) { return owned.indexOf(id) >= 0 ? a.concat(PACKS[id] || id) : a; }, []);
+  }
+  function unlocked(id) { return gated().indexOf(id) < 0 ? RETIRED.indexOf(id) < 0 : got().indexOf(id) >= 0; }
+  // 只收起舊版預設放在桌面的瓶子和信箱。手動加回的元件有另外的 id。
+  function visibleWidgets(list) {
+    var open = unlocked('phone');
+    return arr(list).filter(function (w) {
+      if (!w || w.k === 'bottle' && w.id === 'w3' || w.k === 'mail' && w.id === 'w2') return false;
+      return open || w.k !== 'mail' && w.k !== 'sms';
+    });
+  }
   /** 這份舊排版要收起來的 */
-  function off(ver) { return Object.keys(OFF).reduce(function (a, v) { return +v > (+ver || 0) ? a.concat(OFF[v]) : a; }, []); }
+  function off(ver) { return Object.keys(OFF).reduce(function (a, v) { return +v > (+ver || 0) ? a.concat(OFF[v]) : a; }, RETIRED.slice()); }
   /** 比第 2 版舊的排版：組合包裡的 App 先離開原位（取得後收在一個資料夾）。
       舊預設的 Dock（聊天、朋友圈、電話、信箱）少掉的兩個，用相簿和音樂補上；自己排過 Dock 的不補 */
   function tidy(o) {
@@ -172,11 +187,11 @@
         var rest = F[k].apps, put = function (p) { return p.reduce(function (r, x) { return r.concat(x === k ? rest : [x]); }, []); };
         delete F[k]; pages = pages.map(put); dock = put(dock);
       });
-      if (lib.indexOf(id) < 0 && !SC[id]) lib.push(id);
+      if (lib.indexOf(id) < 0 && !SC[id] && unlocked(id)) lib.push(id);
     });
     if (!pages.length) pages.push([]);
     var to = page == null ? pages.length - 1 : Math.max(0, Math.min(page, pages.length - 1));
-    arr(add).forEach(function (id) {
+    arr(add).filter(unlocked).forEach(function (id) {
       lib = lib.filter(function (x) { return x !== id; });
       if (!has({ L: { pages: pages, dock: dock }, F: F }, id)) pages[to].push(id);
     });
@@ -185,7 +200,7 @@
   function stored() { var o = get(KEY); return o && o.v === 1 && o.L && Array.isArray(o.L.pages) && Array.isArray(o.L.dock) ? o : null; }
 
   window.WarmthDesk = {
-    KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, gated: gated, got: got, off: off, tidy: tidy,
+    KEY: KEY, VER: VER, CORE: CORE, WAS: WAS, PACKS: PACKS, SC: SC, RETIRED: RETIRED, unlocked: unlocked, visibleWidgets: visibleWidgets, gated: gated, got: got, off: off, tidy: tidy,
     app: app, item: item, groups: groups, has: has, ids: ids, change: change, stored: stored, isShortcut: function (id) { return !!SC[id]; }
   };
 })();

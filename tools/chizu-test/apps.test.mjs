@@ -12,7 +12,7 @@ await withBrowser(async ({ open }) => {
 
   await test('四個分類照設計排，每個入口都打得開，沒有還沒做好的', async () => {
     assert.deepEqual(await page.locator('.ap-ss h2').evaluateAll((l) => l.map((e) => e.firstChild.data.trim())), ['常用工具', '生活與健康', '智能工具', '系統工具']);
-    const daily = await names(page, 'daily'), life = await names(page, 'life'); assert.deepEqual(daily.slice(0, 4), ['待辦', '日程', '筆記', '專案']); assert.deepEqual(life.slice(0, 5), ['健康', '手帳', '習慣', '專注', '收支']);
+    const daily = await names(page, 'daily'), life = await names(page, 'life'); assert.deepEqual(daily.slice(0, 4), ['待辦', '日程', '筆記', '專案']); assert.deepEqual(life.slice(0, 5), ['健康', '手帳', '習慣', '專注', '起司錢包']);
     const l = await page.locator('.ap-ss a.ap-t').evaluateAll((x) => x.map((a) => a.getAttribute('href'))); assert.equal(new Set(l).size, l.length, '同一頁不要出現兩次');
     for (const h of l) { await page.evaluate((x) => { location.hash = x.slice(1); }, h); await wait(page, 500); assert.equal(await page.getByText(/沒有這一頁|還在熟成|沒有載入成功|暫時打不開/).count(), 0, h); }
     await page.evaluate(() => { location.hash = '#/apps'; }); await page.waitForSelector('.ap-ss .ap-t');

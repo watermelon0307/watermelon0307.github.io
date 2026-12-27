@@ -3,7 +3,9 @@ import { store } from '../../core/store.mjs';
 import { fmtRelDay, dateOf } from '../../core/time.mjs';
 import { go } from '../../core/router.mjs';
 
-const dead = () => store.everything({ trash: true }).sort((a, b) => Date.parse(b.deletedAt) - Date.parse(a.deletedAt)), find = (q) => { const s = String(q || '').trim().toLowerCase(); return s ? dead().filter((o) => o.id === q || titleOf(o).toLowerCase().includes(s)) : []; };
+import { dead as visible } from './data.mjs';
+// 私人紀錄由各模組自己管理復原和權限。
+const dead = () => visible().filter(o=>!o.secret&&!kindInfo(o.kind).private), find = (q) => { const s = String(q || '').trim().toLowerCase(); return s ? dead().filter((o) => o.id === q || titleOf(o).toLowerCase().includes(s)) : []; };
 export default defineModule({
   id: 'trash', name: '垃圾桶', en: 'Trash', icon: 'trash', group: 'system', order: 6, required: true, base: import.meta.url, desc: '刪掉的東西先放在這裡', keywords: '刪除 回收站',
   tools: [

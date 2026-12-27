@@ -128,6 +128,21 @@ public class WarmthDevicePlugin extends Plugin {
        ========================================================= */
 
     @PluginMethod
+    public void walletCard(PluginCall call) {
+        try {
+            JSObject r = new JSObject();
+            r.put("active", WalletWidget.handle(getContext(), call.getData()));
+            call.resolve(r);
+        } catch (IllegalArgumentException e) {
+            call.reject("請回錢包核對要分享的當日摘要。", "DENIED");
+        } catch (UnsupportedOperationException e) {
+            call.reject("請長按桌面，從小工具選單加入起司錢包。", "UNSUPPORTED");
+        } catch (RuntimeException e) {
+            call.reject("小工具暫時無法更新，請稍後再試。", "BUSY");
+        }
+    }
+
+    @PluginMethod
     public void capabilities(PluginCall call) {
         Context c = getContext();
         boolean notif = notifGranted();

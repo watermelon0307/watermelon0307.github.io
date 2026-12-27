@@ -160,7 +160,7 @@ export class Stage {
   render(dt, moving) {
     const rough = !!this.heavy && moving, k = rough ? Math.min(this.fine, 1.25) : this.fine, cw = Math.round(this.camera.w * k), ch = Math.round(this.camera.h * k);
     if (this.canvas.width !== cw || this.canvas.height !== ch) { this.canvas.width = cw; this.canvas.height = ch; }
-    this.k = k; this.rough = rough; this.changed = false; this.photo = null;
+    this.k = k; this.rough = rough; this.changed = false; this.photo = null; this.hitStale = false;
     this.labels = this.draw(dt); this.shot = { x: this.camera.x, y: this.camera.y, z: this.camera.z };
   }
   // 只有鏡頭在動：把上一張完整的圖挪一挪。露出太多空白或停下來了就重畫
@@ -170,6 +170,7 @@ export class Stage {
     if (grow > 1.7 || grow < 0.6 || miss > 0.22) return false;
     if (!this.photo) { const p = this.album ||= document.createElement('canvas'); p.width = this.canvas.width; p.height = this.canvas.height; p.getContext('2d').drawImage(this.canvas, 0, 0); this.photo = p; }
     const { pen, k } = this; pen.setTransform(k, 0, 0, k, 0, 0); pen.globalAlpha = 1; pen.clearRect(0, 0, c.w, c.h); pen.drawImage(this.photo, left, top, c.w * grow, c.h * grow);
+    this.hitStale = true;
     clearTimeout(this.sharpen); this.sharpen = setTimeout(() => { this.changed = true; this.wake(); }, 120);
     return true;
   }
@@ -262,6 +263,11 @@ export class Stage {
   // ---------- 手勢 ----------
   hit(p) {
     const { px, py, pr, seen } = this.painter, slack = p.touch ? 18 : 5; let best = -1, score = Infinity;
+    // 搬動快照時，畫布已跟著鏡頭走，命中位置還在上一張。第一次點選前只重算投影。
+    if (this.hitStale && px.length === this.x.length) {
+      this.painter.project({ scene: this.scene, x: this.x, y: this.y, born: this.clock.born, cam: this.camera, seen });
+      this.hitStale = false;
+    }
     for (const i of seen) { const d = Math.hypot(px[i] - p.x, py[i] - p.y) - pr[i]; if (d < slack && d < score) { score = d; best = i; } }
     return best;
   }

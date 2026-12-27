@@ -1,12 +1,14 @@
-// 餘溫的備忘錄：在芝芝裡看、搜、記一則；打開還是到備忘錄那一頁寫。
-// 資料只有一份，在餘溫的 warmth.notes（信件、朋友圈、TA 的手機都讀它），這裡不另外存。
+// 在芝芝處理文字與待辦，含附件或版面的備忘交給原編輯器。
+// 餘溫內沿用 warmth.notes（信件與朋友圈也讀它），不另存副本。
+// 單獨使用芝芝則在目前身分的筆記加上 quickMemo 標記，不直接碰餘溫的儲存空間。
 // 一定要經過上一層頁面讀寫：每個身分的鍵名由那邊的 yw-idn.js 換，直接用這個框自己的 localStorage 會讀到別的身分。
 import { signal } from '../../core/lib.mjs';
+import { newBlock } from '../../fmt/blocks.mjs';
 import { mdToBlocks } from '../../fmt/md.mjs';
 import { makeNote, nameOf } from './data.mjs';
 
 const KEY = 'warmth.notes', OPEN = 'warmth.notes.open', EMPTY = { v: 2, folders: [], tags: [], notes: [], tpls: [], sort: {}, view: 'grid', pass: '', budget: 6000 };
-/** 從餘溫打開時才有；單獨開芝芝就沒有備忘錄 */
+/** 只有嵌在餘溫裡，才能讀寫該身分的餘溫備忘錄 */
 export function host() { try { return parent !== window && parent.WOS?.chizu ? parent : null; } catch { return null; } }
 
 // 讀不懂的格式（還沒轉的舊版、壞掉的資料）回 null：這時候只能看不能寫，免得蓋掉
@@ -50,19 +52,53 @@ function write(fn) {
 }
 /** 記一則：第一行是標題，其他是內文 */
 export function addMemo(text, title = '') {
-  const lines = String(text || '').trim().split(/\r?\n/), head = String(title).trim() || lines.shift().slice(0, 60), body = lines.join('\n').trim(); if (!head && !body) throw new Error('還沒寫內容');
+  const raw=String(text||'').trim(),first=raw.split(/\r?\n/,1)[0],given=String(title||'').trim();
+  const head=given||Array.from(first).slice(0,60).join('');
+  const body=given||head!==first?raw:raw.slice(first.length).trim();
+  if(!head&&!body)throw new Error('還沒寫內容');
+  if(!host()){
+    const blocks=body?body.split(/\r?\n/).map(content=>newBlock('paragraph',{content})):undefined;
+    return makeNote({title:head,blocks,quickMemo:true}).id;
+  }
   return write((db) => {
     const now = Date.now(), uid = crypto.randomUUID(), order = db.notes.reduce((m, n) => Math.min(m, +n.order || 0), 1) - 1;
     db.notes.unshift({ id: 'n' + uid, title: head, folder: '', smart: '', pin: false, arch: false, lock: false, del: 0, tags: [], at: now, made: now, order, paper: 'cream', remind: 0, blocks: [{ id: 'b' + uid, t: 'p', v: body }], decos: [], share: {}, cmts: [], sugs: [] });
     return 'n' + uid;
   });
 }
+const visible=n=>n && !n.lock&&!n.hidden&&!n.private&&!n.arch&&typeof n.sample!=='string';
+const readable=(db,id)=>db?.notes.find(n=>n.id===id&&!n.del&&visible(n));
+const shortNote=n=>n.blocks.length>0&&n.blocks.length<=50&&n.blocks.every(b=>['p','todo'].includes(b.t)&&typeof b.v==='string'&&!b.runs&&!b.marks&&!b.rich)&&
+  !n.decos?.length&&!n.share?.on&&!n.owner&&!n.readonly&&!n.shared;
+export function memoDraft(id){
+  const n=readable(readBook(),id);
+  if(!n)throw new Error('找不到這則備忘，或備忘已上鎖');
+  if(!shortNote(n))return null;
+  return {id,title:n.title||'',blocks:n.blocks.map(({id,t,v,d})=>({id,t,v,d:!!d})),pin:!!n.pin,original:JSON.stringify(n)};
+}
+export const updateMemo=draft=>write(db=>{
+  const n=readable(db,draft.id);
+  if(!n||!shortNote(n)||draft.original!==JSON.stringify(n))throw new Error('備忘已在別處變更，請重新打開核對。');
+  if(!draft.title.trim()&&!draft.blocks.some(b=>b.v.trim()))throw new Error('請留一行文字或標題');
+  n.title=draft.title.trim();
+  n.pin=!!draft.pin;
+  n.at=Date.now();
+  n.blocks.forEach((b,i)=>{
+    if(b.id!==draft.blocks[i]?.id||b.t!==draft.blocks[i]?.t)throw new Error('段落已變更，請重新打開。');
+    b.v=draft.blocks[i].v;
+    if(b.t==='todo')b.d=!!draft.blocks[i].d;
+  });
+});
 /** 移到備忘錄自己的垃圾桶；on＝false 拿回來 */
-export const binMemo = (id, on = true) => write((db) => { const n = db.notes.find((x) => x.id === id); if (n) n.del = on ? Date.now() : 0; });
+export const binMemo = (id, on = true) => write((db) => {
+  const n = db.notes.find(x=>x.id===id&&visible(x));
+  if(!n||!!n.del===on)throw new Error('這則備忘目前無法移動。');
+  n.at = Date.now();n.del = on ? n.at : 0;
+});
 export function openMemo(id) { const w = host(); if (!w) return; if (id) w.sessionStorage.setItem(OPEN, JSON.stringify({ id, at: Date.now() })); w.WOS.go('Notes.dc.html'); }
 /** 存一份到芝芝的筆記，原本那則不動 */
 export function copyMemo(id) {
-  const n = readBook()?.notes.find((x) => x.id === id && !x.lock && !x.del); if (!n) throw new Error('找不到這則備忘');
+  const n = readable(readBook(),id); if (!n) throw new Error('找不到這則備忘');
   const { md, left } = memoMd(n), o = makeNote({ title: String(n.title || '').trim(), blocks: mdToBlocks(md, { keepTitle: true }).blocks }, { label: '從備忘錄存成筆記' });
   return { o, left, name: nameOf(o) };
 }

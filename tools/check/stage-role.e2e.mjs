@@ -94,7 +94,7 @@ await withAngel(
       if (checks.rebind) {
         const fresh = await api(path, { ...savedAgain, cast: [newer, cast[1]] })
         checks.fresh = fresh.cast.length === 2 && !!(await castTool.identity(W, newer))
-        checks.portable = !JSON.stringify(await api(path + '/' + id + '/festival')).includes(newer.actorKey)
+        checks.portable = !JSON.stringify(await api(path + '/' + id + '/preview')).includes(newer.actorKey)
         await api('characters/' + a, {}, 'DELETE')
         add(a)
         checks.twice = (await deny(() => castTool.identity(W, newer))) && (await get()).missing === 1

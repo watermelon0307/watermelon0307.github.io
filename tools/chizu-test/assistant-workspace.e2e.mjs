@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict';
+import { withBrowser, overflow } from './browser.mjs';
+await withBrowser(async ({open})=>{
+  const p=await open({path:'/chizu/#/chat',size:'phone'});
+  p.setDefaultTimeout(45000);
+  await p.waitForSelector('.ch-in');
+  p.on('pageerror',e=>console.log(e.message));
+  const result=await p.evaluate(async()=>{
+    const {readFile,localReport}=await import('/chizu/modules/chat/files.mjs');
+    const {blocksToDocx}=await import('/chizu/fmt/docx.mjs');
+    const {Book,toXLSX}=await import('/chizu/calc/sheet.mjs');
+    const doc = blocksToDocx({title:'試讀',blocks:[{type:'paragraph',indent:0,content:'這是測試'}]});
+    const book = new Book({sheets:[{name:'資料',cells:{A1:'費用',A2:12,A3:18}}]});
+    const docs=await Promise.all([[doc,'test.docx'],[toXLSX(book),'test.xlsx'],['標題,數量\n蘋果,2\n柳橙,5','list.csv'],['<article><h1>測試</h1><p>天氣很好，風也很暖。</p></article>','page.html']].map(([v,n])=>readFile(new File([v],n))));
+    const m=await import('/chizu/ai/memory.mjs'), {store}=await import('/chizu/core/store.mjs');
+    const {runTool, Denied}=await import('/chizu/core/registry.mjs');
+    let refused=false;
+    try {await runTool('remember',{text:'不允許記憶'},{source:'ai',confirm:async()=>false});}catch(e){refused=e instanceof Denied;}
+    const a=m.putMemory({text:'喜歡海邊',type:'偏好',tags:['海']});
+    const b=m.putMemory({text:'生日是八月',private:true});
+    m.putMemory({text:'早已過期',until:'2020-01-01'});
+    const checks=[refused,m.conflicts({text:'不喜歡海邊'}).length===1,m.forPrompt('海邊').length===1,
+      m.decode(m.encode([a,b],true),true).every(x=>x.off),!m.encode([a,b],false).includes('生日'),
+      m.network([a]).nodes.length===3,m.relevant('偏好')[0].id===a.id];
+    const {newChat}=await import('/chizu/modules/chat/session.mjs');
+    const temporary=newChat('chizu',true);
+    await temporary.send('記住秘密草稿');
+    checks.push(!store.all('chat').length,m.memories().length===3);
+    const s=newChat();
+    await s.send('比較', {files:docs.slice(1,3)});
+    return { docs, checks, report:localReport(docs.slice(1,3),'比較') };
+  });
+  assert.ok(result.checks.every(Boolean),JSON.stringify(result.checks));
+  assert.match(result.docs[0].text,/試讀/);
+  assert.match(result.docs[1].stats,/合計 30/);
+  assert.match(result.docs[2].stats,/平均 3.5/);
+  assert.match(result.docs[3].text,/天氣很好/);
+  assert.match(result.report,/逐行比較/);
+  console.log('✓ Word、Excel、CSV、網頁、多檔比較與記憶授權');
+  const b=name=>p.getByRole('button',{name,exact:true}).first();
+  await b('收藏回答').click();
+  await b('之前的對話').click();
+  await b('收藏的回答').click();
+  await p.locator('.ch-history input').fill('逐行比較');
+  await p.locator('.ch-record button').first().click();
+  await p.locator('.ch-hit').waitFor();
+  await p.locator('.ch-a [aria-label="從這裡分支"]').click();
+  await p.waitForFunction(async()=> (await import('/chizu/core/store.mjs')).store.all('chat').length===2);
+  await b('更多').click();
+  await p.getByText('臨時對話',{exact:true}).first().click();
+  await p.locator('.ch-temp').waitFor();
+  await p.locator('.ch-in textarea').fill('不應存進本機的文字');
+  await b('送出').click();
+  await p.locator('.ch-a').waitFor();
+  await b('結束').click();
+  assert.ok(await p.evaluate(()=>!JSON.stringify(localStorage).includes('不應存進本機的文字')));
+  assert.deepEqual(await overflow(p),[]);
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 收藏、歷史全文搜尋、跳轉、分支、臨時對話');
+});

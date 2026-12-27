@@ -5,6 +5,7 @@ import { Btn, IconBtn, cx, popover, hasLayer } from '../../core/ui.mjs';
 import { now, isRunning } from './clock.mjs';
 import { room } from './begin.mjs';
 import { Running, Controls, Over, Aside, Care } from './now.mjs';
+import { studyKey,describe } from './study-room.mjs';
 import { Stage, sceneNow, inkOf } from './stage.mjs';
 import { QuickMix } from './mixer.mjs';
 import { QuickScene } from './scenes.mjs';
@@ -21,7 +22,7 @@ export default function Room() {
   useEffect(() => { let k; const el = box.current, wake = () => { setIdle(false); clearTimeout(k); k = setTimeout(() => { if (!hasLayer() && !el?.contains(document.activeElement?.closest?.('input'))) setIdle(true); }, 5000); }, ev = ['pointermove', 'pointerdown', 'keydown']; wake(); for (const e of ev) el.addEventListener(e, wake); return () => { clearTimeout(k); for (const e of ev) el.removeEventListener(e, wake); }; }, []);
   useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !hasLayer()) close(); }, f = () => setFull(!!document.fullscreenElement); addEventListener('keydown', k); document.addEventListener('fullscreenchange', f); return () => { removeEventListener('keydown', k); document.removeEventListener('fullscreenchange', f); }; }, []);
   const pop = (view, w) => (e) => popover(e.currentTarget, ({ close: c }) => html`<${view} go=${(h) => { c(); close(); pane.go(h); }} />`, { width: w });
-  return html`<div class=${cx('fo-room', light ? 'is-lit' : 'is-dim', idle && run && r.from && 'is-idle', deep && 'is-deep')} style=${{ '--tx': ink }} ref=${box} role="region" aria-label="沉浸畫面"><${Stage} scene=${scene} kind=${run ? r.kind : ''} act=${r?.act} full />
+  return html`<div class=${cx('fo-room', scene===studyKey&&'is-reading', light ? 'is-lit' : 'is-dim', idle && run && r.from && 'is-idle', deep && 'is-deep')} style=${{ '--tx': ink }} ref=${box} role="region" aria-label="沉浸畫面"><${Stage} scene=${scene} paused=${run&&!r.from} label=${scene===studyKey?describe(r):null} kind=${r?.kind||''} act=${r?.act} full />
     <header><${IconBtn} n="x" label="離開沉浸畫面" onClick=${close} /><span class="sp" /><${IconBtn} n=${deep ? 'eye-off' : 'eye'} label=${deep ? '顯示時間' : '隱藏時間'} on=${deep} onClick=${() => { room.value = deep ? true : 'deep'; }} /><${IconBtn} n="image" label="換場景" onClick=${pop(QuickScene, 300)} /><${IconBtn} n=${playing.value ? 'volume-2' : 'volume-x'} label="環境音" on=${playing.value} onClick=${pop(QuickMix, 300)} />${document.fullscreenEnabled && html`<${IconBtn} n=${full ? 'minimize' : 'maximize'} label=${full ? '離開全螢幕' : '全螢幕'} onClick=${() => (full ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => 0))} />`}</header>
     ${!r ? html`<div class="fo-in"><div class="fo-over"><h2>準備好就開始</h2><div class="fo-acts"><${Btn} kind="primary" size="l" onClick=${close}>選要做什麼</${Btn}></div></div></div>` : !run ? html`<div class="fo-in"><${Over} r=${r} go=${(h) => { close(); pane.go(h); }} /></div>` : html`<div class="fo-in"><${Running} r=${r} deep=${deep} /></div><div class="fo-hide"><${Controls} r=${r} />${r.kind === 'break' ? html`<${Care} />` : html`<${Aside} dark />`}</div>`}</div>`;
 }

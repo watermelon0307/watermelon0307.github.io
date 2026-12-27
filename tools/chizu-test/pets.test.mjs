@@ -1,7 +1,7 @@
 // Mofutopia：建檔、今日照護、別人做過、食品庫存、帳本、日曆、體檢區間、手帳、去背、影片、交換紀錄、智慧設備、用說的、提醒、隱私。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 import { drawPet, POSES, SIZE } from '../../chizu/pixel/pet.mjs';
 import { SPECIES } from '../../chizu/pixel/kinds.mjs';
 import { erase } from '../../chizu/modules/pets/cutout-core.mjs';
@@ -16,7 +16,7 @@ T('去背：背景有漸層和雜訊、邊緣是柔的，擦完主角還在、�
 });
 
 const MODS = { S: 'core/store.mjs', D: 'modules/pets/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', G: 'core/settings.mjs', X: 'modules/pets/tools.mjs', Q: 'core/search.mjs', F: 'modules/pets/family.mjs', A: 'core/agenda.mjs', V: 'core/leaf.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/pets', seed, more) => {
     const p = await open({ size, path: '/chizu/#/today', clock: '14:00', ...more }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(700);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
@@ -46,8 +46,8 @@ await withBrowser(async ({ open }) => {
       const p = await start('desktop', '#/pets/food', ({ S, D, T }) => { const id = S.create('pet', { title: '奶油', species: 'cat' }).id, f = S.create('petfood', { title: '鮭魚糧', form: '濕食', total: 1000, left: 430, low: 400, petIds: [id] }).id; D.log(id, 'feed', { value: 50, foodId: f, what: '鮭魚糧' }); return id; }); await wait(p); const L = () => p.S(({ S }) => S.all('petfood')[0].left); assert.equal(await L(), 380); assert.match(await p.locator('.mf-pantry').textContent(), /濕食[\s\S]*快吃完/); await p.S(({ S, D }) => D.dropLog(S.all('petlog')[0].id)); assert.equal(await L(), 430);
     }),
     T('帳本：記一筆寵物花費，收支看得到同一筆；理賠算收入；共同支出分得開', async () => {
-      const p = await start('desktop', '#/pets/wallet', cat); await btn(p, '記一筆', { exact: true }).last().click(); await wait(p, 500); const f = p.locator('.mf-form').last(); await f.getByRole('spinbutton', { name: '金額' }).fill('1280'); await btn(f, '醫療保健').click(); await btn(f, '存起來').click(); await wait(p, 500); const o = await p.S(({ S }) => S.all('expense').map((e) => [e.amount, e.category, e.petCat, e.type])); assert.deepEqual(o, [[1280, 'pet', 'medical', 'out']]); assert.match(await p.locator('.mf-wa').textContent(), /1,280/);
-      await p.S(({ S, T, a }) => S.create('expense', { type: 'in', amount: 800, currency: 'TWD', petId: a, petCat: 'claim', title: '理賠', date: T.today() }), p.id); await wait(p); assert.match(await p.locator('.mf-wa').textContent(), /理賠收回 NT\$ 800，實際 NT\$ 480/); await p.evaluate(() => { location.hash = '#/ledger'; }); await wait(p, 800); assert.match(await p.locator('.cz-page').textContent(), /1,280/);
+      const p = await start('desktop', '#/pets/wallet', cat); await p.waitForSelector('.mf-wa'); await btn(p.locator('.cz-page', { has: p.locator('.mf-wa') }), '記一筆', { exact: true }).last().click(); await wait(p, 500); const f = p.locator('.mf-form').last(); await f.getByRole('spinbutton', { name: '金額' }).fill('1280'); await btn(f, '醫療保健').click(); await btn(f, '存起來').click(); await wait(p, 500); const o = await p.S(({ S }) => S.all('expense').map((e) => [e.amount, e.category, e.petCat, e.type])); assert.deepEqual(o, [[1280, 'pet', 'medical', 'out']]); assert.match(await p.locator('.mf-wa').textContent(), /1,280/);
+      await p.S(({ S, T, a }) => S.create('expense', { type: 'in', amount: 800, currency: 'TWD', petId: a, petCat: 'claim', title: '理賠', date: T.today() }), p.id); await wait(p); assert.match(await p.locator('.mf-wa').textContent(), /理賠收回 NT\$ 800，實際 NT\$ 480/); await p.evaluate(() => { location.hash = '#/ledger'; }); await p.waitForSelector('.le-balance'); assert.match(await p.locator('.cz-page').textContent(), /1,280/);
     }),
     T('體檢：只依那份報告的區間標記，沒有寫就不標；歷年不混區間', async () => {
       const p = await start('desktop', '#/pets/reports', cat), r = await p.evaluate(async () => { const { mark } = await import('/chizu/modules/pets/reports.mjs'); return [mark({ value: '38', lo: '16', hi: '36' }), mark({ value: '1.9', lo: '0.8', hi: '2.4' }), mark({ value: '1.9', lo: '', hi: '' }) || '', mark({ value: '陰性', lo: '', hi: '' }) || '', mark({ value: '5', lo: '10', hi: '' })]; }); assert.deepEqual(r, ['high', 'in', '', '', 'low']);

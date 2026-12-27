@@ -157,8 +157,8 @@
   }
   // 組合包：一次取得好幾個 App。取得後點圖示直接打開
   function packRow(x, on) {
-    return '<div class="mk-pack" id="mk-' + x.id + '"><div class="mk-pack-h"><div class="mk-rb"><small class="mk-feat-en" data-no-hans>' + esc(x.en) + '</small><b>' + esc(x.n) + '</b><span class="mk-note">' + esc(x.s) + '</span></div>' +
-      (on ? '<button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button>' : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="取得' + esc(x.n) + '">取得</button>') + '</div>' +
+    return '<div class="mk-pack" id="mk-' + x.id + '"><div class="mk-pack-h"><div class="mk-rb"><small class="mk-feat-en" data-no-hans>' + esc(x.en) + '</small><b>' + esc(x.n) + '</b><span class="mk-note">' + esc(on ? '已解鎖，點圖示就能打開。移除組合包仍會保留資料。' : x.s) + '</span></div>' +
+      (on ? '<button type="button" class="mk-mini bad" data-bi="del" data-id="' + x.id + '" aria-label="從主畫面移除' + esc(x.n) + '">移除</button>' : '<button type="button" class="mk-mini p" data-bi="get" data-id="' + x.id + '" aria-label="解鎖' + esc(x.n) + '">解鎖</button>') + '</div>' +
       '<div class="mk-pack-a">' + x.pack.map(function (p) { return '<button type="button" data-bi="open" data-id="' + x.id + '" data-href="' + esc(p[2]) + '"' + (on ? '' : ' disabled') + '>' + biIcon({ id: p[0] }) + '<span>' + esc(p[1]) + '</span></button>'; }).join('') + '</div></div>';
   }
   function drawBuiltin() {
@@ -180,9 +180,9 @@
   }
   function biAct(act, id, href) {
     var x = BI && BI.get(id); if (!x) return;
-    if (act === 'open') { go(href || x.href); return; }
-    if (act === 'get') { if (BI.add(id)) toast(x.pack ? '已取得「' + x.n + '」，在主畫面最後一頁的資料夾裡' : '已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
-    if (act === 'del') { BI.remove(id); toast('已從主畫面移除「' + x.n + '」；裡面的存檔還在，之後再取得就回來了'); }
+    if (act === 'open') { if (!BI.has(id) || (x.pack && !x.pack.some(function (p) { return p[2] === href; }))) return; go(x.href || href); return; }
+    if (act === 'get') { if (BI.add(id)) toast(x.pack ? '已解鎖「' + x.n + '」，在主畫面最後一頁的資料夾裡' : '已取得「' + x.n + '」，放在主畫面最後一頁；可以拖到別的 App 上合成資料夾'); else toast('存不下來，可能是空間滿了'); }
+    if (act === 'del') { if (!BI.remove(id)) { toast('無法儲存變更，請稍後再試'); return; } toast('已從主畫面移除「' + x.n + '」，資料仍會保留'); }
     drawBuiltin(); drawFeat(); if (S.tab === 'installed') drawInstalled();
   }
 
@@ -856,7 +856,12 @@
   document.addEventListener('wos:hidden',flushUpload);
   document.addEventListener('wos:shown',changeOwner);
   document.addEventListener('visibilitychange',function () { if (document.hidden) flushUpload(); else changeOwner(); });
-  window.addEventListener('storage',function (e) { if (!e.key || e.key==='yowen_session') changeOwner(); });
+  window.addEventListener('storage',function (e) {
+    if (!e.key || e.key==='yowen_session') changeOwner();
+    if (!e.key || /(^|:)warmth\.market\.builtin$/.test(e.key)) {
+      drawBuiltin(); drawFeat(); if (S.tab === 'installed') drawInstalled();
+    }
+  });
   window.addEventListener('pagehide',dispose);
   window.addEventListener('wos:discard',dispose);
   window.addEventListener('pageshow',resumePage);

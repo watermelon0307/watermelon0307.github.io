@@ -8,11 +8,14 @@ import { signal } from './lib.mjs';
 const IX = 'cp:index', SKIP = new Set(['id', 'version', 'updatedAt', 'syncStatus', 'deletedAt']), DAYS = 7, WEEKS = 4;
 export const cpSig = signal(0);
 const pipe = (data, T) => new Response(new Blob([data]).stream().pipeThrough(new T('gzip')));
-const pack = async (s) => (typeof CompressionStream === 'undefined' ? new Blob([s]) : pipe(s, CompressionStream).blob()), unpack = async (b, zip) => (zip ? pipe(b, DecompressionStream).text() : b.text());
+// 有些 WebKit 儲存區不能寫入 Blob。新快照用 ArrayBuffer，舊的 Blob 仍能讀取。
+const pack = async s => typeof CompressionStream === 'undefined'
+  ? new TextEncoder().encode(s).buffer : pipe(s,CompressionStream).arrayBuffer();
+const unpack = (b,zip) => zip ? pipe(b,DecompressionStream).text() : new Response(b).text();
 export const listCheckpoints = async () => ((await db.kvGet(IX)) || []).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 /** reason：為什麼留；keep：手動留的，不會自動清掉 */
 export async function checkpoint(reason = '每天自動', { keep = false } = {}) {
-  await store.flush(); const list = await db.all('objects'), alive = list.filter((o) => !o.deletedAt).length, b = await pack(JSON.stringify(list)), it = { id: shortId(10), at: nowISO(), reason, keep, count: alive, size: b.size, zip: typeof CompressionStream !== 'undefined' };
+  await store.flush(); const list = await db.all('objects'), alive = list.filter((o) => !o.deletedAt).length, b = await pack(JSON.stringify(list)), it = { id: shortId(10), at: nowISO(), reason, keep, count: alive, size: b.byteLength, zip: typeof CompressionStream !== 'undefined' };
   await db.kvSet('cp:' + it.id, b); let ix = [it, ...(await listCheckpoints())].sort((a, z) => Date.parse(z.at) - Date.parse(a.at)); const T = today(), weeks = new Set(), auto = {}, stay = [];
   for (const x of ix) { const d = dateOf(x.at), n = diffDays(d, T), w = Math.floor(n / 7), daily = x.reason === '每天自動'; let ok = x.keep || (!daily && n < 14); if (daily) { if (n < DAYS && !auto[d]) { auto[d] = 1; ok = true; } else if (n >= DAYS && w <= WEEKS && !weeks.has(w)) { weeks.add(w); ok = true; } } if (ok) stay.push(x); else await db.kvDel('cp:' + x.id); }
   ix = stay; await db.kvSet(IX, ix); cpSig.value++; return it;

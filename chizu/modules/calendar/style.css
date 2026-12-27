@@ -84,3 +84,21 @@
 
 /* 設定 */
 .ca-set-h { display: inline-flex; align-items: center; gap: 8px; color: var(--ink-3); font-size: var(--fs-s); } .ca-set-h .cz-sel { width: auto; } .ca-keep { padding: 14px 0; } .ca-keep h4 { font-size: var(--fs-b); font-weight: var(--w-m); } .ca-keep p { font-size: var(--fs-s); color: var(--ink-3); } .ca-keep ul { margin: 8px 0 4px; padding: 0; list-style: none; } .ca-keep li { display: flex; align-items: center; border-top: 1px solid var(--line-2); } .ca-keep li > button:first-child { flex: 1; display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; text-align: start; } .ca-keep li b { font-weight: var(--w-m); font-size: .9375rem; } .ca-keep li span { font-size: var(--fs-s); color: var(--ink-2); font-variant-numeric: tabular-nums; } .ca-keep > .cz-btn { margin-left: -10px; } .ca-kf { display: grid; gap: 12px; }
+
+/* 匯入課表 */
+.ca-lessons { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.ca-lesson-range { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.75rem),1fr)); gap:10px }
+.ca-lesson-preview { background:var(--surface); border:1px solid var(--line-2); border-radius:var(--r-l); overflow:hidden }
+.ca-lesson-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; padding:12px 14px; background:var(--fill) }
+.ca-lesson-rows { padding:4px; max-height:min(40vh,360px); overflow:auto; overscroll-behavior:contain }
+.ca-lesson-rows button { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; width:100%; min-height:54px; padding:10px; text-align:start; border-radius:var(--r-b) }
+.ca-lesson-rows button+button { border-top:1px solid var(--line-2) }
+.ca-lesson-rows button[aria-checked=false] { color:var(--ink-2) }
+.ca-lesson-rows button[aria-checked=true]>.ic { color:var(--ti) }
+.ca-lesson-rows button span { display:grid; gap:2px; min-width:0; overflow-wrap:anywhere }
+.ca-lesson-rows small,.ca-lesson-summary small,.ca-lessons>small { color:var(--ink-2); font-size:var(--fs-s) }
+.ca-lesson-conflicts { display:grid; gap:10px; padding:12px; border-radius:var(--r-l); border:1px solid var(--line) }
+.ca-lesson-conflicts summary { cursor:pointer; font-weight:600 }
+.ca-lesson-conflicts details > div { overflow:auto; max-height:10em; font-size:var(--fs-s); padding-block:8px }
+.ca-lesson-conflicts p+p { margin-top:5px }
+.ca-lessons [role=alert] { color:var(--bad,var(--ink)); font-size:var(--fs-s) }

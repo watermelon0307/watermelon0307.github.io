@@ -26,7 +26,18 @@ const cases = [], it = (name, opts, act) => cases.push(typeof opts === 'function
 const list = (p) => p.evaluate(() => list()), mount = async (p, b, o) => { await p.evaluate(([b, o]) => mount(b, o), [b, o || {}]); await p.waitForSelector('.ed-root'); await p.waitForTimeout(60); };
 const put = (p, i, o) => p.evaluate(([i, o]) => { const t = document.querySelectorAll('.ed-b > .ed-t')[i], n = document.createTreeWalker(t, NodeFilter.SHOW_TEXT); t.closest('[contenteditable=true]').focus(); let k = o, x; while ((x = n.nextNode())) { if (k <= x.length) { getSelection().collapse(x, k); return; } k -= x.length; } getSelection().collapse(t, 0); }, [i, o]);
 const keys = async (p, ...l) => { for (const k of l) await p.keyboard.press(k); await p.waitForTimeout(40); }, type = async (p, t) => { await p.keyboard.type(t); await p.waitForTimeout(40); };
-const paste = (p, d) => p.evaluate(async (d) => { const t = new DataTransfer(); for (const [k, v] of Object.entries(d)) if (k !== 'files') t.setData(k, v); for (const f of d.files || []) t.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.type })); (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 350)); }, d);
+const paste = async (p, data) => {
+  const before = await p.evaluate((d) => {
+    const t = new DataTransfer(), prev = { edits: window.log.length, value: window.value };
+    for (const [k, v] of Object.entries(d)) if (k !== 'files') t.setData(k, v);
+    for (const f of d.files || []) t.items.add(new File([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], f.name, { type: f.type }));
+    (document.activeElement || document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: t, bubbles: true, cancelable: true }));
+    return prev;
+  }, data);
+  // 圖片還要等非同步寫入附件，其他貼上則等編輯器送出內容變更。
+  if (data.files?.length) await p.waitForFunction(() => now.some(b => b.type === 'image' && b.blobId));
+  else await p.waitForFunction(prev => window.log.length > prev.edits || window.value !== prev.value, before);
+};
 const copied = (p, kind = 'copy') => p.evaluate((kind) => { const t = new DataTransfer(), e = new ClipboardEvent(kind, { clipboardData: t, bubbles: true, cancelable: true }); document.activeElement.dispatchEvent(e); return { 'text/plain': t.getData('text/plain'), 'text/html': t.getData('text/html') }; }, kind);
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 

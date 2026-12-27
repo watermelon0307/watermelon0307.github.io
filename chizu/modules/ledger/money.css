@@ -1,0 +1,257 @@
+/* 主題只跟著錢包頁。紙張、單色文字和焦點顏色要能跟著深淺切換。 */
+.cz-page.le {
+  --paper:#fbfaf4; --tone:#14614f; --leaf:#a4dac3; --deep:#143f35;
+  --bg:var(--paper); --surface:#fffffc; --ink:#203a34; --ink-2:#46605a; --ink-3:#62766e;
+  --accent:var(--leaf); --accent-ink:var(--deep); --accent-2:var(--tone); --line-2:rgba(25,76,65,.105); --line:rgba(25,76,65,.18);
+  --fill:rgba(37,74,63,.055); --fill-2:rgba(38,85,69,.09);
+  --wash:color-mix(in srgb,var(--leaf) 28%,var(--surface)); --fg-on:#fff;
+  --r-l:22px; --r-m:14px; --r-s:11px; --gap:16px;
+  background:var(--bg); color:var(--ink);
+}
+.cz-page.le-cream { --paper:#fdf8ec; --tone:#764921; --leaf:#f4cb86; --deep:#4a3318; --ink:#473728; --ink-2:#71593f; --ink-3:#78644e }
+.cz-page.le-sakura { --paper:#fff7f8; --tone:#933757; --leaf:#f6bfcd; --deep:#622038; --ink:#432632; --ink-2:#784c60; --ink-3:#89606f }
+.cz-page.le-forest { --paper:#f2f6ed; --tone:#245744; --leaf:#a4c393; --deep:#1c4433; --ink:#203a28 }
+.cz-page.le-pixel { --paper:#f8f5ff; --tone:#58439b; --leaf:#d1c4fa; --deep:#402d7f; --ink:#372c50; --r-l:6px; --r-m:4px; --r-s:2px }
+.cz-page.le-pixel :is(.le-card,.le-sum,.le-quick,.le-bottom) { box-shadow:3px 3px 0 var(--ink-2) }
+.cz-page.le-pixel :is(.le-total-link,.le-row b,dd) { font-family:ui-monospace,monospace }
+.cz-page.le-minimal { --paper:white; --tone:#222; --leaf:#e0e1df; --deep:#222; --ink:#1e1e20; --r-l:10px }
+[data-mode=dark] .cz-page.le, .cz-page.le-night {
+  color-scheme:dark; --paper:#101917; --surface:#1a2522; --ink:#eef6ef; --ink-2:#c0d1ca; --ink-3:#a4b9b0;
+  --tone:var(--leaf); --wash:color-mix(in srgb,var(--leaf) 12%,var(--surface)); --fg-on:var(--deep);
+  --line-2:rgba(227,248,238,.11); --line:rgba(227,248,238,.18); --fill:rgba(227,255,244,.06); --fill-2:rgba(227,255,244,.1);
+}
+.cz-page.le-night { --paper:#101212; --surface:#1d2020; --bad:#ff9b98; --ai-ink:#d6c5ff }
+.le .cz-ph-t h1 { letter-spacing:-.025em }
+.le .le-card, .le .le-sum, .le .le-quick { box-shadow:0 4px 14px rgba(33,72,59,.024) }
+.le .le-sum.le-balance {
+  background:linear-gradient(118deg, color-mix(in srgb,var(--leaf) 48%,var(--surface)),var(--wash));
+  border-color:color-mix(in srgb,var(--leaf) 42%,var(--surface)); gap:10px; padding:12px 18px 17px;
+}
+.le .le-balance > header > span:first-child { color:var(--tone); font-size:.67rem; letter-spacing:.16em; white-space:nowrap }
+.le .le-balance .le-mn { font-size:var(--fs-s) }
+.le .le-balance .le-mn .cz-ib { color:var(--tone) }
+.le .le-balance .le-mn > button[disabled]{opacity:.35}
+.le-total-link { text-align:left; max-width:100%; border-radius:6px }
+.le .le-balance-main b { font-size:clamp(1.85rem,8vw,2.35rem); letter-spacing:-.04em; font-weight:650 }
+.le .le-balance dl { display:grid; grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:10px }
+.le .le-balance dl > div + div { padding-left:10px }
+.le .le-balance dl dt, .le .le-budget-link small { color:var(--ink-2); font-size:var(--fs-s) }
+.le .le-balance dl dd { font-size:1rem; line-height:1.5; letter-spacing:-.02em; font-weight:600; white-space:normal; overflow-wrap:anywhere }
+.le .le-budget-link { display:grid; width:100%; gap:7px; text-align:left }
+.le .le-budget-link > span { flex-wrap:wrap; row-gap:3px }
+.le .le-budget-link small { font-size:var(--fs-x) }
+.le .le-trend { color:var(--tone); max-width:35% }
+.le .le-budget-link .le-bar > i { background:var(--tone) }
+.le .le-quick { gap:3px; padding:6px; background:var(--surface) }
+.le .le-quick > .is-primary { background:var(--tone);color:var(--fg-on) }
+.le .le-quick > button:not(.is-primary) { color:var(--ink) }
+.le .le-quick > button:not(.is-primary, .is-add) .ic { color:var(--tone) }
+.le .le-homelinks { margin-block:-7px }
+.le .le-homelinks button { color:var(--tone) }
+.le .le-homelinks button:last-child { color:var(--tone) }
+.le .le-row { min-height:54px }
+.le .le-day h2 { color:var(--ink) }
+.le .le-dir nav .ic { color:var(--tone) }
+.le .le-dir nav button:last-child { color:var(--tone) }
+.le .le-card.le-recent > header { padding-bottom:6px }
+.le .le-wallet .le-main { gap:14px }
+.le .le-wallet .le-home-aside { gap:14px }
+.le .le-cap .cz-in { border-radius:var(--r-m) }
+
+/* 分頁列是頁面的一部分，讓底部安全範圍和鍵盤永遠由同一層處理。 */
+.cz-page.le.has-foot > .cz-pb { padding-bottom:32px }
+.sh .cz-page.le > .cz-pf {
+  z-index:5; position:relative; padding:52px max(8px,var(--safe-r)) calc(6px + var(--safe-b)) max(8px,var(--safe-l));
+  background:var(--bg); box-shadow:none
+}
+.le-bottom { position:relative; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); max-width:576px; margin-inline:auto;
+  border-radius:30px; padding:3px 5px; background:var(--surface); border:1px solid var(--line-2); box-shadow:0 -4px 26px rgba(31,61,53,.04) }
+.le-bottom button { display:flex; justify-content:center; align-items:center; min-width:0; gap:3px; flex-direction:column;
+  color:var(--ink-2); font-size:.74rem; line-height:1.2; min-height:51px; border-radius:25px; --ic:19px; -webkit-touch-callout:none }
+.le-bottom button[aria-current] { background:var(--wash); color:var(--tone); font-weight:650 }
+@media (min-height:541px) and (max-width:759px) {
+  /* 讓 Analysis、マイページ 能借用鄰近短標籤的空間。 */
+  .le-bottom:is(:lang(en),:lang(ja)) {grid-template-columns:repeat(5,minmax(max-content,1fr))}
+  .le-bottom:is(:lang(en),:lang(ja)) > button:not(.le-fab) {padding-inline:4px;font-size:min(.74rem,5cqi)}
+}
+.le-bottom > button:nth-child(3) { padding-top:2px }
+.le-bottom .le-fab { position:absolute; left:50%; top:-45px; transform:translateX(-50%); width:48px; height:48px; min-height:0;
+  --ic:24px; color:var(--fg-on); background:var(--tone); border-radius:50%; box-shadow:0 3px 10px rgba(17,58,47,.19),0 0 0 3px var(--bg);
+  user-select:none; -webkit-user-select:none; touch-action:manipulation }
+.le-bottom .le-fab:active { transform:translateX(-50%) scale(.94) }
+.le-profile, .le-assets { display:grid; align-items:start; gap:var(--gap); grid-template-columns:minmax(0,1fr) }
+.le .le-options { gap:0 }
+.le-options > h2 { padding:2px 0 10px }
+.le-options > button { min-height:52px; display:flex; gap:14px; align-items:center; text-align:left; border-top:1px solid var(--line-2); --ic:19px; color:var(--tone); padding:9px 0 }
+.le-options button div { display:grid; flex:1; gap:3px; color:var(--ink) }
+.le-options button b { font-size:.95rem; font-weight:var(--w-m) }
+.le-options button small { color:var(--ink-2) }
+.le-options button > .ic:last-child { --ic:15px; color:var(--ink-3) }
+.le-palettes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.le-palettes button, .le-art-options button { display:grid; gap:7px; justify-items:center; font-size:var(--fs-s); min-height:44px }
+.le-palettes i { width:34px; height:34px; display:grid; place-items:center; border-radius:50%; color:#fff; --ic:17px }
+.le-palettes i .ic { background:#17352d; border-radius:50%; padding:2px }
+.le-palettes button[aria-pressed=true] i, .le-art-options button[aria-pressed=true] i { outline:2px solid var(--ink-2); outline-offset:3px }
+.le-links { display:flex; gap:6px; color:var(--tone); align-items:stretch }
+.le-links button { display:flex; align-items:center; justify-content:center; text-align:center; --ic:17px; font-size:var(--fs-s);
+  flex:1; min-height:44px; gap:6px; background:var(--wash); padding:5px 2px; border-radius:var(--r-m); overflow-wrap:anywhere }
+.le-asset-links button { flex-direction:column; min-height:62px; --ic:19px; padding:8px 2px }
+.le-asset-links button:last-child { flex:1.35 }
+.le .le-asset-summary { gap:12px }
+.le .le-asset-summary .le-acts { margin-block:-6px }
+.le-desktop-snaps { display:grid; gap:12px }
+.le-asset-heading { display:flex; align-items:center; gap:12px; justify-content:space-between }
+.le-asset-heading h2 { font-size:1rem }
+.le-profile > *, .le-assets > * { min-width:0 }
+@media(hover:hover) {
+  .le-options > button:hover { background:var(--fill) }
+  .le-bottom > button:not([aria-current],.le-fab):hover, .le-links button:hover { color:var(--tone); background:var(--fill-2) }
+}
+@container ledger (max-width:740px) {
+  .le-assets > .le-asset-summary { display:contents }
+  .le-asset-summary .le-desktop-snaps { order:3 }
+  .le-assets .le-asset-summary > .le-acts { order:2; margin:0 }
+}
+@container ledger (min-width:741px) {
+  .le-profile, .le-assets { grid-template-columns:repeat(2,minmax(0,1fr)); gap:22px }
+  .le-assets .le-pile { grid-column:1; grid-row:1 }
+  .le-assets .le-asset-summary { grid-column:2; grid-row:1 }
+  .le .le-sum.le-balance { padding:15px 22px 20px }
+  .le-bottom button { flex-direction:row; gap:7px; font-size:.88rem; min-height:46px }
+}
+@container ledger (max-width:349px) {
+  .le .le-balance > header { flex-wrap:wrap; gap:4px }
+  .le .le-balance > header > span:first-child { letter-spacing:.055em }
+  .le .le-sum.le-balance { padding:12px }
+  .le .le-balance dl { gap:4px }
+  .le .le-balance dl > div+div { padding-left:5px }
+  .le .le-balance dl dd { font-size:.86rem }
+  .le-links button { flex-direction:column; font-size:.78rem }
+}
+@media (max-height:540px) {
+  .sh .cz-page.le > .cz-pf { padding-top:0 }
+  .sh .le-bottom > button:nth-child(3) { padding-top:0 }
+  .sh .le-bottom { max-width:720px; grid-template-columns:repeat(6,minmax(0,1fr)) }
+  .sh .le-bottom .le-fab { position:static; transform:none; width:39px; height:39px; margin:auto }
+  .sh .le-bottom button { min-height:40px; font-size:.75rem; gap:1px; --ic:16px }
+}
+@media print { .le .le-bottom { display:none } }
+
+/* 一張本機圖集。堆疊時每張卡的標題區仍有至少 84px 可按，焦點不會被後一張蓋住。 */
+.art-0 { --print:0% 0% }
+.art-1 { --print:100% 0% }
+.art-2 { --print:0% 100% }
+.art-3 { --print:100% 100% }
+.le-cov.is-art, .le-art-options i { background:#11231e url("./covers.webp") var(--print)/200% 200% no-repeat }
+.le-cov.is-art { color:#fff; isolation:isolate }
+.le-cov.is-art::before { content:""; position:absolute; inset:0; background:linear-gradient(105deg,rgba(0,0,0,.61),rgba(0,0,0,.04) 75%) }
+.le-cov.is-art > span :is(b,em,small), .le-cov.is-img > span :is(b,em,small) { color:#fff; text-shadow:0 1px 4px rgba(0,0,0,.85) }
+.le-cov.is-art .le-cov-h { color:#ffdeab }
+.le-art-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; padding:4px 3px }
+.le-art-options i { width:100%; display:block; aspect-ratio:1.58; border-radius:10px }
+.le .le-stack { display:flex; flex-direction:column; width:100%; max-width:494px; margin:auto; container-type:inline-size }
+.le .le-stack .le-tile { --card-h:188px; --card-h:clamp(155px,58cqi,272px); --exposed:98px; --exposed:clamp(86px,27cqi,136px);
+  position:relative; flex:none; height:var(--card-h); box-shadow:0 -2px 9px rgba(0,0,0,.23),0 7px 19px rgba(19,42,33,.095);
+  outline-offset:3px; transition:transform .2s ease }
+.le .le-stack .le-tile:not(:last-child) { height:var(--exposed) }
+.le .le-stack .le-tile .le-cov { position:absolute; inset:0; width:100%; height:var(--card-h); justify-content:flex-start; gap:4px; padding:16px 20px; border:1px solid rgba(255,255,255,.14) }
+.le .le-stack .le-tile :is(.le-cov-h,.le-cov-n) { width:72% }
+.le .le-stack .le-cov-h b { font-size:1rem; font-weight:600 }
+.le .le-stack .le-cov-n { display:flex; align-items:baseline; gap:5px }
+.le .le-stack .le-cov-n small { white-space:nowrap }
+.le .le-stack .le-cov-n em { font-size:1.125rem; font-weight:550 }
+.le .le-stack .le-tile:focus-visible { z-index:2 }
+.le .le-acc-h > .le-cov.is-big { aspect-ratio:1.76; width:100%; max-width:484px; align-self:center; justify-self:center; padding:20px 22px }
+.le .le-acc-h > .le-cov.is-art::before { background:linear-gradient(40deg,rgba(0,0,0,.8),rgba(0,0,0,0) 60%) }
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  .le .le-stack .le-tile:hover { transform:translateY(-7px) }
+}
+@media (min-width:760px) {
+  .le-bottom button { flex-direction:row; gap:7px; font-size:.88rem; min-height:46px }
+}
+
+
+.le-interval-days { display:grid; gap:10px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.le-interval label, .le-interval header > * { min-width:0 }
+.le-interval header button { max-width:55%; overflow:hidden }
+@container ledger (max-width:358px) {
+  .le-interval-days { grid-template-columns:minmax(0,1fr) }
+}
+
+/* 色票變數只在錢包頁生效。系統切到深色時仍保留選定的主色。 */
+.cz-page.le-swatch {
+  --paper:var(--pg); --tone:var(--pg-accent); --deep:var(--pg-text); --leaf:var(--pg-mark);
+  --ink:var(--pg-text); --ink-2:var(--pg-accent); --ink-3:var(--pg-accent)
+}
+[data-mode=dark] .cz-page.le-swatch {
+  --paper:color-mix(in srgb,var(--pg-text) 34%,#101416);
+  --surface:color-mix(in srgb,var(--pg-mark) 8%,#15181b); --tone:var(--leaf);
+  --ink:#f9f9f7; --ink-2:#e1e2e3; --ink-3:#b8c1c0
+}
+.cz-page.le-swatch.le-night,[data-mode=dark] .cz-page.le-swatch.le-night {
+  --paper:var(--pg); --surface:color-mix(in srgb,var(--pg-mark) 40%,var(--pg));
+  --tone:var(--pg-accent); --deep:var(--pg); --leaf:var(--pg-accent);
+  --ink:var(--pg-text); --ink-2:var(--pg-accent); --ink-3:var(--pg-accent)
+}
+.cz-page.le-shape-compact {--r-l:11px;--r-m:8px;--gap:11px}
+.cz-page.le-shape-print {--r-l:3px;--r-m:3px;--r-s:2px;font-family:serif}
+.le-shape-print :is(.le-card,.le-quick,.le-sum) {border-block:2px solid var(--line);box-shadow:none}
+.le-shape-line :is(.le-card,.le-quick,.le-sum) {border:0;border-block-end:1px solid var(--line);background:transparent;box-shadow:none;border-radius:0}
+.le-shape-frame :is(.le-card,.le-quick,.le-sum) {border:3px double var(--line);box-shadow:none}
+.le-shape-plain :is(.le-card,.le-quick,.le-sum) {border-color:transparent;box-shadow:none;--gap:22px}
+.le-shape-shadow :is(.le-card,.le-quick,.le-sum) {box-shadow:0 5px 16px var(--fill-2),0 2px 0 var(--line)}
+.cz-page.le-shape-round {--r-l:30px;--r-m:22px;--r-s:18px}
+.le-shape-folder :is(.le-card,.le-quick,.le-sum) {border-radius:5px 22px 22px 5px;border-inline-start:4px solid var(--leaf)}
+
+
+/* 英文單字留完整，卡片按鈕可以換列。 */
+@container ledger (max-width:540px) {
+  .le:lang(en) .le-asset-links { flex-wrap:wrap }
+  .le:lang(en) .le-asset-links > button {flex:1 0 28%;min-width:5.5rem}
+  .le:lang(en) .le-bank-detail .le-links {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .le:lang(en) .le-favourites > button span {font-size:.75rem;line-height:1.4}
+}
+
+/* 錢包使用自己的導覽列與快速記帳鍵，復原提示要留出兩者的操作範圍。 */
+.sh.is-wallet .cz-toasts:not(.is-top) {bottom:calc(126px + var(--safe-b))}
+.sh.is-wallet .cz-page.le.has-foot>.cz-pf::before {content:'';position:absolute;left:0;right:0;bottom:100%;height:12px;
+  background:linear-gradient(transparent,var(--bg));pointer-events:none}
+@media (max-height:540px) {
+  .sh.is-wallet .cz-toasts:not(.is-top) {bottom:calc(60px + var(--safe-b))}
+}
+/* 六項分析入口在窄頁排成兩列，避免一個字一行。 */
+.le-analysis > .le-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.le-analysis > .le-links button {min-width:0;line-height:1.35}
+.le-analysis > .le-links .ic {flex:none}
+.le-analysis .is-cats > header {flex-wrap:wrap}
+@container ledger (min-width:55rem) {
+  .le-analysis > .le-links {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@container ledger (max-width:28rem) {
+  .le-analysis > .le-links button {flex-direction:column;gap:5px;min-height:62px;--ic:19px}
+}
+@container ledger (max-width:20rem) {
+  .le-analysis > .le-links {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* 只調字級、沒改視窗寬度時，Firefox 不一定會立即更新以 rem 判斷的容器條件。
+   期間選擇依文字本身換行，窄頁再收小留白。 */
+.le-analysis > .le-tabs2 .cz-seg {height:auto;flex-wrap:wrap}
+.le-analysis > .le-tabs2 .cz-seg > button {flex:1 0 auto;min-height:max(calc(var(--h) - 6px),1.55rem)}
+@container ledger (max-width:410px) {
+  .le-analysis > .le-tabs2 .cz-seg {width:100%}
+  .le-analysis > .le-tabs2 .cz-seg > button {padding-inline:5px;min-height:max(32px,1.55rem)}
+}
+@container ledger (max-width:310px) {
+  .le-analysis:is(:lang(en),:lang(ko),:lang(ja)) > .le-tabs2 .cz-seg > button {flex-basis:42%}
+}
+
+.le-loading {display:grid;place-items:center;min-height:120px;color:var(--tone)}
+
+.le-find-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; width:100%; min-width:0; gap:6px; align-items:center; }
+.le-find-controls > :first-child { min-width:0; }
+.le-pager { display:flex; justify-content:center; align-items:center; gap:8px; scroll-margin-block-start:6px; border-radius:var(--r-l); }
+.le-pager label { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding-inline:12px; border-radius:var(--r-l); background:var(--surface); color:var(--ink-2); border:1px solid var(--line-2); font:inherit; font-variant-numeric:tabular-nums; font-size:var(--fs-s); }
+.le-pager label:focus-within { outline:2px solid currentColor; outline-offset:2px; }
+.le-pager label .ic { width:14px; height:14px; }
+.le-pager select { cursor:pointer; opacity:0; font-size:16px; position:absolute; inset:0; width:100%; height:100%; }
+.le-day > header { flex-wrap:wrap; gap:4px; overflow-wrap:anywhere; }

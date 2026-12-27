@@ -3,7 +3,7 @@
 // Nothing here accepts an expression, an arbitrary query, script or URL.
 (function(root){
   'use strict';
-  const kinds=Object.freeze(['clock','month','tasks','agenda','files','table','stage','receipts']);
+  const kinds=Object.freeze(['clock','month','tasks','agenda','files','table','stage','receipts','money']);
   const scopes=Object.freeze(['tasks','agenda','files','table','stage','receipts']);
   const sizes=Object.freeze(['s','m','l']);
   const key='core.widgets.v1';

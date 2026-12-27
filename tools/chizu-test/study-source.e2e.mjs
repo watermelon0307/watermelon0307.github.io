@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+import {withBrowser,overflow} from './browser.mjs';
+
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/notes',size:'desktop',dark:true});
+  p.setDefaultTimeout(45000);
+  const btn=(name,r=p)=>r.getByRole('button',{name,exact:true}).last();
+  const route=hash=>p.evaluate(h=>{location.hash=h;},hash);
+  const db=fn=>p.evaluate(`Promise.all(['modules/cards/data','core/store','modules/notes/data','fmt/md','flow/registry','flow/nodes/world'].map(k=>import('/chizu/'+k+'.mjs'))).then(([D,{store:S},N,M,F])=>(${fn})({D,S,N,M,F}))`);
+  await p.waitForSelector('.nt, .nt-page');
+  const note=await db(({N,M})=>{
+    const text='自然地理\n緯線是連接地表上所有相同緯度的地點所形成的圓圈。赤道是地球上最長的一條緯線，它將地球區分為北半球與南半球。經線是連接南北兩極的半圓弧線。臺灣位於亞洲東部，東邊面向太平洋，西邊與中國大陸之間隔著臺灣海峽。地圖上的比例尺表示圖上距離與實際距離的比值。';
+    N.makeNote({title:'不公開的內容',locked:true,blocks:M.mdToBlocks(text).blocks});
+    return N.makeNote({title:'自然地理',blocks:M.mdToBlocks(text).blocks}).id;
+  });
+  await route('#/notes/'+note);
+  await btn('更多',p.locator('.nt-page')).click();await p.getByText('從筆記製卡',{exact:true}).last().click();
+  await p.locator('.lv-form').getByRole('textbox',{name:'卡組名稱'}).fill('自然課');
+  await btn('預覽卡片').click();await p.locator('.fc-pick').first().waitFor();
+  assert.deepEqual(await overflow(p),[]);
+  assert.equal(await db(({D})=>D.shelf().length),0);
+  await db(({S})=>{const n=S.all('note').find(n=>n.title==='自然地理');S.update(n.id,{locked:true});});
+  await p.locator('.lv-form [role=alert]').waitFor();
+  assert.equal(await p.locator('.fc-pick').count(),0);
+  assert.equal(await db(({D})=>D.shelf().length),0);
+  await p.keyboard.press('Escape');await p.locator('.lv-form').waitFor({state:'detached'});
+  await db(({S})=>{const n=S.all('note').find(n=>n.title==='自然地理');S.update(n.id,{locked:false});});
+  await route('#/cards');await btn('從筆記製卡',p.locator('.fc-intro')).click();
+  await p.locator('.fc-notes').waitFor();
+  assert.equal(await p.locator('.fc-notes').getByText('不公開的內容').count(),0);
+  await btn('自然地理').click();await p.locator('.lv-form').getByRole('textbox',{name:'卡組名稱'}).fill('自然課');
+  await btn('預覽卡片').click();await btn('確認加入').click();await p.locator('.fc-list').waitFor();
+  const ids=await db(async({D,S,F})=>{
+    const list=D.shelf()[0],node=F.nodeType('cards.due'),args={params:{deckId:list.deck.id}};
+    const count=(await node.run(args)).count;
+    S.update(list.deck.id,{secret:true});
+    const denied=(await node.run(args)).count;
+    S.update(list.deck.id,{secret:false});
+    return [list.cards[0].noteId,count,list.cards.length,denied];
+  });
+  assert.equal(ids[0],note);assert.equal(ids[1],ids[2]);assert.equal(ids[3],0);
+  await p.locator('.fc-list .lv-open').first().click();await p.locator('.fc-source').click();
+  await p.waitForURL('**/#/notes/'+note);
+  await route('#/translate');
+  await p.locator('summary').filter({hasText:'術語表'}).first().click();
+  const terms=p.getByRole('textbox',{name:'術語表',exact:true});
+  await terms.fill('星空 = 滿天的星星\n光 = 光亮');
+  await btn('術語製卡').click();await btn('預覽卡片').click();await p.locator('.fc-pick').first().waitFor();
+  assert.equal(await p.locator('.fc-pick').count(),2);
+  await btn('確認加入').click();await p.locator('.lv-form').waitFor({state:'detached'});
+  assert.equal(await terms.inputValue(),'星空 = 滿天的星星\n光 = 光亮');
+  assert.equal(await db(({S})=>S.all('card').length),ids[2]+2);
+  assert.deepEqual(await overflow(p),[]);assert.deepEqual(p.errors,[]);
+  console.log('✓ 筆記篩選、鎖定中止、先預覽再成組、來源連結、複習工具遵守卡組權限、術語製卡保留譯稿');
+});

@@ -1,83 +1,172 @@
+import {SharedWishes} from './shared-wishes.mjs';
+import {moneyValue} from './calc.mjs';
+import {checkedLabel,memberIssue} from './bank-model.mjs';
+import {isOwner} from './shared-goals.mjs';
+import {openShare,readBook,editRoles} from './book-files.mjs';
+export {packBook,cleanBook,mergeBook} from './book-exchange.mjs';
+export {readBook};
+import {BookCover,BookCoat} from './book-cover.mjs';
+import {useSaveCard} from './card-photo.mjs';
+import {homePrice} from './short-price.mjs';
+import { BookStyle, BookSummary,bookTotals, bookStyles, initialStyle } from './bookprefs.mjs';
+import { Currency } from './currency-select.mjs';
 // 共同帳本：一起記、各自付了多少、最後誰要給誰。芝芝沒有伺服器，不會自動同步；用檔案交換，同一筆不會重複。
 import { html, useState } from '../../core/lib.mjs';
+import {settings} from '../../core/settings.mjs';
 import { store } from '../../core/store.mjs';
 import { today, fmtDate, fmtShort } from '../../core/time.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { shortId } from '../../core/id.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, IconBtn, Icon, Input, Select, Seg, Field, Toggle, Empty, sheet, menu, confirm, prompt, toast, pickFiles, download, cx } from '../../core/ui.mjs';
+import { Search, Btn, IconBtn, Icon, Input, Select, Seg, Field, Toggle, Empty, sheet, menu, confirm, prompt, toast, cx } from '../../core/ui.mjs';
 import * as L from './data.mjs';
 import * as P from './split.mjs';
 import { Face, openSettle } from './share.mjs';
 import { Entry } from './parts.mjs';
 import { openEntry } from './form.mjs';
-import { lock, bookShut } from './lock.mjs';
-import { openSafe, pass } from './safe.mjs';
+import { lock, bookShut, shut, separate, closeBook } from './lock.mjs';
+import { openSafe, pass, bookPassword } from './safe.mjs';
 
 const listOf = (id) => L.pick({ book: id }), curOf = (b) => b.currency || L.base(), worthIn = (b) => (e, n) => L.inCur(e, n, curOf(b)), canEdit = (b) => b.role !== 'view';
 const total = (b, l) => l.reduce((s, e) => { if (e.type === 'move') return s; const v = L.inCur(e, e.amount, curOf(b)) || 0; return s + (e.refundOf || e.type === 'in' ? -v : v); }, 0);
-const netSay = (n, cur) => (Math.abs(n) < 0.5 ? '都清了' : n > 0 ? `別人要給我 ${L.fmt(n, cur)}` : `我要給別人 ${L.fmt(-n, cur)}`);
+const netSay = (n,cur,tagged=false)=>{
+  if(L.veiled())return '共同帳本';
+  const balance=L.round(n,cur);
+  const value=tagged?homePrice(Math.abs(balance),cur,false,true):L.fmt(Math.abs(balance),cur);
+  return !balance?'都清了':balance>0?`別人要給我 ${value}`:`我要給別人 ${value}`;
+};
+function coverAmount(b,rows){
+  const {spent,miss}=bookTotals(b,rows);
+  return miss?'缺少匯率':homePrice(spent,curOf(b),false,true);
+}
 export const settleLine = (b, x) => `${P.memberName(x.from, b)}要給${P.memberName(x.to, b)}`;
+
+const shelfGroups=[{v:'all',label:'全部'},{v:'solo',label:'個人'},{v:'shared',label:'共同'},{v:'project',label:'專案'}];
+const bookGroup=b=>b.financeProject?'project':b.solo?'solo':'shared';
+function Bookshelf({books,open}){
+  const [search,find]=useState(''),[group,select]=useState('all');
+  const q=search.trim().normalize('NFKC').toLowerCase();
+  const rows=settings.get('ledger.bookList',false);
+  const visible=books.map((b,i)=>({b,i})).filter(({b})=>{
+    if(bookShut(b))return !q&&group==='all';
+    if(group!=='all'&&group!==bookGroup(b))return false;
+    return !q||[b.title,b.currency,...b.members.map(m=>m.name)].some(x=>x?.normalize('NFKC').toLowerCase().includes(q));
+  });
+  // 批量整理，避免每一本都重新讀完整份交易清單；上鎖的帳本不參與比對。
+  const lists=new Map(visible.filter(({b})=>!bookShut(b)).map(({b})=>[b.id,[]]));
+  for(const e of store.all('expense',{archived:false})){
+    if(e.date&&lists.has(e.bookId)&&L.readable(e))lists.get(e.bookId).push(e);
+  }
+  return html`<div class="le-main">
+    ${(books.length>1||q||group!=='all'||rows)&&html`<div class="le-book-switch">
+      <div><${Search} value=${search} onInput=${find} placeholder="找帳本、幣別或成員"/>
+        <${IconBtn} n=${rows?'layout-grid':'list'} label=${rows?'顯示封面':'改用清單'}
+          onClick=${()=>settings.set('ledger.bookList',rows?undefined:true)}/></div>
+      <${Seg} block value=${group} options=${shelfGroups} label="帳本類型" onChange=${select}/>
+    </div>`}
+    <div class=${cx('le-books',rows&&'is-list')}>
+      ${!visible.length&&html`<p class="cz-dim">沒有符合條件的帳本</p>`}
+      ${visible.map(({b,i})=>{
+        if(bookShut(b))return html`<button type="button" key=${b.id} class="le-card le-book" onClick=${()=>open(b.id)}>
+          <header><h2>私密帳本 ${i+1}</h2><${Icon} n="lock"/></header><p class="le-say">上鎖了</p>
+        </button>`;
+        const all=lists.get(b.id),amount=coverAmount(b,all);
+        const caption=b.financeProject?'專案帳本':b.solo?'個人帳本':netSay(P.balances(all,worthIn(b)).net.get(b.me)||0,curOf(b),true);
+        if(b.jacket&&!rows)return html`<${BookCover} key=${b.id} book=${b} open=${()=>open(b.id)} amount=${amount} caption=${caption}/>`;
+        return html`<button type="button" key=${b.id} class="le-card le-book" onClick=${()=>open(b.id)}>
+          <header><h2 class=${'le-bookmark t-'+(b.tint||'matcha')}><${Icon} n=${b.mark||'wallet'}/>${titleOf(b)}</h2>
+            ${!rows&&!b.solo&&html`<span class="le-faces">${b.members.slice(0,4).map(m=>html`<${Face} key=${m.id} name=${P.memberName(m.id,b)} size=${26}/>`)}
+              ${b.members.length>4&&html`<small>+${b.members.length-4}</small>`}</span>`}
+          </header>
+          <p class="le-big"><small>${curOf(b)} · 支出</small>${amount}</p>
+          <p class="le-say">${caption}</p>
+        </button>`;
+      })}
+    </div>
+  </div>`;
+}
 
 export function Books() {
   const pane = usePane(), l = P.books(), loose = P.loose((e, n) => L.toBase(e, n)).list, open = (id) => pane.go('#/ledger/book/' + id);
-  if (!l.length && !loose.length) return html`<${Empty} face="empty" icon="users" title="還沒有共同帳本" text="家裡、旅行、室友一起花的錢，算得清楚。" action=${html`<${Btn} kind="primary" icon="plus" onClick=${() => editBook(null, open)}>開一本</${Btn}><${Btn} icon="download" onClick=${() => readBook(open)}>匯入別人給的</${Btn}>`} />`;
-  return html`<div class="le-main">${l.length > 0 && html`<div class="le-books">${l.map((b) => { if (bookShut(b)) return html`<button type="button" key=${b.id} class="le-card le-book" onClick=${() => open(b.id)}><header><h2>${titleOf(b)}</h2><${Icon} n="lock" /></header><p class="le-say">上鎖了</p></button>`; const all = listOf(b.id), { net } = P.balances(all, worthIn(b)), n = net.get(b.me) || 0; return html`<button type="button" key=${b.id} class="le-card le-book" onClick=${() => open(b.id)}><header><h2>${titleOf(b)}</h2><span class="le-faces">${b.members.slice(0, 4).map((m) => html`<${Face} key=${m.id} name=${P.memberName(m.id, b)} size=${26} />`)}${b.members.length > 4 && html`<small>+${b.members.length - 4}</small>`}</span></header><p class="le-big">${L.fmt(total(b, all), curOf(b))}</p><p class=${cx('le-say', n < -0.5 && 'is-neg')}>${netSay(n, curOf(b))}</p></button>`; })}</div>`}
-    ${loose.length > 0 && html`<section class="le-day"><header><h2>和朋友的分帳</h2></header><div>${loose.map((x) => html`<div class="le-row is-line" key=${x.who}><button type="button" class="le-row-b" onClick=${() => openWith(x.who)}><${Face} name=${x.who} size=${38} /><span class="le-row-t"><b>${x.who}</b><small>${x.net > 0 ? `要給我 ${L.fmt(x.net)}` : x.net < 0 ? `我要給 ${L.fmt(-x.net)}` : '清了'}・${x.list.length} 筆</small></span></button>${x.net !== 0 && html`<${Btn} size="s" onClick=${() => openSettle(x.net > 0 ? { from: x.who, to: 'me', amount: x.net } : { from: 'me', to: x.who, amount: -x.net })}>還錢</${Btn}>`}</div>`)}</div></section>`}
-    <div class="le-acts"><${Btn} icon="plus" onClick=${() => editBook(null, open)}>開一本</${Btn}><${Btn} kind="plain" icon="download" onClick=${() => readBook(open)}>匯入別人給的</${Btn}></div></div>`;
+  if (!l.length && !loose.length) return html`<${Empty} face="empty" icon="users" title="還沒有帳本" text="可以自己用，也可以和家人朋友一起分帳。" action=${html`<${Btn} icon="wallet" onClick=${()=>editBook(null,open,true)}>開個人帳本</${Btn}><${Btn} icon="download" onClick=${() => readBook(open)}>匯入別人給的</${Btn}>`} />`;
+  return html`<div class="le-main">
+    ${l.length>0&&html`<${Bookshelf} books=${l} open=${open}/>`}
+    ${loose.length > 0 && html`<section class="le-day"><header><h2>和朋友的分帳</h2></header><div>${loose.map((x) => html`<div class="le-row is-line" key=${x.who}><button type="button" class="le-row-b" onClick=${() => openWith(x.who)}><${Face} name=${x.who} size=${38} /><span class="le-row-t"><b translate="no">${x.who}</b><small>${x.net > 0 ? `要給我 ${L.fmt(x.net)}` : x.net < 0 ? `我要給 ${L.fmt(-x.net)}` : '清了'}・${x.list.length} 筆</small></span></button>${x.net !== 0 && html`<${Btn} size="s" onClick=${() => openSettle(x.net > 0 ? { from: x.who, to: 'me', amount: x.net } : { from: 'me', to: x.who, amount: -x.net })}>還錢</${Btn}>`}</div>`)}</div></section>`}
+    <div class="le-acts"><${Btn} icon="wallet" onClick=${()=>editBook(null,open,true)}>開個人帳本</${Btn}><${Btn} kind="plain" icon="download" onClick=${() => readBook(open)}>匯入別人給的</${Btn}></div></div>`;
 }
 const openWith = (who) => sheet(({ close }) => { const x = P.loose((e, n) => L.toBase(e, n)).list.find((y) => y.who === who); if (!x) return null; return html`<div class="le-one"><section class="le-one-h"><p class="le-big">${L.fmt(Math.abs(x.net))}</p><p class="le-say">${x.net > 0 ? `${who}要給我` : x.net < 0 ? `我要給${who}` : '清了'}</p></section><div class="le-w-l" onClickCapture=${close}>${[...x.list].sort(L.byNew).map((e) => html`<${Entry} key=${e.id} e=${e} day />`)}</div></div>`; }, { title: who, icon: 'user', size: 'm', side: true });
 
 // ── 一本 ──
 export function BookPage({ id }) {
-  const pane = usePane(), b = store.get(id); if (!b || b.deletedAt) return html`<${Empty} icon="users" title="找不到這本帳" action=${html`<${Btn} onClick=${() => pane.go('#/ledger/books')}>看全部帳本</${Btn}>`} />`;
-  const cur = curOf(b), l = listOf(id), { net, miss } = P.balances(l, worthIn(b)), pay = P.settleUp(net, P.wholeCur(cur)), spent = new Map(), put = new Map(), wide = pane.size === 'wide', edit = canEdit(b), sum = total(b, l);
-  for (const e of l) { if (e.type === 'move' || !e.split) continue; const k = e.payer || b.me, v = L.inCur(e, e.amount, cur) || 0, sg = e.type === 'in' ? -1 : 1; put.set(k, (put.get(k) || 0) + sg * v); for (const [m, n] of P.sharesOf(e)) spent.set(m, (spent.get(m) || 0) + sg * (L.inCur(e, n, cur) || 0)); }
+  const pane = usePane(), b = store.get(id); if (b?.kind!=='lbook' || b.deletedAt) return html`<${Empty} icon="users" title="找不到這本帳" action=${html`<${Btn} onClick=${() => pane.go('#/ledger/books')}>看全部帳本</${Btn}>`} />`;
+  const cur = curOf(b), l = listOf(id), { net, miss } = P.balances(l, worthIn(b)), pay = P.settleUp(net, cur), spent = new Map(), put = new Map(), wide = pane.size === 'wide', edit = canEdit(b), sum = total(b, l);
+  for (const e of l) { if (e.type === 'move' || !e.split) continue; const sg = e.type === 'in' ? -1 : 1; for(const [k,n] of P.paymentsOf(e))put.set(k,(put.get(k)||0)+sg*(L.inCur(e,n,cur)||0)); for (const [m, n] of P.sharesOf(e)) spent.set(m, (spent.get(m) || 0) + sg * (L.inCur(e, n, cur) || 0)); }
   const copy = async () => { const t = [`【${titleOf(b)}】共 ${L.plain(sum, cur)}`, ...pay.map((x) => `・${b.members.find((m) => m.id === x.from)?.name || '？'} 給 ${b.members.find((m) => m.id === x.to)?.name || '？'} ${L.plain(x.amount, cur)}`)].join('\n'); await navigator.clipboard?.writeText(t); toast('複製好了，貼給大家就行', { icon: 'check' }); };
-  const side = html`<section class="le-card le-owe"><header><h2>怎麼結清</h2>${pay.length > 0 && html`<${Btn} size="s" kind="plain" icon="copy" onClick=${copy}>複製</${Btn}>`}</header>${pay.map((x, i) => html`<div key=${i}><${Face} name=${P.memberName(x.from, b)} size=${28} /><span>${settleLine(b, x)}</span><b>${L.fmt(x.amount, cur)}</b>${edit && html`<${Btn} size="s" onClick=${() => openSettle({ ...x, bookId: id, currency: cur })}>還了</${Btn}>`}</div>`)}${!pay.length && html`<p class="cz-dim">${l.length ? '都清了。' : '記幾筆之後，這裡會算好誰給誰。'}</p>`}${miss > 0 && html`<p class="cz-dim">有 ${miss} 筆外幣還沒設匯率，沒有算進來。</p>`}</section>
-    <section class="le-card"><header><h2>每個人</h2>${edit && html`<${Btn} size="s" kind="plain" icon="user-plus" onClick=${() => addMember(b)}>加人</${Btn}>`}</header><ul class="le-mem">${b.members.map((m) => html`<li key=${m.id}><${Face} name=${P.memberName(m.id, b)} size=${30} /><span><b>${P.memberName(m.id, b)}</b><small>付了 ${L.fmt(put.get(m.id) || 0, cur)}・分到 ${L.fmt(spent.get(m.id) || 0, cur)}</small></span></li>`)}</ul></section>`;
-  const rows = html`<div class="le-main"><section class="le-sum"><div><p>${titleOf(b)}</p><b>${L.fmt(sum, cur)}</b></div><dl><div><dt>我分到</dt><dd>${L.fmt(spent.get(b.me) || 0, cur)}</dd></div><div><dt>${(net.get(b.me) || 0) < 0 ? '要給別人' : '別人要給我'}</dt><dd>${L.fmt(Math.abs(net.get(b.me) || 0), cur)}</dd></div></dl></section>
-    <div class="le-acts">${edit && html`<${Btn} kind="primary" icon="plus" onClick=${() => openEntry({ bookId: id })}>記一筆</${Btn}>`}<${Btn} icon="share" onClick=${() => openShare(id)}>傳給對方</${Btn}><${Btn} icon="download" onClick=${() => readBook()}>匯入更新</${Btn}><${IconBtn} n="dots-three" label="帳本設定" onClick=${(e) => menu(e.currentTarget, [edit && { label: '改帳本', icon: 'pencil-simple', run: () => editBook(id) }, { label: b.count === false ? '算進我的收支' : '不算進我的收支', icon: 'wallet', run: () => { store.update(id, { count: b.count === false }, { label: '改帳本' }); toast(b.count === false ? '我的份會算進我的收支' : '和我的收支分開', { undo: true }); } }, { label: '進來要解鎖', icon: 'lock', checked: !!b.guard, run: () => guard(b) }, '-', { label: '刪除帳本', icon: 'trash', danger: true, run: () => dropBook(b, pane) }].filter(Boolean))} /></div>
+  const side = html`<${BookSummary} b=${b} rows=${l} pay=${pay}/><${SharedWishes} b=${b}/>${!b.solo && html`<section class="le-card le-owe"><header><h2>怎麼結清</h2>${pay.length > 0 && html`<${Btn} size="s" kind="plain" icon="copy" onClick=${copy}>複製</${Btn}>`}</header>${pay.map((x, i) => html`<div key=${i}><${Face} name=${P.memberName(x.from, b)} size=${28} /><span>${settleLine(b, x)}</span><b>${L.fmt(x.amount, cur)}</b>${edit && html`<${Btn} size="s" onClick=${() => openSettle({ ...x, bookId: id, currency: cur })}>還了</${Btn}>`}</div>`)}${!pay.length && html`<p class="cz-dim">${l.length ? '都清了。' : '記幾筆之後，這裡會算好誰給誰。'}</p>`}${miss > 0 && html`<p class="cz-dim">有 ${miss} 筆外幣還沒設匯率，沒有算進來。</p>`}</section>
+    <section class="le-card"><header><h2>每個人</h2>${isOwner(b) && html`<${Btn} size="s" kind="plain" icon="users" onClick=${()=>editRoles(b)}>權限</${Btn}>`}${isOwner(b) && html`<${Btn} size="s" kind="plain" icon="user-plus" onClick=${() => addMember(b)}>加人</${Btn}>`}</header><ul class="le-mem">${b.members.map((m) => html`<li key=${m.id}><${Face} name=${P.memberName(m.id, b)} size=${30} /><span><b>${P.memberName(m.id, b)}</b><small>付了 ${L.fmt(put.get(m.id) || 0, cur)}・分到 ${L.fmt(spent.get(m.id) || 0, cur)}</small></span></li>`)}</ul></section>`}`;
+  const rows = html`<div class="le-main">
+    <${BookCover} book=${b} amount=${b.jacket&&coverAmount(b,l)} caption=${b.solo?'個人帳本':'共同帳本'}/>
+    ${!b.solo&&html`<section class=${b.jacket?'le-sum le-covered-sum':'le-sum'}>${!b.jacket&&html`<div><p>${titleOf(b)}</p><b>${L.fmt(sum, cur)}</b></div>`}<dl><div><dt>我分到</dt><dd>${L.fmt(spent.get(b.me) || 0, cur)}</dd></div><div><dt>${(net.get(b.me) || 0) < 0 ? '要給別人' : '別人要給我'}</dt><dd>${L.fmt(Math.abs(net.get(b.me) || 0), cur)}</dd></div></dl></section>`}
+    <div class="le-acts">${b.financeProject&&html`<${Btn} icon="chart-bar" onClick=${()=>pane.go("#/ledger/costs?id="+b.financeProject)}>專案損益</${Btn}>`}${edit && html`<${Btn} kind="primary" icon="plus" onClick=${() => openEntry({ bookId: id })}>記一筆</${Btn}>`}${!b.solo && html`<${Btn} icon="share" onClick=${() => openShare(id)}>傳給對方</${Btn}><${Btn} icon="download" onClick=${() => readBook()}>匯入更新</${Btn}>`}<${IconBtn} n="dots-three" label="帳本設定" onClick=${(e) => menu(e.currentTarget, [
+      {label:'帳本捷徑與 NFC', icon:'nfc',run:()=>import('../living/tag.mjs').then(m=>m.openTag('#/ledger/book/'+id,'帳本捷徑',()=>!shut()&&!!store.get(id)&&!store.get(id).deletedAt&&!bookShut(store.get(id))))},
+      !b.solo&&{label:'共用收據',icon:'receipt',run:()=>import('./book-proof-page.mjs').then(m=>m.shareReceipts(b))},
+      !b.solo&&isOwner(b)&&{label:'成員權限',icon:'users',run:()=>editRoles(b)},
+      edit&&(b.solo||isOwner(b)) && { label: '改帳本', icon: 'pencil-simple', run: () => editBook(id) }, !b.financeProject&&{ label: b.count === false ? '算進我的收支' : '不算進我的收支', icon: 'wallet', run: () => { store.update(id, { count: b.count === false }, { label: '改帳本' }); toast(b.count === false ? '我的份會算進我的收支' : '和我的收支分開', { undo: true }); } }, (separate(id)||b.guard&&lock.value.on)&&{label:'鎖上這本帳',icon:'lock',run:()=>closeBook(id)},
+      {label:separate(id)?'更換獨立密碼':'設定獨立密碼',icon:'lock',run:()=>bookPassword(id)},
+      separate(id)&&{label:'移除獨立密碼',icon:'lock',run:()=>bookPassword(id,true)},
+      !separate(id)&&{ label: '進來要解鎖', icon: 'lock', hint:'使用錢包密碼',checked: !!b.guard, run: () => guard(b) }, '-', { label: '刪除帳本', icon: 'trash', danger: true, run: () => dropBook(b, pane) }].filter(Boolean))} /></div>
     ${!wide && side}${L.byDay(l).map(([d, x]) => html`<section class="le-day" key=${d}><header><h2>${d === today() ? '今天' : fmtDate(d)}</h2></header><div>${x.map((e) => html`<${Entry} key=${e.id} e=${e} book=${b} />`)}</div></section>`)}${!l.length && html`<${Empty} small icon="receipt" title="還沒有紀錄" />`}</div>`;
   return html`${b.role === 'view' && html`<p class="cz-dim">${b.from ? `${b.from}分享的，只能看。` : '只能看。'}</p>`}${wide ? html`<div class="le-two">${rows}<aside>${side}</aside></div>` : rows}`;
 }
-const guard = async (b) => { if (b.guard) { if (await pass('先確認是你')) { store.update(b.id, { guard: null }, { label: '帳本不鎖了' }); toast('進來不用解鎖了'); } return; } if (!lock.peek().on) { toast('先設定收支的密碼'); await openSafe(); if (!lock.peek().on) return; } store.update(b.id, { guard: true }, { label: '帳本上鎖' }); toast('下次進來要再解一次', { icon: 'lock' }); };
-const addMember = async (b) => { const n = (await prompt({ title: '加一個人', placeholder: '名字或稱呼', ok: '加進來', validate: (v) => (!v.trim() ? '名字還沒填' : b.members.some((m) => m.name === v.trim()) ? '已經有這個名字了' : '') }))?.trim().slice(0, 12); if (n) { store.update(b.id, { members: [...b.members, { id: shortId(6), name: n }] }, { label: `加了${n}` }); toast(`加了${n}，之前的帳不會重分`, { undo: true }); } };
-const dropBook = async (b, pane) => { const l = listOf(b.id); if (!(await confirm({ title: `刪除「${titleOf(b)}」？`, text: l.length ? `裡面的 ${l.length} 筆也會一起移到垃圾桶。` : '', ok: '刪除', danger: true }))) return; store.remove([b.id, ...l.map((e) => e.id)], { label: `刪除帳本「${titleOf(b)}」` }); toast('移到垃圾桶', { undo: true, icon: 'trash' }); pane.go('#/ledger/books'); };
+const guard = async (b) => { if (b.guard) { if (await pass('先確認是你')) { store.update(b.id, { guard: null }, { label: '帳本不鎖了', undo:false }); toast('進來不用解鎖了'); } return; } if (!lock.peek().on) { toast('先設定收支的密碼'); await openSafe(); if (!lock.peek().on) return; } store.update(b.id, { guard: true }, { label: '帳本上鎖', undo:false }); toast('下次進來要再解一次', { icon: 'lock' }); };
+const addMember=async b=>{
+  if(b.members.length>=40)return toast('每本帳最多 40 位成員。');
+  const n=(await prompt({title:'加一個人',placeholder:'名字或稱呼',ok:'加進來',
+    validate:v=>memberIssue(v,b.members.map(m=>m.name))}))?.trim();
+  if(!n)return;
+  if(!L.editable(b)||store.peek(b.id)!==b||!isOwner(b))return toast('帳本已更新，請重新開啟。');
+  store.update(b.id,{members:[...b.members,{id:shortId(6),name:n}]},{label:`加了${n}`});
+  toast(`加了${n}，之前的帳不會重分`,{undo:true});
+};
+const dropBook = async (b, pane) => { const l = listOf(b.id); if (!(await confirm({ title: `刪除「${titleOf(b)}」？`, text: l.length ? `裡面的 ${l.length} 筆也會一起移到垃圾桶。` : '', ok: '刪除', danger: true }))) return;
+  const entries=new Set(l),now=listOf(b.id);
+  if(!L.editable(b)||store.peek(b.id)!==b||now.length!==l.length||now.some(e=>!entries.has(e)))
+    return toast('帳本已更新，請重新開啟。');
+  store.remove([b.id, ...l.map((e) => e.id)], { label: `刪除帳本「${titleOf(b)}」` }); toast('移到垃圾桶', { undo: true, icon: 'trash' }); pane.go('#/ledger/books'); };
 
-const KINDS = ['家庭', '室友', '旅行', '朋友'];
-export const editBook = (id, then) => sheet(({ close }) => html`<${Edit} id=${id} then=${then} close=${close} />`, { title: id ? '改帳本' : '開一本共同帳本', icon: 'users', size: 'm' }).done;
-function Edit({ id, then, close }) {
-  const b = id && store.peek(id), [title, setT] = useState(b?.title || ''), [me, setMe] = useState(b ? b.members.find((m) => m.id === b.me)?.name || '' : ''), [mem, setM] = useState(b ? b.members.filter((m) => m.id !== b.me) : [{ id: shortId(6), name: '' }]), [cur, setC] = useState(b?.currency || L.base()), [count, setN] = useState(b?.count !== false), used = b ? new Set(listOf(id).flatMap((e) => [...Object.keys(e.split?.parts || {}), e.payer, e.settle?.from, e.settle?.to])) : new Set(), names = [me.trim(), ...mem.map((m) => m.name.trim())].filter(Boolean), good = title.trim() && me.trim() && names.length > 1 && new Set(names).size === names.length;
-  const save = () => { if (!good) return; const mid = b?.me || shortId(6), o = { title: title.trim(), currency: cur, count, me: mid, members: [{ id: mid, name: me.trim() }, ...mem.filter((m) => m.name.trim()).map((m) => ({ id: m.id, name: m.name.trim() }))] }; const x = id ? (store.update(id, o, { label: '改帳本' }), store.peek(id)) : store.create('lbook', o, { label: `開「${o.title}」` }); toast(id ? '改好了' : `開好「${o.title}」`, { undo: true, icon: 'check-circle' }); close(x); then?.(x.id); };
-  return html`<form class="le-form" onSubmit=${(e) => { e.preventDefault(); save(); }}><${Field} label="名稱"><${Input} auto=${!id} value=${title} maxlength="20" placeholder="例如：家裡、京都五天" onInput=${setT} /></${Field}>${!id && html`<div class="cz-chips">${KINDS.map((k) => html`<button type="button" key=${k} class="cz-chip" onClick=${() => setT(k)}>${k}</button>`)}</div>`}<${Field} label="我的名字" hint="別人的手機上會看到這個名字"><${Input} value=${me} maxlength="12" onInput=${setMe} /></${Field}><${Field} label="一起記的人"><div class="le-mems">${mem.map((m, i) => html`<span key=${m.id}><${Input} value=${m.name} maxlength="12" placeholder="名字" aria-label=${`第 ${i + 1} 個人`} onInput=${(name) => setM(mem.map((x) => (x.id === m.id ? { ...x, name } : x)))} />${!used.has(m.id) && mem.length > 1 && html`<${IconBtn} n="x" size="s" label="拿掉這個人" onClick=${() => setM(mem.filter((x) => x.id !== m.id))} />`}</span>`)}<${Btn} size="s" kind="plain" icon="user-plus" onClick=${() => setM([...mem, { id: shortId(6), name: '' }])}>加人</${Btn}></div></${Field}><${Field} row label="用什麼錢算"><${Select} size="s" label="幣別" value=${cur} options=${L.CURRENCIES.map((c) => ({ v: c.id, label: c.name }))} onChange=${setC} /></${Field}><${Field} row label="算進我的收支" hint="只算我自己那份"><${Toggle} on=${count} label="算進我的收支" onChange=${setN} /></${Field}><footer><span class="sp" /><${Btn} type="submit" kind="primary" disabled=${!good}>${id ? '儲存' : '開始記'}</${Btn}></footer></form>`;
-}
 
-// ── 檔案交換 ── 不含帳戶、收據照片；對方說自己是哪一位，之後「我」就對得上
-const lean = (e) => { const { account, to, receipt, projectId, fixId, rev, version, ...x } = e; return x; };
-export const packBook = (id, role) => { const b = store.peek(id), { count, me, role: r, from, guard, ...x } = b; return { app: 'chizu-ledger', v: 1, at: new Date().toISOString(), from: b.members.find((m) => m.id === me)?.name || '', role, book: { ...x, me: null }, list: store.where('expense', (e) => e.bookId === id).map(lean), gone: store.where('expense', (e) => e.bookId === id, { trash: true }).map((e) => ({ id: e.id, at: e.deletedAt })) }; };
-const openShare = (id) => sheet(({ close }) => {
-  const b = store.get(id), [role, setR] = useState(b.role === 'view' ? 'view' : 'edit'), n = listOf(id).length, go = async () => { const f = new File([JSON.stringify(packBook(id, role))], `帳本-${titleOf(b)}-${today()}.json`, { type: 'application/json' }); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f] }).catch((e) => { if (e.name !== 'AbortError') download(f, f.name); }); else download(f, f.name); close(); };
-  return html`<div class="le-form"><p>把「${titleOf(b)}」的 ${n} 筆做成檔案。對方在芝芝匯入，兩邊就會合在一起。</p><${Field} row label="對方可以"><${Seg} size="s" label="權限" value=${role} options=${b.role === 'view' ? [{ v: 'view', label: '只能看' }] : [{ v: 'edit', label: '一起記' }, { v: 'view', label: '只能看' }]} onChange=${setR} /></${Field}><p class="cz-dim">不含你的帳戶、餘額和收據照片。檔案沒有加密，請只傳給一起記的人。沒有雲端同步，有新的帳要再傳一次。</p><footer><span class="sp" /><${Btn} kind="primary" icon="share" onClick=${go}>做成檔案</${Btn}></footer></div>`;
-}, { title: '傳給對方', icon: 'share', size: 's', center: true });
-
-const S = (v, n = 60) => String(v ?? '').replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n), DATE = /^\d{4}-\d\d-\d\d$/;
-/** 別人給的檔案每一欄重新檢查。看不懂的那筆略過 */
-export function cleanBook(j) {
-  if (j?.app !== 'chizu-ledger' || !j.book?.id || !Array.isArray(j.book.members) || !Array.isArray(j.list)) throw new Error('這不是共同帳本的檔案'); const mem = j.book.members.slice(0, 40).map((m) => ({ id: S(m.id, 24), name: S(m.name, 12) })).filter((m) => m.id && m.name), ids = new Set(mem.map((m) => m.id)), cur = (c) => (L.CURRENCIES.some((x) => x.id === c) ? c : L.base()); if (mem.length < 2) throw new Error('這本帳沒有成員');
-  const list = j.list.slice(0, 20000).map((e) => { const amount = +e.amount; if (!e.id || !/^expense_[\w-]{4,60}$/.test(e.id) || !(amount > 0) || amount > 1e12 || !DATE.test(e.date) || !['out', 'in', 'move'].includes(e.type)) return null; const parts = Object.fromEntries(Object.entries(e.split?.parts || {}).filter(([k, v]) => ids.has(k) && +v > 0).map(([k, v]) => [k, +v])), settle = e.settle && ids.has(e.settle.from) && ids.has(e.settle.to) ? { from: e.settle.from, to: e.settle.to } : null; if (e.type === 'move' ? !settle : !Object.keys(parts).length) return null; return { id: e.id, updatedAt: S(e.updatedAt, 30), type: e.type, amount, currency: cur(e.currency), rate: +e.rate > 0 ? +e.rate : null, rateTo: e.rateTo ? cur(e.rateTo) : null, date: e.date, time: /^\d\d:\d\d$/.test(e.time) ? e.time : null, title: S(e.title), note: S(e.note, 300), shop: S(e.shop, 40), category: e.category ? S(e.category, 24) : null, tags: (Array.isArray(e.tags) ? e.tags : []).slice(0, 10).map((t) => S(t, 20)), refundOf: e.refundOf ? S(e.refundOf, 60) : null, ...(settle ? { settle } : { split: { mode: ['even', 'ratio', 'amount'].includes(e.split.mode) ? e.split.mode : 'even', parts }, payer: ids.has(e.payer) ? e.payer : mem[0].id }) }; }).filter(Boolean);
-  return { id: S(j.book.id, 60), title: S(j.book.title, 20) || '共同帳本', currency: cur(j.book.currency), updatedAt: S(j.book.updatedAt, 30), members: mem, role: j.role === 'view' ? 'view' : 'edit', from: S(j.from, 12), list, gone: (Array.isArray(j.gone) ? j.gone : []).slice(0, 5000).map((x) => ({ id: S(x.id, 60), at: S(x.at, 30) })), bad: j.list.length - list.length };
-}
-export function mergeBook(x, me) {
-  let add = 0, upd = 0, del = 0; const had = store.peek(x.id); store.tx(`匯入「${x.title}」`, () => {
-    if (!had) store.create('lbook', { id: x.id, title: x.title, currency: x.currency, members: x.members, me, role: x.role === 'view' ? 'view' : null, from: x.from }); else store.update(x.id, { ...(x.updatedAt > had.updatedAt && { title: x.title }), members: [...had.members.map((m) => (m.id === had.me ? m : x.members.find((y) => y.id === m.id) || m)), ...x.members.filter((m) => !had.members.some((y) => y.id === m.id))], ...(had.deletedAt && { deletedAt: null }) });
-    for (const e of x.list) { const { updatedAt, ...d } = e, w = store.peek(e.id); if (!w) { store.create('expense', { ...d, bookId: x.id, account: null, to: null }); add++; } else if (w.bookId === x.id && !w.deletedAt && updatedAt > w.updatedAt) { const { id, ...p } = d; store.update(id, p); upd++; } }
-    for (const g of x.gone) { const w = store.peek(g.id); if (w && w.bookId === x.id && !w.deletedAt && g.at > w.updatedAt) { store.remove(g.id); del++; } }
-  }); return { add, upd, del };
-}
-export async function readBook(then) {
-  const [f] = await pickFiles({ accept: '.json,application/json' }); if (!f) return; let x; try { x = cleanBook(JSON.parse(await f.text())); } catch (e) { toast(e instanceof SyntaxError ? '這不是共同帳本的檔案' : e.message, { tone: 'bad' }); return; }
-  const had = store.peek(x.id), done = (me) => { const r = mergeBook(x, me), s = [r.add && `加了 ${r.add} 筆`, r.upd && `更新 ${r.upd} 筆`, r.del && `刪掉 ${r.del} 筆`].filter(Boolean).join('，'); toast(s || '都已經有了', { undo: !!s || !had, icon: 'check-circle' }); then?.(x.id); };
-  if (had && !had.deletedAt) return done(had.me);
-  sheet(({ close }) => html`<div class="le-form"><p>${x.from ? `${x.from}給你的，` : ''}${x.list.length} 筆${x.list[0] ? `，最近是 ${fmtShort(x.list.map((e) => e.date).sort().at(-1))}` : ''}。${x.role === 'view' ? '只能看，不能改。' : '匯入後可以一起記。'}</p><${Field} label="你是哪一位"><div class="le-iam">${x.members.map((m) => html`<button type="button" key=${m.id} onClick=${() => { close(); done(m.id); }}><${Face} name=${m.name} size=${36} />${m.name}</button>`)}</div></${Field}>${x.bad > 0 && html`<p class="cz-dim">有 ${x.bad} 筆看不懂，會略過。</p>`}</div>`, { title: x.title, icon: 'users', size: 's', center: true });
+export const editBook = (id, then, solo=false) => sheet(({ close }) => html`<${Edit} solo=${solo} id=${id} then=${then} close=${close} />`, { title: id ? '改帳本' : '開一本', icon: 'users', size: 'm' }).done;
+function Edit({ id, then, close, solo: initialSolo }) {
+  const b=id&&store.get(id), [personal,setPersonal]=useState(initialSolo), [style,setStyle]=useState(()=>initialStyle(b));
+  const solo=b?!!b.solo:personal;
+  const [title, setT] = useState(b?.title || ''), [me, setMe] = useState(b ? b.members.find((m) => m.id === b.me)?.name || '' : ''), [mem, setM] = useState(b ? b.members.filter((m) => m.id !== b.me) : [{ id: shortId(6), name: '' }]), [cur, setC] = useState(b?.currency || L.base()), [count, setN] = useState(b?.count !== false), used = b ? new Set(listOf(id).flatMap((e) => [...Object.keys(e.split?.parts || {}), ...Object.keys(e.split?.payments||{}), ...((e.split?.lines||[]).flatMap(l=>l.members)), e.payer, e.settle?.from, e.settle?.to])) : new Set();
+  // 切回個人帳本後，先前填的共同成員只留在表單，不可寫進儲存或匯出資料。
+  const author=solo&&!b?'我':me.trim(),others=solo?[]:mem.filter(m=>m.name.trim());
+  const names=[author,...others.map(m=>m.name.trim())];
+  const good=title.trim() && author && (solo||names.length>1) && new Set(names).size===names.length
+    && (solo||mem.every(m=>m.name.trim()||!used.has(m.id)));
+  const [busy,savePhoto]=useSaveCard(id,'lbook');
+  const [jacket,setJacket]=useState(b?.jacket||null);
+  for(const w of b?.wishes||[])for(const r of w.logs)used.add(r.who);
+  if(shut() || bookShut(b)||b&&!b.solo&&!isOwner(b))return null;
+  const save = () => {
+    if(!good||busy)return;
+    if(b?.wishes?.length&&b.currency!==cur)return toast('有共同願望的帳本不能更換幣別。');
+    if(others.length>=40)return toast('每本帳最多 40 位成員。');
+    if(b&&!solo&&[...used].some(id=>id&&id!==b.me&&!mem.some(m=>m.id===id&&m.name.trim())))
+      return toast('已有分帳或存取紀錄的成員需要保留。');
+    const budget=moneyValue(style.budget,cur);
+    if(Number.isNaN(budget)||budget<0)return toast('請確認帳本預算');
+    try{for(const text of [title,...names])checkedLabel(text);}
+    catch(e){return toast(e.message,{tone:'warn'});}
+    savePhoto(jacket?.look,look=>{
+      if(id&&store.peek(id)!==b)throw Error('帳本已更新，請重新開啟。');
+      const mid = b?.me || shortId(6), o = { ...style,jacket:jacket?{...jacket,look}:null, budget: budget||null,solo,...(!solo&&{owner:mid}),title:title.trim(),currency:cur,count:b?.financeProject?false:count, me: mid, members: [{ id: mid, name: author }, ...others.map((m) => ({ id: m.id, name: m.name.trim() }))] }; const x = id ? (store.update(id, o, { label: '改帳本' }), store.peek(id)) : store.create('lbook', o, { label: `開「${o.title}」` }); toast(id ? '改好了' : `開好「${o.title}」`, { undo: true, icon: 'check-circle' }); close(x); then?.(x.id);
+    });
+  };
+  return html`<form class="le-form" onSubmit=${(e) => { e.preventDefault(); save(); }}>
+    ${!id&&html`<${Seg} block label="帳本類型" value=${solo?'solo':'shared'}
+      options=${[{v:'solo',label:'個人帳本'},{v:'shared',label:'共同帳本'}]}
+      onChange=${kind=>setPersonal(kind==='solo')}/>`}
+    <${Field} label="名稱"><${Input} auto=${!id} value=${title} maxlength="20" placeholder="例如：家裡、京都五天" onInput=${setT} /></${Field}>${!id && html`<div class="cz-chips">${bookStyles.map(([k,mark,tint]) => html`<button type="button" key=${k} class="cz-chip" onClick=${()=>{setT(k+'帳本');setStyle({...style,mark,tint});}}>${k}</button>`)}</div>`}${!solo && html`<${Field} label="我的名字" hint="別人的手機上會看到這個名字"><${Input} value=${me} maxlength="12" onInput=${setMe} /></${Field}><${Field} label="一起記的人"><div class="le-mems">${mem.map((m, i) => html`<span key=${m.id}><${Input} value=${m.name} maxlength="12" placeholder="名字" aria-label=${`第 ${i + 1} 個人`} onInput=${(name) => setM(mem.map((x) => (x.id === m.id ? { ...x, name } : x)))} />${!used.has(m.id) && mem.length > 1 && html`<${IconBtn} n="x" size="s" label="拿掉這個人" onClick=${() => setM(mem.filter((x) => x.id !== m.id))} />`}</span>`)}<${Btn} size="s" kind="plain" icon="user-plus" onClick=${() => setM([...mem, { id: shortId(6), name: '' }])}>加人</${Btn}></div></${Field}>`}<${Field} row label="用什麼錢算"><${Currency} size="s" label="幣別" value=${cur} onChange=${setC} /></${Field}><${BookCoat} book=${{...b,...style,jacket,title,currency:cur}} change=${setJacket}/><${BookStyle} v=${style} change=${setStyle} cur=${cur}/>${b?.financeProject?html`<p class="cz-dim">專案帳本和個人收支分開計算。</p>`:html`<${Field} row label="算進我的收支" hint="只算我自己那份"><${Toggle} on=${count} label="算進我的收支" onChange=${setN} /></${Field}>`}<footer><span class="sp" /><${Btn} type="submit" kind="primary" busy=${busy} disabled=${!good}>${id ? '儲存' : '開始記'}</${Btn}></footer></form>`;
 }

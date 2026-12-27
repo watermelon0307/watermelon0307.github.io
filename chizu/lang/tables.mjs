@@ -96,7 +96,6 @@ export default `
 立繪|Character art|立ち絵|일러스트
 代表色|Signature color|イメージカラー|대표색
 角色卡|Character cards|キャラクターカード|캐릭터 카드
-食譜|Recipes|レシピ|레시피
 材料、時間、做過幾次|Ingredients, time, times cooked|材料、時間、作った回数|재료, 시간, 만든 횟수
 菜名|Dish|料理名|요리 이름
 主餐|Main|主菜|메인

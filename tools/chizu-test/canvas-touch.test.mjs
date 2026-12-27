@@ -42,7 +42,7 @@ test('甩一下會順著慣性滑，慢慢停；手指碰一下就停住，而�
   const page = await phone([box('big', -400, -400, { w: 2000, h: 2000 })].concat([])), t = await touches(page);
   await page.evaluate(() => window.s.setView({ x: 195, y: -900, zoom: 1 }));
   const y = (await view(page)).y;
-  await t.drag({ x: 200, y: 700 }, { x: 200, y: 500 }, { steps: 6 });
+  await t.flick({ x: 200, y: 700 }, { x: 200, y: 500 });
   const now = (await view(page)).y;
   assert.ok(now >= y + 199);
   await page.waitForTimeout(120);
@@ -56,7 +56,7 @@ test('甩一下會順著慣性滑，慢慢停；手指碰一下就停住，而�
 
 test('減少動態效果時沒有慣性', async () => {
   const page = await phone([box('a', 40, 200)], { reduced: true }), t = await touches(page);
-  await t.drag({ x: 200, y: 700 }, { x: 200, y: 500 }, { steps: 6 });
+  await t.flick({ x: 200, y: 700 }, { x: 200, y: 500 });
   const a = (await view(page)).y; await page.waitForTimeout(150);
   assert.equal((await view(page)).y, a);
 });
@@ -87,8 +87,10 @@ test('雙指捏合：以兩指中間為中心縮放，同時可以平移', async
 
 test('拖節點拖到一半多一根手指：改成縮放，節點回到原位', async () => {
   const page = await phone(), t = await touches(page);
-  await t.down(0, 100, 240); for (let i = 1; i <= 5; i++) await t.move(0, 100 + i * 6, 240);
-  await t.down(1, 300, 600);
+  // 第二指要在開始拖動的 220 毫秒內放下。連續送手勢，避免逐點等待 CDP 回覆。
+  await Promise.all([t.down(0, 100, 240),
+    ...Array.from({ length: 5 }, (_, i) => t.move(0, 106 + i * 6, 240)),
+    t.down(1, 300, 600)]);
   await t.moveAll([[0, 120, 230], [1, 320, 640]]); await frames(page);
   await t.up(1); await t.up(0); await still(page);
   assert.equal((await node(page, 'a')).x, 40);
@@ -119,7 +121,7 @@ test('連點兩下便利貼直接打字：畫面放大到看得清楚，打完�
   const page = await phone([{ id: 'n', type: 'sticky', x: 0, y: 0, w: 200, h: 200, data: { text: '原本' } }]), t = await touches(page);
   await page.evaluate(() => window.s.setView({ x: 100, y: 100, zoom: 0.4 }));
   const p = await at(page, 100, 100), before = await view(page);
-  await t.tap(p.x, p.y); await t.tap(p.x, p.y);
+  await t.doubleTap(p.x, p.y);
   await page.waitForFunction(() => window.s.editing === 'n'); await still(page);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'TEXTAREA', '手指動作當下就要有焦點，鍵盤才會出來');
   assert.ok((await view(page)).zoom >= 0.5, '放大：' + (await view(page)).zoom);

@@ -1,0 +1,53 @@
+.le-library-controls {display:grid; gap:12px}
+.le-library-controls > [role=group] {display:flex; flex-wrap:wrap; gap:6px}
+.le-library-controls > [role=group] button {
+  color:var(--ink-2); background:var(--surface); border:1px solid var(--line-2); min-height:36px;
+  padding:6px 11px; border-radius:24px; font-size:var(--fs-s)
+}
+.le-library-controls > [role=group] button[aria-pressed=true] {background:var(--leaf); color:var(--deep); font-weight:600}
+.le-library-grid {display:grid; gap:var(--gap); grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); align-items:start}
+.le-library-grid .le-card > header {display:flex; align-items:center; gap:9px; color:var(--tone); --ic:19px}
+.le-library-grid header small {font-size:var(--fs-s); color:var(--ink-3); margin-left:auto}
+.le-library-option,.le-report-data article {border-top:1px solid var(--line-2); min-width:0}
+.le-library-option {display:flex; align-items:center; gap:8px}
+.le-library-option > button:first-child {flex:1; text-align:left; min-height:45px; padding-block:7px}
+.le-library-option .cz-ib {--ic:17px; color:var(--ink-3)}
+.le-library-option .cz-ib[aria-pressed=true] {color:var(--tone); background:var(--wash)}
+.le-report-controls > header,.le-report-data > header {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px}
+.le-report-controls h2 {font-size:1.2rem; letter-spacing:.02em}
+.le-report-controls > p,.le-report-data header > span {color:var(--ink-2); font-size:var(--fs-s); line-height:1.55}
+.le-report-line {display:grid; gap:10px; text-align:left; padding-block:15px; width:100%; min-width:0; overflow-wrap:anywhere}
+.le-report-title {display:flex; gap:5px; min-width:0; align-items:center; font-size:.96rem; --ic:15px}
+.le-report-title small {color:var(--ink-3); font-size:var(--fs-s)}
+.le-report-title > :last-child:not(b,small) {margin-left:auto; color:var(--tone)}
+.le-report-cells {display:flex; justify-content:space-between; align-items:start; flex-wrap:wrap; gap:10px 13px; font-variant-numeric:tabular-nums}
+.le-report-cells > span {display:grid; gap:2px; min-width:0; max-width:100%; overflow-wrap:anywhere}
+.le-report-cells > span:last-child {text-align:right; justify-self:end}
+.le-report-cells small {color:var(--ink-3);font-size:var(--fs-xs,.76rem)}
+.le-report-cells b {font-size:.94rem; font-weight:550}
+.le-report-cells b.is-negative {color:var(--danger,var(--ink))}
+.le-report-meter {display:block; background:var(--fill-2); border-radius:6px; height:6px; overflow:hidden}
+.le-report-meter i {display:block; background:var(--leaf); border-radius:inherit; height:100%}
+.le-report-entries {border-radius:var(--r-m); background:var(--fill); padding:4px 10px; margin-bottom:10px}
+.le-report-entries .le-acts:not(:empty) {padding-block:6px}
+.le-report-page {container-type:inline-size}
+@container (min-width:650px) {
+  .le-report-page .le-report-line {display:grid; gap:10px 24px; grid-template-columns:1fr 2fr; align-items:center}
+  .le-report-page .le-report-meter {grid-column:2}
+  .le-report-page .le-report-title {grid-row:1/3}
+  .le-report-page .le-report-cells {display:grid;grid-auto-flow:column; grid-auto-columns:minmax(0,1fr)}
+  .le-report-page .le-report-cells > span {text-align:right;min-width:0}
+}
+@media (hover:hover) {
+  .le-library-option > button:first-child:hover, button.le-report-line:hover > .le-report-title {color:var(--tone); text-decoration:underline; text-underline-offset:3px}
+}
+.le-report-page .le-card {grid-template-columns:minmax(0,1fr)}
+.le-report-page .le-report-entries .le-row {padding-inline:5px;gap:8px}
+.le-report-page .le-report-entries .le-a {max-width:48%;overflow-wrap:anywhere}
+.le-report-page .le-report-entries .le-a b {white-space:normal}
+.le-report-page .le-report-data > header > span {font-variant-numeric:tabular-nums; overflow-wrap:anywhere}
+.le-report-export { display:flex; align-items:center; gap:2px; margin-left:auto }
+.le-ppt {min-width:0}
+.le-ppt>div {display:flex;align-items:center;gap:5px;margin-top:8px;font-variant-numeric:tabular-nums;font-size:var(--fs-s)}
+.le-ppt .sp {flex:1}
+.le-ppt .cz-sel {width:auto;min-width:0}

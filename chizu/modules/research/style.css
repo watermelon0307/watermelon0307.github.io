@@ -1,0 +1,28 @@
+@import '../living/base.css';
+.rs.lv-body{max-width:940px}
+.rs-intro,.rs-name{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rs-intro{padding:clamp(18px,5vw,38px);border-radius:var(--r-c,22px);background:color-mix(in srgb,var(--accent) 13%,var(--surface));color:var(--ink)}
+.rs-intro>div{display:grid;justify-items:start;gap:12px;flex:1}
+.rs-intro svg{width:30%;max-width:162px;color:var(--ink-2)}
+.rs-intro h2{font-size:clamp(20px,3vw,30px);letter-spacing:.04em}
+.rs-intro small{color:var(--ink-2);font-weight:700;letter-spacing:.14em}
+.rs-intro p,.rs-source p{font-size:var(--fs-s);line-height:1.72}
+.rs-name{flex-wrap:wrap}
+.rs-name h2{font-size:1.35em}
+.rs-books,.rs-matrix{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.rs-books .lv-card{color:inherit;text-align:left}
+.rs-books .lv-card:hover,.rs-excerpts button:hover{background:var(--accent-soft)}
+.rs-books .lv-row{color:var(--accent)}
+.rs-matrix>div,.rs-excerpts button{color:inherit;border-radius:14px;padding:14px;text-align:start;background:var(--bg);overflow-wrap:anywhere;min-width:0}
+.rs blockquote,.rs-sheet blockquote{margin:10px 0;border-inline-start:3px solid var(--accent);padding-inline:12px;white-space:pre-line}
+.rs :is(pre,p,blockquote),.rs-sheet :is(pre,p,blockquote),.rs-excerpts{font-size:14px;line-height:1.75}
+.rs pre,.rs-sheet pre{white-space:pre-wrap;overflow:auto;max-height:50vh;overflow-wrap:anywhere;font-family:inherit}
+.rs summary,.rs-sheet summary{padding:10px 0;cursor:pointer;font-size:var(--fs-s);color:var(--ink-2)}
+.rs-engines{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,178px),1fr));gap:4px}
+.rs-engines label{display:flex;align-items:center;gap:6px;min-height:40px}
+.rs-matches,.rs-excerpts{max-height:40vh;overflow:auto;overscroll-behavior:contain}
+.rs-matches>.lv-line{align-items:flex-start;padding-block:14px}
+.rs-matches p{font-size:var(--fs-s)}
+.rs-excerpts{display:flex;gap:8px;flex-direction:column}
+.rs-para{border-top:1px solid var(--line);padding-top:16px}
+@container living (max-width: 380px){.rs-intro svg{width:23%}.rs-name{display:grid}}

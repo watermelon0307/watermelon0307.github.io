@@ -1,0 +1,112 @@
+// 只有明確指定的品項才拆開，重複收據要整張排除，一次可以復原本次記帳。
+import {withBrowser,overflow} from './browser.mjs';
+import assert from 'node:assert/strict';
+
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/money.html#/ledger/import',size:'small',fixedTime:'2026-12-27T12:00:00+08:00'});
+  p.setDefaultTimeout(30000);
+  await p.locator('.le-bottom').waitFor();
+  const data=()=>p.evaluate(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick());
+  const form=p.locator('.le-bat'),parts=form.locator('.le-parts');
+  const button=(name,within=form)=>within.getByRole('button',{name,exact:true});
+  const receipt='星河文具店\n發票號碼 AB-12345678\n2026.12.26 16:23\n品名 數量 單價 小計\n素描本 2 45 90\n橡皮擦 1 15 15\n小計 105\n整單折扣 -10\n實付 NT$95';
+  async function paste(){
+    await p.getByText('收據文字',{exact:true}).first().click();
+    await p.locator('.cz-sheet textarea').first().fill(receipt);
+    await button('預覽記帳',p).click();
+    await parts.locator('summary').click();
+  }
+  const amounts=()=>form.locator('.le-bat-n input').evaluateAll(inputs=>inputs.map(i=>i.value));
+  assert.equal((await data()).length,0);
+  await paste();
+  assert.deepEqual(await overflow(p),[]);
+  assert.deepEqual((await parts.locator('div>strong').allTextContents()).map(s=>s.match(/\d+/)[0]),['82','13']);
+  assert.equal(await button('分開記').count(),0);
+  await button('套用分攤').click();
+  await button('分開記').waitFor();
+  await button('還原原價').click();
+  await button('套用分攤').click();
+  await button('分開記').click();
+  await button('合回一筆').waitFor();
+  assert.deepEqual(await amounts(),['82','13']);
+  await form.locator('.le-bat-n input').first().fill('81');
+  await button('合回一筆').click();
+  await button('合回一筆',p.locator('.cz-ask')).click();
+  await button('分開記').waitFor();
+  assert.deepEqual(await amounts(),['95']);
+  await button('分開記').click();
+  await button('合回一筆').waitFor();
+  assert.deepEqual(await amounts(),['82','13']);
+  assert.equal(await form.locator('.le-same').count(),0);
+  assert.equal((await data()).length,0);
+  const submit=form.locator('button[type=submit]');
+  await submit.click();
+  await form.waitFor({state:'detached'});
+  const entries=(await data()).sort((a,b)=>b.amount-a.amount);
+  assert.equal(entries.length,2);
+  assert.equal(!!entries[0].batchId,true);
+  assert.equal(entries[0].batchId,entries[1].batchId);
+  for(const [i,e] of entries.entries()){
+    assert.equal(e.shop,'星河文具店');
+    assert.equal(e.invoice,'AB12345678');
+    assert.equal(e.date,'2026-12-26');
+    assert.equal(e.time,'16:23');
+    assert.equal(e.amount,i?13:82);
+    assert.deepEqual(e.items,[{name:i?'橡皮擦':'素描本',n:i?1:2,amount:e.amount}]);
+    assert.equal(e.beforeAllocation,undefined);
+    assert.equal(e.lineAdjustment,undefined);
+  }
+  await paste();
+  await button('套用分攤').click();
+  await button('分開記').click();
+  await button('合回一筆').waitFor();
+  assert.equal(await form.locator('.le-same').count(),2);
+  assert.equal(await submit.isDisabled(),true);
+  await p.keyboard.press('Escape');
+  await form.waitFor({state:'detached'});
+  await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.undo());
+  assert.equal((await data()).length,0);
+  const account=await p.evaluate(async()=>(await import('/chizu/modules/ledger/data.mjs'))
+    .saveAcc(null,{type:'bank',title:'日常帳戶',now:1000}).id);
+  await paste();
+  await button('套用分攤').click();
+  await button('分開記').click();
+  await button('存到待確認').click();
+  await form.waitFor({state:'detached'});
+  const preflight=await p.evaluate(async account=>{
+    const [L,R,Q,{store}]=await Promise.all(['modules/ledger/data','modules/ledger/review-data','modules/ledger/questions','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
+    const drafts=R.pending(),states=()=>[...R.review(R.pending()).values()].map(r=>r.state);
+    const start=states();
+    R.post([drafts[0].id],{allowReview:true});
+    const one=states();
+    R.post([drafts[1].id],{allowReview:true});
+    const matches=Q.duplicates(L.pick()),purchases=L.pick({q:'素描本'});
+    const t={date:'2026-12-26',type:'out',amount:95,title:'星河文具店',account,currency:'TWD'};
+    R.enqueue([t],'bank');
+    const check=()=>R.reconcilable(R.pending()[0],R.review(R.pending()).get(R.pending()[0].id));
+    const proposal=check();
+    store.update(proposal.records[1].id,{note:'修改最後一項'});
+    let refused=false;
+    try{R.reconcile([proposal]);}catch{refused=true;}
+    location.hash='#/ledger/review';
+    return {start,one,n:proposal.records.length,refused,groups:matches.length,items:purchases.length};
+  },account);
+  assert.equal(preflight.refused,true);
+  assert.equal(preflight.n,2);
+  assert.equal(preflight.items,1);
+  assert.equal(preflight.groups,0);
+  assert.equal([...preflight.one,...preflight.start].every(s=>s==='ready'||s==='uncategorized'),true);
+  const row=p.locator('.le-check-row').filter({hasText:'與拆開記帳的收據總額相同'});
+  await button('核對已有交易',row).click();
+  const panel=p.locator('.le-reconcile-existing');
+  assert.equal(await panel.locator('.le-crosscheck small').count(),2);
+  await button('確認核對 1 筆',panel).click();
+  await panel.waitFor({state:'detached'});
+  await row.waitFor({state:'detached'});
+  const checked=await data();
+  assert.equal(checked.length,2);
+  assert.equal(checked.every(e=>!!e.checked?.[account]),true);
+  assert.equal(checked.reduce((a,x)=>a+x.amount,0),95);
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 品項折扣、拆開與合回、重複收據、合併復原與單筆流水多項核對');
+});

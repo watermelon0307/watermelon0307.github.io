@@ -2,13 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { withBrowser, overflow } from './browser.mjs';
+import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const LM = 'modules/ledger/', MODS = { S: 'core/store.mjs', L: LM + 'data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', G: 'core/settings.mjs', P: 'ai/rules.mjs', X: LM + 'tools.mjs', B: LM + 'split.mjs', K: LM + 'lock.mjs', Y: LM + 'books.mjs', Z: LM + 'safe.mjs' };
-await withBrowser(async ({ open }) => {
+await withTestCases(async ({ open }) => {
   const wire = (p) => { p.setDefaultTimeout(6000); p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; return (${fn})({ ...m, a: ${JSON.stringify(a ?? null)} }); })`); p.all = (kind = 'expense') => p.S(({ S, a }) => S.all(a), kind); return p; };
-  const start = async (size = 'desktop', hash = '#/ledger', seed) => { const p = wire(await open({ size, path: '/chizu/#/today', clock: '14:00' })); await p.waitForSelector('.cz-page'); await p.waitForTimeout(600); if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(700); return p; };
+  const start = async (size = 'desktop', hash = '#/ledger', seed) => { const p = wire(await open({ size, path: '/chizu/#/today', clock: '14:00' })); await p.waitForSelector('.cz-page'); await p.waitForTimeout(600); if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, hash); if (hash.startsWith('#/ledger')) await p.waitForSelector('.le, .cz-lock'); return p; };
   const wait = (p, ms = 350) => p.waitForTimeout(ms), btn = (p, name, o) => p.getByRole('button', { name, ...o }), page = (p) => p.locator('.cz-pb').first().textContent();
   const TRIP = ({ S }) => { const b = S.create('lbook', { title: '京都', currency: 'TWD', me: 'm1', members: [{ id: 'm1', name: '米米' }, { id: 'm2', name: '小魚' }, { id: 'm3', name: '阿哲' }], count: true }), D = new Date().toLocaleDateString('sv'), X = (title, amount, payer, parts = { m1: 1, m2: 1, m3: 1 }) => S.create('expense', { type: 'out', title, amount, currency: 'TWD', category: 'trip', account: null, date: D, split: { mode: 'even', parts }, payer, bookId: b.id }); X('民宿', 9000, 'm1'); X('晚餐', 3000, 'm2'); X('和菓子', 600, 'm1', { m1: 1, m2: 1 }); return b.id; };
 
@@ -21,7 +21,7 @@ await withBrowser(async ({ open }) => {
     }),
     T('共同帳本交換檔案：不含帳戶和收據；兩邊合起來不重複；刪掉的跟著刪；只能看的不能改', async () => {
       const a = await start('desktop', '#/ledger', TRIP), pack = (role) => a.S(({ Y, S, a: x }) => { for (const e of S.all('expense')) if (!e.receipt) S.update(e.id, { receipt: 'blob_x', account: 'account_mine' }); return JSON.stringify(Y.packBook(x[0], x[1])); }, [a.id, role]), f1 = await pack('edit'); assert.doesNotMatch(f1, /blob_x|account_mine|"count"|"guard"/);
-      const b = await start('phone', '#/ledger/books'), give = async (p, t) => { await p.evaluate(() => { location.hash = '#/ledger/books'; }); await wait(p, 500); const [fc] = await Promise.all([p.waitForEvent('filechooser'), btn(p, '匯入別人給的').click()]); await fc.setFiles({ name: '帳本.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await wait(p, 700); };
+      const b = await start('phone', '#/ledger/books'), give = async (p, t) => { await p.evaluate(() => { location.hash = '#/ledger/books'; }); await wait(p, 500); const [fc] = await Promise.all([p.waitForEvent('filechooser'), btn(p, '匯入別人給的').click()]); await fc.setFiles({ name: '帳本.json', mimeType: 'application/json', buffer: Buffer.from(t) }); await wait(p, 700); const ok=btn(p,'確認匯入'); if(await ok.count()){await ok.click();await wait(p,400);} };
       await give(b, f1); await btn(b, /小魚/).click(); await wait(b, 700); assert.equal((await b.all()).length, 3); assert.match(await page(b), /我要給米米[\s\S]*\$1,300/, '匯入的人看到的「我」是小魚'); await b.S(({ S, a }) => { S.create('expense', { type: 'out', title: '車票', amount: 900, currency: 'TWD', category: 'move', account: null, date: new Date().toLocaleDateString('sv'), split: { mode: 'even', parts: { m1: 1, m2: 1, m3: 1 } }, payer: 'm2', bookId: a }); const x = S.all('expense').find((e) => e.title === '和菓子'); S.remove(x.id); }, a.id); await wait(b, 60);
       const f2 = await b.S(({ Y, a }) => JSON.stringify(Y.packBook(a, 'edit')), a.id); await give(a, f2); assert.deepEqual((await a.all()).map((e) => e.title).sort(), ['晚餐', '民宿', '車票'].sort()); assert.equal((await a.all()).find((e) => e.title === '民宿').receipt, 'blob_x', '自己的收據還在'); assert.equal((await a.all('lbook'))[0].me, 'm1'); await give(a, f2); assert.equal((await a.all()).length, 3);
       const c = await start('desktop', '#/ledger/books'); await give(c, await pack('view')); await btn(c, /阿哲/).click(); await wait(c, 700); assert.match(await page(c), /只能看/); assert.equal(await btn(c, '記一筆').count(), 0); assert.equal(await btn(c, '還了').count(), 0); await give(c, '{"a":1}'); assert.match(await c.locator('.cz-toasts, .cz-toast').first().textContent(), /不是共同帳本/);
@@ -30,8 +30,23 @@ await withBrowser(async ({ open }) => {
     T('上鎖：重開要密碼、太好猜的不收、首頁和工具都看不到、還是可以記新的、離開會再鎖', async () => {
       const p = await start('phone', '#/ledger', ({ L, G, S }) => { G.set('home.phone', undefined); return L.save({ title: '秘密晚餐', amount: 4321, category: 'food' }).id; }); assert.deepEqual(await p.S(({ K }) => ['1111', '1234', '12', '9876', '2580'].map((x) => !!K.weak(x))), [true, true, true, true, false]);
       await p.evaluate(() => import('/chizu/modules/ledger/safe.mjs').then((m) => { m.openSafe(); })); await wait(p, 600); await p.getByRole('switch', { name: '上鎖' }).click(); await wait(p, 600); await p.getByRole('textbox', { name: '密碼' }).or(p.locator('.cz-sheet input[type=password]')).first().fill('2580'); await p.locator('.cz-sheet input[type=password]').last().fill('2580'); await btn(p, '設定', { exact: true }).click(); await wait(p, 1500); assert.equal(await p.S(({ K }) => K.lock.value.on), true);
-      assert.equal(await p.S(async () => { const { db } = await import('/chizu/core/db.mjs'); return JSON.stringify(await (db.kvGet || (await import('/chizu/core/db.mjs')).kvGet)('ledger.lock')).includes('2580'); }), false, '不存密碼本身'); await p.reload(); wire(p); await wait(p, 1500); assert.ok(await p.locator('.le-gate').count()); assert.doesNotMatch(await p.locator('body').textContent(), /秘密晚餐|4,321/); assert.deepEqual(await overflow(p), []);
+      assert.equal(await p.S(async () => { const { db } = await import('/chizu/core/db.mjs'); return JSON.stringify(await (db.kvGet || (await import('/chizu/core/db.mjs')).kvGet)('ledger.lock')).includes('2580'); }), false, '不存密碼本身'); await p.reload(); wire(p); await p.waitForSelector('.le-gate', { timeout: 30000 }); assert.ok(await p.locator('.le-gate').count()); assert.doesNotMatch(await p.locator('body').textContent(), /秘密晚餐|4,321/); assert.deepEqual(await overflow(p), []);
       const t = await p.S(async ({ X, L, a }) => { const go = async (n, v) => { try { return (await X.ledgerTools.find((x) => x.name === n).run(v)).message; } catch (e) { return '✕' + e.message; } }; return [await go('list_expenses', {}), await go('spending_summary', {}), await go('update_expense', { id: a, amount: 1 }), await go('create_expense', { amount: 50, title: '水' }), L.fmt(100)]; }, p.id); assert.match(t[0], /^✕收支上鎖了/); assert.match(t[1], /^✕/); assert.match(t[2], /^✕/); assert.match(t[3], /^記下|水/); assert.equal(t[4], '$••••');
+
+      const sealed=await p.S(async({X,L,S,a})=>{
+        const run=(args,source='user')=>X.ledgerTools.find(x=>x.name===(args.items?'create_expenses':'create_expense')).run(args,{source});
+        const row={amount:19,title:'文具',category:'study'};
+        const before=S.all('expense').length;
+        const choices=[()=>run(row,'ai'),()=>run(row,'flow'),()=>run({...row,account:'銀行'}),()=>run({...row,id:a}),
+          ()=>run({items:[row,{...row,bookId:'book'}]}),()=>run({items:[row,{...row,amount:-2}]}),()=>L.save(row)];
+        let n=0;
+        for(const f of choices){try{await f();}catch{n++;}}
+        const changes=S.all('expense').length-before;
+        const result=await run({items:[row,{amount:43,type:'in',title:'零用'}]});
+        const rows=S.all('expense').filter(e=>e.title==='文具'||e.title==='零用');
+        return [n,changes,result,rows.length,rows.every(e=>!e.account&&!e.to&&!e.bookId&&!L.readable(e)),S.get(a).amount];
+      },p.id);
+      assert.deepEqual(sealed,[7,0,{message:'記下 2 筆收支'},2,true,4321]);
       const pin = p.getByRole('textbox', { name: '密碼' }).or(p.locator('.le-gate input')).first(); await pin.fill('0000'); await btn(p, '打開', { exact: true }).click(); await wait(p, 900); assert.match(await p.locator('.le-gate').textContent(), /密碼不對/); await pin.fill('2580'); await btn(p, '打開', { exact: true }).click(); await wait(p, 1200); assert.equal(await p.locator('.le-gate').count(), 0); assert.match(await page(p), /秘密晚餐/);
       await p.S(({ K }) => K.close()); await wait(p); assert.ok(await p.locator('.le-gate').count()); for (let i = 0; i < 5; i++) await p.S(({ K }) => K.tryPin('5555')); assert.match(await p.S(({ K }) => K.tryPin('2580').then(() => 'in', (e) => e.message)), /等 \d+ 秒再試/, '錯五次要等'); await p.evaluate((id) => { location.hash = '#/ledger/' + id; }, p.id); await wait(p, 600); assert.equal(await p.locator('.le-form, .le-amt').count(), 0, '鎖著不能用網址打開一筆'); assert.deepEqual(p.errors, []);
     }),
@@ -40,7 +55,7 @@ await withBrowser(async ({ open }) => {
       assert.match(await W(), /秘密晚餐/); await p.S(async ({ K }) => { await K.setPin('2580'); K.close(); }); const t = await W(); assert.doesNotMatch(t, /秘密晚餐|祕密房租|4,321|4321|9,876|9876/); assert.match(t, /上鎖/); assert.deepEqual(p.errors, []);
     }),
     T('單獨鎖一本共同帳本：明細看不到內容，進去要再解一次', async () => {
-      const p = await start('desktop', '#/ledger', TRIP); await p.S(async ({ K, S, a }) => { await K.setPin('2580'); S.update(a, { guard: true }); }, p.id); await wait(p); assert.doesNotMatch(await p.locator('.le-day').first().textContent(), /民宿|晚餐/); await p.evaluate((id) => { location.hash = '#/ledger/book/' + id; }, p.id); await wait(p, 600); assert.match(await page(p), /這本帳上鎖了/); await p.locator('.le-gate input').fill('2580'); await btn(p, '打開', { exact: true }).click(); await wait(p, 1200); assert.match(await page(p), /民宿/); assert.deepEqual(p.errors, []);
+      const p = await start('desktop', '#/ledger', TRIP); await p.S(async ({ K, S, a }) => { await K.setPin('2580'); S.update(a, { guard: true }); }, p.id); await wait(p); assert.doesNotMatch(await p.locator('.le-day').first().textContent(), /民宿|晚餐/); await p.evaluate((id) => { location.hash = '#/ledger/book/' + id; }, p.id); await wait(p, 600); assert.match(await page(p), /這本帳上鎖了/); await p.locator('.le-gate input').fill('2580'); await btn(p, '打開', { exact: true }).click(); await p.locator('.le-gate').waitFor({state:'detached'}); assert.match(await page(p), /民宿/); assert.deepEqual(p.errors, []);
     }),
     T('加密備份：密碼不對打不開、還原把刪掉的加回來、比較新的不會被蓋掉', async () => {
       const p = await start('desktop', '#/ledger', ({ L }) => { const a = L.saveAcc(null, { title: '現金', type: 'cash', now: 777 }); return [L.save({ title: '早餐', amount: 55, category: 'food', account: a.id }).id, L.save({ title: '午餐', amount: 120, category: 'food', account: a.id }).id]; });

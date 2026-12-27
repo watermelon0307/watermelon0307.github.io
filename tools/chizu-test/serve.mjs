@@ -17,6 +17,12 @@ const TYPES = {
 export function serve(port = 0) {
   const server = http.createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    // 裝置橋接與跨分頁測試需要空白的同源文件。部分瀏覽器會直接下載 .webmanifest。
+    if (path === '/__chizu_host.html') {
+      res.writeHead(200, { 'content-type': TYPES['.html'] });
+      res.end('<!doctype html><html lang="zh-Hant"><title>芝芝測試</title><body></body></html>');
+      return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));
     let st = null;

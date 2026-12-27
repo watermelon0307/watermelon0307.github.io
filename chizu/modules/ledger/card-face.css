@@ -1,0 +1,151 @@
+/* 限定在錢包分頁。數字和按鈕與插畫分層，讓長金額可以換行。 */
+.cz-page.le-cheese {
+  --paper:#fffaf0; --surface:#fffefa; --ink:#422a17; --ink-2:#6c4c2b; --ink-3:#80623e;
+  --tone:#85420a; --leaf:#ffcb59; --deep:#472902; --line-2:#72400619; --line:#774b1f36;
+  --fill:#a5670b10; --fill-2:#ab6e151b;
+}
+[data-mode=dark] .cz-page.le-cheese {
+  --paper:#211b15;--surface:#30271e;--ink:#fff2dc;--ink-2:#e7d3ad;--ink-3:#d2bb97;
+  --line-2:#ffedcf22;--line:#ffedcf31;--fill:#ffdda811;--fill-2:#ffdda820;
+}
+.le .le-quick > .cz-btn { padding-inline:1px; line-height:1.35; }
+.le .le-quick > .cz-btn span { text-wrap:balance }
+.le-cheese .le-card,.le-cheese .le-quick { box-shadow:0 5px 18px #602f0507 }
+.le-cheese .le-quick > .is-primary,.le-cheese .le-fab {
+  background:linear-gradient(165deg,#ffdb73,#ffb732);
+  color:#4b2a03;box-shadow:inset 0 1px 1px #fff9,0 2px 0 #d7861c,0 5px 12px #98560024;
+}
+.le-cheese .le-fab { box-shadow:inset 0 1px 1px #fff9,0 2px 0 #db9325,0 5px 17px #98560036 }
+.le-cheese .le-sum.le-balance {
+  --ink:#452502;--ink-2:#624016;--ink-3:#795628;--tone:#7f450c;--line:#985c1940;--line-2:#8e4d0725;
+  --accent:#f8a32d;--accent-2:#a5540b;--bad:#962b24;
+  background:linear-gradient(120deg,#ffecbf 5%,#ffda81 95%);
+  position:relative; isolation:isolate; overflow:hidden; color:var(--ink); gap:9px;
+  border:1px solid #eaae4b66; box-shadow:inset 0 1px 2px #ffffffe0,0 2px 0 #e6ae562e,0 9px 23px #c6781915;
+}
+.le-cheese .le-balance::before {
+  content:""; position:absolute; pointer-events:none; z-index:-1;
+  top:0; right:0; width:146px; width:clamp(122px,42cqi,177px); aspect-ratio:.98;
+  background:linear-gradient(transparent 89%,#ffdb87 100%), url("./chizu-cards.webp") 25.7% 0 / 308% 200% no-repeat;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 33%);
+  mask-image:linear-gradient(90deg,transparent,#000 33%);
+}
+.le-cheese .le-balance > header { flex-direction:column; align-items:flex-start; gap:3px; padding-top:3px }
+.le-cheese .le-balance > header .le-mn { margin-left:-10px }
+.le-cheese .le-balance > header .le-mn > button { min-width:29px; padding-inline:3px; font-size:.82rem; color:var(--ink-2) }
+.le-cheese .le-balance .le-trend { display:none }
+.le-cheese .le-balance-main { width:61% }
+.le-cheese .le-balance-main b { font-size:clamp(1.5rem,7.7cqi,2.22rem);padding:0 0 6px }
+.le-cheese .le-balance dl {
+  padding:10px 12px; border-radius:var(--r-m); background:#fffefa82; box-shadow:0 1px 1px #fff8 inset;
+}
+.le-cheese .le-balance .le-budget-link { border:0; padding-top:0; }
+.le-cheese .le-balance .le-budget-link .le-bar { background:#79440524 }
+.le-cheese .le-balance .le-budget-link .le-bar i { background:#96530f }
+.le-cheese .le-bottom button[aria-current] { color:var(--ink) }
+.le-cheese .le-palettes button:first-child i { background:linear-gradient(150deg,#ffdf8e,#ffb62f)!important }
+@container ledger (max-width:337px){
+  .le-cheese .le-balance::before { width:40cqi; top:0 }
+  .le-cheese .le-balance dl { padding:9px }
+  .le-cheese .le-balance > header .le-mn > button { padding:0; min-width:24px; font-size:.78rem }
+  .le-cheese .le-balance-main { width:70% }
+}
+@container ledger (min-width:440px){
+  .le-cheese .le-balance-main { padding-bottom:10px }
+}
+
+/* 每種材質只變光線與邊緣。文字永遠在反光層前方。 */
+.art-4 { --print:0% 0%; --dye:#472504;--tint:#ffe3a6 }
+.art-5 { --print:100% 0%; --dye:#0a4131;--tint:#d2f0db }
+.art-6 { --print:0% 100%; --dye:#65312b;--tint:#ffcfce }
+.art-7 { --print:100% 100%; --dye:#302558;--tint:#cdccfa }
+.le-cov.le-wallet-face.is-kitten,.le-art-options :is(.art-4,.art-5,.art-6,.art-7){
+  background:var(--tint) url("./chizu-cards.webp") var(--print)/200.4% 200.4% no-repeat; color:var(--dye);
+}
+.le-cov.le-wallet-face { isolation:isolate; text-align:left; user-select:none; -webkit-user-select:none;
+  --edge:rgba(61,35,12,.26); --depth:inset 0 1px 2px #fffc,inset -1px -2px 3px var(--edge),
+     0 1px 0 #fff7,0 2px 0 var(--edge),0 3px 0 var(--edge),0 10px 14px -8px #38230d4a;
+  box-shadow:var(--depth); transform:perspective(960px) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+  transition:transform .45s cubic-bezier(.2,.75,.2,1); backface-visibility:hidden;
+}
+.le-cov.le-wallet-face.le-lit { transition:transform .09s ease-out }
+.le-cov.le-wallet-face.is-kitten > span :is(b,em,small) {
+  color:var(--dye);text-shadow:0 1px 1px #ffffffad,0 0 4px #fff4;
+}
+.le-cov.le-wallet-face.is-kitten > span em.is-neg { color:#852d1c }
+.le-cov.le-wallet-face.is-kitten::before,.le .le-acc-h > .le-cov.is-kitten::before {
+  background:linear-gradient(95deg,var(--tint),transparent 46%); opacity:.26
+}
+.le-cov.le-wallet-face > img { max-width:none; max-height:none; pointer-events:none; object-fit:cover }
+.le-cov.le-wallet-face.is-img { background:#201b17 }
+.le-cov.le-wallet-face.is-img::after {background:linear-gradient(95deg,#100c08bb,#100c083b 64%,#100c080e); z-index:0}
+.le-cov.le-wallet-face > span { z-index:2 }
+.le-card-light { position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
+  background:radial-gradient(ellipse at var(--lx,15%) var(--ly,0%),#fff4,transparent 50%),
+    linear-gradient(122deg,transparent 33%,#fff2 41%,transparent 53%);
+  box-shadow:inset 0 1.5px 1px #fffc,inset 1px 0 1px #fff7,inset 0 -2px 3px #0e0a0026,inset 0 -4px 6px #ffffff31;
+}
+.le-wallet-face.finish-foil .le-card-light {
+  background:radial-gradient(ellipse at var(--lx,99%) var(--ly,76%),#faf8ffd9,transparent 37%),
+    linear-gradient(124deg,#fefcff10,#ffefbb60 19%,#b8f2fe49 31%,#faccff44 36%,#cdedf611 44%,#ffe6b129 64%,#ffcce322);
+}
+.le-wallet-face.finish-matte .le-card-light { background:linear-gradient(155deg,#ffffff10,#432c0809); box-shadow:inset 0 0 1px #fff8 }
+.le-cov.le-wallet-face .le-stamp { display:none }
+.le-cov.le-wallet-face.is-big .le-stamp { display:flex; align-items:center; gap:9px; position:absolute; left:6%; top:42% }
+.le-stamp > span { font-size:.58rem; letter-spacing:.19em; font-weight:700; opacity:.76 }
+.le-stamp i { width:36px; height:27px; border-radius:6px; border:1px solid #9a682a8c;
+  background:linear-gradient(to bottom,transparent 46%,#a7702300 46%,#a06d26a1 50%,transparent 54%),
+    linear-gradient(121deg,#b47a39,#ffdc8d 18%,#fff8d8 37%,#db9e47 80%,#ffeda9);
+  position:relative; box-shadow:inset 0 1px 1px #fff8,0 1px 1px #fff6,0 -1px 1px #58320844;
+}
+.le-stamp i::before {content:"";position:absolute;inset:4px 9px;border-radius:5px;background:linear-gradient(130deg,#ffeaaf,#dca352);border:1px solid #a57533}
+.le-stamp i::after {content:"";position:absolute;inset:-1px 5px; border-inline:1px solid #a5753399}
+.le .le-stack .le-tile { --card-h:204px;--card-h:63.3cqi; --exposed:104px;--exposed:clamp(95px,33.8cqi,170px);box-shadow:none }
+.le .le-stack .le-tile .le-wallet-face { box-shadow:var(--depth),0 -3px 15px #3a230c2e; padding:19px 6%; gap:8px }
+.le .le-stack .le-tile .is-kitten :is(.le-cov-h,.le-cov-n) { width:54% }
+.le .le-stack .le-tile .le-wallet-face .le-cov-n em { font-size:1.23rem; font-weight:620 }
+.le .le-acc-h > .le-cov.le-wallet-face.is-big, .le-card-preview .le-cov.le-wallet-face.is-big, .le-tiles .le-cov.le-wallet-face {
+  aspect-ratio:1.58; width:100%; min-height:0; gap:4px;
+}
+.le .le-acc-h > .le-cov.le-wallet-face.is-big,.le-card-preview .le-cov.le-wallet-face.is-big {padding:6%;display:flex}
+.le-cov.le-wallet-face.is-big .le-cov-n { max-width:84% }
+.le-cov.le-wallet-face.is-big.is-kitten .le-cov-n { max-width:62% }
+.le-cov.le-wallet-face.is-kitten .le-cov-h { max-width:55% }
+.le-cov.le-wallet-face.is-big em { font-size:clamp(1.25rem,7vw,1.8rem) }
+.le .le-tiles .le-cov.le-wallet-face { padding:7%; margin:3px 0 5px }
+.le .le-tiles .le-cov.le-wallet-face .le-cov-n {max-width:80%}
+@media(hover:hover){button.le-tile:hover .le-cov.le-wallet-face{box-shadow:var(--depth)}}
+@media(prefers-reduced-motion:reduce){.le-cov.le-wallet-face { transition:none;transform:none }}
+
+.le-designer,.le-colors,.le-frame { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-width:0 }
+.le-designer { border-block:1px solid var(--line-2); padding:16px 0; }
+.le-card-preview { width:100%; max-width:362px; margin:0 auto 4px; border-radius:var(--r-l) }
+.le-card-preview.is-moving { touch-action:none; cursor:grab }
+.le-card-preview.is-moving:active { cursor:grabbing }
+.le-card-preview.is-moving .le-cov { pointer-events:none }
+.le-design-row,.le-frame label { display:flex; align-items:center; gap:10px; justify-content:space-between; font-size:var(--fs-s); flex-wrap:wrap }
+.le-design-row b { color:var(--ink-2); font-weight:var(--w-m) }
+.le-designer [role=alert] { color:var(--bad); font-size:var(--fs-s) }
+.le-designer .le-art-options { gap:12px }
+.le-designer .le-art-options i {box-shadow:inset 0 1px 1px #fff9,0 1px 4px #6b3c1020}
+.le-frame-store {font-size:var(--fs-s);min-width:0}
+.le-frame-store label {display:flex;align-items:center;gap:9px;min-height:36px;cursor:pointer}
+.le-frame-store input {flex:none;width:19px;height:19px;accent-color:var(--accent-2);margin:0}
+.le-frame-store p {margin:0 0 0 28px}
+.le-frame {gap:0;color:var(--ink-2)}
+.le-frame input { min-width:0;flex:1;accent-color:var(--accent-2);height:36px }
+.le-colors [role=group] { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)) }
+.le-colors button { min-height:40px; display:grid; place-items:center }
+.le-colors button i { display:block; aspect-ratio:1; width:min(72%,32px); background:var(--tc);border-radius:50% }
+.le-colors [aria-pressed=true] i {outline:2px solid var(--ink-2);outline-offset:2px}
+@container ledger (max-width:349px){
+  .le .le-stack .le-tile .le-wallet-face { padding:13px 5%;gap:4px }
+  .le .le-stack .le-tile .le-cov-n {flex-wrap:wrap;gap:1px 5px}
+  .le .le-stack .le-tile .le-wallet-face .le-cov-n em {font-size:1.06rem}
+}
+@media(max-height:620px) {
+  .le-card-preview {max-width:250px}
+}
+
+.le-cov.le-wallet-face.is-kitten .le-cov-h {color:var(--dye)}
+.le .le-acc-h>.le-cov.le-wallet-face {margin:2px 0 7px}

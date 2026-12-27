@@ -119,7 +119,6 @@ const rows=`
 要用這個書籤取代目前的演出位置嗎？|要用这个书签替换当前的演出位置吗？|現在位置をこのしおりに置き換えますか？|현재 위치를 이 책갈피로 바꿀까요?|Replace your current position with this bookmark?
 已記下這一刻。|已记下这一刻。|しおりを保存しました。|책갈피를 저장했어요.|Bookmark saved.
 還原這幕的視覺設定並解除照片連結？相簿原圖會保留。|还原这幕的视觉设置并解除照片链接？相册原图会保留。|演出設定を戻して写真のリンクを外しますか？元画像は残ります。|이 장면 연출을 초기화하고 사진 연결을 해제할까요? 원본은 유지됩니다.|Reset this scene and unlink its backdrop? The original photo stays in your album.
-公開展演|公开展演|公開公演|공개 공연|Public theatre
 以未完成的草稿開啟？|以未完成的草稿打开？|未完成の下書きとして開きますか？|미완성 초안으로 열까요?|Open as an unfinished draft?
 取消|取消|キャンセル|취소|Cancel
 重新整理|重新整理|更新|새로 고침|Refresh

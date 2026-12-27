@@ -1,5 +1,5 @@
 // 表單元件。值都是受控的：給 value／on，變動時呼叫 onChange(新值)。
-import { html, useState, useRef, useLayoutEffect, useEffect, useId, createContext, useContext } from '../lib.mjs';
+import { html, useState, useRef, useLayoutEffect, useId, createContext, useContext } from '../lib.mjs';
 import { cx, isPhone } from './hooks.mjs';
 import { Icon, IconBtn } from './base.mjs';
 import { menu } from './overlay.mjs';
@@ -20,8 +20,38 @@ export function Seg({ value, options, onChange, size, label, block, class: c }) 
 export function Slider({ value, min = 0, max = 100, step = 1, onChange, onDone, label, format }) { const p = ((value - min) / (max - min)) * 100; return html`<label class="cz-sl"><input type="range" min=${min} max=${max} step=${step} value=${value} aria-label=${label} style=${{ '--p': p + '%' }} onInput=${(e) => onChange(+e.target.value)} onChange=${(e) => onDone?.(+e.target.value)} />${format && html`<output>${format(value)}</output>`}</label>`; }
 export const Stepper = ({ value = 0, min = -Infinity, max = Infinity, step = 1, onChange, label, unit }) => html`<span class="cz-step" role="group" aria-label=${label}><${IconBtn} n="minus" label="減少" size="s" disabled=${value <= min} onClick=${() => onChange(Math.max(min, +(value - step).toFixed(6)))} /><b>${value}${unit && html`<small>${unit}</small>`}</b><${IconBtn} n="plus" label="增加" size="s" disabled=${value >= max} onClick=${() => onChange(Math.min(max, +(value + step).toFixed(6)))} /></span>`;
 
+// 手機稍後才叫出鍵盤。期間若已點選其他欄位、開始打字或切換面板，就保留使用者的焦點。
+function useInitialFocus(ref,auto){
+  useLayoutEffect(()=>{
+    const el=ref.current;
+    if(!auto||!el)return;
+    const initial=document.activeElement;
+    const key=e=>{
+      // 表格在浮層取得焦點前代收打字與 Enter，這些按鍵仍屬於同一個編輯器。
+      if(e.target===initial&&initial?.hasAttribute('data-input-bridge')&&el.closest('[data-input-editor]')&&
+         !e.ctrlKey&&!e.metaKey&&(e.key==='Enter'||e.key.length===1||e.isComposing))return;
+      cancel();
+    };
+    const cancel=()=>{
+      clearTimeout(timer);
+      document.removeEventListener('focusin',cancel,true);
+      document.removeEventListener('pointerdown',cancel,true);
+      document.removeEventListener('keydown',key,true);
+    };
+    const timer=setTimeout(()=>{
+      cancel();
+      if(!el.isConnected||el.closest('.cz-sheet-w.is-out,.cz-pop.is-out,[inert]')||document.activeElement!==initial)return;
+      el.focus();
+    },isPhone.peek()?60:0);
+    document.addEventListener('focusin',cancel,true);
+    document.addEventListener('pointerdown',cancel,true);
+    document.addEventListener('keydown',key,true);
+    return cancel;
+  },[]);
+}
+
 export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end, class: c, inputRef, auto, ...rest }) {
-  const p = named(rest, useContext(Named)), r = useRef(), ref = inputRef || r; useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
+  const p = named(rest, useContext(Named)), r = useRef(), ref = inputRef || r; useInitialFocus(ref,auto);
   return html`<span class=${cx('cz-in', p.disabled && 'is-off', c)}>${icon && html`<${Icon} n=${icon} />`}<input ref=${ref} value=${value} onInput=${(e) => onInput?.(e.target.value)} onChange=${(e) => onChange?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing && onEnter) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />${clear && value ? html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { onInput?.(''); ref.current?.focus(); }} />` : null}${end}</span>`;
 }
 export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`;
@@ -29,7 +59,7 @@ export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type=
 export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...rest }) {
   const p = named(rest, useContext(Named)), r = useRef(), ref = areaRef || r;
   useLayoutEffect(() => { const el = ref.current; if (!el) return; el.style.height = 'auto'; el.style.height = Math.min(max, el.scrollHeight) + 'px'; el.style.overflowY = el.scrollHeight > max ? 'auto' : 'hidden'; }, [value]);
-  useEffect(() => { if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); }, []);
+  useInitialFocus(ref,auto);
   return html`<textarea ref=${ref} class=${cx('cz-area', c)} rows=${rows} value=${value} onInput=${(e) => onInput?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && onEnter && !isPhone.value) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />`;
 }
 // 下拉：options [{ v, label, icon, color, sub }] 或字串陣列。手機會變成底部選單

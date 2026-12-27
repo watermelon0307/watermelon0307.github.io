@@ -652,4 +652,12 @@ Lv.{0}・{1} 的樣子|Lv.{0} · as of {1}|Lv.{0}・{1} の様子|Lv.{0}・{1} �
 /{n} 件|/{n} items|/{n} 件|/{n}건
 {n}/{o} 件|{n}/{o} items|{n}/{o} 件|{n}/{o}건
 少一件|One less|1つ減らす|하나 빼기
+立體小島|3D island|3D の島|3D 섬
+目前無法顯示 3D，已回到像素小島。|3D is unavailable. Switched to pixel view.|3D を表示できないため、ドット絵に戻りました。|3D를 표시할 수 없어 픽셀 모드로 돌아갔어요.
+正在打開小島|Opening island|島を開いています|섬을 열고 있어요
+小島還在準備中|Island is loading|島を準備中です|섬을 준비하고 있어요
+向左轉|Turn left|左に回転|왼쪽 회전
+向右轉|Turn right|右に回転|오른쪽 회전
+回正|Reset|正面|초기화
+左右鍵旋轉，加減鍵縮放，Home 回正。|Rotate with the arrow keys. Zoom with plus or minus. Home resets the view.|左右キーで回転、プラスとマイナスで拡大・縮小、Home で正面に戻ります。|좌우 키로 회전하고 더하기와 빼기 키로 확대 및 축소하세요. Home 키로 초기화합니다.
 `;
