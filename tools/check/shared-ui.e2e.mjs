@@ -1,5 +1,6 @@
 // 各頁由本機專案載入，封鎖對外請求與寫入。
 import assert from 'node:assert/strict';
+import {access} from 'node:fs/promises';
 import {resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -16,6 +17,8 @@ try {
   });
   const page=await ctx.newPage();
   page.setDefaultTimeout(5000);
+  // 載入整頁沿用 Playwright 的 30 秒，元件互動仍限 5 秒。
+  page.setDefaultNavigationTimeout(30000);
   page.on('pageerror',e=>errors.push([page.url(),e.message]));
   async function open(name) {
     await page.goto('https://warmth.test/os/'+name+'.html');
@@ -36,12 +39,17 @@ try {
       };
     }});
   });
-  for(const [name,id,duration] of [
+  // 舊入口不應恢復。分開核對，避免已下架的頁面中斷後續的介面測試。
+  for(const name of ['World','Quill','Festival']){
+    await assert.rejects(access(resolve(root,'os',name+'.html')),{code:'ENOENT'},name+' 已下架');
+  }
+  const notices = [
     ['Alts','altoast',2800],['Connect','cntoast',3200],['Creator','cmtoast',3000],
     ['Feedback','fbtoast',3000],['Guide','gdtoast',2400],['Memory','mtoast',2400],
     ['Persona','pstoast',2400],['Proactive','pvtoast',2600],['Shadow','shtoast',2600],
-    ['Watch','wttoast',2800],['World','wctoast',2800],['Academy','actoast',2600]
-  ]){
+    ['Watch','wttoast',2800],['Academy','actoast',2600]
+  ];
+  for(const [name,id,duration] of notices){
     await open(name);
     const data=await page.evaluate(id=>{
       const {show,ms}=boundNotices[id],el=document.getElementById(id);
@@ -52,7 +60,7 @@ try {
     },id);
     assert.deepEqual(data,[duration,'status','polite','&lt;b&gt;文字&lt;/b&gt;',true,false],name);
   }
-  console.log('✓ 12 頁掛載、個別時長、文字轉義、朗讀與手動隱藏');
+  console.log('✓ 已下架入口、'+notices.length+' 頁掛載、個別時長、文字轉義、朗讀與手動隱藏');
   await page.evaluate(()=>{
     const show=boundNotices.actoast.show;
     show('第一條',10);
