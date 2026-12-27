@@ -24,7 +24,7 @@
     ${btn('skData:obf','下載開放產品資料','sm s','download')}
    </article>`});
  ACTS.skData=async k=>{
-    if(k==='obf'&&window.BluuPacks)try{await window.BluuPacks.load('beauty')}catch{toast('請連線後再試。');return}
+    if(window.BluuPacks)try{await window.BluuPacks.load(k==='obf'?'beauty':'inci')}catch{toast('請連線後再試。');return}
     if(!document.hidden)attempt(()=>L.exportData(k==='obf'))
  };
  const footNo=x=>(x.ids||[x.i+1]).map(n=>'#'+n).join(' / ');
@@ -61,8 +61,13 @@
     ${rows.length>=420?quiet('先預覽 420 段，其餘可分開查詢'):''}
     ${caption(false)}</div>`
  };
- const showLabel=label=>{
+ const showLabel=async label=>{
     if(!values(label))return toast('請先輸入包裝成分。');
+    const source=Sheet.top(),tab=UI.tab,epoch=Vault.epoch;
+    if(window.BluuPacks&&!BluuPacks.ready('inci')){
+      try{await BluuPacks.load('inci')}catch{return toast('成分表未載入，請連線重試')}
+      if(source!==Sheet.top()||tab!==UI.tab||epoch!==Vault.epoch)return
+    }
     Sheet.open({title:'逐項看成分',protected:true,body:()=>labelled(label)})
  };
  ACTS.skLabel=id=>showLabel(get(id)?.inci);
@@ -91,13 +96,15 @@
  };
  function result(kind){
     const product=kind==='find',size=innerWidth<660?(product?8:12):innerWidth<1080?(product?12:18):(product?18:24),k=product?'show':'detail';
-    if(product&&window.BluuPacks&&!window.BluuPacks.ready('beauty')){
-       window.BluuPacks.load('beauty').then(()=>{
-          if($('#skResult .skLoading'))refresh('find')
+    const libs=product?(state.ingredient?['inci','beauty']:['beauty']):['inci'];
+    if(window.BluuPacks&&libs.some(id=>!BluuPacks.ready(id))){
+       const active=()=>UI.tab==='skin'&&UI.sub===kind&&$('#skResult .skLoading');
+       Promise.all(libs.map(BluuPacks.load)).then(()=>{
+          if(active())refresh(kind)
        },()=>{
-          const n=$('#skResult .skLoading');if(n)n.innerHTML=val(h`${quiet('產品名錄未載入，請連線後重試。')}${btn('skTryPack','重新載入','s sm','undo')}`)
+          const n=active();if(n)n.innerHTML=val(h`${quiet('名錄未載入，請連線後重試')}${btn('skTryPack','重新載入','s sm','undo')}`)
        });
-       return h`<div class="skLoading" role="status">${quiet('正在開啟產品名錄…','search')}</div>`
+       return h`<div class="skLoading" role="status">${quiet('正在開啟名錄…','search')}</div>`
     }
     const rows=product?L.search(state.term,state.kind,state.has,state.ingredient):L.lookup(state.inc,state.use);
     const index=state[k]=clamp(state[k]||0,0,Math.max(0,Math.ceil(rows.length/size)-1)),sample=rows.slice(index*size,(index+1)*size);
@@ -117,7 +124,7 @@
     };
     if(delay)timer=setTimeout(run,delay);else run()
  }
- ACTS.skTryPack=()=>refresh('find');
+ ACTS.skTryPack=()=>refresh(UI.sub==='inci'?'inci':'find');
  ACTS.skSearch=(v,k)=>{
     if(!['inc','use','kind','term','has','ingredient'].includes(k))return;
     const a=['inc','use'].includes(k);

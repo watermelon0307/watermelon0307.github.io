@@ -68,7 +68,7 @@ const BluuNotices=window.BluuNotices=(()=>{
  const title=(x,full=false)=>{
     const g=category(x);
     if(privateKind(x.kind))return '私人提醒';
-    if(!full&&DB.pref('privateNotify',true))return '有一項生活提醒';
+    if(!full&&(DB.pref('privateNotify',true)||DB.pref('hideSummary',false)))return '有一項生活提醒';
     if(x.dailyPlan){
        const plan=BluuDaily.find(x.dailyPlan);
        return full&&plan?plan.n:'查看日常照護'
@@ -113,7 +113,7 @@ const BluuNotices=window.BluuNotices=(()=>{
  function deliver(rows){
     if(!rows.length)return;
     const d=rows.length===1?rows[0]:null;
-    const anon=DB.pref('privateNotify',true);
+    const anon=(DB.pref('privateNotify',true)||DB.pref('hideSummary',false));
     let msg=rows.length+' 項生活提醒待查看';
     if(d){
        msg=anon?'有一項生活提醒':d.s==='late'?'有先前的生活提醒可回顧':d.link?'有一項'+groups[d.g][0]+'摘要':title(d.item)
@@ -122,7 +122,7 @@ const BluuNotices=window.BluuNotices=(()=>{
     const now=Date.now();
     if(!document.hidden&&!document.body.dataset.present)toast(msg,['查看',()=>ACTS.reminders()]);
     if(DB.pref('notify',false)&&window.Notification?.permission==='granted')try{
-       new Notification('布嚕健康',{body:msg,tag:'bluu-inbox-'+now,silent:!!DB.pref('mute',false)})
+       new Notification('布嚕健康',{body:msg,tag:'bluu-inbox-'+now,silent:!!BluuSpace.get('mute')})
     }catch{}
  }
  let inTick=false;

@@ -114,13 +114,18 @@
     }
     return choices
  };
- const cloudProposal=async(k,choices)=>{
-    // Even when connected, no personal identifiers, health fields, names
-    // or text from packages leave this device. Only validate index choices.
+ const cloudProposal=(k,choices,review)=>{
+    // The model sees only ordinal options, categories and two preference flags.
     const rows=choices.map((x,i)=>({slot:i,category:x.kind,items:x.options.slice(0,5).map(p=>({opened:!!p.open,favorite:!!p.favorite}))}));
-    const a=await AI.json('Select one index per category for a '+(k==='am'?'morning':'evening')+' personal checklist. Prefer favorites and open items. Do not introduce advice. Reply in a JSON object with indices in the same order, {"indices":[0,0]}. Input '+JSON.stringify(rows),{cache:false,maxTokens:100});
-    if(!Array.isArray(a?.indices)||a.indices.length!==rows.length||a.indices.some((n,i)=>!Number.isInteger(n)||!rows[i].items[n]))throw Error('invalid');
-    return choices.map((x,i)=>({...x,ref:x.options[a.indices[i]].id}))
+    BluuHelp.consent({title:'整理照護流程',readOnly:true,budget:220,
+       prompt:labels[k]+'流程\n'+JSON.stringify(rows),
+       task:' 僅依品類、開封與喜愛標記，各挑一個索引。依序優先已開封、已收藏，同類品項從 0 開始。不增加建議。只輸出 JSON {"indices":[0,0]}。',
+       after:raw=>{
+          const a=BluuHelp.parse(raw);
+          if(!Array.isArray(a.indices)||a.indices.length!==rows.length||a.indices.some((n,i)=>!Number.isInteger(n)||!rows[i].items[n]))throw Error('empty');
+          const selected=choices.map((x,i)=>({...x,ref:x.options[a.indices[i]].id}));
+          return ()=>{BluuActions.note('整理照護流程');review(selected,'AI 整理')}
+       }})
  };
  function draft(k){
    const src=read(k),choices=prepare(k);
@@ -143,15 +148,11 @@
         save(k,src,[...src?.steps||[],...steps]);done('已加入 '+steps.length+' 個步驟')
        },{protected:true,button:'加入勾選步驟',icon:'plus'})
    };
-   if(!AI.ok)return review(choices,'依現有用品在本機整理');
-   form('整理方式',()=>h`${select('engine','選擇方式',[['device','本機整理'],['online','連接的 AI']],'device')}
-       ${quiet('AI 只收時段、品類、開封與喜愛標記','safePin')}
-       ${check('allow','同意這次送出上述欄位')}`,async(v,f,o)=>{
-         const cloud=v.engine==='online';
-         if(cloud&&!v.allow)throw Error('請先同意，或改用本機整理。');
-         let output=choices,title='本機整理';
-         if(cloud)try{output=await cloudProposal(k,choices);title='AI 整理'}catch{title='AI 未完成，已改用本機整理'}
-         if(!o.closed&&Sheet.top()===o)review(output,title)
+   if(!BluuHelp.ready())return review(choices,'本機整理');
+   form('整理方式',()=>h`${select('engine','選擇方式',[['device','本機整理'],['online','布嚕 AI']],'device')}
+       ${quiet('只使用時段、品類、開封及喜愛標記','safePin')}`,v=>{
+         if(v.engine==='online')cloudProposal(k,choices,review);
+         else review(choices,'本機整理')
        },{protected:true,button:'預覽草稿'})
  }
  ACTS.skDraft=draft;

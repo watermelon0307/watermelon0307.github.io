@@ -19,8 +19,11 @@ window.BluuDrinks=(()=>{
  let state=init();
  const leave=()=>{state=init()};
  const selectDate=d=>{state.d=state.month=d;state.drink='';state.n=20};
- const history=()=>Health.records(key).filter(x=>T.date(x.d)).sort((x,y)=>(y.d+y.t).localeCompare(x.d+x.t)||(y.entered||0)-(x.entered||0));
- const todayEntries=()=>history().filter(x=>x.d===today());
+ // The default view and 3D cup only need today's bucket. Preserve entry
+ // order for two drinks logged in the same minute, including unlocked rows.
+ const byTime=(x,y)=>Health.newest(x,y)||(y.entered||0)-(x.entered||0);
+ const history=()=>Health.records(key).filter(x=>T.date(x.d)).sort(byTime);
+ const todayEntries=()=>Health.records(key,today()).sort(byTime);
  const groupBy=(a,k)=>{
     const m=new Map();
     for(const x of a){const name=k(x);if(!m.has(name))m.set(name,[]);m.get(name).push(x)}

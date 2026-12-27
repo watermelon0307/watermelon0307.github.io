@@ -186,5 +186,5 @@ const BluuKit=window.BluuKit=(()=>{
    const row=$('#page .bkRack')?.children[1];if(!row)return;
    row.scrollBy({left:Number(direction)*(row.clientWidth+5),behavior:'instant'})
  }
- return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,progress,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
+ return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
 })();

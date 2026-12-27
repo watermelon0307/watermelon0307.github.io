@@ -73,7 +73,7 @@
  function setup(r){
    return h`<div class="ntManage">
     ${sw('prefDefault:inApp',DB.pref('inApp',true),'開啟生活提醒','只保留清單，暫停生活提醒')}
-    ${sw('prefDefault:privateNotify',DB.pref('privateNotify',true),'隱藏提醒內容','首頁和通知只顯示概略內容')}
+    ${BluuSpace.privateView()?quiet('隱私模式會隱藏提醒內容','lock'):sw('prefDefault:privateNotify',DB.pref('privateNotify',true),'隱藏提醒內容','首頁和通知只顯示概略內容')}
     ${window.Notification?sw('notify2',DB.pref('notify',false)&&Notification.permission==='granted','系統通知','需授權，依裝置與瀏覽器支援'):quiet('此裝置或頁面目前僅支援站內提醒。')}
     ${jump('ntConfig','tune','分類、摘要與安靜時段',muteLabel(r)||'設定靜音和摘要')}
     ${quiet('背景提醒可能延遲，重要事項請另設鬧鐘','bell')}

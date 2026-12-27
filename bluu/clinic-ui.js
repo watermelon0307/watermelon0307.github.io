@@ -110,6 +110,7 @@
           if(window.BluuPacks&&!window.BluuPacks.ready(d.c)){
              await window.BluuPacks.load(d.c);
              if(n!==serial||o.closed||Sheet.top()!==o)return;
+             if(d.c==='TW'){Sheet.refresh();return}
           }
           job??=A.find(d);
           const deadline=performance.now()+12;
@@ -129,6 +130,9 @@
     function body(){
        const c=d.c,mode=c==='JP',phoneBook=mode&&d.mode==='phone';
        try{
+         if(c==='TW'&&window.BluuPacks&&!BluuPacks.ready(c))return h`<div class="hfDirectory">
+           ${chooseCountry('hfRegion',c)}
+           <div id="hfFindRows">${content()}</div>${consult(c)}</div>`;
          const lib=A.lib(c),sizes=A.total(c,d.mode);
          const areas=A.zones(c).map(z=>[z,W.display(c,z)]);
          const depts=lib.depts.map(k=>[k,W.caption(k,W.depts)]);

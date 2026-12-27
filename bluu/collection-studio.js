@@ -325,7 +325,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    return [...new Set([e.sig,...(e.set==='cloud'?['s_pillow','s_curl','s_ear','s_paw','s_breath','s_stretch','s_wake']:[]),...set,'sig_wave','sig_spin'])].filter(id=>CLIPS[id]).slice(0,8)
  },
  shortcuts:{
-  medicine:['用藥管理','health','med'],calendar:['經期日曆','health','period'],cooler:['飲水紀錄','health','water'],files:['就醫檔案','health','visit'],computer:['問問布嚕','ask'],bed:['睡眠中心','sleep'],desk:['心情日記','health','journal'],fridge:['冰箱庫存','kitchen','fridge'],mat:['運動教室','move'],toys:['動作圖鑑','collection','shelf','move'],dress:['衣帽間','collection','closet'],rack:['器材庫','move','gear'],table:['餐單','kitchen','plan'],island:['食譜','kitchen','recipes'],record:['晚安音景','sleep'],stove:['料理教學','kitchen','class'],pantry:['我的冰箱','kitchen','fridge']
+  medicine:['用藥管理','health','med'],calendar:['經期日曆','health','period'],cooler:['飲水紀錄','health','water'],files:['就醫檔案','health','visit'],computer:['問問布嚕','ask'],bed:['睡眠中心','sleep'],desk:['稍後收藏','journal','keep'],mirror:['肌膚照護','skin'],fridge:['冰箱庫存','kitchen','fridge'],mat:['運動教室','move'],toys:['動作圖鑑','collection','shelf','move'],dress:['衣帽間','collection','closet'],rack:['器材庫','move','gear'],table:['餐單','kitchen','plan'],island:['食譜','kitchen','recipes'],record:['晚安音景','sleep'],stove:['料理教學','kitchen','class'],pantry:['我的冰箱','kitchen','fridge']
  },
  closet(){
    this.setup();

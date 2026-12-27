@@ -3646,17 +3646,17 @@
     }
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
-    // A direct Bluu. visit can reopen the journal in its real host. Only
-    // this fixed destination is accepted. Never accept trip data or actions
-    // from a URL. A call takes precedence over a journal shortcut.
+    // Two fixed, read-only Bluu. destinations. Never accept record data,
+    // callback URLs or actions. Incoming calls take precedence.
     const entry = new URL(location.href);
-    const journal = !callHash && entry.searchParams.get("bluu") === "travel";
-    if (journal) {
+    const bluu = entry.searchParams.get("bluu");
+    const destination = !callHash && (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : "";
+    if (destination) {
       entry.searchParams.delete("bluu");
       history.replaceState(history.state, "", entry.href);
     }
-    show(journal ? "Bluu.html#travel" : "");
-    if (journal) deskBoot();
+    show(destination);
+    if (destination) deskBoot();
     else if (!callHash) resumeDesktop();
     warmSwitcher();
     if (callHash) {

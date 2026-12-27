@@ -170,12 +170,24 @@ for(const [key,[name,cc,zone,lat,lng,alias,items]]of Object.entries(raw)){
   return {id:key+'_'+i,city:name,area,n,lat:+y,lng:+x,note,interests,kind:interests[0],color:palette[tags.indexOf(k[0])]}
  });
 }
-let records;
+let records,cityByName;
+const regionIndex=new Map();
+const fullName=(a,b)=>norm(a+b);
+const featuredAliases=[...names];
 function local(){
  if(records)return records;
+ cityByName=new Map();
  records=BluuPlaces.cities.map(([cc,n,lat,lng,zi],i)=>{
   const labels=n.split('|'),name=labels.find(v=>/^[一-鿿]+$/.test(v))||labels[0],region=countryNames[cc]||BluuPlaces.countries[cc]?.[0]||cc;
-  const alias=labels.map(norm);return {cc,i,name,lat,lng,alias,region,zone:BluuPlaces.zones[zi]}
+  const alias=labels.map(norm);
+  if(!regionIndex.has(region))regionIndex.set(region,norm(region));
+  const pref=regionIndex.get(region),a={cc,i,name,lat,lng,alias,region,zone:BluuPlaces.zones[zi]};
+  a.lookup=alias.concat(alias.map(s=>fullName(region,s))).join('\x00');
+  for(const v of alias){
+    if(!cityByName.has(v))cityByName.set(v,a);
+    if(!cityByName.has(pref+v))cityByName.set(pref+v,a)
+  }
+  return a
  });
  return records
 }
@@ -187,19 +199,19 @@ function get(input){
  }
  if(names.has(n))return {...names.get(n)};
  if(!n)return city('','','',null,null);
- const a=local().find(x=>x.alias.includes(n)||n.startsWith(norm(x.region))&&x.alias.some(k=>norm(x.region)+k===n));
+ local();const a=cityByName.get(n);
  if(a)return city(q,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
  return city(q,'','',null,null)
 }
 function search(input,limit=10){
- const n=regionQuery(input),country=Object.keys(countryNames).find(code=>norm(countryNames[code])===n),list=[...featured.values()].filter(c=>country?c.cc===country:!n||[...names].some(([k,v])=>v===c&&k.includes(n)));
+ const n=regionQuery(input),country=Object.keys(countryNames).find(code=>norm(countryNames[code])===n),list=[...featured.values()].filter(c=>country?c.cc===country:!n||featuredAliases.some(([k,v])=>v===c&&k.includes(n)));
  if(!n)return list;
  const primary=names.get(n);
  const more=[],near=(a,b)=>a.cc===b.cc&&(Math.abs(a.lat-b.lat)+Math.abs(a.lng-b.lng)<.085||a.alias?.some(k=>names.get(k)===b)||b.alias?.some(k=>names.get(k)===a));
  for(const a of local()){
-  if(country?a.cc!==country:!a.alias.some(s=>s.includes(n)||norm(a.region+s).includes(n)))continue;
-  if(list.some(x=>near(x,a))||more.some(x=>near(x,a)))continue;
+  if(country?a.cc!==country:!a.lookup.includes(n))continue;
   if(more.length>=limit&&!a.alias.includes(n))continue;
+  if(list.some(x=>near(x,a))||more.some(x=>near(x,a)))continue;
   const c=city(a.name,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
   if(a.alias.includes(n))list.splice(primary?1:0,0,c);else more.push(c)
  }

@@ -33,6 +33,7 @@
      </button>`)}</nav>
     </div>
     ${demo?h`<p class="mpTip">示範餐單</p>`:''}
+    ${BluuKitchen.notice(start)}
     <div class="mpOptions">${btn('pgen','排整週','sm','spark')}${btn('p2shop2','整理採買','s sm','pantryBag')}</div>
     ${all?h`<p class="mpTip">拖曳圖片可對調餐次</p>`:''}
     <div class="days ${all?'mpWeek':'mpDay'}">${all?days.map((date,i)=>daySlots(date,rows[i],true)):daySlots(d,DB.get('plan',d)||{})}</div>
@@ -65,15 +66,17 @@
   let previous={},saved={};
   for(const {d,patch} of changes){
    previous[d]=o.before[d];
-   saved[d]=DB.put('plan',d,{...previous[d],...patch})
+   saved[d]={...previous[d],...patch,id:d};
+   for(const k of Object.keys(patch))if(previous[d]?.[k]!==patch[k])delete saved[d]['portion_'+k]
   }
+  if(!DB.commit(Object.entries(saved).map(([d,v])=>['plan/'+d,v]),{title:o.empty?'清空餐單':'安排本週餐單'}))return toast('未能儲存，請確認空間');
   if(!o.manual&&!o.empty)DB.setPref('mode',o.mode);
   Sheet.close();if(o.manual)Sheet.close();
   Pn.w=o.start;Pn.day=changes[0].d;Pn.view='day';
   UI.render();
   toast(o.empty?'已清空本週':'餐單已更新',['復原',()=>{
     if(!same(saved)||DB.outdated())return toast('餐單有更新，已保留變更');
-    for(const [d,v] of Object.entries(previous))if(v)DB.put('plan',d,v);else DB.del('plan',d);
+    if(!DB.commit(Object.entries(previous).map(([d,v])=>['plan/'+d,v||null])))return toast('請確認儲存空間');
     UI.render()
   }]);
   if(!o.empty&&window.Stage)Stage.react('h_report','餐單排好了')

@@ -39,7 +39,7 @@
    show('');
    return new Promise(done=>{
    let started=false;
-   ask2('儲存離線素材','圖片和音景最多約 20 MB','下載',async()=>{
+   ask2('儲存離線素材','名錄、圖片和音景最多約 70 MB','下載',async()=>{
      started=true;
      show('準備離線素材…');
      let port,timer;
@@ -49,7 +49,7 @@
        const channel=new MessageChannel();
        port=channel.port1;
        await new Promise((resolve,reject)=>{
-         const reset=()=>{clearTimeout(timer);timer=setTimeout(reject,90000)};
+         const reset=()=>{clearTimeout(timer);timer=setTimeout(reject,240000)};
          reset();
          port.onmessage=({data})=>{
            reset();
@@ -77,12 +77,12 @@
  const tripAI=wos?Object.freeze({
    current(){return !!window.YWIdn?.isCurrent?.()&&!DB.outdated?.()},
    route(signal){return wos.api('/api/ai/design',{signal}).then(r=>r?.route)},
-   send(expectedRoute,system,prompt,maxTokens,signal){
-     return wos.api('/api/ai/design',{body:{expectedRoute,system,prompt,maxTokens,timeoutMs:180000,long:true,distinctRoutes:true},signal})
+   send(expectedRoute,system,prompt,maxTokens,signal,image){
+     return wos.api('/api/ai/design',{body:{expectedRoute,system,prompt,maxTokens,...(image?{image}:{}),timeoutMs:180000,long:true,distinctRoutes:true},signal})
    },
    settings(){wos.go('AI')}
  }):null;
- window.BluuShell=Object.freeze({back,route,cover,tripAI,get covered(){return covered},
+ window.BluuShell=Object.freeze({back,route,cover,tripAI,textAI:tripAI,get covered(){return covered},
    offline:window.isSecureContext&&'serviceWorker'in navigator&&/^https?:$/.test(location.protocol)?offline:null});
  if(frameElement?.id==='bw-app')frameElement.dispatchEvent(new parent.Event('bluu:ready'));
 })();

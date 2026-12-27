@@ -236,7 +236,7 @@ const BluuChizu=window.BluuChizu=(()=>{
       const preserve=DB.isDemo('plan',v.day)?{}:prior;
       DB.put('plan',v.day,{...preserve,[v.meal]:name});DB.saveNow();
       if(DB.full||DB.unavailable||DB.stale){
-        if(snapshot)DB.m[rec]=snapshot;else delete DB.m[rec];DB.dirty.delete(rec);
+        DB.replace(rec,snapshot);DB.dirty.delete(rec);
         toast('沒有儲存成功，請檢查可用空間。');return
       }
       Sheet.closeAll(true);Pn.w=monday(v.day);Pn.day=v.day;Pn.view='day';UI.go('kitchen','plan');toast('已放進餐單')

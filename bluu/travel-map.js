@@ -57,6 +57,12 @@
  const frac=(n,d=5)=>Number(n.toFixed(d));
  function paint(cv,p,opt={}){
   if(!cv)return;
+  if(window.BluuPacks&&!BluuPacks.ready('land')&&!cv._coast){
+    cv._coast=true;
+    BluuPacks.load('land').then(()=>{if(cv.isConnected)cv._fit?.()},()=>{
+      if(cv.isConnected){const by=cv.parentElement?.querySelector('.trMapCC');if(by)by.textContent='離線 · 僅顯示地點與路線'}
+    })
+  }
   const s=state(p),w=opt.width||cv.clientWidth,h=opt.height||cv.clientHeight;
   if(!w||!h)return;
   const dpr=opt.ratio||Math.min(2,window.devicePixelRatio||1),c=cv.getContext('2d');

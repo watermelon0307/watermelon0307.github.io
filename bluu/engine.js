@@ -358,13 +358,17 @@ class Geo {
     for (const k of part.i) this.i.push(base + k);
     return this;
   }
-  box(at, sz, r, col, o) { return this.add(Part.box(sz[0], sz[1], sz[2], r, o && o.seg || 3), at, col, o); }
-  ball(at, r, col, o) { return this.add(r.length ? Part.ball(r[0], r[1], r[2], o && o.seg || 24) : Part.ball(r, r, r, o && o.seg || 24), at, col, o); }
-  cyl(at, r0, r1, h, b, col, o) { return this.add(Part.cyl(r0, r1, h, b, o && o.seg || 28), at, col, o); }
-  lathe(at, pr, col, o) { return this.add(Part.lathe(pr, o && o.seg || 28), at, col, o); }
+  detail(o,base,cap) {
+    const v=o&&o.seg||base;
+    return Geo.scenery?Math.min(v,cap):v
+  }
+  box(at, sz, r, col, o) { return this.add(Part.box(sz[0], sz[1], sz[2], r, this.detail(o,3,1)), at, col, o); }
+  ball(at, r, col, o) { return this.add(r.length ? Part.ball(r[0], r[1], r[2], this.detail(o,24,14)) : Part.ball(r, r, r, this.detail(o,24,14)), at, col, o); }
+  cyl(at, r0, r1, h, b, col, o) { return this.add(Part.cyl(r0, r1, h, b, this.detail(o,28,19)), at, col, o); }
+  lathe(at, pr, col, o) { return this.add(Part.lathe(pr, this.detail(o,28,19)), at, col, o); }
   torus(at, R, r, col, o = {}) { return this.add(Part.torus(R, r, o.a0 || 0, o.a1 === undefined ? TAU : o.a1, o.sr || 36, o.sc || 14, o.ry || r), at, col, o); }
-  tube(pts, r, col, o) { return this.add(Part.tube(pts, r, o && o.seg || 10, o && o.sm || 4), [0, 0, 0], col, o); }
-  cap(a, b, r0, r1, col, o) { return this.add(Part.tube([a, b], t => lerp(r0, r1, t), o && o.seg || 14, 1), [0, 0, 0], col, o); }
+  tube(pts, r, col, o) { return this.add(Part.tube(pts, r, this.detail(o,10,8), o && o.sm || 4), [0, 0, 0], col, o); }
+  cap(a, b, r0, r1, col, o) { return this.add(Part.tube([a, b], t => lerp(r0, r1, t), this.detail(o,14,9), 1), [0, 0, 0], col, o); }
   sdf(f, mn, mx, h, col, o) { return this.add(sdfMesh(f, mn, mx, h, 1), o && o.at || [0, 0, 0], col, o); }
   get count() { return this.p.length / 3; }
   bounds() { let r = 0; const c = [0, 0, 0], n = this.count; if (!n) return { c, r }; const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < this.p.length; i++) { const k = i % 3; a[k] = Math.min(a[k], this.p[i]); b[k] = Math.max(b[k], this.p[i]); } for (let k = 0; k < 3; k++) c[k] = (a[k] + b[k]) / 2; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(this.p[i * 3] - c[0], this.p[i * 3 + 1] - c[1], this.p[i * 3 + 2] - c[2])); return { c, r }; }
@@ -891,9 +895,16 @@ const G = {
   prog: {}, w: 0, h: 0, tris: 0, draws: 0, time: 0,
   env: null, /* 目前光線設定，由場景寫入 */
 
-  init(canvas) {
+  init(canvas,beforeShaders) {
     gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     if (!gl) return false;
+    // A local feature check only. Never persist or transmit GPU details.
+    G.software=false;
+    try{
+      const ext=gl.getExtension('WEBGL_debug_renderer_info');
+      G.software=!!ext&&/SwiftShader|software rasterizer|llvmpipe|softpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
+    }catch{}
+    beforeShaders?.(G.software);
     G.canvas = canvas; G.start(); return true;
   },
   /* 建立所有共用資源；手機把畫面收走再還回來時，也從這裡重建 */
@@ -963,7 +974,7 @@ const G = {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return o;
   },
   /* Geo → GPU。dyn：每格更新（表情網格） */
-  mesh(g, dyn) {
+  mesh(g, dyn, handle) {
     const n = g.p.length / 3, sk = g.b.length > 0, st = sk ? 32 : 24, b = new ArrayBuffer(n * st), f = new Float32Array(b), u = new Uint8Array(b), s = new Int8Array(b);
     for (let i = 0; i < n; i++) {
       const o = i * st, k = o >> 2; f[k] = g.p[i * 3]; f[k + 1] = g.p[i * 3 + 1]; f[k + 2] = g.p[i * 3 + 2];
@@ -971,7 +982,14 @@ const G = {
       for (let c = 0; c < 4; c++) { u[o + 16 + c] = Math.round(clamp(g.c[i * 4 + c]) * 255); u[o + 20 + c] = Math.round(clamp(g.m[i * 4 + c]) * 255); }
       if (sk) { let t = 255; for (let c = 0; c < 4; c++) { u[o + 24 + c] = g.b[i * 4 + c]; const w = Math.round(g.w[i * 4 + c] * 255); u[o + 28 + c] = w; t -= w; } u[o + 28] = clamp(u[o + 28] + t, 0, 255); }
     }
-    const big = n > 65535, bd = g.bounds(), m = { vao: null, vb: null, n: g.i.length, ty: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, st, sk, dyn: !!dyn, buf: b, f: dyn ? f : null, s8: dyn ? s : null, ix: big ? new Uint32Array(g.i) : new Uint16Array(g.i), uv: g.uv.length ? new Float32Array(g.uv) : null, bc: bd.c, br: bd.r, nv: n };
+    const big = n > 65535, bd = g.bounds(), m = { vao: null, vb: null, ib: null, n: g.i.length, ty: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, st, sk, dyn: !!dyn, buf: b, f: dyn ? f : null, s8: dyn ? s : null, ix: big ? new Uint32Array(g.i) : new Uint16Array(g.i), uv: g.uv.length ? new Float32Array(g.uv) : null, bc: bd.c, br: bd.r, nv: n };
+    if(handle){
+      // Keep the same identity in the renderer and the album so that
+      // context restoration updates the existing handle in place.
+      Object.defineProperties(handle,Object.getOwnPropertyDescriptors(m));
+      delete handle.prepare;
+      G.ms.push(handle);G.load(handle);return handle
+    }
     G.ms.push(m); G.load(m); return m;
   },
   load(m) {
@@ -2353,6 +2371,24 @@ class Actor {
 
 /* 布嚕 BLUU · 小道具、服裝配件與飄出來的立體圖示 */
 const mk = f => { const g = new Geo(); f(g); return G.mesh(g); };
+// Build a catalog entry without tessellating it. The very first access to
+// its bounds, vertices or GPU handle resolves the same mesh used by mk().
+// Only static props and album pedestals use this path. Dynamic face buffers,
+// apparel fitting and room geometry remain eager.
+const propFields={};
+for(const field of ['vao','vb','ib','n','ty','st','sk','dyn','buf','f','s8','ix','uv','bc','br','nv']){
+  Object.defineProperty(propFields,field,{get(){
+    const g=new Geo();
+    this.prepare(g);
+    G.mesh(g,false,this);
+    return this[field]
+  }})
+}
+function onDemandProp(f){
+  const handle=Object.create(propFields);
+  handle.prepare=f;
+  return handle
+}
 const PAL = { cream: '#fbf1e2', white: '#fffaf3', coral: '#f29a86', peach: '#f7c3a5', butter: '#f6d68a', navy: '#303c50', blue: '#8fb8e6', sky: '#cfe4f7', oak: '#dcb088', walnut: '#b98a63', sage: '#aecbb0', pink: '#f6b8c0', red: '#e2675f', brass: '#e2b765', slate: '#75839a' };
 
 /* 用 2D 畫布畫貼圖：提醒卡、紀錄板、地圖、書頁…… */
@@ -2366,11 +2402,11 @@ const headTop = (x, z) => .445 * Math.sqrt(Math.max(0, 1 - (x / .466) ** 2 - ((z
 const PROPS = {}; /* id → [{m,tex,alpha,two}] 一個道具可由多片組成 */
 const ICONS = {};
 
-function buildProps() {
-  const P = (id, ...parts) => PROPS[id] = parts.map(p => p.vao ? { m: p } : p);
+function buildProps(mkProp=mk) {
+  const P = (id, ...parts) => PROPS[id] = parts.map(p => p.prepare || p.vao ? { m: p } : p);
   const heartF = (s = 1) => (x, y, z) => { const a = Math.abs(x); return D.cap(a / s, y / s, z * 1.45 / s, [0, -.42, 0], [.27, .20, 0], .20, .31) * s * .75; };
   /* 立體圖示 */
-  const ic = (id, col, f, r = .75, h = .065, o) => ICONS[id] = { m: mk(g => g.sdf(f, [-r, -r, -.45], [r, r, .45], h, col, Object.assign({ sheen: .8, emi: .10 }, o))) };
+  const ic = (id, col, f, r = .75, h = .065, o) => ICONS[id] = { m: mkProp(g => g.sdf(f, [-r, -r, -.45], [r, r, .45], h, col, Object.assign({ sheen: .8, emi: .10 }, o))) };
   ic('heart', '#ff8ea2', heartF(1), .78);
   ic('star', '#ffd469', (x, y, z) => { let d = 9; for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; d = D.smin(d, D.cap(x, y, z * 1.5, [0, 0, 0], [Math.sin(a) * .56, Math.cos(a) * .56, 0], .30, .085), .10); } return d * .7; });
   ic('spark', '#ffe9a8', (x, y, z) => { const a = Math.abs(x), b = Math.abs(y); return D.smin(D.cap(a, b, z * 1.5, [0, 0, 0], [.6, 0, 0], .17, .03), D.cap(a, b, z * 1.5, [0, 0, 0], [0, .66, 0], .17, .03), .14) * .7; }, .75, .06, { emi: .45 });
@@ -2383,11 +2419,11 @@ function buildProps() {
   ic('flake', '#eef6ff', (x, y, z) => { let d = 9; for (let i = 0; i < 3; i++) { const a = i / 3 * PI, s = Math.sin(a), c = Math.cos(a); d = Math.min(d, D.cap(x, y, z, [-s * .5, -c * .5, 0], [s * .5, c * .5, 0], .07, .07)); } return d; }, .65, .05, { emi: .3 });
 
   /* —— 帽子（原點在頭頂掛點，略低於頂端） —— */
-  P('nurse', mk(g => { g.sdf((x, y, z) => { const t = clamp((y + .06) / .22), w = lerp(.155, .205, t); return D.box(x, y - .045, z - .02 * Math.abs(x) , w, .095, .085 + .02 * t, .05); }, [-.26, -.12, -.16], [.26, .22, .16], .024, '#ffffff', { sheen: .8 }); g.box([0, -.035, .006], [.345, .05, .20], .022, PAL.blue); g.add(sdfMesh((x, y, z) => heartF(.075)(x, y - .055, z - .098), [-.09, -.03, .02], [.09, .14, .17], .012, 1), [0, 0, 0], '#6fa6e6', { sheen: .6 }); }));
-  P('santa', mk(g => { const ring = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, x = Math.sin(a) * .178, z = Math.cos(a) * .215; ring.push([x, headTop(x, z) + .040, z]); } g.tube(ring, .050, '#fffaf5', { seg: 14, sm: 2, sheen: 1 }); g.group([0, 0, 0], [0, 0, 0], q => q.tube([[0, -.02, 0], [0, .13, -.01], [.05, .28, -.02], [.17, .34, -.02], [.27, .27, -.01]], t => lerp(.205, .035, Math.pow(t, .8)), '#e0564f', { seg: 22, sm: 6, sheen: .9 }), [.88, 1, 1]); g.ball([.255, .23, -.01], .070, '#fffaf5', { sheen: 1 }); }));
+  P('nurse', mkProp(g => { g.sdf((x, y, z) => { const t = clamp((y + .06) / .22), w = lerp(.155, .205, t); return D.box(x, y - .045, z - .02 * Math.abs(x) , w, .095, .085 + .02 * t, .05); }, [-.26, -.12, -.16], [.26, .22, .16], .024, '#ffffff', { sheen: .8 }); g.box([0, -.035, .006], [.345, .05, .20], .022, PAL.blue); g.add(sdfMesh((x, y, z) => heartF(.075)(x, y - .055, z - .098), [-.09, -.03, .02], [.09, .14, .17], .012, 1), [0, 0, 0], '#6fa6e6', { sheen: .6 }); }));
+  P('santa', mkProp(g => { const ring = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, x = Math.sin(a) * .178, z = Math.cos(a) * .215; ring.push([x, headTop(x, z) + .040, z]); } g.tube(ring, .050, '#fffaf5', { seg: 14, sm: 2, sheen: 1 }); g.group([0, 0, 0], [0, 0, 0], q => q.tube([[0, -.02, 0], [0, .13, -.01], [.05, .28, -.02], [.17, .34, -.02], [.27, .27, -.01]], t => lerp(.205, .035, Math.pow(t, .8)), '#e0564f', { seg: 22, sm: 6, sheen: .9 }), [.88, 1, 1]); g.ball([.255, .23, -.01], .070, '#fffaf5', { sheen: 1 }); }));
   /* 小草帽：帽簷在耳朵那兩側往上翹，剛好讓開耳根 */
-  P('straw', mk(g => { const yb = (x, z) => { const r = Math.hypot(x, z) || 1e-3, sd = (x / r) ** 2; return .002 + .052 * sd * smooth(.15, .25, r) - .030 * (1 - sd) * smooth(.18, .33, r); }; g.sdf((x, y, z) => { const e = (Math.hypot(x / .305, z / .345) - 1) * .30; return smaxP(Math.abs(y - yb(x, z)) - .010, e, .010) * .8; }, [-.33, -.07, -.37], [.33, .10, .37], .017, P => { const r = Math.hypot(P[0], P[2]), w = Math.sin(r * 190) * .5 + .5; return mixc('#efd49a', '#e0bf7f', w * .55); }, { sheen: .5 }); g.lathe([0, 0, 0], [[.188, -.045], [.190, .02], [.183, .095], [.162, .142], [.105, .166], [0, .170]], P => mixc('#f2d9a2', '#e3c486', (Math.sin(P[1] * 210) * .5 + .5) * .5), { seg: 40, sheen: .5 }); g.lathe([0, 0, 0], [[.190, .010], [.198, .014], [.197, .055], [.188, .060]], PAL.coral, { seg: 40, sheen: .7 }); }));
-  P('crown', mk(g => { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = Math.sin(a) * .160, z = Math.cos(a) * .215, y = headTop(x, z) + .030, sd = 1 - .22 * Math.sin(a) ** 2, c = ['#ffb3c1', '#fff3da', '#ffd27a', '#c9b7f2'][i % 4], n = V.norm([x / .22, y + .7, z / .17]), q = Q.from([0, 1, 0], n), at = v => V.add([x, y, z], Q.rot(q, V.mul(v, sd))); for (let k = 0; k < 5; k++) { const b = k / 5 * TAU + i; g.ball(at([Math.sin(b) * .036, .004, Math.cos(b) * .036]), [.027 * sd, .015 * sd, .027 * sd], c, { seg: 12, sheen: .7, q }); } g.ball(at([0, .014, 0]), .017 * sd, '#f2b84b', { seg: 10 }); const a2 = a + .28, x2 = Math.sin(a2) * .162, z2 = Math.cos(a2) * .217; g.ball([x2, headTop(x2, z2) + .016, z2], [.036, .013, .024], i % 2 ? '#9cc79a' : '#86b98a', { seg: 10, rot: [0, a2 / DEG + 90, 0] }); } }));
+  P('straw', mkProp(g => { const yb = (x, z) => { const r = Math.hypot(x, z) || 1e-3, sd = (x / r) ** 2; return .002 + .052 * sd * smooth(.15, .25, r) - .030 * (1 - sd) * smooth(.18, .33, r); }; g.sdf((x, y, z) => { const e = (Math.hypot(x / .305, z / .345) - 1) * .30; return smaxP(Math.abs(y - yb(x, z)) - .010, e, .010) * .8; }, [-.33, -.07, -.37], [.33, .10, .37], .017, P => { const r = Math.hypot(P[0], P[2]), w = Math.sin(r * 190) * .5 + .5; return mixc('#efd49a', '#e0bf7f', w * .55); }, { sheen: .5 }); g.lathe([0, 0, 0], [[.188, -.045], [.190, .02], [.183, .095], [.162, .142], [.105, .166], [0, .170]], P => mixc('#f2d9a2', '#e3c486', (Math.sin(P[1] * 210) * .5 + .5) * .5), { seg: 40, sheen: .5 }); g.lathe([0, 0, 0], [[.190, .010], [.198, .014], [.197, .055], [.188, .060]], PAL.coral, { seg: 40, sheen: .7 }); }));
+  P('crown', mkProp(g => { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = Math.sin(a) * .160, z = Math.cos(a) * .215, y = headTop(x, z) + .030, sd = 1 - .22 * Math.sin(a) ** 2, c = ['#ffb3c1', '#fff3da', '#ffd27a', '#c9b7f2'][i % 4], n = V.norm([x / .22, y + .7, z / .17]), q = Q.from([0, 1, 0], n), at = v => V.add([x, y, z], Q.rot(q, V.mul(v, sd))); for (let k = 0; k < 5; k++) { const b = k / 5 * TAU + i; g.ball(at([Math.sin(b) * .036, .004, Math.cos(b) * .036]), [.027 * sd, .015 * sd, .027 * sd], c, { seg: 12, sheen: .7, q }); } g.ball(at([0, .014, 0]), .017 * sd, '#f2b84b', { seg: 10 }); const a2 = a + .28, x2 = Math.sin(a2) * .162, z2 = Math.cos(a2) * .217; g.ball([x2, headTop(x2, z2) + .016, z2], [.036, .013, .024], i % 2 ? '#9cc79a' : '#86b98a', { seg: 10, rot: [0, a2 / DEG + 90, 0] }); } }));
   /* 睡帽：帽身跟著彈簧鏈擺動，所以是蒙皮網格（綁定座標＝模型座標） */
   { const g = new Geo(), H = V.add(DIM.head, [0, .37, -.01]); g.add(Part.torus(.255, .056, 0, TAU, 36, 12), H, '#fdf6ea', { sheen: 1, bone: BI['Accessory.Hat'] });
     const b = P => { const y = P[1] - DIM.head[1] - .50, a = 1 - smooth(-.02, .09, y), k1 = smooth(.08, .20, y), k2 = smooth(.22, .34, y); return [[BI['Accessory.Hat'], a], [BI['Cap.01'], (1 - a) * (1 - k1)], [BI['Cap.02'], (1 - a) * k1 * (1 - k2)], [BI['Cap.03'], (1 - a) * k2]]; };
@@ -2401,47 +2437,47 @@ function buildProps() {
   /* 蝴蝶結 */
   { const g = new Geo(), B = { bone: BI['Accessory.Neck'], sheen: .9 }; g.add(Part.torus(.218, .030, 0, TAU, 36, 10), [0, .795, .004], '#f3b94f', B); for (const sd of [1, -1]) g.add(sdfMesh((x, y, z) => D.cap(x, y, z * 1.7, [0, 0, 0], [sd * .11, 0, 0], .035, .072) * .7, [-.2, -.09, -.06], [.2, .09, .06], .02, 1), [0, .770, .252], '#f3b94f', B); g.ball([0, .770, .262], .036, '#e79f35', B); PROPS.bow = [{ m: G.mesh(g), skin: 1 }]; }
   /* 眼鏡（原點在兩眼中間） */
-  P('glasses', mk(g => { for (const sd of [1, -1]) { g.group([sd * .206, 0, -.030], [0, sd * 21, 0], q => { q.add(Part.torus(.112, .0125, 0, TAU, 40, 8), [0, 0, .045], '#3a475e', { rot: [90, 0, 0], gloss: .35 }); }); const P = [[sd * .312, .015, -.045]]; for (let i = 1; i <= 7; i++) { const z = lerp(.33, -.06, i / 7), y = -.115 + .055 * i / 7; let x = .52; for (let k = 0; k < 26; k++) { const d = headSDF(x, y, z); if (d < .008) break; x -= (d - .006) * .8; } P.push([sd * x, y + .134, z - .42]); } g.tube(P, .0105, '#3a475e', { gloss: .3 }); } g.tube([[-.098, .012, .052], [0, .034, .070], [.098, .012, .052]], .0115, '#3a475e', { gloss: .3 }); }),
-    { m: mk(g => { for (const sd of [1, -1]) g.group([sd * .206, 0, -.030], [0, sd * 21, 0], q => q.add(Part.ball(.106, .106, .006, 24), [0, 0, .045], '#dff0ff', { gloss: .9 })); }), alpha: .20 });
+  P('glasses', mkProp(g => { for (const sd of [1, -1]) { g.group([sd * .206, 0, -.030], [0, sd * 21, 0], q => { q.add(Part.torus(.112, .0125, 0, TAU, 40, 8), [0, 0, .045], '#3a475e', { rot: [90, 0, 0], gloss: .35 }); }); const P = [[sd * .312, .015, -.045]]; for (let i = 1; i <= 7; i++) { const z = lerp(.33, -.06, i / 7), y = -.115 + .055 * i / 7; let x = .52; for (let k = 0; k < 26; k++) { const d = headSDF(x, y, z); if (d < .008) break; x -= (d - .006) * .8; } P.push([sd * x, y + .134, z - .42]); } g.tube(P, .0105, '#3a475e', { gloss: .3 }); } g.tube([[-.098, .012, .052], [0, .034, .070], [.098, .012, .052]], .0115, '#3a475e', { gloss: .3 }); }),
+    { m: mkProp(g => { for (const sd of [1, -1]) g.group([sd * .206, 0, -.030], [0, sd * 21, 0], q => q.add(Part.ball(.106, .106, .006, 24), [0, 0, .045], '#dff0ff', { gloss: .9 })); }), alpha: .20 });
   /* 旅行背包（原點在背上） */
-  P('backpack', mk(g => { g.sdf((x, y, z) => D.smin(D.box(x, y, z + .10, .175, .19, .10, .085), D.box(x, y + .06, z + .20, .125, .09, .055, .05), .02), [-.24, -.25, -.32], [.24, .25, .06], .028, '#f0a65e', { sheen: .7 }); g.box([0, .115, -.115], [.37, .17, .225], .07, '#e08d45', { sheen: .7 }); g.box([0, .045, -.232], [.07, .085, .03], .013, PAL.cream); g.tube([[-.05, .20, -.10], [0, .255, -.10], [.05, .20, -.10]], .016, '#b86e34'); g.cap([-.17, .245, -.10], [.17, .245, -.10], .062, .062, '#a9cbe8', { sheen: .8 }); for (const s of [-.10, .10]) g.add(Part.torus(.066, .012, 0, TAU, 18, 6), [s, .245, -.10], '#b86e34', { rot: [0, 0, 90] }); }), { m: mk(g => { for (const sd of [1, -1]) g.tube([[sd * .155, .155, .01], [sd * .186, .13, .071], [sd * .211, .048, .15], [sd * .211, -.052, .167], [sd * .19, -.16, .094], [sd * .16, -.15, .0]], .021, '#b86e34', { sm: 5 }); }) });
+  P('backpack', mkProp(g => { g.sdf((x, y, z) => D.smin(D.box(x, y, z + .10, .175, .19, .10, .085), D.box(x, y + .06, z + .20, .125, .09, .055, .05), .02), [-.24, -.25, -.32], [.24, .25, .06], .028, '#f0a65e', { sheen: .7 }); g.box([0, .115, -.115], [.37, .17, .225], .07, '#e08d45', { sheen: .7 }); g.box([0, .045, -.232], [.07, .085, .03], .013, PAL.cream); g.tube([[-.05, .20, -.10], [0, .255, -.10], [.05, .20, -.10]], .016, '#b86e34'); g.cap([-.17, .245, -.10], [.17, .245, -.10], .062, .062, '#a9cbe8', { sheen: .8 }); for (const s of [-.10, .10]) g.add(Part.torus(.066, .012, 0, TAU, 18, 6), [s, .245, -.10], '#b86e34', { rot: [0, 0, 90] }); }), { m: mkProp(g => { for (const sd of [1, -1]) g.tube([[sd * .155, .155, .01], [sd * .186, .13, .071], [sd * .211, .048, .15], [sd * .211, -.052, .167], [sd * .19, -.16, .094], [sd * .16, -.15, .0]], .021, '#b86e34', { sm: 5 }); }) });
   /* 披風的別針（布料另外模擬） */
   { const g = new Geo(), B = { bone: BI['Accessory.Neck'], sheen: .6 }; g.add(Part.torus(.226, .024, 0, TAU, 36, 10), [0, .800, .0], '#d9574f', B); g.ball([0, .785, .232], [.042, .042, .024], '#ffd469', Object.assign({ gloss: .5 }, B)); PROPS.capepin = [{ m: G.mesh(g), skin: 1 }]; }
 
   /* —— 手持道具 —— */
   const pill = (x, a, b, s, c1, c2, r) => { x.save(); x.translate(a, b); x.rotate(r); rr(x, -s, -s * .42, s * 2, s * .84, s * .42); x.fillStyle = c1; x.fill(); x.save(); x.beginPath(); x.rect(0, -s, s * 2, s * 2); x.clip(); rr(x, -s, -s * .42, s * 2, s * .84, s * .42); x.fillStyle = c2; x.fill(); x.restore(); x.restore(); };
-  P('card', mk(g => g.box([0, 0, -.014], [.50, .37, .028], .05, '#ffffff', { sheen: .5 })), texMesh(.47, .34, paint(512, 370, (x, w, h) => { x.fillStyle = '#f3f9ff'; rr(x, 0, 0, w, h, 44); x.fill(); x.lineWidth = 10; x.strokeStyle = '#a9ccef'; rr(x, 12, 12, w - 24, h - 24, 36); x.stroke(); pill(x, 256, 138, 88, '#ff9aa8', '#ffffff', -.5); x.lineWidth = 7; x.strokeStyle = '#303c50'; x.save(); x.translate(256, 138); x.rotate(-.5); rr(x, -88, -37, 176, 74, 37); x.stroke(); x.beginPath(); x.moveTo(0, -37); x.lineTo(0, 37); x.stroke(); x.restore(); x.fillStyle = '#303c50'; x.font = FONT(62, 800); x.fillText('吃藥時間', 256, 292); }), { at: [0, 0, .0015] }));
-  P('board', mk(g => { g.box([0, 0, -.018], [.37, .48, .034], .035, '#c99a6b', { sheen: .4 }); g.box([0, .225, .008], [.16, .055, .035], .016, '#9fb0c4', { gloss: .4 }); }), texMesh(.32, .40, paint(384, 480, (x, w, h) => { x.fillStyle = '#ffffff'; rr(x, 0, 0, w, h, 24); x.fill(); x.fillStyle = '#303c50'; x.font = FONT(44, 800); x.fillText('服藥紀錄', w / 2, 66); for (let i = 0; i < 4; i++) { const y = 150 + i * 82; x.fillStyle = '#dfeefb'; rr(x, 40, y - 28, 56, 56, 14); x.fill(); x.fillStyle = '#e6edf4'; rr(x, 122, y - 12, [190, 160, 206, 140][i], 24, 12); x.fill(); x.strokeStyle = '#4f9bd8'; x.lineWidth = 11; x.beginPath(); x.moveTo(53, y); x.lineTo(65, y + 13); x.lineTo(86, y - 14); x.stroke(); } }), { at: [0, -.022, .0012] }));
-  P('cup', mk(g => { g.lathe([0, 0, 0], [[0, .012], [.088, .012], [.106, .10], [.112, .19], [0, .19]], '#7cc6f2', { gloss: .55, sheen: .3 }); g.tube([[.02, .05, 0], [.045, .30, 0], [.06, .345, 0], [.115, .36, 0]], .0135, '#ff9aa8', { sm: 5 }); }), { m: mk(g => g.lathe([0, 0, 0], [[0, 0], [.095, 0], [.108, .012], [.124, .13], [.132, .25], [.120, .252], [.112, .13], [.098, .02], [0, .02]], '#eef8ff', { gloss: .9 })), alpha: .34, two: 1 });
-  P('pillow', mk(g => g.sdf((x, y, z) => { const c = Math.max(0, 1 - (x * x / .09 + y * y / .042)); return D.box(x, y, z, .285, .185, .045 + .055 * c, .042) - .012 + .02 * smooth(.2, .29, Math.abs(x)) * smooth(.10, .19, Math.abs(y)) * -1; }, [-.33, -.23, -.15], [.33, .23, .15], .026, '#fff6e6', { sheen: 1 })));
-  P('hotbag', mk(g => { g.sdf((x, y, z) => D.smin(D.box(x, y + .02, z, .165, .185, .062, .06), D.cap(x, y, z, [0, .15, 0], [0, .235, 0], .060, .070), .05), [-.22, -.26, -.11], [.22, .32, .11], .026, '#f58f8c', { sheen: .9 }); g.cyl([0, .245, 0], .062, .056, .062, .018, '#fff3e4'); g.add(sdfMesh((x, y, z) => heartF(.15)(x, y + .02, z - .06), [-.16, -.14, -.0], [.16, .12, .13], .018, 1), [0, 0, 0], '#fff3e4', { sheen: .8 }); }));
-  P('diary', mk(g => { for (const sd of [1, -1]) { g.group([sd * .004, 0, 0], [0, -sd * 14, 0], q => { q.box([sd * .118, 0, -.012], [.232, .30, .022], .018, '#e98f7d', { sheen: .5 }); q.box([sd * .112, 0, .008], [.212, .278, .024], .010, '#fffaf0', { sheen: .3 }); for (let i = 0; i < 5; i++) q.box([sd * .112, .085 - i * .042, .0205], [.15 - (i === 4 ? .06 : 0), .007, .002], .001, '#c4d2e0'); }); } }));
-  P('pen', mk(g => { g.cap([0, 0, 0], [0, .19, 0], .013, .016, '#ffd469'); g.lathe([0, -.045, 0], [[0, 0], [.005, .004], [.013, .042]], '#303c50', { seg: 12 }); g.ball([0, .205, 0], .020, '#ff9aa8', { seg: 12 }); }));
-  P('book', mk(g => { for (const sd of [1, -1]) g.group([0, 0, 0], [0, -sd * 20, 0], q => { q.box([sd * .165, 0, -.012], [.33, .42, .022], .014, '#5f86c9', { sheen: .4 }); q.box([sd * .155, 0, .012], [.300, .388, .036], .014, '#fff8ea', { sheen: .3 }); for (let i = 0; i < 7; i++) q.box([sd * .155, .135 - i * .042, .0305], [.22 - (i % 3) * .035, .0085, .002], .001, '#b9c6d6'); }); g.box([0, 0, -.022], [.03, .42, .02], .008, '#4d73b3'); }));
-  P('page', mk(g => g.box([.15, 0, 0], [.29, .38, .006], .003, '#fffdf5', { sheen: .4 })));
-  P('cloudHug',mk(g=>{
+  P('card', mkProp(g => g.box([0, 0, -.014], [.50, .37, .028], .05, '#ffffff', { sheen: .5 })), texMesh(.47, .34, paint(512, 370, (x, w, h) => { x.fillStyle = '#f3f9ff'; rr(x, 0, 0, w, h, 44); x.fill(); x.lineWidth = 10; x.strokeStyle = '#a9ccef'; rr(x, 12, 12, w - 24, h - 24, 36); x.stroke(); pill(x, 256, 138, 88, '#ff9aa8', '#ffffff', -.5); x.lineWidth = 7; x.strokeStyle = '#303c50'; x.save(); x.translate(256, 138); x.rotate(-.5); rr(x, -88, -37, 176, 74, 37); x.stroke(); x.beginPath(); x.moveTo(0, -37); x.lineTo(0, 37); x.stroke(); x.restore(); x.fillStyle = '#303c50'; x.font = FONT(62, 800); x.fillText('吃藥時間', 256, 292); }), { at: [0, 0, .0015] }));
+  P('board', mkProp(g => { g.box([0, 0, -.018], [.37, .48, .034], .035, '#c99a6b', { sheen: .4 }); g.box([0, .225, .008], [.16, .055, .035], .016, '#9fb0c4', { gloss: .4 }); }), texMesh(.32, .40, paint(384, 480, (x, w, h) => { x.fillStyle = '#ffffff'; rr(x, 0, 0, w, h, 24); x.fill(); x.fillStyle = '#303c50'; x.font = FONT(44, 800); x.fillText('服藥紀錄', w / 2, 66); for (let i = 0; i < 4; i++) { const y = 150 + i * 82; x.fillStyle = '#dfeefb'; rr(x, 40, y - 28, 56, 56, 14); x.fill(); x.fillStyle = '#e6edf4'; rr(x, 122, y - 12, [190, 160, 206, 140][i], 24, 12); x.fill(); x.strokeStyle = '#4f9bd8'; x.lineWidth = 11; x.beginPath(); x.moveTo(53, y); x.lineTo(65, y + 13); x.lineTo(86, y - 14); x.stroke(); } }), { at: [0, -.022, .0012] }));
+  P('cup', mkProp(g => { g.lathe([0, 0, 0], [[0, .012], [.088, .012], [.106, .10], [.112, .19], [0, .19]], '#7cc6f2', { gloss: .55, sheen: .3 }); g.tube([[.02, .05, 0], [.045, .30, 0], [.06, .345, 0], [.115, .36, 0]], .0135, '#ff9aa8', { sm: 5 }); }), { m: mkProp(g => g.lathe([0, 0, 0], [[0, 0], [.095, 0], [.108, .012], [.124, .13], [.132, .25], [.120, .252], [.112, .13], [.098, .02], [0, .02]], '#eef8ff', { gloss: .9 })), alpha: .34, two: 1 });
+  P('pillow', mkProp(g => g.sdf((x, y, z) => { const c = Math.max(0, 1 - (x * x / .09 + y * y / .042)); return D.box(x, y, z, .285, .185, .045 + .055 * c, .042) - .012 + .02 * smooth(.2, .29, Math.abs(x)) * smooth(.10, .19, Math.abs(y)) * -1; }, [-.33, -.23, -.15], [.33, .23, .15], .026, '#fff6e6', { sheen: 1 })));
+  P('hotbag', mkProp(g => { g.sdf((x, y, z) => D.smin(D.box(x, y + .02, z, .165, .185, .062, .06), D.cap(x, y, z, [0, .15, 0], [0, .235, 0], .060, .070), .05), [-.22, -.26, -.11], [.22, .32, .11], .026, '#f58f8c', { sheen: .9 }); g.cyl([0, .245, 0], .062, .056, .062, .018, '#fff3e4'); g.add(sdfMesh((x, y, z) => heartF(.15)(x, y + .02, z - .06), [-.16, -.14, -.0], [.16, .12, .13], .018, 1), [0, 0, 0], '#fff3e4', { sheen: .8 }); }));
+  P('diary', mkProp(g => { for (const sd of [1, -1]) { g.group([sd * .004, 0, 0], [0, -sd * 14, 0], q => { q.box([sd * .118, 0, -.012], [.232, .30, .022], .018, '#e98f7d', { sheen: .5 }); q.box([sd * .112, 0, .008], [.212, .278, .024], .010, '#fffaf0', { sheen: .3 }); for (let i = 0; i < 5; i++) q.box([sd * .112, .085 - i * .042, .0205], [.15 - (i === 4 ? .06 : 0), .007, .002], .001, '#c4d2e0'); }); } }));
+  P('pen', mkProp(g => { g.cap([0, 0, 0], [0, .19, 0], .013, .016, '#ffd469'); g.lathe([0, -.045, 0], [[0, 0], [.005, .004], [.013, .042]], '#303c50', { seg: 12 }); g.ball([0, .205, 0], .020, '#ff9aa8', { seg: 12 }); }));
+  P('book', mkProp(g => { for (const sd of [1, -1]) g.group([0, 0, 0], [0, -sd * 20, 0], q => { q.box([sd * .165, 0, -.012], [.33, .42, .022], .014, '#5f86c9', { sheen: .4 }); q.box([sd * .155, 0, .012], [.300, .388, .036], .014, '#fff8ea', { sheen: .3 }); for (let i = 0; i < 7; i++) q.box([sd * .155, .135 - i * .042, .0305], [.22 - (i % 3) * .035, .0085, .002], .001, '#b9c6d6'); }); g.box([0, 0, -.022], [.03, .42, .02], .008, '#4d73b3'); }));
+  P('page', mkProp(g => g.box([.15, 0, 0], [.29, .38, .006], .003, '#fffdf5', { sheen: .4 })));
+  P('cloudHug',mkProp(g=>{
     g.sdf((x,y,z)=>D.smin(D.ell(x,y-.045,z,.315,.259,.155),D.ell(Math.abs(x)-.303,y+.035,z,.225,.19,.14),.076),[-.59,-.29,-.21],[.59,.36,.21],.022,'#fffefa',{sheen:1});
     for(const s of [-1,1]){g.ball([s*.094,.013,.15],[.016,.023,.011],'#47668b');g.ball([s*.146,-.024,.141],[.034,.014,.009],'#f4b3b2')}
     g.ball([0,-.013,.157],[.028,.015,.012],'#739ac0')
   }));
-  P('sportsBand',mk(g=>{
+  P('sportsBand',mkProp(g=>{
     g.add(Part.torus(.453,.023,0,TAU,64,12),[0,-.278,0],'#ffaf80',{scale:[1.02,1.55,.959],sheen:.9});
     g.ball([0,-.278,.445],[.059,.042,.015],'#fff6e9');
     g.ball([0,-.286,.460],[.017,.011,.005],'#558bb7');
     for(let j=-1;j<=1;j++)g.ball([j*.016,-.266,.459],.0065,'#558bb7');
   }));
-  P('cushion', mk(g => { g.lathe([0, 0, 0], [[0, .02], [.40, .015], [.50, .05], [.525, .095], [.49, .145], [.34, .172], [0, .155]], '#b9a7dd', { seg: 40, sheen: 1 }); g.add(Part.torus(.518, .012, 0, TAU, 48, 6), [0, .095, 0], '#a48fd0'); g.ball([0, .160, 0], [.03, .012, .03], '#a48fd0', { seg: 12 }); }));
-  P('folder', mk(g => { g.box([0, 0, -.02], [.42, .32, .02], .02, '#f2c063', { sheen: .5 }); g.box([-.11, .165, -.02], [.17, .05, .02], .012, '#f2c063'); g.box([0, .015, -.004], [.385, .30, .012], .01, '#ffffff'); g.box([0, -.028, .010], [.42, .262, .016], .02, '#f8d083', { sheen: .5 }); }), texMesh(.26, .15, paint(416, 240, (x, w, h) => { [[60, 90, '#8fb8e6'], [140, 140, '#6fa6e6'], [220, 112, '#8fb8e6'], [300, 180, '#4f8fd8']].forEach(([a, k, c]) => { x.fillStyle = c; rr(x, a, h - 20 - k, 52, k, 14); x.fill(); }); x.strokeStyle = '#f07f6d'; x.lineWidth = 12; x.beginPath(); x.moveTo(70, 120); x.lineTo(160, 70); x.lineTo(245, 92); x.lineTo(340, 30); x.stroke(); }, '#f8d083'), { at: [0, -.028, .0195] }));
+  P('cushion', mkProp(g => { g.lathe([0, 0, 0], [[0, .02], [.40, .015], [.50, .05], [.525, .095], [.49, .145], [.34, .172], [0, .155]], '#b9a7dd', { seg: 40, sheen: 1 }); g.add(Part.torus(.518, .012, 0, TAU, 48, 6), [0, .095, 0], '#a48fd0'); g.ball([0, .160, 0], [.03, .012, .03], '#a48fd0', { seg: 12 }); }));
+  P('folder', mkProp(g => { g.box([0, 0, -.02], [.42, .32, .02], .02, '#f2c063', { sheen: .5 }); g.box([-.11, .165, -.02], [.17, .05, .02], .012, '#f2c063'); g.box([0, .015, -.004], [.385, .30, .012], .01, '#ffffff'); g.box([0, -.028, .010], [.42, .262, .016], .02, '#f8d083', { sheen: .5 }); }), texMesh(.26, .15, paint(416, 240, (x, w, h) => { [[60, 90, '#8fb8e6'], [140, 140, '#6fa6e6'], [220, 112, '#8fb8e6'], [300, 180, '#4f8fd8']].forEach(([a, k, c]) => { x.fillStyle = c; rr(x, a, h - 20 - k, 52, k, 14); x.fill(); }); x.strokeStyle = '#f07f6d'; x.lineWidth = 12; x.beginPath(); x.moveTo(70, 120); x.lineTo(160, 70); x.lineTo(245, 92); x.lineTo(340, 30); x.stroke(); }, '#f8d083'), { at: [0, -.028, .0195] }));
   P('map', texMesh(.62, .42, paint(620, 420, (x, w, h) => { x.fillStyle = '#fbeed2'; x.fillRect(0, 0, w, h); x.fillStyle = '#c5e3c0'; for (const [a, b, r] of [[120, 120, 110], [470, 320, 130], [330, 60, 70]]) { x.beginPath(); x.ellipse(a, b, r, r * .7, .4, 0, TAU); x.fill(); } x.fillStyle = '#b4dcf4'; x.beginPath(); x.moveTo(0, 330); x.bezierCurveTo(160, 250, 260, 420, 420, 200); x.bezierCurveTo(480, 120, 560, 160, 620, 90); x.lineTo(620, 150); x.bezierCurveTo(560, 210, 510, 170, 450, 240); x.bezierCurveTo(300, 440, 160, 300, 0, 390); x.fill(); x.setLineDash([16, 15]); x.strokeStyle = '#e2675f'; x.lineWidth = 9; x.beginPath(); x.moveTo(95, 300); x.bezierCurveTo(180, 180, 300, 230, 380, 140); x.quadraticCurveTo(440, 80, 520, 90); x.stroke(); x.setLineDash([]); x.fillStyle = '#e2675f'; x.beginPath(); x.arc(522, 78, 22, 0, TAU); x.fill(); x.beginPath(); x.moveTo(502, 88); x.lineTo(522, 124); x.lineTo(542, 88); x.fill(); x.fillStyle = '#fff'; x.beginPath(); x.arc(522, 78, 9, 0, TAU); x.fill(); x.strokeStyle = 'rgba(120,90,50,.18)'; x.lineWidth = 3; for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(w * i / 4, 0); x.lineTo(w * i / 4, h); x.stroke(); } }), { nx: 24, fn: a => Math.abs(((a / .62 + .5) * 4) % 1 - .5) * .045 }));
   PROPS.map[0].two = 1;
-  P('sheet', mk(g => g.box([0, 0, 0], [1.5, 1.02, .05], .11, '#ffffff', { sheen: .5 })), texMesh(1.3, .5, paint(832, 320, (x, w, h) => { x.fillStyle = '#e3edf7'; for (const [y, k] of [[60, 520], [130, 640], [200, 420]]) { rr(x, (w - k) / 2, y, k, 34, 17); x.fill(); } x.fillStyle = '#90a4bb'; x.font = FONT(40, 700); x.fillText('這裡還沒有東西', w / 2, 284); }), { at: [0, -.10, .0262] }));
-  P('bubble', mk(g => { g.ball([0, 0, 0], .045, '#ffffff', { emi: .15 }); g.ball([.10, .115, 0], .07, '#ffffff', { emi: .15 }); g.sdf((x, y, z) => D.smin(D.smin(D.ell(x, y, z, .20, .15, .11), D.ell(x - .16, y - .02, z, .14, .12, .10), .06), D.ell(x + .15, y - .01, z, .13, .11, .10), .06), [-.34, -.2, -.15], [.36, .2, .15], .035, '#ffffff', { at: [.30, .33, 0], emi: .15 }); }), mk(g => { for (let i = 0; i < 3; i++) g.ball([.19 + i * .11, .33, .115], .028, '#8fb8e6', { seg: 12 }); }));
-  P('ball', mk(g => g.add(Part.ball(.17, .17, .17, 28), [0, 0, 0], P => { const a = Math.atan2(P[0], P[2]) / TAU * 6; return Math.abs(P[1]) > .150 ? '#fff6e6' : Math.floor(a + 6) % 2 ? '#ff9a86' : '#ffd77a'; }, { sheen: .6, gloss: .15 })));
-  P('can', mk(g => { g.lathe([0, 0, 0], [[0, 0], [.115, 0], [.125, .02], [.115, .18], [.10, .195], [.088, .19], [.088, .15], [0, .15]], '#8fc7a8', { gloss: .2 }); g.tube([[.10, .05, 0], [.19, .10, 0], [.27, .215, 0]], t => lerp(.034, .022, t), '#8fc7a8', { gloss: .2 }); g.lathe([.285, .232, 0], [[0, 0], [.022, 0], [.05, .03], [.048, .038], [0, .042]], '#7ab596', { rot: [0, 0, -48], seg: 18 }); g.tube([[-.10, .17, 0], [-.19, .16, 0], [-.20, .07, 0], [-.115, .04, 0]], .016, '#7ab596', { sm: 5 }); }));
-  P('stool', mk(g => { g.cyl([0, .22, 0], .34, .34, .11, .05, '#f0b394', { sheen: .8, seg: 36 }); for (const [x, z] of [[.2, .2], [-.2, .2], [.2, -.2], [-.2, -.2]]) g.cap([x * 1.15, .03, z * 1.15], [x * .9, .24, z * .9], .034, .042, PAL.oak); }));
-  P('duck', mk(g => { g.sdf((x, y, z) => D.smin(D.smin(D.ell(x, y, z, .10, .085, .13), D.sph(x, y - .105, z - .06, .072), .04), D.cap(x, y, z, [0, .02, -.10], [0, .075, -.155], .045, .015), .04), [-.14, -.12, -.2], [.14, .21, .18], .02, '#ffd86f', { sheen: .7 }); g.ball([0, .095, .135], [.034, .016, .034], '#ff9d5c', { seg: 12 }); for (const s of [1, -1]) g.ball([s * .034, .125, .115], .0105, '#2a2f3a', { seg: 8, gloss: .8 }); }));
-  P('cake', mk(g => { g.cyl([0, 0, 0], .20, .20, .13, .03, '#f7d9b4'); g.cyl([0, .115, 0], .205, .20, .055, .025, '#fff7ee', { sheen: .8 }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.ball([Math.sin(a) * .14, .185, Math.cos(a) * .14], .032, '#ff8c8c', { seg: 12, gloss: .3 }); } g.cyl([0, .165, 0], .016, .016, .13, .004, '#a9ccef', { seg: 12 }); g.cyl([0, -.02, 0], .27, .27, .022, .01, '#e8f1fa'); }), mk(g => g.lathe([0, .295, 0], [[0, 0], [.016, .012], [.02, .03], [.010, .06], [0, .08]], '#ffcf5a', { emi: 1, seg: 12 })));
-  P('umbrella', mk(g => { const n = 8, R = .62; for (let k = 0; k < n; k++) { const pr = (a, t) => { const r = Math.sin(t * 1.25) * R / Math.sin(1.25), sc = 1 - .07 * Math.sin((a * n / TAU % 1) * PI) * t; return [Math.sin(a) * r * sc, .88 - (1 - Math.cos(t * 1.25)) * .38 - .02 * t * Math.sin((a * n / TAU % 1) * PI), Math.cos(a) * r * sc]; }; const p = [], nn = [], idx = [], A = 6, B = 7; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = (k + i / A) / n * TAU, t = j / B; const P0 = pr(a, t); p.push(...P0); nn.push(...V.norm([P0[0] * .9, .55, P0[2] * .9])); } for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + A + 1, a + A + 2, a, a + A + 2, a + 1); } g.add({ p, n: nn, i: idx }, [0, 0, 0], k % 2 ? '#fff6e6' : '#f3a08e', { sheen: .6 }); } g.cap([0, 0, 0], [0, .90, 0], .014, .014, '#b98a63'); g.ball([0, .915, 0], .026, '#b98a63', { seg: 12 }); g.tube([[0, 0, 0], [0, -.06, 0], [.04, -.095, 0], [.08, -.06, 0]], .018, '#b98a63', { sm: 5 }); })); PROPS.umbrella[0].two = 1;
+  P('sheet', mkProp(g => g.box([0, 0, 0], [1.5, 1.02, .05], .11, '#ffffff', { sheen: .5 })), texMesh(1.3, .5, paint(832, 320, (x, w, h) => { x.fillStyle = '#e3edf7'; for (const [y, k] of [[60, 520], [130, 640], [200, 420]]) { rr(x, (w - k) / 2, y, k, 34, 17); x.fill(); } x.fillStyle = '#90a4bb'; x.font = FONT(40, 700); x.fillText('這裡還沒有東西', w / 2, 284); }), { at: [0, -.10, .0262] }));
+  P('bubble', mkProp(g => { g.ball([0, 0, 0], .045, '#ffffff', { emi: .15 }); g.ball([.10, .115, 0], .07, '#ffffff', { emi: .15 }); g.sdf((x, y, z) => D.smin(D.smin(D.ell(x, y, z, .20, .15, .11), D.ell(x - .16, y - .02, z, .14, .12, .10), .06), D.ell(x + .15, y - .01, z, .13, .11, .10), .06), [-.34, -.2, -.15], [.36, .2, .15], .035, '#ffffff', { at: [.30, .33, 0], emi: .15 }); }), mkProp(g => { for (let i = 0; i < 3; i++) g.ball([.19 + i * .11, .33, .115], .028, '#8fb8e6', { seg: 12 }); }));
+  P('ball', mkProp(g => g.add(Part.ball(.17, .17, .17, 28), [0, 0, 0], P => { const a = Math.atan2(P[0], P[2]) / TAU * 6; return Math.abs(P[1]) > .150 ? '#fff6e6' : Math.floor(a + 6) % 2 ? '#ff9a86' : '#ffd77a'; }, { sheen: .6, gloss: .15 })));
+  P('can', mkProp(g => { g.lathe([0, 0, 0], [[0, 0], [.115, 0], [.125, .02], [.115, .18], [.10, .195], [.088, .19], [.088, .15], [0, .15]], '#8fc7a8', { gloss: .2 }); g.tube([[.10, .05, 0], [.19, .10, 0], [.27, .215, 0]], t => lerp(.034, .022, t), '#8fc7a8', { gloss: .2 }); g.lathe([.285, .232, 0], [[0, 0], [.022, 0], [.05, .03], [.048, .038], [0, .042]], '#7ab596', { rot: [0, 0, -48], seg: 18 }); g.tube([[-.10, .17, 0], [-.19, .16, 0], [-.20, .07, 0], [-.115, .04, 0]], .016, '#7ab596', { sm: 5 }); }));
+  P('stool', mkProp(g => { g.cyl([0, .22, 0], .34, .34, .11, .05, '#f0b394', { sheen: .8, seg: 36 }); for (const [x, z] of [[.2, .2], [-.2, .2], [.2, -.2], [-.2, -.2]]) g.cap([x * 1.15, .03, z * 1.15], [x * .9, .24, z * .9], .034, .042, PAL.oak); }));
+  P('duck', mkProp(g => { g.sdf((x, y, z) => D.smin(D.smin(D.ell(x, y, z, .10, .085, .13), D.sph(x, y - .105, z - .06, .072), .04), D.cap(x, y, z, [0, .02, -.10], [0, .075, -.155], .045, .015), .04), [-.14, -.12, -.2], [.14, .21, .18], .02, '#ffd86f', { sheen: .7 }); g.ball([0, .095, .135], [.034, .016, .034], '#ff9d5c', { seg: 12 }); for (const s of [1, -1]) g.ball([s * .034, .125, .115], .0105, '#2a2f3a', { seg: 8, gloss: .8 }); }));
+  P('cake', mkProp(g => { g.cyl([0, 0, 0], .20, .20, .13, .03, '#f7d9b4'); g.cyl([0, .115, 0], .205, .20, .055, .025, '#fff7ee', { sheen: .8 }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.ball([Math.sin(a) * .14, .185, Math.cos(a) * .14], .032, '#ff8c8c', { seg: 12, gloss: .3 }); } g.cyl([0, .165, 0], .016, .016, .13, .004, '#a9ccef', { seg: 12 }); g.cyl([0, -.02, 0], .27, .27, .022, .01, '#e8f1fa'); }), mkProp(g => g.lathe([0, .295, 0], [[0, 0], [.016, .012], [.02, .03], [.010, .06], [0, .08]], '#ffcf5a', { emi: 1, seg: 12 })));
+  P('umbrella', mkProp(g => { const n = 8, R = .62; for (let k = 0; k < n; k++) { const pr = (a, t) => { const r = Math.sin(t * 1.25) * R / Math.sin(1.25), sc = 1 - .07 * Math.sin((a * n / TAU % 1) * PI) * t; return [Math.sin(a) * r * sc, .88 - (1 - Math.cos(t * 1.25)) * .38 - .02 * t * Math.sin((a * n / TAU % 1) * PI), Math.cos(a) * r * sc]; }; const p = [], nn = [], idx = [], A = 6, B = 7; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = (k + i / A) / n * TAU, t = j / B; const P0 = pr(a, t); p.push(...P0); nn.push(...V.norm([P0[0] * .9, .55, P0[2] * .9])); } for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + A + 1, a + A + 2, a, a + A + 2, a + 1); } g.add({ p, n: nn, i: idx }, [0, 0, 0], k % 2 ? '#fff6e6' : '#f3a08e', { sheen: .6 }); } g.cap([0, 0, 0], [0, .90, 0], .014, .014, '#b98a63'); g.ball([0, .915, 0], .026, '#b98a63', { seg: 12 }); g.tube([[0, 0, 0], [0, -.06, 0], [.04, -.095, 0], [.08, -.06, 0]], .018, '#b98a63', { sm: 5 }); })); PROPS.umbrella[0].two = 1;
 }
 
 /* 布嚕 BLUU · 小屋：運動教室、臥室、客廳、書房、廚房連成一長條娃娃屋。廚房與運動教室在 room2.js */
@@ -2613,11 +2649,74 @@ function buildHome() {
   furn('files','文件櫃',Cx+1.98,-1.72,{spot:[Cx+1.91,-.26,PI],box:[.46,.51,.22],cy:.52});
   furn('computer','小電腦',Cx-.18,-1.99,{spot:[Cx-.42,.16,PI],box:[.29,.32,.10],cy:1.25});
   furn('record', '唱片機', Cx - 2.72, -1.56, { spot: [Cx - 2.72, -.52, PI], box: [.55, .75, .4], cy: .75 });
-  furn('desk', '書桌', Cx - .90, -.92, { spot: [Cx - 2.05, -.75, .3], box: [.9, .55, .7], cy: .55, floor: .41 });
+  furn('desk', '書桌', Cx - .90, -.92, { spot: [Cx - 2.05, -.75, .3], box: [.87, .314, .396], cy: .329, floor: .41 });
   furn('case', '旅行箱', Cx + .86, -1.52, { spot: [Cx + .84, -.50, PI], box: [.55, .35, .4], cy: .3 });
   furn('fridge', '冰箱', ZONES.kitchen.x - 3.02, -1.56, { spot: [ZONES.kitchen.x - 2.98, -.42, PI], box: [.55, 1.0, .45], cy: 1.0 });
   furn('mat', '瑜伽墊', ZONES.gym.x, .55, { spot: [ZONES.gym.x, .55, 0], box: [1.2, .05, .5], cy: .03, flat: 1 });
   furn('door', '門口', Cx + 3.05, bz, { spot: [Cx + 3.05, -.95, PI], box: [.62, 1.15, .3], cy: 1.1 });
+  // Tapping these pieces opens the same tools as the list view.
+  // Give small objects their own hit volumes, ahead of their backing shelf.
+  stat(A,g=>{
+    g.section('wash');
+    g.group([1.22,1.61,-1.96],[0,0,0],q=>{
+      q.box([0,0,0],[.83,.87,.21],.064,'#fdf5e9');
+      q.box([0,0,.11],[.73,.77,.05],.03,'#8cc4e3');
+      q.box([0,-.34,.17],[.84,.07,.22],.03,'#f3c999');
+      q.ball([-.23,.05,.15],[.043,.043,.04],'#ffe2a8');
+      // Water drop, wave and bubbles on the frosted bathroom door.
+      q.ball([.028,.025,.149],[.119,.118,.025],'#ecfbfe',{seg:16});
+      q.cap([.028,.063,.15],[.028,.22,.149],.095,.008,'#ecfbfe',{seg:12,scale:[1,1,.23]});
+      q.tube([[-.215,-.158,.15],[-.11,-.125,.151],[0,-.16,.151],[.12,-.13,.151],[.22,-.16,.15]],.017,'#e3f6ff',{seg:6});
+      for(const [x,y,r] of [[.18,.19,.031],[.228,.10,.046],[-.13,.22,.022]])q.ball([x,y,.15],[r,r,.017],'#eaf8ff',{seg:9})
+    });
+    g.section('mirror');
+    g.group([-1.35,.39,-1.255],[0,10,0],q=>{
+      q.box([0,0,0],[.72,.07,.215],.03,'#e8bf8f');
+      for(const [x,h,w,tone] of [[-.244,.15,.1,'#f9b7be'],[-.12,.205,.11,'#aee1d6'],[.2,.085,.16,'#faf3d7']]){
+        q.cyl([x,.035+h/2,0],w/2,w/2,h,.018,tone,{seg:12});
+        q.cyl([x,.054+h,0],w*.41,w*.41,.04,.01,'#fffaf3',{seg:12})
+      }
+    })
+  });
+  furn('wash','浴室',A+1.22,-1.82,{box:[.43,.47,.19],cy:1.61});
+  stat(0,g=>{
+    g.section('camera');
+    g.group([-1.47,.683,-1.61],[0,12,0],q=>{
+      q.box([0,0,0],[.462,.309,.173],.057,'#fff8e8');
+      q.box([0,-.012,.05],[.469,.183,.081],.032,'#8dbce3');
+      q.box([.059,.161,-.01],[.163,.066,.104],.026,'#f9f2e2');
+      q.box([-.137,.159,-.012],[.09,.048,.079],.016,'#f4998a');
+      q.box([-.155,.098,.09],[.092,.054,.015],.008,'#ffdf88');
+      for(const [z,r,c] of [[.102,.117,'#fcfbf3'],[.129,.096,'#47749a'],[.147,.07,'#283e58']])q.cyl([.044,-.008,z],r,r,.037,.009,c,{seg:20,rot:[90,0,0]});
+      q.ball([.063,.021,.168],[.021,.019,.013],'#f4fcff',{seg:10})
+    })
+  });
+  furn('camera','小相機',-1.47,-1.47,{box:[.29,.22,.17],cy:.70});
+  stat(Cx,g=>{
+    g.section('diary');
+    g.group([-1.503,.811,-1.015],[0,-10,0],q=>{
+      q.box([0,0,0],[.335,.055,.236],.016,'#81aedb');
+      q.box([0,0,.011],[.308,.029,.229],.01,'#fff8e9');
+      q.box([.09,.028,.019],[.027,.009,.26],.002,'#f5a890');
+      q.box([-.042,.028,.01],[.105,.008,.067],.003,'#fffaf0')
+    });
+    g.section('shelf');
+    g.group([-2.853,2.011,-1.884],[0,0,0],q=>{
+      q.box([0,0,0],[.89,.737,.31],.06,'#ecc498');
+      q.box([0,0,.157],[.79,.641,.032],.018,'#afcdea');
+      q.box([0,-.27,.224],[.81,.049,.19],.017,'#fff5e3');
+      for(let i=-1;i<2;i++){
+        const c=['#978acb','#e59377','#75b6a1'][i+1];
+        q.box([i*.209,-.108,.222],[.169,.275,.089],.021,c);
+        q.box([i*.209,-.041,.27],[.114,.05,.011],.005,'#fff9e9')
+      }
+      q.ball([0,.16,.18],[.092,.064,.022],'#fff8e8',{seg:13});
+      for(const x of [-1,0,1])q.ball([x*.088,.256-Math.abs(x)*.038,.18],[.035,.04,.018],'#fff8e8',{seg:10})
+    })
+  });
+  furn('shelf','收藏櫃',Cx-2.853,-1.699,{box:[.45,.392,.198],cy:2.011});
+  furn('diary','日記本',Cx-1.503,-1.012,{box:[.253,.135,.24],cy:.81});
+
   buildHome2({ N, F, X, stat, part, furn, wall, panels, planks, frame, curtain, bz, WH });
   HOME.lampDefs = [{ p: [2.98, 1.82, -1.45], r: 5.2, c: [1.9, 1.25, .66], k: 'shade' }, { p: [A + 1.62, .75, -1.3], r: 4.4, c: [1.3, 1.02, .66], k: 'moon' }, { p: [Cx - .30, 1.02, -.80], r: 3.8, c: [1.7, 1.18, .66], k: 'dlamp' }, { p: [ZONES.kitchen.x + .2, 2.05, .35], r: 5.4, c: [1.75, 1.22, .70], k: 'klamp' }, { p: [ZONES.gym.x + 2.9, 1.7, -1.2], r: 5.6, c: [1.5, 1.12, .80], k: 'gym' }];
 }
@@ -2734,31 +2833,31 @@ function buildHome2(E) {
 }
 
 /* —— 料理、餐點、運動、野餐道具 —— */
-function buildProps2() {
-  const P = (id, ...parts) => PROPS[id] = parts.map(p => p.vao ? { m: p } : p);
-  P('chefhat', mk(g => { g.lathe([0, -.075, 0], [[.212, -.014],[.235, -.008],[.239,.017],[.239,.133],[.25,.167],[.247,.216],[.178,.243],[0,.244]], '#ffffff', { seg: 36, sheen: .8 }); g.sdf((x, y, z) => { let d = D.ell(x, y - .23, z, .25, .13, .25); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; d = D.smin(d, D.sph(x - Math.sin(a) * .20, y - .23, z - Math.cos(a) * .20, .125), .05); } return d; }, [-.38, .03, -.38], [.38, .42, .38], .042, '#ffffff', { sheen: 1 }); g.add(Part.torus(.239, .013, 0, TAU, 36, 6), [0, -.045, 0], '#5da2c7'); }));
-  P('cutboard', mk(g => { g.box([0, .018, 0], [.52, .036, .34], .017, '#e9c79a', { sheen: .3 }); g.box([.30, .018, 0], [.13, .034, .10], .016, '#e9c79a'); g.box([0, .037, 0], [.44, .003, .26], .001, '#f3dab5'); }));
-  P('knife', mk(g => { g.box([0, 0, .055], [.022, .055, .13], .010, '#5da2c7', { gloss: .2 }); g.sdf((x, y, z) => D.box(x, y - .012 * clamp(-z * 6), z, .006, .036, .115, .005), [-.02, -.06, -.14], [.02, .06, .14], .012, '#eef3f6', { at: [0, -.008, -.115], gloss: .6 }); }));
-  P('mixbowl', mk(g => g.lathe([0, 0, 0], [[0, .012], [.09, .012], [.10, 0], [.12, 0], [.20, .09], [.235, .19], [.245, .20], [.230, .20], [.19, .10], [.10, .03], [0, .025]], '#f29a86', { seg: 40, gloss: .3 })), mk(g => g.lathe([0, .10, 0], [[0, 0], [.186, 0]], '#fbe3a2', { seg: 32, gloss: .25 }))); PROPS.mixbowl[0].two = 1;
-  P('whisk', mk(g => { g.cap([0, .06, 0], [0, .24, 0], .016, .020, '#5da2c7'); for (let a = 0; a < 4; a++) { const s = Math.sin(a / 4 * PI), c = Math.cos(a / 4 * PI); g.tube([[0, .06, 0], [s * .045, -.02, c * .045], [s * .030, -.085, c * .030], [0, -.10, 0], [-s * .030, -.085, -c * .030], [-s * .045, -.02, -c * .045], [0, .06, 0]], .0048, '#dfe7ec', { gloss: .5, seg: 6 }); } }));
-  P('pan', mk(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.245, .055], [.235, .060], [.195, .018], [0, .016]], '#4d5668', { seg: 40, gloss: .25 }); g.cap([.24, .045, 0], [.52, .085, 0], .021, .026, '#d9a56f'); })); PROPS.pan[0].two = 1;
-  P('omelet', mk(g => { g.sdf((x, y, z) => D.smin(D.ell(x, y, z, .15, .022, .13), D.ell(x - .06, y, z + .07, .07, .02, .06), .04), [-.19, -.05, -.18], [.19, .06, .18], .022, '#fff8ec', { gloss: .2 }); g.ball([.0, .020, .0], [.052, .028, .052], '#ffb937', { seg: 18, gloss: .4 }); }));
-  P('stirveg', mk(g => { const r = seeded(4), c = ['#8cc97a', '#f29a5c', '#f2766b', '#f6d68a', '#b9dca0']; for (let i = 0; i < 22; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .145; g.box([Math.sin(a) * d, .028 + r() * .02, Math.cos(a) * d], [.05 + r() * .03, .026, .035], .010, c[i % 5], { rot: [r() * 40 - 20, r() * 180, 0], gloss: .2, seg: 2 }); } }));
-  P('pot', mk(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.225, .02], [.235, .20], [.225, .205], [.21, .03], [0, .025]], '#5da2c7', { seg: 40, gloss: .3 }); for (const s of [-1, 1]) g.tube([[s * .225, .15, -.05], [s * .30, .155, -.04], [s * .30, .155, .04], [s * .225, .15, .05]], .016, '#4a87a8', { sm: 5 }); }), mk(g => { g.lathe([0, .145, 0], [[0, 0], [.216, 0]], '#f0a45a', { seg: 32, gloss: .4 }); for (const [x, z, k] of [[.08, .05, '#f2766b'], [-.09, .02, '#fbe3a2'], [.0, -.10, '#f29a5c'], [-.03, .11, '#8cc97a']]) g.ball([x, .150, z], [.042, .025, .042], k, { seg: 12 }); })); PROPS.pot[0].two = 1;
-  P('spatula', mk(g => { g.cap([0, .02, 0], [0, .27, 0], .013, .017, '#d9a56f'); g.box([0, -.045, 0], [.10, .13, .016], .014, '#5da2c7'); }));
-  P('ladle', mk(g => { g.cap([0, 0, 0], [0, .30, 0], .012, .015, '#d9a56f'); g.lathe([0, -.055, .03], [[0, 0], [.04, .008], [.062, .05], [.055, .052], [.034, .016], [0, .010]], '#dfe7ec', { gloss: .5, seg: 20 }); })); PROPS.ladle[0].two = 1;
-  P('egg', mk(g => g.sdf((x, y, z) => D.cap(x, y, z, [0, 0, 0], [0, .035, 0], .058, .042), [-.08, -.08, -.08], [.08, .10, .08], .016, '#fbe6d2', { sheen: .6 })));
-  P('tomato', mk(g => { g.ball([0, 0, 0], [.085, .074, .085], '#ee6a5c', { seg: 22, gloss: .45 }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.add(Part.ball(.011, .006, .034, 8), [Math.sin(a) * .028, .072, Math.cos(a) * .028], '#7fb96b', { q: Q.y(a) }); } }));
-  P('carrot', mk(g => { g.tube([[-.13, 0, 0], [0, 0, 0], [.12, 0, 0]], t => lerp(.016, .048, t), '#f2914b', { seg: 14 }); for (const s of [-1, 0, 1]) g.cap([.13, .0, 0], [.21, .02 + .02 * (s ? 0 : 1), s * .035], .014, .008, '#8cc97a'); }));
-  P('broccoli', mk(g => { g.cap([0, -.05, 0], [0, .03, 0], .030, .038, '#b9dca0'); g.sdf((x, y, z) => { let d = D.sph(x, y - .07, z, .06); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; d = D.smin(d, D.sph(x - Math.sin(a) * .055, y - .055, z - Math.cos(a) * .055, .042), .015); } return d; }, [-.13, -.03, -.13], [.13, .16, .13], .022, '#6fb56a', { sheen: 1 }); }));
-  P('leaf', mk(g => g.sdf((x, y, z) => { let d = D.sph(x, y, z, .085); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; d = D.smin(d, D.ell(x - Math.sin(a) * .06, y + .005, z - Math.cos(a) * .06, .060, .07, .060), .02); } return d; }, [-.15, -.11, -.15], [.15, .11, .15], .024, '#a9d88f', { sheen: .9 })));
-  P('salt', mk(g => { g.lathe([0, 0, 0], [[0, 0], [.042, 0], [.046, .02], [.034, .10], [0, .10]], '#ffffff', { seg: 18, gloss: .3 }); g.lathe([0, .098, 0], [[.036, 0], [.036, .018], [.02, .036], [0, .038]], '#5da2c7', { seg: 18 }); }));
-  P('cloth', mk(g => g.sdf((x, y, z) => D.box(x, y - .010 * Math.sin(x * 34) * Math.sin(z * 30), z, .12, .020, .09, .018), [-.15, -.05, -.12], [.15, .05, .12], .022, '#a9ccef', { sheen: 1 })));
-  P('timer', mk(g => { g.cyl([0, .10, 0], .105, .105, .055, .02, '#f29a86', { rot: [90, 0, 0], seg: 32 }); g.cyl([0, .10, .045], .085, .085, .018, .006, '#fffaf2', { rot: [90, 0, 0], seg: 28 }); g.box([0, .128, .068], [.010, .055, .006], .003, '#303c50'); g.box([.02, .10, .068], [.045, .010, .006], .003, '#e2675f'); for (const s of [-1, 1]) { g.cap([s * .055, .015, .03], [s * .07, 0, .03], .012, .014, '#d9a56f'); g.ball([s * .06, .20, .03], .030, '#e2b765', { seg: 12, gloss: .4 }); } }));
+function buildProps2(mkProp=mk) {
+  const P = (id, ...parts) => PROPS[id] = parts.map(p => p.prepare || p.vao ? { m: p } : p);
+  P('chefhat', mkProp(g => { g.lathe([0, -.075, 0], [[.212, -.014],[.235, -.008],[.239,.017],[.239,.133],[.25,.167],[.247,.216],[.178,.243],[0,.244]], '#ffffff', { seg: 36, sheen: .8 }); g.sdf((x, y, z) => { let d = D.ell(x, y - .23, z, .25, .13, .25); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; d = D.smin(d, D.sph(x - Math.sin(a) * .20, y - .23, z - Math.cos(a) * .20, .125), .05); } return d; }, [-.38, .03, -.38], [.38, .42, .38], .042, '#ffffff', { sheen: 1 }); g.add(Part.torus(.239, .013, 0, TAU, 36, 6), [0, -.045, 0], '#5da2c7'); }));
+  P('cutboard', mkProp(g => { g.box([0, .018, 0], [.52, .036, .34], .017, '#e9c79a', { sheen: .3 }); g.box([.30, .018, 0], [.13, .034, .10], .016, '#e9c79a'); g.box([0, .037, 0], [.44, .003, .26], .001, '#f3dab5'); }));
+  P('knife', mkProp(g => { g.box([0, 0, .055], [.022, .055, .13], .010, '#5da2c7', { gloss: .2 }); g.sdf((x, y, z) => D.box(x, y - .012 * clamp(-z * 6), z, .006, .036, .115, .005), [-.02, -.06, -.14], [.02, .06, .14], .012, '#eef3f6', { at: [0, -.008, -.115], gloss: .6 }); }));
+  P('mixbowl', mkProp(g => g.lathe([0, 0, 0], [[0, .012], [.09, .012], [.10, 0], [.12, 0], [.20, .09], [.235, .19], [.245, .20], [.230, .20], [.19, .10], [.10, .03], [0, .025]], '#f29a86', { seg: 40, gloss: .3 })), mkProp(g => g.lathe([0, .10, 0], [[0, 0], [.186, 0]], '#fbe3a2', { seg: 32, gloss: .25 }))); PROPS.mixbowl[0].two = 1;
+  P('whisk', mkProp(g => { g.cap([0, .06, 0], [0, .24, 0], .016, .020, '#5da2c7'); for (let a = 0; a < 4; a++) { const s = Math.sin(a / 4 * PI), c = Math.cos(a / 4 * PI); g.tube([[0, .06, 0], [s * .045, -.02, c * .045], [s * .030, -.085, c * .030], [0, -.10, 0], [-s * .030, -.085, -c * .030], [-s * .045, -.02, -c * .045], [0, .06, 0]], .0048, '#dfe7ec', { gloss: .5, seg: 6 }); } }));
+  P('pan', mkProp(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.245, .055], [.235, .060], [.195, .018], [0, .016]], '#4d5668', { seg: 40, gloss: .25 }); g.cap([.24, .045, 0], [.52, .085, 0], .021, .026, '#d9a56f'); })); PROPS.pan[0].two = 1;
+  P('omelet', mkProp(g => { g.sdf((x, y, z) => D.smin(D.ell(x, y, z, .15, .022, .13), D.ell(x - .06, y, z + .07, .07, .02, .06), .04), [-.19, -.05, -.18], [.19, .06, .18], .022, '#fff8ec', { gloss: .2 }); g.ball([.0, .020, .0], [.052, .028, .052], '#ffb937', { seg: 18, gloss: .4 }); }));
+  P('stirveg', mkProp(g => { const r = seeded(4), c = ['#8cc97a', '#f29a5c', '#f2766b', '#f6d68a', '#b9dca0']; for (let i = 0; i < 22; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .145; g.box([Math.sin(a) * d, .028 + r() * .02, Math.cos(a) * d], [.05 + r() * .03, .026, .035], .010, c[i % 5], { rot: [r() * 40 - 20, r() * 180, 0], gloss: .2, seg: 2 }); } }));
+  P('pot', mkProp(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.225, .02], [.235, .20], [.225, .205], [.21, .03], [0, .025]], '#5da2c7', { seg: 40, gloss: .3 }); for (const s of [-1, 1]) g.tube([[s * .225, .15, -.05], [s * .30, .155, -.04], [s * .30, .155, .04], [s * .225, .15, .05]], .016, '#4a87a8', { sm: 5 }); }), mkProp(g => { g.lathe([0, .145, 0], [[0, 0], [.216, 0]], '#f0a45a', { seg: 32, gloss: .4 }); for (const [x, z, k] of [[.08, .05, '#f2766b'], [-.09, .02, '#fbe3a2'], [.0, -.10, '#f29a5c'], [-.03, .11, '#8cc97a']]) g.ball([x, .150, z], [.042, .025, .042], k, { seg: 12 }); })); PROPS.pot[0].two = 1;
+  P('spatula', mkProp(g => { g.cap([0, .02, 0], [0, .27, 0], .013, .017, '#d9a56f'); g.box([0, -.045, 0], [.10, .13, .016], .014, '#5da2c7'); }));
+  P('ladle', mkProp(g => { g.cap([0, 0, 0], [0, .30, 0], .012, .015, '#d9a56f'); g.lathe([0, -.055, .03], [[0, 0], [.04, .008], [.062, .05], [.055, .052], [.034, .016], [0, .010]], '#dfe7ec', { gloss: .5, seg: 20 }); })); PROPS.ladle[0].two = 1;
+  P('egg', mkProp(g => g.sdf((x, y, z) => D.cap(x, y, z, [0, 0, 0], [0, .035, 0], .058, .042), [-.08, -.08, -.08], [.08, .10, .08], .016, '#fbe6d2', { sheen: .6 })));
+  P('tomato', mkProp(g => { g.ball([0, 0, 0], [.085, .074, .085], '#ee6a5c', { seg: 22, gloss: .45 }); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; g.add(Part.ball(.011, .006, .034, 8), [Math.sin(a) * .028, .072, Math.cos(a) * .028], '#7fb96b', { q: Q.y(a) }); } }));
+  P('carrot', mkProp(g => { g.tube([[-.13, 0, 0], [0, 0, 0], [.12, 0, 0]], t => lerp(.016, .048, t), '#f2914b', { seg: 14 }); for (const s of [-1, 0, 1]) g.cap([.13, .0, 0], [.21, .02 + .02 * (s ? 0 : 1), s * .035], .014, .008, '#8cc97a'); }));
+  P('broccoli', mkProp(g => { g.cap([0, -.05, 0], [0, .03, 0], .030, .038, '#b9dca0'); g.sdf((x, y, z) => { let d = D.sph(x, y - .07, z, .06); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; d = D.smin(d, D.sph(x - Math.sin(a) * .055, y - .055, z - Math.cos(a) * .055, .042), .015); } return d; }, [-.13, -.03, -.13], [.13, .16, .13], .022, '#6fb56a', { sheen: 1 }); }));
+  P('leaf', mkProp(g => g.sdf((x, y, z) => { let d = D.sph(x, y, z, .085); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; d = D.smin(d, D.ell(x - Math.sin(a) * .06, y + .005, z - Math.cos(a) * .06, .060, .07, .060), .02); } return d; }, [-.15, -.11, -.15], [.15, .11, .15], .024, '#a9d88f', { sheen: .9 })));
+  P('salt', mkProp(g => { g.lathe([0, 0, 0], [[0, 0], [.042, 0], [.046, .02], [.034, .10], [0, .10]], '#ffffff', { seg: 18, gloss: .3 }); g.lathe([0, .098, 0], [[.036, 0], [.036, .018], [.02, .036], [0, .038]], '#5da2c7', { seg: 18 }); }));
+  P('cloth', mkProp(g => g.sdf((x, y, z) => D.box(x, y - .010 * Math.sin(x * 34) * Math.sin(z * 30), z, .12, .020, .09, .018), [-.15, -.05, -.12], [.15, .05, .12], .022, '#a9ccef', { sheen: 1 })));
+  P('timer', mkProp(g => { g.cyl([0, .10, 0], .105, .105, .055, .02, '#f29a86', { rot: [90, 0, 0], seg: 32 }); g.cyl([0, .10, .045], .085, .085, .018, .006, '#fffaf2', { rot: [90, 0, 0], seg: 28 }); g.box([0, .128, .068], [.010, .055, .006], .003, '#303c50'); g.box([.02, .10, .068], [.045, .010, .006], .003, '#e2675f'); for (const s of [-1, 1]) { g.cap([s * .055, .015, .03], [s * .07, 0, .03], .012, .014, '#d9a56f'); g.ball([s * .06, .20, .03], .030, '#e2b765', { seg: 12, gloss: .4 }); } }));
   /* 餐點 */
   const bowl = (g, c, R = .20, h = .13) => g.lathe([0, 0, 0], [[0, .01], [R * .42, .01], [R * .45, 0], [R * .52, 0], [R * .85, h * .55], [R, h], [R * .955, h + .003], [R * .80, h * .62], [R * .4, .025], [0, .022]], c, { seg: 40, gloss: .3 });
   const plate = (g, c = '#fffdf8', R = .25) => g.lathe([0, 0, 0], [[0, .006], [R * .62, .006], [R * .66, 0], [R * .74, .004], [R, .034], [R * .985, .041], [R * .70, .017], [0, .016]], c, { seg: 44, gloss: .35 });
-  const DISH = (id, f, two = 1) => { P(id, mk(f)); if (two) PROPS[id][0].two = 1; };
+  const DISH = (id, f, two = 1) => { P(id, mkProp(f)); if (two) PROPS[id][0].two = 1; };
   DISH('d_don', g => { bowl(g, '#5da2c7'); g.ball([0, .095, 0], [.172, .058, .172], '#fffaf0', { seg: 28 }); g.sdf((x, y, z) => D.smin(D.ell(x, y, z, .15, .030, .12), D.ell(x - .05, y, z + .06, .08, .028, .06), .03), [-.18, -.05, -.16], [.18, .05, .16], .024, '#fbcf5e', { at: [0, .143, 0], gloss: .3 }); for (const [x, z] of [[-.06, .02], [.05, -.04], [.02, .06], [-.02, -.07]]) g.ball([x, .165, z], [.038, .026, .03], '#d9955c', { seg: 12, gloss: .3 }); for (let i = 0; i < 6; i++) g.box([Math.sin(i * 2.1) * .07, .182, Math.cos(i * 1.7) * .06], [.030, .006, .012], .003, '#7fb96b', { rot: [0, i * 50, 0], seg: 1 }); });
   DISH('d_curry', g => { plate(g, '#fffdf8', .27); g.ball([-.09, .045, 0], [.115, .062, .135], '#fffaf0', { seg: 24 }); g.sdf((x, y, z) => D.smin(D.ell(x, y, z, .115, .028, .15), D.ell(x + .07, y, z, .07, .024, .11), .04), [-.18, -.05, -.19], [.15, .05, .19], .024, '#b9713a', { at: [.09, .038, 0], gloss: .45 }); for (const [x, z, c] of [[.08, .05, '#f2914b'], [.13, -.04, '#f6d68a'], [.04, -.08, '#f2914b'], [.15, .07, '#8cc97a']]) g.box([x, .066, z], [.05, .04, .05], .012, c, { rot: [0, x * 400, 8], seg: 2 }); });
   DISH('d_pasta', g => { plate(g, '#fffdf8', .27); const r = seeded(8); for (let i = 0; i < 16; i++) { const a = r() * TAU, R = .05 + r() * .06; g.add(Part.torus(R, .0105, 0, TAU, 22, 6), [Math.sin(a) * .045, .040 + i * .0042, Math.cos(a) * .045], i % 3 ? '#f9dc9a' : '#f6cf80', { rot: [r() * 24 - 12, 0, r() * 24 - 12], gloss: .2 }); } g.ball([0, .100, 0], [.075, .026, .070], '#e2675f', { seg: 18, gloss: .3 }); for (let i = 0; i < 4; i++) g.add(Part.ball(.018, .005, .030, 8), [Math.sin(i * 1.6) * .035, .128, Math.cos(i * 1.6) * .035], '#7fb96b', { q: Q.y(i * 1.6) }); });
@@ -2775,17 +2874,17 @@ function buildProps2() {
   DISH('d_pancake', g => { plate(g, '#fffdf8', .25); for (let i = 0; i < 3; i++) g.cyl([(i - 1) * .008, .016 + i * .036, 0], .145, .145, .036, .016, '#e9b36a', { seg: 32 }); g.lathe([0, .122, 0], [[0, .006], [.105, .004], [.118, -.006]].reverse(), '#c9803f', { seg: 28, gloss: .6 }); g.box([.0, .138, 0], [.052, .022, .052], .009, '#ffe28a', { rot: [0, 25, 0] }); for (const [x, z] of [[.07, .05], [-.06, .06]]) g.ball([x, .134, z], .022, '#6d86d6', { seg: 10 }); });
   DISH('d_dumpling', g => { plate(g, '#fffdf8', .26); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3; g.sdf((x, y, z) => D.smin(D.ell(x, y, z, .062, .034, .036), D.box(x, y - .028, z, .050, .016, .008, .008), .02), [-.09, -.06, -.06], [.09, .07, .06], .019, '#fbeed6', { at: [Math.sin(a) * .125, .052, Math.cos(a) * .125], rot: [0, a / DEG + 90, 0] }); } g.lathe([0, .016, 0], [[0, 0], [.04, 0], [.048, .026], [.042, .026], [0, .012]], '#5da2c7', { seg: 18 }); g.lathe([0, .034, 0], [[0, 0], [.040, 0]], '#6b4a34', { seg: 16, gloss: .5 }); });
   DISH('d_hotpot', g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.25, .04], [.265, .12], [.255, .126], [.22, .06], [0, .04]], '#6d5a50', { seg: 40, gloss: .25 }); g.lathe([0, .098, 0], [[0, 0], [.24, 0]], '#f3d9a2', { seg: 32, gloss: .4 }); const I = [['#f2914b', .10, .06], ['#a9d88f', -.10, .08], ['#fffaf0', .02, -.12], ['#d99a72', -.13, -.05], ['#c9a27a', .14, -.05], ['#8cc97a', 0, .13], ['#fffaf0', -.02, .02]]; for (const [c, x, z] of I) g.box([x, .110, z], [.075, .045, .065], .018, c, { rot: [0, x * 500, 0], seg: 2 }); });
-  P('milk', mk(g => { g.lathe([0, 0, 0], [[0, .012], [.058, .012], [.066, .14], [0, .14]], '#ffffff', { seg: 24 }); }), { m: mk(g => g.lathe([0, 0, 0], [[0, 0], [.064, 0], [.070, .01], [.080, .19], [.073, .191], [.062, .014], [0, .012]], '#eaf5ff', { seg: 28, gloss: .9 })), alpha: .30, two: 1 });
-  P('chop', mk(g => { for (const s of [-1, 1]) g.cap([s * .012, 0, .14], [s * .016, 0, -.14], .006, .010, '#c9805a'); }));
-  P('spoon', mk(g => { g.cap([0, 0, 0], [0, .16, 0], .008, .011, '#dfe7ec', { gloss: .5 }); g.ball([0, -.03, 0], [.026, .036, .010], '#dfe7ec', { seg: 14, gloss: .5 }); }));
+  P('milk', mkProp(g => { g.lathe([0, 0, 0], [[0, .012], [.058, .012], [.066, .14], [0, .14]], '#ffffff', { seg: 24 }); }), { m: mkProp(g => g.lathe([0, 0, 0], [[0, 0], [.064, 0], [.070, .01], [.080, .19], [.073, .191], [.062, .014], [0, .012]], '#eaf5ff', { seg: 28, gloss: .9 })), alpha: .30, two: 1 });
+  P('chop', mkProp(g => { for (const s of [-1, 1]) g.cap([s * .012, 0, .14], [s * .016, 0, -.14], .006, .010, '#c9805a'); }));
+  P('spoon', mkProp(g => { g.cap([0, 0, 0], [0, .16, 0], .008, .011, '#dfe7ec', { gloss: .5 }); g.ball([0, -.03, 0], [.026, .036, .010], '#dfe7ec', { seg: 14, gloss: .5 }); }));
   /* 採買、野餐、運動 */
-  P('basket', mk(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.215, .02], [.26, .20], [.275, .215], [.25, .22], [.20, .03], [0, .025]], '#d9a56f', { seg: 32, sheen: .5, scale: [1.15, 1, .85] }); for (const y of [.06, .12, .18]) g.add(Part.torus(.222 + y * .20, .009, 0, TAU, 40, 6), [0, y, 0], '#c08a55', { scale: [1.15, 1, .85] }); g.tube([[-.29, .20, 0], [-.22, .42, 0], [0, .50, 0], [.22, .42, 0], [.29, .20, 0]], .019, '#c08a55', { sm: 6 }); g.box([0, .215, .02], [.44, .03, .30], .015, '#f29a86', { sheen: 1 }); g.cap([-.06, .22, -.06], [.20, .30, -.10], .045, .045, '#e0a86c', { sheen: .4 }); g.ball([-.14, .26, .05], .062, '#ee6a5c', { seg: 14, gloss: .4 }); }));
-  P('blanket', mk(g => { g.box([0, .012, 0], [2.3, .024, 1.6], .010, '#fffaf2', { sheen: 1 }); for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) g.box([-1.15 + (i + .5) * 2.3 / 7, .026, -.8 + (j + .5) * 1.6 / 5], [2.3 / 7 - .004, .004, 1.6 / 5 - .004], .002, '#f4a896', { seg: 1, sheen: 1 }); }));
-  P('shopbag', mk(g => { g.sdf((x, y, z) => D.box(x, y, z, .15 + .012 * Math.sin(y * 20), .17, .09, .03), [-.19, -.2, -.13], [.19, .2, .13], .028, '#f3e2c4', { at: [0, .17, 0], sheen: .6 }); g.add(sdfMesh((x, y, z) => D.cap(x, y, z, [0, 0, 0], [0, 0, 0], .04, .04), [-.06, -.06, -.06], [.06, .06, .06], .016, 1), [0, .17, .085], '#5da2c7', { scale: [1, .9, .3] }); g.cap([-.06, .30, .0], [-.10, .47, .02], .035, .030, '#e0a86c'); for (const [x, y] of [[.05, .40], [.09, .36], [.03, .35]]) g.ball([x, y, 0], [.055, .06, .05], '#8cc97a', { seg: 12 }); }));
-  P('dumbbell', mk(g => { for (const s of [-1, 1]) { g.cyl([s * .115, 0, 0], .062, .062, .055, .02, '#f29a86', { rot: [0, 0, 90], seg: 20 }); } g.cap([-.10, 0, 0], [.10, 0, 0], .018, .018, '#f7fbfc'); }));
-  P('yblock', mk(g => g.box([0, .07, 0], [.24, .14, .16], .025, '#c4b2e4', { sheen: .8 })));
+  P('basket', mkProp(g => { g.lathe([0, 0, 0], [[0, 0], [.20, 0], [.215, .02], [.26, .20], [.275, .215], [.25, .22], [.20, .03], [0, .025]], '#d9a56f', { seg: 32, sheen: .5, scale: [1.15, 1, .85] }); for (const y of [.06, .12, .18]) g.add(Part.torus(.222 + y * .20, .009, 0, TAU, 40, 6), [0, y, 0], '#c08a55', { scale: [1.15, 1, .85] }); g.tube([[-.29, .20, 0], [-.22, .42, 0], [0, .50, 0], [.22, .42, 0], [.29, .20, 0]], .019, '#c08a55', { sm: 6 }); g.box([0, .215, .02], [.44, .03, .30], .015, '#f29a86', { sheen: 1 }); g.cap([-.06, .22, -.06], [.20, .30, -.10], .045, .045, '#e0a86c', { sheen: .4 }); g.ball([-.14, .26, .05], .062, '#ee6a5c', { seg: 14, gloss: .4 }); }));
+  P('blanket', mkProp(g => { g.box([0, .012, 0], [2.3, .024, 1.6], .010, '#fffaf2', { sheen: 1 }); for (let i = 0; i < 7; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2) g.box([-1.15 + (i + .5) * 2.3 / 7, .026, -.8 + (j + .5) * 1.6 / 5], [2.3 / 7 - .004, .004, 1.6 / 5 - .004], .002, '#f4a896', { seg: 1, sheen: 1 }); }));
+  P('shopbag', mkProp(g => { g.sdf((x, y, z) => D.box(x, y, z, .15 + .012 * Math.sin(y * 20), .17, .09, .03), [-.19, -.2, -.13], [.19, .2, .13], .028, '#f3e2c4', { at: [0, .17, 0], sheen: .6 }); g.add(sdfMesh((x, y, z) => D.cap(x, y, z, [0, 0, 0], [0, 0, 0], .04, .04), [-.06, -.06, -.06], [.06, .06, .06], .016, 1), [0, .17, .085], '#5da2c7', { scale: [1, .9, .3] }); g.cap([-.06, .30, .0], [-.10, .47, .02], .035, .030, '#e0a86c'); for (const [x, y] of [[.05, .40], [.09, .36], [.03, .35]]) g.ball([x, y, 0], [.055, .06, .05], '#8cc97a', { seg: 12 }); }));
+  P('dumbbell', mkProp(g => { for (const s of [-1, 1]) { g.cyl([s * .115, 0, 0], .062, .062, .055, .02, '#f29a86', { rot: [0, 0, 90], seg: 20 }); } g.cap([-.10, 0, 0], [.10, 0, 0], .018, .018, '#f7fbfc'); }));
+  P('yblock', mkProp(g => g.box([0, .07, 0], [.24, .14, .16], .025, '#c4b2e4', { sheen: .8 })));
   // 對折的小方巾用連續的圓角布面，以免薄布在等值面取樣中斷裂。
-  P('towel',mk(g=>{
+  P('towel',mkProp(g=>{
     g.box([0,0,0],[.149,.039,.524],.018,'#ffefcf',{seg:6,sheen:.95});
     g.box([.002,.011,.001],[.140,.035,.494],.017,'#fff8e6',{seg:5,sheen:.95});
     for(const side of [-1,1]){
@@ -2793,10 +2892,10 @@ function buildProps2() {
       g.box([0,.005,side*.176],[.152,.053,.009],.004,'#8ed7dd',{seg:4,sheen:.95})
     }
   }));
-  P('chair', mk(g => { g.box([0, .275, 0], [.62, .07, .56], .03, '#eccaa3', { sheen: .4 }); g.box([0, .305, .0], [.56, .05, .50], .024, '#a9ccef', { sheen: 1 }); for (const x of [-.26, .26]) { for (const z of [-.22, .22]) g.cap([x * 1.05, .02, z * 1.05], [x, .27, z], .030, .034, '#d3a475'); g.cap([x, .28, -.25], [x, .86, -.32], .030, .026, '#d3a475'); } g.box([0, .74, -.31], [.60, .20, .05], .025, '#eccaa3', { rot: [-7, 0, 0] }); g.box([0, .50, -.285], [.56, .07, .04], .018, '#eccaa3', { rot: [-7, 0, 0] }); }));
-  P('slice', mk(g => { g.cyl([0, 0, 0], .044, .044, .016, .005, '#f2914b', { seg: 18 }); g.cyl([0, .012, 0], .020, .020, .006, .002, '#f8b070', { seg: 12 }); }));
-  P('band', mk(g => g.tube([[-.17, 0, -.02], [-.09, .0, .02], [0, 0, .03], [.09, 0, .02], [.17, 0, -.02]], .020, '#c4b2e4', { sm: 5 })));
-  P('rollerp', mk(g => g.cap([-.34, 0, 0], [.34, 0, 0], .10, .10, '#8fc7a8', { sheen: .6, seg: 22 })));
+  P('chair', mkProp(g => { g.box([0, .275, 0], [.62, .07, .56], .03, '#eccaa3', { sheen: .4 }); g.box([0, .305, .0], [.56, .05, .50], .024, '#a9ccef', { sheen: 1 }); for (const x of [-.26, .26]) { for (const z of [-.22, .22]) g.cap([x * 1.05, .02, z * 1.05], [x, .27, z], .030, .034, '#d3a475'); g.cap([x, .28, -.25], [x, .86, -.32], .030, .026, '#d3a475'); } g.box([0, .74, -.31], [.60, .20, .05], .025, '#eccaa3', { rot: [-7, 0, 0] }); g.box([0, .50, -.285], [.56, .07, .04], .018, '#eccaa3', { rot: [-7, 0, 0] }); }));
+  P('slice', mkProp(g => { g.cyl([0, 0, 0], .044, .044, .016, .005, '#f2914b', { seg: 18 }); g.cyl([0, .012, 0], .020, .020, .006, .002, '#f8b070', { seg: 12 }); }));
+  P('band', mkProp(g => g.tube([[-.17, 0, -.02], [-.09, .0, .02], [0, 0, .03], [.09, 0, .02], [.17, 0, -.02]], .020, '#c4b2e4', { sm: 5 })));
+  P('rollerp', mkProp(g => g.cap([-.34, 0, 0], [.34, 0, 0], .10, .10, '#8fc7a8', { sheen: .6, seg: 22 })));
   PROPS.flakep = [ICONS.flake].map(i => Object.assign({ k: .16 }, i));
 }
 
@@ -3149,8 +3248,13 @@ const W = {
   cam: { t: [0, .8, .3], yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6 }, goal: null, orbit: { y: 0, p: 0, ty: 0, tp: 0, idle: 9 }, follow: 1, fade: 0, fadeT: 0, turn: 0, bones: false, wire: 0, slow: 0, lowP: false, focusA: true, hidden: false, time: 0, frames: 0,
 
   init(canvas, o = {}) {
-    if (!G.init(canvas)) return false; W.canvas = canvas; if (!(G.w > 0)) G.resize(canvas.width || 300, canvas.height || 300); const h = o.h || .0235; const S = W.skin = buildSkin(h); S.mb = G.mesh(S.body); S.mh = G.mesh(S.head); S.me = G.mesh(S.ears); W.face = G.mesh(buildFace(), true); W.tri = (S.mb.n + S.mh.n + S.me.n + W.face.n) / 3 | 0;
-    buildProps(); buildProps2(); buildKeepsakes(); buildTravelKit(); buildHome(); if(window.BluuStudio)BluuStudio.build(); for (const k in PROPS) if (k === 'mixbowl') PROPS.mixwater = [PROPS[k][0], Object.assign({ tint: [.62, .84, .96, .92] }, PROPS[k][1])];
+    if (!G.init(canvas,o.beforeShaders)) return false; W.canvas = canvas; if (!(G.w > 0)) G.resize(canvas.width || 300, canvas.height || 300); const h = o.h || .0235; const S = W.skin = buildSkin(h); S.mb = G.mesh(S.body); S.mh = G.mesh(S.head); S.me = G.mesh(S.ears); W.face = G.mesh(buildFace(), true); W.tri = (S.mb.n + S.mh.n + S.me.n + W.face.n) / 3 | 0;
+    buildProps(onDemandProp); buildProps2(onDemandProp); buildKeepsakes(onDemandProp); buildTravelKit(onDemandProp);
+    // A software renderer has a much smaller triangle budget for the room.
+    // Do not change character shape, clothing, contacts or captures.
+    Geo.scenery=G.software;
+    try{buildHome()}finally{Geo.scenery=false}
+    if(window.BluuStudio)BluuStudio.build(onDemandProp); for (const k in PROPS) if (k === 'mixbowl') PROPS.mixwater = [PROPS[k][0], Object.assign({ tint: [.62, .84, .96, .92] }, PROPS[k][1])];
     const A = W.A = new Actor(); A.face = W.face; A.X.prop = W.prop; A.X.icon = W.icon; A.X.sfx = (n, k) => Snd.play(n, k); A.X.puff = W.puff; A.onStep = (q, k) => { Snd.play('step'); if (k === 'run') W.puff(2, 'dust', [q.x, q.y - .05, q.z]); if (W.scene === 'park' && W.onStepPark) W.onStepPark(q); };
     W.boneM = mk(g => { g.lathe([0, 0, 0], [[0, 0], [.021, .16], [0, 1]], '#ffb347', { seg: 6, emi: .8 }); g.ball([0, 0, 0], .020, '#ffffff', { emi: .9, seg: 8 }); });
     W.autoTime(); W.env = mixEnv({}, W.wantEnv(), 1); W.skyKey = ''; W.goal = Object.assign({}, W.cam); W.ok = true; return true;
@@ -3782,8 +3886,8 @@ for (const [id, n, cat] of [['sig_spin', '開心轉圈', '招牌'], ['turnspot',
 })();
 
 /* 可獨立匯出的小道具。每一件採用場景本身的材質、光照和陰影。 */
-function buildKeepsakes(){
- const item=(name,f)=>PROPS[name]=[{m:mk(f)}];
+function buildKeepsakes(mkProp=mk){
+ const item=(name,f)=>PROPS[name]=[{m:mkProp(f)}];
  const cream='#fff4dc',ink='#344057',sky='#7abcd9',pink='#f39b98',honey='#eeba68',leaf='#82cba2',purple='#b4a2d8';
  for(const bunny of [true,false])item(bunny?'hare':'teddy',g=>{
    const fur=bunny?'#fff4eb':'#c78960';
@@ -3850,8 +3954,8 @@ function buildKeepsakes(){
 
 }
 
-function buildTravelKit(){
- const item=(id,f)=>PROPS[id]=[{m:mk(f)}];
+function buildTravelKit(mkProp=mk){
+ const item=(id,f)=>PROPS[id]=[{m:mkProp(f)}];
  const bone='#fff4db',ink='#324764',ice='#98cce9',fern='#8cc798',rose='#ef908b',gold='#f2c36d';
  item('laptop',g=>{
    g.box([0,.014,0],[.652,.028,.32],.013,'#afc5e3');

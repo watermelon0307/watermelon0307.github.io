@@ -11,7 +11,8 @@ const BluuFind=window.BluuFind=(()=>{
  const join=(...a)=>a.filter(x=>x!==''&&x!=null&&(typeof x==='string'||typeof x==='number')).join(' · ');
  const terms=q=>fold(q).trim().split(/\s+/).filter(Boolean);
  const result=(group,icon,title,detail,run,more='')=>({group,icon,title:join(title),detail:join(detail),run,more});
- const match=(r,t)=>{const all=fold(join(r.title,r.detail,r.group,r.more));return t.every(x=>all.includes(x))};
+ const textFor=r=>r._fold??=fold(join(r.title,r.detail,r.group,r.more));
+ const match=(r,t)=>{const all=textFor(r);return t.every(x=>all.includes(x))};
  function runAction(a){
    const [k,...v]=a.split(':');if(!Object.hasOwn(ACTS,k))return;
    const b=document.createElement('button');b.dataset.a=a;ACTS[k](...v,b)
@@ -40,14 +41,32 @@ const BluuFind=window.BluuFind=(()=>{
  }
  J.find=(p,q)=>terms(q).length?links(p,terms(q)):[];
  const providers=new Map();
- const add=(id,n,query)=>providers.set(id,{n,query});
+ const enabled=k=>k==='trip'?!BluuApps.hidden(2):k==='food'?!BluuApps.hidden(3):k==='collect'?!BluuApps.hidden(2)||!BluuApps.hidden(5):true;
+ const cache=new Map();
+ const clear=()=>cache.clear();
+ const add=(id,n,query)=>{cache.delete(id);providers.set(id,{n,query})};
+ DB.subs.push(clear);
+ window.addEventListener('pagehide',clear);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
+ function source(key,query,t){
+   // No resolved vault entries or draft data in the reusable index.
+   if(!['tools','log','food','collect','storage'].includes(key)||Vault.open.size)return query(t);
+   const stamp=[DB.revision,DB.useDemo,Vault.epoch,today(),BluuApps.data.size].join('/');
+   const v=cache.get(key);if(v&&v.stamp===stamp)return v.rows;
+   const rows=query(t);cache.set(key,{stamp,rows});return rows
+ }
  add('tools','應用',()=>{
    return BluuApps.activeList().map(x=>result('應用',x.icon,x.n,x.hint,()=>runAction(x.act),x.short))
  });
  add('log','健康',()=>{
-   const a=Health.combined().filter(x=>!Health.hidden(x.kind)&&!Vault.locked(x.kind));
+   const a=Health.combined(),hidden=new Set(DB.pref('hiddenTools',[]));
+   for(const kind of Object.keys(JOURNALS))if(!BluuApps.allowed('h_'+kind))hidden.add(kind);
+   if(BluuApps.hidden(3))for(const k of ['餐桌','料理'])hidden.add(k);
+   if(BluuApps.hidden(5))for(const k of ['運動','步數'])hidden.add(k);
+   for(const kind of Vault.kinds)if(Vault.locked(kind))hidden.add(kind);
    const out=[];
    for(const x of a){
+    if(hidden.has(x.kind))continue;
     const name=Object.hasOwn(JOURNALS,x.kind)?JOURNALS[x.kind]:null;
     const open=()=>{
       if(name&&T.validId(x.id)){
@@ -55,12 +74,13 @@ const BluuFind=window.BluuFind=(()=>{
        if(BluuFind.openLog?.(x))return;
        return ACTS.log2(x.kind,x.id)
       }
+      if(x.action&&['運動','步數','餐桌','料理'].includes(x.kind))return runAction(x.action);
       if(x.kind==='運動')return UI.go('move','log');
       if(x.kind==='步數'&&x.d===today())return ACTS.steps();
       if(x.kind==='餐桌')return UI.go('kitchen','plan');
       UI.go('health','timeline')
     };
-    if(!name&&!['運動','步數','餐桌'].includes(x.kind))continue;
+    if(!name&&!['運動','步數','餐桌','料理'].includes(x.kind))continue;
     const n=name?name[0]:x.kind;
     out.push(result('健康',name?.[1]||'pulse',join(n,x.tag,x.value),join(x.d,x.t,x.note),open,x.files?.map(a=>a.n).join(' ')))
    }
@@ -80,8 +100,8 @@ const BluuFind=window.BluuFind=(()=>{
  });
  add('collect','小屋',()=>{
   const a=[];
-  for(const x of BluuBook.byId.values())if(T.validId(x.id))a.push(result('圖鑑','album',x.name,join(x.code,BluuBook.groups[x.cat]?.[0]),()=>UI.go('collection','view',x.id)));
-  for(const x of allCourses())if(T.validId(x.id))a.push(result('課程','move',x.n,join(x.sub,x.scene),()=>ACTS.course(x.id)));
+  if(!BluuApps.hidden(2))for(const x of BluuBook.byId.values())if(T.validId(x.id))a.push(result('圖鑑','album',x.name,join(x.code,BluuBook.groups[x.cat]?.[0]),()=>UI.go('collection','view',x.id)));
+  if(!BluuApps.hidden(5))for(const x of allCourses())if(T.validId(x.id))a.push(result('課程','move',x.n,join(x.sub,x.scene),()=>ACTS.course(x.id)));
   return a
  });
  const commands=q=>{
@@ -91,10 +111,10 @@ const BluuFind=window.BluuFind=(()=>{
   const d=t.match(/^(心情|日記|夢境|症狀|用藥|月汐|看診|就醫|睡眠|提醒|皮膚|刷牙)(?:[ :]+(.*))?$/);
   if(d){
    const kind=({心情:'mood',日記:'journal',夢境:'dream',症狀:'symptom',用藥:'med',月汐:'period',看診:'visit',就醫:'visit',睡眠:'sleep',提醒:'remind',皮膚:'skin',刷牙:'oral'})[d[1]];
-   if(!Health.hidden(kind))a.push(result('快捷草稿','plus','新增'+d[1],'開啟表單，確認後才會儲存',()=>kind==='remind'?ACTS.remindNew('habit'):ACTS.log2(kind,'',{note:d[2]||''})))
+   if(kind==='remind'||BluuApps.allowed('h_'+kind))a.push(result('快捷草稿','plus','新增'+d[1],'開啟表單，確認後才會儲存',()=>kind==='remind'?ACTS.remindNew('habit'):ACTS.log2(kind,'',{note:d[2]||''})))
   }
   const target=t.match(/^(?:去|旅行|旅遊|出發到|想去|規劃旅行)\s*([^\d]{1,28})(?:旅行|旅遊|玩)?$/);
-  if(target){
+  if(target&&enabled('trip')){
    const city=target[1].replace(/(玩|旅行|旅遊)$/,'').trim();
    if(city)a.push(result('快捷草稿','plane','規劃到'+city+'的旅行','可自行更改日期、地點和人數',()=>J.launch({cities:[BluuAtlas.get(city)]})))
   }
@@ -109,8 +129,15 @@ const BluuFind=window.BluuFind=(()=>{
   const t=terms(q);if(!t.length)return [];
   if(p)return links(p,t);
   let out=which?[]:commands(q);
-  const rank=x=>t.every(a=>fold(x.title).includes(a))?0:1;
-  for(const [key,{query}]of providers)if(!which||which===key)out.push(...query(t).filter(r=>match(r,t)).sort((a,b)=>rank(a)-rank(b)));
+  for(const [key,{query}]of providers)if(enabled(key)&&(!which||which===key)){
+    const secondary=[];
+    for(const row of source(key,query,t)){
+      if(!match(row,t))continue;
+      const title=row._title??=fold(row.title);
+      (t.every(a=>title.includes(a))?out:secondary).push(row)
+    }
+    for(const row of secondary)out.push(row)
+  }
   return out
  }
  function panel(p=null,q=''){
@@ -118,9 +145,9 @@ const BluuFind=window.BluuFind=(()=>{
    body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder">${K.input('q',p?p.name:'應用、日誌、物品或工具',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'試試「喝水 200 ml」或「去東京」'})}
     ${p?'':h`<div class="trPrompts" id="apScopes"></div>`}<div id="apHitList" class="apHits"></div></form>`,
    after:()=>{dlg.draw();if(!dlg.query)$('#apFinder input')?.focus({preventScroll:true})},
-   onClose:()=>{dlg.list=[];dlg.query=''},
+   onClose:()=>{dlg.list=[];dlg.query='';clear()},
    draw:()=>{
-    const t=terms(dlg.query),picks=[['','全部'],...[...providers].map(([id,x])=>[id,x.n])];
+    const t=terms(dlg.query),picks=[['','全部'],...[...providers].filter(([id])=>enabled(id)).map(([id,x])=>[id,id==='collect'&&BluuApps.hidden(2)?'課程':x.n])];
     if(!p)$('#apScopes').innerHTML=val(picks.map(([k,n])=>chip('apScope:'+k,n,dlg.kind===k)));
     dlg.list=search(dlg.query,dlg.kind,p);const visible=dlg.list.slice(0,dlg.count);
     $('#apHitList').innerHTML=val(t.length?h`
@@ -143,5 +170,5 @@ const BluuFind=window.BluuFind=(()=>{
   if(e.defaultPrevented||e.isComposing||Sheet.st.length||Edit.on||Player.on||Cook.on||e.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'){e.preventDefault();panel()}
  });
- return {add,result,terms,match,search,panel,commands,links,providers,runAction}
+ return {add,result,terms,match,search,panel,commands,links,providers,runAction,clear}
 })();

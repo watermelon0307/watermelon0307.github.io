@@ -18,15 +18,25 @@ if(!window.YWIdn?.isCurrent?.()){
 <link rel="apple-touch-icon" href="img/launcher-180.png">
 <meta name="theme-color" content="#F6F9FC">
 
-<link rel="stylesheet" href="theme-c6ea45732faf.css">
-<link rel="preload" as="script" href="bluu-41c4cccff2ce.js">
-<script async fetchpriority="low" src="pics1.js"></script><script async fetchpriority="low" src="pics2.js"></script>
+<link rel="stylesheet" href="theme-386789a4fa3c.css">
+<link rel="preload" as="script" href="bluu-3e0648b7c603.js">
 
 </head>
 <body data-tab="home">
+<script>
+/* Select a single public placeholder before the room stylesheet can fetch it.
+   Deep links start on the neutral loader. UI.go validates the actual route. */
+(()=>{
+ if(location.hash&&location.hash!=='#home')document.body.dataset.tab='loading';
+ else {
+   const hour=new Date().getHours();
+   document.body.classList.toggle('roomDark',hour<6||hour>=19);
+ }
+})();
+</script>
 <div id="layout"><section id="stage" aria-label="布嚕的 3D 小屋">
   <canvas id="gl" aria-label="藍色小狗布嚕，可以點他、摸頭或點家具"></canvas>
-  <div id="wait"><img src="img/s_sit.webp" alt=""><p>布嚕正在走過來……</p></div>
+  <div id="wait"><img loading="lazy" src="img/s_sit.webp" alt=""><p>布嚕正在走過來……</p></div>
   <div class="brand"><b>bluu.</b><span id="doing" aria-live="off"></span><button hidden id="stopAct" aria-label="停止目前動作" title="停止動作" data-a="stopPose"><svg viewBox="0 0 24 24" aria-hidden="true"><rect fill="currentColor" x="5" y="5" width="14" height="14" rx="4"/></svg></button></div>
   <div id="bubble" role="status"></div>
   <div class="hud" id="hud"></div>
@@ -40,6 +50,6 @@ if(!window.YWIdn?.isCurrent?.()){
 <aside id="writeNotice" role="alert" hidden></aside>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script src="bluu-41c4cccff2ce.js"></script>
+<script src="bluu-3e0648b7c603.js"></script>
 </body>
 </html>

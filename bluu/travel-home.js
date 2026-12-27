@@ -63,7 +63,7 @@
   ask2('刪除「'+p.name+'」？','一併刪除這趟行程、歷史、支出與附件','確認刪除',()=>{
     if(work()?.rev!==p.rev)return toast('手帳有異動，請重新確認。');
     const ids=J.mediaRefs(p).map(x=>x.id);
-    const key='journey/'+p.id,old=DB.m[key];DB.del('journey',p.id);DB.saveNow();if(DB.full){DB.m[key]=old;return toast('尚未刪除，請確認儲存空間。')}for(const id of ids)K.drop(id);
+    const key='journey/'+p.id,old=DB.m[key];DB.del('journey',p.id);DB.saveNow();if(DB.full){DB.replace(key,old);return toast('尚未刪除，請確認儲存空間。')}for(const id of ids)K.drop(id);
     go('',null);toast('已刪除這本手帳')
   })
  };

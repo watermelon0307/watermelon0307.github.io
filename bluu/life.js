@@ -14,7 +14,7 @@ const title2=(en,name,tools)=>h`<div class="rowHead heading"><div><small class="
 const jump=(act,icon,name,note='')=>h`<button class="jump" data-a="${act}"><i>${ic(icon)}</i><span>${name}${note?h`<small>${note}</small>`:''}</span>${ic('right')}</button>`;
 const lifeParts={walk:'今日散步',food:'健康廚房',table:'今日餐桌',health:'今日健康',remind:'生活提醒',travel:'旅行手帳'};
 const Life={
- reduced:()=>DB.pref('reduce',false)||matchMedia('(prefers-reduced-motion: reduce)').matches,
+ reduced:()=>DB.pref('reduce',false)||!!window.BluuSpace?.get('still')||matchMedia('(prefers-reduced-motion: reduce)').matches,
  photo:(r,hero=false)=>!r.own && foodPhotos.includes(r.id)?h`<img loading="${hero?'eager':'lazy'}" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
  init(){
   this.motion();this.bindRefresh();
@@ -33,10 +33,19 @@ const Life={
  motion(){document.documentElement.classList.toggle('largeText',DB.pref('largeText',false));document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
  change(){ window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(){
-   const b=document.body;b.dataset.sub=UI.sub;
-   b.classList.toggle('compact',DB.pref('mini',false));
+   const b=document.body;b.dataset.sub=UI.sub;BluuSpace.apply();
+   b.classList.toggle('compact',BluuSpace.get('mini')||BluuApps.hidden(2));
+   b.classList.toggle('roomStill',UI.tab==='home'&&DB.pref('stillWorld',false));
+   if(UI.tab==='home'){
+     const t=DB.pref('tod','auto'),d=new Date().getHours();
+     b.classList.toggle('roomDark',BluuSpace.mode()==='night'||t==='night'||t==='auto'&&(d<6||d>=19))
+   }
    b.classList.toggle('noScene',!['home','house','ask','sleep'].includes(UI.tab)&&!Album.wantsStage()&&!window.BluuShowcase?.page());
-   if(this.moving){this.moving=false;$('#page').classList.remove('arrive');void $('#page').offsetWidth;$('#page').classList.add('arrive')}
+   if(this.moving){
+     this.moving=false;
+     const page=$('#page');page.classList.remove('arrive');
+     if(!this.reduced()&&UI.tab!=='home')page.animate?.([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'})
+   }
    this.scene();
    window.BluuShowcase?.mount();
    if(UI.tab==='collection'){if(Album.wantsStage()&&Stage.ok)Album.mount();Album.align()}
@@ -47,12 +56,14 @@ const Life={
    if(UI.tab==='kitchen'&&UI.sub==='recipes')BluuCatalog.revealChips();
    if(UI.tab==='sleep')Night.display();
    if(UI.tab==='house')Stage.label();
+   Stage.schedule();window.BluuLife?.mount?.()
  },
  scene(){
    if(window.BluuShowcase?.page()){BluuShowcase.overlay();return}
    if(UI.tab==='collection'){$('#hud').innerHTML='';$('#sceneUI').innerHTML=val(Album.wantsStage()?Album.cameraBar():'');return}
    const home=UI.tab==='home',house=UI.tab==='house';
-   $('#sceneUI').innerHTML=val(home?h`<button class="enter" data-a="go:house">${ic('expand')}進入小屋</button>`:house?houseControls():UI.tab==='sleep'?NightWorld.controls():'');
+   const logo=$('#stage .brand b');if(logo)logo.textContent=home?'布嚕的小屋':'bluu.';
+   $('#sceneUI').innerHTML=val(home?BluuSpace.scene():house?houseControls():UI.tab==='sleep'?NightWorld.controls():'');
    $('#hud').innerHTML=val(h`${house?icoBtn('housePanel:3','tune','時間與天氣'):icoBtn('callb','paw','叫布嚕')}${icoBtn('mute',Snd.on?'voice':'mute',Snd.on?'關閉音效':'開啟音效')}${house?h`${icoBtn('hphoto','camera','拍照')}${icoBtn('go:collection','album','布嚕收藏冊')}`:''}`);
  },
  entrance(){
@@ -68,17 +79,17 @@ const Life={
    if(UI.tab==='sleep'){if(x.type==='bluu')Night.touch();return true}
    if(x.type!=='furn')return false;
    if(UI.tab==='house')Album.furniture(x.id);
-   const dest={medicine:'go:health:med',calendar:'go:health:period',cooler:'log2:water',files:'go:health:visit',computer:'go:ask',bed:'go:sleep',desk:'go:health:journal',fridge:'go:kitchen:fridge',mat:'go:move',toys:'housePanel:1',dress:'housePanel:2',rack:'go:move:gear',table:'go:kitchen:plan',island:'go:kitchen:recipes',record:'relax',stove:'go:kitchen:class',pantry:'go:kitchen:fridge',case:'steps'}[x.id];
+   const dest=roomDest(x.id);
    if(!dest)return false;
    if(dest.startsWith('house')&&UI.tab!=='house')UI.go('house');
    const [a,...args]=dest.split(':');ACTS[a](...args);return true;
  },
- prefs(){let v=DB.pref('board',{});return Object.keys(lifeParts).map((id,i)=>({id,i:v[id]?.i??i,off:v[id]?.off??(i>=5),wide:v[id]?.wide??(i>1)})).sort((a,b)=>a.i-b.i)},
+ prefs(){return BluuSpace.prefs()},
  edit(id,op,target){
    let list=this.prefs(),i=list.findIndex(v=>v.id===id),v=list[i];
    if(op==='off'||op==='wide')v[op]=!v[op];
    else{const j=target?list.findIndex(v=>v.id===target):clamp(i+Number(op),0,list.length-1);list.splice(i,1);list.splice(j,0,v)}
-   DB.setPref('board',Object.fromEntries(list.map((v,i)=>[v.id,{...v,i}])));UI.render();
+   BluuSpace.set('board',Object.fromEntries(list.map((v,i)=>[v.id,{...v,i}])));UI.render();
  },
  drag(){
    if(!this.editing)return;
@@ -94,25 +105,22 @@ const Life={
 };
 ACTS.board=()=>{Life.editing=!Life.editing;UI.render()};
 ACTS.tile=(id,op)=>Life.edit(id,op);
-ACTS.resetBoard=()=>{DB.setPref('board',{});DB.setPref('sceneFraction',57);UI.render()};
-ACTS.mini=()=>{DB.setPref('mini',!DB.pref('mini',false));UI.render()};
+ACTS.resetBoard=()=>{BluuSpace.set('board',{});BluuSpace.set('sceneFraction',57);UI.render()};
+ACTS.mini=()=>{BluuSpace.set('mini',!BluuSpace.get('mini'));UI.render()};
 function dashboard(){
- const tb=tableOf(today()),steps=DB.get('steps',today()),so=soonItems(),plan=Health.due();
+ const tb=tableOf(today()),steps=DB.get('steps',today());
  const content={
  ...window.BluuApps?.cards,
  walk:()=>h`<button class="feature walk" data-a="steps"><b>今日散步</b><strong>${steps?steps.n.toLocaleString()+' 步':'記下步數'}</strong>${img('s_walk')}</button><button class="fLink" data-a="trWalk">去散步 ${ic('right')}</button>`,
  food:()=>h`<button class="feature feast" data-a="go:kitchen"><b>健康廚房</b><strong>今天吃什麼？</strong>${img('d_oyakodon')}</button><button class="fLink" data-a="go:kitchen:recipes">探索食譜 ${ic('right')}</button>`,
  table:()=>h`${head2('今日餐桌','go:kitchen:plan','查看餐單')}<div class="table2">${TBL.map(([k,n])=>h`<button data-a="meal:${k}"><i>${tb['p'+k]?pimg(tb['p'+k]):tb[k]?img(mealImg(tb[k].split('、')[0])):ic('plus')}</i><b>${k==='t'?'點心':n}</b>${tb[k]?h`<small>${tb[k]}</small>`:''}</button>`)}</div>`,
  health:()=>h`${head2('今日健康','go:health','健康中心')}${Health.summary()}`,
- remind:()=>h`${head2('生活提醒','reminders','管理')}${plan.slice(0,2).map(r=>jump('reminders','bell',r.time+' · '+BluuNotices.title(r)))}${so.slice(0,2).map(f=>jump('fitem:'+f.id,'pot',f.n+' · '+(lefts(f.exp)<0?'已過標示日期':lefts(f.exp)===0?'今天到期':'剩 '+lefts(f.exp)+' 天')))}${Pharmacy.alertRow()}${window.BluuHomeUI?.alertRow()||''}${!so.length&&!plan.length&&!Pharmacy.alertRow()&&!window.BluuHomeUI?.alertRow()?jump('reminders','bell','今天沒有待辦提醒'):''}`
+ remind:()=>{const so=soonItems(),plan=Health.due();return h`${head2('生活提醒','reminders','管理')}${plan.slice(0,2).map(r=>jump('reminders','bell',r.time+' · '+BluuNotices.title(r)))}${so.slice(0,2).map(f=>jump('fitem:'+f.id,'pot',f.n+' · '+(lefts(f.exp)<0?'已過標示日期':lefts(f.exp)===0?'今天到期':'剩 '+lefts(f.exp)+' 天')))}${Pharmacy.alertRow()}${window.BluuHomeUI?.alertRow()||''}${!so.length&&!plan.length&&!Pharmacy.alertRow()&&!window.BluuHomeUI?.alertRow()?jump('reminders','bell','今天沒有待辦提醒'):''}`}
  };
- return h`<aside class="dashboard"><div class="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整小屋與今日資訊寬度" aria-valuemin="42" aria-valuemax="66" aria-valuenow="57"></div><div class="rowHead"><h2>今天的生活</h2><button class="customize" data-a="board">${ic(Life.editing?'check':'tune')}${Life.editing?'完成':'自訂'}</button></div>${window.BluuModes?.home()||''}<div class="tiles2">${Life.prefs().filter(v=>Life.editing||!v.off).map(({id,wide,off})=>h`<article data-tile="${id}" class="${wide?'wideTile':''} ${Life.editing?'sorting':''}">${Life.editing?h`<div class="editRow"><button class="grip" aria-label="拖曳排序">${ic('drag')}</button><b>${lifeParts[id]}</b>${icoBtn('tile:'+id+':-1','up','前移')}${icoBtn('tile:'+id+':1','down','後移')}<button data-a="tile:${id}:wide">${wide?'縮小':'放大'}</button><button data-a="tile:${id}:off">${off?'顯示':'隱藏'}</button></div>`:content[id]()}</article>`)}${Life.editing?btn('resetBoard','恢復預設排列','s'):''}</div></aside>`
+ return h`<aside class="dashboard"><div class="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整小屋與今日資訊寬度" aria-valuemin="42" aria-valuemax="66" aria-valuenow="57"></div><div class="rowHead boardTitle" ${Life.editing?'':new Raw('hidden')}><h2>排列首頁</h2><button class="customize" data-a="board">${ic(Life.editing?'check':'tune')}${Life.editing?'完成':'自訂'}</button></div>${!Life.editing&&!BluuSpace.privateView()&&window.BluuModes?.home()||''}<div class="tiles2">${Life.prefs().filter(v=>Life.editing||!v.off&&BluuSpace.showTile(v)).map(({id,wide,off})=>h`<article data-tile="${id}" class="${wide?'wideTile':''} ${Life.editing?'sorting':''}">${Life.editing?h`<div class="editRow"><button class="grip" aria-label="拖曳排序">${ic('drag')}</button><b>${lifeParts[id]}</b>${icoBtn('tile:'+id+':-1','up','前移')}${icoBtn('tile:'+id+':1','down','後移')}<button data-a="tile:${id}:wide">${wide?'縮小':'放大'}</button><button data-a="tile:${id}:off">${off?'顯示':'隱藏'}</button></div>`:content[id]()}</article>`)}${Life.editing?btn('resetBoard','恢復預設排列','s'):''}</div></aside>`
 }
-PAGES.home=()=>{
- const d=new Date(),hour=d.getHours(),night=hour<5||hour>=18;
- return h`<header class="greeting"><div><div class="dateLine">${ic(night?'moon':'sun')}${night?'晚安時光':hour<12?'早安時光':'午後時光'}<span>${d.getMonth()+1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}</span></div><h1>今天想做些什麼呢？</h1></div>${icoBtn('mini',DB.pref('mini',false)?'expand':'minus',DB.pref('mini',false)?'展開房間':'收合房間')}</header>
- <div class="homeActions">${askBox('')}${BluuApps.shortcutRow()}${DB.useDemo?h`<button class="more" data-a="settings">示範模式 · 前往設定</button>`:''}</div>${dashboard()}`
-};
+PAGES.home=()=>h`${BluuSpace.greeting()}
+ <div class="homeActions">${BluuApps.hidden(7)?'':askBox('')}${DB.useDemo?h`<button class="more" data-a="settings">示範模式 · 前往設定</button>`:''}</div>${dashboard()}`;
 
 const scenes=['daily','yoga','dance','strength','chair','pilates','cardio','balance','neck','wrist','full','bed','outdoor','access','recover','custom'];
 function sceneArt(cat,im){
@@ -131,6 +139,7 @@ function courseGrid(){
 PAGES.move=()=>{
  const c=todayCourse()||COURSE[0],fav=DB.pref('favc',[]).map(getCourse).filter(Boolean);
  return h`${title2('MOVE','動一動',icoBtn('go:move:log','cal','活動紀錄'))}
+ ${window.BluuResume?.link("move")||""}
  <section class="spotlight">${sceneArt(c.cat,'m_'+catOf(c.cat)[3])}<div><small>${ic('spark')} 布嚕的今日推薦</small><h2>${c.n}</h2><p>${c.min} 分鐘・${c.mv.length} 個動作</p>${btn('start:'+c.id,'開始活動','sm','play')}<button class="infoBtn" data-a="course:${c.id}">課程說明</button></div></section>
  <div class="twins">${jump('customAI','spark','AI 客製課程','依今天的狀態安排')}${jump('surprise','dice','活動盲盒','探索不同的活動')}</div>
  ${head2('探索課程','moreClasses',seeAll?'收合':'全部課程')}
@@ -169,18 +178,16 @@ PAGES.kitchen=()=>{
  const preferred=DB.all('fridge').length?recoRecipe({n:6}):['oyakodon','mushpasta'].map(id=>recipes.find(x=>x.id===id)).filter(Boolean);
  const picks=[...new Set([...preferred,...recipes])].filter(r=>!avoid(r).length).slice(0,2);
  const soon=soonItems();
- return h`${title2('KITCHEN','小廚房',icoBtn('diet','tune','飲食需求'))}
+ return h`<div class="kHub">${title2('KITCHEN','智慧廚房',h`<div class="row">${icoBtn('ctClock','timer','料理計時')}${icoBtn('kArea','apps','廚房工具')}</div>`)}
+ ${BluuResume.link('cook')}
  <section class="kitchenHero"><div><h2>今天吃什麼？</h2><p>用手邊食材做道菜</p><div class="row">${btn('dice','隨機選餐','s sm','dice')}${btn('go:kitchen:chef','AI 小廚師','sm','spark')}</div></div>${img('s_cook')}</section>
  <div class="kTiles">${kitchenTiles.map(([act,n,im])=>h`<button data-a="${act}">${img(im)}${n}</button>`)}</div>
- ${window.BluuCooking?.promo()||''}
- ${head2('今日靈感','go:kitchen:recipes','更多')}
- <div class="foodGrid">${picks.length?picks.map(r=>h`<button data-a="recipe:${r.id}">${rImg(r)}<b>${r.n}</b><small>${r.cu}料理・${r.min} 分鐘</small></button>`):'目前沒有符合條件的食譜'}</div>
- ${head2('冰箱小提醒','go:kitchen:fridge','查看庫存')}
- ${soon.length?soon.slice(0,3).map(f=>h`<button class="ingr" style="width:100%" data-a="fitem:${f.id}">${img('f_'+fkey(f.n))}<b>${f.n}</b>${expTag(f.exp)}</button>`):jump('go:kitchen:fridge','pot',DB.all('fridge').length?'目前沒有即期提醒':'新增第一樣食材')}
- ${soon.length?btn('usefridge','用這些做料理','s'):''}
- <div class="twins">${jump('go:kitchen:class','play','料理教室')}${jump('go:kitchen:import','book','匯入食譜')}</div>
- <details class="briefMenu"><summary>料理主題</summary><div class="chips">${TOPIC.map(t=>chip('topic:'+t[0],t[1],false))}</div></details>
- ${jump('diet','tune','飲食需求與過敏原')}`
+ ${BluuKitchen.notice()}
+ ${soon.length?h`<div class="kNotice">${jump('go:kitchen:fridge','bell','冰箱提醒',soon[0].n+' 等 '+soon.length+' 項')}${btn('kPreview','找食譜','sm s')}</div>`:''}
+ ${head2('今日靈感','kPreview','用冰箱找食譜')}
+ <div class="foodGrid">${picks.length?picks.map(r=>h`<button data-a="recipe:${r.id}">${rImg(r)}<b>${r.n}</b><small>${r.cu} · ${r.min} 分鐘</small></button>`):'目前沒有符合條件的食譜'}</div>
+ ${BluuKitchen.workshops()}
+ </div>`
 };
 ACTS.dice=()=>{const next=recoRecipe({n:1,not:K.pick?[K.pick.id]:[]})[0]||recoRecipe({n:1})[0];if(!next)return toast('沒有符合飲食偏好的食譜');K.pick=next;ACTS.recipe(next.id)};
 ACTS.diet=()=>Sheet.open({title:'需要避開的過敏原',body:()=>h`<p class="note">請另核對原料、包裝與交叉接觸風險</p><div class="chips">${ALLERGENS.map(a=>chip('allerg:'+a,a,DB.pref('allergy',[]).includes(a)))}</div>`});
@@ -222,13 +229,61 @@ return [
 }
 
 PAGES.house=()=>h`<h1 class="sr">布嚕的小屋</h1>`;
+// Furniture and directory use the same routing table. A scene animation
+// remains available via the tray even when an object opens a tool on tap.
+const roomLinks={
+  bed:['雲朵床','睡眠中心','moon','go:sleep','bed'],
+  dress:['衣櫃','衣帽間','shirt','go:collection:closet','bed'],
+  mirror:['梳妝台','肌膚照護','sun','go:skin','bed'],
+  wash:['浴室','個人清潔','drop','go:routine:wash','bed'],
+  fridge:['冰箱','食材庫存','stack','go:kitchen:fridge','kitchen'],
+  table:['餐桌','今日餐單','cal','pNow','kitchen'],
+  island:['料理台','食譜','pot','go:kitchen:recipes','kitchen'],
+  stove:['爐台','料理教室','play','go:kitchen:class','kitchen'],
+  medicine:['藥櫃','用藥管理','pill','go:health:med','study'],
+  desk:['書桌','收藏與進度','book','rmDesk','study'],
+  diary:['日記本','生活手帳','edit','go:journal','study'],
+  computer:['小電腦','布嚕 AI','spark','go:ask','study'],
+  shelf:['收藏櫃','圖鑑與紀念品','album','go:collection','study'],
+  files:['文件櫃','就醫檔案','paper','go:health:visit','study'],
+  calendar:['小日曆','月汐','cal','go:health:period','study'],
+  record:['唱片機','自然呼吸','rest','relax','study'],
+  case:['旅行箱','旅行手帳','suitcase','go:travel','study'],
+  camera:['小相機','拍照與旅行相冊','camera','rmCamera','living'],
+  cooler:['飲水機','飲水紀錄','drop','log2:water','gym'],
+  mat:['瑜伽墊','活動課程','move','go:move','gym'],
+  rack:['器材架','運動器材','layers','go:move:gear','gym']
+};
+const roomDest=id=>Object.hasOwn(roomLinks,id)?roomLinks[id][3]:({toys:'housePanel:1',pantry:'go:kitchen:fridge'})[id];
+ACTS.rmCamera=()=>Sheet.open({title:'小相機',body:()=>h`
+  ${Stage.ok&&UI.tab==='house'?jump('rmPhoto','camera','拍下現在的布嚕'):''}
+  ${jump('go:collection:memory','album','小屋相簿')}
+  ${jump('trCardBook','stampMail','旅行相冊與明信片')}
+  ${jump('trLaunchCam','camera','旅行佈景')}`});
+ACTS.rmPhoto=()=>{Sheet.closeAll();ACTS.hphoto()};
+ACTS.rmDesk=()=>Sheet.open({title:'書桌',body:()=>h`
+   ${jump('lifeResume','play','繼續上次')}
+   ${jump('go:journal:keep','heart','稍後收藏')}
+   ${jump('lifeList:task','list','生活任務')}
+   ${jump('log2:journal','edit','新增學習筆記')}
+   ${jump('go:health:journal','book','私人筆記')}`});
+ACTS.roomTools=()=>{
+ const z=W.scene==='park'?'living':W.zone;
+ const sorted=ROOMS.filter(([id])=>id!=='park').sort(([a],[b])=>Number(b===z)-Number(a===z));
+ Sheet.open({title:'家具與工具',body:()=>h`<div class="roomIndex">
+    ${sorted.map(([room,name])=>h`<section>${head2(name)}${Object.values(roomLinks).filter(a=>a[4]===room).map(([n,to,icon,cmd])=>jump(cmd,icon,n,to))}</section>`)}
+    </div>`})
+};
+
+
 function houseControls(){
  const room=W.scene==='park'?'park':W.zone;
  return h`<div class="rooms">${ROOMS.map(([id,n],i)=>h`<button data-a="hz:${id}" aria-pressed="${String(room===id)}">${ic(['house','moon','book','pot','move','sun'][i])}${n.replace('運動教室','教室')}</button>`)}</div>
  <div class="toys">${[['go:collection:closet','shirt','換裝'],['tray','layers','家具'],['housePanel:0','heart','表情'],['go:house:touch','petHand','摸摸'],['housePanel:1','paw','玩耍'],['go:ask','mic','對話']].map(([a,k,n])=>h`<button data-a="${a}">${ic(k)}${n}</button>`)}</div>
- <div class="toolTray">${Life.tray?h`<div class="chips x">${SPOTS[room].map(([id,n])=>chip('hs:'+id,n,false))}</div>`:''}<button data-a="tray">${ic(Life.tray?'down':'up')}${Life.tray?'收合家具':'使用家具'}</button></div>`
+ <div class="toolTray">${Life.tray?h`<div class="chips x">${chip('roomTools','工具清單',false)}${SPOTS[room].map(([id,n])=>chip('hs:'+id,n,false))}</div>`:''}<button data-a="tray">${ic(Life.tray?'down':'up')}${Life.tray?'收合家具':'使用家具'}</button></div>`
 }
 ACTS.tray=()=>{
+ if(!Stage.ok&&!Life.tray)return ACTS.roomTools();
  Life.tray=!Life.tray;
  if(Stage.ok){
   if(Life.tray){Life.oldZoom=W.zmT;W.zmT=Math.max(W.zmT||1,innerWidth>innerHeight?1.55:1.38)}
@@ -239,6 +294,7 @@ ACTS.tray=()=>{
 ACTS.housePanel=i=>Sheet.open({title:['混合表情','動作圖鑑','換裝','小屋設定','模型設定'][i],body:()=>h`${+i===2?jump('go:collection:closet','shirt','3D 衣帽間','服裝、配色和自由搭配'):+i===1?jump('books:move','album','動作收藏冊','自由旋轉、慢速及連續演出'):''}${toyPanel(i)}${+i===3?jump('housePanel:4','bone','模型與聲音'):''}${+i===1?jump('hcall','voice','叫布嚕過來'):''}`});
 for(const k of ['he','hclr','hc','hb','hmus','hlow','ht','hy','hw','hp','hcall','hphoto','callb','hs','hz','hsoft']){
  const old=ACTS[k];ACTS[k]=(...p)=>{
+   if(!Stage.ok&&k==='hz')return ACTS.roomTools();
    if(!Stage.ok&&!['hlow','hmus','hc','ht','hy','hw'].includes(k))return toast(Life.noGL?'需要支援 WebGL 2 的裝置':'布嚕準備中');
    if(!Stage.ok&&k==='hlow'){DB.setPref('low',!DB.pref('low',false));Sheet.refresh();return}
    if(!Stage.ok&&k==='hw'){DB.setPref('wear',{...DB.pref('wear',{}),[p[0]]:p[1]});Sheet.refresh();return}
@@ -259,6 +315,7 @@ PAGES.me=()=>h`<div class="myBluu">
  <div class="myQuick">${[['go:health:timeline','list','健康日誌'],['go:report','book','生活週報'],['go:health:stats','pulse','健康報告'],['go:sleep','moon','睡眠放鬆']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i>${n}</button>`)}</div>
  ${head2('偏好與資料')}
  ${jump('go:safe','safePin','個人資料保險庫')}
+ ${jump('space','tune','首頁與外觀')}
  ${jump('reminders','bell','提醒與通知')}
  ${jump('settings','gear','設定')}
  ${jump('about','info','關於布嚕')}
@@ -274,11 +331,14 @@ ACTS.settings=()=>{
     </div>
     ${tab===0?h`
       ${jump('nickname','user','暱稱',DB.pref('nickname','尚未設定'))}
-      ${jump('apSettings','apps','首頁與導覽','卡片、快捷鍵和圖示')}
+      ${jump('space','apps','首頁模式','卡片、導覽與配色')}
+      ${jump('spaceModules','layers','模組管理')}
       ${jump('modules','layers','健康工具顯示')}
       ${jump('reminders','bell','提醒與通知')}
+      ${sw('spaceGlobal:contrast3',DB.pref('contrast3',false),'高對比')}
+      ${sw('lifeTrack',DB.pref('space_continue',true),'記住課程與料理進度')}
       ${sw('pref2:largeText',DB.pref('largeText',false),'大字體')}
-      ${sw('pref2:reduce',Life.reduced(),'減少動態效果')}
+      ${sw('pref2:reduce',DB.pref('reduce',false),'減少動態效果')}
       ${sw('hlow',DB.pref('low',false),'低耗電模式','降低 3D 畫質與更新率')}
     `:tab===1?h`
       ${sw('mute',Snd.on,'音效')}
@@ -286,10 +346,11 @@ ACTS.settings=()=>{
       ${sw('pref2:quiet',DB.pref('quiet',false),'關閉朗讀')}
       ${jump('nightSettings','moon','晚安語音與鬧鐘')}
     `:tab===2?h`
+      ${sw('spaceGlobal:hideSummary',BluuSpace.privateView(),'隱私模式','隱藏摘要、最近工具與通知')}
       ${jump('go:safe','safePin','個人資料保險庫','加密文件、照片與備忘')}
       ${jump('locks','lock','健康工具密碼','各本日誌可分開上鎖')}
       <p class="note">未上鎖的資料在本機以明文保存</p>
-      ${AI.ok?sw('pref2:askOnline',DB.pref('askOnline',false),'允許雲端問答','提問、對話、冰箱與偏好可能傳給 AI'):''}
+      ${BluuApps.hidden(7)?'':jump('helpTools','spark','布嚕 AI','每次傳送前核對文字')}
       ${window.claude?.use?sw('cloudConsent',DB.pref('cloudOptIn',false),'私人空間同步','同步部分紀錄和照片，不含旅行與保險庫'):''}
     `:h`
       ${jump('deviceData','list','匯入裝置紀錄','Apple XML、CSV')}
@@ -321,11 +382,11 @@ const foodPhotos=photoCredit.map(f=>f[0]);
 // 讓桌機調整兩欄寬度。儲存百分比，切換裝置時仍由 CSS 保護最小欄寬。
 Life.split=function(){
  const grip=$('.divider'),layout=$('#layout');if(!grip)return;
- let fraction=Number(DB.pref('sceneFraction',57))||57;
+ let fraction=Number(BluuSpace.get('sceneFraction'))||57;
  const change=(v,persist)=>{
   fraction=Math.round(clamp(v,42,66));layout.style.setProperty('--main-column',fraction/(100-fraction)+'fr');
   grip.setAttribute('aria-valuenow',fraction);grip.setAttribute('aria-valuetext','小屋占 '+fraction+'%');
-  if(persist)DB.setPref('sceneFraction',fraction);
+  if(persist)BluuSpace.set('sceneFraction',fraction);
  };
  change(fraction,false);
  grip.onpointerdown=e=>{

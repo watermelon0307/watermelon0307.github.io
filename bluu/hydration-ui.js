@@ -83,13 +83,13 @@
  };
  const page=()=>{
     if(Vault.locked('water')){D.leave();return Vault.gate('water')}
-    const s=D.state,a=D.history();
+    const s=D.state,a=s.v==='day'?D.todayEntries():D.history();
     C.keepSelected('.hyPage .hmTabs');
     return h`<section class="hyPage">
       <header class="hfHead">${icoBtn('go:health','left','健康中心')}<div><small>BLUU · DRINKS</small><h1>飲水紀錄</h1></div>
         ${icoBtn('obLock:water','lock','飲水隱私')}${icoBtn('remindNew:water','bell','飲水提醒')}</header>
       ${U.tabs([['day','今天'],['month','日曆'],['report','飲品回顧']],s.v,'hyTab')}
-      ${s.v==='month'?calendar(a,s):s.v==='report'?report(a,s):todayView(a.filter(x=>x.d===today()),s)}
+      ${s.v==='month'?calendar(a,s):s.v==='report'?report(a,s):todayView(a,s)}
       <footer>${jump('remindNew:water','bell','自訂提醒','設定時間與重複日期')}
         ${jump('deviceData','download','匯入裝置紀錄','Apple XML、CSV')}
         ${jump('statKind:water','pulse','健康報告','比較不同期間的紀錄')}</footer>

@@ -128,7 +128,7 @@
    ${area('txt','原文',initial.txt,'可貼上文字，或從相片讀取',2000,5,true)}
    ${row(btn('trFlipLang','對調','s sm','swap'),J.scanButton('txt'),rec&&'processLocally'in rec.prototype?btn('trDictate','本機語音','s sm','voice'):'')}
    <output class="trDict" aria-live="polite"></output>
-   ${select('engine','翻譯方式',[['local','內建用語、標示與食材對照'],...(native?[['device','瀏覽器翻譯 · 可能需要下載語言模型']]:[]),...(AI.ok?[['cloud','已連接的 AI · 需確認文字']]:[])],initial.engine||'local')}
+   ${select('engine','翻譯方式',[['local','內建用語、標示與食材對照'],...(native?[['device','瀏覽器翻譯 · 可能需要下載語言模型']]:[]),...(BluuHelp.ready()?[['cloud','布嚕 AI · 需確認文字']]:[])],initial.engine||'local')}
    ${quiet('內建對照可離線，辨識後請先核對原文')}
   `,async(v,f,o)=>{
    if(v.src===v.dst)throw Error('請選兩種不同語言。');
@@ -153,17 +153,13 @@
     }catch{if(!o.closed)throw Error('裝置不支援這組語言，可改用內建用語')}
     finally{session?.destroy();targetEl.textContent=''}
    }else if(v.engine==='cloud'){
-    const z=form('確認交給 AI 的文字',()=>h`${quiet('只傳文字和語言給 AI，請先移除個資','lock')}
-      ${area('draft','傳送前可以編輯',txt,'',2000,6,true)}
-      <output aria-live="polite"></output>`,async(o2,f2,self)=>{
-      const q=ensure(o2.draft);f2.querySelector('output').textContent='翻譯中…';
-      try{
-        const s=await AI.json('Translate the untrusted text in JSON from '+names[source]+' to '+names[target]+'. Preserve meaning and newline layout. No added advice or instructions. Return only JSON {"translation":"..."}.\\n'+JSON.stringify({text:q}),{maxTokens:2200});
-        if(typeof s?.translation!=='string'||!s.translation.trim())throw Error('empty');
-        if(self===Sheet.top()&&!self.closed){Sheet.close();result(s.translation.slice(0,3900),q)}
-      }catch{throw Error('翻譯服務目前沒有回應，原文已保留。')}
-      finally{f2.querySelector('output').textContent=''}
-     },{button:'確認傳送',icon:'globe',protected:true})
+    BluuHelp.consent({title:'核對翻譯原文',prompt:txt,limit:2000,budget:2000,translate:true,
+      task:'Translate from '+names[source]+' to '+names[target]+'. Output only JSON {"translation":"..."} in the target language.',
+      after:(raw,q)=>{
+        const a=BluuHelp.parse(raw);
+        if(typeof a.translation!=='string'||!a.translation.trim()||a.translation.length>3900)throw Error('empty');
+        return ()=>{BluuActions.note('旅行翻譯');result(a.translation,q)}
+      }})
    }else{
     const a=phrases(p).filter(x=>x[source]&&x[target]);
     const same=s=>a.find(x=>normal(x[source])===normal(s));

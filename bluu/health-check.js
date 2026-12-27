@@ -26,10 +26,14 @@
  const boot=(m,n,cb)=>{
     const task={title:n,protected:true,body:()=>quiet('正在本機開啟資料…','book')};
     Sheet.open(task);
-    setTimeout(()=>{
+    setTimeout(async()=>{
        if(Sheet.top()!==task)return;
-       try{m();Sheet.close();cb()}
-       catch{if(Sheet.top()===task)Sheet.close();toast('這次未能開啟資料。可以先手動登記。')}
+       try{
+         if(m===M.names)await window.BluuPacks?.load('labels');
+         if(Sheet.top()!==task)return;
+         m();Sheet.close();cb()
+       }
+       catch{if(Sheet.top()===task){Sheet.close();toast('名錄未載入，可手動登記')}}
     },54)
  };
  function placePicker(){

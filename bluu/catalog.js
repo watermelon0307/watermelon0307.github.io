@@ -81,8 +81,8 @@ const BluuCatalog=(()=>{
      return true
    });
    if(K.fr){
-     const near=soonItems();
-     list=list.map(r=>[r,haveN(r)/(needs(r).length||1)+(near.some(f=>r.ing.some(i=>fkey(i.n)===fkey(f.n))) ? 0.15 : 0)])
+     const near=fridgeIndex().nearKeys;
+     list=list.map(r=>[r,haveN(r)/(needs(r).length||1)+(hasSoon(r,near) ? 0.15 : 0)])
               .sort((a,b)=>b[1]-a[1]).map(x=>x[0])
    }
    return {list,hidden:all.length-safe.length};

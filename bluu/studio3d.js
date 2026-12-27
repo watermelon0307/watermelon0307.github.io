@@ -47,10 +47,10 @@ const BluuStudio=window.BluuStudio={
  ],
  current:null,isolated:false,objectOnly:false,active:false,loop:false,paused:false,rate:1,
  items:new Map(),startClock:0,
- build(){
+ build(mkProp=mk){
   if(this.built)return;
   this.built=true;
-  const prop=(id,f)=>PROPS[id]=[{m:mk(f)}];
+  const prop=(id,f)=>PROPS[id]=[{m:mkProp(f)}];
   const ink='#304466',snow='#fffaf0',honey='#f4bc4f',coral='#ee7282',leaf='#78b483',denim='#385587';
   const base=(g,col,sz=1)=>{
     g.group([0,0,0],[0,0,0],q=>{
@@ -111,7 +111,7 @@ const BluuStudio=window.BluuStudio={
     g.ball([.097,.213,.02],[.082,.028,.022],leaf,{rot:[0,0,8]});
     g.group([-.101,.075,.217],[0,-24,0],q=>blossom(q,snow,.046))
   });
-  this.plinth=mk(g=>{
+  this.plinth=mkProp(g=>{
     g.cyl([0,-.188,0],.922,.965,.16,.065,'#93badf',{seg:64});
     g.cyl([0,-.09,0],.976,.948,.089,.034,'#fff7e7',{seg:64});
     g.torus([0,-.001,0],.862,.007,'#e7c88d',{seg:64});
@@ -123,9 +123,9 @@ const BluuStudio=window.BluuStudio={
       for(let i=-1;i<=1;i++)q.ball([i*.05,.002,.647+Math.abs(i)*.014],[.018,.005,.024],'#efc98e',{seg:9})
     })
   });
-  this.ground=mk(g=>g.cyl([0,-.285,0],22,22,.102,.009,'#d5e8f8',{seg:28}));
-  this.ball=mk(g=>g.ball([0,0,0],.08,snow,{seg:16}));
-  this.spark=mk(g=>star(g,'#ffcd60',.066));
+  this.ground=mkProp(g=>g.cyl([0,-.285,0],22,22,.102,.009,'#d5e8f8',{seg:28}));
+  this.ball=mkProp(g=>g.ball([0,0,0],.08,snow,{seg:16}));
+  this.spark=mkProp(g=>star(g,'#ffcd60',.066));
   poseParts();
   for(const n of HOME.nodes){
     if(!n.piece)continue;
@@ -133,7 +133,7 @@ const BluuStudio=window.BluuStudio={
     const list=this.items.get(id)||[];list.push({...n,w:new Float32Array(n.w)});
     this.items.set(id,list)
   }
-  this.pedestal=mk(g=>{
+  this.pedestal=mkProp(g=>{
     g.lathe([0,0,0],[[0,0],[.195,.002],[.21,.012],[.21,.037],[.162,.052],[.139,.207],[.197,.225],[.208,.236],[.204,.255],[0,.255]],'#f2d5ac',{seg:36});
     g.torus([0,.236,0],.201,.009,'#fff6dc',{seg:32});
     g.cyl([0,.26,0],.199,.197,.009,.004,'#ffecc7')

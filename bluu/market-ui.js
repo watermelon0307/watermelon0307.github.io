@@ -508,13 +508,10 @@ ACTS.receiveFood=(v,id)=>{
    v.weight=grams;
  }
  const meta=marketMeta(v),batch=uid('f'),weight=v.weight?+v.weight:null;
- const f=DB.put('fridge',batch,{n:d.n,q:+v.q,u:v.u,z:v.z,exp:v.exp,buy:v.buy,note:v.note.trim(),weight,batch,...meta});
- const record=flow('買',f.n,f.q,f.u,{...meta,d:v.buy,batch,weight,note:f.note});
- Market.tab=4;Sheet.close();UI.render();
- toast('已新增一批'+d.n,['復原',()=>{
-   if(DB.get('fridge',batch)!==f||DB.get('flow',record.id)!==record)return toast('這一批已更新，請從紀錄管理');
-   DB.del('fridge',batch);DB.del('flow',record.id);toast('已復原入庫')
- }])
+ const f={id:batch,n:d.n,q:+v.q,u:v.u,z:v.z,exp:v.exp,buy:v.buy,note:v.note.trim(),weight,batch,...meta};
+ const changes=[['fridge/'+batch,f],foodFlow('買',f.n,f.q,f.u,{...meta,d:v.buy||today(),batch,weight,note:f.note})];
+ if(!saveStock(changes,'食材入庫','已新增一批食材'))return;
+ Market.tab=4;Sheet.close();UI.render()
 };
 ACTS.foodUse=id=>{
  const f=DB.get('fridge',id);if(!f)return;
@@ -530,17 +527,12 @@ ACTS.useFood=(v,id)=>{
  if(!f||f!==Sheet.top()?.stock)return toast('這批庫存有變動，請重新開啟');
  const n=+v.used;if(!(n>0&&n<=f.q))return toast('請確認使用量');
  const left=+(f.q-n).toFixed(2);
- const a=left?DB.patch('fridge',id,PantryStock.adjust(f,left)):(DB.del('fridge',id),null);
- const log=flow('用',f.n,n,f.u,{note:v.note.trim(),batch:f.batch,weight:PantryStock.adjust(f,n).weight});
- Sheet.close();UI.render();
- toast('記下了這次使用量',['復原',()=>{
-   if(DB.get('fridge',id)!==a||DB.get('flow',log.id)!==log)return toast('庫存已變動，請重新核對');
-   DB.put('fridge',id,f);DB.del('flow',log.id);toast('已復原使用量')
- }])
+ const changes=[['fridge/'+id,left?{...f,...PantryStock.adjust(f,left)}:null],foodFlow('用',f.n,n,f.u,{note:v.note.trim(),batch:f.batch,weight:PantryStock.adjust(f,n).weight})];
+ if(saveStock(changes,'使用食材','已記下使用量')){Sheet.close();UI.render()}
 };
 ACTS.foodHistory=id=>{
  const f=DB.get('flow',id);if(!f)return;
- Sheet.open({title:f.n+'・'+f.d,body:()=>h`<form id="marketHistory" data-s="storeHistory:${id}">
+ Sheet.open({title:f.n+'・'+f.d,logRow:f,batchRow:f.batch&&DB.get('fridge',f.batch),body:()=>h`<form id="marketHistory" data-s="storeHistory:${id}">
   <p>${f.k==='買'?'購入':f.k==='用'?'使用':'移出'} ${nq(f.q,f.u)}${PantryStock.weight(f)}</p>
   ${f.k==='買'?marketMoney(f):''}
   <label class="fld"><span>紀錄備註</span><input name="note" value="${f.note||''}" maxlength="280" class="in"></label>
@@ -550,8 +542,14 @@ ACTS.foodHistory=id=>{
 ACTS.storeHistory=(v,id)=>{
  const f=DB.get('flow',id);if(!f)return;
  const meta=f.k==='買'?marketMeta(v):{};
- DB.patch('flow',id,{...meta,note:v.note.trim()});
- if(f.k==='買'&&f.batch&&DB.get('fridge',f.batch))DB.patch('fridge',f.batch,{...meta,note:v.note.trim()});
- Sheet.close();toast('紀錄已更新')
+ const a=f.batch&&DB.get('fridge',f.batch),s=Sheet.top(),patch={...meta,note:v.note.trim()};
+ if(s?.logRow!==f||s.batchRow!==a)return toast('庫存已變更，請重新核對');
+ const changes=[['flow/'+id,{...f,...patch}]];
+ if(f.k==='買'&&a)changes.push(['fridge/'+f.batch,{...a,...patch}]);
+ if(saveStock(changes,'修改食材紀錄','紀錄已更新')){Sheet.close();UI.render()}
 };
-ACTS.removeHistory=id=>ask2('刪除這筆紀錄？','目前的庫存數量會保留。','刪除',()=>{DB.del('flow',id);Sheet.close();toast('紀錄已刪除')});
+ACTS.removeHistory=id=>ask2('刪除這筆紀錄？','目前的庫存數量會保留。','刪除',()=>{
+ const row=DB.get('flow',id);
+ if(!row||Sheet.top()?.logRow!==row)return toast('紀錄已變更，請重新核對');
+ if(saveStock([['flow/'+id,null]],'刪除食材紀錄','紀錄已刪除')){Sheet.close();UI.render()}
+});

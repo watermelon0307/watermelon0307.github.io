@@ -8,7 +8,39 @@
     const x=get(k,id);
     if(x&&['box','stock','item'].includes(k))C.qr(H.uuid(k,x),text(x.code,x.n),'標籤只含本機編號，下載後可列印','BLUU-'+k+'-'+id)
  };
+ // Labels contain no personal IDs for shortcuts. Only these fixed openers
+ // are accepted. Scanning cannot save, confirm, send, or follow a URL.
+ const tags={
+    water:['飲水紀錄','hf_sip',()=>ACTS.log2('water'),()=>!Health.hidden('water')],
+    sleep:['睡眠日誌','hf_skybed',()=>ACTS.log2('sleep'),()=>!Health.hidden('sleep')&&!BluuApps.hidden(1)],
+    habit:['日常習慣','hf_board',()=>ACTS.log2('habit'),()=>!Health.hidden('habit')&&!BluuApps.hidden(4)],
+    color:['色彩日記','hf_bloom',()=>ACTS.lifeColor(),()=>!Health.hidden('journal')],
+    pantry:['我的冰箱','s_cook',()=>UI.go('kitchen','fridge'),()=>!BluuApps.hidden(3)],
+    resume:['繼續上次','s_wave',()=>ACTS.lifeResume(),()=>true]
+ };
+ const codeFor=id=>'BLUU#tool/'+id;
+ const shortcut=s=>typeof s==='string'&&Object.keys(tags).find(id=>s===codeFor(id));
+ const usable=id=>typeof id==='string'&&Object.hasOwn(tags,id)&&tags[id][3]();
+ const known=s=>!!shortcut(s)||H.resolve(s).length>0;
+ ACTS.hmToolTags=()=>Sheet.open({title:'快捷標籤',protected:true,body:()=>h`
+    ${row(btn('hmScan','掃描 QR 標籤','s sm','scan'),window.NDEFReader?btn('hmNfc','感應 NFC','s sm','hmTag'):'')}
+    ${quiet('只開啟工具，紀錄由你儲存','lock')}
+    ${head2('製作標籤')}
+    ${Object.entries(tags).filter(([id])=>usable(id)).map(([id,[label,icon]])=>h`
+       <div class="row">
+        <span class="ico f">${img(icon)}</span><strong class="grow">${label}</strong>
+        <button class="btn sm s" aria-label="${label} QR" data-a="hmToolQR:${id}">QR</button>
+        ${window.NDEFReader?h`<button class="btn sm s" aria-label="${label} NFC" data-a="hmNfc:tool:${id}">NFC</button>`:''}
+       </div>`)}
+    ${window.NDEFReader?'':quiet('此瀏覽器可使用 QR 標籤')}
+    ${jump('hmReader','hmTag','查找物品標籤')}`});
+ ACTS.hmToolQR=id=>{if(usable(id))C.qr(codeFor(id),tags[id][0],'只含工具代號，可下載列印','BLUU-tool-'+id)};
  function lookup(code){
+    const key=shortcut(code);
+    if(key){
+      if(!usable(key))return toast('此工具已隱藏');
+      Sheet.closeAll(true);return tags[key][2]()
+    }
     const found=H.resolve(String(code||'').trim());
     if(!found.length)return toast('這個編號沒有連結本機紀錄。');
     if(found.length===1){const {k,x}=found[0];return view(k,x.id)}
@@ -17,18 +49,18 @@
  ACTS.hmLocate=ACTS.hmReader=()=>K.form('讀取物品標籤',()=>h`
     ${row(btn('hmScan','掃描 QR 標籤','s sm','scan'),btn('hmScan:bar','掃描商品條碼','s sm','scan'),window.NDEFReader?btn('hmNfc','感應 NFC','s sm','hmTag'):'')}
     ${input('code','或輸入箱號、自訂編號或條碼','','text',{maxlength:112,req:true})}
-    ${quiet('物品或箱子可建 QR 標籤，只查本機'+(window.NDEFReader?'':'這個瀏覽器不支援 Web NFC。'),'lock')}`,v=>{
-      const s=K.ensure(v.code,'請填寫編號。');if(!H.resolve(s).length)throw Error('找不到本機紀錄，請確認編號。');
+    ${quiet('只查本機物品及快捷工具','lock')}`,v=>{
+      const s=K.ensure(v.code,'請填寫編號。');if(!known(s))throw Error('請確認本機編號');
       Sheet.close();lookup(s)
  },{protected:true,button:'查找物品',icon:'search'});
- ACTS.hmScan=k=>C.scan(code=>lookup(code),{barcode:k==='bar',label:k==='bar'?'掃描條碼':'掃描收納標籤',test:s=>H.resolve(s).length>0});
+ ACTS.hmScan=k=>C.scan(code=>lookup(code.trim()),{barcode:k==='bar',label:k==='bar'?'掃描條碼':'掃描收納標籤',test:s=>known(s.trim())});
  ACTS.hmNfc=(k,id)=>{
-    const write=['item','box','stock'].includes(k),item=write&&get(k,id);
+    const tool=k==='tool',write=tool||['item','box','stock'].includes(k),item=write&&!tool&&get(k,id);
     if(!window.NDEFReader)return toast('這個瀏覽器不支援 NFC。');
-    if(write&&!item)return;
+    if(tool?!usable(id):write&&!item)return;
     const ctrl=new AbortController(),{signal}=ctrl;
     const dlg={title:write?'寫入 NFC 標籤':'讀取 NFC 標籤',protected:true,
-      body:()=>h`${item?detailTop(k,item):''}${quiet(write?'請靠近空白標籤，只寫入物品編號':'靠近布嚕標籤，讀取後自動停止','hmTag')}
+      body:()=>h`${tool?h`<h3>${tags[id][0]}</h3>`:item?detailTop(k,item):''}${quiet(tool?'僅寫入工具代號，不含個人紀錄':write?'請靠近空白標籤，只寫入物品編號':'靠近布嚕標籤，讀取後自動停止','hmTag')}
         <p role="status" id="hmNfcMsg"></p>`,
       foot:()=>btn('hmNfcStart',write?'確認寫入空白標籤':'開始感應','wide','hmTag'),
       async run(){
@@ -38,8 +70,8 @@
        try{
         const reader=new NDEFReader();dlg.reader=reader;
         if(write){
-          await reader.write({records:[{recordType:'text',data:H.uuid(k,item)}]},{overwrite:false,signal});
-          if(!signal.aborted&&Sheet.top()===dlg){Sheet.close();toast('已寫入本機識別碼。')}
+          await reader.write({records:[{recordType:'text',data:tool?codeFor(id):H.uuid(k,item)}]},{overwrite:false,signal});
+          if(!signal.aborted&&Sheet.top()===dlg){Sheet.close();toast(tool?'已寫入快捷標籤':'已寫入本機識別碼')}
         }else{
           reader.onreadingerror=()=>msg('無法讀取，請再靠近一點。');
           reader.onreading=({message})=>{
@@ -47,7 +79,7 @@
             for(const r of message.records){
              if(r.recordType!=='text'||(r.data?.byteLength||0)>128)continue;
              const raw=new TextDecoder().decode(r.data);
-             if(!/^BLUU#/.test(raw)||!H.resolve(raw).length)continue;
+             if(!/^BLUU#/.test(raw)||!known(raw))continue;
              Sheet.close();lookup(raw);return
             }
             msg('標籤沒有連結這台裝置的資料。')

@@ -21,7 +21,8 @@ window.BluuCenter=(()=>{
     ...Object.entries(JOURNALS).map(([k,[n]])=>[k,n,'go:health:'+k,healthArt[k],k])];
  let group='common';
  const tools=(selected)=>{
-    const shown=areas().filter(x=>!x[4]||!Health.hidden(x[4]));
+    const shown=areas().filter(([id,,,,kind])=>kind?BluuApps.allowed('h_'+kind):
+        id==='@move'?BluuApps.allowed('move'):id==='@kitchen'?BluuApps.allowed('kitchen'):true);
     const idx=new Map(shown.map(x=>[x[0],x]));
     const tools=(groups.find(g=>g[0]===selected)||groups[0])[2];
     const list=tools.length?tools.map(k=>idx.get(k)).filter(Boolean):shown;

@@ -20,7 +20,7 @@ Object.assign(Album,{
  async removePhoto(table,id){
   const old=DB.get(table,id);if(!old)return;
   const m=DB.m[table+'/'+id];DB.del(table,id);DB.saveNow();
-  if(DB.full){DB.m[table+'/'+id]=m;return toast('未能刪除，請再試一次')}
+  if(DB.full){DB.replace(table+'/'+id,m);return toast('未能刪除，請再試一次')}
   Sheet.closeAll();if(old.ph)await Photo.del(old.ph);
   toast('已刪除');UI.render()
  },

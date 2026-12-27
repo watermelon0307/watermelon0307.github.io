@@ -55,28 +55,27 @@ const Vault={
   this.release(k);
  },
  release(k){
+  window.BluuActions?.clear();window.BluuFind?.clear();Ask.clearPrivate();
   if(window.BluuGarden?.keys.includes(k))window.BluuGarden.leave();
   this.epoch++;this.open.delete(k);
   for(const [id,row] of this.records)if(row.kind===k)this.records.delete(id)
  },
  hide(){
+   window.BluuActions?.clear();window.BluuFind?.clear();
    window.BluuGarden?.leave();
    this.epoch++;
-   if(!this.open.size){if(Sheet.st.some(o=>o.protected))Sheet.closeAll();return}
+   const forgot=Ask.clearPrivate();
+   if(!this.open.size){
+     if(Sheet.st.some(o=>o.protected))Sheet.closeAll();
+     if(forgot&&UI.tab==='ask'&&!Player.on&&!Cook.on&&!Edit.on)UI.render();
+     return
+   }
    this.open.clear();this.records.clear();CareViews.selection=null;CareViews.calendar=null;
-   Ask.log=Ask.log.filter(x=>!x.private);
    const active=Sheet.st.some(o=>o.protected||o.draft||o.privatePage);
    if(active)Sheet.closeAll();else if(Sheet.st.length&&Sheet.top().lockList)Sheet.refresh();
    if(!Player.on&&!Cook.on&&!Edit.on)UI.render()
  },
- commit(entries){
-   const previous=DB.m,stamp=Date.now();DB.m={...previous};
-   for(const [k,v] of entries)DB.m[k]=v===null?{t:stamp,x:1}:{t:stamp,v};
-   DB.saveNow();
-   if(DB.full){DB.m=previous;return false}
-   for(const [k] of entries)DB.touch(k);
-   return true
- },
+ commit(entries){return DB.commit(entries)},
  async set(k,pw,mode){
    const token=this.epoch,old=DB.get('lock',k);
    if(!this.kinds.includes(k)||!SecureStore.available())throw Error('unavailable');
@@ -131,7 +130,7 @@ ACTS.locks=()=>Sheet.open({title:'健康工具密碼',lockList:true,body:()=>h`
    const has=Vault.has(k),locked=Vault.locked(k);
    return h`<div class="pendingRow">${jump((!has?'pass:set:':locked?'pass:open:':'relock:')+k,has?'lock':JOURNALS[k][1],JOURNALS[k][0],!has?'設定獨立密碼':locked?'已上鎖 · 點選解鎖':'已解鎖 · 立即上鎖')}${has?btn('pass:remove:'+k,'停用','s sm'):''}</div>`
  })}`});
-ACTS.relock=k=>{Vault.lock(k);CareViews.selection=null;CareViews.calendar=null;Ask.log=Ask.log.filter(x=>!x.private);UI.render();if(Sheet.st.length)Sheet.refresh();toast('已上鎖')};
+ACTS.relock=k=>{Vault.lock(k);CareViews.selection=null;CareViews.calendar=null;Ask.clearPrivate();UI.render();if(Sheet.st.length)Sheet.refresh();toast('已上鎖')};
 ACTS.pass=(mode,k,next)=>{
  if(!SecureStore.available())return toast('目前的瀏覽器無法使用加密功能');
  const title=({set:'設定密碼',open:'解鎖',remove:'停用加密'})[mode],name=JOURNALS[k][0];

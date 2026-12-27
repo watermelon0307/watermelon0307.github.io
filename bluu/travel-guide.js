@@ -53,7 +53,7 @@
   for(const [name,b]of Object.entries(doc.images))doc.images[name]=await b;
   return doc
  }
- const guide=async(p,selected)=>finish(core(p,selected));
+ const guide=async(p,selected)=>{if(info('map',selected))await window.BluuPacks?.load('land');return finish(core(p,selected))};
  const exportName=(p,kind)=>'BLUU-'+p.start+'-'+kind;
  function begin(p){
   form('我的旅行攻略書',()=>h`

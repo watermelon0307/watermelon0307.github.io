@@ -140,9 +140,11 @@
  };
  ACTS.skVersus=id=>{
     const list=products(true);if(list.length<2)return toast('至少要登記兩件產品才能比較。');
-    form('選擇比較產品',()=>h`${quiet('選取兩或三件。','compare')}${list.map(x=>check('pick',idLabel(x),x.id===id,x.id))}`,(v,f)=>{
+    form('選擇比較產品',()=>h`${quiet('選取兩或三件。','compare')}${list.map(x=>check('pick',idLabel(x),x.id===id,x.id))}`,async(v,f)=>{
        const ids=C.ticks(f,'pick'),items=ids.map(get).filter(Boolean);
        if(items.length<2||items.length>3)throw Error('請選擇兩件或三件產品。');
+       await window.BluuPacks?.load('inci');
+       if(!f.isConnected)return;
        Sheet.open({title:'產品比較',protected:true,body:()=>versus(items)})
     },{protected:true,button:'比較產品',icon:'compare'})
  };
