@@ -72,7 +72,11 @@ try{
   await until(()=>page.evaluate(()=>T.cards()[0].st==='done'&&T.cards()[0].doneId),'拍好',45000); assert.equal(posts().length,1,'重開不重送');
   const vid=await page.evaluate(()=>JSON.parse(T.db.get("SELECT meta FROM messages WHERE id=?",T.cards()[0].doneId).meta)); assert.equal(vid.video.w,640); assert.match(vid.action.image,/^\/uploads\/g_/);
   assert.deepEqual((await page.evaluate(()=>T.api('chat-videos'))).keys,[vid.video.key],'清理時認得還在用');
-  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html')); await (await frame('Settings.dc.html')).evaluate(()=>{WOS.conversationIntent.send('r_mei');WOS.go('Main.dc.html');});
+  await page.evaluate(()=>WarmthOS.nav('Settings.dc.html'));
+  const settings=await frame('Settings.dc.html');
+  // iframe 取得網址時，共用的導覽腳本可能還沒載入。
+  await settings.waitForFunction(()=>window.WOS?.conversationIntent?.send && typeof WOS.go==='function');
+  await settings.evaluate(()=>{WOS.conversationIntent.send('r_mei');WOS.go('Main.dc.html');});
   const m2=await frame('Main.dc.html'), pic=m2.locator('.xp-pic').last(); await pic.waitFor({timeout:30000}); await pic.scrollIntoViewIfNeeded(); await page.waitForTimeout(700); await shot('05-done');
   assert.match(await m2.locator('body').innerText(),/AI 生成/); assert.match(await pic.getAttribute('aria-label'),/影片/);
   await pic.click(); const v=m2.locator('.xp-view video'); await v.waitFor(); await until(()=>v.evaluate(e=>e.readyState>=2&&e.videoWidth===640),'播得出來'); await shot('06-play'); await m2.locator('.xp-view [data-x="close"]').click();
