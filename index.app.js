@@ -2942,7 +2942,7 @@ class RIA {
     } finally {
       t.free();
     }
-    return this.owner.dirty(this.sql), { changes: this.owner.db.getRowsModified(), lastInsertRowid: 0 };
+    return this.owner.dirty(this.sql,false,A), { changes: this.owner.db.getRowsModified(), lastInsertRowid: 0 };
   }
 }
 // 新舊快取交替時，搜尋輔助檔缺失仍可開啟資料庫與比對一般文字。
@@ -2995,15 +2995,20 @@ class FIA {
   agendaRevision = 0;
   roleRevision = 0;
   sqlChanged = true;
-  dirty(sql, deviceOnly=false) {
+  dirty(sql, deviceOnly=false, values=null) {
     if (!deviceOnly) this.sqlChanged=true;
     if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
     if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
-    if (!sql || /\b(messages|turns|rollback)\b/i.test(sql)) {
+    if (!sql || /\b(messages|turns|rollback|attach|detach|vacuum)\b/i.test(sql)) {
       ++this.messageRevision;
-      this.chatIndex?.close();
+      const active = this.chatIndex;
+      if (active) {
+        let keep = false;
+        try { keep = active.noteWrite?.(sql,values) === true; } catch {}
+        if (!keep) active.close();
+      }
       this.chatIndexTooLarge = null;
     }
     // jobs 和 inner_state 的背景寫入不會更動角色資料。
@@ -3139,6 +3144,7 @@ class FIA {
     }
   }
   close() {
+    this.searchClosed = true;
     this.chatIndex?.close();
     this.characterRows.clear(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
     ywWatchSaveExit();
@@ -51935,31 +51941,36 @@ async function ywSearchMessages(e, conversation, req) {
     where.push("m.created_at>=? AND m.created_at<?");
     bindings.push(after,until);
   }
+  const includeCaption = !!(filter || day);
   if (needle) {
-    const includeCaption = !!(filter || day), db = e.db;
-    // A date range is already indexed. Keep a single hot thread, with no
-    // persistent plaintext search cache and no per-character worker fan-out.
-    if (!day && req.query("indexed") !== "0" && globalThis.Worker && db.raw) {
-      const revision = db.raw.messageRevision;
-      let ids;
-      try {
-        const { candidates } = await import("./os/chat-search-index.mjs");
-        ids = await candidates(db,conversation,needle,includeCaption,req.raw.signal);
-      } catch { /* A missing worker, CSP or an older offline bundle can still use SQL. */ }
-      if (req.raw.signal.aborted) return [];
-      if (ids && revision === db.raw.messageRevision) {
-        if (!ids.length) return [];
-        where.push("m.rowid IN (SELECT value FROM json_each(?))");
-        bindings.push(JSON.stringify(ids));
-      }
-    }
     const caption = includeCaption ? " || ' ' || COALESCE(json_extract(m.meta,'$.caption'),'')" : "";
     where.push(`instr(yw_fold(m.content${caption} || ' ' || COALESCE(json_extract(m.meta,'$.sub'),'')),?) > 0`);
     bindings.push(needle);
   }
-  const rows = e.db.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+  const db = e.db, signal = req.raw.signal, limit = filter || day ? 60 : settings.searchLimit;
+  let lookup = '';
+  const owner = db.raw;
+  if (owner && !owner.inTx) {
+    const revision = owner.messageRevision;
+    let ids;
+    try {
+      const {findPositions} = await import("./os/chat-search-index.mjs");
+      ids = await findPositions(db,conversation,{signal,needle,includeCaption,where,bindings,limit,
+        day:day ? [after,until] : null,indexed:req.query("indexed")!=="0"});
+    } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
+    if (signal.aborted || db!==e.db || owner!==db.raw || owner.searchClosed) return [];
+    if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {
+      if (!ids.length) return [];
+      where.push("m.rowid IN (SELECT value FROM json_each(?))");
+      bindings.push(JSON.stringify(ids));
+      // Give the tiny candidate list rowid lookups instead of another walk
+      // of the conversation/date index just to order a handful of results.
+      lookup = ' NOT INDEXED';
+    }
+  }
+  const rows = db.all(`SELECT m.* FROM messages m${lookup} LEFT JOIN turns t ON t.id=m.turn_id
      WHERE ${where.join(" AND ")}
-     ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`, ...bindings, filter || day ? 60 : settings.searchLimit);
+     ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`, ...bindings, limit);
   const names = new Map();
   return rows.map(ea).map(m => {
     if (!names.has(m.sender)) names.set(m.sender,osA(e,m.sender));

@@ -363,6 +363,10 @@ async function verify(mode) {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
       report.scroll=await (await import('./chat-scroll.mjs')).verifyScroll(page,frame,baseline);
+      if (!baseline) {
+        await import('./chat-pages.test.mjs');
+        report.longSearch=await (await import('./search.mjs')).verifyLongThread(page,'room_17',report.errors);
+      }
     } else if(mode==='rooms') {
       assert.equal(await page.evaluate(()=>WarmthFluid.policy.preload),true);
       report.rooms=await switchRooms(frame);
