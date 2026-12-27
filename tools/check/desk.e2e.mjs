@@ -105,7 +105,7 @@ try {
 
   // 7 重新打開：排版還在，不會自己多出圖示；別的分頁改了排版，主畫面跟著變
   home = await boot();
-  assert.deepEqual((await lay()).pages.flat().length, 15);
+  assert.deepEqual((await lay()).pages, s.pages);
   await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('warmth.home.layout')); o.L.pages[1].push('sc_habits'); const v = JSON.stringify(o); localStorage.setItem('warmth.home.layout', v); });
   await home.waitForFunction(() => WOS.instance().state.L.pages.flat().includes('sc_habits'));
   assert.ok(await home.locator('[data-app="sc_habits"]').count());

@@ -1,0 +1,26 @@
+.ck-place{max-width:880px;margin:0 auto;container-type:inline-size;--blue:#32577b}
+.ck-place button{font:inherit;cursor:pointer;text-align:start;min-width:0;touch-action:manipulation}
+.ck-place button:active{transform:scale(.985)}
+.ck-place i{font-style:normal;font-size:1.2em}
+.ck-place img{object-fit:contain;flex:none}
+.ck-place .ck-hero,.ck-place .ck-pair{display:flex;width:100%;align-items:center;justify-content:space-between;padding:22px;gap:12px;color:var(--blue);background:linear-gradient(120deg,#e7f4ff,#c7e3fb);border-radius:24px;overflow:hidden}
+.ck-place .ck-hero{position:relative;min-height:170px}
+.ck-hero>span{position:relative;z-index:1}
+.ck-hero strong,.ck-hero b{display:block}
+.ck-hero strong{margin:10px 0 16px;line-height:1.25;font-size:clamp(1.3rem,5cqw,1.95rem)}
+.ck-hero small{font-weight:750;font-size:.74rem;letter-spacing:.13em}
+.ck-hero img{width:44%;height:100%;position:absolute;object-fit:cover;inset:0 0 auto auto;mask-image:linear-gradient(to right,transparent,#000 38%)}
+.ck-hero b{font-size:.85rem;background:#fff9;border-radius:30px;width:fit-content;padding:6px 12px}
+.ck-tools{margin:16px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ck-tools button{display:flex;align-items:center;gap:10px;background:var(--card,#ffffff70);border:1px solid var(--line-2);padding:14px;border-radius:18px}
+.ck-tools img{width:clamp(44px,8cqw,68px);height:auto;filter:drop-shadow(0 5px 5px #76543619)}
+.ck-tools small,.ck-pair small{display:block;margin-top:5px;font-size:.82rem;line-height:1.5;opacity:.8}
+.ck-place .ck-pair{background:linear-gradient(120deg,#fff4d7,#ffe6b8);color:#664720;padding:16px 20px}
+.ck-pair span{flex:1}
+.ck-pair i{font-size:1.9rem}
+.ck-local{display:flex;gap:5px 22px;flex-wrap:wrap;margin:14px 0}
+.ck-local button{font-size:.93rem;font-weight:600;padding:8px 0;min-height:40px}
+.ck-local span{padding-inline-start:7px}
+.ck-place p{font-size:.85rem;line-height:1.65}
+@container(max-width:630px){.ck-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container(max-width:450px){.ck-tools button{display:block;text-align:center;padding:10px 5px 14px}.ck-tools img{margin:auto auto 6px;display:block}.ck-tools b{font-size:1rem}.ck-tools small{font-size:.76rem}.ck-place .ck-hero{min-height:150px;padding:16px 12px}.ck-hero b{font-size:.78rem}.ck-place .ck-pair{padding:15px 12px}.ck-local{gap:4px 16px}}

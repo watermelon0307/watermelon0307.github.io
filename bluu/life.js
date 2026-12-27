@@ -31,7 +31,7 @@ const Life={
  },
  refreshDate(){if(this.day!==today()&&!Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on){this.day=today();UI.soft()}},
  motion(){document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
- change(){ window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
+ change(){ window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(){
    const b=document.body;b.dataset.sub=UI.sub;
    b.classList.toggle('compact',DB.pref('mini',false));
@@ -251,6 +251,7 @@ ACTS.relax=()=>{UI.go('sleep');ACTS.relaxStart()};
 PAGES.me=()=>h`${title2('PROFILE','我的',icoBtn('settings','gear','設定'))}
  <div class="profile">${img('e_avatar')}<div><h2>${DB.pref('nickname','布嚕的好朋友')}</h2><p>${DB.cloud?'已連接私人空間':'資料保存在此裝置'}</p></div>${icoBtn('nickname','edit','修改暱稱')}</div>
  <div class="twins">${jump('go:apps','apps','全部應用')}${jump('go:travel','suitcase','旅行手帳')}</div>
+ ${window.BluuChizu?.homeRow()||''}
  ${head2('我的健康','go:health','健康中心')}${Health.summary()}
  ${jump('go:health:timeline','list','健康日誌','查看所有紀錄')}
  ${jump('go:report','book','生活週報','活動、餐桌與美食手帳')}

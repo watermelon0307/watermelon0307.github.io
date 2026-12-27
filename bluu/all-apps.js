@@ -39,6 +39,7 @@ const BluuApps=window.BluuApps=(()=>{
  ['shop','採買清單','pantryBag','go:kitchen:shop',4,'要買的食材','g_k_shop','採買'],
  ['ledger','伙食帳本','wallet','go:kitchen:ledger',4,'採買與餐費','g_k_coin','帳本'],
  ['mealbook','美食手帳','camera','go:kitchen:diary',4,'照片與心得','g_k_diary','手帳'],
+ ['chizu','芝芝連動','apps','go:chizu',5,'CHIZU 吃什麼 待辦 日程 收支管理','g_k_link','芝芝'],
  ['weekly','生活週報','book','go:report',5,'一週回顧','s_report','週報'],
  ['stats','健康報告','pulse','go:health:stats',5,'期間查詢、PDF 與試算表','s_book','報告'],
  ['settings','設定','gear','settings',5,'個人化、資料與隱私','','設定'],
