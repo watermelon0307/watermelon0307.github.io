@@ -50564,7 +50564,7 @@ class UxA {
     else if (ywCl?.key && t.voiceId && globalThis.YWVoiceAPI?.speak) {
       // SiliconFlow（yw-voice-api.js）：失敗時自己丟出「語音服務錯誤 <狀態碼>」
       ({ res: a, ext: ywExt, mime: ywMime } = await globalThis.YWVoiceAPI.speak(t.provider, { key: ywCl.key, region: ywCl.region, text: A, voice: t, stream, signal }));
-      s = Xs.join(this.dir, `${n}.${ywExt}`);
+      // The caller already passed the MP3 cache path. Other formats are playback-only.
     } else return null;
     if (signal.aborted) {
       a.body?.cancel().catch(()=>{});
@@ -50587,7 +50587,7 @@ class UxA {
     if (!bytes.byteLength) throw new Error("語音服務未回傳音訊");
     const audio=new Uint8Array(bytes);
     lease?.check();
-    ywSpeechCache.save(s,audio,lease);
+    if (ywExt === "mp3") ywSpeechCache.save(s,audio,lease);
     return {bytes:audio,mime:ywMime};
   }
   async clone(A, t, i) {
