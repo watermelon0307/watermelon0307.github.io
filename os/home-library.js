@@ -70,7 +70,18 @@
         if (inst.state.fo && !D.unlocked('phone') && !inst.state.F[inst.state.fo]) inst.setState({fo:null});
       }
     });
-    import('./context-menu.js').then(({registerMenu})=>{
+    let folderPending;
+    inst.loadFolderDrag=()=>{
+      if(inst.pressFolder || folderPending)return;
+      folderPending=import('./desk/folders.mjs').then(({press})=>{
+        if(!root.isConnected)return;
+        inst.pressFolder=press;
+        if(inst.state.fo)inst.setState({});
+      }).catch(()=>{
+        if(root.isConnected && inst.state.fo)inst.flash('暫時無法拖曳，可點「移出 App」');
+      }).finally(()=>{folderPending=null;});
+    };
+    import('./context-menu.js').then(({registerMenu,openMenuFor})=>{
       const key='warmth.home.labels.v1';
       const read=()=>{
         try {
@@ -101,19 +112,35 @@
       };
       publish();
       if(changed)inst.setState({});
-      const original=inst.longPress;
-      inst.longPress=function(){
-        if(!this.state.edit&&this.g?.wid)return;
-        if(!this.state.edit&&this.g?.id&&Object.hasOwn(this.A,this.g.id))return;
-        return original.call(this);
-      };
-      registerMenu('[data-app] .app',node=>{
+      inst.canHoldMenu=g=>g.node && (g.wid || g.id && (Object.hasOwn(inst.A,g.id)||Object.hasOwn(inst.state.F,g.id)));
+      function pressed(node) {
+        clearTimeout(inst.lpT);
+        const g=inst.g;
+        if (g?.mode==='lift' && g.node?.contains(node)) {
+          queueMicrotask(()=>{
+            if (inst.g===g) g.menu=document.querySelector('dialog.warmth-context[open]');
+          });
+        } else inst.cancelHomePointer();
+      }
+      const appActions=node=>{
         const id=node.closest('[data-app]').dataset.app;
         const {L,edit}=inst.state;
         const at=inst.where(L,id);
+        if (!edit && at && inst.state.F[id]) {
+          const folder=inst.state.F[id];
+          pressed(node);
+          return [
+            {label:'打開資料夾',run:()=>inst.openFolder(id)},
+            {label:'重新命名',run:()=>inst.openFolder(id,false,'rename')},
+            {label:'更換外觀',run:()=>inst.openFolder(id,false,'style')},
+            {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})},
+            {label:'解散資料夾',confirm:'解散「'+folder.n+'」？所有 App 都會留在桌面。',run:()=>{
+              if(inst.state.F[id]===folder) inst.dissolveFolder(id);
+            }}
+          ];
+        }
         if(edit||!at||!Object.hasOwn(inst.A,id))return [];
-        clearTimeout(inst.lpT);
-        inst.g=null;
+        pressed(node);
         const app=inst.A[id];
         const group=at.z==='dock'?L.dock:L.pages[at.p];
         function move(delta){
@@ -152,14 +179,13 @@
             if(inst.where(inst.state.L,id))inst.removeApp(id);
           }}
         ];
-      });
-      registerMenu('.wgw[data-wg]',node=>{
+      };
+      const widgetActions=node=>{
         const id=node.dataset.wg;
         const {wl,edit}=inst.state;
         const widget=wl.find(w=>w.id===id);
         if(edit||!widget)return [];
-        clearTimeout(inst.lpT);
-        inst.g=null;
+        pressed(node);
         const [name,supported]=inst.WT[widget.k];
         const sizes=Object.entries({s:'小',m:'中',l:'大'}).map(([sz,label])=>{
           const onPage=inst.wOn(widget.p,wl).map(w=>w.id===id?{...w,sz}:w);
@@ -179,7 +205,13 @@
           {label:'進入拖曳編輯',run:()=>inst.setState({edit:true})},
           {label:'移除小組件',confirm:'移除「'+name+'」及其桌面設定？',run:()=>inst.wRm(id)}
         ];
-      });
+      };
+      registerMenu('[data-app] .app',appActions);
+      registerMenu('.wgw[data-wg]',widgetActions);
+      inst.openHeldMenu=g=>{
+        const node=g.wid?g.node:g.node?.querySelector('.app');
+        if (node?.isConnected) openMenuFor(node,g.wid?widgetActions:appActions);
+      };
       root.dataset.iconMenus='ready';
     }).catch(()=>{ /* 舊離線快取仍使用原本的桌面手勢 */ });
     // 主畫面上的「通信」：短信頁的分頁、應用中心與 App 資料庫用 Home.dc.html#phone/<分頁> 打開

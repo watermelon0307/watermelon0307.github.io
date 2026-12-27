@@ -286,3 +286,14 @@ if (SHOTS) {
 }
 console.log(JSON.stringify(result));
 console.log('home-widgets ok');
+
+// Keep the launcher interactions in the desktop suite. Screenshot-only
+// runs use the widget fixtures above. CDP touch is Chromium-specific.
+if (!SHOTS) {
+  await import('./home-folders.test.mjs');
+  const {verifyHomeDrag}=await import('./home-drag.e2e.mjs');
+  const touch=process.env.CHECK_WEBKIT!=='1';
+  await verifyHomeDrag();
+  await verifyHomeDrag({touch});
+  await verifyHomeDrag({touch,folder:true});
+}
