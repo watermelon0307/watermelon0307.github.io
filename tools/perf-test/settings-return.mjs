@@ -129,8 +129,11 @@ export async function verifySettings(page, chat, baseline) {
     assert.equal(await homeSettings.locator('#sthub').evaluate(el=>el.scrollTop),0);
     assert.equal(await homeSettings.evaluate(()=>WOS.instance().state.low),true);
     await homeSettings.locator('.sh-cat[data-cat="account"]').click();
+    // Wait for the category to be visible before simulating a return from a child page.
+    const language=homeSettings.locator('#stmain.sh-mode-f [data-wos="lang"]');
+    await language.waitFor({state:'visible'});
     await homeSettings.evaluate(()=>document.dispatchEvent(new CustomEvent('wos:uncovered')));
-    assert.ok(await homeSettings.locator('#stmain.sh-mode-f [data-wos="lang"]').isVisible());
+    assert.ok(await language.isVisible(),'Returning from a child page must keep the account category open');
     await home();
     const linked=await nav('Settings.dc.html#notify');
     await linked.locator('#stmain.sh-mode-f .sh-back').waitFor({state:'visible'});
