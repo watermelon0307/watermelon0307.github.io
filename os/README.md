@@ -542,3 +542,12 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
   - `bridge.js` 的 `WOS.embedFrame` 讓它借外殼，返回＝回消息分頁。
 - 前端規格（三種寬度、點擊流程、彈窗、動畫、空狀態、載入、沒做的部分）：`docs/character-hub.md`。
 - 測試：`tools/hub-test/engine.test.mjs`、`tools/hub-test/hub.e2e.mjs`。
+
+## RE:CORE 本機效能診斷
+
+從「我的 → 外觀與主題 → 性能與流暢度 → 開發者診斷」取樣。面板顯示當下分頁的資料。
+
+- `os/fluid.js` 保存最近 240 筆本機 API 呼叫與 240 筆聊天模型請求。合併讀取只算一次，取消另列。延遲計到取得 Response，串流完成和模型首字分開計。模型依同一分頁的轉接器編號分組，首字 P50 僅使用已開始輸出文字的請求。用量只列模型實際回報的輸入和輸出，失敗也可能有用量。帳務請查交易明細。
+- 只有手動開啟 Web Vitals 才會下載 `os/page-vitals.mjs` 及隨附的 `web-vitals`。從下次啟動起，依身分在本機保留最多 30 次造訪。每次進入背景或還原頁面時更新。關閉會移除兩個 `warmth.local.web-vitals.v1` 系列項目，並停止觀測。設定與紀錄均排除於雲端存檔。
+- P75 按實際樣本數計算，顯示本版與最近使用的另一個版本。首頁就緒是導覽起點到 `wos:home-ready`。LCP、INP 和 CLS 測量最外層網頁，內嵌應用互動另列。瀏覽器不支援或還沒有樣本時顯示「—」。小樣本僅作本機診斷，不代表所有使用者。
+- 測試可執行 `node tools/perf-test/diagnostics.test.mjs`、`node tools/perf-test/visits.e2e.mjs`、`node tools/perf-test/visit-panel.e2e.mjs`、`node tools/perf-test/fluid.e2e.mjs` 與 `PERF_ONLY=stream node tools/perf-test/perf.mjs`。

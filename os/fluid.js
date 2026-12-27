@@ -1,4 +1,4 @@
-// One policy per OS window. Keep measurements in memory, never collect text,
+// One policy per OS window. Only opt-in visit numbers persist. Never collect text,
 // request URLs, account identifiers, SQL or provider names.
 (() => {
   'use strict';
@@ -72,7 +72,7 @@
   let merged=0, reads=0;
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -211,8 +211,139 @@
     resumed=true;
   }
 
+  // One row per actual local dispatch or model attempt. No response, model
+  // name, request, identity or exception survives the call. Assign an opaque
+  // number to a cached adapter, never a stable cross-session fingerprint.
+  const apiRows=[], modelRows=[], ordinals=new WeakMap();
+  const buckets=['inbox','roles','memories','social'];
+  let nextOrdinal=1;
+  function addResult(rows,ms,state) {
+    if (!Number.isFinite(ms) || ms<0 || !['ok','failed','cancelled'].includes(state)) return;
+    const row={ms,state};
+    rows.push(row);
+    if (rows.length>240) rows.shift();
+    return row;
+  }
+  function apiResult(group,ms,state) {
+    const row=addResult(apiRows,ms,state);
+    if (row) row.group=buckets.includes(group)?group:'other';
+  }
+  function modelCall(ref,ms,first,usage,state) {
+    if (!ref || typeof ref!=='object') return;
+    const row=addResult(modelRows,ms,state);
+    if (!row) return;
+    if (!ordinals.has(ref)) ordinals.set(ref,nextOrdinal++);
+    row.adapter=ordinals.get(ref);
+    if (Number.isFinite(first) && first>=0 && first<=ms) row.first=first;
+    // Report measured usage only. Do not estimate from prompts or read any
+    // billing ledgers. A failed attempt can also report usage.
+    if (Number.isSafeInteger(usage?.input) && usage.input>=0 &&
+        Number.isSafeInteger(usage.output) && usage.output>=0) {
+      row.input=usage.input;
+      row.output=usage.output;
+    }
+  }
+  function times(numbers) {
+    if (!numbers.length) return null;
+    const a=numbers.sort((a,b)=>a-b);
+    const p=q=>+a[Math.ceil(q*a.length)-1].toFixed(1);
+    return {n:a.length,mean:+(a.reduce((s,n)=>s+n,0)/a.length).toFixed(1),p50:p(.5),p75:p(.75)};
+  }
+  function outcome(rows) {
+    const ok=rows.filter(r=>r.state==='ok').length;
+    const failed=rows.filter(r=>r.state==='failed').length;
+    const n=rows.length, cancelled=n-ok-failed;
+    return {n,ok,failed,cancelled,success:ok+failed ? +(100*ok/(ok+failed)).toFixed(2) : null,
+      latency:times(rows.filter(r=>r.state!=='cancelled').map(r=>r.ms))};
+  }
+  function summarize(rows,field,describe) {
+    const groups=new Map();
+    for (const row of rows) {
+      if (!groups.has(row[field])) groups.set(row[field],[]);
+      groups.get(row[field]).push(row);
+    }
+    return Array.from(groups,([key,items])=>({[field]:key,...describe(items)}));
+  }
+  function chatStats(rows) {
+    const usage=rows.filter(r=>r.input!=null);
+    return {...outcome(rows),
+      first:times(rows.filter(r=>r.first!=null).map(r=>r.first)),
+      tokens:usage.length ? {n:usage.length,input:usage.reduce((n,r)=>n+r.input,0),
+        output:usage.reduce((n,r)=>n+r.output,0)} : null};
+  }
+  function reportCalls(out) {
+    if (apiRows.length) out.requests={...outcome(apiRows),groups:summarize(apiRows,'group',outcome)};
+    if (modelRows.length) {
+      const adapters=summarize(modelRows,'adapter',chatStats);
+      adapters.sort((a,b)=>(a.first?.p50??Infinity)-(b.first?.p50??Infinity)||a.adapter-b.adapter);
+      out.models={...chatStats(modelRows),adapters};
+    }
+  }
+
+  // Only this opt-in and per-visit numbers may persist, scoped by yw-idn
+  // and excluded from cloud saves. Never count a half-measured first visit.
+  const vitalKey='warmth.local.web-vitals.v1';
+  const visitKey=vitalKey+'.visits';
+  function consent() {
+    try {
+      if (window.YWIdn?.isCurrent?.()===false) return null;
+      const id=localStorage.getItem(vitalKey);
+      return /^[0-9a-f]{32}$/.test(id) ? id : null;
+    } catch { return null; }
+  }
+  const startupConsent=consent();
+  let recorder, loadFailed=false;
+  function stopVitals() {
+    recorder?.stop();
+    recorder=undefined;
+  }
+  function vitals() {
+    const id=consent();
+    if (!id || id!==startupConsent) {
+      stopVitals();
+      return {enabled:!!id,status:id?'next':'off'};
+    }
+    try {
+      return recorder ? recorder.summary() : {enabled:true,status:loadFailed?'failed':'loading'};
+    } catch { return {enabled:true,status:'failed'}; }
+  }
+  async function setVitals(enabled) {
+    try {
+      if (window.YWIdn?.isCurrent?.()===false) return false;
+      if (!enabled) {
+        stopVitals();
+        localStorage.removeItem(vitalKey);
+        localStorage.removeItem(visitKey);
+        return !localStorage.getItem(vitalKey) && !localStorage.getItem(visitKey);
+      }
+      // Cache the optional bundle before committing the preference. Refuse
+      // partial recordings if the module has not been downloaded offline.
+      const {nonce}=await import('./page-vitals.mjs');
+      if (window.YWIdn?.isCurrent?.()===false) return false;
+      if (consent()) return true;
+      const id=nonce();
+      localStorage.removeItem(visitKey);
+      localStorage.setItem(vitalKey,id);
+      return consent()===id;
+    } catch { return false; }
+  }
+  if (startupConsent) {
+    import('./page-vitals.mjs').then(({observeVisits})=>{
+      if (consent()===startupConsent)
+        recorder=observeVisits(startupConsent,visitKey,consent,()=>samples.get('home')?.[0]);
+    }).catch(()=>{ loadFailed=true; });
+    document.addEventListener('yw:owner-leaving',stopVitals,{once:true});
+    window.addEventListener('storage',e=>{
+      if ((!e.key || e.key.endsWith(vitalKey)) && consent()!==startupConsent) stopVitals();
+    });
+    window.addEventListener('pageshow',()=>{if (consent()!==startupConsent) stopVitals();});
+  }
+
   function snapshot() {
     const out = {reads, merged, tasks:window.WarmthTasks?.snapshot()};
+    reportCalls(out);
+    const visit=vitals();
+    if (visit.enabled) out.vitals=visit;
     const values=new Map(samples);
     if (interactions.length) values.set('interaction',interactions.map(row=>row.value));
     out.recent=recent.map(row=>({...row})).reverse();
@@ -268,7 +399,7 @@
     get tasks(){return window.WarmthTasks;},
     get config(){return config;}, get policy(){return policy;},
     preset:mode=>clean({mode}), save, note, read:countRead, sample, snapshot, software,
-    localCall, taskTime, observeInput
+    localCall, taskTime, observeInput, apiResult, modelCall, vitals, setVitals
   });
   apply();
   reduced.addEventListener?.('change',apply);
@@ -278,6 +409,7 @@
   });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop(); });
   window.addEventListener('pagehide',stop);
+  document.addEventListener('wos:home-ready',()=>note('home',performance.now()),{once:true});
   try {
     navigator.getBattery?.().then(b=>{
       battery=b;

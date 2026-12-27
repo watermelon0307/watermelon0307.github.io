@@ -1,4 +1,76 @@
-// Loaded only when opened from Settings.
+// Loaded only when opened from Settings. Keep panel-only translations
+// with the module. The Settings launcher still has its title, hint and error.
+window.WarmthI18n.extend({
+    'fluid.eco': {'zh-Hant': '省電', 'zh-Hans': '省电', 'ja': '省電力', 'ko': '절전', 'en': 'Battery'},
+    'fluid.balanced': {'zh-Hant': '智能均衡', 'zh-Hans': '智能均衡', 'ja': '自動調整', 'ko': '스마트 균형', 'en': 'Balanced'},
+    'fluid.fast': {'zh-Hant': '極速', 'zh-Hans': '极速', 'ja': '高速', 'ko': '고속', 'en': 'Fast'},
+    'fluid.ultra': {'zh-Hant': '極致', 'zh-Hans': '极致', 'ja': '高品質', 'ko': '최고 품질', 'en': 'Quality'},
+    'fluid.motion': {'zh-Hant': '介面動畫', 'zh-Hans': '界面动画', 'ja': '画面アニメーション', 'ko': '화면 애니메이션', 'en': 'Interface motion'},
+    'fluid.glass': {'zh-Hant': '玻璃模糊', 'zh-Hans': '玻璃模糊', 'ja': '背景ぼかし', 'ko': '배경 흐림', 'en': 'Glass blur'},
+    'fluid.preload': {'zh-Hant': '閒置時預載朋友圈', 'zh-Hans': '空闲时预载朋友圈', 'ja': '待機時に投稿を先読み', 'ko': '유휴 시 피드 미리 로드', 'en': 'Preload Moments when idle'},
+    'fluid.hz': {'zh-Hant': '3D 目標幀率', 'zh-Hans': '3D 目标帧率', 'ja': '3D 目標フレームレート', 'ko': '3D 목표 프레임 속도', 'en': '3D frame target'},
+    'fluid.auto': {'zh-Hant': '自動', 'zh-Hans': '自动', 'ja': '自動', 'ko': '자동', 'en': 'Auto'},
+    'fluid.limit': {'zh-Hant': '裝置或系統偏好限制了部分效果', 'zh-Hans': '设备或系统偏好限制了部分效果', 'ja': '端末の設定により一部の効果が制限されています', 'ko': '기기 설정에 따라 일부 효과가 제한됩니다', 'en': 'Device or system settings limit some effects'},
+    'fluid.note': {'zh-Hant': '實際幀率取決於螢幕與場景上限。變更即時儲存。', 'zh-Hans': '实际帧率受屏幕与场景限制。更改自动保存。', 'ja': 'フレームレートは画面とシーンに依存します。変更は自動保存されます。', 'ko': '화면과 장면에 따라 실제 속도가 다릅니다. 자동 저장됩니다.', 'en': 'Display and scene limits apply. Changes save automatically.'},
+    'fluid.failed': {'zh-Hant': '無法儲存，請檢查可用空間或瀏覽器權限', 'zh-Hans': '无法保存，请检查可用空间或浏览器权限', 'ja': '空き容量とブラウザの権限を確認してください', 'ko': '저장 공간과 브라우저 권한을 확인하세요', 'en': 'Could not save. Check storage and browser permissions.'},
+    'fluid.close': {'zh-Hant': '關閉', 'zh-Hans': '关闭', 'ja': '閉じる', 'ko': '닫기', 'en': 'Close'},
+    'fluid.home': {'zh-Hant': '首頁就緒', 'zh-Hans': '首页就绪', 'ja': 'ホーム準備完了', 'ko': '홈 준비', 'en': 'Home ready'},
+    'fluid.other': {'zh-Hant': '其他', 'zh-Hans': '其他', 'ja': 'その他', 'ko': '기타', 'en': 'Other'},
+    'fluid.success': {'zh-Hant': '成功率', 'zh-Hans': '成功率', 'ja': '成功率', 'ko': '성공률', 'en': 'Success'},
+    'fluid.failedCount': {'zh-Hant': '失敗', 'zh-Hans': '失败', 'ja': '失敗', 'ko': '실패', 'en': 'Failed'},
+    'fluid.cancelled': {'zh-Hant': '取消', 'zh-Hans': '取消', 'ja': 'キャンセル', 'ko': '취소', 'en': 'Cancelled'},
+    'fluid.average': {'zh-Hant': '平均', 'zh-Hans': '平均', 'ja': '平均', 'ko': '평균', 'en': 'Mean'},
+    'fluid.localHelp': {'zh-Hant': '最近 240 次本機 API 呼叫，依回應狀態統計。合併讀取只算一次，取消不計入成功率及平均延遲。', 'zh-Hans': '最近 240 次本机 API 调用，按响应状态统计。合并读取只计一次，取消不计入成功率和平均延迟。', 'ja': '直近 240 回のローカル API の応答。統合された読込は 1 回と数え、取消は成功率と平均時間から除きます。', 'ko': '최근 로컬 API 응답 240개입니다. 병합한 읽기는 한 번만 계산하며 성공률과 평균 지연에서 취소 건을 제외합니다.', 'en': 'Last 240 local API calls, by response status. Merged reads count once. Success rate and mean exclude cancellations.'},
+    'fluid.models': {'zh-Hant': '聊天模型', 'zh-Hans': '聊天模型', 'ja': 'チャットモデル', 'ko': '채팅 모델', 'en': 'Chat models'},
+    'fluid.modelHelp': {'zh-Hant': '最近 240 次聊天請求。依首字中位數排列，M 編號只在本次開啟有效。Token 僅計模型回報值，扣費請查虹幣明細。', 'zh-Hans': '最近 240 次聊天请求。按首字中位数排列，M 编号仅在本次打开有效。Token 只计模型返回值，扣费请查虹币明细。', 'ja': '直近 240 件のチャットを最初の文字の中央値順に表示します。M 番号は今回のみ有効です。トークンはモデルの報告値です。課金は虹幣の明細をご確認ください。', 'ko': '최근 채팅 요청 240건을 첫 글자 지연 중앙값 순으로 표시합니다. M 번호는 이번 실행에만 유효합니다. 토큰은 모델이 보고한 값이며 요금은 거래 내역에서 확인하세요.', 'en': 'Last 240 chat attempts, sorted by median time to first text. M numbers reset on reload. Tokens are model-reported. See your wallet for charges.'},
+    'fluid.io': {'zh-Hant': '輸入／輸出', 'zh-Hans': '输入／输出', 'ja': '入力／出力', 'ko': '입력 / 출력', 'en': 'In / out'},
+    'fluid.vitals': {'zh-Hant': '在這台裝置記錄 Web Vitals', 'zh-Hans': '在本机记录 Web Vitals', 'ja': 'この端末で Web Vitals を記録', 'ko': '이 기기에 Web Vitals 기록', 'en': 'Record Web Vitals on this device'},
+    'fluid.vitalHelp': {'zh-Hant': '從下次開啟起，保留本身分最近 30 次造訪的數值，只在本機使用。關閉即清除紀錄。', 'zh-Hans': '从下次打开起，保留当前身份最近 30 次访问的数值，仅在本机使用。关闭即清除记录。', 'ja': '次回からこのプロフィールの直近 30 回の値のみ端末に保存します。オフにすると消去されます。', 'ko': '다음 실행부터 현재 프로필의 최근 방문 30회 수치만 기기에 저장합니다. 끄면 기록을 지웁니다.', 'en': 'Starting next launch, keep the last 30 visits for this profile only on this device. Turning this off clears the records.'},
+    'fluid.vitalScope': {'zh-Hant': 'P75 · 僅計外層頁面。n 是各項樣本數。— 表示沒有資料或瀏覽器不支援。', 'zh-Hans': 'P75 · 仅统计外层页面。n 是各项样本数。— 表示没有数据或浏览器不支持。', 'ja': 'P75 · 外側のページのみ。n はサンプル数です。— はデータなし、または非対応です。', 'ko': 'P75 · 최상위 페이지만 측정합니다. n은 표본 수이며 — 는 데이터가 없거나 지원되지 않음을 뜻합니다.', 'en': 'P75 for the outer page only. Each n is a sample count. — means missing data or unsupported metrics.'},
+    'fluid.next': {'zh-Hant': '將從下次開啟餘溫時開始記錄。', 'zh-Hans': '将从下次打开余温时开始记录。', 'ja': '次回起動時に記録を開始します。', 'ko': '다음 실행부터 기록합니다.', 'en': 'Recording starts next launch.'},
+    'fluid.loading': {'zh-Hant': '正在載入測量工具…', 'zh-Hans': '正在加载测量工具…', 'ja': '計測ツールを読み込み中…', 'ko': '측정 도구 불러오는 중…', 'en': 'Loading measurement tools…'},
+    'fluid.vitalError': {'zh-Hant': '無法載入工具或儲存紀錄，請檢查網路和儲存空間後再試。', 'zh-Hans': '无法加载工具或保存记录，请检查网络和存储空间后重试。', 'ja': '読み込みまたは記録に失敗しました。接続と空き容量をご確認ください。', 'ko': '도구를 불러오거나 저장할 수 없습니다. 네트워크와 저장 공간을 확인해 주세요.', 'en': 'Could not load tools or save readings. Check your connection and free space.'},
+    'fluid.visits': {'zh-Hant': '次造訪', 'zh-Hans': '次访问', 'ja': '回の訪問', 'ko': '회 방문', 'en': 'visits'},
+    'fluid.target': {'zh-Hant': '目標', 'zh-Hans': '目标', 'ja': '目標', 'ko': '목표', 'en': 'Target'},
+    'fluid.attempts': {'zh-Hant': '次請求', 'zh-Hans': '次请求', 'ja': '件', 'ko': '회 요청', 'en': 'attempts'},
+    'fluid.reported': {'zh-Hant': '有用量回報', 'zh-Hans': '有用量报告', 'ja': '使用量の報告', 'ko': '사용량 보고', 'en': 'usage reports'},
+    'fluid.monitor': {'zh-Hant': '開發者診斷', 'zh-Hans': '开发者诊断', 'ja': '開発者向け診断', 'ko': '개발자 진단', 'en': 'Developer diagnostics'},
+    'fluid.sample': {'zh-Hant': '取樣中…', 'zh-Hans': '采样中…', 'ja': '測定中…', 'ko': '측정 중…', 'en': 'Sampling…'},
+    'fluid.measure': {'zh-Hant': '重新量測', 'zh-Hans': '重新测量', 'ja': '再計測', 'ko': '다시 측정', 'en': 'Measure again'},
+    'fluid.frame': {'zh-Hant': '幀時間', 'zh-Hans': '帧时间', 'ja': 'フレーム時間', 'ko': '프레임 시간', 'en': 'Frame time'},
+    'fluid.longtask': {'zh-Hant': '長任務', 'zh-Hans': '长任务', 'ja': '長いタスク', 'ko': '긴 작업', 'en': 'Long tasks'},
+    'fluid.save': {'zh-Hant': '存檔', 'zh-Hans': '存档', 'ja': '保存', 'ko': '저장', 'en': 'Save'},
+    'fluid.navigation': {'zh-Hant': '視窗轉場', 'zh-Hans': '窗口转场', 'ja': '画面遷移', 'ko': '창 전환', 'en': 'Window transition'},
+    'fluid.warm': {'zh-Hant': '快取頁切換', 'zh-Hans': '缓存页切换', 'ja': 'キャッシュ画面', 'ko': '캐시 전환', 'en': 'Cached switch'},
+    'fluid.ttft': {'zh-Hant': '模型首字', 'zh-Hans': '模型首字', 'ja': '最初の文字', 'ko': '첫 글자', 'en': 'First text'},
+    'fluid.api': {'zh-Hant': '本機 API', 'zh-Hans': '本机 API', 'ja': 'ローカル API', 'ko': '로컬 API', 'en': 'Local API'},
+    'fluid.inbox': {'zh-Hant':'對話讀取','zh-Hans':'对话读取','ja':'会話の読込','ko':'대화 읽기','en':'Chats'},
+    'fluid.catalog': {'zh-Hant':'角色庫解碼','zh-Hans':'角色库解码','ja':'キャラデータの復号','ko':'캐릭터 자료 디코딩','en':'Role decoding'},
+    'fluid.catalog-links': {'zh-Hant':'角色關係初始化','zh-Hans':'角色关系初始化','ja':'キャラ関係の初期化','ko':'캐릭터 관계 초기화','en':'Role links'},
+    'fluid.roles': {'zh-Hant':'角色讀取','zh-Hans':'角色读取','ja':'キャラ読込','ko':'캐릭터 읽기','en':'Characters'},
+    'fluid.memories': {'zh-Hant':'記憶讀取','zh-Hans':'记忆读取','ja':'記憶の読込','ko':'기억 읽기','en':'Memories'},
+    'fluid.social': {'zh-Hant':'社交讀取','zh-Hans':'社交读取','ja':'SNS 読込','ko':'소셜 읽기','en':'Social'},
+    'fluid.merged': {'zh-Hant':'已合併的同時讀取','zh-Hans':'已合并的同时读取','ja':'同時読込の統合','ko':'병합된 읽기','en':'Concurrent reads merged'},
+    'fluid.db': {'zh-Hant': '歷史查詢', 'zh-Hans': '历史查询', 'ja': '履歴の検索', 'ko': '기록 조회', 'en': 'History query'},
+    'fluid.search-index': {'zh-Hant':'搜尋建索引','zh-Hans':'建立搜索索引',ja:'検索索引',ko:'검색 색인',en:'Search indexing'},
+    'fluid.queue': {'zh-Hant':'排隊時間','zh-Hans':'排队时间',ja:'待ち時間',ko:'대기 시간',en:'Queue delay'},
+    'fluid.job': {'zh-Hant':'工作耗時','zh-Hans':'任务用时',ja:'実行時間',ko:'실행 시간',en:'Task duration'},
+    'fluid.tasks': {'zh-Hant':'執行中 / 等待中 / 取消 / 失敗','zh-Hans':'执行中 / 等待中 / 取消 / 失败',ja:'実行中 / 待機中 / 取消 / 失敗',ko:'실행 / 대기 / 취소 / 실패',en:'Running / waiting / cancelled / failed'},
+    'fluid.chat-render': {'zh-Hant': '聊天清單組裝', 'zh-Hans': '聊天清單組裝', 'ja': 'チャット描画', 'ko': '채팅 렌더링', 'en': 'Chat list build'},
+    'fluid.stream': {'zh-Hant': '串流顯示', 'zh-Hans': '流式显示', 'ja': 'ストリーム表示', 'ko': '스트림 표시', 'en': 'Stream display'},
+    'fluid.input': {'zh-Hant': '輸入至下一幀', 'zh-Hans': '输入至下一帧', 'ja': '入力から次のフレーム', 'ko': '입력 후 다음 프레임', 'en': 'Input to next frame'},
+    'fluid.send-visible': {'zh-Hant': '私聊送出至氣泡可見', 'zh-Hans': '私聊发送至气泡可见', 'ja': '送信から吹き出し表示', 'ko': '개인 메시지 표시 시간', 'en': 'Send to visible bubble'},
+    'fluid.send-help': {'zh-Hant': '從按下傳送或 Enter 到文字氣泡進入畫面。僅統計本次開啟後最近 240 筆可見樣本。', 'zh-Hans': '从按下发送或 Enter 到文字气泡进入画面。仅统计本次打开后最近 240 条可见样本。', 'ja': '送信ボタンまたは Enter を押してから本文が画面に入るまで。今回の起動中に表示された直近 240 件が対象です。', 'ko': '전송 버튼이나 Enter를 누른 시점부터 텍스트 말풍선이 보일 때까지 측정합니다. 이번 세션에서 표시된 최근 240건을 집계합니다.', 'en': 'From pressing Send or Enter until the text bubble enters the viewport. Includes up to 240 visible samples from this session.'},
+    'fluid.interaction': {'zh-Hant':'互動 ≥40','zh-Hans':'交互 ≥40',ja:'操作 ≥40',ko:'입력 ≥40',en:'Events ≥40'},
+    'fluid.slow-frame': {'zh-Hant':'慢幀','zh-Hans':'慢帧',ja:'遅いフレーム',ko:'느린 프레임',en:'Slow frame'},
+    'fluid.sources': {'zh-Hant':'最近耗時來源','zh-Hans':'近期耗时来源',ja:'最近の遅延要因',ko:'최근 지연 원인',en:'Recent delays'},
+    'fluid.report': {'zh-Hant':'複製診斷','zh-Hans':'复制诊断',ja:'診断をコピー',ko:'진단 복사',en:'Copy diagnostics'},
+    'fluid.explain': {'zh-Hant':'列出最近 8 筆達 50 ms 的事件。@ 是最耗時腳本的字元位置，括號內為該腳本耗時。只保留本次工作階段的數據。','zh-Hans':'列出最近 8 条达到 50 ms 的事件。@ 是最耗时脚本的字符位置，括号内为该脚本耗时。只保留本次会话的数据。',ja:'50 ms 以上の直近 8 件。@ は最長スクリプトの文字位置、括弧内は処理時間です。このセッション内でのみ保持します。',ko:'50 ms 이상인 최근 8건입니다. @는 가장 오래 걸린 스크립트의 문자 위치이며 괄호 안은 실행 시간입니다. 이 세션에서만 보관합니다.',en:'Last 8 events of at least 50 ms. @ marks the character offset of the longest script, with its duration in parentheses. Kept only for this session.'},
+    'fluid.empty': {'zh-Hant': '尚無樣本', 'zh-Hans': '暂无样本', 'ja': 'データなし', 'ko': '샘플 없음', 'en': 'No samples yet'},
+    'fluid.copy': {'zh-Hant': '複製配置', 'zh-Hans': '复制配置', 'ja': '設定をコピー', 'ko': '설정 복사', 'en': 'Copy settings'},
+    'fluid.copied': {'zh-Hant': '已複製', 'zh-Hans': '已复制', 'ja': 'コピー済み', 'ko': '복사됨', 'en': 'Copied'},
+    'fluid.copyfail': {'zh-Hant': '無法存取剪貼簿', 'zh-Hans': '无法访问剪贴板', 'ja': 'コピーできません', 'ko': '복사할 수 없습니다', 'en': 'Clipboard unavailable'},
+});
 const sheet = document.createElement('link');
 sheet.rel = 'stylesheet';
 sheet.href = new URL('fluid-panel.css',import.meta.url).href;
@@ -27,6 +99,9 @@ export function openPanel() {
     <p class="wf-note">${t('note')}</p>
     <p class="wf-limit">${t('limit')}</p>
     <details><summary>${t('monitor')}</summary>
+      <label class="wf-record">${t('vitals')}<input type="checkbox" role="switch" name="vitals" aria-describedby="wf-explain"></label>
+      <p id="wf-explain">${t('vitalHelp')}</p>
+      <p class="wf-vital-status" aria-live="polite" hidden></p>
       <div class="wf-data"></div>
       <div class="wf-actions"><button class="wf-sample" type="button">${t('measure')}</button>
         <button class="wf-report" type="button" hidden>${t('report')}</button></div>
@@ -78,6 +153,109 @@ export function openPanel() {
       manual.select();
     }
   };
+  const switcher=get('[name="vitals"]'), info=get('.wf-vital-status');
+  function syncVisits(error=false) {
+    const state=fluid.vitals();
+    switcher.checked=state.enabled;
+    info.textContent=error || state.status==='failed'?t('vitalError'):
+      ['next','loading'].includes(state.status)?t(state.status):'';
+    info.hidden=!info.textContent;
+  }
+  switcher.onchange=async ev=>{
+    ev.stopPropagation();
+    switcher.disabled=true;
+    const ok=await fluid.setVitals(switcher.checked);
+    if (!dialog.open) return;
+    switcher.disabled=false;
+    syncVisits(!ok);
+    if (!ok) return;
+    refreshReport();
+  };
+  function refreshReport() {
+    // Do not leave old visit data in the copy fallback after clearing.
+    get('.wf-data').replaceChildren();
+    manual.hidden=true;
+    manual.value=report='';
+    get('.wf-report').hidden=true;
+    if (get('details').open) measure();
+  }
+  function changed(event) {
+    if (!event.key || event.key.endsWith('warmth.local.web-vitals.v1')) {
+      syncVisits();
+      refreshReport();
+    }
+  }
+  window.addEventListener('storage',changed);
+  function line(node,tag,value) {
+    const item=document.createElement(tag);
+    item.textContent=value;
+    node.append(item);
+    return item;
+  }
+  function section(title,help) {
+    const node=document.createElement('section');
+    node.className='wf-sources wf-stats';
+    line(node,'h3',title);
+    line(node,'p',help);
+    get('.wf-data').append(node);
+    return node;
+  }
+  function pair(node,label,value) {
+    const row=document.createElement('div');
+    line(row,'span',label);
+    line(row,'strong',value);
+    node.append(row);
+    return row;
+  }
+  const pct=d=>d.success===null?'—':d.success+'%';
+  const ms=value=>value==null?'—':value+' ms';
+  function overview(node,d) {
+    pair(node,t('success'),pct(d)+' · '+d.ok+' / '+(d.ok+d.failed));
+    pair(node,t('failedCount')+' / '+t('cancelled'),d.failed+' / '+d.cancelled);
+  }
+  function showCalls(data) {
+    const {requests,models}=data;
+    if (requests) {
+      const node=section(t('api'),t('localHelp'));
+      node.classList.add('wf-api');
+      overview(node,requests);
+      pair(node,t('average')+' / P75',ms(requests.latency?.mean)+' / '+ms(requests.latency?.p75));
+      for (const g of requests.groups)
+        pair(node,t(g.group)+' · n='+g.n,pct(g)+' · '+ms(g.latency?.mean));
+    }
+    if (models) {
+      const node=section(t('models'),t('modelHelp'));
+      node.classList.add('wf-models');
+      overview(node,models);
+      const usage=models.tokens;
+      if (usage) {
+        pair(node,'Token · '+t('io'),usage.input+' / '+usage.output);
+        pair(node,t('reported'),usage.n+' / '+models.n);
+      }
+      for (const adapter of models.adapters.slice(0,8)) {
+        line(node,'h4','M'+adapter.adapter+' · '+adapter.n+' '+t('attempts')+' · '+pct(adapter));
+        pair(node,t('ttft')+' P50 · n='+(adapter.first?.n||0),ms(adapter.first?.p50));
+        if (adapter.tokens) pair(node,'Token · '+t('io'),adapter.tokens.input+' / '+adapter.tokens.output);
+      }
+    }
+  }
+  function showVitals(state) {
+    if (!state?.versions?.length) return;
+    const node=section('Core Web Vitals',t('vitalScope'));
+    node.classList.add('wf-versions');
+    const limits={home:1500,LCP:2500,INP:200,CLS:.1};
+    for (const item of state.versions) {
+      const version=item.version.replace(/^v1(\d)(\d+)$/,'v1.$1.$2');
+      line(node,'h4',version+' · '+item.visits+' '+t('visits'));
+      for (const [name,goal] of Object.entries(limits)) {
+        const {n,p75}=item[name];
+        const display=name==='CLS'?(p75??'—'):ms(p75);
+        const row=pair(node,(name==='home'?t('home'):name)+' · n='+n,display);
+        line(row.firstElementChild,'em',t('target')+' ≤ '+(name==='CLS'?goal:ms(goal)));
+        if (p75!=null && p75>goal) row.classList.add('wf-over');
+      }
+    }
+  }
   function slowSources(data) {
     if (!data.recent?.length) return;
     const section=document.createElement('section');
@@ -102,12 +280,13 @@ export function openPanel() {
     manual.hidden=true;
     manual.value=report='';
     get('.wf-report').hidden=true;
+    syncVisits();
     const btn=get('.wf-sample');
     btn.textContent=t('sample');
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','send-visible','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','send-visible','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -125,6 +304,8 @@ export function openPanel() {
         </section>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
+      showVitals(data.vitals);
+      showCalls(data);
       slowSources(data);
       report=JSON.stringify(data,null,2);
       get('.wf-report').hidden=false;
@@ -140,6 +321,7 @@ export function openPanel() {
   dialog.onclose=()=>{
     clearTimeout(timer);
     resize?.disconnect();
+    window.removeEventListener('storage',changed);
     window.removeEventListener('wos:fluid',sync);
     document.removeEventListener('wos:hidden',hide);
     dialog.remove();

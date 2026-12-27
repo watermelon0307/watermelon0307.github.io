@@ -21795,7 +21795,7 @@ class QdA {
         ywGate.leave(ywO);
       }
     } finally {
-      ywUnreg(ywR);
+      ywUnreg(ywR,i);
     }
   }
   async ywRun(A, t, i) {
@@ -22593,6 +22593,9 @@ function ywStopConversation(id) {
   }
   return stopped;
 }
+// Both adapters can resolve with a partial string after a room-level stop.
+// Identify only that invocation. No controller or conversation is retained.
+const ywStoppedAttempts = new WeakSet();
 const ywReg = (sg2, id) => {
   const ac2 = new AbortController();
   (globalThis.__ywGen ??= /* @__PURE__ */ new Set()).add(ac2);
@@ -22602,7 +22605,8 @@ const ywReg = (sg2, id) => {
   if (sg2?.aborted) abort();
   else sg2?.addEventListener("abort", abort, { once: true });
   return ac2;
-}, ywUnreg = (ac2) => {
+}, ywUnreg = (ac2,callbacks) => {
+  if (ac2.signal.aborted && callbacks && typeof callbacks==="object") ywStoppedAttempts.add(callbacks);
   ywScopes.get(ac2)?.detach();
   ywScopes.delete(ac2);
   globalThis.__ywGen?.delete(ac2);
@@ -22710,7 +22714,7 @@ class mdA {
   }
   stream(A, t, i) {
     const ywR = ywReg(A.signal, A.ywConversation);
-    return ywGuard(this, { ...A, ywWid: A.ywWid || Math.random().toString(36).slice(2, 12), signal: ywR.signal }, i, (B) => this.ywTry(B, t, i)).finally(() => ywUnreg(ywR));
+    return ywGuard(this, { ...A, ywWid: A.ywWid || Math.random().toString(36).slice(2, 12), signal: ywR.signal }, i, (B) => this.ywTry(B, t, i)).finally(() => ywUnreg(ywR,i));
   }
   async ywTry(A, t, i) {
     const k = this.endpoint, vis = A.ywVt ? true : this.vision && !ywNI.blind(k), img = !A.ywVt && vis && ywNI.imgs(A.messages).length > 0;
@@ -23543,6 +23547,7 @@ class LdA {
     return this.cache.set(n, a), a;
   }
   metered(A) {
+    const telemetry = {};
     const t = (i, n, s) => {
       if (this.usageSink) try {
         this.usageSink({ provider: A.name, model: A.model, purpose: i.tag || i.mock?.kind || i.purpose, reported: n, inputTexts: n ? [] : [i.system, i.context ?? "", ...i.messages.map((a) => EdA(a.content))].filter(Boolean), outputText: n ? "" : s });
@@ -23555,19 +23560,28 @@ class LdA {
       const r = { ...s, onUsage: (g) => {
         a = { input: (a?.input ?? 0) + g.input, output: (a?.output ?? 0) + g.output, cacheRead: (a?.cacheRead ?? 0) + (g.cacheRead ?? 0), cacheWrite: (a?.cacheWrite ?? 0) + (g.cacheWrite ?? 0) }, s?.onUsage?.(g);
       } };
+      let first = null, result = "failed";
+      const started = performance.now();
       try {
-        let first = true;
-        const started = performance.now();
         const g = await A.stream(i, i.purpose === "chat" && n ? part => {
-          if (first && part) {
-            first = false;
-            globalThis.WarmthFluid?.note("ttft",performance.now()-started);
+          if (first===null && part) {
+            first=performance.now()-started;
+            try { globalThis.WarmthFluid?.note("ttft",first); } catch {}
           }
           return n(part);
         } : n, r);
+        result = "ok";
         return t(i, a, g), g;
       } catch (g) {
+        if (g?.name==="AbortError") result="cancelled";
         throw a && t(i, a, ""), g;
+      } finally {
+        try {
+          if (i.purpose==="chat") {
+            if (i.signal?.aborted || ywStoppedAttempts.has(r)) result="cancelled";
+            globalThis.WarmthFluid?.modelCall?.(telemetry,performance.now()-started,first,a,result);
+          }
+        } catch {}
       }
     } };
   }
@@ -66980,16 +66994,24 @@ function ywLocalReads(app) {
       return entry.promise.then(take);
     }
     const start=metrics && performance.now();
-    const result=Promise.resolve(app.fetch(new Request(rKA+path,init)));
-    if (metrics) {
-      if (share) metrics.read?.(false);
-      const record=()=>{
+    const record=(response,error)=>{
+      if (!metrics) return;
+      try {
         const elapsed=performance.now()-start;
+        const state=response ? (response.ok?"ok":"failed") :
+          (init?.signal?.aborted || error?.name==="AbortError" ? "cancelled":"failed");
         metrics.note("api",elapsed);
         if (elapsed>=50) metrics.localCall?.(method,path,elapsed);
         if (group) metrics.note(group,elapsed);
-      };
-      result.then(record,record);
+        metrics.apiResult?.(group,elapsed,state);
+      } catch {}
+    };
+    let result;
+    try { result=Promise.resolve(app.fetch(new Request(rKA+path,init))); }
+    catch (error) { record(null,error); throw error; }
+    if (metrics) {
+      if (share) metrics.read?.(false);
+      result.then(response=>record(response),error=>record(null,error));
     }
     if (!share || entry || pending.size>=32) return result;
     entry={promise:result,readers:1};

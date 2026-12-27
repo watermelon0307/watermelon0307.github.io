@@ -138,7 +138,14 @@ export async function verifyStream({p,mf,cid,api,errs}) {
   assert.ok(partial.some(m=>m.kind==='system' && m.meta.cut && m.meta.errActs?.includes('continue')));
   assert.equal(await p.evaluate(()=>__chunks.length),3);
   assert.deepEqual(errs,[]);
+  const metrics=await p.evaluate(()=>WarmthFluid.snapshot().models);
+  assert.equal(metrics.n,3);
+  assert.equal(metrics.first.n,3);
+  assert.deepEqual([metrics.ok,metrics.cancelled,metrics.failed],[1,1,1]);
+  assert.equal(metrics.adapters.length,1);
+  assert.equal(metrics.tokens,null);
   console.log('✓ 斷線保留最後一段，可繼續，沒有自動重複發送');
+  console.log('✓ 三次串流首字各計一次，成功、停止、服務失敗各一，沒有推估用量');
   await start(4);
   const streaming=await mf.evaluate(()=>[...WOS.instance().__textStreams.keys()][0]);
   assert.ok(streaming);

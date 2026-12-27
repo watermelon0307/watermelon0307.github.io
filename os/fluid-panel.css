@@ -55,3 +55,12 @@
 .wf-panel .wf-sources strong{flex:none;font-variant-numeric:tabular-nums}
 .wf-panel .wf-manual{box-sizing:border-box;font:12px/1.5 monospace;color:inherit;background:transparent;border:1px solid var(--rule);border-radius:8px;padding:8px;margin:8px 0;width:100%;min-height:90px;resize:vertical}
 .wf-panel [hidden]{display:none!important}
+.wf-panel .wf-record{padding:8px 0;font-size:13px;line-height:1.45;border-top:1px solid var(--rule)}
+.wf-panel .wf-record+ p{margin:0 0 12px}
+.wf-panel .wf-stats>div{flex-wrap:wrap;gap:4px 6px}
+.wf-panel .wf-stats strong{max-width:100%;overflow-wrap:anywhere}
+.wf-panel .wf-stats h4{font-weight:650;font-size:13px;color:var(--violet);margin:12px 0 6px}
+.wf-panel .wf-stats em{display:block;color:var(--muted);font:inherit;font-size:11px}
+.wf-panel .wf-over strong{text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+.wf-panel input:disabled{opacity:.6}
+@media (prefers-reduced-motion:reduce){.wf-panel input:before{transition:none}}
