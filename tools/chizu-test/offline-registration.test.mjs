@@ -13,7 +13,8 @@ async function fixture(...registrations) {
   const service = registration({
     // 餘溫外層的 service worker 仍可能控制首次進入芝芝的分頁。
     controller: { scriptURL: '/sw.js' },
-    async register(url, { scope }) {
+    async register(url, { scope, updateViaCache }) {
+      assert.equal(updateViaCache,'none','每次檢查都要向網站核對匯入的 files.js');
       calls.push([url.pathname, scope]);
       return registrations.shift();
     }
@@ -82,11 +83,69 @@ test('進度只採用正在安裝的版本，切換版本會歸零，完成後�
   assert.equal(statuses.length,n);
   r.active=sw;r.installing=null;sw.state='activated';sw.dispatchEvent(new Event('statechange'));
   send(sw,80);
-  assert.deepEqual(statuses.at(-1),{state:'ready',retry:null});
+  const {check,...ready}=statuses.at(-1);
+  assert.equal(typeof check,'function');
+  assert.deepEqual(ready,{state:'ready',retry:null});
   const next=registration({state:'installing'});
   r.installing=next;r.dispatchEvent(new Event('updatefound'));
   send(sw,95);send(next,5);
   assert.deepEqual(statuses.at(-1),{state:'updating',done:5,total:100,retry:null});
+});
+
+test('手動與定時檢查共用請求，無網路與正在下載時不重新啟動，也不自動套用',async()=>{
+  let calls=0,finish;
+  const r=registration({active:registration({state:'activated'}),update(){
+    calls++;
+    return new Promise(ok=>{finish=ok;});
+  }});
+  const {statuses,host,hourly,offers}=await fixture(r);
+  const {check}=statuses.at(-1);
+  host.navigator.onLine=false;
+  assert.equal(await check(),'offline');
+  assert.equal(calls,0);
+  host.navigator.onLine=true;
+  const a=check(),b=hourly[0]();
+  await Promise.resolve();
+  assert.equal(a,b);assert.equal(calls,1);
+  finish();
+  assert.equal(await a,'unchanged');
+  const c=check();
+  await Promise.resolve();
+  r.installing=registration({state:'installing'});
+  r.dispatchEvent(new Event('updatefound'));
+  finish();
+  assert.equal(await c,'pending');
+  assert.equal(await check(),'pending');
+  r.waiting=r.installing;r.installing=null;r.waiting.state='installed';
+  r.waiting.dispatchEvent(new Event('statechange'));
+  assert.equal(await check(),'pending');
+  assert.equal(calls,2);
+  assert.deepEqual(offers,[r]);
+  assert.equal(statuses.at(-1).state,'waiting');
+});
+
+test('檢查失敗和新版下載中斷仍保留現有版本，重試由使用者發起',async()=>{
+  const active=registration({state:'activated'});
+  const r=registration({active,update:async()=>{throw Error('offline');}});
+  const {statuses,offers}=await fixture(r);
+  assert.equal(await statuses.at(-1).check(),'failed');
+  const next=registration({state:'installing'});
+  r.installing=next;r.dispatchEvent(new Event('updatefound'));
+  assert.equal(statuses.at(-1).state,'updating');
+  r.installing=null;next.state='redundant';next.dispatchEvent(new Event('statechange'));
+  assert.equal(statuses.at(-1).state,'interrupted');
+  r.update=async()=>{
+    const retry=registration({state:'installing'});
+    r.installing=retry;r.dispatchEvent(new Event('updatefound'));
+    r.installing=null;retry.state='redundant';retry.dispatchEvent(new Event('statechange'));
+  };
+  assert.equal(await statuses.at(-1).check(),'failed');
+  assert.equal(statuses.at(-1).state,'interrupted');
+  r.update=async()=>{};
+  assert.equal(await statuses.at(-1).check(),'unchanged');
+  assert.equal(statuses.at(-1).state,'ready');
+  assert.equal(r.active,active);
+  assert.deepEqual(offers,[]);
 });
 
 test('中斷可手動續傳，連按兩次只註冊一次，已啟用時不重抓', async () => {

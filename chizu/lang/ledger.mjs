@@ -780,6 +780,10 @@ AI 記帳|AI entry|AI 記帳|AI 입력
 離線下載中斷|Offline download paused|オフライン用のダウンロードを中断しました|오프라인 다운로드 일시 중지
 這個環境未啟用離線安裝|Offline installation is unavailable here|ここではオフライン用にインストールできません|여기서는 오프라인 설치를 사용할 수 없어요
 有新版本可套用|Update ready|更新の準備ができました|업데이트 준비 완료
+檢查更新|Check for updates|更新を確認|업데이트 확인
+未發現新版本|No updates found|新しいバージョンはありません|새 버전이 없습니다
+檢查失敗，仍可離線使用|Check failed. Still available offline.|確認できませんでした。引き続きオフラインで使用できます。|확인 실패. 오프라인에서는 계속 사용할 수 있어요.
+更新中斷，仍可離線使用|Update interrupted. Still available offline.|更新が中断されました。引き続きオフラインで使用できます。|업데이트 중단. 오프라인에서는 계속 사용할 수 있어요.
 套用更新|Apply update|更新を適用|업데이트 적용
 繼續下載|Resume download|ダウンロードを再開|다운로드 계속
 請連上網路再試|Connect to the internet and try again|オンラインで再試行してください|인터넷에 연결한 뒤 다시 시도하세요

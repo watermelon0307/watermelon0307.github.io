@@ -14,7 +14,7 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.pdf': 'application/pdf'
 };
 
-export function serve(port = 0) {
+export function serve(port = 0, { manifest } = {}) {
   const server = http.createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     // 裝置橋接與跨分頁測試需要空白的同源文件。部分瀏覽器會直接下載 .webmanifest。
@@ -28,6 +28,11 @@ export function serve(port = 0) {
       res.writeHead(200, { 'content-type': TYPES['.js'] });
       res.end("self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));");
       return;
+    }
+    // 同一個服務程式網址下，只切換版本清單。沿用正式站的快取時間以重現更新延遲。
+    if (manifest && path === '/chizu/files.js') {
+      res.writeHead(200, { 'content-type': TYPES['.js'], 'cache-control':'max-age=600' });
+      res.end(manifest());return;
     }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));

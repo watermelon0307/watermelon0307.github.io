@@ -22,11 +22,31 @@ export function watchController(service, changed) {
 // 只會補齊缺少的檔案，已經啟用的版本要經使用者確認才切換。
 export function startOffline(service, onWaiting, host = window, onStatus = () => {}) {
   let current, retries = 0, connecting = false, offered, timer;
-  let state, from, done=0;
+  let state, from, checking, done=0, interruptions=0;
+  // 手動檢查和原有的每小時檢查共用同一個請求。這裡只查詢與下載，不會套用更新。
+  function check() {
+    if (checking) return checking;
+    const r = current;
+    if (host.navigator.onLine === false) return Promise.resolve('offline');
+    if (!r) return Promise.resolve('failed');
+    if (r.waiting || r.installing) return Promise.resolve('pending');
+    const active = r.active, before = interruptions;
+    checking = Promise.resolve().then(() => r.update()).then(() => {
+      if (current !== r || active !== r.active || r.waiting || r.installing) return 'pending';
+      // 有些瀏覽器在 update() 結束前就已回報安裝失敗。只清掉上一次的中斷提示。
+      if (interruptions !== before) return 'failed';
+      if (state === 'interrupted') report('ready');
+      return 'unchanged';
+    }, () => host.navigator.onLine === false ? 'offline' : 'failed')
+      .finally(() => { checking = null; });
+    return checking;
+  }
   const report = next => {
+    if (next === 'interrupted') interruptions++;
     state = next;
     if (current?.installing !== from) { from=current?.installing; done=0; }
-    onStatus({ state, retry: state === 'paused' ? resume : null });
+    onStatus({ state, retry: state === 'paused' ? resume : null,
+      ...((state === 'ready' || state === 'interrupted') && { check }) });
   };
   service.addEventListener('message', event => {
     const data=event.data;
@@ -53,12 +73,14 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
     connecting = true;
     report('installing');
     let r;
-    try { r = await service.register(worker, { scope }); }
+    // 每次發版改動的往往只有 importScripts 載入的 files.js。
+    // 使用預設 imports 時，瀏覽器可能只驗證 sw.js 而沿用未到期的舊版本清單。
+    try { r = await service.register(worker, { scope, updateViaCache: 'none' }); }
     catch (e) { report('paused'); console.warn('無法準備離線使用', e); return; }
     finally { connecting = false; }
     if (!r) { report('unavailable'); return; }
     if (current !== r) {
-      if (!current) host.setInterval(() => current.update().catch(() => {}), 3600000);
+      if (!current) host.setInterval(check, 3600000);
       current = r;
       const watched = new WeakSet();
       function inspect() {
@@ -74,6 +96,8 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
           if (offered !== r.waiting) { offered = r.waiting; onWaiting(r); }
           return report('waiting');
         }
+        if (installed && state === 'updating' && from?.state === 'redundant' && !r.installing)
+          return report('interrupted');
         if (installed) return report(r.installing ? 'updating' : 'ready');
         if (r.waiting || r.active?.state === 'activating' || r.installing && r.installing.state !== 'redundant')
           return report('installing');

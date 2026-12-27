@@ -1,7 +1,8 @@
 // 芝芝的離線功能。檔案清單與版本在 files.js（由 tools/chizu-build/files.mjs 產生）：每個檔案記一個雜湊，更新時只下載有變的。
 // 新版本下載完先等著，使用者按「更新」才換，不會寫到一半突然重新整理。
 /* global FILES */
-importScripts('./files.js');
+// 舊註冊可能仍快取 files.js。用獨立的清單網址完成這次移轉，後續由 updateViaCache 驗證。
+importScripts('./files.js?offline=2');
 const SCOPE = new URL('./', self.location).href, CACHE = 'chizu-' + FILES.v, RUN = 'chizu-run', SHARE = 'chizu-share';
 const abs = (p) => new URL(p, SCOPE).href, KNOWN = new Map(Object.entries(FILES.list).map(([p, h]) => [abs(p), h]));
 const HASH = 'x-chizu-hash';

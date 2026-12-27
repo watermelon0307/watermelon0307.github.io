@@ -191,6 +191,26 @@ export function MoneyPickup({hub=false}={}){
   </section>`;
 }
 
+function WalletOffline(){
+  const [result,setResult]=useState(null);
+  const status=offline.value,apply=update.value,connected=online.value;
+  if(!offlineNote.value)return null;
+  const last=result?.status===status&&!apply&&connected?result.state:null;
+  const check=async()=>{
+    setResult({status,state:'checking'});
+    const state=await status.check();
+    setResult({status:state==='unchanged'?offline.value:status,state});
+  };
+  const message=last==='unchanged'?'未發現新版本':last==='failed'?'檢查失敗，仍可離線使用':offlineNote.value;
+  return html`<div class="le-offline" role="status">
+    <strong>${message}</strong>
+    ${!apply&&status?.total&&html`<progress aria-label="離線檔案" value=${status.done} max=${status.total}/>`}
+    ${apply?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${apply}>套用更新</${Btn}>`:
+      status?.retry?(connected?html`<${Btn} size="s" onClick=${status.retry}>繼續下載</${Btn}>`:'請連上網路再試'):
+      status?.check&&connected&&html`<${Btn} size="s" icon="arrow-clockwise" busy=${last==='checking'} onClick=${check}>檢查更新</${Btn}>`}
+  </div>`;
+}
+
 export function walletEntry(){
   const solo=document.documentElement.hasAttribute('data-money');
   const installed=solo&&(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone);
@@ -214,12 +234,7 @@ export function walletEntry(){
         <div><strong>起司錢包</strong><small>CHEESE MONEY</small></div>
       </div>
       ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${solo?'從瀏覽器的選單或分享選擇「加到主畫面」或「安裝」。':'先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。'}</p>`}
-      ${offlineNote.value&&html`<div class="le-offline" role="status">
-        <strong>${offlineNote.value}</strong>
-        ${!update.value&&offline.value?.total&&html`<progress aria-label="離線檔案" value=${offline.value.done} max=${offline.value.total}/>`}
-        ${update.value?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${update.value}>套用更新</${Btn}>`:
-          offline.value?.retry&&(online.value?html`<${Btn} size="s" onClick=${offline.value.retry}>繼續下載</${Btn}>`:'請連上網路再試')}
-      </div>`}
+      <${WalletOffline}/>
       ${Printer&&html`<${Printer} manage/>`}
       <p class="cz-dim">同一儲存空間共用芝芝帳本。換裝置或 App 前，請先做加密備份。</p>
       <footer><${Btn} onClick=${()=>close()}>關閉</${Btn}><span class="sp"/>
