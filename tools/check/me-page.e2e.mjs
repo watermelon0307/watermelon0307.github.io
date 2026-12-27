@@ -12,7 +12,7 @@ for(const [w,h] of SIZES){
  try{
   const errs=[]; p.setDefaultTimeout(15000); p.on('pageerror',e=>errs.push(e.message));
   await p.addInitScript(()=>{if(window!==top)return;Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});try{sessionStorage.setItem('warmth.intro.session','1');for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.create.auto':'off','warmth.guide.offer.v1':'1','warmth.beta.welcome.v1':'1','warmth.intro.v3':'1',yowen_session:JSON.stringify({id:'me_test',login:'fixture',nick:'小滿'})}))localStorage.setItem(k,v);}catch{}});
-  await p.goto(url+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  await p.goto(url+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:30000});
   await p.waitForFunction(()=>window.WarmthOS?.homeReady&&window.YWVecMemApp?.db,null,{timeout:30000});
   for(const name of ['林語晨','周以安'])await p.evaluate(async name=>{await fetch('/api/characters',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,data:{age:27,relation:'朋友',persona:'愛拍照的插畫師',growth:{enabled:false}}})});},name);
   const shot=async n=>{if(SHOTS){await p.waitForTimeout(500);await p.screenshot({path:join(SHOTS,`me-${w}-${n}.png`)});}};
@@ -59,12 +59,20 @@ for(const [w,h] of SIZES){
   // 桌面捷徑：選兩個、套用、復原
   await open('desk'); await f.locator('[data-pane=desk]').getByText('專注番茄鐘').first().waitFor();
   const before=await p.evaluate(()=>localStorage.getItem('warmth.home.layout'));
-  for(const n of ['專注番茄鐘','收支管理'])await f.locator('[data-pane=desk]').getByText(n).first().click();
+  const wallet=f.locator('[data-pane=desk] .dk-app[data-id=sc_ledger]');
+  assert.equal(await wallet.locator('b').innerText(),'起司錢包');
+  assert.equal(await wallet.getAttribute('aria-pressed'),'false');
+  await f.locator('[data-pane=desk]').getByText('專注番茄鐘',{exact:true}).click();
+  await wallet.click();
   assert.match(await f.locator('[data-pane=desk]').innerText(),/已選擇 2 個/);
   await shot('desk');
   await f.locator('[data-pane=desk]').getByRole('button',{name:'套用桌面捷徑'}).click();
   await p.waitForFunction(b=>localStorage.getItem('warmth.home.layout')!==b,before);
+  assert.equal(await wallet.getAttribute('aria-pressed'),'true');
+  assert.match(await p.evaluate(()=>localStorage.getItem('warmth.home.layout')),/"sc_ledger"/);
   await f.getByRole('button',{name:'復原'}).click();
+  await f.locator('[data-pane=desk] .dk-app[data-id=sc_ledger][aria-pressed=false]').waitFor();
+  assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem('warmth.home.layout')||''),/"sc_ledger"/);
   // 身份底板：在線 ⇄ 隱身，首頁跟著換
   if(!wide)await f.locator('.sh-back').click();
   await f.locator('.me-idn').getByText('切換身份').click();

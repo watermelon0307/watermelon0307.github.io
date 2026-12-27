@@ -53,7 +53,7 @@ async function boot(viewport,{seed}) {
     }});
   });
   const ready=async()=>{
-    await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+    await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:45000});
     await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000})
       .catch(e=>{console.log(errors);throw e;});
   };
@@ -141,8 +141,11 @@ const result={};
     await shot(page,'home-empty-390',frame);
     const me=await openMe(page,frame);
     await me.locator('.sh-cat[data-cat="friends"]').click();
-    await me.waitForFunction(()=>document.querySelector('[data-pane=friends] .me-empty, [data-pane=friends] .me-frow'));
-    const meText=await me.locator('#dc-root').innerText();
+    // 載入中和載入失敗也會顯示 .me-empty，要等「好友與關係」真正顯示結果。
+    const friends=me.locator('[data-pane=friends]');
+    if (!roles) await friends.getByText('還沒有好友',{exact:true}).waitFor();
+    else await friends.locator('.me-frow').first().waitFor();
+    const meText=await friends.innerText();
     for (const demo of ['沈硯','江逾白','顧聞舟','陌生帳號']) assert.ok(!meText.includes(demo),'「我的」不放示範名單：'+demo);
     if (!roles) assert.match(meText,/還沒有好友/);
     await shot(page,'me-empty-390');
