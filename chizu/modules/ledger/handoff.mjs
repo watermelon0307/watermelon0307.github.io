@@ -90,8 +90,8 @@ function NoteCopy({date,rows,page,close}){
     <${Field} label="當日心得"><${Area} value=${memo} rows=${3} onInput=${edit}/></${Field}>
     ${rows.length>0&&html`<${Field} row label="顯示交易金額"><${Toggle} label="顯示交易金額" on=${amounts} onChange=${numbers}/></${Field}>`}
     ${lines.length>0&&html`<pre class="le-report">${lines.join('\n')}</pre>`}
-    ${receipts.map(e=>html`<div class="le-pairline" key=${e.id}>
-      <${Img} id=${e.receipt} alt="收據預覽" style=${{width:44,height:52,objectFit:'contain'}}/>
+    ${receipts.map(e=>html`<div class="le-pairline le-share-receipt" key=${e.id}>
+      <${Img} id=${e.receipt} alt="收據預覽"/>
       <span>${L.nameOf(e)}收據</span>
       <${Toggle} label=${'附上'+L.nameOf(e)+'收據'} on=${chosen.includes(e.id)} onChange=${on=>pick(on?[...chosen,e.id]:chosen.filter(id=>id!==e.id))}/>
     </div>`)}

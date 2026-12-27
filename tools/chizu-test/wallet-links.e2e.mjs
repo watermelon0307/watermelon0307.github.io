@@ -80,6 +80,14 @@ await withBrowser(async({open})=>{
   await enable('notes',true);
   await preview.click();
   await button('確認建立筆記').waitFor();
+  const thumb=sheet.getByRole('img',{name:'收據預覽'});
+  await thumb.waitFor();
+  const receiptRow=await thumb.evaluate(img=>{
+    const name=img.nextElementSibling;
+    return [img.clientWidth,img.clientHeight,name.clientHeight<=parseFloat(getComputedStyle(name).lineHeight)+1];
+  });
+  assert.deepEqual(receiptRow,[44,52,true],'縮圖保留固定位置，短品名與收據兩字同一行');
+  assert.deepEqual(await overflow(p),[]);
   assert.doesNotMatch(await sheet.innerText(),/721|個人備註/);
   await button('確認建立筆記').click();
   const first=(await objects('note')).find(n=>n.title===setup.day+' 消費手帳');

@@ -107,6 +107,9 @@
 .le-pairline + .le-pairline { border-top:1px solid var(--line-2) }
 .le-pairline > * { min-width:0 }
 .le-pairline > .cz-btn { flex:none }
+/* 縮圖讀取前後保留同一格，長品名換行時仍可直接選擇是否附上。 */
+.le-share-receipt { display:grid; grid-template-columns:44px minmax(0,1fr) auto }
+.le-share-receipt > :first-child { width:44px; height:52px; object-fit:contain }
 .le-pairs dt { color:var(--ink-3) }
 .le-pairs dd, .le-pairline b { margin:0; text-align:right; font-weight:var(--w-m) }
 .le-item-detail h2, .le-item-detail > p { overflow-wrap:anywhere; white-space:pre-line }

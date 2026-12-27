@@ -23,6 +23,9 @@ await withBrowser(async({browser,url})=>{
     const p=await open('/me'),before=await origin(p);
     await p.getByRole('button',{name:/獨立錢包.*可離線使用/}).click();
     await p.locator('.le-offline').waitFor();
+    assert.ok(await p.locator('.le-standalone .le-draft-title').evaluate(row=>
+      row.querySelector('small').offsetTop>=row.querySelector('strong').offsetTop+row.querySelector('strong').offsetHeight
+    ),'獨立錢包的英文副標另起一行');
     // 以另一個指向同一支程式的網址要求升版，無須修改網站或載入外部程式。
     await p.evaluate(async()=>{await navigator.serviceWorker.register('/chizu/sw.js?test-upgrade=1',{scope:'/chizu/'});});
     const install=p.locator('.le-offline').getByRole('button',{name:'套用更新'});
