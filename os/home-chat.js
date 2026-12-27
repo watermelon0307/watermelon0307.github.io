@@ -64,7 +64,7 @@
       return el === fe;
     } catch (e) { return true; }
   }
-  function editing() { try { var i = W.instance(); return !!(i && i.state && (i.state.edit || i.state.libOn)) || !!(window.YWLocatePanel && window.YWLocatePanel.open); } catch (e) { return false; } }   // 主畫面正在編輯排版、開著 App 資料庫或自動定位的面板
+  function editing() { try { var i = W.instance(); return !!(i && i.state && (i.g || i.state.edit || i.state.libOn || i.state.fo || i.state.wpOn || i.state.wed)) || !!(window.YWLocatePanel && window.YWLocatePanel.open); } catch (e) { return false; } }   // 主畫面正在編輯排版、開著 App 資料庫或自動定位的面板
 
   function place() {
     if (!bub || !app) return;
@@ -86,7 +86,8 @@
   document.addEventListener('wos:covered',()=>{if(bub) hide(false);});
   // Opening the app library covers the dock within this same iframe.
   // Pause the first-run hint without marking it as seen.
-  document.addEventListener('wos:library',()=>{if(bub){bub.hidden=true;hide(false);}});
+  function pauseHint() { if (bub) { bub.hidden=true; hide(false); } }
+  for (const event of ['wos:library','wos:folder','wos:lift']) document.addEventListener(event,pauseHint);
   function show(a) {
     if (bub) return;
     app = a;

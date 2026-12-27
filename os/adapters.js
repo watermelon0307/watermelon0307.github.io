@@ -2921,6 +2921,36 @@
       return true;
     };
     // 從列表、通話或通知切換時，讓新對話和自己的草稿同時進入畫面。
+    // Let the thread and the keyboard settle first. Ownership stays with
+    // this frame until a real recall takes over the read in the shell.
+    let previewTimer, previewIdle, previewController;
+    function cancelPreview() {
+      clearTimeout(previewTimer);
+      if (previewIdle!=null) window.cancelIdleCallback?.(previewIdle);
+      previewIdle=null;
+      previewController?.abort();
+      previewController=null;
+    }
+    function schedulePreview(id) {
+      cancelPreview();
+      if (!id || typeof AbortController!=='function') return;
+      const current=()=>affVisible && !document.hidden && !inst.state.call &&
+        inst.__viewingConv?.()===id && !document.documentElement.matches('.wos-parked,.wos-covered');
+      previewTimer=setTimeout(()=>{
+        if (!current()) return;
+        function read() {
+          previewIdle=null;
+          if (!current()) return;
+          try {
+            previewController=new AbortController();
+            window.top.YWVecMem?.prepare?.(id,previewController.signal).catch(()=>{});
+          } catch { /* A detached or sandboxed frame can skip speculative reads. */ }
+        }
+        if (window.requestIdleCallback) previewIdle=window.requestIdleCallback(read,{timeout:900});
+        else read();
+      },320);
+    }
+    window.addEventListener('pagehide',cancelPreview);
     var update = inst.setState;
     inst.setState = function (patch) {
       if (patch && typeof patch === 'object') {
@@ -2942,6 +2972,10 @@
       }
       var result = update.apply(this, arguments);
       if (restart) W.planNested?.();
+      if (restart || (who && who!==state.who)) {
+        if ((patch.view || state.view)==='chat' && !patch.call) schedulePreview(conv?.id);
+        else cancelPreview();
+      }
       return result;
     };
     var seq = 100000;
@@ -3057,6 +3091,8 @@
     }
     W.onVisibility(on=>{
       affVisible=on;
+      if (on) schedulePreview(inst.__viewingConv?.());
+      else cancelPreview();
       clearTimeout(midnight);
       refreshAff();
     });
@@ -3068,6 +3104,7 @@
       affRevision++;
       affReceipt=null;
       affVisible=false;
+      cancelPreview();
       clearTimeout(midnight);
       clearTimeout(affTimer);
       affStatus.clear();

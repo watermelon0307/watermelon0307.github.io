@@ -12,6 +12,7 @@
   let request = null;
   function reset(cid) {
     request?.abort();
+    counting?.abort();
     request=null;
     ui={cid,prog:null,res:null,q:''};
   }
@@ -43,16 +44,34 @@
     var src = V.source(cid);
     return src.kind === 'api' ? '你的 AI（' + (src.name || '') + '・' + src.model + '）' : '本機（不用網路）' + (src.why ? '：' + src.why : '');
   }
-  function fill() {
-    var el = document.getElementById('mv-count'); if (!el) return;
-    var cid = S.cid, se = document.getElementById('mv-src');
-    if (se) se.textContent = srcText(cid);
-    V.sync(cid).catch(function () {}).then(function () { return Promise.all([V.count(cid), V.pending(cid).catch(function () { return 0; })]); }).then(function (r) {
-      if (S.cid !== cid || !document.getElementById('mv-count')) return;
-      var c = r[0], p = r[1];
-      document.getElementById('mv-count').textContent = c.total + ' 筆（記憶 ' + (c.mem || 0) + '、對話 ' + (c.msg || 0) + (c.api ? '；其中 ' + c.api + ' 筆有你的 AI 的向量' : '') + '）' + (p ? '・還有 ' + p + ' 則舊訊息沒建索引' : '');
-    }, function () { el.textContent = '讀不到索引'; });
-    if (V.building(cid)) document.getElementById('mv-prog').hidden = false;
+  let counting;
+  async function fill() {
+    counting?.abort();
+    const el=document.getElementById('mv-count');
+    if (!el) return;
+    const cid=S.cid, source=document.getElementById('mv-src');
+    if (source) source.textContent=srcText(cid);
+    if (V.building(cid)) document.getElementById('mv-prog').hidden=false;
+    const task=counting=new AbortController();
+    const active=()=>!task.signal.aborted && cid===S.cid && el.isConnected && counting===task;
+    try {
+      await V.sync(cid);
+      if (!active()) return;
+      const c=await V.count(cid);
+      if (!active()) return;
+      const total=c.total+' 筆（記憶 '+(c.mem||0)+'、對話 '+(c.msg||0)+(c.api?'，其中 '+c.api+' 筆有你的 AI 的向量':'')+'）';
+      el.textContent=total;
+      // Index stats are useful right away. Estimating the remaining work may
+      // take many pages. Stop when this panel or character goes away.
+      if (!V.allowed(cid) || V.building(cid)) return;
+      const unmounted=new MutationObserver(()=>{if (!active()) task.abort();});
+      unmounted.observe(document.body,{childList:true,subtree:true});
+      try {
+        const n=await V.pending(cid,{signal:task.signal});
+        if (active() && n) el.textContent=total+'・還有 '+n+' 則舊訊息沒建索引';
+      } catch { if (active()) el.textContent=total+'・無法估算未建立索引的訊息數'; }
+      finally { unmounted.disconnect(); }
+    } catch { if (active()) el.textContent='讀不到索引，請重新開啟記憶管理'; }
   }
 
   var base = MM.VIEWS.control, after = MM.VIEWS.controlAfter;
@@ -68,6 +87,7 @@
     box.hidden = false;
     var pct = p.total ? Math.round(p.done / p.total * 100) : 0;
     if (p.phase === 'read') { bar.style.width = '4%'; tx.textContent = '讀取記憶和對話…'; return; }
+    if (p.phase === 'local' && !p.total) { tx.textContent = '本機已整理 '+p.done+' 筆'; return; }
     if (p.phase === 'local') { bar.style.width = Math.max(4, Math.round(pct * (V.source(S.cid).kind === 'api' ? 0.5 : 1))) + '%'; tx.textContent = '本機向量 ' + p.done + ' / ' + p.total; return; }
     if (p.phase === 'api') { bar.style.width = (50 + Math.round(pct / 2)) + '%'; tx.textContent = '你的 AI 的向量 ' + p.done + ' / ' + p.total; return; }
     if (p.phase === 'done') { bar.style.width = '100%'; tx.textContent = '完成'; }
@@ -87,6 +107,7 @@
         MM.render();
         return;
       case 'rebuild':
+        counting?.abort();
         b.disabled = true;
         const job=V.rebuild(cid, function (p) { if (S.cid === cid) progress(p); });
         if(V.building(cid)){

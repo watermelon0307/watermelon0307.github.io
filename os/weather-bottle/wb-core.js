@@ -13,7 +13,7 @@
   var C = factory();
   if (typeof module === 'object' && module.exports) module.exports = C;
   if (root) root.WBCore = C;
-})(typeof window !== 'undefined' ? window : null, function () {
+})(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : null, function () {
   'use strict';
 
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {webcrypto} from 'node:crypto';
+import {webcrypto,createHash} from 'node:crypto';
 
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
@@ -57,7 +57,7 @@ const audioFiles=[music,'os/ost-page.js','os/ost-page.css','os/skin/OST.css'];
 const shortcuts='os/Shortcuts.html';
 const shortcutFiles=[shortcuts,'os/shortcuts-page.js','os/shortcuts.css','os/skin/Shortcuts.css'];
 const weather='os/weather-bottle/wb-core.js';
-const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js'];
+const bottle=['os/weather-bottle/wb.js',weather,'os/weather-bottle/wb-shapes.js','os/weather-bottle/wb-tile-worker.js'];
 const dedicated=[workspace,'os/workspace.js','os/workspace.css','os/skin/Workspace.css'];
 const routine='os/Schedule.html',life='os/LifeFile.html',memfile='os/MemFile.html',groupCall='os/GroupCall.html',phone='os/TaPhone.html',clock='os/Clock.dc.html',dream='os/Dream.html',nocturne='os/Nocturne.html',read='os/Read.html';
 const chatFiles=[
@@ -77,8 +77,12 @@ const chatFiles=[
 const cityTable=['os/travel/places-cn.mjs','os/travel/geo.mjs','os/travel/places.mjs'];   // 自動定位認城市的表：用過才整組留著
 const topics=['os/topics-data.js','os/chat-topics.js','yw-hans.js'];
 const tutorial='os/FirstChat.dc.html',lessonFiles=[tutorial,'os/first-chat.js','os/first-chat.css'];
+const sceneCoin='os/scenes/coin.mjs',sceneMap='os/scenes/views.mjs';
+const sceneShared=['os/scenes/runtime.mjs','vendor/three/warmth-r186.mjs'];
 const vitals='os/page-vitals.mjs',vitalLib='vendor/web-vitals/web-vitals.js';
 const retained={
+  'scene-coin':[sceneCoin],'scene-map':[sceneMap],'scene-both':[sceneMap,sceneCoin],
+  'scene-engine-outage':[sceneMap],'scene-runtime-outage':[sceneCoin],
   vitals:[vitals],'vitals-lib':[vitals],'vitals-page':[vitals],
   lesson:[tutorial],'lesson-script':[tutorial],'lesson-style':[tutorial],'lesson-page':[tutorial],
   'picker-boards-outage':[],'picker-board-view-outage':[],'picker-widget-labels-outage':[],
@@ -88,7 +92,7 @@ const retained={
   music:[music],'music-outage':[music],'music-style-outage':[music],
   shortcuts:[shortcuts],'shortcuts-shell':[shortcuts],'shortcuts-outage':[shortcuts],
   'shortcuts-style-outage':[shortcuts],'device-style-outage':[],'weather-outage':[weather],
-  'weather-bottle-outage':[bottle[0]],'weather-home-outage':[],
+  'weather-bottle-outage':[bottle[0]],'weather-worker-outage':[bottle[0]],'weather-home-outage':[],
   angel:[angel],'angel-outage':[angel],'club-outage':[angel],'people-outage':[angel],
   stage:[stage],avatar:[avatar],viewer:[viewer],'studio-both':[stage,avatar,viewer],
   'story-outage':[stage],'stage-outage':[avatar],'wardrobe-outage':[stage],'stage-core-outage':[],'viewer-outage':[viewer],
@@ -124,6 +128,7 @@ const retained={
   'tidy-outage':['os/chat-tidy.js'], 'voice-outage':['os/chat-voice.js'], 'topic-outage':['os/topics-data.js']
 };
 const outage={
+  'scene-engine-outage':sceneShared[1],'scene-runtime-outage':sceneShared[0],
   'vitals-lib':vitalLib,'vitals-page':vitals,
   'lesson-script':'os/first-chat.js','lesson-style':'os/first-chat.css','lesson-page':tutorial,
   'picker-boards-outage':'yw-cloud-boards.mjs','picker-board-view-outage':'yw-cloud-board-view.mjs','picker-widget-labels-outage':'os/shared/widget-labels.mjs',
@@ -156,7 +161,7 @@ const outage={
   'music-outage':'os/ost-page.js','music-style-outage':'os/skin/OST.css',
   'shortcuts-outage':'os/shortcuts-page.js','shortcuts-style-outage':'os/skin/Shortcuts.css',
   'device-style-outage':'os/skin/Device.css','weather-outage':weather,
-  'weather-bottle-outage':bottle[2],'weather-home-outage':'os/weather-bottle/home-widget.js',
+  'weather-bottle-outage':bottle[2],'weather-worker-outage':bottle[3],'weather-home-outage':'os/weather-bottle/home-widget.js',
   'workspace-outage':'os/workspace.js','workspace-style-outage':'os/skin/Workspace.css',
   'workspace-mood-outage':'os/mood-store.js','workspace-album-outage':'os/album-store.js',
   'tidy-outage':'os/chat-tidy.js','voice-outage':'os/chat-voice.css','topic-outage':'os/topics-data.js',
@@ -174,7 +179,7 @@ const outage={
   'link-outage':'os/link-api.js','guest-outage':'os/link-guests.js','subscription-outage':'yowen-supabase.js',
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
-const successful=['vitals','lesson','museum','groups','link','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const successful=['scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -234,6 +239,19 @@ function fixture(mode,crypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(mode.startsWith('renderer-') && path==='os/weather-bottle/wb-3d.js'){
+      requests.push({path,credentials:init.credentials,redirect:init.redirect,cache:init.cache});
+      if(mode==='renderer-offline')throw new TypeError('offline');
+      const bytes=bytesOf(path);
+      if(mode==='renderer-stale')return resource(path,Buffer.alloc(bytes.length));
+      if(mode==='renderer-private')return resource(path,bytes,{'Cache-Control':'private'});
+      if(mode==='renderer-html')return resource(path,bytes,{'Content-Type':'text/html'});
+      if(mode==='renderer-redirected')return Object.defineProperty(resource(path,bytes),'redirected',{value:true});
+      if(mode==='renderer-wrong-url')return resource(path+'?other',bytes);
+      if(mode==='renderer-varies')return resource(path,bytes,{Vary:'Cookie'});
+      if(mode==='renderer-partial')return resource(path,bytes,{'Content-Range':'bytes 0-5/7'});
+      return resource(path,bytes);
+    }
     if(lessons.includes(path)){
       assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');
       if(mode==='course-outage')return new Response('unavailable',{status:503});
@@ -379,9 +397,16 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     assert.ok(REOPEN.includes(scope+'yw-tutorial.js'),'the entry must work on the first offline boot after upgrade');
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===tutorial)),lessonFiles);
     for (const path of lessonFiles) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
+    for(const entry of [sceneMap,sceneCoin]) {
+      assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===entry)),[entry,...sceneShared]);
+      for (const path of [entry,...sceneShared]) {
+        assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),path);
+        assert.ok(listed.has(scope+path)&&statSync(new URL("../../"+path,import.meta.url)).isFile(),path);
+      }
+    }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
@@ -495,7 +520,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       }
     }
     for(const entry of [phone,nocturne,read,routine,clock,dream])assert.ok(!WARM_LIST.includes(scope+entry),'no background preload for '+entry);
-    for (const path of ['os/home-library.js','os/finder/catalog.mjs','os/finder/panel.mjs']){
+    for (const path of ['os/home-library.js','os/desk/folders.mjs','os/finder/catalog.mjs','os/finder/panel.mjs']){
       assert.ok(REOPEN.includes(scope+path),path);
       assert.ok(WARM_LIST.includes(scope+path),path);
     }
@@ -642,6 +667,40 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     assert.deepEqual(Buffer.from(await actual.get(scope+path).arrayBuffer()),bytesOf(path));
   else if(scenario!=='storage full')assert.equal(actual.size,0);
   console.log('✓ carry 3D dependencies',scenario);
+}
+// Use an isolated digest for a known previous entry. A production upgrade
+// from the real previous bytes is also exercised by offline-audio.mjs.
+{
+  const prior=Buffer.alloc(35667,73);
+  const digest=createHash('sha256').update(prior).digest('hex');
+  const old='dee77b730499b9d9fbeefb4f93ffea56c023d84c8179d6c27a227976b0973db7';
+  assert.ok(src.includes(old));
+  const source=src.replace(old,digest);
+  for(const scenario of ['ok','old-private','old-other','old-query','old-partial','old-missing','disconnected',
+      'offline','stale','html','redirected','private','partial','varies','wrong-url']){
+    const t=fixture(scenario==='disconnected'?scenario:'renderer-'+scenario,webcrypto,source);
+    const names=Array.from(t.required.PUBLIC_COPIES).filter(row=>row[3]==='weather').map(row=>row[0]);
+    const url=scope+w3;
+    for(const path of names){
+      if(path===w3 || (scenario==='old-missing' && path===names[0]))continue;
+      t.stores.get(ordinary).set(scope+path,resource(path,bytesOf(path)));
+    }
+    const headers=scenario==='old-private'?{'cache-control':'private'}:scenario==='old-partial'?{'Content-Range':'bytes 0-10/12'}:{};
+    const outdated=resource(w3+(scenario==='old-query'?'?user=private':''),scenario==='old-other'?Buffer.alloc(prior.length):prior,headers);
+    t.stores.get(ordinary).set(url,outdated);
+    await t.dispatch('install');
+    assert.ok(t.stores.get(current).has(scope+'index.html'),'optional files cannot block chat');
+    const shouldTry=!scenario.startsWith('old-') && scenario!=='disconnected';
+    assert.deepEqual(t.network.filter(name=>names.includes(name)),shouldTry?[w3]:[],scenario);
+    assert.deepEqual(t.requests.filter(r=>r.path===w3),shouldTry?[{path:w3,credentials:'omit',redirect:'error',cache:'no-cache'}]:[]);
+    const fresh=t.stores.get(pages)||new Map();
+    assert.deepEqual([...fresh.keys()].sort(),scenario==='ok'?names.map(name=>scope+name).sort():[],scenario);
+    if(scenario==='ok')for(const path of names)
+      assert.deepEqual(Buffer.from(await fresh.get(scope+path).arrayBuffer()),bytesOf(path));
+    await t.dispatch('activate');
+    assert.equal(t.stores.has(ordinary),false);
+  }
+  console.log('✓ previously used 3D renderer upgrade, private, interrupted, partial and incompatible responses');
 }
 // A wedged optional digest must not hold up installation or write anything
 // after activation. Unblock it after installation to simulate a late result.
@@ -829,7 +888,7 @@ async function testStartup(){
 // response or a storage key that belongs to a different URL is not a hit.
 for(const [kind,paths,wanted] of [
   ['core',[weather],[weather]], ['bottle',[bottle[0]],bottle],
-  ['shared',[bottle[0],weather],bottle], ['shape only',[bottle[2]],[]]
+  ['shared',[bottle[0],weather],bottle], ['shape only',[bottle[2]],[]], ['worker only',[bottle[3]],[]]
 ]){
   const t=fixture('ok');
   for(const [i,path] of paths.entries())t.stores.get(i?t.previous:ordinary).set(scope+path,resource(path,'old'));

@@ -278,6 +278,7 @@
       if (!sheet) return;
       var el = sheet; sheet = null;
       el.searchRequest?.abort();
+      el.searchWarmup?.abort();
       if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
@@ -1214,6 +1215,7 @@
     function syncBars() { checkBanner(); paintPin(); paintBlock(); }
     function watchBars() {
       var active = !document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered');
+      if (!active) sheet?.searchWarmup?.abort();
       if (!active && barTimer) { clearInterval(barTimer); barTimer = 0; }
       if (active && !barTimer) { barTimer = setInterval(syncBars, 1500); syncBars(); }
     }
@@ -1286,6 +1288,19 @@
           }
         });
       el.searchWho = who;
+      if (who) {
+        const room=convOf(who);
+        if (room?.id) {
+          // Let the drawer paint before the shell starts its disposable
+          // local index. Do not warm a global, multi-character search.
+          const task=el.searchWarmup=new AbortController();
+          requestAnimationFrame(()=> {
+            if (sheet!==el || task.signal.aborted || document.hidden ||
+                document.documentElement.matches('.wos-parked,.wos-covered')) return;
+            try { window.top.WarmthSearch?.prepare?.(room.id,task.signal); } catch {}
+          });
+        }
+      }
       WarmthSearch.bind(el.querySelector('[data-in="q"]'), doSearch);
       if (typeof q0 === 'string' && q0) setTimeout(function () {
         if (sheet === el && el.querySelector('[data-in="q"]').value === q0) doSearch();

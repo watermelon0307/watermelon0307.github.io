@@ -384,7 +384,7 @@
         var chS = chOf(who);
         if (W.live && chS && v && Array.isArray(v.chips) && v.chips.length && !v.chips.some(function (c) { return c && c.__sing; })) {
           var hl = v.chips[0], LN = (function () { try { return window.top.YWLen; } catch (e) { return null; } })(), OFF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
-          if (window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
+          if (room && window.WarmthBond && !v.chips.some(function (c) { return c && c.__bond; })) {
             var bt = String(window.WarmthBond.chipText(chS) || ''), binv = /^💌/.test(bt);
             v.chips = [{ __bond: true, name: noEmoji(bt), ic: binv ? 'M4 6.5h16v11H4zM4.5 7l7.5 5.6L19.5 7' : 'M12 19.5s-7-4.3-7-9.6A3.9 3.9 0 0 1 12 7.6a3.9 3.9 0 0 1 7 2.3c0 5.3-7 9.6-7 9.6z', icD: 'block', icC: '#E5719A', bg: hl.bg, ring: hl.ring, ink: hl.ink, run: function () { window.WarmthBond.open(chS); } }].concat(v.chips);
           }

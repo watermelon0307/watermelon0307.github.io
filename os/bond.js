@@ -65,7 +65,7 @@
   function load(ch) {
     var c = cache[ch.id];
     if (c && c.v && Date.now() - c.at < 60000) return Promise.resolve(c.v);
-    return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/relationship').then(function (r) { cache[ch.id] = { at: Date.now(), v: r }; return r; });
+    return W.api('/api/characters/' + encodeURIComponent(ch.id) + '/relationship?invite=1').then(function (r) { cache[ch.id] = { at: Date.now(), v: r }; return r; });
   }
   // ---------- TA 主動來邀請 ----------
   // 每天用「角色＋日期」算一次機率（同一天不會重擲）：熟人 12%、朋友 22%、曖昧以上 35%；陌生不會邀請、認識不到 2 天不會邀請。
@@ -92,21 +92,46 @@
     var p = si >= 3 ? 35 : si === 2 ? 22 : 12;
     if (hash(ch.id + today() + 'r') % 100 >= p) return null;
     var n = { t: pickTitle(ch, rel), at: now, st: 'pending', seen: false };
-    lsSet(invKey(ch), n);
     return n;
   }
   function pendingInv(ch) { var v = ch && lsGet(invKey(ch)); return v && v.st === 'pending' && Date.now() - v.at < 3 * DAY ? v : null; }
-  function chipText(ch) { var l = label(ch), v = !bound(ch) && pendingInv(ch); return v ? '💌 TA 想和你建立' + v.t + '關係' : '💞 ' + l; }   // label() 一定要呼叫：它負責讀親密度、擲邀請、跳出邀請函
+  function chipText(ch) { var l = label(ch), v = !bound(ch) && pendingInv(ch); return v ? '💌 TA 想和你建立' + v.t + '關係' : '💞 ' + l; }
+  // Rendering an inbox row is never authorization to contact the user.
+  // Do not resolve a different room for a role with multiple conversations.
+  function visibleRoom(ch) {
+    try {
+      var i=W.instance(), key=i.state.who, conv=i.__live.convOf[key];
+      if (!document.hidden && !document.documentElement.matches('.wos-parked,.wos-covered') &&
+          window.top.YWIdn?.isCurrent?.()!==false && !i.state.side && !i.state.prof && !i.state.call &&
+          i.__live.charOf[key]?.id===ch.id && conv?.type==='direct' && i.__viewingConv()===conv.id)
+        return conv.id;
+    } catch { /* The frame may have been disposed. */ }
+    return null;
+  }
+  function offer(ch,r,id) {
+    if (!r?.canInvite || !id || id!==visibleRoom(ch) || ch.data?.proactiveOff) return;
+    var nv=rollInvite(ch,r);
+    if (!nv || nv.sent) return;
+    // The server rechecks consent and rate limits. A skipped request cannot
+    // leave a local pending card, even if the sheet has already been closed.
+    W.api('/api/conversations/'+encodeURIComponent(id)+'/action',{
+      method:'POST',body:{type:'bond_invite',title:nv.t,actor:ch.id}
+    }).then(function (result) {
+      if (!result?.delivered || window.top.YWIdn?.isCurrent?.()===false || bound(ch)) return;
+      var latest=lsGet(invKey(ch));
+      if (latest && latest.at>nv.at) return;
+      nv.sent=true;
+      lsSet(invKey(ch),nv);
+      W.refresh?.();
+    }).catch(function () { /* A failed request leaves no pending invitation. */ });
+  }
   function label(ch) {
     var b = bound(ch), c = cache[ch.id] && cache[ch.id].v;
     if (!cache[ch.id]) {
       cache[ch.id] = { at: 0, v: null };
+      var id=visibleRoom(ch);
       load(ch).then(function (r) {
-        var nv = rollInvite(ch, r);
-        if (nv && nv.st === 'pending' && !nv.sent) {
-          nv.sent = true; lsSet(invKey(ch), nv);                                         // 只送一次：TA 會在對話裡傳出邀請卡，並用自己的話說一句
-          act(ch, 'bond_invite', nv.t).then(function () { try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ } });
-        }
+        offer(ch,r,id);
         try { if (W.refresh) W.refresh(); } catch (e) { /* 略過 */ }
       }, function () { /* 讀不到就只顯示天數 */ });
     }
