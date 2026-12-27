@@ -74,7 +74,7 @@
  function directory(callback,preferred){
     const d={c:W.country(preferred)||'TW',mode:'phone',q:'',city:'',dept:'',type:'',page:0,phone:false};
     const per=25;
-    let job,timer,list=[],rendered=0,err='';
+    let job,timer,list=[],rendered=0,err='',serial=0;
     function pager(){
        const count=job?.count||0,pages=Math.max(1,Math.ceil(count/per));
        d.page=clamp(d.page,0,pages-1);
@@ -84,7 +84,7 @@
         ${pages>1?h`<div class="hmPager">${icoBtn('hfPlacePage:-1','left','上一頁')}<span>${d.page+1} / ${pages}</span>${icoBtn('hfPlacePage:1','right','下一頁')}</div>`:''}</div>`
     }
     function matches(){
-       if(err)return quiet(err);
+       if(err)return h`${quiet(err)}${btn('hfRetryPack','重新載入名冊','s sm','undo')}`;
        list=job?job.page(per*d.page,per):[];
        if(!list.length)return job?.done?h`${quiet('找不到相符資料。試著減少關鍵字、清空篩選，或向當地機關查詢。')}
          ${btn('hfResetSearch','清空篩選','s sm','search')}<div class="hfNotice">${consult(d.c)}</div>`:quiet('在此裝置查詢名冊…','book');
@@ -102,9 +102,14 @@
     function fail(){
        err='這份離線名冊未能開啟。可改用其他地區或手動登記。';list=[];job=null;render()
     }
-    function step(){
+    async function step(){
+       const n=++serial;
        if(o.closed||Sheet.top()!==o||job?.done)return;
        try{
+          if(window.BluuPacks&&!window.BluuPacks.ready(d.c)){
+             await window.BluuPacks.load(d.c);
+             if(n!==serial||o.closed||Sheet.top()!==o)return;
+          }
           job??=A.find(d);
           const deadline=performance.now()+12;
           while(!job.done&&performance.now()<deadline)job.next();
@@ -112,10 +117,10 @@
              render(list.length===per&&job.count>per*(d.page+1))
           }
           if(!job.done)timer=setTimeout(step,0)
-       }catch{fail()}
+       }catch{if(n===serial&&!o.closed)fail()}
     }
     function reset(delay=0,rebuild=false){
-       clearTimeout(timer);job=null;err='';list=[];d.page=0;
+       serial++;clearTimeout(timer);job=null;err='';list=[];d.page=0;
        if(rebuild){o.sc=0;Sheet.draw(false);return}
        render();timer=setTimeout(step,delay)
     }
@@ -166,11 +171,13 @@
           d.page+=n;render();
           $('#hfFindRows')?.scrollIntoView({block:'start',behavior:'instant'})
        },
+       retryPack:()=>reset(),
        clean:()=>{Object.assign(d,def());reset(0,true)},
        pick:i=>{const x=list[+i];if(x)location(x,callback)},
        onClose:()=>{clearTimeout(timer);o.closed=true;job=null;list=[];d.q=''}};
     Sheet.open(o)
  }
+ ACTS.hfRetryPack=()=>Sheet.top()?.retryPack?.();
  ACTS.hfRegion=c=>Sheet.top()?.country?.(c);
  ACTS.hfMode=k=>Sheet.top()?.mode?.(k);
  ACTS.hfResetSearch=()=>Sheet.top()?.clean?.();

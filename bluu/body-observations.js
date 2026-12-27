@@ -84,7 +84,7 @@
       <article>${head2(day)}${row(day<=today()?btn('obNew:'+k+':'+day,'新增這一天','sm','plus'):'',btn('obSame:'+k+':'+day,'查看同期紀錄','s sm','book'))}
        ${series(k,at)}</article></div>`
  };
- const allowed={period:['sleep','med','symptom','mood','vital','visit','gut','skin'],symptom:['visit','med','sleep','vital','gut','period','mood','skin','environment','eyes','oral'],
+ const allowed={mood:['sleep','journal','period','symptom','relax','habit','environment'],journal:['mood','sleep','symptom','relax','habit'],period:['sleep','med','symptom','mood','vital','visit','gut','skin'],symptom:['visit','med','sleep','vital','gut','period','mood','skin','environment','eyes','oral'],
     gut:['table','symptom','med','water','sleep','visit','period'],
     vital:['symptom','visit','sleep','med','environment']};
  const labelFor=k=>k==='table'?'當日餐單':JOURNALS[k]?.[0];

@@ -51,10 +51,16 @@ const Vault={
   }catch{toast('無法加密，沒有儲存這次變更');return false}
  },
  lock(k){
+  if(Sheet.st.some(o=>o.protected||o.draft||o.privatePage))Sheet.closeAll(true);
+  this.release(k);
+ },
+ release(k){
+  if(window.BluuGarden?.keys.includes(k))window.BluuGarden.leave();
   this.epoch++;this.open.delete(k);
   for(const [id,row] of this.records)if(row.kind===k)this.records.delete(id)
  },
  hide(){
+   window.BluuGarden?.leave();
    this.epoch++;
    if(!this.open.size){if(Sheet.st.some(o=>o.protected))Sheet.closeAll();return}
    this.open.clear();this.records.clear();CareViews.selection=null;CareViews.calendar=null;
@@ -100,7 +106,7 @@ const Vault={
    const live=DB.all('care').filter(r=>r.kind===k||r.vault===k);
    if(live.length!==rows.length||rows.some(r=>DB.get('care',r.id)!==r))throw Error('changed');
    if(pairs.length&&!this.commit(pairs))throw Error('space');
-   this.lock(k);
+   this.release(k);
    if(mode!=='remove'){
      this.open.set(k,key);for(const r of cache)this.records.set(r.id,r)
    }
@@ -124,7 +130,7 @@ ACTS.locks=()=>Sheet.open({title:'健康工具密碼',lockList:true,body:()=>h`
    const has=Vault.has(k),locked=Vault.locked(k);
    return h`<div class="pendingRow">${jump((!has?'pass:set:':locked?'pass:open:':'relock:')+k,has?'lock':JOURNALS[k][1],JOURNALS[k][0],!has?'設定獨立密碼':locked?'已上鎖 · 點選解鎖':'已解鎖 · 立即上鎖')}${has?btn('pass:remove:'+k,'停用','s sm'):''}</div>`
  })}`});
-ACTS.relock=k=>{if(Sheet.st.some(x=>x.protected))Sheet.closeAll(true);Vault.lock(k);CareViews.selection=null;CareViews.calendar=null;Ask.log=Ask.log.filter(x=>!x.private);UI.render();if(Sheet.st.length)Sheet.refresh();toast('已上鎖')};
+ACTS.relock=k=>{Vault.lock(k);CareViews.selection=null;CareViews.calendar=null;Ask.log=Ask.log.filter(x=>!x.private);UI.render();if(Sheet.st.length)Sheet.refresh();toast('已上鎖')};
 ACTS.pass=(mode,k,next)=>{
  if(!SecureStore.available())return toast('目前的瀏覽器無法使用加密功能');
  const title=({set:'設定密碼',open:'解鎖',remove:'停用加密'})[mode],name=JOURNALS[k][0];

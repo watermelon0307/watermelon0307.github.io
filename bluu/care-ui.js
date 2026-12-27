@@ -27,7 +27,7 @@ const CareViews={
     field2(k,n,r[k]||'',t==='count'?'number':t==='date'?'date':'text',t==='count'?'min="0" step="1"':'maxlength="160"'))}
   </details>`:''
  },
- extra(r){if(r.kind==='water'&&window.BluuDrinks)return BluuDrinks.extra(r);if(r.kind==='period'&&window.BluuTide)return BluuTide.extra(r);if(window.BluuBodyLog?.keys.includes(r.kind))return window.BluuBodyLog.extra(r);if(r.kind==='environment'&&window.BluuAir)return BluuAir.extra(r);if(window.BluuDaily?.kinds.includes(r.kind))return window.BluuDaily.extra(r);if(r.kind==='visit'&&window.BluuDossier?.extra)return BluuDossier.extra(r);return (CARE_FIELDS[r.kind]||[]).filter(([k])=>r[k]!==''&&r[k]!=null).map(([k,n])=>n+' '+r[k]).join(' · ')},
+ extra(r){if(window.BluuGarden?.keys.includes(r.kind))return BluuGarden.extra(r);if(r.kind==='water'&&window.BluuDrinks)return BluuDrinks.extra(r);if(r.kind==='period'&&window.BluuTide)return BluuTide.extra(r);if(window.BluuBodyLog?.keys.includes(r.kind))return window.BluuBodyLog.extra(r);if(r.kind==='environment'&&window.BluuAir)return BluuAir.extra(r);if(window.BluuDaily?.kinds.includes(r.kind))return window.BluuDaily.extra(r);if(r.kind==='visit'&&window.BluuDossier?.extra)return BluuDossier.extra(r);return (CARE_FIELDS[r.kind]||[]).filter(([k])=>r[k]!==''&&r[k]!=null).map(([k,n])=>n+' '+r[k]).join(' · ')},
  check(kind,r){
    if(kind==='water'&&Number(r.value)>99999){toast('請核對輸入的 mL 數值');return false}
    if(kind==='med'&&r.tag==='已服用'&&!r.value){toast('請核對名稱');return false}
@@ -45,9 +45,9 @@ const CareViews={
   let hero='';
   if(k==='skin'&&window.BluuSkin)hero=jump('go:skin','cosmetic','肌膚研究所','照護日曆、私人相冊與 3D 梳妝台');
   else if(k==='med')hero=this.box(rows);
-  else if(k==='mood'||k==='dream'){
+  else if(k==='dream'){
    const recent=rows.filter(r=>r.d>=addDay(today(),-6)&&r.d<=today());
-   hero=h`<section class="miniWorld bloom"><div class="modelBox">${this.canvas(k==='dream'?'stars':'flowers',k==='dream'?'夢境星空':'心情花園')}</div><div><small>最近七天</small><h2>${k==='dream'?'夢境星空':'心情花園'}</h2><p>${recent.length?recent.length+(k==='dream'?' 個夢境':' 則心情'):k==='dream'?'寫下夢裡的風景':'留下一朵心情小花'}</p></div></section>`
+   hero=h`<section class="miniWorld bloom"><div class="modelBox">${this.canvas('stars','夢境星空')}</div><div><small>最近七天</small><h2>${k==='dream'?'夢境星空':'心情花園'}</h2><p>${recent.length?recent.length+(k==='dream'?' 個夢境':' 則心情'):k==='dream'?'寫下夢裡的風景':'留下一朵心情小花'}</p></div></section>`
   }else if(k==='symptom'){
    hero=h`<section class="miniWorld bodyMap"><div class="modelBox">${this.canvas('figure','穿著衣服的身體部位示意')}</div><div><h3>哪裡不舒服？</h3><p class="note">點選位置，拖曳可旋轉</p>
     <div class="chips">${chip('turnModel:front','正面',true)}${chip('turnModel:back','背面',false)}</div>
@@ -239,12 +239,13 @@ const HealthScene={
  mount(c){
    const type=c.dataset.model;
    const fallback=()=>{
-     c.parentNode.classList.add('noGPU');c.parentNode.innerHTML=val(h`${img(({teeth:'hf_tooth',pack:'h_med',figure:'s_sit',stars:'s_sleep',flowers:'s_love',cup:'hf_sip'})[type])}`)
+     c.parentNode.classList.add('noGPU');c.parentNode.innerHTML=val(h`${img(({teeth:'hf_tooth',pack:'h_med',figure:'s_sit',stars:'s_sleep',flowers:'hf_bloom',cup:'hf_sip'})[type])}`)
    };
    try{
     if(!this.init())return fallback();
     this.canvas=c;this.type=type;this.count=0;this.zone=0;this.pivot=0;this.yaw=0;this.pitch=.17;this.scale=.98;
     if(type==='pack'){c.width=1008;c.height=220;this.scale=1.22;this.pitch=-.23}
+    if(type==='flowers'){c.width=680;c.height=536}
     if(type==='figure'){this.pitch=0;this.scale=.94;c.width=656;c.height=710}
     const g=new Geo(),ids=[];this.names=[''];
     const section=(name,cb)=>{
@@ -269,7 +270,7 @@ const HealthScene={
      if(e.pointerId!==start?.id)return;
      const tapped=!start.moved;start=null;if(!tapped)return;
      if(type==='cup'){if(!c.cupPreview)ACTS.cup(BluuDrinks.current().size);return}
-     if(!['pack','figure','teeth'].includes(type))return;
+     if(!['pack','figure','teeth','flowers'].includes(type))return;
      const r=c.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*c.width/r.width),y=c.height-1-Math.floor((e.clientY-r.top)*c.height/r.height);
      if(x<0||y<0||x>=c.width||y>=c.height)return;
      const gl=this.gl,buf=new Uint8Array(4);
@@ -277,6 +278,7 @@ const HealthScene={
      gl.readPixels(x,y,1,1,gl.RGBA,gl.UNSIGNED_BYTE,buf);
      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.enable(gl.DITHER);
      const name=this.names[buf[0]];if(!name)return;
+     if(type==='flowers')return ACTS.egRead('mood',name);
      if(type==='teeth')return ACTS.dcTooth(name);
      if(type==='pack')return ACTS.pillDay(+name);
      if(type==='figure'&&window.BluuBody)return window.BluuBody.select(name);
@@ -306,21 +308,8 @@ const HealthScene={
      })
    }
  },
- flowers(g){
-  this.pitch=.18;
-  g.ball([0,-.48,0],[.91,.231,.74],'#85ceaa');
-  g.ball([0,-.614,0],[.81,.168,.64],'#edb993');
-  const log=Health.records('mood').filter(r=>r.d>=addDay(today(),-6)).slice(0,9);
-  const colors=['#ffd663','#acd4ff','#d0a5ed','#86bfe0','#fe967c','#d9b8a7','#f4a7cf','#b296fa'];
-  for(let i=0;i<Math.max(1,log.length);i++){
-   const angle=i*2.399,r=.23*Math.sqrt(i),x=r*Math.sin(angle),z=r*Math.cos(angle),height=.50-r*.62;
-   g.cap([x,-.331,z],[x,height,z],.025,.02,'#489979');
-   g.ball([x-.074,height-.197,z],[.104,.041,.049],'#6ac590',{rot:[0,0,-27],seg:12});
-   if(!log.length){g.ball([x+.046,height-.067,z],[.081,.046,.051],'#7ece9f',{rot:[0,0,32]});continue}
-   const tint=colors[JOURNALS.mood[2].split(' ').indexOf(log[i].tag)]||colors[0];
-   for(let j=0;j<5;j++)g.ball([x+Math.sin(TAU*j/5)*.125,height+Math.cos(TAU*j/5)*.125,z],.093,tint,{seg:12});
-   g.ball([x,height,z+.055],.083,'#fff6c5',{seg:14})
-  }
+ flowers(g,section){
+    BluuPetals.scene(g,section,BluuGarden.garden().items,this)
  },
  stars(g){
   this.yaw=-.22;

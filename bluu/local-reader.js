@@ -8,7 +8,7 @@ const BluuReader=window.BluuReader=(()=>{
  const txt=u=>new TextDecoder().decode(u),bytes=str=>Uint8Array.from(atob(str),c=>c.charCodeAt(0));
  const inflate=str=>fflate.gunzipSync(bytes(str));
  const aborted=()=>new DOMException('Cancelled','AbortError');
- const ready=()=>{if(typeof BluuReaderFiles==='undefined'||typeof fflate==='undefined')throw Error('離線辨識工具尚未載入，請稍候。')};
+ const ready=()=>{if(typeof fflate==='undefined')throw Error('離線辨識工具尚未載入，請稍候。')};
  const urlFor=(b,type='application/javascript')=>URL.createObjectURL(new Blob([b],{type}));
  const small=(s,n=hard)=>String(s||'').replace(/\u0000/g,'').slice(0,n);
  function validateSize(file){
@@ -51,6 +51,7 @@ const BluuReader=window.BluuReader=(()=>{
   };
  `;
  async function recognize(file,opt={}){
+  await window.BluuPacks?.load('reader');
   ready();
   if(typeof Worker==='undefined'||!window.WebAssembly)throw Error('這台裝置不支援本機圖片辨識。');
   const {signal,sparse=false,status=()=>{},lang='chi_tra+eng'}=opt;
@@ -82,6 +83,7 @@ const BluuReader=window.BluuReader=(()=>{
  }
  let pdfLoader;
  async function pdfLib(){
+  await window.BluuPacks?.load('reader');
   ready();
   if(!pdfLoader)pdfLoader=(async()=>{
    const src=urlFor(inflate(BluuReaderFiles.pdf));

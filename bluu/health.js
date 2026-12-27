@@ -4,7 +4,7 @@ const JOURNALS={
  water:['飲水','drop','白開水 氣泡水 茶 果汁 牛奶 豆漿 燕麥飲 可可 湯品 其他','容量（mL）','number'],
  med:['用藥','pill','已服用 未服用 身體反應 庫存 效期 處方','藥品名稱（依處方）'],
  sleep:['睡眠','moon','夜間睡眠 午睡 夜間醒來 睡眠感受 環境','睡眠時長（分鐘）','duration'],
- mood:['心情','heart','開心 平靜 緊張 低落 生氣 疲倦 感恩 自由書寫','想記下的事'],
+ mood:['心情','heart','開心 平靜 緊張 低落 生氣 疲倦 感恩 自由書寫 期待 困惑','想記下的事'],
  period:['月汐','cal','經期開始 經期結束 流量 症狀 疼痛 心情 基礎體溫 分泌物 自訂觀察 用品','觀察內容'],
  symptom:['症狀','pulse','頭痛 腹部不適 疲倦 暈眩 咳嗽 過敏 皮膚變化 其他','位置與感受'],
  vital:['生理數據','pulse','心率 靜息心率 HRV 血壓 血氧 體溫 血糖 呼吸頻率 檢驗 自訂','數值與單位'],
@@ -17,7 +17,7 @@ const JOURNALS={
  relax:['放鬆','rest','冥想 自然呼吸 音景 休息','時長或感受'],
  dream:['夢境日記','book','開心 奇妙 模糊 不舒服 忘了 其他','夢裡的故事'],
  environment:['環境日誌','leaf','室內 戶外 通風 晾衣 出門準備 城市預報','地點或情境'],
- journal:['私人筆記','edit','日記 壓力感受 觸發事件 感謝 諮商筆記 學習','想記下的事']
+ journal:['私人筆記','edit','日記 壓力感受 觸發事件 感謝 諮商筆記 學習 自由書寫 我的支持資源','想記下的事']
 };
 // Shared by the Health dashboard, launcher and tool visibility settings.
 const healthArt=Object.freeze({
@@ -76,6 +76,7 @@ ACTS.modules=()=>Sheet.open({title:'顯示健康工具',body:()=>h`<p class="not
 ACTS.toolToggle=k=>{const a=DB.pref('hiddenTools',[]);DB.setPref('hiddenTools',a.includes(k)?a.filter(v=>v!==k):[...a,k]);UI.render();Sheet.refresh()};
 for(const [k,[name,icon]] of Object.entries(JOURNALS)){
  PAGES['health-'+k]=()=>{
+ if(window.BluuGarden?.keys.includes(k))return BluuGarden.page(k);
  if(k==='period')return BluuTide.page();
  if(k==='water')return BluuDrinks.page();
  if(window.BluuBodyLog?.keys.includes(k))return window.BluuObservations.page(k);

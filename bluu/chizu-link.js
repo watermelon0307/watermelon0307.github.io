@@ -16,7 +16,7 @@ const BluuChizu=window.BluuChizu=(()=>{
   budget:['旅行帳本','本人的實際支出，保留原幣','收支','globe','ledger','go:travel']
  };
  const medical=id=>id==='visit'||id==='fees';
- const fresh=()=>hosted&&YWIdn.isCurrent()&&!DB.invalid&&!DB.stale&&!DB.unavailable&&!DB.full&&!DB.outdated();
+ const fresh=()=>hosted&&window.YWIdn?.isCurrent?.()&&!DB.invalid&&!DB.stale&&!DB.unavailable&&!DB.full&&!DB.outdated();
  let active=null;
  function launch(id='hub'){
   if(!Object.hasOwn(links,id))return;

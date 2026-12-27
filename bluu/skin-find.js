@@ -23,7 +23,10 @@
     ${link(L.P.source,'原始資料集')}
     ${btn('skData:obf','下載開放產品資料','sm s','download')}
    </article>`});
- ACTS.skData=k=>attempt(()=>L.exportData(k==='obf'));
+ ACTS.skData=async k=>{
+    if(k==='obf'&&window.BluuPacks)try{await window.BluuPacks.load('beauty')}catch{toast('請連線後再試。');return}
+    if(!document.hidden)attempt(()=>L.exportData(k==='obf'))
+ };
  const footNo=x=>(x.ids||[x.i+1]).map(n=>'#'+n).join(' / ');
  const pill=t=>h`<button class="skTerm" data-a="skTerm:${t.i}">${t.zh||t.name}${ic('right')}</button>`;
  const pills=arr=>h`<div class="skPills">${arr.map(pill)}</div>`;
@@ -88,6 +91,14 @@
  };
  function result(kind){
     const product=kind==='find',size=product?24:48,k=product?'show':'detail';
+    if(product&&window.BluuPacks&&!window.BluuPacks.ready('beauty')){
+       window.BluuPacks.load('beauty').then(()=>{
+          if($('#skResult .skLoading'))refresh('find')
+       },()=>{
+          const n=$('#skResult .skLoading');if(n)n.innerHTML=val(h`${quiet('產品名錄未載入，請連線後重試。')}${btn('skTryPack','重新載入','s sm','undo')}`)
+       });
+       return h`<div class="skLoading" role="status">${quiet('正在開啟產品名錄…','search')}</div>`
+    }
     const rows=product?L.search(state.term,state.kind,state.has,state.ingredient):L.lookup(state.inc,state.use);
     const index=state[k]=clamp(state[k]||0,0,Math.max(0,Math.ceil(rows.length/size)-1)),sample=rows.slice(index*size,(index+1)*size);
     return h`<div class="skCount"><small aria-live="polite">${fmt(rows.length)} ${product?'筆產品':'個名稱'}</small>${pager(kind,index,rows.length,size,true)}</div>
@@ -106,6 +117,7 @@
     };
     if(delay)timer=setTimeout(run,delay);else run()
  }
+ ACTS.skTryPack=()=>refresh('find');
  ACTS.skSearch=(v,k)=>{
     if(!['inc','use','kind','term','has','ingredient'].includes(k))return;
     const a=['inc','use'].includes(k);
@@ -158,9 +170,12 @@
  const waiting=(body,lookup)=>{
     const o={title:'比對產品',protected:true,body:()=>h`${quiet(body,'search')}`};
     Sheet.open(o);
-    setTimeout(()=>{
+    setTimeout(async()=>{
        if(Sheet.top()!==o||document.hidden)return;
-       try{const fn=lookup();Sheet.close();fn()}catch{if(Sheet.top()===o)Sheet.close();toast('暫時無法比對，請重新輸入。')}
+       try{
+          if(window.BluuPacks)await window.BluuPacks.load('beauty');
+          if(Sheet.top()!==o||document.hidden)return;
+          const fn=lookup();Sheet.close();fn()}catch{if(Sheet.top()===o)Sheet.close();toast('暫時無法比對，請重新輸入。')}
     },66)
  };
  const matchesFor=(s,candidates,stock=[],code='')=>{

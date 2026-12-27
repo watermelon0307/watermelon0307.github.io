@@ -53,7 +53,7 @@
   wait.querySelector('span').textContent=t('wait','布嚕正在走過來…');
   retry.textContent=t('retry','重新載入');
   el('save').title=el('save').ariaLabel=t('offline','儲存離線素材');
-  const target=()=>/^#(?:home|health|kitchen|move|sleep|me|travel|collection|journal|apps|chizu)(?:-[a-z]+)?$/.test(location.hash)?location.hash:'';
+  const target=()=>/^#(?:home|health|kitchen|move|sleep|me|travel|collection|journal|apps|chizu|dossier|skin|daily|goods|ask|house)(?:-[a-z]+)?$/.test(location.hash)?location.hash:'';
   let visible=true, timer, notice, loaded=false;
   function ready(){
     if(!svc())return;
