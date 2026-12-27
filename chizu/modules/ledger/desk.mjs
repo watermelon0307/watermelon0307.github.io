@@ -12,7 +12,7 @@ import { areaOf, readState, kindOff } from '../../core/privacy.mjs';
 import { pickProvider, localOnly } from '../../ai/providers.mjs';
 import { complete,confirmBudget } from '../../ai/agent.mjs';
 import { wrapData } from '../../ai/context.mjs';
-import { toDelimited } from '../../calc/csv.mjs';
+import { toDelimited } from '../../calc/delimited.mjs';
 import {deskExamples} from './questions.mjs';
 import {tr} from '../../core/lang.mjs';
 import { modelCost } from './model-cost.mjs';

@@ -2,7 +2,7 @@ import {html,useLayoutEffect,useMemo,useRef,useState} from '../../core/lib.mjs';
 import {store} from '../../core/store.mjs';
 import {newId} from '../../core/id.mjs';
 import {Btn,Input,Field,Check,Seg,Area,sheet,download,pickFiles,toast} from '../../core/ui.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
+import {toDelimited} from '../../calc/delimited.mjs';
 import {activeTarget} from './capture-target.mjs';
 import {Currency} from './currency-select.mjs';
 import {enqueue,pending} from './review-data.mjs';

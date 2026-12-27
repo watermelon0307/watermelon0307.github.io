@@ -2,10 +2,30 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Sheet, decodeText, detectDelimiter, fromCSV, parseDelimited, toCSV, toDelimited } from '../../chizu/calc/sheet.mjs';
+import * as plain from '../../chizu/calc/delimited.mjs';
 
 const NOW = '2026-12-24T09:30:00+08:00';
 const bytes = (...list) => Uint8Array.from(list);
 const open = (input, options) => { const r = fromCSV(input, options); return { ...r, sheet: new Sheet(r.sheets[0], { now: NOW }) }; };
+
+test('帳單和試算表共用分隔文字規則，匯出不執行商家欄位的算式', () => {
+  for(const [name,fn] of Object.entries({decodeText,detectDelimiter,parseDelimited,toDelimited})){
+    assert.equal(plain[name],fn);
+  }
+  const rows=[['收款方','用途','金額'],['=1+1','零用錢,\n交通',-125],['00123','「代付」',0]];
+  const csv=plain.toDelimited(rows,',',{guard:true});
+  assert.deepEqual(plain.parseDelimited('\uFEFF'+csv).rows,[rows[0],["'=1+1",rows[1][1],'-125'],['00123','「代付」','0']]);
+});
+
+test('重複的商家、日期與比例只在相同匯入設定內重用，編號欄與金額欄各自判斷', () => {
+  const src='編號,金額,日期,商家,折扣\n007,7,12/24,車站,5%\n7,7,12/24,車站,5%';
+  for(const year of [2026,2025]){
+    const {sheet}=open(src,{year});
+    assert.deepEqual(sheet.values('A2:E3'),['007','7'].map(id=>[id,7,`${year}-12-24`,'車站',0.05]));
+    assert.equal(sheet.display('E3'),'5%');
+  }
+  assert.deepEqual(open(src,{text:true}).sheet.values('B3:E3'),[['7','12/24','車站','5%']]);
+});
 
 test('解析：引號、引號裡的換行與逗號、各種換行、沒收尾的引號', () => {
   assert.deepEqual(parseDelimited('a,"b,1","他說""好"""\r\n"兩\n行",,x\r\n').rows, [['a', 'b,1', '他說"好"'], ['兩\n行', '', 'x']]);

@@ -1,12 +1,11 @@
-import {html,useRef,useState,useEffect} from '../../core/lib.mjs';
+import {html,useRef,useState,useLayoutEffect} from '../../core/lib.mjs';
 import {Btn,Field,Select,Toggle,useMore,sheet,confirm,download,toast} from '../../core/ui.mjs';
-import {LineChart} from '../../charts/index.mjs';
+import {LineChart} from './deferred.mjs';
 import {me} from '../../core/account.mjs';
 import {settings} from '../../core/settings.mjs';
 import {bookPrice} from './short-price.mjs';
 import {today} from '../../core/time.mjs';
 import {store} from '../../core/store.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
 import {validShot,seriesFor,compareShots,masked} from './snapshot-model.mjs';
 import * as L from './data.mjs';
 
@@ -70,10 +69,12 @@ function readSeries(currency,current){
 
 function Compare({current}){
   const [cur,pick]=useState(''),[from,start]=useState(''),[to,end]=useState('');
-  const active=useRef(true),owner=useRef(me.value.id);
-  useEffect(()=>()=>{active.current=false;},[]);
-  const allowed=()=>active.current&&me.value.id===owner.current&&!L.veiled()&&!L.missingEntries();
-  if(!allowed())return html`<p>請先解鎖帳本並顯示金額。</p>`;
+  const owner=useRef(me.value.id),pending=useRef(null);
+  const allowed=()=>me.value.id===owner.current&&!L.veiled()&&!L.missingEntries();
+  const visible=allowed();
+  // 變更日期、幣別、可見狀態或關閉視窗，都會撤回前一次確認。顯示金額後須重新確認。
+  useLayoutEffect(()=>()=>{pending.current=null;},[cur,from,to,visible]);
+  if(!visible)return html`<p>請先解鎖帳本並顯示金額。</p>`;
   const options=snapshotOptions(store.all('assetshot',{archived:false}));
   if(!options.length)return html`<p>請先儲存兩筆相同幣別的快照，或使用目前主幣別的快照和現在比較。</p>`;
   const currency=options.includes(cur)?cur:options[0],series=readSeries(currency,current);
@@ -84,16 +85,28 @@ function Compare({current}){
   const report=compareShots(range,hidden);
   const option=x=>({v:x.id,label:title(x)});
   const exportDiff=async()=>{
-    if(!allowed()||report.error)return;
-    const before=JSON.stringify(report);
-    if(!await confirm({title:'匯出資產比較？',text:'檔案會列出兩次的所有項目、名稱和金額，沒有加密。',ok:'匯出 CSV'}))return;
-    if(!allowed())return;
-    const live=readSeries(currency,current),lo=live.findIndex(x=>x.id===a.id),hi=live.findIndex(x=>x.id===b.id);
-    const now=lo<0||hi<=lo?null:compareShots(live.slice(lo,hi+1),hidden);
-    if(!now||before!==JSON.stringify(now)||live[lo].date!==a.date||live[hi].date!==b.date)return toast('資產已變更，請重新核對。');
-    const headers=['項目','分類','狀態','原幣',a.date,b.live?b.date+' 現在':b.date,'原幣變動','變動 '+currency];
-    const rows=now.lines.map(r=>[r.name,r.group,stateName[r.state],r.currency,r.state==='in'?null:r.before,r.state==='out'?null:r.after,r.native,r.value]);
-    download('\uFEFF'+toDelimited([headers,...rows],',',{guard:true}),`資產比較-${a.date}-${b.date}-${currency}.csv`,'text/csv;charset=utf-8');
+    if(!allowed()||report.error||pending.current)return;
+    const request={};
+    pending.current=request;
+    const active=()=>pending.current===request&&allowed();
+    try{
+      const before=JSON.stringify(report);
+      if(!await confirm({title:'匯出資產比較？',text:'檔案會列出兩次的所有項目、名稱和金額，沒有加密。',ok:'匯出 CSV'}))return;
+      if(!active())return;
+      // 只有確認後才需要 CSV。網路中斷不能影響帳戶列表，也不能把等待期間已隱藏的金額匯出。
+      const csv=await import('../../calc/delimited.mjs').catch(()=>null);
+      if(!active())return;
+      if(!csv)return toast('匯出工具載入失敗，請連線後重新整理。',{tone:'warn'});
+      const {toDelimited}=csv;
+      const live=readSeries(currency,current),lo=live.findIndex(x=>x.id===a.id),hi=live.findIndex(x=>x.id===b.id);
+      const now=lo<0||hi<=lo?null:compareShots(live.slice(lo,hi+1),hidden);
+      if(!now||before!==JSON.stringify(now)||live[lo].date!==a.date||live[hi].date!==b.date)return toast('資產已變更，請重新核對。');
+      const headers=['項目','分類','狀態','原幣',a.date,b.live?b.date+' 現在':b.date,'原幣變動','變動 '+currency];
+      const rows=now.lines.map(r=>[r.name,r.group,stateName[r.state],r.currency,r.state==='in'?null:r.before,r.state==='out'?null:r.after,r.native,r.value]);
+      download('\uFEFF'+toDelimited([headers,...rows],',',{guard:true}),`資產比較-${a.date}-${b.date}-${currency}.csv`,'text/csv;charset=utf-8');
+    }finally{
+      if(pending.current===request)pending.current=null;
+    }
   };
   return html`<div class="le-form le-snap-compare">
     ${options.length>1&&html`<${Field} row label="快照幣別"><${Select} label="快照幣別" value=${currency} options=${options} onChange=${c=>{pick(c);start('');end('');}}/></${Field}>`}

@@ -2,7 +2,7 @@ import {rounded} from './currencies.mjs';
 import {scrubBankText} from './bank-model.mjs';
 import {dueOn} from './checks.mjs';
 import {samePeriod,totalsChanged,historicalGap,periodRecord} from './period-model.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
+import {toDelimited} from '../../calc/delimited.mjs';
 
 // 月度整理沿用錢包的結算日。這個範圍的待確認項目只包含已到期的草稿與安排。
 export function bookWindow(m,span,now){

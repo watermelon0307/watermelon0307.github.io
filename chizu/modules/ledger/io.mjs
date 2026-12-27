@@ -19,7 +19,7 @@ import { Currency } from './currency-select.mjs';
 import { matchRefunds,batchProtection } from './link-refunds.mjs';
 import { books } from './split.mjs';
 import { shut,bookShut } from './lock.mjs';
-import { toDelimited } from '../../calc/csv.mjs';
+import { toDelimited } from '../../calc/delimited.mjs';
 import * as L from './data.mjs';
 
 export const SAY = { out: '支出', in: '收入', move: '轉帳' };

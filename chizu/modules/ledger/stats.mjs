@@ -3,7 +3,7 @@ import { html, useState } from '../../core/lib.mjs';
 import { today, daysOf, diffDays } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Seg, Empty, Btn } from '../../core/ui.mjs';
-import { BarChart } from '../../charts/index.mjs';
+import { BarChart } from './deferred.mjs';
 import * as L from './data.mjs';
 import { Entry } from './parts.mjs';
 import { openEntry } from './form.mjs';

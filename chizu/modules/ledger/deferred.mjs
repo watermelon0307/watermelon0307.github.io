@@ -6,7 +6,7 @@ import {route,split} from '../../core/router.mjs';
 import {lock,shut} from './lock.mjs';
 
 const failure='這一頁沒有載入成功，重新整理再試一次。';
-export function screen(load,name){
+export function screen(load,name,{chart=false}={}){
   const ready=signal(null);
   return function DeferredPage(props){
     const View=ready.value,[failed,setFailed]=useState(false);
@@ -20,12 +20,19 @@ export function screen(load,name){
       return ()=>{live=false;};
     },[]);
     if(View)return html`<${View} ...${props}/>`;
+    if(failed&&chart)return html`<p role="status" class="cz-dim">圖表載入失敗，請連線後重新整理。</p>`;
     if(failed)return html`<div role="alert" class="le-card">
       <p>${failure}</p><${Btn} onClick=${()=>location.reload()}>重新整理</${Btn}>
     </div>`;
-    return html`<div role="status" class="le-loading"><${Spinner} label="載入中"/></div>`;
+    return html`<div role="status" class="le-loading" style=${chart?{minHeight:props.height}:null}><${Spinner} label=${chart?'圖表載入中':'載入中'}/></div>`;
   };
 }
+
+// 帳戶清單不需要圖表。只有展開餘額明細或報告才下載要用的圖種，
+// 單一圖表暫時無法取得時，其餘帳目、編輯與匯出仍可使用。
+export const LineChart=screen(()=>import('../../charts/line.mjs'),'LineChart',{chart:true});
+export const BarChart=screen(()=>import('../../charts/bar.mjs'),'BarChart',{chart:true});
+export const Heatmap=screen(()=>import('../../charts/heatmap.mjs'),'Heatmap',{chart:true});
 
 // 表單載入期間若切換主體、頁面或上鎖，不在新的畫面彈出舊操作。
 export function action(load,name){

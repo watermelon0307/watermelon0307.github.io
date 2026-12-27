@@ -2,7 +2,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { shortId } from '../../core/id.mjs';
 import { Btn, Input, Field, Chip, sheet, toast, cx } from '../../core/ui.mjs';
-import { Sparkline } from '../../charts/index.mjs';
+import { Sparkline } from '../../charts/spark.mjs';
 import * as L from './data.mjs';
 import * as I from './insight.mjs';
 export { CatLine } from './parts.mjs';

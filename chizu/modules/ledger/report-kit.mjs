@@ -1,10 +1,6 @@
 // 每個金額欄位都保留數字，畫面與匯出才套用格式。百分比以 100 為滿額。
-import { store } from '../../core/store.mjs';
-import { kindOff } from '../../core/privacy.mjs';
 import { today } from '../../core/time.mjs';
 import * as L from './data.mjs';
-import {toolAllows,acceptsBook} from './ai-access.mjs';
-import { bookShut } from './lock.mjs';
 import { periods } from './report-catalog.mjs';
 import { day } from './checks.mjs';
 import { periodOf } from './reports.mjs';
@@ -24,25 +20,7 @@ export function rangeFor(t,q={}){
   return {from,to,period,range:!from?'全部紀錄':from===to?from:from+' – '+to};
 }
 export const inRange=(d,q)=>!!d&&(!q.from||d>=q.from)&&(!q.to||d<=q.to);
-export const safeBook=(b,ai=false)=>b?.kind==='lbook'&&!b.deletedAt&&!bookShut(b)&&!b.locked&&!b.secret&&
-  (!ai||acceptsBook(b));
-export function allowed(o,ai=false){
-  if(!o||o.deletedAt||o.locked||o.secret||(ai&&(kindOff(o.kind)||!toolAllows(o))))return false;
-  if(o.kind==='assetshot'&&L.missingEntries())return false;
-  if(o.kind==='lbook')return safeBook(o,ai);
-  if(o.bookId&&!safeBook(store.get(o.bookId),ai))return false;
-  if(o.kind==='account'&&o.hide)return false;
-  if(o.kind==='possession'&&o.expenseId){
-    const e=store.get(o.expenseId);
-    if(e&&!allowedExpense(e,ai))return false;
-  }
-  return true;
-}
-export function allowedExpense(e,ai){
-  if(e?.kind!=='expense'||!allowed(e,ai))return false;
-  if(ai && [e.account,e.to].some(id=>id&&store.get(id)?.hide))return false;
-  return true;
-}
+export { safeBook, allowed, allowedExpense } from './report-access.mjs';
 export const line=(label,values,entries=[],link='',currency)=>({
   label:label||'未命名',values,ids:entries.map(e=>e.id),link,currency:currency||L.base()
 });

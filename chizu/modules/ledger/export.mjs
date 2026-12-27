@@ -7,7 +7,7 @@ import { active, tr } from '../../core/lang.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { Btn, Toggle, Field, Seg, Select, DateField, sheet, toast, download } from '../../core/ui.mjs';
-import { toDelimited } from '../../calc/csv.mjs';
+import { toDelimited } from '../../calc/delimited.mjs';
 import { escapeText as E } from '../../fmt/chars.mjs';
 import * as L from './data.mjs';
 import * as I from './insight.mjs';

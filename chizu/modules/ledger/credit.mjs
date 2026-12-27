@@ -3,7 +3,7 @@ import {store} from '../../core/store.mjs';
 import {usePane} from '../../core/router.mjs';
 import {today} from '../../core/time.mjs';
 import {Btn,Field,Select,Input,Empty,Seg,toast,download} from '../../core/ui.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
+import {toDelimited} from '../../calc/delimited.mjs';
 import {useQuickFocus} from './capture-target.mjs';
 import {openEntry} from './form.mjs';
 import {openAccount} from './accounts.mjs';

@@ -1,5 +1,5 @@
 // 只讀指定欄位。原始紀錄可能包含使用者、組織、金鑰或請求內容，不能帶入帳本或錯誤訊息。
-import {parseDelimited} from '../../calc/csv.mjs';
+import {parseDelimited} from '../../calc/delimited.mjs';
 import {scrubBankText} from './bank-model.mjs';
 import {dateIn} from './columns.mjs';
 import {digits,resolveCurrency} from './currencies.mjs';

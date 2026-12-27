@@ -154,6 +154,7 @@ export function walletEntry(){
       ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${!solo&&'開啟獨立頁面後，'}用瀏覽器的分享或選單選擇「加到主畫面」或「安裝應用程式」。</p>`}
       ${offlineNote.value&&html`<div class="le-offline" role="status">
         <strong>${offlineNote.value}</strong>
+        ${!update.value&&offline.value?.total&&html`<progress aria-label="離線檔案" value=${offline.value.done} max=${offline.value.total}/>`}
         ${update.value?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${update.value}>套用更新</${Btn}>`:
           offline.value?.retry&&(online.value?html`<${Btn} size="s" onClick=${offline.value.retry}>繼續下載</${Btn}>`:'請連上網路再試')}
       </div>`}

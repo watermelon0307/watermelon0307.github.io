@@ -2,7 +2,7 @@ import { layoutOf } from './layouts.mjs';
 import { bankFile } from './bank-files.mjs';
 import {postingIndex} from './posting.mjs';
 import { jsonRows,mapFields } from './columns.mjs';
-import { parseDelimited } from '../../calc/csv.mjs';
+import { parseDelimited } from '../../calc/delimited.mjs';
 
 const clean = x => String(x ?? '').replace(/^\uFEFF/,'').trim();
 const header = row => row.some(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c)) && row.some(c=>/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));

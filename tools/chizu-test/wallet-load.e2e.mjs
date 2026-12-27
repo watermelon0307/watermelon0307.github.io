@@ -16,6 +16,9 @@ await withBrowser(async({browser,url})=>{
   };
   const gallery='**/modules/gallery/module.mjs',bank='**/modules/ledger/bank.mjs',read='**/modules/ledger/read.mjs';
   const resume=await hold(gallery),resumeBank=await hold(bank),resumeReader=await hold(read);
+  const unavailable=r=>r.fulfill({status:503,contentType:'text/plain',body:'Service Unavailable'});
+  await p.route('**/calc/styles.mjs',unavailable);
+  await p.route('**/charts/line.mjs',unavailable);
   try{
     const home=url+'/chizu/money.html#/ledger';
     const script='**/shell/main.mjs';
@@ -61,6 +64,12 @@ await withBrowser(async({browser,url})=>{
       assert.ok(!paths.has('/chizu/modules/'+file+'.mjs'),file);
     }
     const toPage=t=>p.evaluate(t=>{location.hash='#/ledger'+t;},t);
+    // 資產清單與卡包不該依賴試算表或圖表，包含從日程或報表間接引入的情況。
+    await toPage('/accounts');
+    await p.locator('.le-stack').getByText('第一筆',{exact:true}).first().waitFor();
+    for(const file of ['calc/styles','calc/delimited','charts/index','charts/line']){
+      assert.ok(!paths.has('/chizu/'+file+'.mjs'),file);
+    }
     const loading=p.waitForRequest(bank);
     await toPage('/bank');await loading;
     await p.locator('.le-loading').waitFor();
@@ -87,9 +96,23 @@ await withBrowser(async({browser,url})=>{
       assert.deepEqual(await expenses(),[['晚餐',240]]);
     }finally{second();}
     await p.locator('html[data-ready]').waitFor({state:'attached'});
+    const id=await p.evaluate(async()=>{
+      const L=await import('/chizu/modules/ledger/data.mjs');
+      const {today,addDays}=await import('/chizu/core/time.mjs');
+      const a=L.accounts().find(a=>a.title==='第一筆');
+      L.save({title:'歷史支出',amount:25,account:a.id,date:addDays(today(),-10)});
+      return a.id;
+    });
+    await toPage('/acc/'+id);
+    await p.getByText('圖表載入失敗，請連線後重新整理。',{exact:true}).waitFor();
+    assert.ok(paths.has('/chizu/charts/line.mjs'));
+    assert.equal(await p.locator('.le-acc-h').count(),1);
+    await toPage('/accounts');
+    assert.match(await p.locator('.le-stack').innerText(),/100/);
+    assert.ok(!paths.has('/chizu/calc/styles.mjs'));
     assert.deepEqual(errors,[]);
   }finally{
     resume();resumeBank();resumeReader();await ctx.close();
   }
 });
-console.log('✓ 小金庫和餘溫捷徑優先載入，延遲的辨識和卡包表單不會覆蓋新操作');
+console.log('✓ 小金庫和餘溫捷徑優先載入，延遲的辨識和卡包表單不會覆蓋新操作，圖表中斷不影響帳戶');

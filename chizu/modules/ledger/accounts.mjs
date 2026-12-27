@@ -1,5 +1,5 @@
 import {unlinked,sameCurrency} from './unlinked.mjs';
-import {openAssign} from './deferred.mjs';
+import {openAssign,LineChart} from './deferred.mjs';
 import {homePrice} from './short-price.mjs';
 import {netPosition} from './position.mjs';
 import {BankFields} from './bank-fields.mjs';
@@ -21,7 +21,6 @@ export { Cover, shown, tintOf, illustration, TINTS } from './card-face.mjs';
 import { CardEditor, openCard } from './card-editor.mjs';
 import { useSaveCard } from './card-photo.mjs';
 import { Btn, IconBtn, Icon, DateField, Input, Check, Select, Seg, Field, Toggle, Options, Empty, sheet, menu, confirm, toast, useSort, moveIn, cx } from '../../core/ui.mjs';
-import { LineChart } from '../../charts/index.mjs';
 import * as L from './data.mjs';
 import * as P from './split.mjs';
 import {moneyValue} from './calc.mjs';

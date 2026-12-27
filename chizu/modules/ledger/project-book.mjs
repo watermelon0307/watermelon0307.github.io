@@ -44,7 +44,7 @@ export function attributes(e) {
 }
 
 export async function exportProject({id,from,to,personal},xlsx=false) {
-  const [{download},{toDelimited},excel]=await Promise.all([import('../../core/ui.mjs'),import('../../calc/csv.mjs'),
+  const [{download},{toDelimited},excel]=await Promise.all([import('../../core/ui.mjs'),import('../../calc/delimited.mjs'),
     xlsx?Promise.all([import('../../calc/book.mjs'),import('../../calc/xlsx.mjs')]):null]);
   if(shut()||L.veiled()||!personal&&id&&bookShut(assignedBook(id)))throw Error('請先解鎖帳本並顯示金額');
   const rows=projectEntries({id,from,to,personal});

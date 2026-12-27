@@ -33,7 +33,7 @@ function QuoteForm({x,batch,close}){
       const f=file&&(await pickFiles({accept:'.csv,.tsv,.txt'}))[0];
       if(!ok()||file&&!f)return;
       if(f?.size>512*1024||!file&&input.length>512*1024)throw Error('報價表太大，請拆成 512 KB 以內的檔案');
-      const {parseDelimited}=await import('../../calc/csv.mjs');
+      const {parseDelimited}=await import('../../calc/delimited.mjs');
       const text=file?await f.arrayBuffer():input;
       if(!ok())return;
       const {rows,broken}=parseDelimited(text);
@@ -111,7 +111,7 @@ function QuoteChart({history,x}){
 
 async function exportQuotes(x){
   const owner=me.peek().id;
-  const {toDelimited}=await import('../../calc/csv.mjs');
+  const {toDelimited}=await import('../../calc/delimited.mjs');
   if(!active(x,owner))return;
   const rows=x.quotes.map(q=>[x.title,q.date,q.price,q.currency,q.qty,q.unit,vendor(q)]);
   download('\ufeff'+toDelimited([['物品','日期','價格','幣別','數量','單位','商家'],...rows],',',{guard:true}),

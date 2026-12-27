@@ -3,7 +3,7 @@ import {today,startOfMonth,addDays} from '../../core/time.mjs';
 import {Btn,Field,DateField,Input,confirm,download,useMore,sheet,toast} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {store} from '../../core/store.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
+import {toDelimited} from '../../calc/delimited.mjs';
 import {accountDay,atAccount,byAccountDay} from './account-dates.mjs';
 import {paidByMe} from './split.mjs';
 import {periodNeed,balanceClues} from './period-clues.mjs';

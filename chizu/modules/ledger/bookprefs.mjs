@@ -2,7 +2,7 @@ import { html } from '../../core/lib.mjs';
 import { today, startOfWeek, addDays } from '../../core/time.mjs';
 import { settings } from '../../core/settings.mjs';
 import { Btn, IconField, Icon, Field, Input, Select, Options, download } from '../../core/ui.mjs';
-import { toDelimited } from '../../calc/csv.mjs';
+import { toDelimited } from '../../calc/delimited.mjs';
 import { usePane } from '../../core/router.mjs';
 import * as L from './data.mjs';
 import { memberName, paymentsOf } from './split.mjs';

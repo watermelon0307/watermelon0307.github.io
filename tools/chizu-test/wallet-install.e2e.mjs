@@ -15,6 +15,14 @@ await withBrowser(async({browser,url})=>{
   await p.goto(url+'/__chizu_host.html');
   await p.evaluate(()=>navigator.serviceWorker.register('/__chizu_host_sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true));
   await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/__chizu_host_sw.js'));
+  await p.addInitScript(()=>{
+    window.offlineSteps=[];
+    navigator.serviceWorker?.addEventListener('message',async event=>{
+      if(event.data?.type!=='cz-offline-progress')return;
+      const {offlineNote}=await import('/chizu/shell/state.mjs');
+      window.offlineSteps.push(offlineNote.value);
+    });
+  });
   await p.goto(home+'?sw');
   await p.waitForSelector('.le-cheese .le-wallet');
   const draft=p.getByLabel('記一筆，用一句話',{exact:true});
@@ -39,6 +47,8 @@ await withBrowser(async({browser,url})=>{
   if(browser.browserType().name()==='chromium'){
     assert.ok(packs.has('/deploy/chizu/wallet.bin'));
     assert.ok(packs.has('/deploy/chizu/shell.bin'));
+    const steps=await p.evaluate(()=>window.offlineSteps);
+    assert.ok(steps.some(s=>/^準備離線資料中 · \d+%$/.test(s)),JSON.stringify(steps));
   }
   await p.locator('.le-bottom').getByRole('button',{name:'我的',exact:true}).click();
   await p.getByRole('button',{name:/獨立錢包.*可離線使用/}).click();

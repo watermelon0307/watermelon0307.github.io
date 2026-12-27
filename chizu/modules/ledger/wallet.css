@@ -242,6 +242,7 @@
 .le-wallet-pickup {display:grid;gap:10px}
 .le-standalone .le-offline {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:14px;background:var(--fill);font-size:var(--fs-s)}
 .le-standalone .le-offline .cz-btn {min-height:40px}
+.le-standalone .le-offline progress {flex:1 0 100%;width:100%;height:8px;accent-color:var(--tone)}
 .le-wallet-pickup>header {display:flex;align-items:center;justify-content:space-between}
 .le-wallet-pickup>.cz-btn {justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;text-align:start}
 

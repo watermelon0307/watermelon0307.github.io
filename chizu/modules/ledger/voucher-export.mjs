@@ -3,7 +3,7 @@ import {html,useMemo,useState} from '../../core/lib.mjs';
 import {Btn,Select,Check,sheet,download} from '../../core/ui.mjs';
 import {store} from '../../core/store.mjs';
 import {me} from '../../core/account.mjs';
-import {toDelimited} from '../../calc/csv.mjs';
+import {toDelimited} from '../../calc/delimited.mjs';
 import {receiptsOf,voucherTable} from './voucher-model.mjs';
 import {editable,veiled} from './data.mjs';
 

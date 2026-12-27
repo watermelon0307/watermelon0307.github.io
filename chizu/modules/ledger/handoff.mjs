@@ -6,7 +6,7 @@ import { calTz, occurrencesOn } from '../../core/agenda.mjs';
 import { Btn, Field, Input, Select, Area, Toggle, Img, sheet, toast } from '../../core/ui.mjs';
 import { day } from './checks.mjs';
 import { lineOf,details } from './journal-lines.mjs';
-import { allowed } from './report-kit.mjs';
+import { allowed } from './report-access.mjs';
 import * as L from './data.mjs';
 
 function current(o){

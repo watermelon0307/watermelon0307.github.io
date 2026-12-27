@@ -10,14 +10,14 @@ async function fixture(...registrations) {
     setTimeout(fn, ms) { assert.equal(ms, 330000); timers.push(fn); },
     setInterval(fn, ms) { assert.equal(ms, 3600000); hourly.push(fn); }
   });
-  const service = {
+  const service = registration({
     // 餘溫外層的 service worker 仍可能控制首次進入芝芝的分頁。
     controller: { scriptURL: '/sw.js' },
     async register(url, { scope }) {
       calls.push([url.pathname, scope]);
       return registrations.shift();
     }
-  };
+  });
   await startOffline(service, r => offers.push(r), host, state => statuses.push(state));
   const run = async () => {
     assert.equal(timers.length, 1);
@@ -25,7 +25,7 @@ async function fixture(...registrations) {
   };
   assert.ok(calls[0][0].endsWith('/chizu/sw.js'));
   assert.equal(calls[0][0], calls[0][1] + 'sw.js');
-  return { timers, hourly, offers, calls, host, run, statuses };
+  return { timers, hourly, offers, calls, host, run, statuses, service };
 }
 
 test('餘溫首次切到芝芝不算更新，重複事件與無關的外層更新也不算', () => {
@@ -67,6 +67,26 @@ test('只有安裝與啟用都完成才顯示可離線，現用版本更新不�
   for(let i=0;i<2;i++)next.dispatchEvent(new Event('statechange'));
   assert.equal(statuses.at(-1).state,'waiting');
   assert.deepEqual(offers,[r]);
+});
+
+test('進度只採用正在安裝的版本，切換版本會歸零，完成後忽略遲到的訊息',async()=>{
+  const sw=registration({state:'installing'}),r=registration({installing:sw});
+  const {service,statuses}=await fixture(r);
+  const send=(source,done,total=100)=>service.dispatchEvent(Object.assign(new Event('message'),{
+    source,data:{type:'cz-offline-progress',done,total}
+  }));
+  send(sw,25);
+  assert.deepEqual(statuses.at(-1),{state:'installing',done:25,total:100,retry:null});
+  const n=statuses.length;
+  send(service.controller,50);send(sw,10);send(sw,'50');send(sw,400);send(sw,75,0);send(sw,100);
+  assert.equal(statuses.length,n);
+  r.active=sw;r.installing=null;sw.state='activated';sw.dispatchEvent(new Event('statechange'));
+  send(sw,80);
+  assert.deepEqual(statuses.at(-1),{state:'ready',retry:null});
+  const next=registration({state:'installing'});
+  r.installing=next;r.dispatchEvent(new Event('updatefound'));
+  send(sw,95);send(next,5);
+  assert.deepEqual(statuses.at(-1),{state:'updating',done:5,total:100,retry:null});
 });
 
 test('中斷可手動續傳，連按兩次只註冊一次，已啟用時不重抓', async () => {

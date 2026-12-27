@@ -1,5 +1,5 @@
 import {report,groupLabels} from './reports.mjs';
-import { toDelimited } from '../../calc/csv.mjs';
+import { toDelimited } from '../../calc/delimited.mjs';
 import { kindOff } from '../../core/privacy.mjs';
 import { templateOf } from './report-catalog.mjs';
 import { columnName,rangeFor,reportSummary } from './report-kit.mjs';

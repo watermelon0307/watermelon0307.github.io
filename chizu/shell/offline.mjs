@@ -22,7 +22,23 @@ export function watchController(service, changed) {
 // 只會補齊缺少的檔案，已經啟用的版本要經使用者確認才切換。
 export function startOffline(service, onWaiting, host = window, onStatus = () => {}) {
   let current, retries = 0, connecting = false, offered, timer;
-  const report = state => onStatus({ state, retry: state === 'paused' ? resume : null });
+  let state, from, done=0;
+  const report = next => {
+    state = next;
+    if (current?.installing !== from) { from=current?.installing; done=0; }
+    onStatus({ state, retry: state === 'paused' ? resume : null });
+  };
+  service.addEventListener('message', event => {
+    const data=event.data;
+    // 只接受目前安裝中的版本。其他分頁切換或晚到的訊息不得把狀態退回下載中。
+    if (data?.type!=='cz-offline-progress' || !from || event.source!==from ||
+        current?.installing!==from || from.state!=='installing' ||
+        (state!=='installing' && state!=='updating')) return;
+    if (!Number.isSafeInteger(data.done) || !Number.isSafeInteger(data.total) ||
+        data.done<=done || data.done>=data.total) return;
+    done=data.done;
+    onStatus({state,done,total:data.total,retry:null});
+  });
   function resume() {
     if (connecting || current?.active || current?.waiting ||
         (current?.installing && current.installing.state !== 'redundant')) return;

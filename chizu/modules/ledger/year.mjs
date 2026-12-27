@@ -3,7 +3,7 @@ import { html, useState } from '../../core/lib.mjs';
 import { today, addDays, diffDays, fmtDate, fmtShort } from '../../core/time.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Seg, Empty, Btn, IconBtn, Icon, Toggle, cx, useMore } from '../../core/ui.mjs';
-import { BarChart, LineChart, Heatmap } from '../../charts/index.mjs';
+import { BarChart, LineChart, Heatmap } from './deferred.mjs';
 import * as L from './data.mjs';
 import * as I from './insight.mjs';
 import {useTrial} from './cash-trial.mjs';

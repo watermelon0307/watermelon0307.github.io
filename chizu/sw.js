@@ -47,22 +47,37 @@ async function unpack(pack) {
     return bytes.length === pack.files.reduce((n,[,size])=>n+size,0) ? bytes : null;
   } catch { return null; }
 }
+// 只能回報檔案數，不能把快取內容或網址送到其他頁面。第一版安裝時分頁可能仍由外殼控制。
+async function progress(done,total) {
+  try {
+    const pages=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    for(const page of pages)if(page.url.startsWith(SCOPE))
+      page.postMessage({type:'cz-offline-progress',done,total});
+  } catch { /* 分頁已關閉或瀏覽器不支援，仍可完成安裝。 */ }
+}
 async function install() {
   const cache = await caches.open(CACHE);
   const old = (await caches.keys()).filter(k => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE);
   const prev = await Promise.all(old.map(k => caches.open(k)));
   const entries = [...KNOWN], missing = new Set(KNOWN.keys());
+  // 每完成約 5% 才通知一次。最後一批仍須等 activate 成功才會顯示可離線。
+  const total = entries.length, step = Math.ceil(total/20);
+  function prepared(url) {
+    if (!missing.delete(url)) return;
+    const done = total-missing.size;
+    if (done < total && done % step === 0) progress(done,total);
+  }
   const saved = new Set((await cache.keys()).map(r=>r.url));
   if (saved.size || prev.length) await pool(entries, 8, async ([url,hash]) => {
     if (saved.has(url) && (await cache.match(url))?.headers.get(HASH) === hash) {
-      missing.delete(url);
+      prepared(url);
       return;
     }
     for (const c of prev) {
       const hit = await c.match(url);
       if (hit?.headers.get(HASH) !== hash) continue;
       await cache.put(url, hit);
-      missing.delete(url);
+      prepared(url);
       return;
     }
   });
@@ -86,7 +101,7 @@ async function install() {
           headers: { 'content-type':mime, [HASH]:hash, 'x-content-type-options':'nosniff' }
         });
         await cache.put(url,response);
-        missing.delete(url);
+        prepared(url);
       });
     });
   }
@@ -96,6 +111,7 @@ async function install() {
     const res = await fetch(url, {cache:'no-cache'});
     if (!res.ok) throw new Error(res.status + ' ' + url);
     await cache.put(url,await tagged(res,hash,url));
+    prepared(url);
   });
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));

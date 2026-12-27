@@ -52,6 +52,30 @@ await withBrowser(async({open})=>{
   await ui.getByRole('switch').press('Space');
   await ui.locator('.le-snap-lines article').filter({hasText:'現金'}).waitFor();
   assert.deepEqual(await overflow(p),[]);
+  // 在確認之後、匯出工具載入之前開啟隱私模式，仍不可下載任何金額。
+  const pattern='**/calc/delimited.mjs',blocked=[];
+  let resume;
+  const gate=new Promise(resolve=>{resume=resolve;});
+  const notice=x=>blocked.push(x.suggestedFilename());
+  p.on('download',notice);
+  await p.route(pattern,async r=>{await gate;await r.continue();});
+  try{
+    await btn('匯出資產比較',ui).click();
+    const waiting=p.waitForRequest(pattern);
+    await btn('匯出 CSV').click();
+    await waiting;
+    await change('veil',true);
+    await p.getByText(/請先解鎖帳本並顯示金額/).waitFor();
+    // 即使載入完成前重新顯示金額，舊確認也必須失效。
+    await change('veil',false);
+    await hero.waitFor();
+    resume();
+    await p.evaluate(async()=>{await import('/chizu/calc/delimited.mjs');});
+    await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.deepEqual(blocked,[]);
+  }finally{
+    resume();await p.unroute(pattern);p.off('download',notice);
+  }
   await btn('匯出資產比較',ui).click();
   const download=p.waitForEvent('download');
   await btn('匯出 CSV').click();

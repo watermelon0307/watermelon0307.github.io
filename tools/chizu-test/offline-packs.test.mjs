@@ -16,9 +16,16 @@ const manifest=metadata.self.FILES;
 const absolute=name=>new URL(name,base).href;
 
 function boot(data,load,{stored=new Map(),old,compression=true}={}) {
-  const listeners=new Map(),requests=[];
+  const listeners=new Map(),requests=[],progress=[],unrelated=[];
   const globals={
     location:new URL('sw.js',base),FILES:data,crypto:webcrypto,importScripts(){},
+    clients:{async matchAll({type,includeUncontrolled}){
+      if(type!=='window'||!includeUncontrolled)return [];
+      return [
+        {url:absolute('money.html#/ledger'),postMessage:msg=>progress.push(msg)},
+        {url:absolute('../'),postMessage:msg=>unrelated.push(msg)}
+      ];
+    }},
     addEventListener(type,fn){listeners.set(type,fn);},
     URL,Request,Response,Headers,Blob,DecompressionStream:compression?DecompressionStream:undefined,
     async fetch(url){
@@ -45,13 +52,23 @@ function boot(data,load,{stored=new Map(),old,compression=true}={}) {
   let finished;
   listeners.get('install')({waitUntil(p){finished=p;}});
   assert.ok(finished);
-  return {stored,requests,finished};
+  return {stored,requests,finished,progress,unrelated};
 }
 
 test('芝芝首裝合併小檔，還原每個原始檔案與 MIME，仍可逐檔比對新版',async()=>{
-  const {finished,stored,requests}=boot(manifest,path=>file('..'+path));
+  const {finished,stored,requests,progress,unrelated}=boot(manifest,path=>file('..'+path));
   await finished;
   assert.equal(stored.size,Object.keys(manifest.list).length);
+  assert.equal(unrelated.length,0);
+  assert.ok(progress.length>0 && progress.length<=20);
+  let previous=0;
+  for(const event of progress) {
+    assert.deepEqual(Object.keys(event).sort(),['done','total','type']);
+    assert.equal(event.type,'cz-offline-progress');
+    assert.equal(event.total,stored.size);
+    assert.ok(event.done>previous && event.done<event.total);
+    previous=event.done;
+  }
   assert.ok(requests.length < stored.size/20,'冷安裝請求至少減少九成五');
   assert.deepEqual(requests.slice(0,2),['/deploy/chizu/shell.bin','/deploy/chizu/wallet.bin']);
   for(const [name,hash] of Object.entries(manifest.list)){
