@@ -1,0 +1,186 @@
+// Exercise the real Home template and pointer capture in an empty profile.
+// Chromium supports trusted touch cancellation via CDP. WebKit uses real
+// mouse inputs plus lostpointercapture. No external accounts or requests.
+import assert from 'node:assert/strict';
+import {localBrowser} from '../check/browser-fixture.mjs';
+import {pathToFileURL} from 'node:url';
+
+export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false}={}) {
+  const {page,browser,context,base,srv}=await localBrowser({width,height:844},[],{mobileTouch:touch});
+  const errors=[];
+  page.on('pageerror',err=>errors.push(err.message));
+  const root='warmth.home.layout';
+  let frame;
+  try {
+    const cdp=touch?await context.newCDPSession(page):null;
+    await page.addInitScript(()=>{
+      if (window!==top) return;
+      Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+      sessionStorage.setItem('warmth.intro.session','1');
+      for(const [key,value] of Object.entries({
+        'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1',
+        'warmth.guide.offer.v1':'1','warmth.create.auto':'off',
+        'warmth.home.duo':'1','warmth.ost':'{"on":false}',
+        yowen_session:JSON.stringify({id:'u_desktest',login:'local',nick:'測試'})
+      }))localStorage.setItem(key,value);
+      if(!localStorage.getItem('warmth.home.widgets'))localStorage.setItem('warmth.home.widgets',JSON.stringify({
+        v:1,seq:7,list:[{id:'w5',k:'clock',sz:'s',p:0},{id:'w6',k:'date',sz:'s',p:0}]
+      }));
+    });
+    page.setDefaultTimeout(13000);
+    async function open(){
+      await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>window.WarmthOS?.homeReady && WarmthOS.visible);
+      frame=page.frames().find(f=>f.url().includes('/Home.dc.html'));
+      assert.ok(frame);
+      await frame.waitForFunction(()=>window.WOS?.instance()?.canHoldMenu && document.querySelector('#hmroot'));
+      await frame.evaluate(()=>{
+        const i=WOS.instance();
+        const fn=i.renderVals;
+        window.probe={renders:0,moves:0};
+        i.renderVals=function(...args){probe.renders++;return fn.apply(this,args);};
+        document.addEventListener('pointermove',()=>probe.moves++,true);
+      });
+    }
+    const snapshot=()=>frame.evaluate(()=>{
+      const i=WOS.instance(),s=i.state;
+      return {L:s.L,F:s.F,page:s.page,edit:s.edit,fo:s.fo,mode:i.g?.mode||'',merge:s.dr?.tg?.merge,
+        dragging:document.querySelectorAll('[data-hm-drag],[data-hm-lift]').length,
+        draggingWidget:s.wdr?.p,widgets:s.wl.map(w=>[w.id,w.p]),...probe};
+    });
+    const stored=()=>frame.evaluate(key=>localStorage.getItem(key),root);
+    const wait=fn=>frame.waitForFunction(fn,null,{timeout:10000});
+    const tick=()=>frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+    const box=async selector=>{
+      const rect=await frame.locator(selector).first().boundingBox();
+      assert.ok(rect,selector);
+      return rect;
+    };
+    const point=async id=>{
+      const b=await box('[data-app="'+id+'"] .tile');
+      return {x:b.x+b.width/2,y:b.y+b.height/2};
+    };
+    const input=async(type,p)=>{
+      if (cdp) return cdp.send('Input.dispatchTouchEvent',{type:'touch'+type,
+        touchPoints:type==='End'||type==='Cancel'?[]:[{id:1,x:p.x,y:p.y,radiusX:2,radiusY:2}]});
+      if (type==='Start') { await page.mouse.move(p.x,p.y);return page.mouse.down(); }
+      if (type==='Move') return page.mouse.move(p.x,p.y);
+      if (type==='Cancel') {
+        await frame.evaluate(()=>{
+          const g=WOS.instance().g;
+          document.getElementById('hmroot').releasePointerCapture(g.pid);
+        });
+        await page.mouse.move(p.x-1,p.y);
+      }
+      await page.mouse.up();
+    };
+    const hold=async(p,menu)=>{
+      await input('Start',p);
+      if (menu) await frame.locator('dialog.warmth-context[open]').waitFor();
+      else await wait(()=>['drag','wdrag','lift'].includes(WOS.instance().g?.mode));
+    };
+    const move=async(start,end,steps=7)=>{
+      for(let j=1;j<=steps;j++)await input('Move',{x:start.x+(end.x-start.x)*j/steps,y:start.y+(end.y-start.y)*j/steps});
+      await tick();
+    };
+    const stop=()=>wait(()=>{const i=WOS.instance();return !i.g&&!i.state.dr&&!i.state.wdr&&!document.querySelector('[data-hm-drag],[data-hm-lift]');});
+    await open();
+    if (onlyFolders) {
+      const {verifyFolders}=await import('./home-folders.mjs');
+      await verifyFolders({assert,open,home:()=>frame,snapshot,wait,input,move,point,hold,stored,stop,box,tick,errors});
+      return;
+    }
+    const old=await snapshot(),raw=await stored();
+    assert.deepEqual(old.L.pages[0].slice(0,2),['forum','closet']);
+    const a=await point('forum'),b=await point('closet');
+    await hold(a,true);
+    await move(a,b,15);
+    await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');
+    assert.equal(await frame.locator('dialog.warmth-context[open]').count(),0);
+    const begin=await snapshot();
+    for(let j=0;j<20;j++)await input('Move',{x:b.x+Math.sin(j)*4,y:b.y+j%4});
+    await tick();
+    const end=await snapshot();
+    assert.ok(end.moves>begin.moves);
+    assert.ok(end.renders-begin.renders < end.moves-begin.moves,'do not rebuild the desktop for every move');
+    assert.equal(end.dragging,1);
+    await input('Cancel',b);
+    await stop();
+    assert.equal(await stored(),raw);
+    assert.deepEqual((await snapshot()).L,old.L);
+    assert.equal((await snapshot()).edit,false);
+    const host=await box('#hmroot');
+    const edge={x:host.x+host.width*.964,y:host.y+host.height*.47};
+    await hold(a,true);
+    await move(a,edge);
+    await wait(()=>WOS.instance().state.page===1);
+    await input('Cancel',edge);
+    await stop();
+    assert.deepEqual((await snapshot()).page,old.page);
+    assert.equal(await stored(),raw);
+    assert.deepEqual((await snapshot()).L,old.L);
+    console.log('✓ Shortcuts, interrupted merge and edge rollback',{moves:end.moves-begin.moves,renders:end.renders-begin.renders});
+    await tick();
+    const wg=await box('[data-wg="w5"]');
+    const wp={x:wg.x+wg.width/2,y:wg.y+wg.height/2};
+    const widgets=await frame.evaluate(()=>localStorage.getItem('warmth.home.widgets'));
+    await hold(wp,true);
+    await move(wp,edge);
+    await wait(()=>WOS.instance().state.wdr?.p===1);
+    await input('Cancel',edge);
+    await stop();
+    assert.equal(await frame.evaluate(()=>localStorage.getItem('warmth.home.widgets')),widgets);
+    assert.deepEqual((await snapshot()).widgets,old.widgets);
+    console.log('✓ Interrupted widget move across pages retains both original positions');
+    await hold(a,true);
+    await move(a,b,14);
+    await wait(()=>WOS.instance().state.dr?.tg?.merge==='closet');
+    await input('End',b);
+    await stop();
+    await wait(()=>!!WOS.instance().state.fo);
+    const fid=(await snapshot()).fo;
+    assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum']);
+    await frame.locator('#fdname').fill('生活');
+    await frame.locator('#fdname').press('Enter');
+    await wait(()=>!WOS.instance().state.fo);
+    await open();
+    assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum']);
+    assert.equal((await snapshot()).F[fid].n,'生活');
+    const folder=await point(fid),mood=await point('mood');
+    await hold(mood,true);
+    await move(mood,folder,13);
+    await frame.waitForFunction(id=>WOS.instance().state.dr?.tg?.merge===id,fid);
+    await input('End',folder);
+    await stop();
+    assert.deepEqual((await snapshot()).F[fid].apps,['closet','forum','mood']);
+    await open();
+    await frame.locator('[data-app="'+fid+'"] .app').click();
+    await frame.getByText('移出 App',{exact:true}).click();
+    await frame.locator('[aria-label$="移出資料夾"]').last().click();
+    await frame.locator('[aria-label$="移出資料夾"]').last().click();
+    await wait(()=>!WOS.instance().state.fo);
+    await open();
+    const final=await snapshot();
+    assert.equal(final.F[fid],undefined);
+    const apps=({L})=>[...L.pages.flat(),...L.dock].sort();
+    assert.deepEqual(apps(final),apps(old));
+    assert.equal(new Set(apps(final)).size,apps(final).length);
+    assert.deepEqual(errors,[]);
+    console.log('✓ Merge, rename, add to existing folder, automatic dissolution and reload',browser.browserType().name(),width,touch?'touch':'mouse');
+  } catch (e) {
+    if (frame)console.error(await frame.evaluate(()=>{
+      const i=WOS.instance(),s=i.state,g=i.g;
+      return {pressed:g?.mode,who:g?.id,widget:g?.wid,page:s.page,edit:s.edit,fo:s.fo,icons:s.L.pages,
+        dragging:s.dr,wdrag:s.wdr,menu:!!document.querySelector('dialog.warmth-context[open]'),
+        lift:document.querySelector('[data-hm-lift]')?.outerHTML.slice(0,160),...probe};
+    }).catch(()=>null),errors);
+    throw e;
+  } finally {
+    await browser.close();
+    srv.close();
+  }
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1'});
+}

@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be settings, panels, editFocus, display, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, panels, editFocus, display, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['settings','panels','editFocus','display','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','panels','editFocus','display','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','search','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -359,10 +359,15 @@ async function verify(mode) {
     } else if(mode==='sizing') {
       await select(frame,1);
       report.sizing=await (await import('./chat-sizing.mjs')).verifySizing(page,frame,baseline);
-    } else if(mode==='scroll') {
+    } else if(mode==='scroll' || mode==='search') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
-      report.scroll=await (await import('./chat-scroll.mjs')).verifyScroll(page,frame,baseline);
+      // Scroll instrumentation uses CDP. Keep the SQLite test runnable on WebKit.
+      if(mode==='scroll')report.scroll=await (await import('./chat-scroll.mjs')).verifyScroll(page,frame,baseline);
+      if (!baseline) {
+        await import('./chat-pages.test.mjs');
+        report.longSearch=await (await import('./search.mjs')).verifyLongThread(page,'room_17',report.errors);
+      }
     } else if(mode==='rooms') {
       assert.equal(await page.evaluate(()=>WarmthFluid.policy.preload),true);
       report.rooms=await switchRooms(frame);

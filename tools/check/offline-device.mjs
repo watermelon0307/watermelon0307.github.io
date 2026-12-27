@@ -6,10 +6,11 @@ import {readFile} from 'node:fs/promises';
 const groups=JSON.parse(await readFile(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
 const core='os/weather-bottle/wb-core.js',driver='os/weather-bottle/wb.js';
 const bottle=process.env.OFFLINE_DEVICE==='bottle';
-const weather=bottle?groups.weather:['os/weather-bottle/home-widget.js',core];
+const worker='os/weather-bottle/wb-tile-worker.js';
+const weather=bottle?[...new Set([...groups.weather,worker])]:['os/weather-bottle/home-widget.js',core];
 const required=[...groups.common,...groups.device,...groups.shortcuts,...weather,'yw-idn.js'];
 const paths=required.map(p=>'/'+p);
-export const interrupted=['os/shortcuts-page.js',bottle?'os/weather-bottle/wb-shapes.js':core];
+export const interrupted=['os/shortcuts-page.js',...(bottle?['os/weather-bottle/wb-shapes.js',worker]:[core])];
 
 async function home(page){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
@@ -54,18 +55,27 @@ async function loadBottle(frame){
     await WeatherBottle.ready();
     return !!(window.WBCore&&window.WBShapes);
   }),true);
+  await frame.waitForFunction(()=>{
+    const cv=document.querySelector('.wbt[data-wb] canvas.wb-canvas');
+    if (!cv || cv.width<8 || cv.height<8) return false;
+    const pixels=cv.getContext('2d').getImageData(0,0,cv.width,cv.height).data;
+    let ink=0;
+    for (let i=3;i<pixels.length;i+=4) if(pixels[i]>20)++ink;
+    return ink>cv.width*cv.height*.02;
+  },null,{timeout:40000,polling:180});
+  console.log('✓ 以實際畫布確認'+(await frame.evaluate(()=>navigator.onLine)?'連線':'離線')+'天氣瓶完成繪圖');
 }
 
 export async function profile(page){
-  // Default Home includes a bottle. For text weather use a returning user's
-  // saved layout after removing it. Never seed or remove any cache entries.
-  if(bottle)return;
-  await page.evaluate(()=>{
+  // A manually added tile survives filtering of the old w3 default.
+  // Never seed cache entries. Use the existing text widget otherwise.
+  await page.evaluate(hasBottle=>{
+    localStorage.setItem('warmth.home.duo','1');
     localStorage.setItem('warmth.bottle.home1','1');
-    localStorage.setItem('warmth.home.widgets',JSON.stringify({v:1,seq:4,list:[
-      {id:'w1',k:'wx',sz:'s',p:0},{id:'w2',k:'mail',sz:'s',p:0}
-    ]}));
-  });
+    const list=[{id:'w1',k:'wx',sz:'s',p:0}];
+    if(hasBottle)list.push({id:'w5',k:'bottle',sz:'s',p:0});
+    localStorage.setItem('warmth.home.widgets',JSON.stringify({v:1,seq:6,list}));
+  },bottle);
 }
 
 export async function prepare(page,old){
@@ -92,15 +102,29 @@ export async function prepare(page,old){
   assert.equal(sample.offline,false);
   await loadBottle(frame);
   await openShortcuts(page);
+  // Home requests the active island stylesheet on idle. A late response
+  // can otherwise grow the old cache *during* the interruption check.
+  // Let the old version finish its own request, without priming the cache.
+  await page.waitForFunction(async cacheName=>{
+    const skins=window.WarmthIslandSkins;
+    if(!skins || !window.WarmthIsland?.enabled())return true;
+    const {id}=skins.current();
+    if(!id)return true;
+    if(!skins.ready(id))return false;
+    const hit=await caches.match('/os/island-skins/'+id+'.css',{cacheName});
+    return !!hit?.ok;
+  },names[0],{timeout:20000});
+  // Older versions ran the tile in the page and did not ship a worker.
+  const previousPaths=paths.filter(path=>path!=='/'+worker);
   await page.waitForFunction(async({names,paths})=>{
     for(const path of paths){
       const hits=await Promise.all(names.map(cacheName=>caches.match(path,{cacheName})));
       if(!hits.some(r=>r?.ok))return false;
     }
     return true;
-  },{names,paths},{timeout:12000});
-  if(!bottle)assert.deepEqual(await cached([driver]),[]);
-  return {bottle,sample,files:required.length};
+  },{names,paths:previousPaths},{timeout:12000});
+  if(!bottle)assert.deepEqual(await cached([driver,worker]),[]);
+  return {bottle,sample,files:previousPaths.length};
 }
 
 export async function verify(page,build,auditCache){
@@ -112,7 +136,7 @@ export async function verify(page,build,auditCache){
   assert.deepEqual(check.absent,[]);
   assert.deepEqual(check.skipped,[]);
   assert.equal(Object.keys(check.hashes).length,paths.length);
-  if(!bottle)assert.deepEqual((await auditCache(['/'+driver])).absent,['/'+driver]);
+  if(!bottle)assert.deepEqual((await auditCache(['/'+driver,'/'+worker])).absent.sort(),['/'+driver,'/'+worker].sort());
   await openShortcuts(page);
   // A lost file must make the worker report unavailable, even if a different
   // cache still contains a copy. Restore exactly the original test response.
