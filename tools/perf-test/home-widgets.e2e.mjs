@@ -142,7 +142,7 @@ const result={};
     const me=await openMe(page,frame);
     await me.locator('.sh-cat[data-cat="friends"]').click();
     // 載入中和載入失敗也會顯示 .me-empty，要等「好友與關係」真正顯示結果。
-    const friends=me.locator('[data-pane=friends]');
+    const friends=me.locator('#stmain.sh-mode-f .me-pane.sh-on[data-pane=friends]');
     if (!roles) await friends.getByText('還沒有好友',{exact:true}).waitFor();
     else await friends.locator('.me-frow').first().waitFor();
     const meText=await friends.innerText();
@@ -254,9 +254,15 @@ const result={};
     await page.evaluate(async()=>{ await fetch('/api/proactive',{method:'PUT',headers:{'content-type':'application/json'},body:'{"mode":"none"}'}); });
     await says('隱身');
     await me.locator('.sh-cat[data-cat="friends"]').click();
-    await me.waitForFunction(()=>document.querySelectorAll('[data-pane=friends] .me-frow').length>=3);
-    const names=await me.locator('[data-pane=friends]').innerText();
-    for (const n of ['林知夏','周未眠','許星河']) assert.ok(names.includes(n),n);
+    // 分頁滑入期間已有 DOM，visibility 仍可能是 hidden。等指定好友真的可見，
+    // 並核對每個識別碼對應的名字，不能只數包含其他角色的名單列。
+    const friends=me.locator('#stmain.sh-mode-f .me-pane.sh-on[data-pane=friends]');
+    for (const [id,n] of [[IDS.a,'林知夏'],[IDS.b,'周未眠'],[IDS.c,'許星河']]) {
+      const label=friends.locator(`.me-frow[data-id="${id}"] b`);
+      await label.waitFor({state:'visible'});
+      assert.equal(await label.innerText(),n);
+    }
+    const names=await friends.innerText();
     assert.ok(!names.includes('陌生帳號'));
     await shot(page,'me-seeded-390');
     assert.deepEqual(errors,[]);
