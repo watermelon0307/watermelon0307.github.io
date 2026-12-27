@@ -534,6 +534,13 @@ async function seedCalFeed(p, c) {
 async function calFeed() {
   console.log('\n行事曆與動態：只排真的紀錄、每一筆標來源、點了去真的地方；上鎖和養成門檻跟其他 App 一樣');
   const { ctx, p, errs } = await open(390, 844);
+  // 深連結測試使用已取得聊天組合包的帳號。
+  await p.evaluate(() => WarmthOS.nav('Market.html', {}));
+  const pack = (await topFrame(p, 'Market.html')).locator('#mk-talkpack');
+  await pack.locator('[data-bi="get"]').click();
+  await pack.locator('[data-bi="del"]').waitFor();
+  await p.evaluate(() => WarmthOS.home());
+  await topFrame(p, 'Home');
   const c = await mkChar(p, '江予禾');
   const sd = await seedCalFeed(p, c);
   ok(!!sd.account, '（準備）ANGEL.NET 有 TA 的帳號', sd);

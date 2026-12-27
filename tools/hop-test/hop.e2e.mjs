@@ -5,7 +5,7 @@
        挑戰碼前後夾著別的字也讀得懂，貼回去跟幽靈比；本機雙人競速是上下分割，按上半邊是玩家 2 在跳；
        派對：輪到你要按「準備好了」，摔下去換 AI，AI 自己會跳，可以跳過。
    二、平板橫向（1180×820）：選單在右邊，遊戲照常開。
-   三、在餘溫裡（本機後端、示範帳號）：在應用市場取得過，主畫面就有圖示，點了打開遊戲；
+   三、在餘溫裡（本機後端、示範帳號）：舊的取得紀錄不會重建圖示，從「遊戲」打開，先取得聊天組合包再分享；
        結算「分享 → ANGEL.NET」打開發文框、文字填好但沒有發出去；「分享 → 朋友圈」打開發文框，結算圖和文字都放好、也沒有發出去。
    四、版面保證（390×844、820×1180、1180×820）：每個畫面都沒有橫向捲動、按鈕至少 44×44、字至少 12px；
        暫停 → 設定 → 關掉回到暫停；玩法面板；排行空的時候能直接開局；AI 寫的台詞標「AI 生成」；分割畫面標出各自那一半。
@@ -281,6 +281,8 @@ async function shell() {
       sessionStorage.setItem('warmth.intro.session', '1');
       for (const [k, v] of Object.entries({ 'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1',
         'warmth.create.auto': 'off', 'warmth.ost': '{"on":false}', yowen_session: JSON.stringify({ id: 'u_hop', login: 'local', nick: '測試' }),
+        // 模擬舊版取得過遊戲的帳號。外殼分享流程以低畫質跑兩局，手機與平板仍測預設自動畫質。
+        'warmth.hop.v1': JSON.stringify({ set: { quality: 'low' } }),
         'warmth.market.builtin': '["hop"]' })) localStorage.setItem(k, v);
     });
     await page.goto(base + '/index.html?from=intro', { waitUntil: 'domcontentloaded' });
@@ -293,19 +295,29 @@ async function shell() {
       if (db) { db.setSetting('angel:sim', false); db.setSetting('an:cfg', { freq: 'off', ai: false }); db.run("UPDATE jobs SET status='cancelled' WHERE status='pending'"); }
     });
     const home = await frameOf(page, /\/os\/Home(\.dc)?\.html/);
-    const icon = await home.waitForSelector('a.app[href="Hop.html"]', { state: 'attached', timeout: 20000 }).then(() => true, () => false);
-    ok(icon, '在應用市場取得過：主畫面有「兔兔跳跳」圖示');
-    const lib = await home.evaluate(() => { const L = window.YWBuiltin; return { inList: !!(L && L.get('hop')), feat: !!(L && L.get('hop') && L.get('hop').feat) }; }).catch(() => null);
-    ok(!lib || (lib.inList && !lib.feat) || lib.inList === false, '應用市場的內建清單有兔兔跳跳（不是官方推薦大卡）', lib);
+    await home.waitForSelector('a.app[href="Games.html"]', { state: 'attached' });
+    ok(await home.locator('a.app[href="Hop.html"]').count() === 0, '舊的取得紀錄不會在主畫面多放一個「兔兔跳跳」');
     await shot(page, 'shell-home');
-    await home.$eval('a.app[href="Hop.html"]', (a) => a.click());
-    let hop = await frameOf(page, /\/os\/Hop\.html/);
+    await home.$eval('a.app[href="Market.html"]', (a) => a.click());
+    const market = await frameOf(page, /\/os\/Market\.html/);
+    await market.locator('#mk-talkpack [data-bi="get"]').click();
+    await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
+    ok(await market.evaluate(() => !YWBuiltin.LIST.some(x => x.id === 'hop' || x.id === 'drawparty')), '應用中心不再單列兔兔跳跳和傳話遊戲');
+    async function openHop() {
+      await page.evaluate(() => window.WarmthOS.home());
+      const desktop = page.frameLocator('.wos-win.top.ready[data-page="Home"] iframe');
+      await desktop.locator('a.app[href="Games.html"]').evaluate(a => a.click());
+      const games = page.frameLocator('.wos-win.top.ready[data-page="Games"] iframe');
+      await games.locator('.gm-tile[data-go="Hop.html"]').click();
+      return (await page.waitForSelector('.wos-win.top[data-page="Hop"] iframe', { timeout: 25000 })).contentFrame();
+    }
+    let hop = await openHop();
     if (!GL) {
       await hop.waitForSelector('.hop-err', { timeout: 20000 }).catch(() => {});
-      ok(/打不開 3D/.test(await hop.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '點圖示打開遊戲（沒有 WebGL：照實說打不開 3D，分享的部分略過）');
+      ok(/打不開 3D/.test(await hop.evaluate(() => (document.querySelector('.hop-err') || {}).textContent || '')), '從遊戲大廳進入（沒有 WebGL：照實說打不開 3D，分享的部分略過）');
       return L;
     }
-    ok(await booted(hop).then(() => true, () => false), '點圖示打開遊戲，3D 畫面開起來');
+    ok(await booted(hop).then(() => true, () => false), '從遊戲大廳打開兔兔跳跳，3D 畫面開起來');
     ok(await page.evaluate(() => (document.querySelector('.wos-win[data-page="Hop"] iframe') || {}).title || '') === '兔兔跳跳', '外殼視窗名稱是「兔兔跳跳」');
     await sleep(500);
 
@@ -326,10 +338,7 @@ async function shell() {
     await shot(page, 'shell-angel');
 
     // 回遊戲再玩一局 → 分享到朋友圈
-    await page.evaluate(() => window.WarmthOS.home());
-    await sleep(800);
-    await home.$eval('a.app[href="Hop.html"]', (a) => a.click());
-    hop = await frameOf(page, /\/os\/Hop\.html/);
+    hop = await openHop();
     await booted(hop);
     await hop.waitForFunction(() => { const s = document.getElementById('hop').getAttribute('data-screen'); return s === 'home' || s === 'result'; }, null, { timeout: 8000 });
     if (await screen(hop) !== 'home') await hop.evaluate(() => window.__hop.act('home'));
