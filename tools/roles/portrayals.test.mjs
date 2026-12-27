@@ -1,5 +1,6 @@
 // 直接檢查三種聊天組出的提示，不連線也不呼叫模型。
 import assert from 'node:assert/strict';
+import {readLibrary} from './library.mjs';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
 import hub from '../../os/hub-data.js';
@@ -7,7 +8,7 @@ import hub from '../../os/hub-data.js';
 const read=path=>readFileSync(new URL('../../'+path,import.meta.url),'utf8');
 const app=read('index.app.js');
 const views=read('os/hub-views.js');
-const cards=JSON.parse(Buffer.from(app.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1],'base64'));
+const cards=readLibrary(app).cards;
 const part=(s,start,end)=>{
   const a=s.indexOf(start), b=s.indexOf(end,a+1);
   assert(a>=0 && b>a,start);

@@ -10,11 +10,8 @@ const site = 'https://watermelon0307.github.io/';
 const hash = b => createHash('sha256').update(b).digest('hex');
 const index = JSON.parse(await local('ops/data/officials.json'));
 const app = await local('index.app.js');
-const roster = s => {
-  const data = s.toString().match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/);
-  assert.ok(data, '找不到內嵌角色清單');
-  return JSON.parse(Buffer.from(data[1], 'base64'));
-};
+import {readLibrary} from '../roles/library.mjs';
+const roster = s => readLibrary(s).cards;
 const ids = a => a.map(c => c.id);
 const db = roster(app);
 assert.equal(db.length, index.count);

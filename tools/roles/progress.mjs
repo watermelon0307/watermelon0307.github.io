@@ -1,11 +1,12 @@
 // 以作品 + 姓名核對。角色形態保留獨立需求列，既有卡可使用別名。
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import {readLibrary} from './library.mjs';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('../../',import.meta.url)));
 const read=p=>fs.readFileSync(p,'utf8');
 const series=JSON.parse(read('tools/roles/series.json'));
-const db=JSON.parse(Buffer.from(read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1],'base64'));
+const db=readLibrary(read('index.app.js')).cards;
 const aliases=new Map([
   ['大理寺日誌|邱神紀','official_dali_qiushenji'],
   ['凸變英雄X|洛璃','official_herox_loli'],

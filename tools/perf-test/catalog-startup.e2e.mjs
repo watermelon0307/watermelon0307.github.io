@@ -9,8 +9,8 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 const legacy=process.env.CATALOG_BASELINE==='1', runs=Number(process.env.CATALOG_RUNS||20);
 assert.ok(Number.isInteger(runs) && runs>=1 && runs<=100);
 const source=readFileSync(fileURLToPath(new URL('../../index.app.js',import.meta.url)),'utf8');
-const bytes=Buffer.from(source.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)"/)[1],'base64');
-const cards=JSON.parse(bytes.toString('utf8'));
+import {readLibrary} from '../roles/library.mjs';
+const {bytes,cards}=readLibrary(source);
 const digest=createHash('sha256').update(JSON.stringify(cards)).digest('hex');
 const report={runs,legacy,bytes:bytes.length,cards:cards.length,sha256:digest};
 const {page,base,browser,srv}=await localBrowser();
@@ -18,6 +18,9 @@ const errors=[],templateErrors=[];
 page.on('pageerror',error=>{errors.push(error.message);console.error(error.message.slice(0,130));});
 page.on('console',msg=>{
   if (msg.type()!=='error' || msg.text().includes('Failed to load resource')) return;
+  // WebKit logs this Chromium keyboard hint as a console error before any
+  // app script runs. Keep all other console and page errors fatal.
+  if (process.env.CHECK_WEBKIT==='1'&&msg.text()==='Viewport argument key "interactive-widget" not recognized and ignored.') return;
   if (/attribute .*\{\{/.test(msg.text())) templateErrors.push(msg.text());
   else errors.push(msg.text().slice(0,150));
 });
@@ -42,7 +45,8 @@ try {
     });
   report.equivalence=await page.evaluate(async legacy=>{
     const api=window.__catalogQa;
-    async function signature(rows) {
+    async function signature(result) {
+      const rows=await result;
       const data=new TextEncoder().encode(JSON.stringify(rows));
       const sum=await crypto.subtle.digest('SHA-256',data);
       return Array.from(new Uint8Array(sum),v=>v.toString(16).padStart(2,'0')).join('');
@@ -61,7 +65,7 @@ try {
         else delete Uint8Array.fromBase64;
       }
     }
-    const isolated=api.load();isolated[0].name='test-only change';
+    const isolated=await api.load();isolated[0].name='test-only change';
     hashes.next=await signature(api.load());
     return hashes;
   },legacy);
@@ -91,11 +95,11 @@ try {
     const qa=window.__catalogQa;
     const measure=async fn=>{
       const ms=[];
-      fn();
+      await fn();
       for(let i=0;i<runs;i++){
         await new Promise(resolve=>requestAnimationFrame(()=>resolve()));
         const t=performance.now();
-        fn();
+        await fn();
         ms.push(+(performance.now()-t).toFixed(1));
       }
       const sorted=ms.toSorted((a,b)=>a-b),p=n=>sorted[Math.ceil(n*ms.length)-1];

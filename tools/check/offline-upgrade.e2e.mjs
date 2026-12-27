@@ -142,10 +142,27 @@ await page.addInitScript(()=>{
     if(u.origin===location.origin)missing.push(u.pathname)
   },true)
 })
+const fallbackRoles=process.env.OFFLINE_ROLES_LEGACY==='1';
+if (fallbackRoles) await page.addInitScript(()=>{
+  if(window!==top)return;
+  Object.defineProperty(window,'DecompressionStream',{value:undefined,configurable:true});
+  Object.defineProperty(Uint8Array,'fromBase64',{value:undefined,configurable:true});
+});
 async function boot(expected) {
   loadFailures.length=0
   const response=await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
+  if(offline && fallbackRoles && expected===build){
+    await page.waitForFunction(()=>typeof window.fflate?.gunzipSync==='function'&&window.YWVecMemApp?.data.officials?.length>0);
+    const {readLibrary}=await import('../roles/library.mjs');
+    const actual=await page.evaluate(async()=>{
+      const bytes=new TextEncoder().encode(JSON.stringify(window.YWVecMemApp.data.officials));
+      return [...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    });
+    const expectedCards=readLibrary(await readFile(resolve(root,'index.app.js'))).cards;
+    assert.equal(actual,createHash('sha256').update(JSON.stringify(expectedCards)).digest('hex'));
+    pass('無原生解壓的舊版瀏覽器換版後離線讀到所有角色，逐筆內容與本次建置一致');
+  }
   if(offline) assert.ok(response.fromServiceWorker(),'必須由離線快取載入');
   try {
     await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.WarmthOS?.homeReady && WarmthOS.visible && window.YWVecMemApp,null,

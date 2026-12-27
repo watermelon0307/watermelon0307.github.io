@@ -1,5 +1,6 @@
 // 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫內嵌角色庫。
 import fs from 'node:fs';
+import {readLibrary,storeLibrary} from './library.mjs';
 import {attachPortrayals,portrayalText} from './portrayals.mjs';
 import {extendCards} from './extend.mjs';
 import assert from 'node:assert/strict';
@@ -18,12 +19,13 @@ const check=process.argv.includes('--check');
 assert(!selected || Object.hasOwn(packs,selected), '未知作品');
 const original=fs.readFileSync('index.app.js','utf8');
 let src=original;
+// Decode the entire roster once. Later packs may refer to an earlier pack.
+const library=readLibrary(original);
+let list=library.cards;
 const outputs=new Map();
 function buildPack(series,pack) {
   const {title,en,author}=pack;
   const input='tools/roles/'+series;
-  const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
-  const list=JSON.parse(Buffer.from(encoded,'base64'));
   const existing=src.match(/const wosLibRel = (.*);/)[1];
   const rel=JSON.parse(existing);
   const links=read(input+'-rel.txt').split('\n').map(s=>s.split('|'));
@@ -198,8 +200,8 @@ function buildPack(series,pack) {
   const first=rel.findIndex(managed);
   const relations=rel.filter(pair=>!managed(pair));
   relations.splice(first<0?relations.length:first,0,...links.map(([a,b,,x,y])=>[id(a),id(b),x,y]));
-  const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(merged)).toString('base64')).replace(existing,()=>JSON.stringify(relations));
-  src=next;
+  list=merged;
+  src=src.replace(existing,()=>JSON.stringify(relations));
   console.log(images.join('\n'));
   const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。人物經歷依各卡標示的時間點整理。性格分析、自我介紹及對話示例為二創。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
   for(const c of cards.values()){
@@ -233,8 +235,6 @@ for(const [series,pack] of Object.entries(packs)){
 }
 // 《鬼滅之刃》《黑執事》沿用舊卡，不套用整套新卡模板。
 if(!selected){
-  const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
-  const list=JSON.parse(Buffer.from(encoded,'base64'));
   const notes=JSON.parse(read('tools/roles/brief-ages.json'));
   const briefs=new Map([['鬼滅之刃','kny'],['黑執事','blackbutler']]);
   for(const c of list.filter(c=>c.fan && c.library && briefs.has(c.source?.work))){
@@ -247,16 +247,12 @@ if(!selected){
     } else assert(!c.showcase?.ageNote,c.name+' 的年齡說明須先核對');
   }
   assert.deepEqual(Object.keys(notes), [], '找不到原有角色');
-  const next=src.replace(encoded,()=>Buffer.from(JSON.stringify(list)).toString('base64'));
-  if(check)assert(next===src,'原有角色年齡未更新');
-  src=next;
 }
 // 含未編入設定集的舊卡。只更新展示資料，不改動玩家存檔或各版本的人設欄位。
-const encoded=src.match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
-const cards=JSON.parse(Buffer.from(encoded,'base64'));
+const cards=list;
 applyLegacyProfiles(cards, read('tools/roles/legacy-profiles.txt'));
 attachPortrayals(cards);
-src=src.replace(encoded,()=>Buffer.from(JSON.stringify(cards)).toString('base64'));
+src=storeLibrary(src,library,JSON.stringify(cards));
 if(check)assert(src===original,'角色庫未更新，請執行 node tools/roles/build.mjs');
 else {
   for(const [path,md] of outputs)fs.writeFileSync(path,md);

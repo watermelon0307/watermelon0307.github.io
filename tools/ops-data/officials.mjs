@@ -13,12 +13,8 @@ import hub from '../../os/hub-data.js';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = resolve(ROOT, 'index.app.js'), OUT = resolve(ROOT, 'ops/data/officials.json');
 const js = readFileSync(SRC, 'utf8');
-// 先找「"../data/official-characters.json": 變數名」，再找那個變數的 data URL；重新打包後變數名會變，所以不寫死
-const name = (js.match(/"\.\.\/data\/official-characters\.json":\s*([\w$]+)/) || [])[1];
-if (!name) { console.error('index.app.js 裡找不到 official-characters.json'); process.exit(1); }
-const m = js.match(new RegExp('(?:^|[\\s,;])' + name.replace(/\$/g, '\\$') + '\\s*=\\s*"data:application/json;base64,([A-Za-z0-9+/=]+)"'));
-if (!m) { console.error('找不到 ' + name + ' 的內容'); process.exit(1); }
-const list = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8'));
+import {readLibrary} from '../roles/library.mjs';
+const {name,cards:list}=readLibrary(js);
 const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o && o[k] != null && o[k] !== '').map((k) => [k, o[k]]));
 const out = {
   note: '由 tools/ops-data/officials.mjs 從 index.app.js 產生，不要手改',

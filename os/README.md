@@ -193,9 +193,11 @@
   認不出來就看數值性格裡偏離中間最遠的那一項，再認不出來就不送。只是個提示，真正怎麼說還是 TA 自己的人設決定。
   **防劇透**：字幕只送到目前播放的位置（本來就是），後端的規則再明寫一次「你們是同時在看的，知道的一樣多；還沒播到的不要說、不要暗示」。
   其他畫面可以定義 `window.__wosViewingConv()` 告訴靈動島「我正在看這段聊天」，就不會再跳那段聊天的通知。
-- 內建角色 33 位（`index.html` 內的 official-characters 資料）：原本 6 位照舊自動加入；新增 25 位（現代都市 11、古風 7、幻想 4、科幻 3）標 `library: true`，
+- 早期的 33 位內建角色中，原本 6 位照舊自動加入；新增 25 位（現代都市 11、古風 7、幻想 4、科幻 3）標 `library: true`，
   只出現在角色庫，使用者按「認識 TA」才加入（`POST /api/officials/:id/add`）。角色之間 66 條關係在 `wosLibRel`，兩邊都加入後自動建立。
-  第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。之後要加角色：照 `official_dafeiyu` 那一筆的欄位寫一筆資料，併進 `index.html` 的 `ZdA`（base64 的 JSON 陣列）即可，角色庫的數量是算出來的。
+  第 31 位韓瑞俊（`official_hanseojun`，首爾的底片攝影師）是使用者自己給的人設，聲音用她給的 ElevenLabs Voice ID；也收在角色庫。目前 `index.app.js` 的 `ZdA` 內嵌 gzip 壓縮後的完整官方角色資料。
+  `tools/roles/library.mjs` 的 `readLibrary` 和 `storeLibrary` 負責還原、無損壓縮和同步備援指紋，也能讀舊版 JSON。請用 `node tools/roles/build.mjs` 更新設定集，執行 `node tools/ops-data/officials.mjs` 更新後台索引，再以相同指令加 `--check` 驗證。`node tools/roles/library.test.mjs` 檢查啟動與復原。
+  開啟網站時，角色庫與本機存檔並行讀取。舊版瀏覽器按需載入站內 fflate。若重試仍拿到損毀的預載內容，只從同源主程式取回符合這份角色庫指紋的資料，失敗時保留原存檔。
   第 32 位大肥魚（`official_dafeiyu`）是使用者給的人設：DeepSeek 藍鯨標誌的**民間二創擬人，不是官方看板娘**（資料最上層 `fan: true`＋`fanNote` 留作來源說明；使用者說「大家都知道」，卡片、今日推薦、檔案頁都**不**標示，只在她的人設裡寫明「有人問起照實說」；不使用 DeepSeek 的商標圖）。
   資料最上層另有 `aliases`（暱稱與別稱：角色庫搜尋、名字比對用）與 `showcase`（檔案頁展示：她自己的十項性格數值 `traits`、專屬詞彙 `lexicon`），兩者都只在 `/api/officials`，不進提示詞。
   她是使用者的「虛擬女兒」，所以帶**親情鎖**，年齡留空。頭像是使用者給的圖（`avatars/dafeiyu.jpg`，640、去掉 EXIF）。

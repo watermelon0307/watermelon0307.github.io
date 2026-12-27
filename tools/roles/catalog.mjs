@@ -1,13 +1,13 @@
 // 公開圖鑑只列入已出版 docs/characters-*.md 的二創卡，正文沿用設定集。
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import {readLibrary} from './library.mjs';
 import hub from '../../os/hub-data.js';
 const root = new URL('../../', import.meta.url);
 const read = path => readFileSync(new URL(path, root), 'utf8');
 const packs = JSON.parse(read('tools/roles/series.json'));
 const worlds = JSON.parse(read('roles/worlds.json'));
-const encoded = read('index.app.js').match(/ZdA\s*=\s*"data:application\/json;base64,([^"]+)/)[1];
-const db = JSON.parse(Buffer.from(encoded, 'base64'));
+const db=readLibrary(read('index.app.js')).cards;
 // 檢查尚未上架的角色，避免舊稿在下次匯出時重新進入圖鑑。
 const shortStory = /(?:日常|二創|原創|原创)短篇|｜二創故事/;
 for (const card of db.filter(c => c.fan && c.library)) {
