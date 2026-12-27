@@ -18,7 +18,7 @@
     const archive=x.kind==='visit',list=[];
     if(archive){
       const allowed=['status','due',...Object.entries(fields).flatMap(([key,n])=>v[key]?n:[])];
-      for(const [k,n] of D.labelList)if(allowed.includes(k)&&x[k])list.push(n+'　'+x[k]);
+      for(const [n,value] of D.paired(x,allowed))list.push(n+'　'+value);
       if(v.tests)list.push(...D.tests(x).map(D.testText));
       if(v.amount&&D.actual(x))list.push((x.tag==='理賠'?'理賠':'金額')+'　'+D.amountText(x))
     }else if(v.other&&CareViews.extra(x))list.push(CareViews.extra(x));

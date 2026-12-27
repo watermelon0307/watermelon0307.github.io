@@ -5,6 +5,7 @@
  const {details,line,attempt,coins,money}=U;
  const {text,fmt,values,checkDate}=H;
 
+ const world=window.BluuClinicWorld;
  const state={year:'',month:today(),reveal:24,group:'',a:'',b:'',book:'',filter:'',contacts:'',region:'',expense:'',vax:'',fee:'',slot:'',target:''};
  const route=s=>'go:dossier'+(s?':'+s:'');
  const action=s=>UI.go('dossier',s||'');
@@ -46,7 +47,7 @@
  const item=(x,brief=false)=>{
     const kind=x.kind==='visit'?x.tag:JOURNALS[x.kind]?.[0]||x.kind;
     const name=x.title||x.value||x.place||x.tag||'觀察';
-    const sub=x.kind==='visit'?text(x.country,x.department,x.place&&x.place!==name?x.place:'',x.status,x.due?'下次 '+x.due:''):x.tag;
+    const sub=x.kind==='visit'?text(world.recordRegion(x),x.department,x.place&&x.place!==name?x.place:'',x.status,x.due?'下次 '+x.due:''):x.tag;
     return h`<button class="hfRecord" data-a="${x.kind==='visit'?open(x):x.action||'log2:'+x.kind+':'+x.id}">
        ${brief?'':h`<i>${img(pic(kind))}</i>`}
        <span><small>${kind}　${when(x)}</small><b>${name}</b>${sub?h`<em>${sub}</em>`:''}</span>
@@ -69,16 +70,18 @@
     }
     return rows.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t))
  };
+ ACTS.hfStep=K.stepSections;
  const display=key=>{
     C.keepSelected('.hfPage .hmTabs');
+    const after=UI.after;UI.after=()=>{after?.();K.fitSections()};
     const visible=!Vault.locked('visit'),p=sections.find(v=>v[0]===key)||sections[0];
     const title=h`<div class="hfHead">${icoBtn(key?route(''):'go:health','left',key?'健康檔案':'健康中心')}
       <div><small>${p[3]}</small><h1>${p[1]}</h1></div>
       ${icoBtn('hfPrivacy','lock','檔案隱私')}
       ${visible?h`<button class="btn sm" data-a="hfAdd" aria-label="新增">${ic('plus')}<span>新增</span></button>`:''}</div>`;
     return h`<section class="hfPage">${title}
-       ${!visible?h`<section class="skLocked">${img('hf_file')}<h2>就醫檔案已上鎖</h2><p>輸入這區的密碼，才能查看私人檔案和附件。</p>${C.gate('visit')}</section>${key==='contact'||key==='card'?h`${jump('hfAid','hfVoice','救護電話與就醫溝通','公開資訊，不需解鎖')}${jump('hfDirectory','search','查詢公開名冊','查看院所資料，儲存私人聯絡人需要解鎖')}`:''}`:
-       h`${tab(sections.map(([s,n,i])=>[s,n,i]),'hfGo',key)}
+       ${!visible?h`<section class="skLocked">${img('hf_file')}<h2>就醫檔案已上鎖</h2><p>解鎖後可查看檔案和附件</p>${C.gate('visit')}</section>${key==='contact'||key==='card'?h`${jump('hfAid','hfVoice','救護電話與就醫溝通','公開資訊，不需解鎖')}${jump('hfDirectory','search','查詢公開名冊','查看院所資料，儲存私人聯絡人需要解鎖')}`:''}`:
+       h`<nav class="hfRack bkRack" aria-label="健康檔案分頁">${icoBtn('hfStep:-1','left','上一組工具')}${tab(sections.map(([s,n,i])=>[s,n,i]),'hfGo',key)}${icoBtn('hfStep:1','right','下一組工具')}</nav>
          ${view[key]() }`}</section>`
  };
  for(const [key] of sections)PAGES['dossier'+(key?'-'+key:'')]=()=>display(key);
@@ -109,7 +112,15 @@
  };
  ACTS.hfSearch=()=>guard(()=>{
     form('搜尋就醫檔案',()=>input('s','名稱、院所、檢驗項目或備註','','search',{req:true}),(v,f,o)=>{
-      const list=record().filter(x=>H.matches(v.s,x.value,x.n,x.place,x.country,x.facility,x.address,x.website,x.tag,x.department,x.d,x.note,x.doctor,x.phone,x.question,x.answer,x.relation,x.doc,x.medicine,...D.tests(x).map(t=>text(t.n,t.value,t.unit))));
+      // A complete region token is exact. Do not treat 中國 as a prefix of 中國台灣.
+      const words=v.s.trim().split(/\s+/u),codes=words.map(world.country).filter(Boolean);
+      const query=words.filter(word=>!world.country(word)).join(' ');
+      const list=record().filter(x=>{
+         const code=world.recordCode(x);
+         return codes.every(c=>c===code)&&H.matches(query,x.value,x.n,x.place,world.recordRegion(x),world.aliases[code]||[],
+           x.facility,x.address,x.website,x.tag,x.department,x.d,x.note,x.doctor,x.phone,x.question,x.answer,x.relation,
+           x.doc,x.medicine,...D.tests(x).map(t=>text(t.n,t.value,t.unit)))
+      });
       Sheet.open({title:'符合 '+list.length+' 筆',protected:true,body:()=>list.length?visit(list,list.length):quiet('查無資料，請縮短關鍵字或改查日期')})
     },{button:'搜尋',icon:'search',protected:true})
  });

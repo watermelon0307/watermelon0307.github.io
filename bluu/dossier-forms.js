@@ -48,11 +48,12 @@
  ACTS.hfDropTest=b=>b.closest('.hfLabRow')?.remove();
  const labelList=[['country','國家或地區'],['confirmedOn','手動核對聯絡資料'],['website','院所網址'],['place','院所或單位'],['department','科別'],['doctor','醫師'],['phone','電話'],['address','地址'],['linkTo','關聯或來源'],['facility','機構代碼'],['relation','關係'],['status','進度'],['complaint','主訴與經過'],['question','想詢問醫師'],['answer','醫師說明或回覆'],['medNote','用藥資訊'],['doseLabel','劑次標示'],['lot','批號'],['reaction','反應紀錄'],['due','後續日期'],['help','協助需求'],['provider','承辦公司'],['claimRef','收據或理賠備註編號']];
  const directFields=[['medNote','用藥資訊'],['help','協助需求'],['reaction','反應紀錄'],['complaint','主訴與經過'],['answer','醫師說明或回覆'],['question','下次想問醫師的問題']];
- const paired=x=>labelList.filter(([k])=>x[k]).map(([k,n])=>[n,k==='country'?window.BluuClinicWorld.regionName(x[k]):x[k]]);
+ const paired=(x,allowed=null)=>labelList.filter(([k])=>x[k]&&(!allowed||allowed.includes(k)))
+   .map(([k,n])=>[n,k==='country'?window.BluuClinicWorld.regionName(x[k]):x[k]]);
  const actual=x=>x.amount!==''&&x.amount!=null&&Number.isFinite(+x.amount)&&+x.amount>=0;
  const billed=x=>actual(x)&&!['待核對','僅存收據','不列入支出'].includes(x.status)&&!['預約','保險','理賠'].includes(x.tag);
  const amountText=x=>actual(x)?text(x.feeCat,money(Number(x.amount),x.cur||'TWD')):'';
- const extra=x=>text(window.BluuClinicWorld.regionName(x.country),x.place!==x.value?x.place:'',x.department,x.status,x.due?'後續 '+x.due:'',x.question,amountText(x));
+ const extra=x=>text(window.BluuClinicWorld.recordRegion(x),x.place!==x.value?x.place:'',x.department,x.status,x.due?'後續 '+x.due:'',x.question,amountText(x));
  const customFields=(x,k)=>{
     const office=!['醫療卡','看診準備','緊急聯絡人','家族病史','過敏原','病史','理賠','保險'].includes(k)||x.place||x.address;
     const isContact=k==='醫療聯絡簿',isEmergency=k==='緊急聯絡人',isPrep=k==='看診準備';
@@ -78,7 +79,7 @@
       ${isClaim||k==='保險'?input('provider','承辦公司',x.provider):''}
       ${isClaim||isReceipt?input('claimRef','收據或案件代稱',x.claimRef,'text',{note:'可填自訂簡稱，避免輸入完整身分證號。'}):''}
       ${office?details('院所、地址與電話',h`
-         ${select('country','國家或地區',[['','未指定'],...Object.values(window.BluuClinicWorld.names),'其他'],window.BluuClinicWorld.regionName(x.country||(x.src==='mohw25'?'TW':'')))}
+         ${select('country','國家或地區',[['','未指定'],...Object.values(window.BluuClinicWorld.names),'其他'],window.BluuClinicWorld.recordRegion(x))}
          ${act('hfPickPlace','查詢院所名冊','search')}
          ${input('place','院所或單位',x.place,'text',{maxlength:200})}
          ${group(input('department','科別',x.department),input('doctor','醫師',x.doctor))}

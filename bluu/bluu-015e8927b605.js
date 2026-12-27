@@ -25097,7 +25097,37 @@ const BluuKit=window.BluuKit=(()=>{
  const fmtDay=(ms=Date.now())=>new Date(ms).toLocaleDateString('zh-TW');
  const balance=(x,d=1)=>Number((+x).toFixed(d));
  const keyOf=(o,k,def='')=>o&&typeof k==='string'&&Object.hasOwn(o,k)?o[k]:def;
- return {fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,progress,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
+ // Keep whole labels visible, even with expanded text or a resized split view.
+ let sectionObserver;
+ function fitSections(){
+   sectionObserver?.disconnect();
+   const box=$('#page .bkRack'),row=box?.children[1];if(!row?.firstElementChild)return;
+   const buttons=[...row.children];
+   const chars=Math.max(3,...buttons.map(el=>Array.from(el.textContent.trim()).length));
+   const mark=()=>{
+     box.firstElementChild.disabled=row.scrollLeft<=1;
+     box.lastElementChild.disabled=row.scrollLeft+row.clientWidth>=row.scrollWidth-1
+   };
+   const fit=()=>{
+     if(!row.isConnected)return;
+     const width=row.clientWidth;if(!width)return;
+     const em=Math.max(15,parseFloat(getComputedStyle(buttons[0]).fontSize)||16);
+     const count=Math.max(1,Math.min(buttons.length,Math.floor((width+5)/((chars+.6)*em+10))));
+     row.style.setProperty('--shown',String(count));
+     row.classList.toggle('withIcons',(width+5)/count>(chars+1.3)*Math.max(17,em)+27);
+     const pos=buttons.findIndex(el=>el.ariaPressed==='true');
+     row.scrollLeft=Math.max(0,pos-Math.floor((count-1)/2))*(width+5)/count;
+     mark()
+   };
+   row.addEventListener('scroll',mark,{passive:true});
+   if(window.ResizeObserver){sectionObserver=new ResizeObserver(fit);sectionObserver.observe(row)}
+   fit()
+ }
+ function stepSections(direction){
+   const row=$('#page .bkRack')?.children[1];if(!row)return;
+   row.scrollBy({left:Number(direction)*(row.clientWidth+5),behavior:'instant'})
+ }
+ return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,progress,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
 })();
 
 ;
@@ -25983,14 +26013,15 @@ const BluuJournal=window.BluuJournal=(()=>{
  function tabs(p,key){
   const order=['book','route','pack','prep','ledger','map','travelbook','shots','tools'];
   if(!order.includes(key))order.splice(1,0,key);
-  return h`<div class="trTabRow">${order.filter(k=>views.has(k)).map(k=>h`<button data-a="${url(k,p)}" aria-pressed="${key===k}">${ic(views.get(k).icon)}${views.get(k).short}</button>`)}</div>`
+  return h`<nav class="trRack bkRack" aria-label="旅行分頁">${icoBtn('trSection:-1','left','上一組工具')}
+    <div class="trTabRow">${order.filter(k=>views.has(k)).map(k=>h`<button data-a="${url(k,p)}" aria-pressed="${key===k}">${ic(views.get(k).icon)}${views.get(k).short}</button>`)}</div>${icoBtn('trSection:1','right','下一組工具')}</nav>`
  }
  function page(key,id){
   const p=T.root(id);if(!p)return missing();const meta=views.get(key),s=state(p);
   const first=key==='book';s.day=T.num(s.day,0,T.days(p)-1);
   return h`<div class="trPage trSub${key}">
    <header class="trCrumb">${back(first?'go:travel':url('book',p),first?'布嚕旅行手帳':p.name)}<div>${icoBtn('trSearch','search','在本趟旅行搜尋')}${icoBtn('trMore','more','手帳選單')}</div></header>
-   ${first?ticket(p,true):h`<div class="trTitle"><div><small class="over">BLUU TRAVEL　 /　${span(p)}</small><h1>${meta.label}</h1></div>${icoBtn('trMenu','apps','旅行工具')}</div>`}
+   ${first?ticket(p,true):h`<div class="trTitle"><div><small class="over">${span(p)}</small><h1>${meta.label}</h1></div>${icoBtn('trMenu','apps','旅行工具')}</div>`}
    ${first?'':tabs(p,key)}
    <div class="trContents">${meta.render(p,s)}</div>
   </div>`
@@ -26043,10 +26074,12 @@ const BluuJournal=window.BluuJournal=(()=>{
  ACTS.trDayPick=()=>{const p=work();if(!p)return;
   K.form('跳到指定日期',input('d','旅行日期',current(p),'date',{min:p.start,max:p.end,req:true}),v=>{Sheet.close();ACTS.trDay(T.diff(p.start,v.d))},{button:'查看'})
  };
+ ACTS.trSection=K.stepSections;
  J.align=()=>{
   J.mapLeave?.();window.BluuWalk?.align?.();
   if(UI.tab!=='travel')return;
-  for(const e of $$('.trTabRow [aria-pressed=true],.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
+  K.fitSections();
+  for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    const a=e.parentElement,r=e.getBoundingClientRect(),b=a.getBoundingClientRect();
    if(r.left<b.left||r.right>b.right)a.scrollLeft+=r.left-b.left-(b.width-r.width)/2
   }
@@ -26763,49 +26796,115 @@ const BluuApps=window.BluuApps=(()=>{
   })
  };
  const boxOf=(p,x)=>item(p,'bins',x.bin)||p.bins[0];
+ // Open groups belong to a view and a trip. They never enter exports or the shared ledger.
+ const foldState=p=>state(p).openLists??=new Map();
+ function folds(p,scope,groups,showAll=false){
+   if(!groups.length)return '';
+   const states=foldState(p),first=groups.find(g=>!g.complete)||groups[0];
+   const open=g=>showAll||(states.get(scope+'-'+g.id)??(g===first||groups.length===1));
+   const expanded=groups.every(open);
+   return h`<div class="trFolds">
+     ${groups.length>1?h`<div class="trFoldTop"><small>共 ${groups.reduce((s,g)=>s+g.count,0)} 項</small><button data-a="trFoldAll">${expanded?'全部收合':'全部展開'}</button></div>`:''}
+     <div class="trFoldGrid">${groups.map(g=>h`<details class="trFold" data-key="${showAll?'':scope+'-'+g.id}" ${open(g)?new Raw('open'):''}>
+       <summary><i class="${g.complete?'trFoldDone':''}">${ic(g.complete?'check':g.icon||'list')}</i><b>${g.title}</b><small>${g.stats}</small>${ic('right')}</summary>
+       <div class="trFoldBody">${g.body}</div>
+     </details>`)}</div>
+   </div>`
+ }
+ const foldLabel=box=>{
+   const toggle=box?.querySelector('[data-a=trFoldAll]');
+   if(toggle)toggle.textContent=box.querySelector('.trFold:not([open])')?'全部展開':'全部收合'
+ };
+ document.addEventListener('toggle',e=>{
+   const el=e.target;
+   if(!el.isConnected||!el.matches?.('details.trFold')||UI.tab!=='travel')return;
+   const p=work();
+   if(p&&el.dataset.key)foldState(p).set(el.dataset.key,el.open);
+   foldLabel(el.closest('.trFolds'))
+ },true);
+ ACTS.trFoldAll=()=>{
+   const box=document.querySelector('#page .trFolds');if(!box)return;
+   const expand=!!box.querySelector('.trFold:not([open])');
+   for(const el of box.querySelectorAll('details.trFold'))el.open=expand;
+   foldLabel(box)
+ };
+ // The compact bag bar lists counts and any exceeded limits. Open one for
+ // dimensions, measured weight, photos and location.
  function bags(p,key){
-  return h`<div class="trBags">${p.bins.map((b,i)=>{
-   const a=p.pack.filter(x=>boxOf(p,x).id===b.id),g=grams(a)+(+b.empty||0);
-   return h`<article class="trBag" style="--bagHue:${[204,157,24,278][i%4]}">
-    <div class="trBagTop"><b>${b.n}</b>${icoBtn('trBin:'+b.id,'edit','管理'+b.n)}</div>
-    <div class="trBagData"><span class="trLuggage">${ic('suitcase')}</span>
-     <span><b>${kg(g)}</b><small>${b.limit?'填寫上限 '+kg(b.limit):'未填重量上限'}</small></span></div>
-    ${b.limit?K.progress(g,b.limit,'行李重量'):''}
-    <p>${ratio(a,key)} 項${b.limit&&g>b.limit?h`<b class="trWarm"> 超出 ${kg(g-b.limit)}</b>`:''}</p>
-    ${a.some(x=>!x.g)?h`<small>${a.filter(x=>!x.g).length} 項未填重量</small>`:''}${b.where?h`<small>${b.where}</small>`:''}
-    ${K.photo(b.photo)}
-   </article>`
-  })}<button data-a="trBin" class="trBag trBagAdd">${ic('plus')}新增行李箱</button></div>`
+  return h`<div class="trBagFrame"><div class="trBagBar">${p.bins.map((b,i)=>{
+   const list=p.pack.filter(x=>boxOf(p,x).id===b.id),g=grams(list)+(+b.empty||0);
+   return h`<button class="trCabin" style="--bagHue:${[204,157,24,278][i%4]}" data-a="trBin:${b.id}">
+    <span>${ic('suitcase')}<b>${b.n}</b>${ic('edit')}</span>
+    <small>${ratio(list,key)} 項${g?' · '+kg(g):''}</small>
+    ${b.limit&&g>b.limit?h`<strong class="trWarm">超出 ${kg(g-b.limit)}</strong>`:''}
+   </button>`
+  })}</div><button data-a="trBin" class="trCabinAdd" aria-label="新增行李箱" title="新增行李箱">${ic('plus')}</button></div>`
+ }
+ const packingIcons=['paper','camera','suitcase','pin','heart','stampMail','list'];
+ const clean=q=>String(q??'').normalize('NFKC').toLowerCase().replaceAll('臺','台').trim();
+ function packingRows(p,s){
+  const key=s.packing==='back'?'back':'done',layout=s.packBy||'category',terms=clean(s.packWord).split(/\s+/).filter(Boolean);
+  const categories=layout==='bin'?p.bins.map(b=>[b.id,b.n,x=>boxOf(p,x).id===b.id,'suitcase']):
+    layout==='who'?[...p.members.map(b=>[b.id,b.n,x=>x.who===b.id,'pals']),['free','未分配',x=>!item(p,'members',x.who),'pals']]:
+    T.packGroups.map((name,i)=>[i,name,x=>x.kind===name,packingIcons[i]]);
+  const filtered=p.pack.filter(x=>{
+    if(layout==='pending'&&x[key])return false;
+    if(!terms.length)return true;
+    const tokens=clean([x.n,x.kind,boxOf(p,x).n,x.place,x.note,x.why,item(p,'members',x.who)?.n].join(' '));
+    return terms.every(t=>tokens.includes(t))
+  });
+  const groups=[];
+  for(const [id,title,test,icon]of categories){
+    const rows=filtered.filter(test);if(!rows.length)continue;
+    groups.push({id,title,icon,count:rows.length,complete:rows.every(x=>x[key]),
+      stats:layout==='pending'?rows.length+' 項':ratio(rows,key),
+      body:rows.map(x=>checkRow(x,'trTick:pack:'+x.id+':'+key,'trPack:'+x.id,
+       [layout!=='bin'?boxOf(p,x).n:'',x.place,layout!=='who'&&p.size>1?item(p,'members',x.who)?.n:'',x.g?x.g*x.q+' g':''].filter(Boolean).join(' · '),h`<em>×${x.q}</em>`,key,K.photo(x.photo)))})
+  }
+  if(!groups.length)return !p.pack.length?empty('suitcase','還沒放進物品','可以從收納櫃挑選'):terms.length?empty('search','沒有符合的物品','試試別的名稱或位置'):empty('check','已全部勾選','隨時可以補上物品');
+  return folds(p,'packing-'+key+'-'+layout,groups,!!terms.length)
  }
  function packPage(p,s){
   const returning=s.packing==='back',key=returning?'back':'done',arr=p.pack,n=counted(arr,key),pct=arr.length?Math.round(n*100/arr.length):0;
   const layout=s.packBy||'category',mode=[['category','類別'],['bin','行李箱'],['who','旅伴'],['pending','未完成']];
-  const categories=layout==='bin'?p.bins.map(b=>[b.n,x=>boxOf(p,x).id===b.id]):layout==='who'?[...p.members.map(b=>[b.n,x=>x.who===b.id]),['未分配',x=>!item(p,'members',x.who)]]:T.packGroups.map(b=>[b,x=>x.kind===b]);
   return h`${J.mode('trPackTab',[['out','出發打包'],['back','回程清點']],s.packing)}
-   <div class="trPrepHero"><div><b>${returning?'帶回家':'準備出發'}</b><h2>${ratio(arr,key)} 項</h2></div>
-    <i class="trPct" style="--pct:${pct}%"><b>${pct}%</b></i></div>
+   <div class="trPackStat"><b>${returning?'已清點':'已打包'} ${ratio(arr,key)}</b>${K.progress(n,arr.length||1,'打包進度')}<b>${pct}%</b></div>
    ${bags(p,key)}
-   ${row(btn('trPack','新增物品','','plus'),btn('hmFromHome','從收納櫃','s sm','hmBox'),btn('trSync','更新建議','s','paw'),icoBtn('trPackFile','download','下載行李清單'))}
+   <div class="trPackTools">${btn('trPack','加物品','sm','plus')}${btn('hmFromHome','從收納櫃','s sm','hmBox')}${icoBtn('trPackOptions','more','更多行李工具')}</div>
    ${J.mode('trPackBy',mode,layout)}
-   <div class="trPaperGrid">${categories.map(([n,test])=>{
-     const list=arr.filter(x=>test(x)&&(layout!=='pending'||!x[key]));
-     if(!list.length)return '';
-     return h`<section class="trMemo"><h3>${n}<small>${ratio(list,key)}</small></h3>
-      ${list.map(x=>checkRow(x,'trTick:pack:'+x.id+':'+key,'trPack:'+x.id,
-       [layout!=='bin'?boxOf(p,x).n:'',x.place,layout!=='who'&&p.size>1?item(p,'members',x.who)?.n:'',x.g?x.g*x.q+' g':'',x.why].filter(Boolean).join(' · '),h`<em>×${x.q}</em>`,key,K.photo(x.photo)))}
-     </section>`
-   })}</div>
-   ${!arr.length?empty('suitcase','行李箱還是空的','可以自行新增，也可以請布嚕整理建議。'):layout==='pending'&&n===arr.length?empty('check','已經全部勾選','有新物品時，可以繼續加入清單。'):''}
-   ${jump('trBringHome','lodge','出發、退房與回家檢查','分開記錄房內物品和出門準備')}
-   ${jump(url('prep',p),'safePin','準備事項與行李規定')}
-   ${quiet('重量按填寫值加總，限制請洽承運商')}`
+   <div class="trPackSearch">${ic('search')}<input type="search" data-i="trPackFind" autocomplete="off" aria-label="搜尋行李" placeholder="物品、位置或旅伴" value="${s.packWord||''}"></div>
+   <div id="trPackingResults">${packingRows(p,s)}</div>
+   ${jump('trBringHome','lodge','出發、退房與回家檢查')}
+   ${jump(url('prep',p),'safePin','行李規定與旅行須知')}`
  }
- sub('pack','旅行行李箱','suitcase',packPage,'行李');
+ ACTS.trPackFind=q=>{
+   const p=work(),box=$('#trPackingResults');if(!p||!box)return;
+   const s=state(p);s.packWord=q;box.innerHTML=val(packingRows(p,s))
+ };
+ ACTS.trPackOptions=()=>Sheet.open({title:'行李工具',body:()=>h`
+   ${jump('trPackOption:trSync','paw','更新建議','依照目前行程整理')}
+   ${jump('trPackOption:trBins','suitcase','行李箱收納圖','查看照片和物品位置')}
+   ${jump('trPackOption:trPackFile','download','下載行李清單','CSV 檔案')}
+   ${quiet('重量限制請向承運商核對')}`});
+ ACTS.trPackOption=k=>{if(!['trPackFile','trSync','trBins'].includes(k))return;Sheet.close();ACTS[k]()};
+ J.folds=folds;
+ sub('pack','行李箱','suitcase',packPage,'行李');
  ACTS.trPackTab=k=>{state(work()).packing=k;UI.render()};
  ACTS.trPackBy=k=>{state(work()).packBy=k;UI.render()};
+ function binSummary(p,x){
+   const list=p.pack.filter(a=>boxOf(p,a).id===x.id),g=grams(list)+(+x.empty||0);
+   const missing=list.filter(a=>!a.g).length;
+   return h`<div class="trBinInfo">
+     <b>已填重量 ${kg(g)}</b>${x.limit?h`<span>上限 ${kg(x.limit)}</span>`:''}
+     ${x.limit?K.progress(g,x.limit,'行李重量'):''}
+     ${x.limit&&g>x.limit?h`<b class="trWarm">超出 ${kg(g-x.limit)}</b>`:''}
+     ${missing?h`<small>${missing} 項未填重量</small>`:''}
+     ${quiet('重量限制請向承運商核對')}
+   </div>`
+ }
  ACTS.trBin=id=>{
   const p=work(),x=item(p,'bins',id);
-  form(x?'行李箱資料':'新增行李箱',()=>h`${input('n','行李箱名稱',x?.n,'text',{req:true,ph:'例　藍色小箱'})}
+  form(x?'行李箱資料':'新增行李箱',()=>h`${x?binSummary(p,x):''}${input('n','行李箱名稱',x?.n,'text',{req:true,ph:'例　藍色小箱'})}
    ${group(num('empty','空箱重量（kg）',(x?.empty||0)/1000,{max:250,step:.001}),num('limit','重量上限（kg）',x?.limit?x.limit/1000:'',{max:500,step:.001}))}
    ${input('dims','尺寸 · 長 × 寬 × 高',x?.dims)}${input('where','最後放在哪裡？',x?.where)}
    ${input('ticket','託運標籤備註',x?.ticket)}${area('note','外觀、遺失或領取資訊',x?.note,'顏色、辨識特徵或聯絡窗口')}
@@ -29701,7 +29800,7 @@ const BluuWeather=window.BluuWeather=(()=>{
  const who=p=>member(p,state(p).who).id;
 
  const swatch=['#dcf0fb','#fce3d4','#dbeddb','#e6dffa','#f9f2c8','#f8e1eb'];
- const tabs=[['tasks','分工'],['meet','集合板'],['poll','投票'],['note','共同筆記'],['read','須知']];
+ const tabs=[['tasks','分工'],['meet','集合'],['poll','投票'],['note','筆記'],['read','須知']];
  const iconFor={集合:'pin',公告:'stampMail',筆記:'paper',照片:'photo'};
  function people(p,k){
   return h`<div class="trPeople">${p.members.map((x,i)=>h`<button data-a="trWho:${x.id}" aria-pressed="${k===x.id}">
@@ -29714,17 +29813,25 @@ const BluuWeather=window.BluuWeather=(()=>{
    ['todo','準備待辦','trTodo','list'],['pack','負責打包','trPack','suitcase'],['checks','出發檢查','trCheck','check'],['files','預約與票券','trFile','pass'],['stops','負責的行程','trStop','pin']
  ];
  function tasks(p,m){
-  const list=groups.map(([k,n,act,icon])=>{
-   const rows=p[k].filter(x=>(x.who||'')===(m?.id||'')).sort(T.compare);
-   if(!rows.length)return '';
-   return h`${head2(n+'　'+rows.length)}${rows.map(x=>{
-    const extra=[x.d||'',x.t||'',x.kind||x.status,x.q?'× '+x.q:''].filter(Boolean).join(' · ');
-    return k==='stops'||k==='files'?jump(act+':'+x.id,icon,x.n,extra):J.checkRow(x,'trTick:'+k+':'+x.id,act+':'+x.id,extra)
-   })}`
-  });
-  return h`${row(btn('trHandOut','分配工作','s sm','pals'),btn('trNewTask','新增待辦','s sm','plus'),btn('trWhoFree',m?'未分配':'個人分工','s sm','list'))}
-   ${m?quiet(m.n+' · 還有 '+nextTasks(p,m.id).length+' 項準備與打包工作。','suitcase'):tag('尚未分配')}
-   ${list.some(Boolean)?list:empty('check','這裡還沒有分工','可以指派既有項目，或新增待辦。')}`
+  const list=[];
+  for(const [k,n,act,icon]of groups){
+    const rows=p[k].filter(x=>(x.who||'')===(m?.id||'')).sort(T.compare);
+    if(!rows.length)continue;
+    const plain=k==='stops'||k==='files';
+    // One person may be carrying all the luggage. Reuse the packing categories
+    // instead of opening dozens of checkboxes as a single section.
+    const byKind=k==='pack'&&rows.length>6;
+    const sets=byKind?T.packGroups.map((name,i)=>[k+i,name,rows.filter(x=>(T.packGroups.includes(x.kind)?x.kind:'其他')===name)]):[[k,n,rows]];
+    for(const [id,title,items]of sets)if(items.length)list.push({id,icon,title,
+       stats:plain?items.length+' 項':J.ratio(items),count:items.length,complete:!plain&&items.every(x=>x.done),
+       body:items.map(x=>{
+        const extra=[x.d||'',x.t||'',x.kind||x.status,x.q?'× '+x.q:''].filter(Boolean).join(' · ');
+        return plain?jump(act+':'+x.id,icon,x.n,extra):J.checkRow(x,'trTick:'+k+':'+x.id,act+':'+x.id,extra)
+       })})
+  }
+  return h`<div class="trTasks">${btn('trHandOut','分配','s sm','pals')}${btn('trNewTask','加待辦','s sm','plus')}${btn('trWhoFree',m?'未分配':'看個人','s sm','list')}</div>
+   ${m?quiet(m.n+' · 待辦和行李剩 '+nextTasks(p,m.id).length+' 項','suitcase'):tag('尚未分配')}
+   ${list.length?J.folds(p,'member-'+(m?.id||'free'),list):empty('check','還沒有分工','可分配現有項目或新增待辦')}`
  }
  function story(p,x){
   const name=J.member(p,x.by),has=x.kind==='集合';
@@ -29768,15 +29875,17 @@ const BluuWeather=window.BluuWeather=(()=>{
    ${K.progress(rows.filter(x=>x.yes).length,rows.length,'已閱讀的須知')}
    ${rows.map(x=>J.checkRow(x,'trPersonRead:'+x.id,'trNote:'+x.id,x.body,'','yes'))}`
  }
- sub('group','旅伴與分工','pals',(p,s)=>{
+ sub('group','旅伴分工','pals',(p,s)=>{
   const id=who(p),m=member(p,id),k=s.together||'tasks';
   return h`<div class="trColumns"><div>
-    ${head2('一起出發　'+p.size+' 人','trPeopleEdit','編輯暱稱')}
+    ${head2('同行　'+p.size+' 人','trPeopleEdit','編輯暱稱')}
     ${people(p,id)}
-    ${quiet('同機輪流填寫，切換暱稱不會隔離資料','pals')}
-    ${J.peerEntry?.(p)||''}
-    ${jump(url('ledger',p),'wallet','共同帳本','多幣別支出與分帳')}
-    ${jump('trEdit','edit','調整人數與旅費預算')}
+    ${quiet('同機共用，旅伴可見全部資料','pals')}
+    <details class="trManageRows"><summary>${ic('pals')}同行設定與帳本${ic('right')}</summary>
+      ${J.peerEntry?.(p)||''}
+      ${jump(url('ledger',p),'wallet','共同帳本','多幣別支出與分帳')}
+      ${jump('trEdit','edit','調整人數與預算')}
+    </details>
    </div><div>
     ${J.mode('trTogether',tabs,k)}
     ${k==='tasks'?tasks(p,s.free?null:m):k==='poll'?polls(p,m):k==='read'?read(p,m):messages(p,k==='meet')}
@@ -48927,7 +49036,10 @@ window.BluuClinicWorld=(()=>{
  const cc=Object.keys(names);
  // Older profiles stored the visible label; resolve codes before filtering or exporting.
  const aliases={TW:['台灣','臺灣','台湾','中國臺灣','中国台湾'],CN:['中國大陸','中国大陆','中国']};
- const country=s=>cc.find(k=>names[k]===s||s===k||aliases[k]?.includes(s))||'';
+ const country=s=>{
+   const word=typeof s==='string'?s.trim():'';
+   return word&&(cc.find(k=>names[k]===word||word.toUpperCase()===k||aliases[k]?.includes(word))||'')
+ };
  const regionName=s=>names[country(s)]||s||'';
  const JPREF='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
  const JPZH='北海道 青森 岩手 宮城 秋田 山形 福島 茨城 栃木 群馬 埼玉 千葉 東京 神奈川 新潟 富山 石川 福井 山梨 長野 岐阜 靜岡 愛知 三重 滋賀 京都 大阪 兵庫 奈良 和歌山 鳥取 島根 岡山 廣島 山口 德島 香川 愛媛 高知 福岡 佐賀 長崎 熊本 大分 宮崎 鹿兒島 沖繩'.split(' ');
@@ -48968,13 +49080,15 @@ window.BluuClinicWorld=(()=>{
  for(const k of Object.keys(bureau)){
     source[k]=source[k+'+']='JP';sources[k]=bureau[k]+(k==='shik'?'厚生支局':'厚生局');sources[k+'+']=sources[k]+'、醫療情報網'
  }
+ const recordCode=x=>country(x.country)||(Object.hasOwn(source,x.src)?source[x.src]:'');
+ const recordRegion=x=>regionName(x.country||recordCode(x));
  const title={TW:'縣市',KR:'市、道',US:'州、特區或領地',JP:'都道府縣',CN:'省級地區'};
  const ph={TW:'松山區 牙醫',KR:'江南 皮膚科 或 부산',US:'洛杉磯 或 94110',JP:'東京大學 或 新宿',CN:'北京 协和 或 廣州'};
  const date={TW:'2025.12.31',KR:'2026.09.30',US:'2026.10 – 12',JP:'2026.12.01',CN:'2026.12.21'};
  const hint={TW:'衛福部醫事司',KR:'健康保險審查評價院 HIRA',US:'CMS 醫院與 HRSA 健康中心',JP:'厚生勞動省及地方厚生局',CN:'英國 FCDO 院所選錄'};
  const tip={TW:'部分市話未列區碼，請先向院方確認。',KR:'請以原文院名與地址為準',US:'部分據點限特定對象',JP:'名冊有重疊，僅合併唯一配對的電話',CN:'31 個省級地區選錄，地址多為英文'};
  const label=(src)=>Object.hasOwn(sources,src)?sources[src]+' · '+({cms:'2026.10.26',hrsa:'2026.12.26'}[src]||date[source[src]]):'';
- return {names,cc,country,aliases,regionName,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
+ return {names,cc,country,aliases,regionName,recordCode,recordRegion,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
 })();
 
 ;
@@ -49465,6 +49579,7 @@ window.BluuClinics=(()=>{
  const {details,line,attempt,coins,money}=U;
  const {text,fmt,values,checkDate}=H;
 
+ const world=window.BluuClinicWorld;
  const state={year:'',month:today(),reveal:24,group:'',a:'',b:'',book:'',filter:'',contacts:'',region:'',expense:'',vax:'',fee:'',slot:'',target:''};
  const route=s=>'go:dossier'+(s?':'+s:'');
  const action=s=>UI.go('dossier',s||'');
@@ -49506,7 +49621,7 @@ window.BluuClinics=(()=>{
  const item=(x,brief=false)=>{
     const kind=x.kind==='visit'?x.tag:JOURNALS[x.kind]?.[0]||x.kind;
     const name=x.title||x.value||x.place||x.tag||'觀察';
-    const sub=x.kind==='visit'?text(x.country,x.department,x.place&&x.place!==name?x.place:'',x.status,x.due?'下次 '+x.due:''):x.tag;
+    const sub=x.kind==='visit'?text(world.recordRegion(x),x.department,x.place&&x.place!==name?x.place:'',x.status,x.due?'下次 '+x.due:''):x.tag;
     return h`<button class="hfRecord" data-a="${x.kind==='visit'?open(x):x.action||'log2:'+x.kind+':'+x.id}">
        ${brief?'':h`<i>${img(pic(kind))}</i>`}
        <span><small>${kind}　${when(x)}</small><b>${name}</b>${sub?h`<em>${sub}</em>`:''}</span>
@@ -49529,16 +49644,18 @@ window.BluuClinics=(()=>{
     }
     return rows.sort((a,b)=>(a.d+a.t).localeCompare(b.d+b.t))
  };
+ ACTS.hfStep=K.stepSections;
  const display=key=>{
     C.keepSelected('.hfPage .hmTabs');
+    const after=UI.after;UI.after=()=>{after?.();K.fitSections()};
     const visible=!Vault.locked('visit'),p=sections.find(v=>v[0]===key)||sections[0];
     const title=h`<div class="hfHead">${icoBtn(key?route(''):'go:health','left',key?'健康檔案':'健康中心')}
       <div><small>${p[3]}</small><h1>${p[1]}</h1></div>
       ${icoBtn('hfPrivacy','lock','檔案隱私')}
       ${visible?h`<button class="btn sm" data-a="hfAdd" aria-label="新增">${ic('plus')}<span>新增</span></button>`:''}</div>`;
     return h`<section class="hfPage">${title}
-       ${!visible?h`<section class="skLocked">${img('hf_file')}<h2>就醫檔案已上鎖</h2><p>輸入這區的密碼，才能查看私人檔案和附件。</p>${C.gate('visit')}</section>${key==='contact'||key==='card'?h`${jump('hfAid','hfVoice','救護電話與就醫溝通','公開資訊，不需解鎖')}${jump('hfDirectory','search','查詢公開名冊','查看院所資料，儲存私人聯絡人需要解鎖')}`:''}`:
-       h`${tab(sections.map(([s,n,i])=>[s,n,i]),'hfGo',key)}
+       ${!visible?h`<section class="skLocked">${img('hf_file')}<h2>就醫檔案已上鎖</h2><p>解鎖後可查看檔案和附件</p>${C.gate('visit')}</section>${key==='contact'||key==='card'?h`${jump('hfAid','hfVoice','救護電話與就醫溝通','公開資訊，不需解鎖')}${jump('hfDirectory','search','查詢公開名冊','查看院所資料，儲存私人聯絡人需要解鎖')}`:''}`:
+       h`<nav class="hfRack bkRack" aria-label="健康檔案分頁">${icoBtn('hfStep:-1','left','上一組工具')}${tab(sections.map(([s,n,i])=>[s,n,i]),'hfGo',key)}${icoBtn('hfStep:1','right','下一組工具')}</nav>
          ${view[key]() }`}</section>`
  };
  for(const [key] of sections)PAGES['dossier'+(key?'-'+key:'')]=()=>display(key);
@@ -49569,7 +49686,15 @@ window.BluuClinics=(()=>{
  };
  ACTS.hfSearch=()=>guard(()=>{
     form('搜尋就醫檔案',()=>input('s','名稱、院所、檢驗項目或備註','','search',{req:true}),(v,f,o)=>{
-      const list=record().filter(x=>H.matches(v.s,x.value,x.n,x.place,x.country,x.facility,x.address,x.website,x.tag,x.department,x.d,x.note,x.doctor,x.phone,x.question,x.answer,x.relation,x.doc,x.medicine,...D.tests(x).map(t=>text(t.n,t.value,t.unit))));
+      // A complete region token is exact. Do not treat 中國 as a prefix of 中國台灣.
+      const words=v.s.trim().split(/\s+/u),codes=words.map(world.country).filter(Boolean);
+      const query=words.filter(word=>!world.country(word)).join(' ');
+      const list=record().filter(x=>{
+         const code=world.recordCode(x);
+         return codes.every(c=>c===code)&&H.matches(query,x.value,x.n,x.place,world.recordRegion(x),world.aliases[code]||[],
+           x.facility,x.address,x.website,x.tag,x.department,x.d,x.note,x.doctor,x.phone,x.question,x.answer,x.relation,
+           x.doc,x.medicine,...D.tests(x).map(t=>text(t.n,t.value,t.unit)))
+      });
       Sheet.open({title:'符合 '+list.length+' 筆',protected:true,body:()=>list.length?visit(list,list.length):quiet('查無資料，請縮短關鍵字或改查日期')})
     },{button:'搜尋',icon:'search',protected:true})
  });
@@ -49628,11 +49753,12 @@ window.BluuClinics=(()=>{
  ACTS.hfDropTest=b=>b.closest('.hfLabRow')?.remove();
  const labelList=[['country','國家或地區'],['confirmedOn','手動核對聯絡資料'],['website','院所網址'],['place','院所或單位'],['department','科別'],['doctor','醫師'],['phone','電話'],['address','地址'],['linkTo','關聯或來源'],['facility','機構代碼'],['relation','關係'],['status','進度'],['complaint','主訴與經過'],['question','想詢問醫師'],['answer','醫師說明或回覆'],['medNote','用藥資訊'],['doseLabel','劑次標示'],['lot','批號'],['reaction','反應紀錄'],['due','後續日期'],['help','協助需求'],['provider','承辦公司'],['claimRef','收據或理賠備註編號']];
  const directFields=[['medNote','用藥資訊'],['help','協助需求'],['reaction','反應紀錄'],['complaint','主訴與經過'],['answer','醫師說明或回覆'],['question','下次想問醫師的問題']];
- const paired=x=>labelList.filter(([k])=>x[k]).map(([k,n])=>[n,k==='country'?window.BluuClinicWorld.regionName(x[k]):x[k]]);
+ const paired=(x,allowed=null)=>labelList.filter(([k])=>x[k]&&(!allowed||allowed.includes(k)))
+   .map(([k,n])=>[n,k==='country'?window.BluuClinicWorld.regionName(x[k]):x[k]]);
  const actual=x=>x.amount!==''&&x.amount!=null&&Number.isFinite(+x.amount)&&+x.amount>=0;
  const billed=x=>actual(x)&&!['待核對','僅存收據','不列入支出'].includes(x.status)&&!['預約','保險','理賠'].includes(x.tag);
  const amountText=x=>actual(x)?text(x.feeCat,money(Number(x.amount),x.cur||'TWD')):'';
- const extra=x=>text(window.BluuClinicWorld.regionName(x.country),x.place!==x.value?x.place:'',x.department,x.status,x.due?'後續 '+x.due:'',x.question,amountText(x));
+ const extra=x=>text(window.BluuClinicWorld.recordRegion(x),x.place!==x.value?x.place:'',x.department,x.status,x.due?'後續 '+x.due:'',x.question,amountText(x));
  const customFields=(x,k)=>{
     const office=!['醫療卡','看診準備','緊急聯絡人','家族病史','過敏原','病史','理賠','保險'].includes(k)||x.place||x.address;
     const isContact=k==='醫療聯絡簿',isEmergency=k==='緊急聯絡人',isPrep=k==='看診準備';
@@ -49658,7 +49784,7 @@ window.BluuClinics=(()=>{
       ${isClaim||k==='保險'?input('provider','承辦公司',x.provider):''}
       ${isClaim||isReceipt?input('claimRef','收據或案件代稱',x.claimRef,'text',{note:'可填自訂簡稱，避免輸入完整身分證號。'}):''}
       ${office?details('院所、地址與電話',h`
-         ${select('country','國家或地區',[['','未指定'],...Object.values(window.BluuClinicWorld.names),'其他'],window.BluuClinicWorld.regionName(x.country||(x.src==='mohw25'?'TW':'')))}
+         ${select('country','國家或地區',[['','未指定'],...Object.values(window.BluuClinicWorld.names),'其他'],window.BluuClinicWorld.recordRegion(x))}
          ${act('hfPickPlace','查詢院所名冊','search')}
          ${input('place','院所或單位',x.place,'text',{maxlength:200})}
          ${group(input('department','科別',x.department),input('doctor','醫師',x.doctor))}
@@ -49870,7 +49996,7 @@ window.BluuClinics=(()=>{
  view.contact=()=>{
     const types=[['','全部'],['醫療聯絡簿','院所與醫師'],['緊急聯絡人','緊急聯絡人']];
     const all=byTags('醫療聯絡簿','緊急聯絡人').filter(x=>!state.contacts||x.tag===state.contacts);
-    const region=x=>window.BluuClinicWorld.regionName(x.country||(x.src==='mohw25'?'TW':''));
+    const region=window.BluuClinicWorld.recordRegion;
     const countries=Object.values(window.BluuClinicWorld.names).concat(['其他']).filter(c=>all.some(x=>region(x)===c));
     if(!countries.includes(state.region))state.region='';
     const a=all.filter(x=>!state.region||region(x)===state.region);
@@ -50307,7 +50433,7 @@ window.BluuClinics=(()=>{
     const archive=x.kind==='visit',list=[];
     if(archive){
       const allowed=['status','due',...Object.entries(fields).flatMap(([key,n])=>v[key]?n:[])];
-      for(const [k,n] of D.labelList)if(allowed.includes(k)&&x[k])list.push(n+'　'+x[k]);
+      for(const [n,value] of D.paired(x,allowed))list.push(n+'　'+value);
       if(v.tests)list.push(...D.tests(x).map(D.testText));
       if(v.amount&&D.actual(x))list.push((x.tag==='理賠'?'理賠':'金額')+'　'+D.amountText(x))
     }else if(v.other&&CareViews.extra(x))list.push(CareViews.extra(x));
@@ -52262,7 +52388,7 @@ const BluuModes=window.BluuModes=(()=>{
 (()=>{
  const A=window.BluuClinics,W=A.W,D=BluuDossier,M=BluuHealthIndex,K=BluuKit;
  const {input,check,quiet,form}=K;
- const cOf=x=>W.country(x.country)||W.source[x.src]||'';
+ const cOf=W.recordCode;
  const matches=(x,y)=>{
     if(x.c!==cOf(y))return false;
     const name=A.norm(y.place||y.value);
@@ -52281,13 +52407,13 @@ const BluuModes=window.BluuModes=(()=>{
     if(Vault.locked('visit'))return '';
     const terms=q.split(/\s+/u).filter(Boolean).map(raw=>[A.norm(raw),W.country(raw)]);
     const found=D.byTags('醫療聯絡簿','緊急聯絡人').filter(x=>{
-       if(k&&x.tag!==k||country&&W.regionName(country)!==(W.names[cOf(x)]||x.country))return false;
+       if(k&&x.tag!==k||country&&W.regionName(country)!==W.recordRegion(x))return false;
        const hay=[x.country,W.names[cOf(x)],...(W.aliases[cOf(x)]||[]),x.value,x.place,x.doctor,x.department,x.phone,x.address,x.facility,x.relation].filter(Boolean).map(A.norm);
        return terms.every(([t,code])=>code?cOf(x)===code:hay.some(s=>s.includes(t)))
     });
     return h`<p class="hfCredit" role="status">${found.length?'找到 '+found.length+' 筆'+(found.length>48?'，顯示前 48 筆':''):'沒有相符的聯絡人。'}</p>
      <div class="hfMatches">${found.slice(0,48).map(x=>jump('hfItem:'+x.id,x.tag==='緊急聯絡人'?'safePin':'book',x.value,
-       BluuHome.text(W.regionName(x.country),x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
+       BluuHome.text(W.recordRegion(x),x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
  };
  ACTS.hfContactSearch=()=>D.guard(()=>{
     const type=D.state.contacts,r=D.state.region;

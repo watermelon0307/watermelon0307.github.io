@@ -34,49 +34,115 @@
   })
  };
  const boxOf=(p,x)=>item(p,'bins',x.bin)||p.bins[0];
+ // Open groups belong to a view and a trip. They never enter exports or the shared ledger.
+ const foldState=p=>state(p).openLists??=new Map();
+ function folds(p,scope,groups,showAll=false){
+   if(!groups.length)return '';
+   const states=foldState(p),first=groups.find(g=>!g.complete)||groups[0];
+   const open=g=>showAll||(states.get(scope+'-'+g.id)??(g===first||groups.length===1));
+   const expanded=groups.every(open);
+   return h`<div class="trFolds">
+     ${groups.length>1?h`<div class="trFoldTop"><small>共 ${groups.reduce((s,g)=>s+g.count,0)} 項</small><button data-a="trFoldAll">${expanded?'全部收合':'全部展開'}</button></div>`:''}
+     <div class="trFoldGrid">${groups.map(g=>h`<details class="trFold" data-key="${showAll?'':scope+'-'+g.id}" ${open(g)?new Raw('open'):''}>
+       <summary><i class="${g.complete?'trFoldDone':''}">${ic(g.complete?'check':g.icon||'list')}</i><b>${g.title}</b><small>${g.stats}</small>${ic('right')}</summary>
+       <div class="trFoldBody">${g.body}</div>
+     </details>`)}</div>
+   </div>`
+ }
+ const foldLabel=box=>{
+   const toggle=box?.querySelector('[data-a=trFoldAll]');
+   if(toggle)toggle.textContent=box.querySelector('.trFold:not([open])')?'全部展開':'全部收合'
+ };
+ document.addEventListener('toggle',e=>{
+   const el=e.target;
+   if(!el.isConnected||!el.matches?.('details.trFold')||UI.tab!=='travel')return;
+   const p=work();
+   if(p&&el.dataset.key)foldState(p).set(el.dataset.key,el.open);
+   foldLabel(el.closest('.trFolds'))
+ },true);
+ ACTS.trFoldAll=()=>{
+   const box=document.querySelector('#page .trFolds');if(!box)return;
+   const expand=!!box.querySelector('.trFold:not([open])');
+   for(const el of box.querySelectorAll('details.trFold'))el.open=expand;
+   foldLabel(box)
+ };
+ // The compact bag bar lists counts and any exceeded limits. Open one for
+ // dimensions, measured weight, photos and location.
  function bags(p,key){
-  return h`<div class="trBags">${p.bins.map((b,i)=>{
-   const a=p.pack.filter(x=>boxOf(p,x).id===b.id),g=grams(a)+(+b.empty||0);
-   return h`<article class="trBag" style="--bagHue:${[204,157,24,278][i%4]}">
-    <div class="trBagTop"><b>${b.n}</b>${icoBtn('trBin:'+b.id,'edit','管理'+b.n)}</div>
-    <div class="trBagData"><span class="trLuggage">${ic('suitcase')}</span>
-     <span><b>${kg(g)}</b><small>${b.limit?'填寫上限 '+kg(b.limit):'未填重量上限'}</small></span></div>
-    ${b.limit?K.progress(g,b.limit,'行李重量'):''}
-    <p>${ratio(a,key)} 項${b.limit&&g>b.limit?h`<b class="trWarm"> 超出 ${kg(g-b.limit)}</b>`:''}</p>
-    ${a.some(x=>!x.g)?h`<small>${a.filter(x=>!x.g).length} 項未填重量</small>`:''}${b.where?h`<small>${b.where}</small>`:''}
-    ${K.photo(b.photo)}
-   </article>`
-  })}<button data-a="trBin" class="trBag trBagAdd">${ic('plus')}新增行李箱</button></div>`
+  return h`<div class="trBagFrame"><div class="trBagBar">${p.bins.map((b,i)=>{
+   const list=p.pack.filter(x=>boxOf(p,x).id===b.id),g=grams(list)+(+b.empty||0);
+   return h`<button class="trCabin" style="--bagHue:${[204,157,24,278][i%4]}" data-a="trBin:${b.id}">
+    <span>${ic('suitcase')}<b>${b.n}</b>${ic('edit')}</span>
+    <small>${ratio(list,key)} 項${g?' · '+kg(g):''}</small>
+    ${b.limit&&g>b.limit?h`<strong class="trWarm">超出 ${kg(g-b.limit)}</strong>`:''}
+   </button>`
+  })}</div><button data-a="trBin" class="trCabinAdd" aria-label="新增行李箱" title="新增行李箱">${ic('plus')}</button></div>`
+ }
+ const packingIcons=['paper','camera','suitcase','pin','heart','stampMail','list'];
+ const clean=q=>String(q??'').normalize('NFKC').toLowerCase().replaceAll('臺','台').trim();
+ function packingRows(p,s){
+  const key=s.packing==='back'?'back':'done',layout=s.packBy||'category',terms=clean(s.packWord).split(/\s+/).filter(Boolean);
+  const categories=layout==='bin'?p.bins.map(b=>[b.id,b.n,x=>boxOf(p,x).id===b.id,'suitcase']):
+    layout==='who'?[...p.members.map(b=>[b.id,b.n,x=>x.who===b.id,'pals']),['free','未分配',x=>!item(p,'members',x.who),'pals']]:
+    T.packGroups.map((name,i)=>[i,name,x=>x.kind===name,packingIcons[i]]);
+  const filtered=p.pack.filter(x=>{
+    if(layout==='pending'&&x[key])return false;
+    if(!terms.length)return true;
+    const tokens=clean([x.n,x.kind,boxOf(p,x).n,x.place,x.note,x.why,item(p,'members',x.who)?.n].join(' '));
+    return terms.every(t=>tokens.includes(t))
+  });
+  const groups=[];
+  for(const [id,title,test,icon]of categories){
+    const rows=filtered.filter(test);if(!rows.length)continue;
+    groups.push({id,title,icon,count:rows.length,complete:rows.every(x=>x[key]),
+      stats:layout==='pending'?rows.length+' 項':ratio(rows,key),
+      body:rows.map(x=>checkRow(x,'trTick:pack:'+x.id+':'+key,'trPack:'+x.id,
+       [layout!=='bin'?boxOf(p,x).n:'',x.place,layout!=='who'&&p.size>1?item(p,'members',x.who)?.n:'',x.g?x.g*x.q+' g':''].filter(Boolean).join(' · '),h`<em>×${x.q}</em>`,key,K.photo(x.photo)))})
+  }
+  if(!groups.length)return !p.pack.length?empty('suitcase','還沒放進物品','可以從收納櫃挑選'):terms.length?empty('search','沒有符合的物品','試試別的名稱或位置'):empty('check','已全部勾選','隨時可以補上物品');
+  return folds(p,'packing-'+key+'-'+layout,groups,!!terms.length)
  }
  function packPage(p,s){
   const returning=s.packing==='back',key=returning?'back':'done',arr=p.pack,n=counted(arr,key),pct=arr.length?Math.round(n*100/arr.length):0;
   const layout=s.packBy||'category',mode=[['category','類別'],['bin','行李箱'],['who','旅伴'],['pending','未完成']];
-  const categories=layout==='bin'?p.bins.map(b=>[b.n,x=>boxOf(p,x).id===b.id]):layout==='who'?[...p.members.map(b=>[b.n,x=>x.who===b.id]),['未分配',x=>!item(p,'members',x.who)]]:T.packGroups.map(b=>[b,x=>x.kind===b]);
   return h`${J.mode('trPackTab',[['out','出發打包'],['back','回程清點']],s.packing)}
-   <div class="trPrepHero"><div><b>${returning?'帶回家':'準備出發'}</b><h2>${ratio(arr,key)} 項</h2></div>
-    <i class="trPct" style="--pct:${pct}%"><b>${pct}%</b></i></div>
+   <div class="trPackStat"><b>${returning?'已清點':'已打包'} ${ratio(arr,key)}</b>${K.progress(n,arr.length||1,'打包進度')}<b>${pct}%</b></div>
    ${bags(p,key)}
-   ${row(btn('trPack','新增物品','','plus'),btn('hmFromHome','從收納櫃','s sm','hmBox'),btn('trSync','更新建議','s','paw'),icoBtn('trPackFile','download','下載行李清單'))}
+   <div class="trPackTools">${btn('trPack','加物品','sm','plus')}${btn('hmFromHome','從收納櫃','s sm','hmBox')}${icoBtn('trPackOptions','more','更多行李工具')}</div>
    ${J.mode('trPackBy',mode,layout)}
-   <div class="trPaperGrid">${categories.map(([n,test])=>{
-     const list=arr.filter(x=>test(x)&&(layout!=='pending'||!x[key]));
-     if(!list.length)return '';
-     return h`<section class="trMemo"><h3>${n}<small>${ratio(list,key)}</small></h3>
-      ${list.map(x=>checkRow(x,'trTick:pack:'+x.id+':'+key,'trPack:'+x.id,
-       [layout!=='bin'?boxOf(p,x).n:'',x.place,layout!=='who'&&p.size>1?item(p,'members',x.who)?.n:'',x.g?x.g*x.q+' g':'',x.why].filter(Boolean).join(' · '),h`<em>×${x.q}</em>`,key,K.photo(x.photo)))}
-     </section>`
-   })}</div>
-   ${!arr.length?empty('suitcase','行李箱還是空的','可以自行新增，也可以請布嚕整理建議。'):layout==='pending'&&n===arr.length?empty('check','已經全部勾選','有新物品時，可以繼續加入清單。'):''}
-   ${jump('trBringHome','lodge','出發、退房與回家檢查','分開記錄房內物品和出門準備')}
-   ${jump(url('prep',p),'safePin','準備事項與行李規定')}
-   ${quiet('重量按填寫值加總，限制請洽承運商')}`
+   <div class="trPackSearch">${ic('search')}<input type="search" data-i="trPackFind" autocomplete="off" aria-label="搜尋行李" placeholder="物品、位置或旅伴" value="${s.packWord||''}"></div>
+   <div id="trPackingResults">${packingRows(p,s)}</div>
+   ${jump('trBringHome','lodge','出發、退房與回家檢查')}
+   ${jump(url('prep',p),'safePin','行李規定與旅行須知')}`
  }
- sub('pack','旅行行李箱','suitcase',packPage,'行李');
+ ACTS.trPackFind=q=>{
+   const p=work(),box=$('#trPackingResults');if(!p||!box)return;
+   const s=state(p);s.packWord=q;box.innerHTML=val(packingRows(p,s))
+ };
+ ACTS.trPackOptions=()=>Sheet.open({title:'行李工具',body:()=>h`
+   ${jump('trPackOption:trSync','paw','更新建議','依照目前行程整理')}
+   ${jump('trPackOption:trBins','suitcase','行李箱收納圖','查看照片和物品位置')}
+   ${jump('trPackOption:trPackFile','download','下載行李清單','CSV 檔案')}
+   ${quiet('重量限制請向承運商核對')}`});
+ ACTS.trPackOption=k=>{if(!['trPackFile','trSync','trBins'].includes(k))return;Sheet.close();ACTS[k]()};
+ J.folds=folds;
+ sub('pack','行李箱','suitcase',packPage,'行李');
  ACTS.trPackTab=k=>{state(work()).packing=k;UI.render()};
  ACTS.trPackBy=k=>{state(work()).packBy=k;UI.render()};
+ function binSummary(p,x){
+   const list=p.pack.filter(a=>boxOf(p,a).id===x.id),g=grams(list)+(+x.empty||0);
+   const missing=list.filter(a=>!a.g).length;
+   return h`<div class="trBinInfo">
+     <b>已填重量 ${kg(g)}</b>${x.limit?h`<span>上限 ${kg(x.limit)}</span>`:''}
+     ${x.limit?K.progress(g,x.limit,'行李重量'):''}
+     ${x.limit&&g>x.limit?h`<b class="trWarm">超出 ${kg(g-x.limit)}</b>`:''}
+     ${missing?h`<small>${missing} 項未填重量</small>`:''}
+     ${quiet('重量限制請向承運商核對')}
+   </div>`
+ }
  ACTS.trBin=id=>{
   const p=work(),x=item(p,'bins',id);
-  form(x?'行李箱資料':'新增行李箱',()=>h`${input('n','行李箱名稱',x?.n,'text',{req:true,ph:'例　藍色小箱'})}
+  form(x?'行李箱資料':'新增行李箱',()=>h`${x?binSummary(p,x):''}${input('n','行李箱名稱',x?.n,'text',{req:true,ph:'例　藍色小箱'})}
    ${group(num('empty','空箱重量（kg）',(x?.empty||0)/1000,{max:250,step:.001}),num('limit','重量上限（kg）',x?.limit?x.limit/1000:'',{max:500,step:.001}))}
    ${input('dims','尺寸 · 長 × 寬 × 高',x?.dims)}${input('where','最後放在哪裡？',x?.where)}
    ${input('ticket','託運標籤備註',x?.ticket)}${area('note','外觀、遺失或領取資訊',x?.note,'顏色、辨識特徵或聯絡窗口')}

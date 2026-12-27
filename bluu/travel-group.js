@@ -8,7 +8,7 @@
  const who=p=>member(p,state(p).who).id;
 
  const swatch=['#dcf0fb','#fce3d4','#dbeddb','#e6dffa','#f9f2c8','#f8e1eb'];
- const tabs=[['tasks','分工'],['meet','集合板'],['poll','投票'],['note','共同筆記'],['read','須知']];
+ const tabs=[['tasks','分工'],['meet','集合'],['poll','投票'],['note','筆記'],['read','須知']];
  const iconFor={集合:'pin',公告:'stampMail',筆記:'paper',照片:'photo'};
  function people(p,k){
   return h`<div class="trPeople">${p.members.map((x,i)=>h`<button data-a="trWho:${x.id}" aria-pressed="${k===x.id}">
@@ -21,17 +21,25 @@
    ['todo','準備待辦','trTodo','list'],['pack','負責打包','trPack','suitcase'],['checks','出發檢查','trCheck','check'],['files','預約與票券','trFile','pass'],['stops','負責的行程','trStop','pin']
  ];
  function tasks(p,m){
-  const list=groups.map(([k,n,act,icon])=>{
-   const rows=p[k].filter(x=>(x.who||'')===(m?.id||'')).sort(T.compare);
-   if(!rows.length)return '';
-   return h`${head2(n+'　'+rows.length)}${rows.map(x=>{
-    const extra=[x.d||'',x.t||'',x.kind||x.status,x.q?'× '+x.q:''].filter(Boolean).join(' · ');
-    return k==='stops'||k==='files'?jump(act+':'+x.id,icon,x.n,extra):J.checkRow(x,'trTick:'+k+':'+x.id,act+':'+x.id,extra)
-   })}`
-  });
-  return h`${row(btn('trHandOut','分配工作','s sm','pals'),btn('trNewTask','新增待辦','s sm','plus'),btn('trWhoFree',m?'未分配':'個人分工','s sm','list'))}
-   ${m?quiet(m.n+' · 還有 '+nextTasks(p,m.id).length+' 項準備與打包工作。','suitcase'):tag('尚未分配')}
-   ${list.some(Boolean)?list:empty('check','這裡還沒有分工','可以指派既有項目，或新增待辦。')}`
+  const list=[];
+  for(const [k,n,act,icon]of groups){
+    const rows=p[k].filter(x=>(x.who||'')===(m?.id||'')).sort(T.compare);
+    if(!rows.length)continue;
+    const plain=k==='stops'||k==='files';
+    // One person may be carrying all the luggage. Reuse the packing categories
+    // instead of opening dozens of checkboxes as a single section.
+    const byKind=k==='pack'&&rows.length>6;
+    const sets=byKind?T.packGroups.map((name,i)=>[k+i,name,rows.filter(x=>(T.packGroups.includes(x.kind)?x.kind:'其他')===name)]):[[k,n,rows]];
+    for(const [id,title,items]of sets)if(items.length)list.push({id,icon,title,
+       stats:plain?items.length+' 項':J.ratio(items),count:items.length,complete:!plain&&items.every(x=>x.done),
+       body:items.map(x=>{
+        const extra=[x.d||'',x.t||'',x.kind||x.status,x.q?'× '+x.q:''].filter(Boolean).join(' · ');
+        return plain?jump(act+':'+x.id,icon,x.n,extra):J.checkRow(x,'trTick:'+k+':'+x.id,act+':'+x.id,extra)
+       })})
+  }
+  return h`<div class="trTasks">${btn('trHandOut','分配','s sm','pals')}${btn('trNewTask','加待辦','s sm','plus')}${btn('trWhoFree',m?'未分配':'看個人','s sm','list')}</div>
+   ${m?quiet(m.n+' · 待辦和行李剩 '+nextTasks(p,m.id).length+' 項','suitcase'):tag('尚未分配')}
+   ${list.length?J.folds(p,'member-'+(m?.id||'free'),list):empty('check','還沒有分工','可分配現有項目或新增待辦')}`
  }
  function story(p,x){
   const name=J.member(p,x.by),has=x.kind==='集合';
@@ -75,15 +83,17 @@
    ${K.progress(rows.filter(x=>x.yes).length,rows.length,'已閱讀的須知')}
    ${rows.map(x=>J.checkRow(x,'trPersonRead:'+x.id,'trNote:'+x.id,x.body,'','yes'))}`
  }
- sub('group','旅伴與分工','pals',(p,s)=>{
+ sub('group','旅伴分工','pals',(p,s)=>{
   const id=who(p),m=member(p,id),k=s.together||'tasks';
   return h`<div class="trColumns"><div>
-    ${head2('一起出發　'+p.size+' 人','trPeopleEdit','編輯暱稱')}
+    ${head2('同行　'+p.size+' 人','trPeopleEdit','編輯暱稱')}
     ${people(p,id)}
-    ${quiet('同機輪流填寫，切換暱稱不會隔離資料','pals')}
-    ${J.peerEntry?.(p)||''}
-    ${jump(url('ledger',p),'wallet','共同帳本','多幣別支出與分帳')}
-    ${jump('trEdit','edit','調整人數與旅費預算')}
+    ${quiet('同機共用，旅伴可見全部資料','pals')}
+    <details class="trManageRows"><summary>${ic('pals')}同行設定與帳本${ic('right')}</summary>
+      ${J.peerEntry?.(p)||''}
+      ${jump(url('ledger',p),'wallet','共同帳本','多幣別支出與分帳')}
+      ${jump('trEdit','edit','調整人數與預算')}
+    </details>
    </div><div>
     ${J.mode('trTogether',tabs,k)}
     ${k==='tasks'?tasks(p,s.free?null:m):k==='poll'?polls(p,m):k==='read'?read(p,m):messages(p,k==='meet')}

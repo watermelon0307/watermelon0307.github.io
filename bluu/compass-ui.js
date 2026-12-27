@@ -156,5 +156,35 @@ const BluuKit=window.BluuKit=(()=>{
  const fmtDay=(ms=Date.now())=>new Date(ms).toLocaleDateString('zh-TW');
  const balance=(x,d=1)=>Number((+x).toFixed(d));
  const keyOf=(o,k,def='')=>o&&typeof k==='string'&&Object.hasOwn(o,k)?o[k]:def;
- return {fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,progress,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
+ // Keep whole labels visible, even with expanded text or a resized split view.
+ let sectionObserver;
+ function fitSections(){
+   sectionObserver?.disconnect();
+   const box=$('#page .bkRack'),row=box?.children[1];if(!row?.firstElementChild)return;
+   const buttons=[...row.children];
+   const chars=Math.max(3,...buttons.map(el=>Array.from(el.textContent.trim()).length));
+   const mark=()=>{
+     box.firstElementChild.disabled=row.scrollLeft<=1;
+     box.lastElementChild.disabled=row.scrollLeft+row.clientWidth>=row.scrollWidth-1
+   };
+   const fit=()=>{
+     if(!row.isConnected)return;
+     const width=row.clientWidth;if(!width)return;
+     const em=Math.max(15,parseFloat(getComputedStyle(buttons[0]).fontSize)||16);
+     const count=Math.max(1,Math.min(buttons.length,Math.floor((width+5)/((chars+.6)*em+10))));
+     row.style.setProperty('--shown',String(count));
+     row.classList.toggle('withIcons',(width+5)/count>(chars+1.3)*Math.max(17,em)+27);
+     const pos=buttons.findIndex(el=>el.ariaPressed==='true');
+     row.scrollLeft=Math.max(0,pos-Math.floor((count-1)/2))*(width+5)/count;
+     mark()
+   };
+   row.addEventListener('scroll',mark,{passive:true});
+   if(window.ResizeObserver){sectionObserver=new ResizeObserver(fit);sectionObserver.observe(row)}
+   fit()
+ }
+ function stepSections(direction){
+   const row=$('#page .bkRack')?.children[1];if(!row)return;
+   row.scrollBy({left:Number(direction)*(row.clientWidth+5),behavior:'instant'})
+ }
+ return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,progress,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
 })();

@@ -6,7 +6,10 @@ window.BluuClinicWorld=(()=>{
  const cc=Object.keys(names);
  // Older profiles stored the visible label; resolve codes before filtering or exporting.
  const aliases={TW:['台灣','臺灣','台湾','中國臺灣','中国台湾'],CN:['中國大陸','中国大陆','中国']};
- const country=s=>cc.find(k=>names[k]===s||s===k||aliases[k]?.includes(s))||'';
+ const country=s=>{
+   const word=typeof s==='string'?s.trim():'';
+   return word&&(cc.find(k=>names[k]===word||word.toUpperCase()===k||aliases[k]?.includes(word))||'')
+ };
  const regionName=s=>names[country(s)]||s||'';
  const JPREF='北海道 青森県 岩手県 宮城県 秋田県 山形県 福島県 茨城県 栃木県 群馬県 埼玉県 千葉県 東京都 神奈川県 新潟県 富山県 石川県 福井県 山梨県 長野県 岐阜県 静岡県 愛知県 三重県 滋賀県 京都府 大阪府 兵庫県 奈良県 和歌山県 鳥取県 島根県 岡山県 広島県 山口県 徳島県 香川県 愛媛県 高知県 福岡県 佐賀県 長崎県 熊本県 大分県 宮崎県 鹿児島県 沖縄県'.split(' ');
  const JPZH='北海道 青森 岩手 宮城 秋田 山形 福島 茨城 栃木 群馬 埼玉 千葉 東京 神奈川 新潟 富山 石川 福井 山梨 長野 岐阜 靜岡 愛知 三重 滋賀 京都 大阪 兵庫 奈良 和歌山 鳥取 島根 岡山 廣島 山口 德島 香川 愛媛 高知 福岡 佐賀 長崎 熊本 大分 宮崎 鹿兒島 沖繩'.split(' ');
@@ -47,11 +50,13 @@ window.BluuClinicWorld=(()=>{
  for(const k of Object.keys(bureau)){
     source[k]=source[k+'+']='JP';sources[k]=bureau[k]+(k==='shik'?'厚生支局':'厚生局');sources[k+'+']=sources[k]+'、醫療情報網'
  }
+ const recordCode=x=>country(x.country)||(Object.hasOwn(source,x.src)?source[x.src]:'');
+ const recordRegion=x=>regionName(x.country||recordCode(x));
  const title={TW:'縣市',KR:'市、道',US:'州、特區或領地',JP:'都道府縣',CN:'省級地區'};
  const ph={TW:'松山區 牙醫',KR:'江南 皮膚科 或 부산',US:'洛杉磯 或 94110',JP:'東京大學 或 新宿',CN:'北京 协和 或 廣州'};
  const date={TW:'2025.12.31',KR:'2026.09.30',US:'2026.10 – 12',JP:'2026.12.01',CN:'2026.12.21'};
  const hint={TW:'衛福部醫事司',KR:'健康保險審查評價院 HIRA',US:'CMS 醫院與 HRSA 健康中心',JP:'厚生勞動省及地方厚生局',CN:'英國 FCDO 院所選錄'};
  const tip={TW:'部分市話未列區碼，請先向院方確認。',KR:'請以原文院名與地址為準',US:'部分據點限特定對象',JP:'名冊有重疊，僅合併唯一配對的電話',CN:'31 個省級地區選錄，地址多為英文'};
  const label=(src)=>Object.hasOwn(sources,src)?sources[src]+' · '+({cms:'2026.10.26',hrsa:'2026.12.26'}[src]||date[source[src]]):'';
- return {names,cc,country,aliases,regionName,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
+ return {names,cc,country,aliases,regionName,recordCode,recordRegion,places,region,display,caption,types,depts,bureau,urls,source,sources,links,title,ph,date,hint,tip,label}
 })();

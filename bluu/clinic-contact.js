@@ -4,7 +4,7 @@
 (()=>{
  const A=window.BluuClinics,W=A.W,D=BluuDossier,M=BluuHealthIndex,K=BluuKit;
  const {input,check,quiet,form}=K;
- const cOf=x=>W.country(x.country)||W.source[x.src]||'';
+ const cOf=W.recordCode;
  const matches=(x,y)=>{
     if(x.c!==cOf(y))return false;
     const name=A.norm(y.place||y.value);
@@ -23,13 +23,13 @@
     if(Vault.locked('visit'))return '';
     const terms=q.split(/\s+/u).filter(Boolean).map(raw=>[A.norm(raw),W.country(raw)]);
     const found=D.byTags('醫療聯絡簿','緊急聯絡人').filter(x=>{
-       if(k&&x.tag!==k||country&&W.regionName(country)!==(W.names[cOf(x)]||x.country))return false;
+       if(k&&x.tag!==k||country&&W.regionName(country)!==W.recordRegion(x))return false;
        const hay=[x.country,W.names[cOf(x)],...(W.aliases[cOf(x)]||[]),x.value,x.place,x.doctor,x.department,x.phone,x.address,x.facility,x.relation].filter(Boolean).map(A.norm);
        return terms.every(([t,code])=>code?cOf(x)===code:hay.some(s=>s.includes(t)))
     });
     return h`<p class="hfCredit" role="status">${found.length?'找到 '+found.length+' 筆'+(found.length>48?'，顯示前 48 筆':''):'沒有相符的聯絡人。'}</p>
      <div class="hfMatches">${found.slice(0,48).map(x=>jump('hfItem:'+x.id,x.tag==='緊急聯絡人'?'safePin':'book',x.value,
-       BluuHome.text(W.regionName(x.country),x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
+       BluuHome.text(W.recordRegion(x),x.place!==x.value?x.place:'',x.department,x.doctor,x.phone,x.relation)))}</div>`
  };
  ACTS.hfContactSearch=()=>D.guard(()=>{
     const type=D.state.contacts,r=D.state.region;

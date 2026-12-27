@@ -72,14 +72,15 @@ const BluuJournal=window.BluuJournal=(()=>{
  function tabs(p,key){
   const order=['book','route','pack','prep','ledger','map','travelbook','shots','tools'];
   if(!order.includes(key))order.splice(1,0,key);
-  return h`<div class="trTabRow">${order.filter(k=>views.has(k)).map(k=>h`<button data-a="${url(k,p)}" aria-pressed="${key===k}">${ic(views.get(k).icon)}${views.get(k).short}</button>`)}</div>`
+  return h`<nav class="trRack bkRack" aria-label="旅行分頁">${icoBtn('trSection:-1','left','上一組工具')}
+    <div class="trTabRow">${order.filter(k=>views.has(k)).map(k=>h`<button data-a="${url(k,p)}" aria-pressed="${key===k}">${ic(views.get(k).icon)}${views.get(k).short}</button>`)}</div>${icoBtn('trSection:1','right','下一組工具')}</nav>`
  }
  function page(key,id){
   const p=T.root(id);if(!p)return missing();const meta=views.get(key),s=state(p);
   const first=key==='book';s.day=T.num(s.day,0,T.days(p)-1);
   return h`<div class="trPage trSub${key}">
    <header class="trCrumb">${back(first?'go:travel':url('book',p),first?'布嚕旅行手帳':p.name)}<div>${icoBtn('trSearch','search','在本趟旅行搜尋')}${icoBtn('trMore','more','手帳選單')}</div></header>
-   ${first?ticket(p,true):h`<div class="trTitle"><div><small class="over">BLUU TRAVEL　 /　${span(p)}</small><h1>${meta.label}</h1></div>${icoBtn('trMenu','apps','旅行工具')}</div>`}
+   ${first?ticket(p,true):h`<div class="trTitle"><div><small class="over">${span(p)}</small><h1>${meta.label}</h1></div>${icoBtn('trMenu','apps','旅行工具')}</div>`}
    ${first?'':tabs(p,key)}
    <div class="trContents">${meta.render(p,s)}</div>
   </div>`
@@ -132,10 +133,12 @@ const BluuJournal=window.BluuJournal=(()=>{
  ACTS.trDayPick=()=>{const p=work();if(!p)return;
   K.form('跳到指定日期',input('d','旅行日期',current(p),'date',{min:p.start,max:p.end,req:true}),v=>{Sheet.close();ACTS.trDay(T.diff(p.start,v.d))},{button:'查看'})
  };
+ ACTS.trSection=K.stepSections;
  J.align=()=>{
   J.mapLeave?.();window.BluuWalk?.align?.();
   if(UI.tab!=='travel')return;
-  for(const e of $$('.trTabRow [aria-pressed=true],.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
+  K.fitSections();
+  for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    const a=e.parentElement,r=e.getBoundingClientRect(),b=a.getBoundingClientRect();
    if(r.left<b.left||r.right>b.right)a.scrollLeft+=r.left-b.left-(b.width-r.width)/2
   }

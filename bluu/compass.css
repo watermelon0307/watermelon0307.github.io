@@ -188,3 +188,14 @@ html.largeText{font-size:118.75%}
  .largeText .myQuick{gap:4px}
  .largeText .myQuick button{padding-inline:0}
 }
+
+
+.bkRack{display:grid;grid-template-columns:36px minmax(0,1fr) 36px;align-items:center;margin:8px 0 12px}
+.bkRack>.ico{width:36px;height:44px;color:#4d7294}
+.bkRack>.ico svg.i{width:18px}
+.bkRack>.ico:disabled{opacity:.22}
+nav.bkRack>:is(.hmTabs,.trTabRow){width:100%;gap:5px;padding:0;scroll-padding:0;margin:0;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain}
+nav.bkRack>:is(.hmTabs,.trTabRow) button{min-width:0;flex:0 0 calc((100% + 5px) / var(--shown,2) - 5px);min-height:42px;justify-content:center;padding-inline:3px;line-height:1.4;scroll-snap-align:start}
+nav.bkRack>:is(.hmTabs,.trTabRow):not(.withIcons) button>.i{display:none}
+nav.bkRack>:is(.hmTabs,.trTabRow) button>.i{width:17px;flex:none}
+@media(max-width:390px){.bkRack{margin-inline:-7px}}

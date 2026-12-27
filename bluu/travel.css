@@ -521,3 +521,81 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
  .trColumns .trGrid button{font-size:.875rem;gap:4px}
  .trTicket.expanded .trTicketCore{padding:16px 18px}
 }
+
+/* Short packing and assignment lists. Each header opens an independent group. */
+.trPackStat,.trPackTools,.trCabin span,.trFoldTop,.trPackSearch,.trFold summary,.trManageRows summary{display:flex;align-items:center;gap:10px}
+.trPackStat{margin:16px 2px;font-size:.925rem;color:#3f6384;font-variant-numeric:tabular-nums}
+.trPackStat .bkMeter{flex:1;margin:0;height:8px}
+.trBagFrame{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;margin-bottom:10px}
+.trBagBar{display:flex;align-items:stretch;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:thin}
+.trCabin{border-radius:18px;min-width:calc((100% - 12px)/3);scroll-snap-align:start;background:hsl(var(--bagHue) 67% 91%);padding:10px 7px;display:grid;align-content:center;justify-content:center;gap:4px;color:#344d64;text-align:center;flex:1 0 0}
+.trCabin span{gap:5px;min-width:0;justify-content:flex-start;font-size:.95rem}
+.trCabin span b{overflow-wrap:anywhere;min-width:0}
+.trCabin svg.i{width:19px;height:19px;flex:none}
+.trCabin span>svg.i:last-child{display:none}
+.trCabin small{font-size:.825rem;line-height:1.5}
+.trCabinAdd{border-radius:17px;min-width:44px;background:#fcfdff82;border:1.5px dashed #abc6df;color:#426a8b;display:grid;place-items:center;padding:5px}
+.trCabin strong{font-weight:650;font-size:.8rem}
+.trPackTools{margin:7px auto 12px;gap:7px}
+.trPackTools .btn.sm{padding-inline:6px;flex:1;margin:0;min-width:0;min-height:44px}
+.trPackTools .ico{color:#42658c;background:#dfebf9;border-radius:16px}
+.trPackSearch{border-radius:15px;margin:12px 0 8px;background:#ffffffbf;color:#577590;padding:0 13px}
+.trPackSearch .i{width:19px;flex:none}
+.trPackSearch input{font-size:1rem;background:transparent;color:var(--ink);border:0;width:100%;outline:none;min-height:44px;min-width:0;padding:6px 0}
+.trPackSearch:focus-within{box-shadow:0 0 0 2px var(--deep)}
+.trFoldTop{justify-content:space-between;margin:0 4px;color:var(--ink2)}
+.trFoldTop small{font-size:.86rem}
+.trFoldTop button{min-height:40px;font-size:.88rem;font-weight:700;color:#386799}
+.trFoldGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:6px 16px;margin-bottom:14px;align-items:start}
+.trFold,.trManageRows{min-width:0;background:#ffffff80;border-radius:17px;overflow-wrap:anywhere}
+.trFold[open]{background:#ffffffbd}
+.trFold summary,.trManageRows summary{min-height:52px;padding:9px 12px;color:#334d66;list-style:none;cursor:pointer;font-weight:650;line-height:1.4}
+.trFold summary::-webkit-details-marker,.trManageRows summary::-webkit-details-marker{display:none}
+.trFold summary i{width:30px;height:30px;flex:none;border-radius:10px;display:grid;place-items:center;background:#deedfc;color:#4977a1}
+.trFold summary .trFoldDone{color:#347468;background:#d7f2e9}
+.trFold summary small{color:#556e89;font-size:.84rem;margin-left:auto;flex:none;font-weight:600}
+.trFold summary .i,.trManageRows summary .i{width:18px;height:18px;flex:none}
+.trFold summary>svg.i,.trManageRows summary>svg.i:last-child{color:#6485a6;transition:transform .18s}
+.trFold[open]>summary>svg.i,.trManageRows[open]>summary>svg.i:last-child{transform:rotate(90deg)}
+.trFoldBody{padding:1px 12px 9px}
+.trFoldBody .trCheckline:first-child{border-top:1px dashed #d4e1ef}
+.trManageRows{margin:10px 0 14px}
+.trManageRows summary{font-size:.93rem;min-height:45px;color:#43648b}
+.trManageRows summary>svg.i:last-child{margin-left:auto}
+.trManageRows[open]{padding:0 5px 8px}
+.trBinInfo{padding:12px 14px;background:#e5f1fc;border-radius:16px;line-height:1.65}
+.trBinInfo>*{display:block}
+.trBinInfo .bkMeter{margin-block:8px}
+@media(max-width:419px){.trCabin span{justify-content:center}.trCabin span>svg.i{display:none}.trCabin{padding-inline:3px}}
+@media(max-width:389px){.trPackTools .btn.sm{font-size:.9rem}.trPackTools .btn.sm svg.i,.trCabin span>svg.i:last-child{display:none}.trCabin{padding-inline:2px}.trCabin span{gap:5px}.trCabin span b{font-size:.9rem}}
+@media(min-width:820px){.trBagBar{gap:14px}.trCabin{min-width:136px}.trBagFrame{grid-template-columns:minmax(0,1fr) 54px;gap:12px}.trCabin span>svg.i:last-child{display:block;opacity:.7}.trPackTools{max-width:610px;margin-left:0}.trPackSearch{max-width:480px}.trPackStat{max-width:610px}}
+
+
+/* Keep nearby destinations and the group choices in view on smaller screens. */
+.trRack.bkRack{margin-block:5px 15px}
+.trCrumb .back{min-width:0;max-width:none;text-wrap:balance}
+.trPage .trTitle .over{letter-spacing:.09em}
+.trTasks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
+.trTasks .btn.sm{min-height:42px;padding-inline:4px;font-size:.88rem;gap:4px}
+.trSubgroup .trMode{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;margin:4px 0 10px}
+.trSubgroup .trMode button{min-width:0;padding-inline:1px;white-space:normal}
+.trSubgroup .trPeople>button{display:flex;align-items:center;gap:8px;text-align:left;padding:1px}
+.trSubgroup .trPeople button b{height:38px;width:38px;flex:none;font-size:17px}
+.trSubgroup .trPeople small{margin:0;max-width:6em;text-wrap:balance}
+.trSubgroup .trPeople{gap:20px;padding:6px}
+.trSubgroup .trManageRows{margin-bottom:4px}
+@media(max-width:480px){
+ .trSubgroup .trPeople{gap:12px}
+ .trSubgroup .trPeople>button{gap:6px}
+ .trSubgroup .trPeople button b{width:32px;height:32px;font-size:16px}
+ .trSubgroup .trPeople small{font-size:.84rem}
+ .trCrumb .back{font-size:.88rem;padding-inline:0}
+ .trCrumb,.trPage .trTitle{margin-bottom:6px}
+ .trTasks .btn.sm svg.i{display:none}
+ .trSubpack .trMode button{padding-inline:5px}
+ .trRack.bkRack{margin-bottom:11px}
+}
+@media(max-width:360px){
+ .trSubpack .trMode{gap:2px}
+ .trSubpack .trMode button{padding-inline:3px}
+}

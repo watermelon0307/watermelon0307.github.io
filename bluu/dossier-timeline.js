@@ -79,7 +79,7 @@
  view.contact=()=>{
     const types=[['','全部'],['醫療聯絡簿','院所與醫師'],['緊急聯絡人','緊急聯絡人']];
     const all=byTags('醫療聯絡簿','緊急聯絡人').filter(x=>!state.contacts||x.tag===state.contacts);
-    const region=x=>window.BluuClinicWorld.regionName(x.country||(x.src==='mohw25'?'TW':''));
+    const region=window.BluuClinicWorld.recordRegion;
     const countries=Object.values(window.BluuClinicWorld.names).concat(['其他']).filter(c=>all.some(x=>region(x)===c));
     if(!countries.includes(state.region))state.region='';
     const a=all.filter(x=>!state.region||region(x)===state.region);
