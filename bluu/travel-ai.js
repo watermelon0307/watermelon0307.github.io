@@ -65,7 +65,10 @@
   for(const raw of s.split(/\r?\n/)){
    const line=raw.replaceAll('｜','|').trim().replace(/^\||\|$/g,'').trim();
    const parts=line.split('|').map(x=>x.trim());
-   if(parts.length===4&&days.length===1)parts.unshift(String(days[0].day));
+   // A model can omit the category or leave the last table cell empty.
+   // A clock in the first column only identifies a day for a single-day request.
+   if(days.length===1&&/^\d{1,2}[:：]\d\d$/.test(parts[0]))parts.unshift(String(days[0].day));
+   if(parts.length===4)parts.push('');
    if(parts.length!==5)continue;
    const [day,hour,duration,name,kind]=parts;
    const index=day.match(/^(?:Day\s*|第\s*)?(\d{1,3})(?:\s*天)?$/i);
@@ -80,12 +83,12 @@
  }
  // Only honour an unambiguous "time + exact venue" in the user's own
  // request. Do not infer times from prose like "before", "after" or "avoid".
- function statedTime(text,name){
+ function statedTime(text,name,city){
   const normalize=s=>s.normalize('NFKC').replaceAll('臺','台').replace(/[^\S\n]+/g,'').toLowerCase();
-  const target=normalize(name),times=new Set();
+  const target=normalize(name),site=A.matchPin(city,name),times=new Set();
   for(const part of normalize(text).split(/[，,。、；;.!！?？\n]/)){
    const r=part.match(/^(?:請|想|希望|預計|安排|我要)?(上午|早上|下午|晚上|中午)?(\d{1,2}|[一二兩三四五六七八九十]|十[一二])(?::(\d{2})|[點時](?:(半)|(\d{1,2})分?)?)(?:想|要)?(?:去|前往|參觀|逛|到達|抵達|到|在)?(.+)$/);
-   if(!r||r[6]!==target||target.length<2)continue;
+   if(!r||target.length<2||r[6]!==target&&(!site||A.matchPin(city,r[6])?.id!==site.id))continue;
    const [,ampm,raw,mins,half,mm]=r;
    let h=/^\d+$/.test(raw)?Number(raw):raw==='十一'?11:raw==='十二'?12:'零一二三四五六七八九十'.indexOf(raw.replace('兩','二'));
    const m=+(mins||mm||(half?30:0));
@@ -99,8 +102,8 @@
  // Keep review details out of saved trips and out of exported guides.
  const reviews=new WeakMap();
  function review(q){
-  const {rows=[],adjusted=0}=reviews.get(q)||{};
-  return h`${adjusted?quiet('已按指定時間調整 '+adjusted+' 站','time'):''}${rows.length?h`<details class="trExtra trAiCheck"><summary>略過 ${rows.reduce((s,x)=>s+x[1],0)} 站 · 查看原因</summary>
+  const {rows=[],adjusted=0,located=0,total=0}=reviews.get(q)||{};
+  return h`${total?h`<p class="trAiMap">${ic('pin')}地圖已標記 ${located} / ${total} 站</p>${located<total?quiet("其餘可在地圖補標"):""}`:''}${adjusted?quiet('已按指定時間調整 '+adjusted+' 站','time'):''}${rows.length?h`<details class="trExtra trAiCheck"><summary>略過 ${rows.reduce((s,x)=>s+x[1],0)} 站 · 查看原因</summary>
     ${rows.map(([label,n])=>h`<p>${label} · ${n} 站</p>`)}</details>`:''}`
  }
  function suggested(p,obj,dates=T.dates(p),existing=false,text=''){
@@ -112,28 +115,34 @@
    if(!Number.isInteger(r?.day)||r.day<1||r.day>T.days(p)||!Array.isArray(r.stops)||r.stops.length>12)continue;
    const d=T.shift(p.start,r.day-1);
    if(!eligible.has(d)||used.has(d))continue;
-   const city=T.cityAt(p,d),skip=new Set(p.stops.filter(x=>x.d===d&&fixed(x)).map(x=>x.n.trim())),free=gaps(p,d);
+   const city=T.cityAt(p,d),free=gaps(p,d);
+   const held=p.stops.filter(x=>x.d===d&&fixed(x));
+   const skip=new Set(held.map(x=>x.n.trim())),ids=new Set(held.map(x=>x.pin||A.matchPin(city,x.n)?.id).filter(Boolean));
    let last=-15,count=0;
    const candidates=[];
    for(const s of r.stops){
     if(!safe(s?.name)||/^(?:當地景點名|具體景點名|景點名|景點名稱|名稱|示例|具體景點)$/.test(s.name.trim())||typeof s?.time!=='string'){omit('無效或不合適的內容');continue}
     const t=s.time.trim().replace(/^(\d):/,'0$1:'),n=s.name.trim(),dur=s.minutes??60;
     if(!T.time(t)||!Number.isInteger(dur)||dur<5||dur>360){omit('時間格式有誤');continue}
-    const when=text&&dates.length===1?statedTime(text,n):'';
+    const when=text&&dates.length===1?statedTime(text,n,city):'';
     candidates.push({t:when||t,n,dur,when,changed:!!when&&when!==t,kind:T.kinds.includes(s.kind)?s.kind:'自由探索'})
    }
    const fits=(at,len)=>free.some(([a,b])=>a<=at&&at+len<=b);
    const priority=candidates.filter(x=>x.when&&!skip.has(x.n)&&fits(T.minutes(x.t),x.dur));
    for(const {t,n,dur,kind,when,changed} of candidates.sort((a,b)=>T.compare(a,b)||Number(!!b.when)-Number(!!a.when))){
-    const start=T.minutes(t);
-    if(skip.has(n)){omit('重複景點');continue}
+    const start=T.minutes(t),pin=A.matchPin(city,n);
+    if(skip.has(n)||pin&&ids.has(pin.id)){omit('重複景點');continue}
     if(start<last+15){omit(start<last?'時段重疊':'轉場少於 15 分鐘');continue}
     if(!fits(start,dur)){omit('不在可用時段');continue}
     if(!when&&priority.some(x=>T.minutes(x.t)>start&&T.minutes(x.t)<start+dur+15)){omit('與指定時間衝突');continue}
+    // A trip-wide preference is not a verified route between two stops.
+    const row=T.slot(d,t,n,dur,kind,{auto:true,ai:true,city:city.name,ride:'',transfer:15,note:'AI 草稿，請核對地點與班次'});
     if(changed)adjusted++;
-    const pin=A.pins(city).find(k=>k.n===n);
-    const row=T.slot(d,t,n,dur,kind,{auto:true,ai:true,city:city.name,ride:p.ride,transfer:15,note:'AI 草稿，請核對地點與班次'});
-    if(pin)Object.assign(row,{lat:pin.lat,lng:pin.lng,pin:pin.id,area:pin.area});
+    if(pin){
+     ids.add(pin.id);
+     Object.assign(row,{lat:pin.lat,lng:pin.lng,pin:pin.id,area:pin.area});
+     if(row.kind==='自由探索')row.kind=pin.kind
+    }
     used.add(d);skip.add(n);blocks.push(row);last=start+dur;
     if(++count>=7)break
    }
@@ -143,7 +152,7 @@
   q.stops=[...q.stops.filter(x=>!used.has(x.d)||fixed(x)),...blocks].sort(T.compare);
   q.mode='online';q.onlineDay=used.size;
   q.onlineNotice=used.size===T.days(p)?'AI 已安排 '+used.size+' 天':'AI 安排 '+used.size+' 天，其餘保留';
-  reviews.set(q,{rows:[...skips],adjusted});
+  reviews.set(q,{rows:[...skips],adjusted,located:blocks.filter(x=>x.pin).length,total:blocks.length});
   if(existing)return q;
   for(const k of ['pack','notes','todo'])q[k]=q[k].filter(x=>!x.auto||x.keep||x.done||x.before!=null);
   return T.apply(q,T.propose(q))

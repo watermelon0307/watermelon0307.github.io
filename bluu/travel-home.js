@@ -153,24 +153,41 @@
  ACTS.trEdit=()=>launch(work(),'edit');
  ACTS.trCopy=()=>launch(work(),'copy');
 
- function previewStop(x){
-  return h`<p class="trDraftRow"><time>${x.t||'待定'}</time><span>${x.n}</span>${x.ai?h`<small>AI · ${x.dur} 分</small>`:x.keep?h`<small>已指定</small>`:''}</p>`
+ function previewStop(x,kept){
+  const pin=A.coord(x.lat,x.lng),saved=kept?.has(x.id),label=saved?'保留':x.ai?'AI':x.keep?'指定':'';
+  return h`<li class="trDraftRow">
+   <time>${x.t||'待定'}</time><i>${ic(J.code(x.kind))}</i>
+   <span><b>${x.n}</b><small>${[label,x.area||x.kind,x.dur?J.minutesLabel(x.dur):''].filter(Boolean).join(' · ')}</small></span>
+   ${pin?h`<span class="trLocated" role="img" aria-label="已標記" title="已標記">${ic('pin')}</span>`:''}
+  </li>`
  }
+ J.draftDays=(p,rows,keep)=>{
+  const groups=new Map();
+  for(const x of rows.slice().sort(T.compare)){
+   if(!groups.has(x.d))groups.set(x.d,[]);
+   groups.get(x.d).push(x)
+  }
+  const dates=keep?[...groups.keys()].filter(d=>groups.get(d).some(x=>!keep.has(x.id))):T.dates(p);
+  const first=dates.find(d=>groups.has(d));
+  return h`<div class="trDraftDays">${dates.map(d=>{
+   const stops=groups.get(d)||[],label=day(d)+' · '+T.cityAt(p,d).name;
+   const list=stops.length?h`<ol>${stops.map(x=>previewStop(x,keep))}</ol>`:quiet('保留空檔');
+   return dates.length===1?h`<h3>${label}</h3>${list}`:h`<details${attr('open',first===d)}><summary>${label} <small>${stops.length} 站</small></summary>${list}</details>`
+  })}</div>`
+ };
  function preview(p){
-   const days=T.days(p),allocated=T.stats(p).budget,first=p.stops.filter(x=>x.d===p.start);
-   const o={title:'預覽旅行計畫',trip:p,body:()=>h`<div class="trPage trPreview">
-    <span class="over">BLUU　/　${p.mode==='online'?'AI DRAFT':'PREVIEW'}</span>
-    <h2>${p.name}</h2><p class="trBrief"><span>${span(p)}</span><span>${days} 天 ${days-1} 夜 · ${p.size} 人</span></p>
+   const days=T.days(p),allocated=T.stats(p).budget,ai=p.mode==='online';
+   const o={title:ai?'預覽 AI 行程':'預覽旅行計畫',trip:p,body:()=>h`<div class="trPage trPreview">
+    <span class="over">BLUU　/　${ai?'AI DRAFT':'PREVIEW'}</span>
+    <h2>${p.name}</h2><p class="trBrief"><span>${span(p)}</span><span>${days} 天${days>1?' '+(days-1)+' 夜':''} · ${p.size} 人</span></p>
+    ${p.stops.length?J.draftDays(p,p.stops):''}
+    ${ai&&days>1?quiet(p.onlineNotice||'AI 已安排 '+p.onlineDay+' 天','spark'):''}
+    ${J.aiReview(p)}
+    ${!ai&&p.cities.some(c=>!A.pins(c).length)?quiet('未收錄的地點可自行安排'):''}
+    ${p.stops.length?quiet('請核對開放時間和班次'):''}
     <div class="trNumbers">${[[p.stops.length,'行程'],[p.pack.length,'行李'],[p.notes.length,'須知']].map(([x,n])=>h`<div><strong>${x}</strong><span>${n}</span></div>`)}</div>
     ${p.cities.map(c=>h`<p class="trCityLine">${ic('pin')}<b>${c.name}</b>${BluuAtlas.regionOf(c)||'待確認地區'}<small>${c.zone||'時區待確認'} · ${c.currency||'幣別待確認'}</small></p>`)}
-    ${p.onlineNotice?quiet(p.onlineNotice):p.mode==='online'?quiet('AI 產出 '+p.onlineDay+' 天草稿，請核對地點與班次'): ''}
-    ${J.aiReview(p)}
-    ${p.mode!=='online'&&p.cities.some(c=>!A.pins(c).length)?quiet('部分城市未收錄景點，空檔可自行安排'):''}
-    ${head2('總預算　'+T.money(allocated,p.base))}
-    <p>${allocated?'每日預算 '+T.money(allocated/days,p.base):'未填預算，可以在帳本補登。'}</p>
-    ${first.length?h`<h3>第一天 · ${day(p.start)}</h3>${first.map(previewStop)}${days>1?h`<details><summary>展開所有日期</summary>
-    ${T.dates(p).slice(1).map(d=>h`<h3>${day(d)}</h3>${p.stops.filter(x=>x.d===d).map(previewStop)}`)}</details>`:''}`:''}
-    ${quiet('行程供參考，請核對開放時間與班次')}
+    ${allocated?h`${head2('總預算　'+T.money(allocated,p.base))}<p>每日預算 ${T.money(allocated/days,p.base)}</p>`:quiet('預算可在帳本補登','wallet')}
    </div>`,foot:()=>h`${btn('close','回去修改','s')}${btn('trConfirm','建立這本手帳','','book')}`};
    Sheet.open(o)
  }

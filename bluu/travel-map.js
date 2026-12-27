@@ -283,20 +283,25 @@
  function pickApply(p,x,point){
   const lat=frac(+point.lat),lng=frac(+point.lng);
   form('確認圖釘位置',()=>h`<h3>${x.n}</h3>${group(num('lat','緯度',lat,{req:true,min:-90,max:90}),num('lng','經度',lng,{req:true,min:-180,max:180}))}
-    ${quiet('這是手動標記的座標。實際位置請另行核對。')}`,v=>{
-   const rows=p.stops.map(y=>y.id===x.id?{...y,lat:+v.lat,lng:+v.lng,pin:''}:y);
+    ${point.n?quiet('比對地點 · '+point.n,'pin'):''}${quiet('座標僅供參考，請核對位置')}`,v=>{
+   const pin=point.qid&&+v.lat===lat&&+v.lng===lng?point.id:'';
+   const rows=p.stops.map(y=>y.id===x.id?{...y,lat:+v.lat,lng:+v.lng,pin}:y);
    edit(q=>T.savePlan(q,'調整地圖標記前',rows),{p,all:true,after:()=>{state(p).locating=null;UI.render();focus(x.id)},msg:'已標記'})
   })
  }
  function choose(p,x){
-  const c=T.cityAt(p,x.d);
-  Sheet.open({title:x.n,body:()=>h`${jump('trStopEdit:'+x.id,'edit','輸入已知座標')}
+  const c=p.cities.find(c=>c.name===x.city)||T.cityAt(p,x.d);
+  const pins=A.landmarks(c),matched=A.matchPin(c,x.n);
+  const panel={title:x.n,pins,forId:x.id,query:matched?matched.n:'',body:()=>h`
+   ${jump('trStopEdit:'+x.id,'edit','輸入已知座標')}
    ${jump('trMark:'+x.id,'pin','在地圖上點選')}
-   ${A.pins(c).length?head2(c.name+' 景點'):''}
-   ${A.pins(c).map((a,i)=>jump('trMarkSpot:'+x.id+':'+i,'pin',a.n,a.area))}`})
+   ${pins.length?h`${head2(c.name+' 景點')}${J.venueChooser(pins,x.id,panel.query,panel.max)}`:''}`};
+  Sheet.open(panel)
  }
  ACTS.trMarkSpot=(id,i)=>{
-  const p=work(),x=item(p,'stops',id),pin=A.pins(T.cityAt(p,x.d))[i];if(pin)pickApply(p,x,pin)
+  const p=work(),x=item(p,'stops',id),owner=Sheet.top();
+  if(owner?.forId!==id||!x)return;
+  const pin=owner.pins?.[i];if(pin)pickApply(p,x,pin)
  };
  ACTS.trMark=id=>{
   const p=work();state(p).locating=id;Sheet.closeAll(true);showMarker(state(p));$('#atlasCanvas')?.scrollIntoView({block:'nearest'})

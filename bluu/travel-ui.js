@@ -154,7 +154,9 @@ const BluuJournal=window.BluuJournal=(()=>{
   <p>依模型服務與請求次數計費</p>
   <p>採用前請核對地點與交通</p>
   <h3>地點與地圖</h3>
-  <p>離線地名 ${A.count.toLocaleString()} 筆</p><p>${A.featured.size} 城市 · ${A.pinCount} 景點</p><p>座標為概略位置，連線表示順序</p>
+  <p>離線地名 ${A.count.toLocaleString()} 筆</p><p>${A.featured.size} 座城市的精選行程</p>
+  <p>${A.coverage.cities} 座城市 · ${A.coverage.points} 個地標</p>
+  <p>地標名稱和座標來源為維基數據</p><p>座標為概略位置，連線表示順序</p>
   ${link('https://www.geonames.org/','地名與時區 © GeoNames')}${link('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0・合併別名及簡化座標')}
   ${link('https://www.naturalearthdata.com/','海岸線・Natural Earth')}<p>公有領域海岸線，已簡化</p>
   <p>按下查詢才會連線取用預報或匯率</p>

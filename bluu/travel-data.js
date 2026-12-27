@@ -205,7 +205,58 @@ function search(input,limit=10){
  }
  return [...(primary?[primary]:[]),...list.filter(c=>c!==primary),...more].slice(0,limit)
 }
-function pins(c){return idx[c?.key]||[]}
+function pins(c){return Object.hasOwn(idx,c?.key)?idx[c.key]:[]}
+// Resolve only reviewed names in a known city. A private address, approximate
+// textual match or coordinates invented by a provider cannot become a pin.
+const offline=window.BluuTravelLandmarks||{},cached=new Map();
+const keyOf=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s·’'.,‐\-–—]/gu,'').replaceAll('臺','台');
+const aliasOf=pin=>[pin.n,...(pin.aliases||[])];
+function catalog(c){
+ const key=c?.key,base=pins(c);
+ const entry=Object.hasOwn(offline,key)?offline[key]:null;
+ if(entry&&(c.cc!==entry[0]||!coord(c.lat,c.lng)||distance(c,{lat:entry[1],lng:entry[2]})>3))return {list:[],byName:new Map()};
+ if(!entry)return {list:base,byName:new Map(base.map(x=>[keyOf(x.n),x]))};
+ if(cached.has(key))return cached.get(key);
+ const list=base.map(x=>({...x})),byName=new Map();
+ const byBase=new Map(list.map(x=>[keyOf(x.n),x]));
+ for(const [qid,area,kind,lat,lng,aliases]of entry[3]){
+  const n=aliases[0],i=tags.indexOf(kind);
+  const present=aliases.map(a=>byBase.get(keyOf(a))).find(Boolean);
+  // The same park or long street may have distinct reference points.
+  // Keep the original pin used in saved routes when names agree.
+  if(present&&distance(present,{lat,lng})<1.2){
+   Object.assign(present,{qid,aliases});continue
+  }
+  list.push({id:'wd_'+qid,qid,area,n,lat,lng,aliases,city:c.name,interests:[themes[i]],kind:themes[i],color:palette[i],note:'出發前請核對入口及開放時間'})
+ }
+ for(const pin of list)for(const alias of aliasOf(pin)){
+  const k=keyOf(alias);
+  if(!k)continue;
+  byName.set(k,byName.has(k)&&byName.get(k)!==pin?null:pin)
+ }
+ const result={list,byName};
+ cached.set(key,result);return result
+}
+function landmarks(c){return catalog(c).list}
+function matchPin(c,text){
+ const reg=catalog(c),key=keyOf(text);
+ if(reg.byName.has(key))return reg.byName.get(key)||null;
+ // Accept a second language in parentheses only if it confirms the same point.
+ const both=String(text||'').normalize('NFKC').match(/^(.+?)\s*\(([^()]+)\)$/u);
+ if(!both)return null;
+ const left=reg.byName.get(keyOf(both[1]));
+ return left&&left===reg.byName.get(keyOf(both[2]))?left:null
+}
+function source(c,x){
+ if(!x?.pin||!coord(x.lat,x.lng))return '';
+ const pt=landmarks(c).find(p=>p.id===x.pin);
+ return pt?.qid&&/^Q\d+$/.test(pt.qid)&&distance(x,pt)<.05?'https://www.wikidata.org/wiki/'+pt.qid:''
+}
+function matches(pin,q){
+ const s=keyOf(q);
+ return !s||[...aliasOf(pin),pin.area,pin.kind].some(n=>keyOf(n).includes(s))
+}
+const coverage={cities:Object.keys(offline).length,points:Object.values(offline).reduce((s,x)=>s+x[3].length,0)};
 function browse(c){return links[c?.key]||links[c?.cc]}
 function ref(c,kind=''){return links[c?.key+kind]||links[c?.cc+kind]||links[kind]||browse(c)}
 function distance(a,b){
@@ -213,5 +264,5 @@ function distance(a,b){
  const r=Math.PI/180;
  return 12742*Math.asin(Math.min(1,Math.hypot(Math.sin((a.lat-b.lat)*r/2),Math.sqrt(Math.cos(a.lat*r)*Math.cos(b.lat*r))*Math.sin((a.lng-b.lng)*r/2))))
 }
-return {norm,regionOf,get,search,pins,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,count:BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
+return {norm,regionOf,get,search,pins,landmarks,matchPin,source,matches,coverage,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,count:BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
 })();

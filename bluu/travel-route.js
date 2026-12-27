@@ -16,17 +16,18 @@
  const dist=(a,b)=>{const m=a&&A.distance(a,b);return (m||m===0)?(m<1?Math.round(m*1000)+' m':T.round(m)+' km'):''};
  const clock=x=>x.t?(x.t+'–'+(T.hm(T.minutes(x.t)+(+x.dur||0))||'隔日')):'待定';
  const active=(a,n,on=false)=>h`<button class="trPill" data-a="${a}" aria-pressed="${on}">${n}</button>`;
+ const minutesLabel=n=>n<60?n+' 分':Math.floor(n/60)+' 小時'+(n%60?' '+n%60+' 分':'');
  function line(p,x,i,rows,simple=false){
   const flag=label(x),km=i?dist(rows[i-1],x):'',gap=i&&x.t&&rows[i-1].t?T.minutes(x.t)-T.minutes(rows[i-1].t)-rows[i-1].dur:null;
   return h`<div class="trSlot ${simple?'compact':''}" data-slotid="${x.id}">
-   ${!simple&&i>0&&(x.ride||km||gap!=null&&gap<0)?h`<div class="trHop">${ic(x.ride==='步行'?'walk':'route')}${[x.ride,km?'直線 '+km:'',gap!=null?gap<0?'重疊 '+Math.abs(gap)+' 分':'間隔 '+gap+' 分':''].filter(Boolean).join('　')}</div>`:''}
+   ${!simple&&i>0&&(x.ride||km||gap!=null&&gap<0)?h`<div class="trHop">${ic(x.ride==='步行'?'walk':'route')}${[x.ride,km?'直線 '+km:'',gap!=null?(gap<0?'重疊 ':'間隔 ')+minutesLabel(Math.abs(gap)):''].filter(Boolean).join('　')}</div>`:''}
    <div class="trStopRow">
     <time>${x.t||'待定'}${!simple?h`<small>${x.dur} 分</small>`:''}</time>
     <i>${ic(code(x.kind))}</i>
     <button class="trStopBody" data-a="trStop:${x.id}">
      <b>${x.n}</b>
      <small>${K.uniq([!simple?x.area||x.city:'',x.kind,flag,x.cost?T.money(x.cost,p.base):'']).join(' · ')}</small>
-     ${simple?'':x.address||x.note?h`<span>${x.address||x.note}</span>`:''}
+     ${simple?'':x.address||x.note&&!(x.ai&&x.note==='AI 草稿，請核對地點與班次')?h`<span>${x.address||x.note}</span>`:''}
     </button>
     ${simple?icoBtn('trStop:'+x.id,'right','查看行程'):fix(x)?icoBtn('trStop:'+x.id,'pass','檢視預約'):h`<button class="trGrip" aria-label="移動${x.n}" title="拖曳到其他時間，或點按調整順序" data-a="trMove:${x.id}">${ic('drag')}</button>`}
    </div>
@@ -85,8 +86,30 @@
   const has=!!x,d=x?.d||current(p),last=byDay(p,d).filter(x=>x.t).at(-1),t=last?T.hm(T.minutes(last.t)+last.dur+30):'09:00';
   x=x||T.slot(d,t,'',60,'自由探索',{city:areaName(p,d),...preset});
   const types=K.uniq([...T.kinds,x.kind]),places=K.uniq(p.cities.map(y=>y.name).concat(x.city));
+  // Re-resolve a library pin when a place changes. Never overwrite manual coordinates.
+  function proposal(values){
+   const coords=A.coord(values.lat,values.lng);
+   if(coords&&(!x.pin||+values.lat!==x.lat||+values.lng!==x.lng)||!coords&&(x.pin||A.coord(x.lat,x.lng)))return null;
+   const city=p.cities.find(c=>c.name===values.city);
+   if(!city||!values.n.trim()||has&&values.city===x.city&&values.n.trim()===x.n)return null;
+   const point=A.matchPin(city,values.n);
+   if(point?.id===x.pin||!point&&!x.pin)return null;
+   return {point,label:point?(x.pin?'改標「':'標記「')+point.n+'」':'清除原地圖標記'}
+  }
+  function mapPrompt(f){
+   const box=f.querySelector('.trMapHint');
+   function paint(){
+    const {n,city,lat,lng}=f.elements;
+    const v=proposal({n:n.value,city:city.value,lat:lat.value,lng:lng.value});
+    if(box.dataset.hint===(v?.label||''))return;
+    box.dataset.hint=v?.label||'';
+    box.innerHTML=v?val(check('mapChoice',v.label,true)):''
+   }
+   f.oninput=paint;f.onchange=paint;paint()
+  }
   const header=h`${input('n','地點或活動',x.n,'text',{ph:'例　海邊散步',req:true})}
    ${group(select('kind','活動類別',types,x.kind),select('city','城市',places,x.city||areaName(p,d)))}
+   <div class="trMapHint" aria-live="polite"></div>
    ${input('d','當地日期',d,'date',{min:p.start,max:p.end,req:true})}
    ${group(input('t','開始時間',x.t,'time'),num('dur','停留幾分鐘',x.dur,{step:1,min:1,max:1440,req:true}))}
    ${group(select('ride','怎麼前往',[['','待決定'],...T.transports],x.ride),num('transfer','交通預留分鐘',x.transfer??'',{max:1440,step:1}))}`;
@@ -104,15 +127,24 @@
     const n=ensure(v.n);if((v.lat!==''||v.lng!=='')&&!A.coord(v.lat,v.lng))throw Error('請同時填寫有效的經度與緯度。');
     if(v.site&&!K.validLink(v.site))throw Error('請使用 https 開頭的完整網址。');
     const r={...x,...v,n,keep:!!(v.keep||v.booking),booking:!!v.booking,auto:false,flex:false,dur:+v.dur,cost:+v.cost,lat:v.lat===''?null:+v.lat,lng:v.lng===''?null:+v.lng,transfer:v.transfer===''?null:+v.transfer};
-    if(r.n!==x.n&&x.pin&&r.lat===x.lat&&r.lng===x.lng&&!v.address)r.moved=true;
-    if(r.pin&&(!A.coord(r.lat,r.lng)||r.lat!==x.lat||r.lng!==x.lng))r.pin='';
+    const map=v.mapChoice&&proposal(v);
+    delete r.mapChoice;
+    if(map){
+     const a=map.point;
+     Object.assign(r,{pin:a?.id||'',lat:a?.lat??null,lng:a?.lng??null,area:a?.area||''})
+    }else if(r.pin&&(!A.coord(r.lat,r.lng)||r.lat!==x.lat||r.lng!==x.lng)){r.pin='';r.area=''}
+    if(x.city!==r.city&&x.pin===r.pin){r.pin='';r.area=''}
+    if(x.pin&&x.pin!==r.pin){
+     const old=A.landmarks(p.cities.find(c=>c.name===x.city)).find(z=>z.id===x.pin);
+     if(old&&r.note===old.note)r.note=''
+    }
     const stops=p.stops.filter(x=>x.id!==r.id).concat(r).sort(T.compare);
     const issues=T.issues({...p,stops},r.d).filter(i=>i.id===r.id||i.msg.includes(r.n));
     edit(q=>T.savePlan(q,has?'編輯「'+n+'」前':'加入「'+n+'」前',stops),{p,all:true,link:true,confirm:issues.length?h`<h3>時間提醒</h3>${issues.map(x=>quiet(x.n+' · '+x.msg))}`:'',msg:'已儲存行程',after:q=>{
      state(q).day=T.diff(p.start,r.d);state(q).active=r.id;
      if(UI.sub==='map'||UI.sub==='route'||UI.sub==='book')UI.render()
     }})
-   },{button:has?'儲存這一站':'加入行程',icon:has?'check':'plus'})
+   },{button:has?'儲存這一站':'加入行程',icon:has?'check':'plus',after:mapPrompt})
  }
  ACTS.trAddStop=()=>addStop();
  ACTS.trStopEdit=id=>{const p=work(),x=item(p,'stops',id);if(x?.viaTicket&&item(p,'files',x.file)){ACTS.trFileEdit(x.file);return}if(x)addStop(p,x)};
@@ -126,6 +158,7 @@
  ACTS.trStop=id=>{
   const p=work(),x=item(p,'stops',id);if(!x)return;
   const who=item(p,'members',x.who),file=item(p,'files',x.file);
+  const source=A.source(p.cities.find(c=>c.name===x.city)||T.cityAt(p,x.d),x);
   Sheet.open({title:x.n,body:()=>h`<div class="trPage">
    <div class="trTags">${[x.kind,x.city,x.area,label(x)].filter(Boolean).map(y=>tag(y))}</div>
    <h2>${day(x.d)}　${clock(x)}</h2>
@@ -133,6 +166,7 @@
    ${x.address?h`<p>${ic('pin')} ${x.address}</p>`:''}${x.note?h`<p class="trText">${x.note}</p>`:''}
    ${x.rain?quiet('雨天備案 · '+x.rain,'cloud'):''}
    ${x.site?link(x.site,'查看地點資訊'):''}${x.open||x.close?quiet('開放時段 '+(x.open||'？')+' — '+(x.close||'？'),'time'):''}
+   ${source?link(source,'維基數據 · 地標資料'):''}
    ${who?h`<p>聯絡人 · ${who.n}</p>`:''}
    ${T.issues(p,x.d).filter(y=>y.id===id).map(y=>quiet(y.msg))}
    ${file?jump('trFile:'+file.id,'pass',file.n,'關聯票券與預約'):''}
@@ -149,12 +183,34 @@
    ${!pending.length&&!opts.length?empty('check','目前沒有時間衝突','這裡只檢查已填入的時間。'):''}
    ${quiet('時間依各地時區，請核對交通和報到時間')}`})
  };
+ // Reuse the same offline place picker in itinerary and map mode.
+ function results(pins,forId,q='',max=8){
+  const items=[];
+  pins.forEach((a,i)=>{if(A.matches(a,q))items.push([a,i])});
+  const shown=items.slice(0,max);
+  return h`<small role="status">找到 ${items.length} 個地點</small>
+   ${shown.map(([a,i])=>jump(forId?'trMarkSpot:'+forId+':'+i:'trPoi:'+i,code(a.kind),a.n,a.area+' · '+a.kind))}
+   ${shown.length<items.length?btn('trVenueMore','再看一些','s sm wide'):''}`
+ }
+ J.venueChooser=(pins,id='',q='',max)=>h`<div class="trVenue">
+   <input class="in" type="search" data-i="trVenueSearch" aria-label="搜尋地點與地區" placeholder="搜尋地點或地區" maxlength="80" autocomplete="off" value="${q}">
+   <div id="trVenueResults">${results(pins,id,q,max)}</div>
+  </div>`;
+ function filterVenues(q,more=false){
+  const s=Sheet.top(),box=$('#trVenueResults');
+  if(!box||!s?.pins)return;
+  s.query=q;s.max=more?(s.max||8)+8:8;
+  box.innerHTML=val(results(s.pins,s.forId,q,s.max))
+ }
+ ACTS.trVenueSearch=q=>filterVenues(q);
+ ACTS.trVenueMore=()=>filterVenues(Sheet.top().query||'',true);
  ACTS.trPickPoi=()=>{
-  const p=work(),city=T.cityAt(p,current(p)),pins=A.pins(city);
-  Sheet.open({title:city.name+'的小旅行',pins,body:()=>h`
-   ${pins.length?quiet('點地點加入草稿，請另查開放時間與交通','pin'):quiet('這座城市可以自行加入地點與座標。')}
-   ${pins.map((a,i)=>jump('trPoi:'+i,code(a.kind),a.n,a.area+' · '+a.note))}
-   ${btn('trAddStop','手動新增','wide s','plus')}`})
+  const p=work(),city=T.cityAt(p,current(p)),pins=A.landmarks(city);
+  const panel={title:city.name+'的小旅行',pins,body:()=>h`
+   ${pins.length?h`${quiet('離線景點，請核對交通和開放時間','pin')}
+    ${J.venueChooser(pins,'',panel.query,panel.max)}`:quiet('可自行加入地點與座標')}
+   ${btn('trAddStop','手動新增','wide s','plus')}`};
+  Sheet.open(panel)
  };
  ACTS.trPoi=i=>{
   const p=work(),a=Sheet.top()?.pins?.[i];if(!a)return;
@@ -271,17 +327,18 @@
   const issues=T.dates(p).flatMap(d=>T.issues({...p,stops:rows},d));
   const note=[...(p.stops.filter(x=>!rows.some(y=>y.id===x.id)))];
   const focused=opt.focus?T.diff(p.start,opt.focus):state(p).day;
+  const keep=opt.ai?new Set(p.stops.map(s=>s.id)):null;
   const dlg={title:opt.ai?'比較 AI 行程':opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
    body:()=>h`<div class="trPage">
-    ${opt.ai?quiet(opt.ai,'spark'):''}${opt.review||''}
+    ${opt.ai?h`${quiet(opt.ai,'spark')}${J.draftDays(p,rows,keep)}${opt.review||''}${quiet('請核對開放時間和班次')}`:''}
     ${!opt.rows?h`${mode('trPlanMode',[...T.paces,'雨天'].map(n=>[n,n]),what)}
     ${row(btn('trPlanShift','換一組','s sm','swap'),active('trPlanManual','保留手動行程',opt.manual!==false))}
     ${quiet('本機重排保留預約與指定站點','paw')}
     ${btn('trPlanAI','AI 安排行程','s wide','spark')}`:''}
-    <div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,focused)}</section><section><h3>${opt.ai?'AI 草稿':opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,focused)}</section></div>
+    ${opt.ai?h`<details class="trExtra"><summary>查看原行程 · ${p.stops.length} 站</summary>${listing(p,p.stops,focused)}</details>`:h`<div class="trCompare"><section><h3>目前 · ${p.stops.length} 站</h3>${listing(p,p.stops,focused)}</section><section><h3>${opt.rows?'還原後':what+'版'} · ${rows.length} 站</h3>${listing(p,rows,focused)}</section></div>`}
     ${issues.map(x=>quiet(x.n+' · '+x.msg))}
     ${note.length?h`<details class="trExtra"><summary>將被替換的 ${note.length} 站</summary>${note.map(mini)}</details>`:''}
-    ${quiet('只更新行程，保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>
+    ${quiet('保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>
    </div>`,foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.ai?'採用 AI 草稿':opt.rows?'還原行程':'採用方案','','check')}`};
   Sheet.open(dlg)
  }
@@ -311,5 +368,5 @@
   const keep=p.stops.filter(fix),s=[...past.stops.filter(x=>!keep.some(y=>x.id===y.id)),...keep].sort(T.compare);
   comparePlan(p,'還原',{rows:s})
  };
- Object.assign(J,{mode,steps,who,mini,listing,code,stopClock:clock,byDay,addStop,dist,comparePlan})
+ Object.assign(J,{mode,steps,who,mini,listing,code,minutesLabel,stopClock:clock,byDay,addStop,dist,comparePlan})
 })();

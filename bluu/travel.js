@@ -92,7 +92,7 @@ function generate(p,opt={}){
   const label=p.tags[(i+(opt.offset||0))%p.tags.length],same=pinned.filter(x=>x.d===d);
   const score=x=>x.interests.reduce((r,k)=>r+(k===label?5:p.tags.includes(k)?2:0),0)+(opt.rain&&/展|購物|茶|館/.test(x.n+x.kind)?4:0);
   const pins=A.pins(c).filter(x=>!used.has(x.id)&&!used.has(x.n)).sort((a,b)=>score(b)-score(a));
-  const requested=pins.find(x=>x.n===extras[0]);
+  const requested=extras.length?A.matchPin(c,extras[0]):null;
   const area=requested?.area||pins[0]?.area;
   const options=pins.filter(x=>x.area===area&&!extras.includes(x.n));
   const len=(opt.pace||p.pace)==='深度'?3:pace===0?1:2;
@@ -108,9 +108,9 @@ function generate(p,opt={}){
   for(let j=0;j<times.length;j++){
    const t=times[j],ride=j?p.ride:'';
    if(extras.length&&(j===0||extras.length>=daysLeft)){
-    const n=extras[0],pin=pins.find(x=>x.n===n);
+    const n=extras[0],pin=A.matchPin(c,n);
     if(add(t,n,90,pin?.kind||'自由探索',{ride,keep:true,note:pin?.note||'你指定的停靠點，待核對位置與時間。',...(pin?{area:pin.area,pin:pin.id,lat:pin.lat,lng:pin.lng}:{})})){
-     extras.shift();if(pin){used.add(pin.id);const ix=options.indexOf(pin);if(ix>=0)options.splice(ix,1)}
+     extras.shift();if(pin){used.add(pin.id);const ix=options.findIndex(x=>x.id===pin.id);if(ix>=0)options.splice(ix,1)}
     }
     continue
    }

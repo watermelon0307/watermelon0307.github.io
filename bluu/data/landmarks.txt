@@ -1,0 +1,19 @@
+布嚕旅行手帳 · 離線景點
+資料整理日期 2026-12-27
+資料採用 Wikidata 的 P625 座標、實體編號及多語標籤，另加本機地名、別稱與分類。
+授權 CC0 1.0
+https://www.wikidata.org/wiki/Wikidata:Licensing
+https://creativecommons.org/publicdomain/zero/1.0/
+
+各項目均有 Wikidata 編號。例如東京都美術館
+https://www.wikidata.org/wiki/Q864957
+data/landmarks.json 每列依序是編號、參考區域、分類、緯度、經度、名稱與別名。
+在專案根目錄執行 python3 tools/landmarks.py 產生 landmarks.js。
+執行 python3 tools/landmarks.py --check 核對離線索引。
+需要 Python 3.10 以上及 Node.js。
+
+本表收錄 40 個城市及周邊共 460 筆公開地標。
+和原有地點合併後，同名同地點保留原本的位置及識別碼，兼容既有旅行手帳。
+各地區域為遊覽分區，部分景點位於郊區或鄰市。
+座標經簡化，可能是園區或街道的中心點。入口、開放時間與交通請出發前查證。
+搜尋及名稱比對僅在裝置執行，開啟外部連結才會連至資料網站。

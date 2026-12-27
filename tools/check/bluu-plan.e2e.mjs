@@ -31,11 +31,12 @@ await context.route('https://planner.invalid/**',async route=>{
  const s=typeof d==='string'?d:d[0].text;
  const input=JSON.parse(s.split('\n').find(x=>x.startsWith('{"cities":')));
  const days=input.days.map(x=>({day:x.day,stops:[
-  {time:'09:00',name:mode==='other'?'白川散步':'公園散步',kind:'自然風景',minutes:60},
+  {time:'09:00',name:mode==='other'?'白川散步':'公園散步',kind:'自然風景',minutes:60,lat:0,lng:0},
   {time:'09:20',name:'時間衝突',kind:'其他',minutes:30},
   {time:'11:00',name:'<img onerror=bad()>',kind:'其他',minutes:5},
   {time:'13:10',name:'https://unsafe.invalid',kind:'其他',minutes:50},
   {time:'15:30',name:mode==='other'?'京都水族館':'上野公園',kind:'自由探索',minutes:70},
+  ...(mode==='other'?[{time:'18:30',name:'Kyoto Aquarium',minutes:30}]:[]),
  ]}));
  if(mode==='hold')return;
  const content=mode==='other'?days.flatMap(x=>x.stops.map(s=>[x.day,s.time,s.minutes,s.name,s.kind].join('|'))).join('\n'):mode==='bad'?'???':'json\n```json\n'+JSON.stringify({days})+'\n```';
@@ -60,6 +61,7 @@ try {
  fr=page.frames().find(f=>f.url().includes('/bluu/index.html'));
  await wait(()=>window.BluuShell.tripAI.current()&&UI.tab==='travel'&&document.querySelector('[data-a=trNewAI]'));
  console.log('OS → journal ready');
+ assert.ok(await fr.evaluate(()=>!!window.BluuLandmarks?.strawberry&&!!window.BluuTravelLandmarks?.Tokyo));
  await select('model-one');
  await snap('journal');
  await tap('trNewAI');
@@ -127,6 +129,9 @@ try {
  await wait(()=>Sheet.top()?.kind==='plan');
  assert.equal(await fr.evaluate(()=>Sheet.top().opt.dayCount),1);
  assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),before);
+ const names=await fr.locator('.trDraftRow b').allTextContents();
+ assert.ok(names.includes('京都水族館')&&!names.includes('Kyoto Aquarium'));
+ assert.match(await fr.locator('.trAiCheck').textContent(),/重複景點/);
  await snap('compare');
  await tap('trAdopt');
  await wait(()=>!Sheet.top()||Sheet.top()?.title==='一起更新手帳');
@@ -138,6 +143,11 @@ try {
  assert.deepEqual(after.files,before.files);
  assert.ok(['京都水族館','PrivateStop','PrivateBooking','我的私人景點'].every(n=>after.stops.some(x=>x.n===n)));
  assert.ok(!after.stops.some(s=>s.d===after.end&&s.n==='上野公園'));
+ const aquarium=after.stops.find(x=>x.n==='京都水族館');
+ assert.ok(aquarium.lat>34&&aquarium.lat<35.1&&aquarium.lng>135&&aquarium.lng<136&&aquarium.pin);
+ assert.ok(after.stops.filter(x=>x.ai).every(x=>x.lat!==0&&x.lng!==0&&!x.ride));
+ assert.ok(!after.stops.some(x=>x.n==='Kyoto Aquarium'));
+ console.log('Two separate atlases, matching within a city, no invented coordinates or connections');
  const osCalendar=await fr.evaluate(()=>BluuChizu.options('travel').find(x=>x.caption==='京都水族館')?.data);
  assert.ok(osCalendar&&osCalendar.date===after.end&&osCalendar.time==='16:00'&&osCalendar.zone==='Asia/Tokyo');
  assert.ok(!JSON.stringify(osCalendar).includes('Private'));
