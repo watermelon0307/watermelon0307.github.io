@@ -21,9 +21,11 @@ async function stop(){
   }
 }
 try{
-  execFileSync(process.execPath,['tools/chizu-build/wallet.mjs',zip],{stdio:'inherit'});
+  const flags=process.argv.slice(2),embedded=flags.includes('--with-text');
+  const archive=flags.find(f=>f!=='--with-text');
+  execFileSync(process.execPath,['tools/chizu-build/wallet.mjs',zip,...(embedded?['--with-text']:[])],{stdio:'inherit'});
   const built=readFileSync(zip);
-  const release=process.argv[2]?readFileSync(process.argv[2]):built;
+  const release=archive?readFileSync(archive):built;
   assert.ok(release.equals(built),'指定的交付包與剛建好的版本不同，請核對讀字資源和離線清單');
   for(const [path,data] of Object.entries(unzipSync(release))){
     assert.ok(path.startsWith('CHEESE-MONEY/')&&path.split('/').every(part=>/^[\w-][\w.-]*$/.test(part)));
@@ -134,7 +136,7 @@ try{
     }),'捷運');
     assert.deepEqual(reader,[]);
     assert.equal(await p.evaluate(()=>typeof globalThis.Tesseract),'undefined');
-    if(process.env.CHIZU_TESS_FILES){
+    if(embedded||process.env.CHIZU_TESS_FILES){
       const result=await p.evaluate(async()=>{
         const {readHere}=await import('/chizu/connect/photo-text.mjs');
         const {receiptFromText}=await import('/chizu/modules/ledger/receipt-text.mjs');

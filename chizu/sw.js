@@ -33,12 +33,14 @@ async function sha256(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
 }
-async function unpack(pack) {
+async function unpack(pack, signal) {
   // 只解開這版清單指定且雜湊吻合的內容。舊鏡像、受限網路或不支援 gzip
   // 的瀏覽器仍可走逐檔下載，任何網址都不從下載的資料裡讀取。
   try {
     const path = '../deploy/chizu/' + pack.name + '.bin?v=' + pack.hash.slice(0, 12);
-    const res = await fetch(abs(path), { cache: 'no-store' });
+    const res = await fetch(abs(path), signal
+      ? {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal}
+      : {cache:'no-store'});
     if (!res.ok) return null;
     const raw = await res.arrayBuffer();
     if (raw.byteLength !== pack.bytes || await sha256(raw) !== pack.hash) return null;
@@ -117,8 +119,76 @@ async function install() {
   });
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));
-self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^chizu-[0-9a-f]+$/.test(k) && k !== CACHE) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if ((/^chizu-[0-9a-f]+$/.test(k) && k !== CACHE) ||
+    (PRINT && /^chizu-print-[0-9a-f]{64}$/.test(k) && k !== PRINT_CACHE)) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('message', (e) => { if (e.data?.type === 'cz-skip') self.skipWaiting(); });
+
+// 繁中及英文讀字包由使用者另行下載。只接收操作名稱，沒有附件、文字或個人設定。
+const PRINT=FILES.reader, PRINT_CACHE=PRINT&&'chizu-print-'+PRINT.hash;
+const PRINT_URLS=new Set((PRINT?.files||[]).map(([path])=>abs('vendor/tesseract/'+path)));
+let changingPrint=false;
+async function printStatus(){
+  if(!PRINT||typeof DecompressionStream!=='function'||!self.crypto?.subtle)return 'unsupported';
+  if(changingPrint)return 'busy';
+  if(!await caches.has(PRINT_CACHE))return 'idle';
+  const saved=new Set((await (await caches.open(PRINT_CACHE)).keys()).map(r=>r.url));
+  return [...PRINT_URLS].every(url=>saved.has(url))?'ready':'idle';
+}
+async function savePrint(signal){
+  const data=await unpack(PRINT,signal);
+  if(!data||signal.aborted)throw Error();
+  const cache=await caches.open(PRINT_CACHE);
+  let start=0;
+  // 路徑、長度來自本站的版本清單，解壓前已核對整包 SHA-256。
+  for(const [path,size] of PRINT.files){
+    if(signal.aborted)throw Error();
+    const headers={
+      'content-type':path.endsWith('.js')?'text/javascript; charset=utf-8':'application/octet-stream',
+      'x-content-type-options':'nosniff','cross-origin-resource-policy':'same-origin','cache-control':'no-store'
+    };
+    if(path==='worker.min.js')headers['content-security-policy']="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' data: blob:";
+    await cache.put(abs('vendor/tesseract/'+path),new Response(data.subarray(start,start+size),{headers}));
+    start+=size;
+  }
+  if(signal.aborted)throw Error();
+}
+async function printAction(action,port){
+  const state=await printStatus();
+  if(action==='status'||state==='unsupported'||state==='busy'||(state==='ready'&&action==='install'))return state;
+  if(changingPrint)return 'busy';
+  changingPrint=true;
+  const ctl=new AbortController();
+  const timeout=setTimeout(()=>ctl.abort(),120000);
+  port.onmessage=e=>{if(e.data==='cancel')ctl.abort();};
+  try{
+    if(action==='remove'){
+      await caches.delete(PRINT_CACHE);
+      return 'idle';
+    }
+    try{
+      await savePrint(ctl.signal);
+      return 'ready';
+    }catch(error){
+      await caches.delete(PRINT_CACHE);
+      return error.name==='QuotaExceededError'?'quota':'failed';
+    }
+  }finally{
+    clearTimeout(timeout);
+    changingPrint=false;
+    port.onmessage=null;
+    const pages=await self.clients.matchAll({type:'window'});
+    for(const page of pages)if(page.url.startsWith(SCOPE))page.postMessage({type:'cz-print-changed'});
+  }
+}
+self.addEventListener('message',e=>{
+  if(e.data?.type!=='cz-print'||!e.ports[0]||!e.source?.url?.startsWith(SCOPE))return;
+  const {action}=e.data,port=e.ports[0];
+  if(!['status','install','remove'].includes(action))return;
+  e.waitUntil(printAction(action,port).catch(()=>'failed').then(state=>{
+    port.postMessage({state,bytes:PRINT?.bytes||0});
+    port.close();
+  }));
+});
 
 // 字體切片、餘溫共用的程式：第一次用到時存起來；有舊的先給舊的，背景再更新
 async function runtime(req, event, once) { const c = await caches.open(RUN), hit = await c.match(req, { ignoreVary: true }), net = () => fetch(req).then((r) => { if (r.ok && r.type === 'basic') c.put(req, r.clone()).catch(() => {}); return r; }); if (hit) { if (!once) event.waitUntil(net().catch(() => {})); return hit; } return net(); }
@@ -202,6 +272,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || req.headers.has('range') || req.cache === 'no-store' || url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/files.js')) return;
   const clean = url.origin + url.pathname;
   if (req.mode === 'navigate') { if (!clean.startsWith(SCOPE)) return; const page = clean === SCOPE ? abs('index.html') : clean; e.respondWith(caches.open(CACHE).then((c) => c.match(page)).then((r) => r || fetch(req).catch(async () => (await caches.match(abs('index.html'))) || Response.error()))); return; }
+  if (PRINT_URLS.has(clean)) {
+    // 未下載或已移除時不嘗試連外，也不交給一般快取背景更新。
+    e.respondWith(caches.match(clean,{cacheName:PRINT_CACHE}).then(r=>r||Response.error()));
+    return;
+  }
   if (KNOWN.has(clean)) { e.respondWith(caches.open(CACHE).then((c) => c.match(clean)).then((r) => r || fetch(req))); return; }
   if (clean.startsWith(abs('fonts/'))) e.respondWith(runtime(req, e, true)); else if (/\.(?:m?js|css|json|svg|png|webp|jpe?g|woff2?|wasm)$/.test(url.pathname)) e.respondWith(runtime(req, e, false));
 });

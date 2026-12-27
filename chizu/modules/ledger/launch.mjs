@@ -1,5 +1,5 @@
 // 系統分享與「用其他應用打開」只給獨立錢包接收。先問使用者，再交給對應的本機預覽處理。
-import {signal,effect,html,useState} from '../../core/lib.mjs';
+import {signal,effect,html,useState,useEffect} from '../../core/lib.mjs';
 import {Btn,toast,sheet} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {go} from '../../core/router.mjs';
@@ -141,6 +141,12 @@ export function walletEntry(){
   const url=new URL('../../money.html#/ledger',import.meta.url).href;
   return sheet(({close})=>{
     const [prompt,set]=useState(window.czMoneyInstall||null);
+    const [Printer,put]=useState(null);
+    useEffect(()=>{
+      let active=true;
+      import('../../connect/print-choice.mjs').then(({PrintChoice})=>{if(active)put(()=>PrintChoice);}).catch(()=>{});
+      return ()=>{active=false;};
+    },[]);
     const install=async()=>{
       set(null);delete window.czMoneyInstall;
       try{await prompt.prompt();if((await prompt.userChoice)?.outcome==='accepted')close();}
@@ -151,14 +157,15 @@ export function walletEntry(){
         <img width="58" height="58" style="border-radius:16px" src=${new URL('../../icons/money-192.png',import.meta.url).href} alt=""/>
         <div><strong>起司錢包</strong><small>CHEESE MONEY</small></div>
       </div>
-      ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${!solo&&'開啟獨立頁面後，'}用瀏覽器的分享或選單選擇「加到主畫面」或「安裝應用程式」。</p>`}
+      ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${solo?'從瀏覽器的選單或分享選擇「加到主畫面」或「安裝」。':'先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。'}</p>`}
       ${offlineNote.value&&html`<div class="le-offline" role="status">
         <strong>${offlineNote.value}</strong>
         ${!update.value&&offline.value?.total&&html`<progress aria-label="離線檔案" value=${offline.value.done} max=${offline.value.total}/>`}
         ${update.value?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${update.value}>套用更新</${Btn}>`:
           offline.value?.retry&&(online.value?html`<${Btn} size="s" onClick=${offline.value.retry}>繼續下載</${Btn}>`:'請連上網路再試')}
       </div>`}
-      <p class="cz-dim">同一瀏覽器與儲存空間共用芝芝的帳本。部分裝置會分開儲存各個主畫面應用，切換前可先做加密備份。</p>
+      ${Printer&&html`<${Printer} manage/>`}
+      <p class="cz-dim">同一儲存空間共用芝芝帳本。換裝置或 App 前，請先做加密備份。</p>
       <footer><${Btn} onClick=${()=>close()}>關閉</${Btn}><span class="sp"/>
         ${!solo?html`<a href=${url} target="_blank" rel="noopener noreferrer" class="cz-btn is-primary">開啟獨立頁面</a>`:
           prompt&&!installed&&html`<${Btn} kind="primary" onClick=${install}>安裝錢包</${Btn}>`}

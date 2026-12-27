@@ -48,6 +48,9 @@ html[data-cursor], html[data-cursor] body { cursor: var(--cur); } html[data-curs
 .cz-side { font-style: normal; font-weight: 400; color: var(--ink-3); font-size: var(--fs-s); }
 .cz-hand { font-family: var(--f-hand); font-style: normal; font-weight: 400; color: var(--ink-2); }
 .cz-dim { color: var(--ink-3); font-size: var(--fs-s); }
+.cz-print-choice { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; flex:1 1 100%; min-width:0; gap:8px; }
+.cz-print-choice small { flex:1 1 160px; line-height:1.55; overflow-wrap:anywhere; }
+.cz-print-choice [role="alert"] { color:var(--ink-2); flex-basis:100%; }
 .cz-pad { padding: var(--pad); }
 .cz-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .cz-link { color: inherit; font-weight: var(--w-m); text-decoration: underline; text-decoration-color: var(--accent-2); text-decoration-thickness: 1.5px; text-underline-offset: 4px; padding: 0 2px; }

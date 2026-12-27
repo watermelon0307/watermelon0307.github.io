@@ -7,7 +7,8 @@ import {isOn} from '../../core/registry.mjs';
 import {occurrences,calTz} from '../../core/agenda.mjs';
 import {eventData} from './draft.mjs';
 import {scanImage} from '../../ai/scan.mjs';
-import {canReadHere,readHere} from '../../connect/photo-text.mjs';
+import {readHere} from '../../connect/photo-text.mjs';
+import {PrintChoice} from '../../connect/print-choice.mjs';
 import {lessons,dayTitle,formatRows,timetableFiles} from './timetable-rows.mjs';
 import {makePlan,validRange} from './timetable-plan.mjs';
 
@@ -130,7 +131,7 @@ function Import({close}){
     ${interval===2&&html`<small>每門課從範圍內的第一次上課起算。</small>`}
     <div class="cz-chips">
       <${Btn} size="s" icon="upload" busy=${loading==='table'} disabled=${!!loading} onClick=${()=>take('table')}>匯入試算表</${Btn}>
-      ${canReadHere()&&html`<${Btn} size="s" icon="scan" busy=${loading==='local'} disabled=${!!loading} onClick=${()=>take('local')}>裝置辨識</${Btn}>`}
+      <${PrintChoice} disabled=${!!loading}><${Btn} size="s" icon="scan" busy=${loading==='local'} disabled=${!!loading} onClick=${()=>take('local')}>裝置辨識</${Btn}></${PrintChoice}>
       <${Btn} size="s" icon="sparkle" busy=${loading==='ai'} disabled=${!!loading} onClick=${()=>take('ai')}>辨識課表圖片</${Btn}>
     </div>
     ${sheets.length>1&&html`<${Field} label="工作表" row><${Select} value=${name} label="工作表"

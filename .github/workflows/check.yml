@@ -134,7 +134,7 @@ jobs:
       - name: 小金庫離線安裝、分享預覽、手帳地圖與隨身版
         run: |
           node tools/chizu-build/files.mjs --check
-          node --test tools/chizu-test/offline-packs.test.mjs tools/chizu-test/offline-registration.test.mjs tools/chizu-test/wallet-filenames.test.mjs
+          node --test tools/chizu-test/offline-packs.test.mjs tools/chizu-test/offline-registration.test.mjs tools/chizu-test/wallet-filenames.test.mjs tools/chizu-test/print-pack.test.mjs
           node tools/chizu-test/wallet-install.e2e.mjs
           node tools/chizu-test/wallet-offline.e2e.mjs
           node tools/chizu-test/wallet-updates.e2e.mjs

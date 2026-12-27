@@ -1,6 +1,7 @@
 // 產生 chizu/files.js：離線用的檔案清單（路徑 → 內容雜湊）。改過 chizu/ 裡的檔案後要重跑；--check 只檢查有沒有過期。
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { printPack } from './print-pack.mjs';
 import { makePacks } from './offline-packs.mjs';
 import { tcFaces } from './offline-fonts.mjs';
 import { startIcons } from './start-icons.mjs';
@@ -29,6 +30,7 @@ for(const p of [...homeFonts,...extraFonts,...maps,'../yw-idn.js','../yw-hans.js
   list[p]=createHash('sha256').update(readFileSync(join(dir,p))).digest('hex').slice(0,10);
 }
 const packs = makePacks(dir, list, process.argv.includes('--check'), extraFonts);
-const v = createHash('sha256').update(JSON.stringify(list) + readFileSync(join(dir, 'sw.js'))).digest('hex').slice(0, 12), text = `// 自動產生（tools/chizu-build/files.mjs），不要手改\nself.FILES = ${JSON.stringify({ v, list, packs }, null, 0).replace(/","/g, '",\n"')};\n`;
+const {descriptor:reader} = printPack();
+const v = createHash('sha256').update(JSON.stringify({list,reader}) + readFileSync(join(dir, 'sw.js'))).digest('hex').slice(0, 12), text = `// 自動產生（tools/chizu-build/files.mjs），不要手改\nself.FILES = ${JSON.stringify({ v, list, packs, reader }, null, 0).replace(/","/g, '",\n"')};\n`;
 if (process.argv.includes('--check')) { if (!existsSync(out) || readFileSync(out, 'utf8') !== text) { console.error('chizu/files.js 過期了：跑 node tools/chizu-build/files.mjs'); process.exit(1); } console.log('chizu/files.js 是最新的'); }
 else { writeFileSync(out, text); console.log(`離線清單 ${Object.keys(list).length} 個檔案，版本 ${v}`); }

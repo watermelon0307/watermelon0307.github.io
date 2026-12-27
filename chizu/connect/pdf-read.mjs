@@ -9,7 +9,7 @@ async function withPDF(input,signal,use,draw=false){
   check(signal);
   const bytes=new Uint8Array(await input.arrayBuffer());
   check(signal);
-  pdf.GlobalWorkerOptions.workerSrc=new URL('../../vendor/pdfjs/pdf.worker.min.mjs',import.meta.url).href;
+  pdf.GlobalWorkerOptions.workerSrc=new URL('./pdf-worker.mjs',import.meta.url).href;
   const job=pdf.getDocument({
     data:bytes,cMapUrl:new URL('../../vendor/pdfjs/cmaps/',import.meta.url).href,cMapPacked:true,
     useWorkerFetch:false,isEvalSupported:false,disableFontFace:!draw,enableXfa:false,maxImageSize:32000000

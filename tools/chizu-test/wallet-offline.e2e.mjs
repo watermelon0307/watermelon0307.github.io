@@ -29,13 +29,20 @@ await withBrowser(async({browser,url,goOffline})=>{
   await p.waitForSelector('.le-cheese .le-stack .is-kitten');
   await p.locator('.le-stack .is-img img').evaluate(img=>img.decode());
   assert.ok(await p.evaluate(()=>!!window.YWIdn));
+  // PDF.js 在背景程式載入失敗時會悄悄改用主執行緒，僅比對內容無法發現退化。
+  const workers=[];
+  const trackWorker=w=>workers.push(new URL(w.url()).pathname);
+  p.on('worker',trackWorker);
   const first=await p.evaluate(async raw=>{
     const {readBillPDF}=await import('/chizu/modules/ledger/pdf-lines.mjs');
     const f=new File([Uint8Array.from(atob(raw),x=>x.charCodeAt(0))],'離線測試.pdf',{type:'application/pdf'});
     const pages=await readBillPDF(f);
-    return pages[0].rows[0];
+    return {row:pages[0].rows[0],fallback:!!globalThis.pdfjsWorker};
   },billPDF().toString('base64'));
-  assert.equal(first[1],'車票');
+  p.off('worker',trackWorker);
+  assert.equal(first.row[1],'車票');
+  assert.ok(workers.includes('/chizu/connect/pdf-worker.mjs'),'離線帳單使用芝芝快取的背景程式');
+  assert.equal(first.fallback,false,'離線解析未退回主執行緒');
   const ok=await p.evaluate(async()=>{
     const L=await import('/chizu/modules/ledger/data.mjs');
     const a=L.accounts().find(a=>a.title==='小卡');

@@ -737,6 +737,36 @@ AI 記帳|AI entry|AI 記帳|AI 입력
 森林|Forest|森|숲
 錢包主題|Wallet theme|ウォレットのテーマ|지갑 테마
 獨立錢包|Standalone wallet|単体版ウォレット|독립형 지갑
+安裝錢包|Install wallet|ウォレットをインストール|지갑 설치
+開啟獨立頁面|Open standalone wallet|単体版を開く|독립형 지갑 열기
+現在正使用獨立錢包。|You’re using the standalone wallet.|単体版ウォレットを使用中です。|독립형 지갑을 사용 중이에요.
+從瀏覽器的選單或分享選擇「加到主畫面」或「安裝」。|In the browser menu or Share, choose “Add to Home Screen” or “Install”.|共有かメニューから「ホーム画面に追加」または「インストール」を選びます。|브라우저의 메뉴나 공유에서 ‘홈 화면에 추가’ 또는 ‘설치’를 선택하세요.
+先開啟獨立頁面，再從瀏覽器選單或分享加到主畫面。|Open the standalone wallet, then add it to your home screen from the browser menu or Share.|単体版を開き、共有かメニューからホーム画面に追加します。|독립형 지갑을 연 뒤 메뉴나 공유에서 홈 화면에 추가하세요.
+同一儲存空間共用芝芝帳本。換裝置或 App 前，請先做加密備份。|Chizu shares books in the same storage. Make an encrypted backup before switching apps or devices.|芝芝と同じ保存先なら帳簿は共通です。切り替え前に暗号化バックアップを作成してください。|치즈와 같은 저장소에서 장부를 공유해요. 전환 전에 암호화 백업을 만드세요.
+可離線使用|Available offline|オフラインで利用可能|오프라인 사용 가능
+可離線使用，正在下載更新|Available offline, downloading update|オフライン利用可、更新中|오프라인 사용 가능, 업데이트 다운로드 중
+可離線使用，正在下載更新 · {n}%|Available offline, updating · {n}%|オフライン利用可、更新中 · {n}%|오프라인 사용 가능, 업데이트 중 · {n}%
+準備離線資料中|Preparing offline files|オフライン用データを準備中|오프라인 파일 준비 중
+準備離線資料中 · {n}%|Preparing offline files · {n}%|オフライン用データを準備中 · {n}%|오프라인 파일 준비 중 · {n}%
+離線檔案|Offline files|オフライン用ファイル|오프라인 파일
+離線下載中斷|Offline download paused|オフライン用のダウンロードを中断しました|오프라인 다운로드 일시 중지
+這個環境未啟用離線安裝|Offline installation is unavailable here|ここではオフライン用にインストールできません|여기서는 오프라인 설치를 사용할 수 없어요
+有新版本可套用|Update ready|更新の準備ができました|업데이트 준비 완료
+套用更新|Apply update|更新を適用|업데이트 적용
+繼續下載|Resume download|ダウンロードを再開|다운로드 계속
+請連上網路再試|Connect to the internet and try again|オンラインで再試行してください|인터넷에 연결한 뒤 다시 시도하세요
+離線準備完成後，可下載裝置讀字。|Once offline setup finishes, you can download the on-device reader.|オフライン準備完了後に文字認識をダウンロードできます。|오프라인 준비가 끝나면 기기 내 문자 인식 파일을 받을 수 있어요.
+繁中與英文讀字已下載，可離線使用。|Traditional Chinese and English text recognition works offline.|繁体字中国語と英語の文字認識をオフラインで使えます。|번체 중국어와 영어 인식을 오프라인에서 사용할 수 있어요.
+正在下載及核對讀字檔案…|Downloading and checking recognition files…|文字認識ファイルをダウンロードして確認中…|문자 인식 파일 다운로드 및 확인 중…
+正在更新讀字檔案…|Updating recognition files…|文字認識ファイルを更新中…|문자 인식 파일 업데이트 중…
+連線後可下載裝置讀字。|Go online to download the on-device reader.|オンラインで文字認識をダウンロードできます。|연결되면 기기 내 문자 인식 파일을 받을 수 있어요.
+支援繁中與英文。照片只在裝置上辨識。|Read Traditional Chinese and English. Photos stay on this device.|繁体字中国語と英語に対応。画像は端末内だけで処理します。|번체 중국어와 영어를 지원해요. 사진은 기기에서만 처리해요.
+下載裝置讀字 · {n} MB|Download reader · {n} MB|文字認識を追加 · {n} MB|문자 인식 다운로드 · {n} MB
+移除讀字檔案|Remove reader files|文字認識ファイルを削除|문자 인식 파일 삭제
+取消下載|Cancel download|ダウンロードを中止|다운로드 취소
+空間不足，請先釋放裝置空間。|Free up space on your device and try again.|端末の空き容量を増やしてください。|기기의 저장 공간을 확보해 주세요.
+無法移除，請稍後再試。|Couldn’t remove the files. Try again later.|削除できませんでした。後でもう一度お試しください。|삭제하지 못했어요. 나중에 다시 시도하세요.
+下載未完成，請檢查連線後重試。|Download incomplete. Check your connection and try again.|ダウンロードできませんでした。接続を確認して再試行してください。|다운로드를 완료하지 못했어요. 연결을 확인한 뒤 다시 시도하세요.
 資料與隱私|Data & privacy|データとプライバシー|데이터 및 개인정보
 收支分類|Categories|収支の分類|수입 및 지출 분류
 幣別與結算日|Currency & closing date|通貨と締め日|통화 및 결산일

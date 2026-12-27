@@ -1,0 +1,3 @@
+# Preserve upstream license bytes, including the final blank line in the core license.
+LICENSE-* -text
+LICENSE-tesseract.js-core.txt whitespace=-blank-at-eof

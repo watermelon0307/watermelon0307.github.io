@@ -3,6 +3,7 @@ import {existsSync,readFileSync,lstatSync,readdirSync,realpathSync,writeFileSync
 import {dirname,join,relative,resolve,sep,posix} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
+import {printPack} from './print-pack.mjs';
 import {createRequire} from 'node:module';
 const {zipSync}=createRequire(import.meta.url)('../../vendor/fflate/fflate.umd.js');
 
@@ -29,13 +30,14 @@ const add=(name,expected,data=load(name))=>{
   pack(name,data);
 };
 const src=load('chizu/files.js').toString();
-const {v,list,packs}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
-if(sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12)!==v)throw Error('請重新產生離線清單。');
+const {v,list,packs,reader}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
+if(sha(JSON.stringify({list,reader})+load('chizu/sw.js')).slice(0,12)!==v)throw Error('請重新產生離線清單。');
 const textPath=process.env.CHIZU_TESS_FILES;
+const bundled=!!textPath||process.argv.includes('--with-text');
 for(const key of Object.keys(list).sort()){
   const name=posix.normalize('chizu/'+key);
   if(!/^(?:chizu\/|vendor\/(?:fflate|three|pdfjs|qrcode-generator)\/|yw-(?:idn|hans)\.js$)/.test(name))throw Error(key);
-  if(textPath&&['index.html','money.html'].includes(key)){
+  if(bundled&&['index.html','money.html'].includes(key)){
     const source=load(name);
     if(sha(source).slice(0,10)!==list[key])throw Error('請重新產生離線清單。');
     const data=Buffer.from(source.toString().replace('<html ','<html data-bundled-text '));
@@ -53,14 +55,15 @@ function extra(path,match){
 extra('chizu/fonts',/\.woff2$/);
 extra('chizu/vendor/licenses',/\.txt$/);
 add('chizu/sw.js');
-if(textPath){
+if(bundled){
   // 使用與 native/scripts/copy-web.mjs 相同的六個程式與模型檔，連同兩份授權。
   // 不把原生套件的其餘資源、應用設定或安裝目錄的其他檔案帶入網頁。
   pack('chizu/vendor/tesseract/NOTICE.txt',readFileSync(join(here,'portable/text-license.txt')));
   const hashes=JSON.parse(readFileSync(join(here,'portable/text-files.json'),'utf8'));
-  for(const [key,expected] of Object.entries(hashes)){
-    const data=readFileSync(join(textPath,...key.split('/')));
-    if(sha(data)!==expected)throw Error('請使用與 native/package-lock.json 相符的辨識檔 '+key);
+  const embedded=textPath?null:printPack().assets;
+  for(const [key,[size,expected]] of Object.entries(hashes)){
+    const data=embedded?embedded[key]:readFileSync(join(textPath,...key.split('/')));
+    if(data.length!==size||sha(data)!==expected)throw Error('請使用與 native/package-lock.json 相符的辨識檔 '+key);
     const path='vendor/tesseract/'+key;
     if(key.startsWith('LICENSE-'))pack('chizu/'+path,data);
     else{
@@ -76,7 +79,7 @@ const groups=packs.map(({name,files})=>[name,files.map(([i])=>[i,paths[i]])]);
 const version=sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12);
 const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list})+';\n';
 add('chizu/files.js',null,Buffer.from(generated));
-if(textPath)console.log('含本機繁中、英文讀字 · 離線版本',version);
+if(bundled)console.log('含本機繁中、英文讀字 · 離線版本',version);
 for(const lib of ['fflate','pdfjs','pdfjs/cmaps','three'])pack('vendor/'+lib+'/LICENSE');
 for(const key of ['MONEY','DEV'])pack('chizu/'+key+'.md');
 for(const f of ['start.mjs','README.md'])pack(f,readFileSync(join(here,'portable',f)));

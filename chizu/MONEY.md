@@ -29,7 +29,7 @@
 - 完整解壓後在 `CHEESE-MONEY` 目錄執行 `node start.mjs`，瀏覽器開啟 `http://127.0.0.1:43717/`。啟動器核對程式清單後，在記憶體裡將原檔分組壓縮，加快首次離線安裝。瀏覽器無法解壓時仍可直接取用清單內的原檔。整個過程只用本機資源。網站儲存空間依來源區隔，請用相同網址和瀏覽器。備份後才能安全地清除網站資料。
 - 檔案清單用來發現解壓不完整或檔案損毀。要核對來源時請另比對原始壓縮檔的 SHA-256。`node tools/chizu-test/portable.mjs` 會用全新目錄建包、檢查啟動及離線重開，之後自動清除測試目錄。
 
-- 可選的離線讀字使用原生版鎖定的 Tesseract.js 及 Tesseract.js-core 5.1.1（Apache 2.0），搭配 `@tesseract.js-data` 分發的繁中、英文資料（npm 套件 MIT）。解壓後約 13 MB。建包或執行 `portable.mjs` 時，將 `CHIZU_TESS_FILES` 指向原生打包輸出的 `vendor/tesseract` 目錄。`portable/text-files.json` 比對原生版六個檔案與兩份授權。通過才加上本機讀字標記和離線資源。未指定時只使用支援的裝置辨識或手動輸入。
+- 可選的離線讀字使用原生版鎖定的 Tesseract.js 及 Tesseract.js-core 5.1.1（Apache 2.0），搭配 `@tesseract.js-data` 分發的繁中、英文資料（npm 套件 MIT）。解壓後約 13 MB。執行 `node tools/chizu-build/wallet.mjs ../CHEESE-MONEY.zip --with-text` 可從儲存庫的讀字包直接建置。以 `node tools/chizu-test/portable.mjs ../CHEESE-MONEY.zip --with-text` 驗證。也可將 `CHIZU_TESS_FILES` 指向原生打包輸出的 `vendor/tesseract` 目錄。`portable/text-files.json` 逐一核對原生版六個檔案與兩份授權。省略上述選項的可攜版只使用瀏覽器提供的辨識功能或手動輸入。
 - `connect/photo-text.mjs` 由收據、課表和 PDF 讀字共用。`connect/print-reader.mjs` 只在使用者選好影像並主動點選讀字後才啟動本機引擎。可攜版讀字執行緒只允許本站的程式與資料來源，沒有外部備援，離開頁面或超時即捨棄結果。適合清楚的印刷字。手寫、旋轉文字和拍攝模糊時仍需人工校正。
 
 ### 單檔卡片工坊
@@ -222,6 +222,7 @@
 
 - `io.mjs`、`statements.mjs`、`layouts.mjs`、`columns.mjs`、`import-model.mjs` 做本機解析、映射、分類及查重。優先選用平台官方匯出檔。檔案格式與欄位範本的相容性需以預覽為準。加密檔請先在原本的工具開啟，改匯出 CSV 或選用截圖，芝芝不接收帳單密碼。
 - PDF 可逐頁選擇。「查看原頁」只將當頁暫時繪成圖片，可放大核對並逐行補上交易。掃描頁若裝置有提供讀字，可按「裝置讀字」後再校正。選好後仍要到匯入預覽確認才會寫入。原文、圖像和帳單檔不會附在交易上。鎖定、隱藏金額、關閉或取消都會中止讀取。
+- `connect/pdf-worker.mjs` 將背景解析入口放在芝芝的離線快取範圍內。首次離線安裝完成後，即使從未開啟過 PDF，也可在支援的瀏覽器離線讀取帳單。瀏覽器無法啟動背景程式時，由 PDF.js 自動在頁面中處理。兩種方式都只在本機讀檔。
 - `connect/pdf-read.mjs` 共用本站 PDF.js 與中日韓文字對照表，限制 25 MB、300 頁、50 萬字，頁面預覽長邊上限 2,048 像素。`pdf-lines.mjs` 依橫排字塊位置重組各行，`pdf-table.mjs` 對齊日期、商家、金額、收支、幣別與餘額欄。只有年月日、商家和單獨一個交易金額清楚的列才自動帶入。相同大小的續頁沿用欄位，支出或存款留白不讓餘額左移。雙金額、無年份、幣別衝突等可在 `pdf-picker.mjs` 逐頁查看原因。直排、曲線字、多行或特殊版面請依原頁手動補登或改用試算表。
 - 以 `checks.mjs` 的 `dueOn` 判斷最早可確認入帳日，轉帳取兩端較晚者。`io.mjs` 分開計算已發生與未到期的項目，也會與既有草稿查重。批次撤銷僅移除未變更且尚未另行確認的部分。`form.mjs` 將未來的個人交易留在待確認，分帳與點數須在發生後再記，已入帳交易不能編輯到未來。批次文字與語音若含未來交易，可先保留整批或取消勾選未到期的項目。
 - `cash-trial.mjs` 在未來現金流提供試算選項。只把勾選的未來草稿加入這次推算，變更期間與離開頁面時清除。固定規則產生的草稿不再列入試算選項。已登記的卡費會先抵同一張卡的預計還款，手續費另外扣除。試算不寫入帳本，也不進入預設 AI 回覆。
@@ -234,7 +235,9 @@
 ### 本機收據辨識
 
 - 選擇「首頁 → 掃描」或從匯入中心開啟「收據文字」。先遮住卡號、驗證碼和其他私密內容。直接貼文字只處理一張的商家、日期、時間、發票號碼、品項、金額及幣別，不保存全文。讀取多張相片前可取消「儲存收據照片」。如需留圖，可在預覽中逐張遮蔽或移除。
-- `receipt-reader.mjs` 按下「裝置讀字」後才處理選中的影像。餘溫 App 的 `yw-screen.js` 提供 `recognizeLocal`，iOS 用 Vision，Android 只用安裝包內的 Tesseract 繁中、英文模型。只傳入這張圖片，不會要求共享螢幕。支援 `TextDetector` 的瀏覽器使用本機介面。都不支援時可改貼文字或手填。外部模型另有權限、費用與送出流程。
+- `receipt-reader.mjs` 按下「裝置讀字」後才處理選中的影像。餘溫 App 的 `yw-screen.js` 提供 `recognizeLocal`，iOS 用 Vision，Android 只用安裝包內的 Tesseract 繁中、英文模型。只傳入這張圖片，不會要求共享螢幕。支援 `TextDetector` 的瀏覽器使用本機介面。沒有內建辨識時可選擇下載讀字包、貼文字或手填。外部模型另有權限、費用與送出流程。
+- 網頁版完成離線安裝後，在「我的 → 獨立錢包」可選擇「下載裝置讀字」（約 7.7 MB）。沒有內建辨識時，也能在收據預覽、掃描版 PDF 或課表選擇下載。只有按下下載才會向本站要求檔案，安裝後需點選「裝置讀字」才會辨識。圖片留在裝置上，免費、不消耗虹幣。結果只供預覽，確認後才入帳。選「移除讀字檔案」會清除選配的讀字快取，保留帳本。
+- 重建讀字包可執行 `node tools/chizu-build/print-pack.mjs <原生版 vendor/tesseract 目錄>`，再執行 `node tools/chizu-build/files.mjs` 更新離線清單。版本、長度、授權及 SHA-256 均依原生版鎖定。直接執行 `node tools/chizu-build/print-pack.mjs --check` 可驗證隨附的檔案。
 - `receipt-text.mjs` 優先採用明示的實付或已完成退款金額。無法確認狀態或金額時退回手動核對。缺日期會提示，預覽可修改或取消。辨識到疑似卡號或驗證碼，不把這張圖當作附件。遮罩和偵測仍可能漏字，請在使用前自行檢查。待確認與已入帳分開。
 - `receipt-lines.mjs`、`receipt-parts.mjs` 讀取單張文本的商品、數量、單價和小計，數量乘以單價要與該項金額相符。只在折扣或稅費可解釋實付差額時，才提供「套用分攤」。可還原原價，或只記總額。分開記前可查看調整後金額。拆開後可合回，合回不會復原已移除或遮蔽的照片。
 - `paper-bill.mjs` 保留收據識別碼 `paperKey` 和原始筆數 `paperCount`。在待確認內分次入帳也會保留。彼此不列為重複交易。若銀行流水是一筆總額，`review-model.mjs`、`review-data.mjs` 僅在資料完整、帳戶、幣別、日期、商家或識別資料吻合時提供整張核對。確認前重新比對所有品項。核對只改註記，不另外計入支出。
@@ -318,6 +321,7 @@ node tools/check/desk.e2e.mjs
 | 首次建立索引時同步變更、私密內容與還原備份 | `search-live.e2e.mjs`、`text-search.test.mjs` |
 | 知識問答、暫用文件、來源定位、授權及附引文筆記 | `knowledge.test.mjs`、`knowledge.e2e.mjs`、`knowledge-tools.e2e.mjs`、`knowledge-files.e2e.mjs` |
 | 教材支出、知識卡、製卡權限與裝置朗讀 | `flashcards.test.mjs`、`flashcards.e2e.mjs`、`study-library.e2e.mjs`、`study-source.e2e.mjs`、`speech.e2e.mjs` |
+| 選配讀字包、完整性、取消、離線辨識與移除 | `print-pack.test.mjs`、`print-pack.e2e.mjs` |
 | 本機讀字、收據遮罩、辨識取消與預覽 | `receipt-text.test.mjs`、`receipt-text.e2e.mjs`、`receipt-engine.e2e.mjs`、`money-receipts.e2e.mjs` |
 | 專案模型用量、試算和實扣分離、重複、確認與撤銷 | `usage-model.test.mjs`、`usage-import.e2e.mjs`、`money-project.e2e.mjs` |
 | PDF 多頁中英欄位、逐筆補登、離線取字、取消不留原頁 | `pdf-table.test.mjs`、`pdf-statement.e2e.mjs`、`wallet-offline.e2e.mjs` |

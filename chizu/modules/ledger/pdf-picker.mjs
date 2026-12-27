@@ -1,6 +1,7 @@
 import {html,useEffect,useLayoutEffect,useRef,useState} from '../../core/lib.mjs';
 import {Btn,Area,Check,Field,sheet,toast,useMore} from '../../core/ui.mjs';
-import {canReadHere,readHere} from '../../connect/photo-text.mjs';
+import {readHere} from '../../connect/photo-text.mjs';
+import {PrintChoice} from '../../connect/print-choice.mjs';
 import {pdfPicture} from '../../connect/pdf-read.mjs';
 import {usePhotoURL} from './receipt-photo.mjs';
 import {readBillPDF} from './pdf-lines.mjs';
@@ -54,8 +55,8 @@ function Page({file,record,active,close,apply}){
       <img src=${url} alt=${pageName(record.page)} draggable="false"/></div>
       <div class="le-design-row">
         <${Btn} kind="plain" size="s" onClick=${()=>scale(!zoom)}>${zoom?'符合寬度':'放大原頁'}</${Btn}>
-        ${canReadHere()&&!record.rows.length&&html`<${Btn} kind="soft" icon="scan-line" size="s"
-          disabled=${busy||!!text.trim()} onClick=${detect}>${busy?'處理中…':'裝置讀字'}</${Btn}>`}
+        ${!record.rows.length&&html`<${PrintChoice} disabled=${busy}><${Btn} kind="soft" icon="scan-line" size="s"
+          disabled=${busy||!!text.trim()} onClick=${detect}>${busy?'處理中…':'裝置讀字'}</${Btn}></${PrintChoice}>`}
       </div>`:!warning&&html`<p role="status">正在讀取原頁…</p>`}
     ${warning&&html`<p role="status">${warning}</p>`}
     ${record.rows.length>0&&html`<details><summary>已讀取 ${record.rows.length} 筆</summary>

@@ -10,7 +10,8 @@ import {readInvoiceQR,toRow} from './invoice.mjs';
 import {maskPhoto,receiptPhoto,ReceiptPicture} from './receipt-photo.mjs';
 import {receiptGroups} from './receipt-model.mjs';
 import {receiptFromText} from './receipt-text.mjs';
-import {canReadHere,readHere} from './receipt-reader.mjs';
+import {readHere} from './receipt-reader.mjs';
+import {PrintChoice} from '../../connect/print-choice.mjs';
 import {receiptPaste,optionsFor} from './receipt-paste.mjs';
 import {scrubBankText} from './bank-model.mjs';
 import {activeTarget} from './capture-target.mjs';
@@ -133,7 +134,7 @@ function Scan({files,kind,scope,write,entry,close}){
       ${list.length>0&&html`<div class="le-receipt-keep"><${Check} on=${attach} label="儲存收據照片" onChange=${keep}/>
         <button type="button" onClick=${()=>keep(!attach)}>儲存收據照片</button></div>`}
       ${unresolved.length>0&&!L.veiled()&&html`<div class="le-acts">
-        ${canReadHere()&&html`<${Btn} icon="scan-line" kind="primary" onClick=${local}>裝置讀字</${Btn}>`}
+        <${PrintChoice}><${Btn} icon="scan-line" kind="primary" onClick=${local}>裝置讀字</${Btn}></${PrintChoice}>
         ${unresolved.length===1&&html`<${Btn} icon="receipt" onClick=${()=>receiptPaste(scope,r=>completeLocal([r]))}>貼上收據文字</${Btn}>`}
       </div>`}
       ${unsafe&&html`<p class="le-warn">疑似有敏感資料。請先遮住再辨識，或只保留交易內容。</p>`}

@@ -1,5 +1,6 @@
 // 課表和收據共用，只讀取使用者已選取的圖片。不啟動螢幕分享或連至外部辨識服務。
 import {shell} from '../core/account.mjs';
+import {printAccess} from './print-access.mjs';
 
 function runtime(){
   const native=shell()?.YWNative;
@@ -36,7 +37,8 @@ export async function readHere(photo,active){
     // 舊版 Vision 和 Tesseract 的橋接最多回傳 4,000 字，達到上限時無法保證尾段完整。
     return String(text||'').length>=4000?null:String(text||'');
   }
-  if(packed()){
+  if(packed()||(!canReadHere()&&(await printAccess()).state==='ready')){
+    if(!active())return '';
     const {readPrinted}=await import('./print-reader.mjs');
     return readPrinted(photo,active);
   }
