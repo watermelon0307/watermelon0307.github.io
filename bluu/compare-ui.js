@@ -175,8 +175,8 @@ const BluuCompare=window.BluuCompare=(()=>{
        d=>{const v=d.nutri[4][i];return v==null?h`<span aria-label="未提供" class="duoNA">—</span>`:v==='Tr'?'微量':h`<strong>${v}</strong>`}
      ]);
      return h`<p class="marketNote">每 100 克可食部，橫線代表缺值</p>
-       ${this.data.filter(d=>d.sampleInfo||d.nutri[0]==='未收錄').map(d=>h`<aside class="foodWarning">${d.n}　${d.sampleInfo||'缺少相符部位的資料，不以其他部位代算。'}</aside>`)}
-       ${this.block('成分樣品',d=>h`<b>${d.unitLabel||d.nutri[2]}</b><span>${d.nutri[3]}</span>`)}
+       ${this.data.filter(d=>d.sampleInfo||d.nutri[0]==='未收錄').map(d=>h`<aside class="foodWarning"><b>${d.n}</b>${Market.facts(d.sampleInfo||'缺少相符部位的資料，不以其他部位代算。')}</aside>`)}
+       ${this.block('成分樣品',d=>h`<b>${d.unitLabel||d.nutri[2]}</b><span>${Market.description(d.nutri[3])}</span>`)}
        ${this.table('成分',lines.slice(0,4))}
        ${this.table('維生素',lines.slice(4,9))}
        ${this.table('礦物質',lines.slice(9))}
@@ -184,9 +184,9 @@ const BluuCompare=window.BluuCompare=(()=>{
        <p class="marketNote">樣品與測法不同，請以包裝標示為準</p>`
    },
    storage(){
-     return h`${this.block('過敏提醒',d=>h`${d.a.length?h`<b>留意${d.a.join('、')}</b>`:''}${d.caution}`)}
-       <p class="marketNote">${Pantry.cross}</p>
-       ${['冷藏','冷凍','常溫','開封或切開後'].map((s,i)=>this.block(s,d=>d.keep[i]))}
+     return h`${this.block('過敏提醒',d=>h`${d.a.length?h`<b>留意${d.a.join('、')}</b>`:''}${Market.facts(d.caution)}`)}
+       <p class="marketNote">${Market.facts(Pantry.cross)}</p>
+       ${['冷藏','冷凍','常溫','開封或切開後'].map((s,i)=>this.block(s,d=>Market.facts(d.keep[i])))}
        ${this.block('保存筆記',d=>d.tip)}`
    },
    // Keep the mass on the original purchase event. A partially consumed

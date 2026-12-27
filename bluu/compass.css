@@ -132,3 +132,41 @@
 .briefGuide{margin:5px 0 8px;overflow-wrap:anywhere}
 .briefGuide summary{padding:10px 0;cursor:pointer;font-weight:650}
 .briefGuide p{font-size:14px;line-height:1.6;margin:4px 0 9px}
+
+/* Recipe viewer shares the shell's accessible, touch-friendly segmented control. */
+.cookSheet{overflow-wrap:anywhere}
+.recipePhoto{display:grid;align-items:center;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);border-radius:21px;overflow:hidden;background:#fff1da;gap:15px;color:#68482e}
+.recipePhoto .hero{height:136px;overflow:hidden;background:#ffebcc;border-radius:20px 0 0 20px;padding:0}
+.recipePhoto .hero>img,.recipePhoto .hero .realFood{width:100%;height:100%;border-radius:0;object-fit:contain}
+.recipePhoto .hero .realFood,.recipePhoto .hero .realFood img{object-fit:cover;width:100%;height:100%}
+.recipePhoto>div+div{display:grid;gap:5px;padding:10px 8px 10px 0}
+.recipePhoto b{font-size:17px}
+.recipePhoto span,.recipeAllergens{display:flex;align-items:center;gap:6px;font-size:14px}
+.recipePhoto small{display:block;line-height:1.45;color:#7d5c40;font-size:13px}
+.recipePhoto .i,.recipeAllergens .i{height:17px;width:17px;flex:none}
+.recipeAllergens{align-items:baseline;margin:14px 0;color:#475c73;line-height:1.5}
+.recipeAllergens>svg{align-self:flex-start;margin-top:2px}
+.recipeAllergens>b{flex:none;font-size:14px}
+.recipeAllergens>div{flex:1;padding-left:3px}
+.recipeAllergens small{display:block;font-size:13px;color:var(--ink2)}
+.recipeAllergens span+span:before,.recipeCaution span+span:before{content:'、'}
+.recipeCaution,.recipeTip{background:#ffebd9;color:#824222;padding:12px 15px;margin:14px 0;border-radius:16px;line-height:1.65;font-size:15px}
+.recipeCaution b,.recipeTip b{display:block}
+.recipeTabs.briefTabs{grid-template-columns:.87fr .87fr 1.26fr;margin:8px 0 12px}
+.recipeTabs.briefTabs button{padding-inline:3px}
+.recipePortions{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 1px}
+.recipeItems{padding:0 3px}
+.recipeItems .ingr{min-height:51px}
+.recipeItems .ingr img{width:33px;height:33px}
+.recipeItems .ingr em{white-space:normal;max-width:43%;text-align:right}
+.recipeItems .ingr .tag{font-size:12px}
+.recipePanel ol.steps{margin:18px 0 12px;gap:15px}
+.recipePanel ol.steps li:before{background:#e3eefc;color:#456888;font-weight:700}
+.recipeTips{margin:0}
+.recipeTips>div{display:flex;gap:16px;border-bottom:1px solid #7493b325;padding:13px 2px;line-height:1.5;font-size:15px}
+.recipeTips dt{color:var(--ink2);flex:none}
+.recipeTips dd{margin:0}
+.recipeTips a{font-weight:700;color:var(--deep);text-decoration:underline}
+.recipePanel .fld{margin-top:16px}
+@media(min-width:720px){.recipePhoto{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px}.recipePhoto .hero{height:161px}.recipeItems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}}
+@media(max-width:360px){.recipePhoto{grid-template-columns:1.1fr 1fr;gap:10px}.recipePhoto .hero{height:124px}.recipeTabs.briefTabs button{font-size:14px}}

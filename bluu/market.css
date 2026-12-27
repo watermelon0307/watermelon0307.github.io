@@ -674,3 +674,16 @@ body.foodFocus #toast{z-index:209}
 .duoBlock .duoGrid .foodTraits>span{display:inline-flex;margin:0;font-size:.84rem;line-height:1.45;color:#365e51}
 .duoGrid>div:nth-child(2n) .foodTraits>span{background:#fff0dc;color:#835439}
 .duoGrid>div:nth-child(3n) .foodTraits>span{background:#e9effc;color:#496691}
+.produceFact{display:block;line-height:1.6;overflow-wrap:anywhere}
+.produceFact+.produceFact{margin-top:3px}
+.foodWarning p+p{margin-top:6px}
+.dishSteps summary{display:flex;align-items:center;cursor:pointer;gap:5px;list-style:none;min-height:44px;margin-bottom:-6px}
+.dishSteps summary::-webkit-details-marker{display:none}
+.dishSteps summary span{flex:1;font-size:15px}
+.dishSteps summary strong{font-size:13px;font-weight:700;flex:none}
+.dishSteps summary svg{flex:none;width:16px;height:16px}
+.dishSteps[open] .dishOpen,.dishSteps[open] summary span,.dishSteps:not([open]) .dishClose{display:none}
+.dishSteps[open] summary svg{transform:rotate(180deg)}
+.dishSteps ol{font-size:15px;padding-left:1.6em;margin:6px 0 0}
+.dishSteps li{padding:3px 0 3px 4px}
+.dishSteps li::marker{color:#905320;font-weight:800}

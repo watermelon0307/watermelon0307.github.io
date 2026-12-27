@@ -15,7 +15,7 @@ const jump=(act,icon,name,note='')=>h`<button class="jump" data-a="${act}"><i>${
 const lifeParts={walk:'今日散步',food:'健康廚房',table:'今日餐桌',health:'今日健康',remind:'生活提醒',travel:'旅行手帳'};
 const Life={
  reduced:()=>DB.pref('reduce',false)||matchMedia('(prefers-reduced-motion: reduce)').matches,
- photo:r=>!r.own && foodPhotos.includes(r.id)?h`<img loading="lazy" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
+ photo:(r,hero=false)=>!r.own && foodPhotos.includes(r.id)?h`<img loading="${hero?'eager':'lazy'}" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
  init(){
   this.motion();this.bindRefresh();
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>this.motion());

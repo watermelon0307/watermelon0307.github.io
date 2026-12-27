@@ -90,19 +90,25 @@ const PantryStock={
  }
 };
 const Market={
+ traits(values){
+   return h`<span class="foodTraits">${values.map(v=>h`<span>${v}</span>`)}</span>`
+ },
+ description(text){
+   return text?.length>20&&text.includes('、')?this.traits(text.split('、')):text
+ },
  descriptors(d){
    // Use the authored physical features. Keep punctuation inside ranges and names.
    const units=d.look.split(/[、，。；]/u).filter(Boolean);
-   return h`<span class="foodTraits">${units.map(v=>h`<span>${v}</span>`)}</span>`
+   return this.traits(units)
  },
  q:'',cat:'全部',kind:'',tab:0,real:false,detailPhoto:false,study:0,back:'market',enlarged:false,spin:false,
  featured:'tomato broccoli strawberry carrot egg milk cheese bread salmon shiitake pumpkin mint'.split(' '),
  groups:['全部','蔬菜','水果','藻類','日常食材','魚肉水產','已收藏','有庫存','調味料','穀物雜糧','堅果種子','香草'],
  get food(){return Pantry.get(UI.arg)||Pantry.get('tomato')},
  label(){
-   if(PrepStudy.active)return this.food.n+'備料觀察台，拖曳旋轉，輕點單獨查看';
+   if(PrepStudy.active)return this.food.n+'備料，拖曳旋轉，點選查看';
    const d=this.food,m=HarvestCuts.table[d.id];
-   return d.n+(this.detailPhoto||Life.noGL?'・實拍照片':(this.study===1?'・'+m.section:this.study===2?'・'+m.slice:'')+'・拖曳旋轉，雙指調整大小')
+   return d.n+(this.detailPhoto||Life.noGL?'・實拍照片':(this.study===1?'・'+m.section:this.study===2?'・'+m.slice:'')+'，拖曳旋轉，雙指縮放')
  },
  pose(){return this.study?HarvestCuts.pose(this.food.id,this.study):Harvest.pose(this.food.id)},
  observation(d){
@@ -294,16 +300,32 @@ const Market={
    </article>`
  },
  section(d){return h`<div class="infoAnim">${[this.basics,this.pairs,this.nutrients,this.keep,this.personal][this.tab].call(this,d)}</div>`},
+ // Distinct handling instructions stay visible, including safety steps.
+ facts(text){
+   return String(text).split('。').filter(Boolean).map(s=>h`<span class="produceFact">${s}</span>`)
+ },
  entries(rows){return h`<dl class="ingredientList">${rows.map(([k,v])=>h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`},
  basics(d){
    return h`<div class="foodNames"><div><small>日本語</small><b lang="ja">${d.ja}</b></div><div><small>한국어</small><b lang="ko">${d.ko}</b></div></div>
    ${!Life.noGL?h`<button class="marketLink foodCardLink" data-a="foodPrint">${ic('fieldCard')}製作食材觀察卡${ic('right')}</button>`:''}
-   ${this.entries([['也叫做',d.alias.join('、')],['外觀與口感',this.descriptors(d)],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
+   ${this.entries([['也叫做',d.alias.join('、').length>20?this.traits(d.alias):d.alias.join('、')],['外觀與口感',this.descriptors(d)],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
    <p class="marketNote">品種和氣候影響外觀，圖片供辨識</p>
    <div class="marketSpread">${btn('foodTab:1','風味與料理','s sm','pot')}${btn('foodTab:3','保存與過敏','s sm','info')}</div>`
  },
  links(text){
    return text.split('、').map(n=>{const d=Pantry.find(n);return d?h`<button class="pairFood" data-a="foodOpen:${d.id}">${greenhouse(d)}${d.n}</button>`:h`<span class="pairFood">${n}</span>`})
+ },
+ homeDish(d){
+   const [name,method]=d.dish;
+   const steps=method.split(/[，。；]/u).filter(Boolean);
+   return h`<section class="hintDish">
+     <small>家常做法</small><h3>${name}</h3>
+     ${d.dishNote?h`<details class="dishSteps">
+       <summary><span>${d.dishNote}</span>
+       <strong class="dishOpen">看步驟</strong><strong class="dishClose">收合步驟</strong>${ic('down')}</summary>
+       <ol>${steps.map(s=>h`<li>${s}</li>`)}</ol>
+     </details>`:h`<p>${method}</p>`}
+   </section>`
  },
  pairs(d){
    const recipes=allRecipes().filter(r=>!avoid(r).length&&r.ing?.some(i=>Pantry.find(i.n)?.id===d.id));
@@ -315,7 +337,7 @@ const Market={
    <p>${d.aroma}。</p><p class="marketNote">格數代表相對風味，會隨熟度改變</p>
    <div class="marketRow foodMethods">${d.ways.map(w=>h`<span>${w}</span>`)}</div>
    ${this.entries([['搭配食材',this.links(d.partners)],['調味靈感',this.links(d.seasoning)],['替換條件',d.sub]])}
-   ${warnings.length?h`<aside class="foodWarning">家常做法可能含有你避開的${warnings.join('、')}，已收起這個做法。</aside>`:h`<section class="hintDish"><small>家常做法</small><h3>${d.dish[0]}</h3><p>${d.dish[1]}</p></section>`}
+   ${warnings.length?h`<aside class="foodWarning"><b>已隱藏可能含過敏原的做法</b><p>${warnings.join('、')}</p></aside>`:this.homeDish(d)}
    ${recipes.length?h`<h3>食譜裡的${d.n}</h3><div class="grid2">${recipes.slice(0,6).map(recCard)}</div>`:''}
    ${window.BluuCooking?.related(d)||''}
    <p class="marketNote">替換不保證防敏，請核對配料與共用器具</p>`
@@ -329,7 +351,7 @@ const Market={
      <table><caption>每 100 克鮮樣・單位為克</caption><thead><tr><th scope="col">取樣處</th><th scope="col">粗蛋白</th><th scope="col">粗脂肪</th></tr></thead><tbody>
      ${d.sites.map(([place,m1,s1,m2,s2],j)=>h`<tr><th scope="row">${live?h`<button data-a="foodSite:${j}" aria-label="在立體模型上看${place}">${ic('macro')}${place}</button>`:place}</th>
        <td>${m1.toFixed(2)} ± ${s1.toFixed(2)}</td><td>${m2.toFixed(2)} ± ${s2.toFixed(2)}</td></tr>`)}
-     </tbody></table>${live?h`<p>點選取樣處，可在立體模型上查看大致位置。</p>`:''}
+     </tbody></table>${live?h`<p>點名稱看取樣位置</p>`:''}
    </section>`
  },
  nutrients(d){
@@ -339,17 +361,17 @@ const Market={
     <aside class="foodSource"><b>資料檢索</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a></aside>`;
    const amt=(x,i)=>x==null?h`<span class="absent">未提供</span>`:x==='Tr'?'微量':h`<strong>${x}</strong> ${i<4?'g':i===8?'µg':'mg'}`;
    return h`<h3>${d.unitLabel||'可食部'} · 每 100 公克</h3>
-    ${d.sampleInfo?h`<aside class="foodWarning"><p>${d.sampleInfo}</p></aside>`:''}
-    <p class="marketNote">${sample}${form?' · '+form:''}</p>
+    ${d.sampleInfo?h`<aside class="foodWarning"><p>${this.facts(d.sampleInfo)}</p></aside>`:''}
+    <p class="marketNote"><span>${sample}</span>${form?h`<span class="produceFact">${this.description(form)}</span>`:''}</p>
     <div class="nutriPanel">${vals.slice(0,4).map((v,i)=>h`<div><span>${Pantry.names[i]}</span><b>${amt(v,i)}</b></div>`)}</div>
     ${this.specimen(d)}
     <div class="nutriTables">${[[4,9,'維生素'],[9,15,'礦物質']].map(([s,t,label])=>h`<section><h3>${label}</h3>${this.entries(vals.slice(s,t).map((x,i)=>[Pantry.names[s+i],amt(x,i+s)]))}</section>`)}</div>
-    <aside class="foodSource"><b>資料來源　${src} · ${num}</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a><p>以上是指定樣品的資料。${src==='TFDA'?'':src==='Foods'?h`原文表 1，依濕重百分比換算<a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?'素乾真昆布・日本編號 09017':'蛋白質和脂質為該資料庫對應的總量。'}品牌、水分和烹調方式會影響數值</p></aside>`
+    <aside class="foodSource"><b>資料來源</b>　<span>${src} · ${num}</span><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a>${src==='TFDA'?'':src==='Foods'?h`<p>表 1，依濕重百分比換算</p><a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?h`<p>素乾真昆布 · 編號 09017</p>`:h`<p>蛋白質與脂質取自資料庫總量</p>`}<p>數值依樣品、品牌與烹調方式而異</p></aside>`
  },
  keep(d){
-   return h`<aside class="foodWarning"><b>過敏與交叉接觸</b><p>${d.caution}${Pantry.cross}</p></aside>
+   return h`<aside class="foodWarning"><b>過敏與交叉接觸</b><p>${this.facts(d.caution)}</p><p>${this.facts(Pantry.cross)}</p></aside>
      <h3>怎麼保存</h3><p>${d.tip}</p>
-     ${this.entries(d.keep.map((v,i)=>[['冷藏','冷凍','常溫','切開或開封'][i],v]))}
+     ${this.entries(d.keep.map((v,i)=>[['冷藏','冷凍','常溫','切開或開封'][i],this.facts(v)]))}
      <p class="marketNote">保存請看包裝，登記效期後可提醒</p>
      ${btn('diet','檢查飲食偏好','s sm','tune')}`
  },

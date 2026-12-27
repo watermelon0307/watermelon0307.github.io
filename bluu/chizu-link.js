@@ -5,15 +5,15 @@ const BluuChizu=window.BluuChizu=(()=>{
  const K=BluuKit, home='https://watermelon0307.github.io/os/Bluu.html#chizu';
  const hosted=/^https?:$/.test(location.protocol)&&/\/bluu\/(index\.html)?$/.test(location.pathname)&&!!window.YWIdn?.isCurrent?.();
  const target=hosted?new URL('../chizu/bluu-share.html',location.href):null;
- const links={hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['收支','#/ledger'],eat:['吃什麼','#/eat'],kitchen:['小廚房','#/kitchen'],health:['健康','#/health']};
+ const links={hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['起司錢包','#/ledger'],eat:['吃什麼','#/eat'],health:['健康','#/health']};
  const ways={
   shop:['採買清單','未買的食材和數量','待辦','pantryBag','tasks','go:kitchen:shop'],
   menu:['每日餐單','選一道菜存進想吃的清單','吃什麼','pot','eat','go:kitchen:plan'],
-  ledger:['伙食帳本','已登記的伙食支出','收支','wallet','ledger','go:kitchen:ledger'],
+  ledger:['伙食帳本','已登記的伙食支出','起司錢包','wallet','ledger','go:kitchen:ledger'],
   visit:['回診與預約','個人行程，只帶日期和時間','日程','cal','calendar','go:dossier'],
-  fees:['醫療支出','只帶日期、金額與幣別','收支','safePin','ledger','go:dossier'],
+  fees:['醫療支出','只帶日期、金額與幣別','起司錢包','safePin','ledger','go:dossier'],
   travel:['旅行行程','選擇日期和景點','日程','suitcase','calendar','go:travel'],
-  budget:['旅行帳本','本人的實際支出，保留原幣','收支','globe','ledger','go:travel']
+  budget:['旅行帳本','本人的實際支出，保留原幣','起司錢包','globe','ledger','go:travel']
  };
  const medical=id=>id==='visit'||id==='fees';
  const fresh=()=>hosted&&window.YWIdn?.isCurrent?.()&&!DB.invalid&&!DB.stale&&!DB.unavailable&&!DB.full&&!DB.outdated();
@@ -37,7 +37,7 @@ const BluuChizu=window.BluuChizu=(()=>{
   return h`<button class="czShortcut" data-a="go:chizu"><img src="../os/chizu/peek.webp" alt=""><span><b>芝芝連動</b><small>待辦、餐單、收支與日程</small></span>${ic('right')}</button>`
  }
  function action(id){
-  return hosted&&Object.hasOwn(ways,id)?h`<button class="czTiny" data-a="czChoose:${id}"><img src="../os/chizu/peek.webp" alt="">加入芝芝${ways[id][2]}${ic('right')}</button>`:''
+  return hosted&&Object.hasOwn(ways,id)?h`<button class="czTiny" data-a="czChoose:${id}"><img src="../os/chizu/peek.webp" alt="">加入${ways[id][4]==='ledger'?'':'芝芝'}${ways[id][2]}${ic('right')}</button>`:''
  }
  function page(){
   return h`<div class="bluuPair">
@@ -45,8 +45,8 @@ const BluuChizu=window.BluuChizu=(()=>{
    <div class="czHeading"><div><small>BLUU. × CHIZU</small><h1>芝芝連動</h1></div>
     ${hosted?h`<button class="czGold" data-a="czOpen:hub">開啟芝芝${ic('right')}</button>`:''}
    </div>
-   <section class="czSupper"><div><b>共用小廚房</b>
-     <p>${hosted?'冰箱、食譜和餐單兩邊都能看':'請用同一個餘溫身分開啟'}</p>
+   <section class="czSupper"><div><b>布嚕小廚房</b>
+     <p>${hosted?'從「吃什麼」選菜，加入餐單':'請用同一個餘溫身分開啟'}</p>
      ${hosted?h`<button data-a="czReceive">從芝芝選菜${ic('right')}</button>`:K.link(home,'前往餘溫的 Bluu.')}
    </div><div class="czPairArt" aria-hidden="true">${img('s_wave')}${hosted?h`<img src="../os/chizu/peek.webp" alt="">`:''}</div></section>
    ${!hosted?K.quiet('獨立版紀錄留在這裡，連結不帶資料'):h`
@@ -209,9 +209,9 @@ const BluuChizu=window.BluuChizu=(()=>{
              const [,,n,,,]=ways[id],to=ways[id][4];
              Sheet.open({title:'芝芝連動',protected:true,body:()=>h`<div class="czSuccess">
               <img src="../os/chizu/peek.webp" alt="">
-              <h2>${total?'已加入芝芝'+n+' '+total+' 筆':'芝芝已有這些項目'}</h2>
+              <h2>${total?'已加入'+n+' '+total+' 筆':'芝芝已有這些項目'}</h2>
               ${skipped?h`<p>保留 ${skipped} 筆原項目</p>`:''}<p>兩邊可以各自編輯</p>
-             </div>`,foot:()=>h`${btn('close','完成','s')}${btn('czOpen:'+to,'查看芝芝'+n,'','right')}`});
+             </div>`,foot:()=>h`${btn('close','完成','s')}${btn('czOpen:'+to,'查看'+n,'','right')}`});
            }
          };
          frame.contentWindow.postMessage({type:'bluu-local-v1',mode,rows:entries},target.origin,[link.port2]);

@@ -5639,143 +5639,143 @@ const BluuStudio=window.BluuStudio={
 /* --- ingredients.js --- */
 // 在地食材索引。照片來源與成分樣品號隨每一筆資料保存。
 window.BluuProduce=[
-{"id":"cabbage","n":"高麗菜","en":"Cabbage","ja":"キャベツ","ko":"양배추","alias":["甘藍","包心菜","捲心菜","圆白菜"],"cat":"蔬菜","kind":"葉菜類","no":"001","credit":["Kondah","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Chou_1.jpg"],"nutri":["TFDA","E30001","甘藍平均值","生",[1.3,4.8,0.1,1.1,37.2,0.03,0.02,0.17,19.9,47,0.4,187,11,12,0.3]],"origin":"歐洲沿岸甘藍栽培群","region":"雲林、彰化、南投山區","season":"臺灣平地秋冬，高地夏季","look":"淡綠或白、層疊圓球、約一掌到兩掌寬、脆嫩多汁","taste":[0,3,0,1,2],"ways":["快炒","涼拌","燉煮"],"partners":"紅蘿蔔、香菇、玉米","seasoning":"蒜頭、白胡椒","sub":"大白菜出水較多，做餡先瀝乾","dish":["香菇燜高麗菜","炒香菇片，蓋上撕好的菜葉，加少許水燜至菜梗透亮。"],"tip":"保留完整外葉，切口擦乾包覆。","aroma":"青甜帶淡淡芥菜香"},
-{"id":"napa","n":"大白菜","en":"Napa cabbage","ja":"白菜","ko":"배추","alias":["結球白菜","黃芽白","山東白菜"],"cat":"蔬菜","kind":"葉菜類","no":"002","credit":["by Drab Makyo","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Chinese.cabbage-01.jpg"],"nutri":["TFDA","E33001","結球白菜平均值","生、結球白菜",[1.2,2.9,0.3,0.9,16.5,0.03,0.03,0.09,43,40,0.4,167,24,10,0.2]],"origin":"中國北方栽培的白菜類","region":"雲林、彰化、宜蘭","season":"臺灣冬至初春","look":"黃綠葉配乳白梗、長卵球、約兩個手掌長、葉嫩梗厚","taste":[0,3,0,0,2],"ways":["燉湯","火鍋","烘烤"],"partners":"冬粉、豆腐、香菇","seasoning":"薑絲、白胡椒","sub":"娃娃菜葉薄，縮短燜煮時間","dish":["白菜豆腐煲","菜梗先下鍋煮軟，再加葉片和豆腐，小火煨至入味。"],"tip":"剝外葉使用，避免先切開整顆。","aroma":"熟後湯汁清甜，菜梗香柔和"},
-{"id":"bokchoy","n":"小白菜","en":"White-stem bok choy","ja":"パクチョイ","ko":"백경채","alias":["白梗白菜","小棠菜","奶油白菜"],"cat":"蔬菜","kind":"葉菜類","no":"003","credit":["Benjwong","Public domain","https://commons.wikimedia.org/wiki/File:Bokchoy.jpg","https://commons.wikimedia.org/wiki/File:Bokchoy.jpg"],"nutri":["TFDA","E3200602","小白菜(土植)(3月取樣)","生",[1.2,2.4,0.1,1.4,24.2,0.03,0.07,0.09,93.3,122,1.5,256,51,18,0.3]],"origin":"東亞不結球白菜栽培群","region":"雲林、彰化、新北","season":"臺灣全年，涼季較甜","look":"翠綠葉白色菜柄、勺狀葉叢、約一掌長、菜柄水嫩","taste":[0,2,0,1,1],"ways":["汆燙","快炒","煮湯"],"partners":"豆皮、雞蛋、麵條","seasoning":"薑、香油","sub":"青江菜梗較厚，梗葉分開煮","dish":["白梗蛋花湯","小白菜切段，先煮白梗，再放菜葉和蛋液，煮至全熟。"],"tip":"根部容易藏泥，烹調前逐葉沖洗。","aroma":"清淡菜香帶一點辛香"},
-{"id":"spinach","n":"菠菜","en":"Spinach","ja":"ほうれん草","ko":"시금치","alias":["菠薐菜","波菜"],"cat":"蔬菜","kind":"葉菜類","no":"004","credit":["Quadell","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Spinach_produce-1.jpg"],"nutri":["TFDA","E5000101","菠菜","生",[2.2,2.4,0.3,1.9,12.1,0.06,0.12,0.06,72.9,81,2.9,510,43,62,0.7]],"origin":"西南亞，古波斯一帶","region":"雲林、彰化、日本","season":"臺灣秋末至春季","look":"深綠、箭形葉帶紅根、約一掌半長、葉薄柔軟","taste":[0,2,0,2,1],"ways":["汆燙","拌菜","炒蛋"],"partners":"雞蛋、菇類、豆腐","seasoning":"芝麻、醬油","sub":"嫩地瓜葉熟後較滑，拌菜時輕擠水","dish":["芝麻菠菜","汆燙至熟，瀝乾切段，拌入磨碎的芝麻和少許醬油。"],"tip":"先挑掉黃葉，避免擠壓。","aroma":"帶泥土氣息與微澀尾韻"},
-{"id":"qingjiang","n":"青江菜","en":"Shanghai bok choy","ja":"チンゲンサイ","ko":"청경채","alias":["青梗菜","上海青","青梗白菜"],"cat":"蔬菜","kind":"葉菜類","no":"005","credit":["spurekar","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Bok_Choy_%2849553125456%29.jpg"],"nutri":["TFDA","E3201202","青江菜(土植)(3月取樣)","生",[1.2,2.2,0.1,1.2,25.1,0.03,0.08,0.11,83,93,1.4,246,53,16,0.4]],"origin":"華東江南一帶栽培群","region":"彰化、桃園、雲林","season":"臺灣全年，秋冬盛產","look":"深綠葉嫩綠梗、束腰小株、約一掌高、厚梗爽脆","taste":[0,2,0,1,1],"ways":["清炒","汆燙","燴煮"],"partners":"香菇、豆皮、麵","seasoning":"蒜、薑、香油","sub":"小白菜梗較薄，晚一點放入鍋中","dish":["香菇扒青江","熟青江菜排成扇形，淋上炒香煮透的香菇和芡汁。"],"tip":"用紙吸去葉面多餘水氣，梗朝下直放。","aroma":"淡雅青菜香，菜心回甜"},
-{"id":"kangkong","n":"空心菜","en":"Water spinach","ja":"空芯菜","ko":"공심채","alias":["蕹菜","通菜","甕菜"],"cat":"蔬菜","kind":"葉菜類","no":"006","credit":["Forest & Kim Starr","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Starr_080531-4958_Ipomoea_aquatica.jpg"],"nutri":["TFDA","E5600401","水蕹菜","生",[2.6,3.3,0.5,2.4,19.1,0.04,0.2,0.11,129.9,48,1,309,41,19,0]],"origin":"熱帶亞洲，確切起源有不同說法","region":"臺灣中南部、越南、泰國","season":"臺灣春末至秋初","look":"鮮綠、箭形葉與中空莖、長約一至兩掌、脆梗嫩葉","taste":[0,1,0,1,1],"ways":["快炒","煮湯","汆燙"],"partners":"豆干、菇類、蒜頭","seasoning":"辣椒、豆豉","sub":"地瓜葉可代炒，少了中空菜梗的脆感","dish":["蒜香空心菜","中空莖切段先炒，加入葉片和蒜末，翻動至全熟。"],"tip":"葉尖易黑，先挑去壓傷處，趁新鮮煮熟。","aroma":"水生蔬菜特有的清香"},
+{"id":"cabbage","n":"高麗菜","en":"Cabbage","ja":"キャベツ","ko":"양배추","alias":["甘藍","包心菜","捲心菜","圆白菜"],"cat":"蔬菜","kind":"葉菜類","no":"001","credit":["Kondah","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Chou_1.jpg"],"nutri":["TFDA","E30001","甘藍平均值","生",[1.3,4.8,0.1,1.1,37.2,0.03,0.02,0.17,19.9,47,0.4,187,11,12,0.3]],"origin":"歐洲沿岸甘藍栽培群","region":"雲林、彰化、南投山區","season":"臺灣平地秋冬，高地夏季","look":"淡綠或白、層疊圓球、約一掌到兩掌寬、脆嫩多汁","taste":[0,3,0,1,2],"ways":["快炒","涼拌","燉煮"],"partners":"紅蘿蔔、香菇、玉米","seasoning":"蒜頭、白胡椒","sub":"大白菜出水較多，做餡先瀝乾","dishNote":"先炒香菇，鋪上菜葉，加水燜透","dish":["香菇燜高麗菜","炒香菇片，蓋上撕好的菜葉，加少許水燜至菜梗透亮。"],"tip":"保留完整外葉，切口擦乾包覆。","aroma":"青甜帶淡淡芥菜香"},
+{"id":"napa","n":"大白菜","en":"Napa cabbage","ja":"白菜","ko":"배추","alias":["結球白菜","黃芽白","山東白菜"],"cat":"蔬菜","kind":"葉菜類","no":"002","credit":["by Drab Makyo","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Chinese.cabbage-01.jpg"],"nutri":["TFDA","E33001","結球白菜平均值","生、結球白菜",[1.2,2.9,0.3,0.9,16.5,0.03,0.03,0.09,43,40,0.4,167,24,10,0.2]],"origin":"中國北方栽培的白菜類","region":"雲林、彰化、宜蘭","season":"臺灣冬至初春","look":"黃綠葉配乳白梗、長卵球、約兩個手掌長、葉嫩梗厚","taste":[0,3,0,0,2],"ways":["燉湯","火鍋","烘烤"],"partners":"冬粉、豆腐、香菇","seasoning":"薑絲、白胡椒","sub":"娃娃菜葉薄，縮短燜煮時間","dishNote":"先煮軟菜梗，再加菜葉和豆腐慢煨","dish":["白菜豆腐煲","菜梗先下鍋煮軟，再加葉片和豆腐，小火煨至入味。"],"tip":"剝外葉使用，避免先切開整顆。","aroma":"熟後湯汁清甜，菜梗香柔和"},
+{"id":"bokchoy","n":"小白菜","en":"White-stem bok choy","ja":"パクチョイ","ko":"백경채","alias":["白梗白菜","小棠菜","奶油白菜"],"cat":"蔬菜","kind":"葉菜類","no":"003","credit":["Benjwong","Public domain","https://commons.wikimedia.org/wiki/File:Bokchoy.jpg","https://commons.wikimedia.org/wiki/File:Bokchoy.jpg"],"nutri":["TFDA","E3200602","小白菜(土植)(3月取樣)","生",[1.2,2.4,0.1,1.4,24.2,0.03,0.07,0.09,93.3,122,1.5,256,51,18,0.3]],"origin":"東亞不結球白菜栽培群","region":"雲林、彰化、新北","season":"臺灣全年，涼季較甜","look":"翠綠葉白色菜柄、勺狀葉叢、約一掌長、菜柄水嫩","taste":[0,2,0,1,1],"ways":["汆燙","快炒","煮湯"],"partners":"豆皮、雞蛋、麵條","seasoning":"薑、香油","sub":"青江菜梗較厚，梗葉分開煮","dishNote":"先煮白梗，再加菜葉和蛋液煮熟","dish":["白梗蛋花湯","小白菜切段，先煮白梗，再放菜葉和蛋液，煮至全熟。"],"tip":"根部容易藏泥，烹調前逐葉沖洗。","aroma":"清淡菜香帶一點辛香"},
+{"id":"spinach","n":"菠菜","en":"Spinach","ja":"ほうれん草","ko":"시금치","alias":["菠薐菜","波菜"],"cat":"蔬菜","kind":"葉菜類","no":"004","credit":["Quadell","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Spinach_produce-1.jpg"],"nutri":["TFDA","E5000101","菠菜","生",[2.2,2.4,0.3,1.9,12.1,0.06,0.12,0.06,72.9,81,2.9,510,43,62,0.7]],"origin":"西南亞，古波斯一帶","region":"雲林、彰化、日本","season":"臺灣秋末至春季","look":"深綠、箭形葉帶紅根、約一掌半長、葉薄柔軟","taste":[0,2,0,2,1],"ways":["汆燙","拌菜","炒蛋"],"partners":"雞蛋、菇類、豆腐","seasoning":"芝麻、醬油","sub":"嫩地瓜葉熟後較滑，拌菜時輕擠水","dishNote":"菠菜燙熟瀝乾，拌芝麻粉與醬油","dish":["芝麻菠菜","汆燙至熟，瀝乾切段，拌入磨碎的芝麻和少許醬油。"],"tip":"先挑掉黃葉，避免擠壓。","aroma":"帶泥土氣息與微澀尾韻"},
+{"id":"qingjiang","n":"青江菜","en":"Shanghai bok choy","ja":"チンゲンサイ","ko":"청경채","alias":["青梗菜","上海青","青梗白菜"],"cat":"蔬菜","kind":"葉菜類","no":"005","credit":["spurekar","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Bok_Choy_%2849553125456%29.jpg"],"nutri":["TFDA","E3201202","青江菜(土植)(3月取樣)","生",[1.2,2.2,0.1,1.2,25.1,0.03,0.08,0.11,83,93,1.4,246,53,16,0.4]],"origin":"華東江南一帶栽培群","region":"彰化、桃園、雲林","season":"臺灣全年，秋冬盛產","look":"深綠葉嫩綠梗、束腰小株、約一掌高、厚梗爽脆","taste":[0,2,0,1,1],"ways":["清炒","汆燙","燴煮"],"partners":"香菇、豆皮、麵","seasoning":"蒜、薑、香油","sub":"小白菜梗較薄，晚一點放入鍋中","dishNote":"熟青江菜排扇形，淋香菇芡汁","dish":["香菇扒青江","熟青江菜排成扇形，淋上炒香煮透的香菇和芡汁。"],"tip":"用紙吸去葉面多餘水氣，梗朝下直放。","aroma":"淡雅青菜香，菜心回甜"},
+{"id":"kangkong","n":"空心菜","en":"Water spinach","ja":"空芯菜","ko":"공심채","alias":["蕹菜","通菜","甕菜"],"cat":"蔬菜","kind":"葉菜類","no":"006","credit":["Forest & Kim Starr","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Starr_080531-4958_Ipomoea_aquatica.jpg"],"nutri":["TFDA","E5600401","水蕹菜","生",[2.6,3.3,0.5,2.4,19.1,0.04,0.2,0.11,129.9,48,1,309,41,19,0]],"origin":"熱帶亞洲，確切起源有不同說法","region":"臺灣中南部、越南、泰國","season":"臺灣春末至秋初","look":"鮮綠、箭形葉與中空莖、長約一至兩掌、脆梗嫩葉","taste":[0,1,0,1,1],"ways":["快炒","煮湯","汆燙"],"partners":"豆干、菇類、蒜頭","seasoning":"辣椒、豆豉","sub":"地瓜葉可代炒，少了中空菜梗的脆感","dishNote":"先炒梗，再放菜葉和蒜末炒熟","dish":["蒜香空心菜","中空莖切段先炒，加入葉片和蒜末，翻動至全熟。"],"tip":"葉尖易黑，先挑去壓傷處，趁新鮮煮熟。","aroma":"水生蔬菜特有的清香"},
 {"id":"crown","n":"茼蒿","en":"Garland chrysanthemum","ja":"春菊","ko":"쑥갓","alias":["山茼蒿","蓬蒿","打某菜"],"cat":"蔬菜","kind":"葉菜類","no":"007","credit":["Susan Slater","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Edible_chrysanthemum_leaves.jpg"],"nutri":["TFDA","E4600101","茼蒿","生",[1.7,2.2,0.3,1.6,10.5,0.05,0.08,0.16,95.1,46,1.5,362,69,16,0.4]],"origin":"地中海沿岸","region":"雲林、彰化、日本、韓國","season":"臺灣晚秋至早春","look":"草綠、羽狀裂葉、一束約兩掌長、葉嫩梗細","taste":[0,1,0,3,1],"ways":["火鍋","煮湯","汆燙"],"partners":"豆腐、香菇、米粉","seasoning":"薑、胡椒","sub":"菠菜能代替嫩葉口感，菊香會減弱","dish":["茼蒿豆腐湯","豆腐煮熱後下茼蒿，葉片熟軟就盛碗。"],"tip":"葉片容易悶爛，留出透氣空間。","aroma":"菊花與青草香鮮明"},
 {"id":"gailan","n":"芥藍","en":"Chinese broccoli","ja":"カイラン","ko":"중국브로콜리","alias":["芥蘭","芥藍菜","芥兰"],"cat":"蔬菜","kind":"葉菜類","no":"008","credit":["Kowloonese","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Gailan.jpg"],"nutri":["TFDA","E3900101","芥藍菜","生",[1.7,3.2,0.3,1.9,51.9,0.03,0.08,0.11,58.2,181,1.4,292,27,31,0.4]],"origin":"中國南方甘藍栽培群","region":"彰化、雲林、廣東","season":"臺灣秋末到春季","look":"藍綠色、圓厚葉片與長花莖、約兩掌長、梗脆帶纖維","taste":[0,2,0,3,1],"ways":["快炒","白灼","燴煮"],"partners":"牛肉、豆腐、鮮菇","seasoning":"蒜、薑、香菇醬","sub":"青花菜梗去粗皮切片，可代替脆梗","dish":["薑汁芥藍","粗梗去皮剖半，和葉片依次燙熟，拌入薑汁。"],"tip":"挑花苞緊密的嫩株，切前保留根梗。","aroma":"微苦回甘，有柔和芥香"},
-{"id":"choysum","n":"油菜","en":"Flowering Chinese cabbage","ja":"菜心","ko":"초이삼","alias":["油菜心","菜心","小油菜"],"cat":"蔬菜","kind":"葉菜類","no":"009","credit":["Anna Frodesiak","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Chinese_vegetable_027.jpg"],"nutri":["TFDA","E3201001","油菜心","生",[3.2,4,0.9,2.3,93,0.04,0.33,0.01,null,92,1.8,240,21,23,0.5]],"origin":"東亞蕓薹栽培群","region":"彰化、雲林、廣東","season":"臺灣涼季為主","look":"亮綠、長莖頂端小黃花、約一至兩掌長、細梗脆嫩","taste":[0,2,0,2,1],"ways":["快炒","煮麵","汆燙"],"partners":"肉片、香菇、豆包","seasoning":"蒜、香油","sub":"青江菜切細長條，葉片稍後下鍋","dish":["蒜蓉油菜心","梗部先入熱水，放葉片燙熟，淋上炒香的蒜蓉。"],"tip":"保護嫩花苞，避免接觸積水。","aroma":"菜心帶甜，有淡淡菜籽香"},
+{"id":"choysum","n":"油菜","en":"Flowering Chinese cabbage","ja":"菜心","ko":"초이삼","alias":["油菜心","菜心","小油菜"],"cat":"蔬菜","kind":"葉菜類","no":"009","credit":["Anna Frodesiak","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Chinese_vegetable_027.jpg"],"nutri":["TFDA","E3201001","油菜心","生",[3.2,4,0.9,2.3,93,0.04,0.33,0.01,null,92,1.8,240,21,23,0.5]],"origin":"東亞蕓薹栽培群","region":"彰化、雲林、廣東","season":"臺灣涼季為主","look":"亮綠、長莖頂端小黃花、約一至兩掌長、細梗脆嫩","taste":[0,2,0,2,1],"ways":["快炒","煮麵","汆燙"],"partners":"肉片、香菇、豆包","seasoning":"蒜、香油","sub":"青江菜切細長條，葉片稍後下鍋","dishNote":"先燙梗再燙葉，熟後淋炒香的蒜蓉","dish":["蒜蓉油菜心","梗部先入熱水，放葉片燙熟，淋上炒香的蒜蓉。"],"tip":"保護嫩花苞，避免接觸積水。","aroma":"菜心帶甜，有淡淡菜籽香"},
 {"id":"spleaf","n":"地瓜葉","en":"Sweet potato leaves","ja":"サツマイモの葉","ko":"고구마잎","alias":["番薯葉","甘藷葉","紅薯葉"],"cat":"蔬菜","kind":"葉菜類","no":"010","credit":["FireFeather","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Sweet_Potato_Leaf%2C_Taichung%2C_Taiwan_02.jpg"],"nutri":["TFDA","E3100101","甘藷葉","生",[3.2,4.4,0.3,3.3,26.8,0.08,0.18,0.2,69.9,105,2.5,401,39,35,0.5]],"origin":"甘藷源於熱帶美洲","region":"嘉義、臺南、屏東","season":"臺灣全年，夏季旺盛","look":"亮綠或紫邊、心形葉、約掌心大小、熟後柔滑","taste":[0,1,0,1,1],"ways":["汆燙","快炒","煮湯"],"partners":"蒜頭、豆腐、吻仔魚","seasoning":"蒜蓉、油蔥","sub":"菠菜質地近似，燙熟後先瀝水","dish":["燙地瓜葉","摘去粗梗，嫩梗與葉燙熟瀝水，拌入蒜香油。"],"tip":"先去黃葉，烹調前再剝除粗梗纖維。","aroma":"嫩葉有清淡草香"},
 {"id":"lettuce","n":"生菜","en":"Lettuce","ja":"レタス","ko":"상추","alias":["萵苣","葉萵苣","沙拉葉"],"cat":"蔬菜","kind":"葉菜類","no":"011","credit":["en:User:Geographer","CC BY 1.0","https://creativecommons.org/licenses/by/1.0","https://commons.wikimedia.org/wiki/File:Iceberg_lettuce_in_SB.jpg"],"nutri":["TFDA","E5300103","廣東萵苣","生、不結球萵苣",[1,4,0.2,1.7,5.2,0.05,0.05,0.07,null,56,0.7,248,11,16,0.3]],"origin":"地中海沿岸及西亞栽培群","region":"雲林、彰化、南投","season":"臺灣平地秋冬，高地夏季","look":"青綠或紫紅、鬆散扇形葉、一葉約一掌、薄脆清爽","taste":[0,1,0,2,0],"ways":["沙拉","包餡","快炒"],"partners":"番茄、小黃瓜、雞蛋","seasoning":"檸檬汁、橄欖油","sub":"嫩高麗菜切細絲，口感更扎實","dish":["生菜玉米捲","葉片逐一洗淨瀝乾，包入熟玉米粒與熟蛋丁。"],"tip":"生食前用流動清水逐葉洗，和生肉器具分開。","aroma":"折開有清香，葉脈微苦"},
-{"id":"arugula","n":"芝麻葉","en":"Arugula","ja":"ルッコラ","ko":"루콜라","alias":["火箭菜","芝麻菜","Rocket"],"cat":"蔬菜","kind":"葉菜類","no":"012","credit":["Sevinc Cavidan","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Arugula1.jpg"],"nutri":["USDA","169387","Arugula, raw","生鮮",[2.58,3.65,0.66,1.6,15,0.044,0.086,0.073,97,160,1.46,369,27,47,0.47]],"origin":"地中海地區","region":"義大利、美國、臺灣中部","season":"臺灣涼季，歐洲春秋","look":"墨綠、羽裂細長葉、約一掌內、葉薄嫩脆","taste":[0,1,0,3,0],"ways":["沙拉","夾餡","拌麵"],"partners":"水梨、番茄、起司","seasoning":"橄欖油、檸檬汁","sub":"生菜配少量黑胡椒，可模擬辛香","dish":["芝麻葉水梨沙拉","洗淨葉片輕甩乾，拌水梨薄片，吃之前再淋檸檬油醋。"],"tip":"薄葉易萎蔫，襯紙平放，調味汁另裝。","aroma":"揉搓有堅果香，咀嚼帶胡椒辛味"},
-{"id":"potato","n":"馬鈴薯","en":"Potato","ja":"じゃがいも","ko":"감자","alias":["土豆","洋芋","薯仔","马铃薯"],"cat":"蔬菜","kind":"根莖類","no":"013","credit":["Scott Bauer, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:Patates.jpg","https://commons.wikimedia.org/wiki/File:Patates.jpg"],"nutri":["TFDA","B0700201","馬鈴薯","生、黃皮種",[2.6,15.8,0.2,1.3,29.5,0.08,0.03,0.15,11.4,4,0.6,386,3,20,1.1]],"origin":"南美洲安地斯山區","region":"雲林、臺中、北海道","season":"臺灣冬末到春季","look":"黃褐皮白黃肉、橢圓、有拳頭大小、熟後粉鬆或綿密","taste":[0,1,0,0,1],"ways":["燉煮","烘烤","壓泥"],"partners":"洋蔥、紅蘿蔔、牛奶","seasoning":"迷迭香、黑胡椒","sub":"地瓜可用於薯泥，風味更甜","dish":["香草烤薯角","完整無異狀的薯塊洗淨切瓣，拌油與香草烤至內部鬆軟。"],"tip":"陰涼避光通風，發綠、發芽或苦味異常就丟棄。","aroma":"溫和土香，烤過有堅果香"},
+{"id":"arugula","n":"芝麻葉","en":"Arugula","ja":"ルッコラ","ko":"루콜라","alias":["火箭菜","芝麻菜","Rocket"],"cat":"蔬菜","kind":"葉菜類","no":"012","credit":["Sevinc Cavidan","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Arugula1.jpg"],"nutri":["USDA","169387","Arugula, raw","生鮮",[2.58,3.65,0.66,1.6,15,0.044,0.086,0.073,97,160,1.46,369,27,47,0.47]],"origin":"地中海地區","region":"義大利、美國、臺灣中部","season":"臺灣涼季，歐洲春秋","look":"墨綠、羽裂細長葉、約一掌內、葉薄嫩脆","taste":[0,1,0,3,0],"ways":["沙拉","夾餡","拌麵"],"partners":"水梨、番茄、起司","seasoning":"橄欖油、檸檬汁","sub":"生菜配少量黑胡椒，可模擬辛香","dishNote":"洗淨甩乾，拌梨片，吃前淋檸檬油醋","dish":["芝麻葉水梨沙拉","洗淨葉片輕甩乾，拌水梨薄片，吃之前再淋檸檬油醋。"],"tip":"薄葉易萎蔫，襯紙平放，調味汁另裝。","aroma":"揉搓有堅果香，咀嚼帶胡椒辛味"},
+{"id":"potato","n":"馬鈴薯","en":"Potato","ja":"じゃがいも","ko":"감자","alias":["土豆","洋芋","薯仔","马铃薯"],"cat":"蔬菜","kind":"根莖類","no":"013","credit":["Scott Bauer, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:Patates.jpg","https://commons.wikimedia.org/wiki/File:Patates.jpg"],"nutri":["TFDA","B0700201","馬鈴薯","生、黃皮種",[2.6,15.8,0.2,1.3,29.5,0.08,0.03,0.15,11.4,4,0.6,386,3,20,1.1]],"origin":"南美洲安地斯山區","region":"雲林、臺中、北海道","season":"臺灣冬末到春季","look":"黃褐皮白黃肉、橢圓、有拳頭大小、熟後粉鬆或綿密","taste":[0,1,0,0,1],"ways":["燉煮","烘烤","壓泥"],"partners":"洋蔥、紅蘿蔔、牛奶","seasoning":"迷迭香、黑胡椒","sub":"地瓜可用於薯泥，風味更甜","dishNote":"挑完好馬鈴薯切瓣，拌香草油烤熟","dish":["香草烤薯角","完整無異狀的薯塊洗淨切瓣，拌油與香草烤至內部鬆軟。"],"tip":"陰涼通風避光，發綠、發芽或異常苦就丟","aroma":"溫和土香，烤過有堅果香"},
 {"id":"sweetpotato","n":"地瓜","en":"Sweet potato","ja":"さつまいも","ko":"고구마","alias":["番薯","甘藷","紅薯","红薯"],"cat":"蔬菜","kind":"根莖類","no":"014","credit":["Llez","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Ipomoea_batatas_006.JPG"],"nutri":["TFDA","B0400601","黃肉甘藷","生、黃皮黃肉",[1.3,27.8,0.2,2.5,19.8,0.13,0.04,0.23,14.6,46,0.3,276,51,24,0.2]],"origin":"熱帶美洲","region":"雲林、臺中、臺南","season":"臺灣全年，秋冬常見","look":"紅紫或黃皮、兩端漸尖、約一掌長、粉糯帶纖維","taste":[0,4,0,0,1],"ways":["清蒸","烘烤","煮粥"],"partners":"小米、南瓜、牛奶","seasoning":"肉桂、芝麻","sub":"栗子南瓜代替蒸煮，調整水分","dish":["地瓜小米粥","去皮切塊與洗淨的小米同煮，煮到地瓜鬆軟。"],"tip":"完整未洗先通風放置，避免潮濕和低溫寒害。","aroma":"烤熟時有糖蜜焦香"},
-{"id":"taro","n":"芋頭","en":"Taro","ja":"里芋","ko":"토란","alias":["芋艿","芋仔","芋头"],"cat":"蔬菜","kind":"根莖類","no":"015","credit":["Namazu-tron","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Satoimo%28Japan%29.JPG"],"nutri":["TFDA","B0500101","芋頭","生",[2.5,26.4,1.1,2.3,8.8,0.03,0.02,0.08,13.6,28,0.9,500,5,29,2.2]],"origin":"南亞至東南亞，栽培歷史悠久","region":"臺中大甲、高雄甲仙、屏東","season":"臺灣秋冬常見","look":"棕皮白肉紫紋、橢圓、拳頭到兩掌大、熟後綿密","taste":[0,2,0,0,1],"ways":["清蒸","燉湯","製泥"],"partners":"香菇、米、椰奶","seasoning":"油蔥、白胡椒","sub":"粉質地瓜可製泥，甜度和顏色不同","dish":["芋頭香菇飯","芋頭切丁和香菇拌入米中，蒸到芋頭完全熟透。"],"tip":"生芋汁可能刺激皮膚，戴手套處理並充分加熱。","aroma":"芋香溫潤，帶堅果氣息"},
-{"id":"yam","n":"山藥","en":"Chinese yam","ja":"長芋","ko":"마","alias":["淮山","薯蕷","山药"],"cat":"蔬菜","kind":"根莖類","no":"016","credit":["ja:User:Kitsuki.c","Public domain","https://commons.wikimedia.org/wiki/File:Nagaimo.Japan.JPG","https://commons.wikimedia.org/wiki/File:Nagaimo.Japan.JPG"],"nutri":["TFDA","B01002","山藥平均值","生",[2.8,17.8,0.1,1.3,5.2,0.14,0.01,0.18,7.8,17,0.8,533,4,15,0.8]],"origin":"中國及東亞","region":"新北、南投、山東、日本","season":"臺灣秋末至冬季","look":"褐皮白或紫肉、長圓柱、常超過兩掌長、脆滑黏潤","taste":[0,1,0,0,1],"ways":["蒸煮","煮湯","燉煮"],"partners":"雞肉、紅棗、香菇","seasoning":"薑、蔥","sub":"芋頭可換入濃湯，但沒有黏滑口感","dish":["山藥菇湯","山藥削皮切滾刀塊，用菇湯慢煮到熟軟。"],"tip":"切面容易變色，戴手套削皮，切段後貼面包好。","aroma":"淡淡根莖香，蒸熟口感細緻"},
-{"id":"carrot","n":"紅蘿蔔","en":"Carrot","ja":"にんじん","ko":"당근","alias":["胡蘿蔔","胡萝卜"],"cat":"蔬菜","kind":"根莖類","no":"017","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg","https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg"],"nutri":["TFDA","E0200101","胡蘿蔔","生",[1,8.5,0.2,2.7,5.2,0.05,0.04,0.13,16.5,30,0.5,267,67,13,0.3]],"origin":"中亞一帶","region":"臺南、彰化、雲林","season":"臺灣冬至春季","look":"橘紅色、圓錐形、約一掌長、脆硬多汁","taste":[0,3,0,1,1],"ways":["快炒","烘烤","燉湯"],"partners":"洋蔥、馬鈴薯、蘋果","seasoning":"孜然、薑、胡椒","sub":"南瓜可替濃湯底，含水量和質地不同","dish":["紅蘿蔔濃湯","切片與洋蔥煮軟，稍放涼後連湯打細，再回鍋加熱。"],"tip":"切除根頂葉片留短梗，擦乾分袋。","aroma":"帶草本清香，煮熟後甜味突出"},
-{"id":"daikon","n":"白蘿蔔","en":"Daikon","ja":"だいこん","ko":"무","alias":["菜頭","蘿蔔","白萝卜"],"cat":"蔬菜","kind":"根莖類","no":"018","credit":["jetsun","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Daikon%2C_Nara_Prefecture%2C_Japan.jpg"],"nutri":["TFDA","E04001","白蘿蔔平均值","生、白皮白肉",[0.5,3.9,0.1,1.1,13.9,0.02,0.01,0.07,16.2,24,0.1,125,46,9,0.3]],"origin":"東亞大型蘿蔔栽培群","region":"高雄美濃、彰化、雲林","season":"臺灣秋末至冬季","look":"白或青肩、粗長圓柱、約一至兩掌長、細脆多汁","taste":[0,2,0,1,2],"ways":["燉湯","紅燒","快炒"],"partners":"牛腩、排骨、昆布","seasoning":"薑、白胡椒、醬油","sub":"冬瓜吸湯快，後放並縮短燉煮","dish":["蘿蔔昆布湯","去皮切厚片，加入昆布高湯，小火煮到中心透亮。"],"tip":"先去葉，切半後包住切口冷藏。","aroma":"生時辛香，燉後湯汁清甜"},
-{"id":"burdock","n":"牛蒡","en":"Burdock root","ja":"ごぼう","ko":"우엉","alias":["牛蒡根","東洋參"],"cat":"蔬菜","kind":"根莖類","no":"019","credit":["Michael Becker","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Arctium_lappa_2006.10.14_11.01.25-pa140017.jpg"],"nutri":["TFDA","E0100101","牛蒡","生",[2.5,19.1,0.4,5.1,3.3,0.05,0.04,0.09,null,46,0.8,358,15,50,0.8]],"origin":"歐亞溫帶","region":"臺南將軍、屏東、日本青森","season":"臺灣冬末到春季","look":"深褐帶細根、長棒狀、可達數十公分、脆韌有纖維","taste":[0,2,0,2,1],"ways":["炒絲","燉湯","燜煮"],"partners":"紅蘿蔔、蓮藕、香菇","seasoning":"芝麻、醬油","sub":"蓮藕切絲可保留脆感，香氣較淡","dish":["雙色金平","牛蒡與紅蘿蔔切絲，炒熟後用醬油收香，撒熟芝麻。"],"tip":"帶皮包紙防乾，刷洗後切絲可短暫泡清水。","aroma":"泥土與木質香，炒後有堅果味"},
+{"id":"taro","n":"芋頭","en":"Taro","ja":"里芋","ko":"토란","alias":["芋艿","芋仔","芋头"],"cat":"蔬菜","kind":"根莖類","no":"015","credit":["Namazu-tron","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Satoimo%28Japan%29.JPG"],"nutri":["TFDA","B0500101","芋頭","生",[2.5,26.4,1.1,2.3,8.8,0.03,0.02,0.08,13.6,28,0.9,500,5,29,2.2]],"origin":"南亞至東南亞，栽培歷史悠久","region":"臺中大甲、高雄甲仙、屏東","season":"臺灣秋冬常見","look":"棕皮白肉紫紋、橢圓、拳頭到兩掌大、熟後綿密","taste":[0,2,0,0,1],"ways":["清蒸","燉湯","製泥"],"partners":"香菇、米、椰奶","seasoning":"油蔥、白胡椒","sub":"粉質地瓜可製泥，甜度和顏色不同","dishNote":"芋丁與香菇拌入米中，蒸到全熟","dish":["芋頭香菇飯","芋頭切丁和香菇拌入米中，蒸到芋頭完全熟透。"],"tip":"生芋汁可能刺激皮膚，戴手套並煮透","aroma":"芋香溫潤，帶堅果氣息"},
+{"id":"yam","n":"山藥","en":"Chinese yam","ja":"長芋","ko":"마","alias":["淮山","薯蕷","山药"],"cat":"蔬菜","kind":"根莖類","no":"016","credit":["ja:User:Kitsuki.c","Public domain","https://commons.wikimedia.org/wiki/File:Nagaimo.Japan.JPG","https://commons.wikimedia.org/wiki/File:Nagaimo.Japan.JPG"],"nutri":["TFDA","B01002","山藥平均值","生",[2.8,17.8,0.1,1.3,5.2,0.14,0.01,0.18,7.8,17,0.8,533,4,15,0.8]],"origin":"中國及東亞","region":"新北、南投、山東、日本","season":"臺灣秋末至冬季","look":"褐皮白或紫肉、長圓柱、常超過兩掌長、脆滑黏潤","taste":[0,1,0,0,1],"ways":["蒸煮","煮湯","燉煮"],"partners":"雞肉、紅棗、香菇","seasoning":"薑、蔥","sub":"芋頭可換入濃湯，但沒有黏滑口感","dish":["山藥菇湯","山藥削皮切滾刀塊，用菇湯慢煮到熟軟。"],"tip":"切面易變色，戴手套削皮，切後貼面包好","aroma":"淡淡根莖香，蒸熟口感細緻"},
+{"id":"carrot","n":"紅蘿蔔","en":"Carrot","ja":"にんじん","ko":"당근","alias":["胡蘿蔔","胡萝卜"],"cat":"蔬菜","kind":"根莖類","no":"017","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg","https://commons.wikimedia.org/wiki/File:Vegetable-Carrot-Bundle-wStalks.jpg"],"nutri":["TFDA","E0200101","胡蘿蔔","生",[1,8.5,0.2,2.7,5.2,0.05,0.04,0.13,16.5,30,0.5,267,67,13,0.3]],"origin":"中亞一帶","region":"臺南、彰化、雲林","season":"臺灣冬至春季","look":"橘紅色、圓錐形、約一掌長、脆硬多汁","taste":[0,3,0,1,1],"ways":["快炒","烘烤","燉湯"],"partners":"洋蔥、馬鈴薯、蘋果","seasoning":"孜然、薑、胡椒","sub":"南瓜可替濃湯底，含水量和質地不同","dishNote":"和洋蔥煮軟，稍涼打細，再回鍋加熱","dish":["紅蘿蔔濃湯","切片與洋蔥煮軟，稍放涼後連湯打細，再回鍋加熱。"],"tip":"切除根頂葉片留短梗，擦乾分袋。","aroma":"帶草本清香，煮熟後甜味突出"},
+{"id":"daikon","n":"白蘿蔔","en":"Daikon","ja":"だいこん","ko":"무","alias":["菜頭","蘿蔔","白萝卜"],"cat":"蔬菜","kind":"根莖類","no":"018","credit":["jetsun","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Daikon%2C_Nara_Prefecture%2C_Japan.jpg"],"nutri":["TFDA","E04001","白蘿蔔平均值","生、白皮白肉",[0.5,3.9,0.1,1.1,13.9,0.02,0.01,0.07,16.2,24,0.1,125,46,9,0.3]],"origin":"東亞大型蘿蔔栽培群","region":"高雄美濃、彰化、雲林","season":"臺灣秋末至冬季","look":"白或青肩、粗長圓柱、約一至兩掌長、細脆多汁","taste":[0,2,0,1,2],"ways":["燉湯","紅燒","快炒"],"partners":"牛腩、排骨、昆布","seasoning":"薑、白胡椒、醬油","sub":"冬瓜吸湯快，後放並縮短燉煮","dishNote":"去皮切厚片，用昆布高湯燉透","dish":["蘿蔔昆布湯","去皮切厚片，加入昆布高湯，小火煮到中心透亮。"],"tip":"先去葉，切半後包住切口冷藏。","aroma":"生時辛香，燉後湯汁清甜"},
+{"id":"burdock","n":"牛蒡","en":"Burdock root","ja":"ごぼう","ko":"우엉","alias":["牛蒡根","東洋參"],"cat":"蔬菜","kind":"根莖類","no":"019","credit":["Michael Becker","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Arctium_lappa_2006.10.14_11.01.25-pa140017.jpg"],"nutri":["TFDA","E0100101","牛蒡","生",[2.5,19.1,0.4,5.1,3.3,0.05,0.04,0.09,null,46,0.8,358,15,50,0.8]],"origin":"歐亞溫帶","region":"臺南將軍、屏東、日本青森","season":"臺灣冬末到春季","look":"深褐帶細根、長棒狀、可達數十公分、脆韌有纖維","taste":[0,2,0,2,1],"ways":["炒絲","燉湯","燜煮"],"partners":"紅蘿蔔、蓮藕、香菇","seasoning":"芝麻、醬油","sub":"蓮藕切絲可保留脆感，香氣較淡","dishNote":"和紅蘿蔔切絲炒熟，加醬油撒芝麻","dish":["雙色金平","牛蒡與紅蘿蔔切絲，炒熟後用醬油收香，撒熟芝麻。"],"tip":"帶皮包紙防乾，刷洗後切絲可短暫泡清水。","aroma":"泥土與木質香，炒後有堅果味"},
 {"id":"beet","n":"甜菜根","en":"Beetroot","ja":"ビーツ","ko":"비트","alias":["紅甜菜","火焰菜","紅菜頭"],"cat":"蔬菜","kind":"根莖類","no":"020","credit":["Evan-Amos","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Beets-Bundle.jpg"],"nutri":["TFDA","E0300102","根菾菜根(2023年取樣)","生",[1.2,8.6,0,2,4.1,0.02,0,0.06,73.7,8,0,284,141,15,0]],"origin":"地中海及歐洲沿岸的海甜菜栽培群","region":"歐洲、美國、臺灣中部","season":"北半球夏秋，臺灣常見於冬春","look":"深紫紅或金黃、近球形、拳頭大小、扎實細嫩","taste":[0,3,0,1,0],"ways":["烘烤","蒸煮","沙拉"],"partners":"蘋果、柑橘、起司","seasoning":"油醋、黑胡椒","sub":"紅蘿蔔可換入烤菜，顏色和土香不同","dish":["甜菜橙片","甜菜根蒸熟後去皮切片，與去膜柳橙搭配。"],"tip":"分開根和葉，切面汁液容易染色，單獨裝盒。","aroma":"泥土香鮮明，熟後甜潤"},
-{"id":"lotus","n":"蓮藕","en":"Lotus root","ja":"れんこん","ko":"연근","alias":["藕","蓮菜","莲藕"],"cat":"蔬菜","kind":"根莖類","no":"021","credit":["FotoosRobin","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Lotus_root.jpg"],"nutri":["TFDA","B0900101","蓮藕","生",[2,13.5,0.2,3.3,33,0.1,0.02,0.06,6.9,24,0.5,327,16,14,0.3]],"origin":"亞洲溫暖水域的食用蓮","region":"臺南白河、桃園觀音、湖北","season":"臺灣夏末至秋冬","look":"外淡褐內乳白、分節多孔、一節約一掌、爽脆或粉糯","taste":[0,2,0,0,1],"ways":["快炒","煲湯","涼拌"],"partners":"木耳、排骨、花生","seasoning":"薑、米醋、芝麻","sub":"荸薺可替脆炒口感，燉湯選粉質根莖","dish":["薑絲炒藕片","洗淨孔洞、切薄片，和薑絲翻炒至熟透仍爽脆。"],"tip":"選節端完整的藕，烹調前徹底沖淨孔內泥沙。","aroma":"清淡水生植物香，尾韻微甜"},
-{"id":"tomato","n":"番茄","en":"Tomato","ja":"トマト","ko":"토마토","alias":["西紅柿","蕃茄","西红柿"],"cat":"蔬菜","kind":"果菜類","no":"022","credit":["Softeis","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Tomato_je.jpg"],"nutri":["TFDA","E7400102","紅番茄","生、紅色系大果",[0.9,4.4,0,0.8,14.8,0.05,0.02,0.1,null,10,0.3,247,2,10,0.3]],"origin":"南美洲西部，栽培歷史延伸至墨西哥","region":"高雄、嘉義、南投","season":"臺灣平地冬春，高地夏季","look":"紅橙或黃、圓扁有果肩、一口大到拳頭大、果膠多汁","taste":[2,3,0,0,3],"ways":["炒蛋","燉湯","沙拉","熬醬"],"partners":"雞蛋、洋蔥、羅勒","seasoning":"黑胡椒、橄欖油","sub":"原味罐裝番茄適合燉煮，先確認鹽分和汁量","dish":["番茄炒蛋","先炒香番茄，加入打散的蛋液，輕推成塊至全熟。"],"tip":"未熟整果常溫放熟，成熟或切開後冷藏。","aroma":"鮮酸帶甜，果蒂有青綠香"},
-{"id":"eggplant","n":"茄子","en":"Eggplant","ja":"なす","ko":"가지","alias":["長茄","矮瓜","Aubergine"],"cat":"蔬菜","kind":"果菜類","no":"023","credit":["Joydeep","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Solanum_melongena_24_08_2012_%281%29.JPG"],"nutri":["TFDA","E7300101","長茄子","生、長茄",[1.2,5.3,0.2,2.7,5.2,0.05,0.04,0.09,21.7,16,0.4,221,2,15,0.3]],"origin":"南亞至東南亞栽培群","region":"屏東、高雄、彰化","season":"臺灣全年，春夏盛產","look":"亮紫色、細長彎曲、約一至兩掌長、海綿狀吸汁","taste":[0,1,0,1,2],"ways":["蒸拌","紅燒","烘烤"],"partners":"豆腐、九層塔、番茄","seasoning":"蒜、醬油、薑","sub":"櫛瓜切厚片替代，較容易出水","dish":["蒜香蒸茄","切長段蒸至柔軟，以熟蒜泥、醬油和蔥花拌勻。"],"tip":"表皮怕碰傷，保持乾燥，盡早料理。","aroma":"熟後柔嫩，微帶瓜香"},
-{"id":"bell","n":"甜椒","en":"Sweet bell pepper","ja":"パプリカ","ko":"파프리카","alias":["彩椒","紅甜椒","黃甜椒","燈籠椒"],"cat":"蔬菜","kind":"果菜類","no":"024","credit":["Kham Tran - www.khamtran.com","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Green-Yellow-Red-Pepper-2009.jpg"],"nutri":["TFDA","E7500201","甜椒(紅皮)","生、彩椒",[0.8,7.1,0.5,1.6,137.7,0.05,0.08,0.18,null,6,0.4,189,1,10,0.2]],"origin":"美洲辣椒屬的甜味栽培種","region":"南投、嘉義、荷蘭","season":"臺灣冬春及高地夏季","look":"紅黃橙色、鐘形多瓣、拳頭大小、壁厚脆甜","taste":[1,3,0,0,1],"ways":["烘烤","快炒","沙拉"],"partners":"雞肉、洋蔥、玉米","seasoning":"黑胡椒、蒜","sub":"青椒可炒可烤，草香更強甜味較弱","dish":["彩椒玉米盅","甜椒對切去籽，填入熟玉米和飯，烤至椒肉變軟。"],"tip":"去蒂切開後擦乾內壁，密封冷藏。","aroma":"果香鮮明，熟後有甜香"},
+{"id":"lotus","n":"蓮藕","en":"Lotus root","ja":"れんこん","ko":"연근","alias":["藕","蓮菜","莲藕"],"cat":"蔬菜","kind":"根莖類","no":"021","credit":["FotoosRobin","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Lotus_root.jpg"],"nutri":["TFDA","B0900101","蓮藕","生",[2,13.5,0.2,3.3,33,0.1,0.02,0.06,6.9,24,0.5,327,16,14,0.3]],"origin":"亞洲溫暖水域的食用蓮","region":"臺南白河、桃園觀音、湖北","season":"臺灣夏末至秋冬","look":"外淡褐內乳白、分節多孔、一節約一掌、爽脆或粉糯","taste":[0,2,0,0,1],"ways":["快炒","煲湯","涼拌"],"partners":"木耳、排骨、花生","seasoning":"薑、米醋、芝麻","sub":"荸薺可替脆炒口感，燉湯選粉質根莖","dishNote":"清洗孔洞後切薄片，與薑絲炒熟","dish":["薑絲炒藕片","洗淨孔洞、切薄片，和薑絲翻炒至熟透仍爽脆。"],"tip":"選節端完整的藕，烹調前徹底沖淨孔內泥沙。","aroma":"清淡水生植物香，尾韻微甜"},
+{"id":"tomato","n":"番茄","en":"Tomato","ja":"トマト","ko":"토마토","alias":["西紅柿","蕃茄","西红柿"],"cat":"蔬菜","kind":"果菜類","no":"022","credit":["Softeis","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Tomato_je.jpg"],"nutri":["TFDA","E7400102","紅番茄","生、紅色系大果",[0.9,4.4,0,0.8,14.8,0.05,0.02,0.1,null,10,0.3,247,2,10,0.3]],"origin":"南美洲西部，栽培歷史延伸至墨西哥","region":"高雄、嘉義、南投","season":"臺灣平地冬春，高地夏季","look":"紅橙或黃、圓扁有果肩、一口大到拳頭大、果膠多汁","taste":[2,3,0,0,3],"ways":["炒蛋","燉湯","沙拉","熬醬"],"partners":"雞蛋、洋蔥、羅勒","seasoning":"黑胡椒、橄欖油","sub":"原味罐裝番茄適合燉煮，先確認鹽分和汁量","dishNote":"番茄炒香，倒蛋液輕推至全熟","dish":["番茄炒蛋","先炒香番茄，加入打散的蛋液，輕推成塊至全熟。"],"tip":"未熟整果常溫放熟，成熟或切開後冷藏。","aroma":"鮮酸帶甜，果蒂有青綠香"},
+{"id":"eggplant","n":"茄子","en":"Eggplant","ja":"なす","ko":"가지","alias":["長茄","矮瓜","Aubergine"],"cat":"蔬菜","kind":"果菜類","no":"023","credit":["Joydeep","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Solanum_melongena_24_08_2012_%281%29.JPG"],"nutri":["TFDA","E7300101","長茄子","生、長茄",[1.2,5.3,0.2,2.7,5.2,0.05,0.04,0.09,21.7,16,0.4,221,2,15,0.3]],"origin":"南亞至東南亞栽培群","region":"屏東、高雄、彰化","season":"臺灣全年，春夏盛產","look":"亮紫色、細長彎曲、約一至兩掌長、海綿狀吸汁","taste":[0,1,0,1,2],"ways":["蒸拌","紅燒","烘烤"],"partners":"豆腐、九層塔、番茄","seasoning":"蒜、醬油、薑","sub":"櫛瓜切厚片替代，較容易出水","dishNote":"蒸軟後拌熟蒜泥、醬油和蔥花","dish":["蒜香蒸茄","切長段蒸至柔軟，以熟蒜泥、醬油和蔥花拌勻。"],"tip":"表皮怕碰傷，保持乾燥，盡早料理。","aroma":"熟後柔嫩，微帶瓜香"},
+{"id":"bell","n":"甜椒","en":"Sweet bell pepper","ja":"パプリカ","ko":"파프리카","alias":["彩椒","紅甜椒","黃甜椒","燈籠椒"],"cat":"蔬菜","kind":"果菜類","no":"024","credit":["Kham Tran - www.khamtran.com","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Green-Yellow-Red-Pepper-2009.jpg"],"nutri":["TFDA","E7500201","甜椒(紅皮)","生、彩椒",[0.8,7.1,0.5,1.6,137.7,0.05,0.08,0.18,null,6,0.4,189,1,10,0.2]],"origin":"美洲辣椒屬的甜味栽培種","region":"南投、嘉義、荷蘭","season":"臺灣冬春及高地夏季","look":"紅黃橙色、鐘形多瓣、拳頭大小、壁厚脆甜","taste":[1,3,0,0,1],"ways":["烘烤","快炒","沙拉"],"partners":"雞肉、洋蔥、玉米","seasoning":"黑胡椒、蒜","sub":"青椒可炒可烤，草香更強甜味較弱","dishNote":"甜椒去籽，塞入熟玉米和飯烤軟","dish":["彩椒玉米盅","甜椒對切去籽，填入熟玉米和飯，烤至椒肉變軟。"],"tip":"去蒂切開後擦乾內壁，密封冷藏。","aroma":"果香鮮明，熟後有甜香"},
 {"id":"greenpepper","n":"青椒","en":"Green bell pepper","ja":"ピーマン","ko":"피망","alias":["青甜椒","綠甜椒"],"cat":"蔬菜","kind":"果菜類","no":"025","credit":["Uhw","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:1074783_Paprika.jpg"],"nutri":["TFDA","E7500101","甜椒(青皮)","生、青椒",[0.8,4.9,0.3,2.1,94.9,0.03,0.03,0.18,27.6,10,0.5,144,4,10,0.2]],"origin":"美洲辣椒屬的栽培甜椒","region":"雲林、嘉義、屏東","season":"臺灣秋至春季","look":"濃綠有光澤、鐘形中空、一拳大小、脆口","taste":[0,1,0,2,1],"ways":["快炒","鑲餡","烘烤"],"partners":"豆干、牛肉、玉米筍","seasoning":"蒜、黑胡椒、醬油","sub":"紅甜椒可代炒，成品偏甜","dish":["青椒豆干絲","青椒去白膜切絲，與豆干絲大火翻炒至熟。"],"tip":"保存時避免果蒂泡水，切絲後盡快使用。","aroma":"青草香明顯，後味微苦"},
-{"id":"okra","n":"秋葵","en":"Okra","ja":"オクラ","ko":"오크라","alias":["黃秋葵","羊角豆"],"cat":"蔬菜","kind":"果菜類","no":"026","credit":["Earth100","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Hong_Kong_Okra_Aug_25_2012.JPG"],"nutri":["TFDA","E7600101","黃秋葵","生",[2.1,7.5,0.1,3.7,11.3,0.02,0.1,0.05,null,94,0.7,203,9,50,0.7]],"origin":"熱帶非洲，確切馴化地仍有討論","region":"嘉義、臺南、屏東","season":"臺灣晚春至秋季","look":"草綠或暗紅、細長五稜、手指到一掌長、脆嫩帶黏液","taste":[0,1,0,1,1],"ways":["汆燙","涼拌","燉煮"],"partners":"豆腐、番茄、雞蛋","seasoning":"芝麻、醬油、檸檬","sub":"山藥丁可增加滑潤感，無法取代星形切面","dish":["秋葵拌豆腐","整莢洗淨燙熟再切星片，鋪在加熱後的嫩豆腐上。"],"tip":"外皮易碰傷，洗後擦乾，烹調前再切。","aroma":"淡淡草香，嫩籽有清甜味"},
-{"id":"chili","n":"辣椒","en":"Chili pepper","ja":"唐辛子","ko":"고추","alias":["紅辣椒","番椒","辣子","红辣椒"],"cat":"蔬菜","kind":"果菜類","no":"027","credit":["Takeaway","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Madame_Jeanette_and_other_chillies.jpg"],"nutri":["TFDA","E7500601","長辣椒(紅皮)","生、紅辣椒",[2.4,9.3,0.7,6.9,154.4,0.14,0.16,1.02,34.4,16,3.1,361,14,26,0.3]],"origin":"中南美洲","region":"屏東、南投、四川、墨西哥","season":"臺灣多季採收，春秋常見","look":"紅綠色、細長尖錐、小指到一掌長、皮脆籽多","taste":[1,1,0,1,1],"ways":["炒香","熬醬","入湯"],"partners":"蒜頭、青蔥、豆干","seasoning":"豆豉、薑、米醋","sub":"用甜椒保留顏色和脆感，可減少辣感","dish":["紅椒蔥花醬","少量切碎的辣椒與蔥末炒香，加入醬油煮開，現做現用。"],"tip":"切辣椒後洗手再碰眼鼻，辣度高可戴手套。","aroma":"辛辣度依品種與胎座而異，熟果有花果香"},
-{"id":"pumpkin","n":"南瓜","en":"Pumpkin","ja":"かぼちゃ","ko":"호박","alias":["金瓜","倭瓜","栗子南瓜"],"cat":"蔬菜","kind":"瓜類","no":"028","credit":["Infrogmation of New Orleans","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:FrenchMarketPumpkinsB.jpg"],"nutri":["TFDA","E6300103","栗子南瓜","生",[1.4,20.7,0.2,3.3,13.7,0.04,0.07,0.12,59.5,12,0.4,400,1,12,0.2]],"origin":"南北美洲的多個南瓜栽培群","region":"澎湖、嘉義、花蓮、日本","season":"臺灣春夏及秋冬分批採收","look":"橙或深綠皮、扁球有縱稜、兩拳到臉盆大、粉甜綿密","taste":[0,3,0,0,1],"ways":["清蒸","濃湯","烘烤"],"partners":"洋蔥、鮮乳、菇類","seasoning":"肉桂、黑胡椒","sub":"黃肉地瓜適合製泥，必要時加湯調稠度","dish":["南瓜濃湯","去籽切塊，和洋蔥煮軟壓細，拌入鮮乳再加熱。"],"tip":"切開後去籽囊，包好切面冷藏；異常苦味應丟棄。","aroma":"栗子香明顯，烘烤後有焦糖香"},
-{"id":"cucumber","n":"小黃瓜","en":"Cucumber","ja":"きゅうり","ko":"오이","alias":["胡瓜","黃瓜","青瓜","小黄瓜"],"cat":"蔬菜","kind":"瓜類","no":"029","credit":["Stephen Ausmus, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:ARS_cucumber.jpg","https://commons.wikimedia.org/wiki/File:ARS_cucumber.jpg"],"nutri":["TFDA","E6400201","花胡瓜(有機)","生",[0.8,3.1,0.1,0.7,6.2,0.02,0.03,0.05,12.5,18,0.2,219,1,15,0.1]],"origin":"南亞，印度次大陸","region":"彰化、雲林、臺中","season":"臺灣全年，春夏常見","look":"深綠小刺點、細長圓柱、約一掌長、水分多且脆","taste":[0,1,0,1,0],"ways":["涼拌","沙拉","快炒"],"partners":"雞蛋、番茄、玉米","seasoning":"蒜、米醋、芝麻","sub":"嫩櫛瓜可代熱炒，脆感略低","dish":["拍拌小黃瓜","刷洗後拍裂切段，拌蒜末和米醋，冷藏入味。"],"tip":"表面保持乾爽，避免靠近冷風口，異常苦味丟棄。","aroma":"清涼青瓜香，尾韻淡甜"},
+{"id":"okra","n":"秋葵","en":"Okra","ja":"オクラ","ko":"오크라","alias":["黃秋葵","羊角豆"],"cat":"蔬菜","kind":"果菜類","no":"026","credit":["Earth100","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Hong_Kong_Okra_Aug_25_2012.JPG"],"nutri":["TFDA","E7600101","黃秋葵","生",[2.1,7.5,0.1,3.7,11.3,0.02,0.1,0.05,null,94,0.7,203,9,50,0.7]],"origin":"熱帶非洲，確切馴化地仍有討論","region":"嘉義、臺南、屏東","season":"臺灣晚春至秋季","look":"草綠或暗紅、細長五稜、手指到一掌長、脆嫩帶黏液","taste":[0,1,0,1,1],"ways":["汆燙","涼拌","燉煮"],"partners":"豆腐、番茄、雞蛋","seasoning":"芝麻、醬油、檸檬","sub":"山藥丁可增加滑潤感，無法取代星形切面","dishNote":"整莢燙熟，切星片鋪在熱豆腐上","dish":["秋葵拌豆腐","整莢洗淨燙熟再切星片，鋪在加熱後的嫩豆腐上。"],"tip":"外皮易碰傷，洗後擦乾，烹調前再切。","aroma":"淡淡草香，嫩籽有清甜味"},
+{"id":"chili","n":"辣椒","en":"Chili pepper","ja":"唐辛子","ko":"고추","alias":["紅辣椒","番椒","辣子","红辣椒"],"cat":"蔬菜","kind":"果菜類","no":"027","credit":["Takeaway","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Madame_Jeanette_and_other_chillies.jpg"],"nutri":["TFDA","E7500601","長辣椒(紅皮)","生、紅辣椒",[2.4,9.3,0.7,6.9,154.4,0.14,0.16,1.02,34.4,16,3.1,361,14,26,0.3]],"origin":"中南美洲","region":"屏東、南投、四川、墨西哥","season":"臺灣多季採收，春秋常見","look":"紅綠色、細長尖錐、小指到一掌長、皮脆籽多","taste":[1,1,0,1,1],"ways":["炒香","熬醬","入湯"],"partners":"蒜頭、青蔥、豆干","seasoning":"豆豉、薑、米醋","sub":"用甜椒保留顏色和脆感，可減少辣感","dishNote":"辣椒蔥末炒香，加醬油煮開，現做現用","dish":["紅椒蔥花醬","少量切碎的辣椒與蔥末炒香，加入醬油煮開，現做現用。"],"tip":"切辣椒後洗手再碰眼鼻，辣度高可戴手套。","aroma":"辛辣度依品種與胎座而異，熟果有花果香"},
+{"id":"pumpkin","n":"南瓜","en":"Pumpkin","ja":"かぼちゃ","ko":"호박","alias":["金瓜","倭瓜","栗子南瓜"],"cat":"蔬菜","kind":"瓜類","no":"028","credit":["Infrogmation of New Orleans","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:FrenchMarketPumpkinsB.jpg"],"nutri":["TFDA","E6300103","栗子南瓜","生",[1.4,20.7,0.2,3.3,13.7,0.04,0.07,0.12,59.5,12,0.4,400,1,12,0.2]],"origin":"南北美洲的多個南瓜栽培群","region":"澎湖、嘉義、花蓮、日本","season":"臺灣春夏及秋冬分批採收","look":"橙或深綠皮、扁球有縱稜、兩拳到臉盆大、粉甜綿密","taste":[0,3,0,0,1],"ways":["清蒸","濃湯","烘烤"],"partners":"洋蔥、鮮乳、菇類","seasoning":"肉桂、黑胡椒","sub":"黃肉地瓜適合製泥，必要時加湯調稠度","dishNote":"去籽後和洋蔥煮軟壓泥，加鮮乳煮熱","dish":["南瓜濃湯","去籽切塊，和洋蔥煮軟壓細，拌入鮮乳再加熱。"],"tip":"切開去籽囊，包好冷藏，異常苦就丟棄","aroma":"栗子香明顯，烘烤後有焦糖香"},
+{"id":"cucumber","n":"小黃瓜","en":"Cucumber","ja":"きゅうり","ko":"오이","alias":["胡瓜","黃瓜","青瓜","小黄瓜"],"cat":"蔬菜","kind":"瓜類","no":"029","credit":["Stephen Ausmus, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:ARS_cucumber.jpg","https://commons.wikimedia.org/wiki/File:ARS_cucumber.jpg"],"nutri":["TFDA","E6400201","花胡瓜(有機)","生",[0.8,3.1,0.1,0.7,6.2,0.02,0.03,0.05,12.5,18,0.2,219,1,15,0.1]],"origin":"南亞，印度次大陸","region":"彰化、雲林、臺中","season":"臺灣全年，春夏常見","look":"深綠小刺點、細長圓柱、約一掌長、水分多且脆","taste":[0,1,0,1,0],"ways":["涼拌","沙拉","快炒"],"partners":"雞蛋、番茄、玉米","seasoning":"蒜、米醋、芝麻","sub":"嫩櫛瓜可代熱炒，脆感略低","dish":["拍拌小黃瓜","刷洗後拍裂切段，拌蒜末和米醋，冷藏入味。"],"tip":"保持乾爽，遠離冷風口，異常苦就丟棄","aroma":"清涼青瓜香，尾韻淡甜"},
 {"id":"wintermelon","n":"冬瓜","en":"Winter melon","ja":"冬瓜","ko":"동아","alias":["白瓜","白冬瓜","東瓜"],"cat":"蔬菜","kind":"瓜類","no":"030","credit":["WingkLEE","Public domain","https://commons.wikimedia.org/wiki/File:Winter_melon.jpg","https://commons.wikimedia.org/wiki/File:Winter_melon.jpg"],"nutri":["TFDA","E6200101","冬瓜","生、大果",[0.4,2.7,0.1,1.1,14.9,0.01,0.01,0.01,null,7,0.2,122,3,7,0.1]],"origin":"南亞至東南亞","region":"臺南、嘉義、高雄","season":"臺灣夏秋盛產","look":"青皮帶白粉、長圓大果、可長達數十公分、白肉細軟多汁","taste":[0,1,0,0,1],"ways":["燉湯","紅燒","清蒸"],"partners":"排骨、香菇、薑","seasoning":"白胡椒、香油","sub":"大黃瓜適合清湯，種籽先去除","dish":["冬瓜薑絲湯","去皮去籽切塊，和薑絲入湯煮到瓜肉半透明。"],"tip":"完整老瓜保持乾燥，切開後去籽包覆冷藏。","aroma":"煮後清甜，易吸收湯汁"},
 {"id":"luffa","n":"絲瓜","en":"Sponge gourd","ja":"へちま","ko":"수세미오이","alias":["菜瓜","水瓜","丝瓜"],"cat":"蔬菜","kind":"瓜類","no":"031","credit":["Salim_Khandoker","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Sponge_gourd_of_Bangladesh.jpg"],"nutri":["TFDA","E6800101","絲瓜","生",[1.1,3.9,0.1,1,6.5,0.02,0.02,0.08,39.3,10,0.2,117,0,10,0.1]],"origin":"南亞至東南亞熱帶地區","region":"澎湖、彰化、南投","season":"臺灣春末至秋初","look":"淡綠或翠綠、長筒有細稜、約兩掌長、熟後滑嫩","taste":[0,2,0,0,2],"ways":["清炒","煮湯","蒸煮"],"partners":"蛤蜊、雞蛋、薑絲","seasoning":"薑、蒜、白胡椒","sub":"冬瓜切薄片代煮，質地較不滑","dish":["絲瓜燴蛋","絲瓜切塊燜出水，倒入蛋液拌煮到完全熟透。"],"tip":"削皮後立即料理，若異常苦澀應丟棄。","aroma":"清甜瓜香，受熱後湯汁豐富"},
 {"id":"bitter","n":"苦瓜","en":"Bitter melon","ja":"ゴーヤー","ko":"여주","alias":["涼瓜","白玉苦瓜","山苦瓜"],"cat":"蔬菜","kind":"瓜類","no":"032","credit":["User Gsd97jks on en.wikipedia","Public domain","https://commons.wikimedia.org/wiki/File:Bittermelonfruit.jpg","https://commons.wikimedia.org/wiki/File:Bittermelonfruit.jpg"],"nutri":["TFDA","E6500201","苦瓜(青皮)","生、白苦瓜",[0.9,4.2,0.1,3.6,53,0.05,0.03,0.06,65,19,0.2,198,1,15,0.2]],"origin":"熱帶非洲至亞洲栽培群","region":"屏東、嘉義、花蓮","season":"臺灣春夏至初秋","look":"乳白或青綠、瘤狀長紡錘、一至兩掌長、果肉脆厚","taste":[0,1,0,4,0],"ways":["汆燙","煲湯","快炒"],"partners":"鳳梨、排骨、雞蛋","seasoning":"豆豉、薑、蒜","sub":"白苦瓜多較溫和，可替代苦味較強的山苦瓜","dish":["苦瓜炒蛋","苦瓜去籽囊切薄片，汆燙後拌炒蛋液至熟。"],"tip":"避開壓傷，剖開後去除籽囊再冷藏。","aroma":"苦香濃，餘韻有甘味"},
-{"id":"zucchini","n":"櫛瓜","en":"Zucchini","ja":"ズッキーニ","ko":"주키니호박","alias":["夏南瓜","西葫蘆","翠玉瓜","西葫芦"],"cat":"蔬菜","kind":"瓜類","no":"033","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:Zucchini-Whole.jpg","https://commons.wikimedia.org/wiki/File:Zucchini-Whole.jpg"],"nutri":["TFDA","E7100201","綠櫛瓜","生",[2.2,1.8,0,0.9,25.3,0.06,0.06,0.11,null,19,0.8,417,0,18,0.6]],"origin":"美洲南瓜在義大利培育的夏南瓜","region":"南投、臺中、義大利","season":"臺灣秋末至春季","look":"綠或黃皮有細斑、長圓柱、約一掌長、細嫩有彈性","taste":[0,2,0,0,1],"ways":["香煎","烘烤","燉煮"],"partners":"番茄、茄子、起司","seasoning":"橄欖油、胡椒、百里香","sub":"嫩絲瓜可代燉菜，後放並減少加水","dish":["香煎櫛瓜","切厚圓片吸乾表面水分，兩面煎至柔軟微金黃。"],"tip":"完整帶皮存放，異常苦味的瓜應丟棄。","aroma":"輕柔瓜香，煎過帶甜味"},
-{"id":"chayote","n":"佛手瓜","en":"Chayote","ja":"ハヤトウリ","ko":"차요테","alias":["隼人瓜","合掌瓜","洋瓜"],"cat":"蔬菜","kind":"瓜類","no":"034","credit":["Taken by J. Stolfi","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:CutChayote.jpg"],"nutri":["TFDA","E6600101","隼人瓜","生",[0.7,5.2,0.1,1.6,4.2,0.01,0.02,0.05,29,21,0.2,110,6,9,0.2]],"origin":"墨西哥與中美洲","region":"花蓮、南投、臺東","season":"臺灣夏秋常見，山區依氣候而異","look":"淡綠、合掌梨形帶縫、約拳頭大、清脆細嫩","taste":[0,2,0,0,1],"ways":["快炒","燉湯","涼拌"],"partners":"紅蘿蔔、木耳、香菇","seasoning":"蒜、薑、白胡椒","sub":"大黃瓜去籽可代炒，水分較多","dish":["佛手瓜炒木耳","去中心籽切薄片，與泡發洗淨的木耳同炒至熟。"],"tip":"整顆擦乾保存，削皮有黏液時戴手套。","aroma":"清淡甘甜，香氣近黃瓜"},
-{"id":"broccoli","n":"青花菜","en":"Broccoli","ja":"ブロッコリー","ko":"브로콜리","alias":["綠花椰菜","西蘭花","綠花菜","西兰花"],"cat":"蔬菜","kind":"花菜類","no":"035","credit":["Kolforn","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:-2018-12-10_Broccoli%2C_Trimingham_%281%29.JPG"],"nutri":["TFDA","E5800402","青花菜(2021年取樣)","生",[3.4,6.5,0.4,2.8,62.6,0.07,0.11,0.19,37.2,30,1.2,349,13,22,0.7]],"origin":"地中海北岸，義大利甘藍栽培群","region":"嘉義、雲林、彰化","season":"臺灣秋末至春季","look":"深綠花球、樹冠狀、一到兩拳大、花蕾細密梗脆","taste":[0,2,0,1,2],"ways":["清蒸","汆燙","烘烤"],"partners":"雞蛋、香菇、蝦仁","seasoning":"檸檬、蒜、黑胡椒","sub":"白花椰菜梗緊實，略早入鍋","dish":["蒜香青花菜","切成相近大小的小朵，粗梗去硬皮，一起蒸熟後拌熟蒜末。"],"tip":"花蕾怕悶黃，洗前剖開沖掉縫隙中的泥沙。","aroma":"青菜香帶堅果尾韻"},
-{"id":"cauliflower","n":"白花椰菜","en":"Cauliflower","ja":"カリフラワー","ko":"콜리플라워","alias":["花椰菜","白花菜","菜花"],"cat":"蔬菜","kind":"花菜類","no":"036","credit":["Coyau","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Chou-fleur_02.jpg"],"nutri":["TFDA","E5800101","花椰菜","生",[1.8,4.5,0.1,2,62.2,0.04,0.05,0.21,61.5,21,0.6,266,14,12,0.3]],"origin":"地中海地區的甘藍栽培群","region":"彰化、嘉義、雲林","season":"臺灣秋冬到早春","look":"象牙白、團狀花球、約兩拳大、厚實細緻","taste":[0,2,0,1,2],"ways":["烘烤","炒煮","濃湯"],"partners":"馬鈴薯、洋蔥、起司","seasoning":"孜然、薑黃、黑胡椒","sub":"青花菜可代烤，花蕾細小宜縮短時間","dish":["香料烤花椰","分小朵拌油和孜然，平鋪烤至梗熟、邊緣微金黃。"],"tip":"保留包葉護住花球，烹煮前再拆朵。","aroma":"淡淡硫香，烤後有堅果香"},
-{"id":"daylily","n":"金針花","en":"Daylily buds","ja":"金針菜","ko":"원추리꽃봉오리","alias":["黃花菜","金針菜","乾金針"],"cat":"蔬菜","kind":"花菜類","no":"037","credit":["François Nguyen","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Dried_day_lily.jpg"],"nutri":["TFDA","E5910101","金針菜乾","乾貨",[14.3,65.4,1.8,19.8,0,0.02,0.57,2.33,null,134,7.6,1307,1485,119,3.7]],"origin":"東亞食用萱草栽培群","region":"花蓮赤科山、六十石山、臺東太麻里","season":"臺灣鮮蕾夏末初秋，乾品全年","look":"金黃或橙褐、細長花苞、約指長、乾品泡發後柔韌","taste":[0,2,0,1,2],"ways":["煲湯","燉煮","熱炒"],"partners":"香菇、木耳、排骨","seasoning":"薑、白胡椒","sub":"以香菇絲代入湯，可補鮮味但少了花香","dish":["金針木耳湯","選合格食用乾金針，依包裝洗泡棄水，再與木耳煮至全熟。"],"tip":"只選食品用金針，避免誤採觀賞花，留意亞硫酸鹽標示。","aroma":"清淡花香，乾品帶蜜香"},
-{"id":"artichoke","n":"朝鮮薊","en":"Globe artichoke","ja":"アーティチョーク","ko":"아티초크","alias":["洋薊","菜薊","朝鲜蓟"],"cat":"蔬菜","kind":"花菜類","no":"038","credit":["Trizek","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Artichaut_en_coupe.jpg"],"nutri":["USDA","169205","Artichokes, (globe or french), raw","生鮮",[3.27,10.51,0.15,5.4,11.7,0.072,0.066,0.116,68,44,1.28,370,94,60,0.49]],"origin":"地中海中西部","region":"義大利、西班牙、加州","season":"地中海春季及秋季","look":"綠或紫色、層層尖苞、拳頭大小、苞底和心肉嫩厚","taste":[0,2,0,2,1],"ways":["清蒸","烘烤","拌麵"],"partners":"馬鈴薯、番茄、起司","seasoning":"檸檬、橄欖油、黑胡椒","sub":"水浸朝鮮薊心瀝乾可代鮮心，鹽漬品先試味","dish":["檸檬蒸薊心","去外層硬苞和中心絨毛，取嫩心蒸軟，淋檸檬油。"],"tip":"切面易變褐，可抹檸檬汁，鮮苞留梗存放。","aroma":"帶堅果香與細微苦甘"},
-{"id":"asparagus","n":"蘆筍","en":"Asparagus","ja":"アスパラガス","ko":"아스파라거스","alias":["綠蘆筍","石刁柏","芦笋"],"cat":"蔬菜","kind":"莖菜類","no":"039","credit":["Evan-Amos","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Asparagus-Bundle.jpg"],"nutri":["TFDA","E1700201","綠蘆筍","生",[1.3,4.5,0.2,1.4,9.7,0.07,0.13,0.1,26.8,15,1,220,6,11,0.3]],"origin":"歐洲、北非至西亞","region":"臺南、雲林、彰化","season":"臺灣春季到初秋","look":"綠白或紫、細長筍尖、約一掌半長、嫩端細軟尾端纖維多","taste":[0,2,0,2,1],"ways":["香煎","清蒸","汆燙"],"partners":"鮭魚、雞蛋、蘑菇","seasoning":"檸檬、蒜、胡椒","sub":"四季豆可替代細長脆感，需充分煮熟","dish":["檸香蘆筍","去掉硬梗，筍尖朝上蒸熟，加檸檬屑和少許橄欖油。"],"tip":"尾端包微濕紙，筍尖保持乾爽直立冷藏。","aroma":"清新的豆香與細微甘苦"},
+{"id":"zucchini","n":"櫛瓜","en":"Zucchini","ja":"ズッキーニ","ko":"주키니호박","alias":["夏南瓜","西葫蘆","翠玉瓜","西葫芦"],"cat":"蔬菜","kind":"瓜類","no":"033","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:Zucchini-Whole.jpg","https://commons.wikimedia.org/wiki/File:Zucchini-Whole.jpg"],"nutri":["TFDA","E7100201","綠櫛瓜","生",[2.2,1.8,0,0.9,25.3,0.06,0.06,0.11,null,19,0.8,417,0,18,0.6]],"origin":"美洲南瓜在義大利培育的夏南瓜","region":"南投、臺中、義大利","season":"臺灣秋末至春季","look":"綠或黃皮有細斑、長圓柱、約一掌長、細嫩有彈性","taste":[0,2,0,0,1],"ways":["香煎","烘烤","燉煮"],"partners":"番茄、茄子、起司","seasoning":"橄欖油、胡椒、百里香","sub":"嫩絲瓜可代燉菜，後放並減少加水","dishNote":"切厚片擦乾，兩面煎軟至金黃","dish":["香煎櫛瓜","切厚圓片吸乾表面水分，兩面煎至柔軟微金黃。"],"tip":"完整帶皮存放，異常苦味的瓜應丟棄。","aroma":"輕柔瓜香，煎過帶甜味"},
+{"id":"chayote","n":"佛手瓜","en":"Chayote","ja":"ハヤトウリ","ko":"차요테","alias":["隼人瓜","合掌瓜","洋瓜"],"cat":"蔬菜","kind":"瓜類","no":"034","credit":["Taken by J. Stolfi","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:CutChayote.jpg"],"nutri":["TFDA","E6600101","隼人瓜","生",[0.7,5.2,0.1,1.6,4.2,0.01,0.02,0.05,29,21,0.2,110,6,9,0.2]],"origin":"墨西哥與中美洲","region":"花蓮、南投、臺東","season":"臺灣夏秋常見，山區依氣候而異","look":"淡綠、合掌梨形帶縫、約拳頭大、清脆細嫩","taste":[0,2,0,0,1],"ways":["快炒","燉湯","涼拌"],"partners":"紅蘿蔔、木耳、香菇","seasoning":"蒜、薑、白胡椒","sub":"大黃瓜去籽可代炒，水分較多","dishNote":"去籽切片，與洗好的泡發木耳炒熟","dish":["佛手瓜炒木耳","去中心籽切薄片，與泡發洗淨的木耳同炒至熟。"],"tip":"整顆擦乾保存，削皮有黏液時戴手套。","aroma":"清淡甘甜，香氣近黃瓜"},
+{"id":"broccoli","n":"青花菜","en":"Broccoli","ja":"ブロッコリー","ko":"브로콜리","alias":["綠花椰菜","西蘭花","綠花菜","西兰花"],"cat":"蔬菜","kind":"花菜類","no":"035","credit":["Kolforn","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:-2018-12-10_Broccoli%2C_Trimingham_%281%29.JPG"],"nutri":["TFDA","E5800402","青花菜(2021年取樣)","生",[3.4,6.5,0.4,2.8,62.6,0.07,0.11,0.19,37.2,30,1.2,349,13,22,0.7]],"origin":"地中海北岸，義大利甘藍栽培群","region":"嘉義、雲林、彰化","season":"臺灣秋末至春季","look":"深綠花球、樹冠狀、一到兩拳大、花蕾細密梗脆","taste":[0,2,0,1,2],"ways":["清蒸","汆燙","烘烤"],"partners":"雞蛋、香菇、蝦仁","seasoning":"檸檬、蒜、黑胡椒","sub":"白花椰菜梗緊實，略早入鍋","dishNote":"分小朵，粗梗去皮，蒸熟拌熟蒜末","dish":["蒜香青花菜","切成相近大小的小朵，粗梗去硬皮，一起蒸熟後拌熟蒜末。"],"tip":"花蕾怕悶黃，洗前剖開沖掉縫隙中的泥沙。","aroma":"青菜香帶堅果尾韻"},
+{"id":"cauliflower","n":"白花椰菜","en":"Cauliflower","ja":"カリフラワー","ko":"콜리플라워","alias":["花椰菜","白花菜","菜花"],"cat":"蔬菜","kind":"花菜類","no":"036","credit":["Coyau","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Chou-fleur_02.jpg"],"nutri":["TFDA","E5800101","花椰菜","生",[1.8,4.5,0.1,2,62.2,0.04,0.05,0.21,61.5,21,0.6,266,14,12,0.3]],"origin":"地中海地區的甘藍栽培群","region":"彰化、嘉義、雲林","season":"臺灣秋冬到早春","look":"象牙白、團狀花球、約兩拳大、厚實細緻","taste":[0,2,0,1,2],"ways":["烘烤","炒煮","濃湯"],"partners":"馬鈴薯、洋蔥、起司","seasoning":"孜然、薑黃、黑胡椒","sub":"青花菜可代烤，花蕾細小宜縮短時間","dishNote":"分小朵拌油和孜然，烤至梗熟邊金黃","dish":["香料烤花椰","分小朵拌油和孜然，平鋪烤至梗熟、邊緣微金黃。"],"tip":"保留包葉護住花球，烹煮前再拆朵。","aroma":"淡淡硫香，烤後有堅果香"},
+{"id":"daylily","n":"金針花","en":"Daylily buds","ja":"金針菜","ko":"원추리꽃봉오리","alias":["黃花菜","金針菜","乾金針"],"cat":"蔬菜","kind":"花菜類","no":"037","credit":["François Nguyen","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Dried_day_lily.jpg"],"nutri":["TFDA","E5910101","金針菜乾","乾貨",[14.3,65.4,1.8,19.8,0,0.02,0.57,2.33,null,134,7.6,1307,1485,119,3.7]],"origin":"東亞食用萱草栽培群","region":"花蓮赤科山、六十石山、臺東太麻里","season":"臺灣鮮蕾夏末初秋，乾品全年","look":"金黃或橙褐、細長花苞、約指長、乾品泡發後柔韌","taste":[0,2,0,1,2],"ways":["煲湯","燉煮","熱炒"],"partners":"香菇、木耳、排骨","seasoning":"薑、白胡椒","sub":"以香菇絲代入湯，可補鮮味但少了花香","dishNote":"食用乾金針依標示洗泡棄水，與木耳煮透","dish":["金針木耳湯","選合格食用乾金針，依包裝洗泡棄水，再與木耳煮至全熟。"],"tip":"選食用金針，勿採觀賞花，留意亞硫酸鹽","aroma":"清淡花香，乾品帶蜜香"},
+{"id":"artichoke","n":"朝鮮薊","en":"Globe artichoke","ja":"アーティチョーク","ko":"아티초크","alias":["洋薊","菜薊","朝鲜蓟"],"cat":"蔬菜","kind":"花菜類","no":"038","credit":["Trizek","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Artichaut_en_coupe.jpg"],"nutri":["USDA","169205","Artichokes, (globe or french), raw","生鮮",[3.27,10.51,0.15,5.4,11.7,0.072,0.066,0.116,68,44,1.28,370,94,60,0.49]],"origin":"地中海中西部","region":"義大利、西班牙、加州","season":"地中海春季及秋季","look":"綠或紫色、層層尖苞、拳頭大小、苞底和心肉嫩厚","taste":[0,2,0,2,1],"ways":["清蒸","烘烤","拌麵"],"partners":"馬鈴薯、番茄、起司","seasoning":"檸檬、橄欖油、黑胡椒","sub":"水浸朝鮮薊心瀝乾可代鮮心，鹽漬品先試味","dishNote":"去硬苞與絨毛，嫩心蒸軟淋檸檬油","dish":["檸檬蒸薊心","去外層硬苞和中心絨毛，取嫩心蒸軟，淋檸檬油。"],"tip":"切面易變褐，可抹檸檬汁，鮮苞留梗存放。","aroma":"帶堅果香與細微苦甘"},
+{"id":"asparagus","n":"蘆筍","en":"Asparagus","ja":"アスパラガス","ko":"아스파라거스","alias":["綠蘆筍","石刁柏","芦笋"],"cat":"蔬菜","kind":"莖菜類","no":"039","credit":["Evan-Amos","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Asparagus-Bundle.jpg"],"nutri":["TFDA","E1700201","綠蘆筍","生",[1.3,4.5,0.2,1.4,9.7,0.07,0.13,0.1,26.8,15,1,220,6,11,0.3]],"origin":"歐洲、北非至西亞","region":"臺南、雲林、彰化","season":"臺灣春季到初秋","look":"綠白或紫、細長筍尖、約一掌半長、嫩端細軟尾端纖維多","taste":[0,2,0,2,1],"ways":["香煎","清蒸","汆燙"],"partners":"鮭魚、雞蛋、蘑菇","seasoning":"檸檬、蒜、胡椒","sub":"四季豆可替代細長脆感，需充分煮熟","dishNote":"去硬梗，筍尖朝上蒸熟，拌檸檬和橄欖油","dish":["檸香蘆筍","去掉硬梗，筍尖朝上蒸熟，加檸檬屑和少許橄欖油。"],"tip":"尾端包微濕紙，筍尖保持乾爽直立冷藏。","aroma":"清新的豆香與細微甘苦"},
 {"id":"celery","n":"芹菜","en":"Celery","ja":"セロリ","ko":"셀러리","alias":["西洋芹","西芹","旱芹"],"cat":"蔬菜","kind":"莖菜類","no":"040","credit":["Lombroso","Public domain","https://commons.wikimedia.org/wiki/File:Celery_1.jpg","https://commons.wikimedia.org/wiki/File:Celery_1.jpg"],"nutri":["TFDA","E3700202","芹菜","生、本地種",[0.8,3.8,0.2,1.6,5.3,0.01,0.04,0.06,null,81,1.1,306,85,11,0.2]],"origin":"地中海至歐亞濕地","region":"彰化、雲林、臺中","season":"臺灣秋末至春季","look":"嫩綠中空或槽形葉柄、一至兩掌長、纖維脆爽","taste":[0,1,1,2,1],"ways":["快炒","煮湯","拌餡"],"partners":"豆干、香菇、花枝","seasoning":"蒜、薑、白胡椒","sub":"西洋芹切細絲可代本地芹，味道較溫和","dish":["芹香豆干","芹菜去粗纖維切段，與煎香的豆干拌炒至熟。"],"tip":"葉與莖可分開保存，用紙包梗避免失水。","aroma":"濃郁辛香與清涼草味"},
-{"id":"bamboo","n":"竹筍","en":"Bamboo shoots","ja":"たけのこ","ko":"죽순","alias":["筍子","綠竹筍","竹笋"],"cat":"蔬菜","kind":"莖菜類","no":"041","credit":["Haragayato","CC BY-SA 2.5","https://creativecommons.org/licenses/by-sa/2.5","https://commons.wikimedia.org/wiki/File:Bamboo_sprout2.JPG"],"nutri":["TFDA","E1500101","綠竹筍","生",[1.7,4.7,0.2,1.7,5,0.07,0.06,0.08,null,10,0.8,303,0,11,0.9]],"origin":"東亞及東南亞的食用竹類","region":"新北、桃園、南投","season":"臺灣綠竹筍夏季，冬筍冬季","look":"褐綠筍殼奶白心、圓錐狀、一掌起、細脆有層次","taste":[0,2,0,1,2],"ways":["煮湯","燜煮","涼拌"],"partners":"排骨、雞肉、香菇","seasoning":"薑、醬油、白胡椒","sub":"已煮熟的包裝筍可代鮮筍，按包裝加熱","dish":["鮮筍雞湯","以已去殼切片、水煮熟透並棄煮水的筍，和雞肉煮到全熟。"],"tip":"鮮筍不生食，剝殼切片以充足清水煮透後倒掉煮水。","aroma":"鮮甜帶清雅竹香"},
+{"id":"bamboo","n":"竹筍","en":"Bamboo shoots","ja":"たけのこ","ko":"죽순","alias":["筍子","綠竹筍","竹笋"],"cat":"蔬菜","kind":"莖菜類","no":"041","credit":["Haragayato","CC BY-SA 2.5","https://creativecommons.org/licenses/by-sa/2.5","https://commons.wikimedia.org/wiki/File:Bamboo_sprout2.JPG"],"nutri":["TFDA","E1500101","綠竹筍","生",[1.7,4.7,0.2,1.7,5,0.07,0.06,0.08,null,10,0.8,303,0,11,0.9]],"origin":"東亞及東南亞的食用竹類","region":"新北、桃園、南投","season":"臺灣綠竹筍夏季，冬筍冬季","look":"褐綠筍殼奶白心、圓錐狀、一掌起、細脆有層次","taste":[0,2,0,1,2],"ways":["煮湯","燜煮","涼拌"],"partners":"排骨、雞肉、香菇","seasoning":"薑、醬油、白胡椒","sub":"已煮熟的包裝筍可代鮮筍，按包裝加熱","dishNote":"筍去殼切片煮透棄水，再與雞肉煮熟","dish":["鮮筍雞湯","以已去殼切片、水煮熟透並棄煮水的筍，和雞肉煮到全熟。"],"tip":"鮮筍勿生吃，剝殼切片用足量水煮透棄水","aroma":"鮮甜帶清雅竹香"},
 {"id":"waterbamboo","n":"茭白筍","en":"Water bamboo","ja":"マコモダケ","ko":"줄풀순","alias":["茭白","筊白筍","美人腿","菰筍"],"cat":"蔬菜","kind":"莖菜類","no":"042","credit":["Micromesistius","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Wild_rice_stems.jpg"],"nutri":["TFDA","E1300101","茭白筍","生",[1.3,4,0.2,2.1,5.2,0.05,0.05,0.09,62.7,3,0.4,219,5,7,0.2]],"origin":"東亞河湖水域","region":"南投埔里、三芝、宜蘭","season":"臺灣春末至秋季，依栽培方式而異","look":"淡綠葉鞘白筍心、長紡錘、一掌多長、脆嫩多汁","taste":[0,2,0,0,2],"ways":["熱炒","清蒸","烘烤"],"partners":"甜椒、木耳、肉片","seasoning":"薑、蒜、胡椒","sub":"熟綠竹筍可替脆炒，切片厚度保持一致","dish":["茭白筍炒甜椒","去葉鞘切斜片，先炒筍片，加入甜椒絲炒熟。"],"tip":"保留外層葉鞘防乾，料理前剝除。","aroma":"淡淡稻草清香與甜味"},
 {"id":"celtuce","n":"萵筍","en":"Celtuce","ja":"茎レタス","ko":"줄기상추","alias":["莖萵苣","萵苣筍","莴笋"],"cat":"蔬菜","kind":"莖菜類","no":"043","credit":["Downtowngal","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Celtuce.jpg"],"nutri":["TFDA","E1800101","嫩莖萵苣","生",[1,3.1,0.2,1.2,4,0.03,0.01,null,null,16,0.3,310,22,16,0.2]],"origin":"萵苣在中國培育的食莖品系","region":"四川、雲南、臺灣中部","season":"臺灣秋冬至春季","look":"外青白內翠綠、粗棒形、約一至兩掌長、細脆清爽","taste":[0,1,0,2,1],"ways":["快炒","涼拌","燉煮"],"partners":"木耳、紅蘿蔔、豆干","seasoning":"蒜、花椒、米醋","sub":"去皮青花菜梗可替脆炒，纖維稍粗","dish":["木耳炒萵筍","削去外層硬皮與老筋，切菱形片和木耳炒熟。"],"tip":"葉和莖分開包，削皮後密封防乾。","aroma":"清苦帶甘，香氣像萵苣葉"},
-{"id":"scallion","n":"青蔥","en":"Scallion","ja":"青ねぎ","ko":"쪽파","alias":["蔥","香蔥","蔥花","小蔥","青葱"],"cat":"蔬菜","kind":"蔥蒜類","no":"044","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:CSA-Red-Spring-Onions.jpg","https://commons.wikimedia.org/wiki/File:CSA-Red-Spring-Onions.jpg"],"nutri":["TFDA","E23001","青蔥平均值","生",[1.3,6.6,0.2,2.2,15.3,0.06,0.07,0.08,52.2,38,0.6,194,1,14,0.3]],"origin":"東北亞栽培蔥類","region":"宜蘭三星、彰化、雲林","season":"臺灣全年，涼季蔥白肥厚","look":"青筒葉白色假莖、長約兩掌、脆嫩多汁","taste":[0,1,0,1,2],"ways":["爆香","拌餡","煮湯"],"partners":"雞蛋、豆腐、薑","seasoning":"香油、醬油","sub":"韭菜可代熟餡，味道更濃，蔥白可用洋蔥代替","dish":["蔥花厚蛋","蔥白先炒香，拌入蛋液與蔥綠，分層捲起煎至全熟。"],"tip":"蔥白、蔥綠切分吸乾，可分袋冷凍供熱炒。","aroma":"生時辛香，炒後轉甜"},
-{"id":"onion","n":"洋蔥","en":"Onion","ja":"たまねぎ","ko":"양파","alias":["圓蔥","玉蔥","洋葱"],"cat":"蔬菜","kind":"蔥蒜類","no":"045","credit":["Colin","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg"],"nutri":["TFDA","E2400301","黃洋蔥","生",[1,9.5,0.2,1.4,4.7,0.03,0.01,0.09,6.9,20,0.4,157,2,9,0.3]],"origin":"中西亞，起源仍有多種說法","region":"屏東恆春、彰化、日本北海道","season":"臺灣冬末至春季","look":"黃紅或白、圓球層瓣、拳頭大小、脆嫩含汁","taste":[0,3,0,1,2],"ways":["炒香","燉湯","烘烤"],"partners":"番茄、牛肉、馬鈴薯","seasoning":"黑胡椒、百里香","sub":"紅蔥頭辛香較濃，炒香時減量","dish":["金黃洋蔥湯","切細絲用小火慢炒到金黃，加蔬菜高湯煮至柔軟。"],"tip":"完整乾燥洋蔥與馬鈴薯分放，切後密封冷藏。","aroma":"辛甜硫香，慢炒有焦糖味"},
+{"id":"scallion","n":"青蔥","en":"Scallion","ja":"青ねぎ","ko":"쪽파","alias":["蔥","香蔥","蔥花","小蔥","青葱"],"cat":"蔬菜","kind":"蔥蒜類","no":"044","credit":["Evan-Amos","Public domain","https://commons.wikimedia.org/wiki/File:CSA-Red-Spring-Onions.jpg","https://commons.wikimedia.org/wiki/File:CSA-Red-Spring-Onions.jpg"],"nutri":["TFDA","E23001","青蔥平均值","生",[1.3,6.6,0.2,2.2,15.3,0.06,0.07,0.08,52.2,38,0.6,194,1,14,0.3]],"origin":"東北亞栽培蔥類","region":"宜蘭三星、彰化、雲林","season":"臺灣全年，涼季蔥白肥厚","look":"青筒葉白色假莖、長約兩掌、脆嫩多汁","taste":[0,1,0,1,2],"ways":["爆香","拌餡","煮湯"],"partners":"雞蛋、豆腐、薑","seasoning":"香油、醬油","sub":"韭菜可代熟餡，味道更濃，蔥白可用洋蔥代替","dishNote":"蔥白炒香，加蔥綠與蛋液，捲起煎熟","dish":["蔥花厚蛋","蔥白先炒香，拌入蛋液與蔥綠，分層捲起煎至全熟。"],"tip":"蔥白、蔥綠切分吸乾，可分袋冷凍供熱炒。","aroma":"生時辛香，炒後轉甜"},
+{"id":"onion","n":"洋蔥","en":"Onion","ja":"たまねぎ","ko":"양파","alias":["圓蔥","玉蔥","洋葱"],"cat":"蔬菜","kind":"蔥蒜類","no":"045","credit":["Colin","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Mixed_onions.jpg"],"nutri":["TFDA","E2400301","黃洋蔥","生",[1,9.5,0.2,1.4,4.7,0.03,0.01,0.09,6.9,20,0.4,157,2,9,0.3]],"origin":"中西亞，起源仍有多種說法","region":"屏東恆春、彰化、日本北海道","season":"臺灣冬末至春季","look":"黃紅或白、圓球層瓣、拳頭大小、脆嫩含汁","taste":[0,3,0,1,2],"ways":["炒香","燉湯","烘烤"],"partners":"番茄、牛肉、馬鈴薯","seasoning":"黑胡椒、百里香","sub":"紅蔥頭辛香較濃，炒香時減量","dishNote":"切絲慢炒至金黃，加入蔬菜高湯煮軟","dish":["金黃洋蔥湯","切細絲用小火慢炒到金黃，加蔬菜高湯煮至柔軟。"],"tip":"完整乾燥洋蔥與馬鈴薯分放，切後密封冷藏。","aroma":"辛甜硫香，慢炒有焦糖味"},
 {"id":"garlic","n":"蒜頭","en":"Garlic","ja":"にんにく","ko":"마늘","alias":["大蒜","蒜","蒜瓣","蒜末","蒜头"],"cat":"蔬菜","kind":"蔥蒜類","no":"046","credit":["Dubravko Sorić SoraZG on Flickr","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Opened_garlic_bulb_with_garlic_clove.jpg"],"nutri":["TFDA","E2100101","大蒜","乾貨",[6.7,26.4,0.2,4.2,8.3,0.17,0.06,0.94,44.8,11,1.1,423,4,20,0.8]],"origin":"中亞栽培群","region":"雲林、彰化、臺南","season":"臺灣春季採收，乾蒜全年","look":"白或紫皮、小球由多瓣組成、單瓣約指節大、緻密脆硬","taste":[0,1,0,1,2],"ways":["爆香","烘烤","熬湯"],"partners":"青花菜、香菇、雞肉","seasoning":"黑胡椒、辣椒、醬油","sub":"熟蒜泥可替鮮蒜，晚放避免焦苦","dish":["蒜香菇片","菇片煎香，放入蒜末輕炒，添水煮熟收汁。"],"tip":"剝瓣後冷藏，勿將自製蒜油在常溫久放。","aroma":"切碎後辛香鮮明，烤熟轉甜"},
 {"id":"chive","n":"韭菜","en":"Garlic chives","ja":"にら","ko":"부추","alias":["韭","扁韭","Chinese chives"],"cat":"蔬菜","kind":"蔥蒜類","no":"047","credit":["Mohamed Yahya","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Garlic_chives_1.jpg"],"nutri":["TFDA","E2600201","韮菜","生",[1.9,3.9,0.4,2.4,18.7,0.05,0.1,0.12,158.3,56,1.4,312,2,18,0.4]],"origin":"東亞溫帶的食用蔥屬","region":"彰化、桃園、臺中","season":"臺灣全年，春秋常見","look":"深綠、帶狀扁葉、約兩掌長、嫩而微韌","taste":[0,1,0,1,2],"ways":["炒蛋","煎餅","拌餡"],"partners":"雞蛋、豆干、冬粉","seasoning":"白胡椒、香油","sub":"青蔥綠段代替餡料，蒜香較弱","dish":["韭菜蛋餅","韭菜切小段拌入麵糊與蛋液，小火兩面煎熟。"],"tip":"根部去除過多泥土，束鬆一點，避免悶爛。","aroma":"有蒜香與辛甜味"},
 {"id":"shallot","n":"紅蔥頭","en":"Shallot","ja":"エシャロット","ko":"샬롯","alias":["小紅蔥","乾蔥","火蔥","红葱头"],"cat":"蔬菜","kind":"蔥蒜類","no":"048","credit":["Charles P.（依原圖著作權說明推定）","Public domain","https://commons.wikimedia.org/wiki/File:Shallots_-_sliced_and_whole.jpg","https://commons.wikimedia.org/wiki/File:Shallots_-_sliced_and_whole.jpg"],"nutri":["TFDA","E2500101","紅蔥頭","生",[3.4,16.4,0.3,2.5,4.3,0.08,0.04,0.17,null,21,0.7,298,16,19,0.5]],"origin":"西亞至中亞的分球洋蔥栽培群","region":"臺南、嘉義、雲林","season":"臺灣冬末春季，乾品全年","look":"紫紅薄皮、水滴形小鱗莖、兩三指寬、層瓣細實","taste":[0,2,0,1,2],"ways":["爆香","燉煮","炒醬"],"partners":"芋頭、米、香菇","seasoning":"醬油、白胡椒","sub":"用洋蔥小丁替代炒香，水分較多需慢炒","dish":["紅蔥拌飯","紅蔥頭切細絲慢炒至金黃，趁香拌進熱飯。"],"tip":"整顆乾品通風保存，切片後密封冷藏。","aroma":"辛香集中，炒後甜香持久"},
-{"id":"mungsprout","n":"綠豆芽","en":"Mung bean sprouts","ja":"緑豆もやし","ko":"숙주나물","alias":["銀芽","豆芽菜","绿豆芽"],"cat":"蔬菜","kind":"芽菜類","no":"049","credit":["국립국어원","CC BY-SA 2.0 kr","https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en","https://commons.wikimedia.org/wiki/File:Mung_bean_sprouts.jpg"],"nutri":["TFDA","E7700701","綠豆芽","生",[2.3,4.1,0.2,1.3,7.1,0.04,0.11,0.09,27.6,56,0.8,128,16,14,0.3]],"origin":"綠豆起源於南亞，芽菜在各地培育","region":"臺灣各地芽菜場、東南亞","season":"室內培育全年供應","look":"白莖黃綠芽、細長彎曲、約指長、脆嫩水潤","taste":[0,1,0,1,1],"ways":["快炒","燙拌","煮麵"],"partners":"韭菜、豆干、米粉","seasoning":"蒜、米醋、胡椒","sub":"黃豆芽豆瓣較大，先煮久一點至熟透","dish":["韭菜豆芽","洗淨瀝乾，與韭菜段和豆干絲翻炒到芽菜完全熟透。"],"tip":"選持續冷藏的芽菜，即使芽菜看起來乾淨也應充分煮熟。","aroma":"清爽豆香，熟後帶甜"},
-{"id":"soysprout","n":"黃豆芽","en":"Soybean sprouts","ja":"大豆もやし","ko":"콩나물","alias":["大豆芽","黃豆芽菜","黄豆芽"],"cat":"蔬菜","kind":"芽菜類","no":"050","credit":["Hyeon-Jeong Suk","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Kongnamul_%28soybean_sprout%29_2.jpg"],"nutri":["TFDA","E7700401","黃豆芽","生",[5.3,5,1.6,3.3,3.3,0.09,0.1,0.18,111.2,19,1.1,274,7,32,0.8]],"origin":"黃豆馴化於東亞，發芽品各地培育","region":"臺灣、韓國、中國東北","season":"室內培育全年供應","look":"乳白粗莖黃色豆瓣、約一掌長、脆中帶粉","taste":[0,2,0,1,2],"ways":["煮湯","拌菜","快炒"],"partners":"豆腐、白蘿蔔、青蔥","seasoning":"芝麻、蒜、香油","sub":"綠豆芽較細，可後放並確保煮熟","dish":["黃豆芽蘿蔔湯","切絲蘿蔔和豆芽煮到莖與豆瓣全熟，再加蔥花。"],"tip":"芽菜全程冷藏，勿試吃生芽或未熟豆瓣。","aroma":"豆香明顯，煮湯味鮮"},
-{"id":"kelp","n":"海帶","en":"Kelp","ja":"こんぶ","ko":"다시마","alias":["海帶結","海帶絲","海带"],"cat":"藻類","kind":"海藻類","no":"051","credit":["freddy an","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Dasima_2.jpg"],"nutri":["TFDA","F0700104","海帶結","生",[0.8,3.6,0.1,2.4,0.1,0.01,0.01,0.29,91.8,78,1.3,7,230,22,0.1]],"origin":"西北太平洋溫冷海域","region":"山東、遼寧、日本、韓國","season":"北半球多春夏採收，加工品全年","look":"深褐至橄欖綠、厚帶狀可打結、原藻可達數公尺、滑韌有彈性","taste":[0,1,2,0,4],"ways":["滷煮","涼拌","燉湯"],"partners":"豆干、白蘿蔔、排骨","seasoning":"薑、米醋、醬油","sub":"泡發昆布可切條替代，先確認鹽漬程度","dish":["海帶結燉蘿蔔","按標示把海帶結洗淨脫鹽，加白蘿蔔和薑片燉至軟透。"],"tip":"本頁以濕海帶結為例，乾貨和鹽漬品依各自標示保存。","aroma":"海洋香與鮮味，鹽度依加工而異"},
-{"id":"kombu","n":"昆布","en":"Dried kombu","ja":"だし昆布","ko":"건다시마","alias":["高湯昆布","乾昆布","昆布片"],"cat":"藻類","kind":"海藻類","no":"052","credit":["Alice Wiegand, ( Lyzzy )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Kombu.jpg"],"nutri":["MEXT","JP09017","（こんぶ類） まこんぶ 素干し 乾","乾製真昆布",[5.8,64.3,1.3,32.1,29,0.26,0.31,0.03,240,780,3.2,6100,2600,530,0.9]],"origin":"西北太平洋冷水海域","region":"日本北海道、青森、韓國","season":"日本夏季採收曬製，乾品全年","look":"深褐近黑、扁平寬長帶、乾片約一至數掌長、乾硬泡後柔韌","taste":[0,1,2,0,4],"ways":["熬湯","燉煮","煮飯"],"partners":"香菇、豆腐、白蘿蔔","seasoning":"味噌、醬油","sub":"乾香菇可作鮮味湯底，風味轉為木質香","dish":["昆布菇湯","乾昆布拂去砂粒，依標示泡發，與香菇同煮成湯底。"],"tip":"乾品防濕，泡發後按濕食冷藏。","aroma":"鮮味厚實，海潮香柔和"},
-{"id":"wakame","n":"裙帶菜","en":"Wakame","ja":"わかめ","ko":"미역","alias":["海帶芽","若布","裙带菜"],"cat":"藻類","kind":"海藻類","no":"053","credit":["division, CSIRO","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_952_Undaria_pinnatifida_Japanese_kelp.jpg"],"nutri":["TFDA","F0800101","裙帶菜","生、經鹽醃脫水處理",[5,11.6,0,10.1,0,0.02,0,0,17.6,346,12.6,504,9172,123,1.1]],"origin":"西北太平洋沿岸","region":"日本三陸、韓國、遼寧","season":"日本與韓國冬末至春季","look":"橄欖綠、裂葉裙帶形、切碎後拇指大、薄滑爽嫩","taste":[0,1,3,0,3],"ways":["煮湯","涼拌","燉煮"],"partners":"豆腐、小黃瓜、雞蛋","seasoning":"味噌、芝麻、米醋","sub":"海帶芽同類商品可替換，乾重和濕重不同","dish":["裙帶菜豆腐湯","鹽漬裙帶菜依標示脫鹽，切段和豆腐入湯煮熟。"],"tip":"此處為鹽漬品，依包裝冷藏，脫鹽後盡快用。","aroma":"鮮明海味，鹽漬品脫鹽後較淡"},
-{"id":"nori","n":"紫菜","en":"Laver","ja":"海苔","ko":"김","alias":["海苔","乾紫菜","Nori"],"cat":"藻類","kind":"海藻類","no":"054","credit":["Alice Wiegand, ( Lyzzy )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Nori.jpg"],"nutri":["TFDA","F0210101","紫菜","乾貨",[28.1,47.9,0.9,29,0,0.32,2.17,0.56,281.2,342,56.2,2754,968,363,3.7]],"origin":"東亞等沿海的可食紅藻","region":"福建、日本有明海、韓國全羅南道","season":"東亞秋冬到春初，乾品全年","look":"紫黑或墨綠、薄片或皺團、一張約掌到紙張大、乾脆遇水柔軟","taste":[0,1,1,0,4],"ways":["煮湯","包飯","拌飯"],"partners":"雞蛋、豆腐、白飯","seasoning":"芝麻、醬油","sub":"無調味海苔可剪碎代用，烤過香氣較重","dish":["紫菜蛋花湯","乾紫菜依包裝清理，投入滾湯，淋蛋液煮到全熟。"],"tip":"取用乾燥器具，開袋後立即封緊防潮。","aroma":"烘烤有堅果香和海洋鮮味"},
-{"id":"seagrape","n":"海葡萄","en":"Sea grapes","ja":"海ぶどう","ko":"바다포도","alias":["綠色魚子醬","長莖葡萄蕨藻"],"cat":"藻類","kind":"海藻類","no":"055","credit":["663highland","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Umibudou_at_Miyakojima01s3s2850.jpg"],"nutri":["TFDA","F1100101","長莖葡萄蕨藻","生、室溫盒裝",[0.2,1.3,0,0.5,0,0,0.01,0,56.6,30,0.3,38,939,89,0]],"origin":"印度洋至西太平洋熱帶沿岸","region":"沖繩、菲律賓、臺灣南部","season":"暖海域夏季旺，養殖可全年供應","look":"翠綠半透明、小珠約數毫米、分枝成串、咬下爆漿","taste":[0,1,3,0,2],"ways":["涼拌","配菜","蓋飯"],"partners":"小黃瓜、豆腐、白飯","seasoning":"柑橘汁、米醋","sub":"燙熟裙帶菜可代海藻配菜，沒有珠狀口感","dish":["海葡萄拌瓜","選明示可直接食用的產品，按標示處理，搭配洗淨的瓜片，吃前再蘸醬。"],"tip":"活藻低溫易萎縮，鹽水包及即食品保存條件不同，以商品標示為準。","aroma":"清鹹海味，帶海水氣息"},
-{"id":"strawberry","n":"草莓","en":"Strawberry","ja":"いちご","ko":"딸기","alias":["士多啤梨","草苺","苺","ストロベリー"],"cat":"水果","kind":"莓果類","no":"056","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg"],"nutri":["TFDA","D1400101","草莓","鮮果",[1,9.3,0.2,1.8,69.2,0.02,0.04,0.06,82.8,16,0.3,199,7,14,0.1]],"origin":"現代栽培草莓源於歐洲育成的美洲種間雜交","region":"苗栗大湖、臺中、日本栃木","season":"臺灣冬季到春季","look":"鮮紅帶綠萼、心形或圓錐、約拇指大、柔嫩多汁有細籽","taste":[2,3,0,0,0],"ways":["鮮食","甜點","熬醬"],"partners":"牛奶、優格、香蕉","seasoning":"香草、檸檬汁","sub":"覆盆莓酸度較高，適合果醬和淋醬","dish":["草莓優格杯","帶蒂輕洗瀝乾後去蒂切瓣，與優格、熟燕麥分層裝杯。"],"tip":"不要泡水久洗，挑除碰傷果，吃前再去萼。","aroma":"花果香帶清酸，熟果有糖果香"},
-{"id":"blueberry","n":"藍莓","en":"Blueberry","ja":"ブルーベリー","ko":"블루베리","alias":["藍苺","蓝莓"],"cat":"水果","kind":"莓果類","no":"057","credit":["Zirpe","CC BY-SA 2.5","https://creativecommons.org/licenses/by-sa/2.5","https://commons.wikimedia.org/wiki/File:Vaccinium_fruechte_reifestadien.jpg"],"nutri":["TFDA","D5000101","藍莓(台灣)","冷藏盒裝",[0.5,13.6,0.3,1.8,6.7,0.03,0.03,0.07,21.3,11,0.3,75,0,5,0]],"origin":"北美洲高叢藍莓栽培群","region":"美國、加拿大、智利、臺灣山區","season":"北半球夏季，南半球約跨年時","look":"藍紫色帶果粉、小圓珠、直徑約一至兩公分、薄皮柔軟","taste":[2,2,0,1,0],"ways":["鮮食","烘焙","熬醬"],"partners":"燕麥、牛奶、檸檬","seasoning":"肉桂、香草","sub":"黑莓可換入烘焙，顆粒較大可對半切","dish":["藍莓燕麥碗","燕麥與牛奶煮軟，加入洗淨瀝乾的藍莓和檸檬皮屑。"],"tip":"灰藍果粉為天然蠟質，吃前再洗。","aroma":"淡花香，果皮略澀"},
-{"id":"raspberry","n":"覆盆莓","en":"Raspberry","ja":"ラズベリー","ko":"라즈베리","alias":["紅莓","樹莓","覆盆子"],"cat":"水果","kind":"莓果類","no":"058","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Raspberries_%28Rubus_idaeus%29.jpg"],"nutri":["USDA","167755","Raspberries, raw","生鮮",[1.2,11.94,0.65,6.5,26.2,0.032,0.038,0.055,21,25,0.69,151,1,22,0.42]],"origin":"歐亞及北美溫帶懸鉤子類","region":"波蘭、美國、墨西哥","season":"北半球夏季至初秋","look":"紅粉色、聚合小果中空、約指尖大、非常柔嫩","taste":[3,2,0,0,0],"ways":["鮮食","甜點","淋醬"],"partners":"優格、桃子、巧克力","seasoning":"檸檬汁、香草","sub":"草莓香甜，可用少量檸檬汁補酸","dish":["覆盆莓淋醬","洗淨後加少量水煮軟壓碎，過篩去籽，冷卻後淋優格。"],"tip":"中空容易壓損，淺盒單層冷藏。","aroma":"濃郁花香伴隨明亮酸味"},
+{"id":"mungsprout","n":"綠豆芽","en":"Mung bean sprouts","ja":"緑豆もやし","ko":"숙주나물","alias":["銀芽","豆芽菜","绿豆芽"],"cat":"蔬菜","kind":"芽菜類","no":"049","credit":["국립국어원","CC BY-SA 2.0 kr","https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en","https://commons.wikimedia.org/wiki/File:Mung_bean_sprouts.jpg"],"nutri":["TFDA","E7700701","綠豆芽","生",[2.3,4.1,0.2,1.3,7.1,0.04,0.11,0.09,27.6,56,0.8,128,16,14,0.3]],"origin":"綠豆起源於南亞，芽菜在各地培育","region":"臺灣各地芽菜場、東南亞","season":"室內培育全年供應","look":"白莖黃綠芽、細長彎曲、約指長、脆嫩水潤","taste":[0,1,0,1,1],"ways":["快炒","燙拌","煮麵"],"partners":"韭菜、豆干、米粉","seasoning":"蒜、米醋、胡椒","sub":"黃豆芽豆瓣較大，先煮久一點至熟透","dishNote":"和韭菜、豆干同炒，芽菜須熟透","dish":["韭菜豆芽","洗淨瀝乾，與韭菜段和豆干絲翻炒到芽菜完全熟透。"],"tip":"選全程冷藏的芽菜，食用前務必煮透","aroma":"清爽豆香，熟後帶甜"},
+{"id":"soysprout","n":"黃豆芽","en":"Soybean sprouts","ja":"大豆もやし","ko":"콩나물","alias":["大豆芽","黃豆芽菜","黄豆芽"],"cat":"蔬菜","kind":"芽菜類","no":"050","credit":["Hyeon-Jeong Suk","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Kongnamul_%28soybean_sprout%29_2.jpg"],"nutri":["TFDA","E7700401","黃豆芽","生",[5.3,5,1.6,3.3,3.3,0.09,0.1,0.18,111.2,19,1.1,274,7,32,0.8]],"origin":"黃豆馴化於東亞，發芽品各地培育","region":"臺灣、韓國、中國東北","season":"室內培育全年供應","look":"乳白粗莖黃色豆瓣、約一掌長、脆中帶粉","taste":[0,2,0,1,2],"ways":["煮湯","拌菜","快炒"],"partners":"豆腐、白蘿蔔、青蔥","seasoning":"芝麻、蒜、香油","sub":"綠豆芽較細，可後放並確保煮熟","dishNote":"蘿蔔絲和芽菜煮透豆瓣，撒蔥花","dish":["黃豆芽蘿蔔湯","切絲蘿蔔和豆芽煮到莖與豆瓣全熟，再加蔥花。"],"tip":"芽菜全程冷藏，勿試吃生芽或未熟豆瓣。","aroma":"豆香明顯，煮湯味鮮"},
+{"id":"kelp","n":"海帶","en":"Kelp","ja":"こんぶ","ko":"다시마","alias":["海帶結","海帶絲","海带"],"cat":"藻類","kind":"海藻類","no":"051","credit":["freddy an","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Dasima_2.jpg"],"nutri":["TFDA","F0700104","海帶結","生",[0.8,3.6,0.1,2.4,0.1,0.01,0.01,0.29,91.8,78,1.3,7,230,22,0.1]],"origin":"西北太平洋溫冷海域","region":"山東、遼寧、日本、韓國","season":"北半球多春夏採收，加工品全年","look":"深褐至橄欖綠、厚帶狀可打結、原藻可達數公尺、滑韌有彈性","taste":[0,1,2,0,4],"ways":["滷煮","涼拌","燉湯"],"partners":"豆干、白蘿蔔、排骨","seasoning":"薑、米醋、醬油","sub":"泡發昆布可切條替代，先確認鹽漬程度","dishNote":"依標示洗淨脫鹽，與白蘿蔔和薑燉軟","dish":["海帶結燉蘿蔔","按標示把海帶結洗淨脫鹽，加白蘿蔔和薑片燉至軟透。"],"tip":"以濕海帶結為例，乾貨及鹽漬品依標示","aroma":"海洋香與鮮味，鹽度依加工而異"},
+{"id":"kombu","n":"昆布","en":"Dried kombu","ja":"だし昆布","ko":"건다시마","alias":["高湯昆布","乾昆布","昆布片"],"cat":"藻類","kind":"海藻類","no":"052","credit":["Alice Wiegand, ( Lyzzy )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Kombu.jpg"],"nutri":["MEXT","JP09017","（こんぶ類） まこんぶ 素干し 乾","乾製真昆布",[5.8,64.3,1.3,32.1,29,0.26,0.31,0.03,240,780,3.2,6100,2600,530,0.9]],"origin":"西北太平洋冷水海域","region":"日本北海道、青森、韓國","season":"日本夏季採收曬製，乾品全年","look":"深褐近黑、扁平寬長帶、乾片約一至數掌長、乾硬泡後柔韌","taste":[0,1,2,0,4],"ways":["熬湯","燉煮","煮飯"],"partners":"香菇、豆腐、白蘿蔔","seasoning":"味噌、醬油","sub":"乾香菇可作鮮味湯底，風味轉為木質香","dishNote":"拂去砂粒，依標示泡發，與香菇熬湯","dish":["昆布菇湯","乾昆布拂去砂粒，依標示泡發，與香菇同煮成湯底。"],"tip":"乾品防濕，泡發後按濕食冷藏。","aroma":"鮮味厚實，海潮香柔和"},
+{"id":"wakame","n":"裙帶菜","en":"Wakame","ja":"わかめ","ko":"미역","alias":["海帶芽","若布","裙带菜"],"cat":"藻類","kind":"海藻類","no":"053","credit":["division, CSIRO","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_952_Undaria_pinnatifida_Japanese_kelp.jpg"],"nutri":["TFDA","F0800101","裙帶菜","生、經鹽醃脫水處理",[5,11.6,0,10.1,0,0.02,0,0,17.6,346,12.6,504,9172,123,1.1]],"origin":"西北太平洋沿岸","region":"日本三陸、韓國、遼寧","season":"日本與韓國冬末至春季","look":"橄欖綠、裂葉裙帶形、切碎後拇指大、薄滑爽嫩","taste":[0,1,3,0,3],"ways":["煮湯","涼拌","燉煮"],"partners":"豆腐、小黃瓜、雞蛋","seasoning":"味噌、芝麻、米醋","sub":"海帶芽同類商品可替換，乾重和濕重不同","dishNote":"依標示脫鹽，切段和豆腐煮熟","dish":["裙帶菜豆腐湯","鹽漬裙帶菜依標示脫鹽，切段和豆腐入湯煮熟。"],"tip":"此處為鹽漬品，依包裝冷藏，脫鹽後盡快用。","aroma":"鮮明海味，鹽漬品脫鹽後較淡"},
+{"id":"nori","n":"紫菜","en":"Laver","ja":"海苔","ko":"김","alias":["海苔","乾紫菜","Nori"],"cat":"藻類","kind":"海藻類","no":"054","credit":["Alice Wiegand, ( Lyzzy )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Nori.jpg"],"nutri":["TFDA","F0210101","紫菜","乾貨",[28.1,47.9,0.9,29,0,0.32,2.17,0.56,281.2,342,56.2,2754,968,363,3.7]],"origin":"東亞等沿海的可食紅藻","region":"福建、日本有明海、韓國全羅南道","season":"東亞秋冬到春初，乾品全年","look":"紫黑或墨綠、薄片或皺團、一張約掌到紙張大、乾脆遇水柔軟","taste":[0,1,1,0,4],"ways":["煮湯","包飯","拌飯"],"partners":"雞蛋、豆腐、白飯","seasoning":"芝麻、醬油","sub":"無調味海苔可剪碎代用，烤過香氣較重","dishNote":"按包裝處理，放入滾湯淋蛋液煮熟","dish":["紫菜蛋花湯","乾紫菜依包裝清理，投入滾湯，淋蛋液煮到全熟。"],"tip":"取用乾燥器具，開袋後立即封緊防潮。","aroma":"烘烤有堅果香和海洋鮮味"},
+{"id":"seagrape","n":"海葡萄","en":"Sea grapes","ja":"海ぶどう","ko":"바다포도","alias":["綠色魚子醬","長莖葡萄蕨藻"],"cat":"藻類","kind":"海藻類","no":"055","credit":["663highland","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Umibudou_at_Miyakojima01s3s2850.jpg"],"nutri":["TFDA","F1100101","長莖葡萄蕨藻","生、室溫盒裝",[0.2,1.3,0,0.5,0,0,0.01,0,56.6,30,0.3,38,939,89,0]],"origin":"印度洋至西太平洋熱帶沿岸","region":"沖繩、菲律賓、臺灣南部","season":"暖海域夏季旺，養殖可全年供應","look":"翠綠半透明、小珠約數毫米、分枝成串、咬下爆漿","taste":[0,1,3,0,2],"ways":["涼拌","配菜","蓋飯"],"partners":"小黃瓜、豆腐、白飯","seasoning":"柑橘汁、米醋","sub":"燙熟裙帶菜可代海藻配菜，沒有珠狀口感","dishNote":"選即食品依標示處理，配洗淨瓜片蘸醬","dish":["海葡萄拌瓜","選明示可直接食用的產品，按標示處理，搭配洗淨的瓜片，吃前再蘸醬。"],"tip":"活藻低溫易縮，各類包裝依標示保存","aroma":"清鹹海味，帶海水氣息"},
+{"id":"strawberry","n":"草莓","en":"Strawberry","ja":"いちご","ko":"딸기","alias":["士多啤梨","草苺","苺","ストロベリー"],"cat":"水果","kind":"莓果類","no":"056","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Garden_strawberry_%28Fragaria_%C3%97_ananassa%29_single2.jpg"],"nutri":["TFDA","D1400101","草莓","鮮果",[1,9.3,0.2,1.8,69.2,0.02,0.04,0.06,82.8,16,0.3,199,7,14,0.1]],"origin":"現代栽培草莓源於歐洲育成的美洲種間雜交","region":"苗栗大湖、臺中、日本栃木","season":"臺灣冬季到春季","look":"鮮紅帶綠萼、心形或圓錐、約拇指大、柔嫩多汁有細籽","taste":[2,3,0,0,0],"ways":["鮮食","甜點","熬醬"],"partners":"牛奶、優格、香蕉","seasoning":"香草、檸檬汁","sub":"覆盆莓酸度較高，適合果醬和淋醬","dishNote":"帶蒂洗再去蒂切瓣，和優格、熟燕麥疊杯","dish":["草莓優格杯","帶蒂輕洗瀝乾後去蒂切瓣，與優格、熟燕麥分層裝杯。"],"tip":"不要泡水久洗，挑除碰傷果，吃前再去萼。","aroma":"花果香帶清酸，熟果有糖果香"},
+{"id":"blueberry","n":"藍莓","en":"Blueberry","ja":"ブルーベリー","ko":"블루베리","alias":["藍苺","蓝莓"],"cat":"水果","kind":"莓果類","no":"057","credit":["Zirpe","CC BY-SA 2.5","https://creativecommons.org/licenses/by-sa/2.5","https://commons.wikimedia.org/wiki/File:Vaccinium_fruechte_reifestadien.jpg"],"nutri":["TFDA","D5000101","藍莓(台灣)","冷藏盒裝",[0.5,13.6,0.3,1.8,6.7,0.03,0.03,0.07,21.3,11,0.3,75,0,5,0]],"origin":"北美洲高叢藍莓栽培群","region":"美國、加拿大、智利、臺灣山區","season":"北半球夏季，南半球約跨年時","look":"藍紫色帶果粉、小圓珠、直徑約一至兩公分、薄皮柔軟","taste":[2,2,0,1,0],"ways":["鮮食","烘焙","熬醬"],"partners":"燕麥、牛奶、檸檬","seasoning":"肉桂、香草","sub":"黑莓可換入烘焙，顆粒較大可對半切","dishNote":"牛奶燕麥煮軟，放洗淨藍莓和檸檬屑","dish":["藍莓燕麥碗","燕麥與牛奶煮軟，加入洗淨瀝乾的藍莓和檸檬皮屑。"],"tip":"灰藍果粉為天然蠟質，吃前再洗。","aroma":"淡花香，果皮略澀"},
+{"id":"raspberry","n":"覆盆莓","en":"Raspberry","ja":"ラズベリー","ko":"라즈베리","alias":["紅莓","樹莓","覆盆子"],"cat":"水果","kind":"莓果類","no":"058","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Raspberries_%28Rubus_idaeus%29.jpg"],"nutri":["USDA","167755","Raspberries, raw","生鮮",[1.2,11.94,0.65,6.5,26.2,0.032,0.038,0.055,21,25,0.69,151,1,22,0.42]],"origin":"歐亞及北美溫帶懸鉤子類","region":"波蘭、美國、墨西哥","season":"北半球夏季至初秋","look":"紅粉色、聚合小果中空、約指尖大、非常柔嫩","taste":[3,2,0,0,0],"ways":["鮮食","甜點","淋醬"],"partners":"優格、桃子、巧克力","seasoning":"檸檬汁、香草","sub":"草莓香甜，可用少量檸檬汁補酸","dishNote":"洗淨煮軟壓碎，過篩放涼淋優格","dish":["覆盆莓淋醬","洗淨後加少量水煮軟壓碎，過篩去籽，冷卻後淋優格。"],"tip":"中空容易壓損，淺盒單層冷藏。","aroma":"濃郁花香伴隨明亮酸味"},
 {"id":"blackberry","n":"黑莓","en":"Blackberry","ja":"ブラックベリー","ko":"블랙베리","alias":["黑樹莓","懸鉤子屬黑莓"],"cat":"水果","kind":"莓果類","no":"059","credit":["Ragesoss","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Ripe%2C_ripening%2C_and_green_blackberries.jpg"],"nutri":["USDA","173946","Blackberries, raw","生鮮",[1.39,9.61,0.49,5.3,21,0.02,0.026,0.03,25,29,0.62,162,1,20,0.53]],"origin":"歐亞與美洲溫帶的多種懸鉤子","region":"墨西哥、美國、西班牙","season":"北半球夏末至秋初","look":"亮紫黑、長圓聚合果、約拇指大、粒粒飽滿果心實","taste":[2,3,0,1,0],"ways":["鮮食","烘焙","熬醬"],"partners":"蘋果、優格、燕麥","seasoning":"檸檬皮、肉桂","sub":"桑葚成熟後也多汁，果梗去除再煮","dish":["黑莓蘋果盅","蘋果切丁燜軟，加入黑莓略煮，撒上烤燕麥。"],"tip":"易滲出深色汁液，用乾燥襯紙托住。","aroma":"成熟有深色莓果香，種籽稍澀"},
-{"id":"cranberry","n":"蔓越莓","en":"Cranberry","ja":"クランベリー","ko":"크랜베리","alias":["小紅莓","蔓越橘"],"cat":"水果","kind":"莓果類","no":"060","credit":["Cjboffoli","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Cranberries20101210.jpg"],"nutri":["USDA","171722","Cranberries, raw","生鮮",[0.46,11.97,0.13,3.6,14,0.012,0.02,0.057,1,8,0.23,80,2,6,0.09]],"origin":"北美洲濕地","region":"美國威斯康辛、加拿大、智利","season":"北美秋季，冷凍品全年","look":"深紅或粉紅、橢圓小果、約一至兩公分、果皮緊實內有氣室","taste":[4,1,0,2,0],"ways":["熬醬","烘焙","煮飲"],"partners":"橙子、蘋果、燕麥","seasoning":"肉桂、橙皮","sub":"紅醋栗可代酸味果醬，乾果需另調水量","dish":["蔓越莓蘋果醬","鮮果洗淨，與蘋果丁和橙汁小火煮到果皮裂開、果汁濃稠。"],"tip":"此頁為鮮果，加糖果乾營養和保存方式不同。","aroma":"酸澀明顯，帶清新紅果香"},
-{"id":"mulberry","n":"桑葚","en":"Mulberry","ja":"桑の実","ko":"오디","alias":["桑椹","桑果"],"cat":"水果","kind":"莓果類","no":"061","credit":["Geo Lightspeed7","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Wild_mulberry.jpg"],"nutri":["TFDA","D1300101","桑葚","橢圓型果",[1.1,7,0.4,1.3,9.2,0.03,0.08,0.04,null,41,0.4,180,1,11,0.2]],"origin":"東亞等溫帶及亞熱帶桑屬","region":"苗栗、臺南、嘉義","season":"臺灣春季","look":"紫黑或紅紫、細長聚合果、約一指節長、柔嫩易溢汁","taste":[2,3,0,1,0],"ways":["鮮食","熬醬","製冰"],"partners":"優格、蘋果、檸檬","seasoning":"薄荷、檸檬汁","sub":"黑莓可代煮，果心較實，可稍壓碎","dish":["桑葚果泥","去梗洗淨，用少量水煮軟，加檸檬汁壓成果泥放涼。"],"tip":"先去掉破損發霉的果實，整批如有異味即棄置。","aroma":"成熟有花蜜與深色果香"},
+{"id":"cranberry","n":"蔓越莓","en":"Cranberry","ja":"クランベリー","ko":"크랜베리","alias":["小紅莓","蔓越橘"],"cat":"水果","kind":"莓果類","no":"060","credit":["Cjboffoli","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Cranberries20101210.jpg"],"nutri":["USDA","171722","Cranberries, raw","生鮮",[0.46,11.97,0.13,3.6,14,0.012,0.02,0.057,1,8,0.23,80,2,6,0.09]],"origin":"北美洲濕地","region":"美國威斯康辛、加拿大、智利","season":"北美秋季，冷凍品全年","look":"深紅或粉紅、橢圓小果、約一至兩公分、果皮緊實內有氣室","taste":[4,1,0,2,0],"ways":["熬醬","烘焙","煮飲"],"partners":"橙子、蘋果、燕麥","seasoning":"肉桂、橙皮","sub":"紅醋栗可代酸味果醬，乾果需另調水量","dishNote":"與蘋果丁、橙汁同煮至果皮裂開收濃","dish":["蔓越莓蘋果醬","鮮果洗淨，與蘋果丁和橙汁小火煮到果皮裂開、果汁濃稠。"],"tip":"此頁為鮮果，加糖果乾營養和保存方式不同。","aroma":"酸澀明顯，帶清新紅果香"},
+{"id":"mulberry","n":"桑葚","en":"Mulberry","ja":"桑の実","ko":"오디","alias":["桑椹","桑果"],"cat":"水果","kind":"莓果類","no":"061","credit":["Geo Lightspeed7","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Wild_mulberry.jpg"],"nutri":["TFDA","D1300101","桑葚","橢圓型果",[1.1,7,0.4,1.3,9.2,0.03,0.08,0.04,null,41,0.4,180,1,11,0.2]],"origin":"東亞等溫帶及亞熱帶桑屬","region":"苗栗、臺南、嘉義","season":"臺灣春季","look":"紫黑或紅紫、細長聚合果、約一指節長、柔嫩易溢汁","taste":[2,3,0,1,0],"ways":["鮮食","熬醬","製冰"],"partners":"優格、蘋果、檸檬","seasoning":"薄荷、檸檬汁","sub":"黑莓可代煮，果心較實，可稍壓碎","dishNote":"去梗洗淨，加水煮軟，拌檸檬汁壓泥","dish":["桑葚果泥","去梗洗淨，用少量水煮軟，加檸檬汁壓成果泥放涼。"],"tip":"丟棄破損或發霉果實，整批有異味就丟棄","aroma":"成熟有花蜜與深色果香"},
 {"id":"orange","n":"柳橙","en":"Sweet orange","ja":"オレンジ","ko":"오렌지","alias":["甜橙","香橙","橙子"],"cat":"水果","kind":"柑橘類","no":"062","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Oranges_-_whole-halved-segment.jpg"],"nutri":["TFDA","D3600101","柳橙","普遍系",[0.8,11,0.1,2.1,41.2,0.07,0.04,0.02,null,28,0.3,145,5,12,0.1]],"origin":"亞洲的甜橙栽培群","region":"臺南、雲林、南投","season":"臺灣冬季至春初","look":"橙黃色、圓球、拳頭大、瓣膜薄果汁多","taste":[2,3,0,1,0],"ways":["鮮食","榨汁","沙拉"],"partners":"紅蘿蔔、甜菜根、優格","seasoning":"薄荷、肉桂","sub":"橘子可換果瓣，果汁酸甜程度不同","dish":["柳橙胡蘿蔔沙拉","柳橙去皮取瓣，與燙熟放涼的胡蘿蔔絲拌勻。"],"tip":"要取皮屑先刷洗果皮，避免削進苦味白膜。","aroma":"果皮精油清香，果肉甜中帶酸"},
-{"id":"mandarin","n":"橘子","en":"Mandarin orange","ja":"みかん","ko":"귤","alias":["柑橘","蜜柑","桔子"],"cat":"水果","kind":"柑橘類","no":"063","credit":["4028mdk09","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Citrus_reticulata_April_2013_Nordbaden.JPG"],"nutri":["TFDA","D3400101","椪柑","鮮果",[0.8,10,0.2,1.5,25.5,0.08,0.06,0.05,8.2,21,0.3,74,2,8,0.3]],"origin":"中國南方至東南亞","region":"新竹、臺中、嘉義、日本","season":"臺灣秋末到冬季","look":"黃橙色、扁圓、約掌心大、皮易剝果瓣柔嫩","taste":[1,3,0,0,0],"ways":["鮮食","甜點","沙拉"],"partners":"水梨、優格、蘋果","seasoning":"薄荷、檸檬汁","sub":"柳橙去膜後可代替橘瓣，切成小塊再拌","dish":["橘瓣水梨盅","橘子剝瓣去籽，與洗淨切丁的水梨拌入原味優格。"],"tip":"取下外袋保持通風，發霉果整顆丟棄。","aroma":"橘皮香鮮亮，熟果蜜甜"},
-{"id":"lemon","n":"檸檬","en":"Lemon","ja":"レモン","ko":"레몬","alias":["黃檸檬","柠檬"],"cat":"水果","kind":"柑橘類","no":"064","credit":["Elena Chochkova","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:P1030323.JPG"],"nutri":["TFDA","D3800101","檸檬","鮮果",[0.7,7.4,0.5,1.2,34,0.07,0.01,0.03,null,26,0.2,150,4,10,0.1]],"origin":"亞洲柑橘雜交群，確切來源未定","region":"屏東、臺中、義大利","season":"臺灣全年，夏秋量多","look":"黃或綠、兩端突起的橢圓、掌心大、薄囊多汁","taste":[4,1,0,2,0],"ways":["調味","烘焙","榨汁"],"partners":"蜂蜜、鮭魚、薄荷","seasoning":"橄欖油、黑胡椒","sub":"萊姆汁可代酸味，香氣較青，逐量加入","dish":["檸檬油醋","洗淨對切去籽，果汁與橄欖油、黑胡椒搖勻，當次食用。"],"tip":"切面封好冷藏，果汁可分小格冷凍。","aroma":"果酸明亮，外皮帶強烈柑橘香"},
-{"id":"grapefruit","n":"葡萄柚","en":"Grapefruit","ja":"グレープフルーツ","ko":"자몽","alias":["西柚","葡萄柑"],"cat":"水果","kind":"柑橘類","no":"065","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Grapefruits_-_whole-halved-segments.jpg"],"nutri":["TFDA","D3700401","黃皮葡萄柚","黃皮粉紅肉",[0.7,9.2,0.2,1.1,36.5,0.03,0.02,0.22,null,20,0.1,90,4,10,0.1]],"origin":"加勒比海巴貝多的柑橘雜交群","region":"美國佛州、南非、臺灣南部","season":"北半球秋末至春季","look":"黃皮粉紅或淡黃肉、大圓球、略大於拳頭、汁胞飽滿","taste":[3,2,0,3,0],"ways":["鮮食","榨汁","沙拉"],"partners":"生菜、酪梨、水梨","seasoning":"橄欖油、薄荷","sub":"柳橙可代果瓣，苦味較低；用藥限制要另外確認","dish":["葡萄柚生菜盤","去皮取出果肉，與洗淨生菜和酪梨片輕拌。"],"tip":"可能與部分藥物交互作用，用藥期間先向藥師確認。","aroma":"酸甜之外有明顯苦韻與精油香"},
-{"id":"pomelo","n":"柚子","en":"Pomelo","ja":"文旦","ko":"포멜로","alias":["文旦","文旦柚","麻豆文旦"],"cat":"水果","kind":"柑橘類","no":"066","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Pomelo_fruit.jpg"],"nutri":["TFDA","D3500101","文旦","鮮果",[0.7,8.8,0.1,1.4,60.7,0.03,0.04,0.08,null,8,0.3,143,0,6,0.1]],"origin":"東南亞與中國南方","region":"臺南麻豆、花蓮瑞穗、雲林","season":"臺灣夏末至秋季","look":"黃綠厚皮、梨形大果、約兩拳寬、汁胞粒粒分明","taste":[1,3,0,2,0],"ways":["鮮食","涼拌","沙拉"],"partners":"小黃瓜、蝦仁、薄荷","seasoning":"檸檬汁、香菜","sub":"柳橙去膜可代拌沙拉，水分較多先瀝乾","dish":["文旦薄荷沙拉","剝掉厚膜，果肉拆小瓣，與洗淨薄荷葉和小黃瓜片冷拌。"],"tip":"部分藥物也須避開柚類，依藥袋與藥師指示。","aroma":"果香清亮，白膜略苦"},
-{"id":"kumquat","n":"金桔","en":"Kumquat","ja":"金柑","ko":"금귤","alias":["金橘","金柑"],"cat":"水果","kind":"柑橘類","no":"067","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Kumquat_from_Spain.jpg"],"nutri":["TFDA","D3400302","圓果金柑","鮮果",[0.7,7.6,0.2,2.2,38,0.01,0.04,0.01,null,68,0.3,110,4,13,0.1]],"origin":"中國南方柑橘類","region":"宜蘭、苗栗、日本宮崎","season":"臺灣秋末至春季","look":"金黃或橙綠、小圓或長卵形、約指節大、果皮薄有精油","taste":[3,2,0,2,0],"ways":["鮮食","糖漬","煮飲"],"partners":"蜂蜜、水梨、檸檬","seasoning":"薑、薄荷","sub":"檸檬皮屑加少量橘汁可替果香，無法替整果","dish":["金桔暖梨飲","果皮仔細洗淨，切片去籽，與梨丁和清水煮香。"],"tip":"不同地區金桔也指四季桔，本頁營養樣品為圓果金柑。","aroma":"外皮香甜，果汁酸度鮮明"},
-{"id":"mango","n":"芒果","en":"Mango","ja":"マンゴー","ko":"망고","alias":["檬果","愛文芒果","芒果丁"],"cat":"水果","kind":"熱帶水果","no":"068","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg"],"nutri":["TFDA","D2100204","愛文芒果","西洋種",[0.4,11,0.2,0.9,23.5,0.03,0.04,0.08,27.1,6,0.1,106,1,7,0.1]],"origin":"南亞及緬甸一帶","region":"臺南玉井、屏東枋山、高雄","season":"臺灣晚春至夏季","look":"橘黃果肉、偏橢圓、掌心到兩拳大、細滑或帶纖維","taste":[1,4,0,0,0],"ways":["鮮食","甜點","製冰"],"partners":"牛奶、椰奶、糯米","seasoning":"檸檬汁、薄荷","sub":"熟水蜜桃適合代果泥，香調較淡、含水較高","dish":["芒果奶酪杯","取成熟果肉切丁，部分壓泥，淋在凝固的奶酪上。"],"tip":"果皮與樹液可能引起接觸反應，處理後清洗手和器具。","aroma":"熟果濃郁花蜜香，近皮有樹脂氣息"},
-{"id":"pineapple","n":"鳳梨","en":"Pineapple","ja":"パイナップル","ko":"파인애플","alias":["菠蘿","黃梨","菠萝","凤梨"],"cat":"水果","kind":"熱帶水果","no":"069","credit":["Suniltg at Malayalam Wikipedia","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:%E0%B4%95%E0%B5%88%E0%B4%A4%E0%B4%9A%E0%B5%8D%E0%B4%9A%E0%B4%95%E0%B5%8D%E0%B4%95.jpg"],"nutri":["TFDA","D11002","鳳梨平均值(雜交種)","雜交種",[0.7,13.6,0.1,1.1,12,0.08,0.04,0.15,11.2,10,0.3,162,0,12,0.4]],"origin":"熱帶南美洲","region":"屏東、臺南、嘉義","season":"臺灣春至夏季為主","look":"金黃帶菱目、長橢圓頂有葉冠、約兩掌高、纖維脆多汁","taste":[3,3,0,0,0],"ways":["鮮食","炒飯","熬醬"],"partners":"蝦仁、甜椒、白飯","seasoning":"薑、黑胡椒、檸檬汁","sub":"芒果可代冷拌，口感較軟，熱炒後放","dish":["鳳梨甜椒飯","鳳梨切小丁瀝乾，和甜椒、熟飯翻炒到整鍋熱透。"],"tip":"採收後不會明顯增甜，削皮去芽眼，切塊密封冷藏。","aroma":"酸甜強烈，成熟有熱帶花果香"},
-{"id":"banana","n":"香蕉","en":"Banana","ja":"バナナ","ko":"바나나","alias":["芎蕉","香牙蕉"],"cat":"水果","kind":"熱帶水果","no":"070","credit":["TimothyPilgrim","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Bananavarieties.jpg"],"nutri":["TFDA","D08001","北蕉平均值","多樣品平均",[1.5,22.1,0.1,1.6,10.7,0.05,0.05,0.44,15.7,5,0.4,368,0,24,0.5]],"origin":"東南亞至新幾內亞","region":"南投、屏東、高雄","season":"臺灣全年","look":"黃皮乳白肉、彎月形、約一掌長、熟果綿滑","taste":[0,4,0,0,0],"ways":["鮮食","烘焙","飲品"],"partners":"燕麥、牛奶、可可","seasoning":"肉桂、香草","sub":"熟梨泥可代部分果泥，含水高，烘焙需調整液體","dish":["香蕉燕麥餅","香蕉壓泥拌入燕麥和全蛋，分成小圓餅煎到中心完全熟透。"],"tip":"未熟果室溫後熟，冷藏後外皮變黑，冷凍前去皮。","aroma":"奶甜果香，熟度越高越濃郁"},
-{"id":"papaya","n":"木瓜","en":"Papaya","ja":"パパイヤ","ko":"파파야","alias":["番木瓜","萬壽果"],"cat":"水果","kind":"熱帶水果","no":"071","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Papaya_-_longitudinal_section.jpg"],"nutri":["TFDA","D02001","木瓜平均值","多樣品平均",[0.6,9.9,0.1,1.4,58.3,0.03,0.03,0.09,47.3,23,0.3,186,3,15,0.2]],"origin":"墨西哥南部至中美洲","region":"高雄、臺南、屏東","season":"臺灣全年，夏秋常見","look":"橙紅肉配黑籽、梨形或橢圓、約一至兩掌長、熟果柔嫩","taste":[0,3,0,1,0],"ways":["鮮食","飲品","燉湯"],"partners":"牛奶、檸檬、鳳梨","seasoning":"檸檬汁、薄荷","sub":"熟芒果適合做飲品，青木瓜料理則不適用","dish":["木瓜鮮乳","熟木瓜去皮籽切丁，與冷藏鮮乳打勻後立即享用。"],"tip":"熟度會影響用途，綠果切開時避免接觸乳汁。","aroma":"甜瓜似的熟香，未熟果有乳汁"},
-{"id":"guava","n":"芭樂","en":"Guava","ja":"グアバ","ko":"구아바","alias":["番石榴","芭拉","芭乐"],"cat":"水果","kind":"熱帶水果","no":"072","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Guava_pink_fruit.jpg"],"nutri":["TFDA","D1500101","土芭樂","鮮果",[0.7,10,0.1,5,80.7,0.03,0.01,0.03,null,4,0.1,150,5,6,0.2]],"origin":"熱帶美洲","region":"高雄燕巢、彰化、臺南","season":"臺灣全年，秋冬常見","look":"淡綠顆粒皮、近圓或梨形、拳頭大小、果肉脆或鬆軟","taste":[1,2,0,1,0],"ways":["鮮食","沙拉","打汁"],"partners":"百香果、蘋果、水梨","seasoning":"梅粉、檸檬汁","sub":"水梨代拌果盤，口感多汁且香氣較淡","dish":["百香芭樂","芭樂刷洗切片，取新鮮百香果肉拌勻，冷藏片刻。"],"tip":"連皮食用前清洗表面凹槽，切片後封盒。","aroma":"鮮明青草果香，靠皮微澀"},
-{"id":"passion","n":"百香果","en":"Passion fruit","ja":"パッションフルーツ","ko":"패션프루트","alias":["西番蓮","雞蛋果"],"cat":"水果","kind":"熱帶水果","no":"073","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Passion_fruits_-_whole_and_halved.jpg"],"nutri":["TFDA","D0400101","百香果(台農一號)","鮮果",[2,21.3,2.2,4.9,15.3,0.01,0.11,0.27,3.2,8,0.7,273,2,23,1.3]],"origin":"南美洲巴西南部至巴拉圭一帶","region":"南投埔里、臺東、花蓮","season":"臺灣夏季至初冬","look":"紫褐或黃皮、圓卵形、雞蛋大小、金黃果膠包黑籽","taste":[4,2,0,0,0],"ways":["調飲","淋醬","甜點"],"partners":"優格、芭樂、香蕉","seasoning":"蜂蜜、薄荷","sub":"鳳梨汁加檸檬可調近酸甜度，醬汁流動性更高","dish":["百香優格醬","果殼洗淨切半，挖出果漿，和優格拌勻淋在鮮果上。"],"tip":"挑外皮完整無霉的果實，挖出的果漿可分裝冷凍。","aroma":"酸香飽滿，帶熱帶花香"},
-{"id":"pitaya","n":"火龍果","en":"Dragon fruit","ja":"ドラゴンフルーツ","ko":"용과","alias":["紅龍果","火龙果","Pitaya"],"cat":"水果","kind":"熱帶水果","no":"074","credit":["SMasters","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Pitaya_cross_section_ed2.jpg"],"nutri":["TFDA","D0700101","紅龍果(白肉)","白肉種",[0.9,12.4,0.4,1.7,5.3,0.02,0.04,0.05,15.5,4,0.4,226,0,28,0.4]],"origin":"墨西哥至中美洲的仙人掌果實","region":"彰化、臺南、屏東","season":"臺灣夏季至秋末，產期調節可延長","look":"桃紅外皮綠鱗片、白或紅肉、約拳頭大、果肉細嫩黑籽微脆","taste":[0,2,0,0,0],"ways":["鮮食","甜點","冰沙"],"partners":"香蕉、優格、奇異果","seasoning":"檸檬汁、薄荷","sub":"奇異果也有細籽口感，酸味較強","dish":["雙色果球杯","火龍果洗淨切半挖球，與切片奇異果交錯排入小杯。"],"tip":"洗掉鱗片間塵土，紅肉果汁易染色，和其他水果分裝。","aroma":"清淡水甜，帶輕柔花香"},
-{"id":"coconut","n":"椰子","en":"Coconut","ja":"ココナッツ","ko":"코코넛","alias":["椰肉","椰青"],"cat":"水果","kind":"熱帶水果","no":"075","credit":["HRajib","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Coconut_4.jpg"],"nutri":["USDA","170169","Nuts, coconut meat, raw","生鮮椰肉",[3.33,15.23,33.49,9,3.3,0.066,0.02,0.054,26,14,2.43,356,20,32,1.1]],"origin":"印太熱帶海岸，多個馴化地","region":"屏東、海南、菲律賓、印尼","season":"熱帶全年","look":"青綠外果或棕色纖維殼、近球形、兩拳以上、白肉從嫩滑到厚實","taste":[0,2,0,0,1],"ways":["打漿","甜點","燉湯"],"partners":"芒果、芋頭、糯米","seasoning":"斑蘭葉、薑","sub":"無糖椰奶可代湯底的椰香，無法替代椰肉口感","dish":["椰香芒果盅","選已處理可食的椰肉切薄片，和芒果丁、熟西米拌勻。"],"tip":"數值對應生椰肉，椰子水和椰奶應分開記錄。","aroma":"脂香濃厚，嫩肉較清甜"},
-{"id":"peach","n":"水蜜桃","en":"Peach","ja":"桃","ko":"복숭아","alias":["蜜桃","桃子","白桃"],"cat":"水果","kind":"核果類","no":"076","credit":["Jack Dykinga, USDA","Public domain","https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg","https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg"],"nutri":["TFDA","D28001","水蜜桃平均值","水蜜桃系",[0.9,9.7,0.2,1.7,6.6,0.01,0.03,0.03,5.7,5,0.2,205,2,8,0.3]],"origin":"中國栽培桃","region":"桃園拉拉山、臺中梨山、日本山梨","season":"臺灣高山夏季","look":"白粉或金黃、圓形一道縫、拳頭大、薄絨皮柔嫩多汁","taste":[1,3,0,0,0],"ways":["鮮食","甜點","烘烤"],"partners":"覆盆莓、優格、燕麥","seasoning":"薄荷、香草","sub":"熟油桃可直接代換，皮無絨毛","dish":["香烤桃瓣","洗淨去核切瓣，烤到果肉軟化，放涼後搭配優格。"],"tip":"果面容易撞傷，單層放熟，食用前輕搓洗淨絨毛。","aroma":"甜花香濃郁，靠核帶酸"},
-{"id":"cherry","n":"櫻桃","en":"Sweet cherry","ja":"さくらんぼ","ko":"체리","alias":["車厘子","甜櫻桃","樱桃"],"cat":"水果","kind":"核果類","no":"077","credit":["spurekar","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Cherry_season_%2848216568227%29.jpg"],"nutri":["TFDA","D3300101","櫻桃","紅皮",[1.2,19.1,0.3,1.3,10.7,0.02,0.04,0.04,null,15,0.2,236,2,13,0.2]],"origin":"歐洲至西亞甜櫻桃栽培群","region":"美國西北部、智利、日本山形","season":"北半球初夏，智利約年底至年初","look":"亮紅至酒紅、心圓形長果梗、約兩三公分、緊實多汁","taste":[2,3,0,0,0],"ways":["鮮食","烘焙","熬醬"],"partners":"鮮乳、優格、可可","seasoning":"香草、檸檬汁","sub":"黑李切小丁可做果醬，按酸度調整","dish":["櫻桃燕麥杯","洗淨去梗、逐顆去核切開，鋪在熟燕麥和優格上。"],"tip":"帶梗乾燥冷藏，料理前逐顆確認硬核已去除。","aroma":"櫻桃香甜，微帶杏仁香氣"},
+{"id":"mandarin","n":"橘子","en":"Mandarin orange","ja":"みかん","ko":"귤","alias":["柑橘","蜜柑","桔子"],"cat":"水果","kind":"柑橘類","no":"063","credit":["4028mdk09","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Citrus_reticulata_April_2013_Nordbaden.JPG"],"nutri":["TFDA","D3400101","椪柑","鮮果",[0.8,10,0.2,1.5,25.5,0.08,0.06,0.05,8.2,21,0.3,74,2,8,0.3]],"origin":"中國南方至東南亞","region":"新竹、臺中、嘉義、日本","season":"臺灣秋末到冬季","look":"黃橙色、扁圓、約掌心大、皮易剝果瓣柔嫩","taste":[1,3,0,0,0],"ways":["鮮食","甜點","沙拉"],"partners":"水梨、優格、蘋果","seasoning":"薄荷、檸檬汁","sub":"柳橙去膜後可代替橘瓣，切成小塊再拌","dishNote":"去籽拆瓣，和梨丁拌原味優格","dish":["橘瓣水梨盅","橘子剝瓣去籽，與洗淨切丁的水梨拌入原味優格。"],"tip":"取下外袋保持通風，發霉果整顆丟棄。","aroma":"橘皮香鮮亮，熟果蜜甜"},
+{"id":"lemon","n":"檸檬","en":"Lemon","ja":"レモン","ko":"레몬","alias":["黃檸檬","柠檬"],"cat":"水果","kind":"柑橘類","no":"064","credit":["Elena Chochkova","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:P1030323.JPG"],"nutri":["TFDA","D3800101","檸檬","鮮果",[0.7,7.4,0.5,1.2,34,0.07,0.01,0.03,null,26,0.2,150,4,10,0.1]],"origin":"亞洲柑橘雜交群，確切來源未定","region":"屏東、臺中、義大利","season":"臺灣全年，夏秋量多","look":"黃或綠、兩端突起的橢圓、掌心大、薄囊多汁","taste":[4,1,0,2,0],"ways":["調味","烘焙","榨汁"],"partners":"蜂蜜、鮭魚、薄荷","seasoning":"橄欖油、黑胡椒","sub":"萊姆汁可代酸味，香氣較青，逐量加入","dishNote":"去籽榨汁，和橄欖油及黑胡椒搖勻即用","dish":["檸檬油醋","洗淨對切去籽，果汁與橄欖油、黑胡椒搖勻，當次食用。"],"tip":"切面封好冷藏，果汁可分小格冷凍。","aroma":"果酸明亮，外皮帶強烈柑橘香"},
+{"id":"grapefruit","n":"葡萄柚","en":"Grapefruit","ja":"グレープフルーツ","ko":"자몽","alias":["西柚","葡萄柑"],"cat":"水果","kind":"柑橘類","no":"065","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Grapefruits_-_whole-halved-segments.jpg"],"nutri":["TFDA","D3700401","黃皮葡萄柚","黃皮粉紅肉",[0.7,9.2,0.2,1.1,36.5,0.03,0.02,0.22,null,20,0.1,90,4,10,0.1]],"origin":"加勒比海巴貝多的柑橘雜交群","region":"美國佛州、南非、臺灣南部","season":"北半球秋末至春季","look":"黃皮粉紅或淡黃肉、大圓球、略大於拳頭、汁胞飽滿","taste":[3,2,0,3,0],"ways":["鮮食","榨汁","沙拉"],"partners":"生菜、酪梨、水梨","seasoning":"橄欖油、薄荷","sub":"柳橙較不苦，用藥限制另問藥師","dish":["葡萄柚生菜盤","去皮取出果肉，與洗淨生菜和酪梨片輕拌。"],"tip":"可能影響部分藥物，用藥時先問藥師","aroma":"酸甜之外有明顯苦韻與精油香"},
+{"id":"pomelo","n":"柚子","en":"Pomelo","ja":"文旦","ko":"포멜로","alias":["文旦","文旦柚","麻豆文旦"],"cat":"水果","kind":"柑橘類","no":"066","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Pomelo_fruit.jpg"],"nutri":["TFDA","D3500101","文旦","鮮果",[0.7,8.8,0.1,1.4,60.7,0.03,0.04,0.08,null,8,0.3,143,0,6,0.1]],"origin":"東南亞與中國南方","region":"臺南麻豆、花蓮瑞穗、雲林","season":"臺灣夏末至秋季","look":"黃綠厚皮、梨形大果、約兩拳寬、汁胞粒粒分明","taste":[1,3,0,2,0],"ways":["鮮食","涼拌","沙拉"],"partners":"小黃瓜、蝦仁、薄荷","seasoning":"檸檬汁、香菜","sub":"柳橙去膜可代拌沙拉，水分較多先瀝乾","dishNote":"去膜拆小瓣，拌洗淨的薄荷和小黃瓜片","dish":["文旦薄荷沙拉","剝掉厚膜，果肉拆小瓣，與洗淨薄荷葉和小黃瓜片冷拌。"],"tip":"部分藥物也須避開柚類，依藥袋與藥師指示。","aroma":"果香清亮，白膜略苦"},
+{"id":"kumquat","n":"金桔","en":"Kumquat","ja":"金柑","ko":"금귤","alias":["金橘","金柑"],"cat":"水果","kind":"柑橘類","no":"067","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Kumquat_from_Spain.jpg"],"nutri":["TFDA","D3400302","圓果金柑","鮮果",[0.7,7.6,0.2,2.2,38,0.01,0.04,0.01,null,68,0.3,110,4,13,0.1]],"origin":"中國南方柑橘類","region":"宜蘭、苗栗、日本宮崎","season":"臺灣秋末至春季","look":"金黃或橙綠、小圓或長卵形、約指節大、果皮薄有精油","taste":[3,2,0,2,0],"ways":["鮮食","糖漬","煮飲"],"partners":"蜂蜜、水梨、檸檬","seasoning":"薑、薄荷","sub":"檸檬皮屑加少量橘汁可替果香，無法替整果","dishNote":"洗淨切片去籽，加水與梨丁煮香","dish":["金桔暖梨飲","果皮仔細洗淨，切片去籽，與梨丁和清水煮香。"],"tip":"金桔也可指四季桔，樣品為圓果金柑","aroma":"外皮香甜，果汁酸度鮮明"},
+{"id":"mango","n":"芒果","en":"Mango","ja":"マンゴー","ko":"망고","alias":["檬果","愛文芒果","芒果丁"],"cat":"水果","kind":"熱帶水果","no":"068","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg"],"nutri":["TFDA","D2100204","愛文芒果","西洋種",[0.4,11,0.2,0.9,23.5,0.03,0.04,0.08,27.1,6,0.1,106,1,7,0.1]],"origin":"南亞及緬甸一帶","region":"臺南玉井、屏東枋山、高雄","season":"臺灣晚春至夏季","look":"橘黃果肉、偏橢圓、掌心到兩拳大、細滑或帶纖維","taste":[1,4,0,0,0],"ways":["鮮食","甜點","製冰"],"partners":"牛奶、椰奶、糯米","seasoning":"檸檬汁、薄荷","sub":"熟水蜜桃適合代果泥，香調較淡、含水較高","dishNote":"熟果切丁，部分壓泥淋在奶酪上","dish":["芒果奶酪杯","取成熟果肉切丁，部分壓泥，淋在凝固的奶酪上。"],"tip":"果皮樹液可能致敏，處理後洗手和器具","aroma":"熟果濃郁花蜜香，近皮有樹脂氣息"},
+{"id":"pineapple","n":"鳳梨","en":"Pineapple","ja":"パイナップル","ko":"파인애플","alias":["菠蘿","黃梨","菠萝","凤梨"],"cat":"水果","kind":"熱帶水果","no":"069","credit":["Suniltg at Malayalam Wikipedia","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:%E0%B4%95%E0%B5%88%E0%B4%A4%E0%B4%9A%E0%B5%8D%E0%B4%9A%E0%B4%95%E0%B5%8D%E0%B4%95.jpg"],"nutri":["TFDA","D11002","鳳梨平均值(雜交種)","雜交種",[0.7,13.6,0.1,1.1,12,0.08,0.04,0.15,11.2,10,0.3,162,0,12,0.4]],"origin":"熱帶南美洲","region":"屏東、臺南、嘉義","season":"臺灣春至夏季為主","look":"金黃帶菱目、長橢圓頂有葉冠、約兩掌高、纖維脆多汁","taste":[3,3,0,0,0],"ways":["鮮食","炒飯","熬醬"],"partners":"蝦仁、甜椒、白飯","seasoning":"薑、黑胡椒、檸檬汁","sub":"芒果可代冷拌，口感較軟，熱炒後放","dishNote":"鳳梨丁瀝乾，與甜椒、熟飯炒透","dish":["鳳梨甜椒飯","鳳梨切小丁瀝乾，和甜椒、熟飯翻炒到整鍋熱透。"],"tip":"採後少增甜，去皮去芽眼，切塊密封冷藏","aroma":"酸甜強烈，成熟有熱帶花果香"},
+{"id":"banana","n":"香蕉","en":"Banana","ja":"バナナ","ko":"바나나","alias":["芎蕉","香牙蕉"],"cat":"水果","kind":"熱帶水果","no":"070","credit":["TimothyPilgrim","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Bananavarieties.jpg"],"nutri":["TFDA","D08001","北蕉平均值","多樣品平均",[1.5,22.1,0.1,1.6,10.7,0.05,0.05,0.44,15.7,5,0.4,368,0,24,0.5]],"origin":"東南亞至新幾內亞","region":"南投、屏東、高雄","season":"臺灣全年","look":"黃皮乳白肉、彎月形、約一掌長、熟果綿滑","taste":[0,4,0,0,0],"ways":["鮮食","烘焙","飲品"],"partners":"燕麥、牛奶、可可","seasoning":"肉桂、香草","sub":"熟梨泥可換部分果泥，烘焙需調水量","dishNote":"香蕉泥拌燕麥與全蛋，煎小餅至中心熟透","dish":["香蕉燕麥餅","香蕉壓泥拌入燕麥和全蛋，分成小圓餅煎到中心完全熟透。"],"tip":"未熟放室溫，冷藏皮易黑，冷凍前去皮","aroma":"奶甜果香，熟度越高越濃郁"},
+{"id":"papaya","n":"木瓜","en":"Papaya","ja":"パパイヤ","ko":"파파야","alias":["番木瓜","萬壽果"],"cat":"水果","kind":"熱帶水果","no":"071","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Papaya_-_longitudinal_section.jpg"],"nutri":["TFDA","D02001","木瓜平均值","多樣品平均",[0.6,9.9,0.1,1.4,58.3,0.03,0.03,0.09,47.3,23,0.3,186,3,15,0.2]],"origin":"墨西哥南部至中美洲","region":"高雄、臺南、屏東","season":"臺灣全年，夏秋常見","look":"橙紅肉配黑籽、梨形或橢圓、約一至兩掌長、熟果柔嫩","taste":[0,3,0,1,0],"ways":["鮮食","飲品","燉湯"],"partners":"牛奶、檸檬、鳳梨","seasoning":"檸檬汁、薄荷","sub":"熟芒果適合做飲品，青木瓜料理則不適用","dishNote":"去皮去籽，和冷藏鮮乳打勻後即飲","dish":["木瓜鮮乳","熟木瓜去皮籽切丁，與冷藏鮮乳打勻後立即享用。"],"tip":"熟度會影響用途，綠果切開時避免接觸乳汁。","aroma":"甜瓜似的熟香，未熟果有乳汁"},
+{"id":"guava","n":"芭樂","en":"Guava","ja":"グアバ","ko":"구아바","alias":["番石榴","芭拉","芭乐"],"cat":"水果","kind":"熱帶水果","no":"072","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Guava_pink_fruit.jpg"],"nutri":["TFDA","D1500101","土芭樂","鮮果",[0.7,10,0.1,5,80.7,0.03,0.01,0.03,null,4,0.1,150,5,6,0.2]],"origin":"熱帶美洲","region":"高雄燕巢、彰化、臺南","season":"臺灣全年，秋冬常見","look":"淡綠顆粒皮、近圓或梨形、拳頭大小、果肉脆或鬆軟","taste":[1,2,0,1,0],"ways":["鮮食","沙拉","打汁"],"partners":"百香果、蘋果、水梨","seasoning":"梅粉、檸檬汁","sub":"水梨代拌果盤，口感多汁且香氣較淡","dishNote":"刷洗切片，拌百香果肉後稍微冷藏","dish":["百香芭樂","芭樂刷洗切片，取新鮮百香果肉拌勻，冷藏片刻。"],"tip":"連皮食用前清洗表面凹槽，切片後封盒。","aroma":"鮮明青草果香，靠皮微澀"},
+{"id":"passion","n":"百香果","en":"Passion fruit","ja":"パッションフルーツ","ko":"패션프루트","alias":["西番蓮","雞蛋果"],"cat":"水果","kind":"熱帶水果","no":"073","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Passion_fruits_-_whole_and_halved.jpg"],"nutri":["TFDA","D0400101","百香果(台農一號)","鮮果",[2,21.3,2.2,4.9,15.3,0.01,0.11,0.27,3.2,8,0.7,273,2,23,1.3]],"origin":"南美洲巴西南部至巴拉圭一帶","region":"南投埔里、臺東、花蓮","season":"臺灣夏季至初冬","look":"紫褐或黃皮、圓卵形、雞蛋大小、金黃果膠包黑籽","taste":[4,2,0,0,0],"ways":["調飲","淋醬","甜點"],"partners":"優格、芭樂、香蕉","seasoning":"蜂蜜、薄荷","sub":"鳳梨汁加檸檬可調近酸甜度，醬汁流動性更高","dishNote":"洗淨對切，果漿拌優格淋在鮮果上","dish":["百香優格醬","果殼洗淨切半，挖出果漿，和優格拌勻淋在鮮果上。"],"tip":"挑完整無霉的果實，果漿可分裝冷凍","aroma":"酸香飽滿，帶熱帶花香"},
+{"id":"pitaya","n":"火龍果","en":"Dragon fruit","ja":"ドラゴンフルーツ","ko":"용과","alias":["紅龍果","火龙果","Pitaya"],"cat":"水果","kind":"熱帶水果","no":"074","credit":["SMasters","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Pitaya_cross_section_ed2.jpg"],"nutri":["TFDA","D0700101","紅龍果(白肉)","白肉種",[0.9,12.4,0.4,1.7,5.3,0.02,0.04,0.05,15.5,4,0.4,226,0,28,0.4]],"origin":"墨西哥至中美洲的仙人掌果實","region":"彰化、臺南、屏東","season":"臺灣夏季至秋末，產期調節可延長","look":"桃紅外皮綠鱗片、白或紅肉、約拳頭大、果肉細嫩黑籽微脆","taste":[0,2,0,0,0],"ways":["鮮食","甜點","冰沙"],"partners":"香蕉、優格、奇異果","seasoning":"檸檬汁、薄荷","sub":"奇異果也有細籽口感，酸味較強","dishNote":"洗淨挖球，和奇異果片交錯裝杯","dish":["雙色果球杯","火龍果洗淨切半挖球，與切片奇異果交錯排入小杯。"],"tip":"洗淨鱗片間泥沙，紅肉易染色，分開存放","aroma":"清淡水甜，帶輕柔花香"},
+{"id":"coconut","n":"椰子","en":"Coconut","ja":"ココナッツ","ko":"코코넛","alias":["椰肉","椰青"],"cat":"水果","kind":"熱帶水果","no":"075","credit":["HRajib","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Coconut_4.jpg"],"nutri":["USDA","170169","Nuts, coconut meat, raw","生鮮椰肉",[3.33,15.23,33.49,9,3.3,0.066,0.02,0.054,26,14,2.43,356,20,32,1.1]],"origin":"印太熱帶海岸，多個馴化地","region":"屏東、海南、菲律賓、印尼","season":"熱帶全年","look":"青綠外果或棕色纖維殼、近球形、兩拳以上、白肉從嫩滑到厚實","taste":[0,2,0,0,1],"ways":["打漿","甜點","燉湯"],"partners":"芒果、芋頭、糯米","seasoning":"斑蘭葉、薑","sub":"無糖椰奶可代湯底的椰香，無法替代椰肉口感","dishNote":"食用椰肉切薄片，拌芒果丁和熟西米","dish":["椰香芒果盅","選已處理可食的椰肉切薄片，和芒果丁、熟西米拌勻。"],"tip":"數值對應生椰肉，椰子水和椰奶應分開記錄。","aroma":"脂香濃厚，嫩肉較清甜"},
+{"id":"peach","n":"水蜜桃","en":"Peach","ja":"桃","ko":"복숭아","alias":["蜜桃","桃子","白桃"],"cat":"水果","kind":"核果類","no":"076","credit":["Jack Dykinga, USDA","Public domain","https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg","https://commons.wikimedia.org/wiki/File:Autumn_Red_peaches.jpg"],"nutri":["TFDA","D28001","水蜜桃平均值","水蜜桃系",[0.9,9.7,0.2,1.7,6.6,0.01,0.03,0.03,5.7,5,0.2,205,2,8,0.3]],"origin":"中國栽培桃","region":"桃園拉拉山、臺中梨山、日本山梨","season":"臺灣高山夏季","look":"白粉或金黃、圓形一道縫、拳頭大、薄絨皮柔嫩多汁","taste":[1,3,0,0,0],"ways":["鮮食","甜點","烘烤"],"partners":"覆盆莓、優格、燕麥","seasoning":"薄荷、香草","sub":"熟油桃可直接代換，皮無絨毛","dishNote":"洗淨去核切瓣，烤軟放涼搭配優格","dish":["香烤桃瓣","洗淨去核切瓣，烤到果肉軟化，放涼後搭配優格。"],"tip":"易撞傷，單層放熟，吃前輕洗絨毛","aroma":"甜花香濃郁，靠核帶酸"},
+{"id":"cherry","n":"櫻桃","en":"Sweet cherry","ja":"さくらんぼ","ko":"체리","alias":["車厘子","甜櫻桃","樱桃"],"cat":"水果","kind":"核果類","no":"077","credit":["spurekar","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Cherry_season_%2848216568227%29.jpg"],"nutri":["TFDA","D3300101","櫻桃","紅皮",[1.2,19.1,0.3,1.3,10.7,0.02,0.04,0.04,null,15,0.2,236,2,13,0.2]],"origin":"歐洲至西亞甜櫻桃栽培群","region":"美國西北部、智利、日本山形","season":"北半球初夏，智利約年底至年初","look":"亮紅至酒紅、心圓形長果梗、約兩三公分、緊實多汁","taste":[2,3,0,0,0],"ways":["鮮食","烘焙","熬醬"],"partners":"鮮乳、優格、可可","seasoning":"香草、檸檬汁","sub":"黑李切小丁可做果醬，按酸度調整","dishNote":"洗淨逐顆去核，鋪在熟燕麥和優格上","dish":["櫻桃燕麥杯","洗淨去梗、逐顆去核切開，鋪在熟燕麥和優格上。"],"tip":"帶梗乾燥冷藏，料理前逐顆確認硬核已去除。","aroma":"櫻桃香甜，微帶杏仁香氣"},
 {"id":"plum","n":"李子","en":"Plum","ja":"すもも","ko":"자두","alias":["李","紅李","黑李"],"cat":"水果","kind":"核果類","no":"078","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Plums_African_Rose_-_whole%2C_halved_and_slice.jpg"],"nutri":["TFDA","D2400501","黑李","黑皮黃肉",[0.7,14.7,0.2,1.4,3.2,0.02,0.02,0.04,2.4,5,0.1,146,0,7,0.3]],"origin":"東亞及西亞至歐洲都有栽培種","region":"南投、苗栗、美國加州、智利","season":"臺灣春末夏初，南半球跨年供應","look":"紅紫或黃綠、近球形、雞蛋大小、果皮微酸果肉多汁","taste":[3,2,0,1,0],"ways":["鮮食","熬醬","甜點"],"partners":"蘋果、優格、桃子","seasoning":"肉桂、薑","sub":"杏桃適合代熬醬，香氣較柔和","dish":["李子蘋果醬","李子去核切丁，加入蘋果丁和水慢煮壓泥。"],"tip":"保留天然果粉，去核後才打泥或煮醬。","aroma":"酸甜對比明顯，皮帶澀感"},
-{"id":"apricot","n":"杏桃","en":"Apricot","ja":"あんず","ko":"살구","alias":["杏","杏子"],"cat":"水果","kind":"核果類","no":"079","credit":["Silverije","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Marelica_Ke%C4%8Dkemetska_ru%C5%BEa_-_zreli_plodovi_na_grani.jpg"],"nutri":["USDA","171697","Apricots, raw","生鮮",[1.4,11.12,0.39,2,10,0.03,0.04,0.054,9,13,0.39,259,1,10,0.2]],"origin":"中亞至中國一帶，存在多個栽培中心","region":"土耳其、烏茲別克、美國加州","season":"北半球初夏至盛夏","look":"金黃帶紅暈、卵圓形、約三四公分、薄絨皮肉細軟","taste":[2,3,0,0,0],"ways":["鮮食","果醬","烘焙"],"partners":"優格、燕麥、蘋果","seasoning":"香草、肉桂","sub":"黃桃切小瓣代烤，厚度相近即可","dish":["杏桃烤燕麥","洗淨去核切片，鋪在熟燕麥上，短烤到果肉柔軟。"],"tip":"棄去硬核，不食杏仁種子；鮮果和杏桃乾分開記錄。","aroma":"蜂蜜花香中帶果酸"},
-{"id":"lychee","n":"荔枝","en":"Lychee","ja":"ライチ","ko":"리치","alias":["荔支","玉荷包"],"cat":"水果","kind":"核果類","no":"080","credit":["B.navez","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Litchi_chinensis_fruits.JPG"],"nutri":["TFDA","D2200101","玉荷苞荔枝","鮮果",[1.2,17.3,0.2,0.8,60.4,0.03,0.06,0.1,14.9,2,0.1,190,0,14,0.2]],"origin":"中國南方及東南亞北部","region":"高雄大樹、臺中、屏東","season":"臺灣晚春至初夏","look":"紅色顆粒果殼、圓卵形、約乒乓球大、透明果肉飽滿彈嫩","taste":[1,4,0,0,0],"ways":["鮮食","製冰","甜湯"],"partners":"冬瓜、鳳梨、優格","seasoning":"薄荷、檸檬汁","sub":"龍眼可替代甜湯果肉，香氣更溫和","dish":["荔枝果盅","洗淨外殼、剝皮完整去籽，切開搭配鳳梨丁與薄荷。"],"tip":"鮮果易褐變，保留果殼冷藏並儘快食用。","aroma":"玫瑰般花香，果汁濃甜"},
-{"id":"longan","n":"龍眼","en":"Longan","ja":"龍眼","ko":"용안","alias":["桂圓","龍目","龙眼"],"cat":"水果","kind":"核果類","no":"081","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Longan_fruits_and_seed.jpg"],"nutri":["TFDA","D2300101","龍眼","鮮果",[1.1,18,0.4,1.8,95.4,0.01,0.14,0.11,null,5,0.4,282,3,9,0.3]],"origin":"中國南部至東南亞","region":"臺南東山、南投、臺中、泰國","season":"臺灣盛夏至初秋","look":"黃褐薄殼、圓珠、約二三公分、透白果肉有彈性","taste":[0,4,0,0,0],"ways":["鮮食","甜湯","製冰"],"partners":"白木耳、紅棗、蓮子","seasoning":"桂花、薑","sub":"荔枝肉可代鮮龍眼，較大顆先切開","dish":["龍眼銀耳盅","白木耳煮軟，加入已洗淨去殼去籽的鮮龍眼肉，略煮後盛碗。"],"tip":"此處為鮮龍眼，烘乾桂圓另按乾貨方式保存。","aroma":"清甜蜜香，乾品香氣更集中"},
-{"id":"apple","n":"蘋果","en":"Apple","ja":"りんご","ko":"사과","alias":["蘋","富士蘋果","苹果"],"cat":"水果","kind":"仁果類","no":"082","credit":["USDA Agricultural Research Service","Public domain","https://commons.wikimedia.org/wiki/File:95apple.jpeg","https://commons.wikimedia.org/wiki/File:95apple.jpeg"],"nutri":["TFDA","D3200404","富士蘋果","混色",[0.2,13.1,0.1,1.3,2.6,0.01,0.01,0.04,null,4,0.2,113,3,3,0.3]],"origin":"中亞天山一帶，後與其他蘋果雜交","region":"日本青森、美國華盛頓、臺中梨山","season":"北半球秋季，貯藏供應全年","look":"紅黃或青綠、兩端凹圓、拳頭大、脆甜多汁","taste":[2,3,0,0,0],"ways":["鮮食","烘焙","燉煮"],"partners":"燕麥、紅蘿蔔、核桃","seasoning":"肉桂、檸檬汁","sub":"硬質西洋梨可代烘烤，較軟的梨需後放","dish":["肉桂烤蘋果","洗淨去核切小瓣，撒少量肉桂，烤至邊緣微金黃。"],"tip":"切面可抹檸檬汁減緩褐變，整果與怕乙烯的葉菜分開。","aroma":"新鮮果香，有的品種帶蜜香"},
-{"id":"asianpear","n":"水梨","en":"Asian pear","ja":"梨","ko":"배","alias":["東方梨","砂梨","豐水梨"],"cat":"水果","kind":"仁果類","no":"083","credit":["JJ Harrison ( jjharrison89@facebook.com )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Pyrus_pyrifolia.jpg"],"nutri":["TFDA","D3000206","豐水梨","鮮果",[0.5,9.4,0.1,1,4.6,0.04,0.02,0.01,6.6,2,0.1,157,0,6,0.2]],"origin":"東亞的梨屬栽培群","region":"臺中東勢、苗栗卓蘭、日本、韓國","season":"臺灣夏季至秋初","look":"黃綠或褐色點斑、近圓球、一到兩拳大、脆爽水分多","taste":[0,3,0,0,0],"ways":["鮮食","燉煮","打汁"],"partners":"白木耳、紅棗、柑橘","seasoning":"薑、桂花","sub":"脆蘋果可替涼拌，切薄片保留爽脆","dish":["水梨銀耳湯","水梨去皮核切塊，加入煮軟的白木耳湯，燉至果肉透亮。"],"tip":"薄皮怕壓碰，保留網套單獨放置，切面密封。","aroma":"清甜淡花香，有細小砂質口感"},
-{"id":"pear","n":"西洋梨","en":"European pear","ja":"洋梨","ko":"서양배","alias":["洋梨","啤梨","巴梨"],"cat":"水果","kind":"仁果類","no":"084","credit":["Keith Weller","Public domain","https://commons.wikimedia.org/wiki/File:Pears.jpg","https://commons.wikimedia.org/wiki/File:Pears.jpg"],"nutri":["TFDA","D30001","西洋梨平均值","多樣品平均",[0.3,14.1,0.2,2.1,4.6,0.01,0.02,0.02,4.4,9,0.2,112,0,6,0.1]],"origin":"西亞至歐洲的梨樹栽培群","region":"義大利、法國、美國西北部、智利","season":"北半球夏末至秋季","look":"青黃或紅褐、上窄下寬、約一掌長、熟後細柔綿滑","taste":[1,3,0,0,0],"ways":["鮮食","烘烤","燉煮"],"partners":"優格、芝麻葉、起司","seasoning":"肉桂、香草","sub":"水蜜桃可代熟果泥，蒸煮則用水梨延長時間","dish":["香草燉梨","梨剖半去核，與清水和香草小火煨到果肉柔軟。"],"tip":"果梗旁輕按略有彈性即可冷藏，避免反覆按壓腹部。","aroma":"熟透有花蜜香，近核帶少許顆粒"},
-{"id":"watermelon","n":"西瓜","en":"Watermelon","ja":"すいか","ko":"수박","alias":["大西瓜","小玉西瓜"],"cat":"水果","kind":"瓜果類","no":"085","credit":["Fred Hsu ( Wikipedia:User:Fred Hsu on en.wikipedia )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg"],"nutri":["TFDA","D1900204","鳳光西瓜","紅肉小瓜、長球型、深淺綠色條紋相間、鮮紅肉色",[0.7,6.5,0.2,0.5,7.1,0.05,0.08,0.09,4,4,0.2,162,1,12,0]],"origin":"非洲，甜西瓜近緣種見於東北非","region":"花蓮、雲林、臺南","season":"臺灣春末至夏季為主","look":"深淺綠條紋、圓或橢圓、兩拳至臉盆大、紅黃果肉鬆脆多汁","taste":[0,4,0,0,0],"ways":["鮮食","冰沙","涼拌"],"partners":"薄荷、小黃瓜、起司","seasoning":"檸檬汁、羅勒","sub":"香瓜可代果盤，含水較少","dish":["西瓜小黃瓜盅","刷洗完整果皮再剖開，去籽挖球，與洗淨的小黃瓜片輕拌。"],"tip":"切瓜前先洗果皮和刀具，切開後立即分裝冷藏。","aroma":"清新瓜香，近白瓤處清淡"},
-{"id":"cantaloupe","n":"哈密瓜","en":"Cantaloupe","ja":"カンタロープ","ko":"칸탈루프","alias":["網紋洋香瓜","橙肉甜瓜"],"cat":"水果","kind":"瓜果類","no":"086","credit":["USDA photo by Scott Bauer. Image Number K7355-11.","Public domain","https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._reticulatus_%28photo_by_Scott_Bauer%29.jpg","https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._reticulatus_%28photo_by_Scott_Bauer%29.jpg"],"nutri":["TFDA","D2000302","新疆哈密瓜","哈蜜瓜種",[0.7,6.9,0.1,0.7,25.5,0.02,0.01,0.02,null,15,0.3,190,29,14,0.3]],"origin":"亞洲甜瓜栽培群，哈密瓜因新疆得名","region":"新疆、臺南、嘉義、日本","season":"新疆夏末秋初，臺灣依栽培季節","look":"黃綠網紋皮、橢圓或長卵、約兩掌長、橙肉細脆或綿軟","taste":[0,4,0,0,0],"ways":["鮮食","冰沙","甜湯"],"partners":"西米、椰奶、優格","seasoning":"薄荷、檸檬汁","sub":"熟香瓜可切丁替代，香氣和顏色不同","dish":["哈密瓜西米露","刷洗外皮後剖開去籽挖球，和煮熟冷卻的西米及椰奶拌勻。"],"tip":"網紋容易藏泥，以乾淨刷具和流動水仔細清洗再切。","aroma":"甜瓜香濃，成熟後有花蜜氣息"},
-{"id":"melon","n":"香瓜","en":"Oriental melon","ja":"マクワウリ","ko":"참외","alias":["美濃瓜","東方甜瓜","甜瓜"],"cat":"水果","kind":"瓜果類","no":"087","credit":["randychiu","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Korean_melon1.jpg"],"nutri":["TFDA","D2000201","美濃瓜","東洋系脆瓜種、扁圓形、白綠皮肉系",[1.1,8.8,0.2,0.5,22.9,0.04,0.03,0.08,14.3,10,0.3,338,8,12,0.3]],"origin":"非洲及亞洲甜瓜栽培群","region":"臺南、嘉義、雲林、韓國","season":"臺灣春末夏初及秋季","look":"淺綠黃白、圓扁小果、約兩拳大、白肉脆甜","taste":[0,3,0,0,0],"ways":["鮮食","果盤","製冰"],"partners":"葡萄、奇異果、優格","seasoning":"薄荷、萊姆汁","sub":"脆哈密瓜可代果盤，切成相近大小","dish":["薄荷香瓜球","刷洗瓜皮後對切去籽，挖球淋少量萊姆汁，點綴薄荷。"],"tip":"整果避免擠壓，洗皮後才下刀，切過的果肉冷藏存放。","aroma":"清甜花香，籽腔周圍香味較濃"},
-{"id":"grape","n":"葡萄","en":"Grapes","ja":"ぶどう","ko":"포도","alias":["提子","巨峰葡萄"],"cat":"水果","kind":"其他水果","no":"088","credit":["Vyacheslav Argenberg","CC BY 4.0","https://creativecommons.org/licenses/by/4.0","https://commons.wikimedia.org/wiki/File:Grapes%2C_Rostov-on-Don%2C_Russia.jpg"],"nutri":["TFDA","D1700201","巨峰葡萄","有籽種、黑皮",[0.5,16.6,0.3,0.2,2.2,0.03,0.01,0.06,3.7,5,0.1,122,1,4,0.1]],"origin":"歐亞葡萄原生於西亞等地，另有美洲栽培種","region":"彰化大村、臺中東勢、智利","season":"臺灣夏季與冬季有兩期","look":"紫黑紅或綠、成串圓珠、一顆約指尖至拇指大、皮韌汁多","taste":[2,3,0,1,0],"ways":["鮮食","甜點","果汁"],"partners":"蘋果、起司、優格","seasoning":"檸檬汁、薄荷","sub":"去核甜櫻桃可代果盤，酸度略異","dish":["葡萄優格碗","葡萄剪小串沖洗，逐顆縱切去籽，和優格及燕麥拌勻。"],"tip":"保留果梗和果粉，吃前再洗；小孩食用宜縱切小塊。","aroma":"熟果有花香或蜜香，皮籽略澀"},
-{"id":"kiwi","n":"奇異果","en":"Kiwifruit","ja":"キウイフルーツ","ko":"키위","alias":["獼猴桃","奇异果","猕猴桃"],"cat":"水果","kind":"其他水果","no":"089","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Kiwifruit_cross_section.jpg"],"nutri":["TFDA","D0500201","奇異果","綠肉種",[1.1,14,0.3,2.7,73,0.01,0.03,0.14,30.5,28,0.3,291,3,12,0.2]],"origin":"中國中南部，紐西蘭等地育成多種栽培品系","region":"紐西蘭、義大利、中國陝西","season":"南半球秋季採收，北半球秋冬","look":"褐色絨皮、卵形、約雞蛋大、綠或金黃果肉細籽多汁","taste":[3,3,0,0,0],"ways":["鮮食","果昔","沙拉"],"partners":"香蕉、草莓、蘋果","seasoning":"薄荷、檸檬汁","sub":"草莓可代甜酸配色，凝膠甜點需留意水果酵素","dish":["奇異果香蕉杯","熟果洗淨去皮切片，交錯鋪在香蕉片上，現做現吃。"],"tip":"略有彈性時冷藏，與乳品久放可能產生苦味。","aroma":"酸甜帶青草與熱帶水果香"},
-{"id":"fig","n":"無花果","en":"Fig","ja":"いちじく","ko":"무화과","alias":["映日果","无花果"],"cat":"水果","kind":"其他水果","no":"090","credit":["FrogsLegs71","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Fig_cut_open.jpg"],"nutri":["TFDA","D4400101","無花果","鮮果",[1.2,16.5,0.4,2.5,1.3,0.03,0,0,61.9,36,0,288,9,17,0]],"origin":"西亞至地中海東部","region":"土耳其、西班牙、臺灣中部","season":"北半球夏秋，臺灣設施栽培供應較長","look":"紫褐或綠、梨形、約半掌大、內部果膠柔軟細籽多","taste":[0,4,0,0,0],"ways":["鮮食","烘烤","沙拉"],"partners":"起司、優格、芝麻葉","seasoning":"黑胡椒、蜂蜜","sub":"熟水蜜桃適合沙拉，果肉較多汁","dish":["無花果吐司","洗淨去梗切瓣，鋪在抹有原味起司的烤吐司上。"],"tip":"鮮果非常怕壓，單層冷藏，處理時避開果梗乳汁。","aroma":"蜂蜜和果醬香，細籽略脆"},
-{"id":"persimmon","n":"柿子","en":"Persimmon","ja":"柿","ko":"감","alias":["甜柿","柿","富有柿"],"cat":"水果","kind":"其他水果","no":"091","credit":["Frank Schulenburg","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Fuyu_persimmon_fruits%2C_one_cut_open.jpg"],"nutri":["TFDA","D2700203","國產甜柿","鮮果",[0.4,12.7,0.1,1.1,23.4,0.02,0,0,28.1,4,0,126,0,6,0]],"origin":"東亞栽培柿","region":"臺中摩天嶺、新竹新埔、日本","season":"臺灣秋至初冬","look":"橘紅色綠萼、扁圓或心形、拳頭大、甜柿爽脆軟柿稠嫩","taste":[0,4,0,1,0],"ways":["鮮食","沙拉","烘烤"],"partners":"蘋果、起司、優格","seasoning":"檸檬汁、肉桂","sub":"脆甜梨可替甜柿果盤，軟柿泥則用熟芒果","dish":["甜柿蘋果盤","選可直接食用的甜柿，去萼去籽切薄片，與蘋果交疊。"],"tip":"先分清甜柿與需脫澀的澀柿，軟熟後單層冷藏。","aroma":"蜜甜，未脫澀品種有收斂感"},
-{"id":"pomegranate","n":"石榴","en":"Pomegranate","ja":"ざくろ","ko":"석류","alias":["安石榴","紅石榴"],"cat":"水果","kind":"其他水果","no":"092","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Pomegranate_fruit_-_whole_and_piece_with_arils.jpg"],"nutri":["TFDA","D0300101","安石榴","鮮果",[1.7,16.8,0.1,4.6,15,0.01,0.04,null,null,15,0.4,200,8,15,0.4]],"origin":"西亞至南亞西北部","region":"伊朗、印度、土耳其、加州","season":"北半球秋季","look":"紅褐硬皮帶花冠、近球形、拳頭大、透明紅籽粒飽滿","taste":[3,3,0,1,0],"ways":["鮮食","沙拉","榨汁"],"partners":"生菜、優格、橙子","seasoning":"薄荷、橄欖油","sub":"紅醋栗可代酸甜點綴，少了石榴籽的脆度","dish":["石榴柳橙碗","洗淨剖開剝取果粒，去除白膜，撒在去膜橙瓣上。"],"tip":"保留外殼存放，剝下的果粒擦乾後分盒冷藏。","aroma":"果酸鮮明，白色隔膜苦澀"},
-{"id":"avocado","n":"酪梨","en":"Avocado","ja":"アボカド","ko":"아보카도","alias":["牛油果","鱷梨","鳄梨"],"cat":"水果","kind":"其他水果","no":"093","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Avocado_Hass_-_single_and_halved.jpg"],"nutri":["TFDA","D0900101","酪梨(綠皮)","綠皮",[1.6,7.9,3.7,3.4,9.9,0.05,0.1,0.23,null,6,0.3,251,2,19,0.7]],"origin":"墨西哥與中美洲","region":"臺南大內、嘉義、屏東、墨西哥","season":"臺灣夏至秋冬，依品種錯開","look":"綠或深紫褐、梨形或橢圓、拳頭到一掌大、奶油狀細滑","taste":[0,1,0,1,2],"ways":["抹醬","沙拉","飲品"],"partners":"番茄、雞蛋、吐司","seasoning":"檸檬汁、黑胡椒","sub":"鷹嘴豆泥可替滑順抹醬，味道和過敏原不同","dish":["酪梨番茄吐司","成熟酪梨洗淨去皮核，壓泥加檸檬汁，抹吐司再放番茄片。"],"tip":"稍軟才冷藏，切面抹檸檬汁貼面包覆，不連皮打汁。","aroma":"清淡堅果與青草香，脂香溫和"},
-{"id":"mangosteen","n":"山竹","en":"Mangosteen","ja":"マンゴスチン","ko":"망고스틴","alias":["山竹果","山莽吉柿"],"cat":"水果","kind":"其他水果","no":"094","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Mangosteens_-_whole_and_opened.jpg"],"nutri":["TFDA","D0100101","山竹","鮮果",[0.6,18.1,0.3,1.6,2.9,0.06,0.05,0.09,null,11,0.1,82,3,20,0.2]],"origin":"東南亞熱帶，馬來群島一帶","region":"泰國、印尼、馬來西亞","season":"東南亞夏季主產，依產地錯開","look":"深紫厚果殼、圓形綠萼、約網球大、白色瓣肉細嫩","taste":[2,3,0,0,0],"ways":["鮮食","甜點","飲品"],"partners":"荔枝、椰奶、鳳梨","seasoning":"薄荷、萊姆汁","sub":"荔枝去籽可代甜湯果肉，口感較彈","dish":["山竹椰奶杯","洗淨外皮剝出白肉，去掉硬籽，淋椰奶與少量萊姆汁。"],"tip":"外殼汁液易染色，剝殼後果肉密封冷藏。","aroma":"甜酸溫和，有細緻花果香"},
-{"id":"rambutan","n":"紅毛丹","en":"Rambutan","ja":"ランブータン","ko":"람부탄","alias":["毛荔枝","毛龍眼","红毛丹"],"cat":"水果","kind":"其他水果","no":"095","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Rambutans_with_seed.jpg"],"nutri":["TFDA","D0600101","紅毛丹","鮮果",[1,17.9,0.7,1.5,32.9,0.01,0.04,0.11,null,16,0.5,152,8,14,0.4]],"origin":"東南亞馬來群島","region":"泰國、越南、馬來西亞、印尼","season":"東南亞夏季至早秋","look":"紅或黃綠柔刺皮、圓卵形、約半個雞蛋大、白肉有彈性","taste":[1,3,0,0,0],"ways":["鮮食","甜湯","沙拉"],"partners":"鳳梨、椰奶、芒果","seasoning":"薄荷、檸檬汁","sub":"去籽荔枝可換入同類果杯，甜香較強","dish":["南洋鮮果杯","洗淨外殼剝皮，果肉去籽，和芒果、鳳梨小丁拌勻。"],"tip":"柔刺會因乾燥萎縮，食用前去掉硬籽與黏在果肉上的種皮。","aroma":"花香較淡，果肉清甜帶酸"},
-{"id":"egg","n":"雞蛋","en":"Chicken egg","ja":"鶏卵","ko":"달걀","alias":["蛋","全蛋","鸡蛋"],"cat":"日常食材","kind":"蛋奶類","no":"096","credit":["George Chernilevsky","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Eggs_in_basket_2020_G1.jpg"],"nutri":["TFDA","K0100101","雞蛋(白殼)","生",[12.9,1.3,9.2,0,0,0.07,0.51,0.12,78.6,69,2.1,131,129,11,1.5]],"origin":"家雞馴化與東南亞原雞有關","region":"彰化、屏東、臺南","season":"養殖全年供應","look":"米白或褐殼、橢圓形、約半掌大、蛋黃濃稠蛋白透明","taste":[0,1,0,0,2],"ways":["蒸蛋","煎蛋","烘焙"],"partners":"番茄、青蔥、菠菜","seasoning":"白胡椒、醬油","sub":"嫩豆腐可補滑嫩口感，無法直接替代烘焙的凝固作用","dish":["蔥花蒸蛋","蛋液加溫水打勻過篩，撒蔥花，蒸至中心完全凝固。"],"tip":"選外殼完整的蛋，處理蛋殼後洗手，避免接觸即食食材。","aroma":"熟後有溫和蛋香"},
-{"id":"milk","n":"牛奶","en":"Milk","ja":"牛乳","ko":"우유","alias":["鮮奶","鮮乳","全脂牛奶"],"cat":"日常食材","kind":"蛋奶類","no":"097","credit":["NIAID","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Glass_of_Milk_%2833657535532%29.jpg"],"nutri":["TFDA","L01021","全脂鮮乳平均值","全脂(3.0-3.8%)鮮乳",[3.1,4.8,3.6,0,0.4,0.04,0.17,0.03,1.6,104,0.1,147,37,10,0.4]],"origin":"乳牛飼養歷史可追溯至西亞及南亞","region":"彰化、臺南、屏東、紐西蘭","season":"乳品全年供應","look":"乳白色、液體、瓶盒規格不一、流動滑順","taste":[0,2,0,0,1],"ways":["飲品","糊湯","烘焙"],"partners":"燕麥、香蕉、玉米","seasoning":"可可、香草、肉桂","sub":"無糖豆漿能做飲品與濃湯，留意大豆過敏和凝固差異","dish":["玉米牛奶濃湯","玉米與馬鈴薯煮熟壓細，拌入殺菌鮮乳，小火回溫。"],"tip":"本頁為全脂冷藏鮮乳，保久乳開封後也須冷藏。","aroma":"乳香柔和帶自然甜味"},
-{"id":"cheese","n":"起司","en":"Cheese","ja":"チーズ","ko":"치즈","alias":["乳酪","芝士","奶酪","切達起司"],"cat":"日常食材","kind":"蛋奶類","no":"098","credit":["J.P.Lon","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Somerset-Cheddar.jpg"],"nutri":["USDA","173414","Cheese, cheddar (Includes foods for USDA's Food Distribution Program)","切達乳酪",[22.87,3.37,33.31,0,0,0.029,0.428,0.066,27,710,0.14,76,653,27,3.64]],"origin":"切達起源於英格蘭西南部","region":"英國、美國、紐西蘭、澳洲","season":"加工品全年","look":"淡黃至橘黃、塊狀或薄片、依分裝規格、細密可切片","taste":[1,1,3,0,4],"ways":["焗烤","夾餡","製醬"],"partners":"吐司、番茄、花椰菜","seasoning":"黑胡椒、百里香","sub":"莫札瑞拉可代焗烤，牽絲較長、鹹度與香氣不同","dish":["切達花椰盅","花椰菜蒸熟瀝水，撒切達碎，烤到起司融化。"],"tip":"此頁取切達起司為例，鮮起司不同，應依包裝冷藏和食用。","aroma":"熟成後有堅果奶香和濃郁鮮味"},
-{"id":"bread","n":"麵包","en":"Bread","ja":"パン","ko":"빵","alias":["吐司","白麵包","白吐司","面包"],"cat":"日常食材","kind":"穀物類","no":"099","credit":["Rainer Zenz","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Wei%C3%9Fbrot-1.jpg"],"nutri":["USDA","174924","Bread, white, commercially prepared (includes soft bread crumbs)","市售白麵包",[8.85,49.42,3.33,2.7,0,0.533,0.243,0.087,111,144,3.61,126,490,23,0.74]],"origin":"穀物麵餅歷史悠久，近東有早期遺跡","region":"臺灣、歐洲、北美各地烘焙","season":"烘焙全年供應","look":"金黃外皮乳白切面、長方或片狀、約一掌寬、內部多孔蓬鬆","taste":[0,2,1,0,1],"ways":["烤吐司","三明治","麵包丁"],"partners":"雞蛋、酪梨、番茄","seasoning":"橄欖油、蒜、黑胡椒","sub":"米製餅皮可改包餡，需無麩質時確認標示與共線風險","dish":["香草麵包丁","白麵包切成立方小丁，拌少許橄欖油和香草烤酥。"],"tip":"只要同包麵包出現黴斑就整包丟棄，含餡品另依標示保存。","aroma":"穀物與發酵香，烘烤帶堅果香"},
-{"id":"salmon","n":"鮭魚","en":"Salmon","ja":"サケ","ko":"연어","alias":["三文魚","鮭魚排","大西洋鮭","三文鱼"],"cat":"魚肉水產","kind":"鮮魚類","no":"100","credit":["Medicalfools / David Chancey","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Frozen_salmon_fillet.jpg"],"nutri":["TFDA","J04024","大西洋鮭魚平均值(去皮)","生",[20.2,0,14.9,null,2.1,0.21,0.13,0.62,9,6,0.1,335,45,26,0.7]],"origin":"大西洋鮭原生於北大西洋及相連河流","region":"挪威、智利、蘇格蘭、加拿大","season":"養殖全年，野生各地不同","look":"橘粉白紋、魚排或切片、依切塊規格、含油細嫩易分層","taste":[0,1,1,0,4],"ways":["香煎","烘烤","清蒸"],"partners":"蘆筍、馬鈴薯、檸檬","seasoning":"黑胡椒、蒔蘿、薑","sub":"鱒魚排可替換，依厚度確認中心熟度","dish":["檸香鮭魚","以專用砧板處理，去刺後與檸檬片烘烤，中心達 63°C 並確認熟透。"],"tip":"購後保冷，生魚與即食食物隔開；魚排展示不代表適合生食。","aroma":"脂香鮮明，熟後有海味與微甜"},
-{"id":"shiitake","n":"香菇","en":"Shiitake","ja":"しいたけ","ko":"표고버섯","alias":["冬菇","鮮香菇","椎茸"],"cat":"日常食材","kind":"菇菌類","no":"101","credit":["Batholith ( talk )","Public domain","https://commons.wikimedia.org/wiki/File:Lentinula_edodes_20101113_c.jpg","https://commons.wikimedia.org/wiki/File:Lentinula_edodes_20101113_c.jpg"],"nutri":["TFDA","G0800101","香菇(大)","生",[3,7.1,0.2,3.5,0.4,0.01,0.24,0.17,45.4,3,0.3,243,2,14,1]],"origin":"東亞闊葉林，人工栽培歷史悠久","region":"臺中新社、南投、日本大分","season":"設施全年，段木菇多在涼季","look":"栗褐色傘蓋、奶白菌褶、約半掌寬、菌肉厚實有彈性","taste":[0,1,0,0,4],"ways":["熱炒","燉湯","炊飯"],"partners":"高麗菜、雞肉、竹筍","seasoning":"薑、醬油、香油","sub":"乾香菇先依說明冷藏泡發，香氣更強可減量","dish":["香菇炊飯","鮮菇清理切片，和洗好的米及紅蘿蔔丁拌勻，加水一同炊熟。"],"tip":"使用明確可食的栽培菇，烹調至熟透。","aroma":"菇香與木質香，乾燥後鮮味更濃"},
-{"id":"mint","n":"薄荷","en":"Mint","ja":"ミント","ko":"민트","alias":["綠薄荷","留蘭香","薄荷葉"],"cat":"日常食材","kind":"香草類","no":"102","credit":["Simon Eugster -- Simon 13:07, 2 July 2006 (UTC)","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Minze.jpg"],"nutri":["TFDA","E9600101","薄荷","生",[3.1,10.9,0.6,7.5,63.9,0.01,0.13,0.01,null,188,11,520,14,68,0.5]],"origin":"多種薄荷原生於歐亞與其他溫帶地區","region":"臺灣、日本、摩洛哥、美國","season":"臺灣春秋較嫩，設施種植全年","look":"亮綠細鋸齒、卵形對生小葉、約一至數公分、薄嫩有細毛","taste":[0,1,0,2,0],"ways":["調飲","點綴","涼拌"],"partners":"檸檬、西瓜、草莓","seasoning":"蜂蜜、薑、萊姆","sub":"羅勒可代清香點綴，少了涼感，香味不同","dish":["薄荷草莓水","用可食用的新鮮葉片，與洗淨切片的草莓加飲用水，冷藏後當日飲用。"],"tip":"本頁為食用鮮葉，使用前確認品種及可食標示。","aroma":"清涼草本香，略有甜感"},
-{"id":"porkbelly","n":"五花肉","en":"Pork belly","ja":"豚バラ肉","ko":"삼겹살","alias":["三層肉","豬五花","三層豬肉"],"cat":"魚肉水產","kind":"豬肉類","no":"103","origin":"豬的腹脇帶皮分切，東亞與歐洲均常見","region":"臺灣、丹麥、西班牙","season":"各地全年分切供應","look":"淡粉肉與乳白脂肪分層，長條或方塊，帶皮部位有彈性","taste":[0,1,0,0,3],"ways":["燒煮","燉滷","薄切快炒"],"partners":"白蘿蔔、大白菜、青蔥","seasoning":"薑、醬油、八角","sub":"豬肩胛肉脂肪較少，燉後層次不同","dish":["蘿蔔燉五花","五花肉切厚塊，與薑片、白蘿蔔同燉，確實煮熟再盛盤。"],"tip":"帶皮和去皮分開標註，分切後先擦掉袋口肉汁再密封。","aroma":"加熱後脂香厚實，肉汁帶甜","photoLabel":"生五花肉切塊","credit":["Rainer Zenz","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Schweinebauch-2.jpg"],"nutri":["TFDA","I0308201","豬帶皮腹脇肉","生、豬腹脇部位",[14.5,0,33.9,null,0.2,0.49,0.11,0.24,1.1,5,0.5,240,62,14,1.6]]},
-{"id":"ginger","n":"薑","en":"Ginger","ja":"ショウガ","ko":"생강","alias":["生薑","薑母","老薑","姜"],"cat":"蔬菜","kind":"根莖類","no":"104","origin":"亞洲熱帶地區的栽培根莖，確切馴化地尚有不同說法","region":"臺灣南投、嘉義、印度、中國南方","season":"臺灣夏季嫩薑、秋冬老薑較常見","look":"米黃分枝根莖，一掌可握，嫩薑皮薄，老薑纖維明顯","taste":[0,1,0,1,0],"ways":["爆香","燉湯","切絲"],"partners":"白蝦、鯉魚、青蔥","seasoning":"鹽、米醋、醬油","sub":"嫩薑較柔和，可依喜好替換，乾薑粉不適合代替脆嫩薑絲","dish":["薑絲鮮菇湯","薑絲與香菇片同煮，煮熟後撒青蔥。"],"tip":"保持薑皮完整乾爽，表面若已腐爛或發霉就捨棄。","aroma":"清新木質香，帶辛辣與柑橘氣息","photoLabel":"鮮薑與薑片","credit":["Kjokkenutstyr","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Ginger_on_Dark_Board.jpg"],"nutri":["TFDA","E1900103","老薑","生",[1.1,11.7,0.5,3.2,2.9,0.02,0.03,0.1,45,21,2,304,4,33,0.5]]},
-{"id":"soysauce","n":"醬油","en":"Soy sauce","ja":"醤油","ko":"간장","alias":["豆麥醬油","生抽","酱油"],"cat":"調味料","kind":"醬汁類","no":"105","origin":"東亞發酵醬類衍生的液態調味料","region":"臺灣雲林、日本千葉、中國廣東、韓國","season":"釀造批次不同，全年供應","look":"深琥珀或紅棕液體，薄層透亮，常見小瓶至家庭瓶","taste":[1,1,4,0,4],"ways":["調醬","燒煮","拌炒"],"partners":"豆腐、香菇、雞翅","seasoning":"薑、青蔥、米醋","sub":"換用黑豆醬油時先核對小麥與鈉含量，依濃淡調整","dish":["蔥香燒菇","將香菇煎熟，加少許水與醬油拌勻，最後放蔥花。"],"tip":"開封日期寫在瓶身，勿將沾過生食的醬汁倒回。","aroma":"熟豆與醬麴香，尾韻醇厚","photoLabel":"醬油的色澤","credit":["국립국어원","CC BY-SA 2.0 kr","https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en","https://commons.wikimedia.org/wiki/File:Soy_sauce_2.jpg"],"nutri":["TFDA","P0700101","醬油","",[7.8,14.7,null,null,null,0.01,0.11,0.97,42.5,3,2.2,390,4997,55,0.4]]},
-{"id":"rockcandy","n":"冰糖","en":"Rock sugar","ja":"氷砂糖","ko":"빙탕","alias":["冰砂糖","結晶糖","單晶冰糖"],"cat":"調味料","kind":"糖類","no":"106","origin":"糖液慢速結晶的製糖方式，亞洲與中東多地有製作傳統","region":"臺灣、印度、中國廣西","season":"成品全年供應，原料糖隨產區榨季","look":"半透明白色或淡琥珀色，從米粒到拇指大小，硬脆晶體","taste":[0,4,0,0,0],"ways":["燉煮","熬糖水","調醬"],"partners":"水梨、白木耳、蓮藕","seasoning":"薑、檸檬","sub":"白砂糖可依重量替代，顆粒細會更快溶解","dish":["梨子薑湯","水梨塊和薑片加水煮軟，最後放冰糖至完全溶解。"],"tip":"用完全乾燥的匙取用，避免兒童直接含食大顆硬糖。","aroma":"清甜，黃冰糖有淡淡糖蜜香","photoLabel":"白冰糖","credit":["Alice Wiegand","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Kandiszucker_wei%C3%9F.jpg"],"nutri":["TFDA","N0100201","冰糖","",[null,99.9,null,null,null,0,0.03,0,0,2,0,0,1,0,0.1]]},
-{"id":"knuckle","n":"豬肘","en":"Pork knuckle","ja":"アイスバイン用すね肉","ko":"돼지족발","alias":["肘子","豬肘子","豬腳蹄膀","豬蹄膀"],"cat":"魚肉水產","kind":"豬肉類","no":"107","origin":"豬前後腿關節上方的帶皮部分，中歐與東亞都有經典菜式","region":"臺灣、中國、德國","season":"全年供應，整份需看市場分切","look":"淡粉厚皮包著肉束，拳頭大或更大，筋膜豐富","taste":[0,1,0,0,3],"ways":["燉滷","烤製","拆肉"],"partners":"洋蔥、白蘿蔔、青蔥","seasoning":"八角、薑、醬油","sub":"可改帶皮腿肉，骨量與皮厚不同，依厚度確認熟度","dish":["蔥燒蹄膀","豬肘與薑蔥加清水和醬油燉至中心熟透、肉質柔軟，去骨切片。"],"tip":"整塊帶骨需要較長的冷藏解凍時間，讓肉汁留在防漏盤內。","aroma":"皮脂與肉汁香氣濃郁","photoLabel":"熟豬肘裝盤示例","credit":["Stu Spivack","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Ham_hock_with_bok_choy_2.jpg"],"nutri":["TFDA","I0322301","豬蹄膀","生、豬蹄膀",[17.1,0,28.6,null,0.8,0.35,0.15,0.14,null,5,1,184,50,14,1.9]]},
-{"id":"beanpaste","n":"黃豆醬","en":"Fermented soybean paste","ja":"黄豆醤","ko":"황두장","alias":["大醬","黃醬","黃豆麵醬"],"cat":"調味料","kind":"醬汁類","no":"108","origin":"東亞以黃豆發酵製作的醬料，地方配方有差異","region":"中國華北、東北、臺灣","season":"全年供應，依發酵與包裝批次","look":"黃褐至棕褐，瓶裝或袋裝，濃稠可見碎豆粒","taste":[1,1,4,0,4],"ways":["燜燒","調醬","炒香"],"partners":"豬絞肉、小黃瓜、雞腿肉","seasoning":"青蔥、薑、蒜頭","sub":"可用相近的米豆醬，甜鹹、豆粒及小麥配方均須重新核對","dish":["家常醬燒茄子","茄子切塊炒軟，加入以水拌開的黃豆醬煮透，撒蔥花。"],"tip":"表面有異常黴斑、脹包或異味就捨棄，依包裝要求加熱。","aroma":"發酵豆香，略有焦糖氣息","photoLabel":"市售黃豆醬包裝","credit":["Maikel","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Huang_jiang.jpg"],"sampleInfo":"純黃豆醬缺少相符的成分樣品。以下提供米豆醬作為搭配參考，配方和鈉含量可能相差很大，請以手上的標示為準。","unitLabel":"米豆醬參考樣品","nutri":["TFDA","P1003801","米豆醬","米、黃豆等製成",[7.4,17.9,3,2.5,null,0.07,0.22,0.12,62.6,55,1.9,411,4354,75,1.1]]},
-{"id":"anise","n":"八角","en":"Star anise","ja":"八角","ko":"팔각","alias":["八角茴香","大茴香","八角香"],"cat":"調味料","kind":"香辛料","no":"109","origin":"食用八角茴香原產中國南部至越南北部一帶","region":"中國廣西、雲南、越南北部","season":"華南秋果為主，乾品四季可見","look":"紅褐木質果莢，多為八角星形，常約二到四公分","taste":[0,2,0,1,0],"ways":["燉滷","磨粉","煨湯"],"partners":"牛腩、豬蹄、全雞","seasoning":"薑、肉桂、醬油","sub":"缺少時可省略，五香粉的複方風味與過敏原另核對","dish":["八角香菇滷豆腐","食用八角與香菇、豆腐一起燉煮，起鍋前取出木質果莢。"],"tip":"只使用標明食品用途的可靠產品，勿自行採集形似八角的植物。","aroma":"甘草般甜香，帶溫暖辛香","photoLabel":"乾燥食用八角","credit":["Sanjay Acharya","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Dried_Star_Anise_Fruit_Seeds.jpg"],"nutri":["TFDA","P0100101","八角","",[4.9,76.2,3.9,55.8,null,0.07,0.1,0.5,55.1,23,5.1,1049,19,104,0.6]]},
-{"id":"ribs","n":"豬小排","en":"Pork spare ribs","ja":"豚スペアリブ","ko":"돼지갈비","alias":["豬肋排","豬排骨","小排","排骨"],"cat":"魚肉水產","kind":"豬肉類","no":"110","origin":"豬胸肋段的帶骨分切，世界多地食用","region":"臺灣、加拿大、西班牙","season":"全年流通，依分切規格供貨","look":"粉紅肋肉包著淺色扁骨，常切成數公分小段，肉筋交錯","taste":[0,1,0,0,3],"ways":["糖醋燒","清蒸","煲湯"],"partners":"蓮藕、冬瓜、糯米","seasoning":"米醋、青蔥、薑","sub":"整片肋排可請店家切小段，帶骨部位需確認熟透","dish":["蓮藕排骨湯","蓮藕切厚片，與排骨、薑同煮至肉熟透，盛湯前留意碎骨。"],"tip":"請店家分切，帶骨包裝外加防漏盒，避免刺穿相鄰包裝。","aroma":"骨邊肉香濃，煨湯後有甘甜味","photoLabel":"烤肋排示例","credit":["Thogru","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Ribs_from_the_pit.jpg"],"nutri":["TFDA","I0304301","豬小排","生，可食部分",[18,0,23.3,null,0.5,0.67,0.16,0.36,4.9,33,1,254,74,18,2.4]]},
-{"id":"ricevinegar","n":"米醋","en":"Rice vinegar","ja":"米酢","ko":"쌀식초","alias":["純米醋","釀造米醋"],"cat":"調味料","kind":"醬汁類","no":"111","origin":"東亞與東南亞以米製作的酸味調味料","region":"臺灣、日本、中國江蘇","season":"全年供應","look":"清澈無色至淡黃，瓶裝液體，熟成品色深","taste":[4,1,0,0,0],"ways":["涼拌","調醬","糖醋燒"],"partners":"小黃瓜、豬小排、白蘿蔔","seasoning":"薑、白芝麻、蜂蜜","sub":"蘋果醋可供當餐調味，酸度不同，不能直接代換保存配方","dish":["芝麻醋拌小黃瓜","小黃瓜洗淨切片，與米醋、熟白芝麻拌勻，當餐食用。"],"tip":"瓶口保持潔淨，避免混入其他醬汁或加水回存。","aroma":"清亮米香，酸味柔和","photoLabel":"淺色米醋","credit":["Sotaque","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Rice_vinegar.jpg"],"nutri":["TFDA","P0600101","米醋","白醋",[null,2.4,null,null,null,0,0,0.03,3,2,0.2,6,8,3,0]]},
-{"id":"sesame","n":"白芝麻","en":"White sesame","ja":"白ごま","ko":"흰깨","alias":["白脂麻","白胡麻","芝麻粒"],"cat":"堅果種子","kind":"種子類","no":"112","origin":"芝麻是古老油料作物，亞洲與非洲均有悠久栽培史","region":"印度、緬甸、蘇丹、臺灣","season":"臺灣春秋作，乾籽全年流通","look":"乳白扁橢圓小籽，約三至四毫米，炒熟後酥脆","taste":[0,1,0,1,0],"ways":["炒香","研磨","撒料"],"partners":"菠菜、地瓜、糯米","seasoning":"米醋、醬油、鹽","sub":"黑芝麻可改變顏色與風味，同樣含芝麻過敏原","dish":["芝麻菠菜","菠菜汆燙熟後瀝水，拌入現磨熟白芝麻。"],"tip":"富含油脂，避熱避光，有油耗味就不要使用。","aroma":"烘烤後有堅果香與細緻油香","photoLabel":"白芝麻粒","credit":["Sanjay ach","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Sa_white_sesame_seeds.jpg"],"nutri":["TFDA","C1605101","白芝麻(生)","生",[22.3,15,54.9,10.5,0.6,0.9,0.17,0.7,78.9,64,6.8,461,39,378,3.7]]},
-{"id":"lamb","n":"羊排","en":"Lamb chops","ja":"ラムチョップ","ko":"양갈비","alias":["帶骨羊排","小羊排","羊肋排"],"cat":"魚肉水產","kind":"牛羊類","no":"113","origin":"綿羊肋脊部分切，西亞、地中海及大洋洲均常見","region":"紐西蘭、澳洲、英國","season":"冷凍品全年供應，鮮品依牧場批次","look":"紅粉肉眼帶細長肋骨，脂邊乳白，單支約手掌長","taste":[0,1,0,0,3],"ways":["烘烤","香煎","燉煮"],"partners":"馬鈴薯、洋蔥、蘆筍","seasoning":"迷迭香、蒜頭、黑胡椒","sub":"羊肩排較多結締組織，可改用濕熱燉煮","dish":["迷迭香羊排","用迷迭香、蒜頭調味羊排，烤熟後以食品溫度計確認最厚處。"],"tip":"骨尖以食品包材妥善保護，調味後仍要冷藏。","aroma":"烤後有鮮明乳脂與草本氣息","photoLabel":"熟羊排示例","credit":["User:Steven Walling","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Lamb_chops_2014-03-06_12-39.jpg"],"nutri":["TFDA","I0210201","法式羊排","生、綿羊、冷凍切片",[18.8,0,20,null,0.4,0.1,0.16,0.19,0,12,1.5,260,68,17,3.9]]},
-{"id":"rosemary","n":"迷迭香","en":"Rosemary","ja":"ローズマリー","ko":"로즈메리","alias":["海洋之露","迷迭香葉"],"cat":"香草","kind":"芳香植物","no":"114","origin":"地中海沿岸的常綠芳香灌木","region":"西班牙、義大利、法國南部、臺灣","season":"溫暖地區可全年剪收，春夏新梢較嫩","look":"深綠針形小葉，背面灰白，葉長一至四公分，梗偏硬","taste":[0,0,0,2,0],"ways":["烤製","燉煮","切碎拌料"],"partners":"羊排、馬鈴薯、雞腿肉","seasoning":"蒜頭、檸檬、黑胡椒","sub":"百里香可替代一部分，香氣不同，較硬枝梗要取出","dish":["迷迭香烤馬鈴薯","清洗葉片並切細，拌入馬鈴薯塊與少量油，烤至熟軟。"],"tip":"只選食用香草，鮮枝保持乾爽，勿把自製鮮草浸油放在室溫。","aroma":"松木、樟木與檸檬皮香","photoLabel":"迷迭香鮮枝","credit":["PilotChicago","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:RosemarySprig.jpg"],"nutri":["USDA","173473","Rosemary, fresh","新鮮",[3.31,20.7,5.86,14.1,21.8,0.036,0.152,0.336,109,317,6.65,668,26,91,0.93]]},
-{"id":"blackpepper","n":"黑胡椒","en":"Black pepper","ja":"黒胡椒","ko":"후추","alias":["黑胡椒粒","黑胡椒粉","胡椒粒"],"cat":"調味料","kind":"香辛料","no":"115","origin":"胡椒藤源於印度南部西高止山一帶","region":"越南、印尼、印度、巴西","season":"產區採收月份不同，乾品全年供應","look":"黑褐皺皮圓粒，直徑約三至六毫米，內芯淡色","taste":[0,0,0,1,0],"ways":["現磨","煨湯","拌醬"],"partners":"牛腩、香菇、雞蛋","seasoning":"鹽、蒜頭、迷迭香","sub":"可用白胡椒調味，辛香走向較直接，顏色也會變淡","dish":["黑胡椒炒菇","香菇和洋蔥炒熟後，起鍋前磨入少量黑胡椒。"],"tip":"整粒密封可較好保留香氣，研磨罐口遠離水蒸氣。","aroma":"木質辛香，帶一點果皮氣息","photoLabel":"黑、白胡椒粒對照","credit":["en:User:Bunchofgrapes","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Dried_Peppercorns.jpg"],"nutri":["TFDA","P0101301","黑胡椒粉","",[11.6,67.7,6.7,22.5,1.2,0.03,0.29,0.13,43.8,326,6.9,1280,7,165,1.1]]},
-{"id":"brisket","n":"牛腩","en":"Beef brisket","ja":"牛バラ肉","ko":"소양지","alias":["牛胸腹肉","牛腩塊","牛腩肉"],"cat":"魚肉水產","kind":"牛羊類","no":"116","origin":"牛胸腹部位分切，圖鑑採常用的牛前胸樣品","region":"臺灣、美國、澳洲、紐西蘭","season":"冷藏、冷凍全年供應","look":"暗紅肉塊有白色脂肪和筋膜，切塊約三至五公分，纖維較粗","taste":[0,1,0,0,4],"ways":["燉湯","紅燒","燜煮"],"partners":"白蘿蔔、番茄、紅蘿蔔","seasoning":"薑、八角、青蔥","sub":"牛肩肉適合改用燜煮，筋膜和脂肪量不同","dish":["番茄燉牛腩","洋蔥炒軟後加入番茄塊、牛腩和水，燉至肉塊熟透且柔軟。"],"tip":"牛腩分切名稱各地不同，購買時確認部位及是否已調味。","aroma":"長時間燉煮會釋放濃郁肉香","photoLabel":"烤牛前胸肉示例","credit":["Josh Evnin from Chicago, IL, USA","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Brisketphoto.jpg"],"nutri":["TFDA","I0104101","牛前胸肉","生、牛前胸部位、冷凍產品",[14.8,0,29.7,null,0,0.05,0.13,0.2,4,5,2.3,213,58,16,4.8]]},
-{"id":"broth","n":"高湯","en":"Stock","ja":"だし汁","ko":"육수","alias":["清高湯","無酒精高湯","湯底"],"cat":"調味料","kind":"湯底類","no":"117","origin":"以食材煮出鮮味的湯底，各地有蔬菜、肉骨與海鮮版本","region":"世界各地家庭與食品廠","season":"全年，風味隨原料與製程而變","look":"清亮淡金至乳白，液態或冷卻成凍，常以杯或袋分裝","taste":[0,1,1,0,4],"ways":["煮湯","燜煮","燴料"],"partners":"白蘿蔔、香菇、雞腿肉","seasoning":"薑、青蔥、鹽","sub":"可用無調味蔬菜湯或清水，重新確認配方及過敏原","dish":["香菇蔬菜高湯","香菇、洋蔥和紅蘿蔔加水煮出甜味，細篩濾出湯汁。"],"tip":"熟湯盡快分入淺盒並冷藏，勿整鍋在室溫緩慢放涼。","aroma":"香氣取決於原料，回味鮮甜","photoLabel":"肉湯示例","credit":["Hannes Grobe ( talk )","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Broth_hg.jpg"],"sampleInfo":"這筆資料來自市售豬大骨高湯。自製湯汁、其他湯底或不同稀釋比例的數據都會不同。","nutri":["TFDA","P0500301","高湯(豬大骨)","",[4.2,6.6,0.7,null,null,0.37,0.01,0.01,4.4,4,3.5,62,4472,11,0.1]]},
-{"id":"tendon","n":"牛蹄筋","en":"Beef tendon","ja":"牛すじ","ko":"소힘줄","alias":["牛筋","牛腳筋","牛腱筋"],"cat":"魚肉水產","kind":"牛羊類","no":"118","origin":"牛腿與蹄部周圍的腱性組織，在亞洲多地用於燉菜","region":"臺灣、美國、澳洲、南美洲","season":"冷凍品全年流通","look":"乳白長條或不規則塊，生時韌實，熟透後柔嫩有彈性","taste":[0,0,0,0,2],"ways":["燉煮","燴","滷製"],"partners":"大蔥、白蘿蔔、香菇","seasoning":"醬油、薑、蒜頭","sub":"可用已熟牛筋，依產品標示復熱，避免以含肉的牛腱當成同一食材","dish":["蔥燒牛筋","先將牛筋燉熟至柔軟，再與大蔥段、薑片和醬油一起燴煮。"],"tip":"購買時確認生熟，分開用具與容器，已熟包裝也要依標示保冷。","aroma":"本身清淡，熟後容易附著湯汁","photoLabel":"燉牛筋示例","credit":["katorisi","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Stewed-beef-tendon%2Cgyusuji-nikomi%2Ckatori-city%2Cjapan.JPG"],"nutri":["TFDA","I0120301","牛筋","生、牛臟器、真空冷凍包裝",[21.7,3.3,7.2,null,0.8,0.02,0.05,0,5.1,10,0.9,352,50,4,2.6]]},
-{"id":"welsh","n":"大蔥","en":"Welsh onion","ja":"長ねぎ","ko":"대파","alias":["長蔥","長白蔥","大葱","日本大蔥"],"cat":"蔬菜","kind":"蔥蒜類","no":"119","origin":"東亞栽培的蔥屬植物，以長白蔥品系為例","region":"中國山東、日本群馬、韓國","season":"北半球秋冬白蔥較常見，部分產地全年採收","look":"長圓柱白梗接深綠中空葉，常長三十公分以上，蔥白厚嫩","taste":[0,2,0,0,1],"ways":["燒烤","爆香","燴煮"],"partners":"牛蹄筋、豆腐、雞腿肉","seasoning":"薑、醬油、米醋","sub":"普通青蔥可作細碎蔥花，長時間燒煮時質地和甜度不同","dish":["烤蔥白","撥開外層洗淨泥沙，蔥白切長段，煎烤至內層柔軟。"],"tip":"泥土和根鬚與其他蔬果分開，白梗與葉片可分裝。","aroma":"切開辛香，烤後轉為甜香","photoLabel":"下仁田蔥的粗白梗","credit":["Modeha","CC BY-SA 1.0","https://creativecommons.org/licenses/by-sa/1.0","https://commons.wikimedia.org/wiki/File:Shimonitanegi.jpg"],"nutri":["TFDA","E2300102","山東大蔥","生",[1.3,6.7,0.1,1.3,29.7,0.05,0.05,0.09,null,32,0.7,207,1,9,0.6]]},
-{"id":"mince","n":"豬絞肉","en":"Ground pork","ja":"豚ひき肉","ko":"돼지고기 다짐육","alias":["豬肉末","豬肉餡","豬碎肉","豬肉糜"],"cat":"魚肉水產","kind":"豬肉類","no":"120","origin":"豬肉經絞切後的食材，世界各地有不同肥瘦比","region":"臺灣、加拿大、歐洲及其他畜牧區","season":"全年，現絞與冷凍通路皆有","look":"粉紅色細條或碎粒，夾白色脂肪，常按克分裝，容易塑形","taste":[0,1,0,0,3],"ways":["炒散","蒸肉","做丸子"],"partners":"大白菜、香菇、洋蔥","seasoning":"薑、青蔥、醬油","sub":"牛絞肉可替換部分，風味與出油量會改變，絞肉都要徹底加熱","dish":["香菇肉丸","豬絞肉與切碎的香菇拌勻搓圓，煮至肉丸中心至少 71°C，或依當地更嚴格指引。"],"tip":"絞肉接觸面大，購後留意冷鏈，勿嘗生肉餡。","aroma":"加熱後有輕柔肉香與油脂氣息","photoLabel":"豬肉燥飯熟食示例","credit":["Blowing Puffer Fish","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Minced_pork_rice_with_Chinese_sauerkraut_bought_from_Wufeng.jpg"],"nutri":["TFDA","I03104","豬絞肉平均值","生",[18.7,0,14.6,null,1.3,0.63,0.18,0.33,3.4,9,0.8,316,58,21,2.6]]},
-{"id":"wings","n":"雞翅","en":"Chicken wings","ja":"手羽先","ko":"닭날개","alias":["全翅","雞翼","雞翅膀"],"cat":"魚肉水產","kind":"家禽類","no":"121","origin":"家雞翅部帶骨分切，各地常分翅根、翅中、翅尖","region":"臺灣、泰國、美國、巴西","season":"冷藏與冷凍全年供應","look":"淺粉皮下有乳白油脂，三節彎曲，翅中近掌寬，帶骨筋膜","taste":[0,1,0,0,3],"ways":["烤製","燜燒","煲湯"],"partners":"蒜頭、檸檬、馬鈴薯","seasoning":"蜂蜜、薑、黑胡椒","sub":"翅根可用小雞腿替代，最厚處需要另外確認熟度","dish":["蜂蜜檸檬雞翅","雞翅烤至近熟，用另留的乾淨蜂蜜檸檬醬刷面，續烤至最厚處至少 74°C。"],"tip":"醃料與刷面醬分開準備，碰過生雞的工具清潔後才可再用。","aroma":"烘烤後雞皮與骨邊肉有焦香","photoLabel":"熟雞翅示例","credit":["Clotee Pridgen Allochuku","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Buffalo_wings-01.jpg"],"nutri":["TFDA","I04062","三節翅平均值","生、雞翅部位",[18.3,0,14.6,null,1.7,0.06,0.09,0.22,9.4,8,0.5,178,75,15,1.5]]},
-{"id":"honey","n":"蜂蜜","en":"Honey","ja":"蜂蜜","ko":"꿀","alias":["花蜜釀蜜","百花蜜","純蜂蜜"],"cat":"調味料","kind":"糖類","no":"122","origin":"蜜蜂採集花蜜或蜜露再釀成的天然甜味食材","region":"臺灣龍眼與荔枝蜜產區、中國、紐西蘭","season":"臺灣常見春季花蜜，花期隨天氣而變","look":"淡金至深褐色，常以瓶罐裝，黏稠可流動或結晶","taste":[1,4,0,0,0],"ways":["調醬","烘焙","拌飲"],"partners":"檸檬、優格、雞翅","seasoning":"薑、米醋、肉桂","sub":"糖漿可改變甜味及黏度，烘焙配方的含水量也會改變","dish":["蜂蜜檸檬優格","原味優格拌入少量蜂蜜和檸檬皮屑，搭配洗淨的莓果。"],"tip":"未滿一歲的嬰兒不可食用蜂蜜及含蜂蜜的食品。","aroma":"依蜜源可有花香、果香或木質調","photoLabel":"流動的蜂蜜","credit":["Scott Bauer, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:Runny_hunny.jpg","https://commons.wikimedia.org/wiki/File:Runny_hunny.jpg"],"nutri":["TFDA","N0700201","蜂蜜(春蜜)","春蜜(龍眼花蜜、荔枝花蜜)",[0.2,79.6,0.2,null,2.6,0,0.08,0.01,1.6,null,null,null,null,null,null]]},
-{"id":"thigh","n":"雞腿肉","en":"Chicken thigh","ja":"鶏もも肉","ko":"닭다리살","alias":["雞腿排","去骨雞腿","雞上腿肉"],"cat":"魚肉水產","kind":"家禽類","no":"123","origin":"雞上腿與腿排部位，去骨與去皮規格依賣場而異","region":"臺灣、泰國、巴西、美國","season":"全年供應","look":"粉紅至淡紅色的厚肉片，約掌心大，細緻肌束夾有少量脂肪","taste":[0,1,0,0,3],"ways":["煎製","燉煮","蒸烤"],"partners":"香菇、甜椒、洋蔥","seasoning":"薑、醬油、蒜頭","sub":"去骨雞胸肉較瘦，按厚度調整火候，仍須確認熟透","dish":["菇香燜雞腿","去骨雞腿肉與洋蔥、香菇一同燜煮，以食品溫度計確認雞肉最厚處至少 74°C。"],"tip":"生雞肉不用沖洗，避免水花將生肉汁帶到水槽周圍。","aroma":"雞肉香較濃，熟後保有汁感","photoLabel":"熟雞腿排示例","credit":["Gatorfan252525","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Teriyaki_air-fried_chicken_thighs.jpg"],"nutri":["TFDA","I0404501","去皮去骨雞腿(肉雞)","生、雞腿部位",[19.8,0,8.9,0,2.5,0.13,0,0.17,0,6,0.8,298,68,25,1.8]]},
-{"id":"duckmeat","n":"鴨肉","en":"Duck meat","ja":"鴨肉","ko":"오리고기","alias":["鴨胸","鴨腿肉","鴨肉塊"],"cat":"魚肉水產","kind":"家禽類","no":"124","origin":"家鴨不同部位的肉，東亞與歐洲常用於燜煮與烤製","region":"臺灣宜蘭、彰化、法國、中國華南","season":"冷藏與冷凍全年供應","look":"深紅色肌肉與淡黃皮脂分明，鴨胸常近手掌大，肉質緊實","taste":[0,1,0,0,4],"ways":["燉煮","燜燒","烤製"],"partners":"白蘿蔔、香菇、洋蔥","seasoning":"薑、八角、醬油","sub":"雞腿肉也適合燜煮，皮脂及風味不同，禽肉均需徹底加熱","dish":["薑香高湯燜鴨","鴨肉切塊，與薑片、無酒精高湯燜至軟嫩，最厚處至少 74°C。"],"tip":"分清生鴨肉與熟食切片，生肉冷藏時放在下層防漏容器中。","aroma":"油脂飽滿，熟後有明顯鴨香","photoLabel":"鴨胸料理外觀示例","credit":["PierreSelim","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Magret_de_canard_et_foie_gras.jpg"],"sampleInfo":"選用鴨胸樣品，若使用帶皮鴨腿或整鴨，脂肪和蛋白質比例會不同。","nutri":["TFDA","I0502101","櫻桃鴨胸肉片","生、鴨胸部位",[16.7,4.7,17.2,null,1.1,0.23,0.36,0.37,9,5,3,269,37,21,1.2]]},
-{"id":"chicken","n":"全雞","en":"Whole chicken","ja":"丸鶏","ko":"통닭","alias":["整雞","整隻雞","全隻雞"],"cat":"魚肉水產","kind":"家禽類","no":"125","origin":"以整隻家雞供應，家雞馴化歷史與東南亞有關","region":"臺灣、泰國、巴西、美國","season":"全年供應，節慶常見整雞規格","look":"乳白或淡黃皮包覆胸腿與翅膀，約一至數公斤，部位厚薄不同","taste":[0,1,0,0,3],"ways":["烘烤","燉湯","清蒸"],"partners":"紅蘿蔔、馬鈴薯、香菇","seasoning":"鹽、薑、迷迭香","sub":"可改雞腿與雞胸分開料理，依各部位厚度確認熟度","dish":["薑蔥雞湯","整雞與薑蔥加水燉煮，在胸肉最厚處及大腿和翅膀內側避骨測溫，均至少 74°C。"],"tip":"冷凍整雞應預留足夠時間在冰箱解凍，置於防漏盤內，不沖洗生雞。","aroma":"雞皮脂香、胸肉清甜、腿肉滋味濃","photoLabel":"熟整雞示例","credit":["Evan Swigart from Chicago, USA","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Max%27s_Roasted_Chicken_-_Evan_Swigart.jpg"],"sampleInfo":"只計算可食的肉與皮，未含骨重。","nutri":["USDA","171447","Chicken, broilers or fryers, meat and skin, raw","生，雞肉與雞皮",[18.6,0,15.06,0,1.6,0.06,0.12,0.35,6,11,0.9,189,70,20,1.31]]},
-{"id":"salt","n":"鹽","en":"Salt","ja":"食塩","ko":"소금","alias":["食鹽","食用鹽","精鹽","盐"],"cat":"調味料","kind":"鹽類","no":"126","origin":"由海水、鹽湖、鹵水或岩鹽提煉成的食用晶體","region":"臺灣沿海、中國、澳洲、日本","season":"成品全年供應，日曬鹽受日照和雨季影響","look":"細白晶粒至半透明粗晶，常見罐裝、袋裝，質硬易溶","taste":[0,0,4,0,0],"ways":["調味","醃漬","烘焙"],"partners":"雞蛋、番茄、馬鈴薯","seasoning":"黑胡椒、檸檬、迷迭香","sub":"細鹽與粗鹽用量宜按重量換算，含鉀代鹽配方另查標示","dish":["迷迭香鹽烤蔬菜","熟馬鈴薯和甜椒塊拌少量油、細鹽及迷迭香，再烤至表面微香。"],"tip":"請使用食用規格的鹽，加碘鹽依產品說明避光密封保存。","aroma":"以鹹味為主，精製鹽幾乎沒有香氣","photoLabel":"食鹽與調味瓶","credit":["Poyraz 72","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Table_salt_with_salt_shaker_V1.jpg"],"sampleInfo":"單位為資料庫的統一比較基準，不代表食用份量。","nutri":["USDA","173468","Salt, table","一般食鹽",[0,0,0,0,0,0,0,0,0,24,0.33,8,38758,1,0.1]]},
-{"id":"crab","n":"螃蟹","en":"Crab","ja":"カニ","ko":"게","alias":["蟹","海蟹","花蟹"],"cat":"魚肉水產","kind":"甲殼類","no":"127","origin":"十足目甲殼類，各地可食蟹的棲地與品種不同","region":"臺灣沿海、日本、中國東南沿海、北美","season":"依品種及漁季而異，臺灣秋季常見多種海蟹","look":"硬殼扁圓，左右一對大螯，甲寬從數公分到手掌以上，熟肉細絲狀","taste":[0,1,1,0,4],"ways":["清蒸","薑蔥炒","煮粥"],"partners":"青蔥、蘆筍、雞蛋","seasoning":"薑、米醋、鹽","sub":"可用熟蟹肉減少拆殼步驟，仍含甲殼類過敏原，仿蟹肉配方不同","dish":["薑蔥蟹肉粥","米粥煮軟後加薑絲和去殼熟蟹肉，徹底加熱後撒蔥花並檢查碎殼。"],"tip":"只購買來源清楚的可食品種，鮮活、冷凍與熟蟹的保存方式依標示分開。","aroma":"有海洋鮮香與細緻甜味","photoLabel":"海蟹外觀示例","credit":["Hans Hillewaert","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Cancer_pagurus.jpg"],"nutri":["TFDA","J2500201","蛙形蟹","生",[16.6,2.8,0.1,null,5.5,0.03,0.04,0.21,7,178,0.9,303,343,74,1.6]]},
-{"id":"fishhead","n":"魚頭","en":"Fish head","ja":"魚の頭","ko":"생선 머리","alias":["大頭鰱魚頭","鰱魚頭","魚首","鱅魚頭","胖頭魚魚頭","Bighead carp head","コクレンの頭","대두어 머리"],"cat":"魚肉水產","kind":"鮮魚類","no":"128","origin":"魚類頭部的食用切塊，示例採東亞常見的大頭鰱","region":"中國長江流域、臺灣淡水養殖區","season":"養殖品全年，魚種與供貨依地區而異","look":"灰銀帶斑，常以半顆或整顆出售，骨板與臉頰肉相間，大小差異大","taste":[0,1,0,0,4],"ways":["清蒸","煮湯","砂鍋燜煮"],"partners":"辣椒、青蔥、豆腐","seasoning":"薑、蒜頭、鹽","sub":"以厚魚片替換時口感與湯汁不同，魚種和帶骨程度需分別核對","dish":["薑蔥魚頭湯","請店家處理魚頭，以薑片、蔥和豆腐煮至魚肉全熟，食用前細查骨刺。"],"tip":"請店家清理魚鰓與內臟，選清楚標示魚種的食品，碎骨不可忽略。","aroma":"臉頰肉鮮甜，煮湯有醇厚口感","photoLabel":"大頭鰱剁椒蒸魚頭熟食示例","credit":["N509FZ","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Steamed_Fish_Head_with_Diced_Chili_%2820150726122046%29.jpg"],"nutri":["Foods","12(24) 4430","大頭鰱鰓蓋下肌肉","鮮樣濕重，表 1 平均值",[15.77,null,3.47,null,null,null,null,null,null,null,null,null,null,null,null]],"sampleInfo":"研究取自 6 尾大頭鰱。此處只列鰓蓋下的肌肉，不能按整顆帶骨魚頭或成品的重量換算。","unitLabel":"鰓蓋下肌肉","sites":[["鰓蓋下",15.77,0.52,3.47,0.65],["眼窩",12.36,1.48,4.05,0.98],["下頜",14.76,0.18,3.66,0.07]],"siteSource":{"authors":"Jiaqi Peng, Xiaorong Lu, Ruiqi Fan, Yuanyuan Ren, Huiwu Sun, Yali Yu, Bo Cheng","title":"Analysis and Evaluation of Muscle Quality in Different Parts of the Bighead Carp (Aristichthys nobilis)","paper":"Foods 2023, 12(24), 4430, Table 1","doi":"10.3390/foods12244430","license":"https://creativecommons.org/licenses/by/4.0/"}},
-{"id":"carp","n":"鯉魚","en":"Common carp","ja":"コイ","ko":"잉어","alias":["鯉","鯉子","鲤鱼"],"cat":"魚肉水產","kind":"鮮魚類","no":"129","origin":"歐亞大陸淡水流域的鯉科魚類","region":"東亞、歐洲中部及各地淡水養殖場","season":"養殖品全年，野生依當地漁期","look":"青褐或金灰背、銀淡腹，體側鱗片明顯，常數十公分長，肌間細刺多","taste":[0,1,0,0,3],"ways":["清蒸","燒煮","糖醋燴"],"partners":"甜椒、洋蔥、青蔥","seasoning":"米醋、薑、醬油","sub":"可用其他適合加熱的淡水魚，厚度及骨刺分布不同","dish":["薑蔥蒸鯉魚","請店家去鰓及內臟，淋薑蔥蒸至魚肉最厚處至少 63°C 且完全熟透，仔細去刺。"],"tip":"淡水魚不生食，勿食魚膽，生熟砧板分開。","aroma":"清甜淡水魚香，適合與薑蔥同煮","photoLabel":"鯉魚外觀","credit":["George Chernilevsky","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Cyprinus_carpio_2008_G1_%28cropped%29.jpg"],"nutri":["TFDA","J0401501","鯉","生",[14.5,2.1,3.2,null,0,0.01,0.08,0.2,0,21,1.2,333,38,22,0.7]]},
-{"id":"cornstarch","n":"玉米澱粉","en":"Corn starch","ja":"コーンスターチ","ko":"옥수수전분","alias":["粟粉","玉米淀粉","玉米粉澱粉"],"cat":"穀物雜糧","kind":"澱粉類","no":"130","origin":"由玉米胚乳分離的澱粉，玉米馴化起源與中美洲有關","region":"美國、中國、巴西等玉米加工區","season":"乾粉全年供應","look":"細白無明顯顆粒，常見小盒或袋裝，乾燥滑細，糊化後稠亮","taste":[0,0,0,0,0],"ways":["勾芡","裹粉","製作布丁"],"partners":"牛奶、雞蛋、玉米","seasoning":"鹽、醬油、冰糖","sub":"馬鈴薯澱粉黏性不同，可先少量調入，勿與全粒玉米粉混用","dish":["玉米濃湯","用冷水調開玉米澱粉，慢慢倒入玉米湯中拌勻，加熱至煮透。"],"tip":"粉末以乾匙取用，避免吸入揚塵，未充分加熱的生粉不直接食用。","aroma":"味淡，熟化後能襯托湯汁風味","photoLabel":"玉米澱粉加水調開","credit":["Picasa author kalaya","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Cornstarch_mixed_with_water.jpg"],"nutri":["USDA","169698","Cornstarch","乾粉",[0.26,91.27,0.05,0.9,0,0,0,0,0,2,0.47,3,9,3,0.06]]},
-{"id":"prawn","n":"白蝦","en":"Whiteleg shrimp","ja":"バナメイエビ","ko":"흰다리새우","alias":["南美白蝦","凡納濱對蝦","白對蝦"],"cat":"魚肉水產","kind":"甲殼類","no":"131","origin":"南美白蝦原生於東太平洋熱帶沿岸","region":"臺灣、越南、厄瓜多、印度","season":"養殖全年，供應量受水溫影響","look":"半透明灰青蝦身，常長十多公分，分節外殼，熟肉白而有彈性","taste":[0,2,1,0,4],"ways":["清蒸","煎炒","煮湯"],"partners":"青花菜、蘆筍、青蔥","seasoning":"薑、蒜頭、檸檬","sub":"草蝦可按大小替換，同樣屬甲殼類，不能作為避敏替代","dish":["蒜香蝦仁炒蘆筍","去殼白蝦與蒜末、蘆筍同炒，蝦肉須完全熟透，食用前留意殘殼。"],"tip":"冷藏解凍後儘速煮熟，購買蝦仁查看亞硫酸鹽等處理標示。","aroma":"清甜帶海味","photoLabel":"南美白蝦實物","credit":["Sadopaul","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Litopenaeus_vannamei_in_Muan_in_2026_%282%29.jpg"],"nutri":["TFDA","J21009","白對蝦平均值","生",[21.3,0,0.9,0,0.4,0.05,0.05,0.11,10.8,85,2.4,302,210,44,1.5]]},
-{"id":"scallop","n":"扇貝","en":"Scallop","ja":"ホタテガイ","ko":"가리비","alias":["帆立貝","鮮貝","鮮干貝","帶子"],"cat":"魚肉水產","kind":"貝類","no":"132","origin":"扇形雙殼貝類，常見海灣扇貝與冷水海域的蝦夷扇貝","region":"日本北海道、中國遼寧、加拿大","season":"漁季與養殖批次依地區而異，冷凍品全年","look":"扇形放射肋紋，殼寬常約掌大，白色貝柱纖維細，熟後有彈性","taste":[0,2,1,0,4],"ways":["清蒸","香煎","煮粥"],"partners":"粉絲、蒜頭、青蔥","seasoning":"薑、鹽、檸檬","sub":"冷凍生貝柱可代替帶殼扇貝，乾干貝含水量和滋味不同","dish":["蒜蓉粉絲蒸扇貝","粉絲依包裝泡軟，擺上已清理的貝肉及蒜末，蒸至貝肉完全熟透。"],"tip":"找有可追溯產地的合格產品，不採食來源不明的貝類，烹煮未必能去除海洋毒素。","aroma":"貝柱鮮甜，帶輕微海水香","photoLabel":"扇貝與貝柱","credit":["YuryKirienko","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Opened_scallop_shell.jpg"],"nutri":["TFDA","J3100401","蝦夷海扇蛤","生，蝦夷扇貝",[13.7,2.3,1.2,null,0.7,0.01,0.3,0.44,19,37,2.6,209,283,55,2.6]]},
-{"id":"glassnoodles","n":"粉絲","en":"Glass noodles","ja":"春雨","ko":"당면","alias":["冬粉","綠豆粉絲","龍口粉絲"],"cat":"穀物雜糧","kind":"麵條類","no":"133","origin":"東亞以豆類或薯類澱粉製成的細條乾製品","region":"臺灣、中國山東、泰國、韓國","season":"乾品全年流通","look":"乾燥時白色細束，泡發煮熟後轉透明，束重依包裝，滑順帶韌性","taste":[0,0,0,0,0],"ways":["拌炒","煮湯","墊底蒸煮"],"partners":"扇貝、大白菜、豬絞肉","seasoning":"蒜頭、醬油、米醋","sub":"地瓜粉絲較粗韌，泡發時間照包裝調整，米粉口感與透明度不同","dish":["白菜冬粉煲","大白菜加湯燉軟後，依包裝說明放入冬粉，煮透再撒上蔥花。"],"tip":"核對綠豆、馬鈴薯或樹薯澱粉等原料，泡發後儘快烹調。","aroma":"本身氣味很淡，容易吸附醬汁","photoLabel":"乾燥冬粉","credit":["No machine-readable author provided. Miuki assumed (based on copyright claims).","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Dongfen.JPG"],"nutri":["TFDA","R4600201","冬粉","",[0.1,87.5,0.1,1.4,0,0,0.01,0,null,2,1.9,13,10,6,0.1]]},
-{"id":"trotter","n":"豬蹄","en":"Pig’s trotter","ja":"豚足","ko":"돼지족","alias":["豬腳","蹄花","豬手","豬蹄尖"],"cat":"魚肉水產","kind":"豬肉類","no":"134","origin":"豬腿最末端的帶骨帶皮部分，各地分切長度不同","region":"臺灣、中國、歐洲、美洲","season":"全年供應","look":"膚粉色短圓柱與趾端，常切小段，皮與結締組織多，熟後彈軟","taste":[0,1,0,0,2],"ways":["紅燒","燉湯","滷製"],"partners":"竹筍、白蘿蔔、青蔥","seasoning":"八角、薑、醬油","sub":"豬肘肉量較多，適合相近滷味，熟成時間與可食部分不同","dish":["白蘿蔔燉豬腳","將已處理的帶骨豬腳與薑、蘿蔔一同燉至熟透柔軟，分食時挑除碎骨。"],"tip":"請店家去毛分切，以防漏容器分裝冷藏，料理與分食皆留意碎骨。","aroma":"滷煮後有柔和脂香及濃厚湯感","photoLabel":"熟豬腳示例","credit":["The original uploader was Pinc at Chinese Wikipedia .","CC BY-SA 1.0","https://creativecommons.org/licenses/by-sa/1.0","https://commons.wikimedia.org/wiki/File:%E8%B1%AC%E8%85%B3.JPG"],"nutri":["TFDA","I0322101","豬前腳","生、豬腳",[21.9,0,17.6,null,0.5,0.11,0.13,0.03,9.8,33,1,124,114,9,2.5]]},
-{"id":"soupbone","n":"豬大骨","en":"Pork soup bones","ja":"豚骨","ko":"돼지뼈","alias":["豬筒骨","豬骨","豬腿骨"],"cat":"魚肉水產","kind":"豬肉類","no":"135","origin":"豬隻分切後供熬湯的長骨或其他大型湯骨","region":"臺灣、加拿大、西班牙等地的肉品供應鏈","season":"生鮮、冷凍全年供應","look":"米白骨質與淡粉附肉，截面常可見骨髓腔，切段大小依分切","taste":[0,1,0,0,3],"ways":["熬湯","燉煮","煲粥"],"partners":"白蘿蔔、玉米、番茄","seasoning":"薑、青蔥、鹽","sub":"可改用雞骨架熬湯，風味和濃度會改變，成品高湯先查鈉含量","dish":["蘿蔔大骨湯","用店家分切的豬湯骨與薑片熬湯，煮熟後濾除碎骨，再加入蘿蔔燉軟。"],"tip":"大骨僅供熬湯，骨頭及碎骨不入口。熟湯用淺盒分裝，儘速冷藏。","aroma":"帶骨肉香，湯味隨熬煮濃度改變","photoLabel":"豬脊骨燉湯熟食示例","credit":["행복한 초록개구리","CC BY 4.0","https://creativecommons.org/licenses/by/4.0","https://commons.wikimedia.org/wiki/File:Gamja-tang_2.jpg"],"sampleInfo":"大骨只作熬湯用途。以下數值只適用該樣品的熟湯，不能按骨頭重量換算。","unitLabel":"豬大骨湯","nutri":["TFDA","I0321401","豬大骨湯","濾後的湯汁",[1,0.4,0.3,null,0,0.01,0.01,0.01,2,0,0,17,23,0,0]]},
-{"id":"sticky","n":"糯米","en":"Glutinous rice","ja":"もち米","ko":"찹쌀","alias":["江米","圓糯米","長糯米","糯稻米"],"cat":"穀物雜糧","kind":"米類","no":"136","origin":"稻米中以支鏈澱粉為主的類型，東亞和東南亞均有悠久栽培史","region":"臺灣中南部、泰國北部、寮國、日本","season":"臺灣多隨水稻一期、二期收成，乾米全年供應","look":"乳白不透明米粒，長或圓短，約數毫米，煮熟後黏糯","taste":[0,1,0,0,0],"ways":["蒸飯","煮粥","製作米糕"],"partners":"香菇、豬小排、紅蔥頭","seasoning":"醬油、白芝麻、薑","sub":"圓糯米偏黏軟，長糯米較有顆粒感，吸水與浸泡依品種調整","dish":["香菇糯米飯","糯米依包裝洗淨浸泡，加熟香菇和適量水蒸至米心熟透，趁熱分食。"],"tip":"需要長時間泡米時放冰箱，熟飯分小份盡快冷卻冷藏，勿長時間留在室溫。","aroma":"蒸熟有清甜米香","photoLabel":"生糯米","credit":["Takeaway","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:2014_uncooked_Thai_glutinous_rice.jpg"],"nutri":["TFDA","A0500503","稉型糯米(2025年取樣)","生、袋裝",[6.8,79.4,0.9,1.2,0,0.13,0.02,0.09,13.3,6,0.3,143,1,34,1.9]]},
-{"id":"abalone","n":"鮑魚","en":"Abalone","ja":"アワビ","ko":"전복","alias":["九孔","石決明肉","鮑","鲍鱼"],"cat":"魚肉水產","kind":"貝類","no":"137","origin":"生活在沿岸岩礁的腹足類軟體動物，食用種類眾多","region":"臺灣東北角、中國福建、韓國、澳洲","season":"養殖品全年，野生依當地捕撈規定","look":"扁橢圓單殼，殼邊有一排呼吸孔，數公分至掌大，足肌厚而有彈性","taste":[0,2,1,0,4],"ways":["清蒸","紅燒","煲湯"],"partners":"雞腿肉、香菇、青花菜","seasoning":"薑、青蔥、醬油","sub":"九孔較小，厚度會影響加熱時間，同屬軟體動物，不能作為避敏替代","dish":["薑蔥蒸鮑魚","選已清理的鮑魚肉，鋪上薑蔥蒸至完全熟透，食用前再確認沒有碎殼。"],"tip":"鮮品、冷凍、乾鮑和罐裝品保存條件差異大，依購入包裝分別處理。","aroma":"濃厚海味，尾韻甘甜","photoLabel":"燜鮑魚熟食示例","credit":["avlxyz","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Chineseabalonecuisine.jpg"],"nutri":["TFDA","J3501301","鮑魚","生",[15.8,9.5,0.1,null,1.2,0.01,0.15,0.05,8,34,0.5,243,199,139,1.5]]}
+{"id":"apricot","n":"杏桃","en":"Apricot","ja":"あんず","ko":"살구","alias":["杏","杏子"],"cat":"水果","kind":"核果類","no":"079","credit":["Silverije","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Marelica_Ke%C4%8Dkemetska_ru%C5%BEa_-_zreli_plodovi_na_grani.jpg"],"nutri":["USDA","171697","Apricots, raw","生鮮",[1.4,11.12,0.39,2,10,0.03,0.04,0.054,9,13,0.39,259,1,10,0.2]],"origin":"中亞至中國一帶，存在多個栽培中心","region":"土耳其、烏茲別克、美國加州","season":"北半球初夏至盛夏","look":"金黃帶紅暈、卵圓形、約三四公分、薄絨皮肉細軟","taste":[2,3,0,0,0],"ways":["鮮食","果醬","烘焙"],"partners":"優格、燕麥、蘋果","seasoning":"香草、肉桂","sub":"黃桃切小瓣代烤，厚度相近即可","dishNote":"洗淨去核切片，鋪在熟燕麥上烤軟","dish":["杏桃烤燕麥","洗淨去核切片，鋪在熟燕麥上，短烤到果肉柔軟。"],"tip":"去核勿食種仁，鮮果與果乾分開記","aroma":"蜂蜜花香中帶果酸"},
+{"id":"lychee","n":"荔枝","en":"Lychee","ja":"ライチ","ko":"리치","alias":["荔支","玉荷包"],"cat":"水果","kind":"核果類","no":"080","credit":["B.navez","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Litchi_chinensis_fruits.JPG"],"nutri":["TFDA","D2200101","玉荷苞荔枝","鮮果",[1.2,17.3,0.2,0.8,60.4,0.03,0.06,0.1,14.9,2,0.1,190,0,14,0.2]],"origin":"中國南方及東南亞北部","region":"高雄大樹、臺中、屏東","season":"臺灣晚春至初夏","look":"紅色顆粒果殼、圓卵形、約乒乓球大、透明果肉飽滿彈嫩","taste":[1,4,0,0,0],"ways":["鮮食","製冰","甜湯"],"partners":"冬瓜、鳳梨、優格","seasoning":"薄荷、檸檬汁","sub":"龍眼可替代甜湯果肉，香氣更溫和","dishNote":"洗淨剝殼去籽，與鳳梨丁和薄荷拌勻","dish":["荔枝果盅","洗淨外殼、剝皮完整去籽，切開搭配鳳梨丁與薄荷。"],"tip":"鮮果易褐變，保留果殼冷藏並儘快食用。","aroma":"玫瑰般花香，果汁濃甜"},
+{"id":"longan","n":"龍眼","en":"Longan","ja":"龍眼","ko":"용안","alias":["桂圓","龍目","龙眼"],"cat":"水果","kind":"核果類","no":"081","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Longan_fruits_and_seed.jpg"],"nutri":["TFDA","D2300101","龍眼","鮮果",[1.1,18,0.4,1.8,95.4,0.01,0.14,0.11,null,5,0.4,282,3,9,0.3]],"origin":"中國南部至東南亞","region":"臺南東山、南投、臺中、泰國","season":"臺灣盛夏至初秋","look":"黃褐薄殼、圓珠、約二三公分、透白果肉有彈性","taste":[0,4,0,0,0],"ways":["鮮食","甜湯","製冰"],"partners":"白木耳、紅棗、蓮子","seasoning":"桂花、薑","sub":"荔枝肉可代鮮龍眼，較大顆先切開","dishNote":"煮軟白木耳，加去殼去籽的龍眼肉略煮","dish":["龍眼銀耳盅","白木耳煮軟，加入已洗淨去殼去籽的鮮龍眼肉，略煮後盛碗。"],"tip":"此處為鮮龍眼，烘乾桂圓另按乾貨方式保存。","aroma":"清甜蜜香，乾品香氣更集中"},
+{"id":"apple","n":"蘋果","en":"Apple","ja":"りんご","ko":"사과","alias":["蘋","富士蘋果","苹果"],"cat":"水果","kind":"仁果類","no":"082","credit":["USDA Agricultural Research Service","Public domain","https://commons.wikimedia.org/wiki/File:95apple.jpeg","https://commons.wikimedia.org/wiki/File:95apple.jpeg"],"nutri":["TFDA","D3200404","富士蘋果","混色",[0.2,13.1,0.1,1.3,2.6,0.01,0.01,0.04,null,4,0.2,113,3,3,0.3]],"origin":"中亞天山一帶，後與其他蘋果雜交","region":"日本青森、美國華盛頓、臺中梨山","season":"北半球秋季，貯藏供應全年","look":"紅黃或青綠、兩端凹圓、拳頭大、脆甜多汁","taste":[2,3,0,0,0],"ways":["鮮食","烘焙","燉煮"],"partners":"燕麥、紅蘿蔔、核桃","seasoning":"肉桂、檸檬汁","sub":"硬質西洋梨可代烘烤，較軟的梨需後放","dishNote":"洗淨去核切瓣，撒肉桂烤至邊緣金黃","dish":["肉桂烤蘋果","洗淨去核切小瓣，撒少量肉桂，烤至邊緣微金黃。"],"tip":"切面抹檸檬汁防褐變，整果遠離葉菜","aroma":"新鮮果香，有的品種帶蜜香"},
+{"id":"asianpear","n":"水梨","en":"Asian pear","ja":"梨","ko":"배","alias":["東方梨","砂梨","豐水梨"],"cat":"水果","kind":"仁果類","no":"083","credit":["JJ Harrison ( jjharrison89@facebook.com )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Pyrus_pyrifolia.jpg"],"nutri":["TFDA","D3000206","豐水梨","鮮果",[0.5,9.4,0.1,1,4.6,0.04,0.02,0.01,6.6,2,0.1,157,0,6,0.2]],"origin":"東亞的梨屬栽培群","region":"臺中東勢、苗栗卓蘭、日本、韓國","season":"臺灣夏季至秋初","look":"黃綠或褐色點斑、近圓球、一到兩拳大、脆爽水分多","taste":[0,3,0,0,0],"ways":["鮮食","燉煮","打汁"],"partners":"白木耳、紅棗、柑橘","seasoning":"薑、桂花","sub":"脆蘋果可替涼拌，切薄片保留爽脆","dishNote":"去皮去核切塊，與白木耳湯燉至透亮","dish":["水梨銀耳湯","水梨去皮核切塊，加入煮軟的白木耳湯，燉至果肉透亮。"],"tip":"薄皮怕壓碰，保留網套單獨放置，切面密封。","aroma":"清甜淡花香，有細小砂質口感"},
+{"id":"pear","n":"西洋梨","en":"European pear","ja":"洋梨","ko":"서양배","alias":["洋梨","啤梨","巴梨"],"cat":"水果","kind":"仁果類","no":"084","credit":["Keith Weller","Public domain","https://commons.wikimedia.org/wiki/File:Pears.jpg","https://commons.wikimedia.org/wiki/File:Pears.jpg"],"nutri":["TFDA","D30001","西洋梨平均值","多樣品平均",[0.3,14.1,0.2,2.1,4.6,0.01,0.02,0.02,4.4,9,0.2,112,0,6,0.1]],"origin":"西亞至歐洲的梨樹栽培群","region":"義大利、法國、美國西北部、智利","season":"北半球夏末至秋季","look":"青黃或紅褐、上窄下寬、約一掌長、熟後細柔綿滑","taste":[1,3,0,0,0],"ways":["鮮食","烘烤","燉煮"],"partners":"優格、芝麻葉、起司","seasoning":"肉桂、香草","sub":"水蜜桃可代熟果泥，蒸煮則用水梨延長時間","dishNote":"梨對切去核，加水和香草小火煨軟","dish":["香草燉梨","梨剖半去核，與清水和香草小火煨到果肉柔軟。"],"tip":"果梗邊微軟就冷藏，避免反覆按壓","aroma":"熟透有花蜜香，近核帶少許顆粒"},
+{"id":"watermelon","n":"西瓜","en":"Watermelon","ja":"すいか","ko":"수박","alias":["大西瓜","小玉西瓜"],"cat":"水果","kind":"瓜果類","no":"085","credit":["Fred Hsu ( Wikipedia:User:Fred Hsu on en.wikipedia )","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Taiwan_2009_Tainan_City_Organic_Farm_Watermelon_FRD_7962.jpg"],"nutri":["TFDA","D1900204","鳳光西瓜","紅肉小瓜、長球型、深淺綠色條紋相間、鮮紅肉色",[0.7,6.5,0.2,0.5,7.1,0.05,0.08,0.09,4,4,0.2,162,1,12,0]],"origin":"非洲，甜西瓜近緣種見於東北非","region":"花蓮、雲林、臺南","season":"臺灣春末至夏季為主","look":"深淺綠條紋、圓或橢圓、兩拳至臉盆大、紅黃果肉鬆脆多汁","taste":[0,4,0,0,0],"ways":["鮮食","冰沙","涼拌"],"partners":"薄荷、小黃瓜、起司","seasoning":"檸檬汁、羅勒","sub":"香瓜可代果盤，含水較少","dishNote":"刷洗外皮後切開，去籽挖球拌黃瓜片","dish":["西瓜小黃瓜盅","刷洗完整果皮再剖開，去籽挖球，與洗淨的小黃瓜片輕拌。"],"tip":"先洗外皮和刀具，切後立即分裝冷藏","aroma":"清新瓜香，近白瓤處清淡"},
+{"id":"cantaloupe","n":"哈密瓜","en":"Cantaloupe","ja":"カンタロープ","ko":"칸탈루프","alias":["網紋洋香瓜","橙肉甜瓜"],"cat":"水果","kind":"瓜果類","no":"086","credit":["USDA photo by Scott Bauer. Image Number K7355-11.","Public domain","https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._reticulatus_%28photo_by_Scott_Bauer%29.jpg","https://commons.wikimedia.org/wiki/File:Cucumis_melo_var._reticulatus_%28photo_by_Scott_Bauer%29.jpg"],"nutri":["TFDA","D2000302","新疆哈密瓜","哈蜜瓜種",[0.7,6.9,0.1,0.7,25.5,0.02,0.01,0.02,null,15,0.3,190,29,14,0.3]],"origin":"亞洲甜瓜栽培群，哈密瓜因新疆得名","region":"新疆、臺南、嘉義、日本","season":"新疆夏末秋初，臺灣依栽培季節","look":"黃綠網紋皮、橢圓或長卵、約兩掌長、橙肉細脆或綿軟","taste":[0,4,0,0,0],"ways":["鮮食","冰沙","甜湯"],"partners":"西米、椰奶、優格","seasoning":"薄荷、檸檬汁","sub":"熟香瓜可切丁替代，香氣和顏色不同","dishNote":"刷洗外皮去籽挖球，拌熟西米和椰奶","dish":["哈密瓜西米露","刷洗外皮後剖開去籽挖球，和煮熟冷卻的西米及椰奶拌勻。"],"tip":"網紋易藏泥，切前用清水沖刷洗淨","aroma":"甜瓜香濃，成熟後有花蜜氣息"},
+{"id":"melon","n":"香瓜","en":"Oriental melon","ja":"マクワウリ","ko":"참외","alias":["美濃瓜","東方甜瓜","甜瓜"],"cat":"水果","kind":"瓜果類","no":"087","credit":["randychiu","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Korean_melon1.jpg"],"nutri":["TFDA","D2000201","美濃瓜","東洋系脆瓜種、扁圓形、白綠皮肉系",[1.1,8.8,0.2,0.5,22.9,0.04,0.03,0.08,14.3,10,0.3,338,8,12,0.3]],"origin":"非洲及亞洲甜瓜栽培群","region":"臺南、嘉義、雲林、韓國","season":"臺灣春末夏初及秋季","look":"淺綠黃白、圓扁小果、約兩拳大、白肉脆甜","taste":[0,3,0,0,0],"ways":["鮮食","果盤","製冰"],"partners":"葡萄、奇異果、優格","seasoning":"薄荷、萊姆汁","sub":"脆哈密瓜可代果盤，切成相近大小","dishNote":"洗皮去籽挖球，淋萊姆汁加薄荷","dish":["薄荷香瓜球","刷洗瓜皮後對切去籽，挖球淋少量萊姆汁，點綴薄荷。"],"tip":"整果避免擠壓，洗皮再切，切後冷藏","aroma":"清甜花香，籽腔周圍香味較濃"},
+{"id":"grape","n":"葡萄","en":"Grapes","ja":"ぶどう","ko":"포도","alias":["提子","巨峰葡萄"],"cat":"水果","kind":"其他水果","no":"088","credit":["Vyacheslav Argenberg","CC BY 4.0","https://creativecommons.org/licenses/by/4.0","https://commons.wikimedia.org/wiki/File:Grapes%2C_Rostov-on-Don%2C_Russia.jpg"],"nutri":["TFDA","D1700201","巨峰葡萄","有籽種、黑皮",[0.5,16.6,0.3,0.2,2.2,0.03,0.01,0.06,3.7,5,0.1,122,1,4,0.1]],"origin":"歐亞葡萄原生於西亞等地，另有美洲栽培種","region":"彰化大村、臺中東勢、智利","season":"臺灣夏季與冬季有兩期","look":"紫黑紅或綠、成串圓珠、一顆約指尖至拇指大、皮韌汁多","taste":[2,3,0,1,0],"ways":["鮮食","甜點","果汁"],"partners":"蘋果、起司、優格","seasoning":"檸檬汁、薄荷","sub":"去核甜櫻桃可代果盤，酸度略異","dishNote":"沖洗縱切去籽，拌優格和燕麥","dish":["葡萄優格碗","葡萄剪小串沖洗，逐顆縱切去籽，和優格及燕麥拌勻。"],"tip":"留梗留果粉，吃前洗，給幼兒須縱切小塊","aroma":"熟果有花香或蜜香，皮籽略澀"},
+{"id":"kiwi","n":"奇異果","en":"Kiwifruit","ja":"キウイフルーツ","ko":"키위","alias":["獼猴桃","奇异果","猕猴桃"],"cat":"水果","kind":"其他水果","no":"089","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Kiwifruit_cross_section.jpg"],"nutri":["TFDA","D0500201","奇異果","綠肉種",[1.1,14,0.3,2.7,73,0.01,0.03,0.14,30.5,28,0.3,291,3,12,0.2]],"origin":"中國中南部，紐西蘭等地育成多種栽培品系","region":"紐西蘭、義大利、中國陝西","season":"南半球秋季採收，北半球秋冬","look":"褐色絨皮、卵形、約雞蛋大、綠或金黃果肉細籽多汁","taste":[3,3,0,0,0],"ways":["鮮食","果昔","沙拉"],"partners":"香蕉、草莓、蘋果","seasoning":"薄荷、檸檬汁","sub":"草莓可代甜酸配色，凝膠甜點需留意水果酵素","dishNote":"洗淨去皮切片，交疊香蕉片，現做現吃","dish":["奇異果香蕉杯","熟果洗淨去皮切片，交錯鋪在香蕉片上，現做現吃。"],"tip":"略有彈性時冷藏，與乳品久放可能產生苦味。","aroma":"酸甜帶青草與熱帶水果香"},
+{"id":"fig","n":"無花果","en":"Fig","ja":"いちじく","ko":"무화과","alias":["映日果","无花果"],"cat":"水果","kind":"其他水果","no":"090","credit":["FrogsLegs71","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Fig_cut_open.jpg"],"nutri":["TFDA","D4400101","無花果","鮮果",[1.2,16.5,0.4,2.5,1.3,0.03,0,0,61.9,36,0,288,9,17,0]],"origin":"西亞至地中海東部","region":"土耳其、西班牙、臺灣中部","season":"北半球夏秋，臺灣設施栽培供應較長","look":"紫褐或綠、梨形、約半掌大、內部果膠柔軟細籽多","taste":[0,4,0,0,0],"ways":["鮮食","烘烤","沙拉"],"partners":"起司、優格、芝麻葉","seasoning":"黑胡椒、蜂蜜","sub":"熟水蜜桃適合沙拉，果肉較多汁","dishNote":"洗淨去梗切瓣，鋪在起司烤吐司上","dish":["無花果吐司","洗淨去梗切瓣，鋪在抹有原味起司的烤吐司上。"],"tip":"易壓傷，單層冷藏，避開果梗乳汁","aroma":"蜂蜜和果醬香，細籽略脆"},
+{"id":"persimmon","n":"柿子","en":"Persimmon","ja":"柿","ko":"감","alias":["甜柿","柿","富有柿"],"cat":"水果","kind":"其他水果","no":"091","credit":["Frank Schulenburg","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Fuyu_persimmon_fruits%2C_one_cut_open.jpg"],"nutri":["TFDA","D2700203","國產甜柿","鮮果",[0.4,12.7,0.1,1.1,23.4,0.02,0,0,28.1,4,0,126,0,6,0]],"origin":"東亞栽培柿","region":"臺中摩天嶺、新竹新埔、日本","season":"臺灣秋至初冬","look":"橘紅色綠萼、扁圓或心形、拳頭大、甜柿爽脆軟柿稠嫩","taste":[0,4,0,1,0],"ways":["鮮食","沙拉","烘烤"],"partners":"蘋果、起司、優格","seasoning":"檸檬汁、肉桂","sub":"脆甜梨可替甜柿果盤，軟柿泥則用熟芒果","dishNote":"選甜柿去萼去籽切片，與蘋果交疊","dish":["甜柿蘋果盤","選可直接食用的甜柿，去萼去籽切薄片，與蘋果交疊。"],"tip":"澀柿先脫澀，果實軟熟後單層冷藏","aroma":"蜜甜，未脫澀品種有收斂感"},
+{"id":"pomegranate","n":"石榴","en":"Pomegranate","ja":"ざくろ","ko":"석류","alias":["安石榴","紅石榴"],"cat":"水果","kind":"其他水果","no":"092","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Pomegranate_fruit_-_whole_and_piece_with_arils.jpg"],"nutri":["TFDA","D0300101","安石榴","鮮果",[1.7,16.8,0.1,4.6,15,0.01,0.04,null,null,15,0.4,200,8,15,0.4]],"origin":"西亞至南亞西北部","region":"伊朗、印度、土耳其、加州","season":"北半球秋季","look":"紅褐硬皮帶花冠、近球形、拳頭大、透明紅籽粒飽滿","taste":[3,3,0,1,0],"ways":["鮮食","沙拉","榨汁"],"partners":"生菜、優格、橙子","seasoning":"薄荷、橄欖油","sub":"紅醋栗可代酸甜點綴，少了石榴籽的脆度","dishNote":"洗淨取果粒去白膜，撒在去膜橙瓣上","dish":["石榴柳橙碗","洗淨剖開剝取果粒，去除白膜，撒在去膜橙瓣上。"],"tip":"保留外殼存放，剝下的果粒擦乾後分盒冷藏。","aroma":"果酸鮮明，白色隔膜苦澀"},
+{"id":"avocado","n":"酪梨","en":"Avocado","ja":"アボカド","ko":"아보카도","alias":["牛油果","鱷梨","鳄梨"],"cat":"水果","kind":"其他水果","no":"093","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Avocado_Hass_-_single_and_halved.jpg"],"nutri":["TFDA","D0900101","酪梨(綠皮)","綠皮",[1.6,7.9,3.7,3.4,9.9,0.05,0.1,0.23,null,6,0.3,251,2,19,0.7]],"origin":"墨西哥與中美洲","region":"臺南大內、嘉義、屏東、墨西哥","season":"臺灣夏至秋冬，依品種錯開","look":"綠或深紫褐、梨形或橢圓、拳頭到一掌大、奶油狀細滑","taste":[0,1,0,1,2],"ways":["抹醬","沙拉","飲品"],"partners":"番茄、雞蛋、吐司","seasoning":"檸檬汁、黑胡椒","sub":"鷹嘴豆泥可替滑順抹醬，味道和過敏原不同","dishNote":"洗淨去皮核，壓泥拌檸檬汁配番茄吐司","dish":["酪梨番茄吐司","成熟酪梨洗淨去皮核，壓泥加檸檬汁，抹吐司再放番茄片。"],"tip":"微軟後冷藏，切面貼膜，勿連皮打汁","aroma":"清淡堅果與青草香，脂香溫和"},
+{"id":"mangosteen","n":"山竹","en":"Mangosteen","ja":"マンゴスチン","ko":"망고스틴","alias":["山竹果","山莽吉柿"],"cat":"水果","kind":"其他水果","no":"094","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Mangosteens_-_whole_and_opened.jpg"],"nutri":["TFDA","D0100101","山竹","鮮果",[0.6,18.1,0.3,1.6,2.9,0.06,0.05,0.09,null,11,0.1,82,3,20,0.2]],"origin":"東南亞熱帶，馬來群島一帶","region":"泰國、印尼、馬來西亞","season":"東南亞夏季主產，依產地錯開","look":"深紫厚果殼、圓形綠萼、約網球大、白色瓣肉細嫩","taste":[2,3,0,0,0],"ways":["鮮食","甜點","飲品"],"partners":"荔枝、椰奶、鳳梨","seasoning":"薄荷、萊姆汁","sub":"荔枝去籽可代甜湯果肉，口感較彈","dishNote":"洗皮取白肉去硬籽，淋椰奶和萊姆汁","dish":["山竹椰奶杯","洗淨外皮剝出白肉，去掉硬籽，淋椰奶與少量萊姆汁。"],"tip":"外殼汁液易染色，剝殼後果肉密封冷藏。","aroma":"甜酸溫和，有細緻花果香"},
+{"id":"rambutan","n":"紅毛丹","en":"Rambutan","ja":"ランブータン","ko":"람부탄","alias":["毛荔枝","毛龍眼","红毛丹"],"cat":"水果","kind":"其他水果","no":"095","credit":["Ivar Leidus","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Rambutans_with_seed.jpg"],"nutri":["TFDA","D0600101","紅毛丹","鮮果",[1,17.9,0.7,1.5,32.9,0.01,0.04,0.11,null,16,0.5,152,8,14,0.4]],"origin":"東南亞馬來群島","region":"泰國、越南、馬來西亞、印尼","season":"東南亞夏季至早秋","look":"紅或黃綠柔刺皮、圓卵形、約半個雞蛋大、白肉有彈性","taste":[1,3,0,0,0],"ways":["鮮食","甜湯","沙拉"],"partners":"鳳梨、椰奶、芒果","seasoning":"薄荷、檸檬汁","sub":"去籽荔枝可換入同類果杯，甜香較強","dishNote":"洗殼剝皮去籽，拌芒果和鳳梨丁","dish":["南洋鮮果杯","洗淨外殼剝皮，果肉去籽，和芒果、鳳梨小丁拌勻。"],"tip":"柔刺易乾縮，吃前去硬籽和黏附的種皮","aroma":"花香較淡，果肉清甜帶酸"},
+{"id":"egg","n":"雞蛋","en":"Chicken egg","ja":"鶏卵","ko":"달걀","alias":["蛋","全蛋","鸡蛋"],"cat":"日常食材","kind":"蛋奶類","no":"096","credit":["George Chernilevsky","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Eggs_in_basket_2020_G1.jpg"],"nutri":["TFDA","K0100101","雞蛋(白殼)","生",[12.9,1.3,9.2,0,0,0.07,0.51,0.12,78.6,69,2.1,131,129,11,1.5]],"origin":"家雞馴化與東南亞原雞有關","region":"彰化、屏東、臺南","season":"養殖全年供應","look":"米白或褐殼、橢圓形、約半掌大、蛋黃濃稠蛋白透明","taste":[0,1,0,0,2],"ways":["蒸蛋","煎蛋","烘焙"],"partners":"番茄、青蔥、菠菜","seasoning":"白胡椒、醬油","sub":"嫩豆腐可替口感，烘焙凝固效果不同","dishNote":"蛋液加溫水打勻過篩，撒蔥花蒸至全熟","dish":["蔥花蒸蛋","蛋液加溫水打勻過篩，撒蔥花，蒸至中心完全凝固。"],"tip":"挑完整蛋，碰殼後洗手，隔開即食食物","aroma":"熟後有溫和蛋香"},
+{"id":"milk","n":"牛奶","en":"Milk","ja":"牛乳","ko":"우유","alias":["鮮奶","鮮乳","全脂牛奶"],"cat":"日常食材","kind":"蛋奶類","no":"097","credit":["NIAID","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Glass_of_Milk_%2833657535532%29.jpg"],"nutri":["TFDA","L01021","全脂鮮乳平均值","全脂(3.0-3.8%)鮮乳",[3.1,4.8,3.6,0,0.4,0.04,0.17,0.03,1.6,104,0.1,147,37,10,0.4]],"origin":"乳牛飼養歷史可追溯至西亞及南亞","region":"彰化、臺南、屏東、紐西蘭","season":"乳品全年供應","look":"乳白色、液體、瓶盒規格不一、流動滑順","taste":[0,2,0,0,1],"ways":["飲品","糊湯","烘焙"],"partners":"燕麥、香蕉、玉米","seasoning":"可可、香草、肉桂","sub":"無糖豆漿可煮湯，留意大豆過敏與凝結","dishNote":"玉米馬鈴薯煮熟壓細，拌殺菌鮮乳回溫","dish":["玉米牛奶濃湯","玉米與馬鈴薯煮熟壓細，拌入殺菌鮮乳，小火回溫。"],"tip":"以全脂鮮乳為例，保久乳開封也要冷藏","aroma":"乳香柔和帶自然甜味"},
+{"id":"cheese","n":"起司","en":"Cheese","ja":"チーズ","ko":"치즈","alias":["乳酪","芝士","奶酪","切達起司"],"cat":"日常食材","kind":"蛋奶類","no":"098","credit":["J.P.Lon","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Somerset-Cheddar.jpg"],"nutri":["USDA","173414","Cheese, cheddar (Includes foods for USDA's Food Distribution Program)","切達乳酪",[22.87,3.37,33.31,0,0,0.029,0.428,0.066,27,710,0.14,76,653,27,3.64]],"origin":"切達起源於英格蘭西南部","region":"英國、美國、紐西蘭、澳洲","season":"加工品全年","look":"淡黃至橘黃、塊狀或薄片、依分裝規格、細密可切片","taste":[1,1,3,0,4],"ways":["焗烤","夾餡","製醬"],"partners":"吐司、番茄、花椰菜","seasoning":"黑胡椒、百里香","sub":"改用莫札瑞拉牽絲更長，鹹度香氣不同","dish":["切達花椰盅","花椰菜蒸熟瀝水，撒切達碎，烤到起司融化。"],"tip":"樣品為切達，鮮起司依包裝冷藏食用","aroma":"熟成後有堅果奶香和濃郁鮮味"},
+{"id":"bread","n":"麵包","en":"Bread","ja":"パン","ko":"빵","alias":["吐司","白麵包","白吐司","面包"],"cat":"日常食材","kind":"穀物類","no":"099","credit":["Rainer Zenz","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Wei%C3%9Fbrot-1.jpg"],"nutri":["USDA","174924","Bread, white, commercially prepared (includes soft bread crumbs)","市售白麵包",[8.85,49.42,3.33,2.7,0,0.533,0.243,0.087,111,144,3.61,126,490,23,0.74]],"origin":"穀物麵餅歷史悠久，近東有早期遺跡","region":"臺灣、歐洲、北美各地烘焙","season":"烘焙全年供應","look":"金黃外皮乳白切面、長方或片狀、約一掌寬、內部多孔蓬鬆","taste":[0,2,1,0,1],"ways":["烤吐司","三明治","麵包丁"],"partners":"雞蛋、酪梨、番茄","seasoning":"橄欖油、蒜、黑胡椒","sub":"米餅皮可包餡，避麩質須查標示與共線","dishNote":"吐司切丁，拌橄欖油與香草烤酥","dish":["香草麵包丁","白麵包切成立方小丁，拌少許橄欖油和香草烤酥。"],"tip":"見霉斑整包丟棄，含餡依標示保存","aroma":"穀物與發酵香，烘烤帶堅果香"},
+{"id":"salmon","n":"鮭魚","en":"Salmon","ja":"サケ","ko":"연어","alias":["三文魚","鮭魚排","大西洋鮭","三文鱼"],"cat":"魚肉水產","kind":"鮮魚類","no":"100","credit":["Medicalfools / David Chancey","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Frozen_salmon_fillet.jpg"],"nutri":["TFDA","J04024","大西洋鮭魚平均值(去皮)","生",[20.2,0,14.9,null,2.1,0.21,0.13,0.62,9,6,0.1,335,45,26,0.7]],"origin":"大西洋鮭原生於北大西洋及相連河流","region":"挪威、智利、蘇格蘭、加拿大","season":"養殖全年，野生各地不同","look":"橘粉白紋、魚排或切片、依切塊規格、含油細嫩易分層","taste":[0,1,1,0,4],"ways":["香煎","烘烤","清蒸"],"partners":"蘆筍、馬鈴薯、檸檬","seasoning":"黑胡椒、蒔蘿、薑","sub":"鱒魚排可替換，依厚度確認中心熟度","dishNote":"去刺加檸檬，烤至中心至少 63°C","dish":["檸香鮭魚","以專用砧板處理，去刺後與檸檬片烘烤，中心達 63°C 並確認熟透。"],"tip":"隔開即食食物並保冷，展示魚排勿生食","aroma":"脂香鮮明，熟後有海味與微甜"},
+{"id":"shiitake","n":"香菇","en":"Shiitake","ja":"しいたけ","ko":"표고버섯","alias":["冬菇","鮮香菇","椎茸"],"cat":"日常食材","kind":"菇菌類","no":"101","credit":["Batholith ( talk )","Public domain","https://commons.wikimedia.org/wiki/File:Lentinula_edodes_20101113_c.jpg","https://commons.wikimedia.org/wiki/File:Lentinula_edodes_20101113_c.jpg"],"nutri":["TFDA","G0800101","香菇(大)","生",[3,7.1,0.2,3.5,0.4,0.01,0.24,0.17,45.4,3,0.3,243,2,14,1]],"origin":"東亞闊葉林，人工栽培歷史悠久","region":"臺中新社、南投、日本大分","season":"設施全年，段木菇多在涼季","look":"栗褐色傘蓋、奶白菌褶、約半掌寬、菌肉厚實有彈性","taste":[0,1,0,0,4],"ways":["熱炒","燉湯","炊飯"],"partners":"高麗菜、雞肉、竹筍","seasoning":"薑、醬油、香油","sub":"乾香菇先依說明冷藏泡發，香氣更強可減量","dishNote":"鮮菇切片，和米、紅蘿蔔丁加水炊熟","dish":["香菇炊飯","鮮菇清理切片，和洗好的米及紅蘿蔔丁拌勻，加水一同炊熟。"],"tip":"使用明確可食的栽培菇，烹調至熟透。","aroma":"菇香與木質香，乾燥後鮮味更濃"},
+{"id":"mint","n":"薄荷","en":"Mint","ja":"ミント","ko":"민트","alias":["綠薄荷","留蘭香","薄荷葉"],"cat":"日常食材","kind":"香草類","no":"102","credit":["Simon Eugster -- Simon 13:07, 2 July 2006 (UTC)","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Minze.jpg"],"nutri":["TFDA","E9600101","薄荷","生",[3.1,10.9,0.6,7.5,63.9,0.01,0.13,0.01,null,188,11,520,14,68,0.5]],"origin":"多種薄荷原生於歐亞與其他溫帶地區","region":"臺灣、日本、摩洛哥、美國","season":"臺灣春秋較嫩，設施種植全年","look":"亮綠細鋸齒、卵形對生小葉、約一至數公分、薄嫩有細毛","taste":[0,1,0,2,0],"ways":["調飲","點綴","涼拌"],"partners":"檸檬、西瓜、草莓","seasoning":"蜂蜜、薑、萊姆","sub":"羅勒可代清香點綴，少了涼感，香味不同","dishNote":"食用薄荷和草莓加飲用水，冷藏當天喝","dish":["薄荷草莓水","用可食用的新鮮葉片，與洗淨切片的草莓加飲用水，冷藏後當日飲用。"],"tip":"選食用鮮葉，用前確認品種與標示","aroma":"清涼草本香，略有甜感"},
+{"id":"porkbelly","n":"五花肉","en":"Pork belly","ja":"豚バラ肉","ko":"삼겹살","alias":["三層肉","豬五花","三層豬肉"],"cat":"魚肉水產","kind":"豬肉類","no":"103","origin":"豬的腹脇帶皮分切，東亞與歐洲均常見","region":"臺灣、丹麥、西班牙","season":"各地全年分切供應","look":"淡粉肉與乳白脂肪分層，長條或方塊，帶皮部位有彈性","taste":[0,1,0,0,3],"ways":["燒煮","燉滷","薄切快炒"],"partners":"白蘿蔔、大白菜、青蔥","seasoning":"薑、醬油、八角","sub":"豬肩胛肉脂肪較少，燉後層次不同","dishNote":"五花肉切厚塊，和薑片、白蘿蔔燉熟","dish":["蘿蔔燉五花","五花肉切厚塊，與薑片、白蘿蔔同燉，確實煮熟再盛盤。"],"tip":"分註帶皮或去皮，擦淨袋口肉汁再密封","aroma":"加熱後脂香厚實，肉汁帶甜","photoLabel":"生五花肉切塊","credit":["Rainer Zenz","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Schweinebauch-2.jpg"],"nutri":["TFDA","I0308201","豬帶皮腹脇肉","生、豬腹脇部位",[14.5,0,33.9,null,0.2,0.49,0.11,0.24,1.1,5,0.5,240,62,14,1.6]]},
+{"id":"ginger","n":"薑","en":"Ginger","ja":"ショウガ","ko":"생강","alias":["生薑","薑母","老薑","姜"],"cat":"蔬菜","kind":"根莖類","no":"104","origin":"熱帶亞洲栽培，確切馴化地尚有爭議","region":"臺灣南投、嘉義、印度、中國南方","season":"臺灣夏季嫩薑、秋冬老薑較常見","look":"米黃分枝根莖，一掌可握，嫩薑皮薄，老薑纖維明顯","taste":[0,1,0,1,0],"ways":["爆香","燉湯","切絲"],"partners":"白蝦、鯉魚、青蔥","seasoning":"鹽、米醋、醬油","sub":"嫩薑較溫和，乾薑粉無法取代脆薑絲","dish":["薑絲鮮菇湯","薑絲與香菇片同煮，煮熟後撒青蔥。"],"tip":"薑皮保持完整乾爽，腐爛或發霉就丟棄","aroma":"清新木質香，帶辛辣與柑橘氣息","photoLabel":"鮮薑與薑片","credit":["Kjokkenutstyr","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Ginger_on_Dark_Board.jpg"],"nutri":["TFDA","E1900103","老薑","生",[1.1,11.7,0.5,3.2,2.9,0.02,0.03,0.1,45,21,2,304,4,33,0.5]]},
+{"id":"soysauce","n":"醬油","en":"Soy sauce","ja":"醤油","ko":"간장","alias":["豆麥醬油","生抽","酱油"],"cat":"調味料","kind":"醬汁類","no":"105","origin":"東亞發酵醬類衍生的液態調味料","region":"臺灣雲林、日本千葉、中國廣東、韓國","season":"釀造批次不同，全年供應","look":"深琥珀或紅棕液體，薄層透亮，常見小瓶至家庭瓶","taste":[1,1,4,0,4],"ways":["調醬","燒煮","拌炒"],"partners":"豆腐、香菇、雞翅","seasoning":"薑、青蔥、米醋","sub":"黑豆醬油濃淡不同，先核對小麥和鈉","dishNote":"香菇煎熟，淋水和醬油，撒蔥花","dish":["蔥香燒菇","將香菇煎熟，加少許水與醬油拌勻，最後放蔥花。"],"tip":"註明開封日，碰過生食的醬汁勿倒回","aroma":"熟豆與醬麴香，尾韻醇厚","photoLabel":"醬油的色澤","credit":["국립국어원","CC BY-SA 2.0 kr","https://creativecommons.org/licenses/by-sa/2.0/kr/deed.en","https://commons.wikimedia.org/wiki/File:Soy_sauce_2.jpg"],"nutri":["TFDA","P0700101","醬油","",[7.8,14.7,null,null,null,0.01,0.11,0.97,42.5,3,2.2,390,4997,55,0.4]]},
+{"id":"rockcandy","n":"冰糖","en":"Rock sugar","ja":"氷砂糖","ko":"빙탕","alias":["冰砂糖","結晶糖","單晶冰糖"],"cat":"調味料","kind":"糖類","no":"106","origin":"糖液慢結晶工藝，亞洲與中東常見","region":"臺灣、印度、中國廣西","season":"成品全年供應，原料糖隨產區榨季","look":"半透明白色或淡琥珀色，從米粒到拇指大小，硬脆晶體","taste":[0,4,0,0,0],"ways":["燉煮","熬糖水","調醬"],"partners":"水梨、白木耳、蓮藕","seasoning":"薑、檸檬","sub":"白砂糖可依重量替代，顆粒細會更快溶解","dishNote":"梨和薑片煮軟，加入冰糖煮至溶解","dish":["梨子薑湯","水梨塊和薑片加水煮軟，最後放冰糖至完全溶解。"],"tip":"乾匙取用，勿讓兒童直接含食大顆硬糖","aroma":"清甜，黃冰糖有淡淡糖蜜香","photoLabel":"白冰糖","credit":["Alice Wiegand","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Kandiszucker_wei%C3%9F.jpg"],"nutri":["TFDA","N0100201","冰糖","",[null,99.9,null,null,null,0,0.03,0,0,2,0,0,1,0,0.1]]},
+{"id":"knuckle","n":"豬肘","en":"Pork knuckle","ja":"アイスバイン用すね肉","ko":"돼지족발","alias":["肘子","豬肘子","豬腳蹄膀","豬蹄膀"],"cat":"魚肉水產","kind":"豬肉類","no":"107","origin":"豬腿關節上方帶皮肉，中歐與東亞常用","region":"臺灣、中國、德國","season":"全年供應，整份需看市場分切","look":"淡粉厚皮包著肉束，拳頭大或更大，筋膜豐富","taste":[0,1,0,0,3],"ways":["燉滷","烤製","拆肉"],"partners":"洋蔥、白蘿蔔、青蔥","seasoning":"八角、薑、醬油","sub":"改帶皮腿肉時，按厚度確認熟度","dishNote":"加薑蔥醬油燉至中心熟透，去骨切片","dish":["蔥燒蹄膀","豬肘與薑蔥加清水和醬油，燉至中心熟透、肉質柔軟，去骨切片。"],"tip":"大塊帶骨須提早冷藏解凍，用防漏盤接汁","aroma":"皮脂與肉汁香氣濃郁","photoLabel":"熟豬肘裝盤示例","credit":["Stu Spivack","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Ham_hock_with_bok_choy_2.jpg"],"nutri":["TFDA","I0322301","豬蹄膀","生、豬蹄膀",[17.1,0,28.6,null,0.8,0.35,0.15,0.14,null,5,1,184,50,14,1.9]]},
+{"id":"beanpaste","n":"黃豆醬","en":"Fermented soybean paste","ja":"黄豆醤","ko":"황두장","alias":["大醬","黃醬","黃豆麵醬"],"cat":"調味料","kind":"醬汁類","no":"108","origin":"東亞以黃豆發酵製作的醬料，地方配方有差異","region":"中國華北、東北、臺灣","season":"全年供應，依發酵與包裝批次","look":"黃褐至棕褐，瓶裝或袋裝，濃稠可見碎豆粒","taste":[1,1,4,0,4],"ways":["燜燒","調醬","炒香"],"partners":"豬絞肉、小黃瓜、雞腿肉","seasoning":"青蔥、薑、蒜頭","sub":"可用米豆醬，另查甜鹹、豆粒和小麥","dishNote":"茄子炒軟，拌稀釋黃豆醬煮透，撒蔥花","dish":["家常醬燒茄子","茄子切塊炒軟，加入以水拌開的黃豆醬煮透，撒蔥花。"],"tip":"發霉、脹包或異味即丟，依標示加熱","aroma":"發酵豆香，略有焦糖氣息","photoLabel":"市售黃豆醬包裝","credit":["Maikel","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Huang_jiang.jpg"],"sampleInfo":"無純黃豆醬樣品，改列米豆醬參考。配方與鈉量差異大，請核對產品標示","unitLabel":"米豆醬參考樣品","nutri":["TFDA","P1003801","米豆醬","米、黃豆等製成",[7.4,17.9,3,2.5,null,0.07,0.22,0.12,62.6,55,1.9,411,4354,75,1.1]]},
+{"id":"anise","n":"八角","en":"Star anise","ja":"八角","ko":"팔각","alias":["八角茴香","大茴香","八角香"],"cat":"調味料","kind":"香辛料","no":"109","origin":"食用八角茴香原產中國南部至越南北部一帶","region":"中國廣西、雲南、越南北部","season":"華南秋果為主，乾品四季可見","look":"紅褐木質果莢，多為八角星形，常約二到四公分","taste":[0,2,0,1,0],"ways":["燉滷","磨粉","煨湯"],"partners":"牛腩、豬蹄、全雞","seasoning":"薑、肉桂、醬油","sub":"可省略，若改五香粉請另核對過敏原","dishNote":"食用八角和香菇豆腐同燉，起鍋取出果莢","dish":["八角香菇滷豆腐","食用八角與香菇、豆腐一起燉煮，起鍋前取出木質果莢。"],"tip":"選有食用標示的八角，勿自行採摘","aroma":"甘草般甜香，帶溫暖辛香","photoLabel":"乾燥食用八角","credit":["Sanjay Acharya","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Dried_Star_Anise_Fruit_Seeds.jpg"],"nutri":["TFDA","P0100101","八角","",[4.9,76.2,3.9,55.8,null,0.07,0.1,0.5,55.1,23,5.1,1049,19,104,0.6]]},
+{"id":"ribs","n":"豬小排","en":"Pork spare ribs","ja":"豚スペアリブ","ko":"돼지갈비","alias":["豬肋排","豬排骨","小排","排骨"],"cat":"魚肉水產","kind":"豬肉類","no":"110","origin":"豬胸肋段的帶骨分切，世界多地食用","region":"臺灣、加拿大、西班牙","season":"全年流通，依分切規格供貨","look":"粉紅肋肉包著淺色扁骨，常切成數公分小段，肉筋交錯","taste":[0,1,0,0,3],"ways":["糖醋燒","清蒸","煲湯"],"partners":"蓮藕、冬瓜、糯米","seasoning":"米醋、青蔥、薑","sub":"肋排可請店家切段，帶骨處確認熟透","dishNote":"蓮藕和薑片燉排骨至熟透，小心碎骨","dish":["蓮藕排骨湯","蓮藕切厚片，與排骨、薑同煮至肉熟透，盛湯前留意碎骨。"],"tip":"請店家分切，用防漏盒隔開尖骨","aroma":"骨邊肉香濃，煨湯後有甘甜味","photoLabel":"烤肋排示例","credit":["Thogru","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Ribs_from_the_pit.jpg"],"nutri":["TFDA","I0304301","豬小排","生，可食部分",[18,0,23.3,null,0.5,0.67,0.16,0.36,4.9,33,1,254,74,18,2.4]]},
+{"id":"ricevinegar","n":"米醋","en":"Rice vinegar","ja":"米酢","ko":"쌀식초","alias":["純米醋","釀造米醋"],"cat":"調味料","kind":"醬汁類","no":"111","origin":"東亞與東南亞以米製作的酸味調味料","region":"臺灣、日本、中國江蘇","season":"全年供應","look":"清澈無色至淡黃，瓶裝液體，熟成品色深","taste":[4,1,0,0,0],"ways":["涼拌","調醬","糖醋燒"],"partners":"小黃瓜、豬小排、白蘿蔔","seasoning":"薑、白芝麻、蜂蜜","sub":"蘋果醋僅代餐桌調味，不可代保存配方","dishNote":"洗淨黃瓜切片，拌米醋和熟芝麻，當餐吃","dish":["芝麻醋拌小黃瓜","小黃瓜洗淨切片，與米醋、熟白芝麻拌勻，當餐食用。"],"tip":"保持瓶口乾淨，勿加水或混醬回存","aroma":"清亮米香，酸味柔和","photoLabel":"淺色米醋","credit":["Sotaque","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Rice_vinegar.jpg"],"nutri":["TFDA","P0600101","米醋","白醋",[null,2.4,null,null,null,0,0,0.03,3,2,0.2,6,8,3,0]]},
+{"id":"sesame","n":"白芝麻","en":"White sesame","ja":"白ごま","ko":"흰깨","alias":["白脂麻","白胡麻","芝麻粒"],"cat":"堅果種子","kind":"種子類","no":"112","origin":"亞洲與非洲悠久的油料作物","region":"印度、緬甸、蘇丹、臺灣","season":"臺灣春秋作，乾籽全年流通","look":"乳白扁橢圓小籽，約三至四毫米，炒熟後酥脆","taste":[0,1,0,1,0],"ways":["炒香","研磨","撒料"],"partners":"菠菜、地瓜、糯米","seasoning":"米醋、醬油、鹽","sub":"黑芝麻可改變顏色與風味，同樣含芝麻過敏原","dish":["芝麻菠菜","菠菜汆燙熟後瀝水，拌入現磨熟白芝麻。"],"tip":"富含油脂，避熱避光，有油耗味就不要使用。","aroma":"烘烤後有堅果香與細緻油香","photoLabel":"白芝麻粒","credit":["Sanjay ach","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Sa_white_sesame_seeds.jpg"],"nutri":["TFDA","C1605101","白芝麻(生)","生",[22.3,15,54.9,10.5,0.6,0.9,0.17,0.7,78.9,64,6.8,461,39,378,3.7]]},
+{"id":"lamb","n":"羊排","en":"Lamb chops","ja":"ラムチョップ","ko":"양갈비","alias":["帶骨羊排","小羊排","羊肋排"],"cat":"魚肉水產","kind":"牛羊類","no":"113","origin":"綿羊肋脊肉，西亞、地中海與大洋洲常見","region":"紐西蘭、澳洲、英國","season":"冷凍品全年供應，鮮品依牧場批次","look":"紅粉肉眼帶細長肋骨，脂邊乳白，單支約手掌長","taste":[0,1,0,0,3],"ways":["烘烤","香煎","燉煮"],"partners":"馬鈴薯、洋蔥、蘆筍","seasoning":"迷迭香、蒜頭、黑胡椒","sub":"羊肩排較多結締組織，可改用濕熱燉煮","dishNote":"迷迭香蒜烤羊排，測溫確認厚處熟透","dish":["迷迭香羊排","用迷迭香、蒜頭調味羊排，烤熟後以食品溫度計確認最厚處。"],"tip":"骨尖以食品包材妥善保護，調味後仍要冷藏。","aroma":"烤後有鮮明乳脂與草本氣息","photoLabel":"熟羊排示例","credit":["User:Steven Walling","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Lamb_chops_2014-03-06_12-39.jpg"],"nutri":["TFDA","I0210201","法式羊排","生、綿羊、冷凍切片",[18.8,0,20,null,0.4,0.1,0.16,0.19,0,12,1.5,260,68,17,3.9]]},
+{"id":"rosemary","n":"迷迭香","en":"Rosemary","ja":"ローズマリー","ko":"로즈메리","alias":["海洋之露","迷迭香葉"],"cat":"香草","kind":"芳香植物","no":"114","origin":"地中海沿岸的常綠芳香灌木","region":"西班牙、義大利、法國南部、臺灣","season":"溫暖地區可全年剪收，春夏新梢較嫩","look":"深綠針形小葉，背面灰白，葉長一至四公分，梗偏硬","taste":[0,0,0,2,0],"ways":["烤製","燉煮","切碎拌料"],"partners":"羊排、馬鈴薯、雞腿肉","seasoning":"蒜頭、檸檬、黑胡椒","sub":"可用少量百里香，去除硬梗","dishNote":"洗淨切細拌油和馬鈴薯，烤至鬆軟","dish":["迷迭香烤馬鈴薯","清洗葉片並切細，拌入馬鈴薯塊與少量油，烤至熟軟。"],"tip":"選食用香草，自製鮮草浸油勿放室溫","aroma":"松木、樟木與檸檬皮香","photoLabel":"迷迭香鮮枝","credit":["PilotChicago","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:RosemarySprig.jpg"],"nutri":["USDA","173473","Rosemary, fresh","新鮮",[3.31,20.7,5.86,14.1,21.8,0.036,0.152,0.336,109,317,6.65,668,26,91,0.93]]},
+{"id":"blackpepper","n":"黑胡椒","en":"Black pepper","ja":"黒胡椒","ko":"후추","alias":["黑胡椒粒","黑胡椒粉","胡椒粒"],"cat":"調味料","kind":"香辛料","no":"115","origin":"胡椒藤源於印度南部西高止山一帶","region":"越南、印尼、印度、巴西","season":"產區採收月份不同，乾品全年供應","look":"黑褐皺皮圓粒，直徑約三至六毫米，內芯淡色","taste":[0,0,0,1,0],"ways":["現磨","煨湯","拌醬"],"partners":"牛腩、香菇、雞蛋","seasoning":"鹽、蒜頭、迷迭香","sub":"白胡椒也適合，辛味直接、色較淡","dish":["黑胡椒炒菇","香菇和洋蔥炒熟後，起鍋前磨入少量黑胡椒。"],"tip":"整粒密封存香，研磨罐口遠離蒸氣","aroma":"木質辛香，帶一點果皮氣息","photoLabel":"黑、白胡椒粒對照","credit":["en:User:Bunchofgrapes","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Dried_Peppercorns.jpg"],"nutri":["TFDA","P0101301","黑胡椒粉","",[11.6,67.7,6.7,22.5,1.2,0.03,0.29,0.13,43.8,326,6.9,1280,7,165,1.1]]},
+{"id":"brisket","n":"牛腩","en":"Beef brisket","ja":"牛バラ肉","ko":"소양지","alias":["牛胸腹肉","牛腩塊","牛腩肉"],"cat":"魚肉水產","kind":"牛羊類","no":"116","origin":"牛胸腹部位分切，圖鑑採常用的牛前胸樣品","region":"臺灣、美國、澳洲、紐西蘭","season":"冷藏、冷凍全年供應","look":"暗紅肉塊有白色脂肪和筋膜，切塊約三至五公分，纖維較粗","taste":[0,1,0,0,4],"ways":["燉湯","紅燒","燜煮"],"partners":"白蘿蔔、番茄、紅蘿蔔","seasoning":"薑、八角、青蔥","sub":"牛肩肉適合改用燜煮，筋膜和脂肪量不同","dishNote":"洋蔥炒軟，加番茄、牛腩和水燉熟","dish":["番茄燉牛腩","洋蔥炒軟後加入番茄塊、牛腩和水，燉至肉塊熟透且柔軟。"],"tip":"各地分切名稱不同，先查部位與調味","aroma":"長時間燉煮會釋放濃郁肉香","photoLabel":"烤牛前胸肉示例","credit":["Josh Evnin from Chicago, IL, USA","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Brisketphoto.jpg"],"nutri":["TFDA","I0104101","牛前胸肉","生、牛前胸部位、冷凍產品",[14.8,0,29.7,null,0,0.05,0.13,0.2,4,5,2.3,213,58,16,4.8]]},
+{"id":"broth","n":"高湯","en":"Stock","ja":"だし汁","ko":"육수","alias":["清高湯","無酒精高湯","湯底"],"cat":"調味料","kind":"湯底類","no":"117","origin":"各地常用蔬菜、肉骨或海鮮熬湯","region":"世界各地家庭與食品廠","season":"全年，風味隨原料與製程而變","look":"清亮淡金至乳白，液態或冷卻成凍，常以杯或袋分裝","taste":[0,1,1,0,4],"ways":["煮湯","燜煮","燴料"],"partners":"白蘿蔔、香菇、雞腿肉","seasoning":"薑、青蔥、鹽","sub":"換清水或原味蔬菜湯，另查過敏原","dishNote":"香菇、洋蔥和紅蘿蔔煮出甜味再過濾","dish":["香菇蔬菜高湯","香菇、洋蔥和紅蘿蔔加水煮出甜味，細篩濾出湯汁。"],"tip":"熟湯儘快分淺盒冷藏，勿整鍋室溫放涼","aroma":"香氣取決於原料，回味鮮甜","photoLabel":"肉湯示例","credit":["Hannes Grobe ( talk )","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Broth_hg.jpg"],"sampleInfo":"樣品是市售豬骨高湯。湯底與稀釋比例會改變數值","nutri":["TFDA","P0500301","高湯(豬大骨)","",[4.2,6.6,0.7,null,null,0.37,0.01,0.01,4.4,4,3.5,62,4472,11,0.1]]},
+{"id":"tendon","n":"牛蹄筋","en":"Beef tendon","ja":"牛すじ","ko":"소힘줄","alias":["牛筋","牛腳筋","牛腱筋"],"cat":"魚肉水產","kind":"牛羊類","no":"118","origin":"牛腿與蹄部的腱，亞洲常用於燉菜","region":"臺灣、美國、澳洲、南美洲","season":"冷凍品全年流通","look":"乳白長條或不規則塊，生時韌實，熟透後柔嫩有彈性","taste":[0,0,0,0,2],"ways":["燉煮","燴","滷製"],"partners":"大蔥、白蘿蔔、香菇","seasoning":"醬油、薑、蒜頭","sub":"熟牛筋依包裝復熱，牛腱是不同部位","dishNote":"牛筋燉熟軟，加大蔥、薑和醬油燴煮","dish":["蔥燒牛筋","先將牛筋燉熟至柔軟，再與大蔥段、薑片和醬油一起燴煮。"],"tip":"確認生熟，分用器具和容器，依標示保冷","aroma":"本身清淡，熟後容易附著湯汁","photoLabel":"燉牛筋示例","credit":["katorisi","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Stewed-beef-tendon%2Cgyusuji-nikomi%2Ckatori-city%2Cjapan.JPG"],"nutri":["TFDA","I0120301","牛筋","生、牛臟器、真空冷凍包裝",[21.7,3.3,7.2,null,0.8,0.02,0.05,0,5.1,10,0.9,352,50,4,2.6]]},
+{"id":"welsh","n":"大蔥","en":"Welsh onion","ja":"長ねぎ","ko":"대파","alias":["長蔥","長白蔥","大葱","日本大蔥"],"cat":"蔬菜","kind":"蔥蒜類","no":"119","origin":"東亞栽培的蔥屬植物，以長白蔥品系為例","region":"中國山東、日本群馬、韓國","season":"北半球秋冬白蔥較常見，部分產地全年採收","look":"長圓柱白梗接深綠中空葉，常長三十公分以上，蔥白厚嫩","taste":[0,2,0,0,1],"ways":["燒烤","爆香","燴煮"],"partners":"牛蹄筋、豆腐、雞腿肉","seasoning":"薑、醬油、米醋","sub":"青蔥可切蔥花，久煮口感與甜度不同","dishNote":"洗淨泥沙，蔥白切長段煎烤至軟","dish":["烤蔥白","撥開外層洗淨泥沙，蔥白切長段，煎烤至內層柔軟。"],"tip":"泥根與其他蔬果分開，白梗和葉可分裝","aroma":"切開辛香，烤後轉為甜香","photoLabel":"下仁田蔥的粗白梗","credit":["Modeha","CC BY-SA 1.0","https://creativecommons.org/licenses/by-sa/1.0","https://commons.wikimedia.org/wiki/File:Shimonitanegi.jpg"],"nutri":["TFDA","E2300102","山東大蔥","生",[1.3,6.7,0.1,1.3,29.7,0.05,0.05,0.09,null,32,0.7,207,1,9,0.6]]},
+{"id":"mince","n":"豬絞肉","en":"Ground pork","ja":"豚ひき肉","ko":"돼지고기 다짐육","alias":["豬肉末","豬肉餡","豬碎肉","豬肉糜"],"cat":"魚肉水產","kind":"豬肉類","no":"120","origin":"豬肉經絞切後的食材，世界各地有不同肥瘦比","region":"臺灣、加拿大、歐洲及其他畜牧區","season":"全年，現絞與冷凍通路皆有","look":"粉紅色細條或碎粒，夾白色脂肪，常按克分裝，容易塑形","taste":[0,1,0,0,3],"ways":["炒散","蒸肉","做丸子"],"partners":"大白菜、香菇、洋蔥","seasoning":"薑、青蔥、醬油","sub":"牛絞肉可換部分，油脂不同，都要煮透","dishNote":"香菇肉丸煮至中心至少 71°C","dish":["香菇肉丸","豬絞肉與切碎的香菇拌勻搓圓，煮至肉丸中心至少 71°C，或依當地更嚴格指引。"],"tip":"絞肉接觸面大，購後留意冷鏈，勿嘗生肉餡。","aroma":"加熱後有輕柔肉香與油脂氣息","photoLabel":"豬肉燥飯熟食示例","credit":["Blowing Puffer Fish","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Minced_pork_rice_with_Chinese_sauerkraut_bought_from_Wufeng.jpg"],"nutri":["TFDA","I03104","豬絞肉平均值","生",[18.7,0,14.6,null,1.3,0.63,0.18,0.33,3.4,9,0.8,316,58,21,2.6]]},
+{"id":"wings","n":"雞翅","en":"Chicken wings","ja":"手羽先","ko":"닭날개","alias":["全翅","雞翼","雞翅膀"],"cat":"魚肉水產","kind":"家禽類","no":"121","origin":"家雞帶骨翅，常分翅根、翅中、翅尖","region":"臺灣、泰國、美國、巴西","season":"冷藏與冷凍全年供應","look":"淺粉皮下有乳白油脂，三節彎曲，翅中近掌寬，帶骨筋膜","taste":[0,1,0,0,3],"ways":["烤製","燜燒","煲湯"],"partners":"蒜頭、檸檬、馬鈴薯","seasoning":"蜂蜜、薑、黑胡椒","sub":"小雞腿可代翅根，最厚處須確認熟透","dishNote":"刷乾淨蜂蜜醬，厚處烤至至少 74°C","dish":["蜂蜜檸檬雞翅","雞翅烤至近熟，用另留的乾淨蜂蜜檸檬醬刷面，續烤至最厚處至少 74°C。"],"tip":"醃料與刷醬分開，碰生雞的工具洗淨再用","aroma":"烘烤後雞皮與骨邊肉有焦香","photoLabel":"熟雞翅示例","credit":["Clotee Pridgen Allochuku","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Buffalo_wings-01.jpg"],"nutri":["TFDA","I04062","三節翅平均值","生、雞翅部位",[18.3,0,14.6,null,1.7,0.06,0.09,0.22,9.4,8,0.5,178,75,15,1.5]]},
+{"id":"honey","n":"蜂蜜","en":"Honey","ja":"蜂蜜","ko":"꿀","alias":["花蜜釀蜜","百花蜜","純蜂蜜"],"cat":"調味料","kind":"糖類","no":"122","origin":"蜜蜂採集花蜜或蜜露再釀成的天然甜味食材","region":"臺灣龍眼與荔枝蜜產區、中國、紐西蘭","season":"臺灣常見春季花蜜，花期隨天氣而變","look":"淡金至深褐色，常以瓶罐裝，黏稠可流動或結晶","taste":[1,4,0,0,0],"ways":["調醬","烘焙","拌飲"],"partners":"檸檬、優格、雞翅","seasoning":"薑、米醋、肉桂","sub":"改用糖漿會影響甜度、黏度與含水量","dishNote":"優格拌蜂蜜和檸檬屑，搭配洗淨莓果","dish":["蜂蜜檸檬優格","原味優格拌入少量蜂蜜和檸檬皮屑，搭配洗淨的莓果。"],"tip":"未滿一歲嬰兒不可吃蜂蜜和含蜂蜜的食品","aroma":"依蜜源可有花香、果香或木質調","photoLabel":"流動的蜂蜜","credit":["Scott Bauer, USDA ARS","Public domain","https://commons.wikimedia.org/wiki/File:Runny_hunny.jpg","https://commons.wikimedia.org/wiki/File:Runny_hunny.jpg"],"nutri":["TFDA","N0700201","蜂蜜(春蜜)","春蜜(龍眼花蜜、荔枝花蜜)",[0.2,79.6,0.2,null,2.6,0,0.08,0.01,1.6,null,null,null,null,null,null]]},
+{"id":"thigh","n":"雞腿肉","en":"Chicken thigh","ja":"鶏もも肉","ko":"닭다리살","alias":["雞腿排","去骨雞腿","雞上腿肉"],"cat":"魚肉水產","kind":"家禽類","no":"123","origin":"雞上腿肉或腿排，去骨去皮依商品而異","region":"臺灣、泰國、巴西、美國","season":"全年供應","look":"粉紅至淡紅色的厚肉片，約掌心大，細緻肌束夾有少量脂肪","taste":[0,1,0,0,3],"ways":["煎製","燉煮","蒸烤"],"partners":"香菇、甜椒、洋蔥","seasoning":"薑、醬油、蒜頭","sub":"去骨雞胸較瘦，按厚度調整並確認熟透","dishNote":"香菇燜雞，最厚處測溫至少 74°C","dish":["菇香燜雞腿","去骨雞腿肉與洋蔥、香菇一同燜煮，以食品溫度計確認雞肉最厚處至少 74°C。"],"tip":"勿沖洗生雞，避免水花散播生肉汁","aroma":"雞肉香較濃，熟後保有汁感","photoLabel":"熟雞腿排示例","credit":["Gatorfan252525","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Teriyaki_air-fried_chicken_thighs.jpg"],"nutri":["TFDA","I0404501","去皮去骨雞腿(肉雞)","生、雞腿部位",[19.8,0,8.9,0,2.5,0.13,0,0.17,0,6,0.8,298,68,25,1.8]]},
+{"id":"duckmeat","n":"鴨肉","en":"Duck meat","ja":"鴨肉","ko":"오리고기","alias":["鴨胸","鴨腿肉","鴨肉塊"],"cat":"魚肉水產","kind":"家禽類","no":"124","origin":"家鴨肉，東亞與歐洲常燜煮或烤製","region":"臺灣宜蘭、彰化、法國、中國華南","season":"冷藏與冷凍全年供應","look":"深紅色肌肉與淡黃皮脂分明，鴨胸常近手掌大，肉質緊實","taste":[0,1,0,0,4],"ways":["燉煮","燜燒","烤製"],"partners":"白蘿蔔、香菇、洋蔥","seasoning":"薑、八角、醬油","sub":"雞腿風味不同，也可燜煮，禽肉須熟透","dishNote":"薑片高湯燜鴨，厚處至少 74°C","dish":["薑香高湯燜鴨","鴨肉切塊，與薑片、無酒精高湯燜至軟嫩，最厚處至少 74°C。"],"tip":"生熟分開，生鴨肉放冷藏下層防漏盒","aroma":"油脂飽滿，熟後有明顯鴨香","photoLabel":"鴨胸料理外觀示例","credit":["PierreSelim","CC BY 3.0","https://creativecommons.org/licenses/by/3.0","https://commons.wikimedia.org/wiki/File:Magret_de_canard_et_foie_gras.jpg"],"sampleInfo":"樣品為鴨胸，帶皮鴨腿和整鴨比例不同","nutri":["TFDA","I0502101","櫻桃鴨胸肉片","生、鴨胸部位",[16.7,4.7,17.2,null,1.1,0.23,0.36,0.37,9,5,3,269,37,21,1.2]]},
+{"id":"chicken","n":"全雞","en":"Whole chicken","ja":"丸鶏","ko":"통닭","alias":["整雞","整隻雞","全隻雞"],"cat":"魚肉水產","kind":"家禽類","no":"125","origin":"以整隻家雞供應，家雞馴化歷史與東南亞有關","region":"臺灣、泰國、巴西、美國","season":"全年供應，節慶常見整雞規格","look":"乳白或淡黃皮包覆胸腿與翅膀，約一至數公斤，部位厚薄不同","taste":[0,1,0,0,3],"ways":["烘烤","燉湯","清蒸"],"partners":"紅蘿蔔、馬鈴薯、香菇","seasoning":"鹽、薑、迷迭香","sub":"可分用雞腿與雞胸，分別確認熟透","dishNote":"薑蔥燉雞，胸腿翅避骨測溫至少74°C","dish":["薑蔥雞湯","整雞與薑蔥加水燉煮，在胸肉最厚處及大腿和翅膀內側避骨測溫，均至少 74°C。"],"tip":"整雞用防漏盤提早冷藏解凍，勿沖洗生雞","aroma":"雞皮脂香、胸肉清甜、腿肉滋味濃","photoLabel":"熟整雞示例","credit":["Evan Swigart from Chicago, USA","CC BY 2.0","https://creativecommons.org/licenses/by/2.0","https://commons.wikimedia.org/wiki/File:Max%27s_Roasted_Chicken_-_Evan_Swigart.jpg"],"sampleInfo":"只計算可食的肉與皮，未含骨重。","nutri":["USDA","171447","Chicken, broilers or fryers, meat and skin, raw","生，雞肉與雞皮",[18.6,0,15.06,0,1.6,0.06,0.12,0.35,6,11,0.9,189,70,20,1.31]]},
+{"id":"salt","n":"鹽","en":"Salt","ja":"食塩","ko":"소금","alias":["食鹽","食用鹽","精鹽","盐"],"cat":"調味料","kind":"鹽類","no":"126","origin":"由海水、鹽湖、鹵水或岩鹽提煉成的食用晶體","region":"臺灣沿海、中國、澳洲、日本","season":"成品全年供應，日曬鹽受日照和雨季影響","look":"細白晶粒至半透明粗晶，常見罐裝、袋裝，質硬易溶","taste":[0,0,4,0,0],"ways":["調味","醃漬","烘焙"],"partners":"雞蛋、番茄、馬鈴薯","seasoning":"黑胡椒、檸檬、迷迭香","sub":"粗細鹽按重量換算，含鉀代鹽另查標示","dishNote":"熟馬鈴薯拌甜椒、鹽和迷迭香烤香","dish":["迷迭香鹽烤蔬菜","熟馬鈴薯和甜椒塊拌少量油、細鹽及迷迭香，再烤至表面微香。"],"tip":"選食用鹽，加碘鹽依標示避光密封","aroma":"以鹹味為主，精製鹽幾乎沒有香氣","photoLabel":"食鹽與調味瓶","credit":["Poyraz 72","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Table_salt_with_salt_shaker_V1.jpg"],"sampleInfo":"每百克僅供比較，並非食用份量","nutri":["USDA","173468","Salt, table","一般食鹽",[0,0,0,0,0,0,0,0,0,24,0.33,8,38758,1,0.1]]},
+{"id":"crab","n":"螃蟹","en":"Crab","ja":"カニ","ko":"게","alias":["蟹","海蟹","花蟹"],"cat":"魚肉水產","kind":"甲殼類","no":"127","origin":"十足目甲殼類，各地可食蟹的棲地與品種不同","region":"臺灣沿海、日本、中國東南沿海、北美","season":"依品種及漁季而異，臺灣秋季常見多種海蟹","look":"硬殼扁圓，左右一對大螯，甲寬從數公分到手掌以上，熟肉細絲狀","taste":[0,1,1,0,4],"ways":["清蒸","薑蔥炒","煮粥"],"partners":"青蔥、蘆筍、雞蛋","seasoning":"薑、米醋、鹽","sub":"熟蟹肉仍含甲殼類，仿蟹肉請核對配料","dishNote":"薑絲蟹肉粥加熱透，撒蔥花，留意碎殼","dish":["薑蔥蟹肉粥","米粥煮軟後加薑絲和去殼熟蟹肉，徹底加熱後撒蔥花並檢查碎殼。"],"tip":"選來源清楚的食用蟹，生熟依標示分存","aroma":"有海洋鮮香與細緻甜味","photoLabel":"海蟹外觀示例","credit":["Hans Hillewaert","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Cancer_pagurus.jpg"],"nutri":["TFDA","J2500201","蛙形蟹","生",[16.6,2.8,0.1,null,5.5,0.03,0.04,0.21,7,178,0.9,303,343,74,1.6]]},
+{"id":"fishhead","n":"魚頭","en":"Fish head","ja":"魚の頭","ko":"생선 머리","alias":["大頭鰱魚頭","鰱魚頭","魚首","鱅魚頭","胖頭魚魚頭","Bighead carp head","コクレンの頭","대두어 머리"],"cat":"魚肉水產","kind":"鮮魚類","no":"128","origin":"食用魚頭切塊，以東亞常見的大頭鰱為例","region":"中國長江流域、臺灣淡水養殖區","season":"養殖品全年，魚種與供貨依地區而異","look":"灰銀帶斑，常以半顆或整顆出售，骨板與臉頰肉相間，大小差異大","taste":[0,1,0,0,4],"ways":["清蒸","煮湯","砂鍋燜煮"],"partners":"辣椒、青蔥、豆腐","seasoning":"薑、蒜頭、鹽","sub":"改厚魚片時，核對魚種並留意骨刺","dishNote":"薑蔥豆腐煮魚頭至熟透，小心骨刺","dish":["薑蔥魚頭湯","請店家處理魚頭，以薑片、蔥和豆腐煮至魚肉全熟，食用前細查骨刺。"],"tip":"確認魚種，請店家去鰓和內臟，小心碎骨","aroma":"臉頰肉鮮甜，煮湯有醇厚口感","photoLabel":"大頭鰱剁椒蒸魚頭熟食示例","credit":["N509FZ","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Steamed_Fish_Head_with_Diced_Chili_%2820150726122046%29.jpg"],"nutri":["Foods","12(24) 4430","大頭鰱鰓蓋下肌肉","鮮樣濕重，表 1 平均值",[15.77,null,3.47,null,null,null,null,null,null,null,null,null,null,null,null]],"sampleInfo":"樣品來自六尾大頭鰱的鰓蓋下肌肉。不可用整顆帶骨魚頭或成品重量換算","unitLabel":"鰓蓋下肌肉","sites":[["鰓蓋下",15.77,0.52,3.47,0.65],["眼窩",12.36,1.48,4.05,0.98],["下頜",14.76,0.18,3.66,0.07]],"siteSource":{"authors":"Jiaqi Peng, Xiaorong Lu, Ruiqi Fan, Yuanyuan Ren, Huiwu Sun, Yali Yu, Bo Cheng","title":"Analysis and Evaluation of Muscle Quality in Different Parts of the Bighead Carp (Aristichthys nobilis)","paper":"Foods 2023, 12(24), 4430, Table 1","doi":"10.3390/foods12244430","license":"https://creativecommons.org/licenses/by/4.0/"}},
+{"id":"carp","n":"鯉魚","en":"Common carp","ja":"コイ","ko":"잉어","alias":["鯉","鯉子","鲤鱼"],"cat":"魚肉水產","kind":"鮮魚類","no":"129","origin":"歐亞大陸淡水流域的鯉科魚類","region":"東亞、歐洲中部及各地淡水養殖場","season":"養殖品全年，野生依當地漁期","look":"青褐或金灰背、銀淡腹，體側鱗片明顯，常數十公分長，肌間細刺多","taste":[0,1,0,0,3],"ways":["清蒸","燒煮","糖醋燴"],"partners":"甜椒、洋蔥、青蔥","seasoning":"米醋、薑、醬油","sub":"可換其他淡水魚，留意厚度與骨刺","dishNote":"薑蔥蒸魚，最厚處至少 63°C，去刺","dish":["薑蔥蒸鯉魚","請店家去鰓及內臟，淋薑蔥蒸至魚肉熟透，確認最厚處至少 63°C，仔細去刺。"],"tip":"淡水魚不生食，勿食魚膽，生熟砧板分開。","aroma":"清甜淡水魚香，適合與薑蔥同煮","photoLabel":"鯉魚外觀","credit":["George Chernilevsky","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Cyprinus_carpio_2008_G1_%28cropped%29.jpg"],"nutri":["TFDA","J0401501","鯉","生",[14.5,2.1,3.2,null,0,0.01,0.08,0.2,0,21,1.2,333,38,22,0.7]]},
+{"id":"cornstarch","n":"玉米澱粉","en":"Corn starch","ja":"コーンスターチ","ko":"옥수수전분","alias":["粟粉","玉米淀粉","玉米粉澱粉"],"cat":"穀物雜糧","kind":"澱粉類","no":"130","origin":"取自玉米胚乳，玉米在中美洲馴化","region":"美國、中國、巴西等玉米加工區","season":"乾粉全年供應","look":"細白無明顯顆粒，常見小盒或袋裝，乾燥滑細，糊化後稠亮","taste":[0,0,0,0,0],"ways":["勾芡","裹粉","製作布丁"],"partners":"牛奶、雞蛋、玉米","seasoning":"鹽、醬油、冰糖","sub":"馬鈴薯澱粉少量試，勿混用全粒玉米粉","dishNote":"冷水調開澱粉，倒入玉米湯攪勻煮透","dish":["玉米濃湯","用冷水調開玉米澱粉，慢慢倒入玉米湯中拌勻，加熱至煮透。"],"tip":"乾匙取用，勿吸粉塵，煮透才吃","aroma":"味淡，熟化後能襯托湯汁風味","photoLabel":"玉米澱粉加水調開","credit":["Picasa author kalaya","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0","https://commons.wikimedia.org/wiki/File:Cornstarch_mixed_with_water.jpg"],"nutri":["USDA","169698","Cornstarch","乾粉",[0.26,91.27,0.05,0.9,0,0,0,0,0,2,0.47,3,9,3,0.06]]},
+{"id":"prawn","n":"白蝦","en":"Whiteleg shrimp","ja":"バナメイエビ","ko":"흰다리새우","alias":["南美白蝦","凡納濱對蝦","白對蝦"],"cat":"魚肉水產","kind":"甲殼類","no":"131","origin":"南美白蝦原生於東太平洋熱帶沿岸","region":"臺灣、越南、厄瓜多、印度","season":"養殖全年，供應量受水溫影響","look":"半透明灰青蝦身，常長十多公分，分節外殼，熟肉白而有彈性","taste":[0,2,1,0,4],"ways":["清蒸","煎炒","煮湯"],"partners":"青花菜、蘆筍、青蔥","seasoning":"薑、蒜頭、檸檬","sub":"草蝦可按大小替換，仍含甲殼類過敏原","dishNote":"去殼蝦與蒜、蘆筍炒熟透，留意殘殼","dish":["蒜香蝦仁炒蘆筍","去殼白蝦與蒜末、蘆筍同炒，蝦肉須完全熟透，食用前留意殘殼。"],"tip":"留意亞硫酸鹽標示，冷藏解凍後儘快煮熟","aroma":"清甜帶海味","photoLabel":"南美白蝦實物","credit":["Sadopaul","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:Litopenaeus_vannamei_in_Muan_in_2026_%282%29.jpg"],"nutri":["TFDA","J21009","白對蝦平均值","生",[21.3,0,0.9,0,0.4,0.05,0.05,0.11,10.8,85,2.4,302,210,44,1.5]]},
+{"id":"scallop","n":"扇貝","en":"Scallop","ja":"ホタテガイ","ko":"가리비","alias":["帆立貝","鮮貝","鮮干貝","帶子"],"cat":"魚肉水產","kind":"貝類","no":"132","origin":"扇形雙殼貝，常見海灣扇貝及蝦夷扇貝","region":"日本北海道、中國遼寧、加拿大","season":"漁季與養殖批次依地區而異，冷凍品全年","look":"扇形放射肋紋，殼寬常約掌大，白色貝柱纖維細，熟後有彈性","taste":[0,2,1,0,4],"ways":["清蒸","香煎","煮粥"],"partners":"粉絲、蒜頭、青蔥","seasoning":"薑、鹽、檸檬","sub":"可換冷凍生貝柱，乾干貝含水量不同","dishNote":"粉絲泡軟，鋪貝肉和蒜末蒸至熟透","dish":["蒜蓉粉絲蒸扇貝","粉絲依包裝泡軟，擺上已清理的貝肉及蒜末，蒸至貝肉完全熟透。"],"tip":"僅選可追溯產品，煮熟未必可去海洋毒素","aroma":"貝柱鮮甜，帶輕微海水香","photoLabel":"扇貝與貝柱","credit":["YuryKirienko","CC0","https://creativecommons.org/publicdomain/zero/1.0/deed.en","https://commons.wikimedia.org/wiki/File:Opened_scallop_shell.jpg"],"nutri":["TFDA","J3100401","蝦夷海扇蛤","生，蝦夷扇貝",[13.7,2.3,1.2,null,0.7,0.01,0.3,0.44,19,37,2.6,209,283,55,2.6]]},
+{"id":"glassnoodles","n":"粉絲","en":"Glass noodles","ja":"春雨","ko":"당면","alias":["冬粉","綠豆粉絲","龍口粉絲"],"cat":"穀物雜糧","kind":"麵條類","no":"133","origin":"東亞以豆類或薯類澱粉製成的細條乾製品","region":"臺灣、中國山東、泰國、韓國","season":"乾品全年流通","look":"乾燥時白色細束，泡發煮熟後轉透明，束重依包裝，滑順帶韌性","taste":[0,0,0,0,0],"ways":["拌炒","煮湯","墊底蒸煮"],"partners":"扇貝、大白菜、豬絞肉","seasoning":"蒜頭、醬油、米醋","sub":"地瓜粉絲較韌，泡發時間依包裝調整","dishNote":"白菜加湯燉軟，按包裝煮透冬粉，撒蔥花","dish":["白菜冬粉煲","大白菜加湯燉軟後，依包裝說明放入冬粉，煮透再撒上蔥花。"],"tip":"核對豆類和澱粉來源，泡發後儘快煮熟","aroma":"本身氣味很淡，容易吸附醬汁","photoLabel":"乾燥冬粉","credit":["No machine-readable author provided. Miuki assumed (based on copyright claims).","CC BY-SA 3.0","https://creativecommons.org/licenses/by-sa/3.0/","https://commons.wikimedia.org/wiki/File:Dongfen.JPG"],"nutri":["TFDA","R4600201","冬粉","",[0.1,87.5,0.1,1.4,0,0,0.01,0,null,2,1.9,13,10,6,0.1]]},
+{"id":"trotter","n":"豬蹄","en":"Pig’s trotter","ja":"豚足","ko":"돼지족","alias":["豬腳","蹄花","豬手","豬蹄尖"],"cat":"魚肉水產","kind":"豬肉類","no":"134","origin":"豬腳末端帶骨帶皮，分切長度因地而異","region":"臺灣、中國、歐洲、美洲","season":"全年供應","look":"膚粉色短圓柱與趾端，常切小段，皮與結締組織多，熟後彈軟","taste":[0,1,0,0,2],"ways":["紅燒","燉湯","滷製"],"partners":"竹筍、白蘿蔔、青蔥","seasoning":"八角、薑、醬油","sub":"豬肘肉多，可做滷味，煮透時間不同","dishNote":"薑和蘿蔔燉豬腳，熟透後挑除碎骨","dish":["白蘿蔔燉豬腳","已處理的帶骨豬腳與薑、蘿蔔同燉，燉至熟透柔軟，分食時挑除碎骨。"],"tip":"請店家去毛分切，防漏冷藏，留意碎骨","aroma":"滷煮後有柔和脂香及濃厚湯感","photoLabel":"熟豬腳示例","credit":["The original uploader was Pinc at Chinese Wikipedia .","CC BY-SA 1.0","https://creativecommons.org/licenses/by-sa/1.0","https://commons.wikimedia.org/wiki/File:%E8%B1%AC%E8%85%B3.JPG"],"nutri":["TFDA","I0322101","豬前腳","生、豬腳",[21.9,0,17.6,null,0.5,0.11,0.13,0.03,9.8,33,1,124,114,9,2.5]]},
+{"id":"soupbone","n":"豬大骨","en":"Pork soup bones","ja":"豚骨","ko":"돼지뼈","alias":["豬筒骨","豬骨","豬腿骨"],"cat":"魚肉水產","kind":"豬肉類","no":"135","origin":"豬隻分切後供熬湯的長骨或其他大型湯骨","region":"臺灣、加拿大、西班牙等地的肉品供應鏈","season":"生鮮、冷凍全年供應","look":"米白骨質與淡粉附肉，截面常可見骨髓腔，切段大小依分切","taste":[0,1,0,0,3],"ways":["熬湯","燉煮","煲粥"],"partners":"白蘿蔔、玉米、番茄","seasoning":"薑、青蔥、鹽","sub":"可換雞骨架，若用市售高湯先查鈉含量","dishNote":"湯骨加薑熬熟，濾除碎骨再燉蘿蔔","dish":["蘿蔔大骨湯","用店家分切的豬湯骨與薑片熬湯，煮熟後濾除碎骨，再加入蘿蔔燉軟。"],"tip":"熬湯勿食骨頭及碎骨，熟湯分淺盒速冷藏","aroma":"帶骨肉香，湯味隨熬煮濃度改變","photoLabel":"豬脊骨燉湯熟食示例","credit":["행복한 초록개구리","CC BY 4.0","https://creativecommons.org/licenses/by/4.0","https://commons.wikimedia.org/wiki/File:Gamja-tang_2.jpg"],"sampleInfo":"數值只適用這份熟湯，勿按骨頭重量換算","unitLabel":"豬大骨湯","nutri":["TFDA","I0321401","豬大骨湯","濾後的湯汁",[1,0.4,0.3,null,0,0.01,0.01,0.01,2,0,0,17,23,0,0]]},
+{"id":"sticky","n":"糯米","en":"Glutinous rice","ja":"もち米","ko":"찹쌀","alias":["江米","圓糯米","長糯米","糯稻米"],"cat":"穀物雜糧","kind":"米類","no":"136","origin":"富支鏈澱粉，東亞與東南亞栽培已久","region":"臺灣中南部、泰國北部、寮國、日本","season":"臺灣多隨水稻一期、二期收成，乾米全年供應","look":"乳白不透明米粒，長或圓短，約數毫米，煮熟後黏糯","taste":[0,1,0,0,0],"ways":["蒸飯","煮粥","製作米糕"],"partners":"香菇、豬小排、紅蔥頭","seasoning":"醬油、白芝麻、薑","sub":"圓糯米較軟，長糯米粒粒分明，浸泡依品種","dishNote":"糯米依標示洗泡，與熟香菇蒸至米心熟透","dish":["香菇糯米飯","糯米依包裝洗淨浸泡，加熟香菇和適量水蒸至米心熟透，趁熱分食。"],"tip":"久泡需冷藏，熟飯快分裝冷卻冷藏","aroma":"蒸熟有清甜米香","photoLabel":"生糯米","credit":["Takeaway","CC BY-SA 4.0","https://creativecommons.org/licenses/by-sa/4.0","https://commons.wikimedia.org/wiki/File:2014_uncooked_Thai_glutinous_rice.jpg"],"nutri":["TFDA","A0500503","稉型糯米(2025年取樣)","生、袋裝",[6.8,79.4,0.9,1.2,0,0.13,0.02,0.09,13.3,6,0.3,143,1,34,1.9]]},
+{"id":"abalone","n":"鮑魚","en":"Abalone","ja":"アワビ","ko":"전복","alias":["九孔","石決明肉","鮑","鲍鱼"],"cat":"魚肉水產","kind":"貝類","no":"137","origin":"棲於沿岸岩礁的腹足類，食用品種多","region":"臺灣東北角、中國福建、韓國、澳洲","season":"養殖品全年，野生依當地捕撈規定","look":"扁橢圓單殼，殼邊有一排呼吸孔，數公分至掌大，足肌厚而有彈性","taste":[0,2,1,0,4],"ways":["清蒸","紅燒","煲湯"],"partners":"雞腿肉、香菇、青花菜","seasoning":"薑、青蔥、醬油","sub":"九孔較小，仍屬軟體動物，不能避敏","dishNote":"淨鮑魚鋪薑蔥蒸熟透，食用前檢查碎殼","dish":["薑蔥蒸鮑魚","選已清理的鮑魚肉，鋪上薑蔥蒸至完全熟透，食用前再確認沒有碎殼。"],"tip":"鮮品、冷凍、乾鮑或罐頭各依標示保存","aroma":"濃厚海味，尾韻甘甜","photoLabel":"燜鮑魚熟食示例","credit":["avlxyz","CC BY-SA 2.0","https://creativecommons.org/licenses/by-sa/2.0","https://commons.wikimedia.org/wiki/File:Chineseabalonecuisine.jpg"],"nutri":["TFDA","J3501301","鮑魚","生",[15.8,9.5,0.1,null,1.2,0.01,0.15,0.05,8,34,0.5,243,199,139,1.5]]}
 ];
 
 ;
@@ -5788,19 +5788,19 @@ const Pantry = (()=>{
   const storage={
     葉菜:['用乾淨的紙吸掉水氣，鬆裝保鮮袋放蔬果室。','汆燙後迅速冷卻瀝乾，分份包好供熟食用。','不宜常溫久放，避開日照和熱源。','切洗後瀝乾冷藏，儘早煮食。'],
     生鮮:['保持表面乾爽，蔬果袋分裝冷藏。','依料理切塊，汆燙熟化並迅速放涼再分裝。','只在備料時短暫取出，避免日曬。','切面包覆或放密封盒，冷藏並儘快用完。'],
-    乾燥:['整顆乾燥品先保留外皮，切開或去皮後才包好冷藏。','煮熟後迅速冷卻，分份密封；質地會改變。','完整無傷的外皮放陰涼乾燥處，保持通風避光。','切開或去皮後冷藏，熟食與生食分裝。'],
-    冷果:['完整果實不擠壓，放乾燥保鮮盒冷藏。','洗淨、去除不可食部位，切塊瀝乾，攤凍後分裝供果昔或熟食。','避開曝曬與高溫，不宜放到出水或發軟。','切開即冷藏，食用前留意異味、變質。'],
-    後熟:['略軟成熟時冷藏，避免堆疊擠壓。','熟果去皮去核，切塊或壓泥分裝，解凍後較軟。','未熟整果置於陰涼通風處，按品種觀察成熟度。','切開後立即密封冷藏，別繼續在室溫放熟。'],
+    乾燥:['完整乾品留皮，切開或去皮後包好冷藏','煮熟後迅速冷卻，分份密封；質地會改變。','完整無傷，置於陰涼乾燥通風處','切開或去皮後冷藏，熟食與生食分裝。'],
+    冷果:['完整果實不擠壓，放乾燥保鮮盒冷藏。','洗淨取果肉，切塊瀝乾，攤凍後分裝','避開曝曬與高溫，不宜放到出水或發軟。','切開即冷藏，食用前留意異味、變質。'],
+    後熟:['略軟成熟時冷藏，避免堆疊擠壓。','熟果去皮去核，切塊分裝，退冰會變軟','未熟整果放陰涼通風處，留意熟度','切開後立即密封冷藏，別繼續在室溫放熟。'],
     乾貨:['已泡發或煮過才需要冷藏，和乾貨分開。','完整乾貨通常無須冷凍。','未開封放陰涼乾燥處，按包裝標示保存。','用乾淨乾燥的夾子取物，立即封袋隔絕水氣。'],
     鮮芽:['保持冷鏈，獨立裝入乾淨保鮮盒，避免積水。','生芽菜不建議冷凍，解凍後容易軟爛。','不宜在室溫存放。','依期限盡早煮熟。出現黏滑、異味時丟棄。'],
-    藻類:['濕海藻及鹽漬包裝依標示冷藏，防止湯汁外漏。','依商品標示決定，分裝並標註日期，解凍後口感會改變。','除明示可常溫保存的商品外，避免常溫久放。','已泡水或脫鹽的海藻換乾淨密封盒冷藏，儘快煮食。'],
+    藻類:['濕海藻或鹽漬品依標示密封冷藏','先看標示，分裝註日期，解凍口感會變','除明示可常溫保存的商品外，避免常溫久放。','泡水或脫鹽後密封冷藏，儘快煮食'],
     seagrape:['先看品種與標示，部分活藻不宜低溫。','不建議冷凍，珠狀囊泡會破裂。','僅依標示的溫度範圍保存，避免日曬。','按商品說明清洗或復水，當次用完。'],
-    milk:['殺菌鮮乳持續冷藏，放在冰箱內層。','依產品說明，凍後可能分層，勿直接凍玻璃瓶。','冷藏鮮乳不在室溫保存。','倒入乾淨杯中，隨即蓋緊冷藏，按開封期限用完。'],
-    egg:['保留原盒置冷藏室內層，與即食物分開。','勿帶殼冷凍，需要冷凍時打散蛋液分裝，解凍後充分加熱。','冷藏蛋避免反覆回溫。','破裂或有異味的蛋棄用，打出蛋液後儘快煮熟。'],
-    cheese:['切達用原包裝包好，放入密封盒冷藏。','可依標示刨絲分裝，解凍後適合加熱用。','勿長時間放在室溫。','取用後包回，注意開封期限，不同種類依標示處理。'],
-    bread:['含生鮮餡料依包裝冷藏，白吐司冷藏較容易變乾。','切片分隔封好，可直接烘烤復熱。','無餡麵包按包裝期限，陰涼密封防潮。','乾手或乾淨麵包夾取用，封緊袋口。'],
-    salmon:['密封防漏容器放冷藏下層，儘快烹調。','買回暫時不用時及早分切包緊冷凍，依包裝在冷藏解凍。','生鮮魚不放在常溫保存或解凍。','開封後冷藏並儘早煮熟；用過器具立即清潔。'],
-    shiitake:['乾爽紙袋或透氣容器冷藏，避免積水。','清理後切片分裝冷凍，直接加熱至熟透。','鮮香菇不適合常溫久放。','未使用的鮮菇保持乾爽，出現黏液、霉斑或異味棄用。']
+    milk:['殺菌鮮乳持續冷藏，放在冰箱內層。','依標示，凍後可能分層，勿直接凍玻璃瓶','冷藏鮮乳不在室溫保存。','倒入淨杯即蓋緊冷藏，依開封期限用完'],
+    egg:['保留原盒置冷藏室內層，與即食物分開。','去殼打散再分裝冷凍，解凍後充分加熱','冷藏蛋避免反覆回溫。','破裂或有異味就丟棄，蛋液儘快煮熟'],
+    cheese:['切達用原包裝包好，放入密封盒冷藏。','可依標示刨絲分裝，解凍後適合加熱用。','勿長時間放在室溫。','用完包好，依包裝標示的開封期限食用'],
+    bread:['生鮮餡依標示冷藏，白吐司易變乾','切片分隔封好，可直接烘烤復熱。','無餡麵包按包裝期限，陰涼密封防潮。','乾手或乾淨麵包夾取用，封緊袋口。'],
+    salmon:['密封防漏容器放冷藏下層，儘快烹調。','分切包緊，及早冷凍，依標示冷藏解凍','生鮮魚不放在常溫保存或解凍。','開封後冷藏並儘早煮熟；用過器具立即清潔。'],
+    shiitake:['乾爽紙袋或透氣容器冷藏，避免積水。','清理後切片分裝冷凍，直接加熱至熟透。','鮮香菇不適合常溫久放。','保持乾爽，有黏液、發霉或異味就丟棄']
   };
   function how(d){
     const x=d.id;
@@ -5816,22 +5816,22 @@ const Pantry = (()=>{
   }
   const names=['粗蛋白','總碳水化合物','粗脂肪','膳食纖維','維生素 C','維生素 B1','維生素 B2','維生素 B6','葉酸','鈣','鐵','鉀','鈉','鎂','鋅'];
   const caution={
-    soysprout:'含大豆。',mungsprout:'含綠豆，豆類過敏者須確認品種，留意是否與黃豆芽混裝。',mango:'含芒果，果皮與樹液也可能引起接觸反應。',milk:'含牛乳蛋白。乳糖不耐與牛奶蛋白過敏不同。',cheese:'含牛乳蛋白，部分配方也使用蛋類製品。',egg:'含雞蛋，蛋白和蛋黃均可能引起反應。',salmon:'含魚類蛋白，須留意魚市場及共用砧板上的甲殼類與貝類。',bread:'一般白麵包含小麥及麩質，也可能含牛奶、雞蛋、大豆、芝麻或堅果，請核對實際配方。',celery:'芹菜是已知過敏原，調味粉與高湯也可能含有。',daylily:'乾製品可能使用亞硫酸鹽，敏感者請先確認標示。',kiwi:'奇異果可引起食物過敏，部分乳膠過敏者也會有反應。',coconut:'椰肉本身也可能引起過敏，椰奶飲品另需看配方。',pineapple:'鳳梨可能引起過敏，果酸或鳳梨酵素也會造成刺激感。',strawberry:'草莓可能引發個人過敏反應，另留意搭配的乳品。',shiitake:'對菇類有過敏史者要確認品種，勿生食。'
+    soysprout:'含大豆。',mungsprout:'含綠豆，豆類過敏請留意黃豆芽混裝',mango:'含芒果，果皮與樹液也可能引起接觸反應。',milk:'含牛乳蛋白。乳糖不耐與牛奶蛋白過敏不同。',cheese:'含牛乳蛋白，部分配方也使用蛋類製品。',egg:'含雞蛋，蛋白和蛋黃均可能引起反應。',salmon:'含魚類，留意砧板上的蝦蟹和貝類殘留',bread:'含小麥與麩質。另查乳、蛋、大豆、芝麻和堅果',celery:'芹菜可致敏，調味粉與高湯也可能含有',daylily:'乾品可能含亞硫酸鹽，請核對標示',kiwi:'部分乳膠過敏者也會對奇異果過敏',coconut:'椰肉可能致敏，椰奶飲品另看配方',pineapple:'鳳梨可能致敏，果酸或酵素也會刺激',strawberry:'草莓可能致敏，另留意搭配的乳品',shiitake:'對菇類有過敏史者要確認品種，勿生食。'
   };
   const tags={mango:['芒果'],egg:['蛋'],milk:['奶'],cheese:['奶'],bread:['麩質'],salmon:['魚'],soysprout:['大豆']};
-  const cross='散裝與加工品請確認共用設備及包裝標示。熟食與生食分開，器具使用前清洗。';
+  const cross='核對包裝與共用設備。生熟分開，器具用前洗淨';
   const pantryCare={
-    生肉:['用防漏盒放在冷藏最下層，和即食食品分隔。','依一餐用量包緊，盡早冷凍，標出品名和日期。','不在室溫保存或解凍，改放在冷藏室解凍。','以乾淨夾具取出，餘下密封保冷，在標示期限內儘快煮熟。'],
-    禽肉:['包裝外再加防漏盒放在冰箱下層，留意生禽肉汁。','密封分裝冷凍，食用前在冰箱底層以托盤承接解凍液。','不放在流理台解凍，醃漬時也要冷藏。','不沖洗生禽肉，生熟分開，烹調後以食品溫度計避開骨頭確認最厚處至少 74°C。'],
-    海鮮:['按標示保冷，生鮮以乾淨防漏盒放下層，與即食食物分隔。','購得時已冷凍的產品維持冷凍，生鮮若可凍存，先依品種妥善清理。','避免常溫保存，依包裝要求在冷藏室安全解凍。','生食用具與熟食用具分開，就近安排煮熟，不直接品嘗生鮮。'],
-    香料:['乾料通常無須冷藏，若依標示低溫保存，開蓋前先避免結露。','通常不需冷凍，溫度反覆變化容易受潮。','放入有蓋容器，遠離日照、水槽及爐火。','每次使用乾燥器具取出，封緊蓋子或袋口。'],
-    醬汁:['依標示冷藏，避免瓶口沾到生肉汁。','通常不建議，可能分層，玻璃瓶不直接冷凍。','未開封且可常溫保存者，放在陰涼乾燥處。','開封後依標示冷藏並記下日期，另用小碟盛裝，不回倒。'],
-    高湯:['自製湯汁分裝淺盒後立即保冷，商用湯品依保存標示。','用可冷凍容器分份，預留液體膨脹空間，標上日期。','僅完整未開封且可常溫保存的商品能放在室溫。','用乾淨湯勺取出所需量，餘下立即密封冷藏，飲用前充分加熱。'],
-    生薑:['表面乾爽，保鮮紙包裹後裝袋，留意是否積水。','可切成小片或磨泥分裝，供加熱料理。','完整老薑短暫置於陰涼通風處，嫩薑以冷藏為宜。','切面擦乾，放乾淨密封盒冷藏，儘早用完。'],
-    乾穀:['乾品可密封低溫防蟲，泡發或煮熟後應盡快冷藏。','乾品通常不必冷凍，熟品視質地分裝保冷。','未泡發的乾貨放陰涼處，避免潮濕、蟲害及異味。','取用後封緊，乾料和已加水食材分開。'],
+    生肉:['用防漏盒放在冷藏最下層，和即食食品分隔。','按餐分裝包緊，及早冷凍，註明品名日期','不在室溫保存或解凍，改放在冷藏室解凍。','用乾淨夾子，餘量密封保冷，期限內煮熟'],
+    禽肉:['生禽肉外加防漏盒，放冰箱下層','密封分裝，冷藏解凍時放底層托盤接汁','不放在流理台解凍，醃漬時也要冷藏。','勿沖洗生禽肉，生熟分開。用食品溫度計避開骨頭測量。最厚處至少 74°C'],
+    海鮮:['依標示保冷，防漏盒置底層，隔開熟食','凍品持續冷凍，鮮品先確認可否凍存','勿放室溫，依標示冷藏解凍','生熟分開用器具，儘快煮熟，勿生食'],
+    香料:['乾料通常免冷藏，冷藏品開蓋前防結露','通常不需冷凍，溫度反覆變化容易受潮。','放入有蓋容器，遠離日照、水槽及爐火。','每次使用乾燥器具取出，封緊蓋子或袋口。'],
+    醬汁:['依標示冷藏，避免瓶口沾到生肉汁。','通常不建議，可能分層，玻璃瓶不直接冷凍。','未開封且可常溫保存者，放在陰涼乾燥處。','記開封日，依標示冷藏，倒出後勿回倒'],
+    高湯:['自製湯分淺盒立即保冷，市售品看標示','用冷凍盒分裝，留膨脹空間並標日期','限標示可常溫保存的完整未開封品','用乾淨湯勺，餘湯密封冷藏，喝前煮透'],
+    生薑:['擦乾後包紙裝袋，避免積水','可切成小片或磨泥分裝，供加熱料理。','整塊老薑短放陰涼處，嫩薑宜冷藏','切面擦乾，放乾淨密封盒冷藏，儘早用完。'],
+    乾穀:['乾品密封低溫防蟲，泡發或煮熟即冷藏','乾品通常不必冷凍，熟品視質地分裝保冷。','乾貨放陰涼處，防潮、防蟲、隔絕異味','取用後封緊，乾料和已加水食材分開。'],
     蜂蜜:['純蜂蜜通常無須冷藏，冷藏可能加速結晶。','一般不需冷凍。','完整密封，放陰涼乾燥處，遠離熱源。','只用乾淨乾燥的匙取用，勿讓水滴流入瓶內。'],
-    白芝麻:['以密封乾燥容器冷藏以減慢油脂氧化。','可小份密封冷凍，取出待回溫後再開封以減少水氣。','少量放在陰涼避光處，留意油耗味。','磨碎後更容易氧化，建議少量現磨，封好再冷藏。'],
-    米醋:['依產品標示決定，調味或鮮製產品特別留意。','一般不需要冷凍，不直接凍玻璃瓶。','未開封且可常溫保存者避光、遠離熱源。','蓋緊瓶蓋，依標示保存，不把混合過的醋汁倒回原瓶。']
+    白芝麻:['以密封乾燥容器冷藏以減慢油脂氧化。','密封分裝冷凍，回溫再開封以防受潮','少量放在陰涼避光處，留意油耗味。','磨碎易氧化，少量現磨後密封冷藏'],
+    米醋:['依產品標示決定，調味或鮮製產品特別留意。','一般不需要冷凍，不直接凍玻璃瓶。','未開封且可常溫保存者避光、遠離熱源。','蓋緊依標示保存，調過的醋汁勿倒回']
   };
   const cookingGroups={
     生肉:'porkbelly knuckle ribs lamb brisket tendon mince trotter soupbone',
@@ -5844,15 +5844,15 @@ const Pantry = (()=>{
   const byItem=Object.fromEntries(Object.entries(cookingGroups).flatMap(([group,ids])=>ids.split(' ').map(i=>[i,group])));
   Object.assign(tags,{soysauce:['大豆','麩質'],beanpaste:['大豆','麩質'],sesame:['芝麻'],crab:['甲殼類'],prawn:['甲殼類'],fishhead:['魚'],carp:['魚'],scallop:['軟體貝類'],abalone:['軟體貝類']});
   Object.assign(caution,{
-    soysauce:'常見醬油含大豆及小麥。不同配方原料有別，須核對過敏原標示。',
-    beanpaste:'黃豆醬含大豆，有些配方含小麥、芝麻或其他原料。若需避開，先確認整份成分表。',
-    sesame:'含芝麻，需留意散裝區與共用研磨器的花生和堅果殘留。',
-    honey:'可能含微量花粉或蜂產品成分。未滿一歲的嬰兒不可食用。',
-    broth:'可能含魚類、蝦蟹、貝類、大豆、小麥或其他過敏原。請確認實際湯底的全部食材。',
-    glassnoodles:'請查核澱粉來源、豆類和混合配料，留意與小麥製品共用產線。',
-    sticky:'糯米黏性來自澱粉。調味米製品或混裝穀物另須確認小麥等成分。',
-    cornstarch:'含玉米，玉米過敏者須留意。需避開麩質時核對製程與共用產線。',
-    ricevinegar:'調味醋可能另含小麥、大豆或其他穀類來源，須核對標示。'
+    soysauce:'常含大豆和小麥，請核對過敏原標示',
+    beanpaste:'含黃豆，可能含小麥或芝麻，請看成分表',
+    sesame:'含芝麻，留意研磨器中花生與堅果殘留',
+    honey:'蜂蜜可能含花粉，未滿一歲嬰兒禁止食用',
+    broth:'查湯底是否含魚、蝦蟹、貝、大豆或小麥',
+    glassnoodles:'核對澱粉、豆類配料及小麥共用產線',
+    sticky:'黏性來自澱粉，混合製品另查小麥成分',
+    cornstarch:'含玉米，避麩質者請核對共用產線',
+    ricevinegar:'調味醋可能含小麥、大豆或其他穀物'
   });
   function detailCare(d){
     const g=byItem[d.id];if(!g)return;
@@ -5862,11 +5862,11 @@ const Pantry = (()=>{
     d.z=red||sea||greens||g==='高湯'||g==='白芝麻'?'冷藏':d.c==='調味'?'調味':'乾貨';
     d.unit=({chicken:'隻',sticky:'g',rosemary:'把',welsh:'根',broth:'mL',soysauce:'mL',ricevinegar:'mL',fishhead:'顆',crab:'隻',carp:'尾',abalone:'顆',scallop:'顆',wings:'支'})[d.id]||'g';
     if(greens){
-      if(g==='葉菜')d.keep[1]='清洗後擦乾，切段或摘葉分裝冷凍，供熟食用。';
+      if(g==='葉菜')d.keep[1]='洗淨擦乾，切段或摘葉分裝，煮熟再吃';
       return
     }
-    if(red)d.caution='如對此類肉品過敏請避開。絞肉可能混用其他肉類，醃味品也可能含大豆、小麥或奶。';
-    if(sea)d.caution='含'+(d.a[0]==='魚'?'魚類':d.a[0])+'蛋白。水產攤位常與其他魚類、蝦蟹或貝類共用冰床、刀具及砧板。';
+    if(red)d.caution='此肉過敏請避開，絞肉可能混肉。醃料另查大豆、小麥和奶';
+    if(sea)d.caution='含'+(d.a[0]==='魚'?'魚類':d.a[0])+'蛋白。冰床、刀具和砧板可能沾有魚蝦蟹貝';
   }
   for(const d of rows){
     byId.set(d.id,d);
@@ -5879,11 +5879,11 @@ const Pantry = (()=>{
     d.keep=[...storage[k]];
     if(pick(d.id,'cucumber lettuce arugula'))d.keep[1]='不建議冷凍，退冰後容易失去清脆口感。';
     if(d.id==='tomato')d.keep[1]='去蒂切塊分裝，凍後適合燉煮或熬醬。';
-    if(d.id==='garlic')d.keep[1]='去皮剁碎後按使用量直接分裝冷凍，供加熱使用。';
+    if(d.id==='garlic')d.keep[1]='去皮剁碎，分裝冷凍，加熱後食用';
     if(pick(d.id,'mint chive scallion'))d.keep[1]='洗淨擦乾，切碎分裝冷凍，適合拌入熟食。';
     if(d.id==='chili')d.keep[1]='洗淨擦乾，整條或切段分裝冷凍。';
-    if(pick(d.id,'cantaloupe watermelon melon coconut'))d.keep[2]='未剖開的完整果實可短暫放陰涼處，預切品保持冷藏。';
-    d.caution=caution[d.id]||(d.cat==='藻類'?'海藻可能夾帶魚蝦、蟹或貝類，調味包也可能含有大豆和小麥。':pick(d.id,'apple peach cherry plum apricot carrot pear asianpear')?'部分花粉過敏者吃這類生鮮蔬果時，可能出現口腔過敏反應。':pick(d.id,'banana avocado papaya')?'部分乳膠過敏者也會對這種水果有反應。':'個別食物仍可能引起過敏。有已知過敏史請依個人醫囑確認。');
+    if(pick(d.id,'cantaloupe watermelon melon coconut'))d.keep[2]='整果可短放陰涼處，預切品需冷藏';
+    d.caution=caution[d.id]||(d.cat==='藻類'?'留意混入魚蝦蟹貝，調味包另查大豆小麥':pick(d.id,'apple peach cherry plum apricot carrot pear asianpear')?'花粉過敏者生食時可能出現口腔過敏':pick(d.id,'banana avocado papaya')?'部分乳膠過敏者也會對這種水果有反應。':'仍可能引起過敏，曾過敏請依醫囑確認');
     detailCare(d);
     d.terms=key([d.n,d.no,d.id,d.en,d.ja,d.ko,...d.alias,d.cat,d.kind,d.aroma,...d.ways,d.origin,d.region,d.season,d.dish[0],d.partners,d.seasoning].join('•'));
   }
@@ -8496,54 +8496,54 @@ const HarvestCuts=window.HarvestCuts=(()=>{
    table[id]={id,peel:'#'+peel,flesh:'#'+flesh,inside:'#'+inside,type,section,slice,hint,cut,...values}
  }
  // Cross section and suggested cut are for visual comparison only.
- item('tomato','dc2825','fc6350','ec3826','tomato','剖面','切丁','紅色果肉分隔出數個籽室，籽粒浸在半透明的果膠裡。','方丁保留薄皮、果肉和小籽。',{h:.923,k:5,r:.033});
+ item('tomato','dc2825','fc6350','ec3826','tomato','剖面','切丁','紅色果肉隔出籽室，果膠包住籽粒','方丁保留薄皮、果肉和小籽。',{h:.923,k:5,r:.033});
  item('strawberry','cd2342','f9515a','ffe8c3','strawberry','對切','切片','中央是偏白的果心。外皮上的小點是瘦果。','縱切能留下草莓的愛心輪廓。',{h:1.19,taper:.33,k:3,r:.025});
- item('carrot','e5641b','ff9b35','ffc652','root','剖面','切絲','切開可見較淺的中心柱，外圍的橙色肉層比較厚。','斜切成片再排成細條，橘色濃淡會略有差異。',{k:6,r:.019});
+ item('carrot','e5641b','ff9b35','ffc652','root','剖面','切絲','中心柱較淺，外圍橙色肉層較厚','斜切成片再排成細條，橘色濃淡會略有差異。',{k:6,r:.019});
  item('daikon','dce1a2','fffbe8','e6e6c5','root','剖面','切塊','薄薄的外層下面是水分充足的白色根肉。','塊面潔白，靠近外緣的部分帶淡綠色。');
- item('potato','b38a53','ffedb0','ffdb88','root','對切','切丁','切面有細緻的澱粉質感。發綠、明顯發芽或變質的馬鈴薯要丟棄。','呈現去皮後的馬鈴薯小方塊。',{h:.826,k:4,r:.029});
- item('sweetpotato','af5e59','febc42','ff9836','root','剖面','切塊','薄皮包裹金黃色薯肉，不同品種也有白肉或紫肉。','保留紅皮的厚塊能看出皮肉的分界。',{k:5,r:.017});
- item('taro','84522f','ebe0d9','a77683','taro','剖面','切塊','乳白色芋肉間有紫紅色細紋，生芋頭可能刺激皮膚。','塊狀芋肉帶淡紫紋理，實際料理須徹底煮熟。');
+ item('potato','b38a53','ffedb0','ffdb88','root','對切','切丁','切面有澱粉顆粒，發綠發芽或變質就丟','呈現去皮後的馬鈴薯小方塊。',{h:.826,k:4,r:.029});
+ item('sweetpotato','af5e59','febc42','ff9836','root','剖面','切塊','薄皮包住金黃薯肉，也有白肉或紫肉','保留紅皮的厚塊能看出皮肉的分界。',{k:5,r:.017});
+ item('taro','84522f','ebe0d9','a77683','taro','剖面','切塊','乳白芋肉有紫紅細紋，生芋可能刺激皮膚','塊狀芋肉帶淡紫紋理，實際料理須徹底煮熟。');
  item('yam','c5996a','fffbef','ddd2b7','root','剖面','切片','淡棕色外皮和白色山藥肉間有清楚分界。','薄片的切面帶有黏液光澤。');
- item('burdock','8c5737','eddbab','b48652','root','剖面','切絲','米黃色的根肉有放射狀纖維紋和較深的褐色外皮。','長條細絲帶少量棕色邊。');
+ item('burdock','8c5737','eddbab','b48652','root','剖面','切絲','褐皮下的米黃根肉有放射狀纖維','長條細絲帶少量棕色邊。');
  item('beet','682240','ae1742','ef6684','beet','剖面','切片','深淺紫紅色在切面上形成同心環。','薄片能看見一層一層的紋路。',{k:6,r:.02});
- item('eggplant','51265f','f4e8b8','dbbe77','seedbed','剖面','切塊','紫色外皮包住淡色海綿狀果肉，可以看到細小的籽。','用不同角度分成帶皮的滾刀塊。');
+ item('eggplant','51265f','f4e8b8','dbbe77','seedbed','剖面','切塊','紫皮下的淡色果肉像海綿，藏著細籽','用不同角度分成帶皮的滾刀塊。');
  item('bell','cb251c','fb4f2f','ffb26e','bell','剖面','切條','紅色厚果壁內側有淺色筋膜，中央留有空腔。','去掉籽和筋，果壁自然彎成小弧。',{k:4,r:.096});
  item('greenpepper','257837','61b446','afe353','bell','剖面','切條','綠色果壁有稜角，淺色籽聚在蒂部附近。','青椒條皮面較深，內側偏淡綠。',{k:3,r:.084});
- item('okra','4b923b','91c743','d8eb91','okra','剖面','切片','橫切面常像一顆小星星，五個籽室裡藏著圓籽。','切成厚薄相近的小星片。',{k:5,r:.133});
+ item('okra','4b923b','91c743','d8eb91','okra','剖面','切片','橫切像星星，五個籽室裡藏著圓籽','切成厚薄相近的小星片。',{k:5,r:.133});
  item('chili','b91f23','f25434','ffac57','bell','剖面','切圈','辣椒圈內有淡色筋和扁圓小籽。','輪切成細圈，可以看見空心結構。',{k:3,r:.047});
- item('pumpkin','d97026','ffb63e','f1801b','pumpkin','剖面','切塊','外皮一道道凸起。中間有金橙色纖維和扁平的種子。','去除籽與瓜瓤，留下厚厚的南瓜肉。',{k:10,r:.074,h:.882});
+ item('pumpkin','d97026','ffb63e','f1801b','pumpkin','剖面','切塊','表皮隆起，中心有金橙纖維和扁平種子','去除籽與瓜瓤，留下厚厚的南瓜肉。',{k:10,r:.074,h:.882});
  item('cucumber','236b39','c3e17e','e8efb1','cucumber','剖面','切片','連皮橫切可看見三瓣排列的柔嫩瓜籽。','薄片的翠綠外圈對比半透明的瓜肉。',{k:8,r:.03});
  item('wintermelon','3b7448','f5f5d9','dedeb6','pumpkin','剖面','切塊','厚實白肉包住中間的淡色籽瓤。','將瓜肉分成白色方塊，燉煮後會逐漸透亮。');
  item('luffa','4e963f','d8ed97','f7edc2','cucumber','剖面','切塊','淺綠色瓜肉裡有嫩籽和纖維。','厚塊的切面有海綿狀細紋。',{k:10,r:.058});
- item('bitter','55993b','a7d95b','edf7b9','bell','剖面','切圈','外緣的瘤狀突起包住淺色瓜肉，籽瓤集中在中央。','去掉籽瓤後的圓環保留凹凸外皮。',{k:17,r:.062});
+ item('bitter','55993b','a7d95b','edf7b9','bell','剖面','切圈','外皮凸起，瓜肉色淺，籽瓤集中在中間','去掉籽瓤後的圓環保留凹凸外皮。',{k:17,r:.062});
  item('zucchini','346a38','deec99','fff7d0','cucumber','剖面','切片','深綠皮下是細密的淺色肉和成列的嫩籽。','帶皮厚片有一圈深綠色的外緣。',{k:7,r:.024});
  item('chayote','91bf55','d9ec97','fdf6cd','pit','對切','切絲','佛手瓜中央通常有一顆扁長種子。','細絲保留清亮的淺綠色。',{taper:-.209,h:1.15,k:5,r:.057});
  item('celtuce','74a048','a5db67','d5efa0','root','剖面','切絲','莖的皮層下是透亮的淡綠色組織。','萵筍細絲的色澤由深到淺。');
- item('bamboo','ba7c39','ffecbf','e3c784','bamboo','剖面','切片','縱切能看到竹筍的層次與內部橫隔。','竹筍切成扇形薄片。實際食用前須適當處理並煮熟。',{taper:-.426,h:1.38});
+ item('bamboo','ba7c39','ffecbf','e3c784','bamboo','剖面','切片','縱切能看到竹筍的層次與內部橫隔。','筍片像扇子，食用前須處理並煮透',{taper:-.426,h:1.38});
  item('waterbamboo','becb75','fff4d5','e2d6ad','root','剖面','切片','柔嫩的白色莖肉有細密纖維。','斜切薄片可看見細長的纖維排列。',{h:1.37});
- item('onion','d69549','ffeed0','ddb365','onion','剖面','切圈','一片一片肉質鱗葉包住中央的芽。','橫切後分開鱗葉，就能看到大小不同的洋蔥圈。');
+ item('onion','d69549','ffeed0','ddb365','onion','剖面','切圈','一片一片肉質鱗葉包住中央的芽。','橫切再分開鱗葉，就是大小不一的洋蔥圈');
  item('shallot','923757','feedee','c85e78','onion','剖面','切圈','淡紫色細圈緊貼白色鱗葉。','小圈切片能看到紅紫色邊緣。',{h:1.15,taper:-.181});
- item('garlic','e5d6c4','ffe9c8','dec7a4','garlic','分瓣','切末','外皮裡的蒜瓣圍繞中央排列。','淺米色蒜末形狀不規則，與蒜瓣大小相差很多。',{k:7,r:.093,h:.86});
+ item('garlic','e5d6c4','ffe9c8','dec7a4','garlic','分瓣','切末','外皮裡的蒜瓣圍繞中央排列。','淺米色蒜末形狀不一，比蒜瓣小得多',{k:7,r:.093,h:.86});
  item('egg','f0c49a','fffced','ffad22','yolk','對切','切片','以煮熟的蛋呈現。蛋白包住圓圓的金黃蛋黃。','切片可以看到不同位置的蛋黃面積。',{h:1.27,taper:-.118});
  item('apple','d92436','fff2cb','efcf90','apple','對切','切丁','果心有五個籽室，褐色種子被薄膜包住。','帶一點紅色果皮的小方丁。',{k:5,r:.032,h:.97,taper:.08});
  item('pear','96b134','fff3cb','e1c398','apple','對切','切塊','西洋梨的果心集中在較圓的下半部。','果塊的皮較薄，果肉是米白色。',{taper:-.37,h:1.28});
  item('asianpear','c38935','fff7df','dec391','apple','對切','切絲','圓梨切面有白色果肉與淺褐色果心。','淺色梨絲帶細細的水分光澤。',{h:.93});
  item('persimmon','e26414','ff9d1f','ffcf67','persimmon','剖面','切片','橙色果肉中央有放射狀的淡色星紋。','以薄片顯出橙黃漸層。',{k:4,r:.061,h:.857});
- item('mango','f19d36','ffc12c','ffa013','pit','對切','切丁','果肉包著扁長的果核。黃色、橙色會隨品種不同。','芒果丁有飽滿的橙黃色與濕潤切面。',{h:1.211,taper:.157});
- item('pineapple','d49939','ffd641','fff4aa','pineapple','剖面','切塊','中央較淡的圓形果心外，許多小果組成整顆鳳梨。','鳳梨塊的側面有細直的纖維。',{k:13,r:.025});
+ item('mango','f19d36','ffc12c','ffa013','pit','對切','切丁','果核扁長，果肉依品種呈黃色或橙色','芒果丁有飽滿的橙黃色與濕潤切面。',{h:1.211,taper:.157});
+ item('pineapple','d49939','ffd641','fff4aa','pineapple','剖面','切塊','淡色圓果心周圍，許多小果連成鳳梨','鳳梨塊的側面有細直的纖維。',{k:13,r:.025});
  item('banana','edbc2b','ffecaa','f0cc74','banana','剖面','切片','中央有三瓣放射形紋路和幾個細小深色點。','淺黃色小圓片的外圈比較緊實。',{k:5,r:.042});
- item('cantaloupe','cab982','ffa344','e27221','pumpkin','剖面','切塊','哈密瓜的網紋果皮與橘色果肉間，常有薄薄的綠色過渡區。','去皮後的小口瓜塊，中心不帶籽。',{h:1.058});
+ item('cantaloupe','cab982','ffa344','e27221','pumpkin','剖面','切塊','網紋果皮和橘色果肉間有一層薄綠','去皮後的小口瓜塊，中心不帶籽。',{h:1.058});
  item('pomegranate','b12137','ffe9a8','f4c582','ruby','剖面','取籽','淡色隔膜把寶石般的紅色小籽分隔成數區。','每顆籽外面都有紅色多汁的假種皮。',{k:5,r:.035});
  item('mangosteen','612047','b15b82','fff8e3','mangosteen','剖面','分瓣','深紫色厚果殼裡有白色瓣狀果肉。','剝成瓣的果肉大小不一，有些瓣內含種子。');
- item('blueberry','404285','c5d781','edf4b5','berry','剖面','壓碎','深藍色薄皮底下的果肉常呈淡黃綠，切面有小籽。','果皮壓破後果汁會帶上紫藍色。');
+ item('blueberry','404285','c5d781','edf4b5','berry','剖面','壓碎','深藍薄皮下是淡黃綠果肉與細籽','果皮壓破後果汁會帶上紫藍色。');
  item('cranberry','ba1435','ffdbcb','ec8e82','berry','剖面','切片','紅色外皮內有淺色果肉和數個氣室。','橫切的薄片能看到籽室。');
- item('grape','66216d','d9df91','b6c65e','berry','剖面','分顆','紫色葡萄的果肉可以是淡綠色。這裡展示有籽品種。','拆離果梗的一顆顆葡萄，表皮帶一層果粉。',{h:1.099});
+ item('grape','66216d','d9df91','b6c65e','berry','剖面','分顆','紫葡萄也有淡綠果肉，這串帶籽','拆離果梗的一顆顆葡萄，表皮帶一層果粉。',{h:1.099});
  for(const [id,skin,meat,stone] of [['peach','eb7255','ffe49a','9a3e21'],['cherry','a41529','da2443','f2b852'],['plum','732455','f6a433','c95c19'],['apricot','f98021','ffbc52','a54c23'],['lychee','d8424b','fff8ea','5e2b20'],['longan','bc8743','fff2cd','432021'],['rambutan','da3f2b','fff7e3','be9054']]){
    const white=by(id,'lychee longan rambutan');
    item(id,skin,meat,stone,'pit','剖面',white?'剝殼':'切塊',white?'薄亮的白色果肉包住中心種子。':'中心的硬核和周圍柔軟果肉顏色不同。',white?'剝去外殼，展示半透明果肉與果核。':'保留一側薄皮的果肉小塊。',{h:id==='plum'||id==='rambutan'?1.14:.99,k:2,r:.027})
  }
  for(const [id,coat,meat,hue] of [['orange','f69616','ffae1e','ff7408'],['mandarin','ed7c17','ff9c24','f2650b'],['lemon','ffcd20','ffe572','efbd21'],['grapefruit','ffb538','ff6a54','e8384c'],['pomelo','a9bf4c','f1e394','cfbb6c'],['kumquat','f4880c','ffb32a','f3740d']]){
-   item(id,coat,meat,hue,'citrus','剖面',by(id,'lemon kumquat')?'切片':'分瓣','白色海綿層和瓣膜包住一顆一顆的汁囊。','順著瓣膜分開或橫切，果肉裡可以看見細小汁囊。',{h:id==='mandarin'?.831:id==='kumquat'?1.156:1})
+   item(id,coat,meat,hue,'citrus','剖面',by(id,'lemon kumquat')?'切片':'分瓣','白色海綿層和瓣膜包住一顆一顆的汁囊。','順著瓣膜分開或橫切，可見細小汁囊',{h:id==='mandarin'?.831:id==='kumquat'?1.156:1})
  }
 
 
@@ -8563,19 +8563,19 @@ const HarvestCuts=window.HarvestCuts=(()=>{
   ['arugula','72a942','bfd984','317029',.162,.433,.06,.267,'沿著中央葉脈可以看見兩側排列的深裂葉。','沿葉面切成短段，可辨識裂片邊緣。'],
   ['mint','77c75e','c7eb87','1b693f',.298,.062,.081,-.122,'葉面略凸，鋸齒葉緣圍著成對的葉脈。','疊起葉片切細絲，表面的小皺摺依然看得見。']
  ])item(id,shade,green,vein,'leaf','葉脈',by(id,'cabbage mint')?'切絲':id==='lettuce'?'寬條':'切段',hint,cut,{w,wr,curl,tip});
- item('lotus','cf9453','ffebca','b96b3e','lotus','剖面','切片','圓形根莖內有沿長軸延伸的孔道，橫切會出現花紋。','薄片保留整圈孔洞，轉到側面可以看清厚度。');
+ item('lotus','cf9453','ffebca','b96b3e','lotus','剖面','切片','孔道沿根莖延伸，橫切就能看見花紋','薄片保留整圈孔洞，轉到側面可以看清厚度。');
  for(const [id,p,f,i] of [['broccoli','267336','55a846','cae58d'],['cauliflower','b4b972','fff6d8','f9edbd']])
    item(id,p,f,i,'floret','花蕾','分朵','分枝的花梗上有一簇簇緊密的小花蕾。','順著花梗分開，帶著短莖的部分是單朵。');
- item('daylily','db7522','ffb427','fbc533','flower','花瓣','切段','細長花苞裡有重疊的橙黃色花瓣。切面為構造示意。','切開花苞可見層次。新鮮金針花不可生食，請依食品安全指引處理。');
- item('artichoke','58823b','d9d872','faf0c3','artichoke','對切','取心','層層苞片圍著中央細毛狀的小花和底部的花托。','去掉外層苞片與絨毛後，淡色花托就是常說的菜心。');
+ item('daylily','db7522','ffb427','fbc533','flower','花瓣','切段','構造示意可見花苞裡層疊的橙黃花瓣','鮮金針花不可生食，須依食安指引處理');
+ item('artichoke','58823b','d9d872','faf0c3','artichoke','對切','取心','苞片圍住細毛狀小花和底部花托','去掉外苞與絨毛，淡色花托就是菜心');
  for (const [id,p,f,i,hint,cut] of [
   ['asparagus','759332','b4d84d','edf191','圓形嫩莖的外層有纖維，中心淡綠。','讓斜切面朝上，看得到細小的維管束。'],
   ['celery','78ad3a','b7db66','eaffaa','葉柄外側有凸稜，內側帶有深槽。','橫切短段會留下彎月形的輪廓。'],
-  ['scallion','43853a','8dcc57','f4ffaa','蔥綠是中空的管狀葉，蔥白由葉鞘層層包裹。','橫切蔥綠成小圈，蔥白則可以看到多層同心圓。'],
+  ['scallion','43853a','8dcc57','f4ffaa','蔥綠是中空的管狀葉，蔥白由葉鞘層層包裹。','蔥綠切成小圈，蔥白呈多層同心圓'],
   ['chive','245e35','4f9c3a','bade6a','細長扁葉呈深綠色，中間有一條淺摺。','切段後仍能看到扁平細長的葉面。']
  ])item(id,p,f,i,'stalk',id==='chive'?'葉面':'剖面',id==='scallion'?'切圈':id==='asparagus'?'斜切':'切段',hint,cut);
  for(const soy of [false,true])
-  item(soy?'soysprout':'mungsprout','bda649',soy?'ffcb38':'c6dc70','fff6de','sprout','子葉','去根',soy?'較大的黃色子葉抱住嫩芽，下面連著白色胚軸。':'兩片淡黃綠色子葉，下面是纖細彎曲的白色胚軸。','去掉根鬚後，保留子葉與脆嫩的胚軸。');
+  item(soy?'soysprout':'mungsprout','bda649',soy?'ffcb38':'c6dc70','fff6de','sprout','子葉','去根',soy?'黃色子葉包住嫩芽，下接白色胚軸':'淡黃綠子葉下，是細長彎曲的白色胚軸','去掉根鬚後，保留子葉與脆嫩的胚軸。');
  for(const [id,p,f,i,hint] of [
   ['kelp','365129','748838','9baf54','寬大藻體帶有自然波浪和微厚的邊緣。'],
   ['kombu','182e20','485537','7a8548','厚實的片狀藻體和深色縱紋是乾昆布的特色。'],
@@ -8587,27 +8587,27 @@ const HarvestCuts=window.HarvestCuts=(()=>{
   ['raspberry','b51248','fc3963','ff9c88','分開小核果後可以看見中央的空腔。'],
   ['blackberry','231734','4c264e','ba8794','一串深色的小核果包住中央的花托。'],
   ['mulberry','481637','86204a','d09083','細長果序由一朵朵小花的果實聚集而成。']
- ])item(id,p,f,i,'drupe','對切','壓碎',hint,'輕壓後有些顆粒仍然完整，旁邊流出一點果汁。');
+ ])item(id,p,f,i,'drupe','對切','壓碎',hint,'輕壓後流出果汁，部分顆粒仍完整');
 
 
  // The catalogue's original model already presents these fruits opened.
  for(const [id,p,f,i,h,k,r,taper,slice,hint,cut] of [
-  ['papaya','ffc239','ff832c','ffc764',1.617,5,.031,-.179,'切丁','熟果呈長橢圓或梨形，果皮從綠色轉向金黃色。','去皮去籽後，果肉切成柔軟橙色小丁。'],
-  ['guava','95c947','f5edbf','dfc48d',1.057,4,.023,-.129,'切塊','綠色薄皮有細小凸起，蒂端略窄。','切成帶皮小塊，可以看見接近果心的淡黃色小籽。'],
+  ['papaya','ffc239','ff832c','ffc764',1.617,5,.031,-.179,'切丁','熟果呈長橢圓或梨形，果皮由綠轉金黃','去皮去籽後，果肉切成柔軟橙色小丁。'],
+  ['guava','95c947','f5edbf','dfc48d',1.057,4,.023,-.129,'切塊','綠色薄皮有細小凸起，蒂端略窄。','帶皮切塊，果心附近有淡黃小籽'],
   ['passion','782957','ffb820','52212a',1.11,3,.01,-.042,'取籽','紫紅色果殼表面有零星淺色小點。','取出的果瓤有晶亮的橙黃果汁與深色種子。'],
   ['pitaya','f2396b','fff8e8','2e2835',1.196,4,.017,-.044,'切丁','厚厚的紅色果皮上長著捲起的綠色苞片。','白肉品種的小方塊上散有許多黑色細籽。'],
-  ['coconut','855031','fff8eb','612f26',1.083,3,.017,-.051,'刨片','去除外層纖維後的褐色硬殼，一端有三個萌發孔。','白色椰肉薄片的側邊有褐色的種皮。'],
-  ['watermelon','71b742','fc4951','332134',1.043,10,.011,0,'切片','西瓜外皮有不規則深綠條紋，部分品種也有單色外皮。','扇形果肉底部可見翠綠外皮和一層白色瓜皮。'],
+  ['coconut','855031','fff8eb','612f26',1.083,3,.017,-.051,'刨片','去除外層纖維後，褐色硬殼一端有三孔','白色椰肉薄片的側邊有褐色的種皮。'],
+  ['watermelon','71b742','fc4951','332134',1.043,10,.011,0,'切片','果皮常有不規則深綠條紋，也有單色品種','扇形果肉底部可見翠綠外皮和一層白色瓜皮。'],
   ['melon','b4ce62','e7ed95','e5c16d',1.072,10,.024,.011,'挖球','淡綠色果皮的縱溝從果梗向下延伸。','用半球形小匙舀出的淡綠色瓜球。'],
   ['kiwi','a37342','98ce34','f6f0bc',1.33,5,.009,0,'切片','褐色果皮上布滿細毛，兩端稍微收窄。','圓片有淺色果心，外圈黑籽排成放射狀。'],
   ['fig','7d3756','ffbd80','e03656',1.243,7,.021,-.379,'切瓣','梨形果實頂端有短柄，下面有一個小孔。','切開後，紅色的細小花果沿著內壁密集排列。'],
-  ['avocado','31573b','cde65d','68ac36',1.397,6,.018,-.31,'切片','深綠色果皮有細密的凸點，一端較細。','沿著果核的弧度切成厚片，外層比中心的黃色果肉深。']
+  ['avocado','31573b','cde65d','68ac36',1.397,6,.018,-.31,'切片','深綠色果皮有細密的凸點，一端較細。','沿果核切厚片，外層比中心的黃色更深']
  ])item(id,p,f,i,'fruit','全果',slice,hint,cut,{h,k,r,taper});
  item('milk','a7cfed','fffbee','e5e3d9','milk','倒入','奶泡','傾倒時，牛奶會形成乳白色的連續細流。','細泡集中在表面，靠杯緣的泡泡比較明顯。');
- item('cheese','ef9c33','ffce57','d7791a','cheese','切片','切丁','以有氣孔的半硬質乳酪示意，孔洞分布會因種類而不同。','金黃色乳酪小方丁適合放進沙拉。');
- item('bread','bc651f','ffe6b4','e0ac76','bread','斷面','切丁','焦糖色外皮裡的麵包組織有許多不規則小氣孔。','有些小丁保留一面金黃色外皮。');
- item('salmon','395260','fc8050','fff1ce','fish','切片','切塊','魚肉由一束束橘色肌肉與淺色脂肪層交錯排列。','每個魚肉塊仍可以看見連續紋路。生鮮食材須妥善保存與烹調。');
- item('shiitake','824326','fff2c5','deae6b','mushroom','菌褶','切片','傘下有許多細緻的淺色菌褶，從中央向外放射。','切片能看見深褐色菌蓋表層和淺色的菌肉。');
+ item('cheese','ef9c33','ffce57','d7791a','cheese','切片','切丁','半硬質乳酪的孔洞分布因種類而異','金黃色乳酪小方丁適合放進沙拉。');
+ item('bread','bc651f','ffe6b4','e0ac76','bread','斷面','切丁','焦糖色外皮下，麵包有不規則小氣孔','有些小丁保留一面金黃色外皮。');
+ item('salmon','395260','fc8050','fff1ce','fish','切片','切塊','橘色肌肉束與淺色脂肪層交錯','魚塊紋路連續，生鮮須保冷煮熟');
+ item('shiitake','824326','fff2c5','deae6b','mushroom','菌褶','切片','菇傘下方，淡色菌褶從中心向外放射','切片能看見深褐色菌蓋表層和淺色的菌肉。');
  const spot=(g,p,r,c,angle=0,seg=18)=>g.ball(p,r,c,{...gloss,rot:[0,0,angle],seg});
  const buds=(g,p,w,c,b=7,rx=.154,ry=.153,rz=.015)=>{
    const [x,y,z]=p;
@@ -10655,41 +10655,41 @@ const HarvestKitchen=window.HarvestKitchen=(()=>{
  const {pod,ring,rad,path,skin,leaf,gloss,satin,matte,fade,palette}=Harvest;
  const {sin,cos,PI,sqrt,pow,abs,min,max,hypot}=Math,T=PI*2,Z=[0,0,0];
  const hints={
-   porkbelly:['切面','切塊','外皮、乳白的脂肪和粉紅瘦肉一層層相間。','分成近似大小的方塊，轉到側面看每塊的皮層。'],
-   ginger:['剖面','切絲','根莖的突起是芽點。切開可見淡黃內芯和細纖維。','切片後再順著纖維切絲，老薑的纖維比嫩薑明顯。'],
-   soysauce:['色澤','調醬','倒進白瓷碟後，薄薄的邊緣呈現紅棕色。','示範用乾淨小匙另取醬油，避免碰過生食的器具回沾瓶口。'],
-   rockcandy:['晶體','碎粒','透明晶面與乳白糖芯的反光不同，大小並不完全一致。','換成小顆粒會更快溶解，這些顆粒也可以在糖水裡化開。'],
-   knuckle:['剖面','拆肉','帶皮厚肉包住一段關節骨，切面有環狀皮脂。','這裡展示熟透、去骨後的肉片，分食時留意骨屑。'],
-   beanpaste:['豆粒','拌開','醬裡可見壓扁的豆粒，顆粒粗細會隨製法改變。','少量水能幫助稠醬拌開。舀出的部分單獨調味。'],
-   anise:['果莢','分瓣','木質果莢像星星，裂口裡有一粒油亮的棕色種子。','拆開可看清果瓣包裹種子的位置。使用食品級八角，勿自行採集。'],
-   ribs:['剖面','切段','淡色的骨頭穿過粉紅的肋肉，肉層和筋膜厚薄不一。','示意由肉攤分切的小段，備料前要檢查骨屑。'],
-   ricevinegar:['色澤','調醋','米醋薄薄一層時接近透明，這組為淺色米醋。','舀取少量另放小匙，調味醋與純米醋的配方不同。'],
-   sesame:['特寫','磨碎','芝麻略扁，單粒有一端比較尖。','熟芝麻磨碎後油脂滲出，細屑和完整籽粒混在一起。'],
-   lamb:['肉眼','分切','切面中央的瘦肉外側有一圈脂肪，長骨末端顏色較淡。','一支一支分切的帶骨羊排，厚度會影響實際加熱時間。'],
+   porkbelly:['切面','切塊','外皮、乳白的脂肪和粉紅瘦肉一層層相間。','切成相近大小的方塊，轉到側面看皮層'],
+   ginger:['剖面','切絲','根莖凸起是芽點，內芯淡黃，纖維細','先切片再順紋切絲，老薑纖維更明顯'],
+   soysauce:['色澤','調醬','倒進白瓷碟後，薄薄的邊緣呈現紅棕色。','用乾淨小匙取醬油，生食器具勿沾瓶口'],
+   rockcandy:['晶體','碎粒','大小不一，透明晶面與乳白糖芯反光不同','顆粒越小，在水裡溶得越快'],
+   knuckle:['剖面','拆肉','帶皮厚肉包住一段關節骨，切面有環狀皮脂。','熟肉去骨切片，分食時留意骨屑'],
+   beanpaste:['豆粒','拌開','豆粒壓扁後，粗細隨製法而異','少量加水拌開，取出後另外調味'],
+   anise:['果莢','分瓣','木質果莢像星星，裂口藏著油亮棕籽','果瓣包住種子，選食用八角，勿自行採摘'],
+   ribs:['剖面','切段','淡色骨穿過粉紅肋肉，筋膜厚薄不一','示意由肉攤分切的小段，備料前要檢查骨屑。'],
+   ricevinegar:['色澤','調醋','米醋薄薄一層時接近透明，這組為淺色米醋。','先分裝小匙，調味醋與純米醋配方不同'],
+   sesame:['特寫','磨碎','芝麻略扁，單粒有一端比較尖。','熟芝麻磨碎會出油，碎屑混著完整籽粒'],
+   lamb:['肉眼','分切','瘦肉外圍有脂肪，長骨末端顏色較淡','帶骨羊排分切後，厚度影響加熱時間'],
    rosemary:['葉片','摘葉','葉片狹長，深綠正面和銀灰背面有明顯色差。','柔嫩的葉子可切細，堅硬的枝梗要另行取出。'],
-   blackpepper:['剖面','粗磨','皺縮的深褐外皮包著淡色圓芯。','粗磨後混有細小黑殼及淺褐碎粒，方便看清兩層顏色。'],
-   brisket:['剖面','切塊','肉纖維間有細小脂紋，肉塊外側還有白色脂肪層。','燉牛腩的厚塊保留部分筋膜，適合與根菜搭配。'],
+   blackpepper:['剖面','粗磨','皺縮的深褐外皮包著淡色圓芯。','粗磨後可見黑色薄殼和淺褐碎粒'],
+   brisket:['剖面','切塊','肌纖維間有細脂紋，肉塊外包白色脂肪','牛腩厚塊帶筋膜，適合與根菜同燉'],
    broth:['湯面','分裝','淺金湯面有一圈圈浮油，顏色會隨湯底改變。','用淺盒小份分裝，熟湯儘快冷藏並記下日期。'],
-   tendon:['切面','切段','生筋乳白緊實，纖維沿著長邊排列。','這裡以熟牛筋作例子，軟化後有些透亮，切成短段方便燴煮。'],
-   welsh:['剖面','切圈','粗白的葉鞘一層層包在一起，綠色蔥葉中空。','橫切後可以看到不同直徑的蔥圈。蔥白、蔥綠適合分開擺放。'],
+   tendon:['切面','切段','生筋乳白緊實，纖維沿著長邊排列。','熟牛筋柔軟透亮，切短段方便燴煮'],
+   welsh:['剖面','切圈','粗白的葉鞘一層層包在一起，綠色蔥葉中空。','剖面有大小蔥圈，蔥白和蔥綠分開放'],
    mince:['肉絲','搓丸','放大後能看見擠出的長條與白色脂肪小點。','肉餡整成圓形供烹調，肉丸中心須徹底加熱。'],
-   wings:['關節','分節','一隻三節翅由翅根、翅中和翅尖相連。','這是三個部位分開的樣子。生雞不沖洗，處理後清潔器具。'],
-   honey:['蜜滴','淋蜜','透明蜜滴向下拉長，厚的地方顏色更深。','蜂蜜順著取蜜棒繞成細長的琥珀色線條。未滿一歲不可食用。'],
-   thigh:['切面','切塊','去骨腿肉有深淺交錯的肌束，帶皮與去皮規格不同。','切成小塊後仍要把中心煮熟。勿用接觸過生肉的盤子裝熟菜。'],
+   wings:['關節','分節','一隻三節翅由翅根、翅中和翅尖相連。','生雞不沖洗，處理後清潔器具'],
+   honey:['蜜滴','淋蜜','透明蜜滴向下拉長，厚的地方顏色更深。','蜂蜜拉出琥珀絲，未滿一歲禁止食用'],
+   thigh:['切面','切塊','去骨腿肉肌束深淺交錯，有帶皮和去皮款','切塊也要煮透中心，勿用生肉盤裝熟菜'],
    duckmeat:['切面','切片','鴨胸的深紅瘦肉和淡色皮脂對比明顯。','示意保留薄層皮脂的鴨肉切片。需徹底加熱。'],
-   chicken:['分件','裝盤','拆成胸肉、翅膀及腿部示意，厚薄差異會影響受熱。','這裡是烤雞的造型。真實料理用食品溫度計確認熟度。'],
-   salt:['晶體','細粒','食鹽的單晶接近立方體，邊角會因加工而有變化。','細鹽顆粒較小，體積相同的粗鹽和細鹽重量未必一樣。'],
-   crab:['背殼','取肉','背甲邊緣有突起，殼表面有對稱的花紋和凹凸。','取下的熟蟹肉可見白色肉絲與橘紅邊緣，留意薄殼碎片。'],
-   fishhead:['鰓蓋','鋪料','這是大頭鰱的造型。側面可看見鰓蓋和銀灰色鱗片，轉到後方可以看到切面。','大盤裡鋪上薑絲和剁椒。實際料理請先由店家處理，仔細挑刺。'],
-   carp:['鱗片','切段','扇形鱗片一列列重疊，背面較深，腹部較亮。','橫切魚段保留銀灰魚皮和中央骨節，食用前需要仔細去刺。'],
-   cornstarch:['特寫','調漿','乾粉鬆細，湯匙邊緣聚著小團粉末。','冷水拌開時呈乳白色，靜置會沉澱，使用前要再攪勻。'],
-   prawn:['剝殼','開背','灰青色薄殼下是淺色蝦肉，尾扇可依料理需要保留。','開背去腸泥的蝦身。蝦肉要徹底煮熟，顏色只能輔助辨認。'],
-   scallop:['開殼','取柱','放射狀的貝殼裡，乳白色圓柱就是常吃的閉殼肌。','取出的貝柱帶細緻直紋，和曬乾的干貝口感不同。'],
-   glassnoodles:['特寫','泡發','乾粉絲非常纖細，細看能發現每根彎曲的方向不同。','泡軟後長條交纏、略透亮。泡發和烹煮時間依包裝說明。'],
-   trotter:['切面','分塊','可以看見厚皮、筋膜和淺色的骨節。','以帶皮熟豬腳分切造型示範，吃之前留意骨片。'],
-   soupbone:['骨髓','分段','骨頭的截面像一圈米白硬環，內側是淡黃色骨髓。','請店家協助處理，熬成湯後濾掉碎骨，骨頭本身不入口。'],
-   sticky:['米粒','蒸熟','生米粒偏乳白不透明，圓糯米較短，長糯米細長。','蒸過後米粒飽滿、相互黏合。香菇與蔥花是裝飾示意。'],
-   abalone:['翻面','切片','鮑魚是單殼貝類。殼面排列一列小孔，內側有珍珠色光澤。','去殼、清理後的足部可切片料理。請熟食並確認來源。']
+   chicken:['分件','裝盤','胸、翅、腿厚薄不同，受熱也不同','烤雞造型供觀察，實際熟度用食品溫度計'],
+   salt:['晶體','細粒','鹽晶近似立方體，加工會改變邊角','同體積的粗鹽和細鹽，重量可能不同'],
+   crab:['背殼','取肉','背甲邊緣凸起，花紋與凹凸左右對稱','熟蟹肉絲白、邊橘紅，留意碎殼'],
+   fishhead:['鰓蓋','鋪料','側面看鰓蓋和銀灰鱗片，轉到背後看切面','鋪薑絲剁椒，請店家處理，吃前仔細挑刺'],
+   carp:['鱗片','切段','扇形鱗片一列列重疊，背面較深，腹部較亮。','銀灰魚皮內有中央骨節，吃前仔細去刺'],
+   cornstarch:['特寫','調漿','乾粉鬆細，湯匙邊緣聚著小團粉末。','加冷水後乳白，靜置會沉澱，用前攪勻'],
+   prawn:['剝殼','開背','灰青薄殼下是淺色蝦肉，可保留尾扇','去腸泥後煮透，勿只憑顏色判斷熟度'],
+   scallop:['開殼','取柱','放射紋殼裡的乳白圓柱是閉殼肌','鮮貝柱有細直紋，口感與乾干貝不同'],
+   glassnoodles:['特寫','泡發','乾粉絲細長，每根彎曲方向都不同','泡軟後微透光，泡發和烹煮時間依標示'],
+   trotter:['切面','分塊','可以看見厚皮、筋膜和淺色的骨節。','帶皮熟豬腳切塊，吃前留意碎骨'],
+   soupbone:['骨髓','分段','切面有米白硬環，內側是淡黃骨髓','請店家分切，熬湯濾掉碎骨，勿吃骨頭'],
+   sticky:['米粒','蒸熟','生糯米乳白不透明，有圓短和細長兩種','蒸後飽滿黏合，配香菇和蔥花點綴'],
+   abalone:['翻面','切片','單殼有一排小孔，內側泛珍珠色光澤','查明來源，去殼清理後足部可切片煮熟']
  };
  for(const [id,[section,slice,hint,cut]] of Object.entries(hints))HarvestCuts.table[id]={id,type:'pantry',section,slice,hint,cut};
  const has=id=>Object.hasOwn(hints,id);
@@ -12156,148 +12156,148 @@ const R = (id, n, cu, min, lv, dish, topics, tools, I, S, keep, tip, sv = 2) => 
 function parseIng(s) { const m = s.trim().match(/^(.+?)\s+([\d.]+)(?:\s*)(\S*)$/); if (m) return { n: m[1], q: +m[2], u: m[3] }; const k = s.trim().split(/\s+/); return { n: k[0], q: 0, u: k[1] || '適量' }; }
 
 /* —— 日式 —— */
-R('oyakodon', '日式親子丼', '日式', 20, 1, 'd_don', '均衡家常 蛋白質 一人食 運動日', '平底鍋 電鍋', '去骨雞腿肉 300g；雞蛋 3顆；洋蔥 0.5顆；白飯 2碗；醬油 2大匙；味醂 2大匙；柴魚高湯 150ml；砂糖 1小匙；青蔥 1根',
-  'c:洋蔥切絲，雞腿肉切成一口大小，青蔥切蔥花。切過生肉的刀和砧板先洗乾淨。｜m:雞蛋打進碗裡，用筷子輕輕劃幾下就好，留一點蛋白和蛋黃的紋路。｜o:平底鍋放高湯、醬油、味醂和砂糖，煮滾後放洋蔥，煮到變軟。@3｜o:放雞肉，中小火煮到中心完全熟透，肉汁是透明的。@6｜p:分兩次淋上蛋液，蓋上鍋蓋，煮到喜歡的熟度；長輩、小朋友或孕婦建議煮到全熟。@2｜l:白飯盛碗，把雞肉和蛋滑到飯上，撒蔥花。', '現做現吃最好。剩下的料冷藏，隔天吃完，吃之前完全加熱。', '蛋分兩次下，第一次定型、第二次保持滑嫩。');
-R('teriyaki', '照燒雞腿飯', '日式', 25, 1, 'd_don', '均衡家常 蛋白質 便當 運動日', '平底鍋 電鍋', '去骨雞腿排 2片；白飯 2碗；花椰菜 150g；紅蘿蔔 0.5根；醬油 2大匙；味醂 2大匙；米酒 1大匙；砂糖 1小匙；白芝麻 少許',
-  'w:花椰菜切小朵、洗乾淨，紅蘿蔔去皮切片。｜o:滾水加一點鹽，把花椰菜和紅蘿蔔燙熟，撈起瀝乾。@3｜p:雞腿排擦乾，雞皮朝下放進冷鍋，中小火慢慢煎出油，煎到皮金黃。@7｜p:翻面再煎，直到最厚的地方熟透。@5｜s:用紙巾吸掉多餘的油，倒進醬油、味醂、米酒和砂糖，邊煮邊把醬汁淋在肉上，收到濃稠。@2｜l:雞腿切片鋪在飯上，配上蔬菜，撒白芝麻。', '冷藏 2 天內吃完，便當食用前要充分加熱。', '冷鍋下雞皮，油會慢慢逼出來，不用另外加油。');
+R('oyakodon', '日式親子丼', '日式', 20, 1, 'd_don', '均衡家常 蛋白質 一人食 運動日', '平底鍋 電鍋', '去骨雞腿肉 300g；雞蛋 3顆；洋蔥 0.5顆；白飯 2碗；醬油 2大匙；柴魚高湯 180ml；砂糖 1小匙；青蔥 1根',
+  'c:切洋蔥絲、蔥花和雞丁，洗淨刀和砧板｜m:蛋打進碗裡輕拌，留下蛋黃紋路｜o:高湯加醬油和糖煮滾，放洋蔥煮軟@3｜o:加入雞肉，中小火煮至中心至少74°C@6｜p:蛋液分兩次淋，蓋鍋煮至完全凝固@2｜l:白飯盛碗，把雞肉和蛋滑到飯上，撒蔥花。', '剩料儘快冷藏，隔天熱透吃完', '蛋分兩次下，第一次定型、第二次保持滑嫩。');
+R('teriyaki', '照燒雞腿飯', '日式', 25, 1, 'd_don', '均衡家常 蛋白質 便當 運動日', '平底鍋 電鍋', '去骨雞腿排 2片；白飯 2碗；花椰菜 150g；紅蘿蔔 0.5根；醬油 2大匙；水 3大匙；砂糖 1小匙；白芝麻 少許',
+  'w:花椰菜切小朵、洗乾淨，紅蘿蔔去皮切片。｜o:滾水加鹽，花椰菜和紅蘿蔔燙熟瀝乾@3｜p:雞腿排擦乾，皮朝下冷鍋慢煎至金黃@7｜p:翻面煎熟，最厚處至少74°C@5｜s:吸油，加醬油、水和糖，邊煮邊淋收濃@2｜l:雞腿切片鋪在飯上，配上蔬菜，撒白芝麻。', '冷藏兩天內吃完，食用前充分加熱', '雞皮冷鍋慢煎會出油，不必再加油');
 R('jcurry', '日式咖哩飯', '日式', 45, 1, 'd_curry', '均衡家常 家庭 暖胃', '電鍋 電磁爐', '牛肉塊 300g；馬鈴薯 2顆；紅蘿蔔 1根；洋蔥 1顆；咖哩塊 4塊；白飯 4碗；食用油 1大匙；水 700ml',
-  'c:馬鈴薯和紅蘿蔔去皮切滾刀塊，洋蔥切片。｜p:鍋裡加油，把洋蔥炒到透明帶一點金黃。@6｜p:加入牛肉，炒到表面都變色。@3｜o:放紅蘿蔔和水，煮滾後撈掉浮沫，轉小火燉。@20｜o:加馬鈴薯，煮到筷子可以輕鬆穿過。@12｜m:先關火，把咖哩塊放進去慢慢攪到完全融化，再開小火煮到濃稠。@4｜l:白飯和咖哩一起盛盤。', '放涼後冷藏 3 天，馬鈴薯冷凍會變鬆，要冷凍可以先挑出來。', '關火再放咖哩塊，比較不會結塊。', 4);
+  'c:馬鈴薯和紅蘿蔔去皮切滾刀塊，洋蔥切片。｜p:鍋裡加油，把洋蔥炒到透明帶一點金黃。@6｜p:加入牛肉，炒到表面都變色。@3｜o:放紅蘿蔔和水，煮滾後撈掉浮沫，轉小火燉。@20｜o:加馬鈴薯，煮到筷子可以輕鬆穿過。@12｜m:關火拌融咖哩塊，再小火煮濃@4｜l:白飯和咖哩一起盛盤。', '儘快冷藏，三天內吃完，冷凍前挑出薯塊', '關火再放咖哩塊，比較不會結塊。', 4);
 R('onigiri', '鮭魚飯糰', '日式', 20, 1, 'd_riceball', '早餐 便當 運動日 一人食', '平底鍋 電鍋', '鮭魚片 150g；白飯 2碗；海苔 2片；白芝麻 1小匙；鹽 少許',
-  'p:鮭魚兩面抹一點鹽，用平底鍋煎熟。@8｜m:挑掉魚刺和魚皮，把魚肉壓碎，和溫熱的白飯、白芝麻拌勻。｜m:手沾一點鹽水，把飯捏成三角形或圓球。｜l:包上海苔就完成了。', '常溫不要放超過 2 小時；帶出門請用保冷袋。', '飯還溫熱的時候最好捏。');
+  'p:鮭魚兩面抹一點鹽，用平底鍋煎熟。@8｜m:去刺去皮壓碎，和溫飯及白芝麻拌勻｜m:手沾一點鹽水，把飯捏成三角形或圓球。｜l:包上海苔就完成了。', '室溫不超過兩小時，外出請保冷', '飯還溫熱的時候最好捏。');
 R('miso', '豆腐味噌湯', '日式', 10, 1, 'd_soup', '均衡家常 清爽 暖胃 植物性 宿舍', '電磁爐', '嫩豆腐 0.5盒；乾海帶芽 1大匙；青蔥 1根；味噌 2大匙；柴魚高湯 500ml',
-  'c:豆腐切小塊，青蔥切蔥花，海帶芽泡水。@5｜o:高湯煮滾，放豆腐和海帶芽煮一下。@2｜s:轉小火，把味噌放在湯勺裡慢慢化開。｜e:試試味道，太鹹就加一點水，不要再大滾。｜l:盛碗，撒上蔥花。', '現煮現喝，隔夜味道會變淡。', '味噌最後放、不要大滾，香氣才留得住。想吃全素就換成昆布高湯。');
-R('chawan', '茶碗蒸', '日式', 25, 2, 'd_pudding', '清爽 蛋白質 暖胃', '電鍋', '雞蛋 2顆；柴魚高湯 300ml；醬油 1小匙；味醂 1小匙；香菇 2朵；蝦仁 4隻',
-  'm:雞蛋打散，加入放涼的高湯、醬油和味醂，輕輕拌勻，不要打出泡泡。｜m:用濾網過篩一次，倒進兩個杯子。｜c:香菇切片，蝦仁洗淨去腸泥，放進杯子裡。｜o:電鍋外鍋加一杯水，鍋蓋邊夾一根筷子留縫，蒸到凝固。@15｜e:用竹籤輕輕插一下，流出清澈的湯汁就熟了。｜l:小心燙，拿出來就可以吃。', '當餐吃完。', '蛋和高湯的比例抓 1 比 3，口感最滑。');
+  'c:豆腐切小塊，青蔥切蔥花，海帶芽泡水。@5｜o:高湯煮滾，放豆腐和海帶芽煮一下。@2｜s:轉小火，把味噌放在湯勺裡慢慢化開。｜e:試試味道，太鹹就加一點水，不要再大滾。｜l:盛碗，撒上蔥花。', '現煮現喝，隔夜味道會變淡。', '味噌最後拌入，素食可換昆布湯底');
+R('chawan', '茶碗蒸', '日式', 25, 2, 'd_pudding', '清爽 蛋白質 暖胃', '電鍋', '雞蛋 2顆；柴魚高湯 300ml；醬油 1小匙；香菇 2朵；蝦仁 4隻',
+  'm:高湯放涼，和蛋液、醬油輕拌避免起泡｜m:用濾網過篩一次，倒進兩個杯子。｜c:香菇切片，蝦仁洗淨去腸泥，放進杯子裡。｜o:電鍋外鍋加一杯水，蒸到蛋液完全凝固@15｜e:確認蝦仁熟透，蒸蛋中心至少71°C｜l:小心燙，拿出來就可以吃。', '當餐吃完。', '蛋和高湯的比例抓 1 比 3，口感最滑。');
 R('hotpot', '昆布火鍋', '日式', 30, 1, 'd_hotpot', '家庭 均衡家常 清爽 冰箱清空', '電磁爐', '昆布 1片；高麗菜 0.25顆；香菇 6朵；板豆腐 1盒；豬肉片 250g；紅蘿蔔 0.5根；烏龍麵 2包；醬油 3大匙；檸檬 0.5顆；水 1200ml',
-  'i:昆布用濕布擦一下，和水一起放進鍋子浸泡。@15｜w:蔬菜洗乾淨，高麗菜剝成片，紅蘿蔔切片，豆腐切塊。｜o:開小火加熱，快滾之前把昆布撈起來。@8｜o:先放高麗菜、紅蘿蔔、香菇和豆腐，煮到軟。@6｜o:肉片一片一片涮，完全變色、熟透再吃。夾生肉和熟食的筷子要分開。｜m:醬油和檸檬汁混合，就是簡單的沾醬。｜o:最後放烏龍麵吸飽湯汁。@4', '剩湯當天冷藏，隔天煮滾再吃。', '冰箱裡快用完的蔬菜都可以放進來。', 3);
-R('salmondon', '鮭魚丼飯', '日式', 20, 1, 'd_don', '蛋白質 清爽 運動日', '平底鍋 電鍋', '鮭魚片 300g；白飯 2碗；小黃瓜 1根；醬油 1.5大匙；味醂 1大匙；白芝麻 1小匙；海苔絲 少許',
-  'c:小黃瓜切薄片，撒一點鹽抓一抓，擠掉水分。｜p:鮭魚擦乾，用中火把兩面煎到金黃。@4｜p:轉小火再煎，直到中心熟透，用筷子能輕鬆撥開。@4｜s:倒入醬油和味醂，讓魚均勻裹上醬汁。@1｜l:飯上鋪小黃瓜和鮭魚，撒白芝麻和海苔絲。', '冷藏 1 天內吃完。', '這份做法是全熟的，帶便當也適合。');
+  'i:昆布用濕布擦一下，和水一起放進鍋子浸泡。@15｜w:洗菜，高麗菜撕片，紅蘿蔔切片，豆腐切塊｜o:開小火加熱，快滾之前把昆布撈起來。@8｜o:先放高麗菜、紅蘿蔔、香菇和豆腐，煮到軟。@6｜o:肉片逐片煮熟，生熟食分開用筷｜m:醬油和檸檬汁混合，就是簡單的沾醬。｜o:最後放烏龍麵吸飽湯汁。@4', '剩湯當天冷藏，隔天煮滾再吃。', '冰箱裡快用完的蔬菜都可以放進來。', 3);
+R('salmondon', '鮭魚丼飯', '日式', 20, 1, 'd_don', '蛋白質 清爽 運動日', '平底鍋 電鍋', '鮭魚片 300g；白飯 2碗；小黃瓜 1根；醬油 1.5大匙；水 1大匙；白芝麻 1小匙；海苔絲 少許',
+  'c:小黃瓜切薄片，撒一點鹽抓一抓，擠掉水分。｜p:鮭魚擦乾，用中火把兩面煎到金黃。@4｜p:轉小火，煎至魚心至少63°C且熟透@4｜s:加入醬油和水，讓魚均勻裹上醬汁@1｜l:飯上鋪小黃瓜和鮭魚，撒白芝麻和海苔絲。', '冷藏 1 天內吃完。', '這份做法是全熟的，帶便當也適合。');
 
 /* —— 台式 —— */
 R('tomatoegg', '番茄炒蛋', '台式', 12, 1, 'd_don', '均衡家常 蛋白質 宿舍 一人食 預算', '平底鍋', '番茄 2顆；雞蛋 4顆；青蔥 1根；砂糖 1小匙；鹽 0.5小匙；番茄醬 1大匙；食用油 1.5大匙',
-  'c:番茄切塊，青蔥切段。雞蛋加一點鹽打散。｜p:熱油，倒入蛋液，半凝固時推成大塊，先盛起來。@1｜p:同一個鍋子炒香蔥白，放番茄炒到出汁變軟。@4｜s:加番茄醬、砂糖和鹽，水分太少就加兩大匙水。｜p:把蛋倒回去拌一拌，煮到蛋全熟。@1｜l:撒上蔥綠，配飯或拌麵都好吃。', '冷藏 2 天。', '蛋先盛起來，最後再回鍋，才會蓬鬆。');
+  'c:番茄切塊，青蔥切段。雞蛋加一點鹽打散。｜p:熱油倒蛋，半凝固時推成大塊盛起@1｜p:同一個鍋子炒香蔥白，放番茄炒到出汁變軟。@4｜s:加番茄醬、糖和鹽，太乾補兩大匙水｜p:把蛋倒回去拌一拌，煮到蛋全熟。@1｜l:撒上蔥綠，配飯或拌麵都好吃。', '冷藏 2 天。', '蛋先盛起來，最後再回鍋，才會蓬鬆。');
 R('beefnoodle', '番茄牛肉麵', '台式', 100, 3, 'd_ramen', '暖胃 蛋白質 家庭', '電鍋 電磁爐', '牛腱或牛腩 500g；番茄 3顆；洋蔥 1顆；紅蘿蔔 1根；薑 4片；蒜頭 4瓣；醬油 4大匙；番茄醬 2大匙；八角 1顆；麵條 3份；青江菜 3株；水 1500ml',
-  'o:牛肉切大塊，冷水下鍋煮滾，煮出血水後撈起沖乾淨。@5｜c:番茄、洋蔥、紅蘿蔔切塊。｜p:鍋裡炒香薑片、蒜頭和洋蔥，再放番茄炒軟。@6｜s:加牛肉、醬油、番茄醬和八角，炒到上色。@3｜o:加水和紅蘿蔔，煮滾後轉小火，燉到牛肉軟嫩。@75｜o:另外煮一鍋水，把麵條和青江菜煮熟。@5｜l:麵放進碗裡，加上牛肉、蔬菜和熱湯。', '湯和肉冷藏 3 天、冷凍 1 個月；麵要吃再煮。', '用壓力鍋或電鍋燉更省事：電鍋外鍋兩杯水，跳起來後再燜 20 分鐘。', 3);
-R('lurou', '滷肉飯', '台式', 60, 2, 'd_don', '均衡家常 便當 預算 家庭', '平底鍋 電鍋', '豬五花肉 400g；紅蔥酥 4大匙；蒜頭 3瓣；醬油 5大匙；冰糖 1大匙；米酒 3大匙；五香粉 0.25小匙；白煮蛋 4顆；白飯 4碗；水 500ml',
-  'c:五花肉切成小條，蒜頭切末。｜p:不放油，把五花肉炒到出油、表面微微金黃。@8｜s:加蒜末、冰糖、醬油炒香，再倒米酒。@2｜o:加紅蔥酥、五香粉、水和白煮蛋，煮滾後轉小火。@40｜e:試味道，太鹹就加點水，湯汁濃稠就可以關火。｜l:淋在熱騰騰的白飯上，配一份燙青菜。', '冷藏 3 天，冷凍 1 個月，分成小份比較方便。', '滷汁放一晚會更入味。', 4);
+  'o:牛肉切大塊，冷水下鍋煮滾，撈起洗淨@5｜c:番茄、洋蔥、紅蘿蔔切塊。｜p:鍋裡炒香薑片、蒜頭和洋蔥，再放番茄炒軟。@6｜s:加牛肉、醬油、番茄醬和八角，炒到上色。@3｜o:加水和紅蘿蔔，煮滾轉小火燉至肉軟@75｜o:另外煮一鍋水，把麵條和青江菜煮熟。@5｜l:麵放進碗裡，加上牛肉、蔬菜和熱湯。', '湯肉冷藏三天或冷凍一個月，麵現煮', '電鍋外鍋兩杯水，跳起再燜20分鐘', 3);
+R('lurou', '滷肉飯', '台式', 60, 2, 'd_don', '均衡家常 便當 預算 家庭', '平底鍋 電鍋', '豬五花肉 400g；紅蔥酥 4大匙；蒜頭 3瓣；醬油 5大匙；冰糖 1大匙；五香粉 0.25小匙；白煮蛋 4顆；白飯 4碗；水 500ml',
+  'c:五花肉切成小條，蒜頭切末。｜p:不放油，把五花肉炒到出油、表面微微金黃。@8｜s:加蒜末、冰糖和醬油炒香@2｜o:加紅蔥酥、五香粉、水和熟蛋，滾後轉小火@40｜e:太鹹就加點水，湯汁濃稠後關火｜l:淋在熱騰騰的白飯上，配一份燙青菜。', '分裝冷藏三天或冷凍一個月', '滷汁放一晚會更入味。', 4);
 R('danbing', '台式蛋餅', '台式', 10, 1, 'd_pancake', '早餐 宿舍 一人食 預算', '平底鍋', '蛋餅皮 2張；雞蛋 2顆；青蔥 1根；起司片 2片；醬油膏 1大匙；食用油 1小匙',
-  'm:雞蛋和蔥花打散。｜p:平底鍋抹一點油，倒入一半蛋液，馬上蓋上蛋餅皮。@1｜p:翻面，放起司片，煎到餅皮有點酥。@2｜p:捲起來，再煎一下定型。｜l:切小段，淋一點醬油膏。', '現做現吃。', '蛋液還沒全熟就蓋餅皮，才會黏得牢。');
-R('mushchick', '香菇雞湯', '台式', 50, 1, 'd_soup', '暖胃 均衡家常 家庭 休息日', '電鍋 電磁爐', '帶骨雞腿塊 500g；乾香菇 8朵；薑 5片；米酒 1大匙；鹽 1小匙；水 1200ml',
-  'i:乾香菇沖一下，用溫水泡軟，香菇水留著。@20｜o:雞肉放進滾水燙一下，撈起沖掉浮沫。@2｜o:雞肉、香菇、薑片、米酒、水和香菇水放進鍋裡，煮滾後轉小火燉。@30｜s:關火前加鹽，試一下味道。｜l:連湯帶料盛一碗，慢慢喝。', '冷藏 2 到 3 天，喝之前煮滾。', '鹽最後再放，肉比較嫩。', 3);
+  'm:雞蛋和蔥花打散。｜p:鍋抹薄油，倒一半蛋液，馬上鋪蛋餅皮@1｜p:翻面，放起司片，煎到餅皮有點酥。@2｜p:捲起來，再煎一下定型。｜l:切小段，淋一點醬油膏。', '現做現吃。', '蛋液還沒全熟就蓋餅皮，才會黏得牢。');
+R('mushchick', '香菇雞湯', '台式', 50, 1, 'd_soup', '暖胃 均衡家常 家庭 休息日', '電鍋 電磁爐', '帶骨雞腿塊 500g；乾香菇 8朵；薑 5片；鹽 1小匙；水 1200ml',
+  'i:乾香菇沖淨，用溫水泡軟@20｜o:雞肉放進滾水燙一下，撈起沖掉浮沫。@2｜o:雞肉、香菇、薑和水煮滾後轉小火燉@30｜s:關火前加鹽，試一下味道。｜l:連湯帶料盛一碗，慢慢喝。', '冷藏 2 到 3 天，喝之前煮滾。', '鹽最後再放，肉比較嫩。', 3);
 
 /* —— 韓式 —— */
 R('bibimbap', '韓式拌飯', '韓式', 30, 2, 'd_don', '均衡家常 冰箱清空 一人食', '平底鍋 電鍋', '白飯 2碗；牛肉絲 150g；菠菜 100g；紅蘿蔔 0.5根；黃豆芽 100g；香菇 4朵；雞蛋 2顆；韓式辣椒醬 2大匙；醬油 1大匙；芝麻油 1大匙；白芝麻 1小匙；砂糖 1小匙',
-  'w:蔬菜洗乾淨，紅蘿蔔和香菇切絲。｜o:菠菜和黃豆芽分別燙熟，擠乾水分，用一點鹽和芝麻油拌勻。@3｜p:紅蘿蔔和香菇分別炒軟。@4｜p:牛肉絲用醬油和砂糖抓一下，炒到全熟。@3｜p:煎兩顆荷包蛋。@3｜m:辣椒醬加一點水和芝麻油調開。怕辣就只放一點點。｜l:飯上把每種料排成一圈，中間放蛋，撒芝麻，吃之前拌勻。', '小菜分開冷藏可以放 2 天。', '每種菜分開調味，拌起來層次才豐富。');
+  'w:蔬菜洗乾淨，紅蘿蔔和香菇切絲。｜o:菠菜和黃豆芽分別燙熟，瀝乾拌鹽和麻油@3｜p:紅蘿蔔和香菇分別炒軟。@4｜p:牛肉絲用醬油和砂糖抓一下，炒到全熟。@3｜p:煎兩顆荷包蛋。@3｜m:辣椒醬加水和芝麻油調開，依口味減量｜l:配料圍成圈，中間放蛋，撒芝麻拌勻', '小菜分開冷藏可以放 2 天。', '每種菜分開調味，拌起來層次才豐富。');
 R('sundubu', '泡菜豆腐鍋', '韓式', 20, 1, 'd_hotpot', '暖胃 蛋白質 宿舍', '電磁爐', '嫩豆腐 1盒；韓式泡菜 150g；豬肉片 150g；洋蔥 0.5顆；雞蛋 1顆；青蔥 1根；醬油 1大匙；芝麻油 1大匙；水 400ml',
-  'c:洋蔥切絲，泡菜剪成小塊，青蔥切段。｜p:鍋裡放芝麻油，把泡菜和豬肉炒香，豬肉要變色。@4｜o:加水和洋蔥煮滾，再煮一下。@6｜o:用湯匙把豆腐挖成大塊放進去。@4｜p:打一顆蛋，煮到喜歡的熟度，撒青蔥。@2｜e:泡菜本身有鹹味，先試味道再決定要不要加醬油。', '冷藏 2 天。', '酸一點的老泡菜，煮湯特別香。');
+  'c:洋蔥切絲，泡菜剪成小塊，青蔥切段。｜p:芝麻油炒香泡菜和豬肉@4｜o:加水和洋蔥煮滾，再煮一下。@6｜o:用湯匙把豆腐挖成大塊放進去。@4｜p:打一顆蛋，煮到喜歡的熟度，撒青蔥。@2｜e:泡菜有鹹味，先試味再加醬油', '冷藏 2 天。', '酸一點的老泡菜，煮湯特別香。');
 R('pajeon', '海鮮煎餅', '韓式', 25, 2, 'd_pancake', '點心 家庭', '平底鍋', '中筋麵粉 120g；雞蛋 1顆；冰水 160ml；青蔥 6根；蝦仁 100g；花枝 80g；食用油 3大匙；醬油 1大匙；白醋 1小匙',
-  'w:蝦仁和花枝洗淨、擦乾，切小塊，青蔥切長段。｜m:麵粉、蛋和冰水攪成稀麵糊，有一點顆粒沒關係。｜p:熱鍋加油，鋪上青蔥，倒麵糊，把海鮮撒在上面。@5｜p:底部金黃後翻面，再補一點油，煎到兩面酥脆、海鮮熟透。@5｜l:切塊，沾醬油加白醋。', '現煎現吃，隔天用烤箱回烤。', '用冰水調麵糊，煎起來更脆。');
+  'w:蝦仁花枝洗淨擦乾切塊，蔥切長段｜m:麵粉、蛋和冰水輕拌成稀麵糊｜p:熱油鋪青蔥，倒入麵糊，鋪上海鮮@5｜p:底部金黃翻面，煎到兩面酥脆、海鮮熟透@5｜l:切塊，沾醬油加白醋。', '現煎現吃，隔天用烤箱回烤。', '用冰水調麵糊，煎起來更脆。');
 R('gimbap', '韓式紫菜飯捲', '韓式', 35, 2, 'd_riceball', '便當 家庭 運動日', '平底鍋 電鍋', '白飯 3碗；海苔 4片；雞蛋 2顆；紅蘿蔔 1根；菠菜 150g；醃黃蘿蔔 4條；火腿 4條；芝麻油 1.5大匙；鹽 0.5小匙；白芝麻 1大匙',
-  'm:白飯趁熱拌入芝麻油、鹽和芝麻，放涼到不燙手。｜p:蛋打散煎成蛋皮，切長條。@3｜p:紅蘿蔔切絲炒軟，火腿稍微煎一下，菠菜燙熟擠乾。@6｜m:海苔鋪平，薄薄抹一層飯，上方留兩公分，把料排在靠近自己的一側。｜m:往前捲緊，接口抹一點水黏住。｜c:刀子沾水，切成一口大小。', '當天吃完，不要放冰箱，飯會變硬。', '飯鋪薄一點比較好捲。', 3);
+  'm:熱飯拌芝麻油、鹽和芝麻，略放涼｜p:蛋打散煎成蛋皮，切長條。@3｜p:蘿蔔絲炒軟，煎火腿，菠菜燙熟擠乾@6｜m:海苔鋪薄飯，上留兩公分，餡料排下方｜m:往前捲緊，接口抹一點水黏住。｜c:刀子沾水，切成一口大小。', '當天吃完，不要放冰箱，飯會變硬。', '飯鋪薄一點比較好捲。', 3);
 
 /* —— 義式 —— */
 R('mushpasta', '奶油蘑菇義大利麵', '義式', 25, 1, 'd_pasta', '均衡家常 一人食 素食可', '平底鍋 電磁爐', '義大利麵 200g；蘑菇 200g；洋蔥 0.5顆；蒜頭 2瓣；鮮奶油 150ml；牛奶 100ml；起司粉 3大匙；奶油 15g；鹽 1小匙；黑胡椒 少許',
-  'o:滾水加鹽，義大利麵照包裝時間少煮一分鐘，留半杯煮麵水。@8｜c:蘑菇切片，洋蔥和蒜頭切碎。｜p:奶油融化後，放蘑菇煎到金黃，先不要一直翻。@5｜p:加入洋蔥和蒜末炒香。@3｜o:倒入鮮奶油和牛奶，小火煮到微微冒泡。@2｜m:放麵和起司粉，用煮麵水調整濃稠度。@1｜l:磨一點黑胡椒。', '冷藏 1 天，加一點牛奶用小火回溫。', '蘑菇不要洗太久、不要擠在一起，才煎得香。');
+  'o:鹽水煮麵，比包裝少一分鐘，留半杯麵水@8｜c:蘑菇切片，洋蔥和蒜頭切碎。｜p:奶油融化後下蘑菇，煎至金黃再翻@5｜p:加入洋蔥和蒜末炒香。@3｜o:倒入鮮奶油和牛奶，小火煮到微微冒泡。@2｜m:放麵和起司粉，用煮麵水調整濃稠度。@1｜l:磨一點黑胡椒。', '冷藏 1 天，加一點牛奶用小火回溫。', '蘑菇不要洗太久、不要擠在一起，才煎得香。');
 R('ragu', '番茄肉醬麵', '義式', 40, 2, 'd_pasta', '均衡家常 家庭 蛋白質 便當', '平底鍋 電磁爐', '義大利麵 320g；牛絞肉 300g；洋蔥 1顆；紅蘿蔔 0.5根；蒜頭 3瓣；番茄罐頭 1罐；番茄醬 2大匙；橄欖油 2大匙；鹽 1小匙；起司粉 適量',
-  'c:洋蔥、紅蘿蔔、蒜頭都切成細末。｜p:橄欖油炒香洋蔥和紅蘿蔔，炒到變軟。@6｜p:加絞肉，炒散到完全變色、沒有粉紅色。@5｜o:加番茄罐頭和番茄醬，小火慢煮。@18｜o:另一鍋煮義大利麵。@9｜s:肉醬用鹽調味，和麵拌勻。｜l:撒起司粉。', '肉醬冷藏 3 天、冷凍 1 個月。', '一次多煮一點肉醬，之後焗飯、夾吐司都能用。', 4);
+  'c:洋蔥、紅蘿蔔、蒜頭都切成細末。｜p:橄欖油炒香洋蔥和紅蘿蔔，炒到變軟。@6｜p:加絞肉，炒散到完全變色、沒有粉紅色。@5｜o:加番茄罐頭和番茄醬，小火慢煮。@18｜o:另一鍋煮義大利麵。@9｜s:肉醬用鹽調味，和麵拌勻。｜l:撒起司粉。', '肉醬冷藏 3 天、冷凍 1 個月。', '肉醬也可拿來焗飯或夾吐司', 4);
 R('pizza', '平底鍋起司披薩', '義式', 30, 2, 'd_pancake', '家庭 點心 宿舍', '平底鍋', '中筋麵粉 150g；無糖優格 120g；泡打粉 1小匙；番茄醬 3大匙；起司絲 120g；番茄 1顆；青椒 0.5顆；橄欖油 1大匙；鹽 0.25小匙',
-  'm:麵粉、泡打粉、鹽和優格揉成不黏手的麵團，靜置。@10｜m:桿成平底鍋大小的圓片，用叉子戳幾個洞。｜p:平底鍋抹油，小火把一面煎到上色。@4｜s:翻面，抹番茄醬，鋪起司、番茄片和青椒。｜p:蓋上鍋蓋，小火烘到起司融化、餅皮熟透。@7｜l:切片，小心燙。', '冷藏 2 天，用平底鍋回煎。', '沒有酵母和烤箱也能做。');
+  'm:麵粉、泡打粉、鹽和優格揉勻，靜置@10｜m:桿成平底鍋大小的圓片，用叉子戳幾個洞。｜p:平底鍋抹油，小火把一面煎到上色。@4｜s:翻面，抹番茄醬，鋪起司、番茄片和青椒。｜p:蓋上鍋蓋，小火烘到起司融化、餅皮熟透。@7｜l:切片，小心燙。', '冷藏 2 天，用平底鍋回煎。', '沒有酵母和烤箱也能做。');
 R('minestrone', '義式蔬菜湯', '義式', 35, 1, 'd_soup', '清爽 植物性 暖胃 冰箱清空 預算', '電磁爐', '番茄 2顆；洋蔥 0.5顆；紅蘿蔔 1根；西洋芹 1根；馬鈴薯 1顆；高麗菜 150g；罐頭白腰豆 0.5罐；橄欖油 1.5大匙；鹽 1小匙；水 900ml',
-  'c:所有蔬菜切成差不多大小的小丁。｜p:橄欖油炒洋蔥、紅蘿蔔和西洋芹。@5｜o:加番茄、馬鈴薯、高麗菜和水，煮滾後轉小火。@18｜o:放瀝乾的白腰豆，再煮一下。@4｜e:加鹽，試試味道。｜l:淋一點橄欖油，配麵包。', '冷藏 3 天。', '冰箱剩的蔬菜切一切都能加。', 3);
+  'c:所有蔬菜切成差不多大小的小丁。｜p:橄欖油炒洋蔥、紅蘿蔔和西洋芹。@5｜o:加番茄、馬鈴薯、高麗菜和水，滾後轉小火@18｜o:放瀝乾的白腰豆，再煮一下。@4｜e:加鹽，試試味道。｜l:淋一點橄欖油，配麵包。', '冷藏 3 天。', '冰箱剩的蔬菜切一切都能加。', 3);
 
 /* —— 泰式 —— */
 R('basilchick', '泰式打拋雞', '泰式', 15, 1, 'd_don', '均衡家常 蛋白質 一人食 運動日', '平底鍋 電鍋', '雞絞肉 300g；九層塔 1把；番茄 1顆；蒜頭 4瓣；辣椒 1根；魚露 1大匙；醬油 1大匙；砂糖 1小匙；檸檬 0.5顆；雞蛋 2顆；白飯 2碗；食用油 1大匙',
-  'c:蒜頭和辣椒切碎，番茄切丁，九層塔摘葉洗淨。｜p:熱油炒香蒜末和辣椒，怕辣就把籽去掉。@1｜p:放絞肉炒散，炒到完全熟透。@4｜s:加魚露、醬油、糖和番茄，炒到醬汁收乾。@2｜p:關火，放九層塔拌一拌，再擠檸檬汁。｜p:另外煎兩顆荷包蛋。@3｜l:配白飯，蛋放在最上面。', '冷藏 2 天。', '九層塔最後放，香氣才不會跑掉。');
+  'c:蒜和辣椒切碎，番茄切丁，九層塔洗淨｜p:熱油炒香蒜末和辣椒，怕辣就把籽去掉。@1｜p:放絞肉炒散，炒到完全熟透。@4｜s:加魚露、醬油、糖和番茄，炒到醬汁收乾。@2｜p:關火，放九層塔拌一拌，再擠檸檬汁。｜p:另外煎兩顆荷包蛋。@3｜l:配白飯，蛋放在最上面。', '冷藏 2 天。', '九層塔最後放，香氣才不會跑掉。');
 R('greencurry', '泰式綠咖哩雞', '泰式', 30, 2, 'd_curry', '蛋白質 家庭 暖胃', '電磁爐 電鍋', '去骨雞腿肉 400g；綠咖哩醬 2大匙；椰奶 400ml；茄子 1根；甜椒 1顆；九層塔 1把；魚露 1大匙；砂糖 1小匙；白飯 3碗；水 100ml',
-  'c:雞腿肉切塊，茄子和甜椒切塊。｜p:鍋裡放三大匙椰奶和綠咖哩醬，小火炒出香味。@3｜p:加雞肉炒到表面變白。@3｜o:倒入剩下的椰奶和水，煮滾後放茄子。@10｜o:加甜椒，雞肉要完全煮熟。@3｜s:用魚露和糖調味，關火放九層塔。｜l:配白飯。', '冷藏 2 天。', '咖哩醬每個牌子辣度不同，先放一半再加。', 3);
+  'c:雞腿肉切塊，茄子和甜椒切塊。｜p:三大匙椰奶加綠咖哩醬，小火炒香@3｜p:加雞肉炒到表面變白。@3｜o:倒入剩下的椰奶和水，煮滾後放茄子。@10｜o:加甜椒，雞肉要完全煮熟。@3｜s:用魚露和糖調味，關火放九層塔。｜l:配白飯。', '冷藏 2 天。', '咖哩醬每個牌子辣度不同，先放一半再加。', 3);
 R('tomyum', '泰式酸辣蝦湯', '泰式', 25, 2, 'd_soup', '清爽 蛋白質', '電磁爐', '帶殼蝦 10隻；蘑菇 150g；番茄 1顆；香茅 2根；檸檬 1顆；魚露 2大匙；辣椒膏 1大匙；香菜 少許；水 700ml',
-  'w:蝦子洗淨、剝殼去腸泥，蝦殼留著。｜o:蝦殼和拍扁的香茅放進水裡煮出味道，再把殼撈掉。@8｜o:放番茄和蘑菇。@4｜o:加辣椒膏和蝦仁，煮到蝦仁變紅、捲起來。@2｜s:關火，加魚露和檸檬汁，試味道。｜l:撒香菜。', '當餐吃完。', '檸檬汁關火後再加，才不會變苦。');
+  'w:蝦子洗淨、剝殼去腸泥，蝦殼留著。｜o:蝦殼和拍扁的香茅加水煮香，撈出蝦殼@8｜o:放番茄和蘑菇。@4｜o:加辣椒膏和蝦仁，煮到蝦仁變紅、捲起來。@2｜s:關火，加魚露和檸檬汁，試味道。｜l:撒香菜。', '當餐吃完。', '檸檬汁關火後再加，才不會變苦。');
 R('padthai', '泰式炒河粉', '泰式', 25, 2, 'd_pasta', '均衡家常 一人食', '平底鍋', '乾河粉 150g；蝦仁 150g；雞蛋 2顆；豆芽菜 150g；韭菜 50g；板豆腐 100g；花生碎 2大匙；魚露 2大匙；砂糖 1.5大匙；檸檬 1顆；食用油 2大匙',
-  'i:河粉用溫水泡到可以彎但還有點硬，瀝乾。@20｜m:魚露、糖和兩大匙檸檬汁調成醬汁。｜p:熱油煎豆腐和蝦仁，蝦仁熟了先盛起來。@4｜p:放河粉和醬汁，加兩大匙水，炒到變軟。@3｜p:推到旁邊，打蛋炒散、炒熟，再和河粉拌勻。@2｜p:加豆芽、韭菜和蝦仁快速拌炒。@1｜l:撒花生碎，附一片檸檬。對花生過敏的人不要加。', '現做現吃。', '河粉不要泡太軟，下鍋還會繼續吸水。');
+  'i:河粉用溫水泡到可以彎但還有點硬，瀝乾。@20｜m:魚露、糖和兩大匙檸檬汁調成醬汁。｜p:熱油煎豆腐和蝦仁，蝦仁熟了先盛起來。@4｜p:放河粉和醬汁，加兩大匙水，炒到變軟。@3｜p:推到旁邊，打蛋炒散、炒熟，再和河粉拌勻。@2｜p:加豆芽、韭菜和蝦仁快速拌炒。@1｜l:配檸檬，花生過敏者勿加花生碎', '現做現吃。', '河粉不要泡太軟，下鍋還會繼續吸水。');
 
 /* —— 中式 —— */
 R('mapo', '家常燒豆腐', '中式', 20, 1, 'd_stew', '均衡家常 蛋白質 預算 一人食', '平底鍋', '板豆腐 1盒；豬絞肉 120g；蒜頭 2瓣；青蔥 1根；醬油 1.5大匙；豆瓣醬 1小匙；太白粉 1小匙；食用油 1大匙；水 200ml',
-  'c:豆腐切塊，用熱鹽水泡一下比較不會破。@5｜p:熱油炒豬絞肉，炒到完全變色。@3｜s:加蒜末和豆瓣醬炒香，不吃辣可以省略豆瓣醬。@1｜o:加醬油、水和豆腐，小火煮入味。@7｜m:太白粉加兩大匙水調勻，慢慢倒進去，輕輕推勻。@1｜l:撒上蔥花。', '冷藏 2 天。', '用鍋鏟背輕推，豆腐比較完整。');
-R('steamfish', '清蒸魚', '中式', 20, 2, 'd_fish', '清爽 蛋白質 家庭', '電鍋', '鱸魚片 300g；薑 1小塊；青蔥 2根；醬油 1.5大匙；米酒 1大匙；食用油 1大匙',
-  'w:魚片沖洗後擦乾，薑和青蔥切絲。｜s:魚放在盤子裡，淋米酒，鋪一半薑絲。｜o:電鍋外鍋一杯水，水滾後放魚蒸到熟，魚肉用筷子一撥就開。@10｜m:倒掉盤裡的水，鋪上蔥絲和剩下的薑絲，淋醬油。｜p:油燒熱，小心地淋在蔥絲上。', '當餐吃完。', '水滾了再放魚，肉質比較緊實。');
+  'c:豆腐切塊，用熱鹽水泡一下比較不會破。@5｜p:熱油炒豬絞肉，炒到完全變色。@3｜s:蒜末與豆瓣醬炒香，不吃辣可省豆瓣醬@1｜o:加醬油、水和豆腐，小火煮入味。@7｜m:太白粉加兩大匙水，慢慢倒入推勻@1｜l:撒上蔥花。', '冷藏 2 天。', '用鍋鏟背輕推，豆腐比較完整。');
+R('steamfish', '清蒸魚', '中式', 20, 2, 'd_fish', '清爽 蛋白質 家庭', '電鍋', '鱸魚片 300g；薑 1小塊；青蔥 2根；醬油 1.5大匙；食用油 1大匙',
+  'w:魚片沖洗後擦乾，薑和青蔥切絲。｜s:魚放盤裡，鋪上一半薑絲｜o:電鍋外鍋一杯水，魚心蒸熟至至少63°C@10｜m:倒掉盤中水，鋪蔥和剩餘薑絲，淋醬油｜p:油燒熱，小心地淋在蔥絲上。', '當餐吃完。', '水滾了再放魚，肉質比較緊實。');
 R('dumplings', '蔬菜煮水餃', '中式', 12, 1, 'd_dumpling', '宿舍 一人食 預算 均衡家常', '電磁爐', '冷凍水餃 20顆；青江菜 2株；紅蘿蔔 0.25根；醬油 1大匙；白醋 1小匙；芝麻油 0.5小匙；水 1500ml',
-  'w:青江菜洗乾淨，紅蘿蔔切薄片。｜o:水滾後放水餃，用湯勺背輕推，避免黏鍋。@3｜o:水再滾就加半杯冷水，重複兩次，煮到水餃浮起、皮有點透明。@6｜o:最後放青菜和紅蘿蔔一起燙熟。@1｜l:瀝乾裝盤，沾醬油、白醋和芝麻油。', '煮好的當餐吃完。', '冷凍水餃不用退冰，直接下鍋。');
+  'w:青江菜洗乾淨，紅蘿蔔切薄片。｜o:水滾後放水餃，用湯勺背輕推，避免黏鍋。@3｜o:滾後加半杯水，重複兩次，餡心務必熟透@6｜o:最後放青菜和紅蘿蔔一起燙熟。@1｜l:瀝乾裝盤，沾醬油、白醋和芝麻油。', '煮好的當餐吃完。', '冷凍水餃不用退冰，直接下鍋。');
 R('congee', '香菇瘦肉粥', '中式', 45, 1, 'd_soup', '暖胃 休息日 清爽', '電鍋', '白米 0.75杯；豬肉絲 120g；乾香菇 4朵；紅蘿蔔 0.25根；薑 3片；鹽 0.75小匙；水 1400ml；青蔥 1根',
-  'i:香菇泡軟切絲，白米洗好泡水。@15｜c:紅蘿蔔切細絲，豬肉絲用一點鹽抓一下。｜o:米、水、薑片和香菇放進電鍋，外鍋一杯半水，煮成粥。@30｜o:開關跳起後放肉絲和紅蘿蔔，攪散，再煮到肉全熟。@8｜s:加鹽，撒蔥花。', '冷藏 2 天，加水煮滾再吃。', '中途攪一攪，粥會更綿。', 3);
+  'i:香菇泡軟切絲，白米洗好泡水。@15｜c:紅蘿蔔切細絲，豬肉絲用一點鹽抓一下。｜o:米、水、薑和香菇放電鍋，外鍋一杯半水@30｜o:跳起後加肉絲和紅蘿蔔，攪散煮熟透@8｜s:加鹽，撒蔥花。', '冷藏 2 天，加水煮滾再吃。', '中途攪一攪，粥會更綿。', 3);
 R('chowmein', '蔬菜豬肉炒麵', '中式', 20, 1, 'd_pasta', '均衡家常 冰箱清空 運動日 預算', '平底鍋', '油麵或熟麵條 300g；豬肉絲 150g；高麗菜 150g；紅蘿蔔 0.5根；香菇 3朵；青蔥 1根；醬油 2大匙；蠔油 1大匙；食用油 1.5大匙',
   'c:高麗菜切絲，紅蘿蔔和香菇切絲，青蔥切段。｜p:熱油炒豬肉絲，炒到變色。@2｜p:加香菇、紅蘿蔔炒香，再放高麗菜。@3｜s:倒入醬油、蠔油和三大匙水煮滾。｜p:放麵條，拌炒到吸乾醬汁。@3｜l:撒上青蔥。', '冷藏 2 天。', '麵先用溫水沖散，比較好炒開。');
 
 /* —— 越式 —— */
 R('springroll', '越式生春捲', '越式', 30, 2, 'd_salad', '清爽 運動日 便當', '電磁爐', '越南米紙 8張；蝦仁 16隻；米線 80g；生菜 8片；小黃瓜 1根；紅蘿蔔 0.5根；薄荷 1把；花生醬 1.5大匙；醬油 1大匙；檸檬 0.5顆',
-  'o:蝦仁燙熟，米線煮軟後沖冷水。@4｜c:小黃瓜和紅蘿蔔切細絲，生菜和薄荷洗淨擦乾。｜w:米紙快速過一下水，鋪在盤子上，等它變軟。｜m:在下方放生菜、米線、蔬菜和薄荷，先捲一圈，再排蝦仁，兩側收進來捲緊。｜m:花生醬加醬油、檸檬汁和一點溫水調成沾醬。對花生過敏可以改用魚露檸檬汁。｜l:對半切，馬上吃口感最好。', '當天吃完，用濕紙巾蓋著避免變乾。', '米紙沾水不要泡太久，它會自己變軟。');
+  'o:蝦仁燙熟，米線煮軟後沖冷水。@4｜c:小黃瓜和紅蘿蔔切絲，生菜薄荷洗淨｜w:米紙快速過一下水，鋪在盤子上，等它變軟。｜m:生菜米線蔬菜薄荷捲一圈，放蝦收邊捲緊｜m:花生醬拌醬油檸檬汁溫水，過敏者勿用｜l:對半切，馬上吃口感最好。', '當天吃完，用濕紙巾蓋著避免變乾。', '米紙沾水不要泡太久，它會自己變軟。');
 R('pho', '越式雞肉河粉', '越式', 45, 2, 'd_ramen', '暖胃 清爽 蛋白質', '電磁爐', '帶骨雞腿 2支；河粉 200g；洋蔥 0.5顆；薑 4片；八角 1顆；肉桂棒 0.5根；魚露 2大匙；豆芽菜 100g；九層塔 少許；檸檬 0.5顆；水 1400ml',
-  'p:洋蔥和薑片用乾鍋烙到有點焦香。@4｜o:加水、雞腿、八角和肉桂，煮滾後撈掉浮沫，轉小火燉到雞肉全熟。@28｜c:雞腿撈起放涼，把肉撕下來。｜s:湯用魚露調味，過濾掉香料。｜o:河粉照包裝時間燙熟，豆芽燙一下。@3｜l:河粉、雞肉和豆芽放進碗裡，沖熱湯，配九層塔和檸檬。', '湯冷藏 2 天，河粉現煮。', '洋蔥和薑先烙過，湯頭會更香甜。');
+  'p:洋蔥和薑片用乾鍋烙到有點焦香。@4｜o:加水、雞腿、八角和肉桂，煮滾撇沫燉熟@28｜c:雞腿撈起放涼，把肉撕下來。｜s:湯用魚露調味，過濾掉香料。｜o:河粉依包裝煮熟，豆芽也須完全煮熟@3｜l:河粉配雞肉和熟豆芽，淋熱湯加塔葉檸檬', '湯冷藏 2 天，河粉現煮。', '洋蔥和薑先烙過，湯頭會更香甜。');
 R('banhmi', '越式法國麵包', '越式', 20, 1, 'd_toast', '早餐 便當 一人食', '平底鍋', '短法國麵包 2條；豬肉片 200g；小黃瓜 0.5根；紅蘿蔔 0.5根；白醋 2大匙；砂糖 1大匙；魚露 1大匙；美乃滋 1大匙；香菜 少許',
-  'm:紅蘿蔔切絲，用白醋和一半的糖醃一下。@10｜p:豬肉片用魚露和剩下的糖抓勻，煎到全熟、有點焦香。@6｜p:麵包剖開，用平底鍋或烤箱烘熱。@2｜l:抹美乃滋，夾小黃瓜、醃紅蘿蔔、豬肉和香菜。', '麵包和料分開放，要吃再夾。', '酸酸甜甜的紅蘿蔔可以多做一點，冷藏一週。');
+  'm:紅蘿蔔切絲，用白醋和一半的糖醃一下。@10｜p:肉片拌魚露和餘糖，煎至全熟微焦@6｜p:麵包剖開，用平底鍋或烤箱烘熱。@2｜l:抹美乃滋，夾黃瓜、醃紅蘿蔔、豬肉香菜', '麵包和料分開放，要吃再夾。', '酸酸甜甜的紅蘿蔔可以多做一點，冷藏一週。');
 
 /* —— 印式 —— */
 R('butterchicken', '印度奶油雞', '印式', 45, 2, 'd_curry', '蛋白質 家庭 暖胃', '平底鍋 電鍋', '去骨雞腿肉 500g；無糖優格 100g；咖哩粉 2大匙；番茄罐頭 1罐；洋蔥 1顆；蒜頭 3瓣；薑 1小塊；奶油 30g；鮮奶油 80ml；鹽 1小匙；白飯 4碗',
-  'm:雞肉切塊，用優格、一半咖哩粉和鹽抓勻，冷藏醃一下。@20｜p:平底鍋放一半奶油，把雞肉煎到表面上色，先盛起來。@5｜p:剩下的奶油炒洋蔥、薑和蒜，炒到金黃。@6｜o:加剩下的咖哩粉和番茄罐頭，小火煮濃。@8｜o:放回雞肉，煮到完全熟透。@10｜s:倒入鮮奶油拌勻，試味道。｜l:配白飯或烤餅。', '冷藏 3 天，冷凍 1 個月。', '用一點點糖可以讓番茄的酸味變柔和。', 4);
+  'm:雞肉切塊，拌優格、半份咖哩粉和鹽冷藏醃@20｜p:用半份奶油煎雞肉，表面上色先盛起@5｜p:剩下的奶油炒洋蔥、薑和蒜，炒到金黃。@6｜o:加剩下的咖哩粉和番茄罐頭，小火煮濃。@8｜o:放回雞肉，煮到完全熟透。@10｜s:倒入鮮奶油拌勻，試味道。｜l:配白飯或烤餅。', '冷藏 3 天，冷凍 1 個月。', '用一點點糖可以讓番茄的酸味變柔和。', 4);
 R('chana', '鷹嘴豆咖哩', '印式', 30, 1, 'd_curry', '植物性 蛋白質 預算 暖胃', '電磁爐 電鍋', '罐頭鷹嘴豆 1罐；番茄 2顆；洋蔥 1顆；蒜頭 3瓣；薑 1小塊；咖哩粉 1.5大匙；食用油 1.5大匙；鹽 1小匙；菠菜 100g；白飯 2碗；水 200ml',
   'c:洋蔥、薑、蒜切碎，番茄切丁。｜p:熱油把洋蔥炒到金黃。@7｜s:加薑、蒜和咖哩粉炒香。@1｜o:放番茄和鹽，煮到番茄變成醬。@6｜o:加瀝乾的鷹嘴豆和水，小火煮。@12｜p:最後放菠菜拌軟。@1｜l:配白飯。', '冷藏 3 天，隔天更入味。', '壓碎幾顆鷹嘴豆，醬汁會自然變稠。');
 R('dal', '印度紅扁豆湯', '印式', 30, 1, 'd_soup', '植物性 暖胃 預算 清爽 休息日', '電磁爐', '紅扁豆 150g；番茄 1顆；洋蔥 0.5顆；蒜頭 2瓣；薑黃粉 0.5小匙；孜然 1小匙；食用油 1大匙；鹽 1小匙；水 800ml',
-  'w:紅扁豆洗到水變清。｜o:紅扁豆、薑黃粉和水煮滾，撈掉浮沫，轉小火煮到軟爛。@18｜p:另一個鍋子熱油，炒孜然、洋蔥和蒜頭。@5｜p:加番茄丁炒軟。@3｜m:把炒料倒進豆湯裡，加鹽拌勻。@2｜l:配飯或麵包。', '冷藏 3 天，會變濃，加水煮開就好。', '紅扁豆不用泡水，是很快的豆子。', 3);
+  'w:紅扁豆洗到水變清。｜o:紅扁豆加薑黃粉和水煮滾，撇沫小火煮軟@18｜p:另一個鍋子熱油，炒孜然、洋蔥和蒜頭。@5｜p:加番茄丁炒軟。@3｜m:把炒料倒進豆湯裡，加鹽拌勻。@2｜l:配飯或麵包。', '冷藏 3 天，會變濃，加水煮開就好。', '紅扁豆不用泡水，是很快的豆子。', 3);
 
 /* —— 法式 —— */
 R('frenchtoast', '法式吐司', '法式', 15, 1, 'd_toast', '早餐 點心 宿舍', '平底鍋', '厚片吐司 2片；雞蛋 2顆；牛奶 100ml；砂糖 1大匙；奶油 15g；蜂蜜 1大匙；草莓 6顆',
-  'm:雞蛋、牛奶和糖攪勻，倒進淺盤。｜i:吐司放進去，兩面都吸飽蛋液。@4｜p:奶油小火融化，把吐司兩面慢慢煎到金黃、中心熟透。@7｜l:放上草莓，淋一點蜂蜜。一歲以下的寶寶不能吃蜂蜜。', '現做現吃。', '隔夜變乾的吐司最適合。');
+  'm:雞蛋、牛奶和糖攪勻，倒進淺盤。｜i:吐司放進去，兩面都吸飽蛋液。@4｜p:奶油小火煎吐司，兩面金黃、中心熟透@7｜l:擺草莓淋蜂蜜，未滿一歲禁食蜂蜜', '現做現吃。', '隔夜變乾的吐司最適合。');
 R('onionsoup', '法式洋蔥湯', '法式', 60, 2, 'd_soup', '暖胃 家庭', '電磁爐 烤箱', '洋蔥 3顆；奶油 30g；麵粉 1大匙；雞高湯 900ml；法國麵包 4片；起司絲 80g；鹽 0.5小匙；黑胡椒 少許',
-  'c:洋蔥切細絲。｜p:奶油融化，用小火慢慢炒洋蔥，炒到深金色。@30｜s:撒麵粉拌勻，再炒一下。@1｜o:倒入高湯，小火煮。@15｜e:用鹽和黑胡椒調味。｜i:湯盛進耐熱碗，放麵包和起司，用烤箱 200 度烤到起司融化。@6｜l:碗很燙，請用隔熱手套。', '湯冷藏 3 天，麵包和起司吃之前再放。', '炒洋蔥要有耐心，甜味都從這裡來。', 3);
+  'c:洋蔥切細絲。｜p:奶油融化，用小火慢慢炒洋蔥，炒到深金色。@30｜s:撒麵粉拌勻，再炒一下。@1｜o:倒入高湯，小火煮。@15｜e:用鹽和黑胡椒調味。｜i:耐熱碗盛湯，加麵包起司，200°C烤融@6｜l:碗很燙，請用隔熱手套。', '湯冷藏 3 天，麵包和起司吃之前再放。', '炒洋蔥要有耐心，甜味都從這裡來。', 3);
 R('ratatouille', '普羅旺斯燉菜', '法式', 45, 1, 'd_stew', '植物性 清爽 當季 家庭', '平底鍋 電磁爐', '茄子 1根；櫛瓜 1根；甜椒 1顆；番茄 3顆；洋蔥 1顆；蒜頭 3瓣；橄欖油 3大匙；鹽 1小匙；乾燥香草 1小匙',
   'c:所有蔬菜切成差不多大小的塊。｜p:用橄欖油把茄子和櫛瓜煎到上色，盛起來。@7｜p:同一鍋炒洋蔥、蒜頭和甜椒。@6｜o:放番茄和香草，煮到出汁。@8｜o:把茄子和櫛瓜放回去，小火燉到軟。@15｜e:加鹽，試味道。', '冷藏 3 天，冷吃熱吃都可以。', '配飯、麵包或煎蛋都很搭。', 3);
 R('stewcream', '奶油燉雞', '法式', 40, 1, 'd_stew', '暖胃 均衡家常 家庭', '電磁爐', '去骨雞腿肉 400g；馬鈴薯 2顆；紅蘿蔔 1根；洋蔥 1顆；花椰菜 100g；奶油 25g；麵粉 2.5大匙；牛奶 400ml；水 300ml；鹽 1小匙',
-  'c:雞肉、馬鈴薯和紅蘿蔔切塊，洋蔥切片。｜p:奶油融化後炒洋蔥和雞肉，炒到雞肉變白。@5｜m:撒麵粉拌到看不見白粉。@1｜o:分次加水和牛奶攪勻，放馬鈴薯和紅蘿蔔，小火煮，記得常常攪。@18｜o:加花椰菜煮熟，雞肉也要全熟。@4｜s:加鹽調味。｜l:配飯或麵包。', '冷藏 2 天，用小火邊攪邊加熱。', '牛奶分次倒，才不會結粉塊。', 4);
+  'c:雞肉、馬鈴薯和紅蘿蔔切塊，洋蔥切片。｜p:奶油融化後炒洋蔥和雞肉，炒到雞肉變白。@5｜m:撒麵粉拌到看不見白粉。@1｜o:拌入水和奶，放薯塊和紅蘿蔔慢煮勤攪@18｜o:加花椰菜煮熟，雞肉也要全熟。@4｜s:加鹽調味。｜l:配飯或麵包。', '冷藏 2 天，用小火邊攪邊加熱。', '牛奶分次倒，才不會結粉塊。', 4);
 
 /* —— 墨西哥 —— */
 R('tacos', '雞肉塔可', '墨西哥', 25, 1, 'd_salad', '蛋白質 家庭 運動日', '平底鍋', '雞胸肉 300g；玉米餅皮 6張；番茄 2顆；洋蔥 0.5顆；酪梨 1顆；萊姆 1顆；孜然 1小匙；紅椒粉 1小匙；鹽 0.75小匙；香菜 少許；食用油 1大匙',
-  'm:雞胸肉切條，用孜然、紅椒粉、鹽和油抓勻。@10｜c:番茄和洋蔥切小丁，加萊姆汁和一點鹽，就是莎莎醬。｜p:平底鍋把雞肉煎到完全熟透。@7｜p:餅皮乾烙到變軟。@2｜c:酪梨切片。｜l:餅皮放雞肉、莎莎醬、酪梨和香菜，折起來吃。', '料分開冷藏 2 天。', '雞胸肉切條再煎，熟得快也比較嫩。');
+  'm:雞胸肉切條，用孜然、紅椒粉、鹽和油抓勻。@10｜c:番茄和洋蔥切丁，加萊姆汁與鹽做莎莎醬｜p:平底鍋把雞肉煎到完全熟透。@7｜p:餅皮乾烙到變軟。@2｜c:酪梨切片。｜l:餅皮包雞肉、莎莎醬、酪梨和香菜', '料分開冷藏 2 天。', '雞胸肉切條再煎，熟得快也比較嫩。');
 R('quesadilla', '起司玉米薄餅', '墨西哥', 12, 1, 'd_pancake', '宿舍 點心 早餐 一人食', '平底鍋', '墨西哥薄餅 2張；起司絲 100g；玉米粒 80g；甜椒 0.5顆；青蔥 1根',
-  'c:甜椒切小丁，青蔥切碎。｜m:起司、玉米、甜椒和青蔥拌一拌，鋪在半邊薄餅上，對折。｜p:平底鍋不放油，小火把兩面烙到金黃、起司融化。@5｜c:稍微放涼再切，起司才不會流出來。@1｜l:配番茄或優格沾醬。', '現做現吃。', '冰箱剩的雞肉、火腿也可以包進去。');
+  'c:甜椒切小丁，青蔥切碎。｜m:起司玉米甜椒拌蔥，鋪半張薄餅再對折｜p:不放油，小火烙至兩面金黃、起司融化@5｜c:稍微放涼再切，起司才不會流出來。@1｜l:配番茄或優格沾醬。', '現做現吃。', '冰箱剩的雞肉、火腿也可以包進去。');
 R('burritobowl', '墨西哥飯碗', '墨西哥', 25, 1, 'd_don', '均衡家常 便當 植物性 運動日', '電鍋 平底鍋', '白飯 2碗；罐頭黑豆 0.5罐；玉米粒 100g；番茄 1顆；酪梨 1顆；生菜 4片；起司絲 40g；萊姆 0.5顆；孜然 0.5小匙；鹽 0.5小匙',
   'w:生菜洗淨擦乾切絲，番茄切丁。｜p:黑豆沖水瀝乾，和玉米、孜然、鹽一起炒熱。@4｜m:白飯拌一點萊姆汁。｜c:酪梨切片。｜l:飯鋪底，把所有材料排上去，撒起司。', '生菜和酪梨要吃再放。', '想要更多蛋白質，加煎雞肉或蛋都可以。');
 
 /* —— 地中海 —— */
 R('greek', '希臘沙拉', '地中海', 10, 1, 'd_salad', '清爽 植物性 宿舍', '不用開火', '番茄 2顆；小黃瓜 1根；紫洋蔥 0.25顆；黑橄欖 10顆；菲達起司 80g；橄欖油 2大匙；檸檬 0.5顆；乾燥奧勒岡 0.5小匙；鹽 少許',
-  'w:蔬菜洗乾淨，用冷開水再沖一次。｜c:番茄和小黃瓜切塊，紫洋蔥切絲、泡冰水去辛辣。@5｜m:橄欖油、檸檬汁、奧勒岡和鹽調成醬汁。｜m:全部拌勻，最後放起司。｜l:配麵包或烤雞肉。', '當餐吃完。', '起司本身有鹹味，鹽少放一點。');
+  'w:蔬菜洗乾淨，用冷開水再沖一次。｜c:番茄黃瓜切塊，紫洋蔥切絲泡冰水@5｜m:橄欖油、檸檬汁、奧勒岡和鹽調成醬汁。｜m:全部拌勻，最後放起司。｜l:配麵包或烤雞肉。', '當餐吃完。', '起司本身有鹹味，鹽少放一點。');
 R('salmon', '檸檬香草烤鮭魚', '地中海', 25, 1, 'd_fish', '蛋白質 清爽 運動日 均衡家常', '烤箱 氣炸鍋', '鮭魚片 300g；馬鈴薯 2顆；蘆筍 150g；檸檬 1顆；橄欖油 2大匙；乾燥香草 1小匙；鹽 0.75小匙',
-  'c:馬鈴薯切薄片，檸檬半顆切片，蘆筍削掉老皮。｜i:馬鈴薯拌一匙油和鹽，烤箱 200 度先烤。@12｜s:鮭魚抹鹽、香草和油，放檸檬片，和蘆筍一起放上烤盤。｜i:再烤到鮭魚中心熟透、可以輕鬆撥開。@12｜l:擠上檸檬汁。', '冷藏 2 天。', '用氣炸鍋時，改 180 度，時間差不多。');
+  'c:馬鈴薯和半顆檸檬切片，蘆筍去老皮｜i:薯片拌一匙油和鹽，200°C先烤@12｜s:鮭魚抹鹽、香草和油，鋪檸檬配蘆筍｜i:再烤到鮭魚中心熟透、可以輕鬆撥開。@12｜l:擠上檸檬汁。', '冷藏 2 天。', '用氣炸鍋時，改 180 度，時間差不多。');
 R('shakshuka', '番茄燉蛋', '地中海', 25, 1, 'd_stew', '蛋白質 早餐 暖胃 植物性', '平底鍋', '番茄罐頭 1罐；洋蔥 0.5顆；甜椒 1顆；蒜頭 2瓣；雞蛋 4顆；孜然 1小匙；紅椒粉 1小匙；橄欖油 2大匙；鹽 0.75小匙；麵包 2片',
-  'c:洋蔥、甜椒切丁，蒜頭切碎。｜p:橄欖油炒洋蔥和甜椒到變軟。@6｜s:加蒜末、孜然和紅椒粉炒香。@1｜o:倒番茄罐頭和鹽，小火煮到濃稠。@8｜p:用湯匙挖四個凹槽，把蛋打進去，蓋上鍋蓋煮到喜歡的熟度。@6｜l:直接端上桌，用麵包沾著吃。', '醬可以冷藏 3 天，蛋現煮。', '蓋鍋蓋燜，蛋白才會熟得均勻。');
+  'c:洋蔥、甜椒切丁，蒜頭切碎。｜p:橄欖油炒洋蔥和甜椒到變軟。@6｜s:加蒜末、孜然和紅椒粉炒香。@1｜o:倒番茄罐頭和鹽，小火煮到濃稠。@8｜p:挖四個凹槽打入雞蛋，加蓋煮至全熟@6｜l:直接端上桌，用麵包沾著吃。', '醬可以冷藏 3 天，蛋現煮。', '蓋鍋蓋燜，蛋白才會熟得均勻。');
 R('hummus', '鷹嘴豆泥', '地中海', 10, 1, 'd_soup', '植物性 點心 清爽 宿舍', '調理機', '罐頭鷹嘴豆 1罐；芝麻醬 2大匙；檸檬 1顆；蒜頭 1瓣；橄欖油 2大匙；冷水 3大匙；鹽 0.5小匙',
-  'w:鷹嘴豆瀝乾、沖水。｜m:芝麻醬和檸檬汁先用調理機打到變白。@1｜m:加鷹嘴豆、蒜頭、鹽和橄欖油，邊打邊加冷水，打到滑順。@3｜l:盛碗，淋一點橄欖油，配蔬菜棒或麵包。', '密封冷藏 4 天。', '加冰水打，口感更綿密。', 3);
+  'w:鷹嘴豆瀝乾、沖水。｜m:芝麻醬和檸檬汁先用調理機打到變白。@1｜m:加入豆、蒜、鹽和油，邊打邊加水至滑順@3｜l:盛碗，淋一點橄欖油，配蔬菜棒或麵包。', '密封冷藏 4 天。', '加冰水打，口感更綿密。', 3);
 
 /* —— 印尼 —— */
-R('nasigoreng', '印尼炒飯', '印尼', 20, 1, 'd_don', '均衡家常 冰箱清空 一人食 預算', '平底鍋', '隔夜白飯 2碗；雞胸肉 150g；蝦仁 80g；雞蛋 2顆；紅蔥頭 3顆；蒜頭 2瓣；甜醬油 2大匙；醬油 1小匙；食用油 2大匙；小黃瓜 0.5根',
-  'c:雞胸肉切小丁，紅蔥頭和蒜頭切碎，小黃瓜切片。｜p:熱油炒香紅蔥頭和蒜頭。@2｜p:放雞肉和蝦仁，炒到全熟。@4｜p:加冷飯壓散，倒甜醬油和醬油，大火炒勻、炒熱。@4｜p:另外煎荷包蛋。@3｜l:飯上放蛋，旁邊擺小黃瓜。', '冷藏 1 天，吃之前完全加熱。', '沒有甜醬油，用醬油加一點黑糖代替。');
+R('nasigoreng', '印尼炒飯', '印尼', 20, 1, 'd_don', '均衡家常 冰箱清空 一人食 預算', '平底鍋', '冷藏白飯 2碗；雞胸肉 150g；蝦仁 80g；雞蛋 2顆；紅蔥頭 3顆；蒜頭 2瓣；甜醬油 2大匙；醬油 1小匙；食用油 2大匙；小黃瓜 0.5根',
+  'c:雞胸切丁，紅蔥頭和蒜切碎，小黃瓜切片｜p:熱油炒香紅蔥頭和蒜頭。@2｜p:放雞肉和蝦仁，炒到全熟。@4｜p:壓散冷飯，加甜醬油和醬油大火炒透@4｜p:另外煎荷包蛋。@3｜l:飯上放蛋，旁邊擺小黃瓜。', '冷藏 1 天，吃之前完全加熱。', '沒有甜醬油，用醬油加一點黑糖代替。');
 R('satay', '沙嗲雞肉串', '印尼', 35, 2, 'd_fish', '蛋白質 家庭 點心', '平底鍋 氣炸鍋', '去骨雞腿肉 400g；花生醬 3大匙；椰奶 100ml；醬油 1.5大匙；薑黃粉 0.5小匙；砂糖 1大匙；檸檬 0.5顆；小黃瓜 1根；竹籤 8支',
-  'i:竹籤泡水，比較不會烤焦。@15｜m:雞肉切小塊，用薑黃粉、一大匙醬油和一半糖抓勻，冷藏醃一下。@15｜m:串上竹籤。｜p:平底鍋中火煎，四面都煎到上色、完全熟透；用氣炸鍋是 190 度 12 分鐘。@12｜o:花生醬、椰奶、剩下的醬油和糖小火煮成沾醬，加檸檬汁。@3｜l:配小黃瓜，沾花生醬吃。對花生過敏請不要做這道。', '雞肉串冷藏 2 天。', '沾醬太稠就加一點熱水。', 3);
+  'i:竹籤泡水，比較不會烤焦。@15｜m:雞塊拌薑黃、一匙醬油和半份糖冷藏醃@15｜m:串上竹籤。｜p:中火煎到各面上色，中心至少74°C@12｜o:花生醬椰奶加餘下醬油和糖煮勻，淋檸檬@3｜l:配黃瓜蘸花生醬，花生過敏請避開這道菜', '雞肉串冷藏 2 天。', '沾醬太稠就加一點熱水。', 3);
 R('gadogado', '加多加多溫沙拉', '印尼', 30, 1, 'd_salad', '植物性 清爽 蛋白質', '電磁爐', '高麗菜 150g；豆芽菜 100g；四季豆 100g；馬鈴薯 1顆；板豆腐 150g；白煮蛋 2顆；花生醬 3大匙；醬油 1大匙；檸檬 0.5顆；砂糖 1小匙；熱水 5大匙',
-  'o:馬鈴薯切塊煮軟。@12｜o:高麗菜、四季豆和豆芽菜分別燙熟，四季豆一定要煮透。@6｜p:豆腐切塊煎到金黃。@6｜m:花生醬、醬油、檸檬汁、糖和熱水調成醬。｜l:蔬菜、豆腐和切半的蛋排好，淋上花生醬。', '醬和菜分開冷藏 2 天。', '四季豆沒煮熟會讓肚子不舒服，要煮到變軟。');
+  'o:馬鈴薯切塊煮軟。@12｜o:高麗菜、四季豆和豆芽分別煮透@6｜p:豆腐切塊煎到金黃。@6｜m:花生醬、醬油、檸檬汁、糖和熱水調成醬。｜l:蔬菜、豆腐和切半的蛋排好，淋上花生醬。', '醬和菜分開冷藏 2 天。', '四季豆沒煮熟會讓肚子不舒服，要煮到變軟。');
 
 /* —— 早餐・點心・宿舍 —— */
 R('eggsandwich', '雞蛋沙拉三明治', '日式', 15, 1, 'd_toast', '早餐 便當 一人食 運動日', '電磁爐', '吐司 4片；雞蛋 3顆；美乃滋 2大匙；牛奶 1大匙；鹽 少許；黑胡椒 少許；生菜 2片',
   'o:雞蛋從冷水開始煮，水滾後再煮到全熟。@10｜w:放進冷水冷卻，剝殼。｜m:蛋壓碎，加美乃滋、牛奶、鹽和黑胡椒拌勻。｜l:吐司鋪生菜和蛋沙拉，蓋上另一片，對切。', '冷藏，當天吃完。', '想加鮪魚，瀝乾油水再拌進去。');
 R('pancakes', '鬆餅', '法式', 20, 1, 'd_pancake', '早餐 點心 家庭', '平底鍋', '低筋麵粉 150g；泡打粉 1.5小匙；雞蛋 1顆；牛奶 140ml；砂糖 1.5大匙；奶油 20g；蜂蜜 適量；藍莓 1把',
-  'm:蛋、牛奶、糖和融化的奶油攪勻。｜m:篩入麵粉和泡打粉，拌到看不見乾粉就停，靜置。@5｜p:平底鍋小火，舀一勺麵糊，冒出小泡泡再翻面。@2｜p:另一面煎到金黃。@1.5｜l:疊起來，放水果，淋蜂蜜。一歲以下的寶寶不能吃蜂蜜。', '放涼後冷凍 2 週，用小烤箱回烤。', '麵糊不要攪太久，鬆餅才會蓬。');
+  'm:蛋、牛奶、糖和融化的奶油攪勻。｜m:篩入麵粉和泡打粉，拌至無乾粉後靜置@5｜p:小火倒入一勺麵糊，冒小泡再翻面@2｜p:另一面煎到金黃。@1.5｜l:疊餅放水果，未滿一歲不可吃蜂蜜', '放涼後冷凍 2 週，用小烤箱回烤。', '麵糊不要攪太久，鬆餅才會蓬。');
 R('oats', '水果優格燕麥杯', '地中海', 5, 1, 'd_pudding', '早餐 宿舍 一人食 運動日', '不用開火', '即食燕麥 80g；無糖優格 200g；牛奶 120ml；香蕉 1根；草莓 6顆；蜂蜜 1大匙',
-  'm:燕麥、優格和牛奶拌勻，分裝到兩個杯子。｜i:放冰箱冷藏一晚，或至少兩小時。｜c:香蕉切片，草莓洗淨對切。｜l:吃之前放上水果，淋蜂蜜。一歲以下的寶寶不能吃蜂蜜。', '冷藏 2 天，水果當天放。', '前一晚做好，早上打開冰箱就能吃。');
+  'm:燕麥、優格和牛奶拌勻，分裝到兩個杯子。｜i:放冰箱冷藏一晚，或至少兩小時。｜c:香蕉切片，草莓洗淨對切。｜l:最後放水果，未滿一歲不可吃蜂蜜', '冷藏 2 天，水果當天放。', '前一晚做好，早上打開冰箱就能吃。');
 R('pudding', '焦糖布丁', '法式', 50, 2, 'd_pudding', '點心 家庭', '電鍋', '雞蛋 3顆；牛奶 350ml；砂糖 40g；焦糖用砂糖 50g；水 1大匙；香草精 0.5小匙',
-  'o:焦糖用的糖和水小火煮成琥珀色，小心燙，馬上倒進杯子。@5｜o:牛奶和糖加熱到糖融化，不要煮滾。@3｜m:蛋打散，慢慢倒進溫牛奶攪勻，過篩兩次。｜o:倒進杯子，蓋鋁箔紙，電鍋留縫蒸到搖一搖只有中心微微晃動。@18｜i:放涼後冷藏。@120｜l:用刀子沿邊劃一圈，倒扣。', '密封冷藏 2 天。', '過篩兩次，口感最滑。', 4);
+  'o:糖水小火煮成琥珀色，倒入耐熱杯防燙@5｜o:牛奶和糖加熱到糖融化，不要煮滾。@3｜m:蛋打散，慢慢倒進溫牛奶攪勻，過篩兩次。｜o:分杯蓋鋁箔，電鍋蒸至蛋液完全凝固@18｜i:放涼後冷藏。@120｜l:用刀子沿邊劃一圈，倒扣。', '密封冷藏 2 天。', '過篩兩次，口感最滑。', 4);
 R('strawcake', '草莓鮮奶油蛋糕杯', '日式', 20, 1, 'd_cake', '點心 家庭', '不用開火', '海綿蛋糕 150g；草莓 12顆；鮮奶油 200ml；砂糖 1.5大匙',
-  'w:草莓洗淨、完全擦乾，一半切片。｜m:冰的鮮奶油加糖，打到可以拉出小彎鉤。@5｜c:蛋糕切小方塊。｜l:杯子裡一層蛋糕、一層鮮奶油、一層草莓，重複兩次，最上面放一顆完整的草莓。｜i:冷藏一下更好吃。@30', '冷藏，隔天前吃完。', '碗和打蛋器先冰過，鮮奶油比較好打發。', 3);
+  'w:草莓洗淨、完全擦乾，一半切片。｜m:冰的鮮奶油加糖，打到可以拉出小彎鉤。@5｜c:蛋糕切小方塊。｜l:蛋糕、鮮奶油和草莓疊兩輪，頂上放整顆｜i:冷藏一下更好吃。@30', '冷藏，隔天前吃完。', '碗和打蛋器先冰過，鮮奶油比較好打發。', 3);
 R('mugcake', '微波馬克杯蛋糕', '墨西哥', 5, 1, 'd_cake', '點心 宿舍 一人食', '微波爐', '鬆餅粉 4大匙；可可粉 1大匙；雞蛋 1顆；牛奶 3大匙；食用油 1大匙；砂糖 1大匙；巧克力 2塊',
-  'm:所有材料（巧克力先不放）在大馬克杯裡攪到沒有顆粒，麵糊不要超過杯子一半。｜m:把巧克力壓進中間。｜i:微波爐 700W 加熱，中心沒有流動的麵糊就好，不夠再加 10 秒。@1.5｜i:杯子很燙，放一下再吃。@1', '現做現吃。', '要用可以微波的杯子。', 1);
+  'm:巧克力先留著，其餘拌勻，麵糊勿過半杯｜m:把巧克力壓進中間。｜i:700W微波至熟，未熟每次續加10秒@1.5｜i:杯子很燙，放一下再吃。@1', '現做現吃。', '要用可以微波的杯子。', 1);
 R('pumpkinsoup', '電鍋南瓜濃湯', '法式', 35, 1, 'd_soup', '暖胃 植物性 早餐 休息日', '電鍋 調理機', '南瓜 400g；洋蔥 0.5顆；牛奶 300ml；奶油 10g；鹽 0.5小匙；水 100ml',
-  'c:南瓜去籽切塊，洋蔥切片。｜o:南瓜、洋蔥、水和奶油放進電鍋，外鍋一杯水蒸軟。@22｜m:加牛奶，用調理機打到滑順。熱湯先放涼一點再打，蓋子不要全密封。@2｜o:倒回鍋子小火加熱，不要大滾。@3｜e:加鹽調味。', '冷藏 2 天。', '南瓜皮洗乾淨可以一起打，顏色會深一點。');
+  'c:南瓜去籽切塊，洋蔥切片。｜o:南瓜洋蔥加水和奶油，外鍋一杯水蒸軟@22｜m:湯稍涼加鮮奶，蓋子留氣孔再打勻@2｜o:倒回鍋子小火加熱，不要大滾。@3｜e:加鹽調味。', '冷藏 2 天。', '南瓜皮洗乾淨可以一起打，顏色會深一點。');
 R('airveg', '氣炸綜合蔬菜', '地中海', 20, 1, 'd_salad', '植物性 清爽 宿舍 冰箱清空', '氣炸鍋 烤箱', '花椰菜 150g；甜椒 1顆；蘑菇 100g；紅蘿蔔 1根；橄欖油 1.5大匙；鹽 0.5小匙；黑胡椒 少許；起司粉 1大匙',
   'w:蔬菜洗淨、擦乾，切成一口大小。｜m:用橄欖油、鹽和黑胡椒拌勻。｜i:氣炸鍋 180 度，中途翻一次。@14｜l:撒起司粉。', '冷藏 2 天。', '紅蘿蔔切薄一點，才會一起熟。');
 R('braisedchick', '番茄燉雞', '地中海', 40, 1, 'd_stew', '蛋白質 均衡家常 暖胃 便當', '電磁爐', '去骨雞腿肉 400g；番茄罐頭 1罐；洋蔥 1顆；蘑菇 150g；蒜頭 3瓣；橄欖油 1.5大匙；鹽 1小匙；乾燥香草 1小匙；白飯 3碗',
-  'c:雞腿肉切大塊，洋蔥切片，蘑菇對切。｜p:橄欖油把雞肉兩面煎到金黃。@6｜p:加洋蔥、蒜頭和蘑菇炒香。@4｜o:倒番茄罐頭和香草，小火燉到雞肉全熟、醬汁變濃。@20｜s:加鹽，試味道。｜l:配飯、麵或麵包。', '冷藏 3 天，冷凍 1 個月。', '先煎再燉，肉會更香。', 3);
+  'c:雞腿肉切大塊，洋蔥切片，蘑菇對切。｜p:橄欖油把雞肉兩面煎到金黃。@6｜p:加洋蔥、蒜頭和蘑菇炒香。@4｜o:加罐裝番茄和香草，小火燉至雞熟醬濃@20｜s:加鹽，試味道。｜l:配飯、麵或麵包。', '冷藏 3 天，冷凍 1 個月。', '先煎再燉，肉會更香。', 3);
 
 /* 布嚕健康 · 內容資料：食材、動作、課程、器材、示範紀錄 */
 
@@ -12607,7 +12607,7 @@ const AI = {
   err(e) { const c = e && e.code || ''; if (c === 'not_granted') { AI.off = 'no'; return 'AI 未啟用，先用本機功能'; } if (c === 'rate_limited') return '問得有點多，休息一下再試。'; if (c === 'aborted') return ''; return '這次沒有成功，再試一次看看。'; },
   async text(input, o = {}) { if (!AI.ok) throw { code: 'off' }; const r = await AI.s(input, Object.assign({ modelTier: 'default' }, o)); return r; },
   async json(input, o = {}) { if (!AI.ok) throw { code: 'off' }; if (AI.s.json) return await AI.s.json(input, Object.assign({ modelTier: 'default' }, o)); const r = await AI.s(input, o); return JSON.parse(r.text.replace(/^[\s\S]*?([[{])/, '$1').replace(/[^\]}]*$/, '')); },
-  rules: '你在「布嚕健康」裡工作。使用繁體中文、台灣用語，語氣溫柔、簡短、具體，不用表情符號。原則：以均衡營養、規律用餐為核心；不做限制進食、強制節食或用運動抵銷食物；不給食物好壞評分，不談熱量超標、體重或身材；不因為吃了什麼就安排運動；休息日一樣正常吃飯。涉及疾病、特殊營養需求或醫療飲食，請對方以醫師或營養師的方案為準。沒有可靠來源就不要寫營養數字。肉類、蛋、海鮮的做法要寫到完全熟透。'
+  rules: '你在「布嚕健康」裡工作。使用繁體中文、台灣用語，語氣溫柔、簡短、具體，不用表情符號。原則：以均衡營養、規律用餐為核心；不做限制進食、強制節食或用運動抵銷食物；不給食物好壞評分，不談熱量超標、體重或身材；不因為吃了什麼就安排運動；休息日一樣正常吃飯。涉及疾病、特殊營養需求或醫療飲食，請對方以醫師或營養師的方案為準。沒有可靠來源就不要寫營養數字。只推薦無酒精配方，肉類、蛋、海鮮須完全熟透。新創作的食譜，每個步驟、提示和保存說明各在 20 字內。保留安全資訊，過長時分步寫。'
 };
 const RECIPE_FMT = '只輸出 JSON：{"n":"菜名","cu":"料理分類","min":總分鐘數,"lv":1到3,"sv":人份數,"tools":["廚具"],"ing":[{"n":"食材","q":數字,"u":"單位"}],"steps":[{"a":"動作代碼","t":"步驟文字","m":需要計時的分鐘數或0}],"keep":"保存方式","tip":"小提醒"}。動作代碼只能用：t取材 w清洗 c切 m攪拌 p煎炒 o燉煮蒸 s調味 i等待 e試味 l擺盤。份量不確定的食材 q 用 0、u 寫「適量」。步驟 4 到 8 個，每步一到兩句。';
 
@@ -12936,7 +12936,7 @@ ACTS.lgdel = id => { const x = DB.get('move', id); DB.del('move', id); Sheet.clo
 
 /* 健康廚房：食譜、冰箱、採買、餐單、伙食、AI 小廚師、食譜匯入 */
 const allRecipes = () => [...RCP, ...DB.all('mine')], getRecipe = id => RCP.find(r => r.id === id) || DB.get('mine', id);
-const rImg = r => r.ph ? pimg(r.ph, r.n) : Life.photo(r) || img(r.own ? r.im || mealImg(r.n) : 'd_' + r.id, r.n);
+const rImg = (r,hero=false) => r.ph ? pimg(r.ph, r.n) : Life.photo(r,hero) || img(r.own ? r.im || mealImg(r.n) : 'd_' + r.id, r.n);
 const avoid = r => { const a = DB.pref('allergy', []); return allergensOf(r).filter(x => a.includes(x)); };
 const seasonSet = () => SEASON[new Date().getMonth() + 1].split(' '), inSeason = r => r.ing.some(i => seasonSet().some(s => i.n === s || (i.n.includes(s) && !/罐|醬/.test(i.n))));
 const fkey = n => foodOf(n).k, inFridge = n => { const k = fkey(n); const item=window.BluuPantry?.find(n);
@@ -12971,23 +12971,60 @@ ACTS.rq = v => { K.q = v; clearTimeout(K.qt); K.qt = setTimeout(() => { UI.rende
 const scaleQ = (r, sv) => i => i.q ? nq(i.q * sv / (r.sv || 2), i.u) : i.u || '適量';
 ACTS.recipe = id => { const r = getRecipe(id); if (r) openRecipe(r); };
 function openRecipe(r, o = {}) {
+  let pane=0;
   K.sv[r.id] = K.sv[r.id] || (o.keep ? r.sv : DB.pref('people', 0) || r.sv || 2);
   Sheet.open({
-    title: r.n, live: 1, rid: r.id, tools: () => o.temp ? '' : icoBtn('favr:' + r.id, 'heart', '收藏食譜', DB.pref('favr', []).includes(r.id) ? 'on' : ''),
+    title: r.n, live: 1, rid: r.id,
+    recipePane(n){
+      if(![0,1,2].includes(n)||pane===n)return;
+      pane=n;Sheet.refresh();
+      const button=$('#modal .recipeTabs [aria-pressed=true]');
+      if(button){button.focus({preventScroll:true});if(button.getBoundingClientRect().top<$('#modal .body').getBoundingClientRect().top)button.scrollIntoView({block:'nearest'})}
+    },tools: () => o.temp ? '' : icoBtn('favr:' + r.id, 'heart', '收藏食譜', DB.pref('favr', []).includes(r.id) ? 'on' : ''),
     body: () => {
       const sv = K.sv[r.id], sq = scaleQ(r, sv), al = allergensOf(r), bad = avoid(r), nt = DB.get('rnote', r.id), hs = DB.all('cooked').filter(c => c.r === r.id).sort((a, b) => a.d < b.d ? 1 : -1);
-      return h`<div class="hero">${rImg(r)}</div>${bad.length ? h`<div class="card" style="margin-top:12px;background:var(--peach);box-shadow:none"><b>含有你要避開的：${bad.join('、')}</b><p class="note" style="color:var(--ink)">建議換一道，或請芝芝替換食材。</p></div>` : ''}<div class="facts"><div><span>料理時間</span><b>${r.min} 分鐘</b></div><div><span>難度</span><b>${['', '簡單', '普通', '需要耐心'][r.lv] || '普通'}</b></div><div><span>分類</span><b>${r.cu}</b></div></div>
-      ${window.BluuCooking?.recipe(r)||''}
-      ${o.temp ? chefEdit() : ''}<div class="row no" style="justify-content:space-between;margin-top:22px"><h3 style="font-size:19px">食材</h3><div class="step">${icoBtn(`rsv:${r.id}:-1`, 'minus', '減少人份')}<b>${sv} 人份</b>${icoBtn(`rsv:${r.id}:1`, 'plus', '增加人份')}</div></div>
-      <div class="card" style="padding:4px 14px;margin-top:10px">${r.ing.map(i => { const f = inFridge(i.n); return h`<div class="ingr">${img('f_' + fkey(i.n))}<b>${i.n}${f.length ? h` <span class="tag ok" style="font-size:13px">有</span>` : ''}</b><em>${sq(i)}</em></div>`; })}</div>
-      <h3 style="font-size:19px;margin:24px 0 12px">步驟</h3><ol class="steps">${r.steps.map(s => h`<li>${s.t}${s.m ? h` <span class="tag w num">${s.m >= 60 ? s.m / 60 + ' 小時' : s.m + ' 分鐘'}</span>` : ''}</li>`)}</ol>
-      ${r.tip ? h`<div class="card" style="margin-top:20px;background:var(--butter);box-shadow:none"><b>小提醒</b><p>${r.tip}</p></div>` : ''}
-      <h3 style="margin-top:20px">過敏原</h3><p>${al.length ? al.join('、') : '依食材名稱沒有找到常見過敏原'}。加工品請看包裝標示。</p><h3 style="margin-top:14px">保存</h3><p>${r.keep || '建議當天吃完。'}</p><h3 style="margin-top:14px">使用廚具</h3><p>${(r.tools || []).join('、') || '一般廚具'}</p><h3 style="margin-top:14px">作者與來源</h3><p>${r.src ? h`${r.by || '未標示作者'}${/^https:\/\//.test(r.src) ? h`・<a href="${r.src}" target="_blank" rel="noopener noreferrer" style="color:var(--deep);font-weight:700">開啟原文</a>` : r.src === '-' ? '' : '・' + r.src}` : r.ai ? 'AI 料理草稿，請先核對' : '布嚕健康家常食譜'}</p><h3 style="margin-top:14px">營養資訊</h3><p class="note">請查食品標示或詢問營養師</p>
-      ${o.temp ? '' : h`<label class="fld"><span>我的備註</span><textarea class="in" data-c="rnote:${r.id}" placeholder="例如 醬油可以少一點" maxlength="300">${nt ? nt.t : ''}</textarea></label>${hs.length ? h`<p class="note num" style="margin-top:12px">做過 ${hs.length} 次，最近一次 ${mdOf(hs[0].d)}</p>` : ''}${r.own ? h`<button class="btn g" data-a="delmine:${r.id}">刪除這道食譜</button>` : ''}`}`;
+      const source=r.src ? h`${r.by||'未標示作者'}${/^https:\/\//.test(r.src)?h` <a href="${r.src}" rel="noopener noreferrer" target="_blank">開啟原文</a>`:r.src==='-'?'':'・'+r.src}` : r.ai?'AI 料理草稿，請先核對':'布嚕家常食譜';
+      return h`<article class="cookSheet">
+        <section class="recipePhoto">
+          <div class="hero">${rImg(r,true)}</div>
+          <div><b>${r.cu}</b>
+            <span>${ic('timer')} ${r.min} 分鐘</span>
+            <span>${ic('star')} ${['','簡單','普通','進階'][r.lv]||'普通'}</span>
+            <small>${(r.tools||[]).join('、')||'一般廚具'}</small>
+          </div>
+        </section>
+        ${bad.length?h`<aside class="recipeCaution" role="alert"><b>含有你要避開的食材</b>${bad.map(n=>h`<span>${n}</span>`)}</aside>`:''}
+        <div class="recipeAllergens">${ic('info')}<b>過敏原</b><div>${al.length?al.map(n=>h`<span>${n}</span>`):'未辨識到常見過敏原'}<small>請再核對包裝與共用器具</small></div></div>
+        ${o.temp?chefEdit():''}
+        <div class="briefTabs recipeTabs" role="group" aria-label="食譜內容">${['食材','做法','保存與筆記'].map((s,i)=>h`<button type="button" data-a="rPane:${i}" aria-pressed="${pane===i}">${s}</button>`)}</div>
+        <section class="recipePanel">
+        ${pane===0?h`
+          <div class="recipePortions"><b>${r.ing.length} 種食材</b>
+            <div class="step">${icoBtn(`rsv:${r.id}:-1`,'minus','減少人份')}<b aria-live="polite">${sv} 人份</b>${icoBtn(`rsv:${r.id}:1`,'plus','增加人份')}</div>
+          </div>
+          <div class="recipeItems">${r.ing.map(i=>h`<div class="ingr">
+            ${img('f_'+fkey(i.n))}<b>${i.n}${inFridge(i.n).length?h` <span class="tag ok">有庫存</span>`:''}</b>
+            <em>${sq(i)}</em></div>`)}</div>`:pane===1?h`
+          ${window.BluuCooking?.recipe(r)||''}
+          <ol class="steps">${r.steps.map(s=>h`<li>${s.t}${s.m?h` <span class="tag w num">${s.m>=60?s.m/60+' 小時':s.m+' 分鐘'}</span>`:''}</li>`)}</ol>
+          ${r.tip?h`<aside class="recipeTip"><b>小提醒</b>${r.tip}</aside>`:''}`:h`
+          <dl class="recipeTips">
+            <div><dt>保存</dt><dd>${r.keep||'建議當天吃完'}</dd></div>
+            <div><dt>來源</dt><dd>${source}</dd></div>
+            <div><dt>營養</dt><dd>請查食品標示或詢問營養師</dd></div>
+          </dl>
+          ${o.temp?'':h`<label class="fld"><span>我的備註</span>
+              <textarea class="in" data-c="rnote:${r.id}" placeholder="例如 醬油可以少一點" maxlength="300">${nt?nt.t:''}</textarea></label>
+            ${hs.length?h`<p class="note num">做過 ${hs.length} 次 · 最近 ${mdOf(hs[0].d)}</p>`:''}
+            ${r.own?h`<button class="btn g" data-a="delmine:${r.id}">刪除這道食譜</button>`:''}`}
+         `}
+        </section>
+      </article>`;
     },
     foot: () => o.temp ? h`<button class="btn s" data-a="chefsave">存到我的食譜</button><button class="btn" data-a="cook:tmp">${ic('play')}開始做</button>` : h`<button class="btn s fit" data-a="r2s:${r.id}">採買</button><button class="btn s fit" data-a="r2p:${r.id}">餐單</button><button class="btn" data-a="cook:${r.id}">${ic('play')}開始做</button>`
   });
 }
+ACTS.rPane=n=>Sheet.top()?.recipePane?.(+n);
 ACTS.rsv = (id, d) => { K.sv[id] = clamp((K.sv[id] || 2) + +d, 1, 12); Sheet.refresh(); }; ACTS.favr = id => { const f = DB.pref('favr', []), on = f.includes(id); DB.setPref('favr', on ? f.filter(x => x !== id) : [...f, id]); Sheet.refresh(); toast(on ? '取消收藏' : '收藏了'); }; ACTS.rnote = (v, id) => { if (v.trim()) DB.put('rnote', id, { t: v.trim() }); else DB.del('rnote', id); }; ACTS.delmine = id => ask2('刪除食譜', '這道自己加的食譜會被刪掉。', '刪除', () => { DB.del('mine', id); Sheet.closeAll(); UI.soft(); });
 ACTS.r2s = id => { const r = getRecipe(id), sv = K.sv[id] || r.sv, need = needs(r), miss = need.filter(i => !inFridge(i.n).length); (miss.length ? miss : need).forEach(i => addShop({ n: i.n, q: i.q ? +(i.q * sv / (r.sv || 2)).toFixed(2) : 0, u: i.u })); toast(miss.length ? `加入 ${miss.length} 樣還沒有的食材` : '冰箱都有，還是幫你列進清單了', ['看清單', () => UI.go('kitchen', 'shop')]); };
 ACTS.r2p = id => { const r = getRecipe(id), M0 = monday(), T = today(); Sheet.open({ title: '加入餐單', body: () => h`<p class="lead">${r.n}要放在哪一餐？</p>${Array.from({ length: 7 }, (_, i) => addDay(M0, i)).filter(d => d >= T).map(d => { const p = DB.get('plan', d) || {}; return h`<div class="day"><h3>週${wdOf(d)} <span class="num">${mdOf(d)}</span></h3>${[['b', '早餐'], ['l', '午餐'], ['d', '晚餐'], ['t', '點心']].map(s => h`<button class="slot" data-a="p2:${id}:${d}:${s[0]}"><i>${s[1]}</i><b class="${p[s[0]] ? '' : 'none'}">${p[s[0]] || '空的'}</b>${ic('plus')}</button>`)}</div>`; })}` }); };
@@ -13749,7 +13786,7 @@ const jump=(act,icon,name,note='')=>h`<button class="jump" data-a="${act}"><i>${
 const lifeParts={walk:'今日散步',food:'健康廚房',table:'今日餐桌',health:'今日健康',remind:'生活提醒',travel:'旅行手帳'};
 const Life={
  reduced:()=>DB.pref('reduce',false)||matchMedia('(prefers-reduced-motion: reduce)').matches,
- photo:r=>!r.own && foodPhotos.includes(r.id)?h`<img loading="lazy" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
+ photo:(r,hero=false)=>!r.own && foodPhotos.includes(r.id)?h`<img loading="${hero?'eager':'lazy'}" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
  init(){
   this.motion();this.bindRefresh();
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>this.motion());
@@ -16997,19 +17034,25 @@ const PantryStock={
  }
 };
 const Market={
+ traits(values){
+   return h`<span class="foodTraits">${values.map(v=>h`<span>${v}</span>`)}</span>`
+ },
+ description(text){
+   return text?.length>20&&text.includes('、')?this.traits(text.split('、')):text
+ },
  descriptors(d){
    // Use the authored physical features. Keep punctuation inside ranges and names.
    const units=d.look.split(/[、，。；]/u).filter(Boolean);
-   return h`<span class="foodTraits">${units.map(v=>h`<span>${v}</span>`)}</span>`
+   return this.traits(units)
  },
  q:'',cat:'全部',kind:'',tab:0,real:false,detailPhoto:false,study:0,back:'market',enlarged:false,spin:false,
  featured:'tomato broccoli strawberry carrot egg milk cheese bread salmon shiitake pumpkin mint'.split(' '),
  groups:['全部','蔬菜','水果','藻類','日常食材','魚肉水產','已收藏','有庫存','調味料','穀物雜糧','堅果種子','香草'],
  get food(){return Pantry.get(UI.arg)||Pantry.get('tomato')},
  label(){
-   if(PrepStudy.active)return this.food.n+'備料觀察台，拖曳旋轉，輕點單獨查看';
+   if(PrepStudy.active)return this.food.n+'備料，拖曳旋轉，點選查看';
    const d=this.food,m=HarvestCuts.table[d.id];
-   return d.n+(this.detailPhoto||Life.noGL?'・實拍照片':(this.study===1?'・'+m.section:this.study===2?'・'+m.slice:'')+'・拖曳旋轉，雙指調整大小')
+   return d.n+(this.detailPhoto||Life.noGL?'・實拍照片':(this.study===1?'・'+m.section:this.study===2?'・'+m.slice:'')+'，拖曳旋轉，雙指縮放')
  },
  pose(){return this.study?HarvestCuts.pose(this.food.id,this.study):Harvest.pose(this.food.id)},
  observation(d){
@@ -17201,16 +17244,32 @@ const Market={
    </article>`
  },
  section(d){return h`<div class="infoAnim">${[this.basics,this.pairs,this.nutrients,this.keep,this.personal][this.tab].call(this,d)}</div>`},
+ // Distinct handling instructions stay visible, including safety steps.
+ facts(text){
+   return String(text).split('。').filter(Boolean).map(s=>h`<span class="produceFact">${s}</span>`)
+ },
  entries(rows){return h`<dl class="ingredientList">${rows.map(([k,v])=>h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`},
  basics(d){
    return h`<div class="foodNames"><div><small>日本語</small><b lang="ja">${d.ja}</b></div><div><small>한국어</small><b lang="ko">${d.ko}</b></div></div>
    ${!Life.noGL?h`<button class="marketLink foodCardLink" data-a="foodPrint">${ic('fieldCard')}製作食材觀察卡${ic('right')}</button>`:''}
-   ${this.entries([['也叫做',d.alias.join('、')],['外觀與口感',this.descriptors(d)],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
+   ${this.entries([['也叫做',d.alias.join('、').length>20?this.traits(d.alias):d.alias.join('、')],['外觀與口感',this.descriptors(d)],['起源',d.origin],['常見產區',d.region],['產季參考',d.season]])}
    <p class="marketNote">品種和氣候影響外觀，圖片供辨識</p>
    <div class="marketSpread">${btn('foodTab:1','風味與料理','s sm','pot')}${btn('foodTab:3','保存與過敏','s sm','info')}</div>`
  },
  links(text){
    return text.split('、').map(n=>{const d=Pantry.find(n);return d?h`<button class="pairFood" data-a="foodOpen:${d.id}">${greenhouse(d)}${d.n}</button>`:h`<span class="pairFood">${n}</span>`})
+ },
+ homeDish(d){
+   const [name,method]=d.dish;
+   const steps=method.split(/[，。；]/u).filter(Boolean);
+   return h`<section class="hintDish">
+     <small>家常做法</small><h3>${name}</h3>
+     ${d.dishNote?h`<details class="dishSteps">
+       <summary><span>${d.dishNote}</span>
+       <strong class="dishOpen">看步驟</strong><strong class="dishClose">收合步驟</strong>${ic('down')}</summary>
+       <ol>${steps.map(s=>h`<li>${s}</li>`)}</ol>
+     </details>`:h`<p>${method}</p>`}
+   </section>`
  },
  pairs(d){
    const recipes=allRecipes().filter(r=>!avoid(r).length&&r.ing?.some(i=>Pantry.find(i.n)?.id===d.id));
@@ -17222,7 +17281,7 @@ const Market={
    <p>${d.aroma}。</p><p class="marketNote">格數代表相對風味，會隨熟度改變</p>
    <div class="marketRow foodMethods">${d.ways.map(w=>h`<span>${w}</span>`)}</div>
    ${this.entries([['搭配食材',this.links(d.partners)],['調味靈感',this.links(d.seasoning)],['替換條件',d.sub]])}
-   ${warnings.length?h`<aside class="foodWarning">家常做法可能含有你避開的${warnings.join('、')}，已收起這個做法。</aside>`:h`<section class="hintDish"><small>家常做法</small><h3>${d.dish[0]}</h3><p>${d.dish[1]}</p></section>`}
+   ${warnings.length?h`<aside class="foodWarning"><b>已隱藏可能含過敏原的做法</b><p>${warnings.join('、')}</p></aside>`:this.homeDish(d)}
    ${recipes.length?h`<h3>食譜裡的${d.n}</h3><div class="grid2">${recipes.slice(0,6).map(recCard)}</div>`:''}
    ${window.BluuCooking?.related(d)||''}
    <p class="marketNote">替換不保證防敏，請核對配料與共用器具</p>`
@@ -17236,7 +17295,7 @@ const Market={
      <table><caption>每 100 克鮮樣・單位為克</caption><thead><tr><th scope="col">取樣處</th><th scope="col">粗蛋白</th><th scope="col">粗脂肪</th></tr></thead><tbody>
      ${d.sites.map(([place,m1,s1,m2,s2],j)=>h`<tr><th scope="row">${live?h`<button data-a="foodSite:${j}" aria-label="在立體模型上看${place}">${ic('macro')}${place}</button>`:place}</th>
        <td>${m1.toFixed(2)} ± ${s1.toFixed(2)}</td><td>${m2.toFixed(2)} ± ${s2.toFixed(2)}</td></tr>`)}
-     </tbody></table>${live?h`<p>點選取樣處，可在立體模型上查看大致位置。</p>`:''}
+     </tbody></table>${live?h`<p>點名稱看取樣位置</p>`:''}
    </section>`
  },
  nutrients(d){
@@ -17246,17 +17305,17 @@ const Market={
     <aside class="foodSource"><b>資料檢索</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a></aside>`;
    const amt=(x,i)=>x==null?h`<span class="absent">未提供</span>`:x==='Tr'?'微量':h`<strong>${x}</strong> ${i<4?'g':i===8?'µg':'mg'}`;
    return h`<h3>${d.unitLabel||'可食部'} · 每 100 公克</h3>
-    ${d.sampleInfo?h`<aside class="foodWarning"><p>${d.sampleInfo}</p></aside>`:''}
-    <p class="marketNote">${sample}${form?' · '+form:''}</p>
+    ${d.sampleInfo?h`<aside class="foodWarning"><p>${this.facts(d.sampleInfo)}</p></aside>`:''}
+    <p class="marketNote"><span>${sample}</span>${form?h`<span class="produceFact">${this.description(form)}</span>`:''}</p>
     <div class="nutriPanel">${vals.slice(0,4).map((v,i)=>h`<div><span>${Pantry.names[i]}</span><b>${amt(v,i)}</b></div>`)}</div>
     ${this.specimen(d)}
     <div class="nutriTables">${[[4,9,'維生素'],[9,15,'礦物質']].map(([s,t,label])=>h`<section><h3>${label}</h3>${this.entries(vals.slice(s,t).map((x,i)=>[Pantry.names[s+i],amt(x,i+s)]))}</section>`)}</div>
-    <aside class="foodSource"><b>資料來源　${src} · ${num}</b><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a><p>以上是指定樣品的資料。${src==='TFDA'?'':src==='Foods'?h`原文表 1，依濕重百分比換算<a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?'素乾真昆布・日本編號 09017':'蛋白質和脂質為該資料庫對應的總量。'}品牌、水分和烹調方式會影響數值</p></aside>`
+    <aside class="foodSource"><b>資料來源</b>　<span>${src} · ${num}</span><a target="_blank" rel="noopener noreferrer" href="${link}">${author} ${ic('right')}</a>${src==='TFDA'?'':src==='Foods'?h`<p>表 1，依濕重百分比換算</p><a target="_blank" rel="noopener noreferrer" href="${d.siteSource.license}">© 2023 Peng 等人 · CC BY 4.0</a>`:src==='MEXT'?h`<p>素乾真昆布 · 編號 09017</p>`:h`<p>蛋白質與脂質取自資料庫總量</p>`}<p>數值依樣品、品牌與烹調方式而異</p></aside>`
  },
  keep(d){
-   return h`<aside class="foodWarning"><b>過敏與交叉接觸</b><p>${d.caution}${Pantry.cross}</p></aside>
+   return h`<aside class="foodWarning"><b>過敏與交叉接觸</b><p>${this.facts(d.caution)}</p><p>${this.facts(Pantry.cross)}</p></aside>
      <h3>怎麼保存</h3><p>${d.tip}</p>
-     ${this.entries(d.keep.map((v,i)=>[['冷藏','冷凍','常溫','切開或開封'][i],v]))}
+     ${this.entries(d.keep.map((v,i)=>[['冷藏','冷凍','常溫','切開或開封'][i],this.facts(v)]))}
      <p class="marketNote">保存請看包裝，登記效期後可提醒</p>
      ${btn('diet','檢查飲食偏好','s sm','tune')}`
  },
@@ -17452,7 +17511,7 @@ window.BluuLandmarks={
   ['葉脈',13,-8,[.18,-.098,.21],2.86,'淺綠色的葉脈在圓弧形葉面上分岔。']],
  napa:[
   ['葉心',-15,38,[0,.31,0],2.53,'長形的葉片往上收攏，葉尖圍住中間的嫩葉。'],
-  ['葉幫',-4,2,[0,-.172,0],2.67,'沿著中央寬厚的淡色葉幫，找找兩側分出的細脈。']],
+  ['葉幫',-4,2,[0,-.172,0],2.67,'沿著寬厚的淡色葉幫，找兩側細脈']],
  bokchoy:[
   ['葉片',8,3,[0,.22,.1],2.28,'深綠色葉片中央有一條清楚的主脈。'],
   ['白梗',-16,-7,[0,-.258,.16],2.49,'白色葉柄從底部向上變窄，接到綠色葉片。']],
@@ -17464,7 +17523,7 @@ window.BluuLandmarks={
   ['青梗',14,-6,[0,-.27,.15],2.56,'飽滿的淡綠色葉柄在底部靠在一起。']],
  kangkong:[
   ['披針葉',3,4,[.077,.268,.176],2.84,'這束空心菜的葉片細長，葉尖比葉基窄。'],
-  ['莖管',-7,-33,[.02,-.348,0],3.27,'綠莖呈長管形，切換到構造觀察能看到中空的莖。']],
+  ['莖管',-7,-33,[.02,-.348,0],3.27,'綠莖像長管，切到構造觀察能看見中空']],
  crown:[
   ['裂葉',-8,1,[0,.232,0],2.52,'葉緣有層層深淺不一的缺刻。'],
   ['嫩莖',18,-14,[-.077,-.077,.064],2.62,'把視線移到裂葉下面，看看成束的綠色嫩莖。']],
@@ -17508,13 +17567,13 @@ window.BluuLandmarks={
   ['藕孔',-16,27,[-.255,-.084,.194],2.4,'大小不同的縱向孔洞環繞著中心。'],
   ['外皮',18,3,[.072,.038,.109],2.64,'藕身外面是淺褐色，斷面則偏奶白。']],
  eggplant:[
-  ['果萼',17,15,[.27,.322,.051],2.89,'深紫色的果萼像一頂小帽子，包住果柄的底部。'],
+  ['果萼',17,15,[.27,.322,.051],2.89,'深紫果萼像小帽子，包住果柄底部'],
   ['果腹',-9,-2,[-.183,-.156,.101],2.26,'靠近末端的果身較圓，紫色表皮沿弧面延伸。']],
  bell:[
   ['果肩',-15,46,[0,.27,.069],2.16,'果柄周圍鼓起好幾個圓圓的肩瓣。'],
   ['瓣溝',6,7,[-.035,-.017,.115],2.6,'從正面看，淺淺的凹溝把果身分成數瓣。']],
  greenpepper:[
-  ['果柄',-6,43,[.061,.356,0],2.53,'從頂部看看彎曲的果柄，以及切口裡淺色的髓心。'],
+  ['果柄',-6,43,[.061,.356,0],2.53,'從上方看彎果柄和切口的淺色髓心'],
   ['青果皮',28,-9,[.153,-.102,.214],2.42,'果面的綠色在轉折處有深淺變化。']],
  okra:[
   ['稜線',3,5,[.038,-.017,.05],3.18,'幾道突起的縱稜順著細長的果莢排列。'],
@@ -17547,7 +17606,7 @@ window.BluuLandmarks={
   ['花苞',-5,10,[.017,.127,.03],2.64,'橙黃色的細長花苞向頂端收尖。'],
   ['花梗',15,-9,[.034,-.315,.066],2.81,'花苞底端顏色較深，連接短短的細梗。']],
  artichoke:[
-  ['苞片',7,9,[.02,.124,.23],2.8,'一片片尖端朝上的苞片，像鱗片一樣包著花頭。'],
+  ['苞片',7,9,[.02,.124,.23],2.8,'尖端向上的苞片像鱗片包住花頭'],
   ['頂心',-8,71,[0,.276,0],2.31,'從頂端看，外層苞片向中心層層靠攏。']],
  asparagus:[
   ['筍尖',9,10,[.14,.326,0],2.87,'筍尖的鱗片密密相疊，顏色比嫩莖深。'],
@@ -17572,7 +17631,7 @@ window.BluuLandmarks={
   ['根盤',4,-57,[.003,-.32,.038],2.7,'從底面看，細小的根從中央盤狀部位長出。']],
  garlic:[
   ['蒜瓣',-17,6,[.058,.027,.212],2.41,'整顆蒜頭由緊緊圍合的乳白蒜瓣組成。'],
-  ['蒜梗',-9,56,[.045,.324,0],2.49,'短短的蒜梗在頂端，四周能看見瓣與瓣之間的溝。']],
+  ['蒜梗',-9,56,[.045,.324,0],2.49,'頂端是短蒜梗，四周有蒜瓣間的溝']],
  chive:[
   ['扁葉',-8,4,[.118,.175,.028],2.68,'這一把韭菜的葉片扁而細長。'],
   ['葉基',4,-13,[-.24,-.306,0],2.89,'葉片靠近基部的地方顏色比較淺。']],
@@ -17599,7 +17658,7 @@ window.BluuLandmarks={
   ['疊邊',-16,-20,[.066,-.316,.062],3.14,'從邊緣能數出一層又一層的薄片。']],
  seagrape:[
   ['小囊',-18,7,[.055,.05,.077],3.17,'一顆顆晶亮的小囊聚在一起，像一串小葡萄。'],
-  ['分枝',13,-21,[.026,-.224,.02],2.84,'細小的分枝從下面伸出，托著圓圓的綠色小囊。']],
+  ['分枝',13,-21,[.026,-.224,.02],2.84,'下方的細枝托起圓圓的綠色小囊']],
 
  blueberry:[
   ['星冠',-8,32,[-.023,-.11,.331],3.18,'果頂的小凹窩周圍，留著像星星的萼片。'],
@@ -17617,8 +17676,8 @@ window.BluuLandmarks={
   ['小果',6,4,[-.111,.083,.32],3.41,'一小粒一小粒的深色果實沿著中軸排列。'],
   ['果梗',32,33,[.204,.327,.035],2.72,'短短的果梗接在果穗較粗的一端。']],
  orange:[
-  ['果瓣',17,12,[.249,-.176,.28],3.19,'淡色的薄膜從果心往外放射，分隔出扇形的果瓣。'],
-  ['橙皮',-21,3,[-.264,.02,.222],3.45,'外皮上有一點一點的小油胞，裡面藏著柑橘香氣。']],
+  ['果瓣',17,12,[.249,-.176,.28],3.19,'淡色薄膜從果心向外，分開扇形果瓣'],
+  ['橙皮',-21,3,[-.264,.02,.222],3.45,'外皮密布小油胞，藏著柑橘香氣']],
  mandarin:[
   ['果肩',12,44,[-.045,.299,.029],2.46,'果柄周圍微微凹下，兩側果肩較平。'],
   ['油胞',-25,2,[-.136,.052,.37],3.19,'橘皮上布滿細小的油胞，近看像淺色圓點。']],
@@ -17626,8 +17685,8 @@ window.BluuLandmarks={
   ['果頂',-9,-18,[-.275,-.357,.047],2.64,'橢圓的果實在這一頭收成短短的尖突。'],
   ['檸檬皮',17,5,[.154,.056,.265],3.34,'細小的油胞散布在鮮黃色的果皮上。']],
  grapefruit:[
-  ['果肉',15,14,[.254,-.127,.277],3.15,'粉紅色果肉裡，一條條汁囊從中心往果皮延伸。'],
-  ['白瓤',-6,-19,[.233,-.381,.326],3.29,'果肉與外皮之間，隔著一圈厚厚的白色海綿層。']],
+  ['果肉',15,14,[.254,-.127,.277],3.15,'粉紅果肉裡，汁囊從中心延伸到果皮'],
+  ['白瓤',-6,-19,[.233,-.381,.326],3.29,'果肉與外皮間有厚厚的白色海綿層']],
  pomelo:[
   ['柚頸',6,19,[.006,.25,.107],2.38,'果實靠近果柄的一端較窄，像小小的脖子。'],
   ['柚皮',-19,-6,[-.11,-.182,.274],3.32,'下半部的柚皮偏綠，表面散布細小油胞。']],
@@ -17635,26 +17694,26 @@ window.BluuLandmarks={
   ['綠葉',-19,37,[-.118,.242,.11],3.17,'金黃色小果的頂端，還連著一片深綠的葉子。'],
   ['橢圓果',8,-7,[.039,-.05,.291],2.29,'小果實中間圓鼓，兩端略窄。']],
  mango:[
-  ['紅暈',16,7,[.148,.156,.24],2.51,'靠近果肩的一側帶著紅暈，往下逐漸變成金黃色。'],
+  ['紅暈',16,7,[.148,.156,.24],2.51,'一側果肩泛紅，向下漸變金黃'],
   ['果喙',-12,-5,[-.249,-.34,.04],2.26,'末端偏向一側，形成像鳥嘴的短尖角。']],
  pineapple:[
   ['冠芽',-28,21,[0,.321,.067],2.36,'尖長的葉片從頂端一層層往外展開。'],
   ['果目',7,6,[.05,-.115,.39],3.21,'果皮上的小格子各有凹點，彼此交錯排列。']],
  banana:[
-  ['果柄',-13,17,[-.365,.365,.06],2.6,'整把香蕉在這一端連在一起，果柄仍帶著綠色。'],
-  ['稜線',19,-4,[.113,-.297,.193],2.7,'細長的稜線順著彎彎的果身，一路延伸到果頂。']],
+  ['果柄',-13,17,[-.365,.365,.06],2.6,'整把香蕉連在這端，果柄還帶點綠'],
+  ['稜線',19,-4,[.113,-.297,.193],2.7,'稜線沿著彎曲的果身延伸到果頂']],
  papaya:[
   ['種子',21,6,[.005,.019,.211],3.18,'黑褐色的種子在長形的果腔裡聚成一團。'],
   ['果肉',-18,-12,[-.144,-.23,.159],2.72,'果腔旁的果肉呈橙紅色，外緣接著一層薄皮。']],
  guava:[
-  ['籽心',-8,15,[-.035,-.013,.203],3.15,'這顆芭樂的籽心分成四瓣，每瓣都能找到一簇淡黃色的小種子。'],
-  ['外皮',11,5,[.275,-.186,.011],2.57,'從切面側邊，可以看見綠色外皮包住淡色果肉。']],
+  ['籽心',-8,15,[-.035,-.013,.203],3.15,'籽心分四瓣，每瓣藏一簇淡黃小籽'],
+  ['外皮',11,5,[.275,-.186,.011],2.57,'從側面看，綠色外皮包著淡色果肉']],
  passion:[
   ['果瓤',-13,21,[.01,.026,.163],3.28,'每一顆深色種子都裹著金黃色的果漿。'],
   ['內果皮',17,-9,[.27,-.139,.115],2.94,'深紫色外皮裡面，還有厚厚的淺色果殼。']],
  pitaya:[
-  ['小黑籽',-18,21,[-.046,.04,.157],3.11,'小黑籽均勻散在白色果肉裡，沒有集中的果核。'],
-  ['鱗片',128,-19,[.224,-.112,-.217],2.86,'粉紅色外皮上，三角形鱗片的末端翹起，帶一點綠色。']],
+  ['小黑籽',-18,21,[-.046,.04,.157],3.11,'小黑籽散在白色果肉裡，沒有果核'],
+  ['鱗片',128,-19,[.224,-.112,-.217],2.86,'粉紅外皮的三角鱗片翹起綠色尖端']],
  coconut:[
   ['椰肉',-14,29,[-.27,.11,.034],2.8,'一層厚實的白色椰肉貼著硬殼內壁。'],
   ['椰殼',38,-8,[.287,-.173,.026],2.81,'褐色硬殼外側留著纖維般的細紋。']],
@@ -17669,9 +17728,9 @@ window.BluuLandmarks={
   ['果頂',24,-21,[.03,-.356,.083],2.45,'圓潤的兩側往果實末端慢慢合攏。']],
  apricot:[
   ['縫合線',1,6,[.003,-.09,.301],2.86,'從果梗向下延伸的細溝，叫做縫合線。'],
-  ['果梗',-9,23,[.014,.278,.04],2.74,'短梗接在果肩中間，旁邊的果皮呈淡淡的金黃色。']],
+  ['果梗',-9,23,[.014,.278,.04],2.74,'短梗接在果肩中央，周圍是淡金色果皮']],
  lychee:[
-  ['龜裂片',-6,8,[-.254,.015,.288],3.37,'紅色外殼上每一小片都有凸起，片與片之間留著細縫。'],
+  ['龜裂片',-6,8,[-.254,.015,.288],3.37,'紅殼上每片都凸起，片與片間有細縫'],
   ['果梗',19,26,[.211,.071,.092],2.57,'細細的梗接到紅色果殼的一端。']],
  longan:[
   ['果殼',-13,6,[-.239,-.083,.284],3.38,'黃褐色果殼上散布著深淺不同的小斑點。'],
@@ -17686,29 +17745,29 @@ window.BluuLandmarks={
   ['梨頸',-12,11,[-.025,.152,.123],2.63,'靠近細梗的一端收窄，形成長長的梨頸。'],
   ['果腹',22,-13,[.036,-.266,.193],2.37,'往下逐漸變寬，鼓起的果腹上散布著細斑。']],
  watermelon:[
-  ['瓜籽',-15,19,[-.242,.182,.17],2.61,'鮮紅的果肉裡，大顆的深褐色瓜籽旁也有幾粒白色小籽。'],
-  ['瓜皮',4,4,[.139,-.218,.137],2.48,'從外到裡，深淺綠色條紋、白色瓜皮和紅色瓜瓤依序相接。']],
+  ['瓜籽',-15,19,[-.242,.182,.17],2.61,'鮮紅果肉裡，深褐大籽旁藏著白色小籽'],
+  ['瓜皮',4,4,[.139,-.218,.137],2.48,'由外到內是綠色條紋、白皮、紅瓤']],
  cantaloupe:[
-  ['網紋',9,6,[.076,.03,.346],3.39,'淺色細線在瓜皮表面相互交錯，形成不規則的網格。'],
+  ['網紋',9,6,[.076,.03,.346],3.39,'淺色細線在瓜皮交錯，織成不規則網格'],
   ['瓜蒂',-15,28,[.004,.336,0],2.89,'留在瓜頂的瓜梗像一個小小的英文字母 T。']],
  melon:[
   ['籽腔',-11,27,[-.014,.008,.174],2.98,'細長的小瓜籽聚在中間的橢圓形籽腔裡。'],
-  ['瓜肉',16,-8,[.218,-.157,.109],2.55,'果肉由乳白色漸漸轉成淡綠色，最外緣是薄薄一圈瓜皮。']],
+  ['瓜肉',16,-8,[.218,-.157,.109],2.55,'果肉從乳白漸變淡綠，外緣有薄瓜皮']],
  grape:[
   ['果粒',-17,3,[-.095,.07,.216],2.71,'深紫色葡萄一顆靠著一顆，果穗上寬下窄。'],
-  ['穗梗',15,38,[.109,.38,.03],2.68,'果穗頂端的粗梗往旁邊彎，下面接著短短的枝梗。']],
+  ['穗梗',15,38,[.109,.38,.03],2.68,'果穗頂端的粗梗彎向一側，接著短枝梗']],
  kiwi:[
-  ['種子圈',-10,22,[-.023,.032,.17],3.02,'小黑籽沿著白色果心排成一圈，四周有放射狀細紋。'],
+  ['種子圈',-10,22,[-.023,.032,.17],3.02,'小黑籽圍繞白色果心，四周有放射細紋'],
   ['褐皮',31,-12,[.239,-.222,.039],2.75,'深褐色的薄皮包在鮮綠果肉外側。']],
  fig:[
-  ['果心',-11,21,[-.006,-.036,.173],3.08,'切面上一束束紅色的小花和小果朝著中心排列。'],
+  ['果心',-11,21,[-.006,-.036,.173],3.08,'切面上，紅色小花和小果朝中心排列'],
   ['果頸',13,14,[.042,.282,.014],2.53,'靠近果柄的一端細長，下方則寬而圓。']],
  persimmon:[
   ['宿萼',-16,51,[0,.289,.017],2.83,'柿子成熟後，頂端仍留著寬大的綠色萼片。'],
-  ['果稜',17,10,[.203,.028,.269],2.09,'扁圓的橙色果實表面，有幾處緩緩隆起的弧度。']],
+  ['果稜',17,10,[.203,.028,.269],2.09,'扁圓橙色果實上，有幾道微微隆起的弧線']],
  pomegranate:[
   ['宿萼',7,30,[.014,.392,.017],3.12,'果實頂端留著一圈像皇冠的宿存花萼。'],
-  ['果稜',-25,-5,[-.18,-.094,.254],2.21,'飽滿的暗紅色果皮有些微稜角，沒有完全滾圓。']],
+  ['果稜',-25,-5,[-.18,-.094,.254],2.21,'暗紅色果皮微帶稜角，果實不完全滾圓']],
  avocado:[
   ['果核',-9,18,[-.04,-.134,.214],3.03,'大大的褐色種子，嵌在果實較寬的一端。'],
   ['果肉',19,4,[.066,.167,.135],2.82,'靠近外皮的果肉偏綠，往中央漸漸轉黃。']],
@@ -17716,7 +17775,7 @@ window.BluuLandmarks={
   ['厚萼',8,54,[0,.321,.039],2.65,'厚厚的綠色萼片覆在深紫色果皮上。'],
   ['柱頭痕',-12,-74,[0,-.435,.018],3.35,'果實底端的淺褐色印記，看起來像一朵小花。']],
  rambutan:[
-  ['軟刺',-9,13,[-.208,.012,.197],3.34,'細長的軟刺從紅色果皮向外彎，尖端帶著綠色。'],
+  ['軟刺',-9,13,[-.208,.012,.197],3.34,'紅皮上的軟刺向外彎，尖端帶綠'],
   ['果梗',-11,48,[.046,.344,-.01],2.74,'順著紅色軟刺往上找，能看到枝梗和葉片。']],
  porkbelly:[
   ['脂肪層',-6,5,[-.034,.112,.27],2.81,'乳白色脂肪和粉色瘦肉交錯成一層層的帶狀。'],
@@ -17725,25 +17784,25 @@ window.BluuLandmarks={
   ['薑節',8,11,[-.116,.006,.138],2.56,'一圈一圈較深的環紋，標出了薑的節。'],
   ['芽點',-4,15,[.072,-.169,.228],3.04,'薑塊側邊長出圓圓的小芽，外層帶點粉紅色。']],
  soysauce:[
-  ['瓶身',-23,14,[-.147,.173,.007],2.53,'深褐色瓶身從瓶頸往下變寬，靠近邊緣處顏色稍淡。'],
-  ['豆標',8,1,[0,-.136,.34],3.14,'奶油色標籤上畫著幾顆豆子，提示醬油的原料。']],
+  ['瓶身',-23,14,[-.147,.173,.007],2.53,'深褐瓶身由頸向下變寬，邊緣顏色較淡'],
+  ['豆標',8,1,[0,-.136,.34],3.14,'奶油色標籤上的豆子提示醬油原料']],
  rockcandy:[
   ['晶面',17,41,[.043,.21,.156],3.31,'晶塊有平整的亮面，也有不規則的稜角。'],
-  ['透光色',-18,12,[-.195,.124,.213],3.03,'同一碗冰糖裡，有的晶塊乳白，有的透著淡淡蜜黃色。']],
+  ['透光色',-18,12,[-.195,.124,.213],3.03,'同碗冰糖有乳白色和淡蜜黃色兩種']],
  knuckle:[
-  ['骨心',21,38,[.185,.347,.008],3.15,'肘肉一端露出短短的骨節，中央能看見較深的骨髓腔。'],
+  ['骨心',21,38,[.185,.347,.008],3.15,'肘肉露出短骨節，中央是較深的骨髓腔'],
   ['外皮',-16,-7,[-.2,-.115,.209],2.55,'外面包著厚皮，輪廓沿著骨節起伏。']],
  beanpaste:[
-  ['豆粒',18,57,[0,.317,.073],2.82,'從罐口往下看，褐色醬料裡保留著一顆顆豆粒。'],
-  ['罐口',-31,23,[-.17,.307,.125],2.31,'寬口陶罐的邊緣向外捲，罐裡是深淺交錯的豆醬。']],
+  ['豆粒',18,57,[0,.317,.073],2.82,'從罐口往下看，褐色醬裡還有整顆豆粒'],
+  ['罐口',-31,23,[-.17,.307,.125],2.31,'陶罐寬口外捲，裡面是深淺交錯的豆醬']],
  anise:[
   ['木質果瓣',-4,68,[.137,0,.044],2.64,'幾個硬硬的果瓣從中間向外放射，排成星形。'],
-  ['種子',19,39,[-.101,.038,.184],3.17,'從果瓣張開的縫隙，可以看到裡面深褐色的種子。']],
+  ['種子',19,39,[-.101,.038,.184],3.17,'張開的果瓣縫隙裡，露出深褐色種子']],
  ribs:[
-  ['肋骨',4,4,[.121,-.024,.235],3.18,'一列肋骨從肉的切面露出，骨頭中央顏色比較深。'],
+  ['肋骨',4,4,[.121,-.024,.235],3.18,'一排肋骨露出切面，骨頭中央顏色較深'],
   ['邊脂',-16,24,[-.193,.226,.173],2.95,'靠近邊緣處有一條淺色脂肪，順著肋排延伸。']],
  ricevinegar:[
-  ['醋色',-13,-3,[-.066,-.349,.214],2.85,'這瓶米醋是淺琥珀色，不同原料與製法會有色差。'],
+  ['醋色',-13,-3,[-.066,-.349,.214],2.85,'這瓶米醋呈淺琥珀色，顏色隨製法而異'],
   ['稻穗',4,6,[0,-.1,.297],3.33,'瓶身中央的稻穗圖案，點出原料是米。']],
  sesame:[
   ['芝麻粒',5,63,[-.125,.226,.047],3.51,'白芝麻是扁扁的小橢圓粒，其中一端略尖。'],
@@ -17753,7 +17812,7 @@ window.BluuLandmarks={
   ['眼肉',-11,-3,[-.223,-.184,.207],2.73,'切面的紅色眼肉周圍，包著一圈淺色脂肪。']],
  rosemary:[
   ['針狀葉',-12,18,[.183,.047,.037],2.85,'迷迭香的葉子狹長，成對分布在細枝兩側。'],
-  ['葉背',126,-12,[-.203,.02,.006],3.07,'翻到另一側，可以比較深綠色的葉面和淺色的葉背。']],
+  ['葉背',126,-12,[-.203,.02,.006],3.07,'翻到另一面，比較深綠葉面和淺色葉背']],
  blackpepper:[
   ['果粒',-6,51,[-.104,.259,.065],3.39,'乾燥的胡椒果粒小而圓，顏色由棕褐到近黑。'],
   ['皺褶',24,24,[.144,.211,.215],3.53,'一顆顆胡椒粒的表面粗糙，有細小的凹凸。']],
@@ -17767,35 +17826,35 @@ window.BluuLandmarks={
   ['纖維',-7,6,[-.087,.009,.085],2.76,'牛筋上的淺色纖維順著長邊排列。'],
   ['筋端',14,2,[.186,.251,.029],2.45,'乳白色的牛筋略有弧度，靠近兩端時變細。']],
  welsh:[
-  ['蔥白',2,-3,[-.199,-.109,.055],2.47,'蔥白是層層葉鞘包起來的，往上逐漸轉為淡綠色。'],
+  ['蔥白',2,-3,[-.199,-.109,.055],2.47,'葉鞘層層包成蔥白，向上漸變淡綠'],
   ['蔥管',47,28,[.247,.209,.118],2.56,'蔥綠向外分岔，從末端能看到中空的管腔。']],
  mince:[
   ['肥瘦',-6,28,[-.09,.072,.126],3.22,'淺色脂肪和較深的瘦肉，分散成許多小塊。'],
-  ['肉絲',25,57,[.174,-.02,-.016],3.19,'俯看絞肉，沿著微微彎曲的肉絲可以找到細小的脂肪。']],
+  ['肉絲',25,57,[.174,-.02,-.016],3.19,'俯看絞肉，沿著彎曲的肉絲找小塊脂肪']],
  wings:[
-  ['關節',-18,57,[.012,-.112,.373],2.36,'雞翅在關節處轉彎，能分辨出幾段不同的輪廓。'],
+  ['關節',-18,57,[.012,-.112,.373],2.36,'雞翅在關節處轉彎，可分辨幾段輪廓'],
   ['翅根',12,41,[-.282,-.091,.158],2.64,'靠近身體的翅根肉較厚，外形有點像小雞腿。']],
  honey:[
-  ['蜜滴',6,2,[.178,.023,.31],2.52,'蜂蜜沿著罐口慢慢滑下，尾端聚成圓圓的一滴。'],
+  ['蜜滴',6,2,[.178,.023,.31],2.52,'蜂蜜沿罐口滑下，尾端聚成圓滴'],
   ['取蜜棒',-14,37,[.102,.208,.011],2.75,'木棒上的凹槽能帶起濃稠的蜂蜜。']],
  thigh:[
   ['雞皮',18,57,[.098,.182,.058],2.82,'淺色雞皮覆在肉上，表面有細小的紋理。'],
   ['肉紋',-8,11,[-.114,-.045,.193],3.21,'雞腿肉的側面帶有幾道淡色的彎曲細紋。']],
  duckmeat:[
-  ['皮脂',-11,14,[.06,.261,.051],2.83,'較深色的鴨肉上面，留著一層分明的淺色皮脂。'],
+  ['皮脂',-11,14,[.06,.261,.051],2.83,'深色鴨肉上覆著一層淺色皮脂'],
   ['肌理',13,1,[-.104,-.137,.192],2.99,'從切面看，深紅色的肉紋帶著深淺變化。']],
  chicken:[
-  ['雞腿',-28,24,[-.236,-.128,.18],2.82,'沿著外側往前看，雞腿的末端收成小小的骨節。'],
-  ['外皮',17,47,[.044,.166,.058],3.17,'淺金色雞皮包覆在雞身上，表面有小小的毛孔。']],
+  ['雞腿',-28,24,[-.236,-.128,.18],2.82,'從外側看，雞腿末端收成小骨節'],
+  ['外皮',17,47,[.044,.166,.058],3.17,'淺金色雞皮上有細小毛孔']],
  salt:[
-  ['鹽晶',12,63,[.068,.256,.061],3.45,'這些鹽晶有方方的晶面，邊角會因加工而改變。'],
-  ['晶粒',-18,23,[-.15,.186,.164],3.36,'大小不同的白色晶粒堆在一起，亮面和陰影交錯。']],
+  ['鹽晶',12,63,[.068,.256,.061],3.45,'鹽晶表面呈方形，邊角隨加工方式改變'],
+  ['晶粒',-18,23,[-.15,.186,.164],3.36,'大小白晶粒堆疊，亮面與陰影交錯']],
  crab:[
   ['背甲',-6,56,[.018,.053,-.008],2.42,'從上方看，寬扁的背甲兩邊各伸出一排步足。'],
   ['蟹螯',13,29,[.271,.11,.167],3.03,'螯足的末端分成兩指，合起來就像一把鉗子。']],
  fishhead:[
   ['鰓蓋',6,3,[.099,-.037,.106],2.76,'弧形鰓蓋位在眼睛後方，外緣有一道深色線。'],
-  ['魚鱗',-16,7,[.278,.109,.18],3.26,'魚頭後方的薄鱗一片蓋著一片，像小小的扇子。']],
+  ['魚鱗',-16,7,[.278,.109,.18],3.26,'魚頭後方的薄鱗層疊，像一把把小扇子']],
  carp:[
   ['尾鰭',13,5,[.351,.027,.007],2.98,'尾鰭在末端分叉，上下兩片往後伸展。'],
   ['鱗紋',-14,7,[.062,.024,.139],3.24,'魚背偏青，魚腹偏淺，鱗片在中間交錯排列。']],
@@ -17803,13 +17862,13 @@ window.BluuLandmarks={
   ['粉堆',15,19,[.027,.259,.139],2.55,'細粉堆成柔和的小丘，表面只有幾處小起伏。'],
   ['細粉',-14,59,[-.142,.033,-.039],3.4,'從碗口往下看，粉末呈均勻的乳白色。']],
  prawn:[
-  ['頭胸甲',-19,47,[-.129,.033,-.051],2.48,'兩隻眼睛長在短短的眼柄上，兩眼之間還有一根向前伸的額劍。'],
+  ['頭胸甲',-19,47,[-.129,.033,-.051],2.48,'眼柄短，兩眼之間有向前伸的額劍'],
   ['尾扇',36,37,[.283,-.309,.353],2.68,'蝦尾末端展開成扇形，邊緣透著淡橘色。']],
  scallop:[
-  ['波浪邊',-5,-23,[-.062,.17,.294],2.26,'從側面觀察，貝殼外緣沿著隆起的肋紋形成一圈波浪。'],
-  ['放射肋',8,57,[.044,.04,.018],2.49,'橘紅色殼面上，淺色的肋紋像扇骨一樣向外展開。']],
+  ['波浪邊',-5,-23,[-.062,.17,.294],2.26,'從側面看，殼緣隨凸起的肋紋連成波浪'],
+  ['放射肋',8,57,[.044,.04,.018],2.49,'橘紅殼面上，淺色肋紋像扇骨向外展開']],
  glassnoodles:[
-  ['粉絲',11,23,[-.233,.041,.075],3.29,'細長的乾粉絲排列在一起，呈現半透明的乳白色。'],
+  ['粉絲',11,23,[-.233,.041,.075],3.29,'細長乾粉絲排列在一起，呈半透明乳白色'],
   ['束帶',-15,13,[-.015,-.024,.174],2.36,'一條藍綠色束帶，把許多根細粉絲收在一起。']],
  trotter:[
   ['趾端',18,-19,[-.109,-.295,.014],2.04,'末端分成兩瓣，中間留著明顯的凹槽。'],
@@ -17819,10 +17878,10 @@ window.BluuLandmarks={
   ['骨幹',19,-5,[.004,.007,.137],2.42,'連接兩端的是細長的骨幹，中間比兩端窄。']],
  sticky:[
   ['糯米粒',-7,59,[-.028,.198,.124],3.33,'糯米粒偏乳白，表面平滑，兩端圓圓的。'],
-  ['堆疊',13,18,[.148,.17,.238],3.07,'側面看，顆粒交疊成好幾層，中間留有小小的縫隙。']],
+  ['堆疊',13,18,[.148,.17,.238],3.07,'從側面看，顆粒層疊，彼此留著細縫']],
  abalone:[
-  ['呼吸孔',-3,45,[.155,.182,.142],3.36,'鮑魚只有一片殼，靠近邊緣有一排圓形的呼吸孔。'],
-  ['殼紋',23,23,[-.186,.028,.13],2.92,'青綠色殼面上，深淺交錯的生長紋順著殼緣彎曲。']],
+  ['呼吸孔',-3,45,[.155,.182,.142],3.36,'鮑魚只有一片殼，邊緣有一排圓形呼吸孔'],
+  ['殼紋',23,23,[-.186,.028,.13],2.92,'青綠色殼面上，深淺生長紋沿殼緣彎曲']],
 
    tomato:[
      ['果萼',6,56,[0,.36,0],2.15,'星形的綠色果萼圍著短柄展開。'],
@@ -17830,7 +17889,7 @@ window.BluuLandmarks={
    ],
    broccoli:[
      ['花蕾',-16,36,[-.13,.23,.24],3.12,'一簇簇的小圓點，是還沒有開放的花蕾。'],
-     ['分枝',28,-32,[0,-.12,.11],2.37,'從底面看，小花梗向上分枝，接到不同的花球。']
+     ['分枝',28,-32,[0,-.12,.11],2.37,'從底部看，花梗分枝向上連接各個花球']
    ],
    strawberry:[
      ['瘦果',16,7,[.08,.02,.32],3.4,'表面一粒粒的小點叫瘦果，種子藏在裡面。'],
@@ -17877,9 +17936,9 @@ window.BluuLandmarks={
 /* 額外的肌肉取樣位置，只由該食材的營養頁開啟。 */
 window.BluuStudySites={
  fishhead:[
-  ['鰓蓋下',-5,-3,[.084,-.09,.334],2.68,'眼睛後方是弧形的鰓蓋。研究取的是鰓蓋下的肌肉。'],
-  ['眼窩',-10,5,[-.135,-.049,.361],3.27,'大頭鰱的眼睛位置偏低。這筆樣品取自眼眶周圍的肌肉。'],
-  ['下頜',-17,-12,[-.329,-.136,.165],3.27,'從嘴角沿下緣看向下頜，這裡標示下頜肌肉的大致位置。']
+  ['鰓蓋下',-5,-3,[.084,-.09,.334],2.68,'眼後是弧形鰓蓋，研究取樣於鰓蓋下肌肉'],
+  ['眼窩',-10,5,[-.135,-.049,.361],3.27,'大頭鰱眼位較低，樣品取自眼眶周圍肌肉'],
+  ['下頜',-17,-12,[-.329,-.136,.165],3.27,'從嘴角沿下緣看，標記是下頜肌肉概略位置']
  ]
 };
 
@@ -23792,8 +23851,8 @@ const BluuCompare=window.BluuCompare=(()=>{
        d=>{const v=d.nutri[4][i];return v==null?h`<span aria-label="未提供" class="duoNA">—</span>`:v==='Tr'?'微量':h`<strong>${v}</strong>`}
      ]);
      return h`<p class="marketNote">每 100 克可食部，橫線代表缺值</p>
-       ${this.data.filter(d=>d.sampleInfo||d.nutri[0]==='未收錄').map(d=>h`<aside class="foodWarning">${d.n}　${d.sampleInfo||'缺少相符部位的資料，不以其他部位代算。'}</aside>`)}
-       ${this.block('成分樣品',d=>h`<b>${d.unitLabel||d.nutri[2]}</b><span>${d.nutri[3]}</span>`)}
+       ${this.data.filter(d=>d.sampleInfo||d.nutri[0]==='未收錄').map(d=>h`<aside class="foodWarning"><b>${d.n}</b>${Market.facts(d.sampleInfo||'缺少相符部位的資料，不以其他部位代算。')}</aside>`)}
+       ${this.block('成分樣品',d=>h`<b>${d.unitLabel||d.nutri[2]}</b><span>${Market.description(d.nutri[3])}</span>`)}
        ${this.table('成分',lines.slice(0,4))}
        ${this.table('維生素',lines.slice(4,9))}
        ${this.table('礦物質',lines.slice(9))}
@@ -23801,9 +23860,9 @@ const BluuCompare=window.BluuCompare=(()=>{
        <p class="marketNote">樣品與測法不同，請以包裝標示為準</p>`
    },
    storage(){
-     return h`${this.block('過敏提醒',d=>h`${d.a.length?h`<b>留意${d.a.join('、')}</b>`:''}${d.caution}`)}
-       <p class="marketNote">${Pantry.cross}</p>
-       ${['冷藏','冷凍','常溫','開封或切開後'].map((s,i)=>this.block(s,d=>d.keep[i]))}
+     return h`${this.block('過敏提醒',d=>h`${d.a.length?h`<b>留意${d.a.join('、')}</b>`:''}${Market.facts(d.caution)}`)}
+       <p class="marketNote">${Market.facts(Pantry.cross)}</p>
+       ${['冷藏','冷凍','常溫','開封或切開後'].map((s,i)=>this.block(s,d=>Market.facts(d.keep[i])))}
        ${this.block('保存筆記',d=>d.tip)}`
    },
    // Keep the mass on the original purchase event. A partially consumed
@@ -26249,7 +26308,7 @@ const BluuApps=window.BluuApps=(()=>{
  ['shop','採買清單','pantryBag','go:kitchen:shop',4,'要買的食材','g_k_shop','採買'],
  ['ledger','伙食帳本','wallet','go:kitchen:ledger',4,'採買與餐費','g_k_coin','帳本'],
  ['mealbook','美食手帳','camera','go:kitchen:diary',4,'照片與心得','g_k_diary','手帳'],
- ['chizu','芝芝連動','apps','go:chizu',5,'CHIZU 吃什麼 待辦 日程 收支管理','g_k_link','芝芝'],
+ ['chizu','芝芝連動','apps','go:chizu',5,'CHIZU 吃什麼 待辦 日程 收支管理 起司錢包','g_k_link','芝芝'],
  ['weekly','生活週報','book','go:report',5,'一週回顧','s_report','週報'],
  ['stats','健康報告','pulse','go:health:stats',5,'期間查詢、PDF 與試算表','s_book','報告'],
  ['settings','設定','gear','settings',5,'個人化、資料與隱私','','設定'],
@@ -47416,23 +47475,23 @@ const BluuCare=window.BluuCare=(()=>{
 const BluuINCI=window.BluuINCI=(()=>{
  const I=window.BluuInciData,P=window.BluuBeautyData;
  const editor={
- 水相:'作為液體配方的基底或溶劑，幫助混合其他原料。',
- 保濕:'這一類原料可吸引或留住水分，也可能同時用來溶解其他成分。',
- 柔潤:'油脂、酯或矽質成分可調整產品的延展性和塗抹時的觸感。',
+ 水相:'作為基底或溶劑，幫助混合原料',
+ 保濕:'吸引或留住水分，也可當溶劑',
+ 柔潤:'改變產品的延展性與塗抹觸感',
  乳化:'幫助油相和水相分散，避免乳液快速分層。',
- 清潔:'界面活性劑協助水帶走油脂或髒污。使用感會隨配方、用量與沖洗方式變化。',
- 質地:'調整稠度、分散性或凝膠結構。黏稠度無法用來推斷成分濃度。',
- 防腐:'用於抑制配方中微生物的生長。期限、儲存與適用範圍仍以產品標示和當地規定為準。',
- 調香:'使配方帶有香氣或遮蓋原料氣味。對特定香料有已知反應時，請對照原包裝與專業建議。',
- 酸鹼:'可調整或穩定配方的酸鹼度。僅憑清單無法推算成品的 pH 值。',
- 抗氧化:'協助減緩成分的氧化。這項原料用途不代表整瓶產品的作用或效果。',
+ 清潔:'幫助水帶走油脂和髒污',
+ 質地:'可調整稠度，濃稠不代表濃度高',
+ 防腐:'抑制微生物生長，保存請看標示',
+ 調香:'增添香氣或遮味，過敏請核對標示',
+ 酸鹼:'調整酸鹼度，成品數值看標示',
+ 抗氧化:'減緩配方中成分的氧化',
  螯合:'可和金屬離子結合，減少它們對配方的影響。',
- 調理:'可用於調整塗抹或清潔後的觸感。產品是否適合仍須結合完整配方與使用感受。',
- 著色:'作為顏色或光澤來源，亦可能用於其他用途。請依產品標示確認使用部位。',
- 光學:'可用於防曬或調整配方的光學性質。不能用單一成分或排列位置判斷標示防護能力。',
- 口腔:'常見於口腔清潔配方，實際用途、適用年齡與用法請查閱包裝或詢問牙醫。',
- 毛髮:'常見於護髮產品，調整髮絲表面觸感或幫助梳理。',
- 成膜:'塗抹後可在表面形成薄膜，常見於造型、護理或彩妝配方。'
+ 調理:'調整塗抹或清潔後的觸感',
+ 著色:'提供顏色或光澤，使用部位依標示',
+ 光學:'可用於防曬，防護力依成品標示',
+ 口腔:'常用於潔牙，年齡和用法請看標示',
+ 毛髮:'使髮絲柔順，方便梳理',
+ 成膜:'塗抹後形成薄膜，常用於彩妝和造型'
  };
  // Names and synonyms for ordinary label lookup, not safety grades.
  const words={
@@ -54320,15 +54379,15 @@ const BluuChizu=window.BluuChizu=(()=>{
  const K=BluuKit, home='https://watermelon0307.github.io/os/Bluu.html#chizu';
  const hosted=/^https?:$/.test(location.protocol)&&/\/bluu\/(index\.html)?$/.test(location.pathname)&&!!window.YWIdn?.isCurrent?.();
  const target=hosted?new URL('../chizu/bluu-share.html',location.href):null;
- const links={hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['收支','#/ledger'],eat:['吃什麼','#/eat'],kitchen:['小廚房','#/kitchen'],health:['健康','#/health']};
+ const links={hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['起司錢包','#/ledger'],eat:['吃什麼','#/eat'],health:['健康','#/health']};
  const ways={
   shop:['採買清單','未買的食材和數量','待辦','pantryBag','tasks','go:kitchen:shop'],
   menu:['每日餐單','選一道菜存進想吃的清單','吃什麼','pot','eat','go:kitchen:plan'],
-  ledger:['伙食帳本','已登記的伙食支出','收支','wallet','ledger','go:kitchen:ledger'],
+  ledger:['伙食帳本','已登記的伙食支出','起司錢包','wallet','ledger','go:kitchen:ledger'],
   visit:['回診與預約','個人行程，只帶日期和時間','日程','cal','calendar','go:dossier'],
-  fees:['醫療支出','只帶日期、金額與幣別','收支','safePin','ledger','go:dossier'],
+  fees:['醫療支出','只帶日期、金額與幣別','起司錢包','safePin','ledger','go:dossier'],
   travel:['旅行行程','選擇日期和景點','日程','suitcase','calendar','go:travel'],
-  budget:['旅行帳本','本人的實際支出，保留原幣','收支','globe','ledger','go:travel']
+  budget:['旅行帳本','本人的實際支出，保留原幣','起司錢包','globe','ledger','go:travel']
  };
  const medical=id=>id==='visit'||id==='fees';
  const fresh=()=>hosted&&window.YWIdn?.isCurrent?.()&&!DB.invalid&&!DB.stale&&!DB.unavailable&&!DB.full&&!DB.outdated();
@@ -54352,7 +54411,7 @@ const BluuChizu=window.BluuChizu=(()=>{
   return h`<button class="czShortcut" data-a="go:chizu"><img src="../os/chizu/peek.webp" alt=""><span><b>芝芝連動</b><small>待辦、餐單、收支與日程</small></span>${ic('right')}</button>`
  }
  function action(id){
-  return hosted&&Object.hasOwn(ways,id)?h`<button class="czTiny" data-a="czChoose:${id}"><img src="../os/chizu/peek.webp" alt="">加入芝芝${ways[id][2]}${ic('right')}</button>`:''
+  return hosted&&Object.hasOwn(ways,id)?h`<button class="czTiny" data-a="czChoose:${id}"><img src="../os/chizu/peek.webp" alt="">加入${ways[id][4]==='ledger'?'':'芝芝'}${ways[id][2]}${ic('right')}</button>`:''
  }
  function page(){
   return h`<div class="bluuPair">
@@ -54360,8 +54419,8 @@ const BluuChizu=window.BluuChizu=(()=>{
    <div class="czHeading"><div><small>BLUU. × CHIZU</small><h1>芝芝連動</h1></div>
     ${hosted?h`<button class="czGold" data-a="czOpen:hub">開啟芝芝${ic('right')}</button>`:''}
    </div>
-   <section class="czSupper"><div><b>共用小廚房</b>
-     <p>${hosted?'冰箱、食譜和餐單兩邊都能看':'請用同一個餘溫身分開啟'}</p>
+   <section class="czSupper"><div><b>布嚕小廚房</b>
+     <p>${hosted?'從「吃什麼」選菜，加入餐單':'請用同一個餘溫身分開啟'}</p>
      ${hosted?h`<button data-a="czReceive">從芝芝選菜${ic('right')}</button>`:K.link(home,'前往餘溫的 Bluu.')}
    </div><div class="czPairArt" aria-hidden="true">${img('s_wave')}${hosted?h`<img src="../os/chizu/peek.webp" alt="">`:''}</div></section>
    ${!hosted?K.quiet('獨立版紀錄留在這裡，連結不帶資料'):h`
@@ -54524,9 +54583,9 @@ const BluuChizu=window.BluuChizu=(()=>{
              const [,,n,,,]=ways[id],to=ways[id][4];
              Sheet.open({title:'芝芝連動',protected:true,body:()=>h`<div class="czSuccess">
               <img src="../os/chizu/peek.webp" alt="">
-              <h2>${total?'已加入芝芝'+n+' '+total+' 筆':'芝芝已有這些項目'}</h2>
+              <h2>${total?'已加入'+n+' '+total+' 筆':'芝芝已有這些項目'}</h2>
               ${skipped?h`<p>保留 ${skipped} 筆原項目</p>`:''}<p>兩邊可以各自編輯</p>
-             </div>`,foot:()=>h`${btn('close','完成','s')}${btn('czOpen:'+to,'查看芝芝'+n,'','right')}`});
+             </div>`,foot:()=>h`${btn('close','完成','s')}${btn('czOpen:'+to,'查看'+n,'','right')}`});
            }
          };
          frame.contentWindow.postMessage({type:'bluu-local-v1',mode,rows:entries},target.origin,[link.port2]);
