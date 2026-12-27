@@ -11,9 +11,9 @@ const files=new Set(['os/Group.html','os/finder/group.mjs','os/finder/catalog.mj
 
 const oldText='只有本機可讀的語氣回饋';
 for(const file of ['os/Memory.html','os/memory.css','os/memory-tidy.css','os/skin/Memory.css','os/memory.js',
-  'os/memory-shore.js','os/image-memory.js','os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','os/chat-menu.js'])files.add(file);
+  'os/memory-shore.js','os/image-memory.js','os/memory-eyes.js','os/memory-vec.js','os/memory-tidy.js','os/memory-3d.js','os/memory-3d-lite.js','vendor/three/three.min.js','os/chat-menu.js'])files.add(file);
 
-export async function notebook(page){
+export async function notebook(page,{offlineMap=false}={}){
   await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
   await page.evaluate(()=>{
     sessionStorage.setItem('warmth.memory.char','offline_guide');
@@ -22,12 +22,59 @@ export async function notebook(page){
   await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
   await page.evaluate(()=>WarmthOS.nav('Memory.html',{}));
   const frame=page.frameLocator('.wos-win.top.ready[data-page="Memory"] iframe');
+  if(offlineMap){
+    // The previous build can be missing this renderer, so assert it on
+    // the installed candidate, with all network access still disabled.
+    await frame.locator('html[data-mm3d="lite:offline"]').waitFor({state:'attached',timeout:10000});
+    const target=await frame.locator('html').elementHandle();
+    const scope=await target.ownerFrame();
+    assert.ok(scope);
+    await scope.waitForFunction(()=>!navigator.onLine && !!window.MM3DLite,null,{timeout:8000});
+    assert.deepEqual(await scope.evaluate(()=>performance.getEntriesByType('resource')
+      .filter(r=>/\/(?:core|specimens)\.glb$/.test(r.name)).map(r=>r.name)),[]);
+    console.log('✓ 記憶館離線直接載入星圖，未嘗試抓取兩份大型模型');
+  }
   await frame.locator('[data-m="go"][data-v="notes"]').first().click({timeout:10000});
   const row=frame.locator('[data-m="rule-del"][data-id="offline_ooc"]');
   await row.waitFor({timeout:8000});
   const text=await row.evaluate(el=>el.closest('li').innerText);
   assert(text.includes(oldText));
-  return {row,text};
+  return {row,text,frame};
+}
+
+// Read the first offline copy, before any update can fill its missing files.
+// Only the candidate is required to support this. Older releases still need
+// to reach their text notes even if their 3D assets were never cached.
+export async function firstMap(page){
+  const {row,frame}=await notebook(page,{offlineMap:true});
+  const name=frame.locator('#mname');
+  const back=frame.locator('[data-m="back"]').first();
+  const next=frame.locator('[data-m="next"]').first();
+  const prev=frame.locator('[data-m="prev"]').first();
+  const stars=frame.locator('[data-m="go"][data-v="stars"]').first();
+  await next.click();
+  await name.filter({hasText:'小禾'}).waitFor();
+  await row.waitFor({state:'detached',timeout:8000});
+  await prev.click();
+  await name.filter({hasText:'南星'}).waitFor();
+  await row.waitFor({timeout:8000});
+  assert.ok((await row.evaluate(el=>el.closest('li').innerText)).includes(oldText));
+  await back.click();
+  await stars.click();
+  await frame.locator('#mview.mm-starsv').waitFor();
+  assert.equal(await frame.locator('html').getAttribute('data-mm3d'),'lite:offline');
+  // Hardware-free CI still verifies the renderer and the text path.
+  if(process.env.OFFLINE_MAP_GL==='1')await frame.locator('#mstage canvas').waitFor({state:'attached',timeout:8000});
+  console.log('✓ 首次斷網重開星圖，切換角色時保留各自的觀察手記');
+  return async()=>{
+    // Reconnecting by itself must not switch the current scene.
+    assert.equal(await frame.locator('html').getAttribute('data-mm3d'),'lite:offline');
+    await back.click();
+    await stars.waitFor();
+    await frame.locator('html[data-mm3d="lite:offline"]').waitFor({state:'detached',timeout:8000});
+    assert.equal(await name.innerText(),'南星 的記憶館');
+    console.log('✓ 重連不打斷正在看的星圖，返回核心時才重試完整版');
+  };
 }
 
 async function visit(page){
@@ -135,7 +182,7 @@ export async function verify(page,build,boot){
     return db.all('SELECT sender FROM messages WHERE conversation_id=?',id).map(m=>m.sender);
   },id);
   assert.deepEqual(saved,['system']);
-  const {row,text}=await notebook(page);
+  const {row,text}=await notebook(page,{offlineMap:true});
   assert.match(text,/僅供查看/);
   assert.equal(await page.evaluate(()=>YWVecMemApp.db.get("SELECT count(*) n FROM rules WHERE id='offline_ooc' AND ooc_room IS NULL AND ooc_message IS NULL AND ooc_tip IS NULL").n),1);
   await row.click();

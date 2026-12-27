@@ -94,7 +94,7 @@ const retained={
   'course-outage':[academy,lessons[0]],'course-wrong':[academy,lessons[0]],'course-html':[academy,lessons[0]],
   sdk:[sdkEntries[0]],'sdk-lab':[center],'sdk-run':[sdkEntries[1]],'sdk-outage':[sdkEntries[0]],'sdk-core-outage':[],
   'live-outage':[air],'air-live-outage':[air],
-  museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],
+  museum:[museum],'museum-feedback':[museum],'museum-skin':[museum],'museum-light':[museum],'museum-lib':[museum],
   link:[linkApp],'link-script':[linkApp],'link-style':[linkApp],'link-page':[linkApp],
   'link-questions':[linkApp],'link-practice':[linkApp],'link-panel':[linkApp],'link-shared':[linkApp],
   'link-plans':[linkApp],'link-plans-panel':[linkApp],'link-agenda':[linkApp],'link-agenda-panel':[linkApp],
@@ -132,6 +132,7 @@ const outage={
   'sdk-outage':'os/developer/player.mjs','sdk-core-outage':'yw-extensions.js',
   'live-outage':sharedLive,'air-live-outage':sharedLive,
   'museum-feedback':'os/memory-eyes.js','museum-skin':'os/skin/Memory.css',
+  'museum-light':'os/memory-3d-lite.js','museum-lib':'vendor/three/three.min.js',
   'link-script':'os/link.js','link-style':'os/link.css','link-page':linkApp,
   'link-questions':'os/link-questions.mjs','link-practice':'os/link-practice.mjs','link-panel':'os/link-practice-panel.mjs','link-shared':'os/shared/private-model.mjs',
   'link-plans':'os/link-plans.mjs','link-plans-panel':'os/link-plans-panel.mjs',
@@ -413,7 +414,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     for(const path of [...tripFiles,'os/album-store.js','os/shared/markup.mjs'])assert(diary.includes(path)&&listed.has(scope+path),path);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===widgets)),widgetFiles);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===air)),radioFiles);
-    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js']);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===museum)),[...museumFiles,'os/state-engine.js','os/context-menu.js','os/favorites.js','vendor/three/three.min.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===linkApp)),linkClient);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===groups)),[...groupFiles,'os/favorites.js','os/ja-reading.js','os/vn.js','os/chat-files.js','os/chat-files.css','os/chat-docs.js']);
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===art)),artFiles);

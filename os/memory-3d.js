@@ -28,7 +28,7 @@ const IDLE_MS = 45000;
 let W3D = null, T = null;
 let rt = null;                 // 常駐的執行環境（引擎版）
 let backend = '';              // ''（還沒決定）｜'w3d'｜'lite'
-let seq = 0, last = null, idleT = 0, building = null;
+let seq = 0, last = null, idleT = 0, building = null, offlineLite = false;
 
 /* ───────────────────────── 小工具 ───────────────────────── */
 function rng(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
@@ -575,6 +575,19 @@ function attach(R, el, mode, graph, cb) {
 function mount(el, mode, graph, cb) {
   const my = ++seq; clearTimeout(idleT);
   last = { el, mode, graph, cb };
+  // The full scene needs two GLB files outside the offline shell. Do not
+  // allocate its renderer only to fail the downloads and start a second one.
+  // Leave a running scene alone. Reconsider a network-only fallback on
+  // the next mount, never replace a scene in the middle of a gesture.
+  if (offlineLite && navigator.onLine === true) {
+    window.MM3DLite?.unmount();
+    offlineLite = false; backend = '';
+    document.documentElement.removeAttribute('data-mm3d');
+  }
+  if (!rt && !building && !backend && navigator.onLine === false && navigator.serviceWorker?.controller) {
+    toLite('offline');
+    return mode === 'shelf' ? false : 'async';
+  }
   if (backend === 'lite') {
     if (mode === 'shelf') { window.MM3DLite?.unmount(); return false; }
     return liteMount(my);
@@ -617,6 +630,7 @@ function fly() {
 
 /* ───────────────────────── 退路：輕量版 ───────────────────────── */
 function toLite(why) {
+  offlineLite = why === 'offline';
   backend = 'lite'; destroy();
   try { document.documentElement.setAttribute('data-mm3d', 'lite:' + why); } catch (e) { /* 略過 */ }
   if (last && last.el && last.el.isConnected) liteMount(seq);

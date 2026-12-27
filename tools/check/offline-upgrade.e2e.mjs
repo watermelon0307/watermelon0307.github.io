@@ -1125,6 +1125,24 @@ try {
   if (roleApps) report.roleBefore=await roleApps.visit(page);
   if (checkNotes) await prepareNotes();
   if (applications) await applications.prepareApps(page,old);
+  if(groups && previous===root){
+    // Simulate a first visit followed by closing the app and reconnecting.
+    // No fixture cache injection or update is allowed before this check.
+    offline=true;
+    await context.setOffline(true);
+    let reconnected;
+    try{
+      const before=loaded;
+      await boot(old);
+      reconnected=await groups.firstMap(page);
+      assert.equal(loaded,before,'星圖應可離線打開');
+    }finally{
+      offline=false;
+      await context.setOffline(false);
+    }
+    await page.waitForFunction(()=>navigator.onLine);
+    await reconnected();
+  }
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
