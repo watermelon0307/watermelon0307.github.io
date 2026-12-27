@@ -21,6 +21,7 @@ await withBrowser(async({browser,url,goOffline})=>{
     await p.goto(url+'/chizu/money.html?sw#/ledger/import');
     await p.locator('html[data-ready]').waitFor({state:'attached'});
     await p.locator('.le-bottom').waitFor();
+    await p.locator('.le-file-target').waitFor();
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
   };
   const button=name=>p.getByRole('button',{name,exact:true}).first();
@@ -55,7 +56,12 @@ await withBrowser(async({browser,url,goOffline})=>{
     const c=document.createElement('canvas');c.width=970;c.height=700;
     const g=c.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,970,700);
-    g.fillStyle='#000';g.font='bold 51px sans-serif';
+    // 測試機可能沒有中文字型。固定收據字型，也驗證離線可取到本站字檔。
+    const link=document.createElement('link');
+    link.rel='stylesheet';link.href='/chizu/fonts/noto.css';
+    await new Promise((ok,fail)=>{link.onload=ok;link.onerror=fail;document.head.append(link);});
+    await document.fonts.load('bold 51px "Noto Sans TC"','星河文具店筆記本明信片總計');
+    g.fillStyle='#000';g.font='bold 51px "Noto Sans TC", sans-serif';
     ['星河文具店','2026-12-26 14:20','筆記本             120','明信片              30','總計 NT$150']
       .forEach((s,i)=>g.fillText(s,95,110+i*109));
     const image=await new Promise(ok=>c.toBlob(ok,'image/png'));

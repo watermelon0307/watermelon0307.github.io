@@ -332,3 +332,44 @@
 .le-life-extra summary { cursor:pointer; padding:6px 0; color:var(--ink-2); font-size:var(--fs-s) }
 .le-repeat-picker .le-pairline span { text-align:start }
 .le-repeat-picker .le-pairline small { display:block; color:var(--ink-2); margin-top:3px }
+
+/* 匯入中心。拖入和選檔是同一個入口，手機不依賴拖曳。 */
+.le-import-files {display:grid;gap:9px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.le-import-files > p {padding:0 4px;font-size:var(--fs-x);line-height:1.55}
+.le-file-target {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:14px;min-width:0;padding:18px var(--pad);border-radius:var(--r-l);text-align:start;
+  background:linear-gradient(118deg,var(--surface),color-mix(in srgb,var(--wash) 70%,var(--surface)));
+  color:var(--ink);border:1px solid color-mix(in srgb,var(--tone) 22%,var(--line-2));
+  overflow-wrap:anywhere
+}
+.le-file-target > * {pointer-events:none}
+.le-file-target i {display:grid;place-items:center;width:46px;height:46px;border-radius:15px;--ic:23px;color:var(--deep);background:var(--accent)}
+.le-file-target b {display:block;font-weight:var(--w-t);margin-bottom:3px}
+.le-file-target small {display:block;font-size:var(--fs-x);color:var(--ink-2);line-height:1.55}
+.le-file-target > .ic {color:var(--ink-2);--ic:16px}
+.le-file-target .le-drop-hint {display:none}
+.le-file-target:focus-visible .le-drop-hint {display:block}
+.le-file-target.is-over,.le-file-target:focus-visible {outline:2px dashed var(--tone);outline-offset:2px;background:var(--wash)}
+.le-import > .le-wallet-pickup {grid-column:1/-1;min-width:0}
+.le-import .le-wallet-pickup > header {flex-wrap:wrap}
+.le-import-access > button {overflow-wrap:anywhere;text-align:start}
+.le-pick-row {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+.le-pick-row > .cz-btn:first-child {justify-content:flex-start;white-space:normal;overflow-wrap:anywhere;min-height:44px;height:auto;text-align:start;min-width:0}
+.le-import .le-options > button > div {min-width:0;overflow-wrap:anywhere}
+@media(hover:hover) and (pointer:fine) {
+  .le-file-target .le-drop-hint {display:block}
+  .le-file-target:hover {border-color:var(--tone)}
+}
+@container ledger (max-width:22rem) {
+  .le-file-target {gap:10px;padding:14px}
+  .le-file-target i {width:38px;height:38px;--ic:20px;border-radius:12px}
+}
+
+@container ledger (min-width:44rem) {
+  .le-main.le-import {grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;max-width:62rem;width:100%;margin-inline:auto}
+  .le-import-files {align-self:stretch;grid-template-rows:1fr auto}
+  .le-import .le-import-access {gap:12px}
+  .le-import > .le-wallet-pickup {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .le-import > .le-wallet-pickup > :not(.le-pick-row) {grid-column:1/-1}
+}

@@ -60,7 +60,7 @@ const receiptStamp=(lines,fallback)=>{
 };
 // 辨識器回傳截斷的文本時，可能剛好漏掉最後的付款狀態，不能採用前段的金額或留圖。
 const oversize=()=>({sensitive:true,row:null,reason:'收據過長，請只保留一筆交易的完整內容，或改用手動記帳。'});
-export function receiptFromText(input,{base,today,guess=()=>null}){
+export function receiptFromText(input,{base,today,guess=()=>null,localOCR=false}){
   if(input===null||String(input??'').length>=12000)return oversize();
   const original=String(input??'').normalize('NFKC')
     .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,'');
@@ -86,8 +86,12 @@ export function receiptFromText(input,{base,today,guess=()=>null}){
     if(match){
       let rest=line.slice(match[0].length).replace(/^\s*[:=*]+\s*/,'').trim();
       if(!rest)rest=lines[i+1]||'';
-      const found=money(rest,base,japanese);
+      // 裝置可能把 NT$ 的符號讀成 S。只在有明確總額標題的數字前接受，
+      // 不更動數字、品名、貼上的內容或不完整的貨幣代碼。
+      const inferred=localOCR&&/^NTS\s*\d[\d,.]*$/.test(rest);
+      const found=money(inferred?'NT$'+rest.slice(3):rest,base,japanese);
       if(found&&(!status||found.explicit)){
+        if(inferred)found.inferredTWD=true;
         const bucket=returned||status&&refund.test(status[0])?returns:strong?paid:totals;
         bucket.push(found);
       }
@@ -98,8 +102,12 @@ export function receiptFromText(input,{base,today,guess=()=>null}){
   }
   if(isRefund&&!returns.length&&(paid.length||totals.length))return stop('請先確認退款金額。');
   const amounts=unique(returns.length?returns:paid.length?paid:totals.length?totals:done.test(text)||isRefund||received?single:[]);
-  if(amounts.size!==1)return stop(amounts.size?'讀到不同的總額，請自行核對。':'找不到明確的付款總額。');
-  const [{amount,currency,signed}]=amounts.values();
+  if(amounts.size!==1){
+    const result=stop(amounts.size?'讀到不同的總額，請自行核對。':'找不到明確的付款總額。');
+    if(localOCR&&!sensitive&&text)result.editable=true;
+    return result;
+  }
+  const [{amount,currency,signed,inferredTWD}]=amounts.values();
   const shop=safeName(lines.map(x=>x.match(merchant)?.[1]).find(Boolean))||
     safeName(lines.slice(0,3).find(x=>/(?:便利店|便利商店|書店|文具店|超市|咖啡店|書局|超商|餐廳|cafe|stationery|market|商店|本屋|カフェ|서점)$/i.test(x)));
   const invoice=text.match(/(?:發票號碼|发票号码|電子發票|invoice\s*(?:no\.?|#)?)\s*[:#]?\s*([A-Z]{2})[- ]?(\d{8})(?!\d)/i);
@@ -128,5 +136,5 @@ export function receiptFromText(input,{base,today,guess=()=>null}){
       if(!row.category&&guessByItem)row.category=guessByItem;
     }
   }
-  return {sensitive,row,assumedDate:!!stamp.assumedDate};
+  return {sensitive,row,assumedDate:!!stamp.assumedDate,...(inferredTWD&&{inferredTWD})};
 }

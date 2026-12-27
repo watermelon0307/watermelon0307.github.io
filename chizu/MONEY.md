@@ -216,6 +216,10 @@
 
 ### 匯入與匯出
 
+- 首頁的「匯入帳單」可一次選多份檔案。單份交易明細直接進預覽。從「帳單」進入[匯入中心](money.html#/ledger/import)後，也可以把檔案拖到「選取帳單檔案」，或主動貼上付款截圖。輸入框和其他視窗的文字不會被轉成帳單。
+- 每次最多 6 份、合計 25 MB，各格式另有解析限制。可逐份移除、清空、打開預覽或一起預覽多張照片。暫存清單只保留 2 分鐘，切換身分、離開頁面、鎖定或隱藏金額也會清空。已開啟的預覽可繼續核對，按下記帳或存到待確認後才會寫入。
+- `capture.mjs` 的匯入中心按需載入各種讀檔器與銀行對帳頁。檔案選擇與系統分享共用 `launch.mjs` 的預覽清單，檔名顯示前會遮蔽可識別的完整卡號。選檔前仍請遮住密碼、驗證碼、完整卡號等敏感內容。
+
 - `date-words.mjs` 和 `read.mjs` 先分離日期與金額。明載年份保留原日，民國年轉為西元年。省略年份的月日以最近一次已過的年為準。無效日期會保留輸入，提示更正。未到期的文字、語音、電子發票或照片明細可選擇存到待確認。
 - `invoice-file.mjs` 解析財政部電子發票主檔與品項，讀取 UTF-8 或 Big5，單檔 12 MB、15 萬列為上限。只保留記帳欄位，不保存載具識別。作廢、無效、孤立品項、同號衝突與檔內重複都有計數。`capture.mjs` 分頁核對，每頁 20 筆，勾選、修改與合計跨頁保留。存入待確認每批最多 2,000 筆。
 - `duplicate.mjs` 以帳本、收支方向、退款與否、發票號碼或日期幣額建索引，在本人可讀的交易及草稿中再比對名稱、帳戶、商家與時間。同一張發票拆記的不同品項可一起保存。手動輸入可選擇重複記入。匯入後能從匯入紀錄撤銷沒有其他引用的項目。
@@ -233,6 +237,9 @@
 - `safe.mjs` 的加密備份可選照片，照片合計上限 32 MB。`backup-dav.mjs` 只處理指定 WebDAV 目錄內的錢包加密檔，遠端讀取上限 48 MB。備份和芝芝整份同步的範圍不同。切換裝置前先備份，保管好備份密碼。不要用交易 CSV 還原整個錢包。
 
 ### 本機收據辨識
+
+- 裝置讀字若將總額旁的 `NT$` 辨識為 `NTS`，預覽會暫填新臺幣並顯示核對提示。只處理有明確金額標題的數字，貼上的文字、數字和品名不做此轉換。
+- 單張影像讀不到唯一總額時，可按「校對讀字」修改文字再預覽。讀字結果只暫留在本機面板內。若內容遭截斷、偵測到敏感資料或交易狀態未確定，校對欄不會帶入這段文字。
 
 - 選擇「首頁 → 掃描」或從匯入中心開啟「收據文字」。先遮住卡號、驗證碼和其他私密內容。直接貼文字只處理一張的商家、日期、時間、發票號碼、品項、金額及幣別，不保存全文。讀取多張相片前可取消「儲存收據照片」。如需留圖，可在預覽中逐張遮蔽或移除。
 - `receipt-reader.mjs` 按下「裝置讀字」後才處理選中的影像。餘溫 App 的 `yw-screen.js` 提供 `recognizeLocal`，iOS 用 Vision，Android 只用安裝包內的 Tesseract 繁中、英文模型。只傳入這張圖片，不會要求共享螢幕。支援 `TextDetector` 的瀏覽器使用本機介面。沒有內建辨識時可選擇下載讀字包、貼文字或手填。外部模型另有權限、費用與送出流程。
@@ -311,6 +318,7 @@ node tools/check/desk.e2e.mjs
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |
 | 長按記帳、指定帳本、改選卡片、停用與跨帳本保護 | `wallet-target.e2e.mjs`、`wallet-scope.e2e.mjs`、`wallet-backdate.e2e.mjs` |
 | 連關面板後更換分頁、橫向選卡與鍵盤縮放、圖譜拖曳 | `wallet-layers.e2e.mjs`、`wallet-carousel.e2e.mjs`、`graph-view.test.mjs` |
+| 選取、拖放與貼上、多檔預覽、清除與逾時、離線讀字 | `wallet-import-hub.e2e.mjs`、`print-pack.e2e.mjs` |
 | 首頁、延遲辨識、離線安裝與更新 | `wallet-load.e2e.mjs`、`offline-packs.test.mjs`、`offline-registration.test.mjs`、`wallet-install.e2e.mjs`、`wallet-updates.e2e.mjs` |
 | 卡片、相片、書架、觸控、鍵盤、重新開啟 | `card-history.test.mjs`、`wallet-blobs.e2e.mjs`、`card-frame.test.mjs`、`card-solid.test.mjs`、`card-solid.e2e.mjs`、`card-crop.e2e.mjs`、`wallet-cover.e2e.mjs`、`wallet-book.e2e.mjs`、`wallet-keyboard.e2e.mjs` |
 | 試用、年費、月均、缺匯率與分攤尾數 | `recurring.test.mjs`、`recurring.e2e.mjs`、`plan-review.e2e.mjs`、`plan-match.e2e.mjs`、`ledger-more.test.mjs` |

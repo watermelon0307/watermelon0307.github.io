@@ -1,6 +1,7 @@
 // 選擇來源 → 查看文字 → 逐筆確認。沒有背景讀信、通知監聽或聊天紀錄掃描。
 import { html, useState } from '../../core/lib.mjs';
 import { Area, Btn, Field, Seg, sheet, toast, pickFiles, loadCSS } from '../../core/ui.mjs';
+import { me } from '../../core/account.mjs';
 import { localOnly } from '../../ai/providers.mjs';
 import { readPicker } from '../../connect/read-picker.mjs';
 import { mailProviders,receiptLetters,openReceiptLetter } from './letters.mjs';
@@ -13,11 +14,13 @@ import {notificationRow} from './notice-model.mjs';
 import { openBatch } from './capture.mjs';
 import * as L from './data.mjs';
 
-export async function incoming(text='',source='mail'){
+export async function incoming(text='',source='mail',beforePreview=()=>true){
+  const owner=me.peek().id;
   await ready;
+  if(owner!==me.peek().id||!beforePreview())return;
   if(shut())return toast('請先解鎖起司錢包。');
   await loadCSS(new URL('./style.css',import.meta.url).href);
-  if(!shut())return sheet(({close})=>html`<${Inbox} initial=${source} initialText=${text} close=${close}/>`,{title:'從文字記帳',icon:'receipt',size:'m'});
+  if(!shut()&&owner===me.peek().id&&beforePreview())return sheet(({close})=>html`<${Inbox} initial=${source} initialText=${text} close=${close}/>`,{title:'從文字記帳',icon:'receipt',size:'m',privateArea:'money'});
 }
 const sources=[{v:'mail',label:'電子收據'},{v:'chat',label:'聊天內容'},{v:'notice',label:'付款通知'}];
 function Inbox({initial,initialText,close}) {

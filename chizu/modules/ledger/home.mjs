@@ -1,5 +1,5 @@
 // 起司錢包。總覽只讀取個人份額，圖表和文字共用同一個結算期間。
-import {pickStatement,viewImports,openAccount} from './deferred.mjs';
+import {viewImports,openAccount} from './deferred.mjs';
 import { html, useRef, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
 import { today, daysOf, fmtDate } from '../../core/time.mjs';
@@ -15,7 +15,7 @@ import { chooseCurrency } from './currency-select.mjs';
 import { selectBase } from './base-change.mjs';
 import { netPosition } from './position.mjs';
 import { QuickTools } from './toolbox.mjs';
-import { MoneyPickup } from './launch.mjs';
+import { MoneyPickup, selectWalletFiles } from './launch.mjs';
 import { suggestions } from './rule-data.mjs';
 import { pending } from './review-data.mjs';
 import { digits } from './currencies.mjs';
@@ -186,7 +186,7 @@ export function Wallet({ m, goM, at, accounts }) {
       <div class="le-homelinks">
         <${Btn} kind="plain" size="s" icon="book-open" onClick=${()=>go('books')}>我的帳本</${Btn}>
         <${Btn} kind="plain" size="s" icon="calendar-days" onClick=${()=>go('journal')}>消費日曆</${Btn}>
-        <${Btn} kind="plain" size="s" icon="upload" onClick=${()=>pickStatement()}>匯入帳單</${Btn}>
+        <${Btn} kind="plain" size="s" icon="upload" onClick=${()=>selectWalletFiles('home')}>匯入帳單</${Btn}>
       </div>
       <${Assistant} go=${go}/>
       ${!split&&accounts}

@@ -1,14 +1,12 @@
 import {bookWindow,dueIn} from './closing-model.mjs';
 import {openPeriod,PeriodHistory} from './period-check.mjs';
-import {viewImports,openAssign} from './deferred.mjs';
+import {action,openAccount,pickStatement} from './deferred.mjs';
 import {html,useState} from '../../core/lib.mjs';
 import {usePane} from '../../core/router.mjs';
 import {store} from '../../core/store.mjs';
 import {today,addDays,fmtShort} from '../../core/time.mjs';
 import {Btn,Icon,Field,Select,Search,Empty,useMore,toast} from '../../core/ui.mjs';
 import {isBank,masked} from './bank-model.mjs';
-import {openAccount,openCheck} from './accounts.mjs';
-import {openScan,openBatch,openReceiptText,importInvoices} from './capture.mjs';
 import {useQuickFocus} from './capture-target.mjs';
 import {openEntry} from './form.mjs';
 import {pending,review} from './review-data.mjs';
@@ -16,36 +14,7 @@ import {Entry} from './parts.mjs';
 import {postingRows} from './posting-data.mjs';
 import * as L from './data.mjs';
 
-const io=(...args)=>import('./io.mjs').then(m=>m.importCSV(...args));
-const incoming=kind=>import('./incoming.mjs').then(m=>m.incoming('',kind));
-export function ImportHub({at}){
-  const pane=usePane(),go=id=>()=>pane.go(at(id));
-  const n=pending().length;
-  const list=[
-    ['補上帳戶','wallet','選擇尚未指定帳戶的個人收支',()=>openAssign()],
-    ['銀行流水核對','landmark','選定帳戶，比對已記帳的項目和差額',go('match')],
-    ['選取帳單檔案','upload','CSV、Excel、PDF 文字層、JSON、OFX 等匯出檔',()=>io()],
-    ['雲端帳單','cloud','單次授權，選取雲端硬碟中的檔案',()=>import('./io.mjs').then(m=>m.cloudStatement())],
-    ['電子發票明細','receipt','電子發票平台下載的明細檔',importInvoices],
-    ['拍照記帳','camera','辨識收據或發票 QR Code',()=>openScan('photo')],
-    ['付款截圖','image','先遮住完整銀行資料及驗證碼',()=>openScan('shot')],
-    ['收據文字','receipt','貼上收據或付款通知的文字，在本機辨識',()=>openReceiptText()],
-    ['電子收據','mail','選取郵件檔或授權讀取單封收據',()=>incoming('mail')],
-    ['付款通知','bell','貼上通知，或在相容裝置選擇來源',()=>incoming('notice')],
-    ['指定聊天內容','messages-square','從選取的文字產生草稿',()=>incoming('chat')],
-    ['批量記帳','list-checks','手動核對多筆進出',()=>openBatch([])],
-    ['帳單匯入紀錄','history','查看及撤銷未修改的批次',()=>viewImports()]
-  ];
-  return html`<div class="le-main">
-    <button type="button" class="le-line-b" onClick=${go('review')}><${Icon} n="inbox"/><span>待確認帳單 · ${n} 筆</span><${Icon} n="caret-right"/></button>
-    <section class="le-card le-options">
-      <p class="cz-dim">使用金融機構或支付平台提供的匯出檔。請先移除完整卡號、密碼和驗證碼。</p>
-      ${list.map(([name,icon,sub,run])=>html`<button type="button" key=${name} onClick=${run}>
-        <${Icon} n=${icon}/><div><b>${name}</b><small>${sub}</small></div><${Icon} n="caret-right"/>
-      </button>`)}
-    </section>
-  </div>`;
-}
+const openCheck=action(()=>import('./accounts.mjs'),'openCheck');
 function CheckList({a,range,clear,flagged}){
   const [q,find]=useState(''),[filter,set]=useState(flagged?'flag':'todo');
   const from=range?.from||(filter==='month'?addDays(today(),-29):null);
@@ -100,7 +69,7 @@ export function BankMatch({focus:quick,query,at}){
         <strong class="le-big">${hide?'••••':L.fmt(info.amount,a.currency)}</strong>
         ${info.miss>0&&html`<small class="le-warn">${L.incompleteBalance}</small>`}
         <div class="le-acts">
-          <${Btn} kind="primary" icon="upload" onClick=${()=>io(null,{reconcile:true,account:a.id})}>比對銀行流水</${Btn}>
+          <${Btn} kind="primary" icon="upload" onClick=${()=>pickStatement(null,{reconcile:true,account:a.id})}>比對銀行流水</${Btn}>
           <${Btn} icon="check-circle" disabled=${hide} onClick=${()=>openCheck(a.id)}>核對餘額</${Btn}>
           <${Btn} icon="calendar-days" disabled=${hide} onClick=${()=>openPeriod(a,range||undefined)}>期間對帳</${Btn}>
           <${Btn} icon="plus" kind="plain" onClick=${()=>openEntry({account:a.id,currency:a.currency,type:'out',category:'fee',title:'手續費'})}>補手續費</${Btn}>

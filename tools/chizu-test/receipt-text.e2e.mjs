@@ -40,7 +40,7 @@ await withBrowser(async({open})=>{
       async detect(){
         reads++;
         if(window.pauseOCR)await new Promise(r=>window.resumeOCR=r);
-        return [...text,...(window.sensitive?['驗證碼 000000']:[])].map((rawValue,i)=>({rawValue,
+        return [...text.slice(0,3),window.total||text[3],...(window.sensitive?['驗證碼 000000']:[])].map((rawValue,i)=>({rawValue,
           boundingBox:{x:i===3?125:20,y:i===3?132:35+i*48,height:22}})).reverse();
       }
     }});
@@ -60,7 +60,30 @@ await withBrowser(async({open})=>{
   await form.waitFor({state:'detached'});
   const paid={...empty,n:1,text:[['月亮書店',150,'2026-12-26',false]]};
   assert.deepEqual(await before(),paid);
+  await p.evaluate(()=>{window.total='NTS160';});
+  await openPhoto();await button('裝置讀字').click();
+  await form.getByText(/裝置讀到 NTS，已暫填新臺幣/).waitFor();
+  assert.equal(await form.locator('.le-bat-n input').inputValue(),'160');
+  await p.keyboard.press('Escape');await form.waitFor({state:'detached'});
+  await p.evaluate(()=>{window.total='NT$16O';});
+  await openPhoto();await button('裝置讀字').click();
+  await button('校對讀字').click();
+  assert.match(await paste.inputValue(),/月亮書店[\s\S]*NT\$16O/);
+  await paste.fill((await paste.inputValue()).replace('16O','160'));
+  await button('預覽記帳').click();await form.waitFor();
+  assert.equal(await form.locator('.le-bat-n input').inputValue(),'160');
+  assert.deepEqual(await overflow(p),[]);
+  await p.keyboard.press('Escape');await form.waitFor({state:'detached'});
+  assert.deepEqual(await before(),paid);
   await p.evaluate(()=>{window.sensitive=true;});
+  await openPhoto();await button('裝置讀字').click();
+  await p.getByText(/疑似有敏感資料/).waitFor();
+  assert.equal(await button('校對讀字').count(),0);
+  await button('貼上收據文字').click();
+  assert.equal(await paste.inputValue(),'');
+  await p.keyboard.press('Escape');await paste.waitFor({state:'detached'});
+  await p.keyboard.press('Escape');await p.locator('.le-scan').waitFor({state:'detached'});
+  await p.evaluate(()=>{window.total='';});
   await openPhoto();await button('裝置讀字').click();
   await form.getByText(/疑似包含敏感資料的圖片已移除/).waitFor();
   assert.doesNotMatch(await form.innerText(),/000000|驗證碼/);

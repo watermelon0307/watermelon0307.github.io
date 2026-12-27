@@ -12,8 +12,11 @@ import { duplicate } from './duplicate.mjs';
 import { iconFor } from './parts.mjs';
 import { openEntry } from './form.mjs';
 import { validDate, needsTime } from './checks.mjs';
-import { pickStatement, receiveNote, screen } from './deferred.mjs';
-import { route, split } from '../../core/router.mjs';
+import { action, openAssign, pickStatement, receiveNote, screen, viewImports } from './deferred.mjs';
+import { route, split, usePane } from '../../core/router.mjs';
+import { localOnly } from '../../ai/providers.mjs';
+import { MoneyPickup, offerWalletFiles, selectWalletFiles } from './launch.mjs';
+import { pending } from './review-data.mjs';
 import { lock, shut } from './lock.mjs';
 import { put, needsReview, foreign } from './capture-rows.mjs';
 
@@ -162,20 +165,23 @@ export function openBatch(rows,o={}) {
 // ── 拍照、截圖 ── 先找電子發票的 QR Code（離線就能讀）；沒有的話，有開放才傳給看得懂圖片的模型
 export async function openReceiptText(scope=null){
   const owner=me.peek().id;
-  const {receiptPaste}=await import('./receipt-paste.mjs');
+  const loaded=await import('./receipt-paste.mjs').catch(()=>null);
   if(!activeTarget(scope)||owner!==me.peek().id)return;
-  receiptPaste(scope,({row,assumedDate})=>{
+  if(!loaded)return toast('這一頁沒有載入成功，重新整理再試一次。');
+  loaded.receiptPaste(scope,({row,assumedDate})=>{
     if(!activeTarget(scope)||owner!==me.peek().id||L.veiled())return;
     openBatch([row],{origin:'text',scope,title:'核對收據',note:assumedDate?'未讀到明確日期，請核對交易日期。':'請核對金額、日期與幣別。'});
   });
 }
-export async function openScan(kind,input,scope=null) {
+export async function openScan(kind,input,scope=null,beforePreview=()=>true) {
   if(!activeTarget(scope))return;
   const owner=me.peek().id;
   const fs=Array.isArray(input)?input:await pickFiles({accept:'image/*',multiple:true});
-  if(!fs.length||shut()||owner!==me.peek().id)return;
-  const {scanPhotos}=await import('./scan-photo.mjs');
-  if(owner===me.peek().id&&activeTarget(scope))return scanPhotos(fs,kind,
+  if(!fs.length||shut()||owner!==me.peek().id||!beforePreview())return;
+  const loaded=await import('./scan-photo.mjs').catch(()=>null);
+  if(owner!==me.peek().id||!activeTarget(scope)||!beforePreview())return;
+  if(!loaded){toast('這一頁沒有載入成功，重新整理再試一次。');return;}
+  return loaded.scanPhotos(fs,kind,
     (rows,opt)=>openBatch(rows,{...opt,scope}),r=>openEntry(withTarget(r,scope)),scope);
 }
 
@@ -214,3 +220,85 @@ export const importInvoices = () => sheet(({ close }) => {
     finally{if(alive.current)setBusy(false);}
   };
   return html`<div class="le-inv"><ol><li>到財政部「電子發票整合服務平台」登入，查手機條碼載具的消費明細。</li><li>下載 CSV 檔。</li><li>回來選那個檔案，看過再記。</li></ol><p class="cz-dim">登入和授權都在財政部網站上做，芝芝不會拿到你的密碼。紙本發票直接拍 QR Code 就可以。</p><footer><${Btn} onClick=${() => window.open('https://www.einvoice.nat.gov.tw/', '_blank', 'noopener')}>打開平台</${Btn}><span class="sp" /><${Btn} kind="primary" icon="upload" busy=${busy} onClick=${go}>選檔案</${Btn}></footer></div>`; }, { title: '匯入電子發票明細', icon: 'receipt', size: 's', center: true });
+
+// 匯入中心只用錢包啟動時已有的元件。銀行核對、帳戶編輯和各種讀檔器等到使用時才開。
+const cloudStatement=action(()=>import('./io.mjs'),'cloudStatement');
+function ImportFiles(){
+  const [over,highlight]=useState(false);
+  const accept=files=>offerWalletFiles(files,'import');
+  useLayoutEffect(()=>{
+    // 只處理在匯入頁空白處主動貼上的檔案。輸入框、分割畫面與其他視窗各自處理貼上。
+    const pasted=e=>{
+      if(e.defaultPrevented||e.target!==document.body||document.hidden||split.peek()||
+        location.hash.split('?')[0]!=='#/ledger/import'||document.querySelector('[role="dialog"],dialog[open]'))return;
+      paste(e);
+    };
+    addEventListener('paste',pasted);
+    return ()=>removeEventListener('paste',pasted);
+  },[]);
+  const drag=e=>{
+    if(!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect='copy';
+    highlight(true);
+  };
+  const paste=e=>{
+    if(!e.clipboardData?.files?.length)return;
+    e.preventDefault();
+    accept([...e.clipboardData.files]);
+  };
+  return html`<div class="le-import-files">
+    <button type="button" class=${'le-file-target'+(over?' is-over':'')} onClick=${()=>selectWalletFiles('import')}
+      onDragOver=${drag} onDragLeave=${()=>highlight(false)} onPaste=${paste}
+      onDrop=${e=>{e.preventDefault();highlight(false);accept(Array.from(e.dataTransfer?.files||[]));}}>
+      <i><${Icon} n="upload"/></i>
+      <span><b>選取帳單檔案</b><small>CSV、Excel、PDF、圖片與郵件</small>
+        <small>最多 6 個，共 25 MB</small>
+        <small class="le-drop-hint">可拖入檔案或貼上截圖</small></span>
+      <${Icon} n="caret-right"/>
+    </button>
+    <p class="cz-dim">請先遮住完整卡號、密碼和驗證碼。</p>
+  </div>`;
+}
+
+export function ImportHub({at}){
+  const pane=usePane(),go=id=>()=>pane.go(at(id)),n=pending().length,local=localOnly();
+  const quick=[
+    ['拍照記帳','camera',()=>openScan('photo')],
+    ['付款截圖','image',()=>openScan('shot')],
+    ['收據文字','receipt',()=>openReceiptText()],
+    ['批量記帳','list-checks',()=>openBatch([])]
+  ];
+  const sources=[
+    ['電子發票明細','receipt','電子發票平台下載的明細檔',importInvoices],
+    ['電子收據','mail',local?'選取郵件檔':'選取郵件檔或授權讀取單封收據',()=>receiveNote('','mail')],
+    ['付款通知','bell','貼上通知，或在相容裝置選擇來源',()=>receiveNote('','notice')],
+    ['指定聊天內容','messages-square','從選取的文字產生草稿',()=>receiveNote('','chat')],
+    !local&&['雲端帳單','cloud','單次授權，選取雲端硬碟中的檔案',()=>cloudStatement()]
+  ].filter(Boolean);
+  const tools=[
+    ['銀行流水核對','landmark','選定帳戶，比對已記帳的項目和差額',go('match')],
+    ['補上帳戶','wallet','選擇尚未指定帳戶的個人收支',()=>openAssign()],
+    ['帳單匯入紀錄','history','查看及撤銷未修改的批次',()=>viewImports()]
+  ];
+  return html`<div class="le-main le-import">
+    <${MoneyPickup} hub/>
+    <${ImportFiles}/>
+    <div class="le-main le-import-access">
+      <div class="le-quick le-favourites" role="group" aria-label="快速記帳">
+        ${quick.map(([label,icon,run])=>html`<button type="button" key=${label} onClick=${run}>
+          <i><${Icon} n=${icon}/></i><span>${label}</span>
+        </button>`)}
+      </div>
+      <button type="button" class="le-line-b" onClick=${go('review')}><${Icon} n="inbox"/>
+        <span>待確認帳單 · ${n} 筆</span><${Icon} n="caret-right"/></button>
+    </div>
+    ${[['其他來源',sources],['對帳與紀錄',tools]].map(([title,items])=>html`
+      <section key=${title} class="le-card le-options">
+        <h2>${title}</h2>
+        ${items.map(([name,icon,sub,run])=>html`<button type="button" key=${name} onClick=${run}>
+          <${Icon} n=${icon}/><div><b>${name}</b><small>${sub}</small></div><${Icon} n="caret-right"/>
+        </button>`)}
+      </section>`)}
+  </div>`;
+}

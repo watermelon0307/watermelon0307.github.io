@@ -635,6 +635,34 @@ AI 財務工作台|AI workspace|AI 家計ツール|AI 가계부 도구
 銀行卡|Cards|カード|카드
 待繳帳單|Bills due|支払予定|납부 예정
 存錢罐|Savings|貯金箱|저금통
+選取帳單檔案|Choose files|明細ファイルを選択|명세서 파일 선택
+CSV、Excel、PDF、圖片與郵件|CSV, Excel, PDF, images and email|CSV、Excel、PDF、画像、メール|CSV, Excel, PDF, 사진 및 이메일
+最多 6 個，共 25 MB|Up to 6 files, 25 MB total|6件まで、合計25 MB|파일 6개, 총 25 MB까지
+可拖入檔案或貼上截圖|Drop files or paste a screenshot here|ファイルをドロップ、またはスクショを貼り付け|여기에 파일을 놓거나 스크린샷을 붙여넣으세요
+請先遮住完整卡號、密碼和驗證碼。|Cover card numbers, passwords and verification codes first.|カード番号・パスワード・認証コードを先に隠してください。|카드 번호, 비밀번호, 인증 번호를 먼저 가려 주세요.
+其他來源|Other sources|その他の取り込み元|다른 가져오기 방법
+電子發票平台下載的明細檔|Records downloaded from an invoice portal|電子領収書サイトの明細ファイル|전자 영수증 사이트에서 받은 명세서
+電子收據|Email receipt|メールの領収書|이메일 영수증
+選取郵件檔|Choose an email file|メールファイルを選択|메일 파일 선택
+選取郵件檔或授權讀取單封收據|Choose an email file or grant access to one receipt|メールファイルを選択、または領収書1件の読み取りを許可|메일을 선택하거나 영수증 한 건만 읽도록 허용
+付款通知|Payment notification|支払い通知|결제 알림
+貼上通知，或在相容裝置選擇來源|Paste a notification or select a source on supported devices|通知を貼り付けるか、対応端末で取り込み元を選択|알림을 붙여넣거나 지원 기기에서 출처 선택
+指定聊天內容|Chat excerpt|チャットの抜粋|채팅 일부
+從選取的文字產生草稿|Create drafts from selected text|選んだ文章から下書きを作成|선택한 글에서 초안 생성
+雲端帳單|Cloud statement|クラウドの明細|클라우드 명세서
+單次授權，選取雲端硬碟中的檔案|Choose a cloud file with one-time access|一度だけ許可してクラウドからファイルを選択|일회성 권한을 주고 클라우드 파일 선택
+對帳與紀錄|Reconciliation and history|照合と履歴|대조 및 기록
+銀行流水核對|Reconcile statement|銀行明細と照合|은행 거래 내역 대조
+選定帳戶，比對已記帳的項目和差額|Compare a statement against recorded transactions|口座を選んで登録済み明細との差額を確認|계좌를 선택해 기록한 내역과 차액 비교
+查看及撤銷未修改的批次|Review batches and undo unedited imports|取り込み履歴を確認し、未編集のものを取り消す|가져온 기록을 살펴보고 수정하지 않은 항목 되돌리기
+待確認帳單 · {n} 筆|For review · {n}|確認待ち · {n} 件|확인 대기 · {n}건
+顯示金額後才能預覽檔案。|Show amounts before previewing files.|金額を表示してからファイルを確認してください。|금액을 표시한 후 파일을 확인하세요.
+請選擇支援的帳單、圖片或郵件檔。|Choose a supported statement, image or email file.|対応する明細、画像、メールを選んでください。|지원하는 명세서, 이미지, 이메일을 선택하세요.
+請先預覽或清空已選檔案。|Preview or clear your previous selection first.|先に選択中のファイルを確認するか、選択を解除してください。|먼저 선택한 파일을 확인하거나 선택을 해제하세요.
+已選檔案|Selected files|選択中のファイル|선택한 파일
+清空選取|Clear selection|選択を解除|선택 해제
+移除第 {n} 個檔案|Remove file {n}|{n} 番目のファイルを外す|파일 {n} 삭제
+另有 {n} 個不支援的檔案。|{n} unsupported file[s] skipped.|未対応のファイル {n} 件を除外しました。|지원하지 않는 파일 {n}개를 건너뛰었습니다.
 匯入中心|Import files|ファイル取込|파일 가져오기
 銀行對帳|Reconcile|口座照合|거래 대조
 語音記帳|Dictate|音声で記帳|음성 입력
@@ -1401,6 +1429,9 @@ AI 整理報告|AI report|AI でまとめる|AI 보고서
 已有相符的外幣入帳紀錄|Matches an existing foreign transaction|外貨の計上額が一致しました|일치하는 외화 기록이 있어요
 收據文字|Receipt text|レシートのテキスト|영수증 텍스트
 貼上收據文字|Paste receipt|テキストを貼り付け|영수증 붙여넣기
+校對讀字|Review text|認識結果を修正|인식 결과 수정
+請對照原圖修正總額和幣別，移除卡號與驗證碼。原文只在這裡使用。|Check the total and currency against the image. Remove card numbers and verification codes. The original text stays here.|画像と照らして合計と通貨を修正し、カード番号と認証コードを削除してください。原文はこの画面でのみ使用します。|사진과 대조해 합계와 통화를 수정하고 카드 번호와 인증 코드를 지워 주세요. 원문은 이 화면에서만 사용됩니다.
+裝置讀到 NTS，已暫填新臺幣。請核對金額、日期與幣別。|The device read NTS. TWD is suggested. Check the amount, date and currency.|NTS を読み取ったため、台湾ドルを仮入力しました。金額、日付、通貨を確認してください。|NTS로 인식되어 대만 달러로 임시 입력했습니다. 금액, 날짜, 통화를 확인하세요.
 裝置讀字|Read on device|端末で読み取る|기기에서 인식
 貼上收據或付款通知的文字，在本機辨識|Read pasted receipt or payment text on this device|レシートや支払い通知の文を貼り付けて端末で読み取る|영수증 또는 결제 알림을 붙여넣고 기기에서 인식
 貼上一張收據的商家、日期、品項和總額。請先移除卡號和驗證碼。原文只在這裡使用。|Paste the merchant, date, items and total from one receipt. Remove card numbers and verification codes first. The original text stays in this form.|レシート1枚の店名、日付、品目、合計を貼り付けてください。カード番号や認証コードは先に削除してください。原文はここだけで使用します。|영수증 한 장의 가게명, 날짜, 품목과 합계를 붙여넣으세요. 카드 번호와 인증 코드는 먼저 지워 주세요. 원문은 이 양식에서만 사용합니다.

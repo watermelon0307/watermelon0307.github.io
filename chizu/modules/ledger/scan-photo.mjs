@@ -34,10 +34,13 @@ function Scan({files,kind,scope,write,entry,close}){
   const allowed=()=>activeTarget(scope)&&readState(areaOf('money'))!=='off'&&granted()&&!L.veiled();
   const [st,set]=useState('qr'),[list,update]=useState([]),[err,warn]=useState('');
   const [attach,keep]=useState(true);
+  const [correction,offerCorrection]=useState('');
   const ctl=useRef(new AbortController()),owner=useRef(me.peek().id),signal=ctl.current.signal;
   const live=()=>!signal.aborted&&me.peek().id===owner.current&&activeTarget(scope);
   useLayoutEffect(()=>()=>ctl.current.abort(),[]);
-  const invalid=!activeTarget(scope)||me.value.id!==owner.current||st==='local'&&L.veiled();
+  const hidden=L.veiled();
+  const invalid=!activeTarget(scope)||me.value.id!==owner.current||st==='local'&&hidden;
+  useLayoutEffect(()=>{if(hidden)offerCorrection('');},[hidden]);
   useLayoutEffect(()=>{if(invalid){ctl.current.abort();close();}},[invalid]);
 
   function finish(pages,result=null){
@@ -50,7 +53,8 @@ function Scan({files,kind,scope,write,entry,close}){
     });
     close();
     if(!result&&empty===1&&rows.length===1)return entry({receipt:rows[0].receipt||null});
-    const note=[result?.local?'請核對金額、日期與幣別。':result&&'請核對 AI 辨識的金額、日期與幣別。',
+    const note=[result?.inferredTWD?'裝置讀到 NTS，已暫填新臺幣。請核對金額、日期與幣別。':
+      result?.local?'請核對金額、日期與幣別。':result&&'請核對 AI 辨識的金額、日期與幣別。',
       result?.assumed&&'未讀到明確日期，請核對交易日期。',
       pages.some(x=>x.sensitive)&&'疑似包含敏感資料的圖片已移除。',
       result?.skipped>0&&'有 '+result.skipped+' 筆無法對應圖片或金額，請核對補登。',
@@ -91,25 +95,29 @@ function Scan({files,kind,scope,write,entry,close}){
     if(!results.some(x=>x.row)){
       update(pages);warn(results[0].reason||'無法辨識，請貼上文字或手動填寫。');set('ask');return;
     }
-    finish(pages,{local:true,assumed:results.some(x=>x.assumedDate),groups:results.map(x=>x.row?[x.row]:[])});
+    finish(pages,{local:true,inferredTWD:results.some(x=>x.inferredTWD),
+      assumed:results.some(x=>x.assumedDate),groups:results.map(x=>x.row?[x.row]:[])});
   };
   const local=async()=>{
     if(st!=='ask'||!canLocal())return;
-    set('local');warn('');
+    set('local');warn('');offerCorrection('');
     const results=[];
     for(const {photo} of unresolved){
       if(!canLocal())return;
       try{
         const text=await readHere(photo,canLocal);
         if(!canLocal())return;
-        results.push(receiptFromText(text,optionsFor(scope)));
+        const result=receiptFromText(text,{...optionsFor(scope),localOCR:true});
+        // 只有單張、完整且沒有偵測到敏感資訊的內容可以留在校對欄。
+        if(unresolved.length===1&&!unsafe&&result.editable)offerCorrection(text);
+        results.push(result);
       }catch{results.push({reason:'無法辨識，請貼上文字或手動填寫。'});}
     }
     completeLocal(results);
   };
   const ai=async()=>{
     if(unsafe||!ready||!live()||!allowed()||st!=='ask'||!unresolved.length)return;
-    set('ai');warn('');
+    set('ai');warn('');offerCorrection('');
     try{
       const result=await complete({budgetCheck:confirmBudget,provider,signal,walletTask:'scan',canSend:()=>live()&&allowed()&&pickProvider('vision')?.id===provider.id,area:'money',use:'vision',json:true,
         images:unresolved.map(p=>p.photo),
@@ -128,14 +136,18 @@ function Scan({files,kind,scope,write,entry,close}){
       <${Btn} onClick=${()=>{ctl.current.abort();close();}}>停止辨識</${Btn}>`:html`
       ${list.length>0&&html`<p>請先遮住卡號、驗證碼及其他個人資料。</p>
         <div class="le-scan-pages">${list.map(({photo,row},i)=>html`<button type="button"
-          onClick=${()=>maskPhoto(photo,next=>update(old=>old.map((p,k)=>k===i?{...p,photo:next,sensitive:false}:p)))}>
+          onClick=${()=>maskPhoto(photo,next=>{
+            offerCorrection('');warn('');
+            update(old=>old.map((p,k)=>k===i?{...p,photo:next,sensitive:false}:p));
+          })}>
           <${ReceiptPicture} photo=${photo} alt=${'第 '+(i+1)+' 張'}/>
           <span>${row?'已讀發票':'第 '+(i+1)+' 張'} · 遮住資料</span></button>`)}</div>`}
       ${list.length>0&&html`<div class="le-receipt-keep"><${Check} on=${attach} label="儲存收據照片" onChange=${keep}/>
         <button type="button" onClick=${()=>keep(!attach)}>儲存收據照片</button></div>`}
       ${unresolved.length>0&&!L.veiled()&&html`<div class="le-acts">
         <${PrintChoice}><${Btn} icon="scan-line" kind="primary" onClick=${local}>裝置讀字</${Btn}></${PrintChoice}>
-        ${unresolved.length===1&&html`<${Btn} icon="receipt" onClick=${()=>receiptPaste(scope,r=>completeLocal([r]))}>貼上收據文字</${Btn}>`}
+        ${unresolved.length===1&&html`<${Btn} icon="receipt" onClick=${()=>receiptPaste(scope,r=>completeLocal([r]),correction)}>
+          ${correction?'校對讀字':'貼上收據文字'}</${Btn}>`}
       </div>`}
       ${unsafe&&html`<p class="le-warn">疑似有敏感資料。請先遮住再辨識，或只保留交易內容。</p>`}
       ${unresolved.length>0&&!unsafe&&html`<p class="cz-dim">${open?(ready?'按「用 AI 讀」會把沒讀到發票的 '+unresolved.length+' 張圖片交給 '+(provider.name||'已設定的模型')+'。'+modelCost(provider,'vision'):'尚未設定可用的圖片模型。自己填寫只在本機處理。'):

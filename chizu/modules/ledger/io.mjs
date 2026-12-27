@@ -19,6 +19,7 @@ import { Currency } from './currency-select.mjs';
 import { matchRefunds,batchProtection } from './link-refunds.mjs';
 import { books } from './split.mjs';
 import { shut,bookShut } from './lock.mjs';
+import { scrubBankText } from './bank-model.mjs';
 import { toDelimited } from '../../calc/delimited.mjs';
 import * as L from './data.mjs';
 
@@ -39,39 +40,45 @@ export function exportCSV() {
 }
 
 export async function cloudStatement(){
-  if(shut())return;
+  if(L.veiled())return toast('顯示金額後才能預覽檔案。');
+  const owner=me.peek().id,allowed=()=>owner===me.peek().id&&!L.veiled();
   const {cloudFile}=await import('../../connect/cloud-file.mjs');
-  if(shut())return;
-  const f=await cloudFile('bill',()=>!shut());
-  if(f&&!shut())return importCSV(f);
+  if(!allowed())return;
+  const f=await cloudFile('bill',allowed);
+  if(f&&allowed())return importCSV(f);
 }
-export async function importCSV(input,{account,bookId,reconcile=false}={}) {
+export async function importCSV(input,{account,bookId,reconcile=false,beforePreview=()=>true}={}) {
+  if(L.veiled()){toast('顯示金額後才能預覽檔案。');return false;}
   const owner=me.peek().id,scope=targetOf(bookId,account);
-  const current=()=>owner===me.value.id&&activeTarget(scope);
-  if(!current())return toast('請確認帳本及帳戶是否可以使用。',{tone:'warn'});
+  const current=()=>owner===me.value.id&&activeTarget(scope)&&!L.veiled();
+  if(!current()){toast('請確認帳本及帳戶是否可以使用。',{tone:'warn'});return false;}
   const [f]=input instanceof File?[input]:await pickFiles({accept:'.csv,.txt,.tsv,.xlsx,.pdf,.json,.jsonl,.ndjson,.qif,.ofx,.qfx,.mt940,.sta,.xml,text/csv,application/json'});
-  if(!f||!current())return;
+  if(!f||!current()||!beforePreview())return false;
   const pdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf';
   const open=body=>{
-    if(!current()||pdf&&L.veiled()||!body)return;
+    if(!current()||!body)return false;
     if(body.length<2)throw Error('沒有可讀的交易列。');
     if(body.length>50001)throw Error('最多匯入 50,000 筆，請分成幾份再試。');
     const a=account&&L.accounts().find(x=>x.id===account);
     if(account&&!a)throw Error('帳戶已封存或移除，請重新選擇。');
     const profile={...body.profile,reconcile,pdf,...(bookId&&{bookId,currency:body.profile?.currency||scope.currency}),...(a&&{account:a.id,currency:body.profile?.currency||a.currency})};
-    const allowed=()=>current()&&(!pdf||!L.veiled());
-    sheet(({close})=>allowed()&&html`<${Import} profile=${profile} currentOwner=${allowed} head=${body[0].map(String)} rows=${body.slice(1)} skipped=${body.skipped||0} close=${close}/>`,
-      {title:'匯入帳單',sub:pdf?'PDF':f.name,icon:'upload',size:'l',privateArea:'money'});
+    sheet(({close})=>current()&&html`<${Import} profile=${profile} currentOwner=${current} head=${body[0].map(String)} rows=${body.slice(1)} skipped=${body.skipped||0} close=${close}/>`,
+      {title:'匯入帳單',sub:pdf?'PDF':scrubBankText(f.name),icon:'upload',size:'l',privateArea:'money'});
+    return true;
   };
   const failed=e=>{if(current())toast(e.message||'這個檔案讀不到，請改用 CSV。',{tone:'warn'});};
   try {
     if(pdf){
       if(f.size>25000000)throw Error('附件超過 25 MB，請先分段。');
       const {openPDFPicker}=await import('./pdf-picker.mjs');
+      if(!current()||!beforePreview())return false;
       const ticket=openPDFPicker(f,current);
       ticket?.done?.then(open).catch(failed);
-    }else open(await statement(f));
-  }catch(e){failed(e);}
+      return !!ticket;
+    }
+    const rows=await statement(f);
+    return beforePreview()&&open(rows);
+  }catch(e){if(beforePreview())failed(e);return false;}
 }
 
 const inBook=id=>L.pick({book:id}).filter(x=>(x.bookId||'')===(id||''));

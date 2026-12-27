@@ -1,4 +1,4 @@
-// 從同一份 Lucide 圖庫取出小金庫第一屏需要的圖形。首次開啟時，圖示和按鈕同時出現。
+// 從同一份 Lucide 圖庫取出小金庫首頁和匯入中心需要的圖形。首次開啟時，圖示和按鈕同時出現。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -7,7 +7,8 @@ const icons = [
   'plus', 'scan', 'credit-card', 'arrow-right-left', 'calendar-clock', 'piggy-bank', 'repeat', 'layout-grid',
   'mic', 'square', 'pencil', 'corner-down-left', 'book-open', 'calendar-days', 'upload',
   'sparkles', 'inbox', 'history', 'notebook-pen', 'boxes', 'users', 'chart-column', 'banknote', 'landmark',
-  'house', 'receipt', 'chart-pie', 'wallet', 'user-round', 'x'
+  'house', 'receipt', 'chart-pie', 'wallet', 'user-round', 'x',
+  'camera', 'image', 'list-checks', 'mail', 'bell', 'messages-square', 'cloud', 'scan-line'
 ];
 
 export function startIcons(dir, check) {
