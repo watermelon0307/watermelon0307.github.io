@@ -9,7 +9,9 @@ const simulate=(s,assert)=>{
    return s.slice(start,end);
  };
  const actions=part('  gridTop(', '  CATS =')+part('  isF(id)','  tapApp(id)');
- const doc={getElementById:()=>null,querySelectorAll:()=>[]};
+ const doc=Object.assign(new EventTarget(),{getElementById:()=>null,querySelectorAll:()=>[]});
+ let opened=0;
+ doc.addEventListener('wos:folder',()=>opened++);
  const Home=new Function("document",'return class Launcher{'+actions+'}')(doc);
  let saves=0,cases=0;
  for(const dock of [false,true])for(const count of [2,3,8,9,10,17,18,19,35,63,72,81])for(const action of ['detach','dissolve','empty']) {
@@ -32,7 +34,9 @@ const simulate=(s,assert)=>{
      flash(){},saveLay(l,f){same(l,f);saves++;},
      wRows:()=>0,wTop:()=>0,trimW:(L,wl)=>({L,wl})
    });
+   const beforeOpen=opened;
    h.openFolder('fd1');
+   assert(opened===beforeOpen+1,'pause chat hint once on open');
    assert(h.state.foP===0&&h.state.fo==='fd1','open');
    h.fdPageTo(10000);
    const last=Math.ceil(count/9)-1;
@@ -44,6 +48,7 @@ const simulate=(s,assert)=>{
    assert(h.state.foP===0&&h.state.F.fd1.apps[0]==='item0','move back');
    assert(h.fdLook({tone:'url(foo)',opacity:1234}).tone==='auto'&&h.fdLook({opacity:-2}).opacity===30,'untrusted appearance');
    h.closeFolder();h.openFolder('fd1');
+   assert(opened===beforeOpen+2,'pause chat hint on reopen');
    assert(h.state.foN==='閱讀清單'&&h.state.foLook.opacity===61,'persist appearance');
    assert(h.canMerge('app0','fd1')===(count<72),'merge limit');
    assert(!h.canMerge('item1','fd1'),'no duplicate');
