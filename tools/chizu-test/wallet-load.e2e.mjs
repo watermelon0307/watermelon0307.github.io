@@ -14,15 +14,39 @@ await withBrowser(async({browser,url})=>{
     await p.route(pattern,async r=>{await gate;await r.continue();});
     return release;
   };
-  const gallery='**/modules/gallery/module.mjs',bank='**/modules/ledger/bank.mjs';
-  const resume=await hold(gallery),resumeBank=await hold(bank);
+  const gallery='**/modules/gallery/module.mjs',bank='**/modules/ledger/bank.mjs',read='**/modules/ledger/read.mjs';
+  const resume=await hold(gallery),resumeBank=await hold(bank),resumeReader=await hold(read);
   try{
-    const later=p.waitForRequest(gallery);
     const home=url+'/chizu/money.html#/ledger';
-    await p.goto(home,{waitUntil:'commit'});
+    const script='**/shell/main.mjs';
+    await p.route(script,r=>r.abort('failed'));
+    await p.goto(home,{waitUntil:'domcontentloaded'});
+    const retry=p.locator('.le-start').getByRole('button',{name:'重新載入'});
+    await retry.waitFor();
+    assert.equal(await p.locator('.le-balance').count(),0);
+    await p.unroute(script);
+    const later=p.waitForRequest(gallery);
+    await retry.click();
     await later;
     await p.locator('.le-wallet .le-balance').waitFor();
     assert.equal(await p.locator('html[data-ready]').count(),0);
+    for(const name of ['read','batch','safe'])assert.ok(!paths.has('/chizu/modules/ledger/'+name+'.mjs'),name);
+    // 辨識檔案下載時修改草稿，舊文字不可以寫進帳本，也不應覆蓋新的輸入。
+    const typing=p.waitForRequest(read),box=p.getByLabel('記一筆，用一句話',{exact:true});
+    await box.fill('午餐 120');
+    await typing;await box.press('Enter');
+    await p.getByRole('button',{name:'辨識中'}).waitFor();
+    await box.fill('晚餐 240');
+    resumeReader();
+    const expenses=()=>p.evaluate(async()=>{
+      await import('/chizu/modules/ledger/read.mjs');
+      return (await import('/chizu/modules/ledger/data.mjs')).pick({}).map(x=>[x.title,x.amount]);
+    });
+    assert.deepEqual(await expenses(),[]);
+    assert.equal(await box.inputValue(),'晚餐 240');
+    await box.press('Enter');
+    await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length>0);
+    assert.deepEqual(await expenses(),[['晚餐',240]]);
     // 不等圖鑑模組，第一筆也要寫入操作紀錄。
     const created=await p.evaluate(async()=>{
       const [L,A,S]=await Promise.all(['modules/ledger/data','modules/ledger/audit-data','core/store'].map(s=>import('/chizu/'+s+'.mjs')));
@@ -52,9 +76,20 @@ await withBrowser(async({browser,url})=>{
     const name=p.getByLabel('銀行名稱',{exact:true}).last();
     assert.equal(await name.count(),0);
     await add.click();await name.waitFor();
+    // 從餘溫捷徑進來也先用得到錢包，首頁不必等其他模組。
+    const second=await hold(gallery);
+    try{
+      const other=p.waitForRequest(gallery);
+      await p.goto(url+'/chizu/#/ledger',{waitUntil:'commit'});
+      await other;
+      await p.locator('.le-wallet .le-balance').waitFor();
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+      assert.deepEqual(await expenses(),[['晚餐',240]]);
+    }finally{second();}
+    await p.locator('html[data-ready]').waitFor({state:'attached'});
     assert.deepEqual(errors,[]);
   }finally{
-    resume();resumeBank();await ctx.close();
+    resume();resumeBank();resumeReader();await ctx.close();
   }
 });
-console.log('✓ 其他模組載入中仍可使用小金庫，延遲的卡包表單不會跟到新頁面');
+console.log('✓ 小金庫和餘溫捷徑優先載入，延遲的辨識和卡包表單不會覆蓋新操作');

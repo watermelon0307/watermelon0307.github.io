@@ -23,6 +23,12 @@ export function serve(port = 0) {
       res.end('<!doctype html><html lang="zh-Hant"><title>芝芝測試</title><body></body></html>');
       return;
     }
+    // 重現從餘溫的根作用域首次切入芝芝，不需另外下載整套餘溫離線資料。
+    if (path === '/__chizu_host_sw.js') {
+      res.writeHead(200, { 'content-type': TYPES['.js'] });
+      res.end("self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));");
+      return;
+    }
     if (path.endsWith('/')) path += 'index.html';
     const file = normalize(join(ROOT, path));
     let st = null;

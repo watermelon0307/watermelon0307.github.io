@@ -34,7 +34,7 @@ if(sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12)!==v)throw Error('�
 const textPath=process.env.CHIZU_TESS_FILES;
 for(const key of Object.keys(list).sort()){
   const name=posix.normalize('chizu/'+key);
-  if(!/^(?:chizu\/|vendor\/(?:fflate|three|pdfjs|qrcode-generator)\/|yw-idn\.js$)/.test(name))throw Error(key);
+  if(!/^(?:chizu\/|vendor\/(?:fflate|three|pdfjs|qrcode-generator)\/|yw-(?:idn|hans)\.js$)/.test(name))throw Error(key);
   if(textPath&&['index.html','money.html'].includes(key)){
     const source=load(name);
     if(sha(source).slice(0,10)!==list[key])throw Error('請重新產生離線清單。');
@@ -68,16 +68,17 @@ if(textPath){
       list[path]=expected.slice(0,10);
     }
   }
-  const version=sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12);
-  const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list})+';\n';
-  add('chizu/files.js',null,Buffer.from(generated));
-  console.log('含本機繁中、英文讀字 · 離線版本',version);
-}else add('chizu/files.js');
+}
+// 隨身版已有全部原檔，安裝時不用請求網站專用的壓縮包。
+const version=sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12);
+const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list})+';\n';
+add('chizu/files.js',null,Buffer.from(generated));
+if(textPath)console.log('含本機繁中、英文讀字 · 離線版本',version);
 for(const lib of ['fflate','pdfjs','pdfjs/cmaps','three'])pack('vendor/'+lib+'/LICENSE');
 for(const key of ['MONEY','DEV'])pack('chizu/'+key+'.md');
 for(const f of ['start.mjs','README.md'])pack(f,readFileSync(join(here,'portable',f)));
 pack('app-files.json',Buffer.from(JSON.stringify(manifest)));
 const archive=zipSync(files,{mtime:new Date(2026,11,27)});
 writeFileSync(output,archive,{flag:'wx'});
-console.log('起司錢包',v,'·',Object.keys(files).length,'個檔案 ·',archive.length,'位元組');
+console.log('起司錢包',version,'·',Object.keys(files).length,'個檔案 ·',archive.length,'位元組');
 console.log('SHA-256',sha(archive));

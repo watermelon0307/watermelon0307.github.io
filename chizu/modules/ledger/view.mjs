@@ -10,7 +10,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Btn, Icon, IconBtn, Chip, Search, Empty, AreaLock, reduced } from '../../core/ui.mjs';
 import {areaOf,readState} from '../../core/privacy.mjs';
-import { usePlace } from '../../ai/context.mjs';
+import { usePlace } from '../../ai/place.mjs';
 import * as L from './data.mjs';
 import { EntryPages } from './records.mjs';
 import { MonthNav, Bar, budgetSay, Due, CatLine } from './parts.mjs';
@@ -18,14 +18,14 @@ import { openEntry } from './form.mjs';
 import { openCats, openPrefs } from './manage.mjs';
 import { Capture, importInvoices } from './capture.mjs';
 import { Wallet, sections, homePrice } from './home.mjs';
-import { Gate, openSafe } from './safe.mjs';
+import { Gate } from './gate.mjs';
 import { lock, shut, close as closeLock, bookShut, anySeparate } from './lock.mjs';
 
 import { MoneyBar, MyWallet, themeClass, themeStyle, Links, currentPage } from './navigation.mjs';
 
 import {Presets} from './presets.mjs';
 import {shown,tintOf} from './card-face.mjs';
-import {screen,action,openAccount,pickStatement,viewImports,exportLedger,receiveNote} from './deferred.mjs';
+import {screen,action,openAccount,pickStatement,viewImports,exportLedger,receiveNote,openSafe} from './deferred.mjs';
 
 const Invoices=screen(()=>import('./vouchers.mjs'),'Invoices');
 const GiftCards=screen(()=>import('./vouchers.mjs'),'GiftCards');

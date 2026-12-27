@@ -70,3 +70,19 @@ html[data-cursor], html[data-cursor] body { cursor: var(--cur); } html[data-curs
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; } }
 html[data-motion=off] *, html[data-motion=off] *::before, html[data-motion=off] *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 @media print { body { overflow: visible; background: #fff; color: #000; } #app { height: auto; } .sh-nav, .sh-top, .sh-bar, .sh-ai, .sh-fab, .cz-toasts, .cz-ph-a, .sh-second-a, .sh-sz { display: none !important; } .sh, .sh-main, .sh-panes, .sh-pane, .sh-view, .cz-page, .cz-pb { display: block !important; height: auto !important; overflow: visible !important; position: static !important; } }
+
+/* 啟動期間只顯示應用圖示與名稱，不呈現金額、帳戶或舊資料。 */
+#app > .le-start { display:none; }
+html[data-ledger-launch]:not([data-old]) #app > .le-start, .sh-pane .le-start {
+  width:100%; height:100%; min-height:min(240px,75dvh); display:flex; flex-direction:column;
+  align-items:center; justify-content:center; gap:15px; padding:16px; text-align:center;
+  font-size:var(--fs-s); font-weight:var(--w-m); color:var(--ink-2);
+}
+.le-start::before { content:''; width:80px; height:80px; border-radius:24px;
+  background:#ffd273 url('../icons/money-192.png') center / cover;
+  box-shadow:0 1px 2px #82460420,0 10px 28px #bc740b1c; }
+.le-start button { border-radius:20px; min-height:44px; color:#492804; background:#ffce64; padding:8px 20px; }
+@media (prefers-reduced-motion:no-preference) {
+  .le-start::before { animation:le-wake 1.8s ease-in-out infinite alternate; }
+  @keyframes le-wake { to { transform:translateY(-5px); } }
+}

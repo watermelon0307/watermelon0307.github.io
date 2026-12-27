@@ -51,3 +51,4 @@ export const exportLedger=action(()=>import('./export.mjs'),'openExport');
 export const openAssign=action(()=>import('./assign.mjs'),'openAssign');
 export const openAccount=action(()=>import('./accounts.mjs'),'openAccount');
 export const receiveNote=action(()=>import('./incoming.mjs'),'incoming');
+export const openSafe=action(()=>import('./safe.mjs'),'openSafe');

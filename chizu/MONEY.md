@@ -6,13 +6,14 @@
 
 - **芝芝內**　`/chizu/#/ledger`。餘溫的「起司錢包」捷徑沿用原本的收支資料。
 - **獨立錢包**　`/chizu/money.html#/ledger`。使用相同來源和同一身分的儲存區，資料不必搬家。裝置若將獨立網頁應用的儲存區隔離，請先確認備份再切換。`money.webmanifest` 定義主畫面捷徑，`shell/boot.js`、`shell/app.mjs` 與 `sw.js` 處理獨立模式、離線資源和分享入口。
-- **首次離線安裝**　第一次開啟時請保持連線。若瀏覽器中止安裝，`shell/offline.mjs` 會在分頁開啟期間檢查並接續下載，最多重試兩次。已下載且版本相符的檔案會沿用。首頁與帳戶的常用字型隨程式一起快取，其他字型按需載入。離線快取不包含帳本備份。
+- **首次離線安裝**　第一次開啟時請保持連線。在「我的 → 獨立錢包」可查看準備狀態、中斷後繼續下載，或確認套用新版。第一次安裝完成時不會重新整理分頁。若瀏覽器中止安裝，`shell/offline.mjs` 會在分頁開啟期間檢查並接續下載，最多重試兩次。已下載且版本相符的檔案會沿用。首頁與帳戶的常用字型隨程式一起快取，其他字型按需載入。離線快取不包含帳本備份。
+- **網站離線檔案**　執行 `node tools/chizu-build/files.mjs` 時一併產生 `deploy/chizu/*.bin`。部署應連同 `chizu/files.js` 一起更新。瀏覽器驗證每組下載內容後，解開標準 gzip 並依清單分別快取。舊版瀏覽器、下載不完整或驗證失敗會改抓個別原檔。小幅更新沿用本機已核對的檔案。隨身版直接使用解壓後的本機檔案。
 - **布嚕支出**　從布嚕的「芝芝連動」選擇並確認後，支出才會寫入同一身分的起司錢包。預覽和寫入都會核對錢包鎖定及金額隱藏設定。詳見[連動範圍](../docs/bluu-chizu.md)。
 - **快速記帳**　`#/ledger?new=out` 開啟還沒送出的表單。在錢包內按中央加號，或長按 450 毫秒打開拍照、語音、文字、檔案與交易範本。鍵盤聚焦加號後可按向下鍵。指定的帳戶及帳本經 `capture-target.mjs` 核對，共同帳本使用分帳選單。
 - **記到哪裡**　從銀行卡包、信用卡帳單和銀行對帳打開「＋」會跟隨目前選擇的卡片，包含剛滑到的卡片。消費手帳、地圖、範本和獨立專案沿用所選帳本，從日曆按一下記帳、文字、語音或套用範本，皆會沿用選取日。輸入明確日期優先，「昨天」以實際日曆為準。未到期的交易留待確認。從卡片進入交易範本時只列該帳戶的範本。帳本唯讀、已停用或上鎖，無法從這裡新增。`capture-target.mjs` 與 `navigation.mjs` 在點擊與儲存前分別核對目標。
 - **資料來源**　新使用者從自己的空帳本開始。截圖中的日期、餘額、帳號尾號和交易來自隔離的瀏覽器測試，不會寫進使用者的帳本。畫面沿用使用者的主幣別和結算日。
 
-獨立頁面由 `shell/main.mjs` 優先註冊錢包。資料寫入、異動紀錄和上鎖先啟動，其他模組仍會載入一次。`deferred.mjs` 只在開啟對應分頁時取用圖表、卡包、報表、自訂小組件或立體場景。尚在載入的操作會核對帳號、導覽與鎖定狀態。`modules/genesis/lookups.mjs` 把一般欄位查詢與完整設計器分開，以免開錢包時一併載入整份範本庫。
+獨立頁面和餘溫錢包捷徑都由 `shell/main.mjs` 優先註冊錢包。系統分享先交給錢包預覽。輸入時才載入文字辨識，修改草稿或換頁會取消尚未完成的辨識。資料寫入、異動紀錄和上鎖先啟動，其他模組仍會載入一次。`deferred.mjs` 只在開啟對應分頁時取用圖表、卡包、報表、自訂小組件或立體場景。尚在載入的操作會核對帳號、導覽與鎖定狀態。`modules/genesis/lookups.mjs` 把一般欄位查詢與完整設計器分開，以免開錢包時一併載入整份範本庫。
 
 ### 可攜的本機版
 
@@ -27,7 +28,7 @@
 
 - 可另執行 `node tools/chizu-build/studio.mjs ../cheese-studio.html` 產生可獨立開啟的 HTML。下載後以支援 JavaScript 和 Blob 模組的瀏覽器開啟。受管理裝置若限制本機 HTML，可直接從錢包的卡片設定進入「立體預覽」。
 - 檔案只包含 `tools/chizu-build/studio/` 介面、錢包共用的卡片模組、插畫、繁中字型分片、Three.js 與授權。沒有帳本讀寫、登入或上傳程式，內容安全性原則也關閉網路連線。設定不會留到下次開啟。
-- 卡面可選八幅插畫或照片，在取景框中移動、縮放、旋轉及鏡射。點色票預覽卡背，切換亮面、珠光、霧面。檢查後可分別下載 PNG 正面與 GLB 模型。想在錢包使用，請從卡面設定匯入 PNG。請勿匯入含卡號、證件或私密資訊的照片。
+- 卡面可選八幅插畫或照片，在取景框中移動、縮放、旋轉、鏡射及置中。點色票預覽卡背，切換亮面、珠光、霧面。檢查後可分別下載 PNG 正面與 GLB 模型。想在錢包使用，請從卡面設定匯入 PNG。請勿匯入含卡號、證件或私密資訊的照片。
 - `tools/chizu-build/offline-fonts.mjs` 依內文挑選 `chizu/fonts/noto.css` 的本機 Noto Sans TC 分片，附上 SIL OFL 1.1 授權。頁面只載入內嵌字型。
 - `tools/chizu-test/card-studio.e2e.mjs` 在 Chromium 的離線模式攔截本機測試頁面。Firefox 和 WebKit 直接開啟匯出的檔案並攔下網路請求，三者都檢查沒有對外傳送、繁中字型可載入、卡面互動、下載與停用 WebGL 的分層預覽。另測空白初始狀態和拒絕不支援的格式。
 
@@ -57,6 +58,7 @@
 - 換日由 `rollover.mjs` 在裝置本地午夜、回到前景和頁面還原時核對，更新當期、日均可用、待確認狀態與小組件。查歷史月份時維持選取月份。進入錢包不重複放芝芝的懸浮按鈕，若有已開啟的小對話，仍會保留財務資料的授權提示。
 - 預設起司黃與奶油白。`wallet.css` 負責小金庫和分頁，`card-face.css`、`card-face.mjs` 負責卡片斜角、光澤與減少動態效果。資產頁選擇帳戶後可「設計卡面」。亮面、珠光、霧面和純色或照片可分開調整。
 - 帳本封面與帳戶卡面共用 `card-editor.mjs`、`card-frame.mjs`、`card-image.mjs`、`card-photo.mjs`。照片須由裝置解碼，單張至多 25 MB，在本機重編碼成最長邊 2048 像素的 JPEG。確認儲存前只做預覽。取景位置、倍率、四分之一圈轉向與鏡射獨立保存，旋轉時不反覆重編碼。新匯入的照片在儲存前可選擇「遮住敏感資料」修改草稿，能拖曳或按「新增黑框」並使用位置與大小滑桿。套用時將框內像素覆寫為黑色，來源相簿檔案不變。請勿選用有完整卡號、證件或驗證資料的照片。
+- 在卡片預覽上拖曳或捏合取景。鍵盤方向鍵微調，Shift 搭配方向鍵加大步距，加減鍵縮放，Home 置中。可復原或重做最近 30 步，支援 Ctrl 或 ⌘ 搭配 Z、Shift + Z。一次拖曳算一步。換圖、套用敏感資料遮蓋或關閉編輯器後，取景紀錄會清除。紀錄只含位置、角度、倍率、鏡射與質感。
 - 新選照片可勾「只保留取景範圍」。`card-photo.mjs` 在記憶體中依使用者的縮放、旋轉和鏡像繪製圓角正面，僅將裁切後的 JPEG 寫到私人檔案區。沒有先寫入原圖，沒有保留向外調整的空間。未勾選會存下整張重新編碼的照片，方便繼續調整。兩種方式都不會修改裝置相簿的原檔。
 - 帳戶卡面有「立體預覽」，可拖曳、使用方向鍵或按正面、斜看、側邊、背面，Enter 恢復預設角度。`card-stage.mjs` 只在操作或調整畫面大小時重繪，遵循減少動態效果。支援 WebGL 2 時載入 `card-mesh.mjs`，用 `card-solid.mjs` 的圓角倒邊與立體貓掌。無法啟用或中斷時改用 CSS 雙面圖層。
 - 預覽內可另存 PNG 正面卡圖或 GLB 雙面模型，無需儲存對帳戶的修改。`card-print.mjs` 依同一取景重新繪製 1264 × 800 的貼圖。`card-glb.mjs` 使用公尺為單位，含金屬、粗糙度及亮面塗層。兩種檔案均無帳戶標題、發卡行文字、尾號、餘額或原始檔案。照片可見區的字樣仍會印在卡上，匯出前有未加密提醒。預覽和匯出期間更換身分、隱藏金額、鎖定或修改原帳戶，會清除原預覽並中斷下載。
@@ -297,7 +299,8 @@ node tools/check/desk.e2e.mjs
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |
 | 長按記帳、指定帳本、改選卡片、停用與跨帳本保護 | `wallet-target.e2e.mjs`、`wallet-scope.e2e.mjs`、`wallet-backdate.e2e.mjs` |
 | 連關面板後更換分頁、橫向選卡與鍵盤縮放、圖譜拖曳 | `wallet-layers.e2e.mjs`、`wallet-carousel.e2e.mjs`、`graph-view.test.mjs` |
-| 卡片、相片、書架、觸控、鍵盤、重新開啟 | `wallet-blobs.e2e.mjs`、`card-frame.test.mjs`、`card-solid.test.mjs`、`card-solid.e2e.mjs`、`card-crop.e2e.mjs`、`wallet-cover.e2e.mjs`、`wallet-book.e2e.mjs`、`wallet-keyboard.e2e.mjs` |
+| 首頁、延遲辨識、離線安裝與更新 | `wallet-load.e2e.mjs`、`offline-packs.test.mjs`、`offline-registration.test.mjs`、`wallet-install.e2e.mjs`、`wallet-updates.e2e.mjs` |
+| 卡片、相片、書架、觸控、鍵盤、重新開啟 | `card-history.test.mjs`、`wallet-blobs.e2e.mjs`、`card-frame.test.mjs`、`card-solid.test.mjs`、`card-solid.e2e.mjs`、`card-crop.e2e.mjs`、`wallet-cover.e2e.mjs`、`wallet-book.e2e.mjs`、`wallet-keyboard.e2e.mjs` |
 | 試用、年費、月均、缺匯率與分攤尾數 | `recurring.test.mjs`、`recurring.e2e.mjs`、`plan-review.e2e.mjs`、`plan-match.e2e.mjs`、`ledger-more.test.mjs` |
 | 收據卡、品名搜尋、同幣別均價、匯出與物品登記 | `voucher.test.mjs`、`voucher.e2e.mjs`、`voucher-export.e2e.mjs`、`asset-register.e2e.mjs` |
 | 收據逐項驗算、折扣分攤、核對銀行單筆總額 | `receipt-lines.test.mjs`、`paper-bill.test.mjs`、`receipt-lines.e2e.mjs` |

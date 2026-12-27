@@ -1,9 +1,10 @@
-import { html, useState, useRef, useLayoutEffect } from '../../core/lib.mjs';
+import { html, useState, useRef, useLayoutEffect, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { blobs } from '../../core/blobs.mjs';
 import { Btn, IconBtn, Seg, sheet, toast, pickFiles, cx } from '../../core/ui.mjs';
 import { Cover, TINTS, tintOf, artworks, illustration } from './card-face.mjs';
 import { adjust, aspect, frame, material, orient } from './card-frame.mjs';
+import { framing } from './card-history.mjs';
 import { photoFile, useSaveCard } from './card-photo.mjs';
 import { shut } from './lock.mjs';
 import { missingEntries, veiled } from './data.mjs';
@@ -29,16 +30,16 @@ function gesture(points) {
   const [a,b=a]=points.values();
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)};
 }
-function reposition(look,change,points) {
+function reposition(read,edit,points,end) {
   const update=e=>{
     if(!points.has(e.pointerId))return;
-    const old=gesture(points);
+    const old=gesture(points),look=read();
     points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     const next=gesture(points),r=e.currentTarget.getBoundingClientRect();
-    change({...look,...adjust(look,r.width,r.height,next.x-old.x,next.y-old.y,
-      old.d>1?next.d/old.d:1,old.x-r.left,old.y-r.top)});
+    edit({...look,...adjust(look,r.width,r.height,next.x-old.x,next.y-old.y,
+      old.d>1?next.d/old.d:1,old.x-r.left,old.y-r.top)},'drag');
   };
-  const clear=e=>points.delete(e.pointerId);
+  const clear=e=>{if(points.delete(e.pointerId)&&!points.size)end();};
   return {
     onPointerDown:e=>{
       if(e.button!==0||points.size>=2)return;
@@ -46,11 +47,15 @@ function reposition(look,change,points) {
       points.set(e.pointerId,{x:e.clientX,y:e.clientY});
     },
     onPointerMove:update,onLostPointerCapture:clear,onPointerUp:clear,onPointerCancel:clear,
-    onKeyDown:e=>{
+    onKeyUp:end,onBlur:end,onKeyDown:e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey)return;
       const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
-      if(!dir)return;
+      const scale={'+':1.1,'=':1.1,'-':1/1.1}[e.key];
+      if(!dir&&!scale&&e.key!=='Home')return;
       e.preventDefault();
-      change({...look,...adjust(look,aspect*100,100,dir[0]*5,dir[1]*5)});
+      const look=read(),r=e.currentTarget.getBoundingClientRect(),step=e.shiftKey?10:2;
+      edit({...look,...(e.key==='Home'?{x:50,y:50}:adjust(look,r.width,r.height,
+        (dir?.[0]||0)*step,(dir?.[1]||0)*step,scale||1))},'key');
     }
   };
 }
@@ -59,7 +64,32 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
   const look=a.look||{},photo=!!(look.draft||look.img),art=illustration(a);
   const points=useRef(new Map()),job=useRef(0);
   const [mode,setMode]=useState(photo?'photo':art<0?'plain':'art'),[error,setError]=useState('');
-  const reset=()=>change({...look,turn:0,mirror:false,...frame()});
+  // 換圖或遮蓋時重建歷史。快速連續移動時讀取最新的座標，不用等上一幀重畫。
+  const history=useMemo(()=>framing(look),[look.img,look.draft,look.ratio]);
+  useLayoutEffect(()=>{points.current.clear();},[history,mode]);
+  const read=()=>({...look,...history.value});
+  const apply=value=>{if(value&&!shut()&&!loading)change({...look,...value});};
+  const edit=(value,group)=>{
+    if(shut()||loading)return;
+    if(photo)apply(history.edit(value,group));else change(value);
+  };
+  const restore=redo=>{
+    if(shut()||loading)return;
+    points.current.clear();
+    apply(redo?history.redo():history.undo());
+  };
+  const keys=e=>{
+    if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+    const key=e.key.toLowerCase();
+    if(key!=='z'&&key!=='y')return;
+    e.stopPropagation();e.preventDefault();
+    if(photo)restore(key==='y'||e.shiftKey);
+  };
+  const reset=()=>edit({...frame(),finish:history.value.finish});
+  const zoom=e=>{
+    const now=read(),scale=Number(e.currentTarget.value)/100/now.zoom;
+    edit({...now,...adjust(now,aspect*100,100,0,0,scale)},'range');
+  };
   const pick=async file=>{
     if(!file||shut()||loading)return;
     const seq=++job.current;
@@ -89,14 +119,15 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
   const choose=alt=>{change({...alt,finish:look.finish});setError('');};
   const tabs=[{v:'art',label:'插畫'},{v:'photo',label:'我的照片'},{v:'plain',label:'純色'}];
   const drag=mode==='photo'&&photo;
-  return html`<div class="le-designer" onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();pick(e.dataTransfer.files[0]);}}
+  return html`<div class="le-designer" data-own-undo="" onKeyDown=${keys}
+      onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();pick(e.dataTransfer.files[0]);}}
       onPaste=${e=>{if(e.clipboardData?.files.length){e.preventDefault();pick(e.clipboardData.files[0]);}}}>
-    <div class=${cx('le-card-preview',drag&&'is-moving')} ...${drag?reposition(look,change,points.current):{}}
+    <div class=${cx('le-card-preview',drag&&'is-moving')} ...${drag?reposition(read,edit,points.current,history.end):{}}
         tabindex=${drag?0:null} role=${drag?'group':null} aria-label=${drag?'照片取景，可拖曳、雙指縮放或使用方向鍵':null}>
       <${Cover} a=${a} big editing=${drag} amount=${amount} binding=${!!binding}>${binding}</${Cover}>
     </div>
     <div class="le-design-row"><b>卡片質感</b>
-      <${Seg} size="s" label="卡片質感" options=${finish} value=${material(look.finish)} onChange=${finish=>change({...look,finish})}/>
+      <${Seg} size="s" label="卡片質感" options=${finish} value=${material(look.finish)} onChange=${finish=>edit({...look,finish})}/>
     </div>
     <${Seg} label="卡面來源" block options=${tabs} value=${mode} onChange=${setMode}/>
     ${mode==='art'&&html`<div class="le-art-options" role="group" aria-label="插畫封面">
@@ -112,19 +143,23 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
     </div>`}
     ${drag&&html`<div class="le-frame">
       <label>縮放<input type="range" aria-label="照片縮放" value=${Math.round(frame(look).zoom*100)} min="100" max="400"
-        onInput=${e=>change({...look,zoom:+e.target.value/100})}/><span>${Math.round(frame(look).zoom*100)}%</span></label>
+        disabled=${loading} onInput=${zoom} onChange=${history.end} onBlur=${history.end}
+        onPointerUp=${history.end} onKeyUp=${history.end} onPointerCancel=${history.end}/><span>${Math.round(frame(look).zoom*100)}%</span></label>
+      <div class="le-frame-tools" role="group" aria-label="調整照片">
+        <${IconBtn} label="復原取景" n="undo-2" disabled=${loading||!history.canUndo} onClick=${()=>restore(false)}/>
+        <${IconBtn} label="重做取景" n="redo-2" disabled=${loading||!history.canRedo} onClick=${()=>restore(true)}/>
+        <${IconBtn} label="向左旋轉照片" n="rotate-ccw" onClick=${()=>edit(orient(read(),'left'))}/>
+        <${IconBtn} label="向右旋轉照片" n="rotate-cw" onClick=${()=>edit(orient(read(),'right'))}/>
+        <${IconBtn} label="水平翻轉照片" n="flip-horizontal-2" on=${!!look.mirror} onClick=${()=>edit(orient(read(),'mirror'))}/>
+        ${look.draft instanceof Blob&&html`<${IconBtn} label="遮住敏感資料" n="eye-off" disabled=${loading}
+          onClick=${()=>maskPhoto(look.draft,draft=>change({...look,draft}),'匯入的照片')}/>`}
+      </div>
       <div class="le-design-row">
-        <div class="le-acts">
-          <${IconBtn} label="向左旋轉照片" n="rotate-ccw" onClick=${()=>change(orient(look,'left'))}/>
-          <${IconBtn} label="向右旋轉照片" n="rotate-cw" onClick=${()=>change(orient(look,'right'))}/>
-          <${IconBtn} label="水平翻轉照片" n="flip-horizontal-2" on=${!!look.mirror} onClick=${()=>change(orient(look,'mirror'))}/>
-          ${look.draft instanceof Blob&&html`<${IconBtn} label="遮住敏感資料" n="eye-off" disabled=${loading}
-            onClick=${()=>maskPhoto(look.draft,draft=>change({...look,draft}),'匯入的照片')}/>`}
-        </div>
+        <${Btn} size="s" kind="plain" onClick=${()=>edit({...read(),x:50,y:50})}>照片置中</${Btn}>
         <${Btn} size="s" kind="plain" onClick=${reset}>重設取景</${Btn}>
       </div>
     </div>`}
-    <div class="le-design-row">
+    <div class="le-design-row le-photo-actions">
       <${Btn} kind="soft" icon="image" disabled=${loading} onClick=${async()=>{const [f]=await pickFiles({accept:'image/*'});pick(f);}}>
         ${loading?'處理中…':photo?'更換照片':'匯入照片'}</${Btn}>
       ${!binding&&!veiled()&&html`<${Btn} kind="soft" icon="cube" disabled=${loading}

@@ -27,6 +27,29 @@
   if (/^zh(-?(hans|cn|sg)|$)/i.test(l || (navigator.languages || [navigator.language])[0] || '')) { d.lang = 'zh-Hans'; var hs = document.createElement('script'); hs.src = '../yw-hans.js'; hs.async = false; document.head.appendChild(hs); }
   var v = s['theme.vars'] || {}; for (var k in v) if (/^--[\w-]+$/.test(k)) d.style.setProperty(k, v[k]);
   var solo = d.dataset.solo || q.get('solo'); if (solo && /^[\w-]+$/.test(solo)) { d.dataset.solo = solo; if (!location.hash) location.hash = '#/' + solo; }
+  // 餘溫的捷徑會開啟一般芝芝頁面。只在直達錢包時提早請求需要的資源。
+  if (/^#\/ledger(?:[/?]|$)/.test(location.hash)) {
+    d.dataset.ledgerLaunch = '';
+    if (!d.hasAttribute('data-money')) {
+      ['module.mjs','view.mjs','style.css','chizu-cards.webp'].forEach(function (name) {
+        var link = document.createElement('link');
+        link.href = 'modules/ledger/' + name;
+        if (name.endsWith('.mjs')) link.rel = 'modulepreload';
+        else { link.rel = 'preload'; link.as = name.endsWith('.css') ? 'style' : 'image'; }
+        document.head.appendChild(link);
+      });
+    }
+    // 如果主程式根本載不進來，仍能從原網址重試，不留空白頁。
+    window.addEventListener('error', function (e) {
+      if (e.target?.tagName !== 'SCRIPT' || !e.target.src.endsWith('/shell/main.mjs')) return;
+      var view = document.querySelector('#app > .le-start');
+      if (!view) return;
+      view.textContent = '小金庫尚未載入，請確認連線。';
+      var again = document.createElement('button');
+      again.type = 'button'; again.textContent = '重新載入';
+      again.onclick = function () { location.reload(); }; view.appendChild(again);
+    }, true);
+  }
   try { if (window.top !== window) d.dataset.framed = ''; } catch (e) { d.dataset.framed = ''; }
   // 太舊的瀏覽器：照實說，不要留一片空白
   if (!('noModule' in document.createElement('script')) || !window.indexedDB || !CSS.supports('color', 'color-mix(in srgb, red, blue)') || !CSS.supports('container-type', 'inline-size')) d.dataset.old = '';

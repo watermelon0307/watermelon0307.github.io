@@ -30,6 +30,10 @@ try{
   const first=await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('無法啟動');})]);
   const base=String(first[0]).match(/http:\/\/127\.0\.0\.1:\d+/)?.[0];
   assert.ok(base);
+  const manifest=await (await fetch(base+'/chizu/files.js')).text();
+  assert.ok(manifest.includes('"../yw-hans.js"'));
+  assert.ok(!manifest.includes('"packs"'));
+  assert.equal((await fetch(base+'/yw-hans.js')).status,200);
   for(const path of ['/start.mjs','/chizu/local.json','/chizu/MONEY.md','/chizu/modules/','/app-files.json']){
     assert.equal((await fetch(base+path)).status,404,path);
   }

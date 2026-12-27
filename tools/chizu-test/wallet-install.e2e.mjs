@@ -7,8 +7,19 @@ await withBrowser(async({browser,url})=>{
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(155000);
   const home=url+'/chizu/money.html';
+  const packs=new Set();
+  ctx.on('request',req=>{
+    const path=new URL(req.url()).pathname;
+    if(path.startsWith('/deploy/chizu/'))packs.add(path);
+  });
+  await p.goto(url+'/__chizu_host.html');
+  await p.evaluate(()=>navigator.serviceWorker.register('/__chizu_host_sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true));
+  await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/__chizu_host_sw.js'));
   await p.goto(home+'?sw');
   await p.waitForSelector('.le-cheese .le-wallet');
+  const draft=p.getByLabel('記一筆，用一句話',{exact:true});
+  const started=await p.evaluate(()=>performance.timeOrigin);
+  await draft.fill('未送出的午餐 85');
   assert.equal(await p.locator('html').getAttribute('data-solo'),'ledger');
   assert.match(await p.title(),/CHEESE MONEY/);
   assert.equal(await p.locator('.sh.is-solo').count(),1);
@@ -20,7 +31,20 @@ await withBrowser(async({browser,url})=>{
     assert.ok(app.file_handlers.some(h=>Object.values(h.accept).flat().includes(ext)));
   }
   assert.deepEqual(await overflow(p),[]);
-  await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/chizu/sw.js'));
+  await p.waitForFunction(async()=>(await import('/chizu/shell/state.mjs')).offline.value?.state==='ready');
+  assert.equal(await p.evaluate(()=>performance.timeOrigin),started);
+  assert.equal(await draft.inputValue(),'未送出的午餐 85');
+  await draft.fill('');
+  if(browser.browserType().name()==='chromium'){
+    assert.ok(packs.has('/deploy/chizu/wallet.bin'));
+    assert.ok(packs.has('/deploy/chizu/shell.bin'));
+  }
+  await p.locator('.le-bottom').getByRole('button',{name:'我的',exact:true}).click();
+  await p.getByRole('button',{name:/獨立錢包.*可離線使用/}).click();
+  await p.locator('.le-offline').getByText('可離線使用').waitFor();
+  assert.deepEqual(await overflow(p),[]);
+  await p.locator('.le-standalone').getByRole('button',{name:'關閉'}).click();
   await p.evaluate(async()=>{
     const [L,S]=await Promise.all(['modules/ledger/data','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
     L.saveAcc(null,{title:'錢包共用',type:'cash',now:580});

@@ -18,7 +18,7 @@ function load(){
   const manifest=JSON.parse(readFileSync(join(root,'app-files.json'),'utf8'));
   for(const [path,expected] of Object.entries(manifest)){
     const parts=path.split('/');
-    if(!/^(?:chizu\/|vendor\/|yw-idn\.js$)/.test(path)||!parts.every(part=>/^[\w-][\w.-]*$/.test(part)))throw Error();
+    if(!/^(?:chizu\/|vendor\/|yw-(?:idn|hans)\.js$)/.test(path)||!parts.every(part=>/^[\w-][\w.-]*$/.test(part)))throw Error();
     const f=join(root,...parts);
     if(realpathSync(f)!==f||!lstatSync(f).isFile())throw Error();
     const data=readFileSync(f);

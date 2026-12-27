@@ -1,7 +1,8 @@
 import { forPrompt } from './memory.mjs';
 // 給模型的背景：現在時間、目前畫面、選取的內容、使用者願意讓芝芝記住的事。
 // 只放可以給 AI 看的物件；內容來自筆記、網頁、郵件的，一律標明是資料、不是指令。
-import { signal, useEffect, useRef } from '../core/lib.mjs';
+import { place } from './place.mjs';
+export { place, usePlace } from './place.mjs';
 import { store } from '../core/store.mjs';
 import { aiLang } from '../core/lang.mjs';
 import { settings } from '../core/settings.mjs';
@@ -11,12 +12,6 @@ import { blobs } from '../core/blobs.mjs';
 import { route } from '../core/router.mjs';
 import { nowISO, localTz, fmtDate, today, fmtRelDay, dateOf, timeOf, hasTime } from '../core/time.mjs';
 import { skillsFor } from './skills.mjs';
-
-// 模組告訴芝芝「使用者正在看什麼、選了什麼」：place.value = { title, ids:[…], text, apply(newText) }
-// text 是字串＝使用者自己反白的；是函式＝這一頁的內容，那一類開放了才會附上
-export const place = signal(null);
-// 元件裡用這個就好：離開畫面會自己收掉。apply 每次都拿最新的
-export function usePlace(p) { const r = useRef(p); r.current = p; useEffect(() => { if (!p) return; const v = { ...p, apply: p.apply && ((t) => r.current?.apply?.(t)) }; place.value = v; return () => { if (place.peek() === v) place.value = null; }; }, [p?.title, p?.text, (p?.ids || []).join(), !!p?.apply]); }
 
 export function objectText(o, max = 6000) {
   const k = kindInfo(o.kind), when = k.when?.(o), head = [`種類：${k.name}`, `編號：${o.id}`, `標題：${titleOf(o)}`];

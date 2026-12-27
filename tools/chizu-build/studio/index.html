@@ -73,11 +73,14 @@
 </main>
 <input id="photo" type="file" hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/avif">
 <dialog id="crop" aria-labelledby="crop-title">
-  <h2 id="crop-title">調整取景</h2>
+  <div class="row crop-title"><h2 id="crop-title">調整取景</h2>
+    <button id="undo" class="small" disabled>復原</button>
+    <button id="redo" class="small" disabled>重做</button>
+  </div>
   <p>請勿使用含卡號、證件或個人資料的照片。</p>
   <canvas width="1264" height="800" id="frame" tabindex="0" role="group" aria-label="拖曳或按方向鍵移動照片"></canvas>
   <div class="crop-buttons"><button id="rotate"><svg aria-hidden="true"><use href="#turn"/></svg>左轉</button>
-    <button id="flip"><svg aria-hidden="true"><use href="#mirror"/></svg>鏡像</button><button id="reframe">重置取景</button></div>
+    <button id="flip"><svg aria-hidden="true"><use href="#mirror"/></svg>鏡像</button><button id="center">置中</button><button id="reframe">重置取景</button></div>
   <div class="sliders">
     <label>縮放<input type="range" id="zoom" min="1" max="4" step=".01"><output for="zoom"></output></label>
     <label>左右<input type="range" id="x" min="0" max="100" step=".1"><output for="x"></output></label>

@@ -5,6 +5,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http://localhost:* http://127.0.0.1:* data: blob:; media-src 'self' https: data: blob:; font-src 'self' data: blob:; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* data: blob:; frame-src 'self' https: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="modulepreload" href="shell/main.mjs">
 <script src="../yw-idn.js" data-account-root></script>
 <script src="shell/boot.js"></script>
 <title>起司錢包 · CHEESE MONEY</title>
@@ -26,7 +27,7 @@
 <script type="module" src="shell/main.mjs"></script>
 </head>
 <body>
-<div id="app"></div>
+<div id="app"><div class="le-start" role="status">正在開啟小金庫</div></div>
 <p class="cz-old">這個瀏覽器太舊，芝芝開不起來。請更新到 iOS 16.2、Chrome 111、Firefox 115 以上，或換一個瀏覽器。</p>
 <noscript><p class="cz-old" style="display:block">芝芝需要 JavaScript 才能運作。</p></noscript>
 </body>

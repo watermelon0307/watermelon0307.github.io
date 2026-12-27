@@ -1,7 +1,8 @@
 // 五個分頁保留原有網址。開啟記帳表單不會遺失目前的月份或篩選。
-import {viewImports,exportLedger,receiveNote} from './deferred.mjs';
+import {viewImports,exportLedger,receiveNote,openSafe} from './deferred.mjs';
 import { html, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
+import { offlineNote } from '../../shell/state.mjs';
 import { Papers } from './paper-design.mjs';
 import { paperOf,paperStyle,walletShapes } from './papers.mjs';
 import { Icon, Btn, Field, Select, Toggle, menu, sheet, hasLayer } from '../../core/ui.mjs';
@@ -13,7 +14,6 @@ import { today } from '../../core/time.mjs';
 import { targetOf,activeTarget,targetLabel } from './capture-target.mjs';
 import { openEntry } from './form.mjs';
 import { openScan, Capture } from './capture.mjs';
-import { openSafe } from './safe.mjs';
 import { openCats, openPrefs } from './manage.mjs';
 import { lock, close, shut } from './lock.mjs';
 import * as L from './data.mjs';
@@ -130,7 +130,7 @@ export function MyWallet({at,sections}) {
     <div class="le-main">
       ${group('我的帳本',[
         ['全部工具','layout-grid',open('toolbox'),'整理首頁捷徑、工具資料夾與排序'],
-        ['獨立錢包','wallet',()=>import('./launch.mjs').then(m=>m.walletEntry()),'加到主畫面，直接開啟小金庫'],
+        ['獨立錢包','wallet',()=>import('./launch.mjs').then(m=>m.walletEntry()),offlineNote.value||'加到主畫面，直接開啟小金庫'],
         ['帳本與多人分帳','book-open',open('books'),'切換帳本、成員、預算與分帳'],
         ['會員與虹幣','coins',open('usage'),'查詢餘額、錢包 AI 用量和每日預算'],
         ['預算管理','wallet',open('budget')],['收支分類','shapes',()=>openCats('out')],

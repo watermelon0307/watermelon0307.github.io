@@ -20,7 +20,7 @@ async function library(){
     urls.set(key,URL.createObjectURL(new Blob([code],{type:'text/javascript'})));
   }
   // 立體預覽在有 WebGL 2 時才載入繪圖引擎。
-  return Promise.all(['frame','image','print','stage','glb'].map(name=>import(urls.get('./card-'+name+'.mjs'))));
+  return Promise.all(['frame','image','print','stage','glb','history'].map(name=>import(urls.get('./card-'+name+'.mjs'))));
 }
 
 const titles=['夜梟','潮汐','花影','雪峰','零錢包','薄荷船','花瓣夢','月光'];
@@ -40,7 +40,7 @@ function buttons(group,select){
 }
 
 async function start(){
-  const [{frame,adjust,orient,dimensions},{photoFile},{paintPhoto,printFile,makePrints,palette,artFiles},{stage},{packCard}]=await library();
+  const [{frame,adjust,orient,dimensions},{photoFile},{paintPhoto,printFile,makePrints,palette,artFiles},{stage},{packCard},{framing}]=await library();
   let look=ready(),personal=null,view,prints,angle='angle',version=0,busy=false;
   const choose=key=>{angle=key;pressed('angles',key);};
   const engine=()=>id('engine').textContent=host.dataset.engine==='mesh'?'目前以 WebGL 2 顯示立體模型。':
@@ -116,7 +116,7 @@ async function start(){
   // 先在暫存畫布選擇取景。只有套用後才變更立體卡片。
   const crop=id('crop'),cv=id('frame'),ctx=cv.getContext('2d'),down=new Map();
   const ranges=['zoom','x','y'].map(id);
-  let draft,image,fileURL;
+  let draft,image,fileURL,history;
   function preview(){
     ctx.clearRect(0,0,cv.width,cv.height);paintPhoto(ctx,image,draft);
     const {width,height}=dimensions(draft,cv.width,cv.height);
@@ -127,10 +127,12 @@ async function start(){
       range.nextElementSibling.value=Math.round(v*(key==='zoom'?100:1))+'%';
     }
     id('flip').setAttribute('aria-pressed',String(!!draft.mirror));
+    id('undo').disabled=!history.canUndo;
+    id('redo').disabled=!history.canRedo;
   }
   function clear(){
     if(fileURL)URL.revokeObjectURL(fileURL);
-    down.clear();fileURL=null;draft=null;image=null;
+    down.clear();fileURL=null;draft=null;image=null;history=null;
     ctx.clearRect(0,0,cv.width,cv.height);
   }
   async function edit(picture){
@@ -145,7 +147,7 @@ async function start(){
         img.src=src;await img.decode();
       }catch(e){URL.revokeObjectURL(src);throw e;}
       if(n!==version){URL.revokeObjectURL(src);return;}
-      fileURL=src;image=img;draft={...data};
+      fileURL=src;image=img;draft={...data};history=framing(draft);
       preview();crop.showModal();
     }catch(e){
       if(n!==version)return;
@@ -165,13 +167,38 @@ async function start(){
     crop.close();
     render({art:-1,finish:look.finish,tint:look.tint,...personal},'angle');
   };
-  id('rotate').onclick=()=>{draft=orient(draft,'left');preview();};
-  id('flip').onclick=()=>{draft=orient(draft,'mirror');preview();};
-  id('reframe').onclick=()=>{draft={source:draft.source,ratio:draft.ratio,...frame()};preview();};
-  for(const el of ranges)el.oninput=()=>{draft[el.id]=el.valueAsNumber;preview();};
-  function move(dx,dy,scale=1,x,y){
-    draft={...draft,...adjust(draft,cv.clientWidth,cv.clientHeight,dx,dy,scale,x,y)};
+  function apply(values){
+    if(!values)return;
+    Object.assign(draft,values);
     preview();
+  }
+  id('rotate').onclick=()=>apply(history.edit(orient(draft,'left')));
+  id('flip').onclick=()=>apply(history.edit(orient(draft,'mirror')));
+  id('center').onclick=()=>apply(history.edit({...draft,x:50,y:50}));
+  id('reframe').onclick=()=>apply(history.edit(frame()));
+  const step=redo=>{
+    down.clear();
+    apply(redo?history.redo():history.undo());
+  };
+  id('undo').onclick=()=>step(false);
+  id('redo').onclick=()=>step(true);
+  crop.onkeydown=e=>{
+    if(e.isComposing||e.altKey||!(e.ctrlKey||e.metaKey))return;
+    const key=e.key.toLowerCase();
+    if(key!=='z'&&key!=='y')return;
+    e.preventDefault();
+    step(key==='y'||e.shiftKey);
+  };
+  for(const el of ranges){
+    el.oninput=()=>{
+      const next=el.id==='zoom'?adjust(draft,cv.width,cv.height,0,0,el.valueAsNumber/draft.zoom):
+        {...draft,[el.id]:el.valueAsNumber};
+      apply(history.edit(next,el.id));
+    };
+    el.onchange=el.onblur=el.onpointercancel=()=>history?.end();
+  }
+  function move(dx,dy,scale=1,x,y){
+    apply(history.edit(adjust(draft,cv.clientWidth,cv.clientHeight,dx,dy,scale,x,y),down.size?'drag':'key'));
   }
   function point(e){
     const box=cv.getBoundingClientRect();
@@ -190,8 +217,11 @@ async function start(){
     const a=center();down.set(e.pointerId,point(e));const b=center();
     move(b.x-a.x,b.y-a.y,a.d>1?b.d/a.d:1,a.x,a.y);
   };
-  cv.onpointercancel=cv.onlostpointercapture=cv.onpointerup=e=>down.delete(e.pointerId);
+  cv.onpointercancel=cv.onlostpointercapture=cv.onpointerup=e=>{if(down.delete(e.pointerId)&&!down.size)history?.end();};
+  cv.onkeyup=cv.onblur=()=>history?.end();
   cv.onkeydown=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.key==='Home'){e.preventDefault();id('center').click();return;}
     const s=e.shiftKey?20:5;
     const v={ArrowLeft:[-s,0],ArrowRight:[s,0],ArrowDown:[0,s],ArrowUp:[0,-s],'+':[0,0,1.1],'-':[0,0,1/1.1]}[e.key];
     if(v){e.preventDefault();move(...v);}

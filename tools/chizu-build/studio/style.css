@@ -76,8 +76,11 @@ dialog p {font-size:.9rem;line-height:1.6;margin:.45rem 0;color:var(--muted)}
 dialog .actions {margin-top:1rem}
 #frame {display:block;width:100%;height:auto;aspect-ratio:1.58;margin:.8rem 0;touch-action:none;cursor:grab;border-radius:6.5% / 10.3%}
 #frame:active {cursor:grabbing}
-.crop-buttons {gap:8px}
-.crop-buttons button {flex:auto;min-height:38px;padding:.3rem;font-size:.84rem}
+.crop-title {gap:5px;flex-wrap:wrap}
+.crop-title h2 {margin-right:auto}
+.crop-title button:disabled {cursor:default;opacity:.44}
+.crop-buttons {gap:5px;flex-wrap:wrap}
+.crop-buttons button {flex:auto;min-height:42px;padding:.3rem;font-size:.84rem}
 .sliders {margin-top:1rem;display:grid;gap:7px}
 .sliders label {display:grid;grid-template-columns:auto minmax(0,1fr) 3rem;gap:.8rem;font-size:.9rem;align-items:center}
 .sliders input {accent-color:var(--mark);min-width:0;width:100%;height:28px;margin:0}

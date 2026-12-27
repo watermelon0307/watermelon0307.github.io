@@ -39,6 +39,7 @@ export function Pane({ hash, id = 'main', onHash }) {
   else if (err) body = html`<div class="cz-page"><${Empty} icon="cloud-slash" title="這一頁沒有載入成功" text=${navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。'} action=${html`<${Btn} icon="arrow-clockwise" onClick=${() => again((n) => n + 1)}>再試一次</${Btn}>`} /></div>`;
   else if (!m && !booting.value) body = html`<div class="cz-page"><${Empty} icon="compass" title="沒有這一頁" text="網址可能打錯，或這個功能已經移走了。" action=${html`<${Btn} onClick=${() => pane.go(HOME)}>回今日</${Btn}>`} /></div>`;
   else if (ready) body = html`<${Guard} key=${r.id} name=${m.name}><${View} path=${r.path} query=${r.query} hash=${r.hash} pane=${pane} /></${Guard}>`;
+  else if (r.id === 'ledger') body = html`<div class="le-start" role="status">正在開啟小金庫</div>`;
   else body = html`<div class="cz-page sh-wait"><${Skeleton} lines=${6} /></div>`;
   return html`<${PaneCtx.Provider} value=${pane}><section class=${cx('sh-pane', 'p-' + r.id)} data-size=${pane.size} data-dir=${direction.value} aria-label=${m?.name} ref=${box} onScrollCapture=${(e) => { if (e.target.classList?.contains('cz-pb')) scrolls.set(key, e.target.scrollTop); }}><div class="sh-view" key=${off || err || !ready ? 'x' + r.id : r.id}>${body}</div></section></${PaneCtx.Provider}>`;
 }

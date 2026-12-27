@@ -10,6 +10,11 @@ export const phone = computed(() => !mid.value);
 export const online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 if (typeof addEventListener === 'function') { addEventListener('online', () => { online.value = true; }); addEventListener('offline', () => { online.value = false; }); }
 export const update = signal(null);                                                // 新版本已下載好：呼叫它就換過去
+export const offline = signal(null);                                               // { state, retry }，由離線安裝與更新回報
+export const offlineNote = computed(() => update.value ? '有新版本可套用' : ({
+  ready:'可離線使用', installing:'準備離線資料中', updating:'可離線使用，正在下載更新',
+  paused:'離線下載中斷', unavailable:'這個環境未啟用離線安裝'
+})[offline.value?.state] || '');
 export const syncNote = signal(null);                                              // 同步的狀態一句話：{ text, bad }，由同步與備份更新
 export const booting = signal(true);
 export const solo = typeof document === 'undefined' ? '' : document.documentElement.dataset.solo || '';   // 單獨加到主畫面的小 App（日曆、健康）只留自己的畫面

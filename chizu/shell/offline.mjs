@@ -1,40 +1,75 @@
-// 首次下載的檔案多，慢速網路下瀏覽器可能在約五分鐘後終止 install。
-// sw.js 會核對逐檔快取，重新註冊只需補齊缺少的檔案。不清除快取或強制啟用。
-const scope = new URL('../', import.meta.url).pathname;
+// 首次安裝會從餘溫外殼或未控制的分頁切到芝芝，不能因此重整正在輸入的頁面。
 const worker = new URL('../sw.js', import.meta.url);
+const scope = new URL('./', worker).pathname;
 const grace = 330000;
 
-export function startOffline(service, onWaiting, host = window) {
-  let current, retries = 0;
-  const warn = e => console.warn('離線功能沒有裝成功', e);
-  const resume = () => {
-    if (current.active || current.waiting || (current.installing && current.installing.state !== 'redundant')) return;
+export function watchController(service, changed) {
+  const own = () => {
+    const sw = service.controller;
+    if (!sw?.scriptURL) return null;
+    const url = new URL(sw.scriptURL, worker);
+    return url.origin === worker.origin && url.pathname === worker.pathname ? sw : null;
+  };
+  let previous = own();
+  service.addEventListener('controllerchange', () => {
+    const before = previous;
+    previous = own();
+    if (previous && previous !== before) changed(!!before);
+  });
+}
+
+// 安裝中斷可由使用者續傳。慢速網路若被瀏覽器中止，最多自動重試兩次。
+// 只會補齊缺少的檔案，已經啟用的版本要經使用者確認才切換。
+export function startOffline(service, onWaiting, host = window, onStatus = () => {}) {
+  let current, retries = 0, connecting = false, offered, timer;
+  const report = state => onStatus({ state, retry: state === 'paused' ? resume : null });
+  function resume() {
+    if (connecting || current?.active || current?.waiting ||
+        (current?.installing && current.installing.state !== 'redundant')) return;
     if (host.navigator.onLine === false) {
+      report('paused');
       host.addEventListener('online', resume, { once: true });
       return;
     }
     return connect();
-  };
+  }
   async function connect() {
+    connecting = true;
+    report('installing');
     let r;
     try { r = await service.register(worker, { scope }); }
-    catch (e) { warn(e); return; }
-    if (!r) return;
+    catch (e) { report('paused'); console.warn('無法準備離線使用', e); return; }
+    finally { connecting = false; }
+    if (!r) { report('unavailable'); return; }
     if (current !== r) {
       if (!current) host.setInterval(() => current.update().catch(() => {}), 3600000);
       current = r;
-      const wait = () => {
-        if (current === r && r.waiting && service.controller) onWaiting(r);
-      };
-      const listen = () => r.installing?.addEventListener('statechange', wait);
-      r.addEventListener('updatefound', listen);
-      listen();
-      wait();
+      const watched = new WeakSet();
+      function inspect() {
+        if (current !== r) return;
+        // 註冊完成時可能已經進入 activating，不能只聽第一次 updatefound。
+        for (const sw of [r.installing, r.waiting, r.active]) {
+          if (!sw?.addEventListener || watched.has(sw)) continue;
+          watched.add(sw);
+          sw.addEventListener('statechange', inspect);
+        }
+        const installed = r.active && r.active.state !== 'redundant' && r.active.state !== 'activating';
+        if (installed && r.waiting && service.controller) {
+          if (offered !== r.waiting) { offered = r.waiting; onWaiting(r); }
+          return report('waiting');
+        }
+        if (installed) return report(r.installing ? 'updating' : 'ready');
+        if (r.waiting || r.active?.state === 'activating' || r.installing && r.installing.state !== 'redundant')
+          return report('installing');
+        report('paused');
+      }
+      r.addEventListener('updatefound', inspect);
+      inspect();
     }
-    // 已有版本時沿用原本的更新流程，保留使用者確認和手邊尚未儲存的工作。
-    if (!r.active && !r.waiting && retries < 2) {
+    if (!r.active && !r.waiting && retries < 2 && !timer) {
       retries++;
-      host.setTimeout(resume, grace);
+      timer = true;
+      host.setTimeout(() => { timer = false; return resume(); }, grace);
     }
   }
   return connect();

@@ -7,16 +7,96 @@ const abs = (p) => new URL(p, SCOPE).href, KNOWN = new Map(Object.entries(FILES.
 const HASH = 'x-chizu-hash';
 
 // 圖示是一個大檔：過期的話，畫面每多一個圖示瀏覽器就整份重讀一次，捲動會卡。換版本時檔案本來就會重抓，所以記成不會過期
-async function tagged(res, hash) { const h = new Headers(res.headers); h.set(HASH, hash); h.delete('content-encoding'); h.delete('content-length'); if (/\/icons\/[\w-]+\.svg$/.test(res.url)) { h.set('cache-control', 'max-age=31536000'); h.delete('expires'); h.delete('age'); } return new Response(await res.blob(), { status: 200, headers: h }); }
+async function tagged(res, hash, url) {
+  const bytes = await res.arrayBuffer();
+  if (self.crypto?.subtle && !(await sha256(bytes)).startsWith(hash))
+    throw new Error('離線檔案版本不符 ' + url);
+  const h = new Headers(res.headers);
+  h.set(HASH, hash);
+  h.delete('content-encoding');
+  h.delete('content-length');
+  if (/\/icons\/[\w-]+\.svg$/.test(url)) {
+    h.set('cache-control', 'max-age=31536000');
+    h.delete('expires');
+    h.delete('age');
+  }
+  return new Response(bytes, { status: 200, headers: h });
+}
+// 同時給網路和快取的工作量設上限，低記憶體的手機不必一次解開所有檔案。
+async function pool(items, n, work) {
+  let index = 0;
+  await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => {
+    while (index < items.length) await work(items[index++]);
+  }));
+}
+async function sha256(bytes) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+  return Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+}
+async function unpack(pack) {
+  // 只解開這版清單指定且雜湊吻合的內容。舊鏡像、受限網路或不支援 gzip
+  // 的瀏覽器仍可走逐檔下載，任何網址都不從下載的資料裡讀取。
+  try {
+    const path = '../deploy/chizu/' + pack.name + '.bin?v=' + pack.hash.slice(0, 12);
+    const res = await fetch(abs(path), { cache: 'no-store' });
+    if (!res.ok) return null;
+    const raw = await res.arrayBuffer();
+    if (raw.byteLength !== pack.bytes || await sha256(raw) !== pack.hash) return null;
+    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    return bytes.length === pack.files.reduce((n,[,size])=>n+size,0) ? bytes : null;
+  } catch { return null; }
+}
 async function install() {
-  const cache = await caches.open(CACHE), old = (await caches.keys()).filter((k) => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE), todo = [...KNOWN], prev = await Promise.all(old.map((k) => caches.open(k)));
-  const one = async ([url, hash]) => {
-    const have = await cache.match(url); if (have?.headers.get(HASH) === hash) return;
-    for (const c of prev) { const r = await c.match(url); if (r?.headers.get(HASH) === hash) { await cache.put(url, r); return; } }
-    const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${r.status} ${url}`); await cache.put(url, await tagged(r, hash));
-  };
-  const work = async () => { while (todo.length) await one(todo.shift()); };
-  await Promise.all(Array.from({ length: 8 }, work));                              // 有任何一個檔案失敗就整批不裝，下次再試，避免新舊混在一起
+  const cache = await caches.open(CACHE);
+  const old = (await caches.keys()).filter(k => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE);
+  const prev = await Promise.all(old.map(k => caches.open(k)));
+  const entries = [...KNOWN], missing = new Set(KNOWN.keys());
+  const saved = new Set((await cache.keys()).map(r=>r.url));
+  if (saved.size || prev.length) await pool(entries, 8, async ([url,hash]) => {
+    if (saved.has(url) && (await cache.match(url))?.headers.get(HASH) === hash) {
+      missing.delete(url);
+      return;
+    }
+    for (const c of prev) {
+      const hit = await c.match(url);
+      if (hit?.headers.get(HASH) !== hash) continue;
+      await cache.put(url, hit);
+      missing.delete(url);
+      return;
+    }
+  });
+  // 首次安裝先處理外殼與錢包。少量更新或接續下載不必為了幾個檔案重抓整包。
+  if (typeof DecompressionStream === 'function' && self.crypto?.subtle) {
+    await pool(FILES.packs || [], 2, async pack => {
+      const pending = [];
+      let length = 0, need = 0;
+      for (const [i,size] of pack.files) {
+        const [url,hash] = entries[i];
+        if (missing.has(url)) { pending.push({url,hash,offset:length,size}); need+=size; }
+        length+=size;
+      }
+      if (pending.length < 8 || need < length * .6) return;
+      const data = await unpack(pack);
+      if (!data) return;
+      await pool(pending, 5, async ({url,hash,offset,size}) => {
+        const mime = url.endsWith('.mjs') ? 'text/javascript; charset=utf-8'
+          : url.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/octet-stream';
+        const response = new Response(data.subarray(offset, offset+size), {
+          headers: { 'content-type':mime, [HASH]:hash, 'x-content-type-options':'nosniff' }
+        });
+        await cache.put(url,response);
+        missing.delete(url);
+      });
+    });
+  }
+  // 不把部署切換期間取得的舊內容標成新版。未安裝完整時仍沿用原有的工作版本。
+  await pool([...missing], 8, async url => {
+    const hash = KNOWN.get(url);
+    const res = await fetch(url, {cache:'no-cache'});
+    if (!res.ok) throw new Error(res.status + ' ' + url);
+    await cache.put(url,await tagged(res,hash,url));
+  });
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if (/^chizu-[0-9a-f]+$/.test(k) && k !== CACHE) await caches.delete(k); await self.clients.claim(); })()));

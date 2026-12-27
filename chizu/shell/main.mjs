@@ -5,16 +5,16 @@ import { settings } from '../core/settings.mjs';
 import { modules, defineCommand } from '../core/registry.mjs';
 import { startTheme, setLook, defineTheme, pickTheme } from '../core/theme.mjs';
 import { startReminders } from '../core/remind.mjs';
-import { closeAll, leave } from '../core/ui.mjs';
+import { closeAll, leave, loadCSS } from '../core/ui.mjs';
 import { go, openSplit, route, closeSplit, split } from '../core/router.mjs';
-import { toast } from '../core/ui/overlay.mjs';
+import { toast, confirm } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
 import { loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { loadView } from './pane.mjs';
-import { startOffline } from './offline.mjs';
+import { startOffline, watchController } from './offline.mjs';
 import { loadLang } from '../core/lang.mjs';
-import { booting, update, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
+import { booting, update, offline, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture, quickKeys } from './capture.mjs';
 import { openLook, allThemes } from '../core/ui/look.mjs';
@@ -34,8 +34,11 @@ defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords:
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
+// 讓錢包樣式的相依檔案和本機資料同時載入。其他入口不額外下載。
+if (route.peek().id === 'ledger') loadCSS(new URL('../modules/ledger/style.css', import.meta.url).href);
 await loadLang();
 const root = document.getElementById('app');
+root.querySelector('.le-start')?.remove();
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
 await ready; loaded.value = true;
 
@@ -50,11 +53,11 @@ addEventListener('beforeunload', (e) => { if (saveState.peek() !== 'saved') { fl
 let warned = false; effect(() => { if (saveState.value === 'error' && !warned) { warned = true; toast('這台裝置的空間不夠，最新的修改還沒存進去', { tone: 'bad', action: { label: '看怎麼處理', run: () => go('#/sync') }, ms: 12000 }); } else if (saveState.value === 'saved') warned = false; });
 store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && navigator.storage?.persist) { settings.set('persist', 'asked'); navigator.storage.persist().then((ok) => settings.set('persist', ok ? 'yes' : 'no'), () => {}); } });
 
-// 獨立開啟錢包時，先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
+// 獨立錢包和餘溫捷徑都先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
 // 其他模組仍照常註冊，保持跨工具選擇器和提醒可用。兩階段共用同一份模組，只開機一次。
 function boot(m) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
 let first;
-if (document.documentElement.hasAttribute('data-money') && route.peek().id === 'ledger') {
+if (route.peek().id === 'ledger') {
   await loadModules(['ledger']);
   first = modules.get('ledger');
   if (first) {
@@ -62,18 +65,44 @@ if (document.documentElement.hasAttribute('data-money') && route.peek().id === '
     try { await loadView(first.id); } catch { /* Pane 提供頁面載入失敗與重試。 */ }
   }
 }
+// 首頁能用了就開始準備離線資料，不必等其餘工具。首次安裝與其他分頁更新都保留草稿。
+const q = new URLSearchParams(location.search);
+const money = document.documentElement.hasAttribute('data-money');
+// 分享憑證有時效。先交給錢包的預覽，避免等其他模組下載而錯過有效時間。
+if (money) {
+  const token = q.get('intake');
+  if (token) history.replaceState(history.state,'',location.pathname+location.hash);
+  import('../modules/ledger/launch.mjs').then(m=>m.startWallet(token)).catch(()=>toast('無法接收分享，請從錢包手動匯入。'));
+}
+if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {
+  const service = navigator.serviceWorker;
+  let requested = false;
+  const offer = registration => {
+    update.value = async () => {
+      if (requested || !await confirm({title:'套用更新？',text:'這個分頁會重新開啟。請先完成手上的編輯。',ok:'套用更新'})) return;
+      await flush();
+      if (saveState.peek() !== 'saved') return toast('還有修改沒存好，暫不更新。',{tone:'warn'});
+      const next = registration?.waiting;
+      if (!next) return location.reload();
+      requested = true;
+      next.postMessage({type:'cz-skip'});
+    };
+  };
+  watchController(service, replaced => {
+    if (requested && saveState.peek() === 'saved') return location.reload();
+    if (replaced || requested) offer(null);
+    requested = false;
+  });
+  startOffline(service, offer, window, status => { offline.value = status; });
+  service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
+}
 await loadModules(); booting.value = false;
 for (const m of modules.values()) if (m !== first) boot(m);
 startReminders();
 
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑
-const q = new URLSearchParams(location.search);
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(null, '', location.pathname + location.hash);
-if(document.documentElement.hasAttribute('data-money')){
-  const token=q.get('intake');
-  if(token)history.replaceState(history.state,'',location.pathname+location.hash);
-  import('../modules/ledger/launch.mjs').then(m=>m.startWallet(token)).catch(()=>toast('無法接收分享，請從錢包手動匯入。'));
-}else if ('launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
+if (!money && 'launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
 // 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
 // 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
 const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
@@ -81,13 +110,5 @@ window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { 
 
 window.frameElement?.dispatchEvent(new Event('chizu-ready'));
 
-// 離線與更新（本機開發時不裝，避免一直看到舊的）
-if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostname) || q.has('sw'))) {
-  startOffline(navigator.serviceWorker, r => {
-    update.value = () => { flush().finally(() => r.waiting?.postMessage({ type: 'cz-skip' })); };
-  });
-  let had = !!navigator.serviceWorker.controller; navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) location.reload(); had = true; });
-  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
-}
 document.documentElement.dataset.ready = ''; if (inShell()) document.documentElement.dataset.shell = '';
 try { const hub = parent !== window && parent.WOS?.chizu; if (hub) leave.value = () => { flush(); closeAll(); hub.close(); }; } catch { /* 不是從餘溫打開 */ }

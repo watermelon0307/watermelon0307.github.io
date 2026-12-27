@@ -17,7 +17,7 @@ const studio=join(here,'studio');
 const text=(dir,path)=>readFileSync(join(dir,path),'utf8').replaceAll('\r\n','\n');
 const tiles=['covers','chizu-cards'].map(name=>'data:image/webp;base64,'+
   readFileSync(join(ledger,name+'.webp')).toString('base64'));
-const deps=['frame','image','solid','print','glb','mesh','stage'].map(name=>'./card-'+name+'.mjs');
+const deps=['frame','history','image','solid','print','glb','mesh','stage'].map(name=>'./card-'+name+'.mjs');
 const sources=[
   ['../../../vendor/three/three.min.js',text(root,'vendor/three/three.min.js')],
   ['../../core/ui.mjs','export const reduced={peek:()=>matchMedia("(prefers-reduced-motion: reduce)").matches};']

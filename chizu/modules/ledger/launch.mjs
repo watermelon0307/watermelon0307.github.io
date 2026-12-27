@@ -3,6 +3,7 @@ import {signal,effect,html,useState} from '../../core/lib.mjs';
 import {Btn,toast,sheet} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {go} from '../../core/router.mjs';
+import {offline,offlineNote,update,online} from '../../shell/state.mjs';
 import {shut} from './lock.mjs';
 import {scrubBankText} from './bank-model.mjs';
 import {veiled} from './data.mjs';
@@ -151,6 +152,11 @@ export function walletEntry(){
         <div><strong>起司錢包</strong><small>CHEESE MONEY</small></div>
       </div>
       ${installed?html`<p>現在正使用獨立錢包。</p>`:html`<p>${!solo&&'開啟獨立頁面後，'}用瀏覽器的分享或選單選擇「加到主畫面」或「安裝應用程式」。</p>`}
+      ${offlineNote.value&&html`<div class="le-offline" role="status">
+        <strong>${offlineNote.value}</strong>
+        ${update.value?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${update.value}>套用更新</${Btn}>`:
+          offline.value?.retry&&(online.value?html`<${Btn} size="s" onClick=${offline.value.retry}>繼續下載</${Btn}>`:'請連上網路再試')}
+      </div>`}
       <p class="cz-dim">同一瀏覽器與儲存空間共用芝芝的帳本。部分裝置會分開儲存各個主畫面應用，切換前可先做加密備份。</p>
       <footer><${Btn} onClick=${()=>close()}>關閉</${Btn}><span class="sp"/>
         ${!solo?html`<a href=${url} target="_blank" rel="noopener noreferrer" class="cz-btn is-primary">開啟獨立頁面</a>`:
