@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {pathToFileURL} from 'node:url';
 
-export async function verifyHomeDrag({touch=false,width=390,folder=false}={}) {
+export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false}={}) {
   const {page,browser,context,base,srv}=await localBrowser({width,height:844},[],{mobileTouch:touch});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -85,7 +85,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder=false}={}) {
     };
     const stop=()=>wait(()=>{const i=WOS.instance();return !i.g&&!i.state.dr&&!i.state.wdr&&!document.querySelector('[data-hm-drag],[data-hm-lift]');});
     await open();
-    if (folder) {
+    if (onlyFolders) {
       const {verifyFolders}=await import('./home-folders.mjs');
       await verifyFolders({assert,open,home:()=>frame,snapshot,wait,input,move,point,hold,stored,stop,box,tick,errors});
       return;

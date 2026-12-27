@@ -293,7 +293,13 @@ if (!SHOTS) {
   await import('./home-folders.test.mjs');
   const {verifyHomeDrag}=await import('./home-drag.e2e.mjs');
   const touch=process.env.CHECK_WEBKIT!=='1';
-  await verifyHomeDrag();
-  await verifyHomeDrag({touch});
-  await verifyHomeDrag({touch,folder:true});
+  const failures=[];
+  for (const options of [{},{touch},{touch,folder:true}]) {
+    try { await verifyHomeDrag(options); }
+    catch (error) {
+      console.error('Desktop gesture case',options,error);
+      failures.push(error);
+    }
+  }
+  if(failures.length)throw new AggregateError(failures,'Home drag failed');
 }
