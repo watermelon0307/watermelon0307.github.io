@@ -360,23 +360,39 @@
     if (performance.memory?.usedJSHeapSize) out.heapMiB = Math.round(performance.memory.usedJSHeapSize/1048576);
     return out;
   }
-  let raf = 0, start = 0, prev = 0, last = -Infinity, count = 0, missed = 0;
+  let raf=null, start=null, prev=null, last=-Infinity, requested=0;
+  let count=0, missed=0, stalls=0, opening=false;
   function stop() {
-    if (raf) cancelAnimationFrame(raf);
-    raf = start = prev = count = missed = 0;
+    // A frame request can have ID zero, including after a counter wrap.
+    if (raf!==null) cancelAnimationFrame(raf);
+    raf=start=prev=null;
+    requested=count=missed=stalls=0;
+    opening=false;
   }
   function frame(now) {
-    if (document.hidden) return stop();
-    if (!start) start = now;
-    if (prev && now > prev) {
+    raf=null;
+    if (document.hidden || opening && config.mode!=='balanced') return stop();
+    if (start===null) start=now;
+    // A visible home can be too slow to reach eight frames at all. The
+    // first paint can corroborate another stall, but it is not a frame
+    // interval and by itself can never switch the policy.
+    if (now-(prev??requested)>=250) stalls++;
+    if (prev!==null && now>prev) {
       note('frame',now-prev);
       count++;
       if (now-prev>26) missed++;
     }
     prev=now;
-    if (now-start < 1800) { raf=requestAnimationFrame(frame); return; }
+    const sparse=count<8 && stalls>=2 && now-requested>=1800;
+    if (!sparse && (now-start<1800 || count<2)) {
+      raf=requestAnimationFrame(frame);
+      return;
+    }
     const was=slow;
-    if (count >= 8) {
+    if (sparse) {
+      slow=true;
+      slowSamples=2;
+    } else if (count>=8 && !opening) {
       if (missed/count > .25) {
         if (++slowSamples >= 2) slow=true;
       } else {
@@ -387,14 +403,23 @@
     stop();
     if (slow!==was && config.mode==='balanced') apply();
   }
-  function sample(force=false) {
+  function beginSample(force,home) {
     // A navigation can arrive in the frame before the media-query change event.
     if (reducedApplied !== reduced.matches) apply();
-    if (raf || document.hidden || (!force && performance.now()-last<15000)) return;
-    last=performance.now();
+    if (raf!==null || document.hidden || typeof requestAnimationFrame!=='function') return;
+    const now=performance.now();
+    if (!force && now-last<15000) return;
+    requested=now;
+    opening=home;
+    // An opening sample must not consume the first navigation's slot.
+    if (!home) last=now;
     samples.delete('frame');
     raf=requestAnimationFrame(frame);
   }
+  function sample(force=false) { beginSample(force,false); }
+  document.addEventListener('wos:home-ready',()=>{
+    if (config.mode==='balanced' && !policy.limited) beginSample(false,true);
+  },{once:true});
   window.WarmthFluid=Object.freeze({
     get tasks(){return window.WarmthTasks;},
     get config(){return config;}, get policy(){return policy;},

@@ -5,7 +5,7 @@
   var S = factory();
   if (typeof module === 'object' && module.exports) module.exports = S;
   if (root) root.WBShapes = S;
-})(typeof window !== 'undefined' ? window : null, function () {
+})(typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : null, function () {
   'use strict';
   var WALL = 0.045;
   // 控制點 → 平滑曲線（Catmull-Rom），每段切 n 份

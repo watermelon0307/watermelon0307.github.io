@@ -253,6 +253,26 @@ async function tablet() {
     await jump(page, page, 1);
     ok(await page.evaluate(() => window.__hop.G.match.me.run.idx >= 1), '橫向也能照常跳');
     await shot(page, 'tablet-play');
+    const pause=await page.evaluate(async()=>{
+      const g=window.__hop.G, render=window.__hop.S.renderer, draw=render.render;
+      let frames=0;
+      render.render=function(){frames++;return draw.apply(this,arguments);};
+      const ticks=()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok())));
+      try {
+        document.dispatchEvent(new Event('wos:covered'));
+        const at=g.match.t;
+        await ticks();
+        const covered=frames;
+        document.dispatchEvent(new Event('wos:uncovered'));
+        await ticks();
+        return {covered,draws:frames,paused:g.match.paused,stationary:g.match.t===at};
+      } finally {render.render=draw;}
+    });
+    ok(pause.covered===0 && pause.draws===0 && pause.paused && pause.stationary, '覆蓋及等待手動繼續時，WebGL 不空轉',pause);
+    await page.click('[data-a="resume"]');
+    await ready(page);
+    await page.waitForFunction(at=>window.__hop.G.match.t>at,await page.evaluate(()=>window.__hop.G.match.t));
+    ok(true,'按下繼續後遊戲時鐘恢復');
   } catch (e) { ok(false, '平板流程跑完', String(e && e.message || e).split('\n')[0]); }
   return L;
 }

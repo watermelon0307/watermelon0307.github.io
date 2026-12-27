@@ -225,6 +225,7 @@
   const revisions = new Map();
   const revision = cid => revisions.get(cid) || 0;
   function invalidateSearch(cid) {
+    if (standby?.cid===cid) releasePreview(standby);
     revisions.set(cid,revision(cid)+1);
     for (const task of embeddingJobs) if (task.cid===cid) task.controller.abort();
   }
@@ -233,11 +234,12 @@
     if (APP) {
       if (typeof detachApp === 'function') detachApp();
       clearTimeout(pruneTimer);
-      clearTimeout(qT);
+      clearTimeout(qT); qT=null;
       W.WarmthFluid?.tasks?.cancelOwner(APP);
       for (const job of embeddingJobs) job.controller.abort();
       for (const id of Object.keys(building)) cancelBuild(id);
       queue = Object.create(null);
+      releasePreview(standby);
       CACHE = Object.create(null);
       cachedCharacters.clear();
       pendingQueries.clear();
@@ -345,8 +347,9 @@
   function jp(s, d) { try { return typeof s === 'string' ? JSON.parse(s) : (s || d); } catch (e) { return d; } }
   function longTermOn(cid) {
     if (!APP) return true;
-    var r = q1('SELECT data FROM characters WHERE id = ?', cid), d = r ? jp(r.data, {}) : {};
-    return !(d && d.memoryPrefs && d.memoryPrefs.longTerm === false);
+    const r=q1('SELECT data FROM characters WHERE id = ?',cid);
+    const data=r && jp(r.data,null);
+    return !!data && typeof data==='object' && !Array.isArray(data) && data.memoryPrefs?.longTerm!==false;
   }
   function allowed(cid) { return enabled(cid) && longTermOn(cid); }
   // 從外殼的 /api 讀（沒有 attach 的時候，例如單獨打開記憶館）
@@ -364,9 +367,10 @@
   }
   function msgText(m) {
     if (!m) return null;
-    var meta = jp(m.meta, {}) || {};
-    if (meta.recalled || meta.error || meta.noMem) return null;   // 「不納入記憶」的訊息不建索引
-    if (meta.visit) return null;   // 串門（角色之間聊天）的句子不建索引：不是跟你聊的，想起來會搞混是誰說的
+    const meta = m.meta == null ? {} : jp(m.meta,null);
+    if (!meta || typeof meta!=='object' || Array.isArray(meta)) return null;
+    if (meta.recalled || meta.error || meta.noMem || meta.forgot) return null;   // 「不納入記憶」的訊息不建索引
+    if (meta.visit != null) return null;   // 串門（角色之間聊天）的句子不建索引：不是跟你聊的，想起來會搞混是誰說的
     var k = m.kind || 'text';
     if (k !== 'text' && k !== 'voice' && k !== 'action') return null;
     var t = str(m.content).replace(/\[\[[^\]]*\]\]/g, '').replace(/\s+/g, ' ').trim();
@@ -382,48 +386,79 @@
     return t ? t.slice(0, 500) : null;
   }
   function isDream(k) { return str(k).trim().toLowerCase() === 'dream'; }
-  function activeMems(cid) {
+  async function activeMems(cid) {
     if (APP) {
-      return Promise.resolve(qa("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), cid)
+      return Promise.resolve(APP.db.all("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), cid)
         .filter(function (m) { return !isDream(m.kind); })
         .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.created_at) || 0 }; }));
     }
     return api('/api/characters/' + encodeURIComponent(cid) + '/memories?view=recall').then(function (j) {
-      return ((j && j.memories) || []).filter(function (m) { return m && !m.retracted && !isDream(m.kind) && m.state !== '待你同意'; })
+      if (!Array.isArray(j?.memories)) throw new Error('讀不到記憶，稍後再試');
+      return j.memories.filter(function (m) { return m && !m.retracted && !isDream(m.kind) && m.state !== '待你同意'; })
         .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.createdAt) || 0 }; });
-    }).catch(function () { return []; });
+    });
   }
   // 這位角色的一對一對話＋TA 在裡面的群聊（群聊只取 TA 參與的那幾個）
-  function directConvs(cid) {
-    if (APP) return Promise.resolve(qa("SELECT id, members FROM conversations WHERE type IN ('direct','group') AND members LIKE ?", '%"' + cid + '"%').filter(function (c) { return jp(c.members, []).indexOf(cid) >= 0; }).map(function (c) { return String(c.id); }));
+  async function directConvs(cid) {
+    if (APP) return Promise.resolve(APP.db.all("SELECT id, members FROM conversations WHERE type IN ('direct','group') AND members LIKE ?", '%"' + cid + '"%').filter(function (c) { return jp(c.members, []).indexOf(cid) >= 0; }).map(function (c) { return String(c.id); }));
     return api('/api/conversations').then(function (l) {
-      return (Array.isArray(l) ? l : []).filter(function (c) { return c && (c.type === 'direct' || c.type === 'group') && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); }).map(function (c) { return String(c.id); });
-    }).catch(function () { return []; });
-  }
-  function convMsgs(convId) {
-    if (APP) {
-      return Promise.resolve(qa('SELECT m.id, m.sender, m.kind, m.content, m.meta, m.created_at, m.conversation_id FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant) ORDER BY m.created_at', convId)
-        .map(function (m) { return { id: String(m.id), sender: m.sender, kind: m.kind, content: m.content, meta: m.meta, at: Number(m.created_at) || 0, conv: String(m.conversation_id) }; }));
-    }
-    // 沒有後端物件：一頁一頁往前翻
-    var out = [], before = null, guard = 0;
-    function page() {
-      return api('/api/conversations/' + encodeURIComponent(convId) + '/messages?limit=100' + (before ? '&before=' + before : '')).then(function (l) {
-        l = Array.isArray(l) ? l : [];
-        l.forEach(function (m) { out.push({ id: String(m.id), sender: m.sender, kind: m.kind, content: m.content, meta: m.meta, at: Number(m.createdAt) || 0, conv: convId }); });
-        if (l.length < 100 || ++guard > 200) return out.sort(function (a, b) { return a.at - b.at; });
-        before = l[0].createdAt; return page();
-      }, function () { return out; });
-    }
-    return page();
-  }
-  function allMsgs(cid) {
-    return directConvs(cid).then(function (cs) {
-      return Promise.all(cs.map(convMsgs)).then(function (ls2) {
-        var out = []; ls2.forEach(function (l) { l.forEach(function (m) { if (m.sender === 'user' || m.sender === cid) out.push(m); }); });
-        return out;
-      });
+      if (!Array.isArray(l)) throw new Error('讀不到對話，稍後再試');
+      return l.filter(function (c) { return c && (c.type === 'direct' || c.type === 'group') && ((c.members || []).indexOf(cid) >= 0 || c.characterId === cid); }).map(function (c) { return String(c.id); });
     });
+  }
+  const sourcePageSize=128;
+  function nextTask() {
+    if (W?.scheduler?.yield) return W.scheduler.yield();
+    return new Promise(resolve=>setTimeout(resolve,0));
+  }
+  // Walk exactly the owner's visible conversation rows. An equal-timestamp
+  // range followed by the later range lets idx_messages_conv seek in both
+  // cases, including imports where thousands of rows share a millisecond.
+  function historyPage(db,conv,cid,after) {
+    const page=(condition,values,limit)=>db.all(
+      `SELECT m.rowid AS pos,m.created_at AS stamp,m.id,m.sender,m.kind,m.content,m.meta
+       FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+       WHERE m.conversation_id=? ${condition} AND m.deleted_at IS NULL
+       AND m.sender IN ('user',?) AND m.kind IN ('text','voice','action')
+       AND (m.turn_id IS NULL OR m.variant=t.active_variant)
+       ORDER BY m.created_at,m.rowid LIMIT ?`,conv,...values,cid,limit);
+    if (!after) return page('',[],sourcePageSize);
+    const rows=page('AND m.created_at=? AND m.rowid>?',[after.stamp,after.pos],sourcePageSize);
+    if (rows.length===sourcePageSize) return rows;
+    return rows.concat(page('AND m.created_at>?',[after.stamp],sourcePageSize-rows.length));
+  }
+  async function walkHistory(cid, check, consume) {
+    const session=APP, conversations=await directConvs(cid);
+    for (const conv of conversations) {
+      let after=null;
+      for (;;) {
+        check();
+        let rows;
+        if (session) {
+          if (!convOwners(conv).includes(cid)) throw new Error('對話成員已變更，請重試');
+          rows=historyPage(session.db,conv,cid,after);
+        } else {
+          const cursor=after?'&before='+encodeURIComponent(after.stamp)+'&beforeId='+encodeURIComponent(after.id):'';
+          rows=await api('/api/conversations/'+encodeURIComponent(conv)+'/messages?limit=100'+cursor);
+          if (!Array.isArray(rows)) throw new Error('讀不到對話，稍後再試');
+          check();
+        }
+        if (!rows.length) break;
+        const edge=session?rows[rows.length-1]:rows[0];
+        if (!edge.id || (after && after.id===edge.id)) throw new Error('無法繼續讀取對話');
+        after={stamp:session?edge.stamp:edge.createdAt,pos:edge.pos,id:edge.id};
+        const batch=[];
+        for (const m of rows) {
+          if (m.sender!=='user' && m.sender!==cid) continue;
+          batch.push({id:String(m.id),sender:m.sender,kind:m.kind,content:m.content,meta:m.meta,
+            at:Number(session?m.stamp:m.createdAt)||0,conv});
+        }
+        await consume(batch);
+        if (rows.length<(session?sourcePageSize:100)) break;
+        await nextTask();
+      }
+    }
+    check();
   }
 
   /* ================= 你的 AI 的 embeddings ================= */
@@ -448,12 +483,13 @@
     return list.filter(function (p) { return p.id === id; })[0] || null;
   }
   function apiConf(cid) {
-    var c = cfg(), p = provider(cid);
+    const c=cfg();
+    if (c.mode==='local') return {off:'你選了只用本機'};
+    const p=provider(cid);
     if (!p) return { off: '還沒有設定 AI' };
     if (official(p)) return { off: '官方餘溫沒有向量服務', name: p.name };
     if (p.kind !== 'openai') return { off: '這組 AI 不是 OpenAI 相容格式', name: p.name };
     if (!p.apiKey) return { off: '這組 AI 沒有金鑰', name: p.name };
-    if (c.mode === 'local') return { off: '你選了只用本機', name: p.name };
     var base = baseOf(p.baseUrl || (APP.cfg && APP.cfg.llm && APP.cfg.llm.openaiBaseUrl) || '');
     if (!/^https?:\/\//i.test(base)) return { off: 'AI 的網址不完整', name: p.name };
     var model = c.model || 'text-embedding-3-small', sig = h32(base + '|' + model).toString(36);
@@ -521,56 +557,232 @@
       r.onsuccess = function () { ok(r.result); };
       r.onerror = function () { no(r.error); };
     });
-    dbp.catch(function () { dbp = null; });
+    const opening=dbp;
+    dbp.catch(function () { if (opening===dbp) dbp = null; });
     return dbp;
   }
   function tx(mode, fn) {
     return idb().then(function (d) {
       return new Promise(function (ok, no) {
         var t = d.transaction(ST, mode), s = t.objectStore(ST), res;
-        res = fn(s);
+        try { res=fn(s); } catch (error) { t.abort(); no(error); return; }
         t.oncomplete = function () { ok(res && res.result !== undefined ? res.result : res); };
         t.onerror = function () { no(t.error); }; t.onabort = function () { no(t.error); };
       });
     });
   }
-  var CACHE = Object.create(null);   // 角色 id → Promise<Map(k → 紀錄)>
-  const cachedCharacters = new Set();
-  function touch(cid) {
-    cachedCharacters.delete(cid);
-    cachedCharacters.add(cid);
-    // Only secondary indexes are evicted. SQL is authoritative. Never interrupt a build.
-    if (cachedCharacters.size <= 6) return;
-    for (const old of cachedCharacters) {
-      if (old===cid || building[old] || syncing[old] || queue[old]) continue;
-      cachedCharacters.delete(old);
-      delete CACHE[old];
-      if (cachedCharacters.size<=6) break;
+  // Only the in-memory secondary index is sparse. Restore the exact 512
+  // Float32 values on write so older tabs and offline installs stay compatible.
+  const compact = new WeakSet();
+  function pack(r) {
+    const v=r.lv;
+    if (!v || v.length!==D || !(v instanceof Float32Array) || compact.has(r)) return;
+    let n=0;
+    for (let i=0;i<D;i++) if (v[i]!==0 && ++n>D*3/8) return;
+    const pairs=new Float32Array(2*n);
+    for (let i=0,j=0;i<D;i++) if (v[i]!==0) {
+      pairs[j++]=i; pairs[j++]=v[i];
+    }
+    r.lv=pairs;
+    compact.add(r);
+  }
+  function dense(r) {
+    if (!compact.has(r)) return r.lv;
+    const v=new Float32Array(D), pairs=r.lv;
+    for (let i=0;i<pairs.length;i+=2) v[pairs[i]]=pairs[i+1];
+    return v;
+  }
+  function similarity(q,r) {
+    if (!compact.has(r)) return cos(q,r.lv);
+    if (!q || q.length!==D) return 0;
+    let score=0;
+    const pairs=r.lv;
+    for (let i=0;i<pairs.length;i+=2) score+=q[pairs[i]]*pairs[i+1];
+    return score;
+  }
+  function footprint(r) {
+    return 192+2*(r.k.length+(r.text?.length||0))+(r.lv?.byteLength||0)+(r.av?.byteLength||0);
+  }
+  class Vectors extends Map {
+    memories=new Set();
+    bytes=0;
+    set(k,r) {
+      const previous=this.get(k);
+      if (previous) {
+        this.bytes-=footprint(previous);
+        this.memories.delete(k);
+      }
+      // Keep the old insertion order on replacement (ties and in-flight scans).
+      pack(r);
+      this.bytes+=footprint(r);
+      if (r.type==='mem') this.memories.add(k);
+      return super.set(k,r);
+    }
+    delete(k) {
+      const old=this.get(k);
+      if (!old) return false;
+      this.bytes-=footprint(old);
+      this.memories.delete(k);
+      return super.delete(k);
+    }
+    clear(){super.clear();this.memories.clear();this.bytes=0;}
+  }
+  var CACHE = Object.create(null);   // 角色 id → Promise<Vectors>
+  const cachedCharacters = new Map();
+  // A single speculative read for a visible, long private thread. Never
+  // sync, embed, query an API or open a second database for this preview.
+  // A demand read takes ownership of the same promise, even mid-page.
+  let standby=null;
+  function releasePreview(job,claim=false) {
+    if (!job || standby!==job) return;
+    standby=null;
+    job.signal.removeEventListener('abort',job.stop);
+    job.claimed=claim;
+    if (!claim && CACHE[job.cid]===job.promise) {
+      delete CACHE[job.cid];
+      cachedCharacters.delete(job.cid);
     }
   }
-  function load(cid) {
-    touch(cid);
+  function previewAllowed(signal) {
+    return signal && !signal.aborted && !W.document?.hidden &&
+      W.WarmthFluid?.policy?.preload===true && !W.navigator?.connection?.saveData;
+  }
+  async function prepare(conversation,signal) {
+    if (!APP || !W?.indexedDB || typeof conversation!=='string' || !conversation ||
+        !sameAccount(APP) || !previewAllowed(signal)) return false;
+    const cid=convOwner(conversation);
+    if (!cid || CACHE[cid] || HOLD[cid] || !allowed(cid) || building[cid] ||
+        !q1('SELECT 1 FROM messages WHERE conversation_id=? LIMIT 1 OFFSET 2047',conversation)) return false;
+    releasePreview(standby);
+    if (cachedCharacters.size>=6) return false;
+    let available=memoryBudget();
+    for (const size of cachedCharacters.values()) available-=size;
+    if (available<2*1024*1024) return false;
+    const job={cid,signal,available,stop:()=>releasePreview(job)};
+    standby=job;
+    signal.addEventListener('abort',job.stop,{once:true});
+    try {
+      job.promise=load(cid,job);
+      const map=await job.promise;
+      return Boolean(map.size && (job.claimed || standby===job));
+    } catch {
+      releasePreview(job);
+      return false;
+    }
+  }
+  function pausePreview(job,bytes) {
+    if (!job || job.claimed) return false;
+    if (standby!==job || !previewAllowed(job.signal) || bytes>job.available) {
+      releasePreview(job);
+      return true;
+    }
+    return false;
+  }
+  function memoryBudget() {
+    const ram=Number(W?.navigator?.deviceMemory);
+    return (ram>0 && ram<=4 ? 24:64)*1024*1024;
+  }
+  function touch(cid,bytes=cachedCharacters.get(cid)||0) {
+    cachedCharacters.delete(cid);
+    cachedCharacters.set(cid,bytes);
+    // Keep one active character and only evict idle indexes. Never delete
+    // stored records or interrupt a build to meet this soft cache target.
+    const budget=memoryBudget();
+    let total=0;
+    for (const size of cachedCharacters.values()) total+=size;
+    for (const [old,size] of cachedCharacters) {
+      if (cachedCharacters.size<=6 && total<=budget) break;
+      if (old===cid || building[old] || syncing[old] || queue[old]) continue;
+      total-=size;
+      cachedCharacters.delete(old);
+      if (standby?.cid===old) releasePreview(standby);
+      delete CACHE[old];
+    }
+  }
+  const sameAccount=session=>APP===session && W?.YWIdn?.isCurrent?.()!==false;
+  async function readIndex(cid,session,job) {
+    const map=new Vectors();
+    if (!W?.indexedDB) return map;
+    try { await idb(); } catch { return map; } // private browsers may forbid IndexedDB
+    // Primary keys are character|type|id. Validate both owner and key on
+    // every page, including legacy data. Do not open one giant getAll(cid).
+    const prefix=cid+'|', end=cid+'}', size=192;
+    if (job && !job.claimed && job.available<32*1024*1024) {
+      if (!sameAccount(session) || pausePreview(job,0)) return map;
+      const records=await tx('readonly',store=>store.index('cid').count(cid));
+      // Skip speculative work that cannot fit a small device. On demand
+      // the same reader may always fill the active character's index.
+      if (pausePreview(job,records*288)) return map;
+    }
+    let cursor;
+    do {
+      if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
+      if (pausePreview(job,map.bytes)) break;
+      const range=W.IDBKeyRange.bound(cursor??prefix,end,cursor!=null,true);
+      const rows=await tx('readonly',store=>store.getAll(range,size));
+      if (pausePreview(job,map.bytes)) break;
+      if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
+      for (const r of rows) {
+        if (r.cid===cid && (r.type==='mem'||r.type==='msg') && r.k===key(cid,r.type,r.id)) map.set(r.k,r);
+      }
+      if (rows.length<size) break;
+      const last=rows[rows.length-1].k;
+      if (cursor!=null && last<=cursor) throw new Error('無法繼續讀取索引');
+      cursor=last;
+    } while (true);
+    return map;
+  }
+  function load(cid,job) {
+    if (!job) {
+      if (standby?.cid===cid) releasePreview(standby,true);
+      touch(cid);
+    }
     if (CACHE[cid]) return CACHE[cid];
-    CACHE[cid] = tx('readonly', function (s) { return s.index('cid').getAll(cid); }).then(function (rows) {
-      var m = new Map(); (rows || []).forEach(function (r) { m.set(r.k, r); }); return m;
-    }, function () { return new Map(); });
-    return CACHE[cid];
+    const pool=CACHE, session=APP;
+    const promise=pool[cid]=readIndex(cid,session,job).then(map=>{
+      if (job && !job.claimed && (!map.size || !sameAccount(session) ||
+          pausePreview(job,map.bytes) || HOLD[cid] || !allowed(cid))) releasePreview(job);
+      if (pool===CACHE && pool[cid]===promise) touch(cid,map.bytes);
+      return map;
+    },error=>{
+      if (pool===CACHE && pool[cid]===promise) {
+        delete pool[cid];
+        cachedCharacters.delete(cid);
+      }
+      throw error;
+    });
+    return promise;
   }
   function key(cid, type, id) { return cid + '|' + type + '|' + id; }
   function putAll(cid, recs, valid) {
     if (!recs.length) return Promise.resolve();
-    return load(cid).then(function (m) {
-      if ((valid && !valid()) || HOLD[cid] || !allowed(cid)) return;
-      recs.forEach(function (r) { m.set(r.k, r); });
-      return tx('readwrite', function (s) { recs.forEach(function (r) { s.put(r); }); }).catch(function () { /* 只留在記憶體裡也能用 */ });
+    const session=APP, pool=load(cid);
+    return pool.then(m=>{
+      const current=()=>sameAccount(session) && (!valid || valid()) && !HOLD[cid] && allowed(cid);
+      if (!current()) return;
+      for (const r of recs) m.set(r.k,r);
+      if (pool===CACHE[cid]) touch(cid,m.bytes);
+      return tx('readwrite',store=>{
+        if (!current()) return;
+        for (const r of recs) if (m.get(r.k)===r) {
+          store.put(compact.has(r)?{...r,lv:dense(r)}:r);
+        }
+      }).catch(()=>{ /* 只留在記憶體裡也能用 */ });
     });
   }
+  // A deletion must not hydrate a cold index. With an in-flight page read,
+  // also discard the old row from that reader's eventual snapshot.
   function delKeys(cid, keys) {
     if (!keys.length) return Promise.resolve();
-    return load(cid).then(function (m) {
-      keys.forEach(function (k) { m.delete(k); });
-      return tx('readwrite', function (s) { keys.forEach(function (k) { s.delete(k); }); }).catch(function () { /* 略過 */ });
-    });
+    const session=APP, cached=CACHE[cid];
+    const memory=cached?.then(map=>{
+      for (const k of keys) map.delete(k);
+    }).catch(()=>{});
+    const saved=tx('readwrite',store=>{
+      if (!sameAccount(session)) return;
+      for (const k of keys) store.delete(k);
+    }).catch(()=>{});
+    return Promise.all([saved,memory]);
   }
   function rec(cid, type, it, text) {
     return { k: key(cid, type, it.id), cid: cid, type: type, id: it.id, conv: it.conv || null, sender: it.sender || null, at: it.at || 0, imp: it.importance || null, text: text, h: h32(text), lv: embedLocal(text), av: null, as: null };
@@ -597,6 +809,7 @@
           if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return;
           var current = part.filter(function (r, j) {
             if (m.get(r.k) !== r) return false;
+            m.bytes+=(vs[j]?.byteLength||0)-(r.av?.byteLength||0);
             r.av = vs[j]; r.as = conf.sig; return true;
           });
           done += current.length;
@@ -631,12 +844,14 @@
       (tasks?tasks.run(sync,{owner:session,tag:'memory',key:'mem:'+cid+':'+rev,priority:3,disposable:true}):Promise.resolve().then(sync)).catch(()=>{});
     }
   }
-  function syncMem(cid, force) {
+  function syncMem(cid,force) { return syncRecords(cid,force); }
+  function syncRecords(cid,force,known) {
+    if (!sameAccount(APP) || !allowed(cid)) return Promise.resolve({added:0,dropped:0});
     if (force) delete HOLD[cid];
     if (syncing[cid]) return syncing[cid];
     const session=APP, version=revision(cid), pool=syncing;
-    const valid=()=>APP===session && revision(cid)===version && !HOLD[cid];
-    const pending=syncing[cid] = Promise.all([load(cid), activeMems(cid)]).then(function (r) {
+    const valid=()=>sameAccount(session) && revision(cid)===version && !HOLD[cid];
+    const pending=syncing[cid] = Promise.all([load(cid), known || activeMems(cid)]).then(function (r) {
       if (!valid()) return {added:0,dropped:0};
       var m = r[0], mems = r[1], want = {}, add2 = [], drop = [];
       var ok2 = allowed(cid) && !HOLD[cid];
@@ -645,10 +860,10 @@
         var k = key(cid, 'mem', x.id); want[k] = 1;
         if (!ok2) return;
         var old = m.get(k);
-        if (!old || old.h !== h32(t)) add2.push(rec(cid, 'mem', x, t));
+        if (!old || old.text!==t || old.h !== h32(t)) add2.push(rec(cid, 'mem', x, t));
         else if (old.imp !== x.importance) { old.imp = x.importance; add2.push(old); }
       });
-      m.forEach(function (v, k) { if (v.type === 'mem' && !want[k]) drop.push(k); });
+      for (const k of m.memories) if (!want[k]) drop.push(k);
       return delKeys(cid, drop).then(function () { return putAll(cid, add2,valid); }).then(function () {
         if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
@@ -666,7 +881,7 @@
   }
   // 這段對話算在哪幾位角色身上：一對一＝那一位；群聊＝群裡的每一位（每位只收自己和你說的話）
   function convOwners(convId) {
-    var c = q1('SELECT type, members FROM conversations WHERE id = ?', convId);
+    var c = APP.db.get('SELECT type, members FROM conversations WHERE id = ?', convId);
     if (!c || (c.type !== 'direct' && c.type !== 'group')) return [];
     var mm = jp(c.members, []); mm = Array.isArray(mm) ? mm.map(String).filter(function (x) { return x && x !== 'user'; }) : [];
     return c.type === 'direct' ? mm.slice(0, 1) : mm;
@@ -680,23 +895,21 @@
         var m = ev.message; if (!m || !m.id) return;
         convOwners(m.conversationId).forEach(function (cid) {
           if (m.sender !== 'user' && m.sender !== cid) return;
-          var k = key(cid, 'msg', m.id), t = msgText(m);
-          if (ev.type === 'message_update') invalidateNote(cid, [m.id]);
+          const k=key(cid,'msg',m.id);
+          if (ev.type === 'message_update') { cancelBuild(cid); invalidateNote(cid, [m.id]); }
           if (queue[cid]) delete queue[cid][k];
           if (ev.type === "message") delete HOLD[cid];
-          if (!t || !allowed(cid) || HOLD[cid]) { delKeys(cid, [k]); return; }
-          (queue[cid] = queue[cid] || {})[k] = rec(cid, 'msg', { id: String(m.id), conv: String(m.conversationId), sender: m.sender, at: Number(m.createdAt) || now() }, t);
-          clearTimeout(qT); qT = setTimeout(flush, 1500);
+          if (!allowed(cid) || HOLD[cid] || !msgText(m)) {
+            if (ev.type==='message_update' || CACHE[cid]) delKeys(cid,[k]);
+            return;
+          }
+          queueMessage(cid,m.id,m.conversationId);
         });
       } else if (ev.type === 'messages_moved' && Array.isArray(ev.ids)) {
         // 搬到別的話題頻道：索引跟著換到新的對話（舊的那一份在 messages_removed 時已經清掉）；標成不納入記憶的不再收
         convOwners(ev.to).forEach(function (cid) {
           if (!allowed(cid)) return;
-          qa('SELECT m.id, m.sender, m.kind, m.content, m.meta, m.created_at FROM messages m LEFT JOIN turns t ON t.id = m.turn_id WHERE m.id IN (SELECT value FROM json_each(?)) AND m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)', JSON.stringify(ev.ids), ev.to).forEach(function (x) {
-            var tx0 = (x.sender === 'user' || x.sender === cid) && msgText(x);
-            if (tx0) (queue[cid] = queue[cid] || {})[key(cid, 'msg', x.id)] = rec(cid, 'msg', { id: String(x.id), conv: String(ev.to), sender: x.sender, at: Number(x.created_at) || now() }, tx0);
-          });
-          clearTimeout(qT); qT = setTimeout(flush, 1500);
+          for (const id of ev.ids) queueMessage(cid,id,ev.to);
         });
       } else if (ev.type === 'messages_removed') {
         if (!Array.isArray(ev.ids) || !ev.ids.length) return;
@@ -709,13 +922,65 @@
       }
     } catch (e) { /* 建索引失敗不影響聊天 */ }
   }
+  // Queue only source IDs. Re-read the committed text, owner and active
+  // variant *after* the send handler returns. Private, edited or removed
+  // messages must not reach an embedding service from an old event payload.
+  function queueMessage(cid,id,conv) {
+    const items=queue[cid] ||= Object.create(null);
+    items[key(cid,'msg',id)]={id:String(id),conv:String(conv)};
+    if (qT==null) qT=setTimeout(flush,1500);
+  }
+  async function saveMessages(cid,items,session) {
+    const entries=Object.values(items);
+    for (let i=0;i<entries.length;i+=64) {
+      if (i) await nextTask();
+      if (!sameAccount(session) || HOLD[cid] || !allowed(cid)) return;
+      const version=revision(cid);
+      const valid=()=>sameAccount(session) && version===revision(cid) && !HOLD[cid] && allowed(cid);
+      const part=entries.slice(i,i+64);
+      const current=new Map(session.db.all(`SELECT m.id,m.conversation_id,m.sender,m.kind,m.meta,m.content,m.created_at
+        FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+        WHERE m.id IN (SELECT value FROM json_each(?)) AND m.deleted_at IS NULL
+          AND (m.turn_id IS NULL OR m.variant=t.active_variant)`,JSON.stringify(part.map(x=>x.id))).map(m=>[String(m.id),m]));
+      const owners=new Map(), remove=[], recs=[];
+      for (const {id,conv} of part) {
+        const row=current.get(id);
+        if (!owners.has(conv)) owners.set(conv,convOwners(conv).includes(cid));
+        const text=owners.get(conv) && row?.conversation_id===conv &&
+          (row.sender==='user' || row.sender===cid) && msgText(row);
+        if (!text) remove.push(key(cid,'msg',id));
+        else recs.push(rec(cid,'msg',{id,conv,sender:row.sender,at:Number(row.created_at)||0},text));
+      }
+      if (remove.length) await delKeys(cid,remove);
+      if (!recs.length || !valid()) continue;
+      const online=apiConf(cid).ok;
+      if (W?.indexedDB && !online && !CACHE[cid]) {
+        // Start the transaction before any new reader. A single new message
+        // should not require loading years of old vectors into RAM.
+        try {
+          await tx('readwrite',store=>{
+            if (valid()) for (const r of recs) store.put(r);
+          });
+          continue;
+        } catch { /* A private browser may require the memory-only cache. */ }
+      }
+      if (!valid()) continue;
+      await putAll(cid,recs,valid);
+      if (online && valid()) fillApi(cid,recs,null,valid).catch(()=>{});
+    }
+  }
   function flush() {
-    var q = queue; queue = Object.create(null);
-    Object.keys(q).forEach(function (cid) {
-      var recs = Object.keys(q[cid]).map(function (k) { return q[cid][k]; });
-      const app=APP, rev=revision(cid), valid=()=>APP===app && revision(cid)===rev;
-      putAll(cid, recs,valid).then(function () { return fillApi(cid, recs,null,valid); }).catch(function () {});
-    });
+    qT=null;
+    const q=queue, session=APP;
+    queue=Object.create(null);
+    // Serialize rooms so a large group cannot monopolize the UI thread.
+    Promise.resolve().then(async()=>{
+      for (const cid of Object.keys(q)) {
+        if (!sameAccount(session)) return;
+        try { await saveMessages(cid,q[cid],session); } catch { /* SQL is still the source of truth. */ }
+        await nextTask();
+      }
+    }).catch(()=>{});
   }
 
   /* ================= 對外：刪、清、數、重建 ================= */
@@ -788,17 +1053,30 @@
       if (!cid) return tx('readwrite', function (s) { var rq = s.openCursor(); rq.onsuccess = function () { var cu = rq.result; if (!cu) return; if (cu.value.type === type && cu.value.id === id) cu.delete(); cu.continue(); }; }).catch(function () {});
     }).then(function () { return 1; });
   }
-  function clear(cid) {
-    cid = String(cid || ''); if (!cid) return Promise.resolve(0);
+  async function clear(cid) {
+    cid=String(cid||'');if(!cid)return 0;
     cancelBuild(cid);
-    delete LAST[cid]; delete queue[cid]; HOLD[cid] = 1;
-    return load(cid).then(function (m) {
-      var n = m.size; m.clear();
-      return tx('readwrite', function (s) {
-        var rq = s.index('cid').openKeyCursor(IDBKeyRange.only(cid));
-        rq.onsuccess = function () { var cu = rq.result; if (!cu) return; s.delete(cu.primaryKey); cu.continue(); };
-      }).then(function () { return n; });
-    });
+    delete LAST[cid];delete queue[cid];HOLD[cid]=1;
+    const session=APP, cached=CACHE[cid];
+    let stored=0;
+    const empty=cached?.then(map=>{const size=map.size;map.clear();return size;},()=>0);
+    const remove=W?.indexedDB ? tx('readwrite',store=>{
+      if (!sameAccount(session)) throw new Error('已切換帳號');
+      const index=store.index('cid');
+      function page() {
+        const request=index.getAllKeys(cid,512);
+        request.onsuccess=()=>{
+          if (!sameAccount(session)) {store.transaction.abort();return;}
+          const keys=request.result;
+          for (const k of keys) store.delete(k);
+          stored+=keys.length;
+          if (keys.length===512) page();
+        };
+      }
+      page();
+    }):null;
+    const [memory]=await Promise.all([empty,remove]);
+    return Math.max(stored,memory||0);
   }
   function count(cid) {
     return load(cid).then(function (m) {
@@ -808,10 +1086,19 @@
     });
   }
   // 還沒建索引的舊訊息有幾則
-  function pending(cid) {
-    return Promise.all([load(cid), allMsgs(cid)]).then(function (r) {
-      var m = r[0], n = 0; r[1].forEach(function (x) { if (!m.has(key(cid, 'msg', x.id)) && msgText(x)) n++; }); return n;
+  async function pending(cid,opt={}) {
+    const session=APP, rev=revision(cid);
+    const check=()=>{
+      if (!sameAccount(session) || rev!==revision(cid) || opt.signal?.aborted)
+        throw new Error('已停止讀取舊訊息');
+    };
+    check();
+    const m=await load(cid);
+    let count=0;
+    await walkHistory(cid,check,batch=>{
+      for (const x of batch) if (!m.has(key(cid,'msg',x.id)) && msgText(x)) count++;
     });
+    return count;
   }
   // 每個角色只保留一個重建要求，跨角色最多同時兩個。取消後立即容許重新排隊。
   var building = Object.create(null), waiting = [], running = 0;
@@ -847,7 +1134,7 @@
       job.resolve = resolve;
       job.reject = reject;
     });
-    function valid() { return building[cid] === job && APP === job.app; }
+    function valid() { return building[cid] === job && sameAccount(job.app); }
     function check() {
       if (!valid() || !allowed(cid)) throw new Error('索引重建已停止');
     }
@@ -862,41 +1149,62 @@
     drainBuilds();
     return job.promise;
   }
-  function buildIndex(cid, tell, check, valid) {
-    return Promise.all([load(cid), activeMems(cid), allMsgs(cid)]).then(function (r) {
+  async function buildIndex(cid, tell, check, valid) {
+    const [m,mems]=await Promise.all([load(cid),activeMems(cid)]);
+    check();
+    // Drop stale entries only after *all* source pages succeeded. The object
+    // identity check also protects messages received while a rebuild yields.
+    const absent=new Map(m);
+    let done=0;
+    const batch=async (type,items)=>{
       check();
-      var m = r[0], recs = [], want = {};
-      r[1].forEach(function (x) { var t = memText(x); if (t) recs.push(['mem', x, t]); });
-      r[2].forEach(function (x) { var t = msgText(x); if (t) recs.push(['msg', x, t]); });
-      var total = recs.length, out = [], i = 0;
-      function chunk() {
-        check();
-        var part = [];
-        for (var n = 0; n < 150 && i < total; n++, i++) {
-          var it = recs[i], k = key(cid, it[0], it[1].id), old = m.get(k);
-          want[k] = 1;
-          if (old && old.h === h32(it[2])) { out.push(old); continue; }   // 沒變的不重算（你的 AI 的向量也留著）
-          var nr = rec(cid, it[0], it[1], it[2]); part.push(nr); out.push(nr);
+      let part=[], started=now();
+      for (const x of items) {
+        const text=type==='mem'?memText(x):msgText(x);
+        if (text) {
+          const k=key(cid,type,x.id), old=m.get(k);
+          absent.delete(k);
+          done++;
+          if (!old || old.text!==text || old.h!==h32(text)) {
+            part.push(rec(cid,type,x,text));
+          } else if (old.at!==x.at || (old.imp||null)!==(x.importance||null) ||
+                     (old.conv||null)!==(x.conv||null) || (old.sender||null)!==(x.sender||null)) {
+            part.push({...old,at:x.at,imp:x.importance||null,conv:x.conv||null,sender:x.sender||null,lv:dense(old)});
+          }
         }
-        return putAll(cid, part, valid).then(function () {
+        if (part.length>=96 || now()-started>=6) {
+          await putAll(cid,part,valid);
           check();
-          tell('local', i, total);
-          if (i < total) return new Promise(function (ok) { setTimeout(ok, 0); }).then(chunk);
-        });
+          part=[];
+          await nextTask();
+          check();
+          started=now();
+        }
       }
-      return chunk().then(function () {
-        check();
-        var drop = []; m.forEach(function (v, k) { if (!want[k]) drop.push(k); });
-        return delKeys(cid, drop);
-      }).then(function () {
-        check();
-        var conf = apiConf(cid);
-        if (!conf.ok) return 0;
-        var need = out.filter(function (x) { return x.as !== conf.sig; }).length;
-        tell('api', 0, need);
-        return fillApi(cid, out, function (d, t) { if (valid()) tell('api', d, t); }, valid);
-      }).then(function (apiN) { return count(cid).then(function (c) { check(); c.apiNew = apiN || 0; tell('done', total, total); return c; }); });
-    });
+      await putAll(cid,part,valid);
+      check();
+      if (items.length) tell('local',done,0);
+    };
+    await batch('mem',mems);
+    await walkHistory(cid,check,items=>batch('msg',items));
+    for (const [k,r] of absent) if (m.get(k)!==r) absent.delete(k);
+    await delKeys(cid,Array.from(absent.keys()));
+    check();
+    tell('local',done,done);
+    check();
+    const conf=apiConf(cid);
+    let apiN=0;
+    if (conf.ok) {
+      const need=[];
+      for (const r of m.values()) if (r.as!==conf.sig) need.push(r);
+      tell('api',0,need.length);
+      apiN=await fillApi(cid,need,(d,t)=>{if (valid()) tell('api',d,t);},valid);
+    }
+    const c=await count(cid);
+    check();
+    c.apiNew=apiN||0;
+    tell('done',done,done);
+    return c;
   }
   function isBuilding(cid) { return !!building[cid]; }
 
@@ -905,32 +1213,114 @@
   // 純計算：在一堆紀錄裡找和查詢意思相近的（Node 測試也直接用這個）
   // opt: { lq（本機查詢向量）, aq（你的 AI 的查詢向量）, sig, types, exclude, limit, after, before, strict, qtext }
   // strict（聊天時塞進提示用）：門檻高一點、要真的有共同的詞，而且只留跟最相關那條差不多相關的，不相干的不給
-  function rankRecs(list, opt) {
-    var out = [], types = opt.types || ['mem', 'msg'], ex = opt.exclude || null;
-    list.forEach(function (r) {
-      if (types.indexOf(r.type) < 0) return;
-      if (ex && (ex[r.id] || ex[r.k])) return;
-      if (opt.before && r.type === 'msg' && r.at >= opt.before) return;
-      if (r.type === 'msg' && ((opt.after && r.at<=opt.after) || (opt.conversation && r.conv!==opt.conversation))) return;
-      var s, rel, via;
-      if (opt.aq && r.av && r.as === opt.sig && r.av.length === opt.aq.length) { s = cos(opt.aq, r.av); rel = (s - TA) / (1 - TA); via = 'api'; }
-      else { s = cos(opt.lq, r.lv); rel = (s - TL) / (1 - TL); via = 'local'; }
-      if (!(rel > 0)) return;
-      if (opt.strict && via === 'local' && !(s >= TS || (s >= TW && shares(opt.qtext || '', r.text)))) return;
-      var boost = r.type === 'mem' ? 1.08 + 0.03 * ((r.imp || 3) - 3) : 1;
-      out.push({ r: r, score: Math.round(s * 1000) / 1000, rel: rel * boost, via: via });
-    });
-    out.sort(function (a, b) { return b.rel - a.rel; });
-    if (opt.strict && out.length) { var top = out[0].rel; out = out.filter(function (x) { return x.rel >= top * TR; }); }
-    // 去重：同一句話、或幾乎一樣的只留分數高的
-    var keep = [], seen = {};
-    for (var i = 0; i < out.length && keep.length < (opt.limit || 5); i++) {
-      var x = out[i], nd = normDup(x.r.text).slice(0, 80);
-      if (seen[nd]) continue;
-      if (keep.some(function (y) { return cos(y.r.lv, x.r.lv) > 0.9 || normDup(y.r.text).indexOf(nd.slice(0, 30)) >= 0 && nd.length >= 12; })) continue;
-      seen[nd] = 1; keep.push(x);
+  // The public synchronous ranker and cancellable searches use exactly
+  // the same scorer, stable ordering, strict cutoff and duplicate rules.
+  function scorer(opt) {
+    const types=opt.types||['mem','msg'],ex=opt.exclude;
+    let terms,concepts;
+    function shared(text) {
+      const q=opt.qtext||'';
+      terms??=Object.entries(feats(q)).filter(([k,n])=>k.startsWith('w:') || k.startsWith('b:')&&n>=1);
+      const words=feats(text);
+      for (const [k] of terms) if (words[k]) return true;
+      concepts??=directConc(q);
+      const direct=directConc(text);
+      for (const k in concepts) if (direct[k]) return true;
+      return false;
+    }
+    return function consider(r,out) {
+      if (!types.includes(r.type) || ex && (ex[r.id]||ex[r.k])) return;
+      if (opt.from!=null && Number(r.at)<opt.from || opt.to!=null && Number(r.at)>=opt.to) return;
+      if (r.type==='msg' && ((opt.before && r.at>=opt.before) || (opt.after && r.at<=opt.after) ||
+          (opt.conversation && r.conv!==opt.conversation))) return;
+      let value,rel,via;
+      if (opt.aq && r.av && r.as===opt.sig && r.av.length===opt.aq.length) {
+        value=cos(opt.aq,r.av); rel=(value-TA)/(1-TA); via='api';
+      } else {
+        value=similarity(opt.lq,r); rel=(value-TL)/(1-TL); via='local';
+      }
+      if (!(rel>0)) return;
+      if (opt.strict && via==='local' && !(value>=TS || (value>=TW && shared(r.text)))) return;
+      const boost=r.type==='mem'?1.08+0.03*((r.imp||3)-3):1;
+      out.push({r,score:Math.round(value*1000)/1000,rel:rel*boost,via});
+    };
+  }
+  function byScore(a,b) { return b.rel-a.rel; }
+  // Bounded sorted runs; consume only as far as needed for distinct hits.
+  // Run order is the original insertion order on equal scores.
+  function* distinct(runs,opt) {
+    const heap=[];
+    function better(a,b) {
+      const diff=a.rows[a.i].rel-b.rows[b.i].rel;
+      return diff>0 || diff===0 && a.order<b.order;
+    }
+    function sink(i) {
+      for (;;) {
+        let j=2*i+1;
+        if (j>=heap.length) return;
+        if (j+1<heap.length && better(heap[j+1],heap[j])) j++;
+        if (!better(heap[j],heap[i])) return;
+        [heap[i],heap[j]]=[heap[j],heap[i]];
+        i=j;
+      }
+    }
+    for (const rows of runs) if (rows.length) heap.push({rows,i:0,order:heap.length});
+    for (let i=(heap.length>>1)-1;i>=0;i--) sink(i);
+    const cutoff=opt.strict&&heap.length?heap[0].rows[0].rel*TR:0;
+    const keep=[],seen=new Set(),texts=[],vectors=[];
+    let processed=0;
+    while (heap.length && keep.length<(opt.limit||5)) {
+      const head=heap[0], x=head.rows[head.i++];
+      if (x.rel<cutoff) break;
+      if (head.i===head.rows.length) {
+        const last=heap.pop();
+        if (heap.length) heap[0]=last;
+      }
+      sink(0);
+      if (++processed%256===0) yield;
+      const norm=normDup(x.r.text), nd=norm.slice(0,80);
+      if (seen.has(nd)) continue;
+      if (keep.some((_,i)=>similarity(vectors[i],x.r)>0.9 ||
+          (nd.length>=12 && texts[i].includes(nd.slice(0,30))))) continue;
+      seen.add(nd);
+      vectors.push(dense(x.r));
+      texts.push(norm);
+      keep.push(x);
     }
     return keep;
+  }
+  function rankRecs(list,opt) {
+    const score=scorer(opt), rows=[];
+    list.forEach(r=>score(r,rows));
+    const result=distinct([rows.sort(byScore)],opt);
+    for(;;) {const step=result.next();if (step.done) return step.value;}
+  }
+  async function rankIndex(map,opt,active) {
+    const score=scorer(opt), runs=[];
+    let count=0,rows=[],started=now();
+    const finish=()=>{if (rows.length) runs.push(rows.sort(byScore));rows=[];};
+    const size=map.size;
+    for (const r of map.values()) {
+      if (count>=size) break;
+      score(r,rows);
+      if (rows.length>=768) finish();
+      if (++count%64===0 && now()-started>=5) {
+        await nextTask();
+        if (!active()) return [];
+        started=now();
+      }
+    }
+    finish();
+    const merged=distinct(runs,opt);
+    for (;;) {
+      const step=merged.next();
+      if (step.done) return step.value;
+      if (now()-started>=5) {
+        await nextTask();
+        if (!active()) return [];
+        started=now();
+      }
+    }
   }
   // 確認搜到的東西都還在（訊息沒刪、記憶沒封存）；不在的順手從索引拿掉
   function stillThere(cid, hits) {
@@ -940,10 +1330,10 @@
       var r = h.r;
       var row;
       if (r.type === 'msg') {
-        row = q1("SELECT sender, content, kind, meta FROM messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))", r.id, r.conv);
+        row = APP.db.get("SELECT sender, content, kind, meta FROM messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))", r.id, r.conv);
         if (row && (row.sender !== r.sender || convOwners(r.conv).indexOf(cid) < 0 || msgText(row) !== r.text)) row = null;
       } else {
-        row = q1("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), r.id, cid);
+        row = APP.db.get("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), r.id, cid);
         if (row && (isDream(row.kind) || memText(row) !== r.text)) row = null;
       }
       if (!row) gone.push(r.k);
@@ -965,29 +1355,39 @@
   }
   // search(cid, '使用者這句', { recent: '最近幾句', limit, types, exclude: { id: 1 }, before: 時間, timeout })
   // → [{ type, id, text, at, conv, sender, score, via }]
-  function search(cid, q, opt) {
+  function search(cid,q,opt) { return find(cid,q,opt); }
+  function find(cid,q,opt,known) {
     opt = opt || {}; cid = String(cid || ''); q = str(q).trim().slice(0, 500);
     const app=APP, rev=revision(cid);
-    const active=()=>APP===app && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
+    const active=()=>sameAccount(app) && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
     if (!cid || !q || !active()) return Promise.resolve([]);
     // Memory Bridge has fetched the authorized records already. Do not start
     // any background sync or send its query to an embedding service.
     const ready = opt.localOnly ? load(cid) :
-      syncMem(cid,false).catch(function () {}).then(()=>active()?load(cid):null);
+      syncRecords(cid,false,known).catch(function () {}).then(()=>active()?load(cid):null);
     return ready.then(function (m) {
       if (!m || !active()) return [];
-      var list = Array.from(m.values()), conf = opt.localOnly ? { ok: false } : apiConf(cid);
-      if (opt.from != null || opt.to != null) list = list.filter(function (r) {
-        return (opt.from == null || Number(r.at) >= opt.from) && (opt.to == null || Number(r.at) < opt.to);
-      });
-      var lq = mix(q, opt.recent ? str(opt.recent).slice(-400) : '');
-      var hasApi = conf.ok && list.some(function (r) { return r.as === conf.sig; });
-      var aqP = hasApi && secretOk(q) ? queryApi(cid, conf, opt.recent ? q + '\n' + str(opt.recent).slice(-300) : q, opt.timeout || 2500, opt.signal).catch(function () { return null; }) : Promise.resolve(null);
-      return aqP.then(function (aq) {
+      const conf=opt.localOnly?{ok:false}:apiConf(cid);
+      const lq=mix(q,opt.recent?str(opt.recent).slice(-400):'');
+      let hasApi=false;
+      if (conf.ok) {
+        for (const r of m.values()) {
+          if (r.as===conf.sig && (opt.from==null||r.at>=opt.from) && (opt.to==null||r.at<opt.to) &&
+              (!opt.types||opt.types.includes(r.type)) && (r.type!=='msg'||!opt.conversation||opt.conversation===r.conv)) {
+            hasApi=true;
+            break;
+          }
+        }
+      }
+      const text=opt.recent?q+'\n'+str(opt.recent).slice(-300):q;
+      const permitted=hasApi&&secretOk(text);
+      const remote=permitted?queryApi(cid,conf,permitted,opt.timeout||2500,opt.signal).catch(()=>null):Promise.resolve(null);
+      return remote.then(async aq=>{
         if (!active()) return [];
         if (aq && apiConf(cid).sig!==conf.sig) aq=null;
-        var hits = rankRecs(list, { lq: lq, aq: aq, sig: conf.sig, types: opt.types, exclude: opt.exclude, limit: (opt.limit || 5) + 3, before: opt.before, after:opt.after, conversation:opt.conversation, strict: !!opt.strict, qtext: q });
-        return stillThere(cid, hits);
+        const hits=await rankIndex(m,{...opt,lq,aq,sig:conf.sig,limit:(opt.limit||5)+3,qtext:q},active);
+        if (!active()) return [];
+        return stillThere(cid,hits.filter(h=>m.get(h.r.k)===h.r));
       }).then(function (hits) {
         if (!active()) return [];
         return hits.slice(0, opt.limit || 5).map(function (h) { var r = h.r; return { type: r.type, id: r.id, text: r.text, at: r.at, conv: r.conv, sender: r.sender, score: h.score, via: h.via }; });
@@ -1064,16 +1464,20 @@
       var oldest = hist.reduce(function (a, m) { var t = Number(m && m.createdAt) || 0; return t && (!a || t < a) ? t : a; }, 0);
       var seenTxt = normDup(hist.map(function (m) { return str(m && m.content); }).join(''));
       // 原本的關鍵字想起（ywMind.rank，系統提示裡「記憶」那段）多半已經挑到的，這裡就不重複塞
-      var kwP = Promise.resolve();
+      let known, kwP=Promise.resolve();
       var M = W && W.ywMind;
       if (opt.perTurn && M && M.rank) {
         var kq = hist.filter(function (m) { return m && m.sender === 'user' && m.kind !== 'image'; }).slice(-3).map(function (m) { return str(m.content); }).join(' ');
-        kwP = activeMems(cid).then(function (mems) {
+        kwP=activeMems(cid).then(function (mems) {
+          known=mems;
           try { (M.rank(mems.map(function (x) { return { id: x.id, content: x.content, state: x.state, importance: x.importance, createdAt: x.at, kind: x.kind }; }), kq, { limit: opt.perTurn }) || []).forEach(function (x) { if (x && x.id) ex[x.id] = 1; }); } catch (e) { /* 略過 */ }
         });
       }
       var timer, expired = false;
-      var work = kwP.then(function () { return search(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true }); }).then(function (hits) {
+      var work = kwP.then(function () {
+        if (!sameAccount(app) || expired || revision(cid)!==rev) return [];
+        return find(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true }, known);
+      }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞
         hits = hits.filter(function (h) {
           var nd = normDup(h.text).slice(0, 24);
@@ -1090,10 +1494,10 @@
           evidence.push({line:value,id:h.id,type:h.type});
           used+=value.length;
         }
-        if (APP!==app || revision(cid)!==rev || !allowed(cid) || HOLD[cid] || expired) return '';
+        if (!sameAccount(app) || revision(cid)!==rev || !allowed(cid) || HOLD[cid] || expired) return '';
         done[last.id] = 1;
         const snapshot = LAST[cid] = {at:now(),query:msgText(last),lines:evidence.map(x=>x.line),sources:Object.keys(done)};
-        const valid=()=>APP===app && snapshot===LAST[cid] && revision(cid)===rev &&
+        const valid=()=>sameAccount(app) && snapshot===LAST[cid] && revision(cid)===rev &&
           allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal;
         // Use the actual keyword picks from this turn, including pinned entries
         // and flashbacks. The UI and model see the very same selected evidence.
@@ -1115,7 +1519,7 @@
 
   var api2 = {
     v: 1, D: D, TL: TL, TA: TA,
-    attach: attach, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, forgetHistory: forgetHistory, clear: clear,
+    attach: attach, prepare, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, forgetHistory: forgetHistory, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
     count: count, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,

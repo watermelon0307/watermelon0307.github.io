@@ -414,3 +414,120 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
   assert.equal(refreshes,6);
   console.log('✓ 串流中間存檔不重讀清單，首則、結尾、編輯、撤回、語音及刪除仍更新');
 }
+
+{
+  // A busy first render can leave much less than eight frames in a
+  // sample. The sparse case is a device condition, never a saved setting.
+  function device(mode='balanced', hidden=false) {
+    const callbacks=new Map(), window=new EventTarget(), document=new EventTarget();
+    document.hidden=hidden;
+    const html=new Map(), writes=[];
+    document.documentElement={toggleAttribute:(key,value)=>html.set(key,value)};
+    let next=0, now=0;
+    const values=new Map([['warmth.fluid.v1',JSON.stringify({mode})]]);
+    const localStorage={
+      getItem:key=>values.get(key)??null,
+      setItem(key,value){values.set(key,value);writes.push([key,value]);}
+    };
+    vm.runInNewContext(readFileSync(new URL('../../os/fluid.js',import.meta.url),'utf8'),{
+      window, document, localStorage, CustomEvent, performance:{now:()=>now},
+      matchMedia:()=>({matches:false}),navigator:{deviceMemory:8,hardwareConcurrency:8},
+      requestAnimationFrame(fn){const id=next++;callbacks.set(id,fn);return id;},
+      cancelAnimationFrame(id){assert.ok(callbacks.delete(id))},
+    });
+    const step=(dt)=>{
+      now+=dt;
+      const list=[...callbacks.values()];
+      callbacks.clear();
+      for(const fn of list)fn(now);
+      assert.ok(callbacks.size<=1);
+    };
+    const ready=()=>document.dispatchEvent(new Event('wos:home-ready'));
+    const run=(ms,n=300)=>{while(n-- && callbacks.size)step(ms);assert.equal(callbacks.size,0)};
+    return {engine:window.WarmthFluid,window,document,html,writes,callbacks,step,run,ready};
+  }
+
+  const first=device();
+  first.ready();
+  assert.equal(first.callbacks.size,1,'observe the first visible home');
+  first.ready();
+  first.engine.sample();
+  assert.equal(first.callbacks.size,1,'do not start overlapping samples even if the handle is zero');
+  first.step(2500);
+  assert.equal(first.engine.policy.adaptive,false,'first paint alone cannot prove repeated stalls');
+  first.step(1500);
+  assert.equal(first.callbacks.size,0);
+  assert.equal(first.engine.policy.adaptive,true);
+  assert.equal(first.engine.policy.preload,false);
+  assert.equal(first.html.get('data-fluid-clear'),true);
+  assert.equal(first.engine.config.glass,true);
+  assert.equal(first.engine.snapshot().frame.n,1);
+  assert.equal(first.engine.snapshot().frame.p50,1500,'wait for the first paint is not a frame interval');
+  first.engine.sample();
+  first.run(16);
+  assert.equal(first.engine.policy.adaptive,false,'a smooth navigation can recover without editing settings');
+  assert.equal(first.html.get('data-fluid-clear'),false);
+  assert.deepEqual(first.writes,[]);
+
+  const software=device();
+  software.engine.software(true);
+  software.ready();
+  assert.equal(software.callbacks.size,0,'already light devices need no opening probe');
+  assert.equal(software.engine.policy.software,true);
+  assert.equal(software.engine.policy.adaptive,true);
+  assert.deepEqual(software.writes,[]);
+
+  const manual=device();
+  manual.ready();
+  manual.step(1200);
+  assert.ok(manual.engine.save(manual.engine.preset('ultra')));
+  manual.step(1200);
+  assert.equal(manual.callbacks.size,0,'stop if the user picks another preset');
+  assert.equal(manual.engine.policy.adaptive,false);
+  assert.equal(manual.engine.config.mode,'ultra');
+  assert.equal(manual.writes.length,1);
+  const sparse=device();
+  sparse.engine.sample();
+  sparse.step(0);
+  sparse.step(1900);
+  assert.equal(sparse.engine.policy.adaptive,false);
+  sparse.step(300);
+  assert.equal(sparse.engine.policy.adaptive,true);
+  assert.equal(sparse.callbacks.size,0);
+  sparse.engine.sample(true);
+  sparse.run(16);
+  assert.equal(sparse.engine.policy.adaptive,false);
+
+  const isolated=device();
+  isolated.ready();
+  isolated.step(16);
+  isolated.step(2000);
+  isolated.step(16);
+  assert.equal(isolated.engine.policy.adaptive,false,'one long interruption is not a slow device');
+  assert.equal(isolated.callbacks.size,0);
+  isolated.engine.sample(true);
+  isolated.run(33);
+  assert.equal(isolated.engine.policy.adaptive,false,'one ordinary slow window keeps the old hysteresis');
+  isolated.engine.sample(true);
+  isolated.run(33);
+  assert.equal(isolated.engine.policy.adaptive,true);
+
+  for(const event of ['visibilitychange','pagehide']){
+    const tab=device();
+    tab.ready();
+    if(event==='visibilitychange'){
+      tab.document.hidden=true;
+      tab.document.dispatchEvent(new Event(event));
+      tab.document.hidden=false;
+    }else tab.window.dispatchEvent(new Event(event));
+    assert.equal(tab.callbacks.size,0,'cancel the zero-valued first request');
+    tab.step(5000);
+    assert.equal(tab.engine.policy.adaptive,false);
+  }
+  for(const v of [device('balanced',true),device('eco'),device('fast'),device('ultra')]){
+    v.ready();
+    assert.equal(v.callbacks.size,0,'skip a hidden home and explicit performance modes');
+    assert.deepEqual(v.writes,[]);
+  }
+  console.log('✓ 首頁低幀率偵測、首次繪製、背景停止、自訂模式與流暢後恢復');
+}

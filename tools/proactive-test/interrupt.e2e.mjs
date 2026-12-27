@@ -454,5 +454,56 @@ try {
     assert.deepEqual(background[type],[1,true,0],type);
   for(const type of ['reply','home_reply','other']) assert.deepEqual(background[type],[1,false,1],type);
   assert.deepEqual(background.orphan,[0,0]);
+  // Rendering the inbox must not spend a role's contact allowance.
+  // Recheck the user's latest settings on the action route, including the
+  // race where a preceding relationship read was still allowed.
+  const offers=await page.evaluate(async()=>{
+    const {e,db,p,request,one,two,prefs,messages,reset,provider,time,log}=contactLab;
+    const post=(actor=one.id)=>request('/api/conversations/'+one.conv+'/action',
+      {type:'bond_invite',title:'搭檔',actor},'POST');
+    const lookup=async()=> (await request('/api/characters/'+one.id+'/relationship?invite=1')).data.canInvite;
+    const result={};
+    const restrictions={
+      global:()=>prefs({mode:'none'}),
+      character:()=>prefs({chars:[{id:one.id,allow:false}]}),
+      quota:()=>prefs({chars:[{id:one.id,cap:0}]}),
+      quiet:()=>prefs({quiet:{enabled:true,start:'13:00',end:'15:00'}}),
+      sleeping:()=>time.setHours(23,35),
+      privacy:()=>request('/api/characters/'+one.id+'/rel',{restrict:{proactive:false}},'POST'),
+      privateChat:()=>request('/api/characters/'+one.id+'/rel',{restrict:{dm:false}},'POST'),
+      blocked:()=>p.sc(e,one.id,{data:{blocked:{at:e.now().getTime()}}}),
+      gap:()=>db.run("INSERT INTO jobs(id,type,character_id,status,run_at,created_at,payload) VALUES('bond-check', 'proactive_log',?,'done',?,?,'{}')",
+        one.id,time.getTime(),time.getTime()),
+      wrongActor:()=>{}
+    };
+    for (const [key,restrict] of Object.entries(restrictions)) {
+      await reset();
+      const allowed=await lookup(),mock=provider(),before=messages(one).length;
+      await restrict();
+      const res=await post(key==='wrongActor'?two.id:one.id);
+      result[key]=[allowed,res.status,res.data.delivered,mock.calls,messages(one).length-before];
+    }
+    await reset();
+    const mock=provider({hold:true});
+    const before=messages(one).length;
+    const first=await post();
+    const started=await Promise.race([mock.started.then(()=>true),new Promise(r=>setTimeout(()=>r(false),3000))]);
+    const duplicate=await post();
+    await prefs({mode:'none'});
+    const cancelled=mock.signals[0]?.aborted;
+    mock.release();
+    for (let n=0;n<70 && log(one)<1;n++) await new Promise(ok=>setTimeout(ok,10));
+    await prefs({mode:'all'});
+    time.setHours(17,0);
+    const reopened=await post();
+    result.authorized=[first.data.delivered,started,duplicate.data.delivered,cancelled,
+      mock.calls,log(one),messages(one).length-before,reopened.data.delivered];
+    return result;
+  });
+  console.log('Invitation permission and delivery',offers);
+  for (const [k,v] of Object.entries(offers)) {
+    const expected=k==='authorized'?[true,true,false,true,1,1,1,false]:[true,200,false,0,0];
+    assert.deepEqual(v,expected,k);
+  }
   assert.deepEqual(errors,[]);
 } finally {await browser.close();srv.close();}
