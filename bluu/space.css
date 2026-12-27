@@ -197,13 +197,13 @@ body .centerTabs.apCategory button:first-child{padding-left:2px;background:trans
 }
 @media(prefers-reduced-motion:reduce){.dayStack,.dayTask,.dayDone,.spaceTop *{transition:none!important;animation:none!important}}
 /* Same character and scene before the first frame and on low-power devices. */
-body[data-tab=home]:not(.full) #wait:not(.done),
-body[data-tab=home]:not(.full).roomStill #wait.done{background:#dfedfa url("img/home-day.webp") center 52%/cover no-repeat}
-body[data-tab=home]:not(.full).roomDark #wait:not(.done),
-body[data-tab=home]:not(.full).roomDark.roomStill #wait.done{background-image:url("img/home-night.webp")}
+body[data-tab=home]:not(.full) :is(#gl,#wait){background:#dfedfa url("img/home-day.webp") center 52%/cover no-repeat}
+body[data-tab=home]:not(.full).roomDark :is(#gl,#wait){background-image:url("img/home-night.webp")}
 body[data-tab=home]:not(.full) #wait:is(.fail,.done):before{display:none}
 body[data-tab=home]:not(.full) #wait img,body[data-tab=home]:not(.full) #wait:not(:has(button)) p{display:none}
-body[data-tab=home]:not(.full).roomStill #wait.done{opacity:1;visibility:visible;z-index:0}
+/* Retain the poster during the first canvas composite. Static mode is immediate. */
+body[data-tab=home]:not(.full,.roomStill,.reduce) #wait.done{transition:opacity .18s ease-out,visibility 0s linear .18s}
+body[data-tab=home]:not(.full).roomStill #wait.done{opacity:1;visibility:visible;z-index:0;transition:none}
 body[data-tab=home]:not(.full).roomStill #gl,
 body[data-tab=home]:not(.full):is(.roomStill,.flat) #hud [data-a=callb]{visibility:hidden}
 body[data-tab=home]:not(.full) #sceneUI .roomMini{display:grid;place-items:center;padding:0}

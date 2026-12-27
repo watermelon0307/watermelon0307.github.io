@@ -59,7 +59,9 @@ try {
    localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
    sessionStorage.setItem('warmth.intro.session','1');
   }
-  Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false});
+  // WebKit can inject this fixture twice into the same child frame.
+  if(Object.getOwnPropertyDescriptor(window,'YOWEN_AUTH_CONFIG')?.configurable!==false)
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false});
  });
  await page.goto(base+'/index.html?bluu=travel',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__yuwenLocal&&window.WarmthOS&&window.YWVecMem?._app?.(),null,{timeout:90000});
@@ -82,6 +84,9 @@ try {
  await fill('request','想看展，傍晚散步');
  await snap('consent');
  assert.equal(calls.length,0);
+ // Submit while the textarea still has focus. Losing focus used to
+ // replace the button label mid-click on WebKit. Never retry this click.
+ await fr.locator('[name=request]').focus();
  await send();
  await wait(()=>Sheet.top()?.trip?.mode==='online'||document.querySelector('.trAiStatus')?.textContent.includes('失敗'));
  assert.equal(calls.length,1);assert.equal(calls[0].model,'model-one');

@@ -326,7 +326,8 @@
    const button=$('#modal footer button[data-a="sub:'+f.id+'"]');
    if(button&&model&&!lookup&&!run){
     button.hidden=!parts.length;
-    button.textContent=done.size?'補送 '+parts.length+' 次':message?'重新送出':parts.length>1?'確認送出 '+parts.length+' 次':'確認送出'
+    const label=done.size?'補送 '+parts.length+' 次':message?'重新送出':parts.length>1?'確認送出 '+parts.length+' 次':'確認送出';
+    if(button.textContent!==label)button.textContent=label
    }
   }
   function onReturn(){
@@ -370,7 +371,9 @@
      hst.settings()
     };
     o.planRefresh=()=>refresh(f,o);o.planStop=stop;
-    f.onchange=()=>summary(f);
+    // Text changes are already handled by input. Rebuilding the footer
+    // during textarea blur can cancel the following click on WebKit.
+    f.onchange=e=>{if(e.target!==f.elements.request)summary(f)};
     f.oninput=e=>{if(e.target===f.elements.request&&(resume?.blocks.length||f.hasRequest!==!!e.target.value.trim()))summary(f)};
     summary(f);
     if(!model||needsRefresh){needsRefresh=false;refresh(f,o)}else paint(f,o)

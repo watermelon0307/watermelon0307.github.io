@@ -1432,12 +1432,24 @@ const Stage = window.Stage = {
     const wake=()=>{if(Stage.ok&&(W.lowP||Brain.reduce||!Stage.running))Stage.schedule()};
     for(const ev of ['pointerdown','pointerup','wheel','keydown','resize'])addEventListener(ev,wake,{capture:true,passive:true});
     stage.addEventListener('pointermove',e=>{if(e.buttons)wake()},{passive:true});
+    // Only re-check when the sheet stack swaps its contents. No input or
+    // per-frame layout reads. A confirmation above an editor also pauses.
+    const modal=$('#modal');
+    const syncForm=()=>{
+      const pause=!!modal.querySelector('form')||Sheet.st.some(o=>o.copy?.localName==='form');
+      if(pause===Stage.formOpen)return;
+      Stage.formOpen=pause;
+      if(!pause)Stage.schedule();
+    };
+    syncForm();
+    new MutationObserver(syncForm).observe(modal,{childList:true});
     Stage.watching=true;
     Stage.schedule()
   },
   visible(){
     if(document.hidden||window.BluuShell?.covered)return false;
     if(Player.on||Cook.on||document.body.classList.contains('full'))return true;
+    if(Stage.formOpen&&(UI.tab==='travel'||UI.tab==='home'||UI.tab==='ask'||UI.tab==='sleep'))return false;
     return !document.body.classList.contains('noScene')&&
       (UI.tab!=='home'||(!document.body.classList.contains('compact')&&!document.body.classList.contains('roomStill')))
   },
@@ -1501,7 +1513,16 @@ const Stage = window.Stage = {
     try {
       if(BluuStudio.active)BluuStudio.tick(dt);else{W.step(dt);W.stepPts(dt)}
       W.draw();window.BluuShowcase?.live?.painted?.();
-      if(!Stage.painted){Stage.painted=true;$('#wait').classList.add('done')}
+      if(!Stage.painted&&!Stage.presenting){
+        // WebKit composites the first WebGL frame asynchronously. Keep the
+        // room poster until the canvas has had a presentation opportunity.
+        Stage.presenting=true;
+        requestAnimationFrame(()=>{
+          Stage.presenting=false;
+          if(!Stage.ok||!Stage.visible())return;
+          Stage.painted=true;$('#wait').classList.add('done')
+        })
+      }
     }catch(e){if(!Stage.er){Stage.er=1;console.error(e)}}
     Stage.place();
     if(calm&&gap<110)return;

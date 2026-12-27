@@ -896,7 +896,10 @@ const G = {
   env: null, /* 目前光線設定，由場景寫入 */
 
   init(canvas,beforeShaders) {
-    gl = canvas.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    // The onscreen pass outputs alpha=1. A cleared swap surface on WebKit
+    // lets the room poster show through until a frame has been composited.
+    // Avoid retaining a second full-size canvas buffer just for startup.
+    gl = canvas.getContext('webgl2', { antialias: false, alpha: canvas.id==='gl', powerPreference: 'high-performance', preserveDrawingBuffer: false });
     if (!gl) return false;
     // A local feature check only. Never persist or transmit GPU details.
     G.software=false;

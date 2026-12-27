@@ -45,7 +45,9 @@ try {
    localStorage.setItem('yowen_session',JSON.stringify({id:'u_test',login:'tester',nick:'測試'}));
    sessionStorage.setItem('warmth.intro.session','1');
   }
-  Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false});
+  // WebKit can inject this fixture twice into the same child frame.
+  if(Object.getOwnPropertyDescriptor(window,'YOWEN_AUTH_CONFIG')?.configurable!==false)
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){},configurable:false});
  });
  if(process.env.BLUU_TEST_ROOT){
    const {resolve,sep}=await import('node:path');
