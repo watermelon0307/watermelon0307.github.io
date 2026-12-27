@@ -96,7 +96,9 @@ async function install() {
       if (!data) return;
       await pool(pending, 5, async ({url,hash,offset,size}) => {
         const mime = url.endsWith('.mjs') ? 'text/javascript; charset=utf-8'
-          : url.endsWith('.css') ? 'text/css; charset=utf-8' : 'application/octet-stream';
+          : url.endsWith('.css') ? 'text/css; charset=utf-8'
+          : url.endsWith('.woff2') ? 'font/woff2'
+          : url.endsWith('.png') ? 'image/png' : 'application/octet-stream';
         const response = new Response(data.subarray(offset, offset+size), {
           headers: { 'content-type':mime, [HASH]:hash, 'x-content-type-options':'nosniff' }
         });
@@ -123,16 +125,58 @@ async function runtime(req, event, once) { const c = await caches.open(RUN), hit
 async function share(req) { const f = await req.formData(), c = await caches.open(SHARE), files = f.getAll('files').filter((x) => x && x.size), meta = { title: f.get('title') || '', text: f.get('text') || '', url: f.get('url') || '', files: files.map((x) => ({ name: x.name, type: x.type })) }; await Promise.all(files.map((x, i) => c.put(abs('share/' + i), new Response(x, { headers: { 'content-type': x.type || 'application/octet-stream' } })))); await c.put(abs('share/meta'), new Response(JSON.stringify(meta))); return Response.redirect(abs('./?share=1#/inbox'), 303); }
 // 財務分享只放記憶體，且必須由起司錢包頁面以單次識別碼領取。沒有存入一般收件箱或 CacheStorage。
 const receipts=new Map();
+const MAX_SHARE_BYTES=28*1024*1024,MAX_SHARE_FILES=6;
 const cleanReceipts=()=>{for(const [k,row] of receipts)if(row.until<Date.now())receipts.delete(k);};
 const openWallet=id=>Response.redirect(abs('money.html?intake='+id+'#/ledger'),303);
+// 部分 WebKit 版本會把含中文檔名的 File 誤讀成文字，二進位內容也會遺失。
+// 只對瀏覽器產生的分享表單重試。暫時替換標頭裡的檔名，仍由原生解析器
+// 辨識每個檔案的邊界和類型，不把檔案內容轉成字串。
+async function recoverWalletFiles(request,count){
+  const type=request.headers.get('content-type');
+  const match=type.match(/;\s*boundary=(?:"([^"\r\n]{1,70})"|([^;\s]{1,70}))\s*(?:;|$)/i);
+  if(!match)return null;
+  const bytes=new Uint8Array(await request.arrayBuffer());
+  if(bytes.length>MAX_SHARE_BYTES)return null;
+  const header=new TextEncoder().encode('--'+(match[1]||match[2])+'\r\nContent-Disposition: form-data; name="files"; filename="');
+  const names=[],decoder=new TextDecoder('utf-8',{fatal:true});
+  for(let i=0;i>=0&&names.length<count;i=bytes.indexOf(45,i+1)){
+    if(i&&(bytes[i-2]!==13||bytes[i-1]!==10))continue;
+    if(!header.every((b,k)=>bytes[i+k]===b))continue;
+    const start=i+header.length,end=bytes.indexOf(34,start);
+    if(end<start||end-start>4096||bytes[end+1]!==13||bytes[end+2]!==10)return null;
+    const name=decoder.decode(bytes.subarray(start,end));
+    if(/[\0\r\n]/.test(name))return null;
+    names.push(name);
+    for(let k=start;k<end;k++)if(bytes[k]>=128)bytes[k]=95;
+    i=end;
+  }
+  if(names.length!==count)return null;
+  const fixed=await new Response(bytes,{headers:{'content-type':type}}).formData();
+  const files=fixed.getAll('files');
+  if(files.length!==count||files.some(file=>!(file instanceof File)))return null;
+  return files.map((file,i)=>new File([file],names[i],{type:file.type}));
+}
 async function receiveMoney(req){
   if(req.mode!=='navigate'||!/^multipart\/form-data\b/i.test(req.headers.get('content-type')||''))
     return new Response('請從系統分享選單開啟錢包。',{status:400});
   cleanReceipts();
-  if(+(req.headers.get('content-length')||0)>28*1024*1024)return openWallet('limit');
-  const f=await req.formData(),files=f.getAll('files').filter(x=>x instanceof File&&x.size);
+  if(+(req.headers.get('content-length')||0)>MAX_SHARE_BYTES)return openWallet('limit');
+  const original=req.clone();
+  let f,parts;
+  try{
+    f=await req.formData();
+    parts=f.getAll('files');
+    if(parts.length>MAX_SHARE_FILES)return openWallet('limit');
+    if(parts.some(part=>typeof part==='string')){
+      parts=await recoverWalletFiles(original,parts.length);
+      if(!parts)return openWallet('empty');
+    }
+  }finally{
+    if(!original.bodyUsed)original.body?.cancel().catch(()=>{});
+  }
+  const files=parts.filter(x=>x instanceof File&&x.size);
   const words=[f.get('title'),f.get('text')].filter((s,i,a)=>typeof s==='string'&&s.trim()&&a.indexOf(s)===i).join('\n');
-  if(files.length>6||files.reduce((n,x)=>n+x.size,0)>25*1024*1024||words.length>100000)return openWallet('limit');
+  if(files.reduce((n,x)=>n+x.size,0)>25*1024*1024||words.length>100000)return openWallet('limit');
   if(!files.length&&!words)return openWallet('empty');
   const id=[...crypto.getRandomValues(new Uint8Array(16))].map(x=>x.toString(16).padStart(2,'0')).join('');
   while(receipts.size>=3)receipts.delete(receipts.keys().next().value);

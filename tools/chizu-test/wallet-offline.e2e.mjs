@@ -3,7 +3,7 @@ import {withBrowser,SIZES} from './browser.mjs';
 import {billPDF} from './pdf-fixture.mjs';
 
 // 額外建一個可註冊離線快取的臨時環境，避免共用測試放寬 serviceWorkers 設定。
-await withBrowser(async({browser,url})=>{
+await withBrowser(async({browser,url,goOffline})=>{
   const ctx=await browser.newContext({...SIZES.phone,locale:'zh-TW',timezoneId:'Asia/Taipei'});
   const p=await ctx.newPage(),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
@@ -22,7 +22,8 @@ await withBrowser(async({browser,url})=>{
     L.saveAcc(null,{title:'隨身',type:'cash',now:360});
     await flush();
   });
-  await ctx.setOffline(true);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
+  await goOffline(ctx);
   await p.goto('about:blank');
   await p.goto(path+'/accounts');
   await p.waitForSelector('.le-cheese .le-stack .is-kitten');
@@ -48,6 +49,7 @@ await withBrowser(async({browser,url})=>{
     return files.every(Boolean)&&L.balance(a)===252;
   });
   assert.equal(ok,true);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
   await p.reload();await p.waitForSelector('.le-stack .is-img img');
   assert.match(await p.locator('.le-stack .is-img .le-cov-n').innerText(),/252/);
   await p.goto(path+'/map');

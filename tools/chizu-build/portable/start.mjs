@@ -4,6 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,lstatSync,realpathSync} from 'node:fs';
 import {dirname,join,extname} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {gzipSync} from 'node:zlib';
 
 const root=realpathSync(dirname(fileURLToPath(import.meta.url)));
 const files=new Map();
@@ -14,19 +15,40 @@ const mime={
   '.svg':'image/svg+xml','.webmanifest':'application/manifest+json',
   '.gz':'application/octet-stream','.json':'application/json','.woff2':'font/woff2','.bcmap':'application/octet-stream'
 };
+const sha=data=>createHash('sha256').update(data).digest('hex');
 function load(){
-  const manifest=JSON.parse(readFileSync(join(root,'app-files.json'),'utf8'));
+  const {files:manifest,groups}=JSON.parse(readFileSync(join(root,'app-files.json'),'utf8'));
   for(const [path,expected] of Object.entries(manifest)){
     const parts=path.split('/');
     if(!/^(?:chizu\/|vendor\/|yw-(?:idn|hans)\.js$)/.test(path)||!parts.every(part=>/^[\w-][\w.-]*$/.test(part)))throw Error();
     const f=join(root,...parts);
     if(realpathSync(f)!==f||!lstatSync(f).isFile())throw Error();
     const data=readFileSync(f);
-    const hash=createHash('sha256').update(data).digest('hex');
+    const hash=sha(data);
     if(hash!==expected)throw Error();
     files.set('/'+path,{data,type:mime[extname(path)]||'text/plain; charset=utf-8',etag:'"'+hash+'"'});
   }
   if(!files.has('/chizu/money.html'))throw Error();
+  const seen=new Set();
+  const packs=groups.map(([name,items])=>{
+    const path='/deploy/chizu/'+name+'.bin';
+    if(!/^[a-z0-9-]+$/.test(name)||files.has(path))throw Error();
+    const members=[];
+    const chunks=items.map(([index,key])=>{
+      // 只能組合剛剛讀進記憶體的程式檔案，不能依分組資料去讀磁碟。
+      const file=files.get('/'+key);
+      if(!file||!Object.hasOwn(manifest,key)||seen.has(key)||!Number.isSafeInteger(index)||index<0)throw Error();
+      seen.add(key);
+      members.push([index,file.data.length]);
+      return file.data;
+    });
+    const data=gzipSync(Buffer.concat(chunks),{level:1}),hash=sha(data);
+    files.set(path,{data,type:'application/octet-stream',etag:'"'+hash+'"'});
+    return {name,hash,bytes:data.length,files:members};
+  });
+  const script=files.get('/chizu/files.js');
+  script.data=Buffer.concat([script.data,Buffer.from('self.FILES.packs = '+JSON.stringify(packs)+';\n')]);
+  script.etag='"'+sha(script.data)+'"';
 }
 try{load();}
 catch{

@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import {withBrowser,SIZES,overflow} from './browser.mjs';
 
-await withBrowser(async({browser,url})=>{
+await withBrowser(async({browser,url,goOffline})=>{
   const ctx=await browser.newContext({...SIZES.phone,timezoneId:'Asia/Taipei',locale:'zh-TW'});
   const p=await ctx.newPage(),errors=[];
   p.on('pageerror',e=>errors.push(e.message));
   p.setDefaultTimeout(155000);
   const home=url+'/chizu/money.html';
+  // 離線啟動的驗收要等整頁模組載完。首頁可提早記帳另由 wallet-load 驗證。
+  const ready=()=>p.locator('html[data-ready]').waitFor({state:'attached'});
+  const reopen=async target=>{
+    await ready();
+    await p.goto('about:blank');
+    await p.goto(target);
+  };
   const packs=new Set();
   ctx.on('request',req=>{
     const path=new URL(req.url()).pathname;
@@ -19,7 +26,8 @@ await withBrowser(async({browser,url})=>{
     window.offlineSteps=[];
     navigator.serviceWorker?.addEventListener('message',async event=>{
       if(event.data?.type!=='cz-offline-progress')return;
-      const {offlineNote}=await import('/chizu/shell/state.mjs');
+      // WebKit 會以檢查器腳本的網址解析 addInitScript 裡的相對路徑。
+      const {offlineNote}=await import(location.origin+'/chizu/shell/state.mjs');
       window.offlineSteps.push(offlineNote.value);
     });
   });
@@ -47,6 +55,8 @@ await withBrowser(async({browser,url})=>{
   if(browser.browserType().name()==='chromium'){
     assert.ok(packs.has('/deploy/chizu/wallet.bin'));
     assert.ok(packs.has('/deploy/chizu/shell.bin'));
+    assert.ok(packs.has('/deploy/chizu/app-icons.bin'));
+    assert.ok(packs.has('/deploy/chizu/wallet-fonts.bin'));
     const steps=await p.evaluate(()=>window.offlineSteps);
     assert.ok(steps.some(s=>/^準備離線資料中 · \d+%$/.test(s)),JSON.stringify(steps));
   }
@@ -60,9 +70,8 @@ await withBrowser(async({browser,url})=>{
     L.saveAcc(null,{title:'錢包共用',type:'cash',now:580});
     await S.flush();
   });
-  await ctx.setOffline(true);
-  await p.goto('about:blank');
-  await p.goto(home+'#/ledger/accounts');
+  await goOffline(ctx);
+  await reopen(home+'#/ledger/accounts');
   await p.waitForSelector('.le-stack');
   assert.match(await p.locator('.le-stack').innerText(),/錢包共用/);
   await p.goto(home+'#/ledger');
@@ -76,7 +85,22 @@ await withBrowser(async({browser,url})=>{
     }));
   });
   assert.deepEqual(fonts,[true,true,true]);
+  // 先前從未造訪卡面編輯器，斷網後仍可以解碼取景提示、卡片名稱與應用圖示。
+  const art=await p.evaluate(async()=>{
+    const faces=await Promise.all([
+      document.fonts.load('600 16px "Noto Sans TC"','夜梟幀拖曳捏合門檻账单订阅结余银行账户储蓄卡交易金额币种'),
+      document.fonts.load('600 16px "JetBrains Mono"','6288'),
+      document.fonts.load('600 16px "JetBrains Mono"','₫'),
+      document.fonts.load('600 16px "Inter"','₫')
+    ]);
+    const icon=new Image();
+    icon.src='icons/money-192.png';
+    await icon.decode();
+    return [faces.every(group=>group.length>0&&group.every(f=>f.status==='loaded')),icon.naturalWidth,icon.naturalHeight];
+  });
+  assert.deepEqual(art,[true,192,192]);
   const send=async file=>{
+    await ready();
     await p.evaluate(async file=>{
       const form=document.createElement('form');
       form.action='/chizu/money.html?receive=1';form.method='POST';form.enctype='multipart/form-data';
@@ -91,7 +115,7 @@ await withBrowser(async({browser,url})=>{
             app:'chizu-ledger',v:1,book:{id:'lbook_trip26',title:'離線散步',currency:'TWD',members:[{name:'雨',id:'a'},{name:'雲',id:'b'}],owner:'a'},
             sender:'a',recipient:'b',role:'edit',list:[],gone:[]
           },'2026-12-26',{format:'sealed',pass,repeat:pass}));
-        }else bag.items.add(new File(['名稱,日期,金額\n計程車,2026-12-25,-140'],'local.csv',{type:'text/csv'}));
+        }else bag.items.add(new File(['名稱,日期,金額\n計程車,2026-12-25,-140'],'日常帳單.csv',{type:'text/csv'}));
         input.files=bag.files;
       }else{input.name='text';input.value='午餐120元';}
       form.append(input);document.body.append(form);form.submit();
@@ -105,9 +129,10 @@ await withBrowser(async({browser,url})=>{
   await p.getByRole('button',{name:'預覽文字'}).click();
   await p.getByRole('dialog').first().waitFor();
   assert.match(await p.locator('textarea').first().inputValue(),/午餐120/);
-  await p.goto('about:blank');await p.goto(home+'#/ledger');
+  await reopen(home+'#/ledger');
   await p.locator('.le-wallet').waitFor();
   await send(true);
+  assert.match(await p.locator('.le-wallet-pickup').innerText(),/日常帳單\.csv/);
   await p.getByRole('button',{name:/預覽交易明細/}).click();
   await p.getByRole('dialog').first().waitFor();
   assert.match(await p.getByRole('dialog').first().innerText(),/計程車/);
@@ -116,9 +141,10 @@ await withBrowser(async({browser,url})=>{
     return [store.all('expense').length,store.all('moneydraft').length,(await caches.keys()).includes('chizu-share')];
   });
   assert.deepEqual(records,[0,0,false]);
-  await p.goto('about:blank');await p.goto(home+'#/ledger');
+  await reopen(home+'#/ledger');
   await p.locator('.le-wallet').waitFor();
   await send('book');
+  assert.match(await p.locator('.le-wallet-pickup').innerText(),/共同帳本-.*\.cbook/);
   await p.getByRole('button',{name:/預覽共同帳本/}).click();
   await p.locator('input[type=password][aria-label="檔案密碼"]').fill('離線測試共同帳本');
   await p.getByRole('button',{name:'解鎖並核對'}).click();
@@ -126,7 +152,7 @@ await withBrowser(async({browser,url})=>{
   assert.equal(await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.all('lbook').length),0);
   await p.locator('.le-exchange').getByRole('button',{name:'取消'}).click();
   await p.getByRole('button',{name:'捨棄分享'}).click();
-  await p.goto('about:blank');await p.goto(url+'/chizu/#/ledger');
+  await reopen(url+'/chizu/#/ledger');
   await p.waitForSelector('.le-wallet');
   assert.equal(await p.locator('.le-wallet-pickup').count(),0);
   assert.match(await p.locator('.le-wallet').innerText(),/錢包共用/);

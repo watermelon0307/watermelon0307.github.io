@@ -1,4 +1,4 @@
-// 只為網頁首裝合併會分成上千個請求的小檔。每包為標準 gzip，
+// 首次安裝時合併會分成上千個請求的小檔。每包為標準 gzip，
 // 邊界用清單的索引和原始位元組數表示，網址、內容、個別檔案的版本都沿用原本的清單。
 import {createHash} from 'node:crypto';
 import {existsSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -7,6 +7,7 @@ import {join} from 'node:path';
 const {gzipSync}=createRequire(import.meta.url)('../../vendor/fflate/fflate.umd.js');
 
 function group(file) {
+  if (/^icons\/[\w-]+\.png$/.test(file)) return 'app-icons';
   if (/^\.\.\/vendor\/pdfjs\/cmaps\/[\w.-]+\.bcmap$/.test(file)) return 'pdf-maps';
   if (file.startsWith('../') || !/\.(?:mjs|css)$/.test(file)) return null;
   const [base,section]=file.split('/');
@@ -20,11 +21,11 @@ function group(file) {
   return base<'f'?'editors':'tools';
 }
 
-export function makePacks(dir,list,check) {
+export function makePacks(dir,list,check,extraFonts) {
   const output=join(dir,'../deploy/chizu');
   const entries=new Map();
   Object.keys(list).forEach((file,index)=>{
-    const name=group(file);
+    const name=extraFonts.has(file)?'wallet-fonts':group(file);
     if (!name) return;
     if (!entries.has(name)) entries.set(name,[]);
     entries.get(name).push({ index, data:readFileSync(join(dir,file)) });
@@ -33,7 +34,9 @@ export function makePacks(dir,list,check) {
   if (!check) mkdirSync(output,{recursive:true});
   return order.map(name=>{
     const members=entries.get(name);
-    const packed=gzipSync(Buffer.concat(members.map(m=>m.data)),{level:6,mtime:0});
+    // PNG 和 WOFF2 已經壓縮過，用 gzip 的儲存模式，方便離線安裝沿用同一套驗證流程。
+    const level=name==='app-icons'||name==='wallet-fonts'?0:6;
+    const packed=gzipSync(Buffer.concat(members.map(m=>m.data)),{level,mtime:0});
     const hash=createHash('sha256').update(packed).digest('hex');
     const path=join(output,name+'.bin');
     if (!existsSync(path)||!readFileSync(path).equals(packed)) {

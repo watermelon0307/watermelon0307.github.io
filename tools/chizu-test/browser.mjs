@@ -63,8 +63,11 @@ export async function withBrowser(fn, { args = [] } = {}) {
       await page.goto(site.url + path, { waitUntil: 'load' });
       return page;
     };
-    return await fn({ browser, url: site.url, open });
-  } finally { await browser.close().catch(() => {}); await site.close(); done(); process.removeListener('exit', done); }
+    // WebKit 的離線模擬會在請求到達 service worker 前中止導覽。
+    // 改為直接關閉本次測試專用的伺服器，確保離線重開只能用快取。
+    const goOffline = ctx => engine==='webkit' ? site.close() : ctx.setOffline(true);
+    return await fn({ browser, url: site.url, open, goOffline });
+  } finally { await browser.close().catch(() => {}); if(site.server.listening)await site.close(); done(); process.removeListener('exit', done); }
 }
 
 // 頁面有沒有左右捲動（含是哪個元素撐出去的）

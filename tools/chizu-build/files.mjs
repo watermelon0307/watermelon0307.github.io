@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { makePacks } from './offline-packs.mjs';
+import { tcFaces } from './offline-fonts.mjs';
 import { startIcons } from './start-icons.mjs';
 import { join, relative } from 'node:path';
 const dir = new URL('../../chizu/', import.meta.url).pathname, out = join(dir, 'files.js'), list = {};
@@ -13,15 +14,21 @@ walk(dir);
 // 有些帳單使用預先定義的 CID 字型。斷網後也要能將字碼對回中文。
 const cmap='../vendor/pdfjs/cmaps/';
 const maps=readdirSync(join(dir,cmap)).filter(f=>f.endsWith('.bcmap')).sort().map(f=>cmap+f);
-// 首次載入的字體早於 service worker 啟用。收進小金庫首頁和帳戶用到的
-// Inter 與 Noto Sans TC 分片，其他字體繼續按需快取。
-const walletFonts=['fonts/ui/inter.woff2', ...[94,110,111,112,113,114,115,116,117,118,119,120,121,122,123]
+// 首頁字型通常早於 worker 啟用，可逐檔沿用瀏覽器的 HTTP 快取。
+const homeFonts=['fonts/ui/inter.woff2', ...[94,110,111,112,113,114,115,116,117,118,119,120,121,122,123]
   .map(i=>'fonts/noto/'+i+'.woff2')];
-for(const p of [...walletFonts,...maps,'../yw-idn.js','../yw-hans.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',
+// 卡面、帳戶與帳單欄名在第一次離線編輯時也要能讀，依文案挑出首頁缺少的分片。
+const labels=Object.keys(list)
+  .filter(p=>/^modules\/ledger\/(?:card[\w-]*|account[\w-]*|book-cover|receipt-photo|home|safe|columns|statements|layouts)\.mjs$/.test(p))
+  .map(p=>readFileSync(join(dir,p),'utf8')).join('\n');
+const extraFonts=new Set(tcFaces(labels).map(face=>'fonts/'+face.name).filter(f=>!homeFonts.includes(f)));
+// 卡號、外幣符號與匯入欄位也會取用等寬字型和擴展拉丁字集。
+for(const file of ['mono','mono-ext','inter-ext'])extraFonts.add('fonts/ui/'+file+'.woff2');
+for(const p of [...homeFonts,...extraFonts,...maps,'../yw-idn.js','../yw-hans.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',
   '../vendor/qrcode-generator/qrcode.js','../vendor/pdfjs/pdf.min.mjs','../vendor/pdfjs/pdf.worker.min.mjs']){
   list[p]=createHash('sha256').update(readFileSync(join(dir,p))).digest('hex').slice(0,10);
 }
-const packs = makePacks(dir, list, process.argv.includes('--check'));
+const packs = makePacks(dir, list, process.argv.includes('--check'), extraFonts);
 const v = createHash('sha256').update(JSON.stringify(list) + readFileSync(join(dir, 'sw.js'))).digest('hex').slice(0, 12), text = `// 自動產生（tools/chizu-build/files.mjs），不要手改\nself.FILES = ${JSON.stringify({ v, list, packs }, null, 0).replace(/","/g, '",\n"')};\n`;
 if (process.argv.includes('--check')) { if (!existsSync(out) || readFileSync(out, 'utf8') !== text) { console.error('chizu/files.js 過期了：跑 node tools/chizu-build/files.mjs'); process.exit(1); } console.log('chizu/files.js 是最新的'); }
 else { writeFileSync(out, text); console.log(`離線清單 ${Object.keys(list).length} 個檔案，版本 ${v}`); }

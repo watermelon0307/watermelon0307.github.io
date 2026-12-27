@@ -29,7 +29,7 @@ const add=(name,expected,data=load(name))=>{
   pack(name,data);
 };
 const src=load('chizu/files.js').toString();
-const {v,list}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
+const {v,list,packs}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
 if(sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12)!==v)throw Error('請重新產生離線清單。');
 const textPath=process.env.CHIZU_TESS_FILES;
 for(const key of Object.keys(list).sort()){
@@ -69,7 +69,10 @@ if(textPath){
     }
   }
 }
-// 隨身版已有全部原檔，安裝時不用請求網站專用的壓縮包。
+// 只保留分組索引。隨身版由啟動器用已核對的原檔在記憶體組包，
+// 同一份程式不用在 ZIP 裡放兩次，也不需要連上部署網站。
+const paths=Object.keys(list).map(key=>posix.normalize('chizu/'+key));
+const groups=packs.map(({name,files})=>[name,files.map(([i])=>[i,paths[i]])]);
 const version=sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12);
 const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list})+';\n';
 add('chizu/files.js',null,Buffer.from(generated));
@@ -77,7 +80,7 @@ if(textPath)console.log('含本機繁中、英文讀字 · 離線版本',version
 for(const lib of ['fflate','pdfjs','pdfjs/cmaps','three'])pack('vendor/'+lib+'/LICENSE');
 for(const key of ['MONEY','DEV'])pack('chizu/'+key+'.md');
 for(const f of ['start.mjs','README.md'])pack(f,readFileSync(join(here,'portable',f)));
-pack('app-files.json',Buffer.from(JSON.stringify(manifest)));
+pack('app-files.json',Buffer.from(JSON.stringify({files:manifest,groups})));
 const archive=zipSync(files,{mtime:new Date(2026,11,27)});
 writeFileSync(output,archive,{flag:'wx'});
 console.log('起司錢包',version,'·',Object.keys(files).length,'個檔案 ·',archive.length,'位元組');

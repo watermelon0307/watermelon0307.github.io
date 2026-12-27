@@ -6,12 +6,20 @@ import {dirname,join} from 'node:path';
 import {execFileSync,spawn} from 'node:child_process';
 import {once} from 'node:events';
 import {get} from 'node:http';
+import {runInNewContext} from 'node:vm';
+import {createHash} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {withBrowser,SIZES} from './browser.mjs';
 const {unzipSync}=createRequire(import.meta.url)('../../vendor/fflate/fflate.umd.js');
 
 const dir=mkdtempSync(join(tmpdir(),'cheese-test-')),zip=join(dir,'wallet.zip');
 let server;
+async function stop(){
+  if(server?.pid&&server.exitCode===null&&server.signalCode===null){
+    const exited=once(server,'exit');server.kill();await exited;
+  }
+}
 try{
   execFileSync(process.execPath,['tools/chizu-build/wallet.mjs',zip],{stdio:'inherit'});
   const built=readFileSync(zip);
@@ -32,7 +40,32 @@ try{
   assert.ok(base);
   const manifest=await (await fetch(base+'/chizu/files.js')).text();
   assert.ok(manifest.includes('"../yw-hans.js"'));
-  assert.ok(!manifest.includes('"packs"'));
+  const sample={self:{}};
+  runInNewContext(manifest,sample);
+  const {packs,list}=sample.self.FILES;
+  const entries=Object.entries(list),packed=new Set(),endpoints=[];
+  const sha=data=>createHash('sha256').update(data).digest('hex');
+  for(const pack of packs){
+    const path='/deploy/chizu/'+pack.name+'.bin';
+    endpoints.push(path);
+    const res=await fetch(base+path);
+    assert.equal(res.status,200);
+    const bytes=Buffer.from(await res.arrayBuffer());
+    assert.equal(bytes.length,pack.bytes);
+    assert.equal(sha(bytes),pack.hash);
+    const plain=gunzipSync(bytes);
+    let offset=0;
+    for(const [i,size] of pack.files){
+      const [key,hash]=entries[i];
+      assert.ok(!packed.has(key),key);
+      packed.add(key);
+      assert.equal(sha(plain.subarray(offset,offset+size)).slice(0,10),hash,key);
+      offset+=size;
+    }
+    assert.equal(offset,plain.length);
+  }
+  assert.ok(packed.size>entries.length*.95);
+  assert.ok(!packed.has('local.json'));
   assert.equal((await fetch(base+'/yw-hans.js')).status,200);
   for(const path of ['/start.mjs','/chizu/local.json','/chizu/MONEY.md','/chizu/modules/','/app-files.json']){
     assert.equal((await fetch(base+path)).status,404,path);
@@ -59,7 +92,8 @@ try{
     const ctx=await browser.newContext({...SIZES.phone,locale:'zh-TW',timezoneId:'Asia/Taipei'});
     const p=await ctx.newPage(),errors=[],foreign=[];
     p.on('pageerror',e=>errors.push(e.message));
-    const reader=[];
+    const reader=[],requests=[];
+    ctx.on('request',r=>{if(r.serviceWorker())requests.push(new URL(r.url()).pathname);});
     // 安裝離線檔案時 service worker 會先把模型存入快取。只記錄由介面觸發的讀字程式。
     p.on('request',r=>{if(r.url().includes('/vendor/tesseract/'))reader.push(r.url().split('/').pop());});
     ctx.on('request',r=>{if(/^https?:/.test(r.url())&&new URL(r.url()).origin!==base)foreign.push(new URL(r.url()).origin);});
@@ -82,8 +116,15 @@ try{
     assert.equal(before,0);
     console.log('✓ 新帳本、手動記帳');
     await p.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    if(browser.browserType().name()==='chromium'){
+      assert.deepEqual(requests.filter(p=>p.startsWith('/deploy/chizu/')).sort(),endpoints.sort());
+      assert.ok(requests.length<entries.length/20);
+      console.log('✓ 本機離線準備',entries.length,'個檔案，含安裝腳本共',requests.length,'個請求');
+    }
     console.log('✓ 已啟用離線檔案');
-    await ctx.setOffline(true);
+    if(browser.browserType().name()==='webkit')await stop();
+    else await ctx.setOffline(true);
+    await p.locator('html[data-ready]').waitFor({state:'attached'});
     await p.goto('about:blank');
     await p.goto(base+'/chizu/money.html#/ledger');
     await p.locator('.le-balance').getByText(/¥270/).first().waitFor();
@@ -112,6 +153,7 @@ try{
       assert.ok(reader.includes('tesseract.min.js'));
       console.log('✓ 離線版繁中收據的店名、總額、日期與時間');
     }
+    await p.locator('html[data-ready]').waitFor({state:'attached'});
     await p.goto(base+'/chizu/#/ledger');
     await p.locator('.le-balance').getByText(/¥270/).first().waitFor();
     assert.deepEqual(foreign,[]);assert.deepEqual(errors,[]);
@@ -119,6 +161,6 @@ try{
   });
   console.log('✓ 本機版以獨立資料夾啟動、限定讀取檔案、首次空帳本、離線重開及芝芝共用記帳');
 }finally{
-  if(server?.pid&&server.exitCode===null){const exited=once(server,'exit');server.kill();await exited;}
+  await stop();
   rmSync(dir,{recursive:true,force:true});
 }
