@@ -33,13 +33,14 @@ const ctx=vm.createContext({
   },
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
-vm.runInContext(section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
+vm.runInContext(section('const ywSpeechCache=', 'function ywReadRange(')+
+  section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
   section('const ywServiceWork=', 'class LdA {')+
   section('let _y = null;','var tk = { exports: {} }')+
   section('function ywWriteWarning()', 'const ywWhyName')+
   section('const ywScopes =',', ywOn = (c) =>')+
-  ';globalThis.runtime={ywWatchService,ywMediaWrites,epoch:()=>ywFileEpoch,FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);
-const {FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}=ctx.runtime;
+  ';globalThis.runtime={ywSpeechCache,ywWatchService,ywMediaWrites,epoch:()=>ywFileEpoch,FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}',ctx);
+const {ywSpeechCache,FIA,ywReg,ywUnreg,ywStopConversation,bD,bz,ywAutoSave,NIA}=ctx.runtime;
 NIA({Database});
 const db=new FIA('chat');
 const exitListeners=()=>getEventListeners(ctx.window,'beforeunload').length;
@@ -172,6 +173,18 @@ const probe=ctx.runtime.ywWatchService('provider','fixture',connection.signal);
 ctx.nm.set('service',{client:{stop(){++clientStopped;}}});
 ctx.runtime.ywMediaWrites.add(()=>mediaCancelled++);
 const epoch=ctx.runtime.epoch();
+// Only regenerable clips are in this index. A restore pause invalidates
+// outstanding reads, but shouldn't make a still-durable file look absent.
+const clip='/data/tts/'+'a'.repeat(40)+'.mp3';
+assert.ok(ywSpeechCache.generated(clip));
+assert.ok(!ywSpeechCache.generated('/data/tts/voice-note.mp3'));
+assert.ok(!ywSpeechCache.generated('/data/uploads/'+clip.split('/').at(-1)));
+ywSpeechCache.names.add(clip);
+let readCancelled=0;
+const tx={objectStore(){return {get(){return {}}}},abort(){readCancelled++;this.onabort()}};
+ctx.XI='files';
+ctx.ywMediaLease=()=>({store:{transaction(){return tx}},check(){}});
+const reading=assert.rejects(ywSpeechCache.read(clip),{name:'AbortError'});
 assert.equal(probe.current(),true);
 assert.equal(getEventListeners(connection.signal,'abort').length,1);
 db.dirty();ywAutoSave();db.dirty();
@@ -181,6 +194,9 @@ assert.equal(exitListeners(),0,'restore stops the navigation writer');
 ctx.window.dispatchEvent(new Event('beforeunload'));
 assert.equal(writes.length,17,'leaving cannot submit an obsolete copy during restore');
 assert.equal(ctx.runtime.epoch(),epoch+1);
+await reading;
+assert.equal(readCancelled,1);
+assert.ok(ywSpeechCache.names.has(clip));
 assert.equal(mediaCancelled,1);
 assert.equal(clientStopped,1);
 assert.equal(ctx.nm.size,0);

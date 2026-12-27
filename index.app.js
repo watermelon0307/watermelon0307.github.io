@@ -2458,7 +2458,258 @@ function ywTakeDeviceRows(db) {
   db.exec("VACUUM");
   return device;
 }
-function ywReadRange(range) {
+// One synthesis can feed a spoken message and a call preview at once.
+// Scope the work to the current file generation. Keep the existing cache
+// key, but do not coalesce different preceding sentences.
+const ywSpeechJobs=(()=>{
+  const pending=new Map();
+  const cancel=()=>new DOMException("語音已停止","AbortError");
+  function drop(job) {
+    if (pending.get(job.id)===job) pending.delete(job.id);
+    ywReaderStops.delete(job.controller);
+    clearTimeout(job.timer);
+  }
+  function done(job,error,result) {
+    if (job.done) return;
+    job.done=true;
+    drop(job);
+    for (const player of job.players) {
+      if (error) player.fail(error);
+      else player.finish(result);
+    }
+    job.players.clear();
+    job.parts.length=0;
+  }
+  function offer(job,player) {
+    if (!job.live || !player.stream || player.sink) return;
+    // Keep one shared prefix for late listeners. A slow player receives
+    // at most one queued chunk. Its unread tail can be read from the final
+    // buffer without making an extra copy of the whole clip at completion.
+    let next=0, offset=0;
+    function pump() {
+      const sink=player.sink;
+      if (!sink) return;
+      const final=player.final;
+      if (final && offset===final.byteLength) {
+        player.sink=player.final=null;
+        sink.close();
+        return;
+      }
+      if (!(sink.desiredSize>0)) return;
+      if (final) {
+        const end=Math.min(offset+65536,final.byteLength);
+        sink.enqueue(final.slice(offset,end));
+        offset=end;
+        if (offset===final.byteLength) pump();
+      } else if (next<job.parts.length) {
+        const part=job.parts[next++];
+        offset+=part.byteLength;
+        sink.enqueue(part.slice());
+      }
+    }
+    player.pump=pump;
+    const body=new ReadableStream({
+      start(sink){ player.sink=sink; },
+      pull:pump,
+      cancel(){ player.stop(); player.sink=player.final=null; }
+    });
+    player.resolve({body,mime:job.live.mime});
+  }
+  function watch(job) {
+    clearTimeout(job.timer);
+    job.timer=setTimeout(()=>{
+      job.timeout=new Error("語音服務太久沒有回應，已停止等候");
+      job.controller.abort();
+    },job.timeoutMs);
+  }
+  async function run(job,generate) {
+    const {controller}=job, signal=controller.signal;
+    try {
+      if (signal.aborted) return;
+      watch(job);
+      const result=await generate(signal);
+      if (signal.aborted || job.done) {
+        result?.body?.cancel().catch(()=>{});
+        return;
+      }
+      if (!result?.body) return done(job,null,result);
+      const reader=job.reader=result.body.getReader();
+      job.live=result;
+      for (const p of job.players) offer(job,p);
+      let length=0;
+      try {
+        for (;;) {
+          watch(job);
+          const {done:ended,value}=await reader.read();
+          if (job.done) return;
+          if (ended) break;
+          if (!value?.byteLength) continue;
+          length+=value.byteLength;
+          job.parts.push(value);
+          for (const p of job.players) p.pump?.();
+        }
+      } finally { reader.releaseLock(); }
+      if (!length) throw new Error("語音服務未回傳音訊");
+      result.lease?.check();
+      const bytes=new Uint8Array(length);
+      let pos=0;
+      for (const part of job.parts) { bytes.set(part,pos); pos+=part.byteLength; }
+      // A cancellation or truncated stream cannot become a replayable clip.
+      ywSpeechCache.save(result.path,bytes,result.lease);
+      done(job,null,{bytes,mime:result.mime});
+    } catch (error) { done(job,error); }
+  }
+  return function join(path,previous,stream,signal,generate) {
+    if (signal?.aborted) return Promise.reject(cancel());
+    const id=JSON.stringify([ywFileEpoch,path,previous||""]);
+    let job=pending.get(id);
+    if (!job) {
+      const controller=new AbortController();
+      job={id,controller,players:new Set(),parts:[],done:false,timeoutMs:Math.min(ywWaitMs(),600000)};
+      pending.set(id,job);
+      ywReaderStops.add(controller);
+      controller.signal.addEventListener("abort",()=>{
+        job.reader?.cancel().catch(()=>{});
+        done(job,job.timeout || cancel());
+      },{once:true});
+      // Subscribe the first player before the provider can finish.
+      queueMicrotask(()=>run(job,generate));
+    }
+    return new Promise((resolve,reject)=>{
+      const detach=()=>{
+        signal?.removeEventListener("abort",player.stop);
+        job.players.delete(player);
+      };
+      const player={stream,resolve,
+        fail(error) {
+          detach();
+          if (player.sink) player.sink.error(error);
+          else reject(error);
+        },
+        finish(result) {
+          detach();
+          if (player.sink) { player.final=result.bytes; player.pump(); }
+          else resolve(result);
+        },
+        stop() {
+          if (!job.players.has(player)) return;
+          player.fail(cancel());
+          // Upstream belongs to the group of listeners, not to the first.
+          if (!job.players.size && !job.done) job.controller.abort();
+        }
+      };
+      job.players.add(player);
+      signal?.addEventListener("abort",player.stop,{once:true});
+      offer(job,player);
+    });
+  };
+})();
+
+// Speech generated by the app is a reproducible cache, not a voice message.
+// Never defer originals, voice samples, uploads or arbitrary user files.
+// Keep the on-disk format (including the old per-voice key) unchanged.
+const ywSpeechCache=(()=>{
+  const names=new Set(), recent=new Map(), loading=new Map();
+  const bytesLimit=6*1024*1024;
+  let total=0;
+  function generated(path) {
+    return typeof path==="string" && /^\/data\/tts\/[a-f0-9]{40}\.mp3$/.test(path);
+  }
+  function evict(path) {
+    const bytes=recent.get(path);
+    if (bytes) total-=bytes.byteLength;
+    recent.delete(path);
+  }
+  function keep(path,bytes) {
+    evict(path);
+    if (bytes.byteLength>bytesLimit) return;
+    recent.set(path,bytes);
+    total+=bytes.byteLength;
+    while (total>bytesLimit || recent.size>16) evict(recent.keys().next().value);
+  }
+  function forget(path) {
+    names.delete(path);
+    evict(path);
+    const job=loading.get(path);
+    if (job) { loading.delete(path); job.controller.abort(); }
+  }
+  function cool() {
+    for (const [path,job] of loading) forgetRead(path,job);
+    recent.clear();
+    total=0;
+  }
+  function cancelled() { return new DOMException("語音讀取已取消","AbortError"); }
+  function start(path,lease) {
+    const controller=new AbortController(), active=controller.signal;
+    const job={controller,users:0};
+    loading.set(path,job);
+    ywReaderStops.add(controller);
+    job.done=new Promise((resolve,reject)=>{
+      const tx=lease.store.transaction(XI,"readonly");
+      const request=tx.objectStore(XI).get(path);
+      const abort=()=>{ try { tx.abort(); } catch {} };
+      active.addEventListener("abort",abort,{once:true});
+      tx.oncomplete=()=>{ active.removeEventListener("abort",abort); resolve(request.result); };
+      tx.onabort=()=>{ active.removeEventListener("abort",abort); reject(active.aborted ? cancelled() : tx.error || new Error("語音讀取中斷")); };
+    }).then(value=>{
+      if (active.aborted || !names.has(path) || loading.get(path)!==job) throw cancelled();
+      lease.check();
+      if (!(value instanceof Uint8Array || value instanceof ArrayBuffer) || !value.byteLength)
+        throw new Error("這段語音的快取無法讀取，請重試");
+      const bytes=value instanceof Uint8Array ? value : new Uint8Array(value);
+      keep(path,bytes);
+      return bytes;
+    }).finally(()=>{
+      ywReaderStops.delete(controller);
+      if (loading.get(path)===job) loading.delete(path);
+    });
+    return job;
+  }
+  async function read(path,signal) {
+    if (signal?.aborted) throw cancelled();
+    if (!names.has(path)) return Dn.readFileSync(path);
+    const lease=ywMediaLease();
+    const hit=recent.get(path);
+    if (hit) { keep(path,hit); return hit; }
+    const job=loading.get(path) || start(path,lease);
+    job.users++;
+    try {
+      const bytes=await new Promise((resolve,reject)=>{
+        const abort=()=>reject(cancelled());
+        signal?.addEventListener("abort",abort,{once:true});
+        job.done.then(resolve,reject).finally(()=>signal?.removeEventListener("abort",abort));
+      });
+      if (signal?.aborted || !names.has(path)) throw cancelled();
+      lease.check();
+      return bytes;
+    } finally {
+      // Cancelling one player must not interrupt a second player.
+      if (!--job.users && loading.get(path)===job) forgetRead(path,job);
+    }
+  }
+  function forgetRead(path,job) {
+    loading.delete(path);
+    job.controller.abort();
+  }
+  function save(path,bytes,lease) {
+    if (!lease || !bytes.byteLength || !generated(path)) return;
+    try { lease.check(); } catch { return; }
+    forget(path);
+    // Keep unsaved bytes usable in this session. Only evict a copy once
+    // the exact write has committed for this owner and storage generation.
+    zs.set(path,bytes);
+    AS(path,bytes).then(ok=>{
+      if (!ok || zs.get(path)!==bytes) return;
+      lease.check();
+      names.add(path);
+      keep(path,bytes);
+      zs.delete(path);
+    }).catch(()=>{});
+  }
+  function clear() { cool(); names.clear(); }
+  return {names,generated,read,save,forget,clear,cool};
+})();
+function ywReadRange(range,speech=false) {
   return new Promise((resolve, reject) => {
     const tx = JE.transaction(XI, "readonly"), store = tx.objectStore(XI);
     let finished = false;
@@ -2491,6 +2742,34 @@ function ywReadRange(range) {
       return bytes.byteLength;
     }
 
+    // Index only synthesized clips. Read any other data in this directory
+    // normally, in key order. Keep the entire range in one readonly tx.
+    if (speech && store.getAllKeys && store.getAll) {
+      const limit=64;
+      function list(query) {
+        read(store.getAllKeys(query,limit),keys=>{
+          const next=()=>{
+            if (keys.length<limit) { finished=true; return; }
+            list(IDBKeyRange.bound(keys[keys.length-1],range.upper,true,true));
+          };
+          if (!keys.some(ywSpeechCache.generated)) {
+            read(store.getAll(query,limit),rows=>{
+              if (rows.length!==keys.length) throw new Error("存檔鍵值數量不符");
+              rows.forEach((value,i)=>remember(keys[i],value));
+              next();
+            });
+            return;
+          }
+          for (const key of keys) {
+            if (ywSpeechCache.generated(key)) ywSpeechCache.names.add(key);
+            else read(store.get(key),value=>remember(key,value));
+          }
+          next();
+        });
+      }
+      list(range);
+      return;
+    }
     // 新版瀏覽器可一起取得鍵和值。舊版在同一交易依相同範圍、順序和數量配對。
     const records = typeof store.getAllRecords === "function";
     if (!records && (typeof store.getAllKeys !== "function" || typeof store.getAll !== "function")) {
@@ -2534,7 +2813,11 @@ async function LIA() {
   // 先讀資料庫本體（sqlite:）和設定檔（/data/，含加密金鑰），再讀上傳的圖片與語音。
   // 以前照鍵名順序讀，「sqlite:」排在所有「/uploads/」後面：圖片、語音越多的玩家，資料庫越晚才讀到。
   const K = IDBKeyRange;
-  for (const r of [K.bound("sqlite:", "sqlite:\uffff"), K.bound("/data/", "/data/\uffff"), K.upperBound("/data/", true), K.bound("/data/\uffff", "sqlite:", true, true), K.lowerBound("sqlite:\uffff", true)]) await ywReadRange(r);
+  const speech=K.bound("/data/tts/","/data/tts0",false,true);
+  for (const range of [K.bound("sqlite:", "sqlite:\uffff"),
+    K.bound("/data/","/data/tts/",false,true), speech, K.bound("/data/tts0","/data/\uffff"),
+    K.upperBound("/data/",true), K.bound("/data/\uffff","sqlite:",true,true), K.lowerBound("sqlite:\uffff",true)])
+    await ywReadRange(range,range===speech);
   if (ywGaveUp) return;   // 已經逾時放棄：記憶體裡是空的資料庫，讀完了也不能開放寫入
   ywLoadOk = true;
 }
@@ -2687,6 +2970,7 @@ let ywFileEpoch=0;
 const ywMediaWrites=new Set(), ywReaderStops=new Set();
 function ywStopMediaWrites() {
   ++ywFileEpoch;
+  ywSpeechCache.cool();
   ywStopServiceWork();
   for (const ctrl of [...ywReaderStops]) ctrl.abort();
   for (const cancel of ywMediaWrites) cancel();
@@ -2806,8 +3090,11 @@ async function ywRestoreFiles(entries, replace = true, signal) {
   });
   try {
     await ywRestoreTransaction;
-    if (replace) zs.clear();
-    for (const [path, bytes] of files) zs.set(path, bytes);
+    if (replace) { zs.clear(); ywSpeechCache.clear(); }
+    for (const [path, bytes] of files) {
+      ywSpeechCache.forget(path);
+      zs.set(path, bytes);
+    }
     // 成功後保持暫停，直到呼叫端重新載入。
   } catch (error) {
     ywRestoreTransaction = null;
@@ -2820,6 +3107,7 @@ async function Dz() {
   ywStopMediaWrites();
   ywPendingSecret=null;
   ywDeviceRecords.clear();
+  ywSpeechCache.clear();
   zs.clear(), JE && await new Promise((e) => {
     const A = JE.transaction(XI, "readwrite");
     A.objectStore(XI).clear(), A.oncomplete = () => e(), A.onerror = () => e();
@@ -12196,16 +12484,20 @@ function bcA(e, A, t) {
 }
 function Tz(e) {
   const A = $C(e);
+  ywSpeechCache.forget(A);
   zs.delete(A), AS(A, null);
 }
 function ScA(e, A) {
   const t = $C(e);
+  if (ywSpeechCache.names.has(t)) return Tz(t);
+  if ("/data/tts".startsWith(t)) for (const i of ywSpeechCache.names) if (i.startsWith(t + "/")) Tz(i);
   for (const i of [...zs.keys()]) (i === t || i.startsWith(t + "/")) && Tz(i);
 }
 function McA(e, A) {
 }
 function LcA(e) {
   const A = $C(e).replace(/\/$/, "") + "/", t = /* @__PURE__ */ new Set();
+  for (const i of ywSpeechCache.names) if (i.startsWith(A)) t.add(i.slice(A.length).split("/")[0]);
   for (const i of zs.keys()) i.startsWith(A) && t.add(i.slice(A.length).split("/")[0]);
   return [...t];
 }
@@ -50245,8 +50537,13 @@ class UxA {
     t = ywElZh(ywElFix(t), A);
     t.voiceIdJa && /[\u3040-\u30ff]/.test(A) && (t = { ...t, voiceId: t.voiceIdJa });
     const n = Lo.createHash("sha1").update(`${t.provider}|${t.voiceId}|${t.rate}|${A}${t.ywFast ? "|fast" : ""}${t.model ? "|" + t.model : ""}${t.stability != null ? "|s" + t.stability : ""}${t.similarity != null ? "|m" + t.similarity : ""}${t.style != null ? "|y" + t.style : ""}${t.volume != null ? "|v" + t.volume : ""}${t.instruct ? "|i" + t.instruct : ""}|${YW_TTS_REV}`).digest("hex");
-    let s = Xs.join(this.dir, `${n}.mp3`), ywExt = "mp3", ywMime = "audio/mpeg";
-    if (Dn.existsSync(s)) return { file: s, mime: ywMime };
+    const path=Xs.join(this.dir, n+".mp3");
+    if (ywSpeechCache.names.has(path) || Dn.existsSync(path)) return {file:path,mime:"audio/mpeg"};
+    return ywSpeechJobs(path,t.ywPrev,stream,signal,ctrl=>this.generateSpeech(A,t,path,stream,ctrl));
+  }
+  async generateSpeech(A,t,s,stream,signal) {
+    let ywExt="mp3",ywMime="audio/mpeg";
+    const lease=ywLoadOk ? ywMediaLease(signal) : null;
     const i = this.keys(), ywCl = i.cloud?.[t.provider];
     // 官方代理仍用原路徑，以 Accept 協商，舊版代理也能回傳完整 MP3。
     const directStream = stream && i.elevenlabsKey !== "warmth-official";
@@ -50269,6 +50566,10 @@ class UxA {
       ({ res: a, ext: ywExt, mime: ywMime } = await globalThis.YWVoiceAPI.speak(t.provider, { key: ywCl.key, region: ywCl.region, text: A, voice: t, stream, signal }));
       s = Xs.join(this.dir, `${n}.${ywExt}`);
     } else return null;
+    if (signal.aborted) {
+      a.body?.cancel().catch(()=>{});
+      throw new DOMException("語音已停止","AbortError");
+    }
     if (!a.ok && i.elevenlabsKey === "warmth-official" && t.provider === "elevenlabs") {
       try { globalThis.YWOfficial?.voiceFail?.(a.status,a.headers.get("x-warmth-voice-error")); } catch {}
       return null;
@@ -50278,24 +50579,16 @@ class UxA {
       const ywEt = (await a.text()).slice(0, 400), ywSt = globalThis.YWVoiceAPI?.cloudStatus?.(a.status, "", ywEt) || a.status;
       throw Object.assign(new Error(`語音服務錯誤 ${ywSt}: ${ywEt.slice(0, 200)}`), { status: ywSt, handled: t.provider === "elevenlabs", retryAfter: a.headers?.get?.("retry-after") });
     }
-    if (stream && ywExt === "mp3" && a.body && typeof TransformStream === "function") {
-      // 逐塊送給播放器。只在正常結束時快取，取消或斷線不能留下半段錄音。
-      const chunks = [];
-      const body = a.body.pipeThrough(new TransformStream({
-        transform(chunk, ctl) { chunks.push(chunk); ctl.enqueue(chunk); },
-        flush() {
-          if (!signal?.aborted && chunks.length) {
-            try { Dn.writeFileSync(s, Buffer.concat(chunks)); } catch { /* 快取失敗不影響播放 */ }
-          }
-        }
-      }), signal ? { signal } : {});
-      return { body, mime: ywMime };
+    if (stream && ywExt==="mp3" && a.body && typeof ReadableStream==="function") {
+      return {body:a.body,mime:ywMime,path:s,lease};
     }
     const bytes = await a.arrayBuffer();
     if (signal?.aborted) throw new DOMException("Aborted", "AbortError");
     if (!bytes.byteLength) throw new Error("語音服務未回傳音訊");
-    Dn.writeFileSync(s, Buffer.from(bytes));
-    return { file: s, mime: ywMime };
+    const audio=new Uint8Array(bytes);
+    lease?.check();
+    ywSpeechCache.save(s,audio,lease);
+    return {bytes:audio,mime:ywMime};
   }
   async clone(A, t, i) {
     const n = this.keys(), s = new Blob([new Uint8Array(i.data)], { type: i.type || "audio/mpeg" });
@@ -57326,7 +57619,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     try {
       const ywV0 = ywVo ? { ...(d ? d.data.voice : {}), ...ywVo } : d.data.voice, ywMd = ywTtsMood(t, E.text, ywV0), ywV = ywMd.voice, ywTx = ywTtsCut(ywMd.text), ywPv = typeof E.prev == "string" && E.prev ? ywTtsText(E.prev, ywV).slice(-240) : "", ywAl = E.align ? await ywTtsAlign(t, ywTx, ywV) : null, f = ywAl ? null : await t.synthesize(ywTx, E.fast ? { ...ywV, ywFast: true, ywPrev: ywPv } : ywPv ? { ...ywV, ywPrev: ywPv } : ywV, { stream: E.stream === true && !E.align, signal: c.req.raw.signal });
       if (f?.body) return new Response(f.body, { headers: { "content-type": f.mime, "cache-control": "no-store", "x-yw-tts-stream": "1" } });
-      return ywAl ? c.json(ywAl) : f ? new Response(Dn.readFileSync(f.file), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
+      return ywAl ? c.json(ywAl) : f ? new Response(f.bytes || await ywSpeechCache.read(f.file,c.req.raw.signal), { headers: { "content-type": f.mime, "cache-control": "private, max-age=86400" } }) : c.body(null, 204);
     } catch (f) {
       if (c.req.raw.signal.aborted || f?.name === "AbortError") return c.body(null, 499);
       if (f?.status === 429) {

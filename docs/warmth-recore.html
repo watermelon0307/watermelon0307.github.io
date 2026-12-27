@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; img-src data:">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="九段新手聊天、桌面資料夾、通知隱私與效能實測。24 項驗收清單可離線儲存及匯入匯出。">
+<link rel="icon" href="data:,">
+<title>餘溫 WARMTH RE:CORE｜使用手冊與驗收清單</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f1f0e9;--paper:#fffef8;--tint:#e7eee5;--ink:#1d3833;--soft:#546963;--green:#206352;--muted:#78958b;
+  --border:#d8dfd7;--earth:#8b492a;--orange:#f6e3ca;--head:#143d35;--white:#fffdf4;--shade:0 12px 40px #16372d08;
+  --serif:"Songti TC","Noto Serif CJK TC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans CJK TC",system-ui,sans-serif
+}
+@media screen and (prefers-color-scheme:dark){
+ :root{--bg:#101b19;--paper:#182825;--ink:#eaf1e9;--soft:#b2c5bc;--green:#a7dbc2;--muted:#739e90;--border:#395049;--tint:#253f36;--earth:#f7c598;--orange:#503525;--head:#143c32}
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.7 var(--sans);overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:4px}
+button,input,textarea{font:inherit}
+button,a[href],label{touch-action:manipulation}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:.56rem .95rem;gap:.4rem;cursor:pointer;
+  font-weight:650;font-size:.91rem;color:var(--green);background:var(--paper);border:1px solid var(--border);border-radius:13px;text-decoration:none}
+:focus-visible{outline:3px solid #c67435;outline-offset:3px}
+button:hover,.btn:hover{box-shadow:inset 0 0 0 1px currentColor}
+button:active,.btn:active{transform:scale(.97)}
+strong,b{font-weight:700}
+main{max-width:70rem;margin:0 auto;padding:max(1.5rem,env(safe-area-inset-top)) max(1.25rem,env(safe-area-inset-right)) max(2rem,env(safe-area-inset-bottom)) max(1.25rem,env(safe-area-inset-left))}
+header,nav,.guidebar,.sheet-head,.line,.bar,.labels,.actions,.summary,.sub,.row strong,footer{display:flex;align-items:center}
+header,.guidebar,.sheet-head,.labels,.summary,.sub,footer{justify-content:space-between}
+header,nav,.guidebar,.labels,.actions,.summary,footer{gap:.75rem;flex-wrap:wrap}
+header{margin-bottom:1.5rem}
+.brand,.code,.eyebrow,.folio,small,.caption{font:650 .76rem/1.4 var(--sans);letter-spacing:.09em}
+.brand{font-size:.93rem;color:var(--green)}
+.brand:before{content:"";display:inline-block;width:.62rem;height:.62rem;background:#d78246;margin-right:.55rem;border-radius:50%;box-shadow:0 0 0 4px #d7824624}
+nav a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:.9rem;text-decoration:none}
+nav a:hover{text-decoration:underline}
+.hero{position:relative;overflow:hidden;isolation:isolate;border-radius:28px;color:var(--white);background:var(--head);padding:clamp(1.5rem,5.5vw,4.2rem);margin-bottom:1.3rem}
+.hero-art{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}
+.hero-art>svg{position:absolute;right:-6%;top:50%;width:54%;height:auto;transform:translateY(-50%)}
+.hero .eyebrow{color:#e7c399}
+h1{font:500 clamp(2.75rem,8vw,5rem)/1.23 var(--serif);margin:.6rem 0;letter-spacing:-.035em}
+.hero p{max-width:29rem;line-height:1.65;margin:1rem 0 1.5rem}
+.hero .btn{color:#193f35;background:#f6d8af;border-color:transparent}
+.hero .actions a:not(.btn){display:inline-flex;align-items:center;min-height:44px;font-size:.92rem;padding:0 .3rem}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.3rem;align-items:stretch}
+.sheet,.summary-block{background:var(--paper);border:1px solid var(--border);border-radius:24px;box-shadow:var(--shade);padding:clamp(1.15rem,3.7vw,2rem);display:flex;flex-direction:column;min-width:0}
+.sheet-head{font-size:.85rem;font-weight:700;color:var(--green);border-bottom:1px solid var(--border);padding-bottom:.95rem;gap:1em}
+.index{color:var(--earth);font-weight:700;margin-right:.65rem}
+h2,h3{line-height:1.38}
+h2{font:750 clamp(1.4rem,2.4vw,1.8rem)/1.47 var(--serif);margin:1.15rem 0 .65rem;letter-spacing:.015em}
+h3{margin:.4rem 0;font-size:1.06rem;color:var(--green)}
+.lede,.fine,.sub,.guide p,.reading p,.check-hint,.row .copy>span{color:var(--soft)}
+p,ol,figure{margin:0}
+.lede{margin-bottom:1.15rem}
+.guide{list-style:none;counter-reset:point;padding:0;margin-bottom:1.1rem}
+.guide li{counter-increment:point;position:relative;padding-left:2.35rem}
+.guide li+li{margin-top:1rem}
+.guide li:before{content:counter(point);position:absolute;left:0;top:.07em;display:grid;place-items:center;width:1.72rem;height:1.72rem;border-radius:50%;background:var(--tint);color:var(--green);font-size:.85rem;font-weight:700}
+.guide p,.reading p{margin-top:.12rem}
+.reading{margin-bottom:1.2rem}
+.reading p+h3{margin-top:1rem}
+.example,.drag,.metrics{background:var(--tint);border-radius:18px;padding:1.05rem 1.1rem;margin-bottom:1.25rem}
+.example{display:grid;gap:.5rem;font-size:.94rem}
+.line{gap:.5rem;font-weight:650}
+.line span:last-child{margin-left:auto;font-size:.78rem;color:var(--soft)}
+.avatar,.app,.group{display:grid;place-items:center}
+.avatar{height:2rem;width:2rem;border-radius:50%;background:#236651;color:#fff}
+.bubble{padding:.6rem .9rem;max-width:88%;justify-self:start;background:var(--paper);border-radius:5px 15px 15px 15px}
+.mine{justify-self:end;border-radius:15px 5px 15px 15px;background:#22634f;color:#fff}
+aside{margin-top:auto;padding:1rem 0 0;border-top:1px solid var(--border);font-size:.9rem;color:var(--soft)}
+.drag{display:grid;grid-template-columns:auto minmax(28px,4rem) auto;gap:1.25rem .8rem;justify-content:center;align-items:center;padding:1.6rem .8rem 1rem}
+.arrange{display:flex}
+.app,.group{width:3.1rem;height:3.1rem;border-radius:29%;background:#2b6a55;color:#fff}
+.app svg{width:70%}
+.app.other{margin-left:-.6rem;transform:rotate(11deg) translateY(-3px);background:#e9b780;color:#53341e;box-shadow:0 3px 8px #24392b33}
+.arrow{width:100%;color:var(--green)}
+.drag svg{stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+.group{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;padding:7px;box-shadow:inset 0 0 0 1px #72998b55;background:var(--paper)}
+.group i{width:100%;aspect-ratio:1;background:#2b6a55;border-radius:26%}
+.group i+i{background:#e9b780}
+.drag figcaption{grid-column:1/-1;text-align:center;color:var(--soft);font-size:.87rem}
+.metrics figcaption{font-weight:650;font-size:.91rem;margin:0 0 .45rem}
+.metrics .bar+figcaption{margin-top:1.1rem}
+.bar{gap:.7rem;font-size:.86rem}
+.bar i{height:.6rem;flex:1;border-radius:999px;background:linear-gradient(to right,var(--muted) var(--width),transparent var(--width))}
+.bar.next i{background:linear-gradient(to right,var(--green) var(--width),transparent var(--width))}
+.bar b{min-width:3rem;text-align:right;font-variant-numeric:tabular-nums}
+.fine{font-size:.88rem;margin-bottom:1rem}
+.summary-block{margin:2rem 0 1.3rem;gap:.85rem}
+.summary h2{margin:0}
+.summary strong{color:var(--green);font-size:1.5rem;font-variant-numeric:tabular-nums}
+progress{width:100%;height:.65rem;accent-color:var(--green);appearance:none;border:0;border-radius:8px;overflow:hidden}
+progress::-webkit-progress-bar{background:var(--tint)}
+progress::-webkit-progress-value{background:var(--green)}
+progress::-moz-progress-bar{background:var(--green)}
+.check-hint,#status{font-size:.91rem}
+#status{color:var(--green)}
+.actions button:first-child{background:var(--green);color:var(--paper);border-color:var(--green)}
+.actions .reset{color:var(--earth);margin-left:auto}
+dialog{background:var(--paper);color:var(--ink);border:1px solid var(--border);border-radius:20px;max-width:calc(100vw - 2.5rem);width:25rem;padding:1.35rem}
+dialog::backdrop{background:#12252075}
+dialog h3{margin-top:0}
+dialog .actions{margin-top:1rem}
+#manualCopy{width:100%;min-height:9rem;background:var(--paper);color:inherit;border:1px solid var(--border);padding:.65rem;border-radius:12px}
+.taskbox .lede{font-size:.96rem;margin-bottom:.7rem}
+.row{display:grid;grid-template-columns:auto 1fr;gap:.9rem;align-items:start;border-top:1px solid var(--border);padding:1rem 0;cursor:pointer}
+.row:last-of-type{padding-bottom:.1rem}
+.row input{appearance:none;width:1.48rem;height:1.48rem;border-radius:7px;margin:.08rem 0 0;border:1.5px solid var(--muted);background:var(--paper);cursor:pointer;display:grid;place-items:center}
+.row input:checked{background:var(--green);border-color:var(--green)}
+.row input:checked:after{content:"";width:.35rem;height:.68rem;transform:rotate(45deg) translate(-.05rem,-.05rem);border:solid var(--paper);border-width:0 .14rem .14rem 0}
+.row strong{gap:.25rem .7rem;justify-content:space-between;flex-wrap:wrap;font-size:1.02rem}
+.row .copy>span{display:block;font-size:.91rem;margin-top:.28rem}
+.row em{font:500 .74rem/1.55 var(--sans);color:var(--earth);background:var(--orange);padding:.13em .48em;border-radius:6px;white-space:nowrap}
+.row em.tried{background:var(--tint);color:var(--green)}
+.sub,.folio{margin-top:auto;padding-top:1.1rem;font-size:.84rem}
+.folio,.printonly{display:none}
+footer{padding:1.75rem .1rem 0;font-size:.85rem;color:var(--soft)}
+footer a{display:inline-flex;align-items:center;min-height:44px}
+[hidden]{display:none!important}
+@media screen and (max-width:800px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .hero-art>svg{opacity:.24;width:75%;right:-20%;top:24%}
+ .hero p{max-width:25rem}
+ .hero .actions{gap:.35rem 1rem}
+ .hero .actions a:not(.btn){padding:0}
+}
+@media screen and (max-width:480px){
+ main{padding-inline:max(.8rem,env(safe-area-inset-left)) max(.8rem,env(safe-area-inset-right))}
+ header{margin-bottom:.8rem}
+ nav{width:100%;justify-content:space-between}
+ .guide li{padding-left:2.12rem}
+ .summary-block .actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .actions .reset{margin:0}
+ .brand{font-size:1.08rem}
+}
+@media (forced-colors:active){.row input{appearance:auto}}
+@media (prefers-reduced-motion:no-preference){button,.btn{transition:transform .14s}}
+
+h1,.hero p,.sheet h2{text-wrap:balance}
+@media screen and (max-width:430px){
+ h1{font-size:clamp(1.95rem,11vw,2.75rem)}
+ .hero{padding-inline:clamp(1rem,5vw,1.5rem)}
+ .hero .actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.15rem .7rem}
+ .hero .actions a{justify-content:center;text-align:center}
+ .hero .btn{grid-column:1/-1;margin-bottom:.25rem}
+ .drag{padding-inline:.3rem;column-gap:.4rem}
+ .app,.group{width:clamp(2rem,12vw,3.1rem);height:clamp(2rem,12vw,3.1rem)}
+ .arrange .app.other{margin-left:-.4rem}
+ .line{flex-wrap:wrap}
+ .bar{gap:.4rem;flex-wrap:wrap}
+ .sheet-head{flex-wrap:wrap;gap:.5rem}
+ .row{gap:.6rem;grid-template-columns:auto minmax(0,1fr)}
+}
+nav a{display:inline-flex;align-items:center;min-height:44px}
+@media screen and (max-width:360px){
+ .brand{font-size:1rem}
+ nav{gap:.4rem;font-size:.91rem}
+ .hero .actions{gap:.15rem .28rem}
+ .hero .actions a:not(.btn){padding:0;font-size:.86rem}
+ .sheet,.summary-block{padding:1rem}
+}
+summary{font-weight:600;cursor:pointer;color:var(--green);padding:.6rem .2rem;min-height:44px}
+#code{width:100%;font:1rem/1.4 monospace;display:block;padding:.7rem;margin:.72rem 0;background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:.8rem}
+details .actions button{padding:.6rem}
+
+button:disabled{cursor:default;opacity:.6;box-shadow:none}
+@page{size:114mm 184mm;margin:0}
+@media print{
+ :root{color-scheme:light;font-size:14px}
+ html,body,main,.grid{display:block;margin:0;padding:0;max-width:none;background:var(--paper)}
+ body{line-height:1.53;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ header,.hero,.summary-block,footer,dialog,.no-print{display:none!important}
+ .sheet{min-height:183.8mm;width:114mm;padding:7.5mm 8mm 6.5mm;border:0;border-radius:0;box-shadow:none;break-after:page;break-inside:avoid}
+ .grid:last-of-type .sheet:last-child{break-after:auto}
+ .sheet-head{padding-bottom:.68rem}
+ .guide li+li,.reading p+h3{margin-top:.68rem}
+ .guide,.reading,.lede{margin-bottom:.88rem}
+ h2{font-size:1.48rem;margin:.85rem 0 .5rem}
+ aside{margin-top:0;padding:.8rem 0 0}
+ .example,.drag,.metrics{margin-bottom:.95rem;padding:.85rem 1rem}
+ .row{padding:.79rem 0}
+ .folio{font-size:.82rem;display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border);margin-top:auto;gap:.5em;padding-top:.7rem}
+ .sheet>aside:last-of-type,.taskbox .row:last-of-type{padding-bottom:.95rem}
+ .printonly{display:inline}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+<div class="brand">餘溫 WARMTH</div>
+<nav aria-label="手冊導覽"><a href="#start">新手教學</a><a href="#numbers">效能實測</a><a href="#list">驗收清單</a></nav>
+</header>
+<section class="hero">
+<div class="hero-art"><svg width="520" height="380" viewBox="0 0 520 380" fill="none" aria-hidden="true">
+<defs><radialGradient id="halo"><stop stop-color="#ffc983" stop-opacity=".26"/><stop offset="1" stop-color="#f3c079" stop-opacity="0"/></radialGradient>
+<linearGradient id="disc" x1="0" x2=".6" y1="0" y2="1"><stop stop-color="#ffe9bb"/><stop offset="1" stop-color="#efa97b"/></linearGradient></defs>
+<g transform="translate(249 185) rotate(-30)">
+<circle r="191" fill="url(#halo)"/><g stroke="#ffedc9" stroke-opacity=".35">
+<ellipse rx="246" ry="74"/><ellipse rx="176" ry="115" transform="rotate(80)"/><circle r="129"/>
+<circle r="96" stroke-dasharray="2 6"/></g>
+<circle r="65" fill="url(#disc)"/>
+<path d="M-246 0a246 74 0 0 0 492 0" stroke="#f5cf9a" stroke-width="2"/>
+<circle cx="182" cy="50" r="8" fill="#9cd6b6"/><circle cx="-150" cy="-59" r="4" fill="#ffdda4"/>
+<path d="M67 -133q1 21 22 22q-21 1 -22 22q-1 -21 -22 -22q21 -1 22 -22M-78 87q1 14 14 15q-13 1 -14 15q-1 -14 -14 -15q13 -1 14 -15" fill="#fce5b2"/>
+</g></svg></div>
+<div class="eyebrow">WARMTH RE:CORE</div>
+<h1>餘溫使用手冊</h1>
+<p>四篇指南帶你認識聊天、桌面與隱私設定，也能離線勾選 24 項驗收清單。</p>
+<div class="actions"><a href="https://watermelon0307.github.io/" class="btn">開啟餘溫 ↗</a><a id="pdf" href="./warmth-recore.pdf">手機版 PDF</a><a id="download" download="warmth-recore.html" href="./warmth-recore.html">下載離線手冊</a></div>
+</section>
+<div class="grid">
+<article id="start" class="sheet"><div class="sheet-head"><span><span class="index">01</span>新手聊天</span><span class="code">RE:CORE</span></div>
+<h2>先從一句「你好」開始</h2>
+<p class="lede">餘溫小助手準備了九段對話。你只要按發送，就能照自己的步調認識餘溫。</p>
+<div class="example" aria-label="第一段教學內容節錄"><div class="line"><span class="avatar" aria-hidden="true">溫</span>餘溫小助手<span>第 1 段</span></div>
+<div class="bubble mine">你好！</div><div class="bubble">你好，歡迎來到餘溫！接下來，我會帶你認識這裡的功能。</div></div>
+<ol class="guide">
+<li><b>找到教學</b><p>在「我的」打開「幫助與關於」，選「新手聊天教學」。</p></li>
+<li><b>按「發送」</b><p>輸入框會填好下一句，無須打字。點一下回答就能看完，有示範卡時也可以重播。</p></li>
+<li><b>回到桌面</b><p>最後按「開始使用餘溫」。中途可以跳過，之後從原入口續看或選「重新體驗教學」。</p></li></ol>
+<aside>教學使用本機劇本。載入後可離線操作，不呼叫 AI、不消耗 Token 或虹幣，也不會寫入正式聊天和角色記憶。進度存在此瀏覽器的當前身分。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>01 / 10</span></div></article>
+<article id="launch" class="sheet"><div class="sheet-head"><span><span class="index">02</span>使用指南</span><span class="code">RE:CORE</span></div>
+<h2>把桌面整理成順手的樣子</h2>
+<p class="lede">先試著把兩個常用的應用放進同一個資料夾。</p>
+<figure class="drag"><div class="arrange"><span class="app"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26 16a10 10 0 0 1-10 10c-2.5 0-4-.6-5.5-1.4L5 26l1.2-5A10.4 10.4 0 1 1 26 16Z"/><path d="M11 15h10m-10 4h6"/></svg></span><span class="app other"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="19" height="22" x="7" y="5" rx="3"/><path d="M12 5v22m4-16h6m-6 5h5"/></svg></span></div>
+<svg class="arrow" viewBox="0 0 65 28" aria-hidden="true"><path d="M4 15h52m-9-9 9 9-9 9"/></svg>
+<span class="group"><i></i><i></i></span><figcaption>拖到另一個圖示上，等合併提示出現再放開。</figcaption></figure>
+<ol class="guide">
+<li><b>長按後開始拖動</b><p>按住圖示約 0.4 秒，圖示浮起後移動。要換頁時，拖到桌面邊緣稍停。</p></li>
+<li><b>放在一起</b><p>在目標上停約 0.35 秒。看到合併提示後放手，就能建立或加入資料夾。</p></li>
+<li><b>微調位置與外觀</b><p>打開資料夾可改名、調整底色與透明度。長按裡面的圖示，再拖回桌面就能移出。</p></li></ol>
+<aside>只剩一個應用時，圖示會回到桌面。解散資料夾會保留裡面的應用與資料。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>02 / 10</span></div></article>
+<article id="privacy" class="sheet"><div class="sheet-head"><span><span class="index">03</span>聊天與隱私</span><span class="code">RE:CORE</span></div>
+<h2>選擇通知要顯示什麼</h2>
+<p class="lede">共享螢幕或借出裝置前，可以先收起訊息預覽。</p>
+<div class="reading"><h3>只顯示名字</h3><p>在「我的」選「通知與聲音」，把「通知預覽」調成「只顯示名字」。通知中心會清除已存的訊息預覽，頂端橫幅和朗讀區也會隱藏內文。</p>
+<h3>暫停主動聯繫</h3><p>從主畫面頂端往下拉，打開控制中心。可使用「暫停所有自主活動」，或在「誰可以主動找你」決定允許的角色。臨時暫停與深夜勿擾各有用途。</p>
+<h3>讀長對話時</h3><p>在聊天室搜尋訊息。大段歷史需要先建立索引，第一次可能比較久。改字、刪除或切換身分後，查詢時會重新核對資料。</p>
+<h3>如果生成中斷</h3><p>先看最後一則訊息，已有的內容會保留。需要更多時再接續。正式 AI 對話與語音仍依方案計費。</p></div>
+<aside>語音快取只處理合成片段。相同音色與內容可以共用讀取，最後一位播放者停止時會取消未完成的串流。離線播放仍需要這台裝置已存有相符的片段。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>03 / 10</span></div></article>
+<article id="numbers" class="sheet"><div class="sheet-head"><span><span class="index">04</span>效能實測</span><span class="code">RE:CORE</span></div>
+<h2>分開看就緒時間與傳輸量</h2>
+<p class="lede">比較啟動優化前後的兩個版本。兩組測試都使用隔離帳號，不含登入、開場及正式模型等待時間。</p>
+<figure class="metrics"><figcaption>首次桌面就緒 · 毫秒</figcaption>
+<div class="bar"><span>修改前</span><i style="--width:100%"></i><b>4,484</b></div><div class="bar next"><span>修改後</span><i style="--width:93.73%"></i><b>4,203</b></div>
+<figcaption>首次傳輸量 · MB</figcaption>
+<div class="bar"><span>修改前</span><i style="--width:100%"></i><b>6.47</b></div><div class="bar next"><span>修改後</span><i style="--width:94.66%"></i><b>6.12</b></div></figure>
+<p class="fine">1.7.56 測試版與 1.7.57，比較 6 組 Chromium 中位數。390 × 844、15 Mbps、延遲 32 毫秒。計入首頁和桌面框架，未啟用離線服務。傳輸量以瀏覽器回報為準。</p>
+<div class="reading"><h3>快取後仍有差距</h3><p>在本機不限速的另 8 組測試，新版快取重開中位數為 926 毫秒，尚未達到 500 毫秒。Android 和 iOS 的實際速度會受裝置與網路影響。</p></div>
+<aside>可在「我的」開啟「外觀與主題」中的「性能與流暢度」，選「開發者診斷」。回報問題時請附上裝置、系統版本和發生的操作，勿貼密鑰或私人對話。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>04 / 10</span></div></article>
+</div>
+<section id="list" class="summary-block" aria-labelledby="list-title">
+<div class="summary"><h2 id="list-title">我的驗收清單</h2><strong id="total" aria-live="polite">0 / 24 · 0%</strong></div>
+<progress id="meter" max="24" value="0" aria-label="個人驗收進度"></progress>
+<p class="check-hint">勾選記錄你親自確認過的項目，百分比只計算你的驗收進度。「部分已測」表示已驗證部分情境，整項仍待確認。</p>
+<p class="check-hint">清單只在這個瀏覽器儲存，同一裝置的使用者可能共用。換裝置前請先匯出。匯入會合併勾選，保留現有進度。下載的離線手冊不含個人進度。</p>
+<noscript>請在支援 JavaScript 的瀏覽器開啟本頁，才能儲存、複製與匯入匯出。</noscript>
+<div class="actions">
+<button type="button" id="copy">複製清單</button>
+<button type="button" id="export">匯出進度</button>
+<button type="button" id="import">匯入進度</button>
+<button type="button" class="reset" id="clear" disabled>清空勾選</button>
+</div>
+<input id="pick" type="file" hidden accept=".json,application/json" aria-label="選取進度檔">
+<div id="status" role="status" aria-live="polite"></div>
+<details id="transfer">
+<summary>使用文字轉移進度</summary>
+<p class="check-hint">在原裝置按「顯示進度文字」並複製，或直接複製匯出的 JSON 檔內容。在新裝置貼到下方，按「合併進度」。只包含勾選項目與清單版本。</p>
+<textarea id="code" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16384" rows="5" aria-label="進度 JSON 文字"></textarea>
+<div class="actions"><button id="showCode">顯示進度文字</button><button id="mergeCode">合併進度</button></div>
+</details>
+<textarea id="manualCopy" readonly hidden rows="6" aria-label="請複製清單"></textarea>
+</section>
+<div class="grid">
+<article class="sheet taskbox" aria-labelledby="part-0">
+<div class="sheet-head"><span><span class="index">05</span>驗收清單</span><span class="code partial">0 / 3</span></div>
+<h2 id="part-0">動效</h2>
+<p class="lede">用連續操作檢查畫面，記錄裝置型號、更新率與省電設定。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="rates"/>
+<span class="copy"><strong><span class="title">全站 60–120 Hz 自適應動畫</span><em>待實機驗收</em></strong>
+<span>在一般與高更新率螢幕上，各滑動 30 秒並記錄掉幀。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="swipe"/>
+<span class="copy"><strong><span class="title">慣性滑動與邊界回彈</span><em class="tried">部分已測</em></strong>
+<span>在桌面慢拖、快甩、滑到最末頁，再反向拖回。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="cancel"/>
+<span class="copy"><strong><span class="title">動畫可隨時打斷</span><em class="tried">部分已測</em></strong>
+<span>轉場中再次觸控，切到背景後返回。確認沒有卡住或誤開。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>05 / 10</span></div></article>
+<article class="sheet taskbox" aria-labelledby="part-1">
+<div class="sheet-head"><span><span class="index">06</span>驗收清單</span><span class="code partial">0 / 4</span></div>
+<h2 id="part-1">桌面</h2>
+<p class="lede">先用幾個熟悉的應用測試。完成後，確認應用仍能開啟。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="folders"/>
+<span class="copy"><strong><span class="title">拖曳合併資料夾</span><em class="tried">部分已測</em></strong>
+<span>建立資料夾、改名、調整外觀，拖出到只剩一個圖示。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="pages"/>
+<span class="copy"><strong><span class="title">跨頁拖曳與自動讓位</span><em class="tried">部分已測</em></strong>
+<span>把圖示移到邊緣換頁，再移回。取消拖曳應還原順序。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="dock"/>
+<span class="copy"><strong><span class="title">Dock 與小組件排列</span><em class="tried">部分已測</em></strong>
+<span>調整常用列與小組件，旋轉螢幕後重新載入，檢查排列。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="tasks"/>
+<span class="copy"><strong><span class="title">多工切換與應用快照</span><em>待補驗證</em></strong>
+<span>切到別的應用再返回。檢查草稿、捲動位置與私密預覽。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>06 / 10</span></div></article>
+<article class="sheet taskbox" aria-labelledby="part-2">
+<div class="sheet-head"><span><span class="index">07</span>驗收清單</span><span class="code partial">0 / 4</span></div>
+<h2 id="part-2">系統</h2>
+<p class="lede">切換身分時，確認上一個身分的資料沒有出現在畫面或搜尋結果。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="alerts"/>
+<span class="copy"><strong><span class="title">控制中心與通知中心</span><em class="tried">部分已測</em></strong>
+<span>收兩人的群聊通知，切換只顯示名字，檢查橫幅與朗讀。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="search"/>
+<span class="copy"><strong><span class="title">Spotlight 全域搜尋</span><em>待補驗證</em></strong>
+<span>分別尋找有權限與無權限的內容，檢查模糊查詢與跳轉。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="privacy"/>
+<span class="copy"><strong><span class="title">統一資料及權限中心</span><em>待補驗證</em></strong>
+<span>確認拒絕後不能跨應用讀取。撤回授權時，舊請求必須失效。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="link"/>
+<span class="copy"><strong><span class="title">跨應用分享與跳轉</span><em>待補驗證</em></strong>
+<span>從來源頁開啟指定內容，取消分享後回到原本的位置。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>07 / 10</span></div></article>
+<article class="sheet taskbox" aria-labelledby="part-3">
+<div class="sheet-head"><span><span class="index">08</span>驗收清單</span><span class="code partial">0 / 5</span></div>
+<h2 id="part-3">效能</h2>
+<p class="lede">比較前後兩版時固定網路、帳號資料量和瀏覽器版本，冷啟動與快取分開量。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="load"/>
+<span class="copy"><strong><span class="title">首頁資源按需載入</span><em class="tried">部分已測</em></strong>
+<span>檢查啟動請求。首次進入 3D 場景前不應下載場景引擎。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="lists"/>
+<span class="copy"><strong><span class="title">大型列表虛擬化</span><em class="tried">部分已測</em></strong>
+<span>分頁查看十萬則訊息。讀舊訊息時收到回覆，位置應穩定。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="leak"/>
+<span class="copy"><strong><span class="title">記憶體洩漏檢查</span><em>待補驗證</em></strong>
+<span>開關應用 50 次，記錄監聽器、背景任務與記憶體趨勢。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="freeze"/>
+<span class="copy"><strong><span class="title">背景凍結及卸載</span><em class="tried">部分已測</em></strong>
+<span>離開天氣或 3D 畫面，確認非必要渲染停止，通話正常。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="sync"/>
+<span class="copy"><strong><span class="title">多層快取與增量同步</span><em class="tried">部分已測</em></strong>
+<span>先離線修改，再連線，確認衝突可處理且沒有重複資料。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>08 / 10</span></div></article>
+<article class="sheet taskbox" aria-labelledby="part-4">
+<div class="sheet-head"><span><span class="index">09</span>驗收清單</span><span class="code partial">0 / 3</span></div>
+<h2 id="part-4">AI</h2>
+<p class="lede">正式聊天與語音可能計費。請使用隔離測試帳號及核准的測試服務。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="stream"/>
+<span class="copy"><strong><span class="title">AI 串流與上下文</span><em class="tried">部分已測</em></strong>
+<span>在首字後中止、斷線再接續。確認部分文字仍在，沒有存成兩則。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="memory"/>
+<span class="copy"><strong><span class="title">記憶檢索及索引</span><em class="tried">部分已測</em></strong>
+<span>更正或撤回一則記憶，切換角色。檢查來源、可見性與原始紀錄。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="voice"/>
+<span class="copy"><strong><span class="title">語音與視訊延遲</span><em>待實機驗收</em></strong>
+<span>測量首段音訊與畫面恢復時間，測試打斷、弱網和切換鏡頭。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>09 / 10</span></div></article>
+<article class="sheet taskbox" aria-labelledby="part-5">
+<div class="sheet-head"><span><span class="index">10</span>驗收清單</span><span class="code partial">0 / 5</span></div>
+<h2 id="part-5">驗收</h2>
+<p class="lede">保留測試版本與裝置記錄。備份還原及扣費測試一律使用測試資料。</p>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="devices"/>
+<span class="copy"><strong><span class="title">iPhone、iPad、桌面端</span><em>待實機驗收</em></strong>
+<span>檢查安全區、鍵盤、橫直屏及鍵盤操作，另測系統手勢衝突。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="offline"/>
+<span class="copy"><strong><span class="title">弱網與離線</span><em class="tried">部分已測</em></strong>
+<span>預先載入再斷網。接續教學，重新連線後核對進度與原訊息。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="soak"/>
+<span class="copy"><strong><span class="title">長時間壓力</span><em>待實機驗收</em></strong>
+<span>連續操作、待機和返回，記錄耗電、記憶體與錯誤趨勢。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="preserve"/>
+<span class="copy"><strong><span class="title">原有資料及功能保留</span><em class="tried">部分已測</em></strong>
+<span>在測試副本上更新與還原，逐項對照角色、訊息、記憶與附件。</span></span></label>
+<label class="row">
+<input type="checkbox" autocomplete="off" value="ledger"/>
+<span class="copy"><strong><span class="title">安全性與重複扣費</span><em class="tried">部分已測</em></strong>
+<span>用測試帳本並行重送同一收據。核對成功一次、失敗釋放與帳號隔離。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>10 / 10</span></div></article>
+</div>
+<footer><span>餘溫 · RE:CORE 手冊 01</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
+</main>
+<dialog id="confirm" aria-labelledby="clear-title">
+<h3 id="clear-title">清空所有勾選？</h3>
+<p>只會清除這裡的驗收進度。此操作無法復原，餘溫的聊天與設定不受影響。</p>
+<div class="actions"><button id="cancel" autofocus>保留進度</button><button id="reset" class="reset">確認清空</button></div>
+</dialog>
+<script>
+(() => {
+  'use strict';
+  const get = id => document.getElementById(id);
+  const key = 'warmth.recore.acceptance.v1', schema = 'warmth-recore-checks';
+  const fields = [...document.querySelectorAll('.taskbox input')];
+  const ids = new Set(fields.map(f => f.value));
+  const groups = [...document.querySelectorAll('.taskbox')];
+  const pick = get('pick'), manual = get('manualCopy'), dialog = get('confirm');
+  const marks = () => fields.filter(f => f.checked).map(f => f.value);
+  const note = text => { get('status').textContent = text; };
+  function decode(source) {
+    if (typeof source !== 'string' || source.length > 16384) throw Error();
+    const data = JSON.parse(source);
+    if (!data || data.schema !== schema || data.version !== 1 ||
+        !Array.isArray(data.checked) || data.checked.length > ids.size ||
+        !data.checked.every(id => ids.has(id)) || new Set(data.checked).size !== data.checked.length) throw Error();
+    return new Set(data.checked);
+  }
+  const encode = () => JSON.stringify({ schema, version: 1, checked: marks() }, null, 2);
+  function count() {
+    const n = marks().length;
+    get('meter').value = n;
+    get('total').textContent = n + ' / ' + ids.size + ' · ' + Math.round(n / ids.size * 100) + '%';
+    groups.forEach(group => {
+      group.querySelector('.partial').textContent = group.querySelectorAll('input:checked').length + ' / ' + group.querySelectorAll('input').length;
+    });
+    get('clear').disabled = !n;
+    manual.hidden = true;
+  }
+  let stored = null;
+  function save(prefix) {
+    count();
+    try {
+      if (localStorage.getItem(key) !== stored) {
+        note(prefix + '另一頁的進度已變更。請先匯出這一頁的進度，重開後再合併。');
+        return;
+      }
+      const data = encode();
+      localStorage.setItem(key, data);
+      stored = data;
+      note(prefix + '進度已儲存在這個瀏覽器。');
+    } catch {
+      note(prefix + '瀏覽器無法儲存，離開前請先匯出進度。');
+    }
+  }
+  fields.forEach(f => {
+    f.checked = false;
+    f.addEventListener('change', () => save(''));
+  });
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null) {
+      const saved = decode(raw);
+      fields.forEach(f => f.checked = saved.has(f.value));
+      stored = raw;
+      note('已讀取這個瀏覽器的進度。');
+    }
+  } catch {
+    note('無法讀取或辨識原進度，已保留原資料。請匯出本次勾選以免遺失。');
+  }
+  count();
+  get('clear').addEventListener('click', () => {
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else if (confirm('清空這份清單的所有勾選？')) reset();
+  });
+  const reset = () => {
+    fields.forEach(f => f.checked = false);
+    save('已清空本頁勾選。');
+  };
+  get('reset').addEventListener('click', () => { dialog.close(); reset(); });
+  get('cancel').addEventListener('click', () => dialog.close());
+  get('copy').addEventListener('click', async () => {
+    const lines = ['餘溫 RE:CORE 驗收清單 · ' + get('total').textContent];
+    groups.forEach(group => {
+      lines.push('', group.querySelector('h2').textContent);
+      group.querySelectorAll('label').forEach(label => {
+        lines.push((label.querySelector('input').checked ? '[x] ' : '[ ] ') + label.querySelector('.title').textContent);
+      });
+    });
+    const text = lines.join('\n');
+    manual.hidden = true;
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      manual.hidden = false;
+      manual.value = text;
+      manual.focus();
+      manual.select();
+      try { if (!document.execCommand('copy')) throw Error(); }
+      catch { note('請選取下方文字後複製。'); return; }
+      manual.hidden = true;
+      get('copy').focus();
+    }
+    note('已複製 24 項清單與勾選狀態。');
+  });
+  get('export').addEventListener('click', () => {
+    try {
+      const link = document.createElement('a');
+      link.download = 'warmth-recore-checks.json';
+      link.href = URL.createObjectURL(new Blob([encode()], { type: 'application/json' }));
+      link.hidden = true;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+      note('已請瀏覽器下載進度。手機上可選「儲存到檔案」。');
+    } catch { note('無法匯出檔案，請先用「複製清單」保留勾選。'); }
+  });
+  get('import').addEventListener('click', () => pick.click());
+  const transfer = get('transfer'), code = get('code');
+  function merge(text) {
+    try {
+      const incoming = decode(text);
+      const before = marks().length;
+      fields.forEach(f => { if (incoming.has(f.value)) f.checked = true; });
+      save('已合併進度，新增 ' + (marks().length - before) + ' 項勾選。');
+      code.value = '';
+      transfer.open = false;
+    } catch { note('無法辨識進度檔。請使用這份清單匯出的 JSON，原本的勾選已保留。'); }
+  }
+  get('showCode').addEventListener('click', () => {
+    if (code.value && code.value !== encode()) {
+      note('文字欄已有內容，請先合併或清空後再顯示目前進度。');
+      return;
+    }
+    code.value = encode();
+    code.focus();
+    code.select();
+    note('已選取進度文字，可複製到另一台裝置。');
+  });
+  get('mergeCode').addEventListener('click', () => merge(code.value));
+  pick.addEventListener('change', async () => {
+    const file = pick.files[0];
+    if (!file) return;
+    get('import').disabled = true;
+    note('正在檢查進度檔…');
+    try {
+      if (file.size > 16384) {
+        note('無法辨識進度檔。檔案太大，原本的勾選已保留。');
+        return;
+      }
+      merge(await file.text());
+    } catch {
+      transfer.open = true;
+      note('瀏覽器無法讀取檔案，原本的勾選已保留。可從檔案複製 JSON，用下方文字欄合併。');
+    }
+    finally { pick.value = ''; get('import').disabled = false; }
+  });
+  if (location.protocol === 'file:') {
+    get('download').hidden = true;
+    get('pdf').href = 'https://watermelon0307.github.io/docs/warmth-recore.pdf';
+  }
+})();
+</script>
+</body>
+</html>
