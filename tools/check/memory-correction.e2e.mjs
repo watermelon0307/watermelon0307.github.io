@@ -299,3 +299,6 @@ try {
   await browser.close();
   srv.close();
 }
+
+// Exercise cold reload and paged indexing in a clean account.
+await import('../perf-test/memory-pages.mjs');

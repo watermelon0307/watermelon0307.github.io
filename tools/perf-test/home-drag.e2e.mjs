@@ -51,6 +51,22 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     const stored=()=>frame.evaluate(key=>localStorage.getItem(key),root);
     const wait=fn=>frame.waitForFunction(fn,null,{timeout:10000});
     const tick=()=>frame.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true)))));
+    // State changes before the compositor finishes returning to the old
+    // page. Verify the actual hit targets before starting another long press.
+    // Do not force a click through a different app or the closing menu.
+    const returned=async()=>{
+      await wait(()=>{
+        const grid=document.getElementById('hmgrid');
+        const layers=['hmgrid','hmwidgets'].map(id=>document.getElementById(id));
+        if (!grid || layers.some(el=>!el||(getComputedStyle(el).transform!=='none' && Math.abs(new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)>.4))) return false;
+        return ['forum','closet'].every(id=>{
+          const tile=grid.querySelector('[data-app="'+id+'"] .tile');
+          if(!tile) return false;
+          const r=tile.getBoundingClientRect();
+          return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-app]')?.getAttribute('data-app')===id;
+        });
+      });
+    };
     const box=async selector=>{
       const rect=await frame.locator(selector).first().boundingBox();
       assert.ok(rect,selector);
@@ -92,6 +108,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     }
     const old=await snapshot(),raw=await stored();
     assert.deepEqual(old.L.pages[0].slice(0,2),['forum','closet']);
+    await returned();
     const a=await point('forum'),b=await point('closet');
     await hold(a,true);
     await move(a,b,15);
@@ -120,7 +137,7 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     assert.equal(await stored(),raw);
     assert.deepEqual((await snapshot()).L,old.L);
     console.log('✓ Shortcuts, interrupted merge and edge rollback',{moves:end.moves-begin.moves,renders:end.renders-begin.renders});
-    await tick();
+    await returned();
     const wg=await box('[data-wg="w5"]');
     const wp={x:wg.x+wg.width/2,y:wg.y+wg.height/2};
     const widgets=await frame.evaluate(()=>localStorage.getItem('warmth.home.widgets'));
@@ -131,6 +148,8 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     await stop();
     assert.equal(await frame.evaluate(()=>localStorage.getItem('warmth.home.widgets')),widgets);
     assert.deepEqual((await snapshot()).widgets,old.widgets);
+    assert.equal((await snapshot()).page,old.page);
+    await returned();
     console.log('✓ Interrupted widget move across pages retains both original positions');
     await hold(a,true);
     await move(a,b,14);
