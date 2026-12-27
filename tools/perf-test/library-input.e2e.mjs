@@ -46,6 +46,14 @@ async function verify(touch) {
     const opened=async name=>{
       await page.waitForFunction(name=>document.querySelector('.wos-win.top.ready')?.dataset.page===name &&
         !document.querySelector('.wos-moving,.wos-slash'),name);
+      if(name==='Chizu'){
+        const host=page.frameLocator('.wos-win.top[data-page="Chizu"] iframe');
+        const child=host.frameLocator('#ch-app:not([hidden]) iframe');
+        const memo=child.locator('.nt-memo').getByLabel('記一則備忘',{exact:true});
+        await memo.waitFor({timeout:75000});
+        assert.match(await memo.evaluate(el=>el.ownerDocument.location.hash),/^#\/notes\?view=memo(?:&|$)/);
+        assert.ok(await memo.isEditable());
+      }
       assert.equal(await page.evaluate(()=>WarmthOS.depth),1);
       assert.equal(await home.evaluate(()=>window.immediate),true);
       assert.equal(await open.getAttribute('aria-expanded'),'false');
@@ -90,8 +98,12 @@ async function verify(touch) {
     assert.equal(await open.getAttribute('aria-expanded'),'false');
     assert.equal(await home.locator('.hl-pane').evaluate(e=>e.inert),true);
     await activate(open);
+    assert.equal(await open.getAttribute('aria-expanded'),'true');
+    assert.equal(await search.inputValue(),'');
+    await search.fill('備忘錄');
+    assert.equal(await item('notes').evaluate(el=>el.closest('.hl-g').dataset.g),'chizu');
     await activate(item('notes'));
-    await opened('Notes');
+    await opened('Chizu');
     const expected=(touch?['notes']:['me','notes']).map(id=>({id,origin:true}));
     assert.deepEqual(await home.evaluate(()=>window.calls),expected);
     assert.deepEqual(errors,[]);

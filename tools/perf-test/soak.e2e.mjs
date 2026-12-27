@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
+const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
   const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
   if (!path.startsWith(resolve(root)+'/')) return res.writeHead(403).end();
@@ -62,8 +62,9 @@ try {
   const duration = Number(process.env.SOAK_SECONDS || 0)*1000;
   const opens = Number(process.env.SOAK_OPENS || 100);
   assert.ok(Number.isFinite(duration) && duration>=0 && Number.isInteger(opens) && opens>0);
-  const routes=['Main.dc.html','Notes.dc.html','Settings.dc.html','Album.html','WorldBook.html'];
   const library=process.env.SOAK_LIBRARY==='1';
+  // The library shortcut enters 芝芝. Keep legacy Notes in the direct navigation workload.
+  const routes=['Main.dc.html',library?'Chizu.html':'Notes.dc.html','Settings.dc.html','Album.html','WorldBook.html'];
   if (controls || touch) assert.ok(library,'Control and touch runs require SOAK_LIBRARY=1');
   if (touch) assert.ok(controls,'Touch runs require SOAK_CONTROLS=1');
   if(library) {
@@ -74,7 +75,7 @@ try {
     const actions={
       'Home.dc.html':'.hl-btn:not(.hl-manor)',
       'Main.dc.html':'#wx-q',
-      'Notes.dc.html':'button[aria-label="搜尋筆記"]',
+      'Chizu.html':'.nt-memo input[aria-label]',
       'Settings.dc.html':'.sh-search input',
       'Album.html':'button[data-a="search"]',
       'WorldBook.html':'[data-action="create"]'
@@ -85,15 +86,25 @@ try {
       const overlay=launch?Number(getComputedStyle(launch).opacity):0;
       const opacity=Number(getComputedStyle(el).opacity)*Number(getComputedStyle(win).opacity);
       if (opacity*(1-overlay)<=.5) return false;
-      const doc=el.contentDocument, target=doc?.querySelector(actions[route]);
-      if (!target || target.matches(':disabled') || target.closest('[inert],[aria-hidden=true]')) return false;
-      let alpha=1;
-      for (let n=target;n;n=n.parentElement) alpha*=Number(el.contentWindow.getComputedStyle(n).opacity);
-      if (alpha*opacity*(1-overlay)<=.5) return false;
-      const r=target.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-      if (!r.width || !r.height || !target.contains(doc.elementFromPoint(x,y))) return false;
-      const frame=el.getBoundingClientRect();
-      return document.elementFromPoint(frame.x+x*frame.width/el.clientWidth,frame.y+y*frame.height/el.clientHeight)===el;
+      // A ready host can still be displaying the launcher or covering its nested app.
+      const child=route==='Chizu.html'?el.contentDocument?.querySelector('#ch-app:not([hidden]) iframe'):el;
+      const target=child?.contentDocument?.querySelector(actions[route]);
+      if (!target || target.matches(':disabled,[readonly]')) return false;
+      const r=target.getBoundingClientRect();
+      if (!r.width || !r.height) return false;
+      let x=r.x+r.width/2,y=r.y+r.height/2,alpha=opacity*(1-overlay);
+      for (let node=target;node!==el;){
+        const doc=node.ownerDocument;
+        if (node.closest('[inert],[aria-hidden=true]') || !node.contains(doc.elementFromPoint(x,y))) return false;
+        for (let n=node;n;n=n.parentElement) alpha*=Number(doc.defaultView.getComputedStyle(n).opacity);
+        if (alpha<=.5) return false;
+        node=doc.defaultView.frameElement;
+        if (!node?.clientWidth || !node.clientHeight) return false;
+        const frame=node.getBoundingClientRect();
+        x=frame.x+x*frame.width/node.clientWidth;
+        y=frame.y+y*frame.height/node.clientHeight;
+      }
+      return document.elementFromPoint(x,y)===el;
     };
   });
   async function clickApp(route) {
