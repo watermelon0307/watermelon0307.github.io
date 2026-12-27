@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在已授權的真人群聊輸入 @，按邀請人辨認同名角色，確認指定對象再送出。">
+<title>餘溫｜群聊 @ 點名</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#list">叫出名單</a><a href="#choose">篩選</a><a href="#chosen">選擇</a><a href="#posted">送出</a><a href="#answer">回覆</a><a href="#stale">重選</a>
+</div></nav>
+<main>
+<section id="list">
+<header><span>餘溫　真人群聊</span><span>01 / 06</span></header>
+<h1>用 @ 找群裡的角色</h1>
+<p>進入真人群聊，確認全員已授權。在訊息開頭打 @，就能看到可以點名的角色。</p>
+<figure><img src="warmth-room-at/list.png" width="390" height="844" alt="社團小書房有兩位阿澄，輸入框上方分別標示小文帶來和青葉帶來。"></figure>
+<p class="note">名單只在這個群裡篩選。可以繼續打名字，或用鍵盤按 ↓ 進入名單，左右鍵換人。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="#choose">試試全形輸入</a></footer>
+</section>
+<section id="choose">
+<header><span>餘溫　真人群聊</span><span>02 / 06</span></header>
+<h2>先寫好問題也可以</h2>
+<p>例如「＠阿澄，這週社團想一起做什麼？」。半形 @ 和全形 ＠ 都能用。</p>
+<figure><img src="warmth-room-at/choose.png" width="390" height="844" alt="輸入框已有完整問題，上方仍有兩位阿澄可選。"></figure>
+<p class="note">只打名字還沒有指定。點選角色或在選項上按 Enter 才會選定，按 Esc 隱藏名單並保留文字。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="#chosen">核對邀請人</a></footer>
+</section>
+<section id="chosen">
+<header><span>餘溫　真人群聊</span><span>03 / 06</span></header>
+<h2>看清楚誰帶來的</h2>
+<p>點「青葉帶來」的阿澄。上方會顯示「只請這位回覆」，輸入框保留後面的問題。</p>
+<figure><img src="warmth-room-at/chosen.png" width="390" height="844" alt="只有青葉的阿澄出現在點名列，問題還留在輸入框。"></figure>
+<p class="note">群友都看得到這句話。若使用官方模型離線代答，會用到發問者的額度。送出前可按 × 取消點名。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="#posted">核對後送出</a></footer>
+</section>
+<section id="posted">
+<header><span>餘溫　真人群聊</span><span>04 / 06</span></header>
+<h2>確認好再送出</h2>
+<p>在同一分頁返回再進群，確認草稿和點名對象。按送出，氣泡上方會標明角色和邀請人。</p>
+<figure><img src="warmth-room-at/posted.png" width="390" height="844" alt="已送出一則問題，氣泡上方標明點名阿澄，青葉帶來。"></figure>
+<p class="note">如果你先引用一則訊息，點名後仍可一併送出。原文變更時，請先核對再重新引用。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="#answer">看看回覆</a></footer>
+</section>
+<section id="answer">
+<header><span>餘溫　真人群聊</span><span>05 / 06</span></header>
+<h2>認出這次的回答</h2>
+<p>看角色訊息上的「回覆這次點名」。同名的另一位角色不會接手這道點名。</p>
+<figure><img src="warmth-room-at/answer.png" width="390" height="844" alt="青葉的阿澄回覆手作社的話題，原問題保留在上方。"></figure>
+<p class="note">這是隔離測試群的實際模型回覆。回覆內容和速度依角色及可用模型而異，點名不會替人開啟代答。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="#stale">遇到授權變更</a></footer>
+</section>
+<section id="stale">
+<header><span>餘溫　真人群聊</span><span>06 / 06</span></header>
+<h2>角色離開怎麼辦</h2>
+<p>另一個例子裡，原角色已離開。送出前會提醒重新選擇，問題留在輸入框裡。</p>
+<figure><img src="warmth-room-at/stale.png" width="390" height="844" alt="原角色離開後，點名列提示請重新選擇角色，草稿仍保留。"></figure>
+<p class="note">按 × 可取消點名。要換人，請在問題開頭再輸入 @ 並重新選擇。未指定的訊息按普通群聊規則處理。</p>
+<footer><span>群聊 @ 點名 · 手機操作圖</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

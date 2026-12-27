@@ -35,9 +35,15 @@ function ask(text,kind,owner=false,host=true) {
       assert.ok((draft.sys+draft.pr).includes(part),part)
     assert.equal(draft.sys.includes('別猜行蹤'),away)
     assert(!draft.pr.includes(old.body))
-    if(kind!=='who')assert(draft.pr.includes((question.yes?'就是':'並非')+'帶你來的人'))
+    assert(draft.pr.includes('只報邀請人的名字「小麥」'))
+    if(kind!=='who'){
+      assert(draft.pr.includes((question.yes?'就是':'並非')+'邀請人'))
+      assert(draft.pr.includes(question.yes?'先肯定':'先否認'))
+      assert.equal(draft.pr.includes('兩人不同'),kind==='host'&&!host)
+    }
     check=answer=>clean(answer,self,new Set([self,mine,'春生','小麥田']),owner,[],
       {...draft.address,otherNames:['文仔']})
+    if(!host)assert.equal(check('不是。群主是小麥帶我來的。'),'')
     for(const answer of ['春生。','是小麥田！','不是小麥。','小麥不是邀請人。','小麥？','阿澄：春生啊。'])
       assert.equal(check(answer),'',answer)
     assert.equal(check('阿澄：是小麥帶我來的。'),'是小麥帶我來的。')
@@ -62,7 +68,7 @@ for(const owner of [true,false]){
   }
 }
 const peerAsking=ask('我是你的邀請人嗎？','me',false,false)
-for(const line of ['是啊，你帶我來的，我還記得小麥。','對，小麥帶我來的。','其實是你，還有小麥。','小麥是群主。'])
+for(const line of ['是啊，你帶我來的，我還記得小麥。','對，小麥帶我來的。','其實是你，還有小麥。','小麥是群主。','不是，群主是小麥。'])
   assert.equal(peerAsking(line),'',line)
 for(const line of ['不是啊，是小麥。','小麥不是群主，是小麥帶我來的。','小麥帶我來的，不是你。'])
   assert.equal(peerAsking(line),line,line)
@@ -72,6 +78,16 @@ for(const line of ['小麥不是群主。','小麥並不是群主。','不是群
 const ownReply=ask('我是你的邀請人嗎？','me',true,true)
 assert.equal(ownReply('沒錯，小麥帶我來的。'),'沒錯，小麥帶我來的。')
 assert.equal(ownReply('不是啦，小麥帶我來的。'),'')
+// The character speaks in the first person. Do not repeat the question's
+// second person as the invitee or reverse the direction of the invitation.
+const askedWho=ask('阿澄，誰帶你進群？','who',false,false)
+for(const answer of ['是小麥帶你來的。','摺起來！群主不是帶你來的人，是小麥帶你來的。',
+  '小麥把妳拉進群的。','小麥邀請您加入的。','是小麦邀请你来的。','你是被小麥帶進群的。',
+  '摺起來！群主不是我邀請的，是小麥邀請的我。','不是啦，群主不是我帶來的。是小麥帶我來的。','你是我邀請進群的，小麥。',
+  '我邀請小麥進群的。','我把小麥帶進來的。','小麥 invited you.','I invited 小麥.'])
+  assert.equal(askedWho(answer),'',answer)
+for(const answer of ['小麥。','小麥邀請我的。','我跟你說，是小麥帶我進群的。','小麥 invited me.'])
+  assert.equal(askedWho(answer),answer,answer)
 const standard=(options={},window=lines)=>{
   const x=select(window,{...opts,directName:direct(target.body),...options})
   assert.equal(x.invitation,undefined)

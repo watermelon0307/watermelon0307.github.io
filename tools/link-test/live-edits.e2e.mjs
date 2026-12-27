@@ -61,8 +61,9 @@ async function measure({p,room,viewer,row,first,other,tail,list,edit}){
 
 async function test(){
   const viewer=await account('小文'),author=await account('小文'),owner=await account('小禾');
-  const history=['revHistory','revOlder','revLate','revLocal'].includes(mode);
-  const extra=history?(mode==='revHistory'?104:45):0;
+  const history=['revHistory','revTheme','revOlder','revLate','revLocal'].includes(mode);
+  const longHistory=mode==='revHistory'||mode==='revTheme';
+  const extra=history?(longHistory?104:45):0;
   const members=[author,owner];
   if(extra>80)members.push(await account('阿林'));
   for(const u of members){
@@ -90,6 +91,8 @@ async function test(){
     tail=await sender.rpc('send',{...opts,p_kind:'text',p_body:'排練記錄 '+(i+1),p_client_id:randomUUID()});
   }
   const p=await openPeer(viewer,width,{exactViewport:true});
+  if(mode==='revTheme')await p.evaluate(()=>localStorage.setItem('warmth.chat.look',
+    JSON.stringify({bub:{all:{q:{shape:'pill',mine:'grass',theirs:'lemon'}}}})));
   const frame=p.frameLocator('iframe[src*="Link.html"]').last(),q=s=>frame.locator(s);
   const row=m=>q('.lk-msg[data-id="'+m.id+'"] [data-menu]').first();
   const quote=q('.lk-msg[data-id="'+cite.id+'"] .lk-quote').first();
@@ -143,7 +146,7 @@ async function test(){
       assert(await lastNode.evaluate(el=>el.isConnected));
       assert.equal(viewer.errors,0);
     };
-    if(mode==='revHistory'){
+    if(longHistory){
       for (let page=0;page<2;page++){
         const before=await rows.count();
         await scroll();
@@ -151,7 +154,15 @@ async function test(){
       }
       await quote.filter({hasText:first.body}).waitFor();
       if(process.env.REVISION_TIMING==='1')return measure({p,room,viewer,row,first,other,tail,list,edit});
+      if(mode==='revTheme'){
+        const bounds=el=>[!!el.closest('.gk-own'),el.closest('.lk-msg').matches('.g-first'),
+          el.closest('.lk-msg').matches('.g-last')];
+        assert.deepEqual(await row(first).evaluate(bounds),[true,true,false]);
+        assert.deepEqual(await row(cite).evaluate(bounds),[true,false,true]);
+        assert.deepEqual(await row(other).evaluate(bounds),[true,true,true]);
+      }
       const anchor=await row(other).elementHandle();
+      const wrapper=mode==='revTheme'?await anchor.evaluateHandle(el=>el.closest('.gk-own')):null;
       await anchor.evaluate(el=>{
         el.focus({preventScroll:true});
         window.lostFocus=false;
@@ -180,6 +191,13 @@ async function test(){
         assert(visited.includes(first.id)&&visited.includes(tail.id));
         assert(await anchor.evaluate(el=>el.isConnected&&el.ownerDocument.activeElement===el&&!window.lostFocus),
           'editing a different row must preserve keyboard focus');
+        if(wrapper){
+          assert(await anchor.evaluate((el,w)=>w.isConnected&&w===el.closest('.gk-own'),wrapper));
+          assert(await row(first).evaluate(el=>el.closest('.lk-msg').matches('.g-first:not(.g-last)')));
+          assert(await row(cite).evaluate(el=>el.closest('.lk-msg').matches('.g-last:not(.g-first)')));
+          assert.equal(await q('#lk-msgs .gk-own .gk-own').count(),0);
+          console.log('✓ Group bubble wrappers, sender grouping and keyboard focus remain stable');
+        }
         return console.log('✓ Two concurrent pages, each ID checked once. Unchanged rows kept',visited.length);
       }finally{barrier.release();}
     }

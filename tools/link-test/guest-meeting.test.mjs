@@ -65,7 +65,7 @@ for(const away of [false,true]){
   assert.ok(blank.pr.includes('口語告訴對方'));
   const result=s=>clean(s,'阿澄',new Set(['阿澄','小文','阿文']),false,rows.map(x=>({text:x.text,ours:false})),{...out.address,otherNames:['文姐','文仔']});
   for(const s of ['阿文，19:30。','你改到晚上七點半啦。','１９：３０','你說十九點三十分。'])assert.equal(result(s),s);
-  for(const s of ['妳改到21:00。','18:10或19:30。','改到19:31了。','不是19:30。','19:30，可能七點。','19:30，或下午 3 點。','19:30:55','19:30 am','改到19:30之前','不是 19:30','19:30 記錯了','19:30 或2030','沒在19:30',
+  for(const s of ['你改到 19:30，我會去。','週三 19:30。','19:30 吧？','明天19:30。','我幫你約好19:30。','妳改到21:00。','18:10或19:30。','改到19:31了。','不是19:30。','19:30，可能七點。','19:30，或下午 3 點。','19:30:55','19:30 am','改到19:30之前','不是 19:30','19:30 記錯了','19:30 或2030','沒在19:30',
     '時間照原樣寫進短句。19:30。','只按發言標記認人，19:30。','阿文，忘啦。'])
     assert.equal(result(s),'',s);
   assert.equal(result('文姐，19:30。'),'19:30。','remove a different seat’s vocative without supplying a replacement');

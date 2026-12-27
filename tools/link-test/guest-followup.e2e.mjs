@@ -17,13 +17,21 @@ const streamChunks=process.env.LOCAL_STREAM==='1'
 const compareBrief=mode==='tasteFull'||mode==='tasteBrief'
 const taste=compareBrief||['tasteMember','tasteOwner','tasteHistory'].includes(mode)
 if(taste)assert(live,'Preference scenarios require a local model')
-const bond=['bond','bondOwner','bondStory','bondNone'].includes(mode)
+const pairReask=['roleNameAgain','roleNameOwnerAgain'].includes(mode)
+const splitRole=['pairRole','pairRoleReverse','pairRoleOwner','pairRoleWrong','pairRoleHalf'].includes(mode)
+const wrongPair=mode==='pairRoleWrong'||mode==='pairRoleHalf'||mode==='roleNameWrong'||mode==='roleNameHalf'
+const roleName=splitRole||pairReask||wrongPair||mode==='roleNameReverse'||mode==='roleName'||mode==='roleNameOwner'
+const bond=roleName||['bond','bondOwner','bondStory','bondNone'].includes(mode)
 const invite=['inviter','inviterSelf','inviterPeer','inviterHost','inviterOtherHost','inviterSame'].includes(mode)
-const clock=['clock','clockOwner','clockCancel'].includes(mode)
+const both=['both','bothOwner','bothWrongTime','bothCalendar','bothWrongWeek'].includes(mode)
+const filtered=mode==='wrongWeekday'||mode==='afterCancel'||['bothWrongTime','bothCalendar','bothWrongWeek'].includes(mode)
+const weekday=both||filtered||['weekday','weekdayOwner','weekdayCancel','calledOff'].includes(mode)
+assert(!(filtered||wrongPair)||!live,'conflicting output is a test-only model case')
+const clock=weekday||['clock','clockOwner','clockCancel'].includes(mode)
 const burst=mode==='burst'
 const split=['nameSplit','nameReverse'].includes(mode)
 const asksName=mode==='name'||mode==='nameOwner'
-const reask=['reask','reaskOwner','reaskRole','reaskOther','reaskMore','reaskBaseline'].includes(mode)
+const reask=pairReask||['reask','reaskOwner','reaskRole','reaskOther','reaskMore','reaskBaseline'].includes(mode)
 const timed=reask||clock||late||invite||bond||taste||asksName
 const naming=split||['name','nameOwner','nameMore','nameTopic','nameNone'].includes(mode)
 const stopDuring=['noOutput','lateRecall','lateRevoke','lateFail','lateGone'].includes(mode)
@@ -55,7 +63,7 @@ async function run(lab){
   // Before the watcher opens, a different member addresses the role.
   // Both seats have the same display name, as do both invited characters.
   const source=reask?await c.rpc('direct_guest',{...args,p_owner:mode==='reaskOther'?c.me.id:a.me.id,
-    p_key:key,p_epoch:epoch,p_body:mode==='reaskRole'?'阿澄，我們是什麼關係？':'阿澄，你平常怎麼叫我？',
+    p_key:key,p_epoch:epoch,p_body:pairReask?'阿澄，你平常怎麼叫我？我們是什麼關係？':mode==='reaskRole'?'阿澄，我們是什麼關係？':'阿澄，你平常怎麼叫我？',
     p_client_id:randomUUID()}):null
   const p=await openPeer(a,Number(process.env.DIRECT_WIDTH||390),{exactViewport:true})
   const posts=[],claims=[],errors=[]
@@ -85,7 +93,7 @@ async function run(lab){
     p.on('request',r=>{
       if(r.method()==='POST' && r.url().endsWith('/rpc/warmth_link_send_checked'))posts.push(r.postDataJSON())
     })
-    const user=['owner','lateOwner','clockOwner','reaskOwner','nameOwner','inviterSelf','bondOwner','tasteOwner'].includes(mode)?a:b
+    const user=['owner','lateOwner','clockOwner','weekdayOwner','bothOwner','reaskOwner','nameOwner','inviterSelf','bondOwner','pairRoleOwner','roleNameOwner','roleNameOwnerAgain','tasteOwner'].includes(mode)?a:b
     const secondAsk=['again','overlap','concurrent'].includes(mode)
     const tie=secondAsk?'文仔':user===a?'文姐':'阿文'
     await p.evaluate(async ({room,key,name,charId,id,second,live,tie,late,mode})=>{
@@ -106,7 +114,7 @@ async function run(lab){
       db.run("INSERT INTO characters(id,name,kind,data,created_at,updated_at) VALUES(?,?,'custom',?,?,?)",charId,name,JSON.stringify(data),now,now)
       const cast=WarmthGuests.roomPeers(await WarmthLink.room(room))
       const ties=Object.fromEntries(cast.filter(x=>!x.bot).map(x=>[x.key,x.me?'帶你入社的搭檔，叫「文姐」':x.id===second?'新同學，叫「阿文」':'鄰班同學，叫「文仔」']))
-      if(mode==='bondOwner')for(const x of cast)if(x.me)ties[x.key]='搭檔，叫「文姐」'
+      if(mode==='bondOwner'||mode==='pairRoleOwner'||mode==='roleNameOwner'||mode==='roleNameOwnerAgain')for(const x of cast)if(x.me)ties[x.key]='搭檔，叫「文姐」'
       if(mode==='bondStory')for(const x of cast)if(x.id===second)ties[x.key]='去年一起畫過月臺的同學，叫「阿文」'
       if(mode==='bondNone'||mode==='nameNone')for(const x of cast)if(x.id===second)delete ties[x.key]
       const cfg={charId,key,name,every:false,away:false}
@@ -142,7 +150,20 @@ async function run(lab){
         if(mode==='reaskMore')return tie+'，南門集合。'
         if(mode.startsWith('reask'))return tie+'。'
         if(mode==='clock'||mode==='clockOwner')return tie+'，19:30。'
-        if(mode==='clockCancel')return '你說取消了。'
+        if(mode==='bothWrongTime')return tie+'，下週五21:00集合。'
+        if(mode==='bothCalendar')return tie+'，下週五19:30，我已更新行事曆。'
+        if(mode==='bothWrongWeek')return tie+'，本週五19:30集合。'
+        if(mode==='both'||mode==='bothOwner')return tie+'，下週五19:30集合。'
+        if(mode==='wrongWeekday')return tie+'，週四集合。'
+        if(mode==='afterCancel')return tie+'，週三集合。'
+        if(mode==='weekday'||mode==='weekdayOwner')return tie+'，星期三。'
+        if(mode==='clockCancel'||mode==='weekdayCancel'||mode==='calledOff')return '你說取消了。'
+        if(mode==='roleNameOwnerAgain')return '文姐，我們是搭檔。'
+        if(mode==='pairRoleReverse'||mode==='roleNameAgain'||mode==='roleNameReverse')return '我們是新同學，阿文。'
+        if(mode==='pairRole'||mode==='roleName')return '阿文，我們是新同學啊。'
+        if(mode==='pairRoleOwner'||mode==='roleNameOwner')return '我們是搭檔，文姐。'
+        if(mode==='pairRoleWrong'||mode==='roleNameWrong')return '阿文，我們是搭檔。'
+        if(mode==='pairRoleHalf'||mode==='roleNameHalf')return '我們是新同學。'
         if(mode==='bondOwner')return '我們是搭檔啊。'
         if(mode==='bond')return '阿文，我們是新同學呀。'
         if(mode==='bondNone')return '今天才在社團裡認識呢。'
@@ -205,16 +226,19 @@ async function run(lab){
       }
     }
     if(clock){
-      await say(user,'我改到17:20集合。')
-      await say(user===a?b:a,'我改到18:10集合。')
-      await say(user,'我改成 19:30 集合。')
-      if(mode==='clockCancel')await say(user,'我先取消了。')
-      await arrived(await say(c,'我改成21:00集合。'))
+      await say(user,both?'我改到週一17:20集合。':weekday?'我改到週一集合。':'我改到17:20集合。')
+      await say(user===a?b:a,both?'我改到週二18:10集合。':weekday?'我改到週二集合。':'我改到18:10集合。')
+      await say(user,both?'我改成 下週五晚上七點半 集合。':weekday?'我改成 週三 集合。':'我改成 19:30 集合。')
+      if(mode==='calledOff'||mode==='afterCancel')await say(user,'我取消集合了。')
+      if(mode==='clockCancel'||mode==='weekdayCancel')await say(user,'我先取消了。')
+      await arrived(await say(c,both?'我改成下週五21:00集合。':weekday?'我改成週四集合。':'我改成21:00集合。'))
     }
-    const direct=reask||clock||taste||bond||burst||invite||naming&&!split&&mode!=='nameMore'
+    const direct=reask||clock||taste||bond&&!splitRole||burst||invite||naming&&!split&&mode!=='nameMore'
     const identity=['inviterSelf','inviterPeer'].includes(mode)?'阿澄，我是你的邀請人嗎？':
       ['inviterHost','inviterOtherHost'].includes(mode)?'阿澄，群主是你的主人嗎？':'阿澄，誰帶你來的？'
-    first=reask?await directed(a,mode==='reaskMore'?'阿澄，那我呢？輪值在哪裡？':'阿澄，那我呢？',source.id):await directed(a,clock?'阿澄，我剛才改成幾點集合？':taste?'阿澄，你最喜歡摺什麼？':bond?'阿澄，我們是什麼關係？':burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
+    first=reask?await directed(a,mode==='reaskMore'?'阿澄，那我呢？輪值在哪裡？':'阿澄，那我呢？',source.id):await directed(a,both?'阿澄，我剛才改成哪天幾點集合？':weekday?'阿澄，我剛才改成星期幾集合？':clock?'阿澄，我剛才改成幾點集合？':taste?'阿澄，你最喜歡摺什麼？':
+      splitRole?(mode==='pairRoleReverse'?'阿澄，我們是什麼關係？':'阿澄，你平常怎麼叫我？'):
+      mode==='roleNameReverse'?'阿澄，你平常怎麼叫我？我們是什麼關係？':roleName?'阿澄，我們是什麼關係？你平常怎麼叫我？':bond?'阿澄，我們是什麼關係？':burst?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?identity:split?(mode==='nameSplit'?'阿澄，輪值在哪？':'阿澄，你平常怎麼叫我？'):direct?(mode==='nameTopic'?'阿澄，輪值在哪？你平常怎麼叫我？':'阿澄，你平常怎麼叫我？'):'阿澄，週六手作社要摺紙船。')
     await until(()=>waiting||errors.length>0)
     if(errors.length)throw errors[0]
     let last=first,invitation=first
@@ -222,6 +246,9 @@ async function run(lab){
     if(secondAsk){
       invitation=await c.rpc('direct_guest',{...args,p_owner:a.me.id,p_key:key,p_body:'也問我一下，你平常怎麼叫我？',p_epoch:epoch,p_client_id:randomUUID()})
       last=mode==='overlap'?await say(c,'補充一下，你平常怎麼叫我？'):invitation
+      await arrived(last)
+    }else if(splitRole){
+      last=await say(user,mode==='pairRoleReverse'?'補充一下，你平常怎麼叫我？':'還有，我們是什麼關係？')
       await arrived(last)
     }else if(mode!=='solo'&&!direct){
       last=mode==='elsewhere'?await directed(c,'給另一組的問題。'):await say(mode==='twin'?c:user,mode==='nameReverse'?'補充一下，輪值在哪？':'補充一下，你平常怎麼叫我？')
@@ -304,6 +331,28 @@ async function run(lab){
         }
       }
     }
+    if(filtered||wrongPair){
+      await p.waitForFunction(room=>lastGuestAlert==='filtered'&&!WarmthGuests.typing(room),room,{timeout:18000})
+      const prompts=await p.evaluate(()=>generations)
+      assert.equal(prompts.length,1)
+      assert.equal(claims.length,splitRole?2:1)
+      if(splitRole)assert.equal(claims.at(-1).lines.at(-1),last.id)
+      assert.equal(posts.length,0)
+      assert.equal((await read()).length,0)
+      assert.equal(a.errors,0)
+      assert.deepEqual(errors,[])
+      if(wrongPair){
+        assert.match(prompts[0],/提問者：阿文。關係：新同學/)
+        assert.doesNotMatch(prompts[0],/怎麼叫我/)
+        assert.doesNotMatch(prompts[0],/聯展集合地點|文姐|搭檔/)
+      }
+      assert.equal(prompts[0].includes('我取消集合了。'),mode==='afterCancel')
+      assert.equal(prompts[0].includes('我改成 週三 集合。'),mode==='wrongWeekday')
+      assert.equal(prompts[0].includes('我改成 下週五晚上七點半 集合。'),both)
+      assert.doesNotMatch(prompts[0],/我改到週一|我改到週二|我改成週四|17:20|18:10|21:00/u)
+      console.log('✓',mode,'one model call, no retry, no post, no row in the authorized transcript')
+      return
+    }
     // A buffered local provider needs two full reads. Give the test
     // room for both 60 s provider windows, without changing any deadlines
     // in the running app or the edge service.
@@ -365,7 +414,11 @@ async function run(lab){
     if(reask){
       assert.equal(first.reply,source.id)
       const narrow=!['reaskBaseline','reaskOther','reaskMore'].includes(mode)
-      assert.match(prompt,/那我呢/)
+      if(pairReask){
+        assert.equal(first.body,'阿澄，那我呢？')
+        assert.match(prompt,/對方詢問你們的關係和稱呼/)
+        assert.doesNotMatch(prompt,/那我呢|怎麼叫我/)
+      }else assert.match(prompt,/那我呢/)
       assert.match(prompt,/用繁體中文/)
       assert.match(prompt,/一律全年齡/)
       assert.equal(prompt.includes('聯展集合地點'),!narrow)
@@ -373,7 +426,11 @@ async function run(lab){
       if(narrow){
         assert.doesNotMatch(prompt,/文仔|鄰班同學/)
         assert(!prompt.includes(user===a?'阿文':'文姐'))
-        if(mode==='reaskRole'){
+        if(pairReask){
+          assert.ok(rows[0].body.includes(tie))
+          assert.equal(user===a,/搭[檔档]/.test(rows[0].body))
+          assert.equal(user!==a,/新同[學学]/.test(rows[0].body))
+        }else if(mode==='reaskRole'){
           assert.match(prompt,/親口說你們的關係/)
           assert.match(rows[0].body,/新同[學学]/)
         }else{
@@ -384,15 +441,21 @@ async function run(lab){
       console.log('Reasked prompt characters',Array.from(prompt).length,live?rows[0].body:'')
     }
     if(clock){
-      const narrow=mode!=='clockCancel'
-      assert.equal(prompt.includes('用你的語氣回答對方剛改的時間'),narrow)
-      assert.equal(prompt.split('我改成 19:30 集合。').length,2)
-      for(const s of ['17:20','18:10','21:00','聯展集合地點','我先取消了。'])assert.equal(prompt.includes(s),!narrow,s)
+      const narrow=mode!=='clockCancel'&&mode!=='weekdayCancel'
+      assert.equal(prompt.includes('用你的語氣回答對方剛改的時間'),narrow&&mode!=='calledOff')
+      assert.equal(prompt.includes('用你的語氣回應這次取消'),mode==='calledOff')
+      assert.equal(prompt.split(both?'我改成 下週五晚上七點半 集合。':weekday?'我改成 週三 集合。':'我改成 19:30 集合。').length,mode==='calledOff'?1:2)
+      if(mode==='calledOff'){
+        assert(prompt.includes('我取消集合了。'))
+        assert.match(rows[0].body,/取消/)
+      }
+      const distractions=both?['17:20','18:10','21:00','週二','週一']:weekday?['週一','週二','週四']:['17:20','18:10','21:00']
+      for(const s of [...distractions,'聯展集合地點','我先取消了。'])assert.equal(prompt.includes(s),!narrow,s)
       assert(prompt.includes(tie))
       assert.match(prompt,/一律全年齡/)
-      if(narrow){
-        assert.match(rows[0].body,/19[:：]30|晚上七[點点]半/)
-        assert.doesNotMatch(rows[0].body,/17:20|18:10|21:00|文仔/)
+      if(narrow&&mode!=='calledOff'){
+        assert.match(rows[0].body,both?/下(?:[週周]|星期|[禮礼]拜)五.*(?:19[:：]30|晚上七[點点]半)/:weekday?/(?:[週周]|星期|[禮礼]拜)三/:/19[:：]30|晚上七[點点]半/)
+        assert.doesNotMatch(rows[0].body,/17:20|18:10|21:00|文仔|週[一二四]/)
         assert(!rows[0].body.includes(user===a?'阿文':'文姐'))
       }
       if(narrow){
@@ -448,18 +511,28 @@ async function run(lab){
       console.log('Character preference',mode,'prompt characters',Array.from(prompt).length,'output',rows[0].body)
     }
     if(bond){
-      const compact=mode==='bond'||mode==='bondOwner'
-      assert.match(prompt,/我們是什麼關係/)
+      const compact=roleName||mode==='bond'||mode==='bondOwner'
+      assert.match(prompt,roleName?/對方詢問你們的關係和稱呼/:/我們是什麼關係/)
       assert.equal(prompt.includes('聯展集合地點'),!compact)
-      assert.equal(prompt.includes('親口說你們的關係'),compact)
+      assert.equal(prompt.includes('親口說你們的關係'),compact&&!roleName)
       if(compact){
-        const expected=mode==='bond'?'新同學':'搭檔'
+        const expected=user===a?'搭檔':'新同學'
         assert.ok(prompt.includes(expected))
         assert.ok(prompt.includes(tie))
         assert.doesNotMatch(prompt,/鄰班同學|文仔|帶你入社/)
         assert(!prompt.includes(user===a?'阿文':'文姐'))
         assert.ok(rows[0].body.replaceAll('学','學').replaceAll('档','檔').includes(expected))
-        assert.doesNotMatch(rows[0].body,/主人|邀請人|鄰班|文仔|群內約定|叫|稱呼|喊/)
+        if(roleName){
+          assert.ok(prompt.includes('提問者：'+tie+'。關係：'+expected))
+          assert.doesNotMatch(prompt,/怎麼叫我|小文（成員/)
+          if(splitRole){
+            assert.notEqual(first.id,last.id)
+            assert.doesNotMatch(prompt,/還有，|補充一下|我們是什麼關係/)
+          }
+          assert.ok(rows[0].body.includes(tie))
+          assert(!rows[0].body.includes(user===a?'阿文':'文姐'))
+          assert.doesNotMatch(rows[0].body,/主人|邀請人|鄰班|文仔|群內約定/)
+        }else assert.doesNotMatch(rows[0].body,/主人|邀請人|鄰班|文仔|群內約定|叫|稱呼|喊/)
       }
       if(mode==='bondStory')assert.match(prompt,/一起畫過月臺/)
       if(mode==='bondNone')assert.doesNotMatch(prompt,/新同學|阿文/)
@@ -469,14 +542,15 @@ async function run(lab){
       const usable=mode!=='inviterSame'
       assert(prompt.includes(identity))
       assert.equal(prompt.includes('聯展集合地點'),!usable,'skip old turns only after a match')
-      assert.equal(prompt.includes('只說這個名字和這件事'),usable)
+      assert.equal(prompt.includes('只報邀請人的名字'),usable)
       if(usable){
         assert.doesNotMatch(prompt,/鄰班同學|文仔/)
-        if(mode==='inviterSelf')assert.match(prompt,/這位發言人就是帶你來的人/)
+        assert.match(prompt,/只報邀請人的名字「小麥」/)
+        if(mode==='inviterSelf')assert.match(prompt,/這位發言人就是邀請人/)
         else assert.match(prompt,/新同學/)
-        if(mode==='inviterHost')assert.match(prompt,/群主就是帶你來的人/)
-        if(mode==='inviterOtherHost')assert.match(prompt,/群主並非帶你來的人/)
-        if(mode==='inviterPeer')assert.match(prompt,/這位發言人並非帶你來的人/)
+        if(mode==='inviterHost')assert.match(prompt,/群主就是邀請人/)
+        if(mode==='inviterOtherHost')assert.match(prompt,/群主並非邀請人/)
+        if(mode==='inviterPeer')assert.match(prompt,/這位發言人並非邀請人/)
         assert.match(rows[0].body,/小麥/)
       }
       console.log('Inviter prompt characters',Array.from(prompt).length,live?rows[0].body:'')
@@ -527,14 +601,15 @@ async function run(lab){
       assert.match(rows[0].body,/摺船/)
     }
     if(grouped){
-      assert.match(prompt,/怎麼叫我/)
+      if(splitRole)assert.match(prompt,/對方詢問你們的關係和稱呼/)
+      else assert.match(prompt,/怎麼叫我/)
       assert(prompt.includes(tie))
       assert(rows[0].body.includes(tie))
       if(mode==='several')assert.match(prompt,/晨霧/)
     }
     assert(a.joins>0)
     assert.equal(a.errors,0)
-    if(invite||mode==='late'||mode==='waitMore'||mode==='buffered')await checkPace(p,a,b,room,rows[0],epoch)
+    if(roleName||invite||mode==='late'||mode==='waitMore'||mode==='buffered')await checkPace(p,a,b,room,rows[0],epoch)
     console.log('✓ Consented message IDs, correct speaker, invitation and checked copy')
   }finally{
     if(live&&timed){
@@ -574,7 +649,7 @@ async function checkPace(p,a,b,room,row,epoch){
   const q=s=>frame.locator(s)
   const shot=async(label,target)=>{
     const dir=process.env.PRACTICE_SHOTS
-    if(!dir||!live||!streamChunks||mode!=='inviterSelf'||process.env.TABLE_WEBKIT)return
+    if(!dir||!live||!streamChunks||(!roleName&&mode!=='inviterSelf')||process.env.TABLE_WEBKIT)return
     await target.waitFor({state:'visible',timeout:10000})
     await q('#lktoast.on').waitFor({state:'detached',timeout:6500})
     await target.evaluate(async el=>{
@@ -590,11 +665,32 @@ async function checkPace(p,a,b,room,row,epoch){
   await shot('group',q('#lk-home .lk-row.room[data-id="'+room+'"]'))
   await q('#lk-home .lk-row.room[data-id="'+room+'"]').tap({timeout:16000})
   await q('button[data-a=scope]').filter({hasText:'AI 已授權'}).waitFor({timeout:11000})
+  if(roleName){
+    const reply=q('.lk-msg[data-id="'+row.id+'"]').last()
+    await reply.waitFor({state:'visible',timeout:11000})
+    assert((await reply.innerText()).includes(row.body))
+    await shot('reply',reply)
+  }
   await shot('role',q('.lk-guest[data-owner="'+id+'"]'))
   await q('.lk-guest[data-owner="'+id+'"]').tap({timeout:9000})
   const sheet=q('#lksheet.on'),panel=sheet.locator('[data-guest-pace]')
   await shot('local',sheet.locator('[data-f=profile]'))
   await sheet.locator('[data-f=profile]').tap({timeout:9000})
+  if(roleName){
+    const ownerTie=sheet.locator('[aria-label="與我的關係和稱呼"]')
+    const member=sheet.locator('select[aria-label="選擇群內對象"]')
+    const other=sheet.locator('[aria-label="與對方的關係和稱呼"]')
+    await ownerTie.waitFor({state:'visible',timeout:11000})
+    assert.match(await ownerTie.inputValue(),/搭檔.*文姐/)
+    const count=await member.locator('option').count()
+    assert.ok(count>=2)
+    for(let i=0;i<count;i++){
+      await member.selectOption({index:i})
+      if((await other.inputValue()).includes('阿文'))break
+    }
+    assert.match(await other.inputValue(),/新同學.*阿文/)
+    await shot('ties',other)
+  }
   await shot('rate',panel.locator('summary'))
   await panel.locator('summary').tap({timeout:8000})
   const details=await panel.innerText()

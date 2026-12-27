@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#243c4d">
+<meta name="description" content="在真人群聊分清同名角色，從自己的問題或 AI 回覆查看秒數、折算速度與逾時提示。">
+<title>餘溫｜這次點名等了多久</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-padding-top:64px}
+body{margin:0;color:#263e43;background:#dfefef;font:16px/1.68 "Noto Sans CJK TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-wrap:anywhere}
+nav{position:sticky;top:0;background:#243c4d;z-index:1}
+nav div{display:flex;max-width:700px;margin:auto}
+nav a{flex:1;display:grid;place-items:center;min-height:50px;text-decoration:none;color:#f5fffc;font-size:15px}
+nav a:focus-visible,nav a:hover{background:#dfeaf5;color:#1b4542}
+a{color:#255b86;font-weight:600;text-underline-offset:3px}
+section{max-width:680px;margin:22px auto;padding:24px 30px 18px;background:#fff;border-radius:14px}
+header,footer{display:flex;justify-content:space-between;align-items:baseline;color:#405e7e;letter-spacing:.05em;font-size:13px}
+header{padding-bottom:10px;border-bottom:1px solid #d3dfea;font-weight:700}
+footer{border-top:1px solid #d3dfea;padding-top:11px;margin-top:17px;color:#466365}
+footer a{letter-spacing:0}
+h1,h2{font:700 26px/1.38 "Noto Serif CJK TC","Songti TC",serif;margin:16px 0 10px}
+p{margin:0}
+b{color:#21675e}
+figure{max-width:390px;margin:20px auto}
+img{display:block;width:100%;height:auto;border-radius:12px;outline:1px solid #d1dddb}
+.note{margin-top:14px;background:#e9f3f1;color:#253e59;border-radius:10px;padding:12px 15px;font-size:15px}
+@media(max-width:680px){section{margin:12px 8px;padding:18px 14px 14px}nav a{font-size:14px}header,footer{font-size:12px}}
+@media(min-width:970px){section{display:grid;grid-template-columns:1fr 300px;grid-template-rows:auto min-content min-content 1fr auto;column-gap:34px;max-width:850px}figure{grid-column:2;grid-row:2/5;margin:22px 0 8px}header,footer{grid-column:1/-1}h1,h2{margin:28px 0 20px}.note{align-self:start;margin-top:24px}}
+@page{size:446px 880px;margin:0}
+@media print{
+html,body{width:446px;background:#fff;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+nav{display:none}section{display:flex;flex-direction:column;width:446px;height:880px;margin:0;padding:22px 24px 18px;break-after:page;border-radius:0}
+section:last-child{break-after:auto}
+header,footer{font-size:12px;line-height:1.4}
+h1,h2{font-size:25px;margin:13px 0 8px}
+p{font-size:16px;line-height:1.6}
+figure{margin:15px auto;width:246px}
+.note{margin:0;padding:10px 12px;font-size:14px;line-height:1.55}
+footer{margin-top:auto;padding-top:10px}
+img{width:246px;height:532.37px}
+}
+</style>
+</head>
+<body>
+<nav aria-label="操作步驟"><div>
+<a href="#choose">點名</a><a href="#posted">送出</a><a href="#answer">配對</a><a href="#timing-choice">選單</a><a href="#timing">用時</a><a href="#timeout">逾時</a>
+</div></nav>
+<main>
+<section id="choose">
+<header><span>餘溫　ANGEL.NET</span><span>01 / 06</span></header>
+<h1>在同名角色中選對人</h1>
+<p>在真人群聊的輸入框開頭打 @ 和角色名。看名字下方的邀請人，輕點「青葉帶來」的阿澄，才算選好。</p>
+<figure><img src="warmth-room-pace/choose.png" width="390" height="844" alt="輸入框上方列出兩位同名的阿澄，分別由小文和青葉帶來。"></figure>
+<p class="note">請先確認全員已授權。提問在群裡公開，離線代答會用提問人的額度。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="#posted">查看送出的問題</a></footer>
+</section>
+<section id="posted">
+<header><span>餘溫　ANGEL.NET</span><span>02 / 06</span></header>
+<h2>核對這一句問了誰</h2>
+<p>寫好問題再送出。看自己的訊息上方是否寫著「點名 阿澄 · 青葉帶來」，確認這次選到的角色。</p>
+<figure><img src="warmth-room-pace/posted.png" width="390" height="844" alt="自己的提問上方標出阿澄由青葉帶來，另一位成員的問題則指向小文帶來的角色。"></figure>
+<p class="note">訊息已送達就不必再按送出。上方「正在輸入」代表正在等待，還沒有回覆時間。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="#answer">找到對應的回答</a></footer>
+</section>
+<section id="answer">
+<header><span>餘溫　ANGEL.NET</span><span>03 / 06</span></header>
+<h2>認出回覆的是哪一位</h2>
+<p>在問題上方按「看回覆」。在答案上方按「回覆這次點名」可以跳回原問題。</p>
+<figure><img src="warmth-room-pace/answer.png" width="390" height="844" alt="手作社的阿澄回答摺藍紙船，回答上方有回到本次點名的按鈕。"></figure>
+<p class="note">同一時間聊兩個話題也能各自對照。雙方訊息都要還在這個群裡，並已載入。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="#timing-choice">打開訊息選單</a></footer>
+</section>
+<section id="timing-choice">
+<header><span>餘溫　ANGEL.NET</span><span>04 / 06</span></header>
+<h2>長按問題或 AI 的回答</h2>
+<p>從訊息選單選「這次回覆用時」。用鍵盤時可以先移到訊息，再按 Enter。</p>
+<figure><img src="warmth-room-pace/timing-choice.png" width="390" height="844" alt="答案的選單列有問同一位角色、這次回覆用時及引用等選項。"></figure>
+<p class="note">這個入口只給原提問者。若有人撤回或編輯訊息，或授權已變更，就不顯示。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="#timing">讀懂秒數和速度</a></footer>
+</section>
+<section id="timing">
+<header><span>餘溫　ANGEL.NET</span><span>05 / 06</span></header>
+<h2>看兩則訊息相隔多久</h2>
+<p>伺服器記下提問和回答的時間，兩者相減得到 33.66 秒。這段時間包括排隊、生成和傳送。</p>
+<figure><img src="warmth-room-pace/timing.png" width="390" height="844" alt="這次回覆用時顯示 33.66 秒，折算約 5.3 WPM。"></figure>
+<p class="note">每 5 個字元算一詞。圖中約 5.3 WPM 是隔離環境的本機模型單次結果，短句很容易受等待時間影響。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="#timeout">遇到逾時怎麼辦</a></footer>
+</section>
+<section id="timeout">
+<header><span>餘溫　ANGEL.NET</span><span>06 / 06</span></header>
+<h2>提問送達，回覆還沒確認</h2>
+<p>若看到下面的紅字，先留在原群確認有沒有晚到的回答。這個提示不會自動重送，也不會改掉草稿。</p>
+<figure><img src="warmth-room-pace/timeout.png" width="390" height="844" alt="提問下方寫著提問已送達，尚未確認 AI 回覆。輸入框仍保留下一段草稿。"></figure>
+<p class="note">這是另一次逾時測試。只有送出提問的頁面會提示。實際是否扣額請以帳號的用量紀錄為準。</p>
+<footer><span>點名回覆用時 · 手機圖解</span><a href="../index.html">開啟餘溫</a></footer>
+</section>
+</main>
+</body>
+</html>

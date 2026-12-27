@@ -11,7 +11,9 @@ import {withLocalEdge} from './loopback.mjs';
 
 const base=process.env.LOCAL_SUPABASE_URL;
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
-const dir=process.env.FRIEND_SHOTS, width=Number(process.env.DIRECT_WIDTH||390);
+const stalled=process.env.PRACTICE_MODE==='mentionTimeout';
+const mention=stalled||['mention','mentionKeys'].includes(process.env.PRACTICE_MODE);
+const dir=(mention && process.env.PRACTICE_SHOTS)||process.env.FRIEND_SHOTS, width=Number(process.env.DIRECT_WIDTH||390);
 const key='twins-88',name='阿澄',samePeople=width!==390;
 const makeRoom=async()=>{
   const writer=await account('小禾'),a=await account('小文'),b=await account(samePeople?'小文':'青葉');
@@ -37,6 +39,12 @@ const makeRoom=async()=>{
 };
 async function run(lab){
   const {writer,a,b,room,epoch}=await makeRoom();
+  const access=process.env.PRACTICE_MODE==='mentionAccess';
+  let sideRoom;
+  if(access){
+    sideRoom=(await writer.rpc('direct',{p_friend:a.me.id})).room;
+    await a.rpc('send',{p_room:sideRoom,p_kind:'text',p_body:'好友訊息',p_client_id:randomUUID()});
+  }
   const order=(await writer.rpc('room',{p_room:room})).members.filter(m=>!m.me);
   assert.equal(order.length,2);
   const whoA=samePeople&&order[1].id===a.me.id?'小文（成員2）':'小文';
@@ -54,7 +62,10 @@ async function run(lab){
   const side=parallel?await a.rpc('direct_guest',{p_room:room,p_owner:a.me.id,p_key:key,
     p_body:'仙人掌開花了，園藝社怎麼照顧？',p_client_id:randomUUID(),p_epoch:epoch}):null;
   const p=await openPeer(writer,width,{exactViewport:true});
-  const calls=[],wire=[];
+  const calls=[],wire=[],statuses=[];
+  p.on('response',r=>{
+    if(r.request().method()==='POST' && r.url().endsWith('/link/away')) statuses.push(r.status());
+  });
   p.on('request',r=>{
     if (r.method()!=='POST')return;
     if (r.url().endsWith('/link/away'))calls.push(r.postDataJSON());
@@ -92,11 +103,101 @@ async function run(lab){
   };
   await p.evaluate(()=>WarmthOS.nav('Link.html',{}));
   await enter();
-  await choose(a,whoA);
-  await text.fill('這週社團想一起做什麼？');
+  const pick=who=>frame.getByRole('button',{name:'點名 '+name+' · '+who+'帶來',exact:true});
+  const options=q('#lk-at');
+  if(access){
+    await text.fill('@阿澄 試著回覆我');
+    const initial=await pick(whoB).elementHandle();
+    assert(initial,'The role is initially available');
+    await b.rpc('ai',{p_room:room,p_consent:false,p_expected:epoch});
+    await options.waitFor({state:'hidden'});
+    await chip.waitFor({state:'hidden'});
+    assert.doesNotMatch(await text.getAttribute('placeholder'),/@/);
+    await initial.evaluate(btn=>btn.click());
+    assert.equal(await chip.isVisible(),false);
+    assert.equal(await text.inputValue(),'@阿澄 試著回覆我');
+    assert.equal(await options.locator('button').count(),0);
+    await q('#lk-chead button[data-a=back]').tap();
+    await q('#lk-home .lk-row.room[data-id="'+sideRoom+'"]').tap();
+    await q('#lk-msgs').filter({hasText:'好友訊息'}).waitFor();
+    await text.fill('@');
+    assert.doesNotMatch(await text.getAttribute('placeholder'),/@/);
+    assert.equal(await options.isVisible(),false);
+    assert.equal(await chip.isVisible(),false);
+    await q('#lk-chead button[data-a=back]').tap();
+    await q('#lk-home .lk-row.room[data-id="'+room+'"]').tap();
+    await q('button[data-a=scope]').filter({hasNotText:'AI 已授權'}).waitFor();
+    assert.equal(await text.inputValue(),'@阿澄 試著回覆我');
+    assert.equal(await options.isVisible(),false);
+    await text.fill('@');
+    assert.equal(await options.isVisible(),false);
+    assert.equal((await read()).length,0);
+    assert.equal(wire.length,0);
+    assert.equal(calls.length,0);
+    assert.equal(writer.errors,0);
+    assert(writer.joins>0);
+    return console.log('✓ Withdrawing consent dismisses choices and invalidates old taps. No chooser in private chat. Draft intact, no send.');
+  }
+  if(mention){
+    assert.match(await text.getAttribute('placeholder'),/@ 點名/);
+    for(const s of ['請寄到 tea@example.org','@不存在','＠＠','阿澄，早安']){
+      await text.fill(s);
+      assert.equal(await options.isVisible(),false);
+    }
+    await text.fill('@');
+    console.log('Shortcut shown',await options.isVisible());
+    assert(await options.isVisible(),'Typing @ must offer authorized guest choices');
+    await pick(whoA).waitFor();
+    await pick(whoB).waitFor();
+    assert.equal(await options.locator('button').count(),2);
+    assert.match(await options.innerText(),/全群可見/);
+    assert.match(await options.innerText(),/額度/);
+    assert.equal(await q('#lkroot').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+    await shot('list');
+    await text.dispatchEvent('compositionstart');
+    await options.waitFor({state:'hidden'});
+    await text.dispatchEvent('keydown',{key:'Enter',bubbles:true,cancelable:true});
+    assert.equal(await text.inputValue(),'@');
+    assert.equal(wire.length,0);
+    await text.dispatchEvent('compositionend');
+    await options.waitFor();
+    await text.press('Escape');
+    await options.waitFor({state:'hidden'});
+    assert.equal(await text.inputValue(),'@');
+    await text.fill('@阿');
+    await pick(whoA).tap();
+    await chip.filter({hasText:whoA}).waitFor();
+    assert.doesNotMatch(await text.getAttribute('placeholder'),/@/);
+    assert.equal(await text.inputValue(),'');
+    assert.equal(await send.getAttribute('aria-disabled'),'true');
+    await text.fill('這週社團想一起做什麼？');
+    await options.waitFor({state:'hidden'});
+  }else{
+    await choose(a,whoA);
+    await text.fill('這週社團想一起做什麼？');
+  }
   await chip.tap();
   assert.equal(await text.inputValue(),'這週社團想一起做什麼？');
-  await choose(b,whoB,true);
+  if(mention){
+    await text.fill('＠阿澄，這週社團想一起做什麼？');
+    await pick(whoB).waitFor();
+    await shot('choose');
+    if(process.env.PRACTICE_MODE==='mentionKeys'){
+      await text.press('ArrowDown');
+      const first=await options.evaluate(el=>el.contains(el.ownerDocument.activeElement));
+      assert(first,'Down arrow enters the matching choices');
+      if(!await pick(whoB).evaluate(b=>b===b.ownerDocument.activeElement))await p.keyboard.press('ArrowRight');
+      assert(await pick(whoB).evaluate(b=>b===b.ownerDocument.activeElement));
+      await p.keyboard.press('Enter');
+    }else await pick(whoB).tap();
+    await chip.filter({hasText:whoB}).waitFor();
+    await options.waitFor({state:'hidden'});
+    assert.equal(await text.inputValue(),'這週社團想一起做什麼？');
+    assert.equal(wire.length,0);
+    assert.equal(calls.length,0);
+    assert.equal((await read()).length,Number(parallel));
+    await shot('chosen');
+  }else await choose(b,whoB,true);
   await q('#lk-chead button[data-a=back]').tap();
   await enter();
   await chip.filter({hasText:whoB}).waitFor();
@@ -129,7 +230,27 @@ async function run(lab){
   assert.deepEqual(m.meta.to_guest,{name,key,owner:b.me.id});
   assert.equal(await text.inputValue(),'');
   await shot('posted');
-  if(lab){
+  if(stalled){
+    const marker=q('[data-answer-missing]');
+    await text.fill('另外一段還在寫');
+    await marker.waitFor({timeout:72000});
+    assert.deepEqual(statuses,[504]);
+    assert.equal(await marker.count(),1);
+    assert.equal(await q('.lk-msg.me[data-id="'+m.id+'"] [data-answer-missing]').count(),1);
+    assert.equal(await marker.textContent(),'提問已送達，尚未確認 AI 回覆');
+    assert.equal(await text.inputValue(),'另外一段還在寫');
+    assert.equal(await q('.lk-msg.failed').count(),0);
+    assert.deepEqual((await read()).map(x=>x.id),messages.map(x=>x.id));
+    assert.equal(lab.hits,1);
+    await shot('timeout');
+    await checkCharges(writer,a,b,false);
+    await writer.rpc('recall',{p_id:m.id});
+    await marker.waitFor({state:'hidden'});
+    assert.equal(await text.inputValue(),'另外一段還在寫');
+    assert.equal(calls.length,1);
+    assert.equal(calls[0].owner,b.me.id);
+    console.log('✓ 504 on one checked AI invitation. One public question, zero AI replies or retained charges, no automatic retry. Recall cleared only the local note.');
+  }else if(lab){
     await until(async()=>(await read()).some(x=>x.kind==='bot'),68000);
     const [,answer,...more]=(await read()).slice(Number(parallel));
     assert.equal(more.length,0);
@@ -141,9 +262,31 @@ async function run(lab){
     await shot('answer');
     await pairPhoto(p,frame,'away');
     await verifyPair(frame,m,answer);
+    const elapsed=Date.parse(answer.at)-Date.parse(m.at);
+    assert(elapsed>0);
+    const rate=Math.round(Array.from(answer.body.trim()).length*120000/elapsed)/10;
+    const sentBefore=wire.length;
+    await q('.lk-msg[data-id="'+answer.id+'"] [data-menu]').first().press('Enter');
+    const timing=frame.getByRole('menuitem',{name:'這次回覆用時',exact:true});
+    await timing.waitFor();
+    await shot('timing-choice');
+    await timing.tap();
+    const shown=q('#lksheet.on [data-question-pace]');
+    await shown.waitFor();
+    const label=await shown.innerText();
+    assert(label.includes((rate||'<0.1')+' WPM') && label.includes(elapsed<1000?elapsed+' 毫秒':(elapsed/1000).toFixed(2)+' 秒'));
+    assert(!label.includes(answer.body) && !label.includes(m.body));
+    await shot('timing');
+    await q('#lksheet.on [data-a=sheet-close]').tap();
+    await shown.waitFor({state:'hidden'});
+    assert.equal(wire.length,sentBefore);
+    console.log('✓ Checked server reply interval on the asking phone',elapsed,'ms,',rate,'WPM');
     if(side)assert.equal(await q('.lk-msg[data-id="'+side.id+'"] button.lk-directed').count(),0);
     const context=JSON.stringify(lab.requests);
     assert(context.includes('手作社社員'));
+    assert(context.includes('提一個你自己想做的點子'));
+    assert(context.includes('別排定行程、替人答應'));
+    assert(context.includes('別猜行蹤'));
     if(process.env.LINK_BOOK==='1'){
       assert(context.includes('週六在美術室。'));
       assert(context.includes('這次會帶藍色的紙。'));
@@ -158,16 +301,8 @@ async function run(lab){
     assert.equal(lab.requests.length,1);
     assert.equal(calls[0].owner,b.me.id);
     assert.equal((await read()).length,2+Number(parallel));
-    // Only the isolated fixture can read these test meters. No token
-    // leaves this process or appears in the screenshot.
-    const local=process.env.LOCAL_SERVICE;
-    assert(local);
-    for(const u of [writer,a,b]){
-      const r=await fetch(base+'/rest/v1/warmth_charges?select=cost&cat=eq.chat&user_id=eq.'+u.session.user.id,
-        {redirect:'error',headers:{apikey:process.env.LOCAL_ANON_KEY,Authorization:'Bearer '+local}});
-      assert.equal(r.status,200);
-      assert.deepEqual((await r.json()).map(x=>x.cost),u===writer?[1]:[]);
-    }
+    assert.equal(await q('[data-answer-missing]').count(),0);
+    await checkCharges(writer,a,b,true);
     console.log('✓ One selected cloud AI answered on the real model, one matching receipt',answer.body.slice(0,60));
   }else{
     assert.equal(calls.length,0);
@@ -183,8 +318,15 @@ async function run(lab){
     assert.equal((await read()).length,1);
     await q('[data-a=drop-msg]').tap();
     await p.unroute(endpoint);
-    await choose(b,whoB);
-    await text.fill('不要轉給其他角色。');
+    if(mention){
+      await text.fill('@阿澄 不要轉給其他角色。');
+      await pick(whoB).tap();
+      await chip.filter({hasText:whoB}).waitFor();
+      assert.equal(await text.inputValue(),'不要轉給其他角色。');
+    }else{
+      await choose(b,whoB);
+      await text.fill('不要轉給其他角色。');
+    }
     await b.rpc('guest_remove',{p_room:room});
     await q('#lk-chead button[data-a=back]').tap();
     await q('#lk-home .lk-row.room[data-id="'+room+'"]').tap();
@@ -207,8 +349,37 @@ async function run(lab){
   assert.equal(await q('#lkroot').evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
   console.log('✓ Same key and name, correct owner, restored draft, lost receipt, confirmed public message',width);
 }
+// Only the isolated fixture can read these test meters. No service
+// credential goes to the browser or appears in the screenshot.
+async function checkCharges(writer,a,b,success){
+  const local=process.env.LOCAL_SERVICE;
+  assert(local);
+  for(const u of [writer,a,b]){
+    const r=await fetch(base+'/rest/v1/warmth_charges?select=cost&cat=eq.chat&user_id=eq.'+u.session.user.id,
+      {redirect:'error',headers:{apikey:process.env.LOCAL_ANON_KEY,Authorization:'Bearer '+local}});
+    assert.equal(r.status,200);
+    assert.deepEqual((await r.json()).map(x=>x.cost),success&&u===writer?[1]:[]);
+  }
+}
+// Accept a real request but supply no bytes. The deployed handler's
+// normal provider deadline must release the claim and refund the caller.
+async function withNoResponse(){
+  assert.equal(process.env.LOCAL_GENERATION,'1');
+  const {createServer}=await import('node:http');
+  const {once}=await import('node:events');
+  const lab={hits:0};
+  const provider=createServer(req=>{
+    if(req.method==='POST'&&req.url==='/v1/chat/completions')lab.hits++;
+    req.resume();
+  });
+  provider.listen(27582,'127.0.0.1');
+  await once(provider,'listening');
+  try { await run(lab); }
+  finally { provider.close(); provider.closeAllConnections(); }
+}
 try {
-  if(process.env.LOCAL_GENERATION==='1')await withLocalEdge(run);
+  if(stalled)await withNoResponse();
+  else if(process.env.LOCAL_GENERATION==='1')await withLocalEdge(run);
   else await run();
 }finally{
   await Promise.all(running.map(b=>b.close()));

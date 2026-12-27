@@ -15,8 +15,12 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/)
 const mode=process.env.PRACTICE_MODE||'quoteWarm'
 const width=Number(process.env.DIRECT_WIDTH||390)
 const shots=process.env.PRACTICE_SHOTS
-const local=mode==='quoteLocal'
-const live=local||mode==='quoteAnswer',named=mode==='quoteNamed',old=mode==='quoteOld'
+const mention=mode==='mentionLocal'||mode==='mentionAway'
+const local=mode==='quoteLocal'||mode==='mentionLocal'
+// For quoteCommit / quoteDrop the loopback proxy cuts the database's
+// away_post connection after COMMIT / before forwarding it, respectively.
+const commit=mode==='quoteCommit',cancel=mode==='quoteDrop'
+const live=local||mention||mode==='quoteAnswer'||commit||cancel,named=mode==='quoteNamed',old=mode==='quoteOld'
 const cold=mode==='quoteCold'||mode==='quoteBase',before=mode==='quoteEmpty'||mode==='quoteBase'
 async function run(lab){
   const generation=[]
@@ -29,7 +33,7 @@ async function run(lab){
   }
   const {room}=await writer.rpc('group_create',{p_name:'閱讀分享',p_ids:[a.me.id,b.me.id]})
   const args={p_room:room},key='same-book',name='阿青'
-  for(const peer of [a,b])await peer.rpc('guest_set',{...args,p_key:key,p_name:name})
+  for(const peer of [a,b])await peer.rpc('guest_set',{...args,p_key:key,p_name:mention&&peer===b?'時雨':name})
   const {epoch}=await writer.rpc('ai',args)
   for(const u of [writer,a,b])await u.rpc('ai',{...args,p_consent:true,p_expected:epoch})
   const msg=await b.rpc('direct_guest',{...args,p_owner:a.me.id,p_key:key,p_epoch:epoch,
@@ -152,7 +156,7 @@ async function run(lab){
       await a.rpc('guest_alive',{p_rooms:[room],p_off:true})
     }else assert.equal((await u.rpc('guest_alive',{p_rooms:[room]})).n,1)
   }
-  if(!named){
+  if(!named&&!mention){
     if(live)await capture('original',row(first))
     await row(first).press('Enter')
     if(live)await capture('menu',frame.getByRole('menuitem',{name:'引用',exact:true}))
@@ -163,7 +167,7 @@ async function run(lab){
   assert.equal(await direct.count(),1)
   assert.equal(await direct.isVisible(),false)
   assert.equal(await direct.evaluate(el=>el.hidden),true)
-  const text=live?'你平常怎麼叫我？':named?'阿青，下一章呢？':'下一章呢？'
+  const text=mention?'阿青，你平常怎麼叫我？':live?'你平常怎麼叫我？':named?'阿青，下一章呢？':'下一章呢？'
   await input.fill(text)
   let dropped=0
   if(live||named)await capture(live?'draft':'named',input)
@@ -184,7 +188,7 @@ async function run(lab){
   await until(async()=>(await read()).length>=(cold?3:4))
   const m=(await read()).filter(x=>x.kind==='text').at(-1)
   assert.equal(m.body,text)
-  assert.equal(m.reply??null,named?null:first.id)
+  assert.equal(m.reply??null,named||mention?null:first.id)
   assert.equal(m.meta?.to_guest,undefined)
   if(lose){
     await until(()=>dropped===1)
@@ -248,7 +252,9 @@ async function run(lab){
   for(const res of replies){
     assert.equal(res.status(),200)
     const result=await res.json()
-    if(live&&!local)assert.ok(result.msg?.id)
+    if(commit)assert.deepEqual(result,{delivered:true})
+    else if(cancel)assert.deepEqual(result,{skip:true})
+    else if(live&&!local)assert.ok(result.msg?.id)
     else assert.equal(result.skip,true)
     if(result.again>0)waiting++
   }
@@ -266,8 +272,30 @@ async function run(lab){
     assert.ok(info.ms>0)
   }
   const bots=(await read()).filter(x=>x.kind==='bot'&&x.id>m.id)
-  assert.equal(bots.length,Number(live))
-  if(live){
+  assert.equal(bots.length,Number(live&&!cancel))
+  if(commit||cancel){
+    // Node-side checks in the disposable stack only. Do not grant the app
+    // access to receipts or trust the network status as evidence of delivery.
+    assert.equal(lab.requests.length,1)
+    assert.equal(generation.length,1)
+    const credential=process.env.LOCAL_SERVICE
+    assert.ok(credential)
+    const response=await fetch(base+'/rest/v1/warmth_charges?select=id,cost,user_id',{
+      headers:{apikey:credential,Authorization:'Bearer '+credential},redirect:'error'
+    })
+    assert.equal(response.status,200)
+    const charges=await response.json()
+    assert.equal(charges.length,Number(commit))
+    if(commit){
+      const uid=writer.session.user.id
+      const charge=uid.slice(0,8)+':lk:'+room.slice(0,8)+':'+a.me.id.slice(0,8)+':'+m.id
+      assert.equal(charges[0].user_id,uid)
+      assert.equal(charges[0].id,charge)
+      assert(charges[0].cost>0)
+    }
+    console.log('Verified database rows',JSON.stringify({bots:bots.length,charges:charges.length}))
+  }
+  if(live&&!cancel){
     assert.equal(bots[0].sender,a.me.id)
     assert.equal(bots[0].meta.answered,undefined,'ordinary replies do not become explicit invitations')
     if(local)assert.equal(bots[0].cid,localPosts[0].p_client_id)
@@ -277,6 +305,8 @@ async function run(lab){
     assert.match(bots[0].body,/阿文/)
     assert.equal(lab.requests.length,1)
     const prompt=JSON.stringify(lab.requests[0].messages)
+    if(mention)console.log('Plain address',JSON.stringify({...generation[0],previous:prompt.includes(first.body),
+      peers:prompt.includes('夏社長'),focused:prompt.includes('只答這個稱呼一次')}))
     assert.match(prompt,/只答這個稱呼一次/)
     for(const token of ['阿文','新同學','乾脆','用繁體中文','一律全年齡'])assert(prompt.includes(token),token)
     for(const token of ['夏社長','禾老師','PRIVATE_',first.body,key,room,epoch,a.me.id,b.me.id,writer.me.id])
@@ -284,6 +314,18 @@ async function run(lab){
     assert.equal(generation.length,1)
     console.log('Local inference',JSON.stringify(generation[0]))
     await row(bots[0]).waitFor()
+    if(commit){
+      assert.equal(await q('.lk-msg[data-id="'+bots[0].id+'"]').count(),1)
+      // The authenticated trigger cannot be replayed to generate a second answer.
+      const response=await fetch(base+'/functions/v1/llm/link/away',{
+        method:'POST',headers:{'Content-Type':'application/json',apikey:process.env.LOCAL_ANON_KEY,
+          Authorization:'Bearer '+writer.session.access_token},body:JSON.stringify(sent[0]),redirect:'error'
+      })
+      assert.equal(response.status,200)
+      assert.deepEqual(await response.json(),{skip:true})
+      assert.equal(lab.requests.length,1)
+      assert.equal((await read()).filter(x=>x.kind==='bot'&&x.id>m.id).length,1)
+    }
     await capture('answer',row(bots[0]))
   }
   assert.equal(writer.errors,0)

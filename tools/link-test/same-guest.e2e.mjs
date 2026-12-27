@@ -13,7 +13,8 @@ assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
 const width=Number(process.env.DIRECT_WIDTH||390),mode=process.env.PRACTICE_MODE||'reaskDraft';
 const guide=mode==='reaskGuide',dir=process.env.PRACTICE_SHOTS;
 async function test(lab){
-  const names=guide||!!dir;
+  const mention=mode==='mentionQuote'||mode==='mentionSpace';
+  const names=guide||!!dir||mention;
   const writer=await account('小文'),owner=await account(names?'小禾':'小文'),peer=await account(names?'小夏':'小文');
   for(const u of [owner,peer]){
     await writer.rpc('request',{p_code:u.me.code});
@@ -21,7 +22,7 @@ async function test(lab){
     await u.rpc('respond',{p_id:incoming[0].id,p_accept:true});
   }
   const {room}=await writer.rpc('group_create',{p_name:'社團小書房',p_ids:[owner.me.id,peer.me.id]});
-  const key='craft-kit',name='阿澄',args={p_room:room};
+  const key='craft-kit',name=mode==='mentionSpace'?'Mia Lin':'阿澄',args={p_room:room};
   for(const who of [owner,peer])await who.rpc('guest_set',{...args,p_key:key,p_name:name});
   const {epoch}=await writer.rpc('ai',args);
   for(const u of [writer,owner,peer])await u.rpc('ai',{...args,p_consent:true,p_expected:epoch});
@@ -67,12 +68,31 @@ async function test(lab){
   };
   await p.evaluate(()=>WarmthOS.nav('Link.html',{}));
   await enter();
-  if(mode==='reaskBaseline'||mode==='reaskDraft'){
+  if(mention||mode==='reaskBaseline'||mode==='reaskDraft'){
     await row(msg).press('Enter');
     await choose('引用').tap();
     await reply.waitFor();
-    await direct();
-    await input.fill(text);
+    if(mention){
+      const pick=frame.getByRole('button',{name:'點名 '+name+' · 小禾帶來',exact:true});
+      const list=q('#lk-at');
+      await input.fill(mode==='mentionSpace'?'　＠Ｍｉ，'+text:'＠阿 '+text);
+      await pick.waitFor();
+      if(mode==='mentionSpace'){
+        await input.fill('@Mia 小心保留這一段');
+        await pick.tap();
+        assert.equal(await input.inputValue(),'小心保留這一段');
+        await chip.tap();
+        await input.fill('@Mia Lin：'+text);
+      }
+      await pick.tap();
+      await chip.waitFor();
+      assert.equal(await list.isVisible(),false);
+      assert.equal(await input.inputValue(),text);
+      assert.equal((await posts()).length,1);
+    }else{
+      await direct();
+      await input.fill(text);
+    }
     assert((await reply.innerText()).includes(msg.body));
     await reopen();
     await chip.waitFor();
@@ -85,7 +105,8 @@ async function test(lab){
     const last=(await posts()).at(-1);
     assert.equal(last.reply,msg.id);
     assert.equal(last.meta.to_guest.owner,owner.me.id);
-    return console.log('✓ Manual quote, single guest destination and text survive reopening');
+    assert.equal(last.body,text);
+    return console.log('✓ Manual quote, single guest destination and text survive reopening',mode);
   }
   const wires=[],path=base+'/rest/v1/rpc/warmth_link_reask';
   p.on('request',req=>{

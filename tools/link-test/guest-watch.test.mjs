@@ -204,3 +204,147 @@ async function joiningRoom(){
   assert.equal(x.tasks.size,0);
 }
 console.log('✓ 訂閱到資料庫就緒之間的空窗會補讀，保留共用連線，忽略舊頻道並避免空轉');
+
+// A lost reply to a read (including an interrupted response body) must not
+// swallow a newer message notification or block this room for 30 seconds.
+async function delayedRead(){
+  const x=await environment(),calls=[],received=[],errors=[],gone=[];
+  const held=deferred();
+  x.win.fetch=async(url,opt)=>{
+    if(!url.endsWith('_messages'))return response(true);
+    calls.push({cursor:JSON.parse(opt.body).p_after,signal:opt.signal});
+    return calls.length===1?held.promise:x.next();
+  };
+  x.next=()=>response({rev:1,messages:[{id:53,sender:'other',kind:'text'}]});
+  const room=x.win.WarmthLink.watchRoom('books',{first:0,after:41,
+    onMessages:rows=>received.push(...rows.map(m=>m.id)),onError:e=>errors.push(e.code),
+    onGone:e=>gone.push(e.code)});
+  await x.advance(0);
+  assert.equal(calls.length,1);
+  return {x,calls,received,errors,gone,held,room};
+}
+for(const wake of ['online','new','visible','now','fallback']){
+  const {x,calls,received,held,room}=await delayedRead();
+  await x.advance(1600);
+  const signal=x.topics[0];
+  for(let i=0;i<8;i++){
+    if(wake==='online')x.win.dispatchEvent(new Event('online'));
+    if(wake==='new')signal('room');
+    if(wake==='fallback'){signal('sync');signal('fallback');}
+    if(wake==='visible')x.doc.dispatchEvent(new Event('wos:uncovered'));
+    if(wake==='now')room.now();
+    await x.advance(70);
+  }
+  assert.equal(calls.length,1);
+  await x.advance(820);
+  assert(!calls[0].signal.aborted,'allow a slow but healthy read to finish');
+  await x.advance(100);
+  assert(calls[0].signal.aborted,wake+' must retire a stuck read on a new signal');
+  assert.deepEqual(calls.map(c=>c.cursor),[41,41]);
+  assert.deepEqual(received,[53]);
+  // Even a transport which delivers a late success cannot move the cursor,
+  // acknowledge a different message, or replay content to the UI.
+  held.resolve(response({messages:[{id:99,sender:'other',kind:'text'}]}));
+  await x.advance(100);
+  assert.deepEqual(received,[53]);assert.equal(room.after(),53);
+  assert.equal(calls.length,2);
+  room.stop();assert.equal(x.tasks.size,0);
+}
+for(const mode of ['dropped','rejected','logout','stop','forbidden','rate','empty','hidden','old']){
+  const {x,calls,received,errors,gone,held,room}=await delayedRead();
+  const tick=x.topics[0];
+  if(mode==='old')await x.advance(5300);
+  if(mode!=='empty')tick('room');
+  if(mode==='dropped')held.resolve({ok:true,text:async()=>{throw TypeError('stream closed')}});
+  if(mode==='rejected')held.resolve(Promise.reject(TypeError('offline')));
+  if(mode==='logout')x.doc.dispatchEvent(new Event('yowen:logout'));
+  if(mode==='stop')room.stop();
+  if(mode==='forbidden')held.resolve(response({message:'LINK_FORBIDDEN: 已離開群組'},403));
+  if(mode==='rate')held.resolve(response({message:'LINK_RATE: 請等一下'},429));
+  if(mode==='empty')held.resolve(response(null));
+  if(mode==='hidden')x.doc.hidden=true;
+  await x.advance(250);
+  if(['dropped','rejected','old'].includes(mode)){
+    assert.deepEqual(received,[53],mode);
+    await x.advance(120);
+    assert.equal(calls.length,2);
+  }else{
+    assert.equal(calls.length,1,mode);
+    if(mode==='stop'||mode==='logout')assert(calls[0].signal.aborted);
+    if(mode==='forbidden')assert.deepEqual(gone,['LINK_FORBIDDEN']);
+    if(mode==='rate')assert.deepEqual(errors,['LINK_RATE']);
+    if(mode==='empty'||mode==='rate'){
+      await x.advance(5650);assert.equal(calls.length,1);
+      await x.advance(200);assert.deepEqual(received,[53]);
+    }
+    if(mode==='hidden'){
+      await x.advance(6000);assert.equal(calls.length,1);
+      x.doc.hidden=false;x.doc.dispatchEvent(new Event('visibilitychange'));
+      await x.advance(155);assert.deepEqual(received,[53]);
+    }
+  }
+  held.resolve(response({messages:[]}));
+  room.stop();await x.advance(50000);
+  assert.equal(x.tasks.size,0,mode);
+}
+{
+  const {x,room,calls,received}=await delayedRead();
+  // No new signal: the standard network budget and backoff apply.
+  await x.advance(29990);
+  assert(!calls[0].signal.aborted);
+  await x.advance(40);
+  assert(calls[0].signal.aborted);
+  await x.advance(5950);assert.equal(calls.length,1);
+  await x.advance(45);assert.deepEqual(received,[53]);
+  room.stop();assert.equal(x.tasks.size,0);
+}
+{
+  const {x,calls,held,room}=await delayedRead();
+  const second=deferred();
+  x.next=()=>second.promise;
+  x.topics[0]('room');
+  held.resolve(Promise.reject(TypeError('offline')));
+  await x.advance(100);
+  assert.equal(calls.length,2);
+  for(let i=0;i<3;i++)x.topics[0]('room');
+  await x.advance(3800);
+  assert(!calls[1].signal.aborted,'the follow-up gets a full opportunity to finish');
+  second.resolve(Promise.reject(TypeError('offline')));
+  await x.advance(11000);
+  assert.equal(calls.length,2,'no fast retry loop');
+  room.stop();assert.equal(x.tasks.size,0);
+}
+// No cursor advance, wake or delivery acknowledgement from an incomplete
+// page, an out-of-room row or an unsorted batch. A repeated boundary row
+// is ignored while newer rows in the same result are still delivered.
+for(const bad of [
+  {messages:[{id:42},{}]}, {messages:[{id:42,room:'garden'}]},
+  {messages:[{id:44},{id:43}]}, {messages:[{id:42},{id:42}]},
+  {messages:[{id:'45'}]}, {messages:[{id:41}],more:true}, {messages:[],more:true}
+]){
+  const {x,room,calls,received,held,errors}=await delayedRead();
+  held.resolve(response(bad));
+  await x.advance(1000);
+  assert.equal(room.after(),41);
+  assert.deepEqual(received,[]);
+  assert.deepEqual(errors,['HTTP']);
+  x.next=()=>response({messages:[{id:41,room:'books'},{id:55,room:'books'}]});
+  await x.advance(5100);
+  assert.deepEqual(calls.map(c=>c.cursor),[41,41]);
+  assert.deepEqual(received,[55]);
+  room.stop();assert.equal(x.tasks.size,0);
+}
+{
+  const {x,calls,room,held}=await delayedRead();
+  x.win.navigator.onLine=false;
+  x.topics[0]('sync');
+  await x.advance(5000);
+  assert(!calls[0].signal.aborted);
+  x.win.navigator.onLine=true;
+  x.win.dispatchEvent(new Event('online'));
+  await x.advance(180);
+  assert(calls[0].signal.aborted);
+  assert.equal(calls.length,2);
+  room.stop();held.resolve(response(null));assert.equal(x.tasks.size,0);
+}
+console.log('✓ New signals recover a stuck read from the same cursor, ignore stale replies and honor account, visibility and backoff');

@@ -223,7 +223,12 @@
     const roster = Array.isArray(guests) ? guests.map(g => peers.findIndex(p =>
       p.bot && p.owner === g?.owner && p.id === g?.key)) : [];
     const group=R.info?.kind==='group';
-    return { key:R.mine.key, group, cast, roster, authors, replies, addressed, every:!!cfg.every,
+    // A fresh begin_turn includes our own invitation, unlike roomPeers.
+    // Match the slot by owner and key. Never infer it from a display name.
+    const slot=group&&Array.isArray(guests)?guests.findIndex(g=>g?.owner===R.mine.owner):-1;
+    const ownSlot=slot>=0 && guests[slot].key===R.mine.key && guests[slot].name===R.mine.name &&
+      !guests.some((g,i)=>i!==slot&&g?.owner===R.mine.owner)?slot:-1;
+    return { key:R.mine.key, group, cast, roster, ownSlot, authors, replies, addressed, every:!!cfg.every,
       style:clip(profile.style,180),...(group&&profile.brief?{brief:profile.brief.trim()}:{}) };
   }
   function typingMs(text, cfg) {
@@ -925,7 +930,7 @@
         if (open.length) return verifyDirected(state,room,open);
       }).catch(noop).finally(()=>batch.forEach(r=>state.verifying.delete(room+':'+r.id)));
     }
-    batch.push({id,sender:m.sender,owner:g.owner,key:g.key,name:g.name,at:Date.now(),
+    batch.push({id,sender:m.sender,owner:g.owner,key:g.key,name:g.name,at:Date.now(),directed:true,
       get recalled(){ return withdrawn(state,room,id); }});
   }
   // Ordinary group text and quotes have no to_guest metadata. Recheck
@@ -1048,8 +1053,15 @@
       var ctrl = new AbortController(), shown = false;
       state.pending.add(ctrl);
       state.delivery.set(ctrl,{room,id:m.id,source:m.source});
-      var timeout = laterFor(state, () => ctrl.abort(), 150000);
       var viable = () => current(state) && !ctrl.signal.aborted && !gone();
+      // A transport failure doesn't tell us whether delivery committed.
+      // Notify only the tab which submitted this verified invitation. No
+      // automatic resend, model call, error text, role or message content.
+      const unconfirmed=()=>{
+        if (m.directed===true && viable() && !state.off)
+          emit('unconfirmed',{room,id:m.id});
+      };
+      var timeout = laterFor(state, () => { unconfirmed(); ctrl.abort(); }, 150000);
       var st = laterFor(state, function () {
         if (viable()) { shown = true; awayTyping(room, g.name, 1); }
       }, AWAY_SHOW);   // 很快就說「不用」的不閃一下
@@ -1061,6 +1073,7 @@
         if (!viable()) return;
         var s = e && e.status;
         if (s === 404 || s === 501) { state.off = true; return; }   // 伺服器還沒開通
+        if (!s || s===408 || s>=500) unconfirmed();
         if (s === 402 || s === 403 || s === 429) awayNote(room, g.name + ' 沒辦法代說：' + String((e && e.message) || '').slice(0, 140));
       }).finally(function () {
         state.pending.delete(ctrl);

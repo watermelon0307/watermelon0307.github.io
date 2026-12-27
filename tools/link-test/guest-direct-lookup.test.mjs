@@ -145,3 +145,25 @@ console.log('✓ 只在 404 搭配 PGRST202 時才平行核對舊版資料，網
   assert.equal(x.requests.length,3)
 }
 console.log('✓ 同一登入期間後端更新後，兩分鐘後下一次點名就能重新使用單次查詢')
+
+for(const mode of ['504','502','503','408','offline','watchdog','recalled','renewed','skip','403','429','501']){
+  const held=deferred(), x=await watch(()=>[a])
+  x.ask=async()=>held.promise
+  send(x); send(x)
+  await x.advance(1250)
+  assert.equal(x.requests.length,1)
+  const G=x.win.WarmthGuests
+  if(mode==='recalled')G.retract('books',11)
+  if(mode==='renewed'){await x.switchTo('B');await x.switchTo('A')}
+  if(mode==='watchdog')await x.advance(150001)
+  if(mode==='offline')held.resolve(Promise.reject(new TypeError('connection dropped')))
+  else held.resolve(mode==='skip'?response({skip:true}):response({error:'do not pass this text'},Number(mode)||504))
+  await x.advance(180000)
+  const errors=x.emitted('unconfirmed').map(e=>JSON.parse(JSON.stringify(e.detail)))
+  const expected=['504','502','503','408','offline','watchdog'].includes(mode)
+  assert.deepEqual(errors,expected?[{room:'books',id:11}]:[],mode)
+  assert.equal(x.requests.length,1,mode)
+  assert.equal(x.emitted('sent').length,0)
+  assert.equal(G.typing('books'),'')
+}
+console.log('✓ 點名等不到回覆時只通知送出這則提問的頁面，終止、撤回和帳號更換不誤報，不重送或傳出後端錯誤')

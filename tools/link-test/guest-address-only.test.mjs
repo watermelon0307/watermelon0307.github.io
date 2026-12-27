@@ -49,3 +49,26 @@ for(const change of [{directName:undefined},{directName:{...directName,nickname:
   assert(normal.history.length)
 }
 console.log('✓ Verified nickname, literal questions only, consented persona and safeguards, follow-ups and urgent context preserved')
+
+// Keep the verified name once in the system context. Repeating the
+// full addressee as the last speaker made small models answer in their voice.
+{
+  const target='小文（成員1）（群主）'
+  const base={self:'阿青',nickname:'阿文',mine:'小文',message:'你平常怎麼叫我？',
+    focus:'這次的對象是「'+target+'」是管理本群的真人，"新同學，叫「阿文」"。',
+    target,voices:'用繁體中文。',persona:'喜歡看書，說話乾脆。',book:'在圖書館見面。',
+    nameOnly:true,history:[],others:[],after:'',run:0,minor:true,crisis:'',quote:''}
+  for(const away of [true,false])for(const message of [base.message,'阿青，'+base.message]){
+    const {sys,pr,address}=turn({...base,away,message})
+    assert.equal(sys.split(target).length,2)
+    assert.ok(!pr.includes(target))
+    assert.equal(pr.includes('現在輪到阿青說話'),away)
+    for(const word of [message,base.nickname,base.book,base.persona,base.voices,'新同學','在場有未成年人'])
+      assert.ok((sys+pr).includes(word),word)
+    const verify=t=>clean(t,'阿青',new Set(['阿青','小文',target]),false,[],{...address,otherNames:['禾老師']})
+    assert.equal(verify(target+'：阿文'),'')
+    assert.equal(verify('阿青：阿文。'),'阿文。')
+    assert.equal(verify('禾老師。'),'')
+  }
+  assert.ok(turn({...base,focus:'新同學'}).pr.includes(target))
+}

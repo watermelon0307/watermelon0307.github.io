@@ -81,6 +81,9 @@
           if (r.status === 401 || r.status === 403 || pg === 'PGRST301' || /jwt/i.test(raw)) throw err('AUTH', '登入過期了，請重新登入');
           if (r.status === 413 || /too large|payload/i.test(raw)) throw err('LINK_TOO_BIG', '內容太大了，傳不上去');
           throw err('HTTP', r.status >= 500 ? '伺服器暫時有狀況，等一下再試' : '沒有成功（' + r.status + '）');
+        }, function (e) {
+          if (r.ok && name === 'messages') throw err('NET', '讀取訊息時連線中斷');
+          throw e;
         });
       }, function () { throw err('NET', '連不上伺服器，請檢查網路後再試'); });
     });
@@ -295,7 +298,7 @@
   /** 盯著一個聊天室：有新訊息叫 onMessages(list, info)；群資料變了叫 onRev(rev)；不在裡面了叫 onGone(e)。回傳 { stop, poke, now, after } */
   function watchRoom(room, opt) {
     opt = opt || {};
-    var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, busy = false, last = Date.now(), fails = 0;
+    var after = opt.after || 0, rev = opt.rev || 0, seen = -1, delivered = -1, cleared = opt.cleared||0, stopped = false, timer = 0, pending = null, last = Date.now(), fails = 0;
     let again = false, live = false, joinChecks = 0, due = Infinity;
     const off = listen((topic, networkOnly, stage) => {
       if (topic === 'fallback') {
@@ -313,7 +316,7 @@
       if (topic === 'typing') { if (!hidden()) opt.onTyping?.(); return; }
       if (topic === 'plans') { if (!hidden()) opt.onPlans?.(); return; }
       if (topic === 'activity' || topic === 'isles' || topic === 'coast' || topic === 'play' || topic === 'casebook' || topic === 'studio' || topic === 'table' || topic === 'table_voice' || topic === 'air' || topic === 'air_voice') return;
-      if (busy) again = true; else plan(40,true);
+      if (pending) signalRead(); else plan(40,true);
     });
     function plan(ms, earlier) {
       const at = Date.now() + ms;
@@ -323,15 +326,60 @@
       timer = setTimeout(tick, ms);
     }
     function next() { return fails ? Math.min(30000, FAST * Math.pow(2, fails)) : (Date.now() - last > IDLE_MS ? SLOW : FAST); }
+    // Realtime is a wake-up, never evidence that a particular message
+    // arrived. Keep the server cursor, authenticate each read and ignore
+    // late replies even if the browser didn't honour cancellation.
+    function release(read) {
+      if (pending !== read) return false;
+      pending = null;
+      clearTimeout(read.limit);
+      clearTimeout(read.rescue);
+      return true;
+    }
+    function failed(read, error) {
+      if (!release(read) || stopped) return;
+      if (error?.code === 'LINK_FORBIDDEN') { stop(); opt.onGone?.(error); return; }
+      const retry = again && !fails && error?.code === 'NET' && !hidden() && navigator.onLine !== false;
+      again = false;
+      fails = Math.min(4, fails + 1);
+      plan(retry ? 40 : next());
+      opt.onError?.(error);
+    }
+    function expire(read) {
+      if (read !== pending) return;
+      read.controller.abort();
+      failed(read, err('NET', '聊天室連線逾時，正在重新讀取'));
+    }
+    function signalRead() {
+      again = true;
+      const read = pending;
+      if (!read || fails || read.rescue || hidden() || navigator.onLine === false) return;
+      // Give an ordinary request one full foreground poll interval. A
+      // newer notification must not keep pushing that deadline back.
+      // The recovery read gets its normal timeout and error backoff.
+      read.rescue = setTimeout(() => {
+        read.rescue = 0;
+        if (!hidden() && navigator.onLine !== false) expire(read);
+      }, Math.max(40, FAST - Math.max(0, Date.now() - read.at)));
+    }
     function tick() {
       due = Infinity;
-      if (stopped) return;
-      if (hidden() || busy) { plan(FAST); return; }
-      busy = true;
-      rpc('messages', { p_room: room, p_after: after, p_limit: 100 }).then(function (r) {
-        busy = false; fails = 0;
-        if (stopped || !r) return;
-        var L = r.messages || [];
+      if (stopped || pending) return;
+      if (hidden()) { plan(FAST); return; }
+      const read = pending = { controller: new AbortController(), at: Date.now() };
+      // Include token lookup and the response body in the normal budget.
+      read.limit = setTimeout(() => expire(read), 30000);
+      rpc('messages', { p_room: room, p_after: after, p_limit: 100 }, read.controller.signal).then(function (r) {
+        if (stopped || pending !== read) return;
+        // A partial or mixed page must not advance the cursor past a
+        // missing message. Ignore an already delivered prefix.
+        const rows = r?.messages;
+        if (!Array.isArray(rows) || rows.some((m,i) => !Number.isSafeInteger(m?.id) || m.id <= 0 ||
+            (m.room != null && m.room !== room) || (i > 0 && m.id <= rows[i-1].id)) ||
+            (r.more && !(rows[rows.length-1]?.id > after)))
+          return failed(read, err('HTTP', '聊天室回傳的訊息不完整'));
+        fails = 0;
+        const L = rows.length && rows[0].id <= after ? rows.filter(m => m.id > after) : rows;
         // 畫面那邊的處理出錯也不能讓輪詢停下來
         try {
           if (L.length) { after = Math.max(after, L[L.length - 1].id); last = Date.now(); if (opt.onMessages) opt.onMessages(L, r); }
@@ -340,27 +388,29 @@
           if (r.seen !== seen || r.delivered !== delivered) {
             seen=r.seen; delivered=r.delivered; opt.onSeen?.(seen,delivered);
           }
+          if (stopped) return;
           acknowledge(L.filter(m=>m.sender!==ME?.id && !m.recalled && m.kind!=='system').map(m=>m.id));
         } catch (x) { try { console.warn('[link] 處理新訊息時出錯', x && x.message); } catch (y) { /* 略過 */ } }
+        if (!release(read)) return;
         // 前兩次短檢查分別接住新話與快速回覆。舊服務若沒有就緒通知，
         // 維持正常輪詢直到收到真正的更新，避免長時間密集查詢。
         if (r.more || again) plan(40);
         else if (joinChecks) { plan(joinChecks === 2 ? 300 : 520); joinChecks--; }
         else plan(live ? 16000 : next());
         again = false;
-      }, function (e) {
-        busy = false;
-        if (stopped) return;
-        if (e.code === 'LINK_FORBIDDEN') { stop(); if (opt.onGone) opt.onGone(e); return; }
-        fails = Math.min(4, fails + 1); if (opt.onError) opt.onError(e);
-        plan(next());
-      });
+      }, error => failed(read, error));
     }
-    function wake() { if (!stopped && !hidden()) { clearTimeout(timer); tick(); } }
+    function wake() {
+      if (stopped || hidden()) return;
+      if (pending) signalRead();
+      else { clearTimeout(timer); tick(); }
+    }
     document.addEventListener('visibilitychange', wake); document.addEventListener('wos:uncovered', wake); document.addEventListener('wos:shown', wake);
     const stop = track(() => {
       stopped = true;
       off(); clearTimeout(timer);
+      const read = pending;
+      if (read && release(read)) read.controller.abort();
       document.removeEventListener('visibilitychange', wake);
       document.removeEventListener('wos:uncovered', wake);
       document.removeEventListener('wos:shown', wake);
@@ -369,7 +419,7 @@
     return {
       stop,
       poke: function () { last = Date.now(); },                       // 使用者有動作：回到 3 秒一次
-      now: function () { last = Date.now(); if (busy) again = true; else { clearTimeout(timer); tick(); } },   // 馬上問一次（剛送出訊息之後）
+      now: function () { last = Date.now(); wake(); },   // 馬上問一次（剛送出訊息之後）
       bump: function (id) { if (id > after) after = id; },            // 自己送出的那一則不用再拿
       after: function () { return after; }
     };

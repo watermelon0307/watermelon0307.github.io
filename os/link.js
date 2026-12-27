@@ -560,6 +560,7 @@
     if (info.rev && C.info?.rev && Number(info.rev)<Number(C.info.rev)) return;
     if (!sameRoomLabels(C.info,info)) C.nameVer++;
     C.info = info; C.mem = {}; (info.members || []).forEach(function (m) { C.mem[m.id] = m; });
+    shOpen?.checkPace?.();
     // The member grid, speaker labels and guest cards must agree even
     // if two invitees AND their characters have identical names. Use
     // roomPeers on a display-only copy. Never send local remarks to AI.
@@ -605,11 +606,12 @@
     if (LK) parts.splice(3, 0, el('button.lk-cb.stkbtn.gk-qt', { 'data-a': 'pick-img', 'aria-label': '圖片' }, svg('photo')));   // 晴藍的輸入列下面有一排工具
     var comp = el('div.lk-comp', null, LK ? el('div.cr-inbar', null, parts) : parts);
     mark(comp, 'cr-foot');
+    const mentions=quickMention(C,inp);
     const direct=el('button.lk-direct',{'data-a':'cancel-direct',hidden:true});
     const reply=el('button.lk-notice',{'data-a':'cancel-reply','aria-label':'取消引用'});
     var panel = mark(el('div.lk-panel', { id: 'lk-panel', hidden: true }), 'cr-sheet');
-    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, comp, panel]);
-    C.dom = { direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
+    add(main, [head, el('div.lk-chatwrap', null, [bg, list, pill]), reply, direct, mentions.box, comp, panel]);
+    C.dom = { mentions, direct, reply, head: head, list: list, pill: pill, inp: inp, comp: comp, panel: panel, bg: bg };
     C.nodes = {}; C.panel = '';
     paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow(); paintPlanCounts(C);
     list.addEventListener('scroll', onScroll, { passive: true });
@@ -620,6 +622,7 @@
   function grow() {
     var C = S.chat; if (!C || !C.dom) return; var i = C.dom.inp;
     i.style.setProperty('height', 'auto', 'important'); i.style.setProperty('height', Math.min(120, Math.max(44, i.scrollHeight)) + 'px', 'important');
+    C.dom.mentions.update();
     var sb = C.dom.comp.querySelector('.lk-send'); if (i.value.trim()) sb.removeAttribute('aria-disabled'); else sb.setAttribute('aria-disabled', 'true');
   }
   function paintHead() {
@@ -697,7 +700,7 @@
     const pairs=directedPairs(C.id,C.msgs,sources);
     const ownBubbles=LK && main.classList.contains('custom-bubbles');
     C.msgs.concat(C.pend).forEach(function (m) {
-      if (m.recalled) return;
+      if (m.recalled) { C.askedHere?.delete(m.id); return; }
       var t=+new Date(m.at) || Date.now(), dk=dayKey(t);
       if (dk!==lastDay || t-lastAt>6e5) {
         rows.push(sepNode(t,dk!==lastDay));
@@ -817,9 +820,10 @@
   // 一則訊息的畫面（同一則沒變就用上次做好的，不重建圖片）
   function msgNode(m, read, pair, sources, cache) {
     const ref=sources.get(m.reply || (m.pending && m.meta?.reply));
-    var C = S.chat, key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', read || '', pair?.id || '', ref?.id || '', ref?.edited || '', C.nameVer, m.err || '', C.voiceOpen[key] ? 1 : 0, m.meta && m.meta.packet ? (pkDone(m.meta.packet) ? 1 : 0) : ''].join('|');
+    const unconfirmed=questionUnconfirmed(S.chat,m,pair);
+    var C = S.chat, key = m.id ? 'm' + m.id : 'p' + m.cid, ver = [m.state || '', read || '', unconfirmed, pair?.id || '', ref?.id || '', ref?.edited || '', C.nameVer, m.err || '', C.voiceOpen[key] ? 1 : 0, m.meta && m.meta.packet ? (pkDone(m.meta.packet) ? 1 : 0) : ''].join('|');
     const c=C.nodes[key];
-    cache[key]=c?.ver===ver ? c : {ver,node:buildMsg(m, read, key, pair, sources)};
+    cache[key]=c?.ver===ver ? c : {ver,node:buildMsg(m, read, key, pair, sources, unconfirmed)};
     return cache[key];
   }
   function stickerChar(id) {
@@ -855,7 +859,7 @@
       })
     ));
   }
-  function buildMsg(m, read, key, pair, sources) {
+  function buildMsg(m, read, key, pair, sources, unconfirmed) {
     var C = S.chat, meta = m.meta || {};
     if (m.kind === 'system') return el('div.lk-sys' + (LK ? '.cr-sys' : '') + (meta.packet ? '.pk' : ''), { 'data-id': m.id }, el('span', { text: m.body || '' }));
     var mine = m.pending || isMine(m), bot = m.kind === 'bot', group = C.info && C.info.kind === 'group', g = bot ? seatFor(C,m.sender,meta.key) : null;
@@ -922,6 +926,9 @@
       return b;
     })));
     if (m.edited) kids.push(el('small.lk-st',{text:'已編輯'}));
+    if (unconfirmed) kids.push(el('small.lk-st.bad',{
+      role:'status','data-answer-missing':'',text:paceCopy().unconfirmed
+    }));
     var st = null;
     if (m.pending && m.state === 'failed') st = el('div.lk-st.bad', null, [el('span', { text: m.err || '沒送出去' }), el('button.lk-retry', { 'data-a': m.restore?'restore-ask':'retry-msg', 'data-cid': m.cid, text: m.restore?'取回文字':'重試' }), el('button.lk-retry', { 'data-a': 'drop-msg', 'data-cid': m.cid, text: m.kind === 'redpacket' || m.kind === 'transfer' ? '取消並退回' : '刪除' })]);
     else if (m.pending) st = el('div.lk-st', { text: '傳送中…' });
@@ -963,7 +970,7 @@
   }
   // A tab draft stores the receipt and edit time, never a second copy
   // of the quoted text. Resolve it from this room after every reopen.
-  function directSource(C,to) {
+  function directSource(C,to,pairs) {
     const ref=to?.ref;
     if (!ref || !Number.isSafeInteger(ref.id) || ref.id<=0) return;
     const row=C.msgs.find(m=>m.id===ref.id && m.room===C.id && !m.pending && !m.recalled);
@@ -972,22 +979,71 @@
     const g=row.meta?.to_guest;
     if (row.kind!=='text' || !g || g.owner!==to.owner || g.key!==to.key || g.name!==to.name) return;
     if (ref.via!=null) {
-      if (directedPairs(C.id,C.msgs).get(ref.via)!==row) return;
+      if ((pairs||directedPairs(C.id,C.msgs)).get(ref.via)!==row) return;
       const via=C.msgs.find(m=>m.id===ref.via);
       if (row.edited && !(Date.parse(row.edited)<=Date.parse(via?.at))) return;
     }
     return row;
   }
-  function followTarget(C,m) {
+  function followTarget(C,m,pairs) {
     if (m.pending || m.recalled || m.room!==C.id) return;
     const via=m.kind==='bot'?m.id:null;
-    const question=via?directedPairs(C.id,C.msgs).get(via):m;
+    const question=via?pairs?.get(via):m;
     const seat=question?.meta?.to_guest;
     if (!seat || question.kind!=='text') return;
     const to={owner:seat.owner,key:seat.key,name:seat.name,epoch:C.scope?.epoch,
       ref:{id:question.id,edited:question.edited||null,via,follow:true}};
-    if (!directReady(C,to) || directSource(C,to)!==question) return;
+    if (!directReady(C,to) || directSource(C,to,pairs)!==question) return;
     return to;
+  }
+  // Only the question's author can inspect the interval. Both rows have to
+  // be in this room now. Never infer a pair from names or a device clock.
+  function questionPace(C,m,pairs) {
+    if (!C || C.refreshError || C.scope?.unverified || !S.me?.id ||
+        C.info?.me?.id!==S.me.id || !pairs) return;
+    const other=pairs.get(m.id);
+    if (!other || pairs.get(other.id)!==m) return;
+    const [q,a]=m.kind==='text'?[m,other]:[other,m];
+    if (q.sender!==S.me.id || q.edited || a.edited || !C.mem?.[a.sender] ||
+        !directReady(C,{...q.meta.to_guest,epoch:C.scope?.epoch}) ||
+        typeof a.body!=='string' || typeof q.at!=='string' || typeof a.at!=='string') return;
+    // The API emits timestamptz. Legacy values without an offset would be
+    // interpreted in the reader's time zone and can cross a DST boundary.
+    const stamp=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
+    if (!stamp.test(q.at) || !stamp.test(a.at)) return;
+    const ms=Date.parse(a.at)-Date.parse(q.at);
+    if (!Number.isSafeInteger(ms) || ms<=0) return;
+    const count=Array.from(a.body.trim()).length;
+    if (!count) return;
+    return {ms,wpm:Math.round(count*120000/ms)/10};
+  }
+  function showQuestionPace(C,m,valid,login,epoch,copy) {
+    const read=()=>valid() && login() && !L.hidden() && W?.isCurrentProfile?.()!==false &&
+      C.scope?.epoch===epoch && questionPace(C,m,directedPairs(C.id,C.msgs));
+    const timing=read();
+    if (!timing) return toast(copy.unavailable);
+    const {ms,wpm}=timing, elapsed=ms<1000?ms+copy.ms:(ms/1000).toFixed(2)+copy.sec;
+    const lines=el('div',{'data-question-pace':''},[
+      el('p.lk-p',{text:copy.interval+' '+elapsed}),
+      el('p.lk-p',{text:copy.estimate+' '+(wpm||'<0.1')+' WPM'}),
+      el('p.lk-fine',{text:copy.between}),
+      el('p.lk-fine',{text:copy.unit})
+    ]);
+    const hide=()=>{if (shOpen?.checkSource===check) closeSheet();};
+    const check=()=>{
+      const next=read();
+      if (!next || next.ms!==ms || next.wpm!==wpm) hide();
+    };
+    const covered=['visibilitychange','wos:hidden','wos:covered'];
+    openSheet(copy.replyTime,lines,{onClose(){
+      lines.remove();
+      for (const ev of covered) document.removeEventListener(ev,hide);
+      window.removeEventListener('pagehide',hide);
+    }});
+    shOpen.checkSource=check;
+    shOpen.checkPace=check;
+    for (const ev of covered) document.addEventListener(ev,hide);
+    window.addEventListener('pagehide',hide);
   }
   function askSame(C,to,valid) {
     const question=directSource(C,to), sender=uid();
@@ -1044,6 +1100,8 @@
     paintDirect(C);
   }
   function paintDirect(C) {
+    C.dom?.mentions?.hint();
+    C.dom?.mentions?.update();
     const chip=C.dom?.direct,to=C.toGuest;
     if(!chip) return;
     chip.hidden=!to;
@@ -1062,6 +1120,102 @@
     return (C.info.guests || []).map(g=>({
       owner:g.owner,key:g.key,name:g.name,epoch:C.scope?.epoch,label:directName(g)
     })).filter(to=>C.mem?.[to.owner] && directReady(C,to));
+  }
+  // Only an explicit choice creates a destination. A name is a local filter,
+  // never an identity, an authorization or an instruction to send a message.
+  function quickMention(C,input) {
+    const box=el('div.lk-at',{id:'lk-at',hidden:true});
+    const choices=el('div.lk-at-choices',{role:'group','aria-label':'選擇要點名的角色'});
+    add(box,[el('div.lk-at-hint',{id:'lk-at-hint',text:'點選才指定 · 全群可見 · 離線代答會用你的額度'}),choices]);
+    const user=uid(),placeholder=input.placeholder;
+    let composing=false,dismissed=false,signature='';
+    function hint(){
+      const suggest=!C.toGuest && user===uid() && C.scope?.enabled && C.scope.consent && questionSeats(C).length;
+      const next=suggest?placeholder+'  @ 點名':placeholder;
+      if(input.placeholder!==next) input.placeholder=next;
+    }
+    const normalize=s=>String(s).normalize('NFKC').toLowerCase();
+    function word() {
+      if (composing || dismissed || C.toGuest || C.panel || S.chat!==C || uid()!==user ||
+          C.dom?.inp!==input || C.info?.kind!=='group' || !C.info.guests?.length) return null;
+      // Limit shortcuts to the first token. Keep email addresses, an ordinary
+      // occurrence of @ inside a sentence and everything after the separator.
+      return /^[ \t　]*[@＠]([^\s@＠,，:：、]{0,64})(?=$|[\s,，:：、])[,，:：、]?[ \t　]*/u.exec(input.value);
+    }
+    function hide() {
+      if (box.hidden) return;
+      box.hidden=true;
+      input.removeAttribute('aria-describedby');
+      clear(choices);
+      signature='';
+    }
+    function choose(button,to) {
+      const m=word();
+      if (!m || !choices.contains(button) || !box.isConnected || C.draft!==input.value ||
+          !normalize(to.name).startsWith(normalize(m[1]))) return;
+      if (!C.mem?.[to.owner] || !directReady(C,to) || directName(to)!==to.label) {
+        update();
+        return toast('角色或群組授權已變更，請重新選擇');
+      }
+      const {owner,key,name,epoch}=to;
+      selectDirect(C,{owner,key,name,epoch});
+      if (!C.toGuest) return;
+      // When a complete name contains spaces, remove the whole exact name.
+      // Never drop an unmatched word from the message.
+      const at=input.value.search(/[@＠]/u)+1, rest=input.value.slice(at);
+      const end=rest.startsWith(name) && /^(?:$|[\s,，:：、])/u.test(rest.slice(name.length))
+        ? at+name.length+rest.slice(name.length).match(/^[,，:：、]?[ \t　]*/u)[0].length
+        : m[0].length;
+      input.value=input.value.slice(end);
+      draft(C,input.value);grow();
+      if (!input.value) status(C,'stop');
+      input.focus({preventScroll:true});
+      input.setSelectionRange(input.value.length,input.value.length);
+    }
+    function update() {
+      const m=word();
+      if (!m) return hide();
+      const query=normalize(m[1]);
+      const matches=questionSeats(C).filter(to=>normalize(to.name).startsWith(query));
+      if (!matches.length) return hide();
+      const key=JSON.stringify(matches);
+      if (signature===key) return;
+      signature=key;
+      clear(choices);
+      for (const to of matches) {
+        const b=el('button.lk-at-choice',{'aria-label':'點名 '+to.label},[
+          el('b',{text:to.name}),el('small',{text:(to.owner===user?'你':memName(to.owner))+'帶來'})
+        ]);
+        b.addEventListener('click',()=>choose(b,to));
+        choices.append(b);
+      }
+      input.setAttribute('aria-describedby','lk-at-hint');
+      box.hidden=false;
+      choices.scrollLeft=0;
+      if (C.atBottom) C.dom.list.scrollTop=C.dom.list.scrollHeight;
+    }
+    input.addEventListener('compositionstart',()=>{composing=true;hide();});
+    input.addEventListener('compositionend',()=>{composing=false;dismissed=false;update();});
+    input.addEventListener('input',()=>{dismissed=false;});
+    function keydown(e) {
+      if (composing || e.isComposing || e.keyCode===229) {
+        if (e.key==='Enter') e.stopImmediatePropagation();
+        return;
+      }
+      if (box.hidden || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      let focus;
+      if (e.key==='Escape') {dismissed=true;hide();focus=input;}
+      else if (e.target===input) {
+        if (e.key!=='ArrowDown' || input.selectionStart!==input.value.length) return;
+        focus=choices.firstElementChild;
+      } else if (e.key==='ArrowLeft') focus=e.target.previousElementSibling || choices.lastElementChild;
+      else if (e.key==='ArrowRight') focus=e.target.nextElementSibling || choices.firstElementChild;
+      else if (e.key==='ArrowDown'||e.key==='ArrowUp') focus=input;
+      if (focus) {e.preventDefault();e.stopPropagation();focus.focus();}
+    }
+    input.addEventListener('keydown',keydown);
+    choices.addEventListener('keydown',keydown);
+    return {box,update,hint};
   }
   async function askTwo(C, first) {
     if (S.chat !== C || !directReady(C,first)) return toast('群組授權已變更，請重新確認');
@@ -1242,6 +1396,7 @@
     var C = S.chat; if (!C || !C.dom) return;
     if (!refresh && C.panel === p) p = '';
     C.panel = p; var box = clear(C.dom.panel); box.hidden = !p;
+    C.dom.mentions.update();
     Array.prototype.forEach.call(C.dom.comp.querySelectorAll('[data-p]'), function (b) { b.setAttribute('aria-expanded', b.getAttribute('data-p') === p ? 'true' : 'false'); });
     if (p === 'plus') {
       if (!C.info) {
@@ -1393,13 +1548,47 @@
       }
       if (calls.length || q) hint={...hint,calls};
     }
+    trackQuestion(C,m);
     G.nudge(C.id,m,hint);
+  }
+  // Only track verified sends in this open conversation. Never save an
+  // unanswered flag in history or count a timeout as a rejected message.
+  function trackQuestion(C,m) {
+    const seat=m.meta?.to_guest;
+    if (m.kind!=='text' || !seat || m.pending || m.recalled || m.edited || m.room!==C.id ||
+        !Number.isSafeInteger(m.id) || m.id<=0 || !S.me?.id || m.sender!==S.me.id ||
+        C.info?.me?.id!==m.sender || !directReady(C,{...seat,epoch:C.scope?.epoch})) return;
+    const here=C.askedHere ||= new Map();
+    if (!here.has(m.id)) here.set(m.id,{epoch:C.scope.epoch,login:L.loginGuard(),failed:false});
+    if (here.size>32) here.delete(here.keys().next().value);
+  }
+  function questionUnconfirmed(C,m,pair) {
+    const item=C.askedHere?.get(m.id);
+    if (!item) return false;
+    const seat=m.meta?.to_guest;
+    if (pair || m.kind!=='text' || !seat || m.pending || m.edited || m.recalled || m.room!==C.id ||
+        !S.me?.id || m.sender!==S.me.id || C.info?.me?.id!==m.sender || !C.mem?.[seat.owner] ||
+        C.refreshError || C.scope?.unverified || !directReady(C,{...seat,epoch:item.epoch}) || !item.login()) {
+      C.askedHere.delete(m.id);
+      return false;
+    }
+    return item.failed;
+  }
+  function questionFailed(C,d) {
+    const item=C.askedHere?.get(d.id);
+    if (d.room!==C.id || !item || item.failed || L.hidden() ||
+        W?.isCurrentProfile?.()===false || top().v!=='chat') return;
+    const row=C.msgs.find(m=>m.id===d.id);
+    if (!row) return;
+    item.failed=true;
+    if (questionUnconfirmed(C,row,directedPairs(C.id,C.msgs).get(row.id))) paintList();
   }
   function guestTyping(C) { var G = guests(), n = G && C ? G.typing(C.id) : ''; return n ? n + ' 正在輸入…' : ''; }
   if (TOPW) (function () {
     var on = {
       'warmth:guest-typing': function (d) { if (d.room === S.chat.id) paintHead(); },
       'warmth:guest-sent': function (d) { var C = S.chat; if (d.room !== C.id || !d.msg) return; onIncoming([JSON.parse(JSON.stringify(d.msg))], false); if (C.atBottom) paintList(true); shOpen?.pace?.(true); },
+      'warmth:guest-unconfirmed': d=>questionFailed(S.chat,d),
       'warmth:guest-pace-clear': d=>{if(d.room===S.chat.id)shOpen?.pace?.(false);},
       'warmth:guest-note': function (d) { if (d.room === S.chat.id && d.text) toast(String(d.text)); }
     }, fns = {};
@@ -1844,6 +2033,18 @@
       remote:pick('離線代答仍用上次確認的人設。若要更換，先儲存，再到角色卡按「核對並更新代答卡」。','离线代答仍用上次确认的人设。若要更换，先保存，再到角色卡按“核对并更新代答卡”。','留守中は前回確認した設定を使います。変更するには保存後に代理応答カードを確認して更新します。','부재중에는 마지막으로 승인한 소개를 사용합니다. 저장한 뒤 부재중 답장 카드를 확인하고 갱신하세요.','Away replies keep the last approved bio. To change it, save here, then review and update the away card.'),
       reset:pick('確認改回角色原人設，最多使用前 1200 字。','确认改回角色原人设，最多使用前 1200 字。','元の人物設定に戻します（冒頭の最大1200文字）。','기존 소개로 돌아갑니다. 앞부분 최대 1200자까지 사용합니다.','Use the original character bio again, up to its first 1,200 characters.'),
       invalid:pick('短人設含無法使用的字元或超過長度。','简短人设包含无法使用的字符或超过长度。','設定が長すぎるか使えない文字があります。','소개가 너무 길거나 지원하지 않는 문자가 있습니다.','This bio is too long or contains unsupported characters.'),
+      unconfirmed:pick('提問已送達，尚未確認 AI 回覆','提问已送达，尚未确认 AI 回复',
+        '質問は送信済みです。AI の返信は未確認です','질문 전송 완료. AI 답변은 아직 확인되지 않았어요.',
+        'Question sent. AI reply unconfirmed.'),
+      replyTime:pick('這次回覆用時','这次回复用时','この返信の所要時間','이번 답장 소요 시간','Time for this reply'),
+      interval:pick('從提問到回覆','从提问到回复','質問から返信まで','질문부터 답장까지','Question to reply'),
+      estimate:pick('折算約','折算约','換算速度 約','환산 속도 약','Estimated rate ≈'),
+      between:pick('依伺服器記錄的兩則訊息時間計算，包含排隊、生成和傳送過程。只有提問者能在這裡查看。',
+        '依服务器记录的两条消息时间计算，包含排队、生成和发送过程。只有提问者能在这里查看。',
+        'サーバーでの記録時刻の差です。順番待ちや生成、送信を含みます。この表示は質問した本人だけが確認できます。',
+        '서버에 기록된 두 메시지의 시간 차이예요. 대기와 생성, 전송 시간이 포함되며 질문한 사람만 여기서 볼 수 있어요.',
+        'The gap between server timestamps includes queuing, generation and sending. Only the person who asked can open this view.'),
+      unavailable:pick('無法核對這次回覆，請重新開啟對話。','无法核对这次回复，请重新打开对话。','返信を確認できません。チャットを開き直してください。','답장을 확인하지 못했어요. 대화를 다시 열어 주세요.','Could not verify this reply. Reopen the chat.'),
       speed:pick('回覆速度','回复速度','返信速度','답장 속도','Reply speed'),
       fast:pick('最快','最快','最速','가장 빠르게','Fastest'),
       hint:pick('最快會在模型寫完、確認授權後送出。自訂速度包含模型生成時間。同一人補充後中止第一稿，已等的時間也會算入。兩者都遵守群聊發言間隔。',
@@ -2652,7 +2853,14 @@
   }
   function applyScope(C,data) {
     C.scopeTicket=null;
+    const invalidate=C.askedHere?.size && (C.scope?.epoch!==data.epoch || data.unverified ||
+      !data.enabled || !data.consent);
     C.scope=data;
+    if (invalidate) {
+      const repaint=Array.from(C.askedHere.values()).some(x=>x.failed);
+      C.askedHere.clear();
+      if (repaint && C===S.chat) paintList();
+    }
     shOpen?.plans?.checkGuest?.();
     shOpen?.checkSource?.();
     if(!data.enabled||!data.consent)shOpen?.pace?.(false);
@@ -2828,6 +3036,7 @@
       if (!current()) return;
       if (e.code==='LINK_FORBIDDEN') {toast(e.message);leaveToHome();return;}
       C.refreshError=true;
+      shOpen?.checkPace?.();
       paintHead();
       throw e;
     } finally {
@@ -2851,8 +3060,16 @@
     if(canCorrect(C,m)) push('更正稱呼與口吻',()=>correctReply(C,m,valid));
     if (!isMine(m) && m.sender!==S.me.id) push('檢舉',()=>report(m.sender,m.id));
     if (!['text','voice','asset','image','sticker','bot'].includes(m.kind)) return;
-    const to=followTarget(C,m);
+    // Build at most one pair map for the two actions. Unrelated text,
+    // ordinary bots and attachments don't need a history scan.
+    const pairs=(m.kind==='bot' && m.meta?.answered || m.kind==='text' && m.meta?.to_guest && isMine(m))
+      ?directedPairs(C.id,C.msgs):null;
+    const to=followTarget(C,m,pairs);
     if (to) push('問同一位角色',()=>askSame(C,to,valid));
+    if (to && questionPace(C,m,pairs)) {
+      const copy=paceCopy(),login=L.loginGuard();
+      push(copy.replyTime,()=>showQuestionPace(C,m,valid,login,to.epoch,copy));
+    }
     push('引用',()=>{
       C.reply=m.id;
       if (C.toGuest) selectDirect(C,{...C.toGuest,ref:null});

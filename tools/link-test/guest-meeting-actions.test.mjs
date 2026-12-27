@@ -46,6 +46,41 @@ for(const owner of [true,false]){
     '用你的語氣回答對方剛改的時間。19:30。','19:30，先叫對方「阿文」。'])
     assert.equal(answer(s),'',s);
   assert.equal(answer('19:30'),'19:30');
+  for(const s of ['阿文，週三。','週三，阿文。']){
+    assert.equal(clean(s,'阿澄',new Set(['阿澄','小文','阿文']),owner,
+      [{text:'我改成週三集合。',ours:false},{text:'我改成星期幾？',ours:false}],
+      {nickname:'阿文',target:'小文',asked:false,otherNames:['週三'],weekday:'週三'}),s);
+  }
+  for(const s of ['阿文，取消了。','取消了，阿文。']){
+    assert.equal(clean(s,'阿澄',new Set(['阿澄','小文','阿文']),owner,
+      [{text:'我已經取消集合了。',ours:false},{text:'我改成星期幾？',ours:false}],
+      {nickname:'阿文',target:'小文',asked:false,otherNames:['取消了'],calledOff:true}),s);
+  }
+  const off=s=>clean(s,'阿澄',new Set(['阿澄','阿文','文姐']),owner,
+    [{text:'我取消集合了。',ours:false},{text:'我改成星期幾？',ours:false}],
+    {nickname:'阿文',target:'小文',asked:false,otherNames:['文姐'],calledOff:true});
+  for(const s of ['取消','已取消。','已取消，阿文。','阿文，集合已經取消了。','你說取消了。','取消了，阿文。'])assert.equal(off(s),s,s);
+  for(const s of ['我取消集合了。','我剛才取消了。','你取消了星期三的集合。','阿文，集合取消了，不報日期，不代人。',
+    '只回答「取消」這件事。','你在回覆對方，狀態是「已取消」。','已取消，別代人做決定。','狀態是「已取消」。','阿文，說明集合狀態，取消了。','阿文，已取消。不用日期、動作或署名。','集合取消了，文姐。'])
+    assert.equal(off(s),'',s);
+  for(const s of ['阿文，下週五晚上七點半。','下週五，19:30，阿文。','下週五19:30，阿文。']){
+    assert.equal(clean(s,'阿澄',new Set(['阿澄','小文','阿文']),owner,
+      [{text:'我改成下週五晚上七點半集合。',ours:false},{text:'我改成哪天幾點？',ours:false}],
+      {nickname:'阿文',target:'小文',asked:false,otherNames:['下週五','19:30','下週五晚上七點半','下週五19:30'],
+        weekday:'下週五',clock:'19:30'}),s);
+  }
+  const together=s=>clean(s,'阿澄',new Set(['阿澄','小文','阿青']),owner,
+    [{text:'我改成下週五晚上七點半集合。',ours:false},{text:'我改成哪天幾點？',ours:false}],
+    {nickname:'阿青',target:'小文',asked:false,otherNames:['小禾'],weekday:'下週五',clock:'晚上七點半'});
+  for(const s of [
+    '你說下週五晚上七點半，阿青。','下週五晚上七點半，跟你剛才說的一樣。','阿青，改成下週五19:30。',
+    '下週五晚上七點半，阿青！','我記得是下週五19:30。'
+  ])assert.equal(together(s),s,s);
+  for(const s of [
+    '改成下週五晚上七點半，阿青也一樣。','下週五19:30，別人也跟你一樣。','下週五晚上七點半，群主也是。',
+    '下週五19:30集合。大家都同一時間。','下周五19:30，其他人也是一样。','下週五19:30，阿青也會來。',
+    '大家一起下週五19:30。','下週五19:30。他也同意。','下週五19:30，每個人都能到。'
+  ])assert.equal(together(s),'',s);
   for(const s of [
     '19:30，我已更新行事曆。','阿文，晚上七點半，已同步。','19:30。已設定提醒。','19:30，我已经设好闹钟。',
     '阿文，19:30。已同步日历。','19:30，我通知大家了。','19:30，已寄出邀請。','19:30，我替你改好了。',

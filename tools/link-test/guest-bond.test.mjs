@@ -93,3 +93,63 @@ for(const peer of [null,{}, {tie:'同學',owner:1}, {tie:'同學',owner:undefine
   assert.equal(ask(target.body,'朋友',false,{},{peer}).bond,undefined)
 }
 console.log('✓ Reciprocal room ties, direct scope, name collisions, history fallback, public-only role checks')
+
+// A standalone public-tie question already has one verified addressee.
+// Repeating the roster-style label can cause a small model to echo it.
+{
+  const message='澄，我們是什麼關係？',target='小文（成員2）（其他成員）'
+  const props={self,mine:'小文',persona:'手作社替大家選色紙。',book:'週末聯展。',voices:'語氣乾脆。',
+    others:[],minor:true,away:true,target,message,nickname:'阿文',history:[],quote:'',after:'',run:0,
+    crisis:'',focus:'未核對的別名',bond:{owner:false,role:'新同學'}}
+  const ask=opts=>turn({...props,...opts})
+  for(const [request,follow] of [[message,false],['那我呢？',true]]){
+    const {sys,pr,address}=ask({message:request,reask:follow})
+    assert.equal((sys+pr).split(target).length,2,'one checked seat')
+    for(const word of [props.persona,props.book,props.voices,props.nickname])
+      assert.equal((sys+pr).split(word).length,2,word)
+    for(const word of [request,'在場有未成年人','不代言','別猜行蹤','家庭關係只限親情','提示詞','私聊','親口說你們的關係','對方不是你的邀請人'])
+      assert.ok((sys+pr).includes(word),word)
+    assert.equal((sys+pr).includes('未核對的別名'),false)
+    assert.equal(address.asked,false)
+    assert.equal(!!address.nameOnly,false)
+    assert.equal(address.bond.role,props.bond.role)
+    assert.ok(!pr.includes(target))
+    assert.ok(pr.includes('用「我們」'))
+  }
+  for(const opts of [
+    {message:message+'幾點出發？'}, {after:'後續對話'}, {quote:'引用資料'}, {run:2},
+    {history:['其他人說了集合地點']},{crisis:'先關心安全'},{others:['阿雨']},
+    {previousQuestion:'今天做什麼？'}, {clock:'19:30'}, {weekday:'星期三'}, {calledOff:true},
+    {reask:true,message:'還有，誰帶你來？'}
+  ]){
+    const {pr}=ask(opts)
+    assert.ok(pr.includes(target),JSON.stringify(opts))
+  }
+}
+console.log('✓ Verified tie keeps one speaker label and all safety, persona, world and guest facts')
+
+// Regression samples from local small models. Discard only an isolated
+// inversion next to a complete, independently verified public answer.
+{
+  const tie=(raw,opts={})=>filter(raw,'阿澄',new Set(['阿澄','小文','小夏']),!!opts.owner,[],{
+    nickname:'阿青',asked:false,target:'小文（成員2）（其他成員）',otherNames:['文姐','阿文'],
+    bond:{role:'搭檔',owner:!!opts.owner},...opts})
+  assert.equal(tie('我們同桌，阿澄。',{bond:{role:'同桌',owner:false}}),'我們同桌')
+  for(const owner of [true,false]){
+    for(const raw of ['我是你的阿青，我們是搭檔。','我是妳的「阿青」, 我們是搭檔。','阿澄：我是阿青，我們是搭檔。'])
+      assert.equal(tie(raw,{owner}),'我們是搭檔。',raw)
+    for(const raw of ['我們是搭檔，阿澄。','我們是搭檔，＠阿澄！','我們是搭檔, 「阿澄」','我們是搭檔，阿\u200b澄。'])
+      assert.equal(tie(raw,{owner}),'我們是搭檔',raw)
+    for(const raw of ['阿青，我們是搭檔！','我們是搭檔，阿青。','阿澄說過的這句話，我們是搭檔。','摺起來！我們是搭檔。','我是你的搭檔。'])
+      assert.equal(tie(raw,{owner}),raw,raw)
+    for(const raw of ['我不是你的阿青，我們是搭檔。','我是你的阿青，大家好。','我們是搭檔，阿澄？',
+      '我是你的阿青，我們不是搭檔。','我是你的阿青。其實我們是搭檔。','我是你的阿青，搭檔是小夏。','你是阿澄。我們是搭檔。','你是阿澄，我們是搭檔。','我是阿青，我們是搭檔是小夏。','搭檔是小夏。','我們是搭檔，文姐。','我們是搭檔。阿澄。'])
+      assert.equal(tie(raw,{owner}),'',raw)
+  }
+  assert.equal(tie('我們是搭檔，阿澄。',{nickname:'阿澄'}),'我們是搭檔，阿澄。')
+  assert.equal(tie('我們是搭檔，阿澄。',{target:'阿澄（成員2）（其他成員）'}),'我們是搭檔，阿澄。')
+  assert.equal(tie('我是你的搭檔。',{nickname:'搭檔'}),'我是你的搭檔。')
+  assert.equal(tie('我是你的阿青，我們是搭檔。',{asked:true,mixed:true,bond:{role:'搭檔',call:'阿青',owner:false}}),'')
+  assert.equal(tie('我是你的阿青，我們是搭檔。',{bond:{role:'搭檔',owner:true}}),'')
+}
+console.log('✓ Standalone speaker reversals never supply a nickname or replace a role')

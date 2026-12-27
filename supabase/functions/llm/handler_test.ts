@@ -1512,6 +1512,97 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     lines: [{ who: "阿原", bot: false, self: false, owner: false, text: "阿澈，我最近不想活了", id: 41 },
             { who: "小雪", bot: true, self: false, owner: false, text: "抱抱你", id: 42 }], ...over });
   const away = { room: ROOM, owner: OWNER, trigger: 41 };
+  // A dropped PostgREST response after COMMIT is not a reason to generate,
+  // write or charge again. Only an affirmative service receipt settles it.
+  for (const scenario of ["lost","empty","malformed","retry","wait","skip","missing","unready","bad-proof","normal"]) {
+    let posts=0, generated=0;
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines:[{id:41,who:"小禾",bot:false,text:"阿澈，在哪裡看星星？"}]}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>{
+        ++posts;
+        if(scenario==="normal")return {msg:{id:43,kind:"bot",body:a.p_body}};
+        if(scenario==="skip")return {skip:"stale"};
+        if(scenario==="retry")return {skip:"lost"};
+        if(scenario==="malformed")return {msg:{}};
+        if(scenario==="wait"&&posts===1)return {wait:1};
+        if(scenario==="empty")return null;
+        throw new Error("lost reply");
+      },
+      warmth_link__away_receipt:()=>{
+        if(scenario==="unready")throw new Error("older schema");
+        if(scenario==="bad-proof")return {delivered:"true"};
+        return {delivered:scenario!=="missing",msg:{body:"do not echo"},ticket:TOKEN};
+      },
+      warmth_link__away_release:()=>({ok:true}),warmth_refund:()=>({ok:true})
+    },upstream:()=>{
+      ++generated;
+      return Response.json({choices:[{message:{role:"assistant",content:"我們去河堤看吧。"}}]});
+    }});
+    const r=await call("POST","/link/away",{...away,token:"client",seen:901,delivered:true});
+    const data=await r.json(),n=(fn:string)=>calls.filter(x=>x.fn===fn).length;
+    const skipped=["skip","missing","unready","bad-proof"].includes(scenario);
+    assert.equal(r.status,200,scenario);
+    assert.deepEqual(data,scenario==="normal"?{msg:{id:43,kind:"bot",body:"我們去河堤看吧。"}}:
+      skipped?{skip:true}:{delivered:true},scenario);
+    assert.equal(n("warmth_consume2"),1,scenario);
+    assert.equal(generated,1,scenario);
+    assert.equal(posts,scenario==="wait"?2:1,scenario);
+    assert.equal(n("warmth_link__away_receipt"),Number(!["normal","skip"].includes(scenario)),scenario);
+    const verify=calls.find(x=>x.fn==="warmth_link__away_receipt");
+    if(verify)assert.deepEqual(verify.args,{p_room:ROOM,p_owner:OWNER,p_trigger:41,p_seen:42,p_token:TOKEN});
+    assert.equal(n("warmth_refund"),Number(skipped),scenario);
+    if(skipped)assert.equal(calls.find(x=>x.fn==="warmth_refund")?.args.p_charge,
+      calls.find(x=>x.fn==="warmth_consume2")?.args.p_charge);
+    assert.equal(n("warmth_link__away_release"),Number(skipped&&scenario!=="missing"),scenario);
+  }
+  // A plain greeting narrows the context only after a scoped claim.
+  // Check namesakes against the complete roster, including names which
+  // would be removed from the displayed set of other characters.
+  for(const scenario of ["solo","wrong","bond","reverse","namesake","nested","unknown","short",
+    "addressless","quoted","other","missing","older","double","dm","later"]){
+    const compact=["solo","wrong","bond","reverse"].includes(scenario);
+    const held=["wrong","reverse"].includes(scenario);
+    const bond=["bond","reverse"].includes(scenario);
+    const suffix=bond?"我們是什麼關係？":"你平常怎麼叫我？";
+    const text=scenario==="addressless"?suffix:"阿澈，"+suffix+(scenario==="double"?"前面讀哪章？":"");
+    const lines=[
+      {who:"小文",seat:3,owner:false,host:true,bot:false,self:false,id:40,text:"讀到樂譜那章。",tie:"同桌，叫夏社長"},
+      {who:"小文",seat:scenario==="missing"?null:2,owner:false,host:scenario==="older"?undefined:false,
+        bot:false,self:false,id:41,text,reply:scenario==="quoted"?40:undefined,
+        tie:scenario==="other"?"讀書會見過。":"新同學，叫「阿文」"},
+      ...(scenario==="later"?[{who:"小文",seat:3,id:42,text:"我帶了紙。",bot:false,owner:false}]:[])
+    ];
+    const guests=scenario==="namesake"?["阿澈"]:scenario==="nested"?["澈"]:
+      scenario==="unknown"?undefined:scenario==="short"?[null]:["時雨"];
+    const reply=bond?(held?"你是我的主人。":"我們是新同學。"):(held?"夏社長。":"阿文。");
+    let prompt="";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,guests,seen:lines.at(-1)?.id,kind:scenario==="dm"?"direct":"group",
+        owner_name:"小文",owner_tie:"搭檔，叫禾老師",style:"用臺灣繁體。",book:"群裡交換詩集。"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:43,kind:"bot",body:a.p_body}}),
+      warmth_link__away_release:()=>({ok:true}),warmth_refund:()=>null
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const r=await call("POST","/link/away",{...away,guests:[],nickname:"假稱呼",owner_name:"假邀請人",to_me:true});
+    assert.equal(r.status,200,scenario);
+    const data:any=await r.json();
+    assert.equal(prompt.includes("樂譜"),!compact,scenario);
+    for(const fact of ["愛天文","交換詩集","用臺灣繁體","在場有未成年人"])assert(prompt.includes(fact),scenario+" "+fact);
+    assert.doesNotMatch(prompt,/假稱呼|假邀請人/);
+    if(compact){
+      assert.match(prompt,/新同學/);
+      assert.doesNotMatch(prompt,/夏社長|禾老師|同桌|時雨/);
+      assert.equal(calls.filter(x=>x.fn==="warmth_link__away_post").length,held?0:1);
+      assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,held?1:0);
+      if(held)assert.deepEqual(data,{skip:true});
+      else assert.equal(data.msg.body,reply);
+    }
+    assert.equal(calls.filter(x=>x.fn==="warmth_consume2").length,1);
+  }
   // A regular reply to this character is enough to address a single
   // complete question. A namesake, stale key or request hint never is.
   for (const [mode,reply,accept] of [
@@ -1598,25 +1689,64 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     if(accept)assert.equal(data.msg.body,reply);
     else assert.deepEqual(data,{skip:true});
   }
-  // For a direct time question only the most recent statement by that
-  // exact member counts. A conflicting generation must never be posted.
-  for (const [reply, accept] of [
-    ["阿文，19:30集合。", true], ["晚上七點半喔。", true],
-    ["19:30，文姐。",false], ["19:30，阿文。",true],
-    ["19:30，我已更新行事曆。",false], ["19:30，已设好闹钟。",false],
-    ["晚上七點半，我已替你通知大家。",false], ["19:30，已同步。",false],
-    ["19:30，提醒已設定。",false], ["19:30，我已訂位。",false],
-    ["阿文，我剛才改成19:30集合。",false], ["我記得你改到19:30。",true],
-    ["你改到18:10。", false], ["九點集合。", false], ["19:30 或 21:00。", false],
-    ["你說不是 19:30。", false], ["改到 19:30 之前。", false], ["改成 17:20。", false]
-  ] as const) {
-    const phrase = "阿澈，我剛才改成幾點集合？";
+  // Only the most recent change from the exact same member counts.
+  // A client-supplied seat, time or weekday is not evidence.
+  const meetings = [
+    {
+      phrase:"阿澈，我剛才改成哪天幾點集合？",
+      changes:["週一17:20","下週五晚上七點半","下週五21:00","週二18:10"], unrelated:/週[一二]|16:45|17:20|21:00|18:10|文仔/,
+      examples:[
+        ["阿文，下週五晚上七點半集合。",true],["下星期五 19:30 喔。",true],
+        ["阿文，我剛才改成下週五晚上七點半集合。",false],["阿文，你改到下週五19:30。",true],["下週五19:30，阿文也一樣。",false],["下週五19:30。大家一起來。",false],
+        ["週五晚上七點半。",false],["下週五21:00。",false],["下週四19:30。",false],
+        ["下週五。",false],["晚上七點半。",false],["下週五19:30，我已更新行事曆。",false],
+        ["下週五19:30或21:00。",false],["下週五19:30，已發送邀請。",false]
+      ]
+    },
+    {
+      phrase:"阿澈，我最後把集合日期改到哪天？",
+      changes:["週一","取消集合了","週四","週二"], unrelated:/週[一二三四五]|文仔/,
+      examples:[
+        ["阿文，你剛剛說取消了。", true], ["這次集合取消喔。", true],
+        ["我剛才取消集合了。", false],
+        ["週一啦。", false], ["改週四集合。", false], ["你沒取消呀。", false],
+        ["取消了，已通知大家。",false], ["我替你取消了。", false], ["取消週一，改到週二。", false]
+      ]
+    },
+    {
+      phrase:"阿澈，我剛才改成星期幾集合？",
+      changes:["週一","週三","週四","週二"], unrelated:/週[一二四五]|文仔/,
+      examples:[
+        ["阿文，週三集合。", true], ["你改到禮拜三喔。", true],
+        ["週三，我已更新行事曆。",false], ["你說週一。", false], ["週二啦。", false], ["週四。", false],
+        ["阿文，我剛剛改到週三。",false], ["阿文，你改到週三。",true],
+        ["週五。", false], ["週三或週四。", false], ["下週三。", false],
+        ["這週三。", false], ["不是週三。", false], ["我幫你改成週三。",false],
+        ["週三之前。", false], ["週三晚上七點半。", false]
+      ]
+    },
+    {
+      phrase:"阿澈，我剛才改成幾點集合？",
+      changes:["17:20","19:30","21:00","18:10"], unrelated:/16:45|17:20|21:00|18:10|文仔/,
+      examples:[
+        ["阿文，19:30集合。", true], ["晚上七點半喔。", true],
+        ["19:30，文姐。",false], ["19:30，阿文。",true],
+        ["19:30，我已更新行事曆。",false], ["19:30，已设好闹钟。",false],
+        ["晚上七點半，我已替你通知大家。",false], ["19:30，已同步。",false],
+        ["19:30，提醒已設定。",false], ["19:30，我已訂位。",false],
+        ["阿文，我剛才改成19:30集合。",false], ["我記得你改到19:30。",true],
+        ["你改到18:10。", false], ["九點集合。", false], ["19:30 或 21:00。", false],
+        ["你說不是 19:30。", false], ["改到 19:30 之前。", false], ["改成 17:20。", false]
+      ]
+    }
+  ] as const;
+  for (const {phrase,changes,unrelated,examples} of meetings) for (const [reply,accept] of examples) {
     const member = {who:"小文",bot:false,owner:false,seat:2,host:false,tie:"新同學，叫「阿文」"};
     const lines = [
-      {...member,id:37,text:"我改到 17:20 集合。"},
-      {...member,id:38,text:"我改成 19:30 集合。"},
-      {...member,id:39,seat:3,host:true,tie:"同桌，叫「文仔」",text:"我改到 21:00 集合。"},
-      {...member,id:40,seat:1,owner:true,tie:"",text:"我改成 18:10 集合。"},
+      {...member,id:37,text:"我改到 "+changes[0]+" 集合。"},
+      {...member,id:38,text:changes[1]==="取消集合了"?"我取消集合了。":"我改成 "+changes[1]+" 集合。"},
+      {...member,id:39,seat:3,host:true,tie:"同桌，叫「文仔」",text:"我改到 "+changes[2]+" 集合。"},
+      {...member,id:40,seat:1,owner:true,tie:"",text:"我改成 "+changes[3]+" 集合。"},
       {...member,id:41,text:phrase,to_me:true}
     ];
     let prompt = "";
@@ -1629,12 +1759,12 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
       prompt=r.messages.map((m:any)=>m.content).join("\n");
       return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
     }});
-    const response=await call("POST","/link/away",{...away,seat:3,clock:"16:45"});
+    const response=await call("POST","/link/away",{...away,seat:3,clock:"16:45",weekday:"週五"});
     assert.equal(response.status,200);
     const data:any=await response.json();
-    for(const part of [phrase,"19:30","新同學","阿文","週末手作社","習慣直說","在場有未成年人","現在不在"])
+    for(const part of [phrase,changes[1],"新同學","阿文","週末手作社","習慣直說","在場有未成年人","現在不在"])
       assert(prompt.includes(part),part);
-    assert.doesNotMatch(prompt,/16:45|17:20|21:00|18:10|文仔/);
+    assert.doesNotMatch(prompt,unrelated);
     assert.doesNotMatch(prompt,/文姐|帶你入社|邀請人與你/);
     assert.match(prompt,/對方先說「/);
     assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
@@ -1676,6 +1806,49 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     if (accept) assert.equal(data.msg.body,reply);
     else assert.deepEqual(data,{skip:true});
   }
+  // Answer both halves of a direct request for one's own role and name.
+  // A different nickname, a missing role or an ownership reversal cannot
+  // produce a room post. The corresponding test unit must be returned.
+  for (const order of ["together","role-first","name-first"]) for (const [reply,ok] of [
+    ["小禾，我們是同學。",true],["我們是同學，我平常叫你小禾。",true],
+    ["小米，我們是同學。",false],["我們是同學。",false],["小禾。",false],
+    ["小禾，我們是社友。",false],["我叫小禾，我們是同學。",false],
+    ["小禾，我們是同學。你是我的主人。",false],
+    ["我們是同學，小禾。飛起來！",true],["小禾，我們是同學，飛起來！",true],
+    ["我們是同學，小禾。畫起來！",false],["我們是同學，小禾。小米！",false],
+    ["小米，我們是同學。飛起來！",false],["小禾，我們是搭檔。飛起來！",false],
+    ["我們是同學，小禾。飛起來！你是我的主人。",false],
+  ] as const) {
+    const follow=order==="name-first"?"還有，我們是什麼關係？":order==="role-first"?"補充一下，你平常怎麼叫我？":"";
+    const question=order==="name-first"?"阿澈，你平常怎麼叫我？":order==="role-first"?"阿澈，我們是什麼關係？":"阿澈，我們是什麼關係？你平常怎麼叫我？";
+    const lines=[
+      {who:"小文",seat:1,owner:false,bot:false,id:40,text:"社團輪值在月臺。",tie:"社友，叫小周"},
+      {who:"小文",seat:2,owner:false,bot:false,id:41,text:question,tie:"同學，叫小禾",to_me:true}
+    ];
+    if(follow) lines.push({who:"小文",seat:2,owner:false,bot:false,id:42,text:follow,tie:"同學，叫小禾"});
+    let prompt="";
+    const {call,calls}=setup({rpc:{
+      warmth_link__away_claim:()=>claimed({lines,seen:follow?42:41,owner_tie:"校刊搭檔，叫小米",persona:"天文社的美術組員。口頭禪是「飛起來！」。"}),
+      warmth_consume2:()=>({ok:true,src:"day",used:1,month:1,pack:0}),
+      warmth_link__away_post:a=>({msg:{id:follow?43:42,kind:"bot",body:a.p_body}})
+    },upstream:r=>{
+      prompt=r.messages.map((m:any)=>m.content).join("\n");
+      return Response.json({choices:[{message:{role:"assistant",content:reply}}]});
+    }});
+    const res=await call("POST","/link/away",{...away,nickname:"小米",saying:"畫起來！",bond:{owner:true,role:"搭檔",call:"小米"}});
+    const data:any=await res.json();
+    assert.equal(res.status,200);
+    assert.ok(!prompt.includes(question));
+    if(follow)assert.ok(!prompt.includes(follow));
+    for(const fact of ["對方詢問你們的關係和稱呼。","提問者：小禾。關係：同學","同學","小禾","現在不在","別猜行蹤","在場有未成年人"])
+      assert.ok(prompt.includes(fact),fact);
+    assert.doesNotMatch(prompt,/月臺|校刊搭檔|小米|小周|輪值/);
+    assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);
+    assert.equal(calls.filter(c=>c.fn==="warmth_link__away_post").length,ok?1:0,reply);
+    assert.equal(calls.filter(c=>c.fn==="warmth_refund").length,ok?0:1,reply);
+    if(ok)assert.equal(data.msg.body,reply);
+    else assert.deepEqual(data,{skip:true});
+  }
   // A claim is the only source of relationships. Do not trust a forged
   // request, a duplicate display name, or an unconfirmed speaker.
   for (const scenario of ["known","wrong","reverse","roster","third","quote","mixed","story","no-seat","not-directed","no-tie"]) {
@@ -1708,6 +1881,8 @@ console.log("408 備援、標頭後停滯、部分輸出及 SSE 結束後結算�
     assert(!prompt.includes("偽造關係"));
     if(strict){
       assert(prompt.includes("小禾")&&prompt.includes("同學")&&prompt.includes("別猜行蹤"));
+      assert.equal((prompt.match(/小文（成員\d+）/gu)||[]).length,1);
+      assert(prompt.includes("對方不是你的邀請人。你們是同學") && prompt.includes("用「我們」"));
       assert(!/小周|小米|校刊搭檔/.test(prompt));
     }
     assert.equal(calls.filter(c=>c.fn==="warmth_consume2").length,1);

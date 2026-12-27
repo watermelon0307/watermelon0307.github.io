@@ -430,13 +430,69 @@
     } catch (e) { return {}; }
   }
   var statusPending = null, statusAt = 0, lastHealth = null;
+  var pageAway = false, probeOnReturn = false, serviceEpoch = 0;
+  function reportStatus(result) {
+    state.ready = result.ready ? result : null;
+    statusAt = Date.now();
+    lastHealth = {
+      at: statusAt, ready: result.ready === true, problem: result.problem || '',
+      status: Number.isInteger(result.status) ? result.status : null,
+      voice: typeof result.voice === 'boolean' ? result.voice : null
+    };
+    return result;
+  }
+  function disconnected() { return { ready: false, problem: 'network', down: true }; }
+  function invalidateStatus() {
+    // Release every waiter, including a room joining the startup check.
+    // A browser may ignore abort while decoding an old response body.
+    ++serviceEpoch;
+    if (!statusPending && !lastHealth) return;
+    probeOnReturn = true;
+    if (statusPending) statusPending.stop(disconnected());
+    else reportStatus(disconnected());
+  }
+  function resumeStatus() {
+    if (!probeOnReturn || pageAway || document.hidden || navigator.onLine === false) return;
+    // This is the public GET only. Never replay a generation or a write.
+    status();
+  }
+  window.addEventListener('offline', invalidateStatus);
+  window.addEventListener('online', resumeStatus);
+  window.addEventListener('pagehide', function () { pageAway = true; invalidateStatus(); });
+  window.addEventListener('pageshow', function () { pageAway = false; resumeStatus(); });
+  document.addEventListener('visibilitychange', resumeStatus);
+
   function status(force) {
     if (!BASE) return Promise.resolve({ ready: false, missing: true, problem: 'config' });
-    if (statusPending) return statusPending;
+    if (pageAway) return Promise.resolve(disconnected());
+    if (statusPending) return statusPending.promise;
+    // Connectivity is advisory. A manual recheck can still reach a local
+    // service when the browser thinks it is offline.
+    if (!force && navigator.onLine === false) {
+      probeOnReturn = true;
+      return Promise.resolve(reportStatus(disconnected()));
+    }
     if (!force && state.ready && Date.now() - statusAt < 30000) return Promise.resolve(state.ready);
-    var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 12000);
-    statusPending = nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {}, signal: controller.signal, cache: 'no-store' }).then(async function (r) {
+    probeOnReturn = false;
+    var controller = new AbortController(), resolve;
+    var probe = { promise: new Promise(function (done) { resolve = done; }), stop: stop };
+    statusPending = probe;
+    var timer = setTimeout(function () { stop({ ready: false, problem: 'timeout', down: true }); }, 12000);
+    function finish(result) {
+      if (statusPending !== probe) return;
+      statusPending = null;
+      clearTimeout(timer);
+      resolve(reportStatus(result));
+    }
+    function stop(result) {
+      if (statusPending !== probe) return;
+      finish(result);
+      controller.abort();
+    }
+    // Even starting a fetch can fail during document teardown. Attach a
+    // rejection handler before exposing the request to any other caller.
+    async function read() {
+      var r = await nativeFetch(BASE, { headers: APIKEY ? { apikey: APIKEY } : {}, signal: controller.signal, cache: 'no-store' });
       if (!r.ok) {
         var code = r.status, problem = code === 404 ? 'missing' : code === 401 || code === 403 ? 'access' :
           code === 429 ? 'rate' : code === 408 || code === 504 ? 'timeout' : 'unavailable';
@@ -445,17 +501,9 @@
       var body = await r.json().catch(function () { return null; });
       if (!body || typeof body.ready !== 'boolean' || body.ok === false) return { ready: false, status: r.status, problem: 'invalid', down: true };
       return body;
-    }).catch(function () { return { ready: false, problem: controller.signal.aborted ? 'timeout' : 'network', down: true }; }).then(function (result) {
-      state.ready = result.ready ? result : null;
-      statusAt = Date.now();
-      lastHealth = {
-        at: statusAt, ready: result.ready === true, problem: result.problem || '',
-        status: Number.isInteger(result.status) ? result.status : null,
-        voice: typeof result.voice === 'boolean' ? result.voice : null
-      };
-      return result;
-    }).finally(function () { clearTimeout(timer); statusPending = null; });
-    return statusPending;
+    }
+    read().then(finish, function () { finish(disconnected()); });
+    return probe.promise;
   }
   function statusMessage(result) {
     if (!result || result.ready) return '';
@@ -543,7 +591,11 @@
     try { if (localStorage.getItem(AUTO_KEY) === 'done') return; } catch (e) { return; }
     const owner = storedAuth();
     if (!owner.token) return;
-    const current = () => ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
+    // A list read may finish after a connection change or a cached page
+    // returns. Never let the pre-disconnect setup select a new provider.
+    const epoch = serviceEpoch;
+    const current = () => !pageAway && epoch === serviceEpoch &&
+      ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
     // A room may join the regular first-run setup early, never select a
     // different service for a configured user. Check again inside the writer.
     const guard = () => current() && (!firstRoom || firstRoom());

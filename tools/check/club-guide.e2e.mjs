@@ -8,6 +8,9 @@ import {join} from 'node:path';
 // guide is enabled. Each guide has one name, switch and output edition.
 const guides=[
   ['GROUP_REPLY','group-reply','v1711'],
+  ['ROOM_BOND','room-role-name','v1746'],
+  ['ROOM_PACE','room-pace','v1746'],
+  ['ROOM_AT','room-at','v1746'],
   ['PHONE_NOTE','phone-note','v1710'],
   ['PHONE_HOURS','phone-hours','v1709'],
   ['SAME_GUEST','same-guest','v1707'],

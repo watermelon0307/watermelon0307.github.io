@@ -13,11 +13,17 @@ const key='gtest23',cfg={key,charId:'test_craft',name:'阿澄',every:false,away:
 const base=process.env.LOCAL_SUPABASE_URL;
 assert.match(base||'',/^http:\/\/127\.0\.0\.1:\d+$/);
 const mode=process.argv[2]||'live';
-const invite=mode==='inviter-away'||mode==='host-away';
-const reask=mode==='reask-away';
-const clock=mode==='clock-away';
+const plainInvite=mode==='mention-inviter-away'||mode==='mention-host-away';
+const invite=plainInvite||mode==='inviter-away'||mode==='host-away';
+const pairReask=mode==='roleName-again-away';
+const reask=pairReask||mode==='reask-away';
+const both=mode==='both-away';
+const weekday=both||mode==='weekday-away';
+const clock=weekday||mode==='clock-away';
 const bursts=mode==='burst-away';
-const bond=mode==='bond-away';
+const splitRole=mode==='pair-role-away'||mode==='pair-reverse-away';
+const roleName=splitRole||pairReask||mode==='roleName-away';
+const bond=roleName||mode==='bond-away';
 const split=mode==='split-away';
 const mixed=split||mode==='mixed-away';
 const naming=mixed||mode==='name-away';
@@ -79,33 +85,40 @@ await withLocalEdge(async lab=>{
     const user=messages.filter(x=>x.role==='user').map(x=>x.content).join('\n');
     const all=system+'\n'+user;
     for(const id of [room,owner.me.id,peer.me.id,host.me.id,epoch,key])assert.ok(!all.includes(id));
-    assert.equal(user.split(text).length,2,'exactly one copy of the active statement');
-    assert.ok(system.includes(persona)&&system.includes(style)&&(bond?system.includes('新同學')&&system.includes('阿文'):system.includes(tie)));
+    if(roleName){
+      assert(!all.includes(text));
+      if(splitRole)assert.doesNotMatch(all,/還有，|補充一下|我們是什麼關係|你平常怎麼叫我/);
+      assert.equal(user.split('對方詢問你們的關係和稱呼。').length,2);
+    }else assert.equal(user.split(text).length,2,'exactly one copy of the active statement');
+    assert.ok(system.includes(persona)&&system.includes(style)&&(bond?system.includes('新同學')&&(roleName?user:system).includes('阿文'):system.includes(tie)));
     assert.match(system,/一律全年齡/);
     assert.doesNotMatch(all,/PRIVATE|【親情設定】|【風格偏好】|51[～\-–]300/);
     assert.ok(!all.includes('是使用者的家人'),'do not pull an unrelated private namesake into a room');
     if(bond){
       assert.match(system,/現在不在/);
-      assert.match(system,/小文（成員\d+）/);
-      assert.match(user,/親口說你們的關係/);
+      assert.match(system,roleName?/你正和「阿文」說話/:/小文（成員\d+）/);
+      assert.match(user,roleName?/提問者：阿文。關係：新同學/:/親口說你們的關係/);
       assert.match(system,/對方不是你的邀請人。你們是新同學/);
       assert(!all.includes(tie));
       assert.doesNotMatch(all,/輪值|文姐|夏社長|搭檔|社團社長/);
     }
     if(reask){
       assert.match(system,/現在不在/);
-      assert.match(user,/只答這個稱呼一次/);
+      if(pairReask){
+        assert.equal(text,'阿澄，那我呢？');
+        assert.doesNotMatch(all,/那我呢|怎麼叫我/);
+      }else assert.match(user,/只答這個稱呼一次/);
       assert.doesNotMatch(all,/輪值|文姐|夏社長|搭檔|社團社長/);
     }
     if(clock){
       assert.match(system,/現在不在/);
       assert.match(system,/新同學/);
       assert.match(system,/阿文/);
-      assert.equal(user.split('我改成 19:30 集合。').length,2);
+      assert.equal(user.split(both?'我改成 下週五晚上七點半 集合。':weekday?'我改成 週三 集合。':'我改成 19:30 集合。').length,2);
       assert.match(user,/用你的語氣回答對方剛改的時間/u);
       assert.match(user,/對方先說「/u);
       assert.doesNotMatch(all,/文姐|夏社長|邀請人與你/);
-      assert.doesNotMatch(all,/輪值|17:20|18:10|21:00/);
+      assert.doesNotMatch(all,/輪值|17:20|18:10|21:00|週[一二四]/);
     }
     if(bursts){
       let prev=-1;
@@ -125,8 +138,9 @@ await withLocalEdge(async lab=>{
       assert.match(system,/小禾.*邀請人/);
       assert.match(system,/現在不在/);
       assert.match(system,/新同學/);
-      assert.match(user,/只說這個名字和這件事/);
-      if(mode==='host-away')assert.match(user,/群主並非帶你來的人/);
+      assert.match(user,/只報邀請人的名字「小禾」/);
+      assert.match(user,/省略動作、代詞和頭銜/);
+      if(mode.endsWith('host-away'))assert.match(user,/群主並非邀請人/);
       assert.doesNotMatch(all,/輪值|文姐|夏社長/);
     }
     if(naming){
@@ -174,19 +188,23 @@ await withLocalEdge(async lab=>{
     }
     await owner.rpc('guest_alive',{p_rooms:[room]});
     const previous=reask?await host.rpc('direct_guest',{...args,p_owner:owner.me.id,p_key:key,
-      p_body:'阿澄，你平常怎麼叫我？',p_epoch:epoch,p_client_id:randomUUID()}):undefined;
+      p_body:pairReask?'阿澄，你平常怎麼叫我？我們是什麼關係？':'阿澄，你平常怎麼叫我？',p_epoch:epoch,p_client_id:randomUUID()}):undefined;
     if(reask||clock||naming||invite||bond)for(let i=1;i<=6;i++)await say(i%2?owner:host,'聯展輪值第'+i+'組，'+(mixed?'週六集合地點在圖書館，':'')+'下午提早到會場布置手作社攤位。');
     if(bursts)for(const [who,parts] of burstLines)for(const part of parts)await say(who,part);
     if(clock){
-      await say(peer,'我改到17:20集合。');
-      await say(owner,'我改到18:10集合。');
-      await say(peer,'我改成 19:30 集合。');
-      await say(host,'我改成21:00集合。');
+      await say(peer,both?'我改到週一17:20集合。':weekday?'我改到週一集合。':'我改到17:20集合。');
+      await say(owner,both?'我改到週二18:10集合。':weekday?'我改到週二集合。':'我改到18:10集合。');
+      await say(peer,both?'我改成 下週五晚上七點半 集合。':weekday?'我改成 週三 集合。':'我改成 19:30 集合。');
+      await say(host,both?'我改成下週五21:00集合。':weekday?'我改成週四集合。':'我改成21:00集合。');
     }
-    const text=reask?'阿澄，那我呢？':clock?'阿澄，我剛才改成幾點集合？':bond?'阿澄，我們是什麼關係？':bursts?'阿澄，我剛才改在哪裡等？請只回答地點。':invite?(mode==='host-away'?'阿澄，群主是你的邀請人嗎？':'阿澄，誰帶你來的？'):split?'阿澄，週六在哪集合？':mixed?'阿澄，你怎麼叫我？週六在哪集合？':naming?'阿澄，你平常怎麼叫我？':long?question:'阿澄，手作社今天要用彩紙做什麼？';
-    const msg=reask||clock||bond||bursts||naming||invite?await peer.rpc('direct_guest',{...args,p_reply:previous?.id,p_owner:owner.me.id,p_key:key,p_body:text,p_epoch:epoch,p_client_id:randomUUID()}):
+    const text=reask?'阿澄，那我呢？':both?'阿澄，我剛才改成哪天幾點集合？':weekday?'阿澄，我剛才改成星期幾集合？':clock?'阿澄，我剛才改成幾點集合？':
+      splitRole?(mode==='pair-role-away'?'阿澄，你平常怎麼叫我？':'阿澄，我們是什麼關係？'):
+      roleName?'阿澄，我們是什麼關係？你平常怎麼叫我？':bond?'阿澄，我們是什麼關係？':bursts?'阿澄，我剛才改在哪裡等？請只回答地點。':plainInvite?(mode==='mention-host-away'?'阿澄，群主是邀請人嗎？':'阿澄，誰帶你進群？'):invite?(mode==='host-away'?'阿澄，群主是你的邀請人嗎？':'阿澄，誰帶你來的？'):split?'阿澄，週六在哪集合？':mixed?'阿澄，你怎麼叫我？週六在哪集合？':naming?'阿澄，你平常怎麼叫我？':long?question:'阿澄，手作社今天要用彩紙做什麼？';
+    const msg=plainInvite?await say(peer,text):reask||clock||bond||bursts||naming||invite?await peer.rpc('direct_guest',{...args,p_reply:previous?.id,p_owner:owner.me.id,p_key:key,p_body:text,p_epoch:epoch,p_client_id:randomUUID()}):
       await say(peer,text,await seed());
+    if(plainInvite){assert(!msg.meta?.to_guest);assert(!msg.reply)}
     if(split)await say(peer,'補充一下，你平常怎麼叫我？');
+    if(splitRole)await say(peer,mode==='pair-role-away'?'還有，我們是什麼關係？':'補充一下，你平常怎麼叫我？');
     const wait=await speak(peer,msg);
     assert.ok(wait.skip&&wait.again>0);
     await owner.rpc('guest_alive',{p_rooms:[room],p_off:true});
@@ -200,9 +218,13 @@ await withLocalEdge(async lab=>{
     assert.equal(sent.length,1,'one real model reply should reach the room');
     assert.equal(concurrent.filter(x=>x.skip).length,1);
     if(bursts)assert.doesNotMatch(sent[0].msg.body,/南[門门]|[東东][門门]|[書书]店|文姐|夏社長/u);
-    if(bond)assert.doesNotMatch(sent[0].msg.body,/文姐|夏社長|搭檔|社團社長|主人|群主|叫|稱呼|喊/u);
-    if(clock)assert.doesNotMatch(sent[0].msg.body,/17:20|18:10|21:00|文姐|夏社長/u);
-    assert.match(sent[0].msg.body,reask?/阿文/u:clock?/19[:：]30|晚上七[點点]半/u:bond?/新同[學学]/u:bursts?/北[門门]/u:invite?/小禾/u:naming?/阿文/u:long?/晨[霧雾]/u:/[紙纸船摺折]/u);
+    if(roleName){
+      assert.match(sent[0].msg.body,/阿文/u);
+      assert.match(sent[0].msg.body,/新同[學学]/u);
+      assert.doesNotMatch(sent[0].msg.body,/文姐|夏社長|搭檔|社團社長|主人|群主/u);
+    }else if(bond)assert.doesNotMatch(sent[0].msg.body,/文姐|夏社長|搭檔|社團社長|主人|群主|叫|稱呼|喊/u);
+    if(clock)assert.doesNotMatch(sent[0].msg.body,/17:20|18:10|21:00|文姐|夏社長|週[一二四]/u);
+    assert.match(sent[0].msg.body,both?/下(?:[週周]|星期|[禮礼]拜)五.*(?:19[:：]30|晚上七[點点]半)/u:reask?/阿文/u:weekday?/(?:[週周]|星期|[禮礼]拜)三/u:clock?/19[:：]30|晚上七[點点]半/u:bond?/新同[學学]/u:bursts?/北[門门]/u:invite?/小禾/u:naming?/阿文/u:long?/晨[霧雾]/u:/[紙纸船摺折]/u);
     if(mixed){
       const posted=sent[0].msg.body;
       assert.equal(posted.split('阿文').length,2);
