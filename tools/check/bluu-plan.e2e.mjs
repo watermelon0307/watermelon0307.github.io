@@ -38,6 +38,12 @@ await context.route('https://planner.invalid/**',async route=>{
   {time:'15:30',name:mode==='other'?'京都水族館':'上野公園',kind:'自由探索',minutes:70},
   ...(mode==='other'?[{time:'18:30',name:'Kyoto Aquarium',minutes:30}]:[]),
  ]}));
+ if(mode==='nearby'){
+  for(const [i,day]of days.entries()){
+   day.stops=input.days[i].candidates.slice(0,2).map((name,k)=>({name,time:k?'14:00':'09:00',minutes:60}));
+  }
+  days[1].stops.push({name:'경복궁',time:'16:00',minutes:60});
+ }
  if(mode==='hold')return;
  const content=mode==='other'?days.flatMap(x=>x.stops.map(s=>[x.day,s.time,s.minutes,s.name,s.kind].join('|'))).join('\n'):mode==='bad'?'???':'json\n```json\n'+JSON.stringify({days})+'\n```';
  const choice={index:0,delta:{role:'assistant',content},finish_reason:null};
@@ -179,6 +185,37 @@ try {
  assert.equal(await fr.locator('[name=request]').inputValue(),'','private text cleared on cover');
  assert.equal(calls.length,nQuestions);
  await fr.evaluate(()=>Sheet.closeAll());
+ // A city and dates are enough. Confirm exactly the suggested public
+ // names shown in the sheet, without exposing data from an earlier trip.
+ await fr.evaluate(()=>ACTS.trNewAI());
+ await fill('dest','首爾');await fill('start','2027-04-11');await fill('end','2027-04-12');
+ await send();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-four'));
+ const summary=fr.locator('.trAiShare');
+ await wait(()=>document.querySelector('.trAiShare')?.textContent.includes('參考景點'));
+ if(!await summary.locator('details').evaluate(el=>el.open))await summary.locator('summary').click();
+ const visible=await summary.innerText();
+ assert.ok(visible.includes('景福宮')&&visible.includes('第 2 天'));
+ await fill('request','我有其他安排');
+ assert.ok(!(await summary.textContent()).includes('參考景點'));
+ await fill('request','');
+ assert.equal(calls.length,nQuestions);
+ mode='nearby';
+ await send();
+ await wait(()=>Sheet.top()?.trip?.mode==='online');
+ assert.equal(calls.length,nQuestions+1);
+ const msg=calls.at(-1).messages.find(x=>x.role==='user').content;
+ const details=JSON.parse((typeof msg==='string'?msg:msg[0].text).split('\n').find(x=>x.startsWith('{"cities":')));
+ const choices=details.days.flatMap(x=>x.candidates);
+ assert.ok(choices.length>=4&&new Set(choices).size===choices.length);
+ assert.ok(choices.every(x=>typeof x==='string'&&visible.includes(x)));
+ assert.ok(!/2027-04-|Private|私人|京都|東京/.test(JSON.stringify(details)));
+ assert.equal(await fr.locator('.trDraftRow').count(),4);
+ assert.match(await fr.locator('.trAiCheck').textContent(),/其他天已安排/);
+ assert.ok(await fr.evaluate(()=>Sheet.top().trip.stops.every(x=>x.pin&&x.ai)));
+ assert.deepEqual(await fr.evaluate(()=>BluuJournal.work()),after);
+ await fr.evaluate(()=>Sheet.closeAll());
+ console.log('City and dates only, distinct public suggestions, no cross-day duplicate');
  await page.evaluate(()=>{YWVecMem._app().llm.forceMock=true});
  const prev=calls.length;
  await tap('trPlanAI:day');

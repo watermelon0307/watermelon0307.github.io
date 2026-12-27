@@ -12,17 +12,19 @@
  const task="依下列資料，逐日安排真實景點。只用 free 空檔，避開已排景點。鄰近景點放在一起，至少留 15 分鐘移動。";
  const asJSON="請直接寫出每天 2 至 5 站的行程。保留原 day 編號。時間用 24 小時制，每站名稱 20 字內，minutes 為停留分鐘數。只用此結構，不要回傳輸入欄位或解釋。\n{\"days\":[{\"day\":1,\"stops\":[{\"time\":\"09:00\",\"name\":\"具體景點名\",\"kind\":\"歷史文化\",\"minutes\":60}]}]}";
  function userPrompt(info,asText){
+  const some=info.days.some(x=>x.candidates);
+  const choose=info.days.every(x=>x.candidates)?'每天從自己的 candidates 選 2 或 3 個不同景點。整趟不重複。':some?'有 candidates 時優先從中選 2 或 3 站，其他天也請選不同景點。':'每天 2 至 5 個不同地點。先遵守 request 指定時段與站數。';
   if(asText&&info.days.length===1){
    return [
     '只設計一天的行程，依照 request 指定的地點、時段和順序。景點限在 free 空檔內，避開已排景點。每站結束至下一站開始留 15 分鐘以上。',
     JSON.stringify(info),
     '每行只寫一站，四欄格式：開始時間|停留分鐘|景點名稱|分類。用 24 小時制，時間範例 09:00。停留分鐘用整數。景點名 20 字內。不寫天次、表頭或說明。',
-    '若未指定站數，安排 2 至 5 站。注意上午、下午的區別。'
+    some?'從 candidates 選 2 或 3 個不同景點。':'若未指定站數，安排 2 至 5 站。注意上午、下午的區別。'
    ].join('\n')
   }
   const n=info.days[0].day;
-  const format=asText?`只排第 ${info.days.map(x=>x.day).join('、')} 天。每天 2 至 5 個不同地點。先遵守 request 指定時段與站數。每行格式為 天次|開始時間|停留分鐘|景點名稱|分類。沿用 day 的數字，景點名稱 20 字內。用半形 | 分隔，不加表頭和說明。格式範例\n${n}|09:00|90|當地景點名|歷史文化\n${n}|12:00|60|午餐與休息|美食`:asJSON;
-  return [task,JSON.stringify(info),format].join('\n')
+  const format=asText?`只排第 ${info.days.map(x=>x.day).join('、')} 天。${choose}每行格式為 天次|開始時間|停留分鐘|景點名稱|分類。沿用 day 的數字，景點名稱 20 字內。用半形 | 分隔，不加表頭和說明。格式範例\n${n}|09:00|90|當地景點名|歷史文化\n${n}|12:00|60|午餐與休息|美食`:asJSON;
+  return [task,JSON.stringify(info),!asText&&some?choose+format:format].join('\n')
  }
  const offer=p=>({pace:T.paces.includes(p.pace)?p.pace:'經典',themes:Array.isArray(p.tags)?[...new Set(p.tags.filter(x=>T.interests.includes(x)))]:[],transport:T.transports.includes(p.ride)?p.ride:'其他'});
  function gaps(p,d){
@@ -52,6 +54,31 @@
   return days.map(d=>({day:T.diff(p.start,d)+1,city:T.cityAt(p,d).name,month:+d.slice(5,7),weekday:'日一二三四五六'[new Date(d+'T00:00Z').getUTCDay()],free:gaps(p,d).map(span)}))
  }
  const safe=n=>typeof n==='string'&&n.trim().length>0&&n.length<=64&&!/[\x00-\x1f\x7f<>{}@\\\u200b-\u200f\u202a-\u202e\u2066-\u2069]|(?:https?|data|javascript|tel|mailto):|:\/\/|www\.|\.(?:com|net|org|tw|cn|jp|io|me|co|xyz)\b|付款|官方確認|保證|代購|夜店|酒[吧莊庄精館舘廠厂類]|啤酒|買酒|品酒|居酒屋|博彩|賭|赌场|成人場所|大麻|電子[煙菸]|免簽|訂位成功|已預訂|通關|\b(?:pub|casino|bar|brewery|nightclub|wine|vape|beer)\b/i.test(n.normalize('NFKC'));
+ // Give a model a few nearby public names on days without a free-text
+ // request. Build the whole selection before batching, never from personal
+ // pins or reservations. Only names shown on the consent sheet are attached.
+ function nearby(p,days){
+  const used=new Set(),byDay=new Map(),wanted=offer(p).themes.filter(t=>t!=='自由探索');
+  const likes=x=>x.interests.some(t=>wanted.includes(t));
+  for(const [i,d]of days.entries()){
+   const c=T.cityAt(p,T.shift(p.start,d.day-1));
+   const options=A.landmarks(c).filter(x=>!used.has(x.id)&&safe(x.n)&&x.n.length<=20&&A.matchPin(c,x.n)?.id===x.id);
+   const theme=wanted.length?wanted[i%wanted.length]:'';
+   const priority=x=>x.interests.includes(theme)?2:likes(x)?1:0;
+   const anchors=wanted.length?options.filter(likes).sort((a,b)=>priority(b)-priority(a)):options;
+   const lead=anchors.find(a=>options.some(b=>b!==a&&(A.distance(a,b)??Infinity)<=2.5));
+   if(!lead)continue;
+   const shortlist=options.map(x=>({x,km:A.distance(lead,x)})).filter(r=>r.km!=null&&r.km<=2.5);
+   const score=r=>r.km+(likes(r.x)?0:.6)+(r.x.area===lead.area?0:.2);
+   const later=days.slice(i+1).filter(x=>x.city===d.city).length;
+   const count=Math.max(2,Math.min(4,options.length-2*later));
+   const next=shortlist.sort((a,b)=>score(a)-score(b)).slice(0,count);
+   if(next.length<2)continue;
+   next.forEach(r=>used.add(r.x.id));
+   byDay.set(d.day,next.map(r=>r.x.n))
+  }
+  return byDay
+ }
  // Small models often add headings, a Markdown table or a code fence.
  // Accept only complete, typed stop records. Never evaluate generated text.
  function extract(s,days){
@@ -106,12 +133,21 @@
   return h`${total?h`<p class="trAiMap">${ic('pin')}地圖已標記 ${located} / ${total} 站</p>${located<total?quiet("其餘可在地圖補標"):""}`:''}${adjusted?quiet('已按指定時間調整 '+adjusted+' 站','time'):''}${rows.length?h`<details class="trExtra trAiCheck"><summary>略過 ${rows.reduce((s,x)=>s+x[1],0)} 站 · 查看原因</summary>
     ${rows.map(([label,n])=>h`<p>${label} · ${n} 站</p>`)}</details>`:''}`
  }
- function suggested(p,obj,dates=T.dates(p),existing=false,text=''){
+ function suggested(p,obj,dates=T.dates(p),existing=false,text='',selected=dates){
   if(!Array.isArray(obj?.days)||obj.days.length>limit||dates.length>limit||!obj.days.some(x=>Array.isArray(x?.stops)))throw fault('format');
   const eligible=new Set(dates),used=new Set(),blocks=[],skips=new Map();
   const omit=n=>skips.set(n,(skips.get(n)||0)+1);
+  // Deduplicate by the city's reviewed pin, including multilingual aliases.
+  // Keep user-requested returns and never drop a pinned or booked stop.
+  const seen=new Set(),replacing=new Set(selected);
+  for(const s of p.stops)if(fixed(s)||existing&&!replacing.has(s.d)){
+   const id=s.pin||A.matchPin(T.cityAt(p,s.d),s.n)?.id;
+   if(id)seen.add(id)
+  }
+  const request=A.norm(text);
+  const named=x=>request&&[x.n,...(x.aliases||[])].some(n=>n&&request.includes(A.norm(n)));
   let adjusted=0;
-  for(const r of obj.days){
+  for(const r of [...obj.days].sort((a,b)=>(a?.day||0)-(b?.day||0))){
    if(!Number.isInteger(r?.day)||r.day<1||r.day>T.days(p)||!Array.isArray(r.stops)||r.stops.length>12)continue;
    const d=T.shift(p.start,r.day-1);
    if(!eligible.has(d)||used.has(d))continue;
@@ -124,7 +160,7 @@
     if(!safe(s?.name)||/^(?:當地景點名|具體景點名|景點名|景點名稱|名稱|示例|具體景點)$/.test(s.name.trim())||typeof s?.time!=='string'){omit('無效或不合適的內容');continue}
     const t=s.time.trim().replace(/^(\d):/,'0$1:'),n=s.name.trim(),dur=s.minutes??60;
     if(!T.time(t)||!Number.isInteger(dur)||dur<5||dur>360){omit('時間格式有誤');continue}
-    const when=text&&dates.length===1?statedTime(text,n,city):'';
+    const when=text&&selected.length===1?statedTime(text,n,city):'';
     candidates.push({t:when||t,n,dur,when,changed:!!when&&when!==t,kind:T.kinds.includes(s.kind)?s.kind:'自由探索'})
    }
    const fits=(at,len)=>free.some(([a,b])=>a<=at&&at+len<=b);
@@ -132,6 +168,7 @@
    for(const {t,n,dur,kind,when,changed} of candidates.sort((a,b)=>T.compare(a,b)||Number(!!b.when)-Number(!!a.when))){
     const start=T.minutes(t),pin=A.matchPin(city,n);
     if(skip.has(n)||pin&&ids.has(pin.id)){omit('重複景點');continue}
+    if(pin&&seen.has(pin.id)&&!when&&!named(pin)){omit('其他天已安排');continue}
     if(start<last+15){omit(start<last?'時段重疊':'轉場少於 15 分鐘');continue}
     if(!fits(start,dur)){omit('不在可用時段');continue}
     if(!when&&priority.some(x=>T.minutes(x.t)>start&&T.minutes(x.t)<start+dur+15)){omit('與指定時間衝突');continue}
@@ -139,7 +176,7 @@
     const row=T.slot(d,t,n,dur,kind,{auto:true,ai:true,city:city.name,ride:'',transfer:15,note:'AI 草稿，請核對地點與班次'});
     if(changed)adjusted++;
     if(pin){
-     ids.add(pin.id);
+     ids.add(pin.id);seen.add(pin.id);
      Object.assign(row,{lat:pin.lat,lng:pin.lng,pin:pin.id,area:pin.area});
      if(row.kind==='自由探索')row.kind=pin.kind
     }
@@ -202,7 +239,7 @@
   let model=null,lookup=null,run=null,message='',busyText='',needsRefresh=false,resume=null;
   const alive=o=>!o.closed&&o===Sheet.top();
   const dates=f=>(choices.find(x=>x[0]===f.elements.range?.value)||choices[0])[2];
-  const calendar=new Map();
+  const calendar=new Map(),options=new Map();
   function slots(f){
    return dates(f).map(d=>{
     if(!calendar.has(d))calendar.set(d,schedule(p,[d])[0]);
@@ -220,13 +257,16 @@
    const completed=resume?.key===key?resume.blocks:[];
    const done=new Set(completed.flatMap(x=>x.ids));
    const all=slots(f),available=all.filter(x=>x.free.length),pending=available.filter(x=>!done.has(x.day));
+   const range=fields.range?.value||'all';
+   if(!text&&!options.has(range))options.set(range,nearby(p,available));
+   const hints=!text&&options.get(range);
    const size=fields.separate?.checked?1:chunkSize,parts=[];
    for(let i=0;i<pending.length;i+=size){
-    const days=pending.slice(i,i+size);
+    const days=pending.slice(i,i+size).map(x=>hints&&hints.has(x.day)?{...x,candidates:hints.get(x.day)}:x);
     const body=payload(p,days,text,budget,attach?places(days):[]);
     parts.push({days,prompt:userPrompt(body,!!hst)})
    }
-   return {parts,key,selected,text,all,available,done}
+   return {parts,key,selected,text,all,available,done,hints}
   }
   function paint(f,o){
    if(!alive(o))return;
@@ -269,17 +309,18 @@
    finally{clearTimeout(timer);if(lookup===request){lookup=null;paint(f,o)}}
   }
   function summary(f){
-   const {parts,selected,all,available,done}=prepare(f),s=offer(p);
+   const {parts,selected,all,available,done,hints,text}=prepare(f),s=offer(p);
+   f.hasRequest=!!text;
    const names=places(available),list=f.elements.includePlaces,split=f.elements.separate;
    if(list){list.closest('label').hidden=!names.length;list.nextElementSibling.textContent='附上已指定景點 · '+names.length}
    if(split)split.closest('label').hidden=available.length<2;
-   const box=f.querySelector('.trAiShare'),expanded=box.querySelector('details')?.open;
+   const box=f.querySelector('.trAiShare'),expanded=box.querySelector('details')?.open??(selected.length<=2);
    box.innerHTML=val(h`<b>${[...new Set(all.map(x=>x.city))].join(' → ')}</b>
     <p>${selected.length} 天 · ${s.pace} · ${s.transport} · ${s.themes.join('、')}</p>
     ${!available.length?h`<p>已無空檔，不會送出</p>`:done.size?h`<p>已保留 ${done.size} 天回覆，僅補送其餘日期</p>`:
       resume?.blocks.length&&model?h`<p>需求已變更，將重新規劃</p>`:''}
-    <details${attr('open',expanded)}><summary>查看送出時段 · ${parts.length} 次請求</summary>
-    ${all.map(x=>h`<p>第 ${x.day} 天　${x.city} · ${x.month} 月週${x.weekday}<small>${done.has(x.day)?'已收到回覆':x.free.join('、')||'已排滿，不送出'}</small></p>`)}
+    <details${attr('open',expanded)}><summary>查看送出內容 · ${parts.length} 次請求</summary>
+    ${all.map(x=>h`<p>第 ${x.day} 天　${x.city} · ${x.month} 月週${x.weekday}<small>${done.has(x.day)?'已收到回覆':x.free.join('、')||'已排滿，不送出'}</small>${hints&&hints.has(x.day)?h`<small>參考景點　${hints.get(x.day).join('、')}</small>`:''}</p>`)}
     ${names.length?h`<p>可選景點　${names.join('、')}</p>`:''}
     </details>`);
    const button=$('#modal footer button[data-a="sub:'+f.id+'"]');
@@ -330,7 +371,7 @@
     };
     o.planRefresh=()=>refresh(f,o);o.planStop=stop;
     f.onchange=()=>summary(f);
-    f.oninput=e=>{if(resume?.blocks.length&&e.target===f.elements.request)summary(f)};
+    f.oninput=e=>{if(e.target===f.elements.request&&(resume?.blocks.length||f.hasRequest!==!!e.target.value.trim()))summary(f)};
     summary(f);
     if(!model||needsRefresh){needsRefresh=false;refresh(f,o)}else paint(f,o)
    },
@@ -375,7 +416,7 @@
      finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
      check();
      const valid=Array.isArray(data?.days)&&data.days.length<=limit?data.days.filter(a=>days.some(d=>d.day===a?.day)):[];
-     suggested(p,{days:valid},days.map(x=>T.shift(p.start,x.day-1)),true,selected.length===1?text:'');
+     suggested(p,{days:valid},days.map(x=>T.shift(p.start,x.day-1)),existing,text,selected);
      resume.blocks.push({ids:days.map(x=>x.day),valid})
     }
     const q=suggested(p,{days:resume.blocks.flatMap(x=>x.valid)},selected,existing,text);
