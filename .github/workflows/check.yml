@@ -131,6 +131,14 @@ jobs:
         run: |
           npm i --no-save --no-package-lock --no-audit --no-fund playwright@1.63.0 @electric-sql/pglite@0.3.14 pg@8.16.3
           npx playwright install --with-deps chromium
+      - name: 小金庫離線安裝、分享預覽、手帳地圖與隨身版
+        run: |
+          node tools/chizu-build/files.mjs --check
+          node --test tools/chizu-test/offline-packs.test.mjs tools/chizu-test/offline-registration.test.mjs tools/chizu-test/wallet-filenames.test.mjs
+          node tools/chizu-test/wallet-install.e2e.mjs
+          node tools/chizu-test/wallet-offline.e2e.mjs
+          node tools/chizu-test/wallet-updates.e2e.mjs
+          node tools/chizu-test/portable.mjs
       - name: 本地 PostgreSQL 並行扣點與跨裝置版本
         run: |
           export PG_BIN="$(pg_config --bindir)"
