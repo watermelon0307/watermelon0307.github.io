@@ -131,10 +131,13 @@ async function originalLayout(p,legacy){
   if(!legacy)return null;
   view.L.dock.reverse();
   view.L.pages=view.L.pages.map(row=>row.filter(id=>!['chizu','notes','diary','weather'].includes(id)));
-  view.L.pages[1].unshift('f1');
+  // 捷徑改版前的存檔。備忘錄移入芝芝時，只有剩下一個項目的資料夾會解散。
+  view.L.pages[1].unshift('f1','f2');
+  view.L.pages[1].push('space','gifts','academy');
   view.F.f1={n:'紀錄',apps:['diary','notes']};
-  view.fseq=1;
-  view.lib.push('weather');
+  view.F.f2={n:'探索',apps:['map','cycle','anima']};
+  view.fseq=2;
+  view.lib.push('farm','weather');
   const raw=JSON.stringify(view);
   await p.evaluate(([key,value])=>localStorage.setItem(key,value),[layoutKey,raw]);
   return raw;
@@ -149,8 +152,12 @@ async function checkLayout(p,raw){
   assert.equal(view.L.pages.flat().filter(id=>id==='games').length,1);
   assert.equal(await layout(p),raw,'rendering the desktop must not create an edit');
   if(raw){
-    view.L.pages=view.L.pages.map(row=>row.filter(id=>id!=='chizu'));
-    assert.deepEqual(view,JSON.parse(raw));
+    const expected=JSON.parse(raw);
+    expected.L.pages[1][0]='diary';
+    expected.L.pages[1].push('chizu');
+    delete expected.F.f1;
+    expected.lib=['farm'];
+    assert.deepEqual(view,expected);
   }
 }
 async function scenario(divergent){
@@ -215,7 +222,6 @@ async function scenario(divergent){
       assert.equal(s.summary,null);
       assert.equal(s.daily,'');
       assert.equal(s.rev,2);
-      assert.ok(await prompt(d.page));
     }
     assert.equal(server.commits,2);
     assert.equal(server.checked,1);
@@ -227,34 +233,55 @@ async function scenario(divergent){
     assert.equal(await sync(a.page),'idle');
     assert.equal(server.meta.manifest.ls.h,settingsHash);
     await checkLayout(b.page,original);
+    // 實際產生兩次聊天回覆會修改各自的資料庫。在「唯讀重開」驗收之後才執行，
+    // 避免在較慢的裝置上剛好觸發兩台各自的背景上傳。
+    for(const d of [a,b])assert.ok(await prompt(d.page));
     if(!divergent){
       const frame=await home(b.page);
       await frame.evaluate(()=>WOS.instance().removeApp('chizu'));
       const saved=JSON.parse(await layout(b.page));
-      assert.deepEqual(saved.lib,['weather','chizu']);
-      assert.deepEqual(saved.F,JSON.parse(original).F);
+      assert.deepEqual(saved.lib,['farm','chizu']);
+      assert.deepEqual(saved.F,{f2:JSON.parse(original).F.f2});
+      assert.equal(saved.sc,2);
       assert.ok(!saved.L.pages.flat().includes('chizu'));
       console.log('✓ 舊排版只讀補上工作空間，保留 Dock、資料夾與收起的 App，實際操作才存檔');
       // A second user choice must survive subsequent reconciliation too.
       await frame.evaluate(()=>WOS.instance().removeApp('games'));
       const hidden=await layout(b.page);
-      assert.deepEqual(JSON.parse(hidden).lib,['weather','chizu','games']);
+      assert.deepEqual(JSON.parse(hidden).lib,['farm','chizu','games']);
       const reconcile=()=>frame.evaluate(()=>{
         const {L,F,lib,fseq}=WOS.instance().loadLay();
         return {v:1,L,F,lib,fseq};
       });
       const absent=await reconcile();
-      assert.deepEqual(absent,JSON.parse(hidden),'an intentionally hidden score stays in the library');
-      const beforeMusic=JSON.parse(hidden);
-      beforeMusic.lib=beforeMusic.lib.filter(id=>id!=='games');
-      const legacy=JSON.stringify(beforeMusic);
+      const {sc,...edited}=JSON.parse(hidden);
+      assert.equal(sc,2);
+      // 第 2 版除了明確收起的 App，也列出可自行加回的捷徑。
+      const shortcuts=['camera','clock','dream','library','memory','notes','persona','shadow','wallet','weather'];
+      assert.deepEqual(absent.lib.slice(edited.lib.length).sort(),shortcuts);
+      assert.deepEqual({...absent,lib:absent.lib.slice(0,edited.lib.length)},edited);
+      assert.equal(await layout(b.page),hidden);
+      const add=['notes','clock','camera','memory','weather'];
+      await frame.evaluate(ids=>WOS.instance().deskApply(ids,[]),add);
+      const chosen=await layout(b.page),again=await reconcile();
+      for(const id of add){
+        assert.equal(again.L.pages.flat().filter(x=>x===id).length,1,id);
+        assert.ok(!again.lib.includes(id),id);
+      }
+      assert.deepEqual(again.F,saved.F);
+      assert.deepEqual(again.L.dock,saved.L.dock);
+      assert.equal(await layout(b.page),chosen);
+      const beforeGames=JSON.parse(hidden);
+      delete beforeGames.sc;
+      beforeGames.lib=beforeGames.lib.filter(id=>id!=='games');
+      const legacy=JSON.stringify(beforeGames);
       await b.page.evaluate(([k,v])=>localStorage.setItem(k,v),[layoutKey,legacy]);
       const migrated=await reconcile();
       assert.equal(migrated.L.pages.flat().filter(id=>id==='games').length,1);
       migrated.L.pages=migrated.L.pages.map(row=>row.filter(id=>id!=='games'));
-      assert.deepEqual(migrated,beforeMusic);
-      assert.equal(await layout(b.page),legacy,'showing a new score app is not an edit');
-      console.log('✓ 琴譜在全新、舊版和收起後的桌面都只出現一次，還原不會改寫存檔');
+      assert.deepEqual(migrated,beforeGames);
+      assert.equal(await layout(b.page),legacy,'showing a new app is not an edit');
+      console.log('✓ 遊戲在新舊桌面只出現一次，手動收起後不會自行加回，還原不改寫存檔');
     }
     report.scenarios.push({divergent,action,stale,commits:server.commits,retries:1,rev:server.meta.rev,elapsedMs:Date.now()-started});
     if(divergent&&process.env.STUDY_LEDGER==='1'){
