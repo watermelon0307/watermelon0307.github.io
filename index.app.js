@@ -3270,10 +3270,31 @@ class FIA {
     if(prepared&&(prepared.key!==this.key||prepared.bytes!==t))
       throw Error("Save changed during startup");
     this.db=prepared?.db??(t?new _y.Database(t):new _y.Database());
-    if(prepared)prepared.db=null; // This instance now owns the open handle.
-    if(this.key)DD.add(this);
+    if (prepared) {
+      // Own the handle, but never expose a partly migrated profile to the
+      // idle timer, pagehide, backup, or explicit saves.
+      prepared.db = null;
+      prepared.handle = this;
+      this.opening = true;
+    } else if (this.key) DD.add(this);
     this.db.create_function("yw_fold", ywSearchFold);
     this.db.create_function("yw_page_match", ywPageMatch);
+  }
+  finishOpen(ready) {
+    if (!this.opening) return;
+    this.opening = false;
+    if (!ready) {
+      // close() normally saves first. An unsuccessful open must discard
+      // only this in-memory copy, never the last confirmed snapshot.
+      this.key = "";
+      this.changed = false;
+      this.searchClosed = true;
+      this.characterRows.clear();
+      try { this.chatIndex?.close(); } finally { this.db.close(); }
+      return;
+    }
+    if (this.key) DD.add(this);
+    if (this.changed) this.armSave();
   }
   exec(A) {
     const t = A.replace(/PRAGMA\s+(journal_mode|synchronous|busy_timeout)\s*=\s*\w+\s*;?/gi, ""), i = t.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " "), n = /\b(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(i);
@@ -3345,6 +3366,9 @@ class FIA {
     // already requested the next copy, further edits share it.
     if (this.pendingSave && this.changed) return;
     this.changed = true;
+    if (!this.opening) this.armSave();
+  }
+  armSave() {
     if (this.key && !gF && DD.has(this)) ywWatchSaveExit(true);
     if (this.key && !this.inTx && !gF && !this.timer && this.idleSave === null) {
       this.timer = window.setTimeout(() => {
@@ -3417,6 +3441,7 @@ class FIA {
     return bytes;
   }
   async flush(automatic = false) {
+    if (this.opening) return;
     this.cancel();
     // 強制存檔（離開頁面、備份）接著就會寫一份更新的：還沒送出的舊快照不必先寫，
     // 不然新的那份要排在它後面，頁面關掉時來不及。
@@ -13320,17 +13345,42 @@ CREATE TABLE IF NOT EXISTS memories (
   source_message_id TEXT,
   retracted_at INTEGER,
   superseded_by TEXT,
-  created_at INTEGER NOT NULL
+  created_at INTEGER NOT NULL,
+  title TEXT,
+  brief TEXT,
+  scope TEXT,
+  scope_to TEXT,
+  reviewed_at INTEGER,
+  image TEXT,
+  image_name TEXT,
+  card TEXT,
+  valence REAL,
+  arousal REAL,
+  why TEXT,
+  resolved_at INTEGER,
+  flash_at INTEGER,
+  source_quote TEXT,
+  fix_kind TEXT,
+  fix_quote TEXT,
+  fixed_at INTEGER,
+  kwords TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_memories_char ON memories(character_id, retracted_at);
 
 CREATE TABLE IF NOT EXISTS rules (
-  id TEXT PRIMARY KEY, character_id TEXT, content TEXT NOT NULL, created_at INTEGER NOT NULL
+  id TEXT PRIMARY KEY, character_id TEXT, content TEXT NOT NULL, created_at INTEGER NOT NULL,
+  source TEXT NOT NULL DEFAULT 'user',
+  ooc_room TEXT,
+  ooc_message TEXT,
+  ooc_tip TEXT
 );
 
 CREATE TABLE IF NOT EXISTS unresolved (
   id TEXT PRIMARY KEY, character_id TEXT NOT NULL, content TEXT NOT NULL,
-  due_at INTEGER, created_at INTEGER NOT NULL, closed_at INTEGER
+  due_at INTEGER, created_at INTEGER NOT NULL, closed_at INTEGER,
+  importance INTEGER,
+  arousal REAL,
+  source_message_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS threads (
@@ -13366,7 +13416,15 @@ CREATE TABLE IF NOT EXISTS plans (
 
 CREATE TABLE IF NOT EXISTS posts (
   id TEXT PRIMARY KEY, author_type TEXT NOT NULL, author_id TEXT NOT NULL,
-  content TEXT NOT NULL, mood TEXT, likes TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL
+  content TEXT NOT NULL, mood TEXT, likes TEXT NOT NULL DEFAULT '[]', created_at INTEGER NOT NULL,
+  images TEXT NOT NULL DEFAULT '[]',
+  category TEXT,
+  club_id TEXT,
+  repost_of TEXT,
+  saved INTEGER NOT NULL DEFAULT 0,
+  shares INTEGER NOT NULL DEFAULT 0,
+  art TEXT,
+  gen TEXT
 );
 CREATE TABLE IF NOT EXISTS comments (
   id TEXT PRIMARY KEY, post_id TEXT NOT NULL, author_type TEXT NOT NULL, author_id TEXT NOT NULL,
@@ -13413,7 +13471,8 @@ CREATE TABLE IF NOT EXISTS todos (
 );
 
 CREATE TABLE IF NOT EXISTS footprints (
-  id TEXT PRIMARY KEY, character_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL
+  id TEXT PRIMARY KEY, character_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL,
+  src TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_footprints ON footprints(created_at);
 
@@ -13567,7 +13626,8 @@ CREATE INDEX IF NOT EXISTS idx_lore_char ON lore(character_id, enabled);
 -- v0.4 B10：角色表情包庫（使用者匯入的圖＋語意；character_id 為空＝所有角色共用）
 CREATE TABLE IF NOT EXISTS stickers_ai (
   id TEXT PRIMARY KEY, character_id TEXT, name TEXT NOT NULL, meaning TEXT NOT NULL DEFAULT '',
-  url TEXT NOT NULL, created_at INTEGER NOT NULL
+  url TEXT NOT NULL, created_at INTEGER NOT NULL,
+  cat_id TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_stickers_ai_char ON stickers_ai(character_id, created_at);
 -- 表情包分類（玩家自己建的「包」，像「呆貓 1」「小貓阿登」）：stickers_ai.cat_id 指到這裡，空的＝未分類；cover 是封面那張表情包的 id，空的＝用第一張
@@ -13683,7 +13743,12 @@ CREATE TABLE IF NOT EXISTS pay_packets (
 );
 CREATE TABLE IF NOT EXISTS pay_drafts (
   id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, dir TEXT NOT NULL DEFAULT 'out', cat TEXT NOT NULL, title TEXT NOT NULL, char_id TEXT, msg_id TEXT,
-  status TEXT NOT NULL DEFAULT 'pending'
+  status TEXT NOT NULL DEFAULT 'pending',
+  kind TEXT NOT NULL DEFAULT 'bill',
+  note TEXT NOT NULL DEFAULT '',
+  expires_at INTEGER,
+  done_at INTEGER,
+  src TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS pay_gpk (
   id TEXT PRIMARY KEY, conv_id TEXT NOT NULL, mode TEXT NOT NULL, total REAL NOT NULL, cnt INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', cover TEXT NOT NULL DEFAULT '',
@@ -13771,7 +13836,14 @@ class dCA {
         AND NOT ${this.inactiveInput("?","src.id")}`,JSON.stringify(ids),room,seal,owner,owner,owner);
   }
   constructor(A,prepared) {
-    A !== ":memory:" && Dn.mkdirSync(Xs.dirname(A)), this.raw = new FIA(A,prepared), this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA busy_timeout = 3000;"), this.raw.exec(ECA), this.migrate();
+    if (A !== ":memory:") Dn.mkdirSync(Xs.dirname(A));
+    this.raw = new FIA(A,prepared);
+    this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA busy_timeout = 3000;");
+    this.tx(() => {
+      this.raw.exec(ECA);
+      this.migrate();
+    });
+    // Legacy device settings are removed with VACUUM, outside any transaction.
     this.raw.initDeviceSettings();
   }
   migrate() {
@@ -66933,19 +67005,17 @@ async function hKA() {
     ]);
     assertOwner();
     NIA(engine);
-    if(ywCoreRosters.has(officials)){
-      const key="sqlite:"+Xs.join(IF.dataDir,"yuwen.db");
-      const bytes=zs.get(key);
-      prepared={key,bytes,db:null};
-      if(bytes){
-        // Open the same SQLite image exactly once. Until all dependencies
-        // are present it remains detached from saves and migrations.
-        prepared.db=new engine.Database(bytes);
-        if(ywHasExternalCards(prepared.db,officials)){
-          ywStartupStage("library");
-          officials=await qoA(Bn("official-characters.json"),40000);
-          ywStartupStage("engine");
-        }
+    const key="sqlite:"+Xs.join(IF.dataDir,"yuwen.db");
+    const bytes=zs.get(key);
+    // Both the small and full roster use the same protected open. Reading
+    // character references may pre-open the handle but never registers it.
+    prepared={key,bytes,db:null,handle:null};
+    if(bytes&&ywCoreRosters.has(officials)){
+      prepared.db=new engine.Database(bytes);
+      if(ywHasExternalCards(prepared.db,officials)){
+        ywStartupStage("library");
+        officials=await qoA(Bn("official-characters.json"),40000);
+        ywStartupStage("engine");
       }
     }
   } catch (error) {
@@ -66969,13 +67039,16 @@ async function hKA() {
   } catch {
   }
   ywStartupStage("app");
+  let ready=false;
   try {
     const recovery = ywRecoverBootAssets();
     if (recovery) await recovery;
     assertOwner();
     BKA(officials,prepared);
+    ready=true;
   } finally {
     clearTimeout(ywStuck);
+    prepared?.handle?.finishOpen(ready);
     prepared?.db?.close();
   }
   document.getElementById("boot")?.remove();

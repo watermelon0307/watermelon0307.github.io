@@ -1,5 +1,5 @@
 // AI 付（yw-pay-ask.js）：TA 只能提出、確認才扣、只扣一次、過期／餘額／凍結／收回／額度／未成年、真錢不經手。
-// 資料表和補欄位直接用 index.app.js 出貨的那段，不另外抄一份。
+// 保留舊版資料表作為升級測試，逐一核對實際出貨的補欄位及新建資料表。
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
@@ -8,9 +8,18 @@ const require=createRequire(import.meta.url);
 const A=require('../../yw-pay-ask.js');
 const app=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 const cut=(a,b)=>{const i=app.indexOf(a);assert.ok(i>0,a);return app.slice(i,app.indexOf(b,i)+b.length);};
-const old=cut('CREATE TABLE IF NOT EXISTS pay_drafts (',');');
+const fresh=cut('CREATE TABLE IF NOT EXISTS pay_drafts (',');');
+const old=`CREATE TABLE IF NOT EXISTS pay_drafts (
+  id TEXT PRIMARY KEY, at INTEGER NOT NULL, amount REAL NOT NULL, dir TEXT NOT NULL DEFAULT 'out', cat TEXT NOT NULL, title TEXT NOT NULL, char_id TEXT, msg_id TEXT,
+  status TEXT NOT NULL DEFAULT 'pending'
+);`;
 const cols=[...cut('`, QCA = [',']];').matchAll(/\["pay_drafts", "(\w+)", "([^"]+)"\]/g)].map(m=>[m[1],m[2]]);
 assert.deepEqual(cols.map(c=>c[0]),['kind','note','expires_at','done_at','src'],'新欄位要走自動補欄位');
+
+const compare=new DatabaseSync(':memory:');
+compare.exec(fresh);
+const freshColumns=compare.prepare('PRAGMA table_info(pay_drafts)').all();
+compare.close();
 
 let T=new Date(2026,11,10,12).getTime(), seq=0;
 function world(o={}){
@@ -18,6 +27,7 @@ function world(o={}){
   raw.exec(old+'CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, content TEXT, meta TEXT)');
   raw.exec("INSERT INTO pay_drafts(id,at,amount,cat,title) VALUES('draft_old',1,35,'餐飲','早餐')");   // 舊版留下的記帳單
   for(const [c,t] of cols) raw.exec(`ALTER TABLE pay_drafts ADD COLUMN ${c} ${t}`);
+  assert.deepEqual(raw.prepare('PRAGMA table_info(pay_drafts)').all(),freshColumns);
   const db={run:(q,...a)=>raw.prepare(q).run(...a),get:(q,...a)=>raw.prepare(q).get(...a),all:(q,...a)=>raw.prepare(q).all(...a),
     getSetting:(k,d)=>k in set?JSON.parse(set[k]):d,setSetting:(k,v)=>{set[k]=JSON.stringify(v);},
     tx(f){const n='s'+depth++,keep={...set};raw.exec('SAVEPOINT '+n);try{const r=f();raw.exec('RELEASE '+n);return r;}catch(x){raw.exec(`ROLLBACK TO ${n};RELEASE ${n}`);for(const k in set)delete set[k];Object.assign(set,keep);throw x;}finally{depth--;}}};

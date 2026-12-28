@@ -910,6 +910,9 @@ function ywCplStart() { return GATE.couple.start; }
     };
     const raw = new Sqlite.DatabaseSync(':memory:');
     raw.exec(ddl[0]);
+    // 還原記憶體測試庫到加入 gen 之前，避免在新版空表上略過實際升級。
+    raw.exec('ALTER TABLE posts DROP COLUMN gen');
+    t.ok(!raw.prepare('PRAGMA table_info(posts)').all().some((r) => r.name === 'gen'), '改版前的貼文還沒有生成方式');
     // 舊資料庫：還沒有 gen 的時候寫進去的角色貼文
     raw.prepare("INSERT INTO posts (id, author_type, author_id, content, created_at) VALUES ('old1', 'character', 'ch1', '舊的貼文', 1)").run();
     migrate(raw); migrate(raw);
@@ -923,7 +926,9 @@ function ywCplStart() { return GATE.couple.start; }
     raw.prepare("INSERT INTO posts(id, author_type, author_id, content, created_at) VALUES('back1', 'character', 'ch1', '回滾後寫的', 3)").run();
     t.eq(raw.prepare('SELECT COUNT(*) n FROM posts').get().n, 3, '回滾後舊程式照樣能寫、能讀（gen 是 NULL）');
     const fresh = new Sqlite.DatabaseSync(':memory:');
-    fresh.exec(ddl[0]); migrate(fresh);
+    fresh.exec(ddl[0]);
+    t.eq(fresh.prepare('PRAGMA table_info(posts)').all(), raw.prepare('PRAGMA table_info(posts)').all(), '直接建表和升級後的貼文欄位相同');
+    migrate(fresh);
     t.ok(fresh.prepare('PRAGMA table_info(posts)').all().some((r) => r.name === 'gen'), '新資料庫：建表後同樣加上 gen');
     raw.close(); fresh.close();
   }

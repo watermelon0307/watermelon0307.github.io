@@ -34,6 +34,15 @@ U01、U05、U06、U07、U24、U25、U41。見[架構與升級順序](architectur
 - 執行 `node tools/check/classic-views.e2e.mjs` 驗證 27 個路由、延遲回應、下載錯誤和原頁復原。加上 `VIEW_STRESS=1` 驗證連續切換。
 - 執行 `node tools/check/offline-install.test.mjs` 驗證更新時拒絕錯誤類型或內容。用 `OFFLINE_CLASSIC=1 OFFLINE_BASE=舊版專案目錄 node tools/check/offline-upgrade.e2e.mjs` 比對真實快取。從仍將頁面包含在主程式的版本升級時，還會中斷一次角色頁下載並離線重開舊版。
 
+## 開啟本機存檔
+
+第一次開啟時，七張資料表直接建立完整欄位。舊存檔仍逐表讀取實際欄位，只補缺少的部分。資料表、欄位、索引與觸發器在同一筆交易內建立，任一步失敗都會回滾。裝置設定的搬移和 `VACUUM` 仍在這筆交易之後進行。
+
+從 IndexedDB 讀出的 SQLite 副本，要等主要模組初始化成功才加入可寫入清單。這同時保護自動儲存、主動存檔及背景切換。初始化失敗時只關閉記憶體中的副本，重開時仍使用上次完整的存檔。這項保護適用於啟動階段，無法還原先前已經被覆寫的舊檔。
+
+- `node tools/cloud-save-test/schema.test.mjs` 用舊版七張表及合成資料模擬中途失敗。重試後與全新資料庫比較欄位順序、預設值、索引、觸發器和資料，並驗證再次開啟不再補欄位。
+- `node tools/cloud-save-test/open-failure.e2e.mjs` 在測試伺服器注入三個啟動中斷點，檢查自動和強制存檔後的檔案雜湊及重開後的對話、記憶、裝置設定。加上 `CHECK_WEBKIT=1` 重跑另一個瀏覽器引擎。只使用本機測試資料。
+
 ## 驗收
 
 - `node tools/check/offline-resume.test.mjs` 模擬快取換代、一次讀取失敗，以及不能接受的轉址、錯誤網址、帳號限定、截斷或錯誤格式回應。用 `node tools/check/offline-resume.e2e.mjs` 在瀏覽器中驗證真的更新中斷。`CHECK_WEBKIT=1` 使用全新、結束後丟棄的可持久化設定檔。`REPLACE_STAGED=1` 驗證同版本換檔，`EVICT_STAGED=1` 驗證瀏覽器清除暫存後重新下載。核對伺服器實收的條件請求、回傳位元組、離線讀取內容、啟用前後的外殼和續傳檔。

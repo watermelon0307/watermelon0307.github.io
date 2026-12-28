@@ -1240,7 +1240,9 @@ try {
   // the old version open this same conversation online before recording
   // the complete cache for each multi-file interruption test. Otherwise
   // its first idle stylesheet can finish when the connection returns.
-  if (audio || deviceApps) {
+  // The gallery check compares the whole original cache too. A late
+  // Main skin (e.g. warmth.css after abyss.css) is a legitimate old read.
+  if (audio || deviceApps || applications) {
     await openOfflineChat();
     // Main requests the active island stylesheet on idle. A late response
     // can otherwise grow the old cache *during* the interruption check.
@@ -1255,6 +1257,11 @@ try {
       return !!hit?.ok;
     },'yw-shell-'+old,{timeout:20000});
   }
+  const galleryPaths=()=>page.evaluate(async old=>{
+    const cache=await caches.open('yw-shell-'+old)
+    return (await cache.keys()).map(request=>new URL(request.url).pathname).sort()
+  },old)
+  const previousGallery=applications&&await galleryPaths()
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1726,6 +1733,7 @@ try {
       report.albumInterrupted[file]={state,previous};
       assert.equal(state,'redundant',file+' missing must keep the previous gallery');
       assert.deepEqual(previous,report.original);
+      assert.deepEqual(await galleryPaths(),previousGallery,'preserve every original file, including the active chat skin');
       assert.equal((await shell(build)).files,0,'discard incomplete gallery installation');
     }
     await checkChat(old);

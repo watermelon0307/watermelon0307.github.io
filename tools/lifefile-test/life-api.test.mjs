@@ -415,9 +415,14 @@ try {
     ok(migrateSrc.includes('for (const [table, column, declaration] of QCA)') && migrateSrc.includes('ALTER TABLE ${table} ADD COLUMN ${column} ${declaration}'), 'dCA.migrate() 照清單補欄位');
     const raw = new DatabaseSync(':memory:');
     raw.exec(ECA);
+    // 新建資料表已有 src。只在這份 :memory: 測試庫還原上一版的結構。
+    const fresh = raw.prepare('PRAGMA table_info(footprints)').all();
+    ok(fresh.some((c) => c.name === 'src'), '新資料庫直接建立來源欄位');
+    raw.exec('ALTER TABLE footprints DROP COLUMN src');
     raw.prepare("INSERT INTO footprints(id, character_id, kind, title, detail, created_at) VALUES('fp_life_c1_old', 'c1', 'life', '舊的', '舊足跡', 1)").run();
     ok(!raw.prepare('PRAGMA table_info(footprints)').all().some((c) => c.name === 'src'), '（準備）改版前的資料庫沒有這一欄');
     migrate(raw); migrate(raw);
+    eq(raw.prepare('PRAGMA table_info(footprints)').all(), fresh, '升級後與新資料庫的欄位、順序及預設值相同');
     const old = { ...raw.prepare("SELECT * FROM footprints WHERE id = 'fp_life_c1_old'").get() };
     ok(old.src === null && old.detail === '舊足跡', '舊資料庫補上欄位：舊足跡原樣留著、這欄是空的（跑兩次也沒事）', old);
     eq(F.ywFpSrc(old), 'unknown', '讀的時候當成 unknown');
