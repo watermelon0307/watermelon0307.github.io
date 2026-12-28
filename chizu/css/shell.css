@@ -7,6 +7,7 @@
 .sh-panes { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); } .sh-panes.is-split { grid-template-columns: calc(var(--sr) * (100% - 9px)) 9px minmax(0, 1fr); }
 .sh-pane { container: pane / inline-size; position: relative; height: 100%; min-width: 0; overflow: hidden; }
 .sh-view { height: 100%; animation: sh-in var(--t-slow) var(--ease); } .sh-pane[data-dir=back] > .sh-view { animation-name: sh-back; } @keyframes sh-in { from { opacity: 0; transform: translateX(10px); } } @keyframes sh-back { from { opacity: 0; transform: translateX(-10px); } } html[data-turn=fade] .sh-pane > .sh-view { animation-name: sh-fade; } html[data-turn=rise] .sh-pane > .sh-view { animation-name: sh-rise; } html[data-turn=none] .sh-pane > .sh-view { animation: none; } @keyframes sh-fade { from { opacity: 0; } } @keyframes sh-rise { from { opacity: 0; transform: translateY(14px) scale(.992); } }
+html .sh-pane > .sh-view[data-arrived] { animation: none; }
 .sh-wait { padding: 60px 24px; justify-content: flex-start; }
 /* 桌面的浮動輸入列後面，內容先淡掉 */
 .sh.has-ask:not(.is-phone) .sh-panes::after { content: ""; position: absolute; z-index: 6; left: 0; right: 0; bottom: 0; height: calc(var(--dock-h) + var(--safe-b) - 6px); pointer-events: none; background: linear-gradient(transparent, var(--bg) 78%); } .sh.is-bare .sh-panes::after, .sh.is-bleed .sh-panes::after, html[data-wall] .sh-panes::after, html[data-theme=glass] .sh-panes::after { display: none !important; }

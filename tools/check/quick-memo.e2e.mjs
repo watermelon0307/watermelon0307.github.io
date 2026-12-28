@@ -68,6 +68,32 @@ try {
   await go(memo);
   await quick.waitFor();
   assert.deepEqual(hits.filter(p=>/\/editor\/|\/notes\/(list|page)\.mjs/.test(p)),[]);
+  // A restored pane keeps the same input and no second entry animation.
+  // Only a real route change should re-arm the pane transition.
+  await f.waitForFunction(()=>document.querySelector('.p-notes > .sh-view[data-arrived]'))
+  await quick.fill('霧裡的書店')
+  await quick.evaluate(el=>{
+    window.savedMemo=el
+    window.paneEvents=[]
+    document.addEventListener('animationstart',e=>{
+      if(e.target.matches('.sh-view'))paneEvents.push(e.animationName)
+    })
+  })
+  await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'))
+  await page.evaluate(()=>WarmthOS.home())
+  await page.waitForFunction(()=>document.querySelector('.wos-win.warm[data-page="Chizu"]'))
+  await page.evaluate(()=>WarmthOS.nav('Chizu.html#/notes?view=memo'))
+  await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Chizu"]') &&
+    !document.querySelector('.wos-moving,.wos-slash'))
+  assert.deepEqual(await quick.evaluate(el=>[el===savedMemo,el.value,
+    getComputedStyle(el.closest('.sh-view')).opacity,paneEvents]),[true,'霧裡的書店','1',[]])
+  await quick.fill('')
+  await go('#/tasks')
+  await f.waitForFunction(()=>document.querySelector('.p-tasks > .sh-view[data-arrived]'))
+  assert.ok(await f.evaluate(()=>paneEvents.length>0))
+  await go(memo)
+  await quick.waitFor()
+  console.log('✓ 重開時沿用原備忘錄與草稿，不重播進場，換頁時轉場照常')
   const note=await f.evaluate(async()=>{
     const {makeNote}=await import('/chizu/modules/notes/data.mjs');
     const n=makeNote({title:'測試筆記'});
