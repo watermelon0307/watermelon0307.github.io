@@ -315,28 +315,92 @@ class Component extends DCLogic {
     window.WOS?.useTypeface?.('hand');
     const d = new Date();
     this.setState({ now: Date.now(), secDelay: -(d.getSeconds() + d.getMilliseconds() / 1000) });
-    this.tick = setInterval(() => this.onTick(), 1000);
+    this.clockAttached = true;
     this.later(60, () => { this.setWheel('whTH', this.state.tm.h); this.setWheel('whTM', this.state.tm.m); this.setWheel('whTS', this.state.tm.s); });
-    // 鬧鐘清單跟著存檔走：外殼響過、稍後提醒、別的分頁改過，這裡馬上更新
-    const C = this.ckApi();
-    if (C) { try { this.offCk = C.on(() => this.syncAlarms()); } catch (e) { this.offCk = null; } }
-    this.onStore = (e) => { if (!e || !e.key || /(^|:)warmth\.clock\.alarms\.v1$/.test(e.key)) this.syncAlarms(); };   // 小號的鍵有 idn:… 前綴
-    this.onShown = () => this.syncAlarms();
-    this.onPark = () => this.quietRing();
-    this.onHide = () => { this.quietRing(); if (this.offCk) { try { this.offCk(); } catch (e) { /* 略過 */ } this.offCk = null; } };
+    this.onStore = e => {
+      if (this.clockVisible && (!e?.key || /(^|:)warmth\.clock\.alarms\.v1$/.test(e.key))) this.syncAlarms();
+    };
     window.addEventListener('storage', this.onStore);
-    window.addEventListener('wos:unpark', this.onShown);
-    document.addEventListener('wos:uncovered', this.onShown);
-    window.addEventListener('wos:park', this.onPark);
-    window.addEventListener('pagehide', this.onHide);
+    const attach = () => {
+      this.clockAttached = true;
+      this.syncClockWork();
+      return () => {
+        this.clockAttached = false;
+        this.showClock(false);
+        this.syncClockWork();
+      };
+    };
+    if (window.WOS?.bindHost) {
+      const off = WOS.bindHost(attach);
+      const owner = WOS.onOwnerChange(off);
+      this.stopClock = () => { owner(); off(); };
+    } else {
+      this.stopClock = attach();
+      window.addEventListener('pagehide', this.stopClock);
+    }
+    if (window.WOS?.onVisibility) this.offClock = WOS.onVisibility(on => this.showClock(on));
+    else this.showClock(true);
   }
   componentWillUnmount() {
-    clearInterval(this.tick); clearInterval(this.fast); clearInterval(this.tmI); this.timers.forEach(clearTimeout);
-    window.removeEventListener('storage', this.onStore); window.removeEventListener('wos:unpark', this.onShown); document.removeEventListener('wos:uncovered', this.onShown);
-    window.removeEventListener('wos:park', this.onPark); window.removeEventListener('pagehide', this.onHide);
-    this.onHide();
+    this.offClock?.();
+    this.stopClock?.();
+    this.timers.forEach(clearTimeout);
+    window.removeEventListener('storage', this.onStore);
+    window.removeEventListener('pagehide', this.stopClock);
   }
-  componentDidUpdate() { this.soundSync(); }
+  componentDidUpdate() {
+    this.soundSync();
+    this.syncClockWork();
+  }
+  showClock(visible) {
+    const on = visible && this.clockAttached;
+    if (this.clockVisible === on) return;
+    this.clockVisible = on;
+    if (on) {
+      // The shell owns alarms while the clock is covered. Re-read dates and
+      // elapsed time once instead of replaying every missed second.
+      const C = this.ckApi();
+      if (C) {
+        try { this.offCk = C.on(() => this.syncAlarms()); } catch { this.offCk = null; }
+        this.syncAlarms();
+      }
+      if (this.seenClock) this.onTick();
+      this.seenClock = true;
+    } else {
+      try { this.offCk?.(); } catch {}
+      this.offCk = null;
+      this.quietRing();
+    }
+    this.syncClockWork();
+  }
+  syncClockWork() {
+    const { sw, tm, tab } = this.state;
+    const visible = this.clockAttached && this.clockVisible;
+    if (!visible) { if (this.tick) clearInterval(this.tick); this.tick = 0; }
+    else if (!this.tick) this.tick = setInterval(() => this.onTick(), 1000);
+    if (!visible || !sw.run || tab !== 3) { if (this.fast) clearInterval(this.fast); this.fast = 0; }
+    else if (!this.fast) this.fast = setInterval(() => this.setState({ now: Date.now() }), 41);
+
+    // At most one deadline remains when the timer panel isn't being drawn.
+    // Pause, cancel and a changed end time invalidate the old callback.
+    const end = this.clockAttached && tm.run && !tm.paused ? tm.endAt : 0;
+    const draw = !!end && visible && tab === 2;
+    if (end !== this.tmEnd || draw !== this.tmDraw) {
+      clearTimeout(this.tmI);
+      this.tmI = 0;
+      this.tmEnd = end;
+      this.tmDraw = draw;
+    }
+    if (end && !this.tmI) {
+      const left = Math.max(0, end - Date.now());
+      this.tmI = setTimeout(() => {
+        this.tmI = 0;
+        if (this.clockAttached && this.tmEnd === end) this.tmTick();
+      }, Math.min(draw ? 250 : 2147483647, left));
+    }
+    this.clockPet?.(!!(visible && sw.run));
+    this.clockIsland?.();
+  }
   setWheel(id, i) { const el = document.getElementById(id); if (el) el.scrollTop = i * 40; }
   // ── 鬧鐘存檔：外殼的 YWPhoneAgent.clock（os/phone-agent.js）。沒有外殼（單獨打開這一頁的預覽）就只放在畫面上、不存 ──
   ckApi() { try { const A = window.top && window.top.YWPhoneAgent; return (A && A.clock) || null; } catch (e) { return null; } }
@@ -479,15 +543,12 @@ class Component extends DCLogic {
     if (sec <= 0) { this.flash('先選一段時間'); return; }
     const now = Date.now();
     this.setState({ tm: Object.assign({}, this.state.tm, { run: true, paused: false, total: sec * 1000, endAt: now + sec * 1000, left: sec * 1000 }) });
-    clearInterval(this.tmI);
-    this.tmI = setInterval(() => this.tmTick(), 250);
   }
   tmTick() {
     const t = this.state.tm;
     if (!t.run || t.paused) return;
     const left = Math.max(0, t.endAt - Date.now());
     if (left <= 0) {
-      clearInterval(this.tmI);
       this.setState({ tm: Object.assign({}, t, { run: false, paused: false, left: 0 }), ring: { kind: 'timer', who: 'sys', label: '計時結束', snz: true }, kx: 0 });
       return;
     }
@@ -616,16 +677,16 @@ class Component extends DCLogic {
       wTM: this.wheelFn('whTM', 59, (i) => { if (this.state.tm.m !== i) this.setState({ tm: Object.assign({}, this.state.tm, { m: i }) }); }),
       wTS: this.wheelFn('whTS', 59, (i) => { if (this.state.tm.s !== i) this.setState({ tm: Object.assign({}, this.state.tm, { s: i }) }); }),
       presets: [[1, '1 分鐘'], [3, '3 分鐘'], [5, '5 分鐘'], [10, '10 分鐘'], [25, '25 分鐘 · 專注']].map((p) => ({ n: p[1], go: () => this.startTimer(p[0] * 60) })),
-      tmMain: () => { const x = this.state.tm; if (!(x.run || x.paused)) { this.startTimer(x.h * 3600 + x.m * 60 + x.s); return; } if (x.paused) { this.setState({ tm: Object.assign({}, x, { paused: false, run: true, endAt: Date.now() + x.left }) }); clearInterval(this.tmI); this.tmI = setInterval(() => this.tmTick(), 250); } else { clearInterval(this.tmI); this.setState({ tm: Object.assign({}, x, { paused: true, left: Math.max(0, x.endAt - Date.now()) }) }); } },
-      tmCancel: () => { clearInterval(this.tmI); this.setState({ tm: Object.assign({}, this.state.tm, { run: false, paused: false, left: 0 }) }); },
+      tmMain: () => { const x = this.state.tm; if (!(x.run || x.paused)) { this.startTimer(x.h * 3600 + x.m * 60 + x.s); return; } if (x.paused) { this.setState({ tm: Object.assign({}, x, { paused: false, run: true, endAt: Date.now() + x.left }) }); } else { this.setState({ tm: Object.assign({}, x, { paused: true, left: Math.max(0, x.endAt - Date.now()) }) }); } },
+      tmCancel: () => { this.setState({ tm: Object.assign({}, this.state.tm, { run: false, paused: false, left: 0 }) }); },
       sw: Object.assign(swf(el), { ticks: this.SWT, deg: ((el % 60000) / 60000 * 360).toFixed(1), lapNow: laps.length ? '第 ' + (laps.length + 1) + ' 圈 ' + swf(el - lastLap).main + swf(el - lastLap).cs : (el ? '計時中' : '準備好了'),
         leftTxt: sw.run ? '計次' : '重置', leftOp: el ? 1 : 0.4, mainTxt: sw.run ? '停止' : (el ? '繼續' : '開始'), mainBg: sw.run ? 'color-mix(in srgb, var(--wk-bad, rgb(255,125,147)) 16%, transparent)' : 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 16%, transparent)', mainInk: sw.run ? 'var(--wk-bad, #FF9AAE)' : 'var(--wk-ok, #7FE3BD)', mainRing: sw.run ? 'color-mix(in srgb, var(--wk-bad, rgb(255,125,147)) 45%, transparent)' : 'color-mix(in srgb, var(--wk-ok, rgb(95,224,176)) 45%, transparent)',
         listOp: 1, empty: laps.length === 0,
         laps: lapVals.map((v, i) => { const f = swf(v), ft = swf(laps[i]); return { n: i + 1, t: f.main + f.cs, total: ft.main + ft.cs, c: v === mn ? 'var(--wk-ok, #7FE3BD)' : (v === mx ? 'var(--wk-bad, #FF9AAE)' : 'var(--wk-ink, #EAF1FF)') }; }).reverse() }),
       swMain: () => {
         const x = this.state.sw, n = Date.now();
-        if (x.run) { clearInterval(this.fast); this.setState({ sw: Object.assign({}, x, { run: false, acc: x.acc + n - x.start }), now: n }); }
-        else { this.setState({ sw: Object.assign({}, x, { run: true, start: n }), now: n }); clearInterval(this.fast); this.fast = setInterval(() => this.setState({ now: Date.now() }), 41); }
+        if (x.run) { this.setState({ sw: Object.assign({}, x, { run: false, acc: x.acc + n - x.start }), now: n }); }
+        else { this.setState({ sw: Object.assign({}, x, { run: true, start: n }), now: n }); }
       },
       swLeft: () => {
         const x = this.state.sw, n = Date.now();

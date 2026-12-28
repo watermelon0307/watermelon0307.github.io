@@ -51,6 +51,42 @@ try {
   // back must restore the original layout without remounting Home.
   await page.setViewportSize({width:1180,height:820})
   await home.waitForFunction(()=>innerWidth>1000&&window.__sampleMargins>0)
+  const side=async(wash,count)=>{
+    await home.waitForFunction(({wash,count})=>{
+      const h=document.documentElement
+      const sides=document.querySelectorAll('#hmside > div > i')
+      return h.hasAttribute('data-home-wash')===wash && sides.length===count &&
+        (!count || sides[0].parentElement.classList.contains('wash')===wash)
+    },{wash,count})
+    if(!count)return
+    const state=await home.evaluate(()=>{
+      const el=document.querySelector('#hmside>div')
+      const r=document.querySelector('.wos-fit[data-wos-root=Home]').getBoundingClientRect()
+      const bounds=[...el.children].map(n=>n.getBoundingClientRect())
+      return {fx:getComputedStyle(el).filter,overdraw:[document.body,document.documentElement].some(
+        n=>getComputedStyle(n).backgroundImage!=='none'),edges:[bounds[0].right-r.left,bounds.at(-1).left-r.right],
+        pics:el.querySelectorAll('[style*="wallpaper-check"]').length}
+    })
+    assert.ok(state.edges.every(d=>Math.abs(d)<1.5))
+    if(wash){
+      assert.equal(state.fx,'none')
+      assert.equal(state.overdraw,false)
+      assert.equal(state.pics,0)
+    }else{
+      assert.ok(state.fx.includes('blur('))
+      assert.equal(state.pics,3)
+    }
+  }
+  await side(true,2)
+  await home.evaluate(()=>{
+    const inst=WOS.instance()
+    inst.setState({wall:{id:'photo',bg:'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 id=%22wallpaper-check%22/%3E") center / cover no-repeat',blur:6,dim:18,orb:false}})
+  })
+  await side(false,3)
+  await home.evaluate(()=>{const h=WOS.instance();h.setState({wall:h.wallPreset('wp0')})})
+  await side(true,2)
+  await home.evaluate(()=>{const h=WOS.instance();h.setState({wall:h.wallPreset('mist')})})
+  await side(true,2)
   const wide=await state()
   console.log('Wide desktop',wide)
   assert.ok(wide.xs>1)
@@ -72,6 +108,7 @@ try {
   if(wide.phone!=='rgba(0, 0, 0, 0)')assert.ok(wide.side)
   await page.setViewportSize({width:390,height:844})
   await home.waitForFunction(()=>innerWidth===390&&document.querySelector('.wos-fit').getBoundingClientRect().left<1)
+  await side(false,0)
   const final=await state()
   assert.equal(final.width,first.width)
   assert.equal(final.height,first.height)

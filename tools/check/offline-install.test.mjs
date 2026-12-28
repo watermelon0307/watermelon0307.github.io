@@ -243,7 +243,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js'){
+    if(path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
@@ -734,7 +734,7 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
   const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
   const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);
@@ -1193,7 +1193,7 @@ async function testStartup(){
     for(const [i,[path,size]] of STARTUP_COPIES.entries()){
       // Cold startup and background warm-up must never download
       // the optional GPU probe or an unopened household panel.
-      if(['os/w3d-gpu.js','yw-cohab.js','yw-cohab.css'].includes(path)){
+      if(['os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'].includes(path)){
         assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
         assert.ok(t.required.LAZY_REOPEN.some(bundle=>bundle.length===1&&bundle[0]===path));
       }else assert.ok(WARM_LIST.includes(scope+path),path);

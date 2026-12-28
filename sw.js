@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1847-home-quick";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1848-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -341,8 +341,10 @@ const INBOX_REOPEN = ["os/wx.js","os/wx.css","os/wx-manage.js","os/friends.js"];
 // after an upgrade. Do not pull the viewer on devices that never cached it.
 // Main chat can cache the story reader without ever opening Group.
 const CHAT_EXTRAS = ["os/pinch-view.js", "os/vn.js", "os/vn.css"];
-const COHAB_VIEW = ["yw-cohab.js","yw-cohab.css"];
-const SHELL_EXTRAS = ["yw-discover.js","os/w3d-gpu.js",...COHAB_VIEW];
+const OPTIONAL_PANELS = ["yw-cohab.js","yw-cohab.css","os/pc-studio.mjs"];
+// Older installations cached the entire studio under the launcher URL.
+// Verify and refresh that URL independently of the optional editor.
+const SHELL_EXTRAS = ["yw-discover.js","os/w3d-gpu.js","yw-pcstudio.js",...OPTIONAL_PANELS];
 const CHAT_REOPEN = [
   INBOX_REOPEN, ...CHAT_EXTRAS.map(path => [path]),
   ["os/chat-tidy.js", "os/chat-tidy.css"],
@@ -515,7 +517,7 @@ const SHELL_LIST = [
   "os/Agent.html", "os/agent.css", "os/agent-page.js", "os/agent-settings.mjs", "os/chat-agent.mjs", "os/warmth-agent.js",
   "yw-diag.js", "yw-official.js", "yw-cores.js", "yw-ads-config.js", "yw-ads.js", "yw-notice.js", "yw-visit.js", "yw-profile-sync.js", "yw-phone-tools.js", "yw-len.js", "yw-hans.js", "yw-music-account.js", "yw-ncm.js", "yw-audio.js", "yw-sing.js",
   "yw-say.js", "yw-call-turn.js", "yw-vfx.js", "yw-call-monitor.js", "yw-call-extras.css", "yw-call-extras.js", "yw-moss-live.js", "yw-call-l2d.js", "yw-stt.js", "yw-voice-out.js", "yw-ring.js", "yw-pcstudio.js", "yw-discover.js",
-  "yw-city3d-guard.js", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
+  "yw-city3d-guard.js", "os/pc-studio.mjs", "yw-cohab.js", "yw-music-core.js", "yw-music-companion.js", "yw-listen-log.js", "yw-native-runtime.js", "yw-device.js", "yw-percept.js", "yw-locate.js", "os/locate-panel.js", CITY_TABLE[0], "yw-percept-collect.js", "os/bluetooth.js", "yw-device-web.js", "yw-device-iphone.js",
   "yw-device-android.js", "yw-device-ios.js", "warmth-os.css", "warmth-os.js", "yw-tutorial.js", "yw-tutorial.css", "yw-share.js", "os/tutorial.json", "vendor/supabase-js.2.119.2.js",
   "design-system/theme-index.json", "design-system/desktop.css",
   "theme-studio/bootstrap.mjs", "theme-studio/studio.mjs", "theme-studio/token-preview.mjs", "theme-studio/core.mjs", "theme-studio/glass-runtime.mjs", "theme-studio/persistence.mjs",
@@ -574,7 +576,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
   // The cloud save picker imports this helper before any optional app opens.
   if (path === "os/shared/markup.mjs") return true;
-  if (OPENING_PATHS.includes(path) || COHAB_VIEW.includes(path)) return false;
+  if (OPENING_PATHS.includes(path) || OPTIONAL_PANELS.includes(path)) return false;
   if (COIN_SCENE.includes(path) || MAP_SCENE.includes(path)) return false;
   if (LETTERS_PAGE.includes(path) || PLAYER_PAGE.includes(path)) return false;
   // Keep the previously available offline feed, but don't warm extra themes.
@@ -700,7 +702,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1847-home-quick";
+const STARTUP_VERSION = "2026-12-28-v1848-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -804,7 +806,8 @@ const STARTUP_COPIES = [
   ["yw-native.css",482,"2c6c5ae7419fbbf668ea8281de73ba2431703312925ea2da7caa47aab66c7e53"],
   ["yw-ncm.js",7261,"a869b8a6afeadca07fade9aab665a0213b9a7ccd4390c6c00692586ad2709b01"],
   ["yw-notice.js",25761,"93ee1ef63a610efe201b7b876b26a8a61d747b4437afc8f7fffe7a2459a120aa"],
-  ["yw-pcstudio.js",97475,"2cc1b8039050847e1b77640e0a2e55183f4a21c8a63edd68bf8c512a6c9f80f4"],
+  ["yw-pcstudio.js",17995,"75c495537243f0862f21c9f0a554f34adc3ecd2002834e568eafdf719b6c0b6c"],
+  ["os/pc-studio.mjs",86451,"8af074eb7828c86a30e61ae831a59096a98a0b653e7ae86ae912d55728e378f6"],
   ["yw-profile-sync.js",5025,"c06cb73eb58c9e90e550d47d1245401308483ee0a9e0b8b79ca6ab597eba1dc4"],
   ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
   ["yw-theme-tokens.css",32550,"212dac55da91e0d2647d1fa804fef30cfad17f8482356532a09974f1a0916892"],

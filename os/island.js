@@ -222,7 +222,7 @@
       return { w: 200, sig: (s.songId || s.name) + ":" + !!a.st.playing, label: `${a.st.playing ? "正在播放" : "暫停中"}：${s.name || ""}，點一下打開播放器`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead">${safeImg(s.cover) ? `<img class="isl-cv" alt="" src="${esc(s.cover)}">` : `<span class="isl-pink">${I.note}</span>`}</span><span class="isl-mid"></span><span class="isl-trail">${eq(a.st.playing)}</span></div>` };
     }
     if (a.kind === "timer") {
-      return { w: 200, sig: "t" + !!a.paused, label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-time" data-k="left">${brief(fmtLeft(a))}</span></div>` };
+      return { w: 200, sig: "t", label: `計時器 ${fmtLeft(a)}，點一下打開時鐘`, html: `<div class="isl-v isl-c" style="width:200px"><span class="isl-lead" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span><span class="isl-mid"></span><span class="isl-trail isl-time" data-k="left">${brief(fmtLeft(a))}</span></div>` };
     }
     if (a.kind === "media") {
       const k = mediaKinds();
@@ -283,9 +283,9 @@
         `<div class="isl-row"><button type="button" class="isl-pill red" data-a="hangup">掛斷</button><button type="button" class="isl-pill" data-a="callopen">回到通話</button></div></div>` };
     }
     if (a.kind === "timer") {
-      return { w, h: 138, r: 42, sig: "te" + !!a.paused, label: `計時器 ${fmtLeft(a)}`, html:
-        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-row"><span class="isl-txt"><small>計時器${a.paused ? " · 已暫停" : ""}</small><span class="isl-big isl-time" data-k="left">${fmtLeft(a)}</span></span><span class="isl-lead lg" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span></div>` +
-        `<div class="isl-row"><button type="button" class="isl-pill red" data-a="t-cancel">取消</button><button type="button" class="isl-pill orange" data-a="t-toggle">${a.paused ? "繼續" : "暫停"}</button><button type="button" class="isl-pill" data-a="t-open">打開時鐘</button></div></div>` };
+      return { w, h: 138, r: 42, sig: "te", label: `計時器 ${fmtLeft(a)}`, html:
+        `<div class="isl-v isl-e" style="width:${w}px"><div class="isl-row"><span class="isl-txt"><small data-k="timer-state">計時器${a.paused ? " · 已暫停" : ""}</small><span class="isl-big isl-time" data-k="left">${fmtLeft(a)}</span></span><span class="isl-lead lg" data-k="ring">${ring(timerLeft(a) / (a.total || 1))}</span></div>` +
+        `<div class="isl-row"><button type="button" class="isl-pill red" data-a="t-cancel">取消</button><button type="button" class="isl-pill orange" data-a="t-toggle" data-k="timer-toggle">${a.paused ? "繼續" : "暫停"}</button><button type="button" class="isl-pill" data-a="t-open">打開時鐘</button></div></div>` };
     }
     if (a.kind === "media") {
       const rows = [];
@@ -344,6 +344,7 @@
       size(96, 32, 16, -48);
       void main.offsetWidth;
       root.classList.remove("pre");
+      main.inert = false;
       mark("gone", false);
     }
     size(w, h, r, startLeft);
@@ -376,7 +377,7 @@
       b.style.left = (startLeft + w + 6 + i * 42) + "px";
       if (a.kind === "timer") { const rg = b.querySelector(".fg"); if (rg) rg.setAttribute("stroke-dashoffset", (100 * (1 - Math.max(0, Math.min(1, timerLeft(a) / (a.total || 1))))).toFixed(1)); }
     });
-    for (const [id, b] of shown.bubbles) if (!keep.has(id)) { shown.bubbles.delete(id); b.classList.add("out"); setTimeout(() => b.remove(), 400); }
+    for (const [id, b] of shown.bubbles) if (!keep.has(id)) { shown.bubbles.delete(id); b.inert = true; b.classList.add("out"); setTimeout(() => b.remove(), 400); }
     // 麥克風／相機小燈（不算在 3 個活動裡）
     const k = srcOn("media") && v.act && v.act.kind !== "media" && v.type === "compact" ? mediaKinds() : { mic: false, cam: false };
     const want = [k.cam && "cam", k.mic && "mic"].filter(Boolean);
@@ -392,8 +393,8 @@
   }
   function swap(markup, key) {
     shown.key = key;
-    const old = main.querySelectorAll(".isl-v");
-    old.forEach((el) => { el.classList.add("out"); setTimeout(() => el.remove(), 240); });
+    const old = main.querySelectorAll(".isl-v:not(.out)");
+    old.forEach((el) => { el.inert = true; el.classList.add("out"); setTimeout(() => el.remove(), 240); });
     const tmp = document.createElement("div");
     tmp.innerHTML = markup;
     const el = tmp.firstElementChild;
@@ -411,6 +412,11 @@
     if (a.kind === "call") set("dur", short(fmt(callSecs(a))));
     if (a.kind === "timer") {
       set("left", short(fmtLeft(a)));
+      if (v.type === "exp") {
+        // Keep the same control under a fingertip or keyboard focus.
+        set("timer-state", a.paused ? "計時器 · 已暫停" : "計時器");
+        set("timer-toggle", a.paused ? "繼續" : "暫停");
+      }
       const fg = el.querySelector('[data-k="ring"] .fg');
       if (fg) fg.setAttribute("stroke-dashoffset", (100 * (1 - Math.max(0, Math.min(1, timerLeft(a) / (a.total || 1))))).toFixed(1));
     }
@@ -435,8 +441,9 @@
     if (!built) return;
     scrim.hidden = true;
     if (root.hidden) return;
+    main.inert = true;
     mark("gone", true);
-    for (const [, b] of shown.bubbles) { b.classList.add("out"); setTimeout(() => b.remove(), 400); }
+    for (const [, b] of shown.bubbles) { b.inert = true; b.classList.add("out"); setTimeout(() => b.remove(), 400); }
     shown.bubbles.clear();
     for (const [, d] of shown.dots) d.remove();
     shown.dots.clear();
@@ -858,6 +865,7 @@
   const timerLeft = (a) => (a.paused ? a.left : Math.max(0, a.endAt - Date.now()));
   const fmtLeft = (a) => fmt(Math.ceil(timerLeft(a) / 1000));
   function timerSync(tm, hooks) {
+    if (retired) return;
     if (!enabled() || !srcOn("timer") || !tm || !(tm.run || tm.paused) || !(tm.total > 0)) {
       if (acts.has("timer")) { acts.delete("timer"); if (expandedId === "timer") expandedId = null; render(); }
       return;
@@ -1157,6 +1165,7 @@
       queue.length=0;
       clearTimeout(pollT);
       clearInterval(tickT);
+      stopChime();
       cancelAnimationFrame(rafQ);
       if (root) { root.hidden=true; root.replaceChildren(); }
       if (live) live.textContent="";
@@ -1168,11 +1177,11 @@
     new MutationObserver(() => {
       const lg = html.classList.contains("wos-legacy");
       if (wasLegacy && !lg && [...acts.values()].some((a) => a.kind === "call")) poll();
-      // Desktop transitions and theme updates can change the document
-      // class list while a finger is moving to an FM control. Keep the
-      // same target until an actual mode change or a user dismissal.
+      // Press feedback and theme updates also edit the root class. Don't
+      // collapse the timer while a finger is landing on one of its buttons.
       const radio = expandedId === "music" && acts.get("music")?.st?.radio;
-      if (!lg && (!radio || wasLegacy || !canShow())) collapse();
+      const timer = expandedId === "timer" && acts.has("timer") && O.current !== "Clock";
+      if (!lg && (!(radio || timer) || wasLegacy || !canShow())) collapse();
       wasLegacy = lg;
       render();
     }).observe(html, { attributes: true, attributeFilter: ["class"] });
@@ -1204,11 +1213,11 @@
     timer: {
       sync: timerSync,
       /** 時鐘頁面自己倒數到 0 了 */
-      ended() { const a = acts.get("timer"); if (a) timerDone(a); },
+      ended(hooks) { const a = acts.get("timer"); if (a && (!hooks || a.hooks === hooks)) timerDone(a); },
       /** 時鐘頁面的響鈴被關掉了 */
       quiet() { if (chimeFor === "page") stopChime(); },
       get() { const a = acts.get("timer"); return a ? { total: a.total, endAt: a.endAt, left: timerLeft(a), paused: a.paused } : null; },
-      detach() { const a = acts.get("timer"); if (a) a.hooks = null; },
+      detach(hooks) { const a = acts.get("timer"); if (a && (!hooks || a.hooks === hooks)) a.hooks = null; },
     },
     settings,
     /** 現在畫面上看著哪段聊天（通知中心不記正在看的那段） */

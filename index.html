@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-28-v1847-home-quick" />
+    <meta name="yw-build" content="2026-12-28-v1848-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -596,7 +596,9 @@
     if (/[?&]from=intro(&|$)/.test(q)) {
       ss.setItem("yw_boot", "1");
       ss.setItem("warmth.intro.session", "1");
-      history.replaceState(null, "", location.pathname + location.hash);
+      // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
+      var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
+      history.replaceState(null, "", location.pathname + shortcut + location.hash);
       return;
     }
     if (q || location.hash && location.hash !== "#" && location.hash !== "#/") return;

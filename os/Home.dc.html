@@ -2692,20 +2692,46 @@ class Component extends DCLogic {
   // 畫面比主畫面寬的那兩邊（平板；手機高度不夠、整頁縮小時）：把桌布鏡像接出去再柔掉，不留黑邊。固定的一層，只在桌布或尺寸變了才重畫；兩邊沒有空就沒有這一層
   sideWall() {
     const H = document.documentElement, x = parseFloat(H.style.getPropertyValue('--wos-x')) || 0, root = document.querySelector('#dc-root .hroot.wos-fit');
+    // React replaces the root class when the wallpaper changes. The bridge
+    // restores the fitted width in its mutation callback before the next paint.
+    if (x >= 1 && !root) {
+      const host = document.querySelector('#dc-root [data-wos-root="Home"]');
+      if (host && !this._sideRetry) {
+        this._sideRetry = true;
+        queueMicrotask(() => {
+          this._sideRetry = false;
+          if (host.isConnected && host.classList.contains('wos-fit')) this.sideWall();
+        });
+      }
+      return;
+    }
     let el = document.getElementById('hmside');
-    if (x < 1 || !root) { if (el) el.remove(); this._sideK = null; return; }
-    const w = this.state.wall, k = [w, x, innerWidth, innerHeight, this.nightUI()];
+    if (x < 1 || !root) {
+      if (el) el.remove();
+      if (this._sideK) H.removeAttribute('data-home-wash');
+      this._sideK = null;
+      return;
+    }
+    const w = this.state.wall, wash = root.classList.contains('wdef');
+    const k = [w, x, innerWidth, innerHeight, this.nightUI(), wash];
     if (el && this._sideK && k.every((v, i) => v === this._sideK[i])) return;
     this._sideK = k;
     const s = parseFloat(H.style.getPropertyValue('--wos-s')) || 1, dw = root.offsetWidth, W = dw * s, soft = document.createElement('div');
     if (!el) { el = document.createElement('div'); el.id = 'hmside'; el.setAttribute('aria-hidden', 'true'); document.body.insertBefore(el, document.body.firstChild); }
     const kids = [...root.children]; const cut = kids.findIndex((n) => n.classList.contains('tw'));
-    [-1, 0, 1].forEach((i) => {
+    // 霧與夜藍本身就是柔和的漸層。只延伸兩側，照片與其他材質仍用原來的鏡射模糊。
+    const layers = kids.slice(1, Math.max(1, cut)).filter(n =>
+      !wash || (n.localName !== 'svg' && n.style.opacity !== '0'));
+    (wash ? [-1, 1] : [-1, 0, 1]).forEach((i) => {
       const p = document.createElement('i'); p.style.cssText = 'width:' + dw + 'px;height:' + root.offsetHeight + 'px;background:' + root.style.background + ';transform:translateX(' + (x + (i ? i + 1 : 0) * W).toFixed(1) + 'px) scale(' + (i ? -s : s) + ',' + s + ')';
-      kids.slice(1, Math.max(1, cut)).forEach((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); p.appendChild(c); });
+      layers.forEach((n) => { const c = n.cloneNode(true); c.removeAttribute('id'); p.appendChild(c); });
       soft.appendChild(p);
     });
-    soft.className = x < 48 ? 'thin' : ''; el.replaceChildren(soft);
+    soft.classList.toggle('thin', x < 48);
+    soft.classList.toggle('wash', wash);
+    el.replaceChildren(soft);
+    // 在超寬螢幕仍保留最外側的底色。
+    H.toggleAttribute('data-home-wash', wash && x <= W);
   }
   retireHomePhone() {
     // Owner change is terminal for this Home. Cancel delayed callbacks

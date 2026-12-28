@@ -1694,7 +1694,7 @@
       case 'play': playTap(openId); break;
       case 'go-ai': if (W.go) W.go('AI.html'); break;
       case 'go-voice': if (W.go) W.go('Voice.html'); break;
-      case 'pcstudio': try { TOP.YWPCStudio.open({ characterId: S.cast.ta || '' }); } catch (err) { toast('這一版的餘溫還沒有家裡的錄音室，重新整理整個 App'); } break;
+      case 'pcstudio': try { TOP.YWPCStudio.open({ characterId: S.cast.ta || '' },window); } catch (err) { toast('這一版的餘溫還沒有家裡的錄音室，重新整理整個 App'); } break;
       default: break;
     }
   });

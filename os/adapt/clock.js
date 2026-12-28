@@ -11,8 +11,12 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
     var pet = null; try { pet = window.top.WarmthPet; } catch (e) { pet = null; }
     if (!pet || !inst || !inst.state) return;
     var last = null;
-    var iv = setInterval(function () { var run = !!(inst.state.sw && inst.state.sw.run); if (run !== last) { last = run; pet.signal('stopwatch', run); } }, 500);
-    window.addEventListener('pagehide', function () { clearInterval(iv); if (last) pet.signal('stopwatch', false); });
+    inst.clockPet = function (run) {
+      if (last === run) return;
+      last = run;
+      try { pet.signal('stopwatch', run); } catch { /* 桌寵正在卸載 */ }
+    };
+    inst.clockPet(!!(inst.clockVisible && inst.state.sw?.run));
   });
   // 時鐘「永恆鐘盤」：一圈超出螢幕的大刻度盤從上方弧進畫面，中央是固定的光學玻璃指針，
   // 外圈讀小時、內圈讀分鐘；手指拖動刻度就能撥動時間（有慣性、會吸附到事件、放開後可彈回現在）。
@@ -713,7 +717,8 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
 
     // ── 物理：慣性滑行、磁吸到事件、欠阻尼彈簧彈回現在 ──
     var raf = 0, tid = 0, LIM = 7 * 1440, snapNext = false;
-    function kick() { if (raf || !D) return; clearTimeout(tid); tid = 0; lastT = performance.now(); raf = requestAnimationFrame(step); }
+    var painting = false;
+    function kick() { if (!painting || raf || !D) return; clearTimeout(tid); tid = 0; lastT = performance.now(); raf = requestAnimationFrame(step); }
     function settle() {   // 停下來：附近有事件就吸過去
       var n = nearest(8);
       if (n && Math.abs(n.d) > .05) { target = off + n.d; mode = 'glide'; return; }
@@ -852,15 +857,28 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
       }
       if (D) { var tn = Date.now(); if (tn - evAt > 4000) { evAt = tn; syncEvents(); } if (!raf && !tid) kick(); }
     }
-    tag();
-    var deb = null, mo = null;
-    try {
-      mo = new MutationObserver(function () { if (deb) return; deb = setTimeout(function () { deb = null; tag(); }, 400); });
-      mo.observe(doc.body, { childList: true, subtree: true, characterData: true });
-    } catch (e) { setInterval(tag, 1500); }
+    var deb = 0, mo = null, fallback = 0;
+    W.onVisibility(function (visible) {
+      painting = visible;
+      if (visible) {
+        tag();
+        try {
+          if (!mo) mo = new MutationObserver(function () {
+            if (deb || !painting) return;
+            deb = setTimeout(function () { deb = 0; if (painting) tag(); }, 400);
+          });
+          mo.observe(doc.body, { childList: true, subtree: true, characterData: true });
+        } catch { fallback = setInterval(tag, 1500); }
+        kick();
+      } else {
+        mo?.disconnect();
+        clearInterval(fallback); fallback = 0;
+        cancelAnimationFrame(raf); raf = 0;
+        clearTimeout(tid); tid = 0;
+        clearTimeout(deb); deb = 0;
+      }
+    });
     document.addEventListener('warmth:lang', function () { lastKey = ''; evSig = ''; });
-    document.addEventListener('visibilitychange', function () { if (doc.hidden) { cancelAnimationFrame(raf); raf = 0; clearTimeout(tid); tid = 0; } else kick(); });
-    window.addEventListener('pagehide', function () { if (mo) mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(tid); });
 
     // 底部分頁切換：一道細光掠過（跟整支手機換 App 同一套語言）
     var TABS = ['世界時鐘', '鬧鐘', '計時器', '碼錶'], curTab = TABS[0];
@@ -897,38 +915,71 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
       last = sig;
       inst.setState({ alarms: add.concat(inst.state.alarms.filter(function (x) { return !x.ta; })) });
     }
-    sync();
-    var off = A.on(sync), iv = setInterval(sync, 30000);   // 過了時間的從清單拿掉
-    window.addEventListener('pagehide', function () { clearInterval(iv); try { off(); } catch (e) { /* 略過 */ } });
+    var off, iv;
+    W.onVisibility(function (visible) {
+      if (visible) {
+        sync();
+        off = A.on(sync);
+        iv = setInterval(sync, 30000);
+      } else {
+        clearInterval(iv);
+        try { off?.(); } catch { /* 已經卸載 */ }
+        off = undefined;
+      }
+    });
   });
   W.adapt('Clock', function (inst) {
     var isl = null;
     try { isl = window.top.WarmthIsland; } catch (e) { isl = null; }
     if (!W.live || !isl || !isl.timer || !inst || !inst.state || !inst.state.tm || typeof inst.tmTick !== 'function') return;
     var T = isl.timer;
-    function restart() { clearInterval(inst.tmI); inst.tmI = setInterval(function () { inst.tmTick(); }, 250); }
-    var hooks = {
-      pause: function () { var x = inst.state.tm; if (!x.run || x.paused) return; clearInterval(inst.tmI); inst.setState({ tm: Object.assign({}, x, { paused: true, left: Math.max(0, x.endAt - Date.now()) }) }); },
-      resume: function () { var x = inst.state.tm; if (!x.paused) return; inst.setState({ tm: Object.assign({}, x, { paused: false, run: true, endAt: Date.now() + x.left }) }); restart(); },
-      cancel: function () { clearInterval(inst.tmI); inst.setState({ tm: Object.assign({}, inst.state.tm, { run: false, paused: false, left: 0 }) }); },
-      silence: function () { setTimeout(function () { var r = inst.state.ring; if (r && r.kind === 'timer') inst.setState({ ring: null, kx: 0, kdrag: false }); }, 300); }
-    };
-    var g = T.get();
-    if (g && !(inst.state.tm.run || inst.state.tm.paused)) {
-      inst.setState({ tm: Object.assign({}, inst.state.tm, { run: !g.paused, paused: g.paused, total: g.total, endAt: g.paused ? Date.now() + g.left : g.endAt, left: g.left }) });
-      if (!g.paused) restart();
-    }
-    var last = '', rang = false;
-    var iv = setInterval(function () {
-      var x = inst.state.tm, r = inst.state.ring, ringing = !!(r && r.kind === 'timer');
-      if (ringing && !rang) { rang = true; T.ended(); }
-      else if (!ringing && rang) { rang = false; T.quiet(); }
-      if (ringing) return;
-      var sig = [x.run, x.paused, x.total, x.endAt, x.left].join(',');
-      if (sig === last) return;
-      last = sig;
-      T.sync(x, hooks);
-    }, 400);
-    window.addEventListener('pagehide', function () { clearInterval(iv); T.detach(); });
+    var release = W.bindHost(function () {
+      var hooks = {
+        pause: function () {
+          var x = inst.state.tm;
+          if (!x.run || x.paused) return;
+          inst.setState({ tm: Object.assign({}, x, { paused: true, left: Math.max(0, x.endAt - Date.now()) }) });
+        },
+        resume: function () {
+          var x = inst.state.tm;
+          if (!x.paused) return;
+          inst.setState({ tm: Object.assign({}, x, { paused: false, run: true, endAt: Date.now() + x.left }) });
+        },
+        cancel: function () {
+          inst.setState({ tm: Object.assign({}, inst.state.tm, { run: false, paused: false, left: 0 }) });
+        },
+        silence: function () {
+          // The shell already showed the alert. Retire the completed timer
+          // even if this hidden iframe has not received its timeout yet.
+          var t = inst.state.tm, r = inst.state.ring;
+          if (t.run && !t.paused && t.endAt <= Date.now()) hooks.cancel();
+          if (r?.kind === 'timer') inst.setState({ ring: null, kx: 0, kdrag: false });
+        }
+      };
+      var g = T.get(), last = null, rang = false;
+      inst.clockIsland = function () {
+        if (!inst.clockAttached) return;
+        var x = inst.state.tm, ringing = inst.state.ring?.kind === 'timer';
+        if (ringing && !rang) { rang = true; last = null; T.ended(hooks); }
+        else if (!ringing && rang) { rang = false; T.quiet(); }
+        if (ringing) return;
+        // A running timer already has an absolute deadline in the shell.
+        // Send changes to the deadline and controls, never the display ticks.
+        const key = x.paused ? 'paused:' + x.left + ':' + x.total :
+          x.run ? 'run:' + x.endAt + ':' + x.total : null;
+        if (key === last) return;
+        last = key;
+        T.sync(x, hooks);
+      };
+      if (g && !(inst.state.tm.run || inst.state.tm.paused)) {
+        inst.setState({ tm: Object.assign({}, inst.state.tm, { run: !g.paused, paused: g.paused,
+          total: g.total, endAt: g.endAt, left: g.left }) });
+      } else inst.clockIsland();
+      return function () {
+        T.detach(hooks);
+        inst.clockIsland = null;
+      };
+    });
+    W.onOwnerChange(release);
   });
 });

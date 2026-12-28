@@ -1692,7 +1692,7 @@
       return;
     }
     if (a === 'lab') { stopPlay(); W.go('SingLab.html', t); return; }
-    if (a === 'pcstudio') { stopPlay(); try { TOP.YWPCStudio.open({}); } catch (er) { toast('錄音室要在 WARMTH OS 裡打開。'); } return; }
+    if (a === 'pcstudio') { stopPlay(); try { TOP.YWPCStudio.open({},window); } catch (er) { toast('錄音室要在 WARMTH OS 裡打開。'); } return; }
     if (a === 'au-list') { openAudio('list'); return; }
     if (a === 'au-now') { openAudio('now'); return; }
     if (a === 'au-compose') {

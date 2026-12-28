@@ -79,7 +79,7 @@ const startup=[
   'yw-cohab.js', 'yw-cover-api.js', 'yw-diag.js', 'yw-discover.css',
   'yw-discover.js', 'yw-gift.js', 'yw-listen-log.js', 'yw-moss-live.js',
   'yw-music-account.js', 'yw-music-companion.css', 'yw-music-companion.js', 'yw-music-core.js',
-  'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js',
+  'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js', 'os/pc-studio.mjs',
   'yw-profile-sync.js', 'yw-share.js', 'yw-theme-tokens.css', 'yw-timelab.js',
   'yw-tutorial.css', 'yw-vfx.js', 'yw-visit.js',
   'yw-visual.css', 'yw-websearch.js',
