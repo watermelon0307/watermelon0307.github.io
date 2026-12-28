@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1835-entry-touch";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1836-opening-panel";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -364,7 +364,7 @@ const DREAM_SKINS = ["abyss","vapor","christmas","valentine","gothic","amethyst"
 const ISLAND_SKINS = ["warmth","glass","letter","lace","pixel","rain","mono","sprout","doodle","tears","dialup","skywin","candywin","capsule","scrapdot","scrapbow","crystal","bluefly","jadedesk","liquid","riso","ribbon","tide","syrup","syrupmint","onyx","curtain","snow","street","grove","chapel","custard","pocket","soda","green","sky","ink","butter","plane","lime","dusk","night","mint","abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/island-skins/" + id + ".css");
 // An installed alternative theme needs its renderer, not all the others.
 // The default lake still lives in the original shell.
-const OPENING_VIEW = ["os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261228paint", "os/crystal-boot.js?v=20261228paint"];
+const OPENING_VIEW = ["os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261228sheet", "os/crystal-boot.js?v=20261228paint"];
 const OPENING_FILES = [["os/opening/season.mjs",72886,"5e2dd33db695eca08296b3d5a55edbdc64faf164b4e404fec47f683fcc0ba60c"],["os/opening/christmas.mjs",35337,"f8e1d489dece673bb2eb5717e7913e987309b5a7f378f6446c722617f0c5fde6"],["os/opening/gothic.mjs",175531,"69bfde74bc79314ececbf01f9d46020a9406d28b6d433d8408a140897a9c8760"],["os/opening/valentine.mjs",199053,"60215d2452d1e0aeb07bed9d9cf4e7e59abf8b018c01c90209ee92a628745702"],["os/opening/vapor.mjs",108345,"0e70912e1ccf4a1a597ae65b22b925fb5bc9ce3de394a96e63e088011abc0331"]];
 const OPENING_PATHS = OPENING_FILES.map(row=>row[0]);
 const OPENING_BUNDLES = OPENING_PATHS.filter(path=>!path.endsWith("/season.mjs"))
@@ -697,7 +697,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1835-entry-touch";
+const STARTUP_VERSION = "2026-12-28-v1836-opening-panel";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

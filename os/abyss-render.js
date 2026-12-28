@@ -249,3 +249,113 @@
     return proxy;
   };
 })();
+
+// The login page and OS opening share one sheet. Only hold background
+// controls inert while it is active. Reversing a transition cancels all
+// pending work, including delayed scrolling from a deep link.
+window.WarmthSceneSheet = function (panel, dismiss) {
+  const close = panel.querySelector('#setClose');
+  const header = panel.querySelector('.sheet-head');
+  const card = panel.querySelector('.sheet-card');
+  const compact = matchMedia('(max-width: 600px)');
+  const calm = () => document.documentElement.classList.contains('calm') ||
+    matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let active = false, origin, background = [], frame, hide, jump, drag, paint;
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(hide);
+    clearTimeout(jump);
+    resetDrag();
+  }
+  function resetDrag() {
+    cancelAnimationFrame(paint);
+    paint = 0;
+    const pointer = drag?.id;
+    drag = null;
+    if (pointer != null && header.hasPointerCapture(pointer)) header.releasePointerCapture(pointer);
+    card.style.removeProperty('transition');
+    card.style.removeProperty('transform');
+  }
+  function key(e) {
+    if (e.key !== 'Tab' || e.defaultPrevented) return;
+    const items = Array.from(panel.querySelectorAll('button, input, a[href], select, textarea, [tabindex]'))
+      .filter(el => el.tabIndex >= 0 && !el.disabled && !el.closest('[inert]') &&
+        el.getClientRects().length && getComputedStyle(el).visibility === 'visible');
+    const first = items[0] || close, last = items[items.length - 1] || close;
+    if (panel.contains(document.activeElement) && document.activeElement !== (e.shiftKey ? first : last)) return;
+    e.preventDefault();
+    (e.shiftKey ? last : first).focus();
+  }
+  // The header alone handles a downward drag. The content always retains
+  // native scrolling, text selection and pinch zoom.
+  header.addEventListener('pointerdown', e => {
+    if (drag || !active || !compact.matches || !e.isPrimary || e.button !== 0 ||
+        e.target.closest('button, a, input') || !header.setPointerCapture) return;
+    header.setPointerCapture(e.pointerId);
+    drag = {id:e.pointerId, x:e.clientX, y:e.clientY, last:e.clientY,
+      time:e.timeStamp, speed:0, distance:0, height:card.offsetHeight};
+  });
+  header.addEventListener('pointermove', e => {
+    if (drag?.id !== e.pointerId) return;
+    const dy = e.clientY - drag.y;
+    if (!drag.locked) {
+      if (Math.max(Math.abs(e.clientX - drag.x), Math.abs(dy)) < 8) return;
+      if (dy <= Math.abs(e.clientX - drag.x)) return resetDrag();
+      drag.locked = true;
+      card.style.transition = 'none';
+    }
+    const elapsed = e.timeStamp - drag.time;
+    if (elapsed > 0) drag.speed = (e.clientY - drag.last) / elapsed;
+    drag.time = e.timeStamp;
+    drag.last = e.clientY;
+    drag.distance = Math.max(0, dy);
+    if (!paint) paint = requestAnimationFrame(() => {
+      paint = 0;
+      if (drag) card.style.transform = 'translate3d(0,' + drag.distance + 'px,0)';
+    });
+  });
+  function release(e) {
+    if (drag?.id !== e.pointerId) return;
+    const fast = drag.speed > .55 && e.timeStamp - drag.time < 90;
+    const commit = e.type === 'pointerup' && drag.locked &&
+      (drag.distance > Math.min(135, drag.height * .28) || fast && drag.distance > 38);
+    resetDrag();
+    if (commit) dismiss();
+  }
+  for (const name of ['pointerup','pointercancel','lostpointercapture']) header.addEventListener(name, release);
+  return {
+    open(selector) {
+      stop();
+      if (!active) {
+        origin = document.activeElement;
+        background = Array.from(panel.parentElement.children)
+          .filter(el => el !== panel && el.id !== 'toast' && !el.inert && el.matches('section, button, #hud, #touch'));
+        for (const el of background) el.inert = true;
+        active = true;
+        document.addEventListener('keydown', key);
+      }
+      panel.hidden = panel.inert = false;
+      frame = requestAnimationFrame(() => {
+        panel.classList.add('open');
+        close.focus({preventScroll:true});
+      });
+      if (selector) jump = setTimeout(() => panel.querySelector(selector)?.scrollIntoView({
+        behavior:calm() ? 'instant' : 'smooth', block:'start'
+      }), calm() ? 0 : 280);
+    },
+    close() {
+      if (!active) return false;
+      active = false;
+      stop();
+      panel.classList.remove('open');
+      panel.inert = true;
+      hide = setTimeout(() => { panel.hidden = true; }, calm() ? 0 : 280);
+      document.removeEventListener('keydown', key);
+      for (const el of background) el.inert = false;
+      background = [];
+      if (origin?.isConnected) origin.focus?.({preventScroll:true});
+      origin = null;
+      return true;
+    }
+  };
+};
