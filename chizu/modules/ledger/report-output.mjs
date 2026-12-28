@@ -6,6 +6,7 @@ import {analyze,reportTable} from './analytics.mjs';
 import {columnName,cell} from './report-kit.mjs';
 import {digits} from './currencies.mjs';
 import {base} from './data.mjs';
+import {colName} from '../../calc/refs.mjs';
 
 const esc=x=>escapeText(String(x??''));
 const formats=['xlsx','pdf','json','pptx'];
@@ -16,11 +17,22 @@ export async function reportBook(t){
   const matrix=[t.columns,...t.rows];
   const intro=[['CHEESE MONEY','報表說明'],['名稱',t.title],['期間',t.range],['資料筆數',t.rows.length],
     ['統計方式',t.description],...(t.warning?[['注意事項',t.warning]]:[])];
-  const widths=Object.fromEntries(t.columns.map((label,i)=>[String.fromCharCode(65+i),i===0?236:i===t.columns.length-1?90:146]));
+  const widths=Object.fromEntries(t.columns.map((label,i)=>[colName(i),i===0?236:i===t.columns.length-1?90:146]));
   const book=ledgerBook([
     {name:'報表',cells:matrix,widths},
     {name:'說明',cells:intro,widths:{A:150,B:530},heights:{5:68,6:68}}
   ]);
+  const data=book.sheet(0);
+  t.columns.forEach((label,i)=>{
+    const col=colName(i);
+    if(i===t.columns.length-1){
+      data.format(col+'1:'+col+matrix.length,{align:'center'});
+      return;
+    }
+    if(t.rows.some(row=>typeof row[i]==='number'))data.format(col+'1',{align:'right'});
+    // 百分比已乘過 100。只改顯示小數位，保留每格可運算的六位精度。
+    if(t.rows.length&&label.endsWith(' (%)'))data.format(col+'2:'+col+matrix.length,{num:'0.0'});
+  });
   const sheet=book.sheet(1);
   sheet.format('A2:A'+intro.length,{b:1,bg:'#FFF8E5'});
   sheet.format('B2:B'+intro.length,{wrap:1,valign:'middle'});
@@ -79,7 +91,7 @@ export async function exportResult({id,q,format,expected,owner,unit,active,theme
     download(bytes,name+'.pptx',pptxType);
   }else if(format==='xlsx'){
     const [{toXLSX},book]=await Promise.all([import('../../calc/xlsx-write.mjs'),reportBook(t)]);
-    const bytes=toXLSX(book);
+    const bytes=toXLSX(book,{printSheets:[{landscape:t.columns.length>=5,repeatHeader:true},{}]});
     verify();
     download(new Blob([bytes],{type:xlsx}),name+'.xlsx');
   }else{

@@ -70,6 +70,17 @@ test('分頁保留尾端文字，超限與無效簡報有明確提示',()=>{
   assert.throws(()=>readSlides(zip({'other.xml':'<z/>'})),/索引/);
   assert.throws(()=>readSlides(new Uint8Array(27*1024*1024)),/25 MB/);
 });
+test('簡報使用率以百分比顯示一位小數，排行不誤標貨幣，原金額與匯出值不變',()=>{
+  const t={title:'月度預算',range:'2026-12',columns:['分類','支出','使用率 (%)','幣別'],
+    rows:[['購物',1250.25,75.142857,'CNY'],['餐飲',1680.08,92.361111,'CNY']]};
+  const pages=readSlides(toPPTX(reportPresentation(t,1)));
+  assert.equal(pages[1].title,'使用率 (%)');
+  assert.doesNotMatch(pages[1].body,/CNY/);
+  assert.match(pages[1].body,/92\.4[\s\S]*75\.1/);
+  assert.match(pages[2].body,/1,250\.25[\s\S]*75\.1/);
+  assert.doesNotMatch(pages.map(p=>p.body).join(''),/75\.142857|92\.361111/);
+  assert.equal(t.rows[0][2],75.142857);
+});
 test('報表不混排不同貨幣，分頁涵蓋所有列與數字，太大的表不省略',()=>{
   const t={title:'支出',range:'2026-01',columns:['商家','支出','幣別'],
     rows:Array.from({length:100},(_,i)=>['商店'+i,i+1,'CNY'])};

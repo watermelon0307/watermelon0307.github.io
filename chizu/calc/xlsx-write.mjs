@@ -20,22 +20,29 @@ const METADATA = `${HEAD}<metadata xmlns="${MAIN}" xmlns:xda="http://schemas.mic
 /**
  * 試算表 → .xlsx 的位元組。input 可以是 Book、Sheet、[Sheet, …] 或存檔的資料。
  * warnings 給一個空陣列，就會收到「哪些東西 Excel 沒有，改用什麼方式存」。
+ * printSheets 依匯出順序指定單頁寬的工作表。{ landscape, repeatHeader } 可選橫印、每頁重印首列。
+ * 沒指定的工作表沿用原本設定。這裡不限制列印高度，長表可以往下分頁。
  */
-export function toXLSX(input, { warnings = [] } = {}) {
+export function toXLSX(input, { warnings = [], printSheets = [] } = {}) {
   const list = Array.isArray(input) && input.every((s) => s?.book) ? input : null;
   const book = list ? list[0].book : input instanceof Book ? input : input?.book instanceof Book ? input.book : new Book(input), sheets = list || book.sheets;
   book.recalc();
   const job = { book, warnings, styles: new StyleWriter(), strings: new Map(), dynamic: false, lost: [], options: [], optionsName: book.freeName('選項清單'), knows: (name) => sheets.includes(book.find(name)) };
-  const files = {}, parts = sheets.map((s, i) => writeSheet(job, s, i, files));
+  const files = {}, parts = sheets.map((s, i) => writeSheet(job, s, i, files, printSheets[i]));
   if (job.options.length) parts.push(writeOptions(job));
   const names = [...book.names.values()].map((n) => [n.name, excelText(job, n.raw)]).filter(([, f]) => f);
   if (job.lost.length) warnings.push(`有 ${job.lost.length} 格用到 Excel 沒有的函式，已改存目前的結果（${job.lost.slice(0, 3).join('、')}${job.lost.length > 3 ? '…' : ''}）。`);
 
   parts.forEach((p, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = p.xml; });
   const link = (id, type, target) => tag('Relationship', { Id: id, Type: `${REL}/${type}`, Target: target });
-  const n = parts.length, filterNames = sheets.map((s, i) => (s.filtering ? tag('definedName', { name: '_xlnm._FilterDatabase', localSheetId: i, hidden: 1 }, escapeXml(`${quoteSheet(s.name)}!${absolute(filterBox(s))}`)) : '')).join('');
+  const n = parts.length, localNames = sheets.map((s, i) => {
+    const ref = escapeXml(quoteSheet(s.name)) + '!';
+    const filter = s.filtering ? tag('definedName', { name: '_xlnm._FilterDatabase', localSheetId: i, hidden: 1 }, ref + absolute(filterBox(s))) : '';
+    const titles = printSheets[i]?.repeatHeader ? tag('definedName', { name: '_xlnm.Print_Titles', localSheetId: i }, ref + '$1:$1') : '';
+    return filter + titles;
+  }).join('');
   files['xl/workbook.xml'] = HEAD + tag('workbook', { xmlns: MAIN, 'xmlns:r': REL }, '<workbookPr/><bookViews><workbookView/></bookViews>' + tag('sheets', {}, parts.map((p, i) => tag('sheet', { name: p.name, sheetId: i + 1, state: p.hidden ? 'hidden' : undefined, 'r:id': `rId${i + 1}` })).join(''))
-    + (names.length || filterNames ? tag('definedNames', {}, filterNames + names.map(([name, f]) => tag('definedName', { name }, escapeXml(f))).join('')) : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
+    + (names.length || localNames ? tag('definedNames', {}, localNames + names.map(([name, f]) => tag('definedName', { name }, escapeXml(f))).join('')) : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
   files['xl/_rels/workbook.xml.rels'] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, parts.map((_, i) => link(`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') + link(`rId${n + 1}`, 'styles', 'styles.xml') + link(`rId${n + 2}`, 'sharedStrings', 'sharedStrings.xml') + (job.dynamic ? link(`rId${n + 3}`, 'sheetMetadata', 'metadata.xml') : ''));
   files['_rels/.rels'] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, link('rId1', 'officeDocument', 'xl/workbook.xml'));
   files['xl/styles.xml'] = job.styles.xml();
@@ -57,7 +64,7 @@ const filterBox = (s) => { const b = s.clip(s.filtering.box); return { ...b, r2:
 function excelText(job, raw) { try { return toExcelFormula(compile(raw), job.knows); } catch { return null; } }
 
 // ── 一張工作表 ──────────────────────────────────────────────
-function writeSheet(job, s, index, files) {
+function writeSheet(job, s, index, files, print) {
   const rels = [], extra = [], rel = (type, target, external = false) => { rels.push(tag('Relationship', { Id: `rId${rels.length + 1}`, Type: `${REL}/${type}`, Target: target, TargetMode: external ? 'External' : undefined })); return `rId${rels.length}`; };
   const data = writeRows(job, s), { rows, cols } = s.frozen, notes = [];
   const pane = rows || cols ? tag('pane', { xSplit: cols || undefined, ySplit: rows || undefined, topLeftCell: cellName(rows, cols), activePane: rows && cols ? 'bottomRight' : rows ? 'bottomLeft' : 'topRight', state: 'frozen' }) : '';
@@ -67,14 +74,17 @@ function writeSheet(job, s, index, files) {
     if (c.note) notes.push(c);
   });
   if (notes.length) { writeNotes(files, index, notes); rel('comments', `../comments${index + 1}.xml`); extra.push(tag('legacyDrawing', { 'r:id': rel('vmlDrawing', `../drawings/vmlDrawing${index + 1}.vml`) })); }
+  const tab = s.color ? tag('tabColor', { rgb: `FF${hex(s.color).slice(1)}` }) : '';
   const xml = HEAD + tag('worksheet', { xmlns: MAIN, 'xmlns:r': REL }, [
-    s.color ? tag('sheetPr', {}, tag('tabColor', { rgb: `FF${hex(s.color).slice(1)}` })) : '',
+    tab || print ? tag('sheetPr', {}, tab + (print ? tag('pageSetUpPr', { fitToPage: 1 }) : '')) : '',
     tag('sheetViews', {}, tag('sheetView', { workbookViewId: 0, tabSelected: index === 0 }, pane)),
     tag('sheetFormatPr', { defaultColWidth: chars(DEFAULTS.width), defaultRowHeight: DEFAULTS.height * 0.75, customHeight: 1 }),
     writeCols(job, s), data, writeFilter(s),
     s.merges.length ? tag('mergeCells', { count: s.merges.length }, s.merges.map((m) => tag('mergeCell', { ref: rangeName(m) })).join('')) : '',
     writeConditions(job, s), writeRules(job, s), links.length ? tag('hyperlinks', {}, links.join('')) : '',
-    '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>', ...extra
+    '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>',
+    print ? tag('pageSetup', { paperSize: 9, orientation: print.landscape ? 'landscape' : 'portrait', fitToWidth: 1, fitToHeight: 0 }) : '',
+    ...extra
   ].join(''));
   if (rels.length) files[`xl/worksheets/_rels/sheet${index + 1}.xml.rels`] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, rels.join(''));
   return { name: s.name, xml, hidden: s.hidden && index > 0 };

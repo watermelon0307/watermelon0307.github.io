@@ -47,6 +47,23 @@ const full = () => {
   s.freeze(1, 2).setWidth('F', 200).setHeight('1', 40).hide('G').hide('30:31').setLink('B5', 'https://example.com/?a=1&b=2').setLink('B6', "#'O''Brien 表'!A1").setNote('B2', '第一行\n第二行 <3');
   return b;
 };
+test('依工作表指定單頁寬和重印表頭，保留篩選、頁籤色與預設匯出', () => {
+  const b = full();
+  b.sheet(1).setFilter('A1:B3');
+  const plain = unzip(toXLSX(b));
+  const bytes = toXLSX(b, { printSheets: [null, { landscape: true, repeatHeader: true }, {}] });
+  const files = unzip(bytes), sheet = i => files['xl/worksheets/sheet' + i + '.xml'];
+  assert.equal(sheet(1), plain['xl/worksheets/sheet1.xml']);
+  assert.doesNotMatch(plain['xl/workbook.xml'], /Print_Titles/);
+  assert.match(files['xl/workbook.xml'], /_xlnm\._FilterDatabase/);
+  assert.match(files['xl/workbook.xml'], /name="_xlnm\.Print_Titles" localSheetId="1">'O''Brien 表'!\$1:\$1<\/definedName>/);
+  assert.equal(files['xl/workbook.xml'].match(/Print_Titles/g).length, 1);
+  assert.match(sheet(2), /<pageSetUpPr fitToPage="1"\/>/);
+  assert.match(sheet(2), /<pageMargins [^>]*\/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"\/>/);
+  assert.match(sheet(3), /<sheetPr><tabColor rgb="FF336699"\/><pageSetUpPr fitToPage="1"\/><\/sheetPr>/);
+  assert.match(sheet(3), /orientation="portrait" fitToWidth="1" fitToHeight="0"/);
+  assert.deepEqual(fromXLSX(bytes), fromXLSX(toXLSX(b)));
+});
 test('存成 xlsx 再讀回來：每一格的值和畫面都一樣，設定也都在', () => {
   const a = full(), b = book(fromXLSX(toXLSX(a)));
   for (const s of a.sheets) { const t = b.find(s.name); assert.deepEqual([t.values('A1:M22'), t.texts('A1:M22'), t.hidden, t.color], [s.values('A1:M22'), s.texts('A1:M22'), s.hidden, s.color]); }
