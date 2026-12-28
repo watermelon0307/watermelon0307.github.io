@@ -733,16 +733,17 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="font-size: 17px; font-weight: 800">{{sh.title}}</div>
     <sc-if value="{{sh.more}}" hint-placeholder-val="{{true}}">
-      <div class="cr-tools" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+      <button type="button" class="gbtn cr-tools-close" aria-label="關閉更多功能" sc-camel-on-click="{{closeSheet}}"><svg aria-hidden="true" width="16" height="16" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+      <div class="cr-tools" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px">
         <sc-for list="{{tools}}" as="o" hint-placeholder-count="8">
           <sc-if value="{{o.btn}}" hint-placeholder-val="{{true}}">
             <button class="cr-tool" sc-camel-on-click="{{o.run}}" style="display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--c-ink, #DCE4FF)">
-              <span class="cr-tool-ic" style="width: 58px; height: 58px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: {{o.bg}}; color: {{o.ic}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.14)), inset 0 1px 0 var(--c-fill-3, rgba(255,255,255,.2))"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{o.icon}}"></path></svg></span>{{o.n}}
+              <span class="cr-tool-ic" style="width: 54px; height: 54px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: {{o.bg}}; color: {{o.ic}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.14)), inset 0 1px 0 var(--c-fill-3, rgba(255,255,255,.2))"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{o.icon}}"></path></svg></span>{{o.n}}
             </button>
           </sc-if>
           <sc-if value="{{o.link}}" hint-placeholder-val="{{false}}">
             <a href="{{o.href}}" class="tap cr-tool" style="display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--c-ink, #DCE4FF)">
-              <span class="cr-tool-ic" style="width: 58px; height: 58px; border-radius: 20px; display: flex; align-items: center; justify-content: center; background: {{o.bg}}; color: {{o.ic}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.14)), inset 0 1px 0 var(--c-fill-3, rgba(255,255,255,.2))"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{o.icon}}"></path></svg></span>{{o.n}}
+              <span class="cr-tool-ic" style="width: 54px; height: 54px; border-radius: 18px; display: flex; align-items: center; justify-content: center; background: {{o.bg}}; color: {{o.ic}}; box-shadow: inset 0 0 0 1px var(--c-fill-2, rgba(255,255,255,.14)), inset 0 1px 0 var(--c-fill-3, rgba(255,255,255,.2))"><svg aria-hidden="true" width="24" height="24" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path sc-camel-d="{{o.icon}}"></path></svg></span>{{o.n}}
             </a>
           </sc-if>
         </sc-for>

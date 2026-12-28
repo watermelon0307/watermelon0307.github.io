@@ -31,9 +31,35 @@ await withAngel(async (page) => {
     await main.locator('.wx-ibody [data-k]').filter({ hasText: '晴川' }).first().click();
     await card.waitFor();
     const plus = main.locator('.cr-inbar button.cr-plus:visible');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
     await plus.click();
-    const shortcut = main.getByText('智能代理', { exact: true }).first();
-    await shortcut.waitFor();
+    const shortcut = main.locator('.cr-tools .cr-tool').filter({ hasText: '智能代理' });
+    const close = main.locator('.cr-tools-close');
+    await main.locator('.cr-tools-close:focus').waitFor();
+    // On short screens the first row used to be above the viewport, with
+    // a floating chat banner intercepting the next one. Check before scrolling.
+    await shortcut.click({ trial: true });
+    assert(await shortcut.evaluate((el) => {
+      const grid = el.closest('.cr-tools');
+      const inside = (item) => {
+        const r = item.getBoundingClientRect();
+        return r.top >= 0 && r.bottom <= innerHeight &&
+          item.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      };
+      return !grid.scrollTop && inside(grid.querySelector('.cr-tool')) && inside(el);
+    }));
+    await page.keyboard.press('Shift+Tab');
+    await main.locator('.cr-tools .cr-tool:last-child:focus').waitFor();
+    await close.click({ trial: true });
+    await page.keyboard.press('Escape');
+    await main.locator('.cr-inbar button.cr-plus:focus').waitFor();
+    await plus.click();
+    await close.click();
+    await shortcut.waitFor({ state: 'hidden' });
+    await page.setViewportSize(viewport);
+    await plus.click();
+    await main.locator('.cr-tools-close:focus').waitFor();
     await snap('shortcut');
     await shortcut.click();
     const panel = main.locator('.xm-sheet.in .xm-agent');

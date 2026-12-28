@@ -163,9 +163,26 @@
       setTimeout(function () { el.remove(); if (then) then(); }, REDUCE ? 10 : 300);
     }
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || !stack.length) return;
-      var top = stack[stack.length - 1];
-      if (top.__esc) top.__esc(); else closeOv(top);
+      if (e.defaultPrevented || e.isComposing || (e.key !== 'Escape' && e.key !== 'Tab')) return;
+      if (stack.length) {
+        if (e.key !== 'Escape') return;
+        var top = stack[stack.length - 1];
+        if (top.__esc) top.__esc(); else closeOv(top);
+        return;
+      }
+      if (chatLayer(inst.state) !== 'more') return;
+      const close = root.querySelector('.cr-tools-close');
+      if (!close) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        close.click();
+        return;
+      }
+      const last = root.querySelector('.cr-tools .cr-tool:last-child');
+      if (last && (e.shiftKey ? e.target === close : e.target === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last : close).focus();
+      }
     });
 
     // ============================================================
@@ -309,16 +326,17 @@
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
       if (W.live && agent && c0 && convOf(who)?.type==='direct') {
+        const linkTools = [];
         // Both shortcuts use the chat settings editor and its account/role lease.
         if (inst.state.sheet==='more' && inst.__chatSettings && window.top.YWRoleIdentity?.allowsLink(c0.id)) {
-          out.push(tool('智能代理','M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7l-1.7 1.7M14 11a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7l1.7-1.7',
+          linkTools.push(tool('智能代理','M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7l-1.7 1.7M14 11a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7l1.7-1.7',
             'rgba(106,183,226,.19)','#8CC9FA',function(){
               if (W.instance()!==inst || !W.isCurrentProfile() || inst.state.who!==who || chOf(who)?.id!==c0.id) return;
               inst.setState({sheet:''});
               inst.__chatSettings(who,'agent');
             }));
         }
-        out.push(tool('智能輸入','M2 5h20v14H2zM6 10h.5m3.5 0h.5m3.5 0h.5m3.5 0h.5M8 15h8','rgba(86,193,166,.2)','#65C7AD',function(){
+        linkTools.push(tool('智能輸入','M2 5h20v14H2zM6 10h.5m3.5 0h.5m3.5 0h.5m3.5 0h.5M8 15h8','rgba(86,193,166,.2)','#65C7AD',function(){
           const room=convOf(who)?.id, initial=inst.state.draft;
           const source=document.getElementById('draft');
           if(!room || !source || !W.isCurrentProfile())return;
@@ -341,6 +359,8 @@
           inst.setState({sheet:''});
           W.go('Agent.html#actor='+encodeURIComponent(c0.id)+'&draft='+ticket);
         }));
+        // 保留第一排既有位置，把兩個 Link 入口放在拍照旁邊。
+        out.splice(at + 1, 0, ...linkTools);
       }
       if (W.live && window.top.WarmthChatHUD && convOf(who)) {
         out.push(tool('對話浮窗','M3 5h18v14H3zM10 10h8v6h-8z','rgba(106,183,226,.19)','#8CC9FA',function () {
@@ -418,13 +438,19 @@
       return { draft: draft, sendOp: has ? 1 : .4, sendT: has ? 'scale(1)' : 'scale(.88)',
         xmic: { on: mic, sendD: mic ? 'none' : '' } };
     };
-    let inRoom = !!(W.live && inst.state?.view === 'chat' && !inst.state.side && !inst.state.prof);
+    function chatLayer(s) {
+      if (s?.view !== 'chat') return '';
+      if (s.side || s.prof) return 'detail';
+      return s.sheet === 'more' ? 'more' : '';
+    }
+    let layer = chatLayer(inst.state);
     inst.renderVals = function () {
       var v = origVals.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = (s.threads && s.threads[who]) || [];
         const room = !!(W.live && s.view === 'chat' && !s.side && !s.prof);
-        if (inRoom !== room) { inRoom = room; queueMicrotask(syncDetail); }
+        const nextLayer = chatLayer(s);
+        if (layer !== nextLayer) { layer = nextLayer; queueMicrotask(syncDetail); }
         if (v && Array.isArray(v.msgs)) v.msgs = v.msgs.map(function (vm, i) { return enhance(vm, list[i], who); });
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
         v.xmic = inst.__composerState(s.draft).xmic;
@@ -881,7 +907,20 @@
 
     // 附在聊天外框的提示和置頂列，要跟著聊天退到好感、資料卡下方。
     // （右上角原本的虹幣小籤已拿掉：餘額看快捷中心的虹幣浮球和小錢包，yw-quick.js）
-    function syncDetail() { root.classList.toggle('xp-chat-detail',!!(inst.state.side || inst.state.prof)); }
+    function syncDetail() {
+      const active = chatLayer(inst.state);
+      root.classList.toggle('xp-chat-detail', !!active);
+      const wasOpen = root.classList.contains('xp-chat-more');
+      root.classList.toggle('xp-chat-more', active === 'more');
+      // 第一幀還在套用 visibility。等面板可見，再把鍵盤焦點帶進來。
+      if (active === 'more' && !wasOpen) requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (chatLayer(inst.state) !== 'more' || root.querySelector('.cr-sheet')?.contains(document.activeElement)) return;
+        root.querySelector('.cr-tools-close')?.focus({preventScroll: true});
+      }));
+      if (!active && wasOpen && inst.state.view === 'chat' && document.activeElement === document.body)
+        root.querySelector('.cr-inbar .cr-plus')?.focus({preventScroll: true});
+    }
+    syncDetail();
     W.onVisibility(syncDetail);
 
     // ============================================================
