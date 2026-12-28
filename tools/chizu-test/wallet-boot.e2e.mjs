@@ -49,6 +49,50 @@ await withBrowser(async({browser,url})=>{
     assert.deepEqual(await p.evaluate(()=>window.bootFailures),[]);
     assert.deepEqual(errors,[]);
     console.log('✓ 其他模組延遲或失敗時小金庫仍能使用，重新載入後恢復啟動');
+    // 從其他入口提早切進錢包。先拿到需要的檔案，帳本內容仍等模組完成註冊。
+    const ledgerModule='**/modules/ledger/module.mjs';
+    let allow,finish;
+    const gate=new Promise(resolve=>{allow=resolve;});
+    const gallery=new Promise(resolve=>{finish=resolve;});
+    await p.route('**/modules/gallery/module.mjs',async r=>{await gallery;await r.continue();});
+    await p.route(ledgerModule,async r=>{await gate;await r.continue();});
+    try{
+      const first=p.waitForRequest(ledgerModule);
+      await p.goto(url+'/chizu/#/today',{waitUntil:'domcontentloaded'});
+      await first;
+      const hints=p.locator('head link[href$="/ledger/style.css"],head link[href$="/ledger/view.mjs"]');
+      assert.equal(await hints.count(),0);
+      const preparing=Promise.all(['style.css','view.mjs'].map(file=>p.waitForRequest('**/modules/ledger/'+file)));
+      await p.evaluate(()=>{location.hash='#/ledger/books';});
+      await preparing;
+      assert.equal(await hints.count(),2);
+      assert.equal(await p.locator('.le').count(),0);
+      allow();
+      const title=p.locator('.le .cz-ph-t h1');
+      await title.waitFor();
+      assert.equal(await title.innerText(),'我的帳本');
+      // 圖鑑還在載入，現在新增的第一筆也應該出現在操作紀錄。
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+      const id=await p.evaluate(async()=>{
+        const {store,flush}=await import('/chizu/core/store.mjs');
+        const item=store.create('expense',{title:'書本',type:'out',amount:240,category:'other',currency:'TWD',date:'2026-12-01'});
+        await flush();
+        return item.id;
+      });
+      finish();
+      await p.locator('html[data-ready]').waitFor({state:'attached'});
+      const actions=await p.evaluate(async id=>{
+        const {store,flush}=await import('/chizu/core/store.mjs');
+        const A=await import('/chizu/modules/ledger/audit-data.mjs');
+        store.update(id,{category:'study'});
+        await flush();
+        await A.refreshHistory();
+        return A.history.peek().filter(e=>e.target===id).map(e=>e.action);
+      },id);
+      assert.deepEqual(actions,['edit','create']);
+    }finally{allow();finish();}
+    assert.deepEqual(errors,[]);
+    console.log('✓ 從芝芝切進錢包時提早載入，第一筆操作也會留下紀錄');
   }finally{
     release();
     await ctx.close();

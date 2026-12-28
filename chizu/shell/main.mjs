@@ -34,8 +34,18 @@ defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords:
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
-// 讓錢包樣式的相依檔案和本機資料同時載入。其他入口不額外下載。
-if (route.peek().id === 'ledger') loadCSS(new URL('../modules/ledger/style.css', import.meta.url).href);
+// 正在啟動芝芝時也可能切進錢包。提早取得樣式和程式，仍等模組註冊後才顯示帳本。
+let walletPrepared = false;
+effect(() => {
+  if (walletPrepared || route.value.id !== 'ledger') return;
+  walletPrepared = true;
+  loadCSS(new URL('../modules/ledger/style.css', import.meta.url).href);
+  if (modules.has('ledger') || document.documentElement.hasAttribute('data-ledger-launch')) return;
+  const link = document.createElement('link');
+  link.rel = 'modulepreload';
+  link.href = new URL('../modules/ledger/view.mjs', import.meta.url).href;
+  document.head.append(link);
+});
 await loadLang();
 const root = document.getElementById('app');
 root.querySelector('.le-start')?.remove();

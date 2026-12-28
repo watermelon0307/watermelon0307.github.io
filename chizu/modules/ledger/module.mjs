@@ -9,6 +9,9 @@ import { addReminders } from '../../core/remind.mjs';
 import { loadCSS } from '../../core/ui/hooks.mjs';
 import { ledgerTools, ledgerReminders } from './tools.mjs';
 
+// 其他模組還在載入時就可能記帳。先接收變更，實際有異動才寫入操作紀錄。
+watchHistory();
+
 // 記一筆會從別的頁面打開，樣式要自己帶
 const planDefaults=fields=>()=>({...fields,currency:settings.get('ledger.currency','TWD')});
 const css = () => loadCSS(new URL('./style.css', import.meta.url).href), add = (o) => Promise.all([import('./form.mjs'), css()]).then(([m]) => m.openEntry(o)), W = (id, title, desc, icon, sizes, more) => tile({id,title,desc,icon,sizes,...more});
@@ -58,7 +61,6 @@ export default defineModule({
     create('fund', { title: '沖繩旅行', goal: 30000, look: 'lighthouse', logs: [{ at: day(-40), n: 5000 }, { at: day(-10), n: 6000 }] });
   },
   onBoot() {
-    watchHistory();
     addReminders('ledger', ledgerReminders);
     const loading = [import('./lock.mjs')];
     if(['ios-native','android-native'].includes(shell()?.YWDevice?.platform))loading.push(import('./native-card.mjs').then(m=>m.watchCard()));
