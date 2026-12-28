@@ -46410,7 +46410,15 @@ function ywAnApp(e) {
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
   // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
   // 還沒打開過 ANGEL.NET 就沒有「我」這個帳號：先整理一次，「我的 › 個人主頁」才讀得到
-  t.get("/api/an/space", wrap((c, N, D) => out(c, N.spaceView(D) || (D.db.tx(() => N.sync(D)), N.spaceView(D)))));
+  t.get("/api/an/space", wrap((c, N, D) => {
+    const part = c.req.query("view");
+    let view = N.spaceView(D, part);
+    if (!view) {
+      D.db.tx(() => N.sync(D));
+      view = N.spaceView(D, part);
+    }
+    return out(c, view);
+  }));
   // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
   t.get("/api/an/space/preview", wrap((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
   t.post("/api/an/space", wrap(async (c, N, D) => {

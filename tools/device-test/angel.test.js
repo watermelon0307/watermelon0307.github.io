@@ -718,7 +718,15 @@ module.exports = async function (t) {
     t.eq([sp.bio, sp.handle, sp.interests, sp.cover, sp.accent, sp.rev], ['喜歡夜裡 散步 的人', 'xiaoyu', ['攝影', '爵士樂', 'photo'], { kind: 'color', i: 1 }, 2, 1], '存下簡介、帳號名稱（小寫、去掉 @）、興趣、封面、主題色，rev 加一');
     let me = A.account(D, 'me');
     t.eq([me.handle, me.bio, me.interests], ['@xiaoyu', '喜歡夜裡 散步 的人', ['攝影', '爵士樂', 'photo']], '個人頁馬上換成新的（興趣是你寫的字，不換成主題名）');
+    t.eq(A.spaceView(D, 'identity'), { account: { name: me.name, handle: me.handle } }, '「我的」摘要只回自己的名字和帳號，不含個人主頁私密欄位');
     A.write(D, { text: '今天的晚霞' });
+    {
+      const full = A.spaceView(D), label = full.account;
+      t.eq(A.spaceView(D, 'card'), {
+        account: { name: label.name, handle: label.handle, posts: label.posts },
+        space: full.space, palettes: full.palettes, limits: full.limits
+      }, '編輯名片保留版本、數量、主題與長度限制，不帶近期互動或其他人的資料');
+    }
     t.eq(A.feed(D, { author: 'me' }).posts[0].author.handle, '@xiaoyu', '你的貼文也寫新的帳號名稱');
     A.sync(D); A.sync(D);
     me = A.account(D, 'me');

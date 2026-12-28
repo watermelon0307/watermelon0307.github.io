@@ -191,12 +191,12 @@
       '<p class="me-foot"></p></div>';
 
     const $ = (s) => hub.querySelector(s), body = $('.me-body'), hits = $('.me-hits'), input = $('input'), clear = $('.sh-x'), av = $('.me-av');
-    let mode = '', friends = null, known = null, space = null, photo = '', turn = 0;
+    let mode = '', friends = null, known = null, label = null, space = null, photo = '', turn = 0;
     const put = (el, v) => { v = String(v); if (el.textContent !== v) el.textContent = v; };
     const num = (k, v) => put($('[data-a="n-' + k + '"] b'), v == null ? '—' : v > 9999 ? '9999+' : v);
 
     function paint() {
-      const me = identity(), f = feed(known), c = coins(), p = plan(), acc = space && space.account, nick = acc && acc.name !== '我' ? acc.name : me.name, B = window.WarmthBadge, sku = B && B.shown();
+      const me = identity(), f = feed(known), c = coins(), p = plan(), acc = label, nick = acc && acc.name !== '我' ? acc.name : me.name, B = window.WarmthBadge, sku = B && B.shown();
       face(av, Object.assign({}, me, { img: photo || me.img, name: nick }));
       av.setAttribute('aria-label', T('me.p.avatar'));
       put($('.me-name b'), nick);
@@ -214,9 +214,16 @@
     // 名字、帳號名稱、頭像、好友數要問後端；換身份或中途又問一次時，舊的回覆不算
     function load() {
       paint();
-      if (!W.live) return;
       const t = ++turn, ok = () => t === turn;
-      W.api('/api/an/space').then((r) => { if (ok() && r && r.account) { space = r; paint(); } }, () => { /* 顯示身份的名字 */ });
+      if (!W.live) return;
+      // 完整名片只在打開個人主頁時讀取。較晚抵達的舊摘要不能蓋掉剛改好的名字。
+      const before = space;
+      W.api('/api/an/space?view=identity').then((r) => {
+        if (!ok() || space !== before || !r || !r.account) return;
+        label = r.account;
+        if (space && (space.account.name !== label.name || space.account.handle !== label.handle)) space = null;
+        paint();
+      }, () => { /* 顯示身份的名字 */ });
       if (window.WarmthAvatar) window.WarmthAvatar.profile().then((r) => { if (ok()) { photo = r.src || ''; paint(); } });
       if (window.WarmthChars) window.WarmthChars.list().then((l) => { if (ok() && l) { known = new Set(l.map(window.WarmthChars.key)); friends = l.filter((c) => !(c.data && c.data.blocked)).length; paint(); } });
       balance.read();
@@ -285,7 +292,7 @@
     window.addEventListener('storage', (e) => { if (!e.key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.(?:moments|favorites\.v1|owned|badge\.show|local\.meav\.at))$/.test(e.key)) (/meav/.test(e.key || '') ? load : paint)(); });
     window.addEventListener('warmth-badge', paint);
     try { const Y = idnApi(); if (Y && Y.on) W.bindHost(() => Y.on(load)); } catch (e) { /* 略過 */ }
-    if (W.onOwnerChange) W.onOwnerChange(() => { mode = ''; friends = known = space = null; photo = ''; load(); });
+    if (W.onOwnerChange) W.onOwnerChange(() => { mode = ''; friends = known = label = space = null; photo = ''; load(); });
     W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || /^(all|characters|user)$/.test(ev.scope))) setTimeout(load, 350); });
     document.addEventListener('me:balance', () => {
       const c = coins();
@@ -296,7 +303,7 @@
 
     return {
       input, body, load, paint, reset,
-      space: (v) => { if (v) { space = v; paint(); } return space; },
+      space: (v) => { if (v && v.space && v.account) { space = v; label = v.account; paint(); } return space; },
       online: (v) => { mode = v || ''; paint(); },
       foot: (v) => { $('.me-foot').textContent = v; },
       select: (k) => { hub.querySelectorAll('.sh-cat').forEach((c) => c.setAttribute('aria-current', String(c.dataset.cat === k))); }

@@ -245,9 +245,9 @@ export function mount(el, ctx) {
   async function load() {
     const t = ++turn;
     if (!W.live) { paint(); return; }
-    const [sp, me, l] = await Promise.all([W.api('/api/an/space').catch(() => null), window.WarmthAvatar.profile(), window.WarmthChars.list()]);
+    const [sp, me, l] = await Promise.all([W.api('/api/an/space?view=card').catch(() => null), window.WarmthAvatar.profile(), window.WarmthChars.list()]);
     if (t !== turn) return;
-    bad = !(sp && sp.account);
+    bad = !(sp && sp.account && sp.space);
     if (!bad) { data = sp; ctx.hub().space(sp); }
     if (me.src || !photo) photo = me.src || '';
     cast = l;

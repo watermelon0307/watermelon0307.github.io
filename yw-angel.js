@@ -1983,13 +1983,16 @@
     if(evidence)return [...rows].map(([id,r])=>({id,proof:context.proof(r,permitted.get(id))})).filter(r=>r.proof);
     return [...rows.keys()].filter(k=>context.visible(rows.get(k),permitted.get(k)));
   }
+  function postCount(db, id) {
+    return Number((db.get("SELECT COUNT(*) n FROM an_posts p WHERE p.author = ? AND p.deleted = 0 AND p.kind <> 'story' AND "+visible, id) || {}).n) || 0;
+  }
   function account(D, id) {
     var db = migrate(D.db), a = db.get('SELECT * FROM an_accounts WHERE id = ?', id);
     if (!a) return null;
     var b = blocks(db), v = view(a, true);
     v.followers = Number((db.get('SELECT COUNT(*) n FROM an_ties WHERE b = ? AND follow = 1', id) || {}).n) || 0;
     v.following = Number((db.get('SELECT COUNT(*) n FROM an_ties WHERE a = ? AND follow = 1', id) || {}).n) || 0;
-    v.posts = Number((db.get("SELECT COUNT(*) n FROM an_posts p WHERE p.author = ? AND p.deleted = 0 AND p.kind <> 'story' AND "+visible, id) || {}).n) || 0;
+    v.posts = postCount(db, id);
     var my = tie(db, ME, id);
     v.followed = !!(my && my.follow);
     v.block = b[id] || '';
@@ -2137,12 +2140,24 @@
     if (!l) return null;
     return { handle: l.handle, bio: l.bio, handleTaken: !!(l.handle && handleTaken(D.db, l.handle)) };
   }
-  function spaceView(D) {
-    var db = migrate(D.db), a = account(D, ME);
+  function spaceLimits() { return Object.assign({ pins: PIN_MAX, works: WORK_MAX }, SPACE_LIM); }
+  function spaceView(D, part) {
+    var db = migrate(D.db);
+    // 「我的」首頁只顯示自己的名稱與帳號。不要為了兩個欄位讀取社群、貼文或互動紀錄。
+    if (part === 'identity' || part === 'card') {
+      var row = db.get('SELECT name, handle FROM an_accounts WHERE id = ?', ME);
+      if (!row) return null;
+      var label = { name: row.name, handle: '@' + row.handle };
+      if (part === 'identity') return { account: label };
+      // 編輯名片需要版本、興趣、展示櫃與貼文數，不需要列出其餘私人內容。
+      label.posts = postCount(db, ME);
+      return { account: label, space: space(db), palettes: PALETTES, limits: spaceLimits() };
+    }
+    var a = account(D, ME);
     if (!a) return null;
     var sp = space(db), c = cfg(db), fv = favs(D), pin = pinned(D, sp);
     return {
-      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: Object.assign({ pins: PIN_MAX, works: WORK_MAX }, SPACE_LIM), defaultHandle: handleOf(ME),
+      space: sp, account: a, legacy: legacyOffer(D, sp), palettes: PALETTES, limits: spaceLimits(), defaultHandle: handleOf(ME),
       pinned: pin.posts, pinsGone: pin.gone,
       // 區塊的內容（一次回齊，手機不用來回）：收藏只有你看得到；最近互動只列 AI 帳號真的按的讚和寫的留言
       favs: { total: fv.length, items: fv.slice(0, 3), cap: FAV_CAP },

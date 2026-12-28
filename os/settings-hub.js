@@ -298,16 +298,22 @@
       face: (el, c) => { const who = { img: '', c: window.WarmthChars.color(c), mark: window.WarmthChars.mark(ctx.nameOf(c)) }; H.face(el, who); if (c.avatar) window.WarmthAvatar.src(c.avatar).then((s) => { if (s && el.isConnected) H.face(el, Object.assign(who, { img: s })); }); },
       nameOf: (c) => { const Q = topOf('YWQuick'); return (Q && Q.nameOf(c.id, c.name)) || c.name; },
       snack: (text, label, run) => import('./desk/picker.mjs').then((m) => m.snack(text, label, run)) };
+    let paneTurn = 0;
     async function pane(k, part) {
+      // 初始化量寬和解析深連結可能都打開右欄。只有最後一個開啟要求需要載入內容。
+      const turn = ++paneTurn;
       const el = sc.querySelector('.me-pane[data-pane="' + k + '"]');
       if (!el) return;
       let m = mods[k];
-      if (!m) {
+      if (m) {
+        // 已載入的右欄也先讓同一次開啟解析完目的地，避免讀取已被取代的預設主頁。
+        await Promise.resolve();
+      } else {
         // 載入中又點一次：等同一份，不要畫兩次
         if (!loading[k]) loading[k] = LOAD[k]().then((x) => (mods[k] = x.mount(el, ctx)));
         try { m = await loading[k]; } catch (e) { loading[k] = null; console.error('[我的]', e); el.textContent = ''; W.toast(T('fluid.error', '無法載入，請再試一次')); return; }
       }
-      if (now() === k && m.show) m.show(part || '');
+      if (turn === paneTurn && now() === k && m.show) m.show(part || '');
     }
     const now = () => cat || (wide ? 'profile' : '');
     function show() {
@@ -370,7 +376,13 @@
     hub = H.build({ hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev') });
 
     function refresh() { for (const f of paint) try { f(); } catch (e) { console.error('[我的]', e); } }
-    function reload() { refresh(); hub.load(); for (const id of ['initpolicy', 'voicebars']) rows[id].load(); const m = mods[now()]; if (m && m.show) m.show(null); }
+    function reload(keepPane) {
+      refresh();
+      hub.load();
+      for (const id of ['initpolicy', 'voicebars']) rows[id].load();
+      // home/link 已經處理了首次顯示；只在從子頁回來時更新保留的欄位。
+      if (keepPane && mods[now()]) pane(now());
+    }
 
     // 版本：App 裡是真的網頁版本＋App 第幾版（yw-diag.js）
     function report() {
@@ -444,11 +456,11 @@
       if (I && I.state && I.state.page) I.setState({ page: null });
       home(true);
       if (!link(intent())) link(entry);
-      reload();
+      reload(false);
     });
     // 別的地方改了主動找你或角色名單：這一頁開著也跟著換
     try { if (W.on) W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) { rows.initpolicy.load(); hub.load(); } }); } catch (e) { /* 略過 */ }
-    document.addEventListener('wos:uncovered', () => { link(intent()); reload(); });   // 從子頁回來不算重新打開，留在原本那一類
+    document.addEventListener('wos:uncovered', () => { reload(!link(intent())); });   // 從子頁回來不算重新打開，留在原本那一類
 
     const back0 = W.handleBack;
     W.handleBack = function () {

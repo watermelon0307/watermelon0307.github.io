@@ -18,30 +18,67 @@ for(const [w,h] of SIZES){
   const shot=async n=>{if(SHOTS){await p.waitForTimeout(500);await p.screenshot({path:join(SHOTS,`me-${w}-${n}.png`)});}};
   const wide=w>1000;
 
+  // 追蹤實際本機路由。開首頁不應先讀取整份私人的收藏、互動與社團。
+  const startTrace=()=>p.evaluate(()=>{
+    const send=window.fetch;
+    window.spaceReads=[];
+    window.fetch=function(input,...rest){
+      const u=new URL(input.url||input,location.href);
+      if(u.pathname==='/api/an/space') spaceReads.push(u.searchParams.get('view'));
+      return send.call(this,input,...rest);
+    };
+    window.stopSpaceTrace=()=>{window.fetch=send;return spaceReads;};
+  });
+  await startTrace();
   // 舊的「我的」連結走到同一頁
   await p.evaluate(()=>WarmthOS.nav('Me.dc.html'));
   await p.waitForSelector('.wos-win.top.ready[data-page="Settings"]');
   const f=await (await p.waitForSelector('.wos-win.top.ready[data-page="Settings"] iframe')).contentFrame();
   await f.waitForSelector('#sthub .sh-cat[data-cat="help"]');
   assert.equal(await f.locator('#sthub h1').innerText(),'我的');
+  await f.waitForFunction(()=>document.querySelector('#sthub .me-id small')?.textContent.startsWith('@'));
+  const twoPane=await f.locator('#stroot').evaluate(el=>el.classList.contains('me-wide'));
+  assert.equal(twoPane,wide);
+  if(twoPane) await f.waitForFunction(()=>document.querySelector('[data-wos="p-bio"]')?.disabled===false);
+  const reads=await p.evaluate(()=>stopSpaceTrace());
+  assert.deepEqual(reads.sort(),twoPane?['card','identity']:['identity'],'首頁只取摘要，雙欄右側讀一次名片');
+  const {partial,full}=await p.evaluate(async()=>({
+    partial:await (await fetch('/api/an/space?view=identity&id=other')).json(),
+    full:await (await fetch('/api/an/space')).json()
+  }));
+  assert.deepEqual(partial,{account:{name:full.account.name,handle:full.account.handle}});
+  assert.ok(full.space && full.favs && full.recent && full.account.id==='me','完整主頁與原來相容');
   assert.deepEqual(await f.locator('#sthub .sh-cat').evaluateAll(a=>a.map(x=>x.dataset.cat)),['friends','collect','desk','look','notify','companion','account','service','device','help']);
   assert.equal(await f.locator('#stlayer nav').count(),0,'沒有底部導覽');
   assert.ok(await f.locator('.me-exit').isVisible(),'左上角回得去');
   assert.equal(await p.locator('.wos-win.top .wos-crumb').isVisible(),false,'不重複放返回鍵');
   await f.locator('.me-exit').click(); await p.waitForFunction(()=>document.querySelector('.wos-win.top')?.dataset.page!=='Settings');
+  await startTrace();
   await p.evaluate(()=>WarmthOS.nav('Settings.dc.html')); await p.waitForSelector('.wos-win.top.ready[data-page="Settings"]');
   await f.waitForFunction(()=>/2\s*好友/.test(document.querySelector('#sthub').innerText));
+  await p.waitForFunction(()=>spaceReads.includes('identity'));
+  if(twoPane) await p.waitForFunction(()=>spaceReads.includes('card'));
+  const warm=await p.evaluate(()=>stopSpaceTrace());
+  assert.deepEqual(warm.sort(),twoPane?['card','identity']:['identity'],'重開時保留分欄且每種資料只讀一次');
   await shot('hub');
-  const open=async k=>{if(!wide&&await f.locator('.sh-back').isVisible())await f.locator('.sh-back').click();await f.locator('.sh-cat[data-cat="'+k+'"]').click();};
+  const open=async k=>{
+    if(!wide&&await f.locator('#sthub').evaluate(el=>el.inert)) await f.locator('.sh-back').click();
+    await f.locator('.sh-cat[data-cat="'+k+'"]').click();
+    await f.waitForFunction(()=>{
+      const m=document.querySelector('#stmain.sh-mode-f');
+      return m && getComputedStyle(m).visibility==='visible' && getComputedStyle(m).transform==='none';
+    });
+  };
   // 每一類：不撐寬、每一列都點得到
   for(const k of ['collect','look','notify','companion','account','service','device','help']){
-    await open(k);await p.waitForTimeout(350);
+    await open(k);
     const r=await f.evaluate(()=>{const m=document.querySelector('#stmain');return{over:m.scrollWidth-m.clientWidth,n:[...m.querySelectorAll('.row')].filter(x=>x.offsetParent).length,raw:[...m.querySelectorAll('.rt,.rs')].filter(x=>x.offsetParent&&/^(me|set|lang)\./.test(x.textContent)).map(x=>x.textContent)}});
     assert.ok(r.over<=1&&r.n>=3&&!r.raw.length,k+' '+JSON.stringify(r));
   }
   // 改名：個人主頁、首頁、身份三處一起換
   if(!wide)await f.locator('.sh-back').click();
   await f.locator('#sthub').getByText('編輯個人資料與主頁').click();
+  await f.waitForFunction(()=>document.querySelector('[data-wos="p-bio"]')?.disabled===false);
   await f.locator('[data-wos="p-name"]').click();
   await f.locator('.me-pane[data-pane=profile] form input').fill('阿落落');
   await f.locator('.me-pane[data-pane=profile] form').getByRole('button').last().click();
@@ -77,6 +114,12 @@ for(const [w,h] of SIZES){
   if(!wide)await f.locator('.sh-back').click();
   await f.locator('.me-idn').getByText('切換身份').click();
   const sw=p.locator('.wos-idn [data-x=online]'); await sw.waitFor(); await shot('identity');
+  // WebKit 在底板還沒滑進視窗時就會回報按鈕可見。等底板就位再在真實座標點擊。
+  await p.waitForFunction(()=>{
+    const panel=document.querySelector('.wos-idn.on .wos-inst-sheet');
+    return panel && getComputedStyle(panel).transform==='none';
+  });
+  assert.equal(await sw.getAttribute('aria-checked'),'true');
   await sw.click(); await p.waitForFunction(()=>document.querySelector('.wos-idn [data-x=online]')?.getAttribute('aria-checked')==='false');
   assert.equal(await p.evaluate(async()=>(await(await fetch('/api/proactive')).json()).mode),'none');
   await f.waitForFunction(()=>/隱身/.test(document.querySelector('.me-idn').innerText));
@@ -86,8 +129,14 @@ for(const [w,h] of SIZES){
   // 搜尋：找得到收在分類裡的項目，點了直接走
   await f.locator('#sthub input').fill('備份到'); await f.locator('[data-hit="backup"]').waitFor(); await shot('search');
   await f.locator('#sthub input').fill('');
-  // 震動總開關：關了就不送，停止震動照常放行
-  assert.deepEqual(await f.evaluate(()=>{YWPreferences.save({vibe:false});const a=navigator.vibrate(5);YWPreferences.save({vibe:true});return a;}),false);
+  // 支援震動時關了就不送。WebKit 沒有這個 API，設定本身仍可儲存。
+  assert.deepEqual(await f.evaluate(()=>{
+    YWPreferences.save({vibe:false});
+    const off=YWPreferences.read().vibe===false;
+    const silent=typeof navigator.vibrate!=='function'||navigator.vibrate(5)===false;
+    YWPreferences.save({vibe:true});
+    return [off,silent,YWPreferences.read().vibe];
+  }),[true,true,true]);
   // 深連結
   await p.evaluate(()=>WarmthOS.nav('Settings.dc.html#friends/group')); await f.waitForFunction(()=>document.querySelector('.me-pane[data-pane=friends] .wk-seg button[aria-selected=true]')?.dataset.t==='group');
   assert.deepEqual(errs,[]);
