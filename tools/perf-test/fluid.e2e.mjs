@@ -97,7 +97,7 @@ try {
     WarmthFluid.note('send-visible',100.1);
     WarmthFluid.note('send-visible',NaN);
     WarmthFluid.note('send-visible',-1);
-    for(const label of ['reply-prepare','reply-visible']){
+    for(const label of ['reply-prepare','reply-visible','send-entry']){
       WarmthFluid.note(label,9999);
       for(let n=1;n<=240;n++)WarmthFluid.note(label,n);
       for(const bad of [-1,NaN,Infinity,'private-note'])WarmthFluid.note(label,bad);
@@ -139,13 +139,14 @@ try {
   assert.doesNotMatch(await panel.locator('.wf-start').innerText(),/^(?:fluid\.|start\.)|undefined|NaN/m);
   assert.deepEqual(diagnostics['send-visible'],{n:240,p50:100,p95:100,p99:100,max:100.1,over100:1});
   assert.match(await panel.locator('.wf-data').innerText(),/>100 ms · 1 \/ 240/);
-  for(const key of ['reply-prepare','reply-visible']) {
+  for(const key of ['reply-prepare','reply-visible','send-entry']) {
     assert.deepEqual(diagnostics[key],{n:240,p50:120,p95:228,p99:238,max:240});
   }
   const summary=await panel.locator('.wf-data').innerText();
   assert.match(summary,/私聊請求準備|私聊请求准备|Direct chat preparation|返信リクエストの準備|개인 대화 요청 준비/);
   assert.match(summary,/私聊首則回覆可見|私聊首条回复可见|Time to first visible reply|最初の返信が見えるまで|첫 답장 표시까지/);
-  assert.doesNotMatch(summary,/fluid\.reply/);
+  assert.match(summary,/進入私聊後首次送出|进入私聊后首次发送|First send after opening a chat|チャットを開いて最初の送信|대화를 연 뒤 첫 전송/);
+  assert.doesNotMatch(summary,/fluid\.(reply|send)/);
   assert.doesNotMatch(savedReport,/not-for-diagnostics|u_test|warmth\.test|\/index\.html|yowen_session|private-note|replyStartedAt/);
   if(await page.evaluate(()=>PerformanceObserver.supportedEntryTypes.includes('event'))){
     assert.ok(diagnostics.interaction?.max>=80,JSON.stringify(diagnostics.interaction));

@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import { extname,resolve,join,sep } from 'node:path'
 import assert from 'node:assert/strict'
 import { chromium,webkit } from 'playwright'
+// The offline room must use the current avatar, bubbles and composer.
+import './build-first-chat.mjs'
 const browserName=process.env.FIRST_BROWSER||'chromium'
 const ROOT=resolve('.')
 const dir=process.env.TUT_SHOTS||''

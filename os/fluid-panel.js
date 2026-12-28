@@ -76,7 +76,8 @@ window.WarmthI18n.extend({
     'fluid.reply-visible': {'zh-Hant': '私聊首則回覆可見', 'zh-Hans': '私聊首条回复可见', 'ja': '最初の返信が見えるまで', 'ko': '첫 답장 표시까지', 'en': 'Time to first visible reply'},
     'fluid.reply-help': {'zh-Hant': '從開始處理新私聊起算，排除連發等待。準備時間算到送出模型請求，首則可見則算到第一個文字氣泡出現在目前聊天室。閱讀舊訊息時不計入可見樣本。', 'zh-Hans': '从开始处理新私聊起算，排除连发等待。准备时间算到发出模型请求，首条可见则算到第一个文字气泡出现在当前聊天室。阅读旧消息时不计入可见样本。', 'ja': '連投の待ち時間は含みません。処理開始からモデルへの送信までと、現在のチャットで最初の返信が見えるまでを計測します。履歴の閲覧中は表示時間を記録しません。', 'ko': '연속 전송 대기 시간은 제외합니다. 처리 시작부터 모델 요청까지와 현재 대화에서 첫 답장이 보일 때까지를 측정합니다. 이전 메시지를 읽는 중에는 표시 시간을 기록하지 않습니다.', 'en': 'Both times start after message batching. Preparation ends when the model request starts. Visibility ends when the first text bubble enters the current chat viewport. Reading older messages excludes that reply from the visibility sample.'},
     'fluid.send-visible': {'zh-Hant': '私聊送出至氣泡可見', 'zh-Hans': '私聊发送至气泡可见', 'ja': '送信から吹き出し表示', 'ko': '개인 메시지 표시 시간', 'en': 'Send to visible bubble'},
-    'fluid.send-help': {'zh-Hant': '從按下傳送或 Enter 到文字氣泡進入畫面。僅統計本次開啟後最近 240 筆可見樣本。', 'zh-Hans': '从按下发送或 Enter 到文字气泡进入画面。仅统计本次打开后最近 240 条可见样本。', 'ja': '送信ボタンまたは Enter を押してから本文が画面に入るまで。今回の起動中に表示された直近 240 件が対象です。', 'ko': '전송 버튼이나 Enter를 누른 시점부터 텍스트 말풍선이 보일 때까지 측정합니다. 이번 세션에서 표시된 최근 240건을 집계합니다.', 'en': 'From pressing Send or Enter until the text bubble enters the viewport. Includes up to 240 visible samples from this session.'},
+    'fluid.send-entry': {'zh-Hant': '進入私聊後首次送出', 'zh-Hans': '进入私聊后首次发送', 'ja': 'チャットを開いて最初の送信', 'ko': '대화를 연 뒤 첫 전송', 'en': 'First send after opening a chat'},
+    'fluid.send-help': {'zh-Hant': '從按下傳送或 Enter 到文字氣泡進入畫面。另列每次進入或回到聊天室後的首次送出。每項只統計這次使用期間最近 240 筆可見樣本。', 'zh-Hans': '从按下发送或 Enter 到文字气泡进入画面。单列每次进入或回到聊天室后的首次发送。每项只统计本次使用期间最近 240 条可见样本。', 'ja': '送信ボタンまたは Enter を押してから本文が見えるまで。チャットを開いた直後や戻った直後の初回送信も別に集計します。今回の起動中、各項目の直近 240 件が対象です。', 'ko': '전송 버튼이나 Enter를 누른 시점부터 텍스트 말풍선이 보일 때까지 측정합니다. 대화를 열거나 돌아온 뒤의 첫 전송도 따로 표시합니다. 이번 세션에서 표시된 항목별 최근 240건을 집계합니다.', 'en': 'From pressing Send or Enter until the text bubble enters the viewport. The first send after opening or returning to a chat is also listed separately. Each row includes up to 240 visible samples from this session.'},
     'fluid.interaction': {'zh-Hant':'互動 ≥40','zh-Hans':'交互 ≥40',ja:'操作 ≥40',ko:'입력 ≥40',en:'Events ≥40'},
     'fluid.slow-frame': {'zh-Hant':'慢幀','zh-Hans':'慢帧',ja:'遅いフレーム',ko:'느린 프레임',en:'Slow frame'},
     'fluid.sources': {'zh-Hant':'最近耗時來源','zh-Hans':'近期耗时来源',ja:'最近の遅延要因',ko:'최근 지연 원인',en:'Recent delays'},
@@ -304,7 +305,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];

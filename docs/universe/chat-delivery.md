@@ -66,3 +66,21 @@ ROOM_CASE=previews node tools/perf-test/chat-recovery.e2e.mjs
 ROUTE_PORTRAIT=1 ROUTE_ROWS=10000 ROOM_CASE=routing node tools/perf-test/chat-recovery.e2e.mjs
 node tools/check/role-batch.e2e.mjs
 ```
+
+## 1.8.7 的首次送出
+
+私聊面板另外列出「進入私聊後首次送出」。每次進入聊天室，或從另一個畫面回來，第一筆按下傳送或 Enter 的文字訊息在目前畫面可見時才有這筆樣本。它也在「私聊送出至氣泡可見」內。自動發送、換行、未顯示就切換的氣泡都不補記。兩種統計分開保留最近 240 筆，只存用時。每次重新載入會清空。
+
+在十萬則測試以外，另以一萬則歷史訊息測試第一次顯示自己的頭像。沒有照片時，「我」字沿用 800 字重，改用瀏覽器預設無襯線字體。WebKit 觸控模擬器交替啟動新舊版各八次，每輪按十六次傳送。測試以氣泡在繪製前進入可見區為終點。
+
+| 計時起點 | 樣本 | 舊版 | 調整後 |
+|---|---:|---:|---:|
+| 點擊到顯示 P95 | 各 128 | 105 ms | 88 ms |
+| 放開手指到顯示 P95 | 各 128 | 110 ms | 92 ms |
+| 第一則點擊到顯示中位數 | 各 8 | 113.5 ms | 99 ms |
+
+調整後的第一則仍有四次超過 100 毫秒，最慢 154 毫秒。另一次單核心與離線更新共用資源的測試，五次觸控中，從放開手指算起有四次超過 100 毫秒。這些數字不代表手機實機的整體表現。要驗證切換聊天室後的計數，可執行下列命令。
+
+```sh
+CHECK_WEBKIT=1 DISPLAY_TOUCH=1 DISPLAY_REENTER=1 DISPLAY_COUNT=5 ROOM_CASE=display node tools/perf-test/chat-recovery.e2e.mjs
+```

@@ -171,6 +171,12 @@ export async function verifyDisplay(page,frame) {
     assert.ok(metric.p50>=0 && metric.p95>=metric.p50 && metric.max>=metric.p95 && metric.over100<=count);
     assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(WarmthFluid.snapshot())),/週日讀書會|room_1|reader_1|operation_index_test/);
   }
+  if(!baseline){
+    const first=await page.evaluate(()=>WarmthFluid.snapshot()['send-entry']);
+    assert.deepEqual(Object.keys(first).sort(),['max','n','p50','p95','p99']);
+    assert.equal(first.n,1,'one visible entry send over the entire visit');
+    assert.ok(first.max>=0 && first.p50===first.max);
+  }
   const reads=await page.evaluate(()=>localReads);
   assert.equal(reads.length,count);
   await cdp?.detach();
@@ -272,6 +278,7 @@ export async function verifyDisplay(page,frame) {
     await frame.locator('#draft').fill('按鍵測試');
     await frame.locator('#draft').press('Shift+Enter');
     assert.equal(await page.evaluate(()=>WarmthFluid.snapshot()['send-visible'].n),count);
+    assert.equal(await page.evaluate(()=>WarmthFluid.snapshot()['send-entry'].n),1);
     await frame.locator('#draft').press('Enter');
     await page.waitForFunction(n=>WarmthFluid.snapshot()['send-visible']?.n===n,count+1);
     await frame.waitForFunction(()=>{
@@ -280,6 +287,28 @@ export async function verifyDisplay(page,frame) {
     });
   }
 
+  if(!baseline && process.env.DISPLAY_REENTER==='1'){
+    await frame.evaluate(async()=>{
+      await WOS.api('/api/conversations/room_2',{method:'PUT',body:{settings:{burst:'manual'}}});
+      WOS.instance().__openConv('room_2');
+    });
+    await frame.waitForFunction(()=>{
+      const i=WOS.instance();
+      return i.__viewingConv()==='room_2' && i.state.threads[i.state.who].at(-1)?.sid==='read_2_150' && WOS.chatScroll.atLatest();
+    });
+    const draft=frame.locator('#draft');
+    await draft.fill('換房後的第一則');
+    await draft.press('Enter');
+    await page.waitForFunction(n=>{
+      const data=WarmthFluid.snapshot();
+      return data['send-entry'].n===2 && data['send-visible'].n===n+2;
+    },count);
+    await frame.waitForFunction(()=>{
+      const i=WOS.instance(),m=i.state.threads[i.state.who].at(-1);
+      return m.text==='換房後的第一則' && !!m.sid;
+    });
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(WarmthFluid.snapshot()['send-entry'])),/換房|reader|room_2/);
+  }
   await page.evaluate(()=>__yuwenLocal.flush());
   if(!baseline && process.env.DISPLAY_DIAGNOSTICS){
     await page.evaluate(()=>WarmthOS.nav('Settings.dc.html#look'));
@@ -289,7 +318,10 @@ export async function verifyDisplay(page,frame) {
     await panel.locator('summary').click();
     const row=panel.locator('tbody tr').filter({hasText:/送出至氣泡可見|发送至气泡可见|Send to visible bubble/});
     await row.waitFor();
-    assert.equal(await row.locator('td').first().innerText(),String(count+1));
+    const visits=process.env.DISPLAY_REENTER==='1'?2:1;
+    assert.equal(await row.locator('td').first().innerText(),String(count+visits));
+    const entry=panel.locator('tbody tr').filter({hasText:/進入私聊後首次送出|进入私聊后首次发送|First send after opening a chat/});
+    assert.equal(await entry.locator('td').first().innerText(),String(visits));
     await row.evaluate(el=>el.scrollIntoView({block:'center'}));
     const aligned=await panel.evaluate(el=>{
       const head=el.querySelector('header').getBoundingClientRect();
@@ -307,12 +339,12 @@ export async function verifyDisplay(page,frame) {
   ).map(m=>m.content));
   assert.deepEqual(persisted,Array.from({length:count},(_,i)=>'週日讀書會 '+String(i+1).padStart(3,'0')));
   const visible=samples.map(s=>s.visible).sort((a,b)=>a-b);
-  const summary={cpu,count,history,lookupMs:+reads.reduce((sum,n)=>sum+n,0).toFixed(2),p50:visible[Math.ceil(count*.5)-1],p95:visible[Math.ceil(count*.95)-1],
+  const summary={cpu,count,history,first:samples[0].visible,lookupMs:+reads.reduce((sum,n)=>sum+n,0).toFixed(2),p50:visible[Math.ceil(count*.5)-1],p95:visible[Math.ceil(count*.95)-1],
     max:visible.at(-1),over100:visible.filter(ms=>ms>100).length,reopened:persisted.length};
   console.log('Local send to visible bubble (ms)',summary);
   if(touch){
     const delays=samples.map(s=>s.fromRelease).sort((a,b)=>a-b);
-    summary.touch={p95:delays[Math.ceil(count*.95)-1],max:delays.at(-1),over100:delays.filter(ms=>ms>100).length};
+    summary.touch={first:samples[0].fromRelease,p95:delays[Math.ceil(count*.95)-1],max:delays.at(-1),over100:delays.filter(ms=>ms>100).length};
     console.log('Trusted touchend to visible bubble (ms)',summary.touch);
   }
   return {...summary,samples,reads,plan,legacy,pair,duringRead,metric};

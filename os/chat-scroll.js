@@ -601,7 +601,7 @@
 
     // A requestAnimationFrame after the scroll alignment measures pre-paint
     // visibility. Only send a duration to diagnostics, never a row or a draft.
-    let visible=true, visit=0;
+    let visible=true, visit=0, sentVisit=-1;
     W.onVisibility?.(on=>{ visible=on; if (!on) visit++; });
     inst.__measureSent = function (who, id, start) {
       if (!visible || !Number.isFinite(start) || start<0 || start>performance.now()+1 || !Number.isSafeInteger(id)) return;
@@ -618,6 +618,10 @@
     };
     function watchBubble(who,id,start,reply) {
       const round=visit, mounted=reply ? performance.now() : start;
+      // Mark the first eligible send at dispatch. An older bubble coming
+      // into view later cannot turn the second send into the first.
+      const first=!reply && round!==sentVisit;
+      if (first) sentVisit=round;
       const selector=(reply ? '.cr-their' : '.cr-mine')+' .xp-bub[data-xmid="'+id+'"]';
       let tries=0;
       function measure() {
@@ -629,7 +633,12 @@
           // For a message taller than the viewport the last line must be visible.
           if (r.height && bounds.height && r.bottom>bounds.top && r.bottom<=bounds.bottom+1 &&
               (r.top>=bounds.top-1 || r.height>bounds.height)) {
-            try { window.top.WarmthFluid?.note(reply ? 'reply-visible' : 'send-visible',performance.now()-start); } catch {}
+            const ms=performance.now()-start;
+            try {
+              const fluid=window.top.WarmthFluid;
+              fluid?.note(reply ? 'reply-visible' : 'send-visible',ms);
+              if (first) fluid?.note('send-entry',ms);
+            } catch {}
             return;
           }
         }
