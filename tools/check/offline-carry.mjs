@@ -68,7 +68,7 @@ const startup=[
   'os/ja-reading.js', 'os/lumina/lumina-icon-256.webp',
   'os/meituan-agent.js', 'os/pet.js', 'os/pinch-view.js',
   'os/screen-chat.js', 'os/shop-agent.js', 'os/snoop.js', 'os/stk-plus.js',
-  'os/together.js', 'os/vn.js', 'os/write-style.css', 'os/write-style.js',
+  'os/together.js', 'os/vn.js', 'os/w3d-gpu.js', 'os/write-style.css', 'os/write-style.js',
   'os/wx-liquid.css', 'os/wx-liquid.js', 'os/wx-manage.js', 'os/wx-themes.js',
   'os/wx.css', 'os/wx.js',
 
@@ -201,7 +201,7 @@ const layout=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+lo
 // when the old app never opened these screens or used this provider.
 const script=await readFile(new URL('index.app.js',root),'utf8');
 const routes=[...script.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
-assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs','os/classic/city.mjs','os/classic/social.mjs']);
+assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs','os/classic/city.mjs','os/classic/social.mjs','os/classic/chat.mjs','os/classic/profile.mjs','os/classic/residence.mjs','os/classic/pet.mjs','os/classic/market.mjs','os/classic/services.mjs']);
 const uiFiles=[];
 for(const [,path,vars] of routes){
   const body=await readFile(new URL(path,root));

@@ -19,8 +19,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 /* On narrow screens native focus must scroll the inner list, never the scaled canvas. */
 body{margin:0;overflow:clip}
@@ -264,7 +262,7 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
             <div style="flex: 1; min-width: 0">
               <textarea id="ta-{{b.id}}" class="ta" rows="{{b.rows}}" value="{{b.v}}" sc-camel-on-input="{{b.onIn}}" sc-camel-on-key-down="{{b.onK}}" sc-camel-on-focus="{{b.onF}}" placeholder="{{b.ph}}" aria-label="{{b.ph}}" style="font-size: {{b.fs}}px; line-height: {{b.lh}}px; font-weight: {{b.fw}}; font-style: {{b.fi}}; text-decoration: {{b.td}}; color: {{b.col}}; background: {{b.hl}}; font-family: {{b.ff}}; opacity: {{b.op}}"></textarea>
               <sc-if value="{{b.hasDue}}" hint-placeholder-val="{{false}}"><span class="tag" style="margin-top: 3px; gap: 3px; background: {{ed.chipBg}}; color: {{b.dueC}}"><svg aria-hidden="true" width="11" height="11" sc-camel-view-box="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex: none"><path d="M5 6h14v14H5zM5 10h14M9 3.5V7M15 3.5V7"></path></svg>{{b.dueT}}</span></sc-if>
-              <sc-if value="{{b.showDue}}" hint-placeholder-val="{{false}}"><label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11.5px; color: {{ed.sub}}">期限<input type="date" value="{{b.dueV}}" sc-camel-on-change="{{b.onDue}}" aria-label="待辦期限" style="height: 26px; padding: 0 8px; border: 0; outline: 0; border-radius: 8px; background: {{ed.fieldBg}}; color: {{ed.ink}}; font-size: 12px"></label></sc-if>
+              <sc-if value="{{b.showDue}}" hint-placeholder-val="{{false}}"><label style="display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 11.5px; color: {{ed.sub}}">期限<input type="date" sc-camel-value="{{b.dueV}}" sc-camel-on-change="{{b.onDue}}" aria-label="待辦期限" style="height: 26px; padding: 0 8px; border: 0; outline: 0; border-radius: 8px; background: {{ed.fieldBg}}; color: {{ed.ink}}; font-size: 12px"></label></sc-if>
               <sc-if value="{{b.hasBy}}" hint-placeholder-val="{{false}}"><span style="display: block; margin-top: 2px; font-size: 11px; color: {{ed.sub}}">{{b.byT}}</span></sc-if>
               <sc-if value="{{b.bodyOn}}" hint-placeholder-val="{{false}}"><textarea class="ta in" rows="{{b.bodyRows}}" value="{{b.body}}" sc-camel-on-input="{{b.onBody}}" placeholder="摺疊起來的內容" aria-label="摺疊內容" style="margin-top: 4px; padding: 6px 10px; font-size: 14px; line-height: 22px; color: {{ed.ink}}; background: {{ed.fieldBg}}; border-radius: 10px"></textarea></sc-if>
             </div>
@@ -545,8 +543,8 @@ input,textarea{font:inherit;color:inherit}input::placeholder,textarea::placehold
         <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><sc-for list="{{sh.rm.quick}}" as="o" hint-placeholder-count="4"><button sc-camel-on-click="{{o.go}}" class="gbtn" style="height: 46px; border-radius: 15px; font-size: 13.5px; font-weight: 800">{{o.n}}</button></sc-for></div>
         <div class="kick" style="margin: 18px 0 10px">自訂時間</div>
         <div style="display: flex; gap: 8px">
-          <input type="date" value="{{sh.rm.d}}" sc-camel-on-change="{{sh.rm.onD}}" aria-label="提醒日期" style="flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 0; outline: 0; border-radius: 15px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px">
-          <input type="time" value="{{sh.rm.t}}" sc-camel-on-change="{{sh.rm.onT}}" aria-label="提醒時間" style="width: 118px; height: 46px; box-sizing: border-box; padding: 0 12px; border: 0; outline: 0; border-radius: 15px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px">
+          <input type="date" sc-camel-value="{{sh.rm.d}}" sc-camel-on-change="{{sh.rm.onD}}" aria-label="提醒日期" style="flex: 1; min-width: 0; height: 46px; box-sizing: border-box; padding: 0 14px; border: 0; outline: 0; border-radius: 15px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px">
+          <input type="time" sc-camel-value="{{sh.rm.t}}" sc-camel-on-change="{{sh.rm.onT}}" aria-label="提醒時間" style="width: 118px; height: 46px; box-sizing: border-box; padding: 0 12px; border: 0; outline: 0; border-radius: 15px; background: var(--wk-surface-2); box-shadow: inset 0 0 0 1px var(--wk-line); font-size: 14.5px">
         </div>
         <div style="display: flex; gap: 10px; margin-top: 16px">
           <sc-if value="{{sh.rm.has}}" hint-placeholder-val="{{false}}"><button sc-camel-on-click="{{sh.rm.clear}}" class="gbtn" style="height: 48px; padding: 0 18px; border-radius: 24px; font-size: 14px; font-weight: 800">取消提醒</button></sc-if>
@@ -1017,14 +1015,20 @@ class Component extends DCLogic {
     window.__wosKeep = () => !!this._dirty && !!this.state.noteIssue && this.sameOwner();
     window.addEventListener('storage', this._onNotes);
     window.addEventListener('pagehide', this._onHide);
-    if (window.WOS?.onVisibility) {
-      this._offVisibility = window.WOS.onVisibility((visible) => {
-        this._visible = visible;
-        if (visible) this.resumeNotes();
-        else this._onHide();
-      });
-    } else this.resumeNotes();
-    this.tick = setInterval(() => this.minute(), 30000);
+    const visibility = visible => {
+      this._visible = visible;
+      clearInterval(this.tick);
+      this.tick = null;
+      cancelAnimationFrame(this._resumeFrame);
+      if (!visible) { this._onHide(); return; }
+      this.resumeNotes();
+      this.ensureHandwriting();
+      // 等待跨分頁更新及重新上鎖完成後才處理到期提醒。
+      this._resumeFrame = requestAnimationFrame(() => this.minute());
+      this.tick = setInterval(() => this.minute(), 30000);
+    };
+    if (window.WOS?.onVisibility) this._offVisibility = window.WOS.onVisibility(visibility);
+    else visibility(true);
   }
   componentWillUnmount() {
     this._leaving = true;
@@ -1036,6 +1040,7 @@ class Component extends DCLogic {
     window.removeEventListener('beforeunload', this._warn);
     delete window.__wosKeep;
     this._offVisibility?.();
+    cancelAnimationFrame(this._resumeFrame);
     clearInterval(this.tick); clearInterval(this._recI); clearInterval(this._plI);
     this.timers.forEach(clearTimeout);
   }
@@ -1097,10 +1102,25 @@ class Component extends DCLogic {
     this.setState(patch);
   }
   minute() {
-    const s = this.state; if (!s.db) return;
-    const now = Date.now(), due = s.db.notes.filter((n) => n.remind && n.remind <= now && n.remind > now - 31000 && !n.del);
-    if (due.length) this.toastMsg(due[0].lock && !s.unlocked ? '私密筆記有提醒' : '提醒：' + due[0].title);
-    this.setState({ now });
+    const s = this.state;
+    if (!s.db || this._visible === false || this._leaving || !this.sameOwner() || s.noteIssue) return;
+    const now = Date.now(), since = Math.min(this._checkedAt ?? s.now, now - 31000);
+    // 計時器可能被暫停。補看上次檢查後的時間，保留交疊區間的識別碼就能避免重複提醒。
+    const seen = new Map();
+    let first, count = 0;
+    for (const n of s.db.notes) {
+      const at = Number(n.remind);
+      if (!Number.isFinite(at) || at <= 0 || n.del || at <= since || at > now) continue;
+      if (at > now - 31000) seen.set(n.id, at);
+      if (this._recentDue?.get(n.id) === at) continue;
+      first ??= n;
+      count++;
+    }
+    this._checkedAt = now;
+    this._recentDue = seen;
+    if (count > 1) this.toastMsg('有 ' + count + ' 則筆記提醒');
+    else if (first) this.toastMsg((first.lock && !s.unlocked) || first.private || first.hidden ? '私密筆記有提醒' : '提醒：' + first.title);
+    if (now - s.now >= 30000) this.setState({ now });
   }
   persistSoon() {
     this._dirty = true;
@@ -1763,9 +1783,17 @@ class Component extends DCLogic {
     this._sw = { id, x0: e.clientX, k: this.scaleK(), moved: false, base };
     if (s.swipe && s.swipe.id !== id) this.setState({ swipe: null });
   }
+  ensureHandwriting() {
+    if (this._visible === false || this._leaving) return;
+    const {scr, sheet} = this.state;
+    if (scr !== 'edit' && sheet !== 'theme' && sheet !== 'tpl') return;
+    window.WOS?.useTypeface?.('hand');
+    window.WOS?.useTypeface?.('serif');
+  }
   componentDidUpdate() {
     // DC 只傳入上一版 props。用實際顯示的頁碼比對，刪除末頁最後一筆時也會回到頁首。
     const s = this.state;
+    this.ensureHandwriting();
     this.restoreLibrary();
     const location = s.scr === 'list' && this._lsc?.location;
     if (location && (this._turnPage || this._lastList !== location)) {

@@ -9,7 +9,7 @@ const ui=source('chat-search.js'), script=source('chat-search-worker.js');
 const {fold}=runInNewContext(ui+'\nself.WarmthSearch',{self:{}});
 function worker(memory=4) {
   let ret,id=0;
-  const context={onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
+  const context={TextDecoder,Uint8Array,onmessage:null,navigator:{deviceMemory:memory},postMessage:data=>ret=data};
   context.self=context;
   context.importScripts=path=>{
     assert.equal(path,'./chat-search.js');
@@ -79,6 +79,53 @@ for(let i=0;i<many.length;i+=160) {
 }
 for(const needle of cases) for(const includeCaption of [true,false])
   assert.deepEqual(packed({needle,includeCaption}),send({needle,includeCaption}));
+// A transferred page is a SQL.js-owned byte view. A peek row may
+// follow the end of the view in the buffer and must never be indexed.
+const utf8=new TextEncoder();
+const encodePage=rows=>utf8.encode(rows.map(row=>JSON.stringify(row)).join('\x1e'));
+const chunks=worker();
+for(let i=0;i<many.length;i+=480) {
+  const page=many.slice(i,i+480), buffers=[];
+  for(let j=0;j<page.length;j+=160){
+    const rows=page.slice(j,j+160).map(({pos,content,sub,caption})=>[pos,125,content,sub,caption]);
+    const withPeek=encodePage([...rows,[2,125,'lookahead']]);
+    buffers.push(withPeek.subarray(0,withPeek.lastIndexOf(30)));
+  }
+  const payload=structuredClone({buffers},{transfer:buffers.map(b=>b.buffer)});
+  assert.ok(buffers.every(b=>b.byteLength===0));
+  assert.equal(chunks(payload).visible,page.length);
+}
+for(const needle of cases) for(const includeCaption of [true,false])
+  assert.deepEqual(chunks({needle,includeCaption}),send({needle,includeCaption}));
+assert.deepEqual(chunks({needle:'lookahead'}),[]);
+const special=worker();
+const ctrl='日記\x1e\x00☂️\n結尾';
+assert.equal(special({buffers:[encodePage([[10,10],[9,10,ctrl]]),
+  encodePage([[8,9,'📸','ｶﾒﾗ','獨立標題'],[7,8,null]])]}).visible,2);
+assert.deepEqual(special({needle:ctrl}),[7,9]);
+assert.deepEqual(special({needle:'かめら'}),[7,8]);
+assert.deepEqual(special({needle:'獨立標題'}),[7]);
+assert.deepEqual(special({needle:'獨立標題',includeCaption:true}),[7,8]);
+assert.equal(special({buffers:[encodePage([[6,8,'資料']]),new Uint8Array([0xff])]}),false);
+assert.equal(special({needle:'資料'}),null);
+assert.equal(special({needle:ctrl}),null);
+// Include every point in the normalization shortcut and compare against
+// the exact full normalizer over mixed boundaries as well as single rows.
+assert.equal(worker()({buffers:[]}),false);
+assert.equal(worker()({buffers:Array(5).fill(encodePage([[1,2,'內容']]))}),false);
+const basic=worker();
+let value='';
+for(let i=0;i<=0xffff;i++){
+  const ch=String.fromCharCode(i);
+  if (/^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]$/.test(ch)) value+=ch;
+}
+assert.equal(fold(value),value);
+for (let i=0;i<value.length;i+=2048){
+  const run=value.slice(i,i+2048);
+  assert.equal(basic({buffers:[encodePage([[i+1,15,run]])]}).visible,1);
+  assert.deepEqual(basic({needle:fold(run)}),[i+1]);
+}
+console.log('✓ byte views, multiple pages, cap, lookahead, control marks and invalid UTF-8');
 const edge=worker();
 const summary=edge({packed:'[4,99],[3,99,"讀書會"],[2,99,null],[1,98]'});
 assert.equal(summary.rows,4);

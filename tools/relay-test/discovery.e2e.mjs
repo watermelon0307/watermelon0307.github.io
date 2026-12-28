@@ -31,7 +31,9 @@ try {
   const source=await readFile(new URL('../../index.app.js',import.meta.url),'utf8');
   const mark='e.scheduler.start(5e3)';
   assert.equal(source.split(mark).length,2);
-  assert.ok(source.includes("ywProviderModels(r,signal)"));
+  const view=await readFile(new URL('../../os/classic/chat.mjs',import.meta.url),'utf8');
+  assert.ok(view.includes("ywProviderModels(r,signal)"));
+  assert.ok(view.includes("ywProviderModels") && source.includes('ywViewGroup("./os/classic/chat.mjs"'));
   await context.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(mark,'(window.probes={catalog:ywProviderModels,request:fh})')}));
   await context.addInitScript(()=>{

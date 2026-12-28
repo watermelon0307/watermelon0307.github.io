@@ -6,7 +6,9 @@ import assert from 'node:assert/strict';
 const mode=process.env.OFFLINE_STARTUP;
 assert.ok(['1','visited','stale','voice','inbox'].includes(mode));
 const pet='os/pet.js';
-const viewers=['os/pinch-view.js','os/vn.js','os/vn.css'];
+const probe='os/w3d-gpu.js';
+const household=['yw-cohab.js','yw-cohab.css'];
+const viewers=['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js',probe,...household];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-moss-live.js'];
@@ -27,7 +29,7 @@ export function setup(source,previous=source){
   // A release with inline WOFF2 subsets cannot have cached separate
   // font URLs. Check their exact bytes after the first online warm-up.
   const added=paths.filter(path=>path.startsWith('os/fonts/')&&!previous.includes('"'+path+'"'));
-  const regular=paths.filter(path=>!panel.includes(path)&&!added.includes(path));
+  const regular=paths.filter(path=>path!==probe&&!household.includes(path)&&!panel.includes(path)&&!added.includes(path));
   assert.ok(paths.length>=100 && paths.length===new Set(paths).size);
   assert.ok([...panel,outdated].every(path=>paths.includes(path)));
   const hashes=Object.fromEntries(rows.map(([path,,hash])=>[path,hash]));
@@ -71,6 +73,9 @@ export async function voiceAfterUpgrade(page,audit){
 export async function prepare(page,open,old,files){
   if(mode==='voice')await visitVoice(page,false);
   if(mode==='visited'){
+    // The probe is intentionally absent from background warm-up. Import it
+    // through the old worker just as an online room would.
+    assert.equal(await page.evaluate(async path=>typeof (await import('/'+path)).detectGPU,probe),'function');
     assert.equal((await inspect(await open(),false)).online,true);
     await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
     await page.evaluate(()=>WarmthOS.home());
@@ -86,6 +91,11 @@ export async function prepare(page,open,old,files){
     return paths.filter(path=>seen.has(path));
   },{old,paths:files.paths});
   assert.ok(files.regular.every(path=>known.includes(path)));
+  files.roomVisited=known.includes(probe);
+  if(mode==='visited')assert.equal(files.roomVisited,true);
+  if(!files.roomVisited)files.paths=files.paths.filter(path=>path!==probe);
+  files.unusedPanel=household.filter(path=>!known.includes(path));
+  files.paths=files.paths.filter(path=>!files.unusedPanel.includes(path));
   const cached=panel.filter(path=>known.includes(path));
   if(mode==='visited')assert.equal(cached.length,3);
   const previous=await page.evaluate(async({old,paths})=>{
@@ -123,6 +133,8 @@ export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
   // and the optional warm-up pass must not overwrite its validated response.
   const topics=log.some(r=>r.name==='os/topics-data.js');
+  if(!files.roomVisited)assert.ok(!log.some(r=>r.name===probe),'unvisited room started a GPU download');
+  assert.ok(!log.some(r=>files.unusedPanel.includes(r.name)),'unopened panel downloaded');
   const hits=log.filter(r=>files.paths.includes(r.name));
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
@@ -142,7 +154,7 @@ export function requests(log,files,before){
 export async function verify(chat,files,audit){
   const card=await inspect(chat,stale);
   assert.equal(card.online,false);
-  await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function');
+  await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function' && window.top.__ywDiscover?.entries?.length===3);
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceAPI?.builtinMap),'function');
@@ -150,6 +162,10 @@ export async function verify(chat,files,audit){
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
   assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);
+  if(files.roomVisited){
+    assert.equal(report.hashes['/'+probe],files.hashes[probe]);
+    assert.equal(await chat.evaluate(async path=>typeof (await import('/'+path)).detectGPU,probe),'function');
+  }
   return {...report,card};
 }
 export async function reconnected(files,audit){

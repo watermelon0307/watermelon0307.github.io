@@ -16370,6 +16370,14 @@ function ywEditScope(ctx = globalThis.YWVecMemApp) {
   const account = ywSessionOwner();
   return ctx?.db && account && JSON.stringify([account, ywFileEpoch, Go(ctx)]);
 }
+// The classic text editor needs one field and a count, not the memory
+// timeline, summaries, relationship, main conversation or feedback text.
+function ywPersonaEditView(ctx, role) {
+  const {id, createdAt, name, data} = role;
+  const rules = ctx.db.get("SELECT COUNT(*) AS total FROM rules WHERE (character_id=? OR character_id IS NULL) AND source='ooc'", id);
+  return {id, createdAt, name, text: data.distilled ?? "", emotion: !data.emotion?.off,
+    feedbackCount: rules.total, scope: ywEditScope(ctx)};
+}
 function ywEditorMatches(before, patch, role) {
   if (!before || before.id !== role.id || before.createdAt !== role.createdAt ||
       !patch || !patch.data || typeof patch.data !== "object" ||
@@ -48759,10 +48767,12 @@ function zUA(e) {
     A.bus.publish({ type: "refresh", scope: "characters", createdId });
     return created;
   }), i.get("/api/characters/:id", (c) => {
-    if (c.req.query("view") === "editor") {
+    const textEditor = c.req.query("view") === "persona-editor";
+    if (textEditor || c.req.query("view") === "editor") {
       c.header("Cache-Control","private, no-store");
       if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟角色編輯器"},409);
       const role=zA(A.db,c.req.param("id"));
+      if (role && textEditor) return c.json(ywPersonaEditView(A,role));
       return role ? c.json({character:role,scope:ywEditScope(A)}) : c.json({error:"找不到這位角色"},404);
     }
     if (c.req.query("view")==="voice") {
@@ -48821,7 +48831,8 @@ function zUA(e) {
     return c.json({characterId:cid,memoryPrefs:{...prefs,[key]:value}});
   }), i.put("/api/characters/:id", async (c) => {
     const voiceEdit=c.req.query("view")==="voice";
-    const editor=c.req.query("view")==="editor";
+    const textEditor=c.req.query("view")==="persona-editor";
+    const editor=textEditor||c.req.query("view")==="editor";
     const current=voiceEdit||editor?ywRoleRequest(A,c.req.raw):null;
     const body=await c.req.json().catch(()=>null)??{};
     if (editor) {
@@ -48836,7 +48847,17 @@ function zUA(e) {
     const d=zA(A.db,c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
     let E=body;
-    if (editor) {
+    if (textEditor) {
+      if (typeof body.text!=="string" || body.text.length>pV || typeof body.previous!=="string")
+        return c.json({error:"請確認性格文字和長度"},400);
+      if (body.createdAt!==d.createdAt) return c.json({error:"角色資料已切換，請重新開啟"},409);
+      // A lost acknowledgement can be retried. Check the same character
+      // incarnation and session first, then compare only the edited field.
+      const saved=d.data.distilled??"";
+      if (saved===body.text) return c.json(ywPersonaEditView(A,d));
+      if (saved!==body.previous) return c.json({error:"性格已有其他變更，請先核對",conflict:true},409);
+      E={data:{distilled:body.text}};
+    } else if (editor) {
       if (!ywEditorMatches(body.before,body.patch,d))
         return c.json({error:"其他視窗已變更相同欄位。請保留這次的文字，再開啟角色核對。"},409);
       E=body.patch;
@@ -48927,6 +48948,7 @@ function zUA(e) {
     if (f && hasRoutine) try { A.bus.publish({type:"schedule",characterId:d.id}); } catch {}
     if (f && E.data && (E.data.proactiveOff !== void 0 || E.data.proactiveDailyCap !== void 0)) try { ywInitSweep(A); } catch (x) { console.warn("[init]", x); }   // 主動找你的開關改了：取消／補排
     if (f && voiceEdit) return c.json(ywVoiceDetails(A,f));
+    if (f && textEditor) return c.json(ywPersonaEditView(A,f));
     return f ? c.json(chat ? {character:f,settings} : f) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/block", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
@@ -52647,7 +52669,7 @@ async function fh(e, A, t, signal) {
   }
   return n.status === 204 ? void 0 : (n.headers.get("content-type") ?? "").includes("json") ? n.json() : n.text();
 }
-const oA = { editScope: () => ywEditScope(), read: (url, signal) => fh("GET", url, undefined, signal), get: (e) => fh("GET", e), post: (e, A) => fh("POST", e, A ?? {}), put: (e, A) => fh("PUT", e, A ?? {}), del: (e) => fh("DELETE", e), upload: (e, A) => fh("POST", e, A) }, uM = [{ id: "mint", name: "薄荷", desc: "薄荷綠的水色、乾淨的玻璃，像清晨的陽台", dark: false, color: "#eefaf5", boot: "#eefaf5", ink: "#173a31", a: "#1f9c7d", preview: "radial-gradient(80% 45% at 15% 0%, rgba(110,220,185,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,235,210,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,240,225,.55), transparent 70%), linear-gradient(180deg, #dff4ea 0%, #eefaf5 55%, #dff4ea 100%)", fx: "glow", count: 24, seed: 31 }, { id: "lavender", name: "薰衣草", desc: "淡紫的霧、細細的光，適合夜晚慢慢聊", dark: false, color: "#f5f2fd", boot: "#f5f2fd", ink: "#2a2246", a: "#886adc", preview: "radial-gradient(80% 45% at 15% 0%, rgba(178,150,255,.42), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(210,190,255,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(150,200,255,.3), transparent 70%), linear-gradient(180deg, #e9e2fa 0%, #f5f2fd 55%, #e9e2fa 100%)", fx: "sparkle", count: 18, seed: 33 }, { id: "peach", name: "蜜桃", desc: "暖橘的桃子汽水色，溫溫的、軟軟的", dark: false, color: "#fff5ef", boot: "#fff5ef", ink: "#3d2219", a: "#d9643b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,180,140,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,205,160,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,160,170,.3), transparent 70%), linear-gradient(180deg, #ffe8dc 0%, #fff5ef 55%, #ffe8dc 100%)", fx: "glow", count: 24, seed: 35 }, { id: "butter", name: "奶油黃", desc: "奶油色的午後，陽光落在桌面上", dark: false, color: "#fffbe9", boot: "#fffbe9", ink: "#3a3014", a: "#b8860b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,220,120,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,236,170,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,200,140,.3), transparent 70%), linear-gradient(180deg, #fff2c4 0%, #fffbe9 55%, #fff2c4 100%)", fx: "glow", count: 20, seed: 37 }, { id: "sage", name: "鼠尾草", desc: "灰綠的草地與霧，安靜、耐看", dark: false, color: "#f2f6ef", boot: "#f2f6ef", ink: "#22301f", a: "#678761", preview: "radial-gradient(80% 45% at 15% 0%, rgba(150,190,140,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(190,215,170,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(170,200,220,.3), transparent 70%), linear-gradient(180deg, #e4ecdf 0%, #f2f6ef 55%, #e4ecdf 100%)", fx: "sparkle", count: 18, seed: 39 }, { id: "cloud", name: "雲朵", desc: "幾乎全白的天空，偶爾有一片藍雲飄過", dark: false, color: "#f8fafd", boot: "#f8fafd", ink: "#223048", a: "#627ead", preview: "radial-gradient(80% 45% at 15% 0%, rgba(190,205,240,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(215,225,250,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(200,215,245,.35), transparent 70%), linear-gradient(180deg, #eef2f9 0%, #f8fafd 55%, #eef2f9 100%)", fx: "glow", count: 26, seed: 41 }, { id: "candy", name: "糖果", desc: "草莓糖與棉花糖，甜得很大方", dark: false, color: "#fff1fa", boot: "#fff1fa", ink: "#3b1b33", a: "#e0448f", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,150,200,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,200,230,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,170,255,.35), transparent 70%), linear-gradient(180deg, #ffe0f2 0%, #fff1fa 55%, #ffe0f2 100%)", fx: "hearts", count: 24, seed: 43 }, { id: "marble", name: "大理石", desc: "灰白的石紋、冷靜的金屬感，像美術館的牆", dark: false, color: "#f3f3f1", boot: "#f3f3f1", ink: "#1e2026", a: "#787e8b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(200,200,205,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(225,225,228,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(180,185,195,.35), transparent 70%), linear-gradient(180deg, #e7e7e4 0%, #f3f3f1 55%, #e7e7e4 100%)", fx: "sparkle", count: 14, seed: 45 }, { id: "retro", name: "復古膠卷", desc: "泛黃的底片、鐵鏽紅與焦糖，像翻舊相簿", dark: false, color: "#fbf0da", boot: "#fbf0da", ink: "#3a2a1a", a: "#c2624c", preview: "radial-gradient(80% 45% at 15% 0%, rgba(230,150,90,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(240,200,120,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,110,80,.3), transparent 70%), linear-gradient(180deg, #f3e1bd 0%, #fbf0da 55%, #f3e1bd 100%)", fx: "glow", count: 20, seed: 47 }, { id: "sakura", name: "櫻花", desc: "淡粉的花瓣與霧，春天的早晨", dark: false, color: "#fdf2f5", boot: "#fdf2f5", ink: "#3d1f2a", a: "#d2567b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,175,195,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,210,220,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(230,190,255,.3), transparent 70%), linear-gradient(180deg, #fbe3ea 0%, #fdf2f5 55%, #fbe3ea 100%)", fx: "hearts", count: 22, seed: 49 }, { id: "ocean", name: "深海", desc: "深藍到青綠的海底，燈光從水面透下來", dark: true, color: "#04141f", boot: "#04141f", ink: "#e2f6fb", a: "#4fd6e0", preview: "radial-gradient(80% 45% at 15% 0%, rgba(40,180,200,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(60,130,255,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(30,200,170,.25), transparent 70%), linear-gradient(180deg, #072437 0%, #04141f 55%, #030f17 100%)", fx: "stars", count: 60, seed: 51 }, { id: "forest", name: "森林夜", desc: "墨綠的林子、螢火蟲一樣的星", dark: true, color: "#06140e", boot: "#06140e", ink: "#e4f5ea", a: "#7ee2a8", preview: "radial-gradient(80% 45% at 15% 0%, rgba(80,200,130,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,220,120,.25), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(40,160,140,.3), transparent 70%), linear-gradient(180deg, #0b2118 0%, #06140e 55%, #050f0b 100%)", fx: "stars", count: 55, seed: 53 }, { id: "sunset", name: "黃昏", desc: "橘紅到紫的天色，太陽剛沉下去", dark: true, color: "#1a0d1f", boot: "#1a0d1f", ink: "#fdeee6", a: "#ff9a5a", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,140,80,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,90,140,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(140,90,255,.3), transparent 70%), linear-gradient(180deg, #2a1230 0%, #1a0d1f 55%, #140a17 100%)", fx: "glow", count: 26, seed: 55 }, { id: "aurora", name: "極光", desc: "綠、青、紫的光帶慢慢流過天邊", dark: true, color: "#050b1a", boot: "#050b1a", ink: "#e8fbf6", a: "#63f5c8", preview: "radial-gradient(80% 45% at 15% 0%, rgba(99,245,200,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(90,170,255,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(150,120,255,.35), transparent 70%), linear-gradient(180deg, #0a1630 0%, #050b1a 55%, #040814 100%)", fx: "stars", count: 70, seed: 57 }, { id: "galaxy", name: "銀河", desc: "紫與粉的星雲，滿天的星", dark: true, color: "#05040f", boot: "#05040f", ink: "#f1ecff", a: "#c79bff", preview: "radial-gradient(80% 45% at 15% 0%, rgba(150,90,255,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,110,200,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(80,130,255,.3), transparent 70%), linear-gradient(180deg, #0d0a22 0%, #05040f 55%, #04030b 100%)", fx: "stars", count: 90, seed: 59 }, { id: "velvet", name: "絲絨", desc: "酒紅色的絨布，燭光下的晚宴", dark: true, color: "#1b0a14", boot: "#1b0a14", ink: "#fbe9ef", a: "#e67f97", preview: "radial-gradient(80% 45% at 15% 0%, rgba(220,70,120,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,40,90,.35), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,120,150,.2), transparent 70%), linear-gradient(180deg, #2a0f1f 0%, #1b0a14 55%, #14080f 100%)", fx: "glow", count: 18, seed: 61 }, { id: "ink", name: "墨夜", desc: "黑白灰，只留一點銀光，像墨水畫", dark: true, color: "#0b0c0f", boot: "#0b0c0f", ink: "#eceef3", a: "#d7d9e0", preview: "radial-gradient(80% 45% at 15% 0%, rgba(200,205,220,.12), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(120,130,150,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,255,255,.06), transparent 70%), linear-gradient(180deg, #15171c 0%, #0b0c0f 55%, #08090b 100%)", fx: "sparkle", count: 16, seed: 63 }, { id: "moonlit", name: "月光", desc: "冷冷的月色與淡藍的霧，夜很長", dark: true, color: "#0e1420", boot: "#0e1420", ink: "#e9efff", a: "#cdd9ff", preview: "radial-gradient(80% 45% at 15% 0%, rgba(205,217,255,.22), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(160,180,230,.2), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(120,140,200,.2), transparent 70%), linear-gradient(180deg, #151d2e 0%, #0e1420 55%, #0b0f18 100%)", fx: "stars", count: 40, seed: 65 }, { id: "ember", name: "餘燼", desc: "快熄的炭火，暖橘色的光一明一暗", dark: true, color: "#140806", boot: "#140806", ink: "#ffeee6", a: "#ff7a2e", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,110,40,.38), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,170,70,.28), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(200,50,60,.3), transparent 70%), linear-gradient(180deg, #220d08 0%, #140806 55%, #0f0605 100%)", fx: "glow", count: 30, seed: 67 }, { id: "terminal", name: "終端綠", desc: "黑底螢光綠的老式螢幕，一行一行的字", dark: true, color: "#030806", boot: "#030806", ink: "#c9ffdc", a: "#39ff88", preview: "radial-gradient(80% 45% at 15% 0%, rgba(57,255,136,.14), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(31,191,98,.12), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(120,255,180,.08), transparent 70%), linear-gradient(180deg, #06120c 0%, #030806 55%, #020605 100%)", fx: "sparkle", count: 20, seed: 69 }];
+const oA = { editScope: () => ywEditScope(), read: (url, signal) => fh("GET", url, undefined, signal), putScoped: (url, data, signal) => fh("PUT", url, data, signal), get: (e) => fh("GET", e), post: (e, A) => fh("POST", e, A ?? {}), put: (e, A) => fh("PUT", e, A ?? {}), del: (e) => fh("DELETE", e), upload: (e, A) => fh("POST", e, A) }, uM = [{ id: "mint", name: "薄荷", desc: "薄荷綠的水色、乾淨的玻璃，像清晨的陽台", dark: false, color: "#eefaf5", boot: "#eefaf5", ink: "#173a31", a: "#1f9c7d", preview: "radial-gradient(80% 45% at 15% 0%, rgba(110,220,185,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,235,210,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,240,225,.55), transparent 70%), linear-gradient(180deg, #dff4ea 0%, #eefaf5 55%, #dff4ea 100%)", fx: "glow", count: 24, seed: 31 }, { id: "lavender", name: "薰衣草", desc: "淡紫的霧、細細的光，適合夜晚慢慢聊", dark: false, color: "#f5f2fd", boot: "#f5f2fd", ink: "#2a2246", a: "#886adc", preview: "radial-gradient(80% 45% at 15% 0%, rgba(178,150,255,.42), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(210,190,255,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(150,200,255,.3), transparent 70%), linear-gradient(180deg, #e9e2fa 0%, #f5f2fd 55%, #e9e2fa 100%)", fx: "sparkle", count: 18, seed: 33 }, { id: "peach", name: "蜜桃", desc: "暖橘的桃子汽水色，溫溫的、軟軟的", dark: false, color: "#fff5ef", boot: "#fff5ef", ink: "#3d2219", a: "#d9643b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,180,140,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,205,160,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,160,170,.3), transparent 70%), linear-gradient(180deg, #ffe8dc 0%, #fff5ef 55%, #ffe8dc 100%)", fx: "glow", count: 24, seed: 35 }, { id: "butter", name: "奶油黃", desc: "奶油色的午後，陽光落在桌面上", dark: false, color: "#fffbe9", boot: "#fffbe9", ink: "#3a3014", a: "#b8860b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,220,120,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,236,170,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,200,140,.3), transparent 70%), linear-gradient(180deg, #fff2c4 0%, #fffbe9 55%, #fff2c4 100%)", fx: "glow", count: 20, seed: 37 }, { id: "sage", name: "鼠尾草", desc: "灰綠的草地與霧，安靜、耐看", dark: false, color: "#f2f6ef", boot: "#f2f6ef", ink: "#22301f", a: "#678761", preview: "radial-gradient(80% 45% at 15% 0%, rgba(150,190,140,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(190,215,170,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(170,200,220,.3), transparent 70%), linear-gradient(180deg, #e4ecdf 0%, #f2f6ef 55%, #e4ecdf 100%)", fx: "sparkle", count: 18, seed: 39 }, { id: "cloud", name: "雲朵", desc: "幾乎全白的天空，偶爾有一片藍雲飄過", dark: false, color: "#f8fafd", boot: "#f8fafd", ink: "#223048", a: "#627ead", preview: "radial-gradient(80% 45% at 15% 0%, rgba(190,205,240,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(215,225,250,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(200,215,245,.35), transparent 70%), linear-gradient(180deg, #eef2f9 0%, #f8fafd 55%, #eef2f9 100%)", fx: "glow", count: 26, seed: 41 }, { id: "candy", name: "糖果", desc: "草莓糖與棉花糖，甜得很大方", dark: false, color: "#fff1fa", boot: "#fff1fa", ink: "#3b1b33", a: "#e0448f", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,150,200,.45), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,200,230,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,170,255,.35), transparent 70%), linear-gradient(180deg, #ffe0f2 0%, #fff1fa 55%, #ffe0f2 100%)", fx: "hearts", count: 24, seed: 43 }, { id: "marble", name: "大理石", desc: "灰白的石紋、冷靜的金屬感，像美術館的牆", dark: false, color: "#f3f3f1", boot: "#f3f3f1", ink: "#1e2026", a: "#787e8b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(200,200,205,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(225,225,228,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(180,185,195,.35), transparent 70%), linear-gradient(180deg, #e7e7e4 0%, #f3f3f1 55%, #e7e7e4 100%)", fx: "sparkle", count: 14, seed: 45 }, { id: "retro", name: "復古膠卷", desc: "泛黃的底片、鐵鏽紅與焦糖，像翻舊相簿", dark: false, color: "#fbf0da", boot: "#fbf0da", ink: "#3a2a1a", a: "#c2624c", preview: "radial-gradient(80% 45% at 15% 0%, rgba(230,150,90,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(240,200,120,.4), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(190,110,80,.3), transparent 70%), linear-gradient(180deg, #f3e1bd 0%, #fbf0da 55%, #f3e1bd 100%)", fx: "glow", count: 20, seed: 47 }, { id: "sakura", name: "櫻花", desc: "淡粉的花瓣與霧，春天的早晨", dark: false, color: "#fdf2f5", boot: "#fdf2f5", ink: "#3d1f2a", a: "#d2567b", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,175,195,.5), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,210,220,.45), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(230,190,255,.3), transparent 70%), linear-gradient(180deg, #fbe3ea 0%, #fdf2f5 55%, #fbe3ea 100%)", fx: "hearts", count: 22, seed: 49 }, { id: "ocean", name: "深海", desc: "深藍到青綠的海底，燈光從水面透下來", dark: true, color: "#04141f", boot: "#04141f", ink: "#e2f6fb", a: "#4fd6e0", preview: "radial-gradient(80% 45% at 15% 0%, rgba(40,180,200,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(60,130,255,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(30,200,170,.25), transparent 70%), linear-gradient(180deg, #072437 0%, #04141f 55%, #030f17 100%)", fx: "stars", count: 60, seed: 51 }, { id: "forest", name: "森林夜", desc: "墨綠的林子、螢火蟲一樣的星", dark: true, color: "#06140e", boot: "#06140e", ink: "#e4f5ea", a: "#7ee2a8", preview: "radial-gradient(80% 45% at 15% 0%, rgba(80,200,130,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,220,120,.25), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(40,160,140,.3), transparent 70%), linear-gradient(180deg, #0b2118 0%, #06140e 55%, #050f0b 100%)", fx: "stars", count: 55, seed: 53 }, { id: "sunset", name: "黃昏", desc: "橘紅到紫的天色，太陽剛沉下去", dark: true, color: "#1a0d1f", boot: "#1a0d1f", ink: "#fdeee6", a: "#ff9a5a", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,140,80,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,90,140,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(140,90,255,.3), transparent 70%), linear-gradient(180deg, #2a1230 0%, #1a0d1f 55%, #140a17 100%)", fx: "glow", count: 26, seed: 55 }, { id: "aurora", name: "極光", desc: "綠、青、紫的光帶慢慢流過天邊", dark: true, color: "#050b1a", boot: "#050b1a", ink: "#e8fbf6", a: "#63f5c8", preview: "radial-gradient(80% 45% at 15% 0%, rgba(99,245,200,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(90,170,255,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(150,120,255,.35), transparent 70%), linear-gradient(180deg, #0a1630 0%, #050b1a 55%, #040814 100%)", fx: "stars", count: 70, seed: 57 }, { id: "galaxy", name: "銀河", desc: "紫與粉的星雲，滿天的星", dark: true, color: "#05040f", boot: "#05040f", ink: "#f1ecff", a: "#c79bff", preview: "radial-gradient(80% 45% at 15% 0%, rgba(150,90,255,.4), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,110,200,.3), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(80,130,255,.3), transparent 70%), linear-gradient(180deg, #0d0a22 0%, #05040f 55%, #04030b 100%)", fx: "stars", count: 90, seed: 59 }, { id: "velvet", name: "絲絨", desc: "酒紅色的絨布，燭光下的晚宴", dark: true, color: "#1b0a14", boot: "#1b0a14", ink: "#fbe9ef", a: "#e67f97", preview: "radial-gradient(80% 45% at 15% 0%, rgba(220,70,120,.35), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(150,40,90,.35), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,120,150,.2), transparent 70%), linear-gradient(180deg, #2a0f1f 0%, #1b0a14 55%, #14080f 100%)", fx: "glow", count: 18, seed: 61 }, { id: "ink", name: "墨夜", desc: "黑白灰，只留一點銀光，像墨水畫", dark: true, color: "#0b0c0f", boot: "#0b0c0f", ink: "#eceef3", a: "#d7d9e0", preview: "radial-gradient(80% 45% at 15% 0%, rgba(200,205,220,.12), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(120,130,150,.14), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(255,255,255,.06), transparent 70%), linear-gradient(180deg, #15171c 0%, #0b0c0f 55%, #08090b 100%)", fx: "sparkle", count: 16, seed: 63 }, { id: "moonlit", name: "月光", desc: "冷冷的月色與淡藍的霧，夜很長", dark: true, color: "#0e1420", boot: "#0e1420", ink: "#e9efff", a: "#cdd9ff", preview: "radial-gradient(80% 45% at 15% 0%, rgba(205,217,255,.22), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(160,180,230,.2), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(120,140,200,.2), transparent 70%), linear-gradient(180deg, #151d2e 0%, #0e1420 55%, #0b0f18 100%)", fx: "stars", count: 40, seed: 65 }, { id: "ember", name: "餘燼", desc: "快熄的炭火，暖橘色的光一明一暗", dark: true, color: "#140806", boot: "#140806", ink: "#ffeee6", a: "#ff7a2e", preview: "radial-gradient(80% 45% at 15% 0%, rgba(255,110,40,.38), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(255,170,70,.28), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(200,50,60,.3), transparent 70%), linear-gradient(180deg, #220d08 0%, #140806 55%, #0f0605 100%)", fx: "glow", count: 30, seed: 67 }, { id: "terminal", name: "終端綠", desc: "黑底螢光綠的老式螢幕，一行一行的字", dark: true, color: "#030806", boot: "#030806", ink: "#c9ffdc", a: "#39ff88", preview: "radial-gradient(80% 45% at 15% 0%, rgba(57,255,136,.14), transparent 70%), radial-gradient(70% 40% at 100% 30%, rgba(31,191,98,.12), transparent 70%), radial-gradient(90% 50% at 50% 110%, rgba(120,255,180,.08), transparent 70%), linear-gradient(180deg, #06120c 0%, #030806 55%, #020605 100%)", fx: "sparkle", count: 20, seed: 69 }];
 [...uM.map((e) => e.id)];
 const TsA = "cyber", vjA = { night: { color: "#070d1f", dark: true, boot: "#070d1f" }, sky: { color: "#eaf3ff", dark: false, boot: "#eaf3ff" }, pink: { color: "#fff1f6", dark: false, boot: "#fff1f6" }, cyber: { color: "#05070f", dark: true, boot: "#02030a" } }, wb = Object.fromEntries([...Object.entries(vjA), ...uM.map((e) => [e.id, { color: e.color, dark: e.dark, boot: e.boot }])]), OsA = Object.fromEntries([["night", { kind: "stars", count: 70, seed: 7 }], ["sky", { kind: "glow", count: 26, seed: 13 }], ["pink", { kind: "hearts", count: 22, seed: 21 }], ...uM.map((e) => [e.id, { kind: e.fx, count: e.count, seed: e.seed }])]), zx = [{ id: "night", name: "深夜藍", desc: "深海軍藍、冰藍柔光、星空與流星（預設）", preview: "radial-gradient(70% 60% at 20% 10%,rgba(74,112,255,.55),transparent 70%),radial-gradient(60% 50% at 90% 90%,rgba(126,96,255,.45),transparent 70%),linear-gradient(180deg,#0a1330,#050916)", ink: "#eaf1ff", a: "linear-gradient(110deg,#6fb4ff,#9d8cff)" }, { id: "sky", name: "晴空藍", desc: "白到淺藍、透亮玻璃、飄著細細的光", preview: "radial-gradient(70% 60% at 15% 10%,#fff,transparent 70%),radial-gradient(60% 50% at 90% 30%,rgba(140,200,255,.6),transparent 70%),linear-gradient(180deg,#f4f9ff,#d9e8fd)", ink: "#1b2a44", a: "linear-gradient(110deg,#3d8bfd,#5ccfff)" }, { id: "pink", name: "可愛粉", desc: "奶油粉、淡紫、飄著小愛心", preview: "radial-gradient(70% 60% at 10% 10%,#fff,transparent 70%),radial-gradient(60% 50% at 90% 40%,rgba(255,176,210,.7),transparent 70%),linear-gradient(180deg,#fff7fa,#ffe4ef)", ink: "#4a2a3a", a: "linear-gradient(110deg,#ff5f9e,#b892ff)" }, { id: "cyber", name: "賽博龐克", desc: "霓虹、故障、全息投影（最炫）", preview: "radial-gradient(70% 40% at 20% 85%,rgba(255,43,214,.45),transparent 70%),radial-gradient(60% 40% at 85% 20%,rgba(25,240,255,.38),transparent 70%),linear-gradient(170deg,#0b1030,#05070f)", ink: "#e8f8ff", a: "linear-gradient(100deg,#19f0ff,#ff2bd6)" }, ...uM.map((e) => ({ id: e.id, name: e.name, desc: e.desc, preview: e.preview, ink: e.ink, a: e.a }))];
 function Eu(e) {
@@ -52799,72 +52821,6 @@ function UjA(e) {
 function KsA(e) {
   return `data:image/svg+xml,${encodeURIComponent(e.replace(/\s+/g, " ").trim())}`;
 }
-function FB(e) {
-  return `url("${KsA(e)}")`;
-}
-function ZsA(e) {
-  let A = e >>> 0 || 1;
-  return () => {
-    A = A + 1831565813 >>> 0;
-    let t = A;
-    return t = Math.imul(t ^ t >>> 15, t | 1), t ^= t + Math.imul(t ^ t >>> 7, t | 61), ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-function qq(e, A = 220) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${A}" height="${A}">
-    <filter id="f" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="2" seed="11" stitchTiles="stitch" result="n"/>
-      <feDiffuseLighting in="n" surfaceScale="2.4" diffuseConstant="1" lighting-color="#fff" result="l">
-        <feDistantLight azimuth="225" elevation="52"/>
-      </feDiffuseLighting>
-      <feColorMatrix in="l" type="matrix" values="${e === "light" ? "0 0 0 0 1 0 0 0 0 1 0 0 0 0 1" : "0 0 0 0 .16 0 0 0 0 .26 0 0 0 0 .4"} ${e === "light" ? "2.6 0 0 0 -1.62" : "-2.4 0 0 0 1.22"}"/>
-    </filter>
-    <rect width="100%" height="100%" filter="url(#f)"/>
-  </svg>`;
-}
-function Vq(e, A, t = 300, i = 420) {
-  const n = ZsA(e), s = [];
-  for (let a = 0; a < A; a++) {
-    const r = n() < 0.16, g = r ? 5 + n() * 5 : 1.4 + n() * 2.6, I = g + 2 + n() * (t - 2 * g - 4), C = g + 2 + n() * (i - 2 * g - 4), B = g * (1.05 + n() * 0.16);
-    s.push(`<g transform="translate(${I.toFixed(1)} ${C.toFixed(1)})"><ellipse rx="${g.toFixed(1)}" ry="${B.toFixed(1)}" fill="url(#b)"/><ellipse rx="${g.toFixed(1)}" ry="${B.toFixed(1)}" fill="url(#s)"/><ellipse rx="${g.toFixed(1)}" ry="${B.toFixed(1)}" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="${r ? 0.8 : 0.5}"/>` + (g > 2.2 ? `<ellipse cx="${(-g * 0.36).toFixed(1)}" cy="${(-B * 0.42).toFixed(1)}" rx="${(g * 0.22).toFixed(1)}" ry="${(g * 0.14).toFixed(1)}" fill="#fff" fill-opacity=".9"/>` : "") + "</g>");
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${t}" height="${i}">
-    <defs>
-      <radialGradient id="b" cx="50%" cy="62%" r="60%">
-        <stop offset="0" stop-color="#fff" stop-opacity=".5"/>
-        <stop offset=".7" stop-color="#fff" stop-opacity=".16"/>
-        <stop offset="1" stop-color="#fff" stop-opacity=".05"/>
-      </radialGradient>
-      <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#000" stop-opacity=".2"/>
-        <stop offset=".55" stop-color="#000" stop-opacity="0"/>
-      </linearGradient>
-    </defs>
-    ${s.join("")}
-  </svg>`;
-}
-function Pq(e, A = 360) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${A}" height="${A}">
-    <filter id="c" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feTurbulence type="turbulence" baseFrequency=".012 .017" numOctaves="2" seed="${e}" stitchTiles="stitch"/>
-      <feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -6.5 0 0 0 1.12"/>
-      <feGaussianBlur stdDeviation=".7"/>
-    </filter>
-    <rect width="100%" height="100%" filter="url(#c)"/>
-  </svg>`;
-}
-function jjA(e, A = 0.42) {
-  const t = [];
-  for (let i = 0; i < 10; i++) {
-    const n = Math.PI / 5 * i - Math.PI / 2, s = i % 2 === 0 ? e : e * A;
-    t.push(`${(Math.cos(n) * s).toFixed(2)},${(Math.sin(n) * s).toFixed(2)}`);
-  }
-  return t.join(" ");
-}
-function qsA(e, A) {
-  const t = ZsA(e);
-  return Array.from({ length: A }, (i, n) => ({ x: 4 + t() * 92, y: 3 + t() * 94, size: 7 + t() * 9, tone: t(), twinkle: n % 3 === 0, delay: Number((t() * 6).toFixed(1)) }));
-}
 const VI = 160, PY = 80, zY = 86, FI = (e, A = "") => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${VI} ${VI}" width="${VI}" height="${VI}">${A ? `<defs>${A}</defs>` : ""}${e}</svg>`, bo = (e, A, t = 52.5, i = "") => `<circle cx="${PY}" cy="${zY}" r="${t}" fill="none" stroke="${e}" stroke-width="${A}" ${i}/>`, zq = (e) => bo(e, 8.4) + bo("#fff", 6);
 function _v(e, A, t, i) {
   let n = "";
@@ -52890,19 +52846,14 @@ const ee = (e, A) => {
 const aQ = ee("Activity", [["path", { d: "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2", key: "169zse" }]]);
 const HjA = ee("ArchiveRestore", [["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1", key: "1wp1u1" }], ["path", { d: "M4 8v11a2 2 0 0 0 2 2h2", key: "tvwodi" }], ["path", { d: "M20 8v11a2 2 0 0 1-2 2h-2", key: "1gkqxj" }], ["path", { d: "m9 15 3-3 3 3", key: "1pd0qc" }], ["path", { d: "M12 12v9", key: "192myk" }]]);
 const PsA = ee("Archive", [["rect", { width: "20", height: "5", x: "2", y: "3", rx: "1", key: "1wp1u1" }], ["path", { d: "M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8", key: "1s80jp" }], ["path", { d: "M10 12h4", key: "a56b0p" }]]);
-const AG = ee("Armchair", [["path", { d: "M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", key: "irtipd" }], ["path", { d: "M3 16a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v1.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5V11a2 2 0 0 0-4 0z", key: "1qyhux" }], ["path", { d: "M5 18v2", key: "ppbyun" }], ["path", { d: "M19 18v2", key: "gy7782" }]]);
-const _jA = ee("ArrowDown", [["path", { d: "M12 5v14", key: "s699le" }], ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]]);
 const WjA = ee("ArrowLeft", [["path", { d: "m12 19-7-7 7-7", key: "1l729n" }], ["path", { d: "M19 12H5", key: "x3x0zl" }]]);
-const KjA = ee("ArrowUp", [["path", { d: "m5 12 7-7 7 7", key: "hav0vg" }], ["path", { d: "M12 19V5", key: "x0mq9r" }]]);
 const ZjA = ee("Bath", [["path", { d: "M10 4 8 6", key: "1rru8s" }], ["path", { d: "M17 19v2", key: "ts1sot" }], ["path", { d: "M2 12h20", key: "9i4pu4" }], ["path", { d: "M7 19v2", key: "12npes" }], ["path", { d: "M9 5 7.621 3.621A2.121 2.121 0 0 0 4 5v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5", key: "14ym8i" }]]);
 const qjA = ee("BatteryFull", [["rect", { width: "16", height: "10", x: "2", y: "7", rx: "2", ry: "2", key: "1w10f2" }], ["line", { x1: "22", x2: "22", y1: "11", y2: "13", key: "4dh1rd" }], ["line", { x1: "6", x2: "6", y1: "11", y2: "13", key: "1wd6dw" }], ["line", { x1: "10", x2: "10", y1: "11", y2: "13", key: "haxvl5" }], ["line", { x1: "14", x2: "14", y1: "11", y2: "13", key: "c6fn6x" }]]);
 const VjA = ee("BatteryLow", [["rect", { width: "16", height: "10", x: "2", y: "7", rx: "2", ry: "2", key: "1w10f2" }], ["line", { x1: "22", x2: "22", y1: "11", y2: "13", key: "4dh1rd" }], ["line", { x1: "6", x2: "6", y1: "11", y2: "13", key: "1wd6dw" }]]);
 const PjA = ee("BatteryMedium", [["rect", { width: "16", height: "10", x: "2", y: "7", rx: "2", ry: "2", key: "1w10f2" }], ["line", { x1: "22", x2: "22", y1: "11", y2: "13", key: "4dh1rd" }], ["line", { x1: "6", x2: "6", y1: "11", y2: "13", key: "1wd6dw" }], ["line", { x1: "10", x2: "10", y1: "11", y2: "13", key: "haxvl5" }]]);
 const zsA = ee("BedDouble", [["path", { d: "M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8", key: "1k78r4" }], ["path", { d: "M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4", key: "fb3tl2" }], ["path", { d: "M12 4v6", key: "1dcgq2" }], ["path", { d: "M2 18h20", key: "ajqnye" }]]);
 const up = ee("Bell", [["path", { d: "M10.268 21a2 2 0 0 0 3.464 0", key: "vwvbt9" }], ["path", { d: "M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326", key: "11g9vi" }]]);
-const zjA = ee("Bike", [["circle", { cx: "18.5", cy: "17.5", r: "3.5", key: "15x4ox" }], ["circle", { cx: "5.5", cy: "17.5", r: "3.5", key: "1noe27" }], ["circle", { cx: "15", cy: "5", r: "1", key: "19l28e" }], ["path", { d: "M12 17.5V14l-3-3 4-3 2 3h2", key: "1npguv" }]]);
 const BM = ee("BookHeart", [["path", { d: "M16 8.2A2.22 2.22 0 0 0 13.8 6c-.8 0-1.4.3-1.8.9-.4-.6-1-.9-1.8-.9A2.22 2.22 0 0 0 8 8.2c0 .6.3 1.2.7 1.6A226.652 226.652 0 0 0 12 13a404 404 0 0 0 3.3-3.1 2.413 2.413 0 0 0 .7-1.7", key: "1t75a8" }], ["path", { d: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20", key: "k3hazp" }]]);
-const e8 = ee("BookMarked", [["path", { d: "M10 2v8l3-3 3 3V2", key: "sqw3rj" }], ["path", { d: "M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20", key: "k3hazp" }]]);
 const WC = ee("BookOpen", [["path", { d: "M12 7v14", key: "1akyts" }], ["path", { d: "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z", key: "ruj8y" }]]);
 const XsA = ee("Bookmark", [["path", { d: "m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z", key: "1fy3hk" }]]);
 const t8 = ee("Bot", [["path", { d: "M12 8V4H8", key: "hb8ula" }], ["rect", { width: "16", height: "12", x: "4", y: "8", rx: "2", key: "enze0r" }], ["path", { d: "M2 14h2", key: "vft8re" }], ["path", { d: "M20 14h2", key: "4cs60a" }], ["path", { d: "M15 13v2", key: "1xurst" }], ["path", { d: "M9 13v2", key: "rq6x2g" }]]);
@@ -52921,49 +52872,38 @@ const eaA = ee("ChevronUp", [["path", { d: "m18 15-6-6-6 6", key: "153udz" }]]);
 const $Y = ee("CircleCheck", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]]);
 const AJA = ee("CircleX", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "m15 9-6 6", key: "1uzhvr" }], ["path", { d: "m9 9 6 6", key: "z0biqf" }]]);
 const AT = ee("Clock3", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["polyline", { points: "12 6 12 12 16.5 12", key: "1aq6pp" }]]);
-const eJA = ee("Clock", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["polyline", { points: "12 6 12 12 16 14", key: "68esgv" }]]);
 const n8 = ee("CloudFog", [["path", { d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", key: "1pljnt" }], ["path", { d: "M16 17H7", key: "pygtm1" }], ["path", { d: "M17 21H9", key: "1u2q02" }]]);
 const tJA = ee("CloudLightning", [["path", { d: "M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973", key: "1cez44" }], ["path", { d: "m13 12-3 5h4l-3 5", key: "1t22er" }]]);
-const iJA = ee("CloudMoon", [["path", { d: "M10.188 8.5A6 6 0 0 1 16 4a1 1 0 0 0 6 6 6 6 0 0 1-3 5.197", key: "erj67n" }], ["path", { d: "M13 16a3 3 0 1 1 0 6H7a5 5 0 1 1 4.9-6Z", key: "p44pc9" }]]);
 const nJA = ee("CloudRain", [["path", { d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", key: "1pljnt" }], ["path", { d: "M16 14v6", key: "1j4efv" }], ["path", { d: "M8 14v6", key: "17c4r9" }], ["path", { d: "M12 16v6", key: "c8a4gj" }]]);
 const sJA = ee("Cloud", [["path", { d: "M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z", key: "p7xjir" }]]);
 const aJA = ee("CookingPot", [["path", { d: "M2 12h20", key: "9i4pu4" }], ["path", { d: "M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8", key: "u0tga0" }], ["path", { d: "m4 8 16-4", key: "16g0ng" }], ["path", { d: "m8.86 6.78-.45-1.81a2 2 0 0 1 1.45-2.43l1.94-.48a2 2 0 0 1 2.43 1.46l.45 1.8", key: "12cejc" }]]);
 const taA = ee("Copy", [["rect", { width: "14", height: "14", x: "8", y: "8", rx: "2", ry: "2", key: "17jyea" }], ["path", { d: "M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2", key: "zix9uf" }]]);
-const iaA = ee("Dice5", [["rect", { width: "18", height: "18", x: "3", y: "3", rx: "2", ry: "2", key: "1m3agn" }], ["path", { d: "M16 8h.01", key: "cr5u4v" }], ["path", { d: "M8 8h.01", key: "1e4136" }], ["path", { d: "M8 16h.01", key: "18s6g9" }], ["path", { d: "M16 16h.01", key: "1f9h7w" }], ["path", { d: "M12 12h.01", key: "1mp3jc" }]]);
 const s8 = ee("Download", [["path", { d: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", key: "ih7n3h" }], ["polyline", { points: "7 10 12 15 17 10", key: "2ggqvy" }], ["line", { x1: "12", x2: "12", y1: "15", y2: "3", key: "1vk2je" }]]);
 const oJA = ee("Droplets", [["path", { d: "M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z", key: "1ptgy4" }], ["path", { d: "M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97", key: "1sl1rz" }]]);
 const rJA = ee("Dumbbell", [["path", { d: "M14.4 14.4 9.6 9.6", key: "ic80wn" }], ["path", { d: "M18.657 21.485a2 2 0 1 1-2.829-2.828l-1.767 1.768a2 2 0 1 1-2.829-2.829l6.364-6.364a2 2 0 1 1 2.829 2.829l-1.768 1.767a2 2 0 1 1 2.828 2.829z", key: "nnl7wr" }], ["path", { d: "m21.5 21.5-1.4-1.4", key: "1f1ice" }], ["path", { d: "M3.9 3.9 2.5 2.5", key: "1evmna" }], ["path", { d: "M6.404 12.768a2 2 0 1 1-2.829-2.829l1.768-1.767a2 2 0 1 1-2.828-2.829l2.828-2.828a2 2 0 1 1 2.829 2.828l1.767-1.768a2 2 0 1 1 2.829 2.829z", key: "yhosts" }]]);
 const eT = ee("Ellipsis", [["circle", { cx: "12", cy: "12", r: "1", key: "41hilf" }], ["circle", { cx: "19", cy: "12", r: "1", key: "1wjl8i" }], ["circle", { cx: "5", cy: "12", r: "1", key: "1pcz8c" }]]);
 const gJA = ee("ExternalLink", [["path", { d: "M15 3h6v6", key: "1q9fwt" }], ["path", { d: "M10 14 21 3", key: "gplh6r" }], ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6", key: "a6xqqp" }]]);
-const lJA = ee("Feather", [["path", { d: "M12.67 19a2 2 0 0 0 1.416-.588l6.154-6.172a6 6 0 0 0-8.49-8.49L5.586 9.914A2 2 0 0 0 5 11.328V18a1 1 0 0 0 1 1z", key: "18jl4k" }], ["path", { d: "M16 8 2 22", key: "vp34q" }], ["path", { d: "M17.5 15H9", key: "1oz8nu" }]]);
 const bb = ee("FileUp", [["path", { d: "M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z", key: "1rqfz7" }], ["path", { d: "M14 2v4a2 2 0 0 0 2 2h4", key: "tnqrlb" }], ["path", { d: "M12 12v6", key: "3ahymv" }], ["path", { d: "m15 15-3-3-3 3", key: "15xj92" }]]);
-const IJA = ee("Flame", [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z", key: "96xj49" }]]);
 const cJA = ee("Flower2", [["path", { d: "M12 5a3 3 0 1 1 3 3m-3-3a3 3 0 1 0-3 3m3-3v1M9 8a3 3 0 1 0 3 3M9 8h1m5 0a3 3 0 1 1-3 3m3-3h-1m-2 3v-1", key: "3pnvol" }], ["circle", { cx: "12", cy: "8", r: "2", key: "1822b1" }], ["path", { d: "M12 10v12", key: "6ubwww" }], ["path", { d: "M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5Z", key: "9hd38g" }], ["path", { d: "M12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z", key: "ufn41s" }]]);
 const tT = ee("Footprints", [["path", { d: "M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z", key: "1dudjm" }], ["path", { d: "M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z", key: "l2t8xc" }], ["path", { d: "M16 17h4", key: "1dejxt" }], ["path", { d: "M4 13h4", key: "1bwh8b" }]]);
-const CJA = ee("Frame", [["line", { x1: "22", x2: "2", y1: "6", y2: "6", key: "15w7dq" }], ["line", { x1: "22", x2: "2", y1: "18", y2: "18", key: "1ip48p" }], ["line", { x1: "6", x2: "6", y1: "2", y2: "22", key: "a2lnyx" }], ["line", { x1: "18", x2: "18", y1: "2", y2: "22", key: "8vb6jd" }]]);
-const a8 = ee("Gauge", [["path", { d: "m12 14 4-4", key: "9kzdfg" }], ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]]);
 const Jl = ee("Gift", [["rect", { x: "3", y: "8", width: "18", height: "4", rx: "1", key: "bkv52" }], ["path", { d: "M12 8v13", key: "1c76mn" }], ["path", { d: "M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7", key: "6wjy6b" }], ["path", { d: "M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5", key: "1ihvrl" }]]);
 const uJA = ee("GlassWater", [["path", { d: "M5.116 4.104A1 1 0 0 1 6.11 3h11.78a1 1 0 0 1 .994 1.105L17.19 20.21A2 2 0 0 1 15.2 22H8.8a2 2 0 0 1-2-1.79z", key: "p55z4y" }], ["path", { d: "M6 12a5 5 0 0 1 6 0 5 5 0 0 0 6 0", key: "mjntcy" }]]);
 const BJA = ee("Globe", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20", key: "13o1zl" }], ["path", { d: "M2 12h20", key: "9i4pu4" }]]);
 const Bp = ee("Hand", [["path", { d: "M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2", key: "1fvzgz" }], ["path", { d: "M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2", key: "1kc0my" }], ["path", { d: "M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8", key: "10h0bg" }], ["path", { d: "M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15", key: "1s1gnw" }]]);
-const EJA = ee("HeartCrack", [["path", { d: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z", key: "c3ymky" }], ["path", { d: "m12 13-1-1 2-2-3-3 2-2", key: "xjdxli" }]]);
 const QJA = ee("HeartPulse", [["path", { d: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z", key: "c3ymky" }], ["path", { d: "M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27", key: "1uw2ng" }]]);
 const wr = ee("Heart", [["path", { d: "M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z", key: "c3ymky" }]]);
 const dJA = ee("Hourglass", [["path", { d: "M5 22h14", key: "ehvnwv" }], ["path", { d: "M5 2h14", key: "pdyrp9" }], ["path", { d: "M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22", key: "1d314k" }], ["path", { d: "M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2", key: "1vvvr6" }]]);
 const Mc = ee("House", [["path", { d: "M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8", key: "5wwlr5" }], ["path", { d: "M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z", key: "1d0kgt" }]]);
-const hJA = ee("ImageDown", [["path", { d: "M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21", key: "9csbqa" }], ["path", { d: "m14 19 3 3v-5.5", key: "9ldu5r" }], ["path", { d: "m17 22 3-3", key: "1nkfve" }], ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }]]);
 const KC = ee("ImagePlus", [["path", { d: "M16 5h6", key: "1vod17" }], ["path", { d: "M19 2v6", key: "4bpg5p" }], ["path", { d: "M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5", key: "1ue2ih" }], ["path", { d: "m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21", key: "1xmnt7" }], ["circle", { cx: "9", cy: "9", r: "2", key: "af1f0g" }]]);
 const fJA = ee("Images", [["path", { d: "M18 22H4a2 2 0 0 1-2-2V6", key: "pblm9e" }], ["path", { d: "m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18", key: "nf6bnh" }], ["circle", { cx: "12", cy: "8", r: "2", key: "1822b1" }], ["rect", { width: "16", height: "16", x: "6", y: "2", rx: "2", key: "12espp" }]]);
 const mJA = ee("Info", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "M12 16v-4", key: "1dtifu" }], ["path", { d: "M12 8h.01", key: "e9boi3" }]]);
 const pJA = ee("KeyRound", [["path", { d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z", key: "1s6t7t" }], ["circle", { cx: "16.5", cy: "7.5", r: ".5", fill: "currentColor", key: "w0ekpg" }]]);
 const wJA = ee("Languages", [["path", { d: "m5 8 6 6", key: "1wu5hv" }], ["path", { d: "m4 14 6-6 2-3", key: "1k1g8d" }], ["path", { d: "M2 5h12", key: "or177f" }], ["path", { d: "M7 2h1", key: "1t2jsx" }], ["path", { d: "m22 22-5-10-5 10", key: "don7ne" }], ["path", { d: "M14 18h6", key: "1m8k6r" }]]);
 const naA = ee("LayoutGrid", [["rect", { width: "7", height: "7", x: "3", y: "3", rx: "1", key: "1g98yp" }], ["rect", { width: "7", height: "7", x: "14", y: "3", rx: "1", key: "6d4xhi" }], ["rect", { width: "7", height: "7", x: "14", y: "14", rx: "1", key: "nxv5o0" }], ["rect", { width: "7", height: "7", x: "3", y: "14", rx: "1", key: "1bb6yr" }]]);
-const yJA = ee("Lightbulb", [["path", { d: "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5", key: "1gvzjb" }], ["path", { d: "M9 18h6", key: "x1upvd" }], ["path", { d: "M10 22h4", key: "ceow96" }]]);
 const saA = ee("ListChecks", [["path", { d: "m3 17 2 2 4-4", key: "1jhpwq" }], ["path", { d: "m3 7 2 2 4-4", key: "1obspn" }], ["path", { d: "M13 6h8", key: "15sg57" }], ["path", { d: "M13 12h8", key: "h98zly" }], ["path", { d: "M13 18h8", key: "oe0vm4" }]]);
 const aaA = ee("ListTodo", [["rect", { x: "3", y: "5", width: "6", height: "6", rx: "1", key: "1defrl" }], ["path", { d: "m3 17 2 2 4-4", key: "1jhpwq" }], ["path", { d: "M13 6h8", key: "15sg57" }], ["path", { d: "M13 12h8", key: "h98zly" }], ["path", { d: "M13 18h8", key: "oe0vm4" }]]);
 const DJA = ee("LockOpen", [["rect", { width: "18", height: "11", x: "3", y: "11", rx: "2", ry: "2", key: "1w4ew1" }], ["path", { d: "M7 11V7a5 5 0 0 1 9.9-1", key: "1mm8w8" }]]);
 const Hi = ee("Lock", [["rect", { width: "18", height: "11", x: "3", y: "11", rx: "2", ry: "2", key: "1w4ew1" }], ["path", { d: "M7 11V7a5 5 0 0 1 10 0v4", key: "fwvmzm" }]]);
-const bJA = ee("MailOpen", [["path", { d: "M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z", key: "1jhwl8" }], ["path", { d: "m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10", key: "1qfld7" }]]);
 const eG = ee("Mail", [["rect", { width: "20", height: "16", x: "2", y: "4", rx: "2", key: "18n3k1" }], ["path", { d: "m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7", key: "1ocrg3" }]]);
 const EM = ee("MapPin", [["path", { d: "M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0", key: "1r0f0z" }], ["circle", { cx: "12", cy: "10", r: "3", key: "ilqhr7" }]]);
 const SJA = ee("MapPinned", [["path", { d: "M18 8c0 3.613-3.869 7.429-5.393 8.795a1 1 0 0 1-1.214 0C9.87 15.429 6 11.613 6 8a6 6 0 0 1 12 0", key: "11u0oz" }], ["circle", { cx: "12", cy: "8", r: "2", key: "1822b1" }], ["path", { d: "M8.714 14h-3.71a1 1 0 0 0-.948.683l-2.004 6A1 1 0 0 0 3 22h18a1 1 0 0 0 .948-1.316l-2-6a1 1 0 0 0-.949-.684h-3.712", key: "q8zwxj" }]]);
@@ -52975,7 +52915,6 @@ const oaA = ee("MessagesSquare", [["path", { d: "M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 
 const o8 = ee("MicOff", [["line", { x1: "2", x2: "22", y1: "2", y2: "22", key: "a6p6uj" }], ["path", { d: "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2", key: "80xlxr" }], ["path", { d: "M5 10v2a7 7 0 0 0 12 5", key: "p2k8kg" }], ["path", { d: "M15 9.34V5a3 3 0 0 0-5.68-1.33", key: "1gzdoj" }], ["path", { d: "M9 9v3a3 3 0 0 0 5.12 2.12", key: "r2i35w" }], ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]]);
 const raA = ee("Mic", [["path", { d: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", key: "131961" }], ["path", { d: "M19 10v2a7 7 0 0 1-14 0v-2", key: "1vc78b" }], ["line", { x1: "12", x2: "12", y1: "19", y2: "22", key: "x3vr5v" }]]);
 const gaA = ee("Minus", [["path", { d: "M5 12h14", key: "1ays0h" }]]);
-const LJA = ee("MoonStar", [["path", { d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9", key: "4ay0iu" }], ["path", { d: "M20 3v4", key: "1olli1" }], ["path", { d: "M22 5h-4", key: "1gvqau" }]]);
 const laA = ee("Moon", [["path", { d: "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z", key: "a7tn18" }]]);
 const sT = ee("Music2", [["circle", { cx: "8", cy: "18", r: "4", key: "1fc0mg" }], ["path", { d: "M12 18V2l7 4", key: "g04rme" }]]);
 const aT = ee("Newspaper", [["path", { d: "M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2", key: "7pis2x" }], ["path", { d: "M18 14h-8", key: "sponae" }], ["path", { d: "M15 18h-5", key: "95g1m2" }], ["path", { d: "M10 6h8v4h-8V6Z", key: "smlsk5" }]]);
@@ -52984,9 +52923,7 @@ const Sb = ee("Package", [["path", { d: "M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 2
 const r8 = ee("Palette", [["circle", { cx: "13.5", cy: "6.5", r: ".5", fill: "currentColor", key: "1okk4w" }], ["circle", { cx: "17.5", cy: "10.5", r: ".5", fill: "currentColor", key: "f64h9f" }], ["circle", { cx: "8.5", cy: "7.5", r: ".5", fill: "currentColor", key: "fotxhn" }], ["circle", { cx: "6.5", cy: "12.5", r: ".5", fill: "currentColor", key: "qy21gx" }], ["path", { d: "M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z", key: "12rzf8" }]]);
 const rT = ee("Pause", [["rect", { x: "14", y: "4", width: "4", height: "16", rx: "1", key: "zuxfzm" }], ["rect", { x: "6", y: "4", width: "4", height: "16", rx: "1", key: "1okwgv" }]]);
 const NJA = ee("PawPrint", [["circle", { cx: "11", cy: "4", r: "2", key: "vol9p0" }], ["circle", { cx: "18", cy: "8", r: "2", key: "17gozi" }], ["circle", { cx: "20", cy: "16", r: "2", key: "1v9bxh" }], ["path", { d: "M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z", key: "1ydw1z" }]]);
-const kJA = ee("PenLine", [["path", { d: "M12 20h9", key: "t2du7b" }], ["path", { d: "M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z", key: "1ykcvy" }]]);
 const gT = ee("Pencil", [["path", { d: "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z", key: "1a8usu" }], ["path", { d: "m15 5 4 4", key: "1mk7zo" }]]);
-const vJA = ee("PhoneMissed", [["line", { x1: "22", x2: "16", y1: "2", y2: "8", key: "1xzwqn" }], ["line", { x1: "16", x2: "22", y1: "2", y2: "8", key: "13zxdn" }], ["path", { d: "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z", key: "foiqr5" }]]);
 const tG = ee("PhoneOff", [["path", { d: "M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91", key: "z86iuo" }], ["line", { x1: "22", x2: "2", y1: "2", y2: "22", key: "11kh81" }]]);
 const vE = ee("Phone", [["path", { d: "M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z", key: "foiqr5" }]]);
 const IaA = ee("Pin", [["path", { d: "M12 17v5", key: "bb1du9" }], ["path", { d: "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z", key: "1nkz8b" }]]);
@@ -52994,13 +52931,10 @@ const vQ = ee("Play", [["polygon", { points: "6 3 20 12 6 21 6 3", key: "1oa8hb"
 const lT = ee("Plug", [["path", { d: "M12 22v-5", key: "1ega77" }], ["path", { d: "M9 8V2", key: "14iosj" }], ["path", { d: "M15 8V2", key: "18g5xt" }], ["path", { d: "M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z", key: "osxo6l" }]]);
 const ks = ee("Plus", [["path", { d: "M5 12h14", key: "1ays0h" }], ["path", { d: "M12 5v14", key: "s699le" }]]);
 const caA = ee("Quote", [["path", { d: "M16 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z", key: "rib7q0" }], ["path", { d: "M5 3a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2 1 1 0 0 1 1 1v1a2 2 0 0 1-2 2 1 1 0 0 0-1 1v2a1 1 0 0 0 1 1 6 6 0 0 0 6-6V5a2 2 0 0 0-2-2z", key: "1ymkrd" }]]);
-const RJA = ee("Radio", [["path", { d: "M4.9 19.1C1 15.2 1 8.8 4.9 4.9", key: "1vaf9d" }], ["path", { d: "M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5", key: "u1ii0m" }], ["circle", { cx: "12", cy: "12", r: "2", key: "1c9p78" }], ["path", { d: "M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5", key: "1j5fej" }], ["path", { d: "M19.1 4.9C23 8.8 23 15.1 19.1 19", key: "10b0cb" }]]);
 const IT = ee("RefreshCw", [["path", { d: "M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", key: "v9h5vc" }], ["path", { d: "M21 3v5h-5", key: "1q7to0" }], ["path", { d: "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", key: "3uifl3" }], ["path", { d: "M8 16H3v5", key: "1cv678" }]]);
 const FJA = ee("Repeat2", [["path", { d: "m2 9 3-3 3 3", key: "1ltn5i" }], ["path", { d: "M13 18H7a2 2 0 0 1-2-2V6", key: "1r6tfw" }], ["path", { d: "m22 15-3 3-3-3", key: "4rnwn2" }], ["path", { d: "M11 6h6a2 2 0 0 1 2 2v10", key: "2f72bc" }]]);
-const xJA = ee("Reply", [["polyline", { points: "9 17 4 12 9 7", key: "hvgpf2" }], ["path", { d: "M20 18v-2a4 4 0 0 0-4-4H4", key: "5vmcpk" }]]);
 const Mb = ee("RotateCcw", [["path", { d: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", key: "1357e3" }], ["path", { d: "M3 3v5h5", key: "1xhq8a" }]]);
 const GJA = ee("RotateCw", [["path", { d: "M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8", key: "1p45f6" }], ["path", { d: "M21 3v5h-5", key: "1q7to0" }]]);
-const UJA = ee("Scissors", [["circle", { cx: "6", cy: "6", r: "3", key: "1lh9wr" }], ["path", { d: "M8.12 8.12 12 12", key: "1alkpv" }], ["path", { d: "M20 4 8.12 15.88", key: "xgtan2" }], ["circle", { cx: "6", cy: "18", r: "3", key: "fqmcym" }], ["path", { d: "M14.8 14.8 20 20", key: "ptml3r" }]]);
 const Yl = ee("Search", [["circle", { cx: "11", cy: "11", r: "8", key: "4ej97u" }], ["path", { d: "m21 21-4.3-4.3", key: "1qie3q" }]]);
 const CaA = ee("Send", [["path", { d: "M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z", key: "1ffxy3" }], ["path", { d: "m21.854 2.147-10.94 10.939", key: "12cjpa" }]]);
 const uaA = ee("Settings", [["path", { d: "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z", key: "1qme2f" }], ["circle", { cx: "12", cy: "12", r: "3", key: "1v7zrd" }]]);
@@ -53011,7 +52945,6 @@ const BaA = ee("Shirt", [["path", { d: "M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46
 const CT = ee("ShoppingBag", [["path", { d: "M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z", key: "hou9p0" }], ["path", { d: "M3 6h18", key: "d0wm0j" }], ["path", { d: "M16 10a4 4 0 0 1-8 0", key: "1ltviw" }]]);
 const YJA = ee("Signal", [["path", { d: "M2 20h.01", key: "4haj6o" }], ["path", { d: "M7 20v-4", key: "j294jx" }], ["path", { d: "M12 20v-8", key: "i3yub9" }], ["path", { d: "M17 20V8", key: "1tkaf5" }], ["path", { d: "M22 4v16", key: "sih9yq" }]]);
 const TJA = ee("SkipForward", [["polygon", { points: "5 4 15 12 5 20 5 4", key: "16p6eg" }], ["line", { x1: "19", x2: "19", y1: "5", y2: "19", key: "futhcm" }]]);
-const OJA = ee("Smartphone", [["rect", { width: "14", height: "20", x: "5", y: "2", rx: "2", ry: "2", key: "1yt0o3" }], ["path", { d: "M12 18h.01", key: "mhygvu" }]]);
 const EaA = ee("Smile", [["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }], ["path", { d: "M8 14s1.5 2 4 2 4-2 4-2", key: "1y1vjs" }], ["line", { x1: "9", x2: "9.01", y1: "9", y2: "9", key: "yxxnd0" }], ["line", { x1: "15", x2: "15.01", y1: "9", y2: "9", key: "1p4y9e" }]]);
 const Jn = ee("Sparkles", [["path", { d: "M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z", key: "4pj2yx" }], ["path", { d: "M20 3v4", key: "1olli1" }], ["path", { d: "M22 5h-4", key: "1gvqau" }], ["path", { d: "M4 17v2", key: "vumght" }], ["path", { d: "M5 18H3", key: "zchphs" }]]);
 const uT = ee("Star", [["path", { d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z", key: "r04s7s" }]]);
@@ -53019,7 +52952,6 @@ const HJA = ee("Store", [["path", { d: "m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2
 const QM = ee("Sun", [["circle", { cx: "12", cy: "12", r: "4", key: "4exip2" }], ["path", { d: "M12 2v2", key: "tus03m" }], ["path", { d: "M12 20v2", key: "1lh1kg" }], ["path", { d: "m4.93 4.93 1.41 1.41", key: "149t6j" }], ["path", { d: "m17.66 17.66 1.41 1.41", key: "ptbguv" }], ["path", { d: "M2 12h2", key: "1t8f8n" }], ["path", { d: "M20 12h2", key: "1q8mjw" }], ["path", { d: "m6.34 17.66-1.41 1.41", key: "1m8zz5" }], ["path", { d: "m19.07 4.93-1.41 1.41", key: "1shlcs" }]]);
 const _JA = ee("Sunrise", [["path", { d: "M12 2v8", key: "1q4o3n" }], ["path", { d: "m4.93 10.93 1.41 1.41", key: "2a7f42" }], ["path", { d: "M2 18h2", key: "j10viu" }], ["path", { d: "M20 18h2", key: "wocana" }], ["path", { d: "m19.07 10.93-1.41 1.41", key: "15zs5n" }], ["path", { d: "M22 22H2", key: "19qnx5" }], ["path", { d: "m8 6 4-4 4 4", key: "ybng9g" }], ["path", { d: "M16 18a4 4 0 0 0-8 0", key: "1lzouq" }]]);
 const WJA = ee("Sunset", [["path", { d: "M12 10V2", key: "16sf7g" }], ["path", { d: "m4.93 10.93 1.41 1.41", key: "2a7f42" }], ["path", { d: "M2 18h2", key: "j10viu" }], ["path", { d: "M20 18h2", key: "wocana" }], ["path", { d: "m19.07 10.93-1.41 1.41", key: "15zs5n" }], ["path", { d: "M22 22H2", key: "19qnx5" }], ["path", { d: "m16 6-4 4-4-4", key: "6wukr" }], ["path", { d: "M16 18a4 4 0 0 0-8 0", key: "1lzouq" }]]);
-const QaA = ee("Thermometer", [["path", { d: "M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z", key: "17jzev" }]]);
 const Vs = ee("Trash2", [["path", { d: "M3 6h18", key: "d0wm0j" }], ["path", { d: "M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6", key: "4alrt4" }], ["path", { d: "M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2", key: "v07s0e" }], ["line", { x1: "10", x2: "10", y1: "11", y2: "17", key: "1uufr5" }], ["line", { x1: "14", x2: "14", y1: "11", y2: "17", key: "xtxkd" }]]);
 const daA = ee("TrendingDown", [["polyline", { points: "22 17 13.5 8.5 8.5 13.5 2 7", key: "1r2t7k" }], ["polyline", { points: "16 17 22 17 22 11", key: "11uiuu" }]]);
 const haA = ee("TrendingUp", [["polyline", { points: "22 7 13.5 15.5 8.5 10.5 2 17", key: "126l90" }], ["polyline", { points: "16 7 22 7 22 13", key: "kwv8wd" }]]);
@@ -53031,7 +52963,6 @@ const RQ = ee("Users", [["path", { d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2
 const ZJA = ee("UtensilsCrossed", [["path", { d: "m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8", key: "n7qcjb" }], ["path", { d: "M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7", key: "d0u48b" }], ["path", { d: "m2.1 21.8 6.4-6.3", key: "yn04lh" }], ["path", { d: "m19 5-7 7", key: "194lzd" }]]);
 const qJA = ee("Utensils", [["path", { d: "M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2", key: "cjf0a3" }], ["path", { d: "M7 2v20", key: "1473qp" }], ["path", { d: "M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7", key: "j28e5" }]]);
 const paA = ee("Volume2", [["path", { d: "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", key: "uqj9uw" }], ["path", { d: "M16 9a5 5 0 0 1 0 6", key: "1q6k2b" }], ["path", { d: "M19.364 18.364a9 9 0 0 0 0-12.728", key: "ijwkga" }]]);
-const VJA = ee("VolumeX", [["path", { d: "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z", key: "uqj9uw" }], ["line", { x1: "22", x2: "16", y1: "9", y2: "15", key: "1ewh16" }], ["line", { x1: "16", x2: "22", y1: "9", y2: "15", key: "5ykzw1" }]]);
 const Ep = ee("Wallet", [["path", { d: "M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1", key: "18etb6" }], ["path", { d: "M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4", key: "xoc0q4" }]]);
 const PJA = ee("Wind", [["path", { d: "M12.8 19.6A2 2 0 1 0 14 16H2", key: "148xed" }], ["path", { d: "M17.5 8a2.5 2.5 0 1 1 2 4H2", key: "1u4tom" }], ["path", { d: "M9.8 4.4A2 2 0 1 1 11 8H2", key: "75valh" }]]);
 const rn = ee("X", [["path", { d: "M18 6 6 18", key: "1bl5f8" }], ["path", { d: "m6 6 12 12", key: "d8bk6v" }]]);
@@ -53089,11 +53020,6 @@ function XJA() {
 function Ut({ icon: e, color: A, title: t, desc: i, right: n, onClick: s }) {
   const a = o.jsxs(o.Fragment, { children: [e && o.jsx("span", { className: "ic", style: { background: A ?? "var(--accent)" }, children: e }), o.jsxs("span", { className: "grow", children: [o.jsx("span", { style: { display: "block" }, children: t }), i && o.jsx("span", { className: "small muted", children: i })] }), n] });
   return s ? o.jsx("button", { className: "list-item", onClick: s, style: { cursor: "pointer" }, children: a }) : o.jsx("div", { className: "list-item", children: a });
-}
-function xB({ locked: e, hint: A, peek: t = false, children: i }) {
-  return e ? o.jsxs("div", { className: `lock-wrap${t ? " peek" : ""}`, title: A, onClickCapture: t ? void 0 : (n) => {
-    n.preventDefault(), n.stopPropagation(), _A.toast({ title: "還沒解鎖", body: A });
-  }, children: [i, o.jsx("span", { className: "lock-badge", "aria-hidden": "true", children: o.jsx(Hi, { size: 11 }) }), o.jsxs("span", { className: "lock-hint", children: [o.jsx(Hi, { size: 11, "aria-hidden": "true" }), o.jsx("span", { children: A })] })] }) : o.jsx(o.Fragment, { children: i });
 }
 function $JA(e, A, t) {
   const i = t.bounds.width > 0 ? t.pixelWidth / t.bounds.width : 0, n = t.bounds.height > 0 ? t.pixelHeight / t.bounds.height : 0;
@@ -53303,28 +53229,53 @@ function E1A({ fx: e, paused: A }) {
     const g = Math.min(2, window.devicePixelRatio || 1);
     let I = 0, C = 0;
     const B = () => {
+      if (I === i.clientWidth && C === i.clientHeight) return;
       I = i.clientWidth, C = i.clientHeight, i.width = Math.round(I * g), i.height = Math.round(C * g), n.setTransform(g, 0, 0, g, 0, 0), Sl.bump();
     };
     B();
     const c = new ResizeObserver(B);
     c.observe(i);
     const E = getComputedStyle(document.documentElement), d = ["--cy-cyan", "--cy-mag", "--cy-ember"].map((S) => E.getPropertyValue(S).trim() || "#19f0ff"), f = yaA(11), m = Array.from({ length: 38 }, (S, b) => ({ x: f(), y: f(), v: 0.12 + f() * 0.38, s: 1 + f() * 2.2, c: d[b % 7 === 0 ? 2 : b % 3 === 0 ? 1 : 0], ch: f() < 0.35 ? "0123456789ABCDEF"[Math.floor(f() * 16)] : "", ph: f() * 6.28 }));
+    // Render the 38 constant glyphs and glows once. Every frame varies only
+    // their coordinates and alpha. In particular, do not blur 38 layers
+    // over the full viewport for each animation frame.
+    const tiles = document.createElement("canvas");
+    const side = Math.ceil(40 * g), columns = 8;
+    tiles.width = columns * side;
+    tiles.height = Math.ceil(m.length / columns) * side;
+    const ink = tiles.getContext("2d");
+    if (!ink) return () => { c.disconnect(); r(); s(); };
+    ink.font = "600 9px ui-monospace, Menlo, monospace";
+    ink.shadowBlur = 8;
+    m.forEach((b, index) => {
+      b.left = index % columns * side;
+      b.top = Math.floor(index / columns) * side;
+      ink.setTransform(g, 0, 0, g, b.left + 16 * g, b.top + 23 * g);
+      ink.fillStyle = ink.shadowColor = b.c;
+      if (b.ch) ink.fillText(b.ch, 0, 0);
+      else ink.fillRect(0, 0, b.s, b.s);
+    });
     let p = 0;
-    const y = (S) => {
-      if (!document.hidden) {
-        n.clearRect(0, 0, I, C), n.font = "600 9px ui-monospace, Menlo, monospace";
+    const y = time => {
+      if (I && C && !document.hidden) {
+        n.clearRect(0, 0, I, C);
         for (const b of m) {
-          let L = (b.y * C - S / 16 * b.v) % C;
-          L < 0 && (L += C), n.globalAlpha = 0.22 + 0.55 * Math.max(0, Math.sin(S / 700 + b.ph)), n.fillStyle = b.c, n.shadowColor = b.c, n.shadowBlur = 8, b.ch ? n.fillText(b.ch, b.x * I, L) : n.fillRect(b.x * I, L, b.s, b.s);
+          let top = (b.y * C - time / 16 * b.v) % C;
+          if (top < 0) top += C;
+          n.globalAlpha = 0.22 + 0.55 * Math.max(0, Math.sin(time / 700 + b.ph));
+          n.drawImage(tiles, b.left, b.top, side, side, b.x * I - 16, top - 23, side / g, side / g);
         }
-        n.globalAlpha = 1, n.shadowBlur = 0;
+        n.globalAlpha = 1;
+        Sl.bump();
       }
-      document.hidden || Sl.bump(), p = requestAnimationFrame(y);
+      p = requestAnimationFrame(y);
     };
     return p = requestAnimationFrame(y), () => {
-      cancelAnimationFrame(p), c.disconnect(), r(), s();
+      cancelAnimationFrame(p);
+      tiles.width = tiles.height = 1;
+      c.disconnect(); r(); s();
     };
-  }, [e, A]), o.jsxs("div", { className: "cy-backdrop", "aria-hidden": "true", children: [o.jsx("div", { className: "glow" }), o.jsx(B1A, {}), o.jsx("div", { className: "grid" }), o.jsx("canvas", { ref: t })] });
+  }, [e, A]), o.jsxs("div", { className: "cy-backdrop", "aria-hidden": "true", "data-paused": A || e === "lite" || undefined, children: [o.jsx("div", { className: "glow" }), o.jsx(B1A, {}), o.jsx("div", { className: "grid" }), o.jsx("canvas", { ref: t })] });
 }
 function Q1A(e) {
   let A = e;
@@ -53346,6 +53297,7 @@ function h1A({ ui: e, fx: A, paused: t }) {
     const I = Math.min(2, window.devicePixelRatio || 1);
     let C = 0, B = 0;
     const c = () => {
+      if (C === n.clientWidth && B === n.clientHeight) return;
       C = n.clientWidth, B = n.clientHeight, n.width = Math.round(C * I), n.height = Math.round(B * I), s.setTransform(I, 0, 0, I, 0, 0), Sl.bump();
     };
     c();
@@ -53384,7 +53336,7 @@ function h1A({ ui: e, fx: A, paused: t }) {
     return J = requestAnimationFrame(R), () => {
       cancelAnimationFrame(J), E.disconnect(), g(), a();
     };
-  }, [e, A, t]), o.jsxs("div", { className: "ui-backdrop", "aria-hidden": "true", children: [o.jsx("i", { className: "aur a1" }), o.jsx("i", { className: "aur a2" }), o.jsx("i", { className: "aur a3" }), o.jsx("canvas", { ref: i })] });
+  }, [e, A, t]), o.jsxs("div", { className: "ui-backdrop", "aria-hidden": "true", "data-paused": t || A === "lite" || undefined, children: [o.jsx("i", { className: "aur a1" }), o.jsx("i", { className: "aur a2" }), o.jsx("i", { className: "aur a3" }), o.jsx("canvas", { ref: i })] });
 }
 function f1A(e) {
   let A = e;
@@ -53470,11 +53422,6 @@ function SaA(e) {
     });
   }, [e, s]), { rel: A, reload: s };
 }
-function k1A(e, A) {
-  M.useEffect(() => _A.onEvent((t) => {
-    t.type === "stage_up" && (!e || t.characterId === e) && A({ characterId: t.characterId, stage: t.stage, stageName: t.stageName });
-  }), [e]);
-}
 function v1A() {
   const [e, A] = M.useState(null);
   M.useEffect(() => {
@@ -53499,136 +53446,8 @@ function v1A() {
   }, []);
   return { signin: e, claim: t };
 }
-function R1A(e) {
-  return e?.enabled ? `presence-${e.presence}` : "";
-}
-let ny = null;
-function F1A(e) {
-  let A = 0;
-  for (const t of e) A = (A * 31 + t.codePointAt(0)) % 360;
-  return A;
-}
-const Q8 = ["linear-gradient(135deg, #6d5bd0, #2f2a5e)", "linear-gradient(135deg, #e0748c, #6b2f4f)", "linear-gradient(135deg, #3f8fd8, #1c3b6b)", "linear-gradient(135deg, #e39a55, #7a3b2a)", "linear-gradient(135deg, #3aa59a, #1d4a52)", "linear-gradient(135deg, #8b6fd6, #c2618f)"];
-function x1A(e) {
-  return e.artwork ? { backgroundImage: `url(${e.artwork})` } : { background: Q8[F1A(e.title + (e.artist ?? "")) % Q8.length] };
-}
-function MaA(e) {
-  const A = M.useRef(null), [t, i] = M.useState(false), [n, s] = M.useState(0);
-  return M.useEffect(() => () => A.current?.pause(), []), { playing: t, progress: n, toggle: () => {
-    if (e) {
-      if (!A.current) {
-        const r = new Audio(e);
-        r.ontimeupdate = () => s(r.duration ? r.currentTime / r.duration : 0), r.onplay = () => i(true), r.onpause = () => i(false), r.onended = () => {
-          i(false), s(0);
-        }, A.current = r;
-      }
-      if (!A.current.paused) {
-        A.current.pause();
-        return;
-      }
-      ny && ny !== A.current && ny.pause(), ny = A.current, A.current.play().catch(() => i(false));
-    }
-  } };
-}
-function G1A({ song: e, mine: A, note: t }) {
-  const { playing: i, progress: n, toggle: s } = MaA(e.previewUrl), a = [e.artist, e.album].filter(Boolean).join(" · ");
-  return o.jsxs("div", { className: `song ${i ? "playing" : ""}`, children: [o.jsx("div", { className: "art-bg", style: x1A(e) }), o.jsxs("div", { className: "body", children: [o.jsx("div", { className: `art ${e.artwork ? "" : "vinyl"}`, style: e.artwork ? { backgroundImage: `url(${e.artwork})` } : void 0 }), o.jsxs("div", { className: "info", children: [o.jsx("div", { className: "kicker", children: A ? "你分享的歌" : "分享了一首歌" }), o.jsx("div", { className: "t", children: e.title }), a && o.jsx("div", { className: "a", children: a })] }), e.previewUrl && o.jsx("button", { className: "play", onClick: s, "aria-label": i ? "暫停試聽" : "試聽 30 秒", children: i ? o.jsx(rT, { size: 17, fill: "currentColor" }) : o.jsx(vQ, { size: 17, fill: "currentColor", style: { marginLeft: 2 } }) })] }), e.previewUrl && o.jsx("div", { className: "bar", style: { "--p": `${Math.round(n * 100)}%` }, children: o.jsx("i", {}) }), t && o.jsxs("div", { className: "memo", children: ["「", t, "」"] }), o.jsxs("div", { className: "links", children: [o.jsx("a", { href: e.links.apple, target: "_blank", rel: "noreferrer", children: "Apple Music" }), o.jsx("a", { href: e.links.spotify, target: "_blank", rel: "noreferrer", children: "Spotify" }), o.jsx("a", { href: e.links.youtube, target: "_blank", rel: "noreferrer", children: "YouTube" })] })] });
-}
-const U1A = { frost: { "--cs-frost-light": FB(qq("light")), "--cs-frost-shade": FB(qq("shade")) }, raindrop: { "--cs-rain-a": FB(Vq(7, 46, 300, 420)), "--cs-rain-b": FB(Vq(23, 30, 380, 520)) }, caustic: { "--cs-caus-a": FB(Pq(4, 360)), "--cs-caus-b": FB(Pq(9, 520)) } }, j1A = jjA(9), J1A = qsA(5, 24), Y1A = qsA(12, 14), d8 = "M50 86 C20 62 4 46 4 27 C4 13 15 4 27 4 C37 4 45 9 50 18 C55 9 63 4 73 4 C85 4 96 13 96 27 C96 46 80 62 50 86 Z";
-function h8({ list: e, scale: A = 1 }) {
-  return o.jsx(o.Fragment, { children: e.map((t, i) => o.jsx("svg", { className: `cs-star cs-bg ${t.twinkle ? "tw" : ""} ${t.tone < 0.42 ? "dim" : ""}`, viewBox: "-10 -10 20 20", style: { left: `${t.x}%`, top: `${t.y}%`, width: t.size * A, height: t.size * A, opacity: 0.5 + t.tone * 0.45, animationDelay: `-${t.delay}s` }, children: o.jsx("polygon", { points: j1A, fill: "currentColor" }) }, i)) });
-}
-function Wv({ className: e, d: A }) {
-  return o.jsx("div", { className: `cs-wave ${e}`, children: o.jsx("svg", { viewBox: "0 0 1200 200", preserveAspectRatio: "none", fill: "currentColor", children: o.jsx("path", { d: A }) }) });
-}
-const T1A = "M0 60 C150 20 300 100 600 60 C750 20 900 100 1200 60 V200 H0 Z", O1A = "M0 70 C100 110 200 30 300 70 C400 110 500 30 600 70 C700 110 800 30 900 70 C1000 110 1100 30 1200 70 V200 H0 Z", H1A = "M0 50 C75 80 225 20 300 50 C375 80 525 20 600 50 C675 80 825 20 900 50 C975 80 1125 20 1200 50 V200 H0 Z";
-function _1A() {
-  return o.jsxs(o.Fragment, { children: [o.jsxs("svg", { className: "cs-doodle d1", viewBox: "0 0 60 60", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("path", { d: "M30 54V26" }), o.jsx("path", { d: "M30 34c-2-10-10-14-18-12 0 9 7 15 18 12Z" }), o.jsx("path", { d: "M30 28c1-10 8-15 17-14 1 9-5 16-17 14Z" })] }), o.jsxs("svg", { className: "cs-doodle d2", viewBox: "0 0 60 60", fill: "none", stroke: "currentColor", strokeWidth: "2", strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("path", { d: "M12 26h30v12a12 12 0 0 1-12 12h-6a12 12 0 0 1-12-12Z" }), o.jsx("path", { d: "M42 30h4a5 5 0 0 1 0 10h-4" }), o.jsx("path", { d: "M22 18c-2-3 2-5 0-8M32 18c-2-3 2-5 0-8" })] })] });
-}
-function W1A({ style: e, scan: A }) {
-  if (e === "default") return null;
-  let t = null;
-  return e === "ink" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-cloud" }), o.jsx("div", { className: "cs-grain" })] }) : e === "paper" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-cloud" }), o.jsx("div", { className: "cs-grain" }), o.jsx("div", { className: "cs-scan" })] }) : e === "glass" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-blob b1" }), o.jsx("div", { className: "cs-blob b2" }), o.jsx("div", { className: "cs-blob b3" })] }) : e === "dream" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-blob b1" }), o.jsx("div", { className: "cs-blob b2" }), o.jsx("div", { className: "cs-blob b3" }), o.jsx("div", { className: "cs-caustic" }), o.jsx("div", { className: "cs-float f1" }), o.jsx("div", { className: "cs-float f2" }), o.jsx("div", { className: "cs-float f3" }), o.jsx("div", { className: "cs-grain" }), A && o.jsx("div", { className: "cs-scan" })] }) : e === "neon" ? t = o.jsx("div", { className: "cs-holo" }) : e === "morandi" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-grain" }), o.jsx(_1A, {})] }) : e === "terminal" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-sweep" }), o.jsx("div", { className: "cs-crt" }), o.jsx("div", { className: "cs-scan" })] }) : e === "tide" ? t = o.jsxs(o.Fragment, { children: [o.jsx(Wv, { className: "w1", d: T1A }), o.jsx(Wv, { className: "w2", d: O1A }), o.jsx(Wv, { className: "w3", d: H1A }), o.jsx("div", { className: "cs-glint g1" }), o.jsx("div", { className: "cs-glint g2" }), o.jsx("div", { className: "cs-glint g3" }), o.jsx("div", { className: "cs-glint g4" }), o.jsx("div", { className: "cs-drop p1" }), o.jsx("div", { className: "cs-drop p2" }), o.jsx("div", { className: "cs-drop p3" }), o.jsx("div", { className: "cs-grain" })] }) : e === "frost" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-frost-shade cs-bg" }), o.jsx("div", { className: "cs-frost-light cs-bg" })] }) : e === "raindrop" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-rain a cs-bg" }), o.jsx("div", { className: "cs-rain b cs-bg" }), o.jsx("i", { className: "cs-slide s1 cs-bg" }), o.jsx("i", { className: "cs-slide s2 cs-bg" }), o.jsx("i", { className: "cs-slide s3 cs-bg" })] }) : e === "dotgrid" ? t = o.jsx("div", { className: "cs-grain" }) : e === "caustic" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-caus a cs-bg" }), o.jsx("div", { className: "cs-caus b cs-bg" }), o.jsx("div", { className: "cs-grain" })] }) : e === "aura" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-aura-blob b1 cs-bg" }), o.jsx("div", { className: "cs-aura-blob b2 cs-bg" }), o.jsx("svg", { className: "cs-aura-heart h1 cs-bg", viewBox: "0 0 100 90", children: o.jsx("path", { d: d8 }) }), o.jsx("svg", { className: "cs-aura-heart h2 cs-bg", viewBox: "0 0 100 90", children: o.jsx("path", { d: d8 }) }), o.jsx(h8, { list: J1A })] }) : e === "cyber" ? t = o.jsx("div", { className: "cs-scan" }) : e === "starfog" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-fog f1 cs-bg" }), o.jsx("div", { className: "cs-fog f2 cs-bg" }), o.jsx(h8, { list: Y1A, scale: 0.95 })] }) : e === "midnight-purple" || e === "frosty" ? t = o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "cs-blob b1" }), o.jsx("div", { className: "cs-blob b2" })] }) : e === "midnight-blue" || e === "seaside" || e === "bunny" || e === "morning-mist" ? t = o.jsx("div", { className: "cs-grain" }) : e === "green-apple" ? t = o.jsx("div", { className: "cs-apple" }) : e === "cutie" && (t = o.jsxs(o.Fragment, { children: [o.jsx("span", { className: "cs-confetti c1", children: "🍓" }), o.jsx("span", { className: "cs-confetti c2", children: "🌷" }), o.jsx("span", { className: "cs-confetti c3", children: "⭐" })] })), t ? o.jsx("div", { className: "cs-layers", style: U1A[e], "aria-hidden": true, children: t }) : null;
-}
-function K1A({ stageName: e, percent: A }) {
-  const [t, i] = M.useState(() => /* @__PURE__ */ new Date());
-  M.useEffect(() => {
-    const r = window.setInterval(() => i(/* @__PURE__ */ new Date()), 3e4);
-    return () => window.clearInterval(r);
-  }, []);
-  const n = `${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`, s = A == null ? null : Math.max(0, Math.min(100, Math.round(A))), a = s === null ? "" : "▮".repeat(Math.round(s / 10)) + "▯".repeat(10 - Math.round(s / 10));
-  return o.jsxs("div", { className: "cs-status", "aria-hidden": true, children: [o.jsxs("span", { children: ["LINK ", o.jsx("b", { children: "OK" }), " · ", n] }), e && o.jsxs("span", { children: [e, " ", o.jsx("b", { children: a }), " ", s, "%"] })] });
-}
-function Z1A({ text: e }) {
-  const A = [...e], t = typeof window < "u" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches, [i, n] = M.useState(t ? A.length : 0);
-  M.useEffect(() => {
-    if (t) return;
-    const a = Math.max(1, Math.ceil(A.length / 70)), r = window.setInterval(() => n((g) => g >= A.length ? g : g + a), 28);
-    return () => window.clearInterval(r);
-  }, [e]);
-  const s = i >= A.length;
-  return o.jsxs(o.Fragment, { children: [o.jsx("span", { "aria-hidden": !s, children: A.slice(0, i).join("") }), !s && o.jsx("span", { className: "cs-caret", "aria-hidden": true }), !s && o.jsx("span", { className: "sr-only", children: e })] });
-}
-function q1A() {
-  const [e, A] = M.useState([]), t = M.useCallback((n, s) => {
-    const a = Date.now() + Math.random();
-    A((r) => [...r, { id: a, x: n, y: s }]), window.setTimeout(() => A((r) => r.filter((g) => g.id !== a)), 1700);
-  }, []);
-  return { ripples: e.map((n) => o.jsx("span", { className: "cs-ripple", style: { left: n.x, top: n.y }, "aria-hidden": true }, n.id)), fire: t };
-}
 function LaA({ value: e, onPick: A, scan: t, onScan: i, isDefaultForAll: n, onAll: s }) {
   return o.jsxs("div", { children: [o.jsx("div", { className: "cs-grid", role: "radiogroup", "aria-label": "聊天室風格", children: gM.map((a) => o.jsxs("button", { role: "radio", "aria-checked": e.id === a.id, className: `cs-pick ${e.id === a.id ? "on" : ""}`, onClick: () => A(a.id), children: [a.isNew && o.jsx("span", { className: "cs-new", "aria-label": "新的風格", children: "新" }), o.jsxs("span", { className: "cs-thumb", "data-chatstyle": a.id, "aria-hidden": true, children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }), a.name] }, a.id)) }), o.jsx("p", { className: "small muted cs-desc", children: e.desc }), e.scanToggle && o.jsxs("div", { className: "cs-row", children: [o.jsxs("div", { className: "grow", children: ["掃描線", o.jsx("div", { className: "small muted", children: "像舊螢幕的細橫紋" })] }), o.jsx(Ci, { on: t, onChange: i })] }), s && o.jsxs("div", { className: "cs-row", children: [o.jsx("div", { className: "grow small muted", children: n ? "所有聊天都預設用這個風格。" : "只套用在這個聊天。" }), !n && o.jsx("button", { className: "btn sm", onClick: s, children: "全部聊天都用" })] })] });
-}
-function V1A({ open: e, onClose: A, ...t }) {
-  return o.jsxs(Ot, { open: e, onClose: A, title: "聊天室風格", children: [o.jsx("div", { className: "cs-in-sheet", children: o.jsx(LaA, { ...t }) }), o.jsx("p", { className: "small muted cs-desc", children: "想用自己的圖當背景：在「聊天設定 → 聊天桌布」上傳，風格的氣泡和字色會疊在你的圖上。" })] });
-}
-const P1A = [{ open: "「", close: "」", kind: "say" }, { open: "『", close: "』", kind: "say" }, { open: "“", close: "”", kind: "say" }, { open: '"', close: '"', kind: "say" }, { open: "（", close: "）", kind: "act" }, { open: "(", close: ")", kind: "act" }, { open: "*", close: "*", kind: "act" }], z1A = 400;
-function X1A(e) {
-  return /[぀-ヿ㐀-鿿]/.test(e) || /[A-Za-z]{3,}/.test(e);
-}
-function $1A(e, A, t) {
-  const i = Math.min(e.length, A + z1A);
-  if (t.open === t.close) {
-    const s = e.indexOf(t.close, A + 1);
-    return s >= 0 && s < i ? s : -1;
-  }
-  let n = 0;
-  for (let s = A; s < i; s++) {
-    const a = e[s];
-    if (a === t.open) n++;
-    else if (a === t.close && (n--, n === 0)) return s;
-  }
-  return -1;
-}
-function AYA(e) {
-  const A = [];
-  let t = "";
-  const i = () => {
-    t && A.push({ kind: "plain", text: t }), t = "";
-  };
-  let n = 0;
-  for (; n < e.length; ) {
-    const a = P1A.find((r) => r.open === e[n]);
-    if (a) {
-      const r = $1A(e, n, a), g = r > n ? e.slice(n + 1, r) : "";
-      if (r > n + 1 && !/\n\s*\n/.test(g) && (a.kind === "say" || (a.open === "*" ? !/^\s|\s$|\n/.test(g) && g.length <= 200 : X1A(g)))) {
-        i(), A.push({ kind: a.kind, text: e.slice(n, r + 1) }), n = r + 1;
-        continue;
-      }
-    }
-    t += e[n], n++;
-  }
-  i();
-  const s = A.filter((a) => a.kind !== "plain" || a.text.trim());
-  return s.length === 1 && s[0].kind === "act" ? [{ kind: "plain", text: e }] : A.length ? A : [{ kind: "plain", text: e }];
-}
-function eYA({ meta: e }) {
-  const A = e ?? {}, t = String(A.name ?? "表情包"), i = String(A.meaning ?? ""), [n, s] = M.useState(false), a = i ? `${t}（${i}）` : t;
-  return n || typeof A.url != "string" ? o.jsxs("div", { className: "stk-fallback", children: ["[", t, "]"] }) : o.jsx("img", { className: "stk-img", src: A.url, alt: a, title: a, loading: "lazy", onError: () => s(true) });
-}
-function tYA({ image: e, caption: A }) {
-  const [t, i] = M.useState(false);
-  return typeof e != "string" || !e || t ? o.jsx("div", { className: "shot", "aria-hidden": true }) : o.jsx("a", { className: "shot has-img", href: e, target: "_blank", rel: "noreferrer", "aria-label": `看大圖：${A}`, children: o.jsx("img", { src: e, alt: A, loading: "lazy", onError: () => i(true) }) });
 }
 const Nb = (e) => String(e).padStart(2, "0");
 function ma(e) {
@@ -53667,137 +53486,9 @@ function iG(e, A, t = false) {
   const i = Math.round(Number(e) || 0);
   return i > 0 ? t ? `＋${i}` : `零錢 ＋${i}` : t || !A?.name ? "限定禮物" : `限定禮物：${A.kind === "frame" ? "頭像框" : A.kind === "sticker" ? "貼紙" : ""}「${A.name}」`;
 }
-const sYA = 1440 * 60 * 1e3;
-function RaA({ text: e }) {
-  const A = M.useMemo(() => AYA(e), [e]);
-  return A.length === 1 && A[0].kind === "plain" ? o.jsx(o.Fragment, { children: e }) : o.jsx(o.Fragment, { children: A.map((t, i) => t.kind === "plain" ? t.text : o.jsx("span", { className: t.kind === "say" ? "t-say" : "t-act", children: t.text }, i)) });
-}
 function uD(e, A) {
   const t = e ?? {}, i = {};
   return t.bg && (i.background = t.bg), t.color && (i.color = t.color), t.radius !== void 0 && (i.borderRadius = t.radius), t.border && (i.border = t.border), t.shadow && (i.boxShadow = t.shadow), t.fontSize && (i.fontSize = t.fontSize), { className: `bubble ${A} ${t.preset && t.preset !== "bubble-classic" ? t.preset : ""}`, style: i };
-}
-function f8(e) {
-  const { m: A, sender: t, mine: i, group: n, showName: s, meta: a, me: r, nameOf: g, bubbleMine: I, bubbleTheirs: C, playing: B, onPlay: c, onMenu: E, onAvatar: d, onQuote: f, stickers: m, fresh: p, flash: y, preview: S, typewriter: b, starred: L, onSwipeLeft: x, selecting: J, selected: R, onSelect: Y } = e, O = M.useRef(null), P = !!x && !S && !J && (A.kind === "text" || A.kind === "voice") && !A.meta.recalled, [z, q] = M.useState(false), H = M.useRef(null), W = M.useRef(false), _ = i ? "mine" : "theirs", nA = uD(i ? I : C, _), rA = S || !E || J ? {} : { onContextMenu: (cA) => {
-    cA.preventDefault(), E(A, cA.currentTarget.getBoundingClientRect());
-  }, onTouchStart: (cA) => {
-    const aA = cA.currentTarget;
-    W.current = false, P && (O.current = { x: cA.touches[0].clientX, y: cA.touches[0].clientY, dx: 0 }), H.current = window.setTimeout(() => {
-      W.current = true, navigator.vibrate?.(8), E(A, aA.getBoundingClientRect());
-    }, 430);
-  }, onTouchEnd: (cA) => {
-    H.current && clearTimeout(H.current), W.current && cA.preventDefault();
-    const aA = O.current;
-    O.current = null;
-    const dA = cA.currentTarget;
-    dA.classList.remove("ks-swiping"), dA.style.transform = "", aA && aA.dx <= -56 && !W.current && x?.(A);
-  }, onTouchMove: (cA) => {
-    H.current && clearTimeout(H.current);
-    const aA = O.current;
-    if (!aA) return;
-    const dA = cA.touches[0].clientX - aA.x, xA = cA.touches[0].clientY - aA.y;
-    if (Math.abs(xA) > Math.abs(dA) + 6) {
-      O.current = null, cA.currentTarget.classList.remove("ks-swiping"), cA.currentTarget.style.transform = "";
-      return;
-    }
-    aA.dx = dA, dA < 0 && (cA.currentTarget.classList.add("ks-swiping"), cA.currentTarget.style.transform = `translateX(${Math.max(dA, -72)}px)`);
-  } };
-  if (A.meta.recalled) return o.jsxs("div", { className: "recall-line", children: [i ? "你" : g(A.sender), " 撤回了一則訊息"] });
-  if (A.kind === "system") return o.jsx("div", { className: "system-line", children: A.content });
-  if (A.kind === "tool") return o.jsxs("div", { className: `chip-line ${A.meta.ok === false ? "err" : ""}`, children: [o.jsx(Jn, { size: 13 }), " ", A.content] });
-  if (A.kind === "thinking") return o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "chip-line", children: o.jsxs("button", { onClick: () => q((cA) => !cA), "aria-expanded": z, children: [o.jsx(yJA, { size: 13 }), " ", A.content, " ", z ? o.jsx(eaA, { size: 13 }) : o.jsx(kQ, { size: 13 })] }) }), z && o.jsx("div", { className: "think-body", children: String(A.meta.thinking ?? "") })] });
-  if (A.kind === "call") {
-    const cA = !!A.meta.missed, aA = !!A.meta.declined;
-    return o.jsxs("div", { className: `pill-line call-line ${y ? "v4-flash" : ""}`, "data-id": A.id, ...rA, children: [cA ? o.jsx(vJA, { size: 14, color: "var(--danger)" }) : aA ? o.jsx(tG, { size: 14 }) : o.jsx(vE, { size: 14 }), t && !i ? `${t.name}・` : "", A.content, o.jsx("span", { style: { opacity: 0.6 }, children: ma(A.createdAt) })] });
-  }
-  const CA = A.meta.action;
-  if (A.kind === "action" && CA && (CA.type === "poke" || CA.type === "dice" || CA.type === "rps")) return o.jsxs("div", { className: `pill-line ${y ? "v4-flash" : ""}`, "data-id": A.id, ...rA, children: [CA.type === "poke" ? o.jsx(Bp, { size: 14 }) : o.jsx(iaA, { size: 14 }), i && CA.type !== "poke" ? `你${A.content}` : A.content] });
-  const BA = A.meta.quote, hA = BA ? o.jsxs("button", { className: "q", onClick: (cA) => {
-    cA.stopPropagation(), f?.(BA.id);
-  }, children: [o.jsx("b", { children: BA.sender === "user" ? i ? "你自己" : "你" : g(BA.sender) }), o.jsx("span", { children: BA.text })] }) : null;
-  let mA;
-  A.kind === "action" && CA?.type === "music" ? mA = o.jsx(G1A, { song: A.meta.song ?? Vf(String(CA.title ?? ""), CA.artist ? String(CA.artist) : void 0), mine: i, note: CA.note ? String(CA.note) : void 0 }) : A.kind === "action" && CA ? mA = o.jsx(rYA, { m: A, mine: i }) : A.kind === "image" ? mA = o.jsxs(o.Fragment, { children: [o.jsx("a", { className: "img-bubble", href: A.content, target: "_blank", rel: "noreferrer", children: o.jsx("img", { src: A.content, alt: "圖片", loading: "lazy" }) }), (A.meta.caption || hA) && o.jsxs("div", { ...nA, className: `${nA.className} img-caption`, children: [hA, A.meta.caption ? String(A.meta.caption) : null] })] }) : A.kind === "sticker" ? mA = A.meta.sticker ? o.jsx(eYA, { meta: A.meta.sticker }) : o.jsx("div", { className: "sticker-big", children: m[A.content]?.emoji ?? A.content }) : A.kind === "voice" ? mA = o.jsxs(o.Fragment, { children: [o.jsxs("div", { ...nA, className: `${nA.className} voice-bubble ${B ? "playing" : ""}`, onClick: () => c?.(A), children: [o.jsx(vQ, { size: 15, fill: "currentColor" }), o.jsx("span", { className: "bars", children: Array.from({ length: Math.min(16, 5 + Number(A.meta.durationSec ?? 3)) }, (cA, aA) => o.jsx("i", { style: { height: 5 + aA * 7 % 13 } }, aA)) }), o.jsxs("span", { style: { fontSize: 12.5, opacity: 0.8 }, children: [String(A.meta.durationSec ?? 3), "″"] })] }), !S && (z ? o.jsx("div", { className: "voice-text", children: A.content }) : o.jsx("button", { className: "to-text", onClick: () => q(true), children: "轉文字" }))] }) : tJ(A.content) && !BA ? mA = o.jsx("div", { className: "emoji-big", children: A.content }) : mA = o.jsxs("div", { ...nA, className: `${nA.className} ${A.content.length > 160 ? "long" : ""}`, children: [hA, b && p && !i && !S ? o.jsx(Z1A, { text: A.content }) : o.jsx(RaA, { text: A.content })] });
-  const IA = A.meta.reactions ? [...new Set(Object.values(A.meta.reactions))] : [], V = !S && (n === "last" || n === "solo"), EA = A.kind === "text" || A.kind === "voice" || A.kind === "image";
-  return o.jsxs("div", { className: `msg ${_} g-${n} ${IA.length ? "has-react" : ""} ${p ? "fresh" : ""} ${y ? "flash" : ""} ${J ? "selecting" : ""} ${R ? "selected" : ""}`, "data-id": A.id, ...J ? { onClickCapture: (cA) => {
-    cA.preventDefault(), cA.stopPropagation(), Y?.(A);
-  }, ...EA ? { role: "checkbox", "aria-checked": !!R, tabIndex: 0, onKeyDown: (cA) => {
-    (cA.key === " " || cA.key === "Enter") && (cA.preventDefault(), Y?.(A));
-  } } : {} } : {}, children: [J && !S && EA && o.jsx("span", { className: "ks-check", "aria-hidden": true }), !S && o.jsx("div", { className: "av-slot", children: V && (i ? o.jsx(go, { src: r.avatar, name: r.name, size: 32, frame: r.frame, frameFit: r.frameFit }) : o.jsx(Xi, { ch: t, size: 32, onClick: d })) }), o.jsxs("div", { className: "col", "data-name": i ? void 0 : t?.name, children: [s && !i && t && o.jsx("div", { className: "who", children: t.name }), o.jsxs("div", { className: "bwrap", ...rA, children: [mA, L && !S && o.jsx("span", { className: "ks-star", "aria-label": "已收進摘句本", children: o.jsx(uT, { size: 11, fill: "currentColor" }) }), IA.length > 0 && o.jsx("div", { className: "reacts", "aria-label": `表情回應：${IA.join(" ")}`, children: IA.map((cA) => o.jsx("span", { children: cA }, cA)) })] }), !S && A.meta.os && o.jsx(aYA, { text: A.meta.os }), !S && a && o.jsxs("div", { className: "meta-line", children: [ma(a.time), a.status && o.jsx("span", { className: "read", children: a.status })] })] })] });
-}
-function aYA({ text: e }) {
-  const [A, t] = M.useState(false);
-  return o.jsxs("button", { className: `os ${A ? "open" : ""}`, onClick: () => t((i) => !i), "aria-label": A ? "收起心聲" : "看看心聲", children: [o.jsx("span", { className: "lab", children: "心聲" }), o.jsx("span", { className: "t", children: e })] });
-}
-function oYA({ m: e }) {
-  const A = e.meta.action, t = Math.max(1, Math.round(Number(A.day) || 1)), i = typeof A.date == "string" ? A.date : null, [n, s] = M.useState("idle"), a = !!A.claimed || n === "claimed", r = !a && (n === "stale" || Date.now() - e.createdAt > sYA), g = async () => {
-    s("claimed");
-    try {
-      const I = await oA.post("/api/signin/claim");
-      i && I.date !== i && (s("stale"), _A.toast({ title: "這張簽到卡過期了", body: `已經幫你簽好今天的：第 ${I.day} 天` }));
-    } catch (I) {
-      s("idle"), _A.toast({ title: "簽到沒成功", body: I.message });
-    }
-  };
-  return o.jsxs("div", { className: `acard v4-signin ${a ? "claimed" : ""}`, children: [o.jsxs("div", { className: "head", children: [o.jsx("span", { className: "ic", children: o.jsx(AaA, { size: 20 }) }), o.jsxs("div", { children: [o.jsxs("div", { className: "t", children: ["第 ", t, " 天簽到"] }), o.jsx("div", { className: "sub", children: iG(Number(A.reward), A.bonus) })] })] }), o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: "每日簽到" }), a ? o.jsxs("span", { className: "v4-claimed", children: [o.jsx(Sc, { size: 14 }), " 已領取"] }) : r ? o.jsx("span", { className: "v4-stale", children: "已過期" }) : o.jsx("button", { className: "btn primary sm", onClick: (I) => {
-    I.stopPropagation(), g();
-  }, children: "領取" })] })] });
-}
-function rYA({ m: e, mine: A }) {
-  const t = e.meta.action;
-  if (t.type === "signin") return o.jsx(oYA, { m: e });
-  if (t.type === "transfer" || t.type === "redpacket") {
-    const i = t.type === "redpacket";
-    return o.jsxs("div", { className: `acard ${i ? "redpacket" : "transfer"}`, children: [o.jsxs("div", { className: "head", children: [o.jsx("span", { className: "ic", children: i ? o.jsx(Jl, { size: 20 }) : o.jsx(Ep, { size: 20 }) }), o.jsxs("div", { children: [o.jsxs("div", { className: "amt", children: [String(t.amount), " 元"] }), o.jsx("div", { className: "sub", children: String(t.note || (i ? "恭喜發財" : "轉帳")) })] })] }), o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: i ? "紅包" : "轉帳" }), o.jsx("span", { children: A ? t.status === "returned" ? "TA 退回來了" : t.status === "received" ? "TA 收下了" : "已轉給 TA" : "已存入你的錢包" })] })] });
-  }
-  if (t.type === "order") {
-    const i = t.status === "delivered", n = Number(t.deliverAt ?? 0);
-    return o.jsxs("div", { className: "acard order", children: [o.jsxs("div", { className: "head", children: [o.jsx("span", { className: "ic", children: o.jsx(zjA, { size: 20 }) }), o.jsxs("div", { children: [o.jsx("div", { style: { fontWeight: 700 }, children: i ? "外賣已送達" : "外賣配送中" }), o.jsx("div", { className: "sub", children: i ? t.by === "user" ? "TA 收到了" : "趁熱吃" : `預計 ${ma(n)} 送達` })] })] }), o.jsx("div", { className: "items", children: t.items?.join("、") }), t.note ? o.jsxs("div", { className: "items", style: { fontSize: 12, color: "var(--ink-2)" }, children: ["備註：", String(t.note)] }) : null, o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: t.by === "user" ? "你幫 TA 點的" : "TA 幫你點的" }), o.jsxs("span", { children: [String(t.total), " 元"] })] })] });
-  }
-  if (t.type === "gift") {
-    const i = t.by === "user";
-    return o.jsxs("div", { className: "acard gift", children: [o.jsxs("div", { className: "head", children: [o.jsx("span", { className: "ic", children: o.jsx(Jl, { size: 20 }) }), o.jsxs("div", { children: [o.jsx("div", { style: { fontWeight: 700 }, children: String(t.item ?? "禮物") }), t.desc ? o.jsx("div", { className: "sub", children: String(t.desc) }) : null] })] }), t.image ? o.jsx("img", { className: "gift-img", src: String(t.image), alt: String(t.item ?? "禮物"), loading: "lazy" }) : null, t.note ? o.jsxs("div", { className: "items", children: ["「", String(t.note), "」"] }) : null, o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: i ? "你送給 TA" : "TA 送給你" }), t.price !== void 0 && i ? o.jsxs("span", { children: [String(t.price), " 元"] }) : o.jsx("span", { children: "已放進我的物品" })] })] });
-  }
-  return t.type === "photo" ? o.jsxs("figure", { className: `polaroid g-${String(t.gradient ?? "dusk")}`, children: [o.jsx(tYA, { image: t.image, caption: String(t.caption ?? e.content) }), o.jsx("figcaption", { children: String(t.caption ?? e.content) })] }) : t.type === "location" ? o.jsxs("div", { className: "acard location", children: [o.jsx("div", { className: "map", "aria-hidden": true, children: o.jsx("span", { className: "pin" }) }), o.jsxs("div", { className: "items", children: [o.jsx("b", { children: String(t.place ?? e.content) }), t.note ? o.jsx("div", { className: "small muted", children: String(t.note) }) : null] }), o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: "位置" }), o.jsx("span", { children: A ? "你傳的" : "TA 在這裡" })] })] }) : t.type === "remind" ? o.jsxs("div", { className: "acard remind", children: [o.jsxs("div", { className: "head", children: [o.jsx("span", { className: "ic", children: o.jsx(eJA, { size: 20 }) }), o.jsxs("div", { children: [o.jsx("div", { style: { fontWeight: 700 }, children: t.kind === "call" ? "會打電話給你" : "會提醒你" }), o.jsx("div", { className: "sub", children: e.content.replace(/^⏰\s*/, "") })] })] }), o.jsxs("div", { className: "foot", children: [o.jsx("span", { children: "提醒" }), o.jsx("span", { children: new Date(Number(t.at)).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) })] })] }) : o.jsx("div", { className: "pill-line", children: e.content });
-}
-function GB(e) {
-  return e >= 1e6 ? `${(e / 1e6).toFixed(e >= 1e7 ? 0 : 1)}M` : e >= 1e4 ? `${(e / 1e3).toFixed(e >= 1e5 ? 0 : 1)}k` : Math.round(e).toLocaleString("en-US");
-}
-function FE(e) {
-  return e <= 0 ? "0" : e < 0.01 ? "不到 0.01" : e >= 100 ? Math.round(e).toLocaleString("en-US") : e.toFixed(2);
-}
-const gYA = { none: "", ok: "還在預算內", near: "快到預算了", over: "已經超過預算" };
-function lYA(e) {
-  return e.budget ? e.spent === null || e.ratio === null ? `這個月的花費還算不出來（用的模型不在價目表裡），預算 ${FE(e.budget.amount)} ${e.budget.currency}。` : `這個月估算已用 ${FE(e.spent)}／${FE(e.budget.amount)} ${e.budget.currency}（${Math.round(e.ratio * 100)}%），${gYA[e.level]}。` : "";
-}
-function IYA() {
-  const [e, A] = M.useState(null), [t, i] = M.useState(false), [n, s] = M.useState({ amount: "", currency: "", rate: "" }), [a, r] = M.useState(false), g = (b) => {
-    A(b);
-    const L = b.budget.budget;
-    s({ amount: L ? String(L.amount) : "", currency: L?.currency ?? b.currency, rate: L && L.currency !== b.currency ? String(L.rate) : "" });
-  }, I = M.useCallback(() => {
-    i(false), oA.get("/api/usage").then(g).catch(() => i(true));
-  }, []);
-  M.useEffect(I, [I]);
-  const C = async (b = false) => {
-    if (!(a || !e)) {
-      r(true);
-      try {
-        const L = n.currency.trim() || e.currency, x = b ? { amount: 0 } : { amount: Number(n.amount), currency: L, rate: L === e.currency ? 1 : Number(n.rate) };
-        g(await oA.put("/api/usage/budget", x)), _A.toast(b || !(Number(n.amount) > 0) ? { title: "已經不設預算", body: "" } : { title: "預算存好了", body: `花到 ${Math.round(e.nearRatio * 100)}% 會在首頁提醒你` });
-      } catch (L) {
-        _A.toast({ title: "預算沒有存成", body: L.message });
-      } finally {
-        r(false);
-      }
-    }
-  };
-  if (t) return o.jsxs("div", { className: "card usage-card", children: [o.jsxs("h3", { children: [o.jsx(a8, { size: 16 }), " AI 用量"] }), o.jsxs("div", { className: "small muted", children: ["用量讀不到。", o.jsx("button", { className: "btn ghost sm usage-retry", onClick: I, children: "再試一次" })] })] });
-  if (!e) return o.jsx("div", { className: "card usage-card small muted", children: "正在讀取 AI 用量…" });
-  const B = (b) => b.inputTokens + b.outputTokens, c = Math.max(1, ...e.byDay.map(B)), E = Math.max(1, ...e.byPurpose.map(B)), d = e.budget, f = d.budget && d.budget.currency !== e.currency ? d.budget : null, m = (b) => `${Number(b.slice(5, 7))}/${Number(b.slice(8, 10))}`, p = !!n.currency.trim() && n.currency.trim() !== e.currency, y = n.amount === "" || Number(n.amount) >= 0, S = !p || Number(n.rate) > 0;
-  return o.jsxs("div", { className: "card usage-card", children: [o.jsxs("h3", { children: [o.jsx(a8, { size: 16 }), " AI 用量（最近 ", e.days, " 天）"] }), e.total.calls === 0 ? o.jsxs("div", { className: "small muted", children: ["最近 ", e.days, " 天沒有呼叫過 AI。離線示範不會算在這裡。"] }) : o.jsxs(o.Fragment, { children: [o.jsxs("dl", { className: "usage-stats", children: [o.jsxs("div", { children: [o.jsx("dt", { children: "呼叫" }), o.jsxs("dd", { children: [e.total.calls.toLocaleString("en-US"), " 次"] })] }), o.jsxs("div", { children: [o.jsx("dt", { children: "估算花費" }), o.jsxs("dd", { children: [e.total.cost === null ? "未知" : `${FE(e.total.cost)} ${e.currency}`, e.total.cost !== null && f && o.jsxs("span", { className: "small muted usage-conv", children: ["約 ", FE(e.total.cost * f.rate), " ", f.currency] })] })] }), o.jsxs("div", { children: [o.jsx("dt", { children: "輸入" }), o.jsxs("dd", { children: [GB(e.total.inputTokens), " token", e.total.cacheReadTokens > 0 && o.jsxs("span", { className: "small muted usage-conv", children: ["其中 ", GB(e.total.cacheReadTokens), " 走快取"] })] })] }), o.jsxs("div", { children: [o.jsx("dt", { children: "輸出" }), o.jsxs("dd", { children: [GB(e.total.outputTokens), " token"] })] })] }), o.jsx("div", { className: "usage-spark", role: "img", "aria-label": `每天的用量，共 ${e.days} 天；用最多的一天是 ${GB(c)} token`, children: e.byDay.map((b) => o.jsx("i", { className: B(b) ? "" : "zero", style: { height: `${B(b) ? Math.max(6, B(b) / c * 100) : 0}%` }, title: `${m(b.date)}・${GB(B(b))} token・${b.calls} 次` }, b.date)) }), o.jsxs("div", { className: "usage-axis small muted", "aria-hidden": true, children: [o.jsx("span", { children: m(e.byDay[0].date) }), o.jsx("span", { children: "今天" })] }), o.jsx("div", { className: "section-title usage-sub", children: "用在哪裡" }), o.jsx("ul", { className: "usage-bars", children: e.byPurpose.map((b) => o.jsxs("li", { children: [o.jsxs("div", { className: "usage-row", children: [o.jsx("span", { className: "name", children: b.label }), o.jsxs("span", { className: "small muted", children: [b.calls, " 次・", GB(B(b)), " token", b.cost !== null ? `・${FE(b.cost)} ${e.currency}` : ""] })] }), o.jsx("div", { className: "usage-bar", "aria-hidden": true, children: o.jsx("i", { style: { width: `${Math.max(2, B(b) / E * 100)}%` } }) })] }, b.purpose)) }), e.estimatedCalls > 0 && o.jsxs("p", { className: "small muted usage-note", children: ["其中 ", e.estimatedCalls, " 次服務沒有回報用量，是用字數估的。"] }), e.unknownModels.length > 0 && o.jsxs("p", { className: "small muted usage-note", children: ["價目表裡沒有這些模型，它們的花費沒有算進去：", o.jsx("span", { className: "usage-models", children: e.unknownModels.join("、") })] })] }), o.jsx("div", { className: "divider" }), o.jsxs("div", { className: "usage-budget", children: [o.jsx("div", { className: "usage-sub-title", children: "每月預算" }), d.budget ? o.jsxs(o.Fragment, { children: [o.jsx("div", { className: `small usage-state ${d.level}`, children: lYA(d) }), d.ratio !== null && o.jsx("div", { className: `usage-meter ${d.level}`, role: "progressbar", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.min(100, Math.round(d.ratio * 100)), "aria-label": "這個月用了預算的幾成", children: o.jsx("i", { style: { width: `${Math.min(100, Math.max(2, d.ratio * 100))}%` } }) })] }) : o.jsxs("div", { className: "small muted", children: ["還沒設預算。設了之後，這個月花到 ", Math.round(e.nearRatio * 100), "% 會在首頁提醒你。"] }), o.jsxs("div", { className: "usage-form", children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", type: "number", inputMode: "decimal", min: 0, step: "any", value: n.amount, onChange: (b) => s((L) => ({ ...L, amount: b.target.value })), placeholder: "例如 5" })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "幣別" }), o.jsx("input", { className: "input", value: n.currency, maxLength: 8, onChange: (b) => s((L) => ({ ...L, currency: b.target.value })), placeholder: e.currency })] })] }), p && o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["匯率", o.jsxs("em", { children: ["1 ", e.currency, " 等於多少 ", n.currency.trim()] })] }), o.jsx("input", { className: "input", type: "number", inputMode: "decimal", min: 0, step: "any", value: n.rate, onChange: (b) => s((L) => ({ ...L, rate: b.target.value })), placeholder: "例如 32" })] }), o.jsxs("div", { className: "usage-actions", children: [o.jsx("button", { className: "btn primary", disabled: a || !y || !S || n.amount === "", onClick: () => {
-    C();
-  }, children: "存預算" }), d.budget && o.jsx("button", { className: "btn", disabled: a, onClick: () => {
-    C(true);
-  }, children: "不設預算" })] })] }), o.jsx("p", { className: "small muted usage-foot", children: "花費是照價目表估的（每一百萬 token 的價格，可以自己改），可能和實際帳單不一樣；離線示範不算。" })] });
 }
 const FaA = "yuwen:budget-banner-dismissed";
 function cYA() {
@@ -53859,167 +53550,8 @@ function ywLegacyInbox() {
     return o.jsxs("button", { className: `conv ${E.pinned ? "pinned" : ""}`, onClick: () => e(`/chat/${E.id}`), children: [E.type === "group" ? o.jsxs("div", { className: "group-av", children: [o.jsx(Xi, { ch: d[0], size: 34 }), o.jsx(Xi, { ch: d[1], size: 34 })] }) : o.jsx(Xi, { ch: d[0], size: 50 }), o.jsxs("div", { className: "grow", children: [o.jsxs("div", { className: "top", children: [o.jsx("span", { className: "name ellipsis", children: E.title }), E.type === "group" && o.jsx("span", { className: "tag gray", children: "群組" }), E.type === "story" && o.jsx("span", { className: "tag", children: "劇情" }), d[0]?.kind === "memorial" && E.type === "direct" && o.jsx("span", { className: "tag gray", children: "AI 重現" }), o.jsx("span", { className: "time", children: kaA(E.lastMessageAt) })] }), o.jsxs("div", { className: "row", children: [o.jsx("span", { className: "preview ellipsis grow", children: E.preview || " " }), E.unread > 0 && o.jsx("span", { className: "badge", children: E.unread })] })] })] }, E.id);
   })] }), o.jsx("button", { className: "fab", "aria-label": "新增", onClick: () => i(true), children: o.jsx(ks, { size: 26 }) }), o.jsx(Ot, { open: t, onClose: () => i(false), title: "新增", children: o.jsxs("div", { className: "list", children: [o.jsx(Ut, { icon: o.jsx(KJA, { size: 16 }), title: "建立角色", desc: "名字、關係、性格、樣貌、聲音、開場白，全部由你決定", onClick: () => e("/character/new") }), o.jsx(Ut, { icon: o.jsx(bb, { size: 16 }), color: "#6f86c6", title: "從聊天記錄匯入", desc: "上傳 LINE／微信記錄，還原一個人（或整個群組）的說話方式", onClick: () => e("/import") }), o.jsx(Ut, { icon: o.jsx(RQ, { size: 16 }), color: "#7a9e7e", title: "建立群聊", desc: "把幾個角色拉進同一個群，故事由你展開", onClick: () => e("/group/new") }), o.jsx(Ut, { icon: o.jsx(BM, { size: 16 }), color: "#b77ba8", title: "主線劇情", desc: "雨季來信・三位官方男主", onClick: () => e("/story") })] }) })] });
 }
-function uYA(e) {
-  return e < 150 ? "一陣子" : e < 360 ? "幾個小時" : e < 1200 ? "大半天" : e < 2400 ? "一天" : "好幾天";
-}
-function BYA({ characterId: e, name: A }) {
-  const [t, i] = M.useState(null), [n, s] = M.useState(true), [a, r] = M.useState(false);
-  return M.useEffect(() => {
-    if (i(null), r(false), s(true), !e) return;
-    let g = true;
-    return oA.get(`/api/characters/${e}/away`).then((I) => g && i(I)).catch(() => {
-    }), () => {
-      g = false;
-    };
-  }, [e]), !t?.show || a || !t.lines.length ? null : o.jsxs("section", { className: "away-card", "aria-label": `你不在的時候，${A}的心情`, children: [o.jsxs("header", { children: [o.jsxs("button", { className: "away-toggle", "aria-expanded": n, onClick: () => s((g) => !g), children: [o.jsx(kQ, { size: 15, className: n ? "" : "shut", "aria-hidden": true }), "你不在的這", uYA(t.awayMin)] }), o.jsx("button", { className: "away-x", "aria-label": "關掉這張卡片", onClick: () => r(true), children: o.jsx(rn, { size: 15 }) })] }), n && o.jsx("ul", { children: t.lines.map((g) => o.jsx("li", { children: g.text }, g.id)) })] });
-}
-function EYA({ open: e, onClose: A, characterId: t, name: i }) {
-  const [n, s] = M.useState(null), [a, r] = M.useState(false), g = M.useCallback(() => {
-    t && (r(false), oA.get(`/api/characters/${t}/promises`).then(s).catch(() => r(true)));
-  }, [t]);
-  M.useEffect(() => {
-    e && g();
-  }, [e, g]);
-  const I = async (C) => {
-    try {
-      await oA.del(`/api/promises/${C}`);
-    } catch (B) {
-      _A.toast({ title: "取消不了", body: B.message });
-    }
-    g();
-  };
-  return o.jsxs(Ot, { open: e, onClose: A, title: "事件時鐘", children: [o.jsxs("p", { className: "small muted clock-lead", children: ["你說「等我十分鐘」「我去洗澡」這類話，", i, "會記著，到時候來關心一下；說「好了」「回來了」就會自動取消。"] }), a && o.jsxs("p", { className: "small muted", children: ["讀不到約定。", o.jsx("button", { className: "btn ghost sm", onClick: g, children: "再試一次" })] }), n && !n.length && o.jsxs("div", { className: "clock-empty", children: [o.jsx(AT, { size: 22, "aria-hidden": true }), o.jsx("div", { children: "現在沒有等著的約定" })] }), n && n.length > 0 && o.jsx("ul", { className: "clock-list", children: n.map((C) => o.jsxs("li", { children: [o.jsxs("div", { className: "clock-main", children: [o.jsxs("div", { className: "clock-text", children: ["「", C.text, "」"] }), o.jsx("div", { className: "small muted", children: C.owner === "user" ? `你說的｜${ma(C.at)} ${i}會來問` : `${i}說的｜${ma(C.at)} 會回來` })] }), o.jsx("button", { className: "btn ghost sm", onClick: () => {
-    I(C.id);
-  }, "aria-label": `取消約定：${C.text}`, children: "取消" })] }, C.id)) })] });
-}
-const xaA = (e) => ({ backgroundImage: `linear-gradient(135deg, ${e.join(", ")})` });
-function Kv(e) {
-  const A = new Date(e), t = /* @__PURE__ */ new Date(), i = `${String(A.getHours()).padStart(2, "0")}:${String(A.getMinutes()).padStart(2, "0")}`, n = A.toDateString() === t.toDateString(), s = new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1).toDateString() === A.toDateString();
-  return `${n ? "今天" : s ? "明天" : `${A.getMonth() + 1}/${A.getDate()}`} ${i}`;
-}
-function p8(e) {
-  const A = new Date(e), t = (i) => String(i).padStart(2, "0");
-  return `${A.getFullYear()}-${t(A.getMonth() + 1)}-${t(A.getDate())}T${t(A.getHours())}:${t(A.getMinutes())}`;
-}
-function QYA(e) {
-  const [A, t] = M.useState(null), i = M.useCallback(() => {
-    e && oA.get(`/api/characters/${e}/dates`).then(t).catch(() => {
-    });
-  }, [e]);
-  return M.useEffect(() => {
-    t(null), i();
-  }, [i]), M.useEffect(() => {
-    if (e) return _A.onEvent((n) => {
-      n.type === "refresh" && n.scope === `date:${e}` && i();
-    });
-  }, [e, i]), { view: A, reload: i, setView: t };
-}
-function w8({ active: e, characterId: A, onEnd: t }) {
-  const [i, n] = M.useState(false), s = async () => {
-    if (!i && confirm("要結束這次約會嗎？")) {
-      n(true);
-      try {
-        t(await oA.post(`/api/characters/${A}/dates/end`));
-      } catch (a) {
-        _A.toast({ title: "沒有結束成功", body: a.message });
-      } finally {
-        n(false);
-      }
-    }
-  };
-  return o.jsxs("section", { className: "date-bar", "aria-label": `約會中：${e.sceneName}`, children: [o.jsx("div", { className: "date-bar-wash", style: xaA(e.colors), "aria-hidden": true }), o.jsxs("div", { className: "date-bar-main", children: [o.jsxs("div", { className: "date-bar-name", children: [o.jsx(EM, { size: 14, "aria-hidden": true }), o.jsx("span", { children: e.sceneName }), o.jsxs("span", { className: "date-bar-round", children: [Math.min(e.rounds, e.maxRounds), "／", e.maxRounds] })] }), o.jsx("div", { className: "date-bar-sub", children: e.event ? o.jsxs(o.Fragment, { children: [o.jsx(Jn, { size: 12, "aria-hidden": true }), " ", e.event.title] }) : e.mood })] }), o.jsx("button", { className: "date-bar-end", onClick: () => {
-    s();
-  }, disabled: i, children: "結束約會" })] });
-}
-function dYA({ actions: e, onSend: A }) {
-  return e.length ? o.jsx("div", { className: "quick-actions", role: "group", "aria-label": "快捷動作", children: e.map((t) => o.jsx("button", { className: "quick-chip glass", onClick: () => A(t.text), children: t.label }, t.id)) }) : null;
-}
-function hYA({ open: e, onClose: A, characterId: t, name: i, view: n, onView: s }) {
-  const [a, r] = M.useState(null), [g, I] = M.useState(false), [C, B] = M.useState(""), [c, E] = M.useState(false), [d, f] = M.useState(null);
-  M.useEffect(() => {
-    e && (r(null), I(false), f(null), B(p8(Date.now() + 24 * 36e5)));
-  }, [e]);
-  const m = async (S) => {
-    if (!(!t || !a || c)) {
-      E(true);
-      try {
-        const b = await oA.post(`/api/characters/${t}/dates/invite`, { sceneId: a.id, at: S });
-        s(b.view), b.status === "busy" ? (f(b.propose ?? null), b.propose || _A.toast({ title: `${i}那個時間不行`, body: "TA 在聊天裡回你了" })) : (_A.toast(b.status === "now" ? { title: "出發", body: `你們到了「${a.name}」` } : { title: "約好了", body: `${Kv(b.at)}・${a.name}` }), A());
-      } catch (b) {
-        _A.toast({ title: "沒有約成", body: b.message });
-      } finally {
-        E(false);
-      }
-    }
-  }, p = async (S) => {
-    try {
-      await oA.del(`/api/dates/${S}`);
-    } catch (b) {
-      _A.toast({ title: "取消不了", body: b.message });
-    }
-    t && oA.get(`/api/characters/${t}/dates`).then(s).catch(() => {
-    });
-  }, y = C ? new Date(C).getTime() : NaN;
-  return o.jsxs(Ot, { open: e, onClose: A, title: `約${i}出門`, children: [!n && o.jsx("p", { className: "small muted", children: "讀取中…" }), n && !n.unlocked && o.jsxs("div", { className: "date-locked", children: [o.jsx(Hi, { size: 22, "aria-hidden": true }), o.jsx("div", { children: n.lockedHint ?? "關係更近一點才能約 TA 出門" })] }), n?.unlocked && n.active && o.jsxs("p", { className: "small muted date-lead", children: ["你們正在「", n.active.sceneName, "」約會，結束之後才能再約。"] }), n?.unlocked && !n.active && o.jsxs(o.Fragment, { children: [n.planned.length > 0 && o.jsx("ul", { className: "date-planned", children: n.planned.map((S) => o.jsxs("li", { children: [o.jsx(XY, { size: 16, "aria-hidden": true }), o.jsxs("div", { className: "date-planned-main", children: [o.jsx("div", { children: S.sceneName }), o.jsxs("div", { className: "small muted", children: [Kv(S.at), "・到時候會自己開始"] })] }), o.jsx("button", { className: "btn ghost sm", onClick: () => {
-    p(S.id);
-  }, "aria-label": `取消約會：${S.sceneName}`, children: "取消" })] }, S.id)) }), o.jsxs("p", { className: "small muted date-lead", children: ["選一個地方。", i, "會看自己那時候有沒有空，沒空會提另一個時間。"] }), o.jsx("div", { className: "date-grid", children: n.scenes.map((S) => o.jsxs("button", { className: `date-card ${a?.id === S.id ? "on" : ""} ${S.locked ? "locked" : ""}`, disabled: S.locked, "aria-pressed": a?.id === S.id, "aria-label": S.locked ? `${S.name}（${S.hint ?? "還不能約"}）` : S.name, onClick: () => {
-    r(S), f(null);
-  }, children: [o.jsx("span", { className: "date-card-wash", style: xaA(S.colors), "aria-hidden": true }), o.jsxs("span", { className: "date-card-name", children: [S.locked && o.jsx(Hi, { size: 12, "aria-hidden": true }), S.name] }), o.jsx("span", { className: "date-card-mood", children: S.locked ? S.hint : S.mood })] }, S.id)) }), a && o.jsxs("div", { className: "date-pick", children: [o.jsx("p", { className: "date-opening", children: a.opening }), d && o.jsxs("div", { className: "date-propose", role: "status", children: [o.jsxs("div", { children: [i, "那個時間不行，提議改成 ", o.jsx("b", { children: Kv(d) })] }), o.jsx("button", { className: "btn primary sm", disabled: c, onClick: () => {
-    m(d);
-  }, children: "好，就那時候" })] }), g && o.jsxs("label", { className: "date-time", children: [o.jsx("span", { className: "small muted", children: "什麼時候" }), o.jsx("input", { className: "input", type: "datetime-local", value: C, min: p8(Date.now()), onChange: (S) => B(S.target.value) })] }), o.jsx("div", { className: "date-actions", children: g ? o.jsxs(o.Fragment, { children: [o.jsx("button", { className: "btn", onClick: () => I(false), children: "改成現在" }), o.jsx("button", { className: "btn primary", disabled: c || !Number.isFinite(y), onClick: () => {
-    m(y);
-  }, children: "約這個時間" })] }) : o.jsxs(o.Fragment, { children: [o.jsx("button", { className: "btn", onClick: () => I(true), children: "約別的時間" }), o.jsx("button", { className: "btn primary", disabled: c, onClick: () => {
-    m(null);
-  }, children: "現在就去" })] }) })] })] })] });
-}
-const fYA = { A: "很棒的一天", B: "不錯的約會", C: "平平淡淡", D: "有點可惜" };
-function mYA({ result: e, name: A, onClose: t }) {
-  return o.jsx(Ot, { open: !!e, onClose: t, title: "約會結束", children: e && o.jsxs("div", { className: "date-result", children: [e.line ? o.jsxs(o.Fragment, { children: [o.jsx("div", { className: `date-grade g-${e.grade}`, "aria-label": `評價 ${e.grade}`, children: e.grade }), o.jsx("div", { className: "date-result-word", children: fYA[e.grade] }), o.jsx("div", { className: "small muted", children: e.sceneName }), o.jsxs("p", { className: "date-result-line", children: ["「", e.line, "」"] }), o.jsxs("p", { className: "small muted", children: [e.points > 0 ? `你和${A}更靠近了一點（親密度 +${e.points}）。` : e.points < 0 ? `這次有點不愉快（親密度 ${e.points}）。` : "這次沒有改變你們的距離。", "這次約會已經收進回憶。"] })] }) : o.jsxs("p", { className: "small muted", children: ["你們還沒說上話就離開了「", e.sceneName, "」，這次不算數。"] }), o.jsx("button", { className: "btn primary block", onClick: t, children: "好" })] }) });
-}
-const y8 = [{ amount: 52, hint: "吾愛" }, { amount: 131.4, hint: "一生一世" }, { amount: 520, hint: "我愛你" }, { amount: 1314, hint: "一生一世" }];
 function wn(e) {
   return `${Math.round(e * 10) / 10}`;
-}
-function pYA({ open: e, onClose: A, characterId: t, name: i, quick: n }) {
-  const [s, a] = M.useState("52"), [r, g] = M.useState(""), [I, C] = M.useState(false);
-  M.useEffect(() => {
-    e && (a("52"), g(""));
-  }, [e]);
-  const B = n?.length ? n.map((m) => ({ amount: m, hint: y8.find((p) => p.amount === m)?.hint ?? "" })) : y8, c = Number(s), E = Number.isFinite(c) && c > 0, d = i ?? "TA", f = async () => {
-    if (!(!t || !E || I)) {
-      C(true);
-      try {
-        const m = await oA.post(`/api/characters/${t}/redpacket`, { amount: c, note: r.trim() }), p = m.decision === "return" ? `${d}把 ${wn(m.replyAmount)} 元退回來了` : m.decision === "bigger" ? `${d}收下了，還回了你 ${wn(m.replyAmount)} 元` : `${d}收下了`;
-        _A.toast({ title: "紅包", body: `${p}・餘額 ${wn(m.balance)} 元` }), A();
-      } catch (m) {
-        _A.toast({ title: "紅包沒送出去", body: m.message });
-      } finally {
-        C(false);
-      }
-    }
-  };
-  return o.jsxs(Ot, { open: e, onClose: A, title: `發紅包給 ${d}`, children: [o.jsxs("div", { className: "rp-face", "aria-hidden": true, children: [o.jsx(Jl, { size: 22 }), o.jsx("div", { className: "rp-amt", children: E ? wn(c) : "—" }), o.jsx("div", { className: "rp-unit", children: "元" })] }), o.jsx("div", { className: "rp-quick", role: "group", "aria-label": "快捷金額", children: B.map((m) => o.jsxs("button", { className: `rp-chip ${c === m.amount ? "on" : ""}`, "aria-pressed": c === m.amount, onClick: () => a(String(m.amount)), children: [o.jsx("b", { children: wn(m.amount) }), m.hint && o.jsx("span", { children: m.hint })] }, m.amount)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額（元）" }), o.jsx("input", { className: "input", inputMode: "decimal", value: s, onChange: (m) => {
-    const p = m.target.value.replace(/[^\d.]/g, ""), [y, ...S] = p.split(".");
-    a(S.length ? `${y}.${S.join("").slice(0, 1)}` : y);
-  } })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "祝福語" }), o.jsx("input", { className: "input", maxLength: 40, placeholder: "恭喜發財，平安喜樂", value: r, onChange: (m) => g(m.target.value) })] }), o.jsxs("p", { className: "small muted rp-hint", children: [d, "會依個性和你們的關係決定收下、退回，或回你一個更大的。這是虛擬的錢，不是真的。"] }), o.jsx("button", { className: "btn primary block", disabled: I || !E || !t, onClick: () => {
-    f();
-  }, children: I ? "送出中…" : "塞進紅包" })] });
-}
-const D8 = { hearts: ["❤️", "💗", "💕", "💖", "🩷"], stars: ["✦", "✧", "⋆", "✦"], snow: ["❄", "❅", "❆", "•"], stageUp: ["💖", "✨", "💗", "✦", "🩷", "✨"] }, b8 = { confetti: 36, hearts: 26, stars: 22, snow: 36, stageUp: 30 }, wYA = 3800, S8 = ["#ff8fa3", "#ffd166", "#7bdff2", "#b8f2a0", "#c3a6ff", "#ffb38a"], tl = (e, A) => {
-  const t = Math.sin(e * 127.1 + A * 311.7) * 43758.5453;
-  return t - Math.floor(t);
-};
-function yYA({ fx: e, onDone: A, banner: t }) {
-  const i = M.useRef(A);
-  i.current = A, M.useEffect(() => {
-    const a = window.setTimeout(() => i.current(), wYA);
-    return () => window.clearTimeout(a);
-  }, []);
-  const n = M.useMemo(() => Array.from({ length: b8[e] ?? b8.confetti }, (a, r) => {
-    const g = tl(r, 8) * Math.PI * 2, I = 110 + tl(r, 9) * 190, C = { "--x": `${(tl(r, 1) * 100).toFixed(1)}%`, "--y": `${(tl(r, 2) * 80).toFixed(1)}%`, "--delay": `${(tl(r, 3) * (e === "stars" ? 1.6 : e === "stageUp" ? 0.6 : 0.9)).toFixed(2)}s`, "--d": `${(e === "snow" ? 3 : e === "stageUp" ? 1.7 : 2.2) + tl(r, 4) * 1.4}s`, "--dx": `${((tl(r, 5) - 0.5) * 140).toFixed(0)}px`, "--rot": `${((tl(r, 6) - 0.5) * 900).toFixed(0)}deg`, "--s": `${(e === "snow" ? 10 : 16) + tl(r, 7) * 16}px`, "--c": S8[r % S8.length], "--tx": `${(Math.cos(g) * I).toFixed(0)}px`, "--ty": `${(Math.sin(g) * I).toFixed(0)}px` }, B = e === "confetti" ? "" : D8[e][r % D8[e].length];
-    return { style: C, glyph: B };
-  }), [e]), s = typeof window < "u" && !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  return e === "stageUp" ? o.jsxs("div", { className: "fx fx-stageUp", children: [!s && n.map((a, r) => o.jsx("span", { style: a.style, "aria-hidden": true, children: a.glyph }, r)), t && o.jsxs("div", { className: "v4-banner", role: "status", children: [o.jsxs("div", { className: "k", children: [o.jsx(wr, { size: 13, fill: "currentColor", "aria-hidden": true }), " 你們更靠近了"] }), o.jsx("div", { className: "t", children: t })] })] }) : s ? null : o.jsx("div", { className: `fx fx-${e}`, "aria-hidden": true, children: n.map((a, r) => o.jsx("span", { style: a.style, children: a.glyph }, r)) });
 }
 const Tl = { wallpaper: { maxSide: 1600, type: "image/jpeg", quality: 0.86 }, photo: { maxSide: 1600, type: "image/jpeg", quality: 0.85 }, avatar: { maxSide: 512, type: "image/jpeg", quality: 0.88 }, frame: { maxSide: 512, type: "image/png", quality: 1 }, item: { maxSide: 1024, type: "image/jpeg", quality: 0.85 } }, DYA = 350 * 1024;
 function bYA(e, A, t) {
@@ -54097,90 +53629,6 @@ async function ywOl0(e, A) {
     return e;
   }
 }
-function LYA(e) {
-  return e ? { title: "收進摘句本了", body: "在「我」→ 摘句本可以看到", page: true } : { title: "從摘句本拿掉了", body: "", page: true };
-}
-const NYA = (e) => {
-  const A = new Date(e);
-  return `${A.getFullYear() === (/* @__PURE__ */ new Date()).getFullYear() ? "" : `${A.getFullYear()}/`}${A.getMonth() + 1}/${A.getDate()} ${String(A.getHours()).padStart(2, "0")}:${String(A.getMinutes()).padStart(2, "0")}`;
-};
-function kYA(e, A) {
-  const t = e.replace(/\s+/g, " "), i = t.toLowerCase().indexOf(A.toLowerCase());
-  if (i < 0) return t.slice(0, 80);
-  const n = Math.max(0, i - 18), s = Math.min(t.length, i + A.length + 46);
-  return o.jsxs(o.Fragment, { children: [n > 0 && "…", t.slice(n, i), o.jsx("mark", { children: t.slice(i, i + A.length) }), t.slice(i + A.length, s), s < t.length && "…"] });
-}
-function vYA({ open: e, onClose: A, conversationId: t, onPick: i }) {
-  const [n, s] = M.useState(""), [a, r] = M.useState(null), [g, I] = M.useState(false), C = M.useRef(null), B = n.trim();
-  return M.useEffect(() => {
-    if (!e) return;
-    s(""), r(null), I(false);
-    const c = window.setTimeout(() => C.current?.focus(), 250);
-    return () => window.clearTimeout(c);
-  }, [e]), M.useEffect(() => {
-    if (!e) return;
-    if (!B) {
-      r(null);
-      return;
-    }
-    let c = true;
-    const E = window.setTimeout(() => {
-      I(false), oA.get(`/api/conversations/${t}/search?q=${encodeURIComponent(B)}`).then((d) => c && r(d)).catch(() => c && I(true));
-    }, 220);
-    return () => {
-      c = false, window.clearTimeout(E);
-    };
-  }, [B, e, t]), o.jsxs(Ot, { open: e, onClose: A, title: "搜尋聊天內容", children: [o.jsxs("div", { className: "ks-search", children: [o.jsx(Yl, { size: 16, "aria-hidden": true }), o.jsx("input", { ref: C, className: "input", value: n, onChange: (c) => s(c.target.value), placeholder: "找說過的話…", "aria-label": "搜尋聊天內容", enterKeyHint: "search" }), n && o.jsx("button", { className: "clear", "aria-label": "清除", onClick: () => s(""), children: o.jsx(rn, { size: 15 }) })] }), g && o.jsx("p", { className: "small muted", children: "搜尋沒有成功，再試一次。" }), !B && o.jsx("p", { className: "small muted ks-hint", children: "輸入幾個字，會列出這個聊天裡提到的訊息；點一下就跳回那一則。" }), B && a && !a.length && !g && o.jsxs("div", { className: "ks-empty", children: ["沒有找到「", B, "」"] }), B && a && a.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "small muted ks-count", children: a.length >= 50 ? "最近的 50 則" : `${a.length} 則` }), o.jsx("ul", { className: "ks-hits", children: a.map((c) => o.jsx("li", { children: o.jsxs("button", { onClick: () => {
-    A(), i(c.id, c.createdAt);
-  }, children: [o.jsxs("span", { className: "ks-who", children: [c.sender === "user" ? "我" : c.senderName, o.jsx("span", { className: "small muted", children: NYA(c.createdAt) })] }), o.jsx("span", { className: "ks-text", children: kYA(c.text, B) })] }) }, c.id)) })] })] });
-}
-function RYA(e) {
-  const [A, t] = M.useState(/* @__PURE__ */ new Set());
-  M.useEffect(() => {
-    if (t(/* @__PURE__ */ new Set()), !e) return;
-    let n = true;
-    return oA.get(`/api/conversations/${e}/quotes`).then((s) => n && t(new Set(s))).catch(() => {
-    }), () => {
-      n = false;
-    };
-  }, [e]);
-  const i = M.useCallback(async (n) => {
-    try {
-      const s = await oA.post(`/api/messages/${n}/quote`);
-      t((a) => {
-        const r = new Set(a);
-        return s.saved ? r.add(n) : r.delete(n), r;
-      }), navigator.vibrate?.(8), _A.toast(LYA(s.saved));
-    } catch (s) {
-      _A.toast({ title: "沒有收成功", body: s.message });
-    }
-  }, []);
-  return { starred: A, toggle: i };
-}
-function FYA(e) {
-  return e?.enabled ? e.ambience === "cold" || e.label === "煩躁" ? "angry" : e.ambience === "glow" || e.label === "雀躍" ? "happy" : e.label === "低落" || e.valenceBand === "沉" ? "sad" : e.label === "倦" ? "tired" : "calm" : "calm";
-}
-function xYA(e, A = 40) {
-  const t = /* @__PURE__ */ new Set(["text", "voice", "sticker", "image", "action"]);
-  return e.filter((i) => t.has(i.kind) && !i.meta.recalled).slice(-A);
-}
-function GYA(e, A) {
-  return e.kind === "text" || e.kind === "voice" ? { text: e.content, note: false } : e.kind === "image" ? { text: e.meta.caption ? `（傳了一張圖片）${String(e.meta.caption)}` : "（傳了一張圖片）", note: true } : e.kind === "sticker" ? { text: `（傳了一張貼圖：${A(e.content)}）`, note: true } : { text: e.content, note: true };
-}
-function UYA({ character: e, messages: A, typing: t, feel: i, userName: n, stickerName: s, top: a, onShowList: r }) {
-  const g = M.useMemo(() => xYA(A), [A]), I = g[g.length - 1]?.id ?? null, [C, B] = M.useState(0), [c, E] = M.useState(false), d = M.useRef(I);
-  M.useEffect(() => {
-    if (d.current === I) return;
-    const x = g[g.length - 1]?.sender !== "user";
-    if (d.current = I, B(0), x) {
-      E(true);
-      const J = window.setTimeout(() => E(false), 700);
-      return () => window.clearTimeout(J);
-    }
-  }, [I, g]);
-  const f = FYA(i), m = Math.max(0, g.length - 1 - C), p = g[m] ?? null, y = p?.sender === "user", S = p ? GYA(p, s) : null, b = m > 0, L = C > 0;
-  return o.jsxs("div", { className: "face-stage", children: [o.jsxs("div", { className: "face-top", children: [a, o.jsx("div", { className: "face-tools", children: o.jsxs("button", { type: "button", className: "face-toggle glass", onClick: r, children: [o.jsx(oaA, { size: 14, "aria-hidden": true }), " 訊息列表"] }) })] }), o.jsx("div", { className: "face-mid", children: o.jsx("div", { className: `face-portrait mood-${f} ${c ? "pop" : ""} ${y && !t ? "listening" : ""}`, "aria-label": `${e.name}${i?.enabled && i.label ? `，看起來${i.label}` : ""}`, children: o.jsx(Xi, { ch: e, size: 200 }) }) }), o.jsxs("div", { className: "face-box glass strong", "aria-live": "polite", children: [o.jsxs("div", { className: "face-name", children: [t && C === 0 ? o.jsx("span", { children: e.name }) : p ? o.jsx("span", { className: y ? "mine" : "", children: y ? n : e.name }) : o.jsx("span", { children: e.name }), i?.enabled && i.emoji && !y && o.jsx("span", { title: `心情：${i.label}`, children: i.emoji })] }), t && C === 0 ? o.jsx("div", { className: "face-text note", "aria-label": "正在輸入", children: o.jsxs("span", { className: "typing-dots", children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }) }) : S ? o.jsx("div", { className: `face-text ${S.note ? "note" : ""}`, children: S.note ? S.text : o.jsx(RaA, { text: S.text }) }) : o.jsx("div", { className: "face-text note", children: "你們面對面坐著。說點什麼吧。" }), o.jsxs("div", { className: "face-nav", children: [o.jsxs("div", { className: "steps", children: [o.jsx("button", { type: "button", "aria-label": "上一句", disabled: !b, onClick: () => B((x) => x + 1), children: o.jsx(pr, { size: 18 }) }), o.jsx("span", { className: "count", children: g.length ? `${m + 1}／${g.length}` : "" }), o.jsx("button", { type: "button", "aria-label": "下一句", disabled: !L, onClick: () => B((x) => Math.max(0, x - 1)), children: o.jsx(Ft, { size: 18 }) })] }), L && o.jsx("button", { type: "button", className: "latest", onClick: () => B(0), children: "回到最新" })] })] })] });
-}
 function GaA() {
   const e = globalThis.Capacitor;
   return typeof e?.isNativePlatform == "function" && e.isNativePlatform() === true;
@@ -54199,258 +53647,6 @@ async function UaA(e, A, t) {
     if (/cancel/i.test(String(g?.message ?? g))) return "cancelled";
     throw g;
   }
-}
-const JYA = { width: 390, scale: 2, pad: 18, bubblePadX: 14, bubblePadY: 10, bubbleMaxRatio: 0.74, fontSize: 15.5, lineHeight: 1.55, gap: 10, nameSize: 11.5, metaSize: 10.5, headerHeight: 64, footerHeight: 44, imageMax: 220, captionGap: 4, imageTimeoutMs: 900, maxHeight: 15e3 };
-function YYA(e, A, t) {
-  const i = [], n = /^[，。、！？；：」』）》〉,.!?;:)\]}…—]/;
-  for (const s of e.split(`
-`)) {
-    if (!s) {
-      i.push("");
-      continue;
-    }
-    const a = s.match(/[A-Za-z0-9_'’.-]+|\s+|[^]/gu) ?? [];
-    let r = "";
-    const g = () => {
-      i.push(r.replace(/\s+$/u, "")), r = "";
-    };
-    for (const I of a) {
-      if (t(r + I) <= A) {
-        r += I;
-        continue;
-      }
-      if (r && n.test(I)) {
-        r += I;
-        continue;
-      }
-      if (r && g(), !/^\s+$/u.test(I)) {
-        if (t(I) <= A) {
-          r = I;
-          continue;
-        }
-        for (const C of [...I]) r && t(r + C) > A && g(), r += C;
-      }
-    }
-    i.push(r.replace(/\s+$/u, ""));
-  }
-  return i;
-}
-function TYA(e, A, t) {
-  const i = e.indexOf(A), n = e.indexOf(t);
-  return i < 0 || n < 0 ? n >= 0 ? [t] : [] : e.slice(Math.min(i, n), Math.max(i, n) + 1);
-}
-function oQ(e) {
-  const A = e.trim().toLowerCase();
-  if (A === "transparent") return [0, 0, 0, 0];
-  const t = A.match(/^#([0-9a-f]{3,8})$/);
-  if (t) {
-    let r = t[1];
-    if ((r.length === 3 || r.length === 4) && (r = [...r].map((I) => I + I).join("")), r.length !== 6 && r.length !== 8) return null;
-    const g = (I) => parseInt(r.slice(I, I + 2), 16);
-    return [g(0), g(2), g(4), r.length === 8 ? g(6) / 255 : 1];
-  }
-  const i = A.match(/^rgba?\(([^)]+)\)$/);
-  if (!i) return null;
-  const n = i[1].split(/[\s,/]+/).filter(Boolean);
-  if (n.length < 3) return null;
-  const s = (r, g) => r.endsWith("%") ? parseFloat(r) / 100 * g : parseFloat(r), a = [s(n[0], 255), s(n[1], 255), s(n[2], 255), n[3] !== void 0 ? s(n[3], 1) : 1];
-  return a.some((r) => Number.isNaN(r)) ? null : a;
-}
-function hf(e, A) {
-  const t = (n, s) => [0, 1, 2].map((a) => n[a] * n[3] + s[a] * (1 - n[3])).concat(1);
-  let i = oQ(A) ?? [255, 255, 255, 1];
-  i[3] < 1 && (i = t(i, [255, 255, 255, 1]));
-  for (const n of [...e].reverse()) {
-    const s = oQ(n);
-    s && (i = t(s, i));
-  }
-  return `rgb(${Math.round(i[0])}, ${Math.round(i[1])}, ${Math.round(i[2])})`;
-}
-function OYA(e) {
-  if (!e || e === "none") return null;
-  const A = [];
-  let t = 0, i = 0;
-  for (let n = 0; n < e.length; n++) {
-    const s = e[n];
-    s === "(" ? t++ : s === ")" ? t-- : s === "," && t === 0 && (A.push(e.slice(i, n)), i = n + 1);
-  }
-  A.push(e.slice(i));
-  for (const n of A.reverse()) {
-    const s = (n.match(/rgba?\([^)]*\)|#[0-9a-f]{3,8}\b/gi) ?? []).map(oQ).filter((r) => !!r && r[3] > 0);
-    if (!s.length) continue;
-    const a = [0, 1, 2, 3].map((r) => s.reduce((g, I) => g + I[r], 0) / s.length);
-    return `rgba(${a[0]}, ${a[1]}, ${a[2]}, ${a[3]})`;
-  }
-  return null;
-}
-function HYA(e, A, t) {
-  if (!e) return hf([A], t);
-  const i = getComputedStyle(e), n = oQ(i.backgroundColor);
-  if (n && n[3] >= 1) return hf([i.backgroundColor], t);
-  const s = [], a = OYA(i.backgroundImage);
-  return a && s.push(a), n && n[3] > 0 && s.push(i.backgroundColor), hf(s.length ? s : [A], t);
-}
-function M8(e, A) {
-  if (!e) return A;
-  const t = getComputedStyle(e), i = t.backgroundColor;
-  if (i && i !== "transparent" && !/rgba\([^)]*,\s*0\)$/.test(i)) return i;
-  const n = t.backgroundImage.match(/rgba?\([^)]+\)|#[0-9a-f]{3,8}/i);
-  return n ? n[0] : A;
-}
-function _YA(e) {
-  if (e && oQ(e)) return e;
-  try {
-    const A = getComputedStyle(document.body).backgroundColor, t = oQ(A);
-    if (t && t[3] > 0) return A;
-  } catch {
-  }
-  return "#ffffff";
-}
-function WYA(e) {
-  const A = e?.querySelector(".chat-scroll") ?? null, t = e?.querySelector(".bubble.mine") ?? null, i = e?.querySelector(".bubble.theirs") ?? null, n = A ? getComputedStyle(A) : null, s = (C, B) => n?.getPropertyValue(C).trim() || B, a = e?.querySelector(".room-wall") ?? null, r = i && parseFloat(getComputedStyle(i).borderTopRightRadius) || 18, g = _YA(s("--bg", "")), I = s("--export-wall", "");
-  return { wall: I ? hf([I], g) : HYA(a, s("--fade", "#f1efec"), g), page: g, mineBg: M8(t, "#5b6b8c"), mineFg: t ? getComputedStyle(t).color : "#ffffff", theirsBg: M8(i, "#ffffff"), theirsFg: i ? getComputedStyle(i).color : "#222222", ink: s("--ink", "#222222"), meta: s("--meta", s("--ink-3", "#888888")), font: (i ? getComputedStyle(i).fontFamily : "") || "sans-serif", radius: Math.min(r, 22) };
-}
-function L8(e, A, t, i, n, s) {
-  const a = Math.min(s, i / 2, n / 2);
-  e.beginPath(), e.moveTo(A + a, t), e.arcTo(A + i, t, A + i, t + n, a), e.arcTo(A + i, t + n, A, t + n, a), e.arcTo(A, t + n, A, t, a), e.arcTo(A, t, A + i, t, a), e.closePath();
-}
-const KYA = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif", svg: "image/svg+xml" };
-function Zv(e) {
-  return new Promise((A) => {
-    const t = new Image();
-    t.crossOrigin = "anonymous", t.onload = () => A(t), t.onerror = () => A(null), t.src = e;
-  });
-}
-async function ZYA(e) {
-  if (!/^\/(?!\/)/.test(e)) return Zv(e);
-  let A = null;
-  try {
-    const i = await fetch(e);
-    if (!i.ok) return null;
-    let n = await i.blob();
-    n.type || (n = new Blob([n], { type: KYA[e.split(/[?#]/)[0].split(".").pop()?.toLowerCase() ?? ""] ?? "" })), A = URL.createObjectURL(n);
-  } catch {
-    return Zv(e);
-  }
-  const t = await Zv(A);
-  return URL.revokeObjectURL(A), t;
-}
-async function qYA(e, A) {
-  let t = 0;
-  const i = new Promise((s) => {
-    t = window.setTimeout(() => s(null), A);
-  }), n = await Promise.race([ZYA(e), i]);
-  return window.clearTimeout(t), n;
-}
-async function N8(e, A, t, i, n = true) {
-  const s = JYA, a = document.createElement("canvas"), r = a.getContext("2d");
-  if (!r) throw new Error("這個瀏覽器不能畫圖");
-  const g = (S, b = 400) => `${b} ${S}px ${A.font}`, I = Math.floor((s.width - s.pad * 2) * s.bubbleMaxRatio), C = s.fontSize * s.lineHeight;
-  r.font = g(s.fontSize);
-  const B = [];
-  let c = s.headerHeight + s.gap, E = 0, d = null;
-  const f = (S) => {
-    r.font = g(s.fontSize);
-    const b = YYA(S, I - s.bubblePadX * 2, (L) => r.measureText(L).width);
-    return { lines: b, w: Math.ceil(Math.max(...b.map((L) => r.measureText(L).width), 8)) + s.bubblePadX * 2, h: Math.ceil(b.length * C) + s.bubblePadY * 2 };
-  };
-  for (const [S, b] of e.entries()) {
-    const L = b.image && n ? await qYA(b.image, s.imageTimeoutMs) : null, x = b.image && !L ? "[圖片]" + (b.text ? `
-${b.text}` : "") : b.text;
-    let { lines: J, w: R, h: Y } = f(x), O = null;
-    if (L) {
-      const q = Math.min(1, s.imageMax / Math.max(L.naturalWidth, L.naturalHeight));
-      R = Math.round(L.naturalWidth * q), Y = Math.round(L.naturalHeight * q), J = [], b.text.trim() && (O = f(b.text));
-    }
-    const P = !d || d.mine !== b.mine || d.name !== b.name, z = (P ? s.nameSize + 8 : 0) + Y + (O ? s.captionGap + O.h : 0) + s.gap;
-    if (c + z + s.footerHeight > s.maxHeight) {
-      E = e.length - S;
-      break;
-    }
-    B.push({ item: b, lines: J, img: L, w: R, h: Y, caption: O, showName: P }), c += z, d = b;
-  }
-  const m = c + (E ? 26 : 0) + s.footerHeight;
-  a.width = s.width * s.scale, a.height = Math.ceil(m * s.scale), r.scale(s.scale, s.scale), r.textBaseline = "top", r.fillStyle = hf([A.wall], A.page ?? "#ffffff"), r.fillRect(0, 0, s.width, m), r.fillStyle = A.ink, r.textAlign = "center", r.font = g(16, 600), r.fillText(t, s.width / 2, 18, s.width - s.pad * 2), r.fillStyle = A.meta, r.font = g(s.metaSize + 1), r.fillText(i, s.width / 2, 42, s.width - s.pad * 2);
-  const p = (S, b, L, x) => {
-    r.fillStyle = S ? A.mineBg : A.theirsBg, r.shadowColor = "rgba(0, 0, 0, 0.12)", r.shadowBlur = 8, r.shadowOffsetY = 2, L8(r, b, L, x.w, x.h, A.radius), r.fill(), r.shadowColor = "transparent", r.shadowBlur = 0, r.shadowOffsetY = 0, r.fillStyle = S ? A.mineFg : A.theirsFg, r.font = g(s.fontSize), r.textAlign = "left", x.lines.forEach((J, R) => r.fillText(J, b + s.bubblePadX, L + s.bubblePadY + R * C + (C - s.fontSize) / 2));
-  };
-  let y = s.headerHeight + s.gap;
-  for (const S of B) {
-    const b = S.item.mine, L = b ? s.width - s.pad - S.w : s.pad;
-    if (S.showName && (r.fillStyle = A.meta, r.font = g(s.nameSize), r.textAlign = b ? "right" : "left", r.fillText(`${S.item.name}　${S.item.time}`, b ? s.width - s.pad - 4 : s.pad + 4, y), y += s.nameSize + 8), S.img) {
-      if (r.save(), L8(r, L, y, S.w, S.h, A.radius), r.clip(), r.drawImage(S.img, L, y, S.w, S.h), r.restore(), S.caption) {
-        y += S.h + s.captionGap, p(b, b ? s.width - s.pad - S.caption.w : s.pad, y, S.caption), y += S.caption.h + s.gap;
-        continue;
-      }
-    } else p(b, L, y, S);
-    y += S.h + s.gap;
-  }
-  return r.textAlign = "center", r.fillStyle = A.meta, E && (r.font = g(s.metaSize + 1), r.fillText(`（後面還有 ${E} 則，太長了沒有畫進來）`, s.width / 2, y + 4), y += 26), r.font = g(s.metaSize), r.fillText("餘溫", s.width / 2, y + 14), new Promise((S, b) => {
-    try {
-      a.toBlob((L) => L ? S(L) : b(new Error("圖片輸出失敗")), "image/png");
-    } catch (L) {
-      b(L);
-    }
-  });
-}
-async function VYA(e, A, t, i) {
-  let n;
-  try {
-    n = await N8(e, A, t, i, true);
-  } catch {
-    n = await N8(e, A, t, i, false);
-  }
-  const s = `yuwen-${i.replace(/[^0-9]/g, "") || "chat"}.png`;
-  if (GaA()) return await UaA(n, s, t);
-  const a = new File([n], s, { type: "image/png" }), r = navigator;
-  if (r.share && r.canShare?.({ files: [a] })) try {
-    return await r.share({ files: [a], title: t }), "shared";
-  } catch (C) {
-    if (C.name === "AbortError") return "cancelled";
-  }
-  const g = URL.createObjectURL(n), I = document.createElement("a");
-  return I.href = g, I.download = s, document.body.appendChild(I), I.click(), I.remove(), window.setTimeout(() => URL.revokeObjectURL(g), 4e3), "downloaded";
-}
-// Use the same conversation-scoped cursor as the main view. Imported,
-// restored and batched rows frequently share one millisecond.
-function ywOlderURL(conv, at, id, limit) {
-  return `/api/conversations/${encodeURIComponent(conv)}/messages?before=${at}&beforeId=${encodeURIComponent(id)}&limit=${limit}`;
-}
-function ywPrependMessages(current, older) {
-  const ids = new Set(current.map(m => m.id)), add = [];
-  for (const msg of older) if (!ids.has(msg.id)) {
-    ids.add(msg.id);
-    add.push(msg);
-  }
-  return add.length ? add.concat(current) : current;
-}
-async function PYA(e) {
-  if (e.loaded.some(m => m.id === e.target)) return { status: "found", buffer: [] };
-  const at = Number.isFinite(e.targetAt) ? e.targetAt : null;
-  const pages = [], visited = new Set();
-  let first = e.loaded[0];
-  while (first && (at === null || first.createdAt >= at)) {
-    if (at === null && pages.length >= e.maxPages) return { status: "too-far", buffer: [] };
-    if (visited.has(first.id)) return { status: "failed", buffer: [] };
-    visited.add(first.id);
-    let rows;
-    try {
-      rows = await e.fetchOlder(first.createdAt, first.id);
-    } catch {
-      return { status: "failed", buffer: [] };
-    }
-    if (e.cancelled?.()) return { status: "cancelled", buffer: [] };
-    if (!Array.isArray(rows)) return { status: "failed", buffer: [] };
-    if (!rows.length) break;
-    pages.push(rows);
-    if (rows.some(m => m.id === e.target)) return { status: "found", buffer: pages.reverse().flat() };
-    first = rows[0];
-    if (pages.length % 4 === 0) {
-      await new Promise(resolve => setTimeout(resolve, 0));
-      if (e.cancelled?.()) return { status: "cancelled", buffer: [] };
-    }
-  }
-  return { status: "gone", buffer: [] };
 }
 let nG = null;
 function ff() {
@@ -54565,503 +53761,9 @@ function JaA(e, A, t = false) {
     }
   };
 }
-const YaA = 5 * 6e4, eTA = { free: "有空", busy: "在忙", asleep: "睡了" }, tTA = [{ value: "too_warm", label: "太熱情" }, { value: "too_cold", label: "太冷" }, { value: "wrong_voice", label: "不會這樣說話" }, { value: "other", label: "其他" }], iTA = ["text", "voice", "image", "action"], nTA = 100, sTA = 30, sG = (e) => !!e && (e.kind === "tool" || e.kind === "thinking"), vb = (e) => !!e && e.kind !== "system" && e.kind !== "call" && !sG(e) && !e.meta.recalled && !(e.kind === "action" && ["poke", "dice", "rps"].includes(String(e.meta.action?.type))), k8 = (e, A) => !!e && !!A && vb(e) && vb(A) && e.sender === A.sender && Math.abs(A.createdAt - e.createdAt) <= YaA;
-function aTA() {
-  const { id: e = "" } = Zo();
-  return o.jsx(oTA, { id: e }, e);
-}
-function oTA({ id: e }) {
-  const A = Ct(), t = Lt((lA) => lA.boot), i = Lt((lA) => lA.typing[e] ?? RjA), [n, s] = M.useState(null), [a, r] = M.useState([]), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(null), [d, f] = M.useState(false), m = RYA(e), [p, y] = M.useState(null), [S, b] = M.useState(false), [L, x] = M.useState(false), [J, R] = M.useState(false), [Y, O] = M.useState(null), [P, z] = M.useState(false), [q, H] = M.useState(null), [W, _] = M.useState(false), [nA, rA] = M.useState(null), [CA, BA] = M.useState(null), [hA, mA] = M.useState(null), [IA, V] = M.useState(false), [EA, cA] = M.useState(true), [aA, dA] = M.useState(() => /* @__PURE__ */ new Set()), [xA, te] = M.useState(null), [vA, Ae] = M.useState(null), [Fe, VA] = M.useState(72), [DA, FA] = M.useState(false), [ne, se] = M.useState(null), [pe, de] = M.useState(false), [Me, Te] = M.useState(false), [yA, gA] = M.useState(null), [YA, eA] = Vl(), k = YA.get("m"), v = Number(YA.get("at")) || null, F = M.useRef(null), G = M.useRef(null), Z = M.useRef(null), iA = M.useRef(/* @__PURE__ */ new Set()), tA = M.useRef(true), fA = M.useRef(() => {
-  }), XA = M.useRef(a);
-  XA.current = a;
-  const ie = M.useMemo(() => new Map(t.characters.map((lA) => [lA.id, lA])), [t.characters]), $A = n?.type === "group", ZA = n ? ie.get(n.members[0]) : void 0, Be = n?.type === "direct" ? n.members[0] ?? null : null, Le = QYA(Be), [Oe, LA] = M.useState(null), Ee = Le.view?.active?.sceneId ?? null, NA = n?.settings.mode ?? null;
-  M.useEffect(() => {
-    R(false);
-  }, [NA, Ee]), M.useEffect(() => {
-    k && R(true);
-  }, [k, NA, Ee]), M.useEffect(() => {
-    Be && oA.get(`/api/conversations/${e}`).then(s).catch(() => {
-    });
-  }, [Ee, Be, e]);
-  const we = baA(Be), { rel: Ne } = SaA(Be), ge = M.useRef(Be);
-  ge.current = Be;
-  const _e = M.useCallback((lA) => {
-    lA.characterId === ge.current && Ae({ fx: "stageUp", key: Date.now(), banner: `關係升到「${lA.stageName}」` });
-  }, []);
-  k1A(Be, _e);
-  const kA = t.user, Ge = M.useMemo(() => ({ avatar: kA.avatar, name: kA.nickname || kA.name || "我", frame: kA.frame, frameFit: kA.frameFit }), [kA]), he = M.useCallback((lA) => lA === "user" ? "你" : ie.get(lA)?.name ?? "TA", [ie]), it = GY(n?.settings.style, kA.chatStyle), ut = it.id !== "default", On = ut ? void 0 : n?.settings.bubbleMine ?? kA.bubbleMine, ps = ut ? void 0 : n?.settings.bubbleTheirs ?? kA.bubbleTheirs, Ma = q1A(), ts = M.useRef(null), Ln = n?.settings.background ?? kA.chatBackground ?? "bg-paper", ni = /^(\/|https?:|data:)/.test(Ln), ws = M.useCallback((lA) => {
-    if (!iA.current.has(lA.id) && (iA.current.add(lA.id), r((ce) => [...ce, lA]), dA((ce) => new Set(ce).add(lA.id)), lA.kind === "text" || lA.kind === "voice")) {
-      const ce = ohA(lA.content);
-      ce && Ae((be) => be?.fx === "stageUp" ? be : { fx: ce, key: Date.now() });
-    }
-  }, []);
-  M.useEffect(() => {
-    let lA = true;
-    return tA.current = true, iA.current = /* @__PURE__ */ new Set(), dA(/* @__PURE__ */ new Set()), O(null), _A.set({ viewing: e }), oA.get(`/api/conversations/${e}`).then((ce) => lA && s(ce)).catch(() => A("/")), oA.get(`/api/conversations/${e}/messages?limit=50`).then((ce) => {
-      lA && (iA.current = new Set(ce.map((be) => be.id)), r(ce), cA(ce.length >= 50), de(true));
-    }), oA.post(`/api/conversations/${e}/read`).then(() => _A.refreshLists()), () => {
-      lA = false, _A.set({ viewing: null }), ff();
-    };
-  }, [e, A]), M.useEffect(() => {
-    !n || $A || !ZA || oA.get(`/api/characters/${ZA.id}/home`).then((lA) => rA(lA.current ? lA.current.activity : null));
-  }, [n, $A, ZA]), M.useEffect(() => _A.onEvent((lA) => {
-    if (lA.type === "message" && lA.message.conversationId === e) {
-      if (ws(lA.message), oA.post(`/api/conversations/${e}/read`), lA.message.sender !== "user" && n?.settings.autoVoice && (lA.message.kind === "text" || lA.message.kind === "voice")) {
-        const ce = ie.get(lA.message.sender);
-        ce && kb(lA.message.content, ce);
-      }
-    } else if (lA.type === "message_update" && lA.message.conversationId === e) r((ce) => ce.map((be) => be.id === lA.message.id ? lA.message : be));
-    else if (lA.type === "messages_removed" && lA.conversationId === e) {
-      const ce = new Set(lA.ids);
-      r((be) => be.filter((He) => !ce.has(He.id)));
-    } else lA.type === "refresh" && lA.scope === `conversation:${e}` && oA.get(`/api/conversations/${e}/messages?limit=50`).then((ce) => {
-      iA.current = new Set(ce.map((be) => be.id)), r(ce);
-    });
-  }), [e, n, ie, ws]);
-  const is = M.useMemo(() => [...a].reverse().find((lA) => lA.sender !== "user" && lA.turnId)?.turnId ?? null, [a]);
-  M.useEffect(() => {
-    if (!is) return BA(null);
-    oA.get(`/api/turns/${is}`).then((lA) => BA({ turnId: is, ...lA }));
-  }, [is, a.length]), M.useLayoutEffect(() => {
-    const lA = G.current;
-    if (!lA) return;
-    const ce = new ResizeObserver(() => VA(lA.offsetHeight));
-    return ce.observe(lA), () => ce.disconnect();
-  }, [n]), M.useLayoutEffect(() => {
-    const lA = F.current;
-    lA && tA.current && (lA.scrollTop = lA.scrollHeight);
-  }, [a, i.length, Fe]);
-  const qo = !!n;
-  M.useEffect(() => {
-    const lA = F.current;
-    if (!lA) return;
-    const ce = (be) => {
-      tA.current && be.target instanceof HTMLImageElement && (lA.scrollTop = lA.scrollHeight);
-    };
-    return lA.addEventListener("load", ce, true), () => lA.removeEventListener("load", ce, true);
-  }, [qo]);
-  const paging = M.useRef(null);
-  M.useLayoutEffect(() => {
-    const pending = paging.current;
-    if (!pending?.restore || pending.head === a[0]?.id) return;
-    paging.current = null;
-    // Native scroll anchoring may already have moved the scroller. Correct
-    // just the residual displacement of the same bubble before the next paint.
-    const { root, anchor, top } = pending;
-    if (root === F.current && anchor && root.contains(anchor) && !tA.current)
-      root.scrollTop += anchor.getBoundingClientRect().top - top;
-  }, [a]);
-  const Fg = async () => {
-    const root = F.current;
-    if (!root) return;
-    const gap = root.scrollHeight - root.scrollTop - root.clientHeight;
-    tA.current = gap < 80;
-    x(gap > 480);
-    ts.current?.style.setProperty("--cs-scroll", String(Math.round(gap)));
-    if (root.scrollTop >= 40 || !EA || !a.length || paging.current || Me) return;
-    const first = a[0], pending = paging.current = { root, head: first.id };
-    const current = () => root === F.current && paging.current === pending && XA.current[0]?.id === first.id;
-    try {
-      const rows = await oA.get(ywOlderURL(e, first.createdAt, first.id, 50));
-      if (!current()) return;
-      if (!Array.isArray(rows)) throw new Error("歷史訊息格式錯誤");
-      if (rows.length < 50) cA(false);
-      if (!rows.length) return;
-      if (rows[0].id === first.id) throw new Error("歷史訊息讀取位置未前進");
-      for (const row of rows) iA.current.add(row.id);
-      const anchor = root.querySelector("[data-id]");
-      Object.assign(pending, { restore: true, anchor, top: anchor?.getBoundingClientRect().top });
-      r(messages => ywPrependMessages(messages, rows));
-    } catch {
-      if (current()) _A.toast({ title: "沒能載入較早的訊息", body: "請再往上捲動重試" });
-    } finally {
-      if (!pending.restore && paging.current === pending) paging.current = null;
-    }
-  }, La = () => {
-    Z.current && (Z.current.style.height = "auto");
-  }, Hn = async (lA) => {
-    const ce = (lA ?? g).trim();
-    if (!ce) return;
-    const be = Y;
-    if (I(""), O(null), La(), tA.current = true, it.ripple && ts.current && G.current) {
-      const He = ts.current.getBoundingClientRect(), We = (G.current.querySelector(".cbtn.send") ?? G.current).getBoundingClientRect();
-      Ma.fire(We.left + We.width / 2 - He.left, We.top + We.height / 2 - He.top);
-    }
-    try {
-      ws(await oA.post(`/api/conversations/${e}/messages`, { text: ce, quoteId: be?.id }));
-    } catch (He) {
-      _A.toast({ title: "沒送出去", body: He.message }), I(ce), O(be);
-    }
-  }, Vo = async (lA) => {
-    _(true);
-    try {
-      const ce = new FormData();
-      ce.append("file", await Ol(lA, Tl.photo));
-      const be = await oA.upload("/api/upload", ce);
-      tA.current = true;
-      const He = g.trim(), We = Y;
-      I(""), O(null), La(), ws(await oA.post(`/api/conversations/${e}/messages`, { image: be.url, text: He, quoteId: We?.id }));
-    } catch (ce) {
-      _A.toast({ title: "圖片沒送出去", body: ce.message });
-    }
-    _(false);
-  }, Po = () => {
-    if (IA) {
-      fA.current(), V(false);
-      return;
-    }
-    V(true), fA.current = JaA((lA) => {
-      V(false), lA && Hn(lA);
-    }, (lA) => I(lA));
-  }, Nn = M.useCallback(async (lA) => {
-    const ce = ie.get(lA.sender);
-    ce && (mA(lA.id), await kb(lA.content, ce), mA(null));
-  }, [ie]), Ki = async (lA) => {
-    const ce = await oA.put(`/api/conversations/${e}`, { settings: lA });
-    s(ce);
-  }, na = async (lA) => {
-    B(false), tA.current = true, await oA.post(`/api/conversations/${e}/action`, lA);
-  }, kr = async (lA, ce) => {
-    E(null);
-    try {
-      const be = await oA.post(`/api/messages/${lA.id}/react`, { emoji: lA.meta.reactions?.user === ce ? null : ce });
-      r((He) => He.map((We) => We.id === be.id ? be : We));
-    } catch (be) {
-      _A.toast({ title: "沒按到", body: be.message });
-    }
-  }, vr = (lA, ce = false) => {
-    const be = F.current?.querySelector(`[data-id="${CSS.escape(lA)}"]`);
-    if (!be) return _A.toast({ title: "找不到原訊息", body: "可能是比較早的訊息，往上捲動載入後再點一次" });
-    tA.current = false, be.scrollIntoView({ block: "center", behavior: ce ? "auto" : "smooth" }), te(lA), window.setTimeout(() => te((He) => He === lA ? null : He), 1500);
-  }, Na = !!n;
-  M.useEffect(() => {
-    if (!k || !pe || !Na) return;
-    let lA = true;
-    return (async () => {
-      const ce = XA.current;
-      ce.length && !ce.some((We) => We.id === k) && Te(true);
-      const { status: be, buffer: He } = await PYA({ target: k, targetAt: v, loaded: ce, fetchOlder: (at, id) => oA.get(ywOlderURL(e, at, id, nTA)), maxPages: sTA, cancelled: () => !lA });
-      if (!(!lA || be === "cancelled")) {
-        if (Te(false), be === "found") {
-          if (He.length) {
-            const We = He;
-            for (const ti of We) iA.current.add(ti.id);
-            tA.current = false, r(messages => ywPrependMessages(messages, We));
-          }
-          gA(k);
-        } else be === "failed" ? _A.toast({ title: "沒能跳到那則訊息", body: "載入較早的訊息時出了點問題，等一下再試" }) : be === "too-far" ? _A.toast({ title: "那則訊息太早了", body: "往上捲動載入更早的訊息，就能找到它" }) : _A.toast({ title: "找不到那則訊息", body: "可能已經刪除，或被重說的新版本換掉了" });
-        eA((We) => {
-          const ti = new URLSearchParams(We);
-          return ti.delete("m"), ti.delete("at"), ti;
-        }, { replace: true });
-      }
-    })(), () => {
-      lA = false;
-    };
-  }, [k, v, pe, Na, e, eA]), M.useEffect(() => {
-    yA && (gA(null), F.current?.querySelector(`[data-id="${CSS.escape(yA)}"]`) ? vr(yA, true) : _A.toast({ title: "找不到那則訊息", body: "那則訊息現在沒辦法顯示（可能已經撤回）" }));
-  }, [yA]);
-  const kn = M.useMemo(() => a.filter((lA) => (lA.kind === "text" || lA.kind === "voice" || lA.kind === "image") && !lA.meta.recalled).map((lA) => lA.id), [a]), $ = (lA) => {
-    y((ce) => {
-      if (!ce || !kn.includes(lA.id)) return ce;
-      const be = new Set(ce.ids);
-      if (be.has(lA.id)) return be.delete(lA.id), { anchor: null, ids: be };
-      if (ce.anchor && ce.anchor !== lA.id) {
-        for (const He of TYA(kn, ce.anchor, lA.id)) be.add(He);
-        return { anchor: null, ids: be };
-      }
-      return be.add(lA.id), { anchor: lA.id, ids: be };
-    });
-  }, SA = async () => {
-    if (!(!p?.ids.size || S)) {
-      b(true);
-      try {
-        const lA = a.filter((We) => p.ids.has(We.id)), ce = lA.map((We) => ({ mine: We.sender === "user", name: We.sender === "user" ? Ge.name || "我" : he(We.sender), text: We.kind === "image" ? String(We.meta.caption ?? "") : We.content, image: We.kind === "image" ? We.content : void 0, time: new Date(We.createdAt).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false }) })), be = new Date(lA[0].createdAt), He = await VYA(ce, WYA(ts.current), n?.title ?? "聊天", `${be.getFullYear()}/${be.getMonth() + 1}/${be.getDate()}`);
-        He !== "cancelled" && (_A.toast(He === "shared" ? { title: "長圖做好了", body: "" } : { title: "長圖已下載", body: `${lA.length} 則訊息` }), y(null));
-      } catch (lA) {
-        _A.toast({ title: "長圖沒有做成", body: lA.message });
-      } finally {
-        b(false);
-      }
-    }
-  }, KA = () => {
-    const lA = F.current;
-    lA && (tA.current = true, lA.scrollTo({ top: lA.scrollHeight, behavior: "smooth" }));
-  }, TA = async (lA) => {
-    try {
-      await oA.post(`/api/messages/${lA.id}/keep`), _A.toast({ title: "已收進回憶冊", body: "之後在回憶冊點這張卡，可以跳回這一則", url: ZA ? `/character/${ZA.id}/memories` : void 0, page: true });
-    } catch (ce) {
-      _A.toast({ title: "沒收藏到", body: ce.message });
-    }
-  };
-  if (!n) return o.jsx("div", { className: "chatroom" });
-  const JA = Be && we?.enabled ? we : null, ke = JA ? eTA[JA.presence] : void 0, fe = Be && Ne?.enabled ? Ne : null, me = fe?.unlocks.call && !fe.unlocks.call.open ? `到「${fe.unlocks.call.stageName}」就能通話` : null, xe = [ke, JA?.emoji ? `心情${JA.label}` : ""].filter(Boolean).join("，"), Qe = async () => {
-    if (ZA) {
-      if (me) return _A.toast({ title: "通話還沒解鎖", body: me });
-      try {
-        const lA = await oA.post("/api/calls", { characterId: ZA.id });
-        A(`/call/${lA.call.id}`, { state: { line: lA.line } });
-      } catch (lA) {
-        _A.toast({ title: lA.status === 403 ? "通話還沒解鎖" : "電話沒撥出去", body: lA.message });
-      }
-    }
-  }, Xe = i.map((lA) => ie.get(lA)?.name).filter(Boolean), rt = Xe.length ? o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "typing-dots", children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }), " ", $A ? `${Xe.join("、")} ` : "", "正在輸入"] }) : $A ? n.members.map((lA) => ie.get(lA)?.name).join("、") : nA ? o.jsxs(o.Fragment, { children: [o.jsx("span", { className: "dot" }), nA] }) : ZA?.data.relation, je = [...a].reverse().find((lA) => lA.sender === "user" && vb(lA)), ft = !!je && (i.length > 0 || a.some((lA) => lA.createdAt > je.createdAt && lA.sender !== "user" && lA.sender !== "system")), dt = [...a].reverse().find((lA) => vb(lA)), Vt = [];
-  let Xt = 0;
-  a.forEach((lA, ce) => {
-    lA.createdAt - Xt > YaA && Vt.push(o.jsx("div", { className: "sep", children: RE(lA.createdAt) }, `sep-${lA.id}`));
-    let be = ce - 1, He = ce + 1;
-    // Tool and reasoning runs are never grouped into adjacent bubbles.
-    // Only look past such a run on its two visible boundaries.
-    if (vb(lA)) {
-      while (be >= 0 && sG(a[be])) be--;
-      while (He < a.length && sG(a[He])) He++;
-    }
-    const We = a[be], ti = a[He], ns = k8(We, lA), Rr = k8(lA, ti), ze = ns ? Rr ? "mid" : "last" : Rr ? "first" : "solo", Nc = lA === je ? { time: lA.createdAt, status: ft ? "已讀" : "已送達" } : lA === dt ? { time: lA.createdAt } : null;
-    Vt.push(o.jsx(f8, { m: lA, sender: ie.get(lA.sender), mine: lA.sender === "user", group: ze, showName: $A && !ns, meta: Nc, me: Ge, nameOf: he, bubbleMine: On, bubbleTheirs: ps, playing: hA === lA.id, onPlay: Nn, onMenu: (In, Xl) => E({ m: In, rect: Xl }), onAvatar: () => A(`/character/${lA.sender}`), onQuote: vr, stickers: t.stickers, fresh: aA.has(lA.id), typewriter: it.typewriter, starred: m.starred.has(lA.id), onSwipeLeft: (In) => {
-      m.toggle(In.id);
-    }, selecting: !!p, selected: !!p?.ids.has(lA.id), onSelect: $, flash: xA === lA.id }, lA.id)), lA.meta.crisis && Vt.push(o.jsx(BTA, { resources: lA.meta.crisisKind && t.ywCrisisRes?.[lA.meta.crisisKind] || t.crisisResources }, `cr-${lA.id}`)), CA && CA.count > 1 && lA.turnId === CA.turnId && (!ti || ti.turnId !== CA.turnId) && Vt.push(o.jsxs("div", { className: "variant-bar", children: [o.jsx("button", { "aria-label": "上一版", disabled: CA.active === 0, onClick: () => oA.post(`/api/turns/${CA.turnId}/variant`, { variant: CA.active - 1 }), children: o.jsx(pr, { size: 15 }) }), CA.active + 1, " / ", CA.count, o.jsx("button", { "aria-label": "下一版", disabled: CA.active >= CA.count - 1, onClick: () => oA.post(`/api/turns/${CA.turnId}/variant`, { variant: CA.active + 1 }), children: o.jsx(Ft, { size: 15 }) })] }, `var-${lA.id}`)), Xt = lA.createdAt;
-  });
-  const yi = n.settings.chapterId, ye = n.settings.mode ?? (n.type === "story" ? "novel" : "chat"), Li = !!Be && !!ZA && (ye === "face" || !!Le.view?.active), Dt = Li && !J && !p, An = n.settings.nowPlaying, ln = n.settings.wallDim ?? 0.12, _n = n.settings.wallBlur ?? 0, ct = c?.m.sender === "user";
-  return o.jsxs("div", { ref: ts, className: `chatroom ${An ? "has-np" : ""} ${Dt ? "face-on" : ""}`, "data-chatstyle": ut ? it.id : void 0, style: { "--foot-h": `${Fe}px` }, children: [o.jsx("div", { className: `room-wall ${ni ? "" : `is-preset ${Ln}`}`, style: ni ? { backgroundImage: `url(${Ln})`, filter: _n ? `blur(${_n}px)` : void 0 } : void 0 }), ni && ln > 0 && o.jsx("div", { className: "room-shade", style: { opacity: ln } }), Le.view?.active && o.jsx("div", { className: "date-wall", style: { backgroundImage: `linear-gradient(160deg, ${Le.view.active.colors.join(", ")})` }, "aria-hidden": true }), o.jsx(W1A, { style: it.id, scan: n.settings.styleScan ?? true }), it.statusBar && o.jsx(K1A, { stageName: fe?.stageName, percent: fe ? fe.nextAt ? (fe.points - fe.floor) / Math.max(1, fe.nextAt - fe.floor) * 100 : 100 : null }), Ma.ripples, JA?.ambience === "glow" && o.jsx(lTA, {}), JA?.ambience === "cold" && o.jsx("div", { className: "v4-ambience v4-cold", "aria-hidden": true }), o.jsxs("header", { className: "room-head", children: [o.jsx("div", { className: "side", children: o.jsx("button", { className: "rh-btn glass", "aria-label": "返回", onClick: () => window.history.length > 1 ? A(-1) : A("/"), children: o.jsx(pr, { size: 23 }) }) }), o.jsxs("div", { className: "rh-who glass", children: [o.jsxs("button", { className: `v4-who-main ${R1A(JA)}`, onClick: () => !$A && ZA && A(`/character/${ZA.id}`), "aria-label": $A ? n.title : `${n.title} 的主頁${xe ? `（${xe}）` : ""}`, children: [$A ? o.jsx(rTA, { members: n.members.map((lA) => ie.get(lA)) }) : o.jsx("span", { className: "v4-presence", title: ke, children: o.jsx(Xi, { ch: ZA, size: 38 }) }), o.jsxs("div", { className: "names", children: [o.jsxs("div", { className: "n v4-name", children: [o.jsx("span", { className: "v4-name-t", children: n.title }), JA?.emoji && o.jsx("span", { className: "v4-mood", title: `心情：${JA.label}`, children: JA.emoji })] }), o.jsx("div", { className: "s", children: rt })] })] }), fe && o.jsxs("button", { className: `v4-stage ${fe.pendingEvent ? "has-event" : ""}`, "aria-label": `關係階段：${fe.stageName}，點開看進度`, onClick: () => FA(true), children: [o.jsx(wr, { size: 12, fill: "currentColor" }), o.jsx("span", { className: "v4-stage-t", children: fe.stageName })] })] }), o.jsxs("div", { className: "side r", children: [!$A && ZA && o.jsxs("button", { className: `rh-btn glass ${me ? "v4-locked" : ""}`, "aria-label": me ? `打電話（還沒解鎖：${me}）` : "打電話", onClick: () => {
-    Qe();
-  }, children: [o.jsx(vE, { size: 19 }), me && o.jsx("span", { className: "v4-lock-badge", "aria-hidden": true, children: o.jsx(Hi, { size: 10, strokeWidth: 2.6 }) })] }), o.jsx("button", { className: "rh-btn glass", "aria-label": "聊天設定", onClick: () => z(true), children: o.jsx(eT, { size: 21 }) })] })] }), An && o.jsx(dTA, { np: An, onClose: () => Ki({ nowPlaying: null }) }), Me && o.jsx("div", { className: "v4-seek glass strong", role: "status", children: "正在找那則訊息…" }), Dt && ZA && o.jsx(UYA, { character: ZA, messages: a, typing: i.length > 0, feel: JA, userName: Ge.name, stickerName: (lA) => t.stickers[lA]?.name ?? lA, top: Be && Le.view?.active ? o.jsx(w8, { active: Le.view.active, characterId: Be, onEnd: (lA) => {
-    LA(lA), Le.reload();
-  } }) : null, onShowList: () => R(true) }), Li && J && !p && o.jsxs("button", { className: "face-toggle back glass", onClick: () => R(false), children: [o.jsx(RQ, { size: 14, "aria-hidden": true }), " 面對面"] }), o.jsxs("div", { className: "chat-scroll", ref: F, onScroll: Fg, onClick: () => B(false), children: [Be && Le.view?.active && o.jsx(w8, { active: Le.view.active, characterId: Be, onEnd: (lA) => {
-    LA(lA), Le.reload();
-  } }), Be && ZA && !Le.view?.active && o.jsx(BYA, { characterId: Be, name: ZA.name }), Vt, i.map((lA) => o.jsxs("div", { className: "msg theirs g-solo fresh", children: [o.jsx("div", { className: "av-slot", children: o.jsx(Xi, { ch: ie.get(lA), size: 32 }) }), o.jsx("div", { className: "col", children: o.jsx("div", { className: "bwrap", children: o.jsx("div", { className: "bubble theirs", "aria-label": "正在輸入", children: o.jsxs("span", { className: "typing-dots", children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }) }) }) })] }, `typing-${lA}`))] }), L && !p && !Dt && o.jsx("button", { className: "ks-bottom glass strong", "aria-label": "回到最新的訊息", onClick: KA, children: o.jsx(_jA, { size: 19 }) }), o.jsxs("div", { className: "room-foot", ref: G, children: [p && o.jsxs("div", { className: "ks-pickbar glass strong", role: "toolbar", "aria-label": "多選訊息", children: [o.jsxs("div", { className: "grow", children: [o.jsxs("b", { children: ["已選 ", p.ids.size, " 則"] }), o.jsx("div", { className: "small muted", children: p.anchor ? "再點另一則，中間整段都會選起來" : "點訊息選取或取消" })] }), o.jsx("button", { className: "btn sm", onClick: () => y(null), children: "取消" }), o.jsxs("button", { className: "btn primary sm", disabled: !p.ids.size || S, onClick: () => {
-    SA();
-  }, children: [o.jsx(hJA, { size: 15, "aria-hidden": true }), " ", S ? "製作中…" : "匯出長圖"] })] }), C && o.jsxs("div", { className: "tools glass strong", children: [!$A && ZA && o.jsx(_s, { icon: o.jsx(Bp, { size: 21 }), label: "戳一戳", onClick: () => {
-    B(false), oA.post(`/api/characters/${ZA.id}/poke`);
-  } }), !$A && o.jsx(_s, { icon: o.jsx(Ep, { size: 21 }), label: "轉帳", onClick: () => H("transfer") }), Be && o.jsx(_s, { icon: o.jsx(eG, { size: 21 }), label: "紅包", onClick: () => {
-    B(false), H("redpacket");
-  } }), Be && o.jsx(_s, { icon: o.jsx(CT, { size: 21 }), label: "商城", onClick: () => A(`/life/mall?to=${Be}`) }), o.jsx(_s, { icon: o.jsx(iaA, { size: 21 }), label: "擲骰子", onClick: () => na({ type: "dice" }) }), o.jsx(_s, { icon: o.jsx(UJA, { size: 21 }), label: "猜拳", onClick: () => na({ type: "rps" }) }), o.jsx(_s, { icon: o.jsx(sT, { size: 21 }), label: "一起聽歌", onClick: () => H("music") }), o.jsx(_s, { icon: o.jsx(EaA, { size: 21 }), label: "貼圖", onClick: () => H("sticker") }), !$A && ZA && o.jsx(_s, { icon: o.jsx(WC, { size: 21 }), label: "背單詞", onClick: async () => {
-    B(false);
-    try {
-      await oA.post("/api/life/vocab/quiz", { characterId: ZA.id });
-    } catch (lA) {
-      _A.toast({ title: "背單詞", body: lA.message }), A("/life/vocab");
-    }
-  } }), !$A && o.jsx(_s, { icon: o.jsx(BaA, { size: 21 }), label: "挑穿搭", onClick: () => H("outfit") }), Be && o.jsx(_s, { icon: o.jsx(EM, { size: 21 }), label: "約會", onClick: () => {
-    B(false), Le.reload(), H("date");
-  } }), Be && o.jsx(_s, { icon: o.jsx(AT, { size: 21 }), label: "事件時鐘", onClick: () => H("clock") }), Be && o.jsx(_s, { icon: o.jsx(OJA, { size: 21 }), label: "TA 的手機", onClick: () => A(`/c/${Be}/phone`) }), !$A && ZA && o.jsx(_s, { icon: o.jsx(Mc, { size: 21 }), label: "小家", onClick: () => A(`/home/${ZA.id}`) }), !$A && ZA && o.jsx(_s, { icon: o.jsx(Jl, { size: 21 }), label: "TA 的主頁", onClick: () => A(`/character/${ZA.id}`) })] }), Y && o.jsxs("div", { className: "quote-chip glass strong", children: [o.jsx("span", { className: "bar" }), o.jsxs("span", { className: "txt", children: [o.jsxs("b", { children: ["回覆 ", he(Y.sender)] }), Y.kind === "image" ? "[圖片]" : Y.kind === "sticker" ? "[貼圖]" : Y.content] }), o.jsx("button", { className: "x", "aria-label": "取消引用", onClick: () => O(null), children: o.jsx(rn, { size: 15 }) })] }), Be && !C && Le.view && (ye === "face" || Le.view.active) && o.jsx(dYA, { actions: Le.view.quickActions, onSend: (lA) => {
-    Hn(lA);
-  } }), o.jsxs("div", { className: "composer glass", children: [o.jsx("button", { className: `cbtn plus ${C ? "on" : ""}`, "aria-label": "更多功能", onClick: () => B((lA) => !lA), children: o.jsx(ks, { size: 22 }) }), o.jsx("textarea", { ref: Z, rows: 1, value: g, placeholder: IA ? "正在聽…" : $A ? "在群組裡說點什麼…" : `傳訊息給 ${n.title}…`, onChange: (lA) => {
-    I(lA.target.value), lA.target.style.height = "auto", lA.target.style.height = Math.min(120, lA.target.scrollHeight) + "px";
-  }, onKeyDown: (lA) => {
-    lA.key === "Enter" && !lA.shiftKey && !lA.nativeEvent.isComposing && lA.nativeEvent.keyCode !== 229 && window.matchMedia("(pointer: fine)").matches && (lA.preventDefault(), Hn());
-  } }), o.jsxs("label", { className: "cbtn", "aria-label": "傳圖片", style: { cursor: "pointer", opacity: W ? 0.5 : 1 }, children: [o.jsx(KC, { size: 21 }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, disabled: W, onChange: (lA) => {
-    const ce = lA.target.files?.[0];
-    lA.target.value = "", ce && Vo(ce);
-  } })] }), g.trim() || !jaA() ? o.jsx("button", { className: "cbtn send", "aria-label": "傳送", disabled: !g.trim(), onClick: () => {
-    Hn();
-  }, children: o.jsx(KjA, { size: 20, strokeWidth: 2.4 }) }) : o.jsx("button", { className: `cbtn ${IA ? "rec" : ""}`, "aria-label": "語音輸入", onClick: Po, children: o.jsx(raA, { size: 21 }) })] })] }), vA && o.jsx(yYA, { fx: vA.fx, banner: vA.banner, onDone: () => Ae(null) }, vA.key), c && o.jsx(uTA, { rect: c.rect, mine: ct, current: c.m.meta.reactions?.user, onClose: () => E(null), onReact: (lA) => kr(c.m, lA), preview: o.jsx(f8, { m: c.m, sender: ie.get(c.m.sender), mine: ct, group: "solo", showName: false, me: Ge, nameOf: he, bubbleMine: On, bubbleTheirs: ps, stickers: t.stickers, preview: true }), items: [{ label: "引用回覆", icon: o.jsx(xJA, { size: 17 }), run: () => {
-    O(c.m), Z.current?.focus();
-  } }, ...!ct && ie.get(c.m.sender) && (c.m.kind === "text" || c.m.kind === "voice") ? [{ label: "朗讀", icon: o.jsx(paA, { size: 17 }), run: () => {
-    Nn(c.m);
-  } }] : [], ...c.m.kind === "text" || c.m.kind === "voice" ? [{ label: "複製", icon: o.jsx(taA, { size: 17 }), run: () => {
-    navigator.clipboard?.writeText(c.m.content);
-  } }] : [], ...(c.m.kind === "text" || c.m.kind === "voice") && !c.m.meta.recalled ? [{ label: m.starred.has(c.m.id) ? "從摘句本拿掉" : "收進摘句本", icon: o.jsx(caA, { size: 17 }), run: () => {
-    m.toggle(c.m.id);
-  } }] : [], ...kn.includes(c.m.id) ? [{ label: "多選", icon: o.jsx(saA, { size: 17 }), run: () => y({ anchor: c.m.id, ids: /* @__PURE__ */ new Set([c.m.id]) }) }] : [], ...Be && iTA.includes(c.m.kind) && !c.m.meta.recalled ? [{ label: "收藏為回憶", icon: o.jsx(BM, { size: 17 }), run: () => {
-    TA(c.m);
-  } }] : [], ...!ct && c.m.turnId ? [{ label: "重說", icon: o.jsx(IT, { size: 17 }), run: () => {
-    oA.post(`/api/turns/${c.m.turnId}/regenerate`);
-  } }] : [], ...Be && !ct && c.m.turnId && ie.get(c.m.sender) ? [{ label: "不像 TA", icon: o.jsx(nT, { size: 17 }), run: () => se(c.m) }] : [], { label: "回溯到這裡", icon: o.jsx(maA, { size: 17 }), run: async () => {
-    confirm("回溯到這一則？之後的對話會被刪除，因此記下的事也會一併撤回。") && await oA.post(`/api/messages/${c.m.id}/rollback`);
-  } }, { label: "刪除", icon: o.jsx(Vs, { size: 17 }), danger: true, run: () => {
-    oA.del(`/api/messages/${c.m.id}`);
-  } }] }), o.jsx(V1A, { open: q === "style", onClose: () => H(null), value: it, onPick: (lA) => {
-    Ki({ style: lA });
-  }, scan: n.settings.styleScan ?? true, onScan: (lA) => {
-    Ki({ styleScan: lA });
-  }, isDefaultForAll: (kA.chatStyle ?? "default") === it.id, onAll: () => {
-    _A.saveUser({ chatStyle: it.id });
-  } }), o.jsx(vYA, { open: d, onClose: () => f(false), conversationId: e, onPick: (lA, ce) => eA({ m: lA, at: String(ce) }, { replace: true }) }), o.jsxs(Ot, { open: P, onClose: () => z(false), title: $A ? "群組設定" : "聊天設定", children: [o.jsxs("button", { className: "set-row", onClick: () => {
-    z(false), f(true);
-  }, children: [o.jsx(Yl, { size: 18, "aria-hidden": true }), o.jsxs("div", { className: "grow", children: ["搜尋聊天內容", o.jsx("div", { className: "small muted", children: "找說過的話，點一下跳回那一則" })] }), o.jsx(Ft, { size: 18, color: "var(--ink-3)" })] }), !$A && ZA && o.jsxs("button", { className: "set-row", onClick: () => {
-    z(false), H("model");
-  }, children: [o.jsxs("div", { className: "grow", children: ["TA 用的模型", o.jsx("div", { className: "small muted", children: hTA(ZA.data.model, t) })] }), o.jsx(Ft, { size: 18, color: "var(--ink-3)" })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "回覆模式" }), o.jsx(fs, { value: ye, onChange: (lA) => Ki({ mode: lA }), options: Object.entries(t.modes).map(([lA, ce]) => ({ value: lA, label: `${ce.label}` })) }), o.jsxs("div", { className: "small muted", style: { marginTop: 6 }, children: [t.modes[ye]?.range, "：", ye === "chat" ? "像傳訊息一樣的短句連發" : ye === "novel" ? "有動作、神情描寫的小說筆法" : ye === "face" ? "像待在彼此身邊：動作用括號、說的話用引號" : "沉浸式長篇描寫"] })] }), o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["自動播放語音", o.jsx("div", { className: "small muted", children: "新訊息會用 TA 的聲音念出來" })] }), o.jsx(Ci, { on: !!n.settings.autoVoice, onChange: (lA) => Ki({ autoVoice: lA }) })] }), o.jsxs("button", { className: "set-row", onClick: () => {
-    z(false), H("style");
-  }, children: [o.jsxs("span", { className: "cs-thumb cs-thumb-mini", "data-chatstyle": it.id, "aria-hidden": true, children: [o.jsx("i", {}), o.jsx("i", {})] }), o.jsxs("div", { className: "grow", children: ["聊天室風格", o.jsxs("div", { className: "small muted", children: [it.name, "・", it.desc] })] }), o.jsx(Ft, { size: 18, color: "var(--ink-3)" })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "聊天桌布" }), o.jsxs("div", { className: "wall-grid", children: [t.dressup.backgrounds.map((lA) => {
-    const ce = (n.settings.background ?? kA.chatBackground ?? "bg-paper") === lA.id, be = yb(lA, t.ownedDressup);
-    return o.jsxs("button", { className: `${ce ? "on" : ""} ${be ? "locked" : ""}`, disabled: !!be, "aria-label": be ? `${lA.name}（${be}才能拿到）` : void 0, onClick: () => Ki({ background: lA.id }), children: [be && o.jsxs("span", { className: "dress-lock", children: ["🔒 ", be] }), o.jsx("div", { className: `bg-swatch ${lA.id}` }), lA.name] }, lA.id);
-  }), o.jsxs("label", { className: ni ? "on" : "", style: { cursor: "pointer" }, children: [o.jsx("div", { className: "bg-swatch upload", style: ni ? { backgroundImage: `url(${Ln})` } : void 0, children: !ni && o.jsx(KC, { size: 20 }) }), ni ? "我的圖片" : "上傳圖片", o.jsx("input", { type: "file", accept: "image/*", hidden: true, onChange: async (lA) => {
-    const ce = lA.target.files?.[0];
-    if (!ce) return;
-    const be = new FormData();
-    be.append("file", await Ol(ce, Tl.wallpaper));
-    const He = await oA.upload("/api/upload", be);
-    await Ki({ background: He.url });
-  } })] })] }), ni && o.jsxs("div", { style: { marginTop: 12 }, children: [o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "暗一點" }), o.jsx("input", { className: "slider", type: "range", min: 0, max: 60, value: Math.round(ln * 100), onChange: (lA) => s({ ...n, settings: { ...n.settings, wallDim: Number(lA.target.value) / 100 } }), onPointerUp: (lA) => Ki({ wallDim: Number(lA.target.value) / 100 }), "aria-label": "桌布暗度" })] }), o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "模糊" }), o.jsx("input", { className: "slider", type: "range", min: 0, max: 20, value: _n, onChange: (lA) => s({ ...n, settings: { ...n.settings, wallBlur: Number(lA.target.value) } }), onPointerUp: (lA) => Ki({ wallBlur: Number(lA.target.value) }), "aria-label": "桌布模糊" })] })] })] }), o.jsxs("div", { className: "field", children: [o.jsxs("span", { children: ["這個對話的氣泡", o.jsx("em", { children: "（預設跟隨「裝扮空間」）" })] }), o.jsxs("div", { className: "chips", children: [o.jsx("button", { className: `chip ${n.settings.bubbleTheirs ? "" : "on"}`, onClick: () => Ki({ bubbleMine: void 0, bubbleTheirs: void 0 }), children: "跟隨全域" }), t.dressup.bubbles.map((lA) => {
-    const ce = yb(lA, t.ownedDressup);
-    return o.jsx("button", { className: `chip ${n.settings.bubbleTheirs?.preset === lA.id ? "on" : ""} ${ce ? "locked" : ""}`, disabled: !!ce, title: ce ? `${ce}才能拿到` : void 0, onClick: () => Ki({ bubbleMine: { preset: lA.id }, bubbleTheirs: { preset: lA.id } }), children: ce ? `🔒 ${lA.name}（${ce}）` : lA.name }, lA.id);
-  })] })] }), $A && o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "成員" }), o.jsx("div", { className: "chips", children: n.members.map((lA) => o.jsxs("button", { className: "chip", onClick: () => A(`/character/${lA}`), children: [o.jsx(go, { src: ie.get(lA)?.avatar, name: ie.get(lA)?.name ?? "?", size: 20 }), " ", ie.get(lA)?.name] }, lA)) })] }), o.jsxs("div", { className: "stack", children: [yi && o.jsxs("button", { className: "btn primary block", onClick: async () => {
-    const lA = await oA.post(`/api/story/${yi}/complete`);
-    z(false), _A.toast({ title: "本章完成", body: lA.reward ? `獲得貼紙 ${t.stickers[lA.reward]?.emoji ?? ""} ${t.stickers[lA.reward]?.name ?? ""}` : "下一章已解鎖" });
-  }, children: [o.jsx($Y, { size: 18 }), " 完成本章"] }), !$A && ZA && o.jsx("button", { className: "btn block", onClick: () => A(`/character/${ZA.id}/memories`), children: "事件簿與規則" }), o.jsx("button", { className: "btn ghost danger block", onClick: async () => {
-    if (confirm($A ? "刪除這個群組？" : "清空聊天記錄？清除前會先把重要的事整理進記憶。")) if ($A) await oA.del(`/api/conversations/${e}`), await _A.refreshLists(), A("/");
-    else {
-      const lA = await oA.post(`/api/conversations/${e}/clear`);
-      z(false), iA.current = /* @__PURE__ */ new Set(), r([]), _A.toast({ title: "已清除", body: lA.summarized ? `先幫你記下了 ${lA.summarized} 件事` : "已整理好「上次聊到哪」" });
-    }
-  }, children: $A ? "刪除群組" : "清空聊天記錄" })] })] }), o.jsx(pYA, { open: q === "redpacket", onClose: () => H(null), characterId: Be, name: ZA?.name }), o.jsx(ETA, { open: q === "transfer", onClose: () => H(null), characterId: ZA?.id, name: ZA?.name }), o.jsx(hYA, { open: q === "date", onClose: () => H(null), characterId: Be, name: ZA?.name ?? "TA", view: Le.view, onView: Le.setView }), o.jsx(mYA, { result: Oe, name: ZA?.name ?? "TA", onClose: () => LA(null) }), o.jsx(EYA, { open: q === "clock", onClose: () => H(null), characterId: Be, name: ZA?.name ?? "TA" }), o.jsx(QTA, { open: q === "music", onClose: () => H(null), onSend: async (lA) => {
-    await Ki({ nowPlaying: lA }), await na({ type: "music", title: lA.title, artist: lA.artist });
-  } }), ZA && o.jsx(fTA, { open: q === "model", onClose: () => H(null), characterId: ZA.id, current: ZA.data.model }), o.jsx(mTA, { open: q === "outfit", onClose: () => H(null), characterId: ZA?.id }), fe && o.jsx(cTA, { open: DA, onClose: () => FA(false), rel: fe, name: ZA?.name ?? n.title }), o.jsx(CTA, { m: ne, name: ZA?.name ?? "TA", onClose: () => se(null) }), o.jsx(Ot, { open: q === "sticker", onClose: () => H(null), title: "貼圖", children: o.jsx("div", { className: "dress-grid", style: { gridTemplateColumns: "repeat(5, 1fr)" }, children: Object.entries(t.stickers).map(([lA, ce]) => o.jsxs("button", { className: "tool", onClick: () => {
-    H(null), na({ type: "sticker", sticker: lA });
-  }, children: [o.jsx("span", { style: { fontSize: 32 }, children: ce.emoji }), ce.name] }, lA)) }) })] });
-}
-function rTA({ members: e }) {
-  return o.jsxs("div", { className: "rh-group", children: [o.jsx(Xi, { ch: e[0], size: 26 }), o.jsx(Xi, { ch: e[1], size: 26 })] });
-}
-const UB = (e, A) => {
-  const t = Math.sin(e * 91.7 + A * 233.3) * 43758.5453;
-  return t - Math.floor(t);
-}, gTA = Array.from({ length: 12 }, (e, A) => {
-  const t = 16 + UB(A, 1) * 14;
-  return { "--x": `${(4 + UB(A, 2) * 92).toFixed(1)}%`, "--s": `${(14 + UB(A, 3) * 18).toFixed(0)}px`, "--d": `${t.toFixed(1)}s`, "--delay": `${(-UB(A, 4) * t).toFixed(1)}s`, "--dx": `${((UB(A, 5) - 0.5) * 90).toFixed(0)}px`, "--o": (0.3 + UB(A, 6) * 0.3).toFixed(2) };
-});
-function lTA() {
-  return o.jsx("div", { className: "v4-ambience v4-glow", "aria-hidden": true, children: gTA.map((e, A) => o.jsx("i", { style: e }, A)) });
-}
-function ITA(e) {
-  const A = Math.round(e);
-  return A > 0 ? `＋${A}` : A < 0 ? `−${Math.abs(A)}` : "0";
-}
-function cTA({ open: e, onClose: A, rel: t, name: i }) {
-  const n = Math.round(t.points), s = t.nextAt === null ? 0 : t.nextAt - t.floor, a = t.nextAt === null || s <= 0 ? 100 : Math.max(0, Math.min(100, (t.points - t.floor) / s * 100)), r = t.nextAt === null ? 0 : Math.max(0, Math.ceil(t.nextAt - t.points)), g = t.nextStageName, I = [...t.log].sort((B, c) => c.at - B.at), C = S7.filter((B) => t.unlocks[B]);
-  return o.jsxs(Ot, { open: e, onClose: A, title: `你和 ${i}`, children: [o.jsxs("div", { className: "v4-rel-top", children: [o.jsx("span", { className: "v4-rel-heart", "aria-hidden": true, children: o.jsx(wr, { size: 22, fill: "currentColor" }) }), o.jsxs("div", { className: "grow", children: [o.jsx("div", { className: "v4-rel-stage", children: t.stageName }), o.jsx("div", { className: "v4-rel-days", children: t.days > 0 ? `認識第 ${Math.round(t.days)} 天` : "還沒開始聊天" })] }), o.jsxs("div", { className: "v4-rel-pts", "aria-label": t.nextAt === null ? `親密度 ${n}` : `親密度 ${n}，下一階要 ${t.nextAt}`, children: [n, t.nextAt !== null && o.jsxs("em", { children: [" / ", t.nextAt] })] })] }), o.jsx("div", { className: "v4-bar", role: "progressbar", "aria-label": "到下一階的進度", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": Math.round(a), children: o.jsx("i", { style: { width: `${a}%` } }) }), o.jsxs("div", { className: "v4-bar-ends", children: [o.jsx("span", { children: t.stageName }), o.jsx("span", { children: g ?? "最高階段" })] }), o.jsx("p", { className: "v4-next", children: t.nextAt === null || !g ? "你們已經走到最高的階段了。" : r > 0 ? `再 ${r} 分，就到「${g}」。` : t.pendingEvent ? `分數到了，還差一件事就到「${g}」。` : `分數到了，就快到「${g}」了。` }), t.stageNames.length > 0 && o.jsx("ol", { className: "v4-steps", "aria-label": "關係階段", children: t.stageNames.map((B, c) => o.jsx("li", { className: c < t.stage ? "done" : c === t.stage ? "now" : "", "aria-current": c === t.stage ? "step" : void 0, title: B, children: B }, c)) }), t.pendingEvent && o.jsxs("div", { className: "v4-event", children: [o.jsx(Jn, { size: 17, "aria-hidden": true }), o.jsxs("div", { children: [o.jsx("b", { children: t.pendingEvent.title }), o.jsx("div", { className: "h", children: t.pendingEvent.hint })] })] }), o.jsx("h3", { className: "v4-sec", children: "最近的變化" }), I.length ? o.jsx("ul", { className: "v4-log", children: I.map((B, c) => o.jsxs("li", { children: [o.jsx("span", { className: "r", children: B.reason }), o.jsx("span", { className: "t", children: Mr(B.at) }), o.jsx("span", { className: `d ${B.delta > 0 ? "up" : B.delta < 0 ? "down" : ""}`, children: ITA(B.delta) })] }, `${B.at}-${c}`)) }) : o.jsx("p", { className: "small muted", children: "還沒有紀錄，多聊幾句就會有。" }), C.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("h3", { className: "v4-sec", children: "會慢慢解鎖的事" }), o.jsx("ul", { className: "v4-unlocks", children: C.map((B) => {
-    const c = t.unlocks[B];
-    return o.jsxs("li", { className: c.open ? "" : "locked", children: [c.open ? o.jsx(Sc, { size: 14, "aria-hidden": true }) : o.jsx(Hi, { size: 13, "aria-hidden": true }), o.jsx("span", { className: "l", children: b7[B] }), o.jsx("span", { className: "st", children: c.open ? "已解鎖" : `到「${c.stageName}」` })] }, B);
-  }) })] })] });
-}
-function CTA({ m: e, name: A, onClose: t }) {
-  const [i, n] = M.useState(null), [s, a] = M.useState(""), [r, g] = M.useState(false), I = e?.id;
-  M.useEffect(() => {
-    n(null), a(""), g(false);
-  }, [I]);
-  const C = e && (e.kind === "text" || e.kind === "voice") ? e.content : "", B = async () => {
-    if (!(!e || !i || r)) {
-      g(true);
-      try {
-        await oA.post(`/api/messages/${e.id}/ooc`, { reason: i, note: s.trim() }), t(), _A.toast({ title: "收到了", body: `${A} 會在這段對話參考這則回饋` });
-      } catch (c) {
-        _A.toast({ title: "沒送出去", body: c.message }), g(false);
-      }
-    }
-  };
-  return o.jsxs(Ot, { open: !!e, onClose: t, title: `哪裡不像 ${A}？`, children: [C && o.jsx("div", { className: "v4-quote", children: C }), o.jsx("div", { className: "chips v4-ooc-reasons", role: "radiogroup", "aria-label": "原因", children: tTA.map((c) => o.jsx("button", { className: `chip ${i === c.value ? "on" : ""}`, role: "radio", "aria-checked": i === c.value, onClick: () => n(c.value), children: c.label }, c.value)) }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["補充一句", o.jsx("em", { children: "選填" })] }), o.jsx("input", { className: "input", value: s, maxLength: 60, placeholder: "例：TA 不會這麼快就說喜歡", onChange: (c) => a(c.target.value), onKeyDown: (c) => {
-    c.key === "Enter" && !c.nativeEvent.isComposing && B();
-  } })] }), o.jsx("p", { className: "small muted", style: { margin: "0 0 12px" }, children: "送出後模型會在這段對話重新生成，可能使用額度。補充只在這段對話使用，請避免填入個資。" }), o.jsx("button", { className: "btn primary block", disabled: !i || r, onClick: () => {
-    B();
-  }, children: r ? "送出中…" : "送出，請 TA 重說" })] });
-}
-function _s({ icon: e, label: A, onClick: t }) {
-  return o.jsxs("button", { className: "tool", onClick: t, children: [o.jsx("span", { className: "ic", children: e }), A] });
-}
-function uTA({ rect: e, mine: A, current: t, preview: i, items: n, onClose: s, onReact: a }) {
-  const r = M.useRef(null), [g, I] = M.useState({ top: e.top - 56, visibility: "hidden" });
-  return M.useLayoutEffect(() => {
-    const C = r.current;
-    if (!C) return;
-    const B = Math.max(12, Math.min(e.top - 56, window.innerHeight - C.offsetHeight - 12));
-    I(A ? { top: B, right: Math.max(12, window.innerWidth - e.right) } : { top: B, left: Math.max(12, e.left) });
-  }, [e, A]), M.useEffect(() => {
-    const C = (B) => B.key === "Escape" && s();
-    return window.addEventListener("keydown", C), () => window.removeEventListener("keydown", C);
-  }, [s]), o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "mmenu-backdrop", onClick: s }), o.jsxs("div", { ref: r, className: `mmenu ${A ? "right" : ""}`, style: g, role: "menu", children: [o.jsx("div", { className: "react-bar glass strong", children: rhA.map((C) => o.jsx("button", { className: t === C ? "on" : "", "aria-label": `回應 ${C}`, onClick: () => a(C), children: C }, C)) }), o.jsx("div", { className: "mmenu-preview", children: i }), o.jsx("div", { className: "mmenu-list glass strong", children: n.map((C) => o.jsxs("button", { role: "menuitem", className: C.danger ? "danger" : "", onClick: () => {
-    s(), C.run();
-  }, children: [C.label, C.icon] }, C.label)) })] })] });
-}
-function BTA({ resources: e }) {
-  return o.jsxs("div", { className: "crisis-card", children: ["你不是一個人。如果現在很難受，可以打給願意聽你說話的人：", o.jsx("div", { className: "chips", style: { marginTop: 8 }, children: e.map((A) => o.jsxs("a", { className: "chip", href: `tel:${A.phone}`, children: [A.name, " ", A.phone] }, A.phone)) })] });
-}
-function ETA({ open: e, onClose: A, characterId: t, name: i }) {
-  const [n, s] = M.useState("52"), [a, r] = M.useState(""), [g, I] = M.useState(false);
-  return o.jsxs(Ot, { open: e, onClose: A, title: `轉帳給 ${i ?? "TA"}`, children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "虛擬錢包，不會扣真的錢。TA 會收著這筆零用錢，過節時也可能發紅包給你。" }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "金額" }), o.jsx("input", { className: "input", inputMode: "numeric", value: n, onChange: (C) => s(C.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: [52, 99, 131, 520, 1314].map((C) => o.jsx("button", { className: "chip", onClick: () => s(String(C)), children: C }, C)) }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "備註" }), o.jsx("input", { className: "input", placeholder: "給你買奶茶", value: a, onChange: (C) => r(C.target.value) })] }), o.jsx("button", { className: "btn primary block", disabled: g || !Number(n), onClick: async () => {
-    I(true);
-    try {
-      await oA.post("/api/life/wallet/transfer", { characterId: t, amount: Number(n), note: a }), A();
-    } catch (C) {
-      _A.toast({ title: "轉帳失敗", body: C.message });
-    }
-    I(false);
-  }, children: "轉帳" })] });
-}
-function QTA({ open: e, onClose: A, onSend: t }) {
-  const [i, n] = M.useState(""), [s, a] = M.useState(null), [r, g] = M.useState(null), [I, C] = M.useState(""), [B, c] = M.useState(""), [E, d] = M.useState(null), [f, m] = M.useState(false);
-  M.useEffect(() => {
-    if (!e || !i.trim()) return a(null);
-    const y = window.setTimeout(async () => {
-      try {
-        a(await oA.get(`/api/music/search?q=${encodeURIComponent(i.trim())}`));
-      } catch {
-        a([]);
-      }
-    }, 350);
-    return () => window.clearTimeout(y);
-  }, [i, e]);
-  const p = (y) => {
-    g(y), C(y.title), c(y.artist ?? "");
-  };
-  return o.jsxs(Ot, { open: e, onClose: A, title: "一起聽歌", children: [o.jsxs("label", { className: "search-field", children: [o.jsx(Yl, { size: 17 }), o.jsx("input", { className: "input", value: i, onChange: (y) => n(y.target.value), placeholder: "搜尋歌名或歌手" })] }), s && s.length > 0 && o.jsx("div", { className: "song-results", children: s.map((y, S) => o.jsxs("button", { className: r === y ? "on" : "", onClick: () => p(y), children: [o.jsx("span", { className: "th", style: y.artwork ? { backgroundImage: `url(${y.artwork})` } : void 0 }), o.jsxs("span", { className: "grow", style: { minWidth: 0 }, children: [o.jsx("span", { className: "t ellipsis", children: y.title }), o.jsx("span", { className: "a ellipsis", children: [y.artist, y.album].filter(Boolean).join(" · ") })] }), y.previewUrl && o.jsx("span", { className: "small muted", children: "試聽" })] }, `${y.title}-${S}`)) }), s && s.length === 0 && o.jsx("p", { className: "small muted", children: "查不到這首（伺服器連不到 Apple 的歌曲搜尋時也會這樣），可以直接在下面填歌名。" }), o.jsxs("div", { className: "row", style: { gap: 8 }, children: [o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "歌名" }), o.jsx("input", { className: "input", value: I, onChange: (y) => {
-    C(y.target.value), g(null);
-  }, placeholder: "例：晴天" })] }), o.jsxs("label", { className: "field grow", children: [o.jsx("span", { children: "歌手" }), o.jsx("input", { className: "input", value: B, onChange: (y) => {
-    c(y.target.value), g(null);
-  }, placeholder: "例：周杰倫" })] })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["音樂檔", o.jsx("em", { children: "選填：你自己的音檔，聊天頂端可以播放整首" })] }), o.jsx("input", { type: "file", accept: "audio/*", onChange: (y) => {
-    const S = y.target.files?.[0] ?? null;
-    d(S), S && !I && C(S.name.replace(/\.[^.]+$/, ""));
-  } })] }), o.jsx("button", { className: "btn primary block", disabled: !I.trim() || f, onClick: async () => {
-    m(true);
-    let y;
-    try {
-      if (E) {
-        const S = new FormData();
-        S.append("file", E), y = (await oA.upload("/api/upload/audio", S)).url;
-      }
-      t({ title: I.trim(), artist: B.trim() || void 0, url: y, startedAt: Date.now(), song: r ?? void 0 }), n(""), C(""), c(""), g(null), d(null), A();
-    } catch (S) {
-      _A.toast({ title: "上傳失敗", body: S.message });
-    }
-    m(false);
-  }, children: f ? "上傳中…" : "一起聽" })] });
-}
-function dTA({ np: e, onClose: A }) {
-  const t = M.useRef(null), [i, n] = M.useState(false), s = MaA(e.url ? void 0 : e.song?.previewUrl), a = e.url ? i : s.playing, r = !!e.url || !!e.song?.previewUrl, g = e.song?.artwork;
-  return o.jsxs("div", { className: `now-playing glass strong ${a ? "playing" : ""}`, children: [o.jsx("div", { className: `art ${g ? "" : "vinyl"}`, style: g ? { backgroundImage: `url(${g})` } : void 0 }), o.jsxs("div", { className: "grow", style: { minWidth: 0 }, children: [o.jsxs("div", { className: "t ellipsis", children: [e.title, e.artist ? o.jsxs("span", { style: { color: "var(--ink-2)", fontWeight: 400 }, children: [" · ", e.artist] }) : null] }), o.jsx("div", { className: "s ellipsis", children: a ? o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "eq", children: [o.jsx("i", {}), o.jsx("i", {}), o.jsx("i", {})] }), "一起聽中…"] }) : e.url ? "點播放，和 TA 一起聽" : e.song?.previewUrl ? "試聽 30 秒，和 TA 一起聽" : "TA 知道你們在聽這首" })] }), e.url && o.jsx("audio", { ref: t, src: e.url, onPlay: () => n(true), onPause: () => n(false), onEnded: () => n(false) }), r && o.jsx("button", { className: "rh-btn", "aria-label": a ? "暫停" : "播放", onClick: () => {
-    if (e.url) return a ? t.current?.pause() : void t.current?.play();
-    s.toggle();
-  }, children: a ? o.jsx(rT, { size: 18 }) : o.jsx(vQ, { size: 18 }) }), o.jsx("button", { className: "rh-btn", "aria-label": "結束一起聽", onClick: A, children: o.jsx(rn, { size: 16 }) })] });
-}
-function hTA(e, A) {
-  return e?.model ? e.model : A.llm.provider === "mock" ? "離線示範" : A.llm.model;
-}
 async function ywProviderModels(id, signal) {
   const result = await fh("GET", "/api/providers/" + encodeURIComponent(id) + "/models", void 0, signal);
   return result?.models ?? [];
-}
-function fTA({ open: e, onClose: A, characterId: t, current: i }) {
-  const n = Ct(), [s, a] = M.useState(null), [r, g] = M.useState(i?.providerId ?? ""), [I, C] = M.useState(i?.model ?? ""), [B, c] = M.useState([]);
-  M.useEffect(() => {
-    e && oA.get("/api/providers").then(a);
-  }, [e]), M.useEffect(() => {
-    if (!e || !r) return c([]);
-    const controller = new AbortController(), {signal} = controller;
-    ywProviderModels(r,signal).then(models => { if (!signal.aborted) c(models); },
-      () => { if (!signal.aborted) c([]); });
-    return () => controller.abort();
-  }, [e, r]);
-  const E = async (d, f) => {
-    await oA.put(`/api/characters/${t}`, { data: { model: d || f ? { providerId: d || void 0, model: f || void 0 } : void 0 } }), await _A.refreshLists(), A();
-  };
-  return o.jsx(Ot, { open: e, onClose: A, title: "TA 用哪個模型", children: s?.providers.length ? o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "AI 服務" }), o.jsxs("select", { className: "select", value: r, onChange: (d) => {
-    g(d.target.value), C("");
-  }, children: [o.jsx("option", { value: "", children: "跟隨預設" }), s.providers.map((d) => o.jsxs("option", { value: d.id, children: [d.name, "（", d.model || "未選模型", "）"] }, d.id))] })] }), r && o.jsxs("div", { className: "field", children: [o.jsxs("span", { children: ["模型", o.jsx("em", { children: B.length ? "從服務商的清單挑選" : "可以手動輸入" })] }), o.jsx("input", { className: "input", list: "model-list", value: I, onChange: (d) => C(d.target.value), placeholder: s.providers.find((d) => d.id === r)?.model }), o.jsx("datalist", { id: "model-list", children: B.map((d) => o.jsx("option", { value: d }, d)) })] }), o.jsx("button", { className: "btn primary block", onClick: () => E(r, I), children: "套用" })] }) : o.jsxs(o.Fragment, { children: [o.jsx("p", { className: "muted small", children: "還沒有設定任何 AI 服務，現在是離線示範模式。" }), o.jsx("button", { className: "btn primary block", onClick: () => n("/me/ai/new"), children: "十分鐘設定 AI" })] }) });
-}
-function mTA({ open: e, onClose: A, characterId: t }) {
-  const [i, n] = M.useState("");
-  return o.jsxs(Ot, { open: e, onClose: A, title: "讓 TA 幫你挑穿搭", children: [o.jsx("p", { className: "small muted", style: { marginTop: -8 }, children: "TA 會從「日常 › 衣櫥」裡登記的衣服挑一套。" }), o.jsx("div", { className: "chips", style: { marginBottom: 12 }, children: ["上班", "上課", "約會", "運動", "在家"].map((s) => o.jsx("button", { className: `chip ${i === s ? "on" : ""}`, onClick: () => n(s), children: s }, s)) }), o.jsx("button", { className: "btn primary block", onClick: async () => {
-    A(), await oA.post("/api/life/wardrobe/pick", { characterId: t, occasion: i });
-  }, children: "請 TA 挑" })] });
 }
 function pTA() {
   const { id: e = "" } = Zo(), A = ia(), t = Ct(), i = Lt((IA) => IA.boot), [n, s] = M.useState(null), [a, r] = M.useState(A.state?.line ?? ""), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(false), [d, f] = M.useState(false), [m, p] = M.useState(""), [y, S] = M.useState(0), [b, L] = M.useState(false), x = M.useRef(null), J = M.useRef(null), R = M.useRef(() => {
@@ -55346,109 +54048,10 @@ function wTA(ywc) {
     } };
   }
 }
-function v8(e, A) {
-  return e === "locked" ? A?.trim() || "還沒解鎖：到「戀人」階段就能一起養寵物" : e === "full" ? "你已經有一隻寵物了" : e === "species" ? "這種寵物現在不能選" : A?.trim() || "現在還不能領養";
-}
-const R8 = { unknown: "這個動作現在做不了", sick: "寵物生病了，先帶去看醫生", full: "牠已經很滿足了，等一下再來", cooldown: "剛做過，等一下再來", notSick: "寵物沒有生病，不用看醫生", noMoney: "錢包的錢不夠看醫生" };
-function F8(e) {
-  return e && e in R8 ? R8[e] : "這次沒有做成";
-}
-function yTA(e, A) {
-  if (e == null || e <= A) return null;
-  const t = Math.ceil((e - A) / 1e3);
-  return t < 60 ? `還要 ${t} 秒` : `還要 ${Math.floor(t / 60)} 分 ${t % 60} 秒`;
-}
-const DTA = 3e3;
-function bTA(e) {
-  return e === "feed" ? "eating" : e === "play" ? "playing" : "walking";
-}
-function STA(e, A) {
-  const i = [`pet-s-${A ?? e.state}`];
-  return e.sick && i.push("pet-sick"), i.join(" ");
-}
 function TaA(e) {
   return e.sick || e.moodKey === "sick" ? "生病了" : e.moodKey === "content" ? "都還好" : e.stateWords[e.moodKey] ?? "都還好";
 }
 const MTA = { robot: { label: "機械寵物", emoji: "🤖" } }, LTA = "屬於新霓市世界包，要先在「我」開啟世界包", NTA = { surge: "⇡", up: "↑", down: "↓", flat: "" }, kTA = /* @__PURE__ */ new Set(["hurt", "anger", "jealousy"]), x8 = 1440 * 60 * 1e3, qv = 320, jB = 84, sy = 6, G8 = 9, Vv = 0.05, Pv = 25, zv = 15, rQ = (e) => Number.isFinite(e) ? Math.min(1, Math.max(0, e)) : 0, Ea = (e) => e.toFixed(1);
-function U8(e) {
-  const A = rQ(e);
-  return A < 0.2 ? "幾乎是空的" : A < 0.45 ? "不到一半" : A <= 0.55 ? "大約一半" : A <= 0.8 ? "過半" : "幾乎滿了";
-}
-function j8(e, A) {
-  const t = 2 * Math.PI * e;
-  return `${Ea(t * rQ(A))} ${Ea(t)}`;
-}
-function J8({ petal: e }) {
-  const A = `emo-petal${kTA.has(e.key) ? " event" : ""}${e.sated ? " sated" : ""}`;
-  return o.jsxs("li", { className: A, children: [o.jsx("span", { className: "v4-sr", children: `${e.label}：${e.band}${e.sated ? "，剛被安撫" : ""}` }), o.jsxs("span", { className: `top ${e.trend}`, "aria-hidden": "true", children: [e.band, NTA[e.trend] ?? ""] }), o.jsx("span", { className: "stalk", "aria-hidden": "true", children: o.jsx("i", { className: "leaf", style: { height: `${Math.round(rQ(e.level) * 100)}%` } }) }), o.jsx("span", { className: "name", "aria-hidden": "true", children: e.label })] });
-}
-function vTA({ security: e, confidence: A }) {
-  const t = rQ(e), i = rQ(A);
-  return o.jsxs("li", { className: "emo-heart", children: [o.jsx("span", { className: "top", "aria-hidden": "true" }), o.jsx("span", { className: "stalk", children: o.jsxs("svg", { viewBox: "0 0 60 60", role: "img", "aria-label": `中心兩圈：外圈是安全感，${U8(t)}；內圈是自信，${U8(i)}`, children: [o.jsx("circle", { className: "emo-ring track", cx: "30", cy: "30", r: Pv }), t > 0 && o.jsx("circle", { className: "emo-ring sec", cx: "30", cy: "30", r: Pv, strokeDasharray: j8(Pv, t), transform: "rotate(-90 30 30)" }), o.jsx("circle", { className: "emo-ring track", cx: "30", cy: "30", r: zv }), i > 0 && o.jsx("circle", { className: "emo-ring conf", cx: "30", cy: "30", r: zv, strokeDasharray: j8(zv, i), transform: "rotate(-90 30 30)" })] }) }), o.jsxs("span", { className: "legend", "aria-hidden": "true", children: [o.jsx("i", { className: "dot sec" }), "安全感"] }), o.jsxs("span", { className: "legend", "aria-hidden": "true", children: [o.jsx("i", { className: "dot conf" }), "自信"] })] });
-}
-function RTA(e) {
-  if (e.length < 2) return "";
-  let A = `M${Ea(e[0].x)},${Ea(e[0].y)}`;
-  for (let i = 1; i < e.length - 1; i++) A += ` Q${Ea(e[i].x)},${Ea(e[i].y)} ${Ea((e[i].x + e[i + 1].x) / 2)},${Ea((e[i].y + e[i + 1].y) / 2)}`;
-  const t = e[e.length - 1];
-  return `${A} L${Ea(t.x)},${Ea(t.y)}`;
-}
-function FTA(e) {
-  if (e.length === 1) return `只有一筆紀錄（${RE(e[0].at)}），線還畫不出來`;
-  const A = e[0], t = e[e.length - 1];
-  let i = A, n = A;
-  for (const g of e) g.v > i.v && (i = g), g.v < n.v && (n = g);
-  const s = `從 ${RE(A.at)} 到 ${RE(t.at)}`;
-  if (i.v - n.v < Vv) return `${s}，線幾乎是平的`;
-  const a = t.v - A.v, r = a > Vv ? "整體往上走" : a < -Vv ? "整體往下走" : "有起有落，頭尾差不多高";
-  return `${s}，${r}；最高在 ${ma(i.at)} 左右，最低在 ${ma(n.at)} 左右`;
-}
-function xTA({ tide: e, name: A }) {
-  const t = (e ?? []).filter((I) => I && Number.isFinite(I.at) && Number.isFinite(I.v)).sort((I, C) => I.at - C.at).slice(-48);
-  if (t.length === 0) return o.jsxs("figure", { className: "emo-tide", children: [o.jsx("figcaption", { children: o.jsx("span", { children: "這一天的心情潮汐" }) }), o.jsx("p", { className: "emo-tide-empty small muted", children: "還沒有紀錄，過一陣子再來看。" })] });
-  const i = t[t.length - 1].at, n = i - x8, s = t.filter((I) => I.at >= n).map((I) => {
-    const C = rQ(I.v);
-    return { at: I.at, v: C, x: sy + (I.at - n) / x8 * (qv - sy * 2), y: G8 + (1 - C) * (jB - G8 * 2) };
-  }), a = RTA(s), r = s[0], g = s[s.length - 1];
-  return o.jsxs("figure", { className: "emo-tide", children: [o.jsxs("figcaption", { children: [o.jsx("span", { children: "這一天的心情潮汐" }), o.jsx("span", { children: "線越高，心情越好" })] }), o.jsxs("svg", { viewBox: `0 0 ${qv} ${jB}`, role: "img", "aria-label": `${A}這一天的心情潮汐：${FTA(s)}。`, children: [o.jsx("line", { className: "mid", x1: sy, x2: qv - sy, y1: jB / 2, y2: jB / 2 }), a && o.jsx("path", { className: "area", d: `${a} L${Ea(g.x)},${jB - 1} L${Ea(r.x)},${jB - 1} Z` }), a && o.jsx("path", { className: "line", d: a }), o.jsx("circle", { className: "dot", cx: Ea(g.x), cy: Ea(g.y), r: "3.5" })] }), o.jsxs("div", { className: "emo-tide-axis", "aria-hidden": "true", children: [o.jsx("span", { children: RE(n) }), o.jsx("span", { children: s.length === 1 ? "才剛開始記錄" : RE(i) })] })] });
-}
-function GTA({ characterId: e, name: A = "TA", title: t = "TA 的心潮" }) {
-  const i = baA(e);
-  if (!i || !i.enabled) return null;
-  const n = i.petals ?? [], s = Math.ceil(n.length / 2), a = n.filter((B) => B.sated), r = (i.lines ?? []).filter((B) => typeof B == "string" && B.trim()).map((B) => B.includes("「") ? B : B.replaceAll("對方", "你")), g = i.grudge ? r.find((B) => B.startsWith("還在氣")) : void 0, I = r.filter((B) => B !== g), C = i.grudge ? g ?? (i.grudge.cause ? `還在氣：為了「${i.grudge.cause}」` : "還在氣：有件事還沒過去") : null;
-  return o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: t }), o.jsxs("div", { className: "card emo-card", children: [o.jsxs("div", { className: "emo-head", children: [o.jsxs("span", { className: "emo-now", children: [i.label, i.emoji ? ` ${i.emoji}` : ""] }), o.jsxs("span", { className: "emo-band", children: ["心情 ", o.jsx("b", { children: i.valenceBand })] }), o.jsxs("span", { className: "emo-band", children: ["身體 ", o.jsx("b", { children: i.arousalBand })] })] }), o.jsxs("ul", { className: "emo-flower", "aria-label": "心潮花：每根花瓣是一種心情，越高越滿", children: [n.slice(0, s).map((B) => o.jsx(J8, { petal: B }, B.key)), o.jsx(vTA, { security: i.security, confidence: i.confidence }), n.slice(s).map((B) => o.jsx(J8, { petal: B }, B.key))] }), a.length > 0 && o.jsxs("p", { className: "emo-sated", children: [o.jsx("i", { "aria-hidden": "true" }), "剛被安撫：", a.map((B) => B.label).join("、")] }), C && i.grudge && o.jsxs("div", { className: "emo-grudge", children: [o.jsx(IJA, { size: 15, "aria-hidden": "true" }), o.jsxs("span", { children: [C, !g && o.jsxs("span", { className: "when", children: ["（", Mr(i.grudge.since), "）"] })] })] }), I.length > 0 && o.jsx("div", { className: "emo-lines", children: I.map((B, c) => o.jsx("p", { children: B }, c)) }), o.jsx(xTA, { tide: i.tide, name: A })] })] });
-}
-const OaA = 1440 * 60 * 1e3, UTA = 12, jTA = 18;
-function BT(e) {
-  return Number.isFinite(e) ? Math.round(Math.min(100, Math.max(0, e))) : 0;
-}
-function aG(e) {
-  const A = new Date(e);
-  return `${A.getFullYear() === (/* @__PURE__ */ new Date()).getFullYear() ? "" : `${A.getFullYear()}/`}${A.getMonth() + 1}/${A.getDate()}`;
-}
-function JTA(e, A) {
-  const t = new Date(e);
-  t.setHours(0, 0, 0, 0);
-  const i = new Date(A);
-  return i.setHours(0, 0, 0, 0), Math.round((i.getTime() - t.getTime()) / OaA);
-}
-function YTA(e) {
-  const A = BT(e);
-  return A < 20 ? "精力快見底了" : A < 45 ? "精力剩不到一半" : A <= 55 ? "精力剩一半左右" : A <= 80 ? "精力還有一半多" : "精力很足";
-}
-function TTA(e, A) {
-  const t = e - A;
-  if (!(t > 0)) return "期限到了";
-  const i = Math.floor(t / OaA);
-  return i >= 1 ? `還有 ${i} 天` : "剩不到一天";
-}
-function HaA(e, A) {
-  const t = JTA(e, A), i = new Date(e).getHours();
-  return t <= 0 ? i < UTA ? "昨晚的夢" : "今天的夢" : t === 1 ? i >= jTA ? "昨晚的夢" : "昨天的夢" : "前幾天的夢";
-}
-function OTA(e) {
-  return e.replace(/[（）()\s]/g, "") || "夢";
-}
 function _aA(e) {
   const [A, t] = M.useState(null), [i, n] = M.useState(false), [s, a] = M.useState(0), r = M.useCallback(() => {
     n(false), a((g) => g + 1);
@@ -55473,109 +54076,6 @@ function _aA(e) {
       g = false, C();
     };
   }, [e, s]), { view: A, failed: i, reload: r };
-}
-function WaA({ label: e, value: A, valueText: t }) {
-  const i = BT(A);
-  return o.jsx("div", { className: "inner-bar", role: "meter", "aria-label": e, "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": i, "aria-valuetext": t ?? `${i}%`, title: `${e}：${t ?? `${i}%`}`, children: o.jsx("i", { style: { width: `${i}%` } }) });
-}
-function HTA({ view: e, name: A }) {
-  const t = e.now;
-  if (!t) return o.jsxs("p", { className: "inner-empty", style: { marginTop: 14 }, children: ["還看不到", A, "現在在做什麼，過一會兒再來看。"] });
-  const i = e.thoughts?.count ?? 0, n = e.preoccupation ?? (e.thoughts?.onMind ? "有件事一直掛在 TA 心上。" : null), s = YTA(t.energy);
-  return o.jsxs("div", { className: `card inner-now${t.asleep ? " asleep" : ""}`, children: [o.jsxs("div", { className: "inner-now-top", children: [o.jsx("span", { className: "inner-now-emoji", "aria-hidden": "true", children: t.asleep ? "😴" : t.emoji || "🙂" }), o.jsxs("div", { className: "inner-now-txt", children: [o.jsx("div", { className: "inner-now-what", children: t.asleep ? `${A}睡著了` : `${A}正在${t.label}` }), o.jsx("div", { className: "inner-now-sub", children: t.asleep ? "現在是 TA 睡覺的時間。" : i > 0 ? `心裡轉著 ${i} 個念頭。` : "心裡很安靜。" })] })] }), o.jsxs("div", { className: "inner-energy", children: [o.jsx("span", { children: "精力" }), o.jsx(WaA, { label: "精力", value: t.energy, valueText: s }), o.jsx("span", { className: "word", "aria-hidden": "true", children: s })] }), n && o.jsxs("p", { className: "inner-mind", children: [o.jsx(iJA, { size: 15, "aria-hidden": "true" }), o.jsx("span", { children: n })] })] });
-}
-function _TA({ goal: e, now: A }) {
-  const t = Math.max(1, Math.round(e.total)), i = Math.min(t, Math.max(0, Math.round(e.progress)));
-  return o.jsxs("li", { className: "card inner-goal", children: [o.jsxs("div", { className: "inner-goal-top", children: [o.jsx("span", { className: "inner-goal-title", children: e.title }), o.jsx("span", { className: "inner-pill", children: e.type })] }), o.jsx("div", { className: "inner-bar", role: "progressbar", "aria-label": `「${e.title}」的進度`, "aria-valuemin": 0, "aria-valuemax": t, "aria-valuenow": i, "aria-valuetext": `做了 ${i} 次，要做 ${t} 次`, children: o.jsx("i", { style: { width: `${Math.round(i / t * 100)}%` } }) }), o.jsxs("div", { className: "inner-goal-meta", children: [o.jsxs("span", { children: ["做了 ", i, "／", t, " 次"] }), o.jsx("span", { title: `期限 ${aG(e.deadline)}`, children: TTA(e.deadline, A) })] })] });
-}
-function WTA({ dream: e, now: A }) {
-  const t = OTA(e.label);
-  return o.jsxs("section", { className: "inner-dream", "aria-label": `${HaA(e.at, A)}。這是夢，不是真的發生過的事。`, children: [o.jsx(LJA, { className: "inner-dream-deco", size: 56, strokeWidth: 1.25, "aria-hidden": "true" }), o.jsxs("div", { className: "inner-dream-head", children: [o.jsxs("span", { className: "inner-dream-tag", children: [o.jsx(laA, { size: 12, "aria-hidden": "true" }), t] }), o.jsx("span", { className: "when", children: e.depth === "light" ? "很淺、很碎的一個夢" : "睡得很沉時做的夢" })] }), o.jsxs("p", { className: "inner-dream-image", children: ["「", e.image, "」"] }), e.residue && o.jsxs("p", { className: "inner-dream-residue", children: ["醒來還留著：", e.residue] }), o.jsxs("p", { className: "inner-dream-foot", children: ["這只是夢，不是真的發生過的事。", e.mentioned ? "TA 跟你提過這個夢。" : "TA 還沒跟你提起。"] })] });
-}
-function KTA({ characterId: e, name: A }) {
-  const t = Ct(), { view: i, failed: n, reload: s } = _aA(e), [a, r] = M.useState(null);
-  if (n && !i) return o.jsxs("div", { className: "inner-state", role: "alert", children: [o.jsxs("div", { children: ["暫時看不到", A, "的生活。"] }), o.jsx("button", { className: "btn", onClick: s, children: "再試一次" })] });
-  if (!i) return o.jsxs("div", { className: "inner-state", role: "status", children: ["正在看", A, "在做什麼…"] });
-  if (!i.enabled) return o.jsxs("div", { className: "inner-state", children: [o.jsxs("div", { children: [A, "的情緒引擎是關著的，沒有自己的生活紀錄。", o.jsx("br", {}), "到「編輯角色」的「情緒」打開，這裡才會有內容。"] }), o.jsx("button", { className: "btn", onClick: () => t(`/character/${e}/edit`), children: "去編輯角色" })] });
-  const g = Date.now(), I = i.now?.needs ?? [], C = i.interests ?? [], B = i.goals ?? [], c = i.artifacts ?? [], E = i.footprints ?? [];
-  return o.jsxs("div", { className: "inner-life", children: [o.jsx(HTA, { view: i, name: A }), I.length > 0 && o.jsxs(o.Fragment, { children: [o.jsxs("h2", { className: "inner-h", children: ["TA 現在想做的事", o.jsx("span", { className: "hint", children: "條越長越想做" })] }), o.jsx("div", { className: "card", children: o.jsx("ul", { className: "inner-needs", children: I.map((d) => o.jsxs("li", { className: "inner-need", children: [o.jsx("span", { "aria-hidden": "true", children: d.name }), o.jsx(WaA, { label: d.name, value: d.value })] }, d.name)) }) })] }), o.jsx("h2", { className: "inner-h", children: "TA 的興趣" }), C.length === 0 ? o.jsxs("p", { className: "inner-empty", children: ["還看不出", A, "對什麼特別有興趣。"] }) : o.jsxs("div", { className: "card", children: [o.jsx("ul", { className: "inner-chips", children: C.map((d) => o.jsxs("li", { className: `inner-chip${d.loved ? " loved" : ""}`, title: `${d.name}：${BT(d.value)}`, children: [d.loved && o.jsx(wr, { size: 12, "aria-hidden": "true" }), d.name, d.loved && o.jsx("span", { className: "v4-sr", children: "（熱愛）" })] }, d.name)) }), C.some((d) => d.loved) && o.jsxs("p", { className: "inner-legend", children: [o.jsx(wr, { size: 11, "aria-hidden": "true" }), "是 TA 特別熱愛的"] })] }), o.jsx("h2", { className: "inner-h", children: "TA 的目標" }), B.length === 0 ? o.jsxs("p", { className: "inner-empty", children: [A, "目前沒有正在進行的目標。"] }) : o.jsx("ul", { className: "inner-goals", children: B.map((d) => o.jsx(_TA, { goal: d, now: g }, d.id)) }), o.jsx("h2", { className: "inner-h", children: "TA 留下的東西" }), c.length === 0 ? o.jsxs("p", { className: "inner-empty", children: [A, "還沒有留下東西。完成一個目標之後，TA 會寫一篇短文或筆記放在這裡。"] }) : o.jsx("ul", { className: "inner-arts", children: c.map((d) => o.jsx("li", { children: o.jsxs("button", { className: "inner-art", onClick: () => r(d), "aria-label": `${d.title || "沒有標題"}，${d.form || "作品"}，${aG(d.at)}，點開看全文`, children: [o.jsx("span", { className: "inner-art-ic", "aria-hidden": "true", children: d.form === "筆記" ? o.jsx(oT, { size: 17 }) : o.jsx(lJA, { size: 17 }) }), o.jsxs("span", { className: "inner-art-main", children: [o.jsx("span", { className: "inner-art-title", children: d.title || "沒有標題" }), o.jsxs("span", { className: "inner-art-meta", children: [d.form || "作品", "・", aG(d.at)] })] }), o.jsx(Ft, { size: 16, "aria-hidden": "true" })] }) }, d.id)) }), o.jsx("h2", { className: "inner-h", children: "今天的足跡" }), E.length === 0 ? o.jsxs("p", { className: "inner-empty", children: [A, "今天還沒有留下足跡。"] }) : o.jsx("div", { className: "card", children: o.jsx("ol", { className: "inner-steps", children: E.map((d, f) => o.jsxs("li", { className: "inner-step", children: [o.jsx("span", { className: "t", children: ma(d.at) }), o.jsx("span", { className: "x", children: d.text })] }, `${d.at}-${f}`)) }) }), o.jsxs("button", { className: "inner-more", onClick: () => t(`/footprints/${e}`), children: ["看之前的足跡", o.jsx(Ft, { size: 14, "aria-hidden": "true" })] }), i.dream && o.jsxs(o.Fragment, { children: [o.jsx("h2", { className: "inner-h", children: HaA(i.dream.at, g) }), o.jsx(WTA, { dream: i.dream, now: g })] }), i.awareness && o.jsxs(o.Fragment, { children: [o.jsx("h2", { className: "inner-h", children: "這週 TA 對自己的觀察" }), o.jsxs("blockquote", { className: "inner-aware", children: ["「", i.awareness, "」"] })] }), o.jsx(Ot, { open: !!a, onClose: () => r(null), title: "TA 留下的東西", children: a && o.jsxs(o.Fragment, { children: [o.jsxs("article", { className: "inner-paper", children: [o.jsx("h3", { children: a.title || "沒有標題" }), o.jsxs("div", { className: "date", children: [a.form || "作品", "・", new Date(a.at).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" })] }), a.text.trim() ? o.jsx("p", { className: "body", children: a.text }) : o.jsxs("p", { className: "body pending", children: [A, "還在寫，晚一點再來看。"] })] }), o.jsx("button", { className: "btn block inner-sheet-close", onClick: () => r(null), children: "關閉" })] }) })] });
-}
-const T8 = 9, qTA = (e) => new Date(e).toLocaleDateString("zh-TW", { month: "numeric", day: "numeric" });
-function VTA({ characterId: e, name: A, conversationId: t }) {
-  const i = Ct(), [n, s] = M.useState(null), [a, r] = M.useState(false), [g, I] = M.useState(null);
-  if (M.useEffect(() => {
-    let c = true;
-    s(null), oA.get(`/api/characters/${e}/photos`).then((d) => c && s(d)).catch(() => c && s([]));
-    const E = _A.onEvent((d) => {
-      d.type === "message_update" && d.message.kind === "action" && d.message.meta.action?.type === "photo" && d.message.meta.action.image && oA.get(`/api/characters/${e}/photos`).then((f) => c && s(f)).catch(() => {
-      });
-    });
-    return () => {
-      c = false, E();
-    };
-  }, [e]), !n?.length) return null;
-  const C = a ? n : n.slice(0, T8), B = (c) => c.conversationId || t;
-  return o.jsxs("section", { className: "aiph", "aria-label": `${A}傳的照片`, children: [o.jsxs("div", { className: "section-title", children: [A, "傳的照片", o.jsxs("span", { className: "aiph-count", children: [n.length, " 張"] })] }), o.jsx("ul", { className: "aiph-grid", children: C.map((c) => o.jsx("li", { children: o.jsx("button", { onClick: () => I(c), "aria-label": `看照片：${c.caption || qTA(c.createdAt)}`, children: o.jsx("img", { src: c.url, alt: "", loading: "lazy" }) }) }, c.id)) }), n.length > T8 && o.jsx("button", { className: "btn ghost sm aiph-more", onClick: () => r((c) => !c), "aria-expanded": a, children: a ? "收起來" : `看全部 ${n.length} 張` }), o.jsx(Ot, { open: !!g, onClose: () => I(null), title: `${A}傳的照片`, children: g && o.jsxs("figure", { className: "aiph-viewer", children: [o.jsx("img", { src: g.url, alt: g.caption || "照片" }), g.caption && o.jsx("figcaption", { children: g.caption }), o.jsx("div", { className: "small aiph-date", children: new Date(g.createdAt).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" }) }), g.messageId && o.jsxs("button", { className: "btn block", onClick: () => i(`/chat/${B(g)}?m=${encodeURIComponent(g.messageId)}${g.messageAt ? `&at=${g.messageAt}` : ""}`), children: [o.jsx(Sr, { size: 16, "aria-hidden": true }), " 回到聊天裡那則"] })] }) })] });
-}
-const PTA = 10;
-function ay(e, A) {
-  return { locked: !(!e || !e.enabled || (e.unlocks?.[A]?.open ?? QS(A, e.stage, true))), hint: mQ(A, e?.track ?? "romance") };
-}
-function zTA(e) {
-  const A = Math.round(e);
-  return A > 0 ? `+${A}` : A < 0 ? `−${Math.abs(A)}` : "0";
-}
-function XTA({ rel: e, onAlbum: A }) {
-  const t = Math.round(e.points), i = e.nextAt == null, n = i ? 100 : Math.round(Math.min(1, Math.max(0, (e.points - e.floor) / Math.max(1, (e.nextAt ?? 0) - e.floor))) * 100), s = !i && e.points >= (e.nextAt ?? 0), a = [...e.log ?? []].sort((I, C) => C.at - I.at).slice(0, PTA), r = /* @__PURE__ */ new Map();
-  for (const [I, C] of Object.entries(e.unlocks ?? {})) {
-    const B = r.get(C.stage) ?? { stageName: C.stageName, items: [] };
-    B.items.push({ feature: I, open: C.open }), r.set(C.stage, B);
-  }
-  const g = [...r.entries()].sort((I, C) => I[0] - C[0]);
-  return o.jsxs("div", { className: "card rel-card", children: [o.jsxs("div", { className: "rel-head", children: [o.jsx("span", { className: "rel-stage", children: e.stageName }), o.jsxs("button", { className: "rel-days", onClick: A, "aria-label": e.days > 0 ? `認識第 ${e.days} 天，打開回憶冊` : "還沒聊過天，打開回憶冊", children: [e.days > 0 ? `認識第 ${e.days} 天` : "還沒聊過天", o.jsx(Ft, { size: 14, "aria-hidden": "true" })] })] }), (e.stageNames ?? []).length > 0 && o.jsx("ol", { className: "rel-steps", "aria-label": "關係階段", children: e.stageNames.map((I, C) => o.jsx("li", { className: `rel-step${C < e.stage ? " done" : C === e.stage ? " now" : ""}`, "aria-current": C === e.stage ? "step" : void 0, children: I }, `${C}-${I}`)) }), o.jsx("div", { className: "rel-bar", role: "progressbar", "aria-label": i ? "親密度" : `往「${e.nextStageName ?? ""}」的進度`, "aria-valuemin": e.floor, "aria-valuemax": i ? Math.max(t, e.floor) : e.nextAt ?? 0, "aria-valuenow": i ? Math.max(t, e.floor) : Math.min(t, e.nextAt ?? t), children: o.jsx("i", { style: { width: `${n}%` } }) }), o.jsxs("div", { className: "rel-bar-meta", children: [o.jsxs("span", { children: ["親密度 ", t] }), o.jsx("span", { children: i ? "已經走到最深的階段" : s ? `分數到了，往「${e.nextStageName ?? ""}」還差一件事` : `到「${e.nextStageName ?? ""}」：${e.nextAt}` })] }), e.pendingEvent && o.jsxs("div", { className: "rel-event", children: [o.jsx("b", { children: e.pendingEvent.title }), e.pendingEvent.hint] }), a.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "rel-sub", children: "最近的變化" }), o.jsx("ul", { className: "rel-log", children: a.map((I, C) => o.jsxs("li", { children: [o.jsx("span", { className: "why", children: I.reason }), o.jsx("span", { className: "when", children: Mr(I.at) }), o.jsx("span", { className: `delta ${I.delta < 0 ? "down" : "up"}`, children: zTA(I.delta) })] }, `${I.at}-${C}`)) })] }), g.length > 0 && o.jsxs("details", { className: "rel-unlocks", children: [o.jsxs("summary", { children: [o.jsx(Ft, { size: 14, "aria-hidden": "true" }), "各階段會解鎖什麼"] }), g.map(([I, C]) => o.jsxs("div", { className: "rel-unlock-row", children: [o.jsx("span", { className: "at", children: C.stageName }), o.jsx("span", { className: "what", children: C.items.map((B) => o.jsxs("span", { className: `rel-unlock${B.open ? " open" : ""}`, children: [B.open ? o.jsx(Sc, { size: 11, "aria-hidden": "true" }) : o.jsx(Hi, { size: 11, "aria-hidden": "true" }), b7[B.feature] ?? B.feature, o.jsx("span", { className: "v4-sr", children: B.open ? "（已解鎖）" : "（還沒解鎖）" })] }, B.feature)) })] }, I))] })] });
-}
-function $TA() {
-  const { id: e = "" } = Zo(), A = Ct(), t = Lt((W) => W.boot), [i, n] = M.useState(null), [s, a] = M.useState(null), [r, g] = M.useState(null), [I, C] = M.useState(false), [B, c] = M.useState(false), [E, d] = M.useState(false), { rel: f } = SaA(e), [m, p] = Vl(), y = m.get("tab") === "life" ? "life" : "home", S = (W) => {
-    const _ = new URLSearchParams(m);
-    W === "life" ? _.set("tab", "life") : _.delete("tab"), p(_, { replace: true });
-  };
-  if (M.useEffect(() => {
-    oA.get(`/api/characters/${e}/home`).then(n).catch(() => A("/")), oA.get(`/api/characters/${e}/note`).then(a).catch(() => {
-    }), oA.get(`/api/characters/${e}/pet`).then((W) => g(W.pet)).catch(() => g(null));
-  }, [e, A]), !i) return o.jsx("div", { className: "page no-tab" });
-  const b = i.character, L = b.data, x = L.cover ?? "bg-dusk", J = /^(\/|https?:|data:)/.test(x), R = L.activeness ?? L.personality.clingy, Y = ay(f, "call"), O = ay(f, "diary"), P = ay(f, "schedule"), z = ay(f, "redpacket"), q = async () => {
-    d(true), navigator.vibrate?.(30);
-    try {
-      const W = await oA.post(`/api/characters/${e}/poke`);
-      _A.toast({ title: b.name, body: W.reply.map((_) => _.content).join(" ") || "……", url: `/chat/${i.conversationId}`, avatar: b.avatar });
-    } catch (W) {
-      _A.toast({ title: "戳不到 TA", body: W.message });
-    }
-    d(false);
-  }, H = async () => {
-    try {
-      const W = await oA.post("/api/calls", { characterId: e });
-      A(`/call/${W.call.id}`, { state: { line: W.line } });
-    } catch (W) {
-      _A.toast({ title: "電話沒有撥出去", body: W.message });
-    }
-  };
-  return o.jsxs("div", { className: "page no-tab v4-home", children: [o.jsxs("div", { className: `cover ${J ? "" : x}`, style: J ? { backgroundImage: `url(${x})`, backgroundSize: "cover" } : void 0, children: [o.jsx("button", { className: "icon-btn back", "aria-label": "返回", onClick: () => A(-1), children: o.jsx(pr, { size: 24 }) }), o.jsx("button", { className: "icon-btn menu", "aria-label": "更多", onClick: () => c(true), children: o.jsx(eT, { size: 22 }) }), o.jsxs("div", { className: "who", children: [o.jsx(Xi, { ch: b, size: 78 }), o.jsxs("div", { style: { paddingBottom: 4 }, children: [o.jsxs("h1", { children: [b.name, " ", b.kind === "official" && o.jsx("span", { className: "tag", children: "官方" }), " ", b.kind === "memorial" && o.jsx("span", { className: "tag gray", children: "AI 重現" })] }), o.jsx("div", { className: "tl", children: L.tagline || L.relation })] })] })] }), o.jsxs("div", { className: "actions-row", children: [o.jsxs("button", { className: "action", onClick: () => A(`/chat/${i.conversationId}`), children: [o.jsx(Sr, { size: 22 }), "傳訊息"] }), o.jsx(xB, { ...Y, children: o.jsxs("button", { className: "action", onClick: H, children: [o.jsx(vE, { size: 22 }), "打電話"] }) }), o.jsxs("button", { className: "action", onClick: q, disabled: E, style: E ? { transform: "scale(0.96)" } : void 0, children: [o.jsx(Bp, { size: 22 }), "戳一戳"] })] }), o.jsxs("div", { className: "page-pad", children: [o.jsx("div", { className: "inner-tabs", children: o.jsx(fs, { value: y, onChange: S, options: [{ value: "home", label: "主頁" }, { value: "life", label: "TA 的生活" }] }) }), y === "life" && o.jsx(KTA, { characterId: e, name: b.name }), y === "home" && o.jsxs(o.Fragment, { children: [r && o.jsxs("div", { className: "pet-card", style: { marginTop: 6 }, "aria-label": `${b.name} 的寵物`, children: [o.jsxs("h3", { children: [b.name, " 的寵物"] }), o.jsxs("p", { className: "pet-muted", style: { margin: 0 }, children: [r.species.emoji, " ", r.name, "（", r.species.label, "）・", TaA(r)] })] }), o.jsxs("div", { className: "life-grid", style: { gridTemplateColumns: "repeat(3, 1fr)", marginTop: 6 }, children: [o.jsxs("button", { className: "action", onClick: () => A(`/home/${e}`), children: [o.jsx(Mc, { size: 20 }), "小家"] }), o.jsx(xB, { ...O, peek: true, children: o.jsxs("button", { className: "action", onClick: () => A(`/character/${e}/diary`), children: [o.jsx(WC, { size: 20 }), "日記"] }) }), o.jsxs("button", { className: "action", onClick: () => A(`/footprints/${e}`), children: [o.jsx(tT, { size: 20 }), "足跡"] })] }), o.jsx(GTA, { characterId: e, name: b.name, title: `${b.name} 的心潮` }), f?.enabled && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "你們的關係" }), o.jsx(XTA, { rel: f, onAlbum: () => A(`/character/${e}/memories?tab=album`) })] }), o.jsx("div", { className: "section-title", children: "今日貼貼" }), o.jsx("div", { className: "sticky-note", children: s ? s.note : "……" }), s?.os && o.jsxs("div", { className: `os ${I ? "" : "hidden"}`, onClick: () => C(true), children: [o.jsx("div", { className: "small muted", style: { marginBottom: 4 }, children: "昨日內心 OS" }), o.jsx("div", { className: "txt", children: s.os }), !I && o.jsx("div", { className: "reveal", children: "點一下偷看 TA 昨天在想什麼" })] }), o.jsx("div", { className: "section-title", children: "TA 的今天" }), P.locked ? o.jsx("div", { className: "list", children: o.jsx(xB, { ...P, children: o.jsx(Ut, { icon: o.jsx(XY, { size: 16 }), color: "#6f86c6", title: "今天的行程", desc: "TA 這一天幾點在做什麼" }) }) }) : o.jsx("div", { className: "card", children: o.jsx("div", { className: "timeline", children: i.schedule.map((W) => o.jsxs("div", { className: `tl-item ${i.current?.time === W.time ? "now" : ""}`, children: [o.jsx("span", { className: "t", children: W.time }), o.jsxs("span", { children: [W.activity, W.place ? o.jsxs("span", { className: "muted", children: ["・", W.place] }) : null] })] }, W.time + W.activity)) }) }), i.story.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "主線劇情・雨季來信" }), o.jsx("div", { className: "list", children: i.story.map((W) => o.jsx(Ut, { icon: W.status === "locked" ? o.jsx(Hi, { size: 15 }) : o.jsx(Jn, { size: 15 }), color: W.status === "locked" ? "var(--ink-3)" : W.status === "done" ? "var(--ok)" : "#b77ba8", title: W.title, desc: W.status === "locked" ? "完成前一章後解鎖" : W.summary, onClick: async () => {
-    if (W.status === "locked") return;
-    const _ = await oA.post(`/api/story/${W.id}/start`);
-    await _A.refreshLists(), A(`/chat/${_.conversationId}`);
-  } }, W.id)) })] }), i.relations.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "section-title", children: "TA 認識的人" }), o.jsx("div", { className: "list", children: i.relations.map((W) => o.jsx(Ut, { icon: o.jsx(Xi, { ch: t.characters.find((_) => _.id === W.id), size: 28 }), color: "transparent", title: W.name, desc: W.description, onClick: () => A(`/character/${W.id}`) }, W.id)) })] }), o.jsx(VTA, { characterId: e, name: b.name, conversationId: i.conversationId }), o.jsx("div", { className: "section-title", children: "關於 TA" }), o.jsxs("div", { className: "list", children: [o.jsx(Ut, { icon: o.jsx(e8, { size: 16 }), color: "#7f9bd1", title: "TA 的動態", desc: "只看 TA 發的貼文，依日期排", onClick: () => A(`/feed?c=${e}`) }), o.jsx(Ut, { icon: o.jsx(e8, { size: 16 }), title: "事件簿", desc: `TA 記得的 ${i.memoryCount} 件事、你定的規則`, onClick: () => A(`/character/${e}/memories`) }), o.jsx(Ut, { icon: o.jsx(Jn, { size: 16 }), color: "#c39b62", title: "主動找你", desc: `${vaA(R)}${i.nextProactive ? `｜下次約 ${ma(i.nextProactive)}` : ""}`, onClick: () => A(`/character/${e}/edit#active`) }), o.jsx(xB, { ...z, children: o.jsx(Ut, { icon: o.jsx(Ep, { size: 16 }), color: "#d08b5b", title: "轉帳・紅包", desc: "到聊天的「＋ › 轉帳」給 TA 零用錢", onClick: () => A(`/chat/${i.conversationId}`) }) }), o.jsx(Ut, { icon: o.jsx(vE, { size: 16 }), color: "#5c6bc0", title: "TA 的手機", desc: "日程、備忘錄、搜尋紀錄、在聽的歌", onClick: () => A(`/c/${e}/phone`) }), o.jsx(xB, { ...P, children: o.jsx(Ut, { icon: o.jsx(naA, { size: 16 }), color: "#6f86c6", title: "桌面小組件", desc: "把 TA 的近況放到手機主畫面", onClick: () => A(`/widget/${e}`) }) })] }), o.jsx("p", { className: "small muted center", style: { marginTop: 18 }, children: L.persona ? L.persona.slice(0, 80) : "" })] })] }), o.jsx(Ot, { open: B, onClose: () => c(false), title: b.name, children: o.jsxs("div", { className: "list", children: [o.jsx(Ut, { icon: o.jsx(gT, { size: 16 }), title: "編輯角色", onClick: () => A(`/character/${e}/edit`) }), o.jsx(Ut, { icon: o.jsx(IaA, { size: 16 }), color: "#c39b62", title: b.pinned ? "取消置頂" : "設為主要陪伴", desc: "經期、喝水、養花等生活提醒會由主要陪伴的角色來關心你", onClick: async () => {
-    await oA.put(`/api/characters/${e}`, { pinned: !b.pinned }), await _A.refreshLists(), n({ ...i, character: { ...b, pinned: !b.pinned } }), c(false);
-  } }), o.jsx(xB, { ...Y, children: o.jsx(Ut, { icon: o.jsx(vE, { size: 16 }), color: "#7a9e7e", title: "現在打給我", desc: "讓 TA 主動來電一次", onClick: async () => {
-    c(false);
-    try {
-      await oA.post(`/api/characters/${e}/call-me`);
-    } catch (W) {
-      _A.toast({ title: "TA 沒有打來", body: W.message });
-    }
-  } }) }), o.jsx(Ut, { icon: o.jsx(Vs, { size: 16 }), color: "var(--danger)", title: "刪除角色", desc: "聊天、記憶都會一起刪除", onClick: async () => {
-    confirm(`確定要刪除 ${b.name}？這無法復原。`) && (await oA.del(`/api/characters/${e}`), await _A.refreshLists(), A("/", { replace: true }));
-  } })] }) })] });
 }
 function KaA({ avatar: e, name: A, frame: t, fit: i, onChange: n }) {
   const s = CS(t), [a, r] = M.useState(i ?? Va.default), [g, I] = M.useState(false), C = M.useRef(null), B = M.useRef(i);
@@ -55611,18 +54111,6 @@ const i5A = ["relation", "gender", "age", "occupation", "appearance", "persona",
 const ZaA = [{ value: "stranger", label: "陌生人", hint: "從零開始認識，一切慢慢來" }, { value: "acquaintance", label: "同事／同學／鄰居", hint: "本來就認識，見面會打招呼" }, { value: "childhood", label: "青梅竹馬", hint: "從小一起長大，熟到不用客氣" }, { value: "ex", label: "前任", hint: "曾經在一起過，現在重新聯絡" }, { value: "contract", label: "契約婚姻", hint: "名義上已經是一對，感情才正要開始" }], s5A = [{ value: "", label: "自動判斷" }, { value: "romance", label: "戀愛" }, { value: "bond", label: "情誼（親情／友情）" }], a5A = 12, Za = { likes: 12, dislikes: 12, landmines: 6, secrets: 10, neverDo: 3, tagLen: 12 };
 const mh = (e) => new Date(e).toLocaleDateString("zh-TW");
 const l5A = ["mem", "album", "rules", "open"];
-function u5A() {
-  const e = Ct(), A = Lt((n) => n.boot?.characters ?? NQ), [t, i] = M.useState(null);
-  return M.useEffect(() => {
-    oA.get("/api/story").then(i);
-  }, []), t ? o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "主線劇情" }), o.jsx("div", { className: "cover bg-rain", style: { height: 190 }, children: o.jsxs("div", { className: "who", style: { flexDirection: "column", alignItems: "flex-start", gap: 6 }, children: [o.jsx("h1", { children: t.title }), o.jsx("div", { className: "row", children: ["official_shenyan", "official_jiangyubai", "official_guwenzhou"].map((n) => o.jsx(Xi, { ch: A.find((s) => s.id === n), size: 34 }, n)) })] }) }), o.jsxs("div", { className: "page-pad", children: [o.jsx("p", { style: { color: "var(--ink-2)", fontSize: 14, lineHeight: 1.8 }, children: t.synopsis }), t.chapters.map((n) => {
-    const s = n.status === "locked";
-    return o.jsxs("div", { className: "card", style: { opacity: s ? 0.55 : 1 }, children: [o.jsxs("h3", { children: [n.status === "done" ? o.jsx($Y, { size: 17, color: "var(--ok)" }) : s ? o.jsx(Hi, { size: 16 }) : o.jsx(vQ, { size: 16, color: "var(--accent)" }), n.title, n.group && o.jsx("span", { className: "tag gray", children: "群聊" })] }), o.jsx("div", { className: "small", style: { color: "var(--ink-2)" }, children: n.summary }), n.goal && !s && o.jsxs("div", { className: "small muted", style: { marginTop: 6 }, children: ["本章目標：", n.goal] }), !s && n.cast.length > 0 && o.jsx("button", { className: `btn ${n.status === "done" ? "" : "primary"} sm`, style: { marginTop: 12 }, onClick: async () => {
-      const a = await oA.post(`/api/story/${n.id}/start`);
-      await _A.refreshLists(), e(`/chat/${a.conversationId}`);
-    }, children: n.status === "available" ? "開始" : n.status === "active" ? "繼續" : "回顧" })] }, n.id);
-  })] })] }) : o.jsx("div", { className: "page no-tab" });
-}
 const gQ = { life: { color: "#7ee0c3", glyph: "生" }, work: { color: "#7aa6f0", glyph: "工" }, date: { color: "#ff7ab6", glyph: "約" }, fun: { color: "#ffc24a", glyph: "玩" }, hidden: { color: "#b18cff", glyph: "？" } }, oy = 1e3, ph = 1100;
 function E5A(e) {
   let A = e;
@@ -56210,27 +54698,52 @@ function fT() {
 function QOA(e) {
   return !e.webgl || e.failed ? "flat" : e.reducedMotion || e.lite || e.still ? "still" : "spin";
 }
-let tR = null;
-function dOA(e = () => typeof document > "u" ? null : document.createElement("canvas"), A = true) {
-  if (A && tR !== null) return tR;
-  let t = false;
-  try {
-    const i = e(), n = i?.getContext("webgl2") ?? i?.getContext("webgl");
-    t = !!n, n?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    t = false;
+// Keep 3D off the first paint. Reuse the worker and per-tab capability
+// cache used by the full 3D viewer, including on legacy-only pages.
+let graphicsTask;
+function graphicsReady() {
+  if (!graphicsTask) {
+    graphicsTask = import("./os/w3d-gpu.js").then(module => module.detectGPU())
+      .catch(() => null).finally(() => { graphicsTask = undefined; });
   }
-  return A && (tR = t), t;
+  return graphicsTask;
+}
+function graphicsPreference() {
+  const fluid = window.WarmthFluid;
+  if (fluid?.policy.dataSaver || fluid?.policy.lowQuality || fluid?.config.mode === "fast") return "manual";
+  if (fluid?.config.mode === "ultra") return "quality";
+  return fluid?.policy.software ? "manual" : "auto";
+}
+function observeGraphics(change) {
+  window.addEventListener("warmth:fluid", change);
+  return () => window.removeEventListener("warmth:fluid", change);
+}
+function useSceneGraphics() {
+  const mode = M.useSyncExternalStore(observeGraphics, graphicsPreference);
+  const [gpu, setGPU] = M.useState(null);
+  M.useEffect(() => {
+    if (mode === "manual" || gpu) return;
+    let live = true;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        graphicsReady().then(result => {
+          if (live) setGPU(result || { ok: false });
+        });
+      });
+    });
+    return () => { live = false; cancelAnimationFrame(frame); };
+  }, [mode, gpu]);
+  if (mode === "manual") return false;
+  if (!gpu) return null;
+  return !!gpu.ok && (!gpu.soft || mode === "quality");
 }
 function hOA({ kind: e }) {
   const A = M.useId().replace(/[^a-zA-Z0-9_-]/g, "");
   return e === "paid" ? o.jsxs("svg", { className: "coin3d-flat", viewBox: "0 0 64 64", "aria-hidden": true, focusable: "false", children: [o.jsxs("defs", { children: [o.jsxs("radialGradient", { id: `${A}g`, cx: "38%", cy: "32%", r: "75%", children: [o.jsx("stop", { offset: "0", stopColor: "#fff1c2" }), o.jsx("stop", { offset: "0.45", stopColor: "#f1c35a" }), o.jsx("stop", { offset: "1", stopColor: "#a8711f" })] }), o.jsxs("linearGradient", { id: `${A}s`, x1: "0", y1: "0", x2: "1", y2: "1", children: [o.jsx("stop", { offset: "0", stopColor: "#ff4d5e" }), o.jsx("stop", { offset: "0.33", stopColor: "#ffe15a" }), o.jsx("stop", { offset: "0.66", stopColor: "#4de08a" }), o.jsx("stop", { offset: "1", stopColor: "#b36bff" })] })] }), o.jsx("path", { d: "M32 2.5l4.3 2.2 4.8-.6 3.6 3.2 4.7 1.2 2.1 4.3 4 2.7.4 4.8 2.9 3.9-1.2 4.7 1.2 4.7-2.9 3.9-.4 4.8-4 2.7-2.1 4.3-4.7 1.2-3.6 3.2-4.8-.6L32 61.5l-4.3-2.2-4.8.6-3.6-3.2-4.7-1.2-2.1-4.3-4-2.7-.4-4.8-2.9-3.9 1.2-4.7-1.2-4.7 2.9-3.9.4-4.8 4-2.7 2.1-4.3 4.7-1.2 3.6-3.2 4.8.6z", fill: `url(#${A}g)`, stroke: "#8a5a14", strokeWidth: "1" }), o.jsx("circle", { cx: "32", cy: "32", r: "24.5", fill: "none", stroke: `url(#${A}s)`, strokeWidth: "2.2" }), o.jsx("path", { d: "M30 21l9 15H21z", fill: "#fff8e6", fillOpacity: "0.9", stroke: "#fffdf5", strokeWidth: "0.8" }), o.jsx("path", { d: "M12 34l13-3", stroke: "#fffdf5", strokeWidth: "1.8", strokeLinecap: "round" }), o.jsx("path", { d: "M36 30l14-5M36.5 31.5l14.5-2M37 33l14.5 1M37 34.5l14 4", stroke: `url(#${A}s)`, strokeWidth: "1.6", strokeLinecap: "round" })] }) : o.jsxs("svg", { className: "coin3d-flat", viewBox: "0 0 64 64", "aria-hidden": true, focusable: "false", children: [o.jsx("defs", { children: o.jsxs("radialGradient", { id: `${A}g`, cx: "38%", cy: "32%", r: "75%", children: [o.jsx("stop", { offset: "0", stopColor: "#f4f8ff" }), o.jsx("stop", { offset: "0.5", stopColor: "#b9c7da" }), o.jsx("stop", { offset: "1", stopColor: "#6d7d96" })] }) }), o.jsx("circle", { cx: "32", cy: "32", r: "29.5", fill: `url(#${A}g)`, stroke: "#56657d", strokeWidth: "1" }), o.jsx("circle", { cx: "32", cy: "32", r: "24.5", fill: "none", stroke: "#3ef0ff", strokeWidth: "2.2" }), o.jsx("path", { d: "M14 37a18 18 0 0 1 36 0", fill: "none", stroke: "#3ef0ff", strokeWidth: "2.6", strokeLinecap: "round" }), o.jsx("path", { d: "M19 37a13 13 0 0 1 26 0", fill: "none", stroke: "#4c8dff", strokeWidth: "2.6", strokeLinecap: "round" }), o.jsx("path", { d: "M24 37a8 8 0 0 1 16 0", fill: "none", stroke: "#a36bff", strokeWidth: "2.6", strokeLinecap: "round" }), o.jsx("path", { d: "M17 46v-6h4v-3h4v5h3v-8h4v6h4v-4h4v4h3v6z", fill: "#e3ebf6", stroke: "#8796ad", strokeWidth: "0.6" })] });
 }
 function zI({ kind: e, size: A = 64, still: t = false, label: i, className: n }) {
-  const s = fT(), a = M.useRef(null), r = M.useRef(null), [g, I] = M.useState(null), [C, B] = M.useState(false), [c, E] = M.useState(false), d = g === null ? "flat" : QOA({ webgl: g, failed: c, reducedMotion: s.reducedMotion, lite: s.lite, still: t }), f = d === "spin";
+  const s = fT(), a = M.useRef(null), r = M.useRef(null), g = useSceneGraphics(), [C, B] = M.useState(false), [c, E] = M.useState(false), d = g === null ? "flat" : QOA({ webgl: g, failed: c, reducedMotion: s.reducedMotion, lite: s.lite, still: t }), f = d === "spin";
   M.useEffect(() => {
-    I(dOA());
-  }, []), M.useEffect(() => {
     if (!g || c) return;
     const p = a.current;
     if (!p) return;
@@ -56249,21 +54762,6 @@ function zI({ kind: e, size: A = 64, still: t = false, label: i, className: n })
   }, [f, C]);
   const m = d !== "flat" && C;
   return o.jsxs("span", { className: `coin3d coin3d-${e}${n ? ` ${n}` : ""}`, "data-coin": e, "data-mode": m ? d : "flat", style: { width: A, height: A }, ...i ? { role: "img", "aria-label": i } : { "aria-hidden": true }, children: [!m && o.jsx(hOA, { kind: e }), d !== "flat" && o.jsx("canvas", { ref: a, className: "coin3d-canvas", style: { opacity: m ? 1 : 0 }, "aria-hidden": true })] });
-}
-function cHA({ freeText: e, freeNote: A, paid: t, compact: i = false, coinSize: n = 64 }) {
-  const s = t?.freeName ?? "免費虹幣";
-  return i ? o.jsxs("div", { className: "coin-wallet compact", children: [o.jsxs("span", { className: "coin-mini", "data-currency": "free", children: [o.jsx(zI, { kind: "free", size: n, still: true }), o.jsx("span", { children: s }), o.jsx("b", { children: e })] }), t && o.jsxs("span", { className: "coin-mini", "data-currency": "paid", children: [o.jsx(zI, { kind: "paid", size: n, still: true }), o.jsx("span", { children: t.name }), o.jsx("b", { children: t.text }), o.jsx("span", { children: `・${t.store.text}` })] })] }) : o.jsxs("section", { className: "coin-wallet", "aria-label": "兩種虹幣的餘額", children: [o.jsxs("div", { className: "card coin-row", "data-currency": "free", children: [o.jsx(zI, { kind: "free", size: n, label: s }), o.jsxs("div", { className: "coin-row-body", children: [o.jsx("span", { className: "coin-row-name", children: `${s}（遊戲內取得）` }), o.jsx("span", { className: "coin-row-amount", children: e }), A && o.jsx("span", { className: "coin-row-hint", children: A }), t?.freeHint && o.jsx("span", { className: "coin-row-hint", children: t.freeHint })] })] }), t && o.jsxs("div", { className: "card coin-row", "data-currency": "paid", children: [o.jsx(zI, { kind: "paid", size: n, label: t.name }), o.jsxs("div", { className: "coin-row-body", children: [o.jsx("span", { className: "coin-row-name", children: `${t.name}（儲值取得）` }), o.jsx("span", { className: "coin-row-amount", children: t.text }), o.jsx("span", { className: "coin-status", "data-store": t.store.open ? "open" : "closed", children: t.store.text }), t.minorNote && o.jsx("span", { className: "coin-row-hint", children: t.minorNote })] })] }), t && o.jsx("p", { className: "coin-wallet-rule", children: `${t.rule}虹幣都是遊戲內的虛擬幣，不能兌換成現金。` })] });
-}
-function QHA() {
-  const e = Ct(), [A, t] = M.useState(null), i = Lt((a) => a.boot);
-  if (M.useEffect(() => {
-    oA.get("/api/life/wallet").then(t);
-  }, []), !A) return o.jsx("div", { className: "page no-tab" });
-  const n = (a) => A.characters.find((r) => r.id === a)?.name ?? "TA", s = A.currency ?? i1;
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "虛擬錢包" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsx(cHA, { freeText: Qr(A.user, s), freeNote: hDA(A.user, s, A.hongbiPerYuan), paid: A.paid, coinSize: 72 }), o.jsx("div", { className: "section-title", children: "TA 們手上的零錢" }), o.jsx("div", { className: "list", children: A.characters.map((a) => o.jsxs("button", { className: "list-item", onClick: () => {
-    const r = i.conversations.find((g) => g.type === "direct" && g.members[0] === a.id);
-    r && e(`/chat/${r.id}`);
-  }, children: [o.jsx(Xi, { ch: i.characters.find((r) => r.id === a.id), size: 32 }), o.jsx("span", { className: "grow", children: a.name }), o.jsx("span", { className: "muted", children: Qr(a.wallet, s) })] }, a.id)) }), o.jsx("p", { className: "small muted", children: "在聊天的「＋ › 轉帳」給 TA 錢。TA 過節時可能會發紅包給你。" }), o.jsx("div", { className: "section-title", children: "明細" }), A.tx.length === 0 && o.jsx("div", { className: "small muted", children: "還沒有紀錄" }), A.tx.map((a) => o.jsxs("div", { className: "mem row", children: [o.jsxs("span", { className: "grow", children: [a.direction === "to_char" ? `轉給 ${n(a.characterId)}` : a.direction === "spend" ? `${n(a.characterId)} 幫你點了 ${a.note}` : `${n(a.characterId)} 的${a.kind === "redpacket" ? "紅包" : "轉帳"}`, o.jsxs("div", { className: "small muted", children: [Mr(a.createdAt), a.note && a.direction !== "spend" ? `・${a.note}` : ""] })] }), o.jsxs("b", { style: { color: a.direction === "from_char" ? "var(--ok)" : "var(--ink-2)" }, children: [a.direction === "from_char" ? "+" : a.direction === "to_char" ? "−" : "", Qr(a.amount, s)] })] }, a.id))] })] });
 }
 const yh = "清除", pHA = () => window.__yuwenLocal;
 const foA = [{ slot: "location", label: "住哪裡", example: "例如：高雄", color: "#6f86c6", icon: o.jsx(EM, { size: 16 }) }, { slot: "job", label: "工作", example: "例如：出版社編輯", color: "#c39b62", icon: o.jsx($sA, { size: 16 }) }, { slot: "living", label: "居住狀況", example: "例如：一個人住", color: "#7a9e7e", icon: o.jsx(Mc, { size: 16 }) }, { slot: "health", label: "健康", example: "例如：感冒中", color: "#d9735f", icon: o.jsx(QJA, { size: 16 }) }, { slot: "relationship", label: "感情狀態", example: "例如：單身", color: "#b77ba8", icon: o.jsx(RQ, { size: 16 }) }], yHA = 864e5;
@@ -56480,201 +54978,6 @@ async function ywTestProvider(config) {
 function Rb({ r: e }) {
   return e === "…" ? o.jsx("p", { className: "small muted", style: { marginTop: 10 }, children: "測試中…" }) : e.ok ? o.jsxs("div", { className: "ok-box", style: { marginTop: 10 }, children: [o.jsx($Y, { size: 15, style: { verticalAlign: -3 } }), " 連線成功（", (e.latencyMs / 1e3).toFixed(1), " 秒）", e.reply ? `：「${e.reply.slice(0, 40)}」` : "", e.models.length > 0 && o.jsxs("div", { className: "small", style: { color: "var(--ink-2)", marginTop: 4 }, children: ["可用模型 ", e.models.length, " 個"] })] }) : o.jsxs("div", { className: "err-box", style: { marginTop: 10 }, children: [o.jsx(AJA, { size: 15, style: { verticalAlign: -3 } }), " 連線失敗 ", o.jsx("span", { className: "mono", children: e.error?.code }), o.jsx("div", { className: "hint", children: e.error?.hint }), o.jsx("div", { className: "mono", style: { color: "var(--ink-3)", marginTop: 4 }, children: e.error?.message })] });
 }
-function WarmthServiceDiagnostics() {
-  const [report, setReport] = M.useState(null);
-  const [busy, setBusy] = M.useState(false);
-  const [message, setMessage] = M.useState("");
-  const refresh = async (probe) => {
-    setBusy(true);
-    setMessage("");
-    try {
-      if (probe) await window.YWOfficial?.status(true);
-      setReport(await window.YWDiag.services());
-    } catch {
-      setMessage("無法讀取服務狀態，請重新檢查。");
-    } finally {
-      setBusy(false);
-    }
-  };
-  M.useEffect(() => { refresh(false); }, []);
-  async function copy() {
-    setBusy(true);
-    try {
-      const snapshot = await window.YWDiag.snapshot();
-      await navigator.clipboard.writeText(JSON.stringify(snapshot, null, 2));
-      setMessage("已複製診斷報告");
-    } catch {
-      setMessage("無法複製報告，請檢查剪貼簿權限。");
-    } finally {
-      setBusy(false);
-    }
-  }
-  const gateway = { config: "未設定", ready: "已就緒", not_ready: "模型未就緒", missing: "找不到端點", access: "存取遭拒", rate: "請求過於頻繁", timeout: "連線逾時", unavailable: "暫時無法使用", invalid: "回應格式異常", network: "連線失敗" };
-  const sync = { idle: "閒置", off: "未啟用", signedout: "未登入", unavailable: "無法使用", syncing: "同步中", error: "同步失敗", wait: "等待處理" };
-  const rows = report ? [
-    ["官方 Gateway", (gateway[report.gateway] || "尚未檢查") + (report.http ? " · HTTP " + report.http : "")],
-    ["官方語音", { configured: "已設定", unconfigured: "未設定" }[report.voice] || "尚未確認"],
-    ["雲端存檔", sync[report.sync] || "尚未確認"],
-    ["本版外殼快取", { present: "已建立", missing: "尚未建立", timeout: "讀取逾時" }[report.cache] || "無法讀取"]
-  ] : [];
-  return o.jsxs("div", { className: "card", children: [
-    o.jsx("h3", { children: "服務與儲存" }),
-    rows.map(([name, value]) => o.jsxs("div", { className: "row small", children: [
-      o.jsx("span", { className: "grow", children: name }), o.jsx("span", { children: value })
-    ] }, name)),
-    report?.checkedAt && o.jsx("p", { className: "small muted", children: "上次檢查官方服務 " + new Date(report.checkedAt).toLocaleString() }),
-    o.jsxs("div", { className: "row", style: { marginTop: 12 }, children: [
-      o.jsx("button", { className: "btn sm", disabled: busy, onClick: () => refresh(true), children: "重新檢查服務" }),
-      o.jsx("button", { className: "btn sm ghost", disabled: busy, onClick: copy, children: "複製診斷報告" })
-    ] }),
-    o.jsx("div", { role: "status", className: "small muted", children: busy ? "處理中…" : message })
-  ] });
-}
-function PHA() {
-  const e = Lt((r) => r.boot?.characters ?? NQ), [A, t] = M.useState(null), [i, n] = M.useState({});
-  const [attempt, retry] = M.useState(0);
-  M.useEffect(() => {
-    let active = true;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      active = false;
-      controller.abort();
-      t(false);
-    }, 15000);
-    fh("GET", "/api/diagnostics", undefined, controller.signal).then(data => {
-      if (!active) return;
-      const valid = data?.active && data.push && data.sse && data.rhythm &&
-        [data.providers, data.mcp, data.scheduler?.upcoming, data.scheduler?.failed].every(Array.isArray);
-      t(valid ? data : false);
-    }, () => { if (active) t(false); }).finally(() => clearTimeout(timer));
-    return () => { active = false; controller.abort(); clearTimeout(timer); };
-  }, [attempt]);
-  if (!A) return o.jsxs("div", { className: "page no-tab", children: [
-    o.jsx(ai, { title: "連線診斷" }),
-    o.jsxs("div", { className: "page-pad", children: [
-      o.jsx("p", { role: "status", children: A === null ? "正在讀取診斷資料…" : "無法讀取本機診斷資料，請稍後重試。" }),
-      A === false && o.jsx("button", { className: "btn block", onClick: () => { t(null); retry(value => value + 1); }, children: "重新讀取" })
-    ] })
-  ] });
-  const s = (r) => e.find((g) => g.id === r)?.name ?? "", a = Math.round((Date.now() - A.serverTime) / 1e3);
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "連線診斷", meta: "服務狀態與模型測試" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsx(WarmthServiceDiagnostics, {}), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(aQ, { size: 16 }), " AI 服務"] }), o.jsxs("div", { className: "small muted", children: ["目前預設：", A.active.provider === "mock" ? "離線示範模式" : `${A.active.provider}・${A.active.model}`] }), A.providers.map((r) => o.jsxs("div", { style: { marginTop: 10 }, children: [o.jsxs("div", { className: "row", children: [o.jsxs("span", { className: "grow", children: [r.name, " ", o.jsx("span", { className: "muted small mono", children: r.model })] }), o.jsx("button", { className: "btn sm", disabled: i[r.id] === "…", onClick: async () => {
-    n(previous => ({ ...previous, [r.id]: "…" }));
-    const result = await ywTestProvider({ id: r.id });
-    n(previous => ({ ...previous, [r.id]: result }));
-  }, children: "測試" })] }), i[r.id] !== void 0 && o.jsx(Rb, { r: i[r.id] })] }, r.id))] }), o.jsx(IYA, {}), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(lT, { size: 16 }), " 外部服務（MCP）"] }), A.mcp.length === 0 && o.jsx("div", { className: "small muted", children: "沒有設定" }), A.mcp.map((r) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "grow", children: r.name }), o.jsx("span", { className: r.enabled ? "" : "muted", children: r.enabled ? "啟用" : "停用" })] }, r.id))] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(up, { size: 16 }), " 通知與即時連線"] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "這台裝置的通知權限" }), o.jsx("span", { children: { granted: "已允許", denied: "已封鎖", default: "還沒問過", unsupported: "不支援（iPhone 請先加入主畫面）" }[lQ()] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "已訂閱推播的裝置" }), o.jsxs("span", { children: [A.push.subscriptions, " 台"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "即時連線（App 開著的分頁）" }), o.jsxs("span", { children: [A.sse.clients, " 個"] })] }), o.jsxs("div", { className: "row small", children: [o.jsx("span", { className: "grow", children: "伺服器時區" }), o.jsxs("span", { children: [A.timezone, Math.abs(a) > 60 ? `（時間差 ${a} 秒）` : ""] })] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(AT, { size: 16 }), " 作息"] }), o.jsx("div", { className: "small", children: A.rhythm.text ?? "聊天資料還不夠，先用你設定的睡眠時段。" }), o.jsxs("div", { className: "small muted", style: { marginTop: 4 }, children: ["不打擾時段：", A.rhythm.start, "–", A.rhythm.end, "（", A.rhythm.source === "learned" ? "自動學習" : "手動設定", "）"] })] }), o.jsxs("div", { className: "card", children: [o.jsxs("h3", { children: [o.jsx(RJA, { size: 16 }), " 排程（接下來會發生的事）"] }), A.scheduler.upcoming.map((r, g) => o.jsxs("div", { className: "row small", style: { padding: "3px 0" }, children: [o.jsx("span", { className: "muted", style: { width: 90 }, children: new Date(r.runAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) }), o.jsxs("span", { className: "grow ellipsis", children: [s(r.characterId), " ", r.label] })] }, g)), A.scheduler.failed.length > 0 && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "divider" }), o.jsx("div", { className: "small", style: { color: "var(--danger)" }, children: "最近失敗的工作" }), A.scheduler.failed.map((r, g) => o.jsxs("div", { className: "small mono muted", children: [r.type, "：", r.last_error] }, g))] })] })] })] });
-}
-function zHA() {
-  const [e, A] = M.useState([]), [t, i] = M.useState(null), [n, s] = M.useState({}), a = () => oA.get("/api/mcp").then(A);
-  M.useEffect(() => {
-    a();
-  }, []);
-  const r = async () => {
-    if (t) try {
-      const g = await oA.post("/api/mcp", t);
-      i(null), await a(), s((C) => ({ ...C, [g.id]: "…" }));
-      const I = await oA.post(`/api/mcp/${g.id}/test`);
-      s((C) => ({ ...C, [g.id]: I }));
-    } catch (g) {
-      _A.toast({ title: "儲存失敗", body: g.message });
-    }
-  };
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "外部服務（MCP）", meta: "所有 TA 共用", right: o.jsx("button", { className: "icon-btn", "aria-label": "新增", onClick: () => i({ name: "", url: "", token: "", enabled: true }), children: o.jsx(ks, { size: 22 }) }) }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 14 }, children: [o.jsxs("div", { className: "card small", style: { color: "var(--ink-2)", lineHeight: 1.7 }, children: ["接上 MCP 服務，TA 就能用它們的工具，例如點咖啡、查路線。只支援 Streamable HTTP 網址。網址和 Token 加密存在", fM, "。"] }), e.map((g) => {
-    const I = n[g.id];
-    return o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", children: [o.jsxs("div", { className: "grow", style: { minWidth: 0 }, onClick: () => i(g), children: [o.jsxs("div", { style: { fontWeight: 600 }, children: [g.name, " ›"] }), o.jsx("div", { className: "small muted mono ellipsis", children: g.url })] }), o.jsx(Ci, { on: g.enabled, onChange: async (C) => {
-      await oA.post("/api/mcp", { ...g, enabled: C }), a();
-    }, label: "啟用" })] }), o.jsxs("div", { className: "row", style: { marginTop: 8 }, children: [o.jsx("button", { className: "btn sm", onClick: async () => {
-      s((B) => ({ ...B, [g.id]: "…" }));
-      const C = await oA.post(`/api/mcp/${g.id}/test`);
-      s((B) => ({ ...B, [g.id]: C }));
-    }, children: "測試" }), o.jsxs("button", { className: "btn sm ghost", onClick: () => confirm(`刪除「${g.name}」？`) && oA.del(`/api/mcp/${g.id}`).then(a), children: [o.jsx(Vs, { size: 14 }), " 刪除"] })] }), I === "…" && o.jsx("p", { className: "small muted", children: "連線中…" }), I && I !== "…" && (I.ok ? o.jsxs("div", { className: "ok-box", style: { marginTop: 8 }, children: ["連上了，有 ", I.tools.length, " 個工具：", I.tools.slice(0, 8).join("、")] }) : o.jsxs("div", { className: "err-box", style: { marginTop: 8 }, children: ["連不上：", o.jsx("span", { className: "mono", children: I.error })] }))] }, g.id);
-  }), o.jsxs("button", { className: "btn block", onClick: () => i({ name: "", url: "", token: "", enabled: true }), children: [o.jsx(ks, { size: 16 }), " 添加一個服務"] })] }), o.jsx(Ot, { open: !!t, onClose: () => i(null), title: t?.id ? "修改服務" : "添加服務", children: t && o.jsxs(o.Fragment, { children: [o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "名稱" }), o.jsx("input", { className: "input", value: t.name ?? "", onChange: (g) => i({ ...t, name: g.target.value }), placeholder: "例：百度地圖" })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "網址（Streamable HTTP）" }), o.jsx("input", { className: "input mono", value: t.url ?? "", onChange: (g) => i({ ...t, url: g.target.value }), placeholder: "https://…/mcp" })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["Token", o.jsx("em", { children: "選填" })] }), o.jsx("input", { className: "input mono", value: t.token ?? "", onChange: (g) => i({ ...t, token: g.target.value }), autoComplete: "off" })] }), o.jsx("button", { className: "btn primary block", disabled: !t.name?.trim() || !t.url?.trim(), onClick: r, children: "儲存並測試" })] }) })] });
-}
-let bh = null;
-const BD = /* @__PURE__ */ new Map();
-function EG() {
-  if (!bh) {
-    const e = window.AudioContext ?? window.webkitAudioContext;
-    bh = new e();
-  }
-  return bh.state === "suspended" && bh.resume(), bh;
-}
-function boA(e, A, t = 4) {
-  const i = e.sampleRate * t, n = e.createBuffer(1, i, e.sampleRate), s = n.getChannelData(0);
-  let a = 0, r = 0, g = 0, I = 0;
-  for (let C = 0; C < i; C++) {
-    const B = Math.random() * 2 - 1;
-    A === "white" ? s[C] = B * 0.5 : A === "pink" ? (a = 0.99765 * a + B * 0.099046, r = 0.963 * r + B * 0.2965164, g = 0.57 * g + B * 1.0526913, s[C] = (a + r + g + B * 0.1848) * 0.12) : (I = (I + 0.02 * B) / 1.02, s[C] = I * 3.2);
-  }
-  return n;
-}
-function Sh(e, A, t) {
-  const i = e.createBufferSource();
-  return i.buffer = boA(e, A), i.loop = true, i.connect(t), i.start(), i;
-}
-function XHA(e) {
-  const A = EG(), t = A.createGain();
-  t.gain.value = 0, t.connect(A.destination);
-  const i = [];
-  if (e === "white") {
-    const n = Sh(A, "pink", t);
-    i.push(() => n.stop());
-  } else if (e === "brown") {
-    const n = Sh(A, "brown", t);
-    i.push(() => n.stop());
-  } else if (e === "rain") {
-    const n = A.createBiquadFilter();
-    n.type = "highpass", n.frequency.value = 900, n.connect(t);
-    const s = Sh(A, "white", n);
-    i.push(() => s.stop());
-    const a = window.setInterval(() => {
-      const r = A.createOscillator(), g = A.createGain();
-      r.frequency.value = 1800 + Math.random() * 1800, g.gain.setValueAtTime(1e-4, A.currentTime), g.gain.exponentialRampToValueAtTime(0.05, A.currentTime + 5e-3), g.gain.exponentialRampToValueAtTime(1e-4, A.currentTime + 0.06), r.connect(g).connect(t), r.start(), r.stop(A.currentTime + 0.08);
-    }, 140);
-    i.push(() => clearInterval(a));
-  } else if (e === "fire") {
-    const n = A.createBiquadFilter();
-    n.type = "lowpass", n.frequency.value = 500, n.connect(t);
-    const s = Sh(A, "brown", n);
-    i.push(() => s.stop());
-    const a = window.setInterval(() => {
-      if (Math.random() > 0.55) return;
-      const r = A.createBufferSource();
-      r.buffer = boA(A, "white", 0.05);
-      const g = A.createBiquadFilter();
-      g.type = "bandpass", g.frequency.value = 1200 + Math.random() * 2500;
-      const I = A.createGain();
-      I.gain.setValueAtTime(0.25 + Math.random() * 0.4, A.currentTime), I.gain.exponentialRampToValueAtTime(1e-4, A.currentTime + 0.04), r.connect(g).connect(I).connect(t), r.start();
-    }, 90);
-    i.push(() => clearInterval(a));
-  } else if (e === "waves") {
-    const n = A.createBiquadFilter();
-    n.type = "lowpass", n.frequency.value = 700;
-    const s = A.createGain();
-    s.gain.value = 0.5;
-    const a = A.createOscillator(), r = A.createGain();
-    a.frequency.value = 0.09, r.gain.value = 0.45, a.connect(r).connect(s.gain), a.start(), n.connect(s).connect(t);
-    const g = Sh(A, "pink", n);
-    i.push(() => {
-      g.stop(), a.stop();
-    });
-  }
-  return { gain: t, stop: () => i.forEach((n) => n()) };
-}
-function SoA(e, A) {
-  let t = BD.get(e);
-  if (A <= 0) {
-    if (t) {
-      t.gain.gain.setTargetAtTime(0, EG().currentTime, 0.3);
-      const i = t;
-      setTimeout(() => i.stop(), 900), BD.delete(e);
-    }
-    return;
-  }
-  t || (t = XHA(e), BD.set(e, t)), t.gain.gain.setTargetAtTime(Math.min(1, A) * 0.6, EG().currentTime, 0.4);
-}
-function $HA() {
-  for (const e of [...BD.keys()]) SoA(e, 0);
-}
 const A_A = 800, e_A = 300, lV = ["living", "bedroom", "kitchen", "balcony"];
 function MoA(e) {
   return { cols: e.grid.cols, rows: e.grid.rows, maxPerRoom: e.grid.maxPerRoom, width: e.roomSize.width, depth: e.roomSize.depth };
@@ -56794,461 +55097,9 @@ class o_A {
     this.timer !== null && this.timers.clear(this.timer), this.timer = null;
   }
 }
-const Qp = { setNeed: 5, warmthWeights: { comfort: 0.4, tidy: 0.3, memory: 0.3 }, memoryFullAt: 10, energyBonusPct: 10, insistPenalty: 5, setBonus: { cream: { comfortMul: 1.2 }, japanese: { emotionRecoverMul: 1.2 }, cyber: { moodGainMul: 1.2 }, industrial: { energyCostMul: 0.8 } }, saveDelayMs: 800, longPressMs: 300 };
-function voA(e) {
-  return e?.ui ?? Qp;
-}
-const RoA = ["energy", "mood", "hunger"], FoA = { energy: "體力", mood: "心情", hunger: "飽足" }, r_A = { energy: ["精神好", "還可以", "有點累", "很累"], mood: ["很開心", "平靜", "有點悶", "低落"], hunger: ["很飽", "還不餓", "有點餓", "很餓"] }, g_A = { energy: "睡覺、淋浴會回復，工作會消耗", mood: "看電視、聽音樂、讀書會變好", hunger: "就是飢餓值，越高越飽；在餐桌吃飯會回復" }, ED = (e) => Math.max(0, Math.min(100, Math.round(Number.isFinite(e) ? e : 0)));
-function xoA(e) {
-  return RoA.map((A) => {
-    const t = ED(e[A]), i = t >= 70 ? 0 : t >= 40 ? 1 : t >= 20 ? 2 : 3, n = r_A[A][i], s = FoA[A], a = A === "hunger" ? "飽足（飢餓值，越高越飽）" : s;
-    return { key: A, label: s, value: t, word: n, level: i, hint: g_A[A], aria: `${a} ${t}／100，${n}` };
-  });
-}
-function GoA(e) {
-  const A = Math.round(e);
-  return A > 0 ? `+${A}` : A < 0 ? `−${Math.abs(A)}` : "±0";
-}
-function UoA(e) {
-  return RoA.map((A, t) => ({ key: A, i: t, v: Math.round(e[A]) })).filter((A) => A.v !== 0).sort((A, t) => Math.abs(t.v) - Math.abs(A.v) || A.i - t.i).map(({ key: A, v: t }) => ({ key: A, text: `${GoA(t)} ${FoA[A]}`, up: t > 0 }));
-}
-function l_A(e) {
-  const A = UoA(e);
-  return A.length ? A.map((t) => t.text).join("、") : "數值沒有變化（可能已經到上限了）";
-}
-function I_A(e, A, t) {
-  switch (e) {
-    case "sleep":
-      return `你在${A}上睡了一覺`;
-    case "work":
-      return `你在${A}前工作了一陣子`;
-    case "eat":
-      return `你在${A}吃了一頓飯`;
-    case "tv":
-      return `你在${A}上看了一會電視`;
-    case "read":
-      return `你在${A}前讀了一會書`;
-    case "shower":
-      return `你在${A}沖了個熱水澡`;
-    case "music":
-      return `你用${A}聽了一會音樂`;
-    default:
-      return `你在${A}旁邊${t}了一會`;
-  }
-}
-function c_A(e, A, t = Qp) {
-  const i = t.warmthWeights, n = (s, a, r, g) => ({ key: s, label: a, value: ED(r), weight: i[s], points: Math.round(ED(r) * i[s]), note: g });
-  return [n("comfort", "舒適", e.comfort, "家具越多、同一房湊成滿套越舒適"), n("tidy", "整潔", e.tidy, e.tidyPlaceholder ? `家務功能之後會開放，現在先以固定的 ${ED(e.tidy)} 分計算` : "做家務會讓家更整潔"), n("memory", "回憶物", e.memory, A > 0 ? `牆上掛了 ${A} 張回憶卡（${t.memoryFullAt} 張是滿分）` : `牆上還沒有掛回憶卡（${t.memoryFullAt} 張是滿分）`)];
-}
-function C_A(e, A, t = Qp) {
-  const i = e.energyBonusAt;
-  return e.energyBonus ? `溫度 ${i} 以上：${A}的精力恢復 +${t.energyBonusPct}%` : `再 ${Math.max(1, Math.ceil(i - e.total))} 度到 ${i}，${A}的精力恢復會 +${t.energyBonusPct}%`;
-}
-const gy = (e) => Math.round(Math.abs(e - 1) * 100);
-function u_A(e, A, t = Qp) {
-  const i = t.setBonus[e] ?? {};
-  return i.comfortMul ? `全家的舒適度 +${gy(i.comfortMul)}%` : i.emotionRecoverMul ? `${A}的情緒恢復快 ${gy(i.emotionRecoverMul)}%` : i.moodGainMul ? `你做家具動作時，心情多加 ${gy(i.moodGainMul)}%` : i.energyCostMul ? `你做家具動作時，體力少花 ${gy(i.energyCostMul)}%` : "沒有額外獎勵";
-}
-function B_A(e, A, t) {
-  const i = e.rooms.find((s) => s.id === A), n = voA(e);
-  return e.styles.map((s) => ({ id: s.id, name: s.name, count: i?.styleCounts[s.id] ?? 0, need: n.setNeed, full: !!i?.sets.includes(s.id), isTa: e.taStyle?.style === s.id, bonus: u_A(s.id, t, n) }));
-}
-function E_A(e, A) {
-  return e ? `${A}喜歡${e.name}風${e.inferred ? "（從 TA 的喜好推測）" : ""}` : `${A}對裝修風格沒有特別的偏好`;
-}
-function FC(e, A) {
-  return e.rooms.find((t) => t.id === A)?.name ?? { living: "客廳", bedroom: "臥室", kitchen: "廚房", balcony: "陽台" }[A];
-}
-function Q_A(e, A, t) {
-  const i = FC(A, e.room), n = A.styles.find((s) => s.id === e.style)?.name ?? e.style;
-  return e.kind === "praise" ? `${i}湊滿${n}風了，${t}拍了照，準備發一則動態。` : `${t}看到${i}變成${n}風，在聊天裡半開玩笑地抗議了一下。`;
-}
-function CV(e, A, t) {
-  return e?.reason === "needs_opinion" ? "這件比較大，要先聽聽 TA 的想法" : e?.reason ? ag(e.reason, { with: e.with, nameOf: A, max: t, fallback: e.error }) : e?.error || ag(void 0);
-}
-function cE(e) {
-  return e instanceof To && e.body && typeof e.body == "object" ? e.body : void 0;
-}
-function d_A(e, A) {
-  return A >= e.expiresAt;
-}
-function uV(e, A) {
-  return typeof e == "number" && Number.isFinite(e) ? e - A : 0;
-}
-function h_A(e, A, t) {
-  return d_A(e, A + t) ? "expired" : "ask";
-}
-function f_A(e, A) {
-  const t = e.expiresAt - A;
-  if (t <= 0) return "已經過期了";
-  const i = Math.ceil(t / 6e4);
-  if (i <= 60) return `${i} 分鐘內回應`;
-  const n = Math.ceil(i / 60);
-  return n < 24 ? `${n} 小時內回應` : `${Math.round(n / 24)} 天內回應`;
-}
-function joA(e, A, t, i) {
-  return e.via === "legacy" ? `你剛才放進小家的${t}，${A}想先說說看法` : `你想把${t}放進${i}，${A}想先說說看法`;
-}
-function JoA(e) {
-  return `這次的討論已經過期了，${e}先回到收納；想放的話再放一次，TA 會重新說說看法。`;
-}
-function m_A(e, A, t) {
-  const i = cE(e), n = i?.house ?? null;
-  return n ? (!n.pending || n.pending.id !== A.id) && /過期/.test(i?.error ?? "過期") ? { house: n, expired: true, text: JoA(t) } : { house: n, expired: false, text: i?.error || "沒有放成功，已經放回原位" } : { house: null, expired: false, text: e instanceof To && i?.error ? i.error : "沒有連上，等一下再試一次" };
-}
-function p_A(e, A, t, i = Qp) {
-  return A !== "against" ? `${t}也覺得不錯，選哪一個都會放進去。` : e.penalized ? `選「堅持」就照你的意思放（已經堅持 ${e.count} 次）。` : e.limit - e.count <= 1 ? `再堅持一次就是第 ${e.limit} 次：${t}會說「這是我們的家」，親密度 −${i.insistPenalty}。` : `選「堅持」就照你的意思放。已經堅持 ${e.count}/${e.limit} 次，第 ${e.limit} 次${t}會說「這是我們的家」，親密度 −${i.insistPenalty}。`;
-}
-function w_A(e) {
-  return e.ourHomeLine ? { line: e.ourHomeLine, delta: e.intimacyDelta < 0 ? `親密度 ${GoA(e.intimacyDelta)}` : "親密度已經是最低了，沒有再下降", note: `你已經堅持了 ${e.insist.count} 次。之後再堅持不會再扣，但 TA 會記得。` } : null;
-}
 function YoA(e, A, t, i) {
   const n = e?.houseStatus ?? (e?.pendingOpinion?.key === A ? "pending" : "placed");
   return n === "pending" ? { kind: "pending", title: `${t}比較大，先聽聽${i}的想法`, body: `還沒有放進去，回應${i}的看法之後才會放好。` } : n === "no_room" ? { kind: "no_room", title: `${t}沒有放進去`, body: "客廳已經放不下了，先收起一些家具，或在家裡放到別的房間。" } : { kind: "placed", title: `${t}放好了`, body: `${i}看到了，去聊天看看 TA 怎麼說` };
-}
-function y_A(e, A) {
-  if (!e.conversationId) return null;
-  const t = `/chat/${e.conversationId}`;
-  return e.sourceMessageId ? `${t}?m=${encodeURIComponent(e.sourceMessageId)}${A ? `&at=${A}` : ""}` : t;
-}
-function D_A(e, A) {
-  const t = new Set(A.map((i) => i.memoryId));
-  return e.filter((i) => i.card && !i.retracted && !t.has(i.id)).sort((i, n) => i.card.date === n.card.date ? n.createdAt - i.createdAt : i.card.date < n.card.date ? 1 : -1);
-}
-function b_A({ stats: e, warmth: A, result: t, onWarmth: i }) {
-  const n = xoA(e), s = Math.round(A.total);
-  return o.jsxs("section", { className: "hs-stats", "aria-label": "你的生活值", children: [o.jsxs("div", { className: "hs-meters", children: [n.map((a) => o.jsxs("div", { className: `hs-meter lv${a.level} k-${a.key}`, role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": a.value, "aria-label": a.aria, children: [o.jsxs("div", { className: "hs-meter-top", "aria-hidden": "true", children: [o.jsx("span", { className: "hs-meter-name", children: a.label }), o.jsx("b", { className: "hs-meter-val", children: a.value }), o.jsx("span", { className: "hs-meter-word", children: a.word })] }), o.jsx("div", { className: "hs-bar", "aria-hidden": "true", children: o.jsx("i", { style: { width: `${a.value}%` } }) })] }, a.key)), o.jsxs("button", { type: "button", className: `hs-warm-pill ${A.energyBonus ? "on" : ""}`, "aria-label": `家的溫度 ${s}，看說明`, onClick: i, children: [o.jsx(QaA, { size: 15, "aria-hidden": "true" }), o.jsx("b", { children: s }), o.jsx("span", { children: "溫度" })] })] }), t?.kind === "error" ? o.jsx("p", { className: "hs-result err", role: "alert", children: t.text }, t.id) : t ? o.jsxs("p", { className: "hs-result ok", role: "status", children: [o.jsx("span", { className: "hs-result-text", children: t.sentence }), o.jsx("span", { className: "hs-deltas", children: t.parts.map((a) => o.jsx("em", { className: a.up ? "up" : "down", children: a.text }, a.key)) })] }, t.id) : o.jsx("p", { className: "hs-result hint", role: "status", children: "點沙發、床、餐桌這些家具，生活值會跟著變" })] });
-}
-function S_A({ stats: e }) {
-  return o.jsxs("section", { className: "card hs-card hs-stats-help", "aria-labelledby": "hs-stats-help-h", children: [o.jsx("h3", { id: "hs-stats-help-h", children: "你的生活值" }), o.jsx("ul", { className: "hs-parts", children: xoA(e).map((A) => o.jsxs("li", { className: `hs-part hs-meter lv${A.level} k-${A.key}`, children: [o.jsxs("div", { className: "hs-part-top", children: [o.jsx("b", { children: A.label }), o.jsx("span", { className: "hs-tag", children: A.word }), o.jsxs("span", { className: "hs-part-num", children: [A.value, "/100"] })] }), o.jsx("div", { className: "hs-bar", "aria-hidden": "true", children: o.jsx("i", { style: { width: `${A.value}%` } }) }), o.jsx("p", { className: "hs-note", children: A.hint })] }, A.key)) }), o.jsx("p", { className: "hs-note", children: "每小時會慢慢回到平常的狀態，和現在幾點無關，熬夜不會被扣分。" })] });
-}
-function M_A({ warmth: e, frames: A, taName: t, ui: i }) {
-  const n = Math.round(e.total), s = c_A(e, A, i), a = e.energyBonusAt;
-  return o.jsxs("section", { className: "card hs-card hs-warmth", "aria-labelledby": "hs-warmth-h", children: [o.jsxs("h3", { id: "hs-warmth-h", children: [o.jsx(QaA, { size: 17, "aria-hidden": "true" }), " 家的溫度"] }), o.jsxs("div", { className: "hs-thermo", children: [o.jsx("b", { className: "hs-thermo-num", children: n }), o.jsx("span", { className: "hs-thermo-of", children: "/ 100" }), o.jsxs("div", { className: "hs-thermo-bar", role: "meter", "aria-valuemin": 0, "aria-valuemax": 100, "aria-valuenow": n, "aria-label": `家的溫度 ${n}／100`, children: [o.jsx("i", { style: { width: `${Math.max(0, Math.min(100, n))}%` } }), o.jsx("span", { className: "hs-thermo-mark", style: { left: `${a}%` }, "aria-hidden": "true" })] })] }), o.jsx("p", { className: `hs-bonus ${e.energyBonus ? "on" : ""}`, children: C_A(e, t, i) }), o.jsx("ul", { className: "hs-parts", children: s.map((r) => o.jsxs("li", { className: `hs-part k-${r.key}`, children: [o.jsxs("div", { className: "hs-part-top", children: [o.jsx("b", { children: r.label }), r.key === "tidy" && e.tidyPlaceholder && o.jsx("span", { className: "hs-tag soon", children: "之後開放" }), o.jsxs("span", { className: "hs-part-num", children: [r.value, " 分 × ", Math.round(r.weight * 100), "% = ", r.points] })] }), o.jsx("div", { className: "hs-bar", "aria-hidden": "true", children: o.jsx("i", { style: { width: `${r.value}%` } }) }), o.jsx("p", { className: "hs-note", children: r.note })] }, r.key)) })] });
-}
-function L_A({ house: e, room: A, taName: t, notice: i, onDismiss: n }) {
-  const s = B_A(e, A, t), a = FC(e, A), r = (g) => e.styles.find((I) => I.id === g)?.name ?? g;
-  return o.jsxs("section", { className: "card hs-card hs-style", "aria-labelledby": "hs-style-h", children: [o.jsxs("h3", { id: "hs-style-h", children: [o.jsx(Jn, { size: 17, "aria-hidden": "true" }), " 裝修風格", o.jsx("span", { className: "more", children: a })] }), o.jsxs("p", { className: "hs-ta-style", children: [o.jsx(wr, { size: 15, "aria-hidden": "true" }), " ", E_A(e.taStyle, t)] }), i && o.jsxs("div", { className: "hs-notice", role: "status", children: [o.jsx("p", { children: i }), o.jsx("button", { type: "button", className: "btn hs-btn ghost", onClick: n, children: "知道了" })] }), o.jsx("ul", { className: "hs-styles", children: s.map((g) => o.jsxs("li", { className: `hs-style-row ${g.full ? "full" : ""} ${g.isTa ? "ta" : ""}`, children: [o.jsxs("div", { className: "hs-part-top", children: [o.jsx("b", { children: g.name }), g.isTa && o.jsx("span", { className: "hs-tag ta", children: "TA 喜歡" }), g.full && o.jsx("span", { className: "hs-tag ok", children: "滿套" }), o.jsxs("span", { className: "hs-part-num", children: [Math.min(g.count, g.need), "/", g.need, g.count > g.need ? `（共 ${g.count} 件）` : ""] })] }), o.jsx("div", { className: "hs-bar", "aria-hidden": "true", children: o.jsx("i", { style: { width: `${Math.min(1, g.count / g.need) * 100}%` } }) }), o.jsx("p", { className: "hs-note", children: g.full ? `滿套獎勵：${g.bonus}` : `${a}再放 ${g.need - g.count} 件${g.name}風就滿套：${g.bonus}` })] }, g.id)) }), o.jsxs("p", { className: "hs-note hs-sets-all", children: ["全家的滿套：", e.sets.length ? e.sets.map((g) => `${FC(e, g.room)}・${r(g.style)}`).join("、") : `還沒有。同一個房間放滿 ${voA(e).setNeed} 件同風格的家具就是滿套。`] })] });
-}
-function N_A({ house: e, room: A, busy: t, message: i, onPlace: n, onPutAway: s }) {
-  const a = FC(e, A), r = e.rooms.find((C) => C.id === A)?.furniture ?? [], g = (e.storage ?? []).filter((C) => !e.catalog[C.key]?.placedIn), I = r.length >= e.grid.maxPerRoom;
-  return o.jsxs("section", { className: "card hs-card hs-storage", "aria-labelledby": "hs-storage-h", children: [o.jsxs("h3", { id: "hs-storage-h", children: [o.jsx(Sb, { size: 17, "aria-hidden": "true" }), " 收納", o.jsxs("span", { className: "more", children: [g.length, " 件"] })] }), o.jsxs("p", { className: "hs-note", children: ["點「放進", a, "」會放在", a, "的空位；要調整位置，按房間右上角的「布置」，再按住家具拖動。"] }), i && o.jsx("p", { className: `hs-flash ${i.kind}`, role: i.kind === "error" ? "alert" : "status", children: i.text }, i.id), g.length === 0 ? o.jsx("p", { className: "hs-empty", children: "收納是空的：家裡的家具都擺出來了。" }) : o.jsx("ul", { className: "hs-list", children: g.map((C) => {
-    const B = e.catalog[C.key], c = B?.name ?? C.name;
-    return o.jsxs("li", { className: "hs-li", children: [o.jsxs("div", { className: "hs-li-main", children: [o.jsx("b", { children: c }), o.jsxs("span", { className: "hs-li-tags", children: [C.source === "ta" || C.source === "you" || C.source === "own" ? o.jsxs("span", { className: `hs-src ${C.source}`, children: [C.source === "ta" ? o.jsx(wr, { size: 12, "aria-hidden": "true" }) : o.jsx(Jl, { size: 12, "aria-hidden": "true" }), C.sourceLabel] }) : o.jsx("span", { className: "hs-src", children: C.sourceLabel }), B && o.jsx("span", { className: "hs-tag", children: `${B.cells[0]}×${B.cells[1]} 格` }), koA(B) && C.source !== "ta" && !C.pending && o.jsx("span", { className: "hs-tag warn", children: "大件・要和 TA 商量" }), C.pending && o.jsx("span", { className: "hs-tag warn", children: "等 TA 表態" })] })] }), o.jsxs("button", { type: "button", className: "btn hs-btn hs-place", disabled: t || I, "aria-label": `把${c}放進${a}`, onClick: () => n(C.key), children: ["放進", a] })] }, C.key);
-  }) }), I && o.jsx("p", { className: "hs-note", children: `${a}已經放滿了（最多 ${e.grid.maxPerRoom} 件），先收起一些，或放到別的房間。` }), o.jsxs("h4", { className: "hs-sub-h", children: [a, "裡的家具", o.jsxs("span", { children: [r.length, "/", e.grid.maxPerRoom] })] }), r.length === 0 ? o.jsxs("p", { className: "hs-empty", children: [a, "還是空的。"] }) : o.jsx("ul", { className: "hs-list", children: r.map((C) => {
-    const B = e.catalog[C.key], c = B?.name ?? C.key, E = B?.base || C.source === "base";
-    return o.jsxs("li", { className: "hs-li", children: [o.jsxs("div", { className: "hs-li-main", children: [o.jsx("b", { children: c }), o.jsxs("span", { className: "hs-li-tags", children: [o.jsxs("span", { className: `hs-src ${C.source}`, children: [C.source === "ta" && o.jsx(wr, { size: 12, "aria-hidden": "true" }), C.sourceLabel] }), C.by === "character" && o.jsx("span", { className: "hs-tag", children: "TA 放的" })] })] }), E ? o.jsxs("span", { className: "hs-tag lock", children: [o.jsx(Hi, { size: 12, "aria-hidden": "true" }), " 不能收起"] }) : o.jsxs("button", { type: "button", className: "btn hs-btn", disabled: t, "aria-label": `把${c}收起來`, onClick: () => s(C.key), children: [o.jsx(PsA, { size: 15, "aria-hidden": "true" }), " 收起來"] })] }, C.key);
-  }) })] });
-}
-const k_A = { love: "很喜歡", ok: "覺得可以", against: "不太想要" };
-function v_A({ view: e, taName: A, busy: t, onAnswer: i, onClose: n }) {
-  if (!e) return null;
-  const { op: s, itemName: a, roomName: r, phase: g } = e, I = g === "failed" ? e.expired ? "這次的討論過期了" : "沒有放成功" : g === "done" ? `${A}的回應` : `${A}對${a}的想法`;
-  return o.jsx(Ot, { open: true, onClose: n, title: I, children: o.jsxs("div", { className: "hs-op", "data-phase": g, "data-stance": s.stance, children: [g === "ask" && o.jsxs(o.Fragment, { children: [o.jsx("p", { className: "hs-op-intro", children: joA(s, A, a, r) }), o.jsxs("blockquote", { className: `hs-op-line ${s.stance}`, children: [o.jsxs("span", { className: "hs-op-who", children: [o.jsx(Sr, { size: 14, "aria-hidden": "true" }), " ", A, o.jsx("span", { className: `hs-tag ${s.stance === "against" ? "warn" : "ok"}`, children: k_A[s.stance] })] }), s.line] }), o.jsxs("p", { className: "hs-note", children: [f_A(s, e.now), s.stance === "against" ? "・選「聽你的」，這件先不放，回到收納。" : ""] }), o.jsxs("div", { className: "hs-op-acts", children: [o.jsx("button", { type: "button", className: "btn hs-btn primary", disabled: t, onClick: () => i("defer"), children: "聽你的" }), o.jsx("button", { type: "button", className: "btn hs-btn", disabled: t, onClick: () => i("insist"), children: "堅持" })] }), o.jsx("p", { className: "hs-note", children: p_A(e.insist, s.stance, A, e.ui) }), o.jsx("button", { type: "button", className: "btn hs-btn ghost block", onClick: n, children: "等一下再說" })] }), g === "done" && e.answer && o.jsx(R_A, { answer: e.answer, choice: e.choice, taName: A, itemName: a, roomName: r, onClose: n }), g === "failed" && o.jsxs(o.Fragment, { children: [o.jsx("p", { className: "hs-op-fail", role: "alert", children: e.failText }), o.jsx("button", { type: "button", className: "btn hs-btn primary block", onClick: n, children: "知道了" })] })] }) });
-}
-function R_A({ answer: e, choice: A, taName: t, itemName: i, roomName: n, onClose: s }) {
-  const a = w_A(e);
-  return o.jsxs(o.Fragment, { children: [a ? o.jsxs("div", { className: "hs-ourhome", role: "alert", children: [o.jsx(EJA, { size: 22, "aria-hidden": "true" }), o.jsxs("p", { className: "hs-ourhome-line", children: [o.jsxs("b", { children: [t, "："] }), "「", a.line, "」"] }), o.jsx("span", { className: "hs-tag danger", children: a.delta }), o.jsx("p", { className: "hs-note", children: a.note })] }) : o.jsxs("blockquote", { className: "hs-op-line", children: [o.jsxs("span", { className: "hs-op-who", children: [o.jsx(Sr, { size: 14, "aria-hidden": "true" }), " ", t] }), e.line] }), o.jsxs("p", { className: "hs-op-result", role: "status", children: [e.placed ? `${i}放進${n}了。` : `${i}先收回收納了，之後想放還可以再放。`, A === "insist" && e.insist.count > 0 && !a ? `（已經堅持 ${e.insist.count}/${e.insist.limit} 次）` : ""] }), o.jsx("button", { type: "button", className: "btn hs-btn primary block", onClick: s, children: "知道了" })] });
-}
-const ToA = (e) => e.replaceAll("-", "/");
-function F_A({ frames: e, max: A, busy: t, onOpen: i, onUnhang: n, onPick: s }) {
-  const a = e.length >= A;
-  return o.jsxs("section", { className: "card hs-card hs-wall", "aria-labelledby": "hs-wall-h", children: [o.jsxs("h3", { id: "hs-wall-h", children: [o.jsx(CJA, { size: 17, "aria-hidden": "true" }), " 客廳的回憶牆", o.jsxs("span", { className: "more", children: [e.length, "/", A] })] }), o.jsx("p", { className: "hs-note", children: "把回憶冊裡的回憶卡掛成相框，點相框可以回到那段對話。掛越多張，家的溫度越高。" }), e.length === 0 ? o.jsx("p", { className: "hs-empty", children: "牆上還空著，掛一張你們的回憶吧。" }) : o.jsx("ul", { className: "hs-frames", children: e.map((r) => o.jsxs("li", { className: "hs-frame", children: [o.jsxs("button", { type: "button", className: "hs-frame-btn", disabled: !r.conversationId, "aria-label": r.conversationId ? `回到「${r.title}」那段對話` : `「${r.title}」（沒有原對話可以回去）`, onClick: () => i(r), children: [o.jsx("span", { className: "hs-frame-date", children: ToA(r.date) }), o.jsx("b", { className: "hs-frame-title", children: r.title }), r.line && o.jsx("span", { className: "hs-frame-line", children: r.line }), r.conversationId && o.jsxs("span", { className: "hs-frame-go", "aria-hidden": "true", children: ["回到那一刻 ", o.jsx(Ft, { size: 12 })] })] }), o.jsx("button", { type: "button", className: "btn hs-btn ghost hs-frame-off", disabled: t, "aria-label": `取下「${r.title}」`, onClick: () => n(r), children: "取下" })] }, r.memoryId)) }), o.jsxs("button", { type: "button", className: "btn hs-btn primary block", disabled: a || t, onClick: s, children: [o.jsx(KC, { size: 16, "aria-hidden": "true" }), " 掛上一張"] }), a && o.jsx("p", { className: "hs-note", children: `牆上掛滿了（最多 ${A} 張），先取下一張才能再掛。` })] });
-}
-function x_A({ open: e, cards: A, error: t, busy: i, onClose: n, onHang: s, onRetry: a }) {
-  return o.jsxs(Ot, { open: e, onClose: n, title: "掛哪一張回憶", children: [t && o.jsxs("div", { className: "hs-flash error", role: "alert", children: [o.jsx("p", { children: t }), !A && o.jsx("button", { type: "button", className: "btn hs-btn", onClick: a, children: "再試一次" })] }), !A && !t && o.jsx("p", { className: "hs-empty", children: "翻開回憶冊…" }), A && A.length === 0 && o.jsx("p", { className: "hs-empty", children: "回憶冊裡沒有可以掛的卡片了。重要的時刻會自動留下一張，也可以在聊天裡長按一則訊息，選「收藏為回憶」。" }), A && A.length > 0 && o.jsx("ul", { className: "hs-pick", children: A.map((r) => {
-    const g = r.card, I = !!(g.conversationId && g.sourceMessageId);
-    return o.jsx("li", { children: o.jsxs("button", { type: "button", className: "hs-pick-card", disabled: i, "aria-label": `把「${g.title}」掛上牆`, onClick: () => s(r.id), children: [o.jsx("span", { className: "hs-frame-date", children: ToA(g.date) }), o.jsx("b", { className: "hs-frame-title", children: g.title }), g.line && o.jsx("span", { className: "hs-frame-line", children: g.line }), o.jsx("span", { className: "hs-note", children: I ? "掛上後點相框可以回到那段對話" : "這張沒有原訊息，掛上後點相框不會跳轉" })] }) }, r.id);
-  }) })] });
-}
-const BV = (e) => {
-  const A = new Date(e);
-  return `${A.getFullYear() === (/* @__PURE__ */ new Date()).getFullYear() ? "" : `${A.getFullYear()}/`}${A.getMonth() + 1}/${A.getDate()}`;
-}, xb = { title: "", body: "", locked: false }, dG = (e) => `yuwen:letter-draft:${e}`;
-function EV(e) {
-  try {
-    const A = localStorage.getItem(dG(e));
-    if (!A) return xb;
-    const t = JSON.parse(A);
-    return { title: String(t.title ?? ""), body: String(t.body ?? ""), locked: t.locked === true };
-  } catch {
-    return xb;
-  }
-}
-function QV(e, A) {
-  try {
-    A.title || A.body ? localStorage.setItem(dG(e), JSON.stringify(A)) : localStorage.removeItem(dG(e));
-  } catch {
-  }
-}
-function G_A(e) {
-  const [A, t] = M.useState(0);
-  return M.useEffect(() => {
-    if (!e) return;
-    let i = true;
-    const n = () => {
-      oA.get(`/api/characters/${e}/letters?peek=1`).then((a) => i && t(a.unread)).catch(() => {
-      });
-    };
-    n();
-    const s = _A.onEvent((a) => a.type === "refresh" && a.scope === `letters:${e}` && n());
-    return () => {
-      i = false, s();
-    };
-  }, [e]), A;
-}
-function dV(e, A) {
-  if (e.from === "character") return `${A}寫的・${BV(e.createdAt)}`;
-  const t = e.locked ? "上了鎖" : e.readAt ? `${A}讀過了` : "還在路上";
-  return `你寫的・${BV(e.createdAt)}・${t}`;
-}
-const oR = (e, A) => e.title || (e.from === "character" ? "給你的信" : `給${A}的信`);
-function U_A({ characterId: e, name: A }) {
-  const [t, i] = M.useState(null), [n, s] = M.useState(false), [a, r] = M.useState(null), [g, I] = M.useState(false), [C, B] = M.useState(() => EV(e)), [c, E] = M.useState(false), d = M.useCallback((R) => (s(false), oA.get(`/api/characters/${e}/letters${R ? "?peek=1" : ""}`).then(i).catch(() => s(true))), [e]);
-  M.useEffect(() => (i(null), B(EV(e)), d(false), _A.onEvent((R) => R.type === "refresh" && R.scope === `letters:${e}` && void d(true))), [e, d]);
-  const f = (R) => {
-    B((Y) => {
-      const O = { ...Y, ...R };
-      return QV(e, O), O;
-    });
-  }, m = async (R) => {
-    if (r(R), !(R.from !== "character" || R.readAt)) try {
-      const Y = await oA.post(`/api/letters/${R.id}/read`);
-      r((O) => O?.id === R.id ? Y : O), d(true);
-    } catch {
-    }
-  }, p = async (R) => {
-    if (confirm(R.from === "character" ? `刪掉${A}寫的這封信？刪了就找不回來。` : "刪掉你寫的這封信？刪了就找不回來。")) try {
-      await oA.del(`/api/letters/${R.id}`), r(null), d(true);
-    } catch (Y) {
-      _A.toast({ title: "沒有刪掉", body: Y.message });
-    }
-  }, y = t?.bodyMax ?? 3e3, S = t?.titleMax ?? 40, b = [...C.body].length, L = b > y, x = async () => {
-    if (!(c || L || !C.body.trim())) {
-      E(true);
-      try {
-        await oA.post(`/api/characters/${e}/letters`, C), _A.toast(C.locked ? { title: "信放進信箱了", body: `這封上了鎖，${A}只知道有一封信` } : { title: "信放進信箱了", body: `${A}過幾個小時會讀，再慢慢回你` }), B(xb), QV(e, xb), I(false), d(true);
-      } catch (R) {
-        _A.toast({ title: "信沒有放進去", body: R.message });
-      } finally {
-        E(false);
-      }
-    }
-  }, J = !!(C.title || C.body);
-  return o.jsxs("div", { className: "mailbox", children: [o.jsxs("button", { className: "btn primary block", onClick: () => I(true), children: [o.jsx(kJA, { size: 16, "aria-hidden": true }), " ", J ? "繼續寫那封信" : `寫一封信給${A}`] }), n && o.jsxs("p", { className: "small muted mail-note", children: ["信箱打不開。", o.jsx("button", { className: "btn ghost sm", onClick: () => {
-    d(false);
-  }, children: "再試一次" })] }), !t && !n && o.jsx("p", { className: "small muted center mail-note", children: "正在打開信箱…" }), t?.writing && o.jsxs("p", { className: "mail-writing small", role: "status", children: [o.jsx("span", { className: "dot", "aria-hidden": true }), A, "正在寫信，寫好會放進來。"] }), t && t.letters.length === 0 && !t.writing && o.jsxs("div", { className: "mail-empty", children: [o.jsx(eG, { size: 26, "aria-hidden": true }), o.jsx("div", { children: "信箱是空的" }), o.jsxs("div", { className: "small", children: ["信是慢慢寫、慢慢讀的。你寫的信，", A, "過幾個小時才會讀，再回你一封。"] })] }), t && t.letters.length > 0 && o.jsx("ul", { className: "mail-list", children: t.letters.map((R) => {
-    const Y = R.from === "character" && !R.readAt;
-    return o.jsx("li", { children: o.jsxs("button", { className: `mail-item ${Y ? "unread" : ""}`, onClick: () => {
-      m(R);
-    }, "aria-label": `${oR(R, A)}，${dV(R, A)}${Y ? "，還沒讀" : ""}`, children: [o.jsx("span", { className: `mail-ic ${R.from}`, "aria-hidden": true, children: R.locked ? o.jsx(Hi, { size: 17 }) : Y ? o.jsx(eG, { size: 17 }) : o.jsx(bJA, { size: 17 }) }), o.jsxs("span", { className: "mail-main", children: [o.jsxs("span", { className: "mail-title", children: [Y && o.jsx("span", { className: "mail-dot", "aria-hidden": true }), o.jsx("span", { className: "t", children: oR(R, A) }), R.reason === "anniversary" && o.jsx("span", { className: "tag", children: "紀念日" }), R.reason === "reply" && o.jsx("span", { className: "tag gray", children: "回信" })] }), o.jsx("span", { className: "small muted", children: dV(R, A) })] })] }) }, R.id);
-  }) }), o.jsx(Ot, { open: !!a, onClose: () => r(null), title: a ? a.from === "character" ? `${A}的信` : "你寫的信" : "", children: a && o.jsxs("div", { className: "letter-read", children: [o.jsxs("article", { className: "letter-paper", children: [o.jsx("h3", { children: oR(a, A) }), o.jsxs("div", { className: "small muted letter-date", children: [new Date(a.createdAt).toLocaleDateString("zh-TW", { year: "numeric", month: "long", day: "numeric" }), a.reason === "anniversary" && a.anniversary ? `・${a.anniversary}` : ""] }), o.jsx("p", { className: "letter-body", children: a.body })] }), a.from === "user" && o.jsx("p", { className: "small muted letter-state", children: a.locked ? o.jsxs(o.Fragment, { children: [o.jsx(Hi, { size: 13, "aria-hidden": true }), " 這封上了鎖：", A, "只知道信箱裡有一封上鎖的信，看不到標題和內容。"] }) : a.readAt ? `${A}讀過這封信了。` : `${A}還沒讀。信是慢慢送的，過幾個小時 TA 才會讀。` }), o.jsxs("button", { className: "btn danger block letter-del", onClick: () => {
-    p(a);
-  }, children: [o.jsx(Vs, { size: 15, "aria-hidden": true }), " 刪掉這封信"] })] }) }), o.jsx(Ot, { open: g, onClose: () => I(false), title: `寫信給${A}`, children: o.jsxs("div", { className: "letter-write", children: [o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["標題", o.jsx("em", { children: "可以不寫" })] }), o.jsx("input", { className: "input", value: C.title, maxLength: S, onChange: (R) => f({ title: R.target.value }), placeholder: "例如：想跟你說的事" })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "信的內容" }), o.jsx("textarea", { className: "textarea letter-area", value: C.body, rows: 10, onChange: (R) => f({ body: R.target.value }), placeholder: `${A}：
-
-慢慢寫，不用急。`, "aria-describedby": "letter-count" })] }), o.jsxs("div", { id: "letter-count", className: `small letter-count ${L ? "over" : "muted"}`, "aria-live": "polite", children: [b, "／", y, L ? "　太長了，請刪掉一些" : ""] }), o.jsxs("div", { className: "letter-lock", onClick: (R) => !R.target.closest(".toggle") && f({ locked: !C.locked }), children: [o.jsxs("div", { className: "grow", children: [o.jsxs("div", { className: "lk-title", children: [o.jsx(Hi, { size: 14, "aria-hidden": true }), " 上鎖"] }), o.jsxs("div", { className: "small muted", children: ["上鎖後，", A, "只知道有一封上鎖的信，看不到標題和內容。適合寫只想寫下來、不一定要被讀的話。"] })] }), o.jsx(Ci, { on: C.locked, onChange: (R) => f({ locked: R }), label: "這封信上鎖" })] }), o.jsx("button", { className: "btn primary block", disabled: c || L || !C.body.trim(), onClick: () => {
-    x();
-  }, children: c ? "正在放進信箱…" : "放進信箱" }), o.jsx("p", { className: "small muted letter-hint", children: "草稿會自動留在這台裝置上，關掉也不會不見。" })] }) })] });
-}
-const j_A = deferredScene("home"), J_A = 9e3, Y_A = 5e3;
-function T_A() {
-  const { id: e = "" } = Zo(), A = Ct(), t = Lt((G) => G.boot?.characters.find((Z) => Z.id === e)), i = Lt((G) => G.boot?.conversations.find((Z) => Z.type === "direct" && Z.members[0] === e)), [n, s] = M.useState(null), [a, r] = M.useState(null), [g, I] = M.useState("living"), [C, B] = M.useState("room"), c = G_A(e), [E, d] = M.useState(false), [f, m] = M.useState(""), [p, y] = M.useState({}), [S, b] = M.useState(null), [L, x] = M.useState(null), [J, R] = M.useState(null), [Y, O] = M.useState(false), [P, z] = M.useState(null), [q, H] = M.useState(null), [W, _] = M.useState(false), [nA, rA] = M.useState(false), [CA, BA] = M.useState(null), [hA, mA] = M.useState(null), [IA, V] = M.useState(false), EA = M.useRef(null), cA = M.useRef(false), aA = M.useRef(0);
-  M.useEffect(() => {
-    a?.now && (aA.current = uV(a.now, Date.now()));
-  }, [a]);
-  const dA = M.useRef({ house: a, name: t?.name ?? "TA", convId: i?.id ?? null });
-  dA.current = { house: a, name: t?.name ?? "TA", convId: i?.id ?? null };
-  const xA = M.useCallback(() => oA.get(`/api/home/${e}`).then(s), [e]), te = M.useCallback(() => oA.get(`/api/home/${e}/house`).then(r).catch(() => {
-  }), [e]);
-  M.useEffect(() => {
-    xA(), te();
-    const G = _A.onEvent((Z) => {
-      Z.type !== "refresh" || Z.scope !== `home:${e}` || (xA(), te());
-    });
-    return () => {
-      G(), $HA();
-    };
-  }, [e, xA, te]), M.useEffect(() => {
-    if (!S) return;
-    const G = window.setTimeout(() => b((Z) => Z?.id === S.id ? null : Z), J_A);
-    return () => window.clearTimeout(G);
-  }, [S]), M.useEffect(() => {
-    if (!q) return;
-    const G = window.setTimeout(() => H((Z) => Z?.id === q.id ? null : Z), Y_A);
-    return () => window.clearTimeout(G);
-  }, [q]);
-  const vA = M.useCallback((G, Z) => {
-    const iA = G?.[G.length - 1];
-    if (!iA) return;
-    const { name: tA, convId: fA } = dA.current, XA = Q_A(iA, Z, tA);
-    z(XA), _A.toast({ title: iA.kind === "praise" ? `${tA}拍了一張照片` : `${tA}有話想說`, body: XA, url: iA.kind === "protest" && fA ? `/chat/${fA}` : void 0, page: true });
-  }, []), Ae = M.useCallback((G, Z = dA.current.house) => {
-    if (!Z) return;
-    const iA = Z.catalog[G.key]?.name ?? G.key, tA = Date.now() + aA.current, fA = { op: G, itemName: iA, roomName: FC(Z, G.room), insist: Z.insist, now: tA, ui: Z.ui };
-    if (h_A(G, Date.now(), aA.current) === "expired") {
-      R({ ...fA, phase: "failed", expired: true, failText: JoA(iA) }), te();
-      return;
-    }
-    R({ ...fA, phase: "ask" });
-  }, [te]), Fe = M.useCallback(async (G) => {
-    const Z = dA.current.house, iA = Z?.catalog[G];
-    if (!(!Z || !iA?.action || cA.current)) {
-      cA.current = true;
-      try {
-        const tA = await oA.post(`/api/home/${e}/interact`, { key: G });
-        r((XA) => XA && { ...XA, stats: tA.stats });
-        const fA = I_A(tA.action, iA.name, tA.label);
-        b({ kind: "ok", key: G, id: Date.now(), title: tA.label, sentence: fA, parts: UoA(tA.delta), line: tA.line }), x({ key: G, text: `${tA.line ? `${tA.line}
-` : ""}${fA}（${l_A(tA.delta)}）` });
-      } catch (tA) {
-        const fA = cE(tA), XA = fA ? fA.error ?? "沒能做這件事，等一下再試一次" : "沒有連上，等一下再試一次";
-        b({ kind: "error", key: G, id: Date.now(), text: XA }), x({ key: G, text: XA });
-      } finally {
-        cA.current = false;
-      }
-    }
-  }, [e]);
-  if (!n || !t) return o.jsx("div", { className: "page no-tab" });
-  const VA = (/* @__PURE__ */ new Date()).getHours(), DA = VA >= 19 || VA < 6, FA = new Set(n.placed.map((G) => G.id)), ne = t.name, se = (G, Z) => {
-    y((iA) => ({ ...iA, [G]: Z })), SoA(G, Z);
-  }, pe = (G, Z) => H({ text: G, kind: Z, id: Date.now() }), de = (G) => a?.catalog[G]?.name, Me = async (G) => {
-    if (!a) return;
-    const Z = a.catalog[G];
-    if (!Z) return;
-    const iA = MoA(a), tA = FC(a, g), fA = Xh(a, g);
-    if (fA.length >= iA.maxPerRoom) return pe(ag("room_full", { max: iA.maxPerRoom }), "error");
-    const XA = QG(fA, { key: G, room: g, ...NoA(Z, iA), size: Z.cells }, iA, (ie) => !!a.catalog[ie]?.flat);
-    if (!XA) return pe(`${tA}放不下了，換個房間或先收起一些家具`, "error");
-    _(true);
-    try {
-      const ie = await oA.post(`/api/home/${e}/furniture`, { key: G, room: g, ...XA });
-      r(ie.house), ie.ok ? (pe(`${Z.name}放進${tA}了`, "ok"), vA(ie.styleEvents, ie.house)) : ie.reason === "needs_opinion" && ie.opinion && (pe(`${Z.name}比較大，先聽聽${ne}的想法`, "ok"), Ae(ie.opinion, ie.house));
-    } catch (ie) {
-      const $A = cE(ie);
-      $A?.house && r($A.house), pe($A ? CV($A, de, a.grid.maxPerRoom) : "沒有連上，等一下再試一次", "error");
-    } finally {
-      _(false);
-    }
-  }, Te = async (G) => {
-    if (!a) return;
-    const Z = a.catalog[G]?.name ?? G;
-    _(true);
-    try {
-      const iA = await oA.del(`/api/home/${e}/furniture/${encodeURIComponent(G)}`);
-      r(iA.house), pe(`${Z}收進收納了`, "ok");
-    } catch (iA) {
-      const tA = cE(iA);
-      tA?.house && r(tA.house), pe(tA ? CV(tA, de, a.grid.maxPerRoom) : "沒有連上，等一下再試一次", "error");
-    } finally {
-      _(false);
-    }
-  }, yA = async (G) => {
-    const Z = J;
-    if (Z) {
-      O(true);
-      try {
-        const iA = await oA.post(`/api/home/${e}/opinion/${encodeURIComponent(Z.op.id)}`, { choice: G });
-        r(iA.house), R({ ...Z, phase: "done", answer: iA, choice: G }), vA(iA.styleEvents, iA.house);
-      } catch (iA) {
-        const tA = m_A(iA, Z.op, Z.itemName);
-        tA.house && r(tA.house), R({ ...Z, phase: "failed", failText: tA.text, expired: tA.expired });
-      } finally {
-        O(false);
-      }
-    }
-  }, gA = () => {
-    BA(null), mA(null), oA.get(`/api/characters/${e}/album`).then((G) => BA(G.cards ?? [])).catch(() => mA("回憶冊暫時打不開"));
-  }, YA = async (G) => {
-    V(true);
-    try {
-      r(await oA.post(`/api/home/${e}/wall`, { memoryId: G })), rA(false), _A.toast({ title: "掛上牆了", body: "客廳的回憶牆多了一個相框", page: true });
-    } catch (Z) {
-      mA(cE(Z)?.error ?? "沒有掛上去，等一下再試一次");
-    } finally {
-      V(false);
-    }
-  }, eA = async (G) => {
-    V(true);
-    try {
-      r(await oA.del(`/api/home/${e}/wall/${encodeURIComponent(G.memoryId)}`));
-    } catch (Z) {
-      _A.toast({ title: "沒有取下來", body: cE(Z)?.error ?? "等一下再試一次" });
-    } finally {
-      V(false);
-    }
-  }, k = async (G) => {
-    if (!G.conversationId) return;
-    let Z = null;
-    if (G.sourceMessageId) try {
-      const tA = await oA.get(`/api/memories/${encodeURIComponent(G.memoryId)}/detail`);
-      tA.source && tA.source.messageId === G.sourceMessageId && (Z = tA.source.at);
-    } catch {
-    }
-    const iA = y_A(G, Z);
-    iA && A(iA);
-  }, v = () => {
-    B("warm"), requestAnimationFrame(() => EA.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }, F = a?.pending && !J ? a.pending : null;
-  return o.jsxs("div", { className: "page no-tab hs", children: [o.jsxs("div", { className: "hs-sticky", children: [o.jsx(ai, { title: `和 ${t.name} 的小家`, meta: DA ? "晚上了，窗邊的燈還亮著" : "打開就能回來", right: i && o.jsx("button", { className: "icon-btn", "aria-label": "聊天", onClick: () => A(`/chat/${i.id}`), children: o.jsx(Sr, { size: 20 }) }) }), a && o.jsx(b_A, { stats: a.stats, warmth: a.warmth, result: S, onWarmth: v })] }), o.jsx(M.Suspense, { fallback: o.jsx("div", { className: "r3d-loading", children: "房間的燈正在亮起來…" }), children: a ? o.jsx(j_A, { characterId: e, name: t.name, house: a, extras: n.room, room: g, onRoomChange: I, onHouse: r, onInteract: (G) => {
-    Fe(G);
-  }, interactLine: L, onOpinion: (G) => Ae(G), onResult: (G) => vA(G.styleEvents, G.house), onFrame: (G) => {
-    const Z = a.wall.find((iA) => iA.memoryId === G);
-    Z && k(Z);
-  }, onNotes: () => {
-    B("notes"), document.querySelector(".page")?.scrollTo({ top: 9999, behavior: "smooth" });
-  } }) : o.jsx("div", { className: "r3d-loading", children: "房間的燈正在亮起來…" }) }), a && F && o.jsxs("div", { className: "hs-pending", role: "status", children: [o.jsx("p", { children: joA(F, ne, a.catalog[F.key]?.name ?? F.key, FC(a, F.room)) }), o.jsx("button", { type: "button", className: "btn hs-btn primary", onClick: () => Ae(F), children: "看看" })] }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 16 }, children: [o.jsx("div", { className: "hs-tabs", ref: EA, children: o.jsx(fs, { value: C, onChange: B, options: [{ value: "room", label: "布置" }, { value: "warm", label: "溫度" }, { value: "notes", label: `留言匣 ${n.notes.length || ""}` }, { value: "mail", label: `信箱 ${c || ""}` }, { value: "sound", label: "環境音" }] }) }), C === "room" && o.jsxs("div", { className: "hs-panels", children: [a && o.jsx(N_A, { house: a, room: g, busy: W, message: q, onPlace: (G) => {
-    Me(G);
-  }, onPutAway: (G) => {
-    Te(G);
-  } }), a && o.jsx(L_A, { house: a, room: g, taName: ne, notice: P, onDismiss: () => z(null) }), o.jsxs("div", { children: [o.jsx("div", { className: "section-title", children: "小家清單（舊版）" }), o.jsxs("button", { className: "btn primary block", onClick: () => d(true), children: [o.jsx(ks, { size: 16 }), " 放一樣東西"] }), o.jsxs("div", { className: "chips", style: { marginTop: 12 }, children: [n.placed.length === 0 && o.jsx("span", { className: "small muted", children: "還沒有東西。也可以在聊天裡說「我們來布置小家吧」，TA 會自己放東西。" }), n.placed.map((G) => {
-    const Z = n.catalog.items.find((iA) => iA.id === G.id);
-    return Z ? o.jsxs("span", { className: "chip", children: [Z.emoji, " ", Z.name, Z.gift && o.jsx("span", { className: `home-gift ${Z.gift}`, children: Z.gift === "ta" ? "♥ TA 送的" : Z.gift === "you" ? "你送的" : "你買的" }), " ", o.jsx("span", { className: "muted small", children: G.by === "user" ? "你放的" : "TA 放的" })] }, G.id) : null;
-  })] })] })] }), C === "warm" && a && o.jsxs("div", { className: "hs-panels", children: [o.jsx(M_A, { warmth: a.warmth, frames: a.wall.length, taName: ne, ui: a.ui }), o.jsx(F_A, { frames: a.wall, max: a.wallMax, busy: IA, onOpen: (G) => {
-    k(G);
-  }, onUnhang: (G) => {
-    eA(G);
-  }, onPick: () => {
-    rA(true), gA();
-  } }), o.jsx(S_A, { stats: a.stats })] }), C === "notes" && o.jsxs("div", { style: { marginTop: 14 }, children: [o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsx("input", { className: "input", value: f, onChange: (G) => m(G.target.value), placeholder: "留一張紙條給 TA" }), o.jsx("button", { className: "btn primary", disabled: !f.trim(), onClick: async () => {
-    s(await oA.post(`/api/home/${e}/notes`, { text: f })), m(""), _A.toast({ title: "紙條放進留言匣了", body: "TA 過一陣子會看到，回你一張" });
-  }, children: "留下" })] }), n.notes.length === 0 && o.jsx("p", { className: "small muted center", children: "留言匣是空的。" }), n.notes.map((G) => o.jsxs("div", { className: `note ${G.from === "user" ? "mine" : "theirs"}`, children: [o.jsxs("div", { className: "who", children: [G.from === "user" ? "你" : t.name, "・", Mr(G.at)] }), G.text] }, G.id))] }), C === "mail" && o.jsx(U_A, { characterId: e, name: t.name }), C === "sound" && o.jsxs("div", { className: "card", style: { marginTop: 14 }, children: [n.catalog.sounds.map((G) => o.jsxs("div", { className: "mixer-row", children: [o.jsx("span", { className: "small", children: G.name }), o.jsx("input", { className: "slider", type: "range", min: 0, max: 1, step: 0.05, value: p[G.id] ?? 0, onChange: (Z) => se(G.id, Number(Z.target.value)), "aria-label": G.name }), o.jsx("button", { className: "icon-btn", "aria-label": p[G.id] ? "關掉" : "打開", onClick: () => se(G.id, p[G.id] ? 0 : 0.6), children: p[G.id] ? o.jsx(paA, { size: 16 }) : o.jsx(VJA, { size: 16, color: "var(--ink-3)" }) })] }, G.id)), o.jsx("p", { className: "small muted", style: { marginBottom: 0 }, children: "可以同時開好幾種。離開小家就會停。" })] })] }), o.jsx(v_A, { view: J, taName: ne, busy: Y, onAnswer: (G) => {
-    yA(G);
-  }, onClose: () => R(null) }), a && o.jsx(x_A, { open: nA, cards: CA ? D_A(CA, a.wall) : null, error: hA, busy: IA, onClose: () => rA(false), onHang: (G) => {
-    YA(G);
-  }, onRetry: gA }), o.jsx(Ot, { open: E, onClose: () => d(false), title: "放什麼呢", children: o.jsx("div", { className: "dress-grid", children: n.catalog.items.map((G) => o.jsxs("button", { className: `dress-item ${FA.has(G.id) ? "on" : ""}`, onClick: async () => {
-    if (FA.has(G.id)) s(await oA.post(`/api/home/${e}/remove`, { itemId: G.id }));
-    else {
-      const Z = await oA.post(`/api/home/${e}/place`, { itemId: G.id });
-      s(Z), d(false);
-      const iA = YoA(Z, G.id, G.name, t.name);
-      if (_A.toast({ title: iA.kind === "placed" ? `${iA.title} ${G.emoji}` : iA.title, body: iA.body }), iA.kind === "pending" && Z.pendingOpinion?.key === G.id) {
-        const tA = await oA.get(`/api/home/${e}/house`).catch(() => null);
-        tA && (aA.current = uV(tA.now, Date.now()), r(tA), tA.pending?.id === Z.pendingOpinion.id && Ae(tA.pending, tA));
-        return;
-      }
-    }
-    te();
-  }, children: [o.jsx("span", { style: { fontSize: 30 }, children: G.emoji }), G.name, G.gift && o.jsx("span", { className: `home-gift ${G.gift}`, children: G.gift === "ta" ? "♥ TA 送的" : G.gift === "you" ? "你送的" : "你買的" })] }, G.id)) }) })] });
-}
-const O_A = { message: "💬", call: "📞", tool: "✦", memory: "📔", order: "🛵", post: "📝", home: "🏠", diary: "📖", plan: "⏰", gift: "🧧", system: "🛡️", life: "🌿", artifact: "✍️" };
-function H_A(e) {
-  return O_A[e] ?? "•";
-}
-function hV() {
-  const { id: e } = Zo(), A = Lt((C) => C.boot?.characters ?? NQ), [t, i] = M.useState([]), [n, s] = M.useState(e ?? ""), [a, r] = M.useState({});
-  M.useEffect(() => {
-    oA.get(`/api/footprints${n ? `?characterId=${n}` : ""}`).then(i);
-  }, [n]);
-  const g = /* @__PURE__ */ new Map();
-  for (const C of t) {
-    const B = new Date(C.createdAt).toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "short" });
-    g.set(B, [...g.get(B) ?? [], C]);
-  }
-  const I = (C) => A.find((B) => B.id === C)?.name ?? "系統";
-  return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: "生活足跡", meta: "TA 們不在你眼前的時候，也在過日子" }), o.jsxs("div", { className: "page-pad", style: { paddingTop: 12 }, children: [o.jsxs("div", { className: "chips", style: { marginBottom: 12 }, children: [o.jsx("button", { className: `chip ${n ? "" : "on"}`, onClick: () => s(""), children: "全部" }), A.map((C) => o.jsx("button", { className: `chip ${n === C.id ? "on" : ""}`, onClick: () => s(C.id), children: C.name }, C.id))] }), t.length === 0 && o.jsx(so, { icon: "👣", children: "還沒有足跡。TA 主動找你、打電話、記下事情時都會留在這裡。" }), [...g.entries()].map(([C, B]) => {
-    const c = a[C] || B.length <= 3, E = c ? B : B.slice(0, 1);
-    return o.jsxs("div", { children: [o.jsx("div", { className: "section-title", children: C }), E.map((d) => o.jsxs("div", { className: "fp", children: [o.jsxs("div", { className: "h", children: [H_A(d.kind), " ", I(d.characterId), "・", d.title] }), o.jsx("div", { className: "d", children: new Date(d.createdAt).toLocaleString("zh-TW", { year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }) }), d.detail && o.jsx("div", { className: "b", children: d.detail })] }, d.id)), !c && o.jsxs("button", { className: "btn ghost sm", onClick: () => r((d) => ({ ...d, [C]: true })), children: [o.jsx(kQ, { size: 14 }), " 展開其餘 ", B.length - 1, " 則"] })] }, C);
-  })] })] });
 }
 const fV = (e) => String(e).padStart(2, "0"), hG = (e) => `${e.getFullYear()}-${fV(e.getMonth() + 1)}-${fV(e.getDate())}`, __A = 60;
 const pV = 3e4;
@@ -57395,189 +55246,7 @@ function IWA() {
     }
   }, children: [o.jsx("input", { className: "input", type: "password", autoFocus: true, value: e, onChange: (n) => A(n.target.value) }), t && o.jsx("p", { className: "small", style: { color: "var(--danger)" }, children: t }), o.jsx("button", { className: "btn primary block", style: { marginTop: 14 }, children: "進入" })] })] });
 }
-const cWA = [{ value: "mall", label: "商城" }, { value: "bag", label: "我的物品" }], za = "me";
-function mG({ value: e, onChange: A, characters: t, label: i }) {
-  return o.jsxs("div", { className: "lv-target", role: "radiogroup", "aria-label": i, children: [o.jsx("span", { className: "lv-target-lab", children: i }), o.jsxs("div", { className: "lv-target-row", children: [o.jsx("button", { role: "radio", "aria-checked": e === za, className: `lv-who ${e === za ? "on" : ""}`, onClick: () => A(za), children: "自己" }), t.map((n) => o.jsxs("button", { role: "radio", "aria-checked": e === n.id, className: `lv-who ${e === n.id ? "on" : ""}`, onClick: () => A(n.id), children: [o.jsx(Xi, { ch: n, size: 22 }), o.jsx("span", { children: n.name })] }, n.id))] })] });
-}
-function mT({ what: e, onRetry: A }) {
-  return o.jsxs("div", { className: "lv-error", role: "alert", children: [o.jsxs("div", { children: [e, "讀不到。"] }), o.jsx("button", { className: "btn sm", onClick: A, children: "再試一次" })] });
-}
-const cR = "自訂";
-function BWA({ to: e, setTo: A, characters: t, onBalance: i, onBought: n }) {
-  const [s, a] = M.useState(null), [r, g] = M.useState(false), [I, C] = M.useState("全部"), [B, c] = M.useState(null), [E, d] = M.useState(""), [f, m] = M.useState(false), [p, y] = M.useState(""), [S, b] = M.useState(""), [L, x] = M.useState(""), [J, R] = M.useState(null), [Y, O] = M.useState(false), P = M.useCallback(() => {
-    g(false), oA.get("/api/life/mall").then((BA) => {
-      a(BA), i(BA.balance);
-    }).catch(() => g(true));
-  }, [i]);
-  M.useEffect(P, [P]);
-  const z = s?.balance ?? 0, q = e === za ? "自己" : t.find((BA) => BA.id === e)?.name ?? "TA", H = async (BA, hA) => {
-    if (!f) {
-      m(true);
-      try {
-        const mA = await oA.post("/api/life/mall/buy", BA);
-        _A.toast({ title: e === za ? "買好了" : `送給${q}了`, body: `${mA.entry.item}${mA.points > 0 ? `・親密度 +${mA.points}` : ""}・餘額 ${wn(mA.balance)} 元` }), a((IA) => IA && { ...IA, balance: mA.balance }), i(mA.balance), n(), hA();
-      } catch (mA) {
-        _A.toast({ title: "沒有買成", body: mA.message });
-      } finally {
-        m(false);
-      }
-    }
-  }, W = async (BA) => {
-    O(true);
-    try {
-      const hA = new FormData();
-      hA.append("file", await Ol(BA, Tl.item));
-      const mA = await oA.upload("/api/upload", hA);
-      R(mA.url);
-    } catch (hA) {
-      _A.toast({ title: "圖片沒傳上去", body: hA.message });
-    } finally {
-      O(false);
-    }
-  };
-  if (r) return o.jsx(mT, { what: "商城", onRetry: P });
-  if (!s) return o.jsx("div", { className: "lv-loading", children: "讀取商品中…" });
-  const _ = ["全部", ...s.categories, cR], nA = s.items.filter((BA) => I === "全部" || BA.category === I), rA = Number(L), CA = p.trim().length > 0 && Number.isFinite(rA) && rA > 0 && rA <= s.custom.maxPrice;
-  return o.jsxs("div", { children: [o.jsx(mG, { value: e, onChange: A, characters: t, label: "買給" }), o.jsx("div", { className: "lv-chips", role: "group", "aria-label": "商品分類", children: _.map((BA) => o.jsxs("button", { className: `lv-chip ${I === BA ? "on" : ""}`, "aria-pressed": I === BA, onClick: () => C(BA), children: [BA === cR && o.jsx(Jn, { size: 13, "aria-hidden": true }), BA] }, BA)) }), I === cR ? o.jsxs("div", { className: "card lv-custom", children: [o.jsxs("p", { className: "small muted", style: { marginTop: 0 }, children: ["商城裡沒有的東西，自己做一個：取名字、寫兩句描述、定個價，還可以放一張圖。", e === za ? "" : `送出後${q}會收到這份禮物。`] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "名稱" }), o.jsx("input", { className: "input", maxLength: s.custom.nameMax, placeholder: "手寫的生日卡片", value: p, onChange: (BA) => y(BA.target.value) })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "描述" }), o.jsx("textarea", { className: "input", rows: 2, maxLength: s.custom.descMax, placeholder: "裡面寫了三行字，還畫了一隻貓", value: S, onChange: (BA) => b(BA.target.value) })] }), o.jsxs("label", { className: "field", children: [o.jsxs("span", { children: ["價格（元，最多 ", wn(s.custom.maxPrice), "）"] }), o.jsx("input", { className: "input", inputMode: "numeric", value: L, onChange: (BA) => x(BA.target.value.replace(/\D/g, "")) })] }), o.jsx("div", { className: "lv-upload", children: J ? o.jsxs("div", { className: "lv-upload-img", children: [o.jsx("img", { src: J, alt: "商品圖片" }), o.jsx("button", { "aria-label": "拿掉圖片", onClick: () => R(null), children: o.jsx(rn, { size: 15 }) })] }) : o.jsxs("label", { className: "lv-upload-btn", children: [o.jsx(KC, { size: 20, "aria-hidden": true }), o.jsx("span", { children: Y ? "上傳中…" : "放一張圖（可不放）" }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, disabled: Y, onChange: (BA) => {
-    const hA = BA.target.files?.[0];
-    BA.target.value = "", hA && W(hA);
-  } })] }) }), CA && rA > z && o.jsxs("div", { className: "small lv-short", children: ["餘額不夠（還差 ", wn(rA - z), " 元）"] }), o.jsx("button", { className: "btn primary block", disabled: f || !CA || rA > z, onClick: () => {
-    H({ custom: { name: p.trim(), desc: S.trim(), price: rA, image: J ?? void 0 }, to: e }, () => {
-      y(""), b(""), x(""), R(null);
-    });
-  }, children: f ? "處理中…" : e === za ? "買下來" : `送給${q}` })] }) : nA.length === 0 ? o.jsx(so, { icon: o.jsx(CT, { size: 30 }), children: "這個分類還沒有商品" }) : o.jsx("div", { className: "lv-grid", children: nA.map((BA) => o.jsxs("button", { className: "lv-good", onClick: () => {
-    c(BA), d("");
-  }, children: [o.jsxs("span", { className: "lv-good-tags", children: [o.jsx("span", { className: "lv-tag", children: BA.category }), BA.big && o.jsxs("span", { className: "lv-tag gift", children: [o.jsx(Jl, { size: 11, "aria-hidden": true }), " 貴重"] }), BA.homeSlot && o.jsxs("span", { className: "lv-tag", children: [o.jsx(AG, { size: 11, "aria-hidden": true }), " 可擺小家"] })] }), o.jsx("span", { className: "lv-good-name", children: BA.name }), o.jsx("span", { className: "lv-good-desc", children: BA.desc }), o.jsxs("span", { className: "lv-price", children: [wn(BA.price), " 元"] })] }, BA.id)) }), o.jsx(Ot, { open: !!B, onClose: () => c(null), title: B?.name, children: B && o.jsxs("div", { className: "lv-detail", children: [o.jsxs("div", { className: "lv-good-tags", children: [o.jsx("span", { className: "lv-tag", children: B.category }), B.big && o.jsxs("span", { className: "lv-tag gift", children: [o.jsx(Jl, { size: 11, "aria-hidden": true }), " 貴重（送出會留下一張回憶卡）"] }), B.homeSlot && o.jsxs("span", { className: "lv-tag", children: [o.jsx(AG, { size: 11, "aria-hidden": true }), " 可以擺進小家"] })] }), o.jsx("p", { className: "lv-detail-desc", children: B.desc }), o.jsx(mG, { value: e, onChange: A, characters: t, label: "買給" }), e !== za && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "附一句話" }), o.jsx("input", { className: "input", maxLength: 40, placeholder: "看到就想到你", value: E, onChange: (BA) => d(BA.target.value) })] }), o.jsxs("div", { className: "lv-detail-pay", children: [o.jsxs("div", { children: [o.jsxs("div", { className: "lv-cart-total", children: [wn(B.price), " 元"] }), o.jsx("div", { className: `small ${B.price > z ? "lv-short" : "muted"}`, children: B.price > z ? `餘額不夠（還差 ${wn(B.price - z)} 元）` : `餘額 ${wn(z)} 元` })] }), o.jsx("button", { className: "btn primary", disabled: f || B.price > z, onClick: () => {
-    H({ itemId: B.id, to: e, note: E.trim() || void 0 }, () => c(null));
-  }, children: f ? "處理中…" : e === za ? "買給自己" : `送給${q}` })] })] }) })] });
-}
-function EWA({ version: e }) {
-  const A = Lt((f) => f.boot), [t, i] = M.useState(null), n = async (f, m) => {
-    try {
-      const p = `gift:${f.itemId}`, y = await oA.post(`/api/home/${m}/place`, { itemId: p }), S = A.characters.find((L) => L.id === m)?.name ?? "TA", b = YoA(y, p, f.item, S);
-      b.kind === "placed" ? _A.toast({ title: "擺進小家了", body: `在你和${S}的小家，點這裡去看看`, url: `/home/${m}` }) : _A.toast({ title: b.title, body: b.kind === "pending" ? `${b.body}點這裡去看看。` : b.body, url: `/home/${m}` });
-    } catch (p) {
-      _A.toast({ title: "沒有擺成功", body: p.message });
-    }
-  }, [s, a] = M.useState(null), [r, g] = M.useState(false), [I, C] = M.useState("all"), B = M.useCallback(() => {
-    g(false), oA.get("/api/life/inventory").then(a).catch(() => g(true));
-  }, []);
-  if (M.useEffect(B, [B, e]), r) return o.jsx(mT, { what: "我的物品", onRetry: B });
-  if (!s) return o.jsx("div", { className: "lv-loading", children: "讀取中…" });
-  const c = (f) => f.from !== "user" ? "got" : f.to === "user" ? "mine" : "sent", E = s.filter((f) => I === "all" || c(f) === I), d = (f) => new Date(f).toLocaleDateString("zh-TW");
-  return o.jsxs("div", { children: [o.jsx("div", { className: "lv-chips", role: "group", "aria-label": "篩選", children: [["all", "全部"], ["got", "TA 送我的"], ["sent", "我送出的"], ["mine", "自己買的"]].map(([f, m]) => o.jsx("button", { className: `lv-chip ${I === f ? "on" : ""}`, "aria-pressed": I === f, onClick: () => C(f), children: m }, f)) }), E.length === 0 ? o.jsx(so, { icon: o.jsx(Sb, { size: 30 }), children: s.length === 0 ? "還沒有任何東西。去商城逛逛，或等 TA 送你一份禮物。" : "這一類還沒有東西" }) : o.jsx("ul", { className: "lv-bag", children: E.map((f) => {
-    const m = c(f);
-    return o.jsxs("li", { children: [f.image ? o.jsx("img", { className: "lv-bag-img", src: f.image, alt: "" }) : o.jsx("span", { className: `lv-bag-ic ${m}`, "aria-hidden": true, children: m === "got" ? o.jsx(Jl, { size: 18 }) : f.homeSlot ? o.jsx(AG, { size: 18 }) : o.jsx(Sb, { size: 18 }) }), o.jsxs("div", { className: "lv-bag-main", children: [o.jsx("div", { className: "lv-bag-name", children: f.item }), o.jsxs("div", { className: "small muted", children: [m === "got" ? `${f.fromName}送你的` : m === "sent" ? `送給${f.toName}` : "自己買的", "・", d(f.createdAt), f.category ? `・${f.category}` : ""] }), f.note && o.jsxs("div", { className: "lv-bag-note", children: ["「", f.note, "」"] }), f.homeSlot && f.itemId && o.jsxs("button", { className: "btn sm lv-bag-place", onClick: () => {
-      const p = m === "got" ? f.from : m === "sent" ? f.to : null;
-      p ? n(f, p) : i(f);
-    }, children: [o.jsx(Mc, { size: 14, "aria-hidden": true }), " 擺進小家"] })] })] }, f.id);
-  }) }), o.jsxs(Ot, { open: !!t, onClose: () => i(null), title: "擺到哪個小家？", children: [o.jsx("p", { className: "small muted", style: { marginTop: 0 }, children: "自己買的家具，每個小家都可以擺一份。" }), o.jsx("div", { className: "lv-home-pick", children: A.characters.map((f) => o.jsxs("button", { className: "lv-home-who", onClick: () => {
-    const m = t;
-    i(null), m && n(m, f.id);
-  }, children: [o.jsx(Xi, { ch: f, size: 40 }), o.jsx("span", { children: f.name })] }, f.id)) })] })] });
-}
-function QWA() {
-  const e = Lt((m) => m.boot), [A, t] = Vl(), i = e.characters, n = A.get("to"), [s, a] = M.useState(n && i.some((m) => m.id === n) ? n : za), r = A.get("tab"), g = r === "bag" ? r : "mall", [I, C] = M.useState(null), [B, c] = M.useState(0), E = (m) => {
-    const p = new URLSearchParams(A);
-    p.set("tab", m), t(p, { replace: true });
-  }, d = M.useCallback((m) => C(m), []), f = M.useCallback(() => c((m) => m + 1), []);
-  return o.jsxs("div", { className: "page no-tab lv-page", children: [o.jsx(ai, { title: "商城", right: I !== null ? o.jsxs("span", { className: "lv-balance", "aria-label": `餘額 ${wn(I)} 元`, children: [wn(I), " 元"] }) : void 0 }), o.jsxs("div", { className: "page-pad lv-pad", children: [o.jsx(fs, { value: g, options: cWA, onChange: E }), o.jsxs("div", { className: "lv-body", children: [g === "mall" && o.jsx(BWA, { to: s, setTo: a, characters: i, onBalance: d, onBought: f }), g === "bag" && o.jsx(EWA, { version: B })] })] })] });
-}
 const dWA = (e) => new Date(e).toLocaleDateString("zh-TW");
-const fWA = ["cat", "dog", "rabbit", "hamster", "bird", "robot"], SV = { hunger: "飢餓", mood: "心情", energy: "精力", clean: "清潔" }, mWA = ["hunger", "mood", "energy", "clean"];
-function pWA(e) {
-  return e > 1 ? `💩 ×${e}` : "💩";
-}
-function wWA({ pet: e, animClass: A, popKey: t, onTap: i, onPoop: n }) {
-  const s = A.includes("pet-s-sleeping"), a = t > 0 ? Array.from({ length: 6 }, (r, g) => {
-    const I = g / 6 * Math.PI * 2, C = { "--dx": `${Math.round(Math.cos(I) * 46)}px`, "--dy": `${Math.round(Math.sin(I) * 46 - 20)}px` };
-    return o.jsx("span", { className: "pet-particle", "aria-hidden": true, style: C }, `${t}-${g}`);
-  }) : null;
-  return o.jsxs("div", { className: "pet-stage", children: [o.jsxs("div", { className: `pet-pop-wrap ${t > 0 ? "pet-pop-anim" : ""}`, children: [o.jsxs("button", { type: "button", className: `pet-hit ${A}`, "aria-label": `${e.name}，${e.species.label}，點一下陪牠玩`, onClick: i, children: [o.jsx("span", { className: "pet-figure", children: o.jsx("span", { className: "pet-blink", children: e.species.emoji }) }), s && o.jsx("span", { className: "pet-zzz", "aria-hidden": true, children: "Z" })] }), a] }, t), e.poop > 0 && o.jsx("button", { type: "button", className: "pet-poop", "aria-label": `便便 ${e.poop} 個，點一下清潔`, onClick: n, children: pWA(e.poop) })] });
-}
-function yWA() {
-  const [e, A] = M.useState(null), [t, i] = M.useState(null), [n, s] = M.useState(() => Date.now());
-  if (M.useEffect(() => {
-    const r = setInterval(() => s(Date.now()), 1e3);
-    return () => clearInterval(r);
-  }, []), M.useEffect(() => {
-    oA.get("/api/pets").then(A).catch((r) => i(r.message));
-  }, []), !e) return o.jsxs("div", { className: "page no-tab pet-page", children: [o.jsx(ai, { title: "寵物" }), o.jsx("div", { className: "page-pad", style: { paddingTop: 14 }, children: t ? o.jsxs("p", { className: "pet-err", children: ["讀不到寵物頁：", t] }) : o.jsx("p", { className: "pet-muted", children: "讀取中…" }) })] });
-  const a = e.pets[0] ?? null;
-  return o.jsxs("div", { className: "page no-tab pet-page", children: [o.jsx(ai, { title: "寵物" }), o.jsx("div", { className: "page-pad", style: { paddingTop: 14 }, children: a ? o.jsx(SWA, { pet: a, doctorPrice: e.doctorPrice, now: n, onChange: (r) => A({ ...e, pets: [r], canAdopt: false }) }) : e.unlock.unlocked ? o.jsx(bWA, { ov: e, onAdopted: (r) => A({ ...e, pets: [r], canAdopt: false }) }) : o.jsx(DWA, { unlock: e.unlock }) })] });
-}
-function DWA({ unlock: e }) {
-  return o.jsxs("div", { className: "pet-card pet-lock-card", children: [o.jsx("span", { className: "pet-em", "aria-hidden": true, children: "🥚" }), o.jsx("h3", { children: "寵物還沒解鎖" }), o.jsx("p", { className: "pet-muted", children: e.hint || "和 TA 的關係到了，就能一起養寵物。" }), e.reason === "stageTooLow" && o.jsxs("p", { className: "pet-muted", children: ["需要的關係階段：第 ", e.needStage, " 階（戀人或至親）。"] })] });
-}
-function bWA({ ov: e, onAdopted: A }) {
-  const [t, i] = M.useState(null), [n, s] = M.useState(""), [a, r] = M.useState(null), [g, I] = M.useState(false), C = new Map(e.species.map((E) => [E.id, E])), B = t ? e.names[t] ?? [] : [], c = async () => {
-    if (!(!t || g)) {
-      I(true), r(null);
-      try {
-        const E = await oA.post("/api/pets/adopt", { species: t, name: n });
-        A(E);
-      } catch (E) {
-        const d = E instanceof To ? E.body?.reason : void 0;
-        r(v8(d, E.message));
-      } finally {
-        I(false);
-      }
-    }
-  };
-  return o.jsx(o.Fragment, { children: o.jsxs("div", { className: "pet-card", children: [o.jsx("h3", { children: "想養哪一種？" }), o.jsx("div", { className: "pet-grid", role: "radiogroup", "aria-label": "物種", children: fWA.map((E) => {
-    const d = C.get(E), f = MTA[E];
-    if (!d && !f) return null;
-    if (!d) return o.jsxs("button", { type: "button", className: "pet-btn locked", "aria-label": `${f.label}（鎖住：${LTA}）`, "aria-disabled": "true", disabled: true, children: [o.jsx("span", { className: "pet-em", "aria-hidden": true, children: f.emoji }), f.label, o.jsx("span", { className: "pet-sub", children: "🔒 要開世界包" })] }, E);
-    const m = t === E;
-    return o.jsxs("button", { type: "button", role: "radio", "aria-checked": m, className: `pet-btn ${m ? "on" : ""}`, "aria-label": d.label, onClick: () => i(E), children: [o.jsx("span", { className: "pet-em", "aria-hidden": true, children: d.emoji }), d.label] }, E);
-  }) }), t && o.jsxs(o.Fragment, { children: [o.jsx("div", { className: "pet-muted", style: { margin: "12px 0 6px" }, children: "名字（最多 5 個字，留空就隨機取一個）" }), o.jsx("input", { className: "pet-input", "aria-label": "寵物的名字", value: n, placeholder: B[0] ?? "", onChange: (E) => s(E.target.value) }), o.jsx("div", { className: "pet-grid", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))", marginTop: 8 }, children: B.map((E) => o.jsx("button", { type: "button", className: `pet-btn ${n === E ? "on" : ""}`, "aria-label": `用名字 ${E}`, onClick: () => s(E), children: E }, E)) })] }), a && o.jsx("p", { className: "pet-err", role: "alert", children: a }), !e.canAdopt && !a && o.jsx("p", { className: "pet-muted", style: { marginTop: 10 }, children: v8("full") }), o.jsx("div", { style: { marginTop: 14 }, children: o.jsx("button", { type: "button", className: "pet-btn primary", style: { width: "100%" }, disabled: !t || !e.canAdopt || g, "aria-label": "領養", onClick: () => {
-    c();
-  }, children: g ? "領養中…" : "領養" }) })] }) });
-}
-function SWA({ pet: e, doctorPrice: A, now: t, onChange: i }) {
-  const [n, s] = M.useState(false), [a, r] = M.useState(null), [g, I] = M.useState(0), [C, B] = M.useState(null), [c, E] = M.useState(false), [d, f] = M.useState(e.name);
-  M.useEffect(() => {
-    if (!C) return;
-    const R = setTimeout(() => B(null), Math.max(0, C.until - Date.now()));
-    return () => clearTimeout(R);
-  }, [C]);
-  const m = async (R) => {
-    if (!n) {
-      s(true), r(null);
-      try {
-        const Y = await oA.post(`/api/pets/${e.id}/care`, { action: R });
-        i(Y.pet), R === "doctor" ? r(Y.ok ? `看好了，花了 ${Y.cost ?? A} 元` : F8(Y.reason)) : Y.ok ? (B({ state: bTA(R), until: Date.now() + DTA }), r(Y.leveledUp ? "牠升級了！" : null)) : r(F8(Y.reason));
-      } catch (Y) {
-        r(Y.message);
-      } finally {
-        s(false);
-      }
-    }
-  }, p = () => {
-    I((R) => R + 1), m("play");
-  }, y = async () => {
-    const R = d.trim();
-    if (E(false), !(!R || R === e.name)) try {
-      i(await oA.post(`/api/pets/${e.id}/name`, { name: R }));
-    } catch (Y) {
-      _A.toast({ title: "名字沒有改成", body: Y.message });
-    }
-  }, S = STA(e.anim, C?.state ?? null), b = (R) => yTA(e.cooldownUntil[R], t), L = (R, Y, O) => {
-    const P = b(R);
-    return o.jsxs("button", { type: "button", className: "pet-btn", disabled: n || !!P, "aria-label": P ? `${Y}，${P}` : Y, onClick: () => {
-      m(R);
-    }, children: [o.jsx("span", { className: "pet-em", "aria-hidden": true, children: R === "feed" ? "🍚" : R === "play" ? "🧶" : "🫧" }), Y, o.jsx("span", { className: "pet-sub", children: P ?? O })] });
-  }, x = e.level, J = (R) => `${Math.max(0, Math.min(100, R))}%`;
-  return o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "pet-card", children: [o.jsx(wWA, { pet: e, animClass: S, popKey: g, onTap: p, onPoop: () => {
-    m("wash");
-  } }), c ? o.jsxs("div", { style: { display: "flex", gap: 8, justifyContent: "center", marginTop: 6 }, children: [o.jsx("input", { className: "pet-input", style: { maxWidth: 180 }, "aria-label": "新的名字", value: d, onChange: (R) => f(R.target.value) }), o.jsx("button", { type: "button", className: "pet-btn primary", "aria-label": "存名字", onClick: () => {
-    y();
-  }, children: "存" })] }) : o.jsxs(o.Fragment, { children: [o.jsx("h2", { className: "pet-name", children: e.name }), o.jsxs("p", { className: "pet-sub", children: [e.species.label, e.ownerKind === "character" && e.ownerName ? `・${e.ownerName} 的寵物` : ""] }), o.jsx("div", { style: { display: "flex", justifyContent: "center", marginTop: 6 }, children: o.jsx("button", { type: "button", className: "pet-btn", "aria-label": `改名，目前叫 ${e.name}`, onClick: () => {
-    f(e.name), E(true);
-  }, children: "改名" }) })] }), e.sick && o.jsx("p", { className: "pet-err", role: "status", style: { textAlign: "center" }, children: "牠生病了，要帶去看醫生才會好。" }), a && o.jsx("p", { className: "pet-muted", role: "status", style: { textAlign: "center", marginTop: 8 }, children: a })] }), o.jsxs("div", { className: "pet-card", children: [o.jsxs("h3", { children: ["Lv ", x.level, "・經驗 ", x.into, "/", x.need] }), o.jsx("div", { className: "track", role: "img", "aria-label": `等級 ${x.level}，經驗 ${x.into} 之 ${x.need}`, style: { height: 10, borderRadius: 6, background: "var(--surface-2)", overflow: "hidden", border: "1px solid var(--line)" }, children: o.jsx("i", { style: { display: "block", height: "100%", width: J(x.into / Math.max(1, x.need) * 100), background: "var(--accent)" } }) })] }), o.jsxs("div", { className: "pet-card", children: [o.jsx("h3", { children: "狀態" }), mWA.map((R) => o.jsxs("div", { className: "pet-bar", role: "img", "aria-label": `${SV[R]}：${e.stateWords[R]}`, children: [o.jsx("span", { children: SV[R] }), o.jsx("span", { className: "track", "aria-hidden": true, children: o.jsx("i", { style: { width: J(e.stats[R]) } }) }), o.jsx("span", { className: "word", "aria-hidden": true, children: e.stateWords[R] })] }, R)), o.jsxs("div", { className: "pet-bar", role: "img", "aria-label": `和你的親近度 ${Math.round(e.affinityUser)}`, children: [o.jsx("span", { children: "和你" }), o.jsx("span", { className: "track", "aria-hidden": true, children: o.jsx("i", { style: { width: J(e.affinityUser) } }) }), o.jsx("span", { className: "word", "aria-hidden": true, children: "親近" })] }), o.jsxs("div", { className: "pet-bar", role: "img", "aria-label": `和 TA 的親近度 ${Math.round(e.affinityTa)}`, children: [o.jsx("span", { children: "和 TA" }), o.jsx("span", { className: "track", "aria-hidden": true, children: o.jsx("i", { style: { width: J(e.affinityTa) } }) }), o.jsx("span", { className: "word", "aria-hidden": true, children: "親近" })] })] }), o.jsxs("div", { className: "pet-card", children: [o.jsx("h3", { children: "照顧" }), o.jsxs("div", { className: "pet-actions", style: { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }, children: [L("feed", "餵", "＋飽"), L("play", "玩", "＋心情"), L("wash", "洗", "＋清潔")] }), e.sick && o.jsx("div", { className: "pet-actions", style: { gridTemplateColumns: "1fr" }, children: o.jsxs("button", { type: "button", className: "pet-btn primary", disabled: n, "aria-label": `看醫生，${A} 元`, onClick: () => {
-    m("doctor");
-  }, children: ["🩺 看醫生（", A, " 元）"] }) })] })] });
-}
 function MWA() {
   return o.jsx(o.Fragment, {});
 }
@@ -57599,38 +55268,143 @@ function pG(e) {
     return t.observe(document.documentElement, { attributes: true, attributeFilter: [e] }), () => t.disconnect();
   }, () => document.documentElement.getAttribute(e) ?? void 0);
 }
+function backdropPaused() {
+  return document.hidden || window.WarmthFluid?.policy?.motion === false ||
+    window.WarmthFluid?.policy?.light === true;
+}
+function observeBackdrop(change) {
+  const release = observeGraphics(change);
+  document.addEventListener("visibilitychange", change);
+  return () => {
+    document.removeEventListener("visibilitychange", change);
+    release();
+  };
+}
 function WoA({ paused: e0 }) {
-  const wosC = pG("class") || "", e = e0 || /(^|\s)wos-on(\s|$)/.test(wosC) && !/(^|\s)wos-legacy(\s|$)/.test(wosC), A = pG("data-fx") === "lite" ? "lite" : "full", t = Eu(pG("data-ui"));
-  return t === "cyber" ? o.jsx(E1A, { fx: A, paused: e }) : o.jsx(h1A, { ui: t, fx: A, paused: e });
+  const hidden = M.useSyncExternalStore(observeBackdrop, backdropPaused);
+  const classic = (pG("class") || "").split(/\s+/).includes("wos-legacy");
+  M.useEffect(() => {
+    if (!classic) return;
+    // Use the same short, rate-limited probe as the WOS navigator.
+    const sample = () => window.WarmthFluid?.sample?.();
+    window.addEventListener("hashchange", sample);
+    sample();
+    return () => window.removeEventListener("hashchange", sample);
+  }, [classic]);
+  const paused = hidden || !classic || e0;
+  const fx = pG("data-fx") === "lite" ? "lite" : "full";
+  const ui = Eu(pG("data-ui"));
+  return ui === "cyber" ? o.jsx(E1A, { fx, paused }) : o.jsx(h1A, { ui, fx, paused });
 }
 // The classic router stays available under WOS. Visiting a route is the
 // only action that imports its UI. Keep chat, calls and recovery eager.
-function ywViewGroup(path, bind) {
-  // Each view owns its optional public assets. Keep successful pieces on
-  // retry, including when the route unmounts while an import is pending.
+// Cache successful public resources only. The first request and a rapid
+// reopen can share the same load, without keeping any character data.
+function ywViewAssets(anchor) {
   const parts = new Map();
-  let preparedModule;
-  function asset(file) {
+  return function asset(file, attempt) {
     if (parts.has(file)) return parts.get(file);
     const source = new URL(file, import.meta.url);
     if (attempt > 1) source.hash = 'retry-' + attempt;
-    let link;
+    let link, timer;
     const job = file.endsWith('.css') ? new Promise((resolve, reject) => {
       link = document.createElement('link');
       link.rel = 'stylesheet';
-      link.onload = resolve;
+      link.onload = () => resolve();
       link.onerror = () => reject(new Error('view_style'));
       link.href = source.href;
-      document.head.insertBefore(link, document.head.querySelector('meta[name="yw-city-styles"]'));
+      document.head.insertBefore(link, document.head.querySelector(anchor));
     }) : import(source.href);
-    const pending = job.catch(error => {
+    const limit = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('view_asset_timeout')),15000);
+    });
+    const pending = Promise.race([job,limit]).catch(error => {
       link?.remove();
       parts.delete(file);
       throw error;
+    }).finally(() => {
+      clearTimeout(timer);
+      if (link) link.onload = link.onerror = null;
     });
     parts.set(file, pending);
     return pending;
+  };
+}
+
+// Preserve the classic public entry point. A panel belongs to one visit,
+// profile and save, even if a resource finishes loading after navigation.
+window.__ywCohab = (() => {
+  const asset = ywViewAssets('meta[name="yw-cohab-styles"]');
+  const events = ['yw:owner-leaving','yw:writer-paused','yowen:logout'];
+  let active, attempt = 0;
+  function close(focus = true) {
+    const previous = active;
+    if (!previous) return;
+    active = null;
+    previous.controller.abort();
+    window.removeEventListener('hashchange', changed);
+    window.removeEventListener('pagehide', leave);
+    document.removeEventListener('keydown', cancel);
+    for (const type of events) document.removeEventListener(type, leave);
+    if (focus && previous.target?.isConnected) previous.target.focus({preventScroll:true});
   }
+  function leave() { close(false); }
+  function changed() { if (active && !active.current()) leave(); }
+  function cancel(event) {
+    if (event.key === 'Escape') { event.preventDefault(); close(); }
+  }
+  function openForCharacter(id, room, target) {
+    const scope = ywEditScope(), route = location.hash;
+    if (!id || !scope || window.YWIdn?.isCurrent?.()===false) return Promise.resolve(false);
+    if (active?.id === id && active.room === room && active.current()) return active.ready;
+    leave();
+    const controller = new AbortController();
+    function current() {
+      return !controller.signal.aborted && route===location.hash && scope===ywEditScope() &&
+        window.YWIdn?.isCurrent?.()!==false && (!target || target.isConnected);
+    }
+    const state = active = {id,room,controller,current,target:target || document.activeElement};
+    window.addEventListener('hashchange', changed);
+    window.addEventListener('pagehide', leave);
+    document.addEventListener('keydown', cancel);
+    for (const type of events) document.addEventListener(type, leave);
+    ++attempt;
+    let failed = false;
+    const stopped = new Promise(resolve => controller.signal.addEventListener('abort',()=>{
+      if (!failed) resolve(false);
+    },{once:true}));
+    const ready = Promise.all([
+      asset('./yw-cohab.js',attempt), asset('./yw-cohab.css',attempt)
+    ]).then(async ([view]) => {
+      if (!current()) { changed(); return false; }
+      state.panel = view.mount({id,signal:controller.signal,current,close});
+      await state.panel.ready;
+      changed();
+      return current();
+    }).catch(error => {
+      if (!current()) { changed(); return false; }
+      failed = true;
+      close();
+      throw error;
+    });
+    state.ready = Promise.race([ready,stopped]);
+    return state.ready;
+  }
+  return {
+    get open() { return !!active?.current(); },
+    get busy() { return active?.panel?.busy || ''; },
+    get tab() { return active?.panel?.tab || 'home'; },
+    get characterId() { return active?.id || ''; },
+    get snapshot() { return active?.current() ? active.panel?.snapshot || null : null; },
+    close, openForCharacter,
+    leaveRoom(room) { if (active?.room === room) leave(); }
+  };
+})();
+
+function ywViewGroup(path, bind) {
+  const part = ywViewAssets('meta[name="yw-city-styles"]');
+  const asset = file => part(file,attempt);
+  let preparedModule;
   let views, pending, attempt = 0;
   function request() {
     if (views) return Promise.resolve(views);
@@ -57744,6 +55518,22 @@ const ywClassicCity = ywViewGroup("./os/classic/city.mjs", () => ({$sA, $v, AoA,
 const TOA = ywClassicCity("TOA");
 const ywClassicSocial = ywViewGroup("./os/classic/social.mjs", () => ({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr, Tl, Vl, XsA, Yl, _A, dM, eT, fa, ia, jJA, o, oA, pC, rn, uaA, up, validateAngelBackup, wr}));
 const IHA = ywClassicSocial("IHA");
+const ywClassicChat = ywViewGroup("./os/classic/chat.mjs", () => ({$Y, AT, AaA, BM, BaA, Bp, CT, Ci, Ct, EM, EaA, Ep, Ft, GY, GaA, Hi, IT, JaA, Jl, Jn, KC, KsA, LaA, Lt, M, Mc, Mr, Ol, Ot, RE, RQ, RjA, S7, SaA, Sc, Tl, UaA, Vf, Vl, Vs, WC, XY, Xi, Yl, Zo, _A, b7, baA, caA, eG, eT, eaA, ee, ff, fs, go, iG, jaA, kQ, kb, ks, ma, maA, nT, o, oA, oaA, ohA, paA, pr, rT, raA, rhA, rn, sT, saA, tG, tJ, taA, uD, uT, vE, vQ, wn, wr, yb, ywProviderModels}));
+const aTA = ywClassicChat("aTA");
+const ywClassicProfile = ywViewGroup("./os/classic/profile.mjs", () => ({$Y, Bp, Ct, Ea, Ep, Ft, G8, Hi, IaA, Jn, Lt, M, Mc, Mr, NQ, NTA, Ot, Pv, QS, RE, SaA, Sc, Sr, TaA, Ut, Vl, Vs, Vv, WC, XY, Xi, Zo, _A, _aA, ai, b7, baA, eT, ee, fs, gT, jB, kTA, laA, mQ, ma, naA, o, oA, oT, pr, qv, rQ, sy, tT, vE, vQ, vaA, wr, x8, zv}));
+const $TA = ywClassicProfile("$TA");
+const u5A = ywClassicProfile("u5A");
+const ywClassicResidence = ywViewGroup("./os/classic/residence.mjs", () => ({Ci, Ct, Ft, Hi, Jl, Jn, KC, Lt, M, MoA, Mr, NQ, NoA, Ot, PsA, QG, Sb, Sr, To, Vs, Xh, YoA, Zo, _A, ag, ai, deferredScene, eG, ee, fs, kQ, koA, ks, o, oA, paA, so, wr}));
+const T_A = ywClassicResidence("T_A");
+const hV = ywClassicResidence("hV");
+const ywClassicPet = ywViewGroup("./os/classic/pet.mjs", () => ({LTA, M, MTA, To, _A, ai, o, oA}));
+const yWA = ywClassicPet("yWA");
+const ywClassicMarket = ywViewGroup("./os/classic/market.mjs", () => ({CT, Ct, Jl, Jn, KC, Lt, M, Mc, Mr, Ol, Ot, Qr, Sb, Tl, Vl, Xi, YoA, _A, ai, ee, fs, hDA, i1, o, oA, rn, so, wn, zI}));
+const QHA = ywClassicMarket("QHA");
+const QWA = ywClassicMarket("QWA");
+const ywClassicServices = ywViewGroup("./os/classic/services.mjs", () => ({AT, Ci, Lt, M, NQ, Ot, Rb, Vs, _A, aQ, ai, ee, fM, fh, ks, lQ, lT, o, oA, up, ywTestProvider}));
+const PHA = ywClassicServices("PHA");
+const zHA = ywClassicServices("zHA");
 function YWA() {
   const e = ia(), A = Ct(), t = Lt((i) => i.incoming);
   return M.useEffect(() => {
@@ -59061,7 +56851,31 @@ function loadWarmthScenes() {
   return sceneTask;
 }
 function deferredScene(name) {
-  return function WarmthScene(props) {
+  // Room edits stay mounted if a power or network preference changes.
+  // A user can always opt in to this room, even after a failed probe.
+  if (name === "home") {
+    return function Room(props) {
+      const [opened, setOpened] = M.useState(false);
+      const ready = useSceneGraphics();
+      M.useEffect(() => { if (ready) setOpened(true); }, [ready]);
+      if (opened) return o.jsx(WarmthScene, props);
+      let language;
+      try { language = window.WarmthI18n?.lang?.() || localStorage.getItem("warmth.lang"); } catch {}
+      const [light, preparing, open] = ({
+        "zh-Hans": ["轻量显示已开启，家具和留言仍可查看。","正在准备房间…","打开 3D 房间"],
+        en: ["Lightweight view. Furniture and notes are still available.","Preparing room…","Open 3D room"],
+        ja: ["軽量表示中も家具やメモを確認できます。","部屋を準備中…","3D の部屋を開く"],
+        ko: ["간편 보기에서도 가구와 메모를 확인할 수 있어요.","방 준비 중…","3D 방 열기"]
+      })[language] || ["目前使用輕量顯示，可直接查看家具和留言。","正在準備房間…","開啟 3D 房間"];
+      return o.jsxs("div", { className: "r3d-loading r3d-preview",
+        style: { alignContent: "center", gap: 16, textAlign: "center", padding: 20 }, children: [
+        o.jsx("span", { role: "status", children: ready === false ? light : preparing }),
+        o.jsx("button", { type: "button", className: "btn", onClick: () => setOpened(true), children: open })
+      ] });
+    };
+  }
+  return WarmthScene;
+  function WarmthScene(props) {
     const [views, setViews] = M.useState(() => loadedScenes);
     const [retry, setRetry] = M.useState(0);
     const [failed, setFailed] = M.useState(false);

@@ -21,11 +21,8 @@ window.WOS?.bindPageAdapter?.('Clock', function ({
   W.adapt('Clock', function (inst) {
     var doc = document;
     if (doc.getElementById('wos-clock-type')) return;
-    var link = doc.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Noto+Serif+TC:wght@900&family=Noto+Serif+JP:wght@900&display=swap';
-    doc.head.appendChild(link);
-    var SERIF = '"Cormorant Garamond","Noto Serif TC","Songti TC",Georgia,serif';
+    // WarmthLatin 是 bridge.css 隨站提供的 Cormorant Garamond。
+    var SERIF = '"WarmthLatin","Cormorant Garamond","Noto Serif TC","Songti TC",Georgia,serif';
     var MIN = '"Noto Serif TC","Noto Serif JP","Songti TC","Hiragino Mincho ProN","PMingLiU",serif';
     var st = doc.createElement('style');
     st.id = 'wos-clock-type';

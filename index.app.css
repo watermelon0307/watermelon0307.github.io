@@ -5,3 +5,41 @@
 .yw-view-state{margin:auto;max-width:28rem;padding:1.5rem max(1rem,env(safe-area-inset-left)) max(1.5rem,env(safe-area-inset-bottom));text-align:center;line-height:1.55;color:inherit}
 .yw-view-state button{display:inline-block;min-height:44px;padding:.5rem 1rem;margin:.4rem;border-radius:1rem;border:1px solid currentColor;background:transparent;color:inherit;font:inherit;cursor:pointer}
 .yw-view-state button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+/* The clipped scanline used to sample the entire application underneath
+   a moving mask. Preserve its gradient without another full-screen filter. */
+:root[data-ui=cyber] #root>.app::before{backdrop-filter:none;-webkit-backdrop-filter:none}
+#root :is(.cy-backdrop,.ui-backdrop)[data-paused] *{animation:none!important}
+#root>.app:has(>.cy-backdrop[data-paused])::before{content:none}
+#root>.app:has(>.cy-backdrop[data-paused]) .topbar::after,
+#root>.app:has(>.cy-backdrop[data-paused]) .topbar .title::before{animation:none!important}
+:root[data-fluid-clear] #root :is(.topbar,.card,.dress-item,.cover-cta){backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+@media(prefers-reduced-motion:reduce){
+  #root :is(.cy-backdrop,.ui-backdrop) *,#root>.app::before,#root .topbar::after,#root .topbar .title::before{animation:none!important}
+}
+/* Repeating glass on each moving card is expensive. Keep the glass on
+   navigation, sheets and custom chat bubbles. Preserve each card's own fill. */
+#root .page :is(.card,.dress-item,.post,.mem,.fp,.set-row):not(.chatroom *,.sheet *){
+  backdrop-filter:none;-webkit-backdrop-filter:none
+}
+/* Only translate the repeating texture. The perspective and mask stay put. */
+@media(prefers-reduced-motion:no-preference){
+  :root[data-fx=full] #root .cy-backdrop:not([data-paused]) .grid{
+    animation:none;background:none;overflow:hidden
+  }
+  :root[data-fx=full] #root .cy-backdrop:not([data-paused]) .grid::before{
+    content:"";position:absolute;inset:-44px 0 0;
+    background:linear-gradient(rgba(25,240,255,.55) 1px,transparent 1px) 0 0 / 44px 44px,
+               linear-gradient(90deg,rgba(255,43,214,.42) 1px,transparent 1px) 0 0 / 44px 44px;
+    animation:yw-grid 2.4s linear infinite
+  }
+  @keyframes yw-grid{to{transform:translateY(44px)}}
+}
+.ywc-chat-btn { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; display: grid; place-items: center; color: var(--accent, var(--ywc-cyan,#71cfe8)); cursor: pointer; border: 0; border-radius: 50%; background: transparent; transition: transform .16s, background-color .16s; }
+.ywc-chat-btn:hover { background: var(--accent-soft, rgba(113,207,232,.1)); }
+.ywc-chat-btn:active { transform: scale(.92); }
+@media (max-width:380px) {
+  .ywc-chat-btn { flex-basis: 40px; width: 40px; }
+}
+@media (prefers-reduced-motion:reduce) {
+.ywc-chat-btn { transition:none !important; }
+}

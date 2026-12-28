@@ -141,8 +141,9 @@
   // ---------- 自己匯入的音樂（只在這台裝置） ----------
   const LDB = 'warmth-ost-local', LST = 'tracks', MAX_LOCAL = 40, MAX_BYTES = 40 * 1024 * 1024;
   const LPAL = [['#C9C3DA', '#5B4C8E'], ['#FF9AB0', '#7B3A6E'], ['#9FC4FF', '#2D3F7A'], ['#FFD0A0', '#A0523A'], ['#A8F0DC', '#2F6B73'], ['#E0B8FF', '#4A2E7A']];
-  let ldbP = null;
+  let ldbP = null, retired = false;
   function ldb() {
+    if (retired) return Promise.reject(Error('已切換帳號'));
     if (ldbP) return ldbP;
     ldbP = new Promise((res, rej) => {
       let r; try { r = indexedDB.open(LDB, 1); } catch (e) { rej(e); return; }
@@ -153,19 +154,61 @@
   }
   function ltx(mode, fn) {
     return ldb().then((d) => new Promise((res, rej) => {
+      if (retired) return rej(Error('已切換帳號'));
       const t = d.transaction(LST, mode), out = fn(t.objectStore(LST));
       t.oncomplete = () => res(out && 'result' in out ? out.result : undefined);
-      t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('存不進去（空間不夠？）'));
+      // The request fails before the transaction exposes its error.
+      // Never retry a write until the first transaction has rolled back.
+      let error;
+      t.onerror = (event) => { error ||= event.target?.error; };
+      t.onabort = () => rej(error || t.error || new Error('存不進去（空間不夠？）'));
     }));
   }
+  async function storeLocal(record) {
+    try {
+      return await ltx('readwrite', st => st.add(record));
+    } catch (error) {
+      // Some WebKit data stores allow ArrayBuffers but cannot commit
+      // Blobs. Only retry that specific failure, never a quota error,
+      // permission denial or duplicate key. Leave existing rows intact.
+      if (error?.name !== 'DataCloneError' &&
+          !(error?.name === 'UnknownError' && /blob|file data/i.test(error.message))) throw error;
+    }
+    const {blob, ...info}=record;
+    const bytes=await blob.arrayBuffer();
+    if (bytes.byteLength !== info.size) throw Error('音檔讀取不完整，請重新選擇');
+    await ltx('readwrite', st => st.add({...info, bytes, mediaType:blob.type}));
+  }
   function mkLocal(r) {
-    return Object.freeze({ id: r.id, name: r.name, sub: r.sub || '我匯入的', dur: r.dur || 0, a: r.a, b: r.b, local: true, url: URL.createObjectURL(r.blob) });
+    // A library entry is metadata until a player actually asks for it.
+    // Keep the same public URL for as long as a deck holds the file.
+    const track = Object.freeze({ id:r.id, name:r.name, sub:r.sub || '我匯入的',
+      dur:r.dur || 0, a:r.a, b:r.b, at:r.at, size:r.size, local:true,
+      get url() {
+        if (retired || TR[r.id] !== track) return '';
+        if (!localURLs.has(r.id)) localURLs.set(r.id, URL.createObjectURL(r.blob));
+        return localURLs.get(r.id);
+      }
+    });
+    return track;
+  }
+  const localURLs = new Map();
+  function releaseLocal(id) {
+    if (!localURLs.has(id) || decks.some(d => d.id === id)) return;
+    try { URL.revokeObjectURL(localURLs.get(id)); } catch {}
+    localURLs.delete(id);
   }
   function relist() { TRACKS = BUILTIN.concat(Object.values(TR).filter((t) => t.local).sort((x, y) => (x.at || 0) - (y.at || 0))); }
   function durOf(blob) {
     return new Promise((res) => {
       const a = new Audio(), u = URL.createObjectURL(blob);
-      const done = (v) => { clearTimeout(t); try { URL.revokeObjectURL(u); } catch { /* 略過 */ } res(v); };
+      const done = (v) => {
+        clearTimeout(t);
+        a.onloadedmetadata = a.onerror = null;
+        try { a.removeAttribute('src'); a.load(); } catch {}
+        try { URL.revokeObjectURL(u); } catch {}
+        res(v);
+      };
       const t = setTimeout(() => done(0), 8000);
       a.preload = 'metadata';
       a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? Math.round(a.duration) : 0);
@@ -173,15 +216,31 @@
       a.src = u;
     });
   }
-  const localReady = ltx('readonly', (st) => st.getAll()).then((rows) => {
-    (rows || []).sort((x, y) => (x.at || 0) - (y.at || 0)).forEach((r) => { if (r && LOCAL_RE.test(r.id) && r.blob) { const t = mkLocal(r); TR[t.id] = Object.assign({ at: r.at, size: r.size }, t); } });
-    relist();
-  }).catch(() => { /* 這台不能用 IndexedDB：只有內建的歌 */ }).then(() => { lastSig = ''; sync(); });
+  // The default shell and unrelated apps need neither the import
+  // database nor any file handles. Share one read when they are needed.
+  let library;
+  function localReady() {
+    if (!library) library = ltx('readonly', st => st.getAll()).then(rows => {
+      if (retired) return;
+      for (const r of rows || []) {
+        if (!r || !LOCAL_RE.test(r.id)) continue;
+        if (!r.blob && r.bytes instanceof ArrayBuffer && r.bytes.byteLength === r.size && r.size <= MAX_BYTES) {
+          r.blob = new Blob([r.bytes],{type:r.mediaType || 'audio/mpeg'});
+          delete r.bytes;
+        }
+        if (r.blob instanceof Blob) TR[r.id] = mkLocal(r);
+      }
+      relist();
+    }).catch(() => { /* 這台不能用 IndexedDB：只有內建的歌 */ })
+      .then(() => { lastSig = ''; sync(); });
+    return library;
+  }
   /** 匯入音檔（File 陣列）：回傳 { added: [曲目], skipped: [{ name, why }] } */
   async function addLocal(files) {
-    await localReady;
+    await localReady();
     const added = [], skipped = [];
     for (const f of [...(files || [])]) {
+      if (retired) throw Error('已切換帳號');
       const nm = String((f && f.name) || '').replace(/\.[^.]+$/, '').trim().slice(0, 40) || '我的音樂';
       if (!f || !(f.type ? /^audio\//.test(f.type) : /\.(mp3|m4a|aac|ogg|oga|wav|flac)$/i.test(f.name || ''))) { skipped.push({ name: nm, why: '不是音樂檔' }); continue; }
       if (f.size > MAX_BYTES) { skipped.push({ name: nm, why: '超過 40MB' }); continue; }
@@ -191,10 +250,15 @@
       if (dur < 0) { skipped.push({ name: nm, why: '這台裝置播不了這個格式' }); continue; }
       const id = 'u-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const pal = LPAL[(Object.values(TR).filter((t) => t.local).length) % LPAL.length];
-      const blob = new Blob([await f.arrayBuffer()], { type: f.type || 'audio/mpeg' });
+      const blob = new Blob([f], { type: f.type || 'audio/mpeg' });
       const rec = { id, name: nm, sub: '我匯入的', dur, a: pal[0], b: pal[1], blob, size: f.size, at: Date.now() };
-      try { await ltx('readwrite', (st) => st.put(rec)); } catch (e) { skipped.push({ name: nm, why: (e && e.message) || '存不進去' }); continue; }
-      const t = Object.assign({ at: rec.at, size: rec.size }, mkLocal(rec));
+      try { await storeLocal(rec); } catch (e) {
+        const reason=e?.name==='QuotaExceededError' ? '儲存空間不足，原有音檔已保留' : '無法儲存音檔，請檢查瀏覽器儲存權限';
+        skipped.push({name:nm, why:reason});
+        continue;
+      }
+      if (retired) throw Error('已切換帳號');
+      const t = mkLocal(rec);
       TR[id] = t; added.push(t);
     }
     relist(); lastSig = ''; sync(); emit();
@@ -202,17 +266,21 @@
   }
   /** 刪掉匯入的歌：用到它的 App 換回預設 */
   async function removeLocal(id) {
+    if (LOCAL_RE.test(id)) await localReady();
     const t = TR[id];
     if (!t || !t.local) return false;
     await ltx('readwrite', (st) => st.delete(id));
+    if (retired) return false;
     if (override === id) override = null;
+    if (baseId === id) baseId = null;
+    if (finished === id) finished = null;
     for (const d of decks) if (d.id === id) { try { d.el.pause(); d.el.removeAttribute('src'); d.el.load(); } catch { /* 略過 */ } d.id = null; d.lv = 0; d.to = 0; if (cur === d) cur = null; }
     delete pos[id]; savePos();
     let ch = false;
     for (const k of Object.keys(C.map)) if (C.map[k] === id) { delete C.map[k]; ch = true; }
     if (ch) writeCfg();
     delete TR[id];
-    try { URL.revokeObjectURL(t.url); } catch { /* 略過 */ }
+    releaseLocal(id);
     relist(); lastSig = ''; sync(); emit();
     return true;
   }
@@ -247,7 +315,7 @@
   let micPend = 0, micT = 0, micIdle = 0;
   const pos = (() => { try { return JSON.parse(sessionStorage.getItem(POS_KEY) || '{}') || {}; } catch { return {}; } })();
   const decks = [mkDeck(), mkDeck()];
-  let cur = null;
+  let cur = null, selected = null;
 
   function mkDeck() {
     const el = new Audio();
@@ -308,13 +376,15 @@
     if (moving) tickT = setTimeout(tick, 33);
   }
   function park(d) {   // 換下來的那台：30 秒沒再用就放掉音檔（省記憶體和連線），播到哪裡已經記下來
-    clearTimeout(d.idleT);
+    if (d.idleT) return;
     d.idleT = setTimeout(() => {
       d.idleT = 0;
       if (d === cur || d.to > 0 || !d.id || !d.el.paused) return;
       remember(d);
+      const previous = d.id;
       d.id = null; d.seek = null;
       try { d.el.removeAttribute('src'); d.el.load(); } catch { /* 略過 */ }
+      releaseLocal(previous);
     }, 30000);
   }
   function remember(d) {
@@ -327,12 +397,14 @@
   function load(d, id, fromStart) {
     remember(d);
     try { d.el.pause(); } catch { /* 略過 */ }
+    const previous = d.id;
     d.id = id; d.lv = 0; d.to = 0;
     d.el.loop = C.mode === 'loop';
-    d.el.preload = unlocked ? 'auto' : 'metadata';
+    d.el.preload = 'auto';
     const t = fromStart || !C.resume ? 0 : (pos[id] || 0);
     d.seek = t > 1 ? t : null;
     d.el.src = TR[id].url;
+    releaseLocal(previous);
     apply(d);
   }
   function start(d) {
@@ -423,10 +495,12 @@
     if (!C.on) return null;
     if (page === 'OST') return baseId;   // 在配樂設定頁：維持剛剛在播的那首
     const id = trackFor(page);
+    if (!library && LOCAL_RE.test(id) && !document.hidden) void localReady();
     return id && id !== 'none' && TR[id] ? id : null;
   }
   let syncing = false, again = false;
   function sync() {
+    if (retired) return;
     if (syncing) { again = true; return; }
     syncing = true;
     try {
@@ -438,7 +512,15 @@
       if (id && id === finished && !override) id = null;   // 播一次：播完就安靜，換 App 再回來才重播
       const block = blockReason();
       let d = id ? decks.find((x) => x.id === id) : null;
-      if (id && !d) { d = decks[0].lv <= decks[1].lv ? decks[0] : decks[1]; load(d, id, id === override); }
+      // Resolving the current selection must not open a stream. In
+      // particular, preload="metadata" can still transfer a whole file.
+      selected = id;
+      if (id && !d && unlocked && !block) {
+        const [a,b] = decks;
+        d = decks.find(x => !x.id) ||
+          (a.lv === b.lv ? (cur === a ? b : a) : a.lv < b.lv ? a : b);
+        load(d, id, id === override);
+      }
       if (d) { clearTimeout(d.idleT); d.idleT = 0; }
       for (const x of decks) {
         if (x !== d && x.id && x.el.paused) park(x);
@@ -447,7 +529,7 @@
       }
       cur = d;
       if (d && d.to > 0 && d.el.paused) start(d);
-      kick();
+      if (decks.some(x => x.lv !== x.to || (!x.to && !x.el.paused))) kick();
       notify(page, id, block);
     } finally { syncing = false; }
     if (again) { again = false; sync(); }
@@ -479,6 +561,7 @@
     if (p && p.then) p.then(() => done(true), () => done(false)); else done(false);
   }
   function poke(e) {
+    if (retired) return;
     // 已關閉配樂時，聊天、打字等操作不用建立 AudioContext 或播放靜音檔。明確試聽例外。
     if (!C.on && !override) return;
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊不算（也解不了瀏覽器的自動播放限制）
@@ -597,8 +680,8 @@
 
   // ---------- 通知：設定頁、鎖定畫面的「正在播放」、有自己音樂的畫面 ----------
   function state() {
-    const d = cur, t = d && d.id ? TR[d.id] : null;
-    let at = 0, dur = t ? t.dur : 0;
+    const d = cur, t = selected ? TR[selected] : null;
+    let at = t && C.resume && !override ? pos[t.id] || 0 : 0, dur = t ? t.dur : 0;
     try { if (d && d.el.src !== SILENT) { at = d.el.currentTime || 0; if (Number.isFinite(d.el.duration) && d.el.duration > 0) dur = d.el.duration; } } catch { /* 略過 */ }
     return {
       on: C.on, page: lastPage, pageName: APP[lastPage] ? APP[lastPage].name : lastPage === 'OST' ? 'App 配樂' : '',
@@ -670,14 +753,41 @@
   // 畫面還在載入（字型、圖片慢）時就先聽它的點擊：不等 load，不然第一個畫面（例如剛進來的角色創建）點了也解不開聲音
   const hookAll = () => { for (const f of document.querySelectorAll('iframe')) { try { const w = f.contentWindow; if (w && w.document && w.location.href !== 'about:blank') hook(w); } catch { /* 跨網域 */ } } };
   hookAll();
-  setInterval(hookAll, 1000);
+  // bridge.js registers during parsing. The capture listener above
+  // covers plain frames, including those added after shell startup.
+  window.addEventListener('pageshow', hookAll);
   new MutationObserver(() => sync()).observe(html, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) decks.forEach((d) => { remember(d); if (d.lv > 0 || !d.el.paused) { d.lv = 0; d.to = 0; apply(d); try { d.el.pause(); } catch { /* 略過 */ } } });
     else if ((C.on || override) && ctx && ctx.state !== 'running') { try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch { /* 略過 */ } }
     sync();
   });
-  window.addEventListener('pagehide', () => { decks.forEach(remember); try { sessionStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch { /* 略過 */ } });
+  // The old shell can briefly remain alive during an identity switch.
+  // Stop output and drop only runtime handles, never the stored tracks.
+  document.addEventListener('yw:owner-leaving', () => {
+    retired = true;
+    clearTimeout(tickT);
+    clearTimeout(posT);
+    cur = selected = override = baseId = finished = null;
+    for (const d of decks) {
+      clearTimeout(d.idleT);
+      d.id = null; d.lv = d.to = 0;
+      try { d.el.pause(); d.el.removeAttribute('src'); d.el.load(); } catch {}
+    }
+    for (const id of localURLs.keys()) releaseLocal(id);
+    for (const t of TRACKS) if (t.local) delete TR[t.id];
+    relist();
+    listeners.clear();
+    ldbP?.then(db => db.close()).catch(() => {});
+    try { ctx?.close()?.catch(() => {}); } catch {}
+    if (sessOn) try {
+      const ms = navigator.mediaSession;
+      ms.metadata = null;
+      ms.playbackState = 'none';
+      for (const action of ['play','pause','stop']) ms.setActionHandler(action,null);
+    } catch {}
+  },{once:true});
+  window.addEventListener('pagehide', () => { if (retired) return; decks.forEach(remember); try { sessionStorage.setItem(POS_KEY, JSON.stringify(pos)); } catch { /* 略過 */ } });
   window.addEventListener('storage', (e) => { if (e.key === KEY) { C = readCfg(); decks.forEach((d) => { d.el.loop = C.mode === 'loop'; apply(d); }); lastSig = ''; sync(); } });
   setTimeout(() => { hookAll(); sync(); }, 0);
 
@@ -703,7 +813,7 @@
     version: '1.0.0',
     get tracks() { return TRACKS; },
     /** 匯入自己的音樂（只存在這台裝置）、刪掉、等本機的歌讀好 */
-    addLocal, removeLocal, localReady,
+    addLocal, removeLocal, get localReady() { return localReady(); },
     isLocal: (id) => !!(TR[id] && TR[id].local),
     apps: APPS,
     groups: GROUPS,

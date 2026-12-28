@@ -2020,7 +2020,53 @@
     };
   }
 
+  // 僅接受隨網站附上的字型。裝置黑體可直接排版，特殊字型等畫面要用才載入。
+  // 字型表由 chizu/fonts 提供，unicode-range 讓瀏覽器自行挑選需要的分片。
+  const typefaces = new Map();
+  function failedTypeface(name) {
+    // 一個字型只等一次重連或重開，避免失敗後在每次輸入時重試。
+    const retry = () => {
+      if (detached || gated() || document.hidden) return;
+      window.removeEventListener('online',retry);
+      for (const type of events) document.removeEventListener(type,retry);
+      typefaces.delete(name);
+      useTypeface(name);
+    };
+    const events = ['visibilitychange','wos:shown','wos:uncovered'];
+    window.addEventListener('online',retry);
+    for (const type of events) document.addEventListener(type,retry);
+  }
+  function useTypeface(name) {
+    if (name !== 'hand' && name !== 'round' && name !== 'serif') return;
+    if (typefaces.has(name)) return;
+    if (name === 'serif') {
+      if (!window.FontFace || !document.fonts) return;
+      try {
+        const url = new URL('fonts/warmth-serif-400.woff2', script?.src || location.href);
+        const face = new FontFace('Noto Serif TC', 'local("Noto Serif TC"), local("Songti TC"), url("' + url.href + '")', { display:'swap' });
+        document.fonts.add(face);
+        typefaces.set(name,face);
+        face.loaded.catch(() => {
+          document.fonts.delete(face);
+          failedTypeface(name);
+        });
+      } catch { /* 舊版瀏覽器仍可使用系統明體 */ }
+      return;
+    }
+    const link = document.createElement('link');
+    const file = name === 'hand' ? 'iansui' : 'huninn';
+    link.rel = 'stylesheet';
+    link.href = new URL('../chizu/fonts/' + file + '.css', script?.src || location.href).href;
+    link.onerror = () => {
+      link.remove();
+      failedTypeface(name);
+    };
+    typefaces.set(name,link);
+    document.head.appendChild(link);
+  }
+
   window.WOS = {
+    useTypeface,
     pageFile:pageFile,
     listenHost:listenHost, bindHost:bindHost, onOwnerChange:onOwnerChange, onVisibility:onVisibility,
     // 送出前的寫入日誌。只保存可重新編輯的純文字，不記錄悄悄話、工具或付款參數。

@@ -1,6 +1,6 @@
 /* 餘溫 B14：同住生活面板。非侵入聊天入口；狀態與金流只讀寫既有頁內 API。 */
-(() => {
-  "use strict";
+// One visit, one set of private state. The module itself is reusable.
+export function mount({id, signal, current, close}) {
   const $ = (selector, el = document) => el.querySelector(selector);
   const $$ = (selector, el = document) => [...el.querySelectorAll(selector)];
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
@@ -23,9 +23,9 @@
     ["ledger", "帳本", "wallet"], ["cook", "廚房", "cook"], ["care", "照護", "heart"],
   ];
   const S = {
-    open: false, loading: false, busy: "", error: "", uncertain: "", notice: "", altAt: 0,
-    charId: "", convId: "", data: null, tab: "home", houseId: "attic", confirmMoveOut: false,
-    returnFocus: null, choreDraft: null, choreDirty: false, lastCook: null,
+    loading: false, busy: "", error: "", uncertain: "", notice: "", altAt: 0,
+    charId: id, data: null, tab: "home", houseId: "attic", confirmMoveOut: false,
+    choreDraft: null, choreDirty: false, lastCook: null,
     cook: { recipeId: "tomato", cuts: 0, flipOffsetMs: null, flipStartedAt: 0, plating: "warm", actionId: null },
     care: { who: "ta", action: "porridge" },
   };
@@ -49,68 +49,16 @@
     return `<svg class="ywc-icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.spark}</svg>`;
   }
 
-  function toast(text, bad = false) {
-    $(".ywc-toast")?.remove();
-    const el = document.createElement("div");
-    el.className = `ywc-toast${bad ? " bad" : ""}`;
-    el.setAttribute("role", bad ? "alert" : "status");
-    el.textContent = text;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), 3200);
-  }
-
-  function ensureRoot() {
-    let root = $("#ywCohabRoot");
-    if (!root) { root = document.createElement("div"); root.id = "ywCohabRoot"; document.body.appendChild(root); }
-    return root;
-  }
-
-  function currentChatId() {
-    const match = location.hash.match(/#\/chat\/([^/?&#]+)/);
-    return match ? decodeURIComponent(match[1]) : "";
-  }
-
-  async function characterForConversation(convId) {
-    const response = await fetch(`/api/conversations/${encodeURIComponent(convId)}`);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || "找不到這段對話");
-    const id = body.characterId || body.character_id || body.participantId || (body.type === "direct" ? body.members?.[0] : null);
-    if (id) return id;
-    const characters = await (await fetch("/api/characters")).json();
-    const found = (Array.isArray(characters) ? characters : characters.characters || []).find((ch) => ch.conversationId === convId || ch.conversation_id === convId);
-    return found?.id || "";
-  }
-
-  async function openChat() {
-    const convId = currentChatId();
-    if (!convId) return toast("請先進入一位角色的聊天室", true);
-    S.returnFocus = document.activeElement;
-    S.convId = convId; S.open = true; S.loading = true; S.error = ""; S.data = null; S.charId = "";
-    render();
-    try {
-      const id = await characterForConversation(convId);
-      if (!id) throw new Error("群組聊天沒有單一同住對象，請從一對一聊天進入");
-      await openForCharacter(id, convId);
-    } catch (error) {
-      S.loading = false; S.error = error.message || "無法開啟同住生活"; render();
-    }
-  }
-
-  async function openForCharacter(id, convId = "") {
-    S.returnFocus ||= document.activeElement;
-    S.charId = id; S.convId = convId || S.convId; S.open = true; S.loading = true; S.error = ""; S.uncertain = ""; S.notice = "";
-    S.data = null; S.tab = "home"; S.confirmMoveOut = false; S.altAt = 0; S.choreDraft = null; S.choreDirty = false;
-    render();
-    await refresh();
-  }
-
-  function close() {
-    S.open = false; S.busy = ""; S.confirmMoveOut = false;
+  const host = document.createElement("div");
+  host.id = "ywCohabRoot";
+  document.body.appendChild(host);
+  const ensureRoot = () => host;
+  signal.addEventListener("abort", () => {
+    document.removeEventListener("keydown", trapFocus);
     document.body.classList.remove("ywc-open");
-    render();
-    const target = S.returnFocus; S.returnFocus = null;
-    if (target?.isConnected) setTimeout(() => target.focus({ preventScroll: true }), 0);
-  }
+    host.remove();
+    S.data = S.choreDraft = S.lastCook = null;
+  }, {once:true});
 
   function syncDraft() {
     if (!S.data) return;
@@ -120,34 +68,42 @@
   }
 
   async function refresh() {
-    if (!S.charId) return;
-    S.loading = !S.data; S.error = ""; S.uncertain = ""; render();
+    if (!current() || S.busy || S.loading) return;
+    S.loading = true; S.error = ""; render();
     try {
-      const response = await fetch(`/api/cohab/${encodeURIComponent(S.charId)}`);
+      const response = await fetch(`/api/cohab/${encodeURIComponent(S.charId)}`,{signal});
       const body = await response.json();
-      if (!response.ok) throw new Error(body.error || "同住狀態讀取失敗");
-      S.data = body; S.loading = false; syncDraft();
+      if (!current()) return;
+      if (!response.ok) throw new Error(body?.error || "同住狀態讀取失敗");
+      if (!body?.state || body.character?.id !== S.charId) throw new Error("無法核對角色，請重新讀取。");
+      S.data = body; S.uncertain = ""; syncDraft();
       if (body.state.status === "movedOut" && !["home", "ledger"].includes(S.tab)) S.tab = "home";
-      render();
     } catch (error) {
-      S.loading = false; S.error = error.message || "同住狀態讀取失敗"; render();
+      if (!current()) return;
+      S.error = error.message || "同住狀態讀取失敗";
+    } finally {
+      if (current()) { S.loading = false; render(); }
     }
   }
 
   async function perform(path, payload, label, success = "已保存") {
-    if (S.busy) return null;
+    if (!current() || S.loading || S.busy || S.uncertain) return null;
     S.busy = label; S.error = ""; S.notice = ""; S.uncertain = ""; S.altAt = 0; render();
-    let response;
+    let response, body;
     try {
       response = await fetch(`/api/cohab/${encodeURIComponent(S.charId)}${path}`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload || {}),
+        method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(payload || {}),
       });
+      body = await response.json();
+      if (!current()) return null;
+      if (!body || typeof body!=="object") throw Error("response");
+      if (response.ok && (!body?.state || body.character?.id !== S.charId)) throw Error("response");
     } catch {
+      if (!current()) return null;
       S.busy = ""; S.uncertain = label;
       S.error = `「${label}」的連線中斷，結果尚未確認。請先重新讀取狀態；系統不會自動重送，避免重複扣款或記錄。`;
       render(); return null;
     }
-    const body = await response.json().catch(() => ({}));
     S.busy = "";
     if (!response.ok) {
       S.error = body.error || `${label}失敗，請稍後再試`;
@@ -162,7 +118,7 @@
   }
 
   function button(action, label, style = "secondary", disabled = false, extra = "") {
-    const off = disabled || !!S.busy;
+    const off = disabled || !!S.busy || S.loading || (!!S.uncertain && action !== "refresh");
     return `<button type="button" class="ywc-btn ${style}" data-act="${action}" data-focus="${action}" ${off ? "disabled" : ""} ${extra}>${S.busy && extra.includes("data-primary-busy") ? '<span class="ywc-spinner"></span>' : ""}<span>${esc(label)}</span></button>`;
   }
 
@@ -390,9 +346,9 @@
   }
 
   function render() {
+    if (!current()) return;
     const root = ensureRoot();
-    document.body.classList.toggle("ywc-open", S.open);
-    if (!S.open) { root.innerHTML = ""; return; }
+    document.body.classList.add("ywc-open");
     const active = document.activeElement;
     const focusKey = active?.dataset?.focus || (active?.id && root.contains(active) ? active.id : "");
     const character = S.data?.character;
@@ -401,13 +357,15 @@
       const next = active?.id === focusKey ? $(`#${CSS.escape(focusKey)}`, root) : $(`[data-focus="${CSS.escape(focusKey)}"]`, root);
       next?.focus({ preventScroll: true });
     }
+    if (!root.contains(document.activeElement)) $(".ywc-close",root)?.focus({preventScroll:true});
   }
 
   async function handleAction(buttonEl) {
     const action = buttonEl.dataset.act;
-    if (!action || buttonEl.disabled) return;
+    if (!current() || !action || buttonEl.disabled) return;
     if (action === "close") return close();
     if (action === "refresh") return refresh();
+    if (S.loading || S.busy || S.uncertain) return;
     if (action === "ask-move-out") { S.confirmMoveOut = true; render(); return; }
     if (action === "cancel-move-out") { S.confirmMoveOut = false; render(); return; }
     if (action === "go-friction") { S.tab = "chores"; S.error = ""; render(); return; }
@@ -516,6 +474,7 @@
       if (event.target.hasAttribute("data-ywc-backdrop")) { close(); return; }
       const tab = event.target.closest("[data-tab]");
       if (tab && root.contains(tab) && !tab.disabled) {
+        if (S.uncertain || S.busy || S.loading) return;
         S.tab = tab.dataset.tab; S.error = ""; S.notice = ""; S.confirmMoveOut = false; render(); return;
       }
       const house = event.target.closest("[data-house]");
@@ -548,9 +507,8 @@
     });
   }
 
-  document.addEventListener("keydown", (event) => {
-    if (!S.open) return;
-    if (event.key === "Escape") { event.preventDefault(); close(); return; }
+  function trapFocus(event) {
+    if (!current()) return;
     if (event.key !== "Tab") return;
     const root = ensureRoot();
     const focusable = $$("button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), summary, [tabindex]:not([tabindex='-1'])", root).filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
@@ -558,36 +516,14 @@
     const first = focusable[0], last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  });
-
-  function ensureChatButton() {
-    const convId = currentChatId();
-    if (!convId) return;
-    const composer = $(".composer.glass") || $(".composer");
-    if (!composer || $(".ywc-chat-btn", composer)) return;
-    const buttonEl = document.createElement("button");
-    buttonEl.type = "button"; buttonEl.className = "ywc-chat-btn";
-    buttonEl.setAttribute("aria-label", "同住生活"); buttonEl.title = "同住生活・看房、家務、帳本與日常";
-    buttonEl.innerHTML = icon("home", 21);
-    buttonEl.addEventListener("click", () => void openChat());
-    const plus = $(".cbtn.plus", composer);
-    composer.insertBefore(buttonEl, plus || composer.firstChild);
   }
 
-  globalThis.__ywCohab = {
-    get open() { return S.open; }, get busy() { return S.busy; }, get tab() { return S.tab; },
-    get characterId() { return S.charId; }, get snapshot() { return S.data; },
-    openForCharacter: (id) => openForCharacter(id), close,
-  };
-
   wire();
-  let queued = false;
-  const observer = new MutationObserver(() => {
-    if (queued) return; queued = true;
-    setTimeout(() => { queued = false; ensureChatButton(); }, 180);
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  addEventListener("hashchange", () => { if (S.open && currentChatId() !== S.convId) close(); setTimeout(ensureChatButton, 180); });
-  document.addEventListener("DOMContentLoaded", () => setTimeout(ensureChatButton, 350), { once: true });
-  setTimeout(ensureChatButton, 600);
-})();
+  document.addEventListener("keydown", trapFocus);
+  return {
+    ready: refresh(),
+    get busy() { return S.busy; },
+    get tab() { return S.tab; },
+    get snapshot() { return S.data; }
+  };
+}

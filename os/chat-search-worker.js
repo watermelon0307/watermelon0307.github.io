@@ -4,6 +4,7 @@
 // every candidate against the current database and visibility predicates.
 'use strict';
 importScripts('./chat-search.js');
+const decoder=new TextDecoder('utf-8',{fatal:true});
 const pages=[];
 let footprint=0, count=0, overflow=false;
 const MAX_ROWS=128000;
@@ -22,7 +23,10 @@ function append(batch) {
   for (let i=0; i<batch.length; i++) {
     const {pos,content,sub,caption}=batch[i];
     if (!Number.isSafeInteger(pos)) return false;
-    const normal=WarmthSearch.fold(content+' '+sub);
+    // These code points already match the shared NFKC, case and
+    // kana folding rules. Mixed or combining text takes the full path.
+    const normal=sub==='' && /^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]*$/.test(content)
+      ? content+' ' : WarmthSearch.fold(content+' '+sub);
     const k=i*3;
     ids[i]=pos;
     offsets[k]=size;
@@ -100,8 +104,22 @@ function appendPage(packed) {
 }
 onmessage=({data})=>{
   const {id,batch,needle,includeCaption}=data;
-  if (batch || data.packed!=null) {
-    const value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
+  if (batch || data.packed!=null || data.buffers) {
+    let value=false;
+    try {
+      if (data.buffers) {
+        if (!Array.isArray(data.buffers) || !data.buffers.length || data.buffers.length>4)
+          throw Error('invalid page count');
+        let visible=0;
+        for(const part of data.buffers) {
+          if (!(part instanceof Uint8Array) || !part.length) throw Error('invalid page');
+          const page=appendPage(decoder.decode(part).replaceAll('\x1e',','));
+          if (!page) throw Error('invalid search block');
+          visible+=page.visible;
+        }
+        value={visible};
+      } else value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
+    } catch { /* Reject the entire hint on bad UTF-8. SQL remains authoritative. */ }
     if (!value) { overflow=true;pages.length=0;outliers.length=0; }
     postMessage({id,value});
   } else postMessage({id,value:search(needle,includeCaption)});

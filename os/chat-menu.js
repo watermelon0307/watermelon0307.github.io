@@ -1074,8 +1074,10 @@
               (provider && provider.value !== original.prov);
             if (!inst.__editDraft?.(example)) return flash('請回到聊天後再試');
             if (changed) return flash('已填入草稿，請先處理尚未儲存的聊天設定');
-            closeSheet();
-            inst.setState({prof:false});
+            // Hand focus to the composer, not the button behind the closing card.
+            closeSheet(true);
+            inst.setState({prof:false, toComposer:true});
+            field.focus({preventScroll:true});
             flash('已填入草稿，確認後再送出');
             return;
           }

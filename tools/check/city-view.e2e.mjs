@@ -42,7 +42,8 @@ try {
 
   assert.deepEqual(seen, []);
   standalone = true;
-  await page.goto(url + '#/city', {waitUntil:'domcontentloaded'});
+  await page.goto(url + '#/me', {waitUntil:'domcontentloaded'});
+  await page.locator('#root [data-ywd="closet"]').click();
   const alert = page.locator('#root .yw-view-state[role="alert"]');
   await alert.waitFor();
   await page.evaluate(() => {
@@ -54,6 +55,10 @@ try {
   await page.waitForSelector('#root .city-page');
   await page.waitForFunction(() => window.draws > 0 && window.__warmthCloset && window.__neonIso && window.__neonGalgame);
   assert.equal(seen.filter(s => s === failedAsset).length, 2);
+  // No tabs on the welcome screen. A page mount alone must not open
+  // a hidden panel or make a second set of data requests.
+  assert.equal(await page.locator('#root .ywc-tabbtn').count(),0);
+  assert.equal(await page.evaluate(() => window.__warmthCloset.open),false);
   assert.equal(new Set(seen).size,10);
   assert.equal(seen.length,11);
   await page.evaluate(() => {location.hash = '#/me/about';});
@@ -75,7 +80,8 @@ try {
   // restore a route the user has left. Coming back reuses the same files.
   interrupted = true;
   const pending = page.waitForRequest('**/neon-upgrade.js');
-  await page.goto(url+'#/city',{waitUntil:'domcontentloaded'});
+  await page.goto(url+'#/me',{waitUntil:'domcontentloaded'});
+  await page.locator('#root [data-ywd="iso"]').click();
   await pending;
   await page.waitForSelector('#root .yw-view-state[aria-busy=true]');
   await page.evaluate(() => {location.hash = '#/me/about';});
@@ -87,6 +93,16 @@ try {
   const order = await page.evaluate(() =>
     [...document.querySelectorAll('link[href*="neon-"],link[href*="yw-closet"]')].map(l => new URL(l.href).pathname)
   );
+  // After leaving via another route, even a late ready signal for the
+  // original destination cannot activate it on the next visit.
+  await page.evaluate(() => {
+    const ready = document.createElement('button');
+    ready.className = 'nrpg-iso-toggle';
+    document.querySelector('#root .city-page').append(ready);
+    window.dispatchEvent(new Event('warmth:city-draw'));
+    ready.remove();
+  });
+  assert.equal(await page.evaluate(() => window.__neonIso.active),false);
   assert.deepEqual(order, ['/neon-upgrade.css','/neon-rpg.css','/neon-iso25d.css','/neon-galgame.css','/yw-closet.css']);
   assert.deepEqual(errors,[]);
   console.log('City modules load on demand, retry only the failed file and release observers.');

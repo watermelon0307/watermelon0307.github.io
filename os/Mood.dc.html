@@ -15,8 +15,6 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
@@ -235,6 +233,7 @@ class Component extends DCLogic {
   })();
   later(ms, fn) { const t = setTimeout(fn, ms); this.timers.push(t); return t; }
   componentDidMount() {
+    window.WOS?.useTypeface?.('hand');
     const S = this.store();
     if (S) this.offs.push(S.on(() => this.loadMine()));
     this.loadMine(true);

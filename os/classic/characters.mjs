@@ -637,23 +637,280 @@ export function create({A5A, CS, Ci, Ct, DJA, Db, EM, Ft, Gb, H8, Hi, HjA, IT, I
       }) })] }, dA);
     })] }, cA))] })] });
   }
-  function V_A() {
-    const { id: e = "" } = Zo(), A = Ct(), [t, i] = M.useState(null), [n, s] = M.useState(""), [a, r] = M.useState(""), [g, I] = M.useState(0), C = M.useRef(null);
-    M.useEffect(() => {
-      oA.get(`/api/characters/${e}`).then((c) => {
-        i(c), s(c.data.distilled ?? "");
-      }), oA.get(`/api/characters/${e}/memories`).then((c) => I((c.rules ?? []).filter((E) => E.source === "ooc").length)).catch(() => {
+  // One writer per open character. The scope also changes after a save
+  // import. A quick return waits for the previous write before reading.
+  const personaWrites = new Map();
+  function openPersona(id, publish) {
+    const scope = oA.editScope(), slot = JSON.stringify([scope,id]);
+    const key = "warmth.persona.draft.1." + slot;
+    const path = "/api/characters/" + encodeURIComponent(id) + "?view=persona-editor";
+    const reader = new AbortController(), writer = new AbortController();
+    let role, text = "", comparison, status = "loading", message = "";
+    let active = true, retired = false, composing = false, saving = false, queued = false;
+    let timer, checkpoint, volatile = false;
+    const current = () => !retired && scope && scope === oA.editScope() && window.YWIdn?.isCurrent?.() !== false;
+    const valid = row => current() && row?.scope === scope && row.id === id &&
+      typeof row.text === "string" && (!role || row.createdAt === role.createdAt);
+    function show(next, note = "") {
+      status = next;
+      message = note;
+      if (active) publish({role, text, comparison, status, message, volatile});
+    }
+    function cancelTimers() {
+      clearTimeout(timer);
+      clearTimeout(checkpoint);
+    }
+    function retire() {
+      if (retired) return;
+      retired = true;
+      cancelTimers();
+      reader.abort();
+      writer.abort();
+      role = comparison = null;
+      text = "";
+      show("expired", "已切換存檔或帳號，請重新開啟這位角色。");
+    }
+    // Keep only unsaved input, scoped to this tab, account, save and
+    // character. Drafts never enter the AI memory, messages or a prompt.
+    function remember() {
+      clearTimeout(checkpoint);
+      if (!role || !current()) return;
+      try {
+        if (text === role.text && !saving && !comparison) sessionStorage.removeItem(key);
+        else sessionStorage.setItem(key, JSON.stringify({createdAt:role.createdAt, previous:role.text, text}));
+        volatile = false;
+      } catch { volatile = true; }
+    }
+    function restore() {
+      let draft;
+      try { draft = JSON.parse(sessionStorage.getItem(key)); } catch {}
+      text = role.text;
+      if (!draft || draft.createdAt !== role.createdAt || typeof draft.text !== "string" ||
+          typeof draft.previous !== "string" || draft.text === role.text) {
+        if (draft) remember();
+        return show("ready");
+      }
+      text = draft.text;
+      if (draft.previous === role.text) return show("recovered");
+      comparison = role;
+      role = {...role, text:draft.previous};
+      show("conflict");
+    }
+    async function read() {
+      try {
+        const previous = personaWrites.get(slot);
+        if (previous) await previous;
+        if (!active) return;
+        if (!current()) return retire();
+        const loaded = await oA.read(path,reader.signal);
+        if (!active) return;
+        if (!valid(loaded)) return retire();
+        role = loaded;
+        restore();
+      } catch (error) {
+        if (active && !retired) show("unavailable", error.message || "暫時無法讀取角色。");
+      }
+    }
+    async function compare() {
+      if (!active || !current()) return retire();
+      show("checking");
+      try {
+        const latest = await oA.read(path,reader.signal);
+        if (!active) return;
+        if (!valid(latest)) return retire();
+        if (latest.text === text) {
+          role = latest;
+          comparison = null;
+          remember();
+          show("saved");
+        } else {
+          comparison = latest;
+          show("conflict");
+        }
+      } catch (error) {
+        if (active && !retired) show("checkFailed", error.message || "暫時無法核對。");
+      }
+    }
+    // Navigating to another character flushes this save. A change of
+    // identity or database cancels it, including after route unmount.
+    async function write() {
+      do {
+        queued = false;
+        if (!role || !current()) return retire();
+        const payload = {scope, createdAt:role.createdAt, previous:role.text, text};
+        sending();
+        let updated;
+        try {
+          updated = await oA.putScoped(path,payload,writer.signal);
+        } catch (error) {
+          saving = false;
+          cancelTimers();
+          if (!current() || error.status === 409 && !error.body?.conflict) return retire();
+          remember();
+          if (error.body?.conflict) {
+            if (active) await compare();
+          } else show("failed",error.message || "暫時無法儲存。");
+          return;
+        }
+        saving = false;
+        if (!valid(updated)) return retire();
+        if (updated.text !== payload.text) {
+          cancelTimers();
+          remember();
+          show("failed","儲存內容未通過核對，請重試。");
+          return;
+        }
+        // A text-only save changes neither the inbox nor the role order.
+        // Do not fetch every conversation and character (including avatars).
+        const boot = _A.get().boot;
+        const row = boot?.characters?.find(r => r.id === id && r.createdAt === updated.createdAt);
+        if (row && (row.data.distilled ?? "") === payload.previous) {
+          const value = {...row, data:{...row.data,distilled:updated.text}};
+          _A.set({boot:{...boot, characters:boot.characters.map(r => r === row ? value : r)}});
+        }
+        role = updated;
+        remember();
+        if (text === role.text) {
+          cancelTimers();
+          show("saved");
+          return;
+        }
+        show("editing");
+      } while (queued && !composing && text.length <= pV);
+    }
+    function sending() {
+      saving = true;
+      remember();
+      show("saving");
+    }
+    function flush() {
+      cancelTimers();
+      if (!role || !current()) return retire();
+      if (composing || comparison || ["checking","checkFailed"].includes(status) || text.length > pV) {
+        remember();
+        return;
+      }
+      if (saving) { queued = true; remember(); return; }
+      if (text === role.text) { remember(); return show("ready"); }
+      const job = write().finally(() => {
+        if (personaWrites.get(slot) === job) personaWrites.delete(slot);
+        if (!active) unwatch();
       });
-    }, [e]);
-    const B = (c) => {
-      const E = c.slice(0, pV);
-      s(E), r("編輯中…"), C.current && clearTimeout(C.current), C.current = window.setTimeout(async () => {
-        await oA.put(`/api/characters/${e}`, { data: { distilled: E } }), r("已自動儲存"), _A.refreshLists();
-      }, 800);
+      personaWrites.set(slot,job);
+    }
+    function change(value) {
+      if (!role || !current()) return retire();
+      text = value;
+      cancelTimers();
+      checkpoint = setTimeout(remember,180);
+      if (comparison || ["checking","checkFailed"].includes(status)) return show(status,message);
+      show("editing");
+      if (!composing && text.length <= pV) timer = setTimeout(flush,800);
+    }
+    function settle() {
+      if (!role || !current()) return;
+      remember();
+      if (status === "editing" || saving) flush();
+    }
+    function hidden() { if (document.hidden) settle(); }
+    const events = ["yw:owner-leaving","yw:writer-paused","yowen:logout"];
+    const unwatch = () => events.forEach(event => document.removeEventListener(event,retire));
+    events.forEach(event => document.addEventListener(event,retire));
+    document.addEventListener("visibilitychange",hidden);
+    window.addEventListener("pagehide",settle);
+    read();
+    return {
+      change, flush, compare,
+      composing(on) { composing = on; if (on) clearTimeout(timer); },
+      choose(keepDraft) {
+        if (!comparison || !current()) return;
+        role = comparison;
+        comparison = null;
+        if (!keepDraft) text = role.text;
+        flush();
+      },
+      close() {
+        active = false;
+        document.removeEventListener("visibilitychange",hidden);
+        window.removeEventListener("pagehide",settle);
+        reader.abort();
+        cancelTimers();
+        settle();
+        if (!saving) unwatch();
+      }
     };
-    return o.jsxs("div", { className: "page no-tab", style: { display: "flex", flexDirection: "column", paddingBottom: 0 }, children: [o.jsx(ai, { title: `${t?.name ?? ""} 的性格`, meta: `${n.length} / ${pV} 字${a ? `，${a}` : "，自動儲存"}` }), o.jsx("div", { className: "card", style: { flex: 1, margin: "12px 14px 18px", display: "flex" }, children: o.jsx("textarea", { className: "textarea", style: { flex: 1, border: 0, background: "transparent", boxShadow: "none", resize: "none", fontSize: 15, lineHeight: 1.8, minHeight: "60vh" }, value: n, onChange: (c) => B(c.target.value), placeholder: `想讓 TA 怎樣說話、記得什麼，都寫在這裡。可以不寫。
-
-  也可以把你在其他平台寫好的角色設定整份貼過來。這裡的內容優先於上一頁的欄位。` }) }), t && o.jsx(ZTA, { characterId: e, enabled: !t.data.emotion?.off }), g > 0 && o.jsxs("button", { className: "ooc-link", style: { flexShrink: 0 }, onClick: () => A(`/character/${e}/memories?tab=rules`), children: [o.jsx(nT, { size: 15, "aria-hidden": "true" }), o.jsxs("span", { children: ["另外有 ", g, " 則「不像 TA」的回饋筆記也會影響 TA 說話。到事件簿的「規則」可以查看、刪除。"] }), o.jsx(Ft, { size: 14, "aria-hidden": "true" })] })] });
+  }
+  function V_A() {
+    const {id = ""} = Zo();
+    return o.jsx(PersonaEditor,{id},id);
+  }
+  function PersonaEditor({id}) {
+    const navigate = Ct(), editor = M.useRef(null);
+    const [attempt,retry] = M.useState(0);
+    const [view,setView] = M.useState({status:"loading"});
+    M.useLayoutEffect(() => {
+      const session = openPersona(id,setView);
+      editor.current = session;
+      return () => { editor.current = null; session.close(); };
+    }, [id,attempt]);
+    const {role, text = "", status, message, comparison, volatile} = view;
+    const limit = text.length > pV;
+    const notice = limit ? "文字超過上限，尚未儲存" : ({
+      loading:"讀取中…",ready:"自動儲存",editing:"編輯中…",saving:"儲存中…",
+      saved:"已自動儲存",conflict:"請核對版本",checking:"核對版本中…",
+      failed:"尚未儲存",checkFailed:"未完成核對",recovered:"已復原本分頁草稿"
+    })[status];
+    const topbar = o.jsx(ai, {title:role ? role.name+" 的性格" : "角色性格",
+      meta:role ? text.length+" / "+pV+" 字，"+notice : notice});
+    const action = (label, onClick) => o.jsx("button",{className:"btn",type:"button",onClick,children:label});
+    if (!role) return o.jsxs("div",{className:"page no-tab",children:[topbar,
+      o.jsxs("section",{className:"yw-view-state",role:message?"alert":"status",children:[
+        message || "正在讀取角色性格…",
+        status==="unavailable" && action("重試",()=>{setView({status:"loading"});retry(n=>n+1);})
+      ]})
+    ]});
+    const form = editor.current;
+    const review = status==="conflict";
+    const feedback = role.feedbackCount;
+    return o.jsxs("div",{className:"page no-tab", "data-persona-state":status,
+      style:{display:"flex",flexDirection:"column",paddingBottom:0},children:[
+        topbar,
+        (message || volatile || review || status==="recovered") && o.jsxs("section",{
+          className:"card",role:message||review?"alert":"status",
+          style:{margin:"12px 14px 0",padding:14,flexShrink:0},children:[
+            volatile && o.jsx("p",{children:"本分頁無法保留草稿，離開前請確認儲存成功。"}),
+            message && o.jsx("p",{children:message}),
+            status==="recovered" && o.jsx("p",{children:"上次的文字還沒存進角色。可以繼續編輯，或確認後儲存。"}),
+            (status==="recovered"||status==="failed") && !limit && action(status==="failed"?"重試儲存":"儲存草稿",form.flush),
+            status==="checkFailed" && action("重新核對",form.compare),
+            review && o.jsxs(o.Fragment,{children:[
+              o.jsx("p",{children:"另一處已修改性格。下方保留你的草稿，選擇前不會覆寫。"}),
+              o.jsxs("details",{open:true,children:[
+                o.jsx("summary",{children:"目前已儲存的內容"}),
+                o.jsx("div",{style:{whiteSpace:"pre-wrap",overflowWrap:"anywhere",maxHeight:"20vh",overflowY:"auto"},
+                  children:comparison.text||"（空白）"})
+              ]}),
+              !limit && action("以草稿更新",()=>form.choose(true)),
+              action("捨棄草稿並採用已存版本",()=>form.choose(false))
+            ]})
+          ]
+        }),
+        o.jsx("div",{className:"card",style:{flex:1,margin:"12px 14px 18px",display:"flex"},children:
+          o.jsx("textarea",{className:"textarea","aria-label":"角色性格",maxLength:pV,
+            style:{flex:1,border:0,background:"transparent",boxShadow:"none",resize:"none",fontSize:16,lineHeight:1.8,minHeight:"60vh"},
+            value:text,onChange:event=>form.change(event.target.value),
+            onCompositionStart:()=>form.composing(true),
+            onCompositionEnd:event=>{form.composing(false);form.change(event.currentTarget.value);},
+            placeholder:"想讓 TA 怎樣說話、記得什麼，都寫在這裡。可以不寫。\n\n也可以把你在其他平台寫好的角色設定整份貼過來。這裡的內容優先於上一頁的欄位。"
+          })
+        }),
+        o.jsx(ZTA,{characterId:id,enabled:role.emotion}),
+        feedback>0 && o.jsxs("button",{className:"ooc-link",style:{flexShrink:0},
+          onClick:()=>navigate("/character/"+encodeURIComponent(id)+"/memories?tab=rules"),
+          children:[o.jsx(nT,{size:15,"aria-hidden":"true"}),
+            o.jsxs("span",{children:["另外有 ",feedback," 則「不像 TA」的回饋筆記也會影響 TA 說話。到事件簿的「規則」可以查看、刪除。"]}),
+            o.jsx(Ft,{size:14,"aria-hidden":"true"})]})
+    ]});
   }
   function z_A(e, A) {
     return (A ? e.split(/\n+/) : e.split(/[\s,，、]+/)).map((t) => t.trim()).filter(Boolean);

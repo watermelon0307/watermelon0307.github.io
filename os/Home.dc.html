@@ -36,9 +36,6 @@
 </template>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link href="https://fonts.googleapis.com/css2?family=Huninn&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;800;900&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
 body{margin:0}
 html[data-wos-home-start] #hmroot :is(.wgt,.app,.bdg,.pgd){transition:none!important}
@@ -2537,7 +2534,22 @@ class Component extends DCLogic {
   cancelLater(t) {
     if (this.timers.delete(t)) clearTimeout(t);
   }
+  widgetTypefaces() {
+    const {wl, wed} = this.state;
+    if (this._typefaceWidgets === wl && this._typefaceEditor === wed) return;
+    this._typefaceWidgets = wl;
+    this._typefaceEditor = wed;
+    const use = window.WOS?.useTypeface;
+    if (!use) return;
+    if (wed) { use('round'); use('hand'); use('serif'); return; }
+    for (const w of wl || []) {
+      const font = w.st?.f;
+      if (font === 'round' || font === 'hand' || font === 'serif') use(font);
+      if (w.k === 'mail' || (w.k === 'photo' && w.c?.cap && w.c.frame === 'polaroid')) use('hand');
+    }
+  }
   componentDidMount() {
+    this.widgetTypefaces();
     this.csMount();
     this._side = event => {
       // A drag belongs to the canvas measured on pointerdown. Rotation or
@@ -2709,6 +2721,7 @@ class Component extends DCLogic {
     this.phoneList=null;
   }
   componentDidUpdate() {
+    this.widgetTypefaces();
     if (this._homeCovered) this.syncHomePulse();
     if (this._overlays) {
       const mode = this.overlayMode();

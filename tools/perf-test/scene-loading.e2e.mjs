@@ -43,7 +43,7 @@ const {page,browser,srv,base}=await localBrowser({width:390,height:844},
       // Add test exports to the original page module. The production entry
       // exposes no React or GL globals for the test to attach to.
       res.writeHead(200,{'content-type':type});
-      res.end(main+'\nexport {M,OIA,wjA,deferredScene,j_A,zI};\n');
+      res.end(main+'\nexport {M,OIA,wjA,deferredScene,zI};\n');
       return true;
     }
   });
@@ -69,10 +69,10 @@ try {
   });
   if(!capable)assert.equal(process.env.CHECK_WEBKIT,'1','Chromium should exercise real GL');
   await page.evaluate(async ()=>{
-    const {M,OIA,wjA,deferredScene,j_A,zI}=await import('/index.app.js');
+    const {M,OIA,wjA,deferredScene,zI}=await import('/index.app.js');
     // The city route is now lazy. Use its production factory without pulling
     // the full city UI and profile data into the isolated WebGL fixture.
-    const City=deferredScene('city');
+    const City=deferredScene('city'), Room=deferredScene('home');
     const host=document.createElement('div');
     host.id='sceneMount';
     document.body.append(host);
@@ -99,7 +99,7 @@ try {
       draws:()=>draws.get(host.querySelector('canvas'))||0,
       show(which){
         const node=which==='city'?h(City,{view,onPick:noop}):
-          which==='home'?h(j_A,{characterId:'only-locally',name:'測試',house,room:'living',onRoomChange:noop,onHouse:noop}):
+          which==='home'?h(Room,{characterId:'only-locally',name:'測試',house,room:'living',onRoomChange:noop,onHouse:noop}):
           which==='coin'?h('div',null,h(zI,{kind:'free',size:64}),h(zI,{kind:'paid',size:64,still:true})):null;
         root.render(h(wjA,null,node));
       },
@@ -107,6 +107,21 @@ try {
     };
   });
   const show=name=>page.evaluate(name=>probe3D.show(name),name);
+  // The same real components start with a flat coin and a manual
+  // room entry. In a low power session neither may prefetch Three.js.
+  const host = page.locator('#sceneMount');
+  const light = host.locator('.r3d-preview button');
+  const flat = host.locator('.coin3d-flat');
+  const frames = () => page.evaluate(() => new Promise(resolve =>
+    requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())))));
+  await show('coin');
+  await flat.first().waitFor();
+  await frames();
+  assert.equal(await flat.count(),2);
+  await show('home');
+  await light.waitFor();
+  await frames();
+  assert.deepEqual(requests,[]);
   if(capable){
     await show('city');
     await page.waitForFunction(()=>probe3D.draws()>0);
@@ -130,9 +145,21 @@ try {
     await page.evaluate(()=>document.querySelector('#sceneMount').style.display='');
     await page.waitForFunction(before=>probe3D.draws()>before,frozen);
     await show('home');
+    await light.click();
     await page.waitForFunction(()=>document.querySelector('#sceneMount .r3d-canvas')&&probe3D.draws()>0);
     assert.equal(requests.length,3);
+    const mode = value => page.evaluate(value=>{
+      if(!YWPreferences.setLow(false)||!WarmthFluid.save(value))throw Error('preference write failed');
+    },value);
+    await mode({mode:'ultra',saveData:true});
+    await frames();
+    // A change in power budget must not unmount an open room.
+    assert.equal(await host.locator('.r3d-canvas').count(),1);
     await show('coin');
+    await flat.first().waitFor();
+    await frames();
+    assert.equal(requests.length,3);
+    await mode({mode:'ultra'});
     await page.waitForFunction(()=>{
       const list=[...document.querySelectorAll('#sceneMount .coin3d canvas')];
       return list.length===2&&list.every(c=>{
@@ -141,6 +168,15 @@ try {
         return false;
       });
     });
+    assert.deepEqual([...requests].sort(),[...paths].sort());
+    await mode({mode:'ultra',lowMemory:true});
+    await flat.first().waitFor();
+    await frames();
+    assert.equal(await flat.count(),2);
+    await show('home');
+    await light.waitFor();
+    await mode({mode:'ultra'});
+    await page.waitForFunction(()=>document.querySelector('#sceneMount .r3d-canvas')&&probe3D.draws()>0);
     assert.deepEqual([...requests].sort(),[...paths].sort());
   } else {
     await show('coin');

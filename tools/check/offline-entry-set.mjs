@@ -6,6 +6,12 @@ export const entryFiles = Object.freeze([
   'os/classic/personal.mjs',
   'os/classic/city.mjs',
   'os/classic/social.mjs',
+  'os/classic/chat.mjs',
+  'os/classic/profile.mjs',
+  'os/classic/residence.mjs',
+  'os/classic/pet.mjs',
+  'os/classic/market.mjs',
+  'os/classic/services.mjs',
   'yw-angel.js',
   'yw-angel-room.js',
   'os/models/anthropic.mjs'

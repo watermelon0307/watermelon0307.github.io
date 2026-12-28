@@ -24,7 +24,9 @@ async function beforeLaunch(page){
     window.photoFixture=[sample('#d5a136'),sample('#5947a3')];
   });
   await page.addInitScript(()=>{
-    if(window===top)return;
+    // WebKit may invoke an init script twice in the same frame world.
+    // Install exactly one wrapper so two real getItem calls still count twice.
+    if(window===top || Array.isArray(window.readKeys))return;
     window.readKeys=[];
     const get=Storage.prototype.getItem;
     Storage.prototype.getItem=function(k){

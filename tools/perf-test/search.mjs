@@ -29,7 +29,7 @@ export async function verifySearch({p,mf,cid,N,errs,sqlite=false}) {
   },{cid,N});
   console.log('搜尋',result);
   if(process.env.SEARCH_BASELINE) return result;
-  assert.notEqual(result.indexMs,null);
+  if (N>384) assert.notEqual(result.indexMs,null);
   const checks=await p.evaluate(async ({cid,N})=>{
     const db=YWVecMemApp.db;
     const after=Date.UTC(2019,0,1), until=after+86400000;
@@ -220,13 +220,19 @@ export async function verifySearchDrawer(p,frame,cid) {
     controller.abort();
     await WarmthSearch.prepare(id,controller.signal);
     const cancelled=!db.raw.chatIndex;
+    // Direct searches that finish on the first SQL page should not
+    // allocate a two-minute worker, including an empty result.
+    const rows=await window.__find('午後');
+    const common=rows.length>0&&!db.raw.chatIndex;
+    const sr=await fetch('/api/conversations/room_2/search?q='+encodeURIComponent('未輸入的字串')+'&indexed=1');
+    const short=sr.ok&&(await sr.json()).length===0&&!db.raw.chatIndex;
     db.run('UPDATE messages SET content=? WHERE id=?','長篇開頭'.repeat(4600)+'超出長度的結尾','perf_46');
     const hits=await __find('超出長度的結尾');
     const included=hits.length===1&&hits[0].id==='perf_46'&&await db.raw.chatIndex?.ready;
     db.raw.chatIndex?.close();
-    return {small,cancelled,included};
+    return {small,cancelled,included,common,short};
   },cid);
-  assert.deepEqual(limits,{small:true,cancelled:true,included:true});
+  assert.deepEqual(limits,{small:true,cancelled:true,included:true,common:true,short:true});
   console.log('搜尋面板 · 低耗電、閒置中斷、原文定位與長文覆核',count,match.ms,limits);
   return {count,ms:match.ms};
 }

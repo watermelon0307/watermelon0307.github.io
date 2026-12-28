@@ -77,6 +77,12 @@ const matches=async (url,label)=>{
   await page.waitForFunction(([route,word])=>{
     const root=document.querySelector('#root>.app')
     if (location.hash!==route || !root || root.querySelector('.yw-view-state')) return false
+    // The previous mall includes the word 寵物, and navigation updates the
+    // hash before replacing the page. Require the new view as well.
+    if (route==='#/pet' && !root.querySelector('.pet-page')) return false
+    if (route.startsWith('#/chat/') && !root.querySelector('.chat-scroll')) return false
+    if (route==='#/me' && !root.querySelector('.ywd-list')) return false
+    if (route==='#/life/mall' && !root.querySelector('.lv-page')) return false
     if (word!==null) return root.textContent.includes(word)
     // The battery follows the role's day. Compare the actual response for
     // this render, including at a minute boundary or during overnight charging.
@@ -143,6 +149,13 @@ try {
       if(!process.env.VIEW_STRESS)await page.evaluate(()=>new Promise(resolve=>
         requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))))
       if(p==='/widget/{}')await page.waitForTimeout(120)
+      if(p==='/me') {
+        const card=page.locator('#root .ywd-list')
+        assert.equal(await card.count(),1)
+        assert.deepEqual(await card.locator('[data-ywd]').evaluateAll(nodes=>nodes.map(n=>n.dataset.ywd)),['closet','audio','iso'])
+        assert.equal(await page.locator('#root .ywd-build').count(),1)
+        assert.equal(await page.locator('#root .ywd-build').textContent(),await page.evaluate(()=>'版本 '+document.querySelector('meta[name="yw-build"]').content))
+      }else assert.equal(await page.locator('#root .ywd-list').count(),0)
     }
   }
   assert.equal(i,titles.length)
@@ -167,6 +180,41 @@ try {
   await verifyClassicSocial(page,go,matches)
   assert.deepEqual(requests.slice(4),['social.mjs','social.mjs'])
   assert.deepEqual(errors,[])
+  // Exercise the deferred routes using the real local role and conversation.
+  const cid=await page.evaluate(async id=>{
+    const data=await (await fetch('/api/conversations')).json()
+    return (Array.isArray(data)?data:data.conversations).find(c=>c.type==='direct'&&c.members.includes(id))?.id
+  },id)
+  assert.ok(cid)
+  const who=encodeURIComponent(id), conversation=encodeURIComponent(cid)
+  const stack=[
+    ['profile', [['/character/'+who,'青杉'],['/story','主線劇情']]],
+    ['market', [['/life/wallet','虛擬錢包'],['/life/mall','商城']]],
+    ['pet', [['/pet','寵物']]],
+    ['services', [['/me/mcp','外部服務'],['/me/diagnostics','連線診斷']]],
+    ['residence', [['/home/'+who,'青杉 的小家'],['/footprints','生活足跡'],['/footprints/'+who,'生活足跡']]],
+    ['chat', [['/chat/'+conversation,'青杉']]]
+  ]
+  const later=requests.length, downloaded=[]
+  for(const [name,routes] of stack){
+    downloaded.push(name+'.mjs')
+    for(const [path,title] of routes) {
+      await go(path)
+      await matches(path,title)
+      assert.equal(await page.locator('#root .ywd-list').count(),0)
+      assert.deepEqual(requests.slice(later),downloaded)
+    }
+  }
+  // Warm reentry must keep the instance and account. View switches must
+  // neither re-import these groups nor activate diagnosis or paid services.
+  for(const [,routes] of stack.slice().reverse()){
+    const [path,title]=routes[0]
+    await go(path)
+    await matches(path,title)
+  }
+  assert.deepEqual(requests.slice(later),downloaded)
+  assert.deepEqual(errors,[])
+  console.log('PASS deferred chat, profile, stories, wallet, mall, services, pet, home and footprints on cold and warm entry')
   // Inject a view-only rendering fault in a separate page. Recovery must
   // not reload the session or reconstruct the app around it.
   inject=true

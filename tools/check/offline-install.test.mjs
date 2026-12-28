@@ -243,7 +243,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path==='os/vn.js' || path==='os/vn.css'){
+    if(path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
@@ -386,7 +386,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,carryPublic})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,LAZY_REOPEN,carryPublic})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -734,7 +734,7 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
   const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
   const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);
@@ -753,7 +753,7 @@ for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css'])for(const source o
     else assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytesOf(path));
   }
   assert.deepEqual(t.network.filter(p=>p===path),['pages','shell','corrupt'].includes(source)?[path]:[]);
-  console.log('✓ offline chat viewer',path,source);
+  console.log('✓ offline route component',path,source);
 }
 // Empty profiles keep the default. Only a previously opened scene can
 // migrate its own renderer. Partial, altered and private bytes cannot carry.
@@ -1191,7 +1191,13 @@ async function testStartup(){
     assert.ok(keys.length<=120&&keys.length>0);
     assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);
     for(const [i,[path,size]] of STARTUP_COPIES.entries()){
-      assert.ok(WARM_LIST.includes(scope+path)&&!excluded.has(scope+path),path);
+      // Cold startup and background warm-up must never download
+      // the optional GPU probe or an unopened household panel.
+      if(['os/w3d-gpu.js','yw-cohab.js','yw-cohab.css'].includes(path)){
+        assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
+        assert.ok(t.required.LAZY_REOPEN.some(bundle=>bundle.length===1&&bundle[0]===path));
+      }else assert.ok(WARM_LIST.includes(scope+path),path);
+      assert.ok(!excluded.has(scope+path),path);
       assert.ok(size>0 && size<=256*1024,path);
       t.stores.get(i%2?t.previous:ordinary).set(scope+path,startupFile(path));
     }

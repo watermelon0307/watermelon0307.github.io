@@ -1343,6 +1343,16 @@ try {
     await checkChat(old);
     pass('更新時模型連線元件下載失敗，仍可離線開啟舊版本與原聊天');
   }
+  if(classicFiles.includes('os/classic/chat.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/chat.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='os/classic/chat.mjs';
+    assert.equal(await update(),'redundant','missing classic chat must not replace a working offline version');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('經典版聊天室拆分後，模組下載失敗仍能離線讀取原對話');
+  }
   if(classicFiles.includes('os/classic/social.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/social.mjs"')){
     await page.goto(base+'/check.html');

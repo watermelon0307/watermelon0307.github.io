@@ -86,9 +86,10 @@
   }
   function render() {
     var y = main.scrollTop;
-    main.innerHTML = heroHtml() + playHtml() + libHtml() + appsHtml();
+    main.innerHTML = heroHtml() + playHtml() + libHtml() + '<div id="ostApps">' + appsHtml() + '</div>';
     main.scrollTop = y;
-    paint(O.state);
+    lastId = trackKey(O.state);
+    update(O.state);
   }
   function lightRender() {   // 只重畫清單（不動滑桿，拖曳音量時不會跳）
     var lib = $('#lib');
@@ -107,6 +108,7 @@
     dream: '開場音樂在播，配樂先停著',
   };
   var lastId = '', lastPlay = null;
+  function trackKey(st) { return (st.id || '') + '|' + st.playing + '|' + (st.preview || ''); }
   function paint(st) {
     var hero = $('#hero');
     if (!hero) return;
@@ -141,7 +143,7 @@
     pp.innerHTML = st.hold ? SVG.play : SVG.pause;
     pp.setAttribute('aria-label', st.hold ? '繼續播放配樂' : '暫停配樂');
     prog(st);
-    var key = (st.id || '') + '|' + st.playing + '|' + (st.preview || '');
+    var key = trackKey(st);
     if (key !== lastId) { lastId = key; lightRender(); if (!sheet.hidden) paintSheet(); }
   }
   function prog(st) {
@@ -152,9 +154,40 @@
     $('#hAt').textContent = mmss(st.at);
     $('#hDur').textContent = mmss(d);
   }
-  var off = O.on(paint);
-  var progT = setInterval(function () { if (!document.hidden) prog(O.state); }, 500);
-  window.addEventListener('pagehide', function () { try { off(); clearInterval(progT); O.stopPreview(); } catch (e) { /* 略過 */ } });
+  var off = null, progT = 0, active = false, version = 0;
+  function update(st) {
+    if (!active) return;
+    paint(st);
+    if (st.playing && !progT) progT = setInterval(function () { prog(O.state); }, 500);
+    if (!st.playing && progT) { clearInterval(progT); progT = 0; }
+  }
+  function visible(show) {
+    if (show === active) return;
+    active = show;
+    var mark = ++version;
+    if (!show) {
+      if (off) { off(); off = null; }
+      clearInterval(progT); progT = 0;
+      return;
+    }
+    off = O.on(update);
+    render();
+    var count = O.tracks.length;
+    Promise.resolve(O.localReady).then(function () {
+      if (mark !== version || count === O.tracks.length) return;
+      // Do not remount a slider under the user's finger while the
+      // on-device library is being read.
+      lightRender();
+      var list = $('#ostApps');
+      if (list) list.innerHTML = appsHtml();
+      if (!sheet.hidden) paintSheet();
+      update(O.state);
+    });
+  }
+  window.addEventListener('pagehide', function () {
+    visible(false);
+    try { O.stopPreview(); } catch (e) { /* 略過 */ }
+  });
 
   // ---------- 選歌 ----------
   var picking = null;
@@ -254,7 +287,13 @@
     $('#cVolO').textContent = v;
     O.setConfig({ vol: v / 100 });
   });
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.ost' && sheet.hidden) render(); });
+  window.addEventListener('storage', function (e) { if (active && e.key === 'warmth.ost' && sheet.hidden) render(); });
 
-  render();
+  if (W && W.onVisibility) W.onVisibility(visible);
+  else {
+    var refresh = function () { visible(!document.hidden); };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('pageshow', refresh);
+    refresh();
+  }
 })();

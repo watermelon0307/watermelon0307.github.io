@@ -14,6 +14,12 @@ const {browser,context,page,base,srv}=await localBrowser({width:412,height:844},
     return true;
   }
 });
+// Linux WebKit deliberately uses direct media output. Routing two
+// element sources through its Web Audio implementation can exit the tab.
+const direct=await page.evaluate(()=>/AppleWebKit/.test(navigator.userAgent) &&
+  !/Chrome|Chromium|Android|Edg\//.test(navigator.userAgent) &&
+  (/Linux/.test(navigator.platform) || (/iPhone|iPad|iPod/.test(navigator.platform) && !navigator.audioSession)));
+const expected=direct?0:1;
 const errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const button=page.frameLocator('iframe').locator('#go');
@@ -79,30 +85,36 @@ try{
   await settings();
   await on.click();
   const enabled=await state();
-  assert.ok(enabled.on && !enabled.waiting && enabled.contexts===1 && enabled.plays>0);
+  console.log('enabled',JSON.stringify(enabled));
+  assert.ok(enabled.on && !enabled.waiting);
+  assert.equal(enabled.contexts,expected);
+  if (direct && !enabled.id) assert.equal(enabled.plays,0); // No silent priming of idle Linux WebKit players.
+  else assert.ok(enabled.plays>0);
   await main();
   await playing();
+  assert.ok((await state()).plays>0);
   await page.evaluate(()=>WarmthOST.duck('mic',true));
   assert.equal((await state()).block,'mic');
   await page.evaluate(()=>WarmthOST.duck('mic',false));
   await playing();
-  assert.equal((await state()).contexts,1);
+  assert.equal((await state()).contexts,expected);
   console.log('✓ 在設定開啟配樂後無須再點一次，錄音避讓解除後不重建音訊環境');
 
   await settings();
   await on.click();
-  await page.evaluate(()=>measured.suspend());
+  if (!direct) await page.evaluate(()=>measured.suspend());
   const paused=await state();
   assert.equal(paused.on,false);
   await page.locator('#action').click();
   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
   const quiet=await state();
   assert.deepEqual([quiet.resumes,quiet.plays],[paused.resumes,paused.plays]);
-  assert.equal(await page.evaluate(()=>measured.state),'suspended');
+  if (direct) assert.equal(quiet.contexts,0);
+  else assert.equal(await page.evaluate(()=>measured.state),'suspended');
   await on.click();
   await main();
   await playing();
-  assert.equal((await state()).contexts,1);
+  assert.equal((await state()).contexts,expected);
   console.log('✓ 關閉配樂後的一般操作與回前景不恢復已暫停的音訊，重開沿用原有環境');
 
   await start();
@@ -122,7 +134,7 @@ try{
   await frame.locator('#resetAll').click();
   await frame.locator('#resetAll').click();
   const reset=await state();
-  assert.ok(reset.on && !reset.waiting && reset.contexts===1);
+  assert.ok(reset.on && !reset.waiting && reset.contexts===expected);
   await main();
   await playing();
   console.log('✓ 重設偏好後可正常播放');
@@ -137,7 +149,7 @@ try{
   await page.bringToFront();
   await button.tap();
   await playing();
-  assert.equal((await state()).contexts,1);
+  assert.equal((await state()).contexts,expected);
   console.log('✓ 另一分頁開啟配樂不代替本頁操作，回到本頁輕觸即可啟動');
 
   await start(false,true);
@@ -154,7 +166,7 @@ try{
   await start(true);
   await button.tap();
   await playing();
-  assert.equal((await state()).contexts,1);
+  assert.equal((await state()).contexts,expected);
   assert.deepEqual(errors,[]);
   console.log('✓ 原有開啟偏好繼續在首次受信任的觸控時播放');
 }finally{

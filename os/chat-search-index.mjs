@@ -35,6 +35,7 @@ async function untilAborted(promise, signal) {
 }
 
 function yieldForInput() {
+  if (globalThis.WarmthSearch?.nextTask) return globalThis.WarmthSearch.nextTask();
   if (globalThis.scheduler?.yield) return scheduler.yield();
   return new Promise(done => setTimeout(done,0));
 }
@@ -57,7 +58,7 @@ class ThreadIndex {
     this.worker.onerror = event => { event.preventDefault(); this.close(); };
     this.worker.onmessageerror = () => this.close();
     this.touch();
-    // Let the initial query return from SQLite while the index is warming.
+    // Leave the caller a turn before starting the first SQLite batch.
     this.ready = new Promise(done => setTimeout(done,0)).then(() => this.build(db))
       .catch(() => { this.close(); return false; });
   }
@@ -119,14 +120,18 @@ class ThreadIndex {
         this.pending.delete(id);
         clearTimeout(timeout); resolve(value);
       });
-      try { this.worker.postMessage({...data,id}); } catch { this.close(); }
+      try { this.worker.postMessage({...data,id},data.buffers?.map(part=>part.buffer)||[]); } catch { this.close(); }
     });
   }
   async build(db) {
     const cursor = new Cursor();
     const started = performance.now();
+    // SQL.js owns an independent Uint8Array for each BLOB. Decode
+    // only the two cursor rows here and transfer the rest to the worker.
+    const decode=new TextDecoder('utf-8',{fatal:true});
     const pageSize=512;
     const inflight=[];
+    let buffers=[],bytes=0;
     let count=0,more=true,since=started;
     const consume=async()=>{
       const result=await inflight.shift();
@@ -146,9 +151,12 @@ class ThreadIndex {
       // separator can safely locate the last two records without decoding
       // every message in the UI. Peek one row past the page to distinguish
       // a timestamp collision from an ordinary time boundary.
-      const {n,packed}=db.get(`SELECT count(*) AS n,group_concat(entry,char(30)) AS packed FROM (
+      const {n,packed}=db.get(`SELECT count(*) AS n,CAST(group_concat(entry,char(30)) AS BLOB) AS packed FROM (
         SELECT CASE
-          WHEN m.deleted_at IS NOT NULL OR (m.turn_id IS NOT NULL AND m.variant IS NOT t.active_variant)
+          WHEN m.deleted_at IS NOT NULL OR
+            (m.turn_id IS NOT NULL AND m.variant IS NOT (
+              SELECT active_variant FROM turns WHERE id=m.turn_id
+            ))
             THEN json_array(m.rowid,m.created_at)
           WHEN m.meta='{}' AND length(CAST(m.content AS BLOB))<=16384
             THEN json_array(m.rowid,m.created_at,m.content)
@@ -159,20 +167,32 @@ class ThreadIndex {
             CAST(COALESCE(json_extract(m.meta,'$.sub'),'') AS TEXT),
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))
           END AS entry
-        FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+        FROM messages m
         WHERE m.conversation_id=?${range}
         ORDER BY m.created_at DESC,m.rowid DESC LIMIT ${pageSize+1}
       )`,this.conversation,...args);
       let end=packed?.length;
       if (n>pageSize) {
-        end=packed.lastIndexOf('\x1e');
-        const [pos,ts]=JSON.parse(packed.slice(packed.lastIndexOf('\x1e',end-1)+1,end));
-        const [,next]=JSON.parse(packed.slice(end+1));
+        end=packed.lastIndexOf(30);
+        const [pos,ts]=JSON.parse(decode.decode(packed.subarray(packed.lastIndexOf(30,end-1)+1,end)));
+        const [,next]=JSON.parse(decode.decode(packed.subarray(end+1)));
         cursor.advance({pos,ts});
         if (ts!==next) cursor.pos=null;
       } else more=cursor.advance(null);
-      if (n) inflight.push(this.send({packed:packed.slice(0,end),separated:true}));
-      // At most two pages cross the thread boundary. Preserve order, do
+      if (n) {
+        const owned = packed.byteOffset===0 && packed.buffer.byteLength===packed.byteLength
+          ? packed.subarray(0,end) : packed.slice(0,end);
+        buffers.push(owned);
+        bytes+=owned.byteLength;
+      }
+      // Transfer up to four small pages in one call. Never concatenate
+      // buffers or hold extra large pages while the worker is behind.
+      if (buffers.length && (!more || buffers.length===4 || bytes>=128*1024)) {
+        inflight.push(this.send({buffers}));
+        buffers=[];
+        bytes=0;
+      }
+      // At most two batches cross the thread boundary. Preserve order, do
       // not poll, and never wait on an index superseded by a write.
       if (inflight.length===2) {
         // A worker response already yields to browser input. Avoid adding
@@ -242,17 +262,27 @@ export async function findPositions(db, conversation, plan) {
   if (!owner || owner.inTx) return null;
   if (owner.searchClosed) return [];
   const revision = owner.messageRevision;
+  const mayIndex = indexed && needle && !day && globalThis.Worker &&
+    typeof globalThis.WarmthSearch?.fold==='function' &&
+    owner.chatIndexTooLarge !== conversation && !signal.aborted;
+  let buildAfterPage = false;
   let index = null;
-  if (indexed && needle && !day) {
-    try {
-      const ids = await candidates(db,conversation,needle,includeCaption,signal);
-      if (signal.aborted) return [];
-      if (owner.searchClosed) return [];
-      if (revision !== owner.messageRevision || owner.inTx) return null;
-      if (ids) return ids;
-      if (owner.chatIndex?.conversation===conversation && owner.chatIndex.count==null)
-        index = owner.chatIndex;
-    } catch { /* Worker disabled by policy. Use bounded SQL pages. */ }
+  if (mayIndex) {
+    if (owner.chatIndex?.conversation === conversation) {
+      try {
+        const ids = await candidates(db,conversation,needle,includeCaption,signal);
+        if (signal.aborted || owner.searchClosed) return [];
+        if (revision !== owner.messageRevision || owner.inTx) return null;
+        if (ids) return ids;
+        if (owner.chatIndex?.conversation===conversation && owner.chatIndex.count==null)
+          index = owner.chatIndex;
+      } catch { /* Continue with bounded SQL pages. */ }
+    } else {
+      // A short conversation or a full page of recent hits can answer
+      // immediately. Don't spin up a worker to index it again afterwards.
+      owner.chatIndex?.close();
+      buildAfterPage = true;
+    }
   }
   const ids = [], cursor = new Cursor();
   let since = performance.now();
@@ -280,6 +310,13 @@ export async function findPositions(db, conversation, plan) {
     if (!cursor.advance(last?.last && last)) return ids;
     // Recent/common terms can finish immediately. For rare queries share
     // the build already in progress instead of scanning the thread twice.
+    if (buildAfterPage) {
+      buildAfterPage = false;
+      if (signal.aborted || owner.searchClosed) return [];
+      try {
+        index = owner.chatIndex = new ThreadIndex(db, conversation);
+      } catch { /* A missing Worker must not prevent a search. */ }
+    }
     if (index) {
       const ready = await untilAborted(index.ready,signal);
       if (signal.aborted) return [];
