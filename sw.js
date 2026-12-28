@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1815-city-offline";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1816-launcher";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -301,6 +301,7 @@ const MAP_SCENE = ["os/scenes/views.mjs", ...SCENE_SHARED];
 const CITY_VIEW = ["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const APP_REOPEN = [
   CITY_VIEW,
+  ["os/pet.js"],
   [...VOICE_SETTINGS, ...VOICE_CORE],
   [...LETTERS_PAGE, "os/letter-box.js"],
   [...PLAYER_PAGE, "os/ncm-client.js", "os/music-shelf.js", "os/music-feel.js", "os/music-local.js", "os/music-net.js", "os/music-src.js"],
@@ -683,7 +684,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1815-city-offline";
+const STARTUP_VERSION = "2026-12-28-v1816-launcher";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -981,7 +982,7 @@ async function installShell() {
   const startupPins=new Map();
   if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
     for (const row of STARTUP_COPIES) {
-      if (row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
+      if (row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
         startupPins.set(new URL(row[0],SCOPE).href,row);
     }
   }
@@ -1101,9 +1102,9 @@ async function resolvePinnedFile(row,read,signal) {
   if (pair || signal.aborted || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return pair;
   return pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
 }
-// 桌寵程式只在這台裝置已經用過時沿用。五個共用程式全部通過
-// 檢查才補新版的入口與繪製模組，不列舉或存取領養、角色、圖片資料。
-async function copyPetFiles(read,signal) {
+// 舊版可能只有入口，新版將繪製模組分開。五個相依程式都驗證通過才補
+// 繪製模組。沿用已經更新過的入口，不讀取領養、角色或圖片資料。
+async function copyPetFiles(read,signal,selected) {
   if (VERSION!==STARTUP_VERSION || signal.aborted) return;
   const parts=PUBLIC_COPIES.filter(row=>row[3]==="pet");
   const launcher=STARTUP_COPIES.find(([name])=>name==="os/pet.js");
@@ -1113,14 +1114,18 @@ async function copyPetFiles(read,signal) {
   if (!first || signal.aborted) return;
   const deps=await Promise.all(rest.map(row=>pinnedFile(row,read,signal)));
   if (!deps.every(Boolean) || signal.aborted) return;
-  const [module,loader]=await Promise.all([entry,launcher].map(row=>resolvePinnedFile(row,read,signal)));
-  if (!module || !loader || signal.aborted) return;
+  const staged=selected.has(new URL(launcher[0],SCOPE).href);
+  const [module,loader]=await Promise.all([
+    resolvePinnedFile(entry,read,signal),
+    staged ? null : resolvePinnedFile(launcher,read,signal)
+  ]);
+  if (!module || (!staged && !loader) || signal.aborted) return;
   const cache=await pagesCache();
   for (const pair of [first,...deps,module]) {
     if (signal.aborted) return;
     await cache.put(...pair);
   }
-  if (!signal.aborted) await (await shellCache()).put(...loader);
+  if (loader && !signal.aborted) await (await shellCache()).put(...loader);
 }
 async function copyIfPresent(read,signal) {
   const images=PUBLIC_COPIES.filter(row=>!row[3]);
@@ -1207,7 +1212,7 @@ async function carryPublic(read,selected) {
   async function carry() {
     const signal=control.signal;
     if (await lowSpace() || signal.aborted) return;
-    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal),copyPetFiles(read,signal)]);
+    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal),copyPetFiles(read,signal,selected)]);
   }
   try { await Promise.race([carry(),expire]); }
   finally { clearTimeout(timer); }

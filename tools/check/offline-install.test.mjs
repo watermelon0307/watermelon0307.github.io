@@ -465,7 +465,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     // A previous release could cache the page without a separate adapter.
@@ -725,8 +725,18 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-// Only a previously complete, verified pet engine can trigger migration.
-for (const scenario of ['complete','legacy','unused','missing','private','changed','wrong type','save data']) {
+// Before the split, a visit cached the entire launcher, even with the pet off.
+for(const placement of ['shell','pages']){
+  const t=fixture('ok',webcrypto);
+  const path='os/pet.js';
+  t.stores.get(placement==='shell'?t.previous:ordinary).set(scope+path,resource(path,'old launcher'));
+  await t.dispatch('install');
+  assert.deepEqual(t.network.filter(p=>p.startsWith('os/pet')),[path]);
+  assert.deepEqual(Buffer.from(await t.stores.get(current).get(scope+path).arrayBuffer()),bytesOf(path));
+  console.log('✓ launcher alone does not fetch a renderer',placement);
+}
+// Only a previously complete, verified pet engine can trigger renderer migration.
+for (const scenario of ['complete','legacy','split','unused','missing','private','changed','wrong type','save data']) {
   const t=fixture(scenario==='save data'?'save-data':'ok',webcrypto);
   const parts=Array.from(t.required.PUBLIC_COPIES).filter(r=>r[3]==='pet').map(r=>r[0]);
   const [view,rig,...deps]=parts;
@@ -736,6 +746,7 @@ for (const scenario of ['complete','legacy','unused','missing','private','change
   if(scenario==='complete'){
     for(const path of ['os/pet.js',view]) t.stores.get(t.previous).set(scope+path,resource(path,bytesOf(path)));
   }
+  if(scenario==='split') t.stores.get(ordinary).set(scope+'os/pet.js',resource('os/pet.js','old launcher'));
   if(scenario!=='unused') for(const path of [rig,...deps]){
     if(scenario==='missing' && path===deps[0]) continue;
     const headers=scenario==='private'?{'cache-control':'private'}:scenario==='wrong type'?{'content-type':'text/html'}:{};
@@ -747,9 +758,9 @@ for (const scenario of ['complete','legacy','unused','missing','private','change
     await assert.rejects(t.dispatch('install'),/Offline update deferred/);
     assert.ok(t.stores.has(t.previous));
   } else await t.dispatch('install');
-  const migrated=['complete','legacy'].includes(scenario);
+  const migrated=['complete','legacy','split'].includes(scenario);
   const actual=t.stores.get(pages)||new Map();
-  assert.deepEqual(t.network.filter(p=>p.startsWith('os/pet')).sort(),scenario==='legacy'?[view,'os/pet.js'].sort():[]);
+  assert.deepEqual(t.network.filter(p=>p.startsWith('os/pet')).sort(),['legacy','split'].includes(scenario)?[view,'os/pet.js'].sort():[]);
   assert.equal(actual.size,migrated?parts.length:0);
   if(migrated){
     for(const path of parts)assert.deepEqual(Buffer.from(await actual.get(scope+path).arrayBuffer()),bytesOf(path));
@@ -1089,6 +1100,9 @@ async function testStartup(){
       assert.ok(!REOPEN.includes(scope+path) && keys.includes(path));
       assert.ok(excluded.delete(scope+path),path);
     }
+    assert.ok(!REOPEN.includes(scope+'os/pet.js') && keys.includes('os/pet.js'));
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]==='os/pet.js')),['os/pet.js']);
+    assert.ok(excluded.delete(scope+'os/pet.js'));
     // The boot programs are optional until their user-facing entries were opened.
     assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-moss-live.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){

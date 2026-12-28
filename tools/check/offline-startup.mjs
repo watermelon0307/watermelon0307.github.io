@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 const mode=process.env.OFFLINE_STARTUP;
 assert.ok(['1','visited','stale','voice','inbox'].includes(mode));
+const pet='os/pet.js';
+const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-moss-live.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
@@ -99,17 +101,21 @@ export async function prepare(page,open,old,files){
       }
     }
     return out;
-  },{old,paths:[playback,...sound,...inbox]});
+  },{old,paths:[playback,...sound,...inbox,...city,pet]});
   for(const path of [playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
   const replacePlayback=previous[playback]!==files.hashes[playback];
   const replaceInbox=inbox.filter(path=>previous[path]!==files.hashes[path]);
+  // Reading from both of the old caches makes the expected list independent
+  // of the new worker. An unused city bundle must not cause any downloads.
+  const replaceCity=previous[city[0]] ? city.filter(path=>previous[path]!==files.hashes[path]) : [];
+  const replacePet=!!previous[pet] && previous[pet]!==files.hashes[pet];
   const replaceSound=sound.filter(path=>previous[path]!==files.hashes[path]);
   if(mode==='voice'){
     assert.ok(replacePlayback);
     assert.ok(replaceSound.includes(sound[0]));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
-  return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox};
+  return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -118,13 +124,14 @@ export function requests(log,files,before){
   const hits=log.filter(r=>files.paths.includes(r.name));
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
-  wanted.push(...before.replaceInbox,...before.replaceSound);
+  if(before.replacePet) wanted.push(pet);
+  wanted.push(...before.replaceInbox,...before.replaceSound,...before.replaceCity);
   if(before.replacePlayback && log.some(r=>['os/chat-voice.js','os/Angel.html'].includes(r.name)))
     wanted.push(playback);
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
+    else if(hit.name===pet || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
