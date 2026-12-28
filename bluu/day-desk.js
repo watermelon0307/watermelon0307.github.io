@@ -157,7 +157,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  };
  const lensButton=()=>A.allowed('dayLens')?h`<button class="ico lensButton" type="button" aria-label="萬物相機" data-a="dyLens">${ic('camera')}</button>`:'';
  function home(){
-   const next=A.shortcuts().filter(k=>k!=='apps'&&k!=='dsTools');
+   const next=A.shortcuts();
    return h`${head2('生活應用','go:apps','全部應用')}
     <div class="dsApps dsHome">${next.map(k=>app(k))}
      ${next.length<8?h`<button class="dsApp" data-a="apIsland"><span class="dsArt dsPlus">${ic('plus')}</span><span>新增</span></button>`:''}

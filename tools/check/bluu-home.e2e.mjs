@@ -82,6 +82,7 @@ try {
  await check("document.querySelectorAll('#page [data-center]').length===11");
  await snap('centers');
  await tap('apGroup:6');
+ await check(`!document.querySelector('#apResults [data-a="go:apps:tools"]')&&BluuApps.activeList().every(x=>x.act!=='go:apps:tools')`);
  await tap('go:journal');
  await check("UI.tab==='journal'");
  await snap('life');

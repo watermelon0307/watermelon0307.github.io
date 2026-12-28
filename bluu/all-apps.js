@@ -107,10 +107,13 @@ const BluuApps=window.BluuApps=(()=>{
    return h`<button data-a="${act}"${K.attr('aria-current',id===key?'page':null)}${key===hold?h` data-quick-add title="長按快速紀錄" aria-description="長按開啟快速紀錄" aria-keyshortcuts="Control+Shift+L Meta+Shift+L"`:''}>${ic(i)}<span>${classic&&key==='house'?'小屋':n}</span></button>`
   }))
  }
+ // Directory links remain available on the desktop. They must not appear
+ // inside their own directory or occupy an invisible home shortcut slot.
+ const launchable=k=>allowed(k)&&data.get(k)?.act!=='go:apps:tools';
  const shortcuts=()=>{
   const chosen=BluuSpace.get('island');
-  const list=Array.isArray(chosen)?[...new Set(chosen.map(canonical))].filter(allowed).slice(0,8):[];
-  return list.length?list:['health','diary','quick','apps'].filter(allowed)
+  const list=Array.isArray(chosen)?[...new Set(chosen.map(canonical))].filter(launchable).slice(0,8):[];
+  return list.length?list:['health','diary','quick'].filter(launchable)
  };
  const art=o=>{
   const style=DB.pref('appIcon','clay');
@@ -127,13 +130,13 @@ const BluuApps=window.BluuApps=(()=>{
     const parent='go:'+tab,exact=parent+(sub?':'+sub:'');
     let fallback;
     for(const x of data.values()){
-      if((x.act!==exact&&x.act!==parent)||x.id==='apps'||!allowed(x.id))continue;
+      if((x.act!==exact&&x.act!==parent)||!launchable(x.id))continue;
       if(x.act===exact)return x.id;
       fallback??=x.id
     }
     return fallback
  }
- function activeList(){return [...data.values()].filter(x=>x.id!=='apps'&&allowed(x.id))}
+ function activeList(){return [...data.values()].filter(x=>launchable(x.id))}
  // Search by everyday words as well as the current interface label.
  // Extra terms are private to the local index and never replace user text.
  const words={
@@ -248,7 +251,7 @@ const BluuApps=window.BluuApps=(()=>{
   return list.map((k,i)=>h`<div class="apSlot"><b>${i+1}</b>${ic(key==='nav'?routes[k][1]:data.get(k)?.icon)}<span>${key==='nav'?routes[k][0]:data.get(k).n}</span>${icoBtn('apShift:'+i+':-1','up','前移')}${icoBtn('apShift:'+i+':1','down','後移')}${icoBtn('apShift:'+i+':x','x','移除')}</div>`)
  }
  function customize(key){
-  const is=key==='nav',available=is?Object.keys(routes).filter(k=>!hidden(belongs(k))):[...data.keys()].filter(allowed);
+  const is=key==='nav',available=is?Object.keys(routes).filter(k=>!hidden(belongs(k))):[...data.keys()].filter(launchable);
   const dlg={title:is?'五項導覽':'快捷應用',picks:[...(is?bar():shortcuts())],n:is?5:8,key,body:()=>h`
    ${is?K.row(btn('apPreset:life','生活版','sm s'),btn('apPreset:health','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選 1 至 8 個工具，上下移動排序')}
    ${is&&dlg.picks.length?K.quiet('長按「'+routes[holdTarget(dlg.picks)][0]+'」可快速紀錄'):''}
@@ -257,7 +260,7 @@ const BluuApps=window.BluuApps=(()=>{
   Sheet.open(dlg)
  }
  ACTS.apIsland=()=>customize('island');ACTS.apNavigation=()=>customize('nav');
- ACTS.apPreset=k=>{Sheet.top().picks=[...(k==='reset'?BluuSpace.def('island').filter(allowed):bar(presets[k]))];Sheet.refresh()};
+ ACTS.apPreset=k=>{Sheet.top().picks=[...(k==='reset'?BluuSpace.def('island').filter(launchable):bar(presets[k]))];Sheet.refresh()};
  ACTS.apAdd=k=>{const {picks,n}=Sheet.top();if(picks.length>=n)return toast('可以先移除一個，再加入新的工具。');if(!picks.includes(k))picks.push(k);Sheet.refresh()};
  ACTS.apSave=()=>{const {picks,key}=Sheet.top();if(key==='nav'&&picks.length!==5||!picks.length)return toast('請選擇'+(key==='nav'?'五個入口':'至少一個工具'));BluuSpace.set(key==='nav'?'nav2':'island',picks);Sheet.closeAll(true);UI.render();toast('已更新')};
  ACTS.apShift=(i,t)=>{const {picks:l}=Sheet.top();if(t==='x')l.splice(+i,1);else{const j=clamp(+i+(+t),0,l.length-1);[l[i],l[j]]=[l[j],l[i]]}Sheet.refresh()};
