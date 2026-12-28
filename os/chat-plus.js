@@ -984,7 +984,11 @@
     }
     inst.__voiceKeep = keepVoice;
     // 名字提示：角色名、TA 怎麼叫你、你的暱稱、最近對話裡的專有名詞（外殼向後端拿名字庫，快取 5 分鐘）
-    function hintsOf(who, Y) { var ch = chOf(who); if (Y && Y.hints) return Y.hints(ch && ch.id, [nameOf(who)]); return [nameOf(who)]; }
+    function hintsOf(who, Y) {
+      var ch=chOf(who), room=convOf(who);
+      if (!Y || !Y.hints || !room?.id || !ch?.id)return [];
+      return Y.hints(ch.id, null, room.id);
+    }
     // 中文錯誤說明（外殼 yw-stt.js 的 YWSTT.hint，依 iPhone／Android／電腦給不同的開啟方式）
     function hintText(code) {
       var h = null;

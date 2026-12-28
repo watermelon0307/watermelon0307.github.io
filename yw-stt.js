@@ -12,8 +12,8 @@
        同時保留整段錄音；放開時 stop() 只等最後一段，任何一段辨識失敗就用整段重新辨識一次，不送出少一截的話
        → Promise<{ parts, redo }>；失敗時 reject 的 Error 帶 code 與 parts（已經辨識出來的段落）。cancel() 直接丟掉
    - YWSTT.record(opts)：舊的「錄完一段再辨識」，{ stop() → Promise<文字>, cancel() }（只剩拿不到 PCM 時的備援）
-   - 名字提示：每個入口都可以帶 opts.hints（陣列或回傳陣列的函式）；YWSTT.hints(角色 id, 額外的詞) 回傳一個函式，
-     第一次呼叫時向後端拿這個角色的名字庫（/api/characters/:id/asr-hints，快取 5 分鐘）。ElevenLabs 的名字提示開不開看 yw_asr_keyterms（預設見 KT_DEFAULT）
+   - 名字提示：每個入口都可以帶 opts.hints（陣列或回傳陣列的函式）；YWSTT.hints(角色 id, 額外的詞, 對話 id) 回傳一個函式，
+     讀取當前對話的名字提示（/api/characters/:id/asr-hints，最多 5 分鐘，資料變更時失效）。ElevenLabs 的名字提示開不開看 yw_asr_keyterms（預設見 KT_DEFAULT）
    - opts.pri：辨識請求在 ElevenLabs 共用排隊器（後端 ywEl）的優先順序；沒給時通話中＝0、其他＝1
    - 收音被系統打斷（來電、FaceTime、Siri、分割畫面）：收音軌 mute 時暫停斷句、丟掉正在錄的那一段（yw-asr-status error interrupted，soft）；
      unmute 接著聽；10 秒沒恢復而且畫面在前景，就照「收音軌結束」的流程重開麥克風
@@ -77,7 +77,7 @@
     clearTimeout(initialCheck);
     if (checking) checking.ctrl.abort();
     checking = null; avail = null; availAt = 0;
-    HC = Object.create(null);
+    HC.forEach(function (_,key) {dropHints(key);});
     // Close existing resources before a new account can request its own.
     var old=Array.from(leases);
     leases.clear();
@@ -1147,26 +1147,64 @@
   }
 
   // ---------- 名字庫：每個入口都帶名字（角色名、她的稱呼、對話裡的專有名詞…）----------
-  var HC = Object.create(null);
-  function hintsFor(id, extra) {
+  // 人物與對話都要對得上。五分鐘是壽命上限，來源編輯、撤回、
+  // 換版本或改權限會即刻使舊詞失效，辨識不需要等待查詢。
+  var HC = new Map();
+  function dropHints(key) {
+    var item=HC.get(key);
+    if (!item)return;
+    HC.delete(key);
+    clearTimeout(item.timer);
+    if(item.ctrl)item.ctrl.abort();
+  }
+  function hintsFor(id, extra, room) {
     id = id ? String(id) : '';
-    var stamp=session;
-    if (id) {
-      var e = HC[id];
-      if (!e || (Date.now() - e.at > 300000)) {
-        var ent = HC[id] = { at: Date.now(), list: e ? e.list : [] };
-        try {
-          fetch('/api/characters/' + encodeURIComponent(id) + '/asr-hints').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-            if (j && Array.isArray(j.hints)) ent.list = j.hints.map(String); else ent.at = 0;
-          }, function () { ent.at = 0; });
-        } catch (er) { ent.at = 0; }
-      }
+    var stamp=session, db=window.YWVecMemApp?.db?.raw;
+    var key=JSON.stringify([id,room??null]);
+    var path='/api/characters/'+encodeURIComponent(id)+'/asr-hints';
+    if(room!=null)path+='?conversationId='+encodeURIComponent(room);
+    function valid() {
+      return stamp===session && window.YWIdn?.isCurrent?.()!==false && window.ywLock?.writable?.()!==false &&
+        (!id || db && db===window.YWVecMemApp?.db?.raw);
     }
+    function fresh(item) {
+      return item && item.db===db && item.listRev===db.listRevision && item.voiceRev===db.asrRevision &&
+        Date.now()<item.until;
+    }
+    function read() {
+      var old=HC.get(key);
+      if(fresh(old))return old.list;
+      dropHints(key);
+      while(HC.size>=24)dropHints(HC.keys().next().value);
+      var ctrl=new AbortController();
+      var entry={db:db,listRev:db.listRevision,voiceRev:db.asrRevision,ctrl:ctrl,until:Date.now()+300000,list:null};
+      HC.set(key,entry);
+      // Even a late response from the same character must match the room's
+      // current permissions and generation. Never serve stale hints on error.
+      (async function () {
+        entry.timer=setTimeout(function () { ctrl.abort(); },4000);
+        try {
+          var r=await fetch(path,{signal:ctrl.signal,cache:'no-store'});
+          var j=r.ok ? await r.json() : null;
+          if(valid() && HC.get(key)===entry && !ctrl.signal.aborted && fresh(entry) && Array.isArray(j?.hints))
+            entry.list=j.hints.filter(function (s) {return typeof s==='string' && s.length<=24;}).slice(0,12);
+        }catch (er) { /* 無提示仍可正常聽寫 */ }
+        finally {
+          clearTimeout(entry.timer);
+          entry.ctrl=null;
+          if(!entry.list)entry.until=Date.now()+1500;
+        }
+      })();
+      return null;
+    }
+    if(id && valid())read();
     return function () {
-      if (stamp!==session)return [];
-      var L = (id && HC[id] ? HC[id].list : []).slice(), x = null;
-      try { x = typeof extra === 'function' ? extra() : extra; } catch (er) { x = null; }
-      return Array.isArray(x) ? L.concat(x) : L;
+      if(!valid())return [];
+      var list=id ? read() : [];
+      if(!list)return [];
+      var x;
+      try {x=typeof extra==='function'?extra():extra;}catch(er){x=null;}
+      return Array.isArray(x)?list.concat(x):list.slice();
     };
   }
 

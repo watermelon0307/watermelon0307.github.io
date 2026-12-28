@@ -3360,6 +3360,7 @@ class FIA {
   saveFailed = false;
   messageRevision = 0;
   listRevision = 0;
+  asrRevision = 0;
   findRevision = 0;
   // A local, payload-free invalidation. Listen only while a search needs
   // the directory. One write transaction may touch hundreds of records.
@@ -3386,6 +3387,8 @@ class FIA {
     if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
+    if (!sql || /\b(memories|memory_inputs|pets|attach|detach|vacuum)\b/i.test(sql) ||
+        (!deviceOnly && /\bsettings\b/i.test(sql) && (values?.[0]==="user" || !values || !/INSERT INTO settings\(key, value\)/i.test(sql)))) ++this.asrRevision;
     if (!sql || /\b(messages|turns|rollback|attach|detach|vacuum)\b/i.test(sql)) {
       ++this.messageRevision;
       const active = this.chatIndex;
@@ -36827,6 +36830,100 @@ const ywMemoSql=db=>`src.deleted_at IS NULL
       AND NOT EXISTS (SELECT 1 FROM memories WHERE character_id=? AND source_message_id=src.id
         AND ${db.inactiveMemorySource})
       AND NOT ${db.inactiveInput("?","src.id")}`;
+// 用同一個記憶來源規則檢查現況。語音提示只需要少量詞，不把長期
+// 記憶全文搬進 JS，更不把內容當作詞庫。先限制原始視窗，避免一長串
+// 撤回或匯入的訊息讓「找最近 50 筆」一路掃到十萬筆聊天的開頭。
+function ywAsrTerms(db, room, owner, seal) {
+  const rows=db.all(`WITH recent AS (
+    SELECT rowid AS rid FROM messages WHERE conversation_id=? AND created_at>?
+    ORDER BY created_at DESC,rowid DESC LIMIT 50
+  ) SELECT src.sender,src.content FROM recent CROSS JOIN messages src ON src.rowid=recent.rid
+    LEFT JOIN turns t ON t.id=src.turn_id
+    WHERE src.kind IN ('text','voice') AND length(CAST(src.content AS BLOB)) BETWEEN 1 AND 3072
+    AND ${ywMemoSql(db)}
+    AND CASE WHEN json_valid(src.meta) THEN
+      COALESCE(json_extract(src.meta,'$.rejected'),0)=0 AND COALESCE(json_extract(src.meta,'$.hidden'),0)=0
+      AND json_extract(src.meta,'$.imported') IS NULL AND json_extract(src.meta,'$.crisis') IS NULL
+      AND json_extract(src.meta,'$.branchCopy') IS NULL END
+    ORDER BY src.created_at DESC,src.rowid DESC`,room,seal,owner,owner,owner);
+  const lines=[];
+  for (const row of rows) {
+    const text=ywMemoSafeText(row.content,{sensitive:true});
+    if (text && text===row.content.trim()) lines.push({sender:row.sender,content:text});
+  }
+  const all=lines.map(r=>r.content).join("\n");
+  const ywRel = "朋友|好友|摯友|麻吉|閨蜜|閨密|姊妹|姐妹|兄弟|死黨|同學|學長|學姊|學姐|學弟|學妹|同事|室友|鄰居|網友|主管|老闆|上司|老師|教授|導師|醫生|男友|女友|男朋友|女朋友|老公|老婆|前任|前男友|前女友|曖昧|對象|暗戀|喜歡的人|男神|女神|家人|親戚|乾|媽|爸|姊|姐|哥|弟|妹|阿姨|叔|舅|伯|嬸|奶奶|爺爺|外婆|外公|表|堂";
+  const escape = w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const near = (w, text) => new RegExp(`(${ywRel}).{0,6}${escape(w)}|${escape(w)}.{0,4}(${ywRel})`).test(text);
+  const counts=new Map(),titles=new Set();
+  function bump(w,title) {
+    w=w.trim();
+    if (!w || /[|@]|\d{5}/.test(w))return;
+    if (counts.size<256 || counts.has(w)) {
+      counts.set(w,(counts.get(w)||0)+1);
+      if(title)titles.add(w);
+    }
+  }
+  const stop = /^(i['’](m|ve|ll|d)|ok|okay|oh|ah|hmm+|uh|um|yeah|yep|yup|nope|yes|no|hi|hey|hello|bye|please|thanks|thank|thx|sorry|ha(ha)+|lol|omg|btw|wow|the|and|but|you|your|you're|what|well|maybe|just|did|really|this|that|sure|so|then|now|why|how|when|where|who|because|good|great|nice|night|morning|love|baby|babe|honey|dear|sweetie|god|gosh|let's|it's|that's|don't|can't|won't|not|all|also|still|even|only|never|always|today|tonight|tomorrow|yesterday|mon(day)?|tue(sday)?|wed(nesday)?|thu(rsday)?|fri(day)?|sat(urday)?|sun(day)?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|mr|mrs|ms|dr)$/i;
+  for (const {sender,content} of lines) {
+    for (const q of content.matchAll(/[「『《]([^「」『』《》\n，。！？、]{2,12})[」』》]/g)) bump(q[1],q[0][0]==="《");
+    if(sender==="user")continue;
+    for (const q of content.matchAll(/\b[A-Za-z][A-Za-z0-9'’&.-]{2,22}\b/g)) {
+      const word=q[0].replace(/[.'’-]+$/,"");
+      if (word.length>2 && /[A-Z]/.test(word) && !stop.test(word) &&
+          !/(^|[.!?。！？…:：;；"“「（(\n])\s*$/.test(content.slice(0,q.index))) bump(word);
+    }
+  }
+  const words=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a)).slice(0,16).filter(w=>!near(w,all));
+  if (!words.length)return {all,words:[]};
+  // One indexed scan, returning only the presence bit for each bound term.
+  const fields=words.map((_,i)=>"MAX(instr(content,?)>0) AS hit"+i);
+  const hits=db.get("SELECT "+fields.join(",")+" FROM memories WHERE character_id=? AND retracted_at IS NULL",...words,owner);
+  const safe=[];
+  for (let i=0;i<words.length && safe.length<8;i++){
+    const word=words[i];
+    if (hits["hit"+i]) {
+      if(!titles.has(word))continue;
+      // Preserve explicit book titles unless also used as a private name.
+      // Ambiguous or too many matches are omitted rather than truncated.
+      const matches=db.all(`SELECT CASE WHEN length(CAST(content AS BLOB))<=3072 THEN content END AS line
+        FROM memories WHERE character_id=? AND retracted_at IS NULL AND instr(content,?)>0 LIMIT 9`,owner,word);
+      if(matches.length>8 || matches.some(r=>!r.line || near(word,r.line)))continue;
+    }
+    safe.push(word);
+  }
+  return {all,words:safe};
+}
+function ywAsrHints(e, id, requested) {
+  const {db}=e;
+  if (!ywBurstCurrent(e))return null;
+  const room=requested===undefined ? ywMainRow(db,id)?.id : requested;
+  if (!room)return null;
+  const cv=Xn(db,room,"route"), ch=zA(db,id);
+  if (!cv || cv.type!=="direct" || cv.members?.length!==1 || cv.members[0]!==id ||
+      !ch || ch.data?.sandbox || ch.kind==="npc" || ywRelOff(e,ch,"dm") || ywRelOff(e,ch,"voice"))return null;
+  const scope=ywMemoRoom(e,room), out=[];
+  const add=value=>{
+    if (typeof value!=="string" || out.length>=ywKt.n)return;
+    const s=value.replace(/\s+/g," ").trim();
+    if (s && s.length<=ywKt.len && !/[|@]|\d{5}/.test(s) && !out.includes(s) &&
+        ywMemoSafeText(s,{sensitive:true})===s) out.push(s);
+  };
+  add(ch.name);
+  if (/^[一-鿿]{3}$/.test(ch.name))add(ch.name.slice(1));
+  if (scope.cid!==id || cv.settings?.noRecall)return out;
+  add(ch.data.speech?.callUser);
+  add(ot(db).nickname);
+  const {all,words}=ywAsrTerms(db,room,id,scope.seal);
+  words.forEach(add);
+  if (out.length<ywKt.n)db.all("SELECT name FROM pets WHERE owner='user' OR owner=? ORDER BY owner='user' DESC LIMIT 12",id).forEach(p=>add(p.name));
+  for (const place of e.data?.world?.places || []) {
+    if(out.length>=ywKt.n)break;
+    if(place?.name?.length>=2 && all.includes(place.name))add(place.name);
+  }
+  add(/[一-鿿]{1,3}[區市鎮鄉]/.exec(String(ch.data.district??""))?.[0]);
+  return out;
+}
 // 這段聊天能不能整理：不能的話 why 說明原因
 function ywMemoRoom(e, room) {
   const {db}=e, conv=db.get("SELECT type,members,settings FROM conversations WHERE id=?",room);
@@ -51253,41 +51350,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     return c.json({ ok: true });
   }), i.get("/api/characters/:id/asr-hints", (c) => {
-    const ch2 = zA(A.db, c.req.param("id"));
-    if (!ch2) return c.json({ error: "not found" }, 404);
-    const o10 = [], ad = (v) => {
-      v = String(v ?? "").replace(/\s+/g, " ").trim();
-      v && v.length <= ywKt.len && !o10.includes(v) && o10.push(v);
-    };
-    ad(ch2.name);
-    /^[一-鿿]{3}$/.test(ch2.name) && ad(ch2.name.slice(1));
-    try {
-      const u = ot(A.db);
-      ad(ch2.data.speech?.callUser);
-      ad(u.nickname);
-      const cv2 = ywMainRow(A.db, ch2.id), rw2 = cv2 ? A.db.all("SELECT sender,content FROM messages WHERE conversation_id = ? AND deleted_at IS NULL AND kind IN ('text','voice','call') ORDER BY created_at DESC LIMIT 50", cv2.id) : [], all = rw2.map((r10) => String(r10.content ?? "")).join("\n"), mem = A.db.all("SELECT content FROM memories WHERE character_id = ? AND retracted_at IS NULL", ch2.id).map((r10) => String(r10.content ?? "")).join("\n"), ywRel = "朋友|好友|摯友|麻吉|閨蜜|閨密|姊妹|姐妹|兄弟|死黨|同學|學長|學姊|學姐|學弟|學妹|同事|室友|鄰居|網友|主管|老闆|上司|老師|教授|導師|醫生|男友|女友|男朋友|女朋友|老公|老婆|前任|前男友|前女友|曖昧|對象|暗戀|喜歡的人|男神|女神|家人|親戚|乾|媽|爸|姊|姐|哥|弟|妹|阿姨|叔|舅|伯|嬸|奶奶|爺爺|外婆|外公|表|堂", rx2 = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), near = (w, t10) => new RegExp(`(${ywRel}).{0,6}${rx2(w)}|${rx2(w)}.{0,4}(${ywRel})`).test(t10), n10 = /* @__PURE__ */ new Map(), wk2 = /* @__PURE__ */ new Set(), bump = (w, k) => {
-        w = w.trim();
-        w && (n10.set(w, (n10.get(w) || 0) + 1), k && wk2.add(w));
-      }, stop = /^(i['’](m|ve|ll|d)|ok|okay|oh|ah|hmm+|uh|um|yeah|yep|yup|nope|yes|no|hi|hey|hello|bye|please|thanks|thank|thx|sorry|ha(ha)+|lol|omg|btw|wow|the|and|but|you|your|you're|what|well|maybe|just|did|really|this|that|sure|so|then|now|why|how|when|where|who|because|good|great|nice|night|morning|love|baby|babe|honey|dear|sweetie|god|gosh|let's|it's|that's|don't|can't|won't|not|all|also|still|even|only|never|always|today|tonight|tomorrow|yesterday|mon(day)?|tue(sday)?|wed(nesday)?|thu(rsday)?|fri(day)?|sat(urday)?|sun(day)?|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sep(tember)?|oct(ober)?|nov(ember)?|dec(ember)?|mr|mrs|ms|dr)$/i;
-      for (const r10 of rw2) {
-        const t10 = String(r10.content ?? "");
-        for (const q of t10.matchAll(/[「『《]([^「」『』《》\n，。！？、]{2,12})[」』》]/g)) bump(q[1], q[0][0] === "《");
-        if (r10.sender !== "user") for (const q of t10.matchAll(/\b[A-Za-z][A-Za-z0-9'’&.-]{2,22}\b/g)) {
-          const w = q[0].replace(/[.'’-]+$/, "");
-          w.length > 2 && /[A-Z]/.test(w) && !stop.test(w) && !/(^|[.!?。！？…:：;；"“「（(\n])\s*$/.test(t10.slice(0, q.index)) && bump(w);
-        }
-      }
-      [...n10].filter(([w]) => !near(w, mem) && !near(w, all) && (wk2.has(w) || !mem.includes(w))).sort((a10, b) => b[1] - a10[1]).slice(0, 8).forEach(([w]) => ad(w));
-      A.db.all("SELECT name FROM pets WHERE owner = 'user' OR owner = ? ORDER BY owner = 'user' DESC", ch2.id).forEach((p) => ad(p.name));
-      (A.data?.world?.places || []).forEach((p) => p?.name && p.name.length >= 2 && all.includes(p.name) && ad(p.name));
-      {
-        const d = /[一-鿿]{1,3}[區市鎮鄉]/.exec(String(ch2.data.district ?? ""));
-        d && ad(d[0]);
-      }
-    } catch (e10) {
-      console.warn("[asr-hints]", e10?.message);
-    }
-    return c.json({ hints: o10.slice(0, ywKt.n), max: ywKt.n });
+    c.header("Cache-Control","private, no-store");
+    const hints=ywAsrHints(A,c.req.param("id"),c.req.query("conversationId"));
+    return hints ? c.json({hints,max:ywKt.n}) : c.json({error:"not found"},404);
   }), /* 帶 characterId 時先問：這位角色現在會用哪個服務、模型（不叫模型、不計費），夢境用來照實顯示價格和「TA 綁定的模型有沒有用上」 */
   i.get("/api/ai/design", (c) => {
     const ywCid = ywDesignCid(c.req.query("characterId")), ywRole = ywCid ? ywRoutingRole(A.db, ywCid) : null;

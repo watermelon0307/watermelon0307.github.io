@@ -1288,29 +1288,27 @@ try {
   // The gallery check compares the whole original cache too. A late
   // Main skin (e.g. warmth.css after abyss.css) is a legitimate old read.
   if (audio || deviceApps || applications) await openOfflineChat();
-  // The workspace rollback also returns online after checking the old
-  // conversation. A late Main skin must be included in its baseline.
-  if (audio || deviceApps || applications || workspace || ['voice','inbox'].includes(report.startupBefore?.mode)) {
-    // The visible OS window can still be Home (or the island may be
-    // hidden) when the first chat bubble appears. Ask the previous app
-    // to load Main's own selection via its normal stylesheet loader.
-    const chatSkin=await page.evaluate(async()=>{
+  // Reconnects during rollback can complete an idle skin request from
+  // Home, Flow or Main. Take the baseline only after the previous app
+  // has loaded each selected skin using its normal stylesheet loader.
+  if (audio || deviceApps || applications || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+    const selected=await page.evaluate(async pages=>{
       const skins=window.WarmthIslandSkins;
-      const id=skins?.current('Main').id;
-      if(!id)return '';
-      if(!await skins.load(id))throw Error('The previous chat skin was unavailable');
-      return id;
-    });
-    if(chatSkin)await page.waitForFunction(async({cacheName,id})=>{
+      if(!skins)return [];
+      const ids=[...new Set(pages.map(name=>skins.current(name).id).filter(Boolean))];
+      for(const id of ids)if(!await skins.load(id))throw Error('Previous skin unavailable: '+id);
+      return ids;
+    },agent?['Home','Flow','Main']:['Main']);
+    for(const id of selected)await page.waitForFunction(async({cacheName,id})=>{
       const hit=await caches.match('/os/island-skins/'+id+'.css',{cacheName});
       return !!hit?.ok && window.WarmthIslandSkins.ready(id);
-    },{cacheName:'yw-shell-'+old,id:chatSkin},{timeout:20000});
+    },{cacheName:'yw-shell-'+old,id},{timeout:20000});
   }
   const galleryPaths=()=>page.evaluate(async old=>{
     const cache=await caches.open('yw-shell-'+old)
     return (await cache.keys()).map(request=>new URL(request.url).pathname).sort()
   },old)
-  const previousGallery=(applications||workspace||report.startupBefore?.mode==='voice')&&await galleryPaths()
+  const previousGallery=(applications||workspace||agent||report.startupBefore?.mode==='voice')&&await galleryPaths()
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1566,6 +1564,7 @@ try {
     const state=await update();
     report.agentInterrupted={state,previous:await shell(old)};
     assert.equal(state,'redundant','必須保留有完整執行器與編輯器的上一版');
+    assert.deepEqual(await galleryPaths(),previousGallery,'keep every original path after interruption at '+drop);
     assert.deepEqual(report.agentInterrupted.previous,report.original);
     assert.equal((await shell(build)).files,0);
     offline=true;
