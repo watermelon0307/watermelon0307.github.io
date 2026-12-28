@@ -22,6 +22,19 @@
 .hp-tt small { display: block; font-size: 10px; color: var(--dim); letter-spacing: .2em; }
 .hp-view { position: absolute; inset: 64px 0 0; overflow-y: auto; padding: 6px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); scrollbar-width: none; overscroll-behavior: contain; }
 .hp-view::-webkit-scrollbar { display: none; }
+/* Keep the guide and checklist in native CSS pixels on narrow screens. */
+#hproot { --hp-safe: env(safe-area-inset-top, 0px); }
+.hp-top, .hp-view {
+  max-width: 800px; margin-inline: auto;
+  left: env(safe-area-inset-left, 0px); right: env(safe-area-inset-right, 0px);
+}
+.hp-top { top: var(--hp-safe); }
+.hp-view { top: calc(var(--hp-safe) + 64px); }
+.hp-ic { width: 44px; height: 44px; }
+@media (max-width: 360px) {
+  .hp-tt small { font-size: 9px; letter-spacing: .11em; }
+  .hp-acts .hp-btn { padding-inline: 8px; }
+}
 .hp-wait { text-align: center; color: var(--dim); margin-top: 40px; }
 
 .hp-hero { display: flex; gap: 14px; align-items: center; margin: 6px 2px 12px; }
@@ -41,6 +54,12 @@
 .hp-resume span { flex: 1; min-width: 0; display: grid; }
 .hp-resume b { font-size: 15px; }
 .hp-resume small { font-size: 12px; opacity: .85; }
+.hp-resume[data-h="first-chat"] {
+  background: linear-gradient(#10275873,#10275873), var(--grad);
+  text-align: start; margin-bottom: 0;
+}
+.hp-resume[data-h="first-chat"] small { opacity: 1; text-wrap: pretty; }
+.hp-resume[data-h="first-chat"] + .hp-acts { margin-bottom: 20px; }
 
 .hp-card { margin: 0 0 12px; padding: 14px 14px 12px; border-radius: 22px; background: var(--card); box-shadow: var(--wk-edge, inset 0 0 0 1px rgba(255, 255, 255, .8)), var(--wk-shadow, 0 10px 30px -22px rgba(60, 84, 110, .4)); }
 .hp-h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
@@ -59,7 +78,11 @@
 .hp-check .ok i svg { width: 14px; height: 14px; stroke-width: 2.6; }
 .hp-check .sk i { color: var(--dim); }
 .hp-check span { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; line-height: 1.3; }
-.hp-check em { font-style: normal; font-size: 11px; color: var(--dim); }
+.hp-check em { font-style: normal; font-size: 12px; color: var(--sub); }
+.hp-check button { height: 100%; }
+@media (max-width: 383px) {
+  .hp-check { grid-template-columns: 1fr; }
+}
 .hp-check .ok em { color: var(--ok); }
 
 .hp-btn { min-height: 44px; padding: 0 16px; border-radius: 15px; font-size: 14px; font-weight: 700; background: var(--fill); box-shadow: inset 0 0 0 1px var(--line); }
@@ -67,7 +90,10 @@
 .hp-btn.sm { min-height: 40px; padding: 0 14px; font-size: 13px; flex: none; }
 .hp-lnk { min-height: 36px; padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--acc); }
 .hp-acts { display: flex; gap: 8px; margin-top: 10px; }
-.hp-acts .hp-btn { flex: 1; }
+.hp-acts .hp-btn { flex: 1; text-align: center; }
+.hp-manual { display: flex; align-items: center; justify-content: center; gap: .4em; color: var(--acc); text-decoration: none; text-align: center; }
+.hp-acts .hp-manual { padding-inline: 8px; }
+.hp-manual:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .hp-new { background: linear-gradient(135deg, rgba(127, 168, 224, .16), rgba(164, 142, 232, .16)), var(--card); }
 .hp-news { margin-top: 8px; }

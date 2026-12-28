@@ -44,7 +44,9 @@
     request.then(function () { loading = false; paint(); });
   }
   function paint() {
-    if (!T) { view.innerHTML = '<p class="hp-wait">這一頁要在餘溫裡打開才有教學資料。</p>'; return; }
+    // A separate, self-contained handout. Pass no identity, tutorial state or progress.
+    var manual = '<a class="hp-btn hp-manual" href="../docs/warmth-recore.html" target="_blank" rel="noopener noreferrer" hreflang="zh-Hant" aria-label="手機手冊與 24 項驗收清單（另開分頁）">手機手冊 <span aria-hidden="true">↗</span></a>';
+    if (!T) { view.innerHTML = '<p class="hp-wait">這一頁要在餘溫裡打開才有教學資料。</p>' + manual; return; }
     var chs = T.chapters(), all = T.progress(), s = T.state(), run = T.running, news = T.news(), changed = T.changedSteps ? T.changedSteps() : [];
     var chat = chs.filter(function (c) { return c.checklist; })[0];
     var cur = s.cur && chs.filter(function (c) { return c.id === s.cur.ch; })[0];
@@ -52,9 +54,10 @@
     var html = '';
     if (T.startChat) {
       html += '<button type="button" class="hp-resume" data-h="first-chat">' + svg('play') +
-        '<span><b>新手聊天教學</b><small>從上次進度繼續 · 9 句固定問答，不扣虹幣</small></span></button>' +
-        '<div class="hp-acts"><button type="button" data-h="first-replay" class="hp-btn">重新體驗教學</button></div>';
+        '<span><b>新手聊天教學</b><small>9 組固定問答 · 可續看，不扣虹幣</small></span></button>' +
+        '<div class="hp-acts"><button type="button" data-h="first-replay" class="hp-btn">重新體驗教學</button>' + manual + '</div>';
     }
+    if (!T.startChat) html += manual;
     if (loading || !chs.length) {
       view.innerHTML = html + (loading ? '<p class="hp-wait" role="status">正在讀取進階練習…</p>' :
         '<p class="hp-wait" role="status">進階練習暫時無法載入，先前的進度會保留。</p>' +

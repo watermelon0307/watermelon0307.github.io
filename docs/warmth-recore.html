@@ -214,7 +214,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 </g></svg></div>
 <div class="eyebrow">WARMTH RE:CORE</div>
 <h1>餘溫使用手冊</h1>
-<p>四篇指南帶你認識聊天、桌面與隱私設定，也能離線勾選 24 項驗收清單。</p>
+<p>學會聊天、整理桌面，調整隱私與效能。另有 24 項驗收清單，可離線勾選。</p>
 <div class="actions"><a href="https://watermelon0307.github.io/" class="btn">開啟餘溫 ↗</a><a id="pdf" href="./warmth-recore.pdf">手機版 PDF</a><a id="download" download="warmth-recore.html" href="./warmth-recore.html">下載離線手冊</a></div>
 </section>
 <div class="grid">
@@ -251,15 +251,16 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <aside>語音快取只處理合成片段。相同音色與內容可以共用讀取，最後一位播放者停止時會取消未完成的串流。離線播放仍需要這台裝置已存有相符的片段。</aside>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>03 / 10</span></div></article>
 <article id="numbers" class="sheet"><div class="sheet-head"><span><span class="index">04</span>效能實測</span><span class="code">RE:CORE</span></div>
-<h2>分開看就緒時間與傳輸量</h2>
-<p class="lede">比較啟動優化前後的兩個版本。兩組測試都使用隔離帳號，不含登入、開場及正式模型等待時間。</p>
+<h2>省流量，或少占記憶體</h2>
+<p class="lede">到「我的」→「外觀與主題」→「性能與流暢度」。兩個開關可一起用，切換效能模式也會保留。</p>
+<div class="reading"><h3>省流量</h3><p>暫停額外的背景預載。出門前先打開要離線用的頁面，確認內容已存好。</p>
+<h3>低記憶體</h3><p>只保留一個可回收的閒置視窗。重開時可能要多等一下，原圖、訊息與草稿會保留。</p></div>
 <figure class="metrics"><figcaption>首次桌面就緒 · 毫秒</figcaption>
-<div class="bar"><span>修改前</span><i style="--width:100%"></i><b>4,484</b></div><div class="bar next"><span>修改後</span><i style="--width:93.73%"></i><b>4,203</b></div>
+<div class="bar"><span>1.7.84</span><i style="--width:100.00%"></i><b>3,333</b></div><div class="bar next"><span>1.7.94</span><i style="--width:97.09%"></i><b>3,236</b></div>
 <figcaption>首次傳輸量 · MB</figcaption>
-<div class="bar"><span>修改前</span><i style="--width:100%"></i><b>6.47</b></div><div class="bar next"><span>修改後</span><i style="--width:94.66%"></i><b>6.12</b></div></figure>
-<p class="fine">1.7.56 測試版與 1.7.57，比較 6 組 Chromium 中位數。390 × 844、15 Mbps、延遲 32 毫秒。計入首頁和桌面框架，未啟用離線服務。傳輸量以瀏覽器回報為準。</p>
-<div class="reading"><h3>快取後仍有差距</h3><p>在本機不限速的另 8 組測試，新版快取重開中位數為 926 毫秒，尚未達到 500 毫秒。Android 和 iOS 的實際速度會受裝置與網路影響。</p></div>
-<aside>可在「我的」開啟「外觀與主題」中的「性能與流暢度」，選「開發者診斷」。回報問題時請附上裝置、系統版本和發生的操作，勿貼密鑰或私人對話。</aside>
+<div class="bar"><span>1.7.84</span><i style="--width:100.00%"></i><b>4.50</b></div><div class="bar next"><span>1.7.94</span><i style="--width:96.63%"></i><b>4.35</b></div></figure>
+<p class="fine">本機 Chromium，390 × 844，15 Mbps，延遲 32 毫秒。兩版均用預設模式，略過登入和開場。含桌面框架，未啟用離線服務。各取 7 次中位數。</p>
+<aside>快取重開從 962 變為 938 毫秒。首開 1.5 秒和重開 500 毫秒仍是目標。實機可在同頁開啟「開發者診斷」查看。</aside>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>04 / 10</span></div></article>
 </div>
 <section id="list" class="summary-block" aria-labelledby="list-title">
@@ -320,8 +321,8 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>調整常用列與小組件，旋轉螢幕後重新載入，檢查排列。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="tasks"/>
-<span class="copy"><strong><span class="title">多工切換與應用快照</span><em>待補驗證</em></strong>
-<span>切到別的應用再返回。檢查草稿、捲動位置與私密預覽。</span></span></label>
+<span class="copy"><strong><span class="title">多工切換與應用快照</span><em class="tried">部分已測</em></strong>
+<span>開啟「低記憶體」，切換聊天室。核對草稿、捲動位置與私密預覽。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>06 / 10</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-2">
 <div class="sheet-head"><span><span class="index">07</span>驗收清單</span><span class="code partial">0 / 4</span></div>
@@ -333,8 +334,8 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>收兩人的群聊通知，切換只顯示名字，檢查橫幅與朗讀。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="search"/>
-<span class="copy"><strong><span class="title">Spotlight 全域搜尋</span><em>待補驗證</em></strong>
-<span>分別尋找有權限與無權限的內容，檢查模糊查詢與跳轉。</span></span></label>
+<span class="copy"><strong><span class="title">Spotlight 全域搜尋</span><em class="tried">部分已測</em></strong>
+<span>用名稱與拼音搜尋，核對跳轉。換帳號後再搜，確認內容隔離。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="privacy"/>
 <span class="copy"><strong><span class="title">統一資料及權限中心</span><em>待補驗證</em></strong>
@@ -363,7 +364,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <label class="row">
 <input type="checkbox" autocomplete="off" value="freeze"/>
 <span class="copy"><strong><span class="title">背景凍結及卸載</span><em class="tried">部分已測</em></strong>
-<span>離開天氣或 3D 畫面，確認非必要渲染停止，通話正常。</span></span></label>
+<span>切到筆記，確認閒置桌面暫停。計時中再切換，倒數應繼續。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="sync"/>
 <span class="copy"><strong><span class="title">多層快取與增量同步</span><em class="tried">部分已測</em></strong>
@@ -412,7 +413,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>用測試帳本並行重送同一收據。核對成功一次、失敗釋放與帳號隔離。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>10 / 10</span></div></article>
 </div>
-<footer><span>餘溫 · RE:CORE 手冊 01</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
+<footer><span>餘溫 · RE:CORE 手冊 02</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
 </main>
 <dialog id="confirm" aria-labelledby="clear-title">
 <h3 id="clear-title">清空所有勾選？</h3>
