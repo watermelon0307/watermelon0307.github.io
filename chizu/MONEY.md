@@ -83,6 +83,8 @@
 
 在芝芝聊天中，可以選訊息旁的「從這則訊息記帳」。檢查「待核對文字」後按「預覽帳單」。每次只取選定的訊息。已收到的退款與轉帳要再核對原單或帳戶。關閉錢包時，要先到芝芝的應用中心打開。隱藏金額或上鎖時，也要先在錢包解除。聊天原文仍保留在原對話中。
 
+在同一瀏覽器、同一帳號的另一分頁遮住金額時，「從文字記帳」與交易預覽會一起收起。重新顯示金額後，請重新選取訊息、電子收據或付款通知。只有確認入帳或存到待確認的內容才會留在帳本。
+
 手機的「快速記錄」捷徑可先輸入文字。指定的工具就緒後即可使用。自動辨識會等收支核對可用，避免把消費誤存成日程。混合多行輸入會等各工具都載入，再選出支出與其他事項。
 
 從核對畫面按一次返回可修改原句，再按一次收起面板。重新整理不會打開同一個捷徑。要接著輸入，按「＋」或 Alt + N。
@@ -386,7 +388,7 @@ CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 | 操作 | 回歸案例（位於 `tools/chizu-test`） |
 | --- | --- |
 | 手機捷徑先輸入、延遲載入、逐筆核對與返回 | `quick-launch.e2e.mjs`、`quick-late.e2e.mjs`、`quick-money.e2e.mjs` |
-| 「告訴芝芝」核對、取消等待、停用工具及指定聊天訊息 | `ask-money.e2e.mjs`、`ask-late.e2e.mjs`、`ask-wallet-off.e2e.mjs`、`ask-voice.e2e.mjs`、`chat-wallet.e2e.mjs`、`finance-entry.test.mjs` |
+| 「告訴芝芝」核對、取消等待、停用工具及指定聊天訊息 | `ask-money.e2e.mjs`、`ask-late.e2e.mjs`、`ask-wallet-off.e2e.mjs`、`ask-voice.e2e.mjs`、`chat-wallet.e2e.mjs`、`wallet-text-privacy.e2e.mjs`、`finance-entry.test.mjs` |
 | 快速記帳原句、分頁切換、取消與送出、待確認、跨日、預設帳戶、語音和上鎖 | `wallet-quick-draft.e2e.mjs` |
 | 錢包入口別名、最近改過、今日捷徑、雙向連結與帳本標籤範圍 | `wallet-search.e2e.mjs`、`search-live.e2e.mjs` |
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |
