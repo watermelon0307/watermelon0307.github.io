@@ -10,6 +10,7 @@ await withAngel(async (page) => {
   };
   try {
     const test = await page.evaluate(async () => {
+      const other = (await api('characters', { name: '山田', data: { age: 27, persona: '店主' } })).conversationId;
       const added = await api('characters', { name: '晴川', data: { age: 25, persona: '老師' } });
       const id = added.character.id,
         chat = added.conversationId;
@@ -24,7 +25,7 @@ await withAngel(async (page) => {
       const msg = await api('conversations/' + chat + '/messages', { text });
       if (!msg.meta?.flowCommand) throw Error('not handled');
       WarmthOS.nav('Main.dc.html', {});
-      return { id, chat };
+      return { id, chat, other };
     });
     await page.waitForFunction((id) => WarmthAgent.snapshot(id).jobs[0]?.state === '已完成', test.id);
     await main.locator('.wx-ibody [data-k]').filter({ hasText: '晴川' }).first().click();
@@ -58,9 +59,24 @@ await withAngel(async (page) => {
     await main.locator('.cr-inbar button.cr-plus:visible').click();
     await main.getByText('智能輸入', { exact: true }).click();
     await ui.locator('#draft').fill('測試草稿，請勿送出');
+    // Check right at navigation, before React can commit a later frame.
+    // A keystroke here must append to the inserted text, never replace it.
+    await main.locator('#draft').evaluate((field) => {
+      top.readComposer = () => [field.value, WOS.instance().state.draft];
+    });
+    await ui.locator('#draft').evaluate(() => {
+      const back = WOS.back;
+      WOS.back = function () {
+        top.handoff = top.readComposer();
+        WOS.back = back;
+        return back.apply(this, arguments);
+      };
+    });
     await ui.locator('[data-act=insert]').click();
     await ui.locator('dialog button[value=yes]').click();
     await main.locator('#draft:visible').waitFor();
+    await page.waitForFunction(() => !!window.handoff);
+    assert.deepEqual(await page.evaluate(() => window.handoff), ['測試草稿，請勿送出', '測試草稿，請勿送出']);
     assert.equal(await main.locator('#draft:visible').inputValue(), '測試草稿，請勿送出');
     assert.equal(
       await page.evaluate(
@@ -68,6 +84,44 @@ await withAngel(async (page) => {
       ),
       0,
     );
+    const composer = main.locator('#draft:visible');
+    await composer.press('End');
+    await page.keyboard.insertText('。');
+    assert.deepEqual(
+      await composer.evaluate((field) => [field.value, WOS.instance().state.draft]),
+      ['測試草稿，請勿送出。', '測試草稿，請勿送出。'],
+    );
+    await composer.fill('');
+    await composer.blur();
+    // Keep a pending handoff open while the source changes. The original
+    // draft stays editable on rejection, with no send or room crossover.
+    for (const kind of ['quote', 'typed', 'switch']) {
+      await main.locator('.cr-inbar button.cr-plus:visible').click();
+      await main.getByText('智能輸入', { exact: true }).click();
+      await ui.locator('#draft').fill('先留在這裡');
+      const pending = main.locator('#draft');
+      await pending.evaluate((_, { kind, other }) => {
+        const inst = WOS.instance();
+        if (kind === 'quote') inst.setState({ replyTo: { who:'自己', text:'還有引用' } });
+        if (kind === 'typed') inst.setState({ draft:'已經有新文字' });
+        if (kind === 'switch' && !inst.__openConv(other)) throw Error('second conversation unavailable');
+      }, { kind, other:test.other });
+      await ui.locator('[data-act=insert]').click();
+      await ui.locator('dialog button[value=yes]').click();
+      await ui.locator('aside').filter({ hasText: '請重新開啟智能輸入' }).waitFor();
+      assert.equal(await ui.locator('#draft').inputValue(), '先留在這裡');
+      await ui.locator('#back').click();
+      await composer.waitFor();
+      assert.deepEqual(await composer.evaluate((field) => {
+        const inst = WOS.instance();
+        return [inst.__viewingConv(),field.value,inst.state.draft,inst.state.replyTo?.text || ''];
+      }), [kind === 'switch' ? test.other : test.chat,
+          kind === 'typed' ? '已經有新文字' : '',kind === 'typed' ? '已經有新文字' : '',
+          kind === 'quote' ? '還有引用' : '']);
+      await composer.evaluate(() => WOS.instance().setState({ draft:'', replyTo:null }));
+    }
+    assert.equal(await page.evaluate(() =>
+      YWVecMemApp.db.get('SELECT count(*) n FROM messages WHERE content=?', '先留在這裡').n),0);
     const blocked = await page.evaluate(async (chat) => {
       const text = '/代理 新增待辦：驗證碼 123456';
       const response = await fetch('/api/conversations/' + chat + '/messages', {

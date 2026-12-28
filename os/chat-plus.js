@@ -308,15 +308,22 @@
       if (W.live && agent && c0 && convOf(who)?.type==='direct') {
         out.push(tool('智能輸入','M2 5h20v14H2zM6 10h.5m3.5 0h.5m3.5 0h.5m3.5 0h.5M8 15h8','rgba(86,193,166,.2)','#65C7AD',function(){
           const room=convOf(who)?.id, initial=inst.state.draft;
-          if(!room || !W.isCurrentProfile())return;
+          const source=document.getElementById('draft');
+          if(!room || !source || !W.isCurrentProfile())return;
           // Never replace text, quotes, or a draft typed while Link is open.
-          if(initial || inst.state.replyTo)return flash('請先處理目前的草稿或引用');
+          if(initial || source.value || inst.state.replyTo)return flash('請先處理目前的草稿或引用');
           const ticket=agent.stageInput(c0.id,text=>{
             if(!window.frameElement?.isConnected || !W.isCurrentProfile() || inst.state.view!=='chat' ||
               inst.state.who!==who || convOf(who)?.id!==room || chOf(who)?.id!==c0.id ||
-              inst.state.draft || inst.state.replyTo || document.getElementById('draft')?.value)return false;
-            inst.setState({draft:text});
-            return inst.state.draft===text;
+              inst.state.draft || inst.state.replyTo || W.instance()!==inst ||
+              !source.isConnected || document.getElementById('draft')!==source || source.value)return false;
+            // Returning to the chat exposes the textarea before React's next
+            // commit. Update the same composer as typing, including its draft
+            // store and send/mic state, then mirror it before navigation.
+            if(!inst.__editDraft?.(text))inst.setState({draft:text});
+            if(inst.state.draft!==text)return false;
+            source.value=text;
+            return source.value===text;
           });
           if(!ticket)return flash('請先確認智能代理已啟用');
           inst.setState({sheet:''});
