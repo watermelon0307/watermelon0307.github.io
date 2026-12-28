@@ -120,7 +120,19 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
   }
   // The header and list read the same page. Only keep a cursor in this
   // mounted view. A different tab or audience must never paint the old rows.
+  // A hash navigation can precede React's commit. Don't start work for
+  // an outgoing page or let a late response replace the next query.
+  function onRoute(route) {
+    const hash = window.location.hash;
+    if (!hash.startsWith("#/")) return true;
+    const target = hash.split("#", 2)[1];
+    if (route === target) return true;
+    try { return decodeURI(route) === decodeURI(target); }
+    catch { return false; }
+  }
   function usePostPage(query) {
+    const location = ia();
+    const route = location.pathname + location.search;
     const { tick, reload } = Mn();
     const [state, set] = M.useState(null);
     const active = M.useRef(null);
@@ -128,7 +140,7 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
     const owner = M.useRef(null);
     const page = state?.query === query && state.tick === tick ? state : null;
     const read = M.useCallback(async (previous = null) => {
-      if (owner.current !== read || !query || (previous && (active.current || batch.current))) return;
+      if (owner.current !== read || !query || !onRoute(route) || (previous && (active.current || batch.current))) return;
       clearTimeout(batch.current);
       batch.current = null;
       active.current?.abort();
@@ -143,17 +155,17 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
         ? { ...old, pending: true } : null);
       try {
         const items = await oA.read(path, controller.signal);
-        if (active.current !== controller) return;
+        if (active.current !== controller || !onRoute(route)) return;
         const last = items.at(-1);
         const rows = previous ? previous.rows.concat(items) : items;
         set({ query, tick, rows, cursor: items.length >= 30 ? last : null });
       } catch {
-        if (active.current === controller)
+        if (active.current === controller && onRoute(route))
           set({ ...previous, query, tick, pending: false, error: true });
       } finally {
         if (active.current === controller) active.current = null;
       }
-    }, [query, tick]);
+    }, [query, tick, route]);
 
     M.useEffect(() => {
       if (!query) return;
@@ -287,23 +299,25 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
     const { home, modal, tick } = Mn();
     const [params] = Vl();
     const query = (params.get("q") ?? "").trim();
+    const location = ia();
+    const route = location.pathname + location.search;
     const navigate = Ct();
     const [result, set] = M.useState(null);
     const [revision, refresh] = M.useReducer(n => n + 1, 0);
     const current = query && result?.query === query && result.tick === tick && result.revision === revision
       ? result : null;
     M.useEffect(() => {
-      if (!query) { set(null); return; }
+      if (!query || !onRoute(route)) { set(null); return; }
       const controller = new AbortController();
       const finish = data => {
-        if (!controller.signal.aborted) set({ query, tick, revision, data });
+        if (!controller.signal.aborted && onRoute(route)) set({ query, tick, revision, data });
       };
       // Search is submitted explicitly. Changing the route, editing a post
       // or withdrawing access invalidates both people and posts together.
       oA.read("/api/angel/search?q=" + encodeURIComponent(query), controller.signal)
         .then(finish, () => finish(null));
       return () => controller.abort();
-    }, [query, tick, revision]);
+    }, [query, tick, revision, route]);
     const topics = home.topics.length ? home.topics.map(item => item.tag) : home.trendFallback;
     const people = query ? current?.data?.people : home.people.filter(person => person.kind !== "character");
     const posts = current?.data?.posts;

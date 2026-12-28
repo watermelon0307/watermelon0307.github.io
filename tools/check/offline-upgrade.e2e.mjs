@@ -13,6 +13,22 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+// An identical verified entry is correctly reused without a network hit.
+// Keep the role interruption case meaningful even between two releases
+// with identical social logic. Serve a distinct, still valid *old* script
+// and its matching old manifest, never alter the shell being installed.
+const roleFixture=await (async()=>{
+  if(process.env.OFFLINE_ROLES!=='1')return;
+  const file='yw-angel.js';
+  const body=await readFile(resolve(previous,file));
+  if(!body.equals(await readFile(resolve(root,file))))return;
+  const prior=await readFile(resolve(previous,'sw.js'),'utf8');
+  const pin=data=>JSON.stringify([file,data.length,createHash('sha256').update(data).digest('hex')]);
+  const script=Buffer.concat([body,Buffer.from('\n/* previous role release */\n')]);
+  const worker=prior.replace(pin(body),pin(script));
+  if(prior.includes('const ENTRY_MODULE_FILES ='))assert.notEqual(worker,prior);
+  return new Map([[file,script],['sw.js',Buffer.from(worker)]]);
+})();
 const packChecks=process.env.OFFLINE_CATALOG==='1';
 const adapterChecks=process.env.OFFLINE_ADAPTERS==='1';
 const classicFiles=process.env.OFFLINE_CLASSIC==='1' ?
@@ -112,7 +128,7 @@ async function serve(req,res,path,type){
     }else if(version===build)attempt.offers++;
   }
   const source=version===old?previous:root;
-  let body=await readFile(resolve(source,path));
+  let body=(version===old && roleFixture?.get(path)) || await readFile(resolve(source,path));
   // The connection can disappear during the asynchronous disk read.
   // A response from a pending GET cannot cross the simulated disconnect.
   if(offline){req.socket.destroy();return true;}
@@ -1326,6 +1342,16 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('更新時模型連線元件下載失敗，仍可離線開啟舊版本與原聊天');
+  }
+  if(classicFiles.includes('os/classic/social.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/social.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='os/classic/social.mjs';
+    assert.equal(await update(),'redundant','classic social viewer missing');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('舊版含有動態畫面，新檔下載失敗時保留舊版與原聊天');
   }
   if (adapterChecks) {
     // An incomplete new shell must never replace a complete legacy one.

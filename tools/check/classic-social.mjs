@@ -30,7 +30,14 @@ export async function seedClassicSocial(page) {
 export async function verifyClassicSocial(page,go,matches) {
   const content=page.locator('#root .page.angel')
   const locate=async word=>page.waitForFunction(word=>document.querySelector('#root .page.angel')?.textContent.includes(word),word)
-  await matches('/feed/me','我的主頁')
+  async function ready(path,title){
+    await matches(path,title)
+    // Most of these titles also occur in the permanent navigation bar.
+    // Wait for React to replace the actual page, not just the location.
+    await page.waitForFunction(([path,title])=>location.hash==='#'+path &&
+      document.querySelector('#root .page.angel .an-top h1')?.textContent===title,[path,title])
+  }
+  await ready('/feed/me','我的主頁')
   await locate('簷下測試信箋 32')
   assert.equal((await content.textContent()).match(/簷下測試信箋 /g)?.length,30)
   const older=content.getByRole('button',{name:'載入更多',exact:true})
@@ -76,8 +83,7 @@ export async function verifyClassicSocial(page,go,matches) {
     ['/feed/clubs','興趣社團'],['/feed/messages','訊息中心'],['/feed/settings','設定與管理'],
     ['/feed/explore','探索話題'],['/feed','動態廣場']]){
     await go(path)
-    await matches(path,title)
-    await locate(title)
+    await ready(path,title)
   }
   await locate('簷下測試信箋 32')
   // Search twice while the first successful response is still held. No
@@ -99,7 +105,16 @@ export async function verifyClassicSocial(page,go,matches) {
       return response
     }
   })
-  await go(searchPath('新篇章 11'))
+  // Separate the browser URL change from router delivery. A notification
+  // in this gap must not schedule another request for the outgoing tab.
+  await page.evaluate(async next=>{
+    history.replaceState(history.state,'','#'+next)
+    const result=await fetch('/api/posts',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({content:'頁面切換中的通知'})})
+    if(!result.ok)throw Error('publish between routes')
+    await new Promise(resolve=>setTimeout(resolve,160))
+    window.dispatchEvent(new PopStateEvent('popstate',{state:history.state}))
+  },searchPath('新篇章 11'))
   await locate('搜尋中…')
   await page.waitForFunction(()=>window.releaseSearch)
   assert.doesNotMatch(await content.textContent(),/簷下測試信箋/)
