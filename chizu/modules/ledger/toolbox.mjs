@@ -2,13 +2,13 @@ import {exportLedger,action,openSafe} from './deferred.mjs';
 import {html,useState,useRef} from '../../core/lib.mjs';
 import {settings} from '../../core/settings.mjs';
 import {usePane} from '../../core/router.mjs';
-import {Icon,IconBtn,Btn,Empty,Search,Input,Field,Seg,Select,confirm,toast,useSort,moveIn,menu,sheet} from '../../core/ui.mjs';
+import {Icon,IconBtn,Btn,Empty,Search,Input,Field,Seg,Row,List,confirm,toast,useSort,moveIn,menu,sheet} from '../../core/ui.mjs';
 import {openEntry} from './form.mjs';
 import {openScan,openBatch} from './capture.mjs';
 import {shut} from './lock.mjs';
 import {smart} from './navigation.mjs';
 import {checkedLabel} from './bank-model.mjs';
-import {maxPins,arrange,groupsOf,toolById} from './tool-list.mjs';
+import {maxPins,arrange,groupsOf,matchingIds,toolById} from './tool-list.mjs';
 
 const openUtility=action(()=>import('./utilities.mjs'),'openUtility');
 const layout=()=>arrange(settings.get('ledger.toolkit'));
@@ -81,6 +81,21 @@ function place(tool){
   return sheet(Folder,{title:'整理「'+tool.name+'」',size:'s'});
 }
 
+function PinButton({tool,pinned}){
+  return html`<${IconBtn} n=${pinned?'pin-off':'pin'} label=${(pinned?'取消釘選':'釘選')+tool.name} on=${pinned} onClick=${e=>pin(tool,e.currentTarget)}/>`;
+}
+
+function ToolMatches({ids,config,go}){
+  return html`<section class="le-card le-tool-matches">
+    <h2 role="status">找到 ${ids.length} 個工具</h2>
+    <${List}>${ids.map(id=>{
+      const t=toolById.get(id),folder=config.folders[id];
+      return html`<${Row} key=${id} icon=${t.icon} title=${t.name} sub=${folder?folder+' · '+t.hint:t.hint}
+        onClick=${()=>launch(t,go)} end=${html`<${PinButton} tool=${t} pinned=${config.pins.includes(id)}/>`}/>`;
+    })}</${List}>
+  </section>`;
+}
+
 function SortList({ids,field,config}){
   const ref=useRef();
   const reorder=(id,index)=>{
@@ -102,7 +117,7 @@ function SortList({ids,field,config}){
       return html`<div data-id=${id} key=${id} class=${hidden?'is-hidden':''}>
         <span class="le-tool-handle" aria-hidden="true"><${Icon} n="grip-vertical"/></span>
         <div><b>${t.name}</b>${field!=='pins'&&html`<small>${hidden?'已隱藏 · ':''}${config.folders[id]||t.group}</small>`}</div>
-        <${IconBtn} n=${pinned?'pin-off':'pin'} label=${(pinned?'取消釘選':'釘選')+t.name} on=${pinned} onClick=${e=>pin(t,e.currentTarget)}/>
+        <${PinButton} tool=${t} pinned=${pinned}/>
         <${IconBtn} n="dots-three" label=${'整理'+t.name} onClick=${move}/>
       </div>`;
     })}
@@ -111,20 +126,24 @@ function SortList({ids,field,config}){
 
 export function Toolbox({at}){
   const [q,setQ]=useState(''),[mode,setMode]=useState('browse');
-  const go=useGo(at),config=layout(),groups=groupsOf(config,q);
-  const ids=config.order.filter(id=>[toolById.get(id).name,toolById.get(id).group,config.folders[id]].some(v=>v?.toLowerCase().includes(q.trim().toLowerCase())));
+  const go=useGo(at),config=layout(),searching=!!q.trim();
+  const matches=matchingIds(config,q);
+  const ids=mode==='browse'?matches.filter(id=>!config.hidden.includes(id)):matches;
   const reset=async()=>{if(await confirm({title:'回到預設排列？',text:'移除工具資料夾，重設捷徑、排序和隱藏項目。所有財務資料會保留。',ok:'重設排列'})&&!shut())settings.set('ledger.toolkit',undefined);};
-  const search=html`<${Search} value=${q} placeholder="搜尋工具、資料夾" onInput=${setQ}/>`;
-  const empty=html`<${Empty} icon="search" title="找不到符合的工具" text="可調整搜尋文字或到「整理」查看隱藏的工具。"/>`;
+  const search=html`<${Search} value=${q} placeholder="搜尋工具、用途或資料夾" onInput=${setQ}/>`;
+  const empty=html`<${Empty} icon="search" title="找不到符合的工具"
+    text=${mode==='browse'?'也可以到「整理」查看隱藏的工具。':'試試「照片卡面」、「收據」或「待繳」。'}
+    action=${searching&&html`<${Btn} onClick=${()=>setQ('')}>清除搜尋</${Btn}>`}/>`;
   return html`<div class="le-toolbox le-main">
-    <${Seg} label="工具箱模式" value=${mode} block onChange=${m=>{setQ('');setMode(m);}} options=${[{v:'browse',label:'全部工具'},{v:'sort',label:'整理'},{v:'pins',label:'首頁捷徑'}]}/>
+    <${Seg} label="工具箱模式" value=${mode} block onChange=${setMode} options=${[{v:'browse',label:'全部工具'},{v:'sort',label:'整理'},{v:'pins',label:'首頁捷徑'}]}/>
     ${mode!=='pins'&&search}
-    ${mode==='browse'?(groups.length?groups.map(g=>html`<details key=${g.key} class="le-card le-tool-group" open=${!g.folder||!!q}>
+    ${mode==='browse'?(!ids.length?empty:searching?html`<${ToolMatches} ids=${ids} config=${config} go=${go}/>`:
+      groupsOf(config).map(g=>html`<details key=${g.key} class="le-card le-tool-group" open=${!g.folder}>
       <summary>${g.folder&&html`<${Icon} n="folder"/>`}${g.name} <small>${g.items.length}</small></summary>
       <div>${g.items.map(t=>html`<button type="button" key=${t.id} onClick=${()=>launch(t,go)}>
         <i><${Icon} n=${t.icon}/></i><span>${t.name}</span>
       </button>`)}</div>
-    </details>`):empty):html`
+    </details>`)):html`
       <section class="le-card">
         <header><h2>${mode==='pins'?'已釘選 '+config.pins.length+' / '+maxPins:'排列與顯示'}</h2><${Btn} kind="plain" size="s" onClick=${reset}>恢復預設</${Btn}></header>
         <p class="cz-dim">按住左側拖曳，或點右側選單移動。${mode==='pins'?'可在「整理」釘選其他工具。「全部工具」會保留在首頁。':'同分類內依這裡的順序排列。隱藏工具也會取消釘選。'}</p>
