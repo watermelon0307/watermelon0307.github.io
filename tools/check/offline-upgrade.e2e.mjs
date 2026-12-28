@@ -810,6 +810,7 @@ async function checkChat(expected) {
       await firstChat.verify(page);
       pass('新手教學在換版後斷網可接續，角色、正式聊天與餘額不變');
     }
+    if(startup && expected===build)await startup.voiceAfterUpgrade(page,auditCache);
     const chat=await openOfflineChat();
     if(layouts){
       await layouts.verify(chat,expected===build);
@@ -1242,26 +1243,28 @@ try {
   // its first idle stylesheet can finish when the connection returns.
   // The gallery check compares the whole original cache too. A late
   // Main skin (e.g. warmth.css after abyss.css) is a legitimate old read.
-  if (audio || deviceApps || applications) {
-    await openOfflineChat();
-    // Main requests the active island stylesheet on idle. A late response
-    // can otherwise grow the old cache *during* the interruption check.
-    // Let the old version finish its own request, without priming the cache.
-    await page.waitForFunction(async cacheName=>{
+  if (audio || deviceApps || applications) await openOfflineChat();
+  if (audio || deviceApps || applications || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+    // The visible OS window can still be Home (or the island may be
+    // hidden) when the first chat bubble appears. Ask the previous app
+    // to load Main's own selection via its normal stylesheet loader.
+    const chatSkin=await page.evaluate(async()=>{
       const skins=window.WarmthIslandSkins;
-      if(!skins || !window.WarmthIsland?.enabled())return true;
-      const {id}=skins.current();
-      if(!id)return true;
-      if(!skins.ready(id))return false;
+      const id=skins?.current('Main').id;
+      if(!id)return '';
+      if(!await skins.load(id))throw Error('The previous chat skin was unavailable');
+      return id;
+    });
+    if(chatSkin)await page.waitForFunction(async({cacheName,id})=>{
       const hit=await caches.match('/os/island-skins/'+id+'.css',{cacheName});
-      return !!hit?.ok;
-    },'yw-shell-'+old,{timeout:20000});
+      return !!hit?.ok && window.WarmthIslandSkins.ready(id);
+    },{cacheName:'yw-shell-'+old,id:chatSkin},{timeout:20000});
   }
   const galleryPaths=()=>page.evaluate(async old=>{
     const cache=await caches.open('yw-shell-'+old)
     return (await cache.keys()).map(request=>new URL(request.url).pathname).sort()
   },old)
-  const previousGallery=applications&&await galleryPaths()
+  const previousGallery=(applications||report.startupBefore?.mode==='voice')&&await galleryPaths()
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1558,6 +1561,17 @@ try {
       assert.equal((await shell(build)).files,0);
     }
     pass(label);
+  }
+  if(report.startupBefore?.mode==='voice'){
+    drop='yw-voice-api.js';
+    assert.equal(await update(),'redundant','缺少已安裝的聲音服務時應保留原版');
+    assert.deepEqual(await galleryPaths(),previousGallery,'preserve every original file, including the original voice settings');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    assert.equal(await page.evaluate(()=>typeof window.YWVoiceAPI?.install),'function');
+    await page.goto(base+'/check.html');
+    pass('新版聲音服務下載中斷，仍可在舊版離線讀取聊天與聲音設定');
   }
   if(report.startupBefore?.mode==='inbox'){
     drop='os/friends.js';

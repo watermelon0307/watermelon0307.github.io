@@ -372,19 +372,33 @@
 
   const isCloud = (v) => !!(v && v.provider && v.provider !== "browser" && (v.voiceId || v.provider === "openai"));
 
-  function builtin(ctx, d) {
-    const out = {};
+  // Join in memory once. A public catalogue can contain hundreds of
+  // uninstalled roles. Never open a separate statement for every entry.
+  function builtinMap(ctx, rows) {
+    const out = Object.create(null);
     const offs = (ctx.data && Array.isArray(ctx.data.officials)) ? ctx.data.officials : [];
+    const installed = new Map(rows.map(c => [c.id,c]));
     for (const o of offs) {
-      const ov = (o && o.data && o.data.voice) || null;
-      let c = null;
-      try { c = d.character(ctx.db, o.id); } catch (e) { c = null; }
+      if (!o) continue;
+      const c = installed.get(o.id);
       if (!c) continue;
+      const ov = (o.data && o.data.voice) || null;
       const cv = (c.data && c.data.voice) || {};
       const same = !!ov && (cv.provider || "browser") === (ov.provider || "browser") && String(cv.voiceId || "") === String(ov.voiceId || "") && String(cv.browserVoice || "") === String(ov.browserVoice || "");
       out[o.id] = { cloud: isCloud(ov), same };
     }
     return out;
+  }
+  function builtin(ctx, d) {
+    if (d.listVoices) return builtinMap(ctx,d.listVoices(ctx.db));
+    const rows = [];
+    for (const role of ctx.data?.officials || []) {
+      try {
+        const c = d.character(ctx.db,role.id);
+        if (c) rows.push(c);
+      } catch {}
+    }
+    return builtinMap(ctx,rows);
   }
 
   function install(app, ctx, d) {
@@ -463,11 +477,17 @@
       }
     });
 
+    function current(c) {
+      c.header?.("Cache-Control","private, no-store");
+      return !d.currentVoice || d.currentVoice(c.req.raw);
+    }
     app.get("/api/voices/builtin", (c) => {
+      if (!current(c)) return c.json({error:"請重新開啟聲音設定"},409);
       try { return c.json({ ok: true, chars: builtin(ctx, d) }); } catch (e) { return c.json({ ok: false, chars: {} }); }
     });
 
     app.post("/api/characters/:id/voice-reset", (c) => {
+      if (!current(c)) return c.json({error:"請重新開啟聲音設定"},409);
       const id = c.req.param("id");
       const offs = (ctx.data && Array.isArray(ctx.data.officials)) ? ctx.data.officials : [];
       const o = offs.find((x) => x && x.id === id);
@@ -480,5 +500,5 @@
     });
   }
 
-  return { install, speak, acts, cloudKeys, cloudStatus, _test: { cosyInput, manner, list, describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
+  return { install, speak, acts, cloudKeys, cloudStatus, builtinMap, _test: { cosyInput, manner, list, describe, mapEleven, mapFish, reasonOf, reasonOf2, isCloud, padText, search, design, designSave } };
 });

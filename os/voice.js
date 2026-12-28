@@ -84,19 +84,59 @@
 
   var state = { loading: true, perm: 'unknown', stt: null, keys: {}, own: {}, shared: {}, chars: [], npcs: [], builtin: null, showAll: false, showNpc: false, heard: '', bad: {} };   // bad：試聽時發現聲音找不到了的角色（換掉之前那一列一直標著）
   var toastT = 0;
-  function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3400); }
+  function toast(t) { if (!sameProfile()) return; var el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 3400); }
 
   // ============================================================
   // 讀資料
   // ============================================================
+  // This window owns its directory. Only a revision goes back on refresh.
+  var voiceOwner = W?.draftOwner?.(), voiceClosed = false, voiceChange = 0;
+  var voiceLife = new AbortController();
+  var voiceActive = true, previewHandle = null, drawnHub = null, loadId = 0;
+  function sameProfile() {
+    return !voiceClosed && W?.isCurrentProfile?.() !== false && W?.draftOwner?.() === voiceOwner;
+  }
+  function expireVoices() {
+    if (voiceClosed) return;
+    voiceClosed = true;
+    voiceLife.abort();
+    ed?.read?.abort();
+    pauseVoice();
+    if (VPK()?.isOpen()) VPK().close();
+    ed = tuner = svc = optCb = null;
+    stack.length = 0;
+    ring.custom = []; ring.ed = null; ring.pv = '';
+    state.chars = []; state.npcs = []; state.builtin = state.byId = null;
+    state.bad = {}; state.heard = '';
+    clearTimeout(subT); clearTimeout(sheetT); clearTimeout(toastT); clearTimeout(singApplied.t);
+    const info=document.createElement('p');
+    info.role='status';
+    info.className='gc vempty';
+    info.textContent='已切換帳號，請重新開啟聲音設定。';
+    document.body.replaceChildren(info);
+  }
+  async function readDirectory() {
+    const since = state.revision;
+    const data = await W.api('/api/characters?view=voice'+(since?'&since='+encodeURIComponent(since):''), {signal:voiceLife.signal});
+    if (!sameProfile()) throw Error('profile');
+    if (Array.isArray(data)) {
+      // A still-active older shell ignores the view parameter.
+      const flags = await W.api('/api/voices/builtin',{signal:voiceLife.signal}).catch(()=>null);
+      return {rows:data,builtin:flags?.ok ? flags.chars : null};
+    }
+    if (data?.unchanged && since && data.revision===since) return data;
+    if (!Array.isArray(data?.rows)) throw Error('directory');
+    return data;
+  }
   function load() {
+    var revision = voiceChange, thisLoad = ++loadId;
     var y = Y();
     var pPerm = y && y.permission ? y.permission() : Promise.resolve('unknown');
     var pStt = y && y.check ? y.check(true).catch(function () { return null; }) : Promise.resolve(null);
-    var pKeys = W.api('/api/settings/voice').catch(function () { return null; });
-    var pChars = W.api('/api/characters').catch(function () { return []; });
-    var pBuilt = W.api('/api/voices/builtin').catch(function () { return null; });
-    return Promise.all([pPerm, pStt, pKeys, pChars, pBuilt]).then(function (r) {
+    var pKeys = W.api('/api/settings/voice',{signal:voiceLife.signal}).catch(function () { return null; });
+    var pChars = readDirectory().catch(()=>null);
+    return Promise.all([pPerm,pStt,pKeys,pChars]).then(function (r) {
+      if (!sameProfile() || thisLoad!==loadId) return;
       state.perm = r[0] || 'unknown';
       state.stt = r[1];
       var k = r[2] || {}, env = k.env || {};
@@ -104,16 +144,25 @@
       state.own = { elevenlabs: !!k.elevenlabsKey, fish: !!k.fishKey };
       state.oldKeys = !!k.old;
       state.keys = { elevenlabs: !!(k.elevenlabsKey || env.elevenlabs), fish: !!(k.fishKey || env.fish), openai: !!(r[1] && r[1].openai), siliconflow: !!(k.siliconflowKey || state.shared.siliconflow) };
-      var all = (Array.isArray(r[3]) ? r[3] : []).filter(function (c) { return c && c.id; });
-      // 編輯中的那一位：保留畫面上正在改的那一份
-      if (ed) all = all.map(function (c) { return c.id === ed.c.id ? ed.c : c; });
-      state.chars = all.filter(function (c) { return c.kind !== 'npc'; });
-      state.npcs = all.filter(function (c) { return c.kind === 'npc'; });
-      state.builtin = r[4] && r[4].ok && r[4].chars ? r[4].chars : null;
+      var directory = r[3];
+      if (revision===voiceChange) {
+        state.listError = !directory;
+        if (directory && !directory.unchanged) {
+          var all = directory.rows.filter(c=>c && c.id);
+          // Keep the active editor separate. Never pin a selected
+          // biography or unfinished edit in the cached directory.
+          state.byId = new Map(all.map(c=>[c.id,c]));
+          state.chars = all.filter(c=>c.kind !== 'npc');
+          state.npcs = all.filter(c=>c.kind === 'npc');
+          state.builtin = directory.builtin;
+          state.compact = !!directory.revision;
+          state.revision = directory.revision;
+        }
+      }
       state.loading = false;
     });
   }
-  function charOf(id) { var a = state.chars.concat(state.npcs); for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
+  function charOf(id) { return state.byId?.get(id)||null; }
   function voiceOf(c) { return (c && c.data && c.data.voice) || { provider: 'browser', rate: 1, pitch: 1 }; }
 
   // ============================================================
@@ -248,7 +297,7 @@
   // 底部抽屜（共用一個 #sheet）
   // ============================================================
   var sheetKind = '', sheetT = 0;
-  function sheetOpen() { return !$('#sheet').hidden; }
+  function sheetOpen() { return !!$('#sheet') && !$('#sheet').hidden; }
   function openSheetEl(kind) {
     var sh = $('#sheet');
     clearTimeout(sheetT);
@@ -259,6 +308,7 @@
   }
   function closeSheetEl() {
     var sh = $('#sheet');
+    if (!sh) return;
     if (sh.hidden) return;
     ring.ed = null; svc = null; optCb = null; sheetKind = '';
     sh.classList.add('in');
@@ -266,6 +316,7 @@
     sheetT = setTimeout(function () { sh.hidden = true; sh.innerHTML = ''; }, 280);
   }
   function sheet(kind, title, body, foot, cls) {
+    if (!sameProfile()) return;
     $('#sheet').innerHTML = '<div class="card' + (cls ? ' ' + cls : '') + '" role="document"><div class="vhead"><h3 id="vs-title">' + esc(title) + '</h3>' +
       '<button type="button" class="x" data-act="sheet-close" aria-label="關閉">' + I.x + '</button></div><div class="vbody">' + body + '</div>' + (foot || '') + '</div>';
     openSheetEl(kind);
@@ -322,7 +373,7 @@
     stack.push(r);
     setHash();
     // 先讓第二層顯示出來再畫：藏著（display:none）的捲動區設 scrollTop 沒有作用，會停在上一位捲到的地方
-    if (!was) showSub(!!opt.instant);
+    if (!was) { discardCast(); showSub(!!opt.instant); }
     $('#subMain').scrollTop = 0;
     renderSub(true);
     if (was) { var m = $('#subMain'); m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
@@ -335,7 +386,10 @@
     if (r.slice(0, 2) === 'c:' && !force && isDirty()) { askLeave(); return true; }
     stopTest(); stopPlay();
     stack.pop();
-    if (r.slice(0, 2) === 'c:') ed = null;
+    if (r.slice(0, 2) === 'c:') {
+      ed?.read?.abort();
+      ed=null; tuner=null;
+    }
     setHash();
     if (stack.length) { renderSub(true); var m = $('#subMain'); m.classList.remove('swap'); void m.offsetWidth; m.classList.add('swap'); }
     else { hideSub(); renderHub(); }
@@ -349,6 +403,7 @@
   /** 重畫第二層；fresh＝換了畫面（捲回最上面），否則留在原本捲到的位置 */
   var subDrawn = '';   // 上一次畫的是哪個畫面（不同的畫面不沿用捲動位置）
   function renderSub(fresh) {
+    if (!sameProfile()) return;
     var r = cur(), m = $('#subMain');
     if (!r) return;
     var top = fresh || subDrawn !== r ? 0 : m.scrollTop;
@@ -407,7 +462,7 @@
     var line = bad ? '找不到這個聲音' : why === 'nokey' ? voiceLabel(c, v) + '・還沒連接' : castLine(c, v);
     var sub = bad ? '<small class="warn">' + I.alert + '<span>' + esc(line) + '</span></small>'
       : '<small' + (own ? ' class="own"' : '') + '>' + (own ? I.wave : '') + '<span>' + esc(line) + '</span></small>';
-    return '<div class="vc" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(line) + '">' + avatar(c, '', 'hub:' + i) +
+    return '<div class="vc" data-id="' + esc(c.id) + '" data-speak="hub:' + i + '"><button type="button" class="vc-main" data-act="char" data-i="' + i + '" aria-label="' + esc(c.name) + '的聲音：' + esc(line) + '">' + avatar(c, '', 'hub:' + i) +
       '<span class="t"><b>' + esc(c.name) + '</b>' + sub + '</span></button>' + playBtn('hub:' + i, '試聽' + c.name + '的聲音') + '</div>';
   }
   function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
@@ -425,23 +480,102 @@
       services: conn.length ? '<i class="vdot ok"></i>' + esc(conn.join('、')) + ' 已連接' : '還沒連接'
     };
   }
+  // Keep native scrolling. Only windows near the viewport contain live
+  // buttons, images or play controls. The empty windows retain their height
+  // and are keyboard-accessible, including when tabbing backwards.
+  const voiceBatch = 12;
+  let castObserver, castSize;
+  function discardCast() {
+    castObserver?.disconnect(); castSize?.disconnect();
+    castObserver = castSize = null;
+  }
+  function voiceGroup(rows,start,count) {
+    let html = '';
+    for (let i=start;i<start+count;i++) html+=castRow(rows[i],i+(rows===state.npcs ? state.chars.length : 0));
+    return html;
+  }
+  function voiceList(rows,npc) {
+    if (rows.length<=48 || !window.IntersectionObserver) return voiceGroup(rows,0,rows.length);
+    let html='';
+    for(let i=0;i<rows.length;i+=voiceBatch){
+      const count=Math.min(voiceBatch,rows.length-i);
+      const label='第 '+(i+1)+' 到 '+(i+count)+' 位'+(npc?'其他人物':'角色')+'的聲音';
+      html+='<div class="voice-window" role="group" aria-label="'+label+'" data-start="'+i+
+        '" data-n="'+count+'" data-list="'+(npc?'npcs':'chars')+'" style="--count:'+count+'"'+
+        (i===0?'':' tabindex="0"')+'>'+(i===0?voiceGroup(rows,0,count):'')+'</div>';
+    }
+    return html;
+  }
+  function fillCast(block) {
+    if (block.childElementCount || !block.isConnected) return;
+    const rows=state[block.dataset.list];
+    block.innerHTML=voiceGroup(rows,+block.dataset.start,+block.dataset.n);
+    block.removeAttribute('tabindex');
+  }
+  function freeCast(block) {
+    if (!block.childElementCount || block.contains(document.activeElement)) return;
+    block.tabIndex=0;
+    block.replaceChildren();
+  }
+  function observeCast(main) {
+    if (!voiceActive || !sameProfile() || cur() || !main) return;
+    const blocks=main.querySelectorAll('.voice-window');
+    if (!blocks.length) return;
+    const observer=castObserver=new IntersectionObserver(entries=>{
+      if (observer!==castObserver || !sameProfile()) return;
+      for (const {target,isIntersecting} of entries) {
+        target._near=isIntersecting;
+        if (isIntersecting) fillCast(target);
+        else freeCast(target);
+      }
+      if (playing) paintPlay();
+    },{root:main,rootMargin:'720px 0px'});
+    const syncSize=()=>{
+      if (observer!==castObserver) return;
+      const row=main.querySelector('.voice-window .vc');
+      if (!row) return;
+      const h=row.offsetHeight;
+      if (h>=74) main.style.setProperty('--voice-row',h+'px');
+    };
+    syncSize();
+    if (window.ResizeObserver) {
+      castSize=new ResizeObserver(syncSize);
+      castSize.observe(main);
+    }
+    blocks.forEach(block=>observer.observe(block));
+  }
+  function activateCast(event) {
+    const target=event.target;
+    if (!target.matches?.('.voice-window') || !sameProfile()) return;
+    const back=event.relatedTarget && (target.compareDocumentPosition(event.relatedTarget)&Node.DOCUMENT_POSITION_FOLLOWING);
+    fillCast(target);
+    const controls=target.querySelectorAll('button');
+    controls[back?controls.length-1:0]?.focus();
+    paintPlay();
+  }
+  function releaseCast(event) {
+    const block=event.target.closest?.('.voice-window');
+    if (block && block._near===false) queueMicrotask(()=>freeCast(block));
+  }
   function renderHub() {
-    if (state.loading) return;
+    if (state.loading || !sameProfile()) return;
     var m = $('#main'), top = m.scrollTop, h = '';
+    discardCast();
     var LIMIT = 8, list = state.chars, shown = state.showAll || list.length <= LIMIT ? list : list.slice(0, LIMIT - 1);
     // 問題只有一個（聲音服務沒連上）：最上面說一次、給一顆按鈕，不在每一列各警告一次
     var miss = [], waiting = list.filter(function (c) { var v = voiceOf(c), p = v.provider || 'browser'; if (fallbackWhy(v) !== 'nokey') return false; if (miss.indexOf(p) < 0) miss.push(p); return true; }).length;
     if (waiting) h += '<div class="gc vnotice"><span class="vtile">' + I.cloud + '</span><p>' + waiting + ' 位的聲音還沒連接（' + esc(uniq(miss.map(function (k) { return PROV[k] || '雲端聲音'; })).join('、')) + '），先用裝置的聲音。</p>' + connectBtn(miss, 'btn') + '</div>';
     h += sec('角色的聲音');
-    if (!list.length) {
+    if (state.listError) h+='<div class="gc vempty" role="alert">暫時讀不到聲音清單。<button type="button" class="btn" data-act="retry-list">重新讀取</button></div>';
+    if (!list.length && !state.listError) {
       h += '<div class="gc vempty"><span class="vtile">' + I.wave + '</span><b>還沒有角色</b><p>建立角色之後，就能在這裡替 TA 挑聲音、試聽。</p><button type="button" class="btn p" data-act="create">建立角色</button></div>';
     } else {
-      h += '<div class="gc vcast">' + shown.map(function (c) { return castRow(c, state.chars.indexOf(c)); }).join('') +
+      h += '<div class="gc vcast">' + voiceList(shown,false) +
         (shown.length < list.length ? '<button type="button" class="vmore" data-act="all">顯示全部 ' + list.length + ' 位</button>' : '') + '</div>';
     }
     if (state.npcs.length) {
       h += '<div class="gc" style="margin-top:12px"><button type="button" class="vadv-h" data-act="npc" aria-expanded="' + !!state.showNpc + '"><span>其他人物</span>' + I.chev + '</button>' +
-        '<div class="vfold' + (state.showNpc ? ' open' : '') + '"><div>' + state.npcs.map(function (c) { return castRow(c, state.chars.length + state.npcs.indexOf(c)); }).join('') + '</div></div></div>';
+        '<div class="vfold' + (state.showNpc ? ' open' : '') + '"><div>' + (state.showNpc ? voiceList(state.npcs,true) : '') + '</div></div></div>';
     }
     var s = hubStatus();
     h += '<div class="vgap"></div><div class="gc">' +
@@ -451,10 +585,11 @@
       navRow('go-sing', I.note, '唱歌', esc(s.sing)) +
       navRow('go-services', I.cloud, '聲音服務', s.services) + '</div>';
     m.innerHTML = h;
+    drawnHub=hubKey();
+    observeCast(m);
     m.scrollTop = top;
     paintPlay();
   }
-  function charAt(i) { return i < state.chars.length ? state.chars[i] : state.npcs[i - state.chars.length]; }
 
   // ============================================================
   // 試聽
@@ -703,11 +838,11 @@
     h += '<p class="note">iPhone 要先點過一次畫面才響得出來；網頁在背景時不能響鈴。之後做成 App，來電會改用系統的來電畫面。</p>';
     return h;
   }
-  function renderRing() { var el = $('#ringsec'); if (el) { el.innerHTML = ringHTML(); paintRanges(el); } liveWave(); }
+  function renderRing() { if (!voiceActive || !sameProfile()) return; var el = $('#ringsec'); if (el) { el.innerHTML = ringHTML(); paintRanges(el); } liveWave(); }
   var liveRaf = 0;
   function liveWave() {
     cancelAnimationFrame(liveRaf);
-    if (!ring.pv) return;
+    if (!ring.pv || !voiceActive) return;
     var R = RG(), t0 = performance.now();
     (function tick() {
       var w = document.querySelector('.rtone.pv .rwv');
@@ -718,7 +853,14 @@
       liveRaf = requestAnimationFrame(tick);
     })();
   }
-  function loadCustom() { var R = RG(); if (!R) return; R.custom.list().then(function (l) { ring.custom = l || []; renderRing(); }); }
+  function loadCustom() {
+    var R=RG(); if (!R) return;
+    R.custom.list().then(function(l) {
+      if (!sameProfile()) return;
+      ring.custom=l||[];
+      renderRing();
+    }).catch(()=>{ if (cur()==='ring') toast('暫時讀不到自訂鈴聲。'); });
+  }
   function pickTone(id) {
     var R = RG(); if (!R) return;
     var o = {}; o[ring.target === 'out' ? 'outTone' : 'inTone'] = id;
@@ -730,7 +872,7 @@
     var R = RG(); if (!R) return;
     try { TOP.YWAudioUnlock && TOP.YWAudioUnlock(); } catch (e) { /* 略過 */ }
     if (force && ring.pv === id) return;
-    var h = R.preview(id);
+    var h = previewHandle = R.preview(id);
     ring.pv = h ? id : '';
     renderRing();
   }
@@ -801,9 +943,8 @@
     return R.custom.update(e.id, { name: e.name, start: e.start, len: e.len }).then(function (c) { ring.custom = R.custom.cached; renderRing(); if (then) then(c); }).catch(function (er) { toast(er && er.message || '沒有存成功'); });
   }
   try {
-    W.listenHost('yw-ring-change', function () { var R = RG(); if (R) ring.custom = R.custom.cached; var ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-rvol]')) return; renderRing(); if (!stack.length) renderHub(); });
-    W.bindHost(()=>RG()?.onState(function (st) { var was = ring.pv; ring.pv = st.kind === 'preview' && (st.playing || st.pending) ? st.tone : ''; if (was !== ring.pv) renderRing(); }));
-    window.addEventListener('pagehide', function () { var R = RG(); if (R && R.state().kind === 'preview') R.stop(false); });
+    W.listenHost('yw-ring-change', function () { var R = RG(); if (!voiceActive || !sameProfile()) return; if (R) ring.custom = R.custom.cached; var ae = document.activeElement; if (ae && ae.matches && ae.matches('[data-rvol]')) return; renderRing(); if (!stack.length) renderHub(); });
+    W.bindHost(()=>RG()?.onState(function (st) { if (!sameProfile()) return; var was = ring.pv; ring.pv = st.kind === 'preview' && (st.playing || st.pending) ? st.tone : ''; if (was !== ring.pv) renderRing(); }));
   } catch (e) { /* 單獨打開時沒有外殼 */ }
 
   // ============================================================
@@ -817,12 +958,46 @@
     if (!out.length) add(sampleFor(v.language));
     return out.slice(0, 8);
   }
+  function updateSummary(me,detail) {
+    const saved=detail.data.voice;
+    const row=charOf(detail.id);
+    if(row && row.createdAt===detail.createdAt) {
+      row.data={voice:clone(saved),voiceSamples:detail.data.voiceSamples,nativeLang:detail.data.nativeLang};
+      row.name=detail.name;
+      row.avatar=detail.avatar;
+    }
+    if (detail.builtin && state.builtin) state.builtin[detail.id]=detail.builtin;
+    me.c=detail;
+    me.orig=clone(saved);
+    me.v=clone(saved);
+    me.lines=linesFor(detail,me.v);
+    me.li=Math.min(me.li,me.lines.length-1);
+  }
   function startEdit(id) {
     var c = charOf(id);
-    if (!c) return false;
-    var orig = clone(Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, voiceOf(c)));
-    ed = { c: c, orig: orig, v: clone(orig), li: 0, lines: [], adv: false, saving: false };
-    ed.lines = linesFor(c, ed.v);
+    if (!c || !sameProfile()) return false;
+    ed?.read?.abort();
+    const orig = clone(Object.assign({provider:'browser',rate:1,pitch:1},voiceOf(c)));
+    const me = ed = {c,orig,v:clone(orig),li:0,lines:[],adv:false,saving:false};
+    me.lines = linesFor(c,me.v);
+    if (state.compact) {
+      // Only the selected role needs persona-based recommendations. A late
+      // answer cannot fill the next editor, even after A → B → A.
+      me.read=new AbortController();
+      me.loading=true;
+      W.api('/api/characters/'+encodeURIComponent(id)+'?view=voice',{signal:me.read.signal})
+        .then(detail=>{
+          if (ed!==me || !sameProfile()) return;
+          if (detail?.id!==id || detail.createdAt!==c.createdAt || !detail.data?.voice) throw Error('stale role');
+          updateSummary(me,detail);
+        }).catch(()=>{
+          if (ed===me && sameProfile()) me.loadFailed=true;
+        }).finally(()=>{
+          me.loading=false;
+          me.read=null;
+          if (ed===me && sameProfile() && cur()==='c:'+id) renderSub(false);
+        });
+    }
     // OpenAI 的語音模型會不會照指示演（換成 tts-1 就不會）：問一次後端，情緒那一段才寫得準
     if (state.oaIns == null) { state.oaIns = true; W.api('/api/voices/caps').then(function (r) { if (r && r.ok && r.openaiInstruct === false) { state.oaIns = false; if (ed && ed.v.provider === 'openai' && cur() === 'c:' + ed.c.id) renderSub(false); } }, function () { /* 問不到就照預設 */ }); }
     return true;
@@ -843,6 +1018,8 @@
       (many ? '<div class="vpips" id="pips" aria-hidden="true">' + ed.lines.map(function (x, i) { return '<i' + (i === ed.li ? ' class="on"' : '') + '></i>'; }).join('') + '</div>' : '');
   }
   function detailHTML() {
+    if (ed.loading) return '<p class="vempty" role="status">正在讀取聲音設定…</p>';
+    if (ed.loadFailed) return '<div class="gc vempty" role="alert">暫時讀不到角色的聲音。<button type="button" class="btn" data-act="retry-role">重新讀取</button></div>';
     var c = ed.c, v = ed.v, p = v.provider || 'browser', why = fallbackWhy(v), h = '';
     h += '<section class="vhero">' + avatar(c, 'lg', 'detail') +
       '<div class="vprint" id="print" aria-hidden="true">' + printHTML(printSeed(c, v)) + '</div>' + quoteHTML() +
@@ -943,22 +1120,67 @@
     if (l) { l.querySelector('span').textContent = ed.lines[ed.li]; l.classList.remove('flip'); void l.offsetWidth; l.classList.add('flip'); }
     $$('#pips i').forEach(function (x, i) { x.classList.toggle('on', i === ed.li); });
   }
-  function saveVoice(then) {
-    if (!ed || ed.saving) return;
-    var c = ed.c, me = ed, v = tidy(ed.v);   // 完整的 voice 物件：沒顯示在畫面上的鍵（代碼等）原樣帶回去
-    ed.saving = true; syncDirty();
-    W.api('/api/characters/' + encodeURIComponent(c.id), { method: 'PUT', body: { data: { voice: v } } }).then(function (res) {
-      var saved = res && res.data && res.data.voice ? res.data.voice : v;
-      c.data = Object.assign({}, c.data || {}, { voice: saved });
+  // Only the snapshot that was actually sent is acknowledged. If a slider,
+  // preview text or picker changes before the response, retain that edit.
+  async function commitVoice(restore,then) {
+    const me=ed;
+    if (!me || me.saving || me.loading || me.loadFailed || !sameProfile()) return;
+    const c=me.c, sent=clone(me.v), voice=tidy(sent);
+    const path='/api/characters/'+encodeURIComponent(c.id);
+    const modern=state.compact;
+    me.saving=true; syncDirty();
+    try {
+      const request=modern
+        ? W.api(path+'?view=voice',{method:'PUT',signal:voiceLife.signal,
+            body:{createdAt:c.createdAt,previousVoice:voiceOf(c),restoreVoice:restore,data:{voice}}})
+        : restore
+          ? W.api(path+'/voice-reset',{method:'POST',body:{},signal:voiceLife.signal})
+          : W.api(path,{method:'PUT',body:{data:{voice}},signal:voiceLife.signal});
+      const result=await request;
+      if (!sameProfile()) return;
+      if (result?.id!==c.id || result.createdAt!==c.createdAt || !result.data?.voice)
+        throw Error('unconfirmed edit');
+      ++voiceChange;
+      state.revision=null;
+      // A leave, a switched window or a new editor can finish first.
+      // Keep the listing current without closing the next role's sheet.
+      if (ed!==me) {
+        if (!ed && !cur()) refresh();
+        return;
+      }
+      const pending=me.v;
+      updateSummary(me,result);
+      for (const key of new Set([...Object.keys(sent),...Object.keys(pending)])) {
+        if (JSON.stringify(sent[key])===JSON.stringify(pending[key])) continue;
+        if (Object.hasOwn(pending,key)) me.v[key]=pending[key];
+        else delete me.v[key];
+      }
+      if (!modern) {
+        const flags=await W.api('/api/voices/builtin',{signal:voiceLife.signal}).catch(()=>null);
+        if (ed!==me || !sameProfile()) return;
+        if (flags?.ok) state.builtin=flags.chars;
+      }
       delete state.bad[c.id];
-      me.orig = clone(Object.assign({ provider: 'browser', rate: 1, pitch: 1 }, saved)); me.v = clone(me.orig); me.saving = false;
-      return W.api('/api/voices/builtin').then(function (r) { if (r && r.ok && r.chars) state.builtin = r.chars; }, function () { /* 沒有這條路由的版本 */ });
-    }).then(function () {
-      toast('已儲存' + c.name + '的聲音');
-      if (ed === me) { me.lines = linesFor(c, me.v); me.li = Math.min(me.li, me.lines.length - 1); if (cur() === 'c:' + c.id) renderSub(false); }
-      if (then) then();
-    }, function () { me.saving = false; syncDirty(); toast('沒有存成功，再試一次。'); });
+      me.saving=false;
+      me.lines=linesFor(me.c,me.v);
+      me.li=Math.min(me.li,me.lines.length-1);
+      if (restore) stopPlay();
+      if (cur()==='c:'+c.id) renderSub(false);
+      if (isDirty()) {
+        toast('已儲存上一版，新的修改還沒儲存。');
+        return;
+      }
+      toast(restore?c.name+'換回內建的聲音了':'已儲存'+c.name+'的聲音');
+    } catch (err) {
+      if (ed!==me || !sameProfile()) return;
+      me.saving=false;
+      syncDirty();
+      toast(err?.status===409?'聲音已在其他地方修改，請重新開啟核對。':'沒有存成功，再試一次。');
+      return;
+    }
+    if (then && ed===me && cur()==='c:'+c.id) then();
   }
+  function saveVoice(then) { return commitVoice(false,then); }
   function askLeave() {
     sheet('leave', '還沒儲存', '<p>' + esc(ed.c.name) + '的聲音改過了，還沒儲存。</p>', '<div class="vstack"><button type="button" class="btn p" data-act="leave-save">儲存</button><button type="button" class="btn" data-act="leave-drop">不儲存</button><button type="button" class="btn" data-act="sheet-close">繼續調整</button></div>');
   }
@@ -978,16 +1200,9 @@
     sheet('reset', '恢復內建聲音？', '<p>' + esc(ed.c.name) + '會換回原本替 TA 準備的聲音，語速這些設定也會一起回到原本的樣子。</p>', '<div class="vstack"><button type="button" class="btn p" data-act="reset-ok">恢復內建聲音</button><button type="button" class="btn" data-act="sheet-close">先不要</button></div>');
   }
   function doReset() {
-    var c = ed.c;
-    W.api('/api/characters/' + encodeURIComponent(c.id) + '/voice-reset', { method: 'POST', body: {} }).then(function (res) {
-      if (res && res.data && res.data.voice) c.data = Object.assign({}, c.data || {}, { voice: res.data.voice });
-      delete state.bad[c.id];
-      return W.api('/api/voices/builtin').then(function (r) { if (r && r.ok && r.chars) state.builtin = r.chars; }, function () { /* 略過 */ });
-    }).then(function () {
-      closeSheetEl(); stopPlay();
-      if (ed && ed.c === c) { startEdit(c.id); if (cur() === 'c:' + c.id) renderSub(false); }
-      toast(c.name + '換回內建的聲音了');
-    }, function () { toast('沒有恢復成功，再試一次。'); });
+    if (!ed || ed.saving) return;
+    closeSheetEl();
+    commitVoice(true);
   }
 
   // ============================================================
@@ -1197,6 +1412,7 @@
   /** 「連接／更換金鑰」：欄位裡有字、而且不在連接中才按得下去 */
   function syncKeyBtn() { var b = $('#sheet [data-act="key-save"]'), i = $('#keyIn'); if (b) b.disabled = !svc || svc.busy || !(i && i.value.trim()); }
   function afterKeys() {
+    if (!sameProfile()) return Promise.resolve();
     if (VPK() && VPK().reset) VPK().reset();
     try { LS.setItem('warmth.ai.rev', String(Date.now())); } catch (e) { /* 略過 */ }
     return load().then(function () { if (cur() === 'services' || cur() === 'mic' || !stack.length) rerender(); });
@@ -1209,8 +1425,11 @@
     var keep = $('#keyIn'); if (keep) keep.value = val;
     syncKeyBtn();
     var body = {}; body[k + 'Key'] = val;
-    var store = function () { return W.api('/api/settings/voice', { method: 'PUT', body: body }); };
-    W.api('/api/voices/check', { body: { provider: k, key: val } }).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
+    var store = function () {
+      if (!sameProfile() || svc!==mine) return Promise.reject(new Error('closed'));
+      return W.api('/api/settings/voice', { method:'PUT', body, signal:voiceLife.signal });
+    };
+    W.api('/api/voices/check', { signal:voiceLife.signal, body: { provider: k, key: val } }).then(function (r) { return r || { ok: false, reason: 'network' }; }, function (e) { return { ok: false, reason: e && e.status === 404 ? 'old' : 'network' }; }).then(function (r) {
       if (!r.ok && r.reason === 'denied') return { k: 'bad', t: '這把金鑰沒有被接受，回' + nm(k) + '再複製一次。', keep: true };
       return store().then(function () {
         if (r.ok) return { k: 'ok', t: '已連接' + (typeof r.count === 'number' ? '，帳號裡有 ' + r.count + ' 個聲音。' : '。') };
@@ -1219,6 +1438,7 @@
         return { k: 'warn', t: '金鑰存好了，但連不上' + nm(k).replace(/ $/, '') + '，還沒確認對不對。' };
       }, function () { return { k: 'bad', t: '金鑰沒有存成功，再試一次。', keep: true }; });
     }).then(function (msg) {
+      if (!sameProfile()) return;
       mine.busy = false; mine.msg = { k: msg.k, t: msg.t };
       var done = function () { if (svc === mine) { svcSheet(); if (msg.keep) { var i2 = $('#keyIn'); if (i2) i2.value = val; } syncKeyBtn(); } };
       if (msg.keep) done(); else afterKeys().then(done, done);
@@ -1227,7 +1447,8 @@
   function keyRemove() {
     if (!svc) return;
     var k = svc.k, body = {}; body[k === 'old' ? 'old' : k + 'Key'] = '';
-    W.api('/api/settings/voice', { method: 'PUT', body: body }).then(function () {
+    W.api('/api/settings/voice', { method: 'PUT', body: body, signal:voiceLife.signal }).then(function () {
+      if (!sameProfile()) return;
       closeSheetEl(); svc = null;
       return afterKeys().then(function () { toast(k === 'old' ? '已移除金鑰' : '已移除' + nm(k) + '的金鑰'); });
     }, function () { toast('沒有移除成功，再試一次。'); });
@@ -1356,6 +1577,7 @@
   function pickOpt(kind, title, opts, curV, cb) { optCb = { opts: opts, cb: cb }; optionSheet(kind, title, opts, curV); }
 
   function onAct(a, t, e) {
+    if (!sameProfile()) return;
     // ---- 兩層畫面 ----
     if (a === 'back') { if (sheetOpen()) { closeSheetEl(); return; } stopTest(); stopPlay(); W.back(); return; }
     if (a === 'up') { if (sheetOpen()) { closeSheetEl(); return; } up(); return; }
@@ -1363,8 +1585,15 @@
     if (a === 'create') { W.go('Create.html', t); return; }
     if (a === 'mood') { moodHear(t.getAttribute('data-mood')); return; }
     if (a === 'all') { state.showAll = true; renderHub(); return; }
-    if (a === 'npc') { state.showNpc = !state.showNpc; t.setAttribute('aria-expanded', String(state.showNpc)); var f = t.nextElementSibling; if (f) f.classList.toggle('open', state.showNpc); return; }
-    if (a === 'char') { var c0 = charAt(Number(t.getAttribute('data-i'))); if (c0) push('c:' + c0.id); return; }
+    if (a === 'npc') {
+      state.showNpc=!state.showNpc;
+      renderHub();
+      $('#main [data-act="npc"]')?.focus({preventScroll:true});
+      return;
+    }
+    if (a === 'retry-list') { refresh(); return; }
+    if (a === 'retry-role' && ed) { startEdit(ed.c.id); renderSub(false); return; }
+    if (a === 'char') { var c0 = charOf(t.closest('.vc')?.dataset.id); if (c0) push('c:' + c0.id); return; }
     if (a === 'go-call') { push('call'); return; }
     if (a === 'go-mic') { push('mic'); return; }
     if (a === 'go-ring') { push('ring'); return; }
@@ -1540,7 +1769,7 @@
     var pb = tg.closest('button[data-play]');
     if (pb && !pb.hasAttribute('data-act')) {
       var key = pb.getAttribute('data-play'), m = /^hub:(\d+)$/.exec(key);
-      if (m) { var c = charAt(Number(m[1])); if (c) hear(key, c, null, lineOf(c)); }
+      if (m) { var c = charOf(pb.closest('.vc')?.dataset.id); if (c) hear(key, c, null, lineOf(c)); }
       return;
     }
     var t = tg.closest('[data-act]');
@@ -1601,12 +1830,9 @@
     }
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (sheetOpen()) closeSheetEl(); else if (stack.length) up(); } });
-  ['pagehide','wos:hidden','wos:discard'].forEach(function (type) {
-    (type === 'wos:hidden' ? document : window).addEventListener(type, function () { stopTest(); stopPlay(); });
-  });
   window.addEventListener('hashchange', function () {
     var r = routeOfHash();
-    if (r === cur() || state.loading) return;
+    if (!sameProfile() || r === cur() || state.loading) return;
     // 角色的聲音改到一半：先問要不要儲存，網址改回這一頁（不默默丟掉改動，也不默默不理）
     if (cur().slice(0, 2) === 'c:' && isDirty()) { setHash(); if (!sheetOpen()) askLeave(); return; }
     if (!r) { while (stack.length) up(true); return; }
@@ -1616,27 +1842,70 @@
     push(r);
   });
   // 回到這一頁（從別的 App 回來、從餘溫的另一個畫面退回來）：金鑰可能在「AI 服務」加過或拿掉，重讀一次再畫
+  // Pause off-screen previews, observers and animation frames. A call in
+  // the host has its own lifecycle and must never be stopped as a preview.
+  function pauseVoice() {
+    discardCast();
+    stopTest(); stopPlay();
+    VPK()?.stop?.();
+    cancelAnimationFrame(liveRaf);
+    if (previewHandle) {
+      const preview=previewHandle;
+      previewHandle=null;
+      preview.stop?.();
+    }
+  }
+  function visibleVoice(active) {
+    if (voiceActive===active) return;
+    voiceActive=active;
+    if (!active) { pauseVoice(); return; }
+    if (!sameProfile()) return;
+    if (!cur() && !castObserver) observeCast($('#main'));
+    if (cur()==='ring') { ring.custom=RG()?.custom?.cached||[]; renderRing(); }
+    refresh();
+  }
+  function hubKey() {
+    return JSON.stringify([state.revision,state.listError,state.keys,hubStatus()]);
+  }
   var fresh = null;
   function refresh() {
-    if (document.hidden || state.loading || fresh) return;
+    if (!voiceActive || document.hidden || state.loading || fresh || !sameProfile()) return;
     var was = JSON.stringify(state.keys);
     fresh = load().then(function () {
       fresh = null;
-      if (sheetOpen() || test || (VPK() && VPK().isOpen())) return;
+      if (!voiceActive || !sameProfile() || sheetOpen() || test || VPK()?.isOpen()) return;
       var r = cur(), at = document.activeElement;
-      if (!r) renderHub();
-      else if (r === 'mic' || r === 'services' || r === 'sing') renderSub(false);
+      if (!r) {
+        if (state.listError || !state.revision || drawnHub!==hubKey()) renderHub();
+      } else if (r === 'mic' || r === 'services' || r === 'sing') renderSub(false);
       else if (r.slice(0, 2) === 'c:' && was !== JSON.stringify(state.keys) && !playing && !(at && at.matches('input,textarea'))) renderSub(false);
     }, function () { fresh = null; });
   }
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { stopTest(); stopPlay(); } else refresh(); });
-  ['wos:shown', 'wos:uncovered'].forEach(function (type) { document.addEventListener(type, refresh); });
+  window.addEventListener('wos:discard', expireVoices);
+  if (W?.onVisibility) W.onVisibility(visibleVoice);
+  else {
+    document.addEventListener('visibilitychange',()=>visibleVoice(!document.hidden));
+    for (const type of ['wos:hidden','wos:covered']) document.addEventListener(type,()=>visibleVoice(false));
+    for (const type of ['wos:shown','wos:uncovered']) document.addEventListener(type,()=>visibleVoice(true));
+    window.addEventListener('pagehide',pauseVoice);
+  }
 
   if (!W || !W.api) { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>請從 WARMTH OS 打開</b><p>這一頁要從餘溫的「我的 → 通知與聲音 → 聲音與通話」進來。</p></div>'; return; }
-  loadCustom();
+  W.onOwnerChange?.(expireVoices);
+  W.bindHost?.(()=>{
+    const host=TOP.document;
+    host.addEventListener('yw:owner-leaving',expireVoices);
+    return ()=>host.removeEventListener('yw:owner-leaving',expireVoices);
+  });
+  $('#main').addEventListener('focusin',activateCast);
+  $('#main').addEventListener('focusout',releaseCast);
+  // The host already has the ringtone metadata. Open the full library
+  // only on entry to the ringtone page.
+  ring.custom=RG()?.custom?.cached||[];
   load().then(function () {
+    if (!sameProfile()) return;
     renderHub();
     var r = routeOfHash();
     if (r) push(r, { instant: true });
-  }).catch(function () { $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>讀不到設定</b><p>關掉這一頁再打開一次。還是不行的話，從餘溫的「我的 → 通知與聲音 → 聲音與通話」重新進來。</p></div>'; });
+  }).catch(function () { if (sameProfile()) $('#main').innerHTML = '<div class="gc vempty" style="margin-top:20px"><b>讀不到設定</b><p>關掉這一頁再打開一次。還是不行的話，從餘溫的「我的 → 通知與聲音 → 聲音與通話」重新進來。</p></div>'; });
 })();

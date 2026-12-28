@@ -363,7 +363,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(path==='yw-voice-out.js')return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
+    if(['yw-voice-out.js','yw-voice-api.js','yw-moss-live.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
@@ -455,7 +455,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),['os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),['os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     // A previous release could cache the page without a separate adapter.
@@ -1015,7 +1015,7 @@ async function testStartup(){
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
     // The boot programs are optional until their user-facing entries were opened.
-    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-voice-out.js']);
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-moss-live.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
       assert.ok(!REOPEN.includes(scope+path));
       assert.ok(APP_REOPEN.find(b=>b[0]===groups).includes(path));
@@ -1032,6 +1032,14 @@ async function testStartup(){
     assert.ok(!REOPEN.includes(scope+'yw-voice-out.js'));
     assert.ok(APP_REOPEN.find(b=>b[0]===angel).includes('yw-voice-out.js'));
     excluded.delete(scope+'yw-voice-out.js');
+    const voice=APP_REOPEN.find(b=>b[0]==='os/Voice.html');
+    for (const path of ['yw-moss-live.js','yw-voice-api.js']){
+      assert.ok(voice.includes(path)&&!REOPEN.includes(scope+path));
+      excluded.delete(scope+path);
+    }
+    for (const path of ['os/Voice.html','os/voice.js','os/voice.css','os/voice-lib.js','os/voice-pick.js','os/voice-pick.css']){
+      assert.ok(voice.includes(path)&&!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
+    }
     assert.equal(new Set(keys).size,keys.length);
     assert.ok(keys.length<=120&&keys.length>0);
     assert.ok(STARTUP_COPIES.reduce((sum,[,size])=>sum+size,0)<=3*1024*1024);

@@ -26353,6 +26353,31 @@ function zA(e, A) {
   }
   return Q7(row);
 }
+// The sound picker needs a directory, not every role's biography, memories,
+// relationship settings or alternate portraits. Apply the same family fixes
+// and voice defaults as Q7. Never share data between database instances.
+function ywVoiceRows(db) {
+  return db.all(`SELECT id,name,kind,avatar,created_at,
+    CASE WHEN json_valid(data) THEN json_extract(data,'$.voice') END AS voice,
+    CASE WHEN json_valid(data) THEN json_extract(data,'$.voiceSamples') END AS samples,
+    CASE WHEN json_valid(data) THEN json_quote(json_extract(data,'$.nativeLang')) END AS lang
+    FROM characters ORDER BY pinned DESC, kind='official', created_at`).map(row => {
+    const data=ywKinFix(row.id,{voice:st(row.voice,{}),voiceSamples:st(row.samples,[]),nativeLang:st(row.lang,null)});
+    return {id:String(row.id),name:String(row.name),kind:row.kind,avatar:row.avatar??null,
+      createdAt:Number(row.created_at),data:{
+        voice:{provider:"browser",rate:1,pitch:1,...data.voice??{}},
+        voiceSamples:ywKinList(data.voiceSamples),nativeLang:ywNL.norm(data.nativeLang)
+      }};
+  });
+}
+function ywVoiceDetails(ctx,ch) {
+  const {id,createdAt,kind,name,avatar}=ch;
+  const {voice,voiceSamples,nativeLang,gender,age,occupation,tagline,persona,speech,tags}=ch.data;
+  return {id,createdAt,kind,name,avatar,
+    data:{voice,voiceSamples,nativeLang,gender,age,occupation,tagline,persona,
+      speech:{notes:speech?.notes},tags:{core:tags?.core}},
+    builtin:globalThis.YWVoiceAPI?.builtinMap?.(ctx,[ch])?.[id]??null};
+}
 function En(e, A = {}) {
   const t = A.includeNpc ? "" : "WHERE kind <> 'npc' ";
   return e.all(`SELECT * FROM characters ${t}ORDER BY pinned DESC, kind = 'official', created_at`).map(Q7);
@@ -56307,6 +56332,17 @@ function zUA(e) {
     return c.json({ ...f, speechStyle: DE(f.speechStyle, A.data.tuning.speech.default) });
   }), i.get("/api/characters", (c) => {
     const view=c.req.query("view");
+    if (view==="voice") {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟聲音設定"},409);
+      // Only the live settings window keeps this revision. No names or IDs
+      // in URLs or browser caches. A reload always starts with a full read.
+      const revision=[ywFileEpoch,A.db.raw.roleRevision,A.data.officials?.length||0].join(".");
+      if (c.req.query("since")===revision) return c.json({revision,unchanged:true});
+      const rows=ywVoiceRows(A.db);
+      const builtin=globalThis.YWVoiceAPI?.builtinMap?.(A,rows)??null;
+      return c.json({revision,rows,builtin});
+    }
     if (view==="avatar") {
       // The editor needs a picker once and a single identity check for each
       // preview. Keep private character fields out of the iframe, including
@@ -56447,6 +56483,12 @@ function zUA(e) {
     A.bus.publish({ type: "refresh", scope: "characters", createdId });
     return created;
   }), i.get("/api/characters/:id", (c) => {
+    if (c.req.query("view")==="voice") {
+      c.header("Cache-Control","private, no-store");
+      if (!ywRoleRequest(A,c.req.raw)()) return c.json({error:"請重新開啟聲音設定"},409);
+      const role=zA(A.db,c.req.param("id"));
+      return role?c.json(ywVoiceDetails(A,role)):c.json({error:"找不到這位角色"},404);
+    }
     const persona = c.req.query("view") === "persona", group = c.req.query("view") === "group";
     if ((persona || group) && globalThis.YWIdn?.isCurrent?.() === false) return c.json({error:"已切換帳號"},409);
     const E = zA(A.db, c.req.param("id"));
@@ -56496,8 +56538,31 @@ function zUA(e) {
     }
     return c.json({characterId:cid,memoryPrefs:{...prefs,[key]:value}});
   }), i.put("/api/characters/:id", async (c) => {
-    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    const voiceEdit=c.req.query("view")==="voice";
+    const current=voiceEdit?ywRoleRequest(A,c.req.raw):null;
+    const body=await c.req.json().catch(()=>null)??{};
+    if (voiceEdit) {
+      c.header("Cache-Control","private, no-store");
+      if (!current()) return c.json({error:"已切換存檔，請重新開啟聲音設定"},409);
+    }
+    const d=zA(A.db,c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
+    let E=body;
+    if (voiceEdit) {
+      // Check after reading the body, then write synchronously through the
+      // same validation and role update path as a full character edit.
+      if (body.createdAt!==d.createdAt || JSON.stringify(body.previousVoice)!==JSON.stringify(d.data.voice))
+        return c.json({error:"這位角色的聲音已變更，請重新開啟核對"},409);
+      let voice=body.data?.voice;
+      if (body.restoreVoice===true) {
+        const original=A.data.officials?.find(role=>role.id===d.id);
+        if (d.kind!=="official"||!original) return c.json({error:"找不到內建聲音"},404);
+        voice={provider:"browser",rate:1,pitch:1,...original.data?.voice};
+      }
+      if (!voice || Array.isArray(voice) || typeof voice!=="object")
+        return c.json({error:"聲音資料不完整"},400);
+      E={data:{voice}};
+    }
     {
       const ywK = ywKinGuard(d.data, E) || ywSchoolGuard(d.data, E);
       if (ywK) return c.json({ error: ywK }, 400);
@@ -56567,6 +56632,7 @@ function zUA(e) {
     }) : save();
     if (f && hasRoutine) try { A.bus.publish({type:"schedule",characterId:d.id}); } catch {}
     if (f && E.data && (E.data.proactiveOff !== void 0 || E.data.proactiveDailyCap !== void 0)) try { ywInitSweep(A); } catch (x) { console.warn("[init]", x); }   // 主動找你的開關改了：取消／補排
+    if (f && voiceEdit) return c.json(ywVoiceDetails(A,f));
     return f ? c.json(chat ? {character:f,settings} : f) : c.json({ error: "not found" }, 404);
   }), i.post("/api/characters/:id/block", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
@@ -58251,7 +58317,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!zA(A.db, E)) return c.json({ error: "not found" }, 404);
     const d = c.req.query("date");
     return d ? c.json(await dRA(A, E, d)) : c.json(BRA(A, E));
-  }), globalThis.YWCohabAPI.install(i, A, { character: zA, updateCharacter: sc, relationship: GZ, userBalance: mi, adjustUserBalance: dr, profile: ot, home: gE, dateView: gD, currentDate: Cu, startDate: _RA, endDate: mnA, conversation: Rt, writeMessage: Et, footprint: Wi, react: ki, homeRule: bJ, unresolved: Um, adjustRelationship: XE, cityStats: Qs, setCityStats: qE, cityMe: ep, id: Ze }), globalThis.YWSingLabAPI && globalThis.YWSingLabAPI.install(i, A, { character: zA }), globalThis.YWCoverAPI && globalThis.YWCoverAPI.install(i, A, { character: zA, conversation: Rt, writeMessage: Et, uploadExists: (f) => /^[\w.-]+$/.test(f) && Dn.existsSync(Xs.join(s, f)) }), globalThis.YWVoiceAPI && globalThis.YWVoiceAPI.install(i, A, { character: zA, updateCharacter: sc, tts: t }), globalThis.YWMusicAPI.install(i, A, { conversation: Xn, character: zA, writeMessage: Et, generate: Ul, songMeta: Vf, enrichSong: hY }), i.get("/api/home/:id", (c) => c.json(gE(A, c.req.param("id")))), i.post("/api/home/:id/place", async (c) => {
+  }), globalThis.YWCohabAPI.install(i, A, { character: zA, updateCharacter: sc, relationship: GZ, userBalance: mi, adjustUserBalance: dr, profile: ot, home: gE, dateView: gD, currentDate: Cu, startDate: _RA, endDate: mnA, conversation: Rt, writeMessage: Et, footprint: Wi, react: ki, homeRule: bJ, unresolved: Um, adjustRelationship: XE, cityStats: Qs, setCityStats: qE, cityMe: ep, id: Ze }), globalThis.YWSingLabAPI && globalThis.YWSingLabAPI.install(i, A, { character: zA }), globalThis.YWCoverAPI && globalThis.YWCoverAPI.install(i, A, { character: zA, conversation: Rt, writeMessage: Et, uploadExists: (f) => /^[\w.-]+$/.test(f) && Dn.existsSync(Xs.join(s, f)) }), globalThis.YWVoiceAPI && globalThis.YWVoiceAPI.install(i, A, { character: zA, listVoices: ywVoiceRows, currentVoice: raw => ywRoleRequest(A,raw)(), updateCharacter: sc, tts: t }), globalThis.YWMusicAPI.install(i, A, { conversation: Xn, character: zA, writeMessage: Et, generate: Ul, songMeta: Vf, enrichSong: hY }), i.get("/api/home/:id", (c) => c.json(gE(A, c.req.param("id")))), i.post("/api/home/:id/place", async (c) => {
     const E = await c.req.json(), d = c.req.param("id"), f = _AA(A, d, E.itemId, "user");
     return f ? (f.houseStatus === "placed" && qAA(A, d) && ki(A, d, `你們在一起布置小家，對方剛放了「${f.name}」${f.emoji}。用你的性格回應，可以提議下一樣要放什麼。`).catch(() => {
     }), c.json({ ...gE(A, d), houseStatus: f.houseStatus })) : c.json({ error: "沒有這樣東西" }, 400);
