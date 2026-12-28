@@ -14,7 +14,7 @@ import { aiLang } from '../core/lang.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
-import { plan, lookup } from './rules.mjs';
+import { plan, lookup, blockedWriting } from './rules.mjs';
 import { working, unread, watching } from './status.mjs';
 
 const MAX_STEPS = 12, META = ['find_tools', 'use_tool', 'ask_user', 'search_all', 'get_object', 'open_page'];
@@ -65,10 +65,13 @@ export class Session {
     const ai = 'm' + shortId(8); this.ctl = new AbortController(); this.busy.value = true; this.refused = new Set(); this.line = null;
     this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store(); const shown = this.save && !this.sub; if (shown) working.value++;
     try {
-      const simple = !this.temporary && !u.files?.length && !u.calls && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
+      const disabled = !this.temporary && !u.calls && blockedWriting(u.text);
+      const simple = !disabled && !this.temporary && !u.files?.length && !u.calls && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
       if (this.temporary) {
         if (aiReady(this.use)) await this.#model(ai, u);
         else this.#say(ai, '臨時對話需要可用的模型，不會在本機執行指令。');
+      } else if (disabled) {
+        this.#say(ai, '「' + disabled + '」目前未啟用。這次沒有寫入，請先到應用中心開啟' + disabled + '。');
       } else if (u.calls) await this.#rules(ai, u, u.calls.map((c) => ({ tool: registry.get(c.tool), args: c.args || {} })).filter((c) => c.tool));
       else if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);

@@ -95,7 +95,7 @@ W.handleBack=()=>{
   try {if (app.contentWindow.WOS?.handleBack?.()) return true;} catch {/* 還沒載好 */}
   close();return true;
 };
-W.chizu={open,close,memoDraft};   // 芝芝自己的返回鍵會叫 close
+W.chizu={open,close,memoDraft,localNavigation:true};   // 芝芝自己的返回鍵會叫 close
 // 從左邊緣往右滑：芝芝在進來的那一頁時整層跟著手指；在更裡面就只退一頁
 const underDrag=W.nestDrag;
 W.nestDrag=()=>{

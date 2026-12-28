@@ -1,5 +1,6 @@
 // 筆記的工具：寫、接著寫、修改、整理、每日筆記、匯出。芝芝、流程、快速記錄都從這裡走。
 import { store } from '../../core/store.mjs';
+import { dailyNote } from '../../ai/writing.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { quickFind, search } from '../../core/search.mjs';
 import { snapshot } from '../../core/versions.mjs';
@@ -63,8 +64,8 @@ export const noteTools = [
     match(text) { const s = text.trim(); if (/^(最近|這幾天|這週)?(寫了|有)?(哪些|什麼)?筆記(有哪些)?[？?。]?$/.test(s) && s.length > 2) return { args: { days: /最近|這/.test(s) ? 7 : undefined }, score: 0.9 }; const m = /^(?:找|搜尋|查)(?:一下)?(?:關於|有關)?\s*(.+?)\s*的?筆記[？?。]?$/.exec(s); return m ? { args: { query: strip(m[1]) }, score: 0.9 } : null; },
     async run({ query, folder, tag, days, limit = 20 }) { const f = folder && findFolder(folder), since = days && Date.now() - days * 864e5, ok = (n) => !n.archived && (!f || isUnder(n.folderId, f.id)) && (!tag || n.tags?.includes(tag.replace(/^#/, ''))) && (!since || Date.parse(n.updatedAt) > since); if (folder && !f) throw new Error(`沒有「${folder}」這個資料夾`);
       const list = query ? (await search(query, { kinds: ['note'], limit, filter: ok })).map((r) => r.object) : store.all('note').filter(ok).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)), cut = list.slice(0, limit); return { message: cut.length ? `找到 ${list.length} 篇：\n${cut.slice(0, 12).map((n) => `- [${nameOf(n)}](#/notes/${n.id})${n.excerpt && !n.secret ? `：${n.excerpt.slice(0, 40)}` : ''}`).join('\n')}${list.length > 12 ? `\n…還有 ${list.length - 12} 篇` : ''}` : '沒有找到筆記', ids: cut.map((n) => n.id), data: cut.map(brief) }; } },
-  { name: 'open_daily_note', title: '打開每日筆記', perm: 'create', keywords: '今天的筆記 日記 每日 昨天的筆記', desc: '打開某一天的每日筆記，沒有就開一篇。text 有給就直接寫進去。', params: O({ date: S('哪一天', { default: '' }), text: S('要寫進去的內容') }),
-    match(text) { const s = text.trim(), m = /^(?:打開|開|看|寫)?(今天|今日|昨天|明天)?的?(?:每日筆記|日記|日誌)\s*(?:[：:]\s*([\s\S]+))?$/.exec(s) || /^(?:打開|開|看|寫)(今天|今日|昨天|明天)的?筆記\s*(?:[：:]\s*([\s\S]+))?$/.exec(s) || /^(今天|今日|昨天|明天)的?筆記\s*[：:]\s*([\s\S]+)$/.exec(s); return m ? { args: { ...(m[1] && { date: m[1] }), ...(m[2] && { text: m[2] }) }, score: 0.94 } : null; },
+  { name: 'open_daily_note', title: '打開每日筆記', perm: 'create', keywords: '今天的筆記 每日筆記 日誌 昨天的筆記', desc: '打開某一天的每日筆記，沒有就開一篇。text 有給就直接寫進去。', params: O({ date: S('哪一天', { default: '' }), text: S('要寫進去的內容') }),
+    match(text) { const args = dailyNote(text.trim()); return args ? { args, score: 0.94 } : null; },
     async run({ date, text }) { const d = await day(date); if (!d) throw new Error('看不懂是哪一天'); const n = daily(d, { create: true }); if (text) appendBlocks(n.id, read(text).blocks.length ? read(text).blocks : [newBlock('paragraph', { content: text })]); return { message: text ? `寫進${fmtRelDay(d)}的每日筆記了` : `${fmtRelDay(d)}的每日筆記`, ids: [n.id], open: '#/notes/' + n.id }; } },
   { name: 'summarize_note', title: '整理筆記重點', perm: 'read', keywords: '摘要 重點 總結 濃縮', desc: '整理一篇筆記的重點。', params: O({ ...TARGET, count: { type: 'integer', title: '幾點', default: 5 } }),
     match(text) { const m = new RegExp(`^(?:請|幫我)?(?:整理|摘要|總結|濃縮)(?:一下)?\\s*${NAMED}(?:這篇|的?筆記)?(?:的?重點|的?內容)?[。.]?$`).exec(text.trim()), n = m && findNote({ query: m[1] }); return n && n.score > 0.8 ? { args: { id: n.o.id }, score: 0.92 } : null; },
