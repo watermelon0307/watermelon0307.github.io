@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { withBrowser } from './browser.mjs';
 
 await withBrowser(async({open})=>{
-  const p=await open({path:'/chizu/#/today',size:'phone',reduced:true});
-  p.setDefaultTimeout(30000);
-  await p.addInitScript(()=>{
+  // 第一次載入前就掛好辨識器，避免重新整理中斷仍在下載的工具。
+  const init=()=>{
     let finish;
     const delayed=new Promise(resolve=>{finish=resolve;});
     const log=window.voiceTest={requests:0,starts:0,aborts:0,release:()=>finish('available')};
@@ -20,8 +19,9 @@ await withBrowser(async({open})=>{
         if(final)this.onend();
       }
     };
-  });
-  await p.reload();
+  };
+  const p=await open({path:'/chizu/#/today',size:'phone',reduced:true,init});
+  p.setDefaultTimeout(30000);
   await p.locator('html[data-ready]').waitFor({state:'attached'});
   const ask=p.locator('.sh-ask:visible').first(),box=ask.locator('input');
   const start=scope=>scope.getByRole('button',{name:'用說的',exact:true}).click();
