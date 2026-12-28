@@ -37,4 +37,11 @@ node tools/perf-test/catalog-startup.e2e.mjs
 RECORE_RUNS=7 RECORE_NETWORK_MBPS=15 RECORE_RTT_MS=32 node tools/perf-test/recore.mjs
 ```
 
+在上面的指令前加上 `RECORE_GUEST=1`，可從網站根目錄測量訪客進入登入頁的完整時間。測試使用本機檔案、靜音場景及獨立的瀏覽器資料，不登入或送出帳號資料。
+
+- `before` 是根目錄和登入頁兩次導覽起點的間隔，`gate` 及 `usable` 已包含這段時間。
+- `rootRequests` 與 `rootBody` 只統計登入頁文件請求前，本機伺服器收到的 GET 請求及準備回應的位元組。瀏覽器取消時可能只傳輸一部分。登入頁命中 HTTP 快取時省略這兩項。
+- `desktopRequests` 計算整段量測收到的桌面主程式與 SQLite 引擎請求。候選版必須為 0，對照版只記錄數量。
+- 單測登入頁可改用 `RECORE_INTRO=1`。用 `node tools/perf-test/guest-entry.e2e.mjs` 檢查慢速轉址的登入連結、深層連結與帳號交接。
+
 `home` 從導覽起算，到收到 `wos:home-ready` 為止。`uncovered` 另外包含開機遮罩移除。`bytes` 和 `downloads` 是測試伺服器在測量區間發出的 GET 回應本文位元組數與次數，不含 HTTP 標頭、本機 API、首次離線安裝或真實用戶的雲端資料。量測結果只代表當次條件。請同時查看首開、重開、出錯重試和既有存檔，避免把單一環境的時間當成真機保證。

@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 const root=readFileSync('index.html'),intro=readFileSync('intro/index.html');
+// Static modulepreload can start before the inline guest check runs.
+// Real network speculation is measured separately with RECORE_GUEST.
+assert.doesNotMatch(root.toString(),/<link\b[^>]*rel="modulepreload"[^>]*index\.app\.js/i);
 const requests=[],media=[],errors=[];
 const {browser,base,page,srv}=await localBrowser(undefined,[],{
   mobileTouch:true,serve(req,res,path){

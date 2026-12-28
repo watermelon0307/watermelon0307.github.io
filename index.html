@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-28-v1840-entry-path" />
+    <meta name="yw-build" content="2026-12-28-v1841-desktop-hint" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -638,7 +638,10 @@
       link.addEventListener("click", function(e) {
         if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) { left = true; clearTimeout(wait); }
       });
-      if (window.requestAnimationFrame) requestAnimationFrame(function() { requestAnimationFrame(proceed); });
+      // A fully stopped parser can repaint the body without waiting on
+      // frame callbacks (which can be suspended for hundreds of ms).
+      if (document.readyState === "complete" || !window.requestAnimationFrame) proceed();
+      else requestAnimationFrame(function() { requestAnimationFrame(proceed); });
       return;
     }
     ss.setItem("yw_boot", "1");
@@ -647,12 +650,19 @@
 })();
 </script>
     <!-- 主程式與資料庫引擎（SQLite）先開始下載：主程式要用到資料庫，以前資料庫引擎內嵌在主程式裡 -->
-    <link rel="modulepreload" href="./index.app.js" fetchpriority="high" />
     <script data-yw-roster="./roles/packs/86cc028d3d90b4cfafd3153aba158019b44e1795be09c8cbccea3d0d15da6e92.bin">
     // WebKit may refetch an as=fetch preload even on the same origin. Hand
     // the actual requests to the module. A stale shell can only supply an
     // exact path, and both bodies still have to pass the module's checks.
     (function (roster) {
+      // A static tag is visible to the speculative scanner even when the
+      // signed-out gate has already called stop(). Only request this
+      // module on the desktop path, before the other shell scripts.
+      var entry = document.createElement("link");
+      entry.rel = "modulepreload";
+      entry.href = "./index.app.js";
+      entry.fetchPriority = "high";
+      document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
       const pending = new Map();
       function take(path) {

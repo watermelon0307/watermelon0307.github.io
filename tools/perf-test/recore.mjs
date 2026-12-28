@@ -7,13 +7,16 @@
 // account. All timings are laboratory measurements. No browsing URLs stored.
 // RECORE_INTRO=1 measures the signed-out entry, counting loopback response
 // body bytes (including font requests issued by the rendering workers).
+// RECORE_GUEST=1 starts at / and includes the redirect. It also rejects
+// speculative desktop bundle and SQLite loads in the candidate build.
 import {strict as assert} from 'node:assert'
 import {readFile,realpath,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {resolve,sep,extname} from 'node:path'
 import {gzipSync} from 'node:zlib'
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
-const intro=process.env.RECORE_INTRO==='1'
+const guest=process.env.RECORE_GUEST==='1'
+const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const runs=Number(process.env.RECORE_RUNS||3)
 const rate=Number(process.env.RECORE_MBPS||0)
@@ -57,10 +60,10 @@ async function serve(folder) {
     try{
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
       const path=decodeURIComponent(new URL(req.url,'http://localhost').pathname)
-      const {bytes,headers}=await fetchFile(path==='/'?'/index.html':path)
+      const {bytes,headers}=await fetchFile(path.endsWith('/')?path+'index.html':path)
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
-      if(!intro)hits.push([path,bytes.length])
+      if(!intro||guest)hits.push([path,bytes.length])
       if(intro){
         totals.requests++
         totals.bodyBytes+=bytes.length
@@ -227,7 +230,12 @@ async function introSample(browser,site,warmup){
   const rows=[]
   await ctx.addInitScript(()=>{
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,intro:'full',theme:'abyss',sound:false,quality:'auto'}))
-    const metrics=window.__opening={}
+    if(location.pathname==='/'){
+      sessionStorage.setItem('recore.fixture.entry',String(performance.timeOrigin))
+      return
+    }
+    const start=Number(sessionStorage.getItem('recore.fixture.entry'))
+    const metrics=window.__opening=start?{before:Math.round(performance.timeOrigin-start)}:{}
     if(PerformanceObserver.supportedEntryTypes.includes('layout-shift')){
       // Short diagnostic only. Long-lived page CLS is collected separately.
       metrics.shift=0
@@ -244,9 +252,12 @@ async function introSample(browser,site,warmup){
   })
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
-      const before=site.totals()
+      const before=site.totals(), requestsAt=site.hits.length
       const {p,errors}=await measuredPage(ctx)
-      await p.goto(site.base+'/intro/index.html',{waitUntil:'domcontentloaded',timeout:60000})
+      if(guest){
+        await p.goto(site.base+'/',{waitUntil:'commit',timeout:60000})
+        await p.waitForURL(u=>u.origin===site.base&&u.pathname==='/intro/',{waitUntil:'domcontentloaded',timeout:30000})
+      }else await p.goto(site.base+'/intro/index.html',{waitUntil:'domcontentloaded',timeout:60000})
       await p.waitForFunction(()=>window.__opening?.gate && document.querySelector('#gateSound:not(.wait)'),null,{timeout:30000})
       const row=await p.evaluate(async()=>{
         const usable=Math.round(performance.now())
@@ -258,6 +269,20 @@ async function introSample(browser,site,warmup){
         return {...metrics,usable,dom:Math.round(nav.domContentLoadedEventEnd),fcp:fcp&&Math.round(fcp)}
       })
       const totals=site.totals()
+      if(guest){
+        assert.ok(Number.isFinite(row.before)&&row.before>=0,'missing entry clock')
+        for(const k of ['gate','usable','dom','fcp'])if(row[k]!=null)row[k]+=row.before
+        const seen=site.hits.slice(requestsAt)
+        const first=seen.findIndex(([path])=>path==='/intro/')
+        // Repeat navigations can come from the HTTP cache. A zero byte
+        // hit never proves that no speculative loading was attempted.
+        if(first>=0){
+          row.rootRequests=first
+          row.rootBody=seen.slice(0,first).reduce((sum,[,bytes])=>sum+bytes,0)
+        }
+        row.desktopRequests=seen.filter(([path])=>path==='/index.app.js'||path==='/yw-sqlite.wasm').length
+        if(site===sites.next)assert.equal(row.desktopRequests,0,'guest loaded the desktop module or SQLite')
+      }
       rows.push({kind,...row,...Object.fromEntries(Object.keys(totals).map(k=>[k,totals[k]-before[k]]))})
       await p.close()
       assert.deepEqual(errors,[])
@@ -269,7 +294,7 @@ const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,scene:intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,scene:guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -288,7 +313,7 @@ try{
     for(const kind of ['cold','repeat']){
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
-      for(const k of ['gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
+      for(const k of ['before','rootRequests','rootBody','desktopRequests','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
         'homeMounted','homeCommon','homeJs','bytes','downloads','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
