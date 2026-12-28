@@ -87,8 +87,8 @@
 
 /* ===================== 三、IDENTITY SWITCHING ===================== */
 /* 糖糖 → 超天醬的前 0.3 秒：聊天室本身縮成一扇黑紅視窗（後面的列表先藏起來，只留暗底），0.3 秒碎掉；外框發光的那一圈是 .fmx-win */
-html.fmx-run-up div:has(> .cr-room) { background: #070305 !important; }
-html.fmx-run-up div:has(> .cr-room) > :not(.cr-room) { visibility: hidden !important; }
+html.fmx-run-up div:is([data-wos-root="Main"], [data-wos-root="FirstChat"]) { background: #070305 !important; }
+html.fmx-run-up div:is([data-wos-root="Main"], [data-wos-root="FirstChat"]) > :not(.cr-room) { visibility: hidden !important; }
 html.fmx-run-up .cr-room { transform-origin: 50% 50%; animation: fmxShrink .3s cubic-bezier(.5, 0, .3, 1) both, fmxBreak .05s linear .3s forwards; }
 html.fmx-back .cr-room { animation: fmxRoomIn .4s cubic-bezier(.2, .9, .3, 1) .1s both; }
 @keyframes fmxShrink { from { transform: none; border-radius: 0; filter: brightness(1) saturate(1); } to { transform: scale(.86); border-radius: 34px; filter: brightness(.5) saturate(.85); } }

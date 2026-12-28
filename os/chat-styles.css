@@ -352,7 +352,7 @@ html:not([data-chat-style="night"]) .cr-inbar > .cr-gift.cr-gift.cr-gift.cr-gift
 .cr-meta[data-st="fail"], .cr-im[data-st="fail"] { color: var(--c-bad, #FF8FA3) !important; }
 
 /* ---------- 霧（所有排版的底） ---------- */
-div:has(> .cr-room) { background: var(--c-solid) !important; }
+div:is([data-wos-root="Main"], [data-wos-root="FirstChat"]) { background: var(--c-solid) !important; }
 .cr-room:not(.cs-dark) { font-family: var(--c-sans); box-shadow: none !important; transition: transform .5s cubic-bezier(.2, .9, .2, 1), visibility .5s !important; }
 .cr-room:not(.cs-dark) > svg:first-child { display: none; }
 .cr-room:not(.cs-dark) .cr-top { background: var(--cr-top) !important; box-shadow: var(--c-edge), var(--c-shadow) !important; -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; backdrop-filter: blur(20px) saturate(1.3) !important; }
@@ -571,9 +571,9 @@ html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .yw-newmsg.has {
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-typing .cr-tybub::after { background: linear-gradient(105deg, transparent 32%, var(--c-acc-soft) 50%, transparent 68%) 120% 0 / 240% 100% no-repeat; }
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .xp-stopgen i { background: var(--c-acc); box-shadow: none; }
 /* 用自己的桌布時：浮在圖上的小字各自墊一小片底，不然讀不到 */
-html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room:has(>[style*="filter"][style*="opacity: 1"]):not(.cs-dark) :is(.cr-meta, .cr-div, .xc-ft > span) { padding: 2px 9px !important; border-radius: 11px; background: var(--c-sheet) !important; }
-html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room:has(>[style*="filter"][style*="opacity: 1"]):not(.cs-dark) .cr-div::before, html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room:has(>[style*="filter"][style*="opacity: 1"]):not(.cs-dark) .cr-div::after { content: none; }
-html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room:has(>[style*="filter"][style*="opacity: 1"]):not(.cs-dark) .xc-hd { padding: 4px 10px; border-radius: 14px; background: var(--c-sheet); }
+html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room[data-cr-wall="1"]:not(.cs-dark) :is(.cr-meta, .cr-div, .xc-ft > span) { padding: 2px 9px !important; border-radius: 11px; background: var(--c-sheet) !important; }
+html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room[data-cr-wall="1"]:not(.cs-dark) .cr-div::before, html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room[data-cr-wall="1"]:not(.cs-dark) .cr-div::after { content: none; }
+html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-room[data-cr-wall="1"]:not(.cs-dark) .xc-hd { padding: 4px 10px; border-radius: 14px; background: var(--c-sheet); }
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cs-sect { color: var(--cr-ink-3); }
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cr-sheet.cr-sheet { background: radial-gradient(70% 26% at 96% 0, color-mix(in srgb, var(--w-warm) 15%, transparent), transparent), linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--wk-acc-fill) 13%, transparent)), var(--c-sheet) !important; }
 html.wk:is(:not([data-chat-style]), [data-chat-style="warmth"]) .cs-top { position: relative; }
@@ -638,15 +638,16 @@ html:where([data-chat-style]:not([data-chat-style="warmth"])) .xo-bacts button.h
    ===================================================================== */
 /* 唸出來（os/chat-voice.js 的 .yvp）：放在氣泡旁邊，不把連續的訊息隔開。
    氣泡 .xp-bub 佔第一欄，膠囊排在寬度 0 的第二欄、往右伸進那一列本來就留著的空白，所以氣泡不會因為它變窄；一個字的訊息也不會被撐寬。
-   名單裡的排版有自己的擺法（寫在自己的檔案）；不支援 :has() 的瀏覽器會退回原本的氣泡上方。 */
-html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) { display: grid !important; grid-template-columns: minmax(0, auto) 0 1fr; column-gap: 0 !important; justify-items: start; align-items: end; }
-html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > * { grid-column: 1 / -1; }
-html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .xp-bub { grid-column: 1; order: 1; }
-html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { position: relative; grid-column: 2; order: 2; align-self: end; width: max-content; height: 26px; margin: 0 0 6px 7px; padding: 0 9px 0 8px; gap: 4px; border-radius: var(--cs-yvp-r, 13px); }
+   名單裡的排版有自己的擺法（寫在自己的檔案）。語音和氣泡是否同時出現，由訊息列直接標明，
+   避免增刪一則訊息時，讓整個聊天室都得重新比對子節點。 */
+html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] { display: grid !important; grid-template-columns: minmax(0, auto) 0 1fr; column-gap: 0 !important; justify-items: start; align-items: end; }
+html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > * { grid-column: 1 / -1; }
+html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > .xp-bub { grid-column: 1; order: 1; }
+html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > .yvp.yvp { position: relative; grid-column: 2; order: 2; align-self: end; width: max-content; height: 26px; margin: 0 0 6px 7px; padding: 0 9px 0 8px; gap: 4px; border-radius: var(--cs-yvp-r, 13px); }
 html[data-chat-style="pixel"] { --cs-yvp-r: 0px; }
 html[data-chat-style="letter"] { --cs-yvp-r: 4px; }
-html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .xp-bub ~ :not(.xq-out) { order: 3; }
-:where(.cr-room .cr-col:has(> .yvp + .xp-bub)) > .xq-out { order: 3; }
+html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > .xp-bub ~ :not(.xq-out) { order: 3; }
+:where(.cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"]) > .xq-out { order: 3; }
 /* 看得到的小，按得到的大（26＋14＝40） */
 .cr-room .cr-col > .yvp::before { content: ""; position: absolute; inset: -7px -6px; border-radius: 20px; }
 /* 「中」的標記貼在右上角，膠囊不會變長 */
@@ -657,11 +658,11 @@ html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="d
 .cr-room .cr-col > .yvp .yvp-d { opacity: 1; }
 /* 時間本來就貼在氣泡右下角的排版：膠囊往上讓一行 */
 @media (min-width: 341px) {
-  html[data-chat-style="tide"] .cr-room .cr-row.g-last > .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { margin-bottom: 20px; }
+  html[data-chat-style="tide"] .cr-room .cr-row.g-last > .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > .yvp.yvp { margin-bottom: 20px; }
 }
 /* 很窄的手機放不下：退回氣泡下面 */
 @media (max-width: 340px) {
-  html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col:has(> .yvp + .xp-bub) > .yvp.yvp { grid-column: 1 / -1; margin: 3px 0 2px 2px; }
+  html:not(:is([data-chat-kit="scene"], [data-chat-kit="syrup"], [data-chat-kit="dream"], [data-chat-kit="scrap"], [data-chat-style="onyx"], [data-chat-style="riso"], [data-chat-style="pocket"], [data-chat-style="sprout"], [data-chat-style="doodle"], [data-chat-style="tears"], [data-chat-style="dialup"], [data-chat-style="skywin"], [data-chat-style="liquid"], [data-chat-style="crystal"], [data-chat-style="bluefly"], [data-chat-style="jadedesk"])) .cr-room .cr-col[data-cr-voice="true"][data-cr-bubble="true"] > .yvp.yvp { grid-column: 1 / -1; margin: 3px 0 2px 2px; }
 }
 
 /* 輸入中的流光：彩虹色是「餘溫」的，其他排版換成自己的主色（動態與大小照 chat-live.css） */
@@ -686,4 +687,4 @@ html .xo-multi .cr-row .xo-sel.xo-sel::after { background: var(--c-btn, linear-g
 /* 紅包、轉帳：系統預設的那兩張卡面換成排版的主色；她自己選的卡面（別的底色）不動。預設卡面旁邊的小三角跟著收掉 */
 :where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .mcard[style*="(251, 123, 92)"] { background: linear-gradient(160deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%), var(--c-btn) !important; color: var(--c-btn-ink) !important; }
 :where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) .mcard[style*="(248, 176, 103)"] { background: linear-gradient(var(--c-acc-soft), var(--c-acc-soft)), var(--c-sheet) !important; color: var(--c-acc-ink) !important; box-shadow: inset 0 0 0 1px var(--c-line-2) !important; }
-:where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) span:has(+ .mcard:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"])) { display: none !important; }
+:where(html[data-chat-style]:not([data-chat-style="warmth"]) .cr-room:not(.cs-dark)) span.cr-money-tail:is([style*="(251, 123, 92)"], [style*="(248, 176, 103)"]) { display: none !important; }

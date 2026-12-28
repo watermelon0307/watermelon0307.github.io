@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be settings, panels, editFocus, display, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['settings','panels','editFocus','display','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','search','rooms','tab','local'].includes(mode));
+  assert.ok(['settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -26,7 +26,7 @@ if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest
 
 async function verify(mode) {
   const mobileTouch=mode==='display' && process.env.DISPLAY_TOUCH==='1';
-  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch});
+  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,desktopWebKit:mode==='scroll'});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
       if(mode==='settings')await page.setViewportSize({width:1180,height:700});
@@ -331,6 +331,9 @@ async function verify(mode) {
     } else if(mode==='panels') {
       await select(frame,1);
       report.panels=await (await import('./chat-panels.mjs')).verifyPanels(frame,baseline);
+    } else if(mode==='styles') {
+      await select(frame,1);
+      report.styles=await (await import('./chat-style-scope.mjs')).verifyStyles(frame);
     } else if(mode==='display') {
       await select(frame,1);
       report.display=await (await import('./chat-display.mjs')).verifyDisplay(page,frame);
@@ -359,10 +362,14 @@ async function verify(mode) {
     } else if(mode==='sizing') {
       await select(frame,1);
       report.sizing=await (await import('./chat-sizing.mjs')).verifySizing(page,frame,baseline);
+    } else if(mode==='windowed') {
+      await select(frame,1);
+      await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
+      await (await import('./chat-scroll.mjs')).verifyWindowed(frame);
     } else if(mode==='scroll' || mode==='search') {
       await select(frame,1);
       await frame.waitForFunction(()=>WOS.chatScroll?.atLatest() && Math.abs(WOS.chatScroll.state().gap)<3);
-      // Scroll instrumentation uses CDP. Keep the SQLite test runnable on WebKit.
+      // Trusted touch input on Chromium, wheel input on desktop WebKit.
       if(mode==='scroll')report.scroll=await (await import('./chat-scroll.mjs')).verifyScroll(page,frame,baseline);
       if (!baseline) {
         await import('./chat-pages.test.mjs');

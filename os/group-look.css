@@ -4,6 +4,8 @@
    捲動的訊息裡不用毛玻璃、不用 filter、不放會一直跑的動畫。 */
 
 /* ---------- 一、聊天室骨架 ---------- */
+/* 群聊與好友的聊天室按需建立，外框也跟著配色。私聊的固定外框由根節點辨認。 */
+div:has(> .cr-room) { background: var(--c-solid) !important; }
 :where(.gkr) :where(button) { font: inherit; color: inherit; background: none; border: 0; margin: 0; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 :where(.gkr) :where(input, textarea) { font: inherit; color: inherit; }
 :where(.gkr, .gkr *) { box-sizing: border-box; }

@@ -10,10 +10,11 @@
   var W = window.WOS;
   if (!W || window.WarmthChapters) return;
   var AUTO = 3;          // 一次整理要呼叫 AI 幾次以內，打開就直接寫；更多次先問
-  var stash = {};        // 寫到一半不小心關掉：同一個位置再打開時接著寫（只在這次打開的期間）
 
   function mount(inst, T) {
-    var esc = T.esc, flash = T.flash, busy = false;
+    var esc = T.esc, flash = T.flash;
+    // Drafts belong to this chat instance, scoped to a conversation and chapter.
+    var stash = Object.create(null), writes = new Map(), reading = null;
     function X() { return T.X(); }
     function base(conv) { return '/api/conversations/' + encodeURIComponent(conv.id) + '/chapters'; }
     function day(t, year) { var d = new Date(t); return (year ? d.getFullYear() + '/' : '') + (d.getMonth() + 1) + '/' + d.getDate(); }
@@ -33,22 +34,57 @@
     function setTg(b, on, sub) { b.setAttribute('aria-checked', String(!!on)); if (sub) b.querySelector('small').textContent = sub; }
     function took(conv, r) { if (r && r.settings) conv.settings = r.settings; T.refresh(); }
     // 開一張抽屜；換人、關掉之後才回來的結果不再畫
-    function open(who, html, label, onClick) { var el = X().openSheet('<div class="xzc">' + html + '</div>', label, onClick); el.__who = who; return el; }
-    function here(el) { var x = X(); return !!x && x.sheet() === el && inst.state.who === el.__who; }
-    // 資料寫入後，抽屜可能還在等回覆。這段時間不要讓後續操作被 busy 靜默略過。
+    function here(el) {
+      var x = X(), conv = T.convOf(el.__who);
+      return !!x && x.sheet() === el && inst.state.who === el.__who && conv && conv.id === el.__chapter;
+    }
+    function open(who, html, label, onClick) {
+      var el = X().openSheet('<div class="xzc">' + html + '</div>', label, function (action, button) {
+        if (!here(el)) return;
+        var saving = writes.get(el.__chapter);
+        if (saving) {
+          // Only defer navigation. Never replay a switch or a destructive
+          // action. The latest destination wins, and dismissal cancels it.
+          if (/^(edit|all|new|fill|open|go)$/.test(action)) {
+            saving.next = function () { if (here(el)) onClick(action, button); };
+          }
+          return;
+        }
+        onClick(action, button);
+      });
+      el.__who = who;
+      el.__chapter = T.convOf(who)?.id;
+      return el;
+    }
+    function commit(conv, button, save) {
+      if (writes.has(conv.id)) return;
+      var pending = { next: null };
+      writes.set(conv.id, pending);
+      if (button) {
+        button.setAttribute('aria-busy', 'true');
+        button.disabled = true;
+      }
+      pending.done = Promise.resolve().then(save).finally(function () {
+        writes.delete(conv.id);
+        if (button) {
+          button.removeAttribute('aria-busy');
+          button.disabled = false;
+        }
+        if (pending.next) pending.next();
+      });
+    }
+    // 資料寫入後，抽屜可能還在等回覆。這段時間不要讓後續操作被靜默略過。
     function saveSwitch(b, conv, path, field, describe, saved) {
       var el = X().sheet();
-      if (busy || !el || !here(el) || !el.contains(b)) return;
+      if (writes.has(conv.id) || !el || !here(el) || !el.contains(b)) return;
       var panel = b.closest('.xzc'), hadFocus = document.activeElement === b;
       var actions = panel.querySelectorAll('button[data-xm]:enabled:not([data-xm="close"])');
       var on = b.getAttribute('aria-checked') !== 'true', body = {};
       body[field] = on;
-      busy = true;
       panel.setAttribute('aria-busy', 'true');
       actions.forEach(function (a) { a.disabled = true; });
       setTg(b, on, '正在儲存…');
       function finish(value) {
-        busy = false;
         if (!here(el)) return false;
         setTg(b, value, describe(value));
         actions.forEach(function (a) { a.disabled = false; });
@@ -56,19 +92,52 @@
         if (hadFocus && document.activeElement === document.body) b.focus({ preventScroll: true });
         return true;
       }
-      W.api(base(conv) + path, { method: 'PUT', body: body }).then(function (r) {
+      commit(conv, b, async function () {
+        var r;
+        try {
+          r = await W.api(base(conv) + path, { method: 'PUT', body: body });
+        } catch (er) {
+          if (finish(!on)) flash('沒有改成：' + er.message);
+          return;
+        }
         finish(on);
         took(conv, r);
         if (saved && here(el)) saved(r);
-      }, function (er) {
-        if (finish(!on)) flash('沒有改成：' + er.message);
       });
     }
-    function load(who, path, then) {
-      var conv = T.convOf(who);
-      if (!X() || !conv) { flash('這段聊天還沒有接上'); return; }
-      if (busy) return; busy = true;
-      W.api(base(conv) + path).then(function (r) { busy = false; if (inst.state.who === who) then(r, conv); }, function (er) { busy = false; X().closeSheet(); flash('沒有打開：' + er.message); });
+    async function load(who, path, then) {
+      var conv = T.convOf(who), x = X();
+      if (!x || !conv) { flash('這段聊天還沒有接上'); return; }
+      var from = x.sheet(), id = conv.id, roomTurn = x.roomTurn?.();
+      if (reading) {
+        if (path && reading.turn === roomTurn && reading.from === from && reading.path === path && reading.id === id) return;
+        reading.controller.abort();
+      }
+      var controller = new AbortController();
+      var token = reading = { turn: roomTurn, id: id, path: path, from: from, controller: controller };
+      function current() {
+        return reading === token && !controller.signal.aborted && inst.state.who === who &&
+          X() === x && x.roomTurn?.() === roomTurn && x.sheet() === from && T.convOf(who)?.id === id;
+      }
+      if (from) {
+        from.chapterRequest = controller;
+        from.setAttribute('aria-busy', 'true');
+      }
+      try {
+        var pending = writes.get(id);
+        if (pending) await pending.done;
+        if (!current()) return;
+        var data = await W.api(base(conv) + path, { signal: controller.signal });
+        if (current()) then(data, conv);
+      } catch (er) {
+        if (current()) flash('沒有打開：' + er.message);
+      } finally {
+        if (reading === token) reading = null;
+        if (from && from.chapterRequest === controller) {
+          delete from.chapterRequest;
+          from.removeAttribute('aria-busy');
+        }
+      }
     }
     function warn(list) {
       if (!list || !list.length) return '';
@@ -91,19 +160,22 @@
             if (k === 'mem') { mem = !mem; setTg(b, mem, memSub(nm, mem)); return; }
             if (k !== 'ok') return;
             if (how === 'chap') { write(who, conv, r, { mem: mem }); return; }
-            if (busy) return; busy = true;
-            W.api('/api/messages/' + encodeURIComponent(sid) + '/seal', { body: { mem: mem } }).then(function (s) {
-              busy = false; X().closeSheet(); took(conv, s);
-              flash('已封檔' + (s && s.count ? '：以上 ' + s.count + ' 則' : '') + '，' + nm + ' 不再讀取');
-              if (s && s.message && s.message.id) T.jump(who, s.message.id, true);
-            }, function (er) { busy = false; flash('沒有封成功：' + er.message); });
+            commit(conv, b, function () {
+              return W.api('/api/messages/' + encodeURIComponent(sid) + '/seal', { body: { mem: mem } }).then(function (s) {
+                took(conv, s);
+                if (!here(el)) return;
+                X().closeSheet();
+                flash('已封檔' + (s && s.count ? '：以上 ' + s.count + ' 則' : '') + '，' + nm + ' 不再讀取');
+                if (s && s.message && s.message.id) T.jump(who, s.message.id, true);
+              }, function (er) { if (here(el)) flash('沒有封成功：' + er.message); });
+            });
           });
       });
     }
 
     // ---------- 寫提要：新的一章（plan）或改舊的一章（o.chapter） ----------
     function write(who, conv, plan, o) {
-      var nm = T.nameOf(who), c = o.chapter || null, key = conv.id + ':' + (c ? c.id : plan.to), MAX = plan.max || { title: 24, summary: 600 }, no = c ? c.no : plan.no;
+      var nm = T.nameOf(who), c = o.chapter || null, key = JSON.stringify([conv.id, who, c ? 'edit' : 'seal', c ? c.id : plan.to]), MAX = plan.max || { title: 24, summary: 600 }, no = c ? c.no : plan.no;
       var kept = stash[key], d = kept || { title: c ? c.title : '', summary: c ? c.summary : '', ai: c ? c.ai : 0, said: c && c.ai === 1 ? c.summary : null };
       var can = plan.ai && plan.use > 0 && !(c && c.carried), run = null, old = null, next = null, saving = false;
       var lost = [plan.held ? plan.held + ' 則標了「不要記」或看起來有密碼，不會交給 AI' : '', plan.over ? '太長了，最早的 ' + plan.over + ' 則不會整理到' : ''].filter(Boolean).join('；');
@@ -125,12 +197,12 @@
         var n = Array.from(s.value).length, by = !!d.ai && !!s.value.trim();
         q('.xzc-n').textContent = n + '／' + MAX.summary;
         q('.xzc-ai').hidden = !by; q('.xzc-ai').textContent = d.said !== null && s.value !== d.said || d.ai === 2 ? 'AI 整理，你改過' : 'AI 整理';
-        t.readOnly = s.readOnly = !!run; el.classList.toggle('xzc-busy', !!run);
+        t.readOnly = s.readOnly = !!run || saving; el.classList.toggle('xzc-busy', !!run);
         q('.xzc-run').hidden = !run;
         if (run) q('.xzc-run span').textContent = run.parts > 1 ? '正在整理，第 ' + (run.part + 1) + '／' + run.parts + ' 段' : '正在整理這 ' + plan.use + ' 則';
         var a = q('[data-xm="ai"]'), w = q('[data-xm="swap"]');
-        if (a) { a.hidden = !!run; a.textContent = next ? '從第 ' + (next.part + 1) + ' 段接著整理' : (s.value.trim() ? '請 AI 重新整理' : '請 AI 整理') + (plan.parts > 1 ? '（要問 ' + plan.parts + ' 次）' : ''); }
-        if (w) { w.hidden = !!run || !old; if (old) w.textContent = old.name; }
+        if (a) { a.disabled = saving; a.hidden = !!run; a.textContent = next ? '從第 ' + (next.part + 1) + ' 段接著整理' : (s.value.trim() ? '請 AI 重新整理' : '請 AI 整理') + (plan.parts > 1 ? '（要問 ' + plan.parts + ' 次）' : ''); }
+        if (w) { w.disabled = saving; w.hidden = !!run || !old; if (old) w.textContent = old.name; }
         q('[data-xm="ok"]').disabled = !!run || saving;
       }
       function keep() { if (s.value.trim() || t.value.trim()) stash[key] = now(); else delete stash[key]; }
@@ -169,14 +241,16 @@
         saving = true; err(''); paint();
         var ai = !d.ai ? 0 : d.ai === 2 || d.said !== null && s.value !== d.said ? 2 : 1, body = { title: t.value, summary: s.value, ai: ai };
         if (c) body.rev = c.rev; else { body.to = plan.to; body.mem = o.mem; }
-        W.api(base(conv) + (c ? '/' + encodeURIComponent(c.id) : ''), { method: c ? 'PUT' : 'POST', body: body }).then(function (r) {
-          delete stash[key]; took(conv, r);
-          if (!here(el)) return;
-          var m = (r.chapters || []).filter(function (x) { return x.id === r.id; })[0];
-          if (c) { flash('改好了'); card(who, r.id, '', r); return; }
-          X().closeSheet(); flash('封好第 ' + (m ? m.no : no) + ' 章' + (m && m.n ? '：' + m.n + ' 則' : '') + '，' + nm + ' 會帶著提要');
-          T.jump(who, m ? m.line : r.message && r.message.id, true);
-        }, function (er) { saving = false; if (here(el)) { err('沒有存成功：' + er.message); paint(); } else flash('沒有存成功：' + er.message); });
+        commit(conv, q('[data-xm="ok"]'), function () {
+          return W.api(base(conv) + (c ? '/' + encodeURIComponent(c.id) : ''), { method: c ? 'PUT' : 'POST', body: body }).then(function (r) {
+            delete stash[key]; took(conv, r);
+            if (!here(el)) return;
+            var m = (r.chapters || []).filter(function (x) { return x.id === r.id; })[0];
+            if (c) { flash('改好了'); card(who, r.id, '', r); return; }
+            X().closeSheet(); flash('封好第 ' + (m ? m.no : no) + ' 章' + (m && m.n ? '：' + m.n + ' 則' : '') + '，' + nm + ' 會帶著提要');
+            T.jump(who, m ? m.line : r.message && r.message.id, true);
+          }, function (er) { saving = false; if (here(el)) { err('沒有存成功：' + er.message); paint(); } });
+        });
       }
       if (kept) tell('接著上次寫到一半的。');
       paint();

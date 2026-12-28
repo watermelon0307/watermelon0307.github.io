@@ -3,7 +3,10 @@
 import assert from 'node:assert/strict';
 
 export async function verifyScroll(page, frame, baseline) {
-  const cdp=await page.context().newCDPSession(page);
+  // Only Chromium can dispatch trusted multi-step touch input through CDP.
+  // Use the engine's own wheel input on WebKit and check the same anchors.
+  const webkit=page.context().browser()?.browserType().name()==='webkit';
+  const cdp=webkit?null:await page.context().newCDPSession(page);
   const list=frame.locator('#msglist');
   const state=()=>frame.evaluate(()=>{
     const el=document.getElementById('msglist');
@@ -33,7 +36,7 @@ export async function verifyScroll(page, frame, baseline) {
   });
   await frame.evaluate(()=>{
     const el=document.getElementById('msglist');
-    const counts=window.scrollTest={cancels:0,moves:0,scrolls:0,ends:0,travel:[]};
+    const counts=window.scrollTest={cancels:0,moves:0,scrolls:0,ends:0,travel:[],wheel:0};
     // The finger's displacement is not the scroll distance. Record the
     // trusted touch in CSS pixels, separately from the reading position.
     let y0;
@@ -47,20 +50,22 @@ export async function verifyScroll(page, frame, baseline) {
       const k=counts.travel.length-1;
       counts.travel[k]=Math.max(counts.travel[k],ev.touches[0].clientY-y0);
     },{passive:true});
-    for (const [type,k] of Object.entries({pointercancel:'cancels',touchmove:'moves',scroll:'scrolls',touchend:'ends'})) {
+    for (const [type,k] of Object.entries({wheel:'wheel',pointercancel:'cancels',touchmove:'moves',scroll:'scrolls',touchend:'ends'})) {
       el.addEventListener(type,ev=>{if(ev.isTrusted)counts[k]++;},{passive:true});
     }
   });
   const swipes=[];
+  if (webkit) await page.mouse.move(x,y);
   for(let i=0;i<3;i++) {
-    await finger('touchStart');
+    if (!webkit) await finger('touchStart');
     for(const dy of [12,24,36,48]) {
-      await finger('touchMove',dy);
+      if (webkit) await page.mouse.wheel(0,-12);
+      else await finger('touchMove',dy);
       await page.waitForTimeout(56);
     }
     await page.waitForTimeout(160);
     const held=await state();
-    await finger('touchEnd');
+    if (!webkit) await finger('touchEnd');
     await page.waitForTimeout(610);
     swipes.push({held,rest:await state()});
   }
@@ -73,10 +78,14 @@ export async function verifyScroll(page, frame, baseline) {
   const result={swipes,counts,wheel};
   console.log('Slow scroll',JSON.stringify(result));
   if(!baseline) {
-    assert.equal(counts.ends,3);
-    assert.ok(counts.moves>=3 && counts.scrolls>=3);
-    assert.equal(counts.travel.length,3);
-    assert.ok(counts.travel.every(pixels=>pixels>5 && pixels<72));
+    if (webkit) {
+      assert.ok(counts.wheel>=3 && counts.scrolls>=3,'Native wheel events must move the list');
+    } else {
+      assert.equal(counts.ends,3);
+      assert.ok(counts.moves>=3 && counts.scrolls>=3);
+      assert.equal(counts.travel.length,3);
+      assert.ok(counts.travel.every(pixels=>pixels>5 && pixels<72));
+    }
     assert.ok(swipes[0].held.gap<72,'First pan must leave the reader within the old 72px snap zone');
     let prior=0;
     for(const {held,rest} of swipes) {
@@ -156,7 +165,7 @@ export async function verifyScroll(page, frame, baseline) {
     await frame.waitForFunction(()=>WOS.chatScroll.atLatest() && WOS.chatScroll.state().gap<=1);
     console.log('New message preserved anchor, explicit jump and manual return restored following.');
   }
-  await cdp.detach();
+  await cdp?.detach();
   if(!baseline) await checkIdleRows(page,frame);
   return result;
 }
@@ -242,4 +251,43 @@ async function checkIdleRows(page,frame) {
   await page.mouse.wheel(0,-64);
   await frame.waitForFunction(()=>!WOS.chatScroll.atLatest());
   assert.ok(await checkPosition('history')>10);
+}
+
+// Run on touch WebKit too. This checks the actual measurements after a
+// programmatic jump, independently of the input actions available to a driver.
+export async function verifyWindowed(frame) {
+  await frame.evaluate(()=>{
+    const i=WOS.instance();
+    i.push(i.state.who,Array.from({length:40},(_,n)=>({
+      from:'npc',text:'閱讀位置 '+n+'。'+('換行測試。'.repeat(4+n%9))
+    })));
+    WOS.chatScroll.force();
+  });
+  const list=frame.locator('#msglist');
+  await frame.waitForFunction(()=>document.querySelectorAll('#msglist [data-window-mid]').length>12);
+  const start=await list.evaluate(el=>{
+    const rows=Array.from(el.querySelectorAll('[data-window-mid]'));
+    const row=rows[Math.floor(rows.length*.58)];
+    const offset=()=>row.getBoundingClientRect().top-el.getBoundingClientRect().top;
+    const mid=row.dataset.windowMid;
+    WOS.chatScroll.release();
+    el.scrollTop+=offset()-el.clientHeight*.35;
+    return {mid,count:rows.length,offset:offset(),height:el.scrollHeight};
+  });
+  assert.ok(start.offset>0,'The target is not at the pagination boundary');
+  const anchor=list.locator('[data-xmid="'+start.mid+'"]').first();
+  await anchor.waitFor({state:'visible'});
+  const after=await anchor.evaluate(async el=>{
+    for(let i=0;i<12;i++)await new Promise(resolve=>requestAnimationFrame(resolve));
+    const box=document.getElementById('msglist'),row=el.closest('.cr-row');
+    return {offset:row.getBoundingClientRect().top-box.getBoundingClientRect().top,
+      height:box.scrollHeight,content:row.innerText};
+  });
+  assert.ok(Math.abs(start.offset-after.offset)<2,'Row remount moved the reading position');
+  assert.ok(Math.abs(start.height-after.height)<2,'Windowed rows changed the list height');
+  assert.match(after.content,/號訊息|閱讀位置/);
+  await frame.evaluate(()=>WOS.chatScroll.force());
+  await frame.waitForFunction(id=>WOS.chatScroll.atLatest()&&Math.abs(WOS.chatScroll.state().gap)<2&&
+    Array.from(document.querySelectorAll('#msglist [data-window-mid]')).some(el=>el.dataset.windowMid===id),start.mid);
+  console.log('Restored virtual row and returned to latest', {offScreen:start.count,drift:after.offset-start.offset});
 }

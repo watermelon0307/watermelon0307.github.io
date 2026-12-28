@@ -40,6 +40,7 @@ function bubble(mine) {
   const end = where('value="{{m.xMetaOn}}"',content)
   assert.ok(end < content + 15)
   const top = rows.slice(start,col+1).filter(x => !x.includes('m.bang')).join('\n')
+    .replace(' data-cr-voice="{{m.yvOn}}" data-cr-bubble="{{m.bub}}"', '')
   const body = rows.slice(content,end).filter(x => !x.includes('m.hasQuote') &&
     (x.includes('class="xp-bub"') || x.includes('{{m.text}}'))).join('\n')
   assert.ok(body.includes('{{m.text}}') && body.includes('class="xp-bub"'))
@@ -64,7 +65,7 @@ const top = line('class="cr-top"')+'\n'+
   block('sc-camel-on-click="{{openProfile}}" aria-label="查看 {{npc.name}}', '</button>')
     .replace(/<button .*?class="cr-who"/,'<div class="cr-who"')+'\n      </div>'
 const intro = line('data-wos-root="Main"').replace('root="Main"', 'root="FirstChat"')
-const room = line('class="cr-room ')
+const room = line('class="cr-room ').replace(' data-cr-wall="{{wp.op}}"', '')
 const list = line('id="msglist"').replace(/ sc-camel-on-wheel=.*? style=/,
   ' tabindex="0" aria-label="{{ui.title}}" style=')
 const typing = block('<sc-if value="{{typing}}"', '<span class="cr-edge"')

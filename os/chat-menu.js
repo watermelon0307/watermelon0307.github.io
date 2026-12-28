@@ -101,6 +101,7 @@
     var prevVals = inst.renderVals;
     inst.renderVals = function () {
       var v = prevVals.apply(this, arguments);
+      syncSheetOwner();
       try {
         var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
         var chR = chOf(who);
@@ -273,12 +274,27 @@
     });
 
     // ---------- 抽屜 ----------
-    var sheet = null;
-    function closeSheet() {
+    var sheet = null, roomTurn = 0;
+    var sheetOwner = inst.state.view === 'chat' ? inst.state.who : null;
+    function syncSheetOwner() {
+      var next = inst.state.view === 'chat' ? inst.state.who : null;
+      if (next === sheetOwner) return;
+      var previous = sheetOwner;
+      sheetOwner = next;
+      roomTurn++;
+      if (previous == null) return;
+      // Native chat menus live outside React. On a room change the old
+      // conversation must not stay visible, even during the exit animation.
+      closeSheet(true);
+      root.querySelectorAll('.xm-sheet.out').forEach(function (el) { el.remove(); });
+    }
+    function closeSheet(discard) {
       if (!sheet) return;
       var el = sheet; sheet = null;
       el.searchRequest?.abort();
       el.searchWarmup?.abort();
+      el.chapterRequest?.abort();
+      if (discard === true) { el.remove(); return; }
       if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
@@ -1370,7 +1386,7 @@
     inst.__openMemory = openMemory;
     inst.__xmRun = run; inst.__xmSearch = openSearch;   // 快捷中心（quick-chat.js）：重新生成、分支、摘句本、搜尋走同一套
     // 給 chat-ops.js（多選、選取引用、訊息詳情、記憶標記、截圖）共用同一套抽屜與工具
-    inst.__xmApi = { openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
+    inst.__xmApi = { roomTurn: function () { return roomTurn; }, openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
       chOf: chOf, convOf: convOf, thread: thread, msgById: msgById, textOf: textOf, keys: keys, nlOf: nlOf, sheet: function () { return sheet; }, suppress: function (ms) { suppressUntil = Date.now() + (ms || 500); } };
     if (inst.__onChatMenuReady) {
       var setupOps = inst.__onChatMenuReady;
