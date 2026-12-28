@@ -4273,6 +4273,8 @@
       stOnS: ["角色可以主動找你", "角色可以主动找你", "キャラから連絡が来ます", "캐릭터가 먼저 연락할 수 있어요", "Characters can reach out"],
       stOffS: ["隱身中，角色不會主動找你", "隐身中，角色不会主动找你", "ステルス中は連絡が来ません", "숨김 상태라 먼저 연락하지 않아요", "Invisible, no one reaches out"],
       stBad: ["沒有存成，請再試一次", "没有保存，请再试一次", "保存できませんでした", "저장하지 못했어요", "Couldn't save, try again"],
+      stWait: ["讀取中…", "读取中…", "読み込み中…", "불러오는 중…", "Loading…"],
+      stRetry: ["讀取失敗，點此重試", "读取失败，点此重试", "読み込みを再試行", "다시 불러오기", "Couldn’t load. Try again"],
       noPrev: ["沒有上一個身份可以切回去", "没有上一个身份可以切回去", "戻れる前のIDがありません", "돌아갈 이전 프로필이 없어요", "No previous identity to switch back to"],
       busy: ["正在切換…", "正在切换…", "切り替え中…", "전환 중…", "Switching…"],
       t_main: ["主身份", "主身份", "メイン", "메인", "Main"],
@@ -4344,6 +4346,7 @@
         ".wos-idn-tag svg{width:calc(var(--u)*12px);height:calc(var(--u)*12px)}",
         ".wos-idn-on{display:flex;align-items:center;gap:calc(var(--u)*12px);margin-top:calc(var(--u)*12px);padding:calc(var(--u)*12px) calc(var(--u)*16px);border-radius:calc(var(--u)*20px);background:var(--wk-surface-solid);box-shadow:var(--wk-edge),var(--wk-shadow)}",
         ".wos-idn-on span{flex:1;min-width:0}.wos-idn-on b{display:block;font-size:calc(var(--u)*15px);font-weight:500;line-height:1.4}.wos-idn-on small{display:block;font-size:calc(var(--u)*13px);line-height:1.4;color:var(--wk-ink-2)}",
+        ".wos-idn-on button.wos-idn-read{display:block;margin-top:4px;width:auto;height:auto;text-align:start;color:var(--wk-ink);background:transparent;text-decoration:underline}",
         ".wos-idn-on button{position:relative;flex:none;width:calc(var(--u)*52px);height:calc(var(--u)*32px);padding:0;border:0;border-radius:calc(var(--u)*16px);background:var(--wk-line-2);cursor:pointer;transition:background .2s}.wos-idn-on button::after{content:'';position:absolute;inset:-6px}",
         ".wos-idn-on button i{position:absolute;left:calc(var(--u)*3px);top:calc(var(--u)*3px);width:calc(var(--u)*26px);height:calc(var(--u)*26px);border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:transform .2s}",
         ".wos-idn-on button[aria-checked=true]{background:var(--wk-acc-fill)}.wos-idn-on button[aria-checked=true] i{transform:translateX(calc(var(--u)*20px))}.wos-idn-on button:focus-visible{outline:2px solid var(--wk-acc);outline-offset:2px}",
@@ -4401,7 +4404,7 @@
       const acts = on
         ? `<div class="wos-idn-acts"><button type="button" class="p" data-x="create">${PLUS_I}${esc(t("create"))}</button><button type="button" data-x="manage">${GEAR_I}${esc(t("manage"))}</button></div>`
         : `<p class="wos-idn-note">${esc(t("offline"))}</p>`;
-      const live = mode && !pinFor ? `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b><small>${esc(t(mode === "none" ? "stOffS" : "stOnS"))}</small></span><button type="button" role="switch" data-x="online" aria-label="${esc(t("stOn"))}" aria-checked="${mode !== "none"}"><i></i></button></div>` : "";
+      const live = !pinFor && presenceView ? onlineRow() : "";
       return `<ul class="wos-idn-list">${list}</ul>${pin}${live}<p class="wos-idn-err" role="status">${esc(note || "")}</p>${acts}`;
     }
     function render(note) {
@@ -4427,25 +4430,62 @@
       });
     }
     // 在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode；和 os/preferences.js 的 online 同一套，隱身前的選擇記在 onlinePrev）
-    let mode = "";
-    const conf = () => { try { return JSON.parse(localStorage.getItem("warmth.settings")) || {}; } catch { return {}; } };
+    // 每次開啟都有獨立的讀取結果。關掉不取消已送出的設定，
+    // 重開時等上一筆寫入結束，再以本機後端回傳的狀態為準。
+    let presenceView = null, saving = null;
+    const currentView = view => view === presenceView && sameOwner(view);
+    function sameOwner(view) {
+      return !!view && view.account === desktopOwner() &&
+        view.identity === cur()?.identity_id && Y()?.isCurrent?.() !== false;
+    }
+    function onlineRow() {
+      const { mode, failed } = presenceView;
+      if (mode) return `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b><small>${esc(t(mode === "none" ? "stOffS" : "stOnS"))}</small></span><button type="button" role="switch" data-x="online" ${saving ? 'disabled aria-busy="true"' : ''} aria-label="${esc(t("stOn"))}" aria-checked="${mode !== "none"}"><i></i></button></div>`;
+      const msg = failed
+        ? `<button type="button" class="wos-idn-read" data-x="retry-online">${esc(t("stRetry"))}</button>`
+        : `<small role="status">${esc(t("stWait"))}</small>`;
+      return `<div class="wos-idn-on"><span><b>${esc(t("stOn"))}</b>${msg}</span></div>`;
+    }
     async function presence(next) {
       const r = await window.fetch("/api/proactive", next ? { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: next }) } : {});
       const d = r.ok ? await r.json() : null;
-      if (!d || !d.mode || (next && d.mode !== next)) throw Error();
-      mode = d.mode;
+      if (!["none","chatted","all"].includes(d?.mode) || (next && d.mode !== next)) throw Error();
+      return d.mode;
+    }
+    async function readPresence(view) {
+      if (!currentView(view) || view.loading) return;
+      view.loading = true;
+      if (view.failed) { view.failed = false; render(); }
+      if (saving) await saving.catch(() => {});
+      if (!currentView(view)) return;
+      try { view.mode = await presence(); }
+      catch { view.failed = true; }
+      view.loading = false;
+      if (currentView(view) && !pinFor) render();
     }
     async function flip() {
+      const view = presenceView;
+      if (saving || !currentView(view) || !view.mode || pinFor) return;
       const b = wrap.querySelector('[data-x="online"]');
-      if (b.disabled) return;
+      if (!b || b.disabled) return;
       b.disabled = true;
+      b.setAttribute("aria-busy","true");
       let note = "";
       try {
-        const was = conf().onlinePrev;
-        if (mode !== "none") { localStorage.setItem("warmth.settings", JSON.stringify({ ...conf(), onlinePrev: mode })); await presence("none"); }
-        else await presence(was === "chatted" ? was : "all");
+        const settings = JSON.parse(localStorage.getItem("warmth.settings") || "{}");
+        if (!settings || typeof settings !== "object" || Array.isArray(settings)) throw Error();
+        const previous = settings.onlinePrev === "chatted" ? "chatted" : "all";
+        const next = view.mode === "none" ? previous : "none";
+        if (next === "none") localStorage.setItem("warmth.settings", JSON.stringify({ ...settings, onlinePrev: view.mode }));
+        saving = presence(next);
+        view.mode = await saving;
       } catch { note = t("stBad"); }
-      if (wrap) { render(note); wrap.querySelector('[data-x="online"]')?.focus({ preventScroll: true }); }
+      finally { saving = null; }
+      if (currentView(view) && !pinFor) {
+        render(note);
+        wrap.querySelector('[data-x="online"]')?.focus({ preventScroll: true });
+      }
+      if (!sameOwner(view)) return;
       for (const f of document.querySelectorAll("iframe")) if (/\/Settings\.dc\.html/.test(f.src)) try { f.contentWindow.document.dispatchEvent(new f.contentWindow.Event("wos:uncovered")); } catch { /* 下次打開會重讀 */ }
     }
     function onClick(e) {
@@ -4457,6 +4497,7 @@
         else if (k === "manage") openPage("#manage");
         else if (k === "pincancel") { pinFor = ""; render(); }
         else if (k === "online") flip();
+        else if (k === "retry-online") readPresence(presenceView);
         return;
       }
       const r = e.target.closest("button[data-idn]");
@@ -4474,7 +4515,7 @@
     }
     function close(now) {
       const el = wrap;
-      wrap = null; pinFor = ""; focusId = "";
+      wrap = null; presenceView = null; pinFor = ""; focusId = "";
       if (!el) return;
       dismissSheet(el, now);
     }
@@ -4498,9 +4539,10 @@
       (layer && visible ? layer : document.body).append(el);
       if (!(layer && visible)) el.style.cssText = "position:fixed;inset:0;width:auto;height:auto;z-index:2147483000";
       wrap = el;
+      presenceView = { account: desktopOwner(), identity: cur()?.identity_id };
       render();
       revealSheet(el, () => wrap === el && !pinFor);
-      presence().then(() => { if (wrap === el && !pinFor) render(); }, () => { /* 讀不到就不放這個開關 */ });
+      readPresence(presenceView);
       // 底板開著時順便跟伺服器對一次清單（別的裝置剛建立或刪掉的身分）
       if (online() && Y().refresh && (!st() || Date.now() - (+st().at || 0) > 30000)) {
         Y().refresh().then(() => { if (wrap === el) render(); }, (e) => { if (wrap === el && !st()) render(e && e.code === "IDN_MISSING" ? t("errMissing") : ""); });
