@@ -9,7 +9,6 @@
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Home"></script>
 <script src="icons.js"></script><script src="desk.js"></script><!-- 桌面目錄：可以放上桌面的 App 與捷徑、預設排列 -->
-<script src="../yw-timelab.js"></script><!-- 時光研究所的計時與任務（主畫面的時光研究所小組件和 TimeLab.html 共用） -->
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 示範角色換成 App 裡真的角色（刪掉的不出現、自己建立的會出現） -->
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
@@ -2530,6 +2529,7 @@ class Component extends DCLogic {
     // Coalesce hidden widget updates. CSS tones still follow the system
     // immediately. On resume consume the latest wallpaper and widget state.
     this._readWidgets = () => {
+      if (this._homeRetired) return;
       if (document.hidden || document.documentElement.matches('.wos-covered,.wos-parked')) {
         this._widgetDirty = true;
         return;
@@ -2539,8 +2539,11 @@ class Component extends DCLogic {
       this.extRead();
     };
     this._resumeWidgets = () => {
+      if (this._homeRetired) return;
       this.syncAudioMeter();
-      if (!this.homeVisible()) return;
+      this.syncHomePulse();
+      if (this._homeCovered) { this._widgetDirty=true; return; }
+      this.csCheckBoards();
       this.updateHomeTime(Date.now());
       if (this.csHomeBoard()) this.setState({csNow:Date.now()});
       if (this._widgetDirty) this._readWidgets();
@@ -2557,7 +2560,7 @@ class Component extends DCLogic {
     window.addEventListener('blur',this._cancelHomePointer);
     this._widgetEvents = ['wos:covered','wos:hidden','wos:uncovered','wos:shown','visibilitychange'];
     this._widgetEvents.forEach(ev => document.addEventListener(ev,this._resumeWidgets));
-    this.npRead(); this.extRead(); this.npI = setInterval(this._readWidgets, 4000);
+    this.npRead(); this.extRead();
     this._onSt = e => {
       if (e.key === 'warmth.ui.tone' && !this.state.wpOn && this._wallNight === this.wallKey() &&
           !this.state.wl.some(w => w.k === 'cycle')) return;
@@ -2566,7 +2569,51 @@ class Component extends DCLogic {
     };
     try { window.addEventListener('storage', this._onSt); window.addEventListener('resize', this._readWidgets); } catch (x) {}
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
-    this.tick = setInterval(() => this.updateHomeTime(Date.now(),true), 1000);
+    this._homeMounted=true;
+    this.syncHomePulse();
+  }
+  // One heartbeat for the wall clock, widgets and the active Studio board.
+  // Only keep time behind another page for tasks that can actually finish.
+  syncHomePulse() {
+    if (!this._homeMounted || this._homeRetired) return;
+    this._homeCovered=!this.homeVisible();
+    const s=this.state;
+    let run=!this._homeCovered || !!s.call || !!(s.csAu?.nz && s.csAu.nzEnd);
+    if (!run) {
+      const b=this.csHomeBoard();
+      run=!!(b && (b.rules?.some(rule=>rule.on) || b.items.some(x=>x.type==='timelab'
+        ? this.csTimePending() : (x.type==='focus' && s.csRt?.[x.id]?.end))));
+    }
+    if (run && !this.tick) this.tick=setInterval(()=>this.homePulse(),1000);
+    else if (!run && this.tick) { clearInterval(this.tick); this.tick=0; }
+  }
+  homePulse() {
+    if (this._homeRetired) return;
+    const now=Date.now(), s=this.state;
+    this.updateHomeTime(now,true);
+    this._csK++;
+    if (!this._homeCovered && this._csK%4===0) this._readWidgets();
+    if (this._csK%3===0) this.csCheckBoards();
+    const b=this.csHomeBoard();
+    if (b) this.csTick(b,true);
+    else if (s.csAu?.nz && s.csAu.nzEnd && now>=s.csAu.nzEnd) this.csTick(null,false);
+  }
+  csCheckBoards() {
+    if (!this._csSv && this.csSync()) this.later(0,()=>{
+      const mx = this.state.L.pages.length - 1 + this.csHomeN();
+      if (this.state.page>mx) this.setState({page:mx});
+    });
+  }
+  csTimePending() {
+    const T=window.YWTimeLab;
+    if (!T || !T.installed()) return false;
+    const timer=this.csTlS(T).t;
+    return T.running(timer) && !timer.up;
+  }
+  stopHomePulse() {
+    this._homeRetired=true;
+    clearInterval(this.tick); this.tick=0;
+    this._tlOn?.(); this._tlOn=null;
   }
   // Poll the wall clock cheaply, but invalidate the desktop only when
   // a displayed value changes. Live call duration has its own cadence.
@@ -2630,6 +2677,7 @@ class Component extends DCLogic {
   retireHomePhone() {
     // Owner change is terminal for this Home. Cancel delayed callbacks
     // (including missed calls and drafts) before the next render.
+    this.stopHomePulse();
     this.timers.forEach(t => clearTimeout(t));
     this.timers.clear();
     clearTimeout(this._phoneExit);
@@ -2640,6 +2688,7 @@ class Component extends DCLogic {
     this.phoneList=null;
   }
   componentDidUpdate() {
+    if (this._homeCovered) this.syncHomePulse();
     if (this._overlays) {
       const mode = this.overlayMode();
       if (mode !== this._overlayMode) {
@@ -2689,7 +2738,7 @@ class Component extends DCLogic {
     this._homeStopEvents?.forEach(ev=>document.removeEventListener(ev,this._cancelHomePointer,true));
     window.removeEventListener('pagehide',this._cancelHomePointer);
     window.removeEventListener('blur',this._cancelHomePointer);
-    this.csUnmount(); try { window.removeEventListener('resize', this._readWidgets); window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearInterval(this.npI); clearInterval(this.tick); clearTimeout(this.lpT); clearTimeout(this.edgeT); }
+    this.csUnmount(); try { window.removeEventListener('resize', this._readWidgets); window.removeEventListener('storage', this._onSt); window.removeEventListener('storage', this._onMy); } catch (x) {} clearTimeout(this.wEdgeT); clearTimeout(this._wsT); clearTimeout(this.mgT); clearTimeout(this.lpT); clearTimeout(this.edgeT); }
   p2(n) { return (n < 10 ? '0' : '') + n; }
   dur(s) { return s >= 60 ? Math.floor(s / 60) + ' 分 ' + this.p2(s % 60) + ' 秒' : s + ' 秒'; }
   when(ts) {
@@ -4408,9 +4457,36 @@ class Component extends DCLogic {
     if (o.sz === 'xs') G.btns = G.btns.slice(1);
   }
   // 時光研究所（2026-12）：和 os/TimeLab.html 共用 ../yw-timelab.js 的同一個計時、任務與等級；要先在應用中心取得（warmth.market.builtin 裡有 timelab）
+  csLoadTimeLab(retry=false) {
+    if (this._homeRetired || this._tlTask || (this._tlError && !retry)) return;
+    const path='../yw-timelab.js';
+    if (retry) {
+      document.querySelector('script[data-wos-src="../yw-timelab.js"]')?.remove();
+      this._tlError=false;
+    }
+    // Defer mounting until after the render. A failed download is retried
+    // only through the widget button, never on the next clock tick.
+    this._tlTask=Promise.resolve().then(()=>!this._homeRetired && window.WOS.loadScript(path))
+      .catch(()=>false).then(ok=>{
+        this._tlTask=null;
+        if (this._homeRetired || window.WOS?.isCurrentProfile?.()===false) return;
+        this._tlError=!ok || !window.YWTimeLab;
+        if (this.homeVisible()) this.setState({csTl:Date.now()});
+        else if (!this._tlError) { this.csTl(); this.syncHomePulse(); }
+      });
+    if (retry) this.setState({csTl:Date.now()});
+  }
   csTl() {
-    const T = window.YWTimeLab; if (!T) return null;
-    if (!this._tlOn) this._tlOn = T.on((s, ev) => { this._tlS = s; if (ev && ev.length) this.csTlEv(ev); this.setState({ csTl: Date.now() }); });
+    if (this._homeRetired) return null;
+    const T=window.YWTimeLab;
+    if (!T) { this.csLoadTimeLab(); return null; }
+    if (!this._tlOn) this._tlOn = T.on((s, ev) => {
+      if (this._homeRetired) return;
+      this._tlS = s;
+      if (ev && ev.length) this.csTlEv(ev);
+      if (this._homeCovered) this.syncHomePulse();
+      else if (this.csHomeBoard()) this.setState({ csTl: Date.now() });
+    });
     return T;
   }
   csTlS(T) { if (!this._tlS) this._tlS = T.load(); return this._tlS; }
@@ -4433,7 +4509,11 @@ class Component extends DCLogic {
   }
   csG_timelab(it, v, o, G) {
     const T = this.csTl(); G.t = '時光研究所';
-    if (!T) { this.csEmp(G, '時光研究所還沒載入'); return; }
+    if (!T) {
+      if (this._tlError) this.csEmp(G, '連不上時光研究所，請確認網路', '重試', ()=>this.csLoadTimeLab(true));
+      else this.csEmp(G, '時光研究所載入中…');
+      return;
+    }
     if (!o.demo && !T.installed()) { this.csEmp(G, '到應用中心取得時光研究所，就能在這裡開始專注', '去應用中心', this.csGoBtn('Market.html')); return; }
     const s = this.csTlS(T), t = s.t, now = o.now, run = T.running(t), paused = !!t && !run && t.acc > 0, ph = t ? t.ph : 'focus', up = !!(t && t.up);
     const ms = !t ? T.phaseMin(s, 'focus') * 60000 : up ? T.elapsed(t, now) : T.remain(t, now);
@@ -4979,17 +5059,8 @@ class Component extends DCLogic {
   // ================= 主畫面 × Component Studio：套用的畫板成為主畫面的頁面 =================
   CS_ROOT = 'hmroot';
   _csInit = (this.state = Object.assign(this.csInitState(), this.state || {}, { csGoHref: 'Components.dc.html', csFl: null, csPar: null }));
-  csMount() {
-    this._csLoadAt = Date.now(); this._csK = 0;
-    this._csT = setInterval(() => {
-      this._csK++;
-      if (this._csK % 3 === 0 && !this._csSv && this.csSync()) setTimeout(() => { const mx = this.state.L.pages.length - 1 + this.csHomeN(); if (this.state.page > mx) this.setState({ page: mx }); }, 0);
-      const b = this.csHomeBoard();
-      if (b) this.csTick(b, true);
-      else if (this.state.csAu?.nz && this.state.csAu.nzEnd && Date.now()>=this.state.csAu.nzEnd) this.csTick(null,false);
-    }, 1000);
-  }
-  csUnmount() { clearInterval(this._csT); this.csAudioOff(); }
+  csMount() { this._csLoadAt = Date.now(); this._csK = 0; }
+  csUnmount() { this.csAudioOff(); }
   csHostToast(t) { if (this.flash) this.flash(t); }
   csHostGo(href) {
     const ok = this.CSAPP.some((a) => a[0] === href) || href === 'Arrival.dc.html' || href === 'Components.dc.html' || href === 'Market.html' || href === 'TimeLab.html'; if (!ok) return;   // 應用中心、時光研究所：時光研究所小組件會用到
