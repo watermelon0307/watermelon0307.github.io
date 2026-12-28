@@ -55,3 +55,14 @@ ROOM_CASE=previews node tools/perf-test/chat-recovery.e2e.mjs
 ```
 
 兩組都可加 `CHECK_WEBKIT=1` 驗證。重試同一個發送識別碼只保留一則，新識別碼即使同文也應留下。另檢查重用識別碼卻變更內容、封鎖後發送、未讀數歸零、附件完整性及舊格式預覽。
+
+## 1.8.5 的大型角色卡
+
+資料庫讀到大型角色卡時，同一輪同步檢查可以借用該筆原始資料。每次取得的角色物件仍各自解析。暫存只留一筆，欄位總長超過 2,097,152 個字串單位就略過。在下一個微任務清空，修改角色、回滾、關閉資料庫時也清空。這些角色不會加入長時間保留的 32 筆快取。
+
+另用一萬則測試歷史、2 MiB 的上一則附件與內嵌 1.5 MiB 頭像字串的角色卡，兩版交替各跑五次。第一筆發送讀到頭像的次數從 18 變 2。Chromium 的本機請求中位數為 100.2 → 57 毫秒，WebKit 為 95 → 57 毫秒。測試只計本機讀寫及檢查，沒有解碼圖片。下一次發送、封鎖和重試仍要查最新資料。
+
+```sh
+ROUTE_PORTRAIT=1 ROUTE_ROWS=10000 ROOM_CASE=routing node tools/perf-test/chat-recovery.e2e.mjs
+node tools/check/role-batch.e2e.mjs
+```

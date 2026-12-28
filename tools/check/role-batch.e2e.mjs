@@ -89,6 +89,28 @@ try {
     En(db,{includeNpc:true})
     check(!db.raw.roleBatch.has('batch550')&&zA(db,'batch550').name==='含大檔案','large row')
     check(!db.raw.characterRows.has('batch550'),'large persistent')
+    const large=()=>zA(db,'batch550')
+    const mark=reads
+    large().data.tags.core[0]='改動'
+    check(large().data.tags.core[0]==='幽默'&&reads===mark,'one turn, independent values')
+    await Promise.resolve()
+    check(!db.raw.turnCharacter&&!db.raw.characterRows.has('batch550'),'retained across await')
+    db.run("UPDATE characters SET avatar=? WHERE id='batch550'",'x'.repeat(1536*1024))
+    const original=large()
+    check(large().avatar===original.avatar&&reads===mark+1,'portrait read twice')
+    add(other,550,'其他存檔',40000)
+    check(zA(other,'batch550').name==='其他存檔' && large().name==='含大檔案','large row in two stores')
+    try {
+      db.tx(()=>{
+        db.run("UPDATE characters SET name='暫時修改' WHERE id='batch550'")
+        check(!db.raw.turnCharacter&&large().name==='暫時修改','large row stale after write')
+        throw Error('rollback')
+      })
+    }catch(e){if(e.message!=='rollback')throw e}
+    check(!db.raw.turnCharacter&&large().name==='含大檔案','large row stale after rollback')
+    db.run("UPDATE characters SET avatar=? WHERE id='batch550'",'x'.repeat(2*1024*1024))
+    check(large().avatar.length===2*1024*1024&&!db.raw.turnCharacter,'turn limit')
+    db.run("UPDATE characters SET avatar=NULL WHERE id='batch550'")
     db.tx(()=>{for(let i=551;i<1200;i++)add(db,i,'一般角色',0)})
     En(db,{includeNpc:true})
     check(db.raw.roleBatch.size===1024&&zA(db,'batch1199').name==='一般角色','batch cap')
@@ -101,9 +123,11 @@ try {
     db.run('DELETE FROM characters WHERE id=?',id)
     check(!current()&&zA(other,id).name==='另一份存檔','stale delete')
     En(db)
+    large()
+    check(!!db.raw.turnCharacter,'no large row before close')
     db.raw.close()
     other.raw.close()
-    check(!db.raw.roleBatch&&!db.raw.characterRows.size,'stale close')
+    check(!db.raw.roleBatch&&!db.raw.characterRows.size&&!db.raw.turnCharacter,'stale close')
     return trials
   })
   assert.deepEqual(errors,[])

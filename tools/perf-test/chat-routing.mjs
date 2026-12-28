@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 export async function verifyRouting(frame,baseline) {
   const size=Number(process.env.ROUTE_ROWS||20000);
   assert.ok(Number.isSafeInteger(size)&&size>=1&&size<=100000);
-  const result=await frame.evaluate(async size=>{
+  const inline=process.env.ROUTE_PORTRAIT==='1';
+  const result=await frame.evaluate(async ({size,inline})=>{
     const app=top.YWVecMemApp,{db}=app;
     const room='room_18',role='reader_18',url='/api/conversations/'+room;
     const last='route_prior_'+size;
     const at=app.now().getTime()-size-5000;
+    const portrait=inline&&'data:image/webp;base64,'+'x'.repeat(1536*1024);
+    if(inline)db.run('UPDATE characters SET avatar=? WHERE id=?',portrait,role);
     db.tx(()=>{
       db.run("UPDATE conversations SET last_read_at=0,last_message_at=?,settings=? WHERE id=?",at+size,JSON.stringify({burst:'manual',quiet:true}),room);
       db.run("WITH RECURSIVE nums(k) AS (VALUES (1) UNION ALL SELECT k+1 FROM nums WHERE k<?) INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) SELECT 'route_prior_'||k,?,?,'text','測試先前的訊息',?+k FROM nums",size,room,role,at);
@@ -25,6 +28,7 @@ export async function verifyRouting(frame,baseline) {
     const get=db.get;
     db.get=function(sql,...params){
       const read=get.call(this,sql,...params);
+      if(current && inline && read?.avatar===portrait)current.portraits++;
       if(current && sql.includes('AS yw_unread') && sql.includes('yw_content') && params.includes(room)) {
         current.inbox++;
         current.bytes+=(read?.yw_meta?.length||0)+(read?.yw_content?.length||0);
@@ -35,7 +39,7 @@ export async function verifyRouting(frame,baseline) {
     const adapter=app.llm.get;
     app.llm.get=()=>({name:'local',model:'none',stream:async()=>{models++;throw Error('unexpected model call')}});
     async function run(action,path,body) {
-      const row={action,inbox:0,bytes:0};
+      const row={action,inbox:0,bytes:0,portraits:0};
       const start=performance.now();
       current=row;
       try {
@@ -70,7 +74,7 @@ export async function verifyRouting(frame,baseline) {
       db.get=get;
       app.llm.get=adapter;
     }
-  },size);
+  },{size,inline});
   console.log('routing',JSON.stringify(result));
   assert.equal(result.models,0);
   assert.deepEqual(result.before,result.after);
@@ -86,7 +90,10 @@ export async function verifyRouting(frame,baseline) {
   assert.equal(result.mode,'manual');
   assert.equal(result.pending,1);
   assert.deepEqual(result.calls.map(r=>r.status||200),[200,200,409,200,200,403,403,404]);
-  if(!baseline)for(const row of result.calls)assert.equal(row.inbox,0,row.action);
+  if(!baseline)for(const row of result.calls){
+    assert.equal(row.inbox,0,row.action);
+    if(inline && ['send','next'].includes(row.action))assert.ok(row.portraits>0&&row.portraits<=3,row.action);
+  }
   return result;
 }
 

@@ -3261,9 +3261,21 @@ class FIA {
   // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
   characterRows = new Map();
   roleBatch = null;
+  turnCharacter = null;
   forgetCharacters() {
     this.characterRows.clear();
-    this.roleBatch = null;
+    this.roleBatch = this.turnCharacter = null;
+  }
+  borrowCharacter(row) {
+    // Imported cards can carry a large inline portrait. The synchronous
+    // permission, emotion and dispatch checks may read the same row many
+    // times. Borrow one immutable SQLite result until the next microtask.
+    // Cap even this temporary slot. Large rows never enter the persistent LRU.
+    const size = (row.data?.length || 0) + (row.avatar?.length || 0)
+      + (row.name?.length || 0) + (row.id?.length || 0);
+    if (size > 2 * 1024 * 1024) return;
+    if (!this.turnCharacter) queueMicrotask(() => { this.turnCharacter = null; });
+    this.turnCharacter = row;
   }
   borrowCharacters(rows) {
     // A list and its synchronous consumers share raw rows for one turn.
@@ -18405,13 +18417,14 @@ function zA(e, A) {
   // Always normalize a new object to avoid sharing mutable nested fields.
   const borrowed = cache && e.raw.roleBatch?.get(A);
   if (borrowed) return Q7(borrowed);
+  if (cache && e.raw.turnCharacter?.id === A) return Q7(e.raw.turnCharacter);
   const row = e.get("SELECT * FROM characters WHERE id = ?", A);
   if (!row) return null;
   // 不保留大型內嵌圖像，且每次都重新解析，避免呼叫端修改共用物件。
   if (cache && (row.data?.length || 0) + (row.avatar?.length || 0) < 65536) {
     if (cache.size >= 32) cache.delete(cache.keys().next().value);
     cache.set(A, row);
-  }
+  } else if (cache) e.raw.borrowCharacter?.(row);
   return Q7(row);
 }
 // The sound picker needs a directory, not every role's biography, memories,
