@@ -7,7 +7,7 @@ import { tools, modules, commandList, runTool } from '../core/registry.mjs';
 import { areaOfTool, setRead } from '../core/privacy.mjs';
 import { entries } from '../core/entries.mjs';
 import { go } from '../core/router.mjs';
-import { listen, canListen } from '../core/speech.mjs';
+import { useDictation, canListen } from '../core/speech.mjs';
 import { Icon, IconBtn, Btn, Chip, Tile, Md, Kbd, toast, useDebounced, loadCSS, cx, isTouch, isMac, hasLayer } from '../core/ui.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { plan, fillPlan } from '../ai/rules.mjs';
@@ -26,17 +26,18 @@ const keep = (text, plans) => { if (text && !plans.some(secret)) settings.set('c
 async function draw(p) { if (p.ask?.length || p.tool.perm === 'read') return p; try { return { ...p, view: await p.tool.preview?.(p.args) }; } catch (e) { return { ...p, bad: e.message }; } }
 
 export function Cmd() {
-  const [q, set] = useState(helperText.peek()), [got, setGot] = useState(null), [picks, setPicks] = useState({}), [busy, setBusy] = useState(false), [done, setDone] = useState(null), [mic, setMic] = useState(null), [at, setAt] = useState(0), box = useRef(), inp = useRef(), list = useRef(), n = useRef(0), acts = useActs(), s = q.trim();
+  const [q, set] = useState(helperText.peek()), [got, setGot] = useState(null), [picks, setPicks] = useState({}), [busy, setBusy] = useState(false), [done, setDone] = useState(null), [at, setAt] = useState(0), box = useRef(), inp = useRef(), list = useRef(), n = useRef(0), acts = useActs(), s = q.trim();
+  const { mic, talk, cancelDictation } = useDictation('cmd', set, e => toast(e.message, { tone: 'bad' }));
   const plans = (s || got?.act) && got?.text === s ? got.plans : [], lacks = plans.some((p, i) => (p.ask || []).some((k) => picks[i + k.field] === undefined)), dead = plans.length > 0 && plans.every((p) => p.bad);
   const close = (left = '') => { helperText.value = left; helper.value = ''; };
   const look = async (text) => { const me = ++n.current, all = text ? await plan(text) : [], l = all.filter((p) => p.score >= 0.55).slice(0, 6), out = await Promise.all(l.map(draw)); if (me === n.current) { setGot({ text, plans: out, maybe: l.length ? [] : all.slice(0, 2) }); setPicks({}); setAt(0); } }, think = useDebounced(look, 150);
   useEffect(() => { if (got?.act && !s) return; setDone(null); if (s) think(s); else { n.current++; setGot(null); } }, [s]);
-  useEffect(() => { const t = setTimeout(() => { inp.current?.focus({ preventScroll: true }); inp.current?.select(); }, 40); return () => clearTimeout(t); }, []); useEffect(() => () => mic?.stop(), [mic]);
+  useEffect(() => { const t = setTimeout(() => { inp.current?.focus({ preventScroll: true }); inp.current?.select(); }, 40); return () => clearTimeout(t); }, []);
   useEffect(() => { const h = (e) => { if (!hasLayer() && !box.current?.contains(e.target) && !e.target.closest?.('.cz-toasts, .cz-ov')) close(q); }; document.addEventListener('pointerdown', h); return () => document.removeEventListener('pointerdown', h); }, [q]);
 
   // 按下去才做；好幾件事併成一步，復原一次就全部回去
   const exec = async (l = plans) => {
-    if (busy || !l.length) return; if (l.some((p, i) => (p.ask || []).some((k) => picks[i + k.field] === undefined))) return; mic?.stop(); setBusy(true);
+    if (busy || !l.length) return; if (l.some((p, i) => (p.ask || []).some((k) => picks[i + k.field] === undefined))) return; cancelDictation(); setBusy(true);
     try {
       let last, step; const all = async () => { for (const [i, p] of l.entries()) last = await runTool(p.tool.name, fillPlan(p, (k) => picks[i + k.field]), { source: 'user' }); return last; };
       if (l.length > 1) { const r = await store.gather(`快捷指令：${l.length} 項`, all); step = r.undoId; } else { await all(); step = last.undoId; }
@@ -46,7 +47,6 @@ export function Cmd() {
   };
   // 頁面建議的操作：讀的直接給答案，會改內容的先看預覽
   const act = async (a, el) => { if (a.run) { close(); return a.run(el); } if (!a.tool) { close(); return ask(a.say); } const p = await draw({ tool: tools.get(a.tool), args: a.args || {}, score: 1, text: a.label }); setGot({ text: '', act: true, plans: [p] }); setAt(0); if (p.tool.perm === 'read' || p.tool.perm === 'create') exec([p]); };
-  const talk = async () => { if (mic) return mic.stop(); try { const m = await listen({ who: 'cmd', onText: set }); setMic(m); await m.done; } catch (e) { toast(e.message, { tone: 'bad' }); } setMic(null); };
 
   const rows = useMemo(() => {
     if (done || got?.act) return []; const out = [], t = s.toLowerCase();
@@ -76,7 +76,7 @@ export function Cmd() {
       ${lead > 0 && html`<div class=${cx('sh-cmd-p', cur === 0 && 'is-on')} data-i="0">${plans.map((p, i) => html`<${Plan} key=${p.tool.name + i} p=${p} i=${i} picks=${picks} pick=${(k, v) => setPicks((m) => ({ ...m, [k]: v }))} />`)}<footer>${plans.some((p) => EDITS.includes(p.tool.perm)) && html`<small>執行後可以復原</small>`}<span class="sp" />${s && html`<${Btn} size="s" kind="plain" onClick=${() => { close(); ask(s); }}>交給芝芝</${Btn}>`}<${Btn} size="s" kind=${kind} busy=${busy} disabled=${lacks || dead} onClick=${() => exec()}>${verb}</${Btn}></footer></div>`}
       ${shut && html`<div class="sh-cmd-s"><${Icon} n="shield-check" /><span><b>${shut.name}沒有開放給芝芝</b><small>要你同意才會讀，隨時可以收回</small></span><${Btn} size="s" onClick=${() => { setRead(shut, 'ask'); toast('開放了，每段對話會先問你', { icon: 'shield-check' }); }}>允許</${Btn}></div>`}
       ${rows.length > 0 && html`<div role="listbox" aria-label="可以做的事">${rows.map((r, j) => { const i = j + lead, head = r.group && r.group !== group ? r.group : null; group = r.group; return html`${head && html`<h4 key=${'g' + head}>${head}</h4>`}<button type="button" role="option" key=${r.key} data-i=${i} aria-selected=${i === cur} class=${cx(i === cur && 'is-on')} onMouseMove=${() => cur !== i && setAt(i)} onClick=${(e) => r.run(e.currentTarget)}><${Icon} n=${r.icon} /><b>${r.title}</b>${r.sub && html`<small>${r.sub}</small>`}</button>`; })}</div>`}</div>`}
-    <label class="sh-cmd-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><input ref=${inp} value=${q} onInput=${(e) => { if (got?.act) setGot(null); set(e.target.value); }} placeholder=${mic ? '我在聽…' : '問芝芝，或直接輸入指令……'} aria-label="快捷指令" autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />${(!q || mic) && canListen() && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}${q && !mic && html`<${IconBtn} n="x" label="清除" size="s" onClick=${(e) => { e.preventDefault(); set(''); setDone(null); setGot(null); inp.current?.focus(); }} />`}${!isTouch.value && html`<${Kbd}>${lead || s ? 'Enter' : 'Esc'}</${Kbd}>`}</label></div>`;
+    <label class="sh-cmd-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><input ref=${inp} value=${q} onInput=${(e) => { cancelDictation(); if (got?.act) setGot(null); set(e.target.value); }} placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : '問芝芝，或直接輸入指令……'} aria-label="快捷指令" autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />${(!q || mic) && canListen() && html`<${IconBtn} n="microphone" label=${mic === 'waiting' ? '取消聽寫' : mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}${q && !mic && html`<${IconBtn} n="x" label="清除" size="s" onClick=${(e) => { e.preventDefault(); set(''); setDone(null); setGot(null); inp.current?.focus(); }} />`}${!isTouch.value && html`<${Kbd}>${lead || s ? 'Enter' : 'Esc'}</${Kbd}>`}</label></div>`;
 }
 function Plan({ p, i, picks, pick }) {
   const t = p.tool, brief = t.brief?.(p.args) || '', name = p.args.title || (typeof p.args.text === 'string' && p.args.text.slice(0, 80)) || '';

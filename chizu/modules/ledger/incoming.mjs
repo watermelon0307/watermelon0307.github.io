@@ -19,6 +19,7 @@ export async function incoming(text='',source='mail',beforePreview=()=>true){
   await ready;
   if(owner!==me.peek().id||!beforePreview())return;
   if(shut())return toast('請先解鎖起司錢包。');
+  if(source==='chat'&&L.veiled())return toast('金額已隱藏，請先在錢包顯示金額。');
   await loadCSS(new URL('./style.css',import.meta.url).href);
   if(!shut()&&owner===me.peek().id&&beforePreview())return sheet(({close})=>html`<${Inbox} initial=${source} initialText=${text} close=${close}/>`,{title:'從文字記帳',icon:'receipt',size:'m',privateArea:'money'});
 }

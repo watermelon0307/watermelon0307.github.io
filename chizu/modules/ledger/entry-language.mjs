@@ -1,11 +1,19 @@
 // 本機文字與語音共用的草稿。只處理明確金額，不將計畫、通知狀態或查詢當成已完成交易。
 import {fold} from '../../text/hans.mjs';
+import {amounts} from '../../text/numbers.mjs';
 
 const latin=/\b(?:spent|paid|bought|purchased|received|earned|income|salary|paycheck|bonus|allowance|refund(?:ed)?|transferred|withdrawal|expense|cost|at|from|with|using|for|on)\b/i;
 const plans=/\b(?:tomorrow|budget|remind(?:er)?|pending|awaiting|waiting|processing|requested|scheduled|upcoming|due|unpaid|failed|declined|cancel(?:led|ed)?|plan(?:ning)?|expect(?:ing|ed)?|will|would|should|could|want|need|haven['’]?t|didn['’]?t|don['’]?t|not|next|how much|how many|why|what|when|if|every|per (?:day|week|month|year)|(?:request|apply|applied|requesting) (?:for )?(?:a )?refund|refund request)\b/i;
 const notFinal=/支払い待ち|未入金|支払う予定|決済失敗|未払い?|未決済|返金待ち|返金申請|返金予定|キャンセル|予定|予算|明日|明後日|来週|来月|いくら|何円|リマインド|したい|ません|なかった|なければ|ていない|미결제|미납|입금\s*대기|결제하지|예약|결제\s*전|결제\s*실패|취소|예정|예산|계획|알림|내일|다음\s*(?:달|주)|얼마|환불\s*(?:신청|대기|요청|처리\s*중)|결제\s*대기|지\s*않|아직|안\s*(?:샀|썼|냈|받)/;
 export const notPosted=t=>plans.test(t)||notFinal.test(t)||
   /想[买去]|要[买缴还]|打算|预算|明天|后天|计划|下个?月|下周|预计|记得|别忘|还没|没[买付花收]|预订|申请中/.test(fold(t));
+
+// 待入帳通知、尚在申請的退款都不代表款項已經發生。
+export const refundZh=/退款|退費|退费|退錢|退钱|退回(?:了)?(?:貨款|款項)|刷退|退刷/;
+export const possibleMove=/轉帳|轉賬|转账|提領|提款|領現|存入|轉到|轉出|轉入|匯到|還款|还款|(?:還|繳)(?:了)?(?:信用卡|卡費)/;
+const unconfirmed=/(?:尚未|还没|還沒|還未|沒有|没|沒|未|等待|待|正在|准备|準備)(?:收[到款]?|到[帳賬账]?|繳|缴|付款|支付|處理|确认|確認|扣款|入帳|入账|退[款錢回费費]|匯款|轉帳)|退[款费費](?:中|申請|申请|處理|处理|待[審审])|(?:申請|申请)(?:了)?(?:退|取消)|(?:交易|付款|支付|轉帳|轉賬|转账|扣款|匯款|退款|訂單|订单)(?:已經?|已)?(?:失敗|失败|取消|撤銷|撤销|關閉|关闭)|(?:取消|撤銷|撤销)(?:了)?(?:訂單|订单|交易|支付)/;
+const NOT_YET = /[？?]|多少|幾|提醒|記得|記住|別忘|要(?:買|付|繳|去|存|還|交|花)|想(?:買|要|去)|打算|計畫|預算|每(?:個)?(?:月|週|天|年)|明天|明日|明早|明晚|後天|預計|下(?:週|個月|星期)|目標|如果|^(?:請|幫我)?(?:加|新增|建立|寫|開)?(?:一?[個則篇筆張])?(?:待辦|日程|行程|筆記|備忘|便利貼|專案|手帳|提醒|任務)/;
+export const notAnEntry=s=>unconfirmed.test(s)||NOT_YET.test(s)||notPosted(s);
 
 export function entryDates(value){
   return String(value??'').replace(/[０-９．／－，＄]/g,x=>x.normalize('NFKC'))
@@ -105,4 +113,19 @@ export function localDraft(input,base,codes){
   return {title:(name||shop||(move?'轉帳':'退款')).slice(0,40),...(shop&&{shop:shop.slice(0,60)}),
     type,amount:value,...(currency!==base&&{currency}),category,reviewLanguage:true,
     ...(ref&&{refundOf:'external'}),...(move&&{transferHint:true})};
+}
+
+// 只看當下的字句，不查帳戶和歷史。關閉或未載入錢包時，不把消費交給待辦、日程或聊天。
+// 退款和轉帳需要補原單或帳戶，不能走一般的單筆新增工具。
+export function entryIntent(text) {
+  const s=text.trim().normalize('NFKC');
+  if(!s || notAnEntry(s) || /(?:筆記|日記|手帳|日誌|備忘錄|笔记|日记|手帐)(?:裡|上)?(?:[ :，,]|$)/.test(s))return '';
+  const special=refundZh.test(s)||possibleMove.test(s)||refund.test(s)||transfer.test(s);
+  const money=amounts(s).length || (special||/記帳|記賬|记账|支出|收入|花了|付了|買了|买了|午餐|晚餐|早餐|薪水|薪資|交通|餐飲/.test(s))&&
+    s.split(/[，、；;。！!]|,(?!\d{3}\b)/).some(p=>{
+      const price=valueIn(p,'TWD');
+      return price&&!/^\s*(?:秒|小時|天|分鐘|歲|步|公分|字|筆|次)/.test(p.slice(price.end));
+    });
+  if(!money)return '';
+  return special?'review':'entry';
 }

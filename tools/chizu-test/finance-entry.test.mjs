@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {localDraft,entryDates,notPosted} from '../../chizu/modules/ledger/entry-language.mjs';
+import {localDraft,entryDates,notPosted,entryIntent} from '../../chizu/modules/ledger/entry-language.mjs';
 import {dateSpans} from '../../chizu/modules/ledger/date-words.mjs';
 
 const codes=new Set('TWD CNY USD JPY KRW GBP EUR CHF SGD HKD AUD CAD ALL PEN TRY'.split(' '));
@@ -38,4 +38,13 @@ test('辨識相對日期、全形數字及韓文時間，不混用每台手機�
     ['一昨日ランチ６００円','2026-12-25'],['先週の月曜日 タクシー 900円','2026-12-14'],
     ['last Friday salary USD 200','2026-12-18'],['2026년 12월 5일 급여','2026-12-05']
   ])assert.equal(dateSpans(entryDates(s),'2026-12-27')[0]?.date,expected,s);
+});
+
+test('入口只辨識明確的收支，不開帳本也能區分退款、提醒、數量和書寫內容',()=>{
+  for (const s of ['今天午餐120元，搭車45元，買了一杯65元的奶茶。','午餐 １２０','薪水 45000','買牛奶 65 元','早餐 65、車資 70','收到零用錢 500 元'])
+    assert.equal(entryIntent(s),'entry',s);
+  for (const s of ['收到退款 110 元','刷退 300','轉帳 200','退費 US$55.60','I received a refund of US$25'])
+    assert.equal(entryIntent(s),'review',s);
+  for (const s of ['買牛奶','明天買牛奶 45 元','明天中午吃午餐','提醒我付款 88 元','退款 30 秒','交通 5 分鐘','午餐 12:00','買三塊餅乾','轉帳失敗 200 元','我還沒收到退款 200 元','今天的筆記：退費 90 元','退款申請 120 元','餐飲預算 1200 元','我這個月花了多少錢？'])
+    assert.equal(entryIntent(s),'',s);
 });

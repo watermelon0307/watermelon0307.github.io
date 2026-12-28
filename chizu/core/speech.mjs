@@ -1,5 +1,5 @@
 // 聽寫與朗讀。用的是瀏覽器內建的語音功能；有些瀏覽器會把聲音送到廠商的伺服器辨識，所以純本機模式下只在能離線辨識時才開。
-import { signal } from './lib.mjs';
+import { signal, useRef, useState, useLayoutEffect } from './lib.mjs';
 import { settings } from './settings.mjs';
 
 const SR = () => (typeof window === 'undefined' ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
@@ -36,6 +36,53 @@ export async function listen({ lang = settings.peek('voice.lang', 'zh-TW'), onTe
   cancel?.addEventListener('abort',abort,{once:true});
   try{r.start();}catch(e){unlink();throw e;}
   return { stop() { stopped = true; try { r.stop(); } catch { /* 已經停了 */ } }, done };
+}
+
+// 輸入列在切頁或改字時就不再接收舊片段。等待瀏覽器回報聽寫能力也算同一次工作。
+export function useDictation(who, onText, onError) {
+  const jobRef = useRef(null), [mic, status] = useState('');
+  const cancelDictation = () => {
+    const job = jobRef.current;
+    if (!job) return;
+    jobRef.current = null;
+    job.ctl.abort();
+    status('');
+  };
+  useLayoutEffect(() => {
+    window.addEventListener('pagehide', cancelDictation);
+    return () => {
+      window.removeEventListener('pagehide', cancelDictation);
+      jobRef.current?.ctl.abort();
+      jobRef.current = null;
+    };
+  }, []);
+  const talk = async () => {
+    const active = jobRef.current;
+    if (active) {
+      if (active.listener) active.listener.stop();
+      else cancelDictation();
+      return;
+    }
+    const job = { ctl: new AbortController() };
+    jobRef.current = job;
+    status('waiting');
+    try {
+      job.listener = await listen({ who, signal: job.ctl.signal, onText: (value, final) => {
+        if (jobRef.current === job) onText(value, final);
+      } });
+      if (jobRef.current !== job) return;
+      status('listening');
+      await job.listener.done;
+    } catch (e) {
+      if (!job.ctl.signal.aborted) onError(e);
+    } finally {
+      if (jobRef.current === job) {
+        jobRef.current = null;
+        status('');
+      }
+    }
+  };
+  return { mic, talk, cancelDictation };
 }
 
 // ---- 朗讀 ----
