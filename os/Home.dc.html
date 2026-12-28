@@ -1191,12 +1191,12 @@ html:not(.wk-night) .skp{background:radial-gradient(70% 60% at 20% 0%,var(--mw-a
 
   <div id="hmfolder" role="dialog" tabindex="-1" aria-modal="true" aria-label="{{fo.aria}}" aria-hidden="{{fo.hidden}}" sc-camel-on-key-down="{{fo.keys}}" style="position: absolute; inset: 0; visibility: {{fo.vis}}; transition: visibility .45s">
     <button aria-label="關閉資料夾" sc-camel-on-click="{{fo.close}}" style="position: absolute; inset: 0; background: rgba(var(--hw-rgb), .3); backdrop-filter: {{fo.bf}}; -webkit-backdrop-filter: {{fo.bf}}; opacity: {{fo.op}}; transition: opacity .4s"></button>
-    <div style="position: absolute; left: 36px; right: 36px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
+    <div style="position: absolute; left: calc(50% - 159px); width: 318px; top: {{fo.ty}}px; opacity: {{fo.op}}; transform: {{fo.tt}}; transition: opacity .35s, transform .45s cubic-bezier(.2,.9,.2,1)">
       <label for="fdname" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">資料夾名稱</label>
       <input id="fdname" class="fdin" maxlength="12" value="{{fo.n}}" sc-camel-on-input="{{fo.onN}}" sc-camel-on-key-down="{{fo.key}}" placeholder="資料夾" autocomplete="off">
       <div style="margin-top: 2px; text-align: center; font-size: 11.5px; color: var(--hsub); text-shadow: var(--hsh)">{{fo.hint}}</div>
     </div>
-    <div id="fdwell" class="gls" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: 39px; top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
+    <div id="fdwell" class="gls" sc-camel-on-pointer-down="{{fo.down}}" style="position: absolute; left: calc(50% - 156px); top: {{fo.py}}px; width: 312px; padding: 18px 8px 10px; box-sizing: border-box; border-radius: 32px; background: {{fo.surface}}; height: {{fo.size}}px; opacity: {{fo.op}}; transform: {{fo.pt}}; transform-origin: 50% 50%; transition: opacity .25s, transform .32s cubic-bezier(.2,.9,.2,1)">
       <div class="fd-grid" style="min-height: {{fo.gridH}}px; align-content: start">
         <sc-for list="{{fo.apps}}" as="a" hint-placeholder-count="3">
           <div data-fd-id="{{a.id}}" class="{{a.jig}}" style="position: relative; display: flex; justify-content: center; animation-delay: {{a.dl}}">
@@ -2369,39 +2369,54 @@ class Component extends DCLogic {
   // 拖曳小組件（編輯模式）
   wDragStart(id, px, py) {
     const s = this.state, w = s.wl.find((x) => x.id === id), g = this.g; if (!w || !g) return;
-    if (w.p !== s.page) return;
-    const pos = this.wPack(this.wOn(w.p)).pos[id] || { c: 0, r: 0 }, x0 = 20 + pos.c * 182, y0 = this.wTop(w.p) + pos.r * 178;
+    if (w.p !== s.page && (!g.wide || w.p !== s.page+1)) return;
+    const pos = this.wPack(this.wOn(w.p)).pos[id] || { c: 0, r: 0 }, x0 = (w.p - s.page)*390 + 20 + pos.c * 182, y0 = this.wTop(w.p) + pos.r * 178;
     g.mode = 'wdrag'; g.ox = px - x0; g.oy = py - y0;
     this.setState({ wdr: { id, p: w.p, x: x0, y: y0, order: this.wOn(w.p).map((x) => x.id) } },()=>this.dragPaint(g));
   }
   wDragMove(px, py) {
     const s = this.state, g = this.g, dr = s.wdr; if (!dr || !g) return;
-    const x = px - g.ox, y = py - g.oy, me = s.wl.find((w) => w.id === dr.id), others = this.wOn(dr.p).filter((w) => w.id !== dr.id);
-    let best = dr.order, bd = 1e9;
+    const x = px - g.ox, y = py - g.oy, me = s.wl.find(w => w.id === dr.id);
+    const page = this.dragPage(px, s.page, s.L);
+    const others = this.wOn(page).filter(w => w.id !== dr.id);
+    const localX = x - (page - s.page) * 390;
+    let best = null, bd = Infinity;
     for (let i = 0; i <= others.length; i++) {
-      const L = others.slice(0, i).concat([me], others.slice(i)), pk = this.wPack(L); if (pk.rows > this.wMax(dr.p)) continue;
-      const q = pk.pos[me.id], dm = this.wDim(me.sz), cx = 20 + q.c * 182 + dm[0] / 2, cy = this.wTop(dr.p) + q.r * 178 + dm[1] / 2, dd = Math.hypot(cx - (x + dm[0] / 2), cy - (y + dm[1] / 2));
-      if (dd < bd) { bd = dd; best = L.map((w) => w.id); }
+      const list = others.slice(0, i).concat([me], others.slice(i)), pk = this.wPack(list);
+      if (pk.rows > this.wMax(page)) continue;
+      const q = pk.pos[me.id], dd = Math.hypot(20 + q.c*182 - localX, this.wTop(page) + q.r*178 - y);
+      if (dd < bd) { bd = dd; best = list.map(w => w.id); }
     }
-    if (best.length!==dr.order.length || best.some((id,k)=>id!==dr.order[k]))
-      this.setState({wdr:{...dr,x,y,order:best}},()=>this.dragPaint(g));
-    const dir = px < 22 ? -1 : px > 368 ? 1 : 0;
+    g.blocked = !best;
+    if (best && (page !== dr.p || best.length!==dr.order.length || best.some((id,k)=>id!==dr.order[k]))) {
+      const wl = page === dr.p ? s.wl : s.wl.map(w=>w.id===dr.id ? {...w,p:page} : w);
+      // 放手可能早於 React 套用最後一次移動。使用已計算的落點，取消時仍還原原始版面。
+      g.placement = {wl,wdr:{...dr,p:page,x,y,order:best}};
+      this.setState(g.placement,()=>this.dragPaint(g));
+    }
+    const dir = px < 22 ? -1 : px > (g.wide ? 744 : 368) ? 1 : 0;
     if (dir !== this.wEdge) { this.wEdge = dir; clearTimeout(this.wEdgeT); if (dir) this.wEdgeT = setTimeout(() => this.wDragFlip(dir), 650); }
   }
   wDragFlip(dir) {
     const s = this.state, dr = s.wdr; if (!dr || !this.g || this.g.mode !== 'wdrag') return;
-    const np = dr.p + dir, pages = s.L.pages.length; if (np < 0 || np > 4) return;
+    const np = s.page + dir, pages = s.L.pages.length; if (np < 0 || np > 4) return;
     const me = s.wl.find((w) => w.id === dr.id), on = this.wOn(np).filter((w) => w.id !== dr.id).concat([Object.assign({}, me, { p: np })]);
     if (!this.wFits(np, on)) { this.flash('第 ' + (np + 1) + ' 頁放不下了'); return; }
     let L = s.L; if (np >= pages) { if (pages >= 5) return; L = { pages: L.pages.concat([[]]), dock: L.dock }; }
     const wl = s.wl.map((w) => (w.id === dr.id ? Object.assign({}, w, { p: np }) : w));
     const g=this.g;
+    g.placement = null; g.blocked = false;
     this.setState({wl,L,page:np,wdr:{...dr,...g.pos,p:np,order:on.map(w=>w.id)}},()=>this.dragPaint(g));
     this.wEdge = 0;
   }
-  wDragEnd() {
+  wDragEnd(g) {
     clearTimeout(this.wEdgeT); this.wEdge = 0;
-    const s = this.state, dr = s.wdr; if (!dr) return;
+    if (g.blocked) {
+      this.setState({...g.base,wdr:null});
+      this.flash('這一頁放不下了');
+      return;
+    }
+    const s = g.placement || this.state, dr = s.wdr; if (!dr) return;
     const rest = s.wl.filter((w) => w.p !== dr.p), mine = dr.order.map((id) => s.wl.find((w) => w.id === id)).filter(Boolean).map((w) => Object.assign({}, w, { p: dr.p }));
     this.wCommit(rest.concat(mine), { wdr: null });
   }
@@ -2524,7 +2539,13 @@ class Component extends DCLogic {
   }
   componentDidMount() {
     this.csMount();
-    this._side = () => { clearTimeout(this._sideT); this._sideT = setTimeout(() => this.sideWall(), 60); };
+    this._side = event => {
+      // A drag belongs to the canvas measured on pointerdown. Rotation or
+      // resizing a split window invalidates those coordinates.
+      if (event?.type === 'resize' && this.g) this.cancelHomePointer();
+      clearTimeout(this._sideT);
+      this._sideT = setTimeout(() => this.sideWall(), 60);
+    };
     window.addEventListener('resize', this._side); document.addEventListener('wos:mounted', this._side); this._side();
     // Coalesce hidden widget updates. CSS tones still follow the system
     // immediately. On resume consume the latest wallpaper and widget state.
@@ -2630,7 +2651,7 @@ class Component extends DCLogic {
     const moved=step=>Math.floor(now/step)!==Math.floor(s.now/step);
     const expired=(at,age)=>at && s.now-at<age && now-at>=age;
     if (moved(60000) || s.wl.some(w=>{
-      if (w.p!==s.page && w.id!==s.wed) return false;
+      if (w.p!==s.page && w.id!==s.wed && !(w.p===s.page+1 && document.documentElement.classList.contains('wos-wide'))) return false;
       if (w.k==='clock') return (w.c.face==='analog' || w.c.sec) && moved(1000);
       if (w.k==='sms') return moved(4000);
       if (w.k==='status') return moved(6000);
@@ -2845,10 +2866,17 @@ class Component extends DCLogic {
     if (at.z === 'dock') { const n = L.dock.length; return { x: 20 + (350 - n * 87.5) / 2 + at.i * 87.5, y: 725 }; }
     return { x: 20 + (at.i % 4) * 87.5 + (at.p - s.page) * 390, y: this.gridTop(at.p) + Math.floor(at.i / 4) * 100 };
   }
+  // 指標與浮起的圖示在視窗內移動，格子使用各頁自己的座標。
+  // 跨過兩個可見頁面的分界不翻頁，只有外側邊緣會啟動翻頁計時器。
+  dragPage(x, page, L) {
+    return this.g?.wide && x >= 390 && L.pages[page+1] ? page+1 : page;
+  }
   targetAt(cx, cy, id, pg, L) {
     pg = pg === undefined ? this.state.page : pg;
     L = L || this.state.L;
-    if (cy > 700) {
+    const page = this.dragPage(cx, pg, L);
+    if (page !== pg) { cx -= 390; pg = page; }
+    else if (cy > 700 && (!this.g?.wide || cx < 390)) {
       const d = L.dock.filter((x) => x !== id);
       if (d.length >= 4) return { z: 'dock', full: true };
       const n = d.length + 1, x0 = 20 + (350 - n * 87.5) / 2;
@@ -2870,8 +2898,8 @@ class Component extends DCLogic {
   loc(e, rootId) {
     const el = document.getElementById(rootId || 'hmroot');
     if (!el) return { x: e.clientX, y: e.clientY };
-    const r = el.getBoundingClientRect(), k = r.width / (el.offsetWidth || 390) || 1;
-    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, scale: k };
+    const r = el.getBoundingClientRect(), width = el.offsetWidth || 390, k = r.width / width || 1;
+    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, scale: k, wide: width >= 780 };
   }
   capture(pid) { const el = document.getElementById('hmroot'); try { if (el && el.setPointerCapture) el.setPointerCapture(pid); } catch (x) {} }
   // Pointer capture normally stays on #hmroot. A held icon can also open a
@@ -2960,7 +2988,7 @@ class Component extends DCLogic {
       g.drop=drop;
       let tg;
       if (candidate) {
-        tg = cur && (cur.merge||null)===hit ? cur : {...(cur||drop),merge:null};
+        tg = hit && cur?.merge===hit ? cur : this.where(this.state.L,g.id) || {full:true};
         if (this.mg!==hit) {
           this.mg=hit;
           clearTimeout(this.mgT);
@@ -3020,7 +3048,7 @@ class Component extends DCLogic {
     }
     const p = this.loc(e);
     this.cancelHomePointer();
-    this.g = { node:el||wg, pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), vx: 0, mode: 'press' };
+    this.g = { node:el||wg, pid: e.pointerId, x0: e.clientX, y0: e.clientY, scale: p.scale || 1, wide: p.wide, id: el ? el.getAttribute('data-app') : null, wid: wg ? wg.getAttribute('data-wg') : null, sx: p.x, sy: p.y, lx: p.x, ly: p.y, lt: Date.now(), vx: 0, mode: 'press' };
     clearTimeout(this.lpT);
     if (this.state.page < this.state.L.pages.length) this.lpT = setTimeout(() => this.longPress(), 400);
   };
@@ -3129,6 +3157,7 @@ class Component extends DCLogic {
       return;
     }
     if (g.mode==='drag' || g.mode==='wdrag') this.flushMove(g);
+    const armed = this.mg;
     this.finishPointer(g);
     if (g.mode==='lift') {
       if (!g.menu) this.openHeldMenu?.(g);
@@ -3136,7 +3165,7 @@ class Component extends DCLogic {
     }
     if (g.mode === 'drag') {
       const dr = this.state.dr;
-      if (dr && dr.tg && dr.tg.merge && this.canMerge(g.id, dr.tg.merge)) { this.mergeInto(g.id, dr.tg.merge); return; }
+      if (armed && dr?.tg?.merge === armed && this.canMerge(g.id, dr.tg.merge)) { this.mergeInto(g.id, dr.tg.merge); return; }
       const dest=g.drop||dr?.tg;
       if(g.base?.fo && (!dest || dest.full)) {
         this.setState({...g.base,dr:null});
@@ -3147,13 +3176,13 @@ class Component extends DCLogic {
       this.setState({ L, dr: null, page: Math.min(this.state.page, L.pages.length - 1) });
       this.saveLay(L);
     } else if (g.mode === 'wdrag') {
-      this.wDragEnd();
+      this.wDragEnd(g);
     } else if (g.mode === 'press' && !g.id && this.state.edit && e.type === 'pointerup') {
       if (g.wid) this.setState({ wed: g.wid }); else this.setState({ edit: false });
     }
   };
   edgeCheck(px, cy) {
-    const dir = cy > 700 ? 0 : (px < 24 ? -1 : (px > 366 ? 1 : 0));
+    const dir = cy > 700 ? 0 : (px < 24 ? -1 : (px > (this.g?.wide ? 744 : 366) ? 1 : 0));
     if (dir === this.edgeDir) return;
     this.edgeDir = dir;
     clearTimeout(this.edgeT); this.edgeT = null;
@@ -3311,9 +3340,12 @@ class Component extends DCLogic {
   isF(id) { return !!(id && this.state.F[id]); }
   folderName(target) { return this.FN[this.CATS[target]] || (/^(chizu|sc_)/.test(target) ? '芝芝' : '資料夾'); }
   hitIcon(cx, cy, id, zone=false) {
-    const s = this.state, Ld = s.dr ? this.preview(s.L, s.dr.id, s.dr.tg) : s.L;
+    // Use saved slots for merging. Inserting the dragged item into a preview
+    // must not shift the adjacent icon under a stationary pointer.
+    const s = this.state, Ld = s.L;
     let best = null, bd = 1e9;
-    (Ld.pages[s.page] || []).concat(Ld.dock).forEach((k) => {
+    const page = this.dragPage(cx, s.page, Ld);
+    (Ld.pages[page] || []).concat(Ld.dock).forEach((k) => {
       if (k === id) return;
       const at = this.where(Ld, k);
       if (!at) return;
@@ -3657,7 +3689,7 @@ class Component extends DCLogic {
     const fPage=foOn?this.fdPage(foF,s.foP):0;
     const fApps=foOn?foF.apps.slice(fPage*9,fPage*9+9):[], fPages=foOn?Math.ceil(foF.apps.length/9):1;
     const foRows=foOn?Math.ceil(Math.min(9,foF.apps.length)/3):1, foH=14+foRows*104+(fPages>1?38:0);
-    const foPy=Math.round(405-foH/2), foDx=(foQ.x+44-195).toFixed(1), foDy=(foQ.y+31-(foPy+foH/2)).toFixed(1);
+    const foPy=Math.round(405-foH/2), foDx=(foQ.x+44).toFixed(1), foDy=(foQ.y+31-(foPy+foH/2)).toFixed(1);
     const look=this.fdLook(s.foLook);
     const fo = {
       hidden:foOn?'false':'true', down:e=>this.pressFolder?.(this,e), keys:e=>this.fdKeys(e),
@@ -3672,7 +3704,7 @@ class Component extends DCLogic {
       })):[],
       opacity:look.opacity, changeOpacity:e=>this.setState({foLook:{...look,opacity:Number(e.target.value)}}),
       vis: foOn ? 'visible' : 'hidden', op: foOn ? 1 : 0, bf: foOn ? 'blur(26px) saturate(1.2)' : 'none', aria: foOn ? '資料夾「' + foF.n + '」' : '資料夾',
-      pt: foOn ? 'none' : 'translate(' + foDx + 'px, ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 74, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
+      pt: foOn ? 'none' : 'translate(calc(' + foDx + 'px - var(--wos-dw, 390px) / 2), ' + foDy + 'px) scale(.2)', py: foPy, ty: foPy - 74, tt: foOn ? 'none' : 'translateY(10px)', by: foPy + foH + 22,
       n: s.foN, onN: (e) => this.setState({ foN: String((e && e.target ? e.target.value : '') || '').slice(0, 12) }),
       key: (e) => { if (e && e.key === 'Enter' && !(e.nativeEvent && e.nativeEvent.isComposing)) { e.preventDefault(); this.closeFolder(); } },
       hint: s.foConfirm?'所有 App 都會留在桌面':s.foFresh?'點名稱可以改名字':foOn ? foF.apps.length+' 個 App'+(this.pressFolder?' ・ 長按拖移，拖出邊框可移回桌面':''):'',

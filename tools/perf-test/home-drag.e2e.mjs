@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 import {pathToFileURL} from 'node:url';
 
-export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false}={}) {
+export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=false,both=false}={}) {
   const {page,browser,context,base,srv}=await localBrowser({width,height:844},[],{mobileTouch:touch});
   const errors=[];
   page.on('pageerror',err=>errors.push(err.message));
@@ -109,6 +109,64 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
     const old=await snapshot(),raw=await stored();
     assert.deepEqual(old.L.pages[0].slice(0,2),['forum','closet']);
     await returned();
+    if (both) {
+      // Both pages are visible. Crossing the middle must not start the timer
+      // for leaving the screen, or put a right-hand drop on the first page.
+      const scene=await box('#hmroot');
+      assert.ok(scene.width>=779);
+      const left=await point('forum'),right=await point('travel');
+      await hold(left,true);
+      await move(left,right,12);
+      await wait(()=>WOS.instance().state.dr?.tg?.merge==='travel');
+      await frame.waitForTimeout(720);
+      assert.equal((await snapshot()).page,0,'holding over a visible neighbour must not flip');
+      await input('Cancel',right);
+      await stop(); await returned();
+      assert.equal(await stored(),raw);
+
+      await hold(left,true);
+      await move(left,right);
+      await wait(()=>WOS.instance().g?.mode==='drag');
+      await page.setViewportSize({width:390,height:844});
+      await stop();
+      await input('End',left);
+      assert.equal(await stored(),raw);
+      await page.setViewportSize({width,height:844});
+      await wait(()=>document.getElementById('hmroot').offsetWidth>=780);
+      await returned();
+
+      const transfer=async(dest,expected)=>{
+        const tile=await box('[data-wg="w5"]');
+        const from={x:tile.x+tile.width/2,y:tile.y+tile.height/2};
+        const to={x:scene.x+dest,y:scene.y+243};
+        await hold(from,true);
+        await move(from,to,12);
+        await frame.waitForFunction(p=>WOS.instance().state.wdr?.p===p,expected);
+        assert.equal((await snapshot()).page,0);
+        await input('End',to); await stop();
+        await open();
+        const after=await snapshot();
+        assert.equal(after.widgets.find(([id])=>id==='w5')[1],expected);
+        assert.equal(after.widgets.filter(([id])=>id==='w5').length,1);
+        assert.equal((await box('[data-wg="w5"]')).x>scene.x+390,expected===1);
+        assert.deepEqual(after.L.pages.flat().sort(),old.L.pages.flat().sort());
+      };
+      await transfer(500,1);
+      await transfer(105,0);
+      // A release on an empty row on the other visible page must survive
+      // a real reload, even if no further pointer move was delivered.
+      const from=await point('closet'),to={x:scene.x+539,y:scene.y+532};
+      await hold(from,true);
+      await move(from,to);
+      await input('End',to);
+      await stop();await open();
+      const after=await snapshot();
+      assert.equal(after.L.pages[1].includes('closet'),true);
+      assert.deepEqual(after.L.pages.flat().sort(),old.L.pages.flat().sort());
+      assert.deepEqual(errors,[]);
+      console.log('✓ Direct transfer between two visible pages, release, cancel and reload',width,touch?'touch':'mouse');
+      return;
+    }
     const a=await point('forum'),b=await point('closet');
     await hold(a,true);
     await move(a,b,15);
@@ -201,5 +259,5 @@ export async function verifyHomeDrag({touch=false,width=390,folder:onlyFolders=f
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1'});
+  await verifyHomeDrag({touch:process.env.DRAG_TOUCH==='1',width:Number(process.env.DRAG_WIDTH||390),folder:process.env.DRAG_FOLDER==='1',both:process.env.DRAG_BOTH==='1'});
 }

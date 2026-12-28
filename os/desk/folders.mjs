@@ -9,12 +9,12 @@ export function press(home,event) {
   const pointer=event.pointerId;
   const box=root.getBoundingClientRect();
   // A wide launcher can show two 390px pages. Its CSS width is not its zoom.
-  const scale=box.width/(root.offsetWidth||390)||1;
+  const width=root.offsetWidth||390, scale=box.width/width||1;
   const x0=event.clientX, y0=event.clientY;
   const sx=(x0-box.left)/scale, sy=(y0-box.top)/scale;
   const id=target?.dataset.fdId;
   const modes=['folder','arrange','swipeFolder','vertical'];
-  const g=home.g={mode:'folder',pid:pointer,x0,y0,scale,sx,sy,lx:sx,ly:sy,id,lt:Date.now(),vx:0};
+  const g=home.g={mode:'folder',pid:pointer,x0,y0,scale,wide:width>=780,sx,sy,lx:sx,ly:sy,id,lt:Date.now(),vx:0};
   const track=document;
   let bounds,slot,marker,ghost,picked,lastClick,edge=0,edgeTimer,raf=null;
   const cleanHover=()=>{
