@@ -28,7 +28,10 @@ export function toEntries(rows,map,options,preview) {
     if(b?.kind!=='lbook'||b.archived||b.role==='view'||!b.solo||!L.editable({bookId}))throw Error('請確認帳本是否可以編輯');
   }
   const categories=['in','out'].flatMap(type=>L.cats(type).map(c=>[type+'|'+c.name,c.id]));
-  const categoryIds=new Map(categories), guess=L.classifier(bookId);
+  const categoryIds=new Map(categories);
+  // 修正視窗只核對日期和數字。完整預覽才需要從歷史紀錄判斷分類。
+  let classify;
+  const guess=(title,type)=>preview?.validateOnly||!title?null:(classify??=L.classifier(bookId))(title,type);
   // 來源留在預覽資料旁，絕不放到要入帳或暫存的物件上。
   const out=[], problems=[],sources=[],positions=[];
   rows.forEach((row,i)=>{
@@ -92,7 +95,9 @@ export function toEntries(rows,map,options,preview) {
     }
     const rateOk=!g('rateTo') || resolveCurrency(g('rateTo'))===L.base();
     if(!rateOk&&patch?.rate)return fail('換算目標不是 '+L.base()+'，請檢查換算幣別欄位');
-    const rate=g('rate') && rateOk ? numIn(g('rate'),decimalComma) : rates[cur]?Number(rates[cur]):L.rateFor(cur);
+    // 不先用今天的常用匯率填滿待配對退款。配對後才能決定是否沿用原單匯率。
+    const fallback=refund&&g('origin')?null:L.rateFor(cur);
+    const rate=g('rate')&&rateOk?numIn(g('rate'),decimalComma):rates[cur]?Number(rates[cur]):fallback;
     if(g('rate') && rateOk && !rate)return fail('無法判讀匯率');
     if(cur!==L.base() && rate!=null && (!Number.isFinite(rate)||!(rate>0)))return fail('匯率需大於零');
     if(row.excelSource)sources[out.length]=row.excelSource;

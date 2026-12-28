@@ -169,12 +169,28 @@ await withBrowser(async({open})=>{
   await veil(false);
   console.log('✓ 略過清單第 3 頁仍可修正，單列正負號不反轉其餘交易，重新判讀前先確認');
 
+  // 模擬專案已有全域匯率，這個常用值不應蓋掉原始支出的歷史匯率。
+  await p.evaluate(async()=>{(await import('/chizu/modules/ledger/data.mjs')).setRate('USD',33);});
   await start(csv(['日期,名稱,金額,幣別,收支,交易編號,原交易編號,匯率',
     '2026-12-10,筆袋,20,USD,支出,S1,,30',
     '2026-12-11,部分退款,5,USD,退款,R1,S1,29',
     '2026-12-12,另筆退款,3,USD,退款,R2,S1,']));
   await preview.getByText(/已配對 2 筆原交易/).waitFor();
   assert.match(await row('另筆退款').locator('.le-a').innerText(),/90/);
+  await edit(row('另筆退款'));
+  await fix.getByText(/原單匯率/).waitFor();
+  assert.match(await fix.locator('.le-fix-result').innerText(),/90/);
+  await done(b('取消',fix));
+  const rate=preview.getByPlaceholder('常用 33',{exact:true});
+  await rate.fill('0');
+  await preview.getByRole('alert').filter({hasText:'大於零的匯率'}).waitFor();
+  assert.equal(await b('放進 3 筆',preview).isDisabled(),true);
+  assert.equal(await b('存到待確認',preview).isDisabled(),true);
+  await rate.fill('31');
+  await row('另筆退款').locator('.le-a').getByText(/93/).waitFor();
+  assert.match(await row('部分退款').locator('.le-a').innerText(),/145/);
+  await rate.fill('');
+  await row('另筆退款').locator('.le-a').getByText(/90/).waitFor();
   await edit(row('部分退款'));
   await enter('匯率','32');
   await done();
@@ -189,4 +205,36 @@ await withBrowser(async({open})=>{
   assert.equal(await p.evaluate(async rows=>(await import('/chizu/modules/ledger/data.mjs')).total(rows).out,posted),350);
   assert.deepEqual(p.errors,[]);
   console.log('✓ 退款各自換算，缺少匯率才沿用原單，修正後預覽與入帳相符');
+
+  await start(csv(['日期,名稱,金額,幣別,收支,交易編號,原交易編號,匯率',
+    '2026-12-14,另家書局,12,USD,支出,S2,,28',
+    '2026-12-15,首次退回,2,USD,退款,R3,S2,',
+    '2026-12-16,第二次退回,1,USD,退款,R4,S2,34',
+    '2026-12-17,另項消費,6,USD,支出,S3,,']));
+  await row('另家書局').locator('.cz-sel').click();
+  await activeMenu.getByText('購物',{exact:true}).click();
+  await row('另家書局').locator('.cz-sel').getByText('購物',{exact:true}).waitFor();
+  await row('另項消費').getByRole('checkbox').click();
+  const reconcile=preview.getByText('先對帳，保留轉帳候選',{exact:true});
+  await reconcile.click();
+  await preview.getByText(/暫不入帳/).waitFor();
+  assert.equal(await checked(row('另項消費')),'false');
+  assert.match(await row('另家書局').locator('.cz-sel').innerText(),/購物/);
+  assert.match(await row('首次退回').locator('.le-a').innerText(),/56/);
+  assert.match(await preview.locator('footer').innerText(),/246/);
+  await b('存到待確認',preview).click();
+  await preview.waitFor({state:'detached'});
+  const reviewed=await p.evaluate(async()=>{
+    const L=await import('/chizu/modules/ledger/data.mjs');
+    const R=await import('/chizu/modules/ledger/review-data.mjs');
+    const drafts=R.pending();
+    L.setRate('USD',36);
+    const states=[...R.review(drafts).values()].map(x=>x.state).sort();
+    if(states.join(',')!=='ready,refund,refund')return states;
+    const saved=R.post(drafts.map(x=>x.id));
+    return [drafts.length,L.total(saved).out,saved.map(e=>[e.amount,e.rate]).sort((a,b)=>a[0]-b[0])];
+  });
+  assert.deepEqual(reviewed,[3,246,[[1,34],[2,28],[12,28]]]);
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 切換先對帳不重選已排除的交易，常用匯率變動後仍按原單及退款列入帳');
 });

@@ -10,7 +10,7 @@ const money=['amount','debit','credit','rate'];
 const safe=s=>scrubBankText(s).replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,64);
 
 // 左右兩欄分開的帳單只能使用其中一欄。保留正負號和原檔的小數點格式。
-function FixRow({row,map,config,signed,patch,active,close}){
+function FixRow({row,map,config,original,signed,patch,active,close}){
   const fields=editableColumns.filter(key=>map[key]>=0&&!(map.amount>=0&&['debit','credit'].includes(key)));
   const start=Object.fromEntries(fields.map(key=>[key,safe(row[map[key]]??'')]));
   const [values,set]=useState(()=>({...start,...patch}));
@@ -22,12 +22,14 @@ function FixRow({row,map,config,signed,patch,active,close}){
   if(Object.values(delta).some(v=>safe(v)!==v))error='請移除完整卡號、驗證碼或其他敏感資料。';
   else {
     try{
-      const result=toEntries([row],map,config,{signed,edits:new Map([[0,delta]])});
+      const result=toEntries([row],map,config,{signed,validateOnly:true,edits:new Map([[0,delta]])});
       error=result.problems[0]?.why;
       entry=result.out[0];
     }catch(e){error=e.message;}
   }
   const label=entry&&(entry.type==='move'?'轉帳':entry.transferHint?'待對帳':entry.refundOf?'退款':entry.type==='in'?'收入':'支出');
+  const inherit=entry?.refundOf&&!entry.rate&&original?.currency===entry.currency&&
+    original.date<=entry.date&&original.rate>0&&original.rateTo===L.base();
   const change=(k,v)=>set(old=>({...old,[k]:v}));
   const save=()=>{if(!active())return close();if(!error&&entry)close(delta);};
   const invalid=!!error||!entry||!fields.some(k=>values[k].trim()!==(patch?.[k]??start[k]));
@@ -44,7 +46,7 @@ function FixRow({row,map,config,signed,patch,active,close}){
     <p class="cz-dim">${map.amount>=0?'金額請保留原本的正負號。':'收入和支出只填其中一欄。'}${config.decimalComma?'目前用逗號表示小數點。':''}</p>
     <div aria-live="polite" class="le-fix-result">
       ${error?html`<p class="le-warn">${error}</p>`:entry&&html`
-        <b>${label} ${L.fmt(entry.amount,entry.currency)}${entry.currency!==L.base()&&(entry.rate?' ≈ '+L.fmt(entry.amount*entry.rate)+' '+L.base():' · 未換算')}</b>
+        <b>${label} ${L.fmt(entry.amount,entry.currency)}${entry.currency!==L.base()&&(entry.rate||inherit?' ≈ '+L.fmt(entry.amount*(entry.rate||original.rate))+' '+L.base()+(inherit?' · 原單匯率':''):' · 未換算')}</b>
         <span>${entry.date}${entry.time?' '+entry.time:''} · ${entry.currency}</span>
       `}
     </div>
