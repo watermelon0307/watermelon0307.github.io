@@ -80,10 +80,12 @@
         window.WarmthFluid?.policy?.preload===false || navigator.connection?.saveData ||
         window.YWIdn?.isCurrent?.()===false) return;
     const db=window.YWVecMemApp?.db;
-    if (!db?.raw || db.raw.chatIndex || db.raw.searchClosed) return;
+    const owner=db?.raw, epoch=owner?.chatSearchEpoch;
+    if (!owner || owner.chatIndex || owner.searchClosed) return;
     try {
       const module=await import('./chat-search-index.mjs');
-      if (window.YWVecMemApp?.db===db) module.prepare?.(db,id,signal);
+      if (window.YWVecMemApp?.db===db && owner===db.raw && epoch===owner.chatSearchEpoch)
+        module.prepare?.(db,id,signal);
     } catch { /* An old cached worker or a blocked import must not break search. */ }
   }
   // No IME dictionary at boot. Callers get a local scorer, a promise while

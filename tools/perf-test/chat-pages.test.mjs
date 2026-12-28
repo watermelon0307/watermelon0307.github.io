@@ -144,3 +144,46 @@ assert.equal(mark('風<花>風','風',escape),'<mark>風</mark>&lt;花&gt;<mark>
 assert.equal(mark('Ｆｏｏ','foo',escape),'<mark>Ｆｏｏ</mark>');
 assert.equal(mark('e\u0301','é',escape),'<mark>e\u0301</mark>');
 console.log('✓ compact pages, oversized and hidden records, exact Unicode spans',2*cases.size);
+
+// v2 keeps raw text separate from the rowid vector. Literal separator bytes,
+// text resembling metadata and empty text must not cross row boundaries.
+function compact(entries,ids=entries.map((_,i)=>i+1)) {
+  return {keys:[JSON.stringify(ids)],buffers:[Uint8Array.from(entries.flatMap((s,i)=>
+    [...(i?[255]:[]),...new TextEncoder().encode(s)]))]};
+}
+const packed2=worker();
+for(let i=0;i<many.length;i+=512) {
+  const rows=many.slice(i,i+512);
+  const payload=compact(rows.map(({content,caption,sub})=>caption||sub
+    ? JSON.stringify([content,sub,caption]) : 'T'+content),rows.map(x=>x.pos));
+  assert.equal(packed2(payload).visible,rows.length);
+}
+for (const needle of cases) for(const includeCaption of [true,false])
+  assert.deepEqual(packed2({needle,includeCaption}),send({needle,includeCaption}));
+const v2=worker();
+const first=v2(compact(['T漢字','D','T','TL','TD','T[9,"冒充"]',JSON.stringify(['A','轉寫','字幕'])]));
+assert.equal(first.layout,2);
+assert.equal(first.visible,6);
+assert.deepEqual(v2({needle:fold('漢字')}),[1]);
+assert.deepEqual(v2({needle:'轉寫'}),[7]);
+assert.deepEqual(v2({needle:'字幕'}),[]);
+assert.deepEqual(v2({needle:'字幕',includeCaption:true}),[7]);
+assert.deepEqual(v2({needle:'冒充'}),[6]);
+assert.deepEqual(v2({needle:'字  l'}),[]);
+const controls='前\x1e後\x00\uFEFF🎒';
+const another=v2(compact(['T'+controls,'L','T後','D'],[8,9,10,11]));
+assert.equal(another.visible,2);
+assert.deepEqual(v2({needle:controls}),[9,8]);
+assert.deepEqual(v2({needle:'後'}),[9,8,10]);
+for (const bad of [
+  compact(['T字'],[2,3]),compact(['T丟失'],[9007199254740992]),
+  compact(['["缺欄"]']),compact(['{1}']),compact(['D後綴']),
+  compact(['T字','T字'],[1]),compact(Array(193).fill('L')),
+  {keys:[],buffers:[new Uint8Array([84])]}, {keys:['[1]'],buffers:[new Uint8Array([84,192,128])]}
+]) {
+  const index=worker();
+  assert.equal(index(compact(['T前頁'])).visible,1);
+  assert.equal(index(bad),false);
+  assert.equal(index({needle:'前頁'}),null);
+}
+console.log('✓ Complete v2 pages only, exact control characters, raw labels, hidden and oversized rows');

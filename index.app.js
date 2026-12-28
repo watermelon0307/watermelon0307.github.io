@@ -44728,16 +44728,23 @@ async function ywSearchMessages(e, conversation, req) {
   }
   const db = e.db, signal = req.raw.signal, limit = filter || day ? 60 : settings.searchLimit;
   let lookup = '';
-  const owner = db.raw;
+  const owner = db.raw, epoch=owner?.chatSearchEpoch, scope=ywEditScope(e);
+  // The old document may outlive a profile change or a restore. A revoked
+  // search must not fall back to a fresh scan of the old database.
+  const expired=()=>signal.aborted || db!==e.db || owner!==db.raw || owner?.searchClosed ||
+    epoch!==owner?.chatSearchEpoch || gF || ywRestoreTransaction || scope!==ywEditScope(e) ||
+    globalThis.YWIdn?.isCurrent?.()===false;
+  if (expired()) return [];
   if (owner && !owner.inTx) {
     const revision = owner.messageRevision;
     let ids;
     try {
       const {findPositions} = await import("./os/chat-search-index.mjs");
+      if (expired()) return [];
       ids = await findPositions(db,conversation,{signal,needle,includeCaption,where,bindings,limit,
         day:day ? [after,until] : null,indexed:req.query("indexed")!=="0"});
     } catch { /* Missing, older or unsupported module. SQL remains authoritative. */ }
-    if (signal.aborted || db!==e.db || owner!==db.raw || owner.searchClosed) return [];
+    if (expired()) return [];
     if (ids && revision === db.raw.messageRevision && !db.raw.inTx) {
       if (!ids.length) return [];
       where.push("m.rowid IN (SELECT value FROM json_each(?))");
@@ -52728,6 +52735,12 @@ function ywDropListRead() {
 function ywEndListReads() {
   ++ywBootSerial;
   ywDropListRead();
+  const db=globalThis.YWVecMemApp?.db?.raw;
+  if (db) {
+    db.chatSearchEpoch=(db.chatSearchEpoch || 0)+1;
+    db.chatIndex?.close();
+    db.chatIndexTooLarge=null;
+  }
 }
 for (const type of ["yw:owner-leaving","yw:writer-paused","yowen:logout"])
   document.addEventListener(type,ywEndListReads);

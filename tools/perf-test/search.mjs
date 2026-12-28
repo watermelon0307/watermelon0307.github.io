@@ -1,5 +1,33 @@
 // PERF_ONLY=search PERF_CPU=1 PERF_MSGS=10000 PERF_FIXTURE=sqlite node tools/perf-test/perf.mjs
 import assert from 'node:assert/strict';
+// Optional repeatable cold-worker benchmark. The page, SQLite database and
+// module remain loaded. Use PERF_FIXTURE=sqlite, PERF_MSGS=100000,
+// PERF_ONLY=search, PERF_CPU=1, SEARCH_COLD_RUNS=12 [SEARCH_IMPORT=1].
+async function coldWorkers(page,cid,n,imported) {
+  if(!Number.isInteger(n)||n<1||n>50) throw Error('SEARCH_COLD_RUNS must be 1..50');
+  const runs=await page.evaluate(async({cid,n,imported})=>{
+    const db=YWVecMemApp.db, times=[];
+    if(imported) {
+      db.run("UPDATE messages SET meta=? WHERE conversation_id=? AND id GLOB 'perf_*'",
+        JSON.stringify({imported:true,source:'paste'}),cid);
+      await __yuwenLocal.flush();
+    }
+    for(let i=0;i<n;i++) {
+      db.raw.chatIndex?.close();
+      await new Promise(done=>setTimeout(done,80));
+      const start=performance.now();
+      const hits=await __find('第1則');
+      const dt=performance.now()-start;
+      if(hits.length!==1 || hits[0].id!=='perf_1' || !await db.raw.chatIndex?.ready)
+        throw Error('Cold worker did not resolve the first message');
+      times.push(+dt.toFixed(1));
+    }
+    return times;
+  },{cid,n,imported});
+  const sorted=runs.slice().sort((a,b)=>a-b);
+  const q=p=>sorted[Math.ceil(n*p)-1];
+  return {imported,n,p50:q(.5),p75:q(.75),p95:q(.95),runs};
+}
 export async function verifySearch({p,mf,cid,N,errs,sqlite=false}) {
   if(N<200||(!sqlite&&process.env.PERF_FIXTURE!=='sqlite')) throw Error('需要至少 200 則 SQLite 測試訊息');
   const result=await p.evaluate(async ({cid,N})=>{
@@ -28,6 +56,11 @@ export async function verifySearch({p,mf,cid,N,errs,sqlite=false}) {
     return {N,cold,indexMs,n:times.length,p50:q(.5),p95:q(.95),p99:q(.99)};
   },{cid,N});
   console.log('搜尋',result);
+  if(process.env.SEARCH_COLD_RUNS) {
+    if(N<1536 || process.env.PERF_FIXTURE!=='sqlite') throw Error('Use at least 1536 SQLite test messages');
+    result.workers=await coldWorkers(p,cid,Number(process.env.SEARCH_COLD_RUNS),process.env.SEARCH_IMPORT==='1');
+    console.log('重建索引後查到第一則訊息（毫秒）',result.workers);
+  }
   if(process.env.SEARCH_BASELINE) return result;
   if (N>384) assert.notEqual(result.indexMs,null);
   const checks=await p.evaluate(async ({cid,N})=>{

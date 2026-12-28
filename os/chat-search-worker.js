@@ -102,6 +102,49 @@ function appendPage(packed) {
   const [pos,ts]=rows[rows.length-1];
   return {rows:rows.length,visible:visible.length,pos,ts};
 }
+// Layout 2 uses a raw UTF-8 page and a same-order rowid vector. Split on
+// the invalid UTF-8 byte 0xff. An actual U+001E in imported text must not
+// split a message, so decode those rare pages one record at a time.
+function appendCompact(bytes,keys) {
+  if (typeof keys!=='string' || keys.length>12288 || bytes.byteLength>limit) return false;
+  const ids=JSON.parse(keys);
+  if (!Array.isArray(ids) || !ids.length || ids.length>512) return false;
+  let entries;
+  if (bytes.includes(30)) {
+    entries=[];
+    let start=0;
+    for (let next=bytes.indexOf(255);next!==-1;next=bytes.indexOf(255,start)) {
+      if (entries.length>=ids.length) return false;
+      entries.push(decoder.decode(bytes.subarray(start,next)));
+      start=next+1;
+    }
+    entries.push(decoder.decode(bytes.subarray(start)));
+  } else {
+    // These transferred bytes belong to this worker alone. Decode once.
+    for (let i=bytes.indexOf(255);i!==-1;i=bytes.indexOf(255,i+1)) bytes[i]=30;
+    entries=decoder.decode(bytes).split('\x1e');
+  }
+  if (entries.length!==ids.length) return false;
+  const visible=[];
+  for (let i=0; i<ids.length; i++) {
+    const pos=ids[i], row=entries[i];
+    if (!Number.isSafeInteger(pos)) return false;
+    if (row==='D') continue;
+    if (row==='L') {
+      if (outliers.length>=192) return false;
+      outliers.push(pos);
+    } else if (row[0]==='T') {
+      visible.push({pos,content:row.slice(1),sub:'',caption:''});
+    } else {
+      const values=JSON.parse(row);
+      if (!Array.isArray(values) || values.length!==3 || !values.every(x=>typeof x==='string')) return false;
+      const [content,sub,caption]=values;
+      visible.push({pos,content,sub,caption});
+    }
+  }
+  if (!append(visible)) return false;
+  return {visible:visible.length};
+}
 onmessage=({data})=>{
   const {id,batch,needle,includeCaption}=data;
   if (batch || data.packed!=null || data.buffers) {
@@ -110,14 +153,16 @@ onmessage=({data})=>{
       if (data.buffers) {
         if (!Array.isArray(data.buffers) || !data.buffers.length || data.buffers.length>4)
           throw Error('invalid page count');
-        let visible=0;
+        const compact=data.keys!==undefined;
+        if (compact && (!Array.isArray(data.keys) || data.keys.length!==data.buffers.length)) throw Error('incomplete page');
+        let visible=0, index=0;
         for(const part of data.buffers) {
           if (!(part instanceof Uint8Array) || !part.length) throw Error('invalid page');
-          const page=appendPage(decoder.decode(part).replaceAll('\x1e',','));
+          const page=compact ? appendCompact(part,data.keys[index++]) : appendPage(decoder.decode(part).replaceAll('\x1e',','));
           if (!page) throw Error('invalid search block');
           visible+=page.visible;
         }
-        value={visible};
+        value=compact ? {visible,layout:2} : {visible};
       } else value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
     } catch { /* Reject the entire hint on bad UTF-8. SQL remains authoritative. */ }
     if (!value) { overflow=true;pages.length=0;outliers.length=0; }
