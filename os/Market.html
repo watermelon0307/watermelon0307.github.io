@@ -120,7 +120,7 @@
 <script src="wx-themes.js"></script>
 <script src="statusbar.js"></script>
 <script src="market-builtin.js"></script>
-<script src="preferences.js"></script>
+<script src="preferences.js" onerror="try { parent.YWPreferences?.recover?.(window) } catch {}"></script>
 <script src="look-kit.js"></script>
 <script src="market-kit.js"></script>
 <script src="market-picks.js"></script>

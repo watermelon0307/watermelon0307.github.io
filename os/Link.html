@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <script src="../yw-idn.js"></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<script src="preferences.js"></script>
+<script src="preferences.js" onerror="try { parent.YWPreferences?.recover?.(window) } catch {}"></script>
 <title>聯機好友</title>
 <link rel="stylesheet" href="bridge.css">
 <script src="bridge.js" data-page="Link"></script>

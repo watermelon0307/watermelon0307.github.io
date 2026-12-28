@@ -90,6 +90,17 @@ assert.ok(version);
 const document=await readFile(new URL('index.html',root),'utf8');
 assert.equal(document.match(/name="yw-build" content="([^"]+)"/)?.[1],version,
   'Check the build in index.html and sw.js before generating hashes.');
+// Preferences must exist before theme, keyboard and notification scripts.
+// Keep the standalone entry and the small parser-critical copy identical.
+const settingsTag='<script data-source="os/preferences.js">';
+const settings=await readFile(new URL('os/preferences.js',root),'utf8');
+assert.ok(!/<\/script\b/i.test(settings),'Unexpected end tag in preferences');
+assert.equal(document.split(settingsTag).length,2,'Missing or duplicate preferences');
+const settingsBegin=document.indexOf(settingsTag)+settingsTag.length;
+const settingsEnd=document.indexOf('</script>',settingsBegin);
+assert.ok(settingsEnd>settingsBegin);
+const withSettings=document.slice(0,settingsBegin)+'\n'+settings+document.slice(settingsEnd);
+if (!args.length) assert.ok(withSettings===document,'Run node tools/check/offline-carry.mjs --write to refresh preferences');
 const rows=[];
 let size=0;
 for(const path of startup){
@@ -217,6 +228,7 @@ const next=layout.replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(ui
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
+if(withSettings!==document&&args[0]==='--write')await writeFile(new URL('index.html',root),withSettings);
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize)+' bytes');

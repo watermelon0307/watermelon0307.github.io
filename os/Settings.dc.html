@@ -14,7 +14,7 @@
 <link rel="preload" href="skin/motion.js" as="script">
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
-<script src="preferences.js"></script>
+<script src="preferences.js" onerror="try { parent.YWPreferences?.recover?.(window) } catch {}"></script>
 <script src="todo-core.js"></script><!-- 待辦的共用邏輯（和工作空間同一份） -->
 <script src="bridge.js" data-page="Settings"></script>
 <script src="i18n.js"></script>

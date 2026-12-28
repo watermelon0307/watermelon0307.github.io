@@ -33,7 +33,7 @@ try{
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   const chunks=JSON.parse(source.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/academy-index.js',...[...files,...lessons,...chunks].map(row=>row[0])]){
+  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...lessons,...chunks].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -42,7 +42,10 @@ try{
   }
   run();
   assert.equal(await read(),source);
+  await writeFile(doc,header.replace('<script data-source="os/preferences.js">','<script data-source="os/preferences.js">/* stale */'));
+  run([],/refresh preferences/);
   run(['--write']);
+  assert.equal(await readFile(doc,'utf8'),header);
   assert.equal(await read(),source);
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 

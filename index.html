@@ -3,7 +3,185 @@
   <head>
     <meta charset="UTF-8" />
 <script src="./yw-idn.js" data-account-root></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
-<script src="./os/preferences.js"></script>
+<script data-source="os/preferences.js">
+// 設定、短信、來電與主動聯繫共用。讀寫當前身分的現有儲存鍵，避免把整頁舊狀態寫回。
+(function install(root) {
+  'use strict';
+  if (root.YWPreferences) return;
+  // A child whose own script failed can use this same implementation.
+  // Resolve storage, requests and events in that child, never in the shell.
+  function sameProfile(child) {
+    try {
+      const here=window.YWIdn, there=child.YWIdn;
+      return child!==window && child.parent===window && child.location.origin===location.origin &&
+        here?.isCurrent?.() && there?.isCurrent?.() && here.account===there.account && here.scope===there.scope;
+    } catch { return false; }
+  }
+  function recover(child) {
+    if (root!==window || !sameProfile(child)) return false;
+    if (!child.YWPreferences) install(child);
+    return true;
+  }
+  function storage() {
+    if (root!==window && !sameProfile(root)) throw Error('使用者已切換');
+    return root.localStorage;
+  }
+  const key = 'warmth.settings', lowKey = 'warmth.lowpower';
+  function latest() {
+    const raw = storage().getItem(key);
+    if (raw === null) return {};
+    const obj = JSON.parse(raw);
+    if (!obj || Array.isArray(obj) || typeof obj !== 'object') throw Error('設定格式不正確');
+    return obj;
+  }
+  function read() {
+    try { return latest(); }
+    catch (_) { return { notify:false, preview:'name' }; }
+  }
+  function save(patch, missingOnly = false) {
+    try {
+      const data = latest();
+      let changed = false;
+      for (const [field,value] of Object.entries(patch)) {
+        if (['__proto__','constructor','prototype','low'].includes(field) || value === undefined) continue;
+        if ((missingOnly && Object.hasOwn(data,field)) || data[field] === value) continue;
+        data[field] = value;
+        changed = true;
+      }
+      if (!changed) return true;
+      const raw = JSON.stringify(data);
+      storage().setItem(key,raw);
+      const stored = storage().getItem(key) === raw;
+      // A settings page in another window raises 'storage'. An in-shell
+      // privacy change must remove local previews in this window too.
+      if (stored && (patch.preview === 'name' || patch.notify === false)) {
+        try { root.dispatchEvent(new root.Event('yw:notify-privacy')); } catch {}
+      }
+      return stored;
+    } catch (_) { return false; }
+  }
+  // 延用既有鍵，避免舊版與不同入口同時保存兩份偏好。
+  const keys=Object.freeze({
+    send:'warmth.chat.sendKey', layout:'warmth.chat.look.style',
+    character:'warmth.chat.look.character.', desktops:'warmth.local.desktops.'
+  });
+  function value(k, fallback) {
+    try { return storage().getItem(k) ?? fallback; } catch (_) { return fallback; }
+  }
+  function write(k, next) {
+    try {
+      if (next === null) storage().removeItem(k);
+      else storage().setItem(k,next);
+      return storage().getItem(k) === next;
+    } catch (_) { return false; }
+  }
+  function low() { return value(lowKey,'')==='1'; }
+  function setLow(on) { return write(lowKey,on?'1':null); }
+  const chat=Object.freeze({
+    keys,
+    modifier:()=>value(keys.send,'enter')==='mod',
+    setModifier:on=>write(keys.send,on?'mod':'enter'),
+    layout:()=>value(keys.layout,'warmth'),
+    setLayout:id=>write(keys.layout,id==='warmth'?null:id),
+    theme:id=>id ? value(keys.character+id,'') : '',
+    setTheme:(id,code)=>!!id && write(keys.character+id,code || null)
+  });
+  // 靈動島造型：沒設＝跟著主題；'classic'＝經典黑；其他＝固定那一款（代號由 os/island-skins.js 檢查）
+  const islandKey='warmth.island.skin';
+  const island=Object.freeze({
+    key:islandKey,
+    skin:()=>value(islandKey,''),
+    setSkin:id=>write(islandKey,id || null)
+  });
+  function desktopNames(uid,names) {
+    const defaults=['桌面 1','桌面 2'];
+    const legacy='warmth.desktops.names.v1';
+    const k=uid ? keys.desktops+encodeURIComponent(uid) : legacy;
+    const valid=arr=>Array.isArray(arr) && arr.length===2 && new Set(arr).size===2 &&
+      arr.every(x=>typeof x==='string' && x.trim() && x.length<=32);
+    if (names) return valid(names) && write(k,JSON.stringify(names));
+    try {
+      const arr=JSON.parse(value(k,'null'));
+      if(valid(arr))return arr;
+      // 舊版只保存改過的桌面。沿用裝置預設值，新名稱按帳號隔離。
+      const from=uid ? JSON.parse(value(legacy,'null')) : arr;
+      if(!Array.isArray(from))return defaults;
+      const initial=defaults.map((name,i)=>typeof from[i]==='string' && from[i].trim() ? from[i].trim().slice(0,32) : name);
+      return valid(initial) ? initial : defaults;
+    } catch (_) { return defaults; }
+  }
+  function minutes(s, fallback) {
+    const m = /^(\d{1,2}):([0-5]\d)$/.exec(String(s || ''));
+    return m && +m[1]<24 ? +m[1]*60 + +m[2] : fallback;
+  }
+  function notifications() {
+    const s = read(), from = minutes(s.dndFrom,1380), to = minutes(s.dndTo,480);
+    const fmt = n => String(Math.floor(n / 60)).padStart(2,'0') + ':' + String(n%60).padStart(2,'0');
+    return { notify:s.notify !== false, preview:s.preview === 'name' ? 'name' : 'full',
+      dnd:s.dnd !== false, from, to, fromTxt:fmt(from), toTxt:fmt(to) };
+  }
+  function quiet(n = notifications(), date = new Date()) {
+    if (!n.notify || !n.dnd || n.from === n.to) return false;
+    const t = date.getHours()*60 + date.getMinutes();
+    return n.from < n.to ? t >= n.from && t < n.to : t >= n.from || t < n.to;
+  }
+  function migrateMessages(cfg) {
+    if (!cfg) return;
+    const patch = {}, data = read();
+    if (!Object.hasOwn(data,'dnd')) {
+      const hour = (v,d) => Number.isInteger(+v) && +v >= 0 && +v < 24 ? +v : d;
+      const start = hour(cfg.qs,23), end = hour(cfg.qe,8);
+      if (cfg.quiet === false || start !== 23 || end !== 8) {
+        patch.dnd = cfg.quiet !== false;
+        if (start !== end) {
+          patch.dndFrom = String(start).padStart(2,'0') + ':00';
+          patch.dndTo = String(end).padStart(2,'0') + ':00';
+        }
+      }
+    }
+    if (cfg.preview === false) patch.preview = 'name';
+    if ((cfg.low || cfg.rm) && !low() && !setLow(true)) return false;
+    return save(patch,true);
+  }
+  // 只接受後端回覆的 aiChats。尚未完成的讀取不能取代後來的寫入。
+  let version = 0, pending;
+  const current = () => (root===window || sameProfile(root)) && (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
+  function owner() { return root.WOS.draftOwner(); }
+  async function proactive(body) {
+    if (!current()) return {stale:true};
+    const account = owner();
+    if (pending) {
+      if (body) throw Error('另一項設定正在儲存');
+      await pending.catch(()=>{});
+      if (!current() || account !== owner()) return {stale:true};
+    }
+    const turn = ++version;
+    const stale = () => !current() || account !== owner() || turn !== version;
+    const request = root.WOS.api('/api/proactive', body ? {method:'PUT',body} : {});
+    if (body) pending = request;
+    try {
+      const data = await request;
+      if (stale()) return {stale:true};
+      if (!data || (typeof body?.aiChats === 'boolean' && data.aiChats !== body.aiChats)) throw Error('未確認私下聊天設定');
+      const cached = typeof data.aiChats !== 'boolean' || save({priv:data.aiChats});
+      return {data,cached};
+    } catch (error) {
+      if (stale()) return {stale:true};
+      throw error;
+    } finally { if (pending === request) pending = null; }
+  }
+  // 「我的」的在線／隱身＝「誰可以主動找你」的總開關（/api/proactive 的 mode）。
+  // 隱身＝none；回到在線時還原隱身前選的 all／chatted（存在 warmth.settings 的 onlinePrev），沒有就用預設 all。
+  const MODES = ['all','chatted'];
+  async function online(on, current) {
+    if (on === undefined) return proactive();
+    if (!on && MODES.includes(current)) save({onlinePrev:current});
+    const prev = read().onlinePrev;
+    return proactive({mode: on ? (MODES.includes(prev) ? prev : 'all') : 'none'});
+  }
+  root.YWPreferences = Object.freeze({recover,read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
+})(window);
+</script>
 <script src="./yw-composer.js"></script>
 <script src="./os/character-theme.js"></script>
 <link rel="stylesheet" href="./os/character-theme.css">
@@ -167,7 +345,7 @@
 })();
 </script>
     <meta name="theme-color" content="#070d1f" />
-<meta name="yw-build" content="2026-12-28-v1808-preload" />
+<meta name="yw-build" content="2026-12-28-v1809-preferences" />
     <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-dream{background:var(--wos-boot-bg)}html.wos-boot::before,#wos-splash::before{content:"";position:fixed;left:50%;top:42%;z-index:10062;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#F4F7FF,#B9C8F2 46%,#6E84C4 78%,#3B4E8C);box-shadow:0 0 44px rgba(150,180,255,.45),inset -7px -9px 16px rgba(20,30,70,.45);animation:wos-boot-orb 2.6s ease-in-out infinite;pointer-events:none}html.wos-boot::after,#wos-splash::after{content:"WARMTH\A " attr(data-boot);white-space:pre;position:fixed;left:0;right:0;top:calc(42% + 54px);z-index:10062;text-align:center;font:500 11px/2.3 ui-monospace,SFMono-Regular,Menlo,"PingFang TC","Noto Sans TC",sans-serif;letter-spacing:.34em;text-indent:.34em;color:rgba(204,217,246,.78);pointer-events:none}html.wos-boot #wos-splash::before,html.wos-boot #wos-splash::after{display:none}@keyframes wos-boot-orb{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){html.wos-boot::before,#wos-splash::before{animation:none}}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:var(--wos-boot-bg,radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A)}</style>
     <script>(function() {
   var d = document.documentElement;

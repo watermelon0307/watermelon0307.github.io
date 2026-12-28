@@ -8,7 +8,7 @@
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 660 | 244 |
+| warmth.* 鍵名或前綴 | 660 | 248 |
 | API 路徑或前綴 | 373 | 271 |
 | 建表語句中的表名 | 276 | 8 |
 | 常見介面函式名稱 | 11 | 11 |
@@ -91,7 +91,7 @@
 
 ## 共用設定
 
-偵測到 40 個含設定鍵、設定頁引用、共用服務或 data-wos 入口標記的檔案。
+偵測到 47 個含設定鍵、設定頁引用、共用服務或 data-wos 入口標記的檔案。
 
 - 設定頁、短信、網頁通知、來電與主動聯繫共用 [preferences.js](../os/preferences.js)。本機以 warmth.settings 的欄位為準，流暢優先仍由 warmth.lowpower 提供。私下聊天以後端 aiChats 的回應為準。
 - 舊短信偏好只補入缺少的欄位。來電及短信沿用同一套跨午夜時間判斷。網頁推播另保留裝置的預覽同意設定。
@@ -116,7 +116,7 @@
 
 | 種類 | 名稱 | 檔案數 | 前三處引用 |
 |---|---|---:|---|
-| 設定 | `warmth.lowpower` | 34 | os/Forum.dc.html、os/Moments.dc.html、os/Settings.dc.html |
+| 設定 | `warmth.lowpower` | 35 | index.html、os/Forum.dc.html、os/Moments.dc.html |
 | 設定 | `warmth.lang` | 33 | index.app.js、index.html、os/Abyss.html |
 | 設定 | `warmth.ui.tone` | 19 | os/Home.dc.html、os/IconStudio.html、os/Studio.dc.html |
 | 設定 | `warmth.wallpaper` | 18 | os/Home.dc.html、os/IconStudio.html、os/Photos.dc.html |

@@ -1,10 +1,28 @@
 // 設定、短信、來電與主動聯繫共用。讀寫當前身分的現有儲存鍵，避免把整頁舊狀態寫回。
-(function (root) {
+(function install(root) {
   'use strict';
   if (root.YWPreferences) return;
+  // A child whose own script failed can use this same implementation.
+  // Resolve storage, requests and events in that child, never in the shell.
+  function sameProfile(child) {
+    try {
+      const here=window.YWIdn, there=child.YWIdn;
+      return child!==window && child.parent===window && child.location.origin===location.origin &&
+        here?.isCurrent?.() && there?.isCurrent?.() && here.account===there.account && here.scope===there.scope;
+    } catch { return false; }
+  }
+  function recover(child) {
+    if (root!==window || !sameProfile(child)) return false;
+    if (!child.YWPreferences) install(child);
+    return true;
+  }
+  function storage() {
+    if (root!==window && !sameProfile(root)) throw Error('使用者已切換');
+    return root.localStorage;
+  }
   const key = 'warmth.settings', lowKey = 'warmth.lowpower';
   function latest() {
-    const raw = localStorage.getItem(key);
+    const raw = storage().getItem(key);
     if (raw === null) return {};
     const obj = JSON.parse(raw);
     if (!obj || Array.isArray(obj) || typeof obj !== 'object') throw Error('設定格式不正確');
@@ -26,12 +44,12 @@
       }
       if (!changed) return true;
       const raw = JSON.stringify(data);
-      localStorage.setItem(key,raw);
-      const stored = localStorage.getItem(key) === raw;
+      storage().setItem(key,raw);
+      const stored = storage().getItem(key) === raw;
       // A settings page in another window raises 'storage'. An in-shell
       // privacy change must remove local previews in this window too.
       if (stored && (patch.preview === 'name' || patch.notify === false)) {
-        try { root.dispatchEvent(new Event('yw:notify-privacy')); } catch {}
+        try { root.dispatchEvent(new root.Event('yw:notify-privacy')); } catch {}
       }
       return stored;
     } catch (_) { return false; }
@@ -42,13 +60,13 @@
     character:'warmth.chat.look.character.', desktops:'warmth.local.desktops.'
   });
   function value(k, fallback) {
-    try { return localStorage.getItem(k) ?? fallback; } catch (_) { return fallback; }
+    try { return storage().getItem(k) ?? fallback; } catch (_) { return fallback; }
   }
   function write(k, next) {
     try {
-      if (next === null) localStorage.removeItem(k);
-      else localStorage.setItem(k,next);
-      return localStorage.getItem(k) === next;
+      if (next === null) storage().removeItem(k);
+      else storage().setItem(k,next);
+      return storage().getItem(k) === next;
     } catch (_) { return false; }
   }
   function low() { return value(lowKey,'')==='1'; }
@@ -121,7 +139,7 @@
   }
   // 只接受後端回覆的 aiChats。尚未完成的讀取不能取代後來的寫入。
   let version = 0, pending;
-  const current = () => (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
+  const current = () => (root===window || sameProfile(root)) && (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
   function owner() { return root.WOS.draftOwner(); }
   async function proactive(body) {
     if (!current()) return {stale:true};
@@ -155,5 +173,5 @@
     const prev = read().onlinePrev;
     return proactive({mode: on ? (MODES.includes(prev) ? prev : 'all') : 'none'});
   }
-  root.YWPreferences = Object.freeze({read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
+  root.YWPreferences = Object.freeze({recover,read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
 })(window);
