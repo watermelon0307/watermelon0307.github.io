@@ -14,14 +14,17 @@ export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
   return (changed.includes(path) || mode==='voice' && path===playback)?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
-export function setup(source){
+export function setup(source,previous=source){
   const raw=source.split('const STARTUP_COPIES = ')[1].split('; // startup copies')[0];
   const rows=JSON.parse(raw);
   const paths=rows.map(([name])=>name);
-  const regular=paths.filter(path=>!panel.includes(path));
+  // A release with inline WOFF2 subsets cannot have cached separate
+  // font URLs. Check their exact bytes after the first online warm-up.
+  const added=paths.filter(path=>path.startsWith('os/fonts/')&&!previous.includes('"'+path+'"'));
+  const regular=paths.filter(path=>!panel.includes(path)&&!added.includes(path));
   assert.ok(paths.length>=100 && paths.length===new Set(paths).size);
   assert.ok([...panel,outdated].every(path=>paths.includes(path)));
-  return {paths,regular,playbackHash:rows.find(([path])=>path===playback)[2]};
+  return {paths,added,regular,playbackHash:rows.find(([path])=>path===playback)[2]};
 }
 
 async function inspect(chat,missing){
@@ -88,8 +91,8 @@ export async function verify(chat,files,audit){
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   const report=await audit(files.paths.map(path=>'/'+path));
   assert.deepEqual(report.skipped,[]);
-  assert.deepEqual(report.absent.slice().sort(),changed.map(path=>'/'+path).sort());
-  assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length);
+  assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());
+  assert.equal(Object.keys(report.hashes).length,files.paths.length-changed.length-files.added.length);
   return {...report,card};
 }
 export async function reconnected(files,audit){

@@ -14,6 +14,14 @@ window.WarmthI18n.extend({
     'fluid.note': {'zh-Hant': '實際幀率取決於螢幕與場景上限。變更即時儲存。', 'zh-Hans': '实际帧率受屏幕与场景限制。更改自动保存。', 'ja': 'フレームレートは画面とシーンに依存します。変更は自動保存されます。', 'ko': '화면과 장면에 따라 실제 속도가 다릅니다. 자동 저장됩니다.', 'en': 'Display and scene limits apply. Changes save automatically.'},
     'fluid.failed': {'zh-Hant': '無法儲存，請檢查可用空間或瀏覽器權限', 'zh-Hans': '无法保存，请检查可用空间或浏览器权限', 'ja': '空き容量とブラウザの権限を確認してください', 'ko': '저장 공간과 브라우저 권한을 확인하세요', 'en': 'Could not save. Check storage and browser permissions.'},
     'fluid.close': {'zh-Hant': '關閉', 'zh-Hans': '关闭', 'ja': '閉じる', 'ko': '닫기', 'en': 'Close'},
+    'fluid.start.startTimes': {'zh-Hant':"本次啟動耗時",'zh-Hans':"本次启动耗时",'ja':"今回の起動時間",'ko':"이번 시작 시간",'en':"This startup"},
+    'fluid.start.startHelp': {'zh-Hant':"從開啟頁面到首頁就緒。引擎和角色庫會與存檔並行載入，只列出讀檔後仍需等待的時間。",'zh-Hans':"从打开页面到首页就绪。引擎和角色库会与存档并行加载，只列出读档后仍需等待的时间。",'ja':"ページを開いてからホームの準備が整うまで。エンジンとキャラの読込は並行するため、セーブ読込後に残った待ち時間だけを示します。",'ko':"페이지를 열고 홈이 준비되기까지 걸린 시간입니다. 엔진과 캐릭터는 저장 데이터와 동시에 불러오므로 데이터가 준비된 뒤 남은 대기 시간만 표시합니다.",'en':"From navigation to Home ready. The engine and roles load in parallel with the save. Only the wait remaining after the save is counted."},
+    'fluid.start.scripts': {'zh-Hant':"頁面載入至程式啟動",'zh-Hans':"页面加载至程序启动",'ja':"ページ読込〜アプリ起動",'ko':"페이지 로드 후 앱 시작까지",'en':"Page load to app start"},
+    'fluid.start.lock': {'zh-Hant':"等候本機存檔鎖",'zh-Hans':"等待本地存档锁",'ja':"保存ロックの取得",'ko':"로컬 저장 잠금 대기",'en':"Acquire save lock"},
+    'fluid.start.read': {'zh-Hant':"讀取本機存檔",'zh-Hans':"读取本地存档",'ja':"セーブ読込",'ko':"로컬 저장 데이터 읽기",'en':"Read local save"},
+    'fluid.start.dependencies': {'zh-Hant':"等候引擎與角色庫",'zh-Hans':"等待引擎与角色库",'ja':"エンジンとキャラの待ち時間",'ko':"엔진과 캐릭터 준비 대기",'en':"Wait for engine and roles"},
+    'fluid.start.initialize': {'zh-Hant':"初始化主程式",'zh-Hans':"初始化主程序",'ja':"アプリ初期化",'ko':"앱 초기화",'en':"Initialize app"},
+    'fluid.start.desktop': {'zh-Hant':"開啟桌面",'zh-Hans':"打开桌面",'ja':"ホームを開く",'ko':"홈 열기",'en':"Open Home"},
     'fluid.home': {'zh-Hant': '首頁就緒', 'zh-Hans': '首页就绪', 'ja': 'ホーム準備完了', 'ko': '홈 준비', 'en': 'Home ready'},
     'fluid.other': {'zh-Hant': '其他', 'zh-Hans': '其他', 'ja': 'その他', 'ko': '기타', 'en': 'Other'},
     'fluid.success': {'zh-Hant': '成功率', 'zh-Hans': '成功率', 'ja': '成功率', 'ko': '성공률', 'en': 'Success'},
@@ -304,6 +312,12 @@ export function openPanel() {
         </section>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
+      if (data.startup) {
+        const node=section(t('start.startTimes'),t('start.startHelp'));
+        node.classList.add('wf-start');
+        for (const stage of ['scripts','lock','read','dependencies','initialize','desktop'])
+          pair(node,t('start.'+stage),ms(data.startup[stage]));
+      }
       showVitals(data.vitals);
       showCalls(data);
       slowSources(data);

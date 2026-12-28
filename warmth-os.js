@@ -1445,9 +1445,15 @@
     return victim;
   }
   const NO_WARM = new Set(["FirstChat", "NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
+  // A screen with a failed data adapter isn't a usable snapshot. This
+  // also covers immediate re-entry while its closing animation is running.
+  function needsRetry(w) {
+    try { return w.frame.contentDocument?.documentElement?.dataset.wosRetry === "adapter"; }
+    catch { return false; }
+  }
   function park(w) {
     if (!w || w === wins[0]) return;
-    if (NO_WARM.has(w.page) || !w.ready || w.unloaded) { removeWin(w); return; }
+    if (NO_WARM.has(w.page) || !w.ready || w.unloaded || needsRetry(w)) { removeWin(w); return; }
     const old = warm.get(w.page);
     if (old && old !== w) { warm.delete(w.page); removeWin(old); }
     resetWin(w);
@@ -1495,7 +1501,7 @@
   function unpark(page, url) {
     for (const [pending, finish] of closing) {
       if (pending.page !== page) continue;
-      if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && (!url || pending.url===url)) {
+      if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && !needsRetry(pending) && (!url || pending.url===url)) {
         const resumed=finish(true);
         if (resumed) return revisited(resumed);
       } else finish();
@@ -1504,7 +1510,7 @@
     if (!w) return null;
     warm.delete(page);
     clearTimeout(w.warmT);
-    if (w.unloaded || (url && w.url !== url)) { removeWin(w); return null; }
+    if (w.unloaded || needsRetry(w) || (url && w.url !== url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
     if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }

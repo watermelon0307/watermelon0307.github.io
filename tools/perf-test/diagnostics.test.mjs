@@ -27,6 +27,27 @@ const snapshot=()=>JSON.parse(JSON.stringify(stats.snapshot()));
 assert.equal(snapshot().vitals,undefined);
 assert.equal(snapshot().models,undefined);
 assert.equal(snapshot().requests,undefined);
+// No User Timing, missing phases or inconsistent order must never become
+// made-up zeroes, negative numbers or a failure to render diagnostics.
+assert.equal(snapshot().startup,undefined);
+stats.note('home',120);
+assert.equal(snapshot().startup,undefined);
+const boot={lock:60,save:61,engine:72,app:80,ready:101};
+env.performance.getEntriesByName=(name,type)=>{
+  assert.equal(type,'mark');
+  const step=name.slice('warmth:boot:'.length);
+  return step in boot ? [{startTime:boot[step],detail:hidden},{startTime:9999}] : [];
+};
+assert.deepEqual(snapshot().startup,{scripts:60,lock:1,read:11,dependencies:8,initialize:21,desktop:19});
+boot.app=50;
+assert.equal(snapshot().startup,undefined);
+boot.app=NaN;
+assert.equal(snapshot().startup,undefined);
+delete boot.app;
+assert.equal(snapshot().startup,undefined);
+env.performance.getEntriesByName=()=>{throw new Error(hidden);};
+assert.equal(snapshot().startup,undefined);
+delete env.performance.getEntriesByName;
 let calls=0,reply,handlers=[];
 const local=readCalls({fetch(){calls++;return reply();}});
 const path='/api/conversations/'+hidden+'/messages?search='+hidden;

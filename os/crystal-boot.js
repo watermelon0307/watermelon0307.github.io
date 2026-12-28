@@ -607,7 +607,9 @@
       if (e.data.drawn) drawing = false;
     };
     var canvas = cv.transferControlToOffscreen();
-    renderer.postMessage({canvas:canvas, fonts:W.WarmthSceneFonts(true)}, [canvas]);
+    Promise.resolve(W.WarmthSceneFonts.ready).then(function () {
+      if (worker === renderer) renderer.postMessage({canvas:canvas, fonts:W.WarmthSceneFonts(true)}, [canvas]);
+    }).catch(fail);
   }
   function prepare() {
     if (ready) return ready;

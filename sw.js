@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1764-draft";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1771-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -33,7 +33,7 @@ const ALBUM_BUNDLE = [
 ];
 const WORLD_BUNDLE = ["os/WorldBook.html", "os/vecmem.js", "os/world-engine.js", "os/world-studio.js", "os/context-menu.js", "os/world-studio.css"];
 const SETTINGS_BUNDLE = [
-  "os/Settings.dc.html", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-availability.mjs", "os/agenda-holds.mjs", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/demo-chars.js", "os/badge.js", "os/me-avatar.js", "os/me/me.css", "os/me/text.js", "os/me/hub.js", "os/me/profile.mjs", "os/me/friends.mjs", "os/me/desk.mjs", "os/me/wallet.mjs", "os/tasks.js", "os/fluid.js", "os/daybook.js", "os/daybook.css", "os/duo-cfg.js",
+  "os/Settings.dc.html", "os/adapt/settings.js", "os/preferences.js", "os/todo-core.js", "os/todo-editor.css", "os/agenda-availability.mjs", "os/agenda-holds.mjs", "os/agenda-browser.mjs", "os/agenda-ics.mjs", "os/agenda-import.mjs", "os/agenda-import-panel.mjs", "os/agenda-sheet.mjs", "os/agenda-export.mjs", "os/settings-hub.js", "os/demo-chars.js", "os/badge.js", "os/me-avatar.js", "os/me/me.css", "os/me/text.js", "os/me/hub.js", "os/me/profile.mjs", "os/me/friends.mjs", "os/me/desk.mjs", "os/me/wallet.mjs", "os/tasks.js", "os/fluid.js", "os/daybook.js", "os/daybook.css", "os/duo-cfg.js",
   "os/fluid-panel.js", "os/fluid-panel.css", "os/recovery.js", "os/recovery.css",
   "os/skin/Settings.css", "os/sing-settings.js"
 ];
@@ -87,7 +87,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",138634,"6d70f205ec01a8911a689e3b2b727a47578be7ca0df66b8cf0810697550ff212"],
+  ["os/bridge.js",142225,"93514b97174c6f21dec4e98af35468c976be6da84362eb315ffb68dc87f2d336"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -164,10 +164,44 @@ const MEMFILE_BUNDLE = ["os/MemFile.html", "os/memfile.css", "os/memfile.js"];  
 const LIFE_BUNDLE = ["os/LifeFile.html", "os/lifefile.css?v=20261221topic", "os/lifefile.js?v=20261221find", "os/skin/LifeFile.css"];
 const TA_PHONE_BUNDLE = ["os/TaPhone.html", "os/ta-phone.css", "os/ta-phone.js", "os/skin/TaPhone.css"];
 const DREAM_BUNDLE = ["os/Dream.html", "os/dream.css?v=20261217b", "os/dream-store.js?v=20261221grant", "os/dream.js?v=20261221grant", "os/dream-sharing.mjs", "os/skin/Dream.css"];
-const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
+// Shared adapter helpers stay in the shell. Page modules follow their
+// document across upgrades, including visits saved by pre-split versions.
+const LETTERS_PAGE = ["os/Letters.dc.html", "os/adapt/letters.js", "os/skin/Letters.css"];
+const PLAYER_PAGE = [
+  "os/Music.dc.html", "os/adapt/music.js", "os/skin/Music.css",
+  "os/music-lyrics.js", "os/music-3d.js", "os/music-styles.js", "os/music-gramo3d.js"
+];
+const MOMENTS_PAGE = [
+  "os/Moments.dc.html", "os/adapt/moments.js", "os/skin/Moments.css",
+  "os/skin/moments-wechat.css", "os/skin/moments-social.css", "os/alts-moments.js",
+  "os/moments-social.js", "os/moments-wechat.js", "os/moments-live.js"
+];
+const CLOCK_BUNDLE = ["os/Clock.dc.html", "os/adapt/clock.js", "os/clock3d.js", "os/slash.js", "os/skin/Clock.css"];
 // 用過 ANGEL.NET 才保留整套程式，斷網可管理分享權限。無影音串流、使用者貼文或 API 快取。
+// Feed / profile pages and the original portrait picker share these
+// static assets. Never prewarm an unopened app or scan private uploads.
+const PORTRAIT_FILES = [
+  ["avatars/angel-a01.webp",11024,"a1717cce624c34e8856136ddb60559d00efe35346ab8a0b4149249a0d0ecd928"],
+  ["avatars/angel-a02.webp",16734,"86c120924da334d0ab29eae09ec3fc2ff2e4671cbb8dc41190704548491a7654"],
+  ["avatars/angel-a03.webp",9530,"fec5be674b19c9f1bdc9de1ace9a10191d11e3d6c1432c1171a861e1c19c6b6b"],
+  ["avatars/angel-a04.webp",10136,"e236c158a50a5ad548c3c26b26abc70265d5d086455da98ae76f6046c6edd9c0"],
+  ["avatars/angel-a05.webp",9954,"4862035afd0266d1a35f330b83c2be1dffdf2fa6b9f11f20ec8cee34fb2057fa"],
+  ["avatars/angel-a06.webp",10122,"b8e7604002a49058fc7d33803d70ea26a3811bd5017f2c38e90b536783ce358c"],
+  ["avatars/angel-a07.webp",3896,"c53ce35e23b32560d21de32674fb497256eea9cc2543d9193d10fbcfe10535fc"],
+  ["avatars/angel-a08.webp",6540,"d4c628c64436ff33061f7d1cdc69e56636adc2dd5713426190472ef0fea1ad08"],
+  ["avatars/angel-a09.webp",10992,"82d870a677129011f5e2c5e72c97e66d4b934acfd15b11d658116dd9e62f1806"],
+  ["avatars/angel-a10.webp",8856,"a1244e4f323276747d0c52d94a43e8e16f70aaabd96b215b7d97d1acc243a810"],
+  ["avatars/angel-a11.webp",9592,"9fabb1b5e5fa4df5a9cd4f8901f966dcc4862945bd6dc7a96b698a9873c187a3"],
+  ["avatars/angel-a12.webp",4214,"a99d27c40d18762ba4fea4c86bd15ece0016b573328da6c6378ef2e6c88db9b7"],
+  ["avatars/angel-a13.webp",4980,"4fcb556c69bfa5d43fa325991a1780fc1d1642758c38fe4da86dff10da00279c"],
+  ["avatars/angel-a14.webp",8164,"19a18560011a2fb41a45741ef43fcce2d488e32cedca63a674ff07908c0d547b"],
+  ["avatars/angel-a15.webp",5276,"c13505fcdd4f415f6554dfdac92a1e5ad2b34ca7ec2f6396f1aedda08fd3da77"],
+  ["avatars/angel-a16.webp",7718,"942c4dd5efa04e0275dec63e592a1036a1967aadd13e42fc273f4b5d9fce3067"]
+];
+const ANGEL_PORTRAITS = PORTRAIT_FILES.map(row=>row[0]);
+const PORTRAIT_PINS = new Map(PORTRAIT_FILES.map(row=>[new URL(row[0], SCOPE).href,row]));
 const ANGEL_BUNDLE = [
-  "os/Angel.html", "os/ncm-client.js", "os/angel/angel.css?v=20261222myday",
+  "os/Angel.html", ...ANGEL_PORTRAITS, "os/ncm-client.js", "os/angel/angel.css?v=20261222myday",
   "os/air/dial.css", "os/air/dial.mjs", "os/air/dial-plan.mjs", "os/air/dial-engine.mjs", "os/air/dial-point.mjs", "os/air/dial-carry.mjs",
   "os/air/carry.mjs", "os/air/album.css", "os/air/album.mjs","os/air/album-list.mjs","os/air/mixdown.mjs", "os/air/story.css", "os/air/letters.mjs", "os/air/cue-index.mjs", "os/air/repeat.mjs", "os/air/story.mjs","os/air/offline-story.mjs","os/air/original.mjs",
   "os/angel/an-core.js?v=20261221slots", "os/angel/an-feed.js?v=20261221visit", "os/angel/an-people.js?v=20261217contacts1",
@@ -257,6 +291,9 @@ const SCENE_SHARED = ["os/scenes/runtime.mjs", "vendor/three/warmth-r186.mjs"];
 const COIN_SCENE = ["os/scenes/coin.mjs", ...SCENE_SHARED];
 const MAP_SCENE = ["os/scenes/views.mjs", ...SCENE_SHARED];
 const APP_REOPEN = [
+  [...LETTERS_PAGE, "os/letter-box.js"],
+  [...PLAYER_PAGE, "os/ncm-client.js", "os/music-shelf.js", "os/music-feel.js", "os/music-local.js", "os/music-net.js", "os/music-src.js"],
+  [...MOMENTS_PAGE, "os/char-alts.js", "os/favorites.js"],
   COIN_SCENE, MAP_SCENE,
   FIRST_CHAT_BUNDLE, VITALS_BUNDLE,
   [...LINK_BUNDLE, SHARED_REVIEW, "os/group-look.css","os/group-look.js"],
@@ -282,7 +319,7 @@ const APP_REOPEN = [
   [...ANGEL_BUNDLE,"os/myapps.js",VOICE_OUTPUT,"os/air/music.mjs","os/shared/uuid.mjs",...WORKSPACE_BUNDLE,"os/mood-store.js","os/album-store.js"],
   NOCTURNE_BUNDLE, READ_BUNDLE, SCHEDULE_BUNDLE, GIFTS_BUNDLE, LIFE_BUNDLE, MEMFILE_BUNDLE, [...GROUPCALL_BUNDLE,"os/chat-err.js","os/chat-err.css","os/group-turns.mjs"], TA_PHONE_BUNDLE, [...CLOCK_BUNDLE,"os/demo-chars.js"], [...DREAM_BUNDLE,"os/rating.js"]
 ];
-// 聊天擴充由 adapters.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
+// 聊天擴充由 adapt/chat.js 動態載入。換版若只保留 Main，斷網時會少了封檔、
 // 回覆版本等功能。第一個檔案是各組的入口，舊版已存過才保留這組。
 // 題庫另算，避免只打開聊天室就下載整份資料。
 const CHAT_REOPEN = [
@@ -306,7 +343,7 @@ const CHAT_REOPEN = [
 const DREAM_SKINS = ["abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/skin/dream-" + id + ".css");
 // 靈動島造型：一款一個小檔，用到才下載（不在 yw-warm 裡），這台裝置存過的那幾款換版時保留。
 const ISLAND_SKINS = ["warmth","glass","letter","lace","pixel","rain","mono","sprout","doodle","tears","dialup","skywin","candywin","capsule","scrapdot","scrapbow","crystal","bluefly","jadedesk","liquid","riso","ribbon","tide","syrup","syrupmint","onyx","curtain","snow","street","grove","chapel","custard","pocket","soda","green","sky","ink","butter","plane","lime","dusk","night","mint","abyss","vapor","christmas","valentine","gothic","amethyst"].map(id => "os/island-skins/" + id + ".css");
-const LAZY_REOPEN = [...CHAT_REOPEN, ...DREAM_SKINS.map(path => [path]), RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE, CITY_TABLE, ...ISLAND_SKINS.map(path => [path])];
+const LAZY_REOPEN = [...CHAT_REOPEN, ...ANGEL_PORTRAITS.map(path=>[path]), ...DREAM_SKINS.map(path => [path]), RENDER_2D, RENDER_3D, [WEATHER_CORE], WEATHER_CODE, CITY_TABLE, ...ISLAND_SKINS.map(path => [path])];
 // Public files for optional chat layouts. Never enumerate the previous
 // cache or request the other layouts just because one was opened.
 // Generated by tools/check/offline-carry.mjs.
@@ -415,8 +452,14 @@ const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"
 // the exact compressed bytes pinned by this release.
 const ROLE_PACK = ["roles/packs/9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1.bin",1239383,"9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1"];
 const ROLE_URL = new URL(ROLE_PACK[0], SCOPE).href;
+// This style used to ship inside the base CSS, including two copies of its
+// wall. Keep all three originals available on upgrade and idle warm-up.
+const APPLE_FILES = [["os/skin/green-apple/wall-a64aaa16eb54.webp",21702,"a64aaa16eb543583d4fb54ed1ee5c5628140914b7d5a3afc984dfda8f02a1a77"],["os/skin/green-apple/apple-1db719bc80bd.webp",6120,"1db719bc80bd6482412c8e4620092ea76208ac866e6b5f01b5599eafddc34bdd"],["os/skin/green-apple/header-d2c5fde301a6.webp",41072,"d2c5fde301a64596a058b4bc69e88f34ec1bc17d4672864d2b20f49542751413"]];
+const APPLE_ART = APPLE_FILES.map(row=>row[0]);
+const EXACT_PUBLIC = new Map([[ROLE_URL, ROLE_PACK], ...PORTRAIT_PINS,
+  ...APPLE_FILES.map(row=>[new URL(row[0], SCOPE).href,row])]);
 const SHELL_LIST = [
-  ROLE_PACK[0],
+  ROLE_PACK[0], ...APPLE_ART,
   "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE.filter(path => !SETTINGS_BUNDLE.includes(path)), ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
@@ -444,7 +487,7 @@ const SHELL_LIST = [
   "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
   "os/island.css", "os/island.js", "os/island-skins.js", ...ISLAND_SKINS, "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
-  "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261216a", "os/crystal-boot.js?v=20261216a",
+  "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261228fonts", "os/crystal-boot.js?v=20261228fonts",
   // 主畫面
   ...WORLD_BUNDLE,
   "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/prepare.js", "os/manor/cutaway.js", "os/space-store.js",
@@ -457,10 +500,14 @@ const SHELL_LIST = [
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/icons.js", "os/adapters.js", "bluu/img/launcher-192.png", "os/letter-box.js", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  // The two opening pages no longer embed duplicate font files.
+  "os/fonts/warmth-serif-300.woff2", "os/fonts/warmth-serif-400.woff2", "os/fonts/cormorant-garamond-500.woff2",
+  "os/fonts/cormorant-garamond-400-italic.woff2", "os/fonts/cormorant-garamond-500-italic.woff2", "os/fonts/playfair-display-400.woff2",
+  "os/fonts/playfair-display-600.woff2", "os/fonts/playfair-display-400-italic.woff2", "os/fonts/pinyon-script-400.woff2",
   "os/fonts/jost-300.woff2", "os/fonts/jost-400.woff2", "os/fonts/jost-500.woff2", "os/fonts/cormorant-garamond-300.woff2", "os/fonts/cormorant-garamond-400.woff2", "os/fonts/playfair-display-900.woff2",
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
-  "os/Main.dc.html", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["app","glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
+  "os/Main.dc.html", "os/adapt/chat.js", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["app","glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
   "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
   "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-memfile.css", ...FIRST_CHAT_BUNDLE, ...VITALS_BUNDLE,
   ...COIN_SCENE, MAP_SCENE[0], "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
@@ -474,7 +521,7 @@ const SHELL_LIST = [
   // 角色搜尋（聊天的「角色」分頁、主畫面的「角色搜尋」；取代舊的角色庫 library.js／char-lib-ui.js）
   "os/Library.html", "os/library.css", "os/library-community.css", "os/library-community.js", "os/rating.js", "os/char-card.js", "os/skin/Library.css",
   "os/hub.css", "os/hub-glass.css", "os/hub-blind.css", "os/hub-data.js", "os/hub-engine.js", "os/hub-ui.js", "os/hub-views.js", "os/hub-blind.js", "os/voice-stream.js", "os/chat-voice.js", "os/chat-voice.css", "os/chat-forms.js", "os/chat-forms.css", "os/chat-taisho.js", "os/chat-taisho.css", "os/chat-real.js", "os/vn.js", "os/vn.css", "os/state-engine.js", "os/mood-store.js",
-  "os/Moments.dc.html", "os/skin/Moments.css",
+  ...MOMENTS_PAGE, ...LETTERS_PAGE, ...PLAYER_PAGE,
   // 內建輸入法的程式（很小）；詞庫與筆畫資料不在這裡——第一次選到那個輸入法才下載，由 os/ime/ime.js 自己存在 yw-ime-data
   "os/diary-vault.js", "os/ja-reading.js", "os/ime/ime.js", "os/ime/zh.js", "os/ime/ja.js", "os/ime/ko.js", "os/ime/hw.js", "os/ime/hw-worker.js",
   ...FLOW_BUNDLE, "vendor/fflate/fflate.umd.js", "os/mcp-vault.js",
@@ -490,6 +537,9 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   // The cloud save picker imports this helper before any optional app opens.
   if (path === "os/shared/markup.mjs") return true;
   if (COIN_SCENE.includes(path) || MAP_SCENE.includes(path)) return false;
+  if (LETTERS_PAGE.includes(path) || PLAYER_PAGE.includes(path)) return false;
+  // Keep the previously available offline feed, but don't warm extra themes.
+  if (MOMENTS_PAGE.includes(path)) return path === MOMENTS_PAGE[0] || path === "os/adapt/moments.js" || path === "os/skin/Moments.css";
   if (VITALS_BUNDLE.includes(path) || FIRST_CHAT_BUNDLE.includes(path) || OST_BUNDLE.includes(path) || SHORTCUTS_BUNDLE.includes(path) || WEATHER_CODE.includes(path)) return false;
   if (STUDIO_PATH.includes(path) || RENDER_2D.includes(path) || RENDER_3D.includes(path)) return false;
   if (FLOW_BUNDLE.includes(path) || DREAM_SKINS.includes(path)) return false;
@@ -605,7 +655,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1764-draft";
+const STARTUP_VERSION = "2026-12-28-v1771-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -640,6 +690,15 @@ const STARTUP_COPIES = [
   ["os/fonts/jost-300.woff2",9876,"4755701d1a52180592b7619acd5f7f7852beb54adb7ee282ea8ad1d1bcfb2ae6"],
   ["os/fonts/jost-400.woff2",9404,"f94cffda16515fbb1667a2662d6b46f5610a942fd02fe88d67ff98f776288962"],
   ["os/fonts/jost-500.woff2",10476,"98dce4f076fe71a123a7cd44470e6f05e969cb6d7c9b2717766ad103e3597297"],
+  ["os/fonts/warmth-serif-300.woff2",131820,"83c78dcc021bc192bbb33c0ff00c47af8c072a65e4348885932a8a75cb151804"],
+  ["os/fonts/warmth-serif-400.woff2",133112,"5a76572381a2e8285c7e239a39caf670983c96337bb6b356c89556dcc16287c5"],
+  ["os/fonts/cormorant-garamond-500.woff2",23312,"8197bf53615ddc8c423f444c7f0eec63b7fa0ba093fcfbec60dfdd28429b0fc8"],
+  ["os/fonts/cormorant-garamond-400-italic.woff2",23660,"e48e58027030df56869b795ca6f19b7012158275f7ad7cde1900b4a0b68d02e2"],
+  ["os/fonts/cormorant-garamond-500-italic.woff2",23924,"4fb55a7a6d564d428061fe12c82c896264bcc8b7f0b52840bf88e0db5b91256f"],
+  ["os/fonts/playfair-display-400.woff2",21856,"1fe9ad5d8b2ebd8ecb8fbd05bed1e3fdfa52dae3f1a04e1c219918442fe9394d"],
+  ["os/fonts/playfair-display-600.woff2",23228,"5d2286941a6b02a29387efa94809a064f8917598eafa67b938261cf13bb887cd"],
+  ["os/fonts/playfair-display-400-italic.woff2",21884,"eabce94d4a69e439cd050755c31f9894ac8a78f93e58b063c6c01f370474e1de"],
+  ["os/fonts/pinyon-script-400.woff2",39044,"3e1f69a201572cad4aabea7ccf720f093a7dbc005380b2a1b89e0b94476d3e42"],
   ["os/bond.js",40621,"07b83986837452717ff45e8ddb9bcc875d4a6715086b974f010198740f282bda"],
   ["os/char-alts.js",31701,"9be10e471bc446d1afdbb2814fc818061bf3d80a456f6f4ba7bd7c651c03dceb"],
   ["os/char-gone.js",11982,"46afc088f71fd6bdc9a55c63f6fd7cb5bacdea7cc23b22f2935273c0d087bc2d"],
@@ -736,7 +795,7 @@ const REOPEN = [
   "os/chat-plus.js", "os/chat-plus.css", "os/chat-pics.js", "os/chat-pics.css", "os/voice-stream.js", "os/statusbar.js", "os/ime/ime.js",
   "yw-mind.js", "yw-memfile.js", "yw-chapters.js", "yw-clip.js", "yw-pay-ask.js", "yw-persona.js", "yw-percept.js", "yw-official.js", "yw-cores.js", "yw-len.js",
   "yowen-id.js", "yowen-auth-config.js", "yowen-supabase.js", "vendor/supabase-js.2.119.2.js",
-  "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/bridge.js", "os/bridge.css",
+  "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/adapt/chat.js", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
   "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
@@ -745,7 +804,7 @@ const REOPEN = [
   "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
   "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js",
   // A failed core update should not download a new catalog unnecessarily.
-  ROLE_PACK[0]
+  ROLE_PACK[0], ...APPLE_ART
 ].map(p => new URL(p, SCOPE).href);
 // A failed upgrade may already have downloaded the large public bundle.
 // A separate URL keeps it out of normal lookups, including older workers'
@@ -841,6 +900,9 @@ async function installShell() {
   }
   // 先前的網路優先版本仍可使用，下一次更新檢查再試。不能為了安裝新程式
   // 擠掉本機資料，也不在省流量模式下主動下載主程式。
+  // The mandatory role catalog needs Web Crypto on every upgrade.
+  // Leave the previous worker active without downloading a doomed update.
+  if (!self.crypto?.subtle) throw Error("Incomplete public catalog");
   if (self.navigator?.connection?.saveData) throw Error("Offline update deferred");
   if (await lowSpace()) {
     if (names.includes(RETRY_CACHE)) await clearRetry();
@@ -887,9 +949,15 @@ async function installShell() {
   const retry=await retryCore(names,cache);
   const checked=[];
   let index = 0, saveCore = false;
-  const voiceUrl=new URL(VOICE_OUTPUT,SCOPE).href;
-  const voicePin=VERSION===STARTUP_VERSION && self.crypto?.subtle &&
-    STARTUP_COPIES.find(row=>row[0]===VOICE_OUTPUT);
+  // Previously optional startup resources become mandatory when one of
+  // their consumers is restored. Reuse only the exact public bytes.
+  const startupPins=new Map();
+  if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
+    for (const row of STARTUP_COPIES) {
+      if (row[0]===VOICE_OUTPUT || row[0]==="os/char-alts.js")
+        startupPins.set(new URL(row[0],SCOPE).href,row);
+    }
+  }
   async function download(url) {
     const style=layoutPins.get(url);
     if (style && VERSION===STARTUP_VERSION && self.crypto?.subtle) {
@@ -898,18 +966,19 @@ async function installShell() {
       await cache.put(...pair);
       return;
     }
-    const pin=url===ROLE_URL ? ROLE_PACK : ACADEMY_PINS.get(url);
+    const pin=EXACT_PUBLIC.get(url) || ACADEMY_PINS.get(url);
     if (pin) {
       const pair=await resolvePinnedFile(pin,previousFile,controller.signal);
-      if (!pair || controller.signal.aborted) throw Error(url===ROLE_URL ? "Incomplete public catalog" : "Incomplete academy course");
+      if (!pair || controller.signal.aborted) throw Error(url===ROLE_URL ? "Incomplete public catalog" : EXACT_PUBLIC.has(url) ? "Incomplete public artwork" : "Incomplete academy course");
       await cache.put(...pair);
       return;
     }
-    if (url===voiceUrl && voicePin) {
+    const sharedPin=startupPins.get(url);
+    if (sharedPin) {
       // 若舊版程式完全相同，連驗證請求也不必送。內容有變時，
       // 只有本版雜湊相符的公開副本才可加入即將啟用的快取。
-      const pair=await resolvePinnedFile(voicePin,previousFile,controller.signal);
-      if (!pair || controller.signal.aborted) throw Error("Offline voice update incomplete");
+      const pair=await resolvePinnedFile(sharedPin,previousFile,controller.signal);
+      if (!pair || controller.signal.aborted) throw Error("Shared startup update incomplete");
       await cache.put(...pair);
       return;
     }
@@ -1265,8 +1334,9 @@ async function checkedRecently(entry,url,hit) {
   const age=Date.now()-entry[0];
   return age>=0 && age<WARM_AGE && entry[1]===await warmKey(url,hit);
 }
-async function roleMatches(file,signal=new AbortController().signal) {
-  return !!file && !!(await pinnedFile(ROLE_PACK,async()=>file,signal).catch(()=>null));
+async function exactMatch(url,file,signal=new AbortController().signal) {
+  const row=EXACT_PUBLIC.get(url);
+  return !!file && !!row && !!(await pinnedFile(row,async()=>file,signal).catch(()=>null));
 }
 
 async function warm() {
@@ -1284,8 +1354,8 @@ async function warm() {
       const index=i++, url=WARM_LIST[index];
       try {
         let hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
-        if (url===ROLE_URL && hit) {
-          if (await roleMatches(hit)) continue;
+        if (EXACT_PUBLIC.has(url) && hit) {
+          if (await exactMatch(url,hit)) continue;
           hit=null;   // Do not send validators for damaged bytes.
         }
         if (hit && (fresh(hit,WARM_AGE) || (checked[index] && await checkedRecently(checked[index],url,hit)))) continue;
@@ -1300,7 +1370,7 @@ async function warm() {
         const control=new AbortController();
         const expire=()=>{ stopped=true;control.abort(); };
         let timer=setTimeout(expire,15000);
-        const options=url===ROLE_URL ? {credentials:"omit",mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer"} :
+        const options=EXACT_PUBLIC.has(url) ? {credentials:"omit",mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer"} :
           hit ? {headers:cond(hit)} : {cache:"no-cache"};
         const job=(async()=>{
           const res=await fetch(url,{...options,signal:control.signal});
@@ -1311,7 +1381,7 @@ async function warm() {
           }
           if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
           timer=setTimeout(expire,120000);
-          if (url===ROLE_URL && !await roleMatches(res,control.signal)) return;
+          if (EXACT_PUBLIC.has(url) && !await exactMatch(url,res,control.signal)) return;
           await cache.put(url,res);
         })();
         inflight.set(url, job);
@@ -1364,7 +1434,7 @@ async function reopenFromShell(key) {
   try {
     const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
     if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
-    if (key===ROLE_URL && !await roleMatches(entry)) return null;
+    if (EXACT_PUBLIC.has(key) && !await exactMatch(key,entry)) return null;
     if (!startup && !variesByEncoding(entry)) return null;
     shellC = null;
     return entry;
@@ -1405,7 +1475,7 @@ async function keep(url, res) {
     const len = +(res.headers.get("Content-Length") || 0);
     // 未壓縮的主程式已超過 12 MiB。只允許精確的主程式網址例外。
     if (len > (url === CORE_APP ? 24 : 12) * 1024 * 1024) return;
-    if (url===ROLE_URL && !await roleMatches(res)) return;
+    if (EXACT_PUBLIC.has(url) && !await exactMatch(url,res)) return;
     const shell = IN_SHELL.has(url);
     if (!shell && await lowSpace()) return;
     const cache = await (shell ? shellCache() : pagesCache());
@@ -1556,8 +1626,8 @@ async function page(event, req, url) {
 async function asset(event, req, url) {
   const key = url.href;
   let hit = await lookup(key);
-  if (key===ROLE_URL && hit) {
-    if (!await roleMatches(hit)) hit=null;
+  if (EXACT_PUBLIC.has(key) && hit) {
+    if (!await exactMatch(key,hit)) hit=null;
     else if (req.cache==="default") return hit;
   }
   const offline=self.navigator?.onLine===false;

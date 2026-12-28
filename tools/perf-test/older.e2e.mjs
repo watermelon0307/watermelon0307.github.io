@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* 長對話：只裝最新 60 則，往上翻再補 · 在真的瀏覽器裡走一遍（Playwright／Chromium）
    用法：node tools/perf-test/older.e2e.mjs（CHAT_SHOTS=資料夾 可以指定截圖位置）
-   檢查 os/adapters.js 的 __loadOlder／__trimThread 和 os/chat-scroll.js 的「往上翻再補」：
+   檢查 os/adapt/chat.js 的 __loadOlder／__trimThread 和 os/chat-scroll.js 的「往上翻再補」：
    打開 340 則的對話只裝最新 60 則、釘在最新一則；往上滑快到頂時一頁一頁補更早的，畫面不跳、
    順序對、不重複不漏，補到第一則就不再問；回到最新或離開聊天室會收回只留 60 則；
    停在最新聊天時不會亂補；多選時不收。

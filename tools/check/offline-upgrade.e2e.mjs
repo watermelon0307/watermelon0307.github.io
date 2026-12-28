@@ -13,6 +13,18 @@ const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
 const packChecks=process.env.OFFLINE_CATALOG==='1';
+const adapterChecks=process.env.OFFLINE_ADAPTERS==='1';
+const art=process.env.OFFLINE_APPLE==='1';
+const styleFiles=JSON.parse(current.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path);
+const styleUsed=art && (await readFile(resolve(previous,'sw.js'),'utf8')).includes('const APPLE_FILES =');
+const portraits=process.env.OFFLINE_PORTRAITS==='1';
+const portraitsUsed=portraits && (await readFile(resolve(previous,'sw.js'),'utf8')).includes('const ANGEL_PORTRAITS');
+const images=Array.from({length:16},(_,i)=>'avatars/angel-a'+String(i+1).padStart(2,'0')+'.webp');
+const pages=adapterChecks?['Clock','Letters','Music','Moments'].map(page=>'os/'+page+'.dc.html'):[];
+if(portraits)pages.push('os/Angel.html');
+if(portraitsUsed)pages.push(...images);
+if(styleUsed)pages.push(...styleFiles);
+const modules=['chat','settings','clock','letters','music','moments'].map(key=>'os/adapt/'+key+'.js');
 const [roster,rosterSize,rosterDigest]=JSON.parse(current.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1]);
 const samePack=packChecks && (await readFile(resolve(previous,'index.html'),'utf8')).includes('data-yw-roster="./'+roster+'"');
 let packFault='';
@@ -52,7 +64,7 @@ const report={checks:[],errors:[],requests:{},realPrevious:previous!==root};
 const chatApps=['1','topics'].includes(process.env.OFFLINE_CHAT)?await import('./offline-chat.mjs'):null;
 const layouts=process.env.OFFLINE_LAYOUTS==='1'?await import('./offline-layouts.mjs'):null;
 const startup=process.env.OFFLINE_STARTUP?await import('./offline-startup.mjs'):null;
-const startupFiles=startup?.setup(current);
+const startupFiles=startup?.setup(current,previous===root?current:await readFile(resolve(previous,'sw.js'),'utf8'));
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
 let chatRequests=null, attempt=null;
@@ -1115,6 +1127,30 @@ try {
   if(direct)await visitLink();
   if(layouts)await layouts.prepare(page);
   await warmCache(old,[...complete,...previousDirect,...(layouts?.required||[]),...(chatApps?.ensure||[]),...(startupFiles?.regular||[])]);
+  if (pages.length) {
+    // Fetch through the actual old controller. These documents may be in
+    // either the prior installation's shell or its visited-pages cache.
+    const seen=await page.evaluate(async ({old,pages})=>{
+      const done=[];
+      for(const path of pages){
+        const res=await fetch('/'+path);
+        if(!res.ok) throw Error('Page missing '+path);
+        await res.arrayBuffer();
+      }
+      const end=performance.now()+7000;
+      while (performance.now()<end && done.length<pages.length) {
+        const stores=(await caches.keys()).filter(n=>n==='yw-shell-'+old||n==='yw-pages-'+old);
+        for (const path of pages) if(!done.includes(path)) {
+          for(const cacheName of stores) if(await caches.match('/'+path,{cacheName,ignoreVary:true})){
+            done.push(path);break;
+          }
+        }
+        if(done.length<pages.length)await new Promise(ok=>setTimeout(ok,60));
+      }
+      return done;
+    },{old,pages});
+    assert.deepEqual(seen.sort(),[...pages].sort());
+  }
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);
   if (audio) report.audioBefore=await audio.prepare(page,old);
@@ -1233,6 +1269,35 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if (adapterChecks) {
+    // An incomplete new shell must never replace a complete legacy one.
+    for (drop of ['os/adapt/chat.js','os/adapt/clock.js']) {
+      await page.goto(base+'/check.html');
+      assert.equal(await update(),'redundant',drop+' unavailable');
+      assert.equal((await shell(build)).files,0);
+      assert.deepEqual((await shell(old)).missing,[]);
+      await checkChat(old);
+      pass('缺少 '+drop+' 時保留舊版、原來的對話與草稿');
+    }
+  }
+  if(art && !styleUsed){
+    await page.goto(base+'/check.html');
+    drop=styleFiles[1];
+    assert.equal(await update(),'redundant','missing theme art');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('青蘋果主題有圖檔缺漏時，可離線使用內嵌原圖的舊版');
+  }
+  if(portraits && !portraitsUsed){
+    await page.goto(base+'/check.html');
+    drop=images[3];
+    assert.equal(await update(),'redundant','portrait unavailable');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('已使用的社群頁缺少內建頭像時保留舊版');
+  }
   if(packChecks){
     if(samePack)assert.deepEqual((await shell(old,[roster])).missing,[]);
     else for(packFault of ['short','changed']){
@@ -1659,7 +1724,7 @@ try {
     pass('新版樣式缺檔，舊版聊天紀錄、主題與底圖仍可在斷網後打開');
   }
   drop='';
-  if(chatApps||audio||startup||layouts||packChecks)chatRequests=[];
+  if(chatApps||audio||startup||layouts||packChecks||portraits||adapterChecks||art)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -1684,6 +1749,30 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
+  if(adapterChecks) {
+    const files=[...pages,...modules,'os/adapters.js','os/Main.dc.html','os/Settings.dc.html'];
+    assert.deepEqual((await shell(build,files)).missing,[]);
+    const check=await auditCache(files.map(p=>'/'+p));
+    assert.deepEqual(check.absent,[]);
+    assert.deepEqual(check.skipped,[]);
+    pass('六個畫面與所需程式均已換版，逐檔比對內容一致');
+  }
+  if(art){
+    const check=await auditCache(['index.app.css',...styleFiles].map(p=>'/'+p));
+    assert.deepEqual(check.absent,[]);
+    assert.deepEqual(check.skipped,[]);
+    const downloaded=chatRequests.filter(r=>styleFiles.includes(r.name));
+    assert.deepEqual(downloaded.map(r=>r.name).sort(),styleUsed?[]:[...styleFiles].sort());
+    pass('離線重開仍保留青蘋果的三張原圖，已驗證的舊圖不用重新下載');
+  }
+  if(portraits){
+    const check=await auditCache(['os/Angel.html',...images].map(p=>'/'+p));
+    assert.deepEqual(check.absent,[]);
+    assert.deepEqual(check.skipped,[]);
+    const downloaded=chatRequests.filter(r=>images.includes(r.name));
+    assert.deepEqual(downloaded.map(r=>r.name).sort(),portraitsUsed?[]:images);
+    pass('已開過的 ANGEL.NET 可離線讀取全部 16 張原圖，已驗證的舊檔不重載');
+  }
   if(packChecks){
     const catalog=chatRequests.filter(r=>r.name===roster);
     assert.equal(catalog.length,samePack?0:1,'verified catalog transfer count');

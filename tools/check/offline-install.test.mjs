@@ -241,6 +241,32 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path==='os/char-alts.js' && init?.credentials==='omit'){
+      assert.equal(init.redirect,'error');
+      assert.ok(init.signal);
+      const data=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='moments-cut')return resource(path,data.subarray(0,-1));
+      return resource(path,data);
+    }
+    if(/^avatars\/angel-a\d\d\.webp$/.test(path)){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.ok(init.signal);
+      const data=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='portrait-truncated')return resource(path,data.subarray(0,-1),{'content-type':'image/webp'});
+      if(mode==='portrait-bad-mime')return resource(path,data,{'content-type':'text/javascript'});
+      return resource(path,data,{'content-type':'image/webp'});
+    }
+    if(path.startsWith('os/skin/green-apple/')){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.ok(init.signal);
+      const data=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='art-cut')return resource(path,data.subarray(0,-1),{'content-type':'image/webp'});
+      if(mode==='art-changed')data[0]^=1;
+      if(mode==='art-private')return resource(path,data,{'content-type':'image/webp','cache-control':'private'});
+      return resource(path,data,{'content-type':mode==='art-type'?'text/html':'image/webp'});
+    }
     if(path===roster){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
@@ -421,9 +447,34 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),['os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
+    // A previous release could cache the page without a separate adapter.
+    for (const [page,name] of Object.entries({Main:'chat', Settings:'settings', Letters:'letters', Music:'music', Clock:'clock', Moments:'moments'})) {
+      const path='os/'+page+'.dc.html', script='os/adapt/'+name+'.js';
+      const html=readFileSync(new URL('../../'+path,import.meta.url),'utf8');
+      const bundle=new Set([...REOPEN,...Array.from(APP_REOPEN.find(b=>b[0]===path)||[],p=>scope+p)]);
+      assert.ok(bundle.has(scope+script)&&listed.has(scope+script),'upgrade '+script);
+      assert.ok(html.includes('<script src="adapt/'+name+'.js"></script>'),script);
+      if (page==='Music'||page==='Clock'||page==='Letters') assert.ok(!WARM_LIST.includes(scope+script),'lazy '+script);
+      for(const [,ref] of html.matchAll(/<(?:script|link)\b[^>]*(?:src|href)="([^"]+\.(?:js|css))"/g)) {
+        const url=new URL(ref,scope+path).href;
+        // Main embeds the optional Japanese reading helper. Its carry-over is
+        // verified independently with the boot files and Groups below.
+        if (page==='Main'&&ref==='ja-reading.js') {
+          assert.ok(t.required.STARTUP_COPIES.some(([p])=>scope+p===url));
+          continue;
+        }
+        assert.ok(bundle.has(url),path+' needs '+ref);
+      }
+    }
+    const social=APP_REOPEN.find(b=>b[0]===angel);
+    for(let i=1;i<=16;i++){
+      const path='avatars/angel-a'+String(i).padStart(2,'0')+'.webp';
+      assert.ok(social.includes(path)&&listed.has(scope+path)&&statSync(new URL('../../'+path,import.meta.url)).isFile(),path);
+      assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
+    }
     const available=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...bottle.map(p=>scope+p)]);
     for(const path of Object.values(dynamic).flat()) {
       assert.ok(available.has(scope+path),'the site also needs the mobile resource '+path);
@@ -707,7 +758,12 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     const headers=scenario==='old-private'?{'cache-control':'private'}:scenario==='old-partial'?{'Content-Range':'bytes 0-10/12'}:{};
     const outdated=resource(w3+(scenario==='old-query'?'?user=private':''),scenario==='old-other'?Buffer.alloc(prior.length):prior,headers);
     t.stores.get(ordinary).set(url,outdated);
-    if(scenario==='disconnected')t.stores.get(t.previous).set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
+    if(scenario==='disconnected'){
+      const prior=t.stores.get(t.previous);
+      prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
+      for(const [path] of JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]))
+        prior.set(scope+path,resource(path,bytesOf(path),{'content-type':'image/webp'}));
+    }
     await t.dispatch('install');
     assert.ok(t.stores.get(current).has(scope+'index.html'),'optional files cannot block chat');
     const shouldTry=!scenario.startsWith('old-') && scenario!=='disconnected';
@@ -779,7 +835,89 @@ if(stamp!==version){
   await checkStartup(t,[]);
   console.warn('Startup snapshot inactive for '+version+'. The normal online warm-up applies. To update it, run node tools/check/offline-carry.mjs --write.');
   console.log('✓ old startup snapshot ignored');
-}else {await testStartup();await testPlayback();}
+}else {await testStartup();await testPlayback();await testMoments();await testPortraits();}
+
+async function testPortraits(){
+  const path='avatars/angel-a01.webp',url=scope+path;
+  const data=bytesOf(path),type={'content-type':'image/webp'};
+  for(const state of ['exact','changed','private','truncated','bad-mime']){
+    const t=fixture('portrait-'+state,webcrypto);
+    const pages=t.stores.get(ordinary);
+    pages.set(scope+angel,resource(angel,'old'));
+    if(state==='exact')pages.set(url,resource(path,data,type));
+    if(state==='changed')pages.set(url,resource(path,Buffer.alloc(data.length),type));
+    if(state==='private')pages.set(url,resource(path,data,{...type,'cache-control':'private'}));
+    if(state==='truncated'||state==='bad-mime'){
+      await assert.rejects(t.dispatch('install'));
+      assert.ok(!t.stores.has(current) && pages.has(scope+angel));
+      assert.ok(!t.network.includes('index.html'));
+    }else{
+      await t.dispatch('install');
+      const file=t.stores.get(current).get(url);
+      assert.ok(file,'profile picture missing '+state);
+      assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),data);
+    }
+    assert.equal(t.network.filter(p=>p===path).length,Number(state!=='exact'));
+  }
+  console.log('✓ verified ANGEL.NET portraits reused, private and broken copies never published');
+}
+{
+  const files=JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]);
+  assert.equal(files.length,3);
+  for(const state of ['exact','stale','local-private','cut','changed','type','private']){
+    const t=fixture('art-'+state,webcrypto);
+    const old=t.stores.get(t.previous);
+    for(const [path] of files){
+      const url=scope+path;
+      assert.ok(t.required.REOPEN.includes(url));
+      if(state==='exact'||state==='stale'||state==='local-private'){
+        const bytes=bytesOf(path);
+        if(state==='stale')bytes[0]^=1;
+        const headers={'content-type':'image/webp'};
+        if(state==='local-private')headers['cache-control']='private';
+        old.set(url,resource(path,bytes,headers));
+      }
+    }
+    if(['exact','stale','local-private'].includes(state)){
+      await t.dispatch('install');
+      for(const [path] of files){
+        const file=t.stores.get(current).get(scope+path);
+        assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),bytesOf(path));
+        assert.equal(t.network.filter(p=>p===path).length,Number(state!=='exact'));
+      }
+    }else{
+      await assert.rejects(t.dispatch('install'),/artwork/);
+      assert.ok(!t.stores.has(current)&&old.has(scope+'index.html'));
+      assert.ok(!t.network.includes('index.html'));
+    }
+  }
+  console.log('✓ green apple artwork checked before activation and reused only when public and intact');
+}
+
+async function testMoments(){
+  const path='os/char-alts.js',url=scope+path,entry='os/Moments.dc.html';
+  const data=bytesOf(path);
+  for(const state of ['exact','older','missing','private','cut']){
+    const t=fixture('moments-'+state,webcrypto);
+    const pages=t.stores.get(ordinary);
+    pages.set(scope+entry,resource(entry,'previous'));
+    if(state==='exact')pages.set(url,startupFile(path));
+    if(state==='older')pages.set(url,resource(path,Buffer.alloc(data.length)));
+    if(state==='private')pages.set(url,resource(path,data,{'Cache-Control':'private'}));
+    if(state==='cut'){
+      await assert.rejects(t.dispatch('install'));
+      assert.ok(!t.stores.has(current) && pages.has(scope+entry));
+      assert.ok(!t.network.includes('index.html'));
+    }else{
+      await t.dispatch('install');
+      const file=t.stores.get(current).get(url);
+      assert.ok(file,'alias script missing '+state);
+      assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),data);
+    }
+    assert.equal(t.network.filter(p=>p===path).length,Number(state!=='exact'));
+  }
+  console.log('✓ reuse exact public character aliases on Moments upgrade, keep old cache on failure');
+}
 
 // Reopening either consumer makes output part of the transaction, even
 // when the other app was never cached. On an unchanged copy no GET is due.
@@ -837,12 +975,15 @@ async function testStartup(){
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
     // The boot programs are optional until their user-facing entries were opened.
-    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-voice-out.js']);
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
       assert.ok(!REOPEN.includes(scope+path));
       assert.ok(APP_REOPEN.find(b=>b[0]===groups).includes(path));
       excluded.delete(scope+path);
     }
+    assert.ok(!REOPEN.includes(scope+'os/char-alts.js'));
+    assert.ok(APP_REOPEN.find(b=>b[0]==='os/Moments.dc.html').includes('os/char-alts.js'));
+    excluded.delete(scope+'os/char-alts.js');
     assert.ok(!REOPEN.includes(scope+'os/wx-themes.js'));
     assert.ok(APP_REOPEN.find(b=>b[0]==='os/Market.html').includes('os/wx-themes.js'));
     excluded.delete(scope+'os/wx-themes.js');

@@ -55,6 +55,9 @@ const startup=[
 
   'os/fonts/cormorant-garamond-300.woff2', 'os/fonts/cormorant-garamond-400.woff2', 'os/fonts/jost-300.woff2', 'os/fonts/jost-400.woff2',
   'os/fonts/jost-500.woff2',
+  'os/fonts/warmth-serif-300.woff2', 'os/fonts/warmth-serif-400.woff2', 'os/fonts/cormorant-garamond-500.woff2',
+  'os/fonts/cormorant-garamond-400-italic.woff2', 'os/fonts/cormorant-garamond-500-italic.woff2', 'os/fonts/playfair-display-400.woff2',
+  'os/fonts/playfair-display-600.woff2', 'os/fonts/playfair-display-400-italic.woff2', 'os/fonts/pinyon-script-400.woff2',
 
   'os/bond.js', 'os/char-alts.js', 'os/char-gone.js',
   'os/chat-vfx.js', 'os/chat-visit.css', 'os/chat-visit.js',

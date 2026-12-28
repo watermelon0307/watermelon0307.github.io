@@ -139,7 +139,7 @@ try {
   // 「清除全部資料」連加密庫一起刪：重開後不會還連著 GitHub
   await nav('GitHub.html'); await f.locator('#login input').fill(FULL); await f.locator('#login button').click(); await op('account').waitFor(); await idle();
   await p.evaluate(() => WMCPVault.wipe()); await sleep(500); await boot(); await nav('GitHub.html'); await f.locator('#login').waitFor(); await idle();
-  for (const file of ['os/account.js', 'os/adapters.js']) assert.match(readFileSync(join(ROOT, file), 'utf8'), /WMCPVault\.wipe\(\)/, file);
+  for (const file of ['os/account.js', 'os/adapt/settings.js']) assert.match(readFileSync(join(ROOT, file), 'utf8'), /WMCPVault\.wipe\(\)/, file);
   ok('清除全部資料會刪掉 Token');
   assert.deepEqual(errs, []);
   console.log('GitHub 倉庫 e2e 通過');

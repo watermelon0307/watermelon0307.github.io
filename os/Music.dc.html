@@ -8,9 +8,10 @@
 <script src="lib/react.production.min.js"></script>
 <script src="lib/react-dom.production.min.js"></script>
 <script src="bridge.js" data-page="Music"></script>
-<script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：adapters.js 的網易雲卡片和播放都經過它 -->
+<script src="ncm-client.js"></script><!-- 共用的網易雲用戶端（window.YWNcmClient）：adapt/music.js 的網易雲卡片和播放都經過它 -->
 <script src="music-shelf.js"></script><script src="music-feel.js"></script><script src="music-local.js"></script><script src="music-net.js"></script><!-- 本機的歌、餘溫自己的紅心與歌單、離線量節奏 -->
 <script src="adapters.js"></script>
+<script src="adapt/music.js"></script>
 <script src="i18n.js"></script>
 <script src="music-lyrics.js"></script><!-- 歌詞模型、歌詞清單、沉浸歌詞（music-3d.js 的歌詞面板也用它） -->
 <script src="music-3d.js"></script>
@@ -1740,7 +1741,7 @@ class Component extends DCLogic {
     this.onVis = () => { if (document.visibilityState === 'hidden') this.onHide(); };
     window.addEventListener('pagehide', this.onHide); document.addEventListener('visibilitychange', this.onVis);
     this.tick = setInterval(() => this.step(), 250);
-    // 網易雲那一塊的分頁（發現／每日推薦／我的歌單…）是 adapters.js 畫的，整塊會重畫：補上流體膠囊的記號（os/skin/motion.js）
+    // 網易雲那一塊的分頁（發現／每日推薦／我的歌單…）是 adapt/music.js 畫的，整塊會重畫：補上流體膠囊的記號（os/skin/motion.js）
     const tagTabs = () => { try { const t = document.querySelector('#mmain .wos-ncm .ntab:not([data-wk-capsule])'); if (t) { t.setAttribute('data-wk-capsule', 'ncmtab'); if (window.WKMotion) window.WKMotion.scan(); } } catch (e) {} };
     this.tabTick = setInterval(tagTabs, 700); tagTabs();
     let calm = false; try { calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
@@ -1905,7 +1906,7 @@ class Component extends DCLogic {
   }
   ltSec(who) { return who && this.LT ? Math.floor(this.LT[who] || 0) : 0; }
   ltTxt(sec) { sec = Math.floor(sec); if (sec < 60) return sec + ' 秒'; const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? h + ' 小時 ' + (m % 60) + ' 分鐘' : m + ' 分鐘'; }
-  // ---------- 聲音：真正的 <audio> 是 os/adapters.js 建的（網易雲的歌）；這裡只加「淡入淡出」和「緩衝中」的狀態，不換播放流程 ----------
+  // ---------- 聲音：真正的 <audio> 是 os/adapt/music.js 建的（網易雲的歌）；這裡只加「淡入淡出」和「緩衝中」的狀態，不換播放流程 ----------
   // 不接 Web Audio（MediaElementSource）：網易雲的音檔是跨網域的，沒有 CORS 會變成無聲；iPhone 鎖屏時 AudioContext 會被停掉，背景播放就斷了。
   // iPhone／iPad 的 audio.volume 是唯讀（音量只能用實體鍵），所以淡入淡出只在電腦、Android 上有作用；iPhone 維持原本的行為。
   auHook() {
@@ -1940,7 +1941,7 @@ class Component extends DCLogic {
       pend = true;
       ramp(0, 160, () => { if (pend) { pend = false; rawPause(); } });
     };
-    window.addEventListener('pagehide', () => { pend = false; stop(); try { rawPause(); } catch (e) { /* 略過 */ } });   // 離開頁面：這一頁的聲音直接停（不等淡出）；歌由外殼接著播（os/adapters.js 的交棒）
+    window.addEventListener('pagehide', () => { pend = false; stop(); try { rawPause(); } catch (e) { /* 略過 */ } });   // 離開頁面：這一頁的聲音直接停（不等淡出）；歌由外殼接著播（os/adapt/music.js 的交棒）
     au.addEventListener('loadstart', () => { pend = false; stop(); vol(0); });   // 新的一首：從無聲開始，真的出聲時再淡入
     au.addEventListener('play', () => { pend = false; });
     au.addEventListener('playing', () => { pend = false; ramp(1, 260); });
@@ -2079,7 +2080,7 @@ class Component extends DCLogic {
   chatEnd() { this.later(40, () => { const s = this.state; if (!(s.room.open && s.room.tab === 'chat' && s.rv === 'talk')) return; const el = document.getElementById('mrc'); if (el && el.scrollTo) el.scrollTo({ top: el.scrollHeight, behavior: s.fx.reduce ? 'auto' : 'smooth' }); }); }
   // ---------- 一起聽：TA 說的話（2026-12-17） ----------
   // 設計稿的三位示範角色（沈硯／江逾白／顧聞舟，WHO 的 say、like）只在單獨打開設計稿時出現，說的話一律標「範例」。
-  // App 裡的角色（os/adapters.js 標 live）：每一句都由 TA 自己的模型產生（/api/listen/say），標「AI 生成」。
+  // App 裡的角色（os/adapt/music.js 標 live）：每一句都由 TA 自己的模型產生（/api/listen/say），標「AI 生成」。
   // 沒設定 AI、或這次沒回上來：不替 TA 說話，房間裡說真正的原因（去設定 AI／再試一次）。
   isDemo(k) { const W = k && this.WHO[k]; return !!W && !W.live && !(window.WOS && window.WOS.live); }
   rlater(ms, fn) { const t = this.later(ms, fn); (this.rtimers || (this.rtimers = [])).push(t); return t; }   // 房間裡的計時：結束一起聽時一起清掉
@@ -2220,7 +2221,7 @@ class Component extends DCLogic {
     const pool = (this.ncmSimi || []).concat(this.deckList().map((x) => x.id)).filter(ok);
     if (!this.isDemo(k)) {
       // App 裡的角色：由 TA 自己的模型從候選裡挑（mode=pick）；沒設定 AI、沒回上來就這次不點，不替 TA 決定
-      const base = W.fav.filter(ok), cands = this.liveCands(base.length ? base : pool, 5);   // fav：網易雲模式下 adapters.js 先確認過放得出來的那幾首
+      const base = W.fav.filter(ok), cands = this.liveCands(base.length ? base : pool, 5);   // fav：網易雲模式下 adapt/music.js 先確認過放得出來的那幾首
       this.setRoom({ asked: true });
       if (!cands.length) return;
       this.taAsk('pick', { cands, auto: true, then: (r) => {

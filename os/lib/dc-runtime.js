@@ -120,10 +120,12 @@ function wMemoRows(wm,u,c,l,f,as,s){
 // WARMTH PATCH: measured chat rows release distant subtrees independently.
 // Build a bubble only while it is mounted. Keeping an already-built tree
 // in the wrapper props held every icon, handler and avatar even after hiding.
-function WarmthChatRow({build,source,watch,mid,text}){
+function WarmthChatRow({build,source,watch,mid,text,group}){
   const [hidden,hide]=L().useState(false),node=L().useRef(null);
   const ref=L().useCallback(el=>{node.current=el;if(source)fn(source,el)},[source]);
-  L().useLayoutEffect(()=>watch(node.current,hide),[watch]);
+  // A changed group boundary moves a timestamp even when the bubble
+  // is off-screen. Rebind just that row, keeping its React key and media.
+  L().useLayoutEffect(()=>watch(node.current,hide),[watch,mid,group]);
   if(!hidden)return build(ref);
   return build(ref,mid,S("span",{},text));
 }
@@ -214,7 +216,7 @@ function en(e,n){const t=e.getAttribute("name")||e.getAttribute("component")||""
   return S(WarmthComposer,{key:m.key,host:a,values:d,render:v=>S(t,m,...u.map((_,k)=>_(v,a,k)))});
 if(t==="div"&&d.m?.xid&&/\bcr-row\b/.test(m.className)&&a?.logic?.__watchChatRow){
   const build=(ref,mid,text)=>mid==null?S(t,{...m,ref},...u.map((_,k)=>_(d,a,k))):S(t,{...m,ref,"data-window-mid":mid},text);
-  return S(WarmthChatRow,{key:m.key,build,source:m.ref,watch:a.logic.__watchChatRow,mid:d.m.xid,text:d.m.text});
+  return S(WarmthChatRow,{key:m.key,build,source:m.ref,watch:a.logic.__watchChatRow,mid:d.m.xid,text:d.m.text,group:d.m.csG});
 }
 const wel=S(t,m,...u.map((_,k)=>_(d,a,k)));
 if(t==="span"&&m.className==="xs-orig"&&d.m?.xStream&&L().useSyncExternalStore){

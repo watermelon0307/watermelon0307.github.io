@@ -48,11 +48,20 @@
 
   // One observer per scroller. Reuse the real row measurements from makeStick,
   // and always keep the focused control, a selection or an active player mounted.
-  const windows = new WeakMap(), rowRecords = new WeakMap();
+  const windows = new WeakMap(), rowRecords = new WeakMap(), rowObservers = new WeakMap();
   function watchRow(node, change) {
     const box = node?.parentElement;
     if (box?.id !== 'msglist' || !window.IntersectionObserver || !window.ResizeObserver ||
         !window.MutationObserver) return;
+    // Rebinding an existing row means its identity or grouping changed.
+    // Drop both the React placeholder and CSS intrinsic size. Ask for a
+    // fresh measurement even if the new box has the same dimensions.
+    if (node.hasAttribute('data-row-size')) {
+      node.removeAttribute('data-row-size');
+      change(false);
+      const size = rowObservers.get(box);
+      if (size) { size.unobserve(node); size.observe(node); }
+    }
     let observer = windows.get(box);
     if (!observer) {
       const rows = new Set();
@@ -307,6 +316,7 @@
       box.removeEventListener('pointerdown', onDown); box.removeEventListener('touchstart', onDown); box.removeEventListener('wheel', onInput);
       box.removeEventListener('load', onLoad, true);
       if (ro) ro.disconnect();
+      rowObservers.delete(box);
       watched = new WeakSet();
       if (mo) mo.disconnect();
       ro = mo = null; box = null;
@@ -338,6 +348,7 @@
           measureRows(entries);
           soon(false);
         });
+        if (el.id === 'msglist') rowObservers.set(el,ro);
         ro.observe(el);   // 捲動區本身變矮／變高：鍵盤、表情面板、引用列
       }
       observeKids(el);  // 每一則訊息變高：照片撐開、文字變語音、卡片載好

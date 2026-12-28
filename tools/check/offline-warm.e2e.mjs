@@ -1,11 +1,16 @@
 // Real Cache Storage, HTTP 304s and worker restarts. Synthetic public
-// resources on loopback only. Do not execute any application or model calls.
+// resources on loopback only, except for the public content-addressed
+// catalog and artwork which must match real digests. Do not run app code.
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {localBrowser} from './browser-fixture.mjs';
 const reference=process.env.WARM_REFERENCE;
 const source=await readFile(reference || new URL('../../sw.js',import.meta.url),'utf8');
 const build=source.match(/const VERSION = "([^"]+)"/)[1];
+const pack=source.match(/const ROLE_PACK = \["([^"]+)"/)?.[1];
+const catalog=pack?await readFile(new URL('../../'+pack,import.meta.url)):null;
+const artwork = new Map(await Promise.all(JSON.parse(source.match(/const APPLE_FILES = (\[[^\n]+\]);/)?.[1] || '[]')
+  .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const shell='yw-shell-'+build, key='os/chat-real.js',removed='os/chat-forms.css';
 // Observe the promise registered by the production listener, without
 // replacing the preload list, clearing its timers or changing its code.
@@ -34,7 +39,8 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
     const tag='"synthetic-'+rev+'"';
     const changed=req.headers['if-none-match']!==tag;
     const status=changed?200:304;
-    const body=changed?(root?'<meta name="yw-build" content="'+next+'"/>':'/* synthetic version '+rev+' */'):'';
+    const doc='<meta name="yw-build" content="'+next+'"/>'+(pack?'<script data-yw-roster="./'+pack+'"></script>':'');
+    const body=changed?(root?doc:path===pack?catalog:artwork.get(path)||'/* synthetic version '+rev+' */'):'';
     if(path!=='favicon.ico')calls.push({stage,status,path,bytes:body.length});
     const headers={'Content-Type':type,'Cache-Control':'no-cache',ETag:tag,
       'Date':new Date(Date.now()-4*3600000).toUTCString()};
@@ -79,8 +85,15 @@ try{
   assert.equal(initial.requests,n);
   assert.equal(initial.unchanged,0);
   const first=await run('validate');
-  assert.equal(first.requests,n);
-  assert.equal(first.unchanged,n);
+  // The immutable catalog is checked against SHA-256 locally. Unlike a
+  // mutable document it never gets an ETag or a last-checked metadata slot.
+  const checked=n-Number(!!pack)-artwork.size;
+  if(!reference)assert.equal(artwork.size,3);
+  for(const [path,bytes] of artwork)
+    assert.deepEqual(calls.filter(c=>c.path===path).map(c=>[c.stage,c.bytes]),[['seed',bytes.length]]);
+  if(pack)assert.deepEqual(calls.filter(c=>c.path===pack).map(c=>[c.stage,c.bytes]),[['seed',catalog.length]]);
+  assert.equal(first.requests,checked);
+  assert.equal(first.unchanged,checked);
   assert.equal(first.bytes,0);
   const same=await run('sameWorker');
   if(!reference){
@@ -95,7 +108,7 @@ try{
     });
     assert.equal(meta.count,1);
     assert.ok(meta.bytes>0 && meta.bytes<=n*96);
-    assert.equal(meta.items,n);
+    assert.equal(meta.items,checked);
     assert.equal(meta.exposed,false);
     report.meta=meta;
   }
@@ -159,7 +172,9 @@ try{
     assert.equal(report.repeated,install.unchanged);
   } else {
     assert.equal(report.repeated,0);
-    assert.equal(post.requests,n-install.unchanged);
+    assert.equal(post.requests,checked-install.unchanged);
+    if(pack)assert.equal(calls.filter(c=>c.path===pack).length,1);
+    for(const path of artwork.keys())assert.equal(calls.filter(c=>c.path===path).length,1);
   }
   await context.setOffline(true);
   const offline=await run('offline');

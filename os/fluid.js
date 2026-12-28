@@ -339,11 +339,32 @@
     window.addEventListener('pageshow',()=>{if (consent()!==startupConsent) stopVitals();});
   }
 
+  // Contiguous wall-clock phases for this navigation only. Save reading,
+  // catalog decoding and engine compilation can overlap. Record the wait
+  // remaining after the save, not the full cost of each parallel job.
+  function startup(home) {
+    try {
+      const marks = ['lock','save','engine','app','ready']
+        .map(k=>performance.getEntriesByName('warmth:boot:'+k,'mark')[0]?.startTime);
+      if (![...marks,home].every(t=>Number.isFinite(t) && t>=0)) return;
+      const phases = ['scripts','lock','read','dependencies','initialize','desktop'];
+      const points = [0,...marks,home], durations={};
+      for (let i=0; i<phases.length; i++) {
+        const gap=points[i+1]-points[i];
+        if (gap<0) return;
+        durations[phases[i]]=+gap.toFixed(1);
+      }
+      return durations;
+    } catch { /* Older WebViews may not implement User Timing. */ }
+  }
+
   function snapshot() {
     const out = {reads, merged, tasks:window.WarmthTasks?.snapshot()};
     reportCalls(out);
     const visit=vitals();
     if (visit.enabled) out.vitals=visit;
+    const phases=startup(samples.get('home')?.[0]);
+    if (phases) out.startup=phases;
     const values=new Map(samples);
     if (interactions.length) values.set('interaction',interactions.map(row=>row.value));
     out.recent=recent.map(row=>({...row})).reverse();

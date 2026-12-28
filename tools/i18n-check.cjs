@@ -1,10 +1,12 @@
 const assert = require('node:assert/strict');
-const {readFileSync} = require('node:fs');
+const {readFileSync, readdirSync} = require('node:fs');
 const i18n = require('../os/i18n.js');
 globalThis.window = {WarmthI18n: i18n};
 require('../os/me/text.js');   // 「我的」那一頁自己的字，adapters.js 也有用到
 delete globalThis.window;
-const source = readFileSync(require.resolve('../os/adapters.js'), 'utf8');
+const folder = require('node:path').join(__dirname, '../os/adapt');
+const source = ['adapters.js', ...readdirSync(folder).filter(f => f.endsWith('.js')).map(f => 'adapt/' + f)]
+  .map(f => readFileSync(require.resolve('../os/' + f), 'utf8')).join('\n');
 const keys = new Set(Array.from(source.matchAll(/\bT\(\s*['"]([\w.-]+)['"]\s*[,)]/g), m => m[1]));
 assert.ok(keys.size > 0);
 assert.deepEqual(i18n.missingTranslations([...keys]), []);

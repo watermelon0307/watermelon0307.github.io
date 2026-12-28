@@ -291,8 +291,43 @@ export async function verifyWindowed(frame) {
   assert.ok(Math.abs(start.offset-after.offset)<2,'Row remount moved the reading position');
   assert.ok(Math.abs(start.height-after.height)<2,'Windowed rows changed the list height');
   assert.match(after.content,/號訊息|閱讀位置/);
+  // Keep the previous tail out of the render window. A second reply by
+  // the same speaker moves the timestamp to the new group tail. Keeping
+  // the previous height would move the list on a subsequent scroll.
+  const edge=await list.evaluate(el=>{
+    const last=Array.from(el.querySelectorAll('.cr-row')).at(-1);
+    const id=last.dataset.windowMid || last.querySelector('[data-xmid]')?.dataset.xmid;
+    return {id,group:last.classList.contains('g-last'),h:last.getBoundingClientRect().height};
+  });
+  assert.ok(edge.id && edge.group);
+  await frame.waitForFunction(id=>document.querySelector('#msglist [data-window-mid="'+id+'"]'),edge.id);
+  await frame.evaluate(()=>{
+    const i=WOS.instance();
+    i.push(i.state.who,[{from:'npc',text:'同一組的新訊息'}]);
+  });
+  await frame.waitForFunction(id=>{
+    const row=document.querySelector('#msglist [data-window-mid="'+id+'"]');
+    return row && !row.classList.contains('g-last');
+  },edge.id);
+  const grouped=await list.evaluate(async (el,{id,mid})=>{
+    for(let i=0;i<6;i++)await new Promise(done=>requestAnimationFrame(done));
+    const row=el.querySelector('[data-window-mid="'+id+'"]');
+    const anchor=el.querySelector('[data-xmid="'+mid+'"]')?.closest('.cr-row');
+    return {h:row.getBoundingClientRect().height,height:el.scrollHeight,
+      offset:anchor.getBoundingClientRect().top-el.getBoundingClientRect().top};
+  },{id:edge.id,mid:start.mid});
+  console.log('Offscreen timestamp moved',edge.h,grouped.h,'anchor drift',grouped.offset-start.offset);
+  assert.ok(Math.abs(grouped.offset-start.offset)<2,'Incoming replies moved the reader');
+  assert.ok(grouped.h<edge.h-5,'A hidden row should lose its timestamp before scrolling into view');
   await frame.evaluate(()=>WOS.chatScroll.force());
   await frame.waitForFunction(id=>WOS.chatScroll.atLatest()&&Math.abs(WOS.chatScroll.state().gap)<2&&
     Array.from(document.querySelectorAll('#msglist [data-window-mid]')).some(el=>el.dataset.windowMid===id),start.mid);
+  const restored=await list.evaluate(async (el,id)=>{
+    for(let i=0;i<6;i++)await new Promise(done=>requestAnimationFrame(done));
+    return {h:el.querySelector('[data-xmid="'+id+'"]').closest('.cr-row').getBoundingClientRect().height,
+      height:el.scrollHeight};
+  },edge.id);
+  assert.ok(Math.abs(restored.h-grouped.h)<2 && Math.abs(restored.height-grouped.height)<2,
+    'Remounting the former tail changed the list height');
   console.log('Restored virtual row and returned to latest', {offScreen:start.count,drift:after.offset-start.offset});
 }

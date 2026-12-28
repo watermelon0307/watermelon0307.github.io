@@ -5,12 +5,15 @@
 // single Chromium network profile to all requests, including the Home frame.
 // Reload samples use a new page in the same browser context, not a new
 // account. All timings are laboratory measurements. No browsing URLs stored.
+// RECORE_INTRO=1 measures the signed-out entry, counting loopback response
+// body bytes (including font requests issued by the rendering workers).
 import {strict as assert} from 'node:assert'
 import {readFile,realpath,writeFile} from 'node:fs/promises'
 import {createServer} from 'node:http'
 import {resolve,sep,extname} from 'node:path'
 import {gzipSync} from 'node:zlib'
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
+const intro=process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const runs=Number(process.env.RECORE_RUNS||3)
 const rate=Number(process.env.RECORE_MBPS||0)
@@ -18,6 +21,7 @@ const networkMbps=Number(process.env.RECORE_NETWORK_MBPS||0)
 const latency=Number(process.env.RECORE_RTT_MS??32)
 assert.ok(Number.isFinite(networkMbps)&&networkMbps>=0&&networkMbps<=1000)
 assert.ok(Number.isFinite(latency)&&latency>=0&&latency<=5000)
+assert.ok(!intro||!rate,'RECORE_MBPS applies only to the app bundle')
 assert.ok(!networkMbps||(!useWebKit&&!rate),'Select Chromium and one throttle at a time')
 assert.ok(Number.isInteger(runs)&&runs>0&&runs<=50)
 assert.ok(!rate||Number.isFinite(rate)&&rate>=1&&rate<=1000)
@@ -47,6 +51,7 @@ async function serve(folder) {
   const manifest=await readFile(resolve(root,'index.html'),'utf8')
   const pack=manifest.match(/\bdata-yw-roster="\.\/(roles\/packs\/[0-9a-f]{64}\.bin)"/)?.[1]
   const roleBytes=pack?(await fetchFile('/'+pack)).bytes.length:0
+  const totals={bodyBytes:0,requests:0,fontBytes:0,fonts:0}
   let packDownloads=0,engineDownloads=0
   const srv=createServer(async(req,res)=>{
     try{
@@ -55,6 +60,11 @@ async function serve(folder) {
       const {bytes,headers}=await fetchFile(path==='/'?'/index.html':path)
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
+      if(intro){
+        totals.requests++
+        totals.bodyBytes+=bytes.length
+        if(path.endsWith('.woff2')){totals.fonts++;totals.fontBytes+=bytes.length}
+      }
       if(pack&&path==='/'+pack)packDownloads++
       if(path==='/yw-sqlite.wasm')engineDownloads++
       if(!rate||path!=='/index.app.js')return res.end(bytes)
@@ -76,7 +86,21 @@ async function serve(folder) {
     }catch{res.writeHead(404).end()}
   })
   await new Promise((ok,no)=>srv.once('error',no).listen(0,'127.0.0.1',ok))
-  return {srv,engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+  return {srv,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+}
+async function measuredPage(ctx) {
+  const p=await ctx.newPage()
+  if(networkMbps){
+    const session=await ctx.newCDPSession(p)
+    await session.send('Network.enable')
+    await session.send('Network.emulateNetworkConditions',{
+      offline:false,latency,connectionType:'wifi',
+      downloadThroughput:networkMbps*125000,uploadThroughput:networkMbps*125000
+    })
+  }
+  const errors=[]
+  p.on('pageerror',e=>errors.push(e.name))
+  return {p,errors}
 }
 async function sample(browser,site,warmup) {
   const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
@@ -101,7 +125,19 @@ async function sample(browser,site,warmup) {
     }
     const marks=window.__recoreMarks={}
     const stamp=name=>{if(marks[name]==null)marks[name]=Math.round(performance.now())}
-    window.addEventListener('warmth:startup-ready',()=>stamp('backend'),{once:true})
+    // Backward-compatible fallback for checkouts predating User Timing.
+    // A DOM change immediately before startup-ready may never be observed.
+    const progress=new MutationObserver(changes=>{
+      for(const change of changes){
+        const step=change.target.dataset.startupStage
+        if(['lock','save','engine','app'].includes(step))stamp('boot_'+step)
+      }
+    })
+    progress.observe(document,{subtree:true,attributes:true,attributeFilter:['data-startup-stage']})
+    window.addEventListener('warmth:startup-ready',()=>{
+      stamp('backend')
+      progress.disconnect()
+    },{once:true})
     document.addEventListener('wos:home-ready',()=>{
       stamp('home')
       requestAnimationFrame(()=>requestAnimationFrame(()=>stamp('paint')))
@@ -113,17 +149,7 @@ async function sample(browser,site,warmup) {
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
       const prev=site.packDownloads(),engines=site.engineDownloads()
-      const p=await ctx.newPage()
-      if(networkMbps){
-        const session=await ctx.newCDPSession(p)
-        await session.send('Network.enable')
-        await session.send('Network.emulateNetworkConditions',{
-          offline:false,latency,connectionType:'wifi',
-          downloadThroughput:networkMbps*125000,uploadThroughput:networkMbps*125000
-        })
-      }
-      const errors=[]
-      p.on('pageerror',e=>errors.push(e.name))
+      const {p,errors}=await measuredPage(ctx)
       await p.goto(site.base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:70000})
       await p.waitForFunction(()=>window.__recoreMarks?.paint&&WarmthOS.homeReady&&WarmthOS.visible&&
         window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000})
@@ -140,7 +166,32 @@ async function sample(browser,site,warmup) {
           .reduce((n,e)=>n+(e.transferSize||0),0)
         const packs=shell.filter(e=>/\/roles\/packs\/[0-9a-f]{64}\.bin$/.test(e.name))
         const tasks=window.__recoreTasks
-        return {...window.__recoreMarks,uncovered,transferred,requests:shell.length+child.length,
+        const homeResource=shell.find(e=>new URL(e.name).pathname.endsWith('/os/Home.dc.html'))
+        const homeStart=homeResource?.startTime>0?Math.round(homeResource.startTime):undefined
+        const adapter=child.find(e=>new URL(e.name).pathname.endsWith('/os/adapters.js'))
+        const homeCommon=adapter?.encodedBodySize
+        const homeJs=child.filter(e=>e.initiatorType==='script')
+          .reduce((n,e)=>n+(e.encodedBodySize||0),0)
+        const marks={...window.__recoreMarks}
+        for(const phase of ['lock','save','engine','app']){
+          const at=performance.getEntriesByName('warmth:boot:'+phase,'mark')[0]?.startTime
+          if(Number.isFinite(at))marks['boot_'+phase]=Math.round(at)
+        }
+        // Chromium may run addInitScript for the initial about:blank only.
+        // Inspect the committed child navigation, not the temporary document.
+        // Child marks use its own time origin. Omit unsupported measurements.
+        if(home){
+          const clock=home.performance
+          const offset=clock.timeOrigin-performance.timeOrigin
+          const nav=clock.getEntriesByType('navigation')[0]
+          const mounted=clock.getEntriesByName('warmth:home:mounted','mark')[0]
+          const add=(k,t)=>{if(Number.isFinite(offset)&&Number.isFinite(t)&&t>0)marks[k]=Math.round(offset+t)}
+          add('homeResponse',nav?.responseEnd)
+          add('homeInteractive',nav?.domInteractive)
+          add('homeDom',nav?.domContentLoadedEventEnd)
+          add('homeMounted',mounted?.startTime)
+        }
+        return {...marks,uncovered,homeStart,homeCommon,homeJs,transferred,requests:shell.length+child.length,
           longTasks:tasks?.count,blocked:tasks?Math.round(tasks.blocked):undefined,
           roleTimings:packs.length,roleWire:packs.reduce((s,e)=>s+(e.transferSize||0),0),roleEnd:Math.round(packs[0]?.responseEnd||0),
           catalog:window.WarmthFluid?.snapshot().catalog?.p50,jsEnd:Math.round(entry?.responseEnd||0),
@@ -161,19 +212,65 @@ async function sample(browser,site,warmup) {
   }finally{await ctx.close()}
   return rows
 }
+// Observe the signed-out welcome screen without activating playback,
+// logging in or sending credentials. Measure each navigation independently.
+async function introSample(browser,site,warmup){
+  const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
+  const rows=[]
+  await ctx.addInitScript(()=>{
+    localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,intro:'full',theme:'abyss',sound:false,quality:'auto'}))
+    const metrics=window.__opening={}
+    if(PerformanceObserver.supportedEntryTypes.includes('layout-shift')){
+      // Short diagnostic only. Long-lived page CLS is collected separately.
+      metrics.shift=0
+      new PerformanceObserver(list=>{
+        for(const entry of list.getEntries())if(!entry.hadRecentInput)metrics.shift+=entry.value
+      }).observe({type:'layout-shift',buffered:true})
+    }
+    const show=()=>{
+      const button=document.getElementById('gateQuiet')
+      if(!button||!button.offsetHeight)return requestAnimationFrame(show)
+      metrics.gate=Math.round(performance.now())
+    }
+    requestAnimationFrame(show)
+  })
+  try {
+    for(const kind of warmup?['priming']:['cold','repeat']){
+      const before=site.totals()
+      const {p,errors}=await measuredPage(ctx)
+      await p.goto(site.base+'/intro/index.html',{waitUntil:'domcontentloaded',timeout:60000})
+      await p.waitForFunction(()=>window.__opening?.gate && document.querySelector('#gateSound:not(.wait)'),null,{timeout:30000})
+      const row=await p.evaluate(async()=>{
+        const usable=Math.round(performance.now())
+        await document.fonts.ready
+        await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)))
+        const metrics=window.__opening
+        const fcp=performance.getEntriesByName('first-contentful-paint')[0]?.startTime
+        const nav=performance.getEntriesByType('navigation')[0]
+        return {...metrics,usable,dom:Math.round(nav.domContentLoadedEventEnd),fcp:fcp&&Math.round(fcp)}
+      })
+      const totals=site.totals()
+      rows.push({kind,...row,...Object.fromEntries(Object.keys(totals).map(k=>[k,totals[k]-before[k]]))})
+      await p.close()
+      assert.deepEqual(errors,[])
+    }
+  }finally{await ctx.close()}
+  return rows
+}
+const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,scene:intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
     report.measurements[id]={bundle:sites[id].bundle,rows:[]}
-    await sample(browser,sites[id],true)
+    await measure(browser,sites[id],true)
   }
   for(let run=0;run<runs;run++) {
     for(const id of run%2?[...ids].reverse():ids){
-      const rows=await sample(browser,sites[id],false)
+      const rows=await measure(browser,sites[id],false)
       console.log(id,run,JSON.stringify(rows))
       report.measurements[id].rows.push(...rows)
     }
@@ -183,7 +280,8 @@ try{
     for(const kind of ['cold','repeat']){
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
-      for(const k of ['backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','transferred','requests','longTasks','blocked']){
+      for(const k of ['gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
+        'homeMounted','homeCommon','homeJs','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

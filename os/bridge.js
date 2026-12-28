@@ -661,6 +661,9 @@
       root.classList.add('wos-fit');
       sideBg();
       fit();
+      // Use the real document's clock, even when the initial about:blank
+      // frame has been replaced before the outer shell can bind a listener.
+      if (PAGE === 'Home') try { performance.mark('warmth:home:mounted'); } catch {}
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
       // 轉接器（例如聊天的微信風格、開場動畫）先跑完、蓋好自己的畫面，才告訴外殼可以顯示，舊畫面就不會閃一下。
       // 轉接器還在載別的檔案時可以用 WOS.hold(promise) 請外殼多等一下（最多 1.5 秒）
@@ -2042,6 +2045,70 @@
     /** 回主畫面 */
     home: function () { if (host && host.home) host.home(); else location.href = 'Home.dc.html'; }
   };
+  // Loading errors must not turn a live app into the standalone demo.
+  // The DC runtime can create its root before or after DOMContentLoaded.
+  // Block access while recovering and exclude this frame from recents.
+  function waitForPageCode(ready) {
+    const W = window.WOS;
+    if (!W.live) { W.hold(ready); return; }
+    const html = document.documentElement;
+    html.dataset.wosRetry = 'adapter';
+    let blocked;
+    function block() {
+      const el = document.getElementById('dc-root');
+      if (el && !el.inert) {
+        blocked = el;
+        el.inert = true;
+      }
+    }
+    block();
+    document.addEventListener('wos:mounted', block, { once: true });
+    const guard = document.createElement('style');
+    guard.textContent = 'html[data-wos-retry="adapter"] #dc-root{visibility:hidden!important;pointer-events:none!important}';
+    document.head.appendChild(guard);
+    W.hold(ready.catch(() => false).then(ok => {
+      if (ok) {
+        delete html.dataset.wosRetry;
+        document.removeEventListener('wos:mounted', block);
+        if (blocked) blocked.inert = false;
+        guard.remove();
+        return;
+      }
+      let lang;
+      try { lang = window.WarmthI18n?.lang?.() || localStorage.getItem('warmth.lang'); } catch { /* use default */ }
+      // May be reached before the dictionary, theme or controller is available.
+      const copy = {
+        'zh-Hans':['这个画面的文件尚未载入，请检查连接后再试。','重新载入','返回'],
+        en:['This screen could not load. Check your connection and try again.','Reload','Back'],
+        ja:['画面を読み込めませんでした。接続を確認してもう一度お試しください。','再読み込み','戻る'],
+        ko:['화면을 불러오지 못했어요. 연결을 확인하고 다시 시도해 주세요.','새로고침','뒤로']
+      };
+      const [message, retry, back] = Object.hasOwn(copy, lang) ? copy[lang] :
+        ['這個畫面的檔案尚未載入，請檢查連線後再試。','重新載入','返回'];
+      // The legacy canvas detector scans divs by width. This fallback
+      // must never be mistaken for the DC component on a 390 px screen.
+      const box = document.createElement('section');
+      box.setAttribute('role', 'alert');
+      box.style.cssText = 'position:fixed;inset:0;z-index:2147483600;display:grid;place-content:center;gap:16px;text-align:center;background:Canvas;color:CanvasText;padding:24px;overflow:auto;';
+      box.textContent = message;
+      const actions = [[retry, () => location.reload()]];
+      if (W.page !== 'Home') actions.push([back, () => W.back()]);
+      for (const [label, action] of actions) {
+        const button = document.createElement('button');
+        button.type = 'button'; button.textContent = label;
+        button.style.cssText = 'font:inherit;color:inherit;min-height:44px;border-radius:14px;border:1px solid currentColor;background:none;';
+        button.addEventListener('click', action);
+        box.appendChild(button);
+      }
+      document.body.appendChild(box);
+    }));
+  }
+  window.WOS.waitForPageCode = waitForPageCode;
+  document.addEventListener('DOMContentLoaded', function () {
+    if (!window.WOS.loadScript && document.querySelector('script[src="adapters.js"]')) {
+      waitForPageCode(Promise.resolve(false));
+    }
+  }, { once: true });
   document.dispatchEvent(new CustomEvent('wos:ready'));
 })();
 

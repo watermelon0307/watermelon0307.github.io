@@ -103,6 +103,15 @@ try {
   await panel.locator('.wf-report').click();
   const savedReport=await panel.evaluate(()=>window.reportText);
   const diagnostics=JSON.parse(savedReport);
+  const stages=['scripts','lock','read','dependencies','initialize','desktop'];
+  assert.deepEqual(Object.keys(diagnostics.startup),stages);
+  const durations=stages.map(stage=>diagnostics.startup[stage]);
+  assert.ok(durations.every(ms=>Number.isFinite(ms)&&ms>=0));
+  assert.ok(Math.abs(durations.reduce((a,b)=>a+b,0)-diagnostics.home.p50)<.36);
+  const phaseRows=panel.locator('.wf-start > div');
+  assert.equal(await phaseRows.count(),stages.length);
+  assert.deepEqual(await phaseRows.locator('strong').allTextContents(),durations.map(ms=>ms+' ms'));
+  assert.doesNotMatch(await panel.locator('.wf-start').innerText(),/^(?:fluid\.|start\.)|undefined|NaN/m);
   assert.deepEqual(diagnostics['send-visible'],{n:240,p50:100,p95:100,p99:100,max:100.1,over100:1});
   assert.match(await panel.locator('.wf-data').innerText(),/>100 ms · 1 \/ 240/);
   assert.doesNotMatch(savedReport,/not-for-diagnostics|u_test|warmth\.test|\/index\.html|yowen_session/);

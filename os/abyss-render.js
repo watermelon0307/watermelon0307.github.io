@@ -47,23 +47,78 @@
     };
   }
 
+  // In the two opening documents this runs immediately after the font
+  // declarations, before the first text node. The page and its two graphics
+  // workers have independent FontFaceSets. Send them the same WOFF2 bytes,
+  // even on the first uncached visit without a service worker.
+  const shared = [];
+  const lakeFace = (name, weight) =>
+    name === "WarmthSerif" ? weight === "300" :
+    /^(WarmthLatin|WarmthSans)$/.test(name) && weight === "400";
+  function prepareFonts() {
+    const sheet = document.getElementById("opening-fonts")?.sheet;
+    if (!sheet || !window.Worker || !window.OffscreenCanvas || !window.WebGL2RenderingContext ||
+        !HTMLCanvasElement.prototype.transferControlToOffscreen ||
+        !window.FontFace || !document.fonts?.add || !window.AbortController ||
+        !window.fetch || location.protocol === "file:") return;
+    const start = [];
+    const cancel = new AbortController();
+    async function loadFace(name, url, weight) {
+      const res = await fetch(url, {signal:cancel.signal, credentials:"omit", redirect:"error", referrerPolicy:"no-referrer"});
+      if (!res.ok) return;
+      const data = await res.arrayBuffer();
+      if (!data.byteLength || data.byteLength > 256 * 1024) return;
+      const face = new FontFace(name, data, {weight, display:"swap"});
+      await face.load();
+      document.fonts.add(face);
+      shared.push([name, data, weight]);
+    }
+    for (let i = sheet.cssRules.length - 1; i >= 0; i--) {
+      const rule = sheet.cssRules[i];
+      if (rule.type !== CSSRule.FONT_FACE_RULE || rule.style.fontStyle !== "normal") continue;
+      const name = rule.style.fontFamily.replace(/["']/g, ""), weight = rule.style.fontWeight;
+      if (!lakeFace(name,weight) && !(name === "WarmthSerif" && weight === "400") &&
+          !(name === "WarmthLatin" && weight === "500")) continue;
+      const match = /^url\(["']?([^"')]+\.woff2)/.exec(rule.style.getPropertyValue("src"));
+      if (!match) continue;
+      const url = new URL(match[1],document.baseURI);
+      if (url.origin !== location.origin || !/\/os\/fonts\/[\w-]+\.woff2$/.test(url.pathname)) continue;
+      sheet.deleteRule(i);
+      start.push(loadFace(name,url,weight).catch(()=>{}));
+    }
+    if (!start.length) return;
+    // Never tie the welcome button, login or graphics to an unbounded fetch.
+    const expiry = setTimeout(()=>cancel.abort(),6000);
+    const hide = event => { if (!event.persisted) cancel.abort(); };
+    window.addEventListener("pagehide",hide);
+    const done = Promise.all(start).finally(()=>{
+      clearTimeout(expiry);
+      window.removeEventListener("pagehide",hide);
+    });
+    let limit;
+    const soft = new Promise(resolve=>{limit=setTimeout(resolve,1500);});
+    return Promise.race([done,soft]).finally(()=>clearTimeout(limit));
+  }
   function brandFonts(all) {
-    const out = [];
+    const out = shared.filter(([name,,weight])=>all || lakeFace(name,weight));
     for (const sheet of document.styleSheets) {
       if (sheet.href) continue;
       for (const rule of sheet.cssRules) {
         if (rule.type !== CSSRule.FONT_FACE_RULE) continue;
         const {fontFamily, fontWeight, fontStyle} = rule.style;
         const name = fontFamily.replace(/["']/g, "");
-        if (fontStyle !== "italic" && ((all && /^Warmth(Latin|Serif|Sans)$/.test(name)) || name === "WarmthSerif" && fontWeight === "300" ||
-            /^(WarmthLatin|WarmthSans)$/.test(name) && fontWeight === "400")) {
-          out.push([name, rule.style.getPropertyValue("src"), fontWeight]);
+        if (fontStyle !== "italic" && ((all && /^Warmth(Latin|Serif|Sans)$/.test(name)) || lakeFace(name,fontWeight))) {
+          // Classic embedded documents and browsers without shared loading.
+          const src = rule.style.getPropertyValue("src").replace(/^url\(["']?([^"')]+\.woff2)["']?\)/,
+            (_, path) => 'url("' + new URL(path, document.baseURI).href + '")');
+          out.push([name, src, fontWeight]);
         }
       }
     }
     return out;
   }
 
+  try { brandFonts.ready = prepareFonts(); } catch { /* CSS and system fonts remain available. */ }
   window.WarmthSceneFonts = brandFonts;
   window.WarmthLake = function (canvas, options, fallback) {
     if (!window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen ||
@@ -152,10 +207,11 @@
     };
     for (const op of ["resize", "setQuality", "enableSim", "setWaterPreset", "beat", "resetSim",
       "touch", "impact", "endPassage"]) proxy[op] = (...args) => send(op, args);
-    try {
+    Promise.resolve(brandFonts.ready).then(() => {
+      if (stopped) return;
       worker.postMessage({canvas: offscreen, dpr: devicePixelRatio, options, fonts: brandFonts(),
         width: innerWidth, height: innerHeight}, [offscreen]);
-    } catch (e) { queueMicrotask(() => fail(e.message)); }
+    }).catch(e => fail(e.message));
     return proxy;
   };
 })();
