@@ -34,7 +34,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1234](../intro/index.html#L1234)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L319](../warmth-os.js#L319)、[warmth-os.js#L899](../warmth-os.js#L899)、[warmth-os.js#L1046](../warmth-os.js#L1046)、[warmth-os.js#L3548](../warmth-os.js#L3548) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L145](../os/char-plus.js#L145)、[os/chat-menu.js#L1532](../os/chat-menu.js#L1532)、[os/create-edit.js#L1220](../os/create-edit.js#L1220)、[os/lifefile.js#L1427](../os/lifefile.js#L1427)、[os/memory.js#L436](../os/memory.js#L436) |
 | 儲存寫入 | `localStorage setItem warmth.kb` | [os/Diary.dc.html#L789](../os/Diary.dc.html#L789)、[os/Keyboard.dc.html#L779](../os/Keyboard.dc.html#L779)、[os/Messages.dc.html#L638](../os/Messages.dc.html#L638)、[os/Moments.dc.html#L1280](../os/Moments.dc.html#L1280) |
-| 儲存寫入 | `localStorage setItem warmth.notes` | [index.app.js#L45857](../index.app.js#L45857)、[index.app.js#L45888](../index.app.js#L45888)、[os/phone-agent.js#L469](../os/phone-agent.js#L469)、[yw-composer.js#L163](../yw-composer.js#L163) |
+| 儲存寫入 | `localStorage setItem warmth.notes` | [index.app.js#L45889](../index.app.js#L45889)、[index.app.js#L45920](../index.app.js#L45920)、[os/phone-agent.js#L469](../os/phone-agent.js#L469)、[yw-composer.js#L163](../yw-composer.js#L163) |
 | 儲存寫入 | `sessionStorage setItem warmth.moments.compose` | [os/album.js#L1792](../os/album.js#L1792)、[os/camera.js#L467](../os/camera.js#L467)、[os/dp-app.js#L316](../os/dp-app.js#L316)、[os/hop.js#L972](../os/hop.js#L972) |
 | 儲存寫入 | `sessionStorage setItem warmth.notes.open` | [os/angel/an-works.js#L167](../os/angel/an-works.js#L167)、[os/phone-agent.js#L366](../os/phone-agent.js#L366)、[os/workspace.js#L352](../os/workspace.js#L352)、[yw-cloud-save.js#L1512](../yw-cloud-save.js#L1512) |
 | 儲存寫入 | `localStorage setItem warmth.chat.look` | [os/IconStudio.html#L254](../os/IconStudio.html#L254)、[os/IconStudio.html#L320](../os/IconStudio.html#L320)、[os/Main.dc.html#L1886](../os/Main.dc.html#L1886) |
@@ -45,7 +45,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L671](../os/gallery.js#L671)、[os/memory-eyes.js#L384](../os/memory-eyes.js#L384)、[os/memory.js#L499](../os/memory.js#L499) |
 | 儲存寫入 | `sessionStorage setItem warmth.persona.char` | [os/char-plus.js#L153](../os/char-plus.js#L153)、[os/dream.js#L1717](../os/dream.js#L1717)、[os/persona.js#L98](../os/persona.js#L98) |
 | 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapt/chat.js#L519](../os/adapt/chat.js#L519)、[os/chat-err.js#L97](../os/chat-err.js#L97)、[os/wx.js#L894](../os/wx.js#L894) |
-| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L54156](../index.app.js#L54156)、[os/adapt/chat.js#L1334](../os/adapt/chat.js#L1334)、[os/adapters.js#L349](../os/adapters.js#L349) |
+| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L54257](../index.app.js#L54257)、[os/adapt/chat.js#L1334](../os/adapt/chat.js#L1334)、[os/adapters.js#L349](../os/adapters.js#L349) |
 | 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L169](../os/ai.js#L169)、[yw-official.js#L821](../yw-official.js#L821) |
 | 儲存寫入 | `localStorage setItem warmth.boardgame.` | [os/bg-play.js#L35](../os/bg-play.js#L35)、[os/bg-table.js#L256](../os/bg-table.js#L256) |
 | 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1582](../os/Main.dc.html#L1582)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
@@ -127,12 +127,12 @@
 | 設定 | `warmth.ai.rev` | 11 | os/abyss-bridge.js、os/adapt/settings.js、os/ai.js |
 | 設定 | `warmth.notes` | 11 | index.app.js、os/Notes.dc.html、os/angel/an-works.js |
 | 設定 | `warmth.app` | 10 | os/developer/app.mjs、os/developer/example.mjs、os/market-kit.js |
-| API | `/api/characters` | 104 | index.app.js、os/Forum.dc.html、os/Mood.dc.html |
+| API | `/api/characters` | 103 | index.app.js、os/Forum.dc.html、os/Mood.dc.html |
 | API | `/api/characters/` | 72 | index.app.js、os/Mood.dc.html、os/Read.html |
 | API | `/api/conversations/` | 61 | index.app.js、os/Read.html、os/adapt/chat.js |
 | API | `/api/ai/design` | 47 | index.app.js、os/Forum.dc.html、os/academy.js |
-| API | `/api/conversations` | 43 | index.app.js、os/Read.html、os/adapt/chat.js |
-| API | `/api/providers` | 42 | index.app.js、os/Forum.dc.html、os/Read.html |
+| API | `/api/conversations` | 42 | index.app.js、os/Read.html、os/adapt/chat.js |
+| API | `/api/providers` | 41 | index.app.js、os/Forum.dc.html、os/Read.html |
 | API | `/api/upload` | 28 | index.app.js、os/album.js、os/angel/an-space.js |
 | API | `/api/tts` | 18 | index.app.js、os/Favorites.html、os/angel/an-fm.js |
 | API | `/api/messages/` | 17 | index.app.js、os/adapters.js、os/chat-channels.js |

@@ -249,3 +249,60 @@ test('permission edits compare folder lineage and the selected grant inside the 
   assert.throws(()=>set('b','w',after),/file_changed/);
   assert.equal(f.reopen().sharing(folder.id).grants.find(g=>g.actor==='b').mode,'r');
 });
+
+test('workspace review follows the selected file, directory and revision',t=>{
+  const f=fixture(t),dir=f.add('共享','folder'),file=f.add('筆記.md','text',dir.id,'原文');
+  const actor='test-role',grant=(row,mode)=>f.share({id:row.id,actor,mode});
+  grant(dir,'w');
+  const path='共享/筆記.md';
+  const edit={op:'edit',id:file.id,rev:file.rev,path};
+  const read={...edit,op:'read'},place={op:'place',...f.agentPlace(actor,'共享/新檔.md')};
+  const list={op:'list',path:'',...f.agentList(actor)};
+  assert.equal(f.agentCheck(actor,[edit,place]),true);
+  assert.equal(f.agentCheck(actor,[list,read]),true);
+  assert.equal(f.agentCheck(actor,[list,read,place]),false);
+  const write=ref=>f.agentWrite(actor,{id:randomUUID(),op:ref.op==='edit'?'edit':'create',
+    path:ref.path,rev:ref.op==='edit'?ref.rev:undefined,confirmed:true,text:'更新',workspace:{refs:[ref]}});
+  grant(dir,'r');
+  assert.equal(f.agentCheck(actor,[read]),true);
+  for(const ref of [edit,place,list])assert.equal(f.agentCheck(actor,[ref]),false);
+  assert.throws(()=>write(edit),/file_changed/);
+  grant(dir,'w');
+  f.edit('rename',file,{title:'舊筆記.md'});
+  const newer=f.add('筆記.md','text',dir.id,'不應被改寫');
+  assert.equal(newer.rev,edit.rev);
+  assert.equal(f.agentCheck(actor,[read]),false);
+  assert.throws(()=>write(edit),/file_changed/);
+  assert.equal(f.read(newer.id).body,'不應被改寫');
+  f.edit('rename',dir,{title:'原來分享的資料夾'});
+  const other=f.add('共享','folder');
+  grant(other,'w');
+  assert.equal(f.agentPlace(actor,place.path).rev,place.rev);
+  assert.throws(()=>write(place),/file_changed/);
+  assert.equal(f.agentCheck(actor,[list]),false);
+  const saved=write({op:'place',...f.agentPlace(actor,place.path)});
+  assert.equal(f.read(saved.id).parent,other.id);
+  assert.equal(f.read(saved.id).body,'更新');
+  assert.throws(()=>f.agentWrite(actor,{op:'edit',path:42,confirmed:true,workspace:{refs:[]}}),/file_changed/);
+});
+test('a private document cannot silently land in a shared inbox',t=>{
+  const f=fixture(t),inbox=f.agentInbox();
+  const asset={url:'/uploads/wf_abcdef6.docx',bytes:100,ext:'docx',mime:'application/msword',src:'私人稿'};
+  const save=(target,path='信.docx')=>f.agentAsset('role-A',{confirmed:true,path,asset,
+    id:randomUUID(),workspace:{refs:[],inbox:target}});
+  const first=save(inbox);
+  assert.equal(first.path,'TA 做的文件/信.docx');
+  const seen=f.agentInbox();
+  assert.ok(seen.id);
+  assert.throws(()=>save(inbox),/file_changed/);
+  f.share({id:seen.id,actor:'role-B',mode:'r'});
+  assert.throws(()=>save(seen),/file_changed/);
+  const next=f.agentInbox();
+  assert.equal(next.title,'TA 做的文件 (2)');
+  const second=save(next);
+  assert.equal(second.path,'TA 做的文件 (2)/信.docx');
+  assert.ok(!f.agentList('role-B').items.some(item=>item.id===second.id));
+  assert.equal(f.agentList('role-A').total,0);
+  assert.equal(save(f.agentInbox()).path,'TA 做的文件 (2)/信 (2).docx');
+  assert.throws(()=>save(f.agentInbox(),'TA 做的文件/信.docx'),/file_changed/);
+});

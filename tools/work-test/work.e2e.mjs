@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 工作區與文件 · 在真的瀏覽器裡走一遍：node tools/work-test/work.e2e.mjs（WORK_SHOTS=資料夾 存截圖；WORK_ONLY=files|agent|lab 只跑一段；WORK_DARK=1 用夜間，WORK_OS=light 讓裝置和 App 的深淺不一樣）
+/* 工作區與文件 · 在真的瀏覽器裡走一遍：node tools/work-test/work.e2e.mjs（WORK_SHOTS=資料夾 存截圖；WORK_ONLY=files|agent|handoff|lab 只跑一段；WORK_DARK=1 用夜間，WORK_OS=light 讓裝置和 App 的深淺不一樣）
    假模型在測試瀏覽器裡攔下來回答，不連外。
    files：匯入 html／csv／xlsx／圖片、讀不進來的照實說、分享給一位角色、唯讀與可改、匯出 Word／Excel／PDF 並讀回來、版本差異
    agent：TA 讀檔（內容有邊界、標明是資料）→ 修改（差異卡、按了才寫）→ 不要 → 做 Excel → 檔案卡打開、下載 → 收回分享後讀不到 → 重新整理不重做
@@ -34,7 +34,13 @@ await new Promise((ok) => srv.listen(0, '127.0.0.1', ok));
 const BASE = 'http://127.0.0.1:' + srv.address().port, HOST = 'llm.work.invalid';
 
 // ---------- 假模型：聊天照 script 排好的回，寫文件（system 有「文件編寫助手」）照 docs 排好的回 ----------
-const script = [], docs = [], calls = []; let down = false;
+const script = [], docs = [], calls = []; let down = false, waiting, gateFiles;
+function hold(files=false) {
+  gateFiles=files;
+  let resume;
+  waiting=new Promise(resolve=>{resume=resolve;});
+  return ()=>{waiting=null;resume();};
+}
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 async function model(ctx) {
   await ctx.route('**/' + HOST + '/**', async (route) => {
@@ -46,7 +52,8 @@ async function model(ctx) {
     calls.push({ doc, chat, all });
     const text = doc ? docs.shift() || '（沒有排好內容）' : chat ? script.shift() || '嗯，我在。' : '{}';
     if (doc && down) return route.fulfill({ status: 429, headers: { 'content-type': 'application/json', ...cors }, body: '{"error":{"message":"insufficient_quota","code":"insufficient_quota"}}' });
-    if (doc) await sleep(500);
+    if (doc) await (!gateFiles && waiting || sleep(500));
+    if (chat && gateFiles && waiting && all.includes('<<<檔案資料')) await waiting;
     const chunk = (delta, end) => 'data: ' + JSON.stringify({ id: 'x', object: 'chat.completion.chunk', model: 'm', choices: [{ index: 0, delta, finish_reason: end }] }) + '\n\n';
     if (body.stream) return route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream; charset=utf-8', ...cors }, body: chunk({ content: text }, null) + chunk({}, 'stop') + 'data: [DONE]\n\n' });
     return route.fulfill({ status: 200, headers: { 'content-type': 'application/json', ...cors }, body: JSON.stringify({ choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] }) });
@@ -144,6 +151,10 @@ try {
   const sys = async (re) => until(async () => (await get('/api/conversations/' + conv + '/messages?limit=20')).find((m) => m.sender === 'system' && re.test(m.content)), String(re));
   const readDoc = () => get('/api/core/workspace/' + role + '/item?path=' + encodeURIComponent('旅行計畫/行程.md'));
   const quiet = () => until(async () => !script.length, '回覆用完');
+  if (ONLY==='handoff') {
+    const next=await import('./handoff.mjs');
+    await next.run({p,get,api,until,say,role,parent,conv,calls,docs,HOST,hold,ok});
+  }
   if (!ONLY || ONLY === 'agent') {
     const main = await nav('Main.dc.html'), mf = await until(async () => p.frames().find((x) => x.url().includes('Main.dc.html')), '聊天頁');
     await mf.waitForFunction(() => window.WOS?.instance?.()?.__live?.charOf, null, { timeout: 20000 });

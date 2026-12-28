@@ -409,18 +409,67 @@
     }
     // Where a new item would go. Only an existing, editable shared folder.
     function agentPlace(actor,at) {
+      clock();
       const view=project(db,actor),parts=String(at??'').split('/').map(x=>x.trim()).filter(Boolean);
       const {title}=normalized(parts.pop()??'');
       const dir=find(view,parts.join('/'));
       require(parts.length&&dir&&dir.kind==='folder','missing_file',404);
       require(dir.mode==='w','read_only',409);
-      return {parent:dir.id,title,path:dir.path+'/'+title};
+      return {parent:dir.id,rev:dir.rev,title,path:dir.path+'/'+title};
+    }
+    // A path displayed on a confirmation card is not an identity. A newer
+    // file or folder can have exactly the same path and revision. Compare the
+    // selected IDs and the live view before using any previously read text.
+    function agentCheck(actor,refs) {
+      clock();
+      if (!actorId(actor)||!Array.isArray(refs)||refs.length>2)return false;
+      if (!refs.length)return true;
+      const view=project(db,actor),byId=new Map(view.map(item=>[item.id,item]));
+      return refs.every(ref=>{
+        if (!ref||typeof ref.path!=='string')return false;
+        if (ref.op==='list') {
+          if (!Number.isSafeInteger(ref.total)||ref.total<0||
+              !Array.isArray(ref.items)||ref.items.length!==Math.min(ref.total,200))return false;
+          const dir=ref.path&&byId.get(ref.id);
+          if (ref.path && !(dir?.path===ref.path && dir.kind==='folder'))return false;
+          const children=ref.path ? view.filter(item=>item.path.startsWith(ref.path+'/')) : view;
+          return ref.total===children.length && ref.items.every((entry,index)=>{
+            const item=children[index];
+            return !!entry && item.id===entry.id && item.path===entry.path && item.mode===entry.mode;
+          });
+        }
+        if (ref.op==='place') {
+          const dir=byId.get(ref.parent);
+          return dir?.kind==='folder' && dir.mode==='w' && dir.rev===ref.rev &&
+            dir.path===ref.path.slice(0,ref.path.lastIndexOf('/')) &&
+            find(view,dir.path)?.id===dir.id;
+        }
+        const hit=byId.get(ref.id);
+        return !!hit && hit.path===ref.path && hit.rev===ref.rev &&
+          (ref.op==='read'||ref.op==='edit' && hit.mode==='w' && find(view,ref.path)?.id===hit.id);
+      });
+    }
+    function checkedTarget(actor,body) {
+      if (!Object.hasOwn(body,'workspace'))return;
+      const refs=body.workspace?.refs;
+      require(agentCheck(actor,refs),'file_changed',409);
+      require(typeof body.path==='string','file_changed',409);
+      if (!body.path.includes('/') && body.op==null) {
+        require(!refs.length && body.rev==null && inboxCurrent(body.workspace.inbox),'file_changed',409);
+        return;
+      }
+      require(!body.workspace.inbox,'file_changed',409);
+      const ref=refs[0];
+      const editing=body.op==='edit'||(body.op==null&&body.rev!=null);
+      require(refs.length===1 && ref.path===body.path &&
+        (editing?ref.op==='edit'&&ref.rev===body.rev:ref.op==='place'),'file_changed',409);
     }
     function agentWrite(actor,body) {
       clock();
       // The confirmation card belongs to the shell. This flag only stops a
       // forgotten check, it isn't proof of consent on its own.
       require(body.confirmed===true,'confirm_required',409);
+      checkedTarget(actor,body);
       let row;
       if (body.op==='edit') {
         const hit=find(project(db,actor),body.path);
@@ -438,12 +487,34 @@
     // A document the character just made. A path without a folder goes to one
     // ordinary, unshared folder. An editable generated file gets a new version.
     const inbox='TA 做的文件';
+    // A user can later share the inbox with another character. Keep private
+    // deliveries out of shared folders and pin the location on the review.
+    function agentInbox() {
+      clock();
+      for(let i=1;i<200;i++) {
+        const name=i===1?inbox:inbox+' ('+i+')';
+        const hit=db.get("SELECT id,kind,title,rev FROM os_documents WHERE parent='' AND title_key=? AND removed IS NULL",normalized(name).key);
+        if(!hit)return {id:'',title:name,rev:0};
+        if(hit.kind==='folder'&&!db.get("SELECT 1 FROM os_shares WHERE dir=? AND mode IN ('r','w') LIMIT 1",hit.id))
+          return {id:hit.id,title:hit.title,rev:hit.rev};
+      }
+      require(false,'name_conflict',409);
+    }
+    function inboxCurrent(before) {
+      if (!before)return false;
+      const after=agentInbox();
+      return before.id===after.id && before.rev===after.rev && before.title===after.title;
+    }
     function agentAsset(actor,body) {
       clock();
       require(body.confirmed===true,'confirm_required',409);
       require(actorId(actor)&&typeof body.path==='string');
+      if (body.workspace)require(body.op==null,'file_changed',409);
+      checkedTarget(actor,body);
       const inside=body.path.includes('/'),hit=inside&&find(project(db,actor),body.path);
-      if (hit&&hit.kind==='file'&&JSON.parse(db.get('SELECT body FROM os_documents WHERE id=?',hit.id).body).src!==undefined) {
+      const editable=hit&&hit.kind==='file'&&JSON.parse(db.get('SELECT body FROM os_documents WHERE id=?',hit.id).body).src!==undefined;
+      if (body.workspace && body.rev!=null)require(editable,'file_changed',409);
+      if (editable) {
         require(hit.mode==='w','read_only',409);
         const row=commitFile({id:hit.id,title:hit.title,rev:body.rev,asset:body.asset});
         signed(row,actor);
@@ -452,11 +523,10 @@
       let place;
       if (inside)place=agentPlace(actor,body.path);
       else {
-        const key=normalized(inbox).key;
-        let dir=db.get("SELECT id FROM os_documents WHERE parent='' AND title_key=? AND removed IS NULL AND kind='folder'",key);
-        if (!dir)dir=write({op:'create',kind:'folder',id:body.id+'_dir',parent:'',title:free('',inbox),text:''});
         const {title}=normalized(body.path);
-        place={parent:dir.id,title,path:inbox+'/'+title};
+        let dir=agentInbox();
+        if (!dir.id)dir=write({op:'create',kind:'folder',id:body.id+'_dir',parent:'',title:dir.title,text:''});
+        place={parent:dir.id,title,path:dir.title+'/'+title};
       }
       const title=free(place.parent,place.title);
       const row=commitFile({id:body.id,parent:place.parent,title,asset:body.asset});
@@ -585,7 +655,7 @@
         return {items};
       });
     }
-    return Object.freeze({sharing,share,forget,commitFile,signed,agentList,agentRead,agentPlace,agentWrite,agentAsset,free,visible,listing,stageTitles,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
+    return Object.freeze({sharing,share,forget,commitFile,signed,agentList,agentRead,agentPlace,agentCheck,agentInbox,inboxCurrent,agentWrite,agentAsset,free,visible,listing,stageTitles,read,write,checkCapacity,commitScript,commitKnowledge,source,catalog,recentTitles,tableCatalog,tableArchive});
   }
   root.YWFiles=Object.freeze({open,findTitles,shared,assets,assetLimit});
 })(typeof globalThis!=='undefined'?globalThis:this);
