@@ -13,7 +13,7 @@
   });
   function clean(input) {
     const mode = Object.hasOwn(presets, input?.mode) ? input.mode : 'balanced';
-    const out = {mode, ...presets[mode]};
+    const out = {mode, ...presets[mode], saveData:input?.saveData===true, lowMemory:input?.lowMemory===true};
     for (const k of ['motion','glass','preload']) if (typeof input?.[k] === 'boolean') out[k] = input[k];
     if ([0,60,90,120].includes(input?.hz)) out.hz = input.hz;
     return Object.freeze(out);
@@ -33,11 +33,12 @@
     reducedApplied = reduced.matches;
     const low = !!window.YWPreferences?.low();
     const critical = battery && !battery.charging && battery.level <= .15;
-    const limited = low || critical || config.mode === 'eco';
+    const limited = low || critical || config.mode === 'eco' || config.lowMemory;
     const adaptive = config.mode === 'balanced' &&
       (softwareOnly || slow || navigator.deviceMemory <= 2 || navigator.hardwareConcurrency <= 2);
-    const dataSaver = navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
+    const dataSaver = config.saveData || navigator.connection?.saveData || /(^|-)2g$/.test(navigator.connection?.effectiveType || '');
     policy = Object.freeze({
+      dataSaver, lowMemory:config.lowMemory,
       motion:config.motion && !low && !reduced.matches,
       glass:config.glass && !limited && !adaptive,
       preload:config.preload && !limited && !dataSaver && !adaptive,
@@ -46,7 +47,7 @@
       speed:config.mode === 'fast' ? .62 : 1,
       adaptive:!!adaptive, software:softwareOnly,
       lowQuality:!!(limited || adaptive),
-      limited:!!(low || critical || adaptive || dataSaver || reduced.matches)
+      limited:!!(low || critical || adaptive || dataSaver || reduced.matches || config.lowMemory)
     });
     const html = document.documentElement;
     html.toggleAttribute('data-fluid-still',!policy.motion);
@@ -444,7 +445,8 @@
   window.WarmthFluid=Object.freeze({
     get tasks(){return window.WarmthTasks;},
     get config(){return config;}, get policy(){return policy;},
-    preset:mode=>clean({mode}), save, note, read:countRead, sample, snapshot, software,
+    // Animation presets never opt a user back into downloads or a larger cache.
+    preset:mode=>clean({mode, saveData:config.saveData, lowMemory:config.lowMemory}), save, note, read:countRead, sample, snapshot, software,
     localCall, taskTime, observeInput, apiResult, modelCall, vitals, setVitals
   });
   apply();

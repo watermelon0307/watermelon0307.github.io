@@ -904,7 +904,18 @@
     // night 沒給＝日夜照原本存的
     turn: function (bg, night) { var w = innerWidth > innerHeight ? 'w' : 'p'; return String(bg).replace(TW, function (_, id, t, on) { return 'art/themes/' + id + '-' + (on || night === undefined ? t : night ? 'night' : 'day') + '-' + w + '.webp' + (on || ''); }); },
     // 日夜的另一張先放著：換到夜裡時沒網路也有圖。只跟主畫面走一次，省流量模式不做
-    warm: function (bg) { var id = this.id(bg), c = navigator.connection || {}; if (!id || /#on/.test(bg) || c.saveData || this._w === id) return; this._w = id; var u = (/art\/themes\/[\w-]+\.webp/.exec(this.turn(bg, !/-night-/.test(bg))) || [])[0]; if (u) setTimeout(function () { new Image().src = u; }, 6000); },
+    warm: function (bg) {
+      const skip = () => navigator.connection?.saveData || window.WarmthFluid?.policy.dataSaver || window.WarmthFluid?.policy.lowMemory;
+      const id = this.id(bg);
+      if (!id || /#on/.test(bg) || skip() || this._w === id) return;
+      this._w = id;
+      const u = (/art\/themes\/[\w-]+\.webp/.exec(this.turn(bg, !/-night-/.test(bg))) || [])[0];
+      if (u) setTimeout(() => {
+        if (this._w !== id) return;
+        if (document.hidden || skip()) { this._w = null; return; }
+        new Image().src = u;
+      }, 6000);
+    },
     light: function (bg) { var m = /art\/themes\/([a-z]+)-(day|night)-/.exec(String(bg)); return !!m && m[2] === 'day' && !TW_DARK.test(m[1]); }
   };
 
@@ -1156,6 +1167,7 @@
     if (!canNest(pg)) { go(pg + (route || '')); return; }
     var n = nestFrame(pg, route);
     if (n.open) return;
+    n.speculative=false;
     clearTimeout(n.idleT);
     n.open = true;
     var quiet = calmFx();
@@ -1212,6 +1224,7 @@
         if (!current()) return;
         completed=true;
         const n=nestFrame(NESTABLE[PAGE][0]);
+        n.speculative=true;
         // Even a preloaded frame that is never opened needs an expiry.
         n.idleT=setTimeout(()=>{ if (nest===n && !n.open) dropNest(); },180000);
       }
@@ -1229,6 +1242,19 @@
         else enqueue();
       },3500);
     };
+    let allowed=window.WarmthFluid?.policy.preload !== false;
+    window.addEventListener('wos:fluid',()=>{
+      const policy=window.WarmthFluid?.policy;
+      // Reclaim only an unopened prefetch. An opened Moments page can
+      // contain unpublished edits, even when it was closed back to chat.
+      if (policy?.lowMemory && nest?.speculative && !nest.open) {
+        dropNest();
+        completed=false;
+      }
+      if (allowed===(policy?.preload !== false)) return;
+      allowed=!allowed;
+      planNested();
+    });
     onVisibility(show=>{ visible=show; planNested(); });
     window.addEventListener('load',planNested,{once:true});
     document.addEventListener('wos:mounted',planNested,{once:true});
@@ -2140,9 +2166,17 @@
     observer?.disconnect();
     trim(true);
   }
-  const compact = navigator.deviceMemory<=4 || navigator.connection?.saveData;
-  const maxCount = compact ? 40 : 96, maxBytes = (compact?12:32)*1048576;
-  let bytes=0, timer=0;
+  let maxCount, maxBytes, bytes=0, timer=0;
+  function mediaBudget() {
+    const compact = navigator.deviceMemory<=4 || navigator.connection?.saveData ||
+      window.WarmthFluid?.policy.lowMemory || window.WarmthFluid?.policy.dataSaver;
+    maxCount = compact ? 40 : 96;
+    maxBytes = (compact?12:32)*1048576;
+    // The DOM pins currently displayed blobs. Never clear the upload store.
+    if (overBudget()) trim(false);
+  }
+  mediaBudget();
+  window.addEventListener('wos:fluid',mediaBudget);
   function overBudget() { return cache.size>maxCount || bytes>maxBytes; }
   function release(key,e) {
     cache.delete(key);

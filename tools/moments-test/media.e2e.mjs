@@ -22,6 +22,7 @@ try {
   page.on('request',r=>{if(new URL(r.url()).pathname.startsWith('/uploads/'))outbound.push(r.resourceType());});
   await page.addInitScript(()=>{
     if(!location.pathname.endsWith('/Moments.dc.html'))return;
+    Object.defineProperty(navigator,'deviceMemory',{value:8});
     const make=URL.createObjectURL.bind(URL),revoke=URL.revokeObjectURL.bind(URL);
     window.made=new Set();
     window.freed=new Set();
@@ -99,6 +100,33 @@ try {
     await child.waitForTimeout(500);
     rounds.push(await snap());
   }
+  // Build 48 off-screen thumbnails from real uploads. Only the original
+  // avatar remains on screen when the budget falls from 96 to 40.
+  const photos=await page.evaluate(async()=>{
+    const file=await (await fetch(photo)).blob(),urls=[];
+    for(let i=0;i<48;i++){
+      const form=new FormData();
+      form.append('file',file.slice(0,file.size,'image/png'),'sample.png');
+      const res=await fetch('/api/upload',{method:'POST',body:form});
+      urls.push((await res.json()).url);
+    }
+    return urls;
+  });
+  assert.equal(new Set(photos).size,48);
+  const measured=await child.evaluate(async urls=>{
+    for(const url of urls)await new Promise((done,fail)=>WOS.watchUpload(url,v=>v?done():fail(Error('load'))));
+    const before=made.size-freed.size;
+    WarmthFluid.save({...WarmthFluid.config,lowMemory:true});
+    const low=made.size-freed.size;
+    WarmthFluid.save({...WarmthFluid.config,lowMemory:false});
+    for(const url of urls)await new Promise((done,fail)=>WOS.watchUpload(url,v=>v?done():fail(Error('reload'))));
+    const restored=made.size-freed.size;
+    WarmthFluid.save({...WarmthFluid.config,saveData:true});
+    return {before,low,restored,saver:made.size-freed.size};
+  },photos);
+  assert.deepEqual(measured,{before:49,low:40,restored:49,saver:40});
+  const visible=await snap();
+  assert.ok(visible.decoded && visible.shared && visible.durable);
   const retired=await child.evaluate(()=>{
     top.document.dispatchEvent(new CustomEvent('yowen:authenticated',{detail:{id:'another-reader'}}));
     return {made:made.size,freed:freed.size};
@@ -111,5 +139,5 @@ try {
   assert.equal(outbound.length,0);
   assert.equal(first.made,1);
   for(const r of rounds)assert.deepEqual(r,first);
-  assert.deepEqual(retired,{made:1,freed:1});
+  assert.ok(retired.made>49 && retired.made===retired.freed);
 } finally {await context.close();await browser.close();srv.close();}

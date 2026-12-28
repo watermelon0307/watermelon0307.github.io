@@ -31,7 +31,7 @@ try{
   });
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.WarmthOS?.homeReady);
-  for(const name of ['Home','Main','Notes','Settings']){
+  for(const name of ['Home','Main','Notes','Settings','Moments']){
     if(name!=='Home')await page.evaluate(name=>WarmthOS.nav(name+'.dc.html'),name);
     await page.waitForFunction(name=>document.querySelector('.wos-win.top.ready')?.dataset.page===name &&
       !document.querySelector('.wos-moving,.wos-slash'),name);

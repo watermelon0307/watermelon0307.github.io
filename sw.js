@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1791-resources";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1792-limits";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -87,7 +87,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",142225,"93514b97174c6f21dec4e98af35468c976be6da84362eb315ffb68dc87f2d336"],
+  ["os/bridge.js",143376,"235dc7b185faca389ca936604e28a01c14af1fe47567dcb1cf087dcfc5512edc"],
   ["os/bridge.css",26294,"48b47d5cb4684a210d87597646bed5ac0e6c4c0092b78b811e7cc9ae711b28b3"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -673,7 +673,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1791-resources";
+const STARTUP_VERSION = "2026-12-28-v1792-limits";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1198,6 +1198,9 @@ self.addEventListener("activate", (event) => event.waitUntil((async () => {
 
 // 頁面閒下來時（外殼載好一陣子之後、開場頁的音樂下載完之後）叫一次：把外殼整批存起來，下次沒網路也打得開
 let warming = null, tight = false, checkedAt = 0, checking;
+// One shared queue, one vote per requesting tab. A settings change in a
+// different account must not cancel another client's offline preparation.
+const warmClients = new Set();
 // 同時下載多個檔案時共用一次估算；即使沒跑過預載，也要保留聊天資料的空間。
 async function lowSpace() {
   if (checking) return checking;
@@ -1294,8 +1297,13 @@ self.addEventListener("message", (event) => {
     }));
     return;
   }
-  if (!d || d.type !== "yw-warm") return;
-  if (!warming) warming = warm().finally(() => { warming = null; });
+  if (d?.type === "yw-warm-pause") {
+    warmClients.delete(event.source?.id);
+    return;
+  }
+  if (d?.type !== "yw-warm") return;
+  warmClients.add(event.source?.id);
+  if (!warming) warming = warm().finally(() => { warming = null; warmClients.clear(); });
   event.waitUntil(warming);
 });
 // A 304 keeps the body, URL and server Date of the original Response.
@@ -1362,9 +1370,12 @@ async function exactMatch(url,file,signal=new AbortController().signal) {
 }
 
 async function warm() {
+  const paused = () => {
+    const nav = self.navigator, c = nav?.connection;
+    return !warmClients.size || nav?.onLine === false || c?.saveData || /(^|-)2g$/.test(c?.effectiveType || "");
+  };
   try {
-    const nav = self.navigator, c = nav && nav.connection;
-    if (nav?.onLine === false || c?.saveData) return;   // 開了省流量：不預先下載，用過的照樣會存
+    if (paused()) return;   // 開了省流量：不預先下載，用過的照樣會存
     if (await lowSpace()) return;   // 空間快滿了：不預先存（聊天資料在 IndexedDB，共用同一份空間，優先留給它）
   } catch { /* 略過 */ }
   const cache = await shellCache();
@@ -1372,7 +1383,7 @@ async function warm() {
   let i = 0, stopped = false, changed = false;
   const one = async () => {
     while (!stopped && i < WARM_LIST.length) {
-      if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
+      if (paused()) return;
       const index=i++, url=WARM_LIST[index];
       try {
         let hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
@@ -1382,11 +1393,13 @@ async function warm() {
         }
         if (hit && (fresh(hit,WARM_AGE) || (checked[index] && await checkedRecently(checked[index],url,hit)))) continue;
         if (checked[index]) { checked[index]=null;changed=true; }
-        if (stopped || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return;
+        if (stopped || paused()) return;
         if (!hit && url === ROOT_DOC) {   // 這一頁剛從「/」打開（還沒經過這裡）：瀏覽器手上那份就是 index.html，不再下載一次
           const r = await fetch(SCOPE, { cache: "only-if-cached", mode: "same-origin" }).catch(() => null);
           if (r?.type==="basic" && sharedFile(url,r) && fresh(r,FRESH_MS)) { await cache.put(url, r); continue; }
         }
+        if (stopped || paused()) return;
+        // Finish issued requests which may now also serve a foreground page.
         // One silent connection must not keep all future warm-ups bound
         // to this batch. Stop queuing work on timeout and retain good files.
         const control=new AbortController();

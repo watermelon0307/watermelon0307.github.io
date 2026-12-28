@@ -768,6 +768,7 @@
   function liteDevice() {
     try {
       const n = navigator, c = n.connection || n.mozConnection || n.webkitConnection;
+      if (window.WarmthFluid?.policy?.dataSaver || window.WarmthFluid?.policy?.lowMemory) return true;
       if (typeof n.deviceMemory === "number" && n.deviceMemory <= 4) return true;
       if (c && (c.saveData || /(^|-)(2g|3g)$/.test(c.effectiveType || ""))) return true;
     } catch { /* 略過 */ }
@@ -1467,14 +1468,28 @@
     const expire = () => { if (warm.get(w.page) !== w) return; if (keepsAlive(w)) { w.warmT = setTimeout(expire, 60000); return; } warm.delete(w.page); removeWin(w); recentsChanged(); };
     w.warmT = setTimeout(expire, 240000);
     // 太多留著的畫面：先收最久沒用的，但正在背景放歌的（一起聽）不收，歌才不會斷
-    const cap = window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX;
+    trimWarm(w);
+    recentsChanged();
+  }
+  function warmLimit() {
+    const fluid = window.WarmthFluid;
+    return fluid?.config.mode === "eco" || fluid?.policy.lowMemory ? 1 : WARM_MAX;
+  }
+  function trimWarm(w) {
+    const cap = warmLimit();
     while (warm.size > cap) {
       const k = evictionKey(cap, w);
       if (k == null) break;
       const v = warm.get(k); warm.delete(k); removeWin(v);
     }
-    recentsChanged();
   }
+  // A stricter limit also applies to already parked documents. Use the
+  // ordinary discard path so drafts are flushed and live work stays alive.
+  window.addEventListener("warmth:fluid", () => {
+    if (warm.size <= warmLimit()) return;
+    trimWarm();
+    recentsChanged();
+  });
   // 畫面自己說「我在背景還有事（例如正在放歌）」：window.__wosKeep() 回 true 就先不收
   function keepsAlive(w) { try { const f = w && !w.unloaded && w.frame.contentWindow; return !!(f && typeof f.__wosKeep === "function" && f.__wosKeep()); } catch { return false; } }
   // Reopening the exact same document during the closing grace period should
@@ -2781,7 +2796,7 @@
     return true;
   }
   async function preloadWarm(page) {
-    const cap = () => (window.WarmthFluid?.config.mode === "eco" ? 1 : WARM_MAX);
+    const cap = warmLimit;
     if (warm.size >= cap() || NO_WARM.has(page) || !visible) return false;
     const w = makeWin(page, urlOf(page));
     w.usedAt = 0;
@@ -2809,7 +2824,10 @@
   // 手機上用得到才先載介面（第一次長按就不用等網路）；平板、電腦不載
   function warmSwitcher() {
     if (!phoneWide() || window.WarmthSwitcher || switcherLoad) return;
-    const go = () => { if (phoneWide()) loadSwitcher(); };
+    const go = () => {
+      const policy = window.WarmthFluid?.policy;
+      if (phoneWide() && !policy?.dataSaver && !policy?.lowMemory) loadSwitcher();
+    };
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2500);
   }
   function chrome(w) {
@@ -4901,21 +4919,36 @@
       if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
       // 斷網時不連續要求服務程式下載。若閒置時間已到，讓恢復連線
       // 的第一個穩定時段補一次，切換 Wi-Fi／行動網路也只排一個計時器。
-      let started = false, waiting = false, timer = 0, last = -Infinity;
+      let started = false, waiting = false, timer = 0, last = -Infinity, worker;
+      const saving = () => !!(window.WarmthFluid?.policy?.dataSaver || navigator.connection?.saveData ||
+        /(^|-)2g$/.test(navigator.connection?.effectiveType || ""));
+      let paused = saving();
       const request = () => {
         timer = 0;
-        if (waiting || navigator.onLine === false || navigator.connection?.saveData) return;
+        if (waiting || navigator.onLine === false || saving()) return;
         waiting = true;
         navigator.serviceWorker.ready.then(r => {
-          if (!r.active || navigator.onLine === false || navigator.connection?.saveData) return;
-          r.active.postMessage({ type: "yw-warm" });
+          if (!r.active || navigator.onLine === false || saving()) return;
+          worker = r.active;
+          worker.postMessage({ type: "yw-warm" });
           last = performance.now();
         }).catch(() => {}).finally(() => { waiting = false; });
       };
       const go = () => { timer = setTimeout(() => { started = true; request(); }, 15000); };
-      window.addEventListener("online", () => {
-        if (!started || waiting || timer) return;
+      const resume = () => {
+        if (!started || waiting || timer || saving() || navigator.onLine === false) return;
         timer = setTimeout(request, Math.max(1200, 30000 - (performance.now() - last)));
+      };
+      window.addEventListener("online", resume);
+      window.addEventListener("warmth:fluid", () => {
+        if (paused === saving()) return;
+        paused = !paused;
+        if (!paused) return resume();
+        // Preserve the initial 15s grace timer. A pending ready() rechecks
+        // this policy before it can ask the worker to start a new batch.
+        if (started && timer) { clearTimeout(timer); timer = 0; }
+        try { worker?.postMessage({ type: "yw-warm-pause" }); } catch {}
+        worker = null;
       });
       if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
     } catch { /* 略過 */ }

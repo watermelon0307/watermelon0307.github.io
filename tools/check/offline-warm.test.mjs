@@ -75,17 +75,17 @@ function setup(){
   const boot=(list=[js,css],source=src)=>{
     const events={};
     const self={location:new URL(scope),registration:{scope},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
-      navigator:{onLine:!options.offline,connection:{saveData:options.saveData},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
+      navigator:{onLine:!options.offline,connection:{saveData:options.saveData,effectiveType:options.network},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
       addEventListener(key,fn){events[key]=fn;}};
     const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight})',
       {self,caches,fetch,URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,Date:time,TextEncoder,crypto:webcrypto});
     if(list)api.WARM_LIST.splice(0,api.WARM_LIST.length,...list);
-    function trigger(key){
+    function trigger(key,id,type='yw-warm'){
       let job;
-      events[key]({data:{type:'yw-warm'},waitUntil(result){job=result;}});
+      events[key]({data:{type},source:{id},waitUntil(result){job=result;}});
       return job;
     }
-    return {shell:cache(api.SHELL),entries:[...api.WARM_LIST],name:api.SHELL,activate:()=>trigger('activate'),warm:()=>trigger('message'),
+    return {shell:cache(api.SHELL),entries:[...api.WARM_LIST],name:api.SHELL,activate:()=>trigger('activate'),warm:id=>trigger('message',id),pause:id=>trigger('message',id,'yw-warm-pause'),
       foreground:url=>api.asset({waitUntil(){}},new Request(url),new URL(url))};
   };
   function seed(mode,urls){
@@ -284,3 +284,31 @@ for(const kind of ['offline','low','saveData']){
   assert.equal(await t.run(),0);
   console.log('✓ simultaneous background messages share one batch');
 }
+for(const second of [false,true]){
+  const t=setup(),urls=Array.from({length:11},(_,i)=>scope+'os/idle-'+i+'.js');
+  t.seed('tag',urls);
+  const w=t.boot(urls);
+  const gate=Promise.withResolvers(),started=Promise.withResolvers();
+  t.options.response=async url=>{
+    if(t.calls.length===4)started.resolve();
+    await gate.promise;
+    return t.tagged(url,null,304,{ETag:'"public-v1"'});
+  };
+  const job=w.warm('a');
+  assert.equal(w.warm('a'),job);
+  if(second)assert.equal(w.warm('b'),job);
+  await started.promise;
+  w.pause('a');w.pause('a');
+  gate.resolve();
+  await job;
+  assert.equal(t.calls.length,second?11:4);
+  delete t.options.response;
+  await w.warm('a');
+  // The next batch picks up remaining items without redownloading the four.
+  assert.equal(t.calls.length,11);
+}
+for(const network of ['2g','slow-2g']){
+  const t=setup();t.options.network=network;
+  assert.equal(await t.run(),0);
+}
+console.log('✓ data saver drains only issued work, respects other tabs, and resumes');

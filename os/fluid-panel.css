@@ -24,6 +24,8 @@
 .wf-options,.wf-panel details{border-radius:18px;padding:0 14px;background:var(--card)}
 .wf-panel label{min-height:49px;cursor:pointer}
 .wf-panel label+label{border-top:1px solid var(--rule)}
+.wf-panel .wf-help:not([hidden]){display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.45;margin:2px 0}
+.wf-options label{padding-block:7px;box-sizing:border-box}
 .wf-panel input{appearance:none;width:42px;height:25px;border-radius:20px;background:#9698af;flex:none;cursor:pointer;margin:0}
 .wf-panel input:checked{background:#6656c2}
 .wf-panel input:before{content:"";display:block;margin:3px;width:19px;height:19px;border-radius:50%;background:white;transition:transform .16s ease-out}

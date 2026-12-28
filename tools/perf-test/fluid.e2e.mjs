@@ -60,6 +60,26 @@ try {
     assert.equal(effective.glass,mode==='ultra'||(mode==='balanced'&&!effective.limited));
     assert.equal(effective.preload,mode!=='eco'&&!(mode==='balanced'&&effective.limited));
   }
+  // Modes and the two persistent resource limits are independent.
+  for (const name of ['lowMemory','saveData']) {
+    assert.equal((await config())[name],false);
+    await panel.locator('[name='+name+']').check();
+    assert.equal((await policy())[name==='saveData'?'dataSaver':name],true);
+    assert.equal((await policy()).preload,false);
+    assert.equal((await config()).preload,true);
+    assert.ok(await panel.locator('.wf-paused').isVisible());
+  }
+  await panel.locator('[data-mode=ultra]').click();
+  assert.equal((await policy()).glass,false);
+  assert.equal((await policy()).hz,60);
+  for (const name of ['lowMemory','saveData'])assert.equal((await config())[name],true);
+  await panel.locator('[name=lowMemory]').uncheck();
+  assert.equal((await policy()).glass,true);
+  assert.equal((await policy()).preload,false);
+  await panel.locator('[name=saveData]').uncheck();
+  assert.equal((await policy()).preload,true);
+  assert.ok(await panel.locator('.wf-paused').isHidden());
+  await panel.locator('[data-mode=fast]').click();
   await panel.locator('select').selectOption('90');
   assert.equal((await policy()).hz,90);
   await panel.locator('[name=preload]').uncheck();
@@ -153,12 +173,18 @@ try {
   await button.click();
   await panel.waitFor();
   assert.equal(await panel.locator('select').inputValue(),'90');
+  await panel.locator('[name=saveData]').check();
+  await panel.locator('[name=lowMemory]').check();
   await panel.locator('.wf-x').click();
   // 重新走既有的進站路徑。直接重整會導向真實登入服務。
   await page.goto(base+'/index.html?from=intro');
   await page.waitForFunction(()=>window.WarmthFluid);
   assert.equal((await config()).mode,'fast');
   assert.equal((await config()).preload,false);
+  assert.equal((await policy()).dataSaver,true);
+  assert.equal((await policy()).lowMemory,true);
+  assert.equal((await policy()).hz,60);
+  assert.equal((await config()).hz,90);
   assert.deepEqual(errors,[]);
   console.log('✓ 性能四模式、動態偏好、實際取樣、四種視窗、重新載入保留');
 } finally { await browser.close(); srv.close(); }

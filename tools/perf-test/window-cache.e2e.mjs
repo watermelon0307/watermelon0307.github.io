@@ -67,11 +67,16 @@ try{
   assert.equal((await visit(notes,{keep:true})).hit,true);
   await visit(world);
   assert.deepEqual((await visit(settings)).cached,['Notes','Settings']);
+  assert.deepEqual(await page.evaluate(()=>{
+    WarmthFluid.save({...WarmthFluid.config,lowMemory:true});
+    return [...document.querySelectorAll('.wos-win.warm')].map(el=>el.dataset.page);
+  }),['Notes']);
+  assert.equal((await visit(notes,{keep:true})).hit,true);
   // Release the media lock, then make sure the one-slot mode keeps the last
   // ordinary app regardless of its history. No extra slot is introduced.
   await page.evaluate(()=>{
     document.querySelector('.wos-win.warm[data-page="Notes"] iframe').contentWindow.__wosKeep=()=>false;
-    WarmthFluid.save(WarmthFluid.preset('eco'));
+    WarmthFluid.save({...WarmthFluid.preset('eco'),lowMemory:false});
   });
   assert.deepEqual((await visit(world)).cached,['WorldBook']);
   assert.deepEqual((await visit(world)).cached,['WorldBook']);

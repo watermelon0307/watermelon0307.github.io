@@ -8,6 +8,11 @@ window.WarmthI18n.extend({
     'fluid.motion': {'zh-Hant': '介面動畫', 'zh-Hans': '界面动画', 'ja': '画面アニメーション', 'ko': '화면 애니메이션', 'en': 'Interface motion'},
     'fluid.glass': {'zh-Hant': '玻璃模糊', 'zh-Hans': '玻璃模糊', 'ja': '背景ぼかし', 'ko': '배경 흐림', 'en': 'Glass blur'},
     'fluid.preload': {'zh-Hant': '閒置時預載朋友圈', 'zh-Hans': '空闲时预载朋友圈', 'ja': '待機時に投稿を先読み', 'ko': '유휴 시 피드 미리 로드', 'en': 'Preload Moments when idle'},
+    'fluid.saveData': {"zh-Hant":"省流量","zh-Hans":"省流量","ja":"データ節約","ko":"데이터 절약","en":"Data saver"},
+    'fluid.lowMemory': {"zh-Hant":"低記憶體","zh-Hans":"低内存","ja":"メモリ節約","ko":"메모리 절약","en":"Low memory"},
+    'fluid.saveHelp': {"zh-Hant":"暫停預載，離線時可開啟的內容可能減少。","zh-Hans":"暂停预加载，离线时可打开的内容可能减少。","ja":"先読みを止めます。オフラインで使える内容が減る場合があります。","ko":"미리 로드를 멈추면 오프라인에서 이용할 수 있는 콘텐츠가 줄어들 수 있어요.","en":"Pause preloads. Fewer items may be available offline."},
+    'fluid.memoryHelp': {"zh-Hant":"最多保留一個閒置視窗，降低特效並暫停應用預載。","zh-Hans":"最多保留一个空闲窗口，降低特效并暂停应用预加载。","ja":"待機中の画面を1つだけ保持し、エフェクトを抑えて先読みを止めます。","ko":"최근 유휴 창 하나만 유지하고 효과를 줄이며 미리 로드를 멈춰요.","en":"Keep one idle window, reduce effects and pause app preloads."},
+    'fluid.paused': {"zh-Hant":"已暫停","zh-Hans":"已暂停","ja":"停止中","ko":"일시 중지","en":"Paused"},
     'fluid.hz': {'zh-Hant': '3D 目標幀率', 'zh-Hans': '3D 目标帧率', 'ja': '3D 目標フレームレート', 'ko': '3D 목표 프레임 속도', 'en': '3D frame target'},
     'fluid.auto': {'zh-Hant': '自動', 'zh-Hans': '自动', 'ja': '自動', 'ko': '자동', 'en': 'Auto'},
     'fluid.limit': {'zh-Hant': '裝置或系統偏好限制了部分效果', 'zh-Hans': '设备或系统偏好限制了部分效果', 'ja': '端末の設定により一部の効果が制限されています', 'ko': '기기 설정에 따라 일부 효과가 제한됩니다', 'en': 'Device or system settings limit some effects'},
@@ -95,13 +100,14 @@ export function openPanel() {
   const icons = ['M19 4C6 4 3 10 6 17S21 18 19 4ZM4 21l10-11',
     'M2 12h4l3-8 6 16 3-8h4','M14 2 4 14h7l-1 8 10-12h-7z',
     'M12 2l2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6Z'];
-  const options = ['motion','glass','preload'];
+  const options = ['motion','glass','preload','saveData','lowMemory'];
+  const help = {saveData:'saveHelp', lowMemory:'memoryHelp'};
   dialog.innerHTML = `
     <header><div><small>WARMTH / FLUID</small><h2 id="wf-name">${t('title')}</h2></div>
       <button type="button" class="wf-x" aria-label="${t('close')}">×</button></header>
     <div class="wf-modes">${names.map((mode,i)=>`<button type="button" data-mode="${mode}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[i]}"/></svg>${t(mode)}</button>`).join('')}</div>
-    <div class="wf-options">${options.map(k=>`<label>${t(k)}<input name="${k}" type="checkbox" role="switch"></label>`).join('')}
+    <div class="wf-options">${options.map(k=>`<label><span>${t(k)}${help[k]?`<span class="wf-help">${t(help[k])}</span>`:k==='preload'?`<span class="wf-help wf-paused" hidden>${t('paused')}</span>`:''}</span><input name="${k}" type="checkbox" role="switch"></label>`).join('')}
       <label>${t('hz')}<select name="hz">${[0,60,90,120].map(v=>`<option value="${v}">${v?v+' Hz':t('auto')}</option>`).join('')}</select></label>
     </div>
     <p class="wf-note">${t('note')}</p>
@@ -128,6 +134,7 @@ export function openPanel() {
     const cfg = fluid.config;
     for (const b of dialog.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed',String(b.dataset.mode===cfg.mode));
     for (const k of options) get('[name='+k+']').checked=cfg[k];
+    get('.wf-paused').hidden=!cfg.preload || fluid.policy.preload;
     get('select').value=String(cfg.hz);
     get('.wf-limit').hidden=!fluid.policy.limited;
   }

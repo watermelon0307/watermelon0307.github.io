@@ -393,10 +393,51 @@ async function verify(mode) {
         nested,{timeout:22000});
       report.rooms.preloadedInList=await frame.locator(nested).count();
       assert.equal(report.rooms.preloadedInList,1);
+      if(!baseline){
+        const limit=lowMemory=>page.evaluate(lowMemory=>WarmthFluid.save({...WarmthFluid.config,lowMemory}),lowMemory);
+        assert.ok(await limit(true));
+        assert.equal(await frame.locator(nested).count(),0);
+        assert.ok(await limit(false));
+        await frame.waitForFunction(selector=>document.querySelector(selector)?.contentWindow?.WOS?.instance()?.__live!=null,
+          nested,{timeout:22000});
+      }
       await frame.evaluate(()=>{window.fromList=document.querySelector('.wos-nest iframe');WOS.openNested('Moments');});
       await frame.locator('.wos-nest.ready.on').waitFor({state:'visible'});
       assert.equal(await frame.evaluate(()=>window.fromList===document.querySelector('.wos-nest iframe')),true);
       assert.equal(await frame.evaluate(()=>WOS.closeNested()),true);
+      if(!baseline){
+        assert.ok(await page.evaluate(()=>WarmthFluid.save({...WarmthFluid.config,lowMemory:true})));
+        assert.equal(await frame.evaluate(()=>window.fromList===document.querySelector('.wos-nest iframe')),true);
+        assert.ok(await page.evaluate(()=>WarmthFluid.save({...WarmthFluid.config,lowMemory:false})));
+      }
+      // Reclaim a parked real chat by reducing the budget from four to one.
+      // A newly constructed frame must recover the unsent text, even offline.
+      if(!baseline){
+        await select(frame,4);
+        const text='低記憶體模式 未傳送 甲乙';
+        await frame.locator('#draft').fill(text);
+        await frame.waitForFunction(t=>WOS.instance().state.draft===t,text);
+        await page.evaluate(()=>WarmthOS.home());
+        await page.locator('.wos-win.warm[data-page="Main"]').waitFor({state:'attached'});
+        await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
+        await page.locator('.wos-win.top.ready iframe[src*="Notes.dc"]').waitFor({state:'visible'});
+        await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+        await page.evaluate(()=>WarmthOS.home());
+        await page.locator('.wos-win.warm[data-page="Notes"]').waitFor({state:'attached'});
+        assert.equal(await page.locator('.wos-win.warm[data-page="Main"]').count(),1);
+        assert.ok(await page.evaluate(()=>WarmthFluid.save({...WarmthFluid.config,lowMemory:true})));
+        await page.locator('.wos-win[data-page="Main"]').waitFor({state:'detached'});
+        assert.equal(await page.locator('.wos-win.warm[data-page="Notes"]').count(),1);
+        assert.ok(!await page.evaluate(()=>document.documentElement.hasAttribute('data-fluid-keep-chat')));
+        const fresh=await openMain();
+        assert.notEqual(fresh,frame);
+        await context.setOffline(true);
+        try{
+          await select(fresh,4);
+          await fresh.waitForFunction(t=>document.querySelector('#draft')?.value===t,text);
+        } finally { await context.setOffline(false); }
+        console.log('✓ Parked chat reclaimed, unsent draft recovered in the new frame offline');
+      }
     } else report.crashes.push(await crash(frame,mode==='local'));
   } finally {
     await browser.close();
