@@ -85,10 +85,9 @@
     add(line('owned', 'M4.5 8.5h15l-1.2 11.5H5.7zM8.5 8.5V7a3.5 3.5 0 0 1 7 0v1.5M9.5 13.5l2 2 3.5-3.7', t('me.r.owned'), '', (b) => W.go('Store.html#mine', b), { keys: '已購買 已擁有 訂單 素材 購買紀錄 order purchase' }));
     add(line('themes', 'M12 20s-7-4.2-7-9.6A4 4 0 0 1 12 8a4 4 0 0 1 7 2.4C19 15.8 12 20 12 20z', t('me.r.themes'), '', (b) => { studio('scheme'); W.go('Studio.dc.html#scheme', b); }, { keys: '主題 收藏 配色 方案 scheme theme' }));
     paint.push(() => {
-      const own = count('warmth.owned'), th = count('warmth.schemes', (x) => x && x.tok && x.n), fav = H.json('warmth.favorites.v1');
+      const own = count('warmth.owned'), th = count('warmth.schemes', (x) => x && x.tok && x.n);
       say(rows.owned, own ? t('me.r.owned.n', { n: own }) : t('me.r.owned.s'));
       say(rows.themes, th ? t('me.r.themes.n', { n: th }) : t('me.r.themes.s'));
-      if (Array.isArray(fav) && fav.length) say(rows.fav, t('me.r.fav.n', { n: fav.length }));
     });
 
     // 桌面與捷徑
@@ -298,8 +297,10 @@
       face: (el, c) => { const who = { img: '', c: window.WarmthChars.color(c), mark: window.WarmthChars.mark(ctx.nameOf(c)) }; H.face(el, who); if (c.avatar) window.WarmthAvatar.src(c.avatar).then((s) => { if (s && el.isConnected) H.face(el, Object.assign(who, { img: s })); }); },
       nameOf: (c) => { const Q = topOf('YWQuick'); return (Q && Q.nameOf(c.id, c.name)) || c.name; },
       snack: (text, label, run) => import('./desk/picker.mjs').then((m) => m.snack(text, label, run)) };
-    let paneTurn = 0;
+    let paneTurn = 0, retired = false;
+    if (W.onOwnerChange) W.onOwnerChange(() => { retired = true; ++paneTurn; });
     async function pane(k, part) {
+      if (retired) return;
       // 初始化量寬和解析深連結可能都打開右欄。只有最後一個開啟要求需要載入內容。
       const turn = ++paneTurn;
       const el = sc.querySelector('.me-pane[data-pane="' + k + '"]');
@@ -310,10 +311,10 @@
         await Promise.resolve();
       } else {
         // 載入中又點一次：等同一份，不要畫兩次
-        if (!loading[k]) loading[k] = LOAD[k]().then((x) => (mods[k] = x.mount(el, ctx)));
+        if (!loading[k]) loading[k] = LOAD[k]().then((x) => retired ? null : (mods[k] = x.mount(el, ctx)));
         try { m = await loading[k]; } catch (e) { loading[k] = null; console.error('[我的]', e); el.textContent = ''; W.toast(T('fluid.error', '無法載入，請再試一次')); return; }
       }
-      if (turn === paneTurn && now() === k && m.show) m.show(part || '');
+      if (!retired && turn === paneTurn && now() === k && m.show) m.show(part || '');
     }
     const now = () => cat || (wide ? 'profile' : '');
     function show() {
@@ -373,7 +374,10 @@
     // ============================================================
     const hubEl = root.querySelector('#sthub');
     const shell = (fn) => { try { if (W.host && W.host[fn]) { W.host[fn](); return; } } catch (e) { /* 單獨開這一頁 */ } W.toast(t('me.shell')); };
-    hub = H.build({ hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev') });
+    hub = H.build({
+      hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev'),
+      onSavedCount: (n) => say(rows.fav, n ? t('me.r.fav.n', { n }) : T('set.fav.sub', '收藏喜歡的聊天記錄，之後慢慢回味'))
+    });
 
     function refresh() { for (const f of paint) try { f(); } catch (e) { console.error('[我的]', e); } }
     function reload(keepPane) {
@@ -444,7 +448,7 @@
     window.addEventListener('hashchange', () => link(location.hash));
     window.addEventListener('storage', (e) => {
       if (e.key === 'warmth.settings.open' && !document.documentElement.classList.contains('wos-parked')) link(intent());
-      else if (!e.key || /(?:^|:)warmth\.(?:ui\.tone|owned|schemes|favorites\.v1|settings)$/.test(e.key)) refresh();
+      else if (!e.key || /(?:^|:)warmth\.(?:ui\.tone|owned|schemes|settings)$/.test(e.key)) refresh();
     });
     // 從主畫面重新打開（同一個 iframe 會重複使用）：回到首頁最上面；有指定分類的話以指定的為準。
     // 網址用 iframe 當初的 src 判斷，免得吃到之前在頁內切換留下的 #。

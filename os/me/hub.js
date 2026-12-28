@@ -74,8 +74,11 @@
     el.style.background = who.c ? who.c[0] : ''; el.style.color = who.c ? who.c[1] : '';
     if (who.img) {
       let im = el.querySelector('img');
-      if (!im) { im = new Image(); im.alt = ''; im.draggable = false; im.onerror = () => { who.img = ''; face(el, who); }; el.replaceChildren(im); }
-      if (im.getAttribute('src') !== who.img) im.src = who.img;
+      if (!im) { im = new Image(); im.alt = ''; im.draggable = false; el.replaceChildren(im); }
+      if (im.getAttribute('src') !== who.img) {
+        im.onerror = () => { if (im.parentNode === el) face(el, { ...who, img: '' }); };
+        im.src = who.img;
+      }
     } else el.textContent = Array.from(who.mark || who.name || '')[0] || '';
   }
 
@@ -87,8 +90,10 @@
     const mine = P.filter((p) => p && p.by === 'me' && !(!p.srv && typeof p.id === 'number' && p.id <= 50)), who = new Map();
     const add = (k, f) => { if (!k || k === 'me' || (known && !known.has(k))) return; const v = who.get(k) || { key: k, see: 0, like: 0, cm: 0 }; v[f]++; who.set(k, v); };
     for (const p of mine) {
-      const likes = p.likes || [], cms = (p.comments || []).map((c) => c && c.by);
-      for (const k of new Set([...(p.seen || []), ...likes, ...cms])) add(k, 'see');
+      const likes = Array.isArray(p.likes) ? p.likes : [];
+      const cms = Array.isArray(p.comments) ? p.comments.map((c) => c && c.by) : [];
+      const seen = Array.isArray(p.seen) ? p.seen : [];
+      for (const k of new Set([...seen, ...likes, ...cms])) add(k, 'see');
       for (const k of likes) add(k, 'like');
       for (const k of cms) add(k, 'cm');
     }
@@ -195,14 +200,32 @@
     const put = (el, v) => { v = String(v); if (el.textContent !== v) el.textContent = v; };
     const num = (k, v) => put($('[data-a="n-' + k + '"] b'), v == null ? '—' : v > 9999 ? '9999+' : v);
 
+    // 同一輪頭像、身份、好友、在線狀態分別回來。只留統計，不複製朋友圈正文與收藏。
+    let activity = null, savedCount = 0, visitors = 0, retired = false;
+    function filterVisitors() {
+      visitors = 0;
+      if (activity) for (const v of activity.visits) if (!known || known.has(v.key)) visitors++;
+    }
+    function refreshCounts(key) {
+      if (retired) return;
+      if (!key || key.endsWith('warmth.moments')) {
+        activity = feed();
+        filterVisitors();
+      }
+      if (!key || key.endsWith('warmth.favorites.v1')) {
+        savedCount = favs();
+        if (o.onSavedCount) o.onSavedCount(savedCount);
+      }
+    }
     function paint() {
-      const me = identity(), f = feed(known), c = coins(), p = plan(), acc = label, nick = acc && acc.name !== '我' ? acc.name : me.name, B = window.WarmthBadge, sku = B && B.shown();
+      if (retired) return;
+      const me = identity(), c = coins(), p = plan(), acc = label, nick = acc && acc.name !== '我' ? acc.name : me.name, B = window.WarmthBadge, sku = B && B.shown();
       face(av, Object.assign({}, me, { img: photo || me.img, name: nick }));
       av.setAttribute('aria-label', T('me.p.avatar'));
       put($('.me-name b'), nick);
       const mark = $('.me-name i'); if (mark.dataset.sku !== (sku || '')) { mark.dataset.sku = sku || ''; mark.innerHTML = sku ? B.svg(sku, 22) : ''; }
       put($('.me-id small'), acc ? acc.handle : me.handle ? '@' + me.handle : '');
-      num('friends', friends); num('posts', f ? f.posts : 0); num('visits', f ? f.visits.length : 0); num('favs', favs());
+      num('friends', friends); num('posts', activity ? activity.posts : 0); num('visits', visitors); num('favs', savedCount);
       put($('[data-a="member"] small'), p ? T('me.member.now', { n: p }) : T('me.member.s'));
       put($('[data-a="wallet"] small'), c == null ? T('me.wallet.s') : c.toLocaleString('en-US'));
       face($('.me-idn-b .me-face'), me);
@@ -213,6 +236,8 @@
     }
     // 名字、帳號名稱、頭像、好友數要問後端；換身份或中途又問一次時，舊的回覆不算
     function load() {
+      if (retired) return;
+      refreshCounts();
       paint();
       const t = ++turn, ok = () => t === turn;
       if (!W.live) return;
@@ -225,7 +250,7 @@
         paint();
       }, () => { /* 顯示身份的名字 */ });
       if (window.WarmthAvatar) window.WarmthAvatar.profile().then((r) => { if (ok()) { photo = r.src || ''; paint(); } });
-      if (window.WarmthChars) window.WarmthChars.list().then((l) => { if (ok() && l) { known = new Set(l.map(window.WarmthChars.key)); friends = l.filter((c) => !(c.data && c.data.blocked)).length; paint(); } });
+      if (window.WarmthChars) window.WarmthChars.list().then((l) => { if (ok() && l) { known = new Set(l.map(window.WarmthChars.key)); filterVisitors(); friends = l.filter((c) => !(c.data && c.data.blocked)).length; paint(); } });
       balance.read();
     }
 
@@ -289,10 +314,29 @@
       else if (a === 'idn') o.idn();
     });
 
-    window.addEventListener('storage', (e) => { if (!e.key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.(?:moments|favorites\.v1|owned|badge\.show|local\.meav\.at))$/.test(e.key)) (/meav/.test(e.key || '') ? load : paint)(); });
+    window.addEventListener('storage', (e) => {
+      const key = e.key || '';
+      if (!key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.local\.meav\.at)$/.test(key)) return load();
+      if (!/(?:^|:)warmth\.(?:moments|favorites\.v1|owned|badge\.show)$/.test(key)) return;
+      refreshCounts(key);
+      paint();
+    });
     window.addEventListener('warmth-badge', paint);
     try { const Y = idnApi(); if (Y && Y.on) W.bindHost(() => Y.on(load)); } catch (e) { /* 略過 */ }
-    if (W.onOwnerChange) W.onOwnerChange(() => { mode = ''; friends = known = label = space = null; photo = ''; load(); });
+    if (W.onOwnerChange) W.onOwnerChange(() => {
+      // 舊 iframe 不能再讀新帳號。新頁面會從自己的儲存空間重新計算。
+      retired = true;
+      ++turn;
+      mode = photo = '';
+      friends = known = label = space = activity = null;
+      visitors = savedCount = 0;
+      for (const key of ['friends', 'posts', 'visits', 'favs']) num(key, null);
+      if (o.onSavedCount) o.onSavedCount(0);
+      face(av, {});
+      face($('.me-idn-b .me-face'), {});
+      for (const sel of ['.me-name b','.me-name i','.me-id small','.me-idn-b b','.me-idn-b small span']) $(sel).replaceChildren();
+      $('.me-idn-b small i').hidden = true;
+    });
     W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || /^(all|characters|user)$/.test(ev.scope))) setTimeout(load, 350); });
     document.addEventListener('me:balance', () => {
       const c = coins();
@@ -302,8 +346,8 @@
     W.listenHost('yw-user-changed', load);
 
     return {
-      input, body, load, paint, reset,
-      space: (v) => { if (v && v.space && v.account) { space = v; label = v.account; paint(); } return space; },
+      input, body, load, paint, reset, activity: () => activity,
+      space: (v) => { if (!retired && v && v.space && v.account) { space = v; label = v.account; paint(); } return space; },
       online: (v) => { mode = v || ''; paint(); },
       foot: (v) => { $('.me-foot').textContent = v; },
       select: (k) => { hub.querySelectorAll('.sh-cat').forEach((c) => c.setAttribute('aria-current', String(c.dataset.cat === k))); }

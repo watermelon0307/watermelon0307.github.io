@@ -15,7 +15,7 @@ const size = (s) => Array.from(s).length;
 
 export function mount(el, ctx) {
   const { W, H, T } = ctx, { esc, icon, line, face } = H, rows = {};
-  let data = null, bad = false, photo = '', open = '', form = null, turn = 0, busy = false;
+  let data = null, bad = false, photo = '', open = '', form = null, turn = 0, busy = false, retired = false;
 
   el.innerHTML = '<section class="gc"><div class="me-cover"></div><div class="me-pf"><span class="me-face"></span><button type="button" class="me-btn">' + esc(T('me.p.open')) + '</button>' +
     '<div class="me-name"><b></b><i></i></div><small class="at"></small><p></p><small class="st"></small></div></section><div class="gc" data-c="rows"></div>' +
@@ -32,6 +32,7 @@ export function mount(el, ctx) {
   const who = () => { const me = H.identity(), a = data && data.account; return Object.assign({}, me, { img: photo || me.img, name: a && a.name !== '我' ? a.name : me.name }); };
 
   function paint() {
+    if (retired) return;
     const me = who(), a = data && data.account, sp = data && data.space, B = window.WarmthBadge, sku = B && B.shown();
     face($('.me-pf .me-face'), me); face(rows.avatar.querySelector('.me-face'), Object.assign({}, me));
     $('.me-name b').textContent = me.name;
@@ -77,7 +78,7 @@ export function mount(el, ctx) {
   // ---------- 訪客：看過、按讚、留言過你動態的角色 ----------
   let cast = null;
   function visits() {
-    const wrap = $('[data-c="visits"] > div'), f = H.feed(), by = new Map((cast || []).map((c) => [window.WarmthChars.key(c), c]));
+    const wrap = $('[data-c="visits"] > div'), f = ctx.hub().activity ? ctx.hub().activity() : H.feed(), by = new Map((cast || []).map((c) => [window.WarmthChars.key(c), c]));
     const list = f ? f.visits.filter((v) => by.has(v.key)) : [];
     if (!list.length) {
       wrap.innerHTML = '<div class="me-empty">' + icon('M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 30, 1.4) + '<p>' + esc(T(f && f.posts ? 'me.v.none' : 'me.v.tip')) + '</p><button type="button" class="me-btn">' + esc(T('me.v.post')) + '</button></div>';
@@ -243,6 +244,7 @@ export function mount(el, ctx) {
     W.go('Angel.html', from);
   }
   async function load() {
+    if (retired) return;
     const t = ++turn;
     if (!W.live) { paint(); return; }
     const [sp, me, l] = await Promise.all([W.api('/api/an/space?view=card').catch(() => null), window.WarmthAvatar.profile(), window.WarmthChars.list()]);
@@ -254,14 +256,22 @@ export function mount(el, ctx) {
     paint();
   }
   window.addEventListener('warmth-badge', paint);
-  if (W.onOwnerChange) W.onOwnerChange(() => { data = cast = null; photo = ''; close(); load(); });
+  if (W.onOwnerChange) W.onOwnerChange(() => {
+    retired = true;
+    ++turn;
+    data = cast = null;
+    photo = '';
+    close();
+    window.removeEventListener('warmth-badge', paint);
+    el.replaceChildren();
+  });
   data = ctx.hub().space() || null;
   paint();
 
   return {
     async show(part) {
       await load();
-      if (part === 'visits') $('[data-c="visits"]').scrollIntoView({ block: ctx.wide() ? 'start' : 'center' });
+      if (!retired && part === 'visits') $('[data-c="visits"]').scrollIntoView({ block: ctx.wide() ? 'start' : 'center' });
     },
     back() { if (!open) return false; close(); return true; }
   };
