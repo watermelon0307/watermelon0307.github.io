@@ -1,6 +1,8 @@
 // 本機文字與語音共用的草稿。只處理明確金額，不將計畫、通知狀態或查詢當成已完成交易。
+import {splitTotal} from './entry-total.mjs';
+export {splitTotal};
 import {fold} from '../../text/hans.mjs';
-import {amounts} from '../../text/numbers.mjs';
+import {amounts,cnAmount} from '../../text/numbers.mjs';
 
 const latin=/\b(?:spent|paid|bought|purchased|received|earned|income|salary|paycheck|bonus|allowance|refund(?:ed)?|transferred|withdrawal|expense|cost|at|from|with|using|for|on)\b/i;
 const plans=/\b(?:tomorrow|budget|remind(?:er)?|pending|awaiting|waiting|processing|requested|scheduled|upcoming|due|unpaid|failed|declined|cancel(?:led|ed)?|plan(?:ning)?|expect(?:ing|ed)?|will|would|should|could|want|need|haven['’]?t|didn['’]?t|don['’]?t|not|next|how much|how many|why|what|when|if|every|per (?:day|week|month|year)|(?:request|apply|applied|requesting) (?:for )?(?:a )?refund|refund request)\b/i;
@@ -13,7 +15,8 @@ export const refundZh=/退款|退費|退费|退錢|退钱|退回(?:了)?(?:貨�
 export const possibleMove=/轉帳|轉賬|转账|提領|提款|領現|存入|轉到|轉出|轉入|匯到|還款|还款|(?:還|繳)(?:了)?(?:信用卡|卡費)/;
 const unconfirmed=/(?:尚未|还没|還沒|還未|沒有|没|沒|未|等待|待|正在|准备|準備)(?:收[到款]?|到[帳賬账]?|繳|缴|付款|支付|處理|确认|確認|扣款|入帳|入账|退[款錢回费費]|匯款|轉帳)|退[款费費](?:中|申請|申请|處理|处理|待[審审])|(?:申請|申请)(?:了)?(?:退|取消)|(?:交易|付款|支付|轉帳|轉賬|转账|扣款|匯款|退款|訂單|订单)(?:已經?|已)?(?:失敗|失败|取消|撤銷|撤销|關閉|关闭)|(?:取消|撤銷|撤销)(?:了)?(?:訂單|订单|交易|支付)/;
 const NOT_YET = /[？?]|多少|幾|提醒|記得|記住|別忘|要(?:買|付|繳|去|存|還|交|花)|想(?:買|要|去)|打算|計畫|預算|每(?:個)?(?:月|週|天|年)|明天|明日|明早|明晚|後天|預計|下(?:週|個月|星期)|目標|如果|^(?:請|幫我)?(?:加|新增|建立|寫|開)?(?:一?[個則篇筆張])?(?:待辦|日程|行程|筆記|備忘|便利貼|專案|手帳|提醒|任務)/;
-export const notAnEntry=s=>unconfirmed.test(s)||NOT_YET.test(s)||notPosted(s);
+const intention=/(?:想|打算|準備|准备|將要|将要|要|打算去)(?:吃|喝|搭車|坐車|搭车|坐车|買|买|預訂|预订|訂購|订购|預約|预约)|(?:請|请|幫|帮)(?:你|妳)?(?:幫|帮)?我(?:去)?(?:買|买|付|訂|订|繳|缴|匯|汇|轉|转)(?!了|過|过|的)/;
+export const notAnEntry=s=>intention.test(s)||unconfirmed.test(s)||NOT_YET.test(s)||notPosted(s);
 
 export function entryDates(value){
   return String(value??'').replace(/[０-９．／－，＄]/g,x=>x.normalize('NFKC'))
@@ -115,13 +118,25 @@ export function localDraft(input,base,codes){
     ...(ref&&{refundOf:'external'}),...(move&&{transferHint:true})};
 }
 
+
+// 沒有「元」時，只在明確品項或收支用語後接受中文口語數字。保留「兩杯」、「三天」等單位。
+const spoken=/([零〇一二兩两三四五六七八九十百千萬万]{1,18})$/;
+export function spokenPrice(text){
+  const match=spoken.exec(text.trimEnd());
+  if(!match||!/[十百千萬万]/.test(match[1]))return null;
+  const label=text.slice(0,match.index).trimEnd();
+  if(!/(?:早餐|午餐|晚餐|宵夜|下午茶|咖啡|飲料|饮料|奶茶|搭車|搭车|車費|车费|捷運|地鐵|地铁|計程車|计程车|打車|打车|公車|停車費|交通費|薪水|薪資|薪资|房租|書費|紅包|零用錢|退款|退費|收入|支出|花了|付了|收到|領到|繳了|刷了)$/.test(label))return null;
+  const value=cnAmount(match[1]);
+  return value>=10&&value<=1e9?{value,span:[match.index,match.index+match[1].length],sure:true}:null;
+}
+
 // 只看當下的字句，不查帳戶和歷史。關閉或未載入錢包時，不把消費交給待辦、日程或聊天。
 // 退款和轉帳需要補原單或帳戶，不能走一般的單筆新增工具。
 export function entryIntent(text) {
   const s=text.trim().normalize('NFKC');
   if(!s || notAnEntry(s) || /(?:筆記|日記|手帳|日誌|備忘錄|笔记|日记|手帐)(?:裡|上)?(?:[ :，,]|$)/.test(s))return '';
   const special=refundZh.test(s)||possibleMove.test(s)||refund.test(s)||transfer.test(s);
-  const money=amounts(s).length || (special||/記帳|記賬|记账|支出|收入|花了|付了|買了|买了|午餐|晚餐|早餐|薪水|薪資|交通|餐飲/.test(s))&&
+  const money=amounts(s).length || (s.includes('=')&&splitTotal(s)) || s.split(/[，,、；;。！!]+/).some(part=>spokenPrice(part)) || (special||/記帳|記賬|记账|支出|收入|花了|付了|買了|买了|午餐|晚餐|早餐|薪水|薪資|交通|餐飲/.test(s))&&
     s.split(/[，、；;。！!]|,(?!\d{3}\b)/).some(p=>{
       const price=valueIn(p,'TWD');
       return price&&!/^\s*(?:秒|小時|天|分鐘|歲|步|公分|字|筆|次)/.test(p.slice(price.end));

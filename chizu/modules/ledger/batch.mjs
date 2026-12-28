@@ -8,7 +8,8 @@ import { exactItems } from './receipt-model.mjs';
 import { activeTarget, targetLabel, withTarget } from './capture-target.mjs';
 import { me } from '../../core/account.mjs';
 import * as L from './data.mjs';
-import { readMany, dateProblem } from './read.mjs';
+import { checkTotal } from './entry-total.mjs';
+import { readEntries, dateProblem } from './read.mjs';
 import { newId } from '../../core/id.mjs';
 import { RecordPages } from './records.mjs';
 import { enqueue } from './review-data.mjs';
@@ -76,12 +77,29 @@ function BatchRate({row:r,index,list,up,set}){
        r.on&&totalOf(r)>0&&L.toBase(r,1)!=null&&html`<small translate="no">≈ ${L.fmt(L.toBase(r,totalOf(r)))}</small>`}
   </div>`;
 }
+// 合計提示隨修改、重複排除和勾選更新。確認差額只對當前這次選擇有效。
+function TotalNote({result,count,accepted,toggle,anchor}){
+  const {amount,unit,match,problem,delta}=result;
+  const declared=result.onlyCount?'原句 '+result.count+' 筆':amount!=null?'原句合計 '+L.fmt(amount,unit):'核對合計';
+  const amountText=delta==null?'':delta===0?'金額相符':delta>0?'多 '+L.fmt(delta,unit):'少 '+L.fmt(-delta,unit);
+  const message=result.onlyCount?`已選 ${count} 筆`:problem||(match?'與所選 '+count+' 筆相符':
+    '已選 '+L.fmt(result.sum,unit)+'，'+amountText+
+    (result.count&&result.count!==count?' · 原句 '+result.count+' 筆，已選 '+count+' 筆':''));
+  return html`<div ref=${anchor} tabindex="-1" class=${match?'le-stated is-same':'le-stated'}>
+    <div role="status"><${Icon} n=${match?'check-circle':'list-checks'} size=${17}/>
+      <span><b>${declared}</b> · ${message}</span>
+    </div>
+    ${!match&&count>0&&html`<label><input type="checkbox" checked=${accepted}
+      onChange=${e=>toggle(e.currentTarget.checked)}/>已核對，採用所選的 ${count} 筆</label>`}
+  </div>`;
+}
 export function Batch({ rows, o, close }) {
   const writer=useReceiptWriter();
   const originals=useRef(new Map());
   const {scope}=o,owner=useRef(me.peek().id),base=useRef(L.base());
   const fresh=date=>withTarget({...blank(date||scope?.date),account:scope?null:L.useAcc()},scope);
-  const [list,set]=useState(()=>rows.length?prepare(rows,scope):[fresh(),fresh(),fresh()]),end=useRef();
+  const [list,set]=useState(()=>rows.length?prepare(rows,scope):[fresh(),fresh(),fresh()]),end=useRef(),tally=useRef();
+  const [totals,setTotals]=useState(o.totals),[approval,approve]=useState(null);
   const l=checkBatch(list),[reveal,show]=useState(null);
   useEffect(()=>{
     if(!o.signal)return;
@@ -90,19 +108,36 @@ export function Batch({ rows, o, close }) {
     else o.signal.addEventListener('abort',leave,{once:true});
     return ()=>o.signal.removeEventListener('abort',leave);
   },[o.signal]);
-  const privateRows=o.signal||rows.some(r=>r.items?.length||r.receipt||r.invoice||r.shop);
+  const privateRows=o.signal||totals||rows.some(r=>r.items?.length||r.receipt||r.invoice||r.shop);
   const hidden=o.signal?.aborted||base.current!==L.base()||!activeTarget(scope)||owner.current!==me.value.id||!!(privateRows&&L.veiled());
   useLayoutEffect(()=>{if(hidden)close(null);},[hidden]);
   if(hidden)return null;
   const up = (k, p) => set(x => x.map(r => r.k === k ? { ...r, ...p, ...(r.choice===true && signature({...r,...p})!==signature(r)?{choice:null}:{}) } : r));
   const good = l.filter(r => r.on && !badRate(r) && totalOf(r)>0 && validDate(r.date) && (r.type !== 'move' || (r.account && r.to && r.account!==r.to)));
+  const stated=totals&&checkTotal(totals,good.map(r=>({...r,amount:totalOf(r)})),scope?.currency||L.base());
+  const selected=stated?good.map(r=>r.k).join(','):'';
+  const accepted=approval?.list===list&&approval.selected===selected;
+  const verify=stated&&!stated.match&&!accepted;
   const complete=new Set(good);
   const unfinished=l.filter(r=>r.on&&(r.receipt||r.title.trim()||r.amount||badRate(r))&&!complete.has(r));
   const T=currentDay(),unverified=good.some(needsReview);
   const future=good.filter(r=>needsTime(r,T)),waiting=unverified||future.length>0;
   const total = type => good.filter(r=>r.type===type&&!r.transferHint&&!r.refundOf).reduce((n,r)=>n+(L.toBase(r,totalOf(r))||0),0);
   const sum=total('out'), inn=total('in'), missing=good.filter(r=>r.type!=='move'&&L.toBase(r,1)==null).length;
-  const add = () => { show({index:list.length});set((x) => [...x, fresh(x.at(-1)?.date)]); setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 30); }, paste = (e) => { const t = e.clipboardData?.getData('text/plain') || ''; if (!/[\n\t]/.test(t)) return; const problem=dateProblem(t); if(problem){ e.preventDefault();toast(problem,{tone:'warn'});return;} const got = readMany(t.replace(/\t/g, ' '),scope?.currency,scope?.date,scope?.bookId); if (got.length < 2) return; e.preventDefault(); set((x) => [...x.filter((r) => r.title || r.amount || r.receipt), ...prepare(got,scope)]); };
+  const add = () => { show({index:list.length});set((x) => [...x, fresh(x.at(-1)?.date)]); setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 30); };
+  const paste=e=>{
+    const text=e.clipboardData?.getData('text/plain')||'';
+    if(!/[\n\t]/.test(text))return;
+    const problem=dateProblem(text);
+    if(problem){e.preventDefault();toast(problem,{tone:'warn'});return;}
+    const {rows:got,totals:stated}=readEntries(text.replace(/\t/g,' '),scope?.currency,scope?.date,scope?.bookId);
+    if(!got.length||got.length<2&&!stated)return;
+    e.preventDefault();
+    const existing=list.filter(r=>r.title||r.amount||r.receipt);
+    if(existing.length&&stated)return toast('這批已有明細，請另開一批核對含合計的內容。');
+    if(!existing.length)setTotals(stated);
+    set([...existing,...prepare(got,scope)]);
+  };
   const pick = (e, r) => popover(e.currentTarget, ({ close: c }) => html`<div class="le-pick"><${CatGrid} type=${r.refundOf?'out':r.type} value=${r.category} onPick=${(category) => { up(r.k, { category, own: true }); c(); }} /></div>`, { width: 340 });
   // 拆開後保留時間、付款帳戶、換匯、張數與收據。還原時只看當下仍附著的圖片，
   // 不在復原資料裡留存使用者已遮蔽或移除的原始照片。
@@ -135,7 +170,7 @@ export function Batch({ rows, o, close }) {
   }
   const valid=()=>base.current===L.base()&&activeTarget(scope)&&owner.current===me.peek().id&&!o.signal?.aborted&&!(privateRows&&L.veiled());
   function submit(wait){
-    if(!valid()||!wait&&waiting||unfinished.length||!good.length||writer.busy)return;
+    if(!valid()||verify||!wait&&waiting||unfinished.length||!good.length||writer.busy)return;
     const picked=good.map(({draftRate,lineAdjustment,beforeAllocation,...r})=>({...r,amount:totalOf(r),
       ...(r.group&&r.items?.length===1&&{items:[{...r.items[0],amount:totalOf(r)}]}),
       ...(foreign(r)&&!r.rate&&L.rateFor(r.currency)&&{rate:L.rateFor(r.currency),rateTo:L.base()})}));
@@ -156,6 +191,13 @@ export function Batch({ rows, o, close }) {
   }
   const photos=[...new Set(l.map(r=>r.receipt).filter(f=>f instanceof Blob))];
   const replace=(before,after)=>set(old=>old.map(r=>r.receipt===before?{...r,receipt:after}:r));
+  const save=!waiting&&html`<${Btn} type="submit" kind="primary" disabled=${writer.busy||verify||unfinished.length>0||!good.length}>${o.preview?'確認記帳':good.length ? `記下 ${good.length} 筆` : '記下來'}</${Btn}>`;
+  const hold=html`<div class="le-hold"><${Btn} kind=${waiting?'primary':undefined} size="s" icon="inbox" disabled=${writer.busy||verify||unfinished.length>0||!good.length||good.length>2000} onClick=${()=>submit(true)}>存到待確認</${Btn}></div>`;
+  const checkLabel=stated?.problem?'核對合計':stated?.delta?'核對差額':'核對筆數';
+  const showTotal=()=>{
+    tally.current?.focus({preventScroll:true});
+    tally.current?.scrollIntoView({block:'center'});
+  };
   return html`<form class="le-bat" onPaste=${paste} onSubmit=${e=>{e.preventDefault();submit(false);}} aria-busy=${writer.busy}>
     ${scope&&html`<strong>${targetLabel(scope)} · ${scope.currency}</strong>`}
     ${scope?.projectId&&html`<p class="cz-dim">明細只記入專案，不動個人帳戶。</p>`}
@@ -173,7 +215,7 @@ export function Batch({ rows, o, close }) {
       return html`<li key=${r.k} class=${r.on ? '' : 'is-off'}><${Check} on=${r.on} label=${`第 ${i + 1} 筆${r.on ? '要記' : '不記'}`} onChange=${(on) => up(r.k, { choice:on })} /><button type="button" class="le-bat-c" aria-label=${`分類：${iconFor(r).name}`} disabled=${r.type === 'move'} onClick=${(e) => pick(e, r)}><${CatIcon} c=${iconFor(r)} /></button><${Input} value=${r.title} placeholder=${r.type === 'in' ? '哪來的' : '買了什麼'} aria-label=${`第 ${i + 1} 筆名稱`} maxlength="60" onInput=${(title) => up(r.k, { title, ...(!r.own && { category: L.guessCat(title,r.refundOf?'out':r.type,r.bookId) }) })} /><${Input} class="le-bat-n" value=${r.amount} inputmode="decimal" placeholder="0" aria-label=${`第 ${i + 1} 筆金額`} maxlength="120" aria-invalid=${Number.isNaN(totalOf(r))} onInput=${amount=>up(r.k,{amount})} />
       ${r.on&&Number.isNaN(totalOf(r))&&html`<p class="le-warn" role="alert">請核對金額和幣別的小數位數</p>`}
       <div class="le-bat-m"><${Seg} size="s" label="收入或支出" value=${r.refundOf?'refund':r.type} options=${r.type === 'move' ? [{ v: 'move', label: '轉帳' }] : [{ v: 'out', label: '支出' }, { v: 'in', label: '收入' },{v:'refund',label:'退款'}]} onChange=${v=>up(r.k,{
-        type:v==='refund'?'in':v,refundOf:v==='refund'?'external':null,transferHint:false,category:L.guessCat(r.title,v==='in'?'in':'out',r.bookId)})} /><${DateField} size="s" clear=${false} value=${r.date} label="哪一天" onChange=${(date) => up(r.k, { date })} />${!scope?.projectId && L.accounts().length > 0 && r.type !== 'move' && html`<${AccSelect} value=${r.account} onChange=${(account) => up(r.k, { account })} />`}${r.type!=='move'&&!foreign(r)&&html`<${Btn} kind="plain" size="s" aria-label=${`第 ${i+1} 筆幣別`}
+        type:v==='refund'?'in':v,refundOf:v==='refund'?'external':null,transferHint:false,category:L.guessCat(r.title,v==='in'?'in':'out',r.bookId)})} /><${DateField} size="s" clear=${false} value=${r.date} label="哪一天" onChange=${(date) => up(r.k, { date })} />${!scope?.projectId && L.accounts().length > 0 && r.type !== 'move' && html`<${AccSelect} value=${r.account} onChange=${(account) => up(r.k, { account })} />`}${r.type!=='move'&&!foreign(r)&&html`<${Btn} kind="plain" size="s" class="le-bat-unit" aria-label=${`第 ${i+1} 筆幣別`}
         onClick=${()=>chooseCurrency(r.currency||L.base(),currency=>up(r.k,currency===r.currency?{}:{currency,...ratePatch('')}))}>${r.currency||L.base()}</${Btn}>`}${r.shop && !r.invoice && html`<span class="cz-side">${r.shop}</span>`}${r.receipt instanceof Blob&&html`<${Btn} kind="plain" size="s" icon="x" onClick=${()=>up(r.k,{receipt:null})}>移除第 ${r.page} 張收據</${Btn}>`}
       ${r.invoice&&html`<span class="le-invoice-code" translate="no">${r.invoice}${r.shop?' · '+r.shop:''}</span>`}
       ${r.transferHint&&html`<span class="le-warn">可能是轉帳，請補選帳戶</span>`}
@@ -194,6 +236,11 @@ export function Batch({ rows, o, close }) {
     </div>`}
     ${unverified&&html`<p role="status" class="cz-dim">退款或轉帳需要核對。請先存到待確認，再配對原交易或檢查帳戶。</p>`}
     ${good.length>2000&&html`<small>待確認每批最多 2,000 筆。</small>`}
-    <div class="le-hold"><${Btn} kind=${waiting?'primary':undefined} size="s" icon="inbox" disabled=${writer.busy||unfinished.length>0||!good.length||good.length>2000} onClick=${()=>submit(true)}>存到待確認</${Btn}></div>
-    <footer><span class="cz-side">${waiting?'暫不入帳 · ':''}${[sum && `支出 ${L.fmt(sum)}`, inn && `收入 ${L.fmt(inn)}`].filter(Boolean).join('・')}${missing>0&&html`<small class="le-warn">${missing} 筆未換算</small>`}</span><span class="sp" />${!waiting&&html`<${Btn} type="submit" kind="primary" disabled=${writer.busy||unfinished.length>0||!good.length}>${o.preview?'確認記帳':good.length ? `記下 ${good.length} 筆` : '記下來'}</${Btn}>`}</footer></form>`;
+    ${stated&&html`<${TotalNote} result=${stated} count=${good.length} accepted=${accepted} anchor=${tally}
+      toggle=${on=>approve(on?{list,selected}:null)}/>`}
+    ${!stated&&hold}
+    <footer class=${stated?'le-tally-bar':''}>
+      ${verify?html`<button type="button" class="le-check-total" onClick=${showTotal}>${checkLabel}<${Icon} n="caret-up" size=${14} /></button>`:html`<span class="cz-side">${waiting?'暫不入帳 · ':''}${[sum && `支出 ${L.fmt(sum)}`, inn && `收入 ${L.fmt(inn)}`].filter(Boolean).join('・')}${missing>0&&html`<small class="le-warn">${missing} 筆未換算</small>`}</span>`}
+      <span class="sp" />
+      ${stated?html`<div class="le-tally-actions">${hold}${save}</div>`:save}</footer></form>`;
 }

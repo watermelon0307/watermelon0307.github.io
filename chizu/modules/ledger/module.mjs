@@ -41,8 +41,9 @@ export default defineModule({
   quick: [{ id: 'ledger', title: '收支紀錄', act: '記收支', icon: 'wallet', tint: 'matcha', order: 8, tool: 'create_expense', verb: '記下來',
     review: {
       tools: ['create_expense','create_expenses'],
-      preview: async plans => {
+      preview: async (plans, stated) => {
         const prices=await import('./short-price.mjs').catch(()=>null);
+        if(prices && stated)return prices.statedSummary(stated);
         return prices ? ()=>prices.captureSummary(plans) : ()=>({title:'收支紀錄',detail:'核對收支'});
       },
       open: (text, ctx) => Promise.all([import('./capture.mjs'), css()]).then(([m]) => m.reviewFromShell(text,ctx))

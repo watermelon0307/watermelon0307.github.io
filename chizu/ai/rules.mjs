@@ -34,8 +34,11 @@ export async function checkEntry(text) {
   if (!guard) return { waiting: true, reason: '收支辨識沒有載入，請稍後重試或指定工具。' };
   const intents = text.split(/\n+/).filter(s => s.trim()).map(guard.entryIntent);
   if (!intents.some(Boolean)) return;
+  const stated = !guard.notAnEntry(text) && guard.splitTotal(text);
   const quick = quicks.get('ledger');
   if (!quick?.review || !isOn('ledger')) return { waiting: true, reason: '請先在應用中心開啟起司錢包。' };
+  // 報出的合計要在同一張表核對，不能拆成另一個單筆新增動作。
+  if (stated) return { at: quick.id, plans: [], review: quick.review, stated: true };
   if (intents.includes('review')) {
     if (!intents.every(Boolean)) return { waiting: true, reason: '請把退款或轉帳與其他事項分開送出。' };
     return { at: quick.id, plans: [], review: quick.review };

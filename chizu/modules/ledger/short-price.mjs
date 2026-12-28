@@ -34,3 +34,18 @@ export function captureSummary(plans) {
   const detail=items.slice(0,4).map(a=>[a.title||kind(a),!same&&a.title&&kind(a),price(a)].filter(Boolean).join(' ')).join('、');
   return {title,detail:detail+(items.length>4?'…':'')};
 }
+
+// 快速建立只列明細，差額與實際勾選的筆數交給核對畫面。
+export async function statedSummary({text,date}){
+  const hidden=()=>({title:'收支紀錄',detail:'••••'});
+  if(L.veiled())return hidden;
+  const {readEntries}=await import('./read.mjs');
+  if(L.veiled())return hidden;
+  const {rows}=readEntries(text,L.base(),date);
+  return ()=>{
+    if(L.veiled())return hidden();
+    const safe=rows.length&&!rows.some(r=>r.refundOf||r.transferHint||r.type==='move');
+    const info=safe&&captureSummary([{args:{items:rows}}]);
+    return {title:info?.title||'核對收支',detail:'合計只用來核對，不會另記一筆'};
+  };
+}

@@ -234,3 +234,31 @@
     scroll-margin-block-end:96px;
   }
 }
+
+/* 只有原句帶合計時才顯示。避免把核對文字擠進底部的送出按鈕。 */
+.le-stated { border-radius: var(--r-m); padding: 10px 12px; color: var(--ink); font-size: var(--fs-s); font-variant-numeric: tabular-nums; overflow-wrap:anywhere; line-height:1.6; background: color-mix(in srgb, var(--bad) 8%, transparent); }
+.le-stated.is-same { background: color-mix(in srgb, var(--tint, #e5b35a) 14%, transparent); }
+.le-stated > div, .le-stated label { display:flex; gap:8px; align-items:center; }
+.le-stated svg, .le-stated input { flex:none; }
+.le-stated label { font:inherit; cursor:pointer; min-height:38px; padding-top:4px; }
+.le-stated input { width:18px; height:18px; margin:0; accent-color:var(--tint, #a05a12); }
+
+/* 小螢幕把幣別和日期留在同一行，字級放大後可自由換行。 */
+@media (max-width:599px) {
+  .le-bat .le-bat-m { grid-column:1 / -1; column-gap:4px; }
+  .le-bat-m .cz-seg.sz-s > button { padding-inline:6px; min-width:40px; }
+  .le-bat-m > .cz-sel[aria-label="哪一天"] { padding-inline:7px; }
+  .le-bat-m > .cz-sel[aria-label="哪一天"] svg { display:none; }
+  .le-bat-m > .le-bat-unit.sz-s { padding-inline:5px; min-width:42px; }
+}
+.le-bat > .le-tally-bar { gap:5px; }
+.le-tally-bar .cz-side { max-width:100%; line-height:1.35; }
+.le-tally-bar .le-hold { margin:0; }
+.le-tally-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:5px; margin-inline-start:auto; }
+.le-tally-bar .le-check-total { display:inline-flex; align-items:center; gap:3px; padding:4px 0; min-height:40px; color:var(--bad); font-size:var(--fs-s); font-weight:600; }
+.le-stated:focus-visible { outline:2px solid var(--bad); outline-offset:2px; }
+.le-stated { scroll-margin-block:86px; }
+@media (max-width:374px) {
+  .le-tally-bar .le-hold .cz-btn svg { display:none; }
+  .le-tally-bar .cz-btn { padding-inline:8px; }
+}

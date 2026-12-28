@@ -66,7 +66,7 @@ export class Session {
     this.messages.value = [...this.messages.peek(), { id: ai, role: 'ai', who: this.persona.peek(), parts: [], at: nowISO(), state: 'run', via: null }]; this.#store(); const shown = this.save && !this.sub; if (shown) working.value++;
     try {
       const disabled = !this.temporary && !u.calls && blockedWriting(u.text);
-      // 指定的退款或轉帳只提供本機核對入口，不讓待辦規則或模型代為寫入。
+      // 有合計、退款或轉帳時只提供本機核對入口，不讓待辦規則或模型代為寫入。
       const entry = !disabled && !this.temporary && !this.sub && this.use === 'chat' && !u.calls && !u.files?.length &&
         !u.images?.length && !u.refs?.length && await checkEntry(u.text);
       const simple = !entry && !disabled && !this.temporary && !u.files?.length && !u.calls && !u.images?.length && !u.refs?.length && u.text.length < 90, quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
@@ -76,7 +76,9 @@ export class Session {
       } else if (disabled) {
         this.#say(ai, '「' + disabled + '」目前未啟用。這次沒有寫入，請先到應用中心開啟' + disabled + '。');
       } else if (entry) {
-        this.#say(ai, entry.reason || '請點原訊息旁的「從這則訊息記帳」，核對退款或轉帳。確認前不會入帳。');
+        this.#say(ai, entry.reason || (entry.stated
+          ? '請點原訊息旁的「從這則訊息記帳」。我會把合計和明細分開核對，確認前不會入帳。'
+          : '請點原訊息旁的「從這則訊息記帳」，核對退款或轉帳。確認前不會入帳。'));
       } else if (u.calls) await this.#rules(ai, u, u.calls.map((c) => ({ tool: registry.get(c.tool), args: c.args || {} })).filter((c) => c.tool));
       else if (quick.length && quick.every((p) => p.score >= 0.92 && !p.ask?.length)) await this.#rules(ai, u, quick);
       else if (aiReady(this.use)) await this.#model(ai, u);

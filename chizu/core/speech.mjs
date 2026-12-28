@@ -72,7 +72,9 @@ export function useDictation(who, onText, onError) {
       } });
       if (jobRef.current !== job) return;
       status('listening');
-      await job.listener.done;
+      const result = await job.listener.done;
+      // 小金庫等整段聽完才拆帳。取消與切頁後不再交付結果。
+      if (jobRef.current === job) return result;
     } catch (e) {
       if (!job.ctl.signal.aborted) onError(e);
     } finally {
