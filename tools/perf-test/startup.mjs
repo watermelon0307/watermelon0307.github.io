@@ -212,9 +212,10 @@ async function verifyFields(p,result){
   },path);
   const summary=view=>get('/api/home/summary?view='+view);
   for(const q of Object.values(result.queries))assert.equal(q.private,false);
-  assert.ok(result.boots.every(b=>b.calls['/api/bootstrap']===1 && b.calls['/api/home/summary?view=start']===1));
+  assert.ok(result.boots.every(b=>b.calls['/api/bootstrap?view=desktop']===1 && b.calls['/api/home/summary?view=start']===1));
+  assert.ok(result.boots.every(b=>!b.calls['/api/bootstrap'] && !b.calls['/api/characters'] && !b.calls['/api/conversations']));
   assert.ok(result.boots.every(b=>!b.calls['/api/characters?view=island']));
-  passed('only one full bootstrap, no roster on behalf of the idle island');
+  passed('one desktop bootstrap, no full list reads on behalf of hidden clients or the idle island');
   // The old build also supports the summary endpoints. Permit pre-ready
   // work only for an explicit before/after measurement of that build.
   if (process.env.START_PHASES==='1' && process.env.START_ALLOW_EARLY!=='1') {
@@ -222,7 +223,11 @@ async function verifyFields(p,result){
       'boot-time character catch-up must wait until the home window is ready');
     passed('no observed character catch-up writes before home readiness');
   }
+  const desktop=await get('/api/bootstrap?view=desktop');
+  assert.equal(desktop.listsDeferred,true);
+  for(const key of ['characters','conversations'])assert.ok(!Object.hasOwn(desktop,key));
   const full=await get('/api/bootstrap');
+  assert.ok(Array.isArray(full.conversations) && !Object.hasOwn(full,'listsDeferred'));
   assert.ok(full.characters.length>=result.n);
   assert.equal(full.user.privateNote,'僅供私密驗證');
   assert.deepEqual(await summary('start'),{user:{onboarded:true}});

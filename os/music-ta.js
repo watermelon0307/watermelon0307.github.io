@@ -41,13 +41,18 @@
   window.addEventListener("storage", (e) => { if (e.key === null || String(e.key || "").slice(-KEY.length) === KEY) subs.forEach((f) => { try { f(); } catch { /* 略過 */ } }); });
 
   /* ---------- 角色名字 ---------- */
-  const chars = new Map(); let charsAt = 0, charsP = null;
+  // The desktop needs no roster here. Load names for an actual consumer,
+  // never character settings, photos or private conversation data.
+  const chars = new Map(); let charsAt = 0, charsP = null, left = false;
+  const current = () => !left && window.YWIdn?.isCurrent?.() !== false;
+  document.addEventListener("yw:owner-leaving", () => { left = true; chars.clear(); }, { once:true });
   function loadChars() {
+    if (!current()) return Promise.resolve();
     if (charsP) return charsP;
-    if (chars.size && Date.now() - charsAt < 60000) return Promise.resolve();
-    return charsP = fetch("/api/characters", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => { if (Array.isArray(l)) { chars.clear(); l.forEach((c) => c && c.id && chars.set(c.id, String(c.name || "TA"))); charsAt = Date.now(); } }).catch(() => {}).finally(() => { charsP = null; });
+    if (charsAt && Math.abs(Date.now() - charsAt) < 60000) return Promise.resolve();
+    return charsP = fetch("/api/characters?view=labels", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((l) => { if (current() && Array.isArray(l)) { chars.clear(); l.forEach((c) => c && c.id && chars.set(c.id, String(c.name || "TA"))); charsAt = Date.now(); } }).catch(() => {}).finally(() => { charsP = null; });
   }
-  const nameOf = (id) => chars.get(id) || "TA";
+  const nameOf = (id) => (current() && chars.get(id)) || "TA";
 
   /* ---------- 播放：音樂頁或外殼 ---------- */
   let page = null;   // 音樂頁交過來的 { alive(), active(), now(), play(r), next(), prev(), toggle(on) }
@@ -183,6 +188,7 @@
     chain = chain.then(async () => {
       await loadChars();
       for (const a of acts) {
+        if (!current()) return;
         const def = ACTS.find((x) => x[0] === a.act);
         if (!def || !on(a.act)) { log(m.sender, a.act, false, def ? "想" + def[1] + "，這個開關沒有開，沒有動" : "寫了看不懂的音樂動作，沒有動"); continue; }
         let r; try { r = await run(m.sender, a); } catch (e) { r = { ok: false, text: "沒有做成：" + ((e && e.message) || "出錯了") }; }
@@ -290,9 +296,8 @@
   function start() {
     const o = O(); if (!o || !o.subscribe || !document.body) { setTimeout(start, 400); return; }
     o.subscribe((ev) => { if (!ev || ev.type !== "message" || !ev.message) return; const m = ev.message; if (m.createdAt && Date.now() - Number(m.createdAt) > 120000) return; handleMessage(m); });
-    loadChars();
   }
   window.WarmthTaMusic = { ACTS: ACTS.map((a) => ({ id: a[0], name: a[1], note: a[2] })), on, set, log: () => load().log, note, parse, same, handleMessage, undo, settings, nameOf, names: loadChars,
-    attach: (h) => { page = h; return () => { if (page === h) page = null; }; }, onChange: (f) => { subs.add(f); return () => subs.delete(f); }, idle: () => chain };
+    attach: (h) => { page = h; loadChars(); return () => { if (page === h) page = null; }; }, onChange: (f) => { subs.add(f); return () => subs.delete(f); }, idle: () => chain };
   setTimeout(start, 0);
 })();
