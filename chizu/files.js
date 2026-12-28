@@ -1,5 +1,5 @@
 // 自動產生（tools/chizu-build/files.mjs），不要手改
-self.FILES = {"v":"12eb78e320be",
+self.FILES = {"v":"930bdb5add77",
 "list":{"ai/acts.mjs":"b81a8642b2",
 "ai/agent.mjs":"19114f464f",
 "ai/audio.mjs":"49d0d0d817",

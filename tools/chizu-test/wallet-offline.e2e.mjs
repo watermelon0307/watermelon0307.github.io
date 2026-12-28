@@ -84,6 +84,40 @@ await withBrowser(async({browser,url,goOffline})=>{
     return [x.title,x.list.length,x.recipient,x.role];
   });
   assert.deepEqual(opened,['出遊',0,'b','view']);
+
+  // 單一分頁的離線重開已驗證。保留舊分頁，另外開啟一個分頁測試修復。
+  // 模擬等待更新期間，瀏覽器回收現行版本的入口及卡片模組。
+  // 暫存版只有這兩個檔案相同，不能直接拿整份暫存版來啟動。
+  const repair=await p.evaluate(async()=>{
+    const key=(await caches.keys()).find(k=>/^chizu-[a-f0-9]{12}$/.test(k));
+    const pending='chizu-01234567';
+    const current=await caches.open(key),next=await caches.open(pending);
+    const rows=[];
+    for(const path of ['/chizu/index.html','/chizu/modules/ledger/card-face.mjs']){
+      const entry=await current.match(path);
+      rows.push([path,entry.headers.get('x-chizu-hash')]);
+      await next.put(path,entry);
+      if(!await current.delete(path))throw Error('測試未移除入口或卡片程式');
+    }
+    return {key,pending,rows};
+  });
+  const fresh=await ctx.newPage();
+  fresh.on('pageerror',e=>errors.push(e.message));
+  fresh.setDefaultTimeout(45000);
+  await fresh.goto(path+'/accounts');
+  await fresh.waitForSelector('.le-cheese .le-stack .is-kitten');
+  assert.ok(await p.evaluate(async({key,pending,rows})=>{
+    await caches.delete(pending);
+    const current=await caches.open(key);
+    for(const [path,hash] of rows){
+      const entry=await current.match(path);
+      if(!hash||entry?.headers.get('x-chizu-hash')!==hash)return false;
+    }
+    return true;
+  },repair),'缺檔應修復到現行快取，下一次重開不再依賴暫存版');
+  await p.close();
+  await fresh.reload();
+  await fresh.locator('.le-stack .is-img img').evaluate(img=>img.decode());
   assert.deepEqual(errors,[]);
   await ctx.close();
   console.log('✓ 離線重開帳戶、取景卡面、身份分區、本機記帳、手帳地圖、共同帳本加密、中文帳單和 3D 依賴可用');

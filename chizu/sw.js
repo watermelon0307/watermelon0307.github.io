@@ -264,6 +264,100 @@ self.addEventListener('message',e=>{
   receipts.delete(id);
   e.ports[0].postMessage(row?{files:row.files,words:row.words}:null);
 });
+// 分頁可停留在舊版，直到使用者決定套用更新。一般讀取只查這個版本，
+// 不開啟其他快取，也不從等待更新的首頁或分享區隨意挑選同名檔案。
+let releaseCache;
+async function releaseFile(url, signal) {
+  const hash = KNOWN.get(url);
+  if (!hash) return;
+  const read = name => caches.match(url, {cacheName:name}).catch(() => null);
+  const matches = r => r?.status === 200 && !r.redirected && r.headers.get(HASH) === hash;
+  // 同一批模組共用一次開啟。快取若被換掉，捨棄舊物件並按名稱重查本版。
+  const opening = releaseCache ||= caches.open(CACHE).catch(() => null);
+  const current = await opening;
+  const saved = await current?.match(url).catch(() => null);
+  if (matches(saved)) return saved;
+  if (releaseCache === opening) releaseCache = null;
+  const found = await read(CACHE);
+  if (matches(found)) return found;
+
+  // 瀏覽器可能已回收個別檔案。只在缺檔時檢查同一路徑的其他版本，
+  // 再試公開網址。補存前重驗內容，不帶入分享代碼、網址參數或帳號憑證。
+  if (!self.crypto?.subtle || signal?.aborted) return;
+  const names = await caches.keys().catch(() => []);
+  const sources = names.filter(k => k !== CACHE && /^chizu-[0-9a-f]+$/.test(k));
+  if (self.navigator?.onLine !== false) sources.push(null);
+  // 先取得目前的快取。網路回來時新版可能已接管，不要重新建立已移除的舊版。
+  const target = names.includes(CACHE) ? await caches.open(CACHE).catch(() => null) : null;
+  for (const name of sources) {
+    if (signal?.aborted) return;
+    try {
+      const res = name ? await read(name) :
+        await fetch(url, {cache:'no-cache', credentials:'omit', redirect:'error', signal});
+      if (res?.status !== 200 || res.redirected || (name && !matches(res))) continue;
+      const file = await tagged(res, hash, url);
+      if (target) {
+        try { await target.put(url, file.clone()); }
+        catch { /* 空間不足時仍能使用這次驗證過的檔案。 */ }
+      }
+      return file;
+    } catch { /* 內容不符或來源暫時無法讀取。 */ }
+  }
+}
+
+async function navigate(req, page) {
+  const entry = abs('index.html');
+  if (KNOWN.has(page)) {
+    const file = await releaseFile(page, req.signal);
+    if (file) return file;
+  } else {
+    try { return await fetch(req); } catch { /* 離線時開啟本版芝芝。 */ }
+  }
+  if (page !== entry) {
+    const file = await releaseFile(entry, req.signal);
+    if (file) return file;
+  }
+  return offlinePage(page === abs('money.html'));
+}
+
+// 獨立視窗沒有瀏覽器的重新整理按鈕。這一頁不依賴任何外部檔案，
+// 也不把網址寫進 HTML。重試時保留原來的捷徑和仍在有效期內的分享。
+function offlinePage(wallet) {
+  const nonce = crypto.randomUUID().replaceAll('-', '');
+  return new Response(`<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>${wallet ? '小金庫' : '芝芝'} · 離線檔案不完整</title>
+    <style nonce="${nonce}">
+      body{font:1rem/1.7 system-ui,sans-serif;margin:0;background:#fffaf0;color:#492e18}
+      main{max-width:21rem;margin:clamp(0rem,13vh,8rem) auto;padding:1.5rem;text-align:center}
+      h1{font-size:1.4rem;margin:.5rem 0}p{margin:0}small{display:block;margin-top:1.25rem;opacity:.8}
+      button{width:100%;min-height:3rem;border:0;border-radius:1rem;background:#ffce61;color:#492e18;
+        font:inherit;font-weight:650;cursor:pointer;margin-top:1.5rem}
+      button:focus-visible{outline:3px solid currentColor;outline-offset:4px}
+      @media(prefers-color-scheme:dark){body{background:#261e17;color:#fff1d7}button:focus-visible{outline-color:#fff1d7}}
+    </style>
+    <main>
+      <svg width="104" height="92" viewBox="0 0 104 92" aria-hidden="true" fill="#fff7e9"
+        stroke="#66432a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M24 42Q15 34 23 12L37 19Q52 14 67 19L81 12Q89 34 80 42Z"/>
+        <path fill="#ffcd59" d="M39 16 53 3 66 17Z"/><path d="M37 29v2m30-2v2m-21 2q3 4 6 0 3 4 6 0"/>
+        <rect x="13" y="42" width="78" height="41" rx="10" fill="#ffcf67"/>
+        <path d="M91 55H76a8 8 0 0 0 0 16h15q3 0 3-3V58q0-3-3-3Z"/><circle cx="77" cy="63" r="1"/>
+        <ellipse cx="32" cy="43" rx="7" ry="5"/><ellipse cx="72" cy="43" rx="7" ry="5"/>
+      </svg>
+      <h1>離線檔案不完整</h1><p>請連上網路，再重新載入。</p>
+      <p>請保留網站資料，避免遺失本機${wallet ? '帳本' : '記錄'}。</p>
+      <button type="button">重新載入</button>
+      <small>如果仍無法開啟，請關閉芝芝和小金庫的分頁再重開。</small>
+    </main>
+    <script nonce="${nonce}">document.querySelector('button').addEventListener('click',()=>location.reload())</script></html>`, {
+    status:503, headers:{
+      'content-type':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer',
+      'content-security-policy':`default-src 'none'; base-uri 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'`
+    }
+  });
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url); if (url.origin !== self.location.origin) return;
   if(req.method==='POST'&&url.href===abs('money.html?receive=1')){
@@ -272,13 +366,16 @@ self.addEventListener('fetch', (e) => {
   if (req.method === 'POST' && url.href === abs('share')) { e.respondWith(share(req)); return; }
   if (req.method !== 'GET' || req.headers.has('range') || req.cache === 'no-store' || url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/files.js')) return;
   const clean = url.origin + url.pathname;
-  if (req.mode === 'navigate') { if (!clean.startsWith(SCOPE)) return; const page = clean === SCOPE ? abs('index.html') : clean; e.respondWith(caches.open(CACHE).then((c) => c.match(page)).then((r) => r || fetch(req).catch(async () => (await caches.match(abs('index.html'))) || Response.error()))); return; }
+  if (req.mode === 'navigate') {
+    if (clean.startsWith(SCOPE)) e.respondWith(navigate(req, clean === SCOPE ? abs('index.html') : clean));
+    return;
+  }
   if (PRINT_URLS.has(clean)) {
     // 未下載或已移除時不嘗試連外，也不交給一般快取背景更新。
     e.respondWith(caches.match(clean,{cacheName:PRINT_CACHE}).then(r=>r||Response.error()));
     return;
   }
-  if (KNOWN.has(clean)) { e.respondWith(caches.open(CACHE).then((c) => c.match(clean)).then((r) => r || fetch(req))); return; }
+  if (KNOWN.has(clean)) { e.respondWith(releaseFile(clean, req.signal).then(r => r || Response.error())); return; }
   if (clean.startsWith(abs('fonts/'))) e.respondWith(runtime(req, e, true)); else if (/\.(?:m?js|css|json|svg|png|webp|jpe?g|woff2?|wasm)$/.test(url.pathname)) e.respondWith(runtime(req, e, false));
 });
 

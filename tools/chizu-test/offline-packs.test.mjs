@@ -128,3 +128,131 @@ test('部署期間拿到不相符的原檔，不得當成新版啟用',async()=>
   await assert.rejects(finished,/版本不符/);
   assert.equal(stored.has(absolute('2.mjs')),false);
 });
+
+// 新版下載中或等待使用者套用時，舊版仍可能收到離線開啟的要求。
+function client({online=false,download,quota=false}={}) {
+  const active='chizu-'+manifest.v, waiting='chizu-ab12cd34';
+  const here=new Map(),next=new Map(),other=new Map();
+  const stores=new Map([['chizu-share',other],[waiting,next],[active,here]]);
+  const reads=[],opens=[],requests=[];
+  let fetchHandler;
+  const host={
+    location:new URL('sw.js',base),FILES:manifest,crypto:webcrypto,importScripts(){},
+    URL,Request,Response,Headers,navigator:{onLine:online},
+    addEventListener(type,fn){if(type==='fetch')fetchHandler=fn;},
+    async fetch(input,options){
+      const url=typeof input==='string'?input:input.url;
+      requests.push([url,options?.credentials,options?.redirect]);
+      if(!online)throw Error('offline');
+      return new Response(download,{headers:{'content-type':'text/javascript'}});
+    },
+    caches:{
+      async keys(){return [...stores.keys()];},
+      async match(url,options){
+        const keys=options?.cacheName?[options.cacheName]:stores.keys();
+        for(const name of keys){
+          reads.push(name);
+          const item=stores.get(name)?.get(url);
+          if(item)return item.clone();
+        }
+      },
+      async open(name){
+        opens.push(name);
+        const store=stores.get(name);
+        return {
+          async match(url){reads.push(name);return store.get(url)?.clone();},
+          async put(url,value){
+            if(quota)throw Error('full');
+            store.set(url,value);
+          }
+        };
+      }
+    }
+  };
+  host.self=host;
+  runInNewContext(worker,host);
+  function read(path,mode='cors'){
+    let response;
+    const request={url:absolute(path),mode,method:'GET',headers:new Headers()};
+    fetchHandler({request,respondWith(result){response=result;}});
+    assert.ok(response);
+    return response;
+  }
+  function fill(map,path,bytes=file(path),hash=manifest.list[path]){
+    map.set(absolute(path),new Response(bytes,{headers:{'x-chizu-hash':hash}}));
+  }
+  return {here,next,other,fill,read,reads,opens,requests,active,replace:map=>stores.set(active,map)};
+}
+
+test('同批離線資源只開啟快取一次，快取物件被更換後會按名稱重查',async()=>{
+  const {here,fill,read,reads,opens,requests,active,replace}=client();
+  const paths=['index.html','shell/main.mjs','money.html'];
+  for(const path of paths)fill(here,path);
+  const files=await Promise.all(paths.map(path=>read(path)));
+  assert.ok(files.every(res=>res.ok));
+  assert.deepEqual(opens,[active]);
+  replace(new Map(here));
+  here.clear();
+  for(const path of paths)assert.ok((await read(path)).ok);
+  assert.deepEqual(opens,[active,active]);
+  assert.ok(reads.every(name=>name===active));
+  assert.deepEqual(requests,[]);
+});
+
+test('小金庫沒有入口副本時不混用等待更新的首頁、分享區與現行程式',async()=>{
+  const {here,next,other,fill,read,requests,reads}=client();
+  fill(other,'index.html','不屬於版本快取');
+  fill(next,'index.html','尚未確認的首頁','changed');
+  fill(here,'shell/main.mjs');
+  const res=await read('money.html?intake=private','navigate');
+  assert.equal(res.status,503);
+  assert.equal(res.headers.get('cache-control'),'no-store');
+  const message=await res.text();
+  assert.match(message,/保留網站資料/);
+  assert.doesNotMatch(message,/private|不屬於版本快取|尚未確認/);
+  const nonce=message.match(/<script nonce="([a-f0-9]+)">/)?.[1];
+  assert.ok(nonce&&message.includes('重新載入'));
+  assert.ok(res.headers.get('content-security-policy').includes("script-src 'nonce-"+nonce+"'"));
+  assert.equal(res.headers.get('referrer-policy'),'no-referrer');
+  assert.deepEqual(Buffer.from(await (await read('shell/main.mjs')).arrayBuffer()),file('shell/main.mjs'));
+  assert.ok(!reads.includes('chizu-share'));
+  assert.deepEqual(requests,[]);
+});
+
+test('離線修復遺失的卡片程式，僅接受內容相符的版本，修復後直接命中現行快取',async()=>{
+  const {here,next,fill,read,requests,reads,active}=client();
+  const path='modules/ledger/card-face.mjs';
+  fill(here,path,'舊版','outdated');
+  fill(next,path,'內容和標記不同');
+  assert.ok(!(await read(path)).ok);
+  fill(next,path);
+  assert.deepEqual(Buffer.from(await (await read(path)).arrayBuffer()),file(path));
+  next.clear();
+  reads.length=0;
+  assert.deepEqual(Buffer.from(await (await read(path+'?from=card')).arrayBuffer()),file(path));
+  assert.deepEqual(reads,[active]);
+  assert.deepEqual(requests,[]);
+});
+
+test('缺少錢包入口時仍可用同版芝芝開啟，其他版本的入口不會取代它',async()=>{
+  const {here,next,fill,read,requests}=client();
+  fill(next,'money.html','不同版本','different');
+  fill(here,'index.html');
+  const res=await read('money.html?sw','navigate');
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()),file('index.html'));
+  assert.deepEqual(requests,[]);
+});
+
+test('重連只向公開路徑補取符合本版的內容，空間不足時仍可開啟',async()=>{
+  const path='shell/main.mjs',url=absolute(path);
+  for(const quota of [false,true]){
+    const {read,requests,here}=client({online:true,download:file(path),quota});
+    const res=await read(path+'?from=private');
+    assert.deepEqual(Buffer.from(await res.arrayBuffer()),file(path));
+    assert.deepEqual(requests,[[url,'omit','error']]);
+    assert.equal(here.has(url),!quota);
+  }
+  const {read,here}=client({online:true,download:'different'});
+  assert.ok(!(await read(path)).ok);
+  assert.ok(!here.has(url));
+});
