@@ -228,8 +228,7 @@
     if (S.st.off === 'ready' && edition && !editionsForWork().includes(edition)) edition = '';
   }
   function rebuild() {
-    var met = {}, list = [];
-    S.list.forEach(function (c) { met[c.id] = c; });
+    var list = [];
     ['off', 'mine', 'cm'].forEach(function (k) { (S['_' + k] || []).forEach(function (c) { list.push(c); }); });
     S.list = list; S.byId = {}; list.forEach(function (c) { S.byId[c.id] = c; });
     rebuildWorks(list);
@@ -240,13 +239,44 @@
     if (!S.live) return Promise.resolve();
     return W.api('/api/theater/gate').then(function (g) { S.adult = !!(g && g.adult === true); S.gateOk = true; }, function () { S.adult = false; S.gateOk = true; });
   }
+  // The public catalog cannot change within a single release. When
+  // returning from chat, refresh membership without fetching biographies,
+  // decoding hundreds of cards or replacing a card held by an open view.
+  var officialLoad;
   function loadOfficial() {
     if (!S.live) { S.st.off = 'offline'; return Promise.resolve(); }
+    if (officialLoad) return officialLoad;
+    var known = S._off && S._off.length;
     S.st.off = 'loading';
-    return W.api('/api/officials').then(function (L) {
-      S._off = (Array.isArray(L) ? L : []).map(function (o) { var c = D.fromOfficial(o); S.raw[c.id] = o; return c; });
+    officialLoad = W.api('/api/officials' + (known ? '?view=joined' : '')).then(function (value) {
+      if (known && value && value.total === known && Array.isArray(value.joined)) {
+        var ids = new Set(value.joined);
+        S._off.forEach(function (card) {
+          var raw = S.raw[card.id];
+          raw.added = card.added = ids.has(card.chId);
+          card.opening = raw.opening || '';
+        });
+        return;
+      }
+      // Older local servers ignore the view parameter and send all cards.
+      // A count mismatch after an update must be refetched in full.
+      var all = known && value && Array.isArray(value.joined) ? W.api('/api/officials') : value;
+      return Promise.resolve(all).then(function (list) {
+        if (!Array.isArray(list) || !list.length) throw Error('missing catalog');
+        var cards = list.map(function (o) { return D.fromOfficial(o); });
+        (S._off || []).forEach(function (c) { delete S.raw[c.id]; });
+        cards.forEach(function (c, i) { S.raw[c.id] = list[i]; });
+        S._off = cards;
+      });
+    }).then(function () {
       S.st.off = 'ready';
-    }, function () { S.st.off = 'error'; S._off = S._off || []; });
+    }).catch(function () {
+      S.st.off = 'error';
+      // Do not show stale membership if a refresh lost access.
+      (S._off || []).forEach(function (c) { c.added = false; delete S.raw[c.id]; });
+      S._off = [];
+    }).finally(function () { officialLoad = null; });
+    return officialLoad;
   }
   function loadMine() {
     if (!S.live) { S.st.mine = 'offline'; return Promise.resolve(); }
@@ -838,6 +868,11 @@
     else if (S.tab === 'search') h = resultsHtml();
     else if (H.views && H.views[S.tab]) h = H.views[S.tab]();
     else h = homeHtml();
+    if (!S.view && S.st.off === 'error' && (S.tab === 'home' || S.tab === 'search')) {
+      var again = '<button class="hb-btn" data-a="retry">' + ic('refresh') + '重新載入角色庫</button>';
+      h = S.list.length ? '<p role="status" class="hb-note" data-catalog-error>內建角色庫暫時無法更新。' + again + '</p>' + h :
+        '<section role="status" data-catalog-error>' + empty('角色庫暫時無法載入', '請確認網路連線後再試。', again) + '</section>';
+    }
     mainEl.innerHTML = h;
     paintSide(); paintRail(); paintCbar(); paintDuals(mainEl); paintUp();
     if (H.afterRender) H.afterRender();

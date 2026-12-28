@@ -529,7 +529,7 @@
     var current = storedAuth();
     if (!sameSession(quotaOwner, current)) {
       quotaOwner = current;
-      quotaRequest = null;
+      if (quotaRequest) quotaRequest.stop('帳號已變更，請重新查詢額度。');
       walletReads.clear();
       state.quota = state.usage = state.tip = null;
       state.quotaAt = state.warnedAt = 0;
@@ -558,15 +558,44 @@
   }
   document.addEventListener('yowen:authenticated', checkAccount);
   document.addEventListener('yowen:logout', checkAccount);
+  // A single foreground read owns both the response and the right to
+  // publish a membership. Body parsing may outlive network cancellation.
+  function interruptQuota() {
+    if (quotaRequest) quotaRequest.stop('已中止本次額度查詢，請重新核對。');
+  }
+  window.addEventListener('pagehide', interruptQuota);
+  window.addEventListener('offline', interruptQuota);
+  document.addEventListener('yw:owner-leaving', interruptQuota);
+  document.addEventListener('yw:writer-paused', interruptQuota);
   function quota(force) {
     var owner = checkAccount();
-    if (!force && state.quota && validUntil(state.quota, verifiedAt) > Date.now() && Date.now() - state.quotaAt < 30000) return Promise.resolve(state.quota);
-    if (quotaRequest) return quotaRequest;
-    var request = quotaRequest = api('/quota').then(function (q) {
+    if (pageAway || !ownsPage()) return Promise.reject(new Error('帳號已變更，請重新查詢額度。'));
+    if (!force && state.quota && validUntil(state.quota, verifiedAt) > Date.now() && Date.now() - state.quotaAt < 30000)
+      return Promise.resolve(state.quota);
+    if (quotaRequest) return quotaRequest.promise;
+    var controller = new AbortController(), resolve, reject;
+    var read = quotaRequest = {
+      promise: new Promise(function (yes, no) { resolve = yes; reject = no; }),
+      stop: function (message) {
+        if (!release()) return;
+        reject(new Error(message));
+        controller.abort();
+      }
+    };
+    var timer = setTimeout(function () { read.stop('額度查詢逾時，請重新核對。'); }, 15000);
+    function release() {
+      if (quotaRequest !== read) return false;
+      quotaRequest = null;
+      if (timer != null) clearTimeout(timer);
+      return true;
+    }
+    api('/quota', {signal:controller.signal}).then(function (q) {
+      if (quotaRequest !== read) return;
       if (!q || !Number.isFinite(q.limits?.chat) || !q.used || typeof q.used !== 'object' || Array.isArray(q.used)) throw new Error('官方服務傳回的額度不完整。');
-      if (owner !== checkAccount()) throw new Error('帳號已變更，請重新查詢額度。');
+      if (owner !== checkAccount() || !ownsPage()) throw new Error('帳號已變更，請重新查詢額度。');
       var now = Date.now(), until = validUntil(q, now);
       if (!(until > now)) throw new Error('額度週期已變更，請重新整理。');
+      if (!release()) return;
       state.quota = q;
       verifiedAt = state.quotaAt = now;
       if (owner.userId) {
@@ -576,9 +605,9 @@
           }));
         } catch { /* 本次仍可使用已確認的額度 */ }
       }
-      return q;
-    }).finally(function () { if (quotaRequest === request) quotaRequest = null; });
-    return request;
+      resolve(q);
+    }).catch(function (error) { if (release()) reject(error); });
+    return read.promise;
   }
   function plans() {
     if (state.plans) return Promise.resolve(state.plans);
@@ -671,7 +700,21 @@
       });
     }).catch(function () { /* 下次再試 */ }).then(function () { enforceBusy = false; });
   }
-  function refreshTier() { if (BASE && storedToken()) quota(true).then(enforce, function () { /* 離線：照上次的等級 */ }); }
+  var checkTierOnReturn = false;
+  function refreshTier() {
+    if (!BASE || !storedToken() || !ownsPage()) { checkTierOnReturn = false; return; }
+    if (pageAway || document.hidden || navigator.onLine === false) { checkTierOnReturn = true; return; }
+    checkTierOnReturn = false;
+    quota(true).then(enforce, function () {
+      // Keep valid cached rights while offline. Resume only the scheduled
+      // read when visible again, never a model operation or a payment.
+      if (pageAway || document.hidden || navigator.onLine === false) checkTierOnReturn = true;
+    });
+  }
+  function resumeTier() { if (checkTierOnReturn) refreshTier(); }
+  window.addEventListener('pageshow', resumeTier);
+  window.addEventListener('online', resumeTier);
+  document.addEventListener('visibilitychange', resumeTier);
   setTimeout(refreshTier, 3000);
   setInterval(refreshTier, 600000);
   setInterval(enforce, 20000);

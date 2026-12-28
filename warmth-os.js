@@ -274,7 +274,7 @@
     const el=document.getElementById("boot");
     return el?.dataset.startupFailed==="yes"?el.querySelector(".boot-msg")?.textContent:"";
   }
-  window.addEventListener("warmth:startup-failed",()=>{
+  function showStartupIssue(){
     const text=startupIssue();
     if(!text)return;
     clearTimeout(stuckT);
@@ -283,7 +283,8 @@
     current.querySelector(".t").textContent="餘溫未能啟動";
     current.querySelector(".s").textContent=text;
     current.querySelector(".e")?.remove();
-  });
+  }
+  window.addEventListener("warmth:startup-failed",showStartupIssue);
   function stuck() {
     stuckT = 0;
     if (wins[0] && wins[0].ready) return;   // 主畫面好了（遮罩也會跟著拿掉）
@@ -3702,6 +3703,9 @@
     clearTimeout(bootTimer);
     if (booted) return;
     cover();
+    // The engine can finish before this deferred shell is evaluated.
+    // Re-read its terminal marker and stop polling a failed startup.
+    if (startupIssue()) { showStartupIssue(); return; }
     writeMode();
     if (document.querySelector(".yid-gate")) { uncover(); waitForApp(700); return; }   // 先登入
     // 舊介面的開場動畫在遮罩底下看不到，直接跳過

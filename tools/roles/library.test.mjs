@@ -110,6 +110,9 @@ async function run(mode) {
       Object.defineProperty(window,'DecompressionStream',{value:undefined,configurable:true})
       Object.defineProperty(Uint8Array,'fromBase64',{value:undefined,configurable:true})
     }
+    // Exercise the full, eager path including every original repair case.
+    // The separate on-demand suite also opens real old saves without a hint.
+    localStorage.setItem('warmth.roles.preload','1')
     sessionStorage.setItem('warmth.intro.session','1')
     if(!localStorage.getItem('yowen_session')){
       const items={'warmth.beta.welcome.v1':1,'warmth.intro.v2':1,'warmth.intro.seen':1,

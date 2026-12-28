@@ -1,0 +1,33 @@
+# 公開角色庫的啟動與復原
+
+角色內容以 `roles/packs/` 內的完整發行檔為準。請用 `library.mjs` 的 `readLibrary`、`storeLibrary` 與現有角色發行流程更新內容。重新封裝時，工具會從同一份資料按原順序取出啟動必需的卡，保留每個欄位並重新綁定完整檔的指紋。請勿手動改寫內嵌資料或只更新其中一份檔案。
+
+## 開啟與載入
+
+- 安全來源且瀏覽器支援原生解壓時，新的存檔先使用啟動資料。語言、預設角色、既有出場規則及社交名單均沿用原設定。缺少必要 API 或啟動資料檢查失敗時，直接讀完整檔。
+- 舊存檔先用尚未接上寫入機制的同一份 SQLite 連線核對官方角色及社交居民。遇到啟動資料以外的角色，或無法完成核對，就先驗證完整檔，才能執行遷移。此時缺檔會停在可重試的開機提示。原始紀錄維持原狀。
+- 每個身分只有一個可選的本機預載提示 `warmth.roles.preload`。提示遺失時仍會核對存檔。切換身分、變更存檔或取消請求後，不會沿用舊請求來新增角色。
+- 首次進入圖鑑或直接加入角色時，同時到達的請求共用一次公開檔下載。失敗時可重試，已載入的自建角色仍能使用。已安裝的離線版繼續校驗並保留完整檔。
+- 回到圖鑑時，本機 `GET /api/officials?view=joined` 只查已加入的角色 ID 及卡片總數。多種造型共用同一個角色。舊版 API 回傳完整清單時仍可正常使用。含身分資料的結果禁止放入共享快取。
+
+## 回歸與測量
+
+從網站根目錄執行以下命令。使用本機測試資料、瀏覽器及回環伺服器，不需要真實帳號或模型金鑰。
+
+```sh
+node tools/roles/library.test.mjs
+node tools/roles/library-on-demand.e2e.mjs
+node tools/roles/library-refresh.e2e.mjs
+node tools/roles/portrayals.test.mjs
+node tools/perf-test/catalog-startup.e2e.mjs
+```
+
+另外用 `CHECK_WEBKIT=1 FIRST_BROWSER=webkit` 重跑瀏覽器案例。將 `OFFLINE_BASE` 指向上一版網站根目錄，以 `OFFLINE_CATALOG=1`、`OFFLINE_ROLES=1` 及 `OFFLINE_ROLES_LEGACY=1` 分別執行 `node tools/check/offline-upgrade.e2e.mjs`，檢查換版、斷網與舊瀏覽器解壓。
+
+若要比較兩版的首頁載入，將 `RECORE_BASE` 指向上一版網站根目錄，執行以下命令。
+
+```sh
+RECORE_RUNS=7 RECORE_NETWORK_MBPS=15 RECORE_RTT_MS=32 node tools/perf-test/recore.mjs
+```
+
+`home` 從導覽起算，到收到 `wos:home-ready` 為止。`uncovered` 另外包含開機遮罩移除。`bytes` 和 `downloads` 是測試伺服器在測量區間發出的 GET 回應本文位元組數與次數，不含 HTTP 標頭、本機 API、首次離線安裝或真實用戶的雲端資料。量測結果只代表當次條件。請同時查看首開、重開、出錯重試和既有存檔，避免把單一環境的時間當成真機保證。

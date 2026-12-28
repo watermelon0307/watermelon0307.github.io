@@ -14,6 +14,33 @@ const archivePath=/^\.\/roles\/packs\/([a-f0-9]{64})\.bin$/
 const local=file=>readFileSync(new URL('../../'+file,import.meta.url))
 const footer=buf=>buf.subarray(-8).toString('hex')
 
+// Derive the bootstrap subset from the same public release, with the
+// original order and all fields. Library-only fan cards are never seeded
+// into a new save or selected by the independent social roster.
+const starter=/^const ywRoleStarter=(\{[^\r\n]*\});$/m
+const forStartup=rows=>rows.filter(row=>!row.fan||!row.library)
+export function withStarter(source,cards,stamp) {
+  if(!starter.test(source))return source
+  const subset=forStartup(cards)
+  const plain=Buffer.from(JSON.stringify(subset))
+  const bytes=gzipSync(encodeRoles(plain),{level:9})
+  const payload={stamp,digest:hash(bytes),count:subset.length,base64:bytes.toString('base64')}
+  return source.replace(starter,()=> 'const ywRoleStarter='+JSON.stringify(payload)+';')
+}
+function checkStarter(source,rows,stamp) {
+  if(!source.includes('const ywRoleStarter='))return
+  const match=source.match(starter)
+  assert.ok(match,'Malformed bootstrap roster')
+  const seed=JSON.parse(match[1])
+  assert.equal(seed.stamp,stamp,'Stale bootstrap roster')
+  const bytes=Buffer.from(seed.base64,'base64')
+  assert.equal(hash(bytes),seed.digest,'Corrupt bootstrap roster')
+  const plain=ywRoleJSON(gunzipSync(bytes,{maxOutputLength:32*1024*1024}))
+  const subset=forStartup(rows)
+  assert.equal(seed.count,subset.length)
+  assert.equal(hash(plain),hash(JSON.stringify(subset)),'Mismatched bootstrap cards')
+}
+
 export function readLibrary(source, resolve=local) {
   const text=source.toString()
   const name=text.match(/"\.\.\/data\/official-characters\.json"\s*:\s*([\w$]+)/)?.[1]
@@ -49,6 +76,7 @@ export function readLibrary(source, resolve=local) {
   assert.ok(bytes.length<=32*1024*1024,'Decoded role library exceeds client limit')
   const cards=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
   assert.ok(Array.isArray(cards) && cards.length,'Empty role library')
+  if(id)checkStarter(text,cards,id)
   return {name,bytes,cards,url,encoding,file,packed}
 }
 
@@ -73,7 +101,7 @@ export function storeLibrary(source, archive, bytes, {repack=false,onPack}={}) {
     assert.equal(typeof onPack,'function','A changed external library needs a pack writer')
     const id=hash(chosen)
     const url='./roles/packs/'+id+'.bin'
-    const result=source.replace(archive.url,url)
+    const result=withStarter(source,JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)),id).replace(archive.url,url)
       .replace(fingerprint,'const ywRoleArchiveHash="'+id+'";')
       .replace(length,'const ywRoleArchiveSize='+chosen.length+';')
       .replace(trailer,'const ywRoleTrailer="'+footer(chosen)+'";')

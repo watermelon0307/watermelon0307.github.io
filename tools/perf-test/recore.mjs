@@ -52,7 +52,7 @@ async function serve(folder) {
   const pack=manifest.match(/\bdata-yw-roster="\.\/(roles\/packs\/[0-9a-f]{64}\.bin)"/)?.[1]
   const roleBytes=pack?(await fetchFile('/'+pack)).bytes.length:0
   const totals={bodyBytes:0,requests:0,fontBytes:0,fonts:0}
-  let packDownloads=0,engineDownloads=0
+  const hits=[];let packDownloads=0,engineDownloads=0
   const srv=createServer(async(req,res)=>{
     try{
       if(!['GET','HEAD'].includes(req.method))return res.writeHead(405).end()
@@ -60,6 +60,7 @@ async function serve(folder) {
       const {bytes,headers}=await fetchFile(path==='/'?'/index.html':path)
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
+      if(!intro)hits.push([path,bytes.length])
       if(intro){
         totals.requests++
         totals.bodyBytes+=bytes.length
@@ -86,7 +87,7 @@ async function serve(folder) {
     }catch{res.writeHead(404).end()}
   })
   await new Promise((ok,no)=>srv.once('error',no).listen(0,'127.0.0.1',ok))
-  return {srv,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
+  return {srv,hits,totals:()=>({...totals}),engineDownloads:()=>engineDownloads,packDownloads:()=>packDownloads,base:'http://127.0.0.1:'+srv.address().port,bundle:{starter:manifest.includes('take.includesRoster=full'),source:bundle.decoded,gzip:bundle.bytes.length,roleBytes,total:bundle.bytes.length+roleBytes}}
 }
 async function measuredPage(ctx) {
   const p=await ctx.newPage()
@@ -148,7 +149,7 @@ async function sample(browser,site,warmup) {
   const rows=[]
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
-      const prev=site.packDownloads(),engines=site.engineDownloads()
+      const prev=site.packDownloads(),engines=site.engineDownloads(),start=site.hits.length
       const {p,errors}=await measuredPage(ctx)
       await p.goto(site.base+'/index.html?from=intro',{waitUntil:'domcontentloaded',timeout:70000})
       await p.waitForFunction(()=>window.__recoreMarks?.paint&&WarmthOS.homeReady&&WarmthOS.visible&&
@@ -193,6 +194,8 @@ async function sample(browser,site,warmup) {
         }
         return {...marks,uncovered,homeStart,homeCommon,homeJs,transferred,requests:shell.length+child.length,
           longTasks:tasks?.count,blocked:tasks?Math.round(tasks.blocked):undefined,
+          roster:window.YWVecMemApp?.data?.officials?.length,
+          canStartSmall:!!globalThis.crypto?.subtle&&typeof DecompressionStream==='function',
           roleTimings:packs.length,roleWire:packs.reduce((s,e)=>s+(e.transferSize||0),0),roleEnd:Math.round(packs[0]?.responseEnd||0),
           catalog:window.WarmthFluid?.snapshot().catalog?.p50,jsEnd:Math.round(entry?.responseEnd||0),
           jsTransfer:entry?.transferSize??null,jsRequests:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/index.app.js')).length}
@@ -200,11 +203,16 @@ async function sample(browser,site,warmup) {
       assert.ok(row.backend>0&&row.home>0&&row.dom>0&&row.paint>0)
       // WebKit can record both a preload and its cache hit. Count actual
       // GETs at the loopback server, separately from Resource Timing.
+      const hits=site.hits.slice(start)
+      // GET response bodies only. Do not save URLs, query strings or account data.
+      row.bytes=hits.reduce((n,[,l])=>n+l,0)
+      row.downloads=hits.length
+      row.duplicates=hits.length-new Set(hits.map(([path])=>path)).size
       row.roleRequests=site.packDownloads()-prev
       row.engineRequests=site.engineDownloads()-engines
       if(site.bundle.roleBytes)assert.ok(row.engineRequests<=1,'duplicate database engine request')
       if(kind==='repeat')assert.ok(row.roleRequests<=1,'duplicate role pack request')
-      else assert.equal(row.roleRequests,site.bundle.roleBytes?1:0,'duplicate or missing public catalog request')
+      else assert.equal(row.roleRequests,site.bundle.roleBytes&&!(site.bundle.starter&&row.canStartSmall)?1:0,'unexpected public catalog request')
       assert.deepEqual(errors,[])
       rows.push({kind,...row})
       await p.close()
@@ -281,7 +289,7 @@ try{
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
       for(const k of ['gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
-        'homeMounted','homeCommon','homeJs','transferred','requests','longTasks','blocked']){
+        'homeMounted','homeCommon','homeJs','bytes','downloads','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

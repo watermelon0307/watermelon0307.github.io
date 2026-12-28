@@ -24,7 +24,7 @@ async function failed(stage,reason){
     const boot=document.getElementById('boot');
     return boot?.dataset.startupStage===stage&&boot.dataset.startupFailed==='yes';
   },stage,{timeout:30000});
-  await page.locator('#wos-stuck .go').waitFor({state:'visible'});
+  await page.locator('#wos-stuck .go').waitFor({state:'visible',timeout:5000});
   assert.equal(await page.locator('#wos-stuck .t').textContent(),'餘溫未能啟動');
   const text=await page.locator('#boot .boot-msg[role=alert]').textContent();
   assert.ok(text.startsWith(reason),text);
@@ -48,6 +48,10 @@ try {
     // app and fail once at local storage publication, independent of the cache.
     if(sessionStorage.getItem('test-boot-once')){
       sessionStorage.removeItem('test-boot-once');
+      // Simulate the shell arriving after the one-shot failure event.
+      // The recorded failure must also work when that event was missed.
+      window.addEventListener('warmth:startup-failed',e=>e.stopImmediatePropagation(),
+        {capture:true,once:true});
       Object.defineProperty(window,'__yuwenLocal',{configurable:true,set(ctx){
         Object.defineProperty(window,'__yuwenLocal',{value:ctx,writable:true,configurable:true});
         throw new Error('PRIVATE_FIXTURE_DETAILS');

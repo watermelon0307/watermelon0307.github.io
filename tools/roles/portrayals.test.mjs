@@ -29,7 +29,7 @@ runInNewContext([
   part(views,'function trialSys(c)','function trialSend(')
 ].join('\n'),ctx);
 const data=ctx.shA();
-const raw=ctx.wosLibList({data});
+const raw=ctx.wosLibList({data,db:{all:none}});
 const catalog=JSON.parse(read('roles/catalog.json'));
 const games=new Map(catalog.filter(c=>c.edition).map(c=>[c.id,c.edition]));
 const versions=new Set(games.values());
