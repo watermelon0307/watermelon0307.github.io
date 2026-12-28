@@ -25,5 +25,5 @@ export default defineModule({
     for (const [type, title, time, more] of [['feed', '早餐', '08:00', { value: 30 }], ['water', '更換飲用水', '10:00'], ['litter', '清理貓砂盆', '18:00'], ['feed', '晚餐', '19:00', { value: 30 }]]) create('petplan', { petId: id, type, title, times: [time], start: day(-20), ...more }); create('petplan', { petId: id, type: 'wormin', title: '體內驅蟲', every: { n: 3, unit: 'month' }, next: day(7), ahead: 7 }); create('petplan', { petId: id, type: 'vaccine', title: '疫苗接種', every: { n: 1, unit: 'year' }, next: day(42), ahead: 7 });
     [[-80, 3.9], [-60, 4], [-40, 4.1], [-20, 4.15], [-1, 4.2]].forEach(([n, v]) => create('petlog', { petId: id, type: 'weight', date: day(n), time: '09:00', value: v })); create('petlog', { petId: id, type: 'nail', date: day(-3), time: '20:00' });
   },
-  onBoot() { addReminders('pets', petReminders); import('./cal.mjs').then((m) => m.bootCal()); }
+  onBoot() { addReminders('pets', petReminders); return import('./cal.mjs').then((m) => m.bootCal()); }
 });

@@ -26,5 +26,24 @@ await withBrowser(async ({ open }) => {
   }
   assert.deepEqual(await p.evaluate(() => window.isleErrors), []);
   assert.deepEqual(p.errors, []);
+  // 桌面捷徑透過兩層框架開啟專注小島。首畫面量到的寬度會把 3 倍的小島縮成 2 倍。
+  await p.goto(new URL('/__chizu_host.html', p.url()).href);
+  await p.evaluate(() => {
+    const host=document.createElement('iframe');
+    host.style.cssText='display:block;width:390px;height:844px;border:0';
+    host.srcdoc='<style>body{margin:0}</style><iframe title="小島" style="width:100%;height:844px;border:0" src="/chizu/index.html#/focus"></iframe>';
+    document.body.appendChild(host);
+  });
+  const island = p.frameLocator('iframe').frameLocator('iframe');
+  await island.locator('.fo-view .hi-sea canvas[height="312"]').waitFor({timeout:60000});
+  const info = await island.locator('.fo-view .hi-sea').evaluate(async el => {
+    const win=el.ownerDocument.defaultView;
+    await new Promise(done=>win.requestAnimationFrame(()=>win.requestAnimationFrame(done)));
+    return [el.clientWidth,el.clientHeight,win.isleErrors];
+  });
+  assert.ok(info[0]>=240 && info[0]<360);
+  assert.equal(info[1],156);
+  assert.deepEqual(info[2],[]);
+  assert.deepEqual(p.errors, []);
   console.log('✓ 專注小島在手機切換寬度時重算像素與高度，沒有溢出或重複觸發排版');
 });

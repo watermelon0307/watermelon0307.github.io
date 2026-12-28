@@ -148,7 +148,21 @@ await withBrowser(async({browser,url,goOffline})=>{
     assert.deepEqual(await overflow(p),[]);
     assert.equal(await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.all('expense').length),0);
   };
+  // 瀏覽器可能只回收其中一個入口。分享仍須用錢包的接收器，並移除網址中的分享憑證。
+  const beforeShare = await p.evaluate(async () => {
+    const name=(await caches.keys()).find(k=>/^chizu-[0-9a-f]{12}$/.test(k));
+    const c=await caches.open(name), wallet=await c.match('/chizu/money.html');
+    if(!await c.match('/chizu/index.html') || !await c.delete('/chizu/money.html')) throw Error('缺少測試用入口');
+    return [name,wallet.headers.get('x-chizu-hash')];
+  });
   await send(false);
+  assert.deepEqual(await p.evaluate(async name=>[
+    document.documentElement.hasAttribute('data-money'),
+    document.documentElement.dataset.solo,
+    document.querySelector('link[rel=manifest]')?.getAttribute('href'),
+    document.querySelector('meta[name=referrer]')?.content,
+    (await (await caches.open(name)).match('/chizu/money.html'))?.headers.get('x-chizu-hash')
+  ],beforeShare[0]),[true,'ledger','money.webmanifest','no-referrer',beforeShare[1]]);
   await p.getByRole('button',{name:'預覽文字'}).click();
   await p.getByRole('dialog').first().waitFor();
   assert.match(await p.locator('textarea').first().inputValue(),/午餐120/);

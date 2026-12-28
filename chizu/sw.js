@@ -264,6 +264,22 @@ self.addEventListener('message',e=>{
   receipts.delete(id);
   e.ports[0].postMessage(row?{files:row.files,words:row.words}:null);
 });
+// 只有本版另一個入口能提供共用的 body。沿用自己的文件開頭，保留
+// 分享接收程式、referrer 設定與安裝資訊。完整結果還要通過 tagged。
+async function rebuildEntry(cache, url) {
+  const heads = FILES.entryHeads;
+  const name = url === abs('money.html') ? 'money.html' : url === abs('index.html') ? 'index.html' : '';
+  if (!heads?.[name] || !cache) return;
+  const other = name === 'money.html' ? 'index.html' : 'money.html', source = abs(other);
+  const page = await cache.match(source);
+  if (page?.status !== 200 || page.redirected || page.headers.get(HASH) !== KNOWN.get(source)) return;
+  const html = await page.text();
+  if (!html.startsWith(heads[other])) return;
+  return new Response(heads[name] + html.slice(heads[other].length), {
+    headers: {'content-type':'text/html; charset=utf-8'}
+  });
+}
+
 // 分頁可停留在舊版，直到使用者決定套用更新。一般讀取只查這個版本，
 // 不開啟其他快取，也不從等待更新的首頁或分享區隨意挑選同名檔案。
 let releaseCache;
@@ -289,18 +305,25 @@ async function releaseFile(url, signal) {
   if (self.navigator?.onLine !== false) sources.push(null);
   // 先取得目前的快取。網路回來時新版可能已接管，不要重新建立已移除的舊版。
   const target = names.includes(CACHE) ? await caches.open(CACHE).catch(() => null) : null;
+  async function keep(res) {
+    const file = await tagged(res, hash, url);
+    if (target) {
+      try { await target.put(url, file.clone()); }
+      catch { /* 空間不足時仍能使用這次驗證過的檔案。 */ }
+    }
+    return file;
+  }
+  try {
+    const page = await rebuildEntry(target, url);
+    if (page) return await keep(page);
+  } catch { /* 共用的部分若不完整，繼續尋找符合版本的原檔。 */ }
   for (const name of sources) {
     if (signal?.aborted) return;
     try {
       const res = name ? await read(name) :
         await fetch(url, {cache:'no-cache', credentials:'omit', redirect:'error', signal});
       if (res?.status !== 200 || res.redirected || (name && !matches(res))) continue;
-      const file = await tagged(res, hash, url);
-      if (target) {
-        try { await target.put(url, file.clone()); }
-        catch { /* 空間不足時仍能使用這次驗證過的檔案。 */ }
-      }
-      return file;
+      return await keep(res);
     } catch { /* 內容不符或來源暫時無法讀取。 */ }
   }
 }
@@ -313,7 +336,8 @@ async function navigate(req, page) {
   } else {
     try { return await fetch(req); } catch { /* 離線時開啟本版芝芝。 */ }
   }
-  if (page !== entry) {
+  // 錢包分享不能交給一般芝芝的檔案接收器。找不到正確入口時保留原網址重試。
+  if (page !== entry && page !== abs('money.html')) {
     const file = await releaseFile(entry, req.signal);
     if (file) return file;
   }

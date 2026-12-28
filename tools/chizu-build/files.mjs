@@ -31,6 +31,17 @@ for(const p of [...homeFonts,...extraFonts,...maps,'../yw-idn.js','../yw-hans.js
 }
 const packs = makePacks(dir, list, process.argv.includes('--check'), extraFonts);
 const {descriptor:reader} = printPack();
-const v = createHash('sha256').update(JSON.stringify({list,reader}) + readFileSync(join(dir, 'sw.js'))).digest('hex').slice(0, 12), text = `// 自動產生（tools/chizu-build/files.mjs），不要手改\nself.FILES = ${JSON.stringify({ v, list, packs, reader }, null, 0).replace(/","/g, '",\n"')};\n`;
+// 兩個入口的圖示和啟動畫面相同。只帶各自的開頭，讓離線時能補回其中一頁。
+const entryHeads = {};
+let body;
+for (const page of ['index.html', 'money.html']) {
+  const html = readFileSync(join(dir, page), 'utf8'), at = html.indexOf('<body>');
+  if (at < 0 || (body && html.slice(at) !== body)) throw Error('芝芝和小金庫的共用 body 不一致，請同步更新入口修復方式。');
+  entryHeads[page] = html.slice(0, at);
+  body = html.slice(at);
+}
+const v = createHash('sha256').update(JSON.stringify({list,reader,entryHeads}) + readFileSync(join(dir, 'sw.js'))).digest('hex').slice(0, 12);
+const data = JSON.stringify({ v, list, packs, reader, entryHeads }).replace(/","/g, '",\n"').replaceAll('<', '\\u003c');
+const text = `// 自動產生（tools/chizu-build/files.mjs），不要手改\nself.FILES = ${data};\n`;
 if (process.argv.includes('--check')) { if (!existsSync(out) || readFileSync(out, 'utf8') !== text) { console.error('chizu/files.js 過期了：跑 node tools/chizu-build/files.mjs'); process.exit(1); } console.log('chizu/files.js 是最新的'); }
 else { writeFileSync(out, text); console.log(`離線清單 ${Object.keys(list).length} 個檔案，版本 ${v}`); }

@@ -44,7 +44,11 @@ try{
   assert.ok(manifest.includes('"../yw-hans.js"'));
   const sample={self:{}};
   runInNewContext(manifest,sample);
-  const {packs,list}=sample.self.FILES;
+  const {packs,list,entryHeads}=sample.self.FILES;
+  for(const file of ['index.html','money.html']){
+    const html=readFileSync(join(cwd,'chizu',file),'utf8');
+    assert.equal(entryHeads[file],html.slice(0,html.indexOf('<body>')));
+  }
   const entries=Object.entries(list),packed=new Set(),endpoints=[];
   const sha=data=>createHash('sha256').update(data).digest('hex');
   for(const pack of packs){
@@ -127,9 +131,15 @@ try{
     if(browser.browserType().name()==='webkit')await stop();
     else await ctx.setOffline(true);
     await p.locator('html[data-ready]').waitFor({state:'attached'});
+    assert.equal(await p.evaluate(async()=>{
+      const name=(await caches.keys()).find(k=>/^chizu-[0-9a-f]{12}$/.test(k));
+      return (await caches.open(name)).delete('/chizu/money.html');
+    }),true);
     await p.goto('about:blank');
     await p.goto(base+'/chizu/money.html#/ledger');
     await p.locator('.le-balance').getByText(/¥270/).first().waitFor();
+    assert.equal(await p.locator('html').getAttribute('data-solo'),'ledger');
+    assert.equal(await p.locator('link[rel=manifest]').getAttribute('href'),'money.webmanifest');
     assert.equal(await p.evaluate(async()=>{
       const L=await import('/chizu/modules/ledger/data.mjs');
       return L.pick({})[0].title;

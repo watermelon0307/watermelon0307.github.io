@@ -64,12 +64,13 @@ class Actor {
  * act：指定島民做什麼（專注小島用）；scene：另外的時間、季節、天氣；島民帶 u、v、pose 就固定在那裡做那件事
  */
 export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, onFolk, onPlant, say, still, act, scene = {}, label, api, children }) {
-  const box = useRef(), cv = useRef(), S = useRef({ actors: [], drag: null }), [w, setW] = useState(0), [min, setMin] = useState(timeNow());
+  const measure = useRef(), cv = useRef(), S = useRef({ actors: [], drag: null }), [w, setW] = useState(0), [min, setMin] = useState(timeNow());
   useLayoutEffect(() => {
-    const el = box.current;
+    // 桌面捷徑的內嵌視窗可能在首幀就改變像素倍率。觀察零高度的寬度標尺，
+    // 讓小島從預設高度縮到實際高度時，不會重新觸發同一輪 ResizeObserver。
+    const el = measure.current;
     let width = el.clientWidth, frame = 0;
     setW(width);
-    // 換像素倍率會連高度一起改。只追蹤寬度，等下一幀才改畫布，避免在同一輪量測裡觸發第二次排版。
     const ro = new ResizeObserver(() => {
       if (frame || el.clientWidth === width) return;
       frame = requestAnimationFrame(() => {
@@ -128,6 +129,8 @@ export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, on
   const tap = (e) => { if (edit) return; const t = hit(...at(e)); if (!t) return; if (t.who) { const a = t.who; if (!a.fix && a.pose !== 'sleep') { a.set('happy', 1300); } a.pop('heart', '#F0A7A7'); onFolk?.(a.f, { x: (t.a / W) * 100, y: ((t.b - 24) / IH) * 100 }); } else if (t.plant) onPlant?.(t.x.i); };
   const key = (e) => { if (!edit || !sel) return; const v = { ArrowLeft: [-0.04, 0], ArrowRight: [0.04, 0], ArrowUp: [0, -0.07], ArrowDown: [0, 0.07] }[e.key]; if (!v) return; e.preventDefault(); const x = [...m.items, ...m.plants].find((q) => q.i === sel); if (x) onDrop?.(sel, +(x.u + v[0]).toFixed(3), +(x.v + v[1]).toFixed(3)); };
   if (api) api.current = { /** 拍照：放大 n 倍的一張乾淨畫面 */ shot(n = 4) { const c = document.createElement('canvas'); c.width = cv.current.width / k * n; c.height = IH * n; const y = c.getContext('2d'); y.imageSmoothingEnabled = false; s.draw?.(); y.drawImage(cv.current, 0, 0, c.width, c.height); return c; } };
-  return html`<div class=${cx('hi-sea', edit && 'is-edit')} ref=${box} style=${{ height: Math.round((IH * k) / d) + 'px' }}><canvas ref=${cv} width=${W * k} height=${IH * k} style=${{ width: (W * k) / d + 'px', height: (IH * k) / d + 'px' }} tabindex=${edit ? 0 : undefined} role="img" aria-label=${label} onPointerDown=${down} onPointerMove=${drag} onPointerUp=${up} onPointerCancel=${() => { s.drag = null; s.draw?.(); }} onClick=${tap} onKeyDown=${key} />${say && html`<p class="hi-say" style=${{ left: Math.min(78, Math.max(22, say.x)) + '%', bottom: 100 - say.y + '%' }} role="status">${say.text}</p>`}${children}</div>`;
+  return html`<div class=${cx('hi-sea', edit && 'is-edit')} style=${{ height: Math.round((IH * k) / d) + 'px' }}>
+    <span aria-hidden="true" ref=${measure} style="display:block;height:0"></span>
+    <canvas ref=${cv} width=${W * k} height=${IH * k} style=${{ width: (W * k) / d + 'px', height: (IH * k) / d + 'px' }} tabindex=${edit ? 0 : undefined} role="img" aria-label=${label} onPointerDown=${down} onPointerMove=${drag} onPointerUp=${up} onPointerCancel=${() => { s.drag = null; s.draw?.(); }} onClick=${tap} onKeyDown=${key} />${say && html`<p class="hi-say" style=${{ left: Math.min(78, Math.max(22, say.x)) + '%', bottom: 100 - say.y + '%' }} role="status">${say.text}</p>`}${children}</div>`;
 }
 export { sizeOf };

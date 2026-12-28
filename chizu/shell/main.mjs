@@ -55,7 +55,11 @@ store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && naviga
 
 // 獨立錢包和餘溫捷徑都先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
 // 其他模組仍照常註冊，保持跨工具選擇器和提醒可用。兩階段共用同一份模組，只開機一次。
-function boot(m) { try { m.onBoot?.(); } catch (e) { console.error('模組開機出錯', m.id, e); } }
+// 各模組獨立啟動。即使頁面已經能操作，背景匯入仍可能因離線或換頁而中斷。
+async function boot(m) {
+  try { await m.onBoot?.(); }
+  catch (e) { console.error('模組開機出錯', m.id, e); }
+}
 let first;
 if (route.peek().id === 'ledger') {
   await loadModules(['ledger']);

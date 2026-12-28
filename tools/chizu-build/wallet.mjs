@@ -30,17 +30,20 @@ const add=(name,expected,data=load(name))=>{
   pack(name,data);
 };
 const src=load('chizu/files.js').toString();
-const {v,list,packs,reader}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
-if(sha(JSON.stringify({list,reader})+load('chizu/sw.js')).slice(0,12)!==v)throw Error('請重新產生離線清單。');
+const {v,list,packs,reader,entryHeads}=JSON.parse(src.slice(src.indexOf('self.FILES = ')+13).trim().replace(/;$/,''));
+if(!entryHeads||sha(JSON.stringify({list,reader,entryHeads})+load('chizu/sw.js')).slice(0,12)!==v)throw Error('請重新產生離線清單。');
 const textPath=process.env.CHIZU_TESS_FILES;
 const bundled=!!textPath||process.argv.includes('--with-text');
+const withText=html=>html.replace('<html ','<html data-bundled-text ');
 for(const key of Object.keys(list).sort()){
   const name=posix.normalize('chizu/'+key);
   if(!/^(?:chizu\/|vendor\/(?:fflate|three|pdfjs|qrcode-generator)\/|yw-(?:idn|hans)\.js$)/.test(name))throw Error(key);
   if(bundled&&['index.html','money.html'].includes(key)){
     const source=load(name);
     if(sha(source).slice(0,10)!==list[key])throw Error('請重新產生離線清單。');
-    const data=Buffer.from(source.toString().replace('<html ','<html data-bundled-text '));
+    // 修復入口也要保留隨身版的讀字功能，並與壓縮檔內的 HTML 完全一致。
+    const data=Buffer.from(withText(source.toString()));
+    entryHeads[key]=withText(entryHeads[key]);
     add(name,null,data);
     list[key]=manifest[name].slice(0,10);
   }else add(name,list[key]);
@@ -76,8 +79,8 @@ if(bundled){
 // 同一份程式不用在 ZIP 裡放兩次，也不需要連上部署網站。
 const paths=Object.keys(list).map(key=>posix.normalize('chizu/'+key));
 const groups=packs.map(({name,files})=>[name,files.map(([i])=>[i,paths[i]])]);
-const version=sha(JSON.stringify(list)+load('chizu/sw.js')).slice(0,12);
-const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list})+';\n';
+const version=sha(JSON.stringify({list,entryHeads})+load('chizu/sw.js')).slice(0,12);
+const generated=src.slice(0,src.indexOf('self.FILES = '))+'self.FILES = '+JSON.stringify({v:version,list,entryHeads}).replaceAll('<','\\u003c')+';\n';
 add('chizu/files.js',null,Buffer.from(generated));
 if(bundled)console.log('含本機繁中、英文讀字 · 離線版本',version);
 for(const lib of ['fflate','pdfjs','pdfjs/cmaps','three'])pack('vendor/'+lib+'/LICENSE');

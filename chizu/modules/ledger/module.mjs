@@ -59,11 +59,13 @@ export default defineModule({
   },
   onBoot() {
     watchHistory();
-    addReminders('ledger', ledgerReminders); import('./lock.mjs');
-    if(['ios-native','android-native'].includes(shell()?.YWDevice?.platform))import('./native-card.mjs').then(m=>m.watchCard());
+    addReminders('ledger', ledgerReminders);
+    const loading = [import('./lock.mjs')];
+    if(['ios-native','android-native'].includes(shell()?.YWDevice?.platform))loading.push(import('./native-card.mjs').then(m=>m.watchCard()));
     // 到期的固定收支補記。開很多分頁時只讓一頁做；同一筆的編號照日期固定，不會重複
     const run = async () => { const L = await import('./data.mjs'), go = () => L.runAuto(); if (navigator.locks) navigator.locks.request('chizu-ledger', { ifAvailable: true }, (l) => l && go()); else go(); };
     setTimeout(run, 1500);
     watchDay(run);
+    return Promise.all(loading);
   }
 });

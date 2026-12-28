@@ -234,13 +234,45 @@ test('離線修復遺失的卡片程式，僅接受內容相符的版本，修�
   assert.deepEqual(requests,[]);
 });
 
-test('缺少錢包入口時仍可用同版芝芝開啟，其他版本的入口不會取代它',async()=>{
-  const {here,next,fill,read,requests}=client();
-  fill(next,'money.html','不同版本','different');
-  fill(here,'index.html');
-  const res=await read('money.html?sw','navigate');
-  assert.deepEqual(Buffer.from(await res.arrayBuffer()),file('index.html'));
-  assert.deepEqual(requests,[]);
+test('兩個入口可用同版共用內容修復彼此，保留各自的啟動方式、分享目標和隱私設定',async()=>{
+  for(const [missing,sibling] of [['money.html','index.html'],['index.html','money.html']]){
+    for(const quota of [false,true]){
+      const {here,next,other,fill,read,requests,reads}=client({online:true,quota});
+      fill(next,missing,'不同版本','different');
+      fill(other,missing,'分享區');
+      fill(here,sibling);
+      const res=await read(missing+'?intake=local-only','navigate');
+      assert.equal(res.status,200);
+      assert.match(res.headers.get('content-type'),/^text\/html/);
+      assert.deepEqual(Buffer.from(await res.arrayBuffer()),file(missing));
+      assert.equal(here.has(absolute(missing)),!quota);
+      if(!quota){
+        here.delete(absolute(sibling));
+        const again=await read(missing==='index.html'?'':missing,'navigate');
+        assert.deepEqual(Buffer.from(await again.arrayBuffer()),file(missing));
+      }
+      assert.deepEqual(requests,[]);
+      assert.ok(!reads.includes('chizu-share'));
+    }
+  }
+});
+
+test('共用內容損壞或標記不符時不開啟另一個應用，連線後只取回原入口',async()=>{
+  for(const [bytes,tag] of [[file('index.html'),'stale'],[manifest.entryHeads['index.html']+'<body>受損的內容</body>'],['缺少共用區段']]){
+    for(const online of [false,true]){
+      const {here,fill,read,requests}=client({online,download:file('money.html')});
+      fill(here,'index.html',bytes,tag);
+      const res=await read('money.html?intake=local-only','navigate');
+      if(online){
+        assert.deepEqual(Buffer.from(await res.arrayBuffer()),file('money.html'));
+        assert.deepEqual(requests,[[absolute('money.html'),'omit','error']]);
+      }else{
+        assert.equal(res.status,503);
+        assert.doesNotMatch(await res.text(),/local-only|受損的內容|缺少共用區段/);
+        assert.equal(here.has(absolute('money.html')),false);
+      }
+    }
+  }
 });
 
 test('重連只向公開路徑補取符合本版的內容，空間不足時仍可開啟',async()=>{
