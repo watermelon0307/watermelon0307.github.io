@@ -667,11 +667,15 @@
       document.dispatchEvent(new CustomEvent('wos:mounted', { detail: { root: root } }));
       // 轉接器（例如聊天的微信風格、開場動畫）先跑完、蓋好自己的畫面，才告訴外殼可以顯示，舊畫面就不會閃一下。
       // 轉接器還在載別的檔案時可以用 WOS.hold(promise) 請外殼多等一下（最多 1.5 秒）
-      setTimeout(function () {
+      afterMounted(function () {
         var done = false, go = function () { if (done) return; done = true; if (host && host.screenReady) try { host.screenReady(PAGE, document.title, window); } catch (e) {} };
         if (!holds.length) { go(); return; }
-        Promise.all(holds).then(go, go); setTimeout(go, 1500);
-      }, 0);
+        var expiry = setTimeout(go, 1500);
+        var ready = function () { clearTimeout(expiry); go(); };
+        Promise.all(holds.splice(0).map(function (p) {
+          return Promise.resolve(p).catch(function () {});
+        })).then(ready, ready);
+      });
     }
     return root;
   }
@@ -1428,7 +1432,17 @@
       try { fn(inst, window.WOS); } catch (e) { console.warn('[WOS] adapter failed', PAGE, e); }
     });
   }
-  document.addEventListener('wos:mounted', function () { setTimeout(runAdapters, 0); });
+  function immediateHome() { return PAGE === 'Home' && typeof queueMicrotask === 'function'; }
+  document.addEventListener('wos:mounted', function () {
+    if (immediateHome()) queueMicrotask(runAdapters);
+    else setTimeout(runAdapters, 0);
+  });
+  function afterMounted(next) {
+    // 不必把桌面交給兩個計時器排隊。先讓掛載事件與轉接器套好佈局，
+    // 再等一輪微任務，讓轉接器第一個 Promise 回呼也有機會登記 WOS.hold。
+    if (immediateHome()) queueMicrotask(function () { queueMicrotask(next); });
+    else setTimeout(next, 0);
+  }
 
   // 舊版會把所有聊天草稿寫進 yw-drafts。保留七天內的舊稿供原帳號取回，
   // 新草稿只走下方的分頁或經使用者開啟的本機保存。舊資料不再寫入。
