@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1836-opening-panel";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1837-scene-cache";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -697,7 +697,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1836-opening-panel";
+const STARTUP_VERSION = "2026-12-28-v1837-scene-cache";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1554,13 +1554,13 @@ async function checkNetwork(input,options,hit) {
   try { return await fetch(input,{...options,signal:control.signal}); }
   finally { clearTimeout(timer);parent?.removeEventListener("abort",abort); }
 }
-async function keep(url, res) {
+async function keep(url, res, checkedScene=false) {
   try {
     if (url.startsWith(NO_KEEP) || !mayStore(res) || !validBody(url,res)) return;
     const len = +(res.headers.get("Content-Length") || 0);
     // 未壓縮的主程式已超過 12 MiB。只允許精確的主程式網址例外。
     if (len > (url === CORE_APP ? 24 : 12) * 1024 * 1024) return;
-    if (EXACT_PUBLIC.has(url) && !await exactMatch(url,res)) return;
+    if (!checkedScene && EXACT_PUBLIC.has(url) && !await exactMatch(url,res)) return;
     const shell = IN_SHELL.has(url);
     if (!shell && await lowSpace()) return;
     const cache = await (shell ? shellCache() : pagesCache());
@@ -1658,6 +1658,26 @@ async function viaNet(event, url, req, hit) {
     if (recovered.url!==url) return recovered;   // pairedAsset already belongs to the shell
     res=recovered;
   }
+  // Dynamic imports are executable as soon as we return the Response.
+  // Check the selected opening module here, not just while storing it.
+  // The caller already validated any hit. A cold mismatch takes the
+  // normal offline fallback and keeps the user's saved theme unchanged.
+  const scene = EXACT_PUBLIC.has(url) && url.startsWith(SCOPE+"os/opening/");
+  if (scene && res.ok) {
+    const controller=new AbortController();
+    const stop=()=>controller.abort();
+    const timeout=setTimeout(stop,3500);
+    req.signal?.addEventListener("abort",stop,{once:true});
+    try {
+      if (req.signal?.aborted || !await exactMatch(url,res,controller.signal)) {
+        res.body?.cancel().catch(()=>{});
+        throw Error("Opening module does not match this version");
+      }
+    } finally {
+      clearTimeout(timeout);
+      req.signal?.removeEventListener("abort",stop);
+    }
+  }
   if (res.status === 200 && res.type === "basic" && !res.redirected && cacheableAsset(new URL(url))) {
     const lesson=ACADEMY_PINS.get(url);
     if (lesson) {
@@ -1666,7 +1686,7 @@ async function viaNet(event, url, req, hit) {
       const pair=await pinnedFile(lesson,async()=>res,new AbortController().signal).catch(()=>null);
       if (!pair) return hit || res;
     }
-    event.waitUntil(keep(url, res.clone()));
+    event.waitUntil(keep(url, res.clone(), scene));
   }
   return res;
 }

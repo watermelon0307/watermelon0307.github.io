@@ -1,9 +1,11 @@
 // Exercise an actual service worker and the opening page, with real modules.
 // Disable WebGL to isolate the module and document cache from GPU availability.
 import assert from 'node:assert/strict';
+import {statSync} from 'node:fs';
+const vaporSize=statSync('os/opening/vapor.mjs').size;
 import {localBrowser} from '../check/browser-fixture.mjs';
 const requests=[],errors=[],outbound=[];
-let blocked=false;
+let blocked=false,stale=false;
 // WebKit's automation offline switch fails before FetchEvent dispatch,
 // including for an in-memory service worker. Close the socket instead.
 const failure=process.env.ENTRY_OUTAGE||(process.env.CHECK_WEBKIT==='1'?'disconnect':'offline');
@@ -21,6 +23,19 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
       res.end('<!doctype html><title>Opening cache fixture</title>');return true;
     }
     if(path.startsWith('os/opening/'))requests.push(path);
+    if(stale && path==='os/opening/vapor.mjs'){
+      if(stale==='incomplete'){
+        // Headers were received, but the rest of the body never arrives.
+        res.writeHead(200,{'Content-Type':'text/javascript','Content-Length':vaporSize,'Cache-Control':'no-cache'});
+        res.write('// interrupted');
+        const timer=setTimeout(()=>res.destroy(),9000);
+        res.on('close',()=>clearTimeout(timer));
+        return true;
+      }
+      // Syntactically valid obsolete bundle of exactly the same length.
+      res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'});
+      res.end('// old build'.padEnd(vaporSize));return true;
+    }
     if(req.method!=='GET'||/\.(mp3|wav|m4a|ogg|aac)$/.test(path)){
       outbound.push(path);res.writeHead(403);res.end();return true;
     }
@@ -68,6 +83,32 @@ try{
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   await load('abyss');
   assert.deepEqual(requests,[]);
+  if(failure==='offline'||failure==='disconnect'){
+    // A deployment can serve a valid JS file from the wrong release. Reject
+    // it on a cold visit, then recover on the next normal navigation.
+    const key='/os/opening/vapor.mjs';
+    stale='incomplete';
+    const started=Date.now();
+    assert.equal(await page.evaluate(async k=>(await fetch(k,{cache:'reload'})).status,key),503);
+    assert.ok(Date.now()-started<7500,'do not wait for a stalled body to disconnect');
+    stale=true;
+    assert.equal(await page.evaluate(async k=>(await fetch(k)).status,key),503);
+    await load('vapor',true);
+    assert.equal(await page.evaluate(async k=>!!(await caches.match(k)),key),false);
+    stale=false;
+    await load('vapor');
+    await page.waitForFunction(async k=>(await caches.match(k))?.ok,key);
+    stale=true;
+    const kept=await page.evaluate(async k=>{
+      const old=await caches.match(k);
+      const r=await fetch(k,{cache:'reload'});
+      return r.status===200&&(await r.text())===(await old.text());
+    },key);
+    assert.ok(kept,'retain a verified cached module when the server sends another release');
+    stale=false;
+    requests.length=0;
+    console.log('version mismatch rejected, recovered online and retained the matching cached module');
+  }
   await load('gothic');
   await page.waitForFunction(async files=>(await Promise.all(files.map(path=>caches.match('/'+path)))).every(r=>r?.ok),
     [scene,tools,'os/Abyss.html','os/abyss-bridge.js']);
