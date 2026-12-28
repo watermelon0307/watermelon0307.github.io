@@ -25,16 +25,34 @@
   }
   var STOP = { '的': 1, '了': 1, '是': 1, '我': 1, '你': 1, '他': 1, '她': 1, '在': 1, '也': 1, '就': 1, '都': 1, '和': 1, '嗎': 1, '呢': 1, '吧': 1, '啊': 1, '喔': 1, '哦': 1, '嗯': 1, '這': 1, '那': 1, '有': 1, '很': 1, '要': 1, '會': 1, '說': 1, '一個': 1, '我們': 1, '你們': 1, '什麼': 1, '怎麼': 1, '然後': 1, '就是': 1, '可以': 1, '沒有': 1, '今天': 1, '對方': 1, '覺得': 1 };
   // 和 index.html 的關鍵字切法一致：英數詞＋中文單字＋中文兩字詞
-  function terms(s) {
-    var out = [], t = str(s).toLowerCase(), m, i;
-    m = t.match(/[a-z0-9]+/g) || [];
-    for (i = 0; i < m.length; i++) if (m[i].length > 1) out.push(m[i]);
-    m = t.match(/[㐀-鿿豈-﫿]+/g) || [];
-    for (i = 0; i < m.length; i++) {
-      var w = m[i], j;
-      for (j = 0; j < w.length; j++) if (!STOP[w[j]]) out.push(w[j]);
-      for (j = 0; j < w.length - 1; j++) { var b = w.slice(j, j + 2); if (!STOP[b]) out.push(b); }
+  // 用單字或兩個 UTF-16 字元的整數值比對。英文和數字保留字串，
+  // 避免在掃過每條記憶時，切出整份用完就丟的雙字詞陣列。
+  function termKey(w) {
+    if (w.charCodeAt(0) < 0x3400) return w;
+    return w.length === 1 ? w.charCodeAt(0) : (w.charCodeAt(0) << 16) | w.charCodeAt(1);
+  }
+  const ignored = new Set(Object.keys(STOP).map(termKey));
+  function scanTerms(t, add) {
+    const words = t.match(/[a-z0-9]+/g) || [];
+    for (const w of words) if (w.length > 1) add(w);
+    const runs = t.match(/[㐀-鿿豈-﫿]+/g) || [];
+    for (const w of runs) {
+      for (let j = 0; j < w.length; j++) {
+        const one = w.charCodeAt(j);
+        if (!ignored.has(one)) add(one);
+      }
+      for (let j = 1; j < w.length; j++) {
+        const two = (w.charCodeAt(j - 1) << 16) | w.charCodeAt(j);
+        if (!ignored.has(two)) add(two);
+      }
     }
+  }
+  function terms(s) {
+    const out = [];
+    scanTerms(str(s).toLowerCase(), key => {
+      out.push(typeof key === 'string' ? key : key >>> 16 ?
+        String.fromCharCode(key >>> 16, key & 65535) : String.fromCharCode(key));
+    });
     return out;
   }
   // 三到四字的中文片語（名字、專有名詞、「期末考」這類）：完整出現才算，補足兩字詞切法的不足
@@ -164,20 +182,26 @@
     return { words: Array.from(new Set(terms(text))), phrases: phrases(text) };
   }
   function indexTerms(docs, query, focus) {
-    const wanted = new Set(query.words);
-    if (focus) for (const w of focus.words) wanted.add(w);
+    const wanted = new Map();
+    for (const word of query.words) wanted.set(termKey(word), word);
+    if (focus) for (const word of focus.words) wanted.set(termKey(word), word);
     const df = Object.create(null);
-    let length = 0;
+    let length = 0, count, tf;
     const normalize = query.phrases.length || focus?.phrases.length;
+    function add(key) {
+      ++count;
+      const word = wanted.get(key);
+      if (!word) return;
+      if (!tf) tf = Object.create(null);
+      if (!tf[word]) df[word] = (df[word] || 0) + 1;
+      tf[word] = (tf[word] || 0) + 1;
+    }
     for (const doc of docs) {
-      const tokens = terms(doc.text);
-      length += doc.length = tokens.length;
-      doc.tf = Object.create(null);
-      for (const word of tokens) {
-        if (!wanted.has(word)) continue;
-        if (!doc.tf[word]) df[word] = (df[word] || 0) + 1;
-        doc.tf[word] = (doc.tf[word] || 0) + 1;
-      }
+      count = 0;
+      tf = null;
+      scanTerms(doc.text.toLowerCase(), add);
+      length += doc.length = count;
+      doc.tf = tf;
       if (normalize) doc.normal = norm(doc.text);
     }
     return {docs, df, avg: length / docs.length || 1};
@@ -192,6 +216,7 @@
       return [w, (w.length >= 2 ? 2 : 1) * idf];
     });
     for (const doc of docs) {
+      if (!doc.tf) continue;
       let score = 0, multi = false, single = 0;
       const den = k1 * (1 - b + b * doc.length / avg);
       for (const [word, weight] of weights) {
@@ -618,20 +643,41 @@
   var ALIAS = [[/珍奶/g, '珍珠奶茶'], [/男友/g, '男朋友'], [/女友/g, '女朋友'], [/手搖(?!飲)/g, '手搖飲'], [/咖啡廳/g, '咖啡店'], [/貓咪/g, '貓'], [/狗狗/g, '狗']];
   var WEAK = '的了是在也就都和嗎呢吧啊喔哦嗯這那有很要會說又跟把被給她他它我你';
   var GENERIC = { '喜歡': 1, '最喜': 1, '最愛': 1, '超愛': 1, '討厭': 1, '一定': 1, '一次': 1, '每次': 1, '今天': 1, '昨天': 1, '最近': 1, '現在': 1, '已經': 1, '之前': 1, '以前': 1, '上週': 1, '這週': 1, '下週': 1, '明天': 1, '一直': 1, '一個': 1, '真的': 1, '覺得': 1, '還是': 1, '時候': 1, '常常': 1, '特別': 1, '非常': 1, '重要': 1, '很重': 1, '事情': 1 };
-  function salient(t) {
+  function collectSalient(t, add) {
     var s = str(t);
     ALIAS.forEach(function (a) { s = s.replace(a[0], a[1]); });
     s = s.replace(/對方|（[^）]*）/g, '｜');
-    var out = {}, runs = s.match(/[㐀-鿿]+/g) || [];
+    var runs = s.match(/[㐀-鿿]+/g) || [];
     runs.forEach(function (w) {
       for (var j = 0; j < w.length - 1; j++) {
         var b = w.slice(j, j + 2);
         if (GENERIC[b] || WEAK.indexOf(b[0]) >= 0 || WEAK.indexOf(b[1]) >= 0) continue;
-        out[b] = 1;
+        add(b);
       }
     });
-    (s.toLowerCase().match(/[a-z0-9]{3,}/g) || []).forEach(function (w) { out[w] = 1; });
+    (s.toLowerCase().match(/[a-z0-9]{3,}/g) || []).forEach(add);
+  }
+  function salient(t) {
+    var out = {};
+    collectSalient(t, function(w) { out[w] = 1; });
     return Object.keys(out);
+  }
+  // 同一輪只拆一次候選。只保留已選出的少數幾條，離開函式即釋放。
+  function distinctHalf() {
+    const kept = [];
+    return function (row) {
+      const words = new Set();
+      collectSalient(row.content, word => words.add(word));
+      if (words.size >= 3) {
+        for (const other of kept) {
+          const need = Math.max(3, Math.ceil(Math.min(words.size, other.size) / 2));
+          let common = 0;
+          for (const word of other) if (words.has(word) && ++common >= need) return false;
+        }
+        kept.push(words);
+      }
+      return true;
+    };
   }
   // 兩條是不是在講同一件事：重點詞重疊 ≥ at（以短的那條為分母），而且至少共用 3 個
   function near(a, b, at) {
@@ -679,8 +725,12 @@
     o = o || {};
     var limit = Math.max(1, num(o.limit, 6)), pinKeep = Math.max(0, num(o.pinKeep, 0)), fill = Math.max(0, num(o.fill, 2));
     var live = (mems || []).filter(function (m) { return m && !m.retracted; }), out = [], seen = {};
-    function dup(m) { for (var i = 0; i < out.length; i++) if (near(m.content, out[i].content, 0.5)) return true; return false; }
-    function add(m) { if (seen[m.id] || out.length >= limit) return; if (dup(m)) { seen[m.id] = 1; return; } seen[m.id] = 1; out.push(m); }
+    const accept = distinctHalf();
+    function add(m) {
+      if (seen[m.id] || out.length >= limit) return;
+      seen[m.id] = 1;
+      if (accept(m)) out.push(m);
+    }
     // 1. 釘選的事實（使用者親手收藏的那句話不算，它會出現在說話範例裡；相關時照樣會被想起）
     live.filter(function (m) { return m.pinned && m.source !== 'keep' && !m.resolved; })
       .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); })
@@ -710,9 +760,9 @@
     var byImp = function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.hits, 0) - num(a.hits, 0) || num(b.createdAt, 0) - num(a.createdAt, 0); };
     if (!o.hasFacts) add('現況', ['location', 'job'].map(newest).filter(Boolean), 26);
     add('收藏的事', live.filter(function (m) { return !used[m.id] && m.pinned; }).sort(byImp).slice(0, 3), 24);
-    var lk = [];
+    var lk = [], accept = distinctHalf();
     live.filter(function (m) { return !used[m.id] && m.kind === 'preference' && num(m.importance, 3) >= 3; }).sort(byImp)
-      .forEach(function (m) { if (lk.length < 4 && !lk.some(function (x) { return near(x.content, m.content, 0.5); })) lk.push(m); });
+      .forEach(function (m) { if (lk.length < 4 && accept(m)) lk.push(m); });
     add('喜好與在意的事', lk, 22);
     add('身邊的人', live.filter(function (m) { return !used[m.id] && OTHERS.test(str(m.content)) && /叫|名字|是/.test(str(m.content)) && num(m.importance, 3) >= 3; }).sort(byImp).slice(0, 3), 22);
     return parts;

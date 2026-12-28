@@ -21440,14 +21440,19 @@ function ywMindFixNote(e, A, rows) {
   const M = ywMindOn();
   if (!M) return "";
   try {
-    const eligible=new Map((rows??ywRecallRows(e,A)).filter(m=>m.characterId===A).map(m=>[m.id,m]));
-    if (!eligible.size) return "";
-    const t=e.now().getTime(), i=e.db.all(`SELECT * FROM memories WHERE character_id=?
+    if (rows && !rows.length || !rows && !ywMP(e,A).longTerm) return "";
+    const t=e.now().getTime(), fixes=e.db.all(`SELECT kind, content, superseded_by, fix_kind, fixed_at
+      FROM memories WHERE character_id=?
       AND fix_kind IN ('corrected','changed','user') AND retracted_at IS NOT NULL
       AND superseded_by IS NOT NULL AND COALESCE(state,'')<>'待你同意'
-      AND fixed_at>? ${e.db.memorySourceFilter} ORDER BY fixed_at DESC LIMIT 12`,A,t-21*864e5).map((r) => {
+      AND fixed_at>? ${e.db.memorySourceFilter} ORDER BY fixed_at DESC LIMIT 12`,A,t-21*864e5);
+    if (!fixes.length) return "";
+    const wanted = new Set(fixes.map(r=>r.superseded_by)), eligible = new Map();
+    for (const m of rows ?? ywRecallRows(e,A,[...wanted],true))
+      if (m.characterId===A && wanted.has(m.id)) eligible.set(m.id,m);
+    const i=fixes.map(r => {
       const n=eligible.get(r.superseded_by);
-      return n && Of(r.kind) ? { old: ec(r), now: n, kind: r.fix_kind, at: Number(r.fixed_at) } : null;
+      return n && Of(r.kind) ? { old: {content:r.content}, now: n, kind: r.fix_kind, at: Number(r.fixed_at) } : null;
     }).filter(Boolean);
     return M.fixNote(i, t);
   } catch (x) {
@@ -21981,11 +21986,15 @@ function ywRecallLog(e, cid, limit=40) {
   });
   return { list, on: ywOptOn(Xn(e.db, Rt(e, cid).id), "think") };
 }
-function ywRecallRows(e, id, ids=null) {
+function ywRecallRows(e, id, ids=null, forChat=false) {
   if ((ids && !ids.length) || !ywMP(e,id).longTerm) return [];
   const from=ids ? "json_each(?) wanted CROSS JOIN memories ON memories.id=wanted.value" : "memories";
   const args=ids ? [JSON.stringify([...new Set(ids)]),id] : [id];
-  const rows = e.db.all(`SELECT memories.* FROM ${from} WHERE character_id=? AND retracted_at IS NULL
+  // 組裝聊天情境只需要附圖標記與圖名，不將完整圖片、卡片、引用和分享名單搬到 JavaScript。
+  const columns = forChat ? `memories.id, character_id, kind, content, state, importance, hits, pinned,
+    source, created_at, valence, arousal, why, resolved_at, kwords, title, brief, image_name,
+    CASE WHEN image IS NOT NULL AND image<>'' THEN 1 ELSE 0 END AS image, flash_at` : "memories.*";
+  const rows = e.db.all(`SELECT ${columns} FROM ${from} WHERE character_id=? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'') <> '待你同意'
     ${e.db.memorySourceFilter} ORDER BY pinned DESC, created_at DESC`,...args);
   return rows.filter(m=>Of(m.kind)).map(m=>({...ec(m), flashAt:m.flash_at ?? null}));
@@ -35997,7 +36006,7 @@ async function Ul(e, A) {
   if (contact && !contact.current()) return [];
   // 完全隔離的頻道：TA 照樣是同一個人（人設、關係、世界書），只是不帶別處的記憶和近況進來
   const mayRecall=c && !ywIso && !A.ywVisit && t.members.length===1 && t.members[0]===i.id && ywMP(e,i.id).longTerm;
-  const rows=mayRecall ? ywRecallRows(e,i.id) : [], recallMax=mayRecall ? ywMP(e,i.id).recallMax : 0;
+  const rows=mayRecall ? ywRecallRows(e,i.id,null,true) : [], recallMax=mayRecall ? ywMP(e,i.id).recallMax : 0;
   const resident=ywResident(rows), loose=resident.ids.size ? rows.filter(m=>!resident.ids.has(m.id)) : rows;
   // 向量記憶也有找到時，三條裡留一條的位子給它
   const recallTop=recallMax || ywRecallTop, vectorRoom=recallTop===ywRecallTop && recalled && validRecall?.() ? 1 : 0;

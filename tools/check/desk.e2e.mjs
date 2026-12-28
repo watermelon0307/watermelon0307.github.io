@@ -57,9 +57,13 @@ try {
   assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['時鐘', '相機', '記憶館', '天氣瓶', '夢境', '人格調配', '病嬌模式', '專注番茄鐘', '起司錢包', '習慣島', 'Mofutopia', '小小田園', '手帳']);
   for (const id of ['dream', 'sc_focus']) await panel.locator(`.dk-app[data-id="${id}"]`).tap();
   await panel.locator('.dk-q input').fill('記帳');
-  assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger','sc_cash']);
+  assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger','bluu','sc_cash']);
+  const hasBluu = s.pages.flat().includes('bluu');
+  const bluu = panel.locator('.dk-app[data-id="bluu"]');
+  assert.equal(await bluu.getAttribute('aria-pressed'), String(hasBluu));
   await panel.locator('.dk-app[data-id="sc_ledger"]').tap();
   await panel.locator('.dk-app[data-id="sc_cash"]').tap();
+  assert.equal(await bluu.getAttribute('aria-pressed'), String(hasBluu), '勾選兩個記帳捷徑不改變布嚕');
   await panel.locator('.dk-q input').fill('備忘錄');
   await panel.locator('.dk-app[data-id="notes"]').tap();
   await panel.locator('.dk-q input').fill('旅行');
@@ -69,6 +73,7 @@ try {
   await panel.waitFor({ state: 'detached' });
   s = await lay();
   const flat = s.pages.flat();
+  assert.equal(flat.filter(id => id === 'bluu').length, Number(hasBluu));
   for (const id of ['dream', 'sc_focus', 'sc_ledger', 'sc_cash', 'notes']) assert.equal(flat.filter((x) => x === id).length, 1, id);
   assert.ok(!flat.includes('travel')); assert.ok(s.lib.includes('travel'));
   assert.equal((await saved()).sc, 2);
