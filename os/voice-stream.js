@@ -2,9 +2,39 @@
 (function () {
   'use strict';
   const mime = 'audio/mpeg';
+  // Pausing is immediate. A synchronous reset while a decoder is opening
+  // can block WebKit's main thread. Let it finish reading the header before
+  // resetting, and never interfere with a new play on the same element.
+  function release(audio) {
+    audio.onplaying = audio.onended = audio.onerror = null;
+    if (!audio.hasAttribute('src')) return;
+    audio.pause();
+    const opening = !audio.readyState && audio.networkState === audio.NETWORK_LOADING;
+    audio.removeAttribute('src');
+    if (!opening) { audio.load(); return; }
+    let timer;
+    function clear() {
+      clearTimeout(timer);
+      audio.removeEventListener('loadedmetadata', ready);
+      audio.removeEventListener('error', clear);
+      audio.removeEventListener('emptied', clear);
+    }
+    function reset() {
+      clear();
+      if (audio.readyState && !audio.hasAttribute('src') && !audio.srcObject) audio.load();
+    }
+    function ready() {
+      clear();
+      timer = setTimeout(reset, 0);
+    }
+    audio.addEventListener('loadedmetadata', ready);
+    audio.addEventListener('error', clear);
+    audio.addEventListener('emptied', clear);
+    timer = setTimeout(reset, 1500);
+  }
   function sourceType() {
     for (const C of [window.MediaSource, window.ManagedMediaSource]) {
-      if (C && C.isTypeSupported && C.isTypeSupported(mime)) return C;
+      try { if (C?.isTypeSupported?.(mime)) return C; } catch { /* try the next decoder */ }
     }
     return null;
   }
@@ -12,14 +42,17 @@
     return !!(window.AbortController && window.ReadableStream && sourceType());
   }
   function streamed(r) {
-    return r && r.body && r.body.getReader && r.headers.get('x-yw-tts-stream') === '1' && supported();
+    return r && r.body && r.body.getReader && r.headers?.get?.('x-yw-tts-stream') === '1' && supported();
   }
 
   // 僅在呼叫端建立的這一輪有效。切換訊息時，舊的 play()、讀取與解碼事件都不能碰新播放器。
   function play(audio, response, opt) {
     const reader = response.body.getReader(), signal = opt.signal;
     let source, buffer, url, watchdog, stalled, complete, stopped = false, started = false;
-    let parts = [], pending = [], received = false;
+    // Chat can request the original file for reuse or waveform analysis.
+    // A preview needs the complete body only until the first audible frame.
+    const retain = typeof opt.complete==='function';
+    let parts = [], pending = [], received = false, hasAudio = false;
     const oldRemote = audio.disableRemotePlayback;
     const oldOut = audio.getAttribute('data-yw-voice-out');
     function detach() {
@@ -27,10 +60,8 @@
       audio.onplaying = audio.onended = audio.onerror = null;
       if (source) source.onsourceopen = source.onsourceclose = null;
       if (buffer) buffer.onupdateend = buffer.onerror = null;
-      audio.pause();
       if (url) {
-        audio.removeAttribute('src');
-        audio.load();
+        release(audio);
         URL.revokeObjectURL(url);
         url = '';
       }
@@ -83,16 +114,17 @@
           if (stopped) return;
           if (done) break;
           if (!value.byteLength) continue;
-          parts.push(value);
+          hasAudio=true;
+          if (retain || !started) parts.push(value);
           if (source) { pending.push(value); drain(); }
         }
         if (stopped) return;
-        if (!parts.length) return fail();
-        complete = new Blob(parts, {type: mime});
+        if (!hasAudio) return fail();
+        if (retain || !started) complete = new Blob(parts, {type: mime});
         parts = [];
         received = true;
         if (!source) return fallback();
-        opt.complete(complete);
+        if (retain) opt.complete(complete);
         drain();
       } catch (_) { fail(); }
       finally { reader.releaseLock(); }
@@ -118,6 +150,7 @@
       audio.onplaying = function () {
         if (!source || stopped) return;
         started = true;
+        if (!retain) { parts = []; complete = null; }
         clearTimeout(watchdog);
         opt.started();
       };
@@ -137,5 +170,35 @@
     } catch (_) { fallback(); }
     read();
   }
-  window.YWVoiceStream = { supported, streamed, play };
+  // The two voice editors each have a local play/stop state. Share the
+  // transport, initial decoder fallback and interruption policy with chat.
+  // This function consumes one response, never issues a second request.
+  function preview(owner, response, events) {
+    if (!streamed(response)) return response.blob();
+    clearTimeout(owner.timeout);
+    const active=()=>events.current() && !owner.controller.signal.aborted;
+    const audio=owner.audio=new Audio();
+    play(audio,response,{
+      signal:owner.controller.signal, rate:1,
+      started() {
+        if (!active() || owner.st==='play') return;
+        owner.st='play';
+        owner.t0=performance.now();
+        events.started();
+      },
+      fallback(blob) {
+        if (!active()) return;
+        owner.audio=null;
+        events.fallback(blob);
+      },
+      ended() { if (active()) events.stop(); },
+      failed(heard) {
+        if (!active()) return;
+        events.stop();
+        events.error?.(heard?'試聽中斷了，請再試一次。':'這個聲音目前無法試聽。');
+      }
+    });
+    return null;
+  }
+  window.YWVoiceStream = { supported, streamed, play, preview, release };
 })();

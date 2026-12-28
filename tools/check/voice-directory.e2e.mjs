@@ -28,6 +28,9 @@ const send=(path,body)=>page.evaluate(async([path,body])=>{
 async function seed(){
   await page.evaluate(async()=>{
     const {db}=YWVecMemApp
+    // This counter spans the whole database. Keep unrelated scheduled
+    // activity out of the measurements and the synthetic conversation.
+    db.setSetting('yw:initMode','none')
     const reference={id:'tone0',data:{voice:{provider:'browser',rate:1,pitch:1}}}
     YWVecMemApp.data.officials=[...YWVecMemApp.data.officials,reference,
       ...Array.from({length:480},(_,i)=>({id:'not-installed-'+i,data:{}}))]

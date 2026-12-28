@@ -1579,6 +1579,9 @@ try {
     assert.deepEqual(await shell(old),report.original);
     assert.equal((await shell(build)).files,0);
     await checkChat(old);
+    // End the reconnecting chat document before counting the candidate
+    // worker's GETs. A late old-page request is not part of an install.
+    await page.goto(base+'/check.html');
     pass('聊天列表更新中斷時保留可離線開啟的原版');
   }
   if(report.startupBefore?.replacePlayback && (chatApps || roleApps)){

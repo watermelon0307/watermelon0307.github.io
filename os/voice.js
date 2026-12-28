@@ -601,7 +601,16 @@
     var p = playing; playing = null;
     if (p.controller) p.controller.abort();
     clearTimeout(p.timeout); cancelAnimationFrame(printRaf);
-    try { if (p.audio) { p.audio.onended = p.audio.onerror = null; p.audio.pause(); p.audio.removeAttribute("src"); p.audio.load(); } } catch (e) { /* 略過 */ }
+    try {
+      if (p.audio) {
+        if (window.YWVoiceStream?.release) window.YWVoiceStream.release(p.audio);
+        else {
+          p.audio.onended=p.audio.onerror=p.audio.onplaying=null;
+          p.audio.pause(); p.audio.removeAttribute('src');
+          if (p.audio.readyState) p.audio.load();
+        }
+      }
+    } catch (e) { /* 略過 */ }
     try { if (p.url) URL.revokeObjectURL(p.url); } catch (e) { /* 略過 */ }
     try { if (p.speech && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     paintPlay();
@@ -723,18 +732,30 @@
     var me = playing = { key: key, st: 'load', dur: Math.max(1.5, Array.from(text).length * .2) };
     paintPlay();
     me.controller = new AbortController();
-    me.timeout = setTimeout(function () { if (playing === me) me.controller.abort(); }, 30000);
-    TOP.fetch('/api/tts', { method: 'POST', signal: me.controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: text, characterId: c.id, voice: v }) }).then(function (res) {
+    me.timeout = setTimeout(function () {
+      if (playing!==me) return;
+      stopPlay(); toast('試聽等太久了，請再試一次。');
+    },30000);
+    const stream=window.YWVoiceStream;
+    const body={text,characterId:c.id,voice:v};
+    if (stream?.preview && stream.supported()) body.stream=true;
+    function playFile(blob) {
+      if (!blob || playing!==me) return;
+      clearTimeout(me.timeout);
+      return playBlob(me,blob);
+    }
+    TOP.fetch('/api/tts', { method: 'POST', signal: me.controller.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
       if (playing !== me) return null;
-      if (res.status === 200) return res.blob();
+      if (res.status === 200) {
+        if (!body.stream) return res.blob();
+        return stream.preview(me,res,{
+          current:()=>playing===me, started:paintPlay, fallback:playFile, stop:stopPlay, error:toast
+        });
+      }
       if (res.status === 204) throw { kind: 'empty' };
       // 只取狀態碼換成人話；供應商連不上時後端回的是瀏覽器的「Failed to fetch」之類，沒有狀態碼
       return res.json().then(function (j) { var er = String(j && j.error || ''), m = /語音服務錯誤\s*(\d+)/.exec(er); throw { kind: m ? Number(m[1]) : /Failed to fetch|NetworkError|Load failed|aborted|timed? ?out/i.test(er) ? 'network' : 'fail' }; }, function () { throw { kind: 'fail' }; });
-    }, function () { throw { kind: 'network' }; }).then(function (blob) {
-      clearTimeout(me.timeout);
-      if (!blob || playing !== me) return;
-      return playBlob(me, blob);
-    }).catch(function (e) {
+    }, function () { throw { kind: 'network' }; }).then(playFile).catch(function (e) {
       if (playing !== me) return;
       stopPlay();
       var k = e && e.kind, gone = p !== 'siliconflow' && (k === 404 || k === 400 || k === 422), mineSaved = key.slice(0, 5) !== 'pick:' && sameSaved(c, v);

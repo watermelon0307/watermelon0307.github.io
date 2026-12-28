@@ -223,8 +223,12 @@
     p.controller?.abort();
     try {
       if (p.audio) {
-        p.audio.onended=p.audio.onerror=p.audio.onplaying=null;
-        p.audio.pause(); p.audio.removeAttribute('src'); p.audio.load();
+        if (window.YWVoiceStream?.release) window.YWVoiceStream.release(p.audio);
+        else {
+          p.audio.onended=p.audio.onerror=p.audio.onplaying=null;
+          p.audio.pause(); p.audio.removeAttribute('src');
+          if (p.audio.readyState) p.audio.load();
+        }
       }
     } catch { /* released */ }
     try { if (p.url) URL.revokeObjectURL(p.url); } catch (e) { /* 略過 */ }
@@ -292,7 +296,15 @@
       if (playing!==me) return;
       stop(); if (o.toast) o.toast('試聽等太久了，請再試一次。');
     },30000);
-    var body = { text: text, voice: v };
+    const stream=window.YWVoiceStream;
+    var body = { text:text, voice:v };
+    if (stream?.preview && stream.supported()) body.stream=true;
+    function playFile(blob) {
+      if (!blob || playing!==me) return;
+      clearTimeout(me.timeout);
+      playing=null;
+      playAudio(key,blob,true,o.toast);
+    }
     if (o.characterId) body.characterId = o.characterId;
     var F = o.fetch || (TOP.fetch ? TOP.fetch.bind(TOP) : fetch);
     Promise.resolve().then(function () {
@@ -300,14 +312,15 @@
       return F('/api/tts', { method:'POST', signal:me.controller.signal, headers:{'content-type':'application/json'}, body:JSON.stringify(body) });
     }).then(function (res) {
       if (playing !== me) return null;
-      if (res.status === 200) return res.blob();
+      if (res.status === 200) {
+        if (!body.stream) return res.blob();
+        return stream.preview(me,res,{
+          current:()=>playing===me, started:paint, fallback:playFile, stop, error:o.toast
+        });
+      }
       if (res.status === 204) throw { kind: 'empty' };
       return res.json().then(function (j) { var er = String(j && j.error || ''), m = /錯誤\s*(\d{3})/.exec(er); throw { kind: m ? Number(m[1]) : /Failed to fetch|NetworkError|Load failed|aborted|timed? ?out/i.test(er) ? 'network' : 'fail' }; }, function () { throw { kind: 'fail' }; });
-    }, function () { throw { kind: 'network' }; }).then(function (blob) {
-      if (!blob || playing !== me) return;
-      clearTimeout(me.timeout);
-      playing = null; playAudio(key, blob, true, o.toast);
-    }).catch(function (e) {
+    }, function () { throw { kind: 'network' }; }).then(playFile).catch(function (e) {
       if (playing !== me) return;
       stop();
       if (e && e.kind === 'empty') { sayDevice(key, text, v, o.who, o.toast); if (o.toast) o.toast('雲端聲音現在用不了，先用裝置的聲音。'); return; }

@@ -191,7 +191,7 @@
 | [Components](../os/Components.dc.html) | 1 | 7 | 202 | 31 | 4 | 204 | 0 | 1 | 0 |
 | [Connect](../os/Connect.html) | 17 | 10 | 159 | 58 | 3 | 9 | 1 | 1 | 0 |
 | [Couple](../os/Couple.html) | 5 | 5 | 87 | 20 | 3 | 9 | 2 | 1 | 0 |
-| [Create](../os/Create.html) | 18 | 16 | 198 | 51 | 18 | 4 | 20 | 1 | 0 |
+| [Create](../os/Create.html) | 18 | 17 | 198 | 51 | 18 | 4 | 20 | 1 | 0 |
 | [Creator](../os/Creator.html) | 2 | 6 | 11 | 6 | 1 | 0 | 1 | 1 | 0 |
 | [Cycle](../os/Cycle.dc.html) | 9 | 5 | 107 | 21 | 6 | 6 | 0 | 1 | 0 |
 | [Debate](../os/Debate.html) | 3 | 9 | 152 | 22 | 3 | 26 | 0 | 1 | 0 |
@@ -281,7 +281,7 @@
 | [Tycoon](../os/Tycoon.html) | 5 | 8 | 56 | 12 | 2 | 10 | 0 | 0 | 0 |
 | [Undercover](../os/Undercover.html) | 2 | 10 | 56 | 16 | 3 | 5 | 0 | 1 | 0 |
 | [Universe](../os/Universe.html) | 4 | 5 | 7 | 2 | 6 | 0 | 1 | 1 | 0 |
-| [Voice](../os/Voice.html) | 13 | 7 | 95 | 24 | 6 | 1 | 3 | 1 | 0 |
+| [Voice](../os/Voice.html) | 13 | 8 | 95 | 24 | 6 | 1 | 3 | 1 | 0 |
 | [Wallet](../os/Wallet.dc.html) | 10 | 6 | 20 | 3 | 3 | 18 | 1 | 1 | 0 |
 | [Wander](../os/Wander.html) | 2 | 7 | 64 | 3 | 1 | 0 | 0 | 1 | 0 |
 | [Watch](../os/Watch.html) | 8 | 3 | 46 | 7 | 3 | 0 | 0 | 1 | 0 |

@@ -89,7 +89,7 @@ try {
 
   // ── 挑：點一下就唸，按「使用推薦音色」用點過的那一個 ──
   const rec = (n) => sh.locator('.vp-match .vp-row', { hasText: n }); await rec('Diana').click(); await until(() => UP.sf.length === 1, '點一下會唸');
-  assert.deepEqual(UP.sf[0], { model: 'FunAudioLLM/CosyVoice2-0.5B', input: '妳睡着了吗？', voice: 'FunAudioLLM/CosyVoice2-0.5B:diana', response_format: 'mp3', stream: false, speed: 1, gain: 0 });
+  assert.deepEqual(UP.sf[0], { model: 'FunAudioLLM/CosyVoice2-0.5B', input: '妳睡着了吗？', voice: 'FunAudioLLM/CosyVoice2-0.5B:diana', response_format: 'mp3', stream: await f.evaluate(()=>window.YWVoiceStream.supported()), speed: 1, gain: 0 });
   await until(() => f.evaluate(() => !!document.querySelector('.vp-row [data-vpk][data-st="play"]')), '真的播出來了'); assert.match(await sh.locator('.vp-foot').innerText(), /用小雪的話試聽[\s\S]*使用這個聲音/); await tidy('挑了'); await shot('picked');
   await sh.locator('[data-vp="best"]').click(); await until(async () => !(await sh.isVisible()), '關上挑聲音'); assert.match(await act('pick').innerText(), /Diana/); assert.equal(UP.sf.length, 1, '唸過的那一句不再花額度');
   await act('pick').click(); await until(async () => /使用中/.test(await T()), '使用中'); assert.equal(await sh.locator('[data-vp="best"]').isDisabled(), false, '最像的還是 Claire'); await wait(300); await sh.locator('[data-vp="best"]').click(); await until(async () => !(await sh.isVisible()), '關上'); assert.match(await act('pick').innerText(), /Claire/);
