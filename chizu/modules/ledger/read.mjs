@@ -2,17 +2,12 @@
 //   read('昨天計程車 230 用信用卡') → { type:'out', title:'計程車', amount:230, category:'move', account, date, sure:0.95 }｜null
 import { amounts, cnAmount } from '../../text/numbers.mjs';
 import {fold} from '../../text/hans.mjs';
-import {entryDates,international,localDraft,notPosted} from './entry-language.mjs';
+import {entryDates,international,localDraft,notAnEntry,refundZh as refund,possibleMove} from './entry-language.mjs';
 import { today } from '../../core/time.mjs';
 import { validDate } from './checks.mjs';
 import { dateSpans,withoutDates } from './date-words.mjs';
 import { cats, guessCat, classifier, accounts, base, CURRENCIES } from './data.mjs';
 
-// 待入帳通知、尚在申請的退款都不代表款項已經發生。
-const refund=/退款|退費|退费|退錢|退钱|退回(?:了)?(?:貨款|款項)|刷退|退刷/;
-const possibleMove=/轉帳|轉賬|转账|提領|提款|領現|存入|轉到|轉出|轉入|匯到|還款|还款|(?:還|繳)(?:了)?(?:信用卡|卡費)/;
-const unconfirmed=/(?:尚未|还没|還沒|還未|沒有|没|沒|未|等待|待|正在|准备|準備)(?:收[到款]?|到[帳賬账]?|繳|缴|付款|支付|處理|确认|確認|扣款|入帳|入账|退[款錢回费費]|匯款|轉帳)|退[款费費](?:中|申請|申请|處理|处理|待[審审])|(?:申請|申请)(?:了)?(?:退|取消)|(?:交易|付款|支付|轉帳|轉賬|转账|扣款|匯款|退款|訂單|订单)(?:已經?|已)?(?:失敗|失败|取消|撤銷|撤销|關閉|关闭)|(?:取消|撤銷|撤销)(?:了)?(?:訂單|订单|交易|支付)/;
-const NOT_YET = /[？?]|多少|幾|提醒|記得|記住|別忘|要(?:買|付|繳|去|存|還|交|花)|想(?:買|要|去)|打算|計畫|預算|每(?:個)?(?:月|週|天|年)|明天|明日|明早|明晚|後天|預計|下(?:週|個月|星期)|目標|如果|^(?:請|幫我)?(?:加|新增|建立|寫|開)?(?:一?[個則篇筆張])?(?:待辦|日程|行程|筆記|備忘|便利貼|專案|手帳|提醒|任務)/;
 const SPENT = /花了?|付了?|繳了?|刷了?|買了|請客|加值|訂了|儲值/, GOT = /^紅包|收到|拿到|入帳|入账|進帳|进账|領到|领到|賺了?|赚了?|薪水|薪資|薪资|獎金|奖金|年終|退款|退稅|利息|股利|稿費|收入|賣掉|中獎|零用錢|壓歲錢/, MOVE = /轉(?:帳|了|到|去|給)?|提款|領錢|提領|領了?現金|存(?:到|進|入|了)|還(?:了)?(?:信用卡|卡費)|繳(?:了)?(?:信用卡|卡費)/;
 const UNIT = /^\s*(?:分鐘|分|小時|點|時|頁|次|杯|瓶|公斤|公克|kg|g|ml|毫升|cc|公里|km|公尺|m|步|下|個|字|人|歲|%|％|：|:|\/|／|-|年|月|日|號|天|週|集|章|題|組|張|本|件|份|樓|度|折|倍|台|隻|顆|片|集|期|班|桌|位|名|排)/i;
 const DRAW = /提款|領錢|提領|領了?現金/, CARD = /(?:還|繳)(?:了)?(?:信用卡|卡費)/;
@@ -47,7 +42,7 @@ function sum(t,unit) {
 }
 export function read(text,unit=base(),classify=guessCat) {
   const input=String(text||'').trim();
-  if(!input||input.length>80||notPosted(input)||/\n/.test(input)||unconfirmed.test(input)||NOT_YET.test(input))return null;
+  if(!input||input.length>80||/\n/.test(input)||notAnEntry(input))return null;
   // 多語輸入會先在錢包核對。不要讓一般聊天的單筆捷徑繞過日期和退款檢查。
   if(international(input)&&(/[ぁ-んァ-ン가-힣円]/.test(input)||entryDates(input)!==input||/\b(?:refund|transfer|salary|payment|spent|paid|received|earned|income)\b/i.test(input)))return null;
   const T=today(),spans=dateSpans(input,T);
@@ -108,7 +103,7 @@ export function readMany(text,unit=base(),defaultDate=null,bookId=null) {
   let day=validDate(defaultDate)?defaultDate:null,every=null;
   for (const input of parts) {
     // 備援的「名稱＋數字」也要排除計畫、問句和提醒。
-    if(unconfirmed.test(input)||NOT_YET.test(input)||notPosted(input))continue;
+    if(notAnEntry(input))continue;
     const spans=dateSpans(input,today()),said=spans.length>0;
     if(said)day=spans[0].date;
     const p=withoutDates(input,spans).trim();

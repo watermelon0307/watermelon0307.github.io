@@ -1,7 +1,7 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
 import { writingTool } from './writing.mjs';
-import { toolList, tools, isOn } from '../core/registry.mjs';
+import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz } from '../core/time.mjs';
@@ -26,8 +26,25 @@ export function blockedWriting(text) {
   return null;
 }
 
+export async function checkEntry(text) {
+  if (!/[0-9０-９十百千萬万一二三四五六七八九兩两]/.test(text)) return;
+  // 多行筆記的下一行可能剛好寫到付款，不能拆成另一筆交易。
+  if (text.includes('\n') && /(?:筆記|日記|日誌|手帳|備忘錄|手帐|日记|笔记)(?:裡|上)?\s*[：:]/.test(text)) return;
+  const guard = await import('../modules/ledger/entry-language.mjs').catch(() => null);
+  if (!guard) return { waiting: true, reason: '收支辨識沒有載入，請稍後重試或指定工具。' };
+  const intents = text.split(/\n+/).filter(s => s.trim()).map(guard.entryIntent);
+  if (!intents.some(Boolean)) return;
+  const quick = quicks.get('ledger');
+  if (!quick?.review || !isOn('ledger')) return { waiting: true, reason: '請先在應用中心開啟起司錢包。' };
+  if (intents.includes('review')) {
+    if (!intents.every(Boolean)) return { waiting: true, reason: '請把退款或轉帳與其他事項分開送出。' };
+    return { at: quick.id, plans: [], review: quick.review };
+  }
+}
+
 // → [{ tool, args, score, ask, text, line }]，一行可以有好幾件事；line 是第幾行
 export async function plan(text, extra = {}) {
+  if (!isOn('ledger') && await checkEntry(text)) return [];
   const ctx = { ...nlContext(), ...extra }, lines = commandLines(text), out = [], list = toolList().filter((t) => t.match);
   for (const [n, line] of (lines.length <= 8 ? lines : [text]).entries()) {
     // 指定的工具沒開就不建立動作，不把私密文字轉交給日程等通用規則。

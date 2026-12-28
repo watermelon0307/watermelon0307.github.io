@@ -2,7 +2,8 @@
 import { html, useState, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { tools, PERMS, runTool, titleOf } from '../../core/registry.mjs';
+import { me } from '../../core/account.mjs';
+import { isOn, tools, PERMS, runTool, titleOf } from '../../core/registry.mjs';
 import { areaOf } from '../../core/privacy.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { fmtAgo } from '../../core/time.mjs';
@@ -41,8 +42,16 @@ const TRY = ['明天下午三點和小安開會', '每週三晚上八點複習�
 function Help({ s }) { return html`<div class="ch-help"><div class="cz-chips">${TRY.map((t) => html`<${Chip} key=${t} onClick=${() => s.send(t)}>${t}</${Chip}>`)}</div><${Btn} size="s" kind="plain" icon="plugs-connected" onClick=${() => go('#/ai/models')}>接上 AI 模型</${Btn}></div>`; }
 
 function Extract({text}){
-  if(!text||!/(?:\d+(?:[.,]\d+)?\s*(?:元|塊|圓)|[$＄]\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車).{0,24}\d)/.test(text))return null;
-  return html`<${IconBtn} n="receipt" size="s" label="從這則訊息記帳" onClick=${()=>import('../ledger/incoming.mjs').then(m=>m.incoming(text,'chat')).catch(()=>toast('請從起司錢包開啟記帳。'))}/>`;
+  if(!text || !isOn('ledger') || !/(?:\d+(?:[.,]\d+)?\s*(?:元|塊|圓|円|원)|[$＄¥￥€₩]\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車|退款|退費|退回|刷退|轉帳|轉賬|转账|提領|提款|還款|refund|transfer|返金|환불).{0,36}\d)/i.test(text.normalize('NFKC')))return null;
+  const owner=me.value.id;
+  const valid=()=>owner===me.peek().id && isOn('ledger');
+  const extract=async()=>{
+    try {
+      const { incoming }=await import('../ledger/incoming.mjs');
+      if(valid()) await incoming(text,'chat',valid);
+    } catch { if(valid())toast('請從起司錢包開啟記帳。'); }
+  };
+  return html`<${IconBtn} n="receipt" size="s" label="從這則訊息記帳" onClick=${extract}/>`;
 }
 export function Message({ m, s, last }) {
   if (m.role === 'user') return html`<div class="ch-u" data-msg=${m.id}>${m.files?.map(f => html`<span class="cz-chip"><${Icon} n="file" />${f.name}</span>`)}${m.refs?.length ? html`<div class="cz-chips">${m.refs.map((r) => html`<${ObjChip} key=${r} id=${r} />`)}</div>` : null}${m.images?.length ? html`<div class="ch-imgs">${m.images.map((b, i) => html`<button type="button" key=${b} aria-label="看大圖" onClick=${() => lightbox(m.images.map((x) => ({ blobId: x })), i)}><${Img} id=${b} /></button>`)}</div>` : null}${m.text && html`<p>${m.text}</p>`}${!s.busy.value&&html`<${Extract} text=${m.text}/>`}${s.save && !s.busy.value && html`<${IconBtn} n="git-branch" label="從這裡分支" size="s" onClick=${() => fork(s,m)} />`}</div>`;

@@ -1,0 +1,66 @@
+// 關閉錢包後，不把消費誤寫到一般待辦、行程或收件箱。重新開啟可以繼續核對。
+import assert from 'node:assert/strict';
+import { withBrowser, overflow } from './browser.mjs';
+
+await withBrowser(async({open})=>{
+  const p=await open({path:'/chizu/#/today',size:'phone',reduced:true});
+  p.setDefaultTimeout(30000);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
+  const setLedger=on=>p.evaluate(async v=>(await import('/chizu/core/registry.mjs')).setOn('ledger',v),on);
+  const form=p.locator('.sh-ask:visible').first(),input=form.locator('input'),batch=p.locator('.le-bat');
+  const cap=p.locator('.sh-cap'),box=cap.locator('textarea');
+  const day='今天午餐120元，搭車45元，買了一杯65元的奶茶。',refund='收到退款 110 元';
+  const counts=()=>p.evaluate(async()=>{
+    const {store}=await import('/chizu/core/store.mjs');
+    return ['expense','task','event','inbox','sub'].map(k=>store.count(k));
+  });
+  const zero=[0,0,0,0,0];
+  await setLedger(false);
+  await input.fill(day);
+  await input.press('Enter');
+  await p.getByText('請先在應用中心開啟起司錢包。',{exact:true}).first().waitFor();
+  assert.equal(await input.inputValue(),day);
+  assert.deepEqual(await counts(),zero);
+  const openCap=async()=>p.locator('.sh-plus').first().click();
+  await openCap();
+  await box.fill(day);
+  await cap.getByText('請先在應用中心開啟起司錢包。',{exact:true}).waitFor();
+  assert.ok(await cap.locator('footer button').last().isDisabled());
+  await box.press('Control+Enter');
+  assert.equal(await box.inputValue(),day);
+  assert.deepEqual(await counts(),zero);
+  assert.deepEqual(await overflow(p),[]);
+  await p.keyboard.press('Escape');
+  await cap.waitFor({state:'detached'});
+  await setLedger(true);
+  await openCap();
+  const review=cap.getByRole('button',{name:'核對收支'});
+  await review.waitFor();
+  assert.equal(await box.inputValue(),day);
+  await review.click();
+  await batch.waitFor();
+  assert.equal(await batch.locator('li').count(),3);
+  const cancel=async()=>{
+    await p.keyboard.press('Escape');
+    await batch.waitFor({state:'detached'});
+  };
+  await cancel();
+  await box.fill(refund);
+  await cap.locator('.sh-plan').waitFor({state:'detached'});
+  await review.click();
+  await batch.waitFor();
+  assert.equal(await batch.locator('li').count(),1);
+  assert.match(await batch.innerText(),/退款/);
+  await cancel();
+  await p.keyboard.press('Escape');
+  await cap.waitFor({state:'detached'});
+  await input.fill(refund);
+  await input.press('Enter');
+  await batch.waitFor();
+  assert.equal(await batch.locator('li').count(),1);
+  assert.match(await batch.innerText(),/退款/);
+  await cancel();
+  assert.deepEqual(await counts(),zero);
+  assert.deepEqual(p.errors,[]);
+  console.log('✓ 關閉錢包時消費留在原處，重開可續填，兩個輸入入口都能預覽退款');
+});
