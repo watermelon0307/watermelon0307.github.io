@@ -183,6 +183,7 @@ const outage={
   'vault-outage':'os/mcp-vault.js','mcp-outage':'os/mcp.js'};
 const firstUse=['new','new-private','new-vary','new-wrong-mime','new-offline'];
 const successful=['scene-coin','scene-map','scene-both','vitals','lesson','museum','groups','link','school','course','sdk','sdk-lab','sdk-run','flow','runner','flow-worker','widgets','widgets-office','designer','art','skin','all-art','air','air-with-table','stage','avatar','viewer','studio-both','table','trpg','documents','github','both','angel','music','shortcuts','shortcuts-shell','workspace','workspace-shell','life','routine','phone','nocturne','read','clock','dream','connect','identity',...firstUse,'ok','notes','notes-shell','album','settings','world','combined','abandoned'];
+const cityView=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 function resource(path,content='',headers={}){
   const url=scope+path;
   path=path.split('?')[0];
@@ -248,6 +249,14 @@ function fixture(mode,crypto=webcrypto,source=src){
       const body=readFileSync(new URL('../../'+path,import.meta.url));
       if(mode==='view-html')return resource(path,body,{'content-type':'text/html'});
       if(mode==='view-changed')body[17]^=1;
+      return resource(path,body);
+    }
+    if(cityView.includes(path) && init?.credentials==='omit'){
+      assert.equal(init.redirect,'error');
+      assert.ok(init.signal);
+      const body=bytesOf(path);
+      if(mode==='city-cut' && path==='neon-iso25d.js')return resource(path,body.subarray(0,-1));
+      if(mode==='city-mime' && path==='yw-closet.css')return resource(path,body,{'content-type':'text/html'});
       return resource(path,body);
     }
     if(path==='os/char-alts.js' && init?.credentials==='omit'){
@@ -456,7 +465,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),['os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     // A previous release could cache the page without a separate adapter.
@@ -879,7 +888,7 @@ if(stamp!==version){
   await checkStartup(t,[]);
   console.warn('Startup snapshot inactive for '+version+'. The normal online warm-up applies. To update it, run node tools/check/offline-carry.mjs --write.');
   console.log('✓ old startup snapshot ignored');
-}else {await testStartup();await testPlayback();await testMoments();await testPortraits();}
+}else {await testStartup();await testPlayback();await testMoments();await testCity();await testPortraits();}
 
 async function testPortraits(){
   const path='avatars/angel-a01.webp',url=scope+path;
@@ -968,6 +977,33 @@ async function testPortraits(){
   console.log('✓ extracted modules need correct content and MIME, unchanged copies stay offline');
 }
 
+async function testCity(){
+  const entry=scope+cityView[0];
+  for(const state of ['exact','stale','missing','cut','mime']){
+    const t=fixture('city-'+state,webcrypto);
+    const pages=t.stores.get(ordinary);
+    pages.set(entry,resource(cityView[0],'previous'));
+    if(state==='exact'||state==='stale'){
+      for(const path of cityView)pages.set(scope+path,startupFile(path));
+      if(state==='stale')pages.set(entry,resource(cityView[0],'old'));
+    }
+    if(state==='cut'||state==='mime'){
+      await assert.rejects(t.dispatch('install'));
+      assert.ok(!t.stores.has(current) && pages.has(entry));
+      assert.ok(!t.network.includes('index.html'));
+      continue;
+    }
+    await t.dispatch('install');
+    for(const path of cityView){
+      const file=t.stores.get(current).get(scope+path);
+      assert.ok(file,path);
+      assert.deepEqual(Buffer.from(await file.clone().arrayBuffer()),bytesOf(path));
+      assert.equal(t.network.filter(p=>p===path).length,Number(state==='missing'||(state==='stale'&&path===cityView[0])),path);
+    }
+  }
+  console.log('✓ city script and style upgrade, partial download rollback and unchanged file reuse');
+}
+
 async function testMoments(){
   const path='os/char-alts.js',url=scope+path,entry='os/Moments.dc.html';
   const data=bytesOf(path);
@@ -1048,6 +1084,11 @@ async function testStartup(){
     assert.equal(STARTUP_VERSION,version,'Run offline-carry.mjs --write for the current release');
     const keys=Array.from(STARTUP_COPIES,row=>row[0]);
     const excluded=new Set([...REOPEN,...APP_REOPEN.flat().map(path=>scope+path),...PUBLIC_COPIES.map(([p])=>scope+p)]);
+    assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===cityView[0])),cityView);
+    for(const path of cityView){
+      assert.ok(!REOPEN.includes(scope+path) && keys.includes(path));
+      assert.ok(excluded.delete(scope+path),path);
+    }
     // The boot programs are optional until their user-facing entries were opened.
     assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-moss-live.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
