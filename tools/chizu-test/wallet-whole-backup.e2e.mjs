@@ -20,14 +20,16 @@ await withBrowser(async({open})=>{
     settings.set('ai.read',{money:'ask',health:'ask'});
     settings.set('ai.kinds',{expense:false,task:false});
     settings.set('ledger.veil',true);
+    settings.set('cap.draft','尚未核對的午餐 321');
     const pkg=await B.makeBackup();
     const r=await B.readBackup(pkg.blob);
     window.w={B,L,K,store,settings,acct,tx,note,photo,r};
-    return {count:pkg.count,flag:r.about.wallet,files:r.files.length,note:r.objects.some(o=>o.id===note.id),
+    return {draft:JSON.stringify(r).includes('尚未核對的午餐')||Object.hasOwn(r.settings,'cap.draft'),
+      count:pkg.count,flag:r.about.wallet,files:r.files.length,note:r.objects.some(o=>o.id===note.id),
       money:JSON.stringify(r).includes('家庭電費')||JSON.stringify(r).includes(photo),
       prefs:Object.keys(r.settings).some(k=>k.startsWith('ledger.'))};
   });
-  assert.deepEqual(generic,{count:1,flag:false,files:0,note:true,money:false,prefs:false});
+  assert.deepEqual(generic,{draft:false,count:1,flag:false,files:0,note:true,money:false,prefs:false});
   const ui=n=>p.getByRole('button',{name:n,exact:true}).last();
   await ui('備份成檔案').click();
   const toggle=p.getByRole('switch',{name:'包含起司錢包'});
@@ -46,9 +48,14 @@ await withBrowser(async({open})=>{
     const full=await B.makeBackup({pass,wallet:true});
     const locked=await B.readBackup(full.blob);
     const j=await B.readBackup(full.blob,pass);
+    const exported=JSON.stringify(j).includes('尚未核對的午餐')||Object.hasOwn(j.settings,'cap.draft');
+    // 模擬舊版捎帶未送出的快速輸入。兩種備份都不應在還原時寫入。
+    r.settings['cap.draft']='來自一般備份的草稿';
+    j.settings['cap.draft']='來自完整備份的草稿';
     const budget=L.setBudget('all',2300);
     store.update(note.id,{title:'第二版'});
     await B.restoreBackup(r,'swap');
+    const kept=settings.peek('cap.draft');
     const restored=[store.peek(note.id).title,L.budgetOf('all').amount,L.balance(store.peek(acct.id))];
     await K.setPin('1834');K.close();
     const refused=async fn=>{try{await fn();return false;}catch(e){return /解鎖/.test(e.message);}};
@@ -60,11 +67,11 @@ await withBrowser(async({open})=>{
     settings.set('ledger.aiBooks',{personal:false});
     settings.set('ai.read',{money:'off'});settings.set('ai.kinds',{fund:false});
     await B.restoreBackup(j,'swap');
-    return [locked.locked,j.about.wallet,j.files[0].id===photo,j.objects.some(o=>o.id===tx.id),j.settings['ledger.currency'],
+    return [exported,kept,settings.peek('cap.draft'),locked.locked,j.about.wallet,j.files[0].id===photo,j.objects.some(o=>o.id===tx.id),j.settings['ledger.currency'],
       !!j.settings['ledger.veil'],!!j.settings['ledger.aiBooks'],j.settings['ai.read'],j.settings['ai.kinds'],settings.get('ai.read'),settings.get('ai.kinds'),restored,blocked,noRestore,ordinary.count,
       L.veiled(),settings.get('ledger.aiBooks').personal,!!store.peek(budget.id).deletedAt,L.balance(store.peek(acct.id))];
   });
-  assert.deepEqual(result,[true,true,true,true,'CNY',false,false,{health:'ask'},{task:false},{health:'ask',money:'off'},{task:false,fund:false},['日常筆記',2300,3600],true,true,1,false,false,true,3600]);
+  assert.deepEqual(result,[false,'尚未核對的午餐 321','尚未核對的午餐 321',true,true,true,true,'CNY',false,false,{health:'ask'},{task:false},{health:'ask',money:'off'},{task:false,fund:false},['日常筆記',2300,3600],true,true,1,false,false,true,3600]);
   // 舊版資料沒記幣別時沿用來源主幣。在新裝置加進來會帶入計價方式，但現有帳目不會被轉換。
   const other=await open({size:'small',path:'/chizu/#/sync'});
   await other.waitForSelector('.sy');
