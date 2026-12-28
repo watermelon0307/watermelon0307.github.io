@@ -15,7 +15,7 @@ const old='previous-offline-fixture';
 const packChecks=process.env.OFFLINE_CATALOG==='1';
 const adapterChecks=process.env.OFFLINE_ADAPTERS==='1';
 const classicFiles=process.env.OFFLINE_CLASSIC==='1' ?
-  JSON.parse(current.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path) : [];
+  JSON.parse(current.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path) : [];
 const art=process.env.OFFLINE_APPLE==='1';
 const styleFiles=JSON.parse(current.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]).map(([path])=>path);
 const styleUsed=art && (await readFile(resolve(previous,'sw.js'),'utf8')).includes('const APPLE_FILES =');
@@ -586,10 +586,11 @@ async function checkChat(expected) {
     if(expected===build && classicFiles.length){
       const loaded=await page.evaluate(async list=>Promise.all(list.map(async file=>{
         const mod=await import(new URL(file,location.href).href);
+        if(file==='os/models/anthropic.mjs')return typeof mod.Anthropic==='function';
         return typeof mod.create==='function' && typeof mod.inputs==='string';
       })),classicFiles);
-      assert.deepEqual(loaded,[true,true,true]);
-      pass('升級後離線首次打開角色、生活及個人頁，三組程式都可用');
+      assert.deepEqual(loaded,[true,true,true,true]);
+      pass('升級後離線載入角色、生活、個人頁及模型連線元件');
     }
     if (recoverPlan && expected===build) {
       const state=await page.evaluate(()=>{
@@ -1289,14 +1290,15 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
-  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('const CLASSIC_VIEW_FILES =')){
+  if(classicFiles.length && !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('const ENTRY_MODULE_FILES =')){
     await page.goto(base+'/check.html');
-    drop=classicFiles[0];
-    assert.equal(await update(),'redundant','missing classic module');
+    drop='os/models/anthropic.mjs';
+    assert.ok(classicFiles.includes(drop));
+    assert.equal(await update(),'redundant','missing provider client');
     assert.equal((await shell(build)).files,0);
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
-    pass('更新時角色頁模組下載失敗，仍可離線開啟舊版本與原聊天');
+    pass('更新時模型連線元件下載失敗，仍可離線開啟舊版本與原聊天');
   }
   if (adapterChecks) {
     // An incomplete new shell must never replace a complete legacy one.

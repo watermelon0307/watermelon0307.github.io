@@ -91,6 +91,13 @@ try{
     localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({user:{id:'dispatch_local'},refresh_token:'fixture-only'}));
     sessionStorage.setItem('warmth.intro.session','1');
   });
+  let sdkLoads=0;
+  const sdkGate=Promise.withResolvers();
+  await context.route('**/os/models/anthropic.mjs*',async r=>{
+    if(++sdkLoads===1)return r.fulfill({status:503,contentType:'text/plain',body:'offline'});
+    await sdkGate.promise;
+    return r.continue();
+  });
   page.on('pageerror',e=>errors.push(e.name));
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.YWVecMemApp && window.dispatchLab,null,{timeout:45000});
@@ -170,6 +177,56 @@ try{
   assert.ok(forwarded.every(id=>uuid.test(id)&&id!==key));
   assert.deepEqual(errors,[]);
   console.log('✓ 兩次獨立轉送、HTTP 傳輸',copies.length,'次，上游執行',forwarded.length,'次，傳輸副本不另計');
+  // The default provider and an unused configuration must not import
+  // the SDK. A missing local module fails before forwarding any message.
+  assert.equal(sdkLoads,0);
+  const initial=await page.evaluate(async()=>{
+    const make=()=>new dispatchLab.claude('fixture','fixture-good','low','low','https://provider.invalid/v1');
+    const prompt={purpose:'chat',system:'fixture',maxTokens:30,messages:[{role:'user',content:'test'}]};
+    const cancelled=new AbortController();cancelled.abort();
+    const provider=make();
+    window.sdkFixture={make,prompt,provider};
+    try { await provider.getClient(cancelled.signal); } catch(e) { return [e.name,provider.client===undefined]; }
+  });
+  assert.deepEqual(initial,['AbortError',true]);
+  assert.equal(sdkLoads,0);
+  const failure=await page.evaluate(async()=>{
+    try { await sdkFixture.provider.stream(sdkFixture.prompt); }
+    catch(e){return [e.ywCode,e.ywNoRetry,sdkFixture.provider.client===undefined];}
+  });
+  assert.deepEqual(failure,['model_client',true,true]);
+  assert.equal(sdkLoads,1);
+  assert.equal(sdk.length,0);
+  const waiting=page.waitForRequest(r=>new URL(r.url()).pathname==='/os/models/anthropic.mjs');
+  try{
+    await page.evaluate(()=>{
+      const {make,prompt,provider}=sdkFixture;
+      const cancel=new AbortController();
+      const stopped=provider.stream({...prompt,signal:cancel.signal});
+      const other=make();
+      const separate=make();
+      const clients=Promise.all([other.getClient(),other.getClient(),separate.getClient()]);
+      Object.assign(sdkFixture,{cancel,stopped,clients});
+    });
+    await waiting;
+    const outcome=await page.evaluate(async()=>{
+      const {cancel,stopped}=sdkFixture;
+      cancel.abort();
+      let timer;
+      const hung=new Promise(resolve=>{timer=setTimeout(()=>resolve('hung'),2500);});
+      try {return await Promise.race([stopped,hung]);} finally {clearTimeout(timer);}
+    });
+    assert.equal(outcome,'');
+  } finally { sdkGate.resolve(); }
+  assert.deepEqual(await page.evaluate(async()=>{
+    const [a,b,c]=await sdkFixture.clients;
+    const result=[a===b,a!==c,sdkFixture.provider.client===undefined];
+    delete window.sdkFixture;
+    return result;
+  }),[true,true,true]);
+  assert.equal(sdkLoads,2);
+  assert.equal(sdk.length,0);
+  console.log('✓ 用到才載入、下載中止、手動重試與並行共用，取消不會建立連線或轉送訊息');
   // 執行網站內建的真實 SDK，包括串流、不可重試的圖片拒絕，以及傳輸失敗的錯誤封裝。
   const sdkResults=await page.evaluate(async()=>{
     const run=async model=>{
@@ -187,6 +244,7 @@ try{
     };
     return [await run('fixture-reject'),await run('fixture-lost'),await run('fixture-good')];
   });
+  assert.equal(sdkLoads,2);
   assert.equal(sdkResults[0].status,400);
   assert.equal(sdkResults[0].noRetry,true);
   assert.equal(sdkResults[1].kind,'unconfirmed');

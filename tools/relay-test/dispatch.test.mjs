@@ -35,7 +35,7 @@ function build({route='direct',steps=[unavailable],signal,onCall}={}){
       if(route==='relay')result.headers.set('x-warmth-relay','2');
       return result;
     },
-    BdA:class {
+    ywLoadAnthropic:async()=>class {
       constructor(config){
         this.config=config;
         this.models={list:(request,options)=>{this.options=options;return [{id:'one'}];}};
@@ -115,8 +115,9 @@ for(const route of ['direct','relay','official']){
 {
   const {env}=build();
   const provider=new env.Other('fixture','');
-  assert.equal(provider.client.config.maxRetries,0);
+  assert.equal(provider.client,undefined);
   assert.equal((await provider.probe()).models[0],'one');
+  assert.equal(provider.client.config.maxRetries,0);
   assert.equal(provider.client.options.maxRetries,2);cases++;
 }
 const query={system:'test',purpose:'chat',maxTokens:120,messages:[{role:'user',content:'test'}]};
@@ -137,6 +138,7 @@ for(const route of ['direct','relay']) {
   const {env}=build();
   const other=new env.Other('fixture','test');
   let calls=0;
+  await other.getClient();
   other.client.beta={messages:{stream(){
     calls++;
     return {on(){},finalMessage:async()=>({stop_reason:'end_turn',content:[],usage:{output_tokens:0}})};

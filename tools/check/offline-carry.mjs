@@ -177,9 +177,8 @@ const lookStart='const CHAT_STYLE_COPIES = [\n',lookEnd=']; // chat style copies
 assert.equal(developer.split(lookStart).length,2);
 assert.equal(developer.split(lookEnd).length,2);
 const layout=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+looks.join(',\n')+'\n'+developer.slice(developer.indexOf(lookEnd));
-// Separate from optional warm-up copies. The three fallback UIs were
-// previously part of the atomic entry script. They must survive an upgrade
-// even if the old app never opened any of these screens.
+// Keep previously bundled modules available after upgrade, including
+// when the old app never opened these screens or used this provider.
 const script=await readFile(new URL('index.app.js',root),'utf8');
 const routes=[...script.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
 assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs']);
@@ -194,10 +193,16 @@ for(const [,path,vars] of routes){
   assert.ok(source.includes('export const inputs = '+JSON.stringify(args.join(' '))+';'),path);
   uiFiles.push([path,body.length,createHash('sha256').update(body).digest('hex')]);
 }
-const marker=/^const CLASSIC_VIEW_FILES = \[[^\n]+\];$/m;
+const clientPath='os/models/anthropic.mjs';
+assert.ok(script.includes('import("./'+clientPath+'"+hash)'),clientPath);
+const sdk=await readFile(new URL(clientPath,root));
+assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
+assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
+uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
+const marker=/^const ENTRY_MODULE_FILES = \[[^\n]+\];$/m;
 assert.match(layout,marker);
-const next=layout.replace(marker,'const CLASSIC_VIEW_FILES = '+JSON.stringify(uiFiles)+';');
-console.log(uiFiles.length+' classic route modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
+const next=layout.replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);

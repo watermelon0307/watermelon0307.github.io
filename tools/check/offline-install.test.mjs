@@ -241,7 +241,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path.startsWith('os/classic/')){
+    if(path.startsWith('os/classic/') || path==='os/models/anthropic.mjs'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
@@ -769,7 +769,7 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
       prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
-      for(const [path] of JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]))
+      for(const [path] of JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]))
         prior.set(scope+path,resource(path,bytesOf(path)));
       for(const [path] of JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]))
         prior.set(scope+path,resource(path,bytesOf(path),{'content-type':'image/webp'}));
@@ -904,8 +904,9 @@ async function testPortraits(){
   console.log('✓ green apple artwork checked before activation and reused only when public and intact');
 }
 {
-  const routes=JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]);
-  assert.equal(routes.length,3);
+  const routes=JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
+  assert.equal(routes.length,4);
+  assert.equal(routes.at(-1)[0],'os/models/anthropic.mjs');
   for(const state of ['exact','stale','html','changed']){
     const t=fixture('view-'+state,webcrypto);
     const old=t.stores.get(t.previous);
@@ -926,12 +927,12 @@ async function testPortraits(){
         assert.equal(t.network.filter(p=>p===path).length,Number(state!=='exact'));
       }
     }else{
-      await assert.rejects(t.dispatch('install'),/Incomplete classic view/);
+      await assert.rejects(t.dispatch('install'),/Incomplete entry module/);
       assert.ok(!t.stores.has(current)&&old.has(scope+'index.html'));
       assert.ok(!t.network.includes('index.html'));
     }
   }
-  console.log('✓ classic screens need correct module content and MIME, unchanged copies stay offline');
+  console.log('✓ extracted modules need correct content and MIME, unchanged copies stay offline');
 }
 
 async function testMoments(){
