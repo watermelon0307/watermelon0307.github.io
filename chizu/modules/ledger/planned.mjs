@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {tr} from '../../core/lang.mjs';
 import {html,useState} from '../../core/lib.mjs';
 import {usePane} from '../../core/router.mjs';
@@ -44,7 +45,8 @@ function HistoryLine({e}){
 
 function PlanList({type}){
   const [mode,choose]=useState('due'),[q,setQ]=useState('');
-  const income=type==='in',filter=x=>[L.nameOf(x),L.accOf(x.account)?.title,x.note,x.service].some(t=>t?.toLowerCase().includes(q.trim().toLowerCase()));
+  const income=type==='in',match=textFilter(q);
+  const filter=x=>!match||match([L.nameOf(x),L.accOf(x.account)?.title,x.note,x.service],x.date,x.next);
   const list=mode==='history'?L.pick({type}).filter(e=>e.fixId&&!e.refundOf&&filter(e)):
     L.subs().filter(s=>s.type===type&&(mode==='all'||L.live(s))&&filter(s))
       .sort((a,b)=>+L.live(b)- +L.live(a)||(a.next||'9999').localeCompare(b.next||'9999'));

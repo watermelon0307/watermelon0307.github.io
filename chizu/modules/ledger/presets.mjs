@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import { moneyValue } from './calc.mjs';
 import {html,useState} from '../../core/lib.mjs';
 import {validDate} from './checks.mjs';
@@ -120,10 +121,10 @@ function PresetRow({o,recent,day}){
 }
 export function Presets({bookId,account,day}){
   const [q,find]=useState(''),[tab,switchTab]=useState('mine');
-  const recent=tab==='recent',match=q.toLowerCase().trim();
+  const recent=tab==='recent',match=textFilter(q);
   const list=store.all(recent?'expense':'moneytemplate',{archived:false})
     .filter(o=>allowed(o,bookId)&&(!account||o.account===account)&&(!recent||candidate(o))&&(!match||
-      [L.nameOf(o),o.shop,...(o.tags||[]),o.bookId&&titleOf(store.get(o.bookId))].some(s=>s?.toLowerCase().includes(match))))
+      match([L.nameOf(o),o.shop,...(o.tags||[]),o.bookId&&titleOf(store.get(o.bookId))],o.date)))
     .sort((a,b)=>recent?L.byNew(a,b):b.updatedAt.localeCompare(a.updatedAt));
   const [n,more]=useMore(list.length,30);
   if(!activeTarget(targetOf(bookId,account)))return html`<p class="cz-dim">請確認帳本是否可以編輯。</p>`;

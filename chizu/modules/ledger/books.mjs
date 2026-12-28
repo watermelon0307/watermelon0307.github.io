@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {SharedWishes} from './shared-wishes.mjs';
 import {moneyValue} from './calc.mjs';
 import {checkedLabel,memberIssue} from './bank-model.mjs';
@@ -45,12 +46,12 @@ const shelfGroups=[{v:'all',label:'全部'},{v:'solo',label:'個人'},{v:'shared
 const bookGroup=b=>b.financeProject?'project':b.solo?'solo':'shared';
 function Bookshelf({books,open}){
   const [search,find]=useState(''),[group,select]=useState('all');
-  const q=search.trim().normalize('NFKC').toLowerCase();
+  const match=textFilter(search);
   const rows=settings.get('ledger.bookList',false);
   const visible=books.map((b,i)=>({b,i})).filter(({b})=>{
-    if(bookShut(b))return !q&&group==='all';
+    if(bookShut(b))return !match&&group==='all';
     if(group!=='all'&&group!==bookGroup(b))return false;
-    return !q||[b.title,b.currency,...b.members.map(m=>m.name)].some(x=>x?.normalize('NFKC').toLowerCase().includes(q));
+    return !match||match([b.title,b.currency,...b.members.map(m=>m.name)]);
   });
   // 批量整理，避免每一本都重新讀完整份交易清單；上鎖的帳本不參與比對。
   const lists=new Map(visible.filter(({b})=>!bookShut(b)).map(({b})=>[b.id,[]]));
@@ -58,7 +59,7 @@ function Bookshelf({books,open}){
     if(e.date&&lists.has(e.bookId)&&L.readable(e))lists.get(e.bookId).push(e);
   }
   return html`<div class="le-main">
-    ${(books.length>1||q||group!=='all'||rows)&&html`<div class="le-book-switch">
+    ${(books.length>1||match||group!=='all'||rows)&&html`<div class="le-book-switch">
       <div><${Search} value=${search} onInput=${find} placeholder="找帳本、幣別或成員"/>
         <${IconBtn} n=${rows?'layout-grid':'list'} label=${rows?'顯示封面':'改用清單'}
           onClick=${()=>settings.set('ledger.bookList',rows?undefined:true)}/></div>

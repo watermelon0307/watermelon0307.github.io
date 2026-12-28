@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 // 從兩個帳戶各選一筆流水。在兩邊金額都確認前不動帳本。
 import {store} from '../../core/store.mjs';
 import {html,useState} from '../../core/lib.mjs';
@@ -18,9 +19,8 @@ function Link({rows,cards,close}){
   const [out,pay]=useState(null),[into,pick]=useState(null);
   const [fee,edit]=useState(''),[q,search]=useState(''),[error,warn]=useState('');
   const matches=out?(into?[]:rows.filter(r=>legsAgree(out,r))):rows.filter(r=>r.type==='out');
-  const filter=q.trim().toLowerCase();
-  const found=filter?matches.filter(d=>[L.accOf(d.account)?.title,L.nameOf(d),d.date,d.amount,d.reference?.slice(-4)]
-    .join(' ').toLowerCase().includes(filter)):matches;
+  const filter=textFilter(q);
+  const found=filter?matches.filter(d=>filter([L.accOf(d.account)?.title,L.nameOf(d),d.amount,d.reference?.slice(-4)],d.date)):matches;
   const [n,more]=useMore(found.length,16);
   if(L.veiled())return null;
   if(cards.some(a=>L.accOf(a.id)!==a)||rows.some(r=>!L.editable(r)||store.get(r.id)!==r))return html`<p role="alert">交易或帳單已改變，請重新核對。</p>`;

@@ -21,7 +21,10 @@ await withBrowser(async({open})=>{
   });
   await button('編輯').click();
   const query=p.getByPlaceholder('找原消費、日期、商家或發票');
-  await query.fill('街角木工');
+  await query.fill('不存在的商家');
+  await p.getByText('找不到符合的消費',{exact:true}).waitFor();
+  await query.fill('旧书架 街角');
+  await p.getByText('找不到符合的消費',{exact:true}).waitFor({state:'detached'});
   await button('配對原消費').click();
   await p.locator('.cz-menu').getByText(/舊書架/).first().click();
   await query.fill('');

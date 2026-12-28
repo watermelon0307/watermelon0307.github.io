@@ -18,7 +18,7 @@ const openCheck=action(()=>import('./accounts.mjs'),'openCheck');
 function CheckList({a,range,clear,flagged}){
   const [q,find]=useState(''),[filter,set]=useState(flagged?'flag':'todo');
   const from=range?.from||(filter==='month'?addDays(today(),-29):null);
-  const list=L.pick({account:a.id,q,from,to:range?.to}).filter(e=>filter==='flag'?e.reviewFlag:filter!=='todo'||!e.checked?.[a.id]||e.reviewFlag);
+  const list=L.pick({account:a.id,search:q,from,to:range?.to}).filter(e=>filter==='flag'?e.reviewFlag:filter!=='todo'||!e.checked?.[a.id]||e.reviewFlag);
   const [n,more]=useMore(list.length,40);
   const mark=(e,flag)=>{
     if(!L.editable(e)||store.peek(e.id)!==e)return toast('交易已變動，請重新檢查。');

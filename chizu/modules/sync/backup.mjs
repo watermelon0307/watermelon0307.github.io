@@ -12,7 +12,8 @@ import { zip, unzip, listZip } from '../../fmt/zip.mjs';
 import { keyFrom, lock, unlock, isLocked } from './pack.mjs';
 
 const enc = new TextEncoder(), J = (v) => enc.encode(JSON.stringify(v)), P = (b) => JSON.parse(new TextDecoder().decode(b)), NOT = /^(plugin\.ok$|log\.|sync\.|push\.|backup\.|remind\.(last|hush)$|space(\.|$)|focus\.now$|tab(s?)$|split|persist$|samples\.at$|ai\.(draft|usage)$)/;
-const permitSetting=(k,wallet)=>!NOT.test(k)&&(!k.startsWith('ledger.')||wallet&&CONF.includes(k));
+// 快速建立可能含未核對的收支。不要帶進備份，也不要讓舊檔覆蓋本機草稿。
+const permitSetting=(k,wallet)=>k!=='cap.draft'&&!NOT.test(k)&&(!k.startsWith('ledger.')||wallet&&CONF.includes(k));
 export const prefs = (wallet=false) => Object.fromEntries(Object.entries(settings.dump()).filter(([k])=>permitSetting(k,wallet)).map(([k,v])=>[k,localPermission(k,v)]));
 export const hasWallet=()=>KINDS.some(k=>store.count(k)||store.all(k,{trash:true}).length);
 const walletVersion=v=>moneyId(v.obj)||moneyRecord(v.data);

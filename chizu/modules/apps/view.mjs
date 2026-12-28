@@ -6,6 +6,8 @@ import { usePane } from '../../core/router.mjs';
 import { Page, Search, Icon, IconBtn, Btn, Seg, Input, Empty, menu, dialog, prompt, confirm, toast, cx, usePress } from '../../core/ui.mjs';
 import { entry, entries, hitEntry } from '../../core/entries.mjs';
 import { itemMenu } from '../../shell/nav-edit.mjs';
+import { booting } from '../../shell/state.mjs';
+import { LIST } from '../index.mjs';
 import { openPalette } from '../../shell/palette.mjs';
 import { recents, isSimple, simple } from './module.mjs';
 import * as T from './tree.mjs';
@@ -53,15 +55,20 @@ const more = (pane) => [{ label: '新增分類', icon: 'plus', run: async () => 
 export default function Apps({ path }) { return path[0] === 'manage' ? html`<${Manage} />` : html`<${Center} />`; }
 function Center() {
   regSig.value; const pane = usePane(), [q, setQ] = useState(''), k = q.trim().toLowerCase(), view = T.viewNow(), box = useRef(), [tipBox, tip] = useTip();
-  const tree = T.appTree(), rec = recents().map(entry).filter(Boolean).slice(0, pane.size === 'narrow' ? 4 : 8), found = k ? entries().filter((e) => hitEntry(e, k)) : [], off = k ? [...modules.values()].filter((m) => !m.hidden && !isOn(m.id) && (m.name + m.desc + (m.keywords || '')).toLowerCase().includes(k)) : [];
+  // 尚在下載的入口沿用原位置，避免指尖下的備忘錄突然換成錢包。
+  const waiting = booting.value;
+  const pending = id => !modules.has(id) && LIST.includes(id);
+  const tree = T.appTree(waiting ? pending : null), rec = recents().map(entry).filter(Boolean).slice(0, pane.size === 'narrow' ? 4 : 8), found = k ? entries().filter((e) => hitEntry(e, k)) : [], off = k ? [...modules.values()].filter((m) => !m.hidden && !isOn(m.id) && (m.name + m.desc + (m.keywords || '')).toLowerCase().includes(k)) : [];
   useTiles(box, { off: !!k, onMove: (id, sec, before) => T.moveApp(id, sec, before), onInto: (id, on) => { const { id: f, undo } = T.stackApp(id, on); if (f) undone(`放進「${T.folders().find((x) => x.id === f)?.name || '資料夾'}」`, undo); } });
-  const tiles = (l, top) => l.map((e) => (e.folder ? html`<${Folder} key=${e.id} f=${e} view=${view} />` : html`<${Tile} key=${e.id} e=${e} view=${view} top=${top} tip=${tip} />`));
+  const tiles = (l, top) => l.map((e) => (e.pending
+    ? html`<span class="ap-t ap-wait" key=${e.id} aria-hidden="true"><i class="ap-i"/><span/></span>`
+    : e.folder ? html`<${Folder} key=${e.id} f=${e} view=${view} />` : html`<${Tile} key=${e.id} e=${e} view=${view} top=${top} tip=${tip} />`));
   return html`<${Page} title="應用中心" wide actions=${html`<${ViewSeg} />`} more=${() => more(pane)}><div class=${cx('ap', 'v-' + view)} ref=${box}>
     <${Search} value=${q} onInput=${setQ} placeholder="搜尋應用與功能" onEnter=${() => { if (found[0]) pane.go(found[0].href); else if (k) openPalette(q); }} />
     ${k ? html`${found.length > 0 && html`<section class="ap-s"><div class=${'ap-g is-' + view}>${tiles(found)}</div></section>`}
       ${off.length > 0 && html`<${Empty} small icon="eye-slash" title=${`${off.map((m) => m.name).join('、')}收起來了`} action=${html`<${Btn} onClick=${() => off.forEach((m) => setOn(m.id, true))}>打開</${Btn}>`} />`}
       ${!found.length && !off.length && html`<${Empty} small icon="search" title=${`沒有「${q}」這個功能`} />`}<button type="button" class="ap-all" onClick=${() => openPalette(q)}><${Icon} n="search" />在全部內容裡找「${q}」<${Icon} n="caret-right" /></button>`
     : html`${rec.length > 2 && html`<section class="ap-s is-rec"><h2>最近使用</h2><div class="ap-g is-icon">${rec.map((e) => html`<${Tile} key=${e.id} e=${e} view="icon" tip=${tip} />`)}</div></section>`}
-      <div class="ap-ss">${tree.map((s, i) => html`<section class="ap-s" key=${s.id}><h2>${s.name}<${IconBtn} n="dots-three" size="s" label=${`「${s.name}」的選項`} onClick=${(e) => secMenu(e.currentTarget, s, i, tree.length)} /></h2><div class=${'ap-g is-' + view} data-sec=${s.id} data-axis=${view === 'icon' || view === 'card' ? 'grid' : 'y'}>${tiles(s.items, true)}${!s.items.length && html`<p class="ap-none">把功能拖進來</p>`}</div></section>`)}</div>`}
+      <div class="ap-ss" aria-busy=${String(waiting)}>${tree.map((s, i) => html`<section class="ap-s" key=${s.id}><h2>${s.name}<${IconBtn} n="dots-three" size="s" label=${`「${s.name}」的選項`} onClick=${(e) => secMenu(e.currentTarget, s, i, tree.length)} /></h2><div class=${'ap-g is-' + view} data-sec=${s.id} data-axis=${view === 'icon' || view === 'card' ? 'grid' : 'y'}>${tiles(s.items, true)}${!s.items.length && html`<p class="ap-none">把功能拖進來</p>`}</div></section>`)}</div>`}
     ${tipBox}</div></${Page}>`;
 }

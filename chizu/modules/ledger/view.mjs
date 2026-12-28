@@ -121,7 +121,9 @@ function Open({ path, query }) {
   const actions = html`${search && html`<${IconBtn} n="search" label="找收支" on=${find} onClick=${()=>{setFind(!find);setQ('');}}/>`}
     ${tab==='stats'&&monthly&&html`<${Btn} class="le-page-add le-month-review" size="s" icon="calendar-check" title="月度核對" aria-label="月度核對" onClick=${()=>pane.go(at('closing'))}>月度核對</${Btn}>`}
     ${add && html`<${Btn} kind="primary" icon="plus" class="le-page-add" title=${add[0]} aria-label=${add[0]} onClick=${add[1]}>${addLabel}</${Btn}>`}`;
-  const tabs = search && find ? html`<div class="le-find-controls"><${Search} auto value=${q} onInput=${setQ} placeholder="名稱、店家、標籤、備註" /><${Btn} kind="plain" onClick=${()=>{setFind(false);setQ('');}}>取消</${Btn}></div>` :
+  const tabs = search && find ? html`<div class="le-find-controls"><${Search} auto value=${q} onInput=${setQ} placeholder="名稱、店家、標籤、備註" /><${Btn} kind="plain" onClick=${()=>{setFind(false);setQ('');}}>取消</${Btn}>
+      ${!q.trim()&&html`<small class="cz-dim">用空格組合條件，例如「2026.12 書店」。</small>`}
+    </div>` :
     monthly ? html`<${MonthNav} compact=${tab==='closing'} full m=${m} go=${goM} />` : null;
   const main = () => {
     if (search && find && q.trim()) return html`<${Found} q=${q}/>`;
@@ -181,13 +183,16 @@ function Open({ path, query }) {
 
 // 找的時候不分月份，全部一起找
 function Found({ q }) {
-  const l = L.pick({ q }), t = L.total(l), start=useRef();
+  const l = L.pick({ search:q }), t = L.total(l), start=useRef();
   useLayoutEffect(()=>{
     const scroll=start.current?.closest('.cz-pb');
     if(scroll)scroll.scrollTop=0;
   },[q]);
-  if (!l.length) return html`<div ref=${start}><${Empty} face="search" icon="search" title="找不到這樣的收支" text="換一個短一點的詞試試。" /></div>`;
-  return html`<div class="le-main" ref=${start}><div class="le-tags" role="status"><span class="cz-side">${l.length} 筆・支出 ${L.fmt(t.out)}${t.in ? `・收入 ${L.fmt(t.in)}` : ''}</span></div><${EntryPages} key=${q} list=${l} search/></div>`;
+  if (!l.length) return html`<div ref=${start}><${Empty} face="search" icon="search" title="找不到這樣的收支" text="試著少輸入一個詞，或用空格分開店家和品名。" /></div>`;
+  const missingAll=t.miss>0&&t.miss===l.filter(e=>e.type!=='move').length;
+  return html`<div class="le-main" ref=${start}><div class="le-tags" role="status"><span class="cz-side">${l.length} 筆${missingAll?'':`・支出 ${L.fmt(t.out)}`}${t.in ? `・收入 ${L.fmt(t.in)}` : ''}</span></div>
+    ${t.miss>0&&html`<p class="cz-dim" role="status">有 ${t.miss} 筆外幣還沒設匯率，沒有算進來</p>`}
+    <${EntryPages} key=${q} list=${l} search=${q}/></div>`;
 }
 function Records({ m, keep, at }) {
   const pane = usePane(), [from, to] = L.monthSpan(m), all = L.pick({ from, to }), list = L.pick({ from, to, cat: keep.cat, account: keep.acc, project: keep.project, tag: keep.tag, shop: keep.shop, ...(keep.need && { need: keep.need === '1' }), ...(keep.fixed && { fixed: keep.fixed === '1' }), ...(keep.project && { from: undefined, to: undefined }) }), wide = pane.size === 'wide', cats = L.byCat(all).slice(0, 6), any = store.count('expense') > 0, tags = [keep.cat && L.catOf(keep.cat).name, keep.acc && titleOf(L.accOf(keep.acc) || {}), keep.project && titleOf(store.get(keep.project) || {}), keep.tag && '#' + keep.tag, keep.shop, keep.need && (keep.need === '1' ? '必要' : '想要'), keep.fixed && (keep.fixed === '1' ? '固定支出' : '浮動支出')].filter(Boolean);

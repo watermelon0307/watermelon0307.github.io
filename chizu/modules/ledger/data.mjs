@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {batch} from '../../core/lib.mjs';
 import {fold} from '../../text/hans.mjs';
 import {exchange,planKinds,priceContext,pricePlan,savedValue,movement,rawPlan} from './plan-currency.mjs';
@@ -150,14 +151,19 @@ export const nameOf = (e) => e.title || (e.settle ? '還錢' : e.type === 'move'
 export const personal = (e) => { if (isPoint(e.currency)) return false; if(e.kind==='lbook')return !bookShut(e);
   if (!e.bookId) return true; const b = bookOf(e.bookId); if (!b || b.deletedAt || b.count === false || b.financeProject) return false; return e.settle ? e.settle.from === b.me || e.settle.to === b.me : mine(e) > 0; };
 /** 挑出一段時間的紀錄。book 給 id 只看那一本，沒給就是自己的收支 */
-export function pick({ from, to, type, cat, account, project, q, book, tag, shop, need, fixed } = {}) {
-  const s=q?.trim().toLowerCase(),all=store.all('expense',{archived:false});
+export function pick({ from, to, type, cat, account, project, q, search, book, tag, shop, need, fixed } = {}) {
+  // q 是既有工具的單欄字串查詢。畫面傳 search 才用跨欄搜尋，不擴大工具讀取的範圍。
+  const s=q?.trim().toLowerCase(),match=textFilter(search),all=store.all('expense',{archived:false});
   const source=account?atAccount(all,account):all;
   return source.filter(e=>{
     const d=accountDay(e,account);
     if(!d||from&&d<from||to&&d>to||!readable(e))return false;
     if(book?e.bookId!==book:!account&&!personal(e))return false;
-    return (!tag || e.tags?.includes(tag)) && (!shop || e.shop === shop) && (need == null || (e.type === 'out' && needOf(e) === need)) && (fixed == null || (e.type === 'out' && !!e.fixId === fixed)) && (!type || e.type === type) && (!cat || catOf(e.category, e.type).id === cat) && (!project || e.projectId === project) && (!s || [e.title, e.shop, e.note, e.invoice, ...(e.categoryPath||[]), ...(e.items||[]).map(x=>x.name), catOf(e.category, e.type).name, ...(e.tags || [])].some((x) => String(x || '').toLowerCase().includes(s)));
+    const include=(!tag || e.tags?.includes(tag)) && (!shop || e.shop === shop) && (need == null || (e.type === 'out' && needOf(e) === need)) && (fixed == null || (e.type === 'out' && !!e.fixId === fixed)) && (!type || e.type === type) && (!cat || catOf(e.category, e.type).id === cat) && (!project || e.projectId === project);
+    if(!include||(!s&&!match))return include;
+    const fields=[e.title, e.shop, e.note, e.invoice, ...(e.categoryPath||[]), ...(e.items||[]).map(x=>x.name), catOf(e.category, e.type).name, ...(e.tags || [])];
+    if(s&&!fields.some(x=>String(x||'').toLowerCase().includes(s)))return false;
+    return !match||match(fields,d);
   }).sort(account?byAccountDay(account):byNew);
 }
 export function total(list) { const r = { out: 0, in: 0, net: 0, miss: 0, n: list.length }; for (const e of list) { if (e.type === 'move') continue; const v = inBase(e); if (v == null) { r.miss++; continue; } if (e.refundOf) r.out -= v; else r[e.type === 'in' ? 'in' : 'out'] += v; } r.net = r.in - r.out; return r; }

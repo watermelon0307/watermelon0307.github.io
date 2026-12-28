@@ -108,6 +108,23 @@ await withBrowser(async({open})=>{
     assert.doesNotMatch(await p.locator('.le-spend-map').innerText(),/已標記|依我的|搜尋地點|未標記|所有區域/);
     assert.deepEqual(await overflow(p),[]);
     assert.deepEqual(p.errors,[]);
+    // 篩選筆數與總數的位置不能對調，商家和品名保留原文。
+    await p.evaluate(async()=>{
+      const [L,R]=await Promise.all(['data','review-data'].map(n=>import('/chizu/modules/ledger/'+n+'.mjs')));
+      const draft={category:'study',date:'2026-12-26',type:'out',account:L.accounts()[0].id,shop:'花園'};
+      R.enqueue([{...draft,title:'小樹',amount:45},{...draft,title:'貼紙',amount:29}],'bank');
+      location.hash='#/ledger/review';
+    });
+    const prefix={en:'To review',ja:'確認待ち',ko:'확인 대기'}[lang];
+    const suffix={en:'',ja:' 件',ko:'건'}[lang];
+    const count=p.locator('.le-review h2').first();
+    await count.waitFor();
+    assert.equal(await count.innerText(),prefix+' · 2'+suffix);
+    await p.locator('.le-review input').first().fill('2026.12 小树');
+    await p.locator('.le-check-row').getByText('花園',{exact:true}).first().waitFor();
+    assert.equal(await count.innerText(),prefix+' · 1 / 2'+suffix);
+    assert.deepEqual(await overflow(p),[]);
+    assert.deepEqual(p.errors,[]);
     await p.context().close();
   }
 });

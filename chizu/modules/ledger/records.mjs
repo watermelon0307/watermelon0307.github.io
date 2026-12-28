@@ -3,7 +3,8 @@ import {html,useLayoutEffect,useRef,useState} from '../../core/lib.mjs';
 import {fmtDate,today} from '../../core/time.mjs';
 import {IconBtn,Icon} from '../../core/ui.mjs';
 import {Entry} from './parts.mjs';
-import {byDay,total,fmt,accountDay} from './data.mjs';
+import {byDay,total,fmt,accountDay,veiled} from './data.mjs';
+import {hitField} from './text-filter.mjs';
 
 function Pager({page,list,onPage,anchor,size,account}){
   const count=Math.ceil(list.length/size);
@@ -45,8 +46,15 @@ export function RecordPages({list,show,size=60,bottom=true,reveal,account}){
     ${bottom&&html`<${Pager} account=${account} page=${page} list=${list} size=${size} onPage=${onPage}/>`}`;
 }
 
-export function EntryPages({list,search=false,account}){
-  const entries=items=>html`<div>${items.map(e=>html`<${Entry} key=${e.id} e=${e} account=${account} day=${search}/>`)}</div>`;
+export function EntryPages({list,search='',account}){
+  const year=search&&today().slice(0,4), hit=search&&!veiled()&&hitField(search);
+  const detail=e=>{
+    if(!hit)return '';
+    const fields=[e.shop,...(e.tags||[]).map(x=>'#'+x),...(e.items||[]).map(x=>x.name),...(e.categoryPath||[]),e.note];
+    return [...new Set(fields.filter(x=>x&&x!==e.title&&hit(x)))].slice(0,3).join('・');
+  };
+  const entries=items=>html`<div>${items.map(e=>html`<${Entry} key=${e.id} e=${e} account=${account}
+    day=${!!search} year=${search&&e.date.slice(0,4)!==year} detail=${detail(e)}/>`)}</div>`;
   // 一日若跨頁，日小計不會因為切頁而變成部分金額。
   const sums=search?null:new Map(byDay(list,account));
   const show=rows=>{

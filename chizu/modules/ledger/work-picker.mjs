@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {html,useState} from '../../core/lib.mjs';
 import {store} from '../../core/store.mjs';
 import {isOn} from '../../core/registry.mjs';
@@ -20,7 +21,8 @@ function Picker({owner,apply,close}){
   const [picked,select]=useState(()=>new Map()),[limit,more]=useState(20);
   if(!available(owner))return null;
   const rows=sessions(),summary=workTotal(rows,picked);
-  const word=q.trim().toLowerCase(),list=rows.filter(r=>r.day>=from&&r.day<=to&&(r.title+' '+r.project).toLowerCase().includes(word));
+  const match=textFilter(q);
+  const list=rows.filter(r=>r.day>=from&&r.day<=to&&(!match||match([r.title,r.project],r.day)));
   const hidden=picked.size-list.filter(r=>picked.has(r.id)).length;
   const toggle=r=>select(prev=>{
     const next=new Map(prev);

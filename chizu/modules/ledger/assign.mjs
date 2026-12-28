@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 // 補帳戶先選帳，再核對變動。保留目前餘額的選項會明列新的期初金額。
 import {html,useLayoutEffect,useRef,useState} from '../../core/lib.mjs';
 import {Btn,Icon,Search,Seg,Select,sheet,toast} from '../../core/ui.mjs';
@@ -74,8 +75,8 @@ function Assign({initial,close,range}){
     if(item?.id)change(item.id);
   };
   const currency=a?.currency||L.base(),same=all.filter(e=>sameCurrency(e,currency));
-  const word=q.trim().toLowerCase();
-  const list=word?same.filter(e=>[L.nameOf(e),e.date,e.shop,e.note,e.amount,...(e.tags||[])].some(v=>v!=null&&String(v).toLowerCase().includes(word))):same;
+  const match=textFilter(q);
+  const list=match?same.filter(e=>match([L.nameOf(e),e.shop,e.note,e.amount,...(e.tags||[])],e.date)):same;
   const toggle=rows=>{
     const next=new Set(selected),all=rows.every(e=>next.has(e));
     for(const e of rows)all?next.delete(e):next.add(e);

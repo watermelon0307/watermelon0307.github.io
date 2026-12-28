@@ -247,8 +247,10 @@
 
 .le-loading {display:grid;place-items:center;min-height:120px;color:var(--tone)}
 
+.le-row-t small.le-found-detail { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; white-space:normal; overflow-wrap:anywhere; }
 .le-find-controls { display:grid; grid-template-columns:minmax(0,1fr) auto; width:100%; min-width:0; gap:6px; align-items:center; }
 .le-find-controls > :first-child { min-width:0; }
+.le-find-controls > small { grid-column:1 / -1; white-space:normal; overflow-wrap:anywhere; }
 .le-pager { display:flex; justify-content:center; align-items:center; gap:8px; scroll-margin-block-start:6px; border-radius:var(--r-l); }
 .le-pager label { position:relative; display:flex; align-items:center; justify-content:center; gap:6px; min-height:42px; padding-inline:12px; border-radius:var(--r-l); background:var(--surface); color:var(--ink-2); border:1px solid var(--line-2); font:inherit; font-variant-numeric:tabular-nums; font-size:var(--fs-s); }
 .le-pager label:focus-within { outline:2px solid currentColor; outline-offset:2px; }

@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -13,8 +14,8 @@ export const choosePath=(type,id,change)=>sheet(({close})=>html`<${PathPicker} i
 function PathPicker({type,id,pick}) {
   const [q,set]=useState(''),[cat,sel]=useState(id||''),[sub,choose]=useState(''),[newSub,create]=useState(''),[newItem,edit]=useState('');
   const roots=L.cats(type), names=new Map(roots.map(c=>[c.id,c.name]));
-  const all=[...paths,...custom()].filter(x=>names.has(x.id)), match=x=>[names.get(x.id),x.sub,x.item].join(' ').toLowerCase().includes(q.trim().toLowerCase());
-  const list=all.filter(x=>q.trim()?match(x):x.id===cat&&(!sub||x.sub===sub));
+  const all=[...paths,...custom()].filter(x=>names.has(x.id)), match=textFilter(q);
+  const list=all.filter(x=>match?match([names.get(x.id),x.sub,x.item]):x.id===cat&&(!sub||x.sub===sub));
   const branches=[...new Set(all.filter(x=>x.id===cat).map(x=>x.sub))];
   const save=()=>{
     const p={id:cat,sub:newSub.trim()||sub,item:newItem.trim()};

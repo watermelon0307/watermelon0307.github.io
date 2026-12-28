@@ -34,19 +34,36 @@ defineCommand({ id: 'dark', title: '切換日夜', icon: 'moon-stars', keywords:
 defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u', tip: true, keywords: 'UI 介面 主題 佈景 顏色 毛玻璃 圓角 字體', anywhere: true, run: openLook });
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
-// 正在啟動芝芝時也可能切進錢包。提早取得樣式和程式，仍等模組註冊後才顯示帳本。
-let walletPrepared = false;
-effect(() => {
-  if (walletPrepared || route.value.id !== 'ledger') return;
-  walletPrepared = true;
-  loadCSS(new URL('../modules/ledger/style.css', import.meta.url).href);
-  if (document.documentElement.hasAttribute('data-ledger-launch')) return;
-  // 這幾個檔案都是 view 的直接相依項，提早排入同一輪下載。文字辨識和分頁仍按需載入。
-  for (const name of ['view','data','home','form','capture']) {
+// 在模組註冊前先下載目前畫面需要的程式，只有進入該頁時才執行。
+function preload(root, scripts) {
+  for (const name of scripts) {
     const link = document.createElement('link');
     link.rel = 'modulepreload';
-    link.href = new URL(`../modules/ledger/${name}.mjs`, import.meta.url).href;
+    link.href = new URL(`../${root}/${name}.mjs`, import.meta.url).href;
     document.head.append(link);
+  }
+}
+const prepared = new Set();
+effect(() => {
+  const { id, path, query } = route.value;
+  // 從餘溫開備忘錄時只需便箋，等到查看筆記清單或內文才下載編輯工具。
+  if (id === 'notes' && !path.length && query.view === 'memo') return;
+  if (id === 'notes' && path[0] && path[0] !== 'folder' && !prepared.has('editor')) {
+    prepared.add('editor');
+    preload('modules/notes', ['page']);
+    preload('editor', ['index','editor','layer']);
+  }
+  if ((id !== 'notes' && id !== 'ledger') || prepared.has(id)) return;
+  prepared.add(id);
+  loadCSS(new URL(`../modules/${id}/style.css`, import.meta.url).href);
+  if (id === 'ledger') {
+    // 獨立入口由 boot.js 預載。文字辨識和各分頁仍按需載入。
+    if (!document.documentElement.hasAttribute('data-ledger-launch')) preload('modules/ledger', ['view','data','home','form','capture']);
+  } else {
+    // 只看清單時不需整套編輯工具。
+    loadCSS(new URL('../editor/editor.css', import.meta.url).href);
+    preload('modules/notes', ['view','list']);
+    preload('editor', ['view','rows']);
   }
 });
 await loadLang();
