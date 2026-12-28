@@ -148,8 +148,8 @@
     }
     function channelOf(c) { var L = inst.__live, v = L && L.convOf[c.key]; return v && v.settings && v.settings.branchOf ? v : null; }
     // 話題頻道：整條刪掉（主線和其他頻道不動），不會留下一條空的分頁
-    function dropChannel(c, forget) {
-      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/channel/delete', { body: { forget: !!forget } }).then(function (r) {
+    function dropChannel(c, forget, check) {
+      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/channel/delete', { body: { forget: !!forget, check: check } }).then(function (r) {
         var CS = syncOf(); if (CS && CS.drop) { try { CS.drop(c.id); } catch (er) { /* 略過 */ } }
         unhide(c.id);
         var L = inst.__live, s = inst.state, root = L.keyOfConv[r.root];
@@ -160,9 +160,9 @@
         });
       });
     }
-    function doDelete(c, forget) {
-      if (channelOf(c)) return dropChannel(c, forget);
-      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/wipe', { body: { forget: !!forget } }).then(function (r) {
+    function doDelete(c, forget, drop, check) {
+      if (drop) return dropChannel(c, forget, check);
+      return W.api('/api/conversations/' + encodeURIComponent(c.id) + '/wipe', { body: { forget: !!forget, check: check } }).then(function (r) {
         if (r && r.ok === false) throw new Error(r.error || '刪除失敗');
         var CS = syncOf(); if (CS && CS.drop) { try { CS.drop(c.id); } catch (er) { /* 略過 */ } }   // 還沒送出的營運備份一起丟掉
         hide(c.id);
@@ -237,15 +237,26 @@
         '<p id="wxm-dp">這段對話的 ' + (c.count || '所有') + (c.count ? ' 則' : '') + '訊息會全部清掉，<strong>刪了不能復原</strong>。<br>' + (room ? '這條頻道會一起收掉，主線和其他頻道不受影響。' : esc(c.name) + ' 這個角色不會被刪，之後從通訊錄點 TA 就能重新開始聊。') + '</p>' + opsNote() +
         '<label class="wxm-chk"><input type="checkbox" id="wxm-fg"><span>也讓 TA 忘掉從這段對話記住的事<small>不勾的話，「記憶」裡 TA 記得的事會留著</small></span></label>' +
         '<div class="wxm-btns"><button type="button" data-d="x">取消</button><button type="button" class="red" data-d="ok">刪除</button></div></div>', true, back);
+      var ok = el.querySelector('[data-d="ok"]'), check;
+      ok.disabled = true; ok.textContent = '核對中…';
+      W.api('/api/conversations/' + encodeURIComponent(c.id) + '/removal' + (room ? '?drop=1' : '')).then(function (r) {
+        if (!modal || modal.el !== el) return;
+        var cv = inst.__live && inst.__live.convOf[c.key];
+        if (!r || !r.check || r.id !== c.id || r.branch !== !!room || !cv || cv.id !== c.id ||
+            (cv.title && r.title !== cv.title) || (r.actor && r.actor !== cv.members[0])) throw Error('聊天已變動，請重新開啟。');
+        check = r.check; ok.disabled = false; ok.textContent = '刪除';
+      }).catch(function (er) {
+        if (modal && modal.el === el) { closeModal(); W.toast('請重新確認：' + er.message); }
+      });
       el.addEventListener('click', function (e) {
-        var b = e.target.closest('[data-d]'); if (!b) return;
+        var b = e.target.closest('[data-d]'); if (!b || b.disabled || !modal || modal.el !== el) return;
         if (b.getAttribute('data-d') === 'x') { closeModal(); return; }
         var fg = el.querySelector('#wxm-fg'), btns = el.querySelectorAll('.wxm-btns button');
         Array.prototype.forEach.call(btns, function (x2) { x2.disabled = true; });
         b.textContent = '刪除中…';
-        doDelete(c, fg && fg.checked).then(closeModal, function (er) {
-          Array.prototype.forEach.call(btns, function (x2) { x2.disabled = false; });
-          b.textContent = '刪除';
+        function done() { if (modal && modal.el === el) closeModal(); }
+        doDelete(c, fg && fg.checked, !!room, check).then(done, function (er) {
+          done();
           W.toast('沒有刪掉：' + (er && er.message ? er.message : '連線失敗'));
         });
       });

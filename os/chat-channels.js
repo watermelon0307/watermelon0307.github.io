@@ -181,7 +181,7 @@
         (r.main ? '<p class="xm-note">主線選「只看不記」或「完全隔離」時，' + esc(nameOf(who)) + '主動找你、通話裡說的也一起照這個方式。</p>' : '') +
         '<div class="xm-row">' + (r.main ? '<button type="button" class="xm-btn" data-xm="close">取消</button>' : '<button type="button" class="xm-btn bad" data-xm="del">刪除頻道</button>') + '<button type="button" class="xm-btn p" data-xm="save">儲存</button></div>', r.title, function (k, b) {
         if (k === 'mem') { pickMem(panel, b); return; }
-        if (k === 'del') { openDelete(who, r); return; }
+        if (k === 'del') { openDelete(who, r, panel, b); return; }
         if (k !== 'save') return;
         var body = {}, mem = memPicked(panel);
         if (!r.main) { var name = nameIn(panel); if (!name) { flash('頻道名稱不能空白'); return; } if (name !== r.title) body.title = name; }
@@ -195,22 +195,27 @@
       try { CS = window.top.YWChatSync; on = !!(CS && (CS.active ? CS.active() : true)); } catch (e) { on = false; }
       return on ? '<p class="xm-note">已經送到餘溫伺服器、給安全審核與客服用的聊天備份不會跟著刪除，會依「聊天內容與安全」的說明保留；還沒送出的部分會一起刪掉。</p>' : '';
     }
-    function openDelete(who, r) {
-      api(r.id, '/channel').then(function (n) {
-        if (inst.state.who !== who) return;
+    function openDelete(who, r, parent, button) {
+      if (button.disabled) return;
+      button.disabled = true;
+      var same = function () { return parent.isConnected && !parent.classList.contains('out') && inst.state.who === who; };
+      api(r.id, '/removal?drop=1&counts=1').then(function (n) {
+        if (!same()) return;
+        if (!n || !n.check || !n.branch || n.id !== r.id || n.actor !== r.c.members[0] || n.title !== r.c.title)
+          throw Error('頻道已變動，請重新開啟。');
         var panel = X().openSheet(head('刪除「' + r.title + '」？', (n.messages ? '這裡的 ' + n.messages + ' 則訊息會真的刪掉，找不回來。' : '這條頻道還沒有訊息。') + '主線和其他頻道不受影響。') +
           (n.memories ? '<label class="xch-fg"><input type="checkbox" data-in="forget"><span>' + esc(nameOf(who)) + '從這裡記住的 ' + n.memories + ' 件事也一起忘掉</span></label>' : '') + (n.messages ? opsNote() : '') +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">刪除</button></div>', '刪除頻道', function (k, b) {
           if (k !== 'ok') return;
           var fg = panel.querySelector('[data-in="forget"]');
-          send(panel, b, function () { return api(r.id, '/channel/delete', { body: { forget: !!(fg && fg.checked) } }).then(function (x) {
+          send(panel, b, function () { return api(r.id, '/channel/delete', { body: { forget: !!(fg && fg.checked), check: n.check } }).then(function (x) {
             try { var CS = window.top.YWChatSync; if (CS && CS.drop) CS.drop(r.id); } catch (e) { /* 沒有這個功能就略過 */ }
             var here = convOf(inst.state.who), leave = here && here.id === r.id;
             if (leave) go(x.root);
             return reload().then(function () { X().closeSheet(); flash('已刪除「' + r.title + '」' + (x.forgot ? '，也忘掉了 ' + x.forgot + ' 則記憶' : '')); });
           }); }, '沒有刪掉');
         });
-      }, function (e) { flash('讀不到這條頻道：' + e.message); });
+      }).catch(function (e) { if (same()) flash('讀不到這條頻道：' + e.message); }).finally(function () { button.disabled = false; });
     }
 
     // ---------- 移到頻道 ----------

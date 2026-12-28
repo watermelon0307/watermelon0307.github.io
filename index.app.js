@@ -18776,13 +18776,69 @@ function ywKeepMemories(db,id,key=null) {
   return JSON.parse(keep);
 }
 // 真的刪掉：訊息、版本、摘要、待辦的回覆都不留。主線不能刪（主動訊息、通話、其他 App 都靠它）。
-async function ywDropChannel(e,id,{forget=false}={}) {
+// Confirmation belongs to one open database, profile, room and action.
+// Keep no message bodies. The revision also catches edits, removals and
+// variant switches that can leave a conversation's last timestamp intact.
+const ywRemovalChecks = new WeakMap();
+function ywRemovalState(e,id,drop) {
+  const room=Xn(e.db,id,"route");
+  if (!room) throw ywRoomFail(404,"找不到這段對話");
+  const branch=room.type==="direct" && !!room.settings?.branchOf;
+  if (drop&&!branch) throw ywRoomFail(400,"主線不能刪除");
+  return {id,title:room.title,branch,actor:room.type==="direct"?room.members[0]:null,
+    stamp:JSON.stringify([ywEditScope(e),id,drop,room.type,room.members,room.title,
+      room.settings?.branchOf,e.db.raw.messageRevision])};
+}
+function ywPrepareRemoval(e,c) {
+  c.header("Cache-Control","private, no-store");
+  if(!ywRoleRequest(e,c.req.raw)()) throw ywRoomFail(409,"請重新確認帳號");
+  const id=c.req.param("id"), drop=c.req.query("drop")==="1";
+  const {stamp,...target}=ywRemovalState(e,id,drop);
+  const raw=e.db.raw, now=Date.now(), check=Ze("rm_");
+  let tickets=ywRemovalChecks.get(raw);
+  if (!tickets) ywRemovalChecks.set(raw,tickets=new Map());
+  for(const [k,row] of tickets)if(row.until<=now)tickets.delete(k);
+  while(tickets.size>=16)tickets.delete(tickets.keys().next().value);
+  tickets.set(check,{stamp,until:now+120000,memory:raw.asrRevision});
+  const counts=drop&&c.req.query("counts")==="1"?ywChannelStats(e,id):null;
+  return {...target,...counts,check};
+}
+async function ywConfirmRemoval(e,c,drop) {
+  const id=c.req.param("id"), raw=e.db.raw, current=ywRoleRequest(e,c.req.raw);
+  const stale=()=>ywRoomFail(409,"聊天或存檔有更新，請關閉後重新確認。");
+  if(!current())throw stale();
+  const start=ywRemovalState(e,id,drop);
+  const body=await c.req.json().catch(()=>null);
+  // Legacy channel clients send {} to keep memories. A missing, damaged
+  // or unrecognized payload never means permission to erase a conversation.
+  if (!body || typeof body!=="object" || Array.isArray(body) ||
+      !(typeof body.forget==="boolean" || drop&&!Object.keys(body).length))
+    throw ywRoomFail(400,"請確認是否保留記憶");
+  const forget=body.forget===true;
+  let proof;
+  if (Object.hasOwn(body,"check")) {
+    const tickets=ywRemovalChecks.get(raw);
+    proof=tickets?.get(body.check);
+    if (!proof || proof.stamp!==start.stamp) throw stale();
+    tickets.delete(body.check);
+  }
+  const validate=()=>{
+    if(!current() || e.db.raw!==raw || proof&&(proof.until<=Date.now() ||
+       forget&&proof.memory!==raw.asrRevision) || start.stamp!==ywRemovalState(e,id,drop).stamp)throw stale();
+  };
+  validate();
+  if (drop) return ywDropChannel(e,id,{forget,validate});
+  if (ywRoomBusy(e,id)) throw ywRoomFail(409,"請先停止回覆，再重新確認。");
+  return ywWipeConv(e,id,{forget});
+}
+async function ywDropChannel(e,id,{forget=false,validate}={}) {
   const {db}=e, conv=Xn(db,id);
   if(!conv)throw ywRoomFail(404,"找不到這條頻道");
   if(conv.type!=="direct"||!conv.settings.branchOf)throw ywRoomFail(400,"主線不能刪除");
   ywStopConversation(id);
   for(let i=0;i<40&&ywRoomBusy(e,id);i++)await new Promise(done=>setTimeout(done,100));
   if(ywRoomBusy(e,id))throw ywRoomFail(409,"TA 還在回覆，等說完再刪");
+  validate?.();
   const root=ywBranchRoot(db,conv)||conv.settings.branchOf, owner=conv.members[0], at=e.now().getTime();
   const ids=db.all("SELECT id FROM messages WHERE conversation_id=?",id).map(m=>m.id);
   const result=db.tx(()=>{
@@ -49954,10 +50010,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/conversations/:id/channel", c => {
     const stats=ywChannelStats(A,c.req.param("id"));
     return stats?c.json(stats):c.json({error:"找不到這條頻道"},404);
-  }), i.post("/api/conversations/:id/channel/delete", async c => {
-    const body=await c.req.json().catch(()=>null);
-    return ywRoomReply(c,()=>ywDropChannel(A,c.req.param("id"),{forget:body?.forget===true}));
-  }), i.post("/api/conversations/:id/move", async c => {
+  }), i.get("/api/conversations/:id/removal", c=>ywRoomReply(c,()=>ywPrepareRemoval(A,c))),
+  i.post("/api/conversations/:id/channel/delete", c=>ywRoomReply(c,()=>ywConfirmRemoval(A,c,true))), i.post("/api/conversations/:id/move", async c => {
     const body=await c.req.json().catch(()=>null);
     return ywRoomReply(c,()=>ywMoveMessages(A,c.req.param("id"),body));
   }), i.post("/api/messages/:id/unmove", c => ywRoomReply(c,()=>ywUndoMove(A,c.req.param("id")))), i.put("/api/conversations/:id", async (c) => {
@@ -50312,7 +50366,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const picks = [...pk.map((x) => opts[x]), ...other ? [other] : []], card = pa(A, f.id, f.content, { ...f.meta, action: { ...ac, st: "done", picked: pk, other: other || void 0, at: A.now().getTime() } });
     const msg = await nnA(A, f.conversationId, `「${ac.q}」我選：${picks.join("、")}`);
     return c.json({ card, message: msg });
-  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", async (c) => c.json(ywWipeConv(A, c.req.param("id"), await c.req.json().catch(() => null)))), i.post("/api/conversations/:id/read", (c) => {
+  }), i.post("/api/conversations/:id/clear", async (c) => c.json({ summarized: await jx(A, c.req.param("id")) })), i.post("/api/conversations/:id/wipe", c=>ywRoomReply(c,()=>ywConfirmRemoval(A,c,false))), i.post("/api/conversations/:id/read", (c) => {
     // An UPDATE without changes still dirties the sql.js file. Probe the indexed
     // high-water mark first. Imported histories can have a stale last_message_at.
     const id = c.req.param("id");

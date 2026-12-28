@@ -65,11 +65,11 @@
   async function chats(id) {
     return (await local('/api/conversations')).filter(c=>sameRole(c,id)).map(c=>({id:c.id,title:c.title}));
   }
-  async function history(id,chat,query='',action='read',value='') {
+  async function history(id,chat,query='',action='read',value='',checkRemoval) {
     const path=convPath(chat), c=await local(path);
     if (!sameRole(c,id)) throw Error('這個對話不屬於所選的角色');
     if (action==='rename' && clean(value)) return local(path,{title:clean(value)},'PUT');
-    if (action==='wipe' && value===c.title && value) return local(path+'/wipe',{forget:false});
+    if (action==='wipe' && value===c.title && value && checkRemoval) return local(path+'/wipe',{forget:false,check:checkRemoval});
     if (action!=='read') throw Error('請核對對話名稱');
     const rows=await local(path+(query?'/search?visibleOnly=1&q='+encodeURIComponent(query.slice(0,80)):'/messages?limit=100'));
     return rows.filter(m=>m.conversationId===chat && (m.sender===id || m.sender==='user') &&

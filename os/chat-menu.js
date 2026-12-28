@@ -1289,13 +1289,22 @@
       });
     }
     function wipeSheet(who) {
-      var ch = chOf(who), L = live(), cv = L && L.convOf && L.convOf[who]; if (!ch || !cv) return; var keep = true;
-      function paint() { return '<div class="xm-peek"><b>刪除和 ' + esc(ch.name) + ' 的聊天？</b><p>聊天紀錄和章節的提要全部清掉，不能復原。關係進度不變。</p></div>' + tg('mem', '保留 TA 記得的事', keep ? '只清聊天，TA 的記憶還在' : '從這些聊天記下的事也一起清掉', keep) + '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok">刪除聊天</button></div>'; }
-      openSheet(paint(), '刪除聊天', function (k) {
+      var ch = chOf(who), L = live(), cv = L && L.convOf && L.convOf[who]; if (!ch || !cv) return; var keep = true, check;
+      var path = '/api/conversations/' + encodeURIComponent(cv.id);
+      function paint() { return '<div class="xm-peek"><b>刪除和 ' + esc(ch.name) + ' 的聊天？</b><p>聊天紀錄和章節的提要全部清掉，不能復原。關係進度不變。</p></div>' + tg('mem', '保留 TA 記得的事', keep ? '只清聊天，TA 的記憶還在' : '從這些聊天記下的事也一起清掉', keep) + '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>取消</button><button type="button" class="xm-btn bad" data-xm="ok"' + (check ? '>刪除聊天' : ' disabled>核對中…') + '</button></div>'; }
+      var modal = openSheet(paint(), '刪除聊天', function (k) {
         if (k === 'tg') { keep = !keep; sheet.querySelector('.xm-card').innerHTML = paint(); return; }
-        if (k !== 'ok') return; closeSheet();
-        api('/api/conversations/' + encodeURIComponent(cv.id) + '/wipe', { body: { forget: !keep } }).then(function () { flash('聊天刪掉了'); if (L && L.reload) L.reload(); }, function (e) { flash('沒有成功：' + e.message); });
+        if (k !== 'ok' || !check) return; closeSheet();
+        api(path + '/wipe', { body: { forget: !keep, check: check } }).then(function (r) { if (!r || !r.ok) { flash('請重新確認這段聊天。'); return; } flash('聊天刪掉了'); if (L && L.reload) L.reload(); }, function (e) { flash('沒有成功：' + e.message); });
       });
+      api(path + '/removal').then(function (r) {
+        if (sheet !== modal) return;
+        if (!r || !r.check || r.id !== cv.id || r.actor && r.actor !== ch.id || cv.title && cv.title !== r.title)
+          throw Error('聊天已變動，請重新開啟。');
+        check = r.check;
+        var b = modal.querySelector('[data-xm="ok"]');
+        b.disabled = false; b.textContent = '刪除聊天';
+      }).catch(function (e) { if (sheet === modal) { closeSheet(); flash('請重新確認：' + e.message); } });
     }
     // 拉黑：選原因、兩個選項；解除拉黑：選一種方式（拉黑期間沒收到的訊息不會補發）
     inst.__blockChar = function (who, on) {

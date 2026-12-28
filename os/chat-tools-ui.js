@@ -241,8 +241,14 @@
     hint('清空會刪除所選對話的所有訊息，保留角色與記憶。此操作無法復原。',manage);
     action('清空這段對話',async()=>{
       const chat=list.find(c=>c.id===picker.value);
-      if (!chat || !confirm('確認永久清空「'+chat.title+'」的所有訊息？')) return;
-      await E.history(role,chat.id,'','wipe',chat.title);
+      if (!chat) throw Error('請選擇對話');
+      const receipt=await E.local('/api/conversations/'+encodeURIComponent(chat.id)+'/removal');
+      if (signal.aborted || picker.value!==chat.id) return;
+      if (!receipt?.check || receipt.actor!==role || receipt.id!==chat.id || receipt.title!==chat.title)
+        throw Error('對話已變動，請重新開啟工具。');
+      if (!confirm('確認永久清空「'+chat.title+'」的所有訊息？')) return;
+      if (signal.aborted || picker.value!==chat.id || !E.current()) return;
+      await E.history(role,chat.id,'','wipe',chat.title,receipt.check);
       if (!signal.aborted) {reset();info('已清空選取的對話');}
     },manage,true);
   }
