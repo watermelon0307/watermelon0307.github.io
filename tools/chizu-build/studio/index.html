@@ -79,8 +79,9 @@
   </div>
   <p>請勿使用含卡號、證件或個人資料的照片。</p>
   <canvas width="1264" height="800" id="frame" tabindex="0" role="group" aria-label="拖曳或按方向鍵移動照片"></canvas>
-  <div class="crop-buttons"><button id="rotate"><svg aria-hidden="true"><use href="#turn"/></svg>左轉</button>
-    <button id="flip"><svg aria-hidden="true"><use href="#mirror"/></svg>鏡像</button><button id="center">置中</button><button id="reframe">重置取景</button></div>
+  <div class="crop-buttons"><button id="framed" aria-pressed="false">相框</button>
+    <button id="rotate"><svg aria-hidden="true"><use href="#turn"/></svg>左轉</button>
+    <button id="flip"><svg aria-hidden="true"><use href="#mirror"/></svg>鏡像</button><button id="center">置中</button><button id="corner" hidden>靠右上角</button><button id="reframe">重置取景</button></div>
   <div class="sliders">
     <label>縮放<input type="range" id="zoom" min="1" max="4" step=".01"><output for="zoom"></output></label>
     <label>左右<input type="range" id="x" min="0" max="100" step=".1"><output for="x"></output></label>

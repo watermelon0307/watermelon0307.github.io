@@ -40,7 +40,7 @@ function buttons(group,select){
 }
 
 async function start(){
-  const [{frame,adjust,orient,dimensions},{photoFile},{paintPhoto,printFile,makePrints,palette,artFiles},{stage},{packCard},{framing}]=await library();
+  const [{frame,adjust,orient,dimensions,marginOf,setFramed,alignPhoto},{photoFile},{paintPhoto,printFile,makePrints,palette,artFiles},{stage},{packCard},{framing}]=await library();
   let look=ready(),personal=null,view,prints,angle='angle',version=0,busy=false;
   const choose=key=>{angle=key;pressed('angles',key);};
   const engine=()=>id('engine').textContent=host.dataset.engine==='mesh'?'目前以 WebGL 2 顯示立體模型。':
@@ -120,10 +120,13 @@ async function start(){
   function preview(){
     ctx.clearRect(0,0,cv.width,cv.height);paintPhoto(ctx,image,draft);
     const {width,height}=dimensions(draft,cv.width,cv.height);
+    const inset=marginOf(draft,cv.width,cv.height);
+    id('corner').hidden=!draft.framed;
+    id('framed').setAttribute('aria-pressed',String(!!draft.framed));
     for(const range of ranges){
       const key=range.id,v=draft[key];
       range.value=v;
-      range.disabled=key==='x'?width-cv.width<.1:key==='y'?height-cv.height<.1:false;
+      range.disabled=key==='x'?Math.abs(width-cv.width+2*inset)<.1:key==='y'?Math.abs(height-cv.height+2*inset)<.1:false;
       range.nextElementSibling.value=Math.round(v*(key==='zoom'?100:1))+'%';
     }
     id('flip').setAttribute('aria-pressed',String(!!draft.mirror));
@@ -175,7 +178,9 @@ async function start(){
   id('rotate').onclick=()=>apply(history.edit(orient(draft,'left')));
   id('flip').onclick=()=>apply(history.edit(orient(draft,'mirror')));
   id('center').onclick=()=>apply(history.edit({...draft,x:50,y:50}));
-  id('reframe').onclick=()=>apply(history.edit(frame()));
+  id('corner').onclick=()=>apply(history.edit(alignPhoto(draft)));
+  id('framed').onclick=()=>apply(history.edit(setFramed(draft,!draft.framed)));
+  id('reframe').onclick=()=>apply(history.edit(frame({framed:draft.framed})));
   const step=redo=>{
     down.clear();
     apply(redo?history.redo():history.undo());

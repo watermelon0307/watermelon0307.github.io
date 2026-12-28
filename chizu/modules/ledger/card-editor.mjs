@@ -2,7 +2,7 @@ import { html, useState, useRef, useLayoutEffect, useMemo } from '../../core/lib
 import { store } from '../../core/store.mjs';
 import { Btn, IconBtn, Seg, sheet, toast, pickFiles, cx } from '../../core/ui.mjs';
 import { Cover, TINTS, tintOf, artworks, illustration } from './card-face.mjs';
-import { adjust, aspect, frame, material, orient } from './card-frame.mjs';
+import { adjust, alignPhoto, aspect, frame, material, orient, setFramed } from './card-frame.mjs';
 import { framing } from './card-history.mjs';
 import { photoFile, useSaveCard } from './card-photo.mjs';
 import { shut } from './lock.mjs';
@@ -23,6 +23,7 @@ function preview(a,look,art){
 
 const colors={cheese:'黃',caramel:'焦糖',matcha:'綠',sea:'藍',taro:'紫',strawberry:'粉紅',cocoa:'可可',gray:'灰'};
 const finish=[{v:'gloss',label:'亮面'},{v:'foil',label:'珠光'},{v:'matte',label:'霧面'}];
+const layouts=[{v:'fill',label:'滿版'},{v:'frame',label:'相框'}];
 const patterns=[{v:'',label:'素色'},{v:'stripe',label:'條紋'},{v:'dot',label:'圓點'}];
 
 function gesture(points) {
@@ -84,7 +85,7 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
     e.stopPropagation();e.preventDefault();
     if(photo)restore(key==='y'||e.shiftKey);
   };
-  const reset=()=>edit({...frame(),finish:history.value.finish});
+  const reset=()=>edit({...frame({framed:look.framed}),finish:history.value.finish});
   const zoom=e=>{
     const now=read(),scale=Number(e.currentTarget.value)/100/now.zoom;
     edit({...now,...adjust(now,aspect*100,100,0,0,scale)},'range');
@@ -138,6 +139,10 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
         onChange=${pat=>choose({tint:tintOf(a),art:-1,pat:pat||null})}/>
     </div>`}
     ${drag&&html`<div class="le-frame">
+      <div class="le-design-row"><b>照片排版</b>
+        <${Seg} size="s" label="照片排版" options=${layouts} value=${look.framed?'frame':'fill'}
+          onChange=${v=>edit(setFramed(read(),v==='frame'))}/>
+      </div>
       <label>縮放<input type="range" aria-label="照片縮放" value=${Math.round(frame(look).zoom*100)} min="100" max="400"
         disabled=${loading} onInput=${zoom} onChange=${history.end} onBlur=${history.end}
         onPointerUp=${history.end} onKeyUp=${history.end} onPointerCancel=${history.end}/><span>${Math.round(frame(look).zoom*100)}%</span></label>
@@ -152,6 +157,7 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
       </div>
       <div class="le-design-row">
         <${Btn} size="s" kind="plain" onClick=${()=>edit({...read(),x:50,y:50})}>照片置中</${Btn}>
+        ${look.framed&&html`<${Btn} size="s" kind="plain" onClick=${()=>edit(alignPhoto(read()))}>靠右上角</${Btn}>`}
         <${Btn} size="s" kind="plain" onClick=${reset}>重設取景</${Btn}>
       </div>
     </div>`}
@@ -166,9 +172,9 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
     ${drag&&look.draft instanceof Blob&&html`<div class="le-frame-store">
       <label><input type="checkbox" checked=${!!look.cropToFrame} disabled=${loading}
         onChange=${e=>change({...look,cropToFrame:e.currentTarget.checked})}/>只保留取景範圍</label>
-      <p class="cz-dim">${look.cropToFrame?'儲存後無法再向外移動取景。':'會保留整張照片，方便日後重新取景。'}</p>
+      <p class="cz-dim">${look.cropToFrame?(look.framed?'相框會和照片合併，儲存後無法分開。':'儲存後無法再向外移動取景。'):'會保留整張照片，方便日後重新取景。'}</p>
     </div>`}
-    ${mode==='photo'&&html`<p class="cz-dim">可拖曳取景。請避開卡號、證件與其他私密資料。</p>`}
+    ${mode==='photo'&&html`<p class="cz-dim">${look.framed?'縮放 100% 可保留整張照片。':'可拖曳取景。'}請避開卡號、證件與其他私密資料。</p>`}
   </div>`;
 }
 
