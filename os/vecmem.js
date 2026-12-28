@@ -242,6 +242,7 @@
       releasePreview(standby);
       CACHE = Object.create(null);
       cachedCharacters.clear();
+      activeIndexes.clear();
       pendingQueries.clear();
       revisions.clear();
       LAST = Object.create(null);
@@ -605,15 +606,33 @@
   }
   class Vectors extends Map {
     memories=new Set();
+    // Per-provider counts are local metadata. Switching a model, seeing
+    // the memory panel or searching a local-only index needs no full scan.
+    providers=new Map();
     bytes=0;
+    track(r,delta) {
+      if (!r.av || !r.as) return;
+      const n=(this.providers.get(r.as)||0)+delta;
+      if (n>0) this.providers.set(r.as,n);
+      else this.providers.delete(r.as);
+    }
+    setEmbedding(r,vector,sig) {
+      this.track(r,-1);
+      this.bytes+=(vector?.byteLength||0)-(r.av?.byteLength||0);
+      r.av=vector;
+      r.as=sig;
+      this.track(r,1);
+    }
     set(k,r) {
       const previous=this.get(k);
       if (previous) {
+        this.track(previous,-1);
         this.bytes-=footprint(previous);
         this.memories.delete(k);
       }
       // Keep the old insertion order on replacement (ties and in-flight scans).
       pack(r);
+      this.track(r,1);
       this.bytes+=footprint(r);
       if (r.type==='mem') this.memories.add(k);
       return super.set(k,r);
@@ -621,14 +640,18 @@
     delete(k) {
       const old=this.get(k);
       if (!old) return false;
+      this.track(old,-1);
       this.bytes-=footprint(old);
       this.memories.delete(k);
       return super.delete(k);
     }
-    clear(){super.clear();this.memories.clear();this.bytes=0;}
+    clear(){super.clear();this.memories.clear();this.providers.clear();this.bytes=0;}
   }
   var CACHE = Object.create(null);   // 角色 id → Promise<Vectors>
+  // Keep the original LRU order. A null value represents a demand read
+  // that is still paging in. The map itself tracks its live footprint.
   const cachedCharacters = new Map();
+  const activeIndexes = new Map();
   // A single speculative read for a visible, long private thread. Never
   // sync, embed, query an API or open a second database for this preview.
   // A demand read takes ownership of the same promise, even mid-page.
@@ -645,7 +668,8 @@
   }
   function previewAllowed(signal) {
     return signal && !signal.aborted && !W.document?.hidden &&
-      W.WarmthFluid?.policy?.preload===true && !W.navigator?.connection?.saveData;
+      W.WarmthFluid?.policy?.preload===true && !W.WarmthFluid.policy.lowMemory &&
+      !W.WarmthFluid.policy.dataSaver && !W.navigator?.connection?.saveData;
   }
   async function prepare(conversation,signal) {
     if (!APP || !W?.indexedDB || typeof conversation!=='string' || !conversation ||
@@ -654,9 +678,9 @@
     if (!cid || CACHE[cid] || HOLD[cid] || !allowed(cid) || building[cid] ||
         !q1('SELECT 1 FROM messages WHERE conversation_id=? LIMIT 1 OFFSET 2047',conversation)) return false;
     releasePreview(standby);
-    if (cachedCharacters.size>=6) return false;
+    if (cachedCharacters.size>=indexLimit()) return false;
     let available=memoryBudget();
-    for (const size of cachedCharacters.values()) available-=size;
+    for (const m of cachedCharacters.values()) available-=m?.bytes||0;
     if (available<2*1024*1024) return false;
     const job={cid,signal,available,stop:()=>releasePreview(job)};
     standby=job;
@@ -678,27 +702,52 @@
     }
     return false;
   }
+  function indexLimit() { return W?.WarmthFluid?.policy?.lowMemory ? 1 : 6; }
   function memoryBudget() {
+    if (W?.WarmthFluid?.policy?.lowMemory) return 12*1024*1024;
     const ram=Number(W?.navigator?.deviceMemory);
     return (ram>0 && ram<=4 ? 24:64)*1024*1024;
   }
-  function touch(cid,bytes=cachedCharacters.get(cid)||0) {
+  // Searches can yield between pages, and an embedding may arrive much
+  // later. Keep their working copy until settlement, including on failure.
+  function usingIndex(cid,promise) {
+    const pool=CACHE;
+    activeIndexes.set(cid,(activeIndexes.get(cid)||0)+1);
+    return promise.finally(()=>{
+      if (pool!==CACHE) return;
+      const remaining=activeIndexes.get(cid)-1;
+      if (remaining) activeIndexes.set(cid,remaining);
+      else { activeIndexes.delete(cid); trimIndexes(); }
+    });
+  }
+  function touch(cid,map=cachedCharacters.get(cid)??null) {
     cachedCharacters.delete(cid);
-    cachedCharacters.set(cid,bytes);
-    // Keep one active character and only evict idle indexes. Never delete
-    // stored records or interrupt a build to meet this soft cache target.
-    const budget=memoryBudget();
-    let total=0;
-    for (const size of cachedCharacters.values()) total+=size;
-    for (const [old,size] of cachedCharacters) {
-      if (cachedCharacters.size<=6 && total<=budget) break;
-      if (old===cid || building[old] || syncing[old] || queue[old]) continue;
-      total-=size;
+    cachedCharacters.set(cid,map);
+    trimIndexes();
+  }
+  function trimIndexes() {
+    if (cachedCharacters.size<=1) return;
+    const budget=memoryBudget(), limit=indexLimit();
+    let total=0, newest;
+    for (const [id,m] of cachedCharacters) {
+      total+=m?.bytes||0;
+      if (id!==standby?.cid) newest=id;
+    }
+    // Discard only idle, derived indexes. No deletion in SQLite or IndexedDB.
+    // The last requested room can exceed the soft budget by itself.
+    for (const [old,m] of cachedCharacters) {
+      if (cachedCharacters.size<=limit && total<=budget) break;
+      if (old===newest || !m || activeIndexes.has(old) || building[old] || syncing[old] || queue[old]) continue;
+      total-=m.bytes;
       cachedCharacters.delete(old);
       if (standby?.cid===old) releasePreview(standby);
       delete CACHE[old];
     }
   }
+  W?.addEventListener?.('warmth:fluid',()=>{
+    if (standby && !previewAllowed(standby.signal)) releasePreview(standby);
+    trimIndexes();
+  });
   const sameAccount=session=>APP===session && W?.YWIdn?.isCurrent?.()!==false;
   async function readIndex(cid,session,job) {
     const map=new Vectors();
@@ -714,22 +763,46 @@
       // the same reader may always fill the active character's index.
       if (pausePreview(job,records*288)) return map;
     }
-    let cursor;
+    // Amortize the transaction handshake across a short run of pages.
+    // Queue the next native read before compacting this page, but bound
+    // each transaction so a waiting writer can commit between runs.
+    let cursor, more;
     do {
       if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
       if (pausePreview(job,map.bytes)) break;
-      const range=W.IDBKeyRange.bound(cursor??prefix,end,cursor!=null,true);
-      const rows=await tx('readonly',store=>store.getAll(range,size));
-      if (pausePreview(job,map.bytes)) break;
+      let failure;
+      await tx('readonly',store=>{
+        const start=now();
+        let pages=0;
+        function page() {
+          const range=W.IDBKeyRange.bound(cursor??prefix,end,cursor!=null,true);
+          const request=store.getAll(range,size);
+          request.onsuccess=()=>{
+            try {
+              more=false;
+              if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
+              if (pausePreview(job,map.bytes)) return;
+              const rows=request.result;
+              if (rows.length===size) {
+                const last=rows[rows.length-1].k;
+                if (cursor!=null && last<=cursor) throw new Error('無法繼續讀取索引');
+                cursor=last;
+                more=true;
+                if (++pages<6 && now()-start<16 && (!job || job.claimed)) page();
+              }
+              for (const r of rows) {
+                if (r.cid===cid && (r.type==='mem'||r.type==='msg') && r.k===key(cid,r.type,r.id)) map.set(r.k,r);
+              }
+            } catch (e) {
+              failure=e;
+              store.transaction.abort();
+            }
+          };
+        }
+        page();
+      }).catch(e=>{throw failure||e||new Error('記憶索引讀取中斷');});
       if (!sameAccount(session)) throw new Error('索引所屬帳號已切換');
-      for (const r of rows) {
-        if (r.cid===cid && (r.type==='mem'||r.type==='msg') && r.k===key(cid,r.type,r.id)) map.set(r.k,r);
-      }
-      if (rows.length<size) break;
-      const last=rows[rows.length-1].k;
-      if (cursor!=null && last<=cursor) throw new Error('無法繼續讀取索引');
-      cursor=last;
-    } while (true);
+    } while (more);
     return map;
   }
   function load(cid,job) {
@@ -742,7 +815,11 @@
     const promise=pool[cid]=readIndex(cid,session,job).then(map=>{
       if (job && !job.claimed && (!map.size || !sameAccount(session) ||
           pausePreview(job,map.bytes) || HOLD[cid] || !allowed(cid))) releasePreview(job);
-      if (pool===CACHE && pool[cid]===promise) touch(cid,map.bytes);
+      if (pool===CACHE && pool[cid]===promise) {
+        // A slow page must not promote itself over a later request.
+        cachedCharacters.set(cid,map);
+        trimIndexes();
+      }
       return map;
     },error=>{
       if (pool===CACHE && pool[cid]===promise) {
@@ -761,7 +838,7 @@
       const current=()=>sameAccount(session) && (!valid || valid()) && !HOLD[cid] && allowed(cid);
       if (!current()) return;
       for (const r of recs) m.set(r.k,r);
-      if (pool===CACHE[cid]) touch(cid,m.bytes);
+      if (pool===CACHE[cid]) trimIndexes();
       return tx('readwrite',store=>{
         if (!current()) return;
         for (const r of recs) if (m.get(r.k)===r) {
@@ -809,15 +886,15 @@
           if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return;
           var current = part.filter(function (r, j) {
             if (m.get(r.k) !== r) return false;
-            m.bytes+=(vs[j]?.byteLength||0)-(r.av?.byteLength||0);
-            r.av = vs[j]; r.as = conf.sig; return true;
+            m.setEmbedding(r,vs[j],conf.sig);
+            return true;
           });
           done += current.length;
           return putAll(cid, current, valid);
         }).then(function () { onStep && onStep(done, need.length); return step(i + B); });
       }, function () { return done; });
     }
-    return step(0);
+    return usingIndex(cid,step(0));
   }
 
   /* ================= 記憶條目：和記憶表對齊 ================= */
@@ -868,7 +945,12 @@
         if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
       });
-    }).finally(()=>{if(pool[cid]===pending)delete pool[cid]});
+    }).finally(()=>{
+      if (pool[cid]===pending) {
+        delete pool[cid];
+        if (pool===syncing) trimIndexes();
+      }
+    });
     return syncing[cid];
   }
 
@@ -977,7 +1059,7 @@
     Promise.resolve().then(async()=>{
       for (const cid of Object.keys(q)) {
         if (!sameAccount(session)) return;
-        try { await saveMessages(cid,q[cid],session); } catch { /* SQL is still the source of truth. */ }
+        try { await usingIndex(cid,saveMessages(cid,q[cid],session)); } catch { /* SQL is still the source of truth. */ }
         await nextTask();
       }
     }).catch(()=>{});
@@ -1079,14 +1161,16 @@
     return Math.max(stored,memory||0);
   }
   function count(cid) {
-    return load(cid).then(function (m) {
-      var o = { mem: 0, msg: 0, api: 0, total: m.size }, sig = apiConf(cid).sig;
-      m.forEach(function (r) { o[r.type] = (o[r.type] || 0) + 1; if (r.av && r.as === sig) o.api++; });
-      return o;
+    const session=APP;
+    return load(cid).then(m=>{
+      if (!sameAccount(session)) throw new Error('已切換帳號');
+      const mem=m.memories.size, total=m.size;
+      return {mem,msg:total-mem,api:m.providers.get(apiConf(cid).sig)||0,total};
     });
   }
   // 還沒建索引的舊訊息有幾則
-  async function pending(cid,opt={}) {
+  function pending(cid,opt={}) { return usingIndex(cid,countMissing(cid,opt)); }
+  async function countMissing(cid,opt) {
     const session=APP, rev=revision(cid);
     const check=()=>{
       if (!sameAccount(session) || rev!==revision(cid) || opt.signal?.aborted)
@@ -1117,7 +1201,7 @@
       running++;
       Promise.resolve().then(job.run).finally(function () {
         running--;
-        if (building[job.cid] === job) delete building[job.cid];
+        if (building[job.cid] === job) { delete building[job.cid]; trimIndexes(); }
         drainBuilds();
       }).then(job.resolve,job.reject);
     }
@@ -1365,12 +1449,12 @@
     // any background sync or send its query to an embedding service.
     const ready = opt.localOnly ? load(cid) :
       syncRecords(cid,false,known).catch(function () {}).then(()=>active()?load(cid):null);
-    return ready.then(function (m) {
+    return usingIndex(cid,ready.then(function (m) {
       if (!m || !active()) return [];
       const conf=opt.localOnly?{ok:false}:apiConf(cid);
       const lq=mix(q,opt.recent?str(opt.recent).slice(-400):'');
       let hasApi=false;
-      if (conf.ok) {
+      if (conf.ok && m.providers.has(conf.sig)) {
         for (const r of m.values()) {
           if (r.as===conf.sig && (opt.from==null||r.at>=opt.from) && (opt.to==null||r.at<opt.to) &&
               (!opt.types||opt.types.includes(r.type)) && (r.type!=='msg'||!opt.conversation||opt.conversation===r.conv)) {
@@ -1392,7 +1476,7 @@
         if (!active()) return [];
         return hits.slice(0, opt.limit || 5).map(function (h) { var r = h.r; return { type: r.type, id: r.id, text: r.text, at: r.at, conv: r.conv, sender: r.sender, score: h.score, via: h.via }; });
       });
-    });
+    }));
   }
 
   /* ================= 系統提示：聊天時想起的舊事 ================= */

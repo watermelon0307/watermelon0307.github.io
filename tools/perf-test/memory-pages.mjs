@@ -187,6 +187,66 @@ try {
     for (const key of ['quiet','restricted','refused','empty','stopped','changed','ready','oneReader','recalled'])
       check(key,warmed[key]);
   }
+  if (size>=2048 && size<=10000) {
+    await open();
+    const budget=await page.evaluate(async size=>{
+      const V=YWVecMem, {db}=V._app(), {reads,owner,second}=pageStats, f=WarmthFluid;
+      const room=()=>V.prepare('pa',new AbortController().signal);
+      const total=()=>V.count(owner).then(r=>r.total);
+      const before=await indexRecord(owner,'count');
+      f.save({...f.config,mode:'fast',preload:true,lowMemory:false,saveData:false});
+      pageStats.firstPage=()=>f.save({...f.config,lowMemory:true});
+      const stopped=!await room() && reads.length===1 && !await room();
+      f.save({...f.config,lowMemory:false,preload:true});
+      const ready=await room();
+      const afterPreview=reads.length;
+      f.save({...f.config,saveData:true});
+      const quiet=!await room();
+      // Simulate an IndexedDB read error in the middle of a run. The
+      // next request must start over, not use a partial in-memory map.
+      pageStats.firstPage=()=>{
+        pageStats.firstPage=()=>{throw new Error('second read unavailable');};
+      };
+      const refused=await total().then(()=>false,e=>e?.message==='second read unavailable');
+      const retry=refused && await total()===before;
+      const dropped=quiet && reads.length>afterPreview;
+      // Reading either room again is free in normal mode. Shrinking the
+      // budget keeps only the most recent demand, even before another load.
+      f.save({...f.config,saveData:false,preload:true});
+      const other=await V.count(second), both=reads.length;
+      const warm=await total()===before && (await V.count(second)).total===3 && reads.length===both;
+      f.save({...f.config,lowMemory:true});
+      const latest=(await V.count(second)).total===3 && reads.length===both;
+      const cold=await total()===before && reads.length>both;
+      // Hold a real asynchronous history walk open while reading the other
+      // room. A second consumer must join the in-use index without rereading.
+      const all=db.all;
+      let concurrent;
+      db.all=function(sql,...args){
+        const result=all.call(this,sql,...args);
+        if (!concurrent && /m\.rowid AS pos,m\.created_at AS stamp/.test(sql)) {
+          const n=reads.length;
+          concurrent=Promise.all([V.count(second),total()]).then(([c,count])=>
+            c.total===other.total && count===before && reads.length-n===1);
+        }
+        return result;
+      };
+      let joined;
+      try { joined=await V.pending(owner)===0 && await concurrent; }
+      finally { db.all=all; }
+      const once=reads.length;
+      await V.count(second);
+      const released=reads.length>once;
+      const hits=await V.search(owner,'植物園的黃花風鈴木已經開花',
+        {conversation:'pa',types:['msg'],localOnly:true});
+      const preserved=hits[0]?.id==='source'+size && before===size+4 &&
+        await indexRecord(owner,'count')===before && await indexRecord(second,'count')===3;
+      f.save({...f.config,lowMemory:false,preload:true});
+      return {ready,stopped,dropped,retry,warm,latest,cold,joined,released,preserved};
+    },size);
+    console.log('Idle indexes, claim, concurrent readers and storage after budget changes',budget);
+    for (const [key,value] of Object.entries(budget)) check(key,value);
+  }
   if (size>=2048 && process.env.MEMORY_UI!=='0') {
     await open();
     await (await import('./memory-open.mjs')).checkVisibleRoom(page,size);
@@ -264,6 +324,45 @@ try {
   console.log('Local index after reload',reopened);
   for (const key of ['exact','cold','bounded','consistent','privateScope','stopped','optedOut','failClosed','invalidated','clean','original'])
     check(key,reopened[key]);
+  // The three rows for the second character remain after clearing the
+  // first. Feed synthetic vectors through an in-process transport, without
+  // any provider credentials or network request.
+  const providers=await page.evaluate(async()=>{
+    const V=YWVecMem,{second}=pageStats, {llm}=V._app(), f=WarmthFluid;
+    const config=V.cfg(), original=window.ywFx, configs=llm.configs, defaultId=llm.defaultId;
+    let calls=0;
+    try {
+      llm.configs=()=>[{id:'unit-test',kind:'openai',name:'測試',apiKey:'local-only',baseUrl:location.origin+'/test'}];
+      llm.defaultId=()=>'unit-test';
+      window.ywFx=(url,req)=>{
+        if (url!==location.origin+'/test/embeddings') throw new Error('unexpected route');
+        calls++;
+        const input=JSON.parse(req.body).input;
+        return Promise.resolve(new Response(JSON.stringify({data:input.map((_,index)=>(
+          {index,embedding:[1,index+1,.2]}))})));
+      };
+      V.setCfg({mode:'auto',model:'sample-a'});
+      const first=await V.rebuild(second), noChange=await V.rebuild(second);
+      V.setCfg({model:'sample-b'});
+      const before=(await V.count(second)).api;
+      const next=await V.rebuild(second);
+      V.setCfg({model:'sample-a'});
+      const old=(await V.count(second)).api;
+      V.setCfg({model:'sample-b'});
+      f.save({...f.config,lowMemory:true});
+      await V.count(pageStats.owner);
+      const after=(await V.count(second)).api;
+      await V.clear(second);
+      const empty=await V.count(second);
+      return {first:first.api,noChange:noChange.apiNew,before,next:next.api,old,after,
+        empty:empty.api,total:empty.total,calls};
+    } finally {
+      window.ywFx=original; llm.configs=configs; llm.defaultId=defaultId;
+      V.setCfg(config);
+    }
+  });
+  assert.deepEqual(providers,{first:3,noChange:0,before:0,next:3,old:0,after:3,empty:0,total:0,calls:2});
+  console.log('Per-model vector counts survive updates, eviction, reload and clear.',providers);
   assert.deepEqual(requests,[]);
   assert.deepEqual(errors,[]);
 } finally {
