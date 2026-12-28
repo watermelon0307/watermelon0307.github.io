@@ -360,7 +360,8 @@ registerProcessor('yw-moss-cap',P);`;
     C.__moss = true;
     return true;
   }
-  if (!hook()) { let n = 0; const iv = setInterval(() => { if (hook() || ++n > 40) clearInterval(iv); }, 250); }
+  // Also support the voice settings page without polling for an open call.
+  if (!hook()) window.addEventListener("yw:call-runtime",hook,{once:true});
   window.addEventListener("pagehide", () => { if (sess) sess.close(); });
 
   window.YWMossLive = {

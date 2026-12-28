@@ -7,7 +7,8 @@ const mode=process.env.OFFLINE_STARTUP;
 assert.ok(['1','visited','stale','voice','inbox','studio'].includes(mode));
 const pet='os/pet.js';
 const probe='os/w3d-gpu.js';
-const onDemand=['yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'];
+const callView=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+const onDemand=['yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
 const viewers=['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
@@ -105,7 +106,8 @@ export async function prepare(page,open,old,files){
   if(mode==='visited')assert.equal(files.roomVisited,true);
   if(!files.roomVisited)files.paths=files.paths.filter(path=>path!==probe);
   if(mode==='studio')assert.ok(known.includes(studio),'opening the studio should cache its editor');
-  files.unusedPanel=onDemand.filter(path=>!known.includes(path));
+  files.unusedPanel=onDemand.filter(path=>!known.includes(path) &&
+    !(callView.includes(path) && known.includes(callView[0])));
   files.paths=files.paths.filter(path=>!files.unusedPanel.includes(path));
   const cached=panel.filter(path=>known.includes(path));
   if(mode==='visited')assert.equal(cached.length,3);
@@ -130,7 +132,8 @@ export async function prepare(page,open,old,files){
   // Reading from both of the old caches makes the expected list independent
   // of the new worker. An unused city bundle must not cause any downloads.
   const replaceCity=previous[city[0]] ? city.filter(path=>previous[path]!==files.hashes[path]) : [];
-  const replaceViewers=viewers.filter(path=>previous[path] && previous[path]!==files.hashes[path]);
+  const replaceViewers=viewers.filter(path=>(previous[path] ||
+    callView.includes(path) && previous[callView[0]]) && previous[path]!==files.hashes[path]);
   const replacePet=!!previous[pet] && previous[pet]!==files.hashes[pet];
   const replaceSound=sound.filter(path=>previous[path]!==files.hashes[path]);
   if(mode==='voice'){

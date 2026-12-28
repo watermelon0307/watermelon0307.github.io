@@ -6,6 +6,7 @@ import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
 
+const callView=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
 const roster=document.match(/data-yw-roster="\.\/(roles\/packs\/[a-f0-9]{64}\.bin)"/)[1];
@@ -243,13 +244,13 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(callView.includes(path) || path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
       const body=readFileSync(new URL('../../'+path,import.meta.url));
       if(mode==='groups-vn')return new Response('offline',{status:503});
-      if(mode==='story-changed')body[17]^=1;
+      if(mode==='story-changed' || (mode==='call-cut' && path==='yw-call-l2d.js'))body[17]^=1;
       return resource(path,body);
     }
     if(path.startsWith('os/opening/') || path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
@@ -708,6 +709,29 @@ const keepGroups=async(t,groups)=>{
 // preserve it locally. No arbitrary URLs are copied or sent to the network.
 const imagePath='icons/icon-96.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
 const bytesOf=path=>readFileSync(new URL('../../'+path,import.meta.url));
+for(const scenario of ['unused','photo','partial','exact','cut']){
+  const t=fixture(scenario==='cut'?'call-cut':'ok',webcrypto);
+  const prev=t.stores.get(ordinary),photo='yw-call-extras.js';
+  for(const path of scenario==='unused'?[]:scenario==='photo'?[photo]:scenario==='exact'?callView:[callView[0]]){
+    prev.set(scope+path,resource(path,bytesOf(path)));
+  }
+  if (scenario==='cut'){
+    await assert.rejects(t.dispatch('install'),/Shared startup update incomplete/);
+    assert.ok(t.stores.get(t.previous).has(scope+'index.html'));
+    assert.ok(!t.stores.get(current)?.has(scope+'index.html'));
+  } else {
+    await t.dispatch('install');
+    const next=t.stores.get(current);
+    assert.deepEqual(t.network.filter(path=>callView.includes(path)).sort(),
+      scenario==='partial'?callView.slice(1).sort():[]);
+    for (const path of callView) {
+      const keep=scenario==='photo'?path===photo:scenario!=='unused';
+      assert.equal(next.has(scope+path),keep,path);
+      if (keep)assert.deepEqual(Buffer.from(await next.get(scope+path).clone().arrayBuffer()),bytesOf(path));
+    }
+  }
+  console.log('✓ offline call view',scenario);
+}
 // When the pack has not been acquired yet, an offline social receipt can
 // open the app center. Reuse an exact public theme. Reject stale and private
 // bytes even when a matching URL already exists in a previous cache.
@@ -1210,9 +1234,10 @@ async function testStartup(){
     for(const [i,[path,size]] of STARTUP_COPIES.entries()){
       // Cold startup and background warm-up must never download
       // the optional GPU probe or an unopened household panel.
-      if(['os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'].includes(path)){
+      if([...callView,'os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'].includes(path)){
         assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
-        assert.ok(t.required.LAZY_REOPEN.some(bundle=>bundle.length===1&&bundle[0]===path));
+        const expected=path===callView[0]?callView:[path];
+        assert.deepEqual(Array.from(t.required.LAZY_REOPEN.find(bundle=>bundle[0]===path)),expected);
       }else assert.ok(WARM_LIST.includes(scope+path),path);
       assert.ok(!excluded.has(scope+path),path);
       assert.ok(size>0 && size<=256*1024,path);

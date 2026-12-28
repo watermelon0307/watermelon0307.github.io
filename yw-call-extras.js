@@ -94,7 +94,17 @@
   }
   const toAlbum = (s, who) => album().then((A) => A.add(s.blob, { at: Date.now(), kind: ["chat"], src: "chat", origin: "chat:" + s.url, ai: false, chars: who.chId ? [{ id: who.chId, name: who.name }] : [], name: s.by === "char" ? who.name + " 在視訊時幫我拍的" : "和 " + who.name + " 視訊時拍的", note: "通話留影" }));
   /** 相簿那一張也刪掉（不管是這次拍的還是以前的） */
-  const offAlbum = (url) => album().then((A) => A.all().then((l) => { const ids = l.filter((p) => p.origin === "chat:" + url).map((p) => p.id); return ids.length ? Promise.resolve(A.trash(ids)).then(() => A.destroy(ids)) : 0; }));
+  async function offAlbum(url,current=()=>true) {
+    const A=await album();
+    if (!current()) throw Error('profile_changed');
+    const rows=await A.all();
+    if (!current()) throw Error('profile_changed');
+    const ids=rows.filter(p=>p.origin==="chat:"+url).map(p=>p.id);
+    if (!ids.length)return 0;
+    await A.trash(ids);
+    if (!current()) throw Error('profile_changed');
+    return A.destroy(ids);
+  }
   /** 滿了：寫在照片旁邊那一行，不用浮在上面的提示（矮的螢幕會蓋住拿掉照片的 ✕） */
   function full() {
     const t = "一次最多給 TA 看 " + SEND_MAX + " 張。先說一句話送出去，或拿掉一張再拍", n = C.el && C.el.querySelector(".yx-tray p");

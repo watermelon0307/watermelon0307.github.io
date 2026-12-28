@@ -37,6 +37,8 @@
    時間標記（講完 → 辨識回來 → 送出 → 模型第一個字 → 第一段語音開始播）記在 YWCall.turns。 */
 (() => {
   "use strict";
+  // A retry may win a race with a slow previous module load.
+  if (window.YWCall) return;
   const $ = (s, el = document) => el.querySelector(s);
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const lsGet = (k) => { try { return localStorage.getItem(k) || ""; } catch { return ""; } };

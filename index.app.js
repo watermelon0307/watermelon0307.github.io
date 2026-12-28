@@ -54000,9 +54000,53 @@ async function ywProviderModels(id, signal) {
   const result = await fh("GET", "/api/providers/" + encodeURIComponent(id) + "/models", void 0, signal);
   return result?.models ?? [];
 }
+// Loading is shared across a route change and a retry. The ringtone and
+// call record are independent. A real tap still unlocks playback and the mic.
+const ywCallAssets = (() => {
+  const check={
+    './yw-call-monitor.js':()=>!!window.YWCall?.view,
+    './yw-call-l2d.js':()=>!!window.YWCallL2D,
+    './yw-call-avatar.js':()=>!!window.YWCallAvatar,
+    './yw-call-extras.js':()=>!!window.YWCallExtra?.view
+  };
+  const asset=ywViewAssets('meta[name="yw-call-styles"]',check);
+  let loaded=false, pending, attempt=0, albumAttempt=0;
+  function extras() {
+    return asset('./yw-call-extras.js',++albumAttempt);
+  }
+  function load() {
+    if (pending) return pending;
+    if (loaded) return Promise.resolve();
+    const n=++attempt;
+    pending=Promise.all([
+      asset('./yw-call-monitor.css',n), asset('./yw-call-l2d.css',n),
+      asset('./yw-call-extras.css',n), asset('./yw-call-monitor.js',n),
+      asset('./yw-call-l2d.js',n), extras(), asset('./yw-call-avatar.js',n)
+    ]).then(()=>{
+      window.dispatchEvent(new Event('yw:call-runtime'));
+      loaded=true;
+    }).finally(()=>{ pending=null; });
+    return pending;
+  }
+  // Removing an older photo from call history also works before opening
+  // this session's first call. Never activate camera or audio on this path.
+  window.WarmthCallPhoto = Object.freeze({
+    async forget(url) {
+      const owner=ywSessionOwner(), epoch=ywFileEpoch;
+      const current=()=>!!owner && owner===ywSessionOwner() && epoch===ywFileEpoch &&
+        window.YWIdn?.isCurrent?.()!==false;
+      if (!current() || !/^\/uploads\/[\w.-]+$/.test(url)) throw new Error('call_photo');
+      await extras();
+      if (!current()) throw new Error('profile_changed');
+      return window.YWCallExtra.forget(url,current);
+    }
+  });
+  return {load,get ready(){return loaded;}};
+})();
 function pTA() {
   const { id: e = "" } = Zo(), A = ia(), t = Ct(), i = Lt((IA) => IA.boot), [n, s] = M.useState(null), [a, r] = M.useState(A.state?.line ?? ""), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(false), [d, f] = M.useState(false), [m, p] = M.useState(""), [y, S] = M.useState(0), [b, L] = M.useState(false), x = M.useRef(null), J = M.useRef(null), R = M.useRef(() => {
   }), Y = M.useRef(false), O = M.useRef(""), P = M.useRef(null), z = M.useRef(null), q = n ? i.characters.find((IA) => IA.id === n.characterId) : void 0;
+  const [media, setMedia]=M.useState(()=>ywCallAssets.ready?'ready':'loading');
   const session = M.useRef(null);
   const current = (owner) => owner && session.current === owner && owner.id === e &&
     !owner.ending && !owner.closed && window.YWIdn?.isCurrent?.() !== false;
@@ -54057,14 +54101,8 @@ function pTA() {
     const load = new AbortController();
     fh("GET", `/api/calls/${e}`, void 0, load.signal).then((IA) => {
       if (!current(owner) || load.signal.aborted) return;
+      owner.opening=IA.status==='active';
       s(IA);
-      let ywL = null;
-      try {
-        ywL = sessionStorage.getItem("yw.call.line." + e);
-        if (ywL) sessionStorage.removeItem("yw.call.line." + e);
-      } catch {}
-      const V = A.state?.line ?? ywL, EA = i.characters.find((cA) => cA.id === IA.characterId);
-      if (IA.status === "active" && V && EA) H(V, EA);
     }).catch(() => {
       if (!current(owner) || load.signal.aborted) return;
       _A.toast({ title: "無法讀取通話", body: "請回到聊天，從通話記錄重新開啟。" });
@@ -54080,7 +54118,28 @@ function pTA() {
       releaseMedia(owner);
       if (session.current === owner) session.current = null;
     };
-  }, [e]), M.useEffect(() => {
+  }, [e]), M.useEffect(()=>{
+    if (media!=='loading') return;
+    const owner=session.current;
+    let live=true;
+    const update=value=>{
+      if (live && owner===session.current && !owner.left) setMedia(value);
+    };
+    ywCallAssets.load().then(()=>update('ready'),()=>update('error'));
+    return ()=>{live=false;};
+  },[e,media]), M.useEffect(()=>{
+    const owner=session.current;
+    if (!current(owner) || media!=='ready' || !n || owner.opening==null) return;
+    const play=owner.opening;
+    owner.opening=null;
+    let saved=null;
+    try {
+      saved=sessionStorage.getItem("yw.call.line."+e);
+      if (saved) sessionStorage.removeItem("yw.call.line."+e);
+    } catch {}
+    const first=A.state?.line ?? saved;
+    if (play && n.status==='active' && first && q) H(first,q);
+  },[e,media,n,q]), M.useEffect(() => {
     if (n?.status !== "ringing") {
       z.current?.stop();
       return;
@@ -54224,13 +54283,13 @@ function pTA() {
   }, ywVid = M.useEffect(() => {
     try {
       const k = sessionStorage.getItem("yw.call.video");
-      if (k && k === String(e) && n && n.status === "active" && !c) {
+      if (media==='ready' && k && k === String(e) && n && n.status === "active" && !c) {
         sessionStorage.removeItem("yw.call.video");
         rA();
       }
     } catch {
     }
-  }, [n?.status]), CA = async () => {
+  }, [n?.status,media]), CA = async () => {
     const owner = session.current;
     if (!current(owner)) return;
     owner.ending = true;
@@ -54254,6 +54313,14 @@ function pTA() {
     const IA = _A.get().boot?.conversations?.find((V) => V.type === "direct" && V.members[0] === n?.characterId);
     t(IA ? `/chat/${IA.id}` : "/", { replace: true });
   }, hA = (IA) => `${String(Math.floor(IA / 60)).padStart(2, "0")}:${String(IA % 60).padStart(2, "0")}`, mA = n?.status;
+  if (media!=='ready' || !n) {
+    // A failed optional download must not leave a ringing call without
+    // an exit. Keep decline/hang-up on the original, verified call path.
+    return o.jsx("div",{className:"call",children:o.jsx(ywViewStatus,{
+      busy:media!=='error',retry:()=>setMedia('loading'),
+      call:{end:n?CA:null,ringing:n?.status==='ringing'}
+    })});
+  }
   return o.jsxs("div", { ref: window.YWCall?.view, className: ("call " + (window.YWCharacterTheme?.className(n?.characterId) || "")).trim(), children: [o.jsx("div", { className: `blur-bg ${q?.avatar ? "" : "mono"}`, style: q?.avatar ? { backgroundImage: `url(${q.avatar})` } : void 0 }), c && o.jsx("video", { ref: x, className: "self-view", autoPlay: true, playsInline: true, muted: true }), c && o.jsxs("div", { className: "self-note", "aria-live": "polite", children: [o.jsx("span", { children: "相機被系統" }), o.jsx("span", { children: "暫停了" })] }), o.jsxs("div", { className: "top", children: [o.jsx("div", { className: mA === "ringing" ? "pulse" : "", style: { display: "inline-block" }, children: o.jsx(Xi, { ch: q, size: 108 }) }), o.jsx("h2", { children: q?.name ?? "…" }), o.jsxs("div", { className: "st", children: [mA === "ringing" && (n?.kind === "wake" ? n.video ? "打視訊叫你起床…" : "打來叫你起床…" : n?.video ? "邀請你視訊通話…" : "邀請你語音通話…"), mA === "active" && (b ? "對方正在說話…" : hA(y)), (mA === "ended" || mA === "declined") && "通話已結束", mA === "missed" && "未接來電"] })] }), mA === "active" && o.jsxs("div", { className: "subs", "aria-live": "polite", children: [o.jsx("div", { children: a }), g && o.jsxs("div", { className: "me", children: ["你：", g] })] }), o.jsxs("div", { className: "ctrls", children: [mA === "ringing" && o.jsxs(o.Fragment, { children: [o.jsxs("div", { className: "row3", style: { marginBottom: 34 }, children: [o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(o8, { size: 24 }) }), "麥克風（已關閉）"] }), o.jsxs("div", { className: "cbtn", children: [o.jsx("span", { className: "c", children: o.jsx(i8, { size: 24 }) }), "鏡頭（已關閉）"] })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "拒接"] }), o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.removeItem("yw.call.video"); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsx(vE, { size: 28 }) }), n?.video ? "語音接聽" : "接聽"] }), n?.video && o.jsxs("button", { className: "cbtn", onClick: () => { try { sessionStorage.setItem("yw.call.video", String(e)); } catch {} W(); }, children: [o.jsx("span", { className: "c green", children: o.jsxs("svg", { "aria-hidden": true, width: 28, height: 28, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round", strokeLinejoin: "round", children: [o.jsx("rect", { x: 2, y: 6, width: 14, height: 12, rx: 2.4 }), o.jsx("path", { d: "m16 10.6 6-3.2v9.2l-6-3.2" })] }) }), "視訊接聽"] })] })] }), mA === "active" && o.jsxs(o.Fragment, { children: [d && o.jsxs("form", { className: "typebox", onSubmit: (IA) => {
     IA.preventDefault(), _(m), p("");
   }, children: [o.jsx("input", { autoFocus: true, value: m, onChange: (IA) => p(IA.target.value), placeholder: "打字跟 TA 說…" }), o.jsx("button", { className: "cbtn", type: "submit", "aria-label": "送出", children: o.jsx("span", { className: "c", style: { width: 42, height: 42 }, children: o.jsx(CaA, { size: 18 }) }) })] }), o.jsxs("div", { className: "row3", children: [o.jsxs("button", { className: "cbtn", onClick: nA, children: [o.jsx("span", { className: `c ${C ? "on" : ""}`, children: C ? o.jsx(raA, { size: 24 }) : o.jsx(o8, { size: 24 }) }), C ? "麥克風開" : "麥克風關"] }), o.jsxs("button", { className: "cbtn", onClick: () => f((IA) => !IA), children: [o.jsx("span", { className: `c ${d ? "on" : ""}`, children: o.jsx(MJA, { size: 24 }) }), "打字"] }), o.jsxs("button", { className: "cbtn", onClick: rA, children: [o.jsx("span", { className: `c ${c ? "on" : ""}`, children: c ? o.jsx(Db, { size: 24 }) : o.jsx(i8, { size: 24 }) }), c ? "鏡頭開" : "鏡頭關"] })] }), o.jsx("div", { className: "row3", style: { marginTop: 26 }, children: o.jsxs("button", { className: "cbtn", onClick: CA, children: [o.jsx("span", { className: "c red", children: o.jsx(tG, { size: 28 }) }), "掛斷"] }) })] }), (mA === "ended" || mA === "missed" || mA === "declined") && o.jsx("div", { className: "row3", children: o.jsxs("button", { className: "cbtn", onClick: BA, children: [o.jsx("span", { className: "c", children: o.jsx(pr, { size: 26 }) }), "回到聊天"] }) })] })] });
@@ -55535,7 +55602,7 @@ function WoA({ paused: e0 }) {
 // only action that imports its UI. Keep chat, calls and recovery eager.
 // Cache successful public resources only. The first request and a rapid
 // reopen can share the same load, without keeping any character data.
-function ywViewAssets(anchor) {
+function ywViewAssets(anchor, checks) {
   const parts = new Map();
   return function asset(file, attempt) {
     if (parts.has(file)) return parts.get(file);
@@ -55553,7 +55620,10 @@ function ywViewAssets(anchor) {
     const limit = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('view_asset_timeout')),15000);
     });
-    const pending = Promise.race([job,limit]).catch(error => {
+    const pending = Promise.race([job,limit]).then(value=>{
+      if (checks?.[file] && !checks[file]()) throw new Error('view_module');
+      return value;
+    }).catch(error => {
       link?.remove();
       parts.delete(file);
       throw error;
@@ -55698,7 +55768,7 @@ class YwViewGuard extends M.Component {
       : this.props.children;
   }
 }
-function ywViewStatus({busy, retry, renderError, lists}) {
+function ywViewStatus({busy, retry, renderError, lists, call}) {
   const navigate = Ct();
   let lang;
   try { lang = window.WarmthI18n?.lang?.() || localStorage.getItem('warmth.lang'); } catch {}
@@ -55718,6 +55788,9 @@ function ywViewStatus({busy, retry, renderError, lists}) {
   return o.jsxs('section', {className:'yw-view-state',role:busy?'status':'alert','aria-busy':busy,children:[
     o.jsx('p',{children:busy?loading:problem}),
     !busy && o.jsx('button',{type:'button',onClick:retry,children:again}),
+    call ? call.end && o.jsx('button',{type:'button',onClick:call.end,children:
+      ({'zh-Hans':['挂断','拒接'],en:['Hang up','Decline'],ja:['切る','拒否'],ko:['종료','거절']}[lang]||
+       ['掛斷','拒接'])[call.ringing?1:0]}) :
     o.jsx('button',{type:'button',children:home,onClick:()=>{
       navigate('/', {replace:true});
       if (window.WarmthOS?.legacy) window.WarmthOS.leaveLegacy?.();
@@ -55799,7 +55872,7 @@ function YWA() {
       n.data?.type === "navigate" && typeof n.data.url == "string" && A(n.data.url);
     };
     return navigator.serviceWorker?.addEventListener("message", i), () => navigator.serviceWorker?.removeEventListener("message", i);
-  }, [A]), o.jsxs("div", { className: "app", children: [o.jsx(WoA, { paused: JWA.test(e.pathname) }), lists.show ? o.jsxs(X2A, { children: [o.jsx(pt, { path: "/", element: o.jsx(m8, {}) }), o.jsx(pt, { path: "/chat/:id", element: o.jsx(aTA, {}) }), o.jsx(pt, { path: "/call/:id", element: o.jsx(pTA, {}) }), o.jsx(pt, { path: "/character/new", element: o.jsx(_8, {}) }), o.jsx(pt, { path: "/character/:id", element: o.jsx($TA, {}) }), o.jsx(pt, { path: "/character/:id/edit", element: o.jsx(_8, {}) }), o.jsx(pt, { path: "/character/:id/memories", element: o.jsx(c5A, {}) }), o.jsx(pt, { path: "/group/new", element: o.jsx(C5A, {}) }), o.jsx(pt, { path: "/story", element: o.jsx(u5A, {}) }), o.jsx(pt, { path: "/import", element: o.jsx(B5A, {}) }), o.jsx(pt, { path: "/feed/*", element: o.jsx(IHA, {}) }), o.jsx(pt, { path: "/city", element: o.jsx(TOA, {}) }), o.jsx(pt, { path: "/life", element: o.jsx(CHA, {}) }), o.jsx(pt, { path: "/life/journal", element: o.jsx(uHA, {}) }), o.jsx(pt, { path: "/life/plans", element: o.jsx(BHA, {}) }), o.jsx(pt, { path: "/life/period", element: o.jsx(EHA, {}) }), o.jsx(pt, { path: "/life/wallet", element: o.jsx(QHA, {}) }), o.jsx(pt, { path: "/life/mall", element: o.jsx(QWA, {}) }), o.jsx(pt, { path: "/quotes", element: o.jsx(hWA, {}) }), o.jsx(pt, { path: "/pet", element: o.jsx(yWA, {}) }), o.jsx(pt, { path: "/life/plant", element: o.jsx(dHA, {}) }), o.jsx(pt, { path: "/life/workout", element: o.jsx(hHA, {}) }), o.jsx(pt, { path: "/life/vocab", element: o.jsx(fHA, {}) }), o.jsx(pt, { path: "/life/wardrobe", element: o.jsx(mHA, {}) }), o.jsx(pt, { path: "/me", element: o.jsx(OHA, {}) }), o.jsx(pt, { path: "/me/dressup", element: o.jsx(_HA, {}) }), o.jsx(pt, { path: "/studio", element: o.jsx("div", { id: "theme-studio-route" }) }), o.jsx(pt, { path: "/me/glass", element: o.jsx(UWA, {}) }), o.jsx(pt, { path: "/me/ai", element: o.jsx(ZHA, {}) }), o.jsx(pt, { path: "/me/ai/new", element: o.jsx(qHA, {}) }), o.jsx(pt, { path: "/me/mcp", element: o.jsx(zHA, {}) }), o.jsx(pt, { path: "/me/diagnostics", element: o.jsx(PHA, {}) }), o.jsx(pt, { path: "/home/:id", element: o.jsx(T_A, {}) }), o.jsx(pt, { path: "/footprints", element: o.jsx(hV, {}) }), o.jsx(pt, { path: "/footprints/:id", element: o.jsx(hV, {}) }), o.jsx(pt, { path: "/character/:id/diary", element: o.jsx(Z_A, {}) }), o.jsx(pt, { path: "/character/:id/persona", element: o.jsx(V_A, {}) }), o.jsx(pt, { path: "/character/:id/lore", element: o.jsx(X_A, {}) }), o.jsx(pt, { path: "/c/:id/phone", element: o.jsx(rWA, {}) }), o.jsx(pt, { path: "/life/todos", element: o.jsx(q_A, {}) }), o.jsx(pt, { path: "/me/about", element: o.jsx(WHA, {}) }), o.jsx(pt, { path: "/widget", element: o.jsx(oV, {}) }), o.jsx(pt, { path: "/widget/:id", element: o.jsx(oV, {}) }), MWA(), LWA(), NWA(), o.jsx(pt, { path: "*", element: o.jsx(m8, {}) })] }) : lists.waiting, lists.show && jWA.has(e.pathname) && o.jsx(zJA, {}), o.jsx(kWA, {}), o.jsx(XJA, {})] });
+  }, [A]), o.jsxs("div", { className: "app", children: [o.jsx(WoA, { paused: JWA.test(e.pathname) }), lists.show ? o.jsxs(X2A, { children: [o.jsx(pt, { path: "/", element: o.jsx(m8, {}) }), o.jsx(pt, { path: "/chat/:id", element: o.jsx(aTA, {}) }), o.jsx(pt, { path: "/call/:id", element: o.jsx(YwViewGuard, {children:o.jsx(pTA, {}, e.pathname)}) }), o.jsx(pt, { path: "/character/new", element: o.jsx(_8, {}) }), o.jsx(pt, { path: "/character/:id", element: o.jsx($TA, {}) }), o.jsx(pt, { path: "/character/:id/edit", element: o.jsx(_8, {}) }), o.jsx(pt, { path: "/character/:id/memories", element: o.jsx(c5A, {}) }), o.jsx(pt, { path: "/group/new", element: o.jsx(C5A, {}) }), o.jsx(pt, { path: "/story", element: o.jsx(u5A, {}) }), o.jsx(pt, { path: "/import", element: o.jsx(B5A, {}) }), o.jsx(pt, { path: "/feed/*", element: o.jsx(IHA, {}) }), o.jsx(pt, { path: "/city", element: o.jsx(TOA, {}) }), o.jsx(pt, { path: "/life", element: o.jsx(CHA, {}) }), o.jsx(pt, { path: "/life/journal", element: o.jsx(uHA, {}) }), o.jsx(pt, { path: "/life/plans", element: o.jsx(BHA, {}) }), o.jsx(pt, { path: "/life/period", element: o.jsx(EHA, {}) }), o.jsx(pt, { path: "/life/wallet", element: o.jsx(QHA, {}) }), o.jsx(pt, { path: "/life/mall", element: o.jsx(QWA, {}) }), o.jsx(pt, { path: "/quotes", element: o.jsx(hWA, {}) }), o.jsx(pt, { path: "/pet", element: o.jsx(yWA, {}) }), o.jsx(pt, { path: "/life/plant", element: o.jsx(dHA, {}) }), o.jsx(pt, { path: "/life/workout", element: o.jsx(hHA, {}) }), o.jsx(pt, { path: "/life/vocab", element: o.jsx(fHA, {}) }), o.jsx(pt, { path: "/life/wardrobe", element: o.jsx(mHA, {}) }), o.jsx(pt, { path: "/me", element: o.jsx(OHA, {}) }), o.jsx(pt, { path: "/me/dressup", element: o.jsx(_HA, {}) }), o.jsx(pt, { path: "/studio", element: o.jsx("div", { id: "theme-studio-route" }) }), o.jsx(pt, { path: "/me/glass", element: o.jsx(UWA, {}) }), o.jsx(pt, { path: "/me/ai", element: o.jsx(ZHA, {}) }), o.jsx(pt, { path: "/me/ai/new", element: o.jsx(qHA, {}) }), o.jsx(pt, { path: "/me/mcp", element: o.jsx(zHA, {}) }), o.jsx(pt, { path: "/me/diagnostics", element: o.jsx(PHA, {}) }), o.jsx(pt, { path: "/home/:id", element: o.jsx(T_A, {}) }), o.jsx(pt, { path: "/footprints", element: o.jsx(hV, {}) }), o.jsx(pt, { path: "/footprints/:id", element: o.jsx(hV, {}) }), o.jsx(pt, { path: "/character/:id/diary", element: o.jsx(Z_A, {}) }), o.jsx(pt, { path: "/character/:id/persona", element: o.jsx(V_A, {}) }), o.jsx(pt, { path: "/character/:id/lore", element: o.jsx(X_A, {}) }), o.jsx(pt, { path: "/c/:id/phone", element: o.jsx(rWA, {}) }), o.jsx(pt, { path: "/life/todos", element: o.jsx(q_A, {}) }), o.jsx(pt, { path: "/me/about", element: o.jsx(WHA, {}) }), o.jsx(pt, { path: "/widget", element: o.jsx(oV, {}) }), o.jsx(pt, { path: "/widget/:id", element: o.jsx(oV, {}) }), MWA(), LWA(), NWA(), o.jsx(pt, { path: "*", element: o.jsx(m8, {}) })] }) : lists.waiting, lists.show && jWA.has(e.pathname) && o.jsx(zJA, {}), o.jsx(kWA, {}), o.jsx(XJA, {})] });
 }
 function TWA() {
   const e = Lt((B) => B.boot), A = Lt((B) => B.needLogin), t = Lt((B) => B.error), i = Eu(pG("data-ui")), [n] = M.useState(i), [s, a] = M.useState(D1A), [r, g] = M.useState(gWA);

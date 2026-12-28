@@ -1,0 +1,106 @@
+// Local SQLite call records, the real router and browser resource loader.
+// No media, AI service, fixture call API or payment endpoint is required.
+import assert from 'node:assert/strict';
+import {statSync} from 'node:fs';
+import {localBrowser} from '../check/browser-fixture.mjs';
+
+const names=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+const baseline=process.env.CALL_START_BASELINE==='1';
+const requests=[],errors=[];
+let block=false,mode='ok',release;
+async function serve(req,res,path,type){
+  if (!names.includes(path))return;
+  requests.push(path);
+  if (path==='yw-call-monitor.js' && block) await new Promise(ok=>{release=ok});
+  if (path!=='yw-call-monitor.js' || mode==='ok')return;
+  if (mode==='empty')res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end('/* incomplete */');
+  else res.writeHead(503,{'Cache-Control':'no-store'}).end('busy');
+  return true;
+}
+const {base,browser,context,page,srv}=await localBrowser(undefined,[],{serve});
+try {
+  page.setDefaultTimeout(30000);
+  page.on('pageerror',err=>errors.push(err.message));
+  await page.addInitScript(()=>{
+    if(top!==window)return;
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
+    Object.assign(localStorage,{
+      'warmth.intro.v3':'1','warmth.intro.seen':'1','warmth.create.auto':'off',
+      'warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1','warmth.ost':'{"on":false}',
+      yowen_session:JSON.stringify({id:'u_test',login:'tester',nick:'測試'})
+    });
+    sessionStorage.setItem('warmth.intro.session','1');
+    window.permissionsAsked=0;
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
+      getUserMedia(){permissionsAsked++;throw Error('Unexpected media request');}
+    }});
+  });
+  await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.WarmthOS?.homeReady && window.__yuwenLocal?.ok && window.YWVecMemApp?.db);
+  const set=names.map(file=>[file,statSync(new URL('../../'+file,import.meta.url)).size]);
+  const bytes=requests.reduce((sum,file)=>sum+new Map(set).get(file),0);
+  console.log('Call assets at home',JSON.stringify({requests:requests.length,bytes}));
+  assert.deepEqual([...requests].sort(),baseline?[...names].sort():[]);
+  if(!baseline){
+    const id=await page.evaluate(async()=>{
+      const post=(path,data)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+      const {character}=await (await post('/api/characters',{name:'曉文',data:{opening:'你好。'}})).json();
+      return character.id;
+    });
+    async function dial(key){
+      await page.evaluate(({key,id})=>{
+        const now=Date.now();
+        const state={id:key,status:'ringing',kind:'wake',attempt:1,reason:'只在本機的測試通話',transcript:[],
+          characterId:id,createdAt:now,ringingAt:now};
+        YWVecMemApp.db.run("INSERT INTO collection(kind,id,data,created_at) VALUES('call',?,?,?)",key,JSON.stringify(state),now);
+        WarmthOS.openApp('#/call/'+key);
+      },{key,id});
+    }
+    async function decline(key){
+      await page.locator('#root .call button').filter({hasText:/拒接/}).first().click();
+      await page.waitForFunction(()=>!document.querySelector('#root .call'));
+      assert.equal(await page.evaluate(async key=>(await (await fetch('/api/calls/'+key)).json()).status,key),'declined');
+    }
+    const accept=page.locator('#root .call button').filter({hasText:/接聽|接起|接通/}).first();
+    const retry=page.locator('#root .call [role=alert] button').filter({hasText:'重試'});
+    // Delay imports, then cancel during loading. A late module must not
+    // resurrect the previous call or try to obtain the camera or microphone.
+    block=true;
+    mode='busy';
+    await dial('pending_call');
+    await page.locator('#root .call [aria-busy=true]').waitFor();
+    await decline('pending_call');
+    for(let i=0;i<300 && !release;i++)await new Promise(ok=>setTimeout(ok,20));
+    assert.ok(release);
+    block=false;
+    release();
+    await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/yw-call-monitor.js')));
+    assert.equal(await page.evaluate(()=>!!window.YWCall?.state?.id),false);
+    await dial('retry_call');
+    await retry.waitFor();
+    assert.equal(await accept.count(),0);
+    mode='empty';
+    await retry.click();
+    await retry.waitFor();
+    assert.equal(await accept.count(),0);
+    mode='ok';
+    await retry.click();
+    await accept.waitFor();
+    const loaded=await page.evaluate(()=>[!!window.YWCall?.__moss,!!window.YWCallAvatar,!!window.YWCallL2D,!!window.YWCallExtra,
+      ...['monitor','l2d','extras'].map(key=>document.querySelectorAll('link[rel=stylesheet][href*="yw-call-'+key+'.css"]').length)]);
+    assert.deepEqual(loaded,[true,true,true,true,1,1,1]);
+    await decline('retry_call');
+    const size=requests.length;
+    await dial('hot_call');
+    await accept.waitFor();
+    await decline('hot_call');
+    assert.equal(requests.length,size);
+    for(const file of names.slice(1))assert.equal(requests.filter(r=>r===file).length,1,file);
+    assert.equal(await page.evaluate(()=>permissionsAsked),0);
+    console.log('PASS cancel while loading, retry 503 and incomplete module, hot reuse, declined records, no device access');
+  }
+  assert.deepEqual(errors,[]);
+}finally{
+  if(release)release();
+  await context.close();await browser.close();srv.close();
+}

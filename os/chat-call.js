@@ -121,7 +121,11 @@
         lines.forEach(function (l) { if (Array.isArray(l.shots)) { l.shots = l.shots.filter(function (p) { return p.url !== url; }); if (!l.shots.length) delete l.shots; } });
         for (var i = lines.length - 1; i >= 0; i--) if (!lines[i].shots && /^（(拍了一張照片|幫你拍了一張)）$/.test(String(lines[i].text || ''))) lines.splice(i, 1);
         redraw(); flash('照片刪掉了');
-        try { window.top.YWCallExtra.forget(url).catch(function () { flash('紀錄裡刪掉了；相簿那張沒有刪成功，到相簿再刪一次'); }); } catch (e) { /* 略過 */ }
+        function missed(){flash('紀錄裡刪掉了，請到相簿確認留影是否仍在。');}
+        try {
+          var photo=window.top.WarmthCallPhoto || window.top.YWCallExtra;
+          photo.forget(url).catch(missed);
+        } catch(e){missed();}
       }, function () { b.disabled = false; flash('沒有刪掉，等一下再試'); });
     }
     function plain(who, lines) {
