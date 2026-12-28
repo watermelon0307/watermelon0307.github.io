@@ -26,7 +26,7 @@ if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest
 
 async function verify(mode) {
   const mobileTouch=mode==='display' && process.env.DISPLAY_TOUCH==='1';
-  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,desktopWebKit:mode==='scroll'});
+  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,desktopWebKit:mode==='scroll' || mode==='wallet'});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
       if(mode==='settings')await page.setViewportSize({width:1180,height:700});
@@ -281,7 +281,12 @@ async function verify(mode) {
           throw Error('pending transaction fixture not saved');
       }
     });
+    // Enter through the same shortcut as a notification. On a slow device
+    // waiting in the inbox for the driver can legitimately preload Moments
+    // before the first room opens. Only time spent in chat is under test here.
+    if(mode==='rooms')await page.evaluate(()=>sessionStorage.setItem('wos.openConv','room_1'));
     const frame=await openMain();
+    if(mode==='rooms')await frame.waitForFunction(()=>WOS.instance().__viewingConv?.()==='room_1');
     if(mode==='editFocus') {
       await select(frame,1);
       const draft=frame.locator('#draft');

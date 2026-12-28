@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 export async function verifyWallet(page,chat) {
   await page.evaluate(()=>{
     const now=Date.now();
-    window.fixture={reads:[],coins:5380,net:45,orders:0};
+    window.fixture={ledgerReads:[],coins:5380,net:45,orders:0};
     window.YWOfficial={...window.YWOfficial,base:location.origin,signedIn:true,
       plans:async()=>null,quota:async()=>({items:[]}),status:async()=>({ready:true}),
       tasks:async()=>({tasks:[]}),
       order:async()=>{fixture.orders++;throw Error('unexpected order');},
       wallet:async n=>{
-        fixture.reads.push(n);
+        if(n===200)fixture.ledgerReads.push(Date.now());
         const entry=(kind,amount,ref,offset)=>({kind,amount,ref,created_at:new Date(now-offset).toISOString(),balance:fixture.coins});
         const result={coins:fixture.coins,tx:[
           ...(fixture.added ? [entry('chat',-fixture.net,'chat:4',0)] : []),
@@ -116,7 +116,7 @@ export async function verifyWallet(page,chat) {
   };
   await soundtrack('Wallet');
   await shot('topup');
-  assert.equal(await page.evaluate(()=>fixture.reads.filter(n=>n===200).length),1);
+  assert.equal(await page.evaluate(()=>fixture.ledgerReads.length),1);
   await store.locator('#stchatbill').click();
   const detail=store.locator('#sttxl');
   await detail.locator('.st-li.tx').first().waitFor();
@@ -133,13 +133,17 @@ export async function verifyWallet(page,chat) {
   assert.equal(await detail.locator('.st-li.tx').count(),2);
   // A new charge during a slow ledger refresh must win even if the old read finishes later.
   const recheck=store.locator('[data-s="txretry"]');
-  await page.evaluate(()=>{fixture.holdLedger=true;});
+  // Filters reuse a fresh statement. On a slow browser the 15 s cache can
+  // expire before the last filter click. Verify every read up to this point
+  // is spaced by the full TTL, then require exactly two for the charge race.
+  const reads=await page.evaluate(()=>{fixture.holdLedger=true;return fixture.ledgerReads.slice();});
+  for(let i=1;i<reads.length;i++)assert.ok(reads[i]-reads[i-1]>=15000,'filters must reuse a fresh statement');
   await recheck.click();
   await page.waitForFunction(()=>!!fixture.release);
   await page.evaluate(()=>{fixture.added=true;fixture.net=100;fixture.coins=5235;paidEvent(fixture.coins);fixture.holdLedger=false;fixture.release();});
   await store.waitForFunction(()=>document.querySelectorAll('#sttxl .st-li.tx').length===3 &&
     document.querySelector('#stcenter small')?.innerText.includes('5,235'));
-  assert.equal(await page.evaluate(()=>fixture.reads.filter(n=>n===200).length),3);
+  assert.equal(await page.evaluate(()=>fixture.ledgerReads.length),reads.length+2);
   await page.evaluate(()=>{fixture.fail=true;});
   await recheck.click();
   await detail.locator('[role="alert"]').waitFor();
@@ -177,7 +181,20 @@ export async function verifyWallet(page,chat) {
   await store.locator('[data-s="back"]').click();
   await nested.waitFor({state:'hidden'});
   // Open the saved error card through the normal SQLite history mapper.
-  await chat.evaluate(()=>WOS.instance().__openConv('room_2'));
+  // Type before React's next paint. A stale textarea would copy the first
+  // room's private draft into the conversation with the statement.
+  assert.deepEqual(await chat.evaluate(()=>{
+    const i=WOS.instance();
+    const open=n=>{
+      i.__openConv('room_'+n);
+      return document.querySelector('#draft').value;
+    };
+    const empty=open(2);
+    const field=document.querySelector('#draft');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(field,field.value+'待核對');
+    field.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:'待核對'}));
+    return [empty,i.state.draft,open(1),open(2)];
+  }),['','待核對','這一句還沒有送出','待核對']);
   const card=chat.locator('.xe-billing_pending');
   await chat.waitForFunction(()=>WOS.instance().__viewingConv()==='room_2' && WOS.instance().state.threads[WOS.instance().state.who]?.length);
   await card.waitFor({state:'visible'});
@@ -185,13 +202,13 @@ export async function verifyWallet(page,chat) {
   assert.equal(await card.locator('[data-xe="retry"],[data-xe="continue"],[data-xe="topup"]').count(),0);
   assert.doesNotMatch(await card.innerText(),/已退回|[没沒]有扣[点點]/);
   await shot('unconfirmed');
-  const initialReads=await page.evaluate(()=>fixture.reads.filter(n=>n===200).length);
+  const initialReads=await page.evaluate(()=>fixture.ledgerReads.length);
   await card.locator('[data-xe="ledger"]').click();
   await nested.waitFor({state:'visible'});
   await detail.locator('.st-li.tx').first().waitFor();
   await store.waitForFunction(()=>document.querySelector('[data-s="txf"][data-k="chat"]')?.getAttribute('aria-pressed')==='true'
     && !document.querySelector('[data-s="txretry"]')?.disabled);
-  assert.ok(await page.evaluate(n=>fixture.reads.filter(x=>x===200).length>n,initialReads));
+  assert.ok(await page.evaluate(n=>fixture.ledgerReads.length>n,initialReads));
   assert.equal(await detail.locator('.st-li.tx').count(),3);
   await shot('recheck');
   await store.locator('.st-sheet [data-s="close"]').last().click();
@@ -200,6 +217,7 @@ export async function verifyWallet(page,chat) {
   await nested.waitFor({state:'hidden'});
   await card.waitFor({state:'visible'});
   assert.equal(await chat.evaluate(()=>WOS.instance().__viewingConv()),'room_2');
+  assert.equal(await draft.inputValue(),'待核對');
   console.log('✓ 交易待確認的聊天卡只查閱明細，重新讀取聊天帳單，返回原對話');
   assert.equal(await page.evaluate(()=>fixture.orders),0);
   await page.evaluate(()=>{fixture.coins=0;paidEvent(0);});

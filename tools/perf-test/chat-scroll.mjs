@@ -57,12 +57,17 @@ export async function verifyScroll(page, frame, baseline) {
   const swipes=[];
   if (webkit) await page.mouse.move(x,y);
   for(let i=0;i<3;i++) {
+    const start=webkit && !baseline ? (await state()).gap : 0;
     if (!webkit) await finger('touchStart');
     for(const dy of [12,24,36,48]) {
       if (webkit) await page.mouse.wheel(0,-12);
       else await finger('touchMove',dy);
       await page.waitForTimeout(56);
     }
+    // A WebKit wheel event can arrive after the next animation frame. Wait
+    // for the full 4 × 12 px pan, then check that the reader stays there.
+    if (webkit && !baseline) await frame.waitForFunction(
+      gap=>Math.abs(WOS.chatScroll.state().gap-gap)<2,start+48,{timeout:5000});
     await page.waitForTimeout(160);
     const held=await state();
     if (!webkit) await finger('touchEnd');

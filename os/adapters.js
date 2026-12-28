@@ -2953,8 +2953,9 @@
     window.addEventListener('pagehide',cancelPreview);
     var update = inst.setState;
     inst.setState = function (patch) {
+      var state = inst.state;
       if (patch && typeof patch === 'object') {
-        var state = inst.state, who = patch.who || state.who;
+        var who = patch.who || state.who;
         var restart = (patch.view && patch.view !== state.view) ||
           ('call' in patch && !!patch.call !== !!state.call);
         // A notification or a shortcut can switch rooms before scrollend.
@@ -2971,6 +2972,12 @@
         }
       }
       var result = update.apply(this, arguments);
+      // 邏輯已換房，React 可能還沒畫。這時若接著輸入，原生 input 事件會帶上上一間的整份草稿。
+      if (state.view !== inst.state.view || state.who !== inst.state.who) {
+        var field = document.getElementById('draft');
+        var text = inst.state.view === 'chat' ? inst.state.draft || '' : '';
+        if (field && field.value !== text) field.value = text;
+      }
       if (restart) W.planNested?.();
       if (restart || (who && who!==state.who)) {
         if ((patch.view || state.view)==='chat' && !patch.call) schedulePreview(conv?.id);

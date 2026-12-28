@@ -274,10 +274,10 @@ try{
   // Check *inside* navigation. Waiting for React to paint first hid a race
   // where the response could settle before renderVals disposed the drawer.
   assert.deepEqual(await m.evaluate(()=>{
-    const I=WOS.instance();
+    const I=WOS.instance(), previous=I.__xmApi.sheet();
     I.__openConv('r_ann');
-    return [I.__viewingConv(),chapterLate.signal?.aborted,!I.__xmApi.sheet()];
-  }),['r_ann',true,true]);
+    return [I.__viewingConv(),chapterLate.signal?.aborted,!I.__xmApi.sheet(),previous.isConnected];
+  }),['r_ann',true,true,false]);
   await m.waitForFunction(()=>WOS.instance().__viewingConv()==='r_ann')
   assert.equal(await releasePlan(),true)
   assert.equal(await m.locator('.xm-sheet.in .xzc').count(),0)
