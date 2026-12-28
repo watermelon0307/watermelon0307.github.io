@@ -252,8 +252,12 @@ try {
   // 聊天裡的角色預設看不到 QQBot。單獨授權傳訊後，確認卡仍應完整顯示長訊息。
   await page.setViewportSize({width:390, height:844});
   // 私聊工具要核對對話成員和訊息 ID，拒絕後只回報本次沒做。
-  await page.route(origin + '/api/characters', r => r.fulfill({ json: [{id:'test', name:'測試角色'}] }));
-  await page.route(origin + '/api/conversations', r => r.fulfill({ json: [{id:'test', type:'direct', members:['test']}] }));
+  await page.evaluate(() => {
+    window.YWChatToolSource=m=>m.sender==='test' && m.conversationId==='test' && m.id==='qq-confirm-1' && {
+      actor:'test',name:'測試角色',recall:true,remember:true,current:()=>true,
+      reserve:()=>({id:'qq-approval',close(){}})
+    };
+  });
   await page.route(origin + '/api/conversations/test/action', r => r.fulfill({ json: {} }));
   await page.addScriptTag({url: origin + '/os/mcp-agent.js'});
   const message = '測試私訊'.repeat(50) + '最後一行';

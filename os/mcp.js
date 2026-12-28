@@ -88,11 +88,16 @@
   function set(k, v) { try { ls().setItem(k, v); return true; } catch (e) { return false; } }
   function load(k, d) { try { var v = JSON.parse(get(k, '')); return v == null ? d : v; } catch (e) { return d; } }
   var authorityRevision=0;
+  function permissionsChanged() {
+    authorityRevision++;
+    // No identifiers, payloads or credentials in this local notification.
+    try { TOP.dispatchEvent(new TOP.Event('warmth:mcp-change')); } catch (_) {}
+  }
   function save(k,v) {
     if (owner()!==initialOwner || !initialOwner) return false;
     try {
       if (!set(k,JSON.stringify(v))) return false;
-      if ([SK,PK,RK,CHK,MEMK].includes(k)) authorityRevision++;
+      if ([SK,PK,RK,CHK,MEMK].includes(k)) permissionsChanged();
       if (k===SK) serverChange(v);
       return true;
     } catch (_) { return false; }
@@ -106,7 +111,7 @@
   function grantSave(key, value, id, revoke) {
     const ref = grantId(key,id), saved = save(key,value);
     if (saved) blocked.delete(ref);
-    else if (revoke) { blocked.add(ref); authorityRevision++; }
+    else if (revoke) { blocked.add(ref); permissionsChanged(); }
     return saved;
   }
   function readGrant(key) {
@@ -150,7 +155,7 @@
   function abortPending() { if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
   function stop(on) {
     if(initialOwner!==owner())throw Error('帳號已切換');
-    authorityRevision++;
+    permissionsChanged();
     if(on){blocked.add(stopRef);abortPending();}
     try {ls().setItem(stopKey,on?'1':'0');} catch (_) {return false;}
     blocked.delete(stopRef);
@@ -158,7 +163,7 @@
     return true;
   }
   if (window.addEventListener) window.addEventListener('storage',function(e){
-    if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))authorityRevision++;
+    if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))permissionsChanged();
     if(!e.key || (e.key.endsWith(stopKey) && (e.newValue==='1' || stopped())) ||
         ((e.key.endsWith('yowen_supabase_auth_v1') || e.key.endsWith('yowen_session')) && stopped()))abortPending();
     if(e.key?.endsWith(SK)){
@@ -1019,7 +1024,7 @@
     if(s.vaultRef&&!window.WMCPVault)throw Error('憑證庫未載入');
     var all;
     try {all=serversForWrite();} catch (_) {
-      if(s.id && !s.on){blocked.add(grantId(SK,s.id));authorityRevision++;}
+      if(s.id && !s.on){blocked.add(grantId(SK,s.id));permissionsChanged();}
       return null;
     }
     var i = -1;
@@ -1066,7 +1071,7 @@
     if(owner()!==initialOwner||server(id)?.locked)throw Error('請使用原帳號及裝置刪除服務');
     var all;
     try {all=serversForWrite();} catch (_) {
-      blocked.add(grantId(SK,id));authorityRevision++;
+      blocked.add(grantId(SK,id));permissionsChanged();
       return false;
     }
     var removed=all.find(function(s){return s.id===id;});
@@ -1452,12 +1457,13 @@
       var content = String(args.content || args.text || '').replace(/\s+/g, ' ').trim().slice(0, 300);
       if (!content) return Promise.reject(new Error('沒有內容可以記'));
       var body = { content: content, kind: KINDS.indexOf(String(args.kind || '')) >= 0 ? String(args.kind) : 'event', importance: Math.max(1, Math.min(5, args.importance | 0 || 3)), state: String(args.state || '').slice(0, 120), source: 'chat' };
+      if (options.toolSource)body.toolSource=options.toolSource;
       return api('/api/characters/' + encodeURIComponent(cid) + '/memories', { body: body,signal }).then(function (m) {
         if (!m || m.id === 'mem_off') return { ok: false, text: '這位角色的長期記憶是關著的，沒有記下來（記憶館裡可以打開）' };
         if (m.id === 'mem_refused') return { ok: false, text: '這件事沒有記下來：對方更正過，或設成不讓這位角色想起' };
         if (m.result === 'held') return { ok: false, text: '這件事比較敏感，還沒有記下來：要等對方在記憶館按同意才算數' };
         if (m.result === 'same') return { ok: true, text: '這件事本來就記得，沒有另外再記一條', structured: { id: m.id, content: m.content } };
-        if (!signal?.aborted && !options.localOnly) mirror(cid, content);
+        if (!signal?.aborted && !options.localOnly && (!options.current || options.current())) mirror(cid, content);
         return { ok: true, text: '記下了：「' + content + '」', structured: { id: m.id, content: m.content } };
       });
     }
@@ -1512,8 +1518,11 @@
       var grant=roleGate(cid,s.id,t);
       if(!['search','read'].includes(t.need)||!gate(t.need).ok||!grant.ok||grant.level!==4||grant.confirm||!hasNamespace(t,'search'))return {sid:s.id,sname:s.name,hits:[],err:'需要角色 L4 唯讀授權與獨立命名空間'};
       return callVia(s, t.name, argsFill(t, 'search', query, cid), { ms:12000, signal:options?.signal, cid:cid, chat:true, memory:true }).then(function (r) {
-        log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hitsOf(r).length + ' 條' });
-        return { sid: s.id, sname: s.name || 'MCP', hits: r.ok ? hitsOf(r) : [], err: r.ok ? '' : String(r.text || '').slice(0, 80) };
+        if (options?.signal?.aborted || owner()!==initialOwner || stopped())
+          return {sid:s.id,sname:s.name,hits:[],err:'已停止'};
+        const hits=r.ok?hitsOf(r):[];
+        log({ kind: 'call', sid: s.id, tool: t.name, need: 'read', ok: r.ok, note: '記憶來源：' + hits.length + ' 條' });
+        return { sid: s.id, sname: s.name || 'MCP', hits, err: r.ok ? '' : String(r.text || '').slice(0, 80) };
       }, function (e) { return { sid: s.id, sname: s.name || 'MCP', hits: [], err: (e && e.message) || '連不上' }; });
     }));
   }

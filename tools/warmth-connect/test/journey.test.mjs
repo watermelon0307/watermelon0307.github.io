@@ -375,23 +375,34 @@ test('chat marker deduplicates across reloads and rechecks author, permissions a
   const actions = []
   let reads = 0,
     changeDuringRead = false
-  await page.route('**/api/characters', (r) => r.fulfill({ json: [{ id: 'reader', name: '讀者' }] }))
-  await page.route('**/api/conversations', (r) =>
-    r.fulfill({ json: [{ id: 'conv', type: 'direct', members: ['reader'] }] }),
-  )
   await page.route('**/api/conversations/conv/action', (r) => {
     actions.push(r.request().postDataJSON())
     return r.fulfill({ json: {} })
   })
+  let onRevoke
+  const revoked = new Promise((resolve) => { onRevoke = resolve })
   await page.route('**/api/characters/reader/memories?view=recall', async (r) => {
     reads++
-    if (changeDuringRead) await page.evaluate(() => WMCP.setPerm('read', false))
+    if (changeDuringRead) {
+      await page.evaluate(() => WMCP.setPerm('read', false))
+      onRevoke()
+    }
     await r.fulfill({ json: { memories: [{ id: 'one', content: '草木 薄荷茶', createdAt: Date.now() }] } })
   })
   async function inject() {
     await page.locator('.node').first().waitFor()
     await page.evaluate(() => {
       window.WarmthOS = { subscribe() {}, toast() {} }
+      window.YWChatToolSource = (m) =>
+        m.sender === 'reader' &&
+        m.conversationId === 'conv' && {
+          actor: 'reader',
+          name: '讀者',
+          recall: true,
+          remember: true,
+          current: () => true,
+          reserve: () => ({ id: 'tool-' + m.id, close() {} }),
+        }
     })
     await page.addScriptTag({ url: origin + '/os/mcp-agent.js' })
     await page.evaluate(() => {
@@ -425,9 +436,11 @@ test('chat marker deduplicates across reloads and rechecks author, permissions a
   await deliver('m1')
   await deliver('other', 'stranger')
   changeDuringRead = true
-  const next = page.waitForResponse('**/api/characters/reader/memories?view=recall')
+  // Revocation now aborts the in-flight fetch. No response is required.
+  const next = page.waitForRequest('**/api/characters/reader/memories?view=recall')
   await deliver('m2')
   await next
+  await revoked
   await page.evaluate(() => WMCP.setPerm('read', true))
   changeDuringRead = false
   await page.evaluate(() =>
