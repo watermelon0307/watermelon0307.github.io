@@ -1,6 +1,7 @@
 // 畫連線、遠看時的節點、筆畫。畫面（canvas）和匯出（SVG）用同一套線條：
 // 目標可以是 CanvasRenderingContext2D，也可以是 PathText（同樣的方法名，但記成 SVG 的 d 字串）。
 import { headsOf, headLength, labelPoint } from './edges.mjs';
+import { inflate, overlaps } from './geom.mjs';
 import { inkPath } from './ink.mjs';
 import { brushOf } from './ink.mjs';
 
@@ -104,11 +105,20 @@ export function tracePoly(to, pts, close) { pts.forEach((p, i) => (i ? to.lineTo
  *  items：[{ edge, route, color, width, dash, dim }]，ctx 已經套好世界座標的轉換；paperAt(點)：空心箭頭裡面要填什麼顏色 */
 export function paintEdges(ctx, items, { zoom, paperAt, heads = zoom > 0.22 }) {
   const batches = new Map(), thin = 0.9 / zoom;
+  let previous;
   for (const it of items) {
-    const width = Math.max(it.width, thin), key = `${it.color}|${width}|${it.dash.length?it.dash.join():''}|${it.dim ? 1 : 0}`;
+    const width = Math.max(it.width, thin);
+    // 大片相同的實線可直接加到同一組，保留原本的畫圖次序。
+    if (previous && !it.dash.length && !previous.dash.length && previous.color === it.color &&
+        previous.width === width && previous.dim === it.dim) {
+      previous.list.push(it);
+      continue;
+    }
+    const key = `${it.color}|${width}|${it.dash.length?it.dash.join():''}|${it.dim ? 1 : 0}`;
     let b = batches.get(key);
     if (!b) batches.set(key, (b = { ...it, width, list: [] }));
     b.list.push(it);
+    previous = b;
   }
   ctx.lineCap = 'round'; ctx.lineJoin = 'round';
   for (const b of batches.values()) {
@@ -183,20 +193,28 @@ export function paintInk(ctx, nodes, { theme, boxOf, dimmed }) {
 }
 
 /** 遠看時的節點：只畫色塊，字用幾條淡線代表。looks(node) → { fill, stroke, bars, image, round } */
-export function paintBoxes(ctx, nodes, { boxOf, looks, zoom, dimmed }) {
+export function paintBoxes(ctx, nodes, { boxOf, looks, zoom, dimmed, area }) {
+  if (nodes.length === 0) return;
+  const visible = area && inflate(area, 2 / zoom);
   const fills = new Map(), strokes = new Map(), bars = new Map(), images = [];
   const add = (map, key, item) => { if (!key) return; const l = map.get(key); if (l) l.push(item); else map.set(key, [item]); };
   for (const node of nodes) {
-    const b = boxOf(node.id), look = looks(node), dim = dimmed?.(node.id) ? '1' : '0';
+    const b = boxOf(node.id);
+    // 空間索引預取的範圍比畫布大。保留描邊的邊界，旋轉物件仍交給畫布裁切。
+    if (visible && !b.rot && !overlaps(b, visible)) continue;
+    const look = looks(node), dim = dimmed?.(node.id) ? '1' : '0';
     if (look.image) { images.push([b, look.image, node]); continue; }
-    add(fills, look.fill && dim + look.fill, [b, look]);
-    if (look.stroke) add(strokes, dim + look.stroke, [b, look]);
-    if (look.bars && b.h * zoom > 9) add(bars, dim + look.bars, [b, look]);
+    if (look.fill || look.stroke) {
+      const box = { b, round: look.round };
+      if (look.fill) add(fills, dim + look.fill, box);
+      if (look.stroke) add(strokes, dim + look.stroke, box);
+    }
+    if (look.bars && b.h * zoom > 9) add(bars, dim + look.bars, b);
   }
   const each = (map, fn) => { for (const [key, list] of map) { ctx.globalAlpha = key[0] === '1' ? 0.25 : 1; fn(key.slice(1), list); } ctx.globalAlpha = 1; };
-  each(fills, (color, list) => { ctx.fillStyle = color; ctx.beginPath(); for (const [b, k] of list) traceBox(ctx, b, k.round); ctx.fill(); });
-  each(strokes, (color, list) => { ctx.strokeStyle = color; ctx.lineWidth = 1 / zoom; ctx.beginPath(); for (const [b, k] of list) traceBox(ctx, b, k.round); ctx.stroke(); });
-  each(bars, (color, list) => { ctx.fillStyle = color; ctx.beginPath(); for (const [b] of list) traceBars(ctx, b); ctx.globalAlpha *= 0.32; ctx.fill(); });
+  each(fills, (color, list) => { ctx.fillStyle = color; ctx.beginPath(); for (const box of list) traceBox(ctx, box.b, box.round); ctx.fill(); });
+  each(strokes, (color, list) => { ctx.strokeStyle = color; ctx.lineWidth = 1 / zoom; ctx.beginPath(); for (const box of list) traceBox(ctx, box.b, box.round); ctx.stroke(); });
+  each(bars, (color, list) => { ctx.fillStyle = color; ctx.beginPath(); for (const b of list) traceBars(ctx, b); ctx.globalAlpha *= 0.32; ctx.fill(); });
   for (const [b, img, node] of images) paintThumb(ctx, b, img, node);
 }
 function traceBox(ctx, b, round) {

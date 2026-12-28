@@ -32,11 +32,14 @@ const NOT_USED = 254, BY_CUES = 255, CUE_TRUST = [0, 0.15, 0.45, 0.75, 1, 1.15],
 const docOf = (packed) => packed >>> 4, tfOf = (packed) => packed & 15;
 
 const allDocs = () => true;
+// 僅在連續追加較長的內文時使用。固定容量，槽位衝突會回到原索引查找。
+const PAIR_SLOTS = 8192;
 export class SearchIndex {
   // 粗排時只需要長度與時間。放在連續的數字陣列裡，先不逐篇打開全文、標籤和日期欄位。
   #lengths = [];
   #titleNorms = [];
   #times = [];
+  #pairs = null;
   #metrics(n, doc) {
     this.#lengths[n] = doc?.len ?? 0;
     this.#titleNorms[n] = doc ? 0.75 + doc.title.length / 60 : 0;
@@ -97,16 +100,35 @@ export class SearchIndex {
       // 重複詞只增加清單尾端的次數，不必先另建整份文件的詞頻表。
       if (!from && n === this.docs.length - 1) {
         const base = n * 16;
-        eachTerm(fold(to), (key, isWord) => {
-          if (isWord) words.add(key);
-          const list = post.get(key);
-          if (!list) { post.set(key, [base + 1]); this.#noteHead(key); return; }
+        const append = list => {
           const end = list.length - 1;
           if (list[end] < base) list.push(base + 1);
           else if (list[end] < base + MAX_TF) list[end]++;
-        });
+        };
+        const record = (key, isWord) => {
+          if (isWord) words.add(key);
+          const list = post.get(key);
+          if (list) { append(list); return list; }
+          const first = [base + 1];
+          post.set(key, first);
+          this.#noteHead(key);
+          return first;
+        };
+        // 相鄰字重複出現時，沿用這一欄的清單，避免建立數百萬個雙字字串。
+        let pair;
+        if (field === 'text' && n >= 32 && to.length >= 64) {
+          const { keys, lists } = this.#pairs ??= { keys: new Int32Array(PAIR_SLOTS), lists: new Array(PAIR_SLOTS) };
+          pair = (a, b) => {
+            const code = (a << 16) | b, i = ((a * 137) ^ b) & (PAIR_SLOTS - 1);
+            if (keys[i] === code) return append(lists[i]);
+            keys[i] = code;
+            lists[i] = record(String.fromCharCode(a, b), false);
+          };
+        }
+        eachTerm(fold(to), record, pair);
         continue;
       }
+      if (field === 'text') this.#pairs = null; // 刪改時一併放開舊清單
       const changes = termChanges(from, to, oldWords, words);
       for (const [key, packed] of changes) {
         const tf = tfOf(packed);

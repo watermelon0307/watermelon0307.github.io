@@ -306,3 +306,37 @@ test('搜尋的日期參考值支援毫秒、含時區的字串與日期物件�
   assert.equal(parseSearchQuery('after:2026-12').after, '2026-12-01');
   assert.equal(parseSearchQuery('after:昨天', NaN).problems.length, 1);
 });
+
+test('大量增加內文時，重複字、同槽異字、獨字和表情符號與逐篇編輯的結果相同', () => {
+  const ix = new SearchIndex(), edited = new SearchIndex();
+  // 「一」「渀」相差 8192，接上同一個字時會使用相同的暫存位置。
+  const rows = Array.from({length: 83}, (_, i) => ({
+    text: ['一貓', '渀貓', '語', '芝芝🧀', 'かな', '저장', '開會', '支付'][i % 8].repeat(38)
+      + ' 茶 茶 茶 🐱 中文 English C++ 8,200 0912-345-678',
+    time: NOW, tags: ['帳本']
+  }));
+  // 預先佔位，更新非空的文字必須經過舊詞與新詞的差異比對。
+  rows.forEach((_, i) => edited.add(i, { text: '。' }));
+  rows.forEach((row, i) => { ix.add(i, row); edited.add(i, row); });
+  assert.deepEqual(ix.toJSON(), edited.toJSON());
+  for (const q of ['一貓','渀貓','語','🧀','芝芝🧀','かな','저장','茶','貓','English','0912345678','8200']) {
+    assert.deepEqual(ix.search(q), edited.search(q), q);
+  }
+  // 一般搜尋也會列出部分符合的筆記，雙引號才限定完整字詞。
+  for (const [term, rest] of [['一貓', 0], ['渀貓', 1]]) {
+    const found = ids(ix, '"' + term + '"');
+    assert.equal(found.length, 11);
+    assert.ok(found.every(n => n % 8 === rest));
+  }
+  // 一併清掉一個詞最後的紀錄，再於同一編號和全新的編號加入同樣的詞。
+  const old = { text: '獨特標籤'.repeat(40) };
+  ix.add(83, old);
+  assert.deepEqual(ids(ix, '獨特標籤'), [83]);
+  ix.remove(83);
+  assert.deepEqual(ids(ix, '獨特標籤'), []);
+  ix.add(84, old);
+  ix.add(85, old);
+  ix.add(84, { text: '。' });
+  assert.deepEqual(ids(ix, '獨特標籤'), [85]);
+  assert.deepEqual(ids(SearchIndex.from(ix.toJSON()), '獨特標籤'), [85]);
+});

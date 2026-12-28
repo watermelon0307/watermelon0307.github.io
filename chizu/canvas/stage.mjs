@@ -37,9 +37,11 @@ export class Stage {
     const { cam } = this.s;
     if (moved) { this.movedAt = t; if (!this.moving) this.setMoving(true); }
     this.placeWorld(cam);
-    if (this.needsCull(cam)) this.cull();
+    const rest = t - this.movedAt > REST;
+    const preview = this.moving && !rest && this.s.model.index.size > MAX_DOM;
+    if (this.needsCull(cam, preview) || (rest && this.region?.preview)) this.cull(preview);
     // 剛打開時多給一點時間，第一眼就看到內容；之後每幀只做一小份
-    const more = this.work(t, this.started ? (this.moving ? 5 : 9) : 40), rest = t - this.movedAt > REST;
+    const more = this.work(t, this.started ? (this.moving ? 5 : 9) : 40);
     this.started = true; this.wireDebt = false;
     // 移動中只有露出沒畫過的地方才重畫；停下來再補一次清楚的
     for (const sheet of [this.under, this.over]) {
@@ -68,6 +70,7 @@ export class Stage {
   setMoving(on) { this.moving = on; this.s.root.classList.toggle('is-moving', on); }
   // 縮放停下來之後才更新的細節：圖片換清楚的、在意縮放的節點重畫
   settle() {
+    this.tints = this.tintTheme = null;
     const { s } = this;
     this.sharpen(s.cam);
     this.world.style.setProperty('--cv-zoom', s.cam.zoom);
@@ -110,24 +113,31 @@ export class Stage {
   }
 
   // ——— 誰該出現 ———
-  needsCull(cam) {
+  needsCull(cam, preview = false) {
     if (!this.region || this.region.version !== this.s.model.version || this.region.pins !== this.pins()) return true;
     // 已經縮到整面參考板都在畫面內，而且每張卡片都只顯示色塊。跨回細節門檻時重新分層。
     const overview = this.region.overview;
-    if (overview) return cam.zoom >= overview.limit || !containsBox(cam.visible(60), overview.bounds);
+    if (overview) return cam.zoom >= overview.limit || !containsBox(cam.visible(overview.pad), overview.bounds);
     const k = cam.zoom / this.region.zoom;
-    return k > 1.25 || k < 0.8 || !containsBox(this.region.box, cam.visible(60));
+    // 只有持續移動中的大圖可以多沿用幾幀。露出新區域或停止移動時恢復一般門檻。
+    return k > (preview ? 1.55 : 1.25) || k < (preview ? 0.73 : 0.8) || !containsBox(this.region.box, cam.visible(60));
   }
   // 編輯中、鍵盤停在上面、正在拖的節點，移出畫面也不能拿掉，不然輸入到一半會消失、焦點會不見
   pinned() { const { edit, focusId, moving } = this.s; return new Set([edit?.id, focusId, ...[...moving].filter((id) => this.views.has(id))].filter((id) => id && this.s.model.get(id))); }
   pins() { return (this.s.edit?.id || '') + '|' + (this.s.focusId || ''); }
 
-  cull() {
+  cull(preview = false) {
     const { s } = this, { model, cam } = s, pad = Math.min(440, Math.max(cam.w, cam.h) * 0.42), box = cam.visible(pad), pins = this.pinned();
     this.region = { box, zoom: cam.zoom, version: model.version, pins: this.pins() };
     const near = [];
     for (const id of model.index.query(box)) if (!model.isHidden(id)) near.push(model.nodes.get(id));
     this.lod = this.pickLod(near, cam.zoom);
+    // 快速縮放大圖時，避免邊長只有幾十像素的卡片來回切換縮圖和 DOM。
+    // 編輯中的卡片仍保留，鏡頭停下後立即恢復正常細節。
+    if (preview && near.length > MAX_DOM && cam.zoom < 0.28) {
+      this.region.preview = true;
+      this.lod = Math.max(this.lod, 70);
+    }
     const want = new Map(), inks = [];
     this.boxes = []; this.tops = []; this.inks = [];
     for (const n of near) {
@@ -140,10 +150,11 @@ export class Stage {
     if (!want.size && !inks.length && near.length > MAX_DOM && near.length === model.index.size) {
       let longest = 0;
       for (const n of near) longest = Math.max(longest, n.w, n.h);
-      const limit = Math.min(0.22, LOD_STEPS[0] / longest);
+      const limit = this.region.preview ? Math.min(0.28, 70 / longest) : Math.min(0.22, LOD_STEPS[0] / longest);
+      const margin = this.region.preview ? pad : 60;
       if (cam.zoom < limit) {
         const bounds = unionBoxes(near);
-        if (containsBox(cam.visible(60), bounds)) this.region.overview = { limit, bounds };
+        if (containsBox(cam.visible(margin), bounds)) this.region.overview = { limit, bounds, pad: margin };
       }
     }
     this.sortLayers(inks, want);
@@ -152,7 +163,14 @@ export class Stage {
   }
 
   pickLod(nodes, zoom) {
-    for (const step of LOD_STEPS) { let n = 0; for (const m of nodes) if (!this.s.typeOf(m).ink && Math.max(m.w, m.h) * zoom >= step) n++; if (n <= MAX_DOM || step === LOD_STEPS[LOD_STEPS.length - 1]) return step; }
+    if (nodes.length <= MAX_DOM) return LOD_STEPS[0];
+    for (const step of LOD_STEPS) {
+      let n = 0;
+      for (const m of nodes) {
+        if (Math.max(m.w, m.h) * zoom >= step && !this.s.typeOf(m).ink && ++n > MAX_DOM) break;
+      }
+      if (n <= MAX_DOM || step === LOD_STEPS[LOD_STEPS.length - 1]) return step;
+    }
     return LOD_STEPS[0];
   }
 
@@ -298,7 +316,10 @@ export class Stage {
   reloaded(ids) { this.refresh(this.s.model.expand(ids)); this.region = null; this.restack(); }
   // 新增、刪除、換上層、換種類都會讓別的節點跟著換順序，所以每次都全部對一遍（只動真的不一樣的）
   restack() { for (const v of this.views.values()) this.place(v, true); this.dirty(); }
-  dirty() { this.under.dirty = this.over.dirty = true; }
+  dirty() {
+    this.tints = this.tintTheme = null;
+    this.under.dirty = this.over.dirty = true;
+  }
   // 只是選取狀態變了：內建節點換 class 就好，使用端自己畫的才需要重畫
   flagged(ids) {
     const { s } = this;
@@ -335,8 +356,10 @@ export class Stage {
   hideInk() { const { hiddenInk } = this.s; for (const [id, v] of this.views) if (v.type.ink) v.el.style.visibility = hiddenInk.has(id) ? 'hidden' : ''; this.over.dirty = true; }
 
   // ——— canvas 內容 ———
-  edgeItem(id, live) {
-    const { s } = this, raw = s.model.edge(id), edge = raw && s.labelAt?.id === id ? { ...raw, labelAt: s.labelAt.t } : raw, route = edge && !edge.hidden ? s.wires.route(id, { live }) : null;
+  edgeItem(id, live, raw = this.s.model.edge(id), cached) {
+    if (!raw || raw.hidden) return null;
+    const { s } = this, edge = s.labelAt?.id === id ? { ...raw, labelAt: s.labelAt.t } : raw;
+    const route = cached === undefined ? s.wires.route(id, { live }) : cached;
     if (!route) return null;
     const mark = s.marks.get(id), width = mark?.width || edgeWidth(edge);
     return { edge, route, width, dash: dashOf(edge, width), color: s.theme.color(mark?.color || edge.color, 'var(--ink-3)') || s.theme.color('var(--ink-3)'), labelColor: edge.color ? s.theme.color('var(--ink)') : null, dim: s.dimmed(id) };
@@ -356,23 +379,27 @@ export class Stage {
 
   edgesIn(area, over) {
     const { s } = this, out = [];
-    const sheet=over?this.over:this.under;
+    if (over && s.wires.above?.size === 0) return out;
+    // 擴大同一個視窗，無需替每條連線另配一個外框。
+    const sheet = over ? this.over : this.under, padded = inflate(area, 20);
     let remaining = this.moving?2:6;
     for (const id of s.wires.index.query(area)) {
       if (s.liveEdges.has(id) && !s.copying) continue;
       const edge = s.model.edge(id);
       if (!edge || edge.hidden || s.wires.isOver(edge) !== over) continue;
       // 只計入新路線的時間。遍歷已算好的連線就用完預算時，最後幾條會一直輪不到。
-      const missing = !s.wires.routes.has(id);
+      const cached = s.wires.routes.get(id), missing = cached === undefined;
       if (missing && remaining <= 0) {
         this.wireDebt = true;
         if(sheet)(sheet.pending??=[]).push(id);
         continue;
       }
+      const knownBox = cached?.box;
+      if (cached === null || (knownBox && !overlaps(knownBox, padded))) continue;
       const start = missing ? now() : 0;
-      const it = this.edgeItem(id);
+      const it = this.edgeItem(id, false, edge, cached);
       if (missing) remaining -= now() - start;
-      if (it && overlaps(inflate(it.route.box, 20), area)) out.push(it);
+      if (it && (knownBox || overlaps(it.route.box, padded))) out.push(it);
     }
     return out;
   }
@@ -392,7 +419,19 @@ export class Stage {
   }
 
   look = (node) => {
-    const { s } = this, type = s.typeOf(node), own = type.own?.lod?.(node, s.theme);
+    const { s } = this, type = s.typeOf(node);
+    // 縮放中沿用同一張內建卡片的縮圖配色。自訂外觀和圖片仍在每次重繪時取得。
+    if (!this.moving || type.own?.lod || node.type === 'image') return this.appearance(node, type);
+    if (this.tintTheme !== s.theme.colors || !this.tints) {
+      this.tintTheme = s.theme.colors;
+      this.tints = new WeakMap();
+    }
+    let look = this.tints.get(node);
+    if (!look) this.tints.set(node, look = this.appearance(node, type));
+    return look;
+  };
+  appearance(node, type) {
+    const { s } = this, own = type.own?.lod?.(node, s.theme);
     if (own) return { ...own, fill: own.fill && s.theme.color(own.fill), stroke: own.stroke && s.theme.color(own.stroke), bars: own.bars && s.theme.color(own.bars) };
     const c = (v, d) => s.theme.color(v, d);
     if (node.type === 'sticky') return { fill: c(stickyFill(node), 'var(--cheese-soft)'), bars: node.data.text && s.theme.readable(stickyFill(node)) };
@@ -402,7 +441,7 @@ export class Stage {
     if (node.type === 'frame') return { fill: c(node.style.fill, 'var(--surface)'), stroke: c('line', 'var(--line)') };
     if (node.type === 'shape') return { fill: c(node.style.fill || 'surface', 'var(--surface)'), stroke: c(node.style.stroke, 'var(--ink-3)'), round: node.data.shape === 'ellipse', bars: node.data.text && c(node.style.color, 'var(--ink-3)') };
     return { fill: c(node.style.fill || 'surface', 'var(--surface)'), stroke: c('line-2', 'var(--line-2)'), bars: c('ink-3', 'var(--ink-3)') };
-  };
+  }
 
   // Alt 拖曳複製時，原本那份要留在原地，跟著游標走的是之後才會新增的副本
   stillBox = (id) => (this.s.copying && this.s.moving.has(id) ? this.s.model.get(id) : this.s.model.box(id));
@@ -416,7 +455,7 @@ export class Stage {
     };
     this.boxes.forEach(collect);
     for(const id of this.queue)collect(model.get(id));
-    const wires = this.edgesIn(area, false), opt = { boxOf, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) };
+    const wires = this.edgesIn(area, false), opt = { boxOf, area, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) };
     paintBoxes(ctx, frames, opt);
     this.paintWires(ctx, wires, cam);
     paintBoxes(ctx, boxes, opt);
@@ -425,7 +464,7 @@ export class Stage {
   paintOver(ctx, area, cam) {
     const { s } = this, inks = this.inks.filter((n) => (s.copying || !s.moving.has(n.id)) && !s.hiddenInk.has(n.id)), wires = this.edgesIn(area, true);
     const tops = this.tops.filter((n) => (s.copying || !s.moving.has(n.id)) && s.model.get(n.id) === n);
-    if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
+    if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, area, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
     if (inks.length) paintInk(ctx, inks, { theme: s.theme, boxOf: this.stillBox, dimmed: (id) => s.dimmed(id) });
     this.paintWires(ctx, wires, cam);
     return inks.length > 0 || wires.length > 0 || tops.length > 0;
