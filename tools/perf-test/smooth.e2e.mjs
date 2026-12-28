@@ -163,7 +163,21 @@ try {
   assert.equal(await home.evaluate(()=>getComputedStyle(document.querySelector('#cvroot .breathe')).animationPlayState),'paused');
 
   // 長按空白進入整理，再拖曳第一個圖示。拿起圖示時同排其他 App 不應換成另一個 DOM 節點。
-  await touch('touchStart',440,315);
+  // The first page changes with the chosen layout. A long press on an
+  // icon opens its shortcut menu. Find a real empty touch target instead.
+  const blank=await home.evaluate(()=>{
+    const root=document.getElementById('hmroot');
+    function empty(x,y) {
+      const el=document.elementFromPoint(x,y);
+      return !!el && root.contains(el) &&
+        !el.closest('[data-app],[data-wg],[data-nog],[data-x],button,a,input,textarea,[role=button]');
+    }
+    for(let y=200;y<640;y+=18) for(let x=54;x<345;x+=18) {
+      if ([-18,0,18].every(dx=>[-18,0,18].every(dy=>empty(x+dx,y+dy)))) return {x,y};
+    }
+  });
+  assert.ok(blank,'桌面要有不會誤觸圖示、按鈕或小組件的長按位置');
+  await touch('touchStart',blank.y,blank.x);
   await home.waitForFunction(()=>WOS.instance().state.edit,null,{timeout:2500});
   await touch('touchEnd');
   const item=await home.evaluate(()=>{

@@ -315,7 +315,9 @@
       if (inst.A?.chat) inst.A.chat.badge=0;
       if (inst.A?.mail) inst.A.mail.badge=0;
       inst.wosMail=null;
-      inst.setState({phone:false,contact:null,call:null,rec:[],missed:0});
+      inst.retireHomePhone?.();
+      inst.setState({phone:false,contact:null,call:null,rec:[],missed:0,dial:'',
+        qm:false,qtext:'',sent:null,pipD:null,vid:false,secs:0,toast:{text:'',on:false}});
     });
     refresh();
 

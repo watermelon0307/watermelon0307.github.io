@@ -75,6 +75,11 @@ try {
   const result={queries:await page.evaluate(()=>phoneQueries),nodes:await total(),hidden:await rows(),
     contacts:await frame.evaluate(()=>Object.keys(WOS.instance().WHO).length)};
   console.log(JSON.stringify(result));
+  if(!baseline) {
+    assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),0);
+    assert.equal(await frame.locator('#dc-root [data-wk-capsule="ph-tabs"]').count(),0);
+    assert.equal(await frame.locator('#dc-root #cvroot').count(),1);
+  }
   await frame.evaluate(()=>WOS.instance().setState({phone:true,tab:'recent'}));
   await frame.getByRole('button',{name:'聯絡人',exact:true}).click({timeout:8000});
   await wait(()=>WOS.instance().state.tab==='contacts');
@@ -128,7 +133,28 @@ try {
     await frame.getByRole('button',{name:'聯絡人',exact:true}).click();
     await wait(()=>document.querySelector('#dc-root [data-phone-index="499"]'));
     assert.equal(await list.evaluate(el=>el.scrollTop),result.scroll.top);
+    // A rapid return cancels retirement. A settled close releases the
+    // dialler tree but retains the user's current view in this one frame.
+    const closePhone=()=>frame.getByRole('button',{name:'回主畫面',exact:true}).click();
+    const reopen=()=>frame.evaluate(()=>WOS.instance().setState({phone:true}));
+    await closePhone();
+    await wait(()=>!WOS.instance().state.phone && WOS.instance()._phoneExit);
+    await reopen();
+    await wait(()=>WOS.instance().state.phone && !WOS.instance()._phoneExit);
+    assert.equal(await list.evaluate(el=>el.scrollTop),result.scroll.top);
+    await closePhone();
+    await wait(()=>!document.querySelector('#dc-root [data-home-contacts]')&&!WOS.instance().phoneList);
+    await reopen();
+    await wait(()=>document.querySelector('#dc-root [data-phone-index="499"]'));
+    assert.equal(await list.evaluate(el=>el.scrollTop),result.scroll.top);
     await field.fill('同名角色');
+    await closePhone();
+    await wait(()=>!document.querySelector('#dc-root [data-home-contacts]'));
+    await reopen();
+    await wait(()=>document.querySelector('#dc-root [data-phone-index]'));
+    assert.equal(await field.inputValue(),'同名角色');
+    assert.equal(await rows(),2);
+    console.log('PASS demand mount, rapid reopen, release and restore with scroll and filter');
     const twins=frame.locator('[data-phone-call][aria-label="撥給 同名角色"]');
     assert.equal(await twins.count(),2);
     await twins.nth(1).click();
@@ -232,12 +258,19 @@ try {
     await frame.evaluate(()=>{
       document.querySelector('#dc-root [data-phone-call]').click();
       if (!WOS.instance().state.call) throw Error('未開始響鈴');
+      WOS.instance().setState({dial:'1234',qtext:'private draft'});
+      WOS.instance().later(60,()=>WOS.instance().setState({sent:{t:'late'}}));
       top.document.dispatchEvent(new CustomEvent('yowen:authenticated',{detail:{id:'next'}}));
     });
     await wait(()=>WOS.instance().wosPhone.status==='closed' && !WOS.instance().state.call);
     await page.waitForTimeout(950);
     assert.equal(await rows(),0);
-    assert.equal(await field.inputValue(), '');
+    assert.equal(await frame.locator('#dc-root [data-home-contacts]').count(),0);
+    assert.deepEqual(await frame.evaluate(()=>{
+      const inst=WOS.instance();
+      return [inst.state.dial,inst.state.qtext,inst.state.sent,inst._phoneSaved,
+        !!inst.phoneList,inst.timers.size];
+    }),['','',null,null,false,0]);
     assert.deepEqual(await frame.evaluate(()=>[Object.keys(WOS.instance().WHO).length,WOS.instance().wosPhone.rows.size]),[0,0]);
     result.cancelledReads=await frame.evaluate(async()=>{
       const stopped=receipts.holds.slice(2).map(h=>h.signal.aborted);
