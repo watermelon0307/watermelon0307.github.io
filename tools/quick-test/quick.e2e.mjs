@@ -70,8 +70,18 @@ try {
   const drag = async (x0, x1) => { await page.mouse.move(x0, y); await page.mouse.down(); for (let i = 1; i <= 8; i++) await page.mouse.move(x0 + (x1 - x0) * i / 8, y); await page.mouse.up(); await sleep(420); };
   await drag(300, 60); assert.deepEqual(await m.evaluate(() => [...document.querySelectorAll('.wxm-acts button')].map((b) => b.textContent)), ['取消置頂', '收通知', '封存']); await page.mouse.click(200, 700); await sleep(400);
   const un = () => m.evaluate((k) => WXM.kit.find(k).unread, A.key), u0 = await un(); await drag(120, 260); assert.equal(!!(await un()), !u0, '右滑切換已讀未讀');
-  const avt = await m.locator(row + ' .av').first().boundingBox(); await page.mouse.dblclick(avt.x + 15, avt.y + 15); await sleep(450); assert.equal(await m.locator('.yq-pc').count(), 1, '雙擊頭像看名片'); assert.equal(await m.evaluate(() => WOS.instance().state.view), 'inbox'); await shut(m);
-  await page.mouse.click(avt.x + 15, avt.y + 15); await sleep(700); assert.equal(await m.evaluate(() => WOS.instance().state.view), 'chat', '單擊頭像照常進聊天'); await m.evaluate(() => WOS.instance().setState({ view: 'inbox' })); await sleep(500);
+  const avt = m.locator(row + ' .av').first(), card = m.locator('.yq-pc');
+  await avt.dblclick();
+  await card.waitFor();
+  assert.equal(await card.count(), 1, '雙擊頭像看名片');
+  assert.equal(await m.evaluate(() => WOS.instance().state.view), 'inbox');
+  await shut(m);
+  await card.waitFor({ state: 'detached' });
+  await avt.click();
+  await until(() => m.evaluate(() => WOS.instance().state.view === 'chat'), '單擊頭像照常進聊天');
+  assert.equal(await m.evaluate(() => WOS.instance().state.who), A.key, '開啟點選的角色');
+  await m.evaluate(() => WOS.instance().setState({ view: 'inbox' }));
+  await m.locator('#wx-q').waitFor();
   await m.fill('#wx-q', '貓系'); await sleep(500); assert.match(await txt('.wx-sres'), /小雪花/, '標籤搜得到'); await m.fill('#wx-q', ''); await sleep(400);
   await m.evaluate(() => YWQL.batch()); await sleep(300); await tap(m, '[data-q="s"]'); await tap(m, '[data-q="grp"]'); await tap(m, '[data-q="g"][data-v="OC"]'); await sleep(300); await tap(m, '[data-wx="filter"][data-g]'); { const rows = await m.evaluate(() => [...document.querySelectorAll('[data-wx="open"]')].map((x) => x.textContent)); assert.ok(rows.length && rows.every((t) => t.includes('小雪花')), '分組只留這位角色（存檔分支也算）：' + rows); }
   await tap(m, '[data-wx="filter"][data-f="all"]');
@@ -90,10 +100,22 @@ try {
   let b = await F.boundingBox(); await page.mouse.click(b.x + 20, b.y + 20); await sleep(450); assert.match(await F.getAttribute('class'), /mini/); assert.match(await F.textContent(), /28.5K/);
   const go = async (x, y) => { b = await F.boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(b.x + (x - b.x) * i / 6, b.y + (y - b.y) * i / 6); await page.mouse.up(); await sleep(500); };
   await go(3, 400); assert.match(await F.getAttribute('class'), /dock.*s-l/); assert.ok((await F.boundingBox()).x < 2); b = await F.boundingBox(); await page.mouse.click(b.x + 5, b.y + 30); await sleep(450); assert.match(await F.getAttribute('class'), /full/);
-  await go(330, 300); b = await F.boundingBox(); assert.ok(b.x + b.width > 370, '放手貼到右邊'); await page.mouse.dblclick(b.x + 20, b.y + 20); await sleep(400); assert.equal(await page.locator('.yq-bal').count(), 1, '雙擊開小錢包'); await shut(page);
+  await go(330, 500); b = await F.boundingBox(); assert.ok(b.x + b.width > 370, '放手貼到右邊'); await page.mouse.dblclick(b.x + 20, b.y + 20); await sleep(400); assert.equal(await page.locator('.yq-bal').count(), 1, '雙擊開小錢包'); await shut(page);
   m = await r.chatWith(0); await sleep(500); await tap(m, '.cr-look'); await sleep(500); assert.equal(await F.isVisible(), false, '聊天裡開面板時浮球退開'); await shut(m); await until(() => F.isVisible(), '面板關掉浮球回來');
-  await m.focus('#draft'); await sleep(500); b = await F.boundingBox(); assert.ok(b.y < 300, '打字時讓開');
-  await m.evaluate(() => document.activeElement.blur()); await go(200, 835); assert.equal(await F.count(), 0, '拖到底部收起來'); assert.equal(await page.evaluate(() => YWQuick.cfg().float.on), false);
+  // 先放在輸入區，確認浮球真的上移。失焦後等它停回原位，再取拖曳起點。
+  const floatTop = () => F.evaluate(el => {
+    const box = el.getBoundingClientRect();
+    if (!box.width || el.getAnimations().some(a => a.transitionProperty === 'transform' && a.playState === 'running')) return null;
+    return box.top;
+  });
+  const rest = await until(async () => { const y = await floatTop(); return y > 300 && y; }, '浮球停在畫面下半部');
+  await m.focus('#draft');
+  await until(async () => { const y = await floatTop(); return y !== null && y < 300; }, '打字時讓開');
+  await m.evaluate(() => document.activeElement.blur());
+  await until(async () => { const y = await floatTop(); return y !== null && Math.abs(y - rest) < 1; }, '失焦後浮球回到原位');
+  await go(200, 835);
+  assert.equal(await F.count(), 0, '拖到底部收起來');
+  assert.equal(await page.evaluate(() => YWQuick.cfg().float.on), false);
   ok('Rainbow Float：餘額同步、三種狀態、貼邊、雙擊錢包、打字避讓、拖到底關掉');
 
   /* ---- 重開之後都還在；分頁互不影響 ---- */
