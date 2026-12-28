@@ -386,7 +386,7 @@
     if (!m || m.kind === 'tool' || m.kind === 'thinking') return null;
     var meta = m.meta || {}, text = String(m.content || '').replace(PHONE_MARK, '').trim(), act = meta.action || {};
     var from = m.sender === 'user' ? 'me' : (m.sender === 'system' || m.kind === 'system' || m.kind === 'call') ? 'sys' : 'npc';
-    var o = { key: 's:' + m.id, sid: m.id, id: m.id, from: from, speaker: from === 'npc' ? m.sender : null, ts: Number(m.createdAt) || Date.now(), text: text };
+    var o = { key: 's:' + m.id, sid: m.id, id: m.id, from: from, speaker: from === 'npc' ? m.sender : null, ts: Number.isFinite(m.createdAt) ? m.createdAt : Number(m.createdAt) || Date.now(), text: text };
     if (meta.recalled) { o.from = 'sys'; o.text = (from === 'me' ? '你' : '對方') + '撤回了一則訊息'; return o; }
     if (m.kind === 'voice') { o.voice = { tx: String(meta.transcript || text), dur: Math.max(1, Math.round(+meta.durationSec || 0) || 1), audio: m.sender === 'user' && meta.audio && /^\/uploads\/va_[\w.]+$/.test(String(meta.audio.url || '')) ? meta.audio.url : '' }; o.text = o.voice.tx; }
     else if (m.kind === 'image') { o.pic = PIC_RE.test(text) ? text : String(meta.url || meta.image || ''); o.text = String(meta.caption || ''); o.vid = meta.video || null; }
@@ -699,6 +699,7 @@
     opts = opts || {};
     var v = V; if (!v) return;
     V = null;
+    cancelLogRead(v);
     clearTimeout(v.tw.t); clearTimeout(v.waitT); clearTimeout(v.autoT); clearTimeout(v.toastT); clearTimeout(v.idleT); clearTimeout(v.holdT); clearTimeout(v.chapT);
     v.timers.forEach(clearTimeout);
     v.offs.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } });
@@ -2539,6 +2540,7 @@
   function closePanel(instant) {
     var v = V; if (!v || !v.panel) return;
     var el = v.panel; v.panel = null;
+    cancelLogRead(v);
     v.el.classList.remove('paneled');
     if (instant || REDUCE) { el.remove(); return; }
     el.classList.add('out'); setTimeout(function () { el.remove(); }, 220);
@@ -2561,28 +2563,71 @@
     var html = '<button type="button" class="vn-older" data-p="older">載入更早的對話</button><ul class="vn-log">' +
       older.map(function (l) { return lineLi(l, -1, false); }).join('') +
       v.lines.map(function (l, i) { return lineLi(l, i, i === v.idx && v.mode === 'play'); }).join('') + '</ul>' +
-      (v.lines.length ? '' : '<p class="vn-empty">還沒有對話。回到故事裡，在對話框打下第一句吧。</p>');
+      (v.lines.length || older.length ? '' : '<p class="vn-empty">還沒有對話。回到故事裡，在對話框打下第一句吧。</p>');
     var el = openPanel('回想', 'Backlog', html, function (k, b) {
       if (k === 'older') loadOlder(b);
       else if (k === 'li') lineActs(+b.getAttribute('data-i'));
     });
     var pb = el.querySelector('.vn-pb'); pb.scrollTop = pb.scrollHeight;
   }
-  function loadOlder(btn) {
-    var v = V, conv = v.src.conv(); if (!conv) return;
-    var first = (v.older && v.older[0]) || v.lines[0];
-    if (!first) { btn.textContent = '沒有更早的對話了'; btn.disabled = true; return; }
+  // Only the panel that started a read may change the backlog. The API can
+  // already be resolving locally when the user closes or replaces it.
+  function cancelLogRead(v) {
+    var request = v.logRequest; v.logRequest = null;
+    if (request) request.abort();
+  }
+  async function loadOlder(btn) {
+    var v = V, panel = v && v.panel;
+    if (!panel || !panel.contains(btn) || btn.disabled || v.logRequest || !v.conv || v.src.convId() !== v.conv) return;
+    var request = v.logRequest = new AbortController();
+    var current = function () { return V === v && v.panel === panel && v.logRequest === request && v.src.convId() === v.conv; };
     btn.textContent = '載入中…'; btn.disabled = true;
-    W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=50&before=' + encodeURIComponent(first.ts)).then(function (rows) {
-      if (V !== v || !v.panel) return;
-      var split = prefs().split, got = [];
-      (Array.isArray(rows) ? rows : []).map(fromRaw).filter(Boolean).filter(function (m) { return m.ts < first.ts; }).forEach(function (m) { got = got.concat(linesOf(m, v.src.nameOf, 'normal', split)); });
-      v.older = got.concat(v.older || []);
-      var ul = v.panel.querySelector('.vn-log'), pb = v.panel.querySelector('.vn-pb'), h0 = pb.scrollHeight;
-      ul.insertAdjacentHTML('afterbegin', got.map(function (l) { return lineLi(l, -1, false); }).join(''));
-      pb.scrollTop += pb.scrollHeight - h0;
-      btn.disabled = !got.length; btn.textContent = got.length ? '載入更早的對話' : '沒有更早的對話了';
-    }).catch(function () { btn.disabled = false; btn.textContent = '沒有載入成功，再試一次'; });
+    try {
+      var saved = function (l) { return !!l.sid; };
+      var first = (v.older || []).find(saved) || v.lines.find(saved);
+      var base = '/api/conversations/' + encodeURIComponent(v.conv) + '/messages?limit=50&view=story';
+      var split = prefs().split, got = [], seen = new Set(), visited = new Set();
+      for (var l of v.older || []) if (l.sid) seen.add(l.sid);
+      for (var l of v.lines) if (l.sid) seen.add(l.sid);
+      // Split dialogue can contain several distinct lines with the same
+      // server ID. Deduplicate raw messages, never the lines of a message.
+      do {
+        if (first && visited.has(first.sid)) throw new Error('回想讀取位置未前進');
+        if (first) visited.add(first.sid);
+        var url = base + (first ? '&before=' + encodeURIComponent(first.ts) + '&beforeId=' + encodeURIComponent(first.sid) : '');
+        var rows = await W.api(url, { signal: request.signal });
+        if (!current()) return;
+        if (!Array.isArray(rows)) throw new Error('回想資料格式錯誤');
+        for (var row of rows) {
+          if (!row || !row.id || seen.has(row.id) || (first && row.createdAt > first.ts)) continue;
+          var m = fromRaw(row);
+          if (!m) continue;
+          seen.add(row.id);
+          for (var line of linesOf(m, v.src.nameOf, 'normal', split)) got.push(line);
+        }
+        if (got.length || rows.length < 50) break;
+        if (!rows[0]?.id || !Number.isFinite(rows[0].createdAt)) throw new Error('回想缺少讀取位置');
+        first = { ts: rows[0].createdAt, sid: rows[0].id };
+        if (visited.size % 4 === 3) await new Promise(function (done) { setTimeout(done, 0); });
+      } while (current());
+      if (!current()) return;
+      if (got.length) {
+        var ul = panel.querySelector('.vn-log'), pb = panel.querySelector('.vn-pb'), at = pb.scrollTop;
+        // A different amount of text can reflow elsewhere in the log. Measure
+        // the existing line in scroll coordinates, independent of page zoom.
+        var anchor = ul.firstElementChild, top = anchor?.offsetTop;
+        ul.insertAdjacentHTML('afterbegin', got.map(function (l) { return lineLi(l, -1, false); }).join(''));
+        v.older = got.concat(v.older || []);
+        panel.querySelector('.vn-empty')?.remove();
+        if (anchor) pb.scrollTop = at + anchor.offsetTop - top;
+      }
+      btn.disabled = rows.length < 50 || !got.length;
+      btn.textContent = btn.disabled ? '沒有更早的對話了' : '載入更早的對話';
+    } catch (err) {
+      if (current()) { btn.disabled = false; btn.textContent = '沒有載入成功，再試一次'; }
+    } finally {
+      if (v.logRequest === request) v.logRequest = null;
+    }
   }
   function lineActs(i) {
     var v = V, l = v.lines[i]; if (!l) return;

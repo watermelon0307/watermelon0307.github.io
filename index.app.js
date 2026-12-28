@@ -18949,9 +18949,9 @@ function pa(e, A, t, i, generation) {
   if (!generation) ywNL.et1(e, n, pa, ea);
   return n;
 }
-function ta(e, A, t, i, beforeId) {
+function ta(e, A, t, i, beforeId, backlog = false) {
   const metrics = globalThis.WarmthFluid, start = metrics && performance.now();
-  try { return ywMessagePage(e, A, t, i, beforeId); }
+  try { return ywMessagePage(e, A, t, i, beforeId, backlog); }
   finally { metrics?.note("db", performance.now()-start); }
 }
 // 相簿收圖用：從新到舊，每次最多看 4000 則訊息、回 80 則有圖的。rowid 只在這一輪翻頁用，不存起來。
@@ -18967,17 +18967,18 @@ function ywAlbumPictures(db, { what, since, before, now }) {
   const more = low > 1 && (!since || !!db.get("SELECT 1 FROM messages WHERE rowid < ? AND created_at >= ? LIMIT 1", low, since));
   return { now, next: rows.length === size ? Number(rows[size - 1].pos) : more ? low : 0, items: rows.map(ea).filter((m) => !m.meta.recalled) };
 }
-function ywMessagePage(e, A, t, i, beforeId) {
+function ywMessagePage(e, A, t, i, beforeId, backlog) {
   // 同毫秒按 SQLite 插入順序翻頁。只接受本對話且時間一致的錨點。
   const anchor = beforeId && e.get("SELECT rowid AS pos FROM messages WHERE id=? AND conversation_id=? AND created_at=?", beforeId, A, t);
-  if (anchor) return e.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
-     WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
-       AND (m.created_at, m.rowid) < (?, ?)
-     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, A, t, anchor.pos, i).map(ea).reverse();
+  // Apply the story view before LIMIT. A page containing only hidden
+  // operations must not make the story appear to end.
+  const view = backlog ? " AND m.kind NOT IN ('thinking','tool')" : "";
+  const cursor = anchor ? "(m.created_at, m.rowid) < (?, ?)" : "m.created_at < ?";
+  const args = anchor ? [A,t,anchor.pos,i] : [A,t ?? Number.MAX_SAFE_INTEGER,i];
   return e.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
      WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
-       AND m.created_at < ?
-     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, A, t ?? Number.MAX_SAFE_INTEGER, i).map(ea).reverse();
+       ${view} AND ${cursor}
+     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, ...args).map(ea).reverse();
 }
 async function tu(e, A) {
   e.bus.publish({ type: "toast", title: A.title, body: A.body, url: A.url, avatar: A.avatar ?? null }), e.push && await e.push.send(A).catch(() => {
@@ -49837,8 +49838,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!V || E.id && E.id !== V.id) return c.json({ ok: false, running: false });
     return V.stop = true, A.bus.publish({ type: "visit", ...ywVisitPub(V), st: "stopping" }), c.json({ ok: true });
   }), i.get("/api/conversations/:id/messages", (c) => {
-    const E = c.req.query("before");
-    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, Math.min(100, Number(c.req.query("limit") ?? 50)), c.req.query("beforeId")));
+    const E = c.req.query("before"), requested = Number(c.req.query("limit") ?? 50);
+    // SQLite treats a negative LIMIT as unbounded.
+    const limit = Number.isFinite(requested) ? Math.max(0, Math.min(100, Math.floor(requested))) : 50;
+    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, limit, c.req.query("beforeId"), c.req.query("view")==="story"));
   }), i.post("/api/conversations/:id/messages", async (c) => {
     const E = await c.req.json();
     // images：一次傳好幾張照片、影片（最多 9 個），只觸發一次回覆
@@ -54408,22 +54411,46 @@ async function VYA(e, A, t, i) {
   const g = URL.createObjectURL(n), I = document.createElement("a");
   return I.href = g, I.download = s, document.body.appendChild(I), I.click(), I.remove(), window.setTimeout(() => URL.revokeObjectURL(g), 4e3), "downloaded";
 }
+// Use the same conversation-scoped cursor as the main view. Imported,
+// restored and batched rows frequently share one millisecond.
+function ywOlderURL(conv, at, id, limit) {
+  return `/api/conversations/${encodeURIComponent(conv)}/messages?before=${at}&beforeId=${encodeURIComponent(id)}&limit=${limit}`;
+}
+function ywPrependMessages(current, older) {
+  const ids = new Set(current.map(m => m.id)), add = [];
+  for (const msg of older) if (!ids.has(msg.id)) {
+    ids.add(msg.id);
+    add.push(msg);
+  }
+  return add.length ? add.concat(current) : current;
+}
 async function PYA(e) {
-  const A = typeof e.targetAt == "number" && Number.isFinite(e.targetAt) ? e.targetAt : null;
-  let t = e.loaded.some((s) => s.id === e.target), i = e.loaded[0]?.createdAt, n = [];
-  for (let s = 0; !t && i !== void 0 && !(A !== null && i <= A); s++) {
-    if (A === null && s >= e.maxPages) return { status: "too-far", buffer: [] };
-    let a;
+  if (e.loaded.some(m => m.id === e.target)) return { status: "found", buffer: [] };
+  const at = Number.isFinite(e.targetAt) ? e.targetAt : null;
+  const pages = [], visited = new Set();
+  let first = e.loaded[0];
+  while (first && (at === null || first.createdAt >= at)) {
+    if (at === null && pages.length >= e.maxPages) return { status: "too-far", buffer: [] };
+    if (visited.has(first.id)) return { status: "failed", buffer: [] };
+    visited.add(first.id);
+    let rows;
     try {
-      a = await e.fetchOlder(i);
+      rows = await e.fetchOlder(first.createdAt, first.id);
     } catch {
       return { status: "failed", buffer: [] };
     }
     if (e.cancelled?.()) return { status: "cancelled", buffer: [] };
-    if (!a.length) break;
-    n = [...a, ...n], t = a.some((r) => r.id === e.target), i = a[0].createdAt;
+    if (!Array.isArray(rows)) return { status: "failed", buffer: [] };
+    if (!rows.length) break;
+    pages.push(rows);
+    if (rows.some(m => m.id === e.target)) return { status: "found", buffer: pages.reverse().flat() };
+    first = rows[0];
+    if (pages.length % 4 === 0) {
+      await new Promise(resolve => setTimeout(resolve, 0));
+      if (e.cancelled?.()) return { status: "cancelled", buffer: [] };
+    }
   }
-  return t ? { status: "found", buffer: n } : { status: "gone", buffer: [] };
+  return { status: "gone", buffer: [] };
 }
 let nG = null;
 function ff() {
@@ -54613,14 +54640,42 @@ function oTA({ id: e }) {
     };
     return lA.addEventListener("load", ce, true), () => lA.removeEventListener("load", ce, true);
   }, [qo]);
+  const paging = M.useRef(null);
+  M.useLayoutEffect(() => {
+    const pending = paging.current;
+    if (!pending?.restore || pending.head === a[0]?.id) return;
+    paging.current = null;
+    // Native scroll anchoring may already have moved the scroller. Correct
+    // just the residual displacement of the same bubble before the next paint.
+    const { root, anchor, top } = pending;
+    if (root === F.current && anchor && root.contains(anchor) && !tA.current)
+      root.scrollTop += anchor.getBoundingClientRect().top - top;
+  }, [a]);
   const Fg = async () => {
-    const lA = F.current;
-    if (tA.current = lA.scrollHeight - lA.scrollTop - lA.clientHeight < 80, x(lA.scrollHeight - lA.scrollTop - lA.clientHeight > 480), ts.current?.style.setProperty("--cs-scroll", String(Math.round(lA.scrollHeight - lA.scrollTop - lA.clientHeight))), lA.scrollTop < 40 && EA && a.length) {
-      const ce = a[0].createdAt, be = await oA.get(`/api/conversations/${e}/messages?before=${ce}&limit=50`);
-      if (!be.length) return cA(false);
-      const He = lA.scrollHeight;
-      for (const We of be) iA.current.add(We.id);
-      r((We) => [...be.filter((ti) => !We.some((ns) => ns.id === ti.id)), ...We]), requestAnimationFrame(() => lA.scrollTop = lA.scrollHeight - He);
+    const root = F.current;
+    if (!root) return;
+    const gap = root.scrollHeight - root.scrollTop - root.clientHeight;
+    tA.current = gap < 80;
+    x(gap > 480);
+    ts.current?.style.setProperty("--cs-scroll", String(Math.round(gap)));
+    if (root.scrollTop >= 40 || !EA || !a.length || paging.current || Me) return;
+    const first = a[0], pending = paging.current = { root, head: first.id };
+    const current = () => root === F.current && paging.current === pending && XA.current[0]?.id === first.id;
+    try {
+      const rows = await oA.get(ywOlderURL(e, first.createdAt, first.id, 50));
+      if (!current()) return;
+      if (!Array.isArray(rows)) throw new Error("歷史訊息格式錯誤");
+      if (rows.length < 50) cA(false);
+      if (!rows.length) return;
+      if (rows[0].id === first.id) throw new Error("歷史訊息讀取位置未前進");
+      for (const row of rows) iA.current.add(row.id);
+      const anchor = root.querySelector("[data-id]");
+      Object.assign(pending, { restore: true, anchor, top: anchor?.getBoundingClientRect().top });
+      r(messages => ywPrependMessages(messages, rows));
+    } catch {
+      if (current()) _A.toast({ title: "沒能載入較早的訊息", body: "請再往上捲動重試" });
+    } finally {
+      if (!pending.restore && paging.current === pending) paging.current = null;
     }
   }, La = () => {
     Z.current && (Z.current.style.height = "auto");
@@ -54685,13 +54740,13 @@ function oTA({ id: e }) {
     return (async () => {
       const ce = XA.current;
       ce.length && !ce.some((We) => We.id === k) && Te(true);
-      const { status: be, buffer: He } = await PYA({ target: k, targetAt: v, loaded: ce, fetchOlder: (We) => oA.get(`/api/conversations/${e}/messages?before=${We}&limit=${nTA}`), maxPages: sTA, cancelled: () => !lA });
+      const { status: be, buffer: He } = await PYA({ target: k, targetAt: v, loaded: ce, fetchOlder: (at, id) => oA.get(ywOlderURL(e, at, id, nTA)), maxPages: sTA, cancelled: () => !lA });
       if (!(!lA || be === "cancelled")) {
         if (Te(false), be === "found") {
           if (He.length) {
             const We = He;
             for (const ti of We) iA.current.add(ti.id);
-            tA.current = false, r((ti) => [...We.filter((ns) => !ti.some((Rr) => Rr.id === ns.id)), ...ti]);
+            tA.current = false, r(messages => ywPrependMessages(messages, We));
           }
           gA(k);
         } else be === "failed" ? _A.toast({ title: "沒能跳到那則訊息", body: "載入較早的訊息時出了點問題，等一下再試" }) : be === "too-far" ? _A.toast({ title: "那則訊息太早了", body: "往上捲動載入更早的訊息，就能找到它" }) : _A.toast({ title: "找不到那則訊息", body: "可能已經刪除，或被重說的新版本換掉了" });
@@ -54754,10 +54809,13 @@ function oTA({ id: e }) {
   let Xt = 0;
   a.forEach((lA, ce) => {
     lA.createdAt - Xt > YaA && Vt.push(o.jsx("div", { className: "sep", children: RE(lA.createdAt) }, `sep-${lA.id}`));
-    let be = ce - 1;
-    for (; be >= 0 && sG(a[be]); ) be--;
-    let He = ce + 1;
-    for (; He < a.length && sG(a[He]); ) He++;
+    let be = ce - 1, He = ce + 1;
+    // Tool and reasoning runs are never grouped into adjacent bubbles.
+    // Only look past such a run on its two visible boundaries.
+    if (vb(lA)) {
+      while (be >= 0 && sG(a[be])) be--;
+      while (He < a.length && sG(a[He])) He++;
+    }
     const We = a[be], ti = a[He], ns = k8(We, lA), Rr = k8(lA, ti), ze = ns ? Rr ? "mid" : "last" : Rr ? "first" : "solo", Nc = lA === je ? { time: lA.createdAt, status: ft ? "已讀" : "已送達" } : lA === dt ? { time: lA.createdAt } : null;
     Vt.push(o.jsx(f8, { m: lA, sender: ie.get(lA.sender), mine: lA.sender === "user", group: ze, showName: $A && !ns, meta: Nc, me: Ge, nameOf: he, bubbleMine: On, bubbleTheirs: ps, playing: hA === lA.id, onPlay: Nn, onMenu: (In, Xl) => E({ m: In, rect: Xl }), onAvatar: () => A(`/character/${lA.sender}`), onQuote: vr, stickers: t.stickers, fresh: aA.has(lA.id), typewriter: it.typewriter, starred: m.starred.has(lA.id), onSwipeLeft: (In) => {
       m.toggle(In.id);

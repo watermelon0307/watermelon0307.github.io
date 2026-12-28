@@ -243,6 +243,15 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path==='os/vn.js' || path==='os/vn.css'){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.ok(init.signal);
+      const body=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='groups-vn')return new Response('offline',{status:503});
+      if(mode==='story-changed')body[17]^=1;
+      return resource(path,body);
+    }
     if(path.startsWith('os/opening/') || path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
@@ -725,9 +734,9 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-for(const source of ['unused','pages','shell','identical','private','corrupt']){
-  const path='os/pinch-view.js';
-  const t=fixture(source==='corrupt'?'pinch-changed':'ok',webcrypto);
+for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+  const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
+  const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);
   if(source!=='unused'){
     const body=source==='identical'?bytesOf(path):'previous viewer';
@@ -744,7 +753,7 @@ for(const source of ['unused','pages','shell','identical','private','corrupt']){
     else assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytesOf(path));
   }
   assert.deepEqual(t.network.filter(p=>p===path),['pages','shell','corrupt'].includes(source)?[path]:[]);
-  console.log('✓ offline photo gestures',source);
+  console.log('✓ offline chat viewer',path,source);
 }
 // Empty profiles keep the default. Only a previously opened scene can
 // migrate its own renderer. Partial, altered and private bytes cannot carry.

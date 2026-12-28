@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const mode=process.env.OFFLINE_STARTUP;
 assert.ok(['1','visited','stale','voice','inbox'].includes(mode));
 const pet='os/pet.js';
-const photos='os/pinch-view.js';
+const viewers=['os/pinch-view.js','os/vn.js','os/vn.css'];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-moss-live.js'];
@@ -102,14 +102,14 @@ export async function prepare(page,open,old,files){
       }
     }
     return out;
-  },{old,paths:[playback,...sound,...inbox,...city,pet,photos]});
+  },{old,paths:[playback,...sound,...inbox,...city,pet,...viewers]});
   for(const path of [playback,...sound,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
   const replacePlayback=previous[playback]!==files.hashes[playback];
   const replaceInbox=inbox.filter(path=>previous[path]!==files.hashes[path]);
   // Reading from both of the old caches makes the expected list independent
   // of the new worker. An unused city bundle must not cause any downloads.
   const replaceCity=previous[city[0]] ? city.filter(path=>previous[path]!==files.hashes[path]) : [];
-  const replacePhotos=!!previous[photos] && previous[photos]!==files.hashes[photos];
+  const replaceViewers=viewers.filter(path=>previous[path] && previous[path]!==files.hashes[path]);
   const replacePet=!!previous[pet] && previous[pet]!==files.hashes[pet];
   const replaceSound=sound.filter(path=>previous[path]!==files.hashes[path]);
   if(mode==='voice'){
@@ -117,7 +117,7 @@ export async function prepare(page,open,old,files){
     assert.ok(replaceSound.includes(sound[0]));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
-  return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replacePhotos};
+  return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -127,14 +127,14 @@ export function requests(log,files,before){
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
   if(before.replacePet) wanted.push(pet);
-  if(before.replacePhotos) wanted.push(photos);
+  wanted.push(...before.replaceViewers);
   wanted.push(...before.replaceInbox,...before.replaceSound,...before.replaceCity);
   if(before.replacePlayback && log.some(r=>['os/chat-voice.js','os/Angel.html'].includes(r.name)))
     wanted.push(playback);
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(hit.name===pet || hit.name===photos || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
+    else if(hit.name===pet || viewers.includes(hit.name) || city.includes(hit.name) || panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback || sound.includes(hit.name))assert.equal(hit.status,200);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
@@ -142,6 +142,7 @@ export function requests(log,files,before){
 export async function verify(chat,files,audit){
   const card=await inspect(chat,stale);
   assert.equal(card.online,false);
+  await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function');
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceAPI?.builtinMap),'function');

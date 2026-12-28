@@ -23,7 +23,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // A recall can arrive before the POST acknowledgement. Keep its link
       // to the optimistic row without retaining any of the recalled text.
       if (from === 'me' && (m.kind === 'text' || m.kind === 'voice') && typeof meta.operationId === 'string') o.operationId = meta.operationId;
-      return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o);
+      return Object.assign({ sid: m.id, srv: true, from: from, text: '', ts: Number.isFinite(m.createdAt) ? m.createdAt : Number(m.createdAt) || Date.now(), turn: m.turnId || null, srvKind: m.kind, reacts: meta.reactions || null, edited: !!meta.edited }, o);
     };
     // 撤回的訊息只顯示一行提示，不顯示原文（以前角色撤回的內容會照樣出現）
     if (meta.recalled && from !== 'sys') return base({ from: 'sys', text: (from === 'me' ? '你' : '對方') + '撤回了一則訊息', recalled: true });
@@ -902,6 +902,29 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       return convOf[key] && olderFailed[key] === convOf[key] ? 'older' : '';
     };
     inst.__threadLoaded = function (key) { var a = threadRound[key]; return !!(a && a.conv === convOf[key] && a.done); };   // 紀錄真的讀完了：空的才是「還沒說過話」
+    // A cursor belongs to a stored row, including rows without a visible
+    // bubble. Skip a completely filtered page without declaring end of history.
+    // Only keep the current page. Yield between bursts on large imports.
+    async function visiblePage(key, conv, round, read, limit, before) {
+      const base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + limit;
+      const visited = new Set();
+      const current = () => convOf[key] === conv && threadRound[key] === round;
+      while (current()) {
+        if (before) {
+          if (visited.has(before.sid)) throw new Error('歷史訊息讀取位置未前進');
+          visited.add(before.sid);
+        }
+        const rows = await W.api(base + (before ? cursor(before.ts, before.sid) : ''));
+        if (!current()) return [];
+        if (!Array.isArray(rows)) throw new Error('歷史訊息格式錯誤');
+        if (rows.length < limit || rows.some(read.map)) return rows;
+        const first = rows[0];
+        if (!first?.id || !Number.isFinite(first.createdAt)) throw new Error('歷史訊息缺少讀取位置');
+        before = {ts:first.createdAt, sid:first.id};
+        if (visited.size % 4 === 3) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+      return [];
+    }
     function loadThread(key) {
       var conv = convOf[key];
       if (!conv) return Promise.resolve();
@@ -917,14 +940,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // 已經往上翻過（手上比最新 60 則多）：重新載入時載到一樣深。不然在舊訊息那邊刪一則、撤回一則，整個列表會縮回最新 60 則、畫面跳走。
       var had = (inst.state.threads && inst.state.threads[key]) || [];
       var have = Object.create(null), deep = had.length > 60 ? firstServer(had) : null, deepTs = deep?.ts;
-      return token.ready = W.api(base + '?limit=60').then(function (rows) {
+      return token.ready = visiblePage(key,conv,token,read,60,null).then(function (rows) {
         if (!Array.isArray(rows)) throw new Error('訊息資料格式錯誤');
         var pages = 0;
         rows.forEach(function (m) { if (m) have[m.id] = true; });
         function more() {
           if (threadRound[key] !== token || convOf[key] !== conv) return [];
-          var first = rows.length ? Number(rows[0].createdAt) || 0 : 0;
-          if (deepTs == null || !first || first < deepTs || have[deep.sid] || pages++ >= 40) return rows;
+          var first = rows.length ? Number(rows[0].createdAt) : NaN;
+          if (deepTs == null || !Number.isFinite(first) || first < deepTs || have[deep.sid] || pages++ >= 40) return rows;
           return W.api(base + '?limit=100' + cursor(first, rows[0].id)).then(function (r2) {
             if (!Array.isArray(r2)) throw new Error('歷史訊息格式錯誤');
             r2 = r2.filter(function (m) { return m && !have[m.id]; });
@@ -1018,7 +1041,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
 
     // 往上翻再補（os/chat-scroll.js 快滑到頂時叫）：一次補一頁更早的，沒有更早的就記下來不再問。
     // 進聊天室只裝最新 60 則（loadThread），所以幾千則的對話打開也一樣快；看完舊的回到最新或離開時再收回（__trimThread）。
-    var olderFailed = Object.create(null), OLDER_PAGE = 40, olderBusy = {}, olderEnd = {}, olderCur = {};
+    var olderFailed = Object.create(null), OLDER_PAGE = 40, olderBusy = Object.create(null), olderEnd = Object.create(null), olderCur = Object.create(null);
     inst.__loadOlder = function (key, hooks) {
       var conv = convOf[key];
       if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
@@ -1037,12 +1060,12 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         return 0;
       }
       const read = beginHistoryRead(conv);
-      return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + OLDER_PAGE + cursor(oldest.ts, oldest.sid)).then(function (rows) {
+      return visiblePage(key,conv,round,read,OLDER_PAGE,oldest).then(function (rows) {
         olderBusy[key] = false;
         if (convOf[key] !== conv || threadRound[key] !== round) return 0;
         if (!Array.isArray(rows)) return failed();
         if (olderFailed[key]) { delete olderFailed[key]; inst.setState({}); }
-        var have = {}; cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
+        var have = Object.create(null); cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
         var all = Array.isArray(rows) ? rows : [];
         rows = all.filter(function (m) { return m && !have[m.id]; });
         // A simultaneous quote jump may already have inserted this entire

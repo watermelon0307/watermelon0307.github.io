@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1841-desktop-hint";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1842-history";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -339,9 +339,10 @@ const APP_REOPEN = [
 const INBOX_REOPEN = ["os/wx.js","os/wx.css","os/wx-manage.js","os/friends.js"];
 // A previously opened photo viewer must work on the first offline launch
 // after an upgrade. Do not pull the viewer on devices that never cached it.
-const PHOTO_GESTURES = "os/pinch-view.js";
+// Main chat can cache the story reader without ever opening Group.
+const CHAT_EXTRAS = ["os/pinch-view.js", "os/vn.js", "os/vn.css"];
 const CHAT_REOPEN = [
-  INBOX_REOPEN, [PHOTO_GESTURES],
+  INBOX_REOPEN, ...CHAT_EXTRAS.map(path => [path]),
   ["os/chat-tidy.js", "os/chat-tidy.css"],
   ["os/chat-chapters.js", "os/chat-chapters.css"],
   ["os/chat-channels.js", "os/chat-channels.css"],
@@ -697,7 +698,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1841-desktop-hint";
+const STARTUP_VERSION = "2026-12-28-v1842-history";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -760,7 +761,7 @@ const STARTUP_COPIES = [
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",80517,"737929c49a50eadae64b014416fc870fefb85880455a0f9a8f4400e4f86aec4b"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",233635,"bc3342ce874b1b58ee96e20960e6ca524ddba7abd3c4ae6ca547112f6d53bbc3"],
+  ["os/vn.js",235894,"31808301ebca2df38f0738b7d85c9a61b6e50f9e245dddeb21f918daa488df6f"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
   ["os/wx-liquid.css",16063,"410fef60cc4c1e17e2cd3e4c2905583cb4d119839ffcc62e4adc77fb14343e04"],
@@ -996,7 +997,7 @@ async function installShell() {
   const startupPins=new Map();
   if (VERSION===STARTUP_VERSION && self.crypto?.subtle) {
     for (const row of STARTUP_COPIES) {
-      if (row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || row[0]===PHOTO_GESTURES || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
+      if (row[0]===VOICE_OUTPUT || VOICE_CORE.includes(row[0]) || row[0]==="os/char-alts.js" || row[0]==="os/pet.js" || CHAT_EXTRAS.includes(row[0]) || CITY_VIEW.includes(row[0]) || INBOX_REOPEN.includes(row[0]))
         startupPins.set(new URL(row[0],SCOPE).href,row);
     }
   }
