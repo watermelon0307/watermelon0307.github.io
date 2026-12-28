@@ -1,5 +1,5 @@
 // 銀行卡包只管理本機帳戶，不對銀行發送指令。
-import {html,useRef,useLayoutEffect} from '../../core/lib.mjs';
+import {html,useRef,useState,useLayoutEffect} from '../../core/lib.mjs';
 import {settings} from '../../core/settings.mjs';
 import {usePane} from '../../core/router.mjs';
 import {Btn,Icon,IconBtn,Select,Seg,Empty,reduced} from '../../core/ui.mjs';
@@ -37,12 +37,14 @@ export function AccountLine({a,open,active}){
 }
 function Cards({groups,index,select,at,edit}){
   const r=useRef(),timer=useRef(),pending=useRef(null),active=useRef(index);
+  const follow=useRef(false),[passing,preview]=useState(-1);
   const count=groups.length;
   const stop=()=>{clearTimeout(timer.current);pending.current=null;};
   const left=(el,i)=>el.children[i].offsetLeft-el.children[0].offsetLeft;
   function align(i,smooth=false){
     const el=r.current;
     stop();
+    preview(-1);
     if(!el?.children[i])return;
     const x=left(el,i);
     if(!smooth||reduced.peek()){el.scrollLeft=x;return;}
@@ -53,26 +55,46 @@ function Cards({groups,index,select,at,edit}){
       if(pending.current===x&&r.current===el){pending.current=null;el.scrollLeft=x;}
     },800);
   }
-  function jump(next){
-    if(next<0||next>=count)return;
+  function choose(next,keyboard=false){
+    // inert 會讓舊卡上的鍵盤焦點掉到頁面。只有焦點在卡內時才隨它移動。
+    const el=r.current,focused=el.ownerDocument.activeElement;
+    follow.current=keyboard||el.contains(focused);
+    if(el.contains(focused))focused.blur();
     active.current=next;
     select(next);
-    align(next,true);
+  }
+  function jump(next,keyboard=false){
+    if(next<0||next>=count)return;
+    const adjacent=Math.abs(next-active.current)===1;
+    if(next!==active.current)choose(next,keyboard);
+    // 鍵盤可以在前一次動畫尚未到位時連續換卡，讓選取和焦點同一幀對齊。
+    align(next,adjacent&&!keyboard);
+  }
+  function keys(e){
+    if(count<2||e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const i=active.current;
+    const next={ArrowLeft:i-1,ArrowRight:i+1,Home:0,End:count-1}[e.key];
+    if(!Number.isInteger(next))return;
+    e.preventDefault();
+    jump(next,true);
   }
   const scroll=()=>{
     const el=r.current;
-    if(!el)return;
+    if(!el?.children[1])return;
     if(pending.current!==null){
       if(Math.abs(el.scrollLeft-pending.current)<1.5)stop();
       return;
     }
     clearTimeout(timer.current);
+    const gap=left(el,1);
+    if(gap<=0)return;
+    const i=Math.max(0,Math.min(el.children.length-1,Math.round(el.scrollLeft/gap)));
+    // 快速滑過多張時先畫可見範圍，停下後再切換帳單。
+    if(count>3)preview(i===active.current?-1:i);
     timer.current=setTimeout(()=>{
-      if(r.current!==el||!el.children[1])return;
-      const gap=left(el,1);
-      if(gap<=0)return;
-      const i=Math.max(0,Math.min(el.children.length-1,Math.round(el.scrollLeft/gap)));
-      if(i!==active.current){active.current=i;select(i);}
+      if(r.current!==el)return;
+      preview(-1);
+      if(i!==active.current)choose(i);
     },125);
   };
   useLayoutEffect(()=>{
@@ -92,22 +114,37 @@ function Cards({groups,index,select,at,edit}){
   },[count]);
   useLayoutEffect(()=>{
     if(index!==active.current){active.current=index;align(index);}
+    if(follow.current){
+      follow.current=false;
+      const button=r.current.children[index]?.querySelector('button');
+      if(!button)return;
+      const doc=button.ownerDocument;
+      button.focus({preventScroll:true});
+      // WebKit 有時要到下一幀才會解除 inert。若使用者已移走焦點，不搶回來。
+      const previous=doc.activeElement;
+      if(previous===button)return;
+      const next=requestAnimationFrame(()=>{
+        if(active.current===index&&button.isConnected&&doc.activeElement===previous)
+          button.focus({preventScroll:true});
+      });
+      return ()=>cancelAnimationFrame(next);
+    }
   },[index]);
-  return html`<div class="le-carousel" role="region" aria-label="我的銀行卡">
-    <div class="le-card-track" ref=${r} onScroll=${scroll} onPointerDown=${stop} onWheel=${stop} onTouchStart=${stop} onKeyDown=${e=>{
-      if(['ArrowLeft','ArrowRight'].includes(e.key)){
-        e.preventDefault();jump(index+(e.key==='ArrowLeft'?-1:1));
-      }
-    }}>
+  // 手勢只接手按鈕的平滑動畫，不取消原生滑動結束時的選取。
+  const takeOver=()=>{if(pending.current!==null){stop();scroll();}};
+  return html`<div class="le-carousel" role="region" aria-label="我的銀行卡" onKeyDown=${keys}>
+    <div class="le-card-track" ref=${r} onScroll=${scroll} onPointerDown=${takeOver} onWheel=${takeOver} onTouchStart=${takeOver}>
       ${groups.map((g,i)=>{
         const card=i===index?at:g[0];
+        // 每個位置仍參與原生滑動吸附，只有當前與相鄰卡片取圖、算餘額。
+        const near=Math.abs(i-index)<=1||passing>=0&&Math.abs(i-passing)<=1;
         return html`<div class="le-acc-h" key=${linkedId(g[0])} aria-hidden=${i!==index||undefined}
-          inert=${i!==index||undefined}><${Cover} a=${card} big open=${()=>edit(card.id)}/></div>`;
+          inert=${i!==index||undefined}>${near&&html`<${Cover} a=${card} big open=${()=>edit(card.id)}/>`}</div>`;
       })}
     </div>
-    ${count>1&&html`<div class="le-dots">
+    ${count>1&&html`<div class="le-bank-pager" role="group" aria-label="切換銀行卡">
       <${IconBtn} n="caret-left" label="上一張卡" disabled=${index===0} onClick=${()=>jump(index-1)}/>
-      ${count<=8?groups.map((g,i)=>html`<button type="button" key=${g[0].id} aria-label=${'第 '+(i+1)+' 張卡'}
+      ${count<=8?groups.map((g,i)=>html`<button type="button" class="le-card-dot" key=${g[0].id} aria-label=${'第 '+(i+1)+' 張卡'}
         aria-current=${i===index?'true':null} onClick=${()=>jump(i)}><i/></button>`):html`<small>${index+1} / ${count}</small>`}
       <${IconBtn} n="caret-right" label="下一張卡" disabled=${index===count-1} onClick=${()=>jump(index+1)}/>
     </div>`}

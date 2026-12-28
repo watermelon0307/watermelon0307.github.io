@@ -27,6 +27,11 @@
   if (/^zh(-?(hans|cn|sg)|$)/i.test(l || (navigator.languages || [navigator.language])[0] || '')) { d.lang = 'zh-Hans'; var hs = document.createElement('script'); hs.src = '../yw-hans.js'; hs.async = false; document.head.appendChild(hs); }
   var v = s['theme.vars'] || {}; for (var k in v) if (/^--[\w-]+$/.test(k)) d.style.setProperty(k, v[k]);
   var solo = d.dataset.solo || q.get('solo'); if (solo && /^[\w-]+$/.test(solo)) { d.dataset.solo = solo; if (!location.hash) location.hash = '#/' + solo; }
+  // WebKit 可能在整頁重新載入時重用預載失敗的結果。記下失敗的連結，等使用者確認後再取。
+  window.addEventListener('error', function (e) {
+    var link = e.target;
+    if (link?.tagName === 'LINK' && link.rel === 'modulepreload') link.dataset.czRetry = '';
+  }, true);
   // 餘溫的捷徑會開啟一般芝芝頁面。只在直達錢包時提早請求需要的資源。
   if (/^#\/ledger(?:[/?]|$)/.test(location.hash)) {
     d.dataset.ledgerLaunch = '';

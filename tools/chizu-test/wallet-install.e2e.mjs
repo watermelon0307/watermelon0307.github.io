@@ -108,10 +108,14 @@ await withBrowser(async({browser,url,goOffline})=>{
     }));
   });
   assert.deepEqual(fonts,[true,true,true]);
-  // 先前從未造訪卡面編輯器，斷網後仍可以解碼取景提示、卡片名稱與應用圖示。
+  // 先前從未造訪卡面編輯器和工具箱。斷網後也能解碼取景提示、繁簡工具名稱與圖示。
   const art=await p.evaluate(async()=>{
+    const {tools}=await import('/chizu/modules/ledger/tool-list.mjs');
+    const {fold}=await import('/chizu/text/hans.mjs');
+    const labels=tools.map(t=>[t.name,t.short,t.group,t.hint].join('')).join('');
+    const glyphs=[...new Set(labels+fold(labels))].filter(c=>/[\u3000-\u9fff\uf900-\ufaff\uff00-\uffef]/u.test(c)).join('');
     const faces=await Promise.all([
-      document.fonts.load('600 16px "Noto Sans TC"','夜梟幀拖曳捏合門檻账单订阅结余银行账户储蓄卡交易金额币种'),
+      document.fonts.load('600 16px "Noto Sans TC"','夜梟幀拖曳捏合門檻账单订阅结余银行账户储蓄卡交易金额币种待缴'+glyphs),
       document.fonts.load('600 16px "JetBrains Mono"','6288'),
       document.fonts.load('600 16px "JetBrains Mono"','₫'),
       document.fonts.load('600 16px "Inter"','₫')

@@ -24,7 +24,8 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
   }
   const categories=['in','out'].flatMap(type=>L.cats(type).map(c=>[type+'|'+c.name,c.id]));
   const categoryIds=new Map(categories), guess=L.classifier();
-  const out=[], problems=[];
+  // 來源留在預覽資料旁，絕不放到要入帳或暫存的物件上。
+  const out=[], problems=[],sources=[];
   rows.forEach((row,i)=>{
     const g=k=>{
       const value=read(row,k);
@@ -81,6 +82,7 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
     const rate=g('rate') && rateOk ? numIn(g('rate'),decimalComma) : rates[cur]?Number(rates[cur]):L.rateFor(cur);
     if(g('rate') && rateOk && !rate)return fail('無法判讀匯率');
     if(cur!==L.base() && rate!=null && (!Number.isFinite(rate)||!(rate>0)))return fail('匯率需大於零');
+    if(row.excelSource)sources[out.length]=row.excelSource;
     out.push({type:move?'move':type,...target,date,time:h?h[1].padStart(2,'0')+':'+h[2]:null,amount,currency:cur,
       ...(rate>0&&cur!==L.base()&&{rate,rateTo:L.base()}),
       category:move?null:found||cat.slice(0,60)||guess(title,group)||null,title:title===cat?'':title.slice(0,60),
@@ -92,5 +94,5 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
       ...(g('tags')&&{tags:[...new Set(g('tags').split(/[、,，;；|]+/).map(x=>x.trim()).filter(Boolean))]})
     });
   });
-  return {out,bad:problems.length,problems};
+  return {out,bad:problems.length,problems,...(sources.length&&{sources})};
 }

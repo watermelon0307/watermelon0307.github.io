@@ -110,15 +110,16 @@ function collector(){
   return {add,finish:()=>({rows,errors,repeats})};
 }
 
-export function readUsageTable(table){
+export function readUsageTable(table,lines=[]){
   const index=table.slice(0,24).findIndex(c=>canRead(mapping(c)));
   if(index<0)headerError();
   const head=table[index],cols=mapping(head),batch=collector();
   for(let i=index+1;i<table.length;i++){
     const cells=table[i];
     if(cells.every(blank))continue;
-    if(cells.length>head.length&&cells.slice(head.length).some(x=>!blank(x)))batch.add(null,i+1);
-    else batch.add(Object.fromEntries([...cols].map(([field,n])=>[field,cells[n]])),i+1);
+    const line=lines[i]??i+1;
+    if(cells.length>head.length&&cells.slice(head.length).some(x=>!blank(x)))batch.add(null,line);
+    else batch.add(Object.fromEntries([...cols].map(([field,n])=>[field,cells[n]])),line);
   }
   return batch.finish();
 }
@@ -161,14 +162,14 @@ export function readUsageText(source){
   if(data.broken)throw Error('欄位引號沒有配對，請檢查用量檔。');
   return readUsageTable(data.rows);
 }
-export async function readUsageFile(file){
+export async function readUsageFile(file,{choose}={}){
   if(file.size>8000000)rejectSize();
   if(!/\.xlsx$/i.test(file.name))return readUsageText(await file.text());
-  const {Book,fromXLSX,toCSV}=await import('../../calc/sheet.mjs');
-  const book=new Book(fromXLSX(new Uint8Array(await file.arrayBuffer())));
-  const pages=book.sheets.filter(s=>!s.hidden);
-  if(pages.length!==1)throw Error('請只保留一張可見的用量工作表。');
-  return readUsageText(toCSV(pages[0],{visible:true,bom:false}));
+  const {workbookPages}=await import('./workbook.mjs');
+  const pages=workbookPages(new Uint8Array(await file.arrayBuffer()),readUsageTable,{usage:true});
+  if(pages.length===1)return pages[0].read();
+  if(choose)return choose(pages);
+  throw Error('請只保留一張可見的用量工作表。');
 }
 
 export const modelKey=(name,code)=>JSON.stringify([name,code]);

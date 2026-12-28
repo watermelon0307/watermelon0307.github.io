@@ -137,6 +137,11 @@ jobs:
           node --test tools/chizu-test/offline-packs.test.mjs tools/chizu-test/offline-registration.test.mjs tools/chizu-test/wallet-filenames.test.mjs tools/chizu-test/print-pack.test.mjs tools/chizu-test/receipt-text.test.mjs
           node tools/chizu-test/wallet-install.e2e.mjs
           node tools/chizu-test/wallet-import-hub.e2e.mjs
+          node --test tools/chizu-test/workbook.test.mjs tools/chizu-test/bank-model.test.mjs
+          node tools/chizu-test/workbook.e2e.mjs
+          node tools/chizu-test/wallet-carousel.e2e.mjs
+          node tools/chizu-test/wallet-photos.e2e.mjs
+          node tools/chizu-test/wallet-reload.e2e.mjs
           node tools/chizu-test/receipt-text.e2e.mjs
           node tools/chizu-test/print-pack.e2e.mjs
           node tools/chizu-test/wallet-offline.e2e.mjs

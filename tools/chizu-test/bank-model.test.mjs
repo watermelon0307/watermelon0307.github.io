@@ -33,6 +33,15 @@ test('已還款、退款抵扣、新刷卡、上期溢繳和手續費分開計',
 });
 
 import {walletRecord} from '../../chizu/modules/ledger/account-fields.mjs';
+test('備份缺少照片長寬比時，保留安全的取景值，不擴充舊卡欄位',()=>{
+  const img='blob_'+'A'.repeat(26);
+  const restore=look=>walletRecord({kind:'account',type:'bank',title:'舊卡',look:{img,...look}}).look;
+  assert.deepEqual(restore({}),{img});
+  assert.deepEqual(restore({ratio:0,zoom:1.5,x:8,y:26,turn:3,mirror:true,draft:'secret'}),
+    {img,zoom:1.5,x:8,y:26,turn:3,mirror:true});
+  assert.deepEqual(restore({x:9999,y:-100,zoom:88,turn:-2,mirror:1,ratio:'2'}),
+    {img,x:100,y:0,zoom:4});
+});
 test('舊版卡片資料僅保留允許的欄位、取景及對帳紀錄',()=>{
   const img='blob_'+'A'.repeat(26),id='account_'+'K'.repeat(26);
   const rec=walletRecord({kind:'account',id,type:'card',cardGroup:id,title:'薪資卡',hide:true,currency:'CNY',start:26,
