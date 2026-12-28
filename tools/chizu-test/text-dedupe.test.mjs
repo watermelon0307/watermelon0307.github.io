@@ -59,6 +59,26 @@ test('空的、太短的、只有編號的都不會壞', () => {
   assert.ok(!twins.some((g) => g.ids.includes('z')));
 });
 
+test('重複的標題或內文只在本次比對共用，按月份區分帳單並保留每組的原順序', () => {
+  const short = '這次的旅行準備從東京站出發，先到上野的博物館，下午和朋友在公園集合，再到附近的展覽館看展。晚上搭地鐵回旅館。';
+  const long = short + '出門前還要檢查護照和車票，帶上相機、水壺、雨傘、行動電源和充電線。提前一天提醒大家集合時間與地點。';
+  const sep = '代付款提醒 第 1 期電費 230 元，請在 9/15 完成對帳。\n#生活費';
+  const oct = '代付款提醒 第 2 期電費 245 元，請在 10/15 完成對帳。\n#生活費';
+  const items = [short, sep, long, oct, oct, short, long, sep, ''];
+  const copies = (threshold) => only(duplicates(items, { threshold }), 'copy').map((g) => g.ids);
+  assert.deepEqual(copies(0.85), [[3, 4], [1, 7], [0, 2, 5, 6]]);
+  assert.deepEqual(copies(0.94), [[3, 4], [0, 5], [2, 6], [1, 7]]);
+  assert.deepEqual(duplicates([sep, oct], { threshold: 0.5 }), []);
+  assert.deepEqual(copies(0.85), [[3, 4], [1, 7], [0, 2, 5, 6]]);
+});
+
+test('大量匯入同一份資料不會遺漏後面的副本，也不改寫原始筆記', () => {
+  const items = Array.from({ length: 3000 }, (_, i) => Object.freeze({ id: 'n' + (3000 - i), title: '工作備忘', text: (i % 2 ? '工作備忘\n' : '') + '整理本週的收據與報告' }));
+  const expected = [{ ids: items.map((d) => d.id), type: 'copy', score: 1, why: '內容幾乎一樣' }];
+  assert.deepEqual(duplicates(items), expected);
+  assert.deepEqual(duplicates(['', ...items, '另外一份不同的資料']), expected);
+});
+
 // 用處理器時間而不是牆上時鐘：同一台機器同時在跑別的東西時才不會誤判
 const cpuMs = (run) => { const from = process.cpuUsage(); run(); const u = process.cpuUsage(from); return Math.round((u.user + u.system) / 1000); };
 test('一千篇的計算量在三秒左右', () => {
