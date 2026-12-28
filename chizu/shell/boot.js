@@ -30,15 +30,26 @@
   // 餘溫的捷徑會開啟一般芝芝頁面。只在直達錢包時提早請求需要的資源。
   if (/^#\/ledger(?:[/?]|$)/.test(location.hash)) {
     d.dataset.ledgerLaunch = '';
-    if (!d.hasAttribute('data-money')) {
-      ['module.mjs','view.mjs','style.css','chizu-cards.webp'].forEach(function (name) {
-        var link = document.createElement('link');
-        link.href = 'modules/ledger/' + name;
-        if (name.endsWith('.mjs')) link.rel = 'modulepreload';
-        else { link.rel = 'preload'; link.as = name.endsWith('.css') ? 'style' : 'image'; }
-        document.head.appendChild(link);
-      });
-    }
+    // 頁面名稱只查白名單。帳戶、帳本編號和查詢字串不進入檔案網址。
+    var page = location.hash.split('?')[0].split('/')[2] || '';
+    var files = d.hasAttribute('data-money') ? [] : ['module.mjs','view.mjs','style.css'];
+    var detail = new Map([
+      ['library','report-gallery'],['map','places'],['widgets','widget-gallery'],['usage','wallet-usage'],
+      ['invoices','vouchers'],['giftcard','vouchers'],['bills','planned'],['income','planned'],
+      ['forecast','year'],['match','bank-match'],['room','bank-room'],['acc','accounts'],['book','books']
+    ]).get(page);
+    if (['stats','budget','bank','accounts','credit','dues','review','fixed','journal','orders','funds','books',
+      'items','costs','desk','rules','closing','recycle','audit','security'].includes(page)) detail = page;
+    // 預載只提早抓檔。仍由錢包完成解鎖及權限檢查後才開啟頁面。
+    if (detail) files.push(detail + '.mjs');
+    if (['','bank','accounts','acc'].includes(page)) files.push('chizu-cards.webp');
+    files.forEach(function (name) {
+      var link = document.createElement('link');
+      link.href = 'modules/ledger/' + name;
+      if (name.endsWith('.mjs')) link.rel = 'modulepreload';
+      else { link.rel = 'preload'; link.as = name.endsWith('.css') ? 'style' : 'image'; }
+      document.head.appendChild(link);
+    });
     // WebKit 重新整理後可能沿用失敗的模組預載。重試時先更新同源入口的快取，
     // 成功後再從原網址重建模組圖，保留捷徑、分享參數與分頁。
     window.addEventListener('error', function (e) {

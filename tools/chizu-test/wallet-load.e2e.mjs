@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {withBrowser,SIZES} from './browser.mjs';
 
 await withBrowser(async({browser,url})=>{
-  const ctx=await browser.newContext({...SIZES.phone,timezoneId:'Asia/Taipei',locale:'zh-TW',serviceWorkers:'block'});
+  const phone={...SIZES.phone};
+  if(browser.browserType().name()==='firefox')delete phone.isMobile;
+  const ctx=await browser.newContext({...phone,timezoneId:'Asia/Taipei',locale:'zh-TW',serviceWorkers:'block'});
   const p=await ctx.newPage(),errors=[],paths=new Set();
   p.setDefaultTimeout(60000);
   p.on('pageerror',e=>errors.push(e.message));
@@ -104,6 +106,25 @@ await withBrowser(async({browser,url})=>{
       return A.history.peek().filter(x=>x.target===acc.id&&x.action==='create').length;
     });
     assert.equal(created,1);
+    // 逐個註冊無關工具。只計算首頁本身的更新，不限制各工具的下載時間或局部更新。
+    const redraws=await p.evaluate(async()=>{
+      const {options}=await import('/chizu/vendor/preact.mjs');
+      const {defineModule}=await import('/chizu/core/registry.mjs');
+      const {Wallet}=await import('/chizu/modules/ledger/home.mjs');
+      const frame=()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));
+      await frame();
+      const prev=options.diffed;
+      let n=0;
+      options.diffed=v=>{if(v.type===Wallet)n++;prev?.(v);};
+      try{
+        for(let i=0;i<6;i++){
+          defineModule({id:'test-late-'+i,name:'測試工具 '+i,hidden:true});
+          await frame();
+        }
+        return n;
+      }finally{options.diffed=prev;}
+    });
+    assert.ok(redraws<3,`逐個註冊 6 個無關工具時，小金庫首頁重畫了 ${redraws} 次`);
     resume();
     await p.locator('html[data-ready]').waitFor({state:'attached'});
     for(const file of ['ledger/bank','ledger/bank-room','ledger/report-gallery','ledger/widget-gallery','genesis/ideas']){
@@ -132,7 +153,7 @@ await withBrowser(async({browser,url})=>{
     assert.equal(await name.count(),0);
     await add.click();await name.waitFor();
     // 從餘溫捷徑進來也先用得到錢包，首頁不必等其他模組。
-    const second=await hold(gallery);
+    const second=await hold(gallery),resumeSync=await hold('**/modules/sync/module.mjs');
     try{
       const other=p.waitForRequest(gallery);
       await p.goto(url+'/chizu/#/ledger',{waitUntil:'commit'});
@@ -140,7 +161,15 @@ await withBrowser(async({browser,url})=>{
       await p.locator('.le-wallet .le-balance').waitFor();
       assert.equal(await p.locator('html[data-ready]').count(),0);
       assert.deepEqual(await expenses(),[['晚餐',240]]);
-    }finally{second();}
+      // 整頁不再隨每次註冊重畫，晚到的同步入口仍要能單獨出現。
+      await toPage('/security');
+      const sync=p.locator('.le-security').getByText('同步與完整備份',{exact:true});
+      await p.locator('.le-security').waitFor();
+      assert.equal(await sync.count(),0);
+      resumeSync();
+      await sync.waitFor();
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+    }finally{resumeSync();second();}
     await p.locator('html[data-ready]').waitFor({state:'attached'});
     const id=await p.evaluate(async()=>{
       const L=await import('/chizu/modules/ledger/data.mjs');

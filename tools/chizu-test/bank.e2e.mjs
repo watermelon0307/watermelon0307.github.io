@@ -7,7 +7,14 @@ await withBrowser(async({open})=>{
   const btn=(name,root=p)=>root.getByRole('button',{name,exact:true}).first();
   const tab=name=>p.getByRole('tab',{name,exact:true}).last();
   const inp=name=>p.getByLabel(name,{exact:true}).last();
-  await btn('新增銀行卡').first().click();
+  const addCard=btn('新增銀行卡');
+  await addCard.waitFor();
+  assert.equal(await addCard.innerText(),'新增');
+  assert.ok(await p.locator('.le .cz-ph-t h1').evaluate(async h=>{
+    await document.fonts.ready;
+    return h.getBoundingClientRect().height<=parseFloat(getComputedStyle(h).lineHeight)+1;
+  }),'360px 寬時銀行卡頁標題應維持單行');
+  await addCard.click();
   await inp('銀行名稱').fill('測試銀行');
   await inp('卡片尾號').fill('0000000000001234');
   assert.equal(await inp('卡片尾號').inputValue(),'1234');
@@ -16,6 +23,27 @@ await withBrowser(async({open})=>{
   await p.waitForSelector('.le-carousel');
   assert.match(await p.locator('.le-card-track').innerText(),/1234/);
   assert.deepEqual(await overflow(p),[]);
+  await btn('遮住金額').click();
+  assert.doesNotMatch(await p.locator('.le-card-track').textContent(),/1234|10,000/);
+  await btn('顯示金額').click();
+  const originalSize=p.viewportSize();
+  await p.setViewportSize({width:320,height:740});
+  const layout=await p.locator('.le-card-track .is-kitten').first().evaluate(async card=>{
+    const root=document.documentElement.style,scale=root.getPropertyValue('--scale');
+    try{
+      root.setProperty('--scale','1.35');
+      await document.fonts.ready;
+      const box=s=>card.querySelector(s).getBoundingClientRect();
+      const bounds=card.getBoundingClientRect(),label=box('.le-card-label'),stamp=box('.le-stamp');
+      const line=card.querySelector('.le-card-label > span:last-child');
+      return {
+        fits:line.scrollWidth<=line.clientWidth+1 && line.innerText.includes('1234'),
+        clear:label.right<bounds.left+bounds.width*.59 && label.bottom<stamp.top && stamp.bottom<box('.le-cov-n').top
+      };
+    }finally{root.setProperty('--scale',scale);}
+  });
+  assert.deepEqual(layout,{fits:true,clear:true});
+  await p.setViewportSize(originalSize);
   const data=await p.evaluate(async()=>{
     const [L,T,S]=await Promise.all(['modules/ledger/data','core/time','core/store'].map(n=>import('/chizu/'+n+'.mjs')));
     const store=S.store;

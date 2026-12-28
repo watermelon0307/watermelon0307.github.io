@@ -206,6 +206,11 @@
   .le .le-cost-sum > dl dd { text-align:end }
   .le .le-cost-sum > div > b { font-size:1.65rem }
 }
+.le .le-bank-add-short { display:none }
+@container pane (max-width:25rem) {
+  .le .le-bank-add-full { display:none }
+  .le .le-bank-add-short { display:inline }
+}
 @container pane (max-width:20rem) {
   .le .le-page-add.cz-btn { min-width:42px;min-height:42px;padding-inline:9px }
   .le .le-page-add.cz-btn > span { display:none }
