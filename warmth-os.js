@@ -185,6 +185,8 @@
     document.body.appendChild(splash);
   }
   function uncover() {
+    // 弱網下可能先出現重新整理按鈕。主畫面就緒後收回，讓出底部的聊天與換頁操作。
+    document.getElementById("wos-reload")?.remove();
     html.classList.remove("wos-boot");
     maybeCreate();
     maybeInstallHint();
