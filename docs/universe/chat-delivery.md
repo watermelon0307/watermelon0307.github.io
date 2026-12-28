@@ -42,3 +42,16 @@ ROOM_CASE=display DISPLAY_COUNT=40 node tools/perf-test/chat-recovery.e2e.mjs
 CHECK_WEBKIT=1 ROOM_CASE=display DISPLAY_COUNT=40 DISPLAY_TOUCH=1 node tools/perf-test/chat-recovery.e2e.mjs
 node tools/perf-test/fluid.e2e.mjs
 ```
+
+## 1.8.4 的長對話發送與收件匣
+
+送出訊息和進入待回覆佇列時，只讀取需要的對話識別、角色與權限。訊息可否送出、是否遭封鎖、是否仍為同一段對話，都要以當下資料為準。開啟收件匣需要最後一則預覽時，字幕、轉發、圖片與語音等分支共用同一次解析結果。原附件留在原處。
+
+在本機為同個角色準備十萬則歷史訊息，最後一則另有 2 MiB 圖片資料。輪流測試原版及新版，每個引擎每版各測五次。從呼叫本機發送 API 到第一次請求完成，Chromium 中位數由 172.7 降到 50.6 毫秒，WebKit 由 147 降到 36 毫秒。這組測量沒有呼叫模型，畫面更新另由上一節的 display 測試記錄。
+
+```sh
+ROUTE_ROWS=100000 ROOM_CASE=routing node tools/perf-test/chat-recovery.e2e.mjs
+ROOM_CASE=previews node tools/perf-test/chat-recovery.e2e.mjs
+```
+
+兩組都可加 `CHECK_WEBKIT=1` 驗證。重試同一個發送識別碼只保留一則，新識別碼即使同文也應留下。另檢查重用識別碼卻變更內容、封鎖後發送、未讀數歸零、附件完整性及舊格式預覽。
