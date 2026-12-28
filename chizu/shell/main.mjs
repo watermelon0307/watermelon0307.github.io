@@ -11,7 +11,7 @@ import { toast, confirm } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
 import { LIST, boot, loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
-import { loadView } from './pane.mjs';
+import { loadView, viewReady } from './pane.mjs';
 import { startOffline, watchController } from './offline.mjs';
 import { loadLang } from '../core/lang.mjs';
 import { booting, update, offline, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
@@ -115,7 +115,15 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   startOffline(service, offer, window, status => { offline.value = status; });
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
-await loadModules(LIST, () => route.peek().id); booting.value = false;
+// 備忘錄捷徑只需要一個輸入框。先給它載入空間，切換、失敗或慢網路均不會卡住其餘工具。
+{
+  const launch = route.peek();
+  const memoStart = launch.id === 'notes' && !launch.path.length && launch.query.view === 'memo';
+  const until = performance.now() + 300;
+  const preparing = memoStart ? () => route.peek() === launch && !viewReady('notes') && performance.now() < until : null;
+  await loadModules(LIST, () => route.peek().id, preparing);
+}
+booting.value = false;
 for (const m of modules.values()) boot(m);
 startReminders();
 

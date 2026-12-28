@@ -21,7 +21,7 @@ import { TypeBar } from './bars.mjs';
 import { Links } from './links.mjs';
 import { askMenu } from './think.mjs';
 import { openExport } from './files.mjs';
-import { folderItems } from './list.mjs';
+import { folderItems } from './folders.mjs';
 
 const SIZES = [['s', '小'], ['m', '中'], ['l', '大']], WIDTHS = [['s', '窄'], ['m', '剛好'], ['l', '滿版']];
 

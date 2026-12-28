@@ -13,7 +13,9 @@ const icons = [
   'utensils', 'cup-soda', 'shopping-basket', 'bus', 'shopping-bag', 'ticket', 'home', 'smartphone',
   'stethoscope', 'gift', 'plane', 'paw-print', 'star', 'gamepad-2', 'code', 'sprout', 'shapes',
   'briefcase', 'hand-coins', 'undo-2', 'trending-up',
-  'sliders-horizontal', 'list-tree', 'calendar-blank', 'arrow-right', 'delete'
+  'sliders-horizontal', 'list-tree', 'calendar-blank', 'arrow-right', 'delete',
+  // 芝芝啟動與備忘錄捷徑，避免為短暫出現的圖示下載整份圖庫。
+  'cat', 'square-pen', 'list', 'sun', 'calendar-dots', 'squares-four'
 ];
 
 export function startIcons(dir, check) {

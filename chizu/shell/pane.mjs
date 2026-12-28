@@ -9,6 +9,7 @@ import { canRetryModule, retryModule, failedDownload } from '../modules/index.mj
 import { booting } from './state.mjs';
 
 const views = new Map(), scrolls = new Map(), failedViews = new Map();
+export const viewReady = id => views.has(id);
 async function importView(m) {
   if (m.load) return m.load();
   const url = new URL('./view.mjs', m.base);
@@ -53,8 +54,8 @@ function Unavailable({ id, retry }) {
 
 export function Pane({ hash, id = 'main', onHash }) {
   const r = known(parseHash(hash || HOME)), m = modules.get(r.id);
-  // 錢包先開好時，只在其餘模組全部到齊後重畫一次。等候特定功能的入口由 isOn 自己追蹤。
-  if (m && r.id === 'ledger') booting.value;
+  // 錢包或備忘錄先開好時，只在其餘模組全部到齊後重畫一次。等候特定功能的入口由 isOn 自己追蹤。
+  if (m && (r.id === 'ledger' || (r.id === 'notes' && !r.path.length && r.query.view === 'memo'))) booting.value;
   else regSig.value;
   const box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), [shown, setShown] = useState(r.id);   // 兩頁可能共用同一個元件，只換 View 不會重畫
   useLayoutEffect(() => { const el = box.current; if (!el) return; setW(el.clientWidth); const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);

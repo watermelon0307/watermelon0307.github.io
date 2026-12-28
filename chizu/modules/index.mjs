@@ -80,7 +80,9 @@ export function retryModule(id) {
   return failure.job;
 }
 
-export async function loadModules(list = LIST, current) {
+export async function loadModules(list = LIST, current, preparing) {
+  // 重視首個畫面時也留一條路給別的工具，切換頁面不必等待它。
+  const initial = preparing ? 2 : INITIAL_LOADING;
   const pending = [...list], bad = [];
   const pool = count => Promise.all(Array.from({length: Math.min(count, pending.length)}, worker));
   let extra;
@@ -94,12 +96,12 @@ export async function loadModules(list = LIST, current) {
       try { await register(id); }
       catch (e) { console.error(`模組「${id}」沒有載入`, e); bad.push(id); }
       // 不暫停第一批。即使目標一直在等待，仍可換到另一個工具。
-      if (!extra && pending.length && modules.has(current?.()) && bad.every(name => modules.has(name))) {
-        extra = pool(MAX_LOADING - INITIAL_LOADING);
+      if (!extra && pending.length && !preparing?.() && modules.has(current?.()) && bad.every(name => modules.has(name))) {
+        extra = pool(MAX_LOADING - initial);
       }
     }
   }
-  await pool(INITIAL_LOADING);
+  await pool(initial);
   if (extra) await extra;
   finalize(list);
   return bad;

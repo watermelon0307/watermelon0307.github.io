@@ -8,10 +8,11 @@ import { search } from '../../core/search.mjs';
 import { fmtRelDay, today, ymd, toDate, hm } from '../../core/time.mjs';
 import { Page, IconBtn, Btn, Icon, Img, Search, Empty, Skeleton, Swipe, MonthCal, cx, useMore, useDrag, usePress, useSettled, useLatest, menu, toast, prompt, objectMenu, inField, hasLayer } from '../../core/ui.mjs';
 import { BlockView } from '../../editor/view.mjs';
-import { nameOf, excerptOf, imageOf, progressOf, folders, groupByDay, dailies, daily, mergeNotes, tagsOf, isUnder } from './data.mjs';
+import { nameOf, excerptOf, imageOf, progressOf, groupByDay, dailies, daily, mergeNotes, tagsOf, isUnder } from './data.mjs';
 import { typeInfo } from './types.mjs';
 import { QuickMemo } from './memo-view.mjs';
 import { openExport } from './files.mjs';
+import { moveTo, folderItems } from './folders.mjs';
 
 export const SORTS = [['updatedAt', '最近改過的在前'], ['createdAt', '最近建立的在前'], ['title', '照標題']], LOOKS = [{ v: 'list', label: '清單', icon: 'list' }, { v: 'cards', label: '卡片', icon: 'layout-grid' }, { v: 'table', label: '表格', icon: 'table' }];
 const byTitle = (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant', { numeric: true });
@@ -24,8 +25,7 @@ export function notesIn(key, sort = 'updatedAt') {
 const clock = (iso) => { const d = toDate(iso); return ymd(d) === today() ? hm(d) : fmtRelDay(ymd(d)); };
 
 // ── 對筆記做的事 ──
-export const moveTo = (ids, folderId) => { const f = folderId && store.peek(folderId); store.updateMany(ids, { folderId: folderId || null }, { label: f ? `放進「${titleOf(f)}」` : '拿出資料夾' }); toast(f ? `放進「${titleOf(f)}」` : '拿出資料夾了', { undo: true }); };
-export const folderItems = (ids, cur) => [...folders.peek().list.map(({ f, depth }) => ({ label: titleOf(f), icon: 'folder', checked: f.id === cur, sub2: depth, run: () => moveTo(ids, f.id), style: depth })), folders.peek().list.length > 0 && '-', cur !== null && ids.some((i) => store.peek(i)?.folderId) && { label: '拿出資料夾', icon: 'folder-output', run: () => moveTo(ids, null) }, { label: '新的資料夾', icon: 'folder-plus', run: async () => { const t = (await prompt({ title: '新的資料夾', placeholder: '資料夾名稱', ok: '建立並放進去' }))?.trim(); if (!t) return; store.tx(`放進新資料夾「${t}」`, () => { const f = store.create('folder', { title: t }); store.updateMany(ids, { folderId: f.id }); }); toast(`放進「${t}」`, { undo: true }); } }].filter(Boolean);
+export { moveTo, folderItems };
 export const trash = (ids) => { const one = ids.length === 1 && store.peek(ids[0]); store.remove(ids, { label: one ? `刪除「${nameOf(one)}」` : `刪除 ${ids.length} 篇筆記` }); toast(one ? `「${nameOf(one)}」移到垃圾桶` : `${ids.length} 篇移到垃圾桶`, { undo: true }); };
 export const noteMenu = (o, extra = []) => objectMenu(o, { hide: ['rename'], extra: [...extra, { label: '放進資料夾', icon: 'folder-input', sub: folderItems([o.id], o.folderId || null) }, { label: '匯出', icon: 'download', run: () => openExport([o.id]) }] });
 
