@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be effects, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','rooms','tab','local'].includes(mode));
+  assert.ok(['effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -347,6 +347,9 @@ async function verify(mode) {
       const burst=await import('./chat-burst.mjs');
       report.burst=await burst.verifyBurst(frame,select);
       report.burst.reload=await burst.verifyBurstReload(page,frame,openMain);
+    } else if(mode==='effects') {
+      await select(frame,1);
+      await (await import('./chat-effects.mjs')).verifyEffects(frame);
     } else if(mode==='first') {
       await select(frame,1);
       report.first=await (await import('./chat-first-bubble.mjs')).verifyFirstBubble(frame,baseline);
