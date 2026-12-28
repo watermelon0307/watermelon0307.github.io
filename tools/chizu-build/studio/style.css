@@ -80,6 +80,7 @@ dialog .actions {margin-top:1rem}
 .crop-title h2 {margin-right:auto}
 .crop-title button:disabled {cursor:default;opacity:.44}
 .crop-buttons {gap:5px;flex-wrap:wrap}
+.crop-buttons button[aria-pressed=true] {color:var(--mark);background:var(--sand);box-shadow:inset 0 0 0 1px var(--mark)}
 .crop-buttons button {flex:auto;min-height:42px;padding:.3rem;font-size:.84rem}
 .sliders {margin-top:1rem;display:grid;gap:7px}
 .sliders label {display:grid;grid-template-columns:auto minmax(0,1fr) 3rem;gap:.8rem;font-size:.9rem;align-items:center}

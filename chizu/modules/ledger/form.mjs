@@ -103,7 +103,7 @@ function Entry({ o, close,reload, onSaved }) {
   const feeAmount=moneyValue(fee,L.accOf(v.account)?.currency||v.currency);
   const amountError=Number.isNaN(n);
   const key = (k) => { setAmt((s) => press(fresh.current && /\d/.test(k) ? '' : s, k,Math.max(2,digits(v.currency)))); fresh.current = false; }, focus = () => { setPad(true); if (!touch) box.current?.focus(); };
-  const name = (title) => { up({ title, ...(!picked && v.type !== 'move' && { category: L.guessCat(title, v.type),categoryPath:null }) }); };
+  const name = (title) => { up({ title, ...(!picked && v.type !== 'move' && { category: L.guessCat(title, v.type, v.bookId),categoryPath:null }) }); };
   // 按下日期或選單時若立刻收起數字鍵，彈窗位置會在放開前改變，點擊就會落空。
   const focusField=e=>{if(e.target.matches('input,textarea,[contenteditable="true"]'))setPad(false);};
   const a=L.accOf(v.account),dest=L.accOf(v.to);
@@ -192,7 +192,7 @@ function Entry({ o, close,reload, onSaved }) {
   if(prefilled&&L.veiled())return html`<${HiddenForm} close=${close}/>`;
   if(shut()||book&&bookShut(book))return null;
   return html`<form class="le-add"   onSubmit=${(e) => { e.preventDefault(); save(); }}>
-    <header><${Seg} label="哪一種" value=${v.type} options=${book?.financeProject?TYPES.slice(0,2):book&&!book.solo?TYPES.filter(t=>t.v===v.type):TYPES} onChange=${(type) => { up({ type, targetDate:null, cost:null, categoryPath:null, category: type === 'move' ? null : L.guessCat(v.title, type) }); setPicked(false); }} /><span class="sp" /><${IconBtn} n="x" label="關閉" onClick=${() => close()} /></header>
+    <header><${Seg} label="哪一種" value=${v.type} options=${book?.financeProject?TYPES.slice(0,2):book&&!book.solo?TYPES.filter(t=>t.v===v.type):TYPES} onChange=${(type) => { up({ type, targetDate:null, cost:null, categoryPath:null, category: type === 'move' ? null : L.guessCat(v.title, type, v.bookId) }); setPicked(false); }} /><span class="sp" /><${IconBtn} n="x" label="關閉" onClick=${() => close()} /></header>
     <div class=${cx('le-amt', 'is-' + v.type, shake && 'is-shake')} key=${'s' + shake}><button type="button" aria-label="幣別" onClick=${(e) => curMenu(e, v.currency, (currency) => up({ currency, rate: null }))}>${L.displaySign(v.currency).trim() || L.curOf(v.currency).name}</button><input ref=${box} data-auto=${touch?undefined:""} maxlength="120" aria-invalid=${amountError} value=${touch ? pretty(amt) : amt} inputmode=${touch ? 'none' : 'decimal'} readonly=${touch} placeholder="0" aria-label="金額" autocomplete="off" onFocus=${e=>{setPad(true);if(!touch&&initialSelect.current)e.target.select();initialSelect.current=false;}} onInput=${e=>{fresh.current=false;setAmt(e.target.value);}} />${ops && Number.isFinite(n) && html`<b>= ${L.displayMoney(n,v.currency,L.displaySign(v.currency))}</b>`}</div>
     <div class="le-add-b">
       ${amountError&&html`<p class="le-warn" role="alert">請核對金額和幣別的小數位數</p>`}
@@ -216,6 +216,7 @@ function Entry({ o, close,reload, onSaved }) {
       <div class="le-name"><${Input} value=${v.title} onInput=${name} onFocus=${() => setPad(false)} placeholder=${v.type === 'in' ? '哪來的（可以不寫）' : v.type === 'move' ? '備註（可以不寫）' : '買了什麼（可以不寫）'} aria-label="名稱" maxlength="60" enterkeyhint="done" /><${IconBtn} n="dots-three" label="店家、標籤、分帳、收據" on=${more} onClick=${() => setMore(!more)} /></div>
       ${more && html`<div class="le-more" onFocusIn=${focusField}>${v.type === 'out' && !book?.solo && html`<${SplitBox} v=${v} amount=${n} up=${up} book=${book} />`}${v.type !== 'move' && html`<${Field} row label="店家"><${Input} value=${v.shop} onInput=${(shop) => up({ shop })} maxlength="40" placeholder="可以不寫" aria-label="店家" /></${Field}>`}<${Field} row label="標籤"><${TagField} tagSource=${() => L.tagRecords(v.bookId)} value=${v.tags} onChange=${(tags) => up({ tags })} suggest=${['旅行', '學校', '工作', '專案']} /></${Field}>
         ${v.type === 'out' && html`<${Field} row label="必要嗎"><${Seg} size="s" label="必要嗎" value=${v.need ?? L.catNeed(L.catOf(v.category))} options=${[{ v: true, label: '必要' }, { v: false, label: '想要' }]} onChange=${(need) => up({ need })} /></${Field}>`}${!old && books().some(b=>!bookShut(b) && b.role!=='view' && (v.type==='out'||b.solo)) && v.type !== 'move' && html`<${Field} row label="記在哪本"><${Select} size="s" label="記在哪本" value=${v.bookId || ''} options=${[{ v: '', label: '我的收支' }, ...books().filter((b) => b.role !== 'view' && !bookShut(b) && (v.type==='out'||b.solo)).map((b) => ({ v: b.id, label: titleOf(b) }))]} onChange=${(x) => { const b = bookOf(x);
+          if(!picked)up({category:L.guessCat(v.title,v.type,x),categoryPath:null});
           if(b?.financeProject)return up({bookId:x,projectId:b.financeProject,cost:null,split:null,payer:null,account:null,to:null,currency:b.currency,rate:null});
           if(book?.financeProject)up({projectId:null,cost:null,account:L.useAcc()});
           up(b ? b.solo?{bookId:x,split:null,payer:null,currency:b.currency,rate:null}:{ bookId: x, currency:b.currency,rate:null,split: { mode: 'even', parts: Object.fromEntries(b.members.map((m) => [m.id, 1])) }, payer: b.me } : { bookId: null, split: null, payer: null }); }} /></${Field}>`}

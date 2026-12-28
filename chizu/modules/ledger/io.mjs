@@ -1,5 +1,5 @@
 // 匯出、匯入 CSV。匯入先給你看前幾筆，按了才放進來。
-import { html, useState, useMemo } from '../../core/lib.mjs';
+import { html, useState, useMemo, useLayoutEffect } from '../../core/lib.mjs';
 import { me } from '../../core/account.mjs';
 import { activeTarget,targetOf } from './capture-target.mjs';
 import { store } from '../../core/store.mjs';
@@ -7,12 +7,13 @@ import { today } from '../../core/time.mjs';
 import { tr } from '../../core/lang.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { checkpoint } from '../../core/checkpoint.mjs';
-import { Btn, Select, Field, Input, Check, confirm, sheet, toast, download, pickFiles, useMore } from '../../core/ui.mjs';
+import { Icon, Btn, Select, Field, Input, Check, confirm, sheet, toast, download, pickFiles, useMore } from '../../core/ui.mjs';
 import {enqueue,pending,origins} from './review-data.mjs';
 import {needsTime} from './checks.mjs';
 import {currentDay} from './rollover.mjs';
 import { statement, separate } from './statements.mjs';
 import { fields, mapFields } from './columns.mjs';
+import { fixRow } from './import-fix.mjs';
 import { toEntries } from './import-model.mjs';
 import { newId } from '../../core/id.mjs';
 import { Currency } from './currency-select.mjs';
@@ -50,7 +51,12 @@ export async function cloudStatement(){
 export async function importCSV(input,{account,bookId,reconcile=false,beforePreview=()=>true}={}) {
   if(L.veiled()){toast('顯示金額後才能預覽檔案。');return false;}
   const owner=me.peek().id,scope=targetOf(bookId,account);
-  const current=()=>owner===me.value.id&&activeTarget(scope)&&!L.veiled();
+  // 已經遮蔽或失去授權的檔案必須重新選取。切回原帳號也不能讓退場中的視窗重新顯示。
+  let expired=false;
+  const current=()=>{
+    if(owner!==me.value.id||!activeTarget(scope)||L.veiled())expired=true;
+    return !expired;
+  };
   if(!current()){toast('請確認帳本及帳戶是否可以使用。',{tone:'warn'});return false;}
   const [f]=input instanceof File?[input]:await pickFiles({accept:'.csv,.txt,.tsv,.xlsx,.pdf,.json,.jsonl,.ndjson,.qif,.ofx,.qfx,.mt940,.sta,.xml,text/csv,application/json'});
   if(!f||!current()||!beforePreview())return false;
@@ -62,7 +68,8 @@ export async function importCSV(input,{account,bookId,reconcile=false,beforePrev
     const a=account&&L.accounts().find(x=>x.id===account);
     if(account&&!a)throw Error('帳戶已封存或移除，請重新選擇。');
     const profile={...body.profile,reconcile,pdf,...(bookId&&{bookId,currency:body.profile?.currency||scope.currency}),...(a&&{account:a.id,currency:body.profile?.currency||a.currency})};
-    sheet(({close})=>current()&&html`<${Import} profile=${profile} currentOwner=${current} head=${body[0].map(String)} rows=${body.slice(1)} skipped=${body.skipped||0} close=${close}/>`,
+    const head=body[0].map(String),rows=body.slice(1);
+    sheet(({close})=>html`<${Import} profile=${profile} currentOwner=${current} head=${head} rows=${rows} skipped=${body.skipped||0} close=${close}/>`,
       {title:'匯入帳單',sub:pdf?'PDF':body.worksheet||scrubBankText(f.name),icon:'upload',size:'l',privateArea:'money'});
     return true;
   };
@@ -86,6 +93,9 @@ export async function importCSV(input,{account,bookId,reconcile=false,beforePrev
 
 const inBook=id=>L.pick({book:id}).filter(x=>(x.bookId||'')===(id||''));
 const draftsIn=id=>pending().filter(e=>(e.bookId||'')===(id||''));
+// 退款有自己的匯率時依該筆換算。若缺少才取用原單，與待確認入帳的規則一致。
+const withRate=(row,original)=>!row.rate&&original?.rate?
+  {...row,rate:original.rate,rateTo:original.rateTo}:row;
 export function saveBatch(list,origin='file'){
   if(!list.length||shut())return;
   const batchId=newId('batch'),bookId=list[0].bookId||null;
@@ -101,9 +111,8 @@ export function saveBatch(list,origin='file'){
     for(const o of ready)if(!linked.has(o))saved.set(o,L.save({...o,batchId}));
     for(const [o,item] of linked){
       const e=saved.get(item)||item;
-      L.save({...o,batchId,refundOf:e.id,category:e.category,categoryPath:e.categoryPath,
-        account:o.account||e.account,shop:o.shop||e.shop,projectId:e.projectId,
-        ...(e.rate&&{rate:e.rate,rateTo:e.rateTo})});
+      L.save({...withRate(o,e),batchId,refundOf:e.id,category:e.category,categoryPath:e.categoryPath,
+        account:o.account||e.account,shop:o.shop||e.shop,projectId:e.projectId});
     }
   });
   return batchId;
@@ -211,41 +220,86 @@ function History(){
 export const historySheet=()=>sheet(()=>html`<${History}/>`,
   {title:'帳單匯入紀錄',icon:'history',size:'m',privateArea:'money'});
 
+const validRate=v=>/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(String(v).trim())&&Number.isFinite(+v)&&+v>0;
 function Import({head,rows,skipped,close,profile,currentOwner}){
   const [map,setMap]=useState(()=>mapFields(head)), [config,setConfig]=useState({account:'',currency:L.base(),order:'ymd',rates:{},sign:'auto',bookId:'',...profile});
   const [page,setPage]=useState(0), [manual,setManual]=useState({}),[cats,categorize]=useState({}),[busy,wait]=useState(false);
+  const [edits,change]=useState(()=>new Map()),[section,turn]=useState(0);
+  // 隱藏金額或切換身份時結束整個預覽，避免下次顯示時又展開上一份帳單。
+  const destination=useMemo(()=>targetOf(config.bookId,config.account),[config.bookId,config.account]);
+  const active=()=>currentOwner()&&activeTarget(destination);
+  const visible=active();
+  useLayoutEffect(()=>{if(!visible)close();},[visible]);
   const eligible=books().filter(b=>b.solo&&!bookShut(b)&&b.role!=='view');
   const existing=inBook(config.bookId),waiting=draftsIn(config.bookId),day=currentDay();
-  const {out:parsed,bad,problems,error,sources}=useMemo(()=>{
-    try{return toEntries(rows,map,config);}
+  // 欄位輸入到一半也保留可核對的交易與幣別，避免輸入框跟著消失。
+  const rates=Object.fromEntries(Object.entries(config.rates).filter(([,v])=>validRate(v)));
+  const {out:parsed,bad,problems,error,sources,positions,signed}=useMemo(()=>{
+    if(!visible)return {};
+    try{return toEntries(rows,map,{...config,rates},{edits});}
     catch(e){return {out:[],bad:0,problems:[],error:e.message};}
-  },[rows,map,config,store.all('account').map(a=>a.id+a.version).join(),eligible.map(b=>b.id+b.version).join()]);
-  if(shut())return null;
+  },[rows,map,config,edits,visible,store.all('account').map(a=>a.id+a.version).join(),eligible.map(b=>b.id+b.version).join()]);
+  if(!visible)return null;
   if(error)return html`<p role="alert">${error}</p>`;
-  const repeats=new Set(separate(parsed,[...existing,...waiting]).repeats), on=i=>manual[i]??!repeats.has(parsed[i]);
-  const selected=parsed.map((e,i)=>cats[i]?{...e,category:cats[i]}:e);
+  const repeats=new Set(separate(parsed,[...existing,...waiting]).repeats), on=i=>manual[positions[i]]??!repeats.has(parsed[i]);
+  const selected=parsed.map((e,i)=>{
+    const cat=cats[positions[i]];
+    return cat?.type===(e.refundOf?'out':e.type)?{...e,category:cat.id}:e;
+  });
   const out=selected.filter((e,i)=>on(i));
   const future=out.filter(e=>needsTime(e,day)),ready=out.filter(e=>!needsTime(e,day));
   const origin=config.account?'bank':'file';
   const {linked,over}=matchRefunds(out,existing);
   const omitLater=()=>{
     const next={...manual};
-    parsed.forEach((e,i)=>{if(needsTime(e,day))next[i]=false;});
+    parsed.forEach((e,i)=>{if(needsTime(e,day))next[positions[i]]=false;});
     setManual(next);
   };
   const options=[{v:-1,label:'沒有'},...head.map((h,i)=>({v:i,label:h||`第 ${i+1} 欄`}))];
   const foreign=[...new Set(parsed.filter(x=>x.currency!==L.base()).map(x=>x.currency))];
-  const set=(patch,field=false)=>{
+  const invalidRate=foreign.some(c=>config.rates[c]&&!validRate(config.rates[c]));
+  const source=n=>rows[n].excelSource||'資料第 '+(rows[n].sourceRow??n+2)+' 列';
+  const canFix=map.date>=0&&[map.amount,map.debit,map.credit].some(n=>n>=0);
+  const fix=async n=>{
+    if(!canFix||busy||!active())return;
+    const paired=linked.get(selected[positions.indexOf(n)]);
+    const original=paired&&{date:paired.date,currency:paired.currency,rate:paired.rate,rateTo:paired.rateTo};
+    const delta=await fixRow({row:rows[n],where:source(n),map,config:{...config,rates},original,signed,patch:edits.get(n),active});
+    if(!delta||!active())return;
+    const revised=new Map(edits);
+    if(Object.keys(delta).length)revised.set(n,delta);else revised.delete(n);
+    // 用來源列而非畫面順序保留其他項目的勾選與分類。修正這列後重新判斷查重。
+    const keep={...manual};
+    if(keep[n]!==false)delete keep[n];
+    setManual(keep);change(revised);
+    const at=positions.findIndex(row=>row>=n);
+    setPage(Math.floor((at<0?positions.length:at)/20));
+  };
+  const set=async(patch,field=false)=>{
+    if(!active()||busy)return;
+    const previous=field?map:config;
+    if(Object.entries(patch).every(([key,v])=>previous[key]===v))return;
+    if(edits.size&&(field||'order' in patch||'decimalComma' in patch)){
+      if(!await confirm({title:'重新對應欄位？',text:'這會清除手動修正的 '+edits.size+' 列，依原檔重新判讀。',ok:'重新對應'})||!active())return;
+      change(new Map());
+    }
     if(field){
       const v=Object.values(patch)[0],old=Object.entries(map).find(([,i])=>i===v);
       setMap({...map,...(v>=0&&old&&{[old[0]]:-1}),...patch});
     }else setConfig({...config,...patch});
-    setManual({});categorize({});setPage(0);
+    if('rates' in patch)return;
+    // 換帳本或調整收支方向後，重新查重，不要把已取消的列重新勾上。
+    setManual(Object.fromEntries(Object.entries(manual).filter(([,v])=>v===false)));
+    if(field)categorize({});
+    setPage(0);turn(0);
   };
   const holding=config.reconcile||!ready.length&&future.length>0;
-  const pages=Math.max(1,Math.ceil(parsed.length/20)), total=L.total(holding?out:ready);
+  const pages=Math.max(1,Math.ceil(parsed.length/20)), bill=holding?out:ready;
+  const total=L.total(linked.size?bill.map(x=>withRate(x,linked.get(x))):bill);
+  const currentPage=Math.min(page,pages-1);
+  const groups=Math.max(1,Math.ceil(problems.length/20)),group=Math.min(section,groups-1);
   const defer=()=>{
-    if(busy||shut())return;
+    if(busy||invalidRate||!active())return;
     try{
       const rows=enqueue(out,origin,newId('batch'));
       toast('已保留 '+rows.length+' 筆待確認帳單',{undo:true,action:{label:'查看',run:()=>location.hash='#/ledger/review'}});
@@ -253,12 +307,11 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
     }catch(e){toast(e.message,{tone:'warn'});}
   };
   const submit=async()=>{
-    if(shut()||busy||!ready.length||future.length>2000||over.size||out.some(e=>e.transferHint)||config.reconcile)return;
+    if(!active()||busy||invalidRate||!ready.length||future.length>2000||over.size||out.some(e=>e.transferHint)||config.reconcile)return;
     wait(true);
     try{
-      const destination=targetOf(config.bookId,config.account);
       await checkpoint('匯入收支之前');
-      if(!currentOwner()||!activeTarget(destination))return toast('請確認帳本及帳戶是否可以使用。',{tone:'warn'});
+      if(!active())return toast('請確認帳本及帳戶是否可以使用。',{tone:'warn'});
       const seen=new Set([...existing,...waiting]);
       const current=[...inBook(config.bookId),...draftsIn(config.bookId)];
       if(day!==today()||current.length!==seen.size||current.some(x=>!seen.has(x)))return toast('帳目剛有變動，請重新確認預覽。');
@@ -290,38 +343,56 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
     <label class="le-pairline"><span>信用卡負數代表退款</span><input type="checkbox" checked=${!!config.card} onChange=${e=>set({card:e.target.checked})}/></label>
     <label class="le-pairline"><span>逗號表示小數點</span><input type="checkbox" checked=${config.decimalComma||false} onChange=${e=>set({decimalComma:e.target.checked})}/></label>
     </details>
-    ${foreign.map(c=>html`<${Field} key=${c} row label=${`1 ${c} 換成 ${L.base()}`} hint="檔案有交易匯率時，以檔案為準。">
-      <${Input} class="le-in-s" inputmode="decimal" placeholder="未換算" value=${config.rates[c]??L.rateFor(c)??''} onInput=${n=>set({rates:{...config.rates,[c]:n}})}/>
+    ${foreign.map(c=>html`<${Field} key=${c} row label=${`1 ${c} 換成 ${L.base()}`}
+      hint=${parsed.some(e=>e.currency===c&&e.refundOf&&e.originalRef)?'選填。留空時，已配對退款優先沿用原單匯率。':'只用於沒有匯率的交易。'}>
+      <${Input} class="le-in-s" inputmode="decimal" placeholder=${L.rateFor(c)?'常用 '+L.rateFor(c):'選填'} value=${config.rates[c]??''} onInput=${n=>set({rates:{...config.rates,[c]:n}})}/>
     </${Field}>`)}
+    ${invalidRate&&html`<p class="le-warn" role="alert">請輸入大於零的匯率，或清空後使用預設值。</p>`}
     ${(bad+skipped)>0 && html`<details><summary>略過 ${bad+skipped} 列</summary>
       ${skipped>0&&html`<p class="cz-dim">${skipped} ${profile.pdf?'列未帶入，請對照 PDF 核對補列。':'列已取消、未完成或不計收支。'}</p>`}
-      ${problems.slice(0,50).map(x=>html`<p key=${x.row} class="cz-dim">${rows[x.row-2]?.excelSource||'資料第 '+x.row+' 列'} · ${x.why}</p>`)}
+      ${bad>0&&!canFix&&html`<p class="cz-dim">請先對應日期和金額欄位。</p>`}
+      ${problems.slice(group*20,group*20+20).map(x=>html`<div key=${x.row} class="le-fix-problem">
+        <p class="cz-dim">${source(x.row-2)} · ${x.why}</p>
+        ${canFix&&!/轉帳|繳款|轉出|到帳/.test(x.why)&&html`<${Btn} size="s" disabled=${busy} aria-label=${'修正'+source(x.row-2)} onClick=${()=>fix(x.row-2)}>修正</${Btn}>`}
+      </div>`)}
+      ${groups>1&&html`<div class="le-pairline"><${Btn} size="s" disabled=${!group} onClick=${()=>turn(group-1)}>往前</${Btn}>
+        ${group+1} / ${groups}<${Btn} size="s" disabled=${group===groups-1} onClick=${()=>turn(group+1)}>往後</${Btn}></div>`}
     </details>`}
     <p>${parsed.length} 筆可預覽 · 疑似重複 ${repeats.size} 筆</p>
+    ${edits.size>0&&html`<small class="cz-dim" role="status">已修正 ${edits.size} 列，請核對勾選項目和合計。</small>`}
     ${future.length>0&&html`<div class="le-hold le-import-next">
       <small>${future.length} 筆尚未到入帳日，先留在待確認，到期後由你確認。</small>
       <${Btn} size="s" kind="plain" onClick=${omitLater}>略過未來的交易</${Btn}>
     </div>`}
     ${parsed.some(e=>e.refundOf)&&html`<p class="cz-dim">已配對 ${linked.size} 筆原交易。其餘退款會沖減指定分類。</p>`}
     ${over.size>0&&html`<p class="le-warn" role="alert">有 ${over.size} 筆退款超過原交易餘額，請先核對並取消勾選。</p>`}
-    ${parsed.slice(page*20,page*20+20).map((e,n)=>{
-      const i=page*20+n, t=e.refundOf?'out':e.type, paired=linked.get(selected[i]),c=paired?.category||cats[i]||e.category;
-      return html`<div class="le-preview" key=${i}>
-        <${Check} on=${on(i)} label=${`匯入第 ${i+1} 筆`} onChange=${v=>setManual({...manual,[i]:v})}/>
-        <span class="le-row-t"><b translate=${e.title?'no':null}>${L.nameOf(e)}</b><small>${e.date} · ${needsTime(e,day)?'未到期 · ':''}${e.transferHint?'可能是轉帳':e.refundOf?'退款':SAY[e.type]}${repeats.has(e)?' · 疑似重複':''}${paired?' · 已配對原交易':over.has(selected[i])?' · 超過可退金額':''}</small>
-          ${sources?.[i]&&html`<small class="le-excel-source" translate="no">${sources[i]}</small>`}</span>
-        <span class="le-a"><b>${L.fmt(e.amount,e.currency)}</b>${e.targetAmount?html`<small>→ ${L.fmt(e.targetAmount,e.targetCur)}</small>`:e.currency!==L.base()&&html`<small>${e.rate?L.fmt(e.amount*e.rate):'缺匯率'}</small>`}</span>
-        ${e.type==='move'?html`<small>${L.accOf(e.account)?.title} → ${L.accOf(e.to)?.title}</small>`:html`<${Select} label=${`第 ${i+1} 筆分類`} size="s" disabled=${!!paired} value=${c} placeholder=${c||'未分類'} options=${L.cats(t).map(x=>({v:x.id,label:x.name}))} onChange=${cat=>categorize({...cats,[i]:cat})}/>`}
+    ${parsed.slice(currentPage*20,currentPage*20+20).map((e,n)=>{
+      const i=currentPage*20+n, index=positions[i], t=e.refundOf?'out':e.type, paired=linked.get(selected[i]),c=paired?.category||selected[i].category;
+      const clickable=canFix&&!e.transferHint&&e.type!=='move';
+      const converted=L.inBase(withRate(e,paired));
+      const Name=clickable?'button':'span';
+      return html`<div class="le-preview" key=${index}>
+        <${Check} on=${on(i)} label=${`匯入第 ${i+1} 筆`} disabled=${busy} onChange=${v=>setManual({...manual,[index]:v&&!repeats.has(e)?undefined:v})}/>
+        <${Name} class="le-row-t" type=${clickable?'button':undefined}
+          disabled=${clickable&&busy} aria-label=${clickable?'修正第 '+(i+1)+' 筆，'+L.nameOf(e):undefined}
+          onClick=${clickable?()=>fix(index):undefined}>
+          <span class="le-preview-name"><b translate=${e.title?'no':null}>${L.nameOf(e)}</b>${clickable&&html`<${Icon} n="pencil"/>`}
+            ${edits.has(index)&&html`<small class="le-fix-flag">已修正</small>`}</span>
+          <small>${e.date} · ${needsTime(e,day)?'未到期 · ':''}${e.transferHint?'可能是轉帳':e.refundOf?'退款':SAY[e.type]}${repeats.has(e)?' · 疑似重複':''}${paired?' · 已配對原交易':over.has(selected[i])?' · 超過可退金額':''}</small>
+          ${sources?.[i]&&html`<small class="le-excel-source" translate="no">${sources[i]}</small>`}
+        </${Name}>
+        <span class="le-a"><b>${L.fmt(e.amount,e.currency)}</b>${e.targetAmount?html`<small>→ ${L.fmt(e.targetAmount,e.targetCur)}</small>`:e.currency!==L.base()&&html`<small>${converted!=null?L.fmt(converted):'缺匯率'}</small>`}</span>
+        ${e.type==='move'?html`<small>${L.accOf(e.account)?.title} → ${L.accOf(e.to)?.title}</small>`:html`<${Select} label=${`第 ${i+1} 筆分類`} size="s" disabled=${busy||!!paired} value=${c} placeholder=${c||'未分類'} options=${L.cats(t).map(x=>({v:x.id,label:x.name}))} onChange=${id=>categorize({...cats,[index]:{type:t,id}})}/>`}
       </div>`;
     })}
-    ${pages>1&&html`<div class="le-pairline"><${Btn} size="s" disabled=${page===0} onClick=${()=>setPage(page-1)}>上一頁</${Btn}>${page+1} / ${pages}
-      <${Btn} size="s" disabled=${page===pages-1} onClick=${()=>setPage(page+1)}>下一頁</${Btn}></div>`}
-    <div class="le-hold"><${Btn} size=${holding?undefined:'s'} kind=${holding?'primary':'soft'} icon="inbox" disabled=${busy||!out.length||out.length>2000} onClick=${defer}>存到待確認</${Btn}>
+    ${pages>1&&html`<div class="le-pairline"><${Btn} size="s" disabled=${currentPage===0} onClick=${()=>setPage(currentPage-1)}>上一頁</${Btn}>${currentPage+1} / ${pages}
+      <${Btn} size="s" disabled=${currentPage===pages-1} onClick=${()=>setPage(currentPage+1)}>下一頁</${Btn}></div>`}
+    <div class="le-hold"><${Btn} size=${holding?undefined:'s'} kind=${holding?'primary':'soft'} icon="inbox" disabled=${busy||invalidRate||!out.length||out.length>2000} onClick=${defer}>存到待確認</${Btn}>
       ${out.length>2000&&html`<small>待確認每批最多 2,000 筆。</small>`}
     </div>
     <footer><span class="cz-side">${holding?'暫不入帳 · ':''}支出 ${L.fmt(total.out)} · 收入 ${L.fmt(total.in)}${total.miss?` · ${total.miss} 筆未換算`:''}</span>
       <span class="sp"/>${!holding&&html`
-        <${Btn} kind="primary" busy=${busy} disabled=${!ready.length||over.size>0||future.length>2000} onClick=${submit}>
+        <${Btn} kind="primary" busy=${busy} disabled=${invalidRate||!ready.length||over.size>0||future.length>2000} onClick=${submit}>
           放進 ${ready.length} 筆${future.length?' · 保留 '+future.length+' 筆':''}
         </${Btn}>`}</footer>
   </div>`;

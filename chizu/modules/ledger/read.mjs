@@ -45,7 +45,7 @@ function sum(t,unit) {
   if (!last && SPENT.test(t)) { const c = /[一二兩三四五六七八九]?[十百千萬][一二兩三四五六七八九十百千萬零]*/.exec(t), v = c && cnAmount(c[0]); if (v >= 10 && !UNIT.test(t.slice(c.index + c[0].length))) last = { value: v, currency: null, span: [c.index, c.index + c[0].length], sure: false }; }   // 花了一千二
   const cur = last && CURRENCIES.find((c) => c.id !== 'TWD' && t.includes(c.name)); return last && cur ? { ...last, currency: cur.id, name: cur.name, sure: true } : last;
 }
-export function read(text,unit=base()) {
+export function read(text,unit=base(),classify=guessCat) {
   const input=String(text||'').trim();
   if(!input||input.length>80||notPosted(input)||/\n/.test(input)||unconfirmed.test(input)||NOT_YET.test(input))return null;
   // 多語輸入會先在錢包核對。不要讓一般聊天的單筆捷徑繞過日期和退款檢查。
@@ -61,14 +61,14 @@ export function read(text,unit=base()) {
   t=t.replace(/^(?:買)?(?:一|1)(?:杯|份|碗|包|瓶|盒|件|張|本|個|袋)\s*的\s*(?=\S)/, '').replace(/^買(?:一|1)(?:件|張|本|杯|碗|袋|份)(?=\S)/,'');
   const more = { amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }), date: spans[0]?.date||T };
   if(refund.test(src)){
-    return {type:'in',title:t.slice(0,40)||'退款',...more,refundOf:'external',category:guessCat(t,'out'),account:acc[0]?.a.id||null,sure:.92};
+    return {type:'in',title:t.slice(0,40)||'退款',...more,refundOf:'external',category:classify(t,'out'),account:acc[0]?.a.id||null,sure:.92};
   }
   if (type === 'move') {
     const L = accounts(), of = (k) => L.find((a) => a.type === k), draw = DRAW.test(src), bank = of('bank') || of('save'); if (!acc.length && !draw) return null;
     let from = null, to = null; if (draw) { from = acc.find((h) => h.a.type !== 'cash')?.a || bank; to = of('cash'); } else if (CARD.test(src)) { to = acc.find((h) => h.a.type === 'card')?.a || of('card'); from = acc.find((h) => h.a !== to)?.a || bank; } else { from = /從/.test(src) || !/到|進|存|給/.test(src) || acc.length > 1 ? acc[0].a : null; to = acc.find((h) => h.a !== from)?.a; from ||= bank && bank !== to ? bank : of('cash') || null; }
     return from && to && from !== to ? { type, title: '', ...more, account: from.id, to: to.id, sure: 0.94 } : null;
   }
-  const category = guessCat(t || src, type) || (type === 'in' ? guessCat(src, 'in') : null), short = src.length <= 24 && (t.match(/\d+/g) || []).length <= 1, verb = SPENT.test(src) || GOT.test(src) || plus;
+  const category = classify(t || src, type) || (type === 'in' ? classify(src, 'in') : null), short = src.length <= 24 && (t.match(/\d+/g) || []).length <= 1, verb = SPENT.test(src) || GOT.test(src) || plus;
   // 沒寫單位的數字很容易是別的意思：要有花錢的動詞，或認得出是哪一類才算
   const sure = s.sure ? (verb || category ? 0.95 : 0.86) : verb && short ? 0.94 : category && short && s.value >= 5 ? 0.94 : 0; if (!sure) return null;
   return { type, title: t.slice(0, 40), ...more, category, account: acc[0]?.a.id || null, sure };
@@ -76,8 +76,9 @@ export function read(text,unit=base()) {
 /** 問花了多少：「這個月花多少」「上個月餐飲花了多少」 */
 export function ask(text) {
   const t = String(text || '').trim(); if (!/花|支出|收入|開銷|賺|餘額|剩多少錢|記帳/.test(t) || !/[？?]|多少|怎麼樣|統計|看|查|列/.test(t) || t.length > 40) return null;
-  const range = /上個?月/.test(t) ? 'last' : /今天|今日/.test(t) ? 'today' : /昨天/.test(t) ? 'yesterday' : /(?:這|本)週|這星期/.test(t) ? 'week' : /今年|這一年/.test(t) ? 'year' : 'month', type = /收入|賺/.test(t) ? 'in' : 'out', c = [...cats(type)].sort((a, b) => b.name.length - a.name.length).find((x) => x.id !== 'other' && t.includes(x.name)) || cats(type).find((x) => x.id === guessCat(t, type));
-  return { range, type, ...(c && { category: c.id }) };
+  const range = /上個?月/.test(t) ? 'last' : /今天|今日/.test(t) ? 'today' : /昨天/.test(t) ? 'yesterday' : /(?:這|本)週|這星期/.test(t) ? 'week' : /今年|這一年/.test(t) ? 'year' : 'month', type = /收入|賺/.test(t) ? 'in' : 'out', c = [...cats(type)].sort((a, b) => b.name.length - a.name.length).find((x) => x.id !== 'other' && t.includes(x.name));
+  const inferred=c?.id||guessCat(t,type),category=cats(type).find(x=>x.id===inferred)?.id;
+  return { range, type, ...(category && { category }) };
 }
 // ── 一次好幾筆 ── 「早餐 65、咖啡 80，昨天計程車 230 刷卡」。記帳頁自己的輸入框用，所以比聊天裡寬鬆：有名稱有數字就算一筆
 const SHOPS = '全聯 家樂福 好市多 大潤發 愛買 美廉社 全家 萊爾富 小七 7-11 統一超商 OK超商 屈臣氏 康是美 寶雅 大創 星巴克 路易莎 cama 麥當勞 肯德基 摩斯 必勝客 達美樂 八方雲集 壽司郎 藏壽司 鼎泰豐 誠品 博客來 蝦皮 momo PChome IKEA 宜家 無印良品 UNIQLO NET 燦坤 全國電子 中油 台塑 高鐵 台鐵 foodpanda UberEats Uber'.split(' ');
@@ -89,11 +90,13 @@ const cut = (s) => { // 「早餐 65 咖啡 80」中間沒有標點：在每個�
   const at = []; let m; NUM.lastIndex = 0; while ((m = NUM.exec(clean))) { const end = m.index + m[0].length; if (!UNIT.test(s.slice(end)) && !/[\d/:.\-]$/.test(s.slice(0, m.index).trimEnd().slice(-1) === '$' ? '' : s.slice(0, m.index).slice(-1))) at.push(end); } if (at.length < 2) return [s]; const out = []; let i = 0; at.forEach((e, k) => { const tail = /^\s*(?:用|刷)?(?:信用卡|刷卡|付現|現金)/.exec(s.slice(e)); const end = k === at.length - 1 ? s.length : e + (tail?.[0].length || 0); out.push(s.slice(i, end)); i = end; }); return out.filter((x) => x.trim());
 };
 /** → [{ type, title, amount, currency?, category, account, to?, date, shop }]；一筆都看不出來回空陣列 */
-export function readMany(text,unit=base(),defaultDate=null) {
+export function readMany(text,unit=base(),defaultDate=null,bookId=null) {
   if(dateProblem(text))return [];
   const groups=entryDates(text).replace(/(\d),(?=\d{3}(?!\d))/g,'$1')
     .split(/[\n，,、；;。！!]+|然後|然后|還有|还有|另外|以及/);
-  const out=[],all=accountsIn(text);let classify;
+  const out=[],all=accountsIn(text);
+  let suggest;
+  const classify=(title,type)=>(suggest??=classifier(bookId))(title,type);
   const parts=groups.flatMap(line=>{
     // 英文的金額常出現在品名之前。只有連接詞兩邊都有數字時才切分。
     if(international(line)){
@@ -114,14 +117,13 @@ export function readMany(text,unit=base(),defaultDate=null) {
       const row=localDraft(p,unit,CODES);
       if(row){
         const hit=accountsIn(p)[0],kind=row.refundOf?'out':row.type;
-        classify??=classifier();
         const category=classify(row.title,kind)||cats(kind).find(c=>c.id===row.category)?.id||null;
         out.push({...row,category,account:hit?.a.id||null,date:day||today()});
       }
       continue;
     }
-    let r = read(p,unit); if (!r) { const s = sum(p,unit) || (() => { const m = /(\d+(?:\.\d{1,2})?)\s*$/.exec(p); return m && !UNIT.test(p.slice(m.index + m[1].length)) ? { value: +m[1], currency: null, span: [m.index, p.length] } : null; })(); if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue; const type = GOT.test(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out', title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1])).replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim(); r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }), category: guessCat(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) }; }
-    if(refund.test(p))Object.assign(r,{type:'in',refundOf:'external',category:guessCat(r.title,'out')});
+    let r = read(p,unit,classify); if (!r) { const s = sum(p,unit) || (() => { const m = /(\d+(?:\.\d{1,2})?)\s*$/.exec(p); return m && !UNIT.test(p.slice(m.index + m[1].length)) ? { value: +m[1], currency: null, span: [m.index, p.length] } : null; })(); if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue; const type = GOT.test(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out', title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1])).replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim(); r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }), category: classify(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) }; }
+    if(refund.test(p))Object.assign(r,{type:'in',refundOf:'external',category:classify(r.title,'out')});
     else if(possibleMove.test(p)&&r.type!=='move')r.transferHint=true;
     const { sure, ...e } = r, shop = e.type === 'out' ? shopIn(p) : ''; if (day) e.date = day; if (shop) { e.shop = shop; const rest = (e.title || '').replace(shop, '').replace(/^(?:在|去|買|的)+/, '').trim(); if (rest.length > 1) e.title = rest; } out.push(e);
   } if (every) for (const e of out) if (!e.account && e.type !== 'move') e.account = every; return out.length > 1 && all.length === 1 && /都|全部/.test(text) ? out.map((e) => ({ ...e, account: e.account || all[0].a.id })) : out;

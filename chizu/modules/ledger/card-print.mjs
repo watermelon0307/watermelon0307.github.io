@@ -58,12 +58,35 @@ function plain(g,p,tint){
   g.restore();
 }
 
+// 奶油底、起司圓孔和相紙邊框為圖案的一部分。帳戶文字、晶片和卡號不進入輸出。
+function mount(g,left,top,width,height){
+  base(g,['#fff5d6','#ffdc88','#efad4e']);
+  for(const [u,v,size] of [[94,10,13],[82,20,5],[83,94,9.5],[4,78,17],[19,35,6.3]]){
+    const x=w*u/100,y=h*v/100,r=h*size/100;
+    const hole=g.createRadialGradient(x+.2*r,y+.31*r,0,x+.04*r,y+.14*r,r*1.12);
+    hole.addColorStop(0,'#ffdf9326');hole.addColorStop(.6,'#f7b74559');
+    hole.addColorStop(.9,'#cf781559');hole.addColorStop(1,'#92440c70');
+    g.fillStyle=hole;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+    g.lineWidth=3;g.strokeStyle=gradient(g,x,y-r,x,y+r,'#ea950f20','#fff4bc61','#fff4c8ed');g.stroke();
+  }
+  g.fillStyle='#fff7d9cf';
+  for(const [x,y,s] of [[133,192,34],[184,169,13],[453,87,22],[1117,510,26],[1158,469,13],[336,687,23]]){
+    sparkle(g,x,y,s);
+  }
+  const mat=h*.018;
+  g.save();g.fillStyle='#fffbec';
+  g.shadowColor='#67360055';g.shadowOffsetY=12;g.shadowBlur=34;
+  g.fillRect(left-mat,top-mat,width+2*mat,height+2*mat);
+  g.restore();
+}
+
 export function paintPhoto(g,img,look){
   const actual={...look,ratio:img.naturalWidth/img.naturalHeight};
   const {width,height,left,top}=dimensions(actual,w,h);
   const {turn=0,mirror}=frame(actual);
   const a=turn%2?height:width,b=turn%2?width:height;
   g.save();
+  if(actual.framed===true)mount(g,left,top,width,height);
   g.translate(left+width/2,top+height/2);
   if(mirror)g.scale(-1,1);
   g.rotate(Math.PI/2*turn);

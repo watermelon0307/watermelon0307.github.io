@@ -129,6 +129,7 @@ export function Cover({a,big,summary,children,editing=false,amount,open,binding=
   const value=say?Math.abs(b):b,tagged=big&&isBank(a);
   const hasPhoto=!!(look.img||look.draft),hasArt=art>=0;
   const cls=cx('le-cov le-wallet-face t-'+tintOf(a),binding&&'le-bound','finish-'+material(look.finish),big&&'is-big',hasPhoto&&'is-img',
+    hasPhoto&&look.framed===true&&'is-framed',
     hasArt&&'is-art art-'+art,art>=4&&'is-kitten',!hasPhoto&&['dot','stripe'].includes(look.pat)&&'p-'+look.pat);
   const Tag=open?'button':'span';
   return html`<${Tag} ref=${card} class=${cls} type=${open?'button':null} onClick=${open} ...${shine}>

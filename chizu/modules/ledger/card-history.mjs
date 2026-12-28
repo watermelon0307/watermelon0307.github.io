@@ -1,7 +1,7 @@
 // 每次拖曳、捏合或拉動滑桿只算一步。歷史只記取景參數與材質，不收照片、檔名及遮蓋前的像素。
 import { frame, material } from './card-frame.mjs';
 
-const snapshot = look => ({turn:0,mirror:false,...frame(look),finish:material(look.finish)});
+const snapshot = look => ({turn:0,mirror:false,framed:false,...frame(look),finish:material(look.finish)});
 const same = (a,b) => Object.keys(a).every(key=>a[key]===b[key]);
 
 export function framing(look) {

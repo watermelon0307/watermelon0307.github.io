@@ -38,13 +38,19 @@ export const readable = e => {
 };
 export const editable = e => readable(e) && (!e.bookId || !bookOf(e.bookId).archived && bookOf(e.bookId).role !== 'view');
 
-// 標籤也可能含姓名或用途。只列當前可讀帳本，空白與 null 均代表個人帳本。
-export function tagRecords(bookId, rows = store.all('expense', {archived:false})) {
-  if (veiled()) return [];
-  const book = bookOf(bookId);
-  if (bookId && (!book || book.secret || book.locked || !readable(book))) return [];
-  return rows.filter(o => (o.bookId || null) === (bookId || null) &&
-    !o.secret && !o.locked && !o.archived && o.tags?.length && readable(o));
+// 標籤、同名分類和常用交易只參考同一本可見帳本，空白與 null 均代表個人帳本。
+export function allowsSuggestions(bookId) {
+  if(veiled())return false;
+  const b=bookOf(bookId);
+  return !bookId || (b?.kind==='lbook'&&!b.secret&&!b.locked&&!b.archived&&readable(b));
+}
+const visibleIn=(o,bookId)=>(o.bookId||null)===(bookId||null)&&
+  !o.secret&&!o.locked&&!o.archived&&readable(o);
+export function suggestedHistory(bookId,rows=store.all('expense',{archived:false})) {
+  return allowsSuggestions(bookId)?rows.filter(o=>visibleIn(o,bookId)):[];
+}
+export function tagRecords(bookId,rows) {
+  return suggestedHistory(bookId,rows).filter(o=>o.tags?.length);
 }
 
 // ── 分類 ── words：一句話裡出現這些就猜是這一類
@@ -88,19 +94,23 @@ const NONE = { id: null, name: '未分類', icon: 'receipt', tint: 'gray' };
 export const catOf = (id, type = 'out') => { if (!id) return NONE; const all = [...cats(type), ...cats(type === 'in' ? 'out' : 'in'), ...CATS.out, ...CATS.in]; return all.find((c) => c.id === id) || all.find((c) => c.name === id) || { ...NONE, id, name: String(id) }; };
 const wordsOf = (c) => [c.name, ...(c.words || CATS.out.concat(CATS.in).find((x) => x.id === c.id)?.words || '').split(/[\s、,，]+/)].filter((w) => w.length > 1);
 /** 從名稱猜分類：以前同一個名稱用過的先，再看關鍵字（比較長的字優先） */
-export function classifier() {
+export function classifier(bookId=null) {
   const past=new Map(), rules=new Map();
-  for (const e of store.all('expense')) if(e.title && e.category && !e.refundOf && readable(e)) past.set(e.type+'|'+fold(e.title.trim()),e.category);
+  for(const e of suggestedHistory(bookId)){
+    if(!e.title||!e.category||!e.date||e.refundOf||e.adjust||e.type==='move')continue;
+    const key=e.type+'|'+fold(e.title.trim()), last=past.get(key);
+    if(!last||byNew(e,last)<0)past.set(key,e);
+  }
   return (text,type='out')=>{
     const t=fold(String(text||'').trim());
     if(!t)return null;
-    const id=past.get(type+'|'+t);
-    if(id)return id;
+    const e=past.get(type+'|'+t);
+    if(e&&store.peek(e.id)===e&&allowsSuggestions(bookId)&&visibleIn(e,bookId))return e.category;
     if(!rules.has(type))rules.set(type,cats(type).flatMap(c=>[...wordsOf(c),...catalogueFor(c.id).flatMap(x=>[x.sub,x.item])].map(word=>({id:c.id,word:fold(word)}))).sort((a,b)=>b.word.length-a.word.length));
     return rules.get(type).find(x=>t.includes(x.word))?.id||null;
   };
 }
-export const guessCat=(text,type='out')=>classifier()(text,type);
+export const guessCat=(text,type='out',bookId=null)=>classifier(bookId)(text,type);
 
 // ── 錢 ──
 export const CURRENCIES = currencies;

@@ -7,7 +7,7 @@ import {activeTarget} from './capture-target.mjs';
 import {receiptFromText} from './receipt-text.mjs';
 import * as L from './data.mjs';
 
-export const optionsFor=scope=>({today:scope?.date||today(),base:scope?.currency||L.base(),guess:L.guessCat});
+export const optionsFor=scope=>({today:scope?.date||today(),base:scope?.currency||L.base(),guess:L.classifier(scope?.bookId)});
 export function receiptPaste(scope,accept,initial=''){
   if(!activeTarget(scope))return;
   const id=me.peek().id;

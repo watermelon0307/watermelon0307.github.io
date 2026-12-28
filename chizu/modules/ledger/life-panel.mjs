@@ -86,7 +86,7 @@ async function repeat(x,edit){
   if(choice==='new'){
     const first=original(x);
     e=await openEntry({type:'out',title:x.title,shop:x.shop,currency:x.currency,
-      category:first?.category||L.guessCat(x.title),amount:x.price,tags:x.tags,bookId:x.bookId}).done;
+      category:first?.category||L.guessCat(x.title,'out',x.bookId),amount:x.price,tags:x.tags,bookId:x.bookId}).done;
     if(!e)return;
   }
   if(!available(x)||!eligible(x,e)||items().some(y=>y.expenseId===e.id)||L.refunded(e.id)>=e.amount)

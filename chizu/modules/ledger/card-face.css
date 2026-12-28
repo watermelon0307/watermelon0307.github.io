@@ -79,6 +79,22 @@
 .le-cov.le-wallet-face > img { max-width:none; max-height:none; pointer-events:none; object-fit:cover }
 .le-cov.le-wallet-face.is-img { background:#201b17 }
 .le-cov.le-wallet-face.is-img::after {background:linear-gradient(95deg,#100c08bb,#100c083b 64%,#100c080e); z-index:0}
+.le-cov.le-wallet-face.is-framed {
+  --hole:#ffdf9326 8%,#f7b74552 56%,#cf78155c 84%,#a956105c 90%,#fff3c199 97%,transparent 100%;
+  background:
+    radial-gradient(ellipse 8% 13% at 94% 10%,var(--hole)),
+    radial-gradient(ellipse 3% 5% at 82% 20%,var(--hole)),
+    radial-gradient(ellipse 6% 9.5% at 83% 94%,var(--hole)),
+    radial-gradient(ellipse 11% 17% at 4% 78%,var(--hole)),
+    radial-gradient(ellipse 4% 6.3% at 19% 35%,var(--hole)),
+    linear-gradient(122deg,#fff5d6,#ffdc88,#efad4e);
+}
+.le-cov.le-wallet-face.is-framed > img {
+  background:#fffbec;box-shadow:0 0 0 clamp(1px,1cqi,4px) #fffbec,0 4px 12px #67360055;
+}
+.le-cov.le-wallet-face.is-framed::after {
+  background:linear-gradient(98deg,#542705bc,transparent 62%),linear-gradient(0deg,#421b047a,transparent 35%);
+}
 .le-cov.le-wallet-face > span { z-index:2 }
 .le-card-light { position:absolute; inset:0; z-index:1; pointer-events:none; border-radius:inherit;
   background:radial-gradient(ellipse at var(--lx,15%) var(--ly,0%),#fff4,transparent 50%),
