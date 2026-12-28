@@ -9,6 +9,44 @@
   function $(id) { return d.getElementById(id); }
   var ls = null; try { ls = window.localStorage; } catch (e) { ls = null; }
 
+  // Only the keyboard shrinks the form. Pinching magnifies the current
+  // layout and must not resize it or move the user's reading position.
+  (function (view) {
+    if (!view) return;
+    var frame = 0, previous;
+    function fit() {
+      frame = 0;
+      var stage = d.querySelector('.stage.on');
+      if (previous && previous !== stage) {
+        previous.style.top = previous.style.height = '';
+        previous = null;
+      }
+      if (!stage || view.scale > 1.01 || view.height < 1) return;
+      var height = Math.floor(view.height), top = Math.max(0, Math.round(view.offsetTop));
+      var inset = height < d.documentElement.clientHeight - 1;
+      stage.style.top = inset ? top + 'px' : '';
+      stage.style.height = inset ? height + 'px' : '';
+      previous = stage;
+      var focus = d.activeElement;
+      if (!focus || !stage.contains(focus) || !focus.matches('input,select,textarea')) return;
+      var rect = focus.getBoundingClientRect(), box = stage.getBoundingClientRect();
+      if (!rect.height) return;
+      var margin = Math.min(14, Math.max(0, (box.height - rect.height) / 2));
+      var bottom = rect.bottom - box.bottom + margin, above = rect.top - box.top - margin;
+      // Scroll only this layer. scrollIntoView also moves the fixed scene
+      // and can undo keyboard positioning in Safari.
+      if (bottom > 0) stage.scrollTop += Math.ceil(bottom);
+      else if (above < 0) stage.scrollTop += Math.floor(above);
+    }
+    function schedule() { if (!frame) frame = requestAnimationFrame(fit); }
+    view.addEventListener('resize', schedule);
+    view.addEventListener('scroll', schedule);
+    d.addEventListener('focusin', schedule);
+    d.addEventListener('transitionend', function (e) {
+      if (e.target.id === 'panes' && e.propertyName === 'height') schedule();
+    });
+  })(window.visualViewport);
+
   if (!html.classList.contains('official')) {
     var sub0 = $('loginSub'); if (sub0) sub0.textContent = '示範模式：名字與頭像只存在這台裝置的瀏覽器裡。';
     return;
