@@ -41,6 +41,10 @@ export default defineModule({
   quick: [{ id: 'ledger', title: '收支紀錄', act: '記收支', icon: 'wallet', tint: 'matcha', order: 8, tool: 'create_expense', verb: '記下來',
     review: {
       tools: ['create_expense','create_expenses'],
+      preview: async plans => {
+        const prices=await import('./short-price.mjs').catch(()=>null);
+        return prices ? ()=>prices.captureSummary(plans) : ()=>({title:'收支紀錄',detail:'核對收支'});
+      },
       open: (text, ctx) => Promise.all([import('./capture.mjs'), css()]).then(([m]) => m.reviewFromShell(text,ctx))
     }, hint: '午餐 120、昨天計程車 230 用信用卡、收到薪水 45000', args: async (text) => { const r = (await import('./read.mjs')).read(text); if (!r) return { text }; const { sure, ...a } = r; return a; }, run: ({ date } = {}) => add({ ...(date && { date }) }) }],
   commands: [

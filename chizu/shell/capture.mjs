@@ -46,15 +46,17 @@ async function read(text, as, { date, files = [] } = {}) {
   if (target?.review) {
     const {id, review} = target;
     const plans = make.filter(p => review.tools.includes(p.tool.name));
+    const preview = plans.length && !plans.some(p => p.ask?.length) && review.preview
+      ? await review.preview(plans) : null;
     if (plans.length && plans.length < make.length) {
       // 只有收支進入核對。確認後其餘原文仍留在面板，不能跟著入帳或一起消失。
       const selected = new Set(plans.map(p => p.line));
       if (make.some(p => !review.tools.includes(p.tool.name) && selected.has(p.line))) return { ...wait, rest: lines };
       const excerpt = lines.filter((s,i) => selected.has(i)).join('\n');
       const remaining = lines.filter((s,i) => !selected.has(i)).join('\n');
-      return { at: id, plans, review, excerpt, remaining };
+      return { at: id, plans, review, preview, excerpt, remaining };
     }
-    return { at: id, plans, review };
+    return { at: id, plans, review, preview };
   }
 
   if (q) { const hit = make.length && make.every((p) => p.tool.name === q.tool) ? make : [{ tool: tools.get(q.tool), args: await args(q) }]; return { at: q.id, plans: hit }; }
@@ -123,6 +125,7 @@ function Capture({ close, text0, as0, files0, date }) {
   const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && ((isMac ? e.metaKey : e.ctrlKey) || (!isTouch.peek() && !e.shiftKey && !quicks.get(sure)?.plain))) { e.preventDefault(); save(); } else if (e.key === 'ArrowDown' && !typed) { e.preventDefault(); box.current.querySelector('.sh-q')?.focus(); } };
   // 格子之間用方向鍵走，第一排往上回到輸入列
   const walk = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key]; if (!d) return; e.preventDefault(); const l = [...e.currentTarget.children], i = l.indexOf(document.activeElement), top = l[0].offsetTop, row = l.filter((x) => x.offsetTop === top).length, j = i + (Math.abs(d) === 2 ? (d / 2) * row : d); if (j < 0 && d === -2) focus(); else l[Math.max(0, Math.min(l.length - 1, j))].focus(); };
+  const summary = !waiting && typed && got.at === at && got.preview?.();
   const missing = lacks(plans), label = missing ? '先選時間' : q?.review ? '核對收支' : plans.length > 1 ? `建立 ${plans.length} 項` : q?.verb || '建立';
   return html`<div class="sh-cap" ref=${box}><header class="sh-cap-h"><h2>快速建立</h2>${!isTouch.value && html`<${Kbd}>${showKey(quickKeys[0])}</${Kbd}>`}<span class="sp" />${!isPhone.value && html`<${IconBtn} n="x" label="關閉" size="s" onClick=${() => close()} />`}</header>
     <label class="sh-cap-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><textarea ref=${ta} rows="1" readOnly=${busy} value=${text} placeholder=${mic ? '我在聽…' : (as !== 'auto' && quicks.get(as)?.hint) || '直接告訴芝芝你想做什麼……'} aria-label="想做什麼" onKeyDown=${key} onInput=${(e) => set(e.target.value)} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${canListen() && (!text || mic) && html`<${IconBtn} n="microphone" label=${mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}</label>
@@ -131,7 +134,8 @@ function Capture({ close, text0, as0, files0, date }) {
     ${typed && waiting && html`<small class="cz-dim" role="status">${got.rest?.length
       ? html`<span>未辨識，請修改或分開輸入。</span><br/><b style="overflow-wrap:anywhere">${got.rest.join('、')}</b>`
       : loading ? '工具載入中，可先輸入或選擇工具。' : '此工具無法使用，請選其他工具。'}</small>`}
-    ${!waiting && plans.length > 0 && html`<div class="sh-cap-p">${plans.map((p, i) => { const x = quickOf(p.tool.name) || p.tool; return html`<div key=${i} class="sh-plan"><${Tile} n=${x.icon || 'magic-wand'} tone=${x.tint || 'cheese'} size=${36} /><div><b>${p.args.title || p.text || first(text)}</b><small>${[...new Set([x.title, ...(p.tool.brief?.(p.args) || '').split('・')])].filter(Boolean).join('・')}</small>${(p.ask || []).map((k) => html`<div class="sh-plan-q" key=${k.field}><span>${k.text}</span><div class="cz-chips">${(k.options || []).map((o) => { const v = o.value ?? o; return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v} onClick=${() => setPicks((m) => ({ ...m, [i + k.field]: v }))}>${o.label ?? o}</${Chip}>`; })}</div></div>`)}</div></div>`; })}</div>`}
+    ${summary && html`<div class="sh-plan"><${Tile} n=${q?.icon || 'wallet'} tone=${q?.tint || 'matcha'} size=${36} /><div><b>${summary.title}</b><small>${summary.detail}</small></div></div>`}
+    ${!waiting && !summary && plans.length > 0 && html`<div class="sh-cap-p">${plans.map((p, i) => { const x = quickOf(p.tool.name) || p.tool; return html`<div key=${i} class="sh-plan"><${Tile} n=${x.icon || 'magic-wand'} tone=${x.tint || 'cheese'} size=${36} /><div><b>${p.args.title || p.text || first(text)}</b><small>${[...new Set([x.title, ...(p.tool.brief?.(p.args) || '').split('・')])].filter(Boolean).join('・')}</small>${(p.ask || []).map((k) => html`<div class="sh-plan-q" key=${k.field}><span>${k.text}</span><div class="cz-chips">${(k.options || []).map((o) => { const v = o.value ?? o; return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v} onClick=${() => setPicks((m) => ({ ...m, [i + k.field]: v }))}>${o.label ?? o}</${Chip}>`; })}</div></div>`)}</div></div>`; })}</div>`}
     ${typed ? html`<div class="sh-to" role="radiogroup" aria-label="放到哪裡">${list.filter((x) => !files.length || x.files).map((x) => html`<button type="button" role="radio" key=${x.id} aria-checked=${at === x.id} class=${cx(at === x.id && 'is-on')} onClick=${() => pick(x)}><${Icon} n=${x.icon} />${x.title}</button>`)}</div>`
       : html`<div class="sh-q-g" aria-busy=${loading} onKeyDown=${walk}>${list.filter((x) => !x.typed).map((x) => html`<button type="button" key=${x.id} class=${cx('sh-q', as === x.id && 'is-on')} aria-pressed=${x.run ? undefined : as === x.id} onClick=${() => pick(x)}><${Tile} n=${x.icon} tone=${x.tint} size=${50} /><span>${x.title}</span></button>`)}</div>`}
     <footer><${IconBtn} n="image" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} />${isPhone.value && html`<${IconBtn} n="camera" label="拍照" onClick=${async () => add(await pickFiles({ accept: 'image/*', capture: 'environment' }))} />`}<${IconBtn} n="paperclip" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} />${captureList().map((c) => html`<${IconBtn} key=${c.id} n=${c.icon} label=${c.title} onClick=${async () => { const r = await c.run({ text, set, addFiles: add, close }); if (r?.close !== false && r) close(); }} />`)}<span class="sp" />${typed && html`<${Btn} kind="primary" busy=${busy} disabled=${missing || waiting} onClick=${save} title=${isMac ? '⌘ Enter' : 'Ctrl + Enter'}>${label}</${Btn}>`}</footer></div>`;

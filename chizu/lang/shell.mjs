@@ -2,6 +2,9 @@
 export default `
 芝芝|Chizu|チーズー|치즈
 核對收支|Review transactions|収支を確認|수입과 지출 확인
+{n} 筆收支|{n} transactions|収支 {n} 件|수입·지출 {n}건
+{n} 筆支出|{n} expenses|支出 {n} 件|지출 {n}건
+{n} 筆收入|{n} income entries|収入 {n} 件|수입 {n}건
 先核對收支，其他內容會留在這裡。|Review the transactions first. The rest will stay here.|先に収支を確認します。残りの内容はここに残ります。|수입과 지출을 먼저 확인하세요. 나머지 내용은 여기에 남아 있어요.
 未辨識，請修改或分開輸入。|Unrecognized lines. Edit them or enter them separately.|認識できない行を修正するか、別々に入力してください。|인식하지 못한 줄을 수정하거나 따로 입력해 주세요.
 工具載入中，可先輸入或選擇工具。|Tools are loading. Keep typing or choose an available tool.|読み込み中も入力したり、使えるツールを選べます。|도구를 불러오는 동안 입력하거나 준비된 도구를 선택하세요.

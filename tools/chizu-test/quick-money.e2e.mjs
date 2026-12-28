@@ -28,6 +28,9 @@ await withBrowser(async ({open:start})=>{
   assert.equal(await box.inputValue(),mixed);
   await box.fill(day);
   const check=cap.getByRole('button',{name:'核對收支',exact:true});
+  await check.waitFor();
+  assert.match(await cap.locator('.sh-plan b').innerText(), /3 筆支出 · .*230/);
+  assert.doesNotMatch(await cap.locator('.sh-plan').innerText(), /買了一杯/);
   await check.click();
   await batch.waitFor();
   assert.equal(await batch.locator('li').count(),3);
@@ -73,6 +76,24 @@ await withBrowser(async ({open:start})=>{
   await box.press('Control+Enter');
   await cap.waitFor({state:'detached'});
   assert.deepEqual(await rows(),[['買牛奶'],[],[45,60,65,70,101,120],[]]);
+  const [same,different,both,masked]=await p.evaluate(async()=>{
+    const {captureSummary}=await import('/chizu/modules/ledger/short-price.mjs');
+    const {settings}=await import('/chizu/core/settings.mjs');
+    const demo=(currency,type='out')=>captureSummary([{args:{items:[
+      {amount:4.12,title:'早餐',currency:'USD',type:'out'},
+      {amount:10,title:'書籍',currency,type}
+    ]}}]);
+    const all=[demo('USD'),demo('JPY'),demo('USD','in')];
+    settings.set('ledger.veil',true);
+    return [...all,demo('USD')];
+  });
+  assert.match(same.title,/2 筆支出 · .*14\.12/);
+  assert.equal(different.title,'2 筆收支');
+  assert.match(different.detail,/4\.12/);
+  assert.match(different.detail,/10/);
+  assert.equal(both.title,'2 筆收支');
+  assert.match(both.detail,/支出.*收入/);
+  assert.deepEqual(masked,{title:'收支紀錄',detail:'••••'});
   assert.deepEqual(p.errors,[]);
   console.log('✓ 先保留未辨識行，一句三筆、兩行兩筆都在核對後才收進錢包');
 });

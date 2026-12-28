@@ -15,12 +15,12 @@ await withBrowser(async ({ open }) => {
     const daily = await names(page, 'daily'), life = await names(page, 'life'); assert.deepEqual(daily.slice(0, 4), ['待辦', '日程', '筆記', '專案']); assert.deepEqual(life.slice(0, 6), ['健康', '手帳', '習慣', '專注', '起司錢包', '備忘錄']);
     const l = await page.locator('.ap-ss a.ap-t').evaluateAll((x) => x.map((a) => a.getAttribute('href'))); assert.equal(new Set(l).size, l.length, '同一頁不要出現兩次');
     for (const h of l) { await page.evaluate((x) => { location.hash = x.slice(1); }, h); await wait(page, 500); assert.equal(await page.getByText(/沒有這一頁|還在熟成|沒有載入成功|暫時打不開/).count(), 0, h); }
-    await page.evaluate(() => { location.hash = '#/apps'; }); await page.waitForSelector('.ap-ss .ap-t');
+    await page.evaluate(() => { location.hash = '#/apps'; }); await page.waitForSelector('.ap-ss[aria-busy="false"] .ap-t');
   });
 
   await test('拖到兩個中間換位置；拖到另一類也可以；重新整理還在', async () => {
     const [, y, b] = await mid(tile('tasks')); await drag(page, tile('projects'), [b.x + 6, y]); assert.deepEqual((await names(page, 'daily')).slice(0, 4), ['專案', '待辦', '日程', '筆記']);
-    const [, y2, b2] = await mid(tile('health')); await drag(page, tile('inbox'), [b2.x + 6, y2]); assert.equal((await names(page, 'life'))[0], '收件箱'); await wait(page, 600); await page.reload(); await page.waitForSelector('.ap-ss .ap-t'); assert.equal((await names(page, 'life'))[0], '收件箱'); assert.equal(await page.locator('.ap-ghost').count(), 0);
+    const [, y2, b2] = await mid(tile('health')); await drag(page, tile('inbox'), [b2.x + 6, y2]); assert.equal((await names(page, 'life'))[0], '收件箱'); await wait(page, 600); await page.reload(); await page.waitForSelector('.ap-ss[aria-busy="false"] .ap-t'); assert.equal((await names(page, 'life'))[0], '收件箱'); assert.equal(await page.locator('.ap-ghost').count(), 0);
   });
 
   await test('拖到圖示正中央變成資料夾；打開、改名、復原、拆開', async () => {
@@ -36,7 +36,7 @@ await withBrowser(async ({ open }) => {
   });
 
   await test('三種排列：圖示不放說明，清單與卡片有；選了會記得', async () => {
-    assert.equal(await page.locator('.ap-ss .ap-t > span').count(), 0); await page.getByRole('tab', { name: '清單' }).click(); await wait(page); assert.ok(await page.locator('.ap-ss .is-list .ap-t > span').count() > 10); await page.getByRole('tab', { name: '卡片' }).click(); await wait(page, 700); await page.reload(); await page.waitForSelector('.ap-ss .is-card .ap-t'); assert.equal(await page.getByRole('tab', { name: '卡片' }).getAttribute('aria-selected'), 'true'); await page.getByRole('tab', { name: '圖示' }).click(); await wait(page);
+    assert.equal(await page.locator('.ap-ss .ap-t > span').count(), 0); await page.getByRole('tab', { name: '清單' }).click(); await wait(page); assert.ok(await page.locator('.ap-ss .is-list .ap-t > span').count() > 10); await page.getByRole('tab', { name: '卡片' }).click(); await wait(page, 700); await page.reload(); await page.waitForSelector('.ap-ss[aria-busy="false"] .is-card .ap-t'); assert.equal(await page.getByRole('tab', { name: '卡片' }).getAttribute('aria-selected'), 'true'); await page.getByRole('tab', { name: '圖示' }).click(); await wait(page);
     await tile('notes').hover(); await page.waitForSelector('.ap-tip'); assert.ok((await page.locator('.ap-tip').innerText()).length > 3); await page.mouse.move(5, 5); await wait(page); assert.equal(await page.locator('.ap-tip').count(), 0);
   });
 
