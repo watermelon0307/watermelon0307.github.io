@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {html,useState,useLayoutEffect} from '../../core/lib.mjs';
 import {store} from '../../core/store.mjs';
 import {Btn,Check,Icon,Input,Search,Seg,sheet,toast} from '../../core/ui.mjs';
@@ -29,8 +30,8 @@ function PostingCheck({a,rows,close}){
   const patch=(x,p)=>update(prev=>new Map(prev).set(x,{...draft(x),...p}));
   const picked=rows.filter(x=>draft(x).on),changes=picked.map(x=>edited(x,draft(x).value));
   const invalid=changes.some(x=>!x),delta=L.round(changes.reduce((n,x)=>n+(x?.delta||0),0),currency);
-  const q=search.trim().toLowerCase();
-  const list=rows.filter(x=>(all||!x.checked)&&[x.e.title,x.e.shop,x.e.currency,x.e.date].join(' ').toLowerCase().includes(q));
+  const match=textFilter(search);
+  const list=rows.filter(x=>(all||!x.checked)&&(!match||match([x.e.title,x.e.shop,x.e.currency],x.e.date)));
   const shown=new Set(list),selected=picked.filter(x=>shown.has(x)).length;
   const save=()=>{
     if(invalid||!picked.length)return;

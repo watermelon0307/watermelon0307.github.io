@@ -1005,6 +1005,9 @@ AI 整理報告|AI report|AI でまとめる|AI 보고서
 核對狀態|Review status|確認状況|확인 상태
 可確認|Ready|確認可能|확인 가능
 需核對|Needs review|要確認|검토 필요
+名稱、店家、標籤、備註|Name, merchant, tag or note|名前・お店・タグ・メモ|이름, 상점, 태그, 메모
+用空格組合條件，例如「2026.12 書店」。|Combine terms with spaces, e.g. “2026.12 bookstore”.|「2026.12 書店」のように条件をスペースで区切ります。|‘2026.12 서점’처럼 검색어를 띄어쓰기로 구분하세요.
+試著少輸入一個詞，或用空格分開店家和品名。|Try fewer words or separate the shop and item with a space.|語句を減らすか、お店と品名をスペースで区切ってください。|단어를 줄이거나 상점과 품목 사이에 공백을 넣어 보세요.
 搜尋商家、名稱、日期|Merchant, title or date|店舗・名前・日付で検索|상점, 이름, 날짜 검색
 帳單來源|Bill source|取引の出所|거래 출처
 全部來源|All sources|すべての出所|모든 출처
@@ -1103,6 +1106,8 @@ AI 整理報告|AI report|AI でまとめる|AI 보고서
 到期後才能確認入帳。|Confirm on or after the posting date.|期日以降に記帳できます。|예정일부터 등록할 수 있습니다.
 暫不入帳|Not posted yet|未記帳|등록 보류
 保留 {n} 筆|Hold {n}|{n} 件を保留|{n}건 보류
+待確認 · {n} 筆|To review · {n}|確認待ち · {n} 件|확인 대기 · {n}건
+待確認 · {n} / {o} 筆|To review · {n} / {o}|確認待ち · {n} / {o} 件|확인 대기 · {n} / {o}건
 待確認 {n} 筆|{n} for review|確認待ち {n} 件|확인 대기 {n}건
 放進 {0} 筆 · 保留 {1} 筆|Post {0} · Hold {1}|記帳 {0} 件 · 保留 {1} 件|{0}건 등록 · {1}건 보류
 {n} 筆可預覽|Preview {n}|{n} 件をプレビュー|미리 보기 {n}건

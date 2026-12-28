@@ -54,7 +54,7 @@ function Purchases({x,close}){
   const [q,search]=useState('');
   const ready=available(x);
   const linked=new Set(ready?items().map(y=>y.expenseId):[]);
-  const rows=ready?L.pick({type:'out',book:x.bookId,q}).filter(e=>eligible(x,e)&&!linked.has(e.id)&&L.refunded(e.id)<e.amount):[];
+  const rows=ready?L.pick({type:'out',book:x.bookId,search:q}).filter(e=>eligible(x,e)&&!linked.has(e.id)&&L.refunded(e.id)<e.amount):[];
   const key=normalize(x.title);
   const match=e=>normalize(L.nameOf(e)).includes(key)||e.items?.some(i=>normalize(i.name).includes(key));
   if(!q)rows.sort((a,b)=>Number(!!match(b))-Number(!!match(a)));

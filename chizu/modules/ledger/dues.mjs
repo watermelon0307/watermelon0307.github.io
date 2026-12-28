@@ -54,7 +54,7 @@ export const openClaim=e=>payment('claim',e.id);
 
 function Choose({close}){
   const [q,find]=useState('');
-  const rows=L.pick({type:'out',q}).filter(e=>!e.claim&&D.mayClaim(e)&&D.claimOf(e).available>0);
+  const rows=L.pick({type:'out',search:q}).filter(e=>!e.claim&&D.mayClaim(e)&&D.claimOf(e).available>0);
   return html`<div class="le-main">
     <${Input} value=${q} onInput=${find} aria-label="找支出" placeholder="找支出、店家或發票號碼"/>
     <${RecordPages} key=${q} list=${rows} show=${list=>list.map(e=>html`<button type="button" class="le-pairline" key=${e.id} onClick=${()=>{close();openClaim(e);}}>

@@ -1,3 +1,4 @@
+import {textFilter} from './text-filter.mjs';
 import {bookWindow,dueIn} from './closing-model.mjs';
 import {draftPlans} from './recurring.mjs';
 import {pairScheduledDraft} from './scheduled.mjs';
@@ -22,8 +23,8 @@ const act=(fn,say)=>{
 };
 // 大批匯入也能選到舊消費。切頁或改搜尋詞時保留已選的原交易，不默默換成別筆。
 function RefundSource({source,value,onChange}){
-  const [q,search]=useState(''),word=q.trim().toLowerCase();
-  const found=!word?source:source.filter(e=>[e.date,e.title,e.shop,e.invoice,L.nameOf(e)].some(x=>String(x||'').toLowerCase().includes(word)));
+  const [q,search]=useState(''),match=textFilter(q);
+  const found=match?source.filter(e=>match([e.title,e.shop,e.invoice,L.nameOf(e)],e.date)):source;
   const picked=source.find(e=>e.id===value);
   const show=rows=>{
     const choices=picked&&!rows.includes(picked)?[picked,...rows]:rows;
@@ -35,7 +36,7 @@ function RefundSource({source,value,onChange}){
   return html`<${Field} label="配對原消費">
     ${(source.length>60||q)&&html`<${Search} value=${q} onInput=${search} placeholder="找原消費、日期、商家或發票"/>`}
     ${found.length?html`<${RecordPages} key=${q} list=${found} bottom=${false} show=${show}/>`:html`
-      ${word&&html`<small class="cz-dim">找不到符合的消費</small>`}${show([])}`}
+      ${match&&html`<small class="cz-dim">找不到符合的消費</small>`}${show([])}`}
   </${Field}>`;
 }
 
@@ -142,7 +143,7 @@ function verifyExisting(items,choose=false){
     </div>`;
   },{title:'核對已有交易',icon:'check-circle',size:'m'});
 }
-function ReviewLine({r,check,existing,plan}){
+function ReviewLine({r,check,existing,plan,search}){
   const {state,match,pair,gap}=check;
   const related=plan!==undefined;
   const warning=plan===null?'有多筆相符的收支，請逐筆核對。':'可能是同一筆到期收支';
@@ -174,6 +175,7 @@ function ReviewLine({r,check,existing,plan}){
   return html`<article class="le-card le-check-row">
     <div class="le-draft-title"><${CatIcon} c=${iconFor(r)}/><div><strong translate=${r.title?'no':null}>${L.nameOf(r)}</strong><small>${r.date} · ${origins[r.origin]}</small></div>
       <b>${L.fmt(r.amount,r.currency)}</b></div>
+    ${search&&!L.veiled()&&r.shop&&r.shop!==L.nameOf(r)&&html`<small translate="no">${r.shop}</small>`}
     <small>${[r.refundOf?'退款':directions[r.type],r.type==='move'?'':L.catOf(r.category,r.refundOf?'out':r.type).name,!store.get(r.bookId)?.financeProject&&account(r.account),
       transferLine(r),r.bookId&&store.get(r.bookId)?.title].filter(Boolean).join(' · ')}</small>
     ${r.cost?.model&&r.projectId&&!L.veiled()&&html`<details class="le-usage-breakdown">
@@ -220,11 +222,13 @@ export function Review({query,at}){
   const shown=mode==='later'&&!upcoming?'all':mode;
   const pairs=draftPlans(rows,plans,L.base(),L.expectedAmount);
   const status=r=>later(r)?'later':!pairs.has(r.id)&&ready(checks.get(r.id))?'ready':'check';
+  const match=textFilter(q);
   const eligible=(r,state,from)=> (!acc||[r.account,r.to].includes(acc))&&(!origin||from===origin)
-    &&(shown==='all'||shown===state)&&[r.title,r.shop,r.note,r.date,r.targetDate,r.next,r.service]
-      .join(' ').toLowerCase().includes(q.trim().toLowerCase());
+    &&(shown==='all'||shown===state)
+    &&(!match||match([r.title,r.shop,r.note,r.service,r.invoice,...(r.tags||[])],r.date,r.targetDate,r.next));
   const found=relevant.filter(r=>eligible(r,status(r),r.origin));
   const due=subscriptions.filter(s=>eligible(s,'check','duePlan'));
+  const visible=found.length+due.length;
   const showFilters=relevant.length>0||subscriptions.length>4||q||acc||source||shown!=='all';
   const [n,more]=useMore(found.length,24);
   const good=found.filter(r=>status(r)==='ready');
@@ -244,7 +248,7 @@ export function Review({query,at}){
   };
   return html`<div class="le-main le-review">
     <section class="le-card">
-      <header><h2>待確認 · ${count} 筆</h2><${Btn} size="s" icon="upload" onClick=${()=>pane.go(at('import'))}>匯入中心</${Btn}></header>
+      <header><h2 aria-live="polite">待確認 · ${visible<count?visible+' / '+count:count} 筆</h2><${Btn} size="s" icon="upload" onClick=${()=>pane.go(at('import'))}>匯入中心</${Btn}></header>
       ${range&&html`<div class="le-closing-filter"><span>${range.from} – ${range.to}</span>
         <${Btn} size="s" kind="plain" onClick=${()=>pane.go(at('review'),{replace:true})}>清除期間</${Btn}></div>`}
       ${relevant.length>0&&html`<p class="cz-dim">確認後才會計入餘額、預算和統計。忽略的草稿可從回收站復原。</p>`}
@@ -267,7 +271,7 @@ export function Review({query,at}){
       <${Due} list=${due} review/>
     </section>`}
     <div class="le-draft-list">
-      ${found.slice(0,n).map(r=>html`<${ReviewLine} key=${r.id} r=${r} check=${checks.get(r.id)} plan=${pairs.get(r.id)} existing=${matches.get(r.id)}/>`)}
+      ${found.slice(0,n).map(r=>html`<${ReviewLine} key=${r.id} r=${r} search=${!!match} check=${checks.get(r.id)} plan=${pairs.get(r.id)} existing=${matches.get(r.id)}/>`)}
     </div>
     ${more}
     ${!found.length&&!due.length&&html`<${Empty} icon="check-circle" title=${count?'沒有符合的交易':'沒有待確認的帳單'}
