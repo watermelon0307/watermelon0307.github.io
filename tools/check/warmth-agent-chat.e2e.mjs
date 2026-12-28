@@ -39,16 +39,21 @@ await withAngel(async (page) => {
     await main.locator('.cr-tools-close:focus').waitFor();
     // On short screens the first row used to be above the viewport, with
     // a floating chat banner intercepting the next one. Check before scrolling.
-    await shortcut.click({ trial: true });
-    assert(await shortcut.evaluate((el) => {
+    // Playwright's trial click can itself scroll the grid during slide-in.
+    // Inspect the final geometry without first moving the target.
+    const shown = await shortcut.evaluate(async (el) => {
+      const panel = el.closest('.cr-sheet');
+      await Promise.allSettled(panel.getAnimations().filter((a) => a.transitionProperty === 'transform').map((a) => a.finished));
       const grid = el.closest('.cr-tools');
       const inside = (item) => {
         const r = item.getBoundingClientRect();
         return r.top >= 0 && r.bottom <= innerHeight &&
           item.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
       };
-      return !grid.scrollTop && inside(grid.querySelector('.cr-tool')) && inside(el);
-    }));
+      return [grid.scrollTop, inside(grid.querySelector('.cr-tool')), inside(el)];
+    });
+    assert.deepEqual(shown, [0, true, true]);
+    assert.doesNotMatch(await main.locator('body').innerText(), /小提示：在聊天室往右滑/);
     await page.keyboard.press('Shift+Tab');
     await main.locator('.cr-tools .cr-tool:last-child:focus').waitFor();
     await close.click({ trial: true });

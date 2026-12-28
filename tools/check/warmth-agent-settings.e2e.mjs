@@ -362,6 +362,12 @@ await withAngel(
       const count = await jobs();
       await example.click();
       await sheet.waitFor({ state: 'hidden' });
+      assert(await main.locator('.xm-sheet.out .xm-card').evaluateAll((cards) => cards.every((card) => card.inert)));
+      // The avatar route closes the profile as well. Its controls stay mounted
+      // while it fades out, so wait for the actual end of that transition.
+      const profileSettings = main.locator('button[aria-label^="聊天設定："]').first();
+      await profileSettings.waitFor({ state: 'hidden' });
+      assert(await profileSettings.evaluate((el) => el.closest('[role=dialog]').inert));
       const command = await draft.inputValue();
       assert.equal(command, '/代理 今天的行程和待辦');
       assert.equal(await jobs(), count);

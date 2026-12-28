@@ -776,8 +776,8 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </sc-if>
   </div>
 
-  <button aria-label="關閉資料卡" sc-camel-on-click="{{closeProfile}}" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,18,.52)); opacity: {{pf.op}}; pointer-events: {{pf.pe}}; visibility: {{pf.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div role="dialog" aria-label="{{npc.name}} 的資料卡" class="gls" style="position: absolute; left: 14px; right: 14px; top: 76px; max-height: calc(100% - 96px); overflow-y: auto; padding: 18px; box-sizing: border-box; border-radius: 30px; color: var(--c-ink, #EAF1FF); transform-origin: 50% 0; transform: {{pf.t}}; opacity: {{pf.op}}; visibility: {{pf.vis}}; transition: transform .5s cubic-bezier(.2,1.1,.3,1), opacity .3s, visibility .5s">
+  <button aria-label="關閉資料卡" inert="{{pf.inactive}}" sc-camel-on-click="{{closeProfile}}" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,18,.52)); opacity: {{pf.op}}; pointer-events: {{pf.pe}}; visibility: {{pf.vis}}; transition: opacity .35s, visibility .35s"></button>
+  <div role="dialog" aria-label="{{npc.name}} 的資料卡" inert="{{pf.inactive}}" class="gls" style="position: absolute; left: 14px; right: 14px; top: 76px; max-height: calc(100% - 96px); overflow-y: auto; padding: 18px; box-sizing: border-box; border-radius: 30px; color: var(--c-ink, #EAF1FF); transform-origin: 50% 0; transform: {{pf.t}}; opacity: {{pf.op}}; pointer-events: {{pf.pe}}; visibility: {{pf.vis}}; transition: transform .5s cubic-bezier(.2,1.1,.3,1), opacity .3s, visibility .5s">
     <sc-if value="{{panels.profile}}" hint-placeholder-val="{{false}}">
     <div style="display: flex; align-items: center; gap: 14px">
       <span class="sf" style="width: 64px; height: 64px; flex: none; border-radius: 32px; background: radial-gradient(70% 70% at 35% 25%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%), {{npc.bg}}; color: {{npc.ink}}; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700; box-shadow: 0 0 0 2px #0A1330, 0 0 0 4px var(--c-ok, #5FE0B0), 0 14px 28px -10px rgba(0,0,0,.6)">{{npc.mark}}</span>
@@ -2763,7 +2763,7 @@ class Component extends DCLogic {
       ].map((o) => Object.assign({}, o, { btn: !o.href, link: !!o.href, href: o.href || '', run: o.run || (() => {}) })),
       themes: Object.keys(this.THEMES).map((k) => ({ name: this.THEMES[k].name, bg: this.THEMES[k].thumb, theirs: this.THEMES[k].theirs, mine: this.THEMES[k].mine, ring: k === s.theme ? '0 0 0 2px var(--c-sheet, #121C40), 0 0 0 4px var(--c-acc, #8EA2FF)' : 'inset 0 0 0 1px var(--c-line, rgba(190,215,255,.18))', pick: () => { this.setState({ theme: k }); this.lookSet((o) => { o.theme = k; return o; }); } })),
       pf: {
-        op: s.prof ? 1 : 0, pe: s.prof ? 'auto' : 'none', vis: s.prof ? 'visible' : 'hidden', t: s.prof ? 'none' : 'translateY(-14px) scale(.94)',
+        inactive: s.prof ? null : '', op: s.prof ? 1 : 0, pe: s.prof ? 'auto' : 'none', vis: s.prof ? 'visible' : 'hidden', t: s.prof ? 'none' : 'translateY(-14px) scale(.94)',
         days, since: '從 ' + start.getFullYear() + ' 年 ' + (start.getMonth() + 1) + ' 月 ' + start.getDate() + ' 日開始，那天也在下雨。',
         barT: 'scaleX(' + (s.prof ? ((days - pv) / Math.max(1, nx - pv)).toFixed(3) : '0') + ')', nextTxt: '距離 ' + nx + ' 天紀念日', nextLeft: '還有 ' + (nx - days) + ' 天', startTxt: (start.getMonth() + 1) + '月' + start.getDate() + '日'
       },

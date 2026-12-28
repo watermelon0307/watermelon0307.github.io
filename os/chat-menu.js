@@ -98,12 +98,16 @@
     }
 
     // ---------- 畫面資料：引用帶伺服器 id、泡泡下方的小字 ----------
+    var memoryHint = '小提示：在聊天室往右滑，可以走進 TA 的記憶館';
+    function hintCovered(s) { return s.view !== 'chat' || s.sheet || s.prof || s.side || sheet; }
     var prevVals = inst.renderVals;
     inst.renderVals = function () {
       var v = prevVals.apply(this, arguments);
       syncSheetOwner();
       try {
         var s = inst.state, who = s.who, list = thread(who), chNow = chOf(who), nlNow = nlOf(chNow), hideSubs = subsHidden(chNow), waitUntil = 0;
+        // 只隱藏已經出現的手勢提示，儲存、權限或錯誤訊息仍要看得見。
+        if (v.toast?.text === memoryHint && hintCovered(s)) { v.toast.op = 0; v.toast.text = ''; }
         var chR = chOf(who);
         v.rel = { has: !!chR, blkN: chR && chR.data && chR.data.blocked ? '解除拉黑' : '拉黑', unfN: chR && chR.data && chR.data.rel && chR.data.rel.unfriend ? '加回好友' : '刪除好友',
           unf: function () { try { inst.setState({ prof: false }); } catch (er) { /* 略過 */ } inst.__unfriendChar(who); },
@@ -324,6 +328,9 @@
       el.agentDispose?.();
       if (discard === true) { el.remove(); return; }
       if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
+      // 退場時保留外框擋住連點，內層表單不再接受按鍵或重複操作。
+      const panel = el.querySelector('.xm-card');
+      if (panel) panel.inert = true;
       el.classList.remove('in'); el.classList.add('out');
       setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
     }
@@ -336,6 +343,7 @@
       root.appendChild(el);
       sheet = el;
       el.addEventListener('click', function (e) {
+        if (sheet !== el) return;
         var b = e.target.closest('[data-xm]'); if (!b) return;
         if (b.getAttribute('data-xm') === 'close') { if (!el.agentBack?.()) closeSheet(); return; }
         onClick(b.getAttribute('data-xm'), b, e);
@@ -1040,6 +1048,7 @@
         content.innerHTML = paint();
         content.removeAttribute('aria-busy');
         if (lease) {
+          el.classList.add('xm-link-settings');
           const unsubscribe = W.bindHost(() => {
             updateAgent();
             return agent.on(updateAgent);
@@ -1579,15 +1588,19 @@
     root.addEventListener('pointerup', swEnd, true);
     root.addEventListener('pointercancel', swEnd, true);
     // 第一次進聊天室：提示一下可以右滑
-    var memHinted = false;
+    var memHinted = false, hintTimer;
     try { memHinted = localStorage.getItem('warmth.mem.hint') === '1'; } catch (e) { /* 略過 */ }
     var prevOpen = inst.openChat;
     inst.openChat = function () {
       var r = prevOpen.apply(this, arguments);
       if (!memHinted) {
-        memHinted = true;
-        try { localStorage.setItem('warmth.mem.hint', '1'); } catch (e) { /* 略過 */ }
-        setTimeout(function () { if (inst.state.view === 'chat') flash('小提示：在聊天室往右滑，可以走進 TA 的記憶館'); }, 1600);
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(function () {
+          if (hintCovered(inst.state) || inst.state.toast?.on || W.isCurrentProfile?.() === false) return;
+          memHinted = true;
+          try { localStorage.setItem('warmth.mem.hint', '1'); } catch (e) { /* 略過 */ }
+          flash(memoryHint);
+        }, 1600);
       }
       return r;
     };

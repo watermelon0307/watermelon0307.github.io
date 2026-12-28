@@ -186,6 +186,11 @@ html.wk-night .cr-pay .cr-pcyes { background: #E9DCC1 !important; color: #22242C
 
 /* 餘溫 Link shares the current chat theme and the chat settings dialog. */
 .xm-sheet .xm-card[hidden], .xm-sheet .xm-agent-entry[hidden], .xm-agent [hidden] { display: none !important; }
+/* 部分 WebView 支援模糊語法，卻會透出底下的對話。授權畫面用主題的實色底。 */
+html .xm-sheet.xm-link-settings[role="dialog"] > .xm-card {
+  background: var(--c-sheet, var(--wk-surface-solid, #18214a)) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
 .xm-sheet .xm-agent-entry {
   display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 16px; padding: 12px;
   background: var(--c-acc-soft, #9fcaff1f); border-radius: 17px; text-align: start; font-size: 15px; font-weight: 650;
