@@ -65,7 +65,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
       </sc-if>
     </div>
     <div class="fc-track" aria-hidden="true"><span style="transform: {{progress}}"></span></div>
-    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" tabindex="0" aria-label="{{ui.title}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: {{chv.shift}}; transition: {{chv.shTr}}">
+    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" tabindex="0" aria-label="{{ui.title}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; transform: {{chv.shift}}; transition: {{chv.shTr}}">
       <div class="fc-note">{{ui.note}}</div>
       <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo data-dc-blocks>
         <sc-if value="{{m.theirs}}" hint-placeholder-val="{{true}}">

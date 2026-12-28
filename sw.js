@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1820-panes";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1821-zoom";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -87,8 +87,8 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",144788,"44c1b8235e991c12d3e4dd0760464f58eab39796bb5ec7729a9839f7251727a4"],
-  ["os/bridge.css",26973,"64a5312a80a53a15b516837b69d058eb7d679a0360779e6c39e8a33601734151"],
+  ["os/bridge.js",144507,"aeb74b29da0d0ff4b27898dd83f71dcbaa78cab1625492cc10b4306d10730e3d"],
+  ["os/bridge.css",26974,"3874b23c1cf49c09dcebc86edfbd51a43a4335a8cbd43c5aa619317fb17f3234"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
@@ -684,7 +684,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1820-panes";
+const STARTUP_VERSION = "2026-12-28-v1821-zoom";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -741,7 +741,7 @@ const STARTUP_COPIES = [
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
   ["os/meituan-agent.js",27837,"a1fd2fb3478d24db8423aecba97c4e03d6e964deb5dfedf7d92552314134dd4c"],
   ["os/pet.js",3754,"2c740b35c08b409896b3b14389d434ed5f8f9f5144734d14c39b32dcaaf40ba6"],
-  ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
+  ["os/pinch-view.js",11959,"be12963fece33a52954c3d255194cc9e93ca3bfde772e32c0f8959767656c2d6"],
   ["os/screen-chat.js",2996,"041455ac68fb97b9d7f065b553760f057898461734dd13f7617a437a61631d39"],
   ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],

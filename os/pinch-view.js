@@ -221,6 +221,7 @@
     stage.addEventListener('lostpointercapture', cancel);
     stage.addEventListener('wheel', wheel, { passive: false });
     stage.addEventListener('gesturestart', noGesture);
+    stage.addEventListener('gesturechange', noGesture);
     stage.addEventListener('dragstart', noGesture);
     var keyHost = o.keyTarget || stage.ownerDocument;
     keyHost.addEventListener('keydown', key);
@@ -237,6 +238,7 @@
         stage.removeEventListener('lostpointercapture', cancel);
         stage.removeEventListener('wheel', wheel);
         stage.removeEventListener('gesturestart', noGesture);
+        stage.removeEventListener('gesturechange', noGesture);
         stage.removeEventListener('dragstart', noGesture);
         keyHost.removeEventListener('keydown', key);
       }

@@ -600,14 +600,17 @@
   // 每個 App 自己把設計稿加寬（os/bridge.js 的 sizing()，比例照螢幕高度）。s 和 bridge.js 算法一樣。
   // 真正看得到的高度：手機瀏覽器的 100vh／innerHeight 可能把網址列、底部工具列、鍵盤蓋住的部分也算進去，
   // 有 visualViewport 就用它（外殼層 #wos-layer 的高度、位置也跟著它，見 warmth-os.css 的 --wos-app-h）
+  // 捏合縮放改變可視範圍，不應縮短應用畫布或將瀏覽器平移當成鍵盤位移。
+  function magnified(vv) { return vv?.scale > 1.001; }
   function viewH() {
     const vv = window.visualViewport, ih = window.innerHeight || 844;
-    return vv && vv.height > 0 ? Math.min(ih, Math.round(vv.height)) : ih;
+    return vv && vv.height > 0 ? Math.min(ih, Math.round(vv.height * (magnified(vv) ? vv.scale : 1))) : ih;
   }
   function syncViewH() {
     // Take both visual-viewport measurements before invalidating styles.
     const vv = window.visualViewport, hs = document.documentElement.style;
-    const h = viewH(), top = (vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px";
+    const h = viewH(), top = (vv && !magnified(vv) ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px";
+    document.documentElement.classList.toggle("wos-magnified", magnified(vv));
     if (hs.getPropertyValue("--wos-app-h") !== h + "px") hs.setProperty("--wos-app-h", h + "px");
     if (hs.getPropertyValue("--wos-app-top") !== top) hs.setProperty("--wos-app-top", top);
     return h;
@@ -678,9 +681,15 @@
     window.addEventListener("resize", layout);
     // 網址列收合、轉向、鍵盤彈出：visualViewport 的大小會變，但 window 的 resize 不一定會發
     window.addEventListener("orientationchange", () => setTimeout(layout, 250));
-    if (window.visualViewport) { window.visualViewport.addEventListener("resize", layout); window.visualViewport.addEventListener("scroll", syncViewH); }
-    // iPad 上兩指縮放會把整個桌面縮掉；桌面開著時擋掉
-    for (const t of ["gesturestart", "gesturechange"]) document.addEventListener(t, (e) => { if (visible) e.preventDefault(); }, { passive: false });
+    if (window.visualViewport) {
+      const vv = window.visualViewport;
+      vv.addEventListener("resize", () => {
+        // 縮放中畫布高度沒變時略過桌面和所有視窗的排版。
+        if (magnified(vv) && html.style.getPropertyValue("--wos-app-h") === viewH() + "px") syncViewH();
+        else layout();
+      });
+      vv.addEventListener("scroll", syncViewH);
+    }
   }
 
   // ---------- 開場層：開場動畫在手機主畫面上面播，播完淡出、手機浮上來；平板上留在手機後面當背景 ----------

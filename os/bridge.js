@@ -1439,9 +1439,6 @@
     window.addEventListener('blur', release);
   }
 
-  // iPad 上兩指縮放會把整個畫面縮掉：畫面裡擋掉（需要縮放的元件自己用 touch-action:none 處理）
-  ['gesturestart', 'gesturechange'].forEach(function (t) { document.addEventListener(t, function (e) { e.preventDefault(); }, { passive: false }); });
-
   // ---------- 畫面元件與資料轉接器 ----------
   // 每個 .dc.html 的 Component 建構時會呼叫 WOS.attach(this)；畫面第一次畫好後執行 adapters.js 裡登記的轉接器
   var inst = null, adapters = [], ranAdapters = false;

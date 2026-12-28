@@ -1,6 +1,6 @@
 /* WARMTH OS · 讓 390×844 設計稿畫面填滿任何手機螢幕（bridge.js 會算比例） */
 html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: var(--wos-bg, var(--wk-bg1, #F4F7FA)); }
-html, body { overscroll-behavior: none; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
+html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 body { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 /* 按壓由 bridge.js 統一處理（scale 回彈），設計稿原本的 :active 縮放就不疊上去。
    這裡不能對所有元素設 overscroll-behavior: contain：overflow:hidden 的卡片也算捲動容器，設了之後從卡片上開始滑，

@@ -378,7 +378,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
       </div>
     </sc-if>
-    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y; transform: {{chv.shift}}; transition: {{chv.shTr}}">
+    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; transform: {{chv.shift}}; transition: {{chv.shTr}}">
       <sc-if value="{{hello.on}}" hint-placeholder-val="{{false}}"><div class="cr-sys cr-hello" style="align-self: center; flex: none; display: block; max-width: 78%; margin: 84px 0 auto; padding: 12px 18px; border-radius: 18px; background: {{t.chip}}; text-align: center; color: {{t.muted}}"><b style="display: block; font-size: 14.5px; line-height: 21px; font-weight: 600">{{hello.t}}</b><span style="display: block; margin-top: 2px; font-size: 12.5px; line-height: 18px">{{hello.s}}</span></div></sc-if>
       <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo data-dc-blocks>
         <sc-if value="{{m.divider}}" hint-placeholder-val="{{true}}">
@@ -629,7 +629,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </div>
   </div>
 
-  <div id="sidep" role="dialog" aria-label="{{npc.name}} 的心情與好感" sc-camel-on-wheel="{{pwh}}" sc-camel-on-pointer-down="{{ppd}}" sc-camel-on-pointer-move="{{ppm}}" sc-camel-on-pointer-up="{{ppu}}" sc-camel-on-pointer-cancel="{{ppu}}" style="position: absolute; inset: 0; overflow: hidden; touch-action: pan-y; background: radial-gradient(80% 40% at 80% 0%, rgba(255,140,190,.18), transparent 70%), radial-gradient(80% 45% at 10% 20%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0B1434 0%, #070D1F 55%, #050916 100%); transform: translateX({{sp.x}}px); visibility: {{sp.vis}}; transition: {{sp.tr}}; box-shadow: -24px 0 50px rgba(0,0,0,.5)">
+  <div id="sidep" role="dialog" aria-label="{{npc.name}} 的心情與好感" sc-camel-on-wheel="{{pwh}}" sc-camel-on-pointer-down="{{ppd}}" sc-camel-on-pointer-move="{{ppm}}" sc-camel-on-pointer-up="{{ppu}}" sc-camel-on-pointer-cancel="{{ppu}}" style="position: absolute; inset: 0; overflow: hidden; touch-action: pan-y pinch-zoom; background: radial-gradient(80% 40% at 80% 0%, rgba(255,140,190,.18), transparent 70%), radial-gradient(80% 45% at 10% 20%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0B1434 0%, #070D1F 55%, #050916 100%); transform: translateX({{sp.x}}px); visibility: {{sp.vis}}; transition: {{sp.tr}}; box-shadow: -24px 0 50px rgba(0,0,0,.5)">
     <sc-if value="{{panels.side}}" hint-placeholder-val="{{false}}">
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path sc-camel-d="{{stars}}" fill="#FFFFFF" opacity=".4"></path></svg>
     <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 30px; box-sizing: border-box">
