@@ -455,8 +455,14 @@
 
   // ---------- 碰畫面：建立 Web Audio、讓兩台播放器都「被使用者啟動過」（沒成功的下一次點擊再試） ----------
   const STRONG = { touchend: 1, click: 1, keydown: 1, mouseup: 1 };   // 每個瀏覽器都算「使用者操作」的事件
+  function needsPrime(d) {
+    // On Linux WebKit an idle player's silent stream can still be decoding
+    // when navigation assigns its first real source. Leave the spare player
+    // empty and avoid that extra pipeline. iOS still primes both on gesture.
+    return !d.ok && !d.priming && (!linuxWebKit || !!d.id);
+  }
   function prime(d, strong) {
-    if (d.ok || d.priming) return;
+    if (!needsPrime(d)) return;
     if (d === cur && d.to > 0) return;   // 要播的那台：同一次點擊裡就直接播
     const el = d.el, mute = !d.g;   // 沒走 Web Audio 的（舊 iPhone）：先靜音再播，才不會聽到一小段
     if (!d.id && el.src !== SILENT) { try { el.src = SILENT; } catch { /* 略過 */ } }
@@ -477,7 +483,7 @@
     if (!C.on && !override) return;
     if (e && e.isTrusted === false) return;   // 程式自己發的點擊不算（也解不了瀏覽器的自動播放限制）
     const strong = !e || !e.type || !!STRONG[e.type];
-    const need = !unlocked || (USE_WA && (!ctx || ctx.state !== 'running')) || decks.some((d) => !d.ok && !d.priming) || (cur && cur.to > 0 && cur.el.paused) || external;
+    const need = !unlocked || (USE_WA && (!ctx || ctx.state !== 'running')) || decks.some(needsPrime) || (cur && cur.to > 0 && cur.el.paused) || external;
     if (!need) return;
     if (C.on) audioSess(true);
     if (!ctx && USE_WA) {

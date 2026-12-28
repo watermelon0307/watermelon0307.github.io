@@ -231,6 +231,16 @@ try {
   }
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
   assert.ok(await list.evaluate(el=>el.scrollTop>0 && el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1));
+  const split=await page.evaluate(async()=>{
+    const first=YWOfficial.wallet(40);
+    const same=YWOfficial.wallet(1);
+    dispatchEvent(new CustomEvent('yw-len-paid',{detail:{coins:4750,rc:0}}));
+    const current=YWOfficial.wallet(40);
+    const shared=YWOfficial.wallet(1);
+    const states=await Promise.all([first,same,current,shared]);
+    return [same===first,current!==first,shared===current,states.every(s=>s.coins===4750)];
+  });
+  assert.deepEqual(split,[true,true,true,true]);
   bodyGate={started:Promise.withResolvers(),done:Promise.withResolvers()};
   const late=page.evaluate(()=>YWOfficial.wallet(200).then(()=>'leak',e=>e.message));
   await bodyGate.started.promise;

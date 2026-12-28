@@ -1533,6 +1533,14 @@ try {
     }
     pass(label);
   }
+  if(report.startupBefore?.mode==='inbox'){
+    drop='os/friends.js';
+    assert.equal(await update(),'redundant','缺少好友列表程式時應保留原版');
+    assert.deepEqual(await shell(old),report.original);
+    assert.equal((await shell(build)).files,0);
+    await checkChat(old);
+    pass('聊天列表更新中斷時保留可離線開啟的原版');
+  }
   if(report.startupBefore?.replacePlayback && (chatApps || roleApps)){
     drop='yw-voice-out.js';
     const state=await update();

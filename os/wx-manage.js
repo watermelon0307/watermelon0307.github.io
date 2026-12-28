@@ -391,23 +391,23 @@
     function decorate() {
       decT = 0;
       if (acts && !acts.row.isConnected) closeSwipe(true);
-      var pins = {};
-      x.convs(true).forEach(function (c) { if (c.pinned) pins[c.key] = 1; });
+      var live=inst.__live?.convOf;
       Array.prototype.forEach.call(inbox.querySelectorAll('[data-wx="open"][data-k]'), function (r) {
         if (r.matches(SW)) { r.classList.add('wxm-sw'); r.setAttribute('aria-description', '長按有完整選單；往左滑置頂、免打擾、封存，往右滑標成已讀或未讀'); }
-        var has = r.querySelector(':scope > .wxm-pinm'), want = !!pins[r.getAttribute('data-k')] && r.matches(SW);
+        var has = r.querySelector(':scope > .wxm-pinm'), want = !!live?.[r.getAttribute('data-k')]?.pinned && r.matches(SW);
         if (want && !has) {
           if (getComputedStyle(r).position === 'static') r.style.position = 'relative';
           r.insertAdjacentHTML('beforeend', '<i class="wxm-pinm" aria-label="已置頂">' + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + PINF + '"/></svg></i>');
         } else if (!want && has) has.remove();
       });
     }
-    try { new MutationObserver(function () { if (!decT) decT = requestAnimationFrame(decorate); }).observe(inbox, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
+    function syncRows(){if(!decT)decT=requestAnimationFrame(decorate);}
+    try { new MutationObserver(syncRows).observe(inbox, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
     decorate();
     window.addEventListener('storage', function (e) { if (e.key === HK) repaint(); });
 
     if (window.YWQL) window.YWQL.attach(); else document.addEventListener('yq:ready', function () { setTimeout(function () { if (window.YWQL) window.YWQL.attach(); }, 0); });
-    window.WXM.kit = { setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
+    window.WXM.kit = { syncRows: syncRows, setPin: setPin, markRead: markRead, doHide: doHide, find: find, repaint: repaint, inbox: inbox, layer: x.layer, convs: x.convs, closeSwipe: closeSwipe, actions: conversationActions };
     return { menu: function (k) { var c = find(k); if (c) menu(c); }, confirmDel: function (k) { var c = find(k); if (c) confirmDel(c); }, closeSwipe: closeSwipe };
   }
 

@@ -1323,6 +1323,7 @@
       try { p = pageOf(fr.contentWindow.location.href); } catch { p = ""; }
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
       clearTimeout(w.loadT);
+      if (w === topW()) frontChanged();
       if (!w.ready) w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
     });
     w.loadStarted = performance.now();
@@ -1527,6 +1528,17 @@
     w.el.setAttribute('aria-label',name);
     w.layoutButton.setAttribute('aria-label',name+'，視窗布局');
   }
+  // A navigation and its frame load can occur in either order. Notify
+  // listeners after the stack settles, without passing any page data.
+  let frontQueued = false;
+  function frontChanged() {
+    if (frontQueued) return;
+    frontQueued = true;
+    queueMicrotask(() => {
+      frontQueued = false;
+      window.dispatchEvent(new Event("wos:front"));
+    });
+  }
   function markTop() {
     wins.forEach((w,i)=>{
       w.el.classList.toggle('top',i===wins.length-1);
@@ -1536,6 +1548,7 @@
     const front=topW();
     if(front)front.usedAt=Date.now();   // 手機多工切換器依最近使用的時間排卡片
     recentsChanged();
+    frontChanged();
     rememberDesktop();
     syncDream();
     try { window.WarmthIsland && window.WarmthIsland.refresh(); } catch { /* 略過 */ }   // 換畫面：靈動島重新判斷要不要顯示（例如回到時鐘時藏起計時器）
@@ -1560,6 +1573,20 @@
   function catalogLoaded(ms){
     if(appCatalog.size)return Promise.resolve(true);
     return Promise.race([catalogReady,new Promise((ok)=>setTimeout(()=>ok(false),ms))]);
+  }
+  function searchLinks(){
+    const links=new Map();
+    try{
+      const home=wins[0]?.frame?.contentWindow?.WOS?.instance?.();
+      for(const {id,name,href,keys} of home?.searchLinks?.()||[]){
+        const match=/^([\w-]+)(?:\.dc)?\.html#[a-zA-Z0-9_?&=./-]{1,180}$/.exec(href);
+        if(!match || !/^[\w-]{1,60}$/.test(id) || !appCatalog.has(match[1]) ||
+          pageFile(match[1])!==href.split('#')[0])continue;
+        const page='link:'+id;
+        links.set(page,{href,item:{page,name:String(name||'').slice(0,30),keys:String(keys||'').slice(0,220)}});
+      }
+    }catch{/* Home is still loading or restarting. */}
+    return links;
   }
   function setAppCatalog(list){
     if(!Array.isArray(list))return 0;
@@ -4581,6 +4608,19 @@
     pageName: (p) => nameOf(p, String(p || "")),
     // 主畫面的 App 清單（A 表：[{page, file, name, keys}]）：決定哪些 App 可以放進虛擬桌面、工作區、啟動還原（os/home-library.js 交過來）
     setAppCatalog: (list) => setAppCatalog(list),
+    // Use the launcher's visible catalog, including local renames. Neither
+    // the search query nor a stored URL can choose a navigation target.
+    searchableApps() {
+      const apps=Array.from(appCatalog,([page,it])=>({page,name:nameOf(page,it.name||page),keys:[it.name,it.keys,page].join(' ')}));
+      return apps.concat(Array.from(searchLinks().values(),entry=>entry.item));
+    },
+    launchListed(page) {
+      if (window.YWIdn?.isCurrent?.()===false || window.ywLock?.writable?.()===false) return false;
+      const href=appCatalog.has(page)?pageFile(page):searchLinks().get(page)?.href;
+      if(!href)return false;
+      nav(href,{});
+      return true;
+    },
     widgetContext() {
       const rec=deskState();
       if(!deskOwner || window.YWIdn?.isCurrent?.()===false)return null;

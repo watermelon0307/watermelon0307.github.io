@@ -68,28 +68,34 @@
 
     // ---------- 資料 ----------
     // all＝true：連「不顯示」的也要（通訊錄、搜尋）；管理對話（wx-manage.js）負責藏起來的與置頂排前面
+    var paintLists;
     function convs(all) {
+      var scope=all?'all':'visible';
+      if(paintLists && paintLists[scope])return paintLists[scope].slice();
       var L = inst.__live, s = inst.state || {};
       if (!L) return [];
+      var Q=window.YWQuick, entries=Q && Q.chars(), manual=Q && Q.local().un, now=Date.now();
       var list = Object.keys(L.convOf).map(function (k) {
         var c = L.convOf[k], ch = L.charOf[k] || {}, th = (s.threads && s.threads[k]) || [], last = null;
         for (var i = th.length - 1; i >= 0; i--) if (th[i].from !== 'sys') { last = th[i]; break; }
         var sig = inst.CH && inst.CH[k] && inst.CH[k].sigs ? inst.CH[k].sigs[0] : '';
         var room = !!(c.settings && c.settings.branchOf), full = ch.name && room ? ch.name + ' · ' + c.title : ch.name;
         // 備註、簽名、標為未讀（快捷中心 yw-quick-core.js）：只換列表上的字，頭像與頭像框照原名找
-        var Q = window.YWQuick, seen = (s.unread && s.unread[k]) || 0;
+        var seen = (s.unread && s.unread[k]) || 0;
         if (Q && ch.id) {
-          var rn = Q.nameOf(ch.id, ch.name), qc = Q.char(ch.id);
+          var qc=entries[ch.id]||{}, rn=Q.nameOf(ch.id,ch.name,qc);
           if (rn !== ch.name) full = room ? rn + ' · ' + c.title : rn;
           if (qc.emoji && !room) full += ' ' + qc.emoji;
           if (full !== ch.name) faceOf[full] = ch.name;
-          sig = Q.sigLine(ch.id, sig, { conv: c.id });
-          if (!seen && (Q.local().un || {})[c.id]) seen = 1;
+          sig = Q.sigLine(ch.id,sig,{conv:c.id,now:now},qc);
+          if (!seen && manual && manual[c.id]) seen = 1;
         }
         if (ch.name && room) faceOf[full] = ch.name;
         return { isGroup: c.type === 'group', room: room, key: k, id: c.id, name: full ? full : (inst.CH && inst.CH[k] && inst.CH[k].name) || 'TA', avatar: ch.avatar, sig: sig, chId: ch.id || '', last: last, ts: last ? last.ts : (Number(c.lastMessageAt) || 0), unread: seen, typing: s.typing === k, count: th.length, threads: th, pinned: !!c.pinned };
       }).sort(function (a, b) { return b.ts - a.ts; });
-      return window.WXM ? window.WXM.arrange(list, !!all) : list;
+      if(window.WXM)list=window.WXM.arrange(list,!!all);
+      if(paintLists)paintLists[scope]=list.slice();
+      return list;
     }
     // 一則訊息的摘要文字（列表預覽、搜尋結果）：圖片、語音、貼圖、紅包、轉帳、卡片各有自己的寫法
     function brief(m) {
@@ -204,10 +210,14 @@
     }
     function search(query) {
       var qq = query.trim(), lq = lc(qq), list = convs(true), L = inst.__live || {}, res = { q: qq, people: [], hits: {}, busy: !!W.live };
+      var Q=window.YWQuick, entries=Q&&Q.chars();
       list.forEach(function (c) {
         var ch = L.charOf && L.charOf[c.key], d = (ch && ch.data) || {}, core = d.tags && d.tags.core ? d.tags.core.join(' ') : '';
         var why = [c.sig, d.occupation, d.tagline, core, d.district].find(function (x) { return x && lc(x).indexOf(lq) >= 0; });
-        if (!why && window.YWQuick && c.chId && window.YWQuick.match(c.chId, ch.name, qq)) why = window.YWQuick.haystack(c.chId, ch.name).split('\n').find(function (x) { return lc(x).indexOf(lq) >= 0; }) || c.sig || ch.name;   // 別名、標籤、代號、原名也找得到
+        if(!why && Q && c.chId){
+          var fields=Q.haystack(c.chId,ch.name,entries[c.chId]||{});
+          if(lc(fields).includes(lq))why=fields.split('\n').find(function(x){return lc(x).includes(lq);}) || c.sig || ch.name;
+        }
         if (lc(c.name).indexOf(lq) >= 0 || why) res.people.push({ c: c, why: lc(c.name).indexOf(lq) >= 0 ? '' : why });
         c.threads.forEach(function (m) {
           if (m.from === 'sys') return;
@@ -780,7 +790,27 @@
       wear(el);
       if (LQ) LQ.after(k, el);
     }
-    function paint(force) { render(tab, force); badge(); if (CS) CS.navBuild(tab); }
+    function paint(force) {
+      if(foreground===false || inst.state?.view==='chat'){
+        forceList=forceList||force;
+        staleList=true;
+        return;
+      }
+      // Share a single projection only within this synchronous paint.
+      // A caller may order its own copy of the rows. Release the arrays
+      // immediately, including on error or a nested paint.
+      var previous=paintLists;
+      paintLists=Object.create(null);
+      staleList=false;
+      force=force||forceList;
+      forceList=false;
+      try{
+        render(tab,force);
+        if(tab==='inbox')window.WXM?.kit?.syncRows?.();
+        badge();
+        if(CS)CS.navBuild(tab);
+      }finally{paintLists=previous;}
+    }
     function badge() {
       var n = convs().reduce(function (a, c) { return a + c.unread; }, 0) + (friends?.count() || 0), b = nav.querySelector('[data-wx-tab="inbox"]'), bd = b.querySelector('.bd');
       if (n && !bd) { bd = document.createElement('span'); bd.className = 'bd'; b.appendChild(bd); }
@@ -923,19 +953,37 @@
       var sr = have[i].getBoundingClientRect(); scrubAt(sr.left + sr.width / 2, sr.top + sr.height / 2); setTimeout(scrubEnd, 500);
     });
 
-    // 資料變了就重畫（新訊息、未讀、正在輸入、播放進度）；聊天室打開時把分頁列藏起來
-    var lastKey = '';
-    function sigNow() {
-      var s = inst.state || {}, m = musicState();
-      var t = convs().map(function (c) { return c.key + ':' + c.count + ':' + c.unread + ':' + (c.typing ? 1 : 0) + (c.pinned ? 'p' : ''); }).join(',');
-      return [s.view, t, m && m.st.song ? (m.st.song.songId || m.st.song.name) + ':' + m.st.playing + ':' + Math.floor((m.st.at || 0) / 2) : '-', m ? m.caps.join('') : ''].join('|');
+    // Rebuild the visible list on committed changes only. Keep at most one
+    // scheduled frame, and never run the roster projection in a covered app
+    // or behind an open thread.
+    var foreground, pendingList=0, staleList=false, forceList=false;
+    var lastModel=null, lastTone=null, offMusic=null;
+    function requestList(){
+      staleList=true;
+      if(!foreground || pendingList || inst.state?.view==='chat')return;
+      pendingList=requestAnimationFrame(function(){
+        pendingList=0;
+        if(staleList)paint(false);
+      });
     }
-    setInterval(function () {
+    function committed(){
+      if(!foreground)return;
+      var s=inst.state||{};
       syncChat();
-      var k = sigNow();
-      if (k === lastKey) return;
-      lastKey = k; paint(false);
-    }, 700);
+      if(!lastTone || s.look!==lastTone.look || s.theme!==lastTone.theme || s.view!==lastTone.view){
+        lastTone={look:s.look,theme:s.theme,view:s.view};
+        tone();
+      }
+      if(s.view==='chat'){
+        lastModel=null;
+        return;
+      }
+      if(!lastModel || s.threads!==lastModel.threads || s.unread!==lastModel.unread ||
+         s.typing!==lastModel.typing || s.view!==lastModel.view || inst.__inboxGroups!==lastModel.groups){
+        lastModel={threads:s.threads,unread:s.unread,typing:s.typing,view:s.view,groups:inst.__inboxGroups};
+        requestList();
+      }
+    }
     // 進出聊天室：狀態一變就同步（不等輪詢），回列表時微信風格的畫面立刻在，原本的列表不會閃出來
     var chatOn = false, chatT = 0;
     function syncChat() {
@@ -945,20 +993,37 @@
       if (c) { layer.classList.add('wx-chatting'); chatT = setTimeout(function () { if (chatOn) layer.classList.add('wx-chat'); }, 560); }
       else { layer.classList.remove('wx-chat', 'wx-chatting'); if (MOVE) { panes[tab].firstChild.classList.add('wx-back'); setTimeout(function () { panes[tab].firstChild.classList.remove('wx-back'); }, 620); } }
     }
-    var origSet = inst.setState, toneT = 0;
-    if (typeof origSet === 'function' && !inst.__wxSet) {
-      inst.__wxSet = 1;
-      inst.setState = function () { var r = origSet.apply(inst, arguments); Promise.resolve().then(syncChat); requestAnimationFrame(syncChat); clearTimeout(toneT); toneT = setTimeout(tone, 120); return r; };
-    }
+    var afterUpdate=inst.componentDidUpdate;
+    inst.componentDidUpdate=function(){
+      var out=afterUpdate && afterUpdate.apply(this,arguments);
+      committed();
+      return out;
+    };
+    W.onVisibility(function(show){
+      foreground=show;
+      if(!show){
+        if(offMusic)offMusic();
+        offMusic=null;
+        lastModel=lastTone=null;
+        cancelAnimationFrame(pendingList);
+        pendingList=0;
+        clearTimeout(chatT);
+        if(chatOn)layer.classList.add('wx-chat');
+        return;
+      }
+      if(!offMusic && host && host.music && host.music.on){
+        offMusic=host.music.on(function(){
+          if(tab==='inbox')requestList();
+        });
+      }
+      committed();
+    });
     if (MOVE && W.loadFx) W.loadFx().then(function (FX) {
       if (!FX) return;
       if (FX.liquid && W.fxFlag('liquid')) { liq = FX.liquid(nav, { tabs: '[data-wx-tab]', pad: 3, inset: 3, onPick: function (i) { setTab(ORDER[i]); } }); nav.classList.add('wx-liq'); liq.set(Math.max(0, ORDER.indexOf(tab)), true); }
       if (FX.light && W.fxFlag('light')) FX.light(layer, '.wx-pane button, .wx-pane a, .wx-sheet button', {});
     });
-    if (host && host.music && host.music.on) {
-      var offMusic = host.music.on(function () { if (tab === 'inbox') paint(false); });
-      window.addEventListener('pagehide', function () { if (offMusic) { try { offMusic(); } catch (e) {} offMusic = null; } });   // 頁面關掉就退訂，外殼才不會一直抓著這一頁
-    }
+
     var css2 = document.createElement('style');
     css2.textContent = '.wx-chat > .wx-nav, .wx-chat > .wx-pane, .wx-chat > .wx-floor{visibility:hidden!important}';
     document.head.appendChild(css2);

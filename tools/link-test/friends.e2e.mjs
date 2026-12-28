@@ -40,6 +40,22 @@ async function open(a,width) {
   running.push(browser);
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',locale:'zh-TW'});
   const p=await ctx.newPage();
+  if(process.argv.includes('--inbox-resume')){
+    await ctx.addInitScript(()=>{
+      if(window===top)return;
+      const timers=new Set(), start=window.setInterval, stop=window.clearInterval;
+      window.inboxBeats=()=>timers.size;
+      window.setInterval=function(fn,ms,...args){
+        const id=start.call(this,fn,ms,...args);
+        if(ms===30000 && String(new Error().stack).includes('/os/friends.js'))timers.add(id);
+        return id;
+      };
+      window.clearInterval=function(id){
+        timers.delete(id);
+        return stop.call(this,id);
+      };
+    });
+  }
   p.setDefaultTimeout(10000);
   // Welcome and official notices can arrive after either client is already in Messages.
   const notice=p.locator('#ywn footer [data-n="close"]');
@@ -131,6 +147,42 @@ async function run(a,b) {
   await row(b).locator('.cs-badge').waitFor({timeout:4500});
   await a.chat.getByText('已送達',{exact:true}).first().waitFor();
   await image(b,'inbox');
+  if(process.argv.includes('--inbox-resume')){
+    // The current reader leaves Main without closing the live chat list.
+    // Its own list subscription should sleep. Shell notifications remain
+    // independent. The visible rows catch up on return.
+    await b.p.evaluate(()=>WarmthOS.nav('Widgets.dc.html',{}));
+    await b.p.waitForFunction(()=>WarmthOS.current==='Widgets');
+    await sleep(500);
+    const mainFrame=b.p.frames().find(f=>/\/os\/Main(?:\.dc)?\.html/.test(f.url()));
+    assert(mainFrame);
+    await mainFrame.waitForFunction(()=>inboxBeats()===0,null,{timeout:3000});
+    const listRequests=[];
+    b.p.on('request',r=>{
+      if(r.frame()===mainFrame && /\/rpc\/warmth_link_(rooms|requests)$/.test(r.url()))listRequests.push('read');
+    });
+    const message='切回聊天後，記得查看海邊的新照片';
+    await send(a,message);
+    await a.chat.getByText(message,{exact:true}).first().waitFor();
+    await sleep(800);
+    assert.equal(listRequests.length,0);
+    await b.p.evaluate(()=>WarmthOS.back());
+    await row(b).filter({hasText:message}).waitFor({timeout:12000});
+    await mainFrame.waitForFunction(()=>inboxBeats()===1,null,{timeout:3500});
+    await row(b).locator('.cs-badge').waitFor({timeout:4500});
+    for(let i=0;i<2;i++){
+      await b.p.evaluate(()=>WarmthOS.nav('Widgets.dc.html',{}));
+      await mainFrame.waitForFunction(()=>inboxBeats()===0,null,{timeout:4000});
+      await b.p.evaluate(()=>WarmthOS.back());
+      await mainFrame.waitForFunction(()=>inboxBeats()===1,null,{timeout:4000});
+      await row(b).filter({hasText:message}).waitFor({timeout:8000});
+    }
+    await row(b).click();
+    await b.chat.getByText(message,{exact:true}).first().waitFor();
+    await a.chat.getByText('已讀',{exact:true}).first().waitFor();
+    console.log('PASS covered inbox, resumed network preview, unread and read receipt');
+    return;
+  }
   await row(b).click();
   await b.chat.getByText('今天一起畫畫嗎？',{exact:true}).first().waitFor();
   await a.chat.getByText('已讀',{exact:true}).first().waitFor();

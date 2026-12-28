@@ -36,7 +36,7 @@ export async function prepare(page){
   await home(page)
 }
 export async function verify(page,build,restart){
-  const files=['os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/i18n.js',
+  const files=['os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/finder/shortcuts.mjs','os/i18n.js',
     'os/files.mjs','os/lifefile.js?v=20261221find','os/chat-scroll.js',
     'os/chat-ops.js','os/bridge.js','yw-files.js','os/Workspace.html','os/workspace.js','os/todo-core.js','os/todo-editor.css']
   const hashes=await page.evaluate(async({build,files})=>{

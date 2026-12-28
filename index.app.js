@@ -3279,12 +3279,27 @@ class FIA {
   messageRevision = 0;
   listRevision = 0;
   findRevision = 0;
+  // A local, payload-free invalidation. Listen only while a search needs
+  // the directory. One write transaction may touch hundreds of records.
+  watchDirectory(listener) {
+    const listeners=this.directoryListeners??=new Set();
+    listeners.add(listener);
+    return ()=>listeners.delete(listener);
+  }
   taskFindRevision = 0;
   agendaRevision = 0;
   roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false, values=null) {
     if (!deviceOnly) this.sqlChanged=true;
+    if (this.directoryListeners?.size && !this.directoryPending &&
+        (!sql || /\b(characters|conversations|rollback|attach|detach|vacuum)\b/i.test(sql))) {
+      this.directoryPending=true;
+      queueMicrotask(()=>{
+        this.directoryPending=false;
+        for(const notify of this.directoryListeners) { try { notify(); } catch {} }
+      });
+    }
     if (!sql || /\b(todos|yw_todo_revisions|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.taskFindRevision;
     if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
@@ -53480,6 +53495,11 @@ function ywExtensionService(e,h) {
   });
   return h.extensions;
 }
+function ywRelationScope(A){
+  const owner=ywSessionOwner(), epoch=Go(A), file=ywFileEpoch;
+  return ()=>owner===ywSessionOwner() && epoch===Go(A) && file===ywFileEpoch &&
+    !gF && !ywRestoreTransaction && ywBurstCurrent(A);
+}
 function ywCoreApp(e) {
   const api=new wU(), A=e.ctx;
   const run=fn=>async c=>{
@@ -53497,6 +53517,50 @@ function ywCoreApp(e) {
       return c.json({error:status===503?'unavailable':err.message},status);
     }
   };
+  // Shortcuts keep their existing, profile-scoped absolute mute deadlines.
+  // Revalidate them at the write, and again after the durable save. A late
+  // wake-up must never undo a later snooze or a permanent mute.
+  api.post('/api/core/mutes/expire',async c=>{
+    c.header('Cache-Control','private, no-store');
+    const valid=ywRelationScope(A), raw=A.db.raw, quick=globalThis.YWQuick;
+    const current=()=>valid() && !c.req.raw.signal?.aborted;
+    const stale=()=>c.json({error:'profile_changed'},409);
+    if(!current())return stale();
+    const body=await c.req.json().catch(()=>null);
+    if(!current())return stale();
+    const due=body?.due;
+    if(!Array.isArray(due) || !due.length || due.length>16 ||
+       !due.every(x=>Array.isArray(x) && x.length===2 && typeof x[0]==='string' && x[0].length>0 &&
+         x[0].length<=512 && Number.isSafeInteger(x[1]) && x[1]>0) ||
+       new Set(due.map(x=>x[0])).size!==due.length)
+      return c.json({error:'invalid_deadline'},400);
+    if(!JE || !ywLoadOk || !raw?.key || raw.inTx || !quick?.clearMutes)
+      return c.json({error:'unavailable'},503);
+    try {
+      const all=quick.chars(), now=Date.now();
+      const ready=due.filter(([id,end])=>end<=now && Object.hasOwn(all,id) && all[id]?.mu===end);
+      if(!ready.length)return c.json({cleared:0});
+      let changed=0;
+      A.db.tx(()=>{
+        for(const [id] of ready) {
+          const ch=zA(A.db,id);
+          if(ch?.data?.rel?.mute!==true)continue;
+          const rel={...ch.data.rel};
+          delete rel.mute;
+          sc(A,id,{data:{rel:ywRelN(rel)??null}});
+          ++changed;
+        }
+      });
+      try{globalThis.YWQuickHub?.reflectMute?.(ready.map(([id])=>id),false);}catch{}
+      if(changed)A.bus.publish({type:'refresh',scope:'characters'});
+      await raw.flush();
+      if(!current())return stale();
+      if(raw.saveFailed || !quick.clearMutes(ready))throw Error('save');
+      return c.json({cleared:changed});
+    }catch{
+      return current()?c.json({error:'save_failed'},503):stale();
+    }
+  });
   // Home search is local to the current file lease. The module runs on
   // demand. Its asynchronous message scan checks for aborts between batches.
   api.post('/api/core/find',async c=>{
@@ -56481,8 +56545,13 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/characters/:id/rel", async (c) => {
     // 關係管理：訊息免打擾 mute、暫停互動 pause（{ duration: 1h|6h|24h|3d|7d|30d|manual, autoResume }）、resume、限制互動 restrict { dm, voice, group, proactive }、
     // 隱藏角色 hidden、取消關注 unfollow、刪除好友 unfriend。免費、不限次數、不用 AI；角色不能改這份設定。
-    const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
+    const valid=ywRelationScope(A);
+    const E = await c.req.json().catch(() => null) ?? {};
+    if(!valid())return c.json({error:'帳號或存檔已變更，請重新開啟對話。'},409);
+    const d=zA(A.db,c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
+    if(E.muteForMs!==undefined && (E.mute!==true || !Number.isSafeInteger(E.muteForMs) ||
+       E.muteForMs<1 || E.muteForMs>30*86400000))return c.json({error:'免打擾時間不正確'},400);
     const r = { ...d.data.rel ?? {} }, now = A.now().getTime(), notes = [];
     for (const k of ["mute", "hidden", "unfollow"]) typeof E[k] == "boolean" && (E[k] ? r[k] = true : delete r[k]);
     if (typeof E.unfriend == "boolean") {
@@ -56500,9 +56569,30 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       for (const k of ["dm", "voice", "group", "proactive"]) typeof E.restrict[k] == "boolean" && (E.restrict[k] ? delete q[k] : q[k] = false);
       Object.keys(q).length ? r.restrict = q : delete r.restrict;
     }
-    const f = sc(A, d.id, { data: { rel: ywRelN(r) ?? null } });
+    const save=()=>sc(A,d.id,{data:{rel:ywRelN(r)??null}});
+    const q=globalThis.YWQuick, end=E.muteForMs?Date.now()+E.muteForMs:undefined;
+    let f;
+    if(typeof E.mute==='boolean' && (end || q?.char?.(d.id)?.mu)){
+      // Replacing a timed mute with a permanent one must cancel the old
+      // wake-up. Roll the role change back if the reminder cannot be saved.
+      const failed=Error('deadline_storage');
+      try{
+        f=A.db.tx(()=>{
+          const saved=save();
+          if(!q?.setChar?.(d.id,{mu:end}))throw failed;
+          return saved;
+        });
+      }catch(error){
+        if(error!==failed)throw error;
+        return c.json({error:'無法儲存免打擾設定。請確認本機儲存空間後再試。'},503);
+      }
+    }else f=save();
     for (const t of notes) ywSys(A, d, t);
-    return A.bus.publish({ type: "refresh", scope: "characters" }), c.json({ rel: f.data.rel ?? {}, state: ywRelOf(A, f) });
+    if(typeof E.mute==='boolean'){
+      try{globalThis.YWQuickHub?.reflectMute?.([d.id],!!f.data.rel?.mute);}catch{}
+    }
+    A.bus.publish({ type:"refresh", scope:"characters" });
+    return c.json({rel:f.data.rel??{},state:ywRelOf(A,f),...(E.muteForMs?{muteUntil:end}:{})});
   }), i.post("/api/characters/:id/reset", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = zA(A.db, c.req.param("id"));
     if (!d) return c.json({ error: "not found" }, 404);
