@@ -225,3 +225,24 @@ test('避開畫布外的已知連線，保留剛好擦到邊緣的線，第一�
   assert.deepEqual(stage.edgesIn(area, false).map(it=>it.edge.id), ['near']);
   assert.deepEqual(styled, ['near','fresh']);
 });
+
+test('移動預覽可跳過離開畫面的縮圖，靜止時兩層都恢復完整繪製範圍',()=>{
+  const stage=overview(), {s}=stage, seen=[];
+  s.dimmed=()=>false;
+  Object.assign(stage, {
+    boxes:[s.model.get('a0')], tops:[s.model.get('a1')], inks:[], queue:[],
+    edgesIn:()=>[], stillBox:id=>s.model.get(id),
+    look:n=>{seen.push(n.id);return {};}
+  });
+  const draw=()=>{
+    const area={x:0,y:0,w:100,h:100};
+    stage.paintUnder({},area,s.cam);
+    stage.paintOver({},area,s.cam);
+  };
+  stage.region.preview=true;
+  draw();
+  assert.deepEqual(seen,[]);
+  stage.region.preview=false;
+  draw();
+  assert.deepEqual(seen,['a0','a1']);
+});

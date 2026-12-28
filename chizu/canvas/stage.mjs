@@ -455,7 +455,8 @@ export class Stage {
     };
     this.boxes.forEach(collect);
     for(const id of this.queue)collect(model.get(id));
-    const wires = this.edgesIn(area, false), opt = { boxOf, area, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) };
+    // 靜止畫面的同色路徑要完整。改變整條路徑的邊界，會讓瀏覽器的邊緣平滑取樣不同。
+    const wires = this.edgesIn(area, false), opt = { boxOf, area: this.region?.preview ? area : null, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) };
     paintBoxes(ctx, frames, opt);
     this.paintWires(ctx, wires, cam);
     paintBoxes(ctx, boxes, opt);
@@ -464,7 +465,7 @@ export class Stage {
   paintOver(ctx, area, cam) {
     const { s } = this, inks = this.inks.filter((n) => (s.copying || !s.moving.has(n.id)) && !s.hiddenInk.has(n.id)), wires = this.edgesIn(area, true);
     const tops = this.tops.filter((n) => (s.copying || !s.moving.has(n.id)) && s.model.get(n.id) === n);
-    if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, area, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
+    if (tops.length) paintBoxes(ctx, tops, { boxOf: this.stillBox, area: this.region?.preview ? area : null, looks: this.look, zoom: cam.zoom, dimmed: (id) => s.dimmed(id) });
     if (inks.length) paintInk(ctx, inks, { theme: s.theme, boxOf: this.stillBox, dimmed: (id) => s.dimmed(id) });
     this.paintWires(ctx, wires, cam);
     return inks.length > 0 || wires.length > 0 || tops.length > 0;
