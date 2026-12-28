@@ -433,11 +433,20 @@
   // 同步排程：React 重渲染後 observer 回呼立刻補注入，不等 rAF
   function scheduleInject() { inject(); }
 
-  const observer = new MutationObserver(scheduleInject);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("hashchange", scheduleInject);
-  document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
-  scheduleInject();
+  if (document.currentScript) {
+    // 相容尚未更新、仍以一般 script 引入的外殼。
+    const observer = new MutationObserver(scheduleInject);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("hashchange", scheduleInject);
+    document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
+    scheduleInject();
+  } else {
+    window.addEventListener("warmth:city-draw", scheduleInject);
+    window.addEventListener("warmth:city-exit", () => {
+      clearTimeout(onInput.t);
+      S.root = S.tabBtn = null;
+    });
+  }
 
   /* ---------- 偵錯掛點（測試用） ---------- */
   window.__warmthCloset = {

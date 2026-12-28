@@ -215,7 +215,8 @@
     S.stage.classList.remove("on");
     S.stage.classList.toggle("answered", !!answered);
     const el = S.stage;
-    setTimeout(() => {
+    clearTimeout(S.closing);
+    S.closing = setTimeout(() => {
       el.hidden = true;
       el.classList.remove("answered");
       if (S.fixture) { S.fixture = false; S.enc = null; }
@@ -246,7 +247,7 @@
     real.click(); // 轉發給 neon-rpg 的 answerEncounter → /api/world/answer
     // 等待真實偶遇卡消失（refresh 後 pending 清空）；逾時則恢復可操作
     const t0 = performance.now();
-    const timer = setInterval(() => {
+    const timer = S.answerTimer = setInterval(() => {
       const gone = !S.encBox || S.encBox.hidden || !S.encBox.querySelector("[data-enc-opt]");
       if (gone) {
         clearInterval(timer);
@@ -340,9 +341,26 @@
     version: "1.0.0",
   };
 
-  const observer = new MutationObserver(scheduleInject);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("hashchange", scheduleInject);
-  document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
-  scheduleInject();
+  if (document.currentScript) {
+    // 相容尚未更新、仍以一般 script 引入的外殼。
+    const observer = new MutationObserver(scheduleInject);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("hashchange", scheduleInject);
+    document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
+    scheduleInject();
+  } else {
+    window.addEventListener("warmth:city-draw", scheduleInject);
+    window.addEventListener("warmth:city-exit", () => {
+      S.mo?.disconnect();
+      S.mo = S.encBox = null;
+      clearTimeout(openTimer);
+      clearTimeout(S.closing);
+      clearInterval(S.answerTimer);
+      clearInterval(S.typeTimer);
+      S.sending = S.fixture = false;
+      S.enc = S.npc = S.place = null;
+      if (S.stage) { S.stage.hidden = true; S.stage.classList.remove("on"); }
+      if (S.chip) S.chip.hidden = true;
+    });
+  }
 })();

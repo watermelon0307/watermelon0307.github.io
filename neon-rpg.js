@@ -844,10 +844,11 @@
       barEl.style.width = Math.min(100, (game.taps / target) * 100) + "%";
       if (game.taps >= target) finish(true);
     });
-    wrap.querySelector("[data-fx]").addEventListener("click", () => {
+    game.cancel = () => {
       game.dead = true;
       cleanup();
-    });
+    };
+    wrap.querySelector("[data-fx]").addEventListener("click", game.cancel);
   }
 
   /* ---------- 偶遇回覆 ---------- */
@@ -991,9 +992,18 @@
     requestAnimationFrame(inject);
   }
 
-  const observer = new MutationObserver(scheduleInject);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("hashchange", scheduleInject);
-  document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
-  scheduleInject();
+  if (document.currentScript) {
+    // 相容尚未更新、仍以一般 script 引入的外殼。
+    const observer = new MutationObserver(scheduleInject);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("hashchange", scheduleInject);
+    document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
+    scheduleInject();
+  } else {
+    window.addEventListener("warmth:city-draw", scheduleInject);
+    window.addEventListener("warmth:city-exit", () => {
+      S.focus?.cancel?.();
+      S.root = null;
+    });
+  }
 })();

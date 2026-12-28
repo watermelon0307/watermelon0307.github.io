@@ -254,7 +254,7 @@
   }
 
   function startLoop() {
-    if (S.running) return;
+    if (S.running || !S.active || document.hidden || !S.wrap?.isConnected) return;
     S.running = true;
     S.raf = requestAnimationFrame(loop);
   }
@@ -334,9 +334,11 @@
         fetchWorld(true);
       }
     };
-    new MutationObserver((muts) => {
+    S.logObserver?.disconnect();
+    S.logObserver = new MutationObserver((muts) => {
       for (const mu of muts) for (const n of mu.addedNodes) scan(n);
-    }).observe(log, { childList: true, subtree: true });
+    });
+    S.logObserver.observe(log, { childList: true, subtree: true });
   }
 
   /* ---------- 視圖切換 ---------- */
@@ -448,6 +450,7 @@
       fetchWorld(true).then(() => { renderA11yList(); resize(); });
     });
 
+    S.ro?.disconnect();
     S.ro = new ResizeObserver(() => { if (S.active) resize(); });
     S.ro.observe(host);
 
@@ -503,9 +506,23 @@
     version: "1.0.0",
   };
 
-  const observer = new MutationObserver(scheduleInject);
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener("hashchange", scheduleInject);
-  document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
-  scheduleInject();
+  if (document.currentScript) {
+    // 相容尚未更新、仍以一般 script 引入的外殼。
+    const observer = new MutationObserver(scheduleInject);
+    observer.observe(document.documentElement, { childList: true, subtree: true });
+    window.addEventListener("hashchange", scheduleInject);
+    document.addEventListener("DOMContentLoaded", scheduleInject, { once: true });
+    scheduleInject();
+  } else {
+    window.addEventListener("warmth:city-draw", scheduleInject);
+    window.addEventListener("warmth:city-exit", () => {
+      stopLoop();
+      clearTimeout(showError.t);
+      S.ro?.disconnect();
+      S.logObserver?.disconnect();
+      S.logObserver = S.ro = S.errBox = null;
+      S.markers = [];
+      S.wrap = S.host = S.canvas = S.ctx = S.toggle = null;
+    });
+  }
 })();

@@ -104,12 +104,17 @@
     requestAnimationFrame(enhanceCity);
   }
 
-  const observer = new MutationObserver(scheduleEnhancement);
-  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ui"] });
-  window.addEventListener("hashchange", scheduleEnhancement);
-  document.addEventListener("click", (event) => {
-    if (event.target.closest(".city-tools")) setTimeout(scheduleEnhancement, 0);
-  });
-  document.addEventListener("DOMContentLoaded", scheduleEnhancement, { once: true });
-  scheduleEnhancement();
+  if (document.currentScript) {
+    // 相容尚未更新、仍以一般 script 引入的外殼。
+    const observer = new MutationObserver(scheduleEnhancement);
+    observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-ui"] });
+    window.addEventListener("hashchange", scheduleEnhancement);
+    document.addEventListener("click", (event) => {
+      if (event.target.closest(".city-tools")) setTimeout(scheduleEnhancement, 0);
+    });
+    document.addEventListener("DOMContentLoaded", scheduleEnhancement, { once: true });
+    scheduleEnhancement();
+  } else {
+    window.addEventListener("warmth:city-draw", scheduleEnhancement);
+  }
 })();

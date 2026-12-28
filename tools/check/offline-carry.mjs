@@ -195,7 +195,7 @@ const layout=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+lo
 // when the old app never opened these screens or used this provider.
 const script=await readFile(new URL('index.app.js',root),'utf8');
 const routes=[...script.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
-assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs']);
+assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs','os/classic/city.mjs']);
 const uiFiles=[];
 for(const [,path,vars] of routes){
   const body=await readFile(new URL(path,root));

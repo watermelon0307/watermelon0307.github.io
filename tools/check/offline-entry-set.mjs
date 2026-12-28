@@ -4,6 +4,7 @@ export const entryFiles = Object.freeze([
   'os/classic/characters.mjs',
   'os/classic/daily.mjs',
   'os/classic/personal.mjs',
+  'os/classic/city.mjs',
   'yw-angel.js',
   'yw-angel-room.js',
   'os/models/anthropic.mjs'
