@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extractArticle, readDate, pageLang } from '../../chizu/fmt/readable.mjs';
+import { blocksToText } from '../../chizu/fmt/blocks.mjs';
 
 const P = (...list) => list.map((s) => `<p>${s}</p>`).join('\n');
 const NAV = '<nav class="site-nav"><ul><li><a href="/">首頁</a></li><li><a href="/life">生活</a></li><li><a href="/tech">科技</a></li><li><a href="/food">美食</a></li></ul></nav>';
@@ -166,6 +167,29 @@ test('怪輸入不會丟例外', () => {
     assert.ok(Array.isArray(r.blocks)); assert.equal(typeof r.text, 'string');
   }
   assert.equal(extractArticle('<title>只有標題</title><p>短短一句話。</p>', '').text, '短短一句話。');
+});
+
+test('重複段落、同名連結、表格和圖片都保留，換頁後依新網址重算', () => {
+  const html = '<html><body><article>' +
+    '<p>先確認帳單，再從<a href="/first">查看</a>比對相同欄位和日期。這一句有足夠的內容用來測試。</p>'.repeat(2) +
+    '<p>同樣的文字也可以從<a href="/second" title="另一份文件">查看</a>開啟另一份說明，並保留<strong>粗體</strong>。</p>' +
+    '<p>原樣寫下 [A1]、**重點**、50% 和 &lt;x&gt;，以及<a href="/first">再次開啟</a>。</p>' +
+    '<table><tr><th>欄位</th><th>說明</th></tr><tr><td>日期</td><td><a href="day">查日期</a></td></tr></table>' +
+    '<p><img src="card.png" alt="我的相片"></p><aside>廣告</aside>' +
+    '<p>最後再看<a href="javascript:void(0)">普通文字</a>，核對完成後關閉頁面。</p>' +
+    '<h2>延伸閱讀</h2><p><a href="/noise">其他文章</a></p></article></body></html>';
+  for (const base of ['https://a.example', 'https://b.example']) {
+    const r = extractArticle(html, base + '/docs/book');
+    assert.deepEqual(r.links, [{ url: base + '/first', text: '查看' }, { url: base + '/second', text: '查看' }, { url: base + '/docs/day', text: '查日期' }]);
+    assert.deepEqual(r.images, [{ url: base + '/docs/card.png', alt: '我的相片' }]);
+    assert.equal(r.text.split('先確認帳單').length, 3);
+    assert.equal(r.text, blocksToText(r.blocks));
+    assert.ok(r.text.includes('[A1]、**重點**、50% 和 <x>'));
+    assert.ok(r.text.includes('日期\t查日期'));
+    assert.ok(r.blocks[2].content.includes('另一份文件') && r.blocks[2].content.includes('**粗體**'));
+    assert.doesNotMatch(r.text, /廣告|延伸閱讀|其他文章/);
+    assert.ok(r.text.includes('普通文字'));
+  }
 });
 
 test('1 MB 以上的長網頁也很快', () => {

@@ -110,3 +110,55 @@ test('不同工作表不靠欄位位置猜測格式，沒有標題或順序不�
   const rows=await statement(file(november,december),{choose:combine});
   assert.deepEqual(rows.map(r=>r[1]),['商家','車站','甜點,工房']);
 });
+
+test('確認後依欄名對齊，跨月份退款、原始列號、幣別和公式金額不受排列影響',async()=>{
+  const a={name:'消費',cells:{A1:'日期',B1:'名稱',C1:'收支',D1:'金額',E1:'幣別',F1:'交易編號',G1:'原交易編號',H1:'交易狀態',
+    A4:'2026-11-29',B4:'外套',C4:'支出',D4:25,E4:'USD',F4:'0007',H4:'已退款'}};
+  const b={name:'異序退款',cells:{A1:'請核對明細',A3:' 幣別 ',B3:'交易狀態',C3:'金額',D3:'名稱',E3:'收支',F3:'原交易編號',G3:'交易編號',H3:'日期',
+    A8:'USD',B8:'成功',C8:'=5+20',D8:'退回外套',E8:'退款',F8:'0007',G8:'0032',H8:'2026-12-17',
+    A10:'USD',B10:'取消',C10:17,D10:'鞋子',E10:'支出',G10:'0051',H10:'2026-12-20'}};
+  const c={...b,name:'另一張',cells:{...b.cells,A8:'JPY',C8:1200,D8:'雨傘',E8:'支出',F8:'',G8:'0077'}};
+  const batch=await statement(file(a,b,hidden,c),{choose:(pages,merge)=>{
+    assert.throws(()=>merge(pages),e=>e.canAlign===true&&e.message.includes('順序不同'));
+    const first=merge(pages,{align:true});
+    assert.deepEqual(pages[1].read()[1],['USD','成功','25','退回外套','退款','0007','0032','2026/12/17']);
+    assert.deepEqual(merge(pages,{align:true}),first);
+    assert.throws(()=>merge(pages),/順序不同/);
+    return first;
+  }});
+  assert.deepEqual(batch.alignment.aligned.map(a=>a.index),[1,2]);
+  assert.deepEqual(batch.alignment.aligned[0].order,[7,3,4,2,0,6,5,1]);
+  assert.equal(batch.skipped,2);
+  assert.deepEqual(batch.slice(1).map(r=>r.excelSource),['消費 第 4 列','異序退款 第 8 列','另一張 第 8 列']);
+  assert.deepEqual(batch.slice(1).map(r=>r.slice(1,7)),[
+    ['外套','支出','25','USD','0007',''],['退回外套','退款','25','USD','0032','0007'],['雨傘','支出','1200','JPY','0077','']
+  ]);
+  assert.doesNotMatch(JSON.stringify(batch),/excelSource|異序退款|alignment|excelColumns|私人|鞋子/);
+});
+
+test('對齊前核對所有表，缺欄、空白、重名或近似字不猜測對應',async()=>{
+  const order={...december.cells,A1:'商家',B1:'交易日期',A2:'筆記本',B2:'2026-12-28'};
+  for(const patch of [{E1:'',E2:''},{B1:'日期'},{E1:''},{D1:'商家'},{B1:'交易日期',E1:'交易日期'},{E1:'手續費'},{F1:'額外欄位'}]){
+    await statement(file(november,{name:'調序',cells:order},{name:'待核對',cells:{...order,...patch}}),{choose:(pages,merge)=>{
+      for(const align of [false,true])assert.throws(()=>merge(pages,{align}),e=>!e.canAlign&&/欄位名稱/.test(e.message));
+      assert.throws(()=>merge(pages.slice(0,2)),e=>e.canAlign===true);
+    }});
+  }
+});
+
+test('前言同一格提到日期及金額時，仍使用真正的表頭與原始列號',async()=>{
+  const other={name:'補登',cells:{
+    B2:'試讀資料 · 金額在 B 欄，交易日期在 D 欄。請先核對。',
+    B6:'金額',C6:'商家',D6:'交易日期',E6:'交易編號',F6:'備註',
+    B8:65,C8:'下午茶',D8:'2026-12-26',E8:'0123'
+  }};
+  const single=await statement(file(other));
+  assert.deepEqual(single[0],['金額','商家','交易日期','交易編號','備註']);
+  assert.equal(single[1].excelSource,'補登 第 8 列');
+  const merged=await statement(file(november,other),{choose:(pages,combine)=>combine(pages,{align:true})});
+  assert.deepEqual(merged[2],['2026/12/26','下午茶','65','0123','']);
+  assert.equal(merged[2].excelSource,'補登 第 8 列');
+  const csv=await statement(new File(['交易日期和金額請先核對\n交易日期,商家,金額\n2026-12-26,下午茶,65'],'帳單.csv'));
+  assert.deepEqual(csv[0],['交易日期','商家','金額']);
+  assert.equal(csv[1].sourceRow,3);
+});

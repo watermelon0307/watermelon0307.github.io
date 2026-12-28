@@ -4,7 +4,7 @@ import { CalcError, DateValue, isError, toPlain } from './values.mjs';
 import { MAX_COLS, MAX_ROWS, cellName, inRange, needRange, overlaps, parseRange, parseRef, quoteSheet, rangeName, readName } from './refs.mjs';
 import { SheetError, axisOf, boxOf, lineIndex, lineSpan, packList, packSpans, unpackList, unpackSpans } from './spans.mjs';
 import { FormulaError } from './lexer.mjs';
-import { compile, refName, retarget, rewriteRefs } from './parser.mjs';
+import { compile, columnCompiler, refName, retarget, rewriteRefs } from './parser.mjs';
 import { Cell, Graph, Links } from './graph.mjs';
 import { formatValue } from './numfmt.mjs';
 import { inputText, parseInput, readRaw } from './input.mjs';
@@ -192,7 +192,8 @@ export class Sheet {
     this.fit(this.lines.length, this.wide);
   }
   fillCells(cells) {
-    const put = (row, col, raw) => { if (raw !== null && raw !== undefined && raw !== '') this.setContent(this.reach(row, col), raw); };
+    const readFormula = columnCompiler();
+    const put = (row, col, raw) => { if (raw !== null && raw !== undefined && raw !== '') this.setContent(this.reach(row, col), raw, readFormula); };
     if (Array.isArray(cells)) { cells.forEach((line, r) => line.forEach((v, c) => put(r, c, typeof v === 'string' ? parseInput(v).raw : v))); return; }
     for (const key in cells) { const p = readName(key); if (p) put(p[0], p[1], cells[key]); }
   }
@@ -251,10 +252,10 @@ export class Sheet {
   }
 
   /** 換內容但不通知別人；載入與大量搬動時用。 */
-  setContent(cell, raw) {
+  setContent(cell, raw, readFormula) {
     cell.raw = raw; cell.code = null;
     if (typeof raw === 'string' && raw[0] === '=' && raw.length > 1) {
-      try { cell.code = compile(raw); cell.value = null; } catch (e) {
+      try { cell.code = readFormula ? readFormula(raw, cell) : compile(raw); cell.value = null; } catch (e) {
         if (!(e instanceof FormulaError)) throw e;
         cell.value = Object.assign(new CalcError('#ERROR!', e.message), { pos: e.pos, end: e.end });
       }
@@ -305,7 +306,12 @@ export class Sheet {
   value(ref) { const { row, col } = this.at(ref); return toPlain(this.typed(row, col)); }
   /** 畫面上看到的字。 */
   display(ref) { const { row, col } = this.at(ref); return this.textAt(row, col); }
-  textAt(row, col) { return formatValue(this.typed(row, col), this.styleAt(row, col).num).text; }
+  textAt(row, col) { this.book.recalc(); return this.calculatedText(row, col); }
+  /** 整批讀取前需先 book.recalc()，期間不可編輯，以免每格都檢查整份活頁簿。 */
+  calculatedText(row, col) {
+    const value = this.peek(row, col)?.value;
+    return value == null ? '' : formatValue(value, this.styleAt(row, col).num).text;
+  }
   /** 編輯框裡的字，再打一次會得到同樣的內容。 */
   editText(ref) { const { row, col } = this.at(ref); return inputText(this.peek(row, col)?.raw ?? null, this.styleAt(row, col).num); }
   /** 這格的錯誤 → { code, message, pos?, end? }，沒有錯誤回 null。 */
@@ -316,7 +322,7 @@ export class Sheet {
   grid(range, fn) { const b = this.clip(range), out = []; this.book.recalc(); for (let r = b.r1; r <= b.r2; r++) { const line = []; for (let c = b.c1; c <= b.c2; c++) line.push(fn(r, c)); out.push(line); } return out; }
   /** 一塊範圍的結果、文字或存檔內容，都是二維陣列。 */
   values(range) { return this.grid(range, (r, c) => toPlain(this.peek(r, c)?.value ?? null)); }
-  texts(range) { return this.grid(range, (r, c) => this.textAt(r, c)); }
+  texts(range) { return this.grid(range, (r, c) => this.calculatedText(r, c)); }
   raws(range) { return this.grid(range, (r, c) => this.peek(r, c)?.raw ?? null); }
   /** 誰用到這一格、這一格用到誰，給畫面畫箭頭。 */
   trace(ref) {

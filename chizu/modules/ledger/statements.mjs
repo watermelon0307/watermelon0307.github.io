@@ -5,15 +5,23 @@ import { jsonRows,mapFields } from './columns.mjs';
 import { parseDelimited } from '../../calc/delimited.mjs';
 
 const clean = x => String(x ?? '').replace(/^\uFEFF/,'').trim();
-const header = row => row.some(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c)) && row.some(c=>/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));
+// 帳單前言有時會在同一格說明「日期和金額」。分屬兩欄才可能是交易表頭。
+function header(row){
+  const date=row.findIndex(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c));
+  return date>=0&&row.some((c,i)=>i!==date&&/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));
+}
+function readRow(row,order,line){
+  const values=order?order.map(col=>clean(row[col])):row.map(clean);
+  // 先定位再排除空白或未付款的交易。預覽中仍可回到表格原本的位置。
+  if(row.excelSource)Object.defineProperty(values,'excelSource',{value:row.excelSource});
+  else if(line)Object.defineProperty(values,'sourceRow',{value:line});
+  return values;
+}
 export function table(rows,offset=0) {
-  const at=Math.max(rows.slice(0,100).findIndex(header),0), [head,...body]=rows.slice(at).map((r,i)=>{
-    const values=r.map(clean);
-    if(r.excelSource)Object.defineProperty(values,'excelSource',{value:r.excelSource});
-    // 先定位再排除空白或未付款的交易。預覽中仍可回到表格原本的位置。
-    else if(i&&Number.isSafeInteger(offset))Object.defineProperty(values,'sourceRow',{value:offset+at+i+1});
-    return values;
-  });
+  const at=Math.max(rows.slice(0,100).findIndex(header),0);
+  return transactions(rows.slice(at).map((r,i)=>readRow(r,null,i&&Number.isSafeInteger(offset)?offset+at+i+1:0)));
+}
+function transactions([head,...body]){
   if (!head) return [];
   if(head.length>256)throw Error('請先移除額外欄位，保留帳單明細再匯入。');
   const profile=layoutOf(head);
@@ -39,20 +47,41 @@ export function table(rows,offset=0) {
   return out;
 }
 export {pdfTable} from './pdf-table.mjs';
-// 先合併使用者指定的原始交易列，再處理狀態和退款。分開處理會漏掉跨月份的原單。
-export function combineStatements(pages){
-  const combined=[];
-  for(const page of pages){
+// 只接受完全相同的欄名。空白或重複時，無法可靠判斷哪一欄才是原幣或扣款。
+function columnOrder(first,head){
+  if(first.length===head.length&&first.every((name,i)=>name===head[i]))return null;
+  const index=new Map(head.map((name,i)=>[name,i]));
+  if(index.size!==head.length||new Set(first).size!==first.length||index.has('')||first.includes(''))
+    throw Error('欄位名稱空白或重複，請分開匯入。');
+  if(first.length!==head.length||first.some(name=>!index.has(name)))
+    throw Error('欄位名稱不同，請取消選取或分開匯入。');
+  return first.map(name=>index.get(name));
+}
+
+// 先核對全部工作表，經確認才重新排列交易。沿用原始列號，不能改到下次重選時的快取。
+// 合併後才處理狀態和退款，以免漏掉跨月份的原單。
+export function combineStatements(pages,{align=false}={}){
+  let first;
+  const aligned=[];
+  const parts=pages.map((page,index)=>{
     const rows=page.read(values=>values);
     const at=rows.slice(0,100).findIndex(header);
     if(at<0)throw Error('合併前請確認每張表都有日期和金額欄位。');
     const head=rows[at].map(clean);
-    if(!combined.length)combined.push(head);
-    else if(combined[0].length!==head.length||head.some((c,i)=>c!==combined[0][i]))
-      throw Error('欄位名稱或順序不同，請取消選取或分開匯入。');
-    for(let i=at+1;i<rows.length;i++)combined.push(rows[i]);
+    first??=head;
+    const order=columnOrder(first,head);
+    if(order)aligned.push({index,order,columns:rows.excelColumns});
+    return {rows,at,order};
+  });
+  if(!first)return [];
+  if(aligned.length&&!align)throw Object.assign(Error('欄位順序不同，但欄名一致。'),{canAlign:true});
+  const combined=[first];
+  for(const {rows,at,order} of parts){
+    for(let i=at+1;i<rows.length;i++)combined.push(readRow(rows[i],order,combined.length+1));
   }
-  return table(combined);
+  const result=transactions(combined);
+  if(aligned.length)Object.defineProperty(result,'alignment',{value:{target:parts[0].rows.excelColumns,aligned}});
+  return result;
 }
 export async function statement(file,{choose}={}) {
   if (file.size>25000000) throw new Error('附件超過 25 MB，請先分段。');
@@ -97,7 +126,7 @@ export async function statement(file,{choose}={}) {
   const lines=text.split(/\r?\n/), first=lines.slice(0,100).findIndex(l=>header(l.split(/[,;\t]/)));
   return table(parseDelimited(first>0?lines.slice(first).join('\n'):text).rows,Math.max(0,first));
 }
-export function separate(entries,existing) {
+export function separate(entries,existing,categoryTitles) {
   const signature=e=>JSON.stringify([e.bookId||'',e.date,e.type,!!e.refundOf,Number(e.amount),e.currency,e.account||'',e.to||'',e.targetCur||'',e.targetAmount||0,clean(e.title).replace(/^'(?=[=+@-])/,'').toLowerCase(),clean(e.shop)]);
   const reference=e=>e.reference&&JSON.stringify([e.bookId||'',e.currency,e.reference,e.type,!!e.refundOf]);
   const keys=new Map(),refs=new Set(),fresh=[],repeats=[],converted=postingIndex(existing);
@@ -107,7 +136,12 @@ export function separate(entries,existing) {
     // 兩筆都有明確且不同的交易編號時，視為不同筆購買。
     keys.set(k,!ref||keys.get(k)==='unsigned'?'unsigned':'signed');
   };
-  existing.forEach(register);
+  existing.forEach(e=>{
+    register(e);
+    // 舊匯入批次可能只存了分類。保留空名稱的比對，同時識別原來的同名欄位。
+    const title=categoryTitles&&!e.title&&e.category&&e.batchId&&categoryTitles.get(e.type+'|'+e.category);
+    if(title)register({...e,title});
+  });
   for(const item of entries){
     const key=signature(item);
     (converted(item)?.length!==0||refs.has(reference(item))||keys.get(key)==='unsigned'||(!item.reference&&keys.has(key))?repeats:fresh).push(item);

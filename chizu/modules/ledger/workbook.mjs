@@ -16,17 +16,19 @@ function readPage(sheet,usage,name){
   if(!usage&&used.size>256)throw Error('欄位超過 256 欄，請先移除多餘的欄位。');
   const cols=[...used].sort((a,b)=>a-b);
   if(usage&&lines.length*cols.length>8000000)throw Error('用量檔過大，請分成每份 8 MB、50,000 列以內。');
-  // textAt 保留儲存格顯示的日期、幣別和前置零。另傳原列號，方便回到 Excel 核對。
+  // 整張表已在上方算完，直接取顯示值，保留日期、幣別和前置零。另傳原列號，方便回到 Excel 核對。
   let length=0;
   const rows=lines.map(line=>{
     const row=cols.map(c=>{
-      const text=sheet.textAt(line-1,c);
+      const text=sheet.calculatedText(line-1,c);
       if(usage&&(length+=text.length+1)>8000000)throw Error('用量檔過大，請分成每份 8 MB、50,000 列以內。');
       return text;
     });
     if(!usage)Object.defineProperty(row,'excelSource',{value:name+' 第 '+line+' 列'});
     return row;
   });
+  // 對齊欄名時須保留真正的 Excel 欄號，包含略過隱藏欄造成的間隔。
+  if(!usage)Object.defineProperty(rows,'excelColumns',{value:cols});
   return {rows,lines,size:lines.length*cols.length};
 }
 

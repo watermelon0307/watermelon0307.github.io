@@ -234,14 +234,14 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
   const existing=inBook(config.bookId),waiting=draftsIn(config.bookId),day=currentDay();
   // 欄位輸入到一半也保留可核對的交易與幣別，避免輸入框跟著消失。
   const rates=Object.fromEntries(Object.entries(config.rates).filter(([,v])=>validRate(v)));
-  const {out:parsed,bad,problems,error,sources,positions,signed}=useMemo(()=>{
+  const {out:parsed,bad,problems,error,sources,positions,signed,categoryTitles}=useMemo(()=>{
     if(!visible)return {};
     try{return toEntries(rows,map,{...config,rates},{edits});}
     catch(e){return {out:[],bad:0,problems:[],error:e.message};}
   },[rows,map,config,edits,visible,store.all('account').map(a=>a.id+a.version).join(),eligible.map(b=>b.id+b.version).join()]);
   if(!visible)return null;
   if(error)return html`<p role="alert">${error}</p>`;
-  const repeats=new Set(separate(parsed,[...existing,...waiting]).repeats), on=i=>manual[positions[i]]??!repeats.has(parsed[i]);
+  const repeats=new Set(separate(parsed,[...existing,...waiting],categoryTitles).repeats), on=i=>manual[positions[i]]??!repeats.has(parsed[i]);
   const selected=parsed.map((e,i)=>{
     const cat=cats[positions[i]];
     return cat?.type===(e.refundOf?'out':e.type)?{...e,category:cat.id}:e;

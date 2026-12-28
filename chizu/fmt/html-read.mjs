@@ -5,7 +5,7 @@
 //     opts.trusted   true：內容是芝芝自己複製出來的，按鈕區塊可以保留要執行的動作
 //     opts.skip(節點) → true 就整個略過（抽正文時用）
 import { newBlock, MAX_INDENT } from './blocks.mjs';
-import { tokensToInline } from './inline-write.mjs';
+import { tokensToInline, paragraphContent } from './inline-write.mjs';
 import { tokensText, parseWiki } from './inline.mjs';
 import { parseHtml, find, findAll, textOf, styleOf, hasClass, walkTree } from './html-parse.mjs';
 import { isCJK, isSafeSrc } from './chars.mjs';
@@ -61,7 +61,7 @@ export class HtmlReader {
       this.push(type, { ...fields, indent, content: tokensToInline(type === 'checkbox' && fields.checked ? unstrike(tokens) : tokens) });
       return;
     }
-    const content = tokensToInline(tokens);
+    const content = paragraphContent(tokens);
     if (!content.trim()) return;
     if (f.quote) { f.quote.content += (f.quote.content ? '\n\n' : '') + content; return; }
     this.push('paragraph', { ...align, content, indent: Math.min(MAX_INDENT, f.indent + (this.shift || 0)) });
@@ -104,6 +104,7 @@ export class HtmlReader {
   }
 
   marks(node, m) {
+    if (!node.attrs.style && !node.attrs.class && node.tag !== 'font' && !MARK_TAGS[node.tag]) return m;
     const css = styleOf(node), a = node.attrs, next = { ...m }, tag = node.tag;
     const own = MARK_TAGS[tag], mine = tag === 'span' && /(?:^|\s)(c|bg)-([a-z]+)(?:\s|$)/.exec(a.class || '');
     if (mine && isColorName(mine[2])) next[mine[1] === 'c' ? 'color' : 'bg'] = mine[2];         // blocksToHtml 匯出的顏色
@@ -468,8 +469,8 @@ function trimTokens(list) {
   while (out.length && !leafText(out[0]).trim()) out.shift();
   while (out.length && !leafText(out[out.length - 1]).trim()) out.pop();
   if (!out.length) return out;
-  out[0] = mapFirst(out[0], (s) => s.replace(/^\s+/, ''));
-  out[out.length - 1] = mapLast(out[out.length - 1], (s) => s.replace(/\s+$/, ''));
+  if (/^\s/.test(leafText(out[0]))) out[0] = mapFirst(out[0], (s) => s.replace(/^\s+/, ''));
+  if (/\s$/.test(leafText(out[out.length - 1]))) out[out.length - 1] = mapLast(out[out.length - 1], (s) => s.replace(/\s+$/, ''));
   return out;
 }
 const mapFirst = (k, fn) => (k.children ? { ...k, children: k.children.map((c, i) => (i ? c : mapFirst(c, fn))) } : k.t === 'text' ? mapLeaf(k, fn) : k);

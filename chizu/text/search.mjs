@@ -73,18 +73,35 @@ export class SearchIndex {
 
   #reindex(n, was, doc) {
     this.bodies.delete(n);
-    const oldWords = new Set(), words = new Set();
+    const oldWords = new Set(), words = new Set(), kept = [];
     for (const field of FIELDS) {
       const post = this.post[field], from = was ? fieldText(was, field) : '', to = doc ? fieldText(doc, field) : '';
       if (from === to) {
-        // 欄位未變動就不用再比對每個索引詞。英文單字可能跨欄重複，文件計數仍要包含這裡。
-        if (from) eachTerm(fold(from), (key, isWord) => { if (isWord) { oldWords.add(key); words.add(key); } });
+        if (from) kept.push(post);
         continue;
       }
-      const before = from ? termsOf(from, oldWords) : NONE, after = to ? termsOf(to, words) : NONE;
-      for (const [key, count] of after) if (before.get(key) !== count) { if (!putPosting(post, key, n, Math.min(count, MAX_TF))) this.#noteHead(key); }
-      for (const key of before.keys()) {
-        if (after.has(key) || !dropPosting(post, key, n)) continue;
+      // 新資料接在最後時，該欄位一定沒有舊的文件編號。邊切詞邊追加，
+      // 重複詞只增加清單尾端的次數，不必先另建整份文件的詞頻表。
+      if (!from && n === this.docs.length - 1) {
+        const base = n * 16;
+        eachTerm(fold(to), (key, isWord) => {
+          if (isWord) words.add(key);
+          const list = post.get(key);
+          if (!list) { post.set(key, [base + 1]); this.#noteHead(key); return; }
+          const end = list.length - 1;
+          if (list[end] < base) list.push(base + 1);
+          else if (list[end] < base + MAX_TF) list[end]++;
+        });
+        continue;
+      }
+      const changes = termChanges(from, to, oldWords, words);
+      for (const [key, packed] of changes) {
+        const tf = tfOf(packed);
+        if (tf) {
+          if ((packed >>> 4) !== tf && !putPosting(post, key, n, tf)) this.#noteHead(key);
+          continue;
+        }
+        if (!dropPosting(post, key, n)) continue;
         // 清單空了。字首表由標題、標籤、內文共用，最後一個欄位移除才一併清除。
         if (key.length !== 2 || key.charCodeAt(0) < 0x2e80) continue;
         if (this.post.title.has(key) || this.post.tags.has(key) || this.post.text.has(key)) continue;
@@ -92,8 +109,14 @@ export class SearchIndex {
         if (set?.delete(key) && !set.size) this.heads.delete(key[0]);
       }
     }
-    for (const w of words) if (!oldWords.has(w)) this.vocab.set(w, (this.vocab.get(w) || 0) + 1);
-    for (const w of oldWords) if (!words.has(w)) { const c = this.vocab.get(w) - 1; if (c > 0) this.vocab.set(w, c); else this.vocab.delete(w); }
+    // 標題、標籤和內文共用英文詞彙表。只查有增減的詞是否也在沒變的欄位，
+    // 改短標題時不必重讀、切分整篇長筆記。
+    const retained = (word) => kept.some((post) => {
+      const list = post.get(word), at = list ? lowerBound(list, n * 16) : -1;
+      return at >= 0 && docOf(list[at]) === n;
+    });
+    for (const w of words) if (!oldWords.has(w) && !retained(w)) this.vocab.set(w, (this.vocab.get(w) || 0) + 1);
+    for (const w of oldWords) if (!words.has(w) && !retained(w)) { const c = this.vocab.get(w) - 1; if (c > 0) this.vocab.set(w, c); else this.vocab.delete(w); }
   }
 
   #noteHead(key) {
@@ -265,6 +288,8 @@ export class SearchIndex {
   #filter(query, kinds) {
     let only = kinds?.length ? new Set([].concat(kinds)) : null;
     if (query.kinds.length) { only = new Set(query.kinds.filter((k) => !only || only.has(k))); if (!only.size) return null; }
+    if (!only && !query.notKinds.length && !query.before && !query.after &&
+        !query.tags.length && !query.notTags.length && !query.not.length) return (n) => !!this.docs[n];
     const drop = query.not.map((text) => this.#containing(text)), has = (doc, tag) => doc.tags.some((t) => { const f = fold(t); return f === tag || f.startsWith(tag + '/'); });
     return (n) => {
       const doc = this.docs[n];
@@ -286,7 +311,9 @@ export class SearchIndex {
   similar(id, k = 6) {
     const me = this.byId.get(id);
     if (me === undefined) return [];
-    const mine = this.#profile(this.docs[me]), out = [];
+    // 候選筆記常共用相同段落，斷詞位置只在本次比對內沿用。
+    const shared = { cutsByRun: new Map(), byWord: new Map() };
+    const mine = this.#profile(this.docs[me], shared), out = [];
     // 同一份資料的標題、標籤和內文可能都命中。每個代表詞只計一次，保留第一次命中的順序。
     const seen = new Uint8Array(this.docs.length), rough = new Float64Array(this.docs.length);
     const found = [], docs = [];
@@ -307,7 +334,7 @@ export class SearchIndex {
     }
     const limit = Math.max(24, Math.trunc(k * 3));
     for (const d of topOf(docs, rough, limit).sort((x, y) => rough[y] - rough[x]).slice(0, limit)) {
-      const { score, words } = compare(mine, this.#profile(this.docs[d]));
+      const { score, words } = compare(mine, this.#profile(this.docs[d], shared));
       if (score >= 0.08) out.push({ id: this.docs[d].id, score: Math.round(score * 1000) / 1000, words, time: this.docs[d].time });
     }
     return out.sort((x, y) => y.score - x.score || y.time - x.time).slice(0, k).map(({ time, ...x }) => x);
@@ -327,17 +354,25 @@ export class SearchIndex {
     return best;
   }
   // 一份文件的代表詞與主題
-  #profile(doc) {
+  #profile(doc, { cutsByRun, byWord }) {
     const seen = new Map(), count = new Map();
-    for (const [text, w] of [[doc.title, 3], [doc.tags.join('\n'), 3], [doc.text.slice(0, 6000), 1]]) for (const t of tokens(text)) {
+    for (const [text, w] of [[doc.title, 3], [doc.tags.join('\n'), 3], [doc.text.slice(0, 6000), 1]]) for (const t of tokens(text, { cutsByRun })) {
       const key = fold(t.text), known = seen.get(key);
       count.set(key, (count.get(key) || 0) + 1);
       if (known) known.tf += w; else if (isTopical(t, key)) seen.set(key, { text: t.text, tf: w });
     }
     const terms = [];
     for (const [key, { text, tf }] of seen) {
-      const form = formOf(key), df = form ? this.#roughFreq(form) : 0;
-      if (form) terms.push({ key, text, form, weight: (df > 1 ? 1 : 0.6) * (1 + Math.log(tf)) * Math.log(1 + this.size / Math.max(1, df)) }); // 只有自己有的詞常是斷詞的碎片，份量打折
+      // 一次比較期間詞頻不變。候選筆記共享查詢條件和文件頻率，個別的出現次數仍分開計算。
+      let item = byWord.get(key);
+      if (!item) {
+        const form = formOf(key);
+        if (!form) continue;
+        const df = this.#roughFreq(form);
+        item = { form, df, idf: Math.log(1 + this.size / Math.max(1, df)) };
+        if (byWord.size < 4096) byWord.set(key, item);
+      }
+      terms.push({ key, text, form: item.form, weight: (item.df > 1 ? 1 : 0.6) * (1 + Math.log(tf)) * item.idf }); // 只有自己有的詞常是斷詞的碎片，份量打折
     }
     terms.sort((x, y) => y.weight - x.weight);
     return { terms: terms.slice(0, 60), topics: matchTopics((c) => count.get(c) || 0).filter((t) => t.cues.length > 1) };
@@ -349,7 +384,12 @@ export class SearchIndex {
     const number = this.free.length ? new Uint32Array(this.docs.length) : null;
     const live = number ? [] : this.docs;
     if (number) this.docs.forEach((d, n) => { if (d) { number[n] = live.length; live.push(d); } });
-    const pack = (post) => [...post].map(([key, list]) => [key, encode(list, number)]);
+    const buffer = new Uint16Array(4096);
+    const pack = (post) => {
+      const out = [];
+      for (const [key, list] of post) out.push([key, encode(list, number, buffer)]);
+      return out;
+    };
     return { v: 1, docs: live.map((d) => [d.id, d.title, d.text, d.tags, d.kind, d.time, d.day]), title: pack(this.post.title), tags: pack(this.post.tags), text: pack(this.post.text), vocab: [...this.vocab] };
   }
   static from(json) {
@@ -364,7 +404,6 @@ export class SearchIndex {
 }
 
 // ---------- 小工具 ----------
-const NONE = new Map();
 // 只要前幾名時不必把一萬筆全部排序：先找出門檻分數，低於門檻的直接不看
 function topOf(list, score, k) {
   if (list.length <= k) return list;
@@ -396,10 +435,22 @@ function dropPosting(post, key, n) {
   return false;
 }
 
-function termsOf(text, words) {
-  const count = new Map();
-  eachTerm(fold(text), (key, isWord) => { count.set(key, (count.get(key) || 0) + 1); if (isWord) words.add(key); });
-  return count;
+// 新舊詞頻共用一張表，高四位是舊次數、低四位是新次數。先讀新文，新增索引詞的順序與正文相同。
+function termChanges(from, to, oldWords, words) {
+  const change = new Map();
+  if (to) eachTerm(fold(to), (key, word) => {
+    const count = change.get(key) || 0;
+    if (count < MAX_TF) change.set(key, count + 1);
+    if (word) words.add(key);
+  });
+  if (from) eachTerm(fold(from), (key, word) => {
+    if (to) {
+      const counts = change.get(key) || 0;
+      if ((counts >>> 4) < MAX_TF) change.set(key, counts + 16);
+    } else change.set(key, 16); // 整欄刪除時，有出現就足夠。
+    if (word) oldWords.add(key);
+  });
+  return change;
 }
 
 function lowerBound(list, v) {
@@ -455,16 +506,20 @@ function closeness(body, words) {
 
 // 編號差值＋次數，每 14 位元一個字元（避開控制字元與代理對，JSON 不必跳脫），比數字陣列小一半以上。
 const BASE = 0x100, MORE = 0x4000;
-function encode(list, number) {
-  let out = '', last = 0;
+// 以小段數值緩衝合併字串，避免大量文件的每個命中都分配一個單字元字串。
+function encode(list, number, buffer) {
+  let out = '', last = 0, size = 0;
   for (const p of list) {
     const n = number ? number[docOf(p)] : docOf(p);
     let v = (n - last) * 16 + tfOf(p);
     last = n;
-    while (v >= MORE) { out += String.fromCharCode(BASE + (MORE | (v & (MORE - 1)))); v = Math.floor(v / MORE); }
-    out += String.fromCharCode(BASE + v);
+    do {
+      buffer[size++] = BASE + (v >= MORE ? MORE | (v & (MORE - 1)) : v);
+      if (size === buffer.length) { out += String.fromCharCode.apply(null, buffer); size = 0; }
+      v = Math.floor(v / MORE);
+    } while (v);
   }
-  return out;
+  return size ? out + String.fromCharCode.apply(null, buffer.subarray(0, size)) : out;
 }
 function decode(s) {
   const out = [];

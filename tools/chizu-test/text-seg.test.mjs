@@ -109,3 +109,14 @@ both('同批重複內容的文字、位置與詞類跟逐筆分詞一致',()=>{
   }
   assert.ok(cutsByRun.size>0);
 });
+
+test('短詞與跨段長文的字形轉換一致，保留全形、重音和代理對的原位置', () => {
+  const body = 'ＨèＬｌＯ芝芝🧀報銷軟體-１２３／ＡB'.repeat(260);
+  const all = fold(body);
+  assert.equal(all.length, body.length);
+  for (let len = 1; len <= 10; len++) {
+    const parts = [];
+    for (let at = 0; at < body.length; at += len) parts.push(fold(body.slice(at, at + len)));
+    assert.equal(parts.join(''), all);
+  }
+});

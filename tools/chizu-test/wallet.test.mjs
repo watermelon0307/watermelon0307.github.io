@@ -128,3 +128,16 @@ test('同日、同額、同店的不同交易編號可匯入，區分退款與�
   const x={...e,reference:'A02'},y={...e,refundOf:'external'},z={...e,currency:'JPY'};
   assert.deepEqual(separate([e,x,y,z],[e]),{fresh:[x,y,z],repeats:[e]});
 });
+
+test('舊帳省略同名分類時仍查重，保留不同交易編號和獨立帳本',()=>{
+  const item={type:'in',title:'零用錢',category:'allowance',amount:800,date:'2026-12-04',currency:'TWD'};
+  const saved={...item,title:'',batchId:'last',reference:'R001'};
+  const labels=new Map([['in|allowance','零用錢']]);
+  assert.deepEqual(separate([item],[saved],labels).repeats,[item]);
+  assert.deepEqual(separate([item],[{...saved,batchId:null}],labels).fresh,[item]);
+  assert.deepEqual(separate([item],[{...saved,category:'salary'}],labels).fresh,[item]);
+  assert.deepEqual(separate([item],[{...saved,bookId:'旅行'}],labels).fresh,[item]);
+  const other={...item,reference:'R002'};
+  assert.deepEqual(separate([other],[saved],labels).fresh,[other]);
+  assert.deepEqual(separate([other],[{...saved,reference:''}],labels).repeats,[other]);
+});

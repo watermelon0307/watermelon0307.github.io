@@ -17,6 +17,71 @@ export function compile(src, { mode = 'sheet' } = {}) {
   return new Parser(String(src), mode).run();
 }
 
+// 讀入整張表時，同欄往往只差參照的列號。只在這次載入沿用上一份
+// 已驗證的語法樹，且每個位置都符合才使用。不同位數、名稱、範圍變動等
+// 仍由完整解析器判讀。排序、插列會改寫參照，所以不共用可變物件。
+const simpleNodes = new Set(['num', 'str', 'bool', 'blank', 'empty', 'err', 'bin', 'un', 'not', 'group', 'one', 'pct', 'call', 'cell', 'range']);
+
+function rowPattern(code, row) {
+  if (!code.refs.length || code.refs.length > 32 || code.src.length > 512 || code.warnings.length ||
+      code.names.length || code.fields.length || code.paths.length || code.dynamic) return null;
+  const { src, refs } = code, parts = [];
+  let at = 0;
+  for (const ref of refs) {
+    if (ref.kind !== 'cell' || ref.abs[0] || ref.sheet != null) continue;
+    const digits = String(ref.r1 + 1), from = ref.to - digits.length;
+    if (from < at || src.slice(from, ref.to) !== digits) return null;
+    parts.push({ at, literal: src.slice(at, from), from, to: ref.to, delta: ref.r1 - row });
+    at = ref.to;
+  }
+  // LAMBDA 也是 call，但有自己的 params 和 body，不能只複製 args。
+  const valid = (node) => !node.body && simpleNodes.has(node.t) && (!node.a || valid(node.a)) &&
+    (!node.b || valid(node.b)) && (!node.args || node.args.every(valid));
+  if (!parts.length || !valid(code.ast)) return null;
+  const tail = src.slice(at);
+  return (raw, index) => {
+    if (code.src !== src || raw.length !== src.length || !raw.endsWith(tail)) return;
+    for (const p of parts) {
+      const r = index + p.delta;
+      if (r < 0 || r >= MAX_ROWS || !raw.startsWith(p.literal, p.at) || raw.slice(p.from, p.to) !== String(r + 1)) return;
+    }
+    const moved = refs.map((r) => {
+      const nr = r.kind === 'cell' && !r.abs[0] && r.sheet == null ? index - row : 0;
+      return { ...r, r1: r.r1 + nr, r2: r.r2 + nr, abs: r.abs.slice() };
+    });
+    const copy = (node) => {
+      if (node.ref) return { t: node.t, ref: moved[refs.indexOf(node.ref)] };
+      const out = { ...node };
+      if (node.a) out.a = copy(node.a);
+      if (node.b) out.b = copy(node.b);
+      if (node.args) out.args = node.args.map(copy);
+      return out;
+    };
+    return {
+      src: raw, mode: 'sheet', ast: copy(code.ast), refs: moved, functions: code.functions.slice(), names: [],
+      fields: [], paths: [], volatile: code.volatile, dynamic: false, warnings: [],
+      get deps() { return depsOf(this); }
+    };
+  };
+}
+
+export function columnCompiler() {
+  const byColumn = new Map();
+  return (raw, cell) => {
+    const pattern = byColumn.get(cell.col);
+    const hit = pattern?.(raw, cell.row);
+    if (hit) return hit;
+    const code = compile(raw);
+    // 很寬的表也只在這次載入保留有限的範本。
+    if (pattern || byColumn.size < 512) {
+      const next = rowPattern(code, cell.row);
+      if (next) byColumn.set(cell.col, next);
+      else if (pattern) byColumn.delete(cell.col);
+    }
+    return code;
+  };
+}
+
 class Parser {
   constructor(src, mode) {
     this.src = src; this.mode = mode; this.sheet = mode === 'sheet';

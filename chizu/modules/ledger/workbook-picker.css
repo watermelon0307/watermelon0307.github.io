@@ -6,5 +6,25 @@
 }
 .le-workbook-pages button[aria-pressed="true"] { color:var(--tone);background:var(--fill);border-color:currentColor }
 .le-workbook-pages small { min-width:1.5em;text-align:center;color:var(--ink-2);font-variant-numeric:tabular-nums }
-.le-workbook > footer { flex-wrap:wrap }
+.le-workbook-aligned { display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;color:var(--tone) }
+.le-workbook-aligned > span { flex:1 1 145px;min-width:0;text-wrap:pretty }
+.le-workbook-aligned details { flex-basis:100%;min-width:0 }
+.le-workbook-aligned summary { cursor:pointer;padding-block:6px }
+.le-workbook-mapping { padding:10px 12px;border-radius:var(--r-m);background:var(--fill);max-height:30vh;overflow:auto;overscroll-behavior:contain }
+.le-workbook-mapping select {
+  display:block;width:100%;max-width:100%;min-height:44px;margin-bottom:6px;padding:6px 10px;
+  color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);font:inherit
+}
+.le-workbook-mapping p { color:var(--ink-2);margin:0 0 4px }
+.le-workbook-mapping div { display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:4px 0 }
+.le-workbook-mapping span { font-variant-numeric:tabular-nums;white-space:nowrap }
+.le-workbook > footer { flex-wrap:wrap;padding-top:6px }
+.le-workbook:has(details[open]) { gap:8px }
+.le-workbook:has(details[open]) .le-workbook-pages { max-height:112px }
+.le-workbook:has(details[open]) .le-workbook-fields { display:none }
+.le-workbook:has(details[open]) .le-workbook-mapping { max-height:clamp(132px,calc(80dvh - 360px),280px) }
+.le-workbook-aligned summary { scroll-margin-block-end:96px }
+@media(max-height:700px) {
+  .le-workbook:has(details[open]) .le-workbook-pages { max-height:82px }
+}
 .le-imp .le-row-t .le-excel-source { white-space:normal;overflow-wrap:anywhere }
