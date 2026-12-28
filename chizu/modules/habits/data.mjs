@@ -59,11 +59,48 @@ export const alive = () => store.all('habit', { archived: false }).slice().sort(
 export const running = () => alive().filter((h) => !h.paused);
 export const isDue = (h, d = today()) => !h.paused && wants(h, d);
 
-const patch = (h, d, v) => { const logs = { ...h.logs }; if (v > 0) logs[d] = v; else delete logs[d]; const rest = { ...h.rest }; if (v > 0) delete rest[d]; return { logs, ...(h.rest && { rest }) }; };
-const LEAF = 2, keyOf = (id, d) => `habit:${id}:${d}`, tell = (id, d) => { if (d === today() && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('isle:did', { detail: { id } })); };
+const measure = v => Math.max(0, Math.round((+v || 0) * 100) / 100);
+const LEAF = 2, keyOf = (id, d) => `habit:${id}:${d}`;
+
+// 同一個習慣只複製一次 logs、寫入一次。單日與批次寫入共用休息、完成獎勵和收回規則。
+function saveDays(h, entries, options, more) {
+  const logs = { ...h.logs }, rest = { ...h.rest };
+  for (const [d, v] of entries) {
+    if (v > 0) { logs[d] = v; delete rest[d]; }
+    else delete logs[d];
+  }
+  const updated = store.tx(options.label, () => {
+    const x = store.update(h.id, { logs, ...(h.rest && { rest }), ...more });
+    for (const [d] of entries) {
+      const ok = doneOn(x, d);
+      if (ok === doneOn(h, d)) continue;
+      if (ok) earn(keyOf(h.id, d), LEAF, titleOf(h), 'habits');
+      else takeBack(keyOf(h.id, d));
+    }
+    return x;
+  }, options);
+  const now = today();
+  if (typeof window !== 'undefined' && entries.some(([d]) => d === now) && !doneOn(h, now) && doneOn(updated, now)) {
+    window.dispatchEvent(new CustomEvent('isle:did', { detail: { id: h.id } }));
+  }
+  return updated;
+}
 export function setOn(id, d, v, more) {
-  const h = store.peek(id), n = Math.max(0, Math.round((+v || 0) * 100) / 100), was = doneOn(h, d), o = { label: n > valOn(h, d) ? `記一次「${titleOf(h)}」` : `改「${titleOf(h)}」的紀錄`, merge: 'habit' + id + d };
-  const r = store.tx(o.label, () => { const x = store.update(id, { ...patch(h, d, n), ...more }), ok = doneOn(x, d); if (ok && !was) earn(keyOf(id, d), LEAF, titleOf(h), 'habits'); else if (!ok && was) takeBack(keyOf(id, d)); return x; }, o); if (!was && doneOn(r, d)) tell(id, d); return r;
+  const h = store.peek(id), n = measure(v);
+  return saveDays(h, [[d, n]], {
+    label: n > valOn(h, d) ? `記一次「${titleOf(h)}」` : `改「${titleOf(h)}」的紀錄`, merge: 'habit' + id + d
+  }, more);
+}
+export function setLinkedDays(h, days, values) {
+  const start = dateOf(h.createdAt), entries = [];
+  for (const d of days) {
+    if (d < start) continue;
+    const value = measure(values.get(d)), old = valOn(h, d);
+    if (value !== old && (value > 0 || old > 0)) entries.push([d, value]);
+  }
+  if (!entries.length) return;
+  if (entries.length === 1) return setOn(h.id, ...entries[0]);
+  return saveDays(h, entries, { label: `更新「${titleOf(h)}」的紀錄` });
 }
 /** 微習慣：只做最小的一步也算今天做了 */
 export const hitTiny = (id, d = today()) => { const h = store.peek(id); return setOn(id, d, goalOf(h), { small: { ...h.small, [d]: 1 } }); };

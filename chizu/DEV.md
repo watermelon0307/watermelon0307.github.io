@@ -363,6 +363,7 @@ export default defineModule({
 外框用 `shell/studio.mjs` 的 `useStudio(WORLD)`：進去換成自己的導航與配色（`html[data-studio="…"]`），離開就回到原本的主題。像素畫在 `pixel/`，全部是純函式：`grid.mjs` 底、`pet.mjs` 寵物、`room.mjs` 寵物屋、`isle.mjs` 島、`deco.mjs` 佈置和植物、`folk.mjs` 島民、`scenes.mjs` 專注場景（名稱另放 `scene-names.mjs`，啟動時不必載入畫圖的程式）。規格寫在 `grid.mjs` 開頭，加新的圖照著走；畫面只用整數倍放大。
 
 習慣島（`modules/habits/`）
+- 連結紀錄由 `source-days.mjs` 收集來源與日期，`links.mjs` 依實際資料重算。背景模組載入期間也要接住異動。修改重複待辦要涵蓋變更前後的 `doneAt` 與 `doneLog`，同一件事一天只算一次。可用 `node tools/chizu-test/habits-linked.e2e.mjs` 驗證延遲載入、跨週補登、改期、暫停與還原。
 - `data.mjs` 規則、`world.mjs` 島嶼與養成、`scene.mjs` 畫面、其他檔案一頁一份。別的模組直接用 `logs[日期] >= target` 判斷「做到」，這個約定不能變。
 - 十種方式都收在同一種物件：`schedule`（daily／weekdays／weekly／every）、`how`（once／count／timer／value）、`tiny` 最小的一步、`quit` 想少做、`plan` 階段、`after` 接在哪個習慣後面、`link` 自動記錄。
 - 不倒退：島的大小、等級、島民記在 `isle`、`folk` 物件裡只增不減；沒做到、休息、沒登入都不扣東西。新增規則時這條最優先。

@@ -1,4 +1,6 @@
 import { defineModule } from '../../core/registry.mjs';
+import { store } from '../../core/store.mjs';
+import { rememberDays } from './source-days.mjs';
 import { go } from '../../core/router.mjs';
 import { addReminders } from '../../core/remind.mjs';
 import { loadCSS } from '../../core/ui/hooks.mjs';
@@ -14,5 +16,13 @@ export default defineModule({
   acts: ({ one }) => [one?.kind === 'habit' && { label: '記一次', icon: 'check', tool: 'log_habit', args: { id: one.id } }, { label: '今天還沒做的', icon: 'list-checks', tool: 'list_habits', args: { left: true } }, { label: '這週的習慣', icon: 'chart-column', tool: 'habit_report', args: { range: 'week' } }, { label: '抽個小任務', icon: 'dice-5', tool: 'draw_task', args: {} }],
   commands: [{ id: 'habits.new', title: '養一個習慣', icon: 'island', keywords: '新增習慣 打卡 養成', run: () => go('#/habits?new=') }, { id: 'habits.build', title: '佈置小島', icon: 'hammer', keywords: '習慣島 建造 家具', run: () => go('#/habits?build=1') }, { id: 'habits.coach', title: '島嶼管家芝芝', icon: 'sparkle', keywords: '習慣計畫 調整 回顧', run: () => css().then(() => import('./coach.mjs')).then((m) => m.openCoach()) }, { id: 'habits.rest', title: '習慣休息模式', icon: 'moon', keywords: '生病 旅行 考試 暫停', run: () => css().then(() => import('./rest.mjs')).then((m) => m.openRest()) }],
   widgets: [W('isle', '島嶼狀態', '小島現在的樣子和今天的進度', 'island', ['s', 'm', 'l']), W('tap', '快捷打卡', '點一下就記一次', 'check-circle', ['s', 'm', 'l'])],
-  onBoot() { addReminders('habits', habitReminders); return import('./links.mjs').then((m) => m.watch()); }
+  async onBoot() {
+    addReminders('habits', habitReminders);
+    const early = new Map();
+    const stop = store.on(e => rememberDays(early, e.changes));
+    try {
+      const links = await import('./links.mjs');
+      links.watch(early);
+    } finally { stop(); }
+  }
 });
