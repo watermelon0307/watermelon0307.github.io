@@ -21,14 +21,17 @@ function ranking(t,p,bar){
   const rows=items.map(r=>[tableValue(r[0]),r[i],tableValue(r[i],percentage)]);
   if(rows.some(([n,,v])=>lineSize(n,338)<16||lineSize(v,204)<16))return;
   const title=percentage?t.columns[i]:t.columns[i]+' · '+items[0].at(-1);
-  const page=heading(p,title,t.range+'   /   正值前 '+rows.length+' 項');
+  // 與報表庫的長條一致。百分比至少畫到 100%，超過時按最高值延伸。
+  const max=percentage?Math.max(100,items[0][i]):items[0][i];
+  const scale=percentage?'   /   0–'+tableValue(max,true)+'%':'';
+  const page=heading(p,title,t.range+'   /   正值前 '+rows.length+' 項'+scale);
   const step=Math.min(104,438/rows.length);
   const top=432-step*(rows.length-1)/2;
   rows.forEach(([name,v,amount],index)=>{
     const y=top+step*index;
     label(page,name,76,y-18,338,lineSize(name,338,25),p.ink);
     box(page,431,y-11,543,22,p.tint);
-    box(page,431,y-11,Math.max(1,543*v/items[0][i]),22,index?p.mid:p.accent);
+    box(page,431,y-11,Math.max(1,543*(v/max)),22,index?p.mid:p.accent);
     label(page,amount,1000,y-18,204,lineSize(amount,204,25),p.ink,{bold:true,align:'right'});
   });
   return page;
