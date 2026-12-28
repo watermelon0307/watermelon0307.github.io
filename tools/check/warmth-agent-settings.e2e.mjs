@@ -16,6 +16,12 @@ await withAngel(
     const grant = (k) => editor.locator('[name=grants][value="' + k + '"]');
     const patrol = (k) => editor.locator('[name=patrol][value="' + k + '"]');
     const save = editor.locator('[type=submit]');
+    const example = sheet.locator('[data-xm=agent-example]');
+    const once = btn('once');
+    const completed = editor.locator('[data-result] h3').filter({ hasText: '查詢完成' });
+    const search = editor.getByRole('searchbox');
+    const filter = (k) => editor.locator('[data-filter="' + k + '"]');
+    const draft = main.locator('#draft');
     const snap = async (label) => {
       if (process.env.AGENT_SHOTS)
         await page.screenshot({
@@ -24,6 +30,15 @@ await withAngel(
         });
     };
     const prefs = (actor) => page.evaluate((id) => WarmthAgent.preferences(id), actor);
+    const visitSource = async (path, selector, back) => {
+      await btn('source').click();
+      const source = page.frameLocator('iframe[src*="' + path + '"]').last();
+      await source.locator(selector).first().waitFor();
+      if (back) await source.locator(back).first().click();
+      else await source.locator('body').evaluate(() => WOS.back());
+      await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor();
+      await btn('source').waitFor();
+    };
     const open = async () => {
       await entry.click();
       await editor.waitFor();
@@ -40,7 +55,7 @@ await withAngel(
         const box = e.getBoundingClientRect(),
           save = e.querySelector('[type=submit]').getBoundingClientRect();
         return [
-          box.top >= 0 && box.bottom <= innerHeight + 1,
+          box.top >= 0 && box.bottom <= innerHeight + 1 && box.width <= 560,
           save.bottom <= box.bottom + 1,
           scroll.scrollWidth <= scroll.clientWidth + 1,
           scroll.clientHeight > 0,
@@ -69,13 +84,119 @@ await withAngel(
       assert.equal(await sheet.getAttribute('aria-label'), '智能代理設定');
       assert.match(await editor.innerText(), /晴川/);
       await fits();
+      await snap('chat-trial');
+      const unset = await prefs(id);
+      assert.equal(unset.version, '');
+      assert.equal(await example.isVisible(), false);
+      assert.equal(await page.evaluate((id) => WarmthAgent.snapshot(id).jobs.length, id), 0);
+      assert.equal(await once.innerText(), '只查這一次');
+      assert.equal(await save.isVisible(), false);
+      // Hold only the local to-do response. Cancelling must also discard
+      // results that arrive after the panel has returned to the picker.
+      await page.evaluate(() => {
+        const fetch = window.fetch;
+        window.fetch = function (path, init) {
+          if (path !== '/api/todos/query') return fetch.apply(this, arguments);
+          window.fetch = fetch;
+          window.held = init.signal;
+          return new Promise((resolve) => {
+            window.releaseTodo = () =>
+              resolve(Response.json({ todos: [{ title: '過期結果' }], total: 1, due: 1 }));
+          });
+        };
+      });
+      await once.click();
+      await page.waitForFunction(() => !!window.releaseTodo);
+      assert.equal(await once.innerText(), '取消查詢');
+      await once.click();
+      assert(
+        await page.evaluate(() => {
+          releaseTodo();
+          return held.aborted;
+        }),
+      );
+      assert.equal(await editor.locator('[data-output]').textContent(), '');
+      assert.deepEqual(await prefs(id), unset);
+      await once.click();
+      await completed.waitFor();
+      await snap('first-result');
+      assert.match(await editor.locator('[data-output]').innerText(), /今日行程[\s\S]+未完成待辦/);
+      assert.doesNotMatch(await editor.locator('[data-output]').innerText(), /過期結果/);
+      await visitSource('Settings.dc.html', '[data-life=share]', width < 740 ? '#stsub > div:first-child > button' : '');
+      assert(await completed.isVisible());
+      assert.deepEqual(await prefs(id), unset);
+      assert.equal(await page.evaluate(() => sim.calls), 0);
+      await btn('again').click();
+      await editor.locator('[name=trial][value=study]').check();
+      await once.click();
+      await editor.getByText('尚無學習紀錄', { exact: true }).waitFor();
+      assert.match(await editor.locator('[data-output]').innerText(), /日文進度/);
+      assert.equal(await btn('prepare').isVisible(), false);
+      await snap('chat-empty-study');
+      await visitSource('Academy.html', '#acview > *');
+      await btn('again').click();
+      await page.evaluate(() =>
+        localStorage.setItem(
+          'warmth.academy.v1',
+          JSON.stringify({ L: { en: { v: { term: { b: 3, due: 1 } } } } }),
+        ),
+      );
+      await field('trialLanguage').selectOption('en');
+      await once.click();
+      await completed.waitFor();
+      assert.match(await editor.locator('[data-output]').innerText(), /英文.*已掌握 1 \/ 1/);
+      await btn('prepare').click();
+      assert.equal(await btn('basic').getAttribute('aria-pressed'), 'true');
+      assert.equal(await field('chat').isChecked(), true);
+      assert.equal(await field('duration').inputValue(), '15');
+      assert.equal(await field('language').inputValue(), 'en');
+      assert.equal(await save.innerText(), '允許查詢 15 分鐘');
+      assert.equal(await editor.locator('[name=grants]:checked').count(), 1);
+      assert(await grant('academy.progress').isChecked());
+      assert.deepEqual(await prefs(id), unset);
+      await btn('back').click();
+      await entry.waitFor();
+      assert.equal(await nickname.inputValue(), '稱呼草稿');
+      assert.deepEqual(await prefs(id), unset);
+      await open();
+      await btn('basic').click();
       await snap('chat-basic');
+      assert.equal(await save.innerText(), '選擇工具');
+      await save.click();
+      assert(await save.isDisabled());
+      await grant('todo.create').check();
+      assert.equal(await save.innerText(), '選擇操作模式');
+      await save.click();
+      assert.equal(await btn('basic').getAttribute('aria-pressed'), 'true');
+      assert.match(await editor.innerText(), /已選的操作暫時無法執行/);
+      assert.deepEqual(await prefs(id), unset);
+      await btn('tools').click();
+      await grant('todo.create').uncheck();
+      await btn('basic').click();
       await field('mode').selectOption('guide');
       assert(await field('chat').isDisabled());
       await field('mode').selectOption('observe');
       await field('chat').check();
       await btn('choose').click();
       await grant('todo.list').check();
+      await search.fill('日曆');
+      await search.press('Enter');
+      assert.equal(await grant('todo.list').isVisible(), false);
+      await grant('calendar.query').check();
+      await search.fill('找不到這個工具');
+      await editor.locator('[data-reset]').click();
+      await filter('picked').click();
+      assert.equal(await editor.locator('input[name=grants]:visible').count(), 2);
+      assert.equal(await editor.locator('[data-count]').textContent(), '2');
+      await snap('chat-picked');
+      await filter('write').click();
+      assert.equal(await grant('calendar.query').isVisible(), false);
+      assert(await grant('calendar.create').isVisible());
+      await filter('all').click();
+      await search.fill('line');
+      assert(await grant('app.open:line').isVisible());
+      await grant('app.open:line').check();
+      assert.equal(await editor.locator('[data-count]').textContent(), '3');
       await page.keyboard.press('Escape');
       await entry.waitFor();
       assert.equal((await prefs(id)).version, '');
@@ -85,21 +206,28 @@ await withAngel(
         'true',
       );
       await open();
+      await btn('basic').click();
       assert.equal(await field('chat').isChecked(), false);
       await field('mode').selectOption('task');
+      await editor.locator('.link-advanced summary').click();
       await field('limit').selectOption('6');
       await field('duration').selectOption('60');
       await field('chat').check();
       await btn('patrol').click();
       assert(await patrol('todo.list').isDisabled());
       await btn('tools').click();
+      await search.fill('待辦');
       await grant('todo.list').check();
+      await search.fill('行程');
       await grant('calendar.query').check();
+      await search.fill('');
       await fits();
       await snap('chat-tools');
-      await editor.locator('summary').click();
+      await editor.locator('[data-tools=app] summary').click();
       await grant('app.open:line').check();
       assert.equal(await editor.locator('[data-app-count]').textContent(), '1');
+      await filter('read').click();
+      assert.equal(await grant('app.open:line').isVisible(), false);
       await btn('patrol').click();
       await patrol('todo.list').check();
       assert(await patrol('device.battery').isDisabled());
@@ -208,6 +336,62 @@ await withAngel(
       assert.equal((await prefs(id)).config.until, -1);
       assert.deepEqual(await prefs(other), unrelated);
       assert.match(await entry.innerText(), /尚未授權/);
+      // End to end from an inactive role to local chat. The example button
+      // inserts a command, never submits, and must honor existing drafts.
+      const before = await prefs(id);
+      await page.evaluate(() => api('todos', { title: '借書 <b>明天</b>' }));
+      await open();
+      await once.click();
+      await completed.waitFor();
+      assert.match(await editor.locator('[data-output]').innerText(), /借書 <b>明天<\/b>/);
+      await snap('chat-result');
+      await btn('prepare').click();
+      assert.deepEqual(await prefs(id), before);
+      await snap('chat-review');
+      await save.click();
+      await example.waitFor();
+      const granted = (await prefs(id)).config;
+      assert.deepEqual(granted.grants, ['calendar.query', 'todo.list']);
+      assert.equal(granted.mode, 'observe');
+      assert.equal(granted.chat, true);
+      assert.equal(granted.budget, 0);
+      assert.equal(granted.push, false);
+      assert.deepEqual(granted.patrol, []);
+      assert(Math.abs(granted.until - Date.now() - 900000) < 60000);
+      const jobs = () => page.evaluate((id) => WarmthAgent.snapshot(id).jobs.length, id);
+      const count = await jobs();
+      await example.click();
+      await sheet.waitFor({ state: 'hidden' });
+      const command = await draft.inputValue();
+      assert.equal(command, '/代理 今天的行程和待辦');
+      assert.equal(await jobs(), count);
+      assert.equal(await page.evaluate(() => sim.calls), 0);
+      await snap('chat-draft');
+      await draft.fill('原本就有的草稿');
+      await settings();
+      await example.click();
+      assert.equal(await draft.inputValue(), '原本就有的草稿');
+      assert(await entry.isVisible());
+      await open();
+      assert.equal(await btn('basic').getAttribute('aria-pressed'), 'true');
+      await btn('trial').click();
+      await editor.locator('[name=trial][value=focus]').check();
+      await once.click();
+      await completed.waitFor();
+      await visitSource('Agent.html', '#countdown', '#back');
+      assert.equal(await btn('prepare').isVisible(), false);
+      assert.deepEqual((await prefs(id)).config, granted);
+      await btn('stop').click();
+      assert.equal(await editor.locator('[data-output]').innerText(), '');
+      assert(await once.isDisabled());
+      await btn('stop').click();
+      await btn('confirm').click();
+      await btn('manage').click();
+      await btn('revoke').click();
+      await btn('confirm').click();
+      await entry.waitFor();
+      assert.equal(await example.isVisible(), false);
+      assert.equal(await draft.inputValue(), '原本就有的草稿');
       await open();
       await btn('manage').click();
       const center = page.frameLocator('iframe[src*="Agent.html"]').last();
@@ -248,4 +432,8 @@ await withAngel(
     }
   },
   { width, height },
+  process.env.AGENT_TONE
+    ? (page) => page.addInitScript((tone) => localStorage.setItem('warmth.ui.tone', tone), process.env.AGENT_TONE)
+    : undefined,
+  { mobileTouch: process.env.AGENT_TOUCH === '1' },
 );

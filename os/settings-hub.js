@@ -439,7 +439,11 @@
       v = String(v || '').replace(/^#/, '').trim().toLowerCase();
       if (!v) return false;
       const [k, part] = (ALIAS[v] || v).split('/');
-      if (k === 'todo') { open('companion'); const I = W.instance(); if (I && I.push) I.push('todo'); return true; }   // 工作空間、桌面小工具的「全部待辦」
+      if (k === 'todo') {
+        open('companion');
+        W.instance()?.push?.('todo', part === 'agent' && W.live);
+        return true;
+      }
       if (k === 'identity') { home(); shell('identitySheet'); return true; }
       if (!LAYOUT[k]) return false;
       open(k, part);
@@ -475,6 +479,9 @@
       if (s && s.sheet) { if (!(s.sheet === 'backup' && !s.bk.done) && !(s.sheet === 'restore' && s.rs.step === 2)) I.setState({ sheet: '' }); return true; }
       if (s && s.menu) { I.setState({ menu: false }); return true; }
       if (s && s.aw && s.aw.step) { I.awBack(); return true; }
+      // Only the agent's source link returns straight to the open query.
+      // Give sheets and the editor above it the first chance to handle Back.
+      if (s?.page === 'todo' && s.todoFromAgent) return false;
       if (s && s.page) { I.setState({ page: null }); return true; }
       if (cat && !wide) { home(); return true; }
       if (hub.input.value) { hub.reset(); return true; }

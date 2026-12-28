@@ -79,6 +79,25 @@
   for (const tool of Object.values(tools)) Object.freeze(tool);
   [tools, modes, edits, patrolKeys].forEach(Object.freeze);
   const writes = (id) => /^(media\.|music\.|app\.|todo\.create$|calendar\.create$|timer\.start$)/.test(id);
+  // Offer only a read that fits the selected tools and step limit. These are
+  // fixed phrases, never text from a role, another chat, or a tool result.
+  const questions = {
+    'calendar.query': '今天的行程',
+    'todo.list': '未完成待辦',
+    'academy.progress': '學習進度',
+    'focus.status': '專注進度',
+    'device.battery': '電量',
+    'device.status': '裝置與網路',
+    'device.storage': '餘溫儲存空間',
+    'device.usage': '應用使用時長',
+    'mcp.discover': '可用的 MCP 工具',
+  };
+  function example(c) {
+    const id = Object.keys(questions).find((key) => c.grants.includes(key));
+    if (!id || c.mode === 'guide') return '';
+    const more = id === 'calendar.query' && c.limit >= 2 && c.grants.includes('todo.list');
+    return (c.chat ? '幫我查' : '/代理 ') + questions[id] + (more ? '和待辦' : '');
+  }
   const sensitive = (text) =>
     /密[碼码]|支付|付款|[轉转][帳账]|[匯汇]款|下[單单]|[驗验][證证][碼码]|動態碼|动态码|信用卡|[刪删]除|[發发]送|傳送訊息|公開發文|更改帳號|password|\botp\b|verification code|one.time passcode|(?:\d[ -]?){13,}/i.test(
       String(text)
@@ -228,7 +247,24 @@
   }
   function create(w) {
     const now = () => w.Date.now();
-    const parse = (text) => plan(text, now());
+    // The UI may display a localized example. Only map the exact, fixed
+    // read-only phrases back to the planner. Never rewrite free-form input,
+    // proposed titles or action commands.
+    const translated = new Map();
+    function normalizeExample(text) {
+      if (!w.YWHans?.on || !w.YWHans.conv || typeof text !== 'string' || text.length > 100) return text;
+      if (!translated.size) {
+        for (const phrase of [...Object.values(questions), '今天的行程和待辦']) {
+          for (const prefix of ['幫我查', '/代理 ', '']) {
+            const original = prefix + phrase;
+            translated.set(w.YWHans.conv(original), original);
+          }
+        }
+      }
+      const body = text.replace(/[？?。]$/, '');
+      return translated.has(body) ? translated.get(body) + text.slice(body.length) : text;
+    }
+    const parse = (text) => plan(normalizeExample(text), now());
     const owner = () => {
       try {
         const auth = JSON.parse(w.localStorage.getItem('yowen_supabase_auth_v1'));
@@ -498,7 +534,7 @@
         throw Error('觀察模式僅能查詢，多步操作請選任務模式');
       return c;
     }
-    async function execute(s, actor, signal, preview = true) {
+    async function execute(s, actor, signal, preview = true, trialLanguage) {
       const native = tools[s.id][2];
       if (native) {
         const T = w.YWPhoneTools;
@@ -532,7 +568,7 @@
       }
       if (s.id === 'academy.progress') {
         const revision = epoch,
-          lang = get(actor).language;
+          lang = trialLanguage ?? get(actor).language;
         const { studyProgress } = await import('./flow/personal.mjs');
         if (signal.aborted || !ready(actor) || revision !== epoch) throw Error('學習授權已變更');
         const report = studyProgress(lang, w.localStorage, new Date(now()));
@@ -702,17 +738,20 @@
     }
     // A one-time grant applies only to the previewed, read-only console
     // query. It never changes saved permissions, chat settings or patrols.
-    function once(actor, text) {
-      const steps = parse(text);
-      if (!steps.length || steps.some((s) => writes(s.id)) || get(actor).mode !== 'observe')
+    function once(actor, text, language) {
+      const steps = parse(text),
+        saved = get(actor);
+      if (!steps.length || steps.some((s) => writes(s.id)) || saved.mode !== 'observe')
         throw Error('單次授權只適用於觀察模式的查詢');
+      if (language !== undefined && !Object.hasOwn(languages, language)) throw Error('請選擇學習語言');
       return start(
         actor,
         steps,
         () => true,
         config({
           mode: 'observe',
-          limit: get(actor).limit,
+          limit: saved.limit,
+          language: language ?? saved.language,
           grants: steps.map((s) => s.id),
           until: now() + 300000,
         }),
@@ -795,7 +834,11 @@
           guard(j);
           let result;
           try {
-            result = await bounded(execute(s, j.actor, controller.signal), controller, 30000);
+            result = await bounded(
+              execute(s, j.actor, controller.signal, true, j.once?.language),
+              controller,
+              30000,
+            );
           } catch (e) {
             result = { failed: true, text: clean(e.message) };
           }
@@ -1100,6 +1143,7 @@
       try {
         // Keep explicit commands local even if the agent is currently stopped.
         if (/^\/代理(?:\s|$)/.test(text)) return true;
+        text = normalizeExample(text);
         if (
           text.length > 100 ||
           /[\r\n]|不要|別查|不必|不用|不想|取消|停止/.test(text) ||
@@ -1404,6 +1448,7 @@
       takeInput,
       patrolKeys,
       plan: parse,
+      example,
       writes,
       active,
       preferences,

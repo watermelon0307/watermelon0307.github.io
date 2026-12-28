@@ -227,10 +227,13 @@
       if (k === 'agent') {
         const actor=(chOf(who)||{}).id || who;
         const job=actor===cd.actor && agent?.inspect(cd.ref,actor), open=job && expandedAgent.has(cd.ref);
+        const setup=actor===cd.actor && cd.ref==='settings' && !!inst.__chatSettings;
         const title=job ? job.state+' · '+job.steps.length+' 個工具' : '智能代理';
+        const action=job?(open?'管理任務 ›':'展開 ⌄'):setup?'開啟設定 ›':'前往代理中心 ›';
         return {xCardCls:'xp-agent'+(open?' xp-expanded':''),xCardIc:'M4 8V4h4M16 4h4v4M4 16v4h4M16 20h4v-4M9 12h6', xCardArt:'',
-          xCardT:title, xCardS:open?job.steps.map(s=>s.id+' · '+s.state+(s.ms!=null?' · '+s.ms+' ms':'')+(s.output?'\n'+s.output:'')).join('\n')+(job.error?'\n'+job.error:''):'',
-          xCardF:job?(open?'管理任務 ›':'展開 ⌄'):'前往代理中心 ›',xCardAria:title+(open?'，管理任務':'，展開工具')};
+          xCardT:title, xCardS:open?job.steps.map(s=>(agent.tools[s.id]?.[0]||s.id)+' · '+s.state+
+            (s.output?'\n'+s.output:'')+'\n'+s.id+(s.ms!=null?' · '+s.ms+' ms':'')).join('\n\n')+(job.error?'\n'+job.error:''):'',
+          xCardF:action,xCardAria:title+'，'+action};
       }
       if (k === 'flow') {
         var draft = cd.target === 'draft';
@@ -306,6 +309,15 @@
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
       if (W.live && agent && c0 && convOf(who)?.type==='direct') {
+        // Both shortcuts use the chat settings editor and its account/role lease.
+        if (inst.state.sheet==='more' && inst.__chatSettings && window.top.YWRoleIdentity?.allowsLink(c0.id)) {
+          out.push(tool('智能代理','M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7l-1.7 1.7M14 11a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7l1.7-1.7',
+            'rgba(106,183,226,.19)','#8CC9FA',function(){
+              if (W.instance()!==inst || !W.isCurrentProfile() || inst.state.who!==who || chOf(who)?.id!==c0.id) return;
+              inst.setState({sheet:''});
+              inst.__chatSettings(who,'agent');
+            }));
+        }
         out.push(tool('智能輸入','M2 5h20v14H2zM6 10h.5m3.5 0h.5m3.5 0h.5m3.5 0h.5M8 15h8','rgba(86,193,166,.2)','#65C7AD',function(){
           const room=convOf(who)?.id, initial=inst.state.draft;
           const source=document.getElementById('draft');
@@ -471,6 +483,7 @@
       else if (cd.kind === 'agent') {
         const actor=(chOf(who)||{}).id || who;
         if (actor!==cd.actor || !/^(settings|[0-9a-f]{32})$/.test(cd.ref)) return flash('這張卡片無法使用');
+        if(cd.ref==='settings' && inst.__chatSettings) return inst.__chatSettings(who,'agent');
         if (!expandedAgent.has(cd.ref) && agent?.inspect(cd.ref,actor)) { expandedAgent.add(cd.ref); refresh(); return; }
         const expanded=expandedAgent.delete(cd.ref);
         refresh();

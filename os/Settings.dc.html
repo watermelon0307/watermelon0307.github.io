@@ -891,7 +891,19 @@ class Component extends DCLogic {
     try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
     return 0;
   }
-  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null, dayPage:null, openCount:null }); this.lifeLoad(0); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
+  push(page, fromAgent = false) {
+    if (page === 'todo') { this.setState({ delAsk: '', day: null, dayPage:null, openCount:null }); this.lifeLoad(0); }
+    this.setState({ page, todoFromAgent: page === 'todo' && fromAgent === true, pdx: 0, pdrag: false, menu: false });
+    this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; });
+    if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag());
+  }
+  backFromPage() {
+    if (this.state.page === 'todo' && this.state.todoFromAgent) {
+      this.setState({ pdx: 0, pdrag: false });
+      return window.WOS.back();
+    }
+    this.setState({ page: null, pdx: 0, pdrag: false });
+  }
   runDiag() {
     if (this.state.dg.run) return;
     clearInterval(this.dgI);
@@ -1066,7 +1078,7 @@ class Component extends DCLogic {
     if (g.mode === 'p') { if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { g.mode = 'no'; return; } if (dx > 8) { g.mode = 'drag'; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (x) {} } else return; }
     if (g.mode === 'drag') this.setState({ pdx: Math.max(0, Math.min(390, dx)), pdrag: true });
   };
-  pgu = (e) => { const g = this.pg; if (!g || g.pid !== e.pointerId) return; this.pg = null; if (g.mode !== 'drag') return; const back = this.state.pdx > 110 || g.v > 0.5; this.setState({ page: back ? null : this.state.page, pdx: 0, pdrag: false }); };
+  pgu = (e) => { const g = this.pg; if (!g || g.pid !== e.pointerId) return; this.pg = null; if (g.mode !== 'drag') return; if (this.state.pdx > 110 || g.v > 0.5) this.backFromPage(); else this.setState({ pdx: 0, pdrag: false }); };
   sw(on, tog, small) { return { on: on ? 'true' : 'false', bg: on ? 'var(--wk-acc-fill)' : 'var(--wk-well)', kx: on ? 20 : 0, kx2: on ? 18 : 0, tog }; }
   chip(on) { return { bg: on ? 'var(--wk-acc-soft)' : 'var(--wk-surface-2)', ink: on ? 'var(--sel-ink)' : 'var(--wk-ink-2)', ring: on ? 'var(--wk-acc)' : 'var(--wk-line-2)', on: on ? 'true' : 'false' }; }
   // 多語：主列表上看得到的字都從 os/i18n.js 拿（簡體由 i18n 給，或由 yw-hans.js 自動轉）；沒載到 i18n 就用這裡的中文
@@ -1227,7 +1239,7 @@ class Component extends DCLogic {
       sh: { scrim: sheetOn ? 1 : 0, vis: sheetOn ? 'visible' : 'hidden', t: sheetOn ? 'none' : 'translateY(105%)', widgets: s.sheet === 'widgets', backup: s.sheet === 'backup', restore: s.sheet === 'restore', cleared: s.sheet === 'cleared', mcpadd: s.sheet === 'mcpadd', dnd: s.sheet === 'dnd', title: { widgets: '桌面小組件', backup: '備份到檔案', restore: '從備份還原', cleared: '清除全部資料', mcpadd: '新增服務', dnd: '深夜勿擾時段' }[s.sheet] || '' },
       closeSheet: () => { if (s.sheet === 'backup' && !s.bk.done) return; if (s.sheet === 'restore' && s.rs.step === 2) return; this.setState({ sheet: '' }); },
       pg: { t: s.page || s.pdrag ? 'translateX(' + px.toFixed(1) + 'px)' : 'translateX(100%)', open: s.page ? '1' : '0', vis: s.page || s.pdrag ? 'visible' : 'hidden', tr: s.pdrag ? 'none' : 'transform .48s cubic-bezier(.2,.9,.2,1), visibility .48s', title: { todo: '待辦與行事曆', ai: 'AI 與語音', mcp: '外部服務（MCP）', diag: '連線診斷', about: '關於與安全' }[s.page] || '', todo: s.page === 'todo', ai: s.page === 'ai', mcp: s.page === 'mcp', diag: s.page === 'diag', about: s.page === 'about' },
-      back: () => this.setState({ page: null }),
+      back: () => this.backFromPage(),
       pgd: this.pgd, pgm: this.pgm, pgu: this.pgu,
       wk: this.weekVals(s, lifeLive, wkv, sel, byDay, evs),
       todoDraft: s.todoDraft, todoOp: s.todoDraft.trim() && lifeLive && !s.adding ? 1 : 0.4,

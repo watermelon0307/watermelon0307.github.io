@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import engine from '../../os/warmth-agent.js';
+import { trials, policyValues } from '../../os/agent-settings.mjs';
 
 const { create, config, quiet, plan } = engine;
 const next = () => new Promise((resolve) => setImmediate(resolve));
@@ -106,6 +107,79 @@ test('off by default, isolated by role and fails closed on identity change', asy
   w.YWIdn.scope = 'second';
   assert.throws(() => A.snapshot('a'));
   assert.equal(A.accept('a', '請查待辦'), false);
+});
+test('starter previews exactly match the permitted local queries and the step limit', () => {
+  const { A, calls } = fixture();
+  assert.deepEqual(
+    trials(A, config()).map((item) => item.grants),
+    [['calendar.query', 'todo.list'], ['academy.progress'], ['focus.status']],
+  );
+  for (const mode of ['guide', 'assist', 'task']) assert.deepEqual(trials(A, config({ mode })), []);
+  for (const limit of [1, 2, 8]) {
+    for (const { grants, query } of trials(A, config({ limit }))) {
+      assert.deepEqual(names(query), grants);
+      assert(grants.length <= limit && grants.every((id) => !A.writes(id) && !A.tools[id][2]));
+    }
+  }
+  assert.deepEqual(trials({ ...A, plan: () => [{ id: 'todo.create' }] }, config()), []);
+  assert.deepEqual(calls, []);
+});
+test('examples never offer writes and match what the private chat actually accepts', () => {
+  const { A, set, calls } = fixture();
+  for (const id of Object.keys(A.tools)) {
+    set([id], { chat: true });
+    const c = A.preferences('a').config,
+      query = A.example(c);
+    if (A.writes(id)) {
+      assert.equal(query, '');
+      continue;
+    }
+    assert(A.accept('a', query), query);
+    assert.deepEqual(names(query), [id]);
+    const manual = A.example({ ...c, chat: false });
+    assert.match(manual, /^\/代理 /);
+    assert.deepEqual(names(manual), [id]);
+  }
+  assert.equal(A.example(config({ mode: 'guide', grants: ['todo.list'] })), '');
+  assert.deepEqual(names(A.example(config({ limit: 1, grants: ['calendar.query', 'todo.list'] }))), [
+    'calendar.query',
+  ]);
+  assert.deepEqual(calls, []);
+});
+test('localized examples resolve to the exact same reads without rewriting custom text', () => {
+  const { A, set, w } = fixture();
+  w.YWHans = { on: true, conv: (s) => s.replaceAll('幫', '帮').replaceAll('辦', '办') };
+  const query = '帮我查今天的行程和待办';
+  assert(!A.accept('a', query));
+  set(['calendar.query'], { chat: true });
+  assert(!A.accept('a', query));
+  set(['calendar.query', 'todo.list'], { chat: true });
+  assert(A.accept('a', query + '？'));
+  assert.deepEqual(A.plan(query), A.plan('幫我查今天的行程和待辦'));
+  assert.deepEqual(A.plan('/代理 今天的行程和待办'), A.plan(query));
+  assert.deepEqual(A.plan('新增待辦：' + query), [{ id: 'todo.create', title: query }]);
+  assert(!A.accept('a', '不要' + query));
+  assert(!A.accept('a', query + '，還要代我付款'));
+});
+test('filtering and regrouping tools preserves order, version and expiry on a no-op save', () => {
+  const { A, set, w } = fixture();
+  set(['app.open:line', 'todo.list', 'calendar.query'], { until: w.Date.now() + 60000, mode: 'task', chat: true });
+  const first = A.preferences('a');
+  const data = new FormData();
+  for (const [key, value] of Object.entries({
+    duration: 'keep',
+    mode: 'task',
+    limit: '4',
+    language: 'ja',
+    chat: 'yes',
+  }))
+    data.set(key, value);
+  for (const id of [...first.config.grants].reverse()) data.append('grants', id);
+  A.configure('a', policyValues(A, first.config, data), first.version);
+  assert.deepEqual(A.preferences('a'), first);
+  data.delete('grants');
+  data.append('grants', 'todo.create');
+  assert.throws(() => policyValues(A, first.config, data), /查詢工具/);
 });
 test('single-use read authorization, expiry, result minimization and recipe revalidation', async () => {
   const { A, job, advance, storage, set } = fixture();

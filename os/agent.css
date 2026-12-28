@@ -347,6 +347,32 @@ dialog form {
   gap: 6px;
   padding: 2px;
 }
+#agent .link-starters,
+#agent .link-find [role=group] {
+  display: flex;
+  gap: 5px;
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+#agent .link-starters button,
+#agent .link-find button {
+  padding: 8px 6px;
+  flex: auto;
+  font-size: 13px;
+}
+#agent #policy [hidden] { display: none !important; }
+#agent .link-find input { width: 100%; }
+#agent .link-find button[aria-pressed=true] {
+  background: var(--accent);
+  color: var(--card);
+}
+#agent #policy .line select { max-width: 62%; font-size: 14px; }
+#agent #policy .line small { margin-top: 3px; }
+#agent #policy .link-advanced { border-top: 1px solid var(--rule); padding-top: 7px; }
+#agent #policy .link-advanced .line { margin-top: 10px; }
+#agent #policy [data-tools] .line { min-height: 44px; cursor: pointer; }
+#agent .link-empty { text-align: center; margin: 20px 0; }
+#agent .link-empty p { margin-bottom: 8px; }
 #agent .chips button {
   flex: none;
   font-size: 12px;

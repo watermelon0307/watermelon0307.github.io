@@ -36,6 +36,16 @@ await withAngel(
       await ui.locator('#command').waitFor();
       await ui.locator('#actor').selectOption('雲朵');
       await snap('home');
+      await act('trial:day');
+      assert.match(await ui.locator('dialog p').innerText(), /今日行程、未完成待辦/);
+      await ui.locator('dialog button[value=no]').click();
+      assert.equal(await page.evaluate(() => WarmthAgent.snapshot('雲朵').jobs.length), 0);
+      await act('trial:day');
+      await ui.locator('dialog button[value=yes]').click();
+      await ui.getByText('已完成 · 2/2 步').waitFor();
+      assert.equal(await page.evaluate(() => WarmthAgent.preferences('雲朵').version), '');
+      assert.equal(await page.evaluate(() => sim.calls), 0);
+      await tab('home');
       await page.evaluate(() =>
         localStorage.setItem(
           'warmth.academy.v1',
@@ -51,6 +61,10 @@ await withAngel(
       await tab('safety');
       await snap('safety');
       await ui.locator('[name=mode]').selectOption('task');
+      await ui.getByRole('searchbox').fill('日曆');
+      assert(await ui.locator('[name=grants][value="calendar.query"]').isVisible());
+      assert(!(await ui.locator('[name=grants][value="device.status"]').isVisible()));
+      await ui.getByRole('searchbox').fill('');
       for (const value of [
         'todo.list',
         'device.status',

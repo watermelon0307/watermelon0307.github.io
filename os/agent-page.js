@@ -6,6 +6,8 @@ import {
   panel,
   date,
   fields,
+  bindPolicy,
+  trials,
   policyValues,
   patrolValues,
 } from './agent-settings.mjs';
@@ -27,6 +29,7 @@ import {
     toastTimer,
     speech,
     request,
+    updatePolicy,
     selected = '',
     visible = true;
   const tabs = { home: '總覽', tasks: '任務', patrol: '巡檢', tools: '工具', safety: '安全' };
@@ -96,9 +99,11 @@ import {
     );
   }
   const examples = [
-    '看看電量和未完成待辦',
     '今日行程',
+    '未完成待辦',
+    '學習進度',
     '新增行程：明天 14:00 日文課',
+    '看看電量和未完成待辦',
     '裝置與網路',
     '計時 15 分鐘',
     '新增待辦：整理筆記',
@@ -126,6 +131,13 @@ import {
   function home(c) {
     const count = A.active(c) ? c.grants.length : 0,
       n = snapshot.alerts.filter((x) => !x.done).length;
+    const choices = !count && !snapshot.stopped ? trials(A, c) : [];
+    const starter = choices.length
+      ? section('先試一次', jump('safety', '自訂權限')) +
+        '<div class="link-starters">' +
+        choices.map((item) => btn('trial:' + item.key, item.title)).join('') +
+        '</div><p class="sub">確認後只查這一次。結果保留 5 分鐘，不會開啟巡檢。</p>'
+      : '';
     return (
       '<div class="hero">' +
       orb() +
@@ -141,7 +153,8 @@ import {
         : '巡檢關閉') +
       '</p></div>' +
       '<div class="columns"><div>' +
-      section('交給角色處理', jump('safety', count ? '調整權限' : '開始授權')) +
+      starter +
+      section('交給角色處理', starter ? '' : jump('safety', count ? '調整權限' : '開始授權')) +
       '<section class="panel command"><textarea rows="2" id="command" aria-label="輸入任務" maxlength="300" placeholder="想讓' +
       esc(name(actor)) +
       '幫你做什麼？"></textarea><div class="line"><button data-act="mic" aria-label="語音輸入">' +
@@ -150,9 +163,7 @@ import {
       (c.budget && A.active(c) ? btn('plan', 'AI 規劃') : '') +
       btn('submit', '本機執行 ↗', 'primary') +
       '</div></section>' +
-      '<div class="chips">' +
-      examples.map((x, i) => btn('example:' + i, x)).join('') +
-      '</div>' +
+      (starter ? '' : '<div class="chips">' + examples.map((x, i) => btn('example:' + i, x)).join('') + '</div>') +
       saved() +
       (snapshot.jobs.length ? section('最近任務', jump('tasks', '全部')) + job(snapshot.jobs[0]) : '') +
       '</div><div>' +
@@ -278,10 +289,10 @@ import {
       section('角色權限', jump('log', '操作紀錄')) +
       '<p class="sub">僅限此角色在這台裝置使用 Link。Remote 與 MCP 原有授權分開管理。</p>' +
       basic +
-      section('Link 模型用量') +
-      budget +
       section('資料與工具') +
       grants +
+      section('Link 模型用量') +
+      budget +
       '<div class="actions">' +
       btn('save', '儲存角色權限', 'primary wide') +
       '</div></form>' +
@@ -584,6 +595,7 @@ import {
     const focused = document.activeElement?.id === 'command';
     const text = tab === 'home' ? $('#command')?.value : '';
     main.innerHTML = halted + ({ home, tasks, patrol, tools, safety }[tab] || extras)(snapshot.config);
+    updatePolicy = tab === 'safety' ? bindPolicy($('#policy'), A) : null;
     if (text && $('#command')) $('#command').value = text;
     if (focused) $('#command')?.focus({ preventScroll: true });
     if (tab === 'plans')
@@ -629,7 +641,7 @@ import {
     actor = picker.value = id;
     selected = query.get('job');
     const panel = query.get('panel');
-    if (['tasks', 'log', 'bell', 'screen'].includes(panel)) fromSettings = panel;
+    if (['tasks', 'log', 'bell', 'screen', 'clock'].includes(panel)) fromSettings = panel;
     insertDraft = A.takeInput(id, query.get('draft'));
     redirect(insertDraft ? 'keyboard' : fromSettings || (selected === 'settings' ? 'safety' : 'tasks'));
   }
@@ -889,6 +901,22 @@ import {
           )
         : empty('尚無交易'));
   }
+  async function askOnce(text, steps) {
+    const version = A.preferences(actor).version;
+    if (
+      !(await ask(
+        '授權這一次查詢？',
+        name(actor) +
+          ' 將在本機查詢「' +
+          steps.map((s) => label(s.id)).join('、') +
+          '」。僅限這次，5 分鐘後清除結果，不開啟巡檢。',
+      ))
+    )
+      return;
+    if (version !== A.preferences(actor).version) throw Error('角色授權已變更，請重新查詢');
+    selected = A.once(actor, text);
+    redirect('tasks');
+  }
   async function handle(b) {
     const [act, ref] = String(b.dataset.act || '').split(':');
     if (act === 'back') {
@@ -966,6 +994,11 @@ import {
         $('#command').value = examples[ref];
         $('#command').focus();
         break;
+      case 'trial': {
+        const item = trials(A, c).find((choice) => choice.key === ref);
+        if (item) return askOnce(item.query, A.plan(item.query));
+        break;
+      }
       case 'submit': {
         const text = $('#command').value.trim(),
           p = A.plan(text);
@@ -975,21 +1008,7 @@ import {
           throw Error('請參考範例。付款、驗證和訊息發送請自行操作。');
         }
         if (!A.active(c) || p.some((s) => !c.grants.includes(s.id))) {
-          if (c.mode === 'observe' && !p.some((s) => A.writes(s.id))) {
-            if (
-              await ask(
-                '授權這一次查詢？',
-                name(actor) +
-                  ' 將在本機查詢「' +
-                  p.map((s) => label(s.id)).join('、') +
-                  '」。僅限這次，五分鐘後清除結果，不開啟巡檢。',
-              )
-            ) {
-              selected = A.once(actor, text);
-              redirect('tasks');
-            }
-            return;
-          }
+          if (c.mode === 'observe' && !p.some((s) => A.writes(s.id))) return askOnce(text, p);
           redirect('safety');
           say('請先授權「' + p.map((s) => label(s.id)).join('、') + '」');
           return;
@@ -1120,13 +1139,12 @@ import {
     }
   }
   main.addEventListener('change', (e) => {
-    if (e.target.name !== 'grants') return;
-    const count = main.querySelector('[data-app-count]');
-    if (count) count.textContent = main.querySelectorAll('details [name=grants]:checked').length;
+    if (e.target.closest('#policy')) updatePolicy?.();
   });
+  main.addEventListener('submit', (e) => e.preventDefault());
   $('#agent').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b || b.closest('dialog')) return;
+    if (!b || b.closest('dialog') || b.matches('[data-filter], [data-reset]')) return;
     e.preventDefault();
     handle(b).catch((err) => say(err.message || '操作未完成'));
   });

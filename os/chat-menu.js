@@ -890,14 +890,14 @@
       var nm = st ? String(st.name || '').replace(/\{name\}|\{\{char\}\}/gi, (chOf(who) || {}).name || '角色') : '不指定';
       return mode === 'chat' ? nm + '（閒聊時不套用）' : nm;
     }
-    inst.__chatSettings = function (who) {
+    inst.__chatSettings = function (who, section) {
       var ch = chOf(who), conv = convOf(who);
       if (!ch || !conv) { flash('這段聊天還沒有接上'); return; }
       const owner = W.draftOwner(), roleId = ch.id, conversationId = conv.id;
       const valid = () => W.isCurrentProfile?.() !== false && owner === W.draftOwner() &&
         inst.state.who === who && chOf(who)?.id === roleId && convOf(who)?.id === conversationId;
       let onAction = k => {
-        if (k === 'retry' && valid()) inst.__chatSettings(who);
+        if (k === 'retry' && valid()) inst.__chatSettings(who, section);
       };
       const loading = openSheet('<p class="xm-wait" role="status">讀取聊天設定…</p>' +
         '<button type="button" class="xm-btn" data-xm="close">取消</button>', '讀取聊天設定', (...args) => onAction(...args));
@@ -949,33 +949,45 @@
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
         let editor;
         function agentSummary() {
-          if (!canEditAgent()) return '';
+          if (!canEditAgent()) return {};
           try {
-            const {config: c, stopped, paused} = agent.preferences(roleId);
-            if (stopped) return '所有角色已緊急停止';
-            if (!agent.active(c)) return c.until > 0 ? '授權已到期' : '尚未授權 · 設定工具與日常巡檢';
+            const prefs = agent.preferences(roleId);
+            const {config: c, stopped, paused} = prefs;
+            if (stopped) return {text:'所有角色已緊急停止', prefs};
+            if (!agent.active(c)) {
+              const status = c.until > 0 ? '授權已到期' : '尚未授權';
+              return {text:status + (c.mode === 'observe' ? ' · 試查今天的行程' : ' · 選擇要用的工具'), prefs};
+            }
             const hints = [agent.modes[c.mode] + '模式', c.grants.length + ' 項工具'];
             if (c.patrol.length && c.mode !== 'guide') hints.push(paused ? '巡檢暫停' : '巡檢 ' + c.patrol.length + ' 項');
-            return hints.join(' · ');
-          } catch { return ''; }
+            // A draft can outlive its grant. The explicit prefix keeps it local.
+            return {text:hints.join(' · '), example:agent.example?.({...c,chat:false}), prefs};
+          } catch { return {}; }
         }
         function agentEntry() {
-          const text = agentSummary();
+          const {text, example = ''} = agentSummary();
           if (!text) return '';
           return '<button type="button" class="xm-agent-entry" data-xm="agent">' +
             '<span class="xm-agent-icon">' + ico('M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7l-1.7 1.7M14 11a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7l1.7-1.7') + '</span>' +
             '<span>智能代理 <em>餘溫 Link</em><small>' + esc(text) + '</small></span>' +
-            ico('m9 6 6 6-6 6') + '</button>';
+            ico('m9 6 6 6-6 6') + '</button>' +
+            '<button type="button" class="xm-agent-example" data-xm="agent-example"' + (example ? '' : ' hidden') +
+            '><span>' + esc(example) + '</span><b>填入草稿</b></button>';
         }
         function updateAgent() {
           const row = content.querySelector('[data-xm="agent"]');
           if (!row) return;
-          const text = agentSummary();
+          const {text = '', example = '', prefs} = agentSummary();
           hide(row, !text);
           const summary = row.querySelector('small');
           if (summary.textContent !== text) summary.textContent = text;
+          const hint = content.querySelector('[data-xm="agent-example"]');
+          if (hint) {
+            hide(hint, !example);
+            if (hint.firstChild.textContent !== example) hint.firstChild.textContent = example;
+          }
           if (!text && editor) editor.dismiss();
-          else editor?.refresh();
+          else editor?.refresh(prefs);
         }
         var paint = function () {
           return '<div class="xm-peek"><b>聊天設定</b><p>自訂 ' + esc(ch.name) + ' 跟你聊天時的方式。</p></div>' +
@@ -1041,6 +1053,23 @@
         }
         onAction = function (k, b) {
           if (editor) return;
+          if (k === 'agent-example') {
+            const {example} = agentSummary();
+            if (!example || content.inert || !b.isConnected || inst.state.view !== 'chat' ||
+                W.instance() !== inst) return updateAgent();
+            const field = document.getElementById('draft');
+            if (!field || field.value || inst.state.draft || inst.state.replyTo)
+              return flash('已有草稿或引用，已保留原文');
+            const provider = content.querySelector('[data-in="prov"]');
+            const changed = Object.keys(original).some(key => draft[key] !== original[key]) ||
+              (provider && provider.value !== original.prov);
+            if (!inst.__editDraft?.(example)) return flash('請回到聊天後再試');
+            if (changed) return flash('已填入草稿，請先處理尚未儲存的聊天設定');
+            closeSheet();
+            inst.setState({prof:false});
+            flash('已填入草稿，確認後再送出');
+            return;
+          }
           if (k === 'agent') {
             b.disabled = true;
             import('./chat-agent.mjs').then(({mountChatAgent}) => {
@@ -1130,6 +1159,11 @@
         };
         mountName(el);
         if (moveFocus) content.querySelector('button')?.focus({preventScroll:true});
+        if (section === 'agent') {
+          const entry = content.querySelector('[data-xm=agent]');
+          if (entry && canEditAgent()) onAction('agent', entry);
+          else flash('這位角色目前無法使用智能代理');
+        }
       }).catch(() => {
         if (sheet !== loading) return;
         if (!valid()) { closeSheet(); return; }

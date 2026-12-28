@@ -199,9 +199,19 @@ html.wk-night .cr-pay .cr-pcyes { background: #E9DCC1 !important; color: #22242C
 .xm-agent-entry small { display: block; margin-top: 3px; color: var(--c-ink-2, #b7c8df); font-size: 12px; line-height: 1.5; font-weight: 450; }
 .xm-agent-entry > svg { flex: none; color: var(--c-ink-2, #b7c8df); }
 .xm-agent-entry:active { opacity: .8; }
+.xm-sheet .xm-agent-example[hidden] { display: none; }
+.xm-sheet .xm-agent-example {
+  display: flex; align-items: center; text-align: start; gap: 8px; justify-content: space-between;
+  width: 100%; margin: -10px 0 12px; min-height: 44px; padding: 0 8px; font-size: 13px;
+}
+.xm-agent-example span { overflow-wrap: anywhere; }
+.xm-agent-example b {
+  flex: none; font-size: 12px; padding: 7px 10px; border-radius: 14px; font-weight: 600;
+  color: var(--c-acc-ink, #bad9ff); background: var(--c-acc-soft, #9fcaff1f);
+}
 .xm-card.xm-agent {
   display: flex; flex-direction: column; height: min(84%, 680px); max-height: 90%; padding: 6px 14px 14px;
-  box-sizing: border-box; overflow: hidden; font-size: 14px; line-height: 1.5;
+  box-sizing: border-box; overflow: hidden; font-size: 14px; line-height: 1.5; max-width: 560px; margin-inline: auto;
 }
 .xm-agent header { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .xm-agent header button { display: flex; align-items: center; min-height: 42px; font-size: 13px; font-weight: 600; }
@@ -239,6 +249,66 @@ html.wk-night .cr-pay .cr-pcyes { background: #E9DCC1 !important; color: #22242C
 .xm-agent footer { padding-top: 10px; border-top: 1px solid var(--c-line, #ffffff18); }
 .xm-agent .xa-message:not(:empty) { margin: 0 4px 8px; text-align: center; font-size: 13px; font-weight: 550; color: var(--c-bad, #fbadae); }
 .xm-agent .xa-confirm p { margin: 0 4px; color: inherit; font-size: 14px; }
+.xm-agent [data-pick] h3, .xm-agent .xa-result-head h3 { font-size: 19px; margin: 10px 4px 2px; }
+.xm-agent [data-pick] > p:first-of-type { font-size: 14px; margin: 2px 4px 16px; }
+.xm-agent .xa-goal {
+  display: flex; gap: 12px; align-items: center; min-height: 76px; margin: 9px 0;
+  padding: 10px 13px; box-sizing: border-box; background: var(--c-fill, #ffffff0d);
+  border-radius: 18px; cursor: pointer;
+}
+.xm-agent .xa-goal:has(:checked) { background: var(--c-acc-soft, #9fcaff1f); box-shadow: inset 0 0 0 1.5px var(--c-acc, #9fcaff); }
+.xm-agent .xa-goal > span:first-child {
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px;
+  background: var(--c-surface, #ffffff18); color: var(--c-acc-ink, #bad9ff);
+}
+.xm-agent .xa-goal:has(:checked) > span:first-child { background: var(--c-btn, #40619e); color: var(--c-btn-ink, white); }
+.xm-agent .xa-goal span + span { flex: 1; }
+.xm-agent .xa-goal b { font-size: 15px; font-weight: 650; }
+.xm-agent :is(.xa-goal, .xa-jump) small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; color: var(--c-ink-2, #b7c8df); }
+.xm-agent .xa-goal input { margin: 0; width: 19px; height: 19px; accent-color: var(--c-acc, #9fcaff); }
+.xm-agent .xa-privacy { display: flex; align-items: start; gap: 6px; margin: 16px 6px; line-height: 1.7; }
+.xm-agent .xa-privacy svg { flex: none; width: 16px; height: 16px; margin-top: 2px; }
+.xm-agent .xa-result-head, .xm-agent .xa-review { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.xm-agent .xa-result-head { margin-bottom: 12px; }
+.xm-agent .xa-source { min-height: 38px; padding: 0 5px; color: var(--c-acc-ink, #bad9ff); font-size: 13px; font-weight: 600; }
+.xm-agent [data-language] { margin: 0 6px; }
+.xm-agent :is(.xa-result-head, .xa-review) button, .xm-agent .link-empty button {
+  flex: none; padding: 4px; min-height: 40px; color: var(--c-acc-ink, #bad9ff); font-size: 13px; font-weight: 600;
+}
+.xm-agent .xa-review { margin: -9px 4px 0; font-size: 12px; color: var(--c-ink-2, #b7c8df); }
+.xm-agent [data-output] b { display: block; margin-top: 12px; color: var(--c-acc-ink, #bad9ff); font-size: 13px; }
+.xm-agent [data-output] p, .xm-agent [data-next] p, .xm-agent [data-example] { margin: 5px 0 12px; font-size: 14px; color: inherit; }
+.xm-agent [data-next] { border-top: 1px solid var(--c-line, #ffffff18); }
+.xm-agent [data-example] { margin: 10px 4px; font-size: 13px; }
+.xm-agent [data-grant-count] { flex: none; }
+.xm-agent [data-xa=choose] { margin: 4px 0 10px; gap: 8px; }
+.xm-agent .link-advanced { border-top: 1px solid var(--c-line, #ffffff18); font-size: 13px; }
+.xm-agent .link-find { padding: 3px 0 6px; }
+.xm-agent .link-find input {
+  display: block; box-sizing: border-box; width: 100%; font: inherit; font-size: 16px; padding: 9px 12px;
+  background: var(--c-fill, #ffffff0d); color: inherit; border: 1px solid var(--c-line-2, #ffffff20); border-radius: 14px;
+}
+.xm-agent .link-find input::placeholder { font-size: 14px; color: var(--c-ink-2, #b7c8df); opacity: 1; }
+.xm-agent .link-find [role=group] { display: flex; gap: 4px; margin-top: 6px; }
+.xm-agent [data-filter] { flex: 1; min-height: 37px; border-radius: 12px; font-size: 13px; font-weight: 550; color: var(--c-ink-2, #b7c8df); }
+.xm-agent [data-filter=picked] { flex: 1.35; }
+.xm-agent [data-filter][aria-pressed=true] { background: var(--c-acc-soft, #9fcaff1f); color: var(--c-acc-ink, #bad9ff); }
+.xm-agent .link-empty { text-align: center; margin-top: 24px; }
+.xm-agent [data-tools] h3 { color: var(--c-ink-2, #b7c8df); margin: 12px 0 2px; font-size: 12px; }
+.xm-agent [data-tools] .line { cursor: pointer; }
+@media (min-height: 690px) {
+  .xm-agent .link-find { position: sticky; z-index: 1; top: -8px; padding: 10px 2px 6px; backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+  .xm-agent .xa-body:has([data-pane=tools]:not([hidden])) { scroll-padding-top: 110px; }
+}
+@media (max-height: 695px) {
+  .xm-card.xm-agent { height: 91%; }
+  .xm-agent [data-pick] h3 { margin: 2px 4px; font-size: 17px; }
+  .xm-agent [data-pick] > p:first-of-type { margin: 0 4px 6px; font-size: 13px; }
+  .xm-agent .xa-goal { min-height: 56px; padding: 7px 10px; gap: 8px; margin: 5px 0; }
+  .xm-agent .xa-goal > span:first-child { height: 32px; width: 32px; border-radius: 11px; }
+  .xm-agent .xa-goal small { margin: 0; }
+  .xm-agent .xa-privacy { margin: 8px 4px; }
+}
 @media (max-height: 515px) {
   .xm-card.xm-agent { height: 94%; max-height: 94%; padding-top: 0; padding-bottom: 8px; }
   .xm-agent .xa-who, .xm-agent .xa-tabs { margin-bottom: 2px; }
