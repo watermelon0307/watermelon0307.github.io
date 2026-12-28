@@ -12,7 +12,7 @@ import {activeTarget,targetOf} from './capture-target.mjs';
 import {shut} from './lock.mjs';
 
 const types=[{v:'out',label:'支出'},{v:'in',label:'收入'},{v:'move',label:'轉帳'}];
-const usable=o=>!shut()&&!L.veiled()&&o&&!o.deletedAt&&!o.archived&&L.editable(o)&&
+const usable=o=>!shut()&&o&&!o.secret&&!o.locked&&!o.deletedAt&&L.allowsSuggestions(o.bookId)&&!o.archived&&L.editable(o)&&
   (!o.bookId||store.get(o.bookId)?.solo&&!store.get(o.bookId).archived);
 export const candidate=o=>o?.kind==='expense'&&usable(o)&&!L.isPoint(o.currency)&&!o.settle&&!o.claim&&
   !o.refundOf&&!o.reimbursement&&!o.adjust&&!o.split&&!L.feeParent(o);
@@ -36,7 +36,7 @@ function prepare(o,day){
     if(!v.account||!v.to||v.to===v.account||v.currency!==personalAccount(v.account).currency)
       throw Error('請確認轉帳帳戶與幣別。');
   }else if(v.category&&!L.cats(v.type).some(c=>c.id===v.category)){
-    v.category=L.guessCat(v.title,v.type);v.categoryPath=null;
+    v.category=L.guessCat(v.title,v.type,v.bookId);v.categoryPath=null;
   }
   return {...v,date:validDate(day)?day:today()};
 }
@@ -71,7 +71,7 @@ function Edit({source,scope,close}){
       if(scope?.projectId&&(account||move))throw Error('專案帳本無法使用個人帳戶。');
       const v=presetFields({...source,title,account,to,type,currency,bookId:scope?.bookId,
         projectId:scope?.projectId||source?.projectId,amount:value,
-        category:source?.category||L.guessCat(title,type)});
+        category:source?.category||L.guessCat(title,type,scope?.bookId)});
       if(old)store.update(source.id,v,{label:'修改交易範本'});
       else store.create('moneytemplate',v,{label:'儲存交易範本'});
       close();toast('已存入交易範本',{undo:true});

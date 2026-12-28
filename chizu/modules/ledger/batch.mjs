@@ -102,7 +102,7 @@ export function Batch({ rows, o, close }) {
   const future=good.filter(r=>needsTime(r,T)),waiting=unverified||future.length>0;
   const total = type => good.filter(r=>r.type===type&&!r.transferHint&&!r.refundOf).reduce((n,r)=>n+(L.toBase(r,totalOf(r))||0),0);
   const sum=total('out'), inn=total('in'), missing=good.filter(r=>r.type!=='move'&&L.toBase(r,1)==null).length;
-  const add = () => { show({index:list.length});set((x) => [...x, fresh(x.at(-1)?.date)]); setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 30); }, paste = (e) => { const t = e.clipboardData?.getData('text/plain') || ''; if (!/[\n\t]/.test(t)) return; const problem=dateProblem(t); if(problem){ e.preventDefault();toast(problem,{tone:'warn'});return;} const got = readMany(t.replace(/\t/g, ' '),scope?.currency); if (got.length < 2) return; e.preventDefault(); set((x) => [...x.filter((r) => r.title || r.amount || r.receipt), ...prepare(got,scope)]); };
+  const add = () => { show({index:list.length});set((x) => [...x, fresh(x.at(-1)?.date)]); setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 30); }, paste = (e) => { const t = e.clipboardData?.getData('text/plain') || ''; if (!/[\n\t]/.test(t)) return; const problem=dateProblem(t); if(problem){ e.preventDefault();toast(problem,{tone:'warn'});return;} const got = readMany(t.replace(/\t/g, ' '),scope?.currency,scope?.date,scope?.bookId); if (got.length < 2) return; e.preventDefault(); set((x) => [...x.filter((r) => r.title || r.amount || r.receipt), ...prepare(got,scope)]); };
   const pick = (e, r) => popover(e.currentTarget, ({ close: c }) => html`<div class="le-pick"><${CatGrid} type=${r.refundOf?'out':r.type} value=${r.category} onPick=${(category) => { up(r.k, { category, own: true }); c(); }} /></div>`, { width: 340 });
   // 拆開後保留時間、付款帳戶、換匯、張數與收據。還原時只看當下仍附著的圖片，
   // 不在復原資料裡留存使用者已遮蔽或移除的原始照片。
@@ -111,11 +111,12 @@ export function Batch({ rows, o, close }) {
     const {receipt,...source}=r;
     originals.current.set(r.k,source);
     const charges=r.items.filter(i=>i.amount>0),paperKey=newId('paper');
+    const classify=L.classifier(r.bookId);
     const rows=charges.map(i=>({
       ...fresh(r.date),page:r.page,group:r.k,paperKey,paperCount:charges.length,choice:r.choice,time:r.time,tags:r.tags,note:r.note,
       bookId:r.bookId,projectId:r.projectId,shop:r.shop,vat:r.vat,invoice:r.invoice,receipt,
       account:r.account,currency:r.currency,rate:r.rate,rateTo:r.rateTo,draftRate:r.draftRate,
-      title:i.name,amount:String(i.amount),items:[i],category:L.guessCat(i.name)||r.category
+      title:i.name,amount:String(i.amount),items:[i],category:classify(i.name)||r.category
     }));
     set(x=>x.flatMap(y=>y.k===r.k?rows:[y]));
   }
@@ -169,10 +170,10 @@ export function Batch({ rows, o, close }) {
     </div>`}
     <${RecordPages} list=${l} size=${20} reveal=${reveal} show=${(part,start)=>html`<ul>${part.map((r,offset) => {
       const i=start+offset;
-      return html`<li key=${r.k} class=${r.on ? '' : 'is-off'}><${Check} on=${r.on} label=${`第 ${i + 1} 筆${r.on ? '要記' : '不記'}`} onChange=${(on) => up(r.k, { choice:on })} /><button type="button" class="le-bat-c" aria-label=${`分類：${iconFor(r).name}`} disabled=${r.type === 'move'} onClick=${(e) => pick(e, r)}><${CatIcon} c=${iconFor(r)} /></button><${Input} value=${r.title} placeholder=${r.type === 'in' ? '哪來的' : '買了什麼'} aria-label=${`第 ${i + 1} 筆名稱`} maxlength="60" onInput=${(title) => up(r.k, { title, ...(!r.own && { category: L.guessCat(title,r.refundOf?'out':r.type) }) })} /><${Input} class="le-bat-n" value=${r.amount} inputmode="decimal" placeholder="0" aria-label=${`第 ${i + 1} 筆金額`} maxlength="120" aria-invalid=${Number.isNaN(totalOf(r))} onInput=${amount=>up(r.k,{amount})} />
+      return html`<li key=${r.k} class=${r.on ? '' : 'is-off'}><${Check} on=${r.on} label=${`第 ${i + 1} 筆${r.on ? '要記' : '不記'}`} onChange=${(on) => up(r.k, { choice:on })} /><button type="button" class="le-bat-c" aria-label=${`分類：${iconFor(r).name}`} disabled=${r.type === 'move'} onClick=${(e) => pick(e, r)}><${CatIcon} c=${iconFor(r)} /></button><${Input} value=${r.title} placeholder=${r.type === 'in' ? '哪來的' : '買了什麼'} aria-label=${`第 ${i + 1} 筆名稱`} maxlength="60" onInput=${(title) => up(r.k, { title, ...(!r.own && { category: L.guessCat(title,r.refundOf?'out':r.type,r.bookId) }) })} /><${Input} class="le-bat-n" value=${r.amount} inputmode="decimal" placeholder="0" aria-label=${`第 ${i + 1} 筆金額`} maxlength="120" aria-invalid=${Number.isNaN(totalOf(r))} onInput=${amount=>up(r.k,{amount})} />
       ${r.on&&Number.isNaN(totalOf(r))&&html`<p class="le-warn" role="alert">請核對金額和幣別的小數位數</p>`}
       <div class="le-bat-m"><${Seg} size="s" label="收入或支出" value=${r.refundOf?'refund':r.type} options=${r.type === 'move' ? [{ v: 'move', label: '轉帳' }] : [{ v: 'out', label: '支出' }, { v: 'in', label: '收入' },{v:'refund',label:'退款'}]} onChange=${v=>up(r.k,{
-        type:v==='refund'?'in':v,refundOf:v==='refund'?'external':null,transferHint:false,category:L.guessCat(r.title,v==='in'?'in':'out')})} /><${DateField} size="s" clear=${false} value=${r.date} label="哪一天" onChange=${(date) => up(r.k, { date })} />${!scope?.projectId && L.accounts().length > 0 && r.type !== 'move' && html`<${AccSelect} value=${r.account} onChange=${(account) => up(r.k, { account })} />`}${r.type!=='move'&&!foreign(r)&&html`<${Btn} kind="plain" size="s" aria-label=${`第 ${i+1} 筆幣別`}
+        type:v==='refund'?'in':v,refundOf:v==='refund'?'external':null,transferHint:false,category:L.guessCat(r.title,v==='in'?'in':'out',r.bookId)})} /><${DateField} size="s" clear=${false} value=${r.date} label="哪一天" onChange=${(date) => up(r.k, { date })} />${!scope?.projectId && L.accounts().length > 0 && r.type !== 'move' && html`<${AccSelect} value=${r.account} onChange=${(account) => up(r.k, { account })} />`}${r.type!=='move'&&!foreign(r)&&html`<${Btn} kind="plain" size="s" aria-label=${`第 ${i+1} 筆幣別`}
         onClick=${()=>chooseCurrency(r.currency||L.base(),currency=>up(r.k,currency===r.currency?{}:{currency,...ratePatch('')}))}>${r.currency||L.base()}</${Btn}>`}${r.shop && !r.invoice && html`<span class="cz-side">${r.shop}</span>`}${r.receipt instanceof Blob&&html`<${Btn} kind="plain" size="s" icon="x" onClick=${()=>up(r.k,{receipt:null})}>移除第 ${r.page} 張收據</${Btn}>`}
       ${r.invoice&&html`<span class="le-invoice-code" translate="no">${r.invoice}${r.shop?' · '+r.shop:''}</span>`}
       ${r.transferHint&&html`<span class="le-warn">可能是轉帳，請補選帳戶</span>`}

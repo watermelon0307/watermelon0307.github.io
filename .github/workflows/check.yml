@@ -141,6 +141,7 @@ jobs:
           node tools/chizu-test/statements.e2e.mjs
           node tools/chizu-test/workbook.e2e.mjs
           node tools/chizu-test/wallet-corrections.e2e.mjs
+          node tools/chizu-test/wallet-history.e2e.mjs
           node tools/chizu-test/wallet-carousel.e2e.mjs
           node tools/chizu-test/wallet-photos.e2e.mjs
           node tools/chizu-test/wallet-reload.e2e.mjs

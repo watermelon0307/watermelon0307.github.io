@@ -74,7 +74,7 @@ function Scan({files,kind,scope,write,entry,close}){
         try{parsed=readInvoiceQR((await readQRFile(file)).map(x=>x.text));}catch{ /* 保留圖片手填 */ }
         if(!live())return;
         if(parsed){
-          const info=toRow(parsed,{guess:t=>L.guessCat(t,'out'),cur:'TWD'});
+          const info=toRow(parsed,{guess:L.classifier(scope?.bookId),cur:'TWD'});
           row={...info,title:scrubBankText(info.title),shop:scrubBankText(info.shop),more:parsed.more,
             items:(info.items||[]).map(i=>({...i,name:scrubBankText(i.name)}))};
         }
@@ -125,7 +125,7 @@ function Scan({files,kind,scope,write,entry,close}){
         prompt:ask});
       if(!live())return;
       if(!allowed())throw Error('已關閉財務存取，請自己填寫。');
-      const data=receiptGroups(result,unresolved.length,{today:today(),base:scope?.currency||L.base(),guess:L.guessCat});
+      const data=receiptGroups(result,unresolved.length,{today:today(),base:scope?.currency||L.base(),guess:L.classifier(scope?.bookId)});
       if(!data.groups.some(g=>g.length))throw Error('無法核對金額或圖號，請自行填寫或重新拍攝。');
       finish(list,data);
     }catch(e){if(live()){warn(scrubBankText(e.message||'暫時無法辨識'));set('ask');}}

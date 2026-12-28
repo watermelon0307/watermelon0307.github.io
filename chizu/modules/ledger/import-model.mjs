@@ -28,7 +28,7 @@ export function toEntries(rows,map,options,preview) {
     if(b?.kind!=='lbook'||b.archived||b.role==='view'||!b.solo||!L.editable({bookId}))throw Error('請確認帳本是否可以編輯');
   }
   const categories=['in','out'].flatMap(type=>L.cats(type).map(c=>[type+'|'+c.name,c.id]));
-  const categoryIds=new Map(categories), guess=L.classifier();
+  const categoryIds=new Map(categories), guess=L.classifier(bookId);
   // 來源留在預覽資料旁，絕不放到要入帳或暫存的物件上。
   const out=[], problems=[],sources=[],positions=[];
   rows.forEach((row,i)=>{

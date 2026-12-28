@@ -25,7 +25,7 @@ export function often(n = 4) {
   if(L.veiled())return [];
   const groups=new Map(), to=today(), from=addDays(to,-60);
   const accounts=new Set(L.accounts().map(a=>a.id));
-  for(const e of store.all('expense',{archived:false})){
+  for(const e of L.suggestedHistory()){
     if(e.type!=='out'||!e.title||e.date<from||e.date>to||e.fixId||e.bookId||e.split||e.invoice||
        e.orderId||e.adjust||e.settle||L.feeParent(e)||e.account&&!accounts.has(e.account)||!L.readable(e))continue;
     const key=JSON.stringify([e.title,e.shop||'',e.amount,e.currency,e.account||'']);
@@ -80,7 +80,7 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
   };
   // 遮住金額時，離開首頁輸入欄就收起草稿。繼續編輯前不能直接送出看不見的內容。
   const [editing, edit] = useState(false), veil=home&&L.veiled();
-  const covered=veil&&!editing&&!hear&&!!t.trim(), l=veil?[]:often();
+  const covered=veil&&!editing&&!hear&&!!t.trim(), l=veil||scope?.bookId?[]:often();
   const active=useRef(true),serial=useRef(0),[reading,busy]=useState(false);
   useLayoutEffect(()=>()=>{active.current=false;},[]);
   // 只在開始輸入時載入分詞和日期字典。等候期間改字、離開、換帳戶或上鎖都取消這次送出。
@@ -113,7 +113,7 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
     const {dateProblem,readMany}=rules;
     const invalid=dateProblem(text);
     if(invalid)return toast(invalid,{tone:'warn'});
-    const rows=readMany(text,scope?.currency,scope?.date);
+    const rows=readMany(text,scope?.currency,scope?.date,scope?.bookId);
     if(!rows.length){
       if(preview)return toast('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
       openEntry(withTarget({title:text.trim().slice(0,40)},scope),{onSaved:clearOnSave()});return;
@@ -155,7 +155,7 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
       if(!rules)return;
       const invalid=rules.dateProblem(text);
       if(invalid){toast(invalid,{tone:'warn'});return;}
-      const rows=rules.readMany(text,scope?.currency,scope?.date);
+      const rows=rules.readMany(text,scope?.currency,scope?.date,scope?.bookId);
       if(!rows.length){toast('沒聽出金額，改一下再按送出');return;}
       review(rows,{origin:'voice',title:rows.length>1?'聽到 '+rows.length+' 筆':'聽到這一筆',say:text});
     }catch(e){
@@ -239,7 +239,7 @@ export const importInvoices = () => sheet(({ close }) => {
         ['檔內重複',report.repeated],['無法對應的品項',report.omitted]].filter(([,n])=>n).map(([label,n])=>label+' '+n);
       if(!report.rows.length)throw Error(summary.length?'沒有可匯入的發票。'+summary.join(' · '):'這個檔案不是電子發票明細');
       const names=new Map();
-      for(const e of store.all('expense'))if(e.vat&&e.shop&&L.readable(e))names.set(e.vat,e.shop);
+      for(const e of L.suggestedHistory())if(e.vat&&e.shop)names.set(e.vat,e.shop);
       const options={guess:L.classifier(),cur:'TWD',shopFor:id=>names.get(id)||''};
       const rows=report.rows.sort((a,b)=>b.date.localeCompare(a.date)).map(x=>toRow(x,options));
       const had=rows.filter(r=>duplicate(r)).length;
