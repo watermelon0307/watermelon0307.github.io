@@ -26,7 +26,16 @@ function whole() {
   return t;
 }
 /** 畫面用：把編號換成入口；空的資料夾和還沒做好的不出現 */
-export const appTree = () => whole().map((s) => ({ ...s, items: s.items.map((x) => (isFolder(x) ? { id: x.id, name: x.name, folder: true, apps: x.items.map(entry).filter(Boolean) } : entry(x))).filter((x) => x && (!x.folder || x.apps.length)) }));
+export function appTree(pending) {
+  const place = x => {
+    if (isFolder(x)) {
+      const apps = x.items.map(entry).filter(Boolean);
+      if (apps.length) return { id: x.id, name: x.name, folder: true, apps };
+      if (pending && x.items.some(pending)) return { id: x.id, pending: true };
+    } else return entry(x) || (pending?.(x) && { id: x, pending: true });
+  };
+  return whole().map(s => ({ ...s, items: s.items.map(place).filter(Boolean) }));
+}
 
 const edit = (fn) => { const was = settings.peek('apps.tree'), t = whole(); fn(t); for (const s of t) s.items = s.items.filter((x) => !isFolder(x) || x.items.length); settings.set('apps.tree', t); return () => settings.set('apps.tree', was); };   // 回傳復原
 const idOf = (x) => (isFolder(x) ? x.id : x);

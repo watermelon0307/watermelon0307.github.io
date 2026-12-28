@@ -8,10 +8,11 @@ import { search } from '../../core/search.mjs';
 import { fmtRelDay, today, ymd, toDate, hm } from '../../core/time.mjs';
 import { Page, IconBtn, Btn, Icon, Img, Search, Empty, Skeleton, Swipe, MonthCal, cx, useMore, useDrag, usePress, useSettled, useLatest, menu, toast, prompt, objectMenu, inField, hasLayer } from '../../core/ui.mjs';
 import { BlockView } from '../../editor/view.mjs';
-import { nameOf, excerptOf, imageOf, progressOf, folders, groupByDay, dailies, daily, mergeNotes, tagsOf, isUnder } from './data.mjs';
+import { nameOf, excerptOf, imageOf, progressOf, groupByDay, dailies, daily, mergeNotes, tagsOf, isUnder } from './data.mjs';
 import { typeInfo } from './types.mjs';
 import { QuickMemo } from './memo-view.mjs';
 import { openExport } from './files.mjs';
+import { moveTo, folderItems } from './folders.mjs';
 
 export const SORTS = [['updatedAt', '最近改過的在前'], ['createdAt', '最近建立的在前'], ['title', '照標題']], LOOKS = [{ v: 'list', label: '清單', icon: 'list' }, { v: 'cards', label: '卡片', icon: 'layout-grid' }, { v: 'table', label: '表格', icon: 'table' }];
 const byTitle = (a, b) => nameOf(a).localeCompare(nameOf(b), 'zh-Hant', { numeric: true });
@@ -24,8 +25,7 @@ export function notesIn(key, sort = 'updatedAt') {
 const clock = (iso) => { const d = toDate(iso); return ymd(d) === today() ? hm(d) : fmtRelDay(ymd(d)); };
 
 // ── 對筆記做的事 ──
-export const moveTo = (ids, folderId) => { const f = folderId && store.peek(folderId); store.updateMany(ids, { folderId: folderId || null }, { label: f ? `放進「${titleOf(f)}」` : '拿出資料夾' }); toast(f ? `放進「${titleOf(f)}」` : '拿出資料夾了', { undo: true }); };
-export const folderItems = (ids, cur) => [...folders.peek().list.map(({ f, depth }) => ({ label: titleOf(f), icon: 'folder', checked: f.id === cur, sub2: depth, run: () => moveTo(ids, f.id), style: depth })), folders.peek().list.length > 0 && '-', cur !== null && ids.some((i) => store.peek(i)?.folderId) && { label: '拿出資料夾', icon: 'folder-output', run: () => moveTo(ids, null) }, { label: '新的資料夾', icon: 'folder-plus', run: async () => { const t = (await prompt({ title: '新的資料夾', placeholder: '資料夾名稱', ok: '建立並放進去' }))?.trim(); if (!t) return; store.tx(`放進新資料夾「${t}」`, () => { const f = store.create('folder', { title: t }); store.updateMany(ids, { folderId: f.id }); }); toast(`放進「${t}」`, { undo: true }); } }].filter(Boolean);
+export { moveTo, folderItems };
 export const trash = (ids) => { const one = ids.length === 1 && store.peek(ids[0]); store.remove(ids, { label: one ? `刪除「${nameOf(one)}」` : `刪除 ${ids.length} 篇筆記` }); toast(one ? `「${nameOf(one)}」移到垃圾桶` : `${ids.length} 篇移到垃圾桶`, { undo: true }); };
 export const noteMenu = (o, extra = []) => objectMenu(o, { hide: ['rename'], extra: [...extra, { label: '放進資料夾', icon: 'folder-input', sub: folderItems([o.id], o.folderId || null) }, { label: '匯出', icon: 'download', run: () => openExport([o.id]) }] });
 
@@ -49,7 +49,27 @@ function Card({ o, open, sel, choose }) {
   return html`<div ref=${r} class=${cx('nt-card', o.type === 'sticky' && 'is-sticky', picked && 'is-sel', !o.secret && (list.length > 7 || weigh(o) > 14) && 'is-cut')} style=${o.type === 'sticky' && o.color ? { '--k': o.color } : undefined} role="button" tabindex="0" data-nid=${o.id} ...${press} onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(o); }}>${img && html`<div class="nt-card-i">${img.id ? html`<${Img} id=${img.id} alt="" />` : html`<img src=${img.url} alt="" loading="lazy" />`}</div>`}${(o.title?.trim() || o.secret) && html`<b><${Marks} o=${o} /><span>${nameOf(o)}</span></b>`}${o.secret ? html`<p class="cz-dim">打開要輸入密碼</p>` : html`<${BlockView} blocks=${list} compact max=${7} />`}<small>${clock(o.updatedAt)}${o.tags?.length > 0 && html`<span>${o.tags.slice(0, 3).map((t) => '#' + t).join(' ')}</span>`}</small></div>`;
 }
 function Cards({ list, open, sel, choose }) {
-  const r = useRef(), [cols, set] = useState(3), [n, mark] = useMore(list.length, 40); useEffect(() => { const el = r.current, calc = () => set(Math.max(2, Math.min(6, Math.floor((el.clientWidth + 14) / 246)))), ro = new ResizeObserver(calc); calc(); ro.observe(el); return () => ro.disconnect(); }, []);
+  const r = useRef(), [cols, set] = useState(3), [n, mark] = useMore(list.length, 40);
+  useEffect(() => {
+    const el = r.current;
+    const count = () => Math.max(2, Math.min(6, Math.floor((el.clientWidth + 14) / 246)));
+    let last = count(), frame = 0;
+    set(last);
+    // 分欄會改變容器高度，等尺寸穩定再更新，避免在觀察回呼內重排卡片。
+    const ro = new ResizeObserver(() => {
+      if (frame || count() === last) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const next = count();
+        if (last !== next) { last = next; set(next); }
+      });
+    });
+    ro.observe(el);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, []);
   const out = Array.from({ length: cols }, () => ({ h: 0, l: [] })); for (const o of list.slice(0, n)) { const c = out.reduce((a, b) => (b.h < a.h - 0.5 ? b : a)); c.l.push(o); c.h += weigh(o); }
   return html`<div class="nt-cards" ref=${r}>${out.map((c, i) => html`<div key=${i}>${c.l.map((o) => html`<${Card} key=${o.id} o=${o} open=${open} sel=${sel} choose=${choose} />`)}</div>`)}</div>${mark}`;
 }

@@ -1,17 +1,48 @@
 // 筆記：左邊選資料夾，中間是清單，右邊直接寫。
 // 網址：#/notes、#/notes/<id>、#/notes/folder/<id>、?view=daily|pinned|loose|secret|archived、?tag=<標籤>；打開一篇時清單留在原地（網址後面帶著那一類）
-import { html, useRef, useState } from '../../core/lib.mjs';
+import { html, signal, useRef, useState, useLayoutEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf, tools, runTool } from '../../core/registry.mjs';
 import { usePane, link, go } from '../../core/router.mjs';
-import { Cols, Rail, IconBtn, Icon, popover, prompt, confirm, toast, pickColor, saveTemplate, loadCSS } from '../../core/ui.mjs';
+import { Cols, Rail, Btn, Empty, Skeleton, IconBtn, Icon, popover, prompt, confirm, toast, pickColor, saveTemplate, loadCSS } from '../../core/ui.mjs';
 import { folders, isUnder, dropFolder, tagsOf, daily, makeNote, keepFresh } from './data.mjs';
 import { NOTE_TYPES } from './types.mjs';
-import { ListPage, moveTo } from './list.mjs';
-import { NotePage } from './page.mjs';
+import { moveTo } from './folders.mjs';
 import { host, memos } from './memo.mjs';
 import { MemoPage } from './memo-view.mjs';
+
+// 餘溫的備忘錄捷徑只需側欄與 MemoPage。進入一般清單或開啟某篇筆記時
+// 才載入該頁的編輯工具。分割畫面共享載入狀態，不持有已關閉頁面的筆記或草稿。
+function deferredView(path, name) {
+  const component = signal(null), failed = signal(false);
+  let loading = false, attempt = 0;
+  function load() {
+    if (loading || component.peek()) return;
+    loading = true;
+    failed.value = false;
+    const url = new URL(path, import.meta.url);
+    if (attempt) url.searchParams.set('retry', attempt);
+    import(url.href).then(mod => {
+      if (typeof mod[name] !== 'function') throw Error('沒有找到筆記元件');
+      component.value = mod[name];
+    }).catch(() => {
+      attempt++;
+      failed.value = true;
+    }).finally(() => { loading = false; });
+  }
+  return function Deferred(props) {
+    useLayoutEffect(load, []);
+    const View = component.value;
+    if (View) return html`<${View} ...${props} />`;
+    if (failed.value) return html`<div class="cz-page"><${Empty} icon="cloud-slash" title="筆記沒有載入成功"
+      text="請確認連線後再試。" action=${html`<${Btn} onClick=${load}>再試一次</${Btn}>
+        ${(props.back || props.close) && html`<${Btn} onClick=${props.back || props.close}>返回</${Btn}>`}`} /></div>`;
+    return html`<div class="cz-page sh-wait" role="status" aria-label="正在載入筆記"><${Skeleton} lines=${4} /></div>`;
+  };
+}
+const ListPage = deferredView('./list.mjs', 'ListPage');
+const NotePage = deferredView('./page.mjs', 'NotePage');
 
 const SCOPES = { all: ['全部', 'note'], daily: ['每日筆記', 'calendar-days'], pinned: ['釘選', 'pin'], loose: ['沒放進資料夾', 'inbox'], secret: ['上鎖的', 'lock'], archived: ['封存', 'archive'], memo: ['備忘錄', 'notepad'] };
 const toQuery = (k) => (k.startsWith('f:') ? { folder: k.slice(2) } : k.startsWith('t:') ? { tag: k.slice(2) } : k === 'all' ? {} : { view: k }), ofQuery = (q) => (q.folder ? 'f:' + q.folder : q.tag ? 't:' + q.tag : SCOPES[q.view] ? q.view : null);

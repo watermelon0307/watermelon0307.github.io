@@ -181,6 +181,24 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
     ${!preview && l.length > 0 && !t && html`<div class="le-often" role="group" aria-label="常記的">${l.map((e) => html`<button type="button" key=${e.id} class="cz-chip" onClick=${()=>repeat(e)}><${Icon} n=${iconFor(e).icon} />${repeatTitle(e,l)}<b>${L.fmt(e.amount, e.currency)}</b></button>`)}</div>`}</section>`;
 }
 
+// 從芝芝的「＋」開啟。取消或換身分都不能讓舊草稿入帳。
+export async function reviewFromShell(text,{date,owner,signal}) {
+  const valid=()=>!signal.aborted&&owner===me.peek().id;
+  if(!valid())return;
+  if(shut())throw Error('收支上鎖了，先到起司錢包打開');
+  const gate=lock.peek(), {dateProblem,readMany}=await import('./read.mjs');
+  if(!valid()||gate!==lock.peek())return;
+  if(L.veiled())throw Error('金額已隱藏，請先在錢包顯示金額');
+  const invalid=dateProblem(text);
+  if(invalid)throw Error(invalid);
+  const lines=text.split(/\n+/).map(s=>s.trim()).filter(Boolean);
+  if(lines.length>1&&lines.some(s=>!readMany(s,L.base(),date).length))
+    throw Error('未辨識，請修改或分開輸入。');
+  const rows=readMany(text,L.base(),date);
+  if(!rows.length)throw Error('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
+  return openBatch(rows,{origin:'text',title:`看一下這 ${rows.length} 筆`,signal});
+}
+
 // 在載入批次表單之前也要核對帳號和幣別，避免把上一個帳戶的草稿帶到新畫面。
 const Batch=screen(()=>import('./batch.mjs'),'Batch');
 export function openBatch(rows,o={}) {

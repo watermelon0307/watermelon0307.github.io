@@ -89,7 +89,31 @@ export function Steps({ value = [], onChange, placeholder = '加一個小步驟'
 }
 // 跟著內容長高、看起來像一般文字的輸入
 export function Grow({ value = '', onInput, onEnter, onBack, onBlur, label, placeholder, class: c, inputRef, auto }) {
-  const own = useRef(), ref = inputRef || own, fit = () => { const el = ref.current; if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } };
-  useEffect(() => { fit(); }, [value]); useEffect(() => { const ro = new ResizeObserver(fit); ro.observe(ref.current); if (auto) setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0); return () => ro.disconnect(); }, []);
+  const own = useRef(), ref = inputRef || own;
+  function fit() {
+    const el = ref.current;
+    if (!el || !el.isConnected) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+  useLayoutEffect(fit, [value]);
+  useEffect(() => {
+    // 自己設定的高度也會觸發 ResizeObserver。只在可用寬度改變時排程重測，
+    // 避免 WebKit 的雙欄標題在同一次尺寸回報裡反覆寫入高度。
+    let width, frame = 0;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = entry.contentRect.width;
+      if (w === width) return;
+      width = w;
+      if (w && !frame) frame = requestAnimationFrame(() => { frame = 0; fit(); });
+    });
+    ro.observe(ref.current);
+    const timer = auto && setTimeout(() => ref.current?.focus(), isPhone.peek() ? 60 : 0);
+    return () => {
+      ro.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      if (auto) clearTimeout(timer);
+    };
+  }, []);
   return html`<textarea ref=${ref} class=${cx('ts-grow', c)} rows="1" value=${value} placeholder=${placeholder} aria-label=${label} onInput=${(e) => { const v = e.target.value.replace(/\n/g, ' '); onInput(v); }} onBlur=${onBlur} onKeyDown=${(e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); if (onEnter) onEnter(); else e.target.blur(); } else if (e.key === 'Backspace' && !value && onBack) { e.preventDefault(); onBack(); } }} />`;
 }

@@ -28,3 +28,6 @@
 .ap-ml { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 32px; } .ap-m { display: flex; align-items: center; gap: 12px; min-height: calc(60px + var(--dy)); box-shadow: 0 1px 0 var(--line-2); } .ap-m > div { flex: 1; min-width: 0; } .ap-m b { display: block; font-weight: var(--w-m); line-height: 1.5; } .ap-m div > span { display: block; font-size: var(--fs-s); line-height: 1.45; color: var(--ink-3); } .ap-m.is-off > :is(.ap-i, div) { opacity: .5; } .ap-m > small { flex: none; width: 46px; text-align: center; }
 @container pane (max-width: 760px) { .ap-ml, .ap-ss { grid-template-columns: minmax(0, 1fr); } }
 @container pane (max-width: 599px) { .ap-ss { gap: 20px; } .ap-ss > .ap-s { padding: 0; border: 0; border-radius: 0; background: none; } .ap-g.is-icon, .is-rec .ap-g.is-icon { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ap-g.is-card { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ap-g > .ap-wait { pointer-events: none; }
+.ap-wait .ap-i, .ap-wait > span { background: var(--surface-2); box-shadow: none; }
+.ap-wait > span { display: block; width: 3em; height: .72em; margin: .27em 0; border-radius: 1em; }

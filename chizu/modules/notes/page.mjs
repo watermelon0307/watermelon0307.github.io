@@ -21,7 +21,7 @@ import { TypeBar } from './bars.mjs';
 import { Links } from './links.mjs';
 import { askMenu } from './think.mjs';
 import { openExport } from './files.mjs';
-import { folderItems } from './list.mjs';
+import { folderItems } from './folders.mjs';
 
 const SIZES = [['s', '小'], ['m', '中'], ['l', '大']], WIDTHS = [['s', '窄'], ['m', '剛好'], ['l', '滿版']];
 
@@ -80,7 +80,13 @@ export function NotePage({ id, query, back, close, open, solo, flipSolo }) {
   const calm = useSettled(o, 500), words = useMemo(() => (o?.secret ? null : wordsText(textOf(calm?.id === id ? calm : o || {}))), [calm, id]), heads = useMemo(() => outline(blocks), [blocks]), editor = () => ed.current?.editor || null, live = o && !o.deletedAt && (!o.secret || box);
   usePlace(o && !o.secret ? { title: nameOf(o), ids: [id], text: () => textOf(store.peek(id) || {}), apply: o.locked ? undefined : (t) => { const l = mdToBlocks(t, { keepTitle: true }).blocks, e = editor(); if (l.length && e) e.insertBlocks(l, e.blocks[e.blocks.length - 1].id); } } : null);
   // 剛開的一篇：游標先放好
-  useEffect(() => { if (!o || o.locked || o.secret || !isBlank({ ...o, title: o.type === 'journal' ? '' : o.title })) return; const t = setTimeout(() => (o.type === 'journal' || o.title ? editor()?.focus() : title.current?.focus()), 60); return () => clearTimeout(t); }, [id]);
+  useLayoutEffect(() => {
+    if (!o || o.locked || o.secret || !isBlank({ ...o, title: o.type === 'journal' ? '' : o.title })) return;
+    // 空白標題已經掛載，直接接收輸入。內文要等子編輯器註冊後才有游標。
+    if (o.type !== 'journal' && !o.title) { title.current?.focus(); return; }
+    const frame = requestAnimationFrame(() => editor()?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [id]);
   // 離開的時候：空白的收掉。只是換版面（直的轉橫的）不算離開
   useEffect(() => () => setTimeout(() => { if (!location.hash.includes(id) && !document.querySelector(`[data-paper="${id}"]`)) dropBlank(id); }, 500), [id]);
   // 從連結跳到某一段、某個標題
