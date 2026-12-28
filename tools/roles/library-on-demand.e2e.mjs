@@ -25,9 +25,11 @@ const {page,base,browser,srv}=await localBrowser(undefined,[],{serve(req,res,pat
       .end(html.replaceAll('./index.app.js"','./index.app.js?fault=seed"'))
     return true
   }
-  if(path==='index.app.js'&&req.url.includes('fault=seed')){
-    damaged++
-    res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'}).end(corrupted)
+  if(path==='index.app.js'){
+    const fault=req.url.includes('fault=seed')
+    if(fault) damaged++
+    res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'})
+      .end((fault?corrupted:original.toString())+'\n;window.__qaRoleLinks=()=>ywRosterRelations(YWVecMemApp);')
     return true
   }
   if(path!==packed.file)return false
@@ -60,14 +62,18 @@ const enter=async()=>{
 const ready=()=>page.waitForFunction(()=>window.WarmthOS?.homeReady&&window.__yuwenLocal?.ok&&window.YWVecMemApp?.db,null,{timeout:35000})
 const state=()=>page.evaluate(async()=>{
   const rows=YWVecMemApp.data.officials
-  const bytes=new TextEncoder().encode(JSON.stringify(rows))
+  const bytes=new TextEncoder().encode(JSON.stringify([rows,__qaRoleLinks()]))
   return {
     count:rows.length,
     hash:[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(v=>v.toString(16).padStart(2,'0')).join(''),
     draft:localStorage.getItem('warmth.localDraft.42'),released:typeof window.__ywTakeBoot==='undefined'
   }
 })
-const verify=async rows=>assert.deepEqual(await state(),{count:rows.length,hash:checksum(rows),draft:'草稿保存',released:true})
+const verify=async rows=>{
+  const ids=new Set(rows.map(r=>r.id))
+  const pairs=packed.links.filter(([a,b])=>ids.has(a)&&ids.has(b))
+  assert.deepEqual(await state(),{count:rows.length,hash:checksum([rows,pairs]),draft:'草稿保存',released:true})
+}
 const addedRole=()=>page.evaluate(id=>YWVecMemApp.db.get('SELECT id,name,data FROM characters WHERE id=?',id),added.id)
 const add=()=>page.evaluate(async id=>{
   const r=await fetch('/api/officials/'+encodeURIComponent(id)+'/add',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})
@@ -132,11 +138,26 @@ try{
   await verify(packed.cards)
   assert.equal(loads,5)
   assert.ok(!(await addedRole()))
-  await page.evaluate(async()=>{
-    YWVecMemApp.db.setSetting('social:roster',{off:[],npc:[]})
+  // An old ANGEL account alone also needs its official relationships,
+  // even without a character, a social roster entry or a preload hint.
+  await page.evaluate(async id=>{
+    const db=YWVecMemApp.db
+    db.setSetting('social:roster',{off:[],npc:[]})
+    YWAngel.migrate(db)
+    db.run("INSERT INTO an_accounts(id,kind,name,handle,created_at,updated_at) VALUES(?,'official','本機測試','local',1,1)",id)
     localStorage.removeItem('warmth.roles.preload')
     await __yuwenLocal.flush()
-  })
+  },added.id)
+  await enter()
+  await ready()
+  await verify(packed.cards)
+  assert.equal(loads,6)
+  assert.ok(!(await addedRole()))
+  await page.evaluate(async id=>{
+    YWVecMemApp.db.run("DELETE FROM an_accounts WHERE id=?",id)
+    localStorage.removeItem('warmth.roles.preload')
+    await __yuwenLocal.flush()
+  },added.id)
   serve='hold'
   await enter()
   await ready()
@@ -156,14 +177,14 @@ try{
   const [stop,...reads]=await joint
   assert.ok(stop==='AbortError'||stop===409)
   for(const value of reads)assert.deepEqual(value,[200,packed.cards.length])
-  assert.equal(loads,6)
+  assert.equal(loads,7)
   assert.ok(!(await addedRole()))
   await verify(packed.cards)
   serve='available'
   assert.deepEqual(await add(),[200,added.id])
   const stored=await addedRole()
   assert.ok(stored?.data)
-  assert.equal(loads,6)
+  assert.equal(loads,7)
   // Force the same path as upgrading an old profile, where there is
   // no prefetch hint. The save itself must force complete verification.
   await page.evaluate(async()=>{
@@ -175,19 +196,19 @@ try{
   await page.waitForFunction(()=>document.getElementById('boot')?.dataset.startupFailed==='yes')
   assert.equal(await page.evaluate(()=>!!window.YWVecMemApp),false)
   assert.equal(await page.locator('#boot').getAttribute('data-startup-stage'),'library')
-  assert.equal(loads,7)
+  assert.equal(loads,8)
   serve='available'
   await enter()
   await ready()
   await verify(packed.cards)
   assert.deepEqual(await addedRole(),stored)
-  assert.equal(loads,8)
+  assert.equal(loads,9)
   assert.equal(await page.evaluate(()=>localStorage.getItem('warmth.roles.preload')),'1')
   await enter()
   await ready()
   await verify(packed.cards)
   assert.deepEqual(await addedRole(),stored)
-  assert.equal(loads,9)
+  assert.equal(loads,10)
   // A profile switch during an unhinted legacy boot cannot adopt a
   // detached SQLite handle or release it to the background scheduler.
   await page.evaluate(async()=>{
@@ -206,7 +227,7 @@ try{
   await enter()
   await ready()
   assert.deepEqual(await addedRole(),stored)
-  assert.equal(loads,11)
+  assert.equal(loads,12)
   // A returning device has its original auth session before the login
   // screen finishes rebuilding the local display record. The identity,
   // selected profile and SQLite file must remain identical.
@@ -230,7 +251,7 @@ try{
   await ready()
   await verify(packed.cards)
   assert.deepEqual(await addedRole(),stored)
-  assert.equal(loads,12)
+  assert.equal(loads,13)
   assert.deepEqual(errors,[])
   console.log('PASS on demand, concurrent access, cancellation, owner switches, invalid subset, legacy save and retry',baseCards.length,packed.cards.length)
 }finally{await browser.close();srv.close()}

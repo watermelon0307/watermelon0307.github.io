@@ -57,7 +57,7 @@ const ECA=between('ECA = `','`, QCA = [').slice(7);
 const QCA=(()=>{const a=src.indexOf('QCA = [',src.indexOf('ECA = `')),b=src.indexOf('];',a),x={};
   vm.runInNewContext('var QCA='+src.slice(a+6,b+1)+';\n'+[...src.matchAll(/^QCA\.push\((\[[^\n]*?\])\);/gm)].map(m=>'QCA.push('+m[1]+');').join('\n')+'\nthis.Q=QCA;',x);return x.Q;})();
 const klass=src.indexOf('class dCA {');
-const code=['class Store {',between('get inactiveMemorySource()','  constructor(A)',klass),between('  migrate() {','  all(A, ...t)',klass),between('  txDepth = 0;','  getSetting(A, t) {',klass),
+const code=['class Store {',between('get inactiveMemorySource()','  constructor(',klass),between('  migrate() {','  all(A, ...t)',klass),between('  txDepth = 0;','  getSetting(A, t) {',klass),
   'all(q,...a){return this.raw.prepare(q).all(...a).map(r=>({...r}));} get(q,...a){const r=this.raw.prepare(q).get(...a);return r?{...r}:undefined;} run(q,...a){this.raw.prepare(q).run(...a);}',
   "getSetting(k,d){const r=this.get('SELECT value FROM settings WHERE key=?',k);return r?JSON.parse(r.value):d;} setSetting(k,v){this.run('INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',k,JSON.stringify(v));}",
   '}',

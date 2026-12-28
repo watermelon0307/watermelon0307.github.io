@@ -22,12 +22,11 @@ let src=original;
 // Decode the entire roster once. Later packs may refer to an earlier pack.
 const library=readLibrary(original);
 let list=library.cards;
+let rel=library.links;
 const outputs=new Map();
 function buildPack(series,pack) {
   const {title,en,author}=pack;
   const input='tools/roles/'+series;
-  const existing=src.match(/const wosLibRel = (.*);/)[1];
-  const rel=JSON.parse(existing);
   const links=read(input+'-rel.txt').split('\n').map(s=>s.split('|'));
   const related=new Map();
   for(const [key,oldId] of Object.entries(pack.related||{})){
@@ -201,7 +200,7 @@ function buildPack(series,pack) {
   const relations=rel.filter(pair=>!managed(pair));
   relations.splice(first<0?relations.length:first,0,...links.map(([a,b,,x,y])=>[id(a),id(b),x,y]));
   list=merged;
-  src=src.replace(existing,()=>JSON.stringify(relations));
+  rel=relations;
   console.log(images.join('\n'));
   const book=['# '+title+'｜餘溫角色設定集','本集含原作劇透。人物經歷依各卡標示的時間點整理。性格分析、自我介紹及對話示例為二創。'+(pack.imageCredit||'頭像採動畫官網劇照')+'，來源見 [第三方資料說明](../THIRD_PARTY_NOTICES.md)。'];
   for(const c of cards.values()){
@@ -253,7 +252,7 @@ const cards=list;
 applyLegacyProfiles(cards, read('tools/roles/legacy-profiles.txt'));
 attachPortrayals(cards);
 let archive=library;
-src=storeLibrary(src,library,JSON.stringify(cards),{onPack:next=>{archive=next;}});
+src=storeLibrary(src,library,JSON.stringify(cards),{links:rel,onPack:next=>{archive=next;}});
 const html=fs.readFileSync('index.html','utf8'), sw=fs.readFileSync('sw.js','utf8');
 const [nextHTML,nextSW]=bindLibrary(html,sw,library,archive);
 if(check)assert(src===original,'角色庫未更新，請執行 node tools/roles/build.mjs');

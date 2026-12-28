@@ -2926,7 +2926,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
 
   // 商品的名稱與價格（以這裡為準，前端只是顯示）
-  async function priceOf(kind: string, sku: string, uid: string): Promise<{ title: string; amount: number } | { error: string; status: number }> {
+  async function priceOf(kind: string, sku: string, uid: string, atomicWallet = false): Promise<{ title: string; amount: number } | { error: string; status: number }> {
     if (kind === "member") {
       const [pid, term] = sku.split(":"), p = PLAN[pid];
       if (!p || !p.rank || !TERMS[term]) return { error: "沒有這個方案", status: 400 };
@@ -2954,8 +2954,12 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       const it = ITEM[sku];
       if (!it) return { error: "沒有這個商品", status: 400 };
       if (OFF_SALE.has(it.cat)) return { error: "「" + it.name + "」已經停售", status: 410 };
-      const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
-      if (own && own.length) return { error: "你已經擁有這個素材了", status: 409 };
+      // Coin confirmations check ownership under the wallet lock, after
+      // looking up replays. Other order methods retain the upfront check.
+      if (!atomicWallet) {
+        const own = await db("warmth_entitlements?user_id=eq." + uid + "&sku=eq." + encodeURIComponent(sku) + "&select=sku");
+        if (own && own.length) return { error: "你已經擁有這個素材了", status: 409 };
+      }
       return { amount: it.price, title: it.name };
     }
     if (kind === "coins") {
@@ -3224,26 +3228,43 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
   }
   // 資料表或函式還沒建立（PostgREST 回 404）：老實說還沒開放，不要讓前端以為有任務
   const tasksOff = (req: Request, e: any) => { if (e && e.http === 404) return json(req, 503, { error: "每日任務還沒開放", code: "no_tasks" }); throw e; };
-  // 用虹幣買：先扣（餘額夠才扣），開通失敗就退回
+  // A single database transaction owns the receipt, debit, access and
+  // order. Never attempt the previous multi-step write on an ambiguous error.
   async function spend(req: Request, who: { uid: string }) {
-    const b = await req.json().catch(() => ({}));
-    const kind = String(b.kind || ""), sku = String(b.sku || "");
+    const b = await req.json().catch(() => null);
+    if (!b || typeof b.kind !== "string" || typeof b.sku !== "string")
+      return json(req, 400, { error: "確認資料不完整" });
+    const { kind, sku } = b;
     if (kind === "coins" || kind === "bundle") return json(req, 400, { error: kind === "coins" ? "不能用虹幣買虹幣" : "禮包裡有虹幣，要用錢買" });
-    const pr = await priceOf(kind, sku, who.uid);
+    if (!["member", "pass", "item", "space"].includes(kind) || !sku || sku.length > 200 ||
+        (kind === "member" && sku.split(":").length !== 2))
+      return json(req, 400, { error: "確認資料不符" });
+    // Existing installations do not send a confirmation ID. The operation
+    // is still atomic, but only a stable client ID can deduplicate retries.
+    const request = b.ref === undefined ? crypto.randomUUID() : b.ref;
+    if (typeof request !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(request))
+      return json(req, 400, { error: "確認編號無效" });
+    const pr = await priceOf(kind, sku, who.uid, true);
     if ("error" in pr) return json(req, pr.status, { error: pr.error });
-    const cost = pr.amount * RATE, code = genCode();
+    const cost = pr.amount * RATE;
+    if (!Number.isSafeInteger(cost) || cost <= 0) return json(req, 400, { error: "費率無效" });
+    if (b.expected !== undefined && b.expected !== cost)
+      return json(req, 409, { code: "quote_changed", error: "費率已變動，請重新核對。" });
     const C = await capsOf(who.uid);
-    const r = await rpc("warmth_coins_spend", { p_user: who.uid, p_amount: cost, p_kind: "spend", p_ref: code, p_note: pr.title, p_cap: C.caps.day_rc || null, p_since: dayStartIso() });
+    const r = await rpc("warmth_wallet_confirm", {
+      p_user: who.uid, p_request: request, p_kind: kind, p_sku: sku, p_title: pr.title,
+      p_code: genCode(), p_cny: pr.amount, p_amount: cost, p_cap: C.caps.day_rc || null,
+      p_since: dayStartIso(), p_days: kind === "member" ? TERMS[sku.split(":")[1]] : null,
+      p_mb: kind === "space" ? SPACE[sku].mb : null,
+    }).catch(() => null);
+    if (r?.conflict) return json(req, 409, { code: "receipt_conflict", error: "確認編號已使用，請先核對明細。" });
+    if (r?.owned) return json(req, 409, { code: "already_owned", error: "你已經擁有這個素材了" });
+    if (typeof r?.ok !== "boolean" || !Number.isSafeInteger(r.coins) || r.coins < 0 ||
+        (r.ok && (!r.code || !r.title || typeof r.dup !== "boolean")))
+      return json(req, 503, { code: "receipt_pending", error: "尚未確認交易結果，請先核對明細。" });
     if (r && r.cap) return json(req, 402, { error: `超過你設定的每日虹幣上限（${Number(C.caps.day_rc).toLocaleString("en-US")}）`, cap: true, coins: r.coins });
-    if (!r || !r.ok) return json(req, 402, { error: `虹幣不夠：要 ${cost.toLocaleString("en-US")}，你有 ${Number(r && r.coins || 0).toLocaleString("en-US")}`, coins: r && r.coins || 0, need: cost });
-    try {
-      await grant(who.uid, kind, sku);
-    } catch (e: any) {
-      await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: code, p_amount: cost, p_note: "開通失敗，退回" });
-      throw e;
-    }
-    await db("warmth_orders", { method: "POST", body: JSON.stringify({ code, user_id: who.uid, kind, sku, title: pr.title, amount_cny: pr.amount, method: "coins", status: "paid", paid_at: new Date().toISOString() }) });
-    return json(req, 200, { ok: true, code, title: pr.title, coins: r.coins });
+    if (!r.ok) return json(req, 402, { error: `虹幣不夠：要 ${cost.toLocaleString("en-US")}，你有 ${r.coins.toLocaleString("en-US")}`, coins: r.coins, need: cost });
+    return json(req, 200, { ok: true, code: r.code, title: r.title, coins: r.coins, dup: r.dup });
   }
   // 聊天主題兌換券：聊天主題已經全部免費，兌換券停用（以前送出的 voucher-chat-* 留著不動，不會出錯）
   async function redeem(req: Request, _who: { uid: string }) {

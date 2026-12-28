@@ -12,6 +12,19 @@ const packed=readLibrary(source)
 assert.equal(packed.encoding,'gzip')
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
 assert.equal(storeLibrary(source,packed,packed.bytes),source)
+assert.ok(packed.links.length>0)
+assert.ok(!source.includes('const wosLibRel = '))
+const brokenLinks=[[packed.cards[0].id,'unavailable-id','forward','reverse']]
+assert.throws(()=>storeLibrary(source,packed,packed.bytes,{links:brokenLinks,onPack(){}}),/Invalid public relationships/)
+const edited=structuredClone(packed.links)
+edited[0][2]+=' test'
+let nextLinks
+const relVersion=storeLibrary(source,packed,packed.bytes,{links:edited,onPack:record=>nextLinks=record})
+assert.notEqual(nextLinks.file,packed.file)
+assert.deepEqual(nextLinks.links,edited)
+assert.ok(packed.bytes.equals(nextLinks.bytes))
+assert.equal(storeLibrary(relVersion,nextLinks,nextLinks.bytes),relVersion)
+console.log('PASS unchanged cards, versioned relationships and rejection of unknown endpoints')
 const row='[{"id":"sample","name":"本機 • 테스트"}]'
 const legacy='const $x = "data:application/json;base64,'+Buffer.from(row).toString('base64')+'"; const files={"../data/official-characters.json":$x}'
 const upgraded=storeLibrary(legacy,readLibrary(legacy),row)
@@ -56,7 +69,7 @@ const withMark=Buffer.from('\ufeff'+JSON.stringify([{name:multilingual.repeat(51
 assert.equal(encodeRoles(withMark),withMark)
 let changed
 assert.throws(()=>storeLibrary(source,packed,withMark),/writer/)
-const updated=storeLibrary(source,packed,withMark,{onPack:record=>{changed=record}})
+const updated=storeLibrary(source,packed,withMark,{links:[],onPack:record=>{changed=record}})
 assert.ok(changed.file!==packed.file)
 assert.equal(packed.file,'roles/packs/'+digest(packed.packed)+'.bin')
 assert.ok(readLibrary(updated,file=>{assert.equal(file,changed.file);return changed.packed}).bytes.equals(withMark))

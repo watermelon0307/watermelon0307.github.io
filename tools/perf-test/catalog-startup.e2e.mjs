@@ -26,7 +26,7 @@ page.on('console',msg=>{
 });
 try {
   await page.route(/\/index\.app\.js(?:\?.*)?$/,route=>route.fulfill({status:200,contentType:'text/javascript',
-    body:source+'\n;window.__catalogQa={load:()=>Bn("official-characters.json"), init:()=>wosAddOfficials(YWVecMemApp,false), pairs:wosLibRel, edit:uf};\n'}));
+    body:source+'\n;window.__catalogQa={load:()=>Bn("official-characters.json"), init:()=>wosAddOfficials(YWVecMemApp,false), get pairs(){return typeof ywRosterRelations==="function" ? ywRosterRelations(YWVecMemApp) : wosLibRel}, edit:uf};\n'}));
   await page.addInitScript(base=>{
     if (location.origin!==base) return;
     // Match the existing localhost fixture in perf.mjs. All remote services
@@ -34,6 +34,8 @@ try {
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}), set(){}});
     if(top!==window) return;
     sessionStorage.setItem('warmth.intro.session','1');
+    // This check inserts previously uninstalled pairs directly into SQLite.
+    localStorage.setItem('warmth.roles.preload','1');
     for(const [key,value] of Object.entries({'warmth.intro.v2':1,'warmth.intro.seen':1,'warmth.beta.welcome.v1':1,
       'warmth.guide.offer.v1':1,'warmth.create.auto':'off',yowen_session:JSON.stringify({id:'u_test',login:'tester',nick:'測試'})}))localStorage.setItem(key,String(value));
   },base);

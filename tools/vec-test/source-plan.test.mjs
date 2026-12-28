@@ -25,7 +25,7 @@ const ctx={raw,QCA:[['unresolved','source_message_id','TEXT']],ec:r=>r,pS:'dream
   ywMP:()=>({longTerm:true}),ywMemoryChanged:(e,id)=>actors.push(id)};
 vm.runInNewContext([
   'class Store {',
-  section('get inactiveMemorySource()', '  constructor(A)',src.indexOf('class dCA {')),
+  section('get inactiveMemorySource()', '  constructor(',src.indexOf('class dCA {')),
   section('  migrate() {','  all(A, ...t)',src.indexOf('class dCA {')),
   '} this.store=Object.assign(new Store(),{raw,all:raw.all});',
   section('function yJ(e)', 'function s$(e)'),

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1780-home";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1781-receipts";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -454,7 +454,7 @@ const CHAT_STYLE_COPIES = [
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
 // The public roster is immutable. Activate a replacement only with
 // the exact compressed bytes pinned by this release.
-const ROLE_PACK = ["roles/packs/9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1.bin",1239383,"9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1"];
+const ROLE_PACK = ["roles/packs/86cc028d3d90b4cfafd3153aba158019b44e1795be09c8cbccea3d0d15da6e92.bin",1312661,"86cc028d3d90b4cfafd3153aba158019b44e1795be09c8cbccea3d0d15da6e92"];
 const ROLE_URL = new URL(ROLE_PACK[0], SCOPE).href;
 // This style used to ship inside the base CSS, including two copies of its
 // wall. Keep all three originals available on upgrade and idle warm-up.
@@ -659,7 +659,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1780-home";
+const STARTUP_VERSION = "2026-12-28-v1781-receipts";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

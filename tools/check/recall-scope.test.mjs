@@ -24,7 +24,7 @@ sql.exec(`CREATE TABLE messages(id TEXT PRIMARY KEY, conversation_id TEXT, creat
 sql.exec(section(app,'CREATE TABLE IF NOT EXISTS memory_inputs (','`);'));
 const db={
   all:(q,...args)=>sql.prepare(q).all(...args),
-  memorySourceFilter:vm.runInNewContext('(new class {'+section(app,'get memorySourceFilter()', '  constructor(A)')+'}).memorySourceFilter')
+  memorySourceFilter:vm.runInNewContext('(new class {'+section(app,'get memorySourceFilter()', '  constructor(')+'}).memorySourceFilter')
 };
 const ctx={
   APP:{db},q1:(q,...args)=>sql.prepare(q).get(...args),qa:db.all,jp:JSON.parse,str:String,

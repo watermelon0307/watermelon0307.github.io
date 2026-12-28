@@ -19,15 +19,32 @@ const footer=buf=>buf.subarray(-8).toString('hex')
 // into a new save or selected by the independent social roster.
 const starter=/^const ywRoleStarter=(\{[^\r\n]*\});$/m
 const forStartup=rows=>rows.filter(row=>!row.fan||!row.library)
-export function withStarter(source,cards,stamp) {
+// Linked releases end the decoded archive with a newline and a second
+// JSON value. Keep the original card bytes intact (including any BOM).
+// Earlier archives and embedded snapshots remain readable as before.
+const linked=source=>source.includes('const ywRosterLinks=new WeakMap();')
+function checkLinks(links,rows) {
+  const ids=new Set(rows.map(c=>c.id))
+  assert.ok(Array.isArray(links)&&links.every(pair=>Array.isArray(pair)&&pair.length===4&&
+    pair.every(v=>typeof v==='string')&&ids.has(pair[0])&&ids.has(pair[1])), 'Invalid public relationships')
+}
+function combined(cards,links) {
+  return links==null?cards:Buffer.concat([cards,Buffer.from('\n'+JSON.stringify(links))])
+}
+function initialLinks(links,rows) {
+  if (links==null) return
+  const ids=new Set(rows.map(c=>c.id))
+  return links.filter(([a,b])=>ids.has(a)&&ids.has(b))
+}
+export function withStarter(source,cards,stamp,links) {
   if(!starter.test(source))return source
   const subset=forStartup(cards)
-  const plain=Buffer.from(JSON.stringify(subset))
+  const plain=combined(Buffer.from(JSON.stringify(subset)),initialLinks(links,subset))
   const bytes=gzipSync(encodeRoles(plain),{level:9})
   const payload={stamp,digest:hash(bytes),count:subset.length,base64:bytes.toString('base64')}
   return source.replace(starter,()=> 'const ywRoleStarter='+JSON.stringify(payload)+';')
 }
-function checkStarter(source,rows,stamp) {
+function checkStarter(source,rows,stamp,links) {
   if(!source.includes('const ywRoleStarter='))return
   const match=source.match(starter)
   assert.ok(match,'Malformed bootstrap roster')
@@ -38,7 +55,8 @@ function checkStarter(source,rows,stamp) {
   const plain=ywRoleJSON(gunzipSync(bytes,{maxOutputLength:32*1024*1024}))
   const subset=forStartup(rows)
   assert.equal(seed.count,subset.length)
-  assert.equal(hash(plain),hash(JSON.stringify(subset)),'Mismatched bootstrap cards')
+  assert.equal(hash(plain),hash(combined(Buffer.from(JSON.stringify(subset)),initialLinks(links,subset))),
+    'Mismatched bootstrap cards or relationships')
 }
 
 export function readLibrary(source, resolve=local) {
@@ -72,27 +90,39 @@ export function readLibrary(source, resolve=local) {
   }
   const data = encoding==='gzip' ? gunzipSync(packed,{maxOutputLength:32*1024*1024}) : packed
   const words=data[0]===87 && data[1]===82 && data[2]===80
-  const bytes=words?Buffer.from(ywRoleJSON(data)):data
+  const decoded=words?Buffer.from(ywRoleJSON(data)):data
+  let links,bytes=decoded
+  if (linked(text)) {
+    const boundary=decoded.lastIndexOf(10)
+    assert.ok(boundary>0,'Missing public relationships')
+    links=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(decoded.subarray(boundary+1)))
+    bytes=decoded.subarray(0,boundary)
+  }
   assert.ok(bytes.length<=32*1024*1024,'Decoded role library exceeds client limit')
   const cards=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
   assert.ok(Array.isArray(cards) && cards.length,'Empty role library')
-  if(id)checkStarter(text,cards,id)
-  return {name,bytes,cards,url,encoding,file,packed}
+  if(linked(text))checkLinks(links,cards)
+  if(id)checkStarter(text,cards,id,links)
+  return {name,bytes,cards,links,url,encoding,file,packed}
 }
 
-export function storeLibrary(source, archive, bytes, {repack=false,onPack}={}) {
+export function storeLibrary(source, archive, bytes, {repack=false,onPack,links=archive.links}={}) {
   assert.ok(source.indexOf(archive.url)>=0 && source.indexOf(archive.url)===source.lastIndexOf(archive.url),'Stale role data')
   const plain=Buffer.from(bytes)
   assert.ok(plain.length>0 && plain.length<=32*1024*1024,'Role library exceeds the client limit')
   // Different zlib versions can encode identical material differently.
   // Do not rewrite a clean release solely because the build host changed.
-  if (!repack && archive.encoding==='gzip' && plain.equals(archive.bytes)) return source
+  assert.equal(linked(source),Array.isArray(links),'Client and archive layout differ')
+  if (!repack && archive.encoding==='gzip' && plain.equals(archive.bytes) &&
+      JSON.stringify(links)===JSON.stringify(archive.links)) return source
+  const body=combined(plain,links)
+  assert.ok(body.length<=32*1024*1024,'Combined public library exceeds the client limit')
   const gzip=input=>gzipSync(input,{level:9})
-  let chosen=gzip(plain)
+  let chosen=gzip(body)
   // Never put a new format into an older client that cannot read it.
   if (source.includes(ywRoleJSON.toString())) {
-    const coded=encodeRoles(plain)
-    if (coded!==plain) {
+    const coded=encodeRoles(body)
+    if (coded!==body) {
       const smaller=gzip(coded)
       if (smaller.length<chosen.length) chosen=smaller
     }
@@ -101,7 +131,7 @@ export function storeLibrary(source, archive, bytes, {repack=false,onPack}={}) {
     assert.equal(typeof onPack,'function','A changed external library needs a pack writer')
     const id=hash(chosen)
     const url='./roles/packs/'+id+'.bin'
-    const result=withStarter(source,JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)),id).replace(archive.url,url)
+    const result=withStarter(source,JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain)),id,links).replace(archive.url,url)
       .replace(fingerprint,'const ywRoleArchiveHash="'+id+'";')
       .replace(length,'const ywRoleArchiveSize='+chosen.length+';')
       .replace(trailer,'const ywRoleTrailer="'+footer(chosen)+'";')
@@ -110,6 +140,7 @@ export function storeLibrary(source, archive, bytes, {repack=false,onPack}={}) {
       return chosen
     })
     assert.ok(next.bytes.equals(plain),'Role round-trip changed the content')
+    assert.deepEqual(next.links,links,'Role round-trip changed the relationships')
     onPack(next)
     return result
   }

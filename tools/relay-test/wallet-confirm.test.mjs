@@ -5,6 +5,8 @@ import {randomUUID} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {withPostgres} from './postgres-fixture.mjs'
 
+import {makeHandler,PLANS,RATE} from '../../supabase/functions/llm/index.ts'
+
 const migration='20270313_warmth_wallet_confirm'
 const migrations=['20261202_warmth_billing','20261207_warmth_tasks','20261213_warmth_chat_quota',
   '20261228_warmth_daily_coins','20261233_warmth_charge_reuse','20270103_warmth_album_space',
@@ -165,4 +167,76 @@ await withPostgres(migrations,async(db,connect)=>{
   assert.equal((await observe(uid)).receipts,intact.receipts+1)
   assert.equal(await days(),120)
   console.log('PASS rollback before and after grant, reused reference rejection, safe replay after recovery')
+
+// Exercise the deployed handler contract. Only authentication and the
+// PostgREST transport are local fixtures. RPC arguments run against the
+// real migration above with service_role privileges.
+  const gatewayUser=await user(900000), calls=[], unexpected=[]
+  const env={SUPABASE_URL:'https://wallet.invalid', SUPABASE_ANON_KEY:'local',
+    SUPABASE_SERVICE_ROLE_KEY:'local',WARMTH_LLM_KEY:'local'}
+  const fields=['user','request','kind','sku','title','cny','amount','code','cap','since','days','mb']
+  let lost=false,limit=0,unavailable=false,allow=true
+  const handlers=clients.map(c=>makeHandler({get:k=>env[k]},async(url,init={})=>{
+    const route=new URL(url).pathname.split('/').at(-1)
+    if(route==='user')return allow?Response.json({id:gatewayUser}):Response.json({}, {status:401})
+    if(route==='warmth_caps')return unavailable?Response.json({}, {status:503}):Response.json([{caps:{day_rc:limit}}])
+    if(route!=='warmth_wallet_confirm'){
+      unexpected.push(route)
+      return Response.json({}, {status:500})
+    }
+    const body=JSON.parse(init.body)
+    calls.push(body)
+    const args=fields.map(k=>body['p_'+k])
+    const sql=fields.map((_,i)=>'$'+(i+1)).join(',')
+    const result=(await c.query('select public.warmth_wallet_confirm('+sql+') as r',args)).rows[0].r
+    if(lost)throw new Error('transport failed after commit')
+    return Response.json(result)
+  }))
+  async function invoke(data,i=0){
+    const response=await handlers[i](new Request('https://wallet.invalid/functions/v1/llm/spend',{
+      method:'POST',headers:{authorization:'Bearer local','content-type':'application/json'},body:JSON.stringify(data)
+    }))
+    const body=await response.json()
+    return {status:response.status,body}
+  }
+  const expected=PLANS.find(p=>p.id==='lite').month*RATE
+  const input={kind:'member',sku:'lite:month',ref:randomUUID(),expected}
+  allow=false
+  assert.equal((await invoke(input)).status,401)
+  allow=true
+  assert.equal((await invoke({...input,expected:expected-1})).status,409)
+  assert.equal((await invoke({...input,ref:'invalid'})).status,400)
+  assert.equal((await invoke({...input,kind:'coins'})).status,400)
+  assert.equal((await invoke({...input,kind:'item',sku:'script-whiterabbit'})).status,410)
+  unavailable=true
+  assert.equal((await invoke(input)).status,503)
+  unavailable=false
+  assert.equal(calls.length,0)
+  limit=1
+  assert.equal((await invoke(input)).status,402)
+  assert.equal((await observe(gatewayUser)).orders,0)
+  limit=0
+  const responses=await Promise.all(handlers.map((_,i)=>invoke(input,i)))
+  assert.ok(responses.every(r=>r.status===200 && r.body.ok && r.body.coins===900000-expected))
+  assert.equal(responses.filter(r=>r.body.dup).length,11)
+  assert.ok(calls.every(r=>r.p_user===gatewayUser && r.p_amount===expected && r.p_days===30))
+  assert.equal((await invoke({...input,kind:'pass',sku:'lite',expected:undefined})).status,409)
+  const alt={kind:'space',sku:'space-20',ref:randomUUID()}
+  lost=true
+  assert.equal((await invoke(alt)).status,503)
+  const afterLoss=await observe(gatewayUser)
+  assert.equal(afterLoss.orders,2)
+  lost=false
+  const redo=await invoke(alt)
+  assert.equal(redo.status,200)
+  assert.equal(redo.body.dup,true)
+  assert.deepEqual(await observe(gatewayUser),afterLoss)
+  const cover={kind:'item',sku:'academy-full',ref:randomUUID()}
+  assert.equal((await invoke(cover)).status,200)
+  assert.equal((await invoke(cover)).body.dup,true)
+  assert.equal((await invoke({...cover,ref:randomUUID()})).status,409)
+  assert.equal((await invoke({kind:'pass',sku:'lite'})).status,200)
+  assert.equal((await observe(gatewayUser)).orders,4)
+  assert.deepEqual(unexpected,[])
+  console.log('PASS handler auth, caps, catalogue, conflict, parallel calls, lost response and legacy request')
 })
