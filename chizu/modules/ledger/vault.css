@@ -36,6 +36,9 @@
 .le-assistant > button { min-height:40px; font-size:var(--fs-s); width:100%; text-align:left }
 .le-assistant > button span { flex:1 }
 .le .le-main.le-toolbox { max-width:790px; margin-inline:auto; width:100% }
+.le-tool-matches .cz-row-tx :is(b,small) { white-space:normal; overflow-wrap:anywhere }
+.le-tool-matches .cz-row-tx small { color:var(--ink-2) }
+.le-tool-matches .cz-row-ic { color:var(--tone) }
 .le .le-toolbox > details.le-tool-group { display:block }
 .le-tool-group summary { font-weight:var(--w-t); cursor:pointer; padding-block:4px; color:var(--ink) }
 .le-tool-group summary > .ic { margin-right:6px; vertical-align:text-bottom }
