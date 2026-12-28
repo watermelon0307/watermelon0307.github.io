@@ -3260,6 +3260,31 @@ class FIA {
   db;
   // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
   characterRows = new Map();
+  roleBatch = null;
+  forgetCharacters() {
+    this.characterRows.clear();
+    this.roleBatch = null;
+  }
+  borrowCharacters(rows) {
+    // A list and its synchronous consumers share raw rows for one turn.
+    // Never retain a list across an await, write, rollback or restore.
+    // Replacing the batch also drops any entries from a broader query.
+    if (this.roleBatch) this.roleBatch.clear();
+    if (rows.length < 2) return;
+    if (!this.roleBatch) {
+      this.roleBatch = new Map();
+      queueMicrotask(() => { this.roleBatch = null; });
+    }
+    let left = 2 * 1024 * 1024;
+    for (const row of rows) {
+      if (this.roleBatch.size >= 1024) break;
+      const size = (row.data?.length || 0) + (row.avatar?.length || 0)
+        + (row.name?.length || 0) + (row.id?.length || 0);
+      if (size >= 65536 || size > left) continue;
+      left -= size;
+      this.roleBatch.set(row.id, row);
+    }
+  }
   key;
   timer = null;
   inTx = 0;
@@ -3289,7 +3314,7 @@ class FIA {
       this.key = "";
       this.changed = false;
       this.searchClosed = true;
-      this.characterRows.clear();
+      this.forgetCharacters();
       try { this.chatIndex?.close(); } finally { this.db.close(); }
       return;
     }
@@ -3360,7 +3385,7 @@ class FIA {
       this.chatIndexTooLarge = null;
     }
     // jobs 和 inner_state 的背景寫入不會更動角色資料。
-    if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.characterRows.clear();
+    if (!sql || /\b(characters|rollback|attach|detach|vacuum)\b/i.test(sql)) this.forgetCharacters();
     if (!sql || /\b(characters|relations|rules|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.roleRevision;
     // During a write the first edit owns the deadline. If autoFlush has
     // already requested the next copy, further edits share it.
@@ -3499,7 +3524,7 @@ class FIA {
   close() {
     this.searchClosed = true;
     this.chatIndex?.close();
-    this.characterRows.clear(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
+    this.forgetCharacters(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
     ywWatchSaveExit();
   }
 }
@@ -26344,6 +26369,10 @@ function zA(e, A) {
     cache.set(A, hit);
     return Q7(hit);
   }
+  // A synchronous list traversal may immediately resolve the same IDs.
+  // Always normalize a new object to avoid sharing mutable nested fields.
+  const borrowed = cache && e.raw.roleBatch?.get(A);
+  if (borrowed) return Q7(borrowed);
   const row = e.get("SELECT * FROM characters WHERE id = ?", A);
   if (!row) return null;
   // 不保留大型內嵌圖像，且每次都重新解析，避免呼叫端修改共用物件。
@@ -26380,7 +26409,9 @@ function ywVoiceDetails(ctx,ch) {
 }
 function En(e, A = {}) {
   const t = A.includeNpc ? "" : "WHERE kind <> 'npc' ";
-  return e.all(`SELECT * FROM characters ${t}ORDER BY pinned DESC, kind = 'official', created_at`).map(Q7);
+  const rows = e.all(`SELECT * FROM characters ${t}ORDER BY pinned DESC, kind = 'official', created_at`);
+  e.raw?.borrowCharacters?.(rows);
+  return rows.map(Q7);
 }
 function yr(e, A) {
   return A ? hg(e.get("SELECT kind FROM characters WHERE id = ?", A)?.kind) : false;
