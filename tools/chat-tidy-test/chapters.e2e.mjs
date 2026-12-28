@@ -46,6 +46,17 @@ try{
       line.forEach((t,k)=>db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,'r_snow',?,'text',?,'{}',?)",'m_'+String(k+1).padStart(2,'0'),k%2?'snow':'user',t,at+k*9e6));
       for(const [k,t,m] of [['a','阿宇怕冷','m_03'],['b','喜歡咖哩裡有馬鈴薯','m_12'],['c','生日在冬天',null]])db.run("INSERT INTO memories(id,character_id,kind,content,importance,source,source_message_id,created_at) VALUES(?,'snow','fact',?,3,'chat',?,?)",k,t,m,at);});
   });
+  // 舊對話重開時，背景整理和回憶冊都可能補出「初遇」。先透過正式入口補齊，
+  // 之後逐一核對這張卡和三筆記憶，避免結果取決於整理工作的完成時間。
+  const album=await page.evaluate(()=>T.api('characters/snow/album'));
+  assert.equal(album.status,200);
+  assert.equal(album.cards.length,1);
+  const firstMeet=album.cards[0];
+  assert.equal(firstMeet.kind,'milestone');
+  assert.equal(firstMeet.card.title,'初遇');
+  assert.equal(firstMeet.card.sourceMessageId,'m_01');
+  const remembered=['a','b','c',firstMeet.id].sort();
+  assert.deepEqual(await page.evaluate(()=>T.recall('snow')),remembered);
   await page.evaluate(()=>WarmthOS.nav('Home.dc.html')); let m=await frame('Home.dc.html').catch(()=>null);
   const enter=async()=>{
     // A preloaded iframe may be last on a tablet, and WebKit can expose
@@ -86,7 +97,7 @@ try{
   await on('ok').click(); await flashed('封好第 1 章：6 則，小雪 會帶著提要'); await until(async()=>(await lines()).length===1,'線出現');
   assert.deepEqual(await lines(),['第 1 章 · 初雪的站台 6 則 · 小雪 帶著提要']); await wait(700); await shot('line');
   assert.deepEqual(await page.evaluate(()=>T.chapters('r_snow').map(c=>[c[0],c[1],c[3],c[4],c[5]])),[[1,'初雪的站台',6,2,true]]);
-  let sent=await ask('你還記得圍巾嗎'); assert.match(sent,/前情提要/); assert.match(sent,/到現在還沒還/); assert.doesNotMatch(sent,/末班車誤點/); assert.match(sent,/今天的雪停了/); assert.deepEqual(await page.evaluate(()=>T.recall('snow')),['a','b','c']);
+  let sent=await ask('你還記得圍巾嗎'); assert.match(sent,/前情提要/); assert.match(sent,/到現在還沒還/); assert.doesNotMatch(sent,/末班車誤點/); assert.match(sent,/今天的雪停了/); assert.deepEqual(await page.evaluate(()=>T.recall('snow')),remembered);
   step('第一章：AI 草稿、改過再封、線、之後 TA 帶著提要而不是原文');
 
   // ── 第二章：從 ＋ 面板進來；AI 失敗照實說，自己寫；寫到一半關掉再開接著寫 ──
@@ -148,7 +159,7 @@ try{
   await on('ok').click(); await flashed('已封檔：以上 6 則，小雪 不再讀取'); await until(async()=>(await lines()).some(x=>/以上已封檔 6 則 · 小雪 不再讀取/.test(x)),'一般的封檔線'); assert.deepEqual(await page.evaluate(()=>T.recall('snow')),['c'],'關掉就先想不起來');
   await m.evaluate(()=>[...document.querySelectorAll('.xz-seal-b')].find(b=>/以上已封檔/.test(b.innerText)).click()); await head('封檔線'); assert.match(await text(),/第 1 章之後到這條線的 6 則對話，小雪 不再讀取/); await fits('封檔線'); await shot('plain');
   await holdToggle('on');
-  await on('mem').click(); await until(()=>page.evaluate(()=>T.recall('snow').join()==='a,b,c'),'打開就又想得起來');
+  await on('mem').click(); await until(()=>page.evaluate(ids=>T.recall('snow').join()===ids.join(),remembered),'打開就又想得起來');
   assert.ok(await on('fill').isDisabled()&&await on('close').isEnabled());
   await releaseToggle();
   await page.evaluate(()=>{T.sum=null;}); await on('fill').click(); await head('第 2 章'); await until(async()=>await val('s'),'補提要的草稿'); await on('ok').click(); await flashed('封好第 2 章'); await until(async()=>(await lines()).filter(x=>/^第 \d 章/.test(x)).length===2&&!(await lines()).some(x=>/以上已封檔/.test(x)),'封檔線變成一章');
@@ -168,7 +179,7 @@ try{
   if(vw<700)for(const w of [320,430]){await page.setViewportSize({width:w,height:740}); await wait(300); await fits(w+' 寬的清單');} await page.setViewportSize({width:vw,height:vh});
   await page.evaluate(()=>T.db.run("DELETE FROM messages WHERE id LIKE 'm\\_L%' ESCAPE '\\'")); await wait(900); await open(); await hook(); await enter(); await until(async()=>(await lines()).length===2,'重新打開線還在'); assert.deepEqual(await page.evaluate(()=>T.chapters('r_snow').map(c=>c[1])),['借圍巾','初雪的站台']);
   // ── 刪除聊天：章節跟著清；選「保留 TA 記得的事」真的還記得 ──
-  const kept=await page.evaluate(async()=>{const b=T.recall('snow');await T.api('conversations/r_snow/wipe',{forget:false});return {b,a:T.recall('snow'),n:T.chapters('r_snow').length,seal:T.conv('r_snow').sealAt};}); assert.deepEqual(kept,{b:['a','b','c'],a:['a','b','c'],n:0,seal:undefined});
+  const kept=await page.evaluate(async()=>{const b=T.recall('snow');await T.api('conversations/r_snow/wipe',{forget:false});return {b,a:T.recall('snow'),n:T.chapters('r_snow').length,seal:T.conv('r_snow').sealAt};}); assert.deepEqual(kept,{b:remembered,a:remembered,n:0,seal:undefined});
   step('聊天設定進得去、重新打開還在、刪除聊天');
   assert.deepEqual(errors,[]); console.log('ok chapters e2e');
 }catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{});
