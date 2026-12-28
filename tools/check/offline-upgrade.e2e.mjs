@@ -1226,11 +1226,11 @@ try {
     await page.waitForFunction(()=>navigator.onLine);
     await reconnected();
   }
-  // Main can have a different island skin from Home or Shortcuts. Let
+  // Main can have a different island skin from Home, Album or Shortcuts. Let
   // the old version open this same conversation online before recording
   // the complete cache for each multi-file interruption test. Otherwise
   // its first idle stylesheet can finish when the connection returns.
-  if (audio || deviceApps) {
+  if (audio || deviceApps || applications) {
     await openOfflineChat();
     // Main requests the active island stylesheet on idle. A late response
     // can otherwise grow the old cache *during* the interruption check.
