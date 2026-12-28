@@ -3,6 +3,7 @@ import {masked} from './bank-model.mjs';
 // 起司錢包。#/ledger 起司錢包、/list 明細、/stats 分析（?v=year 一年、?v=flow 現金流）、/budget 預算與存錢目標、/fixed 固定（?t=sub 訂閱、?t=plan 分期）、/accounts 帳戶、/acc/<id> 一個帳戶、/books 共同帳本、/book/<id> 一本、#/ledger/<id> 直接打開那一筆
 import { html, useState, useEffect, useRef, useLayoutEffect, useMemo, signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
+import { me } from '../../core/account.mjs';
 import { settings } from '../../core/settings.mjs';
 import {walletSyncLabel} from '../sync/wallet-access.mjs';
 import { today, addDays, daysOf, startOfWeek, fmtDate, WEEK } from '../../core/time.mjs';
@@ -72,6 +73,8 @@ const SUB = { closing:'月度核對',map:'消費地圖',presets:'交易範本',r
 const AT = ['list','stats','accounts','me', ...Object.keys(SUB)], KEEP = ['cat', 'acc', 'project', 'tag', 'shop', 'need', 'fixed'];
 export default function Ledger(p) { return shut() ? html`<${Page} class=${themeClass()} style=${themeStyle()} title="起司錢包"><${Gate} /></${Page}>` : html`<${Open} ...${p} />`; }
 function Open({ path, query }) {
+  // 每個錢包窗格各自保存首頁那一行，換身分、重新上鎖或離開錢包即釋放。
+  const draft = useMemo(()=>signal(null),[me.value.id,lock.value]);
   const pane = usePane(), page = ['acc','book'].includes(path[0]) ? path[0] : null;
   const keep = Object.fromEntries(KEEP.map(k => [k, query[k]]).filter(([,v]) => v));
   const tab = AT.includes(path[0]) ? path[0] : Object.keys(keep).length ? 'list' : 'home';
@@ -166,7 +169,7 @@ function Open({ path, query }) {
           <button type="button" onClick=${()=>pickStatement()}><${Icon} n="upload"/>匯入帳單</button>
         </nav>
         <${Records} m=${m} keep=${keep} at=${at} /></div>`;
-      default: return html`<${Wallet} m=${m} at=${at} goM=${goM} accounts=${L.accounts().length?html`<${Accs} home at=${at}/>`:null} />`;
+      default: return html`<${Wallet} draft=${draft} m=${m} at=${at} goM=${goM} accounts=${L.accounts().length?html`<${Accs} home at=${at}/>`:null} />`;
     }
   };
   return html`<${Page} key=${tab} class=${themeClass()} style=${themeStyle()} title=${(tab==='fixed'&&query.t==='sub'?'訂閱管家':SUB[tab])||({list:'帳單',stats:'分析',accounts:'資產',me:'我的錢包'})[tab]||'小金庫'} foot=${foot} back=${SUB[tab]?()=>pane.go(at((tab==='review'||tab==='match')&&query.closing===m?'closing':currentPage(tab))):undefined}

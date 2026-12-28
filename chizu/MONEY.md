@@ -68,6 +68,8 @@
 
 - `tools/chizu-build/files.mjs` 先從 `icons/sprite.svg` 同步兩個入口的常用圖示，再產生離線清單。小金庫首頁、金額開關、底部導覽和「記一筆」的預設分類、日期、退格與轉帳按鈕可直接使用頁內圖示。自訂圖示仍可從完整圖庫載入。更換首頁按鈕或預設分類時請同步檢查 `tools/chizu-build/start-icons.mjs` 和 `tools/chizu-test/wallet-load.e2e.mjs`。
 - 首頁標題「小金庫」，卡上只顯示一次年月與主幣別代碼。點幣別代碼可切換，空白帳本直接選，有資料時先預覽換算再確認。隱藏金額時停用這個捷徑，避免露出預覽金額。當期顯示淨資產，其他月份顯示該期結餘。預設收起收支，短標籤「款」有待付款的完整無障礙名稱。按箭頭或在「我的 → 錢包主題 → 精簡首頁」切換。偏好鍵為 `ledger.compact`。用 `homePrice` 處理首頁，不把一律縮寫的規則套到含多種幣別的匯出檔。`useSummaryFit` 依實際寬度決定是否將長數字改為每列一筆，金額、字級或視窗改變時會重新量測。
+- 首頁「記一筆，用一句話」會在同一個錢包窗格的分頁間保留未送出的原句。取消批次預覽或補金額表單後可回去改字。成功記帳、按「再記一筆」或存到「待確認」後清除原句。若輸入後跨日、更換預設帳戶或幣別，單筆也會先顯示變更項目與核對畫面。語音未說完的片段不帶到其他頁面，取消聽寫預覽後再次送出仍須核對。
+- 未送出的原句只在記憶體中保留，不會寫入帳本、同步或跨視窗傳遞。離開錢包、上鎖、切換身分或重載會清除。需要日後再處理時，請在核對畫面選「存到待確認」。
 - 遮住金額時，常用交易也收起，首頁草稿離開輸入欄後只顯示「繼續記帳」。重新聚焦可繼續編輯。常用交易依商家和帳戶分開統計，不使用已封存帳戶、轉帳手續費或共同帳。若當天已有相符的交易或草稿，先進預覽頁，不會直接新增。
 - 換日由 `rollover.mjs` 在裝置本地午夜、回到前景和頁面還原時核對，更新當期、日均可用、待確認狀態與小組件。查歷史月份時維持選取月份。進入錢包不重複放芝芝的懸浮按鈕，若有已開啟的小對話，仍會保留財務資料的授權提示。
 - 預設起司黃與奶油白。`wallet.css` 負責小金庫和分頁，`card-face.css`、`card-face.mjs` 負責卡片斜角、光澤與減少動態效果。資產頁選擇帳戶後可「設計卡面」。亮面、珠光、霧面和純色或照片可分開調整。
@@ -309,8 +311,8 @@ node tools/chizu-build/files.mjs --check
 node tools/chizu-test/portable.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.test.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.e2e.mjs
-CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
-CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
+CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
+CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
 node tools/chizu-test/inventory.mjs
 node tools/device-test/run.js android ios
 node --test tools/check/desk*.test.mjs tools/check/offline-install.test.mjs tools/check/stage.test.mjs tools/check/widgets.test.mjs
@@ -321,6 +323,7 @@ node tools/check/desk.e2e.mjs
 
 | 操作 | 回歸案例（位於 `tools/chizu-test`） |
 | --- | --- |
+| 快速記帳原句、分頁切換、取消與送出、待確認、跨日、預設帳戶、語音和上鎖 | `wallet-quick-draft.e2e.mjs` |
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |
 | 長按記帳、指定帳本、改選卡片、停用與跨帳本保護 | `wallet-target.e2e.mjs`、`wallet-scope.e2e.mjs`、`wallet-backdate.e2e.mjs` |
 | 連關面板後更換分頁、橫向選卡與鍵盤縮放、圖譜拖曳 | `wallet-layers.e2e.mjs`、`wallet-carousel.e2e.mjs`、`graph-view.test.mjs` |

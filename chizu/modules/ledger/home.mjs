@@ -174,7 +174,7 @@ function Assistant({go}){
       <span>${reminders.join('、')}</span><${Icon} n="caret-right"/></button>`}
   </section>`;
 }
-export function Wallet({ m, goM, at, accounts }) {
+export function Wallet({ m, goM, at, accounts, draft }) {
   const pane=usePane(), go=(tab,params)=>pane.go(at(tab,params)), [from,to]=L.monthSpan(m), list=L.pick({from,to});
   const split=pane.width>=760;
   const daily=m===L.monthKey()?list.filter(e=>e.date===today()):[], recent=daily.length?daily:list;
@@ -182,7 +182,7 @@ export function Wallet({ m, goM, at, accounts }) {
     <div class="le-main">
       <${MoneyPickup}/>
       <${Balance} list=${list} m=${m} goM=${goM} go=${go}/>
-      <${Capture} home shortcuts=${html`<${QuickTools} at=${at}/>`} />
+      <${Capture} home draft=${draft} shortcuts=${html`<${QuickTools} at=${at}/>`} />
       <div class="le-homelinks">
         <${Btn} kind="plain" size="s" icon="book-open" onClick=${()=>go('books')}>我的帳本</${Btn}>
         <${Btn} kind="plain" size="s" icon="calendar-days" onClick=${()=>go('journal')}>消費日曆</${Btn}>

@@ -1,6 +1,6 @@
 // 記帳的各種入口：打一句話、用說的、拍照或截圖、電子發票、一次好幾筆。
 // 只有「打字、看得出是一筆」會直接記；其他都先給你看過，按了才存。
-import { html, useState, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
+import { html, useState, useRef, useEffect, useLayoutEffect, useSignal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today, addDays } from '../../core/time.mjs';
 import { Btn, IconBtn, Icon, Input, sheet, menu, toast, pickFiles } from '../../core/ui.mjs';
@@ -53,15 +53,38 @@ function repeat(e){
 }
 
 // ── 記帳列 ──
-export function Capture({ home, shortcuts, preview, voice, done, scope=null } = {}) {
-  const [t, set] = useState(''), [hear, setHear] = useState(null), box = useRef();
+function entryDefaults() {
+  const account=L.useAcc();
+  return {date:today(),base:L.base(),account,currency:L.accOf(account)?.currency};
+}
+function checkDefaults(from) {
+  if(!from)return '';
+  const now=entryDefaults(), changes=[];
+  if(from.date!==now.date)changes.push('日期');
+  if(from.account!==now.account)changes.push('預設帳戶');
+  if(from.base!==now.base||from.account===now.account&&from.currency!==now.currency)changes.push('幣別');
+  return changes.length?'送出前請核對已變更的'+changes.join('、')+'。':'';
+}
+export function Capture({ home, shortcuts, preview, voice, done, scope=null, draft } = {}) {
+  const local=useSignal(null), line=draft||local, box=useRef();
+  const [hear,setHear]=useState(null), [partial,say]=useState('');
+  const t=hear?partial:line.value?.text||'';
+  // 改字時沿用第一個字當下的日期與帳戶。只在確實存入後清除送出的那份。
+  const set=(text,spoken=false)=>{
+    const old=line.peek();
+    line.value=text?{text,from:old?.from??entryDefaults(),spoken:spoken||old?.spoken}:null;
+  };
+  const clearOnSave=()=>{
+    const submitted=line.peek();
+    return ()=>{if(line.peek()===submitted)line.value=null;};
+  };
   // 遮住金額時，離開首頁輸入欄就收起草稿。繼續編輯前不能直接送出看不見的內容。
   const [editing, edit] = useState(false), veil=home&&L.veiled();
   const covered=veil&&!editing&&!hear&&!!t.trim(), l=veil?[]:often();
   const active=useRef(true),serial=useRef(0),[reading,busy]=useState(false);
   useLayoutEffect(()=>()=>{active.current=false;},[]);
   // 只在開始輸入時載入分詞和日期字典。等候期間改字、離開、換帳戶或上鎖都取消這次送出。
-  const change=value=>{serial.current++;busy(false);set(value);};
+  const change=value=>{serial.current++;busy(false);set(value);hear?.stop();};
   const prepare=()=>{import('./read.mjs').catch(()=>{});};
   const reader=async()=>{
     const id=++serial.current,owner=me.peek().id,gate=lock.peek(),hash=location.hash;
@@ -76,7 +99,11 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null } = 
     return loaded;
   };
   useEffect(() => () => hear?.stop(), [hear]);
-  const review=(rows,o)=>openBatch(rows,{origin:voice?'voice':'text',...o,preview,scope}).then(n=>{if(n&&done)done(n);});
+  const review=async(rows,o)=>{
+    const clear=clearOnSave();
+    const n=await openBatch(rows,{origin:voice||line.peek()?.spoken?'voice':'text',...o,preview,scope});
+    if(n){clear();done?.(n);}
+  };
   const go=async(text=t)=>{
     if(!activeTarget(scope)||hear||reading)return;
     if(covered){box.current?.focus();return;}
@@ -89,10 +116,11 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null } = 
     const rows=readMany(text,scope?.currency,scope?.date);
     if(!rows.length){
       if(preview)return toast('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
-      openEntry(withTarget({title:text.trim().slice(0,40)},scope));set('');return;
+      openEntry(withTarget({title:text.trim().slice(0,40)},scope),{onSaved:clearOnSave()});return;
     }
-    const first=rows[0];
-    if(!preview&&!scope&&rows.length===1&&!first.reviewLanguage&&!foreign(first)&&validDate(first.date)&&!needsTime(first)&&!needsReview(first)&&
+    // 切回錢包時，不能把原句靜默記到另一個帳戶。取消過的聽寫仍走預覽。
+    const first=rows[0], original=line.peek(), note=scope?'':checkDefaults(original?.from);
+    if(!note&&!original?.spoken&&!preview&&!scope&&rows.length===1&&!first.reviewLanguage&&!foreign(first)&&validDate(first.date)&&!needsTime(first)&&!needsReview(first)&&
        !duplicate({...first,account:first.account||L.useAcc()})&&(first.category||first.type!=='out')){
       try{
         const e=put(first);set('');
@@ -100,7 +128,7 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null } = 
           {undo:true,icon:'check-circle',action:{label:'改',run:()=>openEntry({id:e.id})}});
       }catch(e){toast(e.message,{tone:'warn'});}
     }else{
-      set('');review(rows,{title:`看一下這 ${rows.length} 筆`});
+      review(rows,{title:`看一下這 ${rows.length} 筆`,note});
     }
   };
   const mic=async()=>{
@@ -112,21 +140,23 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null } = 
     }
     try{
       prepare();
-      const h=await listen({who:'ledger',onText:x=>set(x)});
-      if(!active.current){h.stop();await h.done;return;}
+      // 語音尚未辨識完的片段只在目前輸入欄顯示。
+      const before=line.peek(), owner=me.peek().id, gate=lock.peek();
+      const current=()=>active.current&&line.peek()===before&&owner===me.peek().id&&gate===lock.peek()&&activeTarget(scope);
+      say('');
+      const h=await listen({who:'ledger',onText:say});
+      if(!current()){h.stop();await h.done;return;}
       setHear(h);
       const text=await h.done;
-      if(!active.current||!activeTarget(scope))return;
-      setHear(null);
-      if(!text)return;
-      set(text);
+      if(active.current)setHear(null);
+      if(!text||!current())return;
+      set(text,true);
       const rules=await reader();
       if(!rules)return;
       const invalid=rules.dateProblem(text);
       if(invalid){toast(invalid,{tone:'warn'});return;}
       const rows=rules.readMany(text,scope?.currency,scope?.date);
       if(!rows.length){toast('沒聽出金額，改一下再按送出');return;}
-      set('');
       review(rows,{origin:'voice',title:rows.length>1?'聽到 '+rows.length+' 筆':'聽到這一筆',say:text});
     }catch(e){
       if(active.current){setHear(null);toast(e.message||'現在不能用語音',{tone:'warn'});}

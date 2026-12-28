@@ -26,7 +26,15 @@ import { shut, bookShut } from './lock.mjs';
 
 export const TYPES = [{ v: 'out', label: '支出' }, { v: 'in', label: '收入' }, { v: 'move', label: '轉帳' }];
 // 鎖著的時候可以記新的，但不能打開舊的
-export const openEntry = (o = {}) => o.id && !L.editable(store.peek(o.id)) ? void (location.hash = '#/ledger') : o.id && store.peek(o.id)?.feeFor&&L.readable(store.peek(store.peek(o.id).feeFor)) ? openEntry({id:store.peek(o.id).feeFor}) : o.id && store.peek(o.id)?.settle ? openSettle({ id: o.id }) : sheet(({ close }) => html`<${EditSession} view=${Entry} o=${o} close=${close} />`, { bare: true, title: o.id ? '改一筆' : '記一筆', size: 'm', side: !!o.id, cls: 'is-le',privateArea:'money' });
+export function openEntry(o = {}, {onSaved} = {}) {
+  const old = o.id && store.peek(o.id);
+  if (o.id && !L.editable(old)) { location.hash = '#/ledger'; return; }
+  if (old?.feeFor && L.readable(store.peek(old.feeFor))) return openEntry({id:old.feeFor});
+  if (old?.settle) return openSettle({id:o.id});
+  return sheet(({close}) => html`<${EditSession} view=${Entry} o=${o} close=${close} onSaved=${onSaved} />`, {
+    bare:true, title:o.id?'改一筆':'記一筆', size:'m', side:!!o.id, cls:'is-le', privateArea:'money'
+  });
+}
 
 const KEYS = ['7', '8', '9', 'back', '4', '5', '6', '+', '1', '2', '3', '−', '.', '0', '00', '×'], SAY = { back: '刪一個字', '+': '加', '−': '減', '×': '乘' };
 export const Pad = ({ onKey }) => html`<div class="le-pad" role="group" aria-label="數字鍵">${KEYS.map((k) => html`<button type="button" key=${k} tabindex="-1" aria-label=${SAY[k] || k} class=${/\d|\./.test(k) ? '' : 'is-op'} onPointerDown=${(e) => e.preventDefault()} onClick=${() => { navigator.vibrate?.(5); onKey(k); }}>${k === 'back' ? html`<${Icon} n="delete" />` : k}</button>`)}</div>`;
@@ -73,7 +81,7 @@ export function EditSession({view:View,...props}){
   return html`<${View} ...${props} key=${generation} reload=${reload}/>`;
 }
 const staleMessage='交易已在別處更新，請核對新版。';
-function Entry({ o, close,reload }) {
+function Entry({ o, close,reload, onSaved }) {
   const writer=useReceiptWriter();
   const [opened]=useState(()=>({entry:o.id&&store.peek(o.id),fees:L.linkedFees(o.id)}));
   const old=opened.entry;
@@ -152,6 +160,7 @@ function Entry({ o, close,reload }) {
         const move=data.type==='move'?L.prepareMove(data,{fee,received}):null;
         const draft=move?{...move.data,moveFee:move.charge}:data;
         enqueue([draft],'manual');
+        onSaved?.();
         toast('已保留 1 筆待確認帳單',{undo:true,action:{label:'查看',run:()=>location.hash='#/ledger/review'}});
         // 沒有交易 id，避免讓呼叫端把這筆當作已付款。
         return close();
@@ -160,6 +169,8 @@ function Entry({ o, close,reload }) {
       e=v.type==='move'?L.moveWithFee(data,{fee,received}):L.save(data);
       if(!old&&v.rate&&v.currency!==L.base()&&!L.rateFor(v.currency))L.setRate(v.currency,v.rate);
     }catch(err){if(v.receipt instanceof Blob)throw err;return toast(err.message,{tone:'warn'});}
+    // 「再記一筆」會繼續顯示表單，不能用關閉表單判斷原句是否已入帳。
+    onSaved?.();
     const action=!old && !book?.financeProject && !shut() && v.type==='out' && !L.isPoint(e.currency) ? {label:'加入物品',run:()=>import('./items.mjs').then(m=>m.addItem(e))}:null;
     toast(old ? '改好了' : `${v.type === 'in' ? '收入' : v.type === 'move' ? '轉帳' : '支出'} ${L.fmt(e.amount, e.currency)}`, { undo: true, icon: 'check-circle',action }); if (!again) return close(e); setAmt('');charge('');arrives(''); setPicked(false); up({ targetDate:null, supplement:'',reviewFlag:false,title: '', cost:null, categoryPath:null, note: '', receipt: null, category: null, shop: '', need: null, invoice: null, items: null }); focus();
     };
