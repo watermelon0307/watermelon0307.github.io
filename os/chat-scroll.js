@@ -33,8 +33,12 @@
     // 先量出真實尺寸。很遠的列卸載氣泡、按鈕和媒體，留下等高且可搜尋的文字。
     st.textContent += '#msglist>.cr-row[data-window-mid]{height:var(--row-h);width:var(--row-w);flex:none;overflow:hidden}'+
       '#msglist>.cr-row[data-window-mid]>span{pointer-events:none;opacity:0;white-space:pre-wrap}';
-    st.textContent += '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
-      'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}';
+    // WebKit can measure and window a row even without overflow-clip-margin.
+    // Only enable the additional CSS containment where bubbles can overflow
+    // safely. Partial support must not crop avatars, shadows or menus.
+    st.textContent += '@supports (content-visibility:auto) and (contain-intrinsic-size:auto 1px auto 1px) and (overflow-clip-margin:48px){'+
+      '#msglist[data-long-chat] > .cr-row[data-row-size]:not(.cr-typing){'+
+      'flex-shrink:0;content-visibility:auto;contain-intrinsic-size:var(--row-w) var(--row-h);overflow-clip-margin:48px}}';
     // At the latest edge we already align to the new measured height.
     // A competing browser anchor can remember a now-clamped offset and
     // restore it during the next press when the last row expands again.
@@ -249,14 +253,13 @@
     }
     function onInput() { lastInput = Date.now(); progUntil=0; }
     function onLoad(e) { var t = e && e.target; if (t && /^(IMG|VIDEO|IFRAME)$/.test(t.tagName)) soon(false); }
-    const canSkip = window.CSS?.supports('content-visibility','auto') &&
-      CSS.supports('contain-intrinsic-size','auto 1px auto 1px') && CSS.supports('overflow-clip-margin','48px');
+    const canWindow = !!window.IntersectionObserver && !!window.MutationObserver;
     // At fractional zoom the intrinsic size can come back a layout unit
     // smaller on every pass (e.g. 1/64 CSS px). Always compare to the last
     // accepted measurement, independently on each axis, so errors cannot add up.
     const rowTolerance = 1 / 16;
     function measureRows(entries) {
-      if (!canSkip || box?.id !== 'msglist') return;
+      if (!canWindow || box?.id !== 'msglist') return;
       for (const {target,contentRect} of entries) {
         if (target.parentElement !== box || !target.classList.contains('cr-row')) continue;
         // An unmounted row only reflects the cached size, not the message.
@@ -283,7 +286,7 @@
       // The initial page has up to 60 messages. Apply the same measured
       // window there and when returning to the latest page after pagination.
       let left = el.childElementCount;
-      if (ro && canSkip && direct) el.toggleAttribute('data-long-chat', left >= 45);
+      if (ro && canWindow && direct) el.toggleAttribute('data-long-chat', left >= 45);
       for (let c = el.firstElementChild; c; c = c.nextElementSibling, left--) {
         // Positional selectors invalidate every chat row on append. Only
         // change the nodes that cross the 4- and 5-element animation limits.

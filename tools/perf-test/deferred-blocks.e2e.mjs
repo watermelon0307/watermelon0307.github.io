@@ -1,0 +1,88 @@
+// Exercise the shipped Design Component compiler. Only the test counts
+// created element factories. No timings, markup or user data are stored.
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {localBrowser} from '../check/browser-fixture.mjs'
+
+const read=f=>readFileSync(new URL('../../os/'+f,import.meta.url),'utf8')
+const runtime=read('lib/dc-runtime.js')
+const marker='Vn(),Kn().then(Xn)'
+assert.ok(runtime.includes(marker))
+const js=runtime.slice(0,runtime.indexOf(marker))
+  .replace('function pn(e,n){','function pn(e,n){tracked.n++;')+`
+let tracked
+window.inspectBlocks = (html, lazy) => {
+  const calls=tracked={n:0}
+  const opt = {draft:false,omelette:false,helmet:()=>()=>null,pseudoClass:()=>''}
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  const src=Fe(doc).template
+  const render=Zt(lazy?src:src.replace('data-dc-defer','data-dc-eager'),opt)
+  const host = document.createElement('div')
+  const root=ReactDOM.createRoot(host)
+  return {
+    compiled:()=>calls.n,
+    annotated:render.__annotated.replace('data-dc-eager','data-dc-defer'),
+    paint(values) {
+      tracked=calls
+      ReactDOM.flushSync(()=>root.render(React.createElement(React.Fragment,null,...render(values,{}))))
+      return host.innerHTML
+    },
+    dispose:()=>root.unmount()
+  }
+}
+})();`
+const {browser,page,srv}=await localBrowser()
+try {
+  await page.addScriptTag({content:read('lib/react.production.min.js')})
+  await page.addScriptTag({content:read('lib/react-dom.production.min.js')})
+  await page.addScriptTag({content:js})
+  const sample=`<x-dc><div data-dc-defer><p>{{label}}</p>
+    <sc-if value="{{open}}"><sc-for list="{{items}}" as="it">
+      <div><span>{{it.name}}</span><sc-if value="{{it.info}}"><b>{{label}} · {{it.info}}</b></sc-if></div>
+    </sc-for></sc-if>
+    <sc-if value="{{second}}"><div>Second</div></sc-if></div></x-dc>`
+  const result=await page.evaluate(({sample,home})=>{
+    const summary={}
+    function pair(html) {
+      const a=inspectBlocks(html,false), b=inspectBlocks(html,true)
+      if (a.annotated!==b.annotated)throw Error('template changed')
+      return [a,b]
+    }
+    const h=pair(home)
+    summary.home=h.map(r=>r.compiled())
+    h.forEach(r=>r.dispose())
+    const use=pair(sample)
+    const count=()=>use[1].compiled()
+    summary.before=count()
+    const counts=[]
+    for(const state of [
+      {label:'原本'},
+      {open:true,items:[]},
+      {open:true,items:[{name:'一'}]},
+      {open:true,label:'新值',items:[{name:'一',info:'內容'},{name:'二'}]},
+      {open:true,label:'現在',items:[{name:'二',info:'🌿'}],second:true},
+      {open:false,second:false},
+      {open:true,label:'後來',items:[{name:'另一筆',info:'<b>不解譯</b>'}]}
+    ]){
+      const [plain,later]=use.map(r=>r.paint(state).replace('data-dc-eager','data-dc-defer'))
+      if(plain!==later)throw Error('rendered content diverged')
+      summary.last=later
+      counts.push(count())
+    }
+    summary.counts=counts
+    summary.total=use[0].compiled()
+    use.forEach(r=>r.dispose())
+    const styles=pair(sample.replace('<b>', '<b style-hover="color:red">'))
+    summary.styles=styles.map(r=>r.compiled())
+    styles.forEach(r=>r.dispose())
+    return summary
+  },{sample,home:read('Home.dc.html')})
+  const {counts,home,styles}=result
+  assert.match(result.last,/後來<\/span> · <span class="sc-interp">&lt;b&gt;不解譯&lt;\/b&gt;/)
+  assert.ok(counts[0]===result.before&&counts[0]===counts[1])
+  assert.ok(counts[2]>counts[1]&&counts[3]>counts[2]&&counts[4]>counts[3])
+  assert.deepEqual(counts.slice(-3),Array(3).fill(result.total))
+  assert.equal(styles[0],styles[1])
+  console.log('Initial element factories, eager/deferred',home, 'nested render counts',counts)
+  assert.ok(home[0]>0&&home[1]<home[0]*.7)
+}finally{await browser.close();srv.close()}

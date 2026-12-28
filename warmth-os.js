@@ -349,6 +349,35 @@
   // ---------- 加入主畫面：從主畫面打開是全螢幕（沒有網址列），也收得到通知 ----------
   // 第一次在瀏覽器裡打開時，主畫面下方出現一張小卡（只出現一次，不擋畫面）；設定裡隨時可以再看「加入主畫面」說明
   const INSTALL_KEY = "warmth.install.hint";
+  // A dismissed panel can remain in the DOM for its exit transition.
+  // Cancel both delayed tasks before the next screen can receive input.
+  function revealSheet(el, focusable) {
+    const active = document.activeElement;
+    el._enterFrame = requestAnimationFrame(() => {
+      el._enterFrame = requestAnimationFrame(() => {
+        if (el.isConnected) el.classList.add("on");
+      });
+    });
+    if (!focusable) return;
+    const panel = el.querySelector(".wos-inst-sheet");
+    if (!panel) return;
+    panel.tabIndex = -1;
+    el._focusTimer = setTimeout(() => {
+      if (!el.isConnected || !focusable() || el.contains(document.activeElement)) return;
+      if (document.activeElement !== active && document.activeElement !== document.body) return;
+      try { panel.focus({ preventScroll: true }); } catch {}
+    }, 380);
+  }
+  function dismissSheet(el, now) {
+    cancelAnimationFrame(el._enterFrame);
+    clearTimeout(el._focusTimer);
+    clearTimeout(el._t);
+    if (now) { el.remove(); return; }
+    el.inert = true;
+    el.classList.remove("on");
+    el.classList.add("off");
+    setTimeout(() => el.remove(), 380);
+  }
   let installEvt = null, instCard = null, instSheet = null, instT = 0;
   window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; });
   window.addEventListener("appinstalled", () => { installEvt = null; try { localStorage.setItem(INSTALL_KEY, "done"); } catch { /* 略過 */ } closeInstall(); });
@@ -433,8 +462,7 @@
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") closeInstall(); });
     layer.append(el);
     instSheet = el;
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-    setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+    revealSheet(el, () => instSheet === el);
   }
   function onInstClick(e) {
     const b = e.target.closest("[data-i]");
@@ -456,9 +484,7 @@
   function closeInstall(now) {
     for (const el of [instSheet, instCard]) {
       if (!el) continue;
-      if (now) { el.remove(); continue; }
-      el.classList.remove("on"); el.classList.add("off");
-      setTimeout(() => el.remove(), 380);
+      dismissSheet(el, now);
     }
     instSheet = null; instCard = null;
   }
@@ -491,7 +517,7 @@
       });
       layer.append(el);
       instCard = el;
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
+      revealSheet(el);
       clearTimeout(el._t); el._t = setTimeout(() => { if (instCard === el) closeInstall(); }, 16000);   // 不理它就自己收起來
     }, 4200);
   }
@@ -550,8 +576,7 @@
       try { if (isBeta()) localStorage.setItem(BETA_KEY, String(Date.now())); localStorage.setItem(GUIDE_KEY, String(Date.now())); } catch { /* 存不了：這次關掉就好 */ }
       if (betaEl !== el) return;
       betaEl = null;
-      el.classList.remove("on"); el.classList.add("off");
-      setTimeout(() => el.remove(), 380);
+      dismissSheet(el);
     };
     el.addEventListener("click", (e) => {
       const b = e.target.closest("[data-b]");
@@ -566,8 +591,7 @@
     el.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
     layer.append(el);
     betaEl = el;
-    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-    setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+    revealSheet(el, () => betaEl === el);
   }
 
   // ---------- 版面：手機、平板、電腦都滿版 ----------
@@ -580,12 +604,15 @@
     return vv && vv.height > 0 ? Math.min(ih, Math.round(vv.height)) : ih;
   }
   function syncViewH() {
+    // Take both visual-viewport measurements before invalidating styles.
     const vv = window.visualViewport, hs = document.documentElement.style;
-    hs.setProperty("--wos-app-h", viewH() + "px");
-    hs.setProperty("--wos-app-top", (vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px");
+    const h = viewH(), top = (vv ? Math.max(0, Math.round(vv.offsetTop)) : 0) + "px";
+    if (hs.getPropertyValue("--wos-app-h") !== h + "px") hs.setProperty("--wos-app-h", h + "px");
+    if (hs.getPropertyValue("--wos-app-top") !== top) hs.setProperty("--wos-app-top", top);
+    return h;
   }
-  function geom() {
-    const W = window.innerWidth || 390, H = viewH();
+  function geom(H = viewH()) {
+    const W = window.innerWidth || 390;
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
     const s = clamp(H / 844, Math.min(1, H / 640), 1.5);
     return { x: 0, y: 0, w: W, h: H, s, r: 0, tablet: true };
@@ -613,9 +640,9 @@
 
   function layout() {
     if (!layer) return;
-    syncViewH();
+    const height = syncViewH();
     fitTiles();
-    const g = geom(), st = layer.style;
+    const g = geom(height), st = layer.style;
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
     st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
@@ -3565,7 +3592,13 @@
     if (es || !subs.size) return;
     // 首頁的頁內後端還在啟動：等它好了再連（不然這條會先打到網路上、404 後才重試）
     const wait = !window.__yuwenLocal && window.__ywLocalReady;
-    if (wait) { wait().then(openEvents); return; }
+    if (wait) {
+      wait().then(ok => {
+        if (ok !== false && window.__yuwenLocal) openEvents();
+        else if (!window.__yuwenLocal) window.addEventListener("warmth:startup-ready", openEvents, { once:true });
+      });
+      return;
+    }
     try {
       es = new EventSource("/api/events");
     } catch { es = null; return; }
@@ -4386,9 +4419,7 @@
       const el = wrap;
       wrap = null; pinFor = ""; focusId = "";
       if (!el) return;
-      if (now) { el.remove(); return; }
-      el.classList.remove("on"); el.classList.add("off");
-      setTimeout(() => el.remove(), 380);
+      dismissSheet(el, now);
     }
     /** 打開快速切換。opt.focus＝要標出來的身分（例如點了別的身分的通知）；opt.pin＝直接問這個身分的 PIN */
     function sheet(opt) {
@@ -4411,8 +4442,7 @@
       if (!(layer && visible)) el.style.cssText = "position:fixed;inset:0;width:auto;height:auto;z-index:2147483000";
       wrap = el;
       render();
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add("on")));
-      setTimeout(() => { try { const sh = el.querySelector(".wos-inst-sheet"); sh.setAttribute("tabindex", "-1"); if (!pinFor) sh.focus({ preventScroll: true }); } catch { /* 略過 */ } }, 380);
+      revealSheet(el, () => wrap === el && !pinFor);
       presence().then(() => { if (wrap === el && !pinFor) render(); }, () => { /* 讀不到就不放這個開關 */ });
       // 底板開著時順便跟伺服器對一次清單（別的裝置剛建立或刪掉的身分）
       if (online() && Y().refresh && (!st() || Date.now() - (+st().at || 0) > 30000)) {

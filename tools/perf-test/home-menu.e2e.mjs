@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const types = {".webp":"image/webp",'.js':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
+const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
   const path = resolve(root, '.' + new URL(req.url,'http://localhost').pathname);
   if (!path.startsWith(root)) return res.writeHead(403).end();
@@ -23,7 +23,7 @@ try {
   const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
   const errors = [];
   page.on('response', r => {
-    if (/\/os\/(home-library|context-menu)\.js/.test(r.url()) && !r.ok()) errors.push(r.url());
+    if (/\/os\/(?:desk\/(?:picker|panel)\.mjs|(?:home-library|context-menu)\.js)/.test(r.url()) && !r.ok()) errors.push(r.url());
   });
   page.on('pageerror', e => { console.error(e.message); errors.push(e.message); });
   await page.route('**/*', r => r.request().url().startsWith(base + '/') ? r.continue() : r.abort());
@@ -76,7 +76,9 @@ try {
   await home.getByRole('alertdialog').locator('[data-confirm=ok]').click()
   assert.equal(await order(),undefined)
   assert.ok(await icon.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat')))
-  await icon.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().addApp('chat'))
+  await home.locator('.dk-snack button').click()
+  assert.equal(await order(),initial?initial-1:1)
+  assert.ok(await icon.evaluate(el=>!el.ownerDocument.defaultView.WOS.instance().state.lib.includes('chat')))
   const widget=home.locator('[data-wg=w1]')
   const state=()=>widget.evaluate(el=>el.ownerDocument.defaultView.WOS.instance().state.wl.find(w=>w.id==='w1'))
   const original=await state()

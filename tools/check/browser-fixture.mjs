@@ -11,7 +11,7 @@ const types={
   '.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg',
   '.json':'application/json','.wasm':'application/wasm','.woff2':'font/woff2','.mp3':'audio/mpeg'
 };
-export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false}={}) {
+export async function localBrowser(viewport={width:390,height:844},args=[],{serve,serviceWorkers='block',mobileTouch=false,timezoneId,persistentWebKit=false,desktopWebKit=false}={}) {
   const srv=createServer(async(req,res)=>{
     try {
       const path=resolve(root,'.'+decodeURIComponent(new URL(req.url,'http://localhost').pathname));
@@ -28,7 +28,7 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
     const base='http://127.0.0.1:'+srv.address().port;
     const touchKit=process.env.CHECK_WEBKIT==='1';
     const options={viewport,locale:'zh-TW',serviceWorkers,timezoneId,
-      ...(mobileTouch||touchKit?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})};
+      ...(mobileTouch||touchKit&&!desktopWebKit?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})};
     if(touchKit&&persistentWebKit){
       // Empty userDataDir creates a fresh temporary profile. Ephemeral
       // WebKit can discard a failed worker's unreferenced CacheStorage.

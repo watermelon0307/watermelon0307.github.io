@@ -48,10 +48,11 @@ try{
   });
   // 舊對話重開時，背景整理和回憶冊都可能補出「初遇」。先透過正式入口補齊，
   // 之後逐一核對這張卡和三筆記憶，避免結果取決於整理工作的完成時間。
-  const album=await page.evaluate(()=>T.api('characters/snow/album'));
-  assert.equal(album.status,200);
-  assert.equal(album.cards.length,1);
-  const firstMeet=album.cards[0];
+  const album=()=>page.evaluate(()=>T.api('characters/snow/album'));
+  const initial=await album();
+  assert.equal(initial.status,200);
+  assert.equal(initial.cards.length,1);
+  const firstMeet=initial.cards[0];
   assert.equal(firstMeet.kind,'milestone');
   assert.equal(firstMeet.card.title,'初遇');
   assert.equal(firstMeet.card.sourceMessageId,'m_01');
@@ -74,7 +75,7 @@ try{
   const press=async sid=>{await until(()=>m.evaluate(s=>{const I=WOS.instance(),x=(I.state.threads[I.state.who]||[]).find(y=>y.sid===s),e=x&&document.querySelector(':is(.xp-bub,.xp-voice,.xp-pic)[data-xmid="'+x.id+'"]');if(!e)return false;e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:r.left+5,clientY:r.top+5}));return true;},sid),'泡泡 '+sid);
     await m.locator('.xm-sheet.in .xm-acts').waitFor(); await wait(420);};
   const act=label=>m.locator('.xm-sheet.in .xm-act',{hasText:label}).first().click();
-  const sheet=m.locator('.xm-sheet.in .xm-card'), on=k=>sheet.locator(`[data-xm="${k}"]`).first();
+  let sheet=m.locator('.xm-sheet.in .xm-card'); const on=k=>sheet.locator(`[data-xm="${k}"]`).first();
   const text=()=>sheet.innerText(), lines=()=>m.evaluate(()=>[...document.querySelectorAll('.xz-seal')].filter(e=>e.offsetParent).map(e=>e.innerText.replace(/\s+/g,' ').trim()));
   // 抽屜滑進來的動畫停了才算打開：動畫頭兩格位置一樣，太早按會按在還沒到位的地方（按空，什麼都不會發生）
   const head=t=>until(async()=>(await text()).startsWith(t)&&await m.evaluate(()=>!document.querySelector('.xm-sheet.in .xm-card').getAnimations().length),'抽屜「'+t+'」');
@@ -129,7 +130,16 @@ try{
     };
   },{field,fail});
   const releaseToggle=()=>m.evaluate(()=>{window.releaseToggle();delete window.releaseToggle;});
-  const lineOf=no=>m.evaluate(k=>{const e=[...document.querySelectorAll('.xz-seal-b')].find(b=>b.innerText.includes('第 '+k+' 章'));e.click();},no);
+  const lineOf=async no=>{
+    // This is a programmatic jump. Use the search result path's release()
+    // before scrolling, just as a real drag releases follow-latest mode.
+    const button=m.locator('.xz-seal-b').filter({hasText:'第 '+no+' 章'}).first()
+    await button.evaluate(el=>{
+      WOS.chatScroll.release()
+      el.scrollIntoView({block:'center',behavior:'instant'})
+    })
+    await button.click()
+  };
   await lineOf(1); await head('第 1 章'); await fits('一章'); await shot('card'); assert.equal(await on('give').getAttribute('aria-checked'),'true');
   await holdToggle('give',true);
   await on('give').click();
@@ -142,11 +152,38 @@ try{
   assert.equal(await sheet.locator('.xzc').getAttribute('aria-busy'),null);
   await on('give').click(); await until(()=>page.evaluate(()=>T.chapters('r_snow')[0][5]===false),'關掉'); await until(async()=>(await lines()).some(x=>/第 1 章 · 初雪的站台 6 則 · 提要沒帶/.test(x)),'線上寫沒帶');
   sent=await ask('圍巾呢'); assert.doesNotMatch(sent,/到現在還沒還/); assert.match(sent,/約好週末去看海/);
-  await holdToggle('give');
+  // Allow the storage transaction to commit but hold the response which
+  // updates the sheet. The UI stays busy until the write finishes.
+  await m.evaluate(()=>{
+    const api=WOS.api
+    let release
+    const block=new Promise(r=>{release=r})
+    const race=window.chapterResponse={release,restore:()=>{WOS.api=api},writes:0,plans:0}
+    WOS.api=async function(url,options){
+      const plan=url.includes('/chapters/plan?')
+      if(plan)race.plans++
+      const value=await api.apply(this,arguments)
+      if(options?.method==='PUT'&&options.body?.give===true&&url.includes('/chapters/')){
+        race.writes++;await block
+      }
+      return value
+    }
+  })
   await on('give').click(); await until(()=>page.evaluate(()=>T.chapters('r_snow')[0][5]===true),'再打開');
-  assert.ok(await on('edit').isDisabled());
-  await releaseToggle();
-  await on('edit').click(); await head('改第 1 章'); assert.equal(await val('t'),'初雪的站台'); await sheet.locator('[data-in="t"]').fill('借圍巾'); await on('ok').click(); await flashed('改好了'); await head('第 1 章 · 借圍巾');
+  await m.waitForFunction(()=>chapterResponse.writes===1)
+  assert.ok(await on('edit').isDisabled())
+  assert.equal(await on('give').getAttribute('aria-busy'),'true')
+  await m.evaluate(()=>chapterResponse.release())
+  await until(async()=>await on('edit').isEnabled(),'提要已寫入、可以編輯');
+  await on('edit').evaluate(b=>{b.click();b.click()})
+  await head('改第 1 章')
+  const counts=await m.evaluate(()=>{
+    const {plans,writes,restore}=chapterResponse
+    restore();delete window.chapterResponse
+    return [plans,writes]
+  })
+  assert.deepEqual(counts,[1,1])
+  step('儲存「帶著提要」之後連按編輯，只開一份正確的提要'); assert.equal(await val('t'),'初雪的站台'); await sheet.locator('[data-in="t"]').fill('借圍巾'); await on('ok').click(); await flashed('改好了'); await head('第 1 章 · 借圍巾');
   await until(async()=>(await lines()).some(x=>x.startsWith('第 1 章 · 借圍巾')),'線上的章名跟著改'); await on('all').click(); await head('章節'); assert.match(await text(),/借圍巾[\s\S]*河堤/); await shot('list-2'); await night(true); await shot('list-2-night');
   await sheet.locator('.xzc-ch').nth(1).click(); await head('第 2 章'); await shot('card-night'); await night(false);
   step('一章：不帶就真的不帶、改章名、清單');
@@ -162,7 +199,10 @@ try{
   await on('mem').click(); await until(()=>page.evaluate(ids=>T.recall('snow').join()===ids.join(),remembered),'打開就又想得起來');
   assert.ok(await on('fill').isDisabled()&&await on('close').isEnabled());
   await releaseToggle();
-  await page.evaluate(()=>{T.sum=null;}); await on('fill').click(); await head('第 2 章'); await until(async()=>await val('s'),'補提要的草稿'); await on('ok').click(); await flashed('封好第 2 章'); await until(async()=>(await lines()).filter(x=>/^第 \d 章/.test(x)).length===2&&!(await lines()).some(x=>/以上已封檔/.test(x)),'封檔線變成一章');
+  await page.evaluate(()=>{T.sum=null;}); await m.evaluate(()=>{window.__fl.length=0;}); await on('fill').click(); await head('第 2 章'); await until(async()=>await val('s'),'補提要的草稿'); await on('ok').click(); await flashed('封好第 2 章'); await until(async()=>(await lines()).filter(x=>/^第 \d 章/.test(x)).length===2&&!(await lines()).some(x=>/以上已封檔/.test(x)),'封檔線變成一章');
+  // Wait for the original sheet to finish its exit before injecting 400
+  // older messages. The previous chapter also emitted a chapter 2 toast.
+  await until(()=>m.evaluate(()=>!WOS.instance().__xmApi.sheet() && !document.querySelector('.xm-sheet') && WOS.instance().state.view==='chat'),'補提要後回到聊天室');
   step('解開、只封檔、記憶開關、補一份提要');
 
   // ── 很長的一段：先說要問幾次；停下來留著寫好的；可以接著整理 ──
@@ -178,8 +218,87 @@ try{
   if(!await m.locator('.xm-sheet.in').count())await m.evaluate(()=>WOS.instance().__chapters(WOS.instance().state.who)); else await on('chapters').click(); await head('章節'); assert.match(await text(),/第 1 章 · 借圍巾/);
   if(vw<700)for(const w of [320,430]){await page.setViewportSize({width:w,height:740}); await wait(300); await fits(w+' 寬的清單');} await page.setViewportSize({width:vw,height:vh});
   await page.evaluate(()=>T.db.run("DELETE FROM messages WHERE id LIKE 'm\\_L%' ESCAPE '\\'")); await wait(900); await open(); await hook(); await enter(); await until(async()=>(await lines()).length===2,'重新打開線還在'); assert.deepEqual(await page.evaluate(()=>T.chapters('r_snow').map(c=>c[1])),['借圍巾','初雪的站台']);
+  sheet=m.locator('.xm-sheet.in .xm-card') // enter() restored the room in a new iframe.
+  // Simulate a rejected preference change and a transport that ignores
+  // AbortSignal. An old plan should never reopen a dismissed sheet.
+  await lineOf(1); await head('第 1 章')
+  await m.evaluate(()=>{
+    const real=WOS.api
+    WOS.api=function(url,opts){
+      if(url.includes('/chapters/')&&opts?.method==='PUT'&&'give' in opts.body){
+        WOS.api=real
+        return Promise.reject(Error('章節暫時無法修改'))
+      }
+      return real.apply(this,arguments)
+    }
+  })
+  await on('give').click()
+  await flashed('章節暫時無法修改')
+  assert.equal(await on('give').getAttribute('aria-checked'),'true')
+  assert.ok(await on('give').isEnabled())
+  assert.equal(await page.evaluate(()=>T.chapters('r_snow')[0][5]),true)
+  const holdPlan=async()=>{
+    await m.evaluate(()=>{
+      const real=WOS.api
+      let release
+      const gate=new Promise(r=>{release=r})
+      const stale=window.chapterLate={release,plans:0,ready:false,restore:()=>{WOS.api=real}}
+      WOS.api=async function(url,opts){
+        if(!url.includes('/chapters/plan?'))return real.apply(this,arguments)
+        stale.plans++
+        const value=await real.apply(this,arguments)
+        stale.ready=true
+        stale.signal=opts?.signal
+        await gate
+        return value
+      }
+    })
+    await on('edit').click()
+    await m.waitForFunction(()=>chapterLate.ready)
+    await on('edit').click()
+    assert.equal(await m.evaluate(()=>chapterLate.plans),1)
+  }
+  const releasePlan=()=>m.evaluate(async()=>{
+    const stale=chapterLate
+    stale.release()
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+    stale.restore();delete window.chapterLate
+    return stale.signal?.aborted
+  })
+  await holdPlan()
+  await m.evaluate(()=>WOS.instance().__xmApi.closeSheet())
+  await lineOf(2); await head('第 2 章')
+  assert.equal(await releasePlan(),true)
+  assert.match(await text(),/^第 2 章/)
+  await holdPlan()
+  await m.evaluate(()=>WOS.instance().__openConv('r_ann'))
+  await m.waitForFunction(()=>WOS.instance().__viewingConv()==='r_ann')
+  assert.equal(await releasePlan(),true)
+  assert.equal(await m.locator('.xm-sheet.in .xzc').count(),0)
+  assert.equal(await m.locator('.xm-sheet.in').filter({hasText:'借圍巾'}).count(),0)
+  step('偏好寫入失敗會還原、連按編輯只讀一次、關閉或換人後不會重開舊章節')
   // ── 刪除聊天：章節跟著清；選「保留 TA 記得的事」真的還記得 ──
-  const kept=await page.evaluate(async()=>{const b=T.recall('snow');await T.api('conversations/r_snow/wipe',{forget:false});return {b,a:T.recall('snow'),n:T.chapters('r_snow').length,seal:T.conv('r_snow').sealAt};}); assert.deepEqual(kept,{b:remembered,a:remembered,n:0,seal:undefined});
+  // 第四輪會排入 memory_extract，重開後核對原來的初遇卡，不能重建或產生副本。
+  const openedAlbum=await album();
+  assert.equal(openedAlbum.status,200);
+  assert.equal(openedAlbum.cards.length,1);
+  const [meet]=openedAlbum.cards;
+  assert.equal(meet.kind,'milestone');
+  assert.equal(meet.card.title,'初遇');
+  assert.equal(meet.card.sourceMessageId,'m_01');
+  assert.equal(meet.card.conversationId,'r_snow');
+  assert.equal(meet.card.line,'站台好冷，你也在等車嗎');
+  assert.deepEqual((await album()).cards.map(row=>row.id),[meet.id]);
+  assert.equal(meet.id,firstMeet.id);
+  const kept=await page.evaluate(async()=>{
+    const read=()=>T.db.all("SELECT id,kind,content,character_id FROM memories WHERE character_id='snow' AND retracted_at IS NULL ORDER BY id");
+    const before=read(), b=T.recall('snow');
+    const {status}=await T.api('conversations/r_snow/wipe',{forget:false});
+    return {before,after:read(),state:{status,b,a:T.recall('snow'),n:T.chapters('r_snow').length,seal:T.conv('r_snow').sealAt}};
+  });
+  assert.deepEqual(kept.before.map(row=>row.id),remembered);
+  assert.deepEqual(kept.after,kept.before);
+  assert.deepEqual(kept.state,{status:200,b:remembered,a:remembered,n:0,seal:undefined});
   step('聊天設定進得去、重新打開還在、刪除聊天');
   assert.deepEqual(errors,[]); console.log('ok chapters e2e');
 }catch(e){ if(shots)await page.screenshot({path:shots+'/zz-fail.png'}).catch(()=>{});

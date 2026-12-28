@@ -67387,7 +67387,9 @@ function ywLocalReads(app) {
       } catch {}
     };
     let result;
-    try { result=Promise.resolve(app.fetch(new Request(rKA+path,init))); }
+    // A same-origin Request already carries its body, headers and signal.
+    // Do not rebuild its stream as a second RequestInit (unsupported on iOS).
+    try { result=Promise.resolve(app.fetch(init instanceof Request ? init : new Request(rKA+path,init))); }
     catch (error) { record(null,error); throw error; }
     if (metrics) {
       if (share) metrics.read?.(false);
@@ -67404,7 +67406,10 @@ function ywLocalReads(app) {
 function lKA(e, A) {
   const t = window.fetch.bind(window), request = ywLocalReads(e);
   window.fetch = (I, C) => {
-    const B = typeof I == "string" ? I : I instanceof URL ? I.href : I.url;
+    const B = typeof I === "string" ? I : I?.url || I?.href;
+    if (typeof B !== "string") return t(I, C);
+    if ((B.startsWith("/api/") || B.startsWith("/uploads/")) && C?.signal?.aborted)
+      return Promise.reject(C.signal.reason || new DOMException("Aborted","AbortError"));
     if (B.startsWith("/api/")) {
       const E=(C?.method ?? (I instanceof Request ? I.method : "GET")).toUpperCase();
       const c=request(B,C,E);
@@ -67419,6 +67424,9 @@ function lKA(e, A) {
     }
     return t(I, C);
   };
+  // Keep the early gate bound to this local handler even if other scripts
+  // later wrap window.fetch. Never restart the provider or charging chain.
+  if (window.__ywLocalReady) window.__ywLocalReady.dispatch = window.fetch;
   class i extends EventTarget {
     url;
     readyState = 0;
@@ -68139,7 +68147,7 @@ async function dKA() {
 async function hKA() {
   ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
-  if (await EKA() === "busy") return clearTimeout(e), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
+  if (await EKA() === "busy") return clearTimeout(e), window.dispatchEvent(new Event("warmth:startup-blocked")), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
     try {
       ywLock.busy();
     } catch {

@@ -262,12 +262,30 @@ async function edgeCases(){
       await p.waitForFunction(()=>WarmthOS.current==='Home'&&!document.querySelector('iframe[src*="FirstChat"]'))
     }
     if(process.env.FIRST_OFFER){
+      // FIRST_FOCUS accepts the invitation early in its entrance, without
+      // waiting for a network notice or the button to finish moving.
+      const early=process.env.FIRST_FOCUS==='1'
+      if(early)await p.evaluate(()=>{
+        sessionStorage.setItem('warmth.notice.shown','1')
+        window.__dismissedFocus=[]
+        document.addEventListener('focusin',event=>{
+          if(event.target.closest('.wos-beta.off'))window.__dismissedFocus.push(event.target.className)
+        },true)
+      })
       await p.locator('.wos-beta [data-b=tour]').waitFor({timeout:48000})
       await shot(p,'welcome')
-      await p.locator('.wos-beta [data-b=tour]').click()
+      const tour=p.locator('.wos-beta [data-b=tour]')
+      if(early)await tour.evaluate(el=>el.click())
+      else await tour.click()
       const f=await getFrame(p,'FirstChat')
       await at(f,ui,0)
-      await f.locator('#draft').press('Enter')
+      if(early){
+        await f.locator('#draft').focus()
+        await p.locator('.wos-beta').waitFor({state:'detached'})
+        assert.deepEqual(await p.evaluate(()=>window.__dismissedFocus),[],'dismissed offer must not take focus back')
+        assert.equal(await f.evaluate(()=>document.hasFocus()&&document.activeElement?.id==='draft'),true)
+        await p.keyboard.press('Enter')
+      }else await f.locator('#draft').press('Enter')
       await at(f,ui,1)
       await f.locator('.cr-send').click()
       await f.locator('.fc-skip').click()

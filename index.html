@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant-TW">
   <head>
+    <meta charset="UTF-8" />
 <script src="./yw-idn.js" data-account-root></script><!-- 多重身分：每個身分自己的資料（一定要是第一個腳本） -->
 <script src="./os/preferences.js"></script>
 <script src="./yw-composer.js"></script>
@@ -50,30 +51,66 @@
   R.prototype = N.prototype;
   window.RegExp = R;
 })();</script>
-    <meta charset="UTF-8" />
-    <script>/* 頁內後端還沒好之前的 /api 請求：先等它（主程式拆成 index.app.js 之後，載入順序可能讓其他腳本比後端早一步發請求）。
-   後端好了（主程式把 window.fetch 換成自己的、設好 window.__yuwenLocal）就交給它；
-   整頁下載完 10 秒（最多 90 秒）還沒好，就當後端起不來，照舊送出去，跟以前一樣。 */
+    <script>/* 本機 API 和附件只交給頁內後端。啟動失敗或逾時，不能把私密請求改送到靜態網站。 */
 (function () {
-  var f0 = window.fetch;
-  if (typeof f0 !== "function") return;
-  var wait = null, t0 = Date.now(), loadedAt = 0;
-  window.addEventListener("load", function () { loadedAt = Date.now(); });
-  function giveUp() { var n = Date.now(); return n - t0 > 90000 || (loadedAt && n - loadedAt > 10000); }
-  function ready() {
-    if (window.__yuwenLocal) return Promise.resolve();
-    return wait || (wait = new Promise(function (done) {
-      (function poll() { if (window.__yuwenLocal || giveUp()) { window.__ywLocalReady = null; done(); } else setTimeout(poll, 40); })();
-    }));
+  var nativeFetch = window.fetch;
+  if (typeof nativeFetch !== "function") return;
+  var pending = new Set(), timer = 0, failed = false, expired = false;
+  function settle(ok) {
+    clearTimeout(timer);
+    timer = 0;
+    pending.forEach(function (finish) { finish(ok); });
   }
-  window.__ywLocalReady = ready; // 給 warmth-os.js 的即時事件（EventSource）用：後端好了再連
-  window.fetch = function (input, init) {
-    var u = typeof input === "string" ? input : input instanceof URL ? input.href : (input && input.url) || "";
-    if (u.indexOf(location.origin + "/") === 0) u = u.slice(location.origin.length);
-    if (!window.__yuwenLocal && (u.indexOf("/api/") === 0 || u.indexOf("/uploads/") === 0)) {
-      return ready().then(function () { return window.__yuwenLocal ? window.fetch(input, init) : f0.call(window, input, init); });
+  function stop() { failed = true; settle(false); }
+  function expire() { expired = true; settle(false); }
+  function ready(signal) {
+    if (failed || (signal && signal.aborted)) return Promise.resolve(false);
+    if (window.__yuwenLocal) return Promise.resolve(true);
+    if (expired) return Promise.resolve(false);
+    if (!timer) timer = setTimeout(expire, 90000);
+    return new Promise(function (resolve) {
+      function abort() { finish(false); }
+      function finish(ok) {
+        pending.delete(finish);
+        if (signal) signal.removeEventListener("abort", abort);
+        resolve(ok);
+      }
+      pending.add(finish);
+      if (signal) signal.addEventListener("abort", abort, { once:true });
+    });
+  }
+  window.addEventListener("warmth:startup-ready", function () {
+    if (window.__yuwenLocal) settle(!failed);
+  });
+  window.addEventListener("warmth:startup-failed", stop);
+  window.addEventListener("warmth:startup-blocked", stop);
+  document.addEventListener("yw:owner-leaving", stop);
+  window.__ywLocalReady = ready;
+
+  // Fetch accepts relative strings, URLs and Requests from child frames.
+  // Reserve only the two same-origin paths owned by the embedded server.
+  window.fetch = function localGate(input, init) {
+    if (typeof input === "string" && /^(data|blob):/i.test(input)) return nativeFetch.apply(this, arguments);
+    var url, request = input && typeof input.url === "string";
+    try {
+      url = new URL(request ? input.url : input, document.baseURI);
+    } catch (error) { return Promise.reject(error); }
+    if (url.origin !== location.origin || !/^\/(?:api|uploads)\//.test(url.pathname))
+      return nativeFetch.apply(this, arguments);
+    var path = url.pathname + url.search;
+    if (request) {
+      try { init = new Request(input, init); }
+      catch (error) { return Promise.reject(error); }
     }
-    return f0.apply(this, arguments);
+    var signal = init && init.signal;
+    return ready(signal).then(function (ok) {
+      if (signal && signal.aborted) throw signal.reason || new DOMException("Aborted", "AbortError");
+      if (!ok || failed || !window.__yuwenLocal || !ready.dispatch)
+        return new Response('{"error":"本機資料尚未就緒，請稍後重試"}', {
+          status:503, headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}
+        });
+      return ready.dispatch(path, init);
+    });
   };
 })();</script>
     <script>(function() {
@@ -130,7 +167,7 @@
 })();
 </script>
     <meta name="theme-color" content="#070d1f" />
-<meta name="yw-build" content="2026-12-27-v1761-desk" />
+<meta name="yw-build" content="2026-12-28-v1762-recore" />
     <style id="wos-boot-css">html:not(.wos-legacy) #root{visibility:hidden!important}#wos-reload{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 56px);z-index:10051;transform:translateX(-50%);min-height:46px;padding:0 22px;border:0;border-radius:23px;font:700 14px/1 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;color:#0B0A24;background:linear-gradient(110deg,#8FB8FF,#B49CFF 55%,#FF9FCF);box-shadow:0 12px 30px -10px rgba(150,140,255,.8);cursor:pointer}html.wos-dream{background:var(--wos-boot-bg)}html.wos-boot::before,#wos-splash::before{content:"";position:fixed;left:50%;top:42%;z-index:10062;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:radial-gradient(circle at 34% 30%,#F4F7FF,#B9C8F2 46%,#6E84C4 78%,#3B4E8C);box-shadow:0 0 44px rgba(150,180,255,.45),inset -7px -9px 16px rgba(20,30,70,.45);animation:wos-boot-orb 2.6s ease-in-out infinite;pointer-events:none}html.wos-boot::after,#wos-splash::after{content:"WARMTH\A " attr(data-boot);white-space:pre;position:fixed;left:0;right:0;top:calc(42% + 54px);z-index:10062;text-align:center;font:500 11px/2.3 ui-monospace,SFMono-Regular,Menlo,"PingFang TC","Noto Sans TC",sans-serif;letter-spacing:.34em;text-indent:.34em;color:rgba(204,217,246,.78);pointer-events:none}html.wos-boot #wos-splash::before,html.wos-boot #wos-splash::after{display:none}@keyframes wos-boot-orb{0%,100%{opacity:.78;transform:scale(.96)}50%{opacity:1;transform:scale(1)}}@media (prefers-reduced-motion:reduce){html.wos-boot::before,#wos-splash::before{animation:none}}html.wos-boot body::after{content:"";position:fixed;inset:0;z-index:10050;background:var(--wos-boot-bg,radial-gradient(55% 40% at 50% 42%,rgba(126,146,255,.2),rgba(126,146,255,0) 70%),radial-gradient(50% 35% at 50% 100%,rgba(255,140,205,.12),rgba(255,140,205,0) 70%),#070A1A)}</style>
     <script>(function() {
   var d = document.documentElement;
