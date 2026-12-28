@@ -78,10 +78,13 @@
     const live = () => !S.dead && W && W.live && W.isCurrentProfile?.() !== false;
     const today = () => (S.days && S.days.today) || ymd(new Date());
 
+    let visible = true, pairTurn = 0;
+    const readable = () => visible && live() && inst.state.page === 'todo';
     async function load() {
-      if (!live()) return;
+      if (!readable()) return;
       const v = ++S.ver;
       if (local().cycle && !window.MoonCore) await script('cycle-core.js');
+      if (v !== S.ver || !readable()) return;
       try {
         const t = ymd(new Date());
         const [days, cal] = await Promise.all([W.api('/api/life/days'), W.api('/api/life/calendar?from=' + add(t, -30) + '&to=' + add(t, 90) + '&src=todo,plan,reminder,date,event&open=1&limit=500')]);
@@ -99,6 +102,7 @@
       drawMeet();
     }
     async function loadMonth() {
+      if (!readable()) return;
       const m = S.month || (S.month = today().slice(0, 7)), from = m + '-01', d = dOf(from), to = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)), v = ++S.mver;
       drawList();
       try {
@@ -192,20 +196,24 @@
 
     /* ───────── 相遇紀念卡 ───────── */
     async function loadPair() {
-      if (!live()) return;
+      if (!readable()) return;
+      const turn = ++pairTurn;
       await Promise.all(['together.js', 'me-avatar.js', 'duo-cfg.js'].map(script));
-      if (!live() || !window.WarmthDuo) return;
+      if (!readable() || turn !== pairTurn || !window.WarmthDuo) return;
       const DC = window.WarmthDuo.load();
       try {
         const r = await W.api('/api/home/pair?who=' + encodeURIComponent(DC.who));
-        if (!live()) return;
+        if (!readable() || turn !== pairTurn) return;
         const ch = r && r.character, u = (r && r.user) || {};
         if (!ch) { S.pair = { none: true }; drawMeet(); return; }
         const src = (a) => window.WarmthAvatar ? window.WarmthAvatar.src(a || '') : Promise.resolve('');
         const px = await Promise.all([src(DC.me || u.avatar), src(DC.ch[ch.id] || ch.avatar)]);
-        if (!live()) return;
+        if (!readable() || turn !== pairTurn) return;
         S.pair = { id: ch.id, name: String(ch.name || 'TA'), since: Number(ch.createdAt) || Date.now(), me: String(u.nickname || u.name || '你'), raw: typeof u.avatar === 'string' ? u.avatar : '', pics: px, recent: r.recent ? r.recent.id : '' };
-      } catch (e) { S.pair = { err: true }; }
+      } catch (e) {
+        if (!readable() || turn !== pairTurn) return;
+        S.pair = { err: true };
+      }
       drawMeet();
     }
     function drawMeet() {
@@ -352,14 +360,43 @@
       W.api('/api/characters?view=duo').then((chars) => { if (live()) window.WarmthDuo.open({ chars: chars.map((c) => ({ id: c.id, name: String(c.name || 'TA').slice(0, 10), avatar: c.avatar })), recentId: p.recent, me: { name: p.me, raw: p.raw }, changed: loadPair }); }).catch(() => W.toast('讀取角色失敗，請稍後重試'));
     }
     function openSince() { const p = S.pair; if (p && window.WarmthTogether) window.WarmthTogether.open({ id: p.id, name: p.name, done: drawMeet }); }
-    const onStore = (e) => { if (!e.key || /^warmth\.(notes|cycle|local\.daybook)$/.test(e.key)) drawList(); if (!e.key || /^warmth\.(together\.|home\.duo)/.test(e.key)) loadPair(); };
+    const onStore = (e) => { if (!readable()) return; if (!e.key || /^warmth\.(notes|cycle|local\.daybook)$/.test(e.key)) drawList(); if (!e.key || /^warmth\.(together\.|home\.duo)/.test(e.key)) loadPair(); };
     const els = [o.meet, o.list];
     els.forEach((el) => { el.addEventListener('click', onClick); el.addEventListener('change', onChange); });
     window.addEventListener('storage', onStore);
     let tm = 0;
-    if (W && W.on) W.on((ev) => { if (!S.dead && ev && ev.type === 'refresh' && (!ev.scope || /^(all|todos|plans|life|characters?|profile|user|couple)/.test(ev.scope))) { clearTimeout(tm); tm = setTimeout(() => { load(); loadPair(); }, 300); } });
+    function cancelReads() {
+      clearTimeout(tm);
+      ++S.ver; ++S.mver; ++pairTurn;
+    }
+    function refresh(delay = 50) {
+      clearTimeout(tm);
+      if (!visible || S.dead) return;
+      // 回到設定時可能正要關閉日程總表。等切頁完成再決定是否重讀。
+      tm = setTimeout(() => { if (readable()) { load(); loadPair(); } }, delay);
+    }
+    const unsubscribe = W?.on?.((ev) => {
+      if (ev?.type === 'refresh' && (!ev.scope || /^(all|todos|plans|life|characters?|profile|user|couple)/.test(ev.scope))) refresh(300);
+    });
+    const stopVisibility = W?.onVisibility?.((on) => {
+      if (on === visible) return;
+      visible = on;
+      if (on) refresh();
+      else cancelReads();
+    });
     drawList(); load(); loadPair();
-    return { refresh() { load(); loadPair(); }, stop() { S.dead = true; ++S.ver; ++S.mver; clearTimeout(tm); window.removeEventListener('storage', onStore); els.forEach((el) => { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); }); } };
+    return {
+      refresh,
+      stop() {
+        if (S.dead) return;
+        S.dead = true;
+        cancelReads();
+        unsubscribe?.();
+        stopVisibility?.();
+        window.removeEventListener('storage', onStore);
+        els.forEach((el) => { el.removeEventListener('click', onClick); el.removeEventListener('change', onChange); });
+      }
+    };
   }
   const loading = {};
   function script(src) {

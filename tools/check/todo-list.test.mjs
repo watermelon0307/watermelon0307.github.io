@@ -163,6 +163,8 @@ test('narrow page, search, pins, notifications and last-page deletion share revi
   assert.deepEqual(basic.todos.slice(0,8),list.list().slice(0,8));
   assert.equal(basic.todos.filter(t=>t.id==='td_43').length,1);
   const page=opts=>list.query({view:'settings',...opts});
+  assert.deepEqual(list.query({view:'count'}),{openTotal:page({}).openTotal});
+  assert.throws(()=>list.query({view:'count',text:'x'}));
   assert.equal(page().todos.length,20);
   assert.equal(page({expand:true}).todos.length,40);
   const end=page({pending:3,finished:6,expand:true});

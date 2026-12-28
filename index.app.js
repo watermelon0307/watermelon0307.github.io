@@ -34511,6 +34511,8 @@ function ywLifeCalendar(e, q = {}) {
   const t0 = f.getTime(), t1 = end.getTime(), open = !!q.open, want = (s) => srcs.includes(s);
   const chars = only ? [only] : want("schedule") || want("birthday") || want("anniversary") ? En(e.db) : [];
   const items = [], notes = [], names = new Map(), p2 = (n) => String(n).padStart(2, "0");
+  let total = 0;
+  if (q.totalOnly && q.after) return { status: 400, error: "查詢總數不用翻頁" };
   const nameOf = (id) => {
     if (!id) return null;
     if (!names.has(id)) names.set(id, zA(e.db, id)?.name ?? null);
@@ -34523,6 +34525,8 @@ function ywLifeCalendar(e, q = {}) {
     // open：做完的不要；除了待辦（過期沒做還是要做），已經過去的也不要
     const until = it.allDay ? it.end ?? it.at + 864e5 : it.src === "event" ? it.end ?? it.at : it.at;
     if (open && (it.done || (it.event?.answer === "no" && !it.event?.checkedIn) || (it.src !== "todo" && until <= nowMs))) return;
+    // 行事曆數字沿用同一套日期、角色、跨日與完成狀態篩選。省去人名、細項與排序。
+    if (q.totalOnly) { ++total; return; }
     const d = new Date(it.at), time = it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes());
     if (q.busyOnly) {
       // Protected in-process view for a scheduling request. No title,
@@ -34555,7 +34559,7 @@ function ywLifeCalendar(e, q = {}) {
   };
   // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
   if (want("todo")) for (const row of e.db.all(
-    (q.busyOnly ? "SELECT id,due_at,done_at" :
+    (q.totalOnly ? "SELECT id,due_at,done_at,created_by" : q.busyOnly ? "SELECT id,due_at,done_at" :
       q.finder || q.weekPreview ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *") +
     " FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
     (charId ? " AND created_by = ?" : ""), t0, t1, ...(charId ? [charId] : []))) {
@@ -34687,6 +34691,7 @@ function ywLifeCalendar(e, q = {}) {
         event: { ...ev.event, continued: true, startsAt: ev.at } });
     }
   }
+  if (q.totalOnly) return { total };
   items.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const counts = {};
   for (const s of srcs) counts[s] = 0;
@@ -34937,7 +34942,7 @@ async function ywDaysRoute(e, c) {
 }
 function ywLifeCalRoute(e, c) {
   const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
-    weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts' });
+    weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts', totalOnly: q.summary === 'total' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
 // 訂閱的行事曆：ywLifeCalendar 那一段（ywLifeCalIcsQuery）省略筆記轉入的個人待辦，寫成 iCalendar。UID 沿用舊的寫法（待辦 id、提醒的 job id、計畫 id-時間），

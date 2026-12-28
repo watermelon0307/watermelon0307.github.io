@@ -30,6 +30,11 @@ await withAngel(async page=>{
     return {club:club.id,event:ev.event,post:ev.id,changes};
   });
   assert.deepEqual(info.changes,[{type:'refresh',scope:'life:calendar'}]);
+  const totals=await page.evaluate(async()=>{
+    const src='life/calendar?src=event&carry=1';
+    return [(await api(src)).total,await api(src+'&summary=total')];
+  });
+  assert.deepEqual(totals,[1,{total:1}]);
   const ws=await open('Workspace.html');
   const row=ws.locator('.ws-ev[data-src="event"]').filter({hasText:'河畔寫生'}).first();
   await row.waitFor();
@@ -52,6 +57,15 @@ await withAngel(async page=>{
   const target=await row.locator('[data-a="event"]').boundingBox();
   assert.ok(target && target.width>=44 && target.height>=44,JSON.stringify(target));
   await row.locator('[data-a="event"]').click();
+  // 新帳號先到應用中心。取得組合包後，原本的社團和活動仍在同一個分頁裡。
+  const market=await frame('Market.html');
+  const enter=market.locator('#mk-talkpack .mk-pack-a button').filter({hasText:'ANGEL.NET'});
+  await enter.waitFor();
+  assert.ok(await enter.isDisabled());
+  assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('an:open')).event),info.event);
+  await market.locator('#mk-talkpack [data-bi="get"]').click();
+  await market.locator('#mk-talkpack [data-bi="del"]').waitFor();
+  await enter.click();
   const club=await frame('Angel.html');
   const card=club.locator('[data-evid="'+info.event+'"]').first();
   await card.waitFor({state:'visible'});

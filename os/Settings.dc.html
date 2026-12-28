@@ -827,14 +827,24 @@ class Component extends DCLogic {
         p.budAmt = sv.bud?.amt > 0 ? String(sv.bud.amt) : '';
         p.budCur = this.RATE[sv.bud?.cur] ? sv.bud.cur : 'USD';
       }
-      if (Object.keys(p).length) this.setState(p);
+      // 重開時會把頁碼、面板與偏好還原，值相同就不用整頁重畫。
+      const changed = Object.keys(p).some((k) => {
+        const before = this.state[k], after = p[k];
+        if (Object.is(before, after)) return false;
+        // 由 JSON 還原的小組件及工具設定每次都是新物件。
+        return !before || !after || typeof after !== 'object' || JSON.stringify(before) !== JSON.stringify(after);
+      });
+      if (changed) this.setState(p);
     };
     window.addEventListener('storage', this._onStore);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onStore));
-    // 待辦、本週安排、分享開關：打開設定、回到設定時讀一次（TA 在聊天裡加了待辦，轉接器收到 refresh todos 也會叫 lifeLoad）
-    this.agenda = window.YWTodoCore.agenda(window.WOS, () => this.calLoad(), () => {
+    // 「我的」首頁沒有待辦內容。分類只顯示件數，進入待辦後才需要清單和行事曆。
+    this.agenda = window.YWTodoCore.agenda(window.WOS, () => {
+      if (this.state.page === 'todo') this.calLoad();
+      else if (this.lifePanel()) this.sumLoad(true);
+    }, () => {
       ++this.lv.cal; ++this.lv.sum;
-      if (!this.dead) this.setState({ cal: { st: 'loading', err: '', key: '', items: [], notes: [], total: 0, more: 0 }, sumN: null });
+      if (!this.dead && (this.state.page === 'todo' || this.lifePanel())) this.setState({ cal: { st: 'loading', err: '', key: '', items: [], notes: [], total: 0, more: 0 }, sumN: null });
     });
     this._onLife = () => { this.lifeLoad(); if (this.daybook) this.daybook.refresh(); };
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLife));
@@ -881,7 +891,7 @@ class Component extends DCLogic {
     try { const M = window.parent.WMCP || window.WMCP; if (M && M.servers) return M.servers().filter((x) => x.on && (x.tools || []).length).length; } catch (x) {}
     return 0;
   }
-  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null, dayPage:null }); this.lifeLoad(); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
+  push(page) { if (page === 'todo') { this.setState({ delAsk: '', day: null, dayPage:null, openCount:null }); this.lifeLoad(0); } this.setState({ page, pdx: 0, pdrag: false, menu: false }); this.later(20, () => { const el = document.getElementById('stpage'); if (el) el.scrollTop = 0; }); if (page === 'diag' && !this.state.dg.done && !this.state.dg.run) this.later(500, () => this.runDiag()); }
   runDiag() {
     if (this.state.dg.run) return;
     clearInterval(this.dgI);
@@ -1312,7 +1322,8 @@ class Component extends DCLogic {
       };
     };
     let sub = '你的待辦、這週的安排、TA 能不能看';
-    if (live && ready) sub = s.sumN == null ? meta.openTotal + ' 件待辦' : L.tdSub.replace('{a}', meta.openTotal).replace('{b}', s.sumN);
+    const count = s.openCount ?? (ready ? meta.openTotal : null);
+    if (live && count != null) sub = s.sumN == null ? count + ' 件待辦' : L.tdSub.replace('{a}', count).replace('{b}', s.sumN);
     return {
       ...pages('open','pending',meta.openPage,meta.open),
       ...pages('done','finished',meta.donePage,meta.done),
@@ -1358,7 +1369,23 @@ class Component extends DCLogic {
   }
   whenText(ms) { return window.YWTodoCore.whenText(ms); }   // os/todo-core.js：和工作空間同一種寫法
 
-  lifeLoad() { clearTimeout(this.lifeT); this.lifeT = setTimeout(() => { if (this.dead || !this.lifeApi()) return; this.todosLoad(); this.shareLoad(); this.calLoad(); }, 40); }
+  lifePanel() { return !!document.querySelector('#stplan.sh-on'); }
+  lifeLoad(delay = 40) {
+    clearTimeout(this.lifeT);
+    this.lifeT = setTimeout(() => {
+      if (this.dead || this.lifeShown === false || !this.lifeApi()) return;
+      if (this.state.page === 'todo') {
+        this.todosLoad();
+        this.shareLoad();
+        this.calLoad();
+        return;
+      }
+      // 保留舊版裝置的分享授權搬移，尤其是已經關掉的開關。
+      const p = window.YWPreferences.read() || {};
+      if (!p.lifeShareMoved && typeof p.sync === 'boolean') this.shareLoad();
+      if (this.lifePanel()) this.sumLoad(true);
+    }, delay);
+  }
   lv = { todo: 0, cal: 0, share: 0, sum: 0 };
   todoQuery = {text:'',pending:0,finished:0,expand:false};
   todoNavigate(patch) {
@@ -1384,12 +1411,13 @@ class Component extends DCLogic {
       const names=await window.YWTodoCore.names(W,list,this.state.names);
       if(v!==this.lv.todo || this.dead)return;
       this.todoQuery={...requested,pending:meta.openPage,finished:meta.donePage};
-      this.setState({todoList:list,todoMeta:meta,names,todoSt:'ok',todoErr:''});
+      this.setState({todoList:list,todoMeta:meta,names,todoSt:'ok',todoErr:'',openCount:null});
     } catch (e) { if (v === this.lv.todo && !this.dead) this.setState({ todoSt: 'err', todoErr: this.lifeErr(e) }); }
   }
   // 本週：GET /api/life/calendar 那一週（跟 API 一模一樣，不另外整理）。一頁 500 筆，最多讀 4 頁，再多照實寫還有幾筆沒載入
   async calLoad(off = this.state.wkOff, mode = this.state.wkMode) {
     const W = this.lifeApi(); if (!W) return;
+    ++this.lv.sum;
     if (this.agenda) this.agenda.begin();
     const wk = this.weekOf(off), from = this.ymd(wk.days[0]), to = this.ymd(wk.days[6]), key = from + '|' + mode, v = ++this.lv.cal, c0 = this.state.cal;
     if (c0.key !== key || c0.st !== 'ok') this.setState({ cal: { st: 'loading', err: '', key, items: c0.key === key ? c0.items : [], notes: c0.key === key ? c0.notes : [], total: 0, more: 0 } });
@@ -1408,13 +1436,22 @@ class Component extends DCLogic {
     } catch (e) { if (v === this.lv.cal && !this.dead) this.setState({ cal: { st: 'err', err: this.lifeErr(e), key, items: [], notes: [], total: 0, more: 0 } }); }
   }
   // 設定首頁那一列的「本週 N 個安排」：本週、你的安排（只要筆數）
-  async sumLoad() {
+  async sumLoad(includeTasks = false) {
     const W = this.lifeApi(); if (!W) return;
     const wk = this.weekOf(0), v = ++this.lv.sum;
-    try {
-      const r = await W.api('/api/life/calendar?from=' + this.ymd(wk.days[0]) + '&to=' + this.ymd(wk.days[6]) + '&src=' + this.LIFE_SRC.mine + '&limit=1&carry=1');
-      if (v === this.lv.sum && !this.dead) this.setState({ sumN: Number(r && r.total) || 0 });
-    } catch (e) { /* 首頁那一列就只寫待辦件數 */ }
+    const path = '/api/life/calendar?from=' + this.ymd(wk.days[0]) + '&to=' + this.ymd(wk.days[6]) + '&src=' + this.LIFE_SRC.mine + '&summary=total&carry=1';
+    if (includeTasks) this.agenda?.begin();
+    const [week, tasks] = await Promise.all([
+      W.api(path).catch(() => null),
+      includeTasks ? W.api('/api/todos/query', { method:'POST', body:{view:'count'} }).catch(() => null) : null
+    ]);
+    if (v !== this.lv.sum || this.dead) return;
+    const next = { sumN: Number.isSafeInteger(week?.total) ? week.total : null };
+    if (includeTasks) {
+      next.openCount = Number.isSafeInteger(tasks?.openTotal) ? tasks.openTotal : null;
+      this.agenda?.update([], Date.now());
+    }
+    this.setState(next);
   }
   async shareLoad() {
     const W = this.lifeApi(); if (!W) return;

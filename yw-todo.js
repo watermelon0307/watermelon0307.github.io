@@ -70,9 +70,10 @@
       if(!input || typeof input!=='object' || Array.isArray(input))bad();
       const type=input.view;
       const allowed=type==='settings'?['text','pending','finished','expand']:
-        type==='workspace'?['pins']:type==='notify'?['since','tracked','preview','inclusive']:type==='record'?['id']:null;
+        type==='workspace'?['pins']:type==='notify'?['since','tracked','preview','inclusive']:type==='record'?['id']:type==='count'?[]:null;
       if(!allowed || Object.keys(input).some(k=>k!=='view' && !allowed.includes(k)))bad();
       const validId=v=>typeof v==='string' && v.length>0 && v.length<=160 && !/[\p{Cc}\p{Cs}]/u.test(v);
+      if(type==='count')return {openTotal:db.get('SELECT count(*) AS n FROM todos WHERE done_at IS NULL').n};
       if(type==='record'){
         if(!validId(input.id))bad();
         const task=read(input.id);

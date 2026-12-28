@@ -334,6 +334,7 @@
       if (!keep || was !== k) sc.scrollTop = 0;
       if (LOAD[k]) pane(k, part);
       if (k === 'device') cacheSize();
+      if (k === 'companion') W.instance()?.lifeLoad?.();
       if (!wide && from && from.closest && from.closest('#sthub')) bar.querySelector('.sh-back').focus({ preventScroll: true });
     }
     function home(fresh) {
