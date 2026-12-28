@@ -43,7 +43,7 @@ const {page,browser,srv,base}=await localBrowser({width:390,height:844},
       // Add test exports to the original page module. The production entry
       // exposes no React or GL globals for the test to attach to.
       res.writeHead(200,{'content-type':type});
-      res.end(main+'\nexport {M,OIA,wjA,FOA,j_A,zI};\n');
+      res.end(main+'\nexport {M,OIA,wjA,deferredScene,j_A,zI};\n');
       return true;
     }
   });
@@ -57,6 +57,8 @@ try {
   page.setDefaultTimeout(45000);
   await page.addInitScript(emptyProfile);
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  // Surface a broken test export at module link time instead of waiting for a home timeout.
+  await page.evaluate(async()=>{await import('/index.app.js');});
   await page.waitForFunction(()=>window.WarmthOS?.homeReady&&WarmthOS.visible);
   assert.deepEqual(errors,[]);
   assert.deepEqual(requests,[]);
@@ -67,7 +69,10 @@ try {
   });
   if(!capable)assert.equal(process.env.CHECK_WEBKIT,'1','Chromium should exercise real GL');
   await page.evaluate(async ()=>{
-    const {M,OIA,wjA,FOA,j_A,zI}=await import('/index.app.js');
+    const {M,OIA,wjA,deferredScene,j_A,zI}=await import('/index.app.js');
+    // The city route is now lazy. Use its production factory without pulling
+    // the full city UI and profile data into the isolated WebGL fixture.
+    const City=deferredScene('city');
     const host=document.createElement('div');
     host.id='sceneMount';
     document.body.append(host);
@@ -93,7 +98,7 @@ try {
     window.probe3D={
       draws:()=>draws.get(host.querySelector('canvas'))||0,
       show(which){
-        const node=which==='city'?h(FOA,{view,onPick:noop}):
+        const node=which==='city'?h(City,{view,onPick:noop}):
           which==='home'?h(j_A,{characterId:'only-locally',name:'測試',house,room:'living',onRoomChange:noop,onHouse:noop}):
           which==='coin'?h('div',null,h(zI,{kind:'free',size:64}),h(zI,{kind:'paid',size:64,still:true})):null;
         root.render(h(wjA,null,node));

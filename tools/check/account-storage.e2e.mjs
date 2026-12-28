@@ -10,7 +10,7 @@ try {
   await context.route(base+'/account-fixture*',route=>{
     const mode=new URL(route.request().url()).searchParams.get('mode');
     const root=mode==='root';
-    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="zh-Hant"><head>
+    return route.fulfill({contentType:'text/html; charset=utf-8',body:`<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
       ${mode==='plain'?'':'<script src="/yw-idn.js"'+(root?' data-account-root':'')+'></script>'}
       </head><body><main></main><script>
       window.events=[];
