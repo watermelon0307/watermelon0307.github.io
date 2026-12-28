@@ -52,14 +52,21 @@
     return JSON.stringify(recOf(id)) === JSON.stringify(rec || null);
   }
   /** 留在這台的內容：不留匯入的聊天記錄、還沒上傳完的頭像 */
-  function slim(d) {
-    var x = clone(d);
+  function draftValues(d) {
+    // Filter the top level before serializing. Imported history and local
+    // preview images may be larger than the rest of the form combined.
+    const x = {...d};
     delete x.history; delete x.historyNote; delete x.historySource;
     if (/^(data|blob):/.test(x.avatar || '')) x.avatar = '';
     return x;
   }
+  function slim(d) { return clone(draftValues(d)); }
   /** 比「有沒有改過」用：不看停在哪一節、什麼時候改的 */
-  function snap(d) { var x = slim(d); delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id; return JSON.stringify(x); }
+  function snap(d) {
+    const x = draftValues(d);
+    delete x.sec; delete x.step; delete x.at; delete x.mode; delete x.id;
+    return JSON.stringify(x);
+  }
   EXT.created = function (ch, d) {
     var data = slim(d);
     delete data.memories;
@@ -265,13 +272,114 @@
   function api(path, opt) { return C.api(path, opt); }
   function cid(id) { return encodeURIComponent(id); }
   function isMine(ch) { return ch.kind === 'custom' || ch.kind === 'memorial'; }
+  // A shown/uncovered pair can arrive in the same frame. One active
+  // editor reads the pair once. Leaving it cancels both requests.
+  let activeRead;
+  function cancelRead() {
+    const old=activeRead;
+    activeRead=null;
+    old?.controller.abort();
+  }
+  function readSettings(cs, complete, failed) {
+    if (activeRead?.cs===cs) return;
+    cancelRead();
+    const controller=new AbortController(), owner=W.draftOwner();
+    const task=activeRead={cs,controller};
+    const path='/api/characters/'+cid(cs.id);
+    const options={signal:controller.signal};
+    Promise.all([api(path+'?view=editor',options),
+      api(path+'/home?view=settings',options).catch(()=>null)]).then(pair=>{
+      if (activeRead!==task || S.cs!==cs || controller.signal.aborted) return;
+      const result=pair[0];
+      if (owner!==W.draftOwner() || result?.character?.id!==cs.id ||
+          !result.scope || (cs.editScope && cs.editScope!==result.scope))
+        throw new Error('存檔已切換，請重新開啟角色設定');
+      cs.editScope=result.scope;
+      complete([result.character,pair[1]]);
+    }).catch(err=>{
+      if (activeRead===task && S.cs===cs && !controller.signal.aborted) failed(err);
+    }).finally(()=>{ if (activeRead===task) activeRead=null; });
+  }
+  // Use one version of each field for the entire edit, even if the settings
+  // overview is refreshed after returning from a different window.
+  function selected(ch, patch) {
+    const before = {id:ch.id, createdAt:ch.createdAt, data:{}};
+    for (const key of ['name','avatar']) if (Object.hasOwn(patch,key)) before[key]=ch[key];
+    for (const key of Object.keys(patch.data || {})) before.data[key]=ch.data[key];
+    return before;
+  }
+  function submitRole(E, patch, original=E.origin) {
+    if (E!==S.edit || !E.scope || E.owner!==W.draftOwner())
+      return Promise.reject(new Error('請重新開啟這份角色設定'));
+    cancelRead();
+    const body = {
+      scope:E.scope,
+      before:selected(original,patch),
+      patch:{...patch,data:patch.data || {}}
+    };
+    return api('/api/characters/' + cid(E.id) + '?view=editor', {method:'PUT',body});
+  }
+  // Local drafts keep just the names of edited controls and one cheap
+  // change detector per edited field. Don't put copies of old biographies,
+  // portraits or the session in draft storage. The API still compares the
+  // complete values and the account scope immediately before the update.
+  function draftFields(ch, patch, keep) {
+    const before=selected(ch,patch), data={};
+    const mark=(key,value)=>W.draftChecksum([ch.id,key],ch.createdAt,[value===undefined,value]);
+    for (const [key,value] of Object.entries(before.data))
+      data[key]=keep?.data?.[key] ?? mark(key,value);
+    const fields={createdAt:keep?.createdAt ?? ch.createdAt,data};
+    for (const k of ['name','avatar'])
+      if (Object.hasOwn(before,k)) fields[k]=keep?.[k] ?? mark(k,before[k]);
+    return fields;
+  }
+  function changedSince(original,ch,patch) {
+    if (!original) return [];
+    const current=draftFields(ch,patch);
+    const keys=Object.keys(current.data).filter(k=>
+      Object.hasOwn(original.data,k) && current.data[k]!==original.data[k]);
+    for (const k of ['name','avatar'])
+      if (Object.hasOwn(original,k)&&Object.hasOwn(current,k)&&current[k]!==original[k]) keys.push(k);
+    return keys;
+  }
+  function draftInfo(E, form) {
+    const base=slim(E.base);
+    const keys=keysOf(base,form).filter(key=>J(base[key])!==J(form[key]));
+    const patch=diff(E.baseP,payloadOf(E.d),E.origin) || {};
+    return {v:1,keys,fields:draftFields(E.origin,patch,E.draftFields)};
+  }
+  function restoreForm(E, d, saved) {
+    const w=clone(saved), info=w._warmthEdit;
+    delete w._warmthEdit;
+    if (info?.v!==1) return C.normalize(w);
+    if (!Array.isArray(info.keys) || !isObj(info.fields?.data) || info.fields.createdAt!==E.origin.createdAt) {
+      E.damaged=true;
+      C.toast('草稿與目前的角色版本不同，已保留原檔');
+      return null;
+    }
+    E.draftFields=info.fields;
+    const form=clone(d);
+    for (const key of info.keys) {
+      if (typeof key!=='string' || ['__proto__','prototype','constructor','_warmthEdit'].includes(key)) continue;
+      if (Object.hasOwn(w,key)) form[key]=w[key];
+      else delete form[key];
+    }
+    return C.normalize(form);
+  }
+  function confirmChanges(E, patch) {
+    const conflicts=changedSince(E.draftFields,E.origin,patch);
+    if (!conflicts.length) return true;
+    const labels={name:'名字',avatar:'頭像',speech:'說話方式',persona:'性格',occupation:'職業',
+      background:'背景',relation:'關係',age:'年齡',opening:'開場白',growth:'成長設定',birthday:'生日'};
+    const list=conflicts.map(k=>labels[k] || '角色設定').filter((x,i,a)=>a.indexOf(x)===i).join('、');
+    return confirm('編輯草稿後，「'+list+'」已有更新。要用這份草稿覆蓋更新的欄位嗎？取消會保留草稿與目前的設定。');
+  }
   function openSet(id, from) {
     S.edit = null; S.d = null;
     S.cs = { id: id, st: 'loading', from: from || 'ext', msg: '' };
     S.view = 'cset'; C.render();
     var cs = S.cs;
-    Promise.all([api('/api/characters/' + cid(id)), api('/api/characters/' + cid(id) + '/home?view=settings').catch(function () { return null; })]).then(function (r) {
-      if (S.cs !== cs) return;
+    readSettings(cs, function (r) {      if (S.cs !== cs) return;
       setup(r[0], r[1]); cs.st = 'ready';
       if (S.view === 'cset') C.render();
       libState(cs); loadInit();
@@ -303,6 +411,8 @@
     d.mode = 'adv';
     var E = { id: ch.id, ch: ch, home: home || null, conv: (home && home.conversationId) || '', locked: locked, kept: !!(rec && rec.d && !locked), base: d, undo: (rec && rec.undo) || null, savedAt: (rec && rec.at) || 0 };
     E.owner = W.draftOwner();
+    E.scope = S.cs?.editScope;
+    E.origin = ch;
     E.wipAt = rec?.wipAt;
     E.formAt = rec?.at;
     E.damaged = rec?.wip && Object.hasOwn(rec,'wipCheck') &&
@@ -311,7 +421,7 @@
     E.baseSnap = snap(d); E.baseP = payloadOf(d);
     E.d = clone(d); E.d.id = d.id;
     if (!locked && !E.damaged && rec && rec.wip && (!Object.hasOwn(rec,'wipOwner') || rec.wipOwner === E.owner)) {
-      var w = C.normalize(clone(rec.wip));
+      var w = restoreForm(E,d,rec.wip) || clone(d);
       // 改版前留下的未儲存修改：那時這幾個開關沒有作用，照角色資料，免得一存就悄悄改掉 TA 的行為
       if (rec.wip.autoReal !== 1) { w.auto = clone(d.auto); w.dnd = d.dnd; }
       // 多維人格、平常的情緒（2026-12-17）：改版前的未儲存修改沒有這兩個旗標，照角色資料（不會一存就讓引擎開始照數字走）
@@ -385,6 +495,8 @@
         if (S.edit !== E) return;
         // 表單裡「主動傳訊息」那一格跟著換（其他還沒儲存的修改留著）
         E.ch = ch; var pr = proOf(ch.data || {});
+        E.origin = {...E.origin,data:{...E.origin.data,proactiveOff:ch.data.proactiveOff,
+          proactiveDailyCap:ch.data.proactiveDailyCap}};
         [E.base, E.d].forEach(function (d) { d.proactive = pr.proactive; if (pr.cap) d.cap = pr.cap; });
         E.baseSnap = snap(E.base); E.baseP = payloadOf(E.base); E.dirty = snap(E.d) !== E.baseSnap;
         signal(E.id);
@@ -502,7 +614,7 @@
   EXT.back.cset = function () {
     var cs = S.cs || {}, E = S.edit;
     if (E && (E.dirty || E.wipPending || E.wipFailed) && keepWip() === false) return true;
-    S.edit = null; S.d = null;
+    cancelRead(); S.edit = null; S.d = null;
     if (cs.from === 'list') { S.view = 'cslist'; loadList(); C.render(); return true; }
     if (cs.from === 'done' && S.done) { S.view = 'done'; C.render(); return true; }
     if (cs.from === 'history') { S.view = 'history'; C.render(); return true; }
@@ -589,10 +701,21 @@
       C.toast('帳號已變更，未覆寫角色草稿');
       return false;
     }
-    if (E.dirty) { rec.wip = slim(E.d); rec.wipOwner = E.owner; rec.wipAt = Math.max(Date.now(),(Number(rec.wipAt)||0)+1);
+    if (E.dirty) {
+      const form=slim(E.d);
+      form._warmthEdit=draftInfo(E,form);
+      if (rec.wipOwner===E.owner && rec.wipCheck!==undefined && J(rec.wip)===J(form) &&
+          rec.wipCheck===W.draftChecksum([E.id,E.owner],rec.wipAt,rec.wip)) {
+        clearTimeout(wipT);
+        E.wipFailed=false; E.wipPending=false;
+        const label=document.querySelector('#crroot [data-saved]');
+        if (label) label.textContent=stateText(E);
+        return true;
+      }
+      rec.wip = form; rec.wipOwner = E.owner;
+      rec.wipAt = Math.max(Date.now(),(Number(rec.wipAt)||0)+1);
       rec.wipCheck = W.draftChecksum([E.id,E.owner],rec.wipAt,rec.wip);
-    }
-    else { delete rec.wip; delete rec.wipOwner; delete rec.wipAt; delete rec.wipCheck; }
+    }    else { delete rec.wip; delete rec.wipOwner; delete rec.wipAt; delete rec.wipCheck; }
     clearTimeout(wipT);
     var ok = putRec(E.id, rec.d || rec.wip || rec.undo || rec.vers ? rec : null);
     E.wipPending = false;
@@ -656,7 +779,7 @@
     if (E.owner !== W.draftOwner() || keepWip() === false) return;
     var d = E.d, err = withD(d, function () { return C.validate(Object.assign({}, d, { share: 'private' })); });
     if (err) { C.toast(err.replace('（第一步或「基本資料」）', '（「基本資料」）')); if (!d.name.trim()) { d.sec = 'basic'; S.view = 'adv'; C.render(); } return; }
-    var next = payloadOf(d), patch = diff(E.baseP, next, E.ch);
+    var next = payloadOf(d), patch = diff(E.baseP, next, E.origin);
     if (!patch) {
       if (snap(d) === E.baseSnap) { E.dirty = false; keepWip(); C.toast('沒有改到任何內容，不用儲存'); C.render(); return; }
       // 改到的是只留在這份表單裡的項目（例如代表色）：角色本身沒變，把表單內容存起來就好
@@ -666,15 +789,17 @@
       if (S.cs) S.cs.flash = '已儲存。';
       S.view = 'cset'; C.render(); C.toast('已儲存'); return;
     }
-    if (patch.data && !C.reviewCharacter(Object.assign({}, E.ch.data, patch.data))) return;
+    if (!confirmChanges(E,patch)) return;
+    if (patch.data && !C.reviewCharacter(Object.assign({}, E.origin.data, patch.data))) return;
     S.busy = 'esave'; C.render();
-    var before = E.ch, undo = { at: Date.now(), d: slim(E.base), data: {} };
+    var before = E.origin, undo = { at: Date.now(), d: slim(E.base), data: {} };
     if (patch.name !== undefined) undo.name = before.name;
     if (patch.avatar !== undefined) undo.avatar = before.avatar || null;
     Object.keys(patch.data || {}).forEach(function (k) { undo.data[k] = before.data[k] === undefined ? null : before.data[k]; });
-    api('/api/characters/' + cid(E.id), { method: 'PUT', body: patch }).then(function (ch) {
+    submitRole(E,patch).then(function (ch) {
       if (!ch || !ch.id) throw new Error('沒有存成功');
       if (S.edit !== E || E.owner !== W.draftOwner()) return;
+      undo.expected=draftFields(ch,patch);
       applySaved(ch, undo, d, '已儲存。TA 從下一句話開始就會照新的設定。');
     }).catch(function (e) {
       S.busy = ''; C.render();
@@ -701,8 +826,13 @@
     if (u.name !== undefined) body.name = u.name;
     if (u.avatar !== undefined) body.avatar = u.avatar;
     if (u.data && Object.keys(u.data).length) body.data = u.data;
-    S.busy = 'esave'; C.closeSheet();
-    api('/api/characters/' + cid(E.id), { method: 'PUT', body: body }).then(function (ch) {
+    C.closeSheet();
+    if (u.expected && (!isObj(u.expected.data) || u.expected.createdAt!==E.origin.createdAt ||
+        changedSince(u.expected,E.origin,body).length)) {
+      C.toast('其他視窗已變更相同欄位，未回復或覆寫目前內容'); return;
+    }
+    S.busy = 'esave';
+    submitRole(E,body).then(function (ch) {
       if (!ch || !ch.id) throw new Error('沒有成功');
       if (S.edit !== E || E.owner !== W.draftOwner()) return;
       applySaved(ch, null, C.normalize(clone(u.d)), '已經回到那次儲存之前的內容。');
@@ -861,9 +991,18 @@
     var v = clip(el.value, 20), sp = Object.assign({}, (E.ch.data && E.ch.data.speech) || {}, { callUser: v });
     if (v === ((E.ch.data.speech && E.ch.data.speech.callUser) || '')) { C.toast('稱呼沒有變'); return; }
     S.busy = 'call'; b.disabled = true;
-    api('/api/characters/' + cid(E.id), { method: 'PUT', body: { data: { speech: sp } } }).then(function (ch) {
+    submitRole(E,{data:{speech:sp}},E.ch).then(function (ch) {
+      if (E!==S.edit || E.owner!==W.draftOwner()) return;
       S.busy = ''; b.disabled = false;
-      if (ch && ch.data) E.ch = ch;
+      if (ch && ch.data) {
+        E.ch = ch;
+        if (E.d.callUser===E.base.callUser) {
+          E.origin = {...E.origin,data:{...E.origin.data,speech:ch.data.speech}};
+          E.base.callUser = E.d.callUser = ch.data.speech?.callUser || '';
+          E.baseSnap = snap(E.base); E.baseP = payloadOf(E.base);
+          E.dirty = snap(E.d) !== E.baseSnap;
+        }
+      }
       signal(E.id);
       C.toast(v ? '已儲存：TA 之後會叫你「' + v + '」' : '已儲存：TA 會照自己的習慣叫你');
     }, function (e) { S.busy = ''; b.disabled = false; C.toast('沒有存成功' + (e && e.message && !/^HTTP|offline/.test(e.message) ? '：' + e.message : '，等一下再試')); });
@@ -1008,7 +1147,7 @@
 
   var A = EXT.acts;
   A.cset = function (b) { var id = b.getAttribute('data-id'); if (id) openSet(id, b.getAttribute('data-from') || (S.view === 'done' ? 'done' : S.view === 'history' ? 'history' : S.view === 'cslist' ? 'list' : (S.cs && S.cs.from) || 'ext')); };
-  A.cslist = function () { S.edit = null; S.d = null; S.view = 'cslist'; S.csl = null; loadList(); C.render(); };
+  A.cslist = function () { cancelRead(); S.edit = null; S.d = null; S.view = 'cslist'; S.csl = null; loadList(); C.render(); };
   A.csec = function (b) { var E = S.edit; if (!E || E.locked) return; E.d.sec = b.getAttribute('data-v') || 'basic'; S.d = E.d; S.view = 'adv'; C.render(); };
   A.esave = save;
   A.erevert = revert;
@@ -1106,8 +1245,8 @@
   // 從聲音、記憶那幾頁回來：值可能變了，重讀一次（還沒儲存的修改留著）
   function refreshLive() {
     var E = S.edit, cs = S.cs; if (!E || !cs || S.view !== 'cset' || S.busy) return;
-    Promise.all([api('/api/characters/' + cid(E.id)), api('/api/characters/' + cid(E.id) + '/home?view=settings').catch(function () { return null; })]).then(function (r) {
-      if (S.edit !== E || S.cs !== cs || S.view !== 'cset') return;
+    readSettings(cs, function (r) {      if (S.edit !== E || S.cs !== cs || S.view !== 'cset' || S.busy ||
+          r[0].createdAt!==E.origin.createdAt) return;
       E.ch = r[0]; if (r[1]) { E.home = r[1]; E.conv = r[1].conversationId || E.conv; }
       C.render(); loadInit();
     }, function (e) { if (e && e.status === 404 && S.cs === cs) { cs.st = 'gone'; S.edit = null; S.d = null; C.render(); } });
@@ -1120,6 +1259,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) flushEdit(); });
   document.addEventListener('wos:hidden', flushEdit);
   window.addEventListener('pagehide', flushEdit);
+  window.addEventListener('wos:discard',cancelRead);
   window.YWCharSet = { open: openSet, rebuild: rebuild, payloadOf: payloadOf, diff: diff };
   pending();
 
