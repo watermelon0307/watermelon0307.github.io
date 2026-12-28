@@ -224,7 +224,17 @@ assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPa
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
 const marker=/^const ENTRY_MODULE_FILES = \[[^\n]+\];$/m;
 assert.match(layout,marker);
-const next=layout.replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+const opening=[];
+for(const theme of ['season','christmas','gothic','valentine','vapor']){
+  const path='os/opening/'+theme+'.mjs';
+  const content=await readFile(new URL(path,root));
+  assert.ok(content.length>0&&content.length<=256*1024,path);
+  assert.match(content.toString('utf8'),/export function create\(/);
+  opening.push([path,content.length,createHash('sha256').update(content).digest('hex')]);
+}
+const scenePins=/^const OPENING_FILES = \[[^\n]*\];$/m;
+assert.match(layout,scenePins);
+const next=layout.replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

@@ -243,7 +243,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
+    if(path.startsWith('os/opening/') || path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
@@ -746,6 +746,34 @@ for(const source of ['unused','pages','shell','identical','private','corrupt']){
   assert.deepEqual(t.network.filter(p=>p===path),['pages','shell','corrupt'].includes(source)?[path]:[]);
   console.log('✓ offline photo gestures',source);
 }
+// Empty profiles keep the default. Only a previously opened scene can
+// migrate its own renderer. Partial, altered and private bytes cannot carry.
+for(const mode of ['none','vapor','christmas','gothic','valentine','private','changed']){
+  const t=fixture('ok');
+  const directory='os/opening/', renderers=['vapor','christmas','gothic','valentine','season'];
+  const theme=['private','changed'].includes(mode)?'gothic':mode;
+  const requested=theme==='none'?[]:theme==='vapor'?[theme]:[theme,'season'];
+  const names=requested.map(id=>directory+id+'.mjs');
+  const old=t.stores.get(ordinary);
+  for(const [i,path] of names.entries()){
+    const body=readFileSync(new URL('../../'+path,import.meta.url));
+    if(mode==='changed'&&!i)body[13]^=1;
+    old.set(scope+path,resource(path,body,i===0&&mode==='private'?{'Cache-Control':'private'}:{}));
+  }
+  await t.dispatch('install');
+  const installed=t.stores.get(current);
+  const keep=mode==='private'?[]:names;
+  for(const name of renderers){
+    const path=directory+name+'.mjs';
+    assert.ok(t.required.SHELL_LIST.includes(scope+path),path);
+    assert.ok(!t.required.WARM_LIST.includes(scope+path)&&!t.required.REOPEN.includes(scope+path),path);
+    assert.equal(installed.has(scope+path),keep.includes(path),mode+' '+path);
+    if(installed.has(scope+path))assert.deepEqual(Buffer.from(await installed.get(scope+path).clone().arrayBuffer()),readFileSync(new URL('../../'+path,import.meta.url)));
+  }
+  assert.deepEqual(t.network.filter(path=>path.startsWith(directory)),mode==='changed'?[names[0]]:[],mode);
+  if(keep.length)assert.ok(installed.has(scope+'os/Abyss.html'));
+}
+console.log('✓ used opening scenes retain only their verified dependencies');
 // Before the split, a visit cached the entire launcher, even with the pet off.
 for(const placement of ['shell','pages']){
   const t=fixture('ok',webcrypto);
