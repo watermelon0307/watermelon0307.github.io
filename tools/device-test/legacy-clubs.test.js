@@ -3,6 +3,7 @@
    沒有模型時一句成員的話都不寫、照實回原因；補發不寫範本句；以前留下的範本句標「範例」。
    模型是測試自己編的假模型，不碰網路。 */
 'use strict';
+const readBuiltin = require('../check/builtin-json.cjs');
 const fs = require('fs');
 const path = require('path');
 const vm = require('node:vm');
@@ -30,14 +31,8 @@ module.exports = async function (t) {
     if (at < 0 || end < 0) throw new Error('找不到 ' + head);
     return src.slice(at, end + tail.length);
   };
-  // 內建在 index.app.js 的 data/angel.json 與 data/netizens.json（data: 網址）
-  const data = (name) => {
-    const m = new RegExp('[ ,]' + name + ' = "data:application/json;base64,').exec(src);
-    if (!m) throw new Error('找不到 ' + name);
-    const at = m.index + m[0].length;
-    return JSON.parse(Buffer.from(src.slice(at, src.indexOf('"', at)), 'base64').toString('utf8'));
-  };
-  const ANGEL = data('GdA'), NETIZENS = data('_dA');
+  // 內建在 index.app.js 的 data/angel.json 與 data/netizens.json
+  const ANGEL = readBuiltin(src,'angel'), NETIZENS = readBuiltin(src,'netizens');
   const TPL = ANGEL.templates.clubChat;
   const schema = (src.match(/CREATE TABLE IF NOT EXISTS (angel_people|angel_clubs|angel_club_msgs|angel_notes) \([^;]*?\);/g) || []).join('\n');
 

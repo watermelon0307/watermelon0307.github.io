@@ -1,3 +1,4 @@
+import readBuiltin from './builtin-json.cjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -12,13 +13,9 @@ function section(a,b) {
   return source.slice(i,j);
 }
 function tuning() {
-  for(const m of source.matchAll(/ = "data:application\/json;base64,([a-zA-Z0-9+/=]+)"/g)) {
-    try {
-      const data=JSON.parse(Buffer.from(m[1],'base64'));
-      if(data?.inner?.life && data.emotion) return data;
-    } catch {}
-  }
-  throw Error('Missing life tuning');
+  const data=readBuiltin(source,'tuning');
+  if (!(data?.inner?.life && data.emotion)) throw Error('Incomplete tuning.json');
+  return data;
 }
 const data=tuning(), T=data.inner.life,H=36e5,now=Date.UTC(2026,11,18,14);
 const env=vm.createContext({YWLivingSoul:Soul,Fs:d=>d});

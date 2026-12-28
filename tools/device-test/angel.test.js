@@ -1,6 +1,7 @@
 /* ANGEL.NET 2 引擎（yw-angel.js）：用 Node 內建的 SQLite 跑一個真的資料庫。
    角色、關係、世界頻道紀錄、作息、模型回覆都是測試自己編的；不碰網路。 */
 'use strict';
+const readBuiltin = require('../check/builtin-json.cjs');
 const path = require('path');
 
 module.exports = async function (t) {
@@ -2264,12 +2265,7 @@ module.exports = async function (t) {
       if (at < 0 || end < 0) throw new Error('找不到 ' + name);
       return src.slice(at + 1, end + 2);
     };
-    const data = (name) => {
-      const m = new RegExp('[ ,]' + name + ' = "data:application/json;base64,').exec(src);
-      const at = m.index + m[0].length;
-      return JSON.parse(Buffer.from(src.slice(at, src.indexOf('"', at)), 'base64').toString('utf8'));
-    };
-    const ANGEL = data('GdA'), NETIZENS = data('_dA'), TPL = ANGEL.templates.clubChat;
+    const ANGEL = readBuiltin(src,'angel'), NETIZENS = readBuiltin(src,'netizens'), TPL = ANGEL.templates.clubChat;
     const schema = (src.match(/CREATE TABLE IF NOT EXISTS (angel_people|angel_clubs|angel_club_msgs|angel_notes) \([^;]*?\);/g) || []).join('\n');
     const names = ['st', 'v1', 'Bs', 'np', 'R1', 'AsA', 'mg', 'Nq', 'kq', 'ywClubNote', 'ywClubHold', 'ywV1Club', 'ywV1List'];
     const ctx = { console, YWAngel: A };   // mg 讀 globalThis.YWAngel.v1Map（和外殼一樣）

@@ -10,6 +10,7 @@
    - 成長：目標完成／到期各記一筆（同一個目標只有一筆、不佔每天生活足跡的上限）、興趣每週紀錄（7 天一筆、最多 26 筆）
    - 重置關係：預設留著 TA 自己的生活；clearLife 才整份清掉（只刪引擎寫的足跡，一起做過的事的足跡不動）
    - 遷移與匯出：舊資料庫補上 footprints.src、匯出含足跡 */
+import readBuiltin from '../check/builtin-json.cjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import * as crypto from 'node:crypto';
@@ -43,12 +44,11 @@ function line(start, text = src) {
   if (a < 0) throw new Error('找不到 ' + start);
   return text.slice(a, text.indexOf('\n', a));
 }
-/** 內建的 tuning.json（index.app.js 裡的 base64） */
+/** 內建的 tuning.json */
 function tuning() {
-  for (const m of src.matchAll(/ = "data:application\/json;base64,([A-Za-z0-9+/=]+)"/g)) {
-    try { const o = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')); if (o && o.inner && o.relationship) return o; } catch (e) { /* 下一個 */ }
-  }
-  throw new Error('找不到內建的 tuning.json');
+  const data=readBuiltin(src,'tuning');
+  if (!(data?.inner && data.relationship)) throw Error('Incomplete tuning.json');
+  return data;
 }
 const TU = tuning(), TI = TU.inner;
 

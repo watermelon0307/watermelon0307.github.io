@@ -9,6 +9,7 @@
      照表單預設存的 emotionBase 也一樣。
    - 前後端同一套：os/create.js 預覽用的權重、範圍、活動名字＝後端；舊角色寫在補充設定裡的那兩行讀得回數字。
    改了引擎那幾行（EmA、QmA、G3、Z7、TF、pJ、mc、l0A、I0A、UJ）要一起改下面的 LEGACY。 */
+import readBuiltin from './builtin-json.cjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -41,10 +42,9 @@ function fn(name, text = src, ind = '') {
   return text.slice(a + 1, text.indexOf('\n' + ind + '}', a + 1) + ind.length + 2);
 }
 function tuning() {
-  for (const m of src.matchAll(/ = "data:application\/json;base64,([A-Za-z0-9+/=]+)"/g)) {
-    try { const o = JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')); if (o && o.inner && o.emotion) return o; } catch (e) { /* 下一個 */ }
-  }
-  throw new Error('找不到內建的 tuning.json');
+  const data=readBuiltin(src,'tuning');
+  if (!(data?.inner && data.emotion)) throw Error('Incomplete tuning.json');
+  return data;
 }
 const TU = tuning(), TE = TU.emotion, TL = TU.inner.life;
 
