@@ -250,7 +250,8 @@
       <p class="yh-note" role="status"></p>
       <footer><button data-switch class="yh-primary"></button><button data-done>完成</button></footer>`;
     document.body.append(sheet);
-    sheet.onclose=()=>{if (!sheet.open) {target=null;el('[data-bind]').textContent='';el('.yh-state').textContent='';}};
+    sheet.oncancel=abortRead;
+    sheet.onclose=()=>{if (!sheet.open) {abortRead();target=null;el('[data-bind]').textContent='';el('.yh-state').textContent='';}};
     sheet.addEventListener('click',e=>{
       if (e.target===sheet) {
         const b=sheet.getBoundingClientRect();
@@ -279,8 +280,16 @@
     };
     el('[data-sync]').onclick=async()=>{
       notice('正在讀取本機訊息…');
-      if (await H.sync()) {H.configure({compact:false});close();}
-      else notice('暫時讀不到這個對話，請回到聊天中重新綁定。');
+      const btn=el('[data-sync]'), n=++syncAttempt;
+      btn.disabled=true;
+      const ok=await H.sync();
+      if (n!==syncAttempt || !sheet.open) return;
+      if (ok) {H.configure({compact:false});close();}
+      else {
+        const s=H.status();
+        btn.disabled=!s.id || s.busy;
+        notice('對話有更新或暫時無法讀取，請再試一次。');
+      }
     };
     el('[data-digest]').onclick=()=>{
       if (H.digest()) close();
@@ -301,7 +310,10 @@
     if (!H.show()) return notice('請先檢查目前身分及裝置的隱私暫停設定。');
     close();
   }
+  let syncAttempt=0;
+  function abortRead() { syncAttempt++; H.cancelRead?.(); }
   function open(chat) {
+    abortRead();
     restorePanel();
     if (!sheet) mountSheet();
     target=chat?.id?chat:null;
@@ -311,6 +323,6 @@
     el('.yh-scroll').scrollTop=0;
     checkPermission();
   }
-  function close() { if (sheet?.open) sheet.close(); }
+  function close() { if (sheet?.open) {abortRead();sheet.close();} }
   window.WarmthChatHUDView=Object.freeze({paint,open,close});
 })();

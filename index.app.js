@@ -18893,6 +18893,31 @@ function Xn(e, A, use) {
   const t = e.get(ywInboxSql+" WHERE c.id=?", A);
   return t ? oJ(e, t) : null;
 }
+// The role picker never needs the inbox joins, attachment metadata or preview.
+// No actor selects main threads only. A selected role can also list its
+// branches, or verify a single thread without enumerating unrelated titles.
+function ywPrivateLabels(e,c) {
+  c.header("Cache-Control","private, no-store");
+  if(!ywRoleRequest(e,c.req.raw)()||window.YWPhoneAgent?.locked)return c.json({error:"請重新確認帳號"},409);
+  const actor=c.req.query("actor"), room=c.req.query("id");
+  if (actor!==undefined&&!actor || room!==undefined&&(!room||!actor))
+    return c.json({error:"請先選擇角色和對話"},400);
+  const args=[];
+  let extra="";
+  if (room) { extra+=" AND c.id=?"; args.push(room); }
+  if (actor) { extra+=" AND actor=?"; args.push(actor); }
+  else extra+=" AND NOT ("+ywSideOf("c.settings")+")";
+  const rows=e.db.all(`WITH rooms AS (
+    SELECT id,title,settings,pinned,last_message_at,
+      CASE WHEN json_valid(members) THEN CASE
+        WHEN json_type(members)='array' AND json_array_length(members)=1 AND json_type(members,'$[0]')='text'
+        THEN json_extract(members,'$[0]') END END AS actor
+      FROM conversations WHERE type='direct')
+    SELECT c.id, c.actor, COALESCE(NULLIF(c.title,''),(SELECT name FROM characters WHERE id=c.actor),'對話') AS title
+    FROM rooms c WHERE actor IS NOT NULL AND actor<>'' ${extra}
+    ORDER BY ${actor&&!room?ywSideOf("c.settings")+",":""} c.pinned DESC,c.last_message_at DESC`,...args);
+  return c.json({rooms:rows});
+}
 function p3(e, includeLast=false) {
   const rows=e.all(ywInboxSql+" WHERE c.type != 'story' OR c.last_message_at > 0 ORDER BY "+ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
   const names=rows.some(row=>!row.title && row.type!=="group") ?
@@ -36120,6 +36145,7 @@ async function Ul(e, A) {
   // Local display only. Do not pass model inputs, private thoughts or tool arguments.
   const ywHud = !contact && !A.ywVisit && !A.crisis && globalThis.WarmthChatHUD ?
     globalThis.WarmthChatHUD.begin({ id:t.id, type:t.type, title:t.title || i.name,
+      members:t.members,seal:Number(t.settings?.sealAt??0),
       generation:ywGeneration, model:f.model || f.name, user:d.at(-1)?.sender==="user" ? d.at(-1) : null }) : null;
   let ywHudFailed = false;
   const ywWh = c && !A.ywVisit && !A.crisis ? ywWhisperNote(d) : "";
@@ -36651,7 +36677,7 @@ function ywSeal(e, msgId, o = {}) {
     const st = ywConvSet(e, conv.id, { sealAt: at, sealMem: mem || null });
     return { gone, at, n, chapter, st, edits: CH ? CH.lines(e, ywChDeps, conv.id) : [], m };
   });
-  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone }), CH?.told(e, r.edits.filter((x) => x.id !== r.m.id));
+  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone, sealAt:r.at }), CH?.told(e, r.edits.filter((x) => x.id !== r.m.id));
   return { ok: true, sealAt: r.at, count: r.n, message: r.edits.find((x) => x.id === r.m.id) || r.m, settings: r.st, chapter: r.chapter };
 }
 // o.all：連同所有章節一起解開；不然一次退一步（只封檔的那段 → 最後一章 → 再上一章）
@@ -36664,7 +36690,7 @@ function ywUnseal(e, convId, o = {}) {
     const st = ywConvSet(e, conv.id, undo.back ? { sealAt: undo.back } : { sealAt: null, sealMem: null });
     return { gone, st, edits: CH ? CH.lines(e, ywChDeps, conv.id) : [] };
   });
-  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone }), CH?.told(e, r.edits);
+  e.bus.publish({ type: "messages_removed", conversationId: conv.id, ids: r.gone, sealAt:r.st?.sealAt??0 }), CH?.told(e, r.edits);
   return { ok: true, settings: r.st };
 }
 const ywHistoryPending = new WeakMap();
@@ -44932,8 +44958,93 @@ function osA(e, A) {
   return zA(e.db, A)?.name ?? "TA";
 }
 // 訊息搜尋：按類型（文字、圖片、語音、表情、紅包轉帳、引用過的、連結），可以再加關鍵字
-const ywSearchKinds = Object.freeze({ text: "m.kind = 'text'", image: "(m.kind = 'image' OR (m.kind = 'action' AND json_extract(m.meta, '$.action.type') = 'photo'))", voice: "m.kind = 'voice'", sticker: "m.kind = 'sticker'", money: "(m.kind = 'action' AND json_extract(m.meta, '$.action.type') IN ('redpacket', 'transfer'))", quote: "json_extract(m.meta, '$.quote.id') IS NOT NULL", link: "m.content LIKE '%http%'" });
-async function ywSearchMessages(e, conversation, req) {
+// The reader and normal chat search use the same parameterized filters.
+const ywSearchMeta="CASE WHEN json_valid(m.meta) THEN m.meta END";
+const ywSearchKinds = Object.freeze({
+  text: "m.kind = 'text'",
+  image: `(m.kind = 'image' OR (m.kind = 'action' AND json_extract(${ywSearchMeta}, '$.action.type') = 'photo'))`,
+  voice: "m.kind = 'voice'", sticker: "m.kind = 'sticker'",
+  money: `(m.kind = 'action' AND json_extract(${ywSearchMeta}, '$.action.type') IN ('redpacket', 'transfer'))`,
+  quote: `json_extract(${ywSearchMeta}, '$.quote.id') IS NOT NULL`, link: "m.content LIKE '%http%'"
+});
+// These excerpts are for the signed-in reader, never model context. Respect
+// the archive boundary, active variant and speaker before applying the limit.
+function ywExcerptReader(e,id) {
+  const row=e.db.get("SELECT id,type,title,members,settings FROM conversations WHERE id=?",id);
+  if (!row || !["direct","group"].includes(row.type)) return null;
+  const members=st(row.members,null), settings=st(row.settings??'{}',null);
+  if (!Array.isArray(members)||!members.length||members.some(m=>typeof m!=="string"||!m||m==="system")||
+      row.type==="direct"&&members.length!==1||
+      !settings||typeof settings!=="object"||Array.isArray(settings))return null;
+  const seal=Number(settings.sealAt??0);
+  if(!Number.isFinite(seal)||seal<0)return null;
+  return {id,seal,members,title:row.title,actor:row.type==="direct"?members[0]:null};
+}
+function ywPrivateReader(e,id,actor) {
+  if(!actor)return null;
+  const reader=ywExcerptReader(e,id);
+  return reader?.actor===actor?reader:null;
+}
+// Apply the reader's visibility rules before LIMIT. Tool results, thoughts
+// and archived messages must not displace visible lines or cross the API.
+function ywRecentForReader(e,reader,limit,short=false) {
+  const content=short?"substr(m.content,1,20000)":"m.content";
+  return e.db.all(`SELECT m.id,m.sender,m.kind,m.created_at AS createdAt,
+      CASE WHEN m.kind IN ('text','voice') THEN ${content} ELSE '' END AS text
+    FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
+    WHERE m.conversation_id=? AND m.deleted_at IS NULL AND m.created_at>?
+      AND m.kind IN ('text','voice','image','sticker')
+      AND (m.sender='user' OR m.sender IN (SELECT value FROM json_each(?)))
+      AND (m.turn_id IS NULL OR t.conversation_id=m.conversation_id AND m.variant=t.active_variant)
+      AND CASE WHEN m.meta IS NULL OR m.meta='{}' THEN 1 WHEN json_valid(m.meta) THEN
+        json_type(m.meta)='object' AND COALESCE(json_extract(m.meta,'$.recalled'),0) IN (0,'')
+        AND COALESCE(json_extract(m.meta,'$.hidden'),0) IN (0,'') ELSE 0 END
+    ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`,reader.id,reader.seal,
+      JSON.stringify(reader.members),limit).reverse();
+}
+function ywExcerptText(row) {
+  const raw=row.kind==="image"?"〔圖片〕":row.kind==="sticker"?"〔貼圖〕":row.text;
+  const text=String(raw??"").replace(/<(think|thinking|reasoning|tool_call|tool_result)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,"").trim();
+  return {who:row.sender==="user"?"我":"AI",at:row.createdAt,text};
+}
+function ywHudHistory(e,c) {
+  c.header("Cache-Control","private, no-store");
+  if(!ywRoleRequest(e,c.req.raw)()||window.YWPhoneAgent?.locked||window.YWDevice?.privacy?.paused)
+    return c.json({error:"目前無法使用浮窗"},409);
+  const reader=ywExcerptReader(e,c.req.param("id"));
+  if(!reader)return c.json({error:"無法讀取這段對話"},404);
+  const n=Number(c.req.query("limit"));
+  const limit=Number.isSafeInteger(n)?Math.min(20,Math.max(1,n)):6;
+  const title=reader.title||(reader.actor&&e.db.get("SELECT name FROM characters WHERE id=?",reader.actor)?.name)||"對話";
+  const lines=ywRecentForReader(e,reader,limit,true)
+    .map(row=>({id:row.id,sender:row.sender,kind:row.kind,createdAt:row.createdAt,content:ywExcerptText(row).text}))
+    .filter(row=>row.content);
+  return c.json({id:reader.id,seal:reader.seal,members:reader.members,title,lines});
+}
+async function ywToolHistory(e,c) {
+  c.header("Cache-Control","private, no-store");
+  const current=ywRoleRequest(e,c.req.raw), id=c.req.param("id"), actor=c.req.query("actor");
+  const changed=()=>c.json({error:"這段對話已變動，請重新開啟"},409);
+  if (!current() || window.YWPhoneAgent?.locked) return changed();
+  const reader=ywPrivateReader(e,id,actor);
+  if (!reader) return c.json({error:"找不到所選角色的私人對話"},404);
+  const revision=e.db.raw.messageRevision;
+  const q=Array.from(String(c.req.query("q")||"").trim()).slice(0,80).join("");
+  let rows;
+  if (q) {
+    const req={raw:c.req.raw,query:key=>key==="q"?q:key==="visibleOnly"?"1":undefined};
+    rows=await ywSearchMessages(e,id,req,reader);
+    if (!current() || window.YWPhoneAgent?.locked || !rows || revision!==e.db.raw.messageRevision ||
+        ywPrivateReader(e,id,actor)?.seal!==reader.seal)return changed();
+  } else {
+    rows=ywRecentForReader(e,reader,100);
+  }
+  // A private annotation that matched the index should not cause even a
+  // snippet of its surrounding message to be returned.
+  const needle=q&&ywSearchFold(q);
+  return c.json({rows:rows.map(ywExcerptText).filter(row=>row.text&&(!needle||ywSearchFold(row.text).includes(needle)))});
+}
+async function ywSearchMessages(e, conversation, req, reader) {
   const settings = e.data.tuning.keepsakes;
   const kind = req.query("kind");
   const filter = Object.hasOwn(ywSearchKinds,kind) ? ywSearchKinds[kind] : null;
@@ -44943,11 +45054,19 @@ async function ywSearchMessages(e, conversation, req) {
     return null;
   const needle = ywSearchFold(Array.from((req.query("q") || "").trim()).slice(0, filter ? 40 : settings.searchMaxQuery).join(""));
   if (!needle && !day && !filter) return [];
-  const where = ["m.conversation_id=?", "m.deleted_at IS NULL", "(m.turn_id IS NULL OR m.variant=t.active_variant)",
-    "NOT COALESCE(json_extract(m.meta,'$.recalled'),0)"];
   const visibleOnly = req.query("visibleOnly")==="1";
-  if (visibleOnly) where.push("NOT COALESCE(json_extract(m.meta,'$.hidden'),0)");
+  // Old imports can contain broken JSON. Guard the JSON functions themselves,
+  // since SQLite is free to evaluate independent WHERE clauses in any order.
+  const meta=ywSearchMeta;
+  const where = ["m.conversation_id=?", "m.deleted_at IS NULL", "(m.turn_id IS NULL OR m.variant=t.active_variant)",
+    `CASE WHEN m.meta IS NULL OR m.meta='{}' THEN 1 WHEN json_valid(m.meta) THEN
+      json_type(m.meta)='object' AND COALESCE(json_extract(m.meta,'$.recalled'),0) IN (0,'')
+      ${visibleOnly?"AND COALESCE(json_extract(m.meta,'$.hidden'),0) IN (0,'')":""} ELSE 0 END`];
   const bindings = [conversation];
+  if(reader) {
+    where.push("m.created_at>?", "m.sender IN ('user',?)", "(m.turn_id IS NULL OR t.conversation_id=m.conversation_id)");
+    bindings.push(reader.seal,reader.actor);
+  }
   where.push(filter || (day ? "m.kind IN ('text','voice','image')" : "m.kind IN ('text','voice')"));
   if (day) {
     where.push("m.created_at>=? AND m.created_at<?");
@@ -44955,8 +45074,8 @@ async function ywSearchMessages(e, conversation, req) {
   }
   const includeCaption = !!(filter || day);
   if (needle) {
-    const caption = includeCaption ? " || ' ' || COALESCE(json_extract(m.meta,'$.caption'),'')" : "";
-    where.push(`instr(yw_fold(m.content${caption} || ' ' || COALESCE(json_extract(m.meta,'$.sub'),'')),?) > 0`);
+    const caption = includeCaption ? ` || ' ' || COALESCE(json_extract(${meta},'$.caption'),'')` : "";
+    where.push(`instr(yw_fold(m.content${caption} || ' ' || COALESCE(json_extract(${meta},'$.sub'),'')),?) > 0`);
     bindings.push(needle);
   }
   const db = e.db, signal = req.raw.signal, limit = filter || day ? 60 : settings.searchLimit;
@@ -44987,9 +45106,12 @@ async function ywSearchMessages(e, conversation, req) {
       lookup = ' NOT INDEXED';
     }
   }
-  const rows = db.all(`SELECT m.* FROM messages m${lookup} LEFT JOIN turns t ON t.id=m.turn_id
+  const columns=reader?`m.sender,m.kind,m.created_at AS createdAt,m.content,json_extract(${meta},'$.sub') AS sub`:"m.*";
+  const rows = db.all(`SELECT ${columns} FROM messages m${lookup} LEFT JOIN turns t ON t.id=m.turn_id
      WHERE ${where.join(" AND ")}
      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`, ...bindings, limit);
+  if(reader)return rows.map(({sender,kind,createdAt,content,sub})=>({sender,kind,createdAt,
+    text:content+(typeof sub==="string"&&sub ? `（${sub}）` : "")}));
   const names = new Map();
   return rows.map(ea).map(m => {
     if (!names.has(m.sender)) names.set(m.sender,osA(e,m.sender));
@@ -49996,7 +50118,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       ywMemoryChanged(A,row.character_id);
     }
     return c.json({ok:true});
-  }), i.get("/api/conversations", (c) => c.json(p3(A.db, c.req.query("latest")==="1"))),
+  }), i.get("/api/core/direct-rooms",c=>ywPrivateLabels(A,c)),
+  i.get("/api/conversations/:id/hud",c=>ywHudHistory(A,c)),
+  i.get("/api/conversations/:id/excerpts",c=>ywToolHistory(A,c)),
+  i.get("/api/conversations", (c) => c.json(p3(A.db, c.req.query("latest")==="1"))),
   i.post("/api/conversations",c=>ywCreateGroup(A,c)),
   i.post("/api/core/groups/create",c=>ywCreateGroup(A,c,true)),
   i.get("/api/conversations/:id", (c) => {
@@ -50045,7 +50170,10 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if(!d||typeof d!=="object"||Array.isArray(d))return c.json({error:"請核對設定"},400);
     if(!owner||owner!==ywSessionOwner()||epoch!==Go(A)||file!==ywFileEpoch||globalThis.YWIdn?.isCurrent?.()===false||gF||ywRestoreTransaction)
       return c.json({error:"請重新確認帳號"},409);
-    const f=Xn(A.db,E);
+    const f=Xn(A.db,E,d.ifDirect!==undefined?"route":undefined);
+    if(d.ifDirect!==undefined && (!f||f.type!=="direct"||!Array.isArray(f.members)||f.members.length!==1||
+        f.members[0]!==d.ifDirect?.actor||f.title!==d.ifDirect?.title))
+      return c.json({error:"這段對話已變動，請重新開啟"},409);
     if(f?.type==="group"&&d.members!==undefined)return ywChangeGroup(A,c,f,d,engine);
     if(f?.type==="group"&&(d.owner!==undefined&&d.owner!==JSON.parse(owner)[0]||
       d.ifMembers!==undefined&&JSON.stringify(d.ifMembers)!==JSON.stringify(f.members)||

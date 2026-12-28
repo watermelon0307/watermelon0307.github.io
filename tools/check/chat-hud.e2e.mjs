@@ -29,7 +29,7 @@ try {
   await sheet.locator('[data-done]').first().click();
   const id=await page.evaluate(async()=>{
     const r=await fetch('/api/characters',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({name:'小秋',data:{age:24,persona:'觀察海浪與季節的插畫家'}})});
+      body:JSON.stringify({name:'小秋',data:{age:24,persona:'觀察海浪與季節的插畫家',proactiveOff:true,alive:{typo:false,recall:false}}})});
     const result=await r.json();
     WarmthOS.nav('Main.dc.html',{});
     return result.conversationId;

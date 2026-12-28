@@ -74,33 +74,72 @@
     else room.lines.push(item);
     room.lines = room.lines.slice(-prefs.maxLines);
   }
+  let reading;
+  function stopRead() {
+    const old=reading;
+    reading=null;
+    old?.ctrl.abort();
+  }
   function message(room,m) {
     if (!m?.id || room.id !== m.conversationId) return;
-    if (m.deletedAt || m.meta?.recalled || m.meta?.hidden || m.kind === 'recalled') {
+    const denied=m.deletedAt || m.meta?.recalled || m.meta?.hidden ||
+      m.sender==='system' || room.members && m.sender!=='user' && !room.members.has(m.sender) ||
+      room.seal && !(m.createdAt>room.seal) || !['text','voice','image','sticker'].includes(m.kind);
+    const text = denied ? '' : m.kind === 'image' ? '〔圖片〕' : m.kind === 'sticker' ? '〔貼圖〕' : clean(m.content);
+    if (!text) {
       room.lines = room.lines.filter(row => row.id !== m.id);
       return;
     }
-    if (m.sender === 'system' || !['text','voice','image','sticker'].includes(m.kind)) return;
-    const text = m.kind === 'image' ? '〔圖片〕' : m.kind === 'sticker' ? '〔貼圖〕' : clean(m.content);
-    if (text) put(room,{id:m.id,role:m.sender === 'user' ? '我' : 'AI',text:text.slice(0,4200),length:Array.from(text).length});
+    put(room,{id:m.id,role:m.sender === 'user' ? '我' : 'AI',text:text.slice(0,4200),length:Array.from(text).length});
+  }
+  function changed(room,immediate=false) {
+    room.serial++;
+    if (reading?.room===room) stopRead();
+    if (focus===room.id && visible) {
+      if (immediate) render();
+      else schedule();
+    }
   }
   function onEvent(ev) {
     if (!allowed() || !prefs.enabled || !ev) return;
-    const m = ev.message, id = ev.conversationId || m?.conversationId;
+    if (ev.type==='refresh' && ev.scope==='all') {
+      reset();
+      subscribe();
+      return;
+    }
+    if (ev.type==='messages_moved') {
+      const moved=new Set(ev.ids||[]);
+      for (const id of [ev.from,ev.to]) {
+        const room=rooms.get(id);
+        if (!room) continue;
+        room.lines=room.lines.filter(row=>!moved.has(row.id));
+        changed(room,true);
+      }
+      return;
+    }
+    const m = ev.message, scope=ev.type==='refresh' && typeof ev.scope==='string' && ev.scope.startsWith('conversation:');
+    const id = ev.conversationId || m?.conversationId || (scope && ev.scope.slice(13));
     const room = rooms.get(id);
     if (!room) return;
-    if (ev.type === 'messages_removed') {
+    if (ev.type==='channel_removed' || scope || ev.type==='refresh' && ev.scope==='group_members') {
+      room.lines=[];
+      if (ev.type==='channel_removed') {
+        room.title='';room.model='';
+        if (focus===id) hide();
+      }
+      if (ev.scope==='group_members') room.members=new Set();
+    } else if (ev.type === 'messages_removed') {
       const ids = new Set(ev.ids || []);
-      room.lines = ids.size ? room.lines.filter(row => !ids.has(row.id)) : [];
-      version++;
+      if (ev.sealAt!=null) room.seal=Number(ev.sealAt)||0;
+      room.lines = ids.size && ev.sealAt==null ? room.lines.filter(row => !ids.has(row.id)) : [];
     } else if (ev.type === 'message' || ev.type === 'message_update') {
-      if (!m || (ev.type === 'message_update' && !room.lines.some(row => row.id === m.id))) return;
-      message(room,m);
-    } else if (ev.type === 'message_preview' && running.has(ev.generation)) {
-      message(room,{id:ev.id,conversationId:id,kind:'text',sender:ev.sender,content:ev.text});
+      if (!m) return;
+      // Invalidate an in-flight read even for a row not painted yet.
+      if (ev.type==='message' || room.lines.some(row=>row.id===m.id)) message(room,m);
+    } else if (ev.type === 'message_preview' && running.get(ev.generation)?.room===room) {
+      message(room,{id:ev.id,conversationId:id,kind:'text',sender:ev.sender,content:ev.text,createdAt:Date.now()});
     } else return;
-    room.serial++;
-    if (focus === id && visible) schedule();
+    changed(room,ev.type!=='message' && ev.type!=='message_preview');
   }
   function subscribe() {
     if (prefs.enabled && allowed() && !unsubscribe) unsubscribe = OS.subscribe(onEvent);
@@ -150,7 +189,7 @@
     },5000);
   }
   function reset() {
-    version++; stopHide();
+    version++; stopRead(); stopHide();
     for (const t of running.values()) clearTimeout(t.timeout);
     running.clear(); rooms.clear(); focus=''; visible=false; dismissed=false;
     unsubscribe?.(); unsubscribe=null;
@@ -159,6 +198,7 @@
   function configure(patch) {
     const old = prefs;
     prefs=config({...old,...patch}); persist();
+    if (prefs.maxLines!==old.maxLines) stopRead();
     if (!prefs.enabled || prefs.filter !== old.filter || prefs.boundChatId !== old.boundChatId) reset();
     for (const room of rooms.values()) room.lines=room.lines.slice(-prefs.maxLines);
     if (prefs.enabled && !focus && prefs.filter==='bound' && prefs.boundChatId) { focus=prefs.boundChatId; getRoom(focus); }
@@ -172,15 +212,22 @@
     if (!focus && prefs.boundChatId) { focus=prefs.boundChatId; getRoom(focus); }
     render(); return true;
   }
-  function hide() { version++; stopHide(); visible=false; dismissed=true; render(); }
+  function hide() { version++; stopRead(); stopHide(); visible=false; dismissed=true; render(); }
   // Generation-specific closures prevent a stale stream from ending another turn.
-  function begin({id,type,title,model,generation,user}) {
+  function begin({id,type,title,model,generation,user,members,seal=0}) {
     if (!prefs.enabled || !allowed() || !id || !generation || running.has(generation) || !['direct','group'].includes(type)) return;
     if (prefs.filter === 'bound') {
       if (!prefs.boundChatId) { prefs.boundChatId=id; persist(); }
       if (prefs.boundChatId !== id) return;
     }
+    stopRead();
     const room = getRoom(id);
+    if (Array.isArray(members)) {
+      if ((room.seal||0)!==seal || room.members &&
+          (members.length!==room.members.size || members.some(m=>!room.members.has(m)))) room.lines=[];
+      room.members=new Set(members);
+      room.seal=seal;
+    }
     if (user && !room.lines.some(l=>l.id===user.id)) message(room,user);
     room.title = clean(title).slice(0,44);
     room.model = typeof model==='string' && /^[\w ./:+-]{1,64}$/.test(model) && !/^(sk-|https?:)/i.test(model) ? model : '';
@@ -230,22 +277,32 @@
       if (!streaming || turn.stage!=='receiving') { streaming=true; update('receiving'); }
     }};
   }
-  async function sync() {
-    if (!prefs.enabled || !allowed() || !focus || busy(rooms.get(focus)) || !window.__yuwenLocal) return false;
-    const id=focus, room=rooms.get(id), revision=++version, serial=room.serial;
+  // A single local projection replaces the inbox join and the unfiltered
+  // page. Concurrent taps share the read. Only the original view may paint.
+  function sync() {
+    const room=rooms.get(focus);
+    if (!prefs.enabled || !allowed() || !room || busy(room) || !window.__yuwenLocal) return Promise.resolve(false);
+    if (reading?.room===room) return reading.promise;
+    stopRead();
+    const task=reading={room,ctrl:new AbortController()};
+    task.promise=readRecent(task).finally(()=>{if(reading===task) reading=null;});
+    return task.promise;
+  }
+  async function readRecent(task) {
+    const {room,ctrl}=task, {id,serial}=room, revision=++version;
+    const db=window.YWVecMemApp?.db, raw=db?.raw;
     try {
-      const base='/api/conversations/'+encodeURIComponent(id);
-      const response=await OS.fetch(base);
-      if (!response.ok) return false;
-      const info=await response.json();
-      if (info.id!==id || !['direct','group'].includes(info.type)) return false;
-      const result=await OS.fetch(base+'/messages?limit='+prefs.maxLines);
-      if (!result.ok) return false;
-      const list=await result.json();
-      if (revision!==version || !allowed() || focus!==id || room.serial!==serial || !Array.isArray(list)) return false;
-      room.lines=[]; room.title=clean(info.title || room.title).slice(0,44);
-      for (const m of list) message(room,m);
-      show(); return true;
+      const path='/api/conversations/'+encodeURIComponent(id)+'/hud?limit='+prefs.maxLines;
+      const response=await OS.fetch(path,{signal:ctrl.signal});
+      if (!response.ok || ctrl.signal.aborted) return false;
+      const data=await response.json();
+      if (ctrl.signal.aborted || revision!==version || !allowed() || focus!==id || room.serial!==serial ||
+          rooms.get(id)!==room || window.YWVecMemApp?.db!==db || db?.raw!==raw ||
+          data?.id!==id || !Array.isArray(data.members) || !Array.isArray(data.lines)) return false;
+      room.members=new Set(data.members);
+      room.lines=[]; room.seal=data.seal; room.title=clean(data.title).slice(0,44);
+      for (const m of data.lines) message(room,{...m,conversationId:id});
+      return show();
     } catch { return false; }
   }
   function digest() {
@@ -259,7 +316,7 @@
     configure({filter:'bound',boundChatId:id});
     if (prefs.enabled) {focus=id;getRoom(id).title=clean(title).slice(0,44);render();}
   }
-  window.WarmthChatHUD = Object.freeze({begin,configure,show,hide,sync,digest,bind,status:state,
+  window.WarmthChatHUD = Object.freeze({begin,configure,show,hide,sync,cancelRead:stopRead,digest,bind,status:state,
     settings:target=>window.WarmthChatHUDView?.open(target)});
   device?.on?.('privacy',()=>{if (!allowed()) reset(); else {subscribe();render();}});
   device?.on?.('caps',()=>{ if (android() && prefs.android && visible) { nativeLast=''; render(); } });

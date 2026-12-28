@@ -50,35 +50,53 @@
         return due?{content:'已依安靜時段安排下次檢查',chip:'安排下次問候'}:{isError:true,content:'暫時無法安排'};
       }}];
   }
-  async function local(path,body,method=body===undefined?'GET':'POST') {
+  async function local(path,body,method=body===undefined?'GET':'POST',signal) {
     check();
     if (!window.__yuwenLocal || !path.startsWith('/api/')) throw Error('本機資料尚未就緒');
-    const res=await OS.fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const db=window.YWVecMemApp?.db, raw=db?.raw;
+    const res=await OS.fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),...(signal?{signal}:{})});
     const data=await res.json();
     check();
+    if (signal?.aborted) throw new DOMException('已取消','AbortError');
+    if (db!==window.YWVecMemApp?.db || raw!==db?.raw) throw Error('存檔已變更，請重新開啟');
     if (!res.ok || data?.ok===false) throw Error(data?.error || '暫時無法存取本機資料');
     return data;
   }
   const rolePath=id=>'/api/characters/'+encodeURIComponent(id);
   const convPath=id=>'/api/conversations/'+encodeURIComponent(id);
   const sameRole=(c,id)=>!!id && c?.type==='direct' && c.members?.length===1 && c.members[0]===id;
-  async function chats(id) {
-    return (await local('/api/conversations')).filter(c=>sameRole(c,id)).map(c=>({id:c.id,title:c.title}));
+  const required=id=>typeof id==='string' && id.length>0;
+  async function rooms(actor,id,signal) {
+    if (actor!==undefined&&!required(actor) || id!==undefined&&(!required(actor)||!required(id)))
+      throw Error('請先選擇角色和對話');
+    const query=actor?'?actor='+encodeURIComponent(actor)+(id?'&id='+encodeURIComponent(id):''):'';
+    const data=await local('/api/core/direct-rooms'+query,undefined,'GET',signal);
+    if (!Array.isArray(data?.rooms) || data.rooms.some(c=>!required(c?.actor)||!required(c.id)||
+        typeof c.title!=='string'||actor&&c.actor!==actor||id&&c.id!==id))
+      throw Error('請重新開啟角色清單');
+    return data.rooms;
   }
-  async function history(id,chat,query='',action='read',value='',checkRemoval) {
-    const path=convPath(chat), c=await local(path);
-    if (!sameRole(c,id)) throw Error('這個對話不屬於所選的角色');
-    if (action==='rename' && clean(value)) return local(path,{title:clean(value)},'PUT');
-    if (action==='wipe' && value===c.title && value && checkRemoval) return local(path+'/wipe',{forget:false,check:checkRemoval});
-    if (action!=='read') throw Error('請核對對話名稱');
-    const rows=await local(path+(query?'/search?visibleOnly=1&q='+encodeURIComponent(query.slice(0,80)):'/messages?limit=100'));
-    return rows.filter(m=>m.conversationId===chat && (m.sender===id || m.sender==='user') &&
-      !m.meta?.recalled && !m.meta?.hidden && !m.deletedAt && ['text','voice','sticker','image'].includes(m.kind) &&
-      (!c.settings?.sealAt || m.createdAt>=c.settings.sealAt))
-      .map(m=>({who:m.sender==='user'?'我':'AI',at:m.createdAt,
-        text:m.kind==='image'?'〔圖片〕':m.kind==='sticker'?'〔貼圖〕':String(m.content??m.text??'')
-          .replace(/<(think|thinking|reasoning|tool_call|tool_result)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,'').trim()}))
-      .filter(m=>m.text);
+  async function chats(id,signal) {
+    if(!required(id))throw Error('請選擇角色');
+    return (await rooms(id,undefined,signal)).map(c=>({id:c.id,title:c.title}));
+  }
+  async function history(id,chat,query='',action='read',value='',checkRemoval,signal,shownTitle) {
+    if (!required(id)||!required(chat)) throw Error('請先選擇角色和對話');
+    const path=convPath(chat);
+    if (action==='read') {
+      const result=await local(path+'/excerpts?actor='+encodeURIComponent(id)+
+        (query?'&q='+encodeURIComponent(Array.from(query).slice(0,80).join('')):''),undefined,'GET',signal);
+      if (!Array.isArray(result?.rows)) throw Error('這段對話暫時無法讀取');
+      return result.rows;
+    }
+    const [c]=await rooms(id,chat,signal);
+    if (!c) throw Error('這個對話不屬於所選的角色');
+    if (shownTitle!==undefined && shownTitle!==c.title) throw Error('對話名稱已變更，請重新開啟工具');
+    if (action==='rename' && clean(value))
+      return local(path,{title:clean(value),ifDirect:{actor:id,title:c.title}},'PUT',signal);
+    if (action==='wipe' && value===c.title && value && checkRemoval)
+      return local(path+'/wipe',{forget:false,check:checkRemoval},'POST',signal);
+    throw Error('請核對對話名稱');
   }
   function publicURL(input) {
     try {
@@ -248,6 +266,6 @@
     if (!bv && !av) throw Error('請輸入 BV、av 號或 b23.tv 分享連結');
     return read('bili?'+(bv?'bvid='+bv:'aid='+av)+'&p='+p);
   }
-  window.WarmthExtras=Object.freeze({current,prefs,save,delay,probability,nextTool,local,rolePath,chats,history,sameRole,
+  window.WarmthExtras=Object.freeze({current,prefs,save,delay,probability,nextTool,local,rolePath,rooms,chats,history,sameRole,
     publicURL,memes,importMemes,guard,cameras,solar,world,bili,biliId,reader});
 })();

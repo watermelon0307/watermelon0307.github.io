@@ -93,7 +93,8 @@ class HistoryPages {
           -- Only these exact import payloads have no search fields.
           WHEN m.meta IN ('{"imported":true}','{"imported":true,"source":"paste"}',
             '{"imported":true,"source":"import"}','{"imported":true,"source":"deepseek"}') THEN 'T'||m.content
-          WHEN COALESCE(json_extract(m.meta,'$.recalled'),0) THEN 'D'
+          WHEN m.meta IS NOT NULL AND NOT json_valid(m.meta) THEN 'D'
+          WHEN COALESCE(json_extract(m.meta,'$.recalled'),0) NOT IN (0,'') THEN 'D'
           ELSE json_array(m.content,
             CAST(COALESCE(json_extract(m.meta,'$.sub'),'') AS TEXT),
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))

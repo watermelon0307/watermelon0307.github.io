@@ -93,11 +93,12 @@
     });
     window.addEventListener('pagehide',close);
     document.addEventListener('yowen:logout',close);
+    window.addEventListener('yw-phone-change',()=>{if (window.YWPhoneAgent?.locked) close();});
     window.addEventListener('storage',()=>{if (!E.current()) close();});
     document.addEventListener('yowen:authenticated',()=>{if (!E.current()) close();});
   }
   async function open(chat) {
-    if (!E.current()) return;
+    if (!E.current() || window.YWPhoneAgent?.locked) return;
     if (!box) mount();
     cleanup();
     const n=session;
@@ -105,16 +106,18 @@
     title.textContent='擴充工具';back.hidden=true;selected.hidden=true;
     info('正在讀取本機角色…');
     try {
-      const conversations=await E.local('/api/conversations');
+      if (chat && (!chat.id||!chat.role)) throw Error('請從 AI 角色的私人對話開啟');
+      const rows=await E.rooms(chat?.role,chat?.id,request.signal);
       if (n!==session) return;
-      roles=conversations.filter(c=>E.sameRole(c,c.members?.[0]) && !c.settings?.branchOf);
       if (chat) {
-        const c=conversations.find(c=>c.id===chat.id && E.sameRole(c,chat.role));
+        const c=rows[0];
         if (!c) throw Error('請從 AI 角色的私人對話開啟');
         context={...chat,title:c.title||chat.title};
-        roles=[c];
       }
-      for (const c of roles) make('option',selected,'AI　·　'+c.title).value=c.members[0];
+      roles=rows;
+      const options=document.createDocumentFragment();
+      for (const c of roles) make('option',options,'AI　·　'+c.title).value=c.actor;
+      selected.append(options);
       if (chat) selected.value=chat.role;
       selected.hidden=roles.length===0; selected.disabled=!!chat;
       show();
@@ -124,7 +127,7 @@
     const hud=window.WarmthChatHUD;
     if (!hud?.settings || !window.WarmthChatHUDView?.open) throw Error('對話浮窗尚未載入，請重新整理後再試。');
     // A chat can be a branch. Keep its exact ID instead of rebinding to the primary thread.
-    const chat=context || roles.find(c=>E.sameRole(c,selected.value));
+    const chat=context || roles.find(c=>c.actor===selected.value);
     close();
     hud.settings(chat ? {id:chat.id,title:chat.title} : null);
   }
@@ -210,7 +213,7 @@
     action('誰可以主動找我',()=>go('Proactive.html'),body,true);
   }
   async function history(role,id,signal) {
-    const list=await E.chats(role);
+    const list=await E.chats(role,signal);
     if (signal.aborted) return;
     hint('只搜尋這張角色卡的私人對話與分支。已撤回的訊息、其他角色、群聊和內部思考都會排除。');
     const filter=field('按標題篩選','search'), picker=choices('選擇對話',list.map(c=>[c.id,c.title]),context?.id);
@@ -218,8 +221,23 @@
     const buttons=row(), manage=make('details',body);make('summary',manage,'管理選取的對話');
     const name=field('新標題','text','',manage);
     const result=make('div',body);
-    const reset=()=>{result.replaceChildren();name.value='';manage.open=false;};
+    let search;
+    const cancel=()=>{search?.abort();search=null;result.replaceChildren();};
+    const reset=()=>{cancel();name.value='';manage.open=false;};
+    const unsubscribe=OS.subscribe(ev=>{
+      if (!search||!ev) return;
+      const room=picker.value;
+      if (ev.type==='messages_moved'&&(ev.from===room||ev.to===room) ||
+          ev.type==='refresh'&&['all','conversations','conversation:'+room].includes(ev.scope) ||
+          ['message_update','messages_removed','channel_removed'].includes(ev.type)&&
+            (ev.conversationId||ev.message?.conversationId)===room) {
+        cancel();
+        hint('對話有變動，請再讀取一次。',result);
+      }
+    });
+    signal.addEventListener('abort',()=>{unsubscribe();cancel();},{once:true});
     picker.onchange=reset;
+    q.oninput=cancel;
     filter.oninput=()=>{
       picker.replaceChildren();reset();
       for (const c of list) if (c.title.toLowerCase().includes(filter.value.toLowerCase())) make('option',picker,c.title).value=c.id;
@@ -227,28 +245,32 @@
     action('讀取對話',async()=>{
       const chosen=picker.value;
       if (!chosen) throw Error('找不到符合的對話');
-      const rows=await E.history(role,chosen,q.value.trim());
-      if (signal.aborted || picker.value!==chosen) return;
-      result.replaceChildren();
+      cancel();
+      const ctrl=search=new AbortController();
+      hint('正在讀取…',result);
+      let rows;
+      try { rows=await E.history(role,chosen,q.value.trim(),'read','',null,ctrl.signal); }
+      finally { if (search===ctrl) result.replaceChildren(); }
+      if (signal.aborted || ctrl.signal.aborted || search!==ctrl || picker.value!==chosen) return;
       hint(rows.length+' 則可見訊息',result);
       for (const m of rows) {const c=card(result);bold(m.who+'　·　'+date(m.at),c);make('p',c,m.text);}
     },buttons);
     action('更改標題',async()=>{
       if (!name.value.trim()||!picker.value) throw Error('請選擇對話並輸入新標題');
-      await E.history(role,picker.value,'','rename',name.value);
+      await E.history(role,picker.value,'','rename',name.value,null,signal,list.find(c=>c.id===picker.value)?.title);
       if (!signal.aborted) await show(id);
     },manage,true);
     hint('清空會刪除所選對話的所有訊息，保留角色與記憶。此操作無法復原。',manage);
     action('清空這段對話',async()=>{
       const chat=list.find(c=>c.id===picker.value);
       if (!chat) throw Error('請選擇對話');
-      const receipt=await E.local('/api/conversations/'+encodeURIComponent(chat.id)+'/removal');
+      const receipt=await E.local('/api/conversations/'+encodeURIComponent(chat.id)+'/removal',undefined,'GET',signal);
       if (signal.aborted || picker.value!==chat.id) return;
       if (!receipt?.check || receipt.actor!==role || receipt.id!==chat.id || receipt.title!==chat.title)
         throw Error('對話已變動，請重新開啟工具。');
       if (!confirm('確認永久清空「'+chat.title+'」的所有訊息？')) return;
       if (signal.aborted || picker.value!==chat.id || !E.current()) return;
-      await E.history(role,chat.id,'','wipe',chat.title,receipt.check);
+      await E.history(role,chat.id,'','wipe',chat.title,receipt.check,signal);
       if (!signal.aborted) {reset();info('已清空選取的對話');}
     },manage,true);
   }
