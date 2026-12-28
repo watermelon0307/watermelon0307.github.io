@@ -2429,15 +2429,17 @@ module.exports = async function (t) {
     t.section('K4b 路由和畫面（原始碼）');
     {
       const app = src, club = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
+      const classic = fs.readFileSync(path.join(t.root, 'os/classic/social.mjs'), 'utf8');
       const strs = (s) => (s.match(/'[^'\n]*'/g) || []).join('') + (s.match(/"[^"\n]*"/g) || []).join('') + (s.match(/`[^`\n]*`/g) || []).join('');
       t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", wrap\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
       t.ok(/i\.get\("\/api\/angel\/clubs", \(c\) => c\.json\(mg\(A\)\)\)/.test(app) && /i\.get\("\/api\/angel\/clubs\/:id"/.test(app) && /\/api\/angel\/clubs\/:id\/chat/.test(app), '舊路由都還在');
       const v1c = fn('ywV1Club') + fn('ywV1List');
       t.ok(!/INSERT|UPDATE|DELETE/.test(v1c), '交資料給新版的兩個函式只讀舊表');
-      t.ok(/搬到新版/.test(app) && /已搬到新版/.test(app) && /在新版打開/.test(app) && /補上新訊息/.test(app), '舊版畫面：搬到新版、已搬到新版、在新版打開、補上新訊息');
+      t.ok(/搬到新版/.test(classic) && /已搬到新版/.test(classic) && /在新版打開/.test(classic) && /補上新訊息/.test(classic), '舊版畫面：搬到新版、已搬到新版、在新版打開、補上新訊息');
       t.ok(/'\/api\/an\/v1clubs\/' \+ encodeURIComponent\(id\) \+ '\/import'/.test(club) && /'\/v1undo'/.test(club) && /data-a="v1import"/.test(club) && /移除帶入的紀錄/.test(club), '新版畫面打真的路由：搬、補、移除');
       t.ok((club.slice(club.indexOf('舊版社團搬到新版（K4b）')).match(/class="an-btn [^"]*"/g) || []).every((c) => /an-cl-b/.test(c)), '新版的按鈕都是 44px（an-cl-b）');
-      const k4 = club.slice(club.indexOf('舊版社團搬到新版（K4b）')) + app.slice(app.indexOf('function ywV1Open'), app.indexOf('function XOA()'));
+      const k4 = club.slice(club.indexOf('舊版社團搬到新版（K4b）')) + classic.slice(classic.indexOf('function ywV1Open'), classic.indexOf('function XOA()'));
+      t.ok(classic.indexOf('function ywV1Open')>0 && classic.indexOf('function XOA()')>classic.indexOf('function ywV1Open'), '舊社團的搬移操作仍在經典版');
       t.ok(!/[他她]/.test(strs(k4).replace(/其他/g, '')), '新的文字沒有「他／她」');
       t.ok(/an-club\.js\?v=20261222myday/.test(fs.readFileSync(path.join(t.root, 'os/Angel.html'), 'utf8')), 'Angel.html 的 an-club.js 換了版本標籤');
     }

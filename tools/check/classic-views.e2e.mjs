@@ -1,8 +1,9 @@
 import {localBrowser} from './browser-fixture.mjs'
+import {verifyClassicSocial,seedClassicSocial} from './classic-social.mjs'
 import assert from 'node:assert/strict'
 // Only use this temporary loopback profile. Normal WOS comes first. For
 // the fallback routes, detach the shell which otherwise redirects them.
-let standalone=false, denied=true, inject=false, unblock
+let standalone=false, denied=true, offlineSocial=true, inject=false, unblock
 const hold=new Promise(resolve=>{unblock=resolve})
 const requests=[],errors=[]
 async function serve(req,res,path){
@@ -21,7 +22,7 @@ async function serve(req,res,path){
         source.replace('function uHA() {','function uHA() { if (window.interruptJournal) throw new Error("fixture");'))
       return true
     }
-    if(denied && path.endsWith('characters.mjs')){
+    if(denied && path.endsWith('characters.mjs') || offlineSocial && path.endsWith('social.mjs')){
       res.writeHead(503,{'Content-Type':'text/plain'}).end('interrupted')
       return true
     }
@@ -158,6 +159,14 @@ try {
   assert.deepEqual(errors,[])
   console.log('PASS',i,'classic routes, cold WOS, lazy loading, late resolution and explicit retry')
 
+  await seedClassicSocial(page)
+  await go('/feed/me')
+  await page.waitForSelector('#root .yw-view-state[role=alert]')
+  offlineSocial=false
+  await retry()
+  await verifyClassicSocial(page,go,matches)
+  assert.deepEqual(requests.slice(4),['social.mjs','social.mjs'])
+  assert.deepEqual(errors,[])
   // Inject a view-only rendering fault in a separate page. Recovery must
   // not reload the session or reconstruct the app around it.
   inject=true

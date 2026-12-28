@@ -269,8 +269,9 @@ module.exports = async function (t) {
 
   t.section('社團清單的人數照實標示');
   {
-    t.ok(src.includes('(r.residents ?? r.members).length, " 位虛構居民"'), '「N 位虛構居民」，只數還在的居民');
-    t.ok(!/members\.length, " 位 AI"/.test(src), '不再把成員數寫成「N 位 AI」');
+    const classic=fs.readFileSync(path.join(t.root, 'os/classic/social.mjs'), 'utf8');
+    t.ok(classic.includes('(r.residents ?? r.members).length, " 位虛構居民"'), '「N 位虛構居民」，只數還在的居民');
+    t.ok(!/members\.length, " 位 AI"/.test(classic), '不再把成員數寫成「N 位 AI」');
     const e = mkApp();
     e.db.run('INSERT INTO angel_clubs(id, data, joined, builtin, created_at) VALUES(?,?,1,0,?)', 'club_mix', JSON.stringify({ name: '混合', desc: '', emoji: '✨', color: '#B9A6FF', members: ['n_artist', 'np_deleted'] }), 2);
     const mix = F.mg(e).find((c) => c.id === 'club_mix');
@@ -281,7 +282,7 @@ module.exports = async function (t) {
     t.eq(F.mg(e).find((c) => c.id === 'club_mix').lastSample, true, '最後一句是以前的範本句：訊息中心的預覽標「範例」');
     e.db.run('INSERT INTO angel_club_msgs(id, club_id, author_type, author_id, content, created_at) VALUES(?,?,?,?,?,?)', 'm2', 'club_mix', 'user', 'user', TPL[0], 6);
     t.eq(F.mg(e).find((c) => c.id === 'club_mix').lastSample, false, '你自己說的同一句不標「範例」');
-    t.ok(src.includes('a.lastSample && o.jsx("span", { className: "an-tag"'), '訊息中心的群聊預覽會顯示「範例」標籤');
+    t.ok(classic.includes('a.lastSample && o.jsx("span", { className: "an-tag"'), '訊息中心的群聊預覽會顯示「範例」標籤');
     t.ok(!/function yUA\(/.test(src), '只寫範本句的補發函式已移除');
     t.eq(memberNames('g_angel').length, 3, '內建社團的成員都找得到（虛構居民）');
   }
