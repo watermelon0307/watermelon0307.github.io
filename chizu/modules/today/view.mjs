@@ -8,7 +8,6 @@ import { usePane } from '../../core/router.mjs';
 import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
 import { Btn, IconBtn, menu, confirm, toast, useNow, cx, Card, headEnd, Start, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
 import { booting, tiny } from '../../shell/state.mjs';
-import { AskLine } from '../../shell/ask.mjs';
 import { aiReady } from '../../ai/providers.mjs';
 import { usePlace } from '../../ai/context.mjs';
 import { briefText, briefLine, counts, saved, rewrite, readAloud } from './brief.mjs';
@@ -45,8 +44,7 @@ export default function Today({ query }) {
   return html`<div class=${cx('cz-page td', edit && 'has-foot')}><div class="cz-pb cz-scroll"><div class="td-in">
     <header class="td-h">${leave.value && pane.id === 'main' && isPhone.value ? html`<${LeaveBtn} />` : html`<${Start} />`}<div><p>${fmtDate(today())}</p><h1>我的今日</h1></div>${!small && !edit && look('style') === 'journal' && html`<${Stuck} hour=${hour} />`}${small ? headEnd.value && html`<${headEnd.value} />` : !edit && html`<span class="td-h-a">${pane.size !== 'narrow' && html`<${Btn} size="s" kind="plain" icon=${L.icon} iconEnd="caret-down" onClick=${(e) => menu(e.currentTarget, pick(), { title: '佈局' })}>${L.name}</${Btn}>`}<${Btn} size="s" onClick=${() => setEdit(true)}>編輯佈局</${Btn}><${IconBtn} n="dots-three" label="首頁的更多" onClick=${more} />${show.ask === false && headEnd.value && html`<${headEnd.value} />`}</span>`}</header>
     ${edit && html`<${EditPanel} layout=${L} />`}
-    ${small && !edit && html`<${AskLine} bare />`}
-    ${!small && !edit && show.ask !== false && html`<${AskCard} text=${text} busy=${busy} hour=${hour} />`}
+    ${!edit && (small || show.ask !== false) && html`<${AskCard} compact=${small} text=${text} busy=${busy} hour=${hour} />`}
     ${!small && !edit && show.nums && html`<${Counters} />`}
     ${!edit && html`<${Welcome} />`}
     <${Board} layout=${L} edit=${edit} />

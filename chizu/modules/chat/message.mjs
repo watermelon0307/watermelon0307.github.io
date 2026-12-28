@@ -42,7 +42,7 @@ const TRY = ['明天下午三點和小安開會', '每週三晚上八點複習�
 function Help({ s }) { return html`<div class="ch-help"><div class="cz-chips">${TRY.map((t) => html`<${Chip} key=${t} onClick=${() => s.send(t)}>${t}</${Chip}>`)}</div><${Btn} size="s" kind="plain" icon="plugs-connected" onClick=${() => go('#/ai/models')}>接上 AI 模型</${Btn}></div>`; }
 
 function Extract({text}){
-  if(!text || !isOn('ledger') || !/(?:\d+(?:[.,]\d+)?\s*(?:元|塊|圓|円|원)|[$＄¥￥€₩]\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車|退款|退費|退回|刷退|轉帳|轉賬|转账|提領|提款|還款|refund|transfer|返金|환불).{0,36}\d)/i.test(text.normalize('NFKC')))return null;
+  if(!text || !isOn('ledger') || !/(?:(?:\d+(?:[.,]\d+)?|[零〇一二兩两三四五六七八九十百千萬万]{1,18})\s*(?:元|塊|块|圓|円|원)|(?:[總总]共|一共|[合總总小][計计]|共[計计]|total)\s*[:：]?\s*[\d一二兩两三四五六七八九十百千萬万]|[$＄¥￥€₩]\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車|退款|退費|退回|刷退|轉帳|轉賬|转账|提領|提款|還款|refund|transfer|返金|환불).{0,36}\d)/i.test(text.normalize('NFKC')))return null;
   const owner=me.value.id;
   const valid=()=>owner===me.peek().id && isOn('ledger');
   const extract=async()=>{

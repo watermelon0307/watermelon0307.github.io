@@ -9,7 +9,7 @@ import { mailProviders,receiptLetters,openReceiptLetter } from './letters.mjs';
 import { today } from '../../core/time.mjs';
 import { shut, ready } from './lock.mjs';
 import { readMail, maxMail, receiptRow } from './receipt-inbox.mjs';
-import { readMany,dateProblem } from './read.mjs';
+import { readEntries,dateProblem } from './read.mjs';
 import {NoticePicker} from './notice-picker.mjs';
 import {notificationRow} from './notice-model.mjs';
 import { openBatch } from './capture.mjs';
@@ -64,12 +64,12 @@ function Inbox({initial,initialText,allowed,signal,close}) {
   }
   const review=async()=>{
     if(!allowed()||busy)return;
-    let rows=[];
+    let rows=[],totals;
     if(source==='chat'){
       if(text.length>2400){status('請選取 2,400 字以內的對話，分段確認。');return;}
       const invalid=dateProblem(text);
       if(invalid){status(invalid);return;}
-      rows=readMany(text);
+      ({rows,totals}=readEntries(text));
     }else{
       const receipt=source==='notice'?notificationRow(text,L.base()):receiptRow(text,L.base());
       if(!receipt){status('沒有找到明確的已付款總額。請核對是否為待付款或退款，或改用手動記帳。');return;}
@@ -78,7 +78,7 @@ function Inbox({initial,initialText,allowed,signal,close}) {
     rows=rows.filter(x=>x.amount>0);
     if(!rows.length){status('沒有找到可記帳的交易。請核對日期、用途與金額。');return;}
     if(rows.length>60){status('一次最多核對 60 筆。請縮小選取範圍或匯入帳單。');return;}
-    const done=await openBatch(rows,{signal,origin:source,title:'核對 '+rows.length+' 筆交易',say:'未標示日期時使用今天。請先核對日期、金額和帳戶。',preview:true});
+    const done=await openBatch(rows,{signal,totals,origin:source,title:'核對 '+rows.length+' 筆交易',say:'未標示日期時使用今天。請先核對日期、金額和帳戶。',preview:true});
     if(done)close(done);
   };
   return html`<div class="le-main le-incoming">

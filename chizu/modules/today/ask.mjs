@@ -16,10 +16,11 @@ export const keysAble = () => quickList().filter((q) => q.act), keysOn = () => {
 export const flipKey = (id) => { const l = keysOn().map((q) => q.id); settings.set('today.keys', l.includes(id) ? l.filter((x) => x !== id) : [...l, id]); };
 // 同時開兩欄時，卸下其中一張輸入卡不能讓另一張旁邊又冒出懸浮按鈕。
 const visibleCards=new Set();
-export function AskCard({ text, busy, hour }) {
-  const list = keysOn(), late = hour >= 22 || hour < 5, night = late && isDark.value, mood = asking.value || (busy ? 'work' : late ? 'sleep' : 'idle');
+export function AskCard({ text, busy, hour, compact = false }) {
+  const list = compact ? [] : keysOn(), late = hour >= 22 || hour < 5, night = late && isDark.value, mood = asking.value || (busy ? 'work' : late ? 'sleep' : 'idle');
   const box=useRef();
   useLayoutEffect(()=>{
+    if(compact)return;
     const node=box.current;
     let active=true;
     const show=visible=>{
@@ -34,7 +35,11 @@ export function AskCard({ text, busy, hour }) {
     },{threshold:[0,.35]});
     io.observe(node);
     return ()=>{active=false;io.disconnect();show(false);};
-  },[]);
-  return html`<section class="td-ask" ref=${box}><div class="td-ask-t"><h2>${wish(hour)}</h2><p class=${busy ? 'is-busy' : ''} aria-live="polite">${text || '交給芝芝幫你整理。'}</p></div>${mascotOn() && html`<button type="button" class=${cx('td-cat', night && 'is-night')} aria-label="和芝芝說話" onClick=${() => callAI()}>${night && !asking.value && !busy ? html`<${Art} scene="night" size=${118} />` : html`<${Chizu} pose="peek" mood=${mood} size=${132} />`}</button>`}<${AskLine} bare />
+  },[compact]);
+  // 轉向、縮放或鍵盤收起時保留同一個輸入列，避免中斷已開啟的交易核對。
+  return html`<section class=${compact?'td-ask-line':'td-ask'} ref=${box}>
+    ${!compact && html`<div class="td-ask-t"><h2>${wish(hour)}</h2><p class=${busy ? 'is-busy' : ''} aria-live="polite">${text || '交給芝芝幫你整理。'}</p></div>`}
+    ${!compact && mascotOn() && html`<button type="button" class=${cx('td-cat', night && 'is-night')} aria-label="和芝芝說話" onClick=${() => callAI()}>${night && !asking.value && !busy ? html`<${Art} scene="night" size=${118} />` : html`<${Chizu} pose="peek" mood=${mood} size=${132} />`}</button>`}
+    <${AskLine} key="line" bare />
     ${list.length > 0 && html`<div class=${cx('td-keys', list.length < 5 && 'is-few')}>${list.map((q) => html`<button type="button" key=${q.id} class="td-key" onClick=${() => startQuick(q.id, { date: today() })}><${Icon} n=${q.icon} />${q.act}</button>`)}</div>`}</section>`;
 }

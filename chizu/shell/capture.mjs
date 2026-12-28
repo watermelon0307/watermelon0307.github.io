@@ -36,8 +36,11 @@ async function read(text, as, { date, files = [] } = {}) {
   if (lines.length > 1 && !q && booting.peek()) return wait;
   const { plan, blockedWriting, checkEntry } = await import('../ai/rules.mjs');
   if (!q && blockedWriting?.(text)) return wait;
-  const entry = !q && await checkEntry(text);
-  if (entry) return { ...wait, waiting: false, ...entry };
+  const entry = (!q || q.review) && await checkEntry(text);
+  if (entry) {
+    const preview = entry.stated ? await entry.review.preview?.([], { text, date }) : null;
+    return { ...wait, waiting: false, ...entry, preview };
+  }
   const all = await plan(text, ctx), make = all.filter(p => p.tool.perm === 'create' && p.score >= 0.6);
   if (lines.length > 1 && make.length && !make.some(p => p.text === text)) {
     const covered = new Set(make.map(p => p.line));
