@@ -607,24 +607,36 @@
       if (!visible || !Number.isFinite(start) || start<0 || start>performance.now()+1 || !Number.isSafeInteger(id)) return;
       const row=inst.state.threads[who]?.find(m=>m.id===id);
       if (row?.from!=='me' || !row.operationId || row.srv) return;
-      const round=visit;
+      watchBubble(who,id,start,false);
+    };
+    inst.__measureReply = function (who, id, stamp) {
+      if (!visible || document.hidden || !inChat() || inst.state.who!==who || !S.atLatest() ||
+          !Number.isFinite(stamp) || !Number.isSafeInteger(id)) return;
+      const start=stamp-performance.timeOrigin;
+      if (!Number.isFinite(start) || start<0 || start>performance.now()+1) return;
+      watchBubble(who,id,start,true);
+    };
+    function watchBubble(who,id,start,reply) {
+      const round=visit, mounted=reply ? performance.now() : start;
+      const selector=(reply ? '.cr-their' : '.cr-mine')+' .xp-bub[data-xmid="'+id+'"]';
       let tries=0;
       function measure() {
-        if (round!==visit || !visible || document.hidden || !inChat() || inst.state.who!==who) return;
-        const el=listEl(), bubble=el?.querySelector('.cr-mine .xp-bub[data-xmid="'+id+'"]');
+        if (round!==visit || !visible || document.hidden || !inChat() || inst.state.who!==who ||
+            (reply && !S.atLatest())) return;
+        const el=listEl(), bubble=el?.querySelector(selector);
         if (bubble) {
           const r=bubble.getBoundingClientRect(), bounds=el.getBoundingClientRect();
           // For a message taller than the viewport the last line must be visible.
           if (r.height && bounds.height && r.bottom>bounds.top && r.bottom<=bounds.bottom+1 &&
               (r.top>=bounds.top-1 || r.height>bounds.height)) {
-            try { window.top.WarmthFluid?.note('send-visible',performance.now()-start); } catch {}
+            try { window.top.WarmthFluid?.note(reply ? 'reply-visible' : 'send-visible',performance.now()-start); } catch {}
             return;
           }
         }
-        if (++tries<8 && performance.now()-start<5000) requestAnimationFrame(measure);
+        if (++tries<8 && performance.now()-mounted<5000) requestAnimationFrame(measure);
       }
       requestAnimationFrame(measure);
-    };
+    }
 
     // 同一對話可接續上次閱讀，明確跳轉優先於自動復原
     var snap = { who: undefined, view: undefined };

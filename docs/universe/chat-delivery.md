@@ -23,3 +23,22 @@ CHECK_WEBKIT=1 ROOM_CASE=first node tools/perf-test/chat-recovery.e2e.mjs
 「下一幀」是第一次在 `requestAnimationFrame` 讀到對應的聊天文字。它無法測量螢幕實際發光時間。測試使用 390 × 844 的瀏覽器視窗。WebKit 的取樣間隔波動較大，還需在實機驗證。開放中就送出第一行的案例可能在測試提供方結束之前就讀到文字，因此相對時間可能為負。
 
 不包含使用者設定的連發等待、提示詞組裝、網路往返或模型推理。效能面板的「模型首字」從模型呼叫計時，口徑不同。
+
+## 1.8.2 的本機診斷
+
+從「我的 → 外觀與主題 → 性能與流暢度」展開診斷。面板只列出有樣本的項目，最近 240 筆個別統計。
+
+- 「私聊請求準備」記錄一般私聊開始準備角色、記憶及上下文到呼叫模型之間的時間。如果有前置工具也算在內。
+- 「模型首字」從呼叫服務開始，沿用原本模型請求的計時方式。
+- 「私聊首則回覆可見」從開始準備這一輪起算，直到目前視窗在繪製前確認第一個文字氣泡進入訊息區。只看第一則，多氣泡不會重複計。瀏覽舊訊息、離開聊天室、背景分頁或未看到文字都可能沒有可見樣本。
+- 「私聊送出至氣泡可見」測的是自己按下發送或 Enter 後的本機氣泡，與角色回覆分開計算。
+
+新私聊計時不包括刻意的連發等待、手動繼續、重新生成、教學及示範對話。這幾個指標的樣本數和起點不同，請勿直接相加或相減。時間戳只在當次本機事件傳遞，訊息和記憶不會寫入時間戳。診斷報告只列數值統計。
+
+在預設 CPU 速度下可直接用兩個引擎測試。WebKit 用觸控面板的兩倍像素密度，逐次核對可信的 touchend 和 click。Playwright 觸控模擬不能代替 iPhone 實機驗收。若需 CPU 降速，請使用 Chromium。
+
+```sh
+ROOM_CASE=display DISPLAY_COUNT=40 node tools/perf-test/chat-recovery.e2e.mjs
+CHECK_WEBKIT=1 ROOM_CASE=display DISPLAY_COUNT=40 DISPLAY_TOUCH=1 node tools/perf-test/chat-recovery.e2e.mjs
+node tools/perf-test/fluid.e2e.mjs
+```

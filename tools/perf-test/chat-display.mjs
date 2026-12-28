@@ -34,8 +34,10 @@ export async function verifyDisplay(page,frame) {
       return row;
     };
   },history);
-  const cdp=await page.context().newCDPSession(page);
-  await cdp.send('Emulation.setCPUThrottlingRate',{rate:cpu});
+  // The default rate needs no DevTools instrumentation. Keep this path
+  // portable to WebKit, and require Chromium for explicit CPU throttling.
+  const cdp=cpu>1 ? await page.context().newCDPSession(page) : null;
+  await cdp?.send('Emulation.setCPUThrottlingRate',{rate:cpu});
   await frame.evaluate(async()=>{
     await WOS.api('/api/conversations/room_1',{method:'PUT',body:{settings:{burst:'manual'}}});
     await WOS.instance().__threadReady(WOS.instance().state.who);
@@ -47,7 +49,10 @@ export async function verifyDisplay(page,frame) {
   const touch=process.env.DISPLAY_TOUCH==='1';
   if(touch){
     assert.equal(phases,false,'Do not mix phase diagnostics into the touch measurements');
-    assert.ok(await page.evaluate(()=>navigator.maxTouchPoints>0 && devicePixelRatio===2));
+    // WebKit on Linux can report zero maxTouchPoints in a touch context.
+    // Require the coarse 2x viewport and actual trusted touchend below.
+    assert.ok(await page.evaluate(()=>devicePixelRatio===2 && matchMedia('(pointer:coarse)').matches &&
+      (navigator.maxTouchPoints>0 || 'ontouchend' in window)));
   }
   if(phases) await frame.evaluate(()=>{
     window.displayPhases=({list,find,start})=>{
@@ -88,7 +93,7 @@ export async function verifyDisplay(page,frame) {
         // and browser-generated click can have different timestamps.
         let released;
         if(touch)send.addEventListener('touchend',event=>{
-          if(event.isTrusted)released=event.timeStamp;
+          if(event.isTrusted && event.changedTouches?.length===1)released=event.timeStamp;
         },{once:true,capture:true,passive:true});
         send.addEventListener('click',event=>{
           const start=event.timeStamp;
@@ -168,7 +173,7 @@ export async function verifyDisplay(page,frame) {
   }
   const reads=await page.evaluate(()=>localReads);
   assert.equal(reads.length,count);
-  await cdp.detach();
+  await cdp?.detach();
   const plan=await page.evaluate(()=>lookupPlan());
   if(!baseline)assert.match(plan.join(' '),/USING INDEX idx_messages_cid/);
   const legacy=await frame.evaluate(async()=>{

@@ -1383,7 +1383,10 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         inst.__finishReveal(key);
         revealText(key, m, mm);
         if (mm.from === 'npc') stopTyping(m.conversationId,ev.generation);
-        inst.push(key, [mm]);
+        const added = inst.push(key, [mm]);
+        if (mm.from === 'npc' && ev.replyStartedAt && m.kind === 'text' && !mm.type && mm.text) {
+          inst.__measureReply?.(key, added?.[0]?.id, ev.replyStartedAt);
+        }
         if (mm.from === 'npc' && inst.state.typing === key && !inst.__isTyping(key)) inst.setState({ typing: null });
         orderKeys(); W.refresh();
         if (inst.state.view === 'chat' && inst.state.who === key) W.api('/api/conversations/' + encodeURIComponent(m.conversationId) + '/read', { body: {} }).catch(function () {});

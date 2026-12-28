@@ -73,7 +73,7 @@
   let merged=0, reads=0;
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|home)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|reply-prepare|reply-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);

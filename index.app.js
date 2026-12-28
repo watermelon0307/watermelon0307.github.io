@@ -18901,7 +18901,11 @@ function Et(e, A) {
   const t = Ze("m_"), i = e.db.get("SELECT MAX(created_at) t FROM messages WHERE conversation_id = ?", A.conversationId)?.t ?? 0, n = Math.max(A.at ?? e.now().getTime(), i + 1);
   e.db.run("INSERT INTO messages(id, conversation_id, turn_id, variant, sender, kind, content, meta, created_at) VALUES(?,?,?,?,?,?,?,?,?)", t, A.conversationId, A.turnId ?? null, A.variant ?? 0, A.sender, A.kind ?? "text", A.content, JSON.stringify(A.meta ?? {}), n), e.db.run("UPDATE conversations SET last_message_at = ? WHERE id = ?", n, A.conversationId), A.sender === "user" && e.db.run("UPDATE conversations SET last_read_at = ? WHERE id = ?", n, A.conversationId);
   const s = ea(e.db.get("SELECT * FROM messages WHERE id = ?", t));
-  e.bus.publish({ type: "message", message: s, generation: A.ywGeneration });
+  // Ephemeral time reference for the visible frame only. Never attach
+  // performance information to a stored/synced message or its metadata.
+  const event = { type: "message", message: s, generation: A.ywGeneration };
+  if (Number.isFinite(A.replyStartedAt)) event.replyStartedAt = A.replyStartedAt;
+  e.bus.publish(event);
   // Non-final prose checkpoints are not separate translatable bubbles.
   if (!A.ywGeneration) ywNL.et1(e, s, pa, ea);
   return s;
@@ -35921,6 +35925,7 @@ function ywMfSaid(list) {
   return said.join("\n");
 }
 async function Ul(e, A) {
+  const replyStart = A.live && globalThis.WarmthFluid ? performance.now() : null;
   const { conv: t, character: i } = A, n = e.data.tuning.chat, s = ot(e.db), a = s.nickname || s.name || "你", ywIso = t.type === "direct" && t.settings.noRecall === true, r = A.ywVisit ? "chat" : t.settings.mode ?? (t.type === "story" ? "novel" : "chat"), g = n.modes[r], I = A.turnId ?? A.burstTurn?.id ?? Ze("t_"), C = A.variant ?? 0;
   const contact = A.contact;
   if (contact && !contact.current()) return [];
@@ -36159,6 +36164,14 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
         ywFin = vA;
       };
       ywHud?.update("connecting");
+      // One sample per new, interactive text turn. Exclude the intentional
+      // multi-send wait, offline examples, retries and manual continuations.
+      if (mA.style.liveReply && replyStart != null && !A.turnId && !A.burstTurn?.resume && !A.mock && f.name !== "mock") {
+        try {
+          globalThis.WarmthFluid?.note("reply-prepare", performance.now() - replyStart);
+          if (!document.hidden) mA.replyStartedAt = performance.timeOrigin + replyStart;
+        } catch {}
+      }
       rA = await transport.stream({ system: ywChatSystem, context: x, messages: m, maxTokens: g.maxTokens, purpose: "chat", fast: !i.data.deepThinking, mock: _, tools: b, deepThinking: i.data.deepThinking, ywWid, ywLen:replyPlan.id, ywConversation: t.id }, ywJoinFeed ? ywJoinFeed.push : ywOnTxt, V);
       if (permit && !permit.current()) return nA;
       commitWorld?.();
@@ -37540,7 +37553,9 @@ class IRA {
     this.style.gen && (t === "text" || t === "voice") && !i.gen && (i = { ...i, gen: this.style.gen });
     const ywV = this.style.ywVisit;
     ywV && (t === "text" || t === "voice") && (i = { ...i, visit: { id: ywV.id, host: ywV.host, guest: ywV.guest, hn: ywV.hn, gn: ywV.gn, who: this.sender } });
-    const n = Et(this.ctx, { conversationId: this.convId, sender: this.sender, kind: t, content: A, meta: i, turnId: this.turnId, variant: this.variant });
+    const started = t === "text" ? this.replyStartedAt : undefined;
+    const n = Et(this.ctx, { conversationId: this.convId, sender: this.sender, kind: t, content: A, meta: i, turnId: this.turnId, variant: this.variant, replyStartedAt: started });
+    if (started) this.replyStartedAt = undefined;
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
   // A later fragment can retract a draft (ywSkip). Keep the original

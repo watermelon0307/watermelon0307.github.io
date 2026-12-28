@@ -72,6 +72,9 @@ window.WarmthI18n.extend({
     'fluid.chat-render': {'zh-Hant': '聊天清單組裝', 'zh-Hans': '聊天清單組裝', 'ja': 'チャット描画', 'ko': '채팅 렌더링', 'en': 'Chat list build'},
     'fluid.stream': {'zh-Hant': '串流顯示', 'zh-Hans': '流式显示', 'ja': 'ストリーム表示', 'ko': '스트림 표시', 'en': 'Stream display'},
     'fluid.input': {'zh-Hant': '輸入至下一幀', 'zh-Hans': '输入至下一帧', 'ja': '入力から次のフレーム', 'ko': '입력 후 다음 프레임', 'en': 'Input to next frame'},
+    'fluid.reply-prepare': {'zh-Hant': '私聊請求準備', 'zh-Hans': '私聊请求准备', 'ja': '返信リクエストの準備', 'ko': '개인 대화 요청 준비', 'en': 'Direct chat preparation'},
+    'fluid.reply-visible': {'zh-Hant': '私聊首則回覆可見', 'zh-Hans': '私聊首条回复可见', 'ja': '最初の返信が見えるまで', 'ko': '첫 답장 표시까지', 'en': 'Time to first visible reply'},
+    'fluid.reply-help': {'zh-Hant': '從開始處理新私聊起算，排除連發等待。準備時間算到送出模型請求，首則可見則算到第一個文字氣泡出現在目前聊天室。閱讀舊訊息時不計入可見樣本。', 'zh-Hans': '从开始处理新私聊起算，排除连发等待。准备时间算到发出模型请求，首条可见则算到第一个文字气泡出现在当前聊天室。阅读旧消息时不计入可见样本。', 'ja': '連投の待ち時間は含みません。処理開始からモデルへの送信までと、現在のチャットで最初の返信が見えるまでを計測します。履歴の閲覧中は表示時間を記録しません。', 'ko': '연속 전송 대기 시간은 제외합니다. 처리 시작부터 모델 요청까지와 현재 대화에서 첫 답장이 보일 때까지를 측정합니다. 이전 메시지를 읽는 중에는 표시 시간을 기록하지 않습니다.', 'en': 'Both times start after message batching. Preparation ends when the model request starts. Visibility ends when the first text bubble enters the current chat viewport. Reading older messages excludes that reply from the visibility sample.'},
     'fluid.send-visible': {'zh-Hant': '私聊送出至氣泡可見', 'zh-Hans': '私聊发送至气泡可见', 'ja': '送信から吹き出し表示', 'ko': '개인 메시지 표시 시간', 'en': 'Send to visible bubble'},
     'fluid.send-help': {'zh-Hant': '從按下傳送或 Enter 到文字氣泡進入畫面。僅統計本次開啟後最近 240 筆可見樣本。', 'zh-Hans': '从按下发送或 Enter 到文字气泡进入画面。仅统计本次打开后最近 240 条可见样本。', 'ja': '送信ボタンまたは Enter を押してから本文が画面に入るまで。今回の起動中に表示された直近 240 件が対象です。', 'ko': '전송 버튼이나 Enter를 누른 시점부터 텍스트 말풍선이 보일 때까지 측정합니다. 이번 세션에서 표시된 최근 240건을 집계합니다.', 'en': 'From pressing Send or Enter until the text bubble enters the viewport. Includes up to 240 visible samples from this session.'},
     'fluid.interaction': {'zh-Hant':'互動 ≥40','zh-Hans':'交互 ≥40',ja:'操作 ≥40',ko:'입력 ≥40',en:'Events ≥40'},
@@ -301,7 +304,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','ttft','db','chat-render','stream','input','send-visible','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
@@ -317,6 +320,7 @@ export function openPanel() {
           <div><b>P95 · ${delivery.p95} ms</b><span>&gt;100 ms · ${delivery.over100} / ${delivery.n}</span></div>
           <p>${t('send-help')}</p>
         </section>` : ''}
+        ${data['reply-prepare'] || data['reply-visible'] ? `<p>${t('reply-help')}</p>` : ''}
         <table><thead><tr><th scope="col">ms</th><th scope="col">n</th><th scope="col">P50</th><th scope="col">P95</th><th scope="col">P99</th></tr></thead>
         <tbody>${rows.join('')}</tbody></table>`;
       if (data.startup) {
