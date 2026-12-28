@@ -1,7 +1,6 @@
 /* 我的 → 虹幣錢包：餘額和常用的四個入口。數字只認餘溫官方帳號回來的，讀不到就說讀不到。 */
 export function mount(el, ctx) {
   const { W, H, T } = ctx, { esc, line } = H;
-  let w = null, st = '', turn = 0;
   el.innerHTML = '<section class="gc me-bal"><small>' + esc(T('me.w.bal')) + '</small><b></b><small class="s" role="status"></small><div class="me-act"><button type="button" class="me-btn p" data-g="topup">' + esc(T('me.w.top')) + '</button><button type="button" class="me-btn" data-g="code">' + esc(T('me.w.code')) + '</button></div></section>';
   const go = (h) => (b) => W.go('Store.html#' + h, b), card = document.createElement('div');
   card.className = 'gc';
@@ -13,24 +12,28 @@ export function mount(el, ctx) {
   el.append(card);
   el.querySelector('.me-act').addEventListener('click', (e) => { const b = e.target.closest('[data-g]'); if (b) go(b.dataset.g)(b); });
   const num = (n) => Math.round(n).toLocaleString('en-US');
+  const check = document.createElement('button');
+  check.type = 'button';
+  check.className = 'me-btn';
+  check.dataset.balanceCheck = '';
+  check.addEventListener('click', () => H.balance.read(true));
+  el.querySelector('.me-act').append(check);
   function paint() {
-    const O = H.official(), on = !!(O && O.signedIn), c = w ? w.coins : H.coins(), s = el.querySelector('.s'), p = H.plan();
-    el.querySelector('.me-bal > b').textContent = c == null ? '—' : num(c); el.querySelector('.me-bal').classList.toggle('no', c == null);
-    s.textContent = !on ? T('me.w.out') : st === 'bad' ? T('me.w.fail') : w && Number.isFinite(w.paid) && Number.isFinite(w.bonus) ? T('me.w.split', { a: num(w.paid), b: num(w.bonus) }) : st === 'load' ? T('me.load') : '';
+    const w = H.balance.snapshot(), st = w.status, c = w.coins;
+    const on = H.official()?.signedIn && W.isCurrentProfile?.() !== false;
+    const s = el.querySelector('.s'), p = H.plan();
+    el.querySelector('.me-bal > b').textContent = c == null ? '—' : num(c);
+    el.querySelector('.me-bal').classList.toggle('no', c == null);
+    check.disabled = !on || st === 'load';
+    check.textContent = T(st === 'bad' ? 'me.retry' : 'me.w.check');
+    if (!on) s.textContent = T('me.w.out');
+    else if (st === 'bad') s.textContent = T('me.w.fail');
+    else if (st === 'pending') s.textContent = T('me.w.pending');
+    else if (st === 'load') s.textContent = T('me.load');
+    else s.textContent = w.paid == null ? '' : T('me.w.split', { a: num(w.paid), b: num(w.bonus) });
     H.say(card.querySelector('[data-wos="w-plan"]'), p ? T('me.member.now', { n: p }) : T('me.member.s'));
   }
-  async function load() {
-    const t = ++turn, O = H.official();
-    if (!O || !O.signedIn || !O.wallet) { w = null; st = ''; paint(); return; }
-    if (!w) st = 'load';
-    paint();
-    let r = null; try { r = await O.wallet(); } catch (e) { r = null; }
-    if (t !== turn) return;
-    if (r) w = r;
-    st = r ? '' : 'bad';
-    paint();
-  }
-  W.listenHost('yw-official-account', () => { w = null; load(); });
+  document.addEventListener('me:balance', paint);
   paint();
-  return { show: load };
+  return { show() { H.balance.read(); paint(); } };
 }

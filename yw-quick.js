@@ -458,12 +458,12 @@
     W.busy=task;
     return task;
   }
-  window.addEventListener('yw-len-paid',function(e){
+  function onBalanceReceipt(e){
     if(!alignWallet())return;
-    var d=e.detail||{}, rc=Number(d.rc), coins=Number(d.coins);
+    var d=e.detail||{}, chat=e.type==='yw-len-paid', rc=chat?Number(d.rc):0, coins=Number(d.coins);
     var settled=(typeof d.coins==='number' || (typeof d.coins==='string' && /^\d+$/.test(d.coins))) &&
       Number.isSafeInteger(coins) && coins>=0;
-    if(!settled && !(Number.isSafeInteger(rc) && rc>0))return;
+    if(chat && !settled && !(Number.isSafeInteger(rc) && rc>0))return;
     ++receipt;
     if(Number.isSafeInteger(rc) && rc>0){
       var h=here();
@@ -472,13 +472,18 @@
     }
     W.tx=null;
     if(settled){W.err='';setCoins(coins,true);}
-    else W.at=0;
+    else {
+      W.at=0;
+      if(!chat){W.coins=null;clearAmounts();}
+    }
     presentWallet();
-    if(walletView?.open || (!settled && (W.coins!=null || fc().on))){
+    if(walletView?.open || (!settled && !document.hidden && (W.coins!=null || fc().on))){
       if(W.busy)retryWallet=true;
       else sync(true);
     }
-  });
+  }
+  window.addEventListener('yw-len-paid',onBalanceReceipt);
+  window.addEventListener('yw-official-wallet-updated',onBalanceReceipt);
   window.addEventListener('yw-official-settlement-pending',function(){
     if(!walletOwner)return;
     ++receipt;retryWallet=false;

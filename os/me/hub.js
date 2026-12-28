@@ -100,12 +100,78 @@
   const official = () => { try { return host().YWOfficial || null; } catch (e) { return null; } };
   const PLAN = { free: '初見', lite: '晨曦', plus: '微光', twilight: '暮光', premium: '星語', pro: '星環', infinity: '無垠' };
   function plan() { const O = official(); try { return O && O.signedIn ? PLAN[O.tierCached()] || '' : ''; } catch (e) { return ''; } }
-  function coins() {
-    const O = official();
-    if (!O || !O.signedIn) return null;
-    let v = null; try { v = localStorage.getItem('warmth.coins'); } catch (e) { v = null; }
-    return v == null || !Number.isFinite(+v) ? null : Math.max(0, Math.round(+v));
-  }
+  // A single, read-only balance for the profile tile and the wallet pane.
+  // Legacy local points belong to other features. No wallet data on disk.
+  const balance = (() => {
+    const blank = status => ({ status, coins: null, paid: null, bonus: null });
+    let state = blank(''), stamp = 0, client, owner, epoch = 0, reading;
+    let visible = true, mounted = false, retired = false;
+    const account = () => W.draftOwner?.();
+    const valid = o => !retired && !!o && o.signedIn && W.isCurrentProfile?.() !== false;
+    const current = () => client === official() && owner === account() && valid(client);
+    function show(next) {
+      state = next;
+      document.dispatchEvent(new Event('me:balance'));
+    }
+    function clear(status = '') {
+      ++epoch;
+      reading = null;
+      stamp = 0;
+      client = official();
+      owner = account();
+      show(blank(status));
+    }
+    function read(force = false) {
+      mounted = true;
+      if (!current()) clear();
+      if (!visible || !W.live || !current() || !client.wallet || reading) return;
+      if (!force && state.status === 'pending') return;
+      const age = Date.now() - stamp;
+      if (!force && state.coins != null && age >= 0 && age < 15000) return;
+      const id = ++epoch;
+      const active = () => id === epoch && current();
+      const job = Promise.resolve().then(() => active() && visible ? client.wallet(40) : null)
+        .then(w => {
+          if (!active()) return;
+          if (!Number.isSafeInteger(w?.coins) || w.coins < 0) { clear('bad'); return; }
+          const split = Number.isSafeInteger(w.paid) && Number.isSafeInteger(w.bonus) &&
+            w.paid >= 0 && w.bonus >= 0 && w.paid + w.bonus === w.coins;
+          stamp = Date.now();
+          show({ status: '', coins: w.coins, paid: split ? w.paid : null, bonus: split ? w.bonus : null });
+        }, () => { if (active()) clear('bad'); })
+        .finally(() => { if (reading === job) reading = null; });
+      reading = job;
+      show({ ...state, status: 'load' });
+    }
+    function receipt(e) {
+      const value = e.detail?.coins;
+      const n = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+      if (!Number.isSafeInteger(n) || n < 0) {
+        if (e.type === 'yw-official-wallet-updated' || Number(e.detail?.rc) > 0) {
+          clear();
+          if (mounted) read();
+        }
+        return;
+      }
+      ++epoch;
+      reading = null;
+      client = official();
+      owner = account();
+      stamp = Date.now();
+      show({ ...blank(''), coins: n });
+    }
+    W.listenHost('yw-len-paid', receipt);
+    W.listenHost('yw-official-wallet-updated', receipt);
+    W.listenHost('yw-official-settlement-pending', () => clear('pending'));
+    W.listenHost('yw-official-account', () => clear());
+    W.onOwnerChange?.(() => { retired = true; clear(); });
+    W.onVisibility?.(on => {
+      visible = on;
+      if (on && mounted) read();
+    });
+    return { read, snapshot: () => current() ? state : blank('') };
+  })();
+  function coins() { return balance.snapshot().coins; }
 
   /** 畫出首頁。o：{ hub, open(分類), query(字)→結果列, idn(), prev() } */
   function build(o) {
@@ -153,8 +219,7 @@
       W.api('/api/an/space').then((r) => { if (ok() && r && r.account) { space = r; paint(); } }, () => { /* 顯示身份的名字 */ });
       if (window.WarmthAvatar) window.WarmthAvatar.profile().then((r) => { if (ok()) { photo = r.src || ''; paint(); } });
       if (window.WarmthChars) window.WarmthChars.list().then((l) => { if (ok() && l) { known = new Set(l.map(window.WarmthChars.key)); friends = l.filter((c) => !(c.data && c.data.blocked)).length; paint(); } });
-      const O = official();
-      if (O && O.signedIn && O.wallet) Promise.resolve(O.wallet()).then(() => { if (ok()) paint(); }, () => { /* 用上次的餘額 */ });
+      balance.read();
     }
 
     // ---------- 頭像：點一下看主頁，長按切換身份，點兩下回到上一個身份 ----------
@@ -217,11 +282,15 @@
       else if (a === 'idn') o.idn();
     });
 
-    window.addEventListener('storage', (e) => { if (!e.key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.(?:moments|favorites\.v1|coins|owned|badge\.show|local\.meav\.at))$/.test(e.key)) (/meav/.test(e.key || '') ? load : paint)(); });
+    window.addEventListener('storage', (e) => { if (!e.key || /(?:^|:)(?:yw\.idn|yowen_session|warmth\.(?:moments|favorites\.v1|owned|badge\.show|local\.meav\.at))$/.test(e.key)) (/meav/.test(e.key || '') ? load : paint)(); });
     window.addEventListener('warmth-badge', paint);
     try { const Y = idnApi(); if (Y && Y.on) W.bindHost(() => Y.on(load)); } catch (e) { /* 略過 */ }
     if (W.onOwnerChange) W.onOwnerChange(() => { mode = ''; friends = known = space = null; photo = ''; load(); });
     W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || /^(all|characters|user)$/.test(ev.scope))) setTimeout(load, 350); });
+    document.addEventListener('me:balance', () => {
+      const c = coins();
+      put($('[data-a="wallet"] small'), c == null ? T('me.wallet.s') : c.toLocaleString('en-US'));
+    });
     W.listenHost('yw-official-account', load);
     W.listenHost('yw-user-changed', load);
 
@@ -233,5 +302,5 @@
       select: (k) => { hub.querySelectorAll('.sh-cat').forEach((c) => c.setAttribute('aria-current', String(c.dataset.cat === k))); }
     };
   }
-  window.WarmthMe = { CATS, T, esc, icon, CHEV, line, say, knob, name, json, host, identity, face, feed, official, plan, coins, build };
+  window.WarmthMe = { CATS, T, esc, icon, CHEV, line, say, knob, name, json, host, identity, face, feed, official, plan, balance, coins, build };
 })();

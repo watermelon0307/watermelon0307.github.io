@@ -239,6 +239,8 @@
     ['me.w.use', '用量查詢|用量查询|利用状況|사용량|Usage'],
     ['me.w.out', '登入後才看得到餘額|登录后才看得到余额|ログインすると残高が見られます|로그인하면 잔액이 보여요|Sign in to see your balance'],
     ['me.w.login', '去登入|去登录|ログイン|로그인|Sign in'],
+    ['me.w.check', '核對|核对|更新|새로고침|Refresh'],
+    ['me.w.pending', '結算結果待確認，請稍後核對|结算结果待确认，请稍后核对|精算を確認中です。後で更新してください|정산 확인 중입니다. 잠시 후 새로고침하세요|Settlement pending. Refresh shortly.'],
     ['me.w.fail', '目前讀不到餘額|目前读不到余额|残高を読み込めません|잔액을 불러오지 못했어요|Balance unavailable']
   ], more = {};
   L.forEach(function (r) {

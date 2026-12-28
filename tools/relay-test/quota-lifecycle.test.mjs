@@ -7,7 +7,7 @@ import {setImmediate as tick} from 'node:timers/promises'
 const source=readFileSync(new URL('../../yw-official.js',import.meta.url),'utf8')
 const doc=new EventTarget()
 const events=new EventTarget()
-const timers=new Map(),polls=new Map(),requests=[]
+const timers=new Map(),polls=new Map(),requests=[],wallet=[]
 let serial=0,account='first',membership
 const deferred=()=>{
   let finish,fail
@@ -32,6 +32,13 @@ const env=vm.createContext({
   },
   fetch(input){
     if(typeof input==='string')return Promise.resolve(Response.json({ready:false}))
+    const route=new URL(input.url).pathname.split('/llm')[1]
+    if(['/wallet','/tasks/claim','/code'].includes(route)){
+      assert.equal(input.method,route==='/wallet'?'GET':'POST')
+      const entry={...deferred(),route}
+      wallet.push(entry)
+      return entry.promise
+    }
     assert.equal(input.method,'GET')
     assert.ok(input.url.endsWith('/quota'))
     // Some engines finish reading the body after the page has navigated.
@@ -124,3 +131,67 @@ assert.equal(JSON.parse(membership).userId,'second')
 assert.equal(api.tierCached(),'second')
 assert.ok(![...timers.values()].some(item=>item.ms===15000))
 console.log('PASS 31 readers, timeout during body, page exit, offline, identity change, foreground refresh')
+
+// A single statement can also serve the smaller, read-only balance
+// views. Only the requested number of rows may reach those callers.
+const entry=async (route,index)=>{
+  await tick()
+  assert.equal(wallet.length,index+1)
+  assert.equal(wallet[index].route,route)
+  return value=>wallet[index].finish(Response.json(value))
+}
+const ledger=coins=>({coins,tx:Array.from({length:200},(_,i)=>({i}))})
+const full=api.wallet(200)
+const small=api.wallet(40)
+assert.equal(api.wallet(1),small)
+;(await entry('/wallet',0))(ledger(900))
+assert.equal((await full).tx.length,200)
+assert.equal((await small).tx.length,40)
+assert.equal((await small).tx.at(-1).i,39)
+
+const receipts=[]
+events.addEventListener('yw-official-wallet-updated',e=>receipts.push(e.detail))
+const oldWallet=api.wallet(1)
+const late=await entry('/wallet',1)
+const credit=api.claimTask('checkin')
+;(await entry('/tasks/claim',2))({ok:true,coins:925,bonus:25,reward:25})
+await credit
+assert.deepEqual(JSON.parse(JSON.stringify(receipts)),[{coins:925}])
+const fresh=api.wallet(40)
+assert.notEqual(fresh,oldWallet)
+const latest=await entry('/wallet',3)
+late(ledger(900))
+await oldWallet
+assert.equal(api.wallet(40),fresh)
+latest(ledger(925))
+assert.equal((await fresh).coins,925)
+
+// A successful but older reply can invalidate, never supply a stale total.
+const change=api.redeemCode('fixture')
+const finish=await entry('/code',4)
+events.dispatchEvent(new CustomEvent('yw-len-paid',{detail:{coins:750,rc:175}}))
+finish({ok:true,coins:950})
+await change
+assert.deepEqual(receipts.slice(1),[null])
+const denied=api.claimTask('checkin').catch(e=>e.status)
+await entry('/tasks/claim',5)
+wallet[5].finish(Response.json({error:'already'},{status:409}))
+assert.equal(await denied,409)
+assert.equal(receipts.length,2)
+let pending=0
+events.addEventListener('yw-official-settlement-pending',()=>pending++)
+const ambiguous=api.claimTask('checkin').catch(e=>e.message)
+await entry('/tasks/claim',6)
+wallet[6].fail(new Error('disconnected'))
+assert.match(await ambiguous,/核對明細/)
+assert.equal(pending,1)
+assert.equal(receipts.length,2)
+const switching=api.claimTask('checkin').catch(e=>e.message)
+const afterSwitch=await entry('/tasks/claim',7)
+account='third'
+afterSwitch({ok:true,coins:1000})
+assert.match(await switching,/帳號已變更/)
+assert.equal(pending,1)
+assert.ok(![...timers.values()].some(item=>item.ms===30000))
+assert.equal(receipts.length,2)
+console.log('PASS statement reuse, reward freshness, concurrent receipts, failure and profile isolation')

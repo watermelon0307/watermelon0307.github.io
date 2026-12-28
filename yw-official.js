@@ -388,23 +388,73 @@
     if (j == null && r.status!==204) throw new Error('後端未傳回完整資料，請稍後核對。');
     return j;
   }
-  const walletReads=new Map();
-  // A post-settlement reader must not join a query started before the
-  // receipt. Existing readers keep their own account and revision guards.
-  for(const event of ['yw-len-paid','yw-official-settlement-pending'])
-    window.addEventListener(event,()=>walletReads.clear());
+  const walletReads = new Map();
+  let walletRevision = 0;
+  // A read started before a receipt must never service a new query.
+  // Leave the original promise to its caller, which guards its own view.
+  function newWalletRevision() {
+    ++walletRevision;
+    walletReads.clear();
+  }
+  for (const event of ['yw-len-paid','yw-official-settlement-pending','yw-official-wallet-updated'])
+    window.addEventListener(event, newWalletRevision);
+  // The order list is not a balance snapshot. A confirmed order may
+  // invalidate one, but its response must not supply a new total.
+  function recheckWallet() {
+    emit('yw-official-wallet-updated', null);
+  }
+  async function walletWrite(path, options) {
+    const account = checkAccount(), revision = walletRevision;
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 30000);
+    let result;
+    try {
+      result = await api(path, { ...options, signal: stop.signal });
+      if (stop.signal.aborted || result?.ok !== true) throw new Error('尚未確認交易結果，請先核對明細。');
+    } catch (error) {
+      // A transport failure is not a rejection by the ledger. Never retry
+      // the write here, or imply that the previous balance still holds.
+      if (ownsPage() && account === checkAccount() &&
+          (!error?.status || error.status >= 500 || error.status === 408)) {
+        state.quotaAt = 0;
+        emit('yw-official-settlement-pending', null);
+        throw new Error('交易結果未確認，請先核對明細。');
+      }
+      throw error;
+    } finally { clearTimeout(timer); }
+    if (!ownsPage() || account !== checkAccount()) throw new Error('帳號已變更，請重新查詢。');
+    state.quotaAt = 0;
+    // A concurrent receipt makes the order of the two balances unknown.
+    // Ask visible views to read again. Never treat a reward as chat usage.
+    const amount = result.coins;
+    if (revision === walletRevision && Number.isSafeInteger(amount) && amount >= 0)
+      emit('yw-official-wallet-updated', { coins: amount });
+    else recheckWallet();
+    return result;
+  }
   function wallet(n) {
     const limit=Math.min(200,Math.max(40,Math.floor(Number(n) || 40)));
     const owner=checkAccount();
     const old=walletReads.get(limit);
     if (old && old.owner===owner) return old.request;
+    const revision = walletRevision;
+    // The smaller view only needs the newest transactions. Reuse a
+    // statement already in flight without exposing the rest of its rows.
+    const full = walletReads.get(200);
+    if (limit < 200 && full && full.owner === owner) {
+      const request = full.request.then(w => ({ ...w, tx: w.tx.slice(0,limit) })).finally(() => {
+        if (walletReads.get(limit)?.request === request) walletReads.delete(limit);
+      });
+      walletReads.set(limit, { owner, request });
+      return request;
+    }
     const controller=new AbortController();
     const timer=setTimeout(()=>controller.abort(),20000);
     const request=api('/wallet?limit='+limit,{signal:controller.signal}).then(w=>{
       if (owner!==checkAccount() || !ownsPage()) throw new Error('帳號已變更，請重新查詢。');
       if (!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))
         throw new Error('錢包資料不完整，請稍後重新核對。');
-      shareNeed(w.welcome);
+      if (revision === walletRevision) shareNeed(w.welcome);
       return w;
     }).catch(error=>{
       if (controller.signal.aborted) throw new Error('核對錢包逾時，請稍後重試。');
@@ -530,7 +580,7 @@
     if (!sameSession(quotaOwner, current)) {
       quotaOwner = current;
       if (quotaRequest) quotaRequest.stop('帳號已變更，請重新查詢額度。');
-      walletReads.clear();
+      newWalletRevision();
       state.quota = state.usage = state.tip = null;
       state.quotaAt = state.warnedAt = 0;
       emit('yw-official-account', null);
@@ -745,17 +795,17 @@
     feedback: function (o) { return api('/feedback', { body: o }); },
     myFeedback: function () { return api('/feedback'); },
     cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
-    spend: function (kind, sku) { return api('/spend', { body: { kind: kind, sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
-    wallet: wallet,
+    spend: function (kind, sku) { return walletWrite('/spend', { body: { kind: kind, sku: sku } }); },
+    wallet: wallet, recheckWallet,
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     // 新人禮：連同本機偵測到的「轉發到 QQ／微信」紀錄一起送（yw-share.js；伺服器要求 welcome.shares 次）
-    welcome: function () { var S = window.YWShare; return api('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
+    welcome: function () { var S = window.YWShare; return walletWrite('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
     usageInfo: function (options) { return api('/usage',{signal:options?.signal}); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
-    buyQpack: function (sku, ref) { return api('/qpack/buy', { body: { sku: sku, ref: ref } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
+    buyQpack: function (sku, ref) { return walletWrite('/qpack/buy', { body: { sku: sku, ref: ref } }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
-    claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
-    redeemCode: function (code) { return api('/code', { body: { code: String(code || '') } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }
-    redeem: function (sku) { return api('/redeem', { body: { sku: sku } }).then(function (r) { state.quotaAt = 0; return r; }); },
+    claimTask: function (id) { return walletWrite('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
+    redeemCode: function (code) { return walletWrite('/code', { body: { code: String(code || '') } }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }
+    redeem: function (sku) { return walletWrite('/redeem', { body: { sku: sku } }); },
     orders: function () { return api('/orders'); },
     content: function (sku) { return api('/content?sku=' + encodeURIComponent(sku)); },          // 付費劇本的內容（買了才給）：{ sku, version, pack }；沒買 → 錯誤的 status 是 403
     addProvider: addProvider, prepareLink: prepareLink,

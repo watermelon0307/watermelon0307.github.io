@@ -62,6 +62,14 @@ try{
     release();
     await Promise.all(pending);
     results.after=[state.coins,state.today];
+    // Credits share the balance but do not spend chat points. A previous
+    // in-flight read must not restore the old total or old activity.
+    const resume=hold(), stale=refresh();
+    await wait();
+    incoming=795;
+    dispatchEvent(new CustomEvent('yw-official-wallet-updated',{detail:{coins:795,rc:45}}));
+    resume(); await stale;
+    results.reward=[state.coins,state.today,state.tx];
     await refresh();
 
     const unlock=hold(), before=refresh();
@@ -101,6 +109,7 @@ try{
   assert.equal(results.parallel,1);
   assert.equal(results.receipt,750);
   assert.deepEqual(results.after,[750,170]);
+  assert.deepEqual(results.reward,[795,170,null]);
   assert.deepEqual(results.changed,[null,null,null]);
   assert.equal(results.reverted,false);
   assert.deepEqual(results.newOwner,[350,42,'reader-b']);

@@ -224,12 +224,56 @@
       var off = !!cur && (cur.preset === 'warmth' || !!(O && O.is && O.is(cur.baseUrl)));
       S.ai = { mode: mock ? 'demo' : off ? 'official' : 'own', name: cur ? String(cur.name || '') : '' };
       S.route = {}; S.asked = {};
-      if (S.ai.mode === 'official') wallet(true);
     }, function () { S.ai = { mode: 'demo', name: '' }; S.route = {}; S.asked = {}; });
   }
-  function wallet(again) {
-    var O = OF();
-    if ((again || S.coins == null) && O && O.wallet) O.wallet(1).then(function (w) { if (w && w.coins != null) { S.coins = Number(w.coins); if (S.view === 'new') render(); } }, function () { /* 沒登入：不顯示餘額 */ });
+  // A balance belongs to the current profile and the most recent receipt.
+  // Patch only its small label, never the draft or the focused input.
+  var balanceRevision = 0, balanceTask = null, balanceAt = 0, foreground = true;
+  function balanceLabel() {
+    return S.coins == null ? '' : '你現在有 <b>' + num(S.coins) + '</b> 虹幣。';
+  }
+  function updateBalance(coins) {
+    S.coins = coins;
+    balanceAt = coins == null ? 0 : Date.now();
+    var label = balanceLabel();
+    document.querySelectorAll('[data-dream-balance]').forEach(function (node) {
+      node.innerHTML = label;
+    });
+  }
+  function resetBalance() {
+    ++balanceRevision;
+    balanceTask = null;
+    updateBalance(null);
+  }
+  function wallet() {
+    if (!ownerOK() || !foreground || document.hidden || balanceTask ||
+        !document.querySelector('[data-dream-balance]')) return;
+    var age = Date.now() - balanceAt;
+    if (S.coins != null && age >= 0 && age < 15000) return;
+    var O = OF(), version = balanceRevision;
+    if (S.coins != null) updateBalance(null);
+    if (!O || !O.wallet || O.signedIn === false) return;
+    function current() {
+      return ownerOK() && version === balanceRevision && O === OF();
+    }
+    var task = Promise.resolve().then(function () {
+      if (current() && foreground && !document.hidden) return O.wallet(1);
+    }).then(function (w) {
+      if (current() && w && Number.isSafeInteger(w.coins) && w.coins >= 0) updateBalance(w.coins);
+    }).catch(function () { /* Offline or signed out. Never guess a balance. */ })
+      .finally(function () { if (balanceTask === task) balanceTask = null; });
+    balanceTask = task;
+  }
+  function receipt(e) {
+    if (!ownerOK()) return;
+    var d = e && e.detail || {}, coins = Number(d.coins);
+    var amount = (typeof d.coins === 'number' || (typeof d.coins === 'string' && /^\d+$/.test(d.coins))) &&
+      Number.isSafeInteger(coins) && coins >= 0;
+    if (!amount && !(Number.isSafeInteger(Number(d.rc)) && Number(d.rc) > 0)) return;
+    ++balanceRevision;
+    balanceTask = null;
+    updateBalance(amount ? coins : null);
+    if (!amount) wallet();
   }
   // ---------- 這位角色用哪個模型 ----------
   // 跟聊天走同一條路：角色綁定了模型（data.model）或是新手教學的角色（data.sandbox），才問後端；沒綁定就是預設的 AI（S.ai）
@@ -237,7 +281,6 @@
   function keepRoute(cid, r) {
     if (!cid || !r || typeof r !== 'object' || !/^(demo|official|own)$/.test(String(r.mode))) return;
     S.route[cid] = r;
-    if (r.mode === 'official') wallet();
   }
   function loadRoute(cid) {
     var c = charOf(cid);
@@ -271,7 +314,15 @@
     var w = routeWhy(cid, name);
     return w ? '<p class="dr-cut dr-route">' + svg(IC.info) + '<span><b>' + esc(w.title) + '</b>' + esc(w.text) + '</span></p>' : '';
   }
-  try { W.listenHost('yw-len-paid', function (e) { var c = e && e.detail && e.detail.coins; if (c != null && c !== '') S.coins = Number(c); }); } catch (e) { /* 略過 */ }
+  if (W.listenHost) {
+    W.listenHost('yw-len-paid', receipt);
+    W.listenHost('yw-official-wallet-updated', function (e) {
+      if (e.detail?.coins != null) receipt(e);
+      else { resetBalance(); wallet(); }
+    });
+    W.listenHost('yw-official-account', resetBalance);
+    W.listenHost('yw-official-settlement-pending', resetBalance);
+  }
 
   // ---------- 角色、分級 ----------
   function loadChars() {
@@ -906,8 +957,11 @@
     if (ai.mode === 'demo') return note + '<div class="dr-info"><h3>' + ic + '示範模式</h3><p>' + (c && c.data && c.data.sandbox === true && !why ? esc(c.name) + '是新手教學的角色，夢裡也只用內建的幾句，不連網、不計費。' : '還沒有接上 AI：TA 會用內建的幾句陪你走一遍流程。到「AI 服務」接上餘溫官方或自己的模型，TA 就會真的照你們的夢接戲。') + '</p>' + (why ? '' : '<button type="button" class="dr-link" data-t="ai">打開 AI 服務</button>') + '</div>';
     if (ai.mode === 'own') return note + '<div class="dr-info"><h3>' + ic + '用你自己的 AI' + (ai.name ? '（' + esc(ai.name) + '）' : '') + '</h3><p>' + mine + '不扣虹幣，費用由你的服務商計算。' + (what || '') + '</p></div>';
     var pr = price(l);
+    // Only an official price notice needs a balance. The view or sheet
+    // inserts the mark synchronously before this microtask runs.
+    Promise.resolve().then(wallet);
     return note + '<div class="dr-info"><h3>' + ic + '用餘溫官方' + (pr ? '：每句最多 ' + num(pr.rc) + ' 虹幣' : '') + '</h3><p>' + mine + '夢裡 TA 的每一句，和一般聊天一樣算' + (pr ? '（聊天長度「<b>' + esc(pr.name) + '</b>」）' : '') + '：先用每日的聊天額度，用完了照聊天的規則問你要不要用虹幣，寫完照實際字數結算。' +
-      (S.coins != null ? '你現在有 <b>' + num(S.coins) + '</b> 虹幣。' : '') + (what || '') + '</p></div>';
+      '<span data-dream-balance>' + balanceLabel() + '</span>' + (what || '') + '</p></div>';
   }
   function rateBox(c) {
     var ic = svg(IC.shield);
@@ -1928,7 +1982,11 @@
     if(document.getElementById('drTrip'))closeSheet();
   }
   function hideSharing(){if(sharingReview)closeSheet();}
-  if(W.onVisibility)W.onVisibility(function(show){if(!show){closeTripPreview();hideSharing();}});
+  if (W.onVisibility) W.onVisibility(function (show) {
+    foreground = show;
+    if (show) wallet();
+    else { closeTripPreview(); hideSharing(); }
+  });
   document.addEventListener('wos:hidden',hideSharing);
   document.addEventListener('wos:covered',hideSharing);
   if(window.addEventListener)window.addEventListener('pagehide',hideSharing);
@@ -1951,6 +2009,7 @@
   if (W.onOwnerChange) W.onOwnerChange(function () {
     if(sharingReview)closeSheet();
     retired = true; ready = false;
+    resetBalance();
     if (live) {
       live.stop = true;
       if (live.ctl) live.ctl.abort();
