@@ -686,7 +686,13 @@
       var old = vstate;
       vstate = { id: null, st: '' }; rateNow = 1;
       if (old.ctl) old.ctl.abort();
-      if (old.url) URL.revokeObjectURL(old.url);
+      if (old.url) {
+        if (aud && aud.src===old.url) {
+          aud.onended=aud.onerror=aud.onplaying=null;
+          try { aud.pause(); aud.removeAttribute('src'); aud.load(); } catch (_) {}
+        }
+        URL.revokeObjectURL(old.url);
+      }
     }
     var nextVoiceTimer, playingWho, playingView;
     function rememberChat() {
@@ -791,16 +797,116 @@
     }
     // ---------- 自己錄的原聲 ----------
     var ownBlobs = new Map();
+    // A press belongs to a single profile and conversation even if the
+    // active role, branch or tab changes before the last words arrive.
+    var voiceFrame=window.frameElement,voiceVisible=true;
+    var voiceEpoch=0, voicePreviews=new Map(), voiceJobs=new Set(), pendingUploads=new Map();
+    function voiceScope(who) {
+      var room=convOf(who)?.id,role=chOf(who)?.id;
+      return !room || !role || !W.isCurrentProfile() ? null :
+        {who:who,room:room,role:role,owner:W.draftOwner(),epoch:voiceEpoch};
+    }
+    function voiceOwner(s) {
+      return !!s && s.epoch===voiceEpoch && s.owner===W.draftOwner() && W.isCurrentProfile() &&
+        host?.ywLock?.writable?.()!==false && W.instance()===inst &&
+        (!voiceFrame || voiceFrame.isConnected && voiceFrame===window.frameElement);
+    }
+    function voiceRoom(s) {
+      return voiceOwner(s) && convOf(s.who)?.id===s.room && chOf(s.who)?.id===s.role;
+    }
+    function voiceFront(s) {
+      return voiceVisible && voiceRoom(s) && inst.state.who===s.who && inst.state.view==='chat';
+    }
+    function voiceDraft(s,text) {
+      if (!voiceOwner(s) || !inst.__appendVoiceDraft(s,text) || !voiceFront(s))return;
+      setTimeout(function () {
+        if (!voiceFront(s) || document.hidden || document.documentElement.classList.contains('wos-hidden'))return;
+        var inp=document.getElementById('draft');
+        if (inp && inp.getClientRects().length) {
+          inp.focus({preventScroll:true});
+          try { inp.setSelectionRange(inp.value.length,inp.value.length); } catch (_) {}
+        }
+      },60);
+    }
+    function previewClip(clip) {
+      var url=URL.createObjectURL(clip.blob);
+      voicePreviews.set(url,clip);
+      return url;
+    }
+    function releaseClip(url) {
+      if (!voicePreviews.delete(url))return;
+      ownBlobs.delete(url);
+      URL.revokeObjectURL(url);
+    }
+    function clearVoice() {
+      voiceEpoch++;
+      if (ses) micEnd('cancel');
+      for (var job of voiceJobs)job.abort();
+      voiceJobs.clear();
+      for (var url of voicePreviews.keys())releaseClip(url);
+      for (var entry of ownBlobs.values())entry.ctrl?.abort();
+      ownBlobs.clear();
+      pendingUploads.clear();
+      stopVoice();
+    }
+    W.onOwnerChange(clearVoice);
+    W.bindHost(function () {
+      var ownerDoc=window.top.document, names=['yw:owner-leaving','yw:writer-paused','yw:guest-changed'];
+      names.forEach(function (name) { ownerDoc.addEventListener(name,clearVoice); });
+      return function () { names.forEach(function (name) { ownerDoc.removeEventListener(name,clearVoice); }); };
+    });
+    window.addEventListener('pagehide',function (event) {
+      if (!event.persisted)clearVoice();
+      else if(ses)micEnd('cancel');
+    });
+
+    // A 25 MB recording should not count the same as a short voice note.
+    // Coalesce reads, evict by bytes and age of use, and retain no decoded
+    // buffer or completed recording after leaving the foreground.
+    function trimClips() {
+      var policy=window.WarmthFluid?.policy || host?.WarmthFluid?.policy;
+      var small=policy?.lowMemory || navigator.deviceMemory<=4 || navigator.connection?.saveData;
+      var bytes=0, count=0, limit=(small?2:8)*1024*1024;
+      for (var [key,item] of Array.from(ownBlobs).reverse()) {
+        if (item.loading)continue;
+        if (!voiceVisible || count>=(small?3:8) || bytes+item.size>limit)ownBlobs.delete(key);
+        else { bytes+=item.size; count++; }
+      }
+    }
     function ownBlob(m) {
-      var u = String((m.voice && m.voice.audio) || '');
-      if (!u) return Promise.resolve(null);
-      if (ownBlobs.has(u)) return ownBlobs.get(u);
-      var ext = (/\.([a-z0-9]+)$/.exec(u) || [])[1], type = { m4a: 'audio/mp4', mp4: 'audio/mp4', ogg: 'audio/ogg', wav: 'audio/wav', mp3: 'audio/mpeg' }[ext] || 'audio/webm';
-      var p = Promise.resolve(/^blob:/.test(u) || !host || !host.fetch ? fetch(u) : host.fetch(u)).then(function (r) { if (!r || !r.ok) throw new Error('lost'); return /^blob:/.test(u) ? r.blob() : r.arrayBuffer().then(function (b) { return new Blob([b], { type: type }); }); });
-      ownBlobs.set(u, p);
-      if (ownBlobs.size > 12) ownBlobs.delete(ownBlobs.keys().next().value);
-      p.catch(function () { ownBlobs.delete(u); });
-      return p;
+      var url=String(m.voice?.audio || '');
+      if (!url)return Promise.resolve(null);
+      if (!W.isCurrentProfile())return Promise.reject(Error('已切換帳號'));
+      if (voicePreviews.has(url))return Promise.resolve(voicePreviews.get(url).blob);
+      var old=ownBlobs.get(url);
+      if(old) {
+        ownBlobs.delete(url);
+        ownBlobs.set(url,old);
+        return old.read;
+      }
+      var item={loading:true,size:0,ctrl:new AbortController()};
+      var owner=W.draftOwner(),epoch=voiceEpoch;
+      var ext=url.split('.').pop().toLowerCase();
+      var type={m4a:'audio/mp4',mp4:'audio/mp4',ogg:'audio/ogg',wav:'audio/wav',mp3:'audio/mpeg',aac:'audio/aac'}[ext] || 'audio/webm';
+      ownBlobs.set(url,item);
+      item.read=(async function () {
+        try {
+          var opts={signal:item.ctrl.signal};
+          var res=await (/^blob:/.test(url)||!host?.fetch ? fetch(url,opts) : host.fetch(url,opts));
+          if (!res?.ok)throw Error('lost');
+          var blob=await res.blob();
+          if (epoch!==voiceEpoch || !W.isCurrentProfile() || owner!==W.draftOwner() || item.ctrl.signal.aborted)
+            throw Error('已切換帳號');
+          item.size=blob.size;
+          item.loading=false;
+          trimClips();
+          return /^blob:/.test(url) || blob.type===type ? blob : blob.slice(0,blob.size,type);
+        }catch(e){
+          if(ownBlobs.get(url)===item)ownBlobs.delete(url);
+          throw e;
+        }finally{item.ctrl=null;}
+      })();
+      return item.read;
     }
     function playOwn(m) {
       var a = unlock(), tok = {};
@@ -821,20 +927,41 @@
       }, function () { bad(m.voice.tx ? '錄音已經不在這台裝置上，文字還在' : '錄音已經不在這台裝置上'); });
     }
     // 之前沒有轉成文字的錄音：有雲端聽寫時可以補轉，TA 之後就看得到內容
-    var lating = {};
-    function lateText(m, who) {
-      var Y = sttHost();
-      if (!m.sid || !Y || !Y.transcribe || !Y.configured) { setTranscript(m, true); return; }
-      if (lating[m.sid]) return;
-      lating[m.sid] = true; flash('正在轉成文字…');
-      ownBlob(m).then(function (b) { return Y.transcribe(b, { hints: hintsOf(who, Y), pri: 1, secs: +m.voice.dur || 0 }); }).then(function (t) {
-        t = finish(Y.cleanFinal ? Y.cleanFinal(t) : t, asrLang());
-        if (!t) { flash('這段聽不出說了什麼'); return; }
-        return W.api('/api/messages/' + encodeURIComponent(m.sid) + '/transcript', { method: 'PUT', body: { text: t } }).then(function () {
-          inst.msgUpd(who, m.id, { voice: Object.assign({}, m.voice, { tx: t, raw: t, noText: false }) });
-          setTranscript(m, true); flash('轉好了，TA 下次回覆就看得到');
-        });
-      }).catch(function (e) { flash('沒有轉成功：' + (e && e.message && e.message !== 'lost' ? e.message : '找不到錄音')); }).then(function () { delete lating[m.sid]; });
+    var lating=new Set();
+    async function lateText(m, who) {
+      var Y=sttHost(), s=voiceScope(who);
+      if (!m.sid || !Y?.transcribe || !Y.configured) { setTranscript(m,true); return; }
+      if (!voiceFront(s) || lating.has(m.sid))return;
+      var ctrl=new AbortController(), audio=m.voice.audio, endpoint='/api/messages/'+encodeURIComponent(m.sid)+'/transcript';
+      var path=endpoint+'?conversationId='+encodeURIComponent(s.room)+'&characterId='+encodeURIComponent(s.role);
+      async function verify() {
+        if (!voiceRoom(s) || ctrl.signal.aborted)throw Error('對話已變更');
+        var source=await W.api(path,{signal:ctrl.signal});
+        if (!voiceRoom(s) || ctrl.signal.aborted || source?.audio!==audio)throw Error('錄音已變更');
+      }
+      voiceJobs.add(ctrl);
+      lating.add(m.sid);
+      flash('正在轉成文字…');
+      try {
+        await verify();
+        var blob=await ownBlob(m);
+        await verify();
+        var t=await Y.transcribe(blob,{hints:hintsOf(who,Y),pri:1,secs:+m.voice.dur||0,signal:ctrl.signal});
+        if (!voiceRoom(s) || ctrl.signal.aborted)return;
+        t=finish(Y.cleanFinal ? Y.cleanFinal(t) : t,asrLang());
+        if (!t) { if (voiceFront(s))flash('這段聽不出說了什麼'); return; }
+        if (t.length>4000) { voiceDraft(s,t); return; }
+        await W.api(endpoint,{method:'PUT',signal:ctrl.signal,
+          body:{text:t,characterId:s.role,conversationId:s.room,audio:audio}});
+        if (!voiceRoom(s) || ctrl.signal.aborted)return;
+        inst.msgUpd(who,m.id,{voice:Object.assign({},m.voice,{tx:t,raw:t,noText:false})});
+        if (voiceFront(s)) { setTranscript(m,true); flash('轉好了，TA 下次回覆就看得到'); }
+      }catch(e) {
+        if(voiceFront(s) && !ctrl.signal.aborted)flash('沒有轉成功：'+(e?.message && e.message!=='lost'?e.message:'找不到錄音'));
+      }finally{
+        voiceJobs.delete(ctrl);
+        lating.delete(m.sid);
+      }
     }
 
     // 語音條樣式（voice-skin.js）要知道現在播的是哪一則、播到哪：只給讀
@@ -921,7 +1048,11 @@
         root.querySelector('.cr-inbar .cr-plus')?.focus({preventScroll: true});
     }
     syncDetail();
-    W.onVisibility(syncDetail);
+    W.onVisibility(function (on) {
+      voiceVisible=on;
+      if (!on)trimClips();
+      syncDetail();
+    });
 
     // ============================================================
     // 按住說話：語音辨識（支援中文、粵語、英日韓），說完送出語音訊息或轉成文字
@@ -1099,14 +1230,16 @@
       return true;
     }
     // 辨識沒有成功、但錄音完整：問要不要直接傳錄音
-    function offerClip(who, clip, why) {
+    function offerClip(s, clip, why) {
+      if (!voiceFront(s))return;
       var X = inst.__xmApi;
       if (!X || !X.openSheet) { flash(why); return; }
-      var a = null, url = URL.createObjectURL(clip.blob), el = X.openSheet('<div class="xm-peek"><b>沒有轉成文字</b><p>' + esc(why) + '</p></div><p class="xm-note">錄音還在（' + Math.max(1, Math.round(clip.secs)) + ' 秒）。可以直接傳錄音，但 ' + ONLY + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">不傳</button><button type="button" class="xm-btn" data-xm="vhear">先聽聽看</button><button type="button" class="xm-btn p" data-xm="vsend" data-first>傳錄音</button></div>', '沒有轉成文字', function (k) {
+      var a = null, url = previewClip(clip), el = X.openSheet('<div class="xm-peek"><b>沒有轉成文字</b><p>' + esc(why) + '</p></div><p class="xm-note">錄音還在（' + Math.max(1, Math.round(clip.secs)) + ' 秒）。可以直接傳錄音，但 ' + ONLY + '</p><div class="xm-row"><button type="button" class="xm-btn" data-xm="close">不傳</button><button type="button" class="xm-btn" data-xm="vhear">先聽聽看</button><button type="button" class="xm-btn p" data-xm="vsend" data-first>傳錄音</button></div>', '沒有轉成文字', function (k) {
+        if (!voiceFront(s)) { X.closeSheet(); return; }
         if (k === 'vhear') { a = a || new Audio(url); a.currentTime = 0; a.play().catch(function () { flash('這段錄音播不出來'); }); }
-        else if (k === 'vsend') { if (a) a.pause(); X.closeSheet(); sendVoice(who, '', clip.secs, clip); }
+        else if (k === 'vsend') { if (a) a.pause(); X.closeSheet(); sendVoice(s, '', clip.secs, clip); }
       });
-      var gone = setInterval(function () { if (el && el.isConnected && el.classList.contains('in')) return; if (el && el.isConnected && !el.__seen) { el.__seen = true; return; } clearInterval(gone); if (a) a.pause(); setTimeout(function () { URL.revokeObjectURL(url); }, 500); }, 800);
+      var gone = setInterval(function () { if (voiceFront(s) && el && el.isConnected && el.classList.contains('in')) return; if (el && el.isConnected && !el.__seen) { el.__seen = true; return; } clearInterval(gone); if (a) a.pause(); setTimeout(function () { releaseClip(url); }, 500); }, 800);
     }
     // 要送出的原聲：完整、而且使用者要留
     function takeClip(s) {
@@ -1122,10 +1255,10 @@
       var only = !Y && !canHear(H) && canClip(H);
       if (!SR && !Y && !only) { flash(hintText('unsupported') + ' 也可以到「我的 → 通知與聲音 → 聲音與通話 → 麥克風與聽寫」改用雲端聽寫。'); return; }
       try { var TT = window.top; if (TT && TT.YWAudioUnlock) TT.YWAudioUnlock(); } catch (er) { /* 略過 */ }
-      var who = inst.state.who;
-      if (!convOf(who)) { flash('這段聊天還沒有接上'); return; }
+      var who=inst.state.who, scope=voiceScope(who);
+      if (!voiceFront(scope)) { flash('這段聊天還沒有接上'); return; }
       stopVoice(); stopSong();
-      ses = { who: who, t0: Date.now(), x0: e.clientX, y0: e.clientY, pid: e.pointerId, mode: 'hold', zone: '', segs: [], cur: '', live: '', err: '', lang: asrLang() };
+      ses = { ...scope, t0: Date.now(), x0: e.clientX, y0: e.clientY, pid: e.pointerId, mode: 'hold', zone: '', segs: [], cur: '', live: '', err: '', lang: asrLang() };
       ses.el = micUI();
       if (only) { recOnly(ses, '這台裝置沒有語音辨識。' + ONLY); return; }
       if (Y) {
@@ -1164,6 +1297,7 @@
       if (!ses) return;
       var s = ses; ses = null;
       s.stop = true;
+      if (!voiceOwner(s))how='cancel';
       if (s.only) {
         clearInterval(s.lvT); clearTimeout(s.talkT); clearTimeout(s.wd);
         closeOv(s.el);
@@ -1171,45 +1305,44 @@
         if (how !== 'send') { if (s.clip) s.clip.cancel(); return; }
         if (s.fatal || !s.rt0) { if (s.clip) s.clip.cancel(); flash(s.fatal ? s.err : '還沒開始錄，再按一次'); return; }
         s.clip.stop().then(function (c) {
+          if(!voiceOwner(s))return;
           if (!c || c.secs < 0.6) { flash('錄音太短了，再說一次'); return; }
-          if (c.cut) { offerClip(s.who, c, '錄音中途被系統停掉了，只錄到前面這一段。'); return; }
-          sendVoice(s.who, '', c.secs, c);
-        });
+          if (c.cut) { offerClip(s, c, '錄音中途被系統停掉了，只錄到前面這一段。'); return; }
+          sendVoice(s, '', c.secs, c);
+        },function () { if (voiceFront(s))flash('錄音沒有存成功，請再試一次'); });
         return;
       }
       if (s.cloud) {
         clearInterval(s.lvT);
         var dur0 = Math.max(1, Math.min(60, Math.round((Date.now() - s.t0) / 1000)));
         closeOv(s.el);
-        var toDraft = function (text) {
-          var d1 = String(inst.state.draft || '');
-          inst.setState({ draft: (d1 ? d1 + ' ' : '') + text });
-          setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (er) { /* 略過 */ } } }, 60);
-        };
+        var toDraft=function (text) {voiceDraft(s,text);};
         if (how === 'cancel') { s.dict.cancel(); if (s.clip) s.clip.cancel(); return; }
         if (s.fatal) {
           if (s.clip) s.clip.cancel();   // 收音中途停了：已經聽出來的字放進輸入框，不送出少一截的話，也不整個丟掉
           var got = finish(tidy(s.dict.parts || s.segs || [], s.lang), s.lang);
           s.dict.cancel();
           if (got) toDraft(got);
-          if (s.err) flash(got ? '已經聽到的先放進輸入框。' + s.err : s.err);
+          if (s.err && voiceFront(s)) flash(got ? '已經聽到的先放進輸入框。' + s.err : s.err);
           return;
         }
-        var slowT = setTimeout(function () { flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
+        var slowT = setTimeout(function () { if(voiceFront(s))flash('辨識中…'); }, 700);   // 最後一段通常一秒內就回來；久一點才說
         var clipP = how === 'text' ? (s.clip && s.clip.cancel(), Promise.resolve(null)) : takeClip(s);   // 先收好錄音，再讓辨識關麥克風
         s.dict.stop().then(function (r) {
           clearTimeout(slowT);
+          if (!voiceOwner(s))return;
           var text = finish(tidy(r.parts, s.lang), s.lang);
-          if (!text) { flash('沒有聽到聲音，再說一次'); return; }
+          if (!text) { if(voiceFront(s))flash('沒有聽到聲音，再說一次'); return; }
           if (how === 'text') { toDraft(text); return; }
-          clipP.then(function (c) { if (typeof c === 'function') c = c(); sendVoice(s.who, text, c ? c.secs : dur0, c); });
+          clipP.then(function (c) { if (typeof c === 'function') c = c(); sendVoice(s, text, c ? c.secs : dur0, c); });
         }, function (er) {
           clearTimeout(slowT);
+          if (!voiceOwner(s))return;
           // 整段重新辨識也失敗：已經聽出來的字放進輸入框，不送出少一截的話
           var part = finish(tidy((er && er.parts) || [], s.lang), s.lang);
-          if (part) { toDraft(part); flash('有一段沒聽清楚，先放進輸入框，改好再送'); return; }
+          if (part) { toDraft(part); if(voiceFront(s))flash('有一段沒聽清楚，先放進輸入框，改好再送'); return; }
           var code = er && er.code, why = code && code !== 'partial' ? micErrText(code) : '語音沒有辨識成功：' + (er && er.message ? er.message : '連線失敗');
-          clipP.then(function (c) { if (typeof c === 'function') c = c(); if (c && c.secs >= 0.6) offerClip(s.who, c, why); else flash(why); });
+          clipP.then(function (c) { if (typeof c === 'function') c = c(); if (c && c.secs >= 0.6) offerClip(s, c, why); else if(voiceFront(s))flash(why); });
         });
         return;
       }
@@ -1221,56 +1354,118 @@
       if (how !== 'send' && s.clip) s.clip.cancel();
       if (how === 'cancel') return;
       if (!text) {
-        if (s.err && how === 'send') { takeClip(s).then(function (c) { if (c && c.secs >= 0.6) offerClip(s.who, c, s.err); else flash(s.err); }); return; }
+        if (s.err && how === 'send') { takeClip(s).then(function (c) { if (c && c.secs >= 0.6) offerClip(s, c, s.err); else if(voiceFront(s))flash(s.err); }); return; }
         if (s.clip) s.clip.cancel();
         flash(s.err || '沒有聽到聲音，再說一次'); return;
       }
-      if (how === 'text') {
-        var d0 = String(inst.state.draft || '');
-        inst.setState({ draft: (d0 ? d0 + ' ' : '') + text });
-        setTimeout(function () { var inp = document.getElementById('draft'); if (inp) { inp.focus(); try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* 略過 */ } } }, 60);
+      if (how === 'text') { voiceDraft(s,text); return; }
+      takeClip(s).then(function (c) { sendVoice(s, text, c ? c.secs : dur, c); });
+    }
+    // Deliver the original recording when it was requested. A failed audio
+    // upload may fall back to the transcript, never to an empty message.
+    async function upClip(clip,signal) {
+      var fd=new FormData(),t=clip.blob.type;
+      var ext=/mp4|aac/.test(t)?'m4a':/ogg/.test(t)?'ogg':/wav/.test(t)?'wav':'webm';
+      fd.append('file',new File([clip.blob],'voice.'+ext,{type:t}));
+      var r=await host.fetch('/api/upload/audio?for=voice',{method:'POST',body:fd,signal:signal});
+      var j=await r.json();
+      if (!r.ok || !j?.url)throw Error(j?.error || '錄音沒有存成功');
+      return j.url;
+    }
+    function voiceLocal(s,id,op) {
+      return voiceRoom(s) && inst.state.threads[s.who]?.find(function (m) {
+        return m.id===id && m.operationId===op;
+      });
+    }
+    function deliverVoice(s,local,body) {
+      var op=body.operationId;
+      if (pendingUploads.has(op))return pendingUploads.get(op);
+      var ctrl=new AbortController(), id=local.id, url=local.voice.audio;
+      var active=function () { return !ctrl.signal.aborted && voiceRoom(s); };
+      var here=function () { return voiceLocal(s,id,op); };
+      var patch=function (p,add) { if (here())inst.msgUpd(s.who,id,p,add); };
+      voiceJobs.add(ctrl);
+      async function run() {
+        if(!active())throw Error('已切換對話或帳號');
+        if (!body.audio && /^blob:/.test(url)) {
+          var clip=voicePreviews.get(url);
+          if (!clip)throw Error('請重新錄音後再傳送');
+          try {
+            var saved=await upClip(clip,ctrl.signal);
+            if(!active())throw Error('已切換對話或帳號');
+            body.audio={url:saved,dur:body.dur};
+            patch({voice:Object.assign({},local.voice,{audio:saved})});
+          }catch(e) {
+            if (!active() || !body.text)throw e;
+            body.dur=Math.min(60,body.dur);
+            patch({voice:{tx:body.text,raw:body.text,dur:body.dur}});
+            if(voiceFront(s))flash('原聲沒有存成功，這則只留下文字');
+          }finally{
+            // On audio-only storage failure keep the preview as the source
+            // for an explicit retry in this tab until the profile changes.
+            if(body.audio || body.text || !active() || !here())releaseClip(url);
+          }
+        }
+        if(!active())throw Error('已切換對話或帳號');
+        var result=await W.api('/api/conversations/'+encodeURIComponent(s.room)+'/messages',
+          {body:body,signal:ctrl.signal});
+        if (!result?.id)throw Error('尚未確認送達');
+        return result.id;
+      }
+      function receipt(sid) {
+        if (!voiceOwner(s))return;
+        if (body.text)W.confirmMessage(op,s.owner);
+        patch({sid:sid,srv:true,failed:false,failBody:null});
+      }
+      var task=run().then(receipt,function (err) {
+        if(!active())return;
+        var current=here();
+        if(current?.srv && current.sid) { receipt(current.sid); return; }
+        var reason=err?.message || '連線失敗';
+        patch({failed:true,failBody:body,failOwner:s.owner,failRoom:s.room},local.failed ? null :
+          [{from:'sys',failed:true,text:'語音沒有確認送達：'+reason+'（長按那則語音可以重送）'}]);
+        throw err;
+      }).finally(function () {
+        voiceJobs.delete(ctrl);
+        if (pendingUploads.get(op)===task)pendingUploads.delete(op);
+      });
+      pendingUploads.set(op,task);
+      return task;
+    }
+    inst.__retryVoice=function (who,m) {
+      var s=voiceScope(who);
+      if (!voiceFront(s) || m.failRoom!==s.room || m.failOwner!==s.owner || m.failBody?.voiceCharacterId!==s.role ||
+          m.failBody.operationId!==m.operationId || m.srv || !m.failed)
+        return Promise.reject(Error('請回到原本的對話確認這則語音'));
+      return deliverVoice(s,m,Object.assign({},m.failBody));
+    };
+    function sendVoice(s,text,dur,clip) {
+      if (!voiceOwner(s) || s.submitted)return;
+      s.submitted=true;
+      var parked=!voiceFront(s);
+      if (text && (parked || text.length>4000)) { voiceDraft(s,text); return; }
+      if (!voiceRoom(s)) { flash('對話已切換，未送出錄音'); return; }
+      if (!clip && !text)return;
+      var who=s.who;
+      var op=text ? W.beginMessage(text) : crypto.randomUUID?.() ||
+        Array.from(crypto.getRandomValues(new Uint8Array(16)),function (n) {return n.toString(16).padStart(2,'0');}).join('');
+      if (!op) { voiceDraft(s,text); return; }
+      dur=Math.max(1,Math.min(clip?600:60,Math.round(dur)));
+      var body={text:text,kind:'voice',dur:dur,operationId:op,cid:op,voiceCharacterId:s.role};
+      if (!text)body.noText=true;
+      var voice={tx:text,raw:text,dur:dur,noText:!text};
+      if (clip)voice.audio=previewClip(clip);
+      var out={from:'me',voice:voice,operationId:op};
+      var wh=!parked && inst.__whTake ? inst.__whTake(who) : '';
+      if (wh) { body.whisper=wh; out.wh={t:wh,keep:false}; }
+      var local=inst.push(who,[out])?.[0];
+      if(!local) { releaseClip(voice.audio); flash('無法建立語音訊息'); return; }
+      if (parked) {
+        inst.msgUpd(who,local.id,{failed:true,failBody:body,failOwner:s.owner,failRoom:s.room});
+        flash('未送出錄音，回到原對話可長按重送');
         return;
       }
-      takeClip(s).then(function (c) { sendVoice(s.who, text, c ? c.secs : dur, c); });
-    }
-    // clip＝{ blob, secs }：原聲。先存進這台裝置再送；存不進去時，有文字就照舊只送文字，沒有文字就不送
-    function upClip(clip) {
-      var fd = new FormData(), t = clip.blob.type, x = /mp4|aac/.test(t) ? 'm4a' : /ogg/.test(t) ? 'ogg' : /wav/.test(t) ? 'wav' : 'webm';
-      fd.append('file', new File([clip.blob], 'voice.' + x, { type: t }));
-      return Promise.resolve(host.fetch('/api/upload/audio?for=voice', { method: 'POST', body: fd })).then(function (r) { return r.json().then(function (j) { if (!r.ok || !j || !j.url) throw new Error((j && j.error) || '錄音沒有存成功'); return j.url; }); });
-    }
-    function sendVoice(who, text, dur, clip) {
-      var conv = convOf(who);
-      if (!conv) return;
-      dur = Math.max(1, Math.min(clip ? 600 : 60, Math.round(dur)));
-      if (clip && host && host.fetch) { sendClip(who, conv, text, dur, clip); return; }
-      if (!text) return;
-      // 悄悄話（chat-whisper.js）：語音訊息也可以帶著一起送
-      var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice' };
-      if (wh) body.whisper = wh;
-      var add = inst.push(who, [wh ? { from: 'me', voice: { tx: text, dur: dur }, wh: { t: wh, keep: false } } : { from: 'me', voice: { tx: text, dur: dur } }]), local = add && add[0];
-      W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }).catch(function (e) {
-        if (local) inst.msgUpd(who, local.id, { sidLock: true }, [{ from: 'sys', text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
-      });
-    }
-    function sendClip(who, conv, text, dur, clip) {
-      var op = window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
-      var wh = inst.__whTake ? inst.__whTake(who) : '', body = { text: text, kind: 'voice', dur: dur, operationId: op, cid: op }, owner = W.draftOwner ? W.draftOwner() : undefined;
-      if (!text) body.noText = true;
-      if (wh) body.whisper = wh;
-      var v = { tx: text, raw: text, dur: dur, audio: URL.createObjectURL(clip.blob), noText: !text }, out = { from: 'me', voice: v, operationId: op };
-      if (wh) out.wh = { t: wh, keep: false };
-      var add = inst.push(who, [out]), local = add && add[0];
-      upClip(clip).then(function (url) { body.audio = { url: url, dur: dur }; }, function (e) {
-        if (!text) throw e;
-        if (local) inst.msgUpd(who, local.id, { voice: { tx: text, raw: text, dur: Math.min(60, dur) } });
-        flash('原聲沒有存成功，這則只留下文字');
-      }).then(function () { return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: body }); }).then(function (msg) {
-        if (local && msg && msg.id) inst.msgUpd(who, local.id, { sid: msg.id, srv: true });
-      }).catch(function (e) {
-        var patch = body.audio || text ? { failed: true, failBody: body, failOwner: owner } : { failed: true };
-        if (local) inst.msgUpd(who, local.id, patch, [{ from: 'sys', failed: true, text: '語音沒有送出：' + (e && e.message ? e.message : '連線失敗') + (patch.failBody ? '（長按那則語音可以重送）' : '') }]);
-      });
+      deliverVoice(s,local,body).catch(function () { /* 重送入口在原氣泡 */ });
     }
     root.addEventListener('pointerdown', function (e) {
       var b = e.target.closest && e.target.closest('.xp-mic');

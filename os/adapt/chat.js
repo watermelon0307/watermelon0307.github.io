@@ -623,6 +623,35 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // 立刻補齊：下一則到了、按了停止、離開聊天室
     inst.__finishReveal = function (key) { for (const [k, store] of Array.from(revealing)) if (key == null || k === key) store.finish(); };
     var drafts = W.draftStore('direct', 4000);
+    // Use this frame's existing draft store, including its per-room tab
+    // recovery and multi-tab conflict rules. A late recognition result must
+    // never append to the composer which happens to be visible now.
+    inst.__appendVoiceDraft = function (s,text) {
+      if (!text || !W.isCurrentProfile() || s.owner!==W.draftOwner()) return false;
+      const here=inst.state.view==='chat' && inst.state.who===s.who &&
+        convOf[s.who]?.id===s.room && charOf[s.who]?.id===s.role;
+      const start=String(here ? inst.state.draft || '' : drafts.get(s.room) || '');
+      const joined=start ? start+' '+text : text;
+      if (joined.length>4000) {
+        // Keep the original draft intact. Recovery is private to this owner.
+        for (let offset=0;offset<text.length;) {
+          let end=Math.min(offset+4000,text.length);
+          if (end<text.length && /[\uD800-\uDBFF]/.test(text[end-1]))end--;
+          if (!W.beginMessage(text.slice(offset,end)))return false;
+          offset=end;
+        }
+        W.toast('文字超過輸入框長度，已把聽寫內容另存到草稿復原');
+        return false;
+      }
+      if (here) inst.setState({draft:joined});
+      else {
+        drafts.set(s.room,joined);
+        drafts.flush();
+        W.toast('已將聽寫文字留在原本的對話草稿');
+      }
+      return true;
+    };
+
     inst.__editDraft = function (value) {
       var state = inst.state, conv = convOf[state.who];
       var draft = value.slice(0, 4000);
@@ -1283,6 +1312,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       var conv = convOf[who], list = (inst.state.threads && inst.state.threads[who]) || [], m = null;
       list.forEach(function (x) { if (x.id === localId) m = x; });
       if (m && m.failBody && m.failBody.pics && inst.__pics) return inst.__pics.resend(who, m);   // 整批照片一起重送
+      if (m?.failBody?.kind==='voice' && m.failRoom && inst.__retryVoice)return inst.__retryVoice(who,m);
       if (!conv || !m || !m.failBody || (m.failOwner !== undefined && m.failOwner !== W.draftOwner())) return Promise.reject(new Error('找不到要重送的訊息'));
       return W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/messages', { body: m.failBody }).then(function (msg) {
         if (m.failOwner !== undefined && m.failOwner !== W.draftOwner()) return;
@@ -1395,6 +1425,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           }
           if (dup) {
             var patch = { sid: m.id, srv: true };
+            if (kind==='voice' && dup.operationId) {
+              patch.failed=false;
+              patch.failBody=null;
+              if (dup.failOwner!==undefined)W.confirmMessage(dup.operationId,dup.failOwner);
+            }
             if (kind === 'sticker') { patch.stkId = dup.stkId || dup.sid; if (patch.stkId) localMapPut('stk', m.id, patch.stkId); }
             if (mm.type === 'rp' || mm.type === 'tf') { if (dup.skin) localMapPut('skin', m.id, { skin: dup.skin, mimg: dup.mimg || '' }); patch.st = mm.st === 'got' || mm.st === 'back' ? mm.st : dup.st; }
             if (kind === 'image') { patch.picSrv = mm.pic; if (mm.vid) patch.vid = mm.vid; if (mm.alb) patch.alb = mm.alb; }

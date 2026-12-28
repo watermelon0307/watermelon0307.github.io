@@ -36894,14 +36894,35 @@ function ywAsrTerms(db, room, owner, seal) {
   }
   return {all,words:safe};
 }
+function ywVoiceMember(e, cv, actor) {
+  if (!ywBurstCurrent(e) || cv?.type!=="direct" || !Array.isArray(cv.members) || cv.members.length!==1) return null;
+  const id=cv.members[0];
+  if (!id || (actor!==undefined && actor!==id))return null;
+  const ch=zA(e.db,id);
+  if (!ch || ch.data?.sandbox || ch.kind==="npc")return null;
+  const rel=ywRelOf(e,ch);
+  return rel.dm && rel.voice ? ch : null;
+}
+// 補轉只接受使用者傳出的原聲。讀取錄音、送辨識及回寫逐字稿前，
+// 都要核對這一則訊息，不能將舊錄音的結果套到已更換的來源。
+function ywVoiceSource(e, id, room, actor, audio) {
+  if(!ywBurstCurrent(e))return null;
+  const row=e.db.get(`SELECT m.* FROM messages m WHERE m.id=? AND m.deleted_at IS NULL
+    AND m.kind='voice' AND m.sender='user' AND (m.turn_id IS NULL OR EXISTS
+      (SELECT 1 FROM turns t WHERE t.id=m.turn_id AND t.conversation_id=m.conversation_id AND t.active_variant=m.variant))`,id);
+  if(!row || (room!==undefined && row.conversation_id!==room))return null;
+  const m=ea(row), url=m.meta?.audio?.url;
+  if(!m.meta?.noText || m.meta.recalled || m.meta.rejected || m.meta.hidden ||
+      typeof url!=="string" || !ywVaRe.test(url) || (audio!==undefined && url!==audio))return null;
+  return ywVoiceMember(e,Xn(e.db,m.conversationId,"route"),actor) ? m : null;
+}
 function ywAsrHints(e, id, requested) {
   const {db}=e;
   if (!ywBurstCurrent(e))return null;
   const room=requested===undefined ? ywMainRow(db,id)?.id : requested;
   if (!room)return null;
-  const cv=Xn(db,room,"route"), ch=zA(db,id);
-  if (!cv || cv.type!=="direct" || cv.members?.length!==1 || cv.members[0]!==id ||
-      !ch || ch.data?.sandbox || ch.kind==="npc" || ywRelOff(e,ch,"dm") || ywRelOff(e,ch,"voice"))return null;
+  const cv=Xn(db,room,"route"), ch=ywVoiceMember(e,cv,id);
+  if(!ch)return null;
   const scope=ywMemoRoom(e,room), out=[];
   const add=value=>{
     if (typeof value!=="string" || out.length>=ywKt.n)return;
@@ -50216,6 +50237,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       const ywCv = Xn(A.db, c.req.param("id"), "route");
       if (!ywCv) return c.json({error:"找不到對話"},404);
       if (ywCv.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+      if (E.kind==="voice" && (ywCv.type==="direct" || E.voiceCharacterId!==undefined) &&
+          !ywVoiceMember(A,ywCv,E.voiceCharacterId))
+        return c.json({error:"這段對話已變更或無法傳送語音，請回原本對話確認"},409);
       // Reject unsafe or ambiguous Link commands before writing a transcript
       // or sending attachments through the ordinary model conversation.
       const raw=typeof E.text==="string" ? E.text.trim() : "";
@@ -50240,9 +50264,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       const prior = ywPriorOperation(A.db,id,op || ywCid,"user") ||
         (ywCid && ywSentByCid(A,id,ywCid));
       if (prior) {
+        const before=JSON.parse(prior.meta);
         if (prior.deleted_at != null || prior.content !== (d || (ywFl ? ywFdContent(ywFl, E.text) : E.text.trim().slice(0,4000))) ||
-            prior.kind !== (d ? "image" : E.kind ?? "text") || JSON.parse(prior.meta).recalled ||
-            ywPx && (JSON.parse(prior.meta).grp?.n ?? 1) !== ywPx.items.length)
+            prior.kind !== (d ? "image" : E.kind ?? "text") || before.recalled ||
+            E.kind==="voice" && ((before.audio?.url || "")!==(ywVa?.[0] || "") || !!before.noText!==ywMute) ||
+            ywPx && (before.grp?.n ?? 1) !== ywPx.items.length)
           return c.json({error:"這次操作已有紀錄，請先核對對話"},409);
         return c.json({...ea(prior),dup:true});
       }
@@ -51316,11 +51342,16 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (typeof E.head !== "boolean") return c.json({ error: "請選擇要帶多少內容" }, 400);
     const { fdHead: _h, ...m } = f.meta;
     return c.json(pa(A, f.id, f.content, E.head ? { ...m, fdHead: true } : m));
+  }), i.get("/api/messages/:id/transcript", (c) => {
+    c.header("Cache-Control","private, no-store");
+    const m=ywVoiceSource(A,c.req.param("id"),c.req.query("conversationId"),c.req.query("characterId"));
+    return m ? c.json({audio:m.meta.audio.url}) : c.json({error:"錄音已變更或無法補文字"},409);
   }), i.put("/api/messages/:id/transcript", async (c) => {
-    // 傳出去時沒轉成文字的語音，之後補上文字：TA 下一次回覆就看得到
-    const E = await c.req.json().catch(() => null) ?? {}, d = A.db.get("SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL", c.req.param("id")), f = d && ea(d);
-    const t10 = String(E.text ?? "").trim().slice(0, 4e3);
-    if (!f || f.sender !== "user" || f.kind !== "voice" || f.meta.recalled || !f.meta.noText) return c.json({ error: "這則語音不需要補文字" }, 400);
+    const E=await c.req.json().catch(()=>null) ?? {};
+    const f=ywVoiceSource(A,c.req.param("id"),E.conversationId,E.characterId,E.audio);
+    if (!f || c.req.raw.signal?.aborted) return c.json({ error: "這則語音已變更或不需要補文字" }, 409);
+    const t10 = String(E.text ?? "").trim();
+    if (t10.length>4000)return c.json({error:"逐字稿超過 4000 字，原聲仍然保留"},413);
     if (!t10) return c.json({ error: "沒有文字可以存" }, 400);
     const { noText: _n, ...m } = f.meta, saved = pa(A, f.id, t10, m);
     return ywSourceChanged(A, f.conversationId, f.id), c.json(saved);
