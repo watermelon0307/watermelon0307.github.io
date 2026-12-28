@@ -36,7 +36,16 @@ export async function toBook(list,{omitAccounts=false,extra=false}={}) {
   const {ledgerBook}=await import('./export-sheet.mjs');
   const t=L.total(list), sheet=(name,cells,widths)=>({name,cells,widths});
   const acc = extra&&!omitAccounts?L.accounts(true).filter(x=>!x.hide&&!L.missingEntries(x.id)):[];
-  const S = [sheet('明細', csvRows(list,{omitAccounts}), { A: 116, D: 125, E: 180, F: 110, H: 125, I: 125, J: 240, K: 155, L: 156, O: 136, R: 200, S: 200, U: 112, V: 116, W: 200, X: 154 }), sheet('每月', [['月份', '收入', '支出', '結餘'], ...months(list).map((x) => [x.k, x.in, x.out, x.net])], { A: 90 }), sheet('分類', [['分類', '筆數', '金額', '比例'], ...L.byCat(list).map((g) => [g.cat.name, g.n, g.amount, pct(g.part)]), [], ['合計', '', t.out]], { A: 110 }), acc.length && sheet('帳戶', [['帳戶', '種類', '幣別', '目前餘額'], ...acc.map((a) => [titleOf(a), L.ACC.find((x) => x.id === a.type)?.name || '', L.curOf(a.currency || L.base()).name, L.balance(a)])], { A: 120 }), extra&&!omitAccounts&&L.subs().length && sheet('固定收支', [['名稱', '類型', '多久一次', '金額', '幣別', '下一次'], ...L.subs().map((s) => [L.nameOf(s), SAY[s.type], L.cycleText(s), s.amount, s.currency, s.next || ''])], { A: 140 })].filter(Boolean); return ledgerBook(S);
+  const categories=L.byCat(list);
+  const book=ledgerBook([
+    sheet('明細', csvRows(list,{omitAccounts}), { A: 116, D: 125, E: 180, F: 110, H: 125, I: 125, J: 240, K: 155, L: 156, O: 136, R: 200, S: 200, U: 112, V: 116, W: 200, X: 154 }),
+    sheet('每月', [['月份', '收入', '支出', '結餘'], ...months(list).map((x) => [x.k, x.in, x.out, x.net])], { A: 90 }),
+    sheet('分類', [['分類','筆數','金額','比例'], ...categories.map(g=>[g.cat.name,g.n,g.amount,g.part]), [], ['合計','',t.out]], {A:110}),
+    acc.length && sheet('帳戶', [['帳戶', '種類', '幣別', '目前餘額'], ...acc.map((a) => [titleOf(a), L.ACC.find((x) => x.id === a.type)?.name || '', L.curOf(a.currency || L.base()).name, L.balance(a)])], { A: 120 }),
+    extra&&!omitAccounts&&L.subs().length && sheet('固定收支', [['名稱', '類型', '多久一次', '金額', '幣別', '下一次'], ...L.subs().map((s) => [L.nameOf(s), SAY[s.type], L.cycleText(s), s.amount, s.currency, s.next || ''])], { A: 140 })
+  ].filter(Boolean));
+  if(categories.length)book.sheet('分類').format('D2:D'+(categories.length+1),{num:'0.0%'});
+  return book;
 }
 export const openExport = () => sheet(({ close }) => {
   const m = L.monthKey(), T = today(), R = { month: L.monthSpan(m), last: L.monthSpan(L.stepMonth(m, -1)), year: [`${T.slice(0, 4)}-01-01`, T], all: [null, null] }, [way, setW] = useState('csv'), [r, setR] = useState('year'), [from, setF] = useState(`${T.slice(0, 7)}-01`), [to, setT] = useState(T), [book, setB] = useState(''), [busy, setY] = useState(false), [a, b] = r === 'some' ? [from, to] : R[r], list = L.pick({ from: a || undefined, to: b || undefined, ...(book && { book }) }), bs = P.books().filter(b=>!bookShut(b)), name = `收支-${r === 'all' ? '全部' : `${a}_${b}`}`;

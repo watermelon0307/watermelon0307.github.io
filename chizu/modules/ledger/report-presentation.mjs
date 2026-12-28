@@ -1,9 +1,9 @@
 // 只接報表公開的欄名與儲存格。金額與幣別同行，沒有共同單位就不製作排名圖。
 import {design,themeOf,pageCanvas,box,label,kicker,wrapLines,lineSize,paginate,maxPages} from '../../fmt/deck.mjs';
 
-function tableValue(v){
+function tableValue(v,percentage=false){
   if(v==null||v==='')return '—';
-  return typeof v==='number'?v.toLocaleString('zh-TW',{maximumFractionDigits:6}):String(v).replace(/\s+/g,' ');
+  return typeof v==='number'?v.toLocaleString('zh-TW',{maximumFractionDigits:percentage?1:6}):String(v).replace(/\s+/g,' ');
 }
 function heading(p,title,sub){
   const page=pageCanvas(p);
@@ -17,16 +17,21 @@ function ranking(t,p,bar){
   const i=bar+1;
   const items=t.rows.filter(r=>typeof r[i]==='number'&&r[i]>0).sort((a,b)=>b[i]-a[i]).slice(0,6);
   if(items.length<2)return;
-  const rows=items.map(r=>[tableValue(r[0]),r[i],tableValue(r[i])]);
+  const percentage=t.columns[i].endsWith(' (%)');
+  const rows=items.map(r=>[tableValue(r[0]),r[i],tableValue(r[i],percentage)]);
   if(rows.some(([n,,v])=>lineSize(n,338)<16||lineSize(v,204)<16))return;
-  const page=heading(p,t.columns[i]+' · '+items[0].at(-1),t.range+'   /   正值前 '+rows.length+' 項');
+  const title=percentage?t.columns[i]:t.columns[i]+' · '+items[0].at(-1);
+  // 與報表庫的長條一致。百分比至少畫到 100%，超過時按最高值延伸。
+  const max=percentage?Math.max(100,items[0][i]):items[0][i];
+  const scale=percentage?'   /   0–'+tableValue(max,true)+'%':'';
+  const page=heading(p,title,t.range+'   /   正值前 '+rows.length+' 項'+scale);
   const step=Math.min(104,438/rows.length);
   const top=432-step*(rows.length-1)/2;
   rows.forEach(([name,v,amount],index)=>{
     const y=top+step*index;
     label(page,name,76,y-18,338,lineSize(name,338,25),p.ink);
     box(page,431,y-11,543,22,p.tint);
-    box(page,431,y-11,Math.max(1,543*v/items[0][i]),22,index?p.mid:p.accent);
+    box(page,431,y-11,Math.max(1,543*(v/max)),22,index?p.mid:p.accent);
     label(page,amount,1000,y-18,204,lineSize(amount,204,25),p.ink,{bold:true,align:'right'});
   });
   return page;
@@ -42,15 +47,15 @@ function columns(t,unit){
     if(!unit){cells.push(last);widths.push(120);}
     let x=76;
     sets.push(cells.map((i,j)=>{
-      const col={i,x,w:widths[j]};
+      const col={i,x,w:widths[j],percentage:t.columns[i].endsWith(' (%)')};
       x+=col.w;return col;
     }));
   }
   return sets;
 }
 function tableRow(row,cols,header=false){
-  const cells=cols.map(({i,x,w})=>{
-    const value=tableValue(row[i]);
+  const cells=cols.map(({i,x,w,percentage})=>{
+    const value=tableValue(row[i],percentage);
     const min=header?17:16;
     const size=Math.max(min,lineSize(value,w-26,header?20:23));
     return {x:x+13,w:w-26,size,lines:wrapLines(value,w-26,size)};
