@@ -93,6 +93,11 @@ const CHUNK = 4096;
 export function fold(text) {
   const s = String(text ?? '');
   let out = '';
+  // 斷詞和主題比對多為一至數個字，直接轉換，不必為每個短詞配置陣列。
+  if (s.length <= 8) {
+    for (let i = 0; i < s.length; i++) out += String.fromCharCode(TABLE[s.charCodeAt(i)]);
+    return out;
+  }
   for (let i = 0; i < s.length; i += CHUNK) {
     const n = Math.min(CHUNK, s.length - i), codes = new Uint16Array(n);
     for (let k = 0; k < n; k++) codes[k] = TABLE[s.charCodeAt(i + k)];

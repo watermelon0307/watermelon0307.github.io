@@ -118,6 +118,24 @@ test('增刪一千次之後，結果和重新建立的索引一樣', () => {
   }
 });
 
+test('同主題比較只共享本次的詞形與頻率，修改或移除後會重算', () => {
+  const docs = [
+    { id: 'a', title: '旅行計畫', text: '京都旅行、交通預算和車票。' },
+    { id: 'b', title: '京都', text: '京都旅行、交通預算和車票。'.repeat(3) },
+    { id: 'c', title: '交通預算', text: '比較京都的車票和旅館。' },
+    { id: 'd', title: '專案', text: '首頁改版的進度和開會時間。' }
+  ];
+  const ix = build(docs);
+  assert.ok(ix.similar('a').some(r => r.id === 'b'));
+  const moved = { id: 'b', title: '音樂', text: '演唱會時間和場地。' };
+  ix.add('b', moved);
+  const next = build([docs[0], moved, ...docs.slice(2)]);
+  assert.deepEqual(ix.similar('a'), next.similar('a'));
+  ix.remove('b');
+  assert.deepEqual(ix.similar('a'), build([docs[0], ...docs.slice(2)]).similar('a'));
+  assert.deepEqual(ix.similar('a'), SearchIndex.from(JSON.stringify(ix)).similar('a'));
+});
+
 test('存成 JSON 再讀回來，搜尋、相似、增刪都一樣', () => {
   const ix = build(NOTES), text = JSON.stringify(ix), back = SearchIndex.from(text), again = SearchIndex.from(JSON.parse(text));
   for (const q of ['會議', 'tag:工作', '粒線體', '"牛肉麵"']) { assert.deepEqual(back.search(q, { now: NOW }), ix.search(q, { now: NOW })); assert.deepEqual(again.search(q, { now: NOW }), ix.search(q, { now: NOW })); }
@@ -182,4 +200,51 @@ test('改名與移除會清掉字首表的舊詞，其他文件、其他欄位�
   const other=SearchIndex.from(JSON.stringify(ix));
   other.remove('c');
   assert.equal(other.heads.size,0);
+});
+
+test('整批加入與逐筆改寫保留相同的詞頻、重複英文詞和搜尋位置', () => {
+  const docs = [
+    { id: 'a', title: 'Draft 旅費', text: 'draft C++ 旅費'.repeat(31), tags: ['C++', 'draft'] },
+    { id: 'b', title: '旅行 11 月', text: '旅費 38,420'.repeat(38), tags: ['旅行'] },
+    { id: 'c', title: 'C++ notes', text: 'C++ travel 收據', tags: ['draft'] }
+  ];
+  const a = build(docs), b = build(docs.map(d => ({ id: d.id, title: '空', text: '初稿', tags: ['暫存'] })));
+  for (const d of docs) b.add(d.id, d);
+  for (const q of ['C++', 'draft', '旅行', '38420', '旅', '旅費']) {
+    assert.deepEqual(a.search(q, { now: NOW }), b.search(q, { now: NOW }));
+  }
+  assert.deepEqual(a.similar('a'), b.similar('a'));
+  const ix = SearchIndex.from(JSON.stringify(a));
+  assert.equal(ix.vocab.get('draft'), 2);
+  ix.add('a', { ...docs[0], title: 'C++', tags: [] });
+  assert.equal(ix.vocab.get('draft'), 2); // 內文仍有
+  ix.add('c', { ...docs[2], title: 'C++', tags: [] });
+  assert.equal(ix.vocab.get('draft'), 1);
+  ix.add('a', { title: 'draft', text: '收據', tags: [] });
+  assert.equal(ix.vocab.get('draft'), 1);
+  assert.equal(ix.vocab.get('c++'), 1);
+  ix.remove('a');
+  assert.equal(ix.vocab.has('draft'), false);
+  ix.add('d', { title: 'search', text: 'search'.repeat(30), tags: ['search'] });
+  assert.equal(ix.vocab.get('search'), 1);
+  assert.deepEqual(ids(ix, 'draft'), []);
+  assert.deepEqual(ids(ix, 'search'), ['d']);
+});
+
+test('長索引在分段交界遇到跨兩字元的編號，刪除空位再存檔也不會截斷', () => {
+  const ix = new SearchIndex();
+  for (let i = 0; i <= 5301; i++) {
+    ix.add('n' + i, { text: i < 4095 || i >= 5300 ? 'entry' : '' });
+  }
+  for (const drop of ['n4900', 'n4700']) {
+    ix.remove(drop);
+    const data = ix.toJSON(), text = data.text.find(([key]) => key === 'entry')[1];
+    assert.equal(text.length, 4098); // 4095 筆，跨段的兩字元一筆，最後一筆
+    const back = SearchIndex.from(JSON.stringify(data));
+    assert.deepEqual(back.toJSON(), data);
+    assert.equal(back.docFreq('entry'), 4097);
+    assert.deepEqual(ids(back, 'entry', { limit: 2 }), ['n5301', 'n5300']);
+    back.remove('n5300');
+    assert.equal(back.docFreq('entry'), 4096);
+  }
 });

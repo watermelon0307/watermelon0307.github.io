@@ -111,8 +111,19 @@ try {
     await show('city');
     await page.waitForFunction(()=>probe3D.draws()>0);
     assert.deepEqual([...requests].sort(),[engine,paths[1],paths[3]].sort());
-    await page.evaluate(()=>document.querySelector('#sceneMount').style.display='none');
-    await page.waitForTimeout(500);
+    // Software WebGL can take more than half a second to finish the first
+    // frame. Start the freeze check when the browser reports the canvas hidden.
+    await page.evaluate(()=>{
+      const host=document.querySelector('#sceneMount');
+      const observer=new IntersectionObserver(entries=>{
+        if(entries.at(-1).isIntersecting)return;
+        observer.disconnect();
+        probe3D.hidden=true;
+      });
+      observer.observe(host.querySelector('canvas'));
+      host.style.display='none';
+    });
+    await page.waitForFunction(()=>probe3D.hidden);
     const frozen=await page.evaluate(()=>probe3D.draws());
     await page.waitForTimeout(320);
     assert.equal(await page.evaluate(()=>probe3D.draws()),frozen);

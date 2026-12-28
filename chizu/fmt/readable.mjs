@@ -9,7 +9,7 @@
 import { parseHtml, find, findAll, textOf } from './html-parse.mjs';
 import { treeToBlocks } from './html-read.mjs';
 import { blocksToText, walk, newBlock } from './blocks.mjs';
-import { inlineTokens, inlineText } from './inline.mjs';
+import { inlineTokens, tokensText } from './inline.mjs';
 import { safeUrl } from './sanitize.mjs';
 import { decodeEntities } from './entities.mjs';
 
@@ -63,10 +63,12 @@ const words = (n) => ((n.attrs.class || '') + ' ' + (n.attrs.id || '')).replace(
 const has = (list, dict) => list.some((w) => dict.has(w) || (dict !== GOOD_WORD && /^(?:related|recommend|sharedaddy|disqus)/.test(w)));
 
 function isNoise(n, stats) {
-  const s = stats.get(n) || { len: 0, link: 0, links: 0, images: 0 }, w = words(n);
+  const s = stats.get(n) || { len: 0, link: 0, links: 0, images: 0 };
   if (NOISE_TAG.has(n.tag)) return n.tag !== 'iframe' && n.tag !== 'noscript';
   if (/^(?:navigation|banner|contentinfo|complementary|search|menu|menubar|dialog|alert)$/.test(n.attrs.role || '')) return s.len < 2500;
   if (n.tag === 'footer') return s.len < 1200 || density(s) > 0.3;
+  if (!n.attrs.class && !n.attrs.id && n.tag !== 'aside') return false;
+  const w = words(n);
   if (n.tag === 'aside') return density(s) > 0.3 || has(w, BAD_WORD) || s.len < 12;
   if (has(w, SURE_BAD) && !/^(?:article|main|body)$/.test(n.tag)) return s.len < 60000 || !has(w, GOOD_WORD);
   if (has(w, BAD_WORD) && !/^(?:article|main|body|h[1-6]|p)$/.test(n.tag)) return s.len < 400 || density(s) > 0.35 || !has(w, GOOD_WORD);
@@ -189,26 +191,45 @@ export function pageLang(declared, text) {
 // ── 收尾：抽出來的區塊前後常黏著日期、分享、相關文章 ──
 const JUNK = /^(?:廣告|（廣告）|\(廣告\)|advertisement|sponsored|請繼續往下閱讀.*|繼續閱讀|往下滑看.*|閱讀更多|read more|分享(?:到|至)?.*|share(?: this)?.*|複製連結|列印(?:本頁)?|收藏|字級.*|字體大小.*|(?:facebook|line|twitter|x|threads|email|whatsapp|telegram|微信|微博|[\s·|｜/、])+|回(?:到)?(?:頁首|首頁|上一頁|列表).*|(?:上|下)一[篇則頁].*|skip to .*|目錄|\[?編輯\]?|\d+\s*(?:則留言|個讚|次瀏覽|人按讚|comments?|likes?|views?|min read)|(?:閱讀時間|預計閱讀|本文約).{0,20}|訂閱.{0,20}|追蹤我們.*|按讚.{0,30})$/i;
 const RELATED = /^(?:【|《|［|\[|■|▍|◎|>|\s)*(?:延伸閱讀|相關(?:文章|新聞|閱讀|報導|連結|$)|推薦(?:閱讀|文章)|你可能(?:也|會|還)(?:喜歡|有興趣|想看)|更多(?:文章|新聞|報導|精彩內容)|熱門(?:文章|新聞)|看更多|猜你喜歡|(?:其他|近期)文章|related(?: (?:posts?|articles?|stories|reading))?|you may also like|more (?:from|stories|to read)|recommended|read next|further reading|leave a (?:reply|comment)|留言|comments?)(?:】|》|］|\]|:|：|\s|$)/i;
-const linky = (b) => { if (!['paragraph', 'bullet', 'numbered', 'heading', 'image'].includes(b.type)) return false; if (b.type === 'image') return !!b.href; let all = 0, inLink = 0; const run = (list, on) => { for (const k of list) { const l = on || k.t === 'link'; if (k.children) run(k.children, l); else { const n = (k.text || '').trim().length; all += n; if (l) inLink += n; } } }; run(inlineTokens(b.content), false); return all > 0 && inLink / all > 0.6; };
-function tidy(blocks, { title, byline, published }) {
-  let list = blocks.filter((b) => !(b.type === 'paragraph' || b.type === 'bullet' || b.type === 'heading') || !JUNK.test(clean(inlineText(b.content))) || inlineText(b.content).length > 60);
+// 清除導覽、輸出內文和收集連結會讀到同一段。只在這次擷取內共用解析結果，
+// 讓長頁面與大量不同的連結不會無限佔用記憶體。
+function articleInlines() {
+  const seen = new Map();
+  let remaining = 512 * 1024;
+  const parse = (source) => {
+    const s = String(source ?? '');
+    const hit = seen.get(s);
+    if (hit) return hit;
+    const tokens = inlineTokens(s), entry = { tokens, text: tokensText(tokens) };
+    if (s.length <= 4096 && s.length <= remaining && seen.size < 8192) {
+      seen.set(s, entry);
+      remaining -= s.length;
+    }
+    return entry;
+  };
+  return { readInline: (s) => parse(s).text, tokens: (s) => parse(s).tokens };
+}
+const mostlyLinks = (b, tokens) => { if (!['paragraph', 'bullet', 'numbered', 'heading', 'image'].includes(b.type)) return false; if (b.type === 'image') return !!b.href; let all = 0, inLink = 0; const run = (list, on) => { for (const k of list) { const l = on || k.t === 'link'; if (k.children) run(k.children, l); else { const n = (k.text || '').trim().length; all += n; if (l) inLink += n; } } }; run(tokens(b.content), false); return all > 0 && inLink / all > 0.6; };
+function tidy(blocks, { title, byline, published }, { readInline, tokens }) {
+  const linky = (b) => mostlyLinks(b, tokens);
+  let list = blocks.filter((b) => !(b.type === 'paragraph' || b.type === 'bullet' || b.type === 'heading') || !JUNK.test(clean(readInline(b.content))) || readInline(b.content).length > 60);
   // 相關文章：標題之後只剩連結就整段切掉
   for (let i = list.length - 1; i > 0; i--) {
-    const t = clean(inlineText(list[i].content || ''));
+    const t = clean(readInline(list[i].content || ''));
     if (!/^(?:heading|paragraph|callout|quote)$/.test(list[i].type) || t.length > 40 || !RELATED.test(t)) continue;
     let end = i + 1;
-    while (end < list.length && !(list[end].type === 'heading' && list[end].level <= (list[i].level || 9) && !linky(list[end])) && (linky(list[end]) || list[end].type === 'image' || clean(inlineText(list[end].content || '')).length < 40)) end++;
+    while (end < list.length && !(list[end].type === 'heading' && list[end].level <= (list[i].level || 9) && !linky(list[end])) && (linky(list[end]) || list[end].type === 'image' || clean(readInline(list[end].content || '')).length < 40)) end++;
     if (end > i + 1 || i === list.length - 1) list = [...list.slice(0, i), ...list.slice(end)];
   }
-  const t = key(title), same = (b) => { const k = key(inlineText(b.content)); return k && (k === t || (t.length > 6 && k.length > 6 && (k.includes(t) || t.includes(k)) && Math.abs(k.length - t.length) < 12)); };
+  const t = key(title), same = (b) => { const k = key(readInline(b.content)); return k && (k === t || (t.length > 6 && k.length > 6 && (k.includes(t) || t.includes(k)) && Math.abs(k.length - t.length) < 12)); };
   const at = list.slice(0, 8).findIndex((b) => b.type === 'heading' && same(b));
   if (at >= 0) list = list.slice(0, at).concat(list.slice(at + 1));
   // 開頭的作者、日期、麵包屑
-  const isMeta = (b) => { if (!/^(?:paragraph|bullet|numbered)$/.test(b.type)) return false; const s = clean(inlineText(b.content)), rest = key(s.replace(/\d{1,2}:\d\d(?::\d\d)?|(?:上|下)午|(?:AM|PM)\b/g, '')); return s.length < 70 && ((byline && key(byline) && rest.replace(key(byline), '').replace(/^(?:作者|文|撰文|by|記者|編輯)+|(?:報導|臺北|台北|綜合)+$/g, '').replace(/\d{4,8}年?\d{0,2}月?\d{0,2}日?/, '').length < 5) || (published && readDate(s) && s.length < 40) || (b.type !== 'paragraph' && linky(b) && s.length < 16)); };
+  const isMeta = (b) => { if (!/^(?:paragraph|bullet|numbered)$/.test(b.type)) return false; const s = clean(readInline(b.content)), rest = key(s.replace(/\d{1,2}:\d\d(?::\d\d)?|(?:上|下)午|(?:AM|PM)\b/g, '')); return s.length < 70 && ((byline && key(byline) && rest.replace(key(byline), '').replace(/^(?:作者|文|撰文|by|記者|編輯)+|(?:報導|臺北|台北|綜合)+$/g, '').replace(/\d{4,8}年?\d{0,2}月?\d{0,2}日?/, '').length < 5) || (published && readDate(s) && s.length < 40) || (b.type !== 'paragraph' && linky(b) && s.length < 16)); };
   let i = 0;
   while (i < Math.min(list.length, 8)) { if (isMeta(list[i])) list.splice(i, 1); else if (list[i].type === 'image' || list[i].type === 'divider') i++; else break; }
   while (list.length && (list[0].type === 'divider')) list.shift();
-  while (list.length > 1) { const b = list[list.length - 1]; if (b.type === 'divider' || (linky(b) && clean(inlineText(b.content)).length < 20 && !/^\[\^/.test(b.content))) list.pop(); else break; }
+  while (list.length > 1) { const b = list[list.length - 1]; if (b.type === 'divider' || (linky(b) && clean(readInline(b.content)).length < 20 && !/^\[\^/.test(b.content))) list.pop(); else break; }
   return list;
 }
 
@@ -217,24 +238,25 @@ export function extractArticle(html, url = '') {
   const stats = measure(root), node = pickContent(root, stats), title = findTitle(root, ld, meta, node);
   const scope = node?.parent?.tag !== '#root' && node?.parent ? node.parent : null, byline = findByline(root, ld, meta, scope), published = findDate(root, ld, meta, scope);
   const inner = node ? { tag: 'div', attrs: Object.create(null), children: node.children, parent: null } : root;       // 有些網站先把正文設成隱藏、等程式打開，所以不看它自己的樣式
-  let blocks = tidy(treeToBlocks(inner, { base, asides: false, skip: (n) => n !== inner && isNoise(n, stats) }), { title, byline, published });
-  let text = blocksToText(blocks);
+  const inline = articleInlines();
+  let blocks = tidy(treeToBlocks(inner, { base, asides: false, skip: (n) => n !== inner && isNoise(n, stats) }), { title, byline, published }, inline);
+  let text = blocksToText(blocks, inline);
   // 內容要跑程式才會出現的網頁：退回網頁自己附的全文
   const body = typeof ld.articleBody === 'string' ? decodeEntities(ld.articleBody, { html: true }).trim() : '';
-  if (body.length > 80 && text.length < body.length * 0.4) { blocks = body.split(/\n+/).map((s) => s.trim()).filter(Boolean).map((s) => newBlock('paragraph', { content: s.replace(/([\\`*_[\]<>#$~=])/g, '\\$1') })); text = blocksToText(blocks); }
+  if (body.length > 80 && text.length < body.length * 0.4) { blocks = body.split(/\n+/).map((s) => s.trim()).filter(Boolean).map((s) => newBlock('paragraph', { content: s.replace(/([\\`*_[\]<>#$~=])/g, '\\$1') })); text = blocksToText(blocks, inline); }
   const canonical = safeUrl(find(root, (x) => x.tag === 'link' && /(?:^|\s)canonical(?:\s|$)/i.test(x.attrs.rel || ''))?.attrs.href || meta('og:url'), base);
   return {
-    title, byline, published, lang: pageLang(root.attrs.lang || meta('og:locale', 'content-language'), text || title), blocks, text, ...collect(blocks),
+    title, byline, published, lang: pageLang(root.attrs.lang || meta('og:locale', 'content-language'), text || title), blocks, text, ...collect(blocks, inline),
     siteName: meta('og:site_name', 'application-name') || nameOf(ld.publisher), excerpt: meta('og:description', 'description', 'twitter:description') || clean(typeof ld.description === 'string' ? ld.description : ''),
     image: safeUrl(meta('og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'), base), url: /^https?:/i.test(canonical) ? canonical : url
   };
 }
-function collect(blocks) {
+function collect(blocks, { readInline, tokens }) {
   const images = new Map(), links = new Map(), run = (list) => { for (const k of list) { if (k.t === 'link' && /^https?:/i.test(k.href) && !links.has(k.href)) links.set(k.href, { url: k.href, text: k.text.trim() }); if (k.t === 'image') images.set(k.src, { url: k.src, alt: k.text }); if (k.children) run(k.children); } };
   walk(blocks, (b) => {
-    if (b.type === 'image' && b.url) images.set(b.url, { url: b.url, alt: inlineText(b.caption) });
-    if (b.type === 'gallery') for (const x of b.items) if (x.url) images.set(x.url, { url: x.url, alt: inlineText(x.caption) });
-    if (b.type === 'table') b.rows.forEach((r) => r.forEach((c) => run(inlineTokens(c)))); else if (typeof b.content === 'string' && !/^(?:code|terminal|json|math|calc|mindmap|diagram|raw)$/.test(b.type)) run(inlineTokens(b.content));
+    if (b.type === 'image' && b.url) images.set(b.url, { url: b.url, alt: readInline(b.caption) });
+    if (b.type === 'gallery') for (const x of b.items) if (x.url) images.set(x.url, { url: x.url, alt: readInline(x.caption) });
+    if (b.type === 'table') b.rows.forEach((r) => r.forEach((c) => run(tokens(c)))); else if (typeof b.content === 'string' && !/^(?:code|terminal|json|math|calc|mindmap|diagram|raw)$/.test(b.type)) run(tokens(b.content));
   });
   return { images: [...images.values()], links: [...links.values()] };
 }

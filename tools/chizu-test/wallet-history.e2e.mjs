@@ -48,6 +48,18 @@ await withBrowser(async({open})=>{
   assert.equal(result.other,null);
   console.log('✓ 批量文字、收據、帳單與表單各用所選帳本，封存、私密與已隱藏的交易不提供建議');
 
+  const original=await p.evaluate(async()=>{
+    const {toEntries}=await import('/chizu/modules/ledger/import-model.mjs');
+    const {mapFields}=await import('/chizu/modules/ledger/columns.mjs');
+    const {separate}=await import('/chizu/modules/ledger/statements.mjs');
+    const {out:[item],categoryTitles}=toEntries([['2026-12-04','零用錢','零用錢','收入','800']],
+      mapFields(['日期','名稱','分類','收支','金額']),{},{});
+    const old={...item,title:'',batchId:'old'};
+    const check=separate([item],[old],categoryTitles);
+    return [item.title,item.type,check.repeats.length,categoryTitles?.size,'categoryTitles' in item];
+  });
+  assert.deepEqual(original,['零用錢','in',1,1,false]);
+  console.log('✓ 名稱與分類同名時保留名稱，仍可辨識舊的無名稱批次');
   await b('記一筆').click();
   const entry=p.locator('.le-add');
   await entry.getByRole('textbox',{name:'名稱',exact:true}).fill('方格星雨');

@@ -65,16 +65,21 @@ function quickHits(ctx, grid, c) {
   return ctx.lookupIndex(grid)?.all(c) ?? null;
 }
 
-/** 符合所有條件的位置，一個一個交給 fn(列, 欄)。 */
+/** 符合所有條件的位置，一個一個交給 fn(列, 欄)。若只查筆數，單一精確條件可以直接讀索引長度。 */
 function eachMatch(ctx, conditions, fn) {
   const [[first]] = conditions;
   need(conditions.every(([g]) => g.rows === first.rows && g.cols === first.cols), '每個條件範圍的大小要一樣。', '#VALUE!');
-  const tests = conditions.map(([, c]) => criterion(c)), hits = quickHits(ctx, first, conditions[0][1]);
+  const hits = quickHits(ctx, first, conditions[0][1]);
+  if (!fn && hits && conditions.length === 1) return hits.length;
+  const tests = conditions.map(([, c]) => criterion(c));
+  let n = 0;
+  const accept = fn ?? (() => { n++; });
   if (hits) {
-    for (const r of hits) if (conditions.every(([g], i) => i === 0 || tests[i](g.at(r, 0)))) fn(r, 0);
-    return;
+    for (const r of hits) if (conditions.every(([g], i) => i === 0 || tests[i](g.at(r, 0)))) accept(r, 0);
+    return n;
   }
-  for (let r = 0; r < first.rows; r++) for (let c = 0; c < first.cols; c++) if (conditions.every(([g], i) => tests[i](g.at(r, c)))) fn(r, c);
+  for (let r = 0; r < first.rows; r++) for (let c = 0; c < first.cols; c++) if (conditions.every(([g], i) => tests[i](g.at(r, c)))) accept(r, c);
+  return n;
 }
 const pairUp = (list) => { const out = []; for (let i = 0; i < list.length; i += 2) out.push([list[i], list[i + 1]]); return out; };
 
@@ -100,7 +105,7 @@ const average = (list) => { if (!list.length) fail('#DIV/0!', '沒有符合條�
 const pickBy = (list, better) => list.reduce((a, b) => (a === null || better(+b, +a) ? b : a), null) ?? 0;
 /** 整欄的範圍只拿到有資料的部分；條件符合空白時，後面沒拿到的空白格也要算。 */
 const beyond = (conditions) => (conditions.every(([g, c]) => g.hiddenBlank && criterion(c)(null)) ? conditions[0][0].hiddenBlank : 0);
-const counted = (ctx, conditions) => { let n = 0; eachMatch(ctx, conditions, () => { n++; }); return n + beyond(conditions); };
+const counted = (ctx, conditions) => eachMatch(ctx, conditions) + beyond(conditions);
 
 define('條件彙總', [
   ['SUMIF', '條件範圍, 條件, [加總範圍]', '符合條件的才加總', 'SUMIF({60,80,95}, ">=80")', '175', 'gvg?', (ctx, g, c, t) => total(gather(ctx, sameShape(ctx, t, g), [[g, c]])), { ctx: true, errs: true }],

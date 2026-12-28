@@ -161,13 +161,13 @@ export function walk(blocks, fn, parent = null, col = -1, depth = 0) {
 
 const stripTags = (s) => s.replace(/<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<[^>]*>/gi, ' ').replace(/[ \t]+/g, ' ').trim();
 const FOOT_DEF = /^\[\^[^\s[\]^]+\]:[ \t]*/, UNSEEN = /^\s*(?:%%[\s\S]*%%|\[(?:\\.|[^[\]\\])+\]:[ \t]*\S+.*)\s*$/;      // 註解、連結定義本來就不會顯示
-function ownText(b) {
-  if (RICH_TYPES.has(b.type)) return inlineText(FOOT_DEF.test(b.content) ? b.content.replace(FOOT_DEF, '') : b.content);
+function ownText(b, readInline) {
+  if (RICH_TYPES.has(b.type)) return readInline(FOOT_DEF.test(b.content) ? b.content.replace(FOOT_DEF, '') : b.content);
   switch (b.type) {
     case 'code': case 'terminal': case 'json': case 'math': case 'calc': case 'mindmap': case 'diagram': return b.content || '';
-    case 'table': return (b.rows || []).map((r) => r.map((c) => inlineText(c).replace(/\s*\n\s*/g, ' ')).join('\t')).join('\n');
-    case 'image': return inlineText(b.caption);
-    case 'gallery': return (b.items || []).map((x) => inlineText(x.caption)).filter(Boolean).join('\n');
+    case 'table': return (b.rows || []).map((r) => r.map((c) => readInline(c).replace(/\s*\n\s*/g, ' ')).join('\t')).join('\n');
+    case 'image': return readInline(b.caption);
+    case 'gallery': return (b.items || []).map((x) => readInline(x.caption)).filter(Boolean).join('\n');
     case 'audio': case 'video': return [b.title, ...(b.marks || []).map((m) => m.text)].filter(Boolean).join('\n');
     case 'file': return b.name || '';
     case 'button': return b.label || '';
@@ -180,11 +180,11 @@ function ownText(b) {
 }
 
 // opts.markers：加上「1.」「•」「☐」與縮排，給人看的；不給就只有內容。opts.sep：區塊之間接什麼（預設換行）
-export function blocksToText(blocks, { markers = false, sep = '\n' } = {}) {
+export function blocksToText(blocks, { readInline = inlineText, markers = false, sep = '\n' } = {}) {
   const out = [], nums = markers ? listNumbers(blocks) : null;
   walk(blocks, (b) => {
     if (b.type === 'columns') return;
-    const text = ownText(b);
+    const text = ownText(b, readInline);
     if (!text && !(markers && LIST_TYPES.has(b.type))) return;
     if (!markers) { out.push(text); return; }
     const mark = { bullet: '• ', numbered: (nums.get(b.id) || 1) + '. ', checkbox: b.checked ? '☑ ' : '☐ ', toggle: '▸ ' }[b.type] || '';

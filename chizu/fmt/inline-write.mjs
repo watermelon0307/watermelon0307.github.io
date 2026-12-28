@@ -360,6 +360,33 @@ function badSpots(out, spots, cfg) {
   return bad;
 }
 
+// 網頁中常見的純文字與一般連結。保留原有的讀回檢查，但不必先把每個字串
+// 拆成樣式、排序兩次再序列化。遇到樣式、相鄰連結或可能有歧義的語法走完整流程。
+export function paragraphContent(tokens) {
+  let out = '', previous = '';
+  for (const k of tokens) {
+    if (k.t === previous) return tokensToInline(tokens);
+    previous = k.t;
+    if (k.t === 'text' && !NEEDS_CHECK.test(k.text)) {
+      out += k.text;
+      continue;
+    }
+    const label = k.t === 'link' && !k.auto && !k.title && k.children?.length === 1 && k.children[0];
+    if (label?.t !== 'text' || !label.text || NEEDS_CHECK.test(label.text)) return tokensToInline(tokens);
+    out += '[' + label.text + ']' + linkTarget(k.href);
+  }
+  if (tokens.length === 1 && previous === 'text') return out;
+  const check = inlineTokens(out);
+  const same = check.length === tokens.length && check.every((v, i) => {
+    const k = tokens[i];
+    if (v.t !== k.t) return false;
+    if (v.t === 'text') return v.text === k.text;
+    return v.href === k.href && !v.title && !v.auto && v.children?.length === 1 &&
+      v.children[0].t === 'text' && v.children[0].text === k.children[0].text;
+  });
+  return same ? out : tokensToInline(tokens);
+}
+
 // token → content 字串。token 可以是 inlineTokens 的結果，也可以自己組（容器給 children 或只給 text 都行）。
 // opts 是給 Markdown 檔用的（blocksToMd 會帶），平常不用給：
 //   dialect 'md' 連底線、&、< 一起顧　strict 別的 Markdown 軟體也要讀得對

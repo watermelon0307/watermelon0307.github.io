@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Book, Sheet, SheetError } from '../../chizu/calc/sheet.mjs';
+import { compile, columnCompiler } from '../../chizu/calc/parser.mjs';
 
 const NOW = '2026-12-24T09:30:00+08:00';
 const sheet = (cells, options = {}) => new Sheet({ cells }, { now: NOW, ...options });
@@ -173,6 +174,57 @@ test('欄寬、列高、凍結、隱藏、合併資料', () => {
   assert.throws(() => s.merge('E2:F3'), /重疊/);
   assert.equal(s.unmerge('D1'), 1);
   assert.equal(s.mergeAt('E2'), null);
+});
+
+test('整批讀取只檢查一次計算狀態，跨表公式異動、補零、空格和錯誤仍按畫面顯示', () => {
+  const book = new Book({ sheets: [
+    { name: '交易', cells: { A1: 92, B1: '=匯率!A1*A1', D1: '=A1/0', A2: 3, B2: '=匯率!A1*A2' },
+      styles: [{ num: '000000' }, { num: '#,##0.00' }], fmt: { 'A1:A2': 0, 'B1:B2': 1 } },
+    { name: '匯率', cells: { A1: 32 } }
+  ] }, { now: NOW });
+  const [tx, rates] = book.sheets, calc = book.recalc.bind(book);
+  let checks = 0;
+  book.recalc = () => { checks++; return calc(); };
+  assert.deepEqual(tx.texts('A1:D2'), [['000092', '2,944.00', '', '#DIV/0!'], ['000003', '96.00', '', '']]);
+  assert.equal(checks, 1);
+  rates.set('A1', 30);
+  assert.equal(tx.display('B1'), '2,760.00');
+  rates.set('A1', 31);
+  assert.deepEqual(tx.texts('B1:B2'), [['2,852.00'], ['93.00']]);
+});
+
+test('整欄載入的公式跟逐格解析一致，列號、絕對參照、字串和函式範圍不能串到別列', () => {
+  const read = columnCompiler();
+  for (const row of [0, 1, 3, 8, 9, 10, 11, 16, 99, 100, 6, 3]) {
+    const n = row + 1;
+    const formulas = [
+      `=A${n}*$B${n}-B$2`, `=SUM($A$1:$B$8)+C${n}`, `=COUNTIF($A$1:$A$10000,A${n})`,
+      `=IF(B${n},A${n}+${n},"A${n}")`, `=LAMBDA(item,A${n}+item)`, `=MAP(A${n},LAMBDA(v,B${n}+v))`,
+      `=LET(x,A${n},x*B${n})`, `=A${n}+SUM(一月!B3:C4)`, `=A${n}+SUM(B2:B${n})`,
+      `=IF((A${n}>1),,"A1")`, `=SUM(A:A)+A${n}`, `=A${n}+B${n + 1}`, `=A${n}+#REF!`,
+      `=IFERROR(C${n}/B${n},"")`, `=SUM(A${n},{1,2})`, `=Ａ${n}＋Ｂ${n}`, `=A${n}+未知(1)`
+    ];
+    formulas.forEach((src, col) => assert.deepEqual(read(src, { row, col }), compile(src), src));
+  }
+  assert.throws(() => read('=A5*', { row: 4, col: 0 }), /後面少了東西/);
+  const s = sheet(Array.from({ length: 12 }, (_, i) => [i + 1, `=A${i + 1}*$A$1`]));
+  s.insertRows(3);
+  assert.equal(s.get('B2'), '=A2*$A$1');
+  assert.equal(s.get('B4'), '=A4*$A$1');
+  s.set('A4', 8);
+  assert.deepEqual(values(s, 'B2:B5'), [[2], [null], [8], [4]]);
+  s.deleteRows(3);
+  assert.equal(s.get('B3'), '=A3*$A$1');
+  assert.equal(s.value('B3'), 8);
+});
+
+test('同欄重複計數保留空白、萬用字元與多條件語意，修改後更新索引', () => {
+  const cells = Array.from({ length: 48 }, (_, i) => [i % 3 ? 'AB' : 'CD', i % 2, '=COUNTIF($A$1:$A$48,"ab")', '=COUNTIF($A$1:$A$48,"A*")',
+    '=COUNTIFS($A$1:$A$48,"AB",$B$1:$B$48,1)', '=SUMIF($A$1:$A$48,"AB",$B$1:$B$48)', '=COUNTIF($A$1:$A$48,"")']);
+  const s = sheet(cells);
+  assert.deepEqual(s.values('C1:G48'), Array.from({ length: 48 }, () => [32, 32, 16, 16, 0]));
+  s.setRaw('A2', null);
+  assert.deepEqual(s.values('C1:G48'), Array.from({ length: 48 }, () => [31, 31, 15, 15, 1]));
 });
 
 test('一萬格的速度', () => {

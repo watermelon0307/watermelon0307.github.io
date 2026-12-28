@@ -33,7 +33,7 @@ export function toEntries(rows,map,options,preview) {
   let classify;
   const guess=(title,type)=>preview?.validateOnly||!title?null:(classify??=L.classifier(bookId))(title,type);
   // 來源留在預覽資料旁，絕不放到要入帳或暫存的物件上。
-  const out=[], problems=[],sources=[],positions=[];
+  const out=[], problems=[],sources=[],positions=[],categoryTitles=new Map();
   rows.forEach((row,i)=>{
     const patch=preview?.edits?.get(i);
     const g=k=>{
@@ -44,7 +44,9 @@ export function toEntries(rows,map,options,preview) {
     const date=dateIn(g('date'),order);
     if(!date)return fail('無法判讀日期');
     let n=patch?.amount!=null?numIn(g('amount'),decimalComma):all[i], t=g('type');
-    const title=g('title')||g('shop'), cat=g('cat'), shop=g('shop'), source=g('account');
+    const explicit=g('title'), shop=g('shop'), title=explicit||shop, cat=g('cat'), source=g('account');
+    // 兩個獨立欄位即使同名，日後也能分開修改。商家代填或同一欄重複對應時沿用舊行為。
+    const named=explicit&&map.title!==map.cat;
     const payment=card&&/^(payment|payment received|還款|还款|繳款|自動扣繳)$/i.test(t);
     const moved=/轉帳|转账|不計收支|不计收支|^move$|internal transfer|^transfer$|^xfer$/i.test(t)||skipTransfer&&/^transfer\s*:/i.test(title);
     if(!reconcile&&payment)return fail('繳款不重複列入支出');
@@ -104,7 +106,7 @@ export function toEntries(rows,map,options,preview) {
     if(preview)positions.push(i);
     out.push({type:move?'move':type,...target,date,time:h?h[1].padStart(2,'0')+':'+h[2]:null,amount,currency:cur,
       ...(rate>0&&cur!==L.base()&&{rate,rateTo:L.base()}),
-      category:move?null:found||cat.slice(0,60)||guess(title,group)||null,title:title===cat?'':title.slice(0,60),
+      category:move?null:found||cat.slice(0,60)||guess(title,group)||null,title:!named&&title===cat?'':title.slice(0,60),
       note:g('note').slice(0,500),account:project?null:account||acc?.id||null,...(project&&{projectId:project}),
       ...(hint&&!move&&{transferHint:true}),...(bookId&&{bookId}),...(refund&&g('origin')&&{originalRef:g('origin').slice(0,100)}),
       ...(refund&&{refundOf:'external'}),
@@ -112,6 +114,11 @@ export function toEntries(rows,map,options,preview) {
       ...(g('invoice')&&{invoice:g('invoice').slice(0,40)}),
       ...(g('tags')&&{tags:[...new Set(g('tags').split(/[、,，;；|]+/).map(x=>x.trim()).filter(Boolean))]})
     });
+    // 舊版曾省略和分類相同的名稱。只在這次預覽留下查重對照，不寫入交易。
+    if(preview&&named&&title===cat&&!move){
+      const item=out.at(-1);
+      categoryTitles.set(item.type+'|'+item.category,item.title);
+    }
   });
-  return {out,bad:problems.length,problems,...(sources.length&&{sources}),...(preview&&{positions,signed})};
+  return {out,bad:problems.length,problems,...(sources.length&&{sources}),...(preview&&{positions,signed}),...(categoryTitles.size&&{categoryTitles})};
 }
