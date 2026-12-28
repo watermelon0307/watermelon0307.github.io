@@ -32,8 +32,10 @@ try{
     ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   const chunks=JSON.parse(source.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
+  const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
+  assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...lessons,...chunks].map(row=>row[0])]){
+  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...lessons,...chunks,...opening].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -48,6 +50,20 @@ try{
   assert.equal(await readFile(doc,'utf8'),header);
   assert.equal(await read(),source);
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  {
+    const [name,,old]=opening[0], asset=join(temp,name), before=await readFile(asset,'utf8');
+    const after=before.replace(/\n/, ' ');
+    assert.notEqual(before,after);
+    await writeFile(asset,after);
+    run([],/Optional offline assets changed/);
+    run(['--write']);
+    assert.equal(await read(),source.replace(old,sha(after)));
+    await writeFile(asset,before);
+    run(['--write']);
+    assert.equal(await read(),source);
+    console.log('✓ opening modules participate in the release check, including same-size edits');
+  }
 
   const [route,,digest]=chunks[0];
   const file=join(temp,route), original=await readFile(file,'utf8');

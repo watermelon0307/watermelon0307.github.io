@@ -121,8 +121,18 @@ try{
   await load('gothic');
   await load('christmas',true);
   await load('gothic');
+  // The OS settings can change after the opening page has read its copy.
+  // A mute action must not roll the other choices back to that snapshot.
+  await page.evaluate(()=>{
+    const k='warmth.intro.settings';
+    localStorage.setItem(k,JSON.stringify({...JSON.parse(localStorage.getItem(k)),theme:'christmas',intro:'short',sound:true}));
+  });
   await page.locator('#gateQuiet').click();
   await page.waitForFunction(()=>document.querySelector('#app').dataset.state==='intro');
+  assert.deepEqual(await page.evaluate(()=>{
+    const {theme,intro,sound}=JSON.parse(localStorage.getItem('warmth.intro.settings'));
+    return {theme,intro,sound};
+  }),{theme:'christmas',intro:'short',sound:false});
   blocked=false;
   if(failure==='offline'){
     await context.setOffline(false);
