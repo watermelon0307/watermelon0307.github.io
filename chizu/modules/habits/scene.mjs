@@ -1,6 +1,6 @@
 // 島的畫面：把 pixel/ 畫好的格子放進 canvas，整數倍、不模糊。島民自己走來走去，照時間做自己的事；你完成習慣，牠們會開心。
 // 佈置時可以拖每一樣東西和每一株植物；選中以後方向鍵也能移。關掉動態效果時停在一格。
-import { html, useRef, useEffect, useState } from '../../core/lib.mjs';
+import { html, useRef, useEffect, useLayoutEffect, useState } from '../../core/lib.mjs';
 import { paint, Pix, rand } from '../../pixel/grid.mjs';
 import { drawDeco, drawPlant, drawSite, DECO } from '../../pixel/deco.mjs';
 import { drawFolk, ACTS, FW, FH, FEET } from '../../pixel/folk.mjs';
@@ -65,7 +65,26 @@ class Actor {
  */
 export function IsleScene({ model: m, height = 260, edit, sel, onSel, onDrop, onFolk, onPlant, say, still, act, scene = {}, label, api, children }) {
   const box = useRef(), cv = useRef(), S = useRef({ actors: [], drag: null }), [w, setW] = useState(0), [min, setMin] = useState(timeNow());
-  useEffect(() => { const el = box.current, ro = new ResizeObserver(() => setW(el.clientWidth)), t = setInterval(() => setMin(timeNow()), 60000); ro.observe(el); setW(el.clientWidth); return () => { ro.disconnect(); clearInterval(t); }; }, []);
+  useLayoutEffect(() => {
+    const el = box.current;
+    let width = el.clientWidth, frame = 0;
+    setW(width);
+    // 換像素倍率會連高度一起改。只追蹤寬度，等下一幀才改畫布，避免在同一輪量測裡觸發第二次排版。
+    const ro = new ResizeObserver(() => {
+      if (frame || el.clientWidth === width) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        width = el.clientWidth;
+        setW(width);
+      });
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); cancelAnimationFrame(frame); };
+  }, []);
+  useEffect(() => {
+    const t = setInterval(() => setMin(timeNow()), 60000);
+    return () => clearInterval(t);
+  }, []);
   // 整座島放得進去為止：窄螢幕寧可矮一點，也不切掉兩邊
   const d = dpr(), k0 = Math.max(1, Math.round((height * d) / IH)), k1 = Math.floor((w * d) / 240), k = w && k1 < k0 && k1 >= k0 * 0.66 ? k1 : k0, W = Math.max(150, Math.ceil((w * d) / k)), o = { season: scene.season || season(), time: scene.time || min, sky: scene.sky || sky(), n: 0 }; o.n = TIMES[o.time].night;
   const s = S.current; s.m = m; s.edit = edit; s.sel = sel; s.o = o; s.W = W; s.k = k;
