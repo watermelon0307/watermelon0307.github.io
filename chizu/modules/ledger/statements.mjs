@@ -6,10 +6,12 @@ import { parseDelimited } from '../../calc/delimited.mjs';
 
 const clean = x => String(x ?? '').replace(/^\uFEFF/,'').trim();
 const header = row => row.some(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c)) && row.some(c=>/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));
-export function table(rows) {
-  const at=rows.slice(0,100).findIndex(header), [head,...body]=rows.slice(Math.max(at,0)).map(r=>{
+export function table(rows,offset=0) {
+  const at=Math.max(rows.slice(0,100).findIndex(header),0), [head,...body]=rows.slice(at).map((r,i)=>{
     const values=r.map(clean);
     if(r.excelSource)Object.defineProperty(values,'excelSource',{value:r.excelSource});
+    // 先定位再排除空白或未付款的交易。預覽中仍可回到表格原本的位置。
+    else if(i&&Number.isSafeInteger(offset))Object.defineProperty(values,'sourceRow',{value:offset+at+i+1});
     return values;
   });
   if (!head) return [];
@@ -93,7 +95,7 @@ export async function statement(file,{choose}={}) {
   const parsed=bankFile(file.name,text);
   if(parsed)return parsed;
   const lines=text.split(/\r?\n/), first=lines.slice(0,100).findIndex(l=>header(l.split(/[,;\t]/)));
-  return table(parseDelimited(first>0?lines.slice(first).join('\n'):text).rows);
+  return table(parseDelimited(first>0?lines.slice(first).join('\n'):text).rows,Math.max(0,first));
 }
 export function separate(entries,existing) {
   const signature=e=>JSON.stringify([e.bookId||'',e.date,e.type,!!e.refundOf,Number(e.amount),e.currency,e.account||'',e.to||'',e.targetCur||'',e.targetAmount||0,clean(e.title).replace(/^'(?=[=+@-])/,'').toLowerCase(),clean(e.shop)]);

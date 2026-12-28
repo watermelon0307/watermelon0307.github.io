@@ -151,6 +151,19 @@
 .le-import > footer { flex-wrap:wrap; padding-block:12px; border-top:1px solid var(--line-2) }
 .le-import > footer .cz-side { flex:1 1 auto; min-width:0; overflow-wrap:anywhere }
 .le-preview .le-row-t small { white-space:normal; overflow-wrap:anywhere; text-wrap:pretty }
+.le-preview button.le-row-t { display:block; text-align:start; min-height:44px; border-radius:var(--r-s) }
+.le-preview-name { display:flex; align-items:center; gap:6px; min-width:0 }
+.le-preview-name .ic { --ic:13px; flex:none; color:var(--ink-2) }
+.le-preview button.le-row-t:is(:hover,:focus-visible) b { text-decoration:underline; text-underline-offset:3px }
+.le-preview .le-row-t small.le-fix-flag { flex:none; color:var(--ink); font-weight:var(--w-m); font-size:.75rem; background:color-mix(in srgb,var(--accent) 20%,var(--surface)); padding:1px 5px; border-radius:var(--r-s) }
+.le-fix-problem { display:flex; gap:10px; justify-content:space-between; align-items:center; padding-block:6px; border-top:1px solid var(--line-2) }
+.le-fix-problem p { min-width:0; overflow-wrap:anywhere }
+.le-fix-problem > .cz-btn { flex:none }
+.le-row-fix.le-form { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere }
+.le-row-fix .le-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)); gap:10px }
+.le-row-fix > footer { flex-wrap:wrap }
+.le-fix-result { display:grid; gap:3px; padding:12px 14px; background:color-mix(in srgb,var(--accent) 12%,var(--surface)); border-radius:var(--r-m) }
+.le-fix-result span { font-size:var(--fs-s); color:var(--ink-2) }
 .le-preview { display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) minmax(64px,auto) 120px; min-width:0; gap:4px 12px; border-top:1px solid var(--line-2); padding-top:8px }
 .le-preview > .cz-sel { max-width:100% }
 .le-preview > .le-a { min-width:0; overflow-wrap:anywhere }

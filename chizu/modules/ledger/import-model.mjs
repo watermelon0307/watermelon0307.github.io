@@ -5,11 +5,16 @@ import { dateIn,numIn } from './columns.mjs';
 import { resolveCurrency } from './currencies.mjs';
 import * as L from './data.mjs';
 
+export const editableColumns=['date','amount','debit','credit','currency','rate'];
+
 // 涵蓋單一正負金額欄、獨立借貸欄及明列收支的帳單，未知幣別不套用本幣。
-export function toEntries(rows,map,{currency=L.base(),account=null,order,decimalComma=false,sign='auto',rates={},card=false,refund:refundFile=false,signedType=false,skipTransfer=false,bookId=null,reconcile=false}={}) {
+export function toEntries(rows,map,options,preview) {
+  // 一般 CSV 或 JSON 不一定對應某個平台的設定。
+  const {currency=L.base(),account=null,order,decimalComma=false,sign='auto',rates={},card=false,refund:refundFile=false,signedType=false,skipTransfer=false,bookId=null,reconcile=false}=options??{};
   const read=(r,k)=>map[k]>=0?String(r[map[k]]??'').trim():'';
   const all=rows.map(r=>numIn(read(r,'amount'),decimalComma));
-  const signed=sign==='signed'||(sign==='auto'&&!(map.type>=0)&&all.some(n=>n<0)&&all.some(n=>n>0));
+  // 一列的正負號修正不能反轉其他列。沿用未修正前的整份帳單判斷。
+  const signed=preview?.signed??(sign==='signed'||(sign==='auto'&&!(map.type>=0)&&all.some(n=>n<0)&&all.some(n=>n>0)));
   const project=bookId&&store.get(bookId)?.financeProject;
   const enabled=L.accounts().filter(a=>!L.isPoint(a.currency)&&a.type!=='due');
   const accounts=new Map();
@@ -25,16 +30,17 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
   const categories=['in','out'].flatMap(type=>L.cats(type).map(c=>[type+'|'+c.name,c.id]));
   const categoryIds=new Map(categories), guess=L.classifier();
   // 來源留在預覽資料旁，絕不放到要入帳或暫存的物件上。
-  const out=[], problems=[],sources=[];
+  const out=[], problems=[],sources=[],positions=[];
   rows.forEach((row,i)=>{
+    const patch=preview?.edits?.get(i);
     const g=k=>{
-      const value=read(row,k);
+      const value=patch&&map[k]>=0&&editableColumns.includes(k)&&Object.hasOwn(patch,k)?String(patch[k]).trim():read(row,k);
       if(['reference','origin','invoice','targetReference','targetInvoice'].includes(k))return scrubBankText(value)===value?value:'';
       return ['title','shop','note','tags','cat'].includes(k)?scrubBankText(value):value;
     }, fail=why=>problems.push({row:i+2,why});
     const date=dateIn(g('date'),order);
     if(!date)return fail('無法判讀日期');
-    let n=all[i], t=g('type');
+    let n=patch?.amount!=null?numIn(g('amount'),decimalComma):all[i], t=g('type');
     const title=g('title')||g('shop'), cat=g('cat'), shop=g('shop'), source=g('account');
     const payment=card&&/^(payment|payment received|還款|还款|繳款|自動扣繳)$/i.test(t);
     const moved=/轉帳|转账|不計收支|不计收支|^move$|internal transfer|^transfer$|^xfer$/i.test(t)||skipTransfer&&/^transfer\s*:/i.test(title);
@@ -48,7 +54,12 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
       t=debit?'支出':credit?'收入':t;
     }
     if(!n||!Number.isFinite(n)||Math.abs(n)>1e12)return fail('無法判讀金額或超出範圍');
-    const code=g('currency'), raw=g('amount')||g('debit')||g('credit'), symbol=raw.match(/(?:NT|US|HK|CN)\$|[€£₩]|[A-Z]{3}/i)?.[0];
+    const code=g('currency'), raw=g('amount')||g('debit')||g('credit');
+    const token=/(?:NT|US|HK|CN)\$|[€£₩]|[A-Z]{3}/i;
+    // 單改數字時沿用原幣。使用者明填的幣別或新幣別符號優先。
+    const prior=patch&&(read(row,'amount')||read(row,'debit')||read(row,'credit'));
+    const priorSymbol=prior?.match(token)?.[0];
+    const symbol=raw.match(token)?.[0]||(priorSymbol&&resolveCurrency(priorSymbol)?priorSymbol:null);
     const cur=code?resolveCurrency(code):symbol?resolveCurrency(symbol):currency;
     if(!cur)return fail('無法辨識幣別');
     const amount=L.round(Math.abs(n),cur);
@@ -58,7 +69,8 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
     const income=!card&&/收入|income|入帳|存入|^credit$|^CR$|^in$|收款|^转入$|^轉入$/i.test(t);
     const type=payment||hint&&(n>0&&signed||/轉入|转入|^in|^credit/i.test(t))||refund||income||(!card && (!t||signedType) && ((signed && n>0) || sign==='income' || (sign==='auto' && /^\+/.test(g('amount')))))?'in':'out';
     const group=refund?'out':type, found=categoryIds.get(group+'|'+cat);
-    const h=/(?:^|[T ])([01]?\d|2[0-3]):([0-5]\d)/.exec(g('time')||g('date'));
+    const clock=/(?:^|[T ])([01]?\d|2[0-3]):([0-5]\d)/;
+    const h=clock.exec(g('time')||g('date'))||(!g('time')&&patch?.date?clock.exec(read(row,'date')):null);
     const acc=accounts.get(source);
     // 財務軟體匯出的一行式轉帳必須有明確的兩個帳戶。只允許先放入待確認。
     const move=moved&&reconcile&&g('to');
@@ -79,10 +91,12 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
         ...(g('targetInvoice')&&{targetInvoice:g('targetInvoice').slice(0,40)})});
     }
     const rateOk=!g('rateTo') || resolveCurrency(g('rateTo'))===L.base();
+    if(!rateOk&&patch?.rate)return fail('換算目標不是 '+L.base()+'，請檢查換算幣別欄位');
     const rate=g('rate') && rateOk ? numIn(g('rate'),decimalComma) : rates[cur]?Number(rates[cur]):L.rateFor(cur);
     if(g('rate') && rateOk && !rate)return fail('無法判讀匯率');
     if(cur!==L.base() && rate!=null && (!Number.isFinite(rate)||!(rate>0)))return fail('匯率需大於零');
     if(row.excelSource)sources[out.length]=row.excelSource;
+    if(preview)positions.push(i);
     out.push({type:move?'move':type,...target,date,time:h?h[1].padStart(2,'0')+':'+h[2]:null,amount,currency:cur,
       ...(rate>0&&cur!==L.base()&&{rate,rateTo:L.base()}),
       category:move?null:found||cat.slice(0,60)||guess(title,group)||null,title:title===cat?'':title.slice(0,60),
@@ -94,5 +108,5 @@ export function toEntries(rows,map,{currency=L.base(),account=null,order,decimal
       ...(g('tags')&&{tags:[...new Set(g('tags').split(/[、,，;；|]+/).map(x=>x.trim()).filter(Boolean))]})
     });
   });
-  return {out,bad:problems.length,problems,...(sources.length&&{sources})};
+  return {out,bad:problems.length,problems,...(sources.length&&{sources}),...(preview&&{positions,signed})};
 }
