@@ -1,17 +1,25 @@
 // 首頁的格子。同一列一樣高、一定排滿；還沒有內容的小工具收成一行放在最下面，不佔一整張卡。
 import { html, useRef, useState, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { widgets, modules, widgetList, regSig } from '../../core/registry.mjs';
+import { widgets, modules, widgetList } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Btn, IconBtn, Icon, Guard, Empty, menu, useSort, moveIn, useAsync, cx, toast, loadCSS, reduced } from '../../core/ui.mjs';
+import { booting } from '../../shell/state.mjs';
+import { Btn, IconBtn, Icon, Guard, Empty, Spinner, menu, useSort, moveIn, useAsync, cx, toast, loadCSS, reduced } from '../../core/ui.mjs';
 import { justDragged } from '../../core/ui/sort.mjs';
 import { saveLayout, arrange, colsOf, widthOf, WIDTHS, NAMES } from './layout.mjs';
 import { openGallery } from './edit.mjs';
 
-// ── 載入 ── 整套佈局的小工具都到齊了再一起畫，才不會先撐開又縮回去
-const got = new Map(), bad = new Map();
+// 「今日」和側欄共用同一個載入工作。失敗後仍能手動重試。
+const got = new Map(), bad = new Map(), loading = new Map();
 export async function load(id) {
-  const w = widgets.get(id); if (!w || got.has(id)) return; const mod = modules.get(w.module);
+  const w = widgets.get(id); if (!w || got.has(id)) return;
+  if (loading.has(id)) return loading.get(id);
+  const job = loadWidget(id, w);
+  loading.set(id, job);
+  try { await job; } finally { loading.delete(id); }
+}
+async function loadWidget(id, w) {
+  const mod = modules.get(w.module);
   try { const [m] = await Promise.all([w.load(), mod?.base && !mod.noStyle && mod.id !== 'today' && loadCSS(new URL('./style.css', mod.base).href)]); got.set(id, m.default || m); bad.delete(id); } catch (e) { console.error(e); bad.set(id, e); }
 }
 export const ready = (id) => got.has(id) || bad.has(id);
@@ -59,10 +67,15 @@ function useGlide(ref, key) {
 }
 
 export function Board({ layout, edit }) {
-  regSig.value; const pane = usePane(), r = useRef(), [draft, setDraft] = useState(null), ids = layout.items.map((i) => i.id); useAsync(() => Promise.all(ids.map(load)), [ids.join()]);
-  const ready = ids.every((id) => !widgets.has(id) || got.has(id) || bad.has(id)), cols = colsOf(pane.width - (pane.size === 'narrow' ? 0 : 48)), on = new Set(widgetList().map((w) => w.id)), blank = settings.get('today.blank', 'line'), cards = [], rest = [];
-  if (ready) for (let it of layout.items) {
-    if (!edit && !on.has(it.id)) continue; if (draft?.id === it.id) it = { ...it, ...draft }; if (cols === 2 && widgets.get(it.id)?.full && widthOf(it) < 3) it = { ...it, w: 3 };
+  const pane = usePane(), r = useRef(), [draft, setDraft] = useState(null);
+  // 模組會分批註冊。儲存的佈局不變時，仍要補載後到的小工具，保留已經顯示的卡片。
+  const on = new Set(widgetList().map((w) => w.id));
+  const ids = layout.items.map((i) => i.id).filter((id) => edit ? widgets.has(id) : on.has(id));
+  useAsync(() => Promise.all(ids.map(load)), [JSON.stringify(ids)]);
+  const complete = ids.every(ready), cols = colsOf(pane.width - (pane.size === 'narrow' ? 0 : 48)), blank = settings.get('today.blank', 'line'), cards = [], rest = [];
+  if (complete || !edit) for (let it of layout.items) {
+    if (!edit && (!on.has(it.id) || !ready(it.id))) continue;
+    if (draft?.id === it.id) it = { ...it, ...draft }; if (cols === 2 && widgets.get(it.id)?.full && widthOf(it) < 3) it = { ...it, w: 3 };
     if (!edit && it.size !== 'x' && blank !== 'show' && got.has(it.id) && lineOf(it.id).blank) { if (blank === 'line') rest.push(it.id); } else cards.push(it);
   }
   const placed = arrange(cards, cols), out = []; let run = [];
@@ -70,5 +83,10 @@ export function Board({ layout, edit }) {
   const flush = () => { if (run.length) out.push(html`<${Lines} key=${'x' + run[0]} ids=${run} span=${cols} />`); run = []; };   // 連在一起的「一行」併成一張卡
   for (const it of placed) { if (it.size === 'x' && !edit) { run.push(it.id); continue; } flush(); out.push(html`<${Card} key=${it.id} it=${it} edit=${edit} layout=${layout} cols=${cols} hold=${draft?.id === it.id} setDraft=${setDraft} />`); } flush();
   if (rest.length) out.push(html`<${Lines} key="rest" ids=${rest} span=${cols} />`);
-  return html`<div class=${cx('td-board', edit && 'is-edit')} data-list="board" data-axis="grid" style=${{ '--cols': cols }} ref=${r} aria-busy=${!ready}>${out}${ready && !out.length && html`<div class="td-none"><${Empty} icon="squares-four" title="這個佈局還沒有小工具" text="加幾個你每天都會看的。" action=${html`<${Btn} icon="plus" onClick=${() => openGallery(layout.id)}>加小工具</${Btn}>`} /></div>`}</div>`;
+  // 只有外部模組的佈局在開機時也有內容，先等註冊結束再決定是否顯示空白提示。
+  const busy = !complete || (booting.value && layout.items.some((it) => !widgets.has(it.id)));
+  return html`<div class=${cx('td-board', edit && 'is-edit')} data-list="board" data-axis="grid" style=${{ '--cols': cols }} ref=${r} aria-busy=${busy}>
+    ${out}
+    ${!out.length && html`<div class="td-none">${busy ? html`<${Spinner} />` : html`<${Empty} icon="squares-four" title="這個佈局還沒有小工具" text="加幾個你每天都會看的。" action=${html`<${Btn} icon="plus" onClick=${() => openGallery(layout.id)}>加小工具</${Btn}>`} />`}</div>`}
+  </div>`;
 }
