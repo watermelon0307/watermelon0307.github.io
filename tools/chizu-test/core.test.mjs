@@ -1,7 +1,7 @@
 // 核心資料層：物件、復原、檔案、版本、金鑰、工具權限、網址。全部在真的瀏覽器裡跑（要用到 IndexedDB 與 WebCrypto）。
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withBrowser } from './browser.mjs';
+import { withBrowser, waitForModuleState } from './browser.mjs';
 
 await withBrowser(async ({ open }) => {
   const blank = '/chizu/DEV.md';                                                    // 隨便一個同源頁面，不載入芝芝的畫面
@@ -66,7 +66,7 @@ await withBrowser(async ({ open }) => {
     const seen = await other.evaluate(async ([m, i]) => { const { store, ready } = await import(m); await ready; return store.peek(i)?.title; }, [mod('store'), id]);
     assert.equal(seen, '要留下來的');
     await other.evaluate(async ([m, i]) => { const { store } = await import(m); store.update(i, { title: '在別的分頁改的' }); await store.flush(); }, [mod('store'), id]);
-    await page.waitForFunction(async ([m, i]) => (await import(m)).store.peek(i)?.title === '在別的分頁改的', [mod('store'), id]);
+    await waitForModuleState(page, mod('store'), ({mod, arg}) => mod.store.peek(arg)?.title === '在別的分頁改的', id);
     const undone = await run(async ([m, i]) => { const { store } = await import(m); return store.history().some((h) => h.label.includes('別的')) || store.peek(i).title; }, [mod('store'), id]);
     assert.equal(undone, '在別的分頁改的'); await other.close();
   });

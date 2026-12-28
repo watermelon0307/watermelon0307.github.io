@@ -1,6 +1,6 @@
 // 首頁只標一次主幣別，外幣帳戶仍要能辨認。用固定日期核對日均可用與上期切換。
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withBrowser, overflow, waitForModuleState } from './browser.mjs';
 
 await withBrowser(async ({ open }) => {
   const p=await open({path:'/chizu/money.html#/ledger',size:'small',fixedTime:'2026-12-27T10:00:00+08:00',dark:true});
@@ -112,7 +112,7 @@ await withBrowser(async ({ open }) => {
   assert.doesNotMatch(await draft.getAttribute('placeholder'),/\d/);
   await draft.fill('午餐 421');
   await wallet.getByRole('button',{name:'記下來',exact:true}).tap();
-  await p.waitForFunction(async()=>{const L=await import('/chizu/modules/ledger/data.mjs');return L.pick({}).some(e=>e.amount===421);});
+  await waitForModuleState(p,'/chizu/modules/ledger/data.mjs',({mod})=>mod.pick().some(e=>e.amount===421));
   assert.doesNotMatch(await wallet.innerText(),/421|28,650/);
   assert.deepEqual(p.errors,[]);
   console.log('小金庫精簡金額、主幣與外幣、餘額遮罩、日均、月份切換及超支通過');

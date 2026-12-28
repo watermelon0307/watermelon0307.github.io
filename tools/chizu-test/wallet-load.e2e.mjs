@@ -1,6 +1,6 @@
 // 獨立首頁先於其他工具可用。故意扣住請求，避免把計時器或電腦速度當成測試條件。
 import assert from 'node:assert/strict';
-import {withBrowser,SIZES} from './browser.mjs';
+import {withBrowser,SIZES,waitForModuleState} from './browser.mjs';
 
 await withBrowser(async({browser,url})=>{
   const phone={...SIZES.phone};
@@ -88,7 +88,7 @@ await withBrowser(async({browser,url})=>{
     assert.deepEqual(await expenses(),[]);
     assert.equal(await box.inputValue(),'晚餐 240');
     await box.press('Enter');
-    await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length>0);
+    await waitForModuleState(p,'/chizu/modules/ledger/data.mjs',({mod})=>mod.pick().some(e=>e.title==='晚餐' && e.amount===240));
     assert.deepEqual(await expenses(),[['晚餐',240]]);
     await p.waitForFunction(()=>document.querySelector('.le-recent .le-ci use')?.getBBox().width>0);
     // 自訂圖示仍使用完整圖庫。

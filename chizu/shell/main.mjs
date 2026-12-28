@@ -9,7 +9,7 @@ import { closeAll, leave, loadCSS } from '../core/ui.mjs';
 import { go, openSplit, route, closeSplit, split } from '../core/router.mjs';
 import { toast, confirm } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
-import { loadModules } from '../modules/index.mjs';
+import { LIST, boot, loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { loadView } from './pane.mjs';
 import { startOffline, watchController } from './offline.mjs';
@@ -63,13 +63,16 @@ addEventListener('beforeunload', (e) => { if (saveState.peek() !== 'saved') { fl
 let warned = false; effect(() => { if (saveState.value === 'error' && !warned) { warned = true; toast('這台裝置的空間不夠，最新的修改還沒存進去', { tone: 'bad', action: { label: '看怎麼處理', run: () => go('#/sync') }, ms: 12000 }); } else if (saveState.value === 'saved') warned = false; });
 store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && navigator.storage?.persist) { settings.set('persist', 'asked'); navigator.storage.persist().then((ok) => settings.set('persist', ok ? 'yes' : 'no'), () => {}); } });
 
+// 帳本資料與導覽已經就緒。先接收餘溫排隊的捷徑，讓使用者剛選的工具優先載入。
+// 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
+// 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
+const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
+window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
+
+window.frameElement?.dispatchEvent(new Event('chizu-ready'));
+
 // 獨立錢包和餘溫捷徑都先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
 // 其他模組仍照常註冊，保持跨工具選擇器和提醒可用。兩階段共用同一份模組，只開機一次。
-// 各模組獨立啟動。即使頁面已經能操作，背景匯入仍可能因離線或換頁而中斷。
-async function boot(m) {
-  try { await m.onBoot?.(); }
-  catch (e) { console.error('模組開機出錯', m.id, e); }
-}
 let first;
 if (route.peek().id === 'ledger') {
   await loadModules(['ledger']);
@@ -110,19 +113,12 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   startOffline(service, offer, window, status => { offline.value = status; });
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
-await loadModules(); booting.value = false;
+await loadModules(LIST, () => route.peek().id); booting.value = false;
 for (const m of modules.values()) if (m !== first) boot(m);
 startReminders();
 
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑
 if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(null, '', location.pathname + location.hash);
 if (!money && 'launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
-// 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
-// 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
-const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
-window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
-
-window.frameElement?.dispatchEvent(new Event('chizu-ready'));
-
 document.documentElement.dataset.ready = ''; if (inShell()) document.documentElement.dataset.shell = '';
 try { const hub = parent !== window && parent.WOS?.chizu; if (hub) leave.value = () => { flush(); closeAll(); hub.close(); }; } catch { /* 不是從餘溫打開 */ }

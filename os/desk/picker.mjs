@@ -55,6 +55,16 @@ export function picker(host, on, change) {
     chips.hidden = !!key
     const ids = key ? groups.flatMap((g) => g[2]) : (groups.find((g) => g[0] === group) || groups[0])[2]
     const list = ids.filter((id) => !seen.has(id) && seen.add(id)).map((id) => D().item(id)).filter((it) => it && (!key || fold(it.n + ' ' + it.n0 + ' ' + it.k).includes(key)))
+    if (key) {
+      // 名稱優先，只有關鍵字符合時，直達功能的捷徑排在整個 App 前面。同級保留原本順序。
+      const rank = (it) => {
+        const names = [fold(it.n), fold(it.n0)]
+        if (names.includes(key)) return 0
+        if (names.some(n => n.includes(key))) return 1
+        return D().isShortcut(it.id) ? 2 : 3
+      }
+      list.sort((a, b) => rank(a) - rank(b))
+    }
     grid.replaceChildren(...list.map((it) => {
       const b = button('dk-app'), mark = el('i', 'dk-ck')
       b.dataset.id = it.id

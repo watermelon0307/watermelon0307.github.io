@@ -9,7 +9,7 @@ await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', seed, hash = '#/today') => {
     const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page');
     // 首頁可以先顯示，但要等所有模組都登記完成，才能核對完整的設定清單。
-    await p.waitForFunction(async () => !(await import('/chizu/shell/state.mjs')).booting.value);
+    await p.locator('html[data-ready]').waitFor({state:'attached'});
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.hash = () => p.evaluate(() => location.hash); p.go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(500); }; if (seed) p.id = await p.S(seed); await p.go(hash); return p;
   };

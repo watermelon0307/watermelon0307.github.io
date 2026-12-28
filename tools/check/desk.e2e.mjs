@@ -56,10 +56,25 @@ try {
   assert.equal(await apply.isDisabled(), true);
   assert.deepEqual(await panel.locator('.dk-app b').allTextContents(), ['時鐘', '相機', '記憶館', '天氣瓶', '夢境', '人格調配', '病嬌模式', '專注番茄鐘', '起司錢包', '習慣島', 'Mofutopia', '小小田園', '手帳']);
   for (const id of ['dream', 'sc_focus']) await panel.locator(`.dk-app[data-id="${id}"]`).tap();
-  await panel.locator('.dk-q input').fill('記帳');
-  assert.deepEqual(await panel.locator('.dk-app').evaluateAll((a) => a.map((b) => b.dataset.id)), ['sc_ledger','sc_cash']);
+  const results = async term => {
+    await panel.locator('.dk-q input').fill(term);
+    return panel.locator('.dk-app').evaluateAll(a => a.map(b => b.dataset.id));
+  };
+  const wallet = ['sc_ledger', 'sc_cash'];
+  for (const term of ['起司錢包', '小金庫', '芝芝記帳', 'cheese money', '小金库', '起司钱包', '记账'])
+    assert.deepEqual(await results(term), wallet, term);
+  // 部分版本的 Bluu. 也登記了「記帳」。兩個直達捷徑優先，仍須列出符合的 App。
+  const hasBluu = s.pages.flat().includes('bluu');
+  const positions = s.pages.map(page => page.filter(id => id !== 'travel'));
+  const bluu = panel.locator('.dk-app[data-id="bluu"]');
+  const shared = await home.evaluate(() => WarmthDesk.item('bluu').k.includes('記帳'));
+  await results('Bluu.');
+  assert.equal(await bluu.getAttribute('aria-pressed'), String(hasBluu));
+  assert.deepEqual(await results('記帳'), shared ? [...wallet, 'bluu'] : wallet);
   await panel.locator('.dk-app[data-id="sc_ledger"]').tap();
   await panel.locator('.dk-app[data-id="sc_cash"]').tap();
+  if (!shared) await results('Bluu.');
+  assert.equal(await bluu.getAttribute('aria-pressed'), String(hasBluu), '勾選兩個記帳捷徑不改變布嚕');
   await panel.locator('.dk-q input').fill('備忘錄');
   await panel.locator('.dk-app[data-id="notes"]').tap();
   await panel.locator('.dk-q input').fill('旅行');
@@ -69,6 +84,8 @@ try {
   await panel.waitFor({ state: 'detached' });
   s = await lay();
   const flat = s.pages.flat();
+  assert.equal(flat.filter(id => id === 'bluu').length, Number(hasBluu));
+  positions.forEach((page, i) => assert.deepEqual(s.pages[i].slice(0, page.length), page, '不改變原有圖示的頁次與相對位置'));
   for (const id of ['dream', 'sc_focus', 'sc_ledger', 'sc_cash', 'notes']) assert.equal(flat.filter((x) => x === id).length, 1, id);
   assert.ok(!flat.includes('travel')); assert.ok(s.lib.includes('travel'));
   assert.equal((await saved()).sc, 2);

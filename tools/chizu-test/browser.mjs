@@ -70,6 +70,20 @@ export async function withBrowser(fn, { args = [], manifest } = {}) {
   } finally { await browser.close().catch(() => {}); if(site.server.listening)await site.close(); done(); process.removeListener('exit', done); }
 }
 
+// waitForFunction 會把 Promise 當成已符合的結果，即使它最後回傳 false。
+// 先取得同一頁面的模組，再以同步條件等到實際資料出現。
+export async function waitForModuleState(page, path, condition, arg) {
+  const mod = await page.evaluateHandle(url => import(url), path);
+  let result;
+  try {
+    result = await page.waitForFunction(condition, {mod, arg});
+    if (await result.jsonValue() !== true) throw Error('請用同步條件確認模組狀態');
+  } finally {
+    await result?.dispose();
+    await mod.dispose();
+  }
+}
+
 // 頁面有沒有左右捲動（含是哪個元素撐出去的）
 export const overflow = (page) => page.evaluate(() => {
   const w = document.documentElement.clientWidth, bad = [];

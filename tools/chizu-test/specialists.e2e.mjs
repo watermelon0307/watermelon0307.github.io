@@ -9,7 +9,7 @@ await withBrowser(async({open})=>{
   p.setDefaultTimeout(75000);
   const input=p.getByPlaceholder('搜尋助手或用途');
   await input.waitFor();
-  await p.waitForFunction(async()=>!(await import('/chizu/shell/state.mjs')).booting.value);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
   const result=await p.evaluate(async()=>{
     const [P,R,C]=await Promise.all(['ai/personas','core/registry','ai/context'].map(f=>import('/chizu/'+f+'.mjs')));
     const list=P.personaList({all:true}),bad=[],tools=R.toolList();

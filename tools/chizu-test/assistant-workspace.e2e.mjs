@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { withBrowser, overflow } from './browser.mjs';
+import { withBrowser, overflow, waitForModuleState } from './browser.mjs';
 await withBrowser(async ({open})=>{
   const p=await open({path:'/chizu/#/chat',size:'phone'});
   p.setDefaultTimeout(45000);
@@ -45,7 +45,7 @@ await withBrowser(async ({open})=>{
   await p.locator('.ch-record button').first().click();
   await p.locator('.ch-hit').waitFor();
   await p.locator('.ch-a [aria-label="從這裡分支"]').click();
-  await p.waitForFunction(async()=> (await import('/chizu/core/store.mjs')).store.all('chat').length===2);
+  await waitForModuleState(p,'/chizu/core/store.mjs',({mod})=>mod.store.all('chat').length===2);
   await b('更多').click();
   await p.getByText('臨時對話',{exact:true}).first().click();
   await p.locator('.ch-temp').waitFor();

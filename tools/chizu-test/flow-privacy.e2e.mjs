@@ -5,7 +5,7 @@ await withBrowser(async({open})=>{
   const p=await open({path:'/chizu/#/flow/market',size:'small'});
   p.setDefaultTimeout(75000);
   await p.waitForSelector('.mk-find');
-  await p.waitForFunction(async()=>!(await import('/chizu/shell/state.mjs')).booting.value);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
   const result=await p.evaluate(async()=>{
     const [F,{reviews},{permInfo},{store:S},{blobs:B},{fileOf},{fileIn},{settings:G},{today},A,D]=await Promise.all(
       ['flow/index','flow/reviews','flow/nodes/perms','core/store','core/blobs','flow/nodes/world','connect/filein','core/settings','core/time','modules/genesis/plan','modules/database/data']

@@ -19,7 +19,7 @@ await withBrowser(async({browser,url})=>{
     const requested = p.waitForRequest('**/chizu/modules/habits/links.mjs');
     await p.goto(url+'/chizu/#/today',{waitUntil:'domcontentloaded'});
     await p.waitForSelector('.cz-page');
-    await p.waitForFunction(async()=>!(await import('/chizu/shell/state.mjs')).booting.peek());
+    await p.locator('html[data-ready]').waitFor({state:'attached'});
     // 在看到連結模組的請求之後才送出，確保測試涵蓋載入期間。
     await requested;
     const r=await p.evaluate(async()=>{
