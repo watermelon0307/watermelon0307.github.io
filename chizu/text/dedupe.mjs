@@ -40,44 +40,81 @@ export const hamming = (a, b) => bits(parseInt(a.slice(0, 8), 16) ^ parseInt(b.s
 // ---------- 幾乎一樣 ----------
 const SHINGLE = 4, MIN_COPY = 8; // 太短的（「買牛奶」「待辦」）重複很正常，要一字不差才算
 
-const shingles = (s) => { const out = new Set(); for (let i = 0; i <= s.length - SHINGLE; i++) out.add(s.substr(i, SHINGLE)); return out; };
-
-// 用排序過的雜湊取最小的幾個當代表（MinHash），相同代表越多的越值得逐字比。
+// 相同的四字片段共用一份資料，逐字比對時以原文為準，不只看雜湊值。
 const BANDS = 16, ENOUGH_BANDS = 3;
-function sketch(set) {
+// 每個位置取最小值作為代表，先篩選可能相似的文件再逐字比對。
+function sketch(s, index, parts) {
   const min = new Uint32Array(BANDS).fill(0xffffffff);
-  for (const g of set) { const a = hash32(g, 0x811c9dc5), b = hash32(g, 0x7ee3623b) | 1; for (let i = 0; i < BANDS; i++) { const h = (a + Math.imul(i, b)) >>> 0; if (h < min[i]) min[i] = h; } }
+  for (let p = 0; p <= s.length - SHINGLE; p++) {
+    const g = s.slice(p, p + SHINGLE);
+    let rec = index.get(g);
+    if (!rec) {
+      rec = { a: hash32(g, 0x811c9dc5), b: hash32(g, 0x7ee3623b) | 1, last: null };
+      index.set(g, rec);
+    }
+    if (rec.last === parts) continue;
+    rec.last = parts;
+    parts.push(rec);
+    for (let i = 0; i < BANDS; i++) {
+      const h = (rec.a + Math.imul(i, rec.b)) >>> 0;
+      if (h < min[i]) min[i] = h;
+    }
+  }
   return min;
 }
 
 // 兩份文件的相似度：長度差很多時看「短的有多少在長的裡面」，抓得到「後來又補了一段」的舊版本
-function overlap(a, b) {
-  const [small, big] = a.size < b.size ? [a, b] : [b, a];
-  let both = 0;
-  for (const g of small) if (big.has(g)) both++;
-  const jaccard = both / (a.size + b.size - both), inside = both / small.size;
-  return { same: 2 * both / (a.size + b.size), jaccard, inside };
+function copyScore(a, b, threshold) {
+  const small = Math.min(a.length, b.length), total = a.length + b.length;
+  const need = Math.floor(threshold * total / 2);
+  // 就算餘下的片段全都相同，也不會達到相似度或收錄比例時，可以提早結束。
+  const limit = a.length - (small >= 30 ? Math.min(need, Math.floor(0.95 * small)) : need);
+  let miss = 0;
+  for (const part of a) if (part.last !== b && ++miss > limit) return 0;
+  const both = a.length - miss, same = 2 * both / total;
+  return both / small >= 0.95 && small >= 30 ? Math.max(same, 0.86 + 0.1 * same) : same;
 }
 
 // ---------- 同一件事 ----------
 const NOT_TOPICAL = new Set(['w', 's', '1', 'v', 'a', 't']);
-const CONCEPT = new Map();
 // 近義詞換成同一個代表（開會、會議、meeting → 同一個），兩種寫法才比得起來
-function conceptOf(key) {
-  if (!CONCEPT.has(key)) { const same = synonymsOfFolded(key); CONCEPT.set(key, same ? [key, ...same].sort()[0] : key); }
-  return CONCEPT.get(key);
+function conceptOf(key, { concepts, terms }) {
+  if (concepts.has(key)) return concepts.get(key);
+  const same = synonymsOfFolded(key), root = same ? [key, ...same].sort()[0] : key;
+  if (!terms.has(root)) terms.set(root, { count: 0, idf: 0, seen: null });
+  const term = terms.get(root);
+  concepts.set(key, term);
+  return term;
 }
 
-function profile(item, cutsByRun) {
-  const out = new Map(), facts = new Set(), title = titleOf(item);
-  for (const [text, w] of [[title, 2.5], [item.text, 1]]) for (const t of tokens(text, { cutsByRun })) {
-    const key = fold(t.text);
-    if (t.type === 'num' && /^\d[\d,.]*$/.test(key) && key.length > 2) facts.add(key.replace(/,/g, ''));
-    if (key.length < 2 || !['word', 'latin', 'tag'].includes(t.type) || isStop(t.text) || VAGUE.has(key)) continue;
-    const weight = NOT_TOPICAL.has(t.cls) ? 0.35 : 1, k = conceptOf(key);
-    out.set(k, (out.get(k) || 0) + w * weight);
+// 匯入多個版本時，標題、段落或表格的列經常相同。斷詞不跨行，只在這次比對重用短行的結果。
+function lineProfile(line, cache) {
+  const { lines, cutsByRun } = cache;
+  if (lines.has(line)) return lines.get(line);
+  const words = [], facts = [];
+  for (const t of tokens(line, { cutsByRun })) {
+    if (t.type === 'num') {
+      const key = fold(t.text);
+      if (key.length > 2 && /^\d[\d,.]*$/.test(key)) facts.push(key.replace(/,/g, ''));
+    } else if (t.text.length >= 2 && (t.type === 'word' || t.type === 'latin' || t.type === 'tag') && !isStop(t.text)) {
+      const key = fold(t.text);
+      if (!VAGUE.has(key)) words.push({ term: conceptOf(key, cache), weight: NOT_TOPICAL.has(t.cls) ? 0.35 : 1 });
+    }
   }
-  for (const [k, v] of out) out.set(k, 1 + Math.log(Math.max(1, v)) + Math.min(0, v - 1));
+  const result = { words, facts };
+  if (line.length <= 240 && lines.size < 2048) lines.set(line, result);
+  return result;
+}
+
+function profile(item, cache) {
+  const out = new Map(), facts = new Set(), title = titleOf(item);
+  for (const [text, w] of [[title, 2.5], [item.text, 1]]) for (const line of text.split('\n')) {
+    if (!line) continue;
+    const part = lineProfile(line, cache);
+    for (const f of part.facts) facts.add(f);
+    for (const { term, weight } of part.words) out.set(term, (out.get(term) || 0) + w * weight);
+  }
+  for (const term of out.keys()) term.count++;
   // 「明天下午三點」和「明天 15:00」要當成同一個時間；相對日期以那份筆記的時間為準
   for (const d of findDates(`${title}\n${item.text}`, item.time || '2000-01-01T00:00:00+08:00')) facts.add(d.time ? `${d.date}T${d.time}` : d.date);
   return { words: out, facts, title: compact(title) };
@@ -89,9 +126,12 @@ function titleOf(item) {
 }
 
 function cosine(a, b) {
-  const [small, big] = a.vec.size < b.vec.size ? [a.vec, b.vec] : [b.vec, a.vec];
+  const first = a.vec.length < b.vec.length, small = first ? a.vec : b.vec, big = first ? b.words : a.words;
   let dot = 0, shared = 0;
-  for (const [k, v] of small) { const o = big.get(k); if (o) { dot += v * o; shared++; } }
+  for (let i = 0; i < small.length; i += 2) {
+    const o = big.get(small[i]);
+    if (o) { dot += small[i + 1] * o; shared++; }
+  }
   return { cos: dot / (a.norm * b.norm), shared };
 }
 
@@ -107,63 +147,95 @@ const SAME_AT = 0.52;
 
 // ---------- 對外 ----------
 export function duplicates(items, { threshold = 0.85 } = {}) {
-  const docs = [...(items || [])].map((x, i) => (typeof x === 'string' ? { id: i, title: '', text: x } : { id: x.id ?? i, title: String(x.title ?? ''), text: String(x.text ?? ''), time: x.time })).filter((d) => compact(d.title + d.text));
-  const pairs = [...copyPairs(docs, threshold), ...samePairs(docs)];
-  return groupPairs(docs, pairs);
+  const docs = [];
+  let i = 0;
+  for (const item of items || []) {
+    const d = typeof item === 'string' ? { id: i, title: '', text: item } : { id: item.id ?? i, title: String(item.title ?? ''), text: String(item.text ?? ''), time: item.time };
+    i++;
+    // 有些匯入方式也把標題寫進第一行，比對時不要算兩次。
+    const body = compact(d.text), title = compact(d.title);
+    d.key = !title || body.startsWith(title) ? body : title + body;
+    // 合併時才完整的字元（UTF-16 代理對）仍沿用原來的過濾方式。
+    if (d.key || (d.title && d.text && compact(d.title + d.text))) docs.push(d);
+  }
+  if (docs.length < 2) return [];
+  // 重複匯進同一篇筆記時，不必再對每份副本進行斷詞和語意比對。
+  if (docs.every((d) => d.key === docs[0].key)) return [{ ids: docs.map((d) => d.id), score: 1, type: 'copy', why: WHY.copy }];
+  return groupPairs(docs, copyPairs(docs, threshold).concat(samePairs(docs)));
+}
+
+function alike(a, b) {
+  let n = 0;
+  for (let i = 0; i < BANDS; i++) if (a[i] === b[i] && ++n >= ENOUGH_BANDS) return true;
+  return false;
 }
 
 function copyPairs(docs, threshold) {
-  const out = [], sets = [], sketches = [], buckets = new Map(), exact = new Map(), alike = (a, b) => { let n = 0; for (let i = 0; i < BANDS; i++) if (a[i] === b[i]) n++; return n >= ENOUGH_BANDS; };
+  const out = [], sets = [], sketches = [], buckets = new Map(), exact = new Map(), index = new Map();
   docs.forEach((d, i) => {
-    // 標題有寫進內文第一行的匯入方式很常見，比對時不重複算
-    const body = compact(d.text), title = compact(d.title), s = !title || body.startsWith(title) ? body || title : title + body;
-    d.key = s;
+    const s = d.key;
     if (exact.has(s)) { out.push([exact.get(s), i, 1, 'copy']); return; }
     exact.set(s, i);
     if (s.length < MIN_COPY) return;
-    sets[i] = shingles(s);
-    sketches[i] = sketch(sets[i]);
+    sets[i] = [];
+    sketches[i] = sketch(s, index, sets[i]);
     sketches[i].forEach((h, band) => { const k = band * 4294967296 + h; if (buckets.has(k)) buckets.get(k).push(i); else buckets.set(k, [i]); });
   });
   const seen = new Set();
+  let marked;
+  index.clear();
   for (const list of buckets.values()) for (let x = 1; x < list.length; x++) for (let y = Math.max(0, x - 40); y < x; y++) {
-    const [i, j] = [list[y], list[x]], k = i * docs.length + j;
+    const i = list[y], j = list[x], k = i * docs.length + j;
     if (seen.has(k)) continue;
     seen.add(k);
     if (!alike(sketches[i], sketches[j])) continue;
-    const o = overlap(sets[i], sets[j]), score = Math.max(o.same, o.inside >= 0.95 && Math.min(sets[i].size, sets[j].size) >= 30 ? 0.86 + 0.1 * o.same : 0);
-    // 只差在數字的不是副本，是同一個範本填了不同內容（每月帳單、每天的習慣紀錄）
-    if (score >= threshold && !(o.same < 0.985 && onlyNumbersDiffer(docs[i].key, docs[j].key))) out.push([i, j, Math.min(0.999, score), 'copy']);
+    // 同一個 j 會和前面多篇比較，只標一次它有哪些片段。
+    if (marked !== sets[j]) {
+      marked = sets[j];
+      for (const part of marked) part.last = marked;
+    }
+    const score = copyScore(sets[i], marked, threshold);
+    // 同一個範本填了不同數字（每月帳單、每天的習慣紀錄）要分開。收錄比例加分後最高 0.96，仍低於 0.985。
+    if (score >= threshold && !(score < 0.985 && onlyNumbersDiffer(docs[i], docs[j]))) out.push([i, j, Math.min(0.999, score), 'copy']);
   }
   return out;
 }
 const bare = (s) => s.replace(/[\d一二三四五六七八九十]+/g, '0');
-const onlyNumbersDiffer = (a, b) => a !== b && bare(a) === bare(b);
+const onlyNumbersDiffer = (a, b) => a.key !== b.key && (a.bare ??= bare(a.key)) === (b.bare ??= bare(b.key));
 
 function samePairs(docs) {
-  const cutsByRun = new Map();
-  const n = docs.length, list = docs.map(item => profile(item, cutsByRun)), df = new Map(), where = new Map(), out = [], dot = new Float64Array(n);
-  for (const p of list) for (const k of p.words.keys()) df.set(k, (df.get(k) || 0) + 1);
+  const cache = { lines: new Map(), concepts: new Map(), terms: new Map(), cutsByRun: new Map() };
+  const n = docs.length, list = docs.map(item => profile(item, cache)), out = [], dot = new Float64Array(n);
   const common = Math.min(50, Math.max(6, n * 0.05)); // 太多份都有的詞不拿來找對象，幾千份也不必兩兩全比
+  for (const term of cache.terms.values()) {
+    term.idf = Math.log(1 + (n + 2) / term.count);
+    if (term.count >= 2 && term.count <= common) term.seen = [];
+  }
   list.forEach((p, i) => {
     let sum = 0;
-    p.vec = new Map();
-    for (const [k, v] of p.words) { const w = v * Math.log(1 + (n + 2) / df.get(k)); p.vec.set(k, w); sum += w * w; }
-    p.norm = Math.sqrt(sum) || 1;
     const near = [];
-    for (const [k, w] of p.vec) {
-      if (df.get(k) > common || df.get(k) < 2) continue;
-      const seen = where.get(k);
-      if (seen) for (const [j, v] of seen) { if (!dot[j]) near.push(j); dot[j] += w * v; }
-      if (seen) seen.push([i, w]); else where.set(k, [[i, w]]);
+    // 小的向量循序走訪，大的用原來的 Map 查詢，保持各詞的加總順序。
+    p.vec = [];
+    for (const [term, v] of p.words) {
+      const w = (1 + Math.log(Math.max(1, v)) + Math.min(0, v - 1)) * term.idf, seen = term.seen;
+      p.words.set(term, w); p.vec.push(term, w); sum += w * w;
+      if (!seen) continue;
+      // 交錯儲存文件編號和權重，避免每次遇到這個詞都重建一批配對。
+      for (let m = 0; m < seen.length; m += 2) {
+        const j = seen[m];
+        if (!dot[j]) near.push(j);
+        dot[j] += w * seen[m + 1];
+      }
+      seen.push(i, w);
     }
+    p.norm = Math.sqrt(sum) || 1;
     for (const j of near) { if (dot[j] / p.norm / list[j].norm > 0.15) check(j, i); dot[j] = 0; }
   });
   function check(i, j) {
     const a = list[i], b = list[j], { cos, shared } = cosine(a, b), sameTitle = a.title.length > 3 && a.title === b.title;
     if (shared < 3 && !sameTitle) return;
-    const score = cos + factScore(a.facts, b.facts) + (sameTitle ? 0.1 : 0) - (Math.min(a.vec.size, b.vec.size) < 5 ? 0.2 : 0);
-    if (score >= SAME_AT && !onlyNumbersDiffer(docs[i].key, docs[j].key)) out.push([i, j, Math.min(0.99, score), 'same']);
+    const score = cos + factScore(a.facts, b.facts) + (sameTitle ? 0.1 : 0) - (Math.min(a.words.size, b.words.size) < 5 ? 0.2 : 0);
+    if (score >= SAME_AT && !onlyNumbersDiffer(docs[i], docs[j])) out.push([i, j, Math.min(0.99, score), 'same']);
   }
   return out;
 }
@@ -181,12 +253,14 @@ function groupPairs(docs, pairs) {
       if (a === b) continue;
       // 甲像乙、乙像丙，不代表甲丙在寫同一件事；要兩兩都像才放在一起
       if (type === 'same' && !a.every((x) => b.every((y) => isLinked(x, y)))) continue;
-      const all = [...a, ...b].sort((x, y) => x - y);
+      // 將小組併入大組，只在輸出時排序，避免完整匯入多次後反覆複製同一組。
+      const all = a.length >= b.length ? a : b, part = all === a ? b : a;
       score.set(all, Math.min(s, score.get(a) ?? 1, score.get(b) ?? 1));
-      for (const x of all) group[x] = all;
+      score.delete(part);
+      for (const x of part) { group[x] = all; all.push(x); }
       heads.delete(a); heads.delete(b); heads.add(all);
     }
-    for (const g of heads) out.push({ ids: g.map((i) => docs[i].id), score: Math.round(score.get(g) * 1000) / 1000, type, why: WHY[type] });
+    for (const g of heads) out.push({ ids: g.sort((x, y) => x - y).map((i) => docs[i].id), score: Math.round(score.get(g) * 1000) / 1000, type, why: WHY[type] });
   }
   return out.sort((x, y) => y.score - x.score);
 }
