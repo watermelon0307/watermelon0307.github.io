@@ -73,14 +73,14 @@ test('芝芝首裝合併小檔，還原每個原始檔案與 MIME，仍可逐檔
   assert.deepEqual(requests.slice(0,2),['/deploy/chizu/shell.bin','/deploy/chizu/wallet.bin']);
   assert.ok(requests.includes('/deploy/chizu/wallet-fonts.bin'));
   assert.ok(requests.includes('/deploy/chizu/app-icons.bin'));
-  assert.ok(!requests.some(url=>url.endsWith('.png')||url.endsWith('/noto/67.woff2')||url.endsWith('/mono.woff2')),'整包成功後不要再重抓圖示和卡面字型');
+  assert.ok(!requests.some(url=>url.endsWith('.png')||url.endsWith('/noto/67.woff2')||url.endsWith('/noto/48.woff2')||url.endsWith('/mono.woff2')),'整包成功後不要再重抓圖示、卡面和工具箱字型');
   for(const [name,hash] of Object.entries(manifest.list)){
     const item=stored.get(absolute(name));
     assert.equal(item.headers.get('x-chizu-hash'),hash,name);
     assert.deepEqual(Buffer.from(await item.arrayBuffer()),file(name),name);
   }
   for(const [name,type] of [['modules/ledger/view.mjs','text/javascript'],['modules/ledger/style.css','text/css'],
-    ['fonts/noto/67.woff2','font/woff2'],['fonts/ui/mono.woff2','font/woff2'],['icons/money-192.png','image/png'],
+    ['fonts/noto/67.woff2','font/woff2'],['fonts/noto/48.woff2','font/woff2'],['fonts/ui/mono.woff2','font/woff2'],['icons/money-192.png','image/png'],
     ['../vendor/pdfjs/cmaps/Adobe-CNS1-UCS2.bcmap','application/octet-stream']]){
     assert.equal(stored.get(absolute(name)).headers.get('content-type').split(';')[0],type);
   }

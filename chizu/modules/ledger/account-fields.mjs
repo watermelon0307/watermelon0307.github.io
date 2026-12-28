@@ -18,8 +18,10 @@ export function cardLook(look){
   if(finishes.includes(look.finish))out.finish=look.finish;
   if(blobId(look.img)){
     out.img=look.img;
-    if(Number.isFinite(look.ratio)&&look.ratio>0)
-      Object.assign(out,frame(look),{ratio:Math.min(16384,look.ratio)});
+    // 部分舊照片只有取景，沒有長寬比。先保留經過限制的欄位，尺寸等照片載入再補。
+    if(Number.isFinite(look.ratio)&&look.ratio>0)out.ratio=Math.min(16384,look.ratio);
+    if(out.ratio||[look.x,look.y,look.zoom].some(Number.isFinite)||[1,2,3].includes(look.turn)||look.mirror===true)
+      Object.assign(out,frame(look));
     return out;
   }
   if(Number.isInteger(look.art)&&look.art>=-1&&look.art<8)out.art=look.art;

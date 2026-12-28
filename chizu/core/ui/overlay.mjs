@@ -8,7 +8,7 @@ import { Art, mascotOn } from './face.mjs';
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
 import { cx, isPhone, showKey, inField } from './hooks.mjs';
 import { popStart, popDone, goBack } from '../router.mjs';
-import { store } from '../store.mjs';
+import { store, flush, saveState } from '../store.mjs';
 import { shortId } from '../id.mjs';
 import { useBlobUrl } from '../blobs.mjs';
 import { Icon, IconBtn, Btn, Guard, Tile } from './base.mjs';
@@ -65,6 +65,46 @@ export function sheet(render, opts = {}) { const l = openLayer({ type: 'sheet', 
 export const dialog = (render, opts = {}) => sheet(render, { center: true, size: 's', ...opts });
 export const confirm = ({ title, text, ok = '確定', cancel = '取消', danger, icon, body }) => dialog(({ close }) => html`<div class="cz-ask">${icon && html`<span class=${cx('cz-ask-ic', danger && 't-bad')}><${Icon} n=${icon} size=${26} /></span>`}<h3>${title}</h3>${text && html`<p>${text}</p>`}${body}<footer>${cancel && html`<${Btn} onClick=${() => close(false)} data-auto=${danger ? '' : undefined}>${cancel}</${Btn}>`}<${Btn} kind=${danger ? 'danger' : 'primary'} onClick=${() => close(true)} data-auto=${danger ? undefined : ''}>${ok}</${Btn}></footer></div>`, { bare: true }).done.then((v) => !!v);
 export const alertBox = (title, text, opts) => confirm({ title, text, ok: '知道了', cancel: null, ...opts });
+
+// 只更新啟動期間確實失敗的同站預載，不將目前頁面的帳戶、雜湊或查詢參數帶入請求。
+async function refreshPreloads() {
+  const root = new URL('../../', import.meta.url).href;
+  const links = document.head.querySelectorAll('link[rel="modulepreload"][data-cz-retry]');
+  if (!links.length) return;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    await Promise.all(Array.from(links, async link => {
+      const url = link.href;
+      if (!url.startsWith(root) || !/^(?:shell|modules\/[\w-]+)\/[\w-]+\.mjs$/.test(url.slice(root.length))) return;
+      const response = await fetch(url, { cache:'reload', redirect:'error', signal:controller.signal });
+      if (!response.ok) throw Error();
+      await response.arrayBuffer();
+      link.removeAttribute('data-cz-retry');
+    }));
+  } finally { clearTimeout(timeout); controller.abort(); }
+}
+
+// 使用者可以先取消去儲存草稿。重新連線期間若已切頁，或仍有變更未寫入，都留在原處。
+export function ReloadBtn({ children, ...props }) {
+  const [busy, setBusy] = useState(false);
+  async function reload(e) {
+    const href = location.href, button = e.currentTarget;
+    const current = () => button.isConnected && location.href === href;
+    if (!await confirm({ title:'重新載入整頁？', text:'這個分頁會重新開啟，未送出的內容可能會遺失。請先儲存其他編輯。', ok:'重新載入' }) || !current()) return;
+    setBusy(true);
+    try {
+      await refreshPreloads();
+      if (!current()) return;
+      await flush();
+      if (saveState.peek() !== 'saved') return toast('還有修改沒存好，暫不重新載入。', { tone:'warn' });
+      if (current()) location.reload();
+    } catch {
+      if (current()) toast('檔案仍未載入，請確認連線後再試一次。', { tone:'warn' });
+    } finally { setBusy(false); }
+  }
+  return html`<${Btn} ...${props} busy=${busy} onClick=${reload}>${children}</${Btn}>`;
+}
 export const prompt = ({ title, text, value = '', placeholder = '', ok = '儲存', multiline, type, validate, privateArea }) => dialog(({ close }) => html`<${PromptBody} ...${{ title, text, value, placeholder, ok, multiline, type, validate, close }} />`, { bare: true, privateArea }).done.then((v) => (v === undefined ? null : v));
 function PromptBody({ title, text, value, placeholder, ok, multiline, type, validate, close }) {
   const [v, set] = useState(value), [err, setErr] = useState(''), r = useRef();

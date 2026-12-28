@@ -5,6 +5,8 @@ import { printPack } from './print-pack.mjs';
 import { makePacks } from './offline-packs.mjs';
 import { tcFaces } from './offline-fonts.mjs';
 import { startIcons } from './start-icons.mjs';
+import { tools } from '../../chizu/modules/ledger/tool-list.mjs';
+import { fold } from '../../chizu/text/hans.mjs';
 import { join, relative } from 'node:path';
 const dir = new URL('../../chizu/', import.meta.url).pathname, out = join(dir, 'files.js'), list = {};
 const skip = (p) => /^(_proto\/|files\.js$|sw\.js$|vendor\/licenses\/|fonts\/.*\.woff2$)|\.(md|ts|map)$/.test(p);
@@ -22,7 +24,9 @@ const homeFonts=['fonts/ui/inter.woff2', ...[94,110,111,112,113,114,115,116,117,
 const labels=Object.keys(list)
   .filter(p=>/^modules\/ledger\/(?:card[\w-]*|account[\w-]*|book-cover|receipt-photo|home|safe|columns|statements|layouts)\.mjs$/.test(p))
   .map(p=>readFileSync(join(dir,p),'utf8')).join('\n');
-const extraFonts=new Set(tcFaces(labels).map(face=>'fonts/'+face.name).filter(f=>!homeFonts.includes(f)));
+// 搜尋可直接輸入簡體字。只取工具箱實際顯示的文字與搜尋對應字，不把關鍵字庫或註解整包收進來。
+const toolText=tools.map(({group,name,short,hint})=>group+name+short+hint).join('');
+const extraFonts=new Set(tcFaces(labels+toolText+fold(toolText)).map(face=>'fonts/'+face.name).filter(f=>!homeFonts.includes(f)));
 // 卡號、外幣符號與匯入欄位也會取用等寬字型和擴展拉丁字集。
 for(const file of ['mono','mono-ext','inter-ext'])extraFonts.add('fonts/ui/'+file+'.woff2');
 for(const p of [...homeFonts,...extraFonts,...maps,'../yw-idn.js','../yw-hans.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',

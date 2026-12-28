@@ -1,7 +1,7 @@
 // 獨立錢包可直接進入任一分頁。首頁和記一筆不必等報表、圖表、圖鑑或 3D 的相依模組。
 import {html,signal,useEffect,useState} from '../../core/lib.mjs';
 import {me} from '../../core/account.mjs';
-import {Btn,Spinner,toast} from '../../core/ui.mjs';
+import {ReloadBtn,Spinner,toast} from '../../core/ui.mjs';
 import {route,split} from '../../core/router.mjs';
 import {lock,shut} from './lock.mjs';
 
@@ -22,7 +22,7 @@ export function screen(load,name,{chart=false}={}){
     if(View)return html`<${View} ...${props}/>`;
     if(failed&&chart)return html`<p role="status" class="cz-dim">圖表載入失敗，請連線後重新整理。</p>`;
     if(failed)return html`<div role="alert" class="le-card">
-      <p>${failure}</p><${Btn} onClick=${()=>location.reload()}>重新整理</${Btn}>
+      <p>${failure}</p><${ReloadBtn}>重新整理</${ReloadBtn}>
     </div>`;
     return html`<div role="status" class="le-loading" style=${chart?{minHeight:props.height}:null}><${Spinner} label=${chart?'圖表載入中':'載入中'}/></div>`;
   };

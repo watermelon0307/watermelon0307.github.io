@@ -1,6 +1,5 @@
 import { html, useState, useRef, useLayoutEffect, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
-import { blobs } from '../../core/blobs.mjs';
 import { Btn, IconBtn, Seg, sheet, toast, pickFiles, cx } from '../../core/ui.mjs';
 import { Cover, TINTS, tintOf, artworks, illustration } from './card-face.mjs';
 import { adjust, aspect, frame, material, orient } from './card-frame.mjs';
@@ -104,27 +103,24 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
     finally{if(seq===job.current)setLoading(false);}
   };
   useLayoutEffect(()=>()=>{job.current++;points.current.clear();},[]);
-  // 舊封面沒有寬高資料。開啟編輯器才量尺寸，不把舊圖再編碼一次。
-  useLayoutEffect(()=>{
-    if(!/^blob_[0-9A-Z]{26}$/.test(look.img)||look.ratio)return;
-    let active=true;
-    const img=new Image();
-    blobs.url(look.img).then(async url=>{
-      if(!active||!url)return;
-      img.src=url;await img.decode();
-      if(active&&!shut())change({...look,ratio:img.naturalWidth/img.naturalHeight,...frame()});
-    }).catch(()=>{if(active)setError('找不到原照片，請重新匯入。');});
-    return ()=>{active=false;};
-  },[look.img,look.ratio]);
+  // 直接用預覽圖補齊舊卡的長寬比。保留原本取景，不建立第二份照片網址。
+  const [failed,setFailed]=useState(null);
+  const source=look.draft||look.img,missing=!!source&&failed===source;
+  const measured=ratio=>{
+    if(shut())return;
+    if(!Number.isFinite(ratio)||ratio<=0){setFailed(source);return;}
+    setFailed(null);
+    if(look.img&&!look.ratio)change({...look,...frame(look),ratio});
+  };
   const choose=alt=>{change({...alt,finish:look.finish});setError('');};
   const tabs=[{v:'art',label:'插畫'},{v:'photo',label:'我的照片'},{v:'plain',label:'純色'}];
-  const drag=mode==='photo'&&photo;
+  const drag=mode==='photo'&&photo&&!missing;
   return html`<div class="le-designer" data-own-undo="" onKeyDown=${keys}
       onDragOver=${e=>e.preventDefault()} onDrop=${e=>{e.preventDefault();pick(e.dataTransfer.files[0]);}}
       onPaste=${e=>{if(e.clipboardData?.files.length){e.preventDefault();pick(e.clipboardData.files[0]);}}}>
     <div class=${cx('le-card-preview',drag&&'is-moving')} ...${drag?reposition(read,edit,points.current,history.end):{}}
         tabindex=${drag?0:null} role=${drag?'group':null} aria-label=${drag?'照片取景，可拖曳、雙指縮放或使用方向鍵':null}>
-      <${Cover} a=${a} big editing=${drag} amount=${amount} binding=${!!binding}>${binding}</${Cover}>
+      <${Cover} a=${a} big editing=${drag} amount=${amount} binding=${!!binding} onPhotoRatio=${measured}>${binding}</${Cover}>
     </div>
     <div class="le-design-row"><b>卡片質感</b>
       <${Seg} size="s" label="卡片質感" options=${finish} value=${material(look.finish)} onChange=${finish=>edit({...look,finish})}/>
@@ -162,11 +158,11 @@ export function CardEditor({a,amount,change,loading,setLoading,binding}) {
     <div class="le-design-row le-photo-actions">
       <${Btn} kind="soft" icon="image" disabled=${loading} onClick=${async()=>{const [f]=await pickFiles({accept:'image/*'});pick(f);}}>
         ${loading?'處理中…':photo?'更換照片':'匯入照片'}</${Btn}>
-      ${!binding&&!veiled()&&html`<${Btn} kind="soft" icon="cube" disabled=${loading}
+      ${!binding&&!veiled()&&html`<${Btn} kind="soft" icon="cube" disabled=${loading||missing}
         onClick=${()=>preview(a,look,art)}>立體預覽</${Btn}>`}
       ${photo&&html`<${Btn} size="s" kind="plain" onClick=${()=>{choose({});setMode('art');}}>移除照片</${Btn}>`}
     </div>
-    ${error&&html`<p role="alert">${error}</p>`}
+    ${(error||missing)&&html`<p role="alert">${error||'找不到原照片，請重新匯入。'}</p>`}
     ${drag&&look.draft instanceof Blob&&html`<div class="le-frame-store">
       <label><input type="checkbox" checked=${!!look.cropToFrame} disabled=${loading}
         onChange=${e=>change({...look,cropToFrame:e.currentTarget.checked})}/>只保留取景範圍</label>

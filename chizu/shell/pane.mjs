@@ -3,7 +3,7 @@ import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../
 import { modules, isOn, setOn, regSig } from '../core/registry.mjs';
 import { hubAt } from '../core/entries.mjs';
 import { PaneCtx, parseHash, direction, go, goBack, closeSplit, HOME } from '../core/router.mjs';
-import { Guard, Empty, Btn, Skeleton } from '../core/ui.mjs';
+import { Guard, Empty, Btn, Skeleton, ReloadBtn } from '../core/ui.mjs';
 import { loadCSS, cx } from '../core/ui/hooks.mjs';
 import { canRetryModule, retryModule, failedDownload } from '../modules/index.mjs';
 import { booting } from './state.mjs';
@@ -35,16 +35,20 @@ const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 
 function Unavailable({ id, retry }) {
   const [busy, setBusy] = useState(false);
+  const [stuck, setStuck] = useState(false);
+  // 換入口網址只能修復入口本身。若其靜態相依檔仍失敗，保留原頁重試並提供整頁載入。
+  const refresh = stuck || failedViews.get(id) > 1;
   async function reconnect() {
     if (retry) return retry();
     setBusy(true);
     try { await retryModule(id); }
-    catch (e) { console.error(`模組「${id}」仍無法載入`, e); }
+    catch (e) { setStuck(true); console.error(`模組「${id}」仍無法載入`, e); }
     finally { setBusy(false); }
   }
   return html`<div class="cz-page"><${Empty} icon="cloud-slash" title="這一頁沒有載入成功"
-    text=${navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '現在離線，而這一頁還沒有下載過。連上網路後打開一次，之後離線也能用。'}
-    action=${html`<${Btn} icon="arrow-clockwise" busy=${busy} onClick=${reconnect}>再試一次</${Btn}>`} /></div>`;
+    text=${refresh ? '確認連線後再試一次。若仍無法開啟，可以重新載入整頁。' : navigator.onLine ? '可能是網路中斷了一下，再試一次看看。' : '這一頁還沒有下載完成，請連上網路後再試一次。'}
+    action=${html`<${Btn} icon="arrow-clockwise" busy=${busy} onClick=${reconnect}>再試一次</${Btn}>
+      ${refresh && html`<${ReloadBtn} kind="plain" disabled=${busy}>重新載入整頁</${ReloadBtn}>`}`} /></div>`;
 }
 
 export function Pane({ hash, id = 'main', onHash }) {
@@ -68,8 +72,8 @@ export function Pane({ hash, id = 'main', onHash }) {
   const ready = View && shown === r.id, off = m && !m.hidden && !isOn(r.id);
   let body;
   if (off) body = html`<div class="cz-page"><${Empty} icon=${m.icon} title=${`「${m.name}」目前收起來了`} text="資料都還在，打開就能接著用。" action=${html`<${Btn} kind="primary" onClick=${() => setOn(m.id, true)}>打開「${m.name}」</${Btn}>`} /></div>`;
-  else if (err) body = html`<${Unavailable} retry=${() => again(n => n + 1)} />`;
-  else if (!m && canRetryModule(r.id)) body = html`<${Unavailable} id=${r.id} />`;
+  else if (err) body = html`<${Unavailable} key=${r.id} id=${r.id} retry=${() => again(n => n + 1)} />`;
+  else if (!m && canRetryModule(r.id)) body = html`<${Unavailable} key=${r.id} id=${r.id} />`;
   else if (!m && !booting.value) body = html`<div class="cz-page"><${Empty} icon="compass" title="沒有這一頁" text="網址可能打錯，或這個功能已經移走了。" action=${html`<${Btn} onClick=${() => pane.go(HOME)}>回今日</${Btn}>`} /></div>`;
   else if (ready) body = html`<${Guard} key=${r.id} name=${m.name}><${View} path=${r.path} query=${r.query} hash=${r.hash} pane=${pane} /></${Guard}>`;
   else if (r.id === 'ledger') body = html`<div class="le-start" role="status">正在開啟小金庫</div>`;
