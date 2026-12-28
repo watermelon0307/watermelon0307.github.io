@@ -54,6 +54,20 @@ try {
   const wide=await state()
   console.log('Wide desktop',wide)
   assert.ok(wide.xs>1)
+  // React rewrites this class when the wallpaper or edit state changes.
+  // There must never be a 390px frame or a stale scale on a two-page desktop.
+  const edited=await home.evaluate(async()=>{
+    const root=document.querySelector('[data-wos-root=Home]')
+    const home=WOS.instance(),r=root.getBoundingClientRect()
+    root.classList.remove('wos-fit')
+    await Promise.resolve()
+    const point=home.loc({clientX:r.left+r.width*.75,clientY:r.top+r.width*.25})
+    const after=root.getBoundingClientRect()
+    return {fit:root.matches('.wos-fit'),x:point.x,y:point.y,width:after.width}
+  })
+  assert.equal(edited.fit,true)
+  assert.ok(Math.abs(edited.width-(wide.xe-wide.xs))<1)
+  assert.ok(Math.abs(edited.x-585)<1&&Math.abs(edited.y-195)<1)
   assert.ok(Math.abs(wide.width-wide.xe-wide.xs)<1.5)
   if(wide.phone!=='rgba(0, 0, 0, 0)')assert.ok(wide.side)
   await page.setViewportSize({width:390,height:844})

@@ -323,7 +323,7 @@
   var nativeRaf = window.requestAnimationFrame, nativeCaf = window.cancelAnimationFrame;
   var rafQ = new Map(), rafSeq = 0;   // 排隊中的回呼：假 id（負數）→ 回呼
   var gated = function () { return parkedNow || coveredNow; };
-  var gateTick = function () {};   // 下面的根元素檢查計時器接上
+  var gateTick = function () {};   // 下面的根元素監看接上
   if (nativeRaf) {
     window.requestAnimationFrame = function (cb) {
       if (!gated()) return nativeRaf.call(window, cb);
@@ -682,14 +682,29 @@
   fit();
   window.addEventListener('resize', fit);
   if (REAL) window.addEventListener('wcs:change', fit);
-  var mo = new MutationObserver(function () { if (findRoot()) mo.disconnect(); });
-  function watch() { if (!findRoot()) mo.observe(document.body, { childList: true, subtree: true }); }
-  if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch);
-
-  // 根元素的 class 會被 React 重新寫入（例如主畫面的 {{wall.cls}}），補回來
-  // 看不見的時候（蓋住／收到背景）不用檢查：計時器停掉，露出來再開（gateTick）
-  var fitTick = function () { if (root && root.isConnected && !root.classList.contains('wos-fit')) root.classList.add('wos-fit'); else if (root && !root.isConnected) { root = null; findRoot(); } };
-  var fitIv = setInterval(fitTick, 400);
+  // React 會在更新牆紙、編輯模式時重寫 class。只看根元素的 class 與
+  // 上層容器的直接子節點。趕在下一幀前補回比例，不輪詢，也不監看訊息列表。
+  var fitStopped = false;
+  var mo = new MutationObserver(watch);
+  var fitChanges = new MutationObserver(function () {
+    if (fitStopped) return;
+    if (!root || !root.isConnected) { fitChanges.disconnect(); watch(); return; }
+    if (!root.classList.contains('wos-fit')) root.classList.add('wos-fit');
+  });
+  function watch() {
+    if (fitStopped || !document.body) return;
+    if (!findRoot()) {
+      mo.observe(document.body, { childList: true, subtree: true });
+      return;
+    }
+    mo.disconnect();
+    if (gated() || document.hidden) return;
+    if (!root.classList.contains('wos-fit')) root.classList.add('wos-fit');
+    fitChanges.observe(root, { attributes: true, attributeFilter: ['class'] });
+    for (var p = root.parentElement; p && p !== HTML; p = p.parentElement)
+      fitChanges.observe(p, { childList: true });
+  }
+  if (document.body) watch(); else document.addEventListener('DOMContentLoaded', watch, { once: true });
   // 根元素是 overflow:hidden 的固定畫布，本來不會捲；但 focus()／scrollIntoView（鍵盤彈出、點到靠邊的按鈕）
   // 會把它偷偷捲走，整個畫面就歪到一邊、拉不回來。捲到了就馬上歸零（畫布自己會捲的頁面不動）
   document.addEventListener('scroll', function (ev) {
@@ -699,9 +714,15 @@
     t.scrollTop = 0; t.scrollLeft = 0;
   }, true);
   gateTick = function () {
-    if (gated() || document.hidden) { if (fitIv) { clearInterval(fitIv); fitIv = 0; } }
-    else if (!fitIv) { fitTick(); fitIv = setInterval(fitTick, 400); }
+    fitChanges.disconnect();
+    if (!gated() && !document.hidden) watch();
   };
+  window.addEventListener('wos:discard', function () {
+    fitStopped = true;
+    mo.disconnect();
+    fitChanges.disconnect();
+    document.removeEventListener('visibilitychange', gateTick);
+  }, { once: true });
 
   document.addEventListener('visibilitychange', gateTick);
   // ---------- 共用提示與底部抽屜。各頁沿用原來的節點、樣式、動作名稱與事件委派 ----------

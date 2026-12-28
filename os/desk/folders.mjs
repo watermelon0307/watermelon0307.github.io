@@ -8,7 +8,8 @@ export function press(home,event) {
      !root || event.button>0 || !event.isPrimary || home.g) return;
   const pointer=event.pointerId;
   const box=root.getBoundingClientRect();
-  const scale=box.width/390||1;
+  // A wide launcher can show two 390px pages. Its CSS width is not its zoom.
+  const scale=box.width/(root.offsetWidth||390)||1;
   const x0=event.clientX, y0=event.clientY;
   const sx=(x0-box.left)/scale, sy=(y0-box.top)/scale;
   const id=target?.dataset.fdId;
