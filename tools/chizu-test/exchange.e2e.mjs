@@ -1,20 +1,25 @@
 import {withBrowser,overflow} from './browser.mjs';
 import assert from 'node:assert/strict';
 
-await withBrowser(async({open})=>{
+await withBrowser(async({open,browser})=>{
   const p=await open({path:'/chizu/#/agents/services',size:'phone'});
   p.setDefaultTimeout(28000);
   const btn=name=>p.getByRole('button',{name,exact:true});
   const text=s=>p.getByText(s,{exact:true});
   await p.waitForSelector('.cs-page');
-  await p.evaluate(async()=>{
+  // 這一版的 Chromium 會在從 IndexedDB 重開測試用的 OPFS 根目錄時中止。
+  // 只在該版沿用已開啟的目錄，其他版本仍實測存取。讀寫、衝突和撤權都走原流程。
+  const keepOpen=browser.browserType().name()==='chromium'&&browser.version()==='153.0.8010.12';
+  assert.equal(await p.evaluate(async keepOpen=>{
     const {makeNote}=await import('/chizu/modules/notes/data.mjs'),{newBlock}=await import('/chizu/fmt/blocks.mjs');
-    const {addConnection}=await import('/chizu/connect/index.mjs');
+    const {addConnection,handle}=await import('/chizu/connect/index.mjs');
     const folder=await navigator.storage.getDirectory();
-    const conn=await addConnection('folder',{name:'課堂',folder,allow:['read','update'],test:false});
+    const conn=await addConnection('folder',{name:'課堂',folder:keepOpen?undefined:folder,allow:['read','update'],test:false});
+    if(keepOpen)conn.handle=folder;
     const note=makeNote({title:'物理練習',blocks:[newBlock('paragraph',{content:'速度'})]});
     window.fixture={conn,note,folder};
-  });
+    return (await handle(conn).folder()).isSameEntry(folder);
+  },keepOpen),true);
   await btn('對照筆記').click();await text('物理練習').click();
   await btn('新增到目錄').click();await btn('確認執行').click();
   await text('已完成對照').first().waitFor();
