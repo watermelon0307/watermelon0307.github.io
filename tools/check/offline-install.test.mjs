@@ -7,6 +7,8 @@ import {webcrypto,createHash} from 'node:crypto';
 
 const src=readFileSync(new URL('../../sw.js',import.meta.url),'utf8');
 const document=readFileSync(new URL('../../index.html',import.meta.url),'utf8');
+const roster=document.match(/data-yw-roster="\.\/(roles\/packs\/[a-f0-9]{64}\.bin)"/)[1];
+const roleData=readFileSync(new URL('../../'+roster,import.meta.url));
 const scope='https://test.invalid/app/';
 const version=document.match(/name="yw-build" content="([^"]+)"/)[1];
 const current='yw-shell-'+version;
@@ -187,7 +189,7 @@ function resource(path,content='',headers={}){
   const res=new Response(content,{headers:{'content-type':type,etag:'"fixture"',...headers}});
   return Object.defineProperties(res,{type:{value:'basic'},url:{value:url}});
 }
-function fixture(mode,crypto,source=src){
+function fixture(mode,crypto=webcrypto,source=src){
   const previous='yw-shell-older';
   const stores=new Map();
   if(!firstUse.includes(mode)){
@@ -239,6 +241,18 @@ function fixture(mode,crypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path===roster){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      assert.ok(init.signal);
+      if(mode==='pack-outage')return new Response('unavailable',{status:503});
+      const data=mode==='pack-cut'?roleData.subarray(0,-1):Buffer.from(roleData);
+      if(mode==='pack-other')data[24]^=1;
+      const headers={'content-type':mode==='pack-html'?'text/html':'application/octet-stream'};
+      if(mode==='pack-private')headers['cache-control']='private';
+      if(mode==='pack-range')headers['Content-Range']='bytes 0-42/1700';
+      return resource(path,data,headers);
+    }
     if(mode.startsWith('renderer-') && path==='os/weather-bottle/wb-3d.js'){
       requests.push({path,credentials:init.credentials,redirect:init.redirect,cache:init.cache});
       if(mode==='renderer-offline')throw new TypeError('offline');
@@ -295,7 +309,7 @@ function fixture(mode,crypto,source=src){
       if(mode==='new-vary')return resource(path,'account',{Vary:'Cookie'});
       if(mode==='new-wrong-mime')return resource(path,'unavailable',{'Content-Type':'text/plain'});
     }
-    if(path==='index.html')return resource(path,mode==='mismatch'?'old build':document);
+    if(path==='index.html')return resource(path,mode==='mismatch'?'old build':mode==='mismatch-pack'?document.replace(roster,'other.bin'):document);
     if(mode==='versioned-type'&&path.startsWith('os/proactive.js?'))return resource(path,'error page',{'content-type':'text/html'});
     if(outage[mode]===path)return new Response('busy',{status:503});
     if(path==='os/chat-tidy.js'&&mode.startsWith('revalidate-')){
@@ -315,10 +329,11 @@ function fixture(mode,crypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
+    if(path==='yw-voice-out.js')return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
-  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
+  const required=vm.runInNewContext(source+'\n;({STARTUP_VERSION,STARTUP_COPIES,PUBLIC_COPIES,REOPEN,SHELL_LIST,APP_REOPEN,ALBUM_BUNDLE,WARM_LIST,carryPublic})',{self,caches,fetch,URL,Response,AbortController,setTimeout,clearTimeout});
   async function dispatch(name,data,ports=[]){
     const jobs=[];
     listeners[name]({data,ports,waitUntil(job){jobs.push(job);}});
@@ -373,7 +388,7 @@ function fixture(mode,crypto,source=src){
   }};
 }
 
-for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-html','unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch']){
+for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-html','unreadable','low','save-data','outage','wrong-type','versioned-type','private','full','cut','mismatch','mismatch-pack']){
   const t=fixture(mode,mode.startsWith('course')?webcrypto:undefined);
   if(mode==='new'){
     const {REOPEN,SHELL_LIST}=t.required;
@@ -642,7 +657,7 @@ for(const [label,file] of [
   console.log('✓ carry public image',label);
 }
 for(const scenario of ['full group','entry missing','dependency missing','stale dependency','wrong format','crypto unavailable','storage full']){
-  const t=fixture(scenario==='storage full'?'optional-write':'ok',scenario==='crypto unavailable'?undefined:webcrypto);
+  const t=fixture(scenario==='storage full'?'optional-write':'ok',scenario==='crypto unavailable'?null:webcrypto);
   const rows=Array.from(t.required.PUBLIC_COPIES);
   const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
   assert.equal(names.length,4);
@@ -659,7 +674,11 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     const headers=i===1&&scenario==='wrong format'?{'content-type':'text/html'}:{};
     t.stores.get(i%2?t.previous:ordinary).set(scope+path,resource(path,data,headers));
   }
-  await keepGroups(t,[]);
+  if(scenario==='crypto unavailable'){
+    await t.required.carryPublic(()=>assert.fail('optional asset used without verification'),new Set());
+    await assert.rejects(t.dispatch('install'),/catalog/);
+    assert.ok(t.stores.has(t.previous));
+  }else await keepGroups(t,[]);
   const actual=t.stores.get(pages)||new Map();
   assert.ok(!t.network.some(p=>names.includes(p)));
   assert.equal(actual.has(scope+w3),scenario==='full group');
@@ -688,6 +707,7 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     const headers=scenario==='old-private'?{'cache-control':'private'}:scenario==='old-partial'?{'Content-Range':'bytes 0-10/12'}:{};
     const outdated=resource(w3+(scenario==='old-query'?'?user=private':''),scenario==='old-other'?Buffer.alloc(prior.length):prior,headers);
     t.stores.get(ordinary).set(url,outdated);
+    if(scenario==='disconnected')t.stores.get(t.previous).set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
     await t.dispatch('install');
     assert.ok(t.stores.get(current).has(scope+'index.html'),'optional files cannot block chat');
     const shouldTry=!scenario.startsWith('old-') && scenario!=='disconnected';
@@ -707,7 +727,11 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
 {
   let resolveDigest,entered=false;
   const gate=new Promise(resolve=>{resolveDigest=resolve;});
-  const crypto={subtle:{async digest(...args){entered=true;await gate;return webcrypto.subtle.digest(...args);}}};
+  const crypto={subtle:{async digest(...args){
+    // Block the optional image only. The mandatory catalog must be verified.
+    if(args[1].byteLength===imageBody.length){entered=true;await gate;}
+    return webcrypto.subtle.digest(...args);
+  }}};
   const t=fixture('ok',crypto);
   t.stores.get(ordinary).set(scope+imagePath,validImage());
   await keepGroups(t,[]);
@@ -860,9 +884,14 @@ async function testStartup(){
   }
   for(const reason of ['no crypto','other release']){
     const code=reason==='other release'?src.replace('const STARTUP_VERSION = "'+version+'"','const STARTUP_VERSION = "older"'):src;
-    const t=fixture('ok',reason==='no crypto'?undefined:webcrypto,code);
+    const t=fixture('ok',reason==='no crypto'?null:webcrypto,code);
     t.stores.get(t.previous).set(scope+startupScript,startupFile(startupScript));
-    await checkStartup(t,[]);
+    if(reason==='no crypto'){
+      await t.required.carryPublic(()=>assert.fail('startup script reused without verification'),new Set());
+      await assert.rejects(t.dispatch('install'),/catalog/);
+      assert.ok(t.stores.has(t.previous));
+      assert.ok(!t.stores.has(current));
+    }else await checkStartup(t,[]);
     console.log('✓ optional program reuse disabled',reason);
   }
   // The older worker never warmed these three scripts by itself. Reuse
@@ -1035,4 +1064,27 @@ for(const mode of ['disconnected','low','save-data']){
   await t.dispatch('message',{type:'yw-warm'});
   assert.deepEqual(t.network,[],'no idle download in '+mode);
   console.log('✓ deferred idle downloads',mode);
+}
+
+// A same-size but damaged public catalog must never evict a working shell.
+for(const scenario of ['outage','cut','other','html','private','range']){
+  const t=fixture('pack-'+scenario);
+  const prev=t.stores.get(t.previous);
+  await assert.rejects(t.dispatch('install'),/catalog/);
+  assert.equal(t.stores.get(t.previous),prev);
+  assert.ok(!t.stores.has(current));
+  assert.ok(!t.network.includes('index.html'));
+  assert.equal(t.network.filter(name=>name===roster).length,1);
+  console.log('✓ rejected role pack',scenario);
+}
+for(const bad of [false,true]){
+  const t=fixture('ok');
+  const bytes=Buffer.from(roleData);
+  if(bad)bytes[11]^=1;
+  t.stores.get(t.previous).set(scope+roster,resource(roster,bytes,{'content-type':'application/octet-stream'}));
+  await t.dispatch('install');
+  assert.equal(t.network.filter(name=>name===roster).length,Number(bad));
+  const saved=t.stores.get(current).get(scope+roster);
+  assert.deepEqual(Buffer.from(await saved.arrayBuffer()),roleData);
+  console.log('✓ verified previous public catalog',bad?'refetched':'reused');
 }

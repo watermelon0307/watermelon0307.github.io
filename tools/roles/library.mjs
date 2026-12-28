@@ -1,35 +1,58 @@
-// The app and the public catalog must always come from the same roster.
-// Accept the legacy data URL too, so older branches and comparisons still work.
+// Verify the exact public roster pinned by a release. Accept earlier
+// embedded data URLs so comparisons and recovery checks stay possible.
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {encodeRoles,ywRoleJSON} from './archive-codec.mjs'
 
 const fingerprint=/const ywRoleArchiveHash="([a-f0-9]{64})";/
-const hash=url=>createHash('sha256').update(url).digest('hex')
+const length=/const ywRoleArchiveSize=(\d+);/
+const trailer=/const ywRoleTrailer="([a-f0-9]{16})";/
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex')
+const archivePath=/^\.\/roles\/packs\/([a-f0-9]{64})\.bin$/
+const local=file=>readFileSync(new URL('../../'+file,import.meta.url))
+const footer=buf=>buf.subarray(-8).toString('hex')
 
-export function readLibrary(source) {
-  const text = source.toString()
-  const name = text.match(/"\.\.\/data\/official-characters\.json"\s*:\s*([\w$]+)/)?.[1]
+export function readLibrary(source, resolve=local) {
+  const text=source.toString()
+  const name=text.match(/"\.\.\/data\/official-characters\.json"\s*:\s*([\w$]+)/)?.[1]
   assert.ok(name,'Missing official-characters mapping')
-  const token = name.replaceAll('$','\\$')
-  const match = text.match(new RegExp('(?:^|[\\s,;])'+token+'\\s*=\\s*"(data:application/(json|gzip);base64,([a-zA-Z0-9+/=]+))"'))
-  assert.ok(match,'Missing embedded official-characters data')
-  const [,url,encoding,payload] = match
-  const stamp=text.match(fingerprint)
-  if (stamp) assert.equal(stamp[1],hash(url),'Mismatched recovery fingerprint')
-  const packed = Buffer.from(payload,'base64')
-  assert.equal(packed.toString('base64'),payload,'Invalid role data encoding')
+  const token=name.replaceAll('$','\\$')
+  const url=text.match(new RegExp('(?:^|[\\s,;])'+token+'\\s*=\\s*"([^"]+)"'))?.[1]
+  assert.ok(url,'Missing official-characters data')
+  const stamp=text.match(fingerprint)?.[1]
+  const id=url.match(archivePath)?.[1]
+  let file,packed,encoding
+  if (id) {
+    // No paths outside the versioned public pack directory are resolved.
+    assert.equal(id,stamp,'Mismatched archive fingerprint')
+    const size=Number(text.match(length)?.[1])
+    assert.ok(size>18 && size<=12*1024*1024,'Invalid role archive size')
+    file=url.slice(2)
+    packed=Buffer.from(resolve(file))
+    assert.equal(packed.length,size,'Incomplete role archive')
+    assert.equal(hash(packed),id,'Mismatched archive bytes')
+    assert.equal(footer(packed),text.match(trailer)?.[1],'Invalid role archive trailer')
+    encoding='gzip'
+  } else {
+    const parts=url.match(/^data:application\/(json|gzip);base64,([a-zA-Z0-9+/=]+)$/)
+    assert.ok(parts,'Invalid role archive path or data URL')
+    if (stamp) assert.equal(stamp,hash(url),'Mismatched recovery fingerprint')
+    encoding=parts[1]
+    packed=Buffer.from(parts[2],'base64')
+    assert.equal(packed.toString('base64'),parts[2],'Invalid role data encoding')
+  }
   const data = encoding==='gzip' ? gunzipSync(packed,{maxOutputLength:32*1024*1024}) : packed
   const words=data[0]===87 && data[1]===82 && data[2]===80
   const bytes=words?Buffer.from(ywRoleJSON(data)):data
   assert.ok(bytes.length<=32*1024*1024,'Decoded role library exceeds client limit')
   const cards=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes))
   assert.ok(Array.isArray(cards) && cards.length,'Empty role library')
-  return {name,bytes,cards,url,encoding}
+  return {name,bytes,cards,url,encoding,file,packed}
 }
 
-export function storeLibrary(source, archive, bytes, {repack=false}={}) {
+export function storeLibrary(source, archive, bytes, {repack=false,onPack}={}) {
   assert.ok(source.indexOf(archive.url)>=0 && source.indexOf(archive.url)===source.lastIndexOf(archive.url),'Stale role data')
   const plain=Buffer.from(bytes)
   assert.ok(plain.length>0 && plain.length<=32*1024*1024,'Role library exceeds the client limit')
@@ -46,9 +69,40 @@ export function storeLibrary(source, archive, bytes, {repack=false}={}) {
       if (smaller.length<chosen.length) chosen=smaller
     }
   }
+  if (archive.file) {
+    assert.equal(typeof onPack,'function','A changed external library needs a pack writer')
+    const id=hash(chosen)
+    const url='./roles/packs/'+id+'.bin'
+    const result=source.replace(archive.url,url)
+      .replace(fingerprint,'const ywRoleArchiveHash="'+id+'";')
+      .replace(length,'const ywRoleArchiveSize='+chosen.length+';')
+      .replace(trailer,'const ywRoleTrailer="'+footer(chosen)+'";')
+    const next=readLibrary(result,file=>{
+      assert.equal(file,url.slice(2))
+      return chosen
+    })
+    assert.ok(next.bytes.equals(plain),'Role round-trip changed the content')
+    onPack(next)
+    return result
+  }
   const output='data:application/gzip;base64,'+chosen.toString('base64')
   const result=source.replace(archive.url,()=>output)
     .replace(fingerprint,()=> 'const ywRoleArchiveHash="'+hash(output)+'";')
   assert.ok(readLibrary(result).bytes.equals(plain),'Role round-trip changed the content')
   return result
+}
+
+// Update the preload and the offline manifest together. A stale or duplicate
+// pin is a build error, even in --check mode. Leave earlier releases intact.
+export function bindLibrary(html,worker,previous,next=previous) {
+  assert.ok(previous.file && next.file,'Expected an external library')
+  const replaceOnce=(text,before,after)=>{
+    assert.equal(text.split(before).length,2,'Missing or ambiguous role pack pin')
+    return text.replace(before,after)
+  }
+  const attr=archive=>'data-yw-roster="'+archive.url+'"'
+  const pin=archive=>'const ROLE_PACK = '+JSON.stringify([archive.file,archive.packed.length,hash(archive.packed)])+';'
+  assert.equal(html.split('data-yw-roster=').length,2,'Ambiguous catalog preload')
+  assert.equal(worker.split('const ROLE_PACK =').length,2,'Ambiguous catalog manifest')
+  return [replaceOnce(html,attr(previous),attr(next)),replaceOnce(worker,pin(previous),pin(next))]
 }

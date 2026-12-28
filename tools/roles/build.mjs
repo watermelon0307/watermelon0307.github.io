@@ -1,6 +1,6 @@
-// 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫內嵌角色庫。
+// 從逐人撰寫的五行人物稿與雙向關係表，更新餘溫公開角色庫。
 import fs from 'node:fs';
-import {readLibrary,storeLibrary} from './library.mjs';
+import {bindLibrary,readLibrary,storeLibrary} from './library.mjs';
 import {attachPortrayals,portrayalText} from './portrayals.mjs';
 import {extendCards} from './extend.mjs';
 import assert from 'node:assert/strict';
@@ -252,10 +252,21 @@ if(!selected){
 const cards=list;
 applyLegacyProfiles(cards, read('tools/roles/legacy-profiles.txt'));
 attachPortrayals(cards);
-src=storeLibrary(src,library,JSON.stringify(cards));
+let archive=library;
+src=storeLibrary(src,library,JSON.stringify(cards),{onPack:next=>{archive=next;}});
+const html=fs.readFileSync('index.html','utf8'), sw=fs.readFileSync('sw.js','utf8');
+const [nextHTML,nextSW]=bindLibrary(html,sw,library,archive);
 if(check)assert(src===original,'角色庫未更新，請執行 node tools/roles/build.mjs');
 else {
+  if(archive.file!==library.file) {
+    // Publish complete immutable data before changing any references. Never
+    // overwrite a previously released pack or remove it during a rebuild.
+    if(fs.existsSync(archive.file))assert(fs.readFileSync(archive.file).equals(archive.packed),'角色包內容不相符');
+    else fs.writeFileSync(archive.file,archive.packed,{flag:'wx'});
+  }
   for(const [path,md] of outputs)fs.writeFileSync(path,md);
-  fs.writeFileSync('index.app.js',src);
+  if(nextHTML!==html)fs.writeFileSync('index.html',nextHTML);
+  if(nextSW!==sw)fs.writeFileSync('sw.js',nextSW);
+  if(src!==original)fs.writeFileSync('index.app.js',src);
 }
 await import('./catalog.mjs');

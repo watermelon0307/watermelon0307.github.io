@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {encodeRoles,ywRoleJSON} from './archive-codec.mjs'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash} from 'node:crypto'
-import {readLibrary,storeLibrary} from './library.mjs'
+import {bindLibrary,readLibrary,storeLibrary} from './library.mjs'
 import {localBrowser} from '../check/browser-fixture.mjs'
 
 const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8')
@@ -54,27 +54,46 @@ for(const count of [257,4500,7800]){
 // Preserve any UTF-8 BOM in earlier catalogs byte-for-byte.
 const withMark=Buffer.from('\ufeff'+JSON.stringify([{name:multilingual.repeat(512)}]))
 assert.equal(encodeRoles(withMark),withMark)
-assert.ok(readLibrary(storeLibrary(source,packed,withMark)).bytes.equals(withMark))
+let changed
+assert.throws(()=>storeLibrary(source,packed,withMark),/writer/)
+const updated=storeLibrary(source,packed,withMark,{onPack:record=>{changed=record}})
+assert.ok(changed.file!==packed.file)
+assert.equal(packed.file,'roles/packs/'+digest(packed.packed)+'.bin')
+assert.ok(readLibrary(updated,file=>{assert.equal(file,changed.file);return changed.packed}).bytes.equals(withMark))
+assert.throws(()=>readLibrary(source,()=>packed.packed.subarray(4)),/Incomplete/)
+const invalid=Buffer.from(packed.packed)
+invalid[100]^=2
+assert.throws(()=>readLibrary(source,()=>invalid),/Mismatched archive bytes/)
+assert.throws(()=>readLibrary(source.replace(packed.url,'./roles/packs/../data.bin'),()=>assert.fail('invalid path read')),/archive path/)
+const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8')
+const sw=readFileSync(new URL('../../sw.js',import.meta.url),'utf8')
+assert.deepEqual(bindLibrary(html,sw,packed),[html,sw])
+const [newHTML,newSW]=bindLibrary(html,sw,packed,changed)
+assert.ok(newHTML.includes(changed.url)&&newSW.includes(changed.file))
+assert.deepEqual(bindLibrary(newHTML,newSW,changed,packed),[html,sw])
+assert.throws(()=>bindLibrary(html,newSW,packed),/pin/)
+assert.throws(()=>bindLibrary(newHTML,sw,packed),/pin/)
+assert.throws(()=>bindLibrary(html+html,sw,packed),/Ambiguous/)
 assert.throws(()=>encodeRoles(Buffer.of(0xff)))
 console.log('PASS legacy and dictionary interchange, non-BMP text, duplicate rows and corrupt archives')
 const hash=digest(JSON.stringify(packed.cards))
 console.log('PASS deterministic repack, legacy migration, malformed input,',packed.cards.length,'roles')
 async function run(mode) {
-  const damaged=mode==='corrupt'||mode==='different'
-  let badLoads=damaged?2:0
+  const blocked=mode==='denied'||mode==='different'
+  let restored=false,loads=0
   const {page,base,browser,srv}=await localBrowser(undefined,[],{serve(req,res,path){
-    if (path!=='index.app.js')return false
-    if (req.url.includes('recover-roles')){
-      if(mode!=='different')return false
-      res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store'})
-      res.end(upgraded.replace('$x','ZdA')+';window.__ranDownload=true;')
-      return true
+    if (path!==packed.file)return false
+    loads++
+    const recovery=req.url.includes('recover-roles')
+    if (restored || mode==='native'||mode==='fallback'||(mode==='corrupt'&&recovery))return false
+    if (mode==='denied') {
+      res.writeHead(403,{'cache-control':'no-store'}).end()
+    } else {
+      res.writeHead(200,{'content-type':'application/octet-stream','cache-control':'no-store'})
+      // Same size and gzip footer. Only the digest distinguishes the second
+      // response. Treat all downloads as binary, including script-like bytes.
+      res.end(recovery ? invalid : packed.packed.subarray(0,-1))
     }
-    if (!badLoads)return false
-    badLoads--
-
-    res.writeHead(200,{'content-type':'text/javascript','cache-control':'no-store','x-qa':'bad'})
-    res.end(source.replace(packed.url,'data:application/gzip;base64,'+truncated))
     return true
   }})
   const errors=[],files=[],repairs=[]
@@ -102,24 +121,20 @@ async function run(mode) {
   },mode==='fallback')
   const url=base+'/index.html?from=intro'
   try {
-    if(damaged) {
-      // Valid JS, invalid archive. A blank library must never be treated as a new save.
-      await page.goto(url,{waitUntil:'domcontentloaded'})
+    await page.goto(url,{waitUntil:'domcontentloaded'})
+    if(blocked) {
       await page.waitForFunction(()=>document.getElementById('boot')?.dataset.startupFailed==='yes')
       const failed=await page.evaluate(()=>[document.getElementById('boot')?.dataset.startupStage,
-        document.querySelector('#boot [role=alert]')?.textContent,!!window.YWVecMemApp])
+        document.querySelector('#boot [role=alert]')?.textContent,!!window.YWVecMemApp,
+        localStorage.getItem('warmth.localDraft.42')])
       assert.equal(failed[0],'library')
       assert.match(failed[1],/角色庫/)
-      assert.equal(failed[2],false)
-      await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#wos-stuck button.go').click()])
-    }else await page.goto(url,{waitUntil:'domcontentloaded'})
-    if(mode==='different') {
-      await page.waitForFunction(()=>document.getElementById('boot')?.dataset.startupFailed==='yes')
-      assert.equal(repairs.length,1)
-      assert.deepEqual(await page.evaluate(()=>[!!window.__ranDownload,!!window.YWVecMemApp,localStorage.getItem('warmth.localDraft.42')]),[false,false,'未送出的訊息'])
+      assert.deepEqual(failed.slice(2),[false,'未送出的訊息'])
+      assert.equal(loads,mode==='denied'?1:2)
+      assert.equal(repairs.length,mode==='denied'?0:1)
       assert.deepEqual(errors,[])
-      console.log('PASS refused another release without running its source or writing to a profile')
-      return
+      restored=true
+      await Promise.all([page.waitForEvent('domcontentloaded'),page.locator('#wos-stuck button.go').click()])
     }
     await page.waitForFunction(()=>window.WarmthOS?.homeReady&&window.__yuwenLocal?.ok&&window.YWVecMemApp?.db,null,{timeout:40000})
     const data=await page.evaluate(async()=>{
@@ -134,7 +149,9 @@ async function run(mode) {
     assert.equal(data.draft,'未送出的訊息')
     if(mode==='fallback') {assert.ok(data.fallback);assert.equal(files.length,1)}
     if(mode==='native'&&await page.evaluate(()=>typeof DecompressionStream==='function'))assert.equal(files.length,0)
-    assert.equal(repairs.length,mode==='corrupt'?1:0)
+    assert.equal(repairs.length,mode==='corrupt'||mode==='different'?1:0)
+    assert.equal(loads,1+repairs.length+Number(restored),'no duplicate preload or credential retry')
+    assert.equal(await page.evaluate(()=>typeof window.__ywTakeBoot),'undefined','boot responses released')
     for (const request of repairs) {
       assert.equal(request.resourceType(),'fetch')
       const h=await request.allHeaders()
@@ -144,4 +161,4 @@ async function run(mode) {
     console.log('PASS',mode,data.count,'identical boot records, fallback downloads',files.length)
   }finally{await browser.close();srv.close()}
 }
-for (const mode of ['native','fallback','corrupt','different']) await run(mode)
+for (const mode of ['native','fallback','corrupt','different','denied']) await run(mode)

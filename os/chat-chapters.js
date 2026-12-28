@@ -110,10 +110,12 @@
       if (!x || !conv) { flash('這段聊天還沒有接上'); return; }
       var from = x.sheet(), id = conv.id, roomTurn = x.roomTurn?.();
       if (reading) {
-        if (path && reading.turn === roomTurn && reading.from === from && reading.path === path && reading.id === id) return;
+        if (!reading.controller.signal.aborted && path && reading.turn === roomTurn && reading.from === from && reading.path === path && reading.id === id) return;
         reading.controller.abort();
       }
-      var controller = new AbortController();
+      var controller = new AbortController(), room = x.roomSignal?.();
+      function cancel() { controller.abort(); }
+      room?.addEventListener('abort', cancel, { once: true });
       var token = reading = { turn: roomTurn, id: id, path: path, from: from, controller: controller };
       function current() {
         return reading === token && !controller.signal.aborted && inst.state.who === who &&
@@ -132,6 +134,7 @@
       } catch (er) {
         if (current()) flash('沒有打開：' + er.message);
       } finally {
+        room?.removeEventListener('abort', cancel);
         if (reading === token) reading = null;
         if (from && from.chapterRequest === controller) {
           delete from.chapterRequest;

@@ -6,6 +6,8 @@ import {webcrypto} from 'node:crypto';
 import vm from 'node:vm';
 const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
 const scope='https://fixtures.invalid/warmth/';
+const roster=JSON.parse(src.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1])[0];
+const roles=await readFile(new URL('../../'+roster,import.meta.url));
 const js=scope+'os/chat-real.js', css=scope+'os/chat-forms.css';
 const modified='Thu, 01 Jan 2026 12:00:00 GMT';
 const hour=3600000;
@@ -48,6 +50,8 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
+    if(url===scope+roster)return tagged(url,roles,200,{'Content-Type':'application/octet-stream',
+      Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     return tagged(url,'old body',200,{'Content-Type':type,Date:new Date(now-hour*4).toUTCString(),
       ETag:'"public-v1"', 'Last-Modified':modified,...headers});
   }
@@ -98,8 +102,11 @@ function setup(){
   t.tick(hour);
   const expired=await t.run(null);
   console.log('Warm launches',JSON.stringify({assets:all.length,first,second,expired}));
-  assert.equal(first,all.length);
-  assert.equal(expired,all.length);
+  assert.ok(all.includes(scope+roster));
+  // Verified immutable data is already current regardless of HTTP age.
+  assert.equal(first,all.length-1);
+  assert.equal(expired,all.length-1);
+  assert.ok(!t.calls.some(c=>c.url===scope+roster));
   assert.equal(second,0,'restart within one hour should not repeat successful checks');
 }
 // Every case starts with a new worker. Checks must apply only to the exact

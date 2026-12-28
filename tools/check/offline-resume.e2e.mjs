@@ -9,6 +9,10 @@ import {localBrowser} from './browser-fixture.mjs';
 const source=new URL('../../',import.meta.url);
 const worker=await readFile(new URL('sw.js',source),'utf8');
 const version=worker.match(/const VERSION = "([^"]+)"/)[1];
+// Use the real public pack declaration. The worker requires the HTML,
+// program and verified catalog to belong to one installable release.
+const roster=(await readFile(new URL('index.html',source),'utf8')).match(/data-yw-roster="\.\/roles\/packs\/[0-9a-f]{64}\.bin"/)?.[0];
+assert.ok(roster,'missing immutable roster');
 const previous='resume-start', oldShell='yw-shell-'+previous, shell='yw-shell-'+version;
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const etag=bytes=>'"'+digest(bytes)+'"';
@@ -42,7 +46,7 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{
         data=Buffer.from(attempt ? worker : worker.replace('const VERSION = "'+version+'"','const VERSION = "'+previous+'"'));
         break;
       case 'index.html':
-        data=Buffer.from('<!doctype html><meta name="yw-build" content="'+(attempt?version:previous)+'">');
+        data=Buffer.from('<!doctype html><meta name="yw-build" content="'+(attempt?version:previous)+'"><script '+roster+'></script>');
         break;
       case 'index.app.js':
         data=attempt===0 ? starting : (attempt===3&&replace ? replacement : core);

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1762-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1763-roster";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -411,7 +411,12 @@ const CHAT_STYLE_COPIES = [
   ["os/chat-styles/street.css",11478,"a8ad257158e5bfde7fe11bb24df7f30aaa14ac54155772ab87391739967d671a"]
 ]; // chat style copies
 const PROFILE_SCRIPTS = ["os/mcp-chat.js", "os/shop-chat.js", "os/snoop-chat.js"];
+// The public roster is immutable. Activate a replacement only with
+// the exact compressed bytes pinned by this release.
+const ROLE_PACK = ["roles/packs/9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1.bin",1239383,"9ad23a39980961d9b6ddcb7954e3cba7d62be9cbcec6de407a6733b9398dacd1"];
+const ROLE_URL = new URL(ROLE_PACK[0], SCOPE).href;
 const SHELL_LIST = [
+  ROLE_PACK[0],
   "os/topics-data.js",
   "index.html", "index.app.js", "index.app.css", "yw-sqlite.wasm", "yw-save-worker.js", "offline.html", "manifest.webmanifest",
   ...NOTES_BUNDLE.filter(path => !SETTINGS_BUNDLE.includes(path)), ...NOTE_REVIEW, ...ALBUM_BUNDLE, ...GROUP_BUNDLE, ...MEMORY_BUNDLE,
@@ -600,7 +605,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1762-recore";
+const STARTUP_VERSION = "2026-12-28-v1763-roster";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -738,7 +743,9 @@ const REOPEN = [
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
   "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-prose.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
-  "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js"
+  "os/chat-styles-art.css", "os/chat-taisho.css", "os/chat-taisho.js", "os/skin/aero.css", "os/skin/motion.js",
+  // A failed core update should not download a new catalog unnecessarily.
+  ROLE_PACK[0]
 ].map(p => new URL(p, SCOPE).href);
 // A failed upgrade may already have downloaded the large public bundle.
 // A separate URL keeps it out of normal lookups, including older workers'
@@ -748,6 +755,13 @@ const RETRY_URL=new URL(".update/"+encodeURIComponent(VERSION)+"/index.app.js",S
 // A proxy can return an error document with status 200. Reject it on
 // both the installer and the ordinary refresh path before any cache write.
 function validBody(url,file) {
+  if (url===ROLE_URL) {
+    const mime=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
+    return !!file.body && !file.headers.has("Content-Range") &&
+      ["application/octet-stream","application/gzip","application/x-gzip","binary/octet-stream"].includes(mime) &&
+      (file.headers.has("Content-Encoding") || !file.headers.has("Content-Length") ||
+       Number(file.headers.get("Content-Length"))===ROLE_PACK[1]);
+  }
   const path=new URL(url).pathname;
   if (!/\.(?:m?js|css|wasm|html)$/i.test(path)) return true;
   const type=(file.headers.get("Content-Type")||"").split(";",1)[0].trim().toLowerCase();
@@ -884,10 +898,10 @@ async function installShell() {
       await cache.put(...pair);
       return;
     }
-    const lesson=ACADEMY_PINS.get(url);
-    if (lesson) {
-      const pair=await resolvePinnedFile(lesson,previousFile,controller.signal);
-      if (!pair || controller.signal.aborted) throw Error("Incomplete academy course");
+    const pin=url===ROLE_URL ? ROLE_PACK : ACADEMY_PINS.get(url);
+    if (pin) {
+      const pair=await resolvePinnedFile(pin,previousFile,controller.signal);
+      if (!pair || controller.signal.aborted) throw Error(url===ROLE_URL ? "Incomplete public catalog" : "Incomplete academy course");
       await cache.put(...pair);
       return;
     }
@@ -914,7 +928,11 @@ async function installShell() {
     const file = res.status === 304 ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
     if (!validBody(url,file)) throw Error("Unexpected offline resource type");
-    if (url === ROOT_DOC && !(await file.clone().text()).includes('name="yw-build" content="' + VERSION + '"')) throw Error("Offline build mismatch");
+    if (url === ROOT_DOC) {
+      const html=await file.clone().text();
+      if (!html.includes('name="yw-build" content="' + VERSION + '"') ||
+          !html.includes('data-yw-roster="./' + ROLE_PACK[0] + '"')) throw Error("Offline build mismatch");
+    }
     await cache.put(url, file);
     if (res.status===304 && !fresh(file,WARM_AGE)) await noteChecked(checked,WARM_LIST.indexOf(url),url,hit,res);
     if (url===CORE_APP) saveCore=res.status===200 || (resume && !resume.fromSlot);
@@ -945,6 +963,7 @@ async function installShell() {
 // Only exact, public resources listed by this release can be copied. Read
 // decoded bytes (compressed Content-Length may differ) with a per-file cap.
 async function pinnedFile([path,size,digest], read, signal) {
+  if (!self.crypto?.subtle) return;
   const url=new URL(path,SCOPE).href;
   const file=await read(url);
   if (signal.aborted || file?.type!=="basic" || file.url!==url || !sharedFile(url,file) ||
@@ -1246,6 +1265,10 @@ async function checkedRecently(entry,url,hit) {
   const age=Date.now()-entry[0];
   return age>=0 && age<WARM_AGE && entry[1]===await warmKey(url,hit);
 }
+async function roleMatches(file,signal=new AbortController().signal) {
+  return !!file && !!(await pinnedFile(ROLE_PACK,async()=>file,signal).catch(()=>null));
+}
+
 async function warm() {
   try {
     const nav = self.navigator, c = nav && nav.connection;
@@ -1260,7 +1283,11 @@ async function warm() {
       if (self.navigator?.onLine === false || self.navigator?.connection?.saveData) return;
       const index=i++, url=WARM_LIST[index];
       try {
-        const hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
+        let hit = sharedFile(url,await cache.match(url,{ignoreVary:true}));
+        if (url===ROLE_URL && hit) {
+          if (await roleMatches(hit)) continue;
+          hit=null;   // Do not send validators for damaged bytes.
+        }
         if (hit && (fresh(hit,WARM_AGE) || (checked[index] && await checkedRecently(checked[index],url,hit)))) continue;
         if (checked[index]) { checked[index]=null;changed=true; }
         if (stopped || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return;
@@ -1273,7 +1300,8 @@ async function warm() {
         const control=new AbortController();
         const expire=()=>{ stopped=true;control.abort(); };
         let timer=setTimeout(expire,15000);
-        const options=hit ? {headers:cond(hit)} : {cache:"no-cache"};
+        const options=url===ROLE_URL ? {credentials:"omit",mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer"} :
+          hit ? {headers:cond(hit)} : {cache:"no-cache"};
         const job=(async()=>{
           const res=await fetch(url,{...options,signal:control.signal});
           clearTimeout(timer);
@@ -1283,6 +1311,7 @@ async function warm() {
           }
           if (res.status!==200 || res.type!=="basic" || res.redirected || !mayStore(res) || !validBody(url,res)) return;
           timer=setTimeout(expire,120000);
+          if (url===ROLE_URL && !await roleMatches(res,control.signal)) return;
           await cache.put(url,res);
         })();
         inflight.set(url, job);
@@ -1335,6 +1364,7 @@ async function reopenFromShell(key) {
   try {
     const entry = await caches.match(key, {cacheName:SHELL, ignoreVary:true});
     if (entry?.url !== key || entry.type !== "basic" || !sharedFile(key,entry)) return null;
+    if (key===ROLE_URL && !await roleMatches(entry)) return null;
     if (!startup && !variesByEncoding(entry)) return null;
     shellC = null;
     return entry;
@@ -1375,6 +1405,7 @@ async function keep(url, res) {
     const len = +(res.headers.get("Content-Length") || 0);
     // 未壓縮的主程式已超過 12 MiB。只允許精確的主程式網址例外。
     if (len > (url === CORE_APP ? 24 : 12) * 1024 * 1024) return;
+    if (url===ROLE_URL && !await roleMatches(res)) return;
     const shell = IN_SHELL.has(url);
     if (!shell && await lowSpace()) return;
     const cache = await (shell ? shellCache() : pagesCache());
@@ -1523,7 +1554,12 @@ async function page(event, req, url) {
 }
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
-  const key = url.href, hit = await lookup(key);
+  const key = url.href;
+  let hit = await lookup(key);
+  if (key===ROLE_URL && hit) {
+    if (!await roleMatches(hit)) hit=null;
+    else if (req.cache==="default") return hit;
+  }
   const offline=self.navigator?.onLine===false;
   if (!hit && offline) {
     const other=await reopenFromShell(key) || await pairedAsset(key);

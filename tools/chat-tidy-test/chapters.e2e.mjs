@@ -271,12 +271,45 @@ try{
   assert.equal(await releasePlan(),true)
   assert.match(await text(),/^第 2 章/)
   await holdPlan()
-  await m.evaluate(()=>WOS.instance().__openConv('r_ann'))
+  // Check *inside* navigation. Waiting for React to paint first hid a race
+  // where the response could settle before renderVals disposed the drawer.
+  assert.deepEqual(await m.evaluate(()=>{
+    const I=WOS.instance();
+    I.__openConv('r_ann');
+    return [I.__viewingConv(),chapterLate.signal?.aborted,!I.__xmApi.sheet()];
+  }),['r_ann',true,true]);
   await m.waitForFunction(()=>WOS.instance().__viewingConv()==='r_ann')
   assert.equal(await releasePlan(),true)
   assert.equal(await m.locator('.xm-sheet.in .xzc').count(),0)
   assert.equal(await m.locator('.xm-sheet.in').filter({hasText:'借圍巾'}).count(),0)
-  step('偏好寫入失敗會還原、連按編輯只讀一次、關閉或換人後不會重開舊章節')
+  // Opening a list starts with no drawer at all. Enter another chat and
+  // return before the same frame. Even a transport that ignores cancellation
+  // must not restore the previous list.
+  assert.deepEqual(await m.evaluate(async()=>{
+    const I=WOS.instance(), api=WOS.api;
+    let signal, release, read;
+    const gate=new Promise(accept=>{release=accept});
+    try {
+      I.__openConv('r_snow');
+      WOS.api=function(url,options){
+        if (!url.endsWith('/conversations/r_snow/chapters')) return api.apply(this,arguments);
+        signal=options.signal;
+        read=api.apply(this,arguments);
+        return read.then(async data=>{await gate;return data;});
+      };
+      I.__chapters(I.state.who);
+      await read;
+      const active=signal && !signal.aborted && !I.__xmApi.sheet();
+      I.__openConv('r_ann'); I.__openConv('r_snow');
+      const stopped=signal?.aborted;
+      release();
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+      const state=[active,stopped,I.__viewingConv(),!I.__xmApi.sheet()];
+      I.__openConv('r_ann');
+      return state;
+    } finally { release(); WOS.api=api; }
+  }),[true,true,'r_snow',true]);
+  step('偏好寫入失敗會還原、連按編輯只讀一次、關閉、換人或立即切回後不重開舊章節')
   // ── 刪除聊天：章節跟著清；選「保留 TA 記得的事」真的還記得 ──
   // 第四輪會排入 memory_extract，重開後核對原來的初遇卡，不能重建或產生副本。
   const openedAlbum=await album();

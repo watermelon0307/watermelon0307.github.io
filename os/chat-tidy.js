@@ -150,19 +150,27 @@
         refresh();
       }, function (er) { flash('沒有解除成功：' + er.message); });
     }
-    var chap = null;
+    var chap = null, chapterIntent = 0;
     function chapters(what, who, arg) {
       if (!X() || !convOf(who)) { flash('這段聊天還沒有接上'); return; }
       if (chap) { chap[what](who, arg); return; }
+      // A delayed first import must not open an outdated sheet after the
+      // user leaves this chat and comes back, even to the same character.
+      var intent = ++chapterIntent, menu = X(), turn = menu.roomTurn?.(), id = convOf(who).id;
+      function active() {
+        return intent === chapterIntent && X() === menu && menu.roomTurn?.() === turn &&
+          inst.state.who === who && convOf(who)?.id === id;
+      }
       var css = document.querySelector('link[data-xzc]'), style = css ? Promise.resolve() : new Promise(function (done) {
         css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'chat-chapters.css'; css.setAttribute('data-xzc', '');
         css.onload = done; css.onerror = function () { css.remove(); done(); }; setTimeout(done, 2500); document.head.appendChild(css);
       });
       Promise.all([W.loadScript('chat-chapters.js'), style]).then(function () {
+        if (!active()) return;
         if (!window.WarmthChapters) { var t = document.querySelector('script[data-wos-src="chat-chapters.js"]'); if (t) t.remove(); throw new Error('沒有載入成功，再試一次'); }
         chap = chap || window.WarmthChapters.mount(inst, { X: X, convOf: convOf, nameOf: nameOf, flash: flash, refresh: refresh, esc: esc, jump: jump, unseal: unseal });
-        if (inst.state.who === who) chap[what](who, arg);
-      }).catch(function (er) { flash('沒有打開：' + (er && er.message || '再試一次')); });
+        chap[what](who, arg);
+      }).catch(function (er) { if (active()) flash('沒有打開：' + (er && er.message || '再試一次')); });
     }
     inst.__chapters = function (who) { chapters('list', who); };
 

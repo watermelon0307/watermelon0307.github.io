@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 營運後台「官方角色」用的資料：從 index.app.js 裡內嵌的 official-characters.json（打包後是一個 base64 data URL 變數，目前叫 ZdA）抽出來，
+/* 營運後台「官方角色」用的資料：取用與 index.app.js 同版本、已驗證的公開角色包，
    存成 ops/data/officials.json（後台只讀這個小檔，不用載入整個 index.app.js）。
    用法（在專案根目錄）
      node tools/ops-data/officials.mjs           重新產生 ops/data/officials.json

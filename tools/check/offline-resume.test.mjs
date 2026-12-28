@@ -3,8 +3,11 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
+import {webcrypto} from 'node:crypto';
 
 const src=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
+const roster=JSON.parse(src.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1])[0];
+const roles=await readFile(new URL('../../'+roster,import.meta.url));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';
 const old='"installed"', current='"retry"', replaced='"replaced"';
@@ -52,7 +55,7 @@ function fixture() {
       }
     }
   };
-  const self={registration:{scope},location:new URL(scope),clients:{async claim(){}},skipWaiting(){},
+  const self={crypto:webcrypto,registration:{scope},location:new URL(scope),clients:{async claim(){}},skipWaiting(){},
     navigator:{connection:{},storage:{async estimate(){return {quota:100,usage:opts.usage};}}},
     addEventListener(event,fn){listeners[event]=fn;}};
   async function fetch(addr,init={}) {
@@ -61,8 +64,9 @@ function fixture() {
     if(opts.response)return opts.response;
     if(url===root){
       if(opts.fail)return new Response('gateway',{status:503});
-      return resource(url,current,{},'<meta name="yw-build" content="'+state.VERSION+'">');
+      return resource(url,current,{},'<meta name="yw-build" content="'+state.VERSION+'"><script data-yw-roster="./'+roster+'"></script>');
     }
+    if (url===scope+roster)return resource(url,current,{'Content-Type':'application/octet-stream'},roles);
     if (url!==app)return resource(url);
     const match=init.headers?.['If-None-Match']||'';
     calls.push(match);

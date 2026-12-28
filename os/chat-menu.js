@@ -274,20 +274,47 @@
     });
 
     // ---------- 抽屜 ----------
-    var sheet = null, roomTurn = 0;
+    var sheet = null, roomTurn = 0, roomReads = null;
+    // Chapter lists can be in flight before there is a sheet to close.
+    // Only opt-in reads share this signal. Never interrupt a confirmed write.
+    function roomSignal() {
+      if (!roomReads) roomReads = new AbortController();
+      return roomReads.signal;
+    }
+    function invalidateRoom() {
+      roomTurn++;
+      if (roomReads) {
+        var old = roomReads;
+        roomReads = null;
+        old.abort();
+      }
+    }
+    function discardRoom() {
+      invalidateRoom();
+      closeSheet(true);
+      root.querySelectorAll('.xm-sheet.out').forEach(function (el) { el.remove(); });
+    }
+    W.onOwnerChange?.(discardRoom);
+    window.addEventListener('wos:discard', discardRoom, { once: true });
+    window.addEventListener('pagehide', invalidateRoom);
     var sheetOwner = inst.state.view === 'chat' ? inst.state.who : null;
     function syncSheetOwner() {
       var next = inst.state.view === 'chat' ? inst.state.who : null;
       if (next === sheetOwner) return;
       var previous = sheetOwner;
       sheetOwner = next;
-      roomTurn++;
-      if (previous == null) return;
-      // Native chat menus live outside React. On a room change the old
-      // conversation must not stay visible, even during the exit animation.
-      closeSheet(true);
-      root.querySelectorAll('.xm-sheet.out').forEach(function (el) { el.remove(); });
+      if (previous == null) invalidateRoom();
+      else discardRoom();
     }
+    // The DC runtime changes logic.state synchronously and renders later.
+    // Invalidate reads and remove the old sheet in the same turn, even if a
+    // reply arrives before the next render or we switch A → B → A at once.
+    var updateForMenu = inst.setState;
+    inst.setState = function () {
+      var result = updateForMenu.apply(this, arguments);
+      syncSheetOwner();
+      return result;
+    };
     function closeSheet(discard) {
       if (!sheet) return;
       var el = sheet; sheet = null;
@@ -1386,7 +1413,7 @@
     inst.__openMemory = openMemory;
     inst.__xmRun = run; inst.__xmSearch = openSearch;   // 快捷中心（quick-chat.js）：重新生成、分支、摘句本、搜尋走同一套
     // 給 chat-ops.js（多選、選取引用、訊息詳情、記憶標記、截圖）共用同一套抽屜與工具
-    inst.__xmApi = { roomTurn: function () { return roomTurn; }, openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
+    inst.__xmApi = { roomSignal: roomSignal, roomTurn: function () { return roomTurn; }, openSheet: openSheet, closeSheet: closeSheet, confirmSheet: confirmSheet, copyText: copyText, flash: flash, esc: esc, IC: IC, act: act, ico: ico,
       chOf: chOf, convOf: convOf, thread: thread, msgById: msgById, textOf: textOf, keys: keys, nlOf: nlOf, sheet: function () { return sheet; }, suppress: function (ms) { suppressUntil = Date.now() + (ms || 500); } };
     if (inst.__onChatMenuReady) {
       var setupOps = inst.__onChatMenuReady;

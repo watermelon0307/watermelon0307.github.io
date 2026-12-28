@@ -12,6 +12,10 @@ const previous=process.env.OFFLINE_BASE||root;
 const current=await readFile(resolve(root,'sw.js'),'utf8');
 const build=current.match(/const VERSION = "([^"]+)"/)[1];
 const old='previous-offline-fixture';
+const packChecks=process.env.OFFLINE_CATALOG==='1';
+const [roster,rosterSize,rosterDigest]=JSON.parse(current.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1]);
+const samePack=packChecks && (await readFile(resolve(previous,'index.html'),'utf8')).includes('data-yw-roster="./'+roster+'"');
+let packFault='';
 const dayReview=process.env.OFFLINE_SOUL_DAY==='1'?await import('./soul-day-browser.mjs'):null;
 const dayProfile=!!dayReview && !process.env.OFFLINE_DAY_COLD;
 const memoryReview=process.env.OFFLINE_MEMORY_REVIEW==='1'?await import('./core-memory.mjs'):null;
@@ -72,6 +76,13 @@ async function serve(req,res,path,type){
   }
   if (path===drop) {
     if(attempt?.file===path)attempt.hits++;
+    if(path===roster&&packFault){
+      const file=await readFile(resolve(root,path));
+      file[31]^=1;
+      res.writeHead(200,{'content-type':'application/octet-stream','cache-control':'no-cache'})
+        .end(packFault==='short'?file.subarray(0,-1):file);
+      return true;
+    }
     res.writeHead(503,{'cache-control':'no-store'}).end('unavailable');
     return true;
   }
@@ -990,7 +1001,7 @@ async function update() {
         pass('瀏覽器合併舊版檢查後，重新取得更新並驗證真實缺檔');
       }
     }else if(defer)assert.fail('expected a coalesced update in this fixture');
-    if(attempt.file)assert.ok(attempt.hits>0,'expected HTTP 503 for '+attempt.file);
+    if(attempt.file)assert.ok(attempt.hits>0,'expected interrupted request for '+attempt.file);
     return state;
   } finally { attempt=null; }
 }
@@ -1222,6 +1233,19 @@ try {
   assert.equal((await shell(build)).files,0,'清除未完成的暫存版本');
   await checkChat(old);
   pass('更新期間主程式 503，保留可離線開啟的舊版');
+  if(packChecks){
+    if(samePack)assert.deepEqual((await shell(old,[roster])).missing,[]);
+    else for(packFault of ['short','changed']){
+      await page.goto(base+'/check.html');
+      drop=roster;
+      assert.equal(await update(),'redundant','invalid catalog must not activate');
+      assert.equal((await shell(build)).files,0,'incomplete update removed');
+      assert.deepEqual((await shell(old)).missing,[]);
+      await checkChat(old);
+      pass('角色包 '+(packFault==='short'?'截斷':'大小相同、內容錯誤')+' 時仍可離線重開舊版、讀取原訊息和草稿');
+    }
+    packFault='';
+  }
   if(recoverPlan){
     // Only run with a known affected checkout. Reproduce the broken
     // write with that version's API. Never alter the store out of band.
@@ -1635,7 +1659,7 @@ try {
     pass('新版樣式缺檔，舊版聊天紀錄、主題與底圖仍可在斷網後打開');
   }
   drop='';
-  if(chatApps||audio||startup||layouts)chatRequests=[];
+  if(chatApps||audio||startup||layouts||packChecks)chatRequests=[];
   // Exercise missed updatefound deterministically, independent of machine load.
   const race=process.env.OFFLINE_RACE;
   if(race) {
@@ -1660,6 +1684,18 @@ try {
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');
   assert.equal(active,'activated');
+  if(packChecks){
+    const catalog=chatRequests.filter(r=>r.name===roster);
+    assert.equal(catalog.length,samePack?0:1,'verified catalog transfer count');
+    if(catalog.length)assert.equal(catalog[0].bytes,rosterSize);
+    const actual=await page.evaluate(async({roster,build})=>{
+      const response=await (await caches.open('yw-shell-'+build)).match('/'+roster);
+      const hash=await crypto.subtle.digest('SHA-256',await response.arrayBuffer());
+      return Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+    },{roster,build});
+    assert.equal(actual,rosterDigest);
+    pass(samePack?'新版本沿用內容完全一致的舊角色包，沒有重複下載':'換版後只下載一次角色包，完整比對新版本內容');
+  }
   if(layouts)report.layoutRequests=layouts.requests(chatRequests);
   if(audio)audio.checkDownloads(chatRequests);
   if(startup)report.startupRequests=startup.requests(chatRequests,startupFiles,report.startupBefore);

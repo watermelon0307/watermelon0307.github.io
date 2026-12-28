@@ -11,9 +11,9 @@ const hash = b => createHash('sha256').update(b).digest('hex');
 const index = JSON.parse(await local('ops/data/officials.json'));
 const app = await local('index.app.js');
 import {readLibrary} from '../roles/library.mjs';
-const roster = s => readLibrary(s).cards;
+const archive = readLibrary(app);
 const ids = a => a.map(c => c.id);
-const db = roster(app);
+const db = archive.cards;
 assert.equal(db.length, index.count);
 assert.deepEqual(ids(db), ids(index.list));
 const works = [...new Set(db.filter(c => c.fan).map(c => c.source?.work).filter(Boolean))];
@@ -27,7 +27,7 @@ const books = [...new Set(catalog.map(c => c.book))].map(book => {
   return 'docs/characters-' + book + '.md';
 });
 const reader = readerTargets(catalog, (await local('roles/index.html')).toString());
-const buildFiles = ['ops/data/officials.json', 'index.app.js', 'warmth-os.js',
+const buildFiles = [archive.file, 'ops/data/officials.json', 'index.app.js', 'warmth-os.js',
   'roles/index.html', 'roles/catalog.js', 'roles/catalog.css', 'roles/worlds.json',
   'os/Library.html', 'os/hub.css', 'os/hub-data.js', 'os/hub-engine.js', 'os/hub-ui.js', 'os/hub-views.js', 'os/bridge.css',
   ...catalog.filter(c => c.book === recent && c.avatar).map(c => c.avatar.slice(1))];
@@ -40,10 +40,10 @@ async function verify(path, timeout) {
   const actual = Buffer.from(await res.arrayBuffer());
   const file = reader.get(path) || url.pathname.slice(1);
   assert.equal(hash(actual), hash(await local(file)), path + ' 尚未更新至提交版本');
-  if (file === 'index.app.js') {
-    const published = roster(actual);
+  if (file === archive.file) {
+    const published = readLibrary(app,()=>actual).cards;
     assert.deepEqual(ids(published), ids(db));
-    console.log('公開主程式內嵌 ' + published.length + ' 張卡，二創來自 ' + works.length + ' 部作品。');
+    console.log('公開角色包共 ' + published.length + ' 張卡，二創來自 ' + works.length + ' 部作品。');
     console.log('最後五張卡 ' + published.slice(-5).map(c=>c.name).join('、'));
   }
   if (path === 'roles/catalog.json') {
