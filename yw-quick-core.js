@@ -47,6 +47,20 @@
   // ---------- 角色 ----------
   function char(id) { return obj(read(CK)[id]); }
   function chars() { return read(CK); }
+  // Clear just the matching deadlines in a single storage write, retaining
+  // notes, tags and changes made while a save was pending.
+  function clearMutes(due) {
+    var all=read(CK), next=null;
+    for(var pair of due){
+      var id=pair[0], end=pair[1];
+      if(!Object.hasOwn(all,id) || all[id]?.mu!==end || end>Date.now())continue;
+      if(!next)next=Object.assign(Object.create(null),all);
+      var entry=Object.assign({},all[id]);
+      delete entry.mu;
+      if(Object.keys(entry).length)next[id]=entry;else delete next[id];
+    }
+    return !next || write(CK,next,'mute-expired');
+  }
   /** 改一位角色的快捷資料。label 有給就記進「最近操作」，可以撤銷 */
   function setChar(id, patch, label) {
     if (!id) return false;
@@ -65,7 +79,7 @@
     return setChar(id, { rk: name, nh: h.slice(0, HIS_MAX) }, name ? '備註改成「' + name + '」' : '清除備註');
   }
   /** 列表和聊天室頂端顯示的名字 */
-  function nameOf(id, orig) { var c = char(id); return c.rk || c.nick || orig || ''; }
+  function nameOf(id, orig, entry) { var c = entry || char(id); return c.rk || c.nick || orig || ''; }
 
   // ---------- 簽名 ----------
   var DECO = ['', '🌙', '🖤', '🦋', '☁️', '🪐', '🎧', '🫧', '🥀', '🐈‍⬛', '✦'];
@@ -87,8 +101,8 @@
   function seed(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
   /** 現在該顯示哪一句。順序：世界線 → 節日 → 定時 → 隨機池 → 手動寫的（沒過期）→ 角色原本的
       回傳 { t, deco, fx, show, from }；from=orig 表示用的是角色自己的簽名 */
-  function sigOf(id, orig, opt) {
-    var s = obj(char(id).sig), o = opt || {}, d = new Date(o.now || Date.now()), t = '', from = '';
+  function sigOf(id, orig, opt, entry) {
+    var s = obj((entry || char(id)).sig), o = opt || {}, d = new Date(o.now || Date.now()), t = '', from = '';
     var wl = o.conv && obj(s.wl)[o.conv];
     if (wl) { t = wl; from = 'world'; }
     else if (s.fest && obj(s.fest)[md(d)]) { t = s.fest[md(d)]; from = 'fest'; }
@@ -99,7 +113,7 @@
     else { t = orig || ''; from = 'orig'; }
     return { t: t, deco: DECO.indexOf(s.deco) > 0 ? s.deco : '', fx: /^(type|grad|star)$/.test(s.fx) ? s.fx : '', show: s.show !== false, from: from, by: s.by || '' };
   }
-  function sigLine(id, orig, opt) { var s = sigOf(id, orig, opt); return s.show ? (s.deco ? s.deco + ' ' : '') + String(s.t || '').replace(/\s*\n+\s*/g, ' ') : ''; }
+  function sigLine(id, orig, opt, entry) { var s = sigOf(id, orig, opt, entry); return s.show ? (s.deco ? s.deco + ' ' : '') + String(s.t || '').replace(/\s*\n+\s*/g, ' ') : ''; }
   /** 寫一句新的簽名；by：me（你）或 ai（AI 生成，標示虛構） */
   function setSig(id, text, opt) {
     var o = opt || {}, s = Object.assign({}, obj(char(id).sig)), t = cut(String(text || '').replace(/\r/g, '').trim(), SIG_MAX);
@@ -137,12 +151,12 @@
 
   // ---------- 狀態、免打擾 ----------
   var PRES = [['🎧', '戴著耳機'], ['☕', '喝咖啡'], ['📖', '看書中'], ['🌙', '準備睡了'], ['🚶', '在路上'], ['🖤', '不想說話'], ['🎮', '遊戲中'], ['🫧', '發呆']];
-  function statusOf(id, now) { var s = obj(char(id).st); return s.t && !(s.until && s.until <= (now || Date.now())) ? { e: cut(s.e, 4), t: s.t } : null; }
+  function statusOf(id, now, entry) { var s = obj((entry || char(id)).st); return s.t && !(s.until && s.until <= (now || Date.now())) ? { e: cut(s.e, 4), t: s.t } : null; }
   function muteLeft(id, now) { var m = Number(char(id).mu) || 0; return m ? m - (now || Date.now()) : 0; }
 
   // ---------- 搜尋：名字、備註、暱稱、別名、標籤、代號、分組 ----------
-  function haystack(id, orig) {
-    var c = char(id);
+  function haystack(id, orig, entry) {
+    var c = entry || char(id);
     return [orig, c.rk, c.nick, c.code, c.grp, c.desc, c.src].concat(arr(c.al), arr(c.tags).map(function (t) { return t && t[0]; })).filter(Boolean).join('\n').toLowerCase();
   }
   function match(id, orig, q) { q = String(q || '').trim().toLowerCase(); return !q || haystack(id, orig).indexOf(q) >= 0; }
@@ -369,6 +383,7 @@
     });
     ['input', 'change'].forEach(function (t) { el.addEventListener(t, function (e) { if (o[t]) o[t](e.target, e, ctl); }); });
     el.addEventListener('keydown', function (e) {
+      if (e.isComposing || e.keyCode === 229) { e.stopPropagation(); return; }
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('esc'); return; }
       if (e.key === 'Tab' && o.dim !== false) {
         var f = Array.prototype.filter.call(card.querySelectorAll('button,input,textarea,select,[tabindex="0"]'), function (x) { return !x.disabled && x.getClientRects().length; });
@@ -385,7 +400,7 @@
     d.addEventListener('wos:hidden', close);
     (o.host || d.body).appendChild(el); open.push(ctl);
     body.innerHTML = o.html || '';
-    root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { el.classList.add('in'); }); });
+    root.requestAnimationFrame(function () { root.requestAnimationFrame(function () { if (!shut) el.classList.add('in'); }); });
     setTimeout(function () { if (shut || o.focus === false) return; var f = card.querySelector('[data-first]') || card; if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
     return ctl;
   }
@@ -436,7 +451,7 @@
   var API = {
     svg: svg, sheet: sheet, sheets: function () { return open.slice(); }, sortable: sortable, hold: hold,
     v: 1, KEYS: { chars: CK, cfg: GK, local: LK }, on: on, esc: esc, cut: cut, len: len, hex: hex, arr: arr, obj: obj, clone: clone, num: num, short: short,
-    char: char, chars: chars, setChar: setChar, setRemark: setRemark, nameOf: nameOf,
+    char: char, chars: chars, clearMutes: clearMutes, setChar: setChar, setRemark: setRemark, nameOf: nameOf,
     SIG_MAX: SIG_MAX, DECO: DECO, SIG_TYPES: SIG_TYPES, FEST: FEST, POOL_MAX: POOL_MAX, slot: slot, sigOf: sigOf, sigLine: sigLine, setSig: setSig, patchSig: patchSig, sigAuto: sigAuto, sigSpent: sigSpent,
     PRES: PRES, statusOf: statusOf, muteLeft: muteLeft, match: match, haystack: haystack, allTags: allTags, groups: groups,
     DEF: DEF, cfg: cfg, setCfg: setCfg, box: box, local: local, setLocal: setLocal, logOp: logOp, ops: ops, undo: undo, clip: clip,

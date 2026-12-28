@@ -4,15 +4,17 @@
 // "voice" changes the old playback module even in a single-checkout run.
 import assert from 'node:assert/strict';
 const mode=process.env.OFFLINE_STARTUP;
-assert.ok(['1','visited','stale','voice'].includes(mode));
+assert.ok(['1','visited','stale','voice','inbox'].includes(mode));
 const playback='yw-voice-out.js';
+const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
 const outdated='os/fx.css';
 const stale=mode==='stale';
 const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
-  return (changed.includes(path) || mode==='voice' && path===playback)?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
+  return (changed.includes(path) || mode==='voice' && path===playback ||
+    mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
 export function setup(source,previous=source){
   const raw=source.split('const STARTUP_COPIES = ')[1].split('; // startup copies')[0];
@@ -24,7 +26,9 @@ export function setup(source,previous=source){
   const regular=paths.filter(path=>!panel.includes(path)&&!added.includes(path));
   assert.ok(paths.length>=100 && paths.length===new Set(paths).size);
   assert.ok([...panel,outdated].every(path=>paths.includes(path)));
-  return {paths,added,regular,playbackHash:rows.find(([path])=>path===playback)[2]};
+  const hashes=Object.fromEntries(rows.map(([path,,hash])=>[path,hash]));
+  assert(inbox.every(path=>hashes[path]));
+  return {paths,added,regular,hashes};
 }
 
 async function inspect(chat,missing){
@@ -54,19 +58,27 @@ export async function prepare(page,open,old,files){
   assert.ok(files.regular.every(path=>known.includes(path)));
   const cached=panel.filter(path=>known.includes(path));
   if(mode==='visited')assert.equal(cached.length,3);
-  const previous=await page.evaluate(async({playback,old})=>{
+  const previous=await page.evaluate(async({old,paths})=>{
+    const out={};
     for(const key of ['yw-shell-'+old,'yw-pages-'+old]){
       if(!await caches.has(key))continue;
-      const file=await (await caches.open(key)).match('/'+playback);
-      if(!file?.ok)continue;
-      const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
-      return [...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+      const cache=await caches.open(key);
+      for(const path of paths){
+        if(out[path])continue;
+        const file=await cache.match('/'+path);
+        if(!file?.ok)continue;
+        const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+        out[path]=[...new Uint8Array(hash)].map(n=>n.toString(16).padStart(2,'0')).join('');
+      }
     }
-  },{playback,old});
-  assert.match(previous,/^[0-9a-f]{64}$/);
-  const replacePlayback=previous!==files.playbackHash;
+    return out;
+  },{old,paths:[playback,...inbox]});
+  for(const path of [playback,...inbox])assert.match(previous[path],/^[0-9a-f]{64}$/);
+  const replacePlayback=previous[playback]!==files.hashes[playback];
+  const replaceInbox=inbox.filter(path=>previous[path]!==files.hashes[path]);
   if(mode==='voice')assert.ok(replacePlayback);
-  return {mode,cached,files:known.length,replacePlayback};
+  if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
+  return {mode,cached,files:known.length,replacePlayback,replaceInbox};
 }
 export function requests(log,files,before){
   // If the full topic library was used, yw-hans.js is a required request
@@ -75,12 +87,13 @@ export function requests(log,files,before){
   const hits=log.filter(r=>files.paths.includes(r.name));
   const wanted=panel.filter(path=>!before.cached.includes(path)||path===unavailable);
   if(topics)wanted.push('yw-hans.js');
+  wanted.push(...before.replaceInbox);
   if(before.replacePlayback && log.some(r=>['os/chat-voice.js','os/Angel.html'].includes(r.name)))
     wanted.push(playback);
   assert.deepEqual(hits.map(r=>r.name).sort(),wanted.sort());
   for(const hit of hits){
     if(hit.name===unavailable)assert.equal(hit.status,503);
-    else if(panel.includes(hit.name) || hit.name===playback)assert.equal(hit.status,200);
+    else if(panel.includes(hit.name) || inbox.includes(hit.name) || hit.name===playback)assert.equal(hit.status,200);
     else assert.ok([200,304].includes(hit.status));
   }
   return hits;
@@ -88,6 +101,7 @@ export function requests(log,files,before){
 export async function verify(chat,files,audit){
   const card=await inspect(chat,stale);
   assert.equal(card.online,false);
+  await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   const report=await audit(files.paths.map(path=>'/'+path));
   assert.deepEqual(report.skipped,[]);

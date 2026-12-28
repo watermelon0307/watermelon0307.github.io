@@ -23,10 +23,10 @@
   if (window.YWTutorial) return;
 
   var KEY = 'warmth.tutorial', SRC = 'os/tutorial.json';
-  var C = null, CH = {}, LIST = [], ready, readyOk;
-  ready = new Promise(function (r) { readyOk = r; });
+  var C = null, CH = {}, LIST = [], ready, failed = false;
   var subs = [];
   var st = load();
+  var startToken = 0;
   var run = null;   // { ch, i } 正在跑的章與第幾步
 
   function blank() { return { v: 0, steps: {}, chapters: {}, cur: null, off: false, hints: true, seen: {}, newsSeen: 0, rewards: {}, log: [], sandbox: null, at: 0 }; }
@@ -51,11 +51,41 @@
     });
     if (st.v !== C.version) { st.v = C.version || 0; save(); }
   }
-  function loadContent() {
-    var url = SRC + '?v=' + (window.__YW_TUT_V__ || '20261209a');
-    return fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { setContent(j); readyOk(true); fire({ type: 'ready' }); })
-      .catch(function (e) { console.warn('[tutorial] 教學內容載入失敗', e); setContent({ chapters: [] }); readyOk(false); });
+  // The nine local chat turns do not depend on the advanced guide. Fetch
+  // this file once on first use, at the same URL as the offline manifest.
+  // A failed download must not change saved progress or the content version.
+  var pendingEvents = new Set();
+  function loadContent(retry) {
+    if (C) return Promise.resolve(true);
+    if (ready && !(retry && failed)) return ready;
+    failed = false;
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 15000);
+    var custom = window.__YW_TUT_V__;
+    var url = custom ? SRC + '?v=' + encodeURIComponent(custom) : SRC;
+    ready = fetch(url, { cache: custom ? 'no-cache' : 'default', signal: controller.signal })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (j) {
+        if (!j || !Array.isArray(j.chapters) || !j.chapters.length ||
+            j.chapters.some(function (ch) { return !ch || !ch.id || !Array.isArray(ch.steps) ||
+              ch.steps.some(function (s) { return !s || typeof s !== 'object'; }); })) throw new Error('invalid guide');
+        if (!C) applyContent(j);
+        return true;
+      })
+      .catch(function () {
+        if (C) return true;
+        failed = true;
+        console.warn('[tutorial] 進階練習暫時無法載入，進度已保留');
+        return false;
+      }).finally(function () { clearTimeout(timer); });
+    return ready;
+  }
+  function applyContent(j) {
+    setContent(j);
+    pendingEvents.forEach(function (ev) { remember(ev); });
+    pendingEvents.clear();
+    fire({ type:'ready' });
+    visit();
   }
 
   // ---------- 進度 ----------
@@ -86,14 +116,27 @@
   function matches(s, ev) { return arr(s.completion_event).indexOf(ev) >= 0; }
   function emit(ev, data) {
     ev = String(ev || ''); if (!ev) return;
-    var cur = run ? curStep() : null, hit = false;
+    // The name alone is enough. Never retain chat data or a frame while
+    // waiting for the guide, and never advance a later step with an old event.
+    if (!C) {
+      if (ev !== 'next' && /^[a-z0-9_-]{1,80}$/i.test(ev) && pendingEvents.size < 64) {
+        pendingEvents.add(ev);
+        loadContent();
+      }
+      return;
+    }
+    var cur = run ? curStep() : null;
     // 正在跑的那一步先算：做完就往下一步
     if (cur && matches(cur, ev)) {
       // 這一步的台詞是在回應「剛做完的這件事」（例如「收到你的第一則訊息了」）。步驟 0.9 秒後才換，
       // 小溫的回覆晚於那時才產生的話，會拿到下一步的台詞；所以先記下欠的這一句。已經回過的不重記。
       if (cur.sandbox_reply && sbAnswered !== cur.id) sbOwed = { s: cur, at: Date.now() };
-      hit = true; mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return;
+      mark(cur, 'done'); save(); celebrate(); fire({ type: 'step', id: cur.id, ev: ev }); return;
     }
+    remember(ev);
+  }
+  function remember(ev) {
+    var hit = false;
     // 沒在跑教學時，照樣記下來（例如自己摸索時就引用過了，清單會打勾）；next 只對正在跑的那步有效
     // next 和 page:頁名 只對正在跑的那一步有效，免得到處亂打勾
     if (ev !== 'next' && !/^page:/.test(ev)) {
@@ -115,10 +158,11 @@
   function startChat(opts) {
     var O = OS();
     if (!O) return Promise.resolve(false);
+    startToken++;
     if (curPage() === 'FirstChat') return Promise.resolve(true);
     if (run) pause();
-    ui.pill(false);
-    ui.hideHint();
+    dismissResume();
+    cancelHint();
     try {
       // Do not discard the previous cursor until the room actually mounts.
       // A failed or cancelled navigation leaves it intact.
@@ -133,8 +177,12 @@
   function start(chId, o) {
     if ((!chId || chId === 'ch01') && !(o && (o.practice || typeof o.at === 'number'))) return startChat(o);
     o = o || {};
-    return ready.then(function () {
+    var token = ++startToken;
+    return loadContent(true).then(function (ok) {
+      if (!ok || token !== startToken) return false;
       var ch = CH[chId]; if (!ch) return false;
+      dismissResume();
+      cancelHint();
       st.off = false;
       var i = typeof o.at === 'number' ? o.at : 0;
       if (o.restart) { ch.steps.forEach(function (s) { delete st.steps[s.id]; }); delete st.chapters[ch.id]; i = 0; }
@@ -148,6 +196,7 @@
     });
   }
   function showStep() {
+    clearTimeout(celebrating);
     var s = curStep();
     if (!s) { finish(); return; }
     st.cur = { ch: run.ch, i: run.i }; save();
@@ -177,11 +226,13 @@
   function next() { var s = curStep(); if (!s) return; mark(s, 'done'); save(); celebrate(); }
   function skipStep() { var s = curStep(); if (!s || !s.skippable) return; mark(s, 'skip'); save(); advance(); }
   function skipChapter() { if (!run) return; var ch = CH[run.ch]; ch.steps.forEach(function (s) { if (!isDone(s)) mark(s, 'skip'); }); save(); finish(); }
-  function pause() { if (!run) return; run = null; save(); ui.hide(); fire({ type: 'pause' }); }
-  function stop() { run = null; st.cur = null; save(); ui.hide(); fire({ type: 'stop' }); }
-  function resume() { if (!st.cur || !CH[st.cur.ch]) return Promise.resolve(false); return start(st.cur.ch, { at: st.cur.i }); }
-  function skipAll() { run = null; st.cur = null; st.off = true; logIt('skipAll'); save(); ui.hide(); ui.pill(false); fire({ type: 'skipAll' }); }
+  function pause() { startToken++; if (!run) return; run = null; save(); ui.hide(); fire({ type: 'pause' }); }
+  function stop() { startToken++; run = null; st.cur = null; save(); ui.hide(); fire({ type: 'stop' }); }
+  function resume() { if (!st.cur) return Promise.resolve(false); return start(st.cur.ch, { at: st.cur.i }); }
+  function skipAll() { startToken++; run = null; st.cur = null; st.off = true; logIt('skipAll'); save(); pendingEvents.clear(); ui.hide(); dismissResume(); cancelHint(); fire({ type: 'skipAll' }); }
   function reset(chId) {
+    startToken++;
+    pendingEvents.clear();
     if (chId && CH[chId]) { CH[chId].steps.forEach(function (s) { delete st.steps[s.id]; }); delete st.chapters[chId]; }
     else { var keep = { rewards: st.rewards, log: st.log, sandbox: st.sandbox, hints: st.hints, newsSeen: st.newsSeen }; st = blank(); for (var k in keep) st[k] = keep[k]; }
     logIt('reset', chId || 'all'); save();
@@ -206,6 +257,10 @@
   }
   var sbBusy = null;
   function sandbox() {
+    if (!C) return loadContent(true).then(function (ok) {
+      if (!ok) throw new Error('進階練習暫時無法載入');
+      return sandbox();
+    });
     if (sbBusy) return sbBusy;
     var sb = st.sandbox;
     sbBusy = (sb && sb.char ? api('/api/characters/' + encodeURIComponent(sb.char)).then(function (c) { return c && c.id ? sb : null; }).catch(function () { return null; }) : Promise.resolve(null))
@@ -385,7 +440,9 @@
     // 點錯地方：提示卡輕輕晃一下，不擋、不重來
     function hook(d) {
       if (hookedDoc === d) return;
+      if (hookedDoc) hookedDoc.removeEventListener('pointerdown', onDown, true);
       hookedDoc = d;
+      if (!d) return;
       try { d.addEventListener('pointerdown', onDown, true); } catch (e) { /* 略過 */ }
     }
     function onDown(e) {
@@ -461,8 +518,23 @@
         '<button type="button" class="ywt-quit" data-t="quit">跳過這一章</button>' +
         '<p class="ywt-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>完成</p>';
       ring.className = 'ywt-ring g-' + (s.trigger || 'tap');
-      rect = null; place();
-      clearInterval(loop); loop = setInterval(place, 140);
+      rect = null;
+      track(false);
+      track(active());
+    }
+    function track(on) {
+      if (!on) {
+        clearInterval(loop); loop = 0;
+        clearTimeout(nudgeT);
+        hook(null);
+        rect = null;
+        if (layer) layer.classList.remove('on');
+        return;
+      }
+      if (!loop && run && layer) {
+        place();
+        loop = setInterval(place, 140);
+      }
     }
     function place() {
       var s = curStep(); if (!s || !layer) return;
@@ -470,6 +542,7 @@
       layer.classList.add('on');
       var L = locate(s), away = tip.querySelector('.ywt-away');
       if (away) away.hidden = !L.away;
+      if (L.none || L.away) hook(null);
       if (L.none || L.away || L.miss) {
         rect = null; layer.classList.add('free');
         hole.style.cssText = 'left:50%;top:50%;width:0;height:0';
@@ -490,7 +563,7 @@
       tip.style.top = Math.round(top) + 'px';
     }
     function ok() { if (tip) { tip.classList.add('ok'); var b = tip.querySelector('.ywt-bar i'); var s = curStep(); if (b && s) { var ch = CH[s.tutorial_id]; b.style.width = Math.round((ch.steps.indexOf(s) + 1) / ch.steps.length * 100) + '%'; } } }
-    function hide() { clearInterval(loop); loop = 0; rect = null; if (layer) layer.classList.remove('on'); }
+    function hide() { clearTimeout(celebrating); track(false); }
     function done(ch) {
       mount();
       var p = progress(ch.id), all = progress();
@@ -573,46 +646,75 @@
         setTimeout(function(){h.remove();},300);
       }
     }
-    return { show: show, hide: hide, ok: ok, done: done, say: say, pill: pillShow, hint: hint, hideHint: hideHint };
+    return { show: show, hide: hide, track: track, ok: ok, done: done, say: say, pill: pillShow, hint: hint, hideHint: hideHint };
   })();
 
-  // ---------- 看畫面換到哪：page:頁名 事件、第一次來的小提示 ----------
-  var lastPage = '', pendingCreate = null;
-  function firstCreateHint() {
-    var next = pendingCreate;
-    if (!next || Date.now()<next.after) return;
-    var frame = document.querySelector('.wos-win.top[data-page="Create"] iframe');
-    if (!frame || run || st.off || st.hints===false || st.seen.Create || curPage()!=='Create') {
-      pendingCreate=null;
-      return;
-    }
-    // The shell can switch to Create before the frame has loaded its
-    // scripts. Wait for this entry screen, never follow it into the editor.
-    if (!frame.contentWindow?.YWCreate || document.hidden || OS()?.visible===false) return;
-    pendingCreate=null;
-    if (ui.hint('Create',next.h)) { st.seen.Create=Date.now(); save(); }
+  // ---------- 只有前景改變或內容到齊，才檢查首次提示 ----------
+  var lastPage = '', hintWait = 0, pillWait = 0, suspended = false;
+  var resumePending = !!st.cur;
+  function active() {
+    return !document.hidden && !suspended && OS()?.visible === true;
   }
-  setInterval(function () {
-    var p = curPage();
-    if (p === lastPage) { if (pendingCreate) firstCreateHint(); return; }
-    pendingCreate=null;
+  function cancelHint() {
+    clearTimeout(hintWait);
+    hintWait = 0;
     ui.hideHint();
-    lastPage = p;
-    if (!p || p === 'FirstChat') return;
-    emit('page:' + p);
-    if (!C || run || st.off || st.hints === false) return;
-    var h = C.hints && C.hints[p];
-    if (p==='Create' && h && !st.seen[p]) {
-      pendingCreate={h:h,after:Date.now()+900};
-      return;
+  }
+  function dismissResume() {
+    clearTimeout(pillWait);
+    pillWait = 0;
+    resumePending = false;
+    ui.pill(false);
+  }
+  function visit() {
+    var p = active() ? curPage() : '';
+    if (p !== lastPage) {
+      cancelHint();
+      clearTimeout(pillWait);
+      pillWait = 0;
+      lastPage = p;
+      if (p && p !== 'FirstChat' && run) emit('page:' + p);
     }
-    if (h && !st.seen[p]) { st.seen[p] = Date.now(); save(); setTimeout(function () { if (!run && curPage() === p && st.hints!==false && !st.off) ui.hint(p, h); }, 900); }
-  }, 600);
+    if (run) ui.track(!!p && p !== 'FirstChat');
+    if (!p || p === 'Abyss' || p === 'FirstChat' || run || st.off) return;
+    if (resumePending && st.cur && !pillWait) {
+      if (!C) { loadContent(); return; }
+      pillWait = setTimeout(function () {
+        pillWait = 0;
+        if (!active() || p !== curPage()) return;
+        resumePending = false;
+        ui.pill(true);
+      }, 1500);
+    }
+    if (st.hints === false || st.seen[p] || hintWait || p === OS()?.homePage || p === 'Home' || p === 'Help') return;
+    if (!C) { loadContent(); return; }
+    var h = C.hints && C.hints[p];
+    if (!h) return;
+    // Create can be focused before its script arrives. Its load event
+    // re-runs visit. Never show the entry choices over an open editor.
+    if (p === 'Create' && !frameWin()?.YWCreate) return;
+    hintWait = setTimeout(function () {
+      hintWait = 0;
+      if (!active() || p !== curPage() || run || st.off || st.hints === false || st.seen[p]) return;
+      if (ui.hint(p,h) || p !== 'Create') {
+        st.seen[p] = Date.now();
+        save();
+      }
+    }, 900);
+  }
+  window.addEventListener('wos:front',visit);
+  window.addEventListener('wos:shell-visible',visit);
+  document.addEventListener('wos:home-ready',visit);
+  document.addEventListener('visibilitychange',visit);
+  window.addEventListener('pagehide',function () { suspended = true; visit(); });
+  window.addEventListener('pageshow',function () { suspended = false; visit(); });
+  window.addEventListener('online',function () { if (failed && active()) loadContent(true); });
 
   // ---------- 對外 ----------
   window.YWTutorial = {
-    get ready() { return ready; },
-    get content() { return C; },
+    get ready() { return loadContent(); },
+    retryGuide: function () { return loadContent(true); },
+    get content() { if (!C) loadContent(); return C; },
     get running() { var s = curStep(); return s ? { ch: run.ch, i: run.i, step: s.id } : null; },
     emit: emit, startChat: startChat, takeChatReplay: takeChatReplay, start: start, resume: resume, pause: pause, stop: stop, next: next, skipStep: skipStep, skipChapter: skipChapter, skipAll: skipAll, reset: reset,
     progress: progress,
@@ -621,23 +723,15 @@
     claim: claim, search: search, ask: ask, news: news, changedSteps: changedSteps, markNewsSeen: markNewsSeen,
     setHints: function (on) {
       st.hints = !!on;
-      if (!on) { pendingCreate=null; ui.hideHint(); }
+      if (on) visit(); else cancelHint();
       save();
     },
     on: function (fn) { subs.push(fn); return function () { subs = subs.filter(function (x) { return x !== fn; }); }; },
     sandbox: sandbox, removeSandbox: removeSandbox, openSandbox: openSandboxChat, sandboxReply: sandboxReply,
     inSandbox: function () { var s = curStep(); return !!(s && s.sandbox); },
     /** 測試、後台預覽用：直接換一份內容 */
-    _setContent: function (c) { setContent(c); readyOk(true); }
+    _setContent: applyContent
   };
 
-  loadContent();
-  // 開機後：有中斷的教學就放「繼續教學」膠囊（開場還沒結束時不放）
-  ready.then(function () {
-    var tries = 0, t = setInterval(function () {
-      var O = OS(); tries++;
-      if (O && O.visible && curPage() && curPage() !== 'Abyss') { clearInterval(t); setTimeout(function () { ui.pill(true); }, 1500); }
-      else if (tries > 120) clearInterval(t);
-    }, 1000);
-  });
+  visit();
 })();

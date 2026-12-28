@@ -389,6 +389,10 @@
     return j;
   }
   const walletReads=new Map();
+  // A post-settlement reader must not join a query started before the
+  // receipt. Existing readers keep their own account and revision guards.
+  for(const event of ['yw-len-paid','yw-official-settlement-pending'])
+    window.addEventListener(event,()=>walletReads.clear());
   function wallet(n) {
     const limit=Math.min(200,Math.max(40,Math.floor(Number(n) || 40)));
     const owner=checkAccount();
@@ -703,7 +707,7 @@
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     // 新人禮：連同本機偵測到的「轉發到 QQ／微信」紀錄一起送（yw-share.js；伺服器要求 welcome.shares 次）
     welcome: function () { var S = window.YWShare; return api('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
-    usageInfo: function () { return api('/usage'); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
+    usageInfo: function (options) { return api('/usage',{signal:options?.signal}); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
     buyQpack: function (sku, ref) { return api('/qpack/buy', { body: { sku: sku, ref: ref } }).then(function (r) { state.quotaAt = 0; return r; }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
     claimTask: function (id) { return api('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }

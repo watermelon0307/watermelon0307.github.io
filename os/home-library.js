@@ -47,6 +47,19 @@
     } catch (e) { /* 讀不到排版 */ }
     // 平板、電腦的虛擬桌面可以放哪些 App：就是這份 A 表裡有自己頁面的那些（不帶 #、? 的入口），交給外殼；
     // 外殼再扣掉遊戲、3D 這類不留在背景的頁面。舊外殼沒有 setAppCatalog 時，桌面照舊只放常用的五個。
+    // A link can point inside an app. Never add those aliases as separate
+    // resident windows. Resolve the current name and availability on demand.
+    inst.searchLinks = function () {
+      var entries = [], hidden = inst.offHome();
+      var ids = new Set(Object.keys(inst.A).concat(Object.keys(D.SC || {})));
+      ids.forEach(function (id) {
+        var descriptor = inst.A[id] || D.SC[id];
+        if (hidden[id] || !descriptor || !String(descriptor.href || '').includes('#')) return;
+        var entry = app(id);
+        if (entry && entry.href) entries.push({id:id, name:entry.n, href:entry.href, keys:[id,descriptor.n,entry.k].join(' ')});
+      });
+      return entries;
+    };
     function catalogSync() {
       try {
       var catalog = [], hidden = inst.offHome();

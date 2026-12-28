@@ -29,7 +29,7 @@ try {
   })
   await page.evaluate(()=>{WarmthOS.nav('Create.html')})
   await page.waitForFunction(()=>WarmthOS.current==='Create',null,{timeout:12000})
-  // Hold beyond the 600 ms navigation check and 900 ms hint delay.
+  // Hold beyond the hint delay. Only the loaded entry view can show a tip.
   await page.waitForTimeout(2200)
   const during=await page.evaluate(()=>({
     seen:!!YWTutorial.state().seen.Create,

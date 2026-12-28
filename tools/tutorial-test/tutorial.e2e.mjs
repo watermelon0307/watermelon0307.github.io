@@ -84,6 +84,7 @@ const chatPrompts = (name) => LLM.calls.filter((c) => !c.json && c.sys.indexOf('
 let BR, BASE;
 async function open(w, h) {
   const ctx = await BR.newContext({ viewport: { width: w, height: h }, locale: 'zh-TW', colorScheme: 'light', serviceWorkers: 'block' });
+  await ctx.route('**/*', route => new URL(route.request().url()).origin === BASE ? route.continue() : route.abort());
   await mockModel(ctx);
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));

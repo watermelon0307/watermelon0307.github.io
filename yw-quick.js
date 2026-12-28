@@ -10,14 +10,40 @@
   function OS() { return window.WarmthOS || {}; }
   function toast(t) { try { if (OS().toast) { OS().toast(t); return; } } catch (e) { /* 略過 */ } }
   function go(p) { if (OS().nav) OS().nav(p, {}); }
-  function chatWin() { var f = Array.prototype.filter.call(document.querySelectorAll('iframe'), function (x) { return /\/os\/Main(\.dc)?\.html/.test(x.src || ''); }), i; for (i = f.length - 1; i >= 0; i--) try { if (f[i].contentWindow.YWQuickChat) return f[i].contentWindow; } catch (e) { /* 別的來源 */ } return null; }
+  function chatWin() {
+    var active=document.querySelector('.wos-win.top[data-page="Main"] iframe');
+    if (active) { try { return active.contentWindow.YWQuickChat ? active.contentWindow : null; } catch (e) { return null; } }
+    var f = Array.prototype.filter.call(document.querySelectorAll('iframe'), function (x) { return /\/os\/Main(\.dc)?\.html/.test(x.src || ''); }), i; for (i = f.length - 1; i >= 0; i--) try { if (f[i].contentWindow.YWQuickChat) return f[i].contentWindow; } catch (e) { /* 別的來源 */ } return null; }
   function onChat() { return OS().current === 'Main'; }
   /** 到聊天頁做一件事：已經開著就直接做；沒有就先打開，等它好 */
+  function access() {
+    return window.YWIdn?.isCurrent?.()!==false && window.ywLock?.writable?.()!==false;
+  }
+  var chatTicket=0;
   function withChat(fn) {
+    if (!access()) return;
+    var ticket=++chatTicket, scope=window.YWIdn, db=window.YWVecMemApp?.db;
+    function current(){return ticket===chatTicket && access() && scope===window.YWIdn && db===window.YWVecMemApp?.db;}
     var w = chatWin();
-    if (w && onChat()) { fn(w.YWQuickChat); return; }
+    if (w && onChat()) { fn(w.YWQuickChat,current); return; }
     go('Main.dc.html');
-    var n = 0, t = setInterval(function () { var c = chatWin(); if (c && onChat()) { clearInterval(t); setTimeout(function () { fn(c.YWQuickChat); }, 260); } else if (++n > 80) { clearInterval(t); toast('聊天還在載入，等一下再試'); } }, 150);
+    var n = 0, seen=false, startPage=OS().current;
+    function check(){
+      if(!current()) return;
+      if(onChat()){
+        seen=true;
+        var frame=chatWin(), api=frame && frame.YWQuickChat;
+        if(api){
+          setTimeout(function(){
+            if(current() && onChat() && chatWin()===frame && frame.YWQuickChat===api) fn(api,current);
+          }, 120);
+          return;
+        }
+      } else if(seen || OS().current!==startPage) return;
+      if(++n>80) toast('聊天還在載入，等一下再試');
+      else setTimeout(check,150);
+    }
+    check();
   }
   function here() { var w = chatWin(); try { return w && onChat() ? w.YWQuickChat.who() : null; } catch (e) { return null; } }
   function chips(k, l, cur) { return '<div class="yq-chips" role="group">' + l.map(function (x) { return '<button type="button" class="yq-chip" data-q="' + k + '" data-v="' + esc(x[0]) + '" aria-pressed="' + (x[0] === cur) + '">' + esc(x[1]) + '</button>'; }).join('') + '</div>'; }
@@ -156,41 +182,69 @@
   }
 
   // ================= 全域搜尋 =================
-  var spotCtl = null, people = null;
-  function loadPeople() {
-    var w = chatWin(); if (w) { try { return Promise.resolve(w.YWQuickChat.people()); } catch (e) { /* 略過 */ } }
-    if (people && Date.now() - people.at < 60000) return Promise.resolve(people.l);
-    return Promise.resolve().then(function () { return (OS().fetch || fetch)('/api/characters'); }).then(function (r) { return r.json(); }).then(function (l) { l = arr(l && l.characters ? l.characters : l).map(function (c) { return { id: c.id, name: Q.nameOf(c.id, c.name), orig: c.name, sig: '' }; }); people = { at: Date.now(), l: l }; return l; }).catch(function () { return []; });
+  var spotCtl = null, spotCode = null, spotAttempt = 0;
+  function loadSpotCode(){
+    // WebKit remembers a failed module URL. Reuse only the code promise,
+    // never the sheet, input or a profile's search index.
+    if(!spotCode){
+      var path='./os/finder/shortcuts.mjs';
+      spotCode=import(spotAttempt ? path+'?retry='+spotAttempt : path).catch(function(error){
+        spotCode=null; ++spotAttempt; throw error;
+      });
+    }
+    return spotCode;
   }
-  function openPerson(id, then) { withChat(function (c) { var p = c.people().filter(function (x) { return x.id === id; })[0]; if (!p) { toast('這位角色還沒有聊天'); return; } c.open(p.k); if (then) setTimeout(function () { then(c, p.k); }, 320); }); }
-  var ABOUT = [['修改備註', 'note'], ['修改簽名', 'sig'], ['新筆記', 'newnote'], ['建立存檔', 'save'], ['切換帳號', 'alt']];
   function spot() {
     if (spotCtl && spotCtl.open) { spotCtl.close(); return; }
-    var q = '', who = [], sel = 0, rows = [];
-    function find() {
-      var s = q.trim().toLowerCase(), h = here(); rows = [];
-      function add(g, ic, t, sub, fn) { rows.push({ g: g, ic: ic, t: t, s: sub, fn: fn }); }
-      var ks = Object.keys(Q.TOOLS).filter(function (k) { return k !== 'more'; });
-      if (!s) {
-        arr(Q.local().spot).map(function (k) { return Q.TOOLS[k] && k; }).concat(['theme', 'note', 'search', 'model', 'memory', 'balance', 'newnote', 'plan']).filter(function (k, i, a) { return k && a.indexOf(k) === i; }).slice(0, 8).forEach(function (k) { tool('常用', k); });
-        Q.flows().slice(0, 3).forEach(function (f) { add('一鍵換成', f.e, f.n, '', function () { flowRun(f.id); }); });
-        return;
+    if (!access()) return;
+    ++chatTicket;
+    var scope=window.YWIdn, db=window.YWVecMemApp?.db;
+    var pane=null, loading=false, composing=false;
+    var c=spotCtl=Q.sheet({
+      label:'全域搜尋', cls:'yq-spot', focus:false,
+      html:'<label class="yq-sq">'+svg(Q.P.search)+'<input type="search" data-first role="combobox" aria-expanded="true" aria-controls="yq-sl" aria-label="搜尋應用、功能、角色、聊天記錄" placeholder="找應用、功能、角色、聊天記錄" autocomplete="off" enterkeyhint="go"></label>'+
+        '<div class="yq-state" role="status"></div><div class="yq-sl" id="yq-sl" role="listbox" aria-label="搜尋結果"></div>',
+      act:function(k,b){ if(!live())return; if(k==='load') mount(); else if(pane) pane.act(k,b); },
+      input:function(t,e){ if(pane && !e.isComposing && !composing) pane.edit(); },
+      onClose:function(){
+        window.removeEventListener('pagehide',leave);
+        document.removeEventListener('yw:owner-leaving',leave);
+        document.removeEventListener('yw:writer-paused',leave);
+        if(pane) pane.stop();
+        if(spotCtl===c) spotCtl=null;
       }
-      function tool(g, k) { var T = Q.TOOLS[k]; add(g, svg(T.p), T.n, T.s, function () { Q.setLocal({ spot: [k].concat(arr(Q.local().spot).filter(function (x) { return x !== k; })).slice(0, 6) }); run(k); }); }
-      who.filter(function (p) { return Q.match(p.id, p.orig, s) || p.name.toLowerCase().indexOf(s) >= 0 || String(p.sig).toLowerCase().indexOf(s) >= 0; }).slice(0, 5).forEach(function (p) { add('角色', '<span class="yq-av">' + esc(Array.from(p.orig).slice(-1)[0]) + '</span>', p.name, p.name !== p.orig ? p.orig : p.sig, function () { openPerson(p.id); }); });
-      ks.map(function (k) { var T = Q.TOOLS[k], n = T.n.toLowerCase(), a = (T.a || '').toLowerCase(); return [n.indexOf(s) === 0 ? 3 : n.indexOf(s) >= 0 ? 2 : a.indexOf(s) >= 0 ? 1.500 : T.s.toLowerCase().indexOf(s) >= 0 ? 1 : 0, k]; }).filter(function (x) { return x[0]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 8).forEach(function (x) { tool('功能', x[1]); });
-      Q.flows().filter(function (f) { return f.n.toLowerCase().indexOf(s) >= 0; }).forEach(function (f) { add('一鍵換成', f.e, f.n, '', function () { flowRun(f.id); }); });
-      if (h) add('聊天記錄', svg(Q.P.search), '在和 ' + h.name + ' 的聊天裡找「' + q.trim() + '」', '', function () { withChat(function (c) { c.run('search', q.trim()); }); });
-      add('聊天記錄', svg(Q.P.search), '在所有聊天裡找「' + q.trim() + '」', '', function () { withChat(function (c) { c.find(q.trim()); }); });
-      add('筆記', svg(Q.P.newnote), '把「' + Q.cut(q.trim(), 18) + '」存成筆記', '', function () { if (window.ywLocalDraftNote) window.ywLocalDraftNote('/note ' + q.trim(), toast); });
+    });
+    function live(){ return c.open && access() && scope===window.YWIdn && db===window.YWVecMemApp?.db; }
+    function leave(){ c.close(); c.body.textContent=''; }
+    var input=c.body.querySelector('input'), status=c.body.querySelector('.yq-state');
+    window.addEventListener('pagehide',leave);
+    document.addEventListener('yw:owner-leaving',leave);
+    document.addEventListener('yw:writer-paused',leave);
+    input.addEventListener('compositionstart',function(){composing=true;});
+    input.addEventListener('compositionend',function(){composing=false; if(pane) pane.edit();});
+    input.addEventListener('keydown',function(e){
+      if(composing || e.isComposing || e.keyCode===229) { e.stopPropagation(); return; }
+      if(!live())return leave();
+      if(pane) pane.key(e);
+    });
+    // Focus must happen in the user gesture, including the first cold open.
+    input.focus({preventScroll:true});
+    function mount(){
+      if(loading || pane || !live())return;
+      loading=true;
+      status.textContent='正在載入搜尋…';
+      loadSpotCode().then(function(api){
+        if(!live())return leave();
+        pane=api.mount({Q,os:OS(),input,status,c,live,composing:function(){return composing;},
+          chatWin:chatWin,onChat:onChat,withChat:withChat,run:run,toast:toast,flowRun:flowRun});
+      }).catch(function(){
+        if(!live())return leave();
+        loading=false;
+        status.hidden=false;
+        status.innerHTML='搜尋載入失敗 <button type="button" data-q="load">重試</button>';
+      });
     }
-    function list() { find(); sel = Math.min(sel, Math.max(0, rows.length - 1)); var g = ''; return rows.map(function (r, i) { var h = r.g !== g ? '<div class="yq-sec">' + esc(r.g) + '</div>' : ''; g = r.g; return h + '<button type="button" class="yq-li" role="option" id="yq-o' + i + '" data-q="go" data-v="' + i + '" aria-selected="' + (i === sel) + '" tabindex="-1"><span class="ic">' + (/^</.test(r.ic) ? r.ic : esc(r.ic)) + '</span><span>' + esc(r.t) + (r.s ? '<small class="t1">' + esc(r.s) + '</small>' : '') + '</span></button>'; }).join(''); }
-    function draw(k) { var l = c.body.querySelector('.yq-sl'); l.innerHTML = list(); inp.setAttribute('aria-activedescendant', 'yq-o' + sel); if (k) { var n = l.querySelector('[aria-selected="true"]'); if (n) n.scrollIntoView({ block: 'nearest' }); } }
-    function fire(i) { var r = rows[i]; if (!r) return; c.close(); r.fn(); }
-    var c = spotCtl = Q.sheet({ label: '全域搜尋', cls: 'yq-spot', html: '<label class="yq-sq">' + svg(Q.P.search) + '<input type="search" data-first role="combobox" aria-expanded="true" aria-controls="yq-sl" aria-label="搜尋功能、角色、聊天記錄" placeholder="找功能、角色、聊天記錄" autocomplete="off" enterkeyhint="go"></label><div class="yq-sl" id="yq-sl" role="listbox" aria-label="搜尋結果"></div>', act: function (k, b) { if (k === 'go') fire(+b.getAttribute('data-v')); }, input: function (t) { q = t.value; sel = 0; draw(); }, onClose: function () { spotCtl = null; } });
-    var inp = c.body.querySelector('input');
-    inp.addEventListener('keydown', function (e) { if (e.isComposing) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % Math.max(1, rows.length); draw(true); } else if (e.key === 'Enter') { e.preventDefault(); fire(sel); } else if (Q.combo(e) === Q.cfg().keys.spot) { e.preventDefault(); c.close(); } });
-    inp.focus({ preventScroll: true }); draw(); loadPeople().then(function (l) { who = l; if (c.open) draw(); });
+    mount();
   }
 
   // ================= 工作流 =================
@@ -283,41 +337,199 @@
   var W = { coins: null, daily: null, tx: null, at: 0, err: '', today: null, busy: null }, turn = {};
   function OF() { return window.YWOfficial; }
   function signed() { try { return !!(OF() && OF().base && OF().signedIn); } catch (e) { return false; } }
-  function dayRc() { if (W.today != null) return W.today; var a = 0, d = new Date(); d.setHours(0, 0, 0, 0); try { arr(JSON.parse(lget('warmth.rc.log') || '[]')).forEach(function (x) { if (x[0] >= +d) a += +x[1] || 0; }); } catch (e) { /* 略過 */ } return a; }
-  function setCoins(n, pop) { if (!(n >= 0)) return; var was = W.coins; W.coins = n; W.at = Date.now(); if (pop && was != null && was !== n) bump(n - was); var f = Q.cfg().float; if (f.low && n <= f.lowAt && (was == null || was > f.lowAt) && f.on) setTimeout(function () { toast('虹幣剩 ' + Q.num(n) + '，低於你設的 ' + Q.num(f.lowAt)); }, 1600); draw(); }
-  function sync(force) {
-    if (!signed()) { W.coins = null; W.err = ''; draw(); return Promise.resolve(W); }
-    if (W.busy) return W.busy; if (!force && Date.now() - W.at < 60000) return Promise.resolve(W);
-    W.busy = Promise.all([OF().wallet(40).then(function (w) { W.err = ''; W.tx = arr(w.tx); setCoins(w.coins, true); }), OF().usageInfo().then(function (u) { W.today = u && u.rcToday != null ? +u.rcToday : null; W.cap = u && u.dayRcCap; }, function () { W.today = null; })]).catch(function (e) { W.err = (e && e.message) || '暫時讀不到'; }).then(function () { W.busy = null; draw(); return W; });
-    return W.busy;
+  // A payment receipt is newer than any balance query started before it.
+  // Never apply another profile's response or infer a balance by subtraction.
+  var walletOwner=null, walletEpoch=0, receipt=0, usageAbort=null;
+  var walletView=null, retryWallet=false, lowTimer=0, loginTimer=0, midnight=0, walletDay='';
+  function stamp(){
+    return Math.floor((Date.now()+8*3600000)/86400000);
   }
-  window.addEventListener('yw-len-paid', function (e) { var d = (e && e.detail) || {}, rc = +d.rc || 0, h = here(); if (rc > 0) { if (h) turn[h.conv] = (turn[h.conv] || 0) + rc; if (W.today != null) W.today += rc; } if (d.coins != null && d.coins !== '') setCoins(+d.coins, true); else if (rc && W.coins != null) sync(true); draw(); });
-  ['yw-official-account', 'yw-official-auth'].forEach(function (n) { window.addEventListener(n, function () { if (n === 'yw-official-account') { W.coins = W.today = W.tx = null; W.at = 0; } setTimeout(function () { if (Q.cfg().float.on) sync(true); }, 800); }); });
+  function dayRc(){return stamp()===walletDay ? W.today : null;}
+  function privateFloat(f){return !!f.priv || f.disp==='priv';}
+  function clearAmounts(){
+    clearTimeout(lowTimer);
+    document.querySelectorAll('.yq-bump').forEach(function(el){el.remove();});
+  }
+  function presentWallet(){
+    draw();
+    if(walletView?.open)walletView.re();
+  }
+  function dropWallet(){
+    ++walletEpoch;
+    clearTimeout(midnight);
+    clearTimeout(loginTimer);
+    usageAbort?.abort();usageAbort=null;
+    cancelFloat();
+    walletOwner=null;retryWallet=false;
+    W.coins=W.today=W.daily=W.tx=W.cap=W.busy=null;
+    W.err='';W.at=0;
+    turn=Object.create(null);
+    clearAmounts();
+    if(walletView){
+      var view=walletView;walletView=null;
+      view.body.textContent='';view.close();
+    }
+    draw();
+  }
+  function sameWallet(client,owner){
+    return client===OF() && signed() && access() && owner===client.accountId;
+  }
+  function alignWallet(){
+    if(!signed() || !access()){
+      if(walletOwner || walletView)dropWallet();
+      return false;
+    }
+    if(walletOwner && !sameWallet(walletOwner.client,walletOwner.id))dropWallet();
+    if(!walletOwner)walletOwner={client:OF(),id:OF().accountId};
+    return true;
+  }
+  function setCoins(n,pop){
+    if(!Number.isSafeInteger(n) || n<0)return;
+    var was=W.coins;W.coins=n;W.at=Date.now();
+    if(pop && was!=null && was!==n)bump(n-was);
+    var f=fc();
+    if(f.low && f.on && !privateFloat(f) && n<=f.lowAt && (was==null || was>f.lowAt)){
+      clearTimeout(lowTimer);
+      var epoch=walletEpoch;
+      lowTimer=setTimeout(function(){
+        var f=fc();
+        if(epoch!==walletEpoch || !alignWallet() || epoch!==walletEpoch || !f.on || !f.low ||
+           privateFloat(f) || document.hidden || W.coins>f.lowAt || !visible())return;
+        toast('虹幣剩 '+Q.num(W.coins)+'，低於你設的 '+Q.num(f.lowAt));
+      },1600);
+    }
+  }
+  function clockWallet(){
+    clearTimeout(midnight);
+    if(document.hidden || !signed() || (!walletView?.open && !fc().on))return;
+    midnight=setTimeout(function(){
+      if(stamp()!==walletDay){W.today=null;presentWallet();}
+      if(!document.hidden && (walletView?.open || fc().on))sync(true);
+    },86400020-(Date.now()+8*3600000)%86400000);
+  }
+  function sync(force){
+    if(!alignWallet())return Promise.resolve(W);
+    if(W.busy)return W.busy;
+    if(!force && stamp()===walletDay && Date.now()-W.at<60000)return Promise.resolve(W);
+    var account=walletOwner, client=account.client;
+    var epoch=walletEpoch, rev=receipt, day=stamp();
+    function current(){
+      return epoch===walletEpoch && rev===receipt && sameWallet(client,account.id);
+    }
+    var control=usageAbort=new AbortController();
+    var timer=setTimeout(function(){control.abort();},20000);
+    var balance=Promise.resolve().then(function(){
+      if(current())return client.wallet(40);
+    }).then(function(w){
+      if(!current())return;
+      if(!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))throw Error('錢包資料不完整，請稍後重試。');
+      W.err='';W.tx=w.tx;
+      setCoins(w.coins,true);
+      presentWallet();
+    }).catch(function(e){
+      if(current())W.err=e?.message||'暫時讀不到';
+    });
+    var usage=Promise.resolve().then(function(){
+      if(current())return client.usageInfo({signal:control.signal});
+    }).then(function(u){
+      if(!current() || day!==stamp())return;
+      walletDay=day;
+      W.today=Number.isSafeInteger(u?.rcToday) && u.rcToday>=0 ? u.rcToday : null;
+      W.cap=u?.dayRcCap;
+    }).catch(function(){if(current()){W.today=null;W.cap=null;}});
+    var task=Promise.all([balance,usage]).then(function(){
+      clearTimeout(timer);
+      if(W.busy!==task)return W;
+      W.busy=usageAbort=null;
+      if(!sameWallet(client,account.id)){dropWallet();return W;}
+      presentWallet();
+      clockWallet();
+      if(retryWallet || day!==stamp()){
+        retryWallet=false;
+        return sync(true);
+      }
+      return W;
+    });
+    W.busy=task;
+    return task;
+  }
+  window.addEventListener('yw-len-paid',function(e){
+    if(!alignWallet())return;
+    var d=e.detail||{}, rc=Number(d.rc), coins=Number(d.coins);
+    var settled=(typeof d.coins==='number' || (typeof d.coins==='string' && /^\d+$/.test(d.coins))) &&
+      Number.isSafeInteger(coins) && coins>=0;
+    if(!settled && !(Number.isSafeInteger(rc) && rc>0))return;
+    ++receipt;
+    if(Number.isSafeInteger(rc) && rc>0){
+      var h=here();
+      if(h)turn[h.conv]=(turn[h.conv]||0)+rc;
+      if(dayRc()!=null)W.today+=rc;
+    }
+    W.tx=null;
+    if(settled){W.err='';setCoins(coins,true);}
+    else W.at=0;
+    presentWallet();
+    if(walletView?.open || (!settled && (W.coins!=null || fc().on))){
+      if(W.busy)retryWallet=true;
+      else sync(true);
+    }
+  });
+  window.addEventListener('yw-official-settlement-pending',function(){
+    if(!walletOwner)return;
+    ++receipt;retryWallet=false;
+    W.at=0;W.coins=W.today=W.tx=null;
+    W.err='結算結果待確認，請稍後重新核對餘額。';
+    clearAmounts();presentWallet();
+  });
+  function newWallet(){
+    dropWallet();
+    if(fc().on && !document.hidden && access())loginTimer=setTimeout(function(){if(fc().on && signed())sync(true);},800);
+  }
+  window.addEventListener('yw-official-account',newWallet);
+  window.addEventListener('yw-official-auth',dropWallet);
+  document.addEventListener('yowen:logout',dropWallet);
+  document.addEventListener('yowen:authenticated',function(){
+    if(!walletOwner || !sameWallet(walletOwner.client,walletOwner.id))newWallet();
+  });
+  document.addEventListener('yw:owner-leaving',dropWallet);
+  document.addEventListener('yw:writer-paused',dropWallet);
   var KIND = { topup: '充值', chat: '聊天', voice: '語音', refund: '退回', welcome: '見面禮', task: '每日任務', code: '兌換碼', image: '圖片', qpack: '對話包', adv: '進階模型', shop: '商店' };
   function wallet() {
+    if(walletView?.open)return;
+    if(signed())alignWallet();
     var tab = 'w', h = here();
     var c = page('虹幣小錢包', function () {
       if (!signed()) return head('虹幣') + '<p class="yq-none">登入餘溫帳號後，這裡會顯示餘額。<br>用自己的 AI 服務聊天不需要虹幣。</p><div class="yq-row2"><button type="button" class="yq-btn p" data-q="store">打開錢包</button></div>';
-      var hd = '<div class="yq-h"><b>虹幣</b></div>' + chips('t', [['w', '錢包'], ['l', '明細'], ['s', '統計'], ['f', '設定']], tab), hide = Q.cfg().float.priv, n = function (x) { return hide ? '•••••' : x == null ? '—' : Q.num(x); };
+      var hd = '<div class="yq-h"><b>虹幣</b></div>' + chips('t', [['w', '錢包'], ['l', '明細'], ['s', '統計'], ['f', '設定']], tab), hide = privateFloat(fc()), n = function (x) { return hide ? '•••••' : x == null ? '—' : Q.num(x); };
       if (tab === 'l') return hd + (W.tx ? W.tx.slice(0, 20).map(function (x) { var a = +x.amount || 0; return '<div class="yq-li"><span>' + esc(KIND[x.kind] || x.note || x.kind || '異動') + '<small>' + esc(ago(Date.parse(x.created_at) || Date.now())) + '</small></span><b class="yq-amt' + (a > 0 ? ' in' : '') + '">' + (hide ? '•••' : (a > 0 ? '+' : a < 0 ? '−' : '') + Q.num(Math.abs(a))) + '</b></div>'; }).join('') || '<p class="yq-none">還沒有紀錄</p>' : '<p class="yq-none">' + esc(W.err || '讀取中…') + '</p>') + '<div class="yq-row2"><button type="button" class="yq-btn" data-q="usage">完整明細</button></div>';
       if (tab === 's') return hd + stats(hide);
       var e = window.YWLen && window.YWLen.estimate ? window.YWLen.estimate() : null;
       return hd + '<div class="yq-bal"><small>可用虹幣</small><strong>' + n(W.coins) + '</strong>' + (W.err ? '<p class="yq-err">' + esc(W.err) + '</p>' : '') + '</div><div class="yq-two"><div class="yq-num"><small>今日消耗</small><b>' + n(dayRc()) + '</b></div><div class="yq-num"><small>' + (h ? '和 ' + esc(Q.cut(h.name, 6)) + ' 這次' : '本次對話') + '</small><b>' + n(h ? turn[h.conv] || 0 : 0) + '</b></div></div>' + (e ? '<p class="yq-note">現在是' + esc(e.name) + '，免費次數用完後，下一句最多約 ' + Q.num(e.rc) + ' 虹幣。</p>' : '') + '<div class="yq-row2"><button type="button" class="yq-btn" data-q="limit">消耗上限</button><button type="button" class="yq-btn p" data-q="store">充值與會員</button></div>';
-    }, function (k, b, re) { if (k === 't') { tab = b.getAttribute('data-v'); if (tab === 'f') { c.close(); floatSet(); return; } re(); return; } c.close(); if (k === 'store') go('Store.html'); else run(k); });
-    if (signed()) sync(true).then(function () { if (c.open) c.re(); });
+    }, function (k, b, re) { if (k === 't') { tab = b.getAttribute('data-v'); if (tab === 'f') { c.close(); floatSet(); return; } re(); return; } c.close(); if (k === 'store') go('Store.html'); else run(k); },{onClose:function(){if(walletView===c)walletView=null;clockWallet();}});
+    walletView=c;
+    if(signed())sync(true);
   }
   function stats(hide) {
+    if(hide)return '<p class="yq-none">已隱藏金額。關閉隱私模式後可查看支出統計。</p>';
     var d = {}, l = [], i, m = 1; arr(W.tx).forEach(function (x) { var a = +x.amount || 0; if (a < 0) { var k = new Date(Date.parse(x.created_at)).toDateString(); d[k] = (d[k] || 0) - a; } });
     for (i = 6; i >= 0; i--) { var t = new Date(Date.now() - i * 86400000), v = d[t.toDateString()] || 0; m = Math.max(m, v); l.push([(t.getMonth() + 1) + '/' + t.getDate(), v]); }
     return '<div class="yq-sec">最近七天的支出</div><div class="yq-bars" role="img" aria-label="' + l.map(function (x) { return x[0] + ' ' + x[1]; }).join('，') + '">' + l.map(function (x) { return '<div><b>' + (hide ? '•' : x[1] ? Q.short(x[1]) : '') + '</b><i style="height:' + Math.max(3, Math.round(x[1] / m * 92)) + 'px"></i><small>' + x[0] + '</small></div>'; }).join('') + '</div><p class="yq-note">從最近 40 筆明細算的，更早的在「完整用量」。</p><div class="yq-row2"><button type="button" class="yq-btn" data-q="usage">完整用量</button></div>';
   }
 
   // ================= Rainbow Float =================
-  var F = null, st = 'full', dodge = false, tick = 0;
+  var F=null, st='full', dodge=false;
   function fc() { return Q.cfg().float; }
   function pk() { var h = fc().rooms && here(); return h ? 'c:' + h.conv : 'all'; }
-  function getPos() { var a = obj(Q.local().fpos), p = a[pk()] || a.all; return p && p.y >= 0 && p.y <= 1 && (p.s === 'l' || p.s === 'r' || p.s === 'f') ? p : { s: 'r', y: 0.3, x: 1, m: 'full' }; }
-  function savePos(p) { if (!fc().keep) return; var a = Object.assign({}, obj(Q.local().fpos)); a[pk()] = p; var k = Object.keys(a); if (k.length > 40) delete a[k[1]]; Q.setLocal({ fpos: a }); }
+  function getPos() { var a = obj(Q.local().fpos), p = a[pk()] || a.all; return p && p.y >= 0 && p.y <= 1 && (p.s === 'l' || p.s === 'r' || p.s === 'f') ? Object.assign({},p) : { s: 'r', y: 0.3, x: 1, m: 'full' }; }
+  function savePos(p){
+    if(!fc().keep)return;
+    var a=Object.assign({},obj(Q.local().fpos)), key=pk();
+    delete a[key];a[key]=p;
+    var removable=Object.keys(a).filter(k=>k!=='all' && k!==key);
+    var extra=Object.keys(a).length-40;
+    for(var i=0;i<extra;i++)delete a[removable[i]];
+    if(!Q.setLocal({fpos:a}))toast('這次的位置只在本頁保留，請確認裝置儲存空間。');
+  }
   var pos = null, posK = '';
   function label() {
     var f = fc();
@@ -325,11 +537,13 @@
     return st === 'full' && f.disp === 'full' ? Q.num(W.coins) : Q.short(W.coins);
   }
   var COIN = '<svg class="coin" viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="yqfg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9D8F6"/><stop offset=".45" stop-color="#CDBDF5"/><stop offset=".75" stop-color="#F6BFD3"/><stop offset="1" stop-color="#F7DFB5"/></linearGradient></defs><circle cx="16" cy="16" r="13" fill="url(#yqfg)"/><path d="M8.500 18.500a7.500 7.500 0 0 1 15 0M12 18.500a4 4 0 0 1 8 0" fill="none" stroke="#fff" stroke-width="1.700" stroke-linecap="round"/></svg>';
-  function draw() {
-    var f = fc(); if (!F) return;
+  function draw(force){
+    if(!F || (grip && force!==true))return;
+    var f=fc();
     var lab = label(), h = here(), sub = [];
-    if (st === 'full' && !f.priv && f.disp !== 'priv' && signed()) { if (f.day) sub.push('今日 ' + Q.short(dayRc())); if (f.turn && h && turn[h.conv]) sub.push('這次 ' + Q.short(turn[h.conv])); else if (f.est && h && window.YWLen && window.YWLen.estimate) sub.push('下一句最多 ' + Q.short(window.YWLen.estimate().rc)); }
-    F.className = 'yq yq-float ' + st + ' ' + f.size + ' s-' + pos.s + (f.low && W.coins != null && W.coins <= f.lowAt ? ' low' : '');
+    if (st === 'full' && !f.priv && f.disp !== 'priv' && signed()) { if (f.day && dayRc()!=null) sub.push('今日 ' + Q.short(dayRc())); if (f.turn && h && turn[h.conv]) sub.push('這次 ' + Q.short(turn[h.conv])); else if (f.est && h && window.YWLen && window.YWLen.estimate) sub.push('下一句最多 ' + Q.short(window.YWLen.estimate().rc)); }
+    F.className = 'yq yq-float ' + st + ' ' + f.size + ' s-' + pos.s + (!privateFloat(f) && f.low && W.coins != null && W.coins <= f.lowAt ? ' low' : '');
+    if(grip)F.classList.add('mv');
     F.style.setProperty('--a', String(1 - Math.max(0, Math.min(80, +f.alpha || 0)) / 100));
     F.setAttribute('aria-label', 'Rainbow Float，' + (st === 'dock' ? '收在邊緣，按一下展開' : (lab || '虹幣') + '，按兩下打開小錢包'));
     var html = st === 'dock' ? '<i></i>' : COIN + (lab ? '<span><b>' + esc(lab) + '</b>' + (sub.length ? '<small>' + esc(sub.join(' · ')) + '</small>' : '') + '</span>' : '');
@@ -337,58 +551,236 @@
     place();
   }
   function place() {
-    if (!F) return; var w = F.offsetWidth, h = F.offsetHeight, top = 62, bot = innerHeight - h - 132, y = Math.max(top, Math.min(bot, pos.y * innerHeight)), x = pos.s === 'l' ? (st === 'dock' ? 0 : 8) : pos.s === 'r' ? innerWidth - w - (st === 'dock' ? 0 : 8) : Math.max(8, Math.min(innerWidth - w - 8, (pos.x || 0) * innerWidth));
+    if(!F || grip)return; var w = F.offsetWidth, h = F.offsetHeight, top = 62, bot = innerHeight - h - 132, y = Math.max(top, Math.min(bot, pos.y * innerHeight)), x = pos.s === 'l' ? (st === 'dock' ? 0 : 8) : pos.s === 'r' ? innerWidth - w - (st === 'dock' ? 0 : 8) : Math.max(8, Math.min(innerWidth - w - 8, (pos.x || 0) * innerWidth));
     if (dodge && y > innerHeight * 0.3) y = Math.max(top, innerHeight * 0.14);
     F.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }
   function bump(n) { if (!F || F.hidden || fc().priv || fc().disp === 'priv') return; var b = document.createElement('em'), r = F.getBoundingClientRect(); b.className = 'yq yq-bump' + (n > 0 ? ' in' : ''); b.textContent = (n > 0 ? '+' : '−') + Q.num(Math.abs(n)); b.style.left = Math.min(innerWidth - 90, Math.max(8, r.left + r.width / 2 - 30)) + 'px'; b.style.top = r.top - 6 + 'px'; document.body.appendChild(b); setTimeout(function () { b.remove(); }, 1900); }
   function visible() { var f = fc(), c = H.classList; return f.on && !(f.full && (document.fullscreenElement || c.contains('wos-dreaming') || /^(Stage|Abyss|Vapor|Dream)$/.test(OS().current || ''))) && (f.pages || onChat()) && !document.querySelector('.call, #wos-lock'); }
-  /** 頁面裡有面板或確認視窗開著：浮球先退開，不壓在上面 */
-  function covered() {
-    return Array.prototype.some.call(document.querySelectorAll('iframe'), function (f) {
-      try { return f.getClientRects().length && Array.prototype.some.call(f.contentDocument.querySelectorAll('.yq-s.in, .xm-sheet.in, [aria-modal="true"]'), function (n) { return n.getClientRects().length && f.contentWindow.getComputedStyle(n).visibility !== 'hidden' && !n.closest('[aria-hidden="true"]'); }); } catch (e) { return false; }
+  // Watch only visible windows and only while this optional control is on.
+  var floatObserver=null, watched=[], floatFrame=0, focusTimer=0, typing=false;
+  var overlays='.yq-s,.xm-sheet,[aria-modal],.call,#wos-lock';
+  function inspectFloat(){
+    if(floatFrame || !F || document.hidden)return;
+    floatFrame=requestAnimationFrame(function(){floatFrame=0;check();});
+  }
+  function overlayChange(records){
+    for(var r of records){
+      if(r.type==='attributes'){
+        if(r.target===H || r.attributeName==='aria-modal' || r.target.matches?.(overlays))return inspectFloat();
+      }else{
+        for(var nodes of [r.addedNodes,r.removedNodes]){
+          for(var node of nodes){
+            if(node.nodeType===1 && (node.matches(overlays) || (node.firstElementChild && node.querySelector(overlays))))return inspectFloat();
+          }
+        }
+      }
+    }
+  }
+  function unwatch(){
+    floatObserver?.disconnect();floatObserver=null;watched=[];
+    cancelAnimationFrame(floatFrame);floatFrame=0;
+    clearTimeout(focusTimer);
+  }
+  function watchFloat(){
+    unwatch();
+    if(!F || document.hidden || OS().visible===false)return;
+    floatObserver=new MutationObserver(overlayChange);
+    var filter={attributes:true,attributeFilter:['aria-hidden','aria-modal','hidden','class'],childList:true,subtree:true};
+    floatObserver.observe(document.documentElement,filter);
+    for(var fr of document.querySelectorAll('.wos-win:not(.hid):not(.warm) iframe')){
+      try{
+        var doc=fr.contentDocument;
+        if(!doc?.documentElement || !fr.getClientRects().length)continue;
+        watched.push(doc);
+        floatObserver.observe(doc.documentElement,filter);
+      }catch{}
+    }
+    keyboard();
+    inspectFloat();
+  }
+  function covered(){
+    return watched.some(function(doc){
+      try{
+        return Array.prototype.some.call(doc.querySelectorAll('.yq-s.in, .xm-sheet.in, [aria-modal="true"]'),function(n){
+          return n.getClientRects().length && !n.closest('[aria-hidden="true"]') && doc.defaultView?.getComputedStyle(n).visibility!=='hidden';
+        });
+      }catch{return false;}
     });
   }
-  function soon() { if (F) { setTimeout(check, 60); setTimeout(check, 420); } }
-  function check() {
-    if (!fc().on) { if (F) { F.remove(); F = null; } clearInterval(tick); tick = 0; return; }
-    if (!F) make();
-    if (posK !== pk()) { posK = pk(); pos = getPos(); st = pos.m || 'full'; draw(); }
-    var v = visible(); if (F.hidden === v) { F.hidden = !v; if (v) draw(); }
-    F.toggleAttribute('data-tuck', covered());
+  function check(){
+    if(!fc().on || !access()){
+      unwatch();cancelFloat();clearAmounts();
+      if(F){F.remove();F=null;}
+      return;
+    }
+    if(!F)make();
+    var key=pk(), v=visible() && OS().visible!==false && !document.hidden;
+    var tuck=v && covered();
+    if(!v || tuck || posK!==key)cancelFloat();
+    if(posK!==key){posK=key;pos=getPos();st=pos.m||'full';draw();}
+    if(F.hidden===v){F.hidden=!v;if(v)draw();}
+    F.toggleAttribute('data-tuck',tuck);
   }
+  // Freeze a moving button at the position actually touched. Only the
+  // pointer that started the gesture can finish it. Keep geometry work
+  // out of pointermove and apply the final release position synchronously.
+  var grip=null, zone=null, dragFrame=0, tapAt=0, tapTimer=0, holdTimer=0;
+  function discardGrip(reset){
+    var g=grip;
+    grip=null;
+    clearTimeout(holdTimer);
+    cancelAnimationFrame(dragFrame);dragFrame=0;
+    if(zone){zone.remove();zone=null;}
+    if(g){
+      if(reset)st=g.mode;
+      try{if(g.el.hasPointerCapture(g.id))g.el.releasePointerCapture(g.id);}catch{}
+      g.el.classList.remove('mv');
+    }
+  }
+  function cancelFloat(){
+    clearTimeout(tapTimer);tapAt=0;
+    var active=!!grip;
+    discardGrip(true);
+    if(active && F)draw();
+  }
+  function motion(){
+    dragFrame=0;
+    var g=grip;
+    if(!g || !g.m || F!==g.el)return;
+    F.style.transform='translate3d('+(g.cx-g.dx)+'px,'+(g.cy-g.dy)+'px,0)';
+    zone.classList.toggle('on',g.cy>innerHeight-84);
+  }
+  function keep(){
+    pos=Object.assign({},pos,{m:st});
+    savePos(pos);
+  }
+  function down(e){
+    if(!F || e.button!==0 || grip || e.isPrimary===false || e.currentTarget!==F)return;
+    var r=F.getBoundingClientRect(), now=performance.now();
+    if(tapAt && now-tapAt<320)clearTimeout(tapTimer);
+    var g=grip={el:F,id:e.pointerId,x:e.clientX,y:e.clientY,dx:e.clientX-r.left,dy:e.clientY-r.top,
+      mode:st,m:false,drag:fc().drag};
+    F.classList.add('mv');
+    F.style.transform='translate3d('+r.left+'px,'+r.top+'px,0)';
+    try{F.setPointerCapture(g.id);}catch{cancelFloat();return;}
+    holdTimer=setTimeout(function(){
+      if(grip!==g || g.m)return;
+      cancelFloat();
+      try{navigator.vibrate?.(10);}catch{}
+      floatSet();
+    },420);
+  }
+  function move(e){
+    var g=grip;
+    if(!g || e.pointerId!==g.id)return;
+    if(!g.m){
+      if(Math.hypot(e.clientX-g.x,e.clientY-g.y)<7)return;
+      if(!g.drag){cancelFloat();return;}
+      clearTimeout(holdTimer);clearTimeout(tapTimer);tapAt=0;
+      if(st==='dock'){
+        st='mini';draw(true);
+        g.dx=F.offsetWidth/2;g.dy=F.offsetHeight/2;
+      }
+      g.m=true;
+      zone=document.createElement('div');zone.className='yq yq-zone';
+      zone.textContent='拖到這裡先收起來';document.body.appendChild(zone);
+    }
+    g.cx=e.clientX;g.cy=e.clientY;
+    if(!dragFrame)dragFrame=requestAnimationFrame(motion);
+  }
+  function up(e){
+    if(!grip || grip.id!==e.pointerId)return;
+    if(e.type!=='pointerup'){cancelFloat();return;}
+    move(e);
+    if(!grip)return;
+    var g=grip;
+    discardGrip(false);
+    if(!g.m){
+      if(st==='dock'){st='full';keep();draw();return;}
+      if(tapAt && performance.now()-tapAt<320){
+        tapAt=0;clearTimeout(tapTimer);draw();wallet();return;
+      }
+      tapAt=performance.now();
+      clearTimeout(tapTimer);
+      tapTimer=setTimeout(function(){
+        tapAt=0;
+        if(F!==g.el || grip)return;
+        st=st==='full'?'mini':'full';keep();draw();
+      },330);
+      draw();return;
+    }
+    if(g.cy>innerHeight-84){
+      if(Q.setCfg({float:Object.assign({},fc(),{on:false})})){
+        toast('先收起來了。在快捷中心的「Rainbow Float」再打開');check();
+      }else{draw();toast('無法儲存浮球設定，請確認裝置儲存空間。');}
+      return;
+    }
+    var w=F.offsetWidth, l=g.cx-g.dx, f=fc();
+    var edge=f.dock && (g.cx<22 || g.cx>innerWidth-22 || l< -14 || l+w>innerWidth+14);
+    pos={y:Math.max(0,Math.min(1,(g.cy-g.dy)/innerHeight)),x:Math.max(0,Math.min(1,l/innerWidth)),
+      s:edge||f.snap ? (l+w/2<innerWidth/2?'l':'r') : 'f'};
+    if(edge)st='dock';
+    keep();draw();
+  }
+
   function make() {
     pos = getPos(); posK = pk(); st = pos.m || 'full';
-    F = document.createElement('button'); F.type = 'button'; document.body.appendChild(F); draw(); sync(); if (!tick) tick = setInterval(function () { if (!document.hidden) check(); }, 1200);
-    var g = null, last = 0, tt = 0, ht = 0, zone = null;
-    F.addEventListener('pointerdown', function (e) { if (e.button > 0) return; var r = F.getBoundingClientRect(); g = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, m: false }; try { F.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ } clearTimeout(ht); ht = setTimeout(function () { if (g && !g.m) { g = null; try { navigator.vibrate && navigator.vibrate(10); } catch (er) { /* 略過 */ } floatSet(); } }, 520); });
-    F.addEventListener('pointermove', function (e) {
-      if (!g || e.pointerId !== g.id) return;
-      if (!g.m) { if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 7) return; clearTimeout(ht); if (!fc().drag) { g = null; return; } g.m = true; if (st === 'dock') { st = 'mini'; draw(); g.dx = F.offsetWidth / 2; g.dy = F.offsetHeight / 2; } F.classList.add('mv'); zone = document.createElement('div'); zone.className = 'yq yq-zone'; zone.textContent = '拖到這裡先收起來'; document.body.appendChild(zone); }
-      g.cx = e.clientX; g.cy = e.clientY; F.style.transform = 'translate3d(' + (e.clientX - g.dx) + 'px,' + (e.clientY - g.dy) + 'px,0)'; zone.classList.toggle('on', e.clientY > innerHeight - 84);
-    });
-    function up(e) {
-      clearTimeout(ht); if (!g || e.pointerId !== g.id) return; var c = g; g = null; if (zone) { zone.remove(); zone = null; } F.classList.remove('mv');
-      if (e.type === 'pointercancel') { draw(); return; }
-      if (!c.m) {
-        if (st === 'dock') { st = 'full'; keep(); draw(); return; }
-        if (Date.now() - last < 320) { last = 0; clearTimeout(tt); wallet(); return; }
-        last = Date.now(); tt = setTimeout(function () { st = st === 'full' ? 'mini' : 'full'; keep(); draw(); }, 330); return;
-      }
-      if (c.cy > innerHeight - 84) { Q.setCfg({ float: Object.assign({}, fc(), { on: false }) }); toast('先收起來了。在快捷中心的「Rainbow Float」再打開'); check(); return; }
-      var w = F.offsetWidth, l = c.cx - c.dx, f = fc(), edge = f.dock && (c.cx < 22 || c.cx > innerWidth - 22 || l < -14 || l + w > innerWidth + 14);
-      pos = { y: Math.max(0, Math.min(1, (c.cy - c.dy) / innerHeight)), x: Math.max(0, Math.min(1, l / innerWidth)), s: edge || f.snap ? (l + w / 2 < innerWidth / 2 ? 'l' : 'r') : 'f' };
-      st = edge ? 'dock' : st; keep(); draw();
-    }
-    function keep() { pos.m = st; savePos(Object.assign({}, pos)); }
-    F.addEventListener('pointerup', up); F.addEventListener('pointercancel', up);
+    F=document.createElement('button');F.type='button';
+    document.body.appendChild(F);
+    draw();watchFloat();sync();
+    F.addEventListener('pointerdown',down);
+    F.addEventListener('pointermove',move);
+    F.addEventListener('pointerup',up);
+    F.addEventListener('pointercancel',up);
+    F.addEventListener('lostpointercapture',up);
     F.addEventListener('contextmenu', function (e) { e.preventDefault(); });
     F.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (st === 'dock') { st = 'full'; draw(); } else wallet(); } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); pos.y = Math.max(0, Math.min(1, pos.y + (e.key === 'ArrowUp' ? -0.05 : 0.05))); keep(); draw(); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); pos.s = e.key === 'ArrowLeft' ? 'l' : 'r'; keep(); draw(); } });
   }
-  addEventListener('resize', place);
-  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { if (F && fc().dodge) { dodge = window.visualViewport.height < innerHeight * 0.76 || typing; place(); } });
-  var typing = false;
-  function focusCheck(e) { typing = e.type === 'focusin' && !!(e.target.matches && e.target.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),[contenteditable="true"]')); if (F && fc().dodge) { dodge = typing; place(); } }
+  function editor(node){
+    return !!node?.matches?.('textarea,input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]),[contenteditable="true"]');
+  }
+  function keyboard(){
+    if(!F)return;
+    var active=document.activeElement;
+    try{if(active?.tagName==='IFRAME')active=active.contentDocument?.activeElement;}catch{}
+    typing=editor(active);
+    dodge=!!fc().dodge && (typing || window.visualViewport?.height<innerHeight*0.76);
+    place();
+  }
+  function focusCheck(e){
+    if(!F)return;
+    clearTimeout(focusTimer);
+    // Avoid throwing the target out from under a pointer as focus moves
+    // from an input to the button or a neighbouring input.
+    if(e.type==='focusin' && editor(e.target)){
+      typing=true;dodge=!!fc().dodge;
+      place();
+    }else focusTimer=setTimeout(keyboard,160);
+  }
+  function leaveFloat(){unwatch();cancelFloat();clearTimeout(midnight);clearAmounts();if(F)F.hidden=true;}
+  function resumeFloat(){
+    if(!F || !access())return;
+    watchFloat();check();
+  }
+  window.addEventListener('resize',keyboard);
+  window.visualViewport?.addEventListener('resize',keyboard);
+  window.addEventListener('wos:front',resumeFloat);
+  window.addEventListener('wos:shell-visible',resumeFloat);
+  window.addEventListener('wos:lock',inspectFloat);
+  window.addEventListener('blur',cancelFloat);
+  window.addEventListener('pagehide',leaveFloat);
+  window.addEventListener('pageshow',function(e){
+    if(!e.persisted)return;
+    resumeFloat();
+    if((F || walletView?.open) && access()){sync(true);clockWallet();}
+  });
+  document.addEventListener('visibilitychange',function(){if(document.hidden)leaveFloat();else resumeFloat();});
+  document.addEventListener('yw:owner-leaving',leaveFloat);
+  document.addEventListener('yw:writer-paused',leaveFloat);
+  document.addEventListener('fullscreenchange',inspectFloat);
+  document.addEventListener('keydown',function(e){if(grip && e.key==='Escape')cancelFloat();});
+
   function floatSet() {
     var c = page('Rainbow Float', function () {
       var f = fc();
@@ -409,23 +801,118 @@
   function hook(fr) {
     try {
       var d = fr.contentDocument; if (!d || d.__yqk) return; d.__yqk = 1;
-      d.addEventListener('keydown', onKey, true); d.addEventListener('pointerup', soon); d.addEventListener('click', soon); d.addEventListener('keyup', soon); d.addEventListener('focusin', focusCheck); d.addEventListener('focusout', focusCheck);
+      d.addEventListener('keydown',onKey,true);
+      d.addEventListener('yq:room',inspectFloat);
+      d.addEventListener('focusin',focusCheck);
+      d.addEventListener('focusout',focusCheck);
     } catch (e) { /* 別的來源的頁面 */ }
   }
-  document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') { hook(e.target); if (F) check(); } }, true);
+  document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IFRAME') { hook(e.target); if(F)resumeFloat(); } }, true);
   Array.prototype.forEach.call(document.querySelectorAll('iframe'), hook);
   document.addEventListener('keydown', onKey, true);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden && fc().on) sync(); });
-  Q.on(function (k, why) { if (k === Q.KEYS.cfg || why === 'cfg' || why === 'undo') { check(); draw(); } });
-  // 每分鐘看一次：工作流到點還原、免打擾到期（聊天頁開著時由它自己處理）
-  function minute() {
-    var f = obj(Q.local().flow); if (f.id && f.end && Date.now() > f.end) { flowBack(); }
-    if (chatWin()) return; var all = Q.chars();
-    Object.keys(all).forEach(function (id) { var m = all[id] && all[id].mu; if (!m || m > Date.now()) return; Q.setChar(id, { mu: undefined }); (OS().fetch || fetch)('/api/characters/' + encodeURIComponent(id) + '/rel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"mute":false}' }).catch(function () { /* 下次打開聊天還會再看 */ }); });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){clearTimeout(midnight);clearAmounts();}
+    else if(walletView?.open || fc().on){sync();clockWallet();}
+  });
+  Q.on(function(k,why){
+    if(!k || k===Q.KEYS.cfg || why==='cfg' || why==='undo'){
+      if(privateFloat(fc()) || !fc().on){cancelFloat();clearAmounts();}
+      if(F)keyboard();
+      check();presentWallet();clockWallet();
+    }
+  });
+  // Wake only for an actual deadline. Storage events cover edits in a
+  // different frame. Q.on covers changes made by this document.
+  var wake=0, dueJob=null, paused=false, scheduled=false, attempts=0, retryAt=0, flowEnd;
+  var deferred=new Map();
+  function queueDeadlines(){
+    if(paused || scheduled)return;
+    scheduled=true;
+    queueMicrotask(function(){scheduled=false;planDeadlines();});
   }
-  setInterval(minute, 60000); setTimeout(minute, 9000);
-  setTimeout(check, 1500);
+  function planDeadlines(){
+    clearTimeout(wake);wake=0;
+    if(paused || !access() || !window.__yuwenLocal?.ok)return;
+    var now=Date.now(), next=Infinity, flow=obj(Q.local().flow), due=[];
+    flowEnd=flow.end;
+    if(flow.id && Number.isFinite(flow.end) && flow.end>0){
+      if(flow.end<=now)flowBack(); else next=flow.end;
+    }
+    if(!dueJob){
+      var all=Q.chars();
+      for(var id of Object.keys(all)){
+        var end=all[id]?.mu;
+        if(!Number.isSafeInteger(end) || end<=0 || deferred.get(id)===end)continue;
+        if(end<=now && now>=retryAt){
+          due.push([id,end]);
+          if(due.length===16)break;
+        }else next=Math.min(next,Math.max(end,retryAt));
+      }
+      if(due.length)expire(due);
+    }
+    if(Number.isFinite(next))wake=setTimeout(planDeadlines,Math.min(2147483647,Math.max(5,next-now)));
+  }
+  async function expire(due){
+    var job=dueJob=new AbortController();
+    var timeout;
+    var limit=new Promise(function(_,reject){
+      timeout=setTimeout(function(){job.abort();reject(Error('timeout'));},12000);
+    });
+    try{
+      var response=await Promise.race([limit,OS().fetch('/api/core/mutes/expire',{
+        method:'POST',headers:{'Content-Type':'application/json'},signal:job.signal,body:JSON.stringify({due:due})
+      })]);
+      if(!response.ok || job.signal.aborted || !Number.isInteger((await Promise.race([limit,response.json()])).cleared))throw Error('retry');
+      if(dueJob===job){
+        var after=Q.chars();
+        if(due.some(function(pair){return after[pair[0]]?.mu===pair[1] && pair[1]<=Date.now();}))throw Error('pending');
+        attempts=0;retryAt=0;
+      }
+    }catch{
+      if(dueJob===job){
+        if(attempts<3)retryAt=Date.now()+[1000,5000,30000][attempts++];
+        else{
+          // Keep these deadlines on disk. Retry on recovery, without
+          // delaying unrelated timers forever if one record cannot save.
+          for(var pair of due)deferred.set(pair[0],pair[1]);
+          attempts=0;retryAt=0;
+        }
+      }
+    }finally{
+      clearTimeout(timeout);
+      if(dueJob===job){dueJob=null;queueDeadlines();}
+    }
+  }
+  function resumeDeadlines(){
+    if(!access())return;
+    deferred.clear();attempts=0;retryAt=0;paused=false;queueDeadlines();
+  }
+  function suspendDeadlines(){
+    paused=true;clearTimeout(wake);wake=0;
+    if(dueJob){dueJob.abort();dueJob=null;}
+  }
+  function changed(k){
+    if(!k || k===Q.KEYS.chars || (k===Q.KEYS.local && obj(Q.local().flow).end!==flowEnd))queueDeadlines();
+  }
+  Q.on(changed);
+  document.addEventListener('wos:home-ready',resumeDeadlines);
+  document.addEventListener('yw:owner-leaving',suspendDeadlines);
+  document.addEventListener('yw:writer-paused',suspendDeadlines);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden && !paused)resumeDeadlines();});
+  window.addEventListener('pagehide',suspendDeadlines);
+  window.addEventListener('pageshow',resumeDeadlines);
+  window.addEventListener('online',function(){if(!paused)resumeDeadlines();});
+  if(OS().homeReady)resumeDeadlines();
+  if(OS().homeReady)check();
+  else document.addEventListener('wos:home-ready',check,{once:true});
 
   var PANEL = { hub: hub, box: boxEdit, bar: barEdit, more: hub, ges: gestures, keys: keys, flow: flowEdit, ops: opsList, clip: clips, words: words, slash: slash, pad: pad, balance: wallet, float: floatSet, spot: spot };
-  window.YWQuickHub = { open: function (k, a) { if (PANEL[k]) PANEL[k](a); else run(k, a); }, run: run, spot: spot, flow: flowRun, back: flowBack, __w: W, __sync: sync };
+  function reflectMute(ids,on){
+    if(!access())return;
+    var selected=new Set(ids);
+    for(var f of document.querySelectorAll('.wos-win[data-page="Main"] iframe')){
+      try{f.contentWindow?.YWQuickChat?.reflectMute?.(selected,on);}catch{}
+    }
+  }
+  window.YWQuickHub = { reflectMute:reflectMute, open: function (k, a) { if (PANEL[k]) PANEL[k](a); else run(k, a); }, run: run, spot: spot, flow: flowRun, back: flowBack, __w: W, __sync: sync };
 })();

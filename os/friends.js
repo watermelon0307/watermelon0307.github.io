@@ -26,50 +26,73 @@
   window.WarmthFriends = function (W, pane, paint, icon, groups) {
     let owner, rooms = [], requests = 0, offline = false, watch, heartbeat, virtual, generation = 0;
     const sc = pane.firstChild, auth = window.top.YowenID;
-    function reset() {
+    // Identity protection belongs to the account. The roster subscription
+    // and its presence timer belong to this visible window only.
+    let authRound=0, visible=false;
+    function pause(){
       generation++;
       watch?.stop();
+      watch=null;
       clearInterval(heartbeat);
-      owner = null; rooms = []; requests = 0; offline = false;
+      heartbeat=0;
+    }
+    function reset(){
+      ++authRound;
+      pause();
+      owner=null; rooms=[]; requests=0; offline=false;
       paint(true);
     }
-    async function start() {
-      await auth?.ready?.();
-      if (!auth || !L.session() || auth.mode !== 'supabase') return;
-      if (owner && owner !== L.session().id) reset();
-      L.bindInbox();
-      owner = L.session().id;
-      L.protect().catch(()=>{});
-      const run = ++generation;
-      watch?.stop();
-      watch = L.watchList(data => {
-        if (generation !== run) return;
-        rooms = data.rooms.map(project);
-        requests = data.requests.incoming.length;
-        offline = false;
+    function subscribe(){
+      if(!visible || watch || !owner || owner!==L.session()?.id || !W.isCurrentProfile())return;
+      const run=++generation;
+      const current=()=>run===generation && visible && owner===L.session()?.id && W.isCurrentProfile();
+      watch=L.watchList(data=>{
+        if(!current())return;
+        rooms=data.rooms.map(project);
+        requests=data.requests.incoming.length;
+        offline=false;
         paint(false);
-      }, e => {
-        if (generation !== run) return;
-        offline = !['LINK_NO_PROFILE','MISSING'].includes(e.code);
-        if (!offline || e.code === 'AUTH') { rooms = []; requests = 0; }
+      },e=>{
+        if(!current())return;
+        offline=!['LINK_NO_PROFILE','MISSING'].includes(e.code);
+        if(!offline || e.code==='AUTH'){rooms=[];requests=0;}
         paint(false);
       });
-      clearInterval(heartbeat);
-      heartbeat = setInterval(() => {
-        if (!L.hidden() && rooms.length) L.rpc('status').catch(() => {});
-      }, 30000);
+      heartbeat=setInterval(()=>{
+        if(current() && !L.hidden() && rooms.length)L.rpc('status').catch(()=>{});
+      },30000);
     }
-    const host = window.top.document;
-    const closed = e => { if (e.detail === 'Link') watch?.now(); };
-    document.addEventListener('wos:nest-closed',closed);
-    host.addEventListener('yowen:logout',reset);
-    host.addEventListener('yowen:authenticated',start);
-    window.addEventListener('pagehide',() => {
-      host.removeEventListener('yowen:logout',reset);
-      host.removeEventListener('yowen:authenticated',start);
-      generation++; watch?.stop(); clearInterval(heartbeat);
+    async function start(){
+      const ticket=++authRound;
+      try{await auth?.ready?.();}catch{
+        if(ticket===authRound){reset();offline=true;paint(false);}
+        return;
+      }
+      if(ticket!==authRound || !W.isCurrentProfile())return;
+      const user=L.session()?.id;
+      if(owner && owner!==user)reset();
+      if(!auth || !user || auth.mode!=='supabase')return;
+      L.bindInbox();
+      owner=user;
+      L.protect().catch(()=>{});
+      pause();
+      subscribe();
+    }
+    const host=window.top.document;
+    document.addEventListener('wos:nest-closed',e=>{
+      if(e.detail==='Link')watch?.now();
     });
-    start();
+    W.bindHost(()=>{
+      host.addEventListener('yowen:logout',reset);
+      host.addEventListener('yowen:authenticated',start);
+      start();
+      return ()=>{
+        ++authRound;
+        host.removeEventListener('yowen:logout',reset);
+        host.removeEventListener('yowen:authenticated',start);
+        pause();
+      };
+    });
     function merge(list) {
       return list.concat(groups(),rooms).sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || b.ts-a.ts);
     }
@@ -81,7 +104,10 @@
       const f = keys.includes(filter) ? filter : /^g:/.test(filter || '') ? '' : 'all';
       const nav = keys.map((k,i) => '<button type="button" data-wx="filter" data-f="'+k+'" aria-pressed="'+(k===f)+'">'+t(i)+'</button>').join('');
       // 自訂分組（快捷中心）：只列有人的組；長按可以改名、換色（quick-list.js）
-      const Q = window.YWQuick, own = Q ? Q.groups().filter(g => Object.values(Q.chars()).some(c => c && c.grp === g[0])) : [];
+      const Q=window.YWQuick, groups=Q?Q.groups():[];
+      const active=new Set();
+      if(groups.length)for(const entry of Object.values(Q.chars()))if(entry?.grp)active.add(entry.grp);
+      const own=groups.filter(g=>active.has(g[0]));
       const more = own.map(g => { const k = 'g:' + g[0], s = Q.esc(k); return '<button type="button" data-wx="filter" data-g="1" data-f="'+s+'" aria-pressed="'+(k===filter)+'"><i class="wf-gc" style="background:'+(Q.hex(g[1])||'#A9B8F0')+'"></i>'+Q.esc(g[0])+'</button>'; }).join('');
       return '<div class="wf-tabs ns" role="group" aria-label="WARMTH Friends">' + nav + more +
         '<button type="button" class="wf-add" data-wx="friends" aria-label="'+t(9)+'">'+icon+'</button></div>' +
@@ -89,7 +115,10 @@
           (offline ? t(11) : t(10)+' · '+requests)+' ›</button>' : '');
     }
     function select(list,f) {
-      if (/^g:/.test(f || '') && window.YWQuick) return list.filter(c=>c.chId && window.YWQuick.char(c.chId).grp === f.slice(2));
+      if (/^g:/.test(f || '') && window.YWQuick) {
+        const entries=window.YWQuick.chars(), group=f.slice(2);
+        return list.filter(c=>c.chId && entries[c.chId]?.grp===group);
+      }
       if (f==='unread') return list.filter(c=>c.unread);
       if (f==='group') return list.filter(c=>c.isGroup);
       if (f==='ai') return list.filter(c=>!c.remote && !c.isGroup);
@@ -104,21 +133,78 @@
       virtual = {list,row};
       return '<div class="wf-window" style="height:'+list.length*80+'px"></div>';
     }
+    // Reuse overlapping rows as the viewport moves. A scroll by one
+    // conversation should create one row, preserving pointer capture,
+    // focus and already decoded avatars on the remaining buttons.
+    let frame=0;
     function draw(force) {
-      const box = virtual && sc.querySelector('.wf-window');
-      if (!box) return;
-      const {list,row} = virtual;
-      const scale = sc.getBoundingClientRect().height/sc.offsetHeight || 1;
-      const y = (sc.getBoundingClientRect().top-box.getBoundingClientRect().top)/scale;
-      const start = Math.max(0,Math.floor(y/80)-5);
-      if (!force && box.dataset.start===String(start)) return;
-      box.dataset.start=start;
-      const html=list.slice(start,start+Math.ceil(sc.clientHeight/80)+12).map((c,i)=>
-        '<div class="wf-slot" style="top:'+(start+i)*80+'px">'+row(c)+'</div>').join('');
-      if (box.rendered!==html) { box.innerHTML=html; box.rendered=html; }
+      if(frame){cancelAnimationFrame(frame);frame=0;}
+      if(!visible || !virtual)return;
+      const box=sc.querySelector('.wf-window');
+      if(!box || !sc.offsetHeight)return;
+      const {list,row}=virtual, bounds=sc.getBoundingClientRect();
+      const scale=bounds.height/sc.offsetHeight || 1;
+      const y=(bounds.top-box.getBoundingClientRect().top)/scale;
+      const start=Math.max(0,Math.floor(y/80)-5);
+      const end=Math.min(list.length,start+Math.ceil(sc.clientHeight/80)+12);
+      const old=box.warmthSlots||new Map();
+      if(!force && box.firstIndex===start && box.endIndex===end)return;
+      const next=new Map(), focused=document.activeElement;
+      const focus=box.contains(focused) ? focused.closest('.wf-slot')?.roomKey : null;
+      const append=i=>{
+        const item=list[i], key=item.key;
+        let el=old.get(key);
+        if(!el){
+          el=document.createElement('div');
+          el.className='wf-slot';
+          el.roomKey=key;
+        }
+        if(el.rowIndex!==i){
+          el.rowIndex=i;
+          el.style.top=i*80+'px';
+        }
+        if(force || el.markup===undefined){
+          const html=row(item);
+          if(el.markup!==html){
+            el.innerHTML=html;
+            el.markup=html;
+          }
+        }
+        next.set(key,el);
+      };
+      // Keep at most one keyboard-focused row outside the overscan area.
+      let pinned=-1;
+      if(focus!=null && focused.matches(':focus-visible')){
+        pinned=old.get(focus)?.rowIndex??-1;
+        if(list[pinned]?.key!==focus)pinned=list.findIndex(c=>c.key===focus);
+      }
+      if(pinned>=0 && pinned<start)append(pinned);
+      for(let i=start;i<end;i++)append(i);
+      if(pinned>=end)append(pinned);
+      for(const [key,el] of old)if(!next.has(key))el.remove();
+      let cursor=box.firstElementChild;
+      for(const el of next.values()){
+        if(el!==cursor)box.insertBefore(el,cursor);
+        else cursor=el.nextElementSibling;
+      }
+      box.firstIndex=start;
+      box.endIndex=end;
+      box.warmthSlots=next;
+      if(focus!=null && document.activeElement!==focused){
+        next.get(focus)?.querySelector('[data-wx="open"]')?.focus({preventScroll:true});
+      }
     }
-    window.addEventListener('resize',()=>draw(true));
-    sc.addEventListener('scroll',()=>draw(false),{passive:true});
+    function schedule(){
+      if(!visible || !virtual || frame)return;
+      frame=requestAnimationFrame(()=>{frame=0;draw(false);});
+    }
+    W.onVisibility(show=>{
+      visible=show;
+      if(!show){cancelAnimationFrame(frame);frame=0;pause();}
+      else{subscribe();schedule();}
+    });
+    window.addEventListener('resize',schedule);
+    sc.addEventListener('scroll',schedule,{passive:true});
     return {merge,label,controls,select,rows,draw,
       count:()=>requests+rooms.concat(groups()).reduce((n,r)=>n+r.unread,0),
       open(key,view) {

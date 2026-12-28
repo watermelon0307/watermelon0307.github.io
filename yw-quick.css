@@ -228,6 +228,16 @@ textarea.yq-in { resize: none; display: block; }
 .yq-sl .yq-li[aria-selected="true"] { background: var(--q-acc-soft) !important; }
 .yq-sl .ic .yq-av { width: 36px; height: 36px; font-size: 14px; }
 
+.yq-spot .yq-state {
+  font: 400 13px/20px var(--q-sans); color: var(--q-ink3);
+  display: flex; align-items: center; gap: 6px; flex: none;
+}
+.yq-spot .yq-state:not([hidden]) { min-height: 40px; padding: 4px 8px; }
+.yq-spot .yq-state[hidden] { display: none; }
+.yq-spot .yq-state button { color: var(--q-ink); min-width: 48px; min-height: 40px; }
+.yq-spot .yq-sl .yq-li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.yq-spot .yq-li:focus-visible, .yq-spot .yq-state button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+
 /* ---------- 浮動記事本 ---------- */
 .yq-pad { position: fixed; z-index: 2147482500; width: min(300px, calc(100vw - 28px)); height: 260px; display: flex; flex-direction: column; border-radius: 22px; background: var(--q-glass); box-shadow: 0 24px 60px -24px rgba(16, 28, 52, .6), inset 0 0 0 1px var(--q-line); color: var(--q-ink); resize: both; overflow: hidden; min-width: 220px; min-height: 180px; max-width: 92vw; max-height: 80vh; }
 .yq-pad header { flex: none; display: flex; align-items: center; min-height: 46px; padding: 0 2px 0 16px; cursor: grab; touch-action: none; box-shadow: 0 1px 0 var(--q-line); }

@@ -124,8 +124,8 @@ function rooms(db,people,primaryOnly=false){
 
 // Historical copies follow exactly the same person, room and pause
 // restrictions as Home search. Do not offer an alternate world line.
-export function primaryChannels(db,now){
-  return rooms(db,actors(db,now),true)
+export function primaryChannels(db,now,only){
+  return rooms(db,actors(db,now,only),true)
 }
 
 // Local AI group rooms live in the same SQLite store as direct messages.
@@ -598,6 +598,19 @@ export function openFinder(host){
     cancel(signal)
     purge()
     switch(body?.op){
+      case 'shortcuts':{
+        // The keyboard palette opens a direct chat. A generic name list
+        // includes people whose conversations must not be discoverable.
+        check(Object.keys(body).every(k=>k==='op'||k==='id'))
+        if('id' in body)check(validId(body.id))
+        const when=host.now()
+        const directory=primaryChannels(db,when,body.id)
+        const items=[]
+        for(const {id,actor} of directory.values()){
+          items.push({room:id,id:actor.id,name:plain(actor.name)})
+        }
+        return {items}
+      }
       case 'agenda':return agenda(body,signal)
       case 'agenda-open':return agendaOpen(body.ticket)
       case 'search':return search(body,signal)

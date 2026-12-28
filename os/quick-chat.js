@@ -68,7 +68,8 @@
       try {
         var who = S().who, id = idOf(who);
         if (v && v.npc && id) {
-          var c = Q.char(id), s = sig(who), o = origSig(who), name = nm(who), st = Q.statusOf(id), line = String(v.npc.line || ''), n = Object.assign({}, v.npc);
+          var c = Q.char(id), o = origSig(who), s = Q.sigOf(id, o, { conv: convId(who) }, c),
+            name = Q.nameOf(id, chOf(who)?.name, c), st = Q.statusOf(id, undefined, c), line = String(v.npc.line || ''), n = Object.assign({}, v.npc);
           if (name !== n.name && (c.rk || c.nick)) n.name = name;
           if (c.emoji) n.name = n.name + ' ' + c.emoji;
           var cut = line.indexOf(' · '), pres = cut >= 0 ? line.slice(0, cut) : '';
@@ -88,26 +89,30 @@
       later();
       return v;
     };
-    var sched = 0;
+    var sched = 0, front = false, pendingPaint=false;
     window.addEventListener('wcs:change', function () { redraw(); });
-    function later() { if (!sched) sched = requestAnimationFrame(function () { sched = 0; sync(); }); }
+    function later() { if (front && !sched) sched = requestAnimationFrame(function () { sched = 0; sync(); }); }
 
     // ================= 聊天室：特效、掛件、長文摺疊 =================
     var lastWho = '', lastView = '';
-    function extras(who) { return Object.assign({}, obj(Q.cfg().th), obj(Q.char(idOf(who)).th), TH && TH.who === who ? TH.d : null); }
+    function extras(who, entry) { return Object.assign({}, obj(Q.cfg().th), obj((entry || Q.char(idOf(who))).th), TH && TH.who === who ? TH.d : null); }
     function sync() {
       var s = S(), room = document.querySelector('.cr-room'), on = inChat() && room;
       if (s.view !== lastView || s.who !== lastWho) {
+        stopClock(); silentEntry=true; themeDirty=true;
         var was = lastWho, wasV = lastView; lastView = s.view; lastWho = s.who;
         if (wasV === 'chat' && TH && (was !== s.who || s.view !== 'chat')) themeCancel();
         if (QP) QP.close();
         if (on) entered(s.who, wasV === 'chat' ? was : '');
+        document.dispatchEvent(new Event('yq:room'));
       }
-      var x = on ? extras(s.who) : {};
+      var id=on && idOf(s.who), entry=id ? Q.char(id) : {};
+      var x = on ? extras(s.who,entry) : {};
       XKEYS.forEach(function (k) { var a = 'data-yq-' + k, val = on && /^[a-z]{1,8}$/.test(x[k] || '') ? x[k] : ''; if (val) { if (H.getAttribute(a) !== val) H.setAttribute(a, val); } else if (H.hasAttribute(a)) H.removeAttribute(a); });
-      if (!on) return;
-      var g = sig(s.who), sub = room.querySelector('.cr-who-s'), fx = g.show && /^[a-z]+$/.test(g.fx || '') ? g.fx : ''; if (sub && (sub.getAttribute('data-yq-fx') || '') !== fx) { if (fx) sub.setAttribute('data-yq-fx', fx); else sub.removeAttribute('data-yq-fx'); }
-      paintLive(room, x.live || ''); paintPend(room, x.pend || ''); fold();
+      if (!on) {stopClock(); return;}
+      notice(s.who,x.snd);
+      var g = Q.sigOf(id,origSig(s.who),{conv:convId(s.who)},entry), sub = room.querySelector('.cr-who-s'), fx = g.show && /^[a-z]+$/.test(g.fx || '') ? g.fx : ''; if (sub && (sub.getAttribute('data-yq-fx') || '') !== fx) { if (fx) sub.setAttribute('data-yq-fx', fx); else sub.removeAttribute('data-yq-fx'); }
+      paintLive(room, x.live || ''); paintPend(room, x.pend || ''); updateClock(s.who,x,entry); fold();
     }
     var liveEl = null, liveK = '';
     function paintLive(room, k) {
@@ -163,15 +168,60 @@
       } catch (e) { /* 沒有聲音就算了 */ }
     }
     function lastOf(who, from) { var th = (S().threads || {})[who] || []; for (var i = th.length - 1; i >= 0; i--) if (th[i].from === from && (from !== 'npc' || th[i].sid)) return th[i]; return null; }
-    setInterval(function () {
-      if (document.hidden) return;
-      clock(); expireMute();
-      var s = S(); if (!inChat()) return;
-      var m = lastOf(s.who, 'npc'), k = extras(s.who).snd, id = m && String(m.sid);
-      if (seenId[s.who] === undefined) seenId[s.who] = id || '';
-      else if (id && id !== seenId[s.who]) { seenId[s.who] = id; if (k && Date.now() - (m.ts || 0) < 60000) chime(k); }
-      themeClock(s.who);
-    }, 1500);
+    // Reuse the chat render signal for message sounds. A hidden or frozen
+    // frame should neither poll the roster nor replay old notifications.
+    var clockTimer=0, paletteWatch=null, themeDirty=true, silentEntry=true;
+    function stopClock(){
+      clearTimeout(clockTimer);clockTimer=0;
+      if(paletteWatch){paletteWatch.disconnect();paletteWatch=null;}
+    }
+    function refreshTheme(){
+      themeDirty=true;
+      if(front)later();
+    }
+    function updateClock(who,x,entry){
+      if(!front)return;
+      if(themeDirty){
+        themeDirty=false;
+        themeClock(who);
+        clock();
+      }
+      var timed=entry.thT, enabled=!!(timed && (timed.day||timed.night) && !entry.thL);
+      var follow=enabled && timed.link;
+      if(follow && !paletteWatch){
+        var night=H.classList.contains('wk-night');
+        paletteWatch=new MutationObserver(function(){
+          var next=H.classList.contains('wk-night');
+          if(night!==next){night=next;refreshTheme();}
+        });
+        paletteWatch.observe(H,{attributes:true,attributeFilter:['class']});
+      }else if(!follow && paletteWatch){paletteWatch.disconnect();paletteWatch=null;}
+      var runs=x.pend==='clock' || (enabled && !follow);
+      if(!runs && clockTimer){clearTimeout(clockTimer);clockTimer=0;}
+      if(runs && !clockTimer){
+        clockTimer=setTimeout(function(){clockTimer=0;refreshTheme();},60020-Date.now()%60000);
+      }
+    }
+    function notice(who,sound){
+      if(!sound){silentEntry=true;return;}
+      var m=lastOf(who,'npc'), id=m && String(m.sid);
+      if(id && !silentEntry && seenId[who]!==undefined && id!==seenId[who] &&
+         sound && Date.now()-(m.ts||0)<60000)chime(sound);
+      if(id || seenId[who]===undefined)seenId[who]=id||'';
+      silentEntry=false;
+    }
+    W.onVisibility(function(show){
+      front=show;
+      silentEntry=true;
+      if(show){
+        if(pendingPaint){pendingPaint=false;redraw();}
+        refreshTheme();
+      }
+      else{
+        stopClock();
+        if(sched){cancelAnimationFrame(sched);sched=0;}
+      }
+    });
 
     // ================= 進出聊天室：記住看到哪裡 =================
     function topMsg() {
@@ -192,7 +242,7 @@
     function entered(who) {
       var r = arr(Q.local().recent).filter(function (k) { return k !== idOf(who); });
       Q.setLocal({ recent: [idOf(who)].concat(r).slice(0, 20) });
-      themeClock(who); autoSig(who);
+      autoSig(who);
     }
     function goMsg(sid) {
       var who = S().who;
@@ -205,16 +255,33 @@
 
     // ================= 免打擾（可以定時） =================
     function relOf(ch) { return obj(ch && ch.data && ch.data.rel); }
+    // The local writer notifies only mounted Main frames, synchronously at
+    // commit. Update all branches for the role without refetching the roster.
+    function reflectMute(ids,on) {
+      if (!W.isCurrentProfile()) return;
+      var live=inst.__live?.charOf;
+      if (!live) return;
+      var changed=false;
+      for (var key of Object.keys(live)) {
+        var ch=live[key];
+        if(!ch || !ids.has(ch.id) || !!relOf(ch).mute===on)continue;
+        var rel=Object.assign({},relOf(ch));
+        if(on)rel.mute=true;else delete rel.mute;
+        ch.data=Object.assign({},ch.data,{rel:Object.keys(rel).length?rel:undefined});
+        changed=true;
+      }
+      if(changed && front){
+        if(P && ids.has(P.id) && !P.mux)repaint();
+        redraw();
+      }
+    }
     function setMute(who, ms) {   // ms：0＝關、數字＝多久、-1＝永久
       var ch = chOf(who); if (!ch) return Promise.resolve();
-      return api('/api/characters/' + encodeURIComponent(ch.id) + '/rel', { body: { mute: ms !== 0 } }).then(function (r) {
+      return api('/api/characters/' + encodeURIComponent(ch.id) + '/rel', { body: { mute: ms !== 0, muteForMs: ms > 0 ? Math.ceil(ms) : undefined } }).then(function (r) {
         ch.data = Object.assign({}, ch.data, { rel: r && r.rel && Object.keys(r.rel).length ? r.rel : undefined });
-        Q.setChar(ch.id, { mu: ms > 0 ? Date.now() + ms : undefined });
+        if (ms > 0 && !r.muteUntil) Q.setChar(ch.id, { mu: Date.now() + Math.ceil(ms) });
         flash(ms === 0 ? '會收到 ' + nm(who) + ' 的通知了' : ms > 0 ? '免打擾 ' + left(ms) + '，到時自動恢復' : '免打擾開著，直到你關掉'); redraw();
       }, function (e) { flash('沒有改成功：' + e.message); });
-    }
-    function expireMute() {
-      keys().forEach(function (k) { var c = Q.char(idOf(k)); if (c.mu && c.mu <= Date.now()) { Q.setChar(idOf(k), { mu: undefined }); if (relOf(chOf(k)).mute) setMute(k, 0); } });
     }
     function setPin(who, on) {
       var c = convOf(who); if (!c) return Promise.resolve();
@@ -706,15 +773,17 @@
     };
 
     Q.on(function (k, why) {
+      if(!k || k===Q.KEYS.chars || k===Q.KEYS.cfg)themeDirty=true;
       if (k === 'warmth.chat.look' && why === 'undo') { try { var L = JSON.parse(localStorage.getItem('warmth.chat.look')); if (L) inst.setState({ look: L }); } catch (e) { /* 略過 */ } }
-      pendK = ''; redraw();
+      pendK='';
+      if(front)redraw();else pendingPaint=true;
     });
     // 所有聊天一起找：回列表，把字放進上面的搜尋框
     function findAll(q) { inst.setState({ view: 'inbox' }); setTimeout(function () { var i = document.getElementById('wx-q'); if (!i) { flash('搜尋還在載入'); return; } i.value = q; i.dispatchEvent(new Event('input', { bubbles: true })); }, 320); }
     function fs(v) { var was = (S().look && S().look.fs) || 'm'; if (v && v !== was) inst.lookSet(function (L) { L.fs = v; return L; }, { one: true }); return was; }
-    window.YWQuickChat = { run: run, quick: quick, find: findAll, fs: fs, panel: panel, sig: openSig, strip: strip, card: card, tab: tab, switcher: switcher, setMute: setMute, setPin: setPin, nm: nm, sigText: function (k) { return Q.sigLine(idOf(k), origSig(k), { conv: convId(k) }); },
-      who: function () { return inChat() ? { key: S().who, id: idOf(S().who), name: nm(S().who), conv: convId(S().who) } : null; }, people: function () { return keys().map(function (k) { return { k: k, id: idOf(k), name: nm(k), orig: chOf(k).name, sig: sig(k).t }; }); }, open: function (k) { inst.openChat(k); },
-      ids: { idOf: idOf, convId: convId, keys: keys, av: av, relOf: function (k) { return relOf(chOf(k)); }, pinned: pinned }, get previewing() { return !!TH; } };
+    window.YWQuickChat = { run: run, quick: quick, find: findAll, fs: fs, panel: panel, sig: openSig, strip: strip, card: card, tab: tab, switcher: switcher, reflectMute: reflectMute, setMute: setMute, setPin: setPin, nm: nm, sigText: function (k) { return Q.sigLine(idOf(k), origSig(k), { conv: convId(k) }); },
+      who: function (idsOnly) { return inChat() ? { key: S().who, id: idOf(S().who), name: idsOnly ? '' : nm(S().who), conv: convId(S().who) } : null; }, people: function () { return keys().map(function (k) { return { k: k, id: idOf(k), name: nm(k), orig: chOf(k).name, sig: sig(k).t }; }); }, open: function (k) { inst.openChat(k); },
+      ids: { idOf: idOf, convId: convId, keys: keys, origSig: origSig, av: av, relOf: function (k) { return relOf(chOf(k)); }, pinned: pinned }, get previewing() { return !!TH; } };
     try { document.dispatchEvent(new CustomEvent('yq:ready')); } catch (e) { /* 略過 */ }
     redraw();
   });

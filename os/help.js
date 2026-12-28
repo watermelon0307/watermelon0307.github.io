@@ -35,7 +35,14 @@
   function svg(k) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (IC[k] || IC.hi) + '</svg>'; }
   function stateTxt(c) { return c.state === 'done' ? '完成' : c.state === 'skip' ? '已跳過' : c.done ? '進行中 ' + c.done + '/' + c.total : '還沒開始'; }
 
-  var q = '', askA = null;
+  var q = '', askA = null, loading = false;
+  function requestGuide(retry) {
+    if (loading) return;
+    loading = true;
+    paint(); // Keep the standalone FirstChat actions available immediately.
+    var request = retry && T.retryGuide ? T.retryGuide() : T.ready;
+    request.then(function () { loading = false; paint(); });
+  }
   function paint() {
     if (!T) { view.innerHTML = '<p class="hp-wait">這一頁要在餘溫裡打開才有教學資料。</p>'; return; }
     var chs = T.chapters(), all = T.progress(), s = T.state(), run = T.running, news = T.news(), changed = T.changedSteps ? T.changedSteps() : [];
@@ -47,6 +54,12 @@
       html += '<button type="button" class="hp-resume" data-h="first-chat">' + svg('play') +
         '<span><b>新手聊天教學</b><small>從上次進度繼續 · 9 句固定問答，不扣虹幣</small></span></button>' +
         '<div class="hp-acts"><button type="button" data-h="first-replay" class="hp-btn">重新體驗教學</button></div>';
+    }
+    if (loading || !chs.length) {
+      view.innerHTML = html + (loading ? '<p class="hp-wait" role="status">正在讀取進階練習…</p>' :
+        '<p class="hp-wait" role="status">進階練習暫時無法載入，先前的進度會保留。</p>' +
+        '<div class="hp-acts"><button type="button" class="hp-btn" data-h="retry">重新載入進階練習</button></div>');
+      return;
     }
     // 總進度
     html += '<section class="hp-hero"><div class="hp-ring"><svg viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="30" r="26" class="bg"/><circle cx="30" cy="30" r="26" class="fg" style="stroke-dasharray:' + R.toFixed(1) + ';stroke-dashoffset:' + off.toFixed(1) + '"/></svg><b>' + all.pct + '<small>%</small></b></div>' +
@@ -113,6 +126,7 @@
     if (k === 'first-chat' || k === 'first-replay') {
       T.startChat({restart:k === 'first-replay'}).then(function (ok) { if (!ok) toast('暫時打不開教學，請再試一次。'); });
     }
+    else if (k === 'retry') requestGuide(true);
     else if (k === 'start') go(ch);
     else if (k === 'restart') go(ch, null, true);
     else if (k === 'step') go(ch, +b.getAttribute('data-i') || 0);
@@ -139,8 +153,8 @@
   document.querySelector('[data-h="back"]').addEventListener('click', function () { W.back(); });
 
   if (!T) { paint(); return; }
-  T.ready.then(paint);
+  requestGuide();
   // 教學在別處有進展（例如從這裡開始一章、做完又回來）：重畫，但正在打字時不打斷
-  var off = T.on(function (ev) { if (ev.type === 'change' || ev.type === 'ready') { var a = document.activeElement; if (a && a.id === 'hpq') return; clearTimeout(paint.t); paint.t = setTimeout(paint, 120); } });
+  var off = T.on(function (ev) { if (!loading && (ev.type === 'change' || ev.type === 'ready')) { var a = document.activeElement; if (a && a.id === 'hpq') return; clearTimeout(paint.t); paint.t = setTimeout(paint, 120); } });
   window.addEventListener('pagehide', function () { try { off(); } catch (e) { /* 略過 */ } });
 })();
