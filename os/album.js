@@ -671,26 +671,59 @@
           (S.PR.cloudPriv?'私密照片也備份':'私密照片不備份')+'</button>':'')+'</div>':'');
   }
   function cloudPaint() { var el = $('#al-cloud'); if (el) el.innerHTML = cloudCard(); }
-  function spacePaint() {
-    var el = $('#al-space'); if (!el || !CL || !S.PR.cloud) return;
-    CL.quota().then(function (q) { el.textContent = q.extra ? '已加購 ' + size(q.extra) + (q.until ? '，到 ' + ymdZh(Date.parse(q.until)) : '') : ''; cloudPaint(); }, function () { /* 沒登入或還沒開通 */ });
+  // The album is a cached frame. Stop old reads and confirmations as soon
+  // as either the WOS profile or its signed-in account changes.
+  const albumOwner = W?.draftOwner?.();
+  let albumRetired = false, confirmingSpace = false, spaceDialog = null, spaceRevision = 0;
+  function albumCurrent() {
+    return !albumRetired && W?.isCurrentProfile?.() !== false && W?.draftOwner?.() === albumOwner;
   }
-  function buySpace(sku) {
-    var pl = SPACE.filter(function (x) { return x[0] === sku; })[0]; if (!pl) return;
-    var OF = (function () { try { return window.top.YWOfficial; } catch (e) { return null; } })();
-    if (!OF || !OF.spend) { toast('從 WARMTH 主畫面打開相簿才能購買'); return; }
-    confirmBox('加購 ' + pl[1] + ' 雲端空間？', '30 天，' + (pl[3] * 500).toLocaleString('en-US') + ' 虹幣（¥' + pl[3] + '）。同容量還沒到期的話，接在到期日後面。', '用虹幣購買').then(function (y) {
-      if (!y) return;
+  W?.onOwnerChange?.(() => {
+    albumRetired = true;
+    clearEffects();
+    ++spaceRevision;
+    spaceDialog?.close(false);
+    const el = $('#al-space');
+    if (el) el.textContent = '';
+  });
+  function spacePaint() {
+    const el = $('#al-space'), cloudOwner = S.PR.cloudOwner, revision = ++spaceRevision;
+    if (!el || !CL || !S.PR.cloud || !albumCurrent()) return;
+    CL.quota().then(function (q) {
+      if (revision !== spaceRevision || !el.isConnected || !albumCurrent() ||
+          !S.PR.cloud || S.PR.cloudOwner !== cloudOwner) return;
+      el.textContent = q.extra ? '已加購 ' + size(q.extra) + (q.until ? '，到 ' + ymdZh(Date.parse(q.until)) : '') : '';
+      cloudPaint();
+    }, function () { /* 沒登入或還沒開通 */ });
+  }
+  async function buySpace(sku) {
+    if (confirmingSpace || !albumCurrent() || privacyGate) return;
+    const pl = SPACE.find(x => x[0] === sku);
+    if (!pl) return;
+    const official = () => { try { return window.top.YWOfficial; } catch { return null; } };
+    const OF = official(), owner = OF?.accountId;
+    if (!OF?.spend) { toast('從 WARMTH 主畫面打開相簿才能購買'); return; }
+    if (!OF.signedIn || !owner) { toast('請登入後重新核對。'); return; }
+    const current = () => albumCurrent() && OF === official() && OF.signedIn && OF.accountId === owner;
+    const cost = pl[3] * 500;
+    confirmingSpace = true;
+    try {
+      const yes = await confirmBox('加購 ' + pl[1] + ' 雲端空間？', '30 天，' + cost.toLocaleString('en-US') +
+        ' 虹幣（¥' + pl[3] + '）。同容量還沒到期的話，接在到期日後面。', '用虹幣購買', false, dialog => { spaceDialog = dialog; });
+      spaceDialog = null;
+      if (!yes || privacyGate || !albumVisible) return;
+      if (!current()) { if (albumCurrent()) toast('帳號已變更，請重新核對。'); return; }
       toast('處理中…');
-      OF.spend('space', sku).then(function (r) {
-        toast('開通了 · 剩 ' + Number(r.coins || 0).toLocaleString('en-US') + ' 虹幣');
-        spacePaint();
-      }, function (e) {
-        var m = e && e.message ? e.message : '沒有成功';
-        if (/不夠/.test(m)) toast(m, W && W.go ? { n: '去儲值', go: function () { W.go('Store'); } } : null);
-        else toast(/沒有這個|kind|space/i.test(m) ? '商店還沒上架雲端空間（後端要先部署）' : m);
-      });
-    });
+      const r = await OF.spend('space', sku, cost);
+      if (!current()) return;
+      toast(r.dup ? '已核對原訂單，沒有重複扣款。' : '已更新雲端空間，明細可在錢包查看。');
+      spacePaint();
+    } catch (error) {
+      if (current()) toast(error?.message || '結果未確認，請核對明細。');
+    } finally {
+      spaceDialog = null;
+      confirmingSpace = false;
+    }
   }
   function mrow(a, t, s, i, c1, c2, go) { return '<button class="row" data-a="' + a + '"' + (go ? ' data-go="' + go + '"' : '') + ' style="--c1:' + c1 + ';--c2:' + c2 + '"><span class="ico">' + ic(i) + '</span><span class="t"><b>' + t + '</b><small>' + s + '</small></span>' + ic('back', 'chev').replace('d="M15 6l-6 6 6 6"', 'd="M9 6l6 6-6 6"') + '</button>'; }
 
@@ -913,7 +946,7 @@
     sc.className = 'scrim'; el.className = 'sheet'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true');
     el.innerHTML = '<div class="grab"></div>' + html;
     L.appendChild(sc); L.appendChild(el);
-    requestAnimationFrame(function () { requestAnimationFrame(function () { sc.classList.add('on'); el.classList.add('on'); }); });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { if (done) return; sc.classList.add('on'); el.classList.add('on'); }); });
     var done = false;
     function close(v) {
       if (done) return; done = true;
@@ -927,9 +960,10 @@
     if (f && opts.focus !== false) setTimeout(function () { try { f.focus(); } catch (e) { /* 略過 */ } }, 420);
     return s;
   }
-  function confirmBox(title, text, ok, danger) {
+  function confirmBox(title, text, ok, danger, onOpen) {
     return new Promise(function (res) {
       var s = sheet('<h3>' + esc(title) + '</h3><p class="lead">' + esc(text) + '</p><div class="btns"><button class="pill" data-x="0">取消</button><button class="pill ' + (danger ? 'dng' : 'pri') + '" data-x="1">' + esc(ok || '確定') + '</button></div>', { onClose: function (v) { res(v === true); } });
+      onOpen?.(s);
       s.el.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (b) s.close(b.getAttribute('data-x') === '1'); });
     });
   }
@@ -1232,6 +1266,7 @@
       '<div class="ui vb"></div>';
     $('#al-layer').appendChild(el);
     V = { el: el, ids: ids, i: Math.max(0, Math.min(ids.length - 1, i)), z: 1, fx: '' };
+    syncEffects();
     vSlides(); vInfo();
     requestAnimationFrame(function () { el.classList.add('on'); });
     vGestures();
@@ -1259,6 +1294,7 @@
   function closeViewer() {
     if (!V) return;
     var el = V.el; fxStop(); el.classList.remove('on'); V = null;
+    syncEffects();
     setTimeout(function () { el.remove(); }, 300);
     nav();
   }
@@ -1517,29 +1553,125 @@
   }
 
   // ---------- 動態效果（看照片時疊一層粒子） ----------
-  var fxRAF = 0;
-  function fxStop() { cancelAnimationFrame(fxRAF); fxRAF = 0; }
+  // WOS covers the whole app. The album also has two independently
+  // visible surfaces inside a running frame. Only draw the visible one.
+  var heroEffect = null, viewerEffect = null;
+  const calmAlbum = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function syncEffects() {
+    heroEffect?.sync();
+    viewerEffect?.sync();
+  }
+  function clearEffects() {
+    heroEffect?.stop();
+    heroEffect = null;
+    fxStop();
+  }
+  function fxStop() {
+    viewerEffect?.stop();
+    viewerEffect = null;
+  }
+  function canvasEffect(cv, enabled, create) {
+    const g = cv.getContext('2d');
+    if (!g) return null;
+    let frame = null, previous = null, dirty = true, stopped = false;
+    let draw = null, width = 0, height = 0, scale = 0;
+    const IO = window.IntersectionObserver, RO = window.ResizeObserver;
+    let intersects = !IO;
+    const io = IO && new IO(entries => {
+      const entry = entries[entries.length - 1];
+      if (!entry || stopped) return;
+      intersects = entry.isIntersecting && entry.intersectionRatio > 0;
+      sync();
+    }, {threshold: [0, 0.001]});
+    const ro = RO && new RO(resize);
+    function canDraw() {
+      return !stopped && albumVisible && !document.hidden && !privacyGate && !albumRetired &&
+        intersects && !calmAlbum?.matches && enabled();
+    }
+    function pause() {
+      if (frame !== null) cancelAnimationFrame(frame);
+      frame = previous = null;
+    }
+    function sync() {
+      if (stopped) return;
+      if (!cv.isConnected || albumRetired) return stop();
+      if (!canDraw()) {
+        pause();
+        // Drop the backing store on a hidden page, retaining the selection.
+        if ((!albumVisible || privacyGate || calmAlbum?.matches) && draw) release();
+        return;
+      }
+      if (frame === null) frame = requestAnimationFrame(tick);
+    }
+    function resize() { dirty = true; sync(); }
+    function release() {
+      draw = null;
+      dirty = true;
+      cv.width = cv.height = 1;
+    }
+    function stop() {
+      if (stopped) return;
+      stopped = true;
+      pause();
+      io?.disconnect();
+      ro?.disconnect();
+      window.removeEventListener('resize', resize);
+      if (calmAlbum?.removeEventListener) calmAlbum.removeEventListener('change', sync);
+      else calmAlbum?.removeListener?.(sync);
+      release();
+    }
+    function tick(at) {
+      frame = null;
+      if (!cv.isConnected || !canDraw()) return sync();
+      // Read layout only after a resize. Particle velocity uses elapsed
+      // time, with a short cap to avoid a jump on a stalled frame.
+      if (dirty) {
+        dirty = false;
+        const w = cv.clientWidth, h = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+        if (!w || !h) { dirty = true; return; }
+        if (!draw || width !== w || height !== h || scale !== dpr) {
+          width = w; height = h; scale = dpr;
+          cv.width = Math.round(w * dpr);
+          cv.height = Math.round(h * dpr);
+          g.setTransform(dpr, 0, 0, dpr, 0, 0);
+          draw = create(g, {width, height});
+        }
+      }
+      const delta = previous === null ? 1000 / 60 : at - previous;
+      const lite = document.documentElement.classList.contains('wk-lite');
+      if (delta >= (lite ? 1000 / 30 : 1000 / 60) - 1 || previous === null) {
+        previous = at;
+        draw(Math.min(3, delta * 0.06));
+      }
+      sync();
+    }
+    if (calmAlbum?.addEventListener) calmAlbum.addEventListener('change', sync);
+    else calmAlbum?.addListener?.(sync);
+    window.addEventListener('resize', resize);
+    io?.observe(cv);
+    ro?.observe(cv);
+    sync();
+    return {sync, stop};
+  }
   function fxRun(kind, cv) {
     fxStop();
-    cv = cv || (V && $('.fx', V.el)); if (!cv) return;
-    var g = cv.getContext('2d'), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    cv.width = r.width * dpr; cv.height = r.height * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, r.width, r.height);
-    if (!kind) return;
-    var N = kind === 'rain' ? 110 : kind === 'star' ? 60 : 70, ps = [];
-    for (var i = 0; i < N; i++) ps.push({ x: Math.random() * r.width, y: Math.random() * r.height, s: Math.random() * 1 + .5, a: Math.random() * 6.28, v: Math.random() * .6 + .4 });
-    (function f() {
-      g.clearRect(0, 0, r.width, r.height);
-      ps.forEach(function (p) {
-        if (kind === 'snow') { p.y += p.v * 1.1; p.x += Math.sin(p.a += .01) * .4; g.fillStyle = 'rgba(255,255,255,' + (.5 + p.s * .3) + ')'; g.beginPath(); g.arc(p.x, p.y, p.s * 2, 0, 6.28); g.fill(); }
-        else if (kind === 'sakura') { p.y += p.v * .9; p.x += Math.sin(p.a += .015) * .9 + .3; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = 'rgba(255,183,205,.85)'; g.beginPath(); g.ellipse(0, 0, 5 * p.s, 3 * p.s, 0, 0, 6.28); g.fill(); g.restore(); }
-        else if (kind === 'rain') { p.y += p.v * 9; p.x -= 1; g.strokeStyle = 'rgba(190,215,255,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 2, p.y - 12 * p.s); g.stroke(); }
-        else { p.a += .03 * p.v; var o = (Math.sin(p.a) + 1) / 2; g.fillStyle = 'rgba(255,240,200,' + o * .9 + ')'; g.save(); g.translate(p.x, p.y); g.rotate(.785); g.fillRect(-p.s * 1.4, -p.s * 1.4, p.s * 2.8, p.s * 2.8); g.restore(); g.fillStyle = 'rgba(255,240,200,' + o * .4 + ')'; g.fillRect(p.x - 6 * p.s * o, p.y - .5, 12 * p.s * o, 1); g.fillRect(p.x - .5, p.y - 6 * p.s * o, 1, 12 * p.s * o); }
-        if (p.y > r.height + 10) { p.y = -10; p.x = Math.random() * r.width; }
-        if (p.x > r.width + 10) p.x = -10; if (p.x < -10) p.x = r.width + 10;
-      });
-      fxRAF = requestAnimationFrame(f);
-    })();
+    cv = cv || (V && $('.fx', V.el));
+    if (!kind || !cv || !cv.isConnected || albumRetired) return;
+    viewerEffect = canvasEffect(cv, () => true, (g, r) => {
+      var N = kind === 'rain' ? 110 : kind === 'star' ? 60 : 70, ps = [];
+      for (var i = 0; i < N; i++) ps.push({ x: Math.random() * r.width, y: Math.random() * r.height, s: Math.random() * 1 + .5, a: Math.random() * 6.28, v: Math.random() * .6 + .4 });
+      return function draw(dt) {
+        g.clearRect(0, 0, r.width, r.height);
+        ps.forEach(function (p) {
+          if (kind === 'snow') { p.y += p.v * 1.1 * dt; p.x += Math.sin(p.a += .01 * dt) * .4 * dt; g.fillStyle = 'rgba(255,255,255,' + (.5 + p.s * .3) + ')'; g.beginPath(); g.arc(p.x, p.y, p.s * 2, 0, 6.28); g.fill(); }
+          else if (kind === 'sakura') { p.y += p.v * .9 * dt; p.x += (Math.sin(p.a += .015 * dt) * .9 + .3) * dt; g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.fillStyle = 'rgba(255,183,205,.85)'; g.beginPath(); g.ellipse(0, 0, 5 * p.s, 3 * p.s, 0, 0, 6.28); g.fill(); g.restore(); }
+          else if (kind === 'rain') { p.y += p.v * 9 * dt; p.x -= dt; g.strokeStyle = 'rgba(190,215,255,.45)'; g.lineWidth = 1; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + 2, p.y - 12 * p.s); g.stroke(); }
+          else { p.a += .03 * p.v * dt; var o = (Math.sin(p.a) + 1) / 2; g.fillStyle = 'rgba(255,240,200,' + o * .9 + ')'; g.save(); g.translate(p.x, p.y); g.rotate(.785); g.fillRect(-p.s * 1.4, -p.s * 1.4, p.s * 2.8, p.s * 2.8); g.restore(); g.fillStyle = 'rgba(255,240,200,' + o * .4 + ')'; g.fillRect(p.x - 6 * p.s * o, p.y - .5, 12 * p.s * o, 1); g.fillRect(p.x - .5, p.y - 6 * p.s * o, 1, 12 * p.s * o); }
+          if (p.y > r.height + 10) { p.y = -10; p.x = Math.random() * r.width; }
+          if (p.x > r.width + 10) p.x = -10; if (p.x < -10) p.x = r.width + 10;
+        });
+      };
+    });
   }
 
   // ============================================================
@@ -2116,6 +2248,7 @@
     if (!t || !el) return;
     // 空容器不需讀取捲動位置，插入內容後也不必強制版面重新計算。
     var st = el.firstElementChild ? el.scrollTop : 0;
+    if (k === 'photos') { heroEffect?.stop(); heroEffect = null; }
     el.innerHTML = t[3]();
     if (st) el.scrollTop = st;
     hydrate(el); avatars(el);
@@ -2126,21 +2259,21 @@
     });
     var hero = $('.hero', el); if (hero && S.PR.hero === false) hero.style.display = 'none';
   }
-  var snowRAF = 0;
   function heroSnow(cv) {
-    cancelAnimationFrame(snowRAF);
-    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var g = cv.getContext('2d'), r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1), ps = [];
-    cv.width = r.width * dpr; cv.height = r.height * dpr; g.scale(dpr, dpr);
-    for (var i = 0; i < 40; i++) ps.push({ x: Math.random() * r.width, y: Math.random() * r.height, s: Math.random() * 1.4 + .4, v: Math.random() * .4 + .2, a: Math.random() * 6 });
-    (function f() {
-      if (!cv.isConnected || S.tab !== 'photos' || S.PR.hero === false) return;
-      g.clearRect(0, 0, r.width, r.height);
-      ps.forEach(function (p) { p.y += p.v; p.x += Math.sin(p.a += .01) * .3; if (p.y > r.height) { p.y = -4; p.x = Math.random() * r.width; } g.fillStyle = 'rgba(255,255,255,' + (.35 + p.s * .3) + ')'; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.28); g.fill(); });
-      snowRAF = requestAnimationFrame(f);
-    })();
+    heroEffect?.stop();
+    if (albumRetired) return;
+    const exposed = () => !V && !stack.length && S.tab === 'photos' && S.PR.hero !== false;
+    heroEffect = canvasEffect(cv, exposed, (g,r) => {
+      var ps = [];
+      for (var i = 0; i < 40; i++) ps.push({ x: Math.random() * r.width, y: Math.random() * r.height, s: Math.random() * 1.4 + .4, v: Math.random() * .4 + .2, a: Math.random() * 6 });
+      return function draw(dt) {
+        g.clearRect(0, 0, r.width, r.height);
+        ps.forEach(function (p) { p.y += p.v * dt; p.x += Math.sin(p.a += .01 * dt) * .3 * dt; if (p.y > r.height) { p.y = -4; p.x = Math.random() * r.width; } g.fillStyle = 'rgba(255,255,255,' + (.35 + p.s * .3) + ')'; g.beginPath(); g.arc(p.x, p.y, p.s, 0, 6.28); g.fill(); });
+      };
+    });
   }
   function nav() {
+    syncEffects();
     var n = $('#al-nav'), i = TABS.findIndex(function (t) { return t[0] === S.tab; });
     if (!n.children.length) n.innerHTML = '<span class="ind" aria-hidden="true"></span>' + TABS.map(function (t) { return '<button data-a="tab" data-t="' + t[0] + '">' + ic(t[2]) + '<span>' + t[1] + '</span></button>'; }).join('');
     n.className = 'al-nav gl' + (stack.length || S.sel || V ? ' away' : '');
@@ -2340,6 +2473,7 @@
     if (!privacyGate) return;
     privacyGate.remove();
     privacyGate = null;
+    syncEffects();
     $('#al').classList.remove('al-protected');
     Array.from($('#al').children).forEach(function (el) {
       if (!el.hasAttribute('data-al-protected')) return;
@@ -2374,6 +2508,7 @@
     if (!DB || (!force && !DB.isUnlocked()) || privacyGate) return;
     var root = $('#al');
     privacyGate = document.createElement('section');
+    syncEffects();
     privacyGate.className = 'al-gate';
     privacyGate.setAttribute('role', 'dialog');
     privacyGate.setAttribute('aria-modal', 'true');
@@ -2397,6 +2532,7 @@
   }
   function albumVisibility(visible) {
     albumVisible = visible;
+    syncEffects();
     if (!visible) { endNavPress(); guardAlbum(); }
     else if (privacyGate) $('button', privacyGate)?.focus({preventScroll:true});
   }

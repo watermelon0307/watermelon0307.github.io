@@ -237,6 +237,103 @@ await withPostgres(migrations,async(db,connect)=>{
   assert.equal((await invoke({...cover,ref:randomUUID()})).status,409)
   assert.equal((await invoke({kind:'pass',sku:'lite'})).status,200)
   assert.equal((await observe(gatewayUser)).orders,4)
+  if(process.env.WALLET_BROWSER==='1') {
+    await testAlbumReceipt(handlers[0],gatewayUser,async()=>({
+      ...await observe(gatewayUser),
+      ...await one('select extra_mb,until from warmth_album_space where user_id=$1',[gatewayUser])
+    }))
+  }
   assert.deepEqual(unexpected,[])
   console.log('PASS handler auth, caps, catalogue, conflict, parallel calls, lost response and legacy request')
 })
+
+// Optional loopback browser check. Start with the real album dialog and
+// finish with the real PG wallet and license. Drop the response body AFTER
+// the commit. Reloading must do nothing until the same person confirms.
+async function testAlbumReceipt(handler, owner, snapshot) {
+  const {localBrowser}=await import('../check/browser-fixture.mjs')
+  const posts=[],receipts=[],errors=[]
+  const json={'content-type':'application/json','cache-control':'no-store'}
+  async function serve(req,res,file) {
+    if(file==='wallet-test.html'){
+      res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'}).end(
+        '<!doctype html><meta charset="utf-8"><script>window.YOWEN_AUTH_CONFIG={supabaseUrl:location.origin}</script>'+
+        '<script src="/yw-official.js"></script><iframe width="385" height="708" src="/os/Album.html"></iframe>')
+      return true
+    }
+    if(!file.startsWith('functions/'))return false
+    if(file!=='functions/v1/llm/spend'||req.method!=='POST'){
+      if(req.method!=='GET')errors.push('unexpected '+req.method)
+      res.writeHead(200,json).end('{"ready":false}')
+      return true
+    }
+    if(req.headers.authorization!=='Bearer local'){
+      errors.push('auth')
+      res.writeHead(401,json).end('{}')
+      return true
+    }
+    let body=''
+    for await(const chunk of req)body+=chunk
+    posts.push(JSON.parse(body))
+    const response=await handler(new Request('https://wallet.invalid/'+file,{
+      method:'POST',headers:{authorization:req.headers.authorization,'content-type':'application/json'},body
+    }))
+    const receipt=await response.json()
+    receipts.push(receipt)
+    res.writeHead(response.status,json).end(posts.length===1?'{"ok":':JSON.stringify(receipt))
+    return true
+  }
+  const {browser,context,page,srv,base}=await localBrowser(undefined,[],{serve})
+  page.on('pageerror',e=>errors.push(e.message))
+  const pending=()=>page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('yw.wallet.pending.')).length)
+  async function album(){
+    const frame=page.frames().find(f=>f.url().includes('/os/Album.html'))
+    await frame.waitForFunction(()=>window.AL?.S.ready)
+    await frame.locator('[data-a="tab"][data-t="manage"]').click()
+    return frame
+  }
+  async function confirm(frame) {
+    await frame.locator('[data-a="buySpace"][data-sku="space-20"]').evaluate(b=>{b.click();b.click()})
+    const yes=frame.locator('.sheet.on [data-x="1"]')
+    await yes.waitFor()
+    assert.equal(await yes.count(),1)
+    await yes.evaluate(b=>{b.click();b.click()})
+  }
+  try {
+    await context.addInitScript(id=>{
+      localStorage.setItem('yowen_session',JSON.stringify({id}))
+      localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({user:{id},access_token:'local'}))
+    },owner)
+    const before=await snapshot()
+    await page.goto(base+'/wallet-test.html')
+    const first=await album()
+    await confirm(first)
+    await first.waitForFunction(()=>/核對明細/.test(document.querySelector('#al-toast').textContent))
+    assert.equal(posts.length,1)
+    assert.equal(receipts[0]?.dup,false)
+    assert.equal(await pending(),1)
+    const after=await snapshot()
+    assert.equal(after.coins,before.coins-posts[0].expected)
+    for(const key of ['orders','ledger','receipts'])assert.equal(after[key],before[key]+1,key)
+    await page.reload()
+    const second=await album()
+    await page.evaluate(()=>dispatchEvent(new Event('online')))
+    await page.waitForTimeout(250)
+    assert.equal(posts.length,1)
+    assert.deepEqual(await snapshot(),after)
+    await confirm(second)
+    await second.waitForFunction(()=>/沒有重複扣款/.test(document.querySelector('#al-toast').textContent))
+    assert.equal(posts.length,2)
+    assert.deepEqual(posts[0],posts[1])
+    assert.equal(receipts[1].dup,true)
+    assert.equal(receipts[0].code,receipts[1].code)
+    assert.equal(await pending(),0)
+    assert.deepEqual(await snapshot(),after)
+    assert.deepEqual(errors,[])
+    console.log('PASS album → wallet → handler → PostgreSQL, lost receipt, reload and explicit retry')
+  } finally {
+    await context.close()
+    await browser.close()
+    srv.close()
+  }
+}

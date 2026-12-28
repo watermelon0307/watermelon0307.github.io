@@ -26,13 +26,16 @@
   const initialOwner = W.draftOwner?.();
   let retired = false;
   function currentOwner() {
-    return !retired && W.isCurrentProfile?.() !== false && initialOwner === W.draftOwner?.();
+    return !retired && W.isCurrentProfile?.() !== false && initialOwner === W.draftOwner?.() &&
+      billingOwner === OF?.accountId;
   }
   var TOP = window; try { if (window.top && window.top.document) TOP = window.top; } catch (e) { TOP = window; }
   var STORE_BUILD = (function () { try { return !!(TOP.YWNative && TOP.YWNative.storeBuild); } catch (e) { return false; } })();
   var root = document.getElementById('stroot'), view = document.getElementById('stview'), sheetWrap = document.getElementById('stsheet'), toastEl = document.getElementById('sttoast');
   var OF = (function () { try { return TOP.YWOfficial || null; } catch (e) { return null; } })();
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // The billing session may change before the launcher retires the frame.
+  const billingOwner = OF?.accountId;
   function svg(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; }
   var tT = 0;
   function toast(m) { toastEl.textContent = m; toastEl.classList.add('on'); clearTimeout(tT); tT = setTimeout(function () { toastEl.classList.remove('on'); }, 2800); }
@@ -636,7 +639,7 @@
   // 上架商店的 App 版（YWNative.storeBuild）：不在 App 裡收實體金錢（Apple 3.1.1／Google Play 付款政策），
   // 也不在 App 裡引導去外部付款；已經有的虹幣照常可以用。網站版不受影響。
   function pay(btn) {
-    var o = S.buyOpt; if (!o) return;
+    var o = S.buyOpt; if (!o || !signed() || o.busy) return;
     if (STORE_BUILD && o.ch !== 'coins') { toast('App 版目前不提供付費購買；已經有的虹幣可以照常使用'); return; }
     S.chan = o.ch; lsSet('warmth.store.chan', o.ch);
     if (o.ch === 'coins') {
@@ -652,6 +655,7 @@
     btn.disabled = true; btn.textContent = '處理中…';
     o.busy = true;
     OF.order(o.kind, o.sku, o.ch, MOBILE).then(function (r) {
+      if (!signed() || S.buyOpt !== o || !btn.isConnected) return;
       var ord = r.order, p = r.pay || {};
       S.orders = null;
       if (p.url) goPay(ord, p.url, o.ch);
@@ -659,7 +663,7 @@
       else if (p.tip && p.code) codeSheet(ord, p.code);
       else if (p.tip) tipSheet(ord, p.tip, p.name);
       else manualSheet(ord, p.note);
-    }).catch(function (e) { btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有建立成功'); }).finally(function () { o.busy = false; });
+    }).catch(function (e) { if (!signed() || S.buyOpt !== o || !btn.isConnected) return; btn.disabled = false; btn.textContent = '再試一次'; toast(e && e.message ? e.message : '沒有建立成功'); }).finally(function () { o.busy = false; });
   }
   // 支付寶、微信 H5、Stripe：整個頁面跳去付款，付完回到餘溫（網址帶 ?paid=訂單代碼），商城會自己打開等開通
   function goPay(o, url, ch) {
@@ -667,7 +671,7 @@
     openSheet('<div class="st-grab"></div><div class="st-ok">' + (ch === 'alipay' || ch === 'wechat' ? chip(CH[ch], 'big') : '<span class="st-coin go">卡</span>') + '<b>正在前往' + nm + '</b><p>' + esc(o.title) + ' · ¥' + o.amount + '<br>訂單 ' + esc(o.code) + '</p></div>' +
       '<a class="st-btn pri" href="' + esc(url) + '" target="_top" rel="noopener">沒有跳過去？點這裡</a>' +
       '<p class="st-note">付完會自動回到餘溫並開通。如果付了錢卻沒有開通，到「我的」按訂單旁的「檢查」，或把訂單代碼給營運方。</p>', '前往付款');
-    setTimeout(function () { try { TOP.location.href = url; } catch (e) { location.href = url; } }, 700);
+    setTimeout(function () { if (!signed()) return; try { TOP.location.href = url; } catch (e) { location.href = url; } }, 700);
   }
   // ---------- 官方掃碼付款（支付寶當面付、微信 Native） ----------
   // QR Code 做成圖片：手機上可以長按存到相簿；每一格剛好對齊螢幕像素，掃起來最清楚。
@@ -782,17 +786,23 @@
     const { kind, sku } = offer;
     spending = offer.busy = true;
     btn.disabled = true; btn.textContent = '處理中…';
-    OF.spend(kind, sku).then(function (r) {
+    OF.spend(kind, sku, offer.cost).then(function (r) {
       if (!signed() || W.isCurrentProfile?.() === false) return;
       if (kind === 'item') { S.owned[sku] = 1; keepOwned(); }
       if (!offer.active()) return;
+      if (r.dup) {
+        closeSheet();
+        toast('已核對原訂單，沒有重複扣款。');
+        refreshQuota();
+        return;
+      }
       if (kind === 'member' || kind === 'pass') { paidDone({ kind: kind, title: r.title }); return; }
       openSheet('<div class="st-grab"></div><div class="st-ok"><span class="st-coin">虹</span><b>開通了</b><p>' + esc(r.title) + '</p></div><button type="button" class="st-btn pri" data-s="close">好</button>', '開通了');
       refreshQuota();
     }, function (e) {
       if (!offer.active()) return;
       offer.busy = false;
-      offer.unconfirmed = !e?.status || e.status >= 500 || e.status === 408;
+      offer.unconfirmed = !e?.status || e.status >= 500 || e.status === 408 || e.status === 409;
       offer.check(false);
       btn.textContent = offer.unconfirmed ? '請先核對交易明細' : payLabel('coins',offer.pr,offer.cost);
       toast(e?.message || '結果未確認，請核對明細。');
@@ -1480,7 +1490,7 @@
     }
     // Keep a reference to this particular dialog. A new sheet for the
     // same item still requires its own, explicit confirmation.
-    const quote = { sku: sku, ref: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+    const quote = { sku };
     const previous = freshBalance() ? S.wallet : null;
     openSheet(draw(previous), '購買額外對話包');
     const sheet = sheetWrap.querySelector('.st-sheet');
@@ -1519,12 +1529,12 @@
     }
     o.busy = packInFlight = true;
     b.disabled = true; b.textContent = '購買中…';
-    OF.buyQpack(o.sku, o.ref).then(function (r) {
+    OF.buyQpack(o.sku).then(function (r) {
       packInFlight = false;
       if (o.active()) closeSheet();
       if (!signed() || W.isCurrentProfile?.() === false) return;
       if (S.q) S.q.pack = r.pack;
-      toast('買好了：額外對話 +' + nf(r.n) + ' 次（現在 ' + nf(r.pack) + ' 次）');
+      toast(r.dup ? '已核對原訂單，沒有重複扣款。' : '買好了：額外對話 +' + nf(r.n) + ' 次（現在 ' + nf(r.pack) + ' 次）');
       if (S.tab === 'me') loadUsage();
     }, function (e) {
       packInFlight = o.busy = false;

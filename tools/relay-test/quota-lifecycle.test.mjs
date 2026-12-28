@@ -15,7 +15,7 @@ const deferred=()=>{
   return {finish,fail,promise}
 }
 const env=vm.createContext({
-  URL,Request,Response,AbortController,Headers,TextDecoder,CustomEvent,
+  crypto:globalThis.crypto,URL,Request,Response,AbortController,Headers,TextDecoder,CustomEvent,
   location:new URL('https://warmth.test/'),navigator:{onLine:true},
   document:doc,
   addEventListener:events.addEventListener.bind(events),
@@ -33,9 +33,9 @@ const env=vm.createContext({
   fetch(input){
     if(typeof input==='string')return Promise.resolve(Response.json({ready:false}))
     const route=new URL(input.url).pathname.split('/llm')[1]
-    if(['/wallet','/tasks/claim','/code'].includes(route)){
+    if(['/wallet','/tasks/claim','/code','/spend'].includes(route)){
       assert.equal(input.method,route==='/wallet'?'GET':'POST')
-      const entry={...deferred(),route}
+      const entry={...deferred(),route,body:input.method==='POST'?input.json():null}
       wallet.push(entry)
       return entry.promise
     }
@@ -195,3 +195,43 @@ assert.equal(pending,1)
 assert.ok(![...timers.values()].some(item=>item.ms===30000))
 assert.equal(receipts.length,2)
 console.log('PASS statement reuse, reward freshness, concurrent receipts, failure and profile isolation')
+
+// A lost response must never initiate a second debit or an automatic retry.
+const purchase=()=>api.spend('member','lite:month',9200)
+const group=Array.from({length:12},purchase)
+assert.equal(new Set(group).size,1)
+const interrupted=group[0].catch(e=>e.message)
+await entry('/spend',8)
+const envelope=await wallet[8].body
+assert.match(envelope.ref,/^[a-f0-9-]{36}$/)
+assert.equal(envelope.expected,9200)
+wallet[8].fail(new Error('connection closed'))
+assert.match(await interrupted,/核對明細/)
+dispatch('online')
+await tick()
+assert.equal(wallet.length,9)
+const again=purchase()
+const confirm=await entry('/spend',9)
+assert.deepEqual(await wallet[9].body,envelope)
+confirm({ok:true,code:'WTESTABC',coins:75,dup:true})
+assert.equal((await again).dup,true)
+const nextPurchase=purchase().catch(e=>e.status)
+await entry('/spend',10)
+assert.notEqual((await wallet[10].body).ref,envelope.ref)
+wallet[10].finish(Response.json({code:'quote_changed',error:'changed'},{status:409}))
+assert.equal(await nextPurchase,409)
+const previous=purchase().catch(e=>e.message)
+await entry('/spend',11)
+const previousBody=await wallet[11].body
+account='fourth'
+const switched=purchase()
+const complete=await entry('/spend',12)
+assert.notEqual((await wallet[12].body).ref,previousBody.ref)
+wallet[11].finish(Response.json({ok:true,code:'WTESTABC',coins:21}))
+assert.match(await previous,/帳號已變更/)
+assert.equal(purchase(),switched)
+complete({ok:true,code:'WTESTXYZ',coins:125})
+assert.equal((await switched).coins,125)
+assert.equal(receipts.at(-1).coins,125)
+assert.ok(![...timers.values()].some(item=>item.ms===30000))
+console.log('PASS one client request, explicit retry retains confirmation, new account gets a new reference')

@@ -34,6 +34,12 @@
 - 交易狀態不明時回傳 503。此時要先核對明細，不能另走舊的多步扣款流程。舊版服務與新版資料表相容，回滾時保留原始收據。
 - 聊天、語音、直接付款和任務獎勵各有自己的結算方式。以上規則只用於這個虹幣確認端點。
 
+## 中斷後在原分頁核對
+
+同帳號、同品項同一時間只發出一筆確認，費率不同則要求重新核對。網路中斷、結果不完整或服務暫時失敗時，請先查看明細。重新開啟網頁、登入與恢復連線都不自動送出交易。只有使用者再次確認同一品項時，客戶端才沿用待核對的編號。收到原收據時會指出未重複扣款，餘額以最新核對結果為準。額外對話包的確認使用獨立編號及既有的對話包帳本。
+
+在允許本機儲存和 Web Crypto 的環境，原分頁會在送出前把隨機確認編號寫入 `sessionStorage`。索引由服務位置、帳號與品項計算。值不包含登入憑證、價格或聊天資料。核對成功即移除。停用分頁儲存時只在記憶體保留編號，關閉分頁、跨裝置或清除資料後可能無法接續原確認，應先查詢訂單。帳號或個人檔案改變時，舊版面不得再送出原確認。
+
 ## 本機驗證
 
 在專案根目錄執行以下測試。需要 Node.js 22 和專案使用的 Playwright 瀏覽器。三支 `balance-*.e2e.mjs` 也可用 `CHECK_WEBKIT=1` 執行。測試使用獨立瀏覽器設定檔和本機回應，不會使用正式帳號、模型或金流。
@@ -44,6 +50,8 @@ node tools/check/balance-store.e2e.mjs
 node tools/check/balance-dream.e2e.mjs
 node tools/quick-test/balance-order.e2e.mjs
 node tools/relay-test/quota-lifecycle.test.mjs
+node tools/relay-test/wallet-reload.e2e.mjs
+node tools/relay-test/wallet-owner.e2e.mjs
 node tools/relay-test/voice-wallet.e2e.mjs
 ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs
 ```
@@ -51,3 +59,5 @@ ROOM_CASE=wallet node tools/perf-test/chat-recovery.e2e.mjs
 驗收時應另外檢查背景切換帳號、回應順序顛倒、原先的篩選條件與草稿是否保留。瀏覽器測試無法證明正式帳務已入帳。
 
 有本機 PostgreSQL 測試環境時，另執行 `node tools/relay-test/wallet-confirm.test.mjs`。測試會新建臨時叢集，以 12 條連線同時等候同一個錢包，檢查扣款、退回、權益和訂單筆數。另會在扣款和開通後分別注入失敗。整個流程不需正式金鑰。
+
+加上 `WALLET_BROWSER=1` 執行同一支 PostgreSQL 測試，會在瀏覽器內打開相簿，用本機模擬身分及傳輸接上正式處理函式與臨時資料庫。首次提交後截斷回應，檢查重新整理和網路恢復不會產生新請求。再次明確確認必須取得原訂單編號，且帳本、餘額、訂單數和容量有效期不變。可搭配 `CHECK_WEBKIT=1`。

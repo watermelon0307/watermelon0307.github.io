@@ -33,6 +33,14 @@ Web 1.7.1 在「收進遊記」最後一次文字寫入前，用一筆唯讀交�
 
 [Web 1.7.2](../warmth-v1.7.2-release.md) 對清單內的無參數 JS、MJS、CSS 和 WASM 檔案增加一次同版本、同網址的離線重讀。`node tools/check/offline-resume.test.mjs` 模擬失效的讀取物件和暫時錯誤，也檢查其他版本、不同路徑、私人回應與不完整資料。要在實際 Chromium 測試，指定 `OFFLINE_BASE` 後，以 `OFFLINE_TRIPS=1 OFFLINE_TRIPS_RECHECK=1 node tools/check/offline-upgrade.e2e.mjs` 執行。只在測試用的本機瀏覽器讓兩個檔案第一次讀取失敗，仍由新安裝的程式在斷網期間自行取得原檔。
 
+## 背景與私人資料
+
+封面只在相簿前景、照片分頁且封面可見時重畫。進入照片或下一層內容會暫停封面。照片特效由同一套繪圖機制管理。切回其他應用、鎖定私密相冊、開啟減少動態效果時，兩種特效都會停畫。回到畫面時保留目前選取的效果，重新按視窗大小配置畫布。清理畫布不會改寫原圖。
+
+切換帳號會讓舊視窗的容量確認和讀取失效。帳號不同時，舊視窗收到的結果不會顯示。連按確認或傳輸中再次打開確認視窗不會多發一筆。[收據與恢復方式](wallet.md)
+
+在本機執行 `node tools/check/album-effects.e2e.mjs` 或加上 `CHECK_WEBKIT=1`。測試建立一張 32 × 32 單色圖，記錄兩個畫布在捲動、切換分頁、檢視、減少動態與登出前後的繪圖次數。背景測量從狀態穩定後開始，前景則須實際繼續繪圖。這項測試量測的是畫布繪製，無法換算整台裝置的耗電量。
+
 ## 如何驗收
 
 1. 執行 `node tools/cloud-save-test/album-merge.test.mjs`，再以 Chromium 和 WebKit 跑 `tools/perf-test/album-{permission,copy,races,privacy,bytes}.e2e.mjs`。驗證舊分頁、解鎖取消、撤銷後再解鎖、確認內容及原圖位元組。

@@ -403,6 +403,93 @@
   function recheckWallet() {
     emit('yw-official-wallet-updated', null);
   }
+  // A response can be lost *after* a commit. Keep only the random
+  // confirmation ID in this tab, scoped by origin, account and product.
+  // This is a lookup key, not a secret or a replacement for server auth.
+  // A reload or reconnect never triggers a write.
+  const pendingSpends = new Map();
+  const confirmationID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  async function confirmationSlot(owner, key) {
+    if (!owner.userId) return '';
+    try {
+      const bytes = new TextEncoder().encode(JSON.stringify([BASE, owner.userId, key]));
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      return 'yw.wallet.pending.v1.' + Array.from(new Uint8Array(digest),
+        n => n.toString(16).padStart(2, '0')).join('');
+    } catch { return ''; } // Storage and Web Crypto can be restricted independently.
+  }
+  function newConfirmation() {
+    try {
+      if (window.crypto.randomUUID) return window.crypto.randomUUID();
+      const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      return Array.from(bytes, (n,i) => ([4,6,8,10].includes(i) ? '-' : '') + n.toString(16).padStart(2,'0')).join('');
+    } catch { throw new Error('無法建立安全的確認編號，請更新瀏覽器。'); }
+  }
+  function spend(kind, sku, expected) {
+    return confirmCoins('/spend', kind, sku, expected);
+  }
+  function buyQpack(sku, ref) {
+    return confirmCoins('/qpack/buy', 'qpack', sku, undefined, ref);
+  }
+  function confirmCoins(path, kind, sku, expected, ref) {
+    const owner = checkAccount();
+    if (!ownsPage() || !storedToken()) return Promise.reject(new Error('請登入後重新核對。'));
+    if (typeof kind !== 'string' || typeof sku !== 'string' || !kind || !sku ||
+        (expected !== undefined && (!Number.isSafeInteger(expected) || expected < 1)))
+      return Promise.reject(new Error('請重新核對費率。'));
+    const isPack = path === '/qpack/buy';
+    // Legacy callers supply a dialog ID. New dialogs use a secure UUID.
+    const packID = /^[a-zA-Z0-9_-]{1,40}$/;
+    if (ref !== undefined && (typeof ref !== 'string' || !packID.test(ref)))
+      return Promise.reject(new Error('確認編號有誤，請重新核對。'));
+    const key = JSON.stringify([path, kind, sku]);
+    let entry = pendingSpends.get(key);
+    if (entry?.owner !== owner) entry = null;
+    if (entry?.task) {
+      if (entry.expected !== expected) return Promise.reject(new Error('上一筆尚在確認中。'));
+      return entry.task;
+    }
+    if (!entry) {
+      entry = { owner };
+      pendingSpends.set(key, entry);
+    }
+    entry.expected = expected;
+    const clear = () => {
+      if (pendingSpends.get(key) === entry) pendingSpends.delete(key);
+      try {
+        if (entry.slot && sessionStorage.getItem(entry.slot) === entry.ref) sessionStorage.removeItem(entry.slot);
+      } catch { /* private browsing */ }
+    };
+    async function confirm() {
+      if (!entry.ref) {
+        entry.slot = await confirmationSlot(owner, key);
+        if (!ownsPage() || owner !== checkAccount() || pendingSpends.get(key) !== entry)
+          throw new Error('帳號已變更，請重新核對。');
+        try {
+          const saved = entry.slot && sessionStorage.getItem(entry.slot);
+          if (saved && (isPack ? packID : confirmationID).test(saved)) {
+            entry.ref = saved;
+            entry.unknown = true;
+          }
+        } catch { /* keep this attempt in memory */ }
+        if (!entry.ref) entry.ref = ref || newConfirmation();
+      }
+      try { if (entry.slot) sessionStorage.setItem(entry.slot, entry.ref); } catch { /* in-memory only */ }
+      const body = isPack ? { sku, ref: entry.ref } : { kind, sku, ref: entry.ref, expected };
+      return walletWrite(path, { body });
+    }
+    const task = confirm().then(r => { clear(); return r; }, error => {
+      // A definite refusal ends a fresh attempt. A refusal after a
+      // disconnect does not prove the first attempt never committed.
+      if (!entry.ref || (error?.status >= 400 && error.status < 500 && error.status !== 408 && !entry.unknown)) clear();
+      else entry.unknown = true;
+      throw error;
+    }).finally(() => { if (entry.task === task) entry.task = null; });
+    entry.task = task;
+    return task;
+  }
   async function walletWrite(path, options) {
     const account = checkAccount(), revision = walletRevision;
     const stop = new AbortController();
@@ -410,7 +497,12 @@
     let result;
     try {
       result = await api(path, { ...options, signal: stop.signal });
-      if (stop.signal.aborted || result?.ok !== true) throw new Error('尚未確認交易結果，請先核對明細。');
+      if (stop.signal.aborted || result?.ok !== true ||
+          (path === '/spend' && (!result.code || !Number.isSafeInteger(result.coins) || result.coins < 0)) ||
+          (path === '/qpack/buy' && (result.sku !== options.body.sku || typeof result.dup !== 'boolean' ||
+            !Number.isSafeInteger(result.n) || result.n < 1 || !Number.isSafeInteger(result.pack) || result.pack < 0 ||
+            !Number.isSafeInteger(result.coins) || result.coins < 0)))
+        throw new Error('尚未確認交易結果，請先核對明細。');
     } catch (error) {
       // A transport failure is not a rejection by the ledger. Never retry
       // the write here, or imply that the previous balance still holds.
@@ -581,6 +673,7 @@
       quotaOwner = current;
       if (quotaRequest) quotaRequest.stop('帳號已變更，請重新查詢額度。');
       newWalletRevision();
+      pendingSpends.clear();
       state.quota = state.usage = state.tip = null;
       state.quotaAt = state.warnedAt = 0;
       emit('yw-official-account', null);
@@ -795,13 +888,13 @@
     feedback: function (o) { return api('/feedback', { body: o }); },
     myFeedback: function () { return api('/feedback'); },
     cancel: function (code) { return api('/order/cancel', { body: { code: code } }); },
-    spend: function (kind, sku) { return walletWrite('/spend', { body: { kind: kind, sku: sku } }); },
+    spend,
     wallet: wallet, recheckWallet,
     limits: function (b) { return b ? api('/limits', { body: b }) : api('/limits'); },
     // 新人禮：連同本機偵測到的「轉發到 QQ／微信」紀錄一起送（yw-share.js；伺服器要求 welcome.shares 次）
     welcome: function () { var S = window.YWShare; return walletWrite('/welcome', { body: { shares: S ? S.list() : [] }, headers: devHeader() }).catch(function (e) { if (e && e.code === 'need_share' && e.data) shareNeed({ shares: e.data.need }); throw e; }); },
     usageInfo: function (options) { return api('/usage',{signal:options?.signal}); },                                          // 用量查詢：{ today, month, pack, recent, packTx, callFree, dayRcCap, rcToday, ready }
-    buyQpack: function (sku, ref) { return walletWrite('/qpack/buy', { body: { sku: sku, ref: ref } }); },   // 用充值虹幣買額外對話包（ref：按一次產生一個，重送不會重買）
+    buyQpack,
     tasks: function () { return api('/tasks'); },                                              // 每日任務：{ day, left, tasks: [{ id, title, reward, progress, goal, state }] }
     claimTask: function (id) { return walletWrite('/tasks/claim', { body: { id: id }, headers: devHeader() }); },            // 領任務獎勵（贈送虹幣）：{ ok, reward, coins, paid, bonus, day, left, tasks }
     redeemCode: function (code) { return walletWrite('/code', { body: { code: String(code || '') } }); },   // 兌換碼 → 紅利（贈送虹幣）：{ ok, got（這次領到的）, note, coins, paid, bonus（領完的餘額） }
