@@ -43,11 +43,16 @@ try{
   const box=await wag('w2').locator('button').boundingBox();assert.ok(box.height*320/Math.min(width,390)>=39.5,'主畫面會跟著螢幕縮小：320 寬時按鈕也要有 40，現在 '+box.height);
   await shot('ask');
   await wag('w2').locator('button').click();
-  await h.locator('dialog.wag-dlg').waitFor();await shot('confirm');
-  await h.locator('.wag-dlg button').first().click();
-  assert.equal(await h.locator('.wag-dlg').count(),0);
+  const dialog=h.locator('dialog.wag-dlg');
+  await dialog.waitFor();await shot('confirm');
+  await dialog.getByRole('button',{name:'先不要',exact:true}).click();
+  // close 事件在下一輪才移除對話框。等清理完成後再核對權限和重新開啟。
+  await dialog.waitFor({state:'detached'});
   assert.equal((await page.evaluate(async()=>(await(await fetch('/api/core/widgets')).json()).allowed.agenda)),false,'按「先不要」不能開');
-  await wag('w2').locator('button').click();await h.locator('.wag-dlg button.go').click();
+  assert.deepEqual(await page.evaluate(async()=>(await(await fetch('/api/core/widgets?preview=1')).json()).data),{},'拒絕後預覽不能有內容');
+  assert.ok(!(await h.locator('body').innerText()).includes('展覽'),'拒絕後不能顯示行程');
+  await wag('w2').locator('button').click();await dialog.getByRole('button',{name:'允許',exact:true}).click();
+  await dialog.waitFor({state:'detached'});
   await wag('w1').getByText(plan,{exact:true}).waitFor();
   assert.equal(await h.locator('.wag li b').count(),0,'標題要當文字放');
   const board=await page.evaluate(async()=>(await(await fetch('/api/core/widgets')).json()).board);
