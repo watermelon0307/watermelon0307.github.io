@@ -8,7 +8,7 @@ assert(Number.isSafeInteger(size) && size>=800 && size<=100000);
 const {browser,page,base,srv}=await localBrowser();
 const requests=[],errors=[];
 const check=(name,pass)=>assert.equal(pass,true,name);
-try {
+async function verify(){
   page.on('pageerror',error=>errors.push(error.message));
   page.on('request',r=>{if (/\/embeddings(?:[?#]|$)/.test(r.url())) requests.push(r.method());});
   await page.addInitScript(()=>{
@@ -141,6 +141,11 @@ try {
   assert.equal(seeded.secondResult.total,3);
   assert(seeded.pages>size/128 && seeded.largest===128);
   for (const key of ['interrupt','compatible','privateRows','isolated','refused','intact','progress']) check(key,seeded[key]);
+  if (process.env.MEMORY_CONTROL==='1') {
+    await open();
+    await (await import('./memory-control.mjs')).checkMemoryControl(page,size);
+    return;
+  }
   if (size>=2048) {
     await open();
     const warmed=await page.evaluate(async size=>{
@@ -363,6 +368,9 @@ try {
   });
   assert.deepEqual(providers,{first:3,noChange:0,before:0,next:3,old:0,after:3,empty:0,total:0,calls:2});
   console.log('Per-model vector counts survive updates, eviction, reload and clear.',providers);
+}
+try {
+  await verify();
   assert.deepEqual(requests,[]);
   assert.deepEqual(errors,[]);
 } finally {

@@ -387,12 +387,14 @@
     return t ? t.slice(0, 500) : null;
   }
   function isDream(k) { return str(k).trim().toLowerCase() === 'dream'; }
+  function localMems(cid,bounded=false) {
+    const rows=APP.db.all("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||'') + (bounded?' LIMIT 193':''), cid);
+    if (bounded && rows.length>192) return null;
+    return rows.filter(m=>!isDream(m.kind))
+      .map(m=>({id:String(m.id),kind:m.kind,content:m.content,state:m.state,importance:Number(m.importance)||3,at:Number(m.created_at)||0}));
+  }
   async function activeMems(cid) {
-    if (APP) {
-      return Promise.resolve(APP.db.all("SELECT id, kind, content, state, importance, pinned, created_at FROM memories WHERE character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), cid)
-        .filter(function (m) { return !isDream(m.kind); })
-        .map(function (m) { return { id: String(m.id), kind: m.kind, content: m.content, state: m.state, importance: Number(m.importance) || 3, at: Number(m.created_at) || 0 }; }));
-    }
+    if (APP) return localMems(cid);
     return api('/api/characters/' + encodeURIComponent(cid) + '/memories?view=recall').then(function (j) {
       if (!Array.isArray(j?.memories)) throw new Error('讀不到記憶，稍後再試');
       return j.memories.filter(function (m) { return m && !m.retracted && !isDream(m.kind) && m.state !== '待你同意'; })
@@ -408,6 +410,18 @@
     });
   }
   const sourcePageSize=128;
+  // WebKit clamps chained zero-delay timers. A channel yields to the
+  // event loop without adding that delay to every 128-row foreground page.
+  let handoff;
+  function nextPage() {
+    if (!W?.MessageChannel || W.scheduler?.yield || W.document?.hidden) return nextTask();
+    if (!handoff) {
+      const channel=new W.MessageChannel(), queue=[];
+      channel.port1.onmessage=()=>queue.shift()();
+      handoff=resolve=>{ queue.push(resolve); channel.port2.postMessage(null); };
+    }
+    return new Promise(handoff);
+  }
   function nextTask() {
     if (W?.scheduler?.yield) return W.scheduler.yield();
     return new Promise(resolve=>setTimeout(resolve,0));
@@ -415,9 +429,10 @@
   // Walk exactly the owner's visible conversation rows. An equal-timestamp
   // range followed by the later range lets idx_messages_conv seek in both
   // cases, including imports where thousands of rows share a millisecond.
-  function historyPage(db,conv,cid,after) {
+  function historyPage(db,conv,cid,after,withText) {
+    const fields=withText?',m.sender,m.kind,m.content,m.meta':'';
     const page=(condition,values,limit)=>db.all(
-      `SELECT m.rowid AS pos,m.created_at AS stamp,m.id,m.sender,m.kind,m.content,m.meta
+      `SELECT m.rowid AS pos,m.created_at AS stamp,m.id${fields}
        FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
        WHERE m.conversation_id=? ${condition} AND m.deleted_at IS NULL
        AND m.sender IN ('user',?) AND m.kind IN ('text','voice','action')
@@ -428,7 +443,18 @@
     if (rows.length===sourcePageSize) return rows;
     return rows.concat(page('AND m.created_at>?',[after.stamp],sourcePageSize-rows.length));
   }
-  async function walkHistory(cid, check, consume) {
+  // With an existing message index, pending counts only need message
+  // content for the ids still missing. Do not copy long histories or blobs
+  // into JavaScript twice. Fetch any misses before yielding to other work.
+  function missingRows(db,conv,cid,rows,indexed) {
+    const missing=[];
+    for (const row of rows) if (!indexed.has(key(cid,'msg',row.id))) missing.push(row.pos);
+    if (!missing.length) return [];
+    return db.all(`SELECT m.id,m.sender,m.kind,m.content,m.meta,m.created_at AS stamp
+        FROM messages m WHERE m.conversation_id=?
+        AND m.rowid IN (SELECT value FROM json_each(?))`,conv,JSON.stringify(missing));
+  }
+  async function walkHistory(cid, check, consume, indexed) {
     const session=APP, conversations=await directConvs(cid);
     for (const conv of conversations) {
       let after=null;
@@ -437,7 +463,7 @@
         let rows;
         if (session) {
           if (!convOwners(conv).includes(cid)) throw new Error('對話成員已變更，請重試');
-          rows=historyPage(session.db,conv,cid,after);
+          rows=historyPage(session.db,conv,cid,after,!indexed);
         } else {
           const cursor=after?'&before='+encodeURIComponent(after.stamp)+'&beforeId='+encodeURIComponent(after.id):'';
           rows=await api('/api/conversations/'+encodeURIComponent(conv)+'/messages?limit=100'+cursor);
@@ -448,15 +474,16 @@
         const edge=session?rows[rows.length-1]:rows[0];
         if (!edge.id || (after && after.id===edge.id)) throw new Error('無法繼續讀取對話');
         after={stamp:session?edge.stamp:edge.createdAt,pos:edge.pos,id:edge.id};
+        const source=session && indexed ? missingRows(session.db,conv,cid,rows,indexed) : rows;
         const batch=[];
-        for (const m of rows) {
+        for (const m of source) {
           if (m.sender!=='user' && m.sender!==cid) continue;
           batch.push({id:String(m.id),sender:m.sender,kind:m.kind,content:m.content,meta:m.meta,
             at:Number(session?m.stamp:m.createdAt)||0,conv});
         }
         await consume(batch);
         if (rows.length<(session?sourcePageSize:100)) break;
-        await nextTask();
+        await nextPage();
       }
     }
     check();
@@ -921,6 +948,23 @@
       (tasks?tasks.run(sync,{owner:session,tag:'memory',key:'mem:'+cid+':'+rev,priority:3,disposable:true}):Promise.resolve().then(sync)).catch(()=>{});
     }
   }
+  // The memory panel and normal recall must apply exactly the same
+  // filtering, retirement, correction and importance rules.
+  function memoryChanges(cid,source,records,existing,write) {
+    const want=new Set(), put=[], drop=[];
+    for (const item of source) {
+      const text=memText(item);
+      if (!text) continue;
+      const k=key(cid,'mem',item.id);
+      want.add(k);
+      if (!write) continue;
+      const old=records.get(k);
+      if (!old || old.text!==text || old.h!==h32(text)) put.push(rec(cid,'mem',item,text));
+      else if (old.imp!==item.importance) { old.imp=item.importance; put.push(old); }
+    }
+    for (const k of existing) if (!want.has(k)) drop.push(k);
+    return {put,drop,size:want.size};
+  }
   function syncMem(cid,force) { return syncRecords(cid,force); }
   function syncRecords(cid,force,known) {
     if (!sameAccount(APP) || !allowed(cid)) return Promise.resolve({added:0,dropped:0});
@@ -930,17 +974,7 @@
     const valid=()=>sameAccount(session) && revision(cid)===version && !HOLD[cid];
     const pending=syncing[cid] = Promise.all([load(cid), known || activeMems(cid)]).then(function (r) {
       if (!valid()) return {added:0,dropped:0};
-      var m = r[0], mems = r[1], want = {}, add2 = [], drop = [];
-      var ok2 = allowed(cid) && !HOLD[cid];
-      mems.forEach(function (x) {
-        var t = memText(x); if (!t) return;
-        var k = key(cid, 'mem', x.id); want[k] = 1;
-        if (!ok2) return;
-        var old = m.get(k);
-        if (!old || old.text!==t || old.h !== h32(t)) add2.push(rec(cid, 'mem', x, t));
-        else if (old.imp !== x.importance) { old.imp = x.importance; add2.push(old); }
-      });
-      for (const k of m.memories) if (!want[k]) drop.push(k);
+      const {put:add2,drop}=memoryChanges(cid,r[1],r[0],r[0].memories,allowed(cid) && !HOLD[cid]);
       return delKeys(cid, drop).then(function () { return putAll(cid, add2,valid); }).then(function () {
         if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
@@ -1160,6 +1194,95 @@
     const [memory]=await Promise.all([empty,remove]);
     return Math.max(stored,memory||0);
   }
+  // Keep a local stats visit cold. Work only on the small memory range,
+  // then read message keys (never message vectors) if an estimate is needed.
+  async function overview(cid,{signal}={}) {
+    const app=APP, rev=revision(cid);
+    function check() {
+      if (!sameAccount(app) || rev!==revision(cid) || signal?.aborted)
+        throw new Error('已停止讀取記憶統計');
+    }
+    function cold() {
+      return !CACHE[cid] && !syncing[cid] && !building[cid] && !HOLD[cid] &&
+        !queue[cid] && !apiConf(cid).sig;
+    }
+    function canRead() {
+      return cold() && allowed(cid);
+    }
+    check();
+    if (!app || !cid || !W?.indexedDB || !cold()) return null;
+    let before, mem, total;
+    try {
+      const prefix=cid+'|mem';
+      const range=W.IDBKeyRange.bound(prefix+'|',prefix+'}',false,true);
+      if (!allowed(cid)) {
+        // A disabled character can see how much remains to clear. Never
+        // open the source history or deserialize old vectors just to count.
+        total=await tx('readonly',store=>{
+          const count=store.index('cid').count(cid);
+          const entries=store.count(range);
+          entries.onsuccess=()=>{ mem=entries.result; };
+          return count;
+        });
+        check();
+        if (allowed(cid) || !cold() || mem>total) return null;
+        return {count:{total,mem,msg:total-mem,api:0}};
+      }
+      // A single transaction prevents a new demand reader from seeing a
+      // half-applied edit. If it got here first, join the normal sync instead.
+      total=await tx('readwrite',store=>{
+        const count=store.index('cid').count(cid);
+        const rows=store.getAll(range,192);
+        rows.onsuccess=()=>{
+          try {
+            check();
+            if (!canRead() || rows.result.length>=192 || count.result<rows.result.length) return;
+            const records=new Map();
+            for (const row of rows.result) {
+              if (row.cid!==cid || row.type!=='mem' || row.k!==key(cid,'mem',row.id)) return;
+              records.set(row.k,row);
+            }
+            const source=localMems(cid,true);
+            if (!source) return;
+            const delta=memoryChanges(cid,source,records,records.keys(),true);
+            for (const k of delta.drop) store.delete(k);
+            for (const r of delta.put) store.put(r);
+            before=records.size;
+            mem=delta.size;
+          } catch { store.transaction.abort(); }
+        };
+        return count;
+      });
+    } catch { check(); return null; }
+    check();
+    if (mem==null || !canRead()) return null;
+    const msg=total-before;
+    total=msg+mem;
+    return {
+      count:{total,mem,msg,api:0},
+      async pending() {
+        check();
+        if (!allowed(cid)) throw new Error('讀取記憶的權限已變更');
+        const keys=new Set(), prefix=cid+'|msg', size=512;
+        let cursor;
+        for (;;) {
+          check();
+          if (!allowed(cid)) throw new Error('讀取記憶的權限已變更');
+          const range=W.IDBKeyRange.bound(cursor??prefix+'|',prefix+'}',cursor!=null,true);
+          const batch=await tx('readonly',s=>s.getAllKeys(range,size));
+          check();
+          for (const k of batch) keys.add(k);
+          if (keys.size>msg) throw new Error('記憶索引已變更');
+          if (batch.length<size) break;
+          const next=batch[batch.length-1];
+          if (cursor!=null && next<=cursor) throw new Error('無法繼續讀取索引');
+          cursor=next;
+        }
+        if (keys.size!==msg || !allowed(cid)) throw new Error('記憶索引已變更');
+        return countMissing(cid,{signal},keys);
+      }
+    };
+  }
   function count(cid) {
     const session=APP;
     return load(cid).then(m=>{
@@ -1170,18 +1293,19 @@
   }
   // 還沒建索引的舊訊息有幾則
   function pending(cid,opt={}) { return usingIndex(cid,countMissing(cid,opt)); }
-  async function countMissing(cid,opt) {
+  async function countMissing(cid,opt,keys) {
     const session=APP, rev=revision(cid);
     const check=()=>{
-      if (!sameAccount(session) || rev!==revision(cid) || opt.signal?.aborted)
+      if (!sameAccount(session) || rev!==revision(cid) || opt.signal?.aborted || (keys && !allowed(cid)))
         throw new Error('已停止讀取舊訊息');
     };
     check();
-    const m=await load(cid);
+    const m=keys || await load(cid);
+    check();
     let count=0;
     await walkHistory(cid,check,batch=>{
       for (const x of batch) if (!m.has(key(cid,'msg',x.id)) && msgText(x)) count++;
-    });
+    }, m.size>(m.memories?.size||0) ? m : null);
     return count;
   }
   // 每個角色只保留一個重建要求，跨角色最多同時兩個。取消後立即容許重新排隊。
@@ -1605,7 +1729,7 @@
     v: 1, D: D, TL: TL, TA: TA,
     attach: attach, prepare, note: note, changed:changed, forget: forget, forgetMemories: forgetMemories, forgetHistory: forgetHistory, clear: clear,
     enabled: enabled, setEnabled: setEnabled, allowed: allowed, cfg: cfg, setCfg: setCfg, source: source,
-    count: count, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
+    count: count, overview, pending: pending, rebuild: rebuild, cancel: cancelBuild, building: isBuilding, search: search, sync: syncMem, lastNote: lastNote, prune: prune,
     embedLocal: embedLocal, cos: cos, mix: mix, feats: feats, rankRecs: rankRecs, shares: shares,
     _app: function () { return APP; }
   };

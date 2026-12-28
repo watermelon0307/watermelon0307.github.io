@@ -44,34 +44,57 @@
     var src = V.source(cid);
     return src.kind === 'api' ? '你的 AI（' + (src.name || '') + '・' + src.model + '）' : '本機（不用網路）' + (src.why ? '：' + src.why : '');
   }
-  let counting;
+  let counting, visible=!document.hidden, resume=false;
+  function visibility(show) {
+    visible=show;
+    if (!show && counting && !counting.signal.aborted) {
+      resume=true;
+      counting.abort();
+    } else if (show && resume) {
+      fill();
+    }
+  }
+  if (window.WOS?.onVisibility) {
+    window.WOS.onVisibility(visibility);
+    window.WOS.onOwnerChange?.(()=>reset(null));
+  } else {
+    document.addEventListener('visibilitychange',()=>visibility(!document.hidden));
+    window.addEventListener('pageshow',()=>visibility(!document.hidden));
+  }
   async function fill() {
     counting?.abort();
+    resume=false;
     const el=document.getElementById('mv-count');
-    if (!el) return;
+    if (!el || S.revoked) return;
+    if (!visible) { resume=true; return; }
     const cid=S.cid, source=document.getElementById('mv-src');
     if (source) source.textContent=srcText(cid);
     if (V.building(cid)) document.getElementById('mv-prog').hidden=false;
     const task=counting=new AbortController();
-    const active=()=>!task.signal.aborted && cid===S.cid && el.isConnected && counting===task;
+    const active=()=>!task.signal.aborted && !S.revoked && cid===S.cid && el.isConnected && counting===task;
+    const unmounted=new MutationObserver(()=>{ if (!active()) task.abort(); });
+    unmounted.observe(document.getElementById('mvec')?.parentElement?.parentElement || document.body,{childList:true,subtree:true});
     try {
-      await V.sync(cid);
+      const info=await V.overview?.(cid,{signal:task.signal});
       if (!active()) return;
-      const c=await V.count(cid);
+      if (!info) await V.sync(cid);
+      if (!active()) return;
+      const c=info?.count || await V.count(cid);
       if (!active()) return;
       const total=c.total+' 筆（記憶 '+(c.mem||0)+'、對話 '+(c.msg||0)+(c.api?'，其中 '+c.api+' 筆有你的 AI 的向量':'')+'）';
       el.textContent=total;
       // Index stats are useful right away. Estimating the remaining work may
       // take many pages. Stop when this panel or character goes away.
       if (!V.allowed(cid) || V.building(cid)) return;
-      const unmounted=new MutationObserver(()=>{if (!active()) task.abort();});
-      unmounted.observe(document.body,{childList:true,subtree:true});
       try {
-        const n=await V.pending(cid,{signal:task.signal});
+        const n=info ? await info.pending() : await V.pending(cid,{signal:task.signal});
         if (active() && n) el.textContent=total+'・還有 '+n+' 則舊訊息沒建索引';
       } catch { if (active()) el.textContent=total+'・無法估算未建立索引的訊息數'; }
-      finally { unmounted.disconnect(); }
     } catch { if (active()) el.textContent='讀不到索引，請重新開啟記憶管理'; }
+    finally {
+      unmounted.disconnect();
+      if (counting===task) counting=null;
+    }
   }
 
   var base = MM.VIEWS.control, after = MM.VIEWS.controlAfter;
