@@ -338,3 +338,15 @@
 .xp-mtv .xp-b2:active, .xp-mtv .xp-go:active { transform: scale(.98); }
 @keyframes xpMtIn { from { opacity: 0; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { .xp-mt-list li { animation: none; } }
+.xp-card.xp-agent { gap:7px; padding:10px; }
+.xp-agent .xp-cart { background:linear-gradient(140deg,#399c90,#19545b);width:28px;height:28px;border-radius:10px }
+.xp-agent .xp-cic { width:17px;height:17px }
+.xp-agent .xp-cft { position:static;flex:none;font-size:11px }
+.xp-agent .xp-ctx b { font-size:13px }
+.xp-agent:not(.xp-expanded) small { display:none }
+.xp-card.xp-agent.xp-expanded { display:block }
+.xp-agent.xp-expanded .xp-cart { display:none }
+.xp-agent.xp-expanded .xp-ctx small { display:block;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin:5px 0;font-size:12px }
+
+.xp-agent.xp-expanded .xp-cft { display:block;padding:7px 4px;font-size:12px;opacity:.85 }
+.xp-agent.xp-expanded .xp-ctx b::after {content:"  ⌃";opacity:.65}

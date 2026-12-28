@@ -21,7 +21,7 @@
     notify: [['#stnotify', 'vibe'], ['#stsound', 'vautoplay']],
     companion: [['initpolicy', '#sttalk', 'length', 'tone'], ['chars', 'memory', 'memfile'], ['voicebars', 'sendkey', 'chathud'], ['toolperm', 'chattools', 'agenthub'], ['#stplan']],
     account: [['agechk'], ['security', 'identity', 'lang'], ['device', 'screenlock', 'percept', 'corehub'], ['logout']],
-    service: [['#stserv'], ['music', 'sing', 'meituan', 'phone']],
+    service: [['#stserv'], ['music', 'sing', 'meituan', 'agent', 'phone']],
     device: [['cloud', 'localdraft', 'recovery'], ['#stfile', 'cache'], ['#stdanger']],
     help: [['firstchat', 'firstreplay', 'guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
   };

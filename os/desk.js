@@ -70,6 +70,8 @@
       d: 'M12.296 3.464l3.02 3.956M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3zM3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6.18 5.276l3.1 3.899' },
     sc_widgets: { n: '小組件', href: 'Widgets.html', g: 'gMe', c: ['#D2ECEA', '#5F9E9B'], k: '小組件 小组件 桌面 Widgets ウィジェット 위젯 工作空間',
       d: 'M3 3H12V12H3ZM16 3H21V8H16ZM16 12H21V21H16ZM3 16H12V21H3Z' },
+    sc_warmth: { n: '智能代理', href: 'Agent.html', g: 'gChat', c: ['#70DAC7', '#135C60'], k: 'WARMTH AGENT Link 餘溫互聯 智能代理 设备 巡檢 手機控制 代理人 工具 螢幕 AI',
+      d: 'M10 13a4 4 0 0 0 6 0l4-4a4 4 0 0 0-6-6l-2 2M14 11a4 4 0 0 0-6 0l-4 4a4 4 0 0 0 6 6l2-2' },
     sc_agent: { n: '任務中心', href: 'Flow.html#tasks', g: 'gChat', c: ['#DBE4FF', '#6D86D6'], k: 'WARMTH Agent 任务中心 代理 核准 Agent Flow Task Center 作業 タスク',
       d: 'M12 2L20 5V12Q20 18 12 22Q4 18 4 12V5ZM8 12L11 15L16 9' },
     sc_studio: { n: '界面工作室', href: 'Studio.dc.html', g: 'gForum', c: ['#EEDCFB', '#B07FD0'], k: '美化 主題 配色 桌布 圖示 字體 鍵盤',
@@ -96,7 +98,7 @@
     ['world', '探索與遊戲', ['neon', 'map', 'travel', 'space', 'sc_manor', 'sc_atlas', 'games', 'sc_werewolf', 'sc_tycoon']],
     ['create', '創作與學習', ['sc_stage', 'paint', 'sc_gallery', 'sc_debate', 'academy']],
     ['chizu', '芝芝', ['chizu', 'sc_ask', 'sc_today', 'sc_tasks', 'sc_calendar', 'sc_notes', 'notes', 'sc_ledger', 'sc_cash', 'sc_garden', 'sc_health', 'sc_sticky', 'sc_flow']],
-    ['system', '系統', ['market', 'sc_studio', 'sc_look', 'sc_sound', 'sc_link', 'sc_data', 'sc_widgets', 'sc_agent']]
+    ['system', '系統', ['market', 'sc_studio', 'sc_look', 'sc_sound', 'sc_link', 'sc_data', 'sc_widgets', 'sc_warmth', 'sc_agent']]
   ];
 
   function parse(t) { try { return JSON.parse(t); } catch (e) { return null; } }

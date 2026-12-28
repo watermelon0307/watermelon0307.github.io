@@ -193,6 +193,9 @@
       play: 'M8 5.5v13l10.5-6.5z', pause: 'M7 5h3.5v14H7zM13.5 5H17v14h-3.5z',
       mt: 'M4.5 9.5h15l-1.3 10.2a1.5 1.5 0 0 1-1.5 1.3H7.3a1.5 1.5 0 0 1-1.5-1.3zM8.5 9.5V7.2a3.5 3.5 0 0 1 7 0v2.3M9.5 13.5c.7 1.2 1.5 1.8 2.5 1.8s1.8-.6 2.5-1.8'
     };
+    const expandedAgent = new Set();
+    const agent = window.top.WarmthAgent;
+    if(agent) W.bindHost(()=>agent.on(refresh));
     function cardVM(cd, m, who) {
       var k = cd.kind, nm = nameOf(who);
       if (k === 'gift' && inst.__giftVM) return inst.__giftVM(cd, m, who);   // 禮物（chat-gift.js）
@@ -220,6 +223,14 @@
         var its = (cd.items || []).map(function (x) { return x.name + (x.qty > 1 ? '×' + x.qty : ''); }), bd = +cd.budget || 0;
         return { xCardCls: 'xp-mt', xCardIc: IC.mt, xCardArt: '', xCardT: '美團外賣清單', xCardS: its.join('、') || cd.keyword || cd.content || '', xCardF: bd ? bd + ' 元內' : '美團',
           xCardAria: nm + ' 幫你配的美團外賣清單：' + (its.join('、') || cd.keyword || '') + (bd ? '，預算 ' + bd + ' 元內' : '') + '，點開看清單' };
+      }
+      if (k === 'agent') {
+        const actor=(chOf(who)||{}).id || who;
+        const job=actor===cd.actor && agent?.inspect(cd.ref,actor), open=job && expandedAgent.has(cd.ref);
+        const title=job ? job.state+' · '+job.steps.length+' 個工具' : '智能代理';
+        return {xCardCls:'xp-agent'+(open?' xp-expanded':''),xCardIc:'M4 8V4h4M16 4h4v4M4 16v4h4M16 20h4v-4M9 12h6', xCardArt:'',
+          xCardT:title, xCardS:open?job.steps.map(s=>s.id+' · '+s.state+(s.ms!=null?' · '+s.ms+' ms':'')+(s.output?'\n'+s.output:'')).join('\n')+(job.error?'\n'+job.error:''):'',
+          xCardF:job?(open?'管理任務 ›':'展開 ⌄'):'前往代理中心 ›',xCardAria:title+(open?'，管理任務':'，展開工具')};
       }
       if (k === 'flow') {
         var draft = cd.target === 'draft';
@@ -294,6 +305,24 @@
       // 紅包封面併進「紅包」（發紅包那頁的「封面設定」）——她 12/12
       // 一起看影片、請 TA 唱歌：快捷鈕拿掉之後放在加號面板
       var c0 = chOf(who);
+      if (W.live && agent && c0 && convOf(who)?.type==='direct') {
+        out.push(tool('智能輸入','M2 5h20v14H2zM6 10h.5m3.5 0h.5m3.5 0h.5m3.5 0h.5M8 15h8','rgba(86,193,166,.2)','#65C7AD',function(){
+          const room=convOf(who)?.id, initial=inst.state.draft;
+          if(!room || !W.isCurrentProfile())return;
+          // Never replace text, quotes, or a draft typed while Link is open.
+          if(initial || inst.state.replyTo)return flash('請先處理目前的草稿或引用');
+          const ticket=agent.stageInput(c0.id,text=>{
+            if(!window.frameElement?.isConnected || !W.isCurrentProfile() || inst.state.view!=='chat' ||
+              inst.state.who!==who || convOf(who)?.id!==room || chOf(who)?.id!==c0.id ||
+              inst.state.draft || inst.state.replyTo || document.getElementById('draft')?.value)return false;
+            inst.setState({draft:text});
+            return inst.state.draft===text;
+          });
+          if(!ticket)return flash('請先確認智能代理已啟用');
+          inst.setState({sheet:''});
+          W.go('Agent.html#actor='+encodeURIComponent(c0.id)+'&draft='+ticket);
+        }));
+      }
       if (W.live && window.top.WarmthChatHUD && convOf(who)) {
         out.push(tool('對話浮窗','M3 5h18v14H3zM10 10h8v6h-8z','rgba(106,183,226,.19)','#8CC9FA',function () {
           const c = convOf(who);
@@ -423,15 +452,24 @@
         if (m.voice && m.voice.noText && !transcriptOpen(m)) lateText(m, who);
         else setTranscript(m);
       } else if (b.classList.contains('xp-card')) {
-        cardTap(m, who);
+        cardTap(m, who, e);
       }
     });
-    function cardTap(m, who) {
+    function cardTap(m, who, e) {
       var cd = m.card || {};
       if (cd.kind === 'music') { if (cd.song && cd.song.previewUrl) playSong(m); else if (host && host.music) { if (host.music.configured) host.music.open(); else host.music.setup(); } else flash('打開音樂一起聽'); }
       else if (cd.kind === 'bond') { var cb = chOf(who); if (cb && window.WarmthBond) window.WarmthBond.open(cb); }
       else if (cd.kind === 'couple_invite') { if (cd.st === 'pending' || cd.st === 'accepted') W.go('Couple.html' + (cd.st === 'pending' && cd.inviteId ? '#invite=' + encodeURIComponent(cd.inviteId) : '')); else flash(cd.st === 'declined' ? '你說想再想想；之後 TA 可能會再問一次' : '這封邀請過期了'); }
       else if (cd.kind === 'mtplan') mtSheet(m, who);
+      else if (cd.kind === 'agent') {
+        const actor=(chOf(who)||{}).id || who;
+        if (actor!==cd.actor || !/^(settings|[0-9a-f]{32})$/.test(cd.ref)) return flash('這張卡片無法使用');
+        if (!expandedAgent.has(cd.ref) && agent?.inspect(cd.ref,actor)) { expandedAgent.add(cd.ref); refresh(); return; }
+        const expanded=expandedAgent.delete(cd.ref);
+        refresh();
+        if(expanded && e.detail && !e.target.closest('.xp-cft'))return;
+        W.go('Agent.html#actor='+encodeURIComponent(actor)+'&job='+cd.ref);
+      }
       else if (cd.kind === 'flow') {
         var actor = (chOf(who)||{}).id || who;
         if (cd.actor !== actor || !/^(run|draft)$/.test(cd.target) || !/^[a-zA-Z0-9_-]{1,160}$/.test(cd.ref)) return flash('這張卡片無法使用');

@@ -70,7 +70,7 @@
       if(!input || typeof input!=='object' || Array.isArray(input))bad();
       const type=input.view;
       const allowed=type==='settings'?['text','pending','finished','expand']:
-        type==='workspace'?['pins']:type==='notify'?['since','tracked','preview','inclusive']:type==='record'?['id']:type==='count'?[]:null;
+        type==='workspace'?['pins']:type==='agent'?['preview']:type==='notify'?['since','tracked','preview','inclusive']:type==='record'?['id']:type==='count'?[]:null;
       if(!allowed || Object.keys(input).some(k=>k!=='view' && !allowed.includes(k)))bad();
       const validId=v=>typeof v==='string' && v.length>0 && v.length<=160 && !/[\p{Cc}\p{Cs}]/u.test(v);
       if(type==='count')return {openTotal:db.get('SELECT count(*) AS n FROM todos WHERE done_at IS NULL').n};
@@ -78,6 +78,12 @@
         if(!validId(input.id))bad();
         const task=read(input.id);
         return {todos:task?[task]:[]};
+      }
+      if(type==='agent'){
+        if(typeof input.preview!=='boolean')bad();
+        const totals=db.get('SELECT count(*) AS total,count(CASE WHEN due_at<=? THEN 1 END) AS due FROM todos WHERE done_at IS NULL',now()+1800000);
+        const todos=input.preview?db.all('SELECT title FROM todos WHERE done_at IS NULL ORDER BY COALESCE(due_at,9e15),created_at,id LIMIT 6'):[];
+        return {...totals,todos};
       }
       if(type==='notify'){
         const {since,tracked=[],preview=false,inclusive=false}=input;

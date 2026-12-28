@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <script src="../yw-idn.js"></script>
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>智能代理 · WARMTH Agent</title>
+    <link rel="stylesheet" href="bridge.css" />
+    <script src="bridge.js" data-page="Agent" data-fit="flex"></script>
+    <link rel="stylesheet" href="agent.css" />
+  </head>
+  <body>
+    <div data-wos-root id="agent">
+      <header>
+        <button id="back" aria-label="返回" data-act="back">‹</button>
+        <div>
+          <h1>智能代理</h1>
+          <small>WARMTH AGENT</small>
+        </div>
+        <button data-act="stop" id="stop">緊急停止</button>
+      </header>
+      <div class="identity">
+        <label for="actor">執行角色</label>
+        <select id="actor" aria-label="執行角色"></select>
+        <button data-tab="safety" id="mode">角色權限</button>
+      </div>
+      <main tabindex="-1"><p role="status">正在連接餘溫…</p></main>
+      <nav aria-label="代理功能"></nav>
+      <aside role="status" aria-live="polite" hidden></aside>
+      <dialog aria-labelledby="promptTitle">
+        <h2 id="promptTitle"></h2>
+        <p></p>
+        <form method="dialog">
+          <button value="no">取消</button>
+          <button value="yes" class="primary">確認</button>
+        </form>
+      </dialog>
+    </div>
+    <script type="module" src="agent-page.js"></script>
+  </body>
+</html>

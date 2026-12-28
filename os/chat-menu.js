@@ -321,6 +321,7 @@
       el.searchRequest?.abort();
       el.searchWarmup?.abort();
       el.chapterRequest?.abort();
+      el.agentDispose?.();
       if (discard === true) { el.remove(); return; }
       if (el.trigger?.isConnected) el.trigger.focus({preventScroll:true});
       el.classList.remove('in'); el.classList.add('out');
@@ -336,7 +337,7 @@
       sheet = el;
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-xm]'); if (!b) return;
-        if (b.getAttribute('data-xm') === 'close') { closeSheet(); return; }
+        if (b.getAttribute('data-xm') === 'close') { if (!el.agentBack?.()) closeSheet(); return; }
         onClick(b.getAttribute('data-xm'), b, e);
       });
       requestAnimationFrame(function () { requestAnimationFrame(function () { if (sheet === el) el.classList.add('in'); }); });
@@ -354,7 +355,7 @@
       }, 80);
       return el;
     }
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) { e.stopPropagation(); closeSheet(); } }, true);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet) { e.stopPropagation(); if (!sheet.agentBack?.()) closeSheet(); } }, true);
     function ico(d) { return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; }
     var IC = {
       quote: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 6 6v4', copy: 'M8 8h11v12H8zM5 16V4h11', speak: 'M4 10v4h4l5 4V6L8 10zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
@@ -901,6 +902,20 @@
       const loading = openSheet('<p class="xm-wait" role="status">讀取聊天設定…</p>' +
         '<button type="button" class="xm-btn" data-xm="close">取消</button>', '讀取聊天設定', (...args) => onAction(...args));
       const content = loading.querySelector('.xm-card');
+      // Link grants belong to the local role incarnation, never to the synced
+      // conversation settings patch. Capture the lease before the async reads.
+      let agent, identity, lease;
+      try {
+        agent = window.top.WarmthAgent;
+        identity = window.top.YWRoleIdentity;
+        lease = agent?.current() && identity?.lease(roleId);
+      } catch {}
+      const canEditAgent = () => {
+        try {
+          return sheet === loading && valid() && agent?.current() && identity === window.top.YWRoleIdentity &&
+            lease?.current() && identity.allowsLink(roleId);
+        } catch { return false; }
+      };
       content.setAttribute('aria-busy','true');
       const request = new AbortController();
       loading.searchRequest = request;
@@ -932,8 +947,39 @@
         const unavailable = original.prov && !list.some(provider => provider.id === original.prov)
           ? [[original.prov, '保留原設定（目前無法使用）']] : [];
         var chips = function (name, items, cur) { return '<div class="xm-chips" role="group">' + items.map(function (x) { return '<button type="button" class="xm-chip" data-xm="set" data-k="' + name + '" data-v="' + x[0] + '" aria-pressed="' + (String(x[0]) === String(cur)) + '">' + esc(x[1]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>'; };
+        let editor;
+        function agentSummary() {
+          if (!canEditAgent()) return '';
+          try {
+            const {config: c, stopped, paused} = agent.preferences(roleId);
+            if (stopped) return '所有角色已緊急停止';
+            if (!agent.active(c)) return c.until > 0 ? '授權已到期' : '尚未授權 · 設定工具與日常巡檢';
+            const hints = [agent.modes[c.mode] + '模式', c.grants.length + ' 項工具'];
+            if (c.patrol.length && c.mode !== 'guide') hints.push(paused ? '巡檢暫停' : '巡檢 ' + c.patrol.length + ' 項');
+            return hints.join(' · ');
+          } catch { return ''; }
+        }
+        function agentEntry() {
+          const text = agentSummary();
+          if (!text) return '';
+          return '<button type="button" class="xm-agent-entry" data-xm="agent">' +
+            '<span class="xm-agent-icon">' + ico('M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7l-1.7 1.7M14 11a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7l1.7-1.7') + '</span>' +
+            '<span>智能代理 <em>餘溫 Link</em><small>' + esc(text) + '</small></span>' +
+            ico('m9 6 6 6-6 6') + '</button>';
+        }
+        function updateAgent() {
+          const row = content.querySelector('[data-xm="agent"]');
+          if (!row) return;
+          const text = agentSummary();
+          hide(row, !text);
+          const summary = row.querySelector('small');
+          if (summary.textContent !== text) summary.textContent = text;
+          if (!text && editor) editor.dismiss();
+          else editor?.refresh();
+        }
         var paint = function () {
-          return '<div class="xm-peek"><b>聊天設定</b><p>' + esc(ch.name) + ' 跟你聊天時的方式。只影響這段聊天。</p></div>' +
+          return '<div class="xm-peek"><b>聊天設定</b><p>自訂 ' + esc(ch.name) + ' 跟你聊天時的方式。</p></div>' +
+            agentEntry() +
             '<label class="xm-fld" data-nickname>這位角色怎麼稱呼你（留空沿用個人資料）</label>' +
             '<div class="xm-sec">回覆風格</div>' + chips('mode', MODES, draft.mode) + lenClash(draft.mode) +
             // 文風（write-style.js）：寫成文章的回覆風格（面對面、小說、長篇）才會套用
@@ -981,7 +1027,38 @@
         el.setAttribute('aria-label','聊天設定');
         content.innerHTML = paint();
         content.removeAttribute('aria-busy');
+        if (lease) {
+          const unsubscribe = W.bindHost(() => {
+            updateAgent();
+            return agent.on(updateAgent);
+          });
+          el.agentDispose = () => { unsubscribe(); editor?.dispose(); editor = null; };
+          el.agentBack = () => {
+            if (!editor) return false;
+            editor.back();
+            return true;
+          };
+        }
         onAction = function (k, b) {
+          if (editor) return;
+          if (k === 'agent') {
+            b.disabled = true;
+            import('./chat-agent.mjs').then(({mountChatAgent}) => {
+              if (editor || !b.isConnected || content.inert || sheet !== el) return;
+              if (!canEditAgent()) return flash('角色或帳號已變更，請重新開啟設定');
+              editor = mountChatAgent({
+                el, content, actor: roleId, name: ch.name, valid: canEditAgent,
+                done(message) {
+                  editor = null;
+                  updateAgent();
+                  if (message) flash(message);
+                },
+              });
+            }).catch(() => {
+              if (sheet === el) flash('無法開啟智能代理，請重新載入後再試');
+            }).finally(() => { b.disabled = false; });
+            return;
+          }
           if (k === 'set' && b.getAttribute('data-k') === 'pro' && b.getAttribute('data-v') === 'more' && proLocked() && draft.pro !== 'more') { flash('「常常」（每天超過 4 次）是會員功能，開通會員（晨曦以上）就能用'); return; }
           if (k === 'set') { var key = b.getAttribute('data-k'), val = b.getAttribute('data-v'); draft[key] = key === 'ctx' ? +val : val; var sel = sheet.querySelector('[data-in="prov"]'); if (sel) draft.prov = sel.value; sheet.querySelector('.xm-card').innerHTML = paint(); mountName(sheet); return; }
           if (k === 'memfile' || k === 'memsum') { closeSheet(); W.go('MemFile.html#' + (k === 'memsum' ? 'sum&' : '') + 'c=' + encodeURIComponent(ch.id)); return; }

@@ -28753,6 +28753,29 @@ function sp(e) {
 function ab(e) {
   return e.db.all("SELECT * FROM plans ORDER BY active DESC, time").map(sp);
 }
+// Keep the Link reminder manager independent of the in-memory job queue.
+// It can deactivate only the exact pending, one-shot reminder on screen.
+function ywLinkPlans(e,c) {
+  c.header("Cache-Control","no-store");
+  const actor=c.req.query("actor");
+  if(!ywRoleIdentity(e).allowsLink(actor))return c.json({error:"角色無法使用"},404);
+  return c.json(e.db.all(`SELECT id,title,date,time FROM plans WHERE id GLOB 'pl_link_*'
+    AND active=1 AND character_id=? AND repeat='once' AND kind='message' ORDER BY date,time,id`,actor));
+}
+function ywLinkPlanChange(e,c,p) {
+  if(!ywRoleIdentity(e).allowsLink(p.characterId) || p.repeat!=="once" || p.kind!=="message" ||
+     p.title.length>80 || !htA(p,e.now()))return c.json({error:"請重新確認角色、時間與行程"},409);
+  if(p.active===false){
+    const old=typeof p.id==="string" && p.id.startsWith("pl_link_") &&
+      e.db.get("SELECT * FROM plans WHERE id=? AND active=1",p.id);
+    const existing=old && sp(old);
+    if(!existing || !["characterId","date","time","title","repeat","kind"].every(k=>existing[k]===p[k]))
+      return c.json({error:"行程已經變更，請重新確認"},409);
+    return c.json(FSA(e,{...existing,active:false}));
+  }
+  if(p.id!=null)return c.json({error:"請重新建立單次行程"},400);
+  return c.json(FSA(e,{...p,id:Ze("pl_link_")}));
+}
 function htA(e, A) {
   // The calendar accepts all-day plans. A blank or unreadable local
   // clock has no reminder time, including during startup and restore.
@@ -29706,7 +29729,13 @@ function ywRoleIdentity(e) {
     const rows=ywRoleReviewRows(e.db,entries.map(([id])=>id),false);
     return entries.filter(([id,record])=>matches(rows.get(id)?.scope,record));
   }
-  return Object.freeze({get,lease,matches,owned,owns:(id,record)=>matches(get(id),record)});
+  // The agent needs a revocable yes/no check, never the private profile.
+  function allowsLink(id) {
+    if(!id || typeof id!=="string" || gF || ywRestoreTransaction || !ywBurstCurrent(e))return false;
+    const ch=zA(e.db,id);
+    return !!ch && ch.kind!=="npc" && !ch.data.sandbox && ywRelOf(e,ch).dm;
+  }
+  return Object.freeze({get,lease,matches,owned,allowsLink,linkPaused:()=>ywPaused(e),owns:(id,record)=>matches(get(id),record)});
 }
 function ywForgetRoleSettings(db,id) {
   const keys=[
@@ -34941,7 +34970,16 @@ async function ywDaysRoute(e, c) {
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
 function ywLifeCalRoute(e, c) {
-  const q = c.req.query(), r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
+  const q = c.req.query();
+  if(q.view==="agent"){
+    const today=Ye(e.now()), preview=q.preview==="1";
+    const result=ywLifeCalendar(e,{from:today,to:today,src:"plan,reminder",open:true,all:true});
+    if(result.error)return c.json({error:result.error},result.status);
+    const due=result.items.filter(it=>!it.allDay && it.at>=result.now && it.at<=result.now+1800000).length;
+    const items=preview?result.items.slice(0,6).map(({at,allDay,title})=>({at,allDay,title})):[];
+    return c.json({total:result.total,due,items});
+  }
+  const r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
     weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts', totalOnly: q.summary === 'total' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
@@ -38543,9 +38581,11 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   r && e.db.setSetting(c1, e.now().getTime());
   ywSpaceAsk(t) && ywSpaceSet(e);
   const ywMn = ywMinorCheck(e, t);
+  const ywAgentCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !s && !tc2 && !wh2 &&
+    !xm2.fwd && !xm2.more && i==="text" && globalThis.WarmthAgent?.accept(a.members[0],t);
   const ywFlowCmd = xm2?.composer && a.type==="direct" && !r && !ywMn && !n && !tc2 && !wh2 && !xm2.fwd && !xm2.more && i==="text" &&
     /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
-  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...ywFlowCmd ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
+  const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...(ywFlowCmd || ywAgentCmd) ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
   // 一次傳好幾張：前面幾張各自成一則，最後一張帶著說的話、引用和操作編號；下面只跑一次回覆
   const ywPre = ywPk ? ywPk.slice(0, -1).map((x, k) => Et(e, { conversationId: A, sender: "user", content: x.url, kind: "image", meta: ywPm(x, k) })) : [];
   const C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...ywPk ? ywPm(ywPk.at(-1), ywPk.length - 1) : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I });
@@ -38572,7 +38612,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   }
   if (a.type === "direct" && !ywRelOf(e, zA(e.db, B.id)).dm) return C;   // 暫停互動、刪除好友、限制私聊：你的訊息留在聊天裡，TA 不回
   if (xm2?.fwdMore && !r) return C;
-  if (ywFlowCmd) {
+  if (ywFlowCmd || ywAgentCmd) {
     // A local, read-only pointer. Never put workflow data into a transcript
     // or trigger a second model reply to the same command.
     const valid = () => {
@@ -38582,6 +38622,12 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
       const meta=st(row?.meta,{});
       return row?.content===C.content && meta?.flowCommand && !meta?.recalled && !meta?.rejected;
     };
+    if (ywAgentCmd) {
+      const ref=globalThis.WarmthAgent.chat(B.id,t,valid);
+      if(ref && valid()) Et(e,{conversationId:A,sender:B.id,kind:"action",content:"智能代理",
+        meta:{noMem:e.now().getTime(),action:{type:"agent",ref,actor:B.id}}});
+      return C;
+    }
     globalThis.YWMcpAgent.runFlow(C,B.id,valid).then(ref=>{
       if (!ref || !valid() || !/^(draft|run)$/.test(ref.kind) || !/^[a-zA-Z0-9_-]{1,160}$/.test(ref.id)) return;
       Et(e,{conversationId:A,sender:B.id,kind:"action",content:ref.kind==="draft"?"工作流草稿":"工作流執行紀錄",
@@ -48566,6 +48612,26 @@ function zUA(e) {
       }
       return c.json(En(A.db).map(ch=>({...summary(ch),avatar:ch.avatar})));
     }
+    if (view==="agent") {
+      c.header("Cache-Control","no-store");
+      if(globalThis.YWIdn?.isCurrent?.()===false)return c.json({error:"已切換帳號"},409);
+      // Resolve the main room without exposing inbox previews or side branches.
+      const actor=c.req.query("actor");
+      if (actor!==undefined) {
+        const ch=actor && actor.length<=512 && zA(A.db,actor);
+        const allowed=ch && ch.kind!=="npc" && !ch.data.sandbox && ywRelOf(A,ch).dm;
+        return c.json({conversationId:allowed ? ywMainRow(A.db,actor)?.id || null : null});
+      }
+      // Apply the same temporary blocks and DM restrictions as private chat.
+      const roles=A.db.all(`SELECT id,name,json_extract(data,'$.blockedMe') AS bm,
+          json_extract(data,'$.rel') AS rel FROM characters WHERE kind<>'npc' AND
+        CASE WHEN json_valid(data) THEN NOT (COALESCE(json_extract(data,'$.blocked'),0)
+          OR COALESCE(json_extract(data,'$.sandbox'),0)) ELSE 0 END
+        ORDER BY pinned DESC,kind='official',created_at`)
+        .filter(row=>ywRelOf(A,{data:{blockedMe:st(row.bm,null),rel:st(row.rel,{})}}).dm)
+        .map(({id,name})=>({id,name}));
+      return c.json({roles,paused:ywPaused(A)});
+    }
     if (view==="library") {
       if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
       // 只核對已新增的社群角色。沿用收件匣順序，不回傳人設、訊息及關係。
@@ -49802,6 +49868,16 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       const ywCv = Xn(A.db, c.req.param("id"), "route");
       if (!ywCv) return c.json({error:"找不到對話"},404);
       if (ywCv.type === "direct" && zA(A.db, ywCv.members[0])?.data.blocked) return c.json({ error: "你已經把 TA 拉黑了，解除拉黑後才能傳訊息" }, 403);
+      // Reject unsafe or ambiguous Link commands before writing a transcript
+      // or sending attachments through the ordinary model conversation.
+      const raw=typeof E.text==="string" ? E.text.trim() : "";
+      if(!ywFw && /^\/代理(?:\s|$)/.test(raw) && !ywCrisisKind(raw)){
+        if(ywCv.type!=="direct" || d || ywFl || (E.kind && E.kind!=="text") || E.quoteId || E.quoteIds?.length ||
+            ywTouchCtx(E.touch) || ywWhOf(E.whisper) || !globalThis.WarmthAgent)
+          return c.json({error:"請在私聊中單獨輸入代理指令，不要附帶引用或檔案。"},400);
+        if(!globalThis.WarmthAgent.validText(raw))
+          return c.json({error:"請移除敏感資料。付款、驗證、刪除和訊息送出需由本人處理。"},400);
+      }
     }
     // 舊版 cid 及新版 operationId 指向同一個操作，先驗證權限，再比對原訊息。
     const ywCid = typeof E.cid==="string" && /^[a-zA-Z0-9_-]{8,64}$/.test(E.cid) ? E.cid : undefined;
@@ -50226,7 +50302,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.post("/api/life/daily/complete", async (c) => c.json(await NSA(A))), i.get("/api/life/journal", (c) => c.json(vSA(A, c.req.query("month") ?? (/* @__PURE__ */ new Date()).toISOString().slice(0, 7)))), i.put("/api/life/journal/:date", async (c) => {
     const E = await c.req.json();
     return RSA(A, c.req.param("date"), E.note ?? "", E.stickers), c.json({ ok: true });
-  }), i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.get("/api/life/days", (c) => ywDaysRoute(A, c)), i.post("/api/life/days", (c) => ywDaysRoute(A, c)), i.put("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.delete("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.get("/api/life/share", (c) => c.json(ywLifeShare(A))), i.put("/api/life/share", async (c) => {
+  }), i.get("/api/life/link-plans", (c) => ywLinkPlans(A,c)),
+  i.get("/api/life/plans", (c) => c.json(ab(A))), i.get("/api/life/calendar", (c) => ywLifeCalRoute(A, c)), i.get("/api/life/days", (c) => ywDaysRoute(A, c)), i.post("/api/life/days", (c) => ywDaysRoute(A, c)), i.put("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.delete("/api/life/days/:key", (c) => ywDaysRoute(A, c)), i.get("/api/life/share", (c) => c.json(ywLifeShare(A))), i.put("/api/life/share", async (c) => {
     const owner=ywSessionOwner(),epoch=Go(A),file=ywFileEpoch;
     const change=await c.req.json().catch(()=>null);
     if(!ywBurstCurrent(A) || owner!==ywSessionOwner() || epoch!==Go(A) || file!==ywFileEpoch || gF || ywRestoreTransaction)
@@ -50241,11 +50318,21 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
       return c.json({error:"使用中的身分已變更，請重新開啟計畫。"},409);
     if(!ywValidPlan(plan))return c.json({error:"請確認計畫名稱、角色、日期與時間。時間留空可建立全天計畫。"},400);
     if(!zA(A.db,plan.characterId))return c.json({error:"找不到計畫中的角色。"},404);
+    if(c.req.query('view')==='agent')return ywLinkPlanChange(A,c,plan);
     return c.json(FSA(A,plan));
   }), i.delete("/api/life/plans/:id", (c) => (xSA(A, c.req.param("id")), c.json({ ok: true }))), i.post("/api/life/plans/:id/done", async (c) => c.json(await GSA(A, c.req.param("id")))), i.get("/api/life/period", (c) => c.json(Vw(A))), i.get("/api/life/cycle-preview", (c) => c.json(ywCyclePreview(A, c.req.query("c") ?? ""))), i.post("/api/life/period", async (c) => (jSA(A, await c.req.json()), c.json(Vw(A)))), i.delete("/api/life/period/:id", (c) => (JSA(A, c.req.param("id")), c.json(Vw(A)))), i.post("/api/life/trackers", async (c) => {
     const E = await c.req.json();
     return c.json(YSA(A, E.kind === "workout" ? "workout" : "water", Number(E.value) || 1, E.note));
-  }), i.get("/api/life/wallet", (c) => c.json(Pw(A))), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
+  }), i.get("/api/life/wallet", (c) => {
+    if(c.req.query("view")!=="agent")return c.json(Pw(A));
+    c.header("Cache-Control","no-store");
+    if(globalThis.YWIdn?.isCurrent?.()===false)return c.json({error:"已切換帳號"},409);
+    const actor=c.req.query("actor"), ch=actor && actor.length<=512 && zA(A.db,actor);
+    if(!ch || ch.kind==="npc" || ch.data.sandbox || !ywRelOf(A,ch).dm)return c.json({error:"角色無法使用"},404);
+    const tx=A.db.all(`SELECT direction,amount,created_at AS createdAt FROM wallet_tx
+      WHERE character_id=? ORDER BY created_at DESC LIMIT 50`,actor);
+    return c.json({wallet:ch.wallet,tx});
+  }), i.get("/api/wallet/paid", (c) => c.json(Zf(A))), i.get("/api/wallet/paid/check", (c) => {
     const E = c.req.query("amountJiao");
     return c.json(teA(A, c.req.query("use") ?? "", E === void 0 ? void 0 : Number(E)));
   }), i.get("/api/pay", (c) => c.json(ypView(A))), i.get("/api/pay/tx", (c) => {

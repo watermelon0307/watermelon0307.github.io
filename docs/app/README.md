@@ -18,6 +18,7 @@
 
 | 文件 | 內容 |
 |---|---|
+| [warmth-agent.md](warmth-agent.md) | 在聊天設定管理智能代理與餘溫 Link 的授權、私聊指令、任務、巡檢及智能輸入 |
 | [remote.md](remote.md) | WARMTH Remote：TA 真的操作這台裝置（工具清單、每個平台做得到什麼、iPhone 用捷徑做） |
 | [gui-agent-phase2.md](gui-agent-phase2.md) | 還沒做的第二階段（只有 Android 才有意義）：替她在別的 App 裡點按 |
 | [build.md](build.md) | 在電腦上編譯、GitHub Actions 怎麼跑、固定簽章 |

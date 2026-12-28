@@ -1,0 +1,473 @@
+#agent {
+  --ink: #173b3b;
+  --sub: #536e6d;
+  --base: #f2f6f5;
+  --card: #fff;
+  --rule: #dce7e4;
+  --accent: #116c60;
+  --tint: #e2f3ee;
+  --danger: #aa3a38;
+  --warn: #fcece7;
+  font:
+    14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang TC',
+    'Noto Sans TC',
+    sans-serif;
+  color: var(--ink);
+  background: var(--base);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--wos-safe-top, env(safe-area-inset-top, 0));
+  isolation: isolate;
+}
+#agent *,
+#agent {
+  box-sizing: border-box;
+}
+#agent :where(h1, h2, h3, p, form) {
+  margin: 0;
+}
+#agent :where(button, select, input, textarea) {
+  color: inherit;
+  font: inherit;
+  min-width: 0;
+  max-width: 100%;
+  border: none;
+  background: transparent;
+}
+#agent button,
+#agent select,
+summary {
+  cursor: pointer;
+}
+#agent button {
+  border-radius: 14px;
+  min-height: 40px;
+  padding: 8px 13px;
+  font-weight: 600;
+  background: var(--tint);
+  color: var(--accent);
+}
+#agent button.primary {
+  background: var(--accent);
+  color: var(--card);
+}
+#agent button:active {
+  transform: scale(0.98);
+}
+#agent button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+#agent :focus-visible {
+  outline: 3px solid #e2a343;
+  outline-offset: 2px;
+}
+#agent :is(input:not([type='checkbox']), textarea, select) {
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  padding: 10px;
+  background: var(--card);
+  font-size: 16px;
+}
+#agent textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  min-height: 95px;
+  line-height: 1.6;
+}
+#agent textarea::placeholder,
+#agent input::placeholder {
+  color: var(--sub);
+  opacity: 0.85;
+}
+#agent input[type='checkbox'] {
+  width: 21px;
+  height: 21px;
+  flex: none;
+  accent-color: var(--accent);
+}
+#agent h1 {
+  font-size: 20px;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+}
+#agent header small,
+.kicker {
+  letter-spacing: 0.17em;
+  font:
+    600 10px/1.4 ui-monospace,
+    monospace;
+  letter-spacing: 0.15em;
+}
+#agent header,
+.identity,
+main,
+nav {
+  width: 100%;
+  max-width: 880px;
+  margin: auto;
+}
+#agent header,
+.identity,
+.line,
+.actions,
+nav,
+dialog form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#agent header {
+  padding: 15px 18px 8px;
+}
+#agent #back {
+  font: 32px/1 system-ui;
+  background: var(--card);
+  color: var(--ink);
+  padding: 0;
+  width: 40px;
+  border-radius: 50%;
+}
+#agent #stop,
+#agent .danger {
+  background: var(--warn);
+  color: var(--danger);
+}
+#agent #stop {
+  margin-left: auto;
+  font-size: 13px;
+  border-radius: 24px;
+}
+#agent #stop:before,
+.dot {
+  display: inline-block;
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: currentColor;
+  margin-right: 7px;
+}
+#agent .identity {
+  padding: 3px 20px 10px;
+  color: var(--sub);
+  font-size: 13px;
+}
+#agent .identity select {
+  flex: 1;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 7px 5px;
+  font-size: 15px;
+  border: 0;
+  background: transparent;
+}
+#agent #mode {
+  background: transparent;
+  padding: 4px;
+  min-height: 36px;
+}
+#agent main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 17px 32px;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+#agent nav {
+  background: var(--card);
+  justify-content: space-around;
+  gap: 0;
+  border-top: 1px solid var(--rule);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+#agent nav button {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  flex: 1;
+  padding: 7px 1px;
+  font-size: 12px;
+  color: var(--sub);
+  background: transparent;
+}
+#agent nav button[aria-current='page'] {
+  background: var(--tint);
+  color: var(--accent);
+}
+#agent svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#agent .hero {
+  position: relative;
+  background:
+    radial-gradient(ellipse at 85% 65%, #2b726e, transparent 60%), linear-gradient(130deg, #0c303a, #195855);
+  isolation: isolate;
+  color: #fff;
+  overflow: hidden;
+  border-radius: 25px;
+  padding: 21px 20px 19px;
+}
+#agent .hero svg {
+  position: absolute;
+  width: 186px;
+  height: 186px;
+  right: -24px;
+  top: -21px;
+  z-index: -1;
+  stroke: none;
+}
+#agent .hero h2 {
+  font-size: 27px;
+  font-weight: 550;
+  letter-spacing: 0.03em;
+  line-height: 1.4;
+  margin: 7px 0;
+}
+#agent .hero p {
+  color: #d2ece4;
+  font-size: 13px;
+  max-width: 64%;
+}
+#agent .kicker {
+  color: #aaf2da;
+}
+#agent .dot {
+  border-radius: 50%;
+  box-shadow: 0 0 10px #abffe3;
+}
+#agent h2 {
+  font-size: 21px;
+  line-height: 1.4;
+}
+#agent h3 {
+  font-size: 16px;
+}
+#agent .section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 21px 3px 10px;
+}
+#agent .section button {
+  padding: 3px 6px;
+  font-size: 13px;
+  min-height: 32px;
+  background: none;
+}
+#agent .panel,
+.grid button {
+  background: var(--card);
+  box-shadow:
+    0 4px 16px #13373505,
+    inset 0 0 0 1px var(--rule);
+  border-radius: 19px;
+  padding: 16px;
+  margin-top: 10px;
+}
+#agent .panel > * + * {
+  margin-top: 11px;
+}
+#agent .panel :is(p, small),
+#agent .sub,
+#agent small {
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 400;
+}
+#agent .panel p {
+  white-space: pre-line;
+  line-height: 1.65;
+}
+#agent .grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+#agent .grid button {
+  background: var(--card);
+  padding: 14px;
+  text-align: left;
+  color: var(--ink);
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  margin: 0;
+}
+#agent .grid svg {
+  color: var(--accent);
+  margin: 1px 0 6px;
+}
+#agent .grid strong {
+  font-size: 15px;
+}
+#agent .actions {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+#agent .actions button {
+  font-size: 13px;
+}
+#agent .line {
+  justify-content: space-between;
+  min-height: 36px;
+}
+#agent .line > span {
+  flex: 1;
+  min-width: 0;
+}
+#agent .line small {
+  display: block;
+}
+#agent .line + .line,
+#agent .step + .step {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+}
+#agent .tag {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+#agent .chips {
+  display: flex;
+  overflow: auto;
+  gap: 6px;
+  padding: 2px;
+}
+#agent .chips button {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+  min-height: 33px;
+  padding: 6px 11px;
+}
+#agent .command {
+  padding: 12px;
+}
+#agent .command textarea {
+  background: none;
+  border: 0;
+  padding: 5px;
+  min-height: 60px;
+  font-size: 16px;
+}
+#agent .command .line {
+  margin-top: 6px;
+}
+#agent .command button svg {
+  display: block;
+}
+#agent .command .line button:last-child {
+  margin-left: auto;
+}
+#agent .step {
+  display: grid;
+  gap: 4px;
+}
+#agent progress {
+  width: 100%;
+  height: 7px;
+  accent-color: var(--accent);
+}
+#agent .money {
+  font-size: 31px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+#agent .wide {
+  width: 100%;
+}
+#agent .empty {
+  padding: 25px 12px;
+  text-align: center;
+  color: var(--sub);
+}
+#agent summary {
+  font-weight: 600;
+  padding: 4px 0;
+}
+#agent dialog {
+  color: var(--ink);
+  border: 0;
+  background: var(--card);
+  width: min(360px, 90%);
+  border-radius: 22px;
+  padding: 22px;
+}
+#agent dialog p {
+  white-space: pre-wrap;
+  max-height: 50vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  margin: 16px 0;
+}
+#agent dialog form {
+  justify-content: flex-end;
+}
+#agent dialog::backdrop {
+  background: #09262485;
+}
+#agent aside {
+  position: fixed;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 12px 16px;
+  color: var(--card);
+  background: var(--ink);
+  border-radius: 14px;
+  z-index: 10;
+  pointer-events: none;
+}
+@media (min-width: 650px) {
+  #agent .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #agent .columns .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #agent .hero svg {
+    width: 240px;
+    height: 240px;
+    right: 0;
+    top: -45px;
+  }
+  #agent .columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 14px;
+  }
+  #agent nav {
+    border-radius: 20px 20px 0 0;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  #agent {
+    --ink: #e0eeeb;
+    --sub: #a4bdb9;
+    --base: #0d1e20;
+    --card: #172c2d;
+    --rule: #284343;
+    --tint: #20423f;
+    --accent: #88debf;
+    --warn: #492c2a;
+    --danger: #ffb1a4;
+    color-scheme: dark;
+  }
+}
