@@ -191,7 +191,7 @@
  #ctPanel h1{font-size:1.25rem;margin:0}
  .ctHeading small{display:none}
  .ctHeading,.ctHeadActions{gap:3px}
- .ctHeadActions button{font-size:.78125rem;padding:3px 8px}
+ .ctHeadActions button{font-size:.8125rem;padding:3px 8px}
  .ctHeadActions .ctLike{width:32px}
  #ctPanel .ctPhase{margin-top:6px;gap:4px}
  #ctStep{font-size:.625rem;padding-inline:6px}

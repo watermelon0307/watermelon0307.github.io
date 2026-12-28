@@ -1,5 +1,6 @@
 
 (() => {
+  window.BluuPacks?.panels?.();
   DB.init(); Album.init(); BluuModes.init(); Life.init(); BluuSpace.init(); window.BluuRhythm?.init(); Stage.bgm = DB.pref('bgm', false); if (Stage.bgm) Snd.tune = 'home'; const {tab, sub, arg} = UI.hashRoute(); UI.tab = tab; UI.sub = sub; UI.arg=arg; document.body.dataset.tab = tab; try { history.replaceState({ tab, sub, arg }, ''); } catch (e) { }
   hud(); UI.render(); DB.subs.push(k => { if (k === 'sync'||k?.startsWith('pref/vol_')||k==='pref/recentTools'||k?.startsWith('collect/')&&UI.tab!=='collection') return; if (Sheet.st.length && !Sheet.top().live) { Sheet.dirty = true; return; } UI.soft(); }); addEventListener('pagehide', DB.saveNow); addEventListener('visibilitychange', () => { if (document.hidden) { DB.saveNow(); if (Player.on && Player.phase !== 'pause' && Player.phase !== 'done') Player.toggle(); } });
   BluuBudget.observe();Stage.watch();

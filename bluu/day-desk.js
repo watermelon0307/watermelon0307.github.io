@@ -152,7 +152,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  const app=(k,edit=false,inFolder=false)=>{
    const item=byId(k);if(!item)return '';
    const name=label(k);
-   return h`<button class="dsApp" data-key="${k}" data-a="${edit?'dsPick:'+k:item.act}" aria-label="${edit?'調整'+item.n:item.n}"${attr('draggable',false)} title="${item.n}">
+   return h`<button class="dsApp" data-key="${k}" data-a="${edit?'dsPick:'+k:item.act}" aria-label="${edit?'調整'+item.n:item.n}"${attr('draggable',false)} title="${item.n}"${UI.tab==='home'?new Raw(' aria-description="長按可調整快捷應用"'):''}>
      <span class="dsArt">${icon(k)}</span><span>${name}</span>${edit?ic('more'):''}</button>`
  };
  const lensButton=()=>A.allowed('dayLens')?h`<button class="ico lensButton" type="button" aria-label="萬物相機" data-a="dyLens">${ic('camera')}</button>`:'';
@@ -186,7 +186,7 @@ const BluuDesk=window.BluuDesk=(()=>{
     const options=[...(Array.isArray(raw)?raw:[]),...defaults,'quick','find'];
     return [...new Set(options.filter(k=>typeof k==='string'&&Object.hasOwn(tiles,k)&&(!check||shown(k))))].slice(0,2)
  };
- function tile(k){
+ function tile(k,live=false){
    const d=new Date(),D=BluuDay,T=BluuTravel,secret=S.privateView(),date=today();
    const base=byId(k),art=base.picture||'dy_more',open=base.act;
    const simple=(label,p=art,act=open)=>h`<button data-tile-id="${k}" class="dsAI" data-a="${act}">
@@ -195,11 +195,40 @@ const BluuDesk=window.BluuDesk=(()=>{
       <span>${tiles[k]}</span><strong>${value}<small>${unit}</small></strong>
       <span>${detail}</span>${img(p)}</button>`;
    switch(k){
-     case 'agenda':return h`<button data-tile-id="agenda" class="dsCal" data-a="daSchedule:${date}">
+     case 'agenda':if(live===true){
+       const start=monday(date);
+       const key=secret?null:D.next();
+       return h`<div class="vwCalCard">
+         <button class="dsCal" data-tile-id="agenda" data-a="daSchedule:${date}">
+            <span>生活日曆 ${ic('right')}</span>
+            <strong><b>${pad2(d.getDate())}</b><small>${d.getMonth()+1}月・週${WD[d.getDay()]}</small></strong>
+            <span>${secret?'開啟日曆':key?D.words([key.time,key.n]):'今日事項'}</span>
+         </button>
+         <div class="vwDeskWeek" role="group" aria-label="本週日曆">
+          ${Array.from({length:7},(_,i)=>{
+            const stamp=T.shift(start,i);
+            return h`<button data-a="daSchedule:${stamp}" ${attr('aria-current',stamp===date?'date':null)} aria-label="${stamp} 星期${wdOf(stamp)}">
+              <small>${wdOf(stamp)}</small>${Number(stamp.slice(-2))}
+            </button>`
+          })}
+         </div>
+       </div>`
+     }
+     return h`<button data-tile-id="agenda" class="dsCal" data-a="daSchedule:${date}">
        <span>生活日曆</span>
        <strong>${pad2(d.getDate())}<small>星期${WD[d.getDay()]}</small></strong>
        <span>${secret?'開啟日曆':D.next()?.n||'查看今日事項'}</span></button>`;
-     case 'ask':return simple('問問布嚕','s_think');
+     case 'ask':if(live===true)return h`<div class="vwDeskAsk">
+       <button class="dsAI" data-tile-id="ask" data-a="${open}">
+         <span>布嚕 AI ${ic('vSpark')}</span><b>問問布嚕 ${ic('right')}</b>
+         ${img('s_think')}
+       </button>
+       <div class="vwDeskPrompt">
+        ${icoBtn('daVoice','mic','語音助手')}
+        ${shown('dayLens')?icoBtn('dyLens','camera','萬物相機'):''}
+       </div>
+     </div>`;
+     return simple('問問布嚕','s_think');
      case 'library':return simple('打開手帳','dy_journal');
      case 'health':return simple('照護工具','dy_health');
      case 'house':return simple('進入小屋','s_sit');
@@ -250,10 +279,10 @@ const BluuDesk=window.BluuDesk=(()=>{
  }
  ACTS.dsMonth=()=>{
    if(!shown('wallet'))return;
-   Object.assign(BluuDay.state('wallet'),{month:today().slice(0,7),book:'',account:'',q:'',filter:'',limit:32});
+   Object.assign(BluuDay.state('wallet'),{month:today().slice(0,7),book:'',account:'',q:'',filter:'',currency:'',limit:32});
    UI.go('days','wallet')
  };
- const widgets=c=>h`<div class="dsWidgets">${tilePair(c.pair,true).map(tile)}</div>`;
+ const widgets=c=>h`<div class="dsWidgets">${tilePair(c.pair,true).map(k=>tile(k,true))}</div>`;
 
  function desktop(){
    if(S.mode()!==state.mode){state.page=0;state.mode=S.mode();state.edit=false}
@@ -261,10 +290,10 @@ const BluuDesk=window.BluuDesk=(()=>{
    state.page=clamp(state.page,0,num-1);
    const view=list.slice(per*state.page,per*(state.page+1));
    const bar=c.bar.filter(shown);
-   return h`<div class="dsDesk${state.edit?' dsEditing':''}${c.clear?' dsGlass':''}" data-wall="${c.wall}">
+   return h`<div class="dsDesk${c.widgets?' vwHasWidgets':''}${state.edit?' dsEditing':''}${c.clear?' dsGlass':''}" data-wall="${c.wall}">
       ${c.photo&&!S.privateView()?h`<div class="dsWallpaper">${K.photo(c.photo)}</div>`:''}
       ${title2('OS','生活應用',controls())}
-      ${state.edit?h`<div class="dsHints">
+      ${state.edit?h`<div class="dsHints">${img('s_book')}
         ${btn('dsManage','加減應用','s sm','plus')}${btn('dsCreate','建資料夾','s sm','apps')}${btn('dsWall','桌布','s sm','photo')}
         <small>疊放建資料夾，靠邊可翻頁</small></div>`:c.widgets?widgets(c):''}
       <div class="dsArea">
@@ -301,7 +330,8 @@ const BluuDesk=window.BluuDesk=(()=>{
      ${f?h`${jump('dsCreate:'+id,'edit','名稱與內容',f.items.length+' 個應用')}
        <div class="dsApps">${f.items.filter(shown).map(k=>app(k))}</div>
        ${jump('dsMove:'+id+':x:split','apps','解散資料夾','應用會留在桌面')}`:
-     h`${bar?jump('dsMove:'+id+':x:add','apps','移到桌面'):c.bar.length<4?jump('dsMove:'+id+':x:dock','plus','加入常用列'):''}
+     h`${A.activeList().some(x=>x.id===id)?jump('apIsland:'+id,'home',A.shortcuts().includes(id)?'調整首頁位置':'放到首頁'):''}
+       ${bar?jump('dsMove:'+id+':x:add','apps','移到桌面'):c.bar.length<4?jump('dsMove:'+id+':x:dock','plus','加入常用列'):''}
        ${jump('dsCreate::'+id,'plus','新資料夾')}
        ${folders.map(d=>jump('dsMove:'+id+':'+d.id+':into','book','移到「'+d.title+'」'))}
        ${jump('dsMove:'+id+':x:hide','minus','從桌面移除','不會刪除紀錄')}`}`})
@@ -429,10 +459,10 @@ const BluuDesk=window.BluuDesk=(()=>{
  function mount(){
     if(!inDesk()){state.edit=false;return}
     const host=$('.dsDesk');if(!host)return;
-    host.addEventListener('contextmenu',e=>{
+    host.oncontextmenu=e=>{
       if(!e.target.closest('[data-key]'))return;
       e.preventDefault();if(e.pointerType==='mouse'&&!drag)ACTS.dsPick(e.target.closest('[data-key]').dataset.key)
-    });
+    };
     const pager=host.querySelector('.dsPages'),here=pager?.querySelector('[aria-pressed=true]');
     if(here&&pager.scrollWidth>pager.clientWidth){
        const rect=here.getBoundingClientRect();
@@ -440,7 +470,24 @@ const BluuDesk=window.BluuDesk=(()=>{
     }
     host.onpointerdown=down;
     host.onkeydown=e=>{
-      const b=e.target.closest('[data-key]');if(!b||!state.edit||!e.altKey)return;
+      const b=e.target.closest('[data-key]');if(!b||Sheet.top())return;
+      if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){
+         e.preventDefault();return ACTS.dsPick(b.dataset.key)
+      }
+      if(!state.edit&&!e.altKey&&!e.metaKey&&!e.ctrlKey){
+        const grid=b.closest('.dsPaged,.dsDock');if(!grid)return;
+        const cells=$$('button[data-key]',grid),i=cells.indexOf(b);
+        const n=grid.classList.contains('dsDock')?4:capacity()/3;
+        const j={ArrowRight:i+1,ArrowLeft:i-1,ArrowDown:i+n,ArrowUp:i-n,Home:0,End:cells.length-1}[e.key];
+        if(cells[j]){e.preventDefault();return cells[j].focus()}
+        const dir=e.key==='PageDown'?1:e.key==='PageUp'?-1:0;
+        const page=state.page+dir;
+        if(dir&&page>=0&&page<$$('.dsPages [aria-pressed]').length){
+          e.preventDefault();ACTS.dsPage(page);$('.dsPaged [data-key]')?.focus()
+        }
+        return
+      }
+      if(!state.edit||!e.altKey)return;
       const id=b.dataset.key,pg=e.key==='PageUp'||e.key==='PageDown';
       if(!pg&&!['ArrowLeft','ArrowRight'].includes(e.key))return;
       e.preventDefault();
@@ -546,5 +593,5 @@ const BluuDesk=window.BluuDesk=(()=>{
  },true);
  const size=matchMedia('(min-width: 820px)');
  size.addEventListener?.('change',()=>{if(inDesk()&&!Sheet.top()){cancel();UI.render()}});
- return {enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
+ return {resting:()=>!state.edit&&!drag,enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
 })();

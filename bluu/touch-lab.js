@@ -187,7 +187,7 @@ const BluuTouch=window.BluuTouch=(()=>{
      this.previous=this.event;
      if(this.previous){this.previous.held=false;this.previous.fade=this.previous.w}
      this.event=act;
-     if(lab())this.detailSide=act.sd;
+     if(lab()){this.detailSide=act.sd;this.cards?.remember(act)}
      this.history.push({part,kind,name,ctx,count,variant:v});
      if(this.history.length>16)this.history.shift();
      if(lab())this.group=groups.findIndex(g=>piece.i>=g[1]&&piece.i<g[2]);
@@ -623,7 +623,7 @@ const BluuTouch=window.BluuTouch=(()=>{
    },
    // Use one actor and one live WebGL stage for all tabs in the lab.
    customGesture:true,
-   label(){return '點部位互動，拖曳背景旋轉'},
+   label(){return Life.noGL?'布嚕動作圖卡':'點部位互動，拖曳背景旋轉'},
    mount(){
      this.clear();this.group=0;this.part='head';this.kind='tap';this.reply='摸摸布嚕';
      this.original={...DB.pref('wear',{})};this.localWear=null;this.trial=false;
@@ -636,7 +636,7 @@ const BluuTouch=window.BluuTouch=(()=>{
    },
    rebind(){this.display();window.BluuTouchBook?.display()},
    leave(){this.clear();window.BluuTouchBook?.left();this.closeUp=false;BluuStudio.rate=1;document.body.classList.remove('petCloseUp');this.trial=false;this.reply='摸摸布嚕';this.part='head';this.group=0},
-   overlay(){return h`<div class="petTop">
+   overlay(){if(Life.noGL)return this.cards.overlay();return h`<div class="petTop">
       ${window.BluuTouchBook?.backControl()||h`<button class="petReturn" data-a="go:house" aria-label="回到小屋">${ic('left')}小屋</button>`}
       ${this.closeUp?h`<div class="petSig" id="petZoomLabel"><span>${get(this.part).name}特寫</span><button class="petSwap" hidden data-a="petSwapSide" aria-label="切換左右">${ic('swap')}</button></div>`:h`<button class="petSig petReactionBook" data-a="openTouchBook">${ic('book')}觸摸圖鑑</button>`}
       <div class="petTools"><button class="petCircle" data-a="petCloset" aria-label="試衣間">${ic('shirt')}</button>
@@ -649,12 +649,13 @@ const BluuTouch=window.BluuTouch=(()=>{
     </div>${this.closeUp?this.detailBar():''}<span class="petGuide">輕觸布嚕 · 滑動空白處轉向</span>`},
    chips(){
      const [,start,end]=groups[this.group];
-     return h`<div class="petPills" aria-label="選擇部位">${zones.slice(start,end).map(p=>h`<button data-a="petPiece:${p.id}" aria-pressed="${String(p.id===this.part)}">${p.name}</button>`)}</div>`
+     return h`<div class="petPills" data-parts="${end-start}" role="group" aria-label="選擇部位">${zones.slice(start,end).map(p=>h`<button data-a="petPiece:${p.id}" aria-pressed="${String(p.id===this.part)}">${p.name}</button>`)}</div>`
    },
    page(){
+     if(Life.noGL)return this.cards.page();
      return h`<section class="petPanel">
       <div class="petStatus">
-       <div class="petCircle mark">${ic('paw')}</div>
+       <button class="petCircle mark" data-a="petRecent" aria-label="最近反應與收藏" title="最近反應與收藏">${ic('paw')}</button>
        <div class="petCaption"><small>目前互動 <b id="petPart">${get(this.part).name}</b><i id="petOperation"></i></small>
         <h1 aria-live="polite" id="petReply">${this.reply}</h1></div>
        <div><i id="petCount" hidden></i><button class="petAgain" data-a="petRepeat">${ic('swap')}再摸一次</button></div>
@@ -672,11 +673,12 @@ const BluuTouch=window.BluuTouch=(()=>{
        <button id="petStyle" data-a="petStyle">${ic('shirt')}${this.trial?'還原穿搭':'試穿探險裝'}</button>
        <button class="petStop" data-a="petStop">${ic('stop')}停止</button>
       </div>
-      <p class="petTips">${ic('heart')}<span>揉臉或輕拉耳尖，左右以布嚕為準</span></p>
+      <button class="petTips" data-a="petRecent">${ic('heart')}<span>查看最近反應與最愛</span>${ic('right')}</button>
      </section>`
    },
    display(){
      if(!lab()||!$('#petChips'))return;
+     if(Life.noGL){UI.render();return}
      this.feedback();
      $('#petReply').textContent=this.reply;
      $('#petPart').textContent=get(this.part).name;
@@ -715,7 +717,9 @@ const BluuTouch=window.BluuTouch=(()=>{
      this.display()
    },
    choose(id,variant,preferred,take){
-     if(!lab()||!Stage.ok||!parts[id])return;
+     if(!lab()||!parts[id])return;
+     if(Life.noGL)return this.cards.byPart(id);
+     if(!Stage.ok)return;
      if(get(id).i>=19&&!(id==='coat'?W.outfit.coat:id==='hat'?W.outfit.hat:W.outfit.back==='backpack'))this.style(true);
      if(this.closeUp)BluuStudio.paused=false;
      const shared=id==='foot'||id==='eye';
@@ -730,6 +734,7 @@ const BluuTouch=window.BluuTouch=(()=>{
  function kindsWork(k){return !['free','chef','coach','sleep'].includes(k)}
  Object.assign(ACTS,{
    petGroup:id=>{
+     if(Life.noGL)return T.cards.byPart(zones[groups[+id][1]].id);
      T.group=clamp(+id,0,groups.length-1);
      T.display()
    },
@@ -749,9 +754,11 @@ const BluuTouch=window.BluuTouch=(()=>{
      T.style(!T.trial)
    },
    petPiece:id=>T.choose(id),
+   petRecent:()=>T.cards.recent(),
    petRepeat:()=>window.BluuTouchBook?.current?BluuTouchBook.play(BluuTouchBook.at):T.choose(T.part),
    petRandom:()=>T.choose(pick(zones.filter(p=>p.id!==T.part)).id),
    petStop:()=>{
+     if(Life.noGL)return;
      if(T.closeUp)T.track(false);
      T.clear(); BluuStudio.rate=1;
      if(Brain.cur?.o.tag==='pet')Brain.cancelAction();

@@ -302,11 +302,13 @@ async function resolveForm(f){
 function pins(c){return Object.hasOwn(idx,c?.key)?idx[c.key]:[]}
 // Resolve only reviewed names in a known city. A private address, approximate
 // textual match or coordinates invented by a provider cannot become a pin.
-const offline=window.BluuTravelLandmarks||{},cached=new Map();
+const cached=new Map();
+// The WOS bundle loads the city-specific pins with the travel panels.
+// Never cache the empty fallback while a panel download is pending.
 const keyOf=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s·’'.,‐\-–—]/gu,'').replaceAll('臺','台');
 const aliasOf=pin=>[pin.n,...(pin.aliases||[])];
 function catalog(c){
- const key=c?.key,base=pins(c);
+ const key=c?.key,base=pins(c),offline=window.BluuTravelLandmarks||{};
  const entry=Object.hasOwn(offline,key)?offline[key]:null;
  if(entry&&(c.cc!==entry[0]||!coord(c.lat,c.lng)||distance(c,{lat:entry[1],lng:entry[2]})>3))return {list:[],byName:new Map()};
  if(!entry)return {list:base,byName:new Map(base.map(x=>[keyOf(x.n),x]))};
@@ -350,7 +352,10 @@ function matches(pin,q){
  const s=keyOf(q);
  return !s||[...aliasOf(pin),pin.area,pin.kind].some(n=>keyOf(n).includes(s))
 }
-const coverage={cities:Object.keys(offline).length,points:Object.values(offline).reduce((s,x)=>s+x[3].length,0)};
+const coverage={
+ get cities(){return Object.keys(window.BluuTravelLandmarks||{}).length},
+ get points(){return Object.values(window.BluuTravelLandmarks||{}).reduce((s,x)=>s+x[3].length,0)}
+};
 function browse(c){return links[c?.key]||links[c?.cc]}
 function ref(c,kind=''){return links[c?.key+kind]||links[c?.cc+kind]||links[kind]||browse(c)}
 function distance(a,b){

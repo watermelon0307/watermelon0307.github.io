@@ -81,7 +81,7 @@
  const steps=(p=work())=>T.dates(p).map(d=>[d,day(d)+'　'+areaName(p,d)]);
  const mini=x=>h`<p class="trBrief"><time>${x.d.slice(5).replace('-','.')} · ${x.t||'待定'}</time> <b>${x.n}</b>${x.kind?h`<small>${x.kind}</small>`:''}</p>`;
  const nofile=['','不連結'];
- const who=p=>[['','未分配'],...p.members.map(m=>[m.id,m.n])];
+ const who=J.who;
  function addStop(p=work(),x=null,preset={}){
   const has=!!x,d=x?.d||current(p),last=byDay(p,d).filter(x=>x.t).at(-1),t=last?T.hm(T.minutes(last.t)+last.dur+30):'09:00';
   x=x||T.slot(d,t,'',60,'自由探索',{city:areaName(p,d),...preset});

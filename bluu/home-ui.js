@@ -32,18 +32,18 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  const tabs=(list,active,action,css='')=>h`<div class="hmTabs ${css}">${list.map(([k,n,icon])=>h`<button type="button" data-a="${action}:${k}" aria-pressed="${active===k}">${icon?ic(icon):''}${n}</button>`)}</div>`;
  const mode=(sub=UI.sub)=>sub==='room'?'room':sub==='fit'?'size':'shelf';
  const title=(sub=UI.sub)=>{
-    const [k,n,en,,icon]=slots[sub],back=k==='fit'||k==='shop';
+    const [k,n,en,,icon]=slots[sub],back=k==='fit'||k==='shop',emptyBox=['item','box'].includes(k)&&!all(k).length;
     return h`<header class="hmTitle">
-      ${back?icoBtn(k==='fit'?jumpTo('size'):jumpTo('stock'),'left',k==='fit'?'回尺寸庫':'回生活用品櫃'):''}
+      ${back?icoBtn(k==='fit'?jumpTo('size'):jumpTo('stock'),'left',k==='fit'?'回尺寸庫':'回生活用品櫃'):icoBtn('bk:apps','left','回到應用','vwBack')}
       <div><small>BLUU ${en}</small><h1>${n}</h1></div>
-      ${k==='room'?icoBtn('hmNew:item','plus','新增物品'):k==='fit'?icoBtn('hmMeasure','hmRuler','比較設定'):btn('hmNew:'+k,'新增','sm','plus')}
+      ${emptyBox?'':k==='room'?icoBtn('hmNew:item','plus','新增物品'):k==='fit'?icoBtn('hmMeasure','hmRuler','比較設定'):btn('hmNew:'+k,'新增','sm','plus')}
       ${icoBtn('hmKit','more','收納工具')}
     </header>`
  };
  function menu(){
    const active=UI.sub==='fit'?'size':UI.sub==='shopping'?'stock':UI.sub;
    return h`<div class="hmMenu" role="group" aria-label="切換收納工具">
-    ${[['','找東西'],['room','房間'],['box','箱子'],['stock','用品'],['dates','效期'],['size','尺寸']].map(([s,n])=>h`<button data-a="${jumpTo(s)}" aria-pressed="${s===active}">${img(identity(slots[s][3]))}<span>${n}</span></button>`)}
+    ${[['','找東西'],['room','房間'],['box','箱子'],['stock','用品'],['dates','效期'],['size','尺寸']].map(([s,n])=>h`<button data-a="${jumpTo(s)}" aria-pressed="${s===active}">${img(s==='box'?'dy_storebox':identity(slots[s][3]))}<span>${n}</span></button>`)}
    </div>`
  }
  function finder(st,ph,scan=true){
@@ -123,10 +123,14 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
     ask2('刪除'+labels[k]+'？','將移除「'+x.n+'」與這筆紀錄的附件和歷史。'+(k==='item'?'已連結的文件和尺寸會保留。':''),'刪除',()=>attempt(()=>{H.remove(k,x);result('已刪除這筆'+labels[k],'all')}))
  };
  const pickRoom=(st,items=all('item'),k='item')=>{
-   const opts=K.uniq(items.map(H.roomOf));
+   const opts=K.uniq(items.map(H.roomOf)),areas=k==='item'&&st.room?K.uniq(items.filter(x=>H.roomOf(x)===st.room).map(H.areaOf)):[];
+   // A box can move while the filter is open. Keep the selected location
+   // visibly selected until the person clears or changes it.
+   if(st.room&&!opts.includes(st.room))opts.unshift(st.room);
+   if(st.area&&!areas.includes(st.area))areas.unshift(st.area);
    return h`<div class="hmRooms"><select aria-label="按房間篩選" data-c="hmRoomFilter">${K.opts([['','全部房間'],...opts],st.room)}</select>
-   ${st.area?h`<button data-a="hmRoomFilter:">${st.area} ${ic('x')}</button>`:''}
-   ${st.box?h`<button data-a="hmClearBox">${get('box',st.box)?.n} ${ic('x')}</button>`:''}</div>`
+   ${areas.length?h`<select aria-label="按家具篩選" data-c="hmByArea">${K.opts([['','全部家具'],...areas],st.area)}</select>`:''}
+   ${st.box?h`<button data-a="hmClearBox">${get('box',st.box)?.n||'清除箱子'} ${ic('x')}</button>`:''}</div>`
  };
  const paginate=(p,w=false)=>p.pages>1?h`<div class="hmPager">${icoBtn('hmSheet:-1','left','上一組')}<span>第 ${p.page+1} 組 · 共 ${p.pages} 組</span>${icoBtn('hmSheet:1','right','下一組')}</div>`:'';
  const visible=(k,list,st=scope(),count=6)=>{
@@ -147,26 +151,26 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  function summary(k='item'){
     const st=scope(),q=st.q;
     if(k==='item'){
-      const search=H.findWhat(q)||q;
+      const test=H.matcher('item',H.findWhat(q)||q);
       const list=all(k).filter(x=>(!st.filter||st.filter==='packed'&&!!x.box||st.filter===x.status)&&(!st.room||H.roomOf(x)===st.room)&&(!st.area||H.areaOf(x)===st.area)&&(!st.box||x.box===st.box)
-      &&matches(search,x.n,x.alias,H.location(x),path(x),x.code,x.note,x.barcode,x.who));
+      &&test(x));
       return visible(k,list,st)
     }
-    if(k==='box')return visible(k,all('box').filter(x=>(!st.room||st.room===H.roomOf(x))&&(!st.filter||x.sealed)&&matches(q,x.n,x.code,path(x),x.note,kids(x).map(y=>y.n))),st);
+    if(k==='box'){
+      const test=H.matcher('box',q);
+      return visible(k,all(k).filter(x=>(!st.room||st.room===H.roomOf(x))&&(!st.filter||x.sealed)&&test(x)),st)
+    }
     if(k==='room'){
-      const src=all('item').concat(all('box'));
-      const rooms=K.uniq(src.map(H.roomOf));
-      const room=rooms.includes(st.room)?st.room:rooms[0]||'';
-      const groups=K.uniq(src.filter(x=>H.roomOf(x)===room).map(H.areaOf));
-      const items=groups.map((n,i)=>{
-        const id='f'+i,allHere=x=>H.roomOf(x)===room&&H.areaOf(x)===n;
-        return {id,n,design:n,items:all('item').filter(allHere),boxes:all('box').filter(allHere)}
-      });
+      const {items,rooms,room}=H.rooms(st.room);
+      if(st.focus&&st.furniture)st.focus=room===st.where?items.find(x=>x.n===st.furniture)?.id||'':'';
       return {...visible('room',items,st),rooms,room}
     }
     return renderers[k].summary(st)
  }
- const more=(k,n,desc,act)=>K.empty(slots[subOf(k)][4],n,desc,act||'hmNew:'+k,'新增'+labels[k]);
+ const more=(k,n,desc,act)=>h`<section class="hmFirst">
+   <div><h2>${n}</h2><p>${desc}</p>${btn(act||'hmNew:'+k,'新增'+labels[k],'sm','plus')}</div>
+   ${img(k==='box'?'dy_box':'dy_storebox')}
+   </section>`;
  const filterEmpty=()=>K.empty('search','找不到符合的紀錄','試試看名稱、別名或存放位置。','hmReset','清除篩選');
  const listView=(k)=>{
    const st=scope(),p=summary(k),items=all(k),box=k==='box';
@@ -175,10 +179,15 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
       ${tabs(box?[['','所有箱子'],['sealed','已封箱']]:[['','全部'],['in','已收好'],['loan','借出'],['lost','尋找中'],['out','隨身'],['packed','裝箱'] ],st.filter,'hmFilter')}
      </div>`:''}
      ${items.length?head2((box?'箱子':'我的物品')+' · '+p.total,box?'hmBatch':'hmLocate',box?'批次裝箱':'查找標籤'):''}
-     ${block(p,k,items.length?filterEmpty():more(k,box?'先建立一個收納箱':'先記下第一件物品',box?'設定位置和箱號，就能把多件物品一起移入。':'點空格或拍照記下位置，下次直接問布嚕。'))}
+     ${block(p,k,items.length?filterEmpty():more(k,box?'先建立一個收納箱':'先記下第一件物品',box?'設定箱號，一次移入多件物品':'拍下位置，下次直接問布嚕'))}
      ${box?row(btn('hmBoxesCSV','裝箱明細','s sm','paper'),btn('hmReader','掃描箱號','s sm','scan')):row(btn('hmNew:box','新增收納箱','s sm','hmBox'),btn('hmBulk','批次登記','s sm','layers'))}
     `
  };
+ function inside(group){
+    const limit=scope().inside||16,total=group.items.length+group.boxes.length;
+    return h`${group.boxes.slice(0,limit).map(x=>entry('box',x))}${group.items.slice(0,Math.max(0,limit-group.boxes.length)).map(x=>entry('item',x))}
+      ${total>limit?btn('hmMoreInside','顯示更多 · '+(total-limit),'s sm wide','down'):''}`
+ }
  function roomView(){
    const p=summary('room');
    if(!p.rooms.length)return K.empty('hmRoom','讓布嚕畫出你的房間','登記物品和位置，建立收納地圖','hmNew:item','新增物品');
@@ -187,7 +196,7 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
     <div class="hmPlaces">${p.slice.map((u,i)=>h`<button data-a="hmPlace:${u.id}" aria-pressed="${p.focus===u}"><b>${i+1}</b><span>${u.n}<small>${u.items.length} 件 · ${u.boxes.length} 箱</small></span></button>`)}</div>
     ${paginate(p)}
     ${p.focus?h`${head2(p.focus.n,'hmNewFor','加入這裡')}<section class="hmStack">
-      ${p.focus.boxes.map(x=>entry('box',x))}${p.focus.items.map(x=>entry('item',x))}</section>`:row(btn('hmNewFor','加入這間房','s sm','plus'))}
+      ${inside(p.focus)}</section>`:row(btn('hmNewFor','加入這間房','s sm','plus'))}
     `
  }
  const plan=()=>{
@@ -212,7 +221,11 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
     if(!main())return;
     const region=$('#hmResults');
     if(!region)return UI.render();
+    const node=document.activeElement,inside=region.contains(node);
+    const key=inside?node.dataset.a||node.dataset.c:'',tabs=$$('.hmTabs',region).map(list=>list.scrollLeft);
     region.innerHTML=val(results(slots[UI.sub][0]));fillPhotos();
+    $$('.hmTabs',region).forEach((el,i)=>{if(tabs[i])el.scrollLeft=tabs[i]});
+    if(key)$$('[data-a],[data-c]',region).find(el=>(el.dataset.a||el.dataset.c)===key)?.focus({preventScroll:true});
     if(board.active)board.sync();
     if(BluuShowcase.page()===board)BluuShowcase.overlay()
  }
@@ -220,15 +233,17 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
     Object.assign(scope(),{focus:'',page:0},p);refresh()
  }
  ACTS.hmRoomFilter=q=>change({room:q,area:'',box:''});
+ ACTS.hmByArea=q=>change({area:q,box:''});
+ ACTS.hmMoreInside=()=>{const s=scope();s.inside=(s.inside||16)+16;refresh()};
  ACTS.hmClearBox=()=>change({box:''});
  ACTS.hmSheet=n=>turn(+n);
- ACTS.hmPlace=id=>{const p=summary('room');if(!p.list.some(x=>x.id===id))return;scope().focus=id;refresh()};
+ ACTS.hmPlace=id=>{const p=summary('room'),x=p.list.find(x=>x.id===id);if(!x)return;Object.assign(scope(),{focus:id,furniture:x.n,where:p.room,inside:16});refresh()};
  ACTS.hmNewFor=()=>{const p=summary('room');editors.item(null,'','',{room:p.room,at:p.focus?.n})};
  ACTS.hmSearch=s=>change({q:s});
  ACTS.hmFilter=k=>change({filter:k});
  ACTS.hmReset=()=>{states[UI.sub]=undefined;UI.render()};
- const footer=k=>row(btn('hmKit','收納工具','sm s','hmBox'),btn('go:apps','全部應用','sm s','apps'));
- const prompts={item:'護照放在哪裡、別名或位置',box:'搜尋箱號、物品或位置',stock:'用品、品牌、存放位置',shop:'購物項目或品牌',date:'文件、發行單位或期限',size:'名稱、類別或型號'};
+ const footer=k=>k==='item'&&!all('item').length?jump('hmReader','scan','讀取物品標籤','掃描條碼或輸入箱號'):'';
+ const prompts={item:'物品、別名或位置',box:'搜尋箱號、物品或位置',stock:'用品、品牌、存放位置',shop:'購物項目或品牌',date:'文件、發行單位或期限',size:'名稱、類別或型號'};
  const html=sub=>{
    const k=slots[sub][0];
    if(k==='fit'&&!renderers.fit?.available())return h`<section class="hmPage">${title()}${menu()}${K.empty('hmRuler','需要完整的寬、深、高','先記下物品與空間尺寸。','hmNew:size','新增尺寸')}</section>`;
@@ -239,7 +254,7 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  };
  for(const s of Object.keys(slots))PAGES['storage'+(s?'-'+s:'')]=()=>html(s);
  function alertRow(){
-    const due=H.dueList(),low=all('stock').filter(x=>!x.closed&&+x.q<=+x.low&&!due.some(y=>y.id===x.id));
+    const due=H.dueList(),listed=new Set(due.map(y=>y.id)),low=all('stock').filter(x=>!x.closed&&+x.q<=+x.low&&!listed.has(x.id));
     if(!due.length&&!low.length)return '';
     return jump('hmAlerts','hmDue','借還、效期與補充',text(due.length?due.length+' 筆期限':'',low.length?low.length+' 項用品待補':''))
  }
@@ -292,7 +307,19 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
    return a.length?[a.slice(0,4).map(x=>x.n+' · '+location(x)).join('\n'),a.slice(0,4).map(x=>[x.n,'hmView:item:'+x.id]),'emo_confused']:
     [t?'在這台裝置上沒有找到相符的物品。':'想找哪件物品呢？',[['找東西','go:storage'],['新增物品','hmNew:item']],'emo_confused']
  };
- BluuFind.add('storage','收納',terms=>['item','box','date','size','stock','shop'].filter(k=>BluuApps.allowed(({item:'storage',box:'storageBox',date:'expires',size:'sizes',stock:'supplies',shop:'supplies'})[k])).flatMap(k=>all(k).filter(x=>k!=='stock'||!Vault.locked('skin')||!(x.cat==='護膚'||x.beauty||BluuSkin.isBeauty(x))).map(x=>
-   BluuFind.result(labels[k],slots[subOf(k)][4],x.n,searchTitle(k,x),()=>view(k,x.id),text(x.alias,x.note,x.code,x.barcode,k==='item'?path(x):'',k==='item'?terms.filter(q=>H.findWhat(q)&&matches(H.findWhat(q),x.n,x.alias)).join(' '):'')))));
+ BluuFind.stream('storage','收納',function*(terms){
+   const keys={item:'storage',box:'storageBox',date:'expires',size:'sizes',stock:'supplies',shop:'supplies'};
+   const lookups=terms.map(t=>[t,H.findWhat(t)]).filter(([,key])=>key);
+   for(const [k,tool] of Object.entries(keys)){
+      if(!BluuApps.allowed(tool))continue;
+      const lock=k==='stock'&&Vault.locked('skin');
+      for(const x of all(k)){
+         if(lock&&(x.cat==='護膚'||x.beauty||BluuSkin.isBeauty(x)))continue;
+         const hint=k==='item'?lookups.filter(([,q])=>matches(q,x.n,x.alias)).map(([t])=>t).join(' '):'';
+         yield BluuFind.result(labels[k],slots[subOf(k)][4],x.n,searchTitle(k,x),()=>view(k,x.id),
+             text(x.alias,x.note,x.code,x.barcode,k==='item'?path(x):'',hint))
+      }
+   }
+ });
  return {scope,states,labels,slots,subOf,main,jumpTo,safe,get,all,renderers,editors,openers,addons,identity,artwork,tiny,tabs,title,menu,finder,entry,selectItem,highlight,history,line,detailTop,details,trash,editFoot,pics,picker,chosen,save,result,attempt,view,paginate,visible,block,filterEmpty,board,refresh,change,summary,ask,alerts,alertRow,safeId:resolveId}
 })();

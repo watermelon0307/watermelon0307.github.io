@@ -110,13 +110,27 @@ const BluuVolume=window.BluuVolume=(()=>{
 /* Public files are owned by the scoped Bluu service worker. The private
    single file contains everything and never tries to control another app. */
 (()=>{
+ // Keep the original aggregate key for older service workers during a rolling update.
  const choices={
-   clay:['3D 料理與食材','dy_kitchen'],rooms:['擴充小屋','dy_box'],objects:['玩具與布置','dy_pet'],
-   market:['食材與料理圖片','dy_shopping'],sound:['自然音景與料理音效','dy_night'],
-   map:['旅行地圖與城市','dy_travel'],scanner:['相機掃碼','dy_camera'],
-   reader:['本機文字辨識','dy_papers'],clinics:['醫療院所與標籤','dy_health'],skin:['護膚品與成分','dy_skin']
+   clay:['3D 料理與食材','dy_kitchen','小屋與廚房'],market:['食材與料理圖片','dy_shopping','小屋與廚房'],
+   stills:['料理劇場圖解','dy_bento','小屋與廚房'],
+   rooms:['擴充小屋','dy_box','小屋與廚房'],objects:['玩具與布置','dy_pet','小屋與廚房'],
+   sound:['音景與料理音效','dy_night','小屋與廚房'],
+   journey:['旅行手帳與地標','dy_travel','外出與工具'],map:['旅行地圖與城市','dy_world','外出與工具'],
+   scanner:['相機掃碼','dy_camera','外出與工具'],reader:['本機文字辨識','dy_papers','外出與工具'],
+   skin:['護膚品與成分','dy_skin','外出與工具'],
+   clinics:['醫療院所與標籤','dy_health','醫療名冊'],
+   clinic_pack:['藥品標籤','hf_kit','醫療名冊'],
+   clinic_cn:['中國','hf_file','醫療名冊'],clinic_hospital:['中國台灣','hf_file','醫療名冊'],
+   clinic_jp:['日本','hf_file','醫療名冊'],clinic_kr:['韓國','hf_file','醫療名冊'],clinic_us:['美國','hf_file','醫療名冊']
  };
  const sizes=n=>n>=1e6?(n/1e6).toLocaleString('zh-TW',{maximumFractionDigits:1})+' MB':Math.ceil(n/1000)+' KB';
+ const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
+ const todo=x=>x.have<x.count,kept=x=>x.have>0;
+ const filters=['全部','已儲存','待下載'];
+ const visible=o=>o.items.filter(x=>o.filter===1?kept(x):o.filter===2?todo(x):true);
+ const marked=o=>o.items.filter(x=>o.chosen.has(x.part));
+ const flag=b=>b?new Raw('disabled'):'';
  const alive=o=>o&&!o.closed&&Sheet.top()===o;
  const show=(o,text)=>{
     o.msg=text;
@@ -127,6 +141,7 @@ const BluuVolume=window.BluuVolume=(()=>{
     o.busy=true;o.failure=false;
     const tick=op==='remove'?'移除中':op==='get'?'下載中':'計算中';
     show(o,tick+'…');
+    if(alive(o)&&o.items.length)Sheet.refresh()
     let channel,t;
     try{
        const reg=await navigator.serviceWorker.getRegistration('./');
@@ -144,10 +159,11 @@ const BluuVolume=window.BluuVolume=(()=>{
        });
        const a=items.filter(x=>Object.hasOwn(choices,x.part)&&['count','have','bytes','held'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0));
        o.items=Object.keys(choices).map(id=>a.find(y=>y.part===id)).filter(Boolean);
-       show(o,'已存 '+sizes(a.reduce((n,x)=>n+x.held,0))+' · 僅計選用素材')
+       if(op!=='list'){o.chosen.clear();o.picking=false;o.foot=null}
+       show(o,op==='list'?'僅計選用素材':op==='get'?'已儲存離線副本':'已移除所選副本')
     }catch(e){
        o.failure=true;
-       show(o,e.message==='busy'?'另有素材處理中，請稍後更新':op==='list'?'素材清單尚未就緒':'未完成，請更新清單')
+       show(o,e.message==='busy'?'另有素材處理中，請稍後更新':op==='list'?'素材清單尚未就緒':op==='get'?'下載中斷，請更新後重試':'未完成，請更新清單')
     }finally{
        o.busy=false;clearTimeout(t);channel?.port1.close();
        if(alive(o)){
@@ -156,38 +172,96 @@ const BluuVolume=window.BluuVolume=(()=>{
     }
  };
  const view=(o,x)=>{
-    const done=x.have===x.count;
+    const done=!todo(x),selected=o.chosen.has(x.part);
     const [n,p]=choices[x.part];
-    const note=done?'已下載 · '+sizes(x.bytes):x.have?sizes(x.held)+' / '+sizes(x.bytes):sizes(x.bytes);
-    return h`<div class="volPart">${img(p)}
-      <div><b>${n}</b><small>${note}</small></div>
-      ${done?'':icoBtn('volPart:get:'+x.part,'download','下載'+n)}
-      ${x.have?icoBtn('volPart:remove:'+x.part,'trash','移除'+n):''}</div>`
+    const note=done?'已儲存 · '+sizes(x.bytes):x.have?sizes(x.held)+' / '+sizes(x.bytes):sizes(x.bytes);
+    const id=x.part,entry=h`${img(p)}<div><b>${n}</b><small>${note}</small></div>`;
+    if(o.picking)return h`<button class="volPart" data-a="volToggle:${id}" aria-pressed="${selected}" ${flag(o.busy)}>
+      ${entry}<i>${selected?ic('check'):''}</i></button>`;
+    return h`<div class="volPart">${entry}
+      ${done?'':icoBtn('volPart:get:'+id,'download','下載'+n)}
+      ${x.have?icoBtn('volPart:remove:'+id,'trash','移除'+n):''}</div>`
+ };
+ const offline=o=>{
+    const all=sum(o.items,'bytes'),held=sum(o.items,'held');
+    const pts=visible(o),groups=new Set(pts.map(x=>choices[x.part][2]));
+    return h`<section class="volSpace">
+      <div class="volTop"><b>離線素材</b>${btn('volRefresh','更新','g sm')}</div>
+      <div class="volInfo">
+        <div class="volFigure" style="--done:${all?360*held/all:0}deg" aria-hidden="true">${img('dy_box')}</div>
+        <div><small>已儲存</small><strong>${sizes(held)}</strong>
+         <span>共 ${sizes(all)} · ${o.items.filter(x=>!todo(x)).length} / ${o.items.length} 組</span></div>
+      </div>
+      <small id="volStatus" role="status">${o.msg}</small>
+    </section>
+    ${!o.items.length?'':h`<div class="volTabs">
+       <div role="group" aria-label="顯示素材">${filters.map((n,i)=>h`<button data-a="volFilter:${i}" aria-pressed="${o.filter===i}" ${flag(o.busy)}>${n}</button>`)}</div>
+       ${o.items.some(x=>x.part==='journey')?h`<button class="volPick" data-a="volPick" aria-pressed="${o.picking}" ${flag(o.busy)}>${o.picking?'取消':'選取'}</button>`:''}
+    </div>
+    <div class="volList" aria-busy="${o.busy}">
+      ${!pts.length?BluuKit.quiet(o.filter===2?'已全部儲存':'這裡還沒有素材'):''}
+      ${[...groups].map(k=>h`<section><h3>${k}</h3>
+        ${pts.filter(x=>choices[x.part][2]===k).map(x=>view(o,x))}
+      </section>`)}
+    </div>
+    ${BluuKit.quiet('移除副本會保留個人資料')}`}`
  };
  const main=o=>h`<div class="dyDetails volPanel">
-    <div class="dySummary">${img('dy_box')}<div><b>這台裝置</b>
-       <small>${BluuSpace.privateView()?'已隱藏生活摘要':'生活紀錄 '+BluuDay.index().rows.length.toLocaleString('zh-TW')+' 筆'}</small>
-       <small>${DB.base?.includes('"pref/spaceLifePages":')?'大量紀錄已分段壓縮':'生活資料優先存本機'}</small></div>
-    </div>
-    ${BluuKit.quiet('壓縮不含加密，照片另存','lock')}
-    ${jump('sealedBackup','lock','建立加密備份','可包含照片與附件')}
-    ${o.can?h`<div class="volTop"><b>離線素材</b>${btn('volRefresh','更新清單','g sm')}</div>
-       <small id="volStatus" role="status">${o.msg}</small>
-       <div class="dyStack">${o.items.map(x=>view(o,x))}</div>
-       ${BluuKit.quiet('再次開啟時會按需下載')}
-       ${BluuKit.quiet('不會移除基本角色或個人資料')}`:
-       BluuKit.quiet(location.protocol==='file:'||window.BLUU_ASSETS?'單檔素材無需另外下載':'素材管理可在餘溫使用')}
- </div>`;
+    ${o.can?offline(o):BluuKit.quiet(location.protocol==='file:'||window.BLUU_ASSETS?'單檔素材無需另外下載':'素材管理可在餘溫使用')}
+    <section class="volLocal">
+      <h3>這台裝置</h3>
+      <small>${BluuSpace.privateView()?'已隱藏生活摘要':'生活紀錄 '+BluuDay.index().rows.length.toLocaleString('zh-TW')+' 筆'}</small>
+      <small>${DB.base?.includes('"pref/spaceLifePages":')?'大量紀錄已分段壓縮':'生活資料優先存本機'}</small>
+      ${BluuKit.quiet('壓縮不含加密，照片另存','lock')}
+      ${jump('sealedBackup','lock','建立加密備份','可包含照片與附件')}
+    </section></div>`;
+ const actions=o=>{
+    const a=marked(o),held=sum(a,'held'),left=sum(a.filter(todo),'bytes')-sum(a.filter(todo),'held');
+    return h`<div class="volActions"><small role="status">已選 ${a.length} 組</small>
+      <button class="btn s" data-a="volMany:remove" ${flag(!held||o.busy)}>移除<small>${sizes(held)}</small></button>
+      <button class="btn" data-a="volMany:get" ${flag(!left||o.busy)}>下載<small>${sizes(left)}</small></button>
+    </div>`
+ };
  ACTS.volPanel=()=>{
-    const o={volume:true,protected:true,title:'儲存管理',can:!!window.BluuShell?.offline,msg:'',items:[],body:()=>main(o),onClose:()=>{o.closed=true}};
+    const o={volume:true,protected:true,title:'儲存管理',can:!!window.BluuShell?.offline,msg:'',items:[],
+       filter:0,picking:false,chosen:new Set(),body:()=>main(o),onClose:()=>{o.closed=true}};
     Sheet.open(o);if(o.can)get(o)
  };
- ACTS.volRefresh=()=>{const o=Sheet.top();if(o?.volume&&o.can)get(o)};
- ACTS.volPart=(op,key)=>{
-    const o=Sheet.top();if(!o?.volume||!o.can||!['remove','get'].includes(op))return;
-    if(o.busy)return toast('素材處理中');
-    const item=o.items.find(x=>x.part===key);if(!item||!Object.hasOwn(choices,key))return;
+ const owner=()=>{const o=Sheet.top();return o?.volume&&o.can&&!o.busy?o:null};
+ ACTS.volRefresh=()=>{const o=owner();if(o)get(o)};
+ ACTS.volFilter=k=>{
+    const o=owner();if(!o||!filters[+k])return;
+    o.filter=+k;
+    const y=$('#modal .body'),inset=$('.volTabs')?.offsetTop||0;
+    if(y)y.scrollTop=Math.min(y.scrollTop,inset);
+    Sheet.refresh()
+ };
+ ACTS.volPick=()=>{
+    const o=owner();if(!o)return;
+    o.picking=!o.picking;o.chosen.clear();o.foot=o.picking?()=>actions(o):null;Sheet.refresh()
+ };
+ ACTS.volToggle=k=>{
+    const o=owner();if(!o?.picking||!visible(o).some(x=>x.part===k))return;
+    if(!o.chosen.delete(k))o.chosen.add(k);
+    Sheet.refresh()
+ };
+ function prompt(o,op,items){
+    if(!['get','remove'].includes(op))return;
     const remove=op==='remove',verb=remove?'移除':'下載';
-    ask2(verb+choices[key][0]+'？',remove?'只清除離線副本，下次使用需要連線':'素材大小約 '+sizes(item.bytes),verb,()=>{if(alive(o))get(o,op,key)})
+    const todoList=items.filter(remove?kept:todo),ids=todoList.map(x=>x.part);
+    if(!ids.length)return;
+    const label=ids.length===1?choices[ids[0]][0]:ids.length+' 組素材';
+    const held=sum(todoList,'held'),bytes=remove?held:sum(todoList,'bytes')-held;
+    const apply=()=>{if(owner()===o)get(o,op,ids.length===1?ids[0]:ids)};
+    Sheet.open({title:verb+label+'？',body:()=>h`<div class="volConfirm">
+      <b>${remove?'移除約 ':'新增約 '}${sizes(bytes)}</b>
+      ${ids.length<2?'':h`<ul>${ids.map(k=>h`<li>${choices[k][0]}</li>`)}</ul>`}
+      ${remove?BluuKit.quiet('只移除離線副本，個人資料會保留'):BluuKit.quiet('大小以解壓後的檔案估算')}
+      ${remove?BluuKit.quiet('再次開啟時需要連線'):''}
+    </div>`,foot:()=>h`${btn('close','取消','s')}${btn('yes2',verb)}`,yes:apply})
+ }
+ ACTS.volMany=op=>{const o=owner();if(o?.picking)prompt(o,op,marked(o))};
+ ACTS.volPart=(op,key)=>{
+    const o=owner();if(o&&!o.picking)prompt(o,op,o.items.filter(x=>x.part===key))
  };
 })();

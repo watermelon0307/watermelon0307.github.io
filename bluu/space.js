@@ -73,14 +73,14 @@ const BluuSpace=window.BluuSpace=(()=>{
     ${Sheet.st.some(d=>d.panelKey==='home')?'':jump('apSettings','tune','卡片、快捷與導覽')}
     ${Sheet.st.some(d=>d.panelKey==='modules')?'':jump('spaceModules','layers','管理工具')}
     ${btn('spaceReset','還原本模式預設值','g wide sm')}`,foot:()=>btn('close','完成','wide','check')};
-   Sheet.open(o)
+   Sheet.open(o);window.BluuAppearance?.prime()
  }
  function repaint(){
    apply(true);if(UI.tab==='home'&&Stage.ok)Stage.env(1);UI.render();Sheet.refresh()
  }
  ACTS.spaceChoose=id=>{if(Object.hasOwn(profiles,id)){DB.setPref('space',id);Life.editing=false;repaint()}};
  ACTS.spaceReset=()=>ask2('還原這個模式？','只重設這個模式的外觀和排列','還原',()=>{
-    for(const k of ['island','nav2','mini','mute','board','background','still','sceneFraction','tracking','fastLogs','desktop','timeSlots'])DB.del('pref',keyOf(k));
+    for(const k of ['island','nav2','mini','mute','board','background','dayTint','still','sceneFraction','tracking','fastLogs','desktop','timeSlots'])DB.del('pref',keyOf(k));
     repaint()
  });
  ACTS.spaceTint=id=>{if(Object.hasOwn(themes,id)){set('background',id);repaint()}};
@@ -105,7 +105,7 @@ const BluuSpace=window.BluuSpace=(()=>{
    vital:['生理數據','hf_pulse','log2:vital','記下量測結果']
  };
  const tracked=()=>{const ids=get('tracking');return Array.isArray(ids)&&ids.length?ids.filter(k=>Object.hasOwn(daily,k)):['med','water','sleep']};
- function tasks(){
+ function tasks(inBrief=false){
    const day=today(),hide=privateView();
    const list=tracked().filter(k=>visible(k)).map(k=>{
       const [name,im,cmd,intro]=daily[k];
@@ -129,7 +129,7 @@ const BluuSpace=window.BluuSpace=(()=>{
    });
    const known=list.filter(x=>!x.locked&&x.planned);
    const checked=known.filter(x=>x.done).length;
-   return h`<div class="dayTitle"><h2>今日事項</h2>${known.length?h`<span class="dayCount" aria-label="已記錄 ${checked} 項，共 ${known.length} 項">${known.length===list.length?checked+' / '+known.length:checked?'已記錄 '+checked+' 項':'尚未記錄'}</span>`:''}
+   return h`<div class="dayTitle"><h2>${inBrief===true?'日常照護':'今日事項'}</h2>${known.length?h`<span class="dayCount" aria-label="已記錄 ${checked} 項，共 ${known.length} 項">${known.length===list.length?checked+' / '+known.length:checked?'已記錄 '+checked+' 項':'尚未記錄'}</span>`:''}
      <button class="dayAdd" data-a="quick">${ic('plus')}快速紀錄</button></div>
     <div class="dayStack">${list.length?list.map(x=>h`<div class="dayTask" data-kind="${x.k}">
       <button data-a="${x.resume?x.cmd:'go:health:'+x.k}" class="dayLead">${img(x.im)}<span>${x.name}<small>${x.more}</small></span></button>
@@ -158,8 +158,10 @@ const BluuSpace=window.BluuSpace=(()=>{
  function greeting(){
    const d=new Date(),name=profiles[mode()][0],mini=get('mini');
    return h`<header class="greeting spaceTop">
-    <div class="spaceMark"><h1>bluu.</h1><span>${d.getMonth()+1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}</span></div>
-    <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('down')}</button>
+    <div class="spaceMark">${BluuView.wordmark()}
+     <button class="vwDate" data-a="dyBrief" title="查看本週">${d.getMonth()+1} 月 ${d.getDate()} 日<span> · 星期${WD[d.getDay()]}</span>${ic('right')}</button>
+    </div>
+    <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('vCaret')}</button>
     ${icoBtn('apGlobal','search','全域搜尋')}${icoBtn('apSettings','tune','自訂首頁')}
     ${mini&&visible('travel')?icoBtn('mini','expand','展開小屋'):''}
    </header>`
@@ -168,7 +170,7 @@ const BluuSpace=window.BluuSpace=(()=>{
    return window.BluuDesk?.home()||h`${head2('生活應用','go:apps','全部應用')}${BluuApps.shortcutRow()}`
  }
  function scene(){
-   return h`${icoBtn('mini','minus','收合小屋','roomMini')}<button class="enter" data-a="go:house">${ic('expand')}進入小屋</button>`
+   return h`<button class="roomMini" data-a="mini" aria-label="收合小屋" title="收合小屋">${ic('home')}<span>布嚕的小屋</span>${ic('vCaret')}</button><button class="enter" data-a="go:house">進入小屋${ic('vArrow')}</button>`
  }
  // If a custom bar omits Journal, Home or the first remaining button
  // keeps the same long-press action, announced in the navigation editor.

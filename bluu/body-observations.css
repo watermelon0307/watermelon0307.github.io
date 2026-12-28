@@ -14,7 +14,7 @@
 .obCanvas .modelBox.noGPU img{height:100px}
 .obTurns{display:flex;justify-content:stretch;gap:2px;padding:3px;background:#ffffff91;border-radius:20px}
 .obTurns button{text-align:center;justify-content:center;font-size:.875rem;font-weight:690;flex:1;border-radius:19px;color:#496882;min-height:36px;transition:background .2s,color .2s}
-.obTurns button[aria-pressed=true]{background:#5988b7;color:white;box-shadow:0 2px 6px #42689920}
+.obTurns button[aria-pressed=true]{background:#4a76a3;color:white;box-shadow:0 2px 6px #42689920}
 .obRead{padding:6px 5px}
 .obRead small,.obTitle small{font-size:.75rem;letter-spacing:.08em;font-weight:720;color:#50739a}
 .obRead h2,.obTitle h2{margin:4px 0;font-size:23px;line-height:1.35;letter-spacing:.04em;color:#314e6b}

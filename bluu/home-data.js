@@ -14,11 +14,47 @@ const BluuHome=window.BluuHome=(()=>{
  const unitsOpt=Object.entries(uLabels);
  const mm=(n,u)=>+(Number(n)*units[u]).toFixed(6);
  const convert=(n,from,to)=>+(mm(n,from)/units[to]).toPrecision(14);
- const compare=(x,y)=>String(x).localeCompare(String(y),'zh-TW',{numeric:true});
+ const compare=new Intl.Collator('zh-TW',{numeric:true}).compare;
  const sort=(a,b)=>b.updated-a.updated||compare(a.n,b.n);
  const last=items=>items.slice(-1)[0];
  const get=(k,id)=>Object.hasOwn(tables,k)&&T.validId(id)?DB.get(tables[k],id):undefined;
- const all=(k)=>DB.all(tables[k]).filter(v=>v&&T.validId(v.id)&&typeof v.n==='string').sort(sort);
+ const read=k=>DB.all(tables[k]).filter(v=>v&&T.validId(v.id)&&typeof v.n==='string').sort(sort);
+ // Index only movable goods. A box change invalidates the inherited path,
+ // searchable text and room groups even if no item itself was edited.
+ let saved;
+ const reset=()=>{saved=null};
+ addEventListener('pagehide',reset);
+ addEventListener('bluu:covered',reset);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()});
+ function places(){
+    const a=DB.version(tables.item),b=DB.version(tables.box);
+    if(saved&&saved.a===a&&saved.b===b)return saved;
+    const item=saved?.a===a?saved.item:read('item'),box=saved?.b===b?saved.box:read('box');
+    const packed=new Map(),rooms=new Map(),docs=new WeakMap();
+    for(const key of ['items','boxes']){
+       for(const x of key==='items'?item:box){
+          const parent=look(x),name=parent.room||'未分房間',area=parent.at||'未分家具';
+          let room=rooms.get(name);
+          if(!room)rooms.set(name,room=new Map());
+          let group=room.get(area);
+          if(!group){
+             group={id:'f'+room.size,n:area,design:area,items:[],boxes:[]};
+             room.set(area,group)
+          }
+          group[key].push(x);
+          if(key==='items'&&x.box){
+             const list=packed.get(x.box);
+             if(list)list.push(x);else packed.set(x.box,[x])
+          }
+       }
+    }
+    return saved={a,b,item,box,packed,rooms,docs}
+ }
+ const all=k=>k==='item'||k==='box'?places()[k].slice():read(k);
+ function rooms(chosen){
+    const map=places().rooms,rooms=[...map.keys()],room=map.has(chosen)?chosen:rooms[0]||'';
+    return {rooms,room,items:[...(map.get(room)?.values()||[])]}
+ }
  const values=(v,m=200)=>String(v??'').trim().slice(0,m);
  const lines=s=>K.uniq(String(s||'').split(/[\n、]/g).map(t=>values(t,128))).slice(0,70);
  const fmt=n=>Number(n).toLocaleString('zh-TW',{maximumFractionDigits:9});
@@ -66,12 +102,27 @@ const BluuHome=window.BluuHome=(()=>{
  const look=(x,box=null)=>x?.box?(box&&x.box===box.id?box:get('box',x.box)||x):x;
  const roomOf=x=>look(x)?.room||'未分房間';
  const areaOf=x=>look(x)?.at||'未分家具';
- const kids=b=>all('item').filter(x=>x.box===b.id);
+ const kids=b=>(places().packed.get(b.id)||[]).slice();
  const fold=(v)=>clean(v).replace(/[,，、。\s]/g,'');
  const matches=(s,...a)=>{
+  if(!s)return true;
   const list=clean(s).split(/\s+/).filter(Boolean),hay=fold(a.flat(Infinity).join(' '));
   return !list.length||list.every(t=>hay.includes(fold(t)))
  };
+ function matcher(k,q){
+   const terms=clean(q).split(/\s+/).filter(Boolean).map(fold);
+   if(!terms.length)return ()=>true;
+   const {docs,packed}=places();
+   return x=>{
+      if(!docs.has(x)){
+         const a=k==='item'?[x.n,x.alias,location(x),path(x),x.code,x.note,x.barcode,x.who]:
+           [x.n,x.code,path(x),x.note,...(packed.get(x.id)||[]).map(y=>y.n)];
+         docs.set(x,fold(a.join(' ')))
+      }
+      const hay=docs.get(x);
+      return terms.every(t=>hay.includes(t))
+   }
+ }
  const listEvents=(v)=>Array.isArray(v.events)?v.events:[];
  function event(v,what,why='',where='',time=Date.now()){
    return {...v,events:[...listEvents(v),{what,why,where,time}].slice(-480),updated:time}
@@ -170,5 +221,5 @@ const BluuHome=window.BluuHome=(()=>{
     if(/^[a-z0-9._ -]{2,71}$/i.test(s))return ['item','box','stock'].flatMap(k=>all(k).filter(x=>[x.code,x.barcode].some(v=>clean(v)===clean(s))).map(x=>({k,x})));
     return []
  }
- return {tables,types,stat,sections,docs,cats,stockCats,units,uLabels,unitsOpt,mm,convert,sort,last,get,all,values,lines,clean,findWhat,text,stamp,days,dueLabel,checkDate,addMonths,dateDraft,address,path,location,look,roomOf,areaOf,kids,matches,listEvents,event,solid,dim,sizeText,compareSize,sizeCaption,expires,countLeft,dueList,finder,fmt,put,commit,remove,dropPhotos,uuid,resolve,valid,tableName}
+ return {rooms,matcher,tables,types,stat,sections,docs,cats,stockCats,units,uLabels,unitsOpt,mm,convert,sort,last,get,all,values,lines,clean,findWhat,text,stamp,days,dueLabel,checkDate,addMonths,dateDraft,address,path,location,look,roomOf,areaOf,kids,matches,listEvents,event,solid,dim,sizeText,compareSize,sizeCaption,expires,countLeft,dueList,finder,fmt,put,commit,remove,dropPhotos,uuid,resolve,valid,tableName}
 })();

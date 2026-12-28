@@ -130,3 +130,10 @@ const BluuTheaterBook=(()=>{
  return {list,styles,stages,pots,tools,plateNames,get,at,match,compose:(data,mix)=>mix?dish(...data,mix):null}
 })();
 window.BluuTheaterBook=BluuTheaterBook;
+
+// The shared object also owns the recipe clock, buttons and 2D fallback.
+// Attach the world-space director to this same identity on a theater visit.
+const BluuCooking=window.BluuCooking={
+ active:false,customGesture:true,mode:'film',time:0,rate:1,playing:false,
+ friend:false,assets:new Map(),frames:0,targets:[]
+};

@@ -45,11 +45,12 @@
  const page=s=>{
     C.keepSelected('.skPage .hmTabs');
     const active=tabs.find(([k])=>k===s)||tabs[0],top=!s;
-    return h`<section class="skPage">
+    return h`<section class="skPage${top?' scHome':''}">
       <div class="skHead">${icoBtn(top?'go:health':route(''),'left',top?'健康中心':'肌膚研究所')}
         <div><small>BLUU SKIN</small><h1>${top?'肌膚研究所':active[1]}</h1></div>
+        ${top?BluuView.curtain():''}
         ${s==='shelf'?btn('skProduct','入櫃','sm','plus'):s==='find'||s==='inci'?icoBtn('skSources','info','資料來源'):icoBtn('skPrivacy','lock','隱私設定')}
-        ${top||s==='diary'?btn('skAdd','記錄','sm','plus'):''}
+        ${(top&&!Health.hidden('skin'))||s==='diary'?btn('skAdd','記錄','sm','plus'):''}
        </div>
        <nav class="hmTabs skTabs" aria-label="肌膚照護">${tabs.map(([k,n,icn])=>h`<button aria-pressed="${s===k}" data-a="${route(k)}">${ic(icn)}${n}</button>`)}</nav>
        ${view[s]()}
@@ -61,14 +62,18 @@
     ${x.closed?tag('已用完'):x.favorite?ic('heart'):''}${ic('right')}</button>`;
  const morning=()=>state.morning||(new Date().getHours()>=5&&new Date().getHours()<15?'am':'pm');
  const hero=()=>{
-    const items=products(),n=dates().filter(d=>d.left<=d.span).length;
-    return h`<button class="skHero" data-a="${route('shelf')}">
-       <div><h2>3D 梳妝台</h2>
-        <p>${items.length?items.length+' 件用品'+(n?' · '+n+' 項期限提醒':''):'整理日常保養品'}</p>
-        <span>去看看 ${ic('right')}</span></div>
-       <aside aria-hidden="true">${['toner','jar','dropper'].map(key=>img('hm_'+key))}</aside>
-     </button>`
+    const privateMode=BluuView.withheld(),n=privateMode?0:products().length;
+    const due=n&&dates().filter(d=>d.left<=d.span).length;
+    return h`<section class="scHero">
+      <button class="scOpen" data-a="${route('shelf')}">
+        <div><h2>3D 梳妝台</h2><p>${n?n+' 件保養品':'整理日常保養品'}</p>
+          <span>打開梳妝台 ${ic('right')}</span></div>
+         ${img('dy_dresser')}
+      </button>
+      ${due?h`<button class="scReview" data-a="skSoon">${ic('cal')}有 ${due} 件需確認期限 ${ic('right')}</button>`:''}
+    </section>`
  };
+ ACTS.skSoon=()=>{reset();state.filter='due';action('shelf')};
  const privacy=()=>jump('skPrivacy','safePin','相片與隱私',Vault.locked('skin')?'肌膚日記已上鎖':Vault.has('skin')?'肌膚日記已解鎖':'可用密碼保護紀錄和相片');
  const basics=[
     ['洗臉時怎麼做比較舒服？','微溫水輕洗，乾淨毛巾輕拍，避免搓揉','https://www.aad.org/public/everyday-care/skin-care-basics/care/face-washing-101'],
@@ -83,21 +88,29 @@
    ${quiet('照片只在本機比較，不上傳或評分','photo')}
    ${jump('go:safe','lock','個人資料保險庫','可另外保管私人原始照片')}`});
  view['']=()=>{
-   const locked=Vault.locked('skin'),logs=allRows().slice(0,3);
-   return h`<div class="skColumns"><div>
-      ${hero()}
-      <div class="skQuick">${[['skScan','scan','掃條碼'],['skRead','paper','讀標示'],[route('inci'),'book','查成分'],['skWish','heart','願望清單']].map(([a,i,n])=>h`<button data-a="${a}">${ic(i)}${n}</button>`)}</div>
-      ${B.plans?.overview?.()||''}
+   const locked=Vault.locked('skin'),masked=BluuView.withheld();
+   const available=!Health.hidden('skin'),logs=available&&!locked&&!masked?allRows().slice(0,3):[];
+   const quick=[['skScan','scan','掃條碼'],['skRead','paper','讀標示'],[route('inci'),'book','查成分'],['skWish','heart','願望清單']];
+   return h`<div class="skColumns scMain"><div>
+     ${hero()}
+     <div class="skQuick scQuick">${quick.map(([a,i,n])=>h`<button data-a="${a}">${ic(i)}${n}</button>`)}</div>
+     ${masked?h`<section class="bkMasked">${ic('vHide')}<b>照護摘要已隱藏</b>${btn('vwPeek','暫時顯示','s sm')}</section>`:B.plans.overview()}
+    </div>
+    <div>
+     ${available&&!masked?h`${head2('最近的觀察',route('diary'),'日誌')}
+       ${locked?C.gate('skin'):logs.length?Health.list(logs):h`<section class="scEmpty">
+          ${img('hm_mirror')}<div><b>肌膚感覺如何？</b><small>記下感受與使用的產品</small></div>
+          ${icoBtn('skAdd','plus','新增觀察')}
+        </section>`}`:''}
+     <div class="skMenu scMenu">
+       ${jump(route('compare'),'compare','私人相冊','並排比較照片')}
+       ${jump(route('report'),'pulse','階段回顧','感受與產品紀錄')}
+       ${jump(route('find'),'search','找產品','搜尋品牌與成分')}
+       ${jump('skBasics','book','照護小筆記','清潔與日常保養')}
      </div>
-     <div>
-      ${head2('最近的觀察',route('diary'),'日誌')}
-      ${locked?C.gate('skin'):logs.length?Health.list(logs):h`<section class="skNoDiary">
-        ${img('hm_mirror')}<div><b>今天的感受如何？</b><p>記下部位、感受與用過的產品。</p>${btn('skAdd','新增觀察','s sm','edit')}</div>
-       </section>`}
-      <div class="skMenu">${jump(route('compare'),'compare','私人相冊','並排看兩張照片，切換紋理與色彩')}
-       ${jump(route('report'),'pulse','階段回顧','產品歷史、感受與就醫摘要')}
-       ${jump('skBasics','book','日常照護小筆記')}${privacy()}</div>
-     </div></div>`
+     ${BluuApps.allowed('daily')?jump('go:routine','dailyCare','日常照護','口腔、用眼與洗浴'):''}
+     ${privacy()}
+    </div></div>`
  };
  function shelfContents(){
     const p=list(),x=p.focus;

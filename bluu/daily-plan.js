@@ -134,10 +134,10 @@
         ${!r&&d===today()?btn('dcToggle:rest:'+x.id,rest?'恢復':'休息','s sm'):''}
       </div>`
  };
- const todayList=(d=today(),page='')=>{
+ const todayList=(d=today(),page='',limit=Infinity)=>{
     const list=dayList(d,page);
-    const content=slots.map(k=>list.filter(x=>x.slot===k)).filter(v=>v.length);
-    return content.length?h`<section class="dcList">${content.map(a=>a.map(x=>rowFor(x,d)))}</section>`:''
+    const content=slots.flatMap(k=>list.filter(x=>x.slot===k));
+    return content.length?h`<section class="dcList">${content.slice(0,limit).map(x=>rowFor(x,d))}</section>`:''
  };
  const swap=(from,to)=>{
     const all=plans(),left=all.findIndex(x=>x.id===from),right=all.findIndex(x=>x.id===to);

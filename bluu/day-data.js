@@ -258,7 +258,8 @@ const BluuDay=window.BluuDay=(()=>{
  function next(){
    if(S.privateView())return;
    const list=planned(),hm=nowHM();
-   return list.find(x=>x.time&&x.time>=hm)||list.find(x=>!x.time)||list[0]
+   return list.find(x=>x.kind==='agenda'&&x.time&&x.time<=hm&&x.end>hm)
+      ||list.find(x=>x.time&&x.time>=hm)||list.find(x=>!x.time)||list[0]
  }
  const todayList=()=>{
    if(S.privateView())return enabled('agenda')?jump('go:days:agenda','cal','開啟日程','已隱藏生活摘要'):'';
@@ -370,8 +371,10 @@ const BluuDay=window.BluuDay=(()=>{
  function shell(k,body,opt={}){
    const a=app(k),name=opt.title||a.n;
    return h`<section class="dyPage" data-area="${a.g}">
-      ${back(opt.back||'bk:apps',opt.from||'應用')}
-      ${title2(opt.en||'LIFE',name,h`<div class="spaceBtns">${opt.tools||''}${icoBtn('apGlobal','search','全域搜尋')}${opt.add===false?'':icoBtn(opt.add||'dyNew:'+k,'plus','新增'+title(k))}</div>`)}
+      <header class="vwToolHeading">
+        ${icoBtn(opt.back||'bk:apps','left','回到'+(opt.from||'應用'),'vwBack')}
+        ${title2(opt.en||'LIFE',name,h`<div class="spaceBtns">${opt.tools||''}${icoBtn('apGlobal','search','全域搜尋')}${opt.add===false?'':icoBtn(opt.add||'dyNew:'+k,'plus','新增'+title(k),'vwWrite')}</div>`)}
+      </header>
       ${opt.nav?nav(opt.nav):''}
       ${body}
    </section>`

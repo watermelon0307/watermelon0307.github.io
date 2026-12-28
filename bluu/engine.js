@@ -163,7 +163,18 @@ const D = {
 };
 
 /* 表面網格化（surface nets），再把頂點貼回真正的表面，得到黏土般平順的模型 */
+// Both the offline asset tools and the app run the same construction passes.
+// Only the app hands control back to the browser between passes.
+function runSetup(steps) {
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
 function sdfMesh(f, mn, mx, h, relax = 2) {
+  return runSetup(meshPasses(f, mn, mx, h, relax));
+}
+function* meshPasses(f, mn, mx, h, relax = 2) {
   const nx = Math.ceil((mx[0] - mn[0]) / h) + 1, ny = Math.ceil((mx[1] - mn[1]) / h) + 1, nz = Math.ceil((mx[2] - mn[2]) / h) + 1;
   const g = new Float32Array(nx * ny * nz), B = 4, half = h * B * .5, diag = half * 1.7321 * 2.1;
   for (let bz = 0; bz < nz; bz += B) for (let by = 0; by < ny; by += B) for (let bx = 0; bx < nx; bx += B) {
@@ -171,6 +182,7 @@ function sdfMesh(f, mn, mx, h, relax = 2) {
     for (let z = bz; z < Math.min(bz + B, nz); z++) for (let y = by; y < Math.min(by + B, ny); y++) for (let x = bx; x < Math.min(bx + B, nx); x++)
       g[x + nx * (y + ny * z)] = far ? c : f(mn[0] + x * h, mn[1] + y * h, mn[2] + z * h);
   }
+  yield 'surface';
   const vi = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [];
   const o = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
@@ -186,6 +198,7 @@ function sdfMesh(f, mn, mx, h, relax = 2) {
     }
     vi[b] = P.length / 3; P.push(mn[0] + (x + sx / n) * h, mn[1] + (y + sy / n) * h, mn[2] + (z + sz / n) * h);
   }
+  yield 'surface';
   const st = [1, nx, nx * ny], quads = [];
   for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
     const b = x + nx * (y + ny * z), s = g[b] < 0;
@@ -203,6 +216,7 @@ function sdfMesh(f, mn, mx, h, relax = 2) {
       if (k) { const s = 1 / Math.sqrt(l); N[i * 3] = a * s; N[i * 3 + 1] = b * s; N[i * 3 + 2] = c * s; }
     }
   };
+  yield 'surface';
   project();
   const nb = Array.from({ length: nv }, () => []);
   for (const q of quads) for (let k = 0; k < 4; k++) nb[q[k]].push(q[(k + 1) & 3]);
@@ -210,8 +224,10 @@ function sdfMesh(f, mn, mx, h, relax = 2) {
   for (let r = 0; r < relax; r++) {
     const o = P.slice();
     for (let i = 0; i < nv; i++) { const l = nb[i]; if (!l.length) continue; for (let c = 0; c < 3; c++) { let s = 0; for (const j of l) s += o[j * 3 + c]; P[i * 3 + c] = lerp(o[i * 3 + c], s / l.length, .7); } }
+    yield 'surface';
     project();
   }
+  yield 'surface';
   const pv = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
   for (const q of quads) {
     const [a, b, c, d] = q.map(pv), n = V.cross(V.sub(c, a), V.sub(d, b)), m = [0, 1, 2].map(k => N[q[0] * 3 + k] + N[q[1] * 3 + k] + N[q[2] * 3 + k] + N[q[3] * 3 + k]);
@@ -390,6 +406,12 @@ class Geo {
 
 /* 布嚕 BLUU · 著色器：霧面軟膠／黏土材質、接觸變硬的柔和陰影、環境光遮蔽、後製 */
 const NB = 64; /* 骨骼上限 */
+
+// Shared by the staged loader and the renderer. Always request the
+// actual scene canvas, never a second test context or a hidden surface.
+function openStageGL(canvas) {
+  return canvas.getContext('webgl2', { antialias: false, alpha: canvas.id==='gl', powerPreference: 'high-performance', preserveDrawingBuffer: false });
+}
 
 const GLSL_VERT = `
 layout(location=0) in vec3 aPos;
@@ -641,6 +663,18 @@ float shadowAt(vec3 P,vec3 N,float nl){
   vec2 ed=smoothstep(vec2(0.),vec2(.04),q.xy)*smoothstep(vec2(0.),vec2(.04),1.-q.xy); float f=ed.x*ed.y;
   if(f<=0.||q.z>=1.) return 1.;
   float c=clamp(nl,.16,1.), sl=uShQ*sqrt(1.-c*c)/c; /* 斜面自動加大偏移，避免自我陰影條紋 */
+#if PCF<=8
+  // On small GPUs use a stable tent PCF. Four comparison lookups combine
+  // adjacent pairs of bilinear taps. No blocker search or dither at rest.
+  vec2 scale=vec2(textureSize(uShC,0)),tex=q.xy*scale-.5;
+  vec2 i=floor(tex),t=tex-i,b=(i+.5)/scale;
+  vec2 wa=3.-2.*t,wb=1.+2.*t;
+  vec2 lo=b-(1.-t)/(wa*scale),hi=b+(1.+t/wb)/scale;
+  float z=q.z-.00086-1.08*sl/scale.x;
+  float s0=wa.x*texture(uShC,vec3(lo.x,lo.y,z))+wb.x*texture(uShC,vec3(hi.x,lo.y,z));
+  float s1=wa.x*texture(uShC,vec3(lo.x,hi.y,z))+wb.x*texture(uShC,vec3(hi.x,hi.y,z));
+  return 1.-uShP.w*f*(1.-(s0*wa.y+s1*wb.y)*.0625);
+#else
   float a=texelFetch(uBlue,ivec2(gl_FragCoord.xy)&63,0).r*6.2832, pen=.0016;
 #if BLK>0
   float zb=0.,n=0.;
@@ -657,6 +691,7 @@ float shadowAt(vec3 P,vec3 N,float nl){
   f*=few;
 #endif
   return mix(1.,mix(1.,smoothstep(0.,1.,s/float(PCF)),f),uShP.w);
+#endif
 }
 vec3 neutral(vec3 c){ const float s=.80,d=.15; float p=max(c.r,max(c.g,c.b)); if(p<s) return c; float e=1.-s; float np=1.-e*e/(p+e-s); c*=np/p; float g=1.-1./(d*(p-np)+1.); return mix(c,vec3(np),g); }
 vec3 toLin(vec3 c){return c*(c*(c*.305306011+.682171111)+.012522878);}
@@ -667,6 +702,9 @@ float winPatch(vec3 P,vec4 w){
 }
 /* 黏土光照：包覆漫射＋暗部加飽和＋絨邊＋寬鬆高光 */
 uniform float uGlowK;
+#ifdef SKIN
+uniform float uPortrait;
+#endif
 vec3 clay(vec3 P,vec3 N,vec3 G,vec3 alb,float gloss,float sheen,float emi,float sh){
   vec3 Vv=normalize(uEye-P); float nl=dot(N,uSunDir),nv=max(dot(N,Vv),0.);
   float w=.34, d=clamp((nl+w)/(1.+w),0.,1.); d=d*d*(1.6-.6*d);
@@ -678,6 +716,10 @@ vec3 clay(vec3 P,vec3 N,vec3 G,vec3 alb,float gloss,float sheen,float emi,float 
 #ifdef SKIN
   /* 角色光：黃昏或燈光再暖，布嚕也保持自己的藍 */
   L=mix(L,vec3(dot(L,vec3(.30,.55,.15))),.62); amb=mix(amb,vec3(dot(amb,vec3(.30,.55,.15))),.42);
+  // Broad reflected fill from the room. Lift the muzzle and ears more
+  // than the top of the head, retaining the natural key-light gradient.
+  float bounce=clamp(.405+.54*nv+.24*dot(N.xz,vec2(-Vv.z,Vv.x))+.12*N.y,.12,1.07);
+  L+=vec3(.99,.975,.945)*uPortrait*bounce*clamp(1.-L.g*.84,.38,1.);
 #endif
   float lum=clamp(dot(L+amb,vec3(.333)),0.,1.2);
   vec3 a=pow(alb,vec3(1.+.17*(1.-min(lum,1.))));
@@ -896,7 +938,24 @@ vec3 guided(vec4 v){
   }
   return smoothShadow;
 }
+// Smooth staircase edges on single-sample room canvases without a
+// separate buffer or another full-screen pass. A flat patch needs no taps.
+uniform float uEdge;
+vec3 edgeResolve(vec3 center){
+   const vec3 weight=vec3(.276,.594,.13);
+   float l=dot(center,weight);
+   vec2 change=vec2(dFdx(l),dFdy(l));
+   float size=length(change);
+   if(size<.06)return center;
+   vec2 pix=1./vec2(textureSize(uT,0));
+   vec2 dir=pix*vec2(-change.y,change.x)/size;
+   vec2 offset=pix*vec2(change.x,change.y)*.18/size;
+   vec3 near1=textureLod(uT,uv+dir*.68+offset,0.).rgb;
+   vec3 near2=textureLod(uT,uv-dir*.68-offset,0.).rgb;
+   return mix(center,(near1+near2)*.5,.74*smoothstep(.06,.23,size));
+}
 void main(){ vec4 t=texture(uT,uv); vec3 c=uG.w>0.?guided(t):t.rgb;
+ if(uEdge>.5&&uG.w==0.) c=edgeResolve(c);
  // An isolated object resolves against transparent black. Undo the MSAA
  // coverage before saving straight-alpha pixels for a transparent PNG.
  if(uG.w<0.) c=t.rgb/max(t.a,1./255.);
@@ -909,11 +968,11 @@ const G = {
   prog: {}, w: 0, h: 0, tris: 0, draws: 0, time: 0,
   env: null, /* 目前光線設定，由場景寫入 */
 
-  init(canvas,beforeShaders) {
+  init(canvas,beforeShaders,context,overlap=false) {
     // The onscreen pass outputs alpha=1. A cleared swap surface on WebKit
     // lets the room poster show through until a frame has been composited.
     // Avoid retaining a second full-size canvas buffer just for startup.
-    gl = canvas.getContext('webgl2', { antialias: false, alpha: canvas.id==='gl', powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    gl = context || openStageGL(canvas);
     if (!gl) return false;
     // A local feature check only. Never persist or transmit GPU details.
     G.software=false;
@@ -922,11 +981,11 @@ const G = {
       G.software=!!ext&&/SwiftShader|software rasterizer|llvmpipe|softpipe/i.test(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL))
     }catch{}
     beforeShaders?.(G.software);
-    G.canvas = canvas; G.start(); return true;
+    G.canvas = canvas; G.start(overlap); return true;
   },
   /* 建立所有共用資源；手機把畫面收走再還回來時，也從這裡重建 */
-  start() {
-    G.build(); G.noise(); G.sampC = gl.createSampler(); G.sampD = gl.createSampler();
+  start(overlap=false) {
+    G.build(overlap); G.noise(); G.sampC = gl.createSampler(); G.sampD = gl.createSampler();
     for (const s of [G.sampC, G.sampD]) { gl.samplerParameteri(s, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.samplerParameteri(s, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
     gl.samplerParameteri(G.sampC, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.samplerParameteri(G.sampC, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
     gl.samplerParameteri(G.sampC, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.samplerParameteri(G.sampC, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -937,19 +996,38 @@ const G = {
   },
   restore() { G.roomDepth=null; G.prog = {}; G.w = G.h = 0; for (const k of ['cT', 'dT', 'aT', 'bT', 'gT', 'eT', 'msF', 'reF', 'aF', 'bF', 'gF', 'eF', 'cR', 'dR','fallbackR', 'shT', 'shF', 'mF', 'mT', 'mR', 'shM']) G[k] = null; G.start(); for (const m of G.ms) G.load(m); for (const t of G.tx) G.canvasTex(t.cv, t, 1); },
   ms: [], tx: [],
+  // Queue all programs before the first blocking status query. On first
+  // use we can build the actor on the CPU while the GPU links its shaders.
   compile(v, f, name) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
-      const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o);
-      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(name + ': ' + gl.getShaderInfoLog(o));
-      gl.attachShader(p, o);
+      const o = gl.createShader(t);
+      gl.shaderSource(o, s); gl.compileShader(o);
+      gl.attachShader(p, o); gl.deleteShader(o);
     }
-    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(name + ' link: ' + gl.getProgramInfoLog(p));
-    const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), k = a.name.replace('[0]', ''); u[k] = gl.getUniformLocation(p, a.name); }
-    return { p, u };
+    gl.linkProgram(p);
+    return { p, name, u: null };
   },
-  build() {
+  *uniforms() {
+    for (const k in G.prog) {
+      const target = G.prog[k];
+      if (target.u) continue;
+      const p = target.p;
+      if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+        const info = (gl.getAttachedShaders(p) || []).map(o => gl.getShaderInfoLog(o)).join(' ');
+        throw new Error(target.name + ' link: ' + gl.getProgramInfoLog(p) + ' ' + info);
+      }
+      const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+      for (let i = 0; i < n; i++) {
+        const a = gl.getActiveUniform(p, i);
+        if (!a && gl.isContextLost()) break;
+        u[a.name.replace('[0]', '')] = gl.getUniformLocation(p, a.name);
+      }
+      target.u = u;
+      yield 'program';
+    }
+  },
+  build(overlap=false) {
     const q = G.q, H = '#version 300 es\nprecision highp float; precision highp int;\n', d = `#define PCF ${q.pcf}\n#define BLK ${q.blk}\n`, E = '#version 300 es\nprecision mediump float; void main(){}';
     for (const k in G.prog) gl.deleteProgram(G.prog[k].p);
     G.prog = {
@@ -962,6 +1040,7 @@ const G = {
       ao: G.compile(GLSL_FULL, GLSL_AO.replace(/AON/g, String(q.aon)), 'ao'),
       blur: G.compile(GLSL_FULL, GLSL_BLUR, 'blur'), bloom: G.compile(GLSL_FULL, GLSL_BLOOM, 'bloom'), final: G.compile(GLSL_FULL, GLSL_FINAL, 'final')
     };
+    if (!overlap) runSetup(G.uniforms());
   },
   setQuality(q) { G.releaseDepth(); Object.assign(G.q, q); G.build(); G.w = 0; if (G.shT) { gl.deleteTexture(G.shT); gl.deleteFramebuffer(G.shF); G.shT = null; } },
   /* 可平鋪的柔和 3D 雜訊，做出手捏黏土的微小起伏 */
@@ -1206,6 +1285,7 @@ const G = {
   common(p, vp, cam, env, depth) {
     const u = p.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform4f(u.uBend, env.focus[0], env.focus[2], depth ? 0 : env.bend || 0, 0); gl.uniform1f(u.uTime, G.time); if (depth) return;
     gl.uniform1f(u.uStudioShadow, G.encodeShadow ? 1 : 0);
+    if(u.uPortrait)gl.uniform1f(u.uPortrait,env.portrait||0);
     gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uSunDir, V.norm(env.sun)); gl.uniform3fv(u.uSunCol, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd); gl.uniform3fv(u.uRim, env.rim);
     gl.uniformMatrix4fv(u.uShM, false, G.shM); gl.uniform1f(u.uShQ, G.shQ); gl.uniform4f(u.uShP, G.range, env.soft || 1, .022, env.shA === undefined ? 1 : env.shA);
     const a = G._pl, c = G._pc; a.fill(0); c.fill(0); (env.lamps || []).slice(0, 3).forEach((l, i) => { a.set([l.p[0], l.p[1], l.p[2], l.r], i * 4); c.set(l.c, i * 3); }); gl.uniform4fv(u.uPL, a); gl.uniform3fv(u.uPC, c);
@@ -1230,6 +1310,7 @@ const G = {
       for (let k = 0; k < 2; k++) { const s = 1.2 + k * 1.6; T(0, G.gT); gl.uniform2f(p.u.uDir, s / G.gw, 0); full(G.eF, G.gw, G.gh); T(0, G.eT); gl.uniform2f(p.u.uDir, 0, s / G.gh); full(G.gF, G.gw, G.gh); }
     }
     p = G.prog.final; gl.useProgram(p.p); T(0, G.cT); T(1, G.aT); T(2, env.studioShadow || env.cutout ? G.white : G.gT); gl.uniform1i(p.u.uT, 0); gl.uniform1i(p.u.uAo, 1); gl.uniform1i(p.u.uBl, 2);
+    if(p.u.uEdge)gl.uniform1f(p.u.uEdge,G.msF?0:1);
     gl.uniform4f(p.u.uG, ao ? (env.aoA === undefined ? 1 : env.aoA) : 0, env.studioShadow || env.cutout ? 0 : env.bloom === undefined ? .55 : env.bloom, env.vig === undefined ? .28 : env.vig, env.cutout ? -1 : env.studioShadow || 0); gl.uniform3fv(p.u.uAoC, env.aoC || [.40, .50, .66]); gl.uniform3fv(p.u.uFade, env.fadeC || [1, 1, 1]); gl.uniform1f(p.u.uFadeA, env.fade || 0);
     if (env.cutout) full(env.cutout, G.w, G.h);
     else full(null, G.canvas.width, G.canvas.height);
@@ -1379,21 +1460,29 @@ const faceSurf = (x, y) => {
 
 /* —— 組裝皮膚網格。h 為網格大小：數字越小越細 —— */
 function buildSkin(h) {
+  return runSetup(stageSkin(h));
+}
+function* stageSkin(h) {
   const t = {}, k = clamp(.026 / h, .6, 1.5), I = n => BI[n]; let g = new Geo();
   /* 軀幹 */
-  g.add(sdfMesh(torsoSDF, [-.34, .22, -.30], [.34, 1.0, .34], h), [0, 0, 0], COL.body, { sheen: 1, bone: P => { const y = P[1], c = smooth(.52, .72, y), p = 1 - smooth(.38, .56, y), s = Math.max(1 - c - p, 0), b = .7 * smooth(.26, .03, Math.hypot(P[0], y - .52)) * smooth(.05, .22, P[2]), r = 1 - b; return [[I('Belly'), b], [I('Chest'), r * c], [I('Pelvis'), r * p], [I('Spine'), r * s]]; } });
+  g.add(yield* meshPasses(torsoSDF, [-.34, .22, -.30], [.34, 1.0, .34], h), [0, 0, 0], COL.body, { sheen: 1, bone: P => { const y = P[1], c = smooth(.52, .72, y), p = 1 - smooth(.38, .56, y), s = Math.max(1 - c - p, 0), b = .7 * smooth(.26, .03, Math.hypot(P[0], y - .52)) * smooth(.05, .22, P[2]), r = 1 - b; return [[I('Belly'), b], [I('Chest'), r * c], [I('Pelvis'), r * p], [I('Spine'), r * s]]; } });
   /* 四肢的權重：相鄰兩節平順交接；腳掌整塊跟著腳掌骨 */
   const limbW = (L, u, end, pw = 0) => { const n = i => I(L.n + '.0' + (i + 1)); let o = [[I(L.paw), 1]]; if (u <= 0) o = [[n(0), 1]]; else for (let i = 0; i < 4; i++) { const a = i / 4, b = i < 3 ? (i + 1) / 4 : end; if (u < b) { let f = clamp((u - a) / (b - a)); f = lerp(f, f * f * (3 - 2 * f), .5); o = [[n(i), 1 - f], [i < 3 ? n(i + 1) : I(L.paw), f]]; break; } } if (pw > 0) { o = o.map(([k, w]) => [k, w * (1 - pw)]); const q = o.find(x => x[0] === I(L.paw)); q ? q[1] += pw : o.push([I(L.paw), pw]); } return o; };
+  yield 'body';
   /* 手 */
   for (const c of ['fl', 'fr']) { const L = LIMBS[c]; g.add(armMesh(L.sd, k), [0, 0, 0], COL.body, { sheen: 1, wind: c === 'fl' ? .3 : .4, bone: P => limbW(L, V.dot(V.sub(P, L.j), L.d) / L.len, 1) }); }
+  yield 'body';
   /* 腿 */
-  const lm = sdfMesh(legSDF, [0, -.04, -.22], [.36, .51, .24], h * .78);
+  const lm = yield* meshPasses(legSDF, [0, -.04, -.22], [.36, .51, .24], h * .78);
   for (const c of ['hl', 'hr']) { const L = LIMBS[c], m = c === 'hl' ? lm : { p: lm.p.map((v, i) => i % 3 ? v : -v), n: lm.n.map((v, i) => i % 3 ? v : -v), i: lm.i.map((v, i, a) => i % 3 === 0 ? v : i % 3 === 1 ? a[i + 1] : a[i - 1]) }; g.add(m, [0, 0, 0], COL.body, { sheen: 1, wind: c === 'hl' ? .1 : .2, bone: P => limbW(L, (L.j[1] - P[1]) / L.len, .86, smooth(.03, .085, P[2]) * smooth(.175, .135, P[1])) }); }
+  yield 'body';
   /* 尾巴 */
   { const J = DIM.tailJ, w = P => { const o = []; for (let i = 0; i < 4; i++) { const m = V.lerp(J[i], J[i + 1], .5), d = V.dist(P, m); o.push([I('Tail.0' + (i + 1)), Math.exp(-d * d / .0022)]); } return o; }; g.add(tailMesh(k), [0, 0, 0], COL.body, { sheen: 1, wind: .5, bone: w }); }
   t.body = g;
+  yield 'body';
   /* 頭 */
-  g = new Geo(); g.add(Muzzle.seat(sdfMesh(headSDF, [-.54, -.50, -.49], [.54, .50, .52], h)), DIM.head, COL.body, { sheen: 1, bone: (P, p) => { const j = jawMask(...p), a = cheekMask(p[0], p[1], p[2], 1), b = cheekMask(p[0], p[1], p[2], -1); return [[I('Head'), Math.max(1 - j - a - b, .0001)], [I('Jaw'), j], [I('Cheek.L'), a], [I('Cheek.R'), b]]; } }); t.head = g;
+  g = new Geo(); g.add(Muzzle.seat(yield* meshPasses(headSDF, [-.54, -.50, -.49], [.54, .50, .52], h)), DIM.head, COL.body, { sheen: 1, bone: (P, p) => { const j = jawMask(...p), a = cheekMask(p[0], p[1], p[2], 1), b = cheekMask(p[0], p[1], p[2], -1); return [[I('Head'), Math.max(1 - j - a - b, .0001)], [I('Jaw'), j], [I('Cheek.L'), a], [I('Cheek.R'), b]]; } }); t.head = g;
+  yield 'body';
   /* 耳朵與肉墊 */
   g = new Geo();
   for (const sd of [1, -1]) {
@@ -1405,6 +1494,9 @@ function buildSkin(h) {
 
 /* —— 表情網格：眼、眉、人中、嘴，以 Shape Key 變形 —— */
 function buildFace() {
+  return runSetup(stageFace());
+}
+function* stageFace() {
   const g = new Geo(), K = {}, a0 = a => 1 - a;
   const patch = (nu, nv, base, keys, fn, col, o) => {
     const eva = q => { const P = [], c = (nu + 1) * (nv + 1); for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [x, y, l] = fn(i / nu * 2 - 1, j / nv * 2 - 1, q), s = faceSurf(x, y); P.push(V.mad(s.p, s.n, l)); }
@@ -1417,6 +1509,7 @@ function buildFace() {
   /* 眼睛：三視圖量得間距 ±0.205、半徑約 0.072 */
   const EY = -.134, EX = .205;
   for (const sd of [1, -1]) {
+    yield 'eye';
     const S = sd > 0 ? '_L' : '_R', bone = BI['Eye.' + S[1]];
     const base = { w: .0705, h: .0745, c: 0, lt: 9, ls: 0, lb: -9, lc: 0, th: 0, d: .017, y: 0, ch: 0, hs: 1, hx: 0, hy: 0 };
     const keys = {
@@ -1446,6 +1539,7 @@ function buildFace() {
     const bw = { vis: 0, y: .02, r: 0, c: .012 }, bk = { ['Brow_Round'+S]: {vis:1,y:.027,r:.06,c:.030}, ['Brow_Level'+S]: {vis:1,y:.017,r:0,c:.003}, ['Brow_Up' + S]: { vis: 1, y: .050, r: -.10, c: .022 }, ['Brow_Angry' + S]: { vis: 1, y: .010, r: .40, c: .004 }, ['Brow_Sad' + S]: { vis: 1, y: .030, r: -.42, c: .008 } };
     patch(12, 4, bw, bk, (u, v, q) => { const L = .044 * (.3 + .7 * q.vis), t = .0118 * Math.sqrt(1 - Math.pow(Math.abs(u), 5)) * v * (.2 + .8 * q.vis), a = q.r * sd, x = u * L, y = q.c * (1 - u * u); return [sd * (EX + .002) + x * Math.cos(a) - (y + t) * Math.sin(a), EY + .112 + q.y + x * Math.sin(a) + (y + t) * Math.cos(a), q.vis ? .003 + .006 * Math.sqrt(1 - v * v) : -.022]; }, COL.brow, { bone: BI['Brow.' + S[1]] });
   }
+  yield 'face';
   /* 嘴：人中短直線接兩道淺弧，嘴角略高。張嘴時上緣從 ω 形漸漸變成橢圓，下緣永遠是平順的 U */
   const MY = -.304, mb = { W: .098, D: .031, k: 1, cu: .003, tc: 0, O: 0, sp: .5, wv: 0, as: 0, th: .0080, tl: .0064, tg: 0, bl: 0, y: 0 };
   const mk = {
@@ -1482,7 +1576,7 @@ function buildFace() {
   };
   // One topology for every key. Side walls share positions with the rolled lip.
   const N=80,rows=22,JA=BI.Jaw,HD=BI.Head;
-  function keysPart(make,opt){
+  function* keysPart(make,opt){
     const base=make(mb),off=g.count,len=base.p.length/3;
     let c=0,b=0;
     g.add(base,DIM.head,()=>base.color[c++],{sheen:opt.sheen,gloss:opt.gloss,emi:opt.emi,
@@ -1493,7 +1587,8 @@ function buildFace() {
         d[6*i+k]=t.p[3*i+k]-base.p[3*i+k];
         d[6*i+3+k]=t.n[3*i+k]-base.n[3*i+k]
       }
-      (K[name]??=[]).push({off,d})
+      (K[name]??=[]).push({off,d});
+      yield 'expressionKey'
     }
     return {off,len}
   }
@@ -1568,7 +1663,7 @@ function buildFace() {
     }
     return out
   };
-  BLUU.oral=keysPart(mouthMesh,{sheen:.62,gloss:.02,emi:.010});
+  BLUU.oral=yield* keysPart(mouthMesh,{sheen:.62,gloss:.02,emi:.010});
   // Short, rounded philtrum. The root is buried in the nose, the foot in the lip.
   const bridge=q=>{
     const s=oral(q),m=geometry(),n=10;
@@ -1582,7 +1677,8 @@ function buildFace() {
     }
     return m.finish()
   };
-  keysPart(bridge,{sheen:.13,gloss:.13,emi:0});
+  yield* keysPart(bridge,{sheen:.13,gloss:.13,emi:0});
+  yield 'face';
   /* A volumetric tongue with a rolled tip, dark root and shallow median sulcus.
      Moving along an arc lets a lick pass over the nose instead of turning a
      single-sided patch inside out. */
@@ -1628,9 +1724,10 @@ function buildFace() {
       }}
     return m.finish()
   };
-  BLUU.tongue=keysPart(tong,{sheen:.21,gloss:.21,emi:.115});
+  BLUU.tongue=yield* keysPart(tong,{sheen:.21,gloss:.21,emi:.115});
   // Project intermediate shapes back onto the snout in its tangent frame.
   // Linear interpolation of two widths otherwise sinks the rim under the chin.
+  yield 'face';
   const res=48,sy=res+1,cache=new Float32Array(sy*sy);
   for(let j=0;j<=res;j++)for(let i=0;i<=res;i++)cache[i+sy*j]=depth((i/res-.5)*.36,(j/res-.5)*.32);
   const project=(x,y)=>{
@@ -1687,9 +1784,10 @@ function buildFace() {
       for(let i=0;i<adj.length;i+=6){T[o+i]+=adj[i]*amt;T[o+i+1]+=adj[i+1]*amt;T[o+i+2]+=adj[i+2]*amt}
     }
   };
+  yield 'face';
   /* 鼻子：圓角倒三角，上寬下窄 */
   BLUU.noseSDF = (x, y, z) => { const s = Math.abs(x); const d = D.smin(D.ell(s - .038, y - .018, z, .056, .043, .048), D.ell(x, y + .020, z + .003, .048, .042, .044), .050); return D.smin(d, D.ell(x, y - .020, z, .056, .041, .047), .03); };
-  const nz = faceSurf(0, -.205).p[2], nose = sdfMesh(BLUU.noseSDF, [-.13, -.09, -.075], [.13, .09, .075], .0125);
+  const nz = faceSurf(0, -.205).p[2], nose = yield* meshPasses(BLUU.noseSDF, [-.13, -.09, -.075], [.13, .09, .075], .0125);
   g.add(nose, V.add(DIM.head, [0, -.217, nz + .020]), COL.dark, { q: Q.x(-.10), gloss: .44, sheen: .5, bone: BI.Nose });
   BLUU.noseZ = nz; BLUU.keys = Object.keys(K); BLUU.keys.forEach((k, i) => BLUU.keyIx[k] = i); BLUU.K = K; BLUU.face = g; return g;
 }
@@ -2409,7 +2507,7 @@ class Actor {
     /* 說話 */
     if (this.talk) this.talk(P, dt);
     // 睡眠片段淡入、換姿勢時讓眼瞼維持閉合。
-    window.BluuCooking?.pose(this,P,dt);
+    if(window.BluuCooking?.active)BluuCooking.pose(this,P,dt);
     window.BluuTouch?.pose(this,P,dt);
     this.normFace(P,this.sleep>.85?1-(P.dreamPeek||0):bl);
     /* 果凍感：身體上下加速時自動擠壓拉伸 */
@@ -2590,6 +2688,9 @@ const ZW = 7.6, ZONES = { gym: { n: '運動教室', x: -ZW * 2 }, bed: { n: '臥
 const HOME = { nodes: [], furn: {}, parts: {}, lamps: [], built: false };
 
 function buildHome() {
+  return runSetup(stageHouse());
+}
+function* stageHouse() {
   if (HOME.built) return; HOME.built = true;
   const N = HOME.nodes, F = HOME.furn, X = HOME.parts, bz = -2.1, WH = 3.5;
   const stat = (x, f, o = {}) => { const g = new Geo(); f(g); g.partition((pieceMesh,piece)=>N.push(Object.assign({piece,m:G.mesh(pieceMesh),w:M.trs([x,0,0],Q.id())},o))); };
@@ -2600,29 +2701,45 @@ function buildHome() {
   /* —— 屋殼 —— */
   const wall = (g, x0, x1, c, holes) => { let a = x0; for (const h of holes) { if (h.x0 > a) g.box([(a + h.x0) / 2, WH / 2, bz - .13], [h.x0 - a, WH, .26], .02, c, { seg: 1, sheen: .2 }); if (h.y0 > 0) g.box([(h.x0 + h.x1) / 2, h.y0 / 2, bz - .13], [h.x1 - h.x0, h.y0, .26], .02, c, { seg: 1, sheen: .2 }); g.box([(h.x0 + h.x1) / 2, (WH + h.y1) / 2, bz - .13], [h.x1 - h.x0, WH - h.y1, .26], .02, c, { seg: 1, sheen: .2 }); a = h.x1; } g.box([(a + x1) / 2, WH / 2, bz - .13], [x1 - a, WH, .26], .02, c, { seg: 1, sheen: .2 }); };
   const panels = (g, c, c2, skip) => { const n = 8, w = ZW / n; for (let i = 0; i < n; i++) { const x = -ZW / 2 + (i + .5) * w; if (skip && x > skip[0] && x < skip[1]) continue; g.box([x, .54, bz + .012], [w - .11, .66, .04], .035, c2, { seg: 2, sheen: .3 }); } const seg = skip ? [[-ZW / 2, skip[0]], [skip[1], ZW / 2]] : [[-ZW / 2, ZW / 2]]; for (const [a, b] of seg) { if (b - a < .1) continue; g.box([(a + b) / 2, .5, bz], [b - a, 1.0, .03], .01, c, { seg: 1, sheen: .3 }); g.box([(a + b) / 2, 1.0, bz + .02], [b - a, .065, .085], .025, c2, { seg: 2 }); g.box([(a + b) / 2, .075, bz + .02], [b - a, .15, .075], .025, c2, { seg: 2 }); } };
-  const planks = (g, cols, w, l, seed) => { const r = seeded(seed), rows = Math.round(7.2 / w); for (let j = 0; j < rows; j++) { let x = -ZW / 2 - r() * l; const z = -2.1 + (j + .5) * (7.2 / rows); while (x < ZW / 2) { const a = Math.max(x, -ZW / 2), b = Math.min(x + l * (.8 + r() * .4), ZW / 2); if (b - a > .06) g.add(Part.tile(b - a - .012, 7.2 / rows - .012, .012), [(a + b) / 2, 0, z], cols[r() * cols.length | 0], { sheen: .25, gloss: .10 }); x = b + 1e-3; if (b >= ZW / 2) break; } } };
+  const planks = (g, cols, w, l, seed) => { const r = seeded(seed), rows = Math.round(7.2 / w); for (let j = 0; j < rows+Math.ceil(2.5/w); j++) { let x = -ZW / 2 - r() * l; const z = -2.1 + (j + .5) * (7.2 / rows); while (x < ZW / 2) { const a = Math.max(x, -ZW / 2), b = Math.min(x + l * (.8 + r() * .4), ZW / 2); if (b - a > .06) g.add(Part.tile(b - a - .012, 7.2 / rows - .012, .012), [(a + b) / 2, 0, z], cols[r() * cols.length | 0], { sheen: .25, gloss: .10 }); x = b + 1e-3; if (b >= ZW / 2) break; } } };
   const winB = { x0: -1.95, x1: -.05, y0: .98, y1: 2.72 }, winA = { x0: -.45, x1: 1.05, y0: 1.42, y1: 2.72 };
   HOME.wins = [[ZONES.living.x + (winB.x0 + winB.x1) / 2, (winB.y0 + winB.y1) / 2, .95, .87], [ZONES.bed.x + (winA.x0 + winA.x1) / 2, (winA.y0 + winA.y1) / 2, .75, .65]];
+  yield 'room';
   stat(ZONES.bed.x, g => { wall(g, -ZW / 2, ZW / 2, '#f3dcd2', [winA]); panels(g, '#f9ece5', '#fdf6f1'); planks(g, ['#ead2bf', '#e6ccb7', '#eed8c6'], .42, 1.7, 3); });
+  yield 'room';
   stat(ZONES.living.x, g => { wall(g, -ZW / 2, ZW / 2, '#f8ead3', [winB]); panels(g, '#fcf4e7', '#fffaf2', [-2.0, 0]); planks(g, ['#deb48c', '#d9ac82', '#e3bc96', '#dbb089'], .36, 1.9, 5); });
-  stat(ZONES.study.x, g => { wall(g, -ZW / 2, ZW / 2, '#dce8dc', [{ x0: 2.42, x1: 3.68, y0: 0, y1: 2.32 }]); panels(g, '#eef4ec', '#f8fbf6', [2.3, 3.8]); const n = 12, d = 11; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .014, 4.5 / 7 - .014, .012), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 7], (i + j) % 2 ? '#f5eee2' : '#cbdcd8', { sheen: .2, gloss: .22 }); });
-  stat(0, g => { for (const [x, c] of [[-ZW * 2, '#a9c4cc'], [-ZW, '#cfae95'], [0, '#a9794f'], [ZW, '#a9bdb7'], [ZW * 2, '#d8c3a0']]) g.box([x, -.060, .15], [ZW, .10, 4.5], .004, c, { seg: 1, sheen: 0 }); g.box([0, -.212, .16], [ZW * 5 + .5, .36, 5.0], .13, '#f4e4d0', { seg: 4 }); g.box([0, -.44, .1], [ZW * 5 + .1, .16, 4.6], .07, '#e2c4a4', { seg: 2 });
+  yield 'room';
+  stat(ZONES.study.x, g => { wall(g, -ZW / 2, ZW / 2, '#dce8dc', [{ x0: 2.42, x1: 3.68, y0: 0, y1: 2.32 }]); panels(g, '#eef4ec', '#f8fbf6', [2.3, 3.8]); const n = 12, d = 15; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .014, 4.5 / 7 - .014, .012), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 7], (i + j) % 2 ? '#f5eee2' : '#cbdcd8', { sheen: .2, gloss: .22 }); });
+  yield 'room';
+  stat(0, g => { for (const [x, c] of [[-ZW * 2, '#a9c4cc'], [-ZW, '#cfae95'], [0, '#a9794f'], [ZW, '#a9bdb7'], [ZW * 2, '#d8c3a0']]) g.box([x, -.060, 4.7], [ZW, .10, 13.6], .004, c, { seg: 1, sheen: 0 }); g.box([0, -.212, .16], [ZW * 5 + .5, .36, 5.0], .13, '#f4e4d0', { seg: 4 }); g.box([0, -.44, .1], [ZW * 5 + .1, .16, 4.6], .07, '#e2c4a4', { seg: 2 });
     for (const x of [-ZW * 1.5, -ZW / 2, ZW / 2, ZW * 1.5]) { g.box([x, WH / 2, -1.36], [.2, WH, 1.5], .09, '#fbf1e4', { seg: 3, sheen: .3 }); g.box([x, .075, -1.34], [.26, .15, 1.54], .04, '#fffaf2', { seg: 2 }); }
     for (const x of [-ZW * 2.5, ZW * 2.5]) g.box([x + Math.sign(x) * .1, WH / 2, -.95], [.24, WH, 2.5], .1, '#fbf1e4', { seg: 3, sheen: .3 }); g.box([0, WH + .04, bz - .13], [ZW * 5 + .4, .12, .36], .05, '#fffaf2', { seg: 2 }); });
+  // Continue the plaster and subfloor beyond the decorative edge on tall
+  // phone displays. No ceiling across the orbit path or extra pick targets.
+  yield 'room';
+  stat(0,g=>g.box([0,WH+2.6,bz-.19],[ZW*5+.26,5.26,.24],.017,'#f9eddd',{seg:1,sheen:.2}),{cast:0});
   /* 窗框、窗簾、窗外 */
   const frame = (g, w, cx) => { const x = cx + (w.x0 + w.x1) / 2, y = (w.y0 + w.y1) / 2, W = w.x1 - w.x0, H = w.y1 - w.y0, c = '#fffdf8'; for (const s of [-1, 1]) { g.box([x + s * W / 2, y, bz], [.10, H + .16, .20], .035, c); g.box([x, y + s * H / 2, bz], [W + .16, .10, .20], .035, c); } g.box([x, y, bz - .06], [.05, H, .06], .02, c); g.box([x, y + H * .13, bz - .06], [W, .05, .06], .02, c); g.box([x, w.y0 - .07, bz + .08], [W + .30, .07, .26], .03, c); };
   const curtain = (g, w, cx, col) => { for (const s of [-1, 1]) { const x0 = cx + (s < 0 ? w.x0 - .20 : w.x1 + .20), p = [], n = [], idx = [], A = 22, B = 8, top = w.y1 + .24, len = w.y1 - w.y0 + .46; const f = (u, v) => { const e = (v - .66) / .19, k = 1 - .50 * Math.exp(-e * e); return [x0 - s * ((u - .22) * .56 * k - .03 * (1 - k)), top - v * len, bz + .20 + .036 * Math.sin(u * TAU * 3.2) * (.45 + .55 * k)]; }; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const u = i / A, v = j / B, e = .01, a = f(u, v), b = f(u + e, v), d = f(u, v + e); p.push(...a); let m = V.norm(V.cross(V.sub(b, a), V.sub(a, d))); if (m[2] < 0) m = V.mul(m, -1); n.push(...m); } for (let j = 0; j < B; j++) for (let i = 0; i < A; i++) { const a = j * (A + 1) + i; idx.push(a, a + A + 1, a + A + 2, a, a + A + 2, a + 1); } g.add({ p, n, i: idx }, [0, 0, 0], col, { sheen: .9, wind: P => .16 * clamp((top - P[1]) / len) }); } for (const s of [-1, 1]) g.add(Part.torus(.115, .020, 0, TAU, 24, 8), [cx + (s < 0 ? w.x0 - .20 : w.x1 + .20) - s * .055, w.y1 + .24 - (w.y1 - w.y0 + .46) * .66, bz + .20], '#fff3dc', { scale: [1.25, 1.4, .62], sheen: .8 }); g.cap([cx + w.x0 - .5, w.y1 + .26, bz + .20], [cx + w.x1 + .5, w.y1 + .26, bz + .20], .026, .026, '#c99a6b'); for (const s of [w.x0 - .53, w.x1 + .53]) g.ball([cx + s, w.y1 + .26, bz + .20], .05, '#c99a6b', { seg: 14 }); };
+  yield 'room';
   stat(0, g => { frame(g, winB, ZONES.living.x); frame(g, winA, ZONES.bed.x); });
+  yield 'room';
   stat(0, g => { curtain(g, winB, ZONES.living.x, '#f4b9a2'); curtain(g, winA, ZONES.bed.x, '#c8b6e6'); }, { two: 1 });
   /* 窗外：天空貼圖＋丘陵與樹（壓縮成淺淺的舞台，從上面看不會穿幫） */
   HOME.skyCv = document.createElement('canvas'); HOME.skyCv.width = 1024; HOME.skyCv.height = 256; HOME.sky = { m: null, w: M.trs([-4.2, 1.95, -3.55], Q.id()), tex: null, cast: 0, bump: 0, glow: 0 }; { const g = new Geo(); g.add(Part.card(11.6, 2.9), [0, 0, 0], '#ffffff', { emi: 1, sheen: 0 }); HOME.sky.m = G.mesh(g); } N.push(HOME.sky);
   { const g = new Geo(), r = seeded(11); g.box([-4.2, .45, -2.95], [11.6, .5, 1.0], .1, '#b9dca0', { seg: 1 }); for (let i = 0; i < 11; i++) g.ball([-9.6 + i * 1.1 + r() * .3, .62, -3.15 - r() * .2], [.95 + r() * .3, .55 + r() * .45, .30], ['#b4daa2', '#a3cf98', '#c4e2ac'][i % 3], { seg: 20 }); for (let i = 0; i < 13; i++) { const x = -9.3 + i * .82 + r() * .3, z = -2.62 - r() * .35, s = .55 + r() * .4; g.cap([x, .7, z], [x, .75 + s * .6, z], .040, .034, '#b98a63'); g.ball([x, .85 + s * .95, z], [.27 * s + .05, .36 * s + .05, .22 * s], ['#8fc79a', '#f7c0cd', '#a4d49a'][i % 3], { seg: 16, sheen: .8 }); } N.push({ m: G.mesh(g), w: M.id(), cast: 0 }); }
 
+  yield 'room';
   /* ───── 臥室 ───── */
   const A = ZONES.bed.x;
+  yield 'room';
+  const cushion = yield* (function*(){
+    const pf = []; for (let i = 0; i < 13; i++) { const a = (i + .5) / 13 * TAU, fr = Math.cos(a), r = lerp(.255, .175, smooth(.35, .95, fr)); pf.push([Math.sin(a) * .93, r * .86, Math.cos(a) * .80, r]); }
+    return yield* meshPasses((x, y, z) => { let d = 9; for (const p of pf) d = D.smin(d, D.sph(x - p[0], y - p[1], z - p[2], p[3]), .09); return Math.max(d, -y); }, [-1.28, -.03, -1.14], [1.28, .56, 1.08], .052, 1);
+  })();
   stat(A, g => { /* 狗窩 */
     g.section('bed');
-    g.group([.30, 0, -.80], [0, 0, 0], q => { const pf = []; for (let i = 0; i < 13; i++) { const a = (i + .5) / 13 * TAU, fr = Math.cos(a), r = lerp(.255, .175, smooth(.35, .95, fr)); pf.push([Math.sin(a) * .93, r * .86, Math.cos(a) * .80, r]); } q.sdf((x, y, z) => { let d = 9; for (const p of pf) d = D.smin(d, D.sph(x - p[0], y - p[1], z - p[2], p[3]), .09); return Math.max(d, -y); }, [-1.28, -.03, -1.14], [1.28, .56, 1.08], .052, '#f6c3a4', { sheen: 1 }); q.lathe([0, 0, 0], [[0, .02], [.74, .02], [.80, .10], [.74, .165], [.4, .180], [0, .175]], '#fff4e4', { seg: 40, sheen: 1, scale: [1.1, 1, .94] }); });
+    g.group([.30, 0, -.80], [0, 0, 0], q => { q.add(cushion, [0, 0, 0], '#f6c3a4', { sheen: 1 }); q.lathe([0, 0, 0], [[0, .02], [.74, .02], [.80, .10], [.74, .165], [.4, .180], [0, .175]], '#fff4e4', { seg: 40, sheen: 1, scale: [1.1, 1, .94] }); });
     /* 衣櫃本體 */
     g.section('dress');
     g.group([-2.85, 0, -1.62], [0, 0, 0], q => { const c = '#f7ead9'; q.box([0, 1.26, -.36], [1.56, 2.40, .08], .03, c); for (const s of [-1, 1]) q.box([s * .75, 1.26, 0], [.09, 2.40, .84], .035, c); q.box([0, 2.45, 0], [1.66, .11, .92], .045, '#e9cfae'); q.box([0, .10, 0], [1.60, .16, .86], .04, '#e9cfae'); q.box([0, 1.26, -.30], [1.44, 2.3, .03], .01, '#d9bfa2', { sheen: .1 }); q.cap([-.70, 2.05, -.02], [.70, 2.05, -.02], .020, .020, '#c99a6b'); ['#f29a86', '#8fb8e6', '#f6d68a', '#aecbb0', '#d9a7c7', '#f3e2c8'].forEach((k, i) => { const x = -.52 + i * .208; q.tube([[x, 2.05, -.02], [x, 1.98, -.02]], .008, '#9b7a57'); q.sdf((a, b, d) => D.smin(D.box(a, b + .28, d, .045, .30, .20 + .05 * clamp(-b * 1.4), .04), D.cap(a, b, d, [0, .0, -.15], [0, .0, .15], .045, .045), .05), [-.12, -.68, -.36], [.12, .10, .36], .045, k, { at: [x, 1.92, -.02], sheen: .9 }); }); q.box([.28, 2.62, .02], [.62, .22, .5], .06, '#f2b0a0'); q.box([.28, 2.74, .02], [.66, .07, .54], .03, '#fbd2c4'); });
@@ -2634,23 +2751,31 @@ function buildHome() {
     g.box([-.2, 2.98, bz + .14], [1.5, .06, .28], .025, '#e2b98c'); g.box([-.62, 3.10, bz + .13], [.10, .20, .16], .02, '#8fb8e6'); g.box([-.49, 3.12, bz + .13], [.09, .24, .16], .02, '#f29a86'); g.box([-.38, 3.09, bz + .13], [.08, .18, .16], .02, '#f6d68a'); g.lathe([.15, 3.01, bz + .14], [[0, 0], [.07, 0], [.09, .10], [.075, .11], [0, .10]], '#fffaf2'); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.ball([.15 + Math.sin(a) * .06, 3.17 + (i % 2) * .05, bz + .14 + Math.cos(a) * .05], [.05, .07, .05], '#9ccfa4', { seg: 10 }); }
     g.box([1.62, .17, -1.62], [.52, .34, .46], .06, '#f7ead9'); g.box([1.62, .355, -1.62], [.58, .05, .52], .025, '#e2b98c');
   });
+  yield 'room';
   part('dressL', [A - 2.85 - .76, 1.27, -1.62 + .44], 0, g => { g.box([.375, 0, 0], [.74, 2.16, .055], .03, '#fdf5ea', { sheen: .3 }); g.box([.375, .50, .022], [.52, .82, .03], .03, '#f5e4cf'); g.box([.375, -.52, .022], [.52, .82, .03], .03, '#f5e4cf'); g.ball([.66, .0, .055], .034, '#e2b765', { gloss: .5, seg: 14 }); });
+  yield 'room';
   part('dressR', [A - 2.85 + .76, 1.27, -1.62 + .44], 0, g => { g.box([-.375, 0, 0], [.74, 2.16, .055], .03, '#fdf5ea', { sheen: .3 }); g.box([-.375, .50, .022], [.52, .82, .03], .03, '#f5e4cf'); g.box([-.375, -.52, .022], [.52, .82, .03], .03, '#f5e4cf'); g.ball([-.66, .0, .055], .034, '#e2b765', { gloss: .5, seg: 14 }); });
   { const g = new Geo(), n = 40, p = [0, 0, 0], nn = [0, 0, 1], uv = [.5, .5], idx = []; for (let i = 0; i <= n; i++) { const a = i / n * TAU; p.push(Math.sin(a) * .475, Math.cos(a) * .925, 0); nn.push(0, 0, 1); uv.push(.5 + .5 * Math.sin(a), .5 + .5 * Math.cos(a)); if (i < n) idx.push(0, i + 2, i + 1); } g.add({ p, n: nn, i: idx, uv }, [0, 0, 0], '#ffffff', { sheen: 0 }); const q = Q.mul(Q.y(10 * DEG), Q.x(-5 * DEG)); HOME.mirror = { m: G.mesh(g), w: M.trs([A - 1.42, 1.06, -1.55], q), mir: 1, cast: 0, bump: 0, c: [A - 1.42, 1.06, -1.55], nrm: Q.rot(q, [0, 0, 1]) }; N.push(HOME.mirror); }
+  yield 'room';
   part('pillow', [A + .30, .33, -1.32], 0, g => g.sdf((x, y, z) => { const c = Math.max(0, 1 - (x * x / .11 + z * z / .045)); return D.box(x, y, z, .33, .045 + .055 * c, .20, .042) - .012; }, [-.38, -.15, -.26], [.38, .15, .26], .032, '#a9ccef', { sheen: 1 })).r = [24, 0, 0];
+  yield 'room';
   part('moon', [A + 1.62, .56, -1.62], 0, g => { g.add(sdfMesh((x, y, z) => Math.max(D.sph(x, y, z, .19), -D.sph(x - .11, y - .05, z - .10, .15)), [-.22, -.22, -.22], [.22, .22, .22], .022, 1), [0, 0, 0], '#fff0c4', { emi: .75 }); }, { cast: 0 });
   /* 小帳篷 */
   { const g = new Geo(), f = (a, t) => { const p = 3.4, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), r = 1 / Math.pow(Math.pow(c, p) + Math.pow(s, p), 1 / p), k = Math.pow(1 - t, .92) * .93 + .045; return [Math.sin(a) * r * k, t * 2.0, Math.cos(a) * r * k * .92]; }, B1 = 14, ST = 15, A1 = 5, op = t => t < .80 ? .60 * (1 - Math.pow(t / .80, 1.4)) : 0;
     for (let q = 0; q < ST; q++) { const p = [], n = [], idx = []; for (let j = 0; j <= B1; j++) for (let i = 0; i <= A1; i++) { const t = j / B1, o = op(t), a = lerp(o, TAU - o, (q + i / A1) / ST), e = .01, t0 = Math.min(t, .97), P0 = f(a, t), P1 = f(a, t0), Pa = f(a + e, t0), Pt = f(a, t0 + e); p.push(...P0); let m = V.norm(V.cross(V.sub(Pa, P1), V.sub(Pt, P1))); if (V.dot(m, [P0[0], .05, P0[2]]) < 0) m = V.mul(m, -1); n.push(...m); } for (let j = 0; j < B1; j++) for (let i = 0; i < A1; i++) { const a = j * (A1 + 1) + i; idx.push(a, a + 1, a + A1 + 2, a, a + A1 + 2, a + A1 + 1); } g.add({ p, n, i: idx }, [0, 0, 0], q % 2 ? '#fdf3e2' : '#f7cf8c', { sheen: .8 }); }
     g.ball([0, 1.99, 0], [.075, .05, .07], '#f29a86', { seg: 14 }); N.push({ piece:'tent', m: G.mesh(g), w: M.trs([A + 2.55, 0, -1.02], Q.id()), two: 1 }); }
+  yield 'room';
   stat(A + 2.55, g => { g.section("tent");for (const [x, z] of [[.70, .62], [-.70, .62], [.70, -.62], [-.70, -.62]]) g.cap([x * 1.08, 0, -1.02 + z * 1.05], [-x * .13, 2.28, -1.02 - z * .13], .030, .024, '#c99a6b'); g.lathe([0, .0, -1.02], [[0, .035], [.66, .035], [.74, .02], [.74, 0]].reverse(), '#a9ccef', { seg: 32, sheen: 1 }); g.sdf((x, y, z) => D.box(x, y, z, .24, .07, .16, .06), [-.3, -.12, -.22], [.3, .12, .22], .04, '#f29a86', { at: [.28, .11, -1.35], sheen: 1 }); });
+  yield 'room';
   stat(A + 2.55, g => { g.section("tent");for (let k = 0; k < 2; k++) for (let i = 0; i < 6; i++) { const t = .10 + i * .125, o = .60 * (1 - Math.pow(t / .80, 1.4)) * (k ? 1 : -1), kk = Math.pow(1 - t, .92) * .93 + .045, a = o, r = 1 / Math.pow(Math.pow(Math.abs(Math.cos(a)), 3.4) + Math.pow(Math.abs(Math.sin(a)), 3.4), 1 / 3.4); g.ball([Math.sin(a) * r * kk * 1.02, t * 2.0, -1.02 + Math.cos(a) * r * kk * .92 + .035], .034, ['#ffe6a3', '#ffc9b0', '#cfe6ff'][i % 3], { emi: .85, seg: 10 }); } }, { cast: 0 });
   furn('bed', '狗窩', A + .30, -.80, { spot: [A + .30, .62, 0], box: [1.05, .35, .95], cy: .3, floor: .165 });
   furn('dress', '衣櫃', A - 2.85, -1.62, { spot: [A - 2.80, -.42, PI], box: [.8, 1.25, .45], cy: 1.25 });
   furn('mirror', '鏡子', A - 1.42, -1.56, { spot: [A - 1.30, -.50, PI + .1], box: [.5, 1.0, .25], cy: 1.05 });
   furn('tent', '小帳篷', A + 2.55, -1.02, { spot: [A + 2.55, .55, PI], box: [.85, 1.0, .8], cy: 1.0, floor: .035 });
 
+  yield 'room';
   /* ───── 客廳 ───── */
+  yield 'room';
   stat(0, g => { /* 窗邊臥榻 */
     g.section('window');
     g.box([-1.0, .20, -1.74], [2.12, .40, .66], .05, '#fffaf2'); for (const x of [-1.5, -.5]) g.box([x, .20, -1.405], [.86, .26, .02], .02, '#f3e4cf'); g.box([-1.0, .455, -1.74], [2.02, .13, .60], .06, '#a7c4bd', { sheen: 1 }); g.sdf((x, y, z) => { const c = Math.max(0, 1 - (x * x / .07 + y * y / .05)); return D.box(x, y, z, .22, .20, .035 + .055 * c, .035); }, [-.27, -.25, -.13], [.27, .25, .13], .035, '#f6d68a', { at: [-1.78, .72, -1.90], rot: [-14, 14, 0], sheen: 1 });
@@ -2676,8 +2801,11 @@ function buildHome() {
   });
   /* 掛畫內容 */
   { const t = texMesh(.62, .78, paint(496, 624, (x, w, h) => { x.fillStyle = '#e8f1fb'; x.fillRect(0, 0, w, h); x.fillStyle = '#f6d68a'; x.beginPath(); x.arc(370, 130, 58, 0, TAU); x.fill(); x.fillStyle = '#bfe0b4'; x.beginPath(); x.ellipse(160, 620, 330, 220, 0, 0, TAU); x.fill(); x.fillStyle = '#a5d1a0'; x.beginPath(); x.ellipse(440, 640, 260, 190, 0, 0, TAU); x.fill(); x.fillStyle = '#6fb1dd'; for (const [a, b, r] of [[248, 330, 62], [170, 250, 30], [222, 214, 32], [282, 216, 32], [330, 256, 30]]) { x.beginPath(); x.ellipse(a, b, r, r * .86, 0, 0, TAU); x.fill(); } })); N.push(Object.assign(t, { w: M.trs([1.55, 2.32, bz + .057], Q.id()), cast: 0 })); const u = texMesh(.42, .52, paint(420, 520, (x, w, h) => { x.fillStyle = '#fdeee4'; x.fillRect(0, 0, w, h); x.fillStyle = '#303c50'; x.font = '800 92px "Chiron GoRound TC","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif'; x.fillText('bluu.', w / 2, h / 2); })); N.push(Object.assign(u, { w: M.trs([2.42, 2.46, bz + .057], Q.id()), cast: 0 })); }
+  yield 'room';
   part('shade', [2.98, 1.98, -1.72], 0, g => g.lathe([0, 0, 0], [[.30, -.20], [.19, .18], [.18, .185], [.285, -.20]], '#fff0cf', { seg: 32, emi: .6 }), { cast: 0, two: 1 });
+  yield 'room';
   part('lid', [3.26 - Math.sin(-10 * DEG) * -.27, .505, -1.40 - .27 * Math.cos(-10 * DEG)], -10, g => { g.box([0, .035, .29], [.90, .07, .62], .03, '#b7dbe8'); g.box([0, .03, .61], [.16, .05, .03], .012, '#e2b765', { gloss: .3 }); });
+  yield 'room';
   part('flower', [.42, .37, -1.42], 0, g => { const w = P => clamp(P[1] * .55); g.tube([[0, 0, 0], [.03, .2, .02], [-.01, .42, .03], [.02, .60, .04]], .020, '#7fb98a', { wind: w }); for (const [a, y, s] of [[.8, .14, 1], [3.6, .20, .9], [5.2, .10, .85], [2.2, .28, .7]]) g.add(Part.ball(.055 * s, .018, .15 * s, 14), [Math.sin(a) * .13 * s, y + .05, Math.cos(a) * .13 * s], '#8fc79a', { q: Q.mul(Q.y(a), Q.x(-.55)), wind: w }); g.group([.02, .64, .07], [38, 0, 0], q => { for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; q.add(Part.ball(.058, .022, .092, 14), [Math.sin(a) * .115, 0, Math.cos(a) * .115], '#fff3df', { q: Q.y(a), wind: .33, sheen: .8 }); } q.ball([0, .012, 0], [.070, .042, .070], '#f6b94c', { wind: .33, seg: 16 }); }); });
   { const cv = HOME.tvCv = document.createElement('canvas'); cv.width = 320; cv.height = 240; const g = new Geo(); g.add(Part.card(.80, .585, 12, 8, (x, y) => .035 * (1 - (x * x) / .16 - (y * y) / .0856)), [0, 0, 0], '#ffffff', { emi: .55, sheen: 0, gloss: .4 }); const q = Q.y(34 * DEG), c = V.add([-3.0, .93, -1.28], Q.rot(q, [-.11, 0, .215])); HOME.tv = { m: G.mesh(g), w: M.trs(c, q), tex: G.canvasTex(cv), cast: 0, bump: 0 }; HOME.tv.piece='tv'; N.push(HOME.tv); }
   furn('tv', '電視', -3.0, -1.28, { spot: [-1.42, -.12, -2.20], box: [.7, .9, .45], cy: .9 });
@@ -2687,8 +2815,10 @@ function buildHome() {
   furn('toys', '玩具箱', 3.26, -1.40, { spot: [3.05, -.42, PI], box: [.45, .35, .35], cy: .35 });
   furn('rug', '地毯', .05, .60, { spot: [.05, .60, 0], box: [1.5, .05, .9], cy: .03, flat: 1 });
 
+  yield 'room';
   /* ───── 書房 ───── */
   const Cx = ZONES.study.x;
+  yield 'room';
   stat(Cx, g => { /* 唱片機 */
     g.section('record');
     g.group([-2.72, 0, -1.56], [0, 0, 0], q => { q.box([0, .32, 0], [1.02, .50, .62], .05, '#c99a6b', { sheen: .3 }); for (const s of [-1, 1]) { q.box([s * .245, .32, .312], [.45, .38, .015], .012, '#dcb088'); for (const z of [-.22, .22]) q.cap([s * .42, 0, z], [s * .40, .09, z], .028, .034, '#a97b52'); } q.box([0, .645, .02], [.76, .15, .52], .05, '#f6d9a8', { sheen: .4 }); q.cyl([-.10, .72, .03], .222, .222, .018, .008, '#8f98a8', { seg: 36 }); });
@@ -2710,18 +2840,30 @@ function buildHome() {
     g.box([-1.45, 2.18, bz + .15], [1.35, .06, .28], .025, '#e2b98c'); [['#f29a86', .25], ['#8fb8e6', .30], ['#f6d68a', .22], ['#aecbb0', .28], ['#d9a7c7', .24]].forEach(([c, h], i) => g.box([-1.98 + i * .105, 2.21 + h / 2, bz + .14], [.085, h, .18], .015, c)); g.lathe([-1.12, 2.21, bz + .15], [[0, 0], [.08, 0], [.10, .12], [.085, .125], [0, .11]], '#fffaf2'); for (let i = 0; i < 9; i++) { const a = i * 2.4; g.ball([-1.12 + Math.sin(a) * .09, 2.38 + (i % 3) * .05 - .02, bz + .16 + Math.cos(a) * .06], [.05, .035, .05], '#8fc79a', { seg: 10 }); }
     g.cyl([.62, 2.42, bz + .01], .30, .30, .07, .03, '#fffaf2', { rot: [90, 0, 0], seg: 40 }); g.add(Part.torus(.30, .035, 0, TAU, 44, 10), [.62, 2.42, bz + .055], '#8fb8e6', { rot: [90, 0, 0] }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; g.ball([.62 + Math.sin(a) * .225, 2.42 + Math.cos(a) * .225, bz + .083], i % 3 ? .010 : .018, '#303c50', { seg: 8 }); } g.ball([.62, 2.42, bz + .09], .022, '#e2675f', { seg: 10 });
   });
+  yield 'room';
   stat(Cx, g => { g.add(loft([[-2.42, .70, -1.70], [-2.40, .95, -1.73], [-2.37, 1.12, -1.68], [-2.39, 1.27, -1.52], [-2.45, 1.38, -1.28]], t => { const r = .026 + .33 * Math.pow(t, 2.4); return [r, r]; }, 30, 32, () => [1, 0, 0]), [0, 0, 0], '#f2a48f', { sheen: .7, gloss: .15 }); }, { two: 1 });
+  yield 'room';
   part('disc', [Cx - 2.82, .742, -1.53], 0, g => { g.cyl([0, 0, 0], .205, .205, .014, .005, '#2f3644', { seg: 40, gloss: .45 }); for (const r of [.10, .13, .16, .185]) g.add(Part.torus(r, .0022, 0, TAU, 40, 5), [0, .014, 0], '#4b5567', { gloss: .6 }); g.cyl([0, .006, 0], .068, .068, .011, .003, '#f29a86', { seg: 24 }); g.box([.035, .0175, 0], [.045, .002, .012], .001, '#fffaf2'); g.cyl([0, .01, 0], .009, .009, .03, .003, '#e2b765', { seg: 10 }); });
+  yield 'room';
   part('tone', [Cx - 2.47, .76, -1.70], 0, g => { g.cyl([0, -.03, 0], .034, .034, .055, .012, '#e2b765', { gloss: .4, seg: 18 }); g.tube([[0, .02, 0], [-.05, .03, .12], [-.12, .012, .235]], .0105, '#e2b765', { gloss: .4 }); g.box([-.13, .008, .245], [.035, .022, .05], .008, '#303c50'); });
+  yield 'room';
   part('dlamp', [Cx - .90 + .64, 1.04, -1.0], 0, g => g.lathe([0, 0, 0], [[.135, -.085], [.06, .055], [.03, .07], [0, .072]], '#ffe9bd', { seg: 28, emi: .65 }), { cast: 0, two: 1 }).r = [16, 0, 12];
+  yield 'room';
   part('seat', [Cx - .90, 0, -1.55], 0, g => { g.cyl([0, .30, 0], .33, .33, .11, .05, '#f29a86', { sheen: 1, seg: 36 }); for (const [x, z] of [[.2, .2], [-.2, .2], [.2, -.2], [-.2, -.2]]) g.cap([x * 1.1, .03, z * 1.1], [x * .9, .32, z * .9], .030, .038, '#d3a475'); });
+  yield 'room';
   part('deskbook', [Cx - .92, .655, -.98], 180, g => { for (const s of [-1, 1]) g.group([0, 0, 0], [0, 0, s * 5], q => { q.box([s * .155, .008, 0], [.31, .016, .42], .007, '#5f86c9'); q.box([s * .148, .026, 0], [.285, .028, .385], .012, '#fff8ea'); for (let i = 0; i < 7; i++) q.box([s * .148, .0405, -.135 + i * .042], [.21 - (i % 3) * .03, .002, .0085], .001, '#b9c6d6'); }); });
+  yield 'room';
   part('case', [Cx + .86, .20, -1.52 - .33], 6, g => { g.box([0, .055, .33], [.98, .12, .66], .05, '#d4966a', { sheen: .3 }); for (const s of [-.27, .27]) g.box([s, .058, .33], [.09, .13, .68], .02, '#8c5a39'); g.box([0, .07, .665], [.22, .04, .03], .014, '#8c5a39'); g.cyl([.30, .114, .24], .085, .085, .008, .003, '#f6d68a', { seg: 20 }); g.cyl([-.05, .114, .38], .075, .075, .008, .003, '#8fb8e6', { seg: 20 }); g.box([-.36, .117, .28], [.13, .006, .10], .003, '#f6b8c0'); });
+  yield 'room';
   part('fdoor', [ZONES.kitchen.x - 3.02 - .50, .80, -1.56 + .37], 0, g => { g.box([.50, 0, .04], [1.0, 1.20, .10], .05, '#c8e8db', { sheen: .4, seg: 4 }); g.box([.90, .20, .115], [.045, .42, .05], .02, '#e8edf0', { gloss: .5 }); g.box([.40, .10, .095], [.24, .17, .012], .005, '#fff3c9'); g.ball([.40, .185, .102], [.03, .03, .014], '#f29a86', { seg: 12 }); });
+  yield 'room';
   part('ftop', [ZONES.kitchen.x - 3.02 - .50, 1.68, -1.56 + .37], 0, g => { g.box([.50, 0, .04], [1.0, .50, .10], .05, '#c8e8db', { sheen: .4, seg: 4 }); g.box([.90, -.08, .115], [.045, .24, .05], .02, '#e8edf0', { gloss: .5 }); });
+  yield 'room';
   part('door', [Cx + 3.05 - .54, 0, bz + .02], 0, g => { g.box([.54, 1.13, 0], [1.07, 2.24, .08], .035, '#e8927a', { sheen: .4 }); for (const [y, h] of [[.55, .74], [1.0, .0]]) if (h) g.box([.54, y, .035], [.76, h, .03], .04, '#f0a58f'); g.cyl([.54, 1.62, .012], .25, .25, .06, .02, '#fffaf2', { rot: [90, 0, 0], seg: 32 }); g.cyl([.54, 1.62, .03], .20, .20, .05, .01, '#cfe7fa', { rot: [90, 0, 0], seg: 32, gloss: .7, emi: .2 }); g.ball([.94, 1.02, .085], .045, '#e2b765', { gloss: .5, seg: 16 }); });
+  yield 'room';
   part('hour', [Cx + .62, 2.42, bz + .088], 0, g => g.box([0, .055, 0], [.020, .13, .008], .004, '#303c50'), { cast: 0 }); part('min', [Cx + .62, 2.42, bz + .096], 0, g => g.box([0, .08, 0], [.013, .19, .008], .004, '#303c50'), { cast: 0 });
   /* 健康小屋：牆面收納與書桌共用房間座標。場景事件不寫入健康紀錄。 */
+  yield 'room';
   stat(Cx, g => {
     g.section('medicine');
     g.group([1.87,1.67,-1.93],[0,0,0],q=>{
@@ -2761,6 +2903,7 @@ function buildHome() {
   furn('door', '門口', Cx + 3.05, bz, { spot: [Cx + 3.05, -.95, PI], box: [.62, 1.15, .3], cy: 1.1 });
   // Tapping these pieces opens the same tools as the list view.
   // Give small objects their own hit volumes, ahead of their backing shelf.
+  yield 'room';
   stat(A,g=>{
     g.section('wash');
     g.group([1.22,1.61,-1.96],[0,0,0],q=>{
@@ -2784,6 +2927,7 @@ function buildHome() {
     })
   });
   furn('wash','浴室',A+1.22,-1.82,{box:[.43,.47,.19],cy:1.61});
+  yield 'room';
   stat(0,g=>{
     g.section('camera');
     g.group([-1.47,.683,-1.61],[0,12,0],q=>{
@@ -2797,6 +2941,7 @@ function buildHome() {
     })
   });
   furn('camera','小相機',-1.47,-1.47,{box:[.29,.22,.17],cy:.70});
+  yield 'room';
   stat(Cx,g=>{
     g.section('diary');
     g.group([-1.503,.811,-1.015],[0,-10,0],q=>{
@@ -2822,7 +2967,7 @@ function buildHome() {
   furn('shelf','收藏櫃',Cx-2.853,-1.699,{box:[.45,.392,.198],cy:2.011});
   furn('diary','日記本',Cx-1.503,-1.012,{box:[.253,.135,.24],cy:.81});
 
-  buildHome2({ N, F, X, stat, part, furn, wall, panels, planks, frame, curtain, bz, WH });
+  yield* buildHome2({ N, F, X, stat, part, furn, wall, panels, planks, frame, curtain, bz, WH });
   HOME.lampDefs = [{ p: [2.98, 1.82, -1.45], r: 5.2, c: [1.9, 1.25, .66], k: 'shade' }, { p: [A + 1.62, .75, -1.3], r: 4.4, c: [1.3, 1.02, .66], k: 'moon' }, { p: [Cx - .30, 1.02, -.80], r: 3.8, c: [1.7, 1.18, .66], k: 'dlamp' }, { p: [ZONES.kitchen.x + .2, 2.05, .35], r: 5.4, c: [1.75, 1.22, .70], k: 'klamp' }, { p: [ZONES.gym.x + 2.9, 1.7, -1.2], r: 5.6, c: [1.5, 1.12, .80], k: 'gym' }];
 }
 
@@ -2839,7 +2984,7 @@ function paintSky(e) {
 }
 
 /* 布嚕 BLUU · 廚房與運動教室的佈置，以及料理、運動、野餐用的 3D 道具 */
-function buildHome2(E) {
+function* buildHome2(E) {
   const { N, F, X, stat, part, furn, wall, panels, frame, curtain, bz, WH } = E, K = ZONES.kitchen.x, Y = ZONES.gym.x;
   const winK = { x0: -2.02, x1: -.58, y0: 1.40, y1: 2.50 }, winG = { x0: 1.15, x1: 2.95, y0: 1.22, y1: 2.62 };
   HOME.wins.push([K + (winK.x0 + winK.x1) / 2, (winK.y0 + winK.y1) / 2, .72, .55], [Y + (winG.x0 + winG.x1) / 2, (winG.y0 + winG.y1) / 2, .90, .70]);
@@ -2847,10 +2992,15 @@ function buildHome2(E) {
   HOME.skies = [K - 1.3, Y + 2.0].map(x => { const n = { m: HOME.sky.m, w: M.trs([x, 1.95, -3.55], Q.id()), tex: null, cast: 0, bump: 0, glow: 0 }; N.push(n); return n; });
   { const g = new Geo(), r = seeded(19); for (const c of [K - 1.3, Y + 2.0]) { g.box([c, .45, -2.95], [5.0, .5, 1.0], .1, '#b9dca0', { seg: 1 }); for (let i = 0; i < 5; i++) g.ball([c - 2.1 + i * 1.05, .75, -3.15], [.95 + r() * .3, .60 + r() * .45, .30], ['#b4daa2', '#a3cf98', '#c4e2ac'][i % 3], { seg: 18 }); for (let i = 0; i < 5; i++) { const x = c - 2 + i * .95 + r() * .2, z = -2.65 - r() * .3, s = .7 + r() * .4; g.cap([x, .7, z], [x, .85 + s * .6, z], .04, .034, '#b98a63'); g.ball([x, .95 + s * .95, z], [.27 * s + .05, .36 * s + .05, .22 * s], ['#8fc79a', '#f7c0cd', '#a4d49a'][i % 3], { seg: 14, sheen: .8 }); } } N.push({ m: G.mesh(g), w: M.id(), cast: 0 }); }
 
+  yield 'room';
   /* ───── 廚房 ───── */
-  stat(K, g => { wall(g, -ZW / 2, ZW / 2, '#fbf0da', [winK]); const n = 13, d = 13; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .014, 4.5 / 8 - .014, .012), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 8], (i + j) % 2 ? '#fbf3e4' : '#f3d9b6', { sheen: .2, gloss: .22 }); g.box([2.92, .075, bz + .02], [1.74, .15, .075], .025, '#fffaf2', { seg: 2 }); });
+  yield 'room';
+  stat(K, g => { wall(g, -ZW / 2, ZW / 2, '#fbf0da', [winK]); const n = 13, d = 17; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .014, 4.5 / 8 - .014, .012), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 8], (i + j) % 2 ? '#fbf3e4' : '#f3d9b6', { sheen: .2, gloss: .22 }); g.box([2.92, .075, bz + .02], [1.74, .15, .075], .025, '#fffaf2', { seg: 2 }); });
+  yield 'room';
   stat(0, g => { frame(g, winK, K); frame(g, winG, Y); });
+  yield 'room';
   stat(0, g => { curtain(g, winG, Y, '#bfd8ea'); /* 廚房短簾 */ for (const s of [0, 1, 2, 3, 4, 5]) g.sdf((x, y, z) => D.box(x, y - .018 * Math.cos(x * 24), z, .128, .19, .022, .02), [-.17, -.26, -.05], [.17, .24, .05], .035, s % 2 ? '#fff3dc' : '#f4a896', { at: [K - 1.95 + s * .26, 2.44, bz + .16], sheen: 1 }); g.cap([K - 2.16, 2.62, bz + .16], [K - .44, 2.62, bz + .16], .022, .022, '#c99a6b'); }, { two: 1 });
+  yield 'room';
   stat(K, g => { /* 櫃體、檯面、磁磚 */
     const c = '#f3c98d', c2 = '#f8dcab', W0 = -2.40, W1 = 1.98; g.box([(W0 + W1) / 2, .39, -1.76], [W1 - W0, .66, .60], .03, c, { seg: 2, sheen: .4 }); g.box([(W0 + W1) / 2, .04, -1.80], [W1 - W0 - .06, .08, .54], .01, '#b98a63', { seg: 1 }); g.box([(W0 + W1) / 2, .765, -1.75], [W1 - W0 + .06, .075, .70], .03, '#fff7ec', { gloss: .18, seg: 3 });
     for (const [x, w] of [[-2.10, .52], [-1.55, .50], [-1.03, .50], [-.45, .56], [1.24, .52], [1.74, .42]]) { g.box([x, .37, -1.452], [w - .05, .52, .03], .03, c2, { seg: 2 }); g.ball([x + (x < -.8 ? .17 : -.17), .54, -1.428], .021, '#e2b765', { seg: 10, gloss: .45 }); }
@@ -2882,6 +3032,7 @@ function buildHome2(E) {
     g.section('table');
     g.group([2.45, 0, .42], [0, 0, 0], q => { q.cyl([0, .455, 0], .70, .70, .06, .028, '#fffaf2', { seg: 48, sheen: .5 }); q.cyl([0, .43, 0], .66, .66, .035, .01, '#dcb088', { seg: 40 }); q.lathe([0, 0, 0], [[0, 0], [.30, 0], [.32, .03], [.10, .09], [.07, .30], [.12, .44], [0, .44]], '#d3a475', { seg: 28 }); for (const [x, z] of [[0, -.98], [.98, .10]]) { q.cyl([x, .24, z], .27, .27, .10, .045, x ? '#f6d68a' : '#f29a86', { sheen: 1, seg: 30 }); for (const [a, b] of [[.15, .15], [-.15, .15], [.15, -.15], [-.15, -.15]]) q.cap([x + a * 1.2, .02, z + b * 1.2], [x + a, .26, z + b], .026, .032, '#d3a475'); } });
   });
+  yield 'room';
   part('klamp', [K - .20, 2.72, .05], 0, g => { g.cap([0, 0, 0], [0, .80, 0], .012, .012, '#c99a6b'); g.lathe([0, -.30, 0], [[.34, 0], [.30, .12], [.16, .26], [.05, .32], [0, .325]], '#f29a86', { seg: 32 }); g.ball([0, -.27, 0], .085, '#fff2cf', { emi: .9, seg: 16 }); }, { cast: 0, two: 1 });
   furn('island', '中島', K - .20, .20, { spot: [K - .20, -.46, 0], step: .16, box: [1.15, .34, .36], cy: .32 });
   furn('stove', '爐台', K + .42, -1.74, { spot: [K + .42, -1.02, PI], box: [.5, .5, .36], cy: .5 });
@@ -2889,8 +3040,11 @@ function buildHome2(E) {
   furn('pantry', '食品櫃', K + 2.95, -1.70, { spot: [K + 2.90, -.80, PI], box: [.56, 1.08, .36], cy: 1.08 });
   furn('table', '餐桌', K + 2.45, .42, { spot: [K + 2.45, -.56, 0], box: [.70, .28, .70], cy: .30, floor: .335 });
 
+  yield 'room';
   /* ───── 運動教室 ───── */
-  stat(Y, g => { wall(g, -ZW / 2, ZW / 2, '#dfe9ee', [winG]); g.box([0, .30, bz], [ZW, .60, .03], .01, '#c6dbe4', { seg: 1 }); g.box([0, .61, bz + .02], [ZW, .05, .07], .02, '#f7fbfc', { seg: 2 }); g.box([0, .06, bz + .02], [ZW, .12, .07], .025, '#f7fbfc', { seg: 2 }); const n = 9, d = 8; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .010, 4.5 / 5 - .010, .016), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 5], ['#d6e6ea', '#e6eff0', '#cfe0e8'][(i + j * 2) % 3], { sheen: .8 }); });
+  yield 'room';
+  stat(Y, g => { wall(g, -ZW / 2, ZW / 2, '#dfe9ee', [winG]); g.box([0, .30, bz], [ZW, .60, .03], .01, '#c6dbe4', { seg: 1 }); g.box([0, .61, bz + .02], [ZW, .05, .07], .02, '#f7fbfc', { seg: 2 }); g.box([0, .06, bz + .02], [ZW, .12, .07], .025, '#f7fbfc', { seg: 2 }); const n = 9, d = 11; for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) g.add(Part.tile(ZW / n - .010, 4.5 / 5 - .010, .016), [-ZW / 2 + (i + .5) * ZW / n, 0, -2.1 + (j + .5) * 4.5 / 5], ['#d6e6ea', '#e6eff0', '#cfe0e8'][(i + j * 2) % 3], { sheen: .8 }); });
+  yield 'room';
   stat(Y, g => {
     /* 瑜伽墊 */
     g.section('mat');
@@ -2913,7 +3067,9 @@ function buildHome2(E) {
     g.box([.42, 2.52, bz + .03], [.92, .62, .05], .03, '#fffaf2');
   });
   { const t = texMesh(.82, .52, paint(656, 416, (x, w, h) => { x.fillStyle = '#5da2c7'; x.fillRect(0, 0, w, h); x.fillStyle = '#ffffff'; x.font = FONT(78, 800); x.fillText('動一動', w / 2, h * .38); x.font = FONT(44, 600); x.fillText('舒服就好', w / 2, h * .68); })); N.push(Object.assign(t, { w: M.trs([Y + .42, 2.52, bz + .057], Q.id()), cast: 0 })); }
+  yield 'room';
   part('disco', [Y, 2.95, .35], 0, g => { g.cap([0, 0, 0], [0, .6, 0], .008, .008, '#8c96a5'); for (let i = 0; i < 9; i++) { const u = (i + .5) / 9 * PI, m = Math.max(4, Math.round(16 * Math.sin(u))); for (let j = 0; j < m; j++) { const a = (j + (i % 2) * .5) / m * TAU, d = [Math.sin(u) * Math.sin(a), Math.cos(u), Math.sin(u) * Math.cos(a)]; g.add(Part.box(.085, .085, .02, .008, 1), V.add([0, -.24, 0], V.mul(d, .24)), ['#e8f2fb', '#cfe0ee', '#fbe3ea', '#fdf1cf'][(i * 3 + j) % 4], { q: Q.from([0, 0, 1], d), gloss: .9, emi: .25 }); } } }, { cast: 0 }).s = .001;
+  yield 'room';
   stat(Y+.65,g=>{
     g.section('cooler');
     g.group([0,0,-1.77],[0,0,0],q=>{
@@ -3353,12 +3509,36 @@ const W = {
   cam: { t: [0, .8, .3], yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6 }, goal: null, orbit: { y: 0, p: 0, ty: 0, tp: 0, idle: 9 }, follow: 1, fade: 0, fadeT: 0, turn: 0, bones: false, wire: 0, slow: 0, lowP: false, focusA: true, hidden: false, time: 0, frames: 0,
 
   init(canvas, o = {}) {
-    if (!G.init(canvas,o.beforeShaders)) return false; W.canvas = canvas; if (!(G.w > 0)) G.resize(canvas.width || 300, canvas.height || 300); const h = o.h || .0235; const S = W.skin = buildSkin(h); S.mb = G.mesh(S.body); S.mh = G.mesh(S.head); S.me = G.mesh(S.ears); W.face = G.mesh(buildFace(), true); W.tri = (S.mb.n + S.mh.n + S.me.n + W.face.n) / 3 | 0;
+    const steps = W.prepare(canvas, o);
+    return o.pump ? o.pump(steps) : runSetup(steps);
+  },
+  *prepare(canvas, o) {
+    if (!G.init(canvas,o.beforeShaders,o.context,true)) return false;
+    W.canvas = canvas;
+    // The responsive stage allocates its full render targets at the actual
+    // display dimensions. Offline synchronous tools can draw immediately.
+    if (!o.pump && !(G.w > 0)) G.resize(canvas.width || 300, canvas.height || 300);
+    yield 'renderer';
+    const S = W.skin = yield* stageSkin(o.h || .0235);
+    S.mb = G.mesh(S.body);
+    S.mh = G.mesh(S.head);
+    S.me = G.mesh(S.ears);
+    yield 'skin';
+    yield* G.uniforms();
+    W.face = G.mesh(yield* stageFace(), true);
+    W.tri = (S.mb.n + S.mh.n + S.me.n + W.face.n) / 3 | 0;
+    yield 'expression';
     buildProps(onDemandProp); buildProps2(onDemandProp); buildKeepsakes(onDemandProp); buildTravelKit(onDemandProp);
-    // A software renderer has a much smaller triangle budget for the room.
-    // Do not change character shape, clothing, contacts or captures.
-    Geo.scenery=G.software;
-    try{buildHome()}finally{Geo.scenery=false}
+    // Only simplify scenery on software renderers. Never let this setting
+    // affect health widgets that can run between two pieces of the room.
+    const rooms = stageHouse();
+    for (;;) {
+      let item;
+      Geo.scenery = G.software;
+      try { item = rooms.next() } finally { Geo.scenery = false }
+      if (item.done) break;
+      yield item.value;
+    }
     if(window.BluuStudio)BluuStudio.build(onDemandProp); for (const k in PROPS) if (k === 'mixbowl') PROPS.mixwater = [PROPS[k][0], Object.assign({ tint: [.62, .84, .96, .92] }, PROPS[k][1])];
     const A = W.A = new Actor(); A.face = W.face; A.X.prop = W.prop; A.X.icon = W.icon; A.X.sfx = (n, k) => Snd.play(n, k); A.X.puff = W.puff; A.onStep = (q, k) => { Snd.play('step'); if (k === 'run') W.puff(2, 'dust', [q.x, q.y - .05, q.z]); if (W.scene === 'park' && W.onStepPark) W.onStepPark(q); };
     W.boneM = mk(g => { g.lathe([0, 0, 0], [[0, 0], [.021, .16], [0, 1]], '#ffb347', { seg: 6, emi: .8 }); g.ball([0, 0, 0], .020, '#ffffff', { emi: .9, seg: 8 }); });
@@ -3507,21 +3687,27 @@ const W = {
   },
 
   /* —— 鏡頭 —— */
-  shot(o) { if(o===SHOT.life&&W.scene==='home'&&window.BluuRooms?.extra(W.zone))o=BluuRooms.shot(); W.goal = Object.assign({ yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6, off: [0, .82, .1], lock: null }, o); },
+  shot(o) { if(o===SHOT.life&&W.scene==='home'&&window.BluuRooms?.extra(W.zone))o=BluuRooms.shot(); W.goal = Object.assign({ portrait: o===SHOT.life, yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6, off: [0, .82, .1], lock: null }, o); },
   stepCam(dt) {
     const c = W.cam, g = W.goal, r = W.A.root, o = W.orbit; o.idle += dt; if (o.idle > 5 && !W.free && Brain.cur?.o?.tag!=='coach') { o.ty = damp(o.ty, 0, 1.2, dt); o.tp = damp(o.tp, 0, 1.2, dt); } o.y = damp(o.y, o.ty, 10, dt); o.p = damp(o.p, o.tp, 10, dt);
     let T = g.lock ? g.lock : [r.x + g.off[0], (W.scene === 'home' ? r.y * .55 : r.y) + g.off[1], r.z + g.off[2]]; if (W.scene === 'home' && !g.lock) { const z = ZONES[W.zone]; T = [clamp(T[0], z.x - 2.7, z.x + 2.7), T[1], clamp(T[2], -.9, 1.0)]; }
-    const k = W.snap ? 1 : 1 - Math.exp(-3.4 * dt); W.snap = 0; c.t = V.lerp(c.t, T, k); c.yaw += (g.yaw - c.yaw) * k; c.pitch += (g.pitch - c.pitch) * k; c.w += (g.w - c.w) * k; c.h += (g.h - c.h) * k;
-    const fit=W.exhibit?.isolated&&!W.exhibit.current?.garment?(W.exhibit.fit||1):1;
+    const framing=g.portrait&&W.scene==='home'&&!g.lock&&!W.exhibit?.isolated&&!W.dreamStage?.active()
+      ?1- (1-(W.roomPortrait||1))*(1-smooth(1,1.36,W.zmT||1)):1;
+    const k = W.snap ? 1 : 1 - Math.exp(-3.4 * dt); W.snap = 0; c.t = V.lerp(c.t, T, k); c.yaw += (g.yaw - c.yaw) * k; c.pitch += (g.pitch - c.pitch) * k; c.w += (g.w*framing - c.w) * k; c.h += (g.h*framing - c.h) * k;
+    const fit=W.exhibit?.isolated&&!W.exhibit.current?.garment?(W.exhibit.fit||1):(W.roomFit||1);
     const as = G.w / G.h, tn = Math.tan(FOV / 2), d = fit*Math.max(c.h / (2 * tn), c.w / (2 * tn * as)) * (W.zm = damp(W.zm || 1, W.zmT || 1, 9, dt)), y = c.yaw + o.y, p = W.exhibit?.floating ? clamp(c.pitch + o.p, -1.497, 1.497) : clamp(c.pitch + o.p, 1 * DEG, (window.BluuCooking?.inspecting?87:48) * DEG), e = V.add(c.t, [Math.sin(y) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(y) * Math.cos(p) * d]); W.eye = e; W.look = c.t; W.dist = d;
     W.view = { eye: e, V: M.look(e, c.t), P: M.persp(FOV, as, .15, 70, 0, W.oy || 0) };
     if(W.exhibit?.floating&&W.exhibit.lens)W.exhibit.lens.project(W.view,dt);
   },
 
   /* —— 每格 —— */
-  step(dt) {
+  step(dt, elapsed = dt) {
     W.time += dt; G.time = W.time;
-    if (W.cutFn && (W.cutT -= dt) <= 0) {
+    // Body physics uses a bounded integration step. A room transition uses
+    // the time between displayed frames, so it cannot strand a dark overlay
+    // on a slow device. Offline frame-by-frame playback supplies only dt.
+    const skipFade = window.Brain?.reduce || W.lowP || elapsed > .12;
+    if (W.cutFn && (skipFade || (W.cutT -= elapsed) <= 0)) {
       const f=W.cutFn;W.cutFn=null;f();W.snap=1;W.A.rig.resetSprings();W.fadeT=0;
       W.A.loco.feet={};W.A.loco.freshGround=true
     }
@@ -3529,7 +3715,10 @@ const W = {
     // 圖鑑暫停、慢播和逐幀定位都使用動作時間，與裝置時鐘無關。
     A.beat = W.exhibit?.isolated&&A.clip?(A.ct+dt*A.rate*A.speed)*(A.clip.bpm||108)/60:Snd.beat();
     A.update(dt); W.stepProps(dt);
-    const want = W.wantEnv(), k = 1 - Math.exp(-5.75 * dt); mixEnv(W.env, want, k, W.env); W.fade += (W.fadeT - W.fade) * (1 - Math.exp(-16 * dt)); W.party += ((W.partyT || 0) - W.party) * k;
+    const want = W.wantEnv(), k = 1 - Math.exp(-5.75 * dt); mixEnv(W.env, want, k, W.env);
+    W.fade = skipFade ? 0 : W.fade + (W.fadeT - W.fade) * (1 - Math.exp(-16 * elapsed));
+    if (W.fadeT===0 && W.fade<.008) W.fade=0;
+    W.party += ((W.partyT || 0) - W.party) * k;
     if (W.scene === 'home') { const e = W.env, key = [W.tod, W.weather, Math.round(e.skyTop[0] * 60), Math.round(e.skyBot[2] * 60)].join(); if (key !== W.skyKey && (W.skyN = (W.skyN || 0) + 1) % 4 === 1) { W.skyKey = key; paintSky(e); } W.stepHome(dt); poseParts(); } else if (window.PARK) PARK.step(dt);
   },
   partT: {},
@@ -3547,6 +3736,7 @@ const W = {
     const S = W.skin, L = [], A = W.A, e = Object.assign({}, W.env), home = W.scene === 'home', f = W.look; e.focus = [f[0], .6, home ? -.3 : f[2] - .3]; e.shR = home ? clamp(W.dist * .62, 3.0, 5.4) : clamp(W.dist * .7, 3.4, 6.2); e.soft = 1.1; e.aoR = .34; e.aoK = 1.65; e.fade = W.fade; e.fadeC = W.tod === 'night' ? [.13, .16, .27] : [1, .99, .97]; e.orb = [.78, .80, .032]; e.orbC = home ? [0, 0, 0, 0] : [...e.orbCol, e.orbA];
     const booth=W.exhibit?.isolated;
     if(!booth){
+      if(home&&!W.dreamStage?.active())e.portrait=clamp(.573-.80*e.sky[1],.045,.366);
       const v=V.sub(W.eye,W.look),norm=Math.hypot(v[0],v[2])||1,dx=v[0]/norm,dz=v[2]/norm;
       const delta=1-dz;
       if(delta>.30){
@@ -3602,7 +3792,7 @@ const W = {
   /* 場景切換：柔和的淡入淡出 */
   cut(fn) { W.fadeT = 1.02; W.cutFn = fn; W.cutT = .21; }, uncut() { W.cutFn = null; W.fadeT = 0; },
 
-  resize(w, h, dpr) { const c = W.canvas, D = Math.min(dpr || devicePixelRatio || 1, W.lowP ? 1.25 : G.q.dpr), a = Math.max(2, Math.round(w * D)), b = Math.max(2, Math.round(h * D)); if (c.width !== a || c.height !== b) { c.width = a; c.height = b; G.resize(a, b); } },
+  resize(w, h, dpr) { const c = W.canvas, D = Math.min(dpr || devicePixelRatio || 1, W.lowP ? 1.25 : G.q.dpr), a = Math.max(2, Math.round(w * D)), b = Math.max(2, Math.round(h * D)); if (c.width !== a || c.height !== b) { c.width = a; c.height = b; } if (G.w !== a || G.h !== b) G.resize(a, b); },
   /* 存一張目前的畫面 */
   photo() { W.ddt = 0; W.draw(); return W.canvas.toDataURL('image/png'); }
 };
@@ -3733,7 +3923,9 @@ const Brain = window.Brain = {
   coachYaw(c,spin=0) {
     const initial=(c?.yaw||0)*DEG;
     if(Brain.view==='manual')return Brain.manualYaw;
-    if(Brain.view==='side')return Math.abs(c?.yaw||0)>40?0:-78*DEG;
+    if(Brain.view==='side')return -Math.PI/2;
+    if(Brain.view==='back')return Math.PI;
+    if(Brain.view==='front')return 0;
     return initial+(Brain.view==='360'?spin:0)
   },
   // Rotate the frozen root and spring history as one rigid unit. Solving with
@@ -3749,7 +3941,30 @@ const Brain = window.Brain = {
     }
     r.yaw=yaw;R.solve(actor.pose,0)
   },
-  coach(id, o = {}) { Brain.ck = { id, o }; if (Brain.cur && Brain.cur.o.tag === 'coach') { Brain.ckNew = 1; Brain.label = CLIPS[id].n; return; } Brain.start(4, CLIPS[id].n, B.withZone('gym', () => B.coachLoop()), { tag: 'coach', force: 1 }); },
+  // Full-screen lessons open directly on the mat. The clock must not race a
+  // room change, especially if the first frame is paused during a slow boot.
+  coach(id, o = {}) {
+    const c=CLIPS[id];if(!c)return;
+    Brain.ck={id,o};
+    const active=Brain.cur?.o?.tag==='coach';
+    if(o.lesson&&(!active||o.pose)){
+      const A=W.A;
+      Brain.start(4,c.n,B.coachLoop(),{tag:'coach',force:1});
+      Brain.place=null;Brain.ckNew=0;
+      if(W.scene==='park'&&window.PARK)PARK.picnic=null;
+      W.scene='home';W.zone='gym';W.fade=W.fadeT=0;W.snap=1;
+      Object.assign(A.root,{x:ZONES.gym.x,y:0,z:.55,yaw:Brain.coachYaw(c)});
+      Object.assign(A.loco,{feet:{},freshGround:true,on:false,W:0});
+      A.clip=null;A.posture=c.base;POSTURE[c.base](A.last);A.ft=9;
+      A.rig.resetSprings();
+      W.shot({...SHOT.coach,off:[c.ox||0,.84,.05]});
+      W.env=mixEnv({},W.wantEnv(),1);W.skyKey='';
+      if(Brain.onZone)Brain.onZone();
+      return
+    }
+    if(active){Brain.ckNew=1;Brain.label=c.n;return}
+    Brain.start(4,c.n,B.withZone('gym',()=>B.coachLoop()),{tag:'coach',force:1})
+  },
   cook(id, o = {}) { Brain.kk = { id, o }; if (Brain.cur && Brain.cur.o.tag === 'cook') { Brain.kkNew = 1; Brain.label = CLIPS[id].n; return; } Brain.start(4, CLIPS[id].n, B.withZone('kitchen', () => B.cookLoop()), { tag: 'cook', force: 1 }); },
   eat(o = {}) { Brain.start(4, '享用餐點', B.withZone('kitchen', () => B.eat(o)), { force: 1 }); },
   func(id, sec) { Brain.start(4, CLIPS[id].n, B.func(id, sec), { force: 1 }); },

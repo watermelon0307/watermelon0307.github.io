@@ -17,6 +17,19 @@ const NightWorld={
     if(Stage.ok&&k!=='room'&&(!this.active()||!W.A.sleep&&W.A.clip?.id!=='h_meditate'))this.settle();
     Sheet.close();UI.render()
   },
+  back(){
+    // A quiet transition to the bed skips the walk. Do the same on return,
+    // keeping the home mode and the real room, never a floating bed anchor.
+    if(W.zone!=='bed'||W.scene!=='home')return;
+    const dest=UI.tab==='home'?window.BluuModes?.returnZone()||'living':UI.tab==='ask'?'living':this.previous;
+    const zone=Object.hasOwn(ZONES,dest)?dest:'living',a=W.A;
+    Brain.place=null;W.zone=zone;W.fade=W.fadeT=0;W.snap=1;
+    Object.assign(a.root,{x:ZONES[zone].x,y:0,z:zone==='kitchen'?1.16:.67,yaw:0});
+    Object.assign(a.loco,{on:false,W:0,v:0,feet:{},freshGround:true});
+    a.clip=null;a.ft=9;a.posture='sit';POSTURE.sit(a.last);a.rig.resetSprings();
+    W.shot(window.BluuRooms?.extra(zone)?BluuRooms.shot():SHOT.life);
+    W.env=mixEnv({},W.wantEnv(),1);W.skyKey=''
+  },
   settle(){
     // A deliberate scene choice uses a short camera cut, bypassing the long
     // walk from another room. Preserve the same bed contact offset as B.f_bed.
@@ -25,11 +38,13 @@ const NightWorld={
     Brain.start(5,Night.relaxing?'自然呼吸':'晚安布嚕',function*(){
       const a=W.A;
       let done=false;
+      const quiet=Brain.reduce||W.lowP;
       W.cut(()=>{
        W.scene='home';W.zone='bed';
        Object.assign(a.root,{x:f.x,y:f.floor,z:f.z+.14,yaw:0});
        Object.assign(a.loco,{on:false,W:0,v:0,feet:{}});a.clip=null;a.ft=9;
-       a.posture=Night.relaxing?'sit2':'lie';POSTURE[a.posture](a.last);
+       a.posture=Night.relaxing?'sit2':quiet?'curl':'lie';POSTURE[a.posture](a.last);
+       a.sleep=quiet&&!Night.relaxing?1:0;
        a.rig.resetSprings();
        Brain.place={x:f.x,z:f.spot[1],yaw:0};
        W.shot({w:2.9,h:2.28,lock:[f.x,Night.relaxing?.98:.78,f.z+.22],pitch:12*DEG});
@@ -37,7 +52,8 @@ const NightWorld={
       });
       while(!done)yield;
       if(Night.relaxing){a.play('h_meditate');while(Night.relaxing)yield;return}
-      yield* a.to('curl',.92);yield* a.run('s_curl');a.sleep=1;
+      if(!quiet){yield* a.to('curl',.92);yield* a.run('s_curl');a.sleep=1}
+      else while(W.nightSession&&(Brain.reduce||W.lowP))yield;
       let prev='';
       while(W.nightSession){
         const id=pick(['s_breath','s_breath','s_ear','s_paw','s_turn'].filter(q=>q!==prev||q==='s_breath'));

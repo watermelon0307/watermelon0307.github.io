@@ -62,34 +62,42 @@ const BluuBook={
   if(/roll|tummy|soda|spin|peek|ball$|cheek|tsundere|playful|tongue|shake|toy_/.test(c.id))out.push('搞怪');
   return out
  },
- list:[],byId:new Map(),cats:{},series:{},
+ // Preserve synchronous lookup on deep links. A clean home does not need
+ // every clothing set, motion and food entry to draw the dog.
+ get list(){return this.init().list},
+ get byId(){return this.init().byId},
+ get cats(){return this.init().cats},
+ get series(){return this.init().series},
  init(){
-  if(this.list.length)return;
+  if(this.index)return this.index;
+  const list=[],byId=new Map(),cats={},series={};
   const add=(cat,id,name,set,fields={})=>{
-   const group=this.cats[cat]??=[],code=this.groups[cat][1]+'.'+String(group.length+1).padStart(3,'0');
-   if(!name||this.byId.has(id)||!this.sets[set])throw Error('圖鑑索引異常 '+id);
+   const group=cats[cat]??=[],code=this.groups[cat][1]+'.'+String(group.length+1).padStart(3,'0');
+   if(!name||byId.has(id)||!this.sets[set])throw Error('圖鑑索引異常 '+id);
    const item={id,cat,name,code,set,art:id,rank:'N',...fields};
-   group.push(item);this.byId.set(id,item);this.list.push(item);(this.series[set]??=[]).push(item)
+   group.push(item);byId.set(id,item);list.push(item);(series[set]??=[]).push(item)
   };
   for(const [i,[id,n,set,wear,sig,sfx,desc]] of LOOKBOOK.entries()){
     const start=i<4;
     add('looks','look_'+id,n,set,{wear,sig,sfx,desc,rank:['N','R','SR','R','UR','SSR','SR','R','SR','R','R','R','SSR','SSR','R','N'][i],start,posture:i?'stand2':'sit'})
   }
   for(const [k,[n]] of Object.entries(CLOTHBOOK)){
-    const parent=this.cats.looks.find(e=>e.wear.coat===k);
+    const parent=cats.looks.find(e=>e.wear.coat===k);
     add('coat','coat_'+k,n,parent.set,{wear:{coat:k},start:parent.start,rank:parent.rank,sig:parent.sig,parent:parent.id})
   }
   for(const [k,n] of Object.entries(this.accessory)){
-    const slot=this.slot(k),parent=this.cats.looks.find(e=>e.wear[slot]===k);
+    const slot=this.slot(k),parent=cats.looks.find(e=>e.wear[slot]===k);
     add('wear','wear_'+k,n,parent?.set||'classic',{wear:{[slot]:k},start:parent?.start||['glasses','scarf'].includes(k),rank:parent?.rank||'N',sig:({hat:'style_cap',back:'style_pack',neck:'style_bow',face:'style_specs'})[slot],parent:parent?.id,turn:slot==='back'?147:0})
   }
   const poses=Object.values(CLIPS).filter(c=>c.cat);
-  const order=id=>['stretch','sig_tummy','sig_wave','s_curl','sig_bounce','sig_cloud','sig_tilt','sig_melt','sig_peek','sig_soda','sig_spin','sig_ball'].indexOf(id);
-  for(const c of poses.sort((a,b)=>(order(a.id)<0?1000:order(a.id))-(order(b.id)<0?1000:order(b.id)))){
+  const priority=new Map(['stretch','sig_tummy','sig_wave','s_curl','sig_bounce','sig_cloud','sig_tilt','sig_melt','sig_peek','sig_soda','sig_spin','sig_ball'].map((k,i)=>[k,i]));
+  const order=id=>priority.get(id)??1000;
+  const voice=new Map();
+  for(const [name,[,clip]] of Object.entries(this.sounds))if(!voice.has(clip))voice.set(clip,name);
+  for(const c of poses.sort((a,b)=>order(a.id)-order(b.id))){
     const groups=this.motionGroups(c);
-    const voices=Object.entries(this.sounds).find(([,pair])=>pair[1]===c.id);
     const rank=c.id==='sig_soda'?'UR':c.cat==='招牌'?'SSR':c.act?'SR':c.cat==='玩具'||c.cat==='旅行'?'R':'N';
-    add('move','move_'+c.id,c.id==='stretch'?'嘿咻伸懶腰':c.n,this.theme(c),{clip:c.id,start:order(c.id)>=0&&order(c.id)<8||['breathe','blink','wag','lookaround','sit_idle','stand_idle','walk','t_head','t_paw','earshake'].includes(c.id),groups,rank,sfx:voices?.[0],label:c.cat,keywords:[c.code,c.n,c.id,...groups].join(' ')})
+    add('move','move_'+c.id,c.id==='stretch'?'嘿咻伸懶腰':c.n,this.theme(c),{clip:c.id,start:order(c.id)<8||['breathe','blink','wag','lookaround','sit_idle','stand_idle','walk','t_head','t_paw','earshake'].includes(c.id),groups,rank,sfx:voice.get(c.id),label:c.cat,keywords:[c.code,c.n,c.id,...groups].join(' ')})
   }
   for(const [id,e] of Object.entries(EMO)){
     add('emo','emo_'+id,e.n,'berry',{emo:id,posture:'sit',start:['happy','sleepy','curious','relaxed'].includes(id),sig:'emo_'+id,rank:['proud','tsundere','shy'].includes(id)?'R':'N'})
@@ -104,7 +112,7 @@ const BluuBook={
   for(const [zone,n] of ROOMS){
     add('zone','zone_'+zone,({bed:'月光臥室',living:'雲朵客廳',study:'星塵書房',park:'晴天花園',kitchen:'芝芝小廚房',gym:'布嚕運動教室'})[zone],({bed:'cloud',study:'moon',living:'classic',gym:'rain',kitchen:'cheese',park:'forest'})[zone],{zone,posture:'sit',start:['living','bed'].includes(zone),tod:zone==='bed'?'night':'day',rank:zone==='park'?'SR':'R',label:n})
   }
-  for(const [key,n] of Object.entries(sounds2))add('zone','night_'+key,({cloud:'星星雲朵島'})[key]||n,this.byId.get('listen_'+key).set,{dreamScene:key,tod:'night',rank:key==='cloud'?'UR':'SSR',label:'晚安世界',start:key==='cloud'});
+  for(const [key,n] of Object.entries(sounds2))add('zone','night_'+key,({cloud:'星星雲朵島'})[key]||n,byId.get('listen_'+key).set,{dreamScene:key,tod:'night',rank:key==='cloud'?'UR':'SSR',label:'晚安世界',start:key==='cloud'});
   for(const [id,n] of Object.entries({d_don:'日式親子丼',d_riceball:'飯糰',d_pudding:'焦糖布丁',d_pancake:'蜂蜜鬆餅',d_cake:'草莓蛋糕',d_curry:'咖哩飯',d_pasta:'義大利麵',d_soup:'小湯碗',d_ramen:'拉麵',d_salad:'田園沙拉',d_toast:'厚片吐司',d_bento:'小小便當',d_stew:'暖暖燉菜',d_fish:'香煎魚',d_dumpling:'水餃',d_hotpot:'暖暖鍋物'})){
     const matches=RCP.filter(r=>dishProp(r)===id),recipe=(matches.find(r=>r.n.includes(n))||matches[0])?.id;
     add('food',id,n,['d_pudding','d_cake','d_pancake'].includes(id)?'berry':'cheese',{model:id,recipe,start:['d_cake','d_don','d_riceball'].includes(id),rank:id==='d_cake'?'SR':'R',sig:'ck_taste'})
@@ -136,10 +144,12 @@ const BluuBook={
   }
   add('friend','friend','芝芝與布嚕','cheese',{friend:true,posture:'sit',wear:{hat:'chefhat',coat:'chef'},sig:'sig_wave',rank:'SSR',desc:'芝芝戴上小廚師帽，和布嚕一起拍張合照。'});
   add('friend','chizhi','小廚師芝芝','cheese',{model:'chizhi',rank:'R',desc:'起司色的小老鼠，愛在廚房等新菜'});
-  window.TableToys?.register(add);
+  window.TableToys?.register(add,byId);
   for(const c of COURSE){
     const clip=c.mv.find(id=>/^(da_|yo_|mv_)/.test(id))||c.mv.find(id=>!['co_ready','tr_ready'].includes(id))||c.mv[0];
     add('course','course_'+c.id,c.n,['walk10','nature','beforewalk'].includes(c.id)?'forest':c.cat==='dance'?'berry':'classic',{course:c.id,clip,art:'move_'+clip,label:c.min+' 分鐘',desc:'這裡只看動作，完整課程請到運動教室'})
   }
+  this.index={list,byId,cats,series};
+  return this.index
  }
 };

@@ -8,7 +8,7 @@ const calls=[],errors=[],screens=process.env.BLUU_SHOTS;
 let fr,mode='normal';
 const wait=async test=>fr.waitForFunction(test,null,{timeout:45000});
 const tap=a=>fr.locator('[data-a="'+a+'"]').first().click();
-const send=()=>fr.locator('#modal footer button.wide').click();
+const send=()=>fr.locator('#modal footer button.wide:visible').click();
 const snap=async name=>{
   const dims=await fr.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.querySelector('#modal .body')?.scrollWidth||0,document.querySelector('#modal .body')?.clientWidth||0]);
   assert.ok(dims[0]<=dims[1]+1&&dims[2]<=dims[3]+1,'horizontal overflow '+JSON.stringify(dims));
@@ -69,7 +69,8 @@ try {
  fr=page.frames().find(f=>f.url().includes('/bluu/index.html'));
  await wait(()=>window.BluuShell.tripAI.current()&&UI.tab==='travel'&&document.querySelector('[data-a=trNewAI]'));
  console.log('OS → journal ready');
- assert.ok(await fr.evaluate(()=>!!window.BluuLandmarks?.strawberry&&!!window.BluuTravelLandmarks?.Tokyo));
+ // Travel can start while the full ingredient mesh pack is still cold.
+ assert.ok(await fr.evaluate(()=>!!window.BluuTravelLandmarks?.Tokyo&&!BluuPacks.ready('platter')&&!window.BluuLandmarks));
  await select('model-one');
  await snap('journal');
  await tap('trNewAI');
@@ -315,6 +316,11 @@ try {
  assert.equal(await fr.locator('#modal [name=end]').inputValue(),'2027-11-04');
  assert.equal(calls.length,prev+2);
  assert.deepEqual(await all(),initialTrips);
+ assert.deepEqual(errors,[]);
+ assert.ok(await fr.evaluate(async()=>{
+   await BluuPacks.load('platter');
+   return !!window.BluuLandmarks?.strawberry&&!!window.BluuTravelLandmarks?.Tokyo;
+ }));
  assert.deepEqual(errors,[]);
  console.log('Restored city and dates from a new trip after provider setup without resending text OK');
 } catch (e) {

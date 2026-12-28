@@ -229,7 +229,7 @@ const BluuModes=window.BluuModes=(()=>{
      ${back('go:health','健康中心')}
      ${title2('CARE','照護模式',icoBtn('ntPrefs','bell','通知設定'))}
      ${x?activeCard(x):h`<div class="modeNote">${img('hf_mix')}<span><b>選一種今天的步調</b>
-       <p>暫時調整首頁和布嚕的日常</p></span></div>`}
+       <p>暫時調整首頁與作息</p></span></div>`}
      ${head2(x?'切換模式':'我的生活')}
      <div class="modeGrid">${modeKeys.map(i=>templates(i))}</div>
      ${quiet('不更改醫囑或代寫日誌')}

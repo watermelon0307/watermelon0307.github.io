@@ -8,7 +8,7 @@ const calls=[],errors=[],screens=process.env.BLUU_SHOTS;
 let fr,mode='normal';
 const wait=async test=>fr.waitForFunction(test,null,{timeout:45000});
 const tap=a=>fr.locator('[data-a="'+a+'"]').first().click();
-const send=()=>fr.locator('#modal footer button.wide').click();
+const send=()=>fr.locator('#modal footer button.wide:visible').click();
 const snap=async name=>{
   await fr.evaluate(async()=>{
      await document.fonts.ready;
@@ -17,6 +17,17 @@ const snap=async name=>{
   });
   const dims=await fr.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.querySelector('#modal .body')?.scrollWidth||0,document.querySelector('#modal .body')?.clientWidth||0]);
   assert.ok(dims[0]<=dims[1]+1&&dims[2]<=dims[3]+1,'horizontal overflow '+JSON.stringify(dims));
+  if(name==='ask'||name==='home'){
+    const clear=await fr.evaluate(()=>{
+      const box=document.querySelector('#askin')?.form;
+      if(!box||!box.offsetHeight)return false;
+      const banner=document.querySelector('#toast.on');
+      if(!banner)return true;
+      const a=box.getBoundingClientRect(),b=banner.getBoundingClientRect();
+      return b.bottom<=a.top||b.top>=a.bottom||b.right<=a.left||b.left>=a.right;
+    });
+    assert.ok(clear,'Saved / undo notice obscures the composer on '+name);
+  }
   if(screens)await page.screenshot({path:screens+'/'+width+'-'+name+'.png'});
 };
 const select=async model=>page.evaluate(m=>{

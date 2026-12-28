@@ -67,23 +67,34 @@ const BluuCatalog=(()=>{
  const tastes=['酸甜','清爽','辛香','濃郁','甘甜'];
  const words=[/糖醋|酸甜|檸檬|鳳梨|醋|梅子/,/清爽|清蒸|涼拌|沙拉|清湯/,/辣|胡椒|咖哩|香料|孜然|辣醬|辣椒/,/濃郁|起司|奶油|椰奶|芝麻醬|味噌/,/蜂蜜|黑糖|楓糖|香蕉|巧克力|芒果/];
  const match=(ingredients,ids,t)=>ingredients.some(n=>n.includes(t.word))||!!t.id&&ids.has(t.id);
- function selectRecipes(){
+ const shelfNames=new WeakMap();
+ let sorting='';
+ function indexRecipe(r){
+    let v=shelfNames.get(r);
+    if(!v){
+      const names=(r.ing||[]).map(i=>normalize(i.n));
+      const text=normalize([r.n,r.cu,...(r.topics||[]),...names].join(' '));
+      v={names,text,ids:new Set(names.map(n=>window.BluuPantry?.find(n)?.id).filter(Boolean))};
+      shelfNames.set(r,v)
+    }
+    return v
+ }
+ function selectRecipes(options=filters){
+   const filters=options;
    const fav=DB.pref('favr',[]),all=allRecipes(),safe=all.filter(r=>!avoid(r).length);
    const inc=terms(filters.contains),exc=terms(filters.omit),q=terms(K.q);
    const tone=tastes.indexOf(filters.taste);
    let list=safe.filter(r=>{
      if(K.cu==='收藏'?!fav.includes(r.id):K.cu==='我的'?!r.own:K.cu&&K.cu!==r.cu)return false;
-     const topic=r.topics||[],items=r.ing||[];
+     const topic=r.topics||[];
      if(K.tp&&!(K.tp==='當季'?inSeason(r):topic.includes(K.tp)))return false;
      if(filters.limit&&!(r.min>0&&r.min<=Number(filters.limit)))return false;
      if(filters.difficulty&&Number(filters.difficulty)!==Number(r.lv))return false;
      if(filters.tool&&!r.tools?.includes(filters.tool))return false;
      if(filters.meal&&!topic.includes(filters.meal))return false;
-     const names=items.map(i=>normalize(i.n));
-     const text=normalize([r.n,r.cu,...topic,...names].join(' '));
+     const {names,text,ids}=indexRecipe(r);
      if(tone>=0&&!words[tone].test(text))return false;
      if(inc.length||exc.length||q.length){
-       const ids=new Set(names.map(n=>window.BluuPantry?.find(n)?.id).filter(Boolean));
        if(!inc.every(t=>match(names,ids,t))||exc.some(t=>match(names,ids,t)))return false;
        if(!q.every(t=>text.includes(t.word)||match(names,ids,t)))return false;
      }
@@ -93,6 +104,8 @@ const BluuCatalog=(()=>{
      }
      return true
    });
+   if(sorting==='min')list.sort((a,b)=>(a.min||Infinity)-(b.min||Infinity));
+   if(sorting==='lv')list.sort((a,b)=>(a.lv||Infinity)-(b.lv||Infinity)||(a.min||Infinity)-(b.min||Infinity));
    if(K.fr){
      const near=fridgeIndex().nearKeys;
      list=list.map(r=>[r,haveN(r)/(needs(r).length||1)+(hasSoon(r,near) ? 0.15 : 0)])
@@ -102,7 +115,7 @@ const BluuCatalog=(()=>{
  }
  function recipeResults(){
    const {list,hidden}=selectRecipes(),tp=TOPIC.find(t=>t[0]===K.tp);
-   const {list:visible,pager}=slice('recipe',list,[K.cu,K.tp,K.q,K.fr,filters,DB.pref('allergy',[])]);
+   const {list:visible,pager}=slice('recipe',list,[K.cu,K.tp,K.q,K.fr,sorting,filters,DB.pref('allergy',[])]);
    const reset=!!(K.cu||K.tp||K.q||K.fr||active());
    return h`<div class="catalogSummary"><span role="status">共 ${list.length} 道</span>${reset?h`<button data-a="recipeReset" aria-label="清除篩選">清除</button>`:''}${pager('top')}</div>
     ${hidden?h`<button class="cookCaution" data-a="diet">${ic('info')}已依過敏設定隱藏 ${hidden} 道 ${ic('right')}</button>`:''}
@@ -119,7 +132,20 @@ const BluuCatalog=(()=>{
      const [k,n]=Array.isArray(row)?row:[row,row];
      return h`<option value="${k}"${flag('selected',filters[name]===k)}>${n}</option>`
    })}</select></label>`;
- ACTS.recipeFilters=()=>Sheet.open({title:'篩選食譜',body:()=>h`<form id="recipeFind" class="recipeFind" data-s="recipeApply">
+ function liveCount(){
+   const owner=$('#recipeFind'),label=$('#rvShow');
+   if(!owner||!label)return;
+   const count=selectRecipes(Object.fromEntries(new FormData(owner))).list.length;
+   label.textContent=count?'查看 '+count+' 道':'查看結果 · 0 道'
+ }
+ ACTS.recipeFilters=()=>Sheet.open({title:'篩選食譜',
+   capture(){this.previous=$('#recipeFind')},
+   after(){
+     const form=$('#recipeFind');
+     if(this.previous){form.replaceWith(this.previous);this.previous=null}
+     else form.addEventListener('input',liveCount);
+     liveCount()
+   },body:()=>h`<form id="recipeFind" class="recipeFind" data-s="recipeApply">
     <label>需要的食材<input class="in" name="contains" maxlength="120" placeholder="番茄、雞蛋" value="${filters.contains}"></label>
     <label>排除的食材<input class="in" name="omit" maxlength="120" placeholder="例如洋蔥" value="${filters.omit}"></label>
     <small>多種食材用頓號或空格分開</small>
@@ -135,8 +161,8 @@ const BluuCatalog=(()=>{
     <small>庫存只比對種類，不含常備調料</small>
     <button type="button" class="cookCaution" data-a="diet">${ic('info')}過敏原設定 ${ic('right')}</button>
     <small>請另核對包裝和交叉接觸風險</small>
-  </form>`,foot:()=>h`${btn('recipeDefaults','重設','s')}<button type="submit" class="btn wide" form="recipeFind">查看食譜</button>`});
- ACTS.recipeDefaults=()=>{const f=$('#recipeFind');if(f)for(const k of Object.keys(clean()))f.elements[k].value=''};
+  </form>`,foot:()=>h`${btn('recipeDefaults','重設','s')}<button type="submit" id="rvShow" class="btn wide" form="recipeFind">查看食譜</button>`});
+ ACTS.recipeDefaults=()=>{const f=$('#recipeFind');if(f)for(const k of Object.keys(clean()))f.elements[k].value='';liveCount()};
  ACTS.recipeApply=values=>{
    const data=clean();
    for(const k of Object.keys(data))data[k]=String(values[k]||'').trim();
@@ -144,6 +170,11 @@ const BluuCatalog=(()=>{
  };
  ACTS.recipeReset=()=>{filters=clean();Object.assign(K,{q:'',cu:'',tp:'',fr:false});UI.render()};
  ACTS.rq=v=>{K.q=v;renderRecipes()};
+ ACTS.rvOrder=k=>{sorting=['min','lv'].includes(k)?k:'';renderRecipes()};
+ document.addEventListener('keydown',e=>{
+   if(e.target?.id!=='rq'||UI.sub!=='recipes'||Sheet.top()||e.key!=='Enter'||e.defaultPrevented||e.keyCode===229||e.isComposing)return;
+   e.preventDefault();$('#rl .rec')?.focus()
+ });
  ACTS.rcu=c=>{K.cu=typeof c==='string'?c:'';UI.render()};
  ACTS.rtp=t=>{K.tp=K.tp===t?'':t;UI.render()};
  ACTS.rfr=()=>{K.fr=!K.fr;UI.render()};
@@ -152,7 +183,9 @@ const BluuCatalog=(()=>{
     <div class="marketSpread">${back('bk:kitchen','小廚房')}
       <button class="shelfFilter" data-a="recipeFilters" aria-label="篩選食譜">${ic('tune')}篩選${active()?h`<span>${active()}</span>`:''}</button>
     </div>
-    <h1>食譜</h1>
+    <div class="rvHeading"><h1>食譜</h1><label>${ic('list')}<select data-c="rvOrder" aria-label="食譜排序">
+     ${[['','推薦順序'],['min','時間最短'],['lv','簡單優先']].map(([k,v])=>h`<option value="${k}"${flag('selected',k===sorting)}>${v}</option>`)}
+    </select></label></div>
     <div class="ask"><label class="sr" for="rq">搜尋食譜或食材</label>
       <input id="rq" type="search" data-i="rq" value="${K.q}" placeholder="食譜或食材" autocomplete="off" enterkeyhint="search">${ic('search')}</div>
     <div class="chips x">${chip('rcu:','全部',!K.cu)}${chip('rcu:收藏','收藏',K.cu==='收藏')}${DB.all('mine').length?chip('rcu:我的','我的',K.cu==='我的'):''}

@@ -23,8 +23,9 @@
    }
  }
  function back(){
+   if(Edit.covered)return true;
    if(Sheet.st.length){Sheet.close();return true}
-   if(Edit.on){Edit.close();return true}
+   if(Edit.on){ACTS.edx();return true}
    if(Player.on){Player.quit();return true}
    if(Cook.on){ACTS.kquit();return true}
    if(!UI.sub&&UI.tab==='home')return false;
@@ -36,7 +37,7 @@
  }
  function route(hash){
    if(typeof hash!=='string'||!hash.startsWith('#')||Edit.on||Player.on||Cook.on||Sheet.st.length)return;
-   const {tab,sub}=UI.hashRoute(hash);UI.go(tab,sub);
+   const {tab,sub,arg}=UI.hashRoute(hash);UI.go(tab,sub,arg);
  }
  function offline(show){
    show('');

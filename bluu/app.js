@@ -232,7 +232,7 @@ const MOVE = {
 };
 const mvName = k => MOVE[k] ? MOVE[k][0] : k, mvHow = k => MOVE[k][2].split('|');
 
-const CATS = [['daily', '日常活動', '散步、晨間活動、自由活動', 'co_ready'], ['yoga', '瑜伽', '基礎體式、舒展與放鬆', 'yo_tree'], ['pilates', '皮拉提斯', '呼吸與核心的入門', 'mv_bridge'], ['strength', '基礎肌力', '基礎動作認識與姿勢', 'mv_curl'], ['cardio', '有氧活動', '節奏踏步、低衝擊', 'mv_jack'], ['dance', '舞蹈教室', '日韓流行、自由舞蹈', 'da_kpop'], ['balance', '平衡活動', '基礎協調與平衡', 'mv_balance'], ['neck', '肩頸舒展', '久坐後的輕柔活動', 'mv_neck'], ['wrist', '手腕活動', '書寫、打字後的休息', 'co_wrist'], ['full', '全身舒展', '日常身體活動', 'mv_side'], ['chair', '椅子活動', '教室、書桌、工位', 'co_chair'], ['bed', '床邊活動', '晨間與睡前', 'co_bedwake'], ['outdoor', '戶外活動', '散步與自然探索', 'co_march'], ['access', '無障礙活動', '依自己的狀況選擇', 'co_sitrelax'], ['recover', '恢復中心', '休息、放鬆與身體感受', 're_breath'], ['custom', '自訂課程', '收藏與組合自己的課程', 'co_reach']];
+const CATS = [['daily', '日常活動', '散步與晨間活動', 'co_ready'], ['yoga', '瑜伽', '基礎體式、舒展與放鬆', 'yo_tree'], ['pilates', '皮拉提斯', '呼吸與核心的入門', 'mv_bridge'], ['strength', '基礎肌力', '基礎動作認識與姿勢', 'mv_curl'], ['cardio', '有氧活動', '節奏踏步、低衝擊', 'mv_jack'], ['dance', '舞蹈教室', '日韓流行、自由舞蹈', 'da_kpop'], ['balance', '平衡活動', '基礎協調與平衡', 'mv_balance'], ['neck', '肩頸舒展', '久坐後的輕柔活動', 'mv_neck'], ['wrist', '手腕活動', '書寫、打字後的休息', 'co_wrist'], ['full', '全身舒展', '日常身體活動', 'mv_side'], ['chair', '椅子活動', '教室、書桌、工位', 'co_chair'], ['bed', '床邊活動', '晨間與睡前', 'co_bedwake'], ['outdoor', '戶外活動', '散步與自然探索', 'co_march'], ['access', '無障礙活動', '依自己的狀況選擇', 'co_sitrelax'], ['recover', '恢復中心', '休息、放鬆與身體感受', 're_breath'], ['custom', '自訂課程', '收藏與組合自己的課程', 'co_reach']];
 const TYPES = [['stretch', '日常舒展', 'co_arms'], ['yoga', '瑜伽放鬆', 'yo_child'], ['dance', '舞蹈活動', 'da_sway'], ['walk', '自由散步', 'co_march'], ['fit', '基礎健身', 'mv_squat'], ['rest', '休息放鬆', 're_sit']];
 const PLACES = ['臥室', '客廳', '書桌', '教室', '辦公室', '健身房', '戶外'];
 const ENERGY = [['精神很好', 'happy', 3], ['普通', 'avatar', 2], ['有點疲倦', 'sleepy', 1], ['今天想休息', 'relaxed', 0]];
@@ -333,7 +333,7 @@ function demoData() {
    每一筆資料一個鍵（類型/編號），先存在這台裝置，再同步到使用者自己的私人空間。
    同一筆以較新的為準；刪除留下記號，避免舊裝置把它帶回來。 */
 const bluuAsset=path=>window.BLUU_ASSETS?.[path]||path;
-const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
+const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/nightMixes','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
 const BLUU_DEVICE_TABLES=new Set(['lifeEntry','lifeEvent','dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
 const deviceRecord=k=>k.startsWith('pref/space')||['pref/hideSummary','pref/contrast3','pref/recentTools','pref/modules3'].includes(k)||k.startsWith('remind/dr_')||DEVICE_PREFS.has(k)||BLUU_DEVICE_TABLES.has(k.split('/')[0]);
 const DB = {
@@ -552,6 +552,19 @@ const AI = {
   s: null, off: '', lim: {}, busy: null,
   async init() { try { AI.s = window.claude && claude.use ? await claude.use('sample') : null; } catch (e) { } if (AI.s && AI.s.limits) try { AI.lim = await AI.s.limits() || {}; } catch (e) { } if (AI.onReady) AI.onReady(); },
   get ok() { return !!AI.s && AI.off !== 'no'; },
+  // Host bridges can ignore AbortSignal. Settle locally as soon as the
+  // visitor stops waiting. Never allow a late resolution to reach the UI.
+  async until(signal, request) {
+    const stopped=()=>new DOMException('Aborted','AbortError');
+    if(signal.aborted)throw stopped();
+    let cancel;
+    const ended=new Promise((_,reject)=>{
+      cancel=()=>reject(stopped());
+      signal.addEventListener('abort',cancel,{once:true})
+    });
+    try{return await Promise.race([ended,request()])}
+    finally{signal.removeEventListener('abort',cancel)}
+  },
   err(e) { const c = e && e.code || ''; if (c === 'not_granted') { AI.off = 'no'; return 'AI 未啟用，先用本機功能'; } if (c === 'rate_limited') return '問得有點多，休息一下再試。'; if (c === 'aborted') return ''; return '這次沒有成功，再試一次看看。'; },
   async text(input, o = {}) { if (!AI.ok) throw { code: 'off' }; const r = await AI.s(input, Object.assign({ modelTier: 'default' }, o)); return r; },
   async json(input, o = {}) { if (!AI.ok) throw { code: 'off' }; if (AI.s.json) return await AI.s.json(input, Object.assign({ modelTier: 'default' }, o)); const r = await AI.s(input, o); return JSON.parse(r.text.replace(/^[\s\S]*?([[{])/, '$1').replace(/[^\]}]*$/, '')); },
@@ -634,8 +647,14 @@ document.addEventListener('input', e => { const el = e.target.closest('[data-i]'
 
 /* —— 換頁 —— */
 const PAGES = {}, UI = {
-  tab: 'home', sub: '', arg: '', keep: {},
+  tab: 'home', sub: '', arg: '', keep: {}, visit:0,
   NAV: [['home', '今日', 'home'], ['move', '運動', 'move'], ['kitchen', '廚房', 'pot'], ['house', '小屋', 'paw'], ['me', '我的', 'user']],
+  pushRoute(){
+    const {tab,sub,arg}=UI;
+    const item=tab==='travel'&&sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub);
+    const hash='#'+tab+(sub?'-'+sub:'')+(arg&&item?'/'+encodeURIComponent(arg):'');
+    try{history.pushState({tab,sub,arg},'',hash)}catch{}
+  },
   hashRoute(hash = location.hash) {
     const [key, token = ''] = hash.slice(1).split('/'), [root, part] = key.split('-');
     const tab = Object.hasOwn(PAGES, root) ? root : 'home';
@@ -651,20 +670,65 @@ const PAGES = {}, UI = {
     const key=UI.tab+'-'+UI.sub,b=document.body;
     const y=UI.keep[key]=scrollY,same=UI.tab===tab&&UI.sub===sub;
     const top=o.keep?UI.keep[tab+'-'+sub]||0:same&&!o.top?y:0;
-    UI.tab=tab;UI.sub=sub;UI.arg=arg;
+    if(key==='kitchen-shop'&&!same)BluuBasket.clear();
+    UI.visit++; UI.tab=tab;UI.sub=sub;UI.arg=arg;
     Life.change();
     if(b.dataset.tab!==tab)b.dataset.tab=tab;
     Sheet.closeAll(true);
     window.BluuSpace?.recent();
     UI.render();
-    if(top||y)scrollTo(0,top); if (!o.hist) try { history.pushState({ tab, sub, arg }, '', '#' + tab + (sub ? '-' + sub : '') + (arg && (tab==='travel'&&!!sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub)) ? '/'+encodeURIComponent(arg) : '')); } catch (e) { } if(UI.waiting)UI.waiting.scroll=top;else if (window.Stage) Stage.onPage(tab, sub); const t = $('#page h1'); if (t && !o.quiet) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    if(top||y)scrollTo(0,top);
+    if(!o.hist)UI.pushRoute();
+    if(UI.waiting)UI.waiting.scroll=top;else if (window.Stage) Stage.onPage(tab, sub); const t = $('#page h1'); if (t && !o.quiet) { if(t.getAttribute('tabindex')!=='-1')t.tabIndex = -1; t.focus({ preventScroll: true }); }
   },
-  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } if(window.BluuPacks?.gate?.())return; const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box = $('#page'); box.innerHTML = val(p(UI.arg)); Life.layout(); if (key) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); },
+  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } if(window.BluuPacks?.gate?.())return; const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box=$('#page');
+    // Retain the live composer and its selection on a redraw of this page.
+    // Never put draft questions in app storage or share them across routes.
+    const input=$('#askin',box),draft=input?.dataset.page===UI.tab?input:null;
+    const purchase=UI.tab==='kitchen'&&UI.sub==='shop'?$('#shin',box):null;
+    const stable=BluuView.paint(box,val(BluuView.present(p,UI.arg)));
+    if(purchase?.value)$('#shin',box)?.replaceWith(purchase);
+    if(!stable&&draft&&draft.value)$('#askin',box)?.replaceWith(draft);
+    Life.layout(stable); if (key&&!stable) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); BluuView.watchPage(box); },
   soft() { clearTimeout(UI.rt); UI.rt = setTimeout(() => { const a = document.activeElement; if (a && a.closest && a.closest('#page') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { UI.late = true; return; } if (UI.lock) return; UI.render(); if (Sheet.st.length && Sheet.top().live) Sheet.refresh(); }, 60); },
   nav() { if(UI.tab==='collection'){Album.nav();return}if(window.BluuApps){BluuApps.nav();return}$('#nav').setAttribute('aria-label','主要功能'); const cur = UI.tab === 'ask' ? 'home' : ['report','health','sleep'].includes(UI.tab) ? 'me' : UI.tab; $('#nav').innerHTML = val(UI.NAV.map(n => h`<button data-a="go:${n[0]}" ${n[0] === cur ? new Raw('aria-current="page"') : ''}>${ic(n[2])}<span>${n[1]}</span></button>`)); }
 };
-addEventListener('popstate', e => { if (Edit.on) { Edit.close(); return; } if (Sheet.st.length) { Sheet.close(); return; } if (Player.on) { Player.quit(); return; } if (Cook.on) { ACTS.kquit(); if (Cook.on) try { history.pushState({ cook: 1 }, ''); } catch (x) { } return; } const s = e.state || UI.hashRoute(); UI.go(s.tab, s.sub, s.arg, { hist: 1, keep: 1, quiet: 1 }); });
-document.addEventListener('focusout', () => { if (UI.late) { UI.late = false; setTimeout(() => UI.soft(), 120); } });
+// Each full-screen view reserves one browser Back step. Dropping that step
+// after a visible Close must not re-enter the page (or steal restored focus).
+addEventListener('popstate', e=>{
+  const s=e.state?.tab?e.state:UI.hashRoute();
+  if(UI.dismissing){
+    const d=UI.dismissing;UI.dismissing=null;clearTimeout(d.timeout);
+    if(d.tab===s.tab&&d.sub===(s.sub||'')&&d.arg===(s.arg||''))return
+  }
+  if(Edit.covered){Edit.step();return}
+  if(Sheet.st.length){
+    // A system Back should dismiss only the uppermost surface. Keep the
+    // underlying visit for the next Back, including on nested sheets.
+    const visit=UI.visit;
+    Sheet.close();
+    if(UI.visit!==visit)return;
+    if(Edit.on)Edit.step();
+    else if(Player.on)Player.saveStep();
+    else if(Cook.on){try{history.pushState({cook:1},'')}catch{}}
+    else if(s.tab!==UI.tab||(s.sub||'')!==UI.sub||(s.arg||'')!==UI.arg)UI.pushRoute();
+    return
+  }
+  if(Edit.on){ACTS.edx();if(Edit.on)Edit.step();return}
+  if(Player.on){Player.quit();return}
+  if(Cook.on){
+    ACTS.kquit();
+    if(Cook.on)try{history.pushState({cook:1,tab:UI.tab,sub:UI.sub,arg:UI.arg},'')}catch{}
+    return
+  }
+  UI.go(s.tab,s.sub,s.arg,{hist:1,keep:1,quiet:1})
+});
+UI.dropPlayerStep=(key='player')=>{
+  if(!history.state?.[key]||UI.dismissing)return;
+  UI.dismissing={tab:UI.tab,sub:UI.sub,arg:UI.arg,
+    timeout:setTimeout(()=>{UI.dismissing=null},1500)};
+  try{history.back()}catch{clearTimeout(UI.dismissing.timeout);UI.dismissing=null}
+};
 ACTS.go = (tab, sub, arg) => { UI.go(tab, typeof sub === 'string' ? sub : '', typeof arg === 'string' ? arg : ''); };
 ACTS.bk = (tab, sub) => UI.go(tab, typeof sub === 'string' ? sub : '', '', { keep: 1 });
 
@@ -720,7 +784,7 @@ const Sheet = {
     const o=Sheet.top(),m=$('#modal');
     if(!o){
       m.className='';m.innerHTML='';
-      for(const el of $$('#layout,#nav,#edit'))el.inert=false;
+      for(const el of $$('#layout,#nav,#edit'))el.inert=Edit.on&&el.id!=='edit';
       return
     }
     m.className='on';
@@ -730,6 +794,7 @@ const Sheet = {
     if(anim)$(o.focus||'.panel header .ico',m)?.focus({preventScroll:true});
     o.after?.(m);
     if(o!==Sheet.top())return;
+    window.BluuView?.sheet(m,o);
     // Some lists render their controls in after(), so apply the saved offset
     // only after the content is available.
     if(o.sc)$('.body',m).scrollTop=o.sc;
@@ -738,6 +803,7 @@ const Sheet = {
   refresh() {
     const o=Sheet.top();if(!o)return;
     o.sc=$('#modal .body')?.scrollTop||0;
+    if(o.keepDraft)o.capture?.();
     Sheet.draw(false,Sheet.bookmark())
   },
   close() {
@@ -749,6 +815,7 @@ const Sheet = {
       Sheet.draw();
       const el=Sheet.from;Sheet.from=null;
       if(el?.isConnected)el.focus({preventScroll:true});
+      else if(o.stagePause&&Player.on)$('#page [data-a=ppause]')?.focus({preventScroll:true});
       if(UI.late||Sheet.dirty){Sheet.dirty=UI.late=false;UI.soft()}
     }
   },
@@ -760,7 +827,7 @@ const Sheet = {
 };
 ACTS.close=()=>Sheet.close();
 addEventListener('keydown',e=>{
-  if(!Sheet.st.length||e.defaultPrevented||e.isComposing||e.keyCode===229)return;
+  if(Edit.covered||!Sheet.st.length||e.defaultPrevented||e.isComposing||e.keyCode===229)return;
   if(e.key==='Escape'){e.preventDefault();Sheet.close();return}
   if(e.key!=='Tab')return;
   const controls=$$('button,input,select,textarea,a[href],[tabindex],[contenteditable="true"]',$('#modal .panel'))
@@ -774,8 +841,30 @@ addEventListener('keydown',e=>{
 /* 需要再確認一次的動作 */
 const ask2 = (title, text, yes, fn, no = '先不要') => Sheet.open({ title, body: () => h`<p>${text}</p>`, foot: () => h`<button class="btn s" data-a="close">${no}</button><button class="btn" data-a="yes2">${yes}</button>`, yes: fn });
 ACTS.yes2 = () => { const f = Sheet.top().yes; Sheet.close(); f(); };
-const toast = (t, act) => { const e = $('#toast'); e.innerHTML = val(h`${t}${act ? h`<button data-a="tact">${act[0]}</button>` : ''}`); toast.fn = act && act[1]; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), act ? 5200 : 2600); };
-ACTS.tact = () => { $('#toast').classList.remove('on'); if (toast.fn) toast.fn(); };
+// Invisible actions must never intercept the next tap, Tab or Enter.
+const toast = (t,act) => {
+  toast.dismiss();
+  const e=$('#toast');
+  const confirmed=/^(已儲存|已新增|已記錄|已完成|已加入|已收藏|混音已保存)/.test(t);
+  e.innerHTML=val(h`<span>${confirmed?h`<i class="vwStamp" aria-hidden="true">${ic('paw')}${ic('check')}</i>`:''}${t}</span>${act?h`<button data-a="tact">${act[0]}</button>`:''}`);
+  toast.fn=act&&act[1];e.inert=false;e.classList.add('on');
+  const expire=()=>{
+    if(e.contains(document.activeElement)){toast.t=setTimeout(expire,1500);return}
+    toast.dismiss()
+  };
+  toast.t=setTimeout(expire,act?5500:2600)
+};
+toast.dismiss=()=>{
+  clearTimeout(toast.t);toast.fn=null;
+  const e=$('#toast');if(!e)return;
+  e.inert=true;e.classList.remove('on');
+  toast.t=setTimeout(()=>{if(e.inert)e.replaceChildren()},230)
+};
+ACTS.tact=()=>{
+  const e=$('#toast'),fn=toast.fn;
+  if(!fn||e.inert||!e.classList.contains('on'))return;
+  toast.dismiss();fn()
+};
 const copyText = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } a.remove(); return ok; } };
 /* 非同步照片：畫面先出現，照片讀到再補上 */
 const pimg = (id, alt = '') => { const u = Photo.url(id); return h`<img data-ph="${id}" src="${u || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="${alt}" draggable="false">`; };
@@ -810,8 +899,14 @@ const whyCourse = c => { const g = courseGear(c); return `${c.min} 分鐘・${c.
 const todayCourse = () => { const h0 = new Date().getHours(); return COURSE.find(c => c.id === (isRest() ? 'breath5' : h0 >= 21 || h0 < 4 ? 'bednight' : h0 < 9 ? 'morning' : 'desk')); };
 const courseRow = (c, extra) => h`<button class="card line" data-a="course:${c.id}">${img('m_' + (c.mv[0] === 'walk' ? 'co_march' : c.mv[Math.min(1, c.mv.length - 1)] === 'walk' ? 'co_march' : c.mv[0]))}<div class="grow"><b>${c.n}</b><p>${extra || whyCourse(c)}</p></div>${ic('right')}</button>`;
 
-const askBox = (v, auto) => h`<form class="ask" data-s="ask">${window.BluuDesk?.lensButton()||''}<label class="sr" for="askin">問問布嚕</label><input id="askin" name="q" placeholder="${UI.tab==='home'?'有什麼需要布嚕幫忙的？':'問問布嚕……'}" autocomplete="off" enterkeyhint="send" value="${v || ''}">${Mic.d ? h`<button type="button" class="ico" data-a="mic" aria-label="用說的">${ic('mic')}</button>` : ''}<button class="ico" aria-label="送出">${ic('send')}</button></form>`;
-ACTS.mic = el => { const i = $('#askin'); if (Mic.live) { Mic.stop(); return; } const base = i.value; let fin = ''; Mic.start((t, f) => { if (f) { fin += t; i.value = base + fin; } else i.value = base + fin + t; }, on => { const b = $('[data-a=mic]'); if (b) b.classList.toggle('on', on); }); };
+const askBox = (v='') => h`<form class="ask" data-s="ask">${window.BluuDesk?.lensButton()||''}
+ <label class="sr" for="askin">問問布嚕</label>
+ ${UI.tab==='ask'?h`<textarea id="askin" name="q" data-page="ask" rows="1" maxlength="400" placeholder="問問布嚕……" autocomplete="off" enterkeyhint="send">${v}</textarea>`:
+ h`<input id="askin" name="q" data-page="${UI.tab}" maxlength="400" placeholder="有什麼需要布嚕幫忙的？" autocomplete="off" enterkeyhint="send" value="${v}">`}
+ ${Mic.d?h`<button type="button" class="ico" data-a="mic" aria-label="用說的">${ic('mic')}</button>`:''}
+ <button class="ico" aria-label="送出">${ic('send')}</button>
+</form>`;
+ACTS.mic = el => { const i = $('#askin'); if (Mic.live) { Mic.stop(); return; } const base = i.value; let fin = ''; Mic.start((t, f) => { if (f) { fin += t; i.value = base + fin; } else i.value = base + fin + t; window.BluuView?.fitAsk(i); }, on => { const b = $('[data-a=mic]'); if (b) b.classList.toggle('on', on); }); };
 ACTS.clrdemo = () => ask2('清空示範資料', '只移除示範資料，保留你的紀錄', '清空', () => { DB.clearDemo(); UI.render(); Sheet.refresh(); toast('已清空示範資料'); });
 const dayRow=(table,d)=>DB.isDemo(table,d)?null:DB.get(table,d);
 function dayDraft(table,d=today()){
@@ -904,7 +999,7 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE · 生活助手</h3><p>生活大小事，交給布嚕。</p><ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 1.1</h3><p>生活大小事，交給布嚕。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {
@@ -920,21 +1015,27 @@ const Ask = {
     Ask.log.push({t:q,private:true});
     Ask.say(text,acts||[],extra);
     Ask.log.at(-1).private=true;
-    if(UI.tab!=='ask')UI.go('ask','','',{quiet:1});else Ask.draw();
+    Ask.shown=18;
+    if(UI.tab!=='ask'){UI.go('ask','','',{quiet:1});Ask.last()}else Ask.draw();
     if(window.Stage)Stage.answer(clip,text)
   },
   clearPrivate(){
+    const field=$('#askin');
+    if(field){Mic.onText=null;if(Mic.live)Mic.stop()}
+    if(field){field.value='';window.BluuView?.fitAsk(field)}
+    Ask.shown=18;
     if(!Ask.log.some(x=>x.private))return false;
     Ask.log=Ask.log.filter(x=>!x.private);
     cancelAnimationFrame(Ask.scrolling);
     if(UI.tab==='ask'){
-      Voice.stop();if(Mic.live)Mic.stop();
+      Voice.stop();
       clearTimeout(Stage.bt);
       const b=$('#bubble');if(b){b.classList.remove('on');b.textContent=''}
     }
     return true
   },
-  draw() { if (UI.tab !== 'ask') return; UI.render();cancelAnimationFrame(Ask.scrolling);Ask.scrolling=requestAnimationFrame(()=>{if(UI.tab==='ask'&&!Sheet.top())scrollTo({top:document.body.scrollHeight,behavior:'instant'})}); },
+  draw() { if (UI.tab !== 'ask') return; UI.render();Ask.last() },
+  last() { cancelAnimationFrame(Ask.scrolling);Ask.scrolling=requestAnimationFrame(()=>{if(UI.tab==='ask'&&!Sheet.top())scrollTo({top:document.body.scrollHeight,behavior:'instant'})}); },
   local(q) {
     if(window.BluuJournal?.planIntent?.(q))return !BluuApps.allowed('tripAI')?['旅行工具已隱藏',[['管理工具','spaceModules']]]:['先核對日期，再確認 AI 需求', [['AI 安排行程','trAskAI'],['已有旅行','go:travel']]];
     const day=window.BluuButler?.intent(q);if(day)return day;
@@ -957,8 +1058,68 @@ const Ask = {
     if (/^(嗨|哈囉|你好|布嚕|早安|晚安|hi|hello)/i.test(s) && s.length < 8) return [/晚安/.test(s) ? '晚安，做個好夢。' : '嗨！今天過得怎麼樣？', [['今天想動一動', 'say:今天想動一動'], ['今天吃什麼', 'say:今天吃什麼']], /晚安/.test(s) ? 'emo_sleepy' : 'sig_wave']; return null;
   }
 };
-PAGES.ask = () => h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>${btn('helpTools','工具','s sm','apps')}</div><div class="chat" aria-live="polite">${Ask.log.length ? '' : window.BluuButler?.pane()||''}${Ask.log.map((m, i) => m.b ? h`<div class="msg" data-reply="${i}">${img('e_avatar')}<div>${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i === Ask.log.length - 1 ? 'lastb' : 'b' + i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts && m.acts.length ? h`<div class="acts">${m.acts.map(a => h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>` : ''}</div></div>` : h`<div class="msg me"><div>${m.t}</div></div>`)}${Ask.busy ? h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>` : ''}</div>${Ask.log.length > 1 ? '' : h`<div class="chips daSuggest">${window.BluuHelp?.tips()}${Ask.suggest.map(t => h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>`}<div class="askbar">${askBox('')}</div>`;
-ACTS.ask = (v, f) => { const q = v.q; if (!q.trim()) return; const i = $('input', f || document); if (i) { i.value = ''; i.blur(); } Ask.run(q); };
+function askMessages(start,end){
+ return Ask.log.slice(start,end).map((m,k)=>{
+   const i=start+k;
+   if(!m.b)return h`<div class="msg me" data-line="${i}">
+     ${icoBtn('vwEditQuestion:'+i,'edit','編輯這句話')}
+     <div>${m.t}</div></div>`;
+   return h`<div class="msg" data-reply="${i}" data-line="${i}">${img('e_avatar')}<div>
+     ${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i===Ask.log.length-1?'lastb':'b'+i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts?.length?h`<div class="acts">${m.acts.map(a=>h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>`:''}
+   </div></div>`
+ })
+}
+PAGES.ask=()=>{
+ const n=Ask.log.length,first=Math.max(0,n-(Ask.shown||18));
+ return h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>
+   <div class="vwChatTools">
+     ${icoBtn('vwAskView',Ask.compact?'paw':'book',Ask.compact?'顯示布嚕':'專心對話')}
+     ${icoBtn('helpTools','vApps','助手工具')}
+   </div></div>
+ <div class="chat" role="log" aria-label="這次對話" aria-live="polite">
+   ${n?'':window.BluuButler?.pane()||''}
+   ${first?h`<button data-a="vwOlder" class="vwOlder">${ic('up')}載入較早的對話</button>`:''}
+   ${askMessages(first,n)}${Ask.busy?h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>`:''}
+ </div>
+ ${n>1?'':h`<div class="vwAsks"><div class="chips daSuggest">${window.BluuHelp?.tips()}${Ask.suggest.map(t=>h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>${icoBtn('vwSuggestions','vLoop','換一組建議')}</div>`}
+ <div class="askbar">${askBox('')}</div>`
+};
+ACTS.vwSuggestions=()=>{
+ const row=$('.vwAsks .daSuggest');
+ if(!row)return;
+ const max=row.scrollWidth-row.clientWidth;
+ const left=row.scrollLeft<max-1?Math.min(max,row.scrollLeft+row.clientWidth+7):0;
+ row.scrollTo({left,behavior:document.body.classList.contains('reduce')?'instant':'smooth'})
+};
+ACTS.vwOlder=()=>{
+ const button=$('.vwOlder'),prev=$('.chat .msg[data-line]');
+ if(UI.tab!=='ask'||!button||!prev)return;
+ const end=+prev.dataset.line,start=Math.max(0,end-18),before=prev.getBoundingClientRect().top;
+ Ask.shown=Ask.log.length-start;
+ prev.insertAdjacentHTML('beforebegin',val(askMessages(start,end)));
+ if(!start)button.remove();
+ const next=$('.chat .msg[data-line="'+(end-1)+'"]');
+ if(next){next.tabIndex=-1;next.focus({preventScroll:true})}
+ scrollBy(0,prev.getBoundingClientRect().top-before)
+};
+ACTS.vwAskView=()=>{
+ if(UI.tab!=='ask')return;
+ Ask.compact=!Ask.compact;
+ UI.render();Stage.size();
+ if(Ask.compact)scrollTo(0,0);
+ else Stage.schedule()
+};
+ACTS.vwEditQuestion=index=>{
+ const prompt=Ask.log[+index],box=$('#askin');
+ if(UI.tab!=='ask'||!box||!prompt||prompt.b)return;
+ const fill=()=>{
+   if(!box.isConnected||!Ask.log.includes(prompt))return;
+   box.value=prompt.t;BluuView.fitAsk(box);box.focus();box.select()
+ };
+ if(box.value&&box.value!==prompt.t)return ask2('換掉未送出的內容？','原本的對話會保留','替換',fill);
+ fill()
+};
+ACTS.ask = (v, f) => { const q = v.q; if (!q.trim()) return; const i = $('#askin', f || document); if (i) { i.value = ''; i.blur(); } Ask.run(q); };
 ACTS.say = (...a) => Ask.run(a.slice(0, -1).join(':'));
 ACTS.unrestq = () => { DB.del('rest', today()); Ask.say('好，活動提醒打開了。'); Ask.draw(); };
 
@@ -968,29 +1129,38 @@ const getCourse = id => COURSE.find(c => c.id === id) || DB.get('custom', id);
 const allCourses = () => [...COURSE, ...DB.all('custom')];
 const F1 = { type: '', min: 10, place: '', energy: null, res: null };
 
-PAGES['move-cat'] = id => {
-  const c = catOf(id || 'daily'), L = c[0] === 'custom' ? DB.all('custom') : COURSE.filter(x => x.cat === c[0]);
-  return h`${back('bk:move', '運動')}<h1>${c[1]}</h1><p class="lead">${c[2]}</p>${c[0] === 'custom' ? h`<div class="btns">${btn('newcus', '組合新課程', '', 'plus')}</div>` : ''}<div class="list" style="margin-top:18px">${L.map(x => courseRow(x, x.desc))}</div>${!L.length ? h`<div class="card" style="text-align:center;margin-top:14px">${h`<div style="display:grid;place-items:center">${img('s_think')}</div>`}<p class="lead">選幾個喜歡的動作，排成一套</p></div>` : ''}
-  <div class="chips" style="margin-top:26px">${CATS.filter(x => x !== c).map(x => h`<button class="chip" data-a="go:move:cat:${x[0]}">${x[1]}</button>`)}</div>`;
-};
 /* —— 課程介紹 —— */
 ACTS.course = id => {
   const c = getCourse(id); if (!c) return; const g = courseGear(c), mine = DB.pref('gear', []);
   Sheet.open({
-    title: c.n, live: 1, tools: () => icoBtn('favc:' + c.id, 'heart', '收藏課程', DB.pref('favc', []).includes(c.id) ? 'on' : ''),
-    body: () => { const ref = DB.get('ref', c.id); return h`<div class="hero">${img(mvImg(c.mv.find(m => m !== 'co_ready') || c.mv[0]))}</div><p style="margin-top:14px">${c.desc}</p><div class="facts"><div><span>時間</span><b>${c.min} 分鐘</b></div><div><span>動作</span><b>${c.mv.length} 個</b></div><div><span>強度</span><b>${['很輕', '輕柔', '普通', '有精神'][c.lv] || '自訂'}</b></div></div>
+    title:c.n,live:1,tools:()=>h`<button class="ico mvFav" data-a="favc:${c.id}" aria-label="收藏課程" aria-pressed="${DB.pref('favc',[]).includes(c.id)}">${ic('heart')}</button>`,
+    body: () => { const ref = DB.get('ref', c.id); return h`<section class="mvCategory mvInfo">${sceneArt(c.cat,BluuMovement.cover(c))}<div><p>${c.desc||catOf(c.cat)[1]}</p>${c.mv[0]!=='walk'?btn('demo:'+(c.mv.find(m=>m!=='co_ready')||c.mv[0]),'動作預覽','s sm','play'):''}</div></section><div class="facts"><div><span>時間</span><b>${c.min} 分鐘</b></div><div><span>動作</span><b>${c.mv.length} 個</b></div><div><span>強度</span><b>${['很輕', '輕柔', '普通', '有精神'][c.lv] || '自訂'}</b></div></div>
       ${c.when ? h`<h3 style="margin-top:20px">適合什麼時候</h3><p>${c.when}</p>` : ''}${c.care ? h`<h3 style="margin-top:14px">注意事項</h3><p>${c.care}</p>` : ''}<h3 style="margin-top:14px">器材</h3><p>${g.length ? g.map(x => gearName(x) + (mine.includes(x) ? '（你有）' : '')).join('、') : '不需要器材'}${g.some(x => !mine.includes(x)) ? '。沒有的話，可以在播放時換成替代動作。' : ''}</p>
       <h3 style="margin:20px 0 8px">動作順序</h3><div class="list">${c.mv.map((m, i) => h`<button class="card line" data-a="mv:${m}" style="padding:8px 12px">${img(mvImg(m))}<div class="grow"><b>${i + 1}. ${mvName(m)}</b><p>${MOVE[m][1]}</p></div>${ic('right')}</button>`)}</div>
-      <h3 style="margin-top:20px">真人參考影片</h3>${ref && ref.u ? h`<p><a href="${ref.u}" target="_blank" rel="noopener noreferrer" style="color:var(--deep);font-weight:700;word-break:break-all">${ref.u}</a></p>` : h`<p class="note">可貼上可信任的教學影片連結</p>`}<form class="row no" data-s="saveref:${c.id}" style="margin-top:8px"><label class="grow"><span class="sr">影片連結</span><input class="in" name="u" type="url" inputmode="url" placeholder="https://" value="${ref ? ref.u : ''}"></label><button class="btn s sm">儲存</button></form>
+      <details class="mvRef"><summary>真人參考影片</summary>${ref && ref.u ? h`<p><a href="${ref.u}" target="_blank" rel="noopener noreferrer" style="color:var(--deep);font-weight:700;word-break:break-all">${ref.u}</a></p>` : h`<p class="note">貼上可信任的教學影片連結</p>`}<form class="row no" data-s="saveref:${c.id}" style="margin-top:8px"><label class="grow"><span class="sr">影片連結</span><input class="in" name="u" type="url" inputmode="url" placeholder="https://" value="${ref ? ref.u : ''}"></label><button class="btn s sm">儲存</button></form></details>
       <p class="note" style="margin-top:18px">課程尚未經過專業審核</p>${DB.get('custom', c.id) ? h`<button class="btn g" data-a="delcus:${c.id}">刪除這個課程</button>` : ''}`; },
     foot: () => h`<button class="btn s fit" data-a="cuscopy:${c.id}">自己改</button><button class="btn" data-a="start:${c.id}">${ic('play')}開始</button>`
   });
 };
-ACTS.favc = id => { const f = DB.pref('favc', []), on = f.includes(id); DB.setPref('favc', on ? f.filter(x => x !== id) : [...f, id]); Sheet.refresh(); toast(on ? '取消收藏' : '收藏了'); };
+ACTS.favc=id=>{
+  if(!getCourse(id))return;
+  const f=DB.pref('favc',[]),on=f.includes(id);
+  const v=on ? f.filter(k=>k!==id) : [...f,id];
+  if(!DB.commit([['pref/favc',{v}]]))return toast('未能儲存收藏');
+  Sheet.refresh();
+  const mark=$('.mvHub .mvLike');
+  if(mark?.dataset.a==='mvLike:'+id)mark.setAttribute('aria-pressed',!on);
+  if(UI.sub==='cat'||UI.tab==='journal')Sheet.dirty=true;
+  toast(on?'取消收藏':'收藏了')
+};
 ACTS.saveref = (v, id) => { const u = v.u.trim(); if (u && !/^https:\/\/\S+$/.test(u)) { toast('請貼上 https:// 開頭的連結'); return; } if (u) DB.put('ref', id, { u }); else DB.del('ref', id); Sheet.refresh(); toast('存好了'); };
-ACTS.mv = m => { const M1 = MOVE[m]; Sheet.open({ title: M1[0], live: 1, tools: () => icoBtn('favm:' + m, 'heart', '收藏動作', DB.pref('favm', []).includes(m) ? 'on' : ''), body: () => h`<div class="hero">${img(mvImg(m))}</div><div class="row" style="margin-top:14px"><span class="tag">${M1[1]}</span>${M1[5] ? h`<span class="tag y">${gearName(M1[5])}</span>` : h`<span class="tag ok">不用器材</span>`}</div><ol class="steps" style="margin-top:16px">${mvHow(m).map(t => h`<li>${t}</li>`)}</ol><h3 style="margin-top:20px">注意</h3><p>${M1[3]}</p><h3 style="margin-top:14px">替代動作</h3><button class="card line" style="padding:8px 12px;margin-top:8px" data-a="mv:${M1[4]}">${img(mvImg(M1[4]))}<div class="grow"><b>${mvName(M1[4])}</b><p>${MOVE[M1[4]][1]}</p></div>${ic('right')}</button>`, foot: () => m === 'walk' ? h`<button class="btn" data-a="close">知道了</button>` : h`<button class="btn" data-a="demo:${m}">看布嚕做一次</button>` }); };
+ACTS.mv = m => { const M1 = MOVE[m]; Sheet.open({ title: M1[0], live: 1, tools: () => icoBtn('favm:' + m, 'heart', '收藏動作', DB.pref('favm', []).includes(m) ? 'on' : ''), body: () => h`<div class="hero">${img(mvImg(m))}</div><div class="row" style="margin-top:14px"><span class="tag">${M1[1]}</span>${M1[5] ? h`<span class="tag y">${gearName(M1[5])}</span>` : h`<span class="tag ok">不用器材</span>`}</div><ol class="steps" style="margin-top:16px">${mvHow(m).map(t => h`<li>${t}</li>`)}</ol><h3 style="margin-top:20px">注意</h3><p>${M1[3]}</p><h3 style="margin-top:14px">替代動作</h3><button class="card line" style="padding:8px 12px;margin-top:8px" data-a="mv:${M1[4]}">${img(mvImg(M1[4]))}<div class="grow"><b>${mvName(M1[4])}</b><p>${MOVE[M1[4]][1]}</p></div>${ic('right')}</button>`, foot: () => m === 'walk' ? h`<button class="btn" data-a="close">知道了</button>` : h`<button class="btn" data-a="demo:${m}">動作預覽</button>` }); };
 ACTS.favm = m => { const f = DB.pref('favm', []), on = f.includes(m); DB.setPref('favm', on ? f.filter(x => x !== m) : [...f, m]); Sheet.refresh(); };
-ACTS.demo = m => { Sheet.closeAll(); scrollTo({ top: 0, behavior: 'smooth' }); Brain.clip(m); toast(mvName(m)); };
+ACTS.demo=m=>{
+ if(!MOVE[m]||m==='walk')return;
+ const cat=COURSE.find(c=>c.mv.includes(m))?.cat||'daily';
+ Player.start({n:mvName(m),id:'',cat,type:'demo',min:1,mv:[m]},null,true)
+};
 
 /* —— 自訂課程 —— */
 const Cus = { n: '', mv: [], sec: {}, id: '' };
@@ -1003,76 +1173,272 @@ ACTS.delcus = id => ask2('刪除課程', '這個自訂課程會被刪掉，紀�
 
 /* —— 播放器 —— */
 const Player = {
-  on: false, c: null, st: [], i: 0, t: 0, phase: 'ready', slow: false, mus: true, vo: true, view: 'front', cue: -1, before: null, spent: 0,
-  start(c,saved) {
-    Object.assign(Player, { on: true, c, st: courseSteps(c), i: 0, t: 0, phase: 'ready', slow: false, view: 'front', spent: 0, pausedBy: 0, mus: DB.pref('pmus', true), vo: DB.pref('pvo', true), walk: c.mv[0] === 'walk' }); BluuResume.lesson(Player,saved); Voice.on = Player.vo; Brain.view = 'front'; Brain.pause = false; Sheet.closeAll(true); document.body.classList.add('full', 'mode-player');W.zmT=1;Object.assign(W.orbit,{ty:0,tp:0,y:0,p:0}); try { history.pushState({ player: 1 }, ''); } catch (e) { } scrollTo(0, 0); Stage.tools = Player.stage; Stage.drawTools(); Stage.wake(true);
-    Player.last = performance.now(); clearInterval(Player.iv); Player.iv = 0; if (Player.mus) Snd.music(Player.walk ? 'home' : c.type === 'dance' ? 'dance' : c.lv >= 2 ? 'home' : 'calm'); if (Player.walk) { if(Stage.ok)Brain.goZone('park', { p: 5 }); Player.wk = 0; } Player.enter(); PAGES._t = UI.tab; Player.draw();
+  on:false, c:null, st:[], i:0, t:0, phase:'ready', slow:false, view:'front', preview:false, spent:0,
+  start(c,saved,preview=false) {
+    if(Player.on||Cook.on||!c?.mv?.length||!c.mv.every(m=>MOVE[m]))return;
+    const from=Sheet.from||Sheet.control||document.activeElement;
+    Object.assign(Player,{on:true,c,st:courseSteps(c),i:0,t:0,phase:'ready',preview,
+       view:'front',slow:false,rate:1,spent:0,pausedBy:0,hi:0,was:'',tk:null,save:null,
+       mus:!preview&&DB.pref('pmus',true),vo:!preview&&DB.pref('pvo',true),walk:c.mv[0]==='walk',
+       awayY:scrollY,backTo:from?.dataset?.a,oldVoice:Voice.on,priorMusic:Stage.bgm});
+    BluuResume.lesson(Player,saved);
+    Player.rate=Player.slow ? (saved?.rate===.75 ? .75 : .5) : 1;
+    Voice.on=Player.vo;Brain.view='front';Brain.pause=false;
+    Sheet.closeAll(true);
+    if(window.BluuStudio?.active){BluuShowcase.leave();Album.leave()}
+    document.body.classList.add('full','mode-player');
+    W.zmT=1;Object.assign(W.orbit,{ty:0,tp:0,y:0,p:0});
+    Player.saveStep()
+    scrollTo(0,0);Stage.tools=Player.stage;Stage.wake(true);
+    clearInterval(Player.iv);Player.iv=0;Player.last=performance.now();
+    if(Player.walk){if(Stage.ok)Brain.goZone('park',{p:5});Player.wk=0}
+    if(preview)Player.phase='go';
+    Player.enter();Player.music();
+    $('.mpTitle')?.focus({preventScroll:true})
   },
-  cur() { return Player.st[Player.i]; },
-  enter() { const s = Player.cur(); Player.t = s.s; Player.cue = -1; Player.phase = (Player.i === 0||Player.resumeT>0) && Player.phase === 'ready' ? 'ready' : 'go'; if (Player.phase === 'ready') Player.t = 5; Player.show(); Player.draw(); Voice.say(Player.phase === 'ready' ? `準備開始${Player.c.n}。第 ${Player.i+1} 個動作，${mvName(s.m)}。` : mvName(s.m) + '。' + mvHow(s.m)[0]); },
-  show() { const s = Player.cur(); if (Player.walk||!Stage.ok) return; Brain.coach(Player.phase === 'ready' ? 'co_ready' : s.m, { speed: Player.slow ? .55 : 1, music: false }); },
-  tick() {
-    const n = performance.now(), dt = Math.min(1, (n - Player.last) / 1000); Player.last = n; if (!Player.on || document.hidden) return; if (Player.phase === 'pause' || Player.phase === 'done') return; Player.t -= dt*(Player.slow && Player.phase==='go' ? .55 : 1); if (Player.phase === 'go') Player.spent += dt;
-    const s = Player.cur(); if (Player.phase === 'go') { const how = Player.walk ? WALKCUE : mvHow(s.m), k = Player.walk ? Math.floor((s.s - Player.t) / 30) : Math.floor((s.s - Player.t) / Math.max(6, s.s / (how.length + .5))); if (k !== Player.cue) { Player.cue = k; const j = Player.walk ? (k + Player.i * 3) % how.length : k; if (j < how.length) { Player.hi = j; if (k > 0 || Player.walk) Voice.say(how[j]); } Player.draw(); } if (Player.walk && Brain.mode === 'x' && !Brain.cur && W.scene === 'park') Brain.start(4, '跟你一起散步', B.stroll()); }
-    if (Player.t <= 3.2 && Player.t > 0 && Math.ceil(Player.t) !== Player.tk) { Player.tk = Math.ceil(Player.t); Snd.play('tick'); }
-    if (Player.t <= 0) { if (Player.phase === 'ready') { Player.phase = 'go'; Player.t = Player.resumeT||s.s;Player.resumeT=0; Player.cue = -1; Snd.play('ok'); Player.show(); Player.draw(); } else if (Player.phase === 'rest') { Player.phase = 'go'; Player.t = Player.keep || s.s; Player.show(); Player.draw(); } else if (Player.phase === 'gap') Player.move(1); else if (Player.i < Player.st.length - 1) { Player.phase = 'gap'; Player.t = 6; Snd.play('ok'); if (Stage.ok&&!Player.walk) Brain.coach('tr_ready'); Voice.say(`很好。接下來，${mvName(Player.st[Player.i + 1].m)}。`); Player.draw(); } else Player.finish(); }
-    const e = $('#ptime'); if (e) e.textContent = Player.clock(); const b = $$('.pbar i')[Player.i]; if (b && Player.phase === 'go') b.style.setProperty('--p', (100 * (1 - Player.t / s.s)).toFixed(1) + '%');
+  saveStep(){
+    if(history.state?.player)return;
+    try{history.pushState({player:1,tab:UI.tab,sub:UI.sub,arg:UI.arg},'')}catch{}
   },
-  clock() { const t = Math.max(0, Math.ceil(Player.t)); return Math.floor(t / 60) + ':' + pad2(t % 60); },
-  move(d) { Player.resumeT=0; const n = Player.i + d; if (n < 0) { Brain.pause=false; Player.phase = 'go'; Player.enter(); return; } if (n >= Player.st.length) { Player.finish(); return; } Player.i = n; Brain.pause=false; Player.phase = 'go'; Player.enter(); },
-  toggle() {
-    if(Player.phase==='done')return;
-    if(Player.phase==='pause'){
-      Player.phase=Player.was;Brain.pause=false;Player.last=performance.now();
-      if(Player.mus) Snd.music(Player.walk?'home':Player.c.type==='dance'?'dance':Player.c.lv>=2?'home':'calm');
-    }else{
-      Player.was=Player.phase;Player.phase='pause';BluuResume.remember();Voice.stop();Brain.pause=true;Snd.music(null);
+  music(){
+    Snd.music(Player.on&&Player.mus&&!['pause','done'].includes(Player.phase)?
+       (Player.walk?'home':Player.c.type==='dance'?'dance':Player.c.lv>=2?'home':'calm'):null)
+  },
+  cur(){return Player.st[Player.i]},
+  active(){return Player.phase==='pause'?Player.was:Player.phase},
+  speed(){return Player.slow ? (Player.rate===.75 ? .75 : .5) : 1},
+  enter(keepPause=false){
+    const s=Player.cur();
+    const ready=(Player.i===0||Player.resumeT>0)&&Player.phase==='ready';
+    Player.t=ready?5:s.s;Player.cue=-1;Player.hi=0;Player.tk=null;
+    Player.phase=keepPause?'pause':ready?'ready':'go';
+    if(keepPause)Player.was='go';
+    Brain.pause=keepPause;
+    Player.show();Player.draw();
+    if(!keepPause&&Player.vo)Voice.say(ready?`準備開始${Player.c.n}。第 ${Player.i+1} 個動作，${mvName(s.m)}。`:mvName(s.m)+'。'+mvHow(s.m)[0])
+  },
+  show(){
+    if(Player.walk||!Stage.ok||!Player.on)return;
+    const state=Player.active();
+    const id=({ready:'co_ready',rest:'tr_rest',gap:'tr_ready',done:'tr_end'})[state]||Player.cur().m;
+    const pose=Player.phase==='pause';
+    Brain.coach(id,{lesson:true,pose,speed:Player.speed(),music:false});
+    if(pose){
+      // Pose one new movement for a paused user without advancing a timer.
+      W.ddt=0;W.step(0);W.A.ft=W.A.fade;W.A.update(0);
+      Stage.size();W.snap=1;Player.reframe()
     }
-    Player.draw();
   },
-  rest() { Brain.pause=false; if (Player.phase === 'rest') { Player.t = 0; return; } Player.keep = Player.phase === 'go' ? Player.t : Player.cur().s; Player.phase = 'rest'; Player.t = 30; if (Stage.ok&&!Player.walk) Brain.coach('tr_rest'); Voice.say('休息一下，喝口水。'); Player.draw(); },
-  swap() { Brain.pause=false; const s = Player.cur(), a = MOVE[s.m][4]; s.o = s.o || s.m; s.m = a; Player.phase = 'go'; Player.cue = -1; Player.show(); Player.draw(); Voice.say('換成' + mvName(a) + '。'); toast('換成 ' + mvName(a)); },
-  finish(early) { Brain.pause=false; Voice.stop(); Player.phase = 'done'; if(!early)BluuResume.clear('move',Player.c.id);Player.early = !!early; if (Player.walk) Brain.mode = 'life'; else if(Stage.ok)Brain.coach('tr_end'); Snd.play('done'); Player.save = { after: 0, note: '' }; Player.draw(); if (!early) Voice.say('完成了，辛苦了。記得喝水。'); },
-  close() { BluuResume.remember();Player.on = false; Brain.pause=false; Object.assign(W.orbit,{y:0,p:0,ty:0,tp:0}); clearInterval(Player.iv); Player.iv = 0; Voice.stop(); Stage.wake(false); Stage.tools = null; Stage.drawTools(); document.body.classList.remove('full', 'mode-player'); Snd.music(Stage.bgm ? 'home' : null); if(Stage.ok)Brain.life(Player.walk ? 'living' : ''); UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1}); },
-  quit() { if (Player.phase === 'done' || Player.spent < 5) { Player.close(); return; } const p = Player.phase; if (p !== 'pause') Player.toggle(); Sheet.open({ title: '要先到這裡嗎', body: () => h`<p>做到這裡就很好了，要記下今天的 ${Math.max(1, Math.round(Player.spent / 60))} 分鐘嗎？</p>`, foot: () => h`<button class="btn s" data-a="pback">繼續</button>${BluuResume.get('move')?.id===Player.c.id?btn('lifeStopPlayer','稍後接續','s sm'):''}<button class="btn" data-a="pend">結束</button>` }); try { history.pushState({ player: 1 }, ''); } catch (e) { } },
-  stage() { return h`<div class="stagetop">${icoBtn('pquit', 'x', '離開')}<b>${Player.c.n}</b></div>${Player.phase === 'done' || Player.walk ? '' : h`<div class="stagebar"><div class="seg" role="group" aria-label="觀看角度">${[['front', '正面'], ['side', '側面'], ['360', '360°']].map(v => h`<button data-a="pview:${v[0]}" aria-pressed="${Player.view === v[0] ? 'true' : 'false'}">${v[1]}</button>`)}</div></div>`}`; },
-  draw() {
-    if (!Player.on) return;
-    if(Player.phase==='pause'||Player.phase==='done'){clearInterval(Player.iv);Player.iv=0}
+  tick(){
+    const n=performance.now(),dt=Math.min(1,Math.max(0,(n-Player.last)/1000));
+    Player.last=n;
+    if(!Player.on||document.hidden||window.BluuShell?.covered||['pause','done'].includes(Player.phase))return;
+    const s=Player.cur(),speed=Player.phase==='go'?Player.speed():1;
+    if(Player.phase==='go'&&!Player.preview)Player.spent+=Math.min(dt,Math.max(0,Player.t)/speed);
+    Player.t-=dt*speed;
+    if(Player.phase==='go'){
+      const how=Player.walk?WALKCUE:mvHow(s.m),freq=Player.walk?30:Math.max(5,s.s/(how.length+.5));
+      const k=Math.floor((s.s-Player.t)/freq);
+      if(k!==Player.cue){
+        Player.cue=k;
+        const j=Player.walk?(k+Player.i*3)%how.length:k;
+        if(j<how.length&&j>=0){
+          Player.hi=j;
+          if(Player.vo&&(k>0||Player.walk))Voice.say(how[j]);
+          const line=$('#mpLine');
+          if(line&&line.textContent!==how[j])line.textContent=how[j]
+        }
+      }
+      if(Player.walk&&Brain.mode==='x'&&!Brain.cur&&W.scene==='park')Brain.start(4,'跟你一起散步',B.stroll())
+    }
+    if(Player.t<=3&&Player.t>0&&!Player.preview&&Math.ceil(Player.t)!==Player.tk){Player.tk=Math.ceil(Player.t);Snd.play('tick')}
+    if(Player.t<=0){
+      if(Player.preview){Player.t=s.s;Player.cue=-1}
+      else if(Player.phase==='ready'){
+        Player.phase='go';Player.t=Player.resumeT||s.s;Player.resumeT=0;Player.cue=-1;Player.tk=null;
+        Snd.play('ok');Player.show();Player.draw();if(Player.vo)Voice.say(mvHow(s.m)[0])
+      }else if(Player.phase==='rest')Player.endRest();
+      else if(Player.phase==='gap')Player.move(1);
+      else if(Player.i<Player.st.length-1){
+        Player.phase='gap';Player.t=6;Player.tk=null;Snd.play('ok');Player.show();
+        if(Player.vo)Voice.say(`接下來，${mvName(Player.st[Player.i+1].m)}。`);
+        Player.draw()
+      }else Player.finish();
+      return
+    }
+    const time=$('#ptime'),value=Player.clock();
+    if(time&&time.textContent!==value)time.textContent=value;
+    const bar=$('.pbar .mpNow');
+    if(bar&&Player.phase==='go')bar.style.setProperty('--p',Player.progress()+'%')
+  },
+  progress(){
+    const state=Player.active(),rest=state==='rest';
+    const phase=rest?Player.returnPhase:state,t=rest?Player.keep:Player.t;
+    return phase==='gap'?100:phase==='go'?Math.round(1000*clamp(1-t/Player.cur().s,0,1))/10:0
+  },
+  clock(){
+    const t=Math.max(0,Math.ceil(Player.t));return Math.floor(t/60)+':'+pad2(t%60)
+  },
+  move(d){
+    if(!Player.on||Player.phase==='done'||Player.preview)return;
+    const paused=Player.phase==='pause',n=Player.i+d;
+    if(n>=Player.st.length){Player.finish();return}
+    Player.i=Math.max(0,n);Player.resumeT=0;Player.phase='go';Player.last=performance.now();
+    Player.enter(paused)
+  },
+  toggle(){
+    if(!Player.on||Player.phase==='done')return;
+    if(Player.phase==='pause'){
+      Player.phase=Player.was;Brain.pause=false;Player.last=performance.now()
+    }else{
+      Player.was=Player.phase;Player.phase='pause';BluuResume.remember();
+      Voice.stop();Brain.pause=true
+    }
+    Player.music();Player.draw()
+  },
+  rest(){
+    if(Player.preview||!Player.on||Player.phase==='done')return;
+    if(Player.active()==='rest'){Player.endRest();return}
+    Player.returnPaused=Player.phase==='pause';Player.returnPhase=Player.active();Player.keep=Player.t;Player.phase='rest';Player.t=30;Player.tk=null;
+    Player.last=performance.now();Brain.pause=false;Player.show();Player.draw();
+    if(Player.vo)Voice.say('休息一下。準備好了再繼續。')
+  },
+  endRest(){
+    const held=Player.phase==='pause'||Player.returnPaused;
+    Player.returnPaused=false;Brain.pause=held;
+    Player.phase=held?'pause':Player.returnPhase;Player.was=Player.returnPhase;
+    Player.t=Player.keep;Player.tk=null;Player.last=performance.now();
+    Player.show();Player.draw();Player.music()
+  },
+  swap(){
+    if(!Player.on||Player.walk||Player.phase==='done')return;
+    const s=Player.cur(),a=s.o||MOVE[s.m][4];
+    if(a===s.m||!MOVE[a]||a==='walk')return;
+    if(s.o)delete s.o;else s.o=s.m;
+    s.m=a;Player.hi=0;Player.cue=-1;
+    if(Player.active()==='go')Player.show();
+    if(Player.phase==='pause')BluuResume.remember();
+    Player.draw();
+    if(Player.vo&&Player.phase==='go')Voice.say('換成'+mvName(a)+'。');
+    toast('換成 '+mvName(a))
+  },
+  finish(early){
+    if(!Player.on||Player.phase==='done')return;
+    if(Player.preview)return Player.close();
+    Brain.pause=false;Voice.stop();Player.phase='done';Player.music();
+    if(!early)BluuResume.clear('move',Player.c.id);
+    Player.early=!!early;
+    if(Player.walk)Brain.mode='life';else Player.show();
+    Snd.play('done');Player.save={before:0,after:0,note:'',min:Player.spent>0?Math.max(1,Math.round(Player.spent/60)):''};
+    Player.draw();scrollTo(0,0);$('#mpEnd')?.focus({preventScroll:true});
+    if(!early&&Player.vo&&Player.spent>0)Voice.say('活動結束了。可以休息一下。')
+  },
+  close(){
+    if(!Player.on)return;
+    BluuResume.remember();
+    Player.on=false;Player.preview=false;Brain.pause=false;Brain.view='front';
+    Object.assign(W.orbit,{y:0,p:0,ty:0,tp:0});
+    clearInterval(Player.iv);Player.iv=0;Voice.stop();Voice.on=Player.oldVoice;
+    Stage.wake(false);Stage.tools=null;Stage.drawTools();
+    document.body.classList.remove('full','mode-player');
+    Snd.music(Player.priorMusic?'home':null);if(Stage.ok)Brain.life(Player.walk?'living':'');
+    const old=Player.awayY,act=Player.backTo;
+    UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1});
+    if(old>0)scrollTo(0,old);
+    if(act)$$('#page [data-a]').find(n=>n.dataset.a===act)?.focus({preventScroll:true});
+    UI.dropPlayerStep()
+  },
+  quit(){
+    if(!Player.on)return;
+    if(Player.preview||Player.phase==='done'||Player.spent<5){Player.close();return}
+    if(Player.phase!=='pause')Player.toggle();
+    const note=Player.spent<60?'活動不到一分鐘':'活動約 '+Math.round(Player.spent/60)+' 分鐘';
+    Sheet.open({title:'要先到這裡嗎？',body:()=>h`<p>${note}，可稍後再繼續。</p>`,
+      foot:()=>h`<button class="btn s" data-a="pback">繼續</button>${BluuResume.get('move')?.id===Player.c.id?btn('lifeStopPlayer','稍後接續','s sm'):''}<button class="btn" data-a="pend">結束</button>`});
+    Player.saveStep()
+  },
+  stage(){return BluuMovement.stage()},
+  draw(){
+    if(!Player.on)return;
+    if(['pause','done'].includes(Player.phase)){clearInterval(Player.iv);Player.iv=0}
     else if(!Player.iv){Player.last=performance.now();Player.iv=setInterval(Player.tick,200)}
     if(Player.phase!=='pause'&&!Stage.running)Stage.schedule();
-    $('#page').innerHTML = val(Player.phase === 'done' ? Player.end() : Player.ui()); Stage.drawTools()
+    const focus=document.activeElement,key=focus?.closest?.('#stools,#page')&&focus.dataset.a;
+    $('#page').innerHTML=val(Player.phase==='done'?Player.end():BluuMovement.controls());
+    Stage.drawTools();
+    if(key)$$('#stools [data-a],#page [data-a]').find(b=>b.dataset.a===key&&!b.disabled)?.focus({preventScroll:true})
   },
-  ui() {
-    const s = Player.cur(), M1 = MOVE[s.m], how = Player.walk ? [WALKCUE[Player.hi || 0]] : mvHow(s.m), nx = Player.st[Player.i + 1], ph = Player.phase;
-    return h`<div class="pbar" aria-hidden="true">${Player.st.map((x, i) => h`<i style="--p:${i < Player.i ? 100 : i === Player.i && ph !== 'ready' ? Math.round(100 * (1 - Player.t / x.s)) : 0}%"></i>`)}</div>
-    <div class="row no" style="align-items:flex-start"><div class="grow"><p class="note num">動作 ${pad2(Player.i + 1)} / ${pad2(Player.st.length)}</p><h1>${ph === 'rest' ? '休息一下' : ph === 'gap' ? '換動作' : M1[0]}</h1><p class="note">${ph === 'ready' ? '準備開始' : ph === 'gap' && nx ? '接下來是' + mvName(nx.m) : ph === 'pause' ? '暫停中' : M1[1] + (M1[5] ? '・' + gearName(M1[5]) : '')}</p></div><b class="big num" id="ptime" style="font-size:44px;padding-top:12px" role="timer">${Player.clock()}</b></div>
-    ${ph === 'rest' ? h`<p style="margin-top:12px">喝口水、動動肩膀。準備好了就繼續。</p>` : h`<ol class="steps" style="margin-top:12px">${how.map((t, i) => h`<li style="${!Player.walk && ph === 'go' && i !== Math.min(Player.hi || 0, how.length - 1) ? 'color:var(--ink2)' : 'font-weight:700'}">${t}</li>`)}</ol><p class="note" style="margin-top:10px">${M1[3]}</p>`}
-    <div class="ctl"><div><button class="cbtn" data-a="pprev">${ic('prev')}上一個</button><button class="cbtn" data-a="prest" aria-pressed="${ph === 'rest' ? 'true' : 'false'}">${ic('rest')}休息</button></div><button class="play" data-a="ppause" aria-label="${ph === 'pause' ? '繼續' : '暫停'}">${ic(ph === 'pause' ? 'play' : 'pause')}</button><div><button class="cbtn" data-a="pswap">${ic('swap')}換動作</button><button class="cbtn" data-a="pskip">${ic('next')}跳過</button></div></div>
-    <div class="row" style="justify-content:center;margin-top:10px">${Player.walk ? '' : h`<button class="cbtn" data-a="pslow" aria-pressed="${Player.slow ? 'true' : 'false'}">${ic('slow')}慢速</button>`}<button class="cbtn" data-a="pvo" aria-pressed="${Player.vo ? 'true' : 'false'}">${ic(Player.vo ? 'voice' : 'mute')}講解</button><button class="cbtn" data-a="pmus" aria-pressed="${Player.mus ? 'true' : 'false'}">${ic('music')}音樂</button><button class="cbtn" data-a="pquit">${ic('stop')}提前結束</button></div>`;
-  },
-  end() { const m = Math.max(1, Math.round(Player.spent / 60)), sv = Player.save; return h`<h1>${Player.early ? '做到這裡就很好' : '完成了，辛苦了'}</h1><p class="lead">${Player.c.n}，大約 ${m} 分鐘。</p><p class="lab" style="margin-top:18px">身體現在覺得</p><div class="faces w">${FEEL.map(f => h`<button class="face" data-a="pfeel:${f[2]}" aria-pressed="${sv.after === f[2] ? 'true' : 'false'}">${img('e_' + f[1])}<b>${f[0]}</b></button>`)}</div>${sv.after === 1 ? h`<div class="card" style="margin-top:12px"><p class="note" style="color:var(--ink)">胸悶、呼吸困難或劇痛，請立即求助急救</p></div>` : ''}<label class="fld"><span>想記一句話嗎</span><input class="in" data-i="pnote" value="${sv.note}" placeholder="例如 肩膀比較鬆了" maxlength="80"></label><div class="btns"><button class="btn s" data-a="pdrop">不用記</button><button class="btn" data-a="psave">存進紀錄</button></div>`; }
+
+  end(){
+    const sv=Player.save,t=Math.floor(Player.spent);
+    const elapsed=(t<60?t+' 秒':Math.floor(t/60)+' 分 '+t%60+' 秒');
+    return h`<div class="mpFinish"><h1 id="mpEnd" tabindex="-1">${Player.early?'今天先到這裡':'活動結束'}</h1>
+      <p class="lead">${Player.c.n} · 播放 ${elapsed}</p>
+      <label class="fld"><span>確認活動分鐘</span><input type="number" id="mpMinutes" inputmode="numeric" min="1" max="600" step="1" required class="in" data-i="pminutes" value="${sv.min}" placeholder="填入實際活動時間"></label>
+      <p class="lab" style="margin-top:18px">現在的感受</p>
+      <div class="faces w">${FEEL.map(f=>h`<button class="face" data-a="pfeel:${f[2]}" aria-pressed="${sv.after===f[2]}">${img('e_'+f[1])}<b>${f[0]}</b></button>`)}</div>
+      ${sv.after===1?h`<div class="card" style="margin-top:12px"><p class="note" style="color:var(--ink)">胸悶、呼吸困難或劇痛，請立即求助急救</p></div>`:''}
+      <label class="fld"><span>開始前的感受（選填）</span>
+        <select class="in" data-c="pbefore"><option value="0">不填寫</option>${FEEL.map(([n,,v])=>h`<option value="${v}" ${sv.before===v?new Raw('selected'):''}>${n}</option>`)}</select>
+      </label>
+      <label class="fld"><span>想記一句話嗎？</span><input class="in" data-i="pnote" value="${sv.note}" placeholder="例如　肩膀比較放鬆了" maxlength="80"></label>
+      <div class="btns"><button class="btn s" data-a="pdrop">不用記</button><button class="btn" data-a="psave">存進紀錄</button></div></div>`
+  }
 };
+
 ACTS.start = id => { const c = getCourse(id); if (!c) return; Player.start(c); };
 ACTS.pquit = () => Player.phase === 'done' ? Player.close() : Player.quit(); ACTS.pback = () => { Sheet.closeAll(); if (Player.phase === 'pause') Player.toggle(); }; ACTS.pend = () => { Sheet.closeAll(); Player.finish(true); };
 Player.reframe=()=>{
   if(!Stage.ok||!Player.on||Player.phase!=='pause'||Player.frameRequest)return;
   Player.frameRequest=requestAnimationFrame(()=>{
     Player.frameRequest=null;
-    if(!Stage.ok||!Player.on||Player.phase!=='pause')return;
+    if(!Stage.ok||!Player.on||Player.phase!=='pause'||document.hidden||window.BluuShell?.covered)return;
     const c=CLIPS[Brain.ck?.id];
     if(!Player.walk&&c&&Brain.cur?.o?.tag==='coach'&&W.zone==='gym'&&W.A.clip?.cat==='教練')Brain.turnPaused(Brain.coachYaw(c));
     W.orbit.p=W.orbit.tp;W.orbit.y=W.orbit.ty;W.zm=W.zmT||1;
-    W.ddt=0;W.stepCam(0);W.draw();Stage.place()
+    W.ddt=0;W.stepCam(0);W.draw();Stage.place();Stage.firstFrame()
   })
 };
-ACTS.pview = v => { Object.assign(W.orbit,{ty:0,tp:0}); Player.view = Brain.view = v; Stage.drawTools();Player.reframe() }; ACTS.ppause = () => Player.toggle(); ACTS.pskip = () => Player.move(1); ACTS.pprev = () => Player.move(Player.cur().s - Player.t > 6 ? 0 : -1); ACTS.prest = () => Player.rest(); ACTS.pswap = () => Player.swap();
-ACTS.pslow = () => { Player.slow = !Player.slow; if (Brain.ck) Brain.ck.o.speed = Player.slow ? .55 : 1; Player.draw(); }; ACTS.pvo = () => { Player.vo = Voice.on = !Player.vo; DB.setPref('pvo', Player.vo); if (!Player.vo) Voice.stop(); Player.draw(); }; ACTS.pmus = () => { Player.mus = !Player.mus; DB.setPref('pmus', Player.mus); Snd.music(Player.mus ? (Player.c.type === 'dance' ? 'dance' : Player.c.lv >= 2 ? 'home' : 'calm') : null); Player.draw(); };
-ACTS.pfeel = n => { Player.save.after = +n; Player.draw(); }; ACTS.pnote = v => { Player.save.note = v; }; ACTS.pdrop = () => Player.close();
+ACTS.pview=(v,b)=>{
+ if(!Player.on||!['front','side','back','360'].includes(v))return;
+ Object.assign(W.orbit,{ty:0,tp:0});W.zmT=1;
+ const focused=b?.matches?.(':focus-visible');
+ Player.view=Brain.view=v;
+ Stage.drawTools();Player.reframe();
+ if(focused)$$('#stools .seg button').find(el=>el.dataset.a===b.dataset.a)?.focus({preventScroll:true})
+};
+ACTS.ppause=()=>Player.toggle();
+ACTS.pskip=()=>Player.move(1);
+ACTS.pprev=()=>Player.move(-1);
+ACTS.prest=()=>Player.rest();
+ACTS.pswap=()=>Player.swap();
+ACTS.pslow=()=>{
+ Player.rate=Player.speed()===1 ? .5 : Player.speed()===.5 ? .75 : 1;
+ Player.slow=Player.rate!==1;
+ if(Brain.ck)Brain.ck.o.speed=Player.speed();
+ Player.draw();
+ if(Player.phase==='pause')BluuResume.remember()
+};
+ACTS.pvo=()=>{
+ Player.vo=Voice.on=!Player.vo;
+ if(!Player.preview)DB.setPref('pvo',Player.vo);
+ if(!Player.vo)Voice.stop();
+ else if(Player.phase==='go')Voice.say($('#mpLine')?.textContent||mvName(Player.cur().m));
+ Player.draw()
+};
+ACTS.pmus=()=>{
+ Player.mus=!Player.mus;
+ if(!Player.preview)DB.setPref('pmus',Player.mus);
+ Player.music();Player.draw()
+};
+ACTS.pminutes=v=>{if(Player.save)Player.save.min=v};
+ACTS.pbefore = n => { if(Player.save)Player.save.before = +n; };
+ACTS.pfeel = n => { Player.save.after = Player.save.after===+n?0:+n; Player.draw(); }; ACTS.pnote = v => { Player.save.note = v; }; ACTS.pdrop = () => Player.close();
 ACTS.psave=()=>{
- if(!Player.on||Player.phase!=='done'||!Player.save)return;
- const c=Player.c,m=Math.max(1,Math.round(Player.spent/60)),id=uid('m'),d=today();
- const changes=[['move/'+id,{id,d,t:nowHM(),c:c.id,n:c.n,cat:c.cat,min:m,before:DB.pref('energy',2)+1,after:Player.save.after,note:Player.save.note.trim()}]];
+ if(!Player.on||Player.preview||Player.phase!=='done'||!Player.save)return;
+ const c=Player.c,m=Number(Player.save.min),id=uid('m'),d=today();
+ if(!Number.isInteger(m)||m<1||m>600){$('#mpMinutes')?.focus();return toast('請確認活動分鐘')}
+ const changes=[['move/'+id,{id,d,t:nowHM(),c:c.id,n:c.n,cat:c.cat,min:m,before:Player.save.before,after:Player.save.after,note:Player.save.note.trim()}]];
  if(c.type==='rest'){
    const prior=dayRow('relax',d);
    changes.push(['relax/'+d,{...prior,id:d,m:(+prior?.m||0)+m}])
@@ -1222,7 +1588,22 @@ ACTS.topic = t => { K.tp = t; K.cu = ''; K.q = ''; UI.go('kitchen', 'recipes'); 
 
 /* —— 食譜 —— */
 PAGES['kitchen-recipes'] = () => BluuCatalog.recipes();
-const recList = L => L.map((r,index) => { const nd = needs(r).length, hv = K.fr ? haveN(r) : 0; return h`<button class="rec" data-a="recipe:${r.id}"><div class="pic">${rImg(r,index<4)}</div><div class="tx"><b>${r.n}</b><span>${r.cu}・${r.min} 分鐘</span>${K.fr ? h`<div style="margin-top:5px"><span class="tag ${hv === nd ? 'ok' : ''}" style="color:var(--ink)">${hv === nd ? '食材都有' : `有 ${hv}，缺 ${nd - hv}`}</span></div>` : ''}</div></button>`; });
+const recList=list=>{
+ const favs=new Set(DB.pref('favr',[])),show=K.fr;
+ return list.map((r,index)=>{
+   const nd=show?needs(r).length:0,hv=nd?haveN(r):0;
+   return h`<article class="rvItem">
+    <button class="rec" data-a="recipe:${r.id}">
+      <div class="pic">${rImg(r,index<(innerWidth>=700?8:4))}</div>
+      <div class="tx"><b>${r.n}</b><span>${[r.cu,r.min?r.min+' 分':''].filter(Boolean).join(' · ')}</span>
+      ${nd?h`<small class="rvStock">庫存 ${hv} / ${nd} 種</small>`:''}</div>
+    </button>
+    <button class="rvLike" data-a="favr:${r.id}" aria-label="收藏${r.n}" aria-pressed="${favs.has(r.id)}">${ic('heart')}</button>
+    <button class="rvPlan" data-a="r2p:${r.id}" aria-label="將${r.n}加入餐單" title="加入餐單">${ic('plus')}</button>
+   </article>`
+ })
+};
+
 const scaleQ = (r, sv) => i => i.q ? nq(i.q * sv / (r.sv || 2), i.u) : i.u || '適量';
 ACTS.recipe = id => { const r = getRecipe(id); if (r) openRecipe(r); };
 function openRecipe(r, o = {}) {
@@ -1280,10 +1661,20 @@ function openRecipe(r, o = {}) {
   });
 }
 ACTS.rPane=n=>Sheet.top()?.recipePane?.(+n);
-ACTS.rsv = (id, d) => { K.sv[id] = clamp((K.sv[id] || 2) + +d, 1, 12); Sheet.refresh(); }; ACTS.favr = id => { const f = DB.pref('favr', []), on = f.includes(id); DB.setPref('favr', on ? f.filter(x => x !== id) : [...f, id]); Sheet.refresh(); toast(on ? '取消收藏' : '收藏了'); }; ACTS.rnote = (v, id) => { if (v.trim()) DB.put('rnote', id, { t: v.trim() }); else DB.del('rnote', id); }; ACTS.delmine = id => ask2('刪除食譜', '這道自己加的食譜會被刪掉。', '刪除', () => { DB.del('mine', id); Sheet.closeAll(); UI.soft(); });
-ACTS.r2p = id => { const r = getRecipe(id), T = today(), M0 = T; if(!r||avoid(r).length)return toast('請先確認料理與過敏原'); Sheet.open({title:'加入餐單', body: () => h`<p class="lead">${r.n}要放在哪一餐？</p>${Array.from({ length: 7 }, (_, i) => addDay(M0, i)).filter(d => d >= T).map(d => { const p = DB.get('plan', d) || {}; return h`<div class="day"><h3>週${wdOf(d)} <span class="num">${mdOf(d)}</span></h3>${SLOT.map(s => h`<button class="slot" data-a="p2:${id}:${d}:${s[0]}"><i>${s[1]}</i><b class="${p[s[0]] ? '' : 'none'}">${p[s[0]] || '空的'}</b>${ic('plus')}</button>`)}</div>`; })}` }); };
-
-
+ACTS.rsv = (id, d) => { K.sv[id] = clamp((K.sv[id] || 2) + +d, 1, 12); Sheet.refresh(); }; ACTS.favr=id=>{
+ if(!getRecipe(id))return;
+ const ids=DB.pref('favr',[]),on=ids.includes(id),value=on?ids.filter(x=>x!==id):[...ids,id];
+ if(!Health.save('pref','favr',{v:value}))return;
+ if(Sheet.top())Sheet.refresh();
+ else if(UI.tab==='kitchen'&&UI.sub==='recipes'){
+   const items=$$('.rvLike'),pos=items.findIndex(b=>b.dataset.a==='favr:'+id);
+   UI.render();
+   const next=$$('.rvLike'),target=next.find(b=>b.dataset.a==='favr:'+id);
+   (target||next[Math.min(pos,next.length-1)]||$('#rq'))?.focus({preventScroll:true})
+ }
+ toast(on?'已取消收藏':'已收藏食譜')
+};
+ACTS.rnote = (v, id) => { if (v.trim()) DB.put('rnote', id, { t: v.trim() }); else DB.del('rnote', id); }; ACTS.delmine = id => ask2('刪除食譜', '這道自己加的食譜會被刪掉。', '刪除', () => { DB.del('mine', id); Sheet.closeAll(); UI.soft(); });
 /* —— 冰箱 —— */
 const Fz=(()=>{
   const labels={冷藏:'冷藏室',冷凍:'冷凍室',乾貨:'乾貨櫃',調味:'調味架',剩菜:'剩菜區',其他:'其他位置'};
@@ -1304,13 +1695,13 @@ const Fz=(()=>{
     const d=!f.ph&&Pantry.find(f.n);
     return h`<button class="food" data-a="fitem:${f.id}">${f.ph?pimg(f.ph):d?greenhouse(d):img('f_'+fkey(f.n))}
       <b>${f.n}</b><span class="num">${labelStock(f)}</span>
-      ${f.brand?h`<small>${f.brand}</small>`:''}
-      ${f.exp?h`<small>效期 ${f.exp.replaceAll('-','.')}</small>`:''}
+      ${f.brand?h`<small class="fzBrand">${f.brand}</small>`:''}
+      ${f.exp?h`<small class="fzDate">效期 ${f.exp.replaceAll('-','.')}</small>`:''}
       ${f.q>0||!measuredStock(f)?expTag(f.exp,true):''}</button>`
   }
   const sorted=(a,b)=>String(a.exp||'9').localeCompare(String(b.exp||'9'))||String(b.buy||'').localeCompare(String(a.buy||''));
   return {
-    z:'',q:'',warn:false,epoch:0,
+    z:'',q:'',warn:false,epoch:0,layout:'grid',
     clear(){this.q='';this.warn=false;this.z='';this.anchor='';this.epoch++;snapshot=null},
     reveal(id){
       if(!this.list().some(x=>x.id===id))this.clear();
@@ -1350,9 +1741,9 @@ const Fz=(()=>{
       const rows=this.list(groups);
       if(!rows.length){
         const filtered=this.z||this.q||this.warn;
-        return h`<div class="fzEmpty">${img('g_k_fridge')}
+        return h`<div class="fzEmpty">${img('dy_veg')}
           <h2>${filtered?this.warn&&!this.z&&!this.q?'沒有待核對的食材':'找不到符合的食材':'冰箱還是空的'}</h2>
-          ${filtered?btn('fzClear','清除篩選','s sm'):btn('fnew','加入第一樣食材','s sm','plus')}</div>`
+          ${filtered?btn('fzClear','清除篩選','s sm'):btn('ingredients','從圖鑑挑選','s sm','harvest')}</div>`
       }
       const page=BluuCatalog.slice('stock',rows,[this.z,this.warn,this.epoch],this.anchor);
       this.anchor='';
@@ -1401,18 +1792,25 @@ PAGES['kitchen-fridge']=()=>{
   for(const x of DB.all('flow'))if(x.d?.startsWith(month)&&Object.hasOwn(counts,x.k))counts[x.k]++;
   const groups=Fz.groups(),due=fridgeIndex().warnings.length;
   return h`<div class="fzPage">
-   ${back('bk:kitchen','廚房')}<div class="marketSpread"><h1>我的冰箱</h1><div class="stockModes">
+   <div class="fzTop">${back('bk:kitchen','廚房')}<div class="stockModes">
    ${!Life.noGL?h`<button class="back" data-a="shelfOpen">${ic('produceCube')}立體冰箱</button>`:''}
    <button class="back" data-a="ingredients">${ic('book')}食材大全</button></div></div>
-   <div class="btns fzActions">${btn('fnew','新增食材','','plus')}${btn('usefridge','依庫存找食譜','s')}</div>
+   <div class="fzCover"><div><h1>我的冰箱</h1><button data-a="usefridge">依庫存找食譜 ${ic('right')}</button></div>${img('dy_fridge')}</div>
+   <div class="btns fzActions">${btn('fnew','新增食材','','plus')}${btn('fzBatch','批次入庫','s','list')}</div>
    <div class="fzRow"><label class="apFind">${ic('search')}<input type="search" aria-label="搜尋冰箱食材、品牌或日期" autocomplete="off" placeholder="食材或品牌" data-i="fzSearch" value="${Fz.q}"></label>
     <button class="chip" id="fzWarn" data-a="fzWarn" aria-pressed="${Fz.warn}">${ic('bell')}效期 ${due}</button></div>
-   <div id="fzZones" class="chips x" role="group" aria-label="存放位置">${Fz.filters(groups)}</div>
-   <div id="fzResults">${Fz.results(groups)}</div>
+   <div class="fzStrip"><div id="fzZones" class="chips x" role="group" aria-label="存放位置">${Fz.filters(groups)}</div>
+   <button class="fzLayout" data-a="fzLayout" aria-pressed="${Fz.layout==='list'}" aria-label="清單檢視">${ic('list')}</button></div>
+   <div id="fzResults" data-view="${Fz.layout}">${Fz.results(groups)}</div>
    <section class="sec"><header><h2>這個月</h2><button class="more" data-a="fshare">${ic('copy')}複製庫存</button></header>
    <div class="facts">${Object.entries(counts).map(([k,n])=>h`<div><span>${{買:'買進',用:'用掉',丟:'丟棄'}[k]}</span><b>${n} 次</b></div>`)}</div>
    <label class="fld fzAhead"><span>效期前幾天提醒</span><select class="in" data-c="fwarn">${[1,2,3,5,7].map(n=>h`<option value="${n}" ${DB.pref('warn',3)===n?new Raw('selected'):''}>${n} 天</option>`)}</select></label></section>
    </div>`
+};
+ACTS.fzLayout=()=>{
+ const results=$('#fzResults');if(!results)return;
+ Fz.layout=Fz.layout==='grid'?'list':'grid';results.dataset.view=Fz.layout;
+ $('.fzLayout').setAttribute('aria-pressed',String(Fz.layout==='list'))
 };
 ACTS.fzz=z=>{Fz.z=typeof z==='string'?z:'';Fz.refresh()};
 ACTS.fzSearch=q=>{Fz.q=q;Fz.epoch++;Fz.refresh()};
@@ -1444,27 +1842,90 @@ function saveStock(changes,title,label=title,ai=false){
   if(!DB.commit(changes,hint)){toast('儲存失敗，請核對空間');return false}
   return true
 }
-const fform = f => h`<form data-s="fsave:${f.id || ''}" id="ff"><label class="fld" style="margin-top:4px"><span>名稱</span><input class="in" id="fn" name="n" value="${f.n || ''}" required maxlength="24" autocomplete="off" placeholder="例如 高麗菜"></label><div class="g2"><label class="fld"><span>數量</span><input class="in num" name="q" type="number" inputmode="decimal" step="any" min="0" value="${f.q === undefined ? 1 : f.q}"></label><label class="fld"><span>單位</span><input class="in" name="u" value="${f.u === undefined ? '個' : f.u}" maxlength="8" list="units"></label></div><datalist id="units">${['個', '顆', '根', '盒', '包', '瓶', '片', '支', 'g', 'kg', 'mL', '把', '罐'].map(u => h`<option value="${u}">`)}</datalist><label class="fld"><span>放在哪裡</span><select class="in" name="z">${ZONE.map(z => h`<option ${(f.z || '冷藏') === z ? new Raw('selected') : ''}>${z}</option>`)}</select></label><label class="fld"><span>包裝上的標示效期</span><input class="in" type="date" name="exp" value="${f.exp || ''}"></label><div class="g2"><label class="fld"><span>購買日期</span><input class="in" type="date" name="buy" value="${f.buy || today()}"></label><label class="fld"><span>開封日期</span><input class="in" type="date" name="open" value="${f.open || ''}"></label></div><label class="fld"><span>備註</span><input class="in" name="note" value="${f.note || ''}" maxlength="60"></label></form>`;
+const fUnits=['個','顆','根','盒','包','瓶','片','支','g','kg','mL','L','把','罐','份'];
+const fform=f=>h`<form data-s="fsave:${f.id||''}" id="ff">
+  <label class="fld"><span>名稱</span><input class="in" id="fn" name="n" value="${f.n||''}" required maxlength="24" autocomplete="off" placeholder="例如 高麗菜" data-i="fzType"></label>
+  <div id="fzSuggest" class="chips x" aria-label="符合的圖鑑食材" hidden></div>
+  <div class="g2"><label class="fld"><span>數量</span><input class="in num" name="q" type="number" inputmode="decimal" step="any" min="0" required value="${f.q===undefined?1:f.q}"></label>
+   <label class="fld"><span>單位</span><input class="in" name="u" value="${f.u===undefined?'個':f.u}" required maxlength="8" list="units"></label></div>
+  <datalist id="units">${fUnits.map(u=>h`<option value="${u}">`)}</datalist>
+  <div class="g2"><label class="fld"><span>放在哪裡</span>${PantryStock.select('z',ZONE,f.z||'冷藏')}</label>
+   <label class="fld"><span>標示效期</span><input class="in" type="date" name="exp" value="${f.exp||''}"></label></div>
+  <div class="g2"><label class="fld"><span>購買日期</span><input class="in" type="date" name="buy" value="${f.id?f.buy||'':today()}" max="${today()}"></label>
+   <label class="fld"><span>開封日期</span><input class="in" type="date" name="open" max="${today()}" value="${f.open||''}"></label></div>
+  <label class="fld"><span>備註</span><input class="in" name="note" value="${f.note||''}" maxlength="280"></label>
+  ${!f.id?h`<details class="fzMeta"><summary>品牌、價格與重量 ${ic('down')}</summary>
+   <label class="fld"><span>這批總重（g）</span><input class="in" type="number" name="weight" min=".01" step=".01" max="99999999" inputmode="decimal" placeholder="選填"></label>
+   ${marketMoney()}</details>`:''}
+ </form>`;
+ACTS.fzType=v=>{
+  const el=$('#fzSuggest');if(!el)return;
+  const q=Pantry.key(v),first=Pantry.find(v),ds=q?Pantry.rows.filter(d=>[d.n,d.en,d.ja,d.ko,...d.alias].some(x=>Pantry.key(x).includes(q))):[];
+  if(first){ds.splice(ds.indexOf(first),1);ds.unshift(first)}
+  el.hidden=!ds.length;
+  el.innerHTML=val(h`${ds.slice(0,7).map(d=>h`<button type="button" class="chip" data-a="fq:${d.n}">${greenhouse(d)}${d.n}</button>`)}`)
+};
 ACTS.fnew = () => Sheet.open({ title: '新增食材', focus: '#fn', body: () => h`${BluuHelp.vision() ? h`<div class="row" style="margin-bottom:6px"><label class="btn s sm">${ic('camera')}拍食材<input class="sr" type="file" accept="image/*" data-c="fscan:food"></label><label class="btn s sm">${ic('camera')}拍收據<input class="sr" type="file" accept="image/*" data-c="fscan:receipt"></label></div>` : ''}<div class="chips x" style="margin:8px -20px 0;padding:3px 20px">${['雞蛋', '牛奶', '高麗菜', '番茄', '豆腐', '雞腿', '白飯', '香蕉', '吐司', '青江菜'].map(n => h`<button type="button" class="chip" data-a="fq:${n}">${img('f_' + fkey(n))}${n}</button>`)}</div>${fform({})}`, foot: () => h`<button class="btn" data-a="sub:ff">放進冰箱</button>` });
-ACTS.fq = n => { const f = $('#ff'), k = foodOf(n); f.n.value = n; f.z.value = k.z; f.u.value = { 雞蛋: '顆', 牛奶: 'mL', 番茄: '顆', 高麗菜: '顆', 豆腐: '盒', 雞腿: '支', 白飯: '碗', 香蕉: '根', 吐司: '包', 青江菜: '把' }[n] || '個'; if (n === '牛奶') f.q.value = 936; };
+ACTS.fq=n=>{
+  const f=$('#ff');if(!f)return;
+  f.n.value=n;
+  f.z.value=ZONE.includes(foodOf(n).z)?foodOf(n).z:'冷藏';
+  f.u.value=({雞蛋:'顆',牛奶:'瓶',番茄:'顆',高麗菜:'顆',豆腐:'盒',雞腿:'支',白飯:'碗',香蕉:'根',吐司:'包',青江菜:'把'})[n]||Pantry.find(n)?.unit||'個';
+  $('#fzSuggest').hidden=true;
+  f.q.focus({preventScroll:true});f.q.select()
+};
 ACTS.fsave=(v,id)=>{
   const prev=id?DB.get('fridge',id):null;
   if(id&&(!prev||Sheet.top()?.stock!==prev))return toast('庫存有變動，請重新開啟');
   const n=v.n.trim(),q=Number(v.q),u=v.u.trim();
   if(!n||!u||!ZONE.includes(v.z)||!Number.isFinite(q)||q<0||!v.q)return toast('請確認名稱、數量與單位');
-  if(v.buy&&v.exp&&v.buy>v.exp)return toast('請確認效期和購買日');
+  if(v.buy&&v.exp&&v.buy>v.exp||[v.buy,v.exp,v.open].some(d=>d&&!BluuTravel.date(d))||v.buy>today()||v.open>today())return toast('請確認日期');
+  if(!prev&&v.buy&&v.open&&v.open<v.buy)return toast('開封日早於購買日');
   const key=id||uid('f');
   const f={...prev,id:key,n,q,u,z:v.z,exp:v.exp,buy:v.buy,open:v.open,note:v.note.trim()};
   if(prev)f.weight=prev.u===u&&prev.n===n?PantryStock.adjust(prev,q).weight:null;
-  else f.batch=key;
+  else{
+    f.batch=key;
+    if(v.currency&&marketMoneyOptions.some(([k])=>v.currency===k))Object.assign(f,marketMeta(v));
+    if(v.weight){
+      const w=Number(v.weight);
+      if(!Number.isFinite(w)||w<=0||q<=0||['g','kg'].includes(u)&&Math.abs(q*(u==='kg'?1000:1)-w)>.005)return toast('請核對數量與總重');
+      f.weight=w
+    }else if(q>0&&['g','kg'].includes(u))f.weight=+(q*(u==='kg'?1000:1)).toFixed(2)
+  }
   const changes=[['fridge/'+key,f]];
-  if(!prev&&q>0)changes.push(foodFlow('買',n,q,u,{batch:key,d:v.buy||today(),note:f.note}));
+  if(!prev&&q>0)changes.push(foodFlow('買',n,q,u,{batch:key,d:v.buy||today(),note:f.note,weight:f.weight,price:f.price,currency:f.currency,brand:f.brand,spec:f.spec}));
   if(saveStock(changes,id?'編輯食材':'新增食材',id?'食材已更新':'已放入冰箱')){
     if(!prev&&UI.tab==='kitchen'&&UI.sub==='fridge')Fz.reveal(key);
     Sheet.closeAll();UI.render()
   }
 };
-ACTS.fitem = id => { const f = DB.get('fridge', id); if (!f) return; const st = /g|mL|ml/.test(f.u) && f.q > 20 ? 50 : 1; Sheet.open({ title: f.n, live: 1, stockView:true, tools: () => icoBtn('fedit:' + id, 'edit', '編輯'), body: () => { const f = DB.get('fridge', id); if (!f) return ''; const R1 = !(f.q>0)||f.exp&&f.exp<today()?[]:allRecipes().filter(r => !avoid(r).length && r.ing.some(i => ingredientKey(i.n) === ingredientKey(f.n))).sort((a, b) => haveN(b) / needs(b).length - haveN(a) / needs(a).length).slice(0, 4); return h`<div class="hero" style="padding:12px">${f.ph ? pimg(f.ph) : h`<span style="width:150px">${img('f_' + fkey(f.n))}</span>`}</div><div class="row" style="justify-content:center;margin-top:14px">${!measuredStock(f)?btn('fedit:'+id,'核對數量','sm','edit'):h`<div class="step">${icoBtn(`fadj:${id}:${-st}`, 'minus', '減少')}<b style="min-width:110px" class="num">${labelStock(f)}</b>${icoBtn(`fadj:${id}:${st}`, 'plus', '增加')}</div>`}</div><div class="row" style="justify-content:center;margin-top:12px"><span class="tag">${f.z}</span>${f.exp ? h`<span class="tag w num">標示效期 ${mdOf(f.exp)}</span>` : ''}${expTag(f.exp)}${f.open ? h`<span class="tag w num">${mdOf(f.open)} 開封</span>` : ''}</div>${f.note ? h`<p style="text-align:center;margin-top:10px">${f.note}</p>` : ''}${Market.fromStock(f)}${R1.length ? h`<h3 style="margin:22px 0 10px">可以做</h3><div class="grid2">${R1.map(recCard)}</div>` : ''}`; }, foot: () => h`<button class="btn s fit" data-a="fout:${id}:丟">丟掉了</button><button class="btn s fit" data-a="f2s:${id}">再買</button><button class="btn" data-a="fout:${id}:用">用完了</button>` }); };
+ACTS.fitem=id=>{
+ const row=DB.get('fridge',id);if(!row)return;
+ Sheet.open({title:row.n,live:1,stockView:true,item:id,
+   tools:()=>icoBtn('fedit:'+id,'edit','編輯'),body:()=>{
+    const f=DB.get('fridge',id);
+    if(!f)return h`<div class="empty">這批食材已移出</div>`;
+    const d=Pantry.find(f.n),available=f.q>0&&(!f.exp||f.exp>=today());
+    const score=r=>haveN(r)/Math.max(1,needs(r).length);
+    const recipes=available?allRecipes().filter(r=>!avoid(r).length&&r.ing.some(i=>ingredientKey(i.n)===ingredientKey(f.n))).sort((a,b)=>score(b)-score(a)).slice(0,4):[];
+    const st=/^(g|ml)$/i.test(f.u)&&f.q>=50?50:/^(kg|l)$/i.test(f.u)?.1:1;
+    const adjust=(delta,symbol,label)=>h`<button class="ico" data-a="fadj:${id}:${delta}" aria-label="${label} ${Math.abs(delta)} ${f.u}" ${delta<0&&!(f.q>0)?new Raw('disabled'):''}>${ic(symbol)}</button>`;
+    return h`<div class="fzFocus">
+      <div class="fzPic">${f.ph?pimg(f.ph):d?greenhouse(d,false,'',true):img('f_'+fkey(f.n))}</div>
+      <div><div class="fzFocusTags"><span class="tag">${f.z}</span>${expTag(f.exp,true)}</div>
+      ${!measuredStock(f)?btn('fedit:'+id,'核對數量','sm','edit'):h`<div class="step">${adjust(-Math.min(st,+f.q),'minus','減少')}<b class="num">${labelStock(f)}</b>${adjust(st,'plus','增加')}</div>`}
+      ${f.q>0?h`<button class="fzPortion" data-a="foodUse:${id}">記錄使用量 ${ic('right')}</button>`:''}</div></div>
+      <dl class="fzDates">
+       ${[['購入',f.buy],['開封',f.open],['標示效期',f.exp],['整批購入',PantryStock.price(f)]].filter(([,v])=>v).map(([k,v])=>h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}
+      </dl>
+      ${f.note?h`<p class="fzNote">${f.note}</p>`:''}
+      ${d?Market.fromStock(f):h`<p class="fzNote">${[f.brand,f.spec,f.weight?f.weight+' g':''].filter(Boolean).join(' · ')}</p>`}
+      ${recipes.length?h`<h3 class="fzRecipes">相關食譜</h3><div class="grid2">${recipes.map(recCard)}</div>`:''}`
+   },
+   foot:()=>!DB.get('fridge',id)?btn('close','關閉'):h`<button class="btn s fit" data-a="fout:${id}:丟">丟掉了</button><button class="btn s fit" data-a="f2s:${id}">再買</button><button class="btn" data-a="fout:${id}:用">用完了</button>`
+ })
+};
 ACTS.fadj=(id,d)=>{
   const f=DB.get('fridge',id);if(!f)return toast('這批食材已移出');
   if(!measuredStock(f))return ACTS.fedit(id);
@@ -1475,7 +1936,7 @@ ACTS.fadj=(id,d)=>{
      const used=+(f.q-q).toFixed(2);
      changes.push(foodFlow('用',f.n,used,f.u,{batch:f.batch,weight:PantryStock.adjust(f,used).weight}))
   }
-  if(saveStock(changes,'調整庫存','庫存已更新'))Sheet.refresh()
+  if(saveStock(changes,'調整庫存','庫存已更新')&&Sheet.top()?.stockView)Sheet.refresh()
 };
 ACTS.fedit=id=>{
   const f=DB.get('fridge',id);if(!f)return toast('這批食材已移出');
@@ -1487,22 +1948,160 @@ ACTS.fout=(id,k)=>{
   if(f.q>0)changes.push(foodFlow(k,f.n,f.q,f.u,{weight:f.weight,batch:f.batch}));
   if(saveStock(changes,'移出食材',k==='用'?'已記為用完':'已記為丟棄')){Sheet.closeAll();UI.render()}
 };
-ACTS.f2s = id => { const f = DB.get('fridge', id); addShop({ n: f.n, q: 1, u: /g|mL/i.test(f.u) ? '份' : f.u }); toast('加進採買清單'); };
-/* 照片辨識與收據核對共用 kitchen-scan.js。 */
-/* —— 採買 —— */
-const addShop = o => { const same = DB.all('shop').find(x => !x.done && x.n === o.n && (x.u === o.u || !o.q)); if (same) { if (o.q && same.q) DB.patch('shop', same.id, { q: +(same.q + o.q).toFixed(2) }); return false; } DB.put('shop', uid('s'), { n: o.n, q: o.q || 0, u: o.u || '', p: o.p || 0, done: 0, o: Date.now() + Math.random() }); return true; };
-PAGES['kitchen-shop'] = () => {
-  const L = DB.all('shop').sort((a, b) => a.done - b.done || a.o - b.o), tot = L.reduce((a, x) => a + (+x.p || 0), 0), dn = L.filter(x => x.done), dt = dn.reduce((a, x) => a + (+x.p || 0), 0);
-  return h`${back('bk:kitchen', '廚房')}<div class="row no" style="justify-content:space-between"><h1>本週採買清單</h1><b class="num" style="font-size:19px">${dn.length}/${L.length}</b></div>${window.BluuChizu?.action('shop')||''}<form class="ask" data-s="shadd" style="margin-top:12px"><label class="sr" for="shin">新增採買項目</label><input id="shin" name="n" placeholder="要買什麼？例如 番茄 4顆" autocomplete="off" enterkeyhint="done"><button class="ico" aria-label="加入">${ic('plus')}</button></form>
-  ${L.length ? h`<div class="card" style="margin-top:14px;padding:4px 14px">${L.map(x => h`<div class="row no" style="gap:0;border-bottom:1px solid var(--line)"><button class="ck grow" role="checkbox" aria-checked="${x.done ? 'true' : 'false'}" data-a="shck:${x.id}" style="min-height:62px"><i>${ic('check')}</i><span style="width:44px;flex:none">${img('f_' + fkey(x.n))}</span><span class="tx grow"><b>${x.n}</b><br><span class="note num">${nq(x.q, x.u)}</span></span><span class="num" style="font-weight:700">${x.p ? money(x.p) : ''}</span></button>${icoBtn('shed:' + x.id, 'more', '修改' + x.n)}</div>`)}</div>
-  <div class="card" style="margin-top:12px"><div class="row no" style="justify-content:space-between"><span>預估總額</span><b class="big num" style="font-size:24px">${money(tot)}</b></div><div class="row no" style="justify-content:space-between"><span class="note">已勾選項目</span><b class="num">${money(dt)}</b></div>${L.some(x => DB.isDemo('shop', x.id)) ? h`<p class="note" style="margin-top:6px">價格與庫存皆為示範資料。</p>` : ''}<div class="btns">${btn('shcopy', '複製尚未採買清單', 's sm', 'copy')}${dn.length ? btn('sh2f', `${dn.length} 樣入庫`, 'sm') : ''}</div></div>` : h`<div style="display:grid;place-items:center;text-align:center;padding:26px">${img('g_k_shop')}<p class="lead">清單是空的。</p></div>`}
-  <div class="btns">${btn('p2shop', '對照餐單補上缺的', 's', 'cal')}</div><p class="note" style="margin-top:12px">本週餐單扣掉庫存，合併成清單</p>`;
+ACTS.f2s=id=>{
+ const f=DB.get('fridge',id);if(!f)return;
+ if(addShop({n:f.n,q:1,u:/^(g|kg|ml|l)$/i.test(f.u)?'份':f.u||'份'}))toast('加進採買清單')
 };
-ACTS.shadd = (v, f) => { const t = v.n.trim(); if (!t) return; for (const p of t.split(/[、,，]/)) { const m = p.trim().match(/^(.+?)\s*([\d.]+)\s*([^\d\s]*)$/); if (p.trim()) addShop(m ? { n: m[1].trim(), q: +m[2], u: m[3] } : { n: p.trim(), q: 0, u: '' }); } UI.lock = false; UI.render(); const i = $('#shin'); if (i) i.focus(); };
-ACTS.shck = id => { const x = DB.get('shop', id); DB.patch('shop', id, { done: x.done ? 0 : 1 }); Snd.play(x.done ? 'tap' : 'pop'); };
-ACTS.shed = id => { const x = DB.get('shop', id); Sheet.open({ title: x.n, body: () => h`<form data-s="shsave:${id}" id="shf"><label class="fld" style="margin-top:4px"><span>名稱</span><input class="in" name="n" value="${x.n}" required></label><div class="g3"><label class="fld"><span>數量</span><input class="in num" name="q" type="number" inputmode="decimal" step="any" min="0" value="${x.q || ''}"></label><label class="fld"><span>單位</span><input class="in" name="u" value="${x.u}"></label><label class="fld"><span>價格</span><input class="in num" name="p" type="number" inputmode="decimal" min="0" value="${x.p || ''}" placeholder="NT$"></label></div><label class="fld"><span>在哪裡買</span><input class="in" name="s" value="${x.s || ''}" placeholder="例如 市場"></label></form>`, foot: () => h`<button class="btn s fit" data-a="shdel:${id}">刪除</button><button class="btn" data-a="sub:shf">存起來</button>` }); };
-ACTS.shsave = (v, id) => { DB.patch('shop', id, { n: v.n.trim(), q: +v.q || 0, u: v.u.trim(), p: +v.p || 0, s: v.s.trim() }); Sheet.close(); }; ACTS.shdel = id => { const x = DB.get('shop', id); DB.del('shop', id); Sheet.close(); toast('刪除了', ['復原', () => DB.put('shop', id, x)]); };
-ACTS.shcopy = async () => { const L = DB.all('shop').filter(x => !x.done).sort((a, b) => a.o - b.o); if (!L.length) { toast('都買齊了'); return; } toast(await copyText('採買清單\n' + L.map(x => `・${x.n} ${x.q ? nq(x.q, x.u) : ''}${x.p ? ' ' + money(x.p) : ''}`).join('\n')) ? '複製好了' : '這裡不能複製'); };
+/* —— 採買 —— */
+const BluuBasket=(()=>{
+  const state={filter:'all',q:'',store:'',limit:24};
+  const cash=v=>'NT$'+Number(v||0).toLocaleString('en-US',{maximumFractionDigits:2});
+  const sum=rows=>rows.reduce((a,x)=>a+Math.round((+x.p||0)*100),0)/100;
+  const all=()=>DB.all('shop').sort((a,b)=>Number(!!a.done)-Number(!!b.done)||(a.o||0)-(b.o||0));
+  const clear=()=>Object.assign(state,{filter:'all',q:'',store:'',limit:24});
+  function selection(list){
+    const terms=state.q.trim().split(/\s+/).map(Pantry.key).filter(Boolean);
+    return list.filter(x=>{
+      if(state.store&&state.store!==x.s)return false;
+      if(state.filter==='done'&&!x.done||state.filter==='todo'&&x.done)return false;
+      if(!terms.length)return true;
+      const d=Pantry.find(x.n),term=Pantry.key([x.n,x.s,d?.en,d?.ko,d?.ja,...(d?.alias||[])].join('•'));
+      return terms.every(q=>term.includes(q))
+    })
+  }
+  function row(x){
+    const d=Pantry.find(x.n);
+    return h`<div class="bsRow">
+     <button class="ck" role="checkbox" aria-checked="${!!x.done}" data-a="shck:${x.id}">
+      <i>${ic('check')}</i>${d?greenhouse(d):img('f_'+fkey(x.n))}
+      <span class="bsText"><b>${x.n}</b><small>${[x.q?nq(+x.q,x.u):'',x.s].filter(Boolean).join(' · ')}</small></span>
+      ${x.p?h`<span class="num">${cash(x.p)}</span>`:''}
+     </button>${icoBtn('shed:'+x.id,'more','編輯'+x.n)}</div>`
+  }
+  function results(list){
+    const matches=selection(list);
+    if(!matches.length)return h`<div class="bsNone">${img('dy_basket')}<p>${list.length?'沒有符合的項目':'把想買的食材記在這裡'}</p>
+       ${list.length?btn('bsClear','查看全部','s sm'):btn('ingredients','從食材大全挑選','s sm','harvest')}</div>`;
+    const count=matches.length,left=count-state.limit;
+    const partial=state.q||state.store||state.filter!=='all';
+    return h`${partial?h`<div class="bsMatched"><span role="status">${count} 項 · ${cash(sum(matches))}</span><button data-a="bsClear">清除篩選</button></div>`:''}
+      <div class="bsList">${matches.slice(0,state.limit).map(row)}</div>
+      ${left>0?btn('bsMore','再看 '+Math.min(24,left)+' 項','wide s sm','down'):''}`
+  }
+  function render(){
+    const list=all(),selected=list.filter(x=>x.done),ok=selected.filter(x=>!DB.isDemo('shop',x.id));
+    const count=list.length,bought=selected.length;
+    const stores=[...new Set(list.map(x=>x.s).filter(Boolean))];
+    if(!stores.includes(state.store))state.store='';
+    if(!count)clear();
+    return h`<div class="bsPage">
+     <div class="fzTop">${back('bk:kitchen','廚房')}<button class="back" data-a="go:kitchen:fridge">${ic('produceCube')}我的冰箱</button></div>
+     <div class="bsCover"><div><h1>採買清單</h1>
+       <div class="bsMeter"><progress aria-label="已採買" max="${count||1}" value="${bought}"></progress><b>${bought} / ${count}</b></div>
+       <span>清單總額 ${cash(sum(list))}</span></div>${img('dy_basket')}</div>
+     <form class="ask" data-s="shadd"><label class="sr" for="shin">新增採買項目</label>
+       <input id="shin" name="n" maxlength="1500" placeholder="番茄 4 顆、牛奶 1 瓶" autocomplete="off" enterkeyhint="done">
+       <button class="ico" aria-label="加入清單">${ic('plus')}</button></form>
+     <div class="bsTools">
+       <button data-a="p2shop">${ic('cal')}對照餐單</button>
+       ${count>bought?h`<button data-a="shcopy">${ic('copy')}複製待買</button>`:''}
+       ${window.BluuChizu?.action('shop')||''}
+     </div>
+     ${ok.length?h`<div class="bsReview"><div><small>已勾選 ${ok.length} 項</small><strong>${cash(sum(ok))}</strong></div>${btn('sh2f','核對入庫','sm','pantryBag')}</div>`:''}
+     ${count?h`<div class="bsTabs">
+      ${[['all','全部'],['todo','待買 '+(count-bought)],['done','已買 '+bought]].map(([k,n])=>chip('bsFilter:'+k,n,state.filter===k))}
+      ${stores.length?h`<select data-c="bsStore" aria-label="依店家篩選"><option value="">店家</option>${stores.map(s=>h`<option value="${s}" ${s===state.store?new Raw('selected'):''}>${s}</option>`)}</select>`:''}
+     </div>`:''}
+     ${count>8||state.q?h`<label class="apFind">${ic('search')}<input type="search" aria-label="搜尋採買清單" placeholder="食材或店家" data-i="bsFind" value="${state.q}" autocomplete="off"></label>`:''}
+     <div id="bsRows">${results(list)}</div>
+     ${list.some(x=>DB.isDemo('shop',x.id))?h`<p class="note">入庫會略過示範項目</p>`:''}
+    </div>`
+  }
+  function refresh(){
+    const box=$('#bsRows');if(!box)return;
+    box.innerHTML=val(results(all()))
+  }
+  function add(items,quick=false){
+     const list=all().filter(x=>!x.done&&!DB.isDemo('shop',x.id));
+     const pending=new Map(),at=Date.now();
+     for(const x of items){
+       const n=x.n.trim(),u=(x.u||'').trim(),q=Number(x.q||0);
+       if(!n||n.length>80||u.length>16||!Number.isFinite(q)||q<0||q>1e8)return toast('請核對名稱與數量');
+       const same=list.find(y=>ingredientKey(y.n)===ingredientKey(n)&&(y.u===u||!q||!y.q&&!y.u));
+       if(same){
+         if(!q)continue;
+         const next={...(pending.get(same.id)||same)};
+         next.q=Math.round(((+next.q||0)+q)*1e6)/1e6;next.u=u;
+         if(next.q>1e8)return toast('請核對數量');
+         pending.set(same.id,next);list[list.indexOf(same)]=next;
+       }else{
+         const id=uid('s'),entry={id,n,q,u,p:x.p||0,done:0,o:at+pending.size};
+         pending.set(id,entry);list.push(entry)
+       }
+     }
+     if(!pending.size){toast('已在採買清單');return true}
+     const changes=Array.from(pending,([id,x])=>['shop/'+id,x]);
+     if(!DB.commit(changes,{title:'加入採買清單',quick,toast:quick?'已更新 '+pending.size+' 項':''})){
+        toast('儲存失敗，請核對空間');return false
+     }
+     return true
+  }
+  ACTS.bsFind=q=>{state.q=q;state.limit=24;refresh()};
+  ACTS.bsFilter=k=>{if(!['all','done','todo'].includes(k))return;state.filter=k;state.limit=24;UI.render()};
+  ACTS.bsStore=k=>{state.store=k;state.limit=24;refresh()};
+  ACTS.bsClear=()=>{clear();UI.render()};
+  ACTS.bsMore=()=>{
+    const index=state.limit;state.limit+=24;refresh();
+    $$('.bsList .ck')[index]?.focus()
+  };
+  ACTS.shadd=(v,f)=>{
+    const parts=v.n.normalize('NFKC').split(/[、,;\n]/).map(x=>x.trim()).filter(Boolean);
+    if(!parts.length)return;
+    if(parts.length>40)return toast('請分次加入，每次最多 40 項');
+    const items=parts.map(t=>{
+      const m=t.match(/^(.+?)[\s×*]*(\d+(?:\.\d+)?)[\s]*([^\d\s]{0,16})$/);
+      if(m&&/[.\-+=]$/.test(m[1]))return {n:'',q:0};
+      return m?{n:m[1].trim(),q:+m[2],u:m[3]}:{n:t,q:0,u:''}
+    });
+    if(!add(items,true))return;
+    clear();UI.lock=false;const i=$('#shin');if(i)i.value='';
+    UI.render();$('#shin')?.focus({preventScroll:true})
+  };
+  ACTS.shck=id=>{
+    const x=DB.get('shop',id);if(!x)return;
+    if(!DB.commit([['shop/'+id,{...x,done:x.done?0:1}]]))return toast('未能更新，請再試一次');
+    Snd.play(x.done?'tap':'pop');UI.render()
+  };
+  ACTS.shed=id=>{
+    const x=DB.get('shop',id);if(!x)return;
+    const {input,num,group}=BluuKit;
+    Sheet.open({title:'編輯採買',purchase:x,body:()=>h`<form data-s="shsave:${id}" id="shf">
+      ${input('n','名稱',x.n,'text',{req:true,maxlength:80})}
+      ${group(num('q','數量',x.q||'',{max:1e8}),input('u','單位',x.u,'text',{maxlength:16}))}
+      ${num('p','整項價格（NT$）',x.p||'',{step:.01,max:1e8})}
+      ${input('s','店家',x.s||'','text',{maxlength:60})}
+     </form>`,foot:()=>h`${btn('shdel:'+id,'刪除','s fit')}${btn('sub:shf','存起來')}`})
+  };
+  function edit(id,v){
+    const x=DB.get('shop',id);
+    if(!x||x!==Sheet.top()?.purchase)return toast('採買已變動，請重新開啟');
+    if(v&&(!v.n.trim()||!Number.isFinite(+v.q)||!Number.isFinite(+v.p)||+v.p<0||+v.q<0))return toast('請確認名稱與數量');
+    const next=v?{...x,n:v.n.trim(),q:+v.q,u:v.u.trim(),p:+v.p,s:v.s.trim()}:null;
+    if(saveStock([['shop/'+id,next]],v?'編輯採買':'刪除採買',v?'採買已更新':'已移除項目')){Sheet.close();UI.render()}
+  }
+  ACTS.shsave=(v,id)=>edit(id,v);
+  ACTS.shdel=id=>edit(id);
+  ACTS.shcopy=async()=>{
+    const rows=all().filter(x=>!x.done);
+    if(!rows.length)return toast('都買齊了');
+    const text='採買清單\n'+rows.map(x=>`・${x.n}${x.q?' '+nq(+x.q,x.u):''}${x.p?' '+cash(x.p):''}${x.s?' · '+x.s:''}`).join('\n');
+    if(await copyText(text))toast('已複製全部待買項目');
+    else Sheet.open({title:'待買清單',body:()=>h`<textarea class="in fzText" rows="8" readonly>${text}</textarea>`,after:()=>$('.fzText').select()})
+  };
+  return {render,clear,add,cash}
+})();
+const addShop=o=>BluuBasket.add([o]);
+PAGES['kitchen-shop']=BluuBasket.render;
 /* 餐單上的一道菜對應到哪份食譜 */
 const PALIAS = { 日式咖哩飯: 'jcurry', 番茄燉雞: 'braisedchick', 照燒雞腿便當: 'teriyaki', 家常豆腐: 'mapo', 雞蛋吐司: 'eggsandwich', 飯糰: 'onigiri', 蒸蛋: 'chawan', 三明治: 'eggsandwich', 鮪魚蛋沙拉三明治: 'eggsandwich', 起司披薩: 'pizza', 沙拉: 'greek', 南瓜濃湯: 'pumpkinsoup', 鮭魚飯: 'salmondon', 水果優格: 'oats', 蔬菜湯: 'minestrone', 味噌湯: 'miso', 炒蛋: 'tomatoegg' };
 const planRecipe = t => { t = (t || '').trim(); if (t.length < 2) return null; const L = allRecipes(); return L.find(r => r.n === t) || (PALIAS[t] && getRecipe(PALIAS[t])) || (t.length >= 3 && L.find(r => r.n.includes(t))) || L.find(r => t.includes(r.n)) || null; };
@@ -1675,13 +2274,6 @@ ACTS.kdone = () => BluuKitchen.finish();
 const DW = 1080, DH = 1440;
 const FAM = { round: '"Chiron GoRound TC","Huninn","PingFang TC","Noto Sans TC","Noto Sans CJK TC",sans-serif', hand: '"Iansui","LXGW WenKai TC","Huninn","PingFang TC","Noto Sans CJK TC",cursive' };
 const TXTC = ['#303c50', '#39719f', '#c4483a', '#7a5a3c', '#5b8a5f', '#7c62b0', '#ffffff', '#e08a2e'];
-PAGES['kitchen-diary'] = () => {
-  const L = DB.all('diary').sort((a, b) => a.d + a.time < b.d + b.time ? 1 : -1), by = {}; L.forEach(x => (by[x.d] = by[x.d] || []).unshift(x)); const bd = DB.all('board').sort((a, b) => b.t - a.t); UI.after = () => { fillPhotos(); for (const c of $$('canvas[data-bd]')) { const b = DB.get('board', c.dataset.bd); if (b) Board.paint(c.getContext('2d'), b, c.width / DW); } };
-  return h`${back('bk:kitchen', '廚房')}<h1>美食手帳</h1><p class="lead">把吃過的好味道留下來。</p><div class="btns" style="margin-top:12px">${btn('dynew', '記一餐', 's', 'plus')}${btn('bdauto', '拼手帳', '', 'spark')}</div>
-  ${bd.length ? sec('我的手帳頁', h`<div class="pages">${bd.map(b => h`<button class="bk" data-a="bdopen:${b.id}" aria-label="打開${b.n}"><canvas data-bd="${b.id}" width="360" height="480"></canvas><b style="display:block;margin-top:6px;font-size:15px">${b.n}</b></button>`)}</div>`) : ''}
-  ${Object.keys(by).slice(0, 30).map(d => sec(`${mdOf(d)} 星期${wdOf(d)}`, h`<div class="grid2 rs">${by[d].map(x => h`<button class="rec" data-a="dyopen:${x.id}"><div class="pic">${x.ph ? pimg(x.ph, x.title) : img(x.img || mealImg(x.title))}</div><div class="tx"><b>${x.title}</b><span class="num">${x.time}・${x.meal}${DB.isDemo('diary', x.id) ? '・示範' : ''}</span></div></button>`)}</div>`, ['bdauto:' + d, '拼成一頁']))}
-  ${L.length ? '' : h`<div style="display:grid;place-items:center;text-align:center;padding:24px">${img('s_book')}<p class="lead">還沒有收藏。吃到喜歡的，記一筆吧。</p></div>`}<p class="note" style="margin-top:18px">僅憑照片無法準確判斷份量和營養</p>`;
-};
 const dyForm=(x,id='')=>{
  if(!x)return toast('這筆餐點已移除');
  const K=BluuKit;
@@ -1769,35 +2361,7 @@ const Board = {
 };
 
 /* —— 編輯器 —— */
-const Edit = {
-  on: false, b: null, sel: -1, u: [], x: null,
-  open(b, id) { Edit.on = true; Edit.id = id; Edit.b = JSON.parse(JSON.stringify(b)); delete Edit.b._t; Edit.sel = -1; Edit.u = []; Edit.ch = !id; Sheet.closeAll(true); const e = $('#edit'); e.className = 'on'; try { history.pushState({ edit: 1 }, ''); } catch (x) { } Edit.ui(); Edit.fit(); if (document.fonts) Board.ready(Edit.b).then(Edit.draw); if (window.Stage) Stage.hold = true; },
-  ui() { const o = Edit.b.items[Edit.sel]; $('#edit').innerHTML = val(h`<header>${icoBtn('edx', 'x', '離開編輯')}<h2>${Edit.b.n}</h2>${icoBtn('edu', 'left', '復原上一步')}<button class="btn sm" data-a="edsave">存好</button></header><div id="cvw"><canvas id="board" role="img" aria-label="手帳頁面，可以拖曳物件"></canvas></div><div class="tools"><div class="r">${o ? h`${o.k === 'text' || o.k === 'stamp' || o.k === 'photo' ? h`<button class="cbtn" data-a="edtx">${ic('text')}${o.k === 'photo' ? '說明' : '文字'}</button>` : ''}<button class="cbtn" data-a="edz:-1">${ic('down')}往下層</button><button class="cbtn" data-a="edz:1">${ic('layers')}往上層</button><button class="cbtn" data-a="edr:-15">${ic('left')}左轉</button><button class="cbtn" data-a="edr:15">${ic('right')}右轉</button><button class="cbtn" data-a="eds:.88">${ic('minus')}縮小</button><button class="cbtn" data-a="eds:1.14">${ic('plus')}放大</button><button class="cbtn" data-a="eddup">${ic('copy')}複製</button><button class="cbtn" data-a="eddel">${ic('trash')}刪除</button><button class="cbtn" data-a="edno">${ic('check')}完成</button>` : h`<label class="cbtn">${ic('photo')}照片<input class="sr" type="file" accept="image/*" data-c="edph"></label><button class="cbtn" data-a="edfood">${ic('pot')}料理</button><button class="cbtn" data-a="edst">${ic('paw')}貼紙</button><button class="cbtn" data-a="edadd">${ic('text')}文字</button><button class="cbtn" data-a="edtp">${ic('tape')}膠帶</button><button class="cbtn" data-a="edsp">${ic('stamp')}印章</button><button class="cbtn" data-a="edpa">${ic('paper')}紙張</button><button class="cbtn" data-a="edout">${ic('down')}匯出</button>`}</div></div>`); const c = $('#board'); Edit.c = c; Edit.x = c.getContext('2d'); c.onpointerdown = Edit.down; Edit.fit(); },
-  fit() { const w = $('#cvw'); if (!w) return; const k = Math.min((w.clientWidth - 24) / DW, (w.clientHeight - 12) / DH), d = Math.min(2, devicePixelRatio || 1); Edit.k = k; Edit.c.style.width = DW * k + 'px'; Edit.c.style.height = DH * k + 'px'; Edit.c.width = Math.round(DW * k * d); Edit.c.height = Math.round(DH * k * d); Edit.draw(); },
-  draw() { if (!Edit.on) return; const k = Edit.c.width / DW, x = Edit.x; Board.paint(x, Edit.b, k, () => requestAnimationFrame(Edit.draw)); const o = Edit.b.items[Edit.sel]; if (o) { const [w, H] = Board.size(o, x), s = o.s || 1; x.save(); x.setTransform(k, 0, 0, k, 0, 0); x.translate(o.x, o.y); x.rotate(o.r || 0); x.strokeStyle = '#4a8fd0'; x.lineWidth = 4; x.setLineDash([14, 10]); x.strokeRect(-w * s / 2 - 8, -H * s / 2 - 8, w * s + 16, H * s + 16); x.setLineDash([]); x.fillStyle = '#4a8fd0'; x.beginPath(); x.arc(w * s / 2 + 8, H * s / 2 + 8, 26, 0, TAU); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 5; x.beginPath(); x.arc(w * s / 2 + 8, H * s / 2 + 8, 11, .6, 5.2); x.stroke(); x.restore(); } },
-  pt(e) { const r = Edit.c.getBoundingClientRect(); return [(e.clientX - r.left) / Edit.k, (e.clientY - r.top) / Edit.k]; }, snap() { Edit.u.push(JSON.stringify({ i: Edit.b.items, p: Edit.b.paper })); if (Edit.u.length > 40) Edit.u.shift(); Edit.ch = true; },
-  hit(p) { for (let i = Edit.b.items.length - 1; i >= 0; i--) { const o = Edit.b.items[i], [w, H] = Board.size(o, Edit.x), s = o.s || 1, a = -(o.r || 0), dx = p[0] - o.x, dy = p[1] - o.y, X = dx * Math.cos(a) - dy * Math.sin(a), Y = dx * Math.sin(a) + dy * Math.cos(a), m = 14; if (Math.abs(X) < w * s / 2 + m && Math.abs(Y) < H * s / 2 + m) return i; } return -1; },
-  down(e) {
-    e.preventDefault(); const c = Edit.c, P = Edit.ps || (Edit.ps = {}); try { c.setPointerCapture(e.pointerId); } catch (x) { } P[e.pointerId] = Edit.pt(e); const ids = Object.keys(P); if (ids.length === 1) { const p = P[e.pointerId], o = Edit.b.items[Edit.sel]; let mode = 'move'; if (o) { const [w, H] = Board.size(o, Edit.x), s = o.s || 1, a = o.r || 0, hx = w * s / 2 + 8, hy = H * s / 2 + 8, X = o.x + hx * Math.cos(a) - hy * Math.sin(a), Y = o.y + hx * Math.sin(a) + hy * Math.cos(a); if (Math.hypot(p[0] - X, p[1] - Y) < 30 / Edit.k) mode = 'spin'; } if (mode === 'move') { const i = Edit.hit(p); if (i !== Edit.sel) { Edit.sel = i; Edit.ui(); try { Edit.c.setPointerCapture(e.pointerId); } catch (x) { } } } const it = Edit.b.items[Edit.sel]; Edit.g = it ? { mode, p, o: Object.assign({}, it), moved: 0 } : null; } else if (ids.length === 2 && Edit.b.items[Edit.sel]) { const [a, b] = ids.map(i => P[i]); Edit.g = { mode: 'pinch', a: a.slice(), b: b.slice(), o: Object.assign({}, Edit.b.items[Edit.sel]), moved: 0 }; }
-    c.onpointerdown = Edit.down; Edit.c.onpointermove = Edit.mv; Edit.c.onpointerup = Edit.c.onpointercancel = Edit.up; Edit.draw();
-  },
-  mv(e) { const P = Edit.ps, g = Edit.g; if (!P || !P[e.pointerId]) return; P[e.pointerId] = Edit.pt(e); const o = Edit.b.items[Edit.sel]; if (!g || !o) return; const p = P[e.pointerId]; if (!g.moved) { if (g.mode !== 'pinch' && Math.hypot(p[0] - g.p[0], p[1] - g.p[1]) < 5 / Edit.k) return; g.moved = 1; Edit.snap(); } if (g.mode === 'move') { o.x = clamp(g.o.x + p[0] - g.p[0], -40, DW + 40); o.y = clamp(g.o.y + p[1] - g.p[1], -40, DH + 40); } if (g.mode === 'spin') { const d0 = Math.hypot(g.p[0] - g.o.x, g.p[1] - g.o.y), d1 = Math.hypot(p[0] - g.o.x, p[1] - g.o.y); o.s = clamp((g.o.s || 1) * d1 / Math.max(20, d0), .15, 6); let r = (g.o.r || 0) + Math.atan2(p[1] - g.o.y, p[0] - g.o.x) - Math.atan2(g.p[1] - g.o.y, g.p[0] - g.o.x); const q = Math.round(r / (PI / 2)) * PI / 2; if (Math.abs(r - q) < .06) r = q; o.r = r; } if (g.mode === 'pinch') { const [a, b] = Object.values(P); if (!b) return; o.s = clamp((g.o.s || 1) * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(20, Math.hypot(g.a[0] - g.b[0], g.a[1] - g.b[1])), .15, 6); o.r = (g.o.r || 0) + Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(g.b[1] - g.a[1], g.b[0] - g.a[0]); o.x = g.o.x + (a[0] + b[0] - g.a[0] - g.b[0]) / 2; o.y = g.o.y + (a[1] + b[1] - g.a[1] - g.b[1]) / 2; } Edit.draw(); },
-  up(e) { if (Edit.ps) delete Edit.ps[e.pointerId]; if (!Edit.ps || !Object.keys(Edit.ps).length) Edit.g = null; }, add(o) { Edit.snap(); Edit.b.items.push(Object.assign({ x: DW / 2 + rnd(-60, 60), y: DH / 2 + rnd(-80, 80), s: 1, r: rnd(-.06, .06) }, o)); Edit.sel = Edit.b.items.length - 1; Sheet.closeAll(); Edit.ui(); Snd.play('pop'); },
-  close() { Edit.on = false; const e = $('#edit'); e.className = ''; e.innerHTML = ''; Sheet.closeAll(); if (window.Stage) Stage.hold = false; UI.render(); }
-};
-ACTS.bdauto = d => { d = typeof d === 'string' ? d : (DB.all('diary').map(x => x.d).sort().pop() || today()); Edit.open(Board.auto(d)); }; ACTS.bdopen = id => Edit.open(DB.get('board', id), id);
-ACTS.edx = () => { if (Edit.ch && Edit.u.length) Sheet.open({ title: '還沒存', body: () => h`<p>要先把這一頁存起來嗎？</p>`, foot: () => h`<button class="btn s" data-a="edq">不存</button><button class="btn" data-a="edsave">存好</button>` }); else Edit.close(); }; ACTS.edq = () => Edit.close();
-ACTS.edsave = () => { const id = Edit.id || uid('b'), b = Edit.b; DB.put('board', id, { n: b.n, paper: b.paper, items: b.items, t: Date.now() }); Edit.close(); toast('存好了'); }; ACTS.edu = () => { const s = Edit.u.pop(); if (!s) { toast('沒有可以復原的'); return; } const o = JSON.parse(s); Edit.b.items = o.i; Edit.b.paper = o.p; Edit.sel = -1; Edit.ui(); }; ACTS.edno = () => { Edit.sel = -1; Edit.ui(); };
-const edit1 = f => { const o = Edit.b.items[Edit.sel]; if (!o) return; Edit.snap(); f(o); Edit.draw(); }; ACTS.edr = d => edit1(o => { o.r = (o.r || 0) + +d * DEG; }); ACTS.eds = k => edit1(o => { o.s = clamp((o.s || 1) * +k, .15, 6); }); ACTS.edz = d => { const i = Edit.sel, j = i + +d, L = Edit.b.items; if (j < 0 || j >= L.length) return; Edit.snap(); const t = L[i]; L[i] = L[j]; L[j] = t; Edit.sel = j; Edit.draw(); }; ACTS.eddel = () => { Edit.snap(); Edit.b.items.splice(Edit.sel, 1); Edit.sel = -1; Edit.ui(); }; ACTS.eddup = () => { const o = Object.assign({}, Edit.b.items[Edit.sel]); o.x += 50; o.y += 50; Edit.add(o); };
-ACTS.edtx = () => { const o = Edit.b.items[Edit.sel]; Sheet.open({ title: '改文字', focus: '#edtt', body: () => h`<form data-s="edtok" id="edtf"><label class="fld" style="margin-top:4px"><span>內容</span><textarea class="in" id="edtt" name="t" maxlength="200">${o.t || ''}</textarea></label></form>${o.k === 'text' ? h`<p class="lab" style="margin-top:14px">字體</p><div class="chips">${chip('edf:hand', '手寫', o.f === 'hand')}${chip('edf:round', '圓體', o.f !== 'hand')}${chip('edb', '粗體', o.b)}</div>` : ''}${o.k !== 'photo' ? h`<p class="lab" style="margin-top:14px">顏色</p><div class="chips">${TXTC.map(c => h`<button class="ico" data-a="edc:${c.slice(1)}" aria-label="顏色 ${c}" style="background:${c};box-shadow:inset 0 0 0 2px #dfe9f4"></button>`)}</div>` : ''}`, foot: () => h`<button class="btn" data-a="sub:edtf">好</button>` }); }; ACTS.edtok = v => { edit1(o => { o.t = v.t.trim() || o.t; }); Sheet.close(); }; ACTS.edf = f => { edit1(o => { o.f = f; }); Sheet.refresh(); }; ACTS.edb = () => { edit1(o => { o.b = o.b ? 0 : 1; }); Sheet.refresh(); }; ACTS.edc = c => { edit1(o => { o.c = '#' + c; }); };
-ACTS.edadd = () => { Edit.add({ k: 'text', t: '寫點什麼', sz: 56, f: 'hand', c: '#303c50', r: 0 }); ACTS.edtx(); }; ACTS.edph = async f => { if (!f || !f[0]) return; try { const id = await Photo.add(f[0]); await Photo.load(id); Edit.add({ k: 'photo', ph: id, w: 420, t: '' }); } catch (e) { toast('照片無法讀取或儲存，請確認檔案與可用空間'); } };
-const picker = (t, L, a) => Sheet.open({ title: t, body: () => h`<div class="pick">${L.map(i => h`<button data-a="${a}:${i}" aria-label="加入貼紙">${img(i)}</button>`)}</div>` }); ACTS.edfood = () => picker('料理與食材', [...DB.all('diary').slice(-6).map(x => x.img).filter(x => x && x.startsWith('d_')), ...RCP.map(r => 'd_' + r.id), 'd_croissant', 'd_breakfast', 'd_bento'].filter((x, i, a) => a.indexOf(x) === i), 'edfp'); ACTS.edfp = i => Edit.add({ k: 'photo', im: i, w: 340, sq: 1, t: (RCP.find(r => 'd_' + r.id === i) || { n: '' }).n, bg: pick(['#e6f1fb', '#fff1d3', '#fde6e4', '#e2f3ea']) });
-ACTS.edst = () => picker('貼紙', [...STICK.map(s => 's_' + s), ...['happy', 'playful', 'shy', 'sleepy', 'surprised', 'relaxed'].map(s => 'e_' + s), ...['strawberry', 'tomato', 'egg', 'bread', 'avocado', 'lemon', 'tea', 'coffee', 'cookie', 'mushroom', 'carrot', 'broccoli', 'milk', 'banana', 'cheese', 'juice', 'blueberry', 'apple', 'corn', 'rice'].map(s => 'f_' + s)], 'edsti'); ACTS.edsti = i => Edit.add({ k: 'img', im: i, w: i[0] === 'f' ? 190 : 300 });
-ACTS.edtp = () => Sheet.open({ title: '紙膠帶', body: () => h`<div class="chips">${TAPE.map((t, i) => h`<button data-a="edtpi:${i}" aria-label="第 ${i + 1} 款紙膠帶" style="width:120px;height:44px;border-radius:4px;background:${t[0]}"></button>`)}</div>` }); ACTS.edtpi = i => Edit.add({ k: 'tape', c: TAPE[i][0], p: TAPE[i][1], w: 260 }); ACTS.edsp = () => Sheet.open({ title: '印章', body: () => h`<div class="chips">${STAMP.map(t => h`<button class="chip" data-a="edspi:${t}">${t}</button>`)}</div>` }); ACTS.edspi = t => Edit.add({ k: 'stamp', t, c: '#c4483a', r: -.18 });
-ACTS.edpa = () => Sheet.open({ title: '紙張', body: () => h`<div class="chips">${PAPER.map(p => h`<button data-a="edpai:${p[0]}" style="text-align:center"><canvas class="swatch" data-pp="${p[0]}" width="116" height="148"></canvas><b style="font-size:14px">${p[1]}</b></button>`)}</div>`, after: m => { for (const c of $$('canvas[data-pp]', m)) { const x = c.getContext('2d'); x.setTransform(.28, 0, 0, .28, 0, 0); Board.paper(x, c.dataset.pp); } } }); ACTS.edpai = p => { Edit.snap(); Edit.b.paper = p; Sheet.close(); Edit.draw(); };
-ACTS.edout = () => Sheet.open({ title: '匯出這一頁', body: () => h`<p class="note">1080 × 1440，可列印</p>`, foot: () => h`<button class="btn s" data-a="edpdf">PDF</button><button class="btn" data-a="edpng">PNG 圖片</button>` });
-const outCanvas = async (c, name, type) => { const b = type === 'pdf' ? await Saver.pdf(c) : await new Promise(r => c.toBlob(r, 'image/png')), ok = await Saver.save(name + '.' + type, b); if (ok === 1) toast('存好了'); else if (ok < 0) { const u = URL.createObjectURL(await new Promise(r => c.toBlob(r, 'image/png'))); Sheet.open({ title: '長按圖片儲存', body: () => h`<p class="note">可長按下方圖片儲存</p><img src="${u}" alt="${name}" style="margin-top:12px;border-radius:14px;width:100%;user-select:auto;-webkit-touch-callout:default">` }); } };
-ACTS.edpng = async () => { Edit.sel = -1; Sheet.closeAll(); toast('正在輸出……'); outCanvas(await Board.render(Edit.b), '布嚕手帳-' + today(), 'png'); }; ACTS.edpdf = async () => { Edit.sel = -1; Sheet.closeAll(); toast('正在輸出……'); outCanvas(await Board.render(Edit.b), '布嚕手帳-' + today(), 'pdf'); };
+const Edit = {on:false};
 addEventListener('resize', () => { if (Edit.on) Edit.fit(); });
 
 /* 小屋：房間、動作圖鑑、表情、衣櫃、天氣、骨骼檢視 */
@@ -1904,26 +2468,70 @@ const Stage = window.Stage = {
     document.body.classList.remove('flat');
     const wait=$('#wait');wait.classList.remove('fail');
     $('#retryActor')?.remove();$('p',wait).textContent='布嚕正在走過來……';
-    Life.scene();Stage.schedule()
+    if(UI.tab==='house'&&UI.sub==='touch')UI.render();else Life.scene();
+    Stage.schedule()
+  },
+  // A phone may discard the context while the rig is still in transit.
+  // Before setup, wait. During setup, restore just the buffers built so
+  // far. Only a finished scene can go straight back to rendering.
+  watchSurface(canvas){
+    if(Stage.surface===canvas)return;
+    Stage.surface=canvas;
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault();
+      Stage.surfaceLost=true;Stage.ok=false;
+      if(!Life.noGL)Stage.gone()
+    });
+    canvas.addEventListener('webglcontextrestored',()=>{
+      Stage.surfaceLost=false;
+      if(Life.noGL)return;
+      if(Stage.initialized&&!Stage.preparing)return Stage.back();
+      if(Stage.preparing)Stage.restoreBuild=true;
+      Stage.clearWait();
+      $('#wait p').textContent='布嚕正在走過來……';
+      Stage.schedule()
+    })
+  },
+  clearWait(){
+    clearInterval(Stage.gt);Stage.gt=0;
+    $('#wait button[data-a="reload"]')?.remove()
   },
   schedule(){
-    if(!Stage.watching||!Stage.visible()||Life.noGL||Stage.loading)return;
+    if(!Stage.watching||!Stage.visible()||Life.noGL||Stage.loading||Stage.surfaceLost)return;
+    if(Stage.preparing){
+      if(Stage.resumeBuild&&(!Stage.offscreen||Player.on||Cook.on)){
+        const resume=Stage.resumeBuild;
+        Stage.resumeBuild=null;resume()
+      }
+      return
+    }
     if(Stage.ok){
       Stage.until=performance.now()+(Brain.reduce?2100:6500);
       if(Stage.running||Stage.offscreen&&!Player.on&&!Cook.on)return;
       Stage.openFrame=W.frames;Stage.last=performance.now();Stage.tms=Stage.tn=Stage.bad=Stage.slowFrames=0;
       Stage.running=true;requestAnimationFrame(Stage.loop);
     }else if(!Stage.initialized){
-      // 嵌入桌面的首頁先接受操作，短暫切換時不爭用主執行緒編譯角色材質。
-      // 期限從文件載入開始計算，重新顯示、獨立頁面及播放中的場景不重等。
+      // In the OS, allow a quick back gesture before the first home draw.
+      // The delay uses document time. Returning never pays it twice.
+      const inDesktop=window.frameElement?.id==='bw-app';
       Stage.loading=true;
       requestAnimationFrame(()=>setTimeout(async()=>{
         if(!Stage.visible()||Stage.offscreen&&!Player.on&&!Cook.on){Stage.loading=false;return}
+        if(Stage.surfaceLost){Stage.loading=false;return}
+        let context;
         if(window.BluuPacks&&!BluuPacks.ready('actor')){
+          // Respect the same delay, power and visibility policy as a normal
+          // start. If WebGL is unavailable, do not request the rig at all.
+          try{context=openStageGL($('#gl'))}catch{}
+          if(!context){
+            Stage.loading=false;Stage.initialized=true;
+            return Stage.still()
+          }
+          Stage.watchSurface(context.canvas);
           try{await BluuPacks.load('actor')}
           catch{
             Stage.loading=false;Stage.packError=true;
-            Life.fallback();
+            Stage.clearWait();Life.fallback();
             $('#wait p').textContent='';$('#wait').classList.add('fail');
             const retry=document.createElement('button');
             retry.type='button';retry.dataset.a='stageRetry';retry.id='retryActor';
@@ -1932,38 +2540,94 @@ const Stage = window.Stage = {
           }
         }
         Stage.loading=false;
-        if(!Stage.visible()||Stage.initialized||Stage.offscreen&&!Player.on&&!Cook.on)return;
-        Stage.initialized=true;Stage.boot()
-      },window.frameElement?.id==='bw-app'&&UI.tab==='home'&&!Player.on&&!Cook.on?Math.max(32,850-performance.now()):32))
+        if(!Stage.visible()||Stage.initialized||Stage.surfaceLost||context?.isContextLost()||Stage.offscreen&&!Player.on&&!Cook.on)return;
+        Stage.initialized=true;Stage.boot(context)
+      },inDesktop&&UI.tab==='home'&&!Player.on&&!Cook.on?Math.max(32,850-performance.now()):32))
     }
   },
+  still(){
+    Stage.clearWait();Life.fallback(); $('#wait p').textContent = '靜態模式'; $('#wait').classList.add('fail');
+    if(Player.on)Stage.drawTools()
+  },
   /* 介面先出現，3D 接著載入 */
-  boot() {
+  // One producer for all screens. Keep upload order and typed arrays,
+  // relinquish the main thread at safe mesh boundaries, and park the
+  // iterator with no timer while a form or another app covers the room.
+  async pump(steps){
+    let start=performance.now(),turn=start;
+    for(;;){
+      const r=steps.next();
+      if(r.done)return r.value;
+      if(performance.now()-start<10&&!navigator.scheduling?.isInputPending?.())continue;
+      // Boosted scheduler continuations can indefinitely outrank posted
+      // messages, timers and route changes. Periodically take a normal turn.
+      if(globalThis.scheduler?.yield&&performance.now()-turn<45)await scheduler.yield();
+      else{
+        await new Promise(resolve=>setTimeout(resolve,0));
+        turn=performance.now()
+      }
+      while(!Stage.visible()||Stage.offscreen&&!Player.on&&!Cook.on||Stage.surfaceLost||gl.isContextLost()){
+        await new Promise(resolve=>{Stage.resumeBuild=resolve})
+      }
+      if(Stage.restoreBuild){
+        G.restore();Stage.restoreBuild=false
+      }
+      start=performance.now()
+    }
+  },
+  async boot(context) {
     const cv = $('#gl'), mb = Math.min(innerWidth, innerHeight), px = $('#stage').clientWidth * $('#stage').clientHeight * Math.pow(Math.min(devicePixelRatio || 1, 2), 2); Stage.tier = DB.pref('low', false)||window.BluuBudget?.small ? 3 : px > 1.7e6 ? 1 : 0; Object.assign(G.q, TIER[Stage.tier]); W.lowP = Stage.tier === 3;
-    const tod = DB.pref('tod', 'auto'); W.todAuto = tod === 'auto'; if (!W.todAuto) W.tod = tod; W.weather = DB.pref('weather', 'clear'); Object.assign(W.outfit, DB.pref('wear', {})); let ok = false; try { ok = W.init(cv, { h: .022, beforeShaders:soft=>{
+    const tod = DB.pref('tod', 'auto'); W.todAuto = tod === 'auto'; if (!W.todAuto) W.tod = tod; W.weather = DB.pref('weather', 'clear'); Object.assign(W.outfit, DB.pref('wear', {})); let ok = false;
+    Stage.watchSurface(cv);Stage.preparing=true;
+    try { ok = await W.init(cv, { h: .022, context, pump:Stage.pump, beforeShaders:soft=>{
+      document.body.classList.toggle('softGL',!!soft);
       if(soft){
         Stage.tier=3;
         Object.assign(G.q,TIER[3],{sh:512,pcf:6,blk:3});
       }
     }}); } catch (e) { console.error(e); ok = false; }
-    if (!ok) { Life.fallback(); $('#wait p').textContent = '靜態模式'; $('#wait').classList.add('fail'); return; }
+    finally {Stage.preparing=false}
+    if (!ok) return Stage.still();
+    Object.assign(W.outfit,DB.pref('wear',{}));
     window.BONES_N = BONES.length; window.KEYS_N = BLUU.keys.length; W.A.soft = DB.pref('soft', 1); if (DB.pref('low', false)||window.BluuBudget?.small) W.lowP = true; Brain.init(); Brain.onSay = Stage.bubble; Brain.onChange = Stage.label; Brain.onZone = () => { if (UI.tab === 'house' && !Sheet.st.length) UI.soft(); }; Brain.onDress = () => { const w = DB.pref('wear', {}), L = WEAR.hat.slice(1, 4).map(x => x[0]); Object.assign(W.outfit, w, { hat: pick(L.filter(x => x !== w.hat)) }); }; Life.motion(); W.shot(SHOT.life); Stage.size(); W.snap = 1; Stage.ok = true;
-    cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Stage.ok = false; Stage.gone(); }); cv.addEventListener('webglcontextrestored', Stage.back); addEventListener('resize', Stage.size); new ResizeObserver(Stage.size).observe($('#stage')); Stage.pointer(cv);
+    Stage.apply(); addEventListener('resize', Stage.size); new ResizeObserver(Stage.size).observe($('#stage')); Stage.pointer(cv);
     Life.entrance();Stage.env();Stage.schedule();
     setInterval(() => { if (Stage.visible())Stage.env(1); }, 60000);
   },
   /* 手機把 3D 畫面收走時先蓋上等候畫面，還回來就自動重建；等太久才請使用者按一下 */
   gone() { const w = $('#wait'); w.classList.remove('done'); $('#wait p').textContent = '布嚕去打個盹，馬上回來。'; clearInterval(Stage.gt); let n = 0; Stage.gt = setInterval(() => { if (Stage.ok) { clearInterval(Stage.gt); return; } if (document.hidden) return; if (++n === 4 && !$('#wait button')) { $('#wait p').textContent = '3D 畫面被手機收起來了。'; w.insertAdjacentHTML('beforeend', '<button class="btn" data-a="reload">叫布嚕回來</button>'); } }, 1000); },
-  back() { try { G.restore(); W.canvas.width = 0; Stage.ok = true; Stage.size(); W.snap = 1; Stage.last = performance.now(); clearInterval(Stage.gt); const b = $('#wait button'); if (b) b.remove(); $('#wait').classList.add('done'); Stage.schedule(); } catch (e) { console.error(e); Stage.ok = false; Stage.gone(); } },
+  back() { try { G.restore(); W.canvas.width = 0; Stage.ok = true; Stage.size(); W.snap = 1; Stage.last = performance.now(); Stage.clearWait(); $('#wait').classList.add('done'); Stage.schedule(); } catch (e) { console.error(e); Stage.ok = false; Stage.gone(); } },
   open() { const d = new Date(), h0 = d.getHours(), md = pad2(d.getMonth() + 1) + pad2(d.getDate()), xm = md === '1224' || md === '1225', T = xm ? '聖誕快樂！' : md === '0101' ? '新年快樂！' : h0 < 5 ? '還沒睡呀？要不要早點休息。' : h0 < 11 ? '早安，今天也要好好生活。' : h0 < 14 ? '中午好，吃飯了嗎？' : h0 < 18 ? '午安，要不要動一動？' : h0 < 22 ? '晚上好，今天辛苦了。' : '夜深了，慢慢放鬆吧。'; const z = HOMEZ[UI.tab]; if (z && z !== 'living') { W.zone = z; W.A.root.x = ZONES[z].x - 3; } Brain.start(5, '走進來打招呼', function* () { const A = W.A, c = ZONES[W.zone].x, y = W.zone === 'kitchen' ? 1.0 : .7; A.root.x = c - 3.2; A.root.z = y; A.root.yaw = PI / 2; W.goal.lock = [c, .90, .1]; yield* A.walk(c, y, { gait: 'trot', yaw: 0 }); yield* A.to('sit', 1.3); W.shot(SHOT.near); Brain.say(T); if (xm) { yield* A.to('stand2', 1.2); yield* A.run('w_xmas'); yield* A.to('sit', 1.3); } else yield* A.run('sig_wave'); W.shot(SHOT.life); }()); },
-  size() { const e = $('#stage'), w = e.clientWidth, q = e.clientHeight; if (w < 2 || q < 2 || !W.ok) return; const a = W.canvas.width, b = W.canvas.height; const wide = innerWidth >= 960 && innerWidth > innerHeight; W.oy = document.body.classList.contains('full') && !wide ? -.084 : 0; W.resize(w, q); /* 尺寸一變就補畫一張，避免閃黑 */ if (Stage.ok && (a !== W.canvas.width || b !== W.canvas.height)) try { W.ddt = 0; W.stepCam(0); W.draw(); } catch (x) { } },
+  size() { const e = $('#stage'), w = e.clientWidth, q = e.clientHeight; if (w < 2 || q < 2 || !W.ok) return; const a = W.canvas.width, b = W.canvas.height; const wide = innerWidth >= 960 && innerWidth > innerHeight; const body=document.body.classList;
+    // Framing is shared with projection and picking. On short screens keep
+    // Bluu's front paws above the navigation, without changing gesture zoom.
+    const inset=UI.tab==='house'&&!UI.sub&&q<690&&w/q>=1.2&&!body.contains('full')&&!body.contains('vwZen');
+    W.oy = Player.on ? 0 : body.contains('full') && !wide ? -.084 : inset?-Math.min(.216,(690-q)*.00073):0;
+    // Tighter framing for the default living room portrait. The shelf,
+    // gestures and activity cameras keep their own cinematic framing.
+    W.roomPortrait=!Player.on&&!Edit.on&&!Cook.on&&
+        (UI.tab==='home'||(UI.tab==='house'&&!UI.sub&&!inset))?
+        (UI.tab==='home' ? .899 : w/q<=.70 ? .885 : .946):1;
+    W.roomFit=Player.on&&!Player.walk?1+clamp(79/q-.03,.05,.38):inset?1+clamp((480-q)/800,0,.18):1;
+    W.resize(w, q); /* 尺寸一變就補畫一張，避免閃黑 */ if (Stage.ok && (a !== W.canvas.width || b !== W.canvas.height)) try { W.ddt = 0; W.stepCam(0); W.draw(); } catch (x) { } },
+  firstFrame(){
+    if(Stage.painted||Stage.presenting)return;
+    // WebKit composites the first WebGL frame asynchronously. A paused
+    // player may show just a single frame before sleeping.
+    Stage.presenting=true;
+    requestAnimationFrame(()=>{
+      Stage.presenting=false;
+      if(!Stage.ok||!Stage.visible())return;
+      Stage.painted=true;$('#wait').classList.add('done')
+    })
+  },
   loop(ts) {
     if(!Stage.ok||!Stage.visible()||(Stage.offscreen&&!Player.on&&!Cook.on)){
       Stage.running=false;return
     }
     if((W.lowP||Brain.reduce)&&!Player.on&&!Cook.on&&!Edit.on&&
        (UI.tab==='home'||UI.tab==='ask'||UI.tab==='sleep')&&
-       ts>Stage.until&&W.frames-Stage.openFrame>=2&&
+       ts>Stage.until&&W.frames-Stage.openFrame>=2&&!W.cutFn&&!W.fade&&
        (!Brain.cur||Brain.cur.p<=1||ts>Stage.until+4500)){
       Stage.running=false;return
     }
@@ -1982,18 +2646,9 @@ const Stage = window.Stage = {
     Stage.last=ts;
     const dt=Math.min(.05,Math.max(.001,gap/1000)); W.ddt=dt;
     try {
-      if(BluuStudio.active)BluuStudio.tick(dt);else{W.step(dt);W.stepPts(dt)}
+      if(BluuStudio.active)BluuStudio.tick(dt);else{W.step(dt,gap/1000);W.stepPts(dt)}
       W.draw();window.BluuShowcase?.live?.painted?.();
-      if(!Stage.painted&&!Stage.presenting){
-        // WebKit composites the first WebGL frame asynchronously. Keep the
-        // room poster until the canvas has had a presentation opportunity.
-        Stage.presenting=true;
-        requestAnimationFrame(()=>{
-          Stage.presenting=false;
-          if(!Stage.ok||!Stage.visible())return;
-          Stage.painted=true;$('#wait').classList.add('done')
-        })
-      }
+      Stage.firstFrame()
     }catch(e){if(!Stage.er){Stage.er=1;console.error(e)}}
     Stage.place();
     if(calm&&gap<110)return;
@@ -2007,13 +2662,13 @@ const Stage = window.Stage = {
     if(!Stage.ok||!W.canvas)return;
     const t=G.software?{...TIER[3],sh:512,pcf:6,blk:3}:TIER[Stage.tier];
     if(Object.keys(t).every(k=>G.q[k]===t[k])){Stage.size();return}
-    G.setQuality(t); W.canvas.width = 0; Stage.size(); W.snap = 1; }, quality(refresh=true) { const low = DB.pref('low', false)||!!window.BluuBudget?.small; W.lowP = low; Stage.tier = low||G.software ? 3 : 1; Stage.apply();Stage.schedule();if(refresh)Sheet.refresh(); },
+    G.setQuality(t); W.canvas.width = 0; Stage.size(); W.snap = 1; }, quality(refresh=true) { const low = DB.pref('low', false)||!!window.BluuBudget?.small; W.lowP = low; Stage.tier = low||Stage.ok&&G.software ? 3 : 1; Stage.apply();Stage.schedule();if(refresh)Sheet.refresh(); },
   env(q) { if(window.BluuShowcase?.live)return;const was=W.tod; const t = window.BluuRhythm?.lighting()||DB.pref('tod', 'auto'); W.todAuto = t === 'auto'; if (W.todAuto) W.autoTime(); else W.tod = t; if(was!==W.tod)Stage.schedule(); W.weather = DB.pref('weather', 'clear'); $('#stage').classList.toggle('night', W.tod === 'night'); if(UI.tab==='sleep'){W.tod='night';W.todAuto=false;W.weather=Night.audio.rain?'rain':Night.audio.snow?'snow':'clear';} if (!q && UI.tab === 'house') UI.soft(); },
   /* 對話泡泡跟著頭走 */
   bubble(t, sec) { const b = $('#bubble'); b.textContent = t.length > 60 ? t.slice(0, 58) + '……' : t; b.classList.add('on'); Stage.bw = b.offsetWidth; Stage.bh = b.offsetHeight; clearTimeout(Stage.bt); Stage.bt = setTimeout(() => b.classList.remove('on'), Math.min(8, sec || 3) * 1000); },
   place() { const b = $('#bubble'); if (!b.classList.contains('on') || !W.view) return; const h0 = W.A.rig.hc; if (!h0) return; const p = [h0[0], h0[1] + .52, h0[2], 1], v = W.view.V, P = W.view.P, x = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12], y = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13], z = v[2] * p[0] + v[6] * p[1] + v[10] * p[2] + v[14], q = -z, sw = $('#stage').clientWidth, sh = $('#stage').clientHeight, X = ((P[0] * x + P[8] * z) / q * .5 + .5) * sw, Y = (.5 - (P[5] * y + P[9] * z) / q * .5) * sh, l = clamp(X - Stage.bw / 2, 10, sw - Stage.bw - 10), t = clamp(Y - Stage.bh - 8, 58, sh - Stage.bh - 40); b.style.left = l + 'px'; b.style.top = t + 'px'; b.style.setProperty('--tip', clamp(X - l, 20, Stage.bw - 20) + 'px'); },
-  label() { if(UI.tab==='house')Album.observe(); const e = $('#doing'); if (e) e.textContent = Brain.cur ? Brain.label : '休息一下';
-    $('#stopAct').hidden=!(UI.tab==='house'&&Brain.cur&&Brain.cur.p>=2); },
+  label() { if(UI.tab==='house')Album.observe(); const e = $('#doing'),text=Brain.cur?Brain.label:'休息一下'; if(e&&e.textContent!==text)e.textContent=text;
+    const stop=$('#stopAct'),hide=!(UI.tab==='house'&&Brain.cur&&Brain.cur.p>=2);if(stop.hidden!==hide)stop.hidden=hide; },
 
   /* —— 介面叫布嚕做事 —— */
   react(clip, text, delay = 0, o = {}) { if (!Stage.ok) return; const f = () => { if (Player.on || Cook.on) return;Stage.schedule(); if (clip === 'fridge') Brain.furn('fridge'); else Brain.clip(clip, o); if (text) Brain.say(text); }; if (delay) setTimeout(f, delay * 100); else f(); },

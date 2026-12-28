@@ -154,7 +154,10 @@ const BluuKit=window.BluuKit=(()=>{
  const balance=(x,d=1)=>Number((+x).toFixed(d));
  const keyOf=(o,k,def='')=>o&&typeof k==='string'&&Object.hasOwn(o,k)?o[k]:def;
  // Keep whole labels visible, even with expanded text or a resized split view.
- let sectionObserver;
+ let sectionObserver,lastRack;
+ // Do not retain table content. Only reuse the most recent geometry when
+ // the label widths, viewport, type scale and active section correspond.
+ const layoutKey=()=>[UI.tab,innerWidth,document.documentElement.classList.contains('largeText')].join('/');
  function fitSections(){
    if(sectionObserver){sectionObserver.disconnect();sectionObserver=null}
    if(UI.tab!=='travel'&&UI.tab!=='dossier')return;
@@ -163,28 +166,35 @@ const BluuKit=window.BluuKit=(()=>{
    const chars=Math.max(3,...buttons.map(el=>Array.from(el.textContent.trim()).length));
    const pos=buttons.findIndex(el=>el.getAttribute('aria-pressed')==='true');
    let lastWidth=0,lastEm=0;
+   const key=[layoutKey(),buttons.length,chars].join('/');
+   const previous=lastRack?.key===key?lastRack:null;
    const mark=()=>{
      const left=row.scrollLeft,begin=left<=1,end=left+row.clientWidth>=row.scrollWidth-1;
      if(box.firstElementChild.disabled!==begin)box.firstElementChild.disabled=begin;
      if(box.lastElementChild.disabled!==end)box.lastElementChild.disabled=end
    };
-   const fit=()=>{
-     if(!row.isConnected)return;
-     const width=row.clientWidth;if(!width)return;
-     const em=Math.max(15,parseFloat(getComputedStyle(buttons[0]).fontSize)||16);
+   function apply(width,em){
      if(lastWidth===width&&lastEm===em)return;
+     const first=!lastWidth;
      lastWidth=width;lastEm=em;
+     lastRack={key,width,em};
      const count=Math.max(1,Math.min(buttons.length,Math.floor((width+5)/((chars+.6)*em+10))));
      row.style.setProperty('--shown',String(count));
      row.classList.toggle('withIcons',(width+5)/count>(chars+1.3)*Math.max(17,em)+27);
      const start=Math.max(0,Math.min(buttons.length-count,pos-Math.floor((count-1)/2)));
-     if(start||row.scrollLeft)row.scrollLeft=start*(width+5)/count;
      box.firstElementChild.disabled=start===0;
-     box.lastElementChild.disabled=start+count>=buttons.length
+     box.lastElementChild.disabled=start+count>=buttons.length;
+     if(start||!first)row.scrollLeft=start*(width+5)/count
+   }
+   const fit=()=>{
+     if(!row.isConnected)return;
+     const width=row.clientWidth;if(!width)return;
+     apply(width,Math.max(15,parseFloat(getComputedStyle(buttons[0]).fontSize)||16))
    };
    row.addEventListener('scroll',mark,{passive:true});
    if(window.ResizeObserver){sectionObserver=new ResizeObserver(fit);sectionObserver.observe(row)}
-   fit()
+   if(previous&&sectionObserver)apply(previous.width,previous.em);
+   else fit()
  }
  function stepSections(direction){
    const row=$('#page .bkRack')?.children[1];if(!row)return;

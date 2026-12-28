@@ -1,7 +1,7 @@
 'use strict';
 /* The director has one clock, measured in seconds of animation. No callback
    here may confirm cooking, adjust fridge counts or log food for the user. */
-const BluuCooking=window.BluuCooking=(()=>{
+(()=>{
  const {sin,cos,PI,max,min,abs,sqrt,hypot,round,floor}=Math;
  const Book=BluuTheaterBook,Set3=BluuCookSet,{table,hinge,bake,rack,specs}=Set3;
  const Z=[0,0,0],white='#fff8e9',ivory='#ffe9c1',cinnamon='#b05b25',green='#60a940',gold='#ffc052',sea='#99e2fb';
@@ -203,7 +203,8 @@ const BluuCooking=window.BluuCooking=(()=>{
    const offset=clean?1:.2+.8*a;
    return {k,j,p,t,u,wait,wok,sauce,spice,work,load,cut,open,bakePan,raw,tool,stir,swirl,shake,beat,a,offset,left,right,head,turn,tilt,lean,lift,twist,tail,ears,face,grasp,reachTip}
  };
- const C={active:false,customGesture:true,mode:'film',time:0,rate:1,playing:false,friend:false,assets:new Map(),frames:0,targets:[],
+ const C=BluuCooking;
+ Object.assign(C,{
    pose(actor,p,dt){
      if(!this.active||!this.dir||actor!==W.A)return;
      const b=this.dir,q=this.reduced?.49:1,a=q*b.offset;
@@ -1030,8 +1031,7 @@ const BluuCooking=window.BluuCooking=(()=>{
       this.place('wash',point,[1,rise/.041,1],[0,18*beat,0]);
       this.puff(point,9,.666,p>.716?'star':'soap',band(p))
    }
- };
+ });
  function dither(i){return sqrt(.61+.347*sin(i*7.134))}
  document.addEventListener('visibilitychange',()=>{C.lastClock=null});
- return C
 })();

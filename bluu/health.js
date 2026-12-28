@@ -34,11 +34,21 @@ const Health={
  init(){setInterval(()=>this.tick(),15000);this.tick()},
  hidden:k=>DB.pref('hiddenTools',[]).includes(k),
  // Only index ordinary records. Decrypted entries stay exclusively in Vault.
- newest(a,b){if(b.d!==a.d)return b.d>a.d?1:-1;const x=a.t||'',y=b.t||'';return x===y?0:y>x?1:-1},
+ newest(a,b){const ad=a.d||'',bd=b.d||'';if(bd!==ad)return bd>ad?1:-1;const x=a.t||'',y=b.t||'';return x===y?0:y>x?1:-1},
+ // Two bounds in newest-first date order. Never retain a decrypted
+ // entry in a date index. Range queries copy only what is on screen.
+ sliceDates(sorted,first,last){
+   if(!first||!last||first>last||!sorted.length)return [];
+   let l=0,r=sorted.length;
+   while(l<r){const m=(l+r)>>>1;if((sorted[m].d||'')>last)l=m+1;else r=m}
+   const left=l;r=sorted.length;
+   while(l<r){const m=(l+r)>>>1;if((sorted[m].d||'')>=first)l=m+1;else r=m}
+   return sorted.slice(left,l)
+ },
  records:(()=>{
    let care=-1,lock=-1,rows,byKind,byDay,sealed;
    const add=(m,k,v)=>{if(!m.has(k))m.set(k,[]);m.get(k).push(v)};
-   return (k,d)=>{
+   return (k,d,through)=>{
     if(care!==DB.version('care')||lock!==DB.version('lock')){
       rows=[];byKind=new Map();byDay=new Map();sealed=new Map();
       for(const row of DB.all('care')){
@@ -49,13 +59,14 @@ const Health={
       for(const row of rows){add(byKind,row.kind,row);add(byDay,row.d,row)}
       care=DB.version('care');lock=DB.version('lock')
     }
-    let list=d?byDay.get(d):k?byKind.get(k):rows;
-    const out=!list?[]:d&&k?list.filter(x=>x.kind===k):list.slice();
+    const span=d&&through&&d!==through;
+    const list=d&&!span?byDay.get(d):k?byKind.get(k):rows;
+    const out=!list?[]:span?Health.sliceDates(list,d,through):d&&k?list.filter(x=>x.kind===k):list.slice();
     const n=out.length;
     if(sealed.size)for(const kind of Vault.open.keys()){
       if(k&&k!==kind)continue;
       for(const row of sealed.get(kind)||[]){
-        const v=Vault.plain(row);if(v&&(!d||v.d===d))out.push(v)
+        const v=Vault.plain(row);if(v&&(span?v.d>=d&&v.d<=through:!d||v.d===d))out.push(v)
       }
     }
     return n===out.length?out:out.sort(Health.newest)
@@ -72,10 +83,27 @@ const Health={
    return DB.all('remind').filter(r=>this.scheduled(r,d)&&(r.kind==='med'?!checked.has(r.id):r.done!==d)).sort((a,b)=>a.time.localeCompare(b.time))
  },
  tick(){window.BluuNotices?.tick()},
- todayInfo(){
-   const w=this.records('water',today()),s=this.records('sleep',today()).find(r=>r.minutes&&['夜間睡眠','午睡'].includes(r.tag)),m=this.records('mood',today())[0],p=this.due().filter(r=>r.kind==='med');
-   const info=[['water',w.length?w.reduce((n,r)=>n+Number(r.value),0)+' mL':'記一杯'],['sleep',s?duration2(s.minutes):'尚未記錄'],['med',p.length?p.length+' 項待確認':this.records('med',today()).some(x=>x.tag==='已服用')?'有紀錄':'查看安排'],['mood',m?.tag||'記錄感受']];
-   return info.filter(([k])=>window.BluuApps?BluuApps.allowed('h_'+k):!this.hidden(k)).map(([k,v])=>[k,Vault.locked(k)?'已上鎖':v]);
+ todayInfo(d=today(),keys=['water','sleep','med','mood']){
+   const hidden=window.BluuSpace?.privateView(),present=d===today();
+   return keys.filter(k=>Object.hasOwn(JOURNALS,k)&&(window.BluuApps?BluuApps.allowed('h_'+k):!this.hidden(k))).map(k=>{
+     if(Vault.locked(k))return [k,'已上鎖'];
+     if(hidden)return [k,'已隱藏'];
+     const rows=this.records(k,d).filter(r=>!r.book),n=rows.length;
+     switch(k){
+       case 'water':return [k,n?Math.round(rows.reduce((sum,r)=>sum+(+r.value||0),0)*100)/100+' mL':present?'記一杯':'尚未記錄'];
+       case 'sleep':{
+         const s=rows.find(r=>r.minutes&&['夜間睡眠','午睡'].includes(r.tag));
+         return [k,s?duration2(s.minutes):n?n+' 筆紀錄':'尚未記錄']
+       }
+       case 'med':{
+         const pending=present?this.due(d).filter(r=>r.kind==='med').length:0;
+         const taken=rows.filter(r=>r.tag==='已服用').length;
+         return [k,pending?pending+' 項待確認':taken?'已確認 '+taken+' 筆':n?n+' 筆紀錄':present?'查看安排':'查看紀錄']
+       }
+       case 'mood':return [k,rows[0]?.tag||(present?'記錄感受':'尚未記錄')];
+       default:return [k,n?n+' 筆紀錄':'尚未記錄']
+     }
+   })
  },
  summary(){
    return h`<div class="healthStrip">${this.todayInfo().map(([k,v])=>h`<button data-a="${k==='med'?'go:health:med':'log2:'+k}"><i>${ic(JOURNALS[k][1])}</i><span>${JOURNALS[k][0]}<b>${v}</b></span></button>`)}</div>`
@@ -89,7 +117,7 @@ const Health={
    return window.BluuRecords?BluuRecords.mix(own):own
  },
  range:null,filter:'',
- filtered(){const [from,to]=this.range;return this.combined().filter(r=>r.d>=from&&r.d<=to&&(!this.filter||this.filter===r.kind))},
+ filtered(){return BluuRecords.read(BluuRecords.reportRange())},
  save(table,id,x){
    const undo=table==='care'&&!x.vault&&x.kind!=='med'?window.BluuActions?.care(x.kind,id,x.colorDay?'儲存色彩日記':x.book?'儲存生活手帳':''):null;
    if(DB.commit([[table+'/'+id,{id,...x}]],undo))return true;
@@ -105,12 +133,12 @@ for(const [k,[name,icon]] of Object.entries(JOURNALS)){
  if(k==='water')return BluuDrinks.page();
  if(window.BluuBodyLog?.keys.includes(k))return window.BluuObservations.page(k);
  if(Vault.locked(k))return Vault.gate(k);
+ if(k==='med')return Pharmacy.page();
  const rows=Health.records(k);
  const day=today(),latest=rows.filter(r=>r.d===day);
  return h`${back('go:health','健康中心')}${title2('HEALTH',name,icoBtn('remindNew:'+k,'bell','新增提醒'))}
  ${Vault.has(k)?jump('relock:'+k,'lock','立即上鎖','切至背景時自動上鎖'):''}
  ${CareViews.header(k,latest,rows)}
- ${k==='med'?h`${Pharmacy.header()}<p class="note">依醫囑用藥，提醒不會代為記錄</p>${head2('今日用藥','reminders','管理排程')}${Pharmacy.groups()}${jump('remindNew:med','plus','新增用藥安排')}`:''}
 
  ${['sleep','dream','relax'].includes(k)?jump('go:sleep','moon','睡眠與放鬆'):''}
  <div class="btns">${btn('log2:'+k,'新增紀錄','wide','plus')}</div>${head2('歷史紀錄','statKind:'+k,'查看報告')}${Health.list(rows)}`
@@ -131,7 +159,9 @@ ACTS.log2=(kind,id='',preset={},saved)=>{
  const item=Vault.plain(DB.get('care',id))||preset,[name,icon,labels,label,type]=JOURNALS[kind],choices=kind==='med'&&item.ref?['已服用','未服用']:labels.split(' ');
  const files=CareFiles.supports.has(kind)?CareFiles.init(kind,item):null;
  const tag=item.tag||(kind==='med'?'':choices[0]);
- Sheet.open({title:(id?'編輯':'新增')+name,body:()=>h`<form id="careForm" data-s="careSave:${kind}:${id}:${item.ref||''}">
+ const medGuard=kind==='med'?{source:id?DB.get('care',id):null,plan:item.ref?DB.get('remind',item.ref):null}:null;
+ if(medGuard&&id&&medGuard.source?.kind!=='med')return toast('原紀錄已變更，請重新開啟');
+ Sheet.open({medGuard,title:(id?'編輯':'新增')+name,body:()=>h`<form id="careForm" data-s="careSave:${kind}:${id}:${item.ref||''}">
  <div class="g2">${field2('d','日期',item.d||today(),'date',kind==='visit'?'required':'required max="'+today()+'"')}${field2('t','時間',item.t||nowHM(),'time','required')}</div>
  <label class="fld"><span>類別</span><select required class="in" name="tag">${kind==='med'?h`<option value="">請選擇實際狀態</option>`:''}${opts(choices,tag)}</select></label>
  ${kind==='sleep'?SleepSpan.fields(item):''}
@@ -166,7 +196,25 @@ ACTS.careSave=(v,kind,id,ref)=>{
  const key=id||uid('j');
  const clock=kind==='sleep'&&formSheet.sleepFrom;
  if(clock&&!['夜間睡眠','午睡'].includes(v.tag)){formSheet.saving=false;return toast('請選夜間睡眠或午睡')}
- const persist=clock?(id,row)=>Night.finish(clock,id,row):undefined;
+ let persist=clock?(id,row)=>Night.finish(clock,id,row):undefined;
+ // A review or a large attachment can outlive the plan that was
+ // displayed. Re-read the original records immediately before writing.
+ if(kind==='med'){
+    const guard=formSheet.medGuard;
+    persist=(key,row)=>{
+       if(!guard||id&&DB.get('care',id)!==guard.source||ref&&!Pharmacy.samePlan(DB.get('remind',ref),guard.plan)){
+          toast('安排或紀錄已更新，請重新核對');return false
+       }
+       if(row.d+'T'+row.t>today()+'T'+nowHM()||!BluuTravel.date(row.d)||!BluuTravel.time(row.t)||
+          !(ref?['已服用','未服用']:JOURNALS.med[2].split(' ')).includes(row.tag)){
+          toast('請核對實際時間與狀態');return false
+       }
+       if(ref&&Health.records('med',row.d).some(x=>x.ref===ref&&x.id!==id)){
+          toast('已有紀錄，請直接編輯原紀錄');return false
+       }
+       return Vault.save(key,row)
+    }
+ }
  if(!await CareFiles.save(formSheet,key,{...v,kind,ref,minutes:kind==='sleep'&&['夜間睡眠','午睡'].includes(v.tag)?Number(v.value):0},persist)){formSheet.saving=false;return}
 
  if(clock)Night.completed();
@@ -188,7 +236,7 @@ ACTS.careDel=id=>{
  })
 };
 function savedMark(){
- const e=document.createElement('div');e.className='savedMark';e.innerHTML=val(h`${ic('paw')}${ic('check')} 已儲存`);e.role='status';document.body.append(e);setTimeout(()=>e.remove(),1300)
+ if(!toast.fn)toast('已儲存')
 }
 
 ACTS.prefDefault=k=>{DB.setPref(k,!DB.pref(k,true));Sheet.refresh()};
@@ -197,21 +245,64 @@ ACTS.notify2=async()=>{
  if(!DB.pref('notify',false)||Notification.permission!=='granted'){try{v=(await Notification.requestPermission())==='granted'}catch{}if(!v)toast('通知未獲授權')}
  DB.setPref('notify',v);Sheet.refresh()
 };
-ACTS.remindNew=(k,id,drug)=>{
+// The same editor accepts a typed date, a weekday preset, or a date
+// supplied by an appointment. A silent reconnect cannot wipe a draft.
+ACTS.remindNew=(k,id,drug,seed)=>{
  if(typeof id!=='string')id='';
  const r=DB.get('remind',id)||{};
  if(r.dailyPlan&&window.BluuDaily?.find(r.dailyPlan))return ACTS.dcPlan(r.dailyPlan);
- if(id&&!r.id)return toast('這項提醒已移除。');
+ if(id&&!r.id)return toast('這項提醒已移除');
  if(id&&Vault.locked(r.kind))return BluuCare.guard(r.kind,()=>ACTS.remindNew(k,id,drug));
  const med=DB.get('drug',r.drug||(typeof drug==='string'?drug:''));
- Sheet.open({title:id?'編輯提醒':'新增提醒',protected:true,original:id?r:null,body:()=>h`<form id="remForm" data-s="remSave:${id}">
- <label class="fld"><span>提醒類別</span><select name="kind" class="in">${BluuKit.opts(BluuNotices.opts(),r.channel?'ch_'+r.channel:r.kind||k)}</select></label>
- ${med?h`<input type="hidden" name="drug" value="${med.id}"><p class="note">已連結藥品庫，登記提醒不會扣除庫存。</p>`:''}
- ${field2('name','項目或藥品名稱',r.name||med?.name||'','text','required maxlength="80"'+(med?' readonly':''))}
- ${field2('time','時間',r.time||nowHM(),'time','required')}${field2('date','指定日期（選填）',r.date||'','date')}
- <p class="lab">每週重複</p>
- <div class="weeklyInputs">${Array.from({length:7},(_,i)=>h`<label><input type="checkbox" name="wd${i}" ${r.week?.includes(i)?new Raw('checked'):''}><span>${WD[i]}</span></label>`)}</div>
- <p class="note">提醒名稱未加密，建議用代稱</p><p class="note">日期或每週擇一，留空則每天提醒</p></form>`,foot:()=>h`${id?btn('remDel:'+id,'移除','s'):''}${btn('sub:remForm','儲存提醒')}`})
+ const draft=!id&&seed&&typeof seed==='object'?seed:{};
+ const wk=Array.from({length:7},(_,i)=>i),presets=[['all','每天',[]],['work','平日',[1,2,3,4,5]],['week','週末',[0,6]],['today','今天'],['next','明天']];
+ const panel={title:id?'編輯提醒':'新增提醒',protected:true,original:id?r:null,
+   capture(){panel.copy=$('#remForm')},
+   after(){
+     if(panel.copy){$('#remForm').replaceWith(panel.copy);panel.copy=null;return}
+     const f=$('#remForm'),{date,kind,time}=f.elements,box=f.querySelector('.ntRepeat');
+     const active=()=>wk.filter(i=>f.elements['wd'+i].checked);
+     const setDays=days=>wk.forEach(i=>{f.elements['wd'+i].checked=days.includes(i)});
+     const paint=()=>{
+       const days=active(),d=date.value;
+       let repeat=d?d.replaceAll('-','.'):days.length&&days.length<7?'每週'+days.map(i=>WD[i]).join('、'):'每天';
+       const el=f.querySelector('.ntSummary'),g=kind.value;
+       const ch=g.startsWith('ch_')?g.slice(3):BluuNotices.kind(g);
+       const src=BluuNotices.groups[ch]?.[1]||'hf_clock';
+       if(el.dataset.img!==src){el.querySelector('i').innerHTML=img(src).s;el.dataset.img=src}
+       el.querySelector('b').textContent=(time.value||'尚未選時間')+' · '+repeat;
+       el.querySelector('small').textContent=g==='med'?'依醫囑設定，服藥需另行確認':'提醒名稱未加密，建議用代稱';
+       box.querySelectorAll('button').forEach((b,i)=>{
+         const key=presets[i],on=key[2]?(!d&&(key[0]==='all'&&days.length===7||key[2].join()===days.join())):d===BluuTravel.shift(today(),key[0]==='today'?0:1);
+         b.setAttribute('aria-pressed',String(on))
+       })
+     };
+     const change=e=>{
+       if(e.target===date&&date.value)setDays([]);
+       else if(/^wd\d$/.test(e.target.name)&&e.target.checked)date.value='';
+       paint()
+     };
+     f.addEventListener('input',change);f.addEventListener('change',change);
+     box.addEventListener('click',e=>{
+       const btn=e.target.closest('button');if(!btn)return;
+       const row=presets.find(a=>a[0]===btn.value);if(!row)return;
+       date.value=row[2]?'':BluuTravel.shift(today(),row[0]==='today'?0:1);
+       setDays(row[2]||[]);paint()
+     });
+     paint()
+   },body:()=>h`<form id="remForm" data-s="remSave:${id}">
+   <div class="ntSummary"><i></i><div><b aria-live="polite"></b><small></small></div></div>
+   <div class="bkFields">
+    <label class="fld"><span>提醒類別</span><select name="kind" class="in">${BluuKit.opts(BluuNotices.opts(),r.channel?'ch_'+r.channel:r.kind||k)}</select></label>
+    ${field2('time','時間',r.time||draft.time||nowHM(),'time','required')}
+   </div>
+   ${med?h`<input type="hidden" name="drug" value="${med.id}"><p class="note">已連結藥品庫，提醒不扣庫存</p>`:''}
+   ${field2('name','提醒名稱',r.name||med?.name||draft.name||'','text','required maxlength="80" autocomplete="off"'+(med?' readonly':''))}
+   <div class="ntRepeat" role="group" aria-label="常用時間">${presets.map(([val,n])=>h`<button type="button" value="${val}">${n}</button>`)}</div>
+   <div class="weeklyInputs" role="group" aria-label="每週重複">${wk.map(i=>h`<label><input type="checkbox" name="wd${i}" aria-label="星期${WD[i]}" ${r.week?.includes(i)?new Raw('checked'):''}><span>${WD[i]}</span></label>`)}</div>
+   ${field2('date','指定日期（只提醒一次）',r.date||draft.date||'','date')}
+   <p class="note">選日期會取消每週重複</p></form>`,foot:()=>h`${id?btn('remDel:'+id,'移除','s'):''}${btn('sub:remForm','儲存提醒','','check')}`};
+ Sheet.open(panel)
 };
 ACTS.remSave=(v,id)=>{
  v.name=v.name.trim();if(!v.name)return toast('請輸入名稱');
@@ -228,40 +319,43 @@ ACTS.remSave=(v,id)=>{
  const keep=r&&r.time===v.time&&r.kind===v.kind&&r.channel===v.channel&&(r.date||'')===v.date&&String(r.week||[])===String(week);
  if(Health.save('remind',id||uid('r'),{...v,week,created:r?.created||today(),at:keep&&r.at?r.at:nowHM(),done:r&&r.kind===v.kind&&r.channel===v.channel?r.done:null,shown:keep?r.shown:null,waiting:keep?r.waiting:'',defer:keep?r.defer:0})){Sheet.close();savedMark()}
 };
-ACTS.remDel=id=>ask2('移除這項提醒？','過去的健康紀錄會保留。','移除',()=>{
- const r=DB.get('remind',id);
- if(r?.dailyPlan&&window.BluuDaily?.find(r.dailyPlan))return BluuDaily.silence(r.dailyPlan);
- DB.del('remind',id);Sheet.close()
-});
-ACTS.doneReminder=id=>{const r=DB.get('remind',id);if(!r||!Health.due().some(x=>x.id===id))return toast('提醒已變更，請重新整理。');if(r.kind==='med')return ACTS.log2('med','',{ref:id,value:r.name});if(Health.save('remind',id,{...r,waiting:'',done:today()}))Sheet.refresh()};
-ACTS.statKind=k=>{Health.filter=k;UI.go('health','stats')};
-ACTS.period2=days=>{Health.range=[addDay(today(),1-Number(days)),today()];UI.render()};
-ACTS.range2=v=>{if(v.start>v.end)return toast('開始日期應早於結束日期');Health.range=[v.start,v.end];Health.filter=v.kind;UI.render()};
-for(const sub of ['timeline','stats'])PAGES['health-'+sub]=()=>{
- if(!Health.range)Health.range=[addDay(today(),-6),today()];
- const [start,end]=Health.range,rows=Health.filtered();
- const sleep=rows.filter(x=>x.kind==='sleep'&&x.tag==='夜間睡眠'&&x.minutes),sum=sleep.reduce((n,r)=>n+r.minutes,0),count=k=>rows.filter(r=>r.kind===k).length;
- const stats=[['平均每次夜間睡眠',sleep.length?duration2(Math.round(sum/sleep.length)):'—'],['用藥確認',rows.filter(x=>x.kind==='med'&&x.tag==='已服用').length+' 筆'],['心情日誌',count('mood')+' 篇'],['活動紀錄',count('運動')+' 筆'],['飲水總量',rows.filter(x=>x.kind==='water').reduce((n,r)=>n+Number(r.value),0)+' mL'],['步數合計',rows.filter(x=>x.kind==='步數').reduce((n,r)=>n+parseInt(r.value),0).toLocaleString()+' 步']];
- return h`${back('go:health','健康中心')}${title2('HEALTH',sub==='stats'?'健康報告':'健康日誌')}
- ${Vault.banner()}
- <div class="chips noPrint">${[1,7,30,90,365].map(n=>chip('period2:'+n,n===1?'今天':n+' 天',start===addDay(today(),1-n)&&end===today()))}</div>
- <form data-s="range2" class="noPrint"><div class="g2">${field2('start','開始日期',start,'date','required')}${field2('end','結束日期',end,'date','required')}</div>
- <div class="row no prompt"><select class="in" name="kind" aria-label="紀錄類別"><option value="">全部紀錄</option>${[...Object.keys(JOURNALS),'運動','步數','餐桌','美食手帳','料理'].map(k=>h`<option value="${k}" ${Health.filter===k?new Raw('selected'):''}>${JOURNALS[k]?.[0]||k}</option>`)}</select><button class="btn sm">套用</button></div></form>
- <div class="note prompt briefDates"><span><time>${start}</time> — <time>${end}</time></span><strong>${JOURNALS[Health.filter]?.[0]||Health.filter||'全部紀錄'} · ${rows.length} 筆</strong></div>
- ${sub==='stats'&&!Health.filter?h`<div class="stats">${stats.map(([n,v])=>h`<div><small>${n}</small><b>${v}</b></div>`)}</div>`:''}
- ${sub==='stats'&&Health.filter?CareViews.stats(Health.filter,rows):''}
- ${sub==='stats'?h`<div id="lens">${ReportLens.plot(rows)}</div>`:''}
- ${sleep.length&&sub==='stats'?h`<h3 class="prompt">最近的夜間睡眠</h3>${sleep.slice(0,14).reverse().map(r=>h`<div class="bar2">${r.d.slice(5)}<i style="width:${r.minutes/Math.max(...sleep.map(x=>x.minutes))*55}%"></i>${duration2(r.minutes)}</div>`)}`:''}
- <div class="btns noPrint">${btn('exportCare','匯出 CSV','s')}${btn('printCare','列印 / PDF','s')}</div>
- ${Health.list(rows)}`
+ACTS.remDel=id=>{
+ const panel=Sheet.top(),prior=panel?.original;
+ const fresh=()=>prior&&DB.get('remind',id)===prior&&panel===Sheet.top()&&!Vault.locked(prior.kind);
+ if(!fresh())return toast('提醒已變更，請重新開啟');
+ ask2('移除這項提醒？','過去的健康紀錄會保留。','移除',()=>{
+   if(!fresh()||DB.outdated())return toast('提醒已變更，請重新開啟');
+   if(prior.dailyPlan&&window.BluuDaily?.find(prior.dailyPlan))return BluuDaily.silence(prior.dailyPlan);
+   if(!DB.commit([['remind/'+id,null]]))return toast('未能移除提醒');
+   Sheet.close();UI.soft()
+ })
 };
+ACTS.doneReminder=id=>{
+ const r=DB.get('remind',id);
+ if(!r||!Health.due().some(x=>x.id===id))return toast('提醒已變更，請重新整理');
+ if(Vault.locked(r.kind))return BluuCare.guard(r.kind,()=>ACTS.doneReminder(id));
+ if(r.kind==='med')return ACTS.log2('med','',{ref:id,value:r.name});
+ if(Health.save('remind',id,{...r,waiting:'',done:today()})){Sheet.refresh();UI.soft()}
+};
+ACTS.statKind=k=>{Health.filter=k;UI.go('health','stats')};
+ACTS.period2=days=>{
+ if(![1,7,30,90,365].includes(Number(days)))return;
+ Health.range=[addDay(today(),1-Number(days)),today()];UI.render()
+};
+ACTS.range2=v=>{
+ if(!BluuTravel.date(v.start)||!BluuTravel.date(v.end)||v.start>v.end)return toast('請核對日期範圍');
+ if(!BluuRecords.kinds().some(([k])=>k===v.kind))return toast('請核對紀錄類別');
+ Health.range=[v.start,v.end];Health.filter=v.kind;UI.render()
+};
+PAGES['health-stats']=()=>ReportHub.page();
 function saveLocal(filename,content,type){
  const a=document.createElement('a');a.href=URL.createObjectURL(content instanceof Blob?content:new Blob([content],{type}));a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
 }
 const originalSave=Saver.save;
 Saver.save=async(name,blob)=>{if(Saver.d)return originalSave(name,blob);saveLocal(name,blob);return 1};
-ACTS.printCare=()=>window.print();
+ACTS.printCare=()=>{if(!BluuView.withheld())window.print()};
 ACTS.exportCare=()=>{
+ if(BluuView.withheld())return toast('請先顯示並核對要匯出的範圍');
  const quote=x=>{const v=String(x??'');return '"'+(/^[\s]*[=+@-]/.test(v)?"'":'')+v.replaceAll('"','""')+'"'};
  const data=[['日期','時間','類別','項目','內容','備註'],...(UI.tab==='health'&&UI.sub==='timeline'?BluuRecords.read():Health.filtered()).map(x=>[x.d,x.t,JOURNALS[x.kind]?.[0]||x.kind,x.tag,x.value,[CareViews.extra(x),x.note].filter(Boolean).join(' · ')])];
  saveLocal('BLUU-'+today()+'.csv','\uFEFF'+data.map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8')

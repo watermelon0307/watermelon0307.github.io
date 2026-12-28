@@ -32,7 +32,7 @@ body[data-tab=kitchen][data-sub=theater] #sceneUI,.ctOverlay{position:absolute;i
 .ctLens button+button{width:auto;min-width:28px;padding:0 14px 0 0;font-size:.8125rem}
 .ctInfo{position:absolute;bottom:13px;right:12px}
 .ctHeading,.ctPhase,.ctBar,.ctKeys,.ctHeadActions,.ctNext,.ctStock>div{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
-.ctHeading small{color:#6c849b;font-size:.65625rem}
+.ctHeading small{color:#6c849b;font-size:.6875rem}
 #ctPanel h1{font-size:clamp(25px,4.8vw,30px);line-height:1.3;margin:5px 0 0;font-weight:800;letter-spacing:.01em;text-wrap:balance}
 .ctHeadActions{gap:8px;flex-shrink:0}
 .ctHeadActions button,.ctTools button,.ctNext button,.ctFilters button,.ctViews button{display:flex;align-items:center;justify-content:center;gap:5px;font-size:.875rem;min-height:40px;padding:0 12px;color:var(--cMid);font-weight:700;border-radius:18px;line-height:1.3}
@@ -61,8 +61,8 @@ body[data-tab=kitchen][data-sub=theater] #sceneUI,.ctOverlay{position:absolute;i
 .ctPlay .i{width:24px;height:24px;fill:currentColor}
 .ctSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .ctSteps button{display:flex;align-items:center;justify-content:center;gap:6px;font-size:.875rem;font-weight:650;line-height:1.2;padding:13px 3px;border-radius:16px;background:#e9f0f5;color:#526e86;transition:background .2s,color .2s}
-.ctSteps button i{font-weight:700;letter-spacing:.03em;font-size:.6875rem;font-style:normal;color:#7187a1}
-.ctSteps button[aria-pressed=true],.ctFilters button[aria-pressed=true],.ctViews button[aria-pressed=true]{background:#527fae;color:#fff}
+.ctSteps button i{font-weight:700;letter-spacing:.03em;font-size:.6875rem;font-style:normal;color:#486b8d}
+.ctSteps button[aria-pressed=true],.ctFilters button[aria-pressed=true],.ctViews button[aria-pressed=true]{background:#4a76a3;color:#fff}
 .ctSteps button[aria-pressed=true] i{color:#f3dcb2}
 .ctTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px;gap:4px}
 .ctTools button{padding:0;gap:4px;font-size:.875rem;white-space:nowrap}
@@ -132,10 +132,43 @@ body[data-tab=kitchen][data-sub=theater] #sceneUI,.ctOverlay{position:absolute;i
 .ctTimerForm button{width:100%;margin-top:10px}
 #ctRemaining{font-size:41px;text-align:center;font-variant-numeric:tabular-nums;color:#33516c;padding:8px 0 24px;font-weight:800}
 .flat[data-tab=kitchen][data-sub=theater] #stage{display:block!important}
-.flat[data-sub=theater] .ctNoGL{position:absolute;inset:0;display:grid;place-items:center;background:#f8e9cf}
-.flat[data-sub=theater] .ctNoGL img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.flat[data-sub=theater] .ctNoGL span{position:absolute;bottom:8px;left:8px;right:8px;padding:6px;border-radius:12px;background:#ffffffb8;font-size:.8125rem;text-align:center}
-.flat[data-sub=theater] :is(.ctLens,.ctInfo,.ctTop button:last-child,.ctTransport,.ctSteps,[data-a="ctFriend"],[data-a="ctTidy"]){display:none}
+.flat[data-sub=theater] .ctLens,
+.flat[data-sub=theater] .ctInfo,
+.flat[data-sub=theater] .ctTop button:last-child,
+.flat[data-sub=theater] .ctTransport,
+.flat[data-sub=theater] .ctInspect,
+.flat[data-sub=theater] [data-a="ctFriend"],
+.flat[data-sub=theater] [data-a="ctTidy"]{display:none}
+.ctPlate{display:block;position:relative;aspect-ratio:6/5;overflow:hidden;background:#eedec5}
+.ctPlate[hidden]{display:none}
+.ctPlate img{display:block;position:absolute;left:var(--cx);top:var(--cy);width:300%;height:200%;max-width:none;max-height:none;object-fit:fill;pointer-events:none}
+.ctPaper.ctNoGL{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 23%,#fffdf4,#f5dfbe);isolation:isolate;container-type:size}
+.ctPaper>.ctPlate{position:absolute;width:max(100%,120cqh);z-index:1}
+.ctStaticDish{position:absolute;inset:0}
+.ctStaticDish img{width:100%;height:100%;object-fit:contain}
+.ctPaper.plain .ctPlate,.ctPaper:has(.ctPlate[hidden]) .ctCover{display:none}
+.ctPaper .ctCover,.ctPageArrows{position:absolute;z-index:2;bottom:13px;right:12px}
+.ctPaper .ctCover{left:12px;right:auto}
+.ctPageArrows{display:flex;align-items:center;gap:1px;background:#fffcf3e6;color:#425d74;font-size:.75rem;backdrop-filter:blur(14px);border-radius:26px}
+.ctPageArrows button{background:none;padding:0;box-shadow:none}
+.ctPageArrows b{font-variant-numeric:tabular-nums}
+.flat[data-tab=kitchen][data-sub=theater] #stage{aspect-ratio:6/5;height:auto;max-width:min(calc(100% - var(--pad)*2),575px);margin-inline:auto}
+.flat[data-sub=theater] #ctWords{margin-top:1px}
+.flat[data-sub=theater] .ctPhase{margin-top:12px}
+.flat[data-sub=theater] .ctTools{margin-top:10px}
+.ctGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:4px 0 18px}
+.ctGrid button{min-width:0;padding:0 0 6px;border-radius:16px;background:#fff6e6;overflow:hidden;color:#78532c}
+.ctGrid button[aria-pressed=true]{background:#4879a7;color:white;outline:2px solid #4879a7}
+.ctGrid b{display:block;text-align:center;font-size:.8125rem;margin-top:6px}
+@media(min-width:960px), (max-height:540px) and (orientation:landscape) and (min-width:620px){
+ .flat[data-tab=kitchen][data-sub=theater] #stage{max-width:min(100%,86dvh);width:100%;height:auto}
+}
+@media(max-width:350px){
+ .ctPaper .ctCover,.ctPageArrows{bottom:8px;right:7px}
+ .ctPaper .ctCover{left:7px;right:auto}
+ .ctPageArrows,.ctPaper .ctCover{font-size:.75rem}
+ .ctGrid{gap:5px}
+}
 .flat[data-sub=theater] .ctTools{grid-template-columns:1fr 1fr}
 @keyframes heartBoop{0%{transform:scale(.82)}60%{transform:scale(1.19)}to{transform:scale(1)}}
 @media(max-width:370px){
@@ -185,7 +218,7 @@ body[data-tab=kitchen][data-sub=theater] #sceneUI,.ctOverlay{position:absolute;i
 #ctPanel.isDish .ctTools{grid-template-columns:1fr 1fr}
 .ctDishView .ctViews{gap:7px}
 .ctDishView .ctViews button{flex:1;padding:8px 4px;gap:5px;border-radius:18px}
-.ctDishView .ctViews button[aria-pressed=true]{color:#fff;background:#527fae}
+.ctDishView .ctViews button[aria-pressed=true]{color:#fff;background:#4a76a3}
 @media(min-width:920px){.ctInspect{bottom:18px}}
 
 .ctReturn{display:flex;align-items:center;gap:9px;width:100%;margin:11px 0 4px;padding:7px 13px 7px 7px;border-radius:18px;background:linear-gradient(115deg,#ffedcd,#fff4e5);color:#79573c;text-align:left}
@@ -343,14 +376,14 @@ body[data-tab=kitchen][data-sub=counter]{background:linear-gradient(145deg,#fffa
 
 /* Timers remain independent from step progress and virtual cooking. */
 #kClockHint[hidden],#kClockSave[hidden]{display:none}
-.kClockBtn.ico:has(#kClockHint:not([hidden])){width:auto;border-radius:18px;gap:4px;font-variant-numeric:tabular-nums;padding-inline:9px;display:flex;font-size:.84rem}
+.kClockBtn.ico:has(#kClockHint:not([hidden])){width:auto;border-radius:18px;gap:4px;font-variant-numeric:tabular-nums;padding-inline:9px;display:flex;font-size:.8125rem}
 #kAlarmList,#cookClocks{display:grid;gap:8px}
 #kAlarmList:not(:empty),#cookClocks:not(:empty){margin:10px 0 16px}
 .kAlarm{display:flex;gap:6px;align-items:center;background:#8ab8e326;border-radius:18px;padding:12px 10px 12px 17px;color:var(--ink)}
 .kAlarm.done{background:#f3bc6a38}
 .kAlarm>div{display:grid;gap:3px;min-width:0;flex:1}
-.kAlarm small{font-size:.84rem;color:var(--ink2);overflow-wrap:anywhere}
-.kAlarm .num{font-size:1.35rem;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.kAlarm small{font-size:.8125rem;color:var(--ink2);overflow-wrap:anywhere}
+.kAlarm .num{font-size:1.375rem;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
 .kAlarm .ico{flex:none;background:var(--bg);width:41px;height:41px}
 .ctTimerForm{gap:10px 8px}
 .ctTimerForm .kClockName{flex:1 1 100%}
@@ -359,3 +392,17 @@ body[data-tab=kitchen][data-sub=counter]{background:linear-gradient(145deg,#fffa
 .ctTimerForm .chip{width:auto;min-height:40px;flex:auto;margin-top:0;font-size:.875rem;white-space:nowrap;padding-inline:8px}
 #cookClocks{grid-template-columns:repeat(auto-fit,minmax(min(100%,206px),1fr))}
 @media(max-width:369px){.ctTimerForm .chip{flex-basis:27%}.kClockBtn.ico:has(#kClockHint:not([hidden])) .i{display:none}}
+
+
+/* Keep the opaque cover behind a chapter still until decoding completes. */
+.ctPaper>.ctPlate{background:transparent}
+.ctPaper.ctNoGL{pointer-events:auto;touch-action:pan-y pinch-zoom}
+.ctPaper .ctPageArrows{bottom:10px}
+.flat[data-sub=theater] .ctPhase #ctShots{margin-left:auto}
+.flat[data-sub=theater] .ctSentence{display:flex;align-items:center;gap:5px;min-height:42px;margin-bottom:7px}
+.flat[data-sub=theater] .ctSentence #ctWords{flex:1;margin:0}
+#ctLines:not([hidden]){display:flex;gap:4px;flex:none}
+#ctLines button{width:33px;height:35px;background:var(--cLt);color:var(--cMid);border-radius:40%;font-size:.8125rem;font-weight:700}
+#ctLines button[aria-pressed=true]{background:#ffe5cb;color:#814522}
+body:not(.flat) .ctSteps button[aria-pressed=true]{position:relative;overflow:hidden}
+body:not(.flat) .ctSteps button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;height:4px;min-width:0;width:var(--played,0);background:#ffcda4;pointer-events:none}

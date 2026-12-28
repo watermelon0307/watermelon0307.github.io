@@ -10,7 +10,7 @@
       <small>${text(x.t,x.beverage?x.tag:'',x.cupName,x.modified?'手動調整':x.device)}</small></span>
       <strong>${lit(D.amount(x))}</strong>${ic('right')}</button>`;
  const list=(a,n,d)=>{
-    if(!a.length)return h`<div class="hyEmpty">${img('hf_sip')}<p>${d>today()?'可以先安排生活提醒。':'這一天還沒有飲品紀錄。'}</p></div>`;
+    if(!a.length)return h`<div class="hyEmpty">${ic('drop')}<p>${d>today()?'可先設定飲水提醒':'這天還沒有飲品紀錄'}</p></div>`;
     return h`<div class="hyList">${a.slice(0,n).map(item)}${a.length>n?btn('hyMore','顯示更多','s wide'):''}</div>`
  };
  const totals=a=>{
@@ -23,15 +23,16 @@
      <section>
        <article class="hyHero"><div class="modelBox">${CareViews.canvas('cup','自訂杯子，輕點填寫飲品')}</div>
        <div><small>今天的飲品 · ${a.length} 筆</small><h2>${a.length?lit(D.total(a)):'記下第一杯'}</h2>
-       <p>${c.name} · ${lit(c.size)}</p>
-       <button class="more" data-a="editVessel">${ic('tune')}我的水杯</button></div></article>
-       <p class="hyNote">${x?text('杯內顯示最近一筆',x.tag,lit(D.amount(x)),D.amount(x)>c.size?'超過杯量時顯示滿杯':'旋轉查看背面刻度'):'點杯子記飲品，旋轉看刻度'}</p>
-       ${head2('快捷新增','log2:water','自訂容量')}
+       <p>${c.drink} · ${lit(c.size)}</p>
+       <button class="more" data-a="editVessel">${ic('tune')}${c.name}</button></div></article>
+       <div class="hyQuick">${x?h`<div><span>最近 ${x.t} · ${x.beverage||kind(x)}</span><b>${lit(D.amount(x))}</b></div>
+         ${btn('hyRepeat:'+x.id+':'+today(),'記相同飲品','s sm','plus')}`:h`<p class="hyNote">點杯子，填寫飲品與容量</p>`}</div>
+       ${head2('常用容量','log2:water','自訂容量')}
        <div class="hySizes">${q.map(n=>h`<button type="button" data-a="cup:${n}" class="${n===c.size?'hyPick':''}">${n} mL</button>`)}</div>
-       ${row(btn('log2:water','記錄飲品','wide','plus'))}
+       ${x?h`<p class="hyNote hyCupLevel">杯內顯示最近一筆，超過杯量時顯示滿杯</p>`:''}
      </section>
      <section>
-       ${head2('今天喝了什麼','hyTab:month','補登紀錄')}
+       ${head2('今天的飲品','hyTab:month','選日期補登')}
        ${a.length>1?totals(a):''}
        ${list(a,s.n,today())}
      </section>
@@ -43,6 +44,7 @@
      ${quiet('角標是當天的紀錄筆數','cal')}</section>
      <section>${head2(stamp(s.d),s.d===today()?'':'hyMonth:0','回到今天')}
        ${s.d<=today()?row(btn('hyAdd','新增這一天','sm','plus'),items.length?tag(lit(D.total(items)),'drop'):''):''}
+       ${items.length&&s.d<=today()&&D.amount(items[0])?btn('hyRepeat:'+items[0].id+':'+s.d,'記相同飲品','s sm','plus'):''}
        ${list(items,s.n,s.d)}
      </section>
     </div>`
@@ -86,13 +88,10 @@
     const s=D.state,a=s.v==='day'?D.todayEntries():D.history();
     C.keepSelected('.hyPage .hmTabs');
     return h`<section class="hyPage">
-      <header class="hfHead">${icoBtn('go:health','left','健康中心')}<div><small>BLUU · DRINKS</small><h1>飲水紀錄</h1></div>
-        ${icoBtn('obLock:water','lock','飲水隱私')}${icoBtn('remindNew:water','bell','飲水提醒')}</header>
+      <header class="vwToolHeading">${icoBtn('go:health','left','健康中心','vwBack')}${title2('DRINKS','飲水紀錄',h`<div class="spaceBtns">${icoBtn('obLock:water','lock','飲水隱私')}${icoBtn('log2:water','plus','新增飲品','vwWrite')}</div>`)}</header>
       ${U.tabs([['day','今天'],['month','日曆'],['report','飲品回顧']],s.v,'hyTab')}
       ${s.v==='month'?calendar(a,s):s.v==='report'?report(a,s):todayView(a,s)}
-      <footer>${jump('remindNew:water','bell','自訂提醒','設定時間與重複日期')}
-        ${jump('deviceData','download','匯入裝置紀錄','Apple XML、CSV')}
-        ${jump('statKind:water','pulse','健康報告','比較不同期間的紀錄')}</footer>
+      <footer class="hyTools">${[['remindNew:water','bell','自訂提醒'],['deviceData','download','裝置匯入'],['statKind:water','pulse','健康報告']].map(([a,i,n])=>h`<button data-a="${a}">${ic(i)}${n}</button>`)}</footer>
     </section>`
  };
  const set=patch=>{if(Vault.locked('water'))return;Object.assign(D.state,patch);UI.render()};

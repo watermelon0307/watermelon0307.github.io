@@ -5,7 +5,7 @@
 const BluuLens=window.BluuLens=(()=>{
  const K=BluuKit,D=BluuDay,A=BluuApps,T=BluuTravel,U=BluuHomeUI,H=BluuHome,J=BluuJournal,V=BluuHelp;
  const {select,input,form,check,group,quiet,row,area,attr}=K;
- const {text,clip,words,assert,enabled}=D;
+ const {text,clip,assert,enabled}=D;
  const kinds={
     fridge:['冰箱食材','pantry','核對食材','食材名稱與數量，每行一種'],
     receipt:['購物收據','wallet','核對收支','店名、品項、數量、小計、總額與日期'],
@@ -22,6 +22,8 @@ const BluuLens=window.BluuLens=(()=>{
     appliance:['家電面板','appliances','登記家電','型號、面板文字及按鈕名稱'],
     parcel:['包裹標籤','parcels','取件追蹤','物流商與運單號，略去姓名和地址']
  };
+ const art={fridge:'veg',receipt:'bill',clothes:'dress',furniture:'storebox',plant:'plant',skin:'skin',medicine:'health',notice:'alarm',menu:'translate',barcode:'box',flight:'flight',note:'diary',appliance:'folders',parcel:'delivery'};
+ const artSrc=k=>imgSrc('dy_'+(art[k]||'camera'));
  const choices=()=>Object.keys(kinds).filter(k=>enabled(kinds[k][1]));
  const allowed=k=>Object.hasOwn(kinds,k)&&enabled(kinds[k][1])&&enabled('dayLens');
  const guess=raw=>{
@@ -133,15 +135,23 @@ const BluuLens=window.BluuLens=(()=>{
       const records=f.elements.kind.value==='barcode'&&!BluuSpace.privateView()?H.resolve(text(f.elements.code.value,70)).filter(r=>r.k==='stock'):[];
       el.innerHTML=h`${records.slice(0,6).map(r=>jump('hmView:stock:'+r.x.id,'stack',r.x.n,'用品櫃已有此條碼'))}`.s
     };
+    // Each target owns its corrections, including explicit empty values.
+    // Never copy checked attachment permission or a typed medicine name
+    // into a different destination. Nothing here is persisted.
+    const corrected=new Map();
+    const edits=k=>{
+      if(!corrected.has(k))corrected.set(k,new Map());
+      return corrected.get(k)
+    };
     const fit=(f,refresh=false)=>{
        const k=f.elements.kind.value;if(!allowed(k))return;
        const z=extract(f.elements.raw.value,k);
        if(refresh){
-         // Preserve hand corrections already typed for the current category.
          for(const key of ['n','d','code','amount','cur']){
             const field=f.elements[key],value=z[key==='code'?'id':key];
-            if(!field.dataset.typed||key==='n'&&k==='medicine'){field.value=value||'';delete field.dataset.typed}
+            field.value=edits(k).get(key)??value??''
          }
+         if(f.elements.attach)f.elements.attach.checked=!!edits(k).get('attach')
        }
        const label=(key,value)=>f.elements[key].closest('label').querySelector('span').textContent=value;
        label('n',labels[k]||'名稱');label('d',links[k]||'日期');
@@ -154,11 +164,16 @@ const BluuLens=window.BluuLens=(()=>{
        const hint=f.querySelector('[data-for="tip"]');
        hint.textContent=k==='medicine'?'只抄錄標籤，請向藥師核對':k==='menu'?'過敏資訊請向店家確認':k==='fridge'?'請每行只寫一種食材':k==='plant'?'品種請自行核對':k==='furniture'?'例如 90 × 50 × 72 cm':k==='receipt'?(z.mixed?'發現多個總額，請核對實付':!z.cur?'請自行選擇幣別':'請核對日期、幣別和實付金額'):'只帶入草稿，下一步再儲存';
        f.querySelector('.dlTarget').textContent=kinds[k][2];
+       const mark=f.querySelector('.dlMark');
+       if(mark)mark.src=artSrc(k);
+       const submit=document.querySelector('#modal footer [data-a="sub:'+f.id+'"]');
+       if(submit)submit.innerHTML=h`${kinds[k][2]} ${ic('right')}`.s;
        matches(f)
     };
     return form('核對辨識結果',()=>h`<div class="dlCamera">
-      <div class="dlReview">${src?h`<button type="button" data-a="dlZoom" aria-label="放大照片"><img src="${src}" alt="這次選擇的相片"></button>`:ic('scan')}
-        <div><small>${ai?'AI 辨識草稿':'本機草稿'}</small><strong class="dlTarget"></strong></div></div>
+      <div class="dlReview">${src?h`<button type="button" data-a="dlZoom" aria-label="放大照片"><img src="${src}" alt="這次選擇的相片"></button>`:h`<img class="dlMark" src="${artSrc(x.k)}" alt="">`}
+        <div><small>${ai?'AI 辨識草稿':'本機草稿'}</small><strong class="dlTarget"></strong></div>
+        <span class="dlStage">2 / 2</span></div>
       ${raw.length>6000?quiet('只帶入前 6,000 字，請分段核對'):''}
       ${empty?quiet(empty):''}
       ${select('kind','用途',entries,x.k)}
@@ -184,8 +199,9 @@ const BluuLens=window.BluuLens=(()=>{
             o.setup=true;o.preview=src;
             f.elements.kind.addEventListener('change',()=>fit(f,true));
             f.addEventListener('input',e=>{
-               if(!['kind','raw'].includes(e.target.name))e.target.dataset.typed='1';
-               if(e.target.name==='code')matches(f)
+               const {name,type,value,checked}=e.target;
+               if(name&&!['kind','raw'].includes(name))edits(f.elements.kind.value).set(name,type==='checkbox'?checked:value);
+               if(name==='code')matches(f)
             });
             f.elements.raw.addEventListener('change',()=>fit(f,true))
           }
@@ -218,60 +234,144 @@ const BluuLens=window.BluuLens=(()=>{
     })
  };
  const R=BluuReader;
+ const isImage=file=>!!file?.type?.startsWith('image/');
+ const readable=file=>isImage(file)||/\.(?:pdf|docx|xlsx|csv|txt|tsv|md|json|ics)$/i.test(file?.name||'');
+ const haveText=f=>!!f.elements.raw.value.trim();
+ const usingText=f=>haveText(f)&&(!take(f)||f.elements.origin.value==='text');
+ // A file may stay as an optional reference image when transcribing by hand.
+ // Neither the pasted text nor the dropped attachment is sent on select.
+ function decorate(f){
+    const file=take(f),text=haveText(f),typed=usingText(f),k=f.elements.kind.value;
+    const set=(sel,s)=>{const e=f.querySelector(sel);if(e.textContent!==s)e.textContent=s};
+    const guessKey=allowed(k)?k:(typed?guess(f.elements.raw.value):'');
+    f.querySelector('.dlSource').hidden=!(file&&text);
+    const tip=f.querySelector('.dlGuide'),url=artSrc(guessKey);
+    if(tip.querySelector('img').getAttribute('src')!==url)tip.querySelector('img').src=url;
+    set('.dlGuide strong',guessKey?(allowed(k)?'':'建議 · ')+kinds[guessKey][0]:'拍照或匯入');
+    set('.dlGuide small',typed?(file?'只讀貼上的文字':'核對後再存入工具'):file?'在本機辨識檔案':'也能貼上圖片或文字');
+    const prev=f.querySelector('.dlChosen');
+    prev.hidden=!file;
+    set('.dlChosen b',file?.name||'');
+    set('.dlChosen small',!file?'':(file.size>=1048576?(file.size/1048576).toFixed(1)+' MB':Math.max(1,Math.ceil(file.size/1024))+' KB'));
+    for(const node of f.querySelectorAll('[data-use]')){
+      const key=node.dataset.use;
+      node.setAttribute('aria-pressed',String(k===key))
+    }
+    const ai=f.querySelector('[data-a="dlVision"]');
+    if(ai)ai.disabled=!isImage(file);
+    const submit=document.querySelector('#modal footer [data-a="sub:'+f.id+'"]');
+    const name=typed?'核對文字':file&&k==='barcode'?'讀取商品碼':'本機辨識';
+    if(submit&&submit.textContent.trim()!==name)submit.innerHTML=h`${ic(typed?'right':'scan')}${name}`.s
+ }
+ function inputHooks(f,o){
+    const bind=(el,fn)=>el.addEventListener('change',fn);
+    const reset=key=>{
+       const el=f.elements[key],label=el.closest('.bkPick');
+       el.value='';
+       label.querySelector('b').textContent=key==='shot'?'拍照':'選檔';
+       label.querySelector('i img')?.remove();label.querySelector('em').textContent='';label.classList.remove('selected')
+    };
+    const error=s=>{f.querySelector('.bkError').textContent=s};
+    const changed=()=>{if(!o.closed){error('');decorate(f)}};
+    for(const key of ['shot','doc']){
+       bind(f.elements[key],()=>{
+           if(f.elements[key].files.length)reset(key==='shot'?'doc':'shot');
+           changed()
+       })
+    }
+    bind(f.elements.kind,changed);for(const el of f.querySelectorAll('[name=origin]'))bind(el,changed);
+    f.elements.raw.addEventListener('input',e=>{if(!e.isComposing)changed()});
+    f.elements.raw.addEventListener('compositionend',changed);
+    f.querySelector('.dlClear').addEventListener('click',()=>{
+       reset('shot');reset('doc');changed();f.elements.doc.focus({preventScroll:true})
+    });
+    f.querySelector('.dlChips').addEventListener('click',e=>{
+       const key=e.target.closest('button')?.dataset.use;
+       if(key===''||allowed(key)){f.elements.kind.value=key;changed()}
+    });
+    // Only handle explicit clipboard/drop events inside this open sheet.
+    // Never poll clipboard contents, consume a URL, or auto-submit.
+    const active=()=>!o.closed&&o===Sheet.top()&&!o.busy&&enabled('dayLens');
+    const receive=e=>{
+       f.classList.remove('dlDropping');
+       const files=(e.clipboardData||e.dataTransfer)?.files;
+       if(!active()||!files?.length)return;
+       e.preventDefault();
+       if(files.length!==1)return error('請一次加入一個檔案');
+       if(!readable(files[0]))return error('請改用圖片或支援的文件');
+       try{
+         f.elements.doc.files=files;
+         f.elements.doc.dispatchEvent(new Event('change',{bubbles:true}))
+       }catch{return error('請用選檔按鈕匯入')}
+    };
+    const box=f;
+    o.clip=new AbortController();
+    document.addEventListener('paste',receive,{signal:o.clip.signal});
+    box.addEventListener('drop',receive);
+    box.addEventListener('dragover',e=>{
+       if(active()&&e.dataTransfer?.types.includes('Files')){
+          e.preventDefault();e.dataTransfer.dropEffect='copy';f.classList.add('dlDropping')
+       }
+    });
+    box.addEventListener('dragleave',e=>{if(!box.contains(e.relatedTarget))f.classList.remove('dlDropping')});
+    f.querySelector('.dlStop').addEventListener('click',()=>o.read?.abort())
+ }
  function open(hint){
     if(!enabled('dayLens')||!choices().length)return toast('請先啟用相機和生活工具');
-    const ctl=new AbortController();
-    return form('萬物相機',()=>h`<div class="dlCamera">
-      <div class="dlIntro"><img src="${imgSrc('dy_camera')}" alt=""><div><strong>想整理什麼？</strong><span>拍照、選檔或貼上文字</span></div></div>
+    const fast=[...new Set(['',allowed(hint)?hint:'','receipt','fridge','parcel','notice','flight','plant','clothes'])].filter(k=>!k||allowed(k)).slice(0,5);
+    return form('萬物相機',()=>h`<div class="dlCamera dlEntry">
+      <div class="dlGuide"><img src="${artSrc(allowed(hint)?hint:'')}" alt=""><div aria-live="polite"><strong>拍照或匯入</strong><small>也能貼上圖片或文字</small></div><span class="dlStage">1 / 2</span></div>
       <div class="dlFiles bkField">
-        ${[['shot','拍照','camera','image/*'],['doc','相片或文件','paper',R.accepts]].map(([k,n,i,types])=>h`<label class="bkPick"><input name="${k}" type="file" accept="${types}"${attr('capture',k==='shot'?'environment':null)}><i>${ic(i)}</i><b>${n}</b><em></em></label>`)}
+        ${[['shot','拍照','camera','image/*'],['doc','選檔','paper',R.accepts]].map(([k,n,i,types])=>h`<label class="bkPick"><input aria-label="${n}" name="${k}" type="file" accept="${types}"${attr('capture',k==='shot'?'environment':null)}><i>${ic(i)}</i><b>${n}</b><em></em></label>`)}
+        ${allowed('barcode')?h`<button type="button" data-a="dlScan">${ic('scan')}<b>掃條碼</b></button>`:''}
       </div>
-      ${select('kind','想用在哪裡',[['','自動判斷'],...choices().map(k=>[k,kinds[k][0]])],allowed(hint)?hint:'')}
-      ${row(allowed('barcode')?btn('dlScan','掃商品碼','s sm','scan'):'',V.vision()?btn('dlVision','AI 看圖','s sm','spark'):'')}
-      ${area('raw','或貼上文字','','收據、運單號、公告…',6000,3)}
+      <div class="dlChosen" hidden>${ic('paper')}<b dir="auto"></b><small></small><button class="dlClear" type="button" title="移除檔案" aria-label="移除檔案">${ic('x')}</button></div>
+      <div class="dlPicker">
+       ${select('kind','整理到',[['','自動判斷'],...choices().map(k=>[k,kinds[k][0]])],allowed(hint)?hint:'')}
+       <div class="dlChips" role="group" aria-label="常用類別">${fast.map(item=>h`<button type="button" data-use="${item}">${item?({fridge:'食材',receipt:'收據',parcel:'包裹',notice:'公告',flight:'機票',clothes:'衣物',medicine:'藥品',menu:'菜單',furniture:'家具',skin:'護膚',note:'筆記',appliance:'家電'})[item]||kinds[item][0]:'自動'}</button>`)}</div>
+      </div>
+      ${area('raw','貼上文字','','收據、運單號、公告…',6000,3)}
+      <fieldset class="dlSource" hidden><legend>要辨識哪一份？</legend>
+        <label><input type="radio" name="origin" value="text" checked>貼上的文字</label><label><input type="radio" name="origin" value="file">選取的檔案</label>
+      </fieldset>
       <details class="trExtra"><summary>文字辨識設定</summary>
         ${select('lang','圖片文字語言',R.languages,'chi_tra+eng')}
         ${check('sparse','分散的標籤文字',true)}${check('ocr','掃描版 PDF，最多六頁')}
       </details>
-      ${quiet(V.vision()?'預設在本機辨識，AI 另詢問':'本機辨識，連上 AI 後可看圖','lock')}
-      <span class="dlRead" role="status"></span>
-      </div>`,async(v,f,o)=>{
-        const file=take(f),raw=clip(v.raw,6000),hint=allowed(v.kind)?v.kind:'';
+      <div class="dlPrivacy">${ic('lock')}<span>${V.vision()?'只在你同意後傳給 AI':'本機辨識，連上 AI 後可看圖'}</span>
+       ${V.vision()?h`<button type="button" data-a="dlVision">${ic('spark')} AI 看圖</button>`:''}</div>
+      </div>
+      <div class="dlWait" hidden><span class="dlRead" role="status"></span><button type="button" class="dlStop">取消辨識</button></div>`,async(v,f,o)=>{
+        const file=take(f),raw=usingText(f)?clip(v.raw,6000):'',hint=allowed(v.kind)?v.kind:'';
         if(!file&&!raw)throw Error('請選擇檔案或貼上文字');
+        const ctl=o.read=new AbortController();
         const status=s=>{if(!o.closed)f.querySelector('.dlRead').textContent=s};
-        const active=()=>!o.closed&&o===Sheet.top()&&!document.hidden&&enabled('dayLens')&&!window.BluuShell?.covered;
-        const read=f.querySelector('.dlCamera');
-        read.inert=true;
+        const active=()=>!o.closed&&!ctl.signal.aborted&&o===Sheet.top()&&!document.hidden&&enabled('dayLens')&&!window.BluuShell?.covered;
+        const read=f.querySelector('.dlCamera'),wait=f.querySelector('.dlWait');
         try{
           let data='',empty='';
-          if(file){
+          if(file&&!raw){
+            read.inert=true;wait.hidden=false;wait.scrollIntoView({block:'nearest'});
             status('本機讀取中…');
-            if(file.type.startsWith('image/')&&hint==='barcode'){
+            if(isImage(file)&&hint==='barcode'){
               const code=await BluuCodes.fromFile(file,true);
               if(!codeTest(code))throw Error('未找到可用商品碼');
               data=code
-            }else if(!raw){
+            }else{
               try{data=await R.read(file,{lang:v.lang,sparse:!!v.sparse,ocr:!!v.ocr,signal:ctl.signal,status})}
-              catch(err){if(!file.type.startsWith('image/')||file.size>25*1024*1024||ctl.signal.aborted)throw err;empty='無法辨識文字，請手動填寫'}
+              catch(err){if(!isImage(file)||file.size>25*1024*1024||ctl.signal.aborted)throw err;empty='無法辨識文字，請手動填寫'}
               if(!data.trim()&&!empty)empty='圖片沒有文字，可自行填寫'
             }
           }
           if(!active())return;
-          const value=words([raw,data],'\n');
-          if(!value&&!file?.type.startsWith('image/'))throw Error('檔案沒有文字');
+          const value=raw||data.trim();
+          if(!value&&!isImage(file))throw Error('檔案沒有文字');
           review(value,hint,file,false,empty)
-        }finally{read.inert=false;status('')}
+        }finally{o.read=null;read.inert=false;wait.hidden=true;status('')}
       },{protected:true,button:'本機辨識',icon:'scan',after:(f,o)=>{
-         if(o.setup)return;o.setup=true;
-         for(const [key,peer] of [['doc','shot'],['shot','doc']]){
-            f.elements[key].addEventListener('change',()=>{
-              if(!f.elements[key].files.length)return;
-              const el=f.elements[peer],parent=el.closest('.bkPick');el.value='';
-              parent.querySelector('b').textContent=peer==='shot'?'拍照':'相片或文件';
-              parent.querySelector('img')?.remove();parent.querySelector('em').textContent='';parent.classList.remove('selected')
-            })
-         }
-      },onClose:()=>ctl.abort()})
+         if(!o.setup){o.setup=true;inputHooks(f,o)}
+         decorate(f)
+      },onClose:o=>{o.clip?.abort();o.read?.abort()}})
  }
  ACTS.dyLens=hint=>open(typeof hint==='string'?hint:'');
  return {open,review,allowed,guess,extract,measures,choices,foods,kinds}

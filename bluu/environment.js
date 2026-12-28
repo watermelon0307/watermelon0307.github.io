@@ -238,7 +238,7 @@ const BluuAir=window.BluuAir=(()=>{
  ACTS.envCity=()=>X.query(null);
  ACTS.envTab=t=>{if(Object.hasOwn(ordered,t)){state.view=t;state.limit=16;state.day='';refresh()}};
  ACTS.envNew=t=>{if(tags.slice(0,-1).includes(t))edit('',{tag:t})};
- ACTS.envDay=d=>{state.day=T.date(d)&&state.day!==d?d:'';state.limit=16;refresh()};
+ ACTS.envDay=d=>{state.day=T.date(d)&&state.day!==d?d:'';if(state.day)state.month=d;state.limit=16;refresh()};
  ACTS.envMonth=n=>{state.month=C.shiftMonth(state.month||today(),n);state.day=+n?'':today();refresh()};
  ACTS.envFilter=(v,key)=>{if(['filter','where'].includes(key)){state[key]=v;state.limit=16;state.day='';refresh()}};
  ACTS.envRange=v=>{if([7,30,90].includes(+v))state.range=+v;refresh()};

@@ -44,16 +44,22 @@
  };
  const tabBar=k=>U.tabs([['am','早晨','sun'],['pm','晚間','moon']],k,'skPlan','skPlanTabs');
  const content=(k,small=false)=>{
-    const list=stepsFor(k),status=completed(k);
+    const list=stepsFor(k),allowed=!Health.hidden('skin'),locked=Vault.locked('skin');
+    const status=!allowed||locked||BluuView.withheld()?null:completed(k);
+    const count=status?list.reduce((n,x)=>n+Number(status.has(x.id)),0):0;
+    const hasNext=status&&count<list.length;
     return h`<div class="skRoutine">
-       ${(small?list.slice(0,4):list).map((x,i)=>stepRow(x,i,list,k,status.has(x.id),small))}
-       ${small&&list.length>4?btn(route('plan'),'另有 '+(list.length-4)+' 個步驟','g sm','right'):''}
-       ${!list.length?h`<div class="skNoDiary">${img(k==='am'?'hm_sun':'hm_jar')}
-         <div><b>安排${labels[k]}照護</b><p>選用熟悉的產品，或先記一個簡單的步驟。</p></div></div>`:''}
-       ${row(btn('skStepForm:'+k,'新增步驟',list.length?'s sm':'sm','plus'),small&&list.length?'':btn('skDraft:'+k,'整理草稿','s sm','spark'),list.length?btn('skDone:'+k,'記下做過的步驟','sm','check'):'')}
+       ${list.length&&status?h`<div class="scProgress">${K.progress(count,list.length,'今日已記錄步驟')}
+         <span>已記錄 ${count} / ${list.length}</span></div>`:''}
+       ${(small?list.slice(0,3):list).map((x,i)=>stepRow(x,i,list,k,status?.has(x.id),small))}
+       ${small&&list.length>3?btn(route('plan'),'再看 '+(list.length-3)+' 個步驟','g sm','right'):''}
+       ${!list.length?h`<div class="scEmpty">${img(k==='am'?'hm_sun':'hm_jar')}
+         <div><b>安排${labels[k]}照護</b><small>從自己熟悉的步驟開始</small></div></div>`:''}
+       ${list.length&&allowed?row(btn('skWalk:'+k,hasNext&&count?'繼續照護':'逐步查看','sm','play'),btn('skDone:'+k,'記錄步驟','s sm','check')):''}
+       ${small&&list.length?'':row(btn('skStepForm:'+k,'新增步驟',list.length?'s sm':'sm','plus'),btn('skDraft:'+k,'整理草稿','s sm','spark'))}
      </div>`
  };
- const overview=()=>h`${head2('我的照護流程',route('plan'),'編輯流程')}${tabBar(B.morning())}${content(B.morning(),true)}`;
+ const overview=()=>h`<div class="scTitle">${head2('我的照護',route('plan'),'編輯流程')}${tabBar(B.morning())}</div>${content(B.morning(),true)}`;
  const edit=(k,id)=>{
    if(!Object.hasOwn(labels,k))return;
    const src=read(k),items=src?.steps||[],before=items.find(x=>x.id===id);
@@ -83,12 +89,12 @@
  ACTS.skPlan=k=>{if(Object.hasOwn(labels,k)){state.morning=k;UI.render()}};
  const snapshot=x=>({id:x.id,n:x.n,ref:x.ref||''});
  const used=x=>({id:x.id,n:x.n,brand:x.brand||'',spec:x.spec||'',kind:kindOf(x)});
- const use=(k)=>guard(()=>{
+ const use=(k,selectedIds=new Set())=>guard(()=>{
     const src=read(k),list=src?.steps||[],checked=completed(k);
     if(!list.length)return;
     form('記下'+labels[k]+'照護',()=>h`
       ${quiet('只勾選做過的步驟，不會扣庫存','book')}
-      ${list.map(x=>check('pick',text(x.n,get(x.ref)?.n,checked.has(x.id)?'今日已有紀錄':''),false,x.id))}
+      ${list.map(x=>check('pick',text(x.n,get(x.ref)?.n,checked.has(x.id)?'今日已有紀錄':''),selectedIds.has(x.id),x.id))}
       ${C.dt()}${input('value','感受或摘要','','text',{maxlength:200})}
       ${C.free(null,'其他觀察')}
       `,async(v,f,o)=>{
@@ -102,7 +108,65 @@
         state.date=v.d;done();savedMark()
       },{protected:true,button:'確認儲存'})
  });
- ACTS.skDone=use;
+ ACTS.skDone=k=>use(k);
+ // A walk-through is a temporary selection, not a diary or stock change.
+ // Confirm against the same plan, products and day before copying any picks.
+ ACTS.skWalk=k=>{
+   if(!Object.hasOwn(labels,k)||Health.hidden('skin'))return;
+   guard(()=>{
+      const src=read(k),list=src?.steps;if(!list?.length)return;
+      const products=list.map(x=>get(x.ref)),day=today(),logged=completed(k,day);
+      const start=list.findIndex(x=>!logged.has(x.id));
+      const o={title:labels[k]+'照護',protected:true,skinWalk:true,src,products,k,day,list,
+        n:Math.max(0,start),selected:new Set(),body:()=>{
+          const x=list[o.n],p=products[o.n],tip=x.ref?checkStock(p):'';
+          return h`<div class="scWalk">
+             <small role="status">步驟 ${o.n+1} / ${list.length} ・ 已選 ${o.selected.size} 項</small>
+             ${K.progress(o.n+1,list.length,'照護步驟')}
+             ${p?tiny(p):img(k==='am'?'dy_dresser':'dy_foam')}
+             <h2>${x.n}</h2>
+             ${p?h`<p>${text(p.brand,p.n)}</p>`:''}
+             ${x.detail?h`<div>${x.detail}</div>`:''}
+             ${tip?quiet(tip):''}
+             ${logged.has(x.id)?quiet('今天已有這一步的紀錄','check'):''}
+             <div class="scChoose">
+               <button data-a="skPick" aria-pressed="${o.selected.has(x.id)}">
+                 ${ic(o.selected.has(x.id)?'check':'plus')}${o.selected.has(x.id)?'已選入，點此取消':'這一步做過了'}</button>
+               ${p?icoBtn('skInfo:'+p.id,'info','查看產品'):''}
+             </div>
+             <small>確認儲存後才會寫入日誌</small>
+          </div>`
+        },foot:()=>h`<div class="scTurn">
+          <button class="btn s sm" data-a="skTurn:-1" ${attr('disabled',!o.n)}>${ic('left')}上一步</button>
+          ${o.n<list.length-1?btn('skTurn:1','下一步','s sm','right'):''}
+          <button class="btn sm" data-a="skReview" ${attr('disabled',!o.selected.size)}>核對 ${o.selected.size} 項</button>
+        </div>`};
+      Sheet.open(o)
+   })
+ };
+ const activeWalk=()=>{
+    const o=Sheet.top();
+    if(!o?.skinWalk||!C.active(o,'skin'))return;
+    if(o.src!==read(o.k)||Health.hidden('skin')||o.day!==today()||o.list.some((x,i)=>get(x.ref)!==o.products[i])){
+      Sheet.close();UI.render();toast('日期或流程已變更，請重新開啟');return
+    }
+    return o
+ };
+ ACTS.skPick=()=>{
+   const o=activeWalk();if(!o)return;
+   const id=o.list[o.n].id;
+   if(o.selected.has(id))o.selected.delete(id);else o.selected.add(id);
+   Sheet.refresh();$('#modal [data-a=skPick]')?.focus({preventScroll:true})
+ };
+ ACTS.skTurn=step=>{
+   const o=activeWalk();if(!o||Math.abs(+step)!==1||!o.list[o.n+ +step])return;
+   o.n+=+step;Sheet.refresh();$('#modal .body').scrollTop=0;
+   $('#modal [data-a=skPick]')?.focus({preventScroll:true})
+ };
+ ACTS.skReview=()=>{
+   const o=activeWalk();if(!o||!o.selected.size)return;
+   use(o.k,o.selected)
+ };
  const bases={am:[['清潔','卸妝清潔'],['保濕','乳霜'],['白天防護','防曬']],pm:[['清潔','卸妝清潔'],['保濕','乳霜']]};
  const prepare=k=>{
     const before=stepsFor(k),choices=[];

@@ -99,12 +99,21 @@ const BluuApps=window.BluuApps=(()=>{
   }
   const target=$('#nav');if(target.getAttribute('aria-label')!=='主要功能')target.setAttribute('aria-label','主要功能');
   const stamp=id+':'+list.join(',');
-  if(target.dataset.view===stamp&&target.firstElementChild?.dataset.a==='go:'+list[0]&&target.childElementCount===5)return;
+  if(target.childElementCount===5&&list.every((key,i)=>target.children[i].dataset.nav===key)){
+   // Keep native focus, long presses and any active icon spring intact.
+   if(target.dataset.view===stamp)return;
+   target.dataset.view=stamp;
+   for(const b of target.children){
+     if(b.dataset.nav===id)b.setAttribute('aria-current','page');
+     else if(b.hasAttribute('aria-current'))b.removeAttribute('aria-current')
+   }
+   return
+  }
   target.dataset.view=stamp;
   const hold=holdTarget(list);
   target.innerHTML=val(list.map(key=>{
    const [n,i,r,s]=routes[key],act='go:'+(r||key)+(s?':'+s:'');
-   return h`<button data-a="${act}"${K.attr('aria-current',id===key?'page':null)}${key===hold?h` data-quick-add title="長按快速紀錄" aria-description="長按開啟快速紀錄" aria-keyshortcuts="Control+Shift+L Meta+Shift+L"`:''}>${ic(i)}<span>${classic&&key==='house'?'小屋':n}</span></button>`
+   return h`<button data-nav="${key}" data-a="${act}"${K.attr('aria-current',id===key?'page':null)}${key===hold?h` data-quick-add title="長按快速紀錄" aria-description="長按開啟快速紀錄" aria-keyshortcuts="Control+Shift+L Meta+Shift+L"`:''}>${BluuView.tabIcon(key,i)}<span>${classic&&key==='house'?'小屋':n}</span></button>`
   }))
  }
  // Directory links remain available on the desktop. They must not appear
@@ -247,23 +256,189 @@ const BluuApps=window.BluuApps=(()=>{
   ${jump('hmToolTags','hmTag','快捷標籤','掃描 QR 或感應 NFC')}
   ${head2('工具圖示')}<div class="chips">${[['clay','布嚕黏土'],['line','細線'],['tiny','迷你方塊']].map(([k,n])=>chip('apIcon:'+k,n,DB.pref('appIcon','clay')===k))}</div>`});
  ACTS.apIcon=k=>{DB.setPref('appIcon',k);UI.render();Sheet.refresh()};
- function buttons(list,key){
-  return list.map((k,i)=>h`<div class="apSlot"><b>${i+1}</b>${ic(key==='nav'?routes[k][1]:data.get(k)?.icon)}<span>${key==='nav'?routes[k][0]:data.get(k).n}</span>${icoBtn('apShift:'+i+':-1','up','前移')}${icoBtn('apShift:'+i+':1','down','後移')}${icoBtn('apShift:'+i+':x','x','移除')}</div>`)
+ // The picker edits a draft. A replacement never displaces a pinned
+ // tool until the user chooses a slot and applies the new arrangement.
+ const candidate=(key,id)=>key==='nav'?Object.hasOwn(routes,id)&&!hidden(belongs(id)):launchable(id);
+ function customize(key,pin){
+   const nav=key==='nav',picks=[...(nav?bar():shortcuts())],n=nav?5:8;
+   const o={title:nav?'五項導覽':'快捷應用',key,picks,n,picker:true,
+     nav,q:'',group:-1,limit:12,index:-1,replace:'',
+     body:()=>h`<div class="vwPick">
+       ${nav?h`<div class="vwPresets">${Object.entries({life:'生活',health:'健康',classic:'運動與廚房'}).map(([k,v])=>btn('apPreset:'+k,v,'sm s'))}</div>`:''}
+       <div class="vwTray">${tray(o)}</div>
+       ${nav?'':h`<label class="vwFind">${ic('search')}<input id="vwPickSearch" type="search" autocomplete="off" enterkeyhint="search" maxlength="64" placeholder="搜尋工具或用途" aria-label="搜尋工具或用途" value="${o.q}"/>
+         <button type="button" data-a="vwPickClear" aria-label="清除搜尋" ${o.q?'':new Raw('hidden')}>${ic('x')}</button></label>
+         <div class="vwPickGroups" role="group" aria-label="工具分類">
+          ${[-1,...show()].map(g=>chip('vwPickGroup:'+g,g===-1?'全部':groups[g],o.group===g))}
+         </div>`}
+       <div class="vwPickList">${choices(o)}</div>
+     </div>`,
+     after:m=>wirePicker(o,m),
+     foot:()=>h`${nav?btn('close','取消','s'):btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
+   if(!nav&&pin&&candidate(key,pin)){
+     if(picks.includes(pin))o.index=picks.indexOf(pin);
+     else if(picks.length<n){picks.push(pin);o.index=picks.length-1}
+     else o.replace=pin
+   }
+   Sheet.open(o)
  }
- function customize(key){
-  const is=key==='nav',available=is?Object.keys(routes).filter(k=>!hidden(belongs(k))):[...data.keys()].filter(launchable);
-  const dlg={title:is?'五項導覽':'快捷應用',picks:[...(is?bar():shortcuts())],n:is?5:8,key,body:()=>h`
-   ${is?K.row(btn('apPreset:life','生活版','sm s'),btn('apPreset:health','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選 1 至 8 個工具，上下移動排序')}
-   ${is&&dlg.picks.length?K.quiet('長按「'+routes[holdTarget(dlg.picks)][0]+'」可快速紀錄'):''}
-   ${buttons(dlg.picks,key)}<div class="chips apChoices">${available.filter(k=>!dlg.picks.includes(k)).map(k=>chip('apAdd:'+k,is?routes[k][0]:data.get(k).n,false))}</div>`,
-   foot:()=>h`${is?'':btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
-  Sheet.open(dlg)
+ const nameOf=(o,k)=>o.nav?routes[k][0]:data.get(k)?.n||'';
+ const imageOf=(o,k)=>o.nav?BluuView.tabIcon(k,routes[k][1]):art(data.get(k));
+ const tray=o=>{
+   const {index:i,picks,nav,replace}=o,selected=picks[i];
+   const row=(a,icon,n,off=false)=>h`<button class="ico" data-a="${a}" title="${n}" aria-label="${n}" ${off?new Raw('disabled'):''}>${ic(icon)}</button>`;
+   return h`<div class="vwCount"><b>${nav?'導覽順序':'首頁預覽'}</b>
+      <span role="status">${replace?'點選要替換的位置':selected?'已選擇 '+nameOf(o,selected):'拖曳排序，點選可更換'}</span>
+      <strong>${picks.length} / ${o.n}</strong></div>
+    <div role="group" aria-label="已選工具" class="vwSlotsGrid ${nav?'vwFive':''}">
+     ${picks.map((k,j)=>h`<button class="apSlot" data-pos="${j}" data-a="vwPickSlot:${j}" aria-pressed="${i===j}" aria-label="${j+1} ${nameOf(o,k)}" title="${nameOf(o,k)}">
+       ${imageOf(o,k)}<span>${nav?nameOf(o,k):BluuDesk.label(k)}</span></button>`)}
+     ${Array.from({length:o.n-picks.length},()=>h`<i aria-hidden="true">${ic('plus')}</i>`)}
+    </div>
+    <div class="vwPickOps">
+     ${replace?h`${imageOf(o,replace)}<strong>換入${nameOf(o,replace)}</strong>${btn('vwPickSlot:-1','取消替換','s sm')}`:
+       selected?h`<strong>${nameOf(o,selected)}</strong>
+         ${row('apShift:'+i+':-1','left','前移',i===0)}${row('apShift:'+i+':1','right','後移',i===picks.length-1)}
+         ${btn('apShift:'+i+':x','移除','s sm','x')}${row('vwPickSlot:-1','check','結束選取')}`:
+       nav&&picks.length?h`${ic('time')}長按「${routes[holdTarget(picks)][0]}」可快速紀錄`:picks.length===o.n?'下方選工具，再點位置替換':'點選下方工具加入'}
+    </div>`
+ };
+ const choices=o=>{
+   const list=o.nav?Object.keys(routes):o.q.trim()?findTools(o.q.trim()).map(x=>x.id):[...data.keys()];
+   const ids=list.filter(k=>candidate(o.key,k)&&!o.picks.includes(k)&&(o.group<0||folder(k)===o.group));
+   return h`<div class="vwPickOptions">${ids.slice(0,o.limit).map(k=>h`<button data-a="apAdd:${k}" title="${nameOf(o,k)}" aria-pressed="${o.replace===k}">
+        ${imageOf(o,k)}<span>${nameOf(o,k)}</span>${ic(o.index!==-1||o.picks.length===o.n?'right':'plus')}
+      </button>`)}</div>
+     ${ids.length>o.limit?btn('vwPickMore','顯示更多 · '+(ids.length-o.limit),'s wide sm','vCaret'):ids.length?'':h`<div class="vwNoTools" role="status">${K.quiet('沒有其他符合的工具')}${o.group>=0||o.q?btn('vwPickClear','清除篩選','s sm'):''}</div>`}`
+ };
+ const picker=()=>Sheet.top()?.picker?Sheet.top():null;
+ const showOptions=(o)=>{
+   const root=$('#modal .vwPickList');if(!root||o!==picker())return;
+   root.innerHTML=val(choices(o));
+   const clear=$('#modal [data-a=vwPickClear]');if(clear)clear.hidden=!o.q
+ };
+ function redraw(o,focus=''){
+   if(o!==picker())return;
+   const prev=Sheet.bookmark(),b=$('#modal .body');
+   $('.vwTray',b).innerHTML=val(tray(o));
+   showOptions(o);
+   if(focus&&$(focus,b))$(focus,b).focus({preventScroll:true});
+   else if(!b.contains(document.activeElement)&&prev)Sheet.restore($('#modal .panel'),prev);
+   b.scrollTop=0
  }
- ACTS.apIsland=()=>customize('island');ACTS.apNavigation=()=>customize('nav');
- ACTS.apPreset=k=>{Sheet.top().picks=[...(k==='reset'?BluuSpace.def('island').filter(launchable):bar(presets[k]))];Sheet.refresh()};
- ACTS.apAdd=k=>{const {picks,n}=Sheet.top();if(picks.length>=n)return toast('可以先移除一個，再加入新的工具。');if(!picks.includes(k))picks.push(k);Sheet.refresh()};
- ACTS.apSave=()=>{const {picks,key}=Sheet.top();if(key==='nav'&&picks.length!==5||!picks.length)return toast('請選擇'+(key==='nav'?'五個入口':'至少一個工具'));BluuSpace.set(key==='nav'?'nav2':'island',picks);Sheet.closeAll(true);UI.render();toast('已更新')};
- ACTS.apShift=(i,t)=>{const {picks:l}=Sheet.top();if(t==='x')l.splice(+i,1);else{const j=clamp(+i+(+t),0,l.length-1);[l[i],l[j]]=[l[j],l[i]]}Sheet.refresh()};
+ function swapPick(o,from,to){
+   if(!o.picks[from]||!o.picks[to])return;
+   o.picks.splice(to,0,o.picks.splice(from,1)[0]);o.index=to;o.replace='';
+   redraw(o,'[data-pos="'+to+'"]')
+ }
+ function wirePicker(o,m){
+    const el=$('.vwPick',m),field=$('#vwPickSearch',m);
+    field?.addEventListener('input',()=>{
+      if(picker()!==o)return;
+      o.q=field.value;o.limit=12;showOptions(o)
+    });
+    field?.addEventListener('keydown',e=>{
+      if(e.key!=='Enter'||e.isComposing)return;
+      e.preventDefault();$('.vwPickOptions button',el)?.focus()
+    });
+    let drag,block=false;
+    const cancel=()=>{
+      if(!drag)return;
+      drag.item.classList.remove('vwDragging');
+      drag.over?.classList.remove('vwTarget');drag=null
+    };
+    el.addEventListener('pointerdown',e=>{
+      block=false;
+      const item=e.target.closest('[data-pos]');
+      if(!item||!e.isPrimary||e.button!==0||o.replace)return;
+      drag={item,id:e.pointerId,x:e.clientX,y:e.clientY};
+      item.setPointerCapture?.(e.pointerId)
+    });
+    el.addEventListener('pointermove',e=>{
+      if(!drag||drag.id!==e.pointerId)return;
+      if(!block&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<7)return;
+      block=true;drag.item.classList.add('vwDragging');
+      drag.over?.classList.remove('vwTarget');
+      const to=document.elementFromPoint(e.clientX,e.clientY)?.closest('.vwSlotsGrid [data-pos]');
+      drag.over=to&&to!==drag.item&&el.contains(to)?to:null;
+      drag.over?.classList.add('vwTarget')
+    });
+    el.addEventListener('pointerup',e=>{
+      if(!drag||e.pointerId!==drag.id)return;
+      const {item,over}=drag;cancel();
+      if(over)swapPick(o,+item.dataset.pos,+over.dataset.pos)
+    });
+    for(const name of ['lostpointercapture','pointercancel'])el.addEventListener(name,cancel);
+    el.addEventListener('dragstart',e=>e.preventDefault());
+    el.addEventListener('click',e=>{
+      if(!block||!e.detail)return;
+      block=false;e.stopImmediatePropagation();e.preventDefault()
+    },true);
+    el.addEventListener('keydown',e=>{
+      const item=e.target.closest('[data-pos]');if(!item)return;
+      const cols=o.nav?5:4;
+      const delta={ArrowLeft:-1,ArrowRight:1,ArrowDown:cols,ArrowUp:-cols}[e.key];
+      if(!delta)return;
+      const a=+item.dataset.pos,b=a+delta;
+      e.preventDefault();if(!o.picks[b])return;
+      if(e.altKey||e.shiftKey)swapPick(o,a,b);
+      else $('[data-pos="'+b+'"]',el).focus()
+    })
+ }
+ ACTS.apIsland=k=>customize('island',typeof k==='string'?k:'');
+ ACTS.apNavigation=()=>customize('nav');
+ ACTS.vwPickGroup=g=>{
+   const o=picker();if(!o||o.nav)return;
+   o.group=+g;o.limit=12;
+   for(const b of $$('.vwPickGroups button'))b.setAttribute('aria-pressed',String(b.dataset.a==='vwPickGroup:'+g));
+   showOptions(o)
+ };
+ ACTS.vwPickMore=()=>{
+   const o=picker();if(!o)return;
+   const n=o.limit;o.limit+=24;showOptions(o);
+   $$('.vwPickOptions button')[n]?.focus({preventScroll:true})
+ };
+ ACTS.vwPickClear=()=>{
+   const o=picker();if(!o||o.nav)return;
+   const field=$('#vwPickSearch');field.value=o.q='';ACTS.vwPickGroup(-1);field.focus({preventScroll:true})
+ };
+ ACTS.apPreset=k=>{
+   const o=picker();if(!o)return;
+   if(o.nav?!Object.hasOwn(presets,k):k!=='reset')return;
+   o.picks=[...(o.nav?bar(presets[k]):BluuSpace.def('island').filter(launchable))];
+   Object.assign(o,{index:-1,replace:'',q:'',limit:12,group:-1});
+   Sheet.refresh();$('#modal .body').scrollTop=0
+ };
+ ACTS.vwPickSlot=p=>{
+   const o=picker();if(!o)return;
+   const i=+p;
+   if(i>=0&&!o.picks[i])return;
+   if(o.replace&&i>=0){o.picks[i]=o.replace;o.index=-1}
+   else o.index=i===o.index?-1:i;
+   o.replace='';redraw(o,'[data-pos="'+(i>=0?i:0)+'"]')
+ };
+ ACTS.apAdd=k=>{
+   const o=picker();if(!o||!candidate(o.key,k)||o.picks.includes(k))return;
+   if(o.picks[o.index]){o.picks[o.index]=k;o.index=-1;o.replace=''}
+   else if(o.picks.length>=o.n)o.replace=o.replace===k?'':k;
+   else o.picks.push(k);
+   redraw(o,'[data-pos="'+Math.max(0,o.picks.indexOf(k))+'"]')
+ };
+ ACTS.apSave=()=>{
+   const o=picker();if(!o)return;
+   const {key,picks,n,replace}=o;
+   if(replace)return toast('請先選擇替換位置');
+   if(o.nav&&picks.length!==5||picks.length<1||picks.length>n)return toast('請選擇'+(o.nav?'五個入口':'至少一個工具'));
+   if(picks.some(k=>!candidate(key,k))||new Set(picks).size!==picks.length)return toast('工具已變更，請重新開啟');
+   BluuSpace.set(o.nav?'nav2':'island',picks.slice());Sheet.closeAll(true);UI.render();toast('已更新')
+ };
+ ACTS.apShift=(i,t)=>{
+   const o=picker();if(!o||!o.picks[+i])return;
+   if(t==='x'){
+     o.picks.splice(+i,1);o.index=-1;o.replace='';
+     redraw(o,'[data-pos="'+Math.min(+i,o.picks.length-1)+'"]')
+   }else swapPick(o,+i,clamp(+i+Number(t),0,o.picks.length-1))
+ };
  const cards={travel:()=>{
   const p=T.list().find(x=>!x.archived&&x.end>=today());
   return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump(BluuJournal.aiAvailable()?'trNewAI':'trNew','plane',BluuJournal.aiAvailable()?'AI 安排行程':'開始一趟旅行','安排景點、行李與預算')}`

@@ -5,18 +5,19 @@ const TableToys=window.TableToys=(()=>{
  const legacy={egg:'egg',tomato:'tomato',carrot:'carrot',broccoli:'broccoli',lettuce:'leaf',salt:'salt',milk:'milk'};
  const ink={水果:'berry',蔬菜:'forest',藻類:'rain',魚肉水產:'rain',香草:'forest',堅果種子:'winter'};
  const byFood=new Map(),byDish=new Map(),keys=new Map();
- function register(add){
+ function register(add,index){
+   byFood.clear();byDish.clear();keys.clear();
    // Keep the original keys, codes, awards and favourites for the first
    // seven shelf toys. Their new models have a separate lazy asset key.
    for(const [id,old] of Object.entries(legacy)){
-      const e=BluuBook.byId.get(old);
+      const e=index.get(old);
       if(e)addPlant(Pantry.get(id),e)
    }
    for(const d of Pantry.rows){
      if(byFood.has(d.id))continue;
      const id='produce_'+d.id;
      add('ingredient',id,d.n,ink[d.cat]||'cheese');
-     addPlant(d,BluuBook.byId.get(id))
+     addPlant(d,index.get(id))
    }
    for(const d of BluuTheaterBook.list){
      const id='feast_'+d.id,n=d.i===10?'啤酒鴨（無酒精高湯版）':d.title,cat='中華料理';
@@ -38,14 +39,17 @@ const TableToys=window.TableToys=(()=>{
    for(const study of [0,1,2])keys.set(model+(study?'_'+study:''),{ingredient:d.id,study})
  }
  function art(id){
+   BluuBook.init();
    const x=keys.get(id);
    return x?.dish?'img/feast/'+x.dish+'.webp':x?.ingredient?Pantry.picture(x.ingredient):'img/toys/'+id+'.webp'
  }
  function placedKey(slot){
+   BluuBook.init();
    const row=keys.get(slot);
    return row?.ingredient?byFood.get(row.ingredient):slot
  }
  function placedLabel(slot){
+   BluuBook.init();
    const r=keys.get(slot),n=BluuBook.byId.get(placedKey(slot))?.name;
    return !n?'空位':r?.study?n+' · '+window.BluuCutGuide.table[r.ingredient][r.study===1?'section':'slice']:n
  }
@@ -57,6 +61,7 @@ const TableToys=window.TableToys=(()=>{
  let pendingPlate=false,retryAfter=0;
  function ensure(slot){
    if(!slot||BluuStudio.items.has(slot))return;
+   BluuBook.init();
    const spec=keys.get(slot);
    // A saved prop can be in the room before the first visit to the gallery.
    // Don't delay BLUU, interrupt the scene or retry on every animation frame.
@@ -122,6 +127,7 @@ const TableToys=window.TableToys=(()=>{
     if(v.study&&Stage.ok)ACTS.bookStudy(v.study)
  }
  function keep(type,key){
+   BluuBook.init();
    const id=(type==='dish'?byDish:byFood).get(key);
    if(id&&BluuBook.byId.has(id))Album.earn(id,type==='dish'?'料理劇場':'食材大全')
  }
@@ -147,6 +153,7 @@ const TableToys=window.TableToys=(()=>{
    const p=$('#bookCutNote');if(p)p.textContent=note(e)
  };
  ACTS.bookKitchen=open;ACTS.tableBack=back;
- return {register,returnToDish,placedKey,placedLabel,keys,byFood,byDish,art,model,ensure,angle,detail,keep,route,back,
+ return {register,returnToDish,placedKey,placedLabel,
+    get keys(){BluuBook.init();return keys},get byFood(){BluuBook.init();return byFood},get byDish(){BluuBook.init();return byDish},art,model,ensure,angle,detail,keep,route,back,
     get visit(){return visit&&BluuBook.byId.get(visit.id)}}
 })();

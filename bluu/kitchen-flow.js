@@ -19,9 +19,9 @@ const BluuKitchen=window.BluuKitchen=(()=>{
  };
  const precise=q=>Math.round(q*1e6)/1e6;
  const round=q=>Math.round(q*1000)/1000;
- const code=x=>JSON.stringify([food(x.n),unit(x.u)[0]]);
+ const code=(foodId,measure)=>JSON.stringify([foodId,measure]);
  const known=x=>x?.q>0&&!!x.u&&x.u!=='適量'&&Number.isFinite(+x.q);
- const stamp=w=>[w,today(),DB.useDemo,DB.pref('people',0),...['shop','fridge','plan','mine'].map(k=>DB.version(k)),JSON.stringify(DB.pref('allergy',[]))].join('/');
+ const stamp=(w,day=today())=>[w,day,DB.useDemo,DB.pref('people',0),...['shop','fridge','plan','mine'].map(k=>DB.version(k)),JSON.stringify(DB.pref('allergy',[]))].join('/');
  const week=w=>T.date(w)?w:monday();
  let cached=null;
  const source=(k,id)=>DB.isDemo(k,id)?undefined:DB.get(k,id);
@@ -31,10 +31,10 @@ const BluuKitchen=window.BluuKitchen=(()=>{
     const o=p?.['portion_'+s];if(!o||o.name!==p[s]||!(o.count>0&&o.count<=12))return null;
     const r=getRecipe(o.recipe);return r?.n===o.name?{r,count:+o.count}:null
  }
- function names(w){
+ function names(w,day){
     const items=[],unknown=[],ready=[];
     for(let i=0;i<7;i++){
-       const d=addDay(w,i);if(d<today())continue;
+       const d=addDay(w,i);if(d<day)continue;
        const p=source('plan',d);
        for(const [s] of SLOT){
           if(!p?.[s])continue;
@@ -53,33 +53,49 @@ const BluuKitchen=window.BluuKitchen=(()=>{
     return {items,unknown,ready}
  }
  function missing(start,single){
-    const w=week(start),key=stamp(w);
+    const w=week(start),day=today(),key=stamp(w,day);
     if(!single&&cached?.key===key)return cached;
-    const {items,unknown,ready}=single?{items:scaled(single,serves(single)),unknown:[],ready:[single]}:names(w),need=new Map(),stock=new Map(),seen=new Set(),unquantified=new Set();
+    const {items,unknown,ready}=single
+      ?{items:scaled(single,serves(single)),unknown:[],ready:[single]}
+      :names(w,day);
+    const need=new Map(),wanted=new Set(),stock=new Map(),seen=new Set(),unquantified=new Set();
     for(const x of items){
-       const id=code(x),a=need.get(id)||{n:x.n,q:0,u:x.u||'',notes:false};
-       if(known(x))a.q+=x.q*unit(x.u)[1];else a.notes=true;
-       need.set(id,a)
+       const foodId=food(x.n),[measure,scale]=unit(x.u),id=code(foodId,measure);
+       const a=need.get(id)||{n:x.n,q:0,u:x.u||'',notes:false,foodId,scale};
+       if(known(x))a.q+=x.q*scale;else a.notes=true;
+       need.set(id,a);
+       wanted.add(foodId)
     }
-    for(const table of ['fridge','shop']){
-      for(const x of DB.all(table)){
-        if(DB.isDemo(table,x.id)||table==='shop'&&x.done||table==='fridge'&&(+x.q<=0||x.exp&&x.exp<today()))continue;
-        const id=food(x.n),key=code(x);
-        seen.add(id);
-        if(!known(x)){unquantified.add(id);continue}
-        stock.set(key,(stock.get(key)||0)+x.q*unit(x.u)[1])
-      }
+    // No plan needs no stock scan. Reuse the fridge's exact identity
+    // buckets. Keep rows without units so they still require confirmation.
+    const count=(x,foodId)=>{
+       seen.add(foodId);
+       if(!known(x)){unquantified.add(foodId);return}
+       const [measure,scale]=unit(x.u),id=code(foodId,measure);
+       stock.set(id,(stock.get(id)||0)+x.q*scale)
+    };
+    if(wanted.size){
+       const {all}=fridgeIndex();
+       for(const foodId of wanted)for(const x of all.get(foodId)||[]){
+          if(DB.isDemo('fridge',x.id)||+x.q<=0||x.exp&&x.exp<day)continue;
+          count(x,foodId)
+       }
+       for(const x of DB.all('shop')){
+          if(x.done||DB.isDemo('shop',x.id))continue;
+          const foodId=food(x.n);
+          if(wanted.has(foodId))count(x,foodId)
+       }
     }
     const list=[],sea=[],checkUnits=[];
     for(const [id,x] of need){
-       const n=food(x.n);
+       const n=x.foodId;
        if(seen.has(n)&&(!stock.has(id)||unquantified.has(n)||!known(x)||x.notes)){
          if(!checkUnits.includes(x.n))checkUnits.push(x.n);
          continue
        }
        const q=precise(x.q-(stock.get(id)||0));
        if(q<=0&&x.q>0)continue;
-       const r={n:x.n,u:x.u,q:Math.max(0,Math.ceil(precise(q/unit(x.u)[1])*1000)/1000)};
+       const r={n:x.n,u:x.u,q:Math.max(0,Math.ceil(precise(q/x.scale)*1000)/1000)};
        (foodOf(x.n).c==='調味'?sea:list).push(r)
     }
     const result={key,w,list,sea,checkUnits,unknown,ready};
@@ -104,8 +120,16 @@ const BluuKitchen=window.BluuKitchen=(()=>{
        if(draft.key!==stamp(draft.w)||DB.outdated()||single&&(count!==serves(r)||avoid(r).length))throw Error('庫存或餐單有變，請重新整理');
        const chosen=items.filter((x,i)=>v['add'+i]);
        if(!chosen.length)throw Error('請先勾選需要的食材');
+       // Match each selection to the first open line in the exact purchase
+       // unit. A converted value can be compared but must not be added as-is.
+       const pending=new Map(chosen.map(item=>[food(item.n),new Map()]));
+       for(const x of DB.all('shop')){
+          if(x.done||DB.isDemo('shop',x.id))continue;
+          const lines=pending.get(food(x.n));
+          if(lines&&!lines.has(x.u))lines.set(x.u,x)
+       }
        const changes=chosen.map((item,i)=>{
-          const prev=DB.all('shop').find(x=>!x.done&&!DB.isDemo('shop',x.id)&&food(x.n)===food(item.n)&&x.u===item.u);
+          const prev=pending.get(food(item.n))?.get(item.u);
           const id=prev?.id||uid('s');
           return ['shop/'+id,prev?{...prev,q:round((+prev.q||0)+item.q)}:{...item,id,p:0,done:0,o:Date.now()+i}]
        });
@@ -126,45 +150,65 @@ const BluuKitchen=window.BluuKitchen=(()=>{
  ACTS.kMissing=w=>offer(week(w));
  ACTS.p2shop=()=>offer(monday());
  ACTS.p2shop2=()=>offer(Pn.w);
+ const boughtTotal=rows=>rows.reduce((sum,x)=>sum+Math.round((+x.p||0)*100),0)/100;
+ ACTS.bsInclude=()=>{
+   const rows=Sheet.top()?.purchaseBatches;
+   if(!rows)return;
+   const selected=rows.filter((x,i)=>$('[name="include'+i+'"]')?.checked);
+   const amount=boughtTotal(selected),cash=$('#bsAmount');
+   if(cash)cash.textContent=BluuBasket.cash(amount);
+   const box=$('[name="led"]');if(box){box.disabled=!amount;box.checked=false}
+   rows.forEach((x,i)=>{
+     const el=$('[name="include'+i+'"]');
+     for(const tag of ['q','z','d'])$('[name="'+tag+i+'"]').disabled=!el.checked
+   })
+ };
  ACTS.sh2f=()=>{
    const rows=DB.all('shop').filter(x=>x.done&&!DB.isDemo('shop',x.id));
    if(!rows.length)return toast('請先勾選實際採買的食材');
-   const total=rows.reduce((amt,x)=>amt+(+x.p||0),0);
+   const total=boughtTotal(rows);
    const stock=DB.version('fridge'),list=DB.version('shop'),date=today();
-   form('採買入庫',()=>h`
-     ${quiet('核對數量，可填包裝上的效期')}
-     ${rows.map((x,i)=>h`<div class="ingr">
-         ${img('f_'+fkey(x.n))}<strong>${x.n}</strong>
-         <small>${foodOf(x.n).z}</small></div>
-         ${group(B.num('q'+i,'數量 · '+(x.u||'份'),x.q||1,{min:.000001,req:true}),input('d'+i,'標示效期','','date'))}`)}
-     ${total?check('led','記入伙食帳本 · '+money(total),false):''}`,v=>{
+   const dlg=form('採買入庫',()=>h`
+     ${quiet('取消勾選會保留在採買清單')}
+     ${rows.map((x,i)=>h`<section class="scanItem bsReceive">
+         <div>${check('include'+i,x.n,true,'1','bsInclude')}<small>${x.p?BluuBasket.cash(x.p):''}</small></div>
+         ${group(B.num('q'+i,'數量 · '+(x.u||'份'),x.q||1,{min:.000001,req:true}),B.select('z'+i,'存放位置',ZONE,foodOf(x.n).z))}
+         ${input('d'+i,'標示效期','','date')}
+        </section>`)}
+     ${total?h`<div class="bsAccount">${check('led','記入伙食帳本',false)}<b id="bsAmount">${BluuBasket.cash(total)}</b></div>`:''}`,v=>{
      if(list!==DB.version('shop')||stock!==DB.version('fridge')||date!==today()||DB.outdated())throw Error('採買或庫存已變更，請重新核對');
+     const selected=rows.filter((x,i)=>v['include'+i]);
+     if(!selected.length)throw Error('請先勾選要入庫的食材');
+     const subtotal=boughtTotal(selected);
      const batch=[],changes=new Map();
      const inventory=DB.all('fridge').filter(f=>!DB.isDemo('fridge',f.id));
      for(let i=0;i<rows.length;i++){
+       if(!v['include'+i])continue;
        const x=rows[i],u=x.u||'份',n=x.n,q=precise(B.amount(v['q'+i],1e9,.000001)),exp=v['d'+i]||'';
        if(exp&&!T.date(exp))throw Error('請核對標示效期');
-       const z=foodOf(n).z;
+       const z=v['z'+i];if(!ZONE.includes(z))throw Error('請核對存放位置');
        // Never merge with an opened, weighed, dated or separately labelled lot.
        const prev=!exp&&inventory.find(f=>f.n===n&&f.u===u&&f.z===z&&!f.open&&!f.exp&&!f.batch&&!f.weight&&!f.brand&&!f.note&&!f.price&&!x.p);
        const id=prev?.id||uid('f');
-       const f=prev?{...prev,q:precise((+prev.q||0)+q),buy:date}:{id,n,q,u,z,buy:date,exp,price:+x.p||0};
+       const f=prev?{...prev,q:precise((+prev.q||0)+q),buy:date}:{id,batch:id,n,q,u,z,buy:date,exp,price:+x.p||null,currency:'TWD'};
        if(prev)inventory[inventory.indexOf(prev)]=f;else inventory.push(f);
        changes.set('fridge/'+id,f);
        const fid=uid('w');
-       batch.push(['flow/'+fid,{id:fid,n,q,u,k:'買',d:date,at:Date.now()+i}],['shop/'+x.id,null])
+       batch.push(['flow/'+fid,{id:fid,n,q,u,k:'買',d:date,at:Date.now()+i,batch:f.batch,price:+x.p||null,currency:'TWD'}],['shop/'+x.id,null])
      }
-     if(v.led&&total){
-       const id=uid('l');batch.push(['ledger/'+id,{id,d:date,c:'食材',a:total,n:'採買',who:''}])
+     if(v.led&&subtotal){
+       const id=uid('l');batch.push(['ledger/'+id,{id,d:date,c:'食材',a:subtotal,n:'採買',who:''}])
      }
-     if(!DB.commit([...changes,...batch],{title:'採買入庫',toast:'已入庫 '+rows.length+' 樣'}))throw Error('儲存失敗，請確認剩餘空間');
+     if(!DB.commit([...changes,...batch],{title:'採買入庫',toast:'已入庫 '+selected.length+' 樣'}))throw Error('儲存失敗，請確認剩餘空間');
+     Fz.clear();Fz.reveal(changes.values().next().value.id);
      Sheet.closeAll(true);UI.go('kitchen','fridge');
      if(window.Stage)Stage.react('fridge','食材放好啦！')
-   },{protected:true,button:'確認入庫'})
+   },{protected:true,button:'確認入庫'});
+   dlg.purchaseBatches=rows
  };
- function saveMeal(d,k,n,r){
+ function saveMeal(d,k,n,r,portions){
     if(!T.date(d)||!SLOT.some(a=>a[0]===k))return;
-    const p=source('plan',d),meta=r?{recipe:r.id,name:n,count:serves(r)}:null;
+    const p=source('plan',d),meta=r?{recipe:r.id,name:n,count:portions||serves(r)}:null;
     if(p?.[k]===n&&(!r||named(p,k)?.count===meta.count&&named(p,k).r.id===r.id)){Sheet.close();if(r)offer(monday(d),r);return}
     const apply=()=>{
        if(p!==source('plan',d)||DB.outdated())return toast('餐單已改變，請重新核對');
@@ -173,12 +217,45 @@ const BluuKitchen=window.BluuKitchen=(()=>{
        if(meta)next['portion_'+k]=meta;else delete next['portion_'+k];
        const ok=DB.commit([['plan/'+d,next]],{title:n?'安排餐點':'移除餐點',toast:n?'已更新餐單':'已移除餐點'});
        if(!ok)return toast('請確認儲存空間');
+       if(r&&meta)K.sv[r.id]=meta.count;
        Sheet.close();UI.render();
        if(r)offer(monday(d),r)
     };
     if(p?.[k]&&r)ask2('替換這一餐？',p[k]+' → '+n+' · '+meta.count+' 人份','確認替換',apply);else apply()
  }
- ACTS.p2=(id,d,k)=>{const r=getRecipe(id);if(r)saveMeal(d,k,r.n,r)};
+ // Keep the selection in this sheet. Nothing is written until a meal
+ // is selected. Existing portions survive an abandoned replacement.
+ ACTS.r2p=id=>{
+   const r=getRecipe(id),start=today();if(!r||avoid(r).length)return toast('請先確認料理與過敏原');
+   const dates=Array.from({length:7},(_,i)=>addDay(start,i));
+   const m={id,start,day:start,count:serves(r),dates,changed:DB.version('plan'),recipe:DB.version('mine')};
+   Sheet.open({title:'加入餐單',protected:true,addMeal:m,body:()=>{
+     const p=source('plan',m.day)||{};
+     return h`<div class="vwPlateSheet">
+       <div class="vwServing">${rImg(r)}<b>${r.n}</b>
+        <div>${icoBtn('vwServe:-1','minus','減少一人份')}<strong aria-live="polite">${m.count} 人份</strong>${icoBtn('vwServe:1','plus','增加一人份')}</div>
+       </div>
+       <nav class="mpDates" aria-label="加入日期">${dates.map((d,i)=>h`<button aria-label="${d}" data-a="vwPlateDay:${d}" aria-pressed="${m.day===d}"><span>${i?wdOf(d):'今'}</span><b>${+d.slice(-2)}</b></button>`)}</nav>
+       <h3 aria-live="polite">${mdOf(m.day)} · 週${wdOf(m.day)}</h3>
+       <section class="day">${SLOT.map(([s,n])=>h`<button class="slot" data-a="p2:${id}:${m.day}:${s}"><i>${n}</i>
+         <b class="${p[s]?'':'none'}">${p[s]||'加入這一餐'}</b>${ic(p[s]?'right':'plus')}</button>`)}</section>
+     </div>`
+   }})
+ };
+ ACTS.vwPlateDay=d=>{
+   const m=Sheet.top()?.addMeal;if(!m?.dates.includes(d))return;
+   m.day=d;Sheet.refresh()
+ };
+ ACTS.vwServe=n=>{
+   const m=Sheet.top()?.addMeal;if(!m)return;
+   m.count=clamp(m.count+(n==='1'?1:-1),1,12);Sheet.refresh()
+ };
+ ACTS.p2=(id,d,k)=>{
+   const o=Sheet.top(),pick=o?.addMeal,r=getRecipe(id);
+   if(!r||avoid(r).length)return toast('請重新核對食譜');
+   if(pick&&(!pick.dates.includes(d)||pick.day!==d||pick.id!==id||pick.start!==today()||pick.changed!==DB.version('plan')||pick.recipe!==DB.version('mine')))return toast('內容已變更，請重開餐單');
+   saveMeal(d,k,r.n,r,pick?.count)
+ };
  ACTS.pssave=(v,d,s)=>saveMeal(d,s,v.t.trim().replace(/[,，]/g,'、'));
  ACTS.psclr=(d,s)=>saveMeal(d,s,'');
  function swap(d1,s1,d2,s2){

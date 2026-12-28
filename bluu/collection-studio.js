@@ -17,13 +17,16 @@ const cleanLook=w=>{
 };
 Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
  has3D(){return Stage.ok&&!Life.noGL},
- frame(){
+ fitCamera(){
     const bounds=$('#stage').getBoundingClientRect();
-    const surface=bounds.height,room=Math.max(142,surface-108);
-    BluuStudio.fit=clamp(.836*surface/room,1.01,1.37)
+    const surface=bounds.height;
+    const dressing=['looks','wear','coat','closet','expression','move'].includes(this.displayItem?.cat)&&!this.focusCuffs;
+    // Whole-body shots reserve the two camera rails. In a tall split view, width is the limiting dimension.
+    const padding=surface<305?108:surface>500?148:124;
+    BluuStudio.fit=dressing?clamp(.826*Math.min(surface,bounds.width*1.04)/Math.max(105,surface-padding),1.015,1.63):1
  },
  gesture(){
-   new ResizeObserver(()=>{if(this.wantsStage())this.frame()}).observe($('#stage'));
+   new ResizeObserver(()=>{if(this.wantsStage())this.fitCamera()}).observe($('#stage'));
    const canvas=$('#gl'),points=this.pointers=new Map(),dist=()=>{const [a,b]=points.values();return Math.hypot(a.x-b.x,a.y-b.y)||1};
    const listen=(kind,fn)=>canvas.addEventListener(kind,ev=>{
      if(!this.wantsStage())return;
@@ -69,6 +72,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
      if(e.cat==='coat'){delete current.color;delete current.fabric}
      this.edited={...current,...this.edited}
    }
+   this.fits=[cleanLook(this.edited)];this.fitIndex=0;
    this.welcomeWear=null;
    this.topic=e.cat==='closet'?'looks':'coat';
    this.lighting=e.tod||'day';this.weather=e.weather||'clear';
@@ -85,7 +89,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
      const now=BluuStudio.current;
      queueMicrotask(()=>{if(BluuStudio.active&&BluuStudio.current===now)this.ended()})
     };
-    Stage.size();this.frame();this.exhibit(true);
+    Stage.size();this.fitCamera();this.exhibit(true);
     if(this.entry&&!Life.reduced()){
       const el=$('#stage'),b=el.getBoundingClientRect();
       el.animate([{opacity:.48,transform:`translate(${this.entry.x-b.x-b.width*.5}px,${this.entry.y-b.y-b.height*.5}px) scale(.34)`,borderRadius:'42px'},{opacity:1,transform:'none'}],{duration:290,easing:'cubic-bezier(.24,.8,.28,1)'})
@@ -145,7 +149,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    this.projection=body;
    BluuStudio.rate=this.speed;
    BluuStudio.set(body,{reduced:Life.reduced(),tint,back:BluuBook.sets[e.set][3],focusCuffs:this.focusCuffs,cuffSide:this.cuffSide});
-   this.focusCuffs=BluuStudio.focusCuffs;
+   this.focusCuffs=BluuStudio.focusCuffs;this.fitCamera();
    if(!this.focusCuffs)this.cuffSide=BluuStudio.cuffSide='both';
    if(seconds!==null)this.fitAt(seconds);
    if(first&&this.focusCuffs&&this.cuffSide!=='both')BluuStudio.angle(this.cuffSide==='left'?60:-60,.01,true);
@@ -216,7 +220,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
      button.innerHTML=val(h`${ic(this.garment?'paw':'shirt')}${this.garment?'穿回布嚕身上':'單看衣服'}`)
    }
    const b=$('#bookCameraNote');
-   if(b)b.textContent=this.garment?'單看衣服':this.currentClip&&this.live?c.n:'滑動旋轉 · 雙指縮放';
+   if(b&&!Life.noGL)b.textContent=this.garment?'單看衣服':this.currentClip&&this.live?c.n:'滑動旋轉 · 雙指縮放';
    const box=$('#bookAudio');if(box)box.innerHTML=val(h`${ic(this.music?'stop':'music')}${this.music?'停止試聽':'環境音'}`);
    const ct=$('[data-a=bookCloth]');if(ct)ct.innerHTML=val(h`${ic(this.garment?'paw':'shirt')}${this.garment?'穿回布嚕身上':'單看衣服'}`);
    const show=$('#studioPlayRow');if(show)show.hidden=!c||!!this.garment;
@@ -243,13 +247,20 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    this.setup();const e=this.displayItem;
    return h`<div class="camTop">${icoBtn('bookReturn','left','返回收藏冊')}${this.edited.coat&&!Life.noGL&&['coat','wear','looks','closet'].includes(e.cat)?shelfTab('quickCloth',this.garment?'穿回布嚕身上':'單看衣服',this.garment,this.garment?'paw':'shirt'):h`<span id="bookCameraNote">${Life.noGL?'靜態預覽':'滑動旋轉 · 雙指縮放'}</span>`}
    ${UI.sub==='view'?h`<button class="ico bookLike" data-a="bookHeart:${e.id}" aria-pressed="${String(this.fav.has(e.id))}" aria-label="加入最愛">${ic('heart')}</button>`:icoBtn('bookPrefs','tune','收藏設定')}</div>
-   ${Life.noGL?h`<div class="flatToy">${toyImg(e.art,e.name)}<small>這台裝置只顯示圖鑑圖片</small></div>`:h`<select id="bookWrist" aria-label="跟隨布嚕的袖口" hidden>
+   ${Life.noGL?this.flatLook(e):h`<select id="bookWrist" aria-label="跟隨布嚕的袖口" hidden>
     <option value="both">兩袖</option><option value="left">左袖</option><option value="right">右袖</option>
    </select><div class="camBottom"><div class="camView">${[[0,'正面'],[90,'側面'],[180,'背面']].map(([v,n])=>h`<button data-a="bookAngle:${v}">${n}</button>`)}
     <button data-a="bookCuffs" aria-label="袖口近看" hidden>袖口</button>
     <button data-a="bookSpin" aria-label="自動旋轉" aria-pressed="${String(this.spin)}">${ic('repeat')}</button></div>
     <div class="camZoom">${icoBtn('bookZoom:1','plus','放大')}${icoBtn('bookZoom:-1','minus','縮小')}</div>
     ${icoBtn('bookShot','camera','定格拍照')}</div>`}`
+ },
+ flatLook(e){
+   const w=this.edited,closet=e.cat==='closet',preset=closet?BluuBook.byId.get(this.matched(w)):e;
+   const parts=closet&&!preset?[...BluuBook.cats.coat,...BluuBook.cats.wear].filter(x=>Object.keys(x.wear).some(k=>w[k]&&w[k]===x.wear[k])):[];
+   return h`<div class="flatToy${closet?' flatDressed':''}" aria-live="polite">
+     ${preset?toyImg(preset.art,preset.name,'',true):h`<div class="flatRack">${parts.map(p=>h`<span>${toyImg(p.art,p.name,'',true)}${p.name}</span>`)}</div>`}
+     <small>${closet&&w.color?h`<i style="background:${w.color}"></i>`:''}${!closet?'這台裝置只顯示圖鑑圖片':(preset?.name||'自由搭配')+' · 原色圖示'}</small></div>`
  },
  sizeLabel(e){
   const b=BluuStudio.layout&&BluuStudio.bounds(e.model);
@@ -343,8 +354,13 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    const value=t==='looks'?this.matched(w):w[t];
    const keys=['looks',...Object.keys(BluuBook.parts),'saved'];
    return h`<div class="albumWrap studioDetails closetWrap">
-     <div class="itemCaption"><span>BLUU DRESSING ROOM</span><button data-a="bookRestore">${ic('rewind')} 重設</button></div>
-     <div class="itemName"><h1>布嚕衣帽間</h1>${btn('bookSaveLook','儲存搭配','s sm','plus')}</div>
+     <div class="fitHead"><h1>布嚕衣帽間</h1>${btn('bookApply','穿到小屋','sm','check')}</div>
+     <div class="fitTools">
+       <button data-a="alUndo" ${this.fitIndex>0?'':new Raw('disabled')} title="復原" aria-label="復原試穿">${ic('rewind')}</button>
+       <button data-a="alRedo" ${this.fitIndex+1<this.fits.length?'':new Raw('disabled')} title="重做" aria-label="重做試穿">${ic('rewind')}</button>
+       <button data-a="bookRestore">重設</button>
+       <button data-a="bookSaveLook">${ic('plus')} 儲存搭配</button>
+     </div>
      <div class="shelfRail closetNav">${keys.map(k=>shelfTab('bookCategory:'+k,({looks:'造型',saved:'我的搭配'})[k]||BluuBook.parts[k],k===t))}</div>
      ${t==='saved'?h`<div class="outfitSaved">${sets.length?sets.map(rec=>h`<div><button data-a="trySaved:${rec.id}">${rec.ph?pimg(rec.ph,rec.name):toyImg('look_classic')}<span>${rec.name}</span></button>${icoBtn('delLook:'+rec.id,'trash','刪除搭配')}</div>`):h`<p class="bookDesc">試穿後點「儲存搭配」</p>`}</div>`:
      h`<div class="rackGrid">${t==='looks'?'':h`<button data-a="tryOn:none" aria-pressed="${String(!w[t])}">${ic('x')}<span>取下</span></button>`}
@@ -362,11 +378,29 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
          <span></span>
        </label>
      </div>`}
-     <div class="bookPair">${btn('bookApply','穿到小屋','','check')}${btn('bookShot','拍照','s','camera')}</div>
+     <div class="bookPair">
+       ${btn('alSaved',t==='saved'?'造型':'我的搭配','s','layers')}
+       ${Life.noGL?'':btn('bookShot','拍照','s','camera')}
+     </div>
     </div>`
  },
  matched(w){return BluuBook.cats.looks.find(x=>Object.keys(BluuBook.parts).every(k=>(x.wear[k]||'')===(w[k]||'')))?.id||''},
+ recordFit(){
+   if(this.activeKey!=='closet'||!this.fits)return;
+   const w=cleanLook(this.edited);
+   if(JSON.stringify(w)===JSON.stringify(this.fits[this.fitIndex]))return;
+   this.fits.splice(this.fitIndex+1);
+   this.fits.push(w);if(this.fits.length>32)this.fits.shift();
+   this.fitIndex=this.fits.length-1
+ },
+ stepFit(by){
+   if(this.activeKey!=='closet'||Sheet.top()||!this.fits?.[this.fitIndex+by])return;
+   this.fitIndex+=by;
+   this.edited={...this.fits[this.fitIndex]};
+   this.updateLook(true)
+ },
  updateLook(reset=false){
+   this.recordFit();
    if(!this.edited.coat)this.garment=false;
    const keep=this.live&&this.activeKey==='closet'&&!this.garment&&!this.projection?.garment;
    const pausedAt=keep&&this.canSeekFit()&&BluuStudio.paused&&!BluuStudio.finished?W.A.ct:null;
@@ -426,7 +460,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
      if(color)this.edited.color=color;else delete this.edited.color;
      if(this.live){W.outfit={...W.outfit,color:this.edited.color};BluuStudio.dress(W.outfit,!!W.chef)}
    }
-   if(!lazy)UI.render()
+   if(!lazy){this.recordFit();UI.render()}
  },
  applyLook(){
    const e=this.displayItem;
@@ -489,7 +523,7 @@ ACTS.bookCuffs=()=>{
  if(!Album.live||!BluuStudio.canFocusCuffs())return;
  Album.focusCuffs=BluuStudio.focusCuffs=!Album.focusCuffs;
  Album.cuffSide=BluuStudio.cuffSide='both';
- W.shot(Album.focusCuffs?BluuStudio.sleeveCamera():BluuStudio.basePose);
+ Album.fitCamera();W.shot(Album.focusCuffs?BluuStudio.sleeveCamera():BluuStudio.basePose);
  W.zmT=1;
  if(Life.reduced()){W.zm=1;W.snap=1}
  W.stepCam(.001);Album.sync()
@@ -588,7 +622,7 @@ ACTS.bookCloth=()=>{Album.garment=!Album.garment;Album.currentClip='';Album.pose
 ACTS.quickCloth=()=>ACTS.bookCloth();
 ACTS.bookDye=k=>Album.recolor(k?'#'+k:'');
 ACTS.dyeCustom=v=>Album.recolor(v,true);
-ACTS.bookFabric=k=>{Album.edited.fabric=k;if(Album.live){W.outfit.fabric=k;BluuStudio.dress(W.outfit,!!W.chef)}UI.render()};
+ACTS.bookFabric=k=>{if(!Album.edited?.coat||!['','matte','satin'].includes(k))return;if(k)Album.edited.fabric=k;else delete Album.edited.fabric;Album.recordFit();if(Album.live){W.outfit.fabric=k;BluuStudio.dress(W.outfit,!!W.chef)}UI.render()};
 ACTS.bookApply=()=>Album.applyLook();
 ACTS.bookToCloset=()=>{
  Album.welcomeWear=cleanLook(Album.edited);
@@ -596,9 +630,17 @@ ACTS.bookToCloset=()=>{
  Album.welcomeSide=Album.cuffSide;
  UI.go('collection','closet')
 };
-ACTS.bookCategory=k=>{Album.topic=k;UI.render()};
+ACTS.bookCategory=k=>{if(['looks','saved',...Object.keys(BluuBook.parts)].includes(k)){Album.topic=k;UI.render()}};
+ACTS.alSaved=()=>ACTS.bookCategory(Album.topic==='saved'?'looks':'saved');
+ACTS.alUndo=()=>Album.stepFit(-1);
+ACTS.alRedo=()=>Album.stepFit(1);
+document.addEventListener('keydown',e=>{
+ if(UI.tab!=='collection'||UI.sub!=='closet'||Sheet.top()||e.defaultPrevented||e.altKey||e.isComposing||!(e.ctrlKey||e.metaKey)||e.key?.toLowerCase()!=='z'||e.target.closest?.('input,textarea,select,[contenteditable]'))return;
+ e.preventDefault();Album.stepFit(e.shiftKey?1:-1)
+});
 ACTS.tryOn=id=>{
  const e=BluuBook.byId.get(id),t=Album.topic;
+ if(t==='saved'||(t==='looks'?e?.cat!=='looks':!Object.hasOwn(BluuBook.parts,t)||id!=='none'&&!e?.wear?.[t]))return;
  if(t==='looks')Album.edited=cleanLook(e.wear);
  else if(id==='none')delete Album.edited[t];else Album.edited[t]=e.wear[t];
  if(t==='coat'){delete Album.edited.fabric;delete Album.edited.color}
@@ -635,6 +677,7 @@ ACTS.fitRead=(value,input)=>{
 };
 document.addEventListener('change',event=>{
  const input=event.target;
+ if(input?.dataset?.i==='dyeCustom'&&UI.tab==='collection'){Album.recolor(input.value);return}
  if(input?.dataset?.i!=='fitRead'||!Album.canSeekFit())return;
  Voice.stop();
  Album.exhibit(false,Math.max(0,Number(input.value))/60)

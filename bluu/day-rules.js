@@ -18,12 +18,19 @@ const BluuLoop=window.BluuLoop=(()=>{
  ].map(([id,name,pic,time,desc,g])=>({id,name,pic:'dy_'+pic,time,desc,g}));
  const rec=id=>entries.find(z=>z.id===id);
  const selected=()=>DB.pref('spaceBriefs')||{};
+ const week=[1,2,3,4,5,6,0];
  const conf=id=>{
     const x=selected()[id],r=rec(id);
-    return {on:x?.on===true,time:T.time(x?.time)?x.time:r.time,week:Number.isInteger(x?.week)&&x.week>=0&&x.week<7?x.week:0}
+    const day=Number.isInteger(x?.week)&&x.week>=0&&x.week<7?x.week:0;
+    const chosen=Array.isArray(x?.days)?week.filter(i=>x.days.includes(i)):[];
+    return {on:x?.on===true,time:T.time(x?.time)?x.time:r.time,week:day,days:id==='weekly'?[day]:chosen.length?chosen:[...week]}
  };
  const on=()=>enabled('autoLife');
- const isDay=(r,x,d)=>r.id!=='weekly'||new Date(d+'T12:00:00Z').getUTCDay()===x.week;
+ const isDay=(r,x,d)=>x.days.includes(new Date(d+'T12:00:00Z').getUTCDay());
+ const cycle=x=>{
+    const k=x.days.join('');
+    return k==='1234560'?'每天':k==='12345'?'平日':k==='60'?'週末':k.length>3?'每週 '+k.length+' 天':'週'+x.days.map(i=>WD[i]).join('')
+ };
  const option=(id,hint,act)=>enabled(id)?jump(act||app(id).act,app(id).icon,hint||app(id).n):'';
  const line=(icon,n,hint,act)=>({icon,n,hint,act});
  const jobs=(d,overdue=false)=>D.planned(d,overdue).map(x=>line(app(x.kind).icon,x.n,words([dayName(x.repeat==='once'?x.d:d),x.time,x.place,D.title(x.kind)]),'dyView:'+x.id+':'+d));
@@ -110,7 +117,7 @@ const BluuLoop=window.BluuLoop=(()=>{
    }
    return a
  };
- const badge=(r,x)=>x.on?words([r.id==='weekly'?'週'+WD[x.week]:'每天',x.time]):'未開啟';
+ const badge=(r,x)=>x.on?words([cycle(x),x.time]):'未開啟';
  const any=()=>on()&&entries.some(r=>conf(r.id).on);
  const current=(d=today(),t=nowHM())=>on()?entries.filter(r=>{
    const x=conf(r.id);return x.on&&isDay(r,x,d)&&x.time<=t
@@ -178,21 +185,74 @@ const BluuLoop=window.BluuLoop=(()=>{
    Sheet.open(o)
  };
  ACTS.lpMore=i=>{const o=Sheet.top();if(o?.counts){o.counts[i]=(o.counts[i]||16)+16;Sheet.refresh()}};
- const save=v=>DB.commit([change('spaceBriefs',v)]);
+ const snapshot=()=>entries.map(r=>({r,x:conf(r.id)}));
+ const match=(id,x)=>JSON.stringify(x)===JSON.stringify(conf(id));
+ const save=(v,edit)=>!DB.outdated()&&DB.commit([change('spaceBriefs',v)],edit);
+ const status=(r,x,d,t,rules,seen)=>{
+   if(!x.on)return '';
+   if(S.privateView())return '簡報已暫停';
+   if(!DB.pref('inApp',true))return '提醒已關閉';
+   if(rules.mute.includes(r.g))return '分類已靜音';
+   if(!isDay(r,x,d))return '今天未排定';
+   if(seen['r_'+r.id])return '已提示';
+   if(x.time>t)return N.inQuiet(x.time,rules)?'排在安靜時段':'稍後檢查';
+   if(N.suppress(r.g,t,rules))return '目前靜音';
+   return '有內容才提示'
+ };
+ const weekday=days=>h`<fieldset class="lpWeek">
+    <legend>提醒日</legend>
+    <div>${week.map(i=>h`<label><input type="checkbox" aria-label="星期${WD[i]}" value="${i}" name="lpDay"${K.attr('checked',days.includes(i))}><span>${WD[i]}</span></label>`)}</div>
+    <nav>${['每天','平日','週末'].map((n,i)=>btn('lpDays:'+i,n,'s sm'))}</nav>
+ </fieldset>`;
+ ACTS.lpDays=key=>{
+    const a=[week,week.slice(0,5),week.slice(5)][key];if(!a)return;
+    for(const el of $$('#modal .lpWeek input'))el.checked=a.includes(+el.value)
+ };
+ ACTS.lpBatch=()=>{
+    if(!on())return;
+    const initial=snapshot(),rules=N.rules();
+    form('簡報時間表',()=>h`<div class="lpBatch">
+      ${initial.map(({r,x})=>h`<article>
+       <label><input type="checkbox" name="on_${r.id}" value="1"${K.attr('checked',x.on)}>${img(r.pic)}
+        <span><b>${r.name}</b><small>${cycle(x)}${rules.mute.includes(r.g)?' · 靜音':''}</small></span>
+       </label>
+       <input name="at_${r.id}" type="time" value="${x.time}" aria-label="${r.name}時間" required class="in">
+      </article>`)}
+     </div>${quiet('只在布嚕開啟時提醒')}`,v=>{
+      let changed=0;
+      assert(on(),'簡報已停用');
+      const next={...selected()};
+      for(const {r,x} of initial){
+        const time=v['at_'+r.id],enable=!!v['on_'+r.id];
+        if(enable===x.on&&time===x.time)continue;
+        assert(match(r.id,x),'時間表已變更，請重新確認');
+        assert(T.time(time),'請確認'+r.name+'時間');
+        next[r.id]={...x,on:enable,time};
+        changed++
+      }
+      if(!changed){Sheet.close();return}
+      assert(save(next,{title:'調整簡報時間表',toast:'已更新 '+changed+' 項簡報'}),'設定未儲存');
+      Sheet.close();UI.render()
+    },{button:'儲存時間表',protected:true})
+ };
  ACTS.lpEdit=id=>{
    const r=rec(id);if(!r||!on())return;
    const x=conf(id);
    form(r.name,()=>h`<div class="lpCover">${img(r.pic)}<div><b>${r.desc}</b></div></div>
       ${check('on','開啟這項簡報',x.on)}
-      ${group(input('time','顯示時間',x.time,'time',{req:true}),id==='weekly'?select('week','每週哪一天',[1,2,3,4,5,6,0].map(n=>[n,'星期'+WD[n]]),x.week):'')}
+      ${group(input('time','顯示時間',x.time,'time',{req:true}),id==='weekly'?select('week','每週哪一天',week.map(n=>[n,'星期'+WD[n]]),x.week):'')}
+      ${id==='weekly'?'':weekday(x.days)}
       ${quiet('只在布嚕開啟時提醒')}
       ${quiet('有新內容才提示，每天至多一次')}
       ${!DB.pref('inApp',true)?jump('ntPrefs','bell','生活提醒已關閉','前往通知設定'):''}
       ${!N.rules().mute.includes(r.g)?'':quiet('這個分類已靜音')}
       ${S.privateView()?quiet('隱私模式已暫停簡報'):''}
-      ${row(btn('daRun:'+id,'預覽內容','s sm','eye'),btn('ntPrefs','通知設定','g sm','tune'))}`,v=>{
+      ${row(btn('daRun:'+id,'預覽內容','s sm','eye'),btn('ntPrefs','通知設定','g sm','tune'))}`,(v,f)=>{
         assert(T.time(v.time)&&on(),'請重新開啟簡報');
-        const settings={...selected(),[id]:{on:!!v.on,time:v.time,week:id==='weekly'?+v.week:0}};
+        assert(match(id,x),'設定已變更，請重新確認');
+        const days=id==='weekly'?[Number(v.week)]:new FormData(f).getAll('lpDay').map(Number);
+        assert(days.length&&days.every(i=>week.includes(i)),'請至少選一天');
+        const settings={...selected(),[id]:{on:!!v.on,time:v.time,days,week:id==='weekly'?+v.week:0}};
         assert(save(settings),'設定未儲存');
         Sheet.close();UI.render();if(Sheet.top())Sheet.refresh();
         toast(v.on?'已開啟'+r.name:'已關閉'+r.name)
@@ -200,24 +260,42 @@ const BluuLoop=window.BluuLoop=(()=>{
  };
  ACTS.lpOff=()=>ask2('暫停生活簡報？','原有提醒與資料會保留','暫停',()=>{
    const settings=Object.fromEntries(entries.map(r=>[r.id,{...conf(r.id),on:false}]));
-   if(!save(settings))return toast('未能儲存設定');
-   Sheet.closeAll(true);UI.render();toast('已暫停簡報')
+   if(!save(settings,{title:'暫停生活簡報',toast:'已暫停簡報'}))return toast('未能儲存設定');
+   Sheet.closeAll(true);UI.render()
  });
+ let visit=-1,filter=0;
  const content=()=>{
-   const n=entries.filter(r=>conf(r.id).on).length;
+   if(visit!==UI.visit){visit=UI.visit;filter=0}
+   const d=today(),t=nowHM(),rules=N.rules(),seen=stamp(d);
+   const rows=snapshot(),active=rows.filter(v=>v.x.on).sort((a,b)=>a.x.time.localeCompare(b.x.time));
+   const planned=active.filter(({r,x})=>isDay(r,x,d)),n=active.length;
+   const viewed=[rows,active,planned][filter];
+   const msg=S.privateView()?'隱私模式已暫停簡報':!DB.pref('inApp',true)?'生活提醒已關閉':
+      N.rest()?'休息模式中':N.inQuiet(t,rules)?'安靜時段至 '+rules.to:'布嚕開啟時才檢查';
    return h`<div class="lpBoard">
      <div class="lpWelcome">
-      <div><b>${n?'已開啟 '+n+' 項簡報':'讓生活更簡單'}</b><small>${S.privateView()?'隱私模式已暫停簡報':DB.pref('inApp',true)?'只在布嚕開啟時檢查':'頁面提醒已關閉'}</small>
-        ${btn('ntPrefs','通知設定','s sm','bell')}</div>${img('dy_rules')}
+      <div><b>${n?'今天排了 '+planned.length+' 項簡報':'選擇生活簡報'}</b><small>${msg}</small>
+        ${btn('lpBatch','編輯時間表','s sm','time')}</div>${img('dy_rules')}
      </div>
-     <div class="lpGrid">${entries.map(r=>{
-       const x=conf(r.id);
-       return h`<article><button class="lpView" data-a="daRun:${r.id}">${img(r.pic)}<span><b>${r.name}</b><small>${r.desc}</small></span></button>
-         <button class="lpOpen" data-a="lpEdit:${r.id}" aria-label="${r.name}設定">${badgeView(r,x)}${ic('tune')}</button></article>`
-     })}</div>
-     <div class="lpFooter">${option('flows','條件式建議')}${option('historyAI','操作歷史')}
+     <div class="lpPlan">
+       <div class="lpSwitch" role="group" aria-label="篩選簡報">${['全部','已開啟','今天'].map((label,i)=>h`<button data-a="lpList:${i}" aria-pressed="${i===filter}">${label}<span>${[rows.length,n,planned.length][i]}</span></button>`)}</div>
+       <div class="lpGrid">${viewed.map(({r,x})=>h`<article>
+        <button class="lpView" data-a="daRun:${r.id}" aria-label="${'預覽'+r.name}">${img(r.pic)}
+         <span><b>${r.name}</b><small>${x.on?status(r,x,d,t,rules,seen):r.desc}</small></span>
+        </button>
+        <button class="lpOpen" data-a="lpEdit:${r.id}" aria-label="${r.name}設定，${badge(r,x)}" data-on="${x.on}">
+          ${x.on?h`<span class="lpTime"><b>${x.time}</b><small>${cycle(x)}</small></span>`:h`<span>未開啟</span>`}${ic('tune')}
+        </button>
+       </article>`)}</div>
+       ${viewed.length?'':h`<div class="lpNo">${img('dy_morning')}<b>${filter===2?'今天沒有簡報':'尚未開啟簡報'}</b>${btn('lpList:0','查看全部','s sm','layers')}</div>`}
+     </div>
+     <div class="lpFooter">${jump('ntPrefs','bell','通知與安靜時段')}${option('flows','條件式建議')}${option('historyAI','操作歷史')}
        ${n?btn('lpOff','暫停全部簡報','s sm'):''}
      </div></div>`
+ };
+ ACTS.lpList=k=>{
+    if(UI.tab!=='rules'||!on()||!['0','1','2'].includes(String(k)))return;
+    filter=Number(k);UI.render()
  };
  PAGES.rules=()=>on()?D.shell('autoLife',content(),{en:'AUTOMATION',add:false,tools:icoBtn('reminders','bell','通知中心')}):
     h`${back('bk:apps','應用')}${K.empty('tune','生活自動化已停用','可在應用中心重新開啟','dsManage','管理應用')}`;

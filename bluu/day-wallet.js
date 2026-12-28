@@ -222,12 +222,12 @@ const BluuMoney=window.BluuMoney=(()=>{
  };
  ACTS.dwByAccount=id=>{
     if(!enabled('wallet')||!account(id))return;
-    Object.assign(D.state('wallet'),{month:'all',q:'',book:'',filter:'',account:id,limit:32});UI.go('days','wallet')
+    Object.assign(D.state('wallet'),{month:'all',q:'',book:'',filter:'',currency:'',account:id,limit:32});UI.go('days','wallet')
  };
  const walletSummary=x=>words([x.d,x.time,x.book,x.category]);
  const accountOpts=x=>[['','不連結'],...all('accounts').filter(y=>enabled('accounts')||y.id===x.account).map(y=>[y.id,enabled('accounts')?y.n+' · '+y.cur:'已連結的帳戶'])];
  D.define('wallet',{title:'收支',name:'項目',example:'例　午餐',date:'記帳日期',time:true,photo:true,
-    initial:()=>({time:nowHM(),cur:'TWD',book:D.state('wallet').book||'日常'}),
+    initial:()=>{const s=D.state('wallet');return {time:nowHM(),cur:s.currency||'TWD',book:s.book||'日常'}},
     first:x=>h`${price(x)}${group(select('flow','收支',mode,x.flow),select('category','分類',categories,x.category))}
         ${group(K.label('帳本',h`<input name="book" class="in" list="dwBooks" maxlength="30" value="${x.book}" autocomplete="off" required>
            <datalist id="dwBooks">${books().map(n=>h`<option value="${n}"></option>`)}</datalist>`,'可輸入新帳本'),select('account','帳戶',accountOpts(x),x.account))}`,
@@ -256,13 +256,13 @@ const BluuMoney=window.BluuMoney=(()=>{
     },
     valid:x=>validOrder(x)&&BluuReceipt.valid(x)&&strings(x,['account','book','origin','on'])&&!!text(x.book)&&mode.includes(x.flow)&&categories.includes(x.category)&&(!x.account||T.validId(x.account))&&(!x.origin||T.validId(x.origin)&&T.date(x.on))&&correct(x),
     caption:x=>words([x.flow,moneyOf(x),x.category]),
-    saved:x=>Object.assign(D.state('wallet'),{month:x.d.slice(0,7),filter:'',q:'',limit:32,book:D.state('wallet').book?x.book:'',account:''}),
+    saved:x=>Object.assign(D.state('wallet'),{month:x.d.slice(0,7),filter:'',q:'',currency:'',limit:32,book:D.state('wallet').book?x.book:'',account:''}),
     details:x=>[['帳本',x.book],['帳戶',x.account&&enabled('accounts')?account(x.account)?.n:''],['分類',x.category]],
     content:BluuReceipt.summary,actions:linkActions
  });
  const filtered=(s,rows=all('wallet'))=>{
    const term=BluuFind.terms(s.q||'');
-   return rows.filter(x=>(!s.book||s.book===x.book)&&(!s.account||s.account===x.account)&&
+   return rows.filter(x=>(!s.currency||s.currency===x.cur)&&(!s.book||s.book===x.book)&&(!s.account||s.account===x.account)&&
        (s.month==='all'||x.d.startsWith(s.month||asOf()))&&(!s.filter||x.flow===s.filter)&&(!term.length||
           BluuFind.match({title:x.n,detail:words([walletSummary(x),x.note,x.flow,x.cur,x.cost/factor(x.cur),x.slipLines?.join(' ')])},term)))
  };
@@ -279,45 +279,120 @@ const BluuMoney=window.BluuMoney=(()=>{
    }
    return [...map.values()].sort((a,b)=>currencies.indexOf(a.cur)-currencies.indexOf(b.cur))
  }
- const summary=totals=>h`<section class="dwBudget">
-     ${totals.map(a=>h`<div class="dwSummary">
-       <div><small>支出 · ${a.cur}</small><strong>${fmt(a.expenses,a.cur)}</strong></div>
+ const paints=['#5e94cf','#edac72','#8c82cd','#66ad9d','#d68595','#749eb1','#bf973c','#68b5dc','#6d91b3','#b582a5','#5c9d79','#ae8468','#7797bd'];
+ const symbols=['chores','bento','duffle','study','shopping','free','box','travel','basket','pet','money','satchel','bill'];
+ const picture=c=>'dy_'+symbols[Math.max(0,categories.indexOf(c))];
+ const paint=c=>paints[Math.max(0,categories.indexOf(c))];
+ function breakdown(a){
+    if(!a.expenses||!a.groups.size)return null;
+    const parts=[...a.groups].sort((a,b)=>b[1]-a[1]);
+    let offset=0;
+    const chart=h`<svg viewBox="0 0 80 80" aria-hidden="true" class="vwDonut">
+      ${parts.map(([k,n])=>{
+        const share=100*n/a.expenses;
+        const piece=h`<circle cx="40" cy="40" r="33" pathLength="100" transform="rotate(-90 40 40)" stroke="${paint(k)}" stroke-width="10" fill="none"
+              stroke-dasharray="${share} ${100-share}" stroke-dashoffset="${-offset}"/>`;
+        offset+=share;return piece
+      })}
+    </svg>`;
+    return {chart,parts}
+ }
+ const summary=totals=>h`<section class="dwBudget" aria-label="期間收支">
+     ${totals.map(a=>{
+       const b=breakdown(a);
+       return h`<div class="dwSummary">
+       <div class="vwTotal"><small>支出 · ${a.cur}</small><strong>${fmt(a.expenses,a.cur)}</strong>
+        ${b?h`<button class="vwPie" data-a="dwParts:${a.cur}" aria-label="查看 ${a.cur} 支出分類">${b.chart}${ic('vCaret')}</button>`:img('dy_money')}</div>
        <div><small>收入</small><b>${fmt(a.income,a.cur)}</b></div>
        ${a.refunds?h`<div><small>退款</small><b>${fmt(a.refunds,a.cur)}</b></div>`:''}
        <div><small>結餘</small><b>${fmt(a.net,a.cur)}</b></div>
-       ${a.groups.size?h`<details><summary>支出分類</summary>
-         ${[...a.groups].sort((a,b)=>b[1]-a[1]).map(([k,n])=>h`<div class="dwBar"><span>${k}</span><i><em style="width:${n/a.expenses*100}%"></em></i><b>${fmt(n,a.cur)}</b></div>`)}
+       ${b?h`<details id="vwParts-${a.cur}"><summary>支出分類</summary>
+         ${b.parts.map(([k,n])=>h`<div class="dwBar"><span>${k}</span><i><em style="width:${n/a.expenses*100}%;background:${paint(k)}"></em></i><b>${fmt(n,a.cur)}</b></div>`)}
        </details>`:''}
-     </div>`)}
+     </div>`})}
    </section>`;
+ ACTS.dwParts=cur=>{
+   if(!currencies.includes(cur))return;
+   const node=$('#vwParts-'+cur);
+   if(node)node.open=!node.open
+ };
+ ACTS.dwUnit=cur=>{
+    if(cur&&!currencies.includes(cur))return;
+    Object.assign(D.state('wallet'),{currency:cur,limit:32});UI.render()
+ };
+ const shortcuts=['餐飲','交通','購物','日用'];
+ ACTS.dwQuick=category=>{
+    if(!enabled('wallet')||!shortcuts.includes(category))return;
+    const id=D.state('wallet').account,acc=enabled('accounts')&&id&&account(id);
+    D.edit('wallet','',{category,...acc?{account:id,cur:acc.cur}:{}})
+ };
+ const quickWallet=()=>h`<div class="vwExpense" role="group" aria-label="快速記帳">${shortcuts.map(k=>h`<button data-a="dwQuick:${k}">${img(picture(k))}${k}</button>`)}</div>`;
+ function details(rows){
+    return h`<div class="dyStack vwWalletRows">${rows.map((x,i)=>h`
+      ${rows[i-1]?.d===x.d?'':h`<h3>${x.d===today()?'今天 · ':''}${x.d.slice(0,4)===today().slice(0,4)?mdOf(x.d):x.d} 星期${wdOf(x.d)}</h3>`}
+      ${item(x,'',words([x.time,x.category,x.flow==='退款'?'退款':'',x.book]),x.photo?'':h`<i aria-hidden="true">${img(picture(x.category))}</i>`,
+         h`<strong class="dwPrice" data-dir="${x.flow}">${sign(x)<0?'−':'+'}${moneyOf(x)}</strong>`)}
+    `)}</div>`
+ }
+ // A quick screen shield, never an account lock. In privacy mode,
+ // showing the ledger lasts only for this foreground visit.
+ let screenMask=false,showVisit=null;
+ const concealed=()=>screenMask||BluuSpace.privateView()&&showVisit!==UI.visit;
+ const resetCover=()=>{
+    if(showVisit==null)return;
+    showVisit=null;
+    if(UI.tab==='days'&&UI.sub==='wallet'&&BluuSpace.privateView())UI.render()
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)resetCover()});
+ addEventListener('bluu:covered',resetCover);addEventListener('pagehide',resetCover);
+ DB.subs.push(k=>{if(k==='pref/hideSummary'||k==='sync')showVisit=null});
+ ACTS.dwCurtain=()=>{
+    const hide=!concealed();
+    screenMask=hide;showVisit=!hide&&BluuSpace.privateView()?UI.visit:null;
+    if(hide)D.state('wallet').refresh=null;
+    UI.render()
+ };
  function walletView(){
    const k='wallet',s=D.state(k),m=s.month||asOf(),book=books(),a=account(s.account);
    if(!a||!enabled('accounts'))s.account='';
    if(!book.includes(s.book))s.book='';
-   const total=aggregate(filtered({...s,q:'',filter:''})),any=all(k).length;
+   const hidden=concealed(),eye=icoBtn('dwCurtain',hidden?'vHide':'vOpen',hidden?'顯示帳本':'暫時隱藏帳本');
+   if(hidden)return shell(k,'MONEY',h`<section class="vwCover">${img('dy_money')}
+       <h2>帳本內容已隱藏</h2>${btn('dwCurtain','顯示帳本','sm s','vOpen')}</section>`,{tools:eye});
+   const totals=aggregate(filtered({...s,q:'',filter:'',currency:''})),any=all(k).length;
+   if(!totals.some(a=>a.cur===s.currency))s.currency='';
+   const total=s.currency?totals.filter(a=>a.cur===s.currency):totals;
    return shell(k,'MONEY',h`<div class="dySplit dwSplit"><section>
     <div class="dwMonths">
       ${icoBtn('dwMonth:-1','left','上個月')}
-      <button data-a="dwJump">${m==='all'?'所有月份':m.slice(0,4)+' 年 '+(+m.slice(5))+' 月'}${ic('down')}</button>
+      <button data-a="dwJump">${m==='all'?'所有月份':m.slice(0,4)+' 年 '+(+m.slice(5))+' 月'}${ic('vCaret')}</button>
       ${icoBtn('dwMonth:1','right','下個月')}
       ${btn('dwMonth:0','本月','s sm')}
     </div>
     ${any?h`<div class="dwBook">${select('book','帳本',[['','全部帳本'],...book],s.book,'dwBook')}
        ${s.account?btn('dwUnlinkFilter',a.n+' ×','sm s'):''}</div>`:''}
+    ${totals.length>1?h`<div class="vwMoneyTabs" role="group" aria-label="依原幣篩選">
+       ${['',...totals.map(a=>a.cur)].map(n=>chip('dwUnit:'+n,n||'全部幣別',s.currency===n))}
+    </div>`:''}
     ${total.length?summary(total):h`<section class="dyHero">${A.art(app(k))}<div><small>${any?'尚無符合的收支':'按幣別各自統計'}</small><strong>${any?'這段時間是空的':'我的第一筆帳'}</strong>${btn('dyNew:wallet','記一筆','sm','plus')}</div></section>`}
-    ${total.length?row(btn('dwCSV','匯出明細','g sm','download'),A.allowed('chizu')?BluuChizu.action('personal'):''):''}
+    ${quickWallet()}
+    ${total.length?h`<div class="vwMoneyActions">${btn('dwCSV','匯出明細','s sm','download')}${A.allowed('chizu')?BluuChizu.action('personal'):''}</div>`:''}
     </section><section>
       ${any?h`${D.filter(k,[['','全部'],...mode],true,'搜尋這個期間的明細')}
       ${D.list(k,()=>{
            const r=filtered(s).sort(D.recent);
-           return D.limited(k,r,list=>list.length?h`<div class="dyStack">${list.map(x=>item(x,'',walletSummary(x),'',h`<strong class="dwPrice" data-dir="${x.flow}">${sign(x)<0?'−':'+'}${moneyOf(x)}</strong>`))}</div>`:quiet('沒有符合的收支'))
+           return D.limited(k,r,list=>list.length?h`${(s.q||s.filter)?h`<p class="vwMatches" role="status">符合 ${r.length} 筆</p>`:''}${details(list)}`:quiet('沒有符合的收支'))
       })}`:''}
       <div class="dyStack">${!BluuSpace.privateView()&&(A.allowed('travel')||A.allowed('ledger'))?jump('dwOverview:'+(m==='all'?asOf():m),'wallet','跨帳本支出','依原幣核對各項明細'):''}${side('shopping','pantryBag','購物清單')}
         ${side('ledger','wallet','伙食帳本','只在廚房計算','go:kitchen:ledger')}
         ${side('travel','suitcase','旅行帳本','每趟旅行分開保存','go:travel')}</div>
-    </section></div>`,{add:any?'dyNew:wallet':false})
+    </section></div>`,{tools:eye,add:any?'dyNew:wallet':false})
  }
- D.page('wallet',walletView);
+ D.page('wallet',walletView,()=>{
+    BluuView.turn($('.dwMonths'),n=>ACTS.dwMonth(n));
+    const tab=$('.vwMoneyTabs [aria-pressed=true]');
+    if(tab)tab.parentNode.scrollLeft=Math.max(0,tab.offsetLeft-tab.parentNode.clientWidth/2+tab.clientWidth/2)
+ });
  ACTS.dwUnlinkFilter=()=>{D.state('wallet').account='';UI.render()};
  ACTS.dwBook=v=>{Object.assign(D.state('wallet'),{book:v,limit:32});UI.render()};
  ACTS.dwMonth=n=>{
@@ -335,7 +410,7 @@ const BluuMoney=window.BluuMoney=(()=>{
  };
  ACTS.dwCSV=()=>{
     const s=D.state('wallet'),rows=filtered(s).sort(D.dateSort);
-    if(!enabled('wallet')||!rows.length)return toast('沒有可匯出的收支');
+    if(concealed()||!enabled('wallet')||!rows.length)return toast('沒有可匯出的收支');
     ask2('匯出 '+rows.length+' 筆明細？','含篩選內的備註，檔案未加密','匯出',()=>{
       if(!enabled('wallet')||rows.some(x=>get(x.id)!==x))return toast('資料已更新，請重新匯出');
       K.saveCSV('BLUU-帳本-'+today(),[['日期','時間','帳本','項目','收支','分類','金額','幣別','帳戶','備註'],...rows.map(x=>[x.d,x.time,x.book,x.n,x.flow,x.category,x.cost/factor(x.cur),x.cur,enabled('accounts')?account(x.account)?.n:'',x.note])])
@@ -494,7 +569,9 @@ const BluuMoney=window.BluuMoney=(()=>{
 
  const stages={parcels:['已下單','運送中','待取件','已收到','已取消'],returns:['待申請','已送出','退回中','退款中','換貨完成','已退款','已取消']};
  const complete=x=>stages[x.kind].slice(x.kind==='returns'?-3:-2).includes(x.status);
- const statusActions=x=>h`<div class="chips dwStatus">${stages[x.kind].map((n,i)=>chip('dwStatus:'+x.id+':'+i,n,x.status===n))}</div>`;
+ const statusActions=x=>h`<section class="dwSteps"><h3>更新進度</h3><div class="chips dwStatus">
+    ${stages[x.kind].map((n,i)=>chip('dwStatus:'+x.id+':'+i,n,x.status===n))}
+    </div>${history(x,'stage').length?h`<ol>${history(x,'stage').slice(0,5).map(y=>h`<li><span>${y.label}</span><time>${dayName(y.d)} ${y.time}</time></li>`)}</ol>`:''}</section>`;
  ACTS.dwStatus=(id,i)=>{
     const x=get(id),status=stages[x?.kind]?.[i];if(!status||x.status===status||!enabled(x.kind))return;
     D.mark(x,'stage',status,{},{status})
@@ -522,10 +599,45 @@ const BluuMoney=window.BluuMoney=(()=>{
         ${parcel&&x.status==='已收到'?h`${side('returns','swap','退換貨追蹤','','dwCopy:'+x.id+':returns')}
           ${!BluuSpace.privateView()?row(...['appliances','outfits'].filter(enabled).map(k=>btn('dwReceive:'+x.id+':'+k,k==='outfits'?'加入衣櫃':'登記保固','s sm',app(k).icon))):''}`:''}`
     });
-    simple(k,parcel?'DELIVERY':'RETURNS',{ph:parcel?'登記單號，追蹤取件期限':'提醒期限與退款進度',
-      filter:[['','進行中'],...(parcel?['待取件']:['退款中']),['done','已完成'],['all','全部']],
-      match:(x,s)=>s==='all'||(s==='done'?complete(x):s?x.status===s:!complete(x)),
-      top:rows=>rows.length?quiet('點選項目即可更新進度','hmBox'):''
+    D.page(k,()=>{
+       const s=D.state(k),list=all(k),base=today(),soon=T.shift(base,2),status=parcel?'待取件':'退款中',waiting=list.filter(x=>!complete(x)),sensitive=BluuSpace.privateView();
+       const hot=x=>x.d<=soon&&!complete(x),urgent=waiting.filter(hot),statusCount=waiting.filter(x=>x.status===status).length;
+       const query=()=>s.filter==='all'?()=>true:s.filter==='done'?complete:s.filter==='soon'?x=>x.d>=base&&hot(x):s.filter==='past'?x=>x.d<base&&!complete(x):s.filter?x=>x.status===s.filter:x=>!complete(x);
+       const order=(a,b)=>Number(complete(a))-Number(complete(b))||
+          (complete(a)?b.updated-a.updated:D.dateSort(a,b));
+       const name=parcel?'包裹':'退換貨',icon=parcel?'dy_delivery':'dy_box';
+       const cap=parcel?'送達與取件':'退換與退款';
+       const chipFor=(id,title,count)=>chip('dyFilter:'+k+':'+id,title+(count&&!sensitive?' '+count:''),s.filter===id);
+       const header=h`<div class="dwPosting">
+         <div class="dyHero">${img(icon)}<div><small>${cap}</small>
+           <strong>${waiting.length&&!sensitive?waiting.length+' 件進行中':sensitive?'追蹤進度':!list.length?'開始追蹤':'都處理好了'}</strong>
+           ${btn('dyNew:'+k,'新增'+name,'sm','plus')}
+         </div></div>
+         <div class="dwPostingNav">
+          ${parcel&&A.allowed('dayLens')?btn('dyLens:parcel','讀取標籤','s sm','camera'):''}
+          ${enabled(parcel?'returns':'parcels')?btn('go:days:'+(parcel?'returns':'parcels'),parcel?'退換貨':'包裹','s sm',parcel?'swap':'hmBox'):''}
+          ${!parcel&&enabled('shopping')?btn('go:days:shopping','購物清單','s sm','pantryBag'):''}
+         </div>
+         ${quiet(list.length?'進度依手動登記顯示':parcel?'填單號與日期，保留取件提醒':'記下期限和退款進度','info')}
+       </div>`;
+       const card=x=>{
+          const phase=stages[k].indexOf(x.status),shelved=complete(x);
+          const date=x.d<base&&!shelved?'已過登記日':dayName(x.d);
+          return h`<button class="dwTracking" data-a="dyView:${x.id}">
+             ${D.art(x)}<span><b>${x.n}</b>
+             <small>${words([date,x.time,x.place||x.store||x.carrier])}</small>
+             <i aria-hidden="true">${stages[k].slice(0,parcel?4:5).map((n,i)=>h`<em class="${i<=phase&&x.status!=='已取消'?'passed':''}"></em>`)}</i>
+             </span><strong class="${hot(x)?'near':shelved?'closed':''}">${x.status}</strong>${ic('right')}</button>`
+       };
+       const items=list.length?h`<section class="dwParcelList">
+           ${D.filter(k,[],true,'找單號、品名或取件地點')}
+           <div class="chips dyFilter">${chipFor('','進行中')}${chipFor(status,status,statusCount)}${chipFor('soon','兩天內',urgent.filter(x=>x.d>=base).length)}${chipFor('past','已過日期',urgent.filter(x=>x.d<base).length)}${chipFor('done','已結束')}${chipFor('all','全部')}</div>
+           ${D.list(k,()=>{
+                const rows=D.choose(k,{q:s.q,filter:query(),order});
+                return D.limited(k,rows,l=>l.length?h`<div>${l.map(card)}</div>`:h`<p class="agNone" role="status">${s.q||s.filter?'沒有相符的項目':'目前沒有進行中的'+name}</p>`)
+           })}
+         </section>`:'';
+       return shell(k,parcel?'DELIVERY':'RETURNS',h`<div class="dySplit dwPostal">${header}${items}</div>`,{add:false})
     })
  }
  D.define('coupon',{title:'票券',name:'名稱',example:'例　麵包店折扣',date:'到期日期',photo:true,reminders:true,agenda:true,tick:true,completedLabel:'已使用',

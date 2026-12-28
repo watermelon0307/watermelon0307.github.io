@@ -64,33 +64,80 @@ const BluuRhythm=window.BluuRhythm=(()=>{
  }
  const switcher=x=>h`<div class="dyBands" role="group" aria-label="時段">${bands.map(([name],i)=>h`<button data-a="dyBand:${i}" aria-pressed="${i===x.b}">${name}</button>`)}
    <button data-a="dyBand:auto" aria-pressed="${!x.manual}" aria-label="自動切換時段" title="自動">${ic('time')}</button></div>`;
+ const sky=['dy_sunrise','dy_balloon','dy_moonlight'];
+ const visibleWeek=()=>!S.privateView()&&A.allowed('agenda');
+ const week=(d=today(),inside=false)=>{
+   if(!visibleWeek())return '';
+   const now=today(),start=monday(d);
+   // The home strip and the sheet always reference the same occurrence.
+   // Do not materialise health records just to draw these calendar marks.
+   return h`<div class="vwStrip" role="group" aria-label="一週日期">
+    ${Array.from({length:7},(_,i)=>{
+      const date=addDay(start,i),isToday=date===now;
+      const count=inside?BluuDay.onDay(date).length:0;
+      return h`<button data-a="${inside?'dyPickDay:':'dyBrief:'}${date}" aria-label="${date} 星期${wdOf(date)}${isToday?' 今天':''}${count?' '+count+' 項':''}"
+       ${K.attr('aria-current',isToday?'date':null)} ${K.attr('aria-pressed',inside?String(date===d):null)} class="${count?'vwEvent':''}">
+       <span>${isToday?'今':wdOf(date)}</span><b>${Number(date.slice(-2))}</b></button>`
+    })}
+   </div>`
+ };
  const brief=()=>{
-   const x=current(),enabled=A.allowed(x.id);
+   const x=current(),privateView=S.privateView(),enabled=A.allowed(x.id);
    const active=Night.session&&!S.privateView()&&A.allowed('rest')&&S.visible('sleep')&&!Vault.locked('sleep')&&S.tracked().includes('sleep');
-   const next=active||S.privateView()?null:window.BluuDay?.next();
-   const n=next?.n?[(next.time||''),next.n].filter(Boolean).join('  '):enabled?x.tip:'生活大小事，交給布嚕。';
+   const next=active||S.privateView()?null:BluuDay.next();
+   const n=privateView?'管理隱私設定':next?.n?[(next.time||''),next.n].filter(Boolean).join('  '):enabled?x.tip:'生活大小事，交給布嚕。';
+   const name=privateView?'生活摘要已隱藏':active?Night.session.nap?'午睡計時中':'睡眠計時中':next?(next.time&&next.time>nowHM()?'接下來':next.kind==='agenda'&&next.time&&next.end>nowHM()?'進行中':'今天的安排'):x.n;
+   const poster=BluuBudget.saving?x.pic:sky[x.b];
    return h`<section class="dyRhythm" data-band="${x.b}">
-     <div class="dyPeriod">${switcher(x)}
-        <button class="dyQuick" data-a="quick">${ic('plus')}快速紀錄</button></div>
-     <div class="dyBrief">
-       <button class="dyMain" data-a="${active?'go:sleep':next?'dyView:'+next.id:enabled?A.data.get(x.id).act:'dyBrief'}">
-         ${active?h`${img('hf_skybed')}<span><b>${Night.session.nap?'午睡':'睡眠'}計時中</b><small>回到計時與提醒</small></span>`:h`${img(x.pic)}<span><b>${x.name}生活助手</b><small>${n}</small></span>`}</button>
-       <button class="dyView" data-a="dyBrief">今日事項${ic('right')}</button>
-     </div>
-     ${!S.privateView()&&window.BluuLoop?.strip?.()||''}
+      <div class="dyBrief vwBrief">
+       <div class="vwLandscape${BluuBudget.saving?' vwSmall':''}">${img(poster)}</div>
+       ${switcher(x)}
+       <button class="dyMain" data-a="${privateView?'lbPrivacy':active?'go:sleep':next?'dyView:'+next.id+':'+today():enabled?A.data.get(x.id).act:'dyBrief'}">
+         <span><b>${name} ${ic('right')}</b><small>${active?'回到計時與提醒':n}</small></span></button>
+       <div class="dyPeriod">
+        <button class="dyView" data-a="dyBrief">${ic('cal')}今日事項</button>
+        <button class="dyQuick" data-a="quick">${ic('plus')}快速紀錄</button>
+       </div>
+      </div>
+      ${visibleWeek()?h`<div class="vwHomeWeek">${week()}</div>`:''}
+      ${!S.privateView()&&window.BluuLoop?.strip?.()||''}
     </section>`
  };
  A.cards.rhythm=brief;
- ACTS.dyBrief=()=>{
-   Sheet.open({title:'今日事項',protected:true,tools:()=>icoBtn('dySchedule','tune','時段與作息'),body:()=>{
-     const x=current();
-     return h`<div class="dyAgenda">
-       ${A.allowed(x.id)?jump(A.data.get(x.id).act,A.data.get(x.id).icon,x.n,x.tip):''}
-       ${window.BluuDay?.todayList?.()||''}
-       ${A.cards.today()}${jump('reminders','bell','生活提醒')}
-       ${jump('spaceTracking','check','選擇健康事項')}
-     </div>`
-   }})
+ function dayBody(o){
+   const D=BluuDay,avail=visibleWeek(),d=avail?o.date:today(),now=d===today();
+   const rows=avail?D.onDay(d):[],label=d.slice(0,4)===today().slice(0,4)?Number(d.slice(5,7))+' 月 '+Number(d.slice(-2))+' 日':d;
+   const earlier=avail&&now?D.planned(d,true).filter(x=>x.d<d&&x.repeat==='once'):[];
+   const item=x=>jump('dyView:'+x.id+':'+(x.repeat==='once'?x.d:d),D.app(x.kind).icon,x.n,D.words([x.d<d&&x.repeat==='once'?D.dayName(x.d):'',x.time,D.title(x.kind),D.done(x,d)&&'已完成']));
+   return h`<div class="dyAgenda">
+     ${avail?h`<section class="vwPlanner">
+       <header><b>${label} · 星期${wdOf(d)}</b>
+        ${btn('dyPickDay:'+today(),'今天','s sm')}${icoBtn('dyPickDay:'+addDay(d,-7),'left','上一週')}${icoBtn('dyPickDay:'+addDay(d,7),'right','下一週')}</header>
+       ${week(d,true)}
+       <div class="vwDayTools">
+          ${btn('daSchedule:'+d,'生活日曆','s sm','cal')}
+          ${btn('dyNew:agenda:'+d,'新增日程','sm','plus')}
+       </div>
+       ${rows.length?h`<div class="vwSlots">${rows.slice(0,7).map(item)}
+          ${rows.length>7?btn('daSchedule:'+d,'查看全部 '+rows.length+' 項','g sm wide'):''}</div>`:quiet('這天還沒有安排','cal')}
+       ${earlier.length?h`<details class="vwCatch"><summary>之前的待辦 · ${earlier.length}</summary>${earlier.slice(0,6).map(item)}${earlier.length>6?btn('daSchedule:'+d,'查看日曆','s sm wide'):''}</details>`:''}
+     </section>`:D.todayList()}
+     ${now?h`${!S.privateView()&&A.allowed(current().id)?jump(A.data.get(current().id).act,A.data.get(current().id).icon,current().n,current().tip):''}
+       <div class="vwCare">${A.cards.today(true)}</div>${A.allowed('remind')?jump('reminders','bell','生活提醒'):''}
+       ${jump('spaceTracking','check','選擇健康事項')}`:''}
+   </div>`
+ }
+ ACTS.dyBrief=date=>{
+   const o={title:'今日事項',protected:true,weekView:true,date:visibleWeek()&&BluuTravel.date(date)?date:today(),tools:()=>icoBtn('dySchedule','tune','時段與作息'),body:()=>dayBody(o)};
+   if(o.date!==today())o.title='每日安排';
+   Sheet.open(o)
+ };
+ ACTS.dyPickDay=date=>{
+   const o=Sheet.top();
+   if(!o?.weekView||!visibleWeek()||!BluuTravel.date(date))return;
+   o.date=date;o.title=date===today()?'今日事項':'每日安排';Sheet.refresh();
+   $('#modal .body').scrollTop=0;
+   $('#modal .vwStrip [aria-pressed=true]')?.focus({preventScroll:true})
  };
  function set(v){
    const key=S.keyOf('timeSlots');

@@ -194,10 +194,7 @@
     const x=get(id);if(!x)return;
     const appt=x.tag==='預約',d=appt?x.d:x.due;
     if(!T.date(d)||d<today())return;
-    ACTS.remindNew('visit');
-    const fields=$('#remForm')?.elements;if(!fields)return;
-    fields.namedItem('name').value='查看就醫安排';fields.time.value=appt?x.t:'09:00';fields.date.value=d;
-    Sheet.top().protected=true;
+    ACTS.remindNew('visit','','',{name:'查看就醫安排',time:appt?x.t:'09:00',date:d});
  });
  ACTS.hfSeed=(id,k)=>guard(()=>{
     const x=get(id);if(!x||!['醫療聯絡簿','預約','門診'].includes(k))return;

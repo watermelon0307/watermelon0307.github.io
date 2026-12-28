@@ -139,6 +139,7 @@ const KitchenFoley=window.KitchenFoley=(()=>{
      if(this.pending)return this.pending;
      this.pending=(async()=>{
        try{
+         if(window.BluuPacks&&!BluuPacks.ready('foley'))await BluuPacks.load('foley');
          const path=bluuAsset('audio/kitchen.mp3');
          let binary;
          if(path.startsWith('data:')){

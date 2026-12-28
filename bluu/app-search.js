@@ -76,7 +76,10 @@ const BluuFind=window.BluuFind=(()=>{
    providers.get(key).rows=rows
  }
  add('tools','應用',()=>{
-   return BluuApps.activeList().map(x=>result('應用',x.icon,x.n,BluuApps.description(x),()=>runAction(x.act),BluuApps.synonyms(x)))
+   return BluuApps.activeList().map(x=>{
+     const row=result('應用',x.icon,x.n,BluuApps.description(x),()=>runAction(x.act),BluuApps.synonyms(x));
+     row.tool=x.id;return row
+   })
  });
  stream('log','健康',function*(){
    const a=Health.combined(),hidden=new Set(DB.pref('hiddenTools',[]));
@@ -157,7 +160,8 @@ const BluuFind=window.BluuFind=(()=>{
   }
  }
  const commands=q=>{
-  const a=[],t=clean(q),draft=quickDraft(q);
+  const a=[],t=clean(q),draft=quickDraft(q),how=window.BluuGuide?.intent(q);
+  if(how)a.push(result('操作說明','vHelp',how[0],how[1],()=>runAction(how[2])));
   if(draft)a.push(result('快捷草稿',draft.icon,draft.title,draft.detail,()=>draft.open()));
   const m=t.match(/^(?:剛剛)?(?:喝了?|飲水|喝水|水)\s*(\d{1,4})\s*(?:ml|毫升|cc|ml的水)?\s*水?$/i);
   if(m&&Number(m[1])>0&&Number(m[1])<=3000&&!Health.hidden('water'))a.push(result('快捷草稿','drop','飲水 · '+m[1]+' mL','先確認時間與容量，再儲存',()=>ACTS.cup(m[1])));
@@ -213,11 +217,47 @@ const BluuFind=window.BluuFind=(()=>{
   return step.value
  }
  const PAGE=35;
+ // Suggestions are tool identifiers or local examples. Never put past
+ // searches, document excerpts or any saved values on the starting screen.
+ const ideas=[
+   ['h_water','drop','喝水 200 ml'],['cookTimer','timer','計時 5 分鐘'],
+   ['tripAI','plane','規劃東京旅行 3 天'],['h_sleep','moon','昨晚 23:10 到 07:15']
+ ];
+ function welcome(dlg){
+   const app=BluuApps,kind=dlg.kind;
+   const start=BluuSpace.soon().filter(k=>app.allowed(k)).slice(0,4);
+   const pick=start.length?start:app.shortcuts().slice(0,4);
+   if(kind&&kind!=='tools'){
+     const label=providers.get(kind)?.n||'這個範圍';
+     return h`<div class="vwSearchScope">${ic('search')}<h3>搜尋${label}</h3>
+       <small>輸入名稱或日期</small>${scopeReset()}</div>`
+   }
+   const apps=pick.map(id=>app.data.get(id)).filter(x=>x&&app.allowed(x.id));
+   const prompts=kind?[]:ideas.filter(([key])=>app.allowed(key));
+   return h`<div class="vwSearchStart">
+     ${apps.length?h`<h3>${start.length?'最近使用':'首頁捷徑'}</h3>
+       <div class="vwSearchTools">${apps.map(x=>h`<button type="button" aria-label="${x.n}" data-a="vwFindOpen:${x.id}">
+         ${app.art(x)}<b>${BluuDesk.label(x.id)}</b></button>`)}</div>`:''}
+     ${prompts.length?h`<h3>試試這樣說</h3><div class="vwSearchIdeas">
+      ${prompts.map(([key,icon,n])=>h`<button type="button" data-a="vwFindIdea:${key}">${ic(icon)}<span>${n}</span>${ic('vArrow')}</button>`)}
+     </div>`:''}
+     <small class="vwLocal">${ic('safePin')}只查本機已開放的內容</small>
+    </div>`
+ }
+ const scopeReset=()=>h`<button class="vwResetScope" type="button" data-a="apScope:">搜尋全部範圍${ic('right')}</button>`;
+ const blank=scope=>h`<div class="vwSearchScope">${img('dy_more')}
+   <h3 role="status">沒有符合的項目</h3><small>${scope?'範圍內沒有相符內容':'換個詞或減少關鍵字'}</small>
+   ${scope?scopeReset():''}
+   </div>`;
  function panel(p=null,q=''){
   const dlg={
    title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,stagePause:true,list:[],query:q,kind:'',count:PAGE,
    body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder" role="search">
-    <div class="apQueryBar">${K.input('q',p?p.name:'工具、日誌或物品',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'試試「喝水 200 ml」或「去東京」'})}
+    <div class="apQueryBar"><div class="vwSearchHead">
+      ${ic('search')}<input name="q" type="search" data-i="apQuery" value="${dlg.query}" maxlength="120" autocomplete="off" spellcheck="false"
+       enterkeyhint="search" aria-label="${p?p.name:'搜尋應用與生活紀錄'}" aria-controls="apHitList" placeholder="${p?'行程、日期或物品':'應用、生活紀錄、物品…'}">
+      <button type="button" data-a="vwFindClear" aria-label="清除搜尋" ${K.attr('hidden',!dlg.query)}>${ic('x')}</button>
+    </div>
     ${p?'':h`<div class="trPrompts" id="apScopes" role="group" aria-label="搜尋範圍"></div>`}</div>
     <div id="apHitList" class="apHits"></div></form>`,
    after:()=>{
@@ -232,8 +272,12 @@ const BluuFind=window.BluuFind=(()=>{
      if(scope&&['ArrowRight','ArrowLeft'].includes(e.key)){
        next=e.key==='ArrowRight'?b.nextElementSibling:b.previousElementSibling
      }else if(!scope&&['ArrowDown','ArrowUp'].includes(e.key)){
-       const down=e.key==='ArrowDown',all=$$('#apHitList button');
-       next=x?(down?all[0]:null):all[all.indexOf(b)+(down?1:-1)]||(!down?i:null)
+       const down=e.key==='ArrowDown',all=$$('#apHitList button:not(.vwPin)');
+       const row=b.closest('.vwAppHit')?.querySelector('.apHit')||b;
+       next=x?(down?all[0]:null):all[all.indexOf(row)+(down?1:-1)]||(!down?i:null)
+     }else if(b.closest('.vwAppHit')){
+       if(e.key==='ArrowRight')next=b.closest('.vwAppHit').querySelector('.vwPin');
+       if(e.key==='ArrowLeft')next=b.closest('.vwAppHit').querySelector('.apHit')
      }
      if(next){e.preventDefault();next.focus({preventScroll:true});next.scrollIntoView({block:'nearest',inline:'nearest'})}
     };
@@ -267,6 +311,9 @@ const BluuFind=window.BluuFind=(()=>{
     dlg.scopes();
     dlg.tokens=terms(dlg.query);
     const target=$('#apHitList');
+    $('#apFinder [data-a=vwFindClear]').hidden=!dlg.query;
+    const box=$('#modal .body');
+    if(box.scrollTop)box.scrollTop=0;
     const n=DB.all('care').length+DB.all('diary').length+DB.all('fridge').length+DB.all('shop').length;
     dlg.stamp=stamp();
     const job=dlg.job=collect(dlg.query,dlg.kind,p,dlg.tokens,dlg.stamp);
@@ -295,16 +342,24 @@ const BluuFind=window.BluuFind=(()=>{
     advance()
    },
    paint(target){
-    target.innerHTML=val(!dlg.tokens.length?K.quiet(p?'搜尋行程、行李與回憶':'只查本機已開放的工具和紀錄','search'):
-     !dlg.list.length?K.empty('search','找不到符合的項目',p?'換個字試試':'請確認工具與日誌已開放'):
+    target.innerHTML=val(!dlg.tokens.length?(p?K.quiet('搜尋行程、行李與回憶','search'):welcome(dlg)):
+     !dlg.list.length?blank(!p&&dlg.kind):
       h`<span class="apMoreHits" role="status">找到 ${dlg.list.length} 項</span>${dlg.rows(0)}`)
    },
    rows(start){
-    const end=Math.min(dlg.list.length,dlg.count),out=[];
+    const end=Math.min(dlg.list.length,dlg.count),out=[],pinned=BluuApps.shortcuts();
     for(let i=start;i<end;i++){
       const r=dlg.list[i];
       if(dlg.list[i-1]?.group!==r.group)out.push(h`<h3>${r.group}</h3>`);
-      out.push(h`<button class="apHit" type="button" data-a="apHit:${i}"><i>${ic(r.icon)}</i><span><b>${mark(r.title,dlg.tokens)}</b><small>${mark(r.detail,dlg.tokens)}</small></span>${ic('right')}</button>`)
+      const tool=r.tool&&BluuApps.data.get(r.tool);
+      const hit=h`<button class="apHit" type="button" data-a="apHit:${i}">
+         ${tool?BluuApps.art(tool):h`<i>${ic(r.icon)}</i>`}
+         <span><b>${mark(r.title,dlg.tokens)}</b>${r.detail?h`<small>${mark(r.detail,dlg.tokens)}</small>`:''}</span>${tool?'':ic('right')}</button>`;
+      if(!tool){out.push(hit);continue}
+      const home=pinned.includes(tool.id),label=home?'調整首頁位置':'放到首頁';
+      out.push(h`<div class="vwAppHit">${hit}
+         <button class="vwPin" type="button" data-a="vwPin:${i}" title="${label}" aria-label="${tool.n}，${label}" data-home="${String(home)}">${ic(home?'vToday':'plus')}</button>
+       </div>`)
     }
     if(end<dlg.list.length)out.push(h`<button type="button" class="btn s wide sm" data-a="apNextPage">更多結果</button>`);
     return h`${out}`
@@ -319,6 +374,25 @@ const BluuFind=window.BluuFind=(()=>{
   };
   Sheet.open(dlg)
  }
+ ACTS.vwFindClear=()=>{
+   const o=Sheet.top(),i=$('#apFinder input');if(!o?.fresh||!i||o.composing)return;
+   i.value='';ACTS.apQuery('');i.focus({preventScroll:true})
+ };
+ ACTS.vwFindOpen=id=>{
+   const o=Sheet.top();
+   if(o?.tokens?.length||!o?.fresh?.()||!BluuApps.allowed(id))return;
+   const t=BluuApps.data.get(id);if(!t)return;
+   Sheet.closeAll(true);runAction(t.act)
+ };
+ ACTS.vwFindIdea=id=>{
+   const o=Sheet.top(),i=$('#apFinder input'),idea=ideas.find(([key])=>key===id);
+   if(!idea||!o?.fresh?.()||!i||!BluuApps.allowed(id))return;
+   i.value=idea[2];ACTS.apQuery(i.value);i.focus({preventScroll:true})
+ };
+ ACTS.vwPin=i=>{
+   const o=Sheet.top();if(!o?.fresh?.())return;
+   const id=o.list[i]?.tool;if(id&&BluuApps.allowed(id))ACTS.apIsland(id)
+ };
  ACTS.apGlobal=()=>panel(null,$('input[data-i="apSearch"]')?.value||'');
  ACTS.apQuery=q=>{
    const o=Sheet.top();if(!o?.fresh||o.composing||o.query===q)return;

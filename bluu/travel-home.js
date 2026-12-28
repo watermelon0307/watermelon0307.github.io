@@ -8,9 +8,10 @@
  ['flight','機票','plane'],['hotel','住宿','lodge'],['map','地圖','tripMap'],['shots','相冊','camera'],
  ['travelbook','票券','pass'],['talk','翻譯','globe'],['group','旅伴','pals'],['tools','工具箱','apps']
  ];
+ const art={route:'road',pack:'travel',prep:'rules',ledger:'money',flight:'flight',hotel:'lodge',map:'world',shots:'camera',travelbook:'ticket',talk:'translate',group:'mates',tools:'compass'};
  function tileRow(p,compact=false){
   const stats=compact?{route:T.days(p)+' 天',pack:p.pack.filter(x=>x.done).length+'/'+p.pack.length,prep:p.notes.filter(x=>x.done).length+'/'+p.notes.length}:{};
-  return h`<div class="trGrid">${tiles.filter(([k])=>views.has(k)).map(([k,n,icon])=>h`<button data-a="${url(k,p)}"><i>${ic(icon)}${stats[k]?h`<small>${stats[k]}</small>`:''}</i>${n}</button>`)}</div>`
+  return h`<div class="trGrid trClay">${tiles.filter(([k])=>views.has(k)).map(([k,n,icon])=>h`<button data-a="${url(k,p)}"><i>${art[k]?img('dy_'+art[k]):ic(icon)}${stats[k]?h`<small>${stats[k]}</small>`:''}</i>${n}</button>`)}</div>`
  }
  function nextTicket(p){
   const list=p.files.filter(f=>f.d>=today()&&!['取消','已退款'].includes(f.status)&&['flight','hotel','ride','event'].includes(f.type)).sort(T.compare),f=list[0];if(!f)return '';
@@ -18,8 +19,8 @@
  }
  sub('book','旅行總覽','album',(p,s)=>{
   const summary=T.prep(p),stats=T.stats(p);
-  const d=p.start<=today()&&p.end>=today()?today():p.start;
-  const i=T.diff(p.start,d),stops=p.stops.filter(x=>x.d===d),alerts=T.issues(p,d);
+  const d=J.current(p);
+  const i=T.diff(p.start,d),stops=p.stops.filter(x=>x.d===d).sort(T.compare),alerts=T.issues(p,d);
   const unscheduled=p.stops.filter(x=>x.d<p.start||x.d>p.end||!x.t).length;
   return h`<div class="trColumns"><div>
    <button class="trProgress" data-a="${url('prep',p)}"><div><b>出發準備</b><strong>${summary.pct}% ${ic('right')}</strong></div>${K.progress(summary.n,summary.total,'已確認的準備項目')}<small class="trBrief"><span>已勾 ${summary.n} / ${summary.total} 項</span><span>入境資格請另查</span></small></button>
@@ -27,7 +28,8 @@
    ${btn('trPlanAI','AI 安排行程','wide','spark')}
    ${row(btn('trGuide','攻略與分享','s sm','book'),btn('trPlanAsk','詢問布嚕','s sm','paw'))}
   </div><div>
-   ${head2(d===today()?'今日安排':'首日行程','trFocus:'+i,'整天行程')}
+   ${head2(d===today()?'今日安排':'第 '+(i+1)+' 天 · '+T.cityAt(p,d).name,'trFocus:'+i,'整天行程')}
+   ${J.daysBar(p)}
    ${alerts.length||unscheduled?jump('trConflicts','info','待確認行程',alerts.length+' 項時間提醒 · '+unscheduled+' 項待安排'):''}
    <div class="trBites">${stops.slice(0,3).map(x=>h`<button data-a="trStop:${x.id}"><time>${x.t||'待定'}</time><i></i>${x.n}${ic('right')}</button>`)}</div>
    ${!stops.length?jump('trAddStop:'+d,'plus','加入第一站','記下時間、地點與交通安排'):''}
@@ -38,7 +40,7 @@
    ${jump('trSync','layers','更新準備建議','檢查遺漏的行李和待辦')}
   </div></div>`
  },'總覽');
- ACTS.trFocus=i=>{state(work()).day=+i;go('route')};
+ ACTS.trFocus=i=>{Object.assign(state(work()),{day:+i,mode:'line'});go('route')};
  ACTS.trMenu=()=>{const p=work();if(!p)return;Sheet.open({title:p.name,body:()=>h`${tileRow(p)}${jump('trPlanAI','spark','AI 安排行程')}${jump('trGuide','book','離線攻略書')}${jump('trPlanAsk','paw','詢問布嚕')}`})};
  ACTS.trMore=()=>{
   const p=work();if(!p)return;
@@ -103,14 +105,13 @@
   const orig=kind==='edit',isCopy=kind==='copy',d0=isCopy?'':pref.start;
   const defaults=(pref.cities||[]).map(c=>c.name).join('、')||pref.dest;
   const body=()=>h`<div class="trCreate">
-   <span class="over">BLUU　/　${isCopy?'REVISIT':'NEXT JOURNEY'}</span>
    ${orig||isCopy?'':select('mode','規劃方式',[['online','AI 安排行程'],['local','布嚕本機安排'],['manual','自己規劃']],pref.mode||(J.aiAvailable()?'online':'local'))}
-   ${input('dest','想去哪裡？',defaults,'text',{ph:'東京、京都',input:'trDest',req:true,maxlength:280,note:'多個城市用「、」隔開，依造訪順序填寫。'})}
+   ${input('dest','想去哪裡？',defaults,'text',{ph:'東京、京都',input:'trDest',req:true,maxlength:280,note:'多座城市依序用「、」隔開'})}
    <div id="trNames"></div>
    ${group(input('start','出發日期',d0,'date',{req:true,change:'trRange'}),input('end','回程日期',isCopy?'':pref.end,'date',{req:true,change:'trRange'}))}
    <small id="trRange" aria-live="polite"></small>
-   ${group(num('size','旅行人數',pref.size||1,{req:true,min:1,max:60,step:1}),num('per','每人預算',pref.per||'',{ph:'可稍後再填',step:.01}))}
-   ${group(select('base','預算幣別',T.currencies,pref.base||'TWD'),select('pace','旅行節奏',T.paces,pref.pace||'經典'))}
+   ${group(num('size','人數',pref.size||1,{req:true,min:1,max:60,step:1}),select('pace','節奏',T.paces,pref.pace||'經典'))}
+   ${group(num('per','每人預算',pref.per||'',{ph:'選填',step:.01}),select('base','幣別',T.currencies,pref.base||'TWD'))}
    <h3>想體驗什麼？</h3>
    <div class="trTags">${T.interests.map(t=>check('theme',t,pref.tags?.includes(t),t))}</div>
    ${input('name','手帳名稱',isCopy?'':pref.name,'text',{ph:'例如東京春日旅行',maxlength:66})}
@@ -159,7 +160,10 @@
   }})
  };
  J.launch=launch;
- ACTS.trNew=()=>launch({...Sheet.top()?.localDraft,mode:'local'});
+ ACTS.trNew=button=>{
+   const text=J.quickText(button),draft=text?J.planPrefs(text):Sheet.top()?.localDraft;
+   return launch({...draft,mode:'local',aiRequest:text})
+ };
  ACTS.trEdit=()=>launch(work(),'edit');
  ACTS.trCopy=()=>launch(work(),'copy');
 

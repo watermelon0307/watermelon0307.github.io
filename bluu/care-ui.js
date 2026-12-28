@@ -81,7 +81,7 @@ const CareViews={
      <select class="in" aria-label="選擇用藥安排" data-c="pillPlan">${plans.map(r=>h`<option value="${r.id}" ${r.id===chosen.id?new Raw('selected'):''}>${r.time} · ${r.name}</option>`)}</select>
      <div class="rowHead">${icoBtn('pillWeek:-7','left','前一週')}<button class="dateLine" data-a="pillWeek:0">${first} — ${addDay(first,6).slice(5)}</button>${icoBtn('pillWeek:7','right','下一週')}</div>
      <div class="modelBox">${this.canvas('pack','七日紀錄藥板')}</div>
-     <div class="blisterLabels">${week.map(({d,r,state},i)=>h`<button data-a="pillDay:${i}" class="${r?'filled':''}" ${!r&&['無安排','已排程'].includes(state)?new Raw('disabled'):''}><span>${WD[(i+1)%7]} ${d.slice(-2)}</span><i>${state}</i></button>`)}</div>
+     <div class="blisterLabels">${week.map(({d,r,state},i)=>h`<button data-a="pillDay:${i}" aria-label="${d}，${state}" data-status="${state}" class="${r?'filled':''}" ${!r&&['無安排','已排程'].includes(state)?new Raw('disabled'):''}><span>${WD[(i+1)%7]} ${d.slice(-2)}</span><i>${state}</i></button>`)}</div>
      <small>每格代表當天紀錄，不代表劑量或庫存</small>
    </div>`
  },
@@ -239,7 +239,16 @@ const HealthScene={
  mount(c){
    const type=c.dataset.model;
    const fallback=()=>{
-     c.parentNode.classList.add('noGPU');c.parentNode.innerHTML=val(h`${img(({teeth:'hf_tooth',pack:'h_med',figure:'s_sit',stars:'s_sleep',flowers:'hf_bloom',cup:'hf_sip'})[type])}`)
+     const box=c.parentNode;if(!box)return;
+     if(type==='pack'){
+       // On devices without WebGL use a single set of labelled, interactive day buttons.
+       box.parentElement.classList.add('flatPack');box.remove();return
+     }
+     if(type==='cup'&&!c.cupPreview&&c.closest('.hyHero')){
+       box.classList.add('noGPU');
+       box.innerHTML=val(h`<button class="hyAddFlat" aria-label="用目前的水杯新增飲品" data-a="cup:${BluuDrinks.current().size}">${img('hf_sip')}</button>`);return
+     }
+     box.classList.add('noGPU');box.innerHTML=val(h`${img(({teeth:'hf_tooth',figure:'s_sit',stars:'s_sleep',flowers:'hf_bloom',cup:'hf_sip'})[type])}`)
    };
    try{
     if(!this.init())return fallback();

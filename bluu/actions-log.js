@@ -38,7 +38,7 @@ const BluuActions=window.BluuActions=(()=>{
  }
  function clear(){
     history.length=0;
-    if(toast.fn){toast.fn=null;$('#toast')?.classList.remove('on')}
+    if(toast.fn)toast.dismiss()
  }
  function dependencies(x){
     // Do not undo a creation while it is still referenced (for example a

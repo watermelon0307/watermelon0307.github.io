@@ -23,12 +23,12 @@ const BluuResume=window.BluuResume=(()=>{
       const {r,i,ck,sv}=Cook;if(!goodId(r.id)||r.id==='tmp'||!getRecipe(r.id))return;
       if(i>=0||Object.values(ck).some(Boolean))save('cook',{id:r.id,step:Math.min(i,r.steps.length),total:r.steps.length,check:Object.keys(ck).filter(k=>ck[k]),sv})
     }
-    if(Player.on&&Player.phase!=='done'){
+    if(Player.on&&!Player.preview&&Player.phase!=='done'){
        const {c,st,spent,slow}=Player;if(!goodId(c.id)||!getCourse(c.id))return;
-       const phase=Player.phase==='pause'?Player.was:Player.phase;
+       const mode=Player.active(),phase=mode==='rest'?Player.returnPhase:mode;
        const i=Math.min(st.length-1,Player.i+(phase==='gap'?1:0));
-       const left=phase==='go'?Player.t:phase==='rest'?Player.keep:Player.resumeT||st[i].s;
-       if(i>0||spent>=1)save('move',{id:c.id,step:i,total:st.length,action:st[i].m,left:Math.max(1,Math.ceil(left)),spent:Math.floor(spent),day:today(),slow})
+       const left=phase==='go'?(mode==='rest'?Player.keep:Player.t):Player.resumeT||st[i].s;
+       if(i>0||spent>=1)save('move',{id:c.id,step:i,total:st.length,action:st[i].m,left:Math.max(1,Math.ceil(left)),spent:Math.floor(spent),day:today(),slow,rate:Player.speed()})
     }
  }
  function get(type){
@@ -64,10 +64,10 @@ const BluuResume=window.BluuResume=(()=>{
    if(!data)return;
    p.i=data.step;
    const s=p.cur();
-   if(data.action===s.m||data.action===MOVE[s.m]?.[4])s.m=data.action;
+   if(data.action!==s.m&&data.action===MOVE[s.m]?.[4]){s.o=s.m;s.m=data.action}
    p.slow=!!data.slow;
    p.resumeT=clamp(+data.left||s.s,1,s.s);
-   if(data.day===today())p.spent=clamp(+data.spent||0,0,p.st.reduce((n,x)=>n+x.s,0))
+   if(data.day===today())p.spent=clamp(+data.spent||0,0,Math.max(36000,p.st.reduce((n,x)=>n+x.s,0)*2))
  }
  function rows(){
    const out=[];
@@ -88,7 +88,7 @@ const BluuResume=window.BluuResume=(()=>{
       const x=get(key);if(!x)continue;
       out.push({at:x.at,element:h`<div class="resumeLine">${jump('lifeContinue:'+key,key==='cook'?'pot':'move',x.n,x.sub)}${icoBtn('lifeForget:'+key,'x','移除進度')}</div>`})
    }
-   if(!A.hidden(4)&&!Vault.locked('skin')&&!Health.hidden('skin'))for(const [k,n] of [['am','早晨'],['pm','晚間']]){
+   if(!A.hidden(4)&&!BluuSpace.privateView()&&!Vault.locked('skin')&&!Health.hidden('skin'))for(const [k,n] of [['am','早晨'],['pm','晚間']]){
       const d=BluuSkin.plans.completed(k),v=BluuSkin.plans.stepsFor(k),next=v.find(x=>!d.has(x.id));
       if(next&&v.some(x=>d.has(x.id)))out.push({element:jump('lifeSkin:'+k,'hf_mirror' in IC?'hf_mirror':'cosmetic',n+'照護','接著 · '+next.n)})
    }

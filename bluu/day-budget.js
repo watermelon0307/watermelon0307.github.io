@@ -26,9 +26,17 @@ const BluuBudget=window.BluuBudget=(()=>{
    Life.scene();
    Stage.schedule()
  }
+ // Let the desktop request the lighter compositor as well as the lower
+ // mesh tier, but never persist that request as a user preference.
+ function appearance(){
+   const low=!!DB.pref('low',false)||state.small;
+   if(low)Life.endSlide();
+   document.body.classList.toggle('low',low)
+ }
+ DB.subs.push(k=>{if(k==='pref/low'||k==='*'||k==='sync')appearance()});
  function update(){
     const next=read(),before=state;
-    state=next;
+    state=next;appearance();
     if(next.still!==before.still)Life.motion();
     if(next.small!==before.small){
        if(next.small)window.BluuInteriors?.trim?.(1);

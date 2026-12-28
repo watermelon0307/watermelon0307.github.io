@@ -107,7 +107,7 @@ body[data-tab=collection] #nav button svg{width:24px;height:24px}
 .shelfRail>*,.motionLine>*,.dyeRow>*{flex-shrink:0;scroll-snap-align:start}
 .shelfRail button,.ownership button,.speedTabs button,.textileTop button,.playRow>button{display:inline-flex;gap:5px;align-items:center;justify-content:center;min-height:38px;border-radius:20px;white-space:nowrap;color:#4d6e8d;font-size:.875rem;background:#e5effa;padding:5px 14px;transition:background .2s,scale .18s}
 .shelfRail .i,.textileTop .i,.playRow .i{height:17px;width:17px}
-.shelfRail button[aria-pressed=true],.ownership button[aria-pressed=true],.speedTabs button[aria-pressed=true],.textileTop button[aria-pressed=true],.playRow>button[aria-pressed=true]{background:#527fab;color:#fff;box-shadow:0 4px 10px #496d9220}
+.shelfRail button[aria-pressed=true],.ownership button[aria-pressed=true],.speedTabs button[aria-pressed=true],.textileTop button[aria-pressed=true],.playRow>button[aria-pressed=true]{background:#4a76a3;color:#fff;box-shadow:0 4px 10px #496d9220}
 .shelfRail.themes button{background:#fffbed;color:#765b45}
 .shelfRail.themes button[aria-pressed=true]{background:#f6dfad;color:#594826}
 .bookQuery{display:flex;align-items:center;gap:9px;padding:0 15px;height:46px;border-radius:18px;border:1px solid #dceaf8;background:#ffffffe6;flex:1;min-width:0}
@@ -286,7 +286,7 @@ body[data-tab=collection]:is([data-sub=view],[data-sub=closet]):not(.full) #stag
 .runningLine svg{width:18px}
 .playRow{display:flex;align-items:center;gap:7px}
 .playRow>button{padding:7px 12px;border-radius:15px;min-height:40px}
-#studioPlay{color:white;background:#527fab}
+#studioPlay{color:white;background:#4a76a3}
 .speedTabs{margin-left:auto}
 .speedTabs button{padding:2px 10px;font-size:.8125rem}
 .sequence{font-size:.9375rem}

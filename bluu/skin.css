@@ -75,7 +75,7 @@ body[data-tab=skin] #sheet{background:transparent}
 .skCite button{padding:7px 0;min-height:34px;margin-left:auto;color:#33648d}
 .skIntro{background:linear-gradient(125deg,#e3eefb,#f7ecef);padding:18px 19px 9px;border-radius:23px}
 .skIntro p{font-size:.875rem;margin:6px 0;color:#506880}
-.skIntro .btn{font-size:.84375rem}
+.skIntro .btn{font-size:.875rem}
 .skBar{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);column-gap:10px}
 .skBar>div{display:flex;align-items:center;margin-top:12px;gap:2px;justify-content:space-between}
 .skBar .bkCheck{font-size:.8125rem}
@@ -85,13 +85,13 @@ body[data-tab=skin] #sheet{background:transparent}
 .skCount .hmPager{margin:4px 0}
 .skPager label{display:flex;gap:7px;align-items:center}
 .skPager button{min-width:34px;height:42px;display:grid;place-items:center}
-.skPager input{width:62px;max-width:78px;border:1px solid #d6e2f1;border-radius:10px;min-height:37px;background:white;font-size:1rem;text-align:center;color:#416489}
+.skPager input{width:62px;max-width:78px;border:1px solid #d6e2f1;border-radius:10px;min-height:40px;background:var(--v-face,#fff);font-size:1rem;text-align:center;color:var(--ink)}
 .skPager button:disabled{opacity:.33;cursor:default}
 .skGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 25px}
 .skGrid>*{border-bottom:1px solid #b9cede77}
 .skGrid .skLex{min-height:81px;padding:14px 3px}
 .skGrid .skLex b{font-size:.875rem;letter-spacing:.022em}
-.skGrid .skLex small{color:#507197;font-variant-numeric:tabular-nums;font-weight:700;font-size:.71875rem}
+.skGrid .skLex small{color:#507197;font-variant-numeric:tabular-nums;font-weight:700;font-size:.75rem}
 .skGrid .skLex em{margin-top:3px;color:#9e5767}
 .skFind #skResult{scroll-margin-top:20px}
 .skRoutine{margin:12px 0 20px}
@@ -111,13 +111,13 @@ body[data-tab=skin] #sheet{background:transparent}
 .skPick .bkField{margin:0;flex:1}.skPick .bkField>span{font-size:.75rem}
 
 
-.skZones{display:grid;grid-template-columns:38fr 62fr;align-items:center;gap:9px;margin:19px 0 9px}
+.skZones{display:grid;grid-template-columns:minmax(178px,38fr) minmax(0,62fr);align-items:center;gap:9px;margin:19px 0 9px}
 .skZones .ccChoose{margin:0;gap:4px}
 .skZones .ccChoose span{padding:7px 10px;font-size:.8125rem}
 .skPortrait{position:relative;align-self:center;max-width:182px;margin:0 auto;width:100%;min-width:0}
 .skPortrait svg{width:100%;display:block}
 .skPortrait .skPin{position:absolute;display:grid;place-items:center;border-radius:50%;width:29px;height:29px;background:#fffaf0ae;border:1px solid #99573347;color:#773714;font-size:.8125rem;font-weight:800;transform:translate(-50%,-50%)}
-.skPortrait .skPin[aria-pressed=true]{background:#517fae;color:white;border-color:white}
+.skPortrait .skPin[aria-pressed=true]{background:#4a76a3;color:white;border-color:white}
 .skZones+.fld{margin-top:4px}
 .skReportTop{margin:19px auto 23px}
 .skReportTop small{letter-spacing:.04em}
@@ -176,7 +176,7 @@ body[data-tab=skin] #sheet{background:transparent}
  .skPair{gap:6px}
  .skZoomBar{gap:4px}
 }
-@media(max-width:379px){
+@media(max-width:500px){
  .skZones{display:block}.skPortrait{margin:0 auto 10px}.skPortrait .skPin{width:33px;height:33px}
 }
 @media(hover:hover){

@@ -306,7 +306,7 @@
    const timer=setTimeout(()=>request.abort(),11000);
    try{
     if(!hst.current())throw fault('stale');
-    const route=await hst.route(request.signal);
+    const route=await AI.until(request.signal,()=>hst.route(request.signal));
     if(!hst.current())throw fault('stale');
     if(!['own','official'].includes(route?.mode))throw fault('demo');
     model=route
@@ -362,6 +362,7 @@
    button:'確認送出',icon:'spark',protected:!!imported||privateSource,
    extra:()=>h`${btn('trAiCancel','停止','s')}${!existing?btn('trLocalDraft','改用本機','s'):btn('close','返回','s')}`,
    after(f,o){
+    o.keepDraft=true;
     o.local=()=>{if(!run&&!existing)next(p)};
     o.planSettings=()=>{
      if(run||!hst)return;
@@ -428,11 +429,9 @@
       if(result.truncated)throw fault('format');
       return extract(result.text,days)
      };
-     let cancel;
-     const cancelled=new Promise((_,reject)=>{cancel=()=>reject(fault(controller.user?'stopped':'timeout'));signal.addEventListener('abort',cancel,{once:true})});
      let data;
-     try{data=await Promise.race([request(),cancelled])}
-     finally{clearTimeout(timer);signal.removeEventListener('abort',cancel)}
+     try{data=await AI.until(signal,request)}
+     finally{clearTimeout(timer)}
      check();
      const valid=Array.isArray(data?.days)&&data.days.length<=limit?data.days.filter(a=>days.some(d=>d.day===a?.day)):[];
      suggested(p,{days:valid},days.map(x=>T.shift(p.start,x.day-1)),existing,text,selected);
@@ -474,8 +473,21 @@
  const lengthRE=/(?<![第\d])(\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|日(?=遊|游|行程|旅行|[一二兩三四五六七八九十\d]+夜))(?:[一二兩三四五六七八九十\d]+夜)?/;
  function planPrefs(text){
   const q=String(text||'').normalize('NFKC').trim().slice(0,400);
-  const s=q.replace(/\s+/g,'').replace(/[臺]/g,'台');
   const pref={};
+  // Only a stated per-person amount belongs in this field. A group or
+  // daily budget must never silently be multiplied by the party size.
+  const codes={'台幣':'TWD','新台幣':'TWD','日幣':'JPY','日圓':'JPY','日元':'JPY','美元':'USD','美金':'USD','人民幣':'CNY','韓元':'KRW','韓圓':'KRW','歐元':'EUR','港幣':'HKD','英鎊':'GBP','NT$':'TWD','US$':'USD'};
+  const s=q.replace(/臺/g,'台').replace(/(\d)\s+(?=\d)/g,'$1，').replace(/\s+/g,'').replace(
+   /(?:每人|一人|人均)(?:旅費|預算|費用)?(?:約|是|為|:)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|NT\$|US\$|[a-z]{3})?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(萬|千)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|[a-z]{3})?(?![\d.年月日天個人位晚夜\/~至到–—-])/i,
+   (whole,a,n,f,unit,b)=>{
+    const currency=(a||b||'TWD').toUpperCase(),code=codes[currency]||currency;
+    const price=Math.round(Number(n.replaceAll(',','')+(f||''))*(unit==='萬'?10000:unit==='千'?1000:1)*100)/100;
+    if(!T.currencies.includes(code)||price<=0||price>1e9||a&&b)return whole;
+    pref.per=price;pref.base=code;
+    return '，'
+   });
+  const pace=T.paces.filter(k=>s.includes(k)&&!s.includes('不要'+k)&&!s.includes('不想'+k));
+  if(pace.length===1)pref.pace=pace[0];
   const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
   const dates=s.match(stamp);
   const when=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
@@ -531,7 +543,10 @@
   Sheet.open({title:'AI 安排行程',localDraft:pref,body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫使用布嚕的 AI</b><small>沿用你的模型與帳號設定</small></span></div>
     ${goOnline()}${quiet('也可留在這裡自行規劃')}`,foot:()=>btn('trNew','本機新增旅行','s wide','plane')})
  }
- ACTS.trNewAI=()=>ready()?J.launch({mode:'online'}):offerSetup();
+ ACTS.trNewAI=button=>{
+   const text=J.quickText(button),pref=text?planPrefs(text):{};
+   return ready()?J.launch({...pref,mode:'online',aiRequest:text}):offerSetup(pref)
+ };
 
  const plan=(text='',day=false)=>{
   const p=J.work();

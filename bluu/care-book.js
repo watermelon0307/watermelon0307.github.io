@@ -73,15 +73,50 @@ const BluuCare=window.BluuCare=(()=>{
    let base=T.date(inMonth)?inMonth.slice(0,7)+'-01':today().slice(0,7)+'-01';
    const m=toDate(base),shift=(m.getDay()+6)%7;
    const last=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
-   return h`<section class="hmCalendar ccMonth">
-      <div class="hmMonth">${icoBtn(onMonth+':-1','left','前一個月')}<button data-a="${onMonth}:0">${m.getFullYear()} 年 ${m.getMonth()+1} 月</button>${icoBtn(onMonth+':1','right','下一個月')}</div>
+   const pointer=focus&&focus.slice(0,7)===base.slice(0,7)?focus:today().slice(0,7)===base.slice(0,7)?today():base;
+   return h`<section class="hmCalendar ccMonth" data-days="${onDay}">
+      <div class="hmMonth">${icoBtn(onMonth+':-1','left','前一個月')}<button class="ccSeek" data-a="ccSeek" data-day="${pointer}" aria-label="跳至日期，${base.slice(0,7)}">${m.getFullYear()} 年 ${m.getMonth()+1} 月${ic('down')}</button>${icoBtn(onMonth+':1','right','下一個月')}<button class="ccToday" data-a="${onMonth}:0">今天</button></div>
       <div class="hmGrid7">${[...'一二三四五六日'].map(n=>h`<i>${n}</i>`)}${Array.from({length:shift},()=>h`<i></i>`)}
        ${Array.from({length:last},(_,i)=>{
          const d=T.shift(base,i),v=entries.get(d),n=Array.isArray(v)?v.length:Number(v)||0;
          const extra=decorate?.(d,v);
-         return h`<button aria-label="${dayTitle} · ${d} · ${n} 筆${extra?.label?' · '+extra.label:''}" data-a="${onDay}:${d}" aria-pressed="${d===focus}" class="${n?'withRows':''}${d===today()?' isNow':''}${extra?.css?' '+extra.css:''}">${i+1}${n?h`<small>${n}</small>`:''}</button>`
+         return h`<button tabindex="${pointer===d?0:-1}" ${d===today()?new Raw('aria-current="date"'):''} aria-label="${dayTitle} · ${d} · ${n} 筆${extra?.label?' · '+extra.label:''}" data-a="${onDay}:${d}" aria-pressed="${d===focus}" class="${n?'withRows':''}${d===today()?' isNow':''}${extra?.css?' '+extra.css:''}">${i+1}${n?h`<small>${n}</small>`:''}</button>`
        })}</div></section>`
  }
+ // One tab stop per calendar. All calendar actions remain owned by their source tool.
+ const showDate=(target,d)=>{
+   if(!target||!T.date(d))return;
+   const [name,...args]=target.split(':');
+   if(!['egDay','hfDay','skDay','tdDay','dcDay','envDay','hyDay','obDay','hmDay'].includes(name))return;
+   ACTS[name](...args,d);
+   const el=$('.ccMonth button[data-a="'+target+':'+d+'"]');
+   if(el)el.focus({preventScroll:true})
+ };
+ ACTS.ccSeek=el=>{
+    const target=el.closest('.ccMonth')?.dataset.days,visit=UI.visit;
+    if(!target)return;
+    form('跳至日期',input('when','選擇日期',el.dataset.day,'date',{req:true,min:'1000-01-01',max:'2999-12-31'}),v=>{
+      if(UI.visit!==visit||!T.date(v.when))throw Error('請重新確認日期');
+      Sheet.close();showDate(target,v.when)
+    },{button:'查看當天',icon:'cal'})
+ };
+ document.addEventListener('keydown',e=>{
+    const b=e.target.closest?.('.ccMonth .hmGrid7 button[data-a]');
+    if(!b||e.defaultPrevented||e.isComposing||e.altKey||e.metaKey||e.ctrlKey||Sheet.top())return;
+    const delta={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
+    const k=e.key,day=b.dataset.a.split(':').pop();
+    if(!T.date(day))return;
+    let d;
+    if(Object.hasOwn(delta,k))d=T.shift(day,delta[k]);
+    else if(k==='Home'||k==='End')d=T.shift(day,(k==='End'?6:0)-(toDate(day).getDay()+6)%7);
+    else if(k==='PageUp'||k==='PageDown'){
+       const base=shiftMonth(day,k==='PageUp'?-1:1);
+       const m=toDate(base),last=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+       d=T.shift(base,Math.min(Number(day.slice(8)),last)-1)
+    }else return;
+    e.preventDefault();
+    if(d!==day)showDate(b.closest('.ccMonth').dataset.days,d)
+ });
  function keepSelected(selector){
     const after=UI.after;
     UI.after=()=>{
@@ -92,12 +127,15 @@ const BluuCare=window.BluuCare=(()=>{
           const outer=el.getBoundingClientRect(),r=b.getBoundingClientRect();
           if(r.left<outer.left||r.right>outer.right)el.scrollLeft+=r.left-outer.left-(outer.width-r.width)/2
        }
-    }
+    };
+    // This hook aligns a scroller, without changing markup or wiring events.
+    if(!after)UI.after.alignOnly=true
  }
  const shiftMonth=(d,n)=>{
    if(!+n)return today();
    const now=toDate(d);now.setDate(1);now.setMonth(now.getMonth()+Math.sign(+n));
-   return now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01'
+   const next=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
+   return T.date(next)?next:d
  };
  const byDay=a=>{
     const m=new Map();for(const x of a){if(!m.has(x.d))m.set(x.d,[]);m.get(x.d).push(x)}return m

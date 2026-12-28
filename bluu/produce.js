@@ -88,7 +88,6 @@ const Pantry = (()=>{
   }
   for(const d of rows){
     byId.set(d.id,d);
-    for(let n of [d.n,d.en,d.ja,d.ko,...d.alias])if(n&&!byName.has(key(n)))byName.set(key(n),d);
     const k=how(d);
     d.a=tags[d.id]||[];
     d.c=({egg:'蛋豆乳',milk:'蛋豆乳',cheese:'蛋豆乳',bread:'主食',salmon:'海鮮',kombu:'乾貨',nori:'乾貨',daylily:'乾貨'})[d.id]||'蔬果';
@@ -103,9 +102,23 @@ const Pantry = (()=>{
     if(pick(d.id,'cantaloupe watermelon melon coconut'))d.keep[2]='整果可短放陰涼處，預切品需冷藏';
     d.caution=caution[d.id]||(d.cat==='藻類'?'留意混入魚蝦蟹貝，調味包另查大豆小麥':pick(d.id,'apple peach cherry plum apricot carrot pear asianpear')?'花粉過敏者生食時可能出現口腔過敏':pick(d.id,'banana avocado papaya')?'部分乳膠過敏者也會對這種水果有反應。':'仍可能引起過敏，曾過敏請依醫囑確認');
     detailCare(d);
-    d.terms=key([d.n,d.no,d.id,d.en,d.ja,d.ko,...d.alias,d.cat,d.kind,d.aroma,...d.ways,d.origin,d.region,d.season,d.dish[0],d.partners,d.seasoning].join('•'));
+    Object.defineProperty(d,'terms',{get:searchTerms,configurable:true,enumerable:true});
   }
-  const find=s=>byName.get(key(s));
+  // Normalize multilingual terms only for a shopper who searches. Keep the
+  // original insertion order for aliases that name more than one food.
+  function searchTerms(){
+    const d=this,text=key([d.n,d.no,d.id,d.en,d.ja,d.ko,...d.alias,d.cat,d.kind,d.aroma,...d.ways,d.origin,d.region,d.season,d.dish[0],d.partners,d.seasoning].join('•'));
+    Object.defineProperty(d,'terms',{value:text,writable:true,configurable:true,enumerable:true});
+    return text
+  }
+  const find=s=>{
+    if(!byName.size){
+      for(const d of rows)for(const n of [d.n,d.en,d.ja,d.ko,...d.alias]){
+        if(n){const normalized=key(n);if(!byName.has(normalized))byName.set(normalized,d)}
+      }
+    }
+    return byName.get(key(s))
+  };
   const get=id=>byId.get(id);
   const source=d=>({Foods:['Peng 等人 · Foods（2023）表 1','https://doi.org/'+d.siteSource?.doi],'未收錄':['查閱食藥署食品營養成分資料集','https://data.gov.tw/dataset/8543'],TFDA:['食藥署・食品營養成分資料集','https://data.gov.tw/dataset/8543'],MEXT:['日本文部科學省・日本食品標準成分表（八訂）增補 2023 年','https://www.mext.go.jp/a_menu/syokuhinseibun/mext_00001.html'],USDA:['USDA FoodData Central · SR Legacy','https://fdc.nal.usda.gov/food-details/'+d.nutri[1]+'/nutrients']})[d.nutri[0]];
   return {rows,find,get,key,names,source,cross,match:n=>{const d=find(n);return d?{k:d.id,c:d.c,a:d.a,z:d.z,food:d.id}:null},picture:(id,real=false)=>'img/market/'+id+(real?'.jpg':'.webp')};

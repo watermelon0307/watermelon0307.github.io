@@ -83,8 +83,9 @@ window.BluuDrinks=(()=>{
        },{protected:true,button:'儲存並使用',after:mount,onClose:restore})
  };
  ACTS.hyRemove=id=>{
-    const c=get(id);if(!c||all().length<2)return;
+    const c=get(id),before=DB.get('pref','cupStyles');if(!c||all().length<2)return;
     ask2('移除「'+c.name+'」？','會保留過去的飲品紀錄與原杯容量。','移除',()=>{
+       if(before!==DB.get('pref','cupStyles'))return toast('杯子已變更，請重新開啟');
        const kept=all().filter(x=>x.id!==id);
        try{saveCups(kept,kept.find(x=>x.id===current().id)||kept[0]);reload('已移除這個杯型')}catch(e){toast(e.message)}
     })
@@ -102,11 +103,12 @@ window.BluuDrinks=(()=>{
  function fields(x){
     const c=current(),old=x.cupSize;
     const drink=x.tag||c.drink,a=x.value||c.size;
+    const source=x.id?'saved':Object.hasOwn(x,'cupId')?(x.cupId&&get(x.cupId)?.size===x.cupSize?x.cupId:'none'):c.id;
     const available=all().map(q=>[q.id,q.name+' · '+q.size+' mL']);
     if(x.id)available.unshift(['saved',old?'原紀錄 · '+x.cupName+' '+old+' mL':'保留原紀錄']);
     return h`
       ${group(select('tag','飲品',K.uniq([...kinds,drink]),drink),num('value','實際容量（mL）',a,{min:1,step:1,max:Math.max(99999,Number(a)||0),req:true}))}
-      ${select('sourceCup','使用的杯子',[...available,['none','不指定杯子']],x.id?'saved':c.id,'hySet')}
+      ${select('sourceCup','使用的杯子',[...available,['none','不指定杯子']],source,'hySet')}
       <div class="hySizes">${[25,50,75,100].map(q=>h`<button type="button" data-a="hyFill:${q}">${q}%</button>`)}</div>
       ${input('beverage','飲品名稱（選填）',x.beverage,'text',{maxlength:70,ph:'例如 蜂蜜檸檬'})}
       ${C.dt(x)}
@@ -115,6 +117,14 @@ window.BluuDrinks=(()=>{
       ${quiet('比例只換算草稿，請核對實際飲用量')}
     `
  }
+ // Build a fresh draft. Never copy private remarks, files, the prior
+ // timestamp or the ID and provenance of an imported measurement.
+ ACTS.hyRepeat=(id,d)=>{
+    if(!T.date(d)||d>today()||Vault.locked(key)||BluuView.withheld())return;
+    const x=C.find(key,id);
+    if(!x||x.d!==d||!amount(x))return toast('紀錄已變更，請重新選擇');
+    ACTS.log2(key,'',{d,tag:x.tag,value:x.value,beverage:x.beverage||'',cupId:x.cupId||'',cupSize:x.cupSize||0})
+ };
  const original=x=>x.cupSize?{size:x.cupSize,name:x.cupName,id:x.cupId}:null;
  const selectedCup=(f,x)=>{
     const id=f.elements.sourceCup.value;
@@ -145,6 +155,7 @@ window.BluuDrinks=(()=>{
     const d=C.checkWhen(v);
     if(!Number.isSafeInteger(+v.value)||+v.value<1||+v.value>Math.max(99999,Number(x.value)||0))throw Error('請核對實際容量。');
     const c=selectedCup(f,x);
+    if(c&&Sheet.top()?.cupSize!==c.size)throw Error('杯子容量已變更，請重新確認');
     if(!c&&v.sourceCup!=='none'&&v.sourceCup!=='saved')throw Error('杯子設定已變更，請重新開啟。');
     const data={...d,tag:v.tag,value:String(+v.value),beverage:values(v.beverage,70),note:values(v.note,1800),
       cupName:c?.name||'',cupSize:c?.size||0,cupId:c?.id||'',entered:x.entered||Date.now(),unit:'mL'};

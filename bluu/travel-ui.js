@@ -7,7 +7,7 @@ const BluuJournal=window.BluuJournal=(()=>{
  const {input,num,select,area,check,group,row,attr,quiet,tag,empty,link}=K;
  const states=new Map(),views=new Map();
  const state=p=>{
-  if(!states.has(p.id))states.set(p.id,{day:0,mode:'line',fileType:'flight',map:'day',packing:'out',q:'',active:'',focusDay:''});
+  if(!states.has(p.id))states.set(p.id,{day:today()>=p.start&&today()<=p.end?T.diff(p.start,today()):0,mode:'line',fileType:'flight',map:'day',packing:'out',q:'',active:'',focusDay:''});
   return states.get(p.id)
  };
  const work=()=>T.root(UI.arg);
@@ -86,10 +86,30 @@ const BluuJournal=window.BluuJournal=(()=>{
    p[k]=p[k].filter(x=>x.id!==id);after?.(p,r)
   },{p:saved,all:true,msg:'已移除',...editOpt}))
  }
- function daysBar(p,a='trDay'){
-  const i=T.num(state(p).day,0,T.days(p)-1),ds=T.dates(p);
-  return h`<div class="trDayBar"><div class="trDays">${ds.map((d,j)=>h`<button data-a="${a}:${j}" aria-pressed="${i===j}"><small>DAY ${pad2(j+1)}</small><b>${day(d)}</b></button>`)}</div>${icoBtn('trDayPick','cal','選擇日期')}</div>`
+ function daysBar(p){
+  const n=T.days(p),i=Math.trunc(T.num(state(p).day,0,n-1)),size=15;
+  const first=Math.max(0,Math.min(n-size,i-(size-1)/2)),end=Math.min(n,first+size);
+  const marked=new Set(p.stops.map(x=>x.d)),now=today();
+  function jumpDay(j,label,icon){return h`<button class="trFar" data-a="trDay:${j}" aria-label="${label}">${ic(icon)}</button>`}
+  const keys=Array.from({length:end-first},(_,k)=>first+k);
+  return h`<div class="trDayBar"><div class="trDays" role="group" aria-label="日期選擇">
+    ${first?jumpDay(Math.max(0,first-7),'前一週','left'):''}
+    ${keys.map(j=>{
+     const d=T.shift(p.start,j),has=marked.has(d);
+     return h`<button data-a="trDay:${j}" tabindex="${j===i?0:-1}" aria-pressed="${i===j}" aria-label="第 ${j+1} 天，${day(d)}${has?'，有行程':''}"><small>${d===now?'今天':'DAY '+pad2(j+1)}${has?h`<i></i>`:''}</small><b>${day(d)}</b></button>`
+    })}
+    ${end<n?jumpDay(Math.min(n-1,end+6),'下一週','right'):''}
+  </div>${icoBtn('trDayPick','cal','選擇日期')}</div>`
  }
+ document.addEventListener('keydown',e=>{
+  if(UI.tab!=='travel'||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented||Sheet.st.length)return;
+  const button=e.target.closest?.('.trDays [aria-pressed]'),p=button&&work();
+  if(!p)return;
+  const j=state(p).day;
+  const value=({ArrowLeft:j-1,ArrowRight:j+1,Home:0,End:T.days(p)-1,PageUp:j-7,PageDown:j+7})[e.key];
+  if(!Number.isFinite(value))return;
+  e.preventDefault();ACTS.trDay(value,button)
+ });
  function tabs(p,key){
   const order=['book','route','pack','prep','ledger','map','travelbook','shots','tools'];
   if(!order.includes(key))order.splice(1,0,key);
@@ -122,7 +142,23 @@ const BluuJournal=window.BluuJournal=(()=>{
  const sorted=(d=today())=>T.list().sort((a,b)=>(!!a.archived-!!b.archived)||Number(a.end<d)-Number(b.end<d)||(a.end<d?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
  const ongoing=(p,d)=>!p.archived&&p.end>=d;
  const norm=v=>String(v||'').normalize('NFKC').toLowerCase().trim();
- let queryKey=0,inspiration;
+ let queryKey=0,inspiration,shown=null;
+ const masked=()=>BluuSpace.privateView()&&shown!==UI.visit;
+ function clearPeek(){
+   shown=null;
+   if(UI.tab!=='travel'||UI.sub||!masked())return;
+   const b=$('#trQuick');if(b)b.value='';
+   UI.render()
+ }
+ // A temporary view never persists across app changes or route history.
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearPeek()});
+ addEventListener('pagehide',clearPeek);
+ addEventListener('bluu:covered',clearPeek);
+ DB.subs.push(k=>{if(k==='pref/hideSummary'||k==='sync')shown=null});
+ ACTS.trPeek=()=>{
+   if(UI.tab!=='travel'||UI.sub)return;
+   shown=masked()?UI.visit:null;UI.render()
+ };
  function results(d,list,query){
    const show=J.show||'all',terms=norm(query).split(/\s+/).filter(Boolean);
    const visible=list.filter(p=>{
@@ -141,15 +177,35 @@ const BluuJournal=window.BluuJournal=(()=>{
    box.innerHTML=val(results(d,sorted(d),$('#trQuery')?.value))
  }
  ACTS.trFindTrip=()=>{queryKey++;repaint()};
+ const visits=new WeakMap();
+ function quickText(button){
+   const field=button?.closest?.('.trLobby')?.querySelector('#trQuick');
+   return field&&visits.get(field)===UI.visit?field.value.trim().slice(0,240):''
+ }
+ function previewPrefs(q){
+   if(!q.trim())return '';
+   const v=J.planPrefs(q),n=v.start&&v.end?T.days(v):v.draftDays;
+   const details=[v.dest||'',v.start?stamp(v.start)+' 出發':'',n?n+' 天':'',v.size?v.size+' 人':'',v.per?'每人 '+T.money(v.per,v.base):'',v.pace,...v.tags].filter(Boolean);
+   return details.length?details.map(t=>h`<span>${t}</span>`):'下一步可補上城市和日期'
+ }
+ ACTS.trPreviewPrefs=(q,el)=>{
+   const box=el.closest('form')?.querySelector('.trPlanHint');
+   if(box)box.innerHTML=val(previewPrefs(q))
+ };
+ ACTS.trQuick=(_,f)=>ACTS.trNewAI(f);
  function home(){
-   const d=today(),list=sorted(d),show=J.show||'all';
+   const d=today(),hide=masked(),list=hide?[]:sorted(d),show=J.show||'all';
    const n=list.filter(p=>ongoing(p,d)).length;
    const query=list.length>6?$('#trQuery')?.value||'':'';
+   const draft=quickText($('#trQuick'));
    return h`<div class="trPage trLobby"><div class="trTitle"><div><small class="over">BLUU　/　TRAVEL JOURNAL</small><h1>布嚕旅行手帳</h1></div>${icoBtn('trAbout','info','手帳說明與資料來源')}</div>
-    ${!list.length?h`<p class="trIntro">想去哪裡走走？</p>`:''}
+    <form class="trPlanner" data-s="trQuick">
+    <label class="trPlanLine">${ic('pin')}<input type="text" id="trQuick" name="trip" value="${draft}" data-i="trPreviewPrefs" placeholder="想去哪裡？例　東京 4 天 2 人" aria-label="目的地、天數與人數" maxlength="240" autocomplete="off" enterkeyhint="next"></label>
+    <div class="trPlanHint" role="status" aria-live="polite">${previewPrefs(draft)}</div>
     <div class="trLaunch">${btn('trNewAI','AI 安排行程','','spark')}${btn('trNew','新增旅行','s','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
-    <div class="trHomeLinks">${[['trWish','heart','願望清單'],['trCardBook','stampMail','明信片'],['trWalk','walk','散步旅行'],['trOpenTools','apps','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i><span>${n}</span></button>`)}</div>
-    ${list.length?h`<div class="trListHead"><h2>我的旅行</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
+    </form>
+    <div class="trHomeLinks">${[['trWish','wishpin','願望清單'],['trCardBook','post','明信片'],['trWalk','sneaker','散步旅行'],['trOpenTools','compass','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${img('dy_'+i)}</i><span>${n}</span></button>`)}</div>
+    ${hide?btn('trPeek','暫時顯示旅行','s wide','vHide'):list.length?h`<div class="trListHead"><h2>我的旅行${BluuSpace.privateView()?icoBtn('trPeek','vOpen','隱藏我的旅行'):''}</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
     ${list.length>6?h`<div class="ask trLookup">${ic('search')}<input id="trQuery" data-i="trFindTrip" type="search" value="${query}" maxlength="100" autocomplete="off" enterkeyhint="search" aria-label="搜尋旅行" placeholder="旅行名稱、城市或日期"></div>`:''}
     <div id="trResults">${results(d,list,query)}</div>`:(inspiration??=h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`)}
     ${jump('go:apps','apps','全部應用')}
@@ -170,10 +226,16 @@ const BluuJournal=window.BluuJournal=(()=>{
    ${['Kyoto','Osaka','Tainan','Seoul'].includes(key)?pagoda:tower}
    <path d="M0 70Q37 58 55 69T102 61V82H0Z" fill="${c}" opacity=".64"/><path d="M0 74Q22 70 46 75T102 72V82H0Z" fill="#ffffeb" opacity=".79"/></svg>`
  }
- const J={work,go,url,views,state,current,edit,action,item,finish,store,sub,remove,day,stamp,span,when,daysBar,proposal,ticket,cityArt,cityCard,sorted,repaint};
+ const J={work,go,url,views,state,current,edit,action,item,finish,store,sub,remove,day,stamp,span,when,daysBar,proposal,ticket,cityArt,cityCard,sorted,repaint,quickText};
  PAGES.travel=home;
+ J.who=p=>[['','未分配'],...p.members.map(m=>[m.id,m.n])];
  ACTS.trFilter=a=>{J.show=a;UI.render()};
- ACTS.trDay=d=>{const p=work();if(!p)return;state(p).day=T.num(d,0,T.days(p)-1);UI.render()};
+ ACTS.trDay=(d,b)=>{
+  const p=work();if(!p)return;
+  const here=!!b?.closest?.('.trDays')&&b===document.activeElement;
+  state(p).day=Math.trunc(T.num(d,0,T.days(p)-1));UI.render();
+  if(here)$('.trDays [aria-pressed=true]')?.focus({preventScroll:true})
+ };
  ACTS.trDayPick=()=>{const p=work();if(!p)return;
   K.form('跳到指定日期',input('d','旅行日期',current(p),'date',{min:p.start,max:p.end,req:true}),v=>{Sheet.close();ACTS.trDay(T.diff(p.start,v.d))},{button:'查看'})
  };
@@ -181,6 +243,10 @@ const BluuJournal=window.BluuJournal=(()=>{
  J.align=()=>{
   J.mapLeave?.();window.BluuWalk?.align?.();
   if(UI.tab!=='travel')return;
+  if(!UI.sub){
+    // Keep the visit boundary even when an empty form was reused.
+    const field=$('#trQuick');if(field)visits.set(field,UI.visit)
+  }
   for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    const a=e.parentElement,r=e.getBoundingClientRect(),b=a.getBoundingClientRect();
    if(r.left<b.left||r.right>b.right)a.scrollLeft+=r.left-b.left-(b.width-r.width)/2

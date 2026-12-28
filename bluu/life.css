@@ -6,10 +6,10 @@ h1,h2,h3,.brand,b,strong,.shortcuts button,.jump,.kTiles button,.over,.btn,.room
 button{transition:scale .18s cubic-bezier(.25,.9,.35,1.6),background-color .18s}
 button:active{scale:.96}
 svg.i{stroke-width:1.85}
-.btn:not(.s):not(.danger),.ask button:last-child,.chip[aria-pressed=true],.lib button[aria-pressed=true],.pbar i:after{background:#527fab;color:white}
+.btn:not(.s):not(.danger),.ask button:last-child,.chip[aria-pressed=true],.lib button[aria-pressed=true],.pbar i:after{background:#4a76a3;color:white}
 .btn.s{background:#e3effb;color:var(--deep)}
 .btn.sm{min-height:42px;padding:0 16px}
-.ask .ico:last-child{background:#527fab}
+.ask .ico:last-child{background:#4a76a3}
 .chips.x{margin-inline:0;padding-inline:0}
 #nav{align-items:center;bottom:calc(10px + var(--safe));left:12px;right:12px;padding:6px;height:68px;box-shadow:0 6px 28px #36567e1a,inset 0 0 0 1px #fff9;border-radius:26px;backdrop-filter:blur(20px);background:#ffffffeb}
 #nav button{font-size:.75rem;gap:2px;height:56px}
@@ -51,7 +51,7 @@ body:has(#modal.on){overflow:hidden}
 .rowHead .more svg,.fLink svg{width:16px;height:16px}
 #toast{z-index:90}
 body[data-tab=home]:not(.full) #layout{display:grid;grid-template-areas:"hi" "room" "actions" "side";grid-template-columns:minmax(0,1fr);padding:calc(16px + env(safe-area-inset-top)) var(--pad) calc(var(--nav) + 18px);gap:16px}
-[data-tab=home]:not(.full) :is(#sheet,#page){display:contents}
+[data-tab=home]:not(.full) #sheet,[data-tab=home]:not(.full) #page{display:contents}
 [data-tab=home]:not(.full) #stage{grid-area:room}
 [data-tab=home]:not(.full).compact #stage{display:none}
 [data-tab=home]:not(.full).compact #layout{grid-template-areas:"hi" "actions" "side"}
@@ -146,7 +146,7 @@ body[data-tab=home]:not(.full) #layout{display:grid;grid-template-areas:"hi" "ro
 .foodGrid img:not(.realFood){background:#ffefd9;object-fit:contain}
 .hero .realFood{max-height:300px}
 [data-tab=kitchen][data-sub=fridge] #page.arrive{animation:openFridge .5s ease-out;transform-origin:left}
-@media(min-width:720px){.coverGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.coverGrid .sceneArt{aspect-ratio:1.22}.kTiles:not(#foods){grid-template-columns:repeat(8,minmax(0,1fr))}.healthGrid,#foods{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(min-width:720px){.coverGrid{grid-template-columns:repeat(4,minmax(0,1fr))}.coverGrid .sceneArt{aspect-ratio:1.22}.kTiles:not(#foods):not(.kHub *){grid-template-columns:repeat(8,minmax(0,1fr))}.healthGrid,#foods{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:540px){.twins .jump{font-size:.875rem;gap:6px;padding:12px 8px}.twins small{font-size:.6875rem}.twins .jump i{width:31px;height:31px;border-radius:12px}.twins .jump i svg{width:18px}.kitchenHero img{height:78%;right:-3%;bottom:16%}.kitchenHero .btn{font-size:.8125rem;padding:0 12px}.spotlight .sceneArt{width:55%}.spotlight .sceneArt img{height:72%}.spotlight,.kitchenHero{padding:18px 15px}.spotlight .infoBtn{display:block;margin:0;min-height:30px}.spotlight p,.kitchenHero p{max-width:59%;font-size:.8125rem}.kitchenHero p{max-width:68%}.coverGrid small{font-size:.75rem}.spotlight .sceneArt i{width:auto;height:110%;left:50%;transform:translate(-50%,-50%)}}
 @media(max-width:360px){.twins .jump{display:grid}.twins .jump i{display:none}.kitchenHero .btn{padding:0 9px}.kitchenHero img{height:66%;bottom:26%}}
 /* 健康紀錄 */
@@ -214,7 +214,7 @@ body.flat[data-tab=house] #wait p{max-width:55%;text-align:center}
  [data-tab=house] #nav button{flex:1;height:54px;gap:0}
  [data-tab=house] .rooms,[data-tab=house] .toys{max-height:calc(100dvh - 170px)}
  [data-tab=house] .rooms{left:24px}[data-tab=house] .toys{right:24px}
- [data-tab=house] #stage :is(.brand,.hud){margin:8px}
+ [data-tab=house] #stage .brand,[data-tab=house] #stage .hud{margin:8px}
  body.full #layout{margin:0}
  body:is([data-tab=sleep],[data-tab=ask]):not(.full) #stage{margin:20px auto 0;max-width:900px}
  .mix{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -281,7 +281,7 @@ body.full #stage .hud.hide{display:none}
 @keyframes peekRefresh{0%,60%{opacity:1;transform:translate(-50%,10%)}32%{transform:translate(-50%,22%) rotate(5deg)}100%{opacity:0;transform:translate(-50%,-100%)}}
 
 
-.face[aria-pressed=true],.seg button[aria-pressed=true],.card .chip[aria-pressed=true],.chip[aria-selected=true],.msg.me div,.ctl .play,.ck[aria-checked=true]>i{background:#527fab;color:white}
+.face[aria-pressed=true],.seg button[aria-pressed=true],.card .chip[aria-pressed=true],.chip[aria-selected=true],.msg.me div,.ctl .play,.ck[aria-checked=true]>i{background:#4a76a3;color:white}
 .swap[aria-pressed=true]{background:var(--sky)}
 .face[aria-pressed=true]{background:#d8eafb;color:#2d567c;box-shadow:inset 0 0 0 2px #73a6d6}
 .ctl .play{box-shadow:0 6px 15px #4076a328}
@@ -301,7 +301,7 @@ body[data-tab=sleep] #sheet .btns .btn:first-child{flex:1.38}
 .weeklyInputs label{position:relative}
 .weeklyInputs input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .weeklyInputs span,.monthly button,.pickSources label{display:grid;place-content:center;min-height:40px;background:var(--sky);border-radius:15px;font-size:.875rem}
-.weeklyInputs input:checked+span,.monthly [aria-pressed=true]{background:#527fab;color:white}
+.weeklyInputs input:checked+span,.monthly [aria-pressed=true]{background:#4a76a3;color:white}
 .weeklyInputs input:focus-visible+span{outline:3px solid #6095c5}
 .monthly{row-gap:6px}
 .monthly button{position:relative}
@@ -321,7 +321,7 @@ body[data-tab=sleep] #sheet .btns .btn:first-child{flex:1.38}
 .miniWorld .modelBox{flex:0 0 48%;max-width:310px}
 .miniWorld>div:last-child{flex:0 0 44%;max-width:300px}
 .miniWorld h2{margin-block:3px;font-size:clamp(20px,5vw,30px)}
-.miniWorld :is(small,p){color:#506982}
+.miniWorld small,.miniWorld p{color:#506982}
 .miniWorld .more{margin-top:6px;gap:4px}
 .miniWorld.bodyMap .chips{margin-top:12px}
 .miniWorld.bodyMap .chip{font-size:.875rem;padding:0 12px}
@@ -368,7 +368,7 @@ body[data-tab=sleep] #sheet .btns .btn:first-child{flex:1.38}
 .drugRow strong{color:#9f542f}
 .drugRow .chips,.barcodeLabel{margin-top:12px}
 .pickDose{display:flex;align-items:center;gap:14px;padding:16px 6px;border-bottom:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
-.pickDose input{accent-color:#527fab;width:23px;height:23px;flex-shrink:0}
+.pickDose input{accent-color:#4a76a3;width:23px;height:23px;flex-shrink:0}
 @media(max-width:395px){.pharmActions{grid-template-columns:1fr;gap:6px}}
 
 .dreamTools{display:flex;gap:8px;align-items:center;position:absolute;right:12px;bottom:12px;pointer-events:auto;z-index:3}
@@ -474,16 +474,16 @@ form[data-s=range2] .prompt>.btn{flex:none;white-space:nowrap}
 /* Sleep and nap controls. Allow wrapping in narrow sheets and large type. */
 #nightMix input[hidden],#nightSilence[hidden],#careForm .sleepSpan [hidden],#careForm [hidden]{display:none!important}
 .sleepFormat{display:flex;gap:5px;padding:4px;border-radius:16px;background:#e5edf9;margin:8px 0 14px}
-.sleepFormat button{flex:1;min-height:40px;border-radius:12px;padding-inline:7px;font-weight:700;font-size:.925rem;color:#47627f}
-.sleepFormat [aria-pressed=true]{color:#fff;background:#507daa}
+.sleepFormat button{flex:1;min-height:40px;border-radius:12px;padding-inline:7px;font-weight:700;font-size:.9375rem;color:#47627f}
+.sleepFormat [aria-pressed=true]{color:#fff;background:#4a76a3}
 .sleepRange{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:12px}
-.sleepRange output{color:#4a628c;font-weight:700;font-size:.925rem;line-height:1.55;padding-block:12px}
+.sleepRange output{color:#4a628c;font-weight:700;font-size:.9375rem;line-height:1.55;padding-block:12px}
 .nightSession{background:linear-gradient(118deg,#d8e8fa,#ede9fb);border-radius:22px;padding:15px 18px 8px}
 .nightSession .rowHead{margin:0;gap:8px;display:flex;flex-wrap:wrap}
 .nightSession .rowHead small{font-weight:700;color:#48688a}
-.nightSession #nightClock{font-size:1.62rem;letter-spacing:.045em;line-height:1.3}
+.nightSession #nightClock{font-size:1.625rem;letter-spacing:.045em;line-height:1.3}
 .nightSession .btn{padding:10px 16px;flex:none}
-.nightAlarm{display:flex;width:100%;gap:7px;align-items:center;text-align:left;margin-top:9px;min-height:43px;font-size:.94rem;color:#46618b;border-top:1px solid #86a6c245}
+.nightAlarm{display:flex;width:100%;gap:7px;align-items:center;text-align:left;margin-top:9px;min-height:43px;font-size:.9375rem;color:#46618b;border-top:1px solid #86a6c245}
 .nightAlarm .i:last-child{margin-left:auto}
 .mixHead>div{display:flex;align-items:center;gap:6px}
 .mixHead{flex-wrap:wrap}
@@ -492,7 +492,7 @@ form[data-s=range2] .prompt>.btn{flex:none;white-space:nowrap}
 #nightMix input{min-height:33px;padding-inline:4px;display:block}
 #nightMix .i{flex:none}
 .nightLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
-.nightLinks .jump{display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:.9rem;line-height:1.5;min-height:68px;padding:5px 2px;text-align:center;border:0;margin:0}
+.nightLinks .jump{display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:.875rem;line-height:1.5;min-height:68px;padding:5px 2px;text-align:center;border:0;margin:0}
 .nightLinks .jump span{text-align:center;flex:none}
 .nightLinks .jump>.i{display:none}
 .nightLinks .jump i{background:transparent;height:27px;min-height:0}

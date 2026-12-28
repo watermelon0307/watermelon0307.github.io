@@ -8,7 +8,7 @@
  IC.dailyCare='<path d="M15 20c1 0 3-6 3-8 3-6 0-11-6-8C6 1 3 6 6 12c0 2 2 8 3 8 2 0 1-5 3-5s1 5 3 5ZM9 7l2 1"/>';
  IC.dcLinen='<rect x="4" y="2" width="16" height="20" rx="3"/><path d="M4 7h16M15 4.5h2"/><circle cx="12" cy="14" r="4.5"/>';
  const tilePage={
-   oral:['hf_tooth','刷牙、牙線與牙位'],eyes:['hf_look','休息與鏡片紀錄'],wash:['hf_bath','洗髮、頭皮與感受'],linen:['hf_laundry','毛巾、寢具和替換']
+   oral:['hf_tooth','刷牙、牙線與牙位'],eyes:['hf_look','休息與鏡片紀錄'],wash:['dy_foam','洗髮、頭皮與感受'],linen:['dy_linens','毛巾、寢具和替換']
  };
  const privacy=()=>h`<div class="dcTools">${D.kinds.filter(k=>!Health.hidden(k)).map(k=>Vault.locked(k)?C.gate(k):btn('dcLock:'+k,JOURNALS[k][0]+'隱私','s sm','lock'))}</div>`;
  D.privacy=privacy;
@@ -19,10 +19,10 @@
  };
  const panel=(pic,name,tip,action,n,accent='')=>h`<section class="dcHero ${accent}">
     <div><h2>${name}</h2><p>${tip}</p>${btn(action,n,'sm','plus')}</div>${art(pic)}</section>`;
- const timer=k=>{
+ const timer=(k,short=false)=>{
     const m=D.timers[k],t=Number(DB.pref('dcTimer'+k,m.base))||m.base;
     return h`<button class="dcTimerCard" data-a="focusTimer:${k}">
-       ${art(m.pic)}<div><b>${m.n}</b><small>${clock(t)}　自訂時間</small></div><span>${ic('play')}</span></button>`
+       ${art(m.pic)}<div><b>${m.n}</b><small>${clock(t)}${short?'':'　自訂時間'}</small></div><span>${ic('play')}</span></button>`
  };
  const more=k=>row(btn('statKind:'+k,'查看報告','s sm','list'),btn('go:health:'+k,'健康日誌','s sm','book'),btn('remindNew:'+k,'新增提醒','s sm','bell'));
  const short=(r)=>card(open(r),edited(r),text(r.planName||r.tag,r.value!==r.tag&&r.value!==r.planName?r.value:''),text(r.d,r.t,r.span,r.teeth?.length?'牙位 '+r.teeth.join('、'):'',r.product,r.note?.slice(0,55)));
@@ -34,22 +34,67 @@
    return next.length?h`${head2('下次確認',route('calendar'),'日曆')}
      <div class="dcList">${next.slice(0,max).map(x=>h`<div class="dcFollow">${card(open(x),edited(x),x.planName||x.tag,text(x.next,x.product))}${icoBtn('dcFollow:'+x.kind+':'+x.id,'bell','依日期新增提醒')}</div>`)}</div>`:''
  };
+ let expanded=-1;
+ ACTS.dcExpand=()=>{
+    expanded=expanded===UI.visit?-1:UI.visit;
+    const old=$$('.dcDayList .dcLine').length;
+    UI.render();
+    (expanded===UI.visit?$$('.dcDayList .dcItem')[old]:$('[data-a=dcExpand]'))?.focus({preventScroll:true})
+ };
+ const dayLayout=(a,day,masked)=>{
+   if(masked)return h`<section class="bkMasked">${ic('vHide')}<b>今日摘要已隱藏</b>${btn('vwPeek','暫時顯示','s sm')}</section>`;
+   const shown=expanded===UI.visit;
+   const dueNow=D.dayList(day);
+   const dated=dueNow.filter(x=>!x.rest.includes(day));
+   const pending=dated.filter(x=>!D.logged(x,day)).length;
+   return h`<div class="dcDayList">
+     ${head2('今天的清單',route('plan'),'管理')}
+     ${dueNow.length?h`<div class="dcStatus">${pending?pending+' 項待確認':dated.length?'今日安排已記錄':'今天休息'}</div>
+       ${D.todayList(day,'',shown?Infinity:4)}
+       ${dueNow.length>4?btn('dcExpand',shown?'收合清單':'查看全部 '+dueNow.length+' 項','s sm wide'):''}`:
+        card(route('plan'),'hf_steps','安排照護項目','時段、重複日及休息日')}
+     ${checks(a,3)}
+     ${privacyNote()}
+    </div>`
+ };
+ // A summary shortcut must only reveal when the journal is available.
+ // The button opens a blank entry. A previous entry is never copied.
+ const recent=(a,day)=>{
+    const ids=K.uniq([...a.map(x=>edited(x)?.id),'brush','hair','sheet','look']).filter(id=>available(data[id].k)).slice(0,4);
+    if(!ids.length)return '';
+    const elapsed=x=>x.d===day?text('今天',x.t):(d=>d===1?'昨天':d>0&&d<8?d+' 天前':mdOf(x.d))(T.diff(x.d,day));
+    return h`${head2('上次紀錄','dcNew','全部項目')}
+      <div class="dcLast">${ids.map(id=>{
+         const x=a.find(v=>edited(v)?.id===id);
+         return h`<button data-a="dcRecord:${id}" aria-label="新增${data[id].n}，${x?elapsed(x):'未記錄'}">
+           ${art(data[id])}<span><b>${data[id].n}</b><small>${x?elapsed(x):'未記錄'}</small></span>${ic('plus')}
+          </button>`
+       })}</div>`
+ };
  pg['']=()=>{
-   const a=record(),day=today(),soon=a.filter(r=>r.d===day);
+   const masked=BluuView.withheld(),day=today(),a=masked?[]:record();
+   const visible=Object.entries(tilePage).filter(([k])=>!Health.hidden(k==='oral'||k==='eyes'?k:'habit'));
+   const toolsToday=D.kinds.filter(k=>!Health.hidden(k));
    return h`
-     <div class="dcLayout"><div>
-       ${panel('hf_steps','今天的日常',text(day,'星期'+WD[new Date(day+'T12:00:00').getDay()]),'dcNew','新增紀錄')}
-       <div class="dcGrid dcTopics">${Object.entries(tilePage).filter(([k])=>!Health.hidden(k==='oral'||k==='eyes'?k:'habit')).map(([k,[pic,tip]])=>card(route(k),pic,tools[k],tip))}</div>
-       ${suggestTime('')}
-       ${checks(a)}
-       ${privacyNote()}
+     <div class="dcLayout dcOverview"><div>
+       <div class="dcIntro">
+         <div><small>${mdOf(day)} ・ 星期${wdOf(day)}</small><h2>今天的日常</h2>
+          ${btn('dcNew','找項目','sm','search')}</div>
+         ${art('dy_foam')}
+       </div>
+       <div class="dcTopics dcShortcuts">
+         ${visible.map(([k,[pic,tip]])=>h`<button data-a="${route(k)}" aria-label="${tools[k]}，${tip}">${art(k==='wash'?'hf_bath':pic)}<b>${({oral:'口腔',eyes:'用眼',wash:'洗浴',linen:'居家'})[k]}</b></button>`)}
+       </div>
+       ${toolsToday.length?h`${head2('日常計時') }
+        <div class="dcStart">${toolsToday.map(k=>timer(k,true))}</div>`:''}
+       ${dayLayout(a,day,masked)}
      </div><div>
-       ${head2('日常計時')}
-       <div class="dcTimers">${D.kinds.filter(k=>!Health.hidden(k)).map(timer)}</div>
-       ${historyFor(soon.length?soon:a,4)}
-       ${available('habit')?h`${head2('我的習慣') }${D.grid(items.filter(x=>x.page==='life'))}`:''}
-       ${head2('日誌與附件')}
-       ${privacy()}
+       ${masked?'':recent(a,day)}
+       ${!masked&&a.length?historyFor(a,3):''}
+       ${available('habit')?h`<details class="dcFold"><summary>我的習慣 ${ic('vCaret')}</summary>${D.grid(items.filter(x=>x.page==='life'))}</details>`:''}
+       ${BluuApps.allowed('skin')&&!Health.hidden('skin')?card('go:skin','dy_dresser','肌膚研究所','早晚保養、產品與日誌'):''}
+       ${BluuApps.allowed('supplies')?card('go:storage:stock','hm_brush','生活用品櫃','庫存、開封與回購'):''}
+       <details class="dcFold"><summary>日誌與隱私 ${ic('vCaret')}</summary>${privacy()}</details>
      </div></div>`
  };
  pg.oral=()=>{
@@ -78,7 +123,7 @@
  for(const k of ['wash','linen'])pg[k]=()=>{
     const a=record(k),wash=k==='wash';
     return h`<div class="dcLayout">
-      <div>${wash?panel('hf_bath','泡泡浴時光','洗浴用品與當下感受','dcRecord:bath','記下洗澡','dcMint'):panel('hf_laundry','把日常曬一曬','清潔、替換與下一次安排','dcRecord:sheet','記下換洗','dcSun')}
+      <div>${wash?panel('dy_foam','泡泡浴時光','洗浴用品與當下感受','dcRecord:bath','記下洗澡','dcMint'):panel('dy_linens','把日常曬一曬','清潔、替換與下一次安排','dcRecord:sheet','記下換洗','dcSun')}
       ${head2(wash?'洗浴與頭皮':'家裡的日常')}
       ${D.grid(items.filter(x=>x.page===k))}
       ${suggestTime(k,wash?'dcNewPlan:hair':'dcNewPlan:towel')}
@@ -125,7 +170,7 @@
      </div></div>`
  };
  const home=()=>{
-   const n=D.dayList().filter(x=>due(x)&&!D.logged(x)).length;
+   const n=BluuSpace.privateView()?0:D.dayList().filter(x=>due(x)&&!D.logged(x)).length;
    return h`${head2('日常照護',route('calendar'),'日曆')}
      <div class="dcTile">${card(route(''),'hf_steps','我的照護清單',n?'今天有 '+n+' 項安排':'查看照護日誌與計時器')}</div>`
  };

@@ -33,7 +33,7 @@ const BluuRecords=window.BluuRecords=(()=>{
       extras=a.sort(Health.newest);stamp=key
     }
     if(!extras.length)return own;
-    const add=start?extras.filter(x=>x.d>=start&&x.d<=end):extras;
+    const add=start?Health.sliceDates(extras,start,end):extras;
     return add.length?own.concat(add).sort(Health.newest):own
  }
  const periods={1:'今天',7:'近 7 天',30:'近 30 天',90:'近 90 天',365:'近 365 天'};
@@ -51,8 +51,7 @@ const BluuRecords=window.BluuRecords=(()=>{
  }
  function read({start,end,kind} = range()){
    const health=Object.hasOwn(JOURNALS,kind);
-   let own=kind&&!health?[]:Health.records(kind,start===end?start:null);
-   if(start!==end)own=own.filter(r=>r.d>=start&&r.d<=end);
+   let own=kind&&!health?[]:Health.records(kind,start,end);
    if(health)return own.filter(r=>!r.book);
    const all=mix(own,start,end);
    return kind?all.filter(r=>r.kind===kind):all
@@ -90,7 +89,7 @@ const BluuRecords=window.BluuRecords=(()=>{
      <div class="rowHead heading"><div><small class="over">BLUU JOURNAL</small><h1>健康時間軸</h1></div>
        <div class="spaceBtns noPrint">${icoBtn('bookScope','tune','日期、分類與匯出')}${icoBtn('quick','plus','快速紀錄')}</div></div>
      ${Vault.banner()}
-     <div class="recordSwitch noPrint">${[['','時間軸'],['go:journal','生活手帳'],['go:health:stats','健康報告']].map(([cmd,n])=>cmd?h`<button data-a="${cmd}">${n}</button>`:h`<span aria-current="page">${n}</span>`)}</div>
+     <div class="recordSwitch noPrint">${[['','時間軸'],['go:journal','生活手帳'],['rpFromLog','健康報告']].map(([cmd,n])=>cmd?h`<button data-a="${cmd}">${n}</button>`:h`<span aria-current="page">${n}</span>`)}</div>
      <div class="recordFilter noPrint">
        ${single?icoBtn('bookShift:-1','left','前一天'):''}
        <button data-a="bookScope" class="spanName">${ic('cal')}${single?name(start)+' · 星期'+wdOf(start):days?periods[days]:mdOf(start)+' – '+mdOf(end)}</button>
@@ -148,8 +147,18 @@ const BluuRecords=window.BluuRecords=(()=>{
     for(const b of $$('[data-a^="bookOut:"]',f))b.disabled=!rows.length;
     f._preview=JSON.stringify([filter,viewKey(),rows.length])
  }
+ const reportRange=()=>{
+    const [start,end]=Health.range||[addDay(today(),-6),today()];
+    const n=Number(Object.keys(periods).find(x=>end===today()&&start===addDay(end,1-x)))||0;
+    return {start,end,kind:Health.filter||'',days:n}
+ };
+ const apply=r=>{
+    if(UI.tab==='health'&&UI.sub==='stats'){
+       ACTS.range2(r);scrollTo(0,0);
+    }else change(r)
+ };
  ACTS.bookScope=()=>{
-    const {start,end,kind,days}=range();
+    const {start,end,kind,days}=UI.tab==='health'&&UI.sub==='stats'?reportRange():range();
     K.form('日期與類別',()=>h`<div class="chips recordPeriods" role="group" aria-label="最近幾天">${Object.entries(periods).map(([d,n])=>h`<button type="button" class="chip" data-a="bookSpan:${d}" aria-label="${n}" aria-pressed="${days===+d}">${n.replace('近 ','')}</button>`)}</div>
        ${K.group(K.input('start','開始日期',start,'date',{req:true}),K.input('end','結束日期',end,'date',{req:true}))}
        ${K.select('kind','紀錄類別',kinds(),kind)}
@@ -160,7 +169,7 @@ const BluuRecords=window.BluuRecords=(()=>{
        (v,f)=>{
          const filter=selection(f);
          if(!filter)throw Error('請核對日期範圍');
-         Sheet.close();change(filter)
+         Sheet.close();apply(filter)
        },{button:'套用',protected:true,after:f=>{
           f.oninput=e=>{
              if(e.target.type==='date')for(const b of f.querySelectorAll('.chip'))b.setAttribute('aria-pressed','false');
@@ -176,10 +185,11 @@ const BluuRecords=window.BluuRecords=(()=>{
     preview(f);f.elements.start.focus({preventScroll:true})
  };
  ACTS.bookOut=(how,b)=>{
+    if(BluuView.withheld())return toast('請先顯示並核對要匯出的範圍');
     const f=b.form,old=f._preview,filter=selection(f);
     preview(f);
     if(!filter||old!==f._preview||b.disabled)return toast('資料已更新，請重新核對');
-    Sheet.close();change(filter);
+    Sheet.close();apply(filter);
     if(how==='print')ACTS.printCare();
     else if(how==='csv')ACTS.exportCare()
  };
@@ -196,11 +206,25 @@ const BluuRecords=window.BluuRecords=(()=>{
    if(name&&row?.[k])Sheet.open({title:name,protected:true,body:()=>h`<p class="note">${date} ${row['time_'+k]}</p>${K.photo(row['p'+k])}<h2>${row[k]}</h2>`})
  };
  const before=()=>{
-   if(UI.tab!=='health'||UI.sub!=='timeline')return;
-   const wrap=$('.recordWrap');if(!wrap)return;
-   const print=document.createElement('section');print.id='printRecords';print.innerHTML=val(Health.list(read()));wrap.appendChild(print)
+   if(UI.tab!=='health'||!['timeline','stats'].includes(UI.sub)||BluuView.withheld())return;
+   const stats=UI.sub==='stats',wrap=$(stats?'.rpPage':'.recordWrap');if(!wrap)return;
+   const print=document.createElement('section');print.id='printRecords';print.innerHTML=val(Health.list(read(stats?reportRange():range())));wrap.appendChild(print)
  };
  function clear(){document.getElementById('printRecords')?.remove()}
  addEventListener('beforeprint',()=>{clear();before()});addEventListener('afterprint',clear);
- return {mix,read,range,change,entryDate}
+ function openDate(d,kind=''){
+   if(!C.date(d)||kind&&!Object.hasOwn(JOURNALS,kind))return;
+   limit=chunk;scope={kind,start:d,end:d};
+   UI.go('health','timeline','',{top:true})
+ }
+ ACTS.rpToLog=()=>{
+    if(UI.tab!=='health'||UI.sub!=='stats'||BluuView.withheld())return;
+    limit=chunk;scope=reportRange();UI.go('health','timeline','',{top:true})
+ };
+ ACTS.rpFromLog=()=>{
+    if(BluuView.withheld())return;
+    const {start,end,kind}=range();
+    Health.range=[start,end];Health.filter=kind;UI.go('health','stats','',{top:true})
+ };
+ return {mix,read,range,change,entryDate,openDate,reportRange,kinds,label,line}
 })();

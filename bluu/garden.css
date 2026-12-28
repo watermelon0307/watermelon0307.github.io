@@ -8,23 +8,23 @@
 .egLine,.egPages,.egList button,.egWeekHead,.egDates button,.egTags,.egTags>span,.egSwatch{display:flex;align-items:center;gap:9px}
 .egLine,.egWeekHead{justify-content:space-between}
 .egLine strong,.egLine small{display:block}
-.egLine small,.egList small,.egPot p,.egDates small{color:#526b81;font-size:.82rem;font-weight:540}
-.egLine strong{font-size:1.2rem;font-weight:800;margin-top:1px;color:#354f65}
+.egLine small,.egList small,.egPot p,.egDates small{color:#526b81;font-size:.8125rem;font-weight:540}
+.egLine strong{font-size:1.1875rem;font-weight:800;margin-top:1px;color:#354f65}
 .egPot .hmTabs{margin:0;background:#ffffffa3;padding:3px;border-radius:18px}
-.egPot .hmTabs button{font-size:.84rem;min-height:36px;padding:7px 11px}
-.egPot .hmTabs button[aria-pressed=true]{background:#518877;color:white;box-shadow:0 3px 7px #31765525}
+.egPot .hmTabs button{font-size:.8125rem;min-height:36px;padding:7px 11px}
+.egPot .hmTabs button[aria-pressed=true]{background:#46796c;color:white;box-shadow:0 3px 7px #31765525}
 .egPot .modelBox{margin:-8px auto -11px;max-width:376px}
 .egPot canvas{width:100%;user-select:none}
 .egPot p{text-align:center;margin:5px 0 0}
-.egPages{justify-content:center;font-size:.85rem;line-height:1.6;color:#385c62;font-weight:690}
+.egPages{justify-content:center;font-size:.875rem;line-height:1.6;color:#385c62;font-weight:690}
 .egPages .ico{height:36px;width:36px;background:#fffa}
-.egPot+.bkRow button{background:#518877}
+.egPot+.bkRow button{background:#46796c}
 .egLayout .rowHead{margin-top:15px}
 .egList button{width:100%;padding:13px 5px;text-align:left;gap:10px;color:#3b536c;overflow-wrap:anywhere}
 .egList button+button{border-top:1px solid #d6e3ee}
 .egList span{min-width:0;flex:1}
 .egList b{font-size:1rem;font-weight:770;margin-right:5px}
-.egList em{margin-top:3px;display:block;font-weight:480;font-size:.92rem;line-height:1.48;font-style:normal;color:#526b80}
+.egList em{margin-top:3px;display:block;font-weight:480;font-size:.9375rem;line-height:1.48;font-style:normal;color:#526b80}
 .egTint{display:grid;place-items:center;font-style:normal;flex:none;width:39px;height:39px;background:var(--petal);box-shadow:inset -2px -2px 5px #4553651a,inset 2px 2px 6px #ffffff95;border-radius:55% 46% 50% 28%;color:#354c62}
 .egTint svg{height:18px;width:18px}
 .egList img{width:41px;flex:none}
@@ -35,34 +35,34 @@
 .egFoot .jump i{color:#467966;background:#dff2e9}
 .egPaper{width:100%;display:flex;gap:7px;align-items:center;background:linear-gradient(135deg,#fff0d8,#ffeddf 46%,#eee3fc);border-radius:24px;padding:22px;text-align:left}
 .egPaper strong,.egPaper em,.egPaper small{display:block;color:#5c4e69}
-.egPaper strong{font-size:1.23rem;line-height:1.5;max-width:22ch}
+.egPaper strong{font-size:1.25rem;line-height:1.5;max-width:22ch}
 .egPaper small{font-weight:570;margin-bottom:11px}
-.egPaper em{display:flex;align-items:center;font-style:normal;font-size:.91rem;font-weight:720;margin-top:15px}
+.egPaper em{display:flex;align-items:center;font-style:normal;font-size:.9375rem;font-weight:720;margin-top:15px}
 .egPaper em svg{width:16px}
 .egPaper img{width:28%;max-width:128px;transform:rotate(8deg);margin-left:auto;filter:drop-shadow(2px 7px 8px #89636928)}
 .egShortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:18px 0}
-.egShortcuts button{display:grid;gap:6px;place-items:center;font-weight:630;font-size:.91rem;text-align:center}
+.egShortcuts button{display:grid;gap:6px;place-items:center;font-weight:630;font-size:.9375rem;text-align:center}
 .egShortcuts img{width:clamp(49px,15cqi,65px);aspect-ratio:1}
 .egPrompts{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px 7px;margin-top:2px}
-.egPrompts>button{display:flex;align-items:center;gap:4px;font-size:.83rem;color:#3c735a;min-height:45px;background:#e0f3e8;border-radius:16px;padding:8px 11px}
+.egPrompts>button{display:flex;align-items:center;gap:4px;font-size:.8125rem;color:#3c735a;min-height:45px;background:#e0f3e8;border-radius:16px;padding:8px 11px}
 .egPrompts>button svg{width:17px}
 .egPrompts .bkField{min-width:0}
-.egQuestion{grid-column:1/-1;font-size:.91rem;color:#40725f;line-height:1.6;font-weight:600;margin:8px 0}
+.egQuestion{grid-column:1/-1;font-size:.9375rem;color:#40725f;line-height:1.6;font-weight:600;margin:8px 0}
 .egMore{margin:16px 0}
 .egMore summary{list-style:revert;font-weight:670;color:#465e79;padding-block:9px;cursor:pointer}
-.egSwatch{font-size:.88rem;margin-top:11px;color:#577262;line-height:1.4}
+.egSwatch{font-size:.875rem;margin-top:11px;color:#577262;line-height:1.4}
 .egSwatch i{width:21px;height:21px;flex:none;border-radius:50%;box-shadow:inset -2px -3px 4px #4b606524,0 1px 4px #b1bdc567}
 .egEntry .hfItemHead>svg{color:#da819e;fill:#ec98b2;width:21px}
 .egEntry .hfItemHead h2{overflow-wrap:anywhere}
-.egEntry .egProse{font-size:1.03rem;line-height:1.85;letter-spacing:.015em;white-space:pre-wrap;overflow-wrap:anywhere}
+.egEntry .egProse{font-size:1rem;line-height:1.85;letter-spacing:.015em;white-space:pre-wrap;overflow-wrap:anywhere}
 .egWeekHead{margin:15px 0;color:#507066;font-weight:680}
 .egWeekHead>.ico,.egWeekHead i{width:35px;min-width:35px;color:#346e59}
 .egDates{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;border-radius:20px;background:#ffffffb3;padding:15px 8px}
 .egDates button{flex-direction:column;justify-content:center}
 .egDates .egTint,.egDates button>svg,.egDates span{display:grid;place-items:center;width:28px;height:28px}
-.egDates small{font-size:.765rem}
+.egDates small{font-size:.75rem}
 .egTags{flex-wrap:wrap;gap:8px;margin:17px 0}
-.egTags>span{font-size:.86rem;font-weight:650;color:#486584;background:#e5effa;padding:8px 12px;border-radius:15px}
+.egTags>span{font-size:.875rem;font-weight:650;color:#486584;background:#e5effa;padding:8px 12px;border-radius:15px}
 .egTags i{height:20px;width:20px}
 .egTags i svg{width:11px}
 .egPage .ccMonth .hmGrid7 small{right:0}
@@ -70,10 +70,10 @@
 .egHue0{--hue:#ffcf62}.egHue1{--hue:#79b9eb}.egHue2{--hue:#b498e5}.egHue3{--hue:#ed88a3}.egHue4{--hue:#f4a873}
 .egHue5{--hue:#6ec8af}.egHue6{--hue:#fff4db}.egHue7{--hue:#7796da}.egHue8{--hue:#f5b7cd}.egHue9{--hue:#b9b9f1}
 @container(max-width:348px){
- .egPage>.hmTabs button{font-size:.82rem;min-height:39px;padding:6px 7px}
- .egWeekHead{font-size:.87rem}
- .egLine strong{font-size:1.02rem}
- .egShortcuts button{font-size:.82rem}
+ .egPage>.hmTabs button{font-size:.8125rem;min-height:39px;padding:6px 7px}
+ .egWeekHead{font-size:.875rem}
+ .egLine strong{font-size:1rem}
+ .egShortcuts button{font-size:.8125rem}
  .egPot{padding:12px}
 }
 @container(min-width:610px){
@@ -82,6 +82,6 @@
  .egLayout .rowHead:first-child{margin-top:4px}
  .egFoot{grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:15px}
  .egFoot .jump{gap:7px}
- .egFoot .jump small{font-size:.8rem}
+ .egFoot .jump small{font-size:.8125rem}
  .egLine{padding:3px 8px}
 }

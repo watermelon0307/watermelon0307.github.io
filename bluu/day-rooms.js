@@ -172,6 +172,7 @@ const BluuRooms=window.BluuRooms=(()=>{
        <div class="lrToys">
         ${action('tray',Life.tray?'收合':'家具',Life.tray?'down':'layers')}
         ${toys.map(a=>action(...a))}
+        ${action('vwZen','沉浸','expand')}
        </div>`}
      </div></div>`
  }

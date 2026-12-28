@@ -597,13 +597,21 @@ const BluuButler=window.BluuButler=(()=>{
  ].filter(([id])=>enabled(id));
  const modeBar=()=>h`<div class="daModes">${modes().map(([,name,icon,a])=>h`<button data-a="${a}">${ic(icon)}<span>${name}</span></button>`)}</div>`;
  const pane=()=>{
-   const ch=Object.fromEntries(modes().map(([,n,i,a])=>[a,[n,i]]));
+   const choices=[
+     ['dayLens','dyLens','dy_camera','萬物相機'],
+     ['ask','daVoice','hm_headset','語音助手'],
+     ['lists','daPlan','dy_tasks','任務規劃'],
+     ['tripAI','trAskAI','dy_travel','安排行程'],
+     ['find','apGlobal','dy_search','生活搜尋'],
+     ['ask','helpTools','dy_more','更多工具']
+   ].filter(([id])=>enabled(id)).slice(0,4);
    return h`<section class="daIntro">
-      <div>${img('s_think')}<div><strong>生活大小事，交給布嚕。</strong><span>${V.ready()?'線上 AI 會先請你確認':'先用本機工具整理生活'}</span></div></div>
-      <nav aria-label="助手模式">${['dyLens','daVoice','daPlan','helpTools'].map(a=>{
-         const [label,i]=a==='helpTools'?['更多','apps']:ch[a]||[];
-         return label?h`<button data-a="${a}">${ic(i)}${label}</button>`:''
-      })}</nav>
+      <div><div><strong>生活大小事，交給布嚕。</strong>
+        <span>${ic(V.ready()?'cloud':'vDevice')}${V.ready()?'可用餘溫 AI，送出前會核對':'使用本機工具'}</span>
+      </div></div>
+      <nav aria-label="助手模式">
+        ${choices.map(([,a,pic,n])=>h`<button data-a="${a}">${img(pic)}<b>${n}</b></button>`)}
+      </nav>
    </section>`
  };
  const suggestions=()=>[

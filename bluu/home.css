@@ -1,6 +1,6 @@
 /* The blue cabinet, refills, and portrait vanity share one WebGL viewport. */
 body:is([data-tab=storage],[data-tab=skin]){
- --hm-body:#6883a1;--hm-ink:#354e69;--hm-em:#4477a6;--hm-sky:#dbeaf9;--hm-op:#f4f9fe;
+ --hm-body:#6883a1;--hm-ink:#354e69;--hm-em:#386a99;--hm-sky:#dbeaf9;--hm-op:#f4f9fe;
  background:linear-gradient(173deg,#e4f0fc 0%,#f6f9fc 46%,#fffaf4 100%);background-attachment:fixed
 }
 body[data-tab=storage]:is([data-sub=stock],[data-sub=shopping]){
@@ -136,7 +136,7 @@ body:is([data-tab=storage],[data-tab=skin]):not(.full) #stage{
 .hmGrid7 button{background:transparent;min-height:39px}
 .hmGrid7 button.hmHasDay{background:#e6f1fa;color:#345d87}
 .hmGrid7 .hmNow{box-shadow:inset 0 0 0 1.5px #6b9dce}
-.hmGrid7 button[aria-pressed=true]{background:#5c92c7;color:#fff}
+.hmGrid7 button[aria-pressed=true]{background:#4376b1;color:#fff}
 .hmGrid7 em{display:grid;place-items:center;font-style:normal;font-size:.625rem;background:#fee0a7;color:#86543b;min-width:15px;height:15px;position:absolute;top:-2px;right:-2px;border-radius:11px}
 .hmTriple,.hmOrient{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .hmTriple input.in{padding-inline:9px}

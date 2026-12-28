@@ -19,36 +19,68 @@
    }).sort((a,b)=>a.due.localeCompare(b.due))
  }
  function calendar(st,rows){
-    const month=monthOf(),[yy,mm]=month.split('-').map(Number),days=new Date(Date.UTC(yy,mm,0)).getUTCDate(),blanks=new Date(month+'T00:00:00Z').getUTCDay();
-    return h`<section class="hmCalendar">
-      <div class="hmMonth">${icoBtn('hmDayMonth:-1','left','上個月')}<button data-a="hmDayMonth:0">${yy} 年 ${mm} 月</button>${icoBtn('hmDayMonth:1','right','下個月')}</div>
-      <div class="hmGrid7">${[...'日一二三四五六'].map(n=>h`<i>${n}</i>`)}${Array.from({length:blanks},()=>h`<i></i>`)}
-       ${Array.from({length:days},(_,i)=>{
-         const d=T.shift(month,i),n=rows.filter(x=>x.due===d).length;
-         return h`<button data-a="hmDay:${d}" class="${n?'hmHasDay':''} ${d===today()?'hmNow':''}" aria-label="${d+'，'+n+' 件'}" aria-pressed="${st.date===d}">${i+1}${n?h`<em>${n}</em>`:''}</button>`
-       })}</div>
-    </section>`
+    const n=new Map();
+    for(const x of rows)n.set(x.due,(n.get(x.due)||0)+1);
+    return BluuCare.month(monthOf(),n,'hmDay','hmDayMonth',st.date,'文件到期')
  }
  ACTS.hmDayMonth=n=>{
-   const st=scope('dates'),m=monthOf();
-   st.month=+n?new Date(Date.UTC(+m.slice(0,4),+m.slice(5,7)-1+(+n),1)).toISOString().slice(0,10):today().slice(0,7)+'-01';
-   U.change({date:''})
+    const next=BluuCare.shiftMonth(monthOf(),n);
+    U.change({month:next.slice(0,7)+'-01',date:+n?'':next})
  };
- ACTS.hmDay=d=>U.change({date:scope('dates').date===d?'':d});
- ACTS.hmDateMode=k=>U.change({calendar:k==='cal',date:''});
+ ACTS.hmDay=d=>{
+    if(!T.date(d))return;
+    U.change({month:d.slice(0,7)+'-01',date:scope('dates').date===d?'':d})
+ };
+ ACTS.hmDateMode=k=>{
+    const st=scope('dates'),next=k==='cal';
+    const p=next&&(!st.month||!T.date(st.month))?list(st):[];
+    const first=p.find(x=>x.due>=today())||p.at(-1);
+    U.change({calendar:next,date:'',...(first?{month:first.due.slice(0,7)+'-01'}:{})})
+ };
  const lineOf=x=>entry('date',x,{desc:text(x.due,x.org||x.cat,x.closed?'已歸檔':x.tasks?.length?x.tasks.filter(a=>a.done).length+'/'+x.tasks.length+' 項完成':'')});
+ function selected(st,l){
+    if(!st.calendar)return l;
+    const prefix=st.date||monthOf().slice(0,7);
+    return l.filter(x=>x.due.startsWith(prefix))
+ }
+ ACTS.vwDueMore=()=>{
+    const st=scope('dates'),n=((st.page||0)+1)*24;
+    U.change({page:(st.page||0)+1});
+    $$('.vwDueStack .hmEntry')[n]?.focus()
+ };
+ ACTS.vwDueMonth=()=>U.change({date:''});
+ ACTS.vwDueAll=()=>{
+    const field=$('.hmFind [data-i=hmSearch]');if(field)field.value='';
+    U.change({date:'',filter:'',calendar:false,q:'',month:''})
+ };
  renderers.date={
    body(st){
-      const src=all('date'),l=list(st),f=st.calendar&&st.date?l.filter(x=>x.due===st.date):l;
-      const count=H.dueList().filter(y=>y.k==='date').length;
-      return h`<div class="hmActions">
-        ${row(btn('hmReadExp','辨識日期','s sm','scan'),btn('hmAllDates','日曆檔','sm s','cal'))}
-        ${U.tabs([['list','清單'],['cal','月曆']],st.calendar?'cal':'list','hmDateMode')}</div>
-        ${U.tabs([['','全部'],['soon','即將到期'],['past','已到期'],['todo','待辦'],['closed','已歸檔']],st.filter,'hmFilter')}
-        ${st.calendar?calendar(st,l):''}
-        ${head2(st.date&&st.calendar?st.date+' · '+f.length+' 件':st.filter?'符合條件 · '+f.length:'文件 · '+f.length,count?'hmKit':'',count+' 件提醒')}
-        ${f.length?h`<div class="hmStack">${f.map(lineOf)}</div>`:st.date&&st.calendar?empty('cal','這天沒有符合的期限','可以點其他日期，或新增這一天的文件。','hmNew:date','新增文件'):src.length?U.filterEmpty():empty('hmDue','重要的期限，放在一起','保固、合約、票券與證件都能設定提醒。','hmNew:date','記下期限')}
-        ${quiet('匯入日曆後，請核對到期提醒時間','bell')}`
+      const src=all('date'),l=list(st),f=selected(st,l),limit=((st.page||0)+1)*24;
+      const count=src.reduce((a,x)=>a+(!x.closed&&H.days(x.due)<=x.notice?1:0),0);
+      const caption=st.calendar?st.date||monthOf().slice(0,7):st.filter||st.q?'篩選結果':'目前文件';
+      return h`<section class="vwDueDates">
+        <div class="hmActions">
+        ${U.tabs([['list','清單','list'],['cal','月曆','cal']],st.calendar?'cal':'list','hmDateMode')}
+        ${row(btn('hmReadExp','辨識日期','s sm','scan'),f.length?btn('hmAllDates','匯出','sm s','download'):'')}
+        </div>
+        ${src.length?U.tabs([['','全部'],['soon','即將到期'],['past','已到期'],['todo','待辦'],['closed','已歸檔']],st.filter,'hmFilter'):''}
+        <div class="${st.calendar?'vwDueCalendar':'vwDueAll'}">
+         ${st.calendar?calendar(st,l):''}
+         <div>
+          ${src.length||st.calendar?head2(caption+' · '+f.length+' 件',st.date&&st.calendar?'vwDueMonth':count?'hmAlerts':'',st.date&&st.calendar?'整月':count+' 件提醒'):''}
+          ${f.length?h`<div class="vwDueStack">${f.slice(0,limit).map(lineOf)}</div>
+              ${limit<f.length?btn('vwDueMore','顯示更多 · '+(f.length-limit),'s wide sm','down'):''}`:
+             h`<div class="bkNoResults">
+               ${img('dy_folders')}
+               <b>${st.calendar?st.date?'這天沒有相符的期限':'本月沒有相符的期限':src.length?'找不到符合條件的文件':'記下重要文件的期限'}</b>
+               ${!src.length?h`<small>保固、合約、票券與證件</small>`:''}
+               ${src.length&&(st.calendar||st.q||st.filter)?btn('vwDueAll','所有文件','sm s','rewind'):''}
+               ${btn('hmNew:date',st.date&&st.calendar?'新增這天的期限':'新增文件','sm','plus')}
+             </div>`}
+          ${BluuApps.allowed('documents')?jump('go:days:documents','paper','文件中心','收件箱和文件工具'):''}
+         </div>
+        </div>
+      </section>`
    }
  };
  const categories=H.docs;
@@ -67,6 +99,24 @@
  }
  ACTS.hmPickExp=i=>Sheet.top()?.pick?.(+i);
  ACTS.hmReadExp=()=>BluuReader.pickText(s=>chooseDate(draft(s),a=>editors.date(null,'','',a)),{title:'讀取文件日期',limit:90000,button:'查看日期'});
+ // A private document stays inside the notebook. Only a date and generic
+ // category can be passed to the local, unencrypted expiry editor.
+ ACTS.vwReadDue=id=>{
+    const allowed=()=>BluuApps.allowed('inbox')&&BluuApps.allowed('expires')&&!Vault.locked('journal');
+    if(!allowed())return;
+    const x=BluuCare.find('journal',id);
+    if(x?.book?.type!=='inbox'||!x.note)return toast('請重新開啟此項目');
+    const current=()=>allowed()&&BluuCare.find('journal',id)===x;
+    Sheet.open({title:'擷取日期',protected:true,body:()=>h`<p>只帶入日期和類別</p>
+       ${quiet('文件期限獨立保存，未套用手帳鎖','lock')}`,
+       foot:()=>h`${btn('close','先不要','s')}${btn('yes2','查看日期','','cal')}`,yes:()=>{
+          if(!current())return toast('資料已更新，請重新核對');
+          chooseDate(draft(x.note),a=>{
+             if(!current())return toast('資料已更新，請重新核對');
+             editors.date(null,'','',{cat:a.cat,n:a.n,due:a.due,missing:a.missing,fromInbox:true})
+          })
+       }})
+ };
  ACTS.hmDateScan=()=>{
     const f=$('#modal form'),to=f?.elements.due;
     if(!to)return;
@@ -79,7 +129,7 @@
  const checklist=(l,old=[])=>H.lines(l).map(n=>({n,done:old.find(x=>x.n===n)?.done||false}));
  editors.date=(old,kind,id,seeds={})=>{
     const x=old||seeds,rel=kind==='item'&&get('item',id);
-    const due=x.due||(scope('dates').calendar?scope('dates').date:'')||'';
+    const due=x.due||(!x.fromInbox&&scope('dates').calendar?scope('dates').date:'')||'';
     const name=x.n||rel?.n||'';
     K.form(old?'編輯期限':'新增文件期限',()=>h`
      ${x.missing?quiet('沒有讀到明確日期，請依文件輸入。'):''}
@@ -133,23 +183,25 @@
        if(d<=when||d<=x.due)throw Error('新期限需晚於原期限和辦理日');
        const renewal={before:x.due,after:d,when,note:v.note},next={...x,due:d,closed:false,renewals:[...x.renewals||[],renewal],tasks:x.tasks.map(a=>({...a,done:v.reset?false:a.done}))};
        put('date',event(next,'續期',x.due+' → '+d),x);
+       if(U.main()&&UI.sub==='dates'&&scope().calendar)Object.assign(scope(),{date:d,month:d.slice(0,7)+'-01',page:0,filter:''});
        result('已保存新的期限和續期紀錄')
     },{protected:true,button:'確認續期'})
  };
  function exportDates(rows){
    if(!rows.length)return toast('目前沒有可匯出的期限。');
    K.form('匯出日曆檔',()=>h`${quiet('只匯出提醒與日期，日曆可能跨裝置同步','lock')}
-     ${check('hide','將所有事件名稱改為「查看文件期限」',true)}
+     ${check('hide','隱藏文件名稱',true)}
      ${check('alert','加入提前提醒',true)}
      ${rows.map(x=>check('chosen',text(x.n,x.due),true,x.id))}`,(v,f)=>{
        const ids=new FormData(f).getAll('chosen');
        const selected=rows.filter(x=>ids.includes(x.id));
        if(!selected.length)throw Error('請勾選至少一筆。');
+       if(selected.some(x=>get('date',x.id)!==x))throw Error('資料已更新，請重新開啟');
        const events=selected.map(x=>({id:x.id,n:v.hide?'查看文件期限':x.n+' · 到期日',d:x.due,t:x.clock||'09:00',alarm:v.alert?x.notice*1440:0}));
        saveLocal('BLUU-dates.ics',BluuPages.calendar('exp',events),'text/calendar;charset=utf-8');Sheet.close()
    },{protected:true,button:'下載 .ics',icon:'download'})
  }
  ACTS.hmDatesIcs=id=>{const x=get('date',id);if(x)exportDates([x])};
- ACTS.hmAllDates=()=>exportDates(list(scope('dates')));
+ ACTS.hmAllDates=()=>{const st=scope('dates');exportDates(selected(st,list(st)))};
  Object.assign(U,{draftExp:draft,chooseDate,exportDates});
 })();

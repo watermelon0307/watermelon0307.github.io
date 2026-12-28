@@ -9,14 +9,94 @@
  const fmt=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0');
  const cameraNames={film:'分鏡',wide:'全景',chef:'布嚕',table:'近看',room:'廚房'};
  const action=(a,i,n,cls='')=>h`<button type="button" data-a="${a}" title="${n}" aria-label="${n}" class="${cls}">${ic(i)}</button>`;
- const open=id=>UI.go('kitchen','theater',pick(id).id);
+ const open=id=>UI.go('kitchen','theater',pick(id).id,{top:true});
  const love=d=>DB.pref('theaterFav',[]).includes(d.id);
  const mini=(d)=>h`<button class="dishChoice" data-a="ctDish:${d.id}" aria-pressed="${C.active&&d===C.d?'true':'false'}" style="--dish:${B.styles[d.region][1]}">
       <div>${image(d,'')}<i>${d.mix?'自由配':d.id}</i>${love(d)?ic('heart'):''}</div>
       <strong>${d.title}</strong><span>${d.mix?d.items.join('、'):d.i===10?'無酒精高湯':B.pots[d.pan]} · ${fmt(d.sec)}</span>
     </button>`;
  const special=d=>d.i===10?'無酒精高湯版':d.i===1?'無酒精醬汁':d.room;
- const warning='演出時間不是真實烹調時間，請勿據此判熟';
+ const warning='演出僅供欣賞，請另計時並確認熟度';
+ // 6 real WebGL chapter stills per film. A 3D client only fetches
+ // these if the user opens the chapter picker.
+ const frame=(d,j)=>{
+    const src='img/feast/stages_'+d.id+'.webp';
+    return h`<span class="ctPlate" style="--cx:${-(j%3)*100}%;--cy:${j>=3?-100:0}%"><img alt="" src="${window.BLUU_ASSETS?.[src]||src}" decoding="async" draggable="false"></span>`
+ };
+ document.addEventListener('error',e=>{
+   const f=e.target;
+   if(f?.matches?.('.ctPlate img')){
+     f.closest('.ctPlate').hidden=true;
+     f.closest('.ctPaper')?.classList.add('plain')
+   }
+ },true);
+ const paper={
+   spot(d){
+     if(this.visit!==UI.visit||this.d!==d){
+       this.visit=UI.visit;this.d=d;
+       const prev=C.returnFrame;
+       this.at=prev?.id===d.id&&prev.paper&&d.shots[prev.index]?prev.index:0;
+       this.cover=false
+     }
+     return d.shots[this.at]
+   },
+   picture(d){
+     const s=this.spot(d);
+     return h`<div class="ctNoGL ctPaper ${d.mix||this.cover?'plain':''}">
+       <div class="ctStaticDish">${image(d)}</div>
+       ${!d.mix?frame(d,s.j):''}
+       ${!d.mix?h`<button data-a="ctCover" class="ctCover" aria-pressed="${this.cover}">${ic(this.cover?'book':'pot')}${this.cover?'看圖解':'看成品'}</button>`:''}
+       <div class="ctPageArrows">${action('ctLeaf:-1','left','上個階段')}<b>圖解 · ${s.j+1} / 6</b>${action('ctLeaf:1','right','下個階段')}</div>
+     </div>`
+   },
+   turn(index,cover=false){
+     if(!Life.noGL||UI.tab!=='kitchen'||UI.sub!=='theater')return;
+     const d=pick(UI.arg);
+     if(!d.shots[index])return;
+     this.spot(d);this.at=index;this.cover=cover;
+     const a=document.activeElement,cmd=a?.closest('.ctPaper')&&a.dataset.a;
+     this.paint(true);
+     if(cmd)$$('.ctPaper [data-a]').find(b=>b.dataset.a===cmd)?.focus({preventScroll:true})
+   },
+   paint(replace=false){
+     const d=pick(UI.arg),s=this.spot(d),shell=$('.ctPaper');
+     if(!shell)return;
+     if(replace){
+       const layer=$('.ctPlate',shell),toggle=$('.ctCover',shell);
+       if(layer){
+         layer.style.setProperty('--cx',-(s.j%3)*100+'%');
+         layer.style.setProperty('--cy',s.j>=3?'-100%':'0%')
+       }
+       if(toggle){
+          pressed(toggle,this.cover);
+          toggle.innerHTML=val(this.cover?h`${ic('book')}看圖解`:h`${ic('pot')}看成品`)
+       }
+       shell.classList.toggle('plain',!!d.mix||!!this.cover||!!layer?.hidden);
+       Label($('.ctPageArrows b',shell),'圖解 · '+(s.j+1)+' / 6')
+     }
+     Label($('#ctStep'),'0'+(s.j+1)+' / 06');
+     Label($('#ctTitle'),B.stages[s.j]);
+     Label($('#ctShots'),d.cuts+' 鏡 ›');
+     Label($('#ctWords'),s.beat.n);
+     $('#ctWords')?.setAttribute('aria-live','polite');
+     const lines=d.segments[s.j].lines,el=$('#ctLines');
+     if(el){
+       const focused=document.activeElement?.closest('#ctLines');
+       el.hidden=lines.length<2;
+       el.innerHTML=el.hidden?'':val(h`${lines.map((l,i)=>h`<button data-a="ctLine:${l.first}" aria-pressed="${s.beat===l}" aria-label="動作 ${i+1} · ${l.n}">${i+1}</button>`)}`);
+       if(focused)$('[aria-pressed=true]',el)?.focus({preventScroll:true})
+     }
+     $$('#ctPanel .ctSteps button').forEach((b,i)=>pressed(b,i===s.j));
+     this.heart(d)
+   },
+   heart(d){
+     const b=$p('.ctLike'),on=love(d);
+     pressed(b,on);
+     b?.setAttribute('aria-label',on?'取消收藏':'收藏這道料理');
+     if(b)b.title=b.getAttribute('aria-label')
+   }
+ };
+ const sceneGrid=d=>d.mix?'':h`<div class="ctGrid" aria-label="選擇料理階段">${d.segments.map(s=>h`<button data-a="ctChapter:${s.first}" aria-pressed="${C.active?!C.clean&&C.v.j===s.j:Life.noGL&&paper.spot(d).j===s.j}">${frame(d,s.j)}<b>${s.n}</b></button>`)}</div>`;
  const paired=(d,caption='料理劇場')=>h`<button class="dishLink" data-a="ctDish:${d.id}">${image(d,'')}<span><small>${caption}</small><b>${d.title}${d.i===10?' · 無酒精版':''}</b></span>${ic('play')}</button>`;
  const Label=(el,x)=>{if(el&&el.textContent!==String(x))el.textContent=x};
  const pressed=(el,on)=>{if(el&&el.getAttribute('aria-pressed')!==String(on))el.setAttribute('aria-pressed',String(on))};
@@ -66,7 +146,7 @@
       hands:this.hands?.save(),turntable:this.inspecting,spin:this.spin,wasPlaying:this.wasPlaying,
       savedView:this.savedView,manual:this.manual,
       orbit:{...W.orbit},zm:W.zm,zmT:W.zmT
-    }:{id,time:0};
+    }:{id,time:0,paper:true,index:paper.spot(pick(id)).index};
   },
   restoreFrame(){
     const q=this.returnFrame;
@@ -89,7 +169,7 @@
     const q=this.returnFrame;
     if(!q)return '';
     const d=B.get(q.id);
-    const where=q.turntable?'成品展示':q.hands?'一起做':q.clean?'餐後整理':fmt(q.time);
+    const where=q.paper?B.stages[d.shots[q.index]?.j||0]:q.turntable?'成品展示':q.hands?'一起做':q.clean?'餐後整理':fmt(q.time);
     return h`<button class="ctReturn" data-a="marketBack">${image(d,'')}<span><small>回到料理劇場 · ${where}</small><b>${d.title}${d.i===10?' · 無酒精版':''}</b></span>${ic('right')}</button>`
   },
   promo(){
@@ -104,7 +184,8 @@
     const l=B.list.filter(d=>d.items.some(n=>Pantry.find(n)===item));
     return l.length?h`<div class="ctRelated"><h3>跟布嚕看料理</h3>${l.slice(0,3).map(d=>paired(d,B.pots[d.pan]+' · '+fmt(d.sec)))}</div>`:''
   },
-  label(){return pick(UI.arg).title+'的料理演出，拖曳轉動鏡頭'},
+  label(){return pick(UI.arg).title+(Life.noGL?'的料理圖解':'的料理演出，拖曳轉動鏡頭')},
+  onPaper(){paper.paint()},
   overlay(){
     const d=pick(UI.arg);
     return h`<div class="ctOverlay">
@@ -114,7 +195,7 @@
       </div>
       <button class="ctInspect" data-a="ctInspect">${ic('pot')}<span id="ctInspectLabel">看成品</span></button>
       ${action('ctInfo','info','場景互動說明','ctInfo')}
-      <div class="ctNoGL">${image(d)}<span>無法顯示 3D，可看分鏡與成品</span></div>
+      ${Life.noGL?paper.picture(d):''}
     </div>`
   },
   page(id){
@@ -145,7 +226,7 @@
       </section>
       <section id="ctTogether" aria-label="跟布嚕一起做" hidden></section>
       <div class="ctPhase"><span id="ctStep">01 / 06</span><strong id="ctTitle">${B.stages[0]}</strong>${this.hands?.entry()}<button data-a="ctCue" id="ctShots">${d.cuts} 鏡 ${ic('right')}</button></div>
-      <p id="ctWords">${d.beats[0].n}</p>
+      <div class="ctSentence"><p id="ctWords">${d.beats[0].n}</p><div id="ctLines" role="group" aria-label="本階段動作" hidden></div></div>
       <div class="ctTransport">
        <div class="ctBar"><span id="ctPosition">00:00</span><input aria-label="演出進度" type="range" min="0" step="0.05" max="${d.sec}" value="0" data-i="ctScrub" id="ctSeek"><span id="ctLength">${fmt(d.sec)}</span></div>
        <div class="ctKeys">
@@ -190,6 +271,8 @@
           pressed(sp,!!this.spin);
           sp.innerHTML=val(ic(this.spin?'pause':'play'))+(this.spin?'暫停':'旋轉')
        }
+       $('#ctWords')?.removeAttribute('aria-live');
+       const lines=$('#ctLines');if(lines)lines.hidden=true;
        Label($('#ctStep'),this.clean?'＋':('0'+(v.j+1))+' / 06');
        Label($('#ctTitle'),this.clean?'餐後整理':v.stage.n);
        Label($('#ctShots'),this.clean?'回到分鏡 ›':(v.shot.index+1)+' / '+d.cuts+' 鏡 ›');
@@ -211,12 +294,18 @@
           p.innerHTML=val(ic(this.playing?'pause':'play'))
        }
        const bar=$('#ctSeek');if(bar)bar.max=this.clean?'9':String(d.sec);
-       const loved=love(d);
-       pressed($p('.ctLike'),loved);$p('.ctLike')?.setAttribute('aria-label',loved?'取消收藏':'收藏這道料理');
+       paper.heart(d);
        pressed($p('[data-a="ctFriend"]'),this.friend);pressed($p('[data-a="ctTidy"]'),this.clean);
        $$('#ctPanel .ctSteps button').forEach((b,i)=>pressed(b,!this.clean&&i===v.j))
     }
     const seek=$('#ctSeek');
+    if(!this.clean&&!this.inspecting&&!this.hands?.active){
+       const j=v.j,progress=Math.round(1000*clamp((this.time-v.stage.start)/(v.stage.end-v.stage.start),0,1));
+       if(force||this.mark!==progress||this.stageNo!==j){
+          this.mark=progress;this.stageNo=j;
+          $p('.ctSteps [aria-pressed=true]')?.style.setProperty('--played',progress/10+'%')
+       }
+    }
     if(seek&&!this.seeking&&absDiff(+seek.value,this.time)>.024)seek.value=this.time;
     if(seek)seek.style.setProperty('--done',(100*this.time/+seek.max).toFixed(3)+'%');
     Label($('#ctPosition'),fmt(this.time))
@@ -232,7 +321,16 @@
  ACTS.ctOver=()=>{if(!C.inspecting)return;W.orbit.tp=.997;W.orbit.idle=0;W.zmT=1;C.stillCount=0};
  ACTS.ctReset=()=>{if(!C.inspecting)return;C.spin=false;C.camera(C.mode)};
  ACTS.ctPlay=()=>C.toggle();
- ACTS.ctStep=j=>{if(C.active){const s=C.d.segments[+j];if(s)C.go(s.start,C.playing)}};
+ ACTS.ctLeaf=dir=>{
+    if(!Life.noGL)return;
+    const d=pick(UI.arg);
+    const s=d.segments[(paper.spot(d).j+6+Number(dir))%6];
+    if(s)paper.turn(s.first)
+ };
+ ACTS.ctCover=()=>paper.turn(paper.at,!paper.cover);
+ ACTS.ctStep=j=>{
+    if(Life.noGL){const s=pick(UI.arg).segments[+j];if(s)paper.turn(s.first);return}
+    if(C.active){const s=C.d.segments[+j];if(s)C.go(s.start,C.playing)}};
  ACTS.ctJump=n=>{if(C.active){const d=C.d,slot=C.clean?0:C.v.shot.index;
    const x=clamp(slot+Number(n),0,d.shots.length-1);
    C.go(slot===x&&+n>0?d.sec:d.shots[x].start,C.playing)
@@ -243,15 +341,45 @@
    KitchenFoley.sync(C);C.display(true);toast(KitchenFoley.muted?'已關閉料理音效':'已開啟料理音效')
  };
  ACTS.ctRate=()=>{KitchenFoley.reset();const r=[.5,.75,1,1.5,2,4];C.rate=r[(r.indexOf(C.rate)+1)%r.length];C.lastClock=null;C.display(true)};
+ // Arrow keys and swipes only turn pages on the illustrated storyboard.
+ // Never take a gesture away from the 3D camera, slider or an input.
+ let swipe=null;
+ document.addEventListener('pointerdown',e=>{
+    swipe=Life.noGL&&e.isPrimary&&e.button===0&&e.target.closest?.('.ctPaper')&&!e.target.closest('button')?{id:e.pointerId,x:e.clientX,y:e.clientY,v:UI.visit}:null
+ },true);
+ document.addEventListener('pointercancel',()=>swipe=null,true);
+ document.addEventListener('pointerup',e=>{
+    const p=swipe;swipe=null;
+    if(!p||e.pointerId!==p.id||p.v!==UI.visit||Sheet.st.length)return;
+    const dist=e.clientX-p.x;
+    if(Math.abs(dist)>Math.max(45,1.65*Math.abs(e.clientY-p.y)))ACTS.ctLeaf(dist<0?1:-1)
+ },true);
+ document.addEventListener('keydown',e=>{
+    if(UI.tab!=='kitchen'||UI.sub!=='theater'||Player.on||Cook.on||Edit.on||Sheet.st.length||C.hands?.active||C.inspecting||C.clean||!C.active&&!Life.noGL)return;
+    if(e.defaultPrevented||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||e.repeat||e.target.closest?.('input,textarea,select,a,[contenteditable=true]'))return;
+    if(e.code==='Space'&&C.active&&!e.target.closest?.('button')){
+       e.preventDefault();C.toggle();return
+    }
+    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+    const dir=e.key==='ArrowRight'?1:-1;
+    e.preventDefault();
+    if(e.target.closest?.('.ctSteps')){
+      const buttons=$$('#ctPanel .ctSteps button'),next=(buttons.indexOf(e.target.closest('button'))+dir+6)%6;
+      ACTS.ctStep(next);buttons[next]?.focus({preventScroll:true})
+    }else if(Life.noGL)ACTS.ctLeaf(dir);else ACTS.ctJump(dir)
+ });
+ ACTS.ctLine=k=>{
+    if(Life.noGL&&pick(UI.arg).shots[+k])paper.turn(+k)
+ };
  ACTS.ctScrub=t=>{if(C.active)C.go(+t,C.playing,C.clean)};
  ACTS.ctTidy=()=>{if(C.active)C.clean?C.go(C.beforeTidy||0,false):(C.beforeTidy=C.time,C.go(0,true,true))};
  ACTS.ctPhoto=()=>{if(C.active){C.playing=false;C.spin=false;C.display(true);Album.capture()}};
  ACTS.ctFavorite=()=>{
     const d=pick(UI.arg),f=new Set(DB.pref('theaterFav',[]));
     if(f.has(d.id))f.delete(d.id);else f.add(d.id);
-    DB.setPref('theaterFav',[...f]);
+    if(!DB.commit([['pref/theaterFav',{id:'theaterFav',v:[...f]}]]))return toast('無法儲存收藏，請再試一次');
     if(!d.mix&&love(d))window.TableToys?.keep('dish',d.id);
-    C.display(true);toast(f.has(d.id)?'已收藏這道料理':'已取消收藏')
+    if(Life.noGL)paper.heart(d);else C.display(true);toast(f.has(d.id)?'已收藏這道料理':'已取消收藏')
  };
  ACTS.ctFriend=()=>{C.friend=!C.friend;C.stillCount=0;DB.setPref('theaterFriend',C.friend);C.display(true)};
 
@@ -271,7 +399,7 @@
  })}</div>`;
  const guide=(d,cue=false)=>d.segments.map(s=>h`<section class="ctCuePart"><h3><span>0${s.j+1}</span>${s.n}</h3>${s.lines.map(l=>{
    const shots=d.shots.filter(x=>x.beat===l);
-   return h`<div class="ctBeat"><button data-a="ctGo:${l.first}" aria-pressed="${String(C.active&&!C.clean&&C.v.beat===l)}"><small>${fmt(l.start)}</small><b>${l.n}</b>${Stage.ok?ic('play'):''}</button>
+   return h`<div class="ctBeat"><button data-a="ctGo:${l.first}" aria-pressed="${String(C.active?!C.clean&&C.v.beat===l:Life.noGL&&paper.spot(d).beat===l)}"><small>${fmt(l.start)}</small><b>${l.n}</b>${Stage.ok?ic('play'):''}</button>
     ${cue&&Stage.ok?h`<div>${shots.map(x=>h`<button data-a="ctGo:${x.index}" aria-label="第 ${x.index+1} 鏡，${fmt(x.start)}" aria-pressed="${String(C.active&&!C.clean&&x.index===C.v.shot.index)}">鏡 ${x.index+1}</button>`)}</div>`:''}</div>`
  })}</section>`);
  function show(title,body,foot,onClose){
@@ -297,7 +425,7 @@
    },
    showCue(){
      const d=pick(UI.arg);
-     show(d.title+' · '+d.cuts+' 鏡',()=>h`<p class="ctNotice">${Stage.ok?'選擇動作或鏡號，直接跳到該段演出。':'這台裝置可瀏覽演出分鏡與菜色。'}</p>${guide(d,true)}`)
+     show(d.title+' · '+d.cuts+' 鏡',()=>h`<p class="ctNotice">${Stage.ok?'點階段、動作或鏡號跳轉':'點階段或動作查看圖解'}</p>${sceneGrid(d)}${guide(d,true)}`)
    },
    showProgress(id){
      if(!this.active)return;
@@ -331,7 +459,12 @@
  ACTS.ctSingle=()=>{C.series=null;C.display(true)};
  ACTS.ctFilter=k=>{const e=$('#ctBrowse');if(e)e.innerHTML=val(galleryBody(k))};
  ACTS.ctGallery=()=>show('料理選單 · 中華料理',()=>h`<div id="ctBrowse">${galleryBody('all')}</div>`);
+ ACTS.ctChapter=k=>ACTS.ctGo(k);
  ACTS.ctGo=k=>{
+   if(Life.noGL){
+     if(pick(UI.arg).shots[+k]){Sheet.closeAll(true);paper.turn(+k)}
+     return
+   }
    if(!C.active)return;
    const s=C.d.shots[+k];if(!s)return;
    Sheet.closeAll(true);C.go(s.start,C.playing)

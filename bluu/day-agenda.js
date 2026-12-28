@@ -15,8 +15,8 @@ const BluuAgenda=window.BluuAgenda=(()=>{
  const tick=(x,d=today(),label='完成')=>canTick(x,d)?
     btn('agCheck:'+x.id+':'+d,done(x,d)?'取消完成':label,'wide'+(done(x,d)?' s':''),'check'):btn('close','返回','wide','left');
  const mark=(x,d)=>{
-   const checked=done(x,d);if(!canTick(x,d))return h`<time class="dyTime">${x.time||dayName(x.d)}</time>`;
-   return h`<button class="dyTick" aria-label="${(checked?'取消完成':'完成')+' '+x.n}" aria-pressed="${checked}" data-a="agCheck:${x.id}:${d}">${checked?ic('check'):''}</button>`
+   const checked=done(x,d);if(!canTick(x,d))return h`<time class="dyTime">${x.time||dayName(d)}</time>`;
+   return h`<button class="dyTick" aria-label="${(checked?'取消完成':x.steps?.length&&D.types.get(x.kind)?.requiresSteps&&x.steps.length>completedSteps(x,d).length?'核對':'完成')+' '+x.n}" aria-pressed="${checked}" data-a="agCheck:${x.id}:${d}">${checked?ic('check'):''}</button>`
  };
  ACTS.agCheck=(id,d)=>{
    const x=D.get(id);if(!x||!enabled(x.kind)||!T.date(d)||!canTick(x,d)||!D.types.get(x.kind)?.tick)return;
@@ -26,7 +26,10 @@ const BluuAgenda=window.BluuAgenda=(()=>{
       if(!DB.commit([[D.evtKey(prev),null]],{title:'取消完成',toast:'已取消完成'}))return toast('未能儲存');
       D.update();return
    }
-   if(def.requiresSteps&&x.steps.length>completedSteps(x,d).length)return toast('先核對每一項');
+   if(def.requiresSteps&&x.steps.length>completedSteps(x,d).length){
+      if(!Sheet.top()&&UI.tab==='days'&&UI.sub===x.kind)return D.view(id,d);
+      return toast('先核對每一項')
+   }
    D.mark(x,'done',def.completedLabel||'已完成',{on:correctDay(x,d),...d<today()&&x.repeat!=='once'?{d,time:''}:{}})
  };
  function monthStep(d,n){
@@ -95,39 +98,75 @@ const BluuAgenda=window.BluuAgenda=(()=>{
  function calendar(selected,month,filter){
    const date=selected.slice(0,7),start=monday(month?date+'-01':selected);
    const count=month?Math.ceil(T.diff(start,monthStep(date+'-01',1))/7)*7:7;
-   // The same date buckets are used by reminders and the day panel.
-   const counts=new Map();
-   for(let i=0;i<count;i++){
-      const d=T.shift(start,i);
-      counts.set(d,dayRows(d,filter).length)
-   }
-   return h`<section class="agCalendar">
+   const current=today();
+   return h`<section class="agCalendar" aria-label="生活日曆">
      <div class="agBar">
-       <button data-a="agMonth">${selected.slice(0,4)} 年 ${+selected.slice(5,7)} 月 ${ic(month?'up':'down')}</button>
-       ${btn('agDate:'+today(),'今天','s sm')}
+       <button data-a="agPick" aria-label="${date} 選擇日期">${date.slice(0,4)} 年 ${+date.slice(5)} 月 ${ic('vCaret')}</button>
+       <button data-a="agMonth" aria-label="切換成${month?'週':'月'}曆" class="agSwitch">${month?'週':'月'}曆</button>
+       ${btn('agDate:'+current,'今天','s sm')}
        ${icoBtn('agStep:-1','left',month?'上個月':'上週')}${icoBtn('agStep:1','right',month?'下個月':'下週')}
      </div>
-     <div class="agGrid">
+     <div class="agGrid" role="group" aria-label="${month?'月曆':'週曆'}">
        ${[...'一二三四五六日'].map(w=>h`<small>${w}</small>`)}
        ${Array.from({length:count},(_,i)=>{
-         const d=T.shift(start,i),n=counts.get(d)||0;
-         return h`<button data-a="agDate:${d}" aria-label="${d+(n?'・'+n+' 項':'')}" aria-pressed="${selected===d}" class="${d===today()?'isToday':month&&!d.startsWith(date)?'otherMonth':''}">${+d.slice(8)}${n?h`<i></i>`:''}</button>`
+         const d=T.shift(start,i);
+         if(!T.date(d))return h`<i></i>`;
+         const rs=dayRows(d,filter),n=rs.length,events=n&&rs.some(x=>x.kind==='agenda'),tasks=n&&rs.some(x=>x.kind!=='agenda');
+         return h`<button data-a="agDate:${d}" tabindex="${d===selected?0:-1}"
+            aria-label="${d+' 星期'+wdOf(d)+(n?'・'+n+' 項':'')}" aria-pressed="${selected===d}" aria-current="${d===current?'date':'false'}"
+            class="${d===current?'isToday':month&&!d.startsWith(date)?'otherMonth':''}">${+d.slice(8)}
+            ${n?h`<span aria-hidden="true">${events?h`<i></i>`:''}${tasks?h`<i class="agTask"></i>`:''}</span>`:''}</button>`
        })}
      </div>
    </section>`
  }
- ACTS.agDate=d=>{set(d);UI.render()};
- ACTS.agStep=s=>ACTS.agDate(D.state('agenda').week?T.shift(date(),7*Number(s)):monthStep(date(),Number(s)));
+ function pick(d,focus=false){
+   if(!T.date(d))return;
+   Object.assign(D.state('agenda'),{q:'',limit:32,search:false});
+   set(d);UI.render();
+   if(focus)$('#page .agGrid [aria-pressed=true]')?.focus({preventScroll:true})
+ }
+ ACTS.agDate=d=>pick(d);
+ ACTS.agStep=s=>pick(D.state('agenda').week?T.shift(date(),7*Number(s)):monthStep(date(),Number(s)));
  ACTS.agMonth=()=>{const a=D.state('agenda');a.week=!a.week;UI.render()};
- const calendarCard=(x,d,clash)=>h`<div class="agSlot${done(x,d)?' agDone':''}">
+ ACTS.agPick=()=>form('跳到指定日期',()=>input('d','日期',date(),'date',{req:true,min:'1000-01-01',max:'2999-12-31'}),v=>{
+    assert(T.date(v.d),'請檢查日期');Sheet.close();pick(v.d,true)
+ },{button:'前往'});
+ ACTS.agFind=()=>{
+    const s=D.state('agenda'),open=!(s.q||s.search);
+    Object.assign(s,{q:'',search:open,limit:32});UI.render();
+    $(open?'.agPanel input[type=search]':'.agPanel [data-a=agFind]')?.focus({preventScroll:true})
+ };
+ function wireDays(){
+   const grid=$('.agGrid');
+   if(!grid||grid.dataset.vwTurn)return;
+   BluuView.turn(grid,n=>ACTS.agStep(n));
+   grid.addEventListener('keydown',e=>{
+      if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.defaultPrevented||!e.target.matches('button'))return;
+      const d=e.target.dataset.a.slice(7),steps={ArrowUp:-7,ArrowDown:7,ArrowLeft:-1,ArrowRight:1};
+      if(!T.date(d))return;
+      const next=Object.hasOwn(steps,e.key)?T.shift(d,steps[e.key]):e.key==='Home'?monday(d):e.key==='End'?T.shift(monday(d),6):
+          e.key==='PageUp'?monthStep(d,-1):e.key==='PageDown'?monthStep(d,1):'';
+      if(next){e.preventDefault();pick(next,true)}
+   });
+   $('.agPanel input[type=search]')?.addEventListener('keydown',e=>{
+      if(e.key==='Escape'&&!e.isComposing){e.preventDefault();ACTS.agFind()}
+   })
+ }
+ const calendarCard=(x,d,clash)=>h`<div class="agSlot${done(x,d)?' agDone':''}" data-kind="${x.kind}" data-clash="${String(!!clash)}">
     <div>${x.time||'全天'}<small>${x.end||''}</small></div>
     <button data-a="dyView:${x.id}:${d}"><span>${x.n}</span><small>${words([x.kind==='agenda'?x.category:title(x.kind),x.place,clash?'時段重疊':''])}</small></button>
     ${D.types.get(x.kind).tick&&canTick(x,d)?mark(x,d):icoBtn('dyView:'+x.id+':'+d,'right','查看')}
  </div>`;
  function dayPanel(d){
    const s=D.state('agenda'),rs=dayRows(d,s.filter),clashing=conflicts(rs);
-   return h`<section class="agPanel">
-    ${head2(mdOf(d)+'  星期'+wdOf(d),'dyNew:agenda:'+d,'新增日程')}
+   const search=!!(s.search||s.q);
+   return h`<section class="agPanel" data-search="${String(search)}">
+    <div class="vwAgHead">
+      <h2 aria-live="polite">${search?'搜尋所有日期':(d===today()?'今天 · ':'')+mdOf(d)+' 星期'+wdOf(d)}</h2>
+      <button aria-label="${search?'關閉搜尋':'搜尋所有日期'}" data-a="agFind" aria-expanded="${search}">${ic(search?'x':'search')}</button>
+      <button class="vwNew" data-a="dyNew:agenda:${d}">${ic('plus')} 新增日程</button>
+    </div>
     ${D.filter('agenda',[['','全部'],'課表','排班',['tasks','生活事項']],true,'搜尋所有日期')}
     ${D.list('agenda',()=>{
       if(s.q){
@@ -136,7 +175,7 @@ const BluuAgenda=window.BluuAgenda=(()=>{
         return D.limited('agenda',result,rows=>rows.length?rows.map(x=>D.item(x)):quiet('找不到相符的日程'))
       }
       return D.limited('agenda',rs,rows=>rows.length?h`<div class="agSlots">${rows.map(x=>calendarCard(x,d,clashing.has(x.id)))}</div>`:
-        D.empty('agenda','這天還沒有安排','日程、課表或自己的時間','dyNew:agenda:'+d))
+        D.empty('agenda',s.filter?'沒有相符項目':'這天還沒有安排',s.filter?'試試其他分類':'為自己留點時間'))
     })}
     ${S.privateView()||s.filter?'':h`<div class="dyStack">
       ${A.allowed('travel')?T.list().filter(x=>!x.archived&&d>=x.start&&d<=x.end).map(x=>jump('go:travel:book:'+x.id,'suitcase',x.name,'旅行手帳')):''}
@@ -146,9 +185,9 @@ const BluuAgenda=window.BluuAgenda=(()=>{
  D.page('agenda',()=>{
     const sel=date(),s=D.state('agenda');
     return D.shell('agenda',h`<div class="dySplit"><div>${calendar(sel,!s.week,s.filter)}
-     <div class="agTools">${!S.privateView()?btn('wkView:'+sel,'一週安排','s sm','cal'):''}${!S.privateView()?btn('icalOpen','日曆工具','s sm','download'):''}${['lists','deadline','study'].filter(enabled).map(k=>btn(D.route(k),title(k),'s sm',app(k).icon))}</div></div>
+     ${S.privateView()?'':h`<div class="agTools">${btn('wkView:'+sel,'一週安排','s sm','cal')}${btn('wkGaps:'+sel+':1','找空檔','s sm','time')}${btn('icalOpen','日曆工具','s sm','download')}</div>`}</div>
      ${dayPanel(sel)}</div>`,{en:'CALENDAR',add:'dyNew:agenda:'+sel,nav:tools})
- });
+ },wireDays);
  const checkCodes=x=>Array.isArray(x.steps)&&x.steps.length<=80&&Array.isArray(x.stepIds)&&x.stepIds.length===x.steps.length&&x.stepIds.every(T.validId)&&new Set(x.stepIds).size===x.steps.length;
  function stepData(v,x){
     const a=String(v||'').split(/\r?\n/).map(k=>k.trim()).filter(Boolean);
@@ -208,18 +247,77 @@ const BluuAgenda=window.BluuAgenda=(()=>{
  defineTask('lists');
  defineTask('chores',{title:'家務',date:'下次日期',place:'房間',example:'例　換床單',steps:'清潔步驟',finish:'完成家務',completedLabel:'完成家務'});
  defineTask('outdoor',{title:'出門清單',steps:'必帶物品',date:'出門日期',name:'清單名稱',mandatory:true,example:'例　上課用品',finish:'核對完畢'});
+ // Drafts never write a task or subscribe the person to reminders. Editing
+ // a one-off due date leaves the same item, checked steps and undo record.
+ const examples={
+    lists:[['上課準備','下載講義','整理筆記','放好文具'],['週末採買','看冰箱','列出缺的用品','帶購物袋'],['交件前','核對內容','檢查檔名','備份檔案']],
+    chores:[['換床單','換枕套','換床單','清洗寢具'],['整理書桌','收好文具','擦桌面','文件歸位'],['冰箱整理','核對效期','整理分區','更新採買']],
+    outdoor:[['日常出門','鑰匙','手機','錢包','水杯'],['雨天','雨傘','防水袋','小毛巾'],['拍照散步','相機','記憶卡','電池','水杯']]
+ };
+ ACTS.agExample=(k,i)=>{
+    const a=Object.hasOwn(examples,k)&&examples[k][Number(i)];
+    if(!a||!enabled(k))return;
+    D.edit(k,'',{n:a[0],steps:a.slice(1)},{notice:'可增減勾選項目',saved:()=>Object.assign(D.state(k),{filter:'',q:'',limit:32})})
+ };
+ const shiftable=x=>x&&Object.hasOwn(examples,x.kind)&&x.repeat==='once'&&enabled(x.kind)&&!done(x);
+ ACTS.agShift=id=>{
+    const x=D.get(id);if(!shiftable(x))return;
+    const base=today(),tomorrow=T.shift(base,1);
+    form('調整日期',()=>h`<div class="agShift">
+      <b>${x.n}</b><small>原定 ${words([x.d,x.time])}</small>
+      <div class="chips">${[[base,'今天'],[tomorrow,'明天'],[T.shift(base,7),'一週後']].map(([v,label])=>h`<button type="button" class="chip" data-a="agDue:${v}" aria-pressed="${x.d===v}">${label}</button>`)}</div>
+      ${group(input('d','日期',x.d,'date',{req:true}),input('time','時間',x.time,'time'))}
+      ${x.remind?quiet('布嚕提醒會同步移動','bell'):''}</div>`,
+      v=>{
+         assert(shiftable(x)&&x===D.get(id),'清單有變動，請重新開啟');
+         assert(T.date(v.d)&&(!v.time||T.time(v.time)),'請檢查日期與時間');
+         if(x.d!==v.d||x.time!==v.time)D.record(x,{d:v.d,time:v.time||'',until:''},{title:'調整日期',toast:'已調整日期'});
+         Sheet.close();D.update()
+      },{protected:true,button:'確認日期',after:f=>{
+         f.elements.d.oninput=()=>{for(const b of f.querySelectorAll('[data-a^="agDue:"]'))b.setAttribute('aria-pressed',b.dataset.a==='agDue:'+f.elements.d.value)}
+      }})
+ };
+ ACTS.agDue=d=>{
+    const input=$('#modal .agShift input[name=d]');if(input&&T.date(d)){input.value=d;input.oninput()}
+ };
  function taskList(k,extra={}){
-    const s=D.state(k),day=today(),list=D.all(k),old=x=>x.repeat==='once'?done(x):x.until&&x.until<day,
-      active=list.filter(x=>!old(x)),pending=active.filter(x=>x.repeat==='once'?x.d<=day&&!done(x):D.occurs(x,day)&&!done(x));
-    const meta=x=>words([D.types.get(k).caption(x),x.place,x.repeat==='once'&&x.d<day&&!done(x)?'已過預定日':'',x.repeat!=='once'&&!D.occurs(x,day)&&D.when(x)?'下次 '+dayName(D.when(x)):'']);
-    return D.shell(k,h`<div class="dySplit"><div>
-       <section class="dyHero">${A.art(app(k))}<div><small>今日待辦</small><strong>${pending.length} 項</strong>${btn('dyNew:'+k,'新增'+title(k),'sm','plus')}</div></section>
-       ${extra.actions||''}</div>
-       <section>${D.filter(k,[['','進行中'],['now','今天'],['done','已完成'],['all','全部']],list.length>0)}
-       ${D.list(k,()=>{
-          const rows=D.choose(k,{q:s.q,filter:x=>s.filter==='all'||(s.filter==='done'?old(x)||done(x):s.filter==='now'?pending.includes(x):!old(x))});
-          return D.limited(k,rows,chunk=>chunk.length?h`<div class="dyStack">${chunk.map(x=>D.item(x,day,meta(x),mark(x,day),null,done(x)?'agDone':''))}</div>`:D.empty(k,list.length?'沒有相符事項':'還沒有'+title(k),extra.ph||'完成後會留下日期'))
-       })}</section></div>`,{en:extra.en||'TASKS',nav:extra.nav||tools})
+    const s=D.state(k),day=today(),list=D.all(k),has=list.length>0,nextDay=T.shift(day,1);
+    // Rank once per render instead of scanning the pending array for
+    // each row on each keystroke. Never complete an expired series.
+    const slots=['之前的待辦','今天','接下來','已完成','重複已結束'],buckets=[0,0,0,0,0],info=new Map();
+    for(const x of list){
+       const once=x.repeat==='once',ok=done(x,day),due=once?x.d:D.when(x,day);
+       const order=ok?3:!due?4:due<day?0:due===day?1:2;
+       info.set(x,{due,order});buckets[order]++
+    }
+    const total=buckets[0]+buckets[1];
+    const group=x=>info.get(x).order;
+    const select=x=>s.filter==='all'||(s.filter==='done'?group(x)===3:s.filter==='now'?group(x)<=1:s.filter==='soon'?group(x)===2:group(x)<3||group(x)===3&&x.repeat!=='once'&&!!D.when(x,nextDay));
+    const compare=(a,b)=>group(a)-group(b)||(group(a)===3?b.updated-a.updated:info.get(a).due.localeCompare(info.get(b).due)||(a.time||'24:00').localeCompare(b.time||'24:00')||b.updated-a.updated);
+    const row=x=>{
+        const {order,due}=info.get(x),repeat=x.repeat!=='once',ok=order===3;
+        const linked=repeat&&order<3?D.recurrence[x.repeat]:'';
+        const sub=words([order===4?'截至 '+dayName(x.until||x.d):due===day&&order===1?'':dayName(due),x.time,linked,x.place,x.who]);
+        const date=order===2&&repeat?due:day,n=x.steps.length;
+        const trail=n?h`<em class="agCount">${completedSteps(x,date).length}/${n}${ic('right')}</em>`:ic('right');
+        return h`<div class="agWork">${D.item(x,date,sub||(ok?'已完成':'全天'),mark(x,date),trail,ok?'agDone':'')}
+          ${!repeat&&!ok?icoBtn('agShift:'+x.id,'cal','改期 '+x.n):''}</div>`
+    };
+    const show=()=>{
+       const rows=D.choose(k,{q:s.q,filter:select,order:compare});
+       if(!rows.length)return h`<p class="agNone" role="status">${s.q?'找不到相符事項':s.filter==='done'?'還沒有完成的事項':s.filter==='soon'?'還沒有後續安排':'目前沒有待辦'}</p>`;
+       const numbers=[0,0,0,0,0];for(const x of rows)numbers[group(x)]++;
+       return D.limited(k,rows,chunk=>h`<div class="agTasks">${chunk.map((x,i)=>h`
+         ${i===0||group(chunk[i-1])!==group(x)?h`<h3 data-cat="${group(x)}">${slots[group(x)]}<small>${numbers[group(x)]}</small></h3>`:''}${row(x)}`)}</div>`)
+    };
+    const templates=h`<section class="agSeeds"><h3>從範本開始</h3>${examples[k].map(([name,...steps],i)=>jump('agExample:'+k+':'+i,['check','star','layers'][i],name,steps.join('、')))}</section>`;
+    return D.shell(k,h`<div class="dySplit agWorkList"><div class="agToolsSide">
+       <section class="dyHero">${A.art(app(k))}<div><small>${has?'截至今天':day.slice(5).replace('-',' / ')}</small><strong>${has?total+' 項待辦':k==='lists'?'先記一件事':k==='chores'?'從哪裡整理？':'要帶些什麼？'}</strong>
+        ${btn('dyNew:'+k,'新增'+title(k),'sm','plus')}</div></section>
+       <div class="agRelated">${extra.actions||''}</div>
+       ${has?h`<details class="dyFold"><summary>常用範本</summary>${templates}</details>`:''}</div>
+       <section class="agMine">${has?h`${D.filter(k,[['','進行中'],['now','待處理'],['soon','接下來'],['done','已完成'],['all','全部']],true,'搜尋名稱、地點或步驟')}
+       ${D.list(k,show)}`:templates}</section></div>`,{en:extra.en||'TASKS',nav:extra.nav||tools,add:has?undefined:false})
  }
  D.page('lists',()=>taskList('lists',{actions:h`${A.allowed('projects')?jump('lifeList:task','layers','生活任務','旅行、搬家和入學'):''}${enabled('outdoor')?jump('go:days:outdoor','check','出門助手'):''}${A.allowed('myRitual')?jump('go:routine:plan','cal','日常習慣'):''}`}));
  D.define('deadline',{title:'倒數日',date:'日期',repeat:true,agenda:true,reminders:true,photo:true,example:'例　畢業典禮',

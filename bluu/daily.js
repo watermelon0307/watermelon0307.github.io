@@ -48,7 +48,7 @@
  const clock=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
  const art=x=>{
     const pic=typeof x==='string'?x:x?.pic||'pen';
-    return img(/^(hf_|hm_|s_|e_)/.test(pic)?pic:'hm_'+pic)
+    return img(/^(hf_|hm_|dy_|s_|e_)/.test(pic)?pic:'hm_'+pic)
  };
  const done=(msg,tab='')=>{
     Sheet.closeAll(true);
@@ -57,7 +57,7 @@
  };
  const open=x=>'log2:'+x.kind+':'+x.id;
  const header=(n,eng,act)=>h`<header class="dcTop">${icoBtn('go:health','left','健康中心')}<div><small>${eng}</small><h1>${n}</h1></div>
-    ${icoBtn(route('calendar'),'cal','照護日曆')}${act||icoBtn('dcNew','plus','新增照護紀錄')}</header>`;
+    ${UI.sub?'':BluuView.curtain()}${icoBtn(route('calendar'),'cal','照護日曆')}${act||icoBtn('dcNew','plus','新增照護紀錄')}</header>`;
  const card=(act,pic,n,detail,cls='')=>h`<button class="dcCard ${cls}" data-a="${act}">${art(pic)}<span><b>${n}</b><small>${detail}</small></span>${ic('right')}</button>`;
  const grid=a=>h`<div class="dcGrid">${a.map(x=>card('dcRecord:'+x.id,x,x.n,x.note))}</div>`;
  const history=(a,title='最近紀錄',max=4)=>h`${head2(title,route('calendar'),'全部紀錄')}${a.length?h`<section class="dcList">${a.slice(0,max).map(x=>card(open(x),edited(x),text(x.tag,x.value&&x.value!==x.tag?x.value:''),text(when(x),x.where,x.product,x.span)))}</section>`:
@@ -75,7 +75,28 @@
     if(cat&&stock[k]?.length)cat.value=stock[k][0]
  };
  ACTS.dcPage=k=>UI.go('routine',sections.some(x=>x[0]===k)?k:'');
- ACTS.dcNew=()=>Sheet.open({title:'記下日常照護',protected:true,body:()=>h`<section class="dcPage">${Object.entries(tools).map(([k,n])=>h`<h3>${n}</h3>${grid(items.filter(x=>x.page===k&&!Health.hidden(x.k)))}`)}</section>`});
+ const choices=q=>{
+    const list=items.filter(x=>!Health.hidden(x.k)&&H.matches(q,x.n,x.note,tools[x.page]));
+    return list.length?h`<div class="dcPage">${Object.entries(tools).map(([k,n])=>{
+       const a=list.filter(x=>x.page===k);
+       return a.length?h`<h3>${n}</h3>${grid(a)}`:''
+    })}</div>`:quiet(q?'沒有符合的紀錄類別':'請在設定開啟照護工具','search')
+ };
+ ACTS.dcNew=()=>{
+    const o={title:'記下日常照護',dcTool:true,protected:true,q:'',body:()=>h`
+      <form class="apFind dcFind" data-s="dcFirst">
+        ${ic('search')}<input type="search" placeholder="搜尋刷牙、洗髮、床單⋯" value="${o.q}" data-i="dcFind" maxlength="36" enterkeyhint="search" aria-label="搜尋照護項目">
+      </form><div id="dcSearchResults">${choices(o.q)}</div>`};
+    Sheet.open(o)
+ };
+ ACTS.dcFind=v=>{
+    const o=Sheet.top(),b=$('#dcSearchResults');if(!b||!o?.dcTool)return;
+    o.q=v;b.innerHTML=val(choices(v));$('#modal .body').scrollTop=0
+ };
+ ACTS.dcFirst=()=>{
+    const a=$$('#dcSearchResults .dcCard');
+    if(a.length===1)a[0].click();else a[0]?.focus()
+ };
  for(const [k,n]of sections)PAGES[k?'routine-'+k:'routine']=()=>{
    C.keepSelected('.dcPage .hmTabs');
    const kind=k==='eyes'||k==='oral'?k:k==='wash'||k==='linen'?'habit':'';
@@ -84,7 +105,7 @@
    const tool=kind&&!locked?icoBtn('dcLock:'+kind,'lock','日誌隱私'):null;
    return h`<section class="dcPage">
       ${header(title,'DAILY CARE',tool)}
-      ${U.tabs(sections,k,'dcPage')}
+      ${k?U.tabs(sections,k,'dcPage'):''}
       ${locked?h`<div class="dcLocked">${img('hf_shield')}<h2>${JOURNALS[kind][0]}已上鎖</h2>${C.gate(kind)}</div>`:
         kind&&Health.hidden(kind)?jump('modules','tune','這個工具已隱藏','在健康工具中調整顯示'):pg[k]()}
     </section>`

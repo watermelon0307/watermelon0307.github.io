@@ -49,11 +49,11 @@
         ${btn('reactionReset','查看全部','s sm')}</div>`;
       return h`<div class="reaHeading">
         <span role="status">${hits.length} 種反應${this.filter===4?' · 依收藏順序':''}</span>
-        <button data-a="reactionPlay">${ic('play')}${hits.length===1?'播放':'依序播放'}</button>
+        <button data-a="reactionPlay">${ic(Life.noGL?'eye':'play')}${Life.noGL?'翻閱圖卡':hits.length===1?'播放':'依序播放'}</button>
       </div>
       <div class="reaGrid">
        ${hits.slice(0,this.limit).map((r,i)=>h`<article data-kind="${family(r)}">
-          <button class="sampleTake" data-a="reactionOne:${r.id}" aria-label="播放${r.id} ${r.name}，${perform(r)}" title="${perform(r)}">
+          <button class="sampleTake" data-a="reactionOne:${r.id}" aria-label="${Life.noGL?'查看':'播放'}${r.id} ${r.name}，${perform(r)}" title="${perform(r)}">
            <img alt="" src="${bluuAsset('img/toys/react_'+r.id+'.webp')}" loading="${i<9?'eager':'lazy'}" decoding="auto" draggable="false">
            <small>${r.id} · ${r.region}${family(r)===3?' ×'+r.n:''}</small><b>${name(r)}</b>
           </button>
@@ -70,7 +70,7 @@
        <div id="reactionRows">${this.results()}</div></section>`
     },
     open(){
-      if(!Stage.ok){toast('3D 預覽需 WebGL 2');return}
+      if(!Stage.ok&&!Life.noGL){toast('正在載入布嚕');return}
       if(Sheet.top()?.touchBook)return;
       if(Sheet.st.length)Sheet.close();
       const pause=here(),was=B.paused;
@@ -89,9 +89,10 @@
     favorite(id){
       if(!byId.has(id))return;
       const a=this.favorites,on=!a.includes(id);
-      DB.setPref(storage,on?[...a,id]:a.filter(k=>k!==id));
+      if(!DB.commit([['pref/'+storage,{id:storage,v:on?[...a,id]:a.filter(k=>k!==id)}]]))return toast('無法儲存收藏，請再試一次');
       const selector='[data-a="reactionLike:'+id+'"]';
       if(this.filter===4&&$('#reactionRows'))this.refresh(false,false,true);
+      if($('#modal .petHistory'))Sheet.refresh();
       $$(selector).forEach(x=>{
         const text=(on?'移除最愛':'加入最愛')+' '+name(byId.get(id));
         x.setAttribute('aria-pressed',String(on));x.setAttribute('title',text);x.setAttribute('aria-label',text)
@@ -132,7 +133,14 @@
       if(loop)loop.setAttribute('aria-pressed',String(this.repeat))
     },
     pick(hits){
-      if(!hits.length||!Stage.ok)return;
+      if(!hits.length)return;
+      if(Life.noGL){
+        Sheet.close();
+        const fromShelf=UI.tab==='collection';
+        if(UI.tab!=='house'||UI.sub!=='touch')UI.go('house','touch');
+        T.cards.set(hits,0,fromShelf||T.cards.get().fromShelf);return
+      }
+      if(!Stage.ok)return;
       Sheet.close();
       if(here())this.begin(hits);
       else{
@@ -197,6 +205,104 @@
       this.update();T.feedback()
     }
   };
+  // No new bitmap set or hidden renderer. Reuse the exact reaction-book
+  // images. Recency is RAM-only, scoped to this visit. Favourites use
+  // the existing user preference and remain available in both views.
+  const src=r=>bluuAsset('img/toys/react_'+r.id+'.webp');
+  const one=(r,liked)=>button('reactionLike:'+r.id,'heart',(liked?'移除最愛':'加入最愛')+' '+name(r),liked);
+  const tile=(r,favs)=>h`<article>
+     <button class="sampleTake" data-a="reactionOne:${r.id}" title="${perform(r)}" aria-label="${name(r)}，${perform(r)}">
+       <img src="${src(r)}" alt="" loading="lazy"><small>${r.id} · ${r.region}</small><b>${name(r)}</b></button>
+     ${one(r,favs.includes(r.id))}</article>`;
+  const cards=T.cards={
+    get(){
+       if(this.state?.visit!==UI.visit)this.state={visit:UI.visit,list:rows,at:0,trail:[],fromShelf:false};
+       return this.state
+    },
+    note(r){
+       if(!r)return;
+       const s=this.get();
+       s.trail=[r,...s.trail.filter(x=>x!==r)].slice(0,12);
+       const b=$('.petStatus .mark[data-a=petRecent]');
+       if(b)b.setAttribute('data-recent','1')
+    },
+    remember(ev){
+       const r=ev.take||(ev.count>1?rows.find(x=>x.n>1&&x.name===ev.name):
+          rows.find(x=>x.n===1&&x.part===ev.part&&x.kind===ev.kind&&(x.kind!=='tap'||ev.v===x.variant)));
+       this.note(r)
+    },
+    recent(){
+       const a=this.get().trail;
+       Sheet.open({title:'最近反應',body:()=>{
+          const favs=Deck.favorites;
+          return h`<div class="reactionBook petHistory">
+             ${a.length?h`<div class="reaHeading"><span>這次互動 · ${a.length}</span>${a.length>1?btn('petReplay',Life.noGL?'一起翻閱':'連續播放','s sm',Life.noGL?'book':'play'):''}</div>
+               <div class="reaGrid">${a.map(r=>tile(r,favs))}</div>`:h`<div class="reaEmpty">${ic('paw')}<b>點耳朵或小爪試試</b><p>回到這裡可以再看一次</p></div>`}
+             ${head2('我的最愛','petStars','全部 · '+favs.length)}
+             ${favs.length?h`<div class="reaGrid">${favs.slice(0,6).map(k=>tile(byId.get(k),favs))}</div>`:h`<p class="note">點愛心，收藏喜歡的反應</p>`}
+          </div>`
+       },foot:()=>btn('openTouchBook','觸摸圖鑑','s wide','book')})
+    },
+    set(list,at,fromShelf){
+       if(!Life.noGL||!list?.length||UI.tab!=='house'||UI.sub!=='touch')return;
+       const s=this.get();
+       s.at=(at+list.length)%list.length;s.list=list;
+       if(fromShelf!=null)s.fromShelf=fromShelf;
+       this.note(list[s.at]);UI.render()
+    },
+    byPart(id){
+       const s=this.get(),current=s.list[s.at];
+       const hits=rows.filter(r=>r.part===id);
+       this.set(hits,hits.indexOf(current)+1)
+    },
+    overlay(){
+       const s=this.get(),r=s.list[s.at];
+       return h`<div class="petTop">
+         ${s.fromShelf?h`<button class="petReturn" aria-label="回動作圖鑑" data-a="returnTouchShelf">${ic('left')}圖鑑</button>`:h`<button class="petReturn" aria-label="回到小屋" data-a="go:house">${ic('left')}小屋</button>`}
+         <button class="petSig petReactionBook" data-a="openTouchBook">${ic('book')}觸摸圖鑑</button>
+         <button class="petCircle" data-a="petRecent" title="最近反應" aria-label="最近反應與收藏">${ic('paw')}</button>
+       </div>
+       <div class="petPaper">
+          <button class="petDrawing" data-a="petTurn" aria-keyshortcuts="ArrowLeft ArrowRight" aria-label="下一張反應圖卡">
+            <img src="${src(r)}" alt="${name(r)}" draggable="false" decoding="sync">
+          </button>
+          <div class="petLeaves">
+            ${button('petLeaf:-1','left','上一張反應')}
+            <b>圖卡 · ${s.at+1} / ${s.list.length}</b>
+            ${button('petLeaf:1','right','下一張反應')}
+          </div>
+       </div>`
+    },
+    page(){
+       const s=this.get(),r=s.list[s.at],i=T.parts[r.part].i;
+       T.part=r.part;T.group=T.groups.findIndex(g=>i>=g[1]&&i<g[2]);
+       return h`<section class="petPanel petCardPanel">
+         <div class="petStatus"><button data-a="petRecent" class="petCircle mark" aria-label="最近反應與收藏">${ic('paw')}</button>
+           <div class="petCaption"><small>${r.region} · NO.${r.id}</small><h1 aria-live="polite">${name(r)}</h1></div>
+           ${one(r,Deck.favorites.includes(r.id))}</div>
+         <div class="petTabs" role="group" aria-label="身體分區">${T.groups.map(([label],j)=>h`<button data-a="petGroup:${j}" aria-pressed="${T.group===j}">${label}</button>`)}</div>
+         <div id="petChips">${T.chips()}</div>
+         <div class="petPaperActions">
+           ${btn('petRandom','隨機反應','s sm','dice')}${btn('petStars','最愛','s sm','heart')}${btn('openTouchBook','所有圖卡','s sm','book')}
+         </div>
+         <p class="note">圖像模式 · 點同個部位換一張</p>
+       </section>`
+    }
+  };
+  ACTS.petLeaf=delta=>{
+     if(!Life.noGL)return;
+     const s=cards.get();cards.set(s.list.length>1?s.list:rows,s.list.length>1?s.at+Number(delta):rows.indexOf(s.list[0])+Number(delta))
+  };
+  ACTS.petTurn=()=>ACTS.petLeaf(1);
+  document.addEventListener('keydown',e=>{
+     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||e.isComposing||Sheet.top()||!e.target.closest?.('.petPaper'))return;
+     if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;
+     const cmd=e.target.closest('button')?.dataset.a;
+     e.preventDefault();ACTS.petLeaf(e.key==='ArrowRight'?1:-1);
+     $('.petPaper [data-a="'+cmd+'"]')?.focus({preventScroll:true})
+  });
+  ACTS.petStars=()=>{Deck.q='';Deck.filter=4;Deck.open()};
+  ACTS.petReplay=()=>Deck.pick([...cards.get().trail].reverse());
   IC.takeLoop='<path d="M18 2l3 3-3 3M21 5H7a4 4 0 0 0-4 4v2M6 22l-3-3 3-3M3 19h14a4 4 0 0 0 4-4v-2"/>';
   Object.assign(ACTS,{
     openTouchBook:()=>Deck.open(),

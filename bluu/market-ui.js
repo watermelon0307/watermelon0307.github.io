@@ -9,6 +9,7 @@ const BluuShowcase=window.BluuShowcase={
    if(this.live===p&&Stage.ok&&!Stage.running)Stage.schedule();
    $('#hud').replaceChildren();
    $('#sceneUI').innerHTML=val(p.overlay());
+   if(Life.noGL)p.onPaper?.();
    $('#stage').setAttribute('aria-label',p.label());$('#gl').setAttribute('aria-label',p.label())
  },
  mount(){
@@ -154,19 +155,69 @@ const Market={
    return '#e5eefb'
  },
  people(d){return PantryStock.personal(d)},
+ languages:{en:'英文',ja:'日文',ko:'韓文',kind:'細分類'},
+ orders:{match:'推薦順序',serial:'食材編號',name:'名稱順序',date:'標示效期'},
+ order:'match',onlyStock:false,onlyFav:false,
+ get lang(){const v=DB.pref('produceCaption','en');return Object.hasOwn(this.languages,v)?v:'en'},
  get all(){
-   let ids=this.featured;
-   return [...ids.map(Pantry.get),...Pantry.rows.filter(x=>!ids.includes(x.id))]
+   if(!this.starter||this.rowCount!==Pantry.rows.length){
+      const id=new Set(this.featured);
+      this.rowCount=Pantry.rows.length;
+      this.starter=[...this.featured.map(Pantry.get).filter(Boolean),...Pantry.rows.filter(x=>!id.has(x.id))];
+      this.direct=new Map(this.starter.map(x=>[x.id,[x.n,x.en,x.ja,x.ko,x.no,'ING.'+x.no,x.id,...x.alias].map(Pantry.key)]))
+   }
+   return this.starter
  },
  choices(){
-   const cat=this.cat,kind=this.kind,tokens=this.q.toLowerCase().split(/\s+/).map(Pantry.key).filter(Boolean);
-   return this.all.filter(x=>SeasonGuide.contains(x)&&(!kind||x.kind===kind)&&(cat==='全部'||x.cat===cat||cat==='已收藏'&&this.people(x).fav||cat==='有庫存'&&PantryStock.stock(x).length)&&tokens.every(s=>x.terms.includes(s)))
+   const cat=this.cat,kind=this.kind,terms=Pantry.key(this.q).replace(/^ing[.]?(?=\d{3}$)/,'');
+   const tokens=/^\d{3}$/.test(terms)?[terms]:this.q.trim().split(/[\s，、,]+/).map(Pantry.key).filter(Boolean);
+   const scores=new Map(),dates=new Map(),due=this.order==='date';
+   const rows=this.all.filter(x=>{
+     if(!SeasonGuide.contains(x)||kind&&x.kind!==kind)return false;
+     if(!['全部','已收藏','有庫存'].includes(cat)&&x.cat!==cat)return false;
+     if((cat==='已收藏'||this.onlyFav)&&!this.people(x).fav)return false;
+     if(cat==='有庫存'||this.onlyStock||due){
+       const stock=PantryStock.stock(x).filter(f=>+f.q>0);
+       if((cat==='有庫存'||this.onlyStock)&&!stock.length)return false;
+       if(due)dates.set(x.id,stock.reduce((v,f)=>f.exp&&f.exp<v?f.exp:v,stock.length?'9999-12-31':'~'))
+     }
+     if(tokens.length){
+       const labels=this.direct.get(x.id);
+       const score=labels.includes(terms)?0:tokens.every(t=>labels.some(m=>m.includes(t)))?1:2;
+       if(score===2&&!tokens.every(t=>x.terms.includes(t)))return false;
+       scores.set(x.id,score)
+     }
+     return true
+   });
+   if(this.order==='serial')rows.sort((a,b)=>+a.no-Number(b.no));
+   else if(this.order==='name'){
+     const cmp=new Intl.Collator('zh-Hant',{numeric:true});
+     rows.sort((a,b)=>cmp.compare(a.n,b.n))
+   }
+   else if(due)rows.sort((a,b)=>dates.get(a.id)<dates.get(b.id)?-1:dates.get(a.id)===dates.get(b.id)?0:1);
+   else if(tokens.length)rows.sort((a,b)=>scores.get(a.id)-scores.get(b.id));
+   return rows
+ },
+ settings(){
+   const opt={marketView:true,title:'圖鑑顯示',lang:this.lang,order:this.order,stock:this.onlyStock,fav:this.onlyFav,
+     body:()=>h`<div class="mkOptions">
+        <h3>食材副標</h3><div class="alSort">${Object.entries(this.languages).map(([id,n])=>shelfTab('mkChange:lang:'+id,n,opt.lang===id,opt.lang===id?'check':''))}</div>
+        <h3>排序</h3><div class="alSort">${Object.entries(this.orders).map(([id,n])=>shelfTab('mkChange:order:'+id,n,opt.order===id,opt.order===id?'check':''))}</div>
+        <h3>顯示範圍</h3><div class="alSort">
+          ${shelfTab('mkChange:stock','只看有庫存',opt.stock,'pantryBag')}
+          ${shelfTab('mkChange:fav','只看已收藏',opt.fav,'heart')}
+        </div>
+        <p class="note">副標偏好會保存到下次開啟</p>
+      </div>`,
+     foot:()=>btn('mkApply','套用','wide','check')
+   };Sheet.open(opt)
  },
  render(){
    return h`<div class="marketBook">
    <div class="marketSpread duoEntry">${back('bk:kitchen','小廚房')}<button class="back" data-a="duoOpen">${ic('duo')}並排看</button><button class="back" data-a="go:kitchen:fridge">${ic('pantryBag')}我的冰箱</button></div>
    <div id="marketSeasons">${SeasonGuide.header()}</div>
-   <div class="marketSearch">${ic('search')}<input id="ms" type="search" aria-label="搜尋食材" placeholder="名稱、別名或料理" value="${this.q}" data-i="marketSearch" autocomplete="off">
+   <div class="marketSearch">${ic('search')}<input id="ms" type="search" aria-label="搜尋食材" placeholder="名稱、別名或料理" value="${this.q}" data-i="marketSearch" maxlength="100" enterkeyhint="search" autocomplete="off">
+   <button data-a="mkClearText" aria-label="清除關鍵字" ${this.q?'':new Raw('hidden')}>${ic('x')}</button>
    ${icoBtn('marketKinds','tune',this.kind?'已篩選 '+this.kind:'細分類篩選',this.kind?'hasFilter':'')}</div>
    <div class="marketRow" id="marketFilter">${this.filters()}</div>
    <div id="marketResult">${this.results()}</div>
@@ -176,19 +227,27 @@ const Market={
  filters(){return this.groups.map((n,i)=>h`<button data-a="marketCat:${i}" aria-pressed="${this.cat===n?'true':'false'}">${n==='已收藏'?ic('heart'):''}${n}</button>`)},
  results(){
    const a=this.choices();
-   const page=BluuCatalog.slice('produce',a,[this.cat,this.kind,this.q,SeasonGuide.season,SeasonGuide.local]);
-   return h`<div class="marketSpread resultLabel"><div role="status">${this.kind?h`<button data-a="marketKind:">${this.kind} ${ic('x')}</button>`:this.cat==='全部'&&!this.q?(SeasonGuide.active?'時節食材':'全部食材'):this.cat} <span>${a.length} 種</span></div>
+   const page=BluuCatalog.slice('produce',a,[this.cat,this.kind,this.q,SeasonGuide.season,SeasonGuide.local,this.order,this.onlyStock,this.onlyFav]);
+   const at=this.lang;
+   return h`<div class="mkBar"><div class="marketSpread resultLabel">
+   <button data-a="mkOptions" aria-haspopup="dialog" aria-label="圖鑑顯示與排序">${ic('list')}<span role="status">${a.length} 種</span> · ${this.languages[at]}${ic('down')}</button>
    <div class="marketToggle">${['立體','實拍'].map((s,i)=>h`<button data-a="marketPhoto:${i}" aria-pressed="${this.real===!!i?'true':'false'}">${ic(i?'photo':'produceCube')}${s}</button>`)}</div></div>
-   ${a.length?h`${page.pager('top')}<div class="produceTiles ${this.real?'photos':''}">${page.list.map(d=>this.tile(d))}</div>${page.pager('bottom')}`:
+   ${page.pager('top')}</div>
+   ${this.kind||this.order!=='match'||this.onlyStock||this.onlyFav?h`<div class="mkActive">
+   ${this.kind?h`<button data-a="marketKind:">${this.kind} ${ic('x')}</button>`:''}
+   ${this.order!=='match'?h`<button data-a="mkOff:order">${this.orders[this.order]} ${ic('x')}</button>`:''}
+   ${this.onlyStock?h`<button data-a="mkOff:stock">有庫存 ${ic('x')}</button>`:''}
+   ${this.onlyFav?h`<button data-a="mkOff:fav">已收藏 ${ic('x')}</button>`:''}</div>`:''}
+   ${a.length?h`<div class="produceTiles ${this.real?'photos':''}">${page.list.map((d,i)=>this.tile(d,i<(innerWidth>=660?12:6),at))}</div>${page.pager('bottom')}`:
    h`<div class="harvestEmpty">${greenhouse(Pantry.get('carrot'))}
      <h3>${this.cat==='已收藏'&&!this.q?'收藏第一樣食材':this.cat==='有庫存'&&!this.q?'冰箱裡還沒有這些食材':'沒找到符合的食材'}</h3>
      ${btn('marketClear','看全部食材','s sm')}</div>`}`
  },
- tile(d){
+ tile(d,eager=false,lang=this.lang){
    const own=this.people(d),stock=PantryStock.stock(d);
    return h`<article class="produceTile" style="--produce:${this.tone(d)}">
-     <button data-a="foodOpen:${d.id}" aria-label="查看${d.n}"><span class="produceArt">${greenhouse(d,this.real)}${stock.length?h`<span>${ic('pantryBag')}${PantryStock.sum(stock)}</span>`:''}</span>
-     <b>${d.n}</b><small lang="en">${d.en}</small>${SeasonGuide.note(d)}</button>
+     <button data-a="foodOpen:${d.id}" aria-label="查看${d.n}"><span class="produceArt">${greenhouse(d,this.real,'',eager)}${stock.length?h`<span>${ic('pantryBag')}${PantryStock.sum(stock)}</span>`:''}</span>
+     <b>${d.n}</b><small lang="${lang==='kind'?'zh-Hant':lang}" title="${d[lang]}">${d[lang]}</small>${this.order==='date'&&stock.some(f=>f.exp)?h`<small class="mkExpiry">效期 ${stock.map(f=>f.exp).filter(Boolean).sort()[0]}</small>`:''}${SeasonGuide.note(d)}</button>
      ${this.heart(d,own.fav)}</article>`
  },
  heart(d,on){return h`<button class="foodHeart" aria-label="${on?'取消收藏':'收藏'}${d.n}" aria-pressed="${on?'true':'false'}" data-a="foodFav:${d.id}">${ic('heart')}</button>`},
@@ -199,7 +258,8 @@ const Market={
    bar.innerHTML=val(this.filters());
    const el=bar.querySelector('[aria-pressed=true]');
    if(el.offsetLeft<bar.scrollLeft||el.offsetLeft+el.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=el.offsetLeft-16;
-   const f=$('.marketSearch button');f.classList.toggle('hasFilter',!!this.kind);
+   const clr=$('[data-a=mkClearText]');if(clr)clr.hidden=!this.q;
+   const f=$('.marketSearch [data-a=marketKinds]');f.classList.toggle('hasFilter',!!this.kind);
    f.setAttribute('aria-label',this.kind?'已篩選 '+this.kind:'細分類篩選')
  },
  kinds(){
@@ -416,8 +476,32 @@ PAGES['kitchen-food']=()=>Market.detail();
 BluuShowcase.pages.set('kitchen-food',Market);
 ACTS.ingredients=()=>UI.go('kitchen','market');
 ACTS.marketSearch=x=>{Market.q=x;Market.repaint()};
-ACTS.marketClear=()=>{Market.q=Market.kind='';Market.cat='全部';$('#ms').value='';SeasonGuide.set(-1);SeasonGuide.refresh('harvestStart')};
-ACTS.marketCat=i=>{Market.cat=Market.groups[i];Market.kind='';Market.repaint()};
+ACTS.mkClearText=()=>{const input=$('#ms');if(input){input.value='';ACTS.marketSearch('');input.focus()}};
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.defaultPrevented||e.target?.id!=='ms'||UI.sub!=='market'||Sheet.top())return;
+ e.preventDefault();$('#marketResult .produceTile button')?.focus()
+});
+ACTS.mkOptions=()=>Market.settings();
+ACTS.mkChange=(k,v)=>{
+ const o=Sheet.top();if(!o?.marketView)return;
+ if(k==='lang'&&Object.hasOwn(Market.languages,v)||k==='order'&&Object.hasOwn(Market.orders,v))o[k]=v;
+ else if(k==='stock'||k==='fav')o[k]=!o[k];else return;
+ Sheet.refresh()
+};
+ACTS.mkOff=k=>{
+ if(k==='order')Market.order='match';
+ if(k==='stock')Market.onlyStock=false;
+ if(k==='fav')Market.onlyFav=false;
+ Market.repaint();$('[data-a=mkOptions]')?.focus({preventScroll:true})
+};
+ACTS.mkApply=()=>{
+ const o=Sheet.top();if(!o?.marketView)return;
+ if(o.lang!==Market.lang&&!Health.save('pref','produceCaption',{v:o.lang}))return;
+ Market.order=o.order;Market.onlyStock=o.stock;Market.onlyFav=o.fav;
+ Sheet.close();Market.repaint();$('[data-a=mkOptions]')?.focus({preventScroll:true})
+};
+ACTS.marketClear=()=>{Market.order='match';Market.onlyStock=Market.onlyFav=false;Market.q=Market.kind='';Market.cat='全部';$('#ms').value='';SeasonGuide.set(-1);SeasonGuide.refresh('harvestStart')};
+ACTS.marketCat=i=>{if(!Market.groups[i])return;Market.cat=Market.groups[i];Market.kind='';Market.repaint();$('[data-a="marketCat:'+i+'"]')?.focus({preventScroll:true})};
 ACTS.marketPhoto=i=>{Market.real=!!+i;Market.repaint()};
 ACTS.marketKinds=()=>Market.kinds();
 ACTS.marketKind=k=>{
@@ -463,17 +547,21 @@ addEventListener('keydown',e=>{
 ACTS.foodReset=()=>{if(!Stage.ok)return;FoodLens.finish();Market.drag();Market.dirty=true;BluuStudio.angle(...Market.pose(),Life.reduced());BluuStudio.zoom(1)};
 ACTS.foodFav=id=>{
   const d=Pantry.get(id),fav=!Market.people(d).fav;
-  DB.patch('produce',id,{fav});
+  if(!Health.save('produce',id,{...Market.people(d),fav}))return;
   if(fav&&Market.people(d).fav)window.TableToys?.keep('food',id);
   const b=document.querySelector('[data-a="foodFav:'+id+'"]');
   if(b){b.setAttribute('aria-pressed',String(fav));b.setAttribute('aria-label',(fav?'取消收藏':'收藏')+d.n);if(!Life.reduced())b.animate([{scale:.82},{scale:1.22},{scale:1}],{duration:286})}
-  if(Market.cat==='已收藏')Market.repaint();
+  if(Market.cat==='已收藏'||Market.onlyFav){
+     const buttons=$$('.produceTile .foodHeart'),index=buttons.indexOf(b);
+     Market.repaint();
+     if(index>=0){const next=$$('.produceTile .foodHeart');(next[Math.min(next.length-1,index)]||$('[data-a=mkOptions]'))?.focus({preventScroll:true})}
+  }
   toast(fav?'已收藏'+d.n:'已取消收藏')
 };
 ACTS.buyFood=id=>{
  const d=Pantry.get(id);
  if(!DB.all('shop').some(x=>!x.done&&Pantry.find(x.n)?.id===id)){
-   addShop({n:d.n,q:1,u:['g','mL'].includes(d.unit)?'份':d.unit});
+   if(!addShop({n:d.n,q:1,u:['g','mL'].includes(d.unit)?'份':d.unit}))return;
    toast(d.n+'已列入採買',['看清單',()=>UI.go('kitchen','shop')])
  }else toast('採買清單裡已經有'+d.n,['看清單',()=>UI.go('kitchen','shop')])
 };
@@ -486,7 +574,7 @@ ACTS.foodMemo=id=>{
 };
 ACTS.storeMemo=(v,id)=>{
  if(!Pantry.get(id))return;
- DB.patch('produce',id,{pref:v.pref,memo:v.memo.trim()});Sheet.close();toast('筆記已儲存')
+ if(Health.save('produce',id,{...Market.people(Pantry.get(id)),pref:v.pref,memo:v.memo.trim()})){Sheet.close();toast('筆記已儲存')}
 };
 const marketMoneyOptions=[['TWD','台幣 NT$'],['CNY','人民幣 CN¥'],['USD','美元 US$'],['JPY','日圓 JP¥']];
 const marketMoney=(f={})=>h`<div class="g2">
@@ -544,7 +632,11 @@ ACTS.useFood=(v,id)=>{
  const n=+v.used;if(!(n>0&&n<=f.q))return toast('請確認使用量');
  const left=+(f.q-n).toFixed(2);
  const changes=[['fridge/'+id,left?{...f,...PantryStock.adjust(f,left)}:null],foodFlow('用',f.n,n,f.u,{note:v.note.trim(),batch:f.batch,weight:PantryStock.adjust(f,n).weight})];
- if(saveStock(changes,'使用食材','已記下使用量')){Sheet.close();UI.render()}
+ if(saveStock(changes,'使用食材','已記下使用量')){
+   Sheet.close();
+   if(!left&&Sheet.top()?.stockView&&Sheet.top().item===id)Sheet.close();
+   UI.render()
+ }
 };
 ACTS.foodHistory=id=>{
  const f=DB.get('flow',id);if(!f)return;

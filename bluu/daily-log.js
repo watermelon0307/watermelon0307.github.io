@@ -112,8 +112,7 @@
  ACTS.dcFollow=(k,id)=>C.guard(k,()=>{
     const r=C.find(k,id);
     if(!r?.next||r.next<today())return toast('請先核對下次確認日期。');
-    ACTS.remindNew(k);
-    const f=$('#remForm');if(f){f.elements.date.value=r.next;f.elements.name.value='查看日常照護';f.elements.time.value='09:00'}
+    ACTS.remindNew(k,'','',{date:r.next,name:'查看日常照護',time:'09:00'})
  });
  const extra=x=>text(Array.isArray(x.teeth)&&x.teeth.length?'牙位 '+x.teeth.join('、'):'',
     ...Object.entries(labels).map(([k,n])=>x[k]&&(!Array.isArray(x[k])||x[k].length)?n+' '+(Array.isArray(x[k])?x[k].join('、'):x[k]):''));

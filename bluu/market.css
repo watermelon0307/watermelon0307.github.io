@@ -198,7 +198,7 @@ body[data-tab=kitchen][data-sub=shelf]:not(.full) #sheet{padding-top:18px}
 .icePanel .marketSpread h2{font-size:21px;margin:0;overflow-wrap:anywhere;flex:1}
 .icePanel .marketRow{margin-block:11px 7px}
 .icePanel .marketRow button{padding-inline:11px;background:#ebf1f6;color:#526c84}
-.icePanel .marketRow button[aria-pressed=true]{background:#6495c3;color:#fff}
+.icePanel .marketRow button[aria-pressed=true]{background:#4a76a3;color:#fff}
 .icePanel .marketRow i{font-size:.6875rem;font-style:normal;line-height:1}
 .iceBatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
 .iceBatches button{background:#e7eff9;padding:10px 8px;display:flex;position:relative;gap:6px;align-items:center;text-align:left;border-radius:15px;transition:background .18s ease;color:#475e76}
@@ -366,7 +366,7 @@ body.foodFocus[data-tab=kitchen][data-sub=food] #stage{position:fixed;inset:0;z-
  .duoScene .marketSceneHead{inset:9px 6px auto;gap:3px}
  .duoScene .marketToggle{max-width:calc(100% - 80px);gap:0;padding:3px}
  .duoScene .marketToggle button{font-size:.75rem;padding-inline:7px}
- .duoTable{font-size:.78125rem}
+ .duoTable{font-size:.8125rem}
  .duoTable small{font-size:.6875rem}
  .duoSpecimens span small{font-size:.6875rem}
  .duoThird{padding-inline:9px}
@@ -669,9 +669,9 @@ body.foodFocus #toast{z-index:209}
 }
 
 .foodTraits{display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
-.foodTraits>span{display:inline-flex;line-height:1.5;border-radius:9px;padding:3px 7px;font-size:.88rem;color:#396857;background:#e2f3e9}
+.foodTraits>span{display:inline-flex;line-height:1.5;border-radius:9px;padding:3px 7px;font-size:.875rem;color:#396857;background:#e2f3e9}
 .duoBlock .duoGrid .foodTraits{display:flex;line-height:1.5;margin:0}
-.duoBlock .duoGrid .foodTraits>span{display:inline-flex;margin:0;font-size:.84rem;line-height:1.45;color:#365e51}
+.duoBlock .duoGrid .foodTraits>span{display:inline-flex;margin:0;font-size:.8125rem;line-height:1.45;color:#365e51}
 .duoGrid>div:nth-child(2n) .foodTraits>span{background:#fff0dc;color:#835439}
 .duoGrid>div:nth-child(3n) .foodTraits>span{background:#e9effc;color:#496691}
 .produceFact{display:block;line-height:1.6;overflow-wrap:anywhere}
@@ -691,7 +691,7 @@ body.foodFocus #toast{z-index:209}
 /* Paging leaves search and the current selection intact. */
 .catalogPages{display:flex;align-items:center;justify-content:center;gap:3px;min-height:42px;color:var(--cat-ink,#386f61);font-size:.875rem;font-weight:700;font-variant-numeric:tabular-nums}
 .catalogPages button,.catalogPages label{position:relative;display:inline-grid;place-items:center;height:42px;min-width:42px;border-radius:15px}
-.catalogPages label{background:var(--cat-bg,#e8f1e6);font-size:.8125rem;line-height:1;padding-inline:12px;white-space:nowrap}
+.catalogPages label{background:var(--cat-bg,#e8f1e6);font-size:.8125rem;line-height:1.4;padding-inline:12px;white-space:nowrap}
 .catalogPages label:focus-within{outline:3px solid #699bcd;outline-offset:1px}
 .catalogPages select{position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;appearance:none;font-size:1rem}
 .catalogPages button .i{width:20px;height:20px}
@@ -710,23 +710,23 @@ body.foodFocus #toast{z-index:209}
 .recipeShelf .chips.x{margin:8px 0 0;scroll-padding-inline:13px}
 .recipeShelf .chips.x button{min-height:42px}
 .shelfFilter,.cookCaution,.catalogEmpty,.filterSummary button{display:flex;align-items:center;gap:6px;font-weight:650;color:#42668a}
-.shelfFilter{padding:0 14px;border-radius:18px;background:#e4effa;min-height:42px;font-size:.9rem}
+.shelfFilter{padding:0 14px;border-radius:18px;background:#e4effa;min-height:42px;font-size:.875rem}
 .shelfFilter .i,.cookCaution .i{width:18px;height:18px}
 .shelfFilter span{display:grid;place-content:center;line-height:1;width:23px;height:23px;border-radius:50%;font-size:.8125rem;background:#4e7ba5;color:white}
 .catalogSummary,.filterSummary{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
-.catalogSummary{justify-content:space-between;min-height:34px;font-size:.92rem;color:#496482;font-weight:700}
+.catalogSummary{justify-content:space-between;min-height:34px;font-size:.9375rem;color:#496482;font-weight:700}
 .catalogSummary span{white-space:nowrap}
 #recipeResults .note{margin:-5px 0 13px}
-.filterSummary button{background:#fff0d6;border-radius:16px;padding:7px 11px;font-size:.85rem;color:#765229;min-height:40px;max-width:100%}
+.filterSummary button{background:#fff0d6;border-radius:16px;padding:7px 11px;font-size:.875rem;color:#765229;min-height:40px;max-width:100%}
 .filterSummary button .i{flex:none;width:15px;height:15px}
 .cookCaution{font-size:.875rem;padding:10px 0;color:#8b5636;min-height:42px;margin:0 0 8px}
 .catalogEmpty{flex-direction:column;gap:14px;justify-content:center;text-align:center;padding:12px}
 .catalogEmpty img{width:100px}
 .catalogEmpty .btn{min-width:160px}
 .recipeFind{display:grid;gap:10px}
-.recipeFind label{display:grid;gap:4px;font-size:.88rem;font-weight:650;min-width:0;color:#355773}
+.recipeFind label{display:grid;gap:4px;font-size:.875rem;font-weight:650;min-width:0;color:#355773}
 .recipeFind .in{display:block;min-width:0;width:100%;max-width:100%;min-height:46px;line-height:1.4;font-weight:500;font-size:1rem}
-.recipeFind small{font-size:.83rem;line-height:1.5;color:#486280}
+.recipeFind small{font-size:.8125rem;line-height:1.5;color:#486280}
 .recipeFind .cookCaution{margin:0;padding-bottom:2px}
 .recipePairs{display:grid;gap:9px 14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:6px 0}
 .recipePairs select.in{padding-inline:10px 4px}
@@ -735,11 +735,11 @@ body.foodFocus #toast{z-index:209}
 
 
 .recipeShelf .rec .pic .realFood{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0}
-.catalogSummary>button{font-size:.8rem;color:#42668a;min-height:42px;margin-right:auto;padding-inline:4px}
+.catalogSummary>button{font-size:.8125rem;color:#42668a;min-height:42px;margin-right:auto;padding-inline:4px}
 @media(max-width:359px){.largeText .catalogSummary{gap:4px}.largeText .catalogSummary .catalogPages label{padding-inline:6px}}
 
 .loadPlatter{display:grid;justify-items:center;gap:16px;padding:clamp(48px,16vh,150px) 12px}
-.loadPlatter h1{font-size:1.2rem;color:inherit;margin:0}
+.loadPlatter h1{font-size:1.1875rem;color:inherit;margin:0}
 .loadPlatter img{object-fit:contain;filter:drop-shadow(0 10px 9px #6597c02a)}
 
 /* Keep the same search field and chips while filtering a large inventory. */
@@ -756,11 +756,11 @@ body.foodFocus #toast{z-index:209}
 #fzResults .food b,.fzPage .food small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;text-overflow:ellipsis}
 .fzEmpty{display:grid;justify-items:center;text-align:center;gap:14px;margin:26px 0}
 .fzEmpty img{width:92px;height:92px;object-fit:contain}
-.fzEmpty h2{font-size:1.05rem}
+.fzEmpty h2{font-size:1.0625rem}
 .fzPage .facts{margin:0}
 .fzAhead.fld{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin:16px 0}
 .fzAhead select.in{width:auto;min-width:110px}
-.fzText.in{width:100%;font-size:.94rem;line-height:1.75}
+.fzText.in{width:100%;font-size:.9375rem;line-height:1.75}
 
 
 .catalogPages label.catalogNumber{display:flex;gap:6px;padding-inline:5px 10px}
@@ -770,7 +770,7 @@ body.foodFocus #toast{z-index:209}
 #fzZones{scroll-padding-inline:10px}
 .fzPage .fzActions .btn{text-wrap:balance}
 @media(max-width:360px){
- .fzPage .fzActions .btn{padding-inline:6px;font-size:.94rem}
+ .fzPage .fzActions .btn{padding-inline:6px;font-size:.9375rem}
  .fzRow .chip{padding:7px}
  .fzRow .apFind{gap:5px;padding-inline:9px}
 }

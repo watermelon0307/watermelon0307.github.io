@@ -57,7 +57,7 @@ const BluuLibrary=window.BluuLibrary=(()=>{
       }
    }
    if(needs('health')||needs('meal')||needs('life')){
-     const records=Health.records('',start===end?start:null);
+     const records=Health.records('',start,end);
      for(const x of records){
         if(!contains(x.d)||!healthEnabled(x)||!visible(x)||!T.validId(x.id))continue;
         const life=x.kind==='journal',g=life?'life':'health';
@@ -90,34 +90,94 @@ const BluuLibrary=window.BluuLibrary=(()=>{
    return [today(),today()]
  };
  const state=()=>D.state('library');
- const line=x=>h`<button class="lbLine" data-a="${x.act}">
-     <time>${x.t||'・'}</time>
+ const line=x=>h`<button class="lbLine ${x.pending?'vwPending':''}" data-a="${x.act}">
+     <time>${x.t||(x.pending?'全天':'—')}</time>
      <i>${x.photo?K.photo(x.photo):img(x.picture)}</i>
      <span><b>${x.n}</b><small>${x.caption}</small></span>${ic('right')}</button>`;
+ const dateLabel=d=>(d.slice(0,4)===today().slice(0,4)?'':d.slice(0,4)+' 年 ')+Number(d.slice(5,7))+' 月 '+Number(d.slice(-2))+' 日';
+ function dates(s,start,end){
+   const day=start===end,first=day?monday(start):start;
+   const size=day?7:T.diff(start,end)+1;
+   // Dots represent confirmed entries. A planned event never earns one.
+   // Aggregate the visible categories only, without storing a second diary.
+   const counts=new Map();
+   if(day)for(const row of read(first,T.shift(first,6),s.filter,true))
+      counts.set(row.d,(counts.get(row.d)||0)+1);
+   const now=today();
+   return h`<div class="vwLibCalendar">
+      <div class="vwLibDates">
+        <button data-a="lbPick" class="vwLibRange">${ic('cal')}<b>${day?dateLabel(start):dayName(start)+' – '+dayName(end)}</b>${ic('vCaret')}</button>
+        <div>${icoBtn('lbSlide:-1','left',day?'上一週':'上一段')}${icoBtn('lbSlide:1','right',day?'下一週':'下一段')}</div>
+      </div>
+      ${day?h`<div class="vwStrip" role="group" aria-label="選擇日期">
+       ${Array.from({length:7},(_,i)=>{
+        const d=T.shift(first,i),n=counts.get(d)||0;
+        return h`<button data-a="lbDay:${d}" aria-label="${d} 星期${wdOf(d)}，${n} 筆紀錄" title="${n} 筆紀錄" class="${n?'vwEvent':''}"
+          ${K.attr('aria-current',d===now?'date':null)} aria-pressed="${start===d}"><span>${d===now?'今':wdOf(d)}</span><b>${Number(d.slice(-2))}</b></button>`
+       })}</div>`:h`<div class="vwLibSelection">${size} 天${btn('lbToday','回到今天','g sm','cal')}</div>`}
+     </div>`
+ }
+ const chart=(start,end,list)=>{
+    const size=T.diff(start,end)+1;
+    if(size<2||size>31)return '';
+    const count=Array(size).fill(0);
+    for(const x of list)if(!x.pending)count[T.diff(start,x.d)]++;
+    const max=Math.max(...count);
+    if(!max)return '';
+    return h`<div class="vwMonths" role="group" aria-label="每天的紀錄筆數">${count.map((n,i)=>{
+       const d=T.shift(start,i);
+       return h`<button data-a="lbDay:${d}" title="${d} · ${n} 筆" aria-label="${d}，${n} 筆紀錄"><i style="height:${n?Math.ceil(32*n/max)+2:3}px"></i><span>${size<=10||i%5===0?Number(d.slice(-2)):''}</span></button>`
+    })}</div>`
+ };
  function trail(){
    const s=state(),[start,end]=range();
    if(S.privateView())return h`<div class="lbHidden">${ic('lock')}<b>生活摘要已隱藏</b>${btn('lbPrivacy','隱私設定','s sm','tune')}</div>`;
-   return h`<div class="lbRail">
+   return h`<section class="lbRail" aria-label="生活時間軸">
     <div class="lbHeading"><h2>生活時間軸</h2>
-      <div>${btn('lbPick',T.date(s.date)?start!==end?'自訂區間':dayName(s.date):'選日期','s sm','cal')}</div></div>
-    <div class="dyTabs">${[1,7,30].map((i,j)=>chip('lbPeriod:'+i,['今天','近 7 天','近 30 天'][j],!s.date&&(s.period||1)===i))}
-       ${A.allowed('diary')?btn('go:health:timeline','健康紀錄','g sm','pulse'):''}</div>
-    ${start!==end&&s.date?h`<div class="lbPeriod">${start} — ${end}</div>`:''}
+      ${A.allowed('diary')?btn('go:health:timeline','健康紀錄','s sm','pulse'):''}</div>
+    <div class="vwLibPanel">
+      <div class="dyTabs" role="group" aria-label="時間範圍">${[1,7,30].map((i,j)=>chip('lbPeriod:'+i,['今天','近 7 天','近 30 天'][j],!s.date&&(s.period||1)===i))}
+        ${chip('lbDates','自訂',!!s.date)}
+      </div>
+      ${dates(s,start,end)}
+    </div>
     ${D.filter('library',sections,true,'搜尋名稱、日期或分類')}
     ${D.list('library',()=>{
        if(S.privateView())return '';
        const rows=read(start,end,s.filter,s.recorded),q=BluuFind.terms(s.q);
        const found=q.length?rows.filter(x=>BluuFind.match({title:x.n,detail:words([x.d,x.caption])},q)):rows;
-       const info=h`<div class="lbResult"><span role="status">${found.length} 項${found.some(x=>x.pending)?' · 含計畫':''}</span>
+       const open=found.reduce((n,x)=>n+Number(x.pending),0);
+       const info=h`<div class="lbResult"><span role="status">${found.length-open} 筆紀錄${open?' · '+open+' 項計畫':''}</span>
         <button data-a="lbOnly" aria-pressed="${!!s.recorded}">${ic(s.recorded?'check':'list')}只看紀錄</button></div>`;
+       const filtered=!!(s.q||s.filter||s.recorded);
        if(!found.length)return h`${info}<div class="lbBlank">
-         ${img('dy_memory')}<b>${s.q?'找不到符合的紀錄':'還沒有紀錄'}</b>
-         <span>${s.q?'可以試試其他關鍵字':'從今天的小事開始'}</span>${btn(s.q?'apGlobal':'quick',s.q?'全域搜尋':'記一筆','sm',s.q?'search':'plus')}</div>`;
-       return h`${info}${D.limited('library',found,list=>h`<div class="lbEntries">${list.map((x,i)=>h`${list[i-1]?.d!==x.d?h`<h3>${dayName(x.d)}<small>星期${wdOf(x.d)}</small></h3>`:''}${line(x)}`)}</div>`)}`
-    })}</div>`
+         ${img(filtered?'s_think':'dy_color')}<div><b>${filtered?'找不到符合的紀錄':'還沒有紀錄'}</b>
+         <span>${filtered?'試試其他條件':start>today()?'可以先安排生活日程':'留下一件小事吧'}</span></div>
+         ${filtered?btn('lbReset','清除篩選','s sm','x'):start>today()&&enabled('agenda')?btn('dyNew:agenda:'+start,'排日程','sm','plus'):btn('quick','記一筆','sm','plus')}</div>`;
+       return h`${info}${chart(start,end,found)}${D.limited('library',found,list=>h`<div class="lbEntries">${list.map((x,i)=>h`${start!==end&&list[i-1]?.d!==x.d?h`<h3>${dayName(x.d)}<small>星期${wdOf(x.d)}</small></h3>`:''}${line(x)}`)}</div>`)}`
+    })}</section>`
  }
- ACTS.lbOnly=()=>{state().recorded=!state().recorded;state().limit=32;D.redraw('library')};
- ACTS.lbPeriod=n=>{if(![1,7,30].includes(+n))return;Object.assign(state(),{period:+n,date:'',through:'',q:'',limit:32});UI.render()};
+ ACTS.lbReset=()=>{Object.assign(state(),{filter:'',recorded:false,q:'',limit:32});UI.render()};
+ ACTS.lbOnly=()=>{
+   state().recorded=!state().recorded;state().limit=32;D.redraw('library');
+   $('.lbResult [data-a=lbOnly]')?.focus({preventScroll:true})
+ };
+ ACTS.lbPeriod=n=>{if(![1,7,30].includes(+n))return;Object.assign(state(),{period:+n,date:'',through:'',limit:32});UI.render()};
+ ACTS.lbToday=()=>ACTS.lbPeriod(1);
+ ACTS.lbDay=d=>{
+   if(!T.date(d)||S.privateView())return;
+   Object.assign(state(),{date:d===today()?'':d,through:'',period:1,limit:32});UI.render();
+   $('.lbRail .vwStrip [aria-pressed=true]')?.focus({preventScroll:true})
+ };
+ ACTS.lbSlide=n=>{
+   if(![-1,1].includes(+n)||S.privateView())return;
+   const [a,b]=range();
+   if(a===b)return ACTS.lbDay(T.shift(a,+n*7));
+   const delta=+n*(T.diff(a,b)+1),date=T.shift(a,delta),through=T.shift(b,delta);
+   if(!T.date(date)||!T.date(through))return;
+   Object.assign(state(),{date,through,limit:32});UI.render()
+ };
+ ACTS.lbDates=()=>ACTS.lbPick();
  ACTS.lbPick=()=>K.form('查看生活紀錄',()=>h`${K.input('d','日期',range()[0],'date',{req:true})}
     ${K.input('end','看到哪一天？',state().through||'','date')}${K.quiet('只看一天可留空，最多一年') }`,v=>{
     D.assert(T.date(v.d)&&(!v.end||T.date(v.end)&&v.end>=v.d),'請檢查日期先後');
@@ -128,20 +188,25 @@ const BluuLibrary=window.BluuLibrary=(()=>{
  function menu(){
     const show=entries.filter(([k])=>A.allowed(k));
     const recent=!S.privateView()&&enabled('resume')?S.soon().filter(k=>!['resume','library','apps','dsTools','find'].includes(k)&&A.allowed(k)).slice(0,3):[];
-    return h`<section class="lbTools"><div class="lbStamp">
+    return h`<section class="lbTools" data-expanded="${String(!!state().tools)}">
+       <div class="vwShelfHead"><strong>生活記憶</strong>${show.length>4?h`<button aria-expanded="${!!state().tools}" aria-controls="vwShelf" data-a="lbShelf">${state().tools?'收合':'全部'}${ic('vCaret')}</button>`:''}</div><div class="lbStamp">
        <span>MY LITTLE WORLD</span><b>生活記憶</b>${img('dy_journal')}</div>
-       <div class="lbGrid">${show.map(([k,n,small])=>{
+       <div id="vwShelf" class="lbGrid">${show.map(([k,n,small])=>{
           const a=A.data.get(k);
-          return h`<button data-a="${a.act}">${A.art(a)}<b>${n}</b><span>${small}</span></button>`
+          return h`<button data-a="${a.act}" title="${n} · ${small}">${A.art(a)}<b>${n}</b><span>${small}</span></button>`
        })}</div></section>
        <div class="lbActions">${[['scrap','手帳'],['inbox','收件箱'],['batch','批次']].filter(([k])=>A.allowed(k)).map(([k,n])=>{const a=A.data.get(k);return btn(a.act,n,'s sm',a.icon)})}${btn('actHistory','復原','s sm','time')}</div>
        ${recent.length?h`<div class="lbRecent">${head2('最近使用','lifeResume','全部')}${recent.map(k=>{
           const a=A.data.get(k);return jump(a.act,a.icon,a.n)
        })}</div>`:''}`
  }
+ ACTS.lbShelf=()=>{
+    state().tools=!state().tools;UI.render();
+    $('[data-a=lbShelf]')?.focus({preventScroll:true})
+ };
  PAGES.library=()=>h`<section class="dyPage lbPage">
     ${title2('LIBRARY','生活庫',h`<div class="spaceBtns">${icoBtn('apGlobal','search','搜尋生活庫')}${icoBtn('quick','plus','快速紀錄')}</div>`)}
-    <div class="dySplit"><div>${menu()}</div>${trail()}</div>
+    <div class="dySplit"><aside class="vwShelf">${menu()}</aside>${trail()}</div>
    </section>`;
  return {entries,read,range,visible,healthEnabled}
 })();
