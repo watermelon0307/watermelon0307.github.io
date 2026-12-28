@@ -38,23 +38,29 @@ export async function boot(m) {
 }
 
 async function register(id) {
-  try {
-    await import(`./${id}/module.mjs`);
-  } catch (error) {
-    // 瀏覽器可能記住匯入失敗的網址。只針對內建入口的下載錯誤自動重試一次。
-    if (!failedDownload(error) || modules.has(id) || !LIST.includes(id)) throw error;
-    if (globalThis.navigator?.onLine !== false) {
-      try { await import(`./${id}/module.mjs?retry=1`); return; }
-      catch (e) {
-        if (!failedDownload(e) || modules.has(id)) throw e;
-        error = e;
-      }
+  // 預載已經失敗的入口，部分瀏覽器會在 import 原網址時再抓一次。
+  // 直接共用下面的一次自動重試，避免同一入口連發三次請求。
+  let failure;
+  const missed = id === 'ledger' &&
+    globalThis.document?.querySelector?.('head link[rel="modulepreload"][href="modules/ledger/module.mjs"][data-cz-retry]');
+  if (!missed) {
+    try { await import(`./${id}/module.mjs`); return; }
+    catch (e) {
+      if (!failedDownload(e) || modules.has(id) || !LIST.includes(id)) throw e;
+      failure = e;
     }
-    interrupted.set(id, {tries:1});
-    // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
-    regSig.value = regSig.peek() + 1;
-    throw error;
   }
+  if (globalThis.navigator?.onLine !== false) {
+    try { await import(`./${id}/module.mjs?retry=1`); return; }
+    catch (e) {
+      if (!failedDownload(e) || modules.has(id)) throw e;
+      failure = e;
+    }
+  }
+  interrupted.set(id, {tries:1});
+  // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
+  regSig.value = regSig.peek() + 1;
+  throw failure || new Error('小金庫未能預載，目前離線');
 }
 
 // 重試只用啟動時記下的工具，網址裡的任意字串不能變成匯入路徑。多個視窗共用同一次重試。
