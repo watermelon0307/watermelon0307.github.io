@@ -24,7 +24,9 @@ await withBrowser(async({open})=>{
   });
   const view=async()=>{
     await b('立體預覽',editor).click();
-    await proof.locator('.le-proof-stage[data-engine]').waitFor();
+    await proof.locator('.le-proof-stage[data-engine][aria-busy=false]').waitFor();
+    assert.equal(await stage.getAttribute('tabindex'),'0');
+    assert.match(await stage.getAttribute('aria-keyshortcuts'),/Home End Enter/);
     return stage.getAttribute('data-engine');
   };
   const close=async()=>{
@@ -39,6 +41,8 @@ await withBrowser(async({open})=>{
   assert.equal(await tab('背面').getAttribute('aria-selected'),'true');
   await stage.press('Home');
   assert.equal(await tab('正面').getAttribute('aria-selected'),'true');
+  await stage.press('End');
+  assert.equal(await tab('背面').getAttribute('aria-selected'),'true');
   await stage.press('ArrowRight');
   await stage.press('Enter');
   assert.equal(await tab('斜看').getAttribute('aria-selected'),'true');

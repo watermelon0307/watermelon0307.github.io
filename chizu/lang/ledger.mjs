@@ -1223,6 +1223,8 @@ AI 整理報告|AI report|AI でまとめる|AI 보고서
 修改前|Before|変更前|변경 전
 修改後|After|変更後|변경 후
 分攤|Shares|分担|분담
+未配對原消費|Original expense not linked|元の支出と未連携|원거래 미연결
+退款會抵扣支出，不計入收入。|Refunds reduce expenses and do not count as income.|返金は支出から差し引かれ、収入には含まれません。|환불 금액은 지출에서 차감되며 수입에 포함되지 않습니다.
 付款|Paid by|支払者|지불
 新增 {0} 筆、修改 {1} 筆、移到回收站 {2} 筆。|Add {0}, edit {1} and move {2} to trash.|追加 {0} 件、更新 {1} 件、ごみ箱に移動 {2} 件。|추가 {0}건, 수정 {1}건, 휴지통 이동 {2}건.
 {n} 筆因格式、隱私或版本差異略過，保留本機狀態。|Kept {n} local item[s] due to format, privacy or version differences.|形式、プライバシー、バージョンの違いにより {n} 件を変更せず残します。|형식, 개인정보 보호 또는 버전 차이로 {n}건은 현 상태를 유지해요.

@@ -48,7 +48,9 @@ await withBrowser(async({browser,url,goOffline})=>{
   }
   assert.deepEqual(await overflow(p),[]);
   await p.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/chizu/sw.js'));
-  await p.waitForFunction(async()=>(await import('/chizu/shell/state.mjs')).offline.value?.state==='ready');
+  // 使用同步判斷式，避免瀏覽器把尚未求值的 Promise 當成離線就緒。
+  await p.evaluate(async()=>{window.installState=(await import('/chizu/shell/state.mjs')).offline;});
+  await p.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&window.installState.value?.state==='ready');
   assert.equal(await p.evaluate(()=>performance.timeOrigin),started);
   assert.equal(await draft.inputValue(),'未送出的午餐 85');
   await draft.fill('');

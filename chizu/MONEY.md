@@ -189,6 +189,7 @@
 - 到「我的帳本」開共同帳本，選「傳給對方」，確認收件成員及權限。預設製作密碼至少八個字的 `.cbook`。檔名只記製作日期，下載和系統分享都需要再按一次。密碼不存入裝置，請另外交給收件人。選擇 JSON 會輸出未加密檔案。
 - `book-package.mjs` 使用 `sync/pack.mjs` 的 Web Crypto 實作，檔頭 `CBOOK1` 與換行後是 16 位元組隨機鹽及有驗證的密文。檔案內文為未壓縮的 UTF-8，最多 24 MB、兩萬筆交易、四十名成員。不同檔案不共用金鑰。`book-exchange.mjs` 依允許欄位產生交換資料，不包含私人帳戶、卡片、私密交易及相關退款。交易名稱、備註、標籤與成員姓名會提供給對方，分享前請核對。
 - 收件人按「匯入別人給的」或「匯入更新」。`book-files.mjs` 在解鎖後才顯示標題，`book-changes.mjs` 與帳單共用分頁，可核對每筆的前後差異、付款人和分攤額。標題標示帳本幣別，其他幣別在金額前另列代碼。製作後有交易更動，必須重做檔案。預覽期間資料有異動會要求重新匯入。
+- 已配對的退款會保留原交易關聯，未配對退款也會抵扣支出。舊版如果曾把未配對退款列為收入，重新匯入原檔即可核對。選「使用對方版本」並確認匯入才會更正，收件後自行修改過的交易不會被同一版舊檔覆蓋。
 - `book-version.mjs` 將時間換算成 UTC 再比較，檔案的 `rev` 標示成員與版次，`basedAt` 和 `basedOn` 記錄編輯的起點。若兩邊都改過，會先列出本機與來件內容，預設保留本機。每筆可另選「使用對方版本」或「同意移除」。刪除只進回收站。合併前重查原消費及退款，避免總額超過上限。更新金額等交易資料會保留收件者自己的帳戶與照片，清除舊的對帳結果。這些版次不能證明寄件者的身分。沒有版次的舊檔以時間比較。
 - 支援網頁檔案處理或系統分享的裝置可在獨立錢包入口接收 `.cbook` 與 `.cproof`。在「收到分享」選擇預覽，確認共同帳本後，再輸入收據檔的密碼。`launch.mjs` 和 `book-proof-page.mjs` 依檔案內的帳本與交易識別碼、日期、金額、幣別核對，並由本人勾選要附上的圖片。取消時可在兩分鐘暫存期間重試。單份分享最多 6 檔合計 25 MB，平台若無法轉交檔案，請從共同帳本畫面手動選檔。
 - 一般帳本檔不含照片。要共用收據，另到「共用收據」逐張核對後產生密碼保護的 `.cproof`，接收時只附到同帳本內符合的交易。舊版權限檔不會回復已收回的編輯權。密碼只保護檔案內容，離線成員名稱及時間戳由檔案提供，沒有伺服器身分驗證，也無法撤銷對方已取得的檔案。
@@ -306,8 +307,8 @@ node tools/chizu-build/files.mjs --check
 node tools/chizu-test/portable.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.test.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.e2e.mjs
-CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates}.e2e.mjs
-CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates}.e2e.mjs
+CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
+CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
 node tools/chizu-test/inventory.mjs
 node tools/device-test/run.js android ios
 node --test tools/check/desk*.test.mjs tools/check/offline-install.test.mjs tools/check/stage.test.mjs tools/check/widgets.test.mjs
@@ -346,6 +347,7 @@ node tools/check/desk.e2e.mjs
 | 備忘錄、原編輯器及工作流權限 | `memo.e2e.mjs`、`hub.e2e.mjs`、`flow-privacy.e2e.mjs` |
 | 查帳、條件編輯、報表與簡報 | `finance-query.test.mjs`、`finance-query.e2e.mjs`、`report-output.e2e.mjs`、`studio-slides.e2e.mjs` |
 | 消費地圖、區域、跨帳本、移除標記和斷網重載 | `wallet-places.test.mjs`、`wallet-places.e2e.mjs`、`wallet-offline.e2e.mjs` |
+| 共同帳本的退款配對、預算、舊檔核對與重複匯入 | `wallet-book-refunds.e2e.mjs` |
 | 跨時區、同秒更新、兩邊修改與刪除核對 | `book-version.test.mjs`、`wallet-book-conflicts.e2e.mjs`、`wallet-book-open.e2e.mjs` |
 | 共同帳本、權限變更、加密交換、分頁與舊 JSON | `wallet-book-package.test.mjs`、`wallet-book-package.e2e.mjs`、`wallet-share.e2e.mjs` |
 | 鎖定、同意、還原、雲端備份、裝置橋接 | `ledger-safe.test.mjs`、`wallet-private.e2e.mjs`、`money-consent.e2e.mjs`、`money-life.e2e.mjs`、`wallet-cloud.e2e.mjs`、`wallet-native.e2e.mjs` |

@@ -77,6 +77,7 @@ export function CardModel({design,source,owner,close}){
   return html`<div class="le-form le-card-model">
     <div class="le-proof-desk" data-finish=${design.finish}>
       <div class="le-proof-stage" ref=${host} role="group" tabIndex=${ready?0:-1}
+        aria-busy=${!ready&&!error} aria-keyshortcuts=${ready?'ArrowLeft ArrowRight ArrowUp ArrowDown Home End Enter':undefined}
         aria-label="拖曳或使用方向鍵翻轉卡片，按 Enter 重設角度"
         onPointerDown=${act('begin')} onPointerMove=${act('move')} onPointerUp=${act('end')}
         onPointerCancel=${act('end')} onLostPointerCapture=${act('end')} onKeyDown=${act('key')}></div>

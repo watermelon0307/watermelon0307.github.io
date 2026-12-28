@@ -8,16 +8,19 @@ import {bookPrice} from './short-price.mjs';
 import {nameOf,catOf} from './data.mjs';
 
 const amount=(e,main)=>(e.type==='in'?'+':e.type==='out'?'−':'')+bookPrice(e.amount,e.currency,main);
+const receiptLabel=e=>e.refundOf?'退款':e.type==='in'?'收入':'付款';
 function Line({e,book,compare,main,after}){
   const member=k=>book.members.find(m=>m.id===k)?.name||'未指定';
-  const parts=map=>[...map].map(([k,n])=>member(k)+' '+bookPrice(n,e.currency,main)).join('、');
+  const parts=map=>[...map].map(([k,n],i)=>html`<span class="le-member-price" key=${k}>
+    ${member(k)} ${bookPrice(n,e.currency,main)}${i+1<map.size?'、':''}</span>`);
   const heading=after&&[e.date!==after.date&&e.date,nameOf(e)!==nameOf(after)&&nameOf(e)].filter(Boolean).join(' · ');
-  const extra=[e.time,e.shop,e.category&&catOf(e.category,e.type).name,...(e.categoryPath||[]),...(e.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · ');
+  const extra=[e.time,e.shop,e.category&&catOf(e.category,e.refundOf?'out':e.type).name,...(e.categoryPath||[]),...(e.tags||[]).map(t=>'#'+t)].filter(Boolean).join(' · ');
   return html`<div>
     ${compare&&html`<small><b>${compare}</b>${heading&&' · '+heading}</small>`}
     ${e.settle?html`<small>${member(e.settle.from)} → ${member(e.settle.to)}</small>`:e.split&&html`
-      <small>${e.type==='in'?'收款':'付款'} · ${parts(paymentsOf(e))}</small>
+      <small>${receiptLabel(e)} · ${parts(paymentsOf(e))}</small>
       <small>分攤 · ${parts(sharesOf(e))}</small>
+      ${e.refundOf==='external'&&html`<small>未配對原消費</small>`}
       ${e.split.lines?.map(l=>html`<small>${l.name} · ${bookPrice(l.amount,e.currency,main)} · ${l.members.map(member).join('、')}</small>`)}`}
     ${extra&&html`<small>${extra}</small>`}
     ${e.note&&html`<small>${e.note}</small>`}
@@ -56,6 +59,7 @@ export function BookConflicts({plan,main,choices,choose}){
       return html`<article key=${id}>
       <header><b translate=${local.title&&!changedName?'no':null}>${changedName?'名稱變更':nameOf(local)}</b>
         ${!changedDay&&html`<small>${local.date.replaceAll('-','.')}</small>`}</header>
+      ${incoming&&Boolean(local.refundOf)!==Boolean(incoming.refundOf)&&html`<p class="cz-dim">退款會抵扣支出，不計入收入。</p>`}
       <div class="le-copy-pair">${side(local,plan.had,false,changedName,changedDay)}${side(incoming,plan.patch,true,changedName,changedDay)}</div>
       <div role="group" aria-label=${'核對 '+nameOf(local)}>
         <button type="button" aria-pressed=${!choices.has(id)} onClick=${()=>choose(id,false)}>${!choices.has(id)&&html`<${Icon} n="check"/>`}保留本機</button>

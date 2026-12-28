@@ -250,6 +250,7 @@
 .le-book-diffs article>div {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .le-book-diffs .le-copy {gap:3px;font-size:var(--fs-s)}
 .le-book-diffs .le-copy small {display:block;color:var(--ink-2);font-size:inherit}
+.le-exchange .le-member-price {display:inline-block;max-width:100%;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .le-book-diffs .le-copy>b {font-size:var(--fs-t);font-variant-numeric:tabular-nums}
 .le-book-diffs [role=group] {align-items:stretch}
 .le-book-diffs button {display:flex;align-items:center;justify-content:center;text-align:center;gap:4px;--ic:15px;padding:8px 6px;min-height:40px;border:1px solid var(--line);border-radius:var(--r-s);font-size:var(--fs-s);font-weight:550}

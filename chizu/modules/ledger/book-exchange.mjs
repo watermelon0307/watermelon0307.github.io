@@ -41,6 +41,13 @@ export const packBook = (id, role='view', recipient=null) => {
       basedOn:e.sharedRev||null,prior:b.me+'.'+(e.version-1)}))};
 };
 const S = (v, n = 60) => scrubBankText(String(v ?? '')).replace(/[\u0000-\u001f<>]/g, ' ').slice(0, n), DATE = /^\d{4}-\d\d-\d\d$/;
+// 內部鍵需要精確比對。ULID 的隨機部分也可能包含 CVV 或一串數字，
+// 不可當成自由輸入的文字遮蔽或截短，否則退款與刪除通知會找不到原記錄。
+const entryId=id=>typeof id==='string'&&/^expense_[\w-]{4,60}$/.test(id);
+const memberId=id=>typeof id==='string'&&/^[\w-]{1,24}$/.test(id)&&
+  !['__proto__','constructor','prototype'].includes(id)&&
+  (/^[abcdefghijkmnpqrstuvwxyz23456789]{6}$/.test(id)||scrubBankText(id)===id);
+
 /** 別人給的檔案每一欄重新檢查。看不懂的那筆略過 */
 function memberParts(parts,ids){
   return Object.fromEntries(Object.entries(parts||{}).filter(([k,v])=>ids.has(k)&&+v>0&&+v<=1e12).map(([k,v])=>[k,+v]));
@@ -64,20 +71,21 @@ function cleanSplit(e,ids,currency) {
 }
 
 export function cleanBook(j) {
-  if (j?.app!=='chizu-ledger'||!/^lbook_[\w-]{1,50}$/.test(j.book?.id)||!Array.isArray(j.book?.members)||!Array.isArray(j.list))throw Error('這不是共同帳本的檔案');
+  if (j?.app!=='chizu-ledger'||typeof j.book?.id!=='string'||!/^lbook_[\w-]{1,50}$/.test(j.book.id)||!Array.isArray(j.book.members)||!Array.isArray(j.list))throw Error('這不是共同帳本的檔案');
   if(j.list.length>20000||j.book.members.length>40)throw Error('這份帳本太大，請先分成較小的帳本。');
-  const mem=j.book.members.map(m=>({id:S(m?.id,24),name:S(m?.name,12)})).filter(m=>m.id&&m.name&&/^[\w-]+$/.test(m.id)&&!['__proto__','constructor','prototype'].includes(m.id));
+  const mem=j.book.members.map(m=>({id:m?.id,name:S(m?.name,12)})).filter(m=>m.name&&memberId(m.id));
   const ids=new Set(mem.map(m=>m.id)), cur=c=>L.CURRENCIES.some(x=>x.id===c)?c:null;
   if(ids.size<2||ids.size!==j.book.members.length)throw Error('請檢查帳本成員是否缺漏或重複。');
   const currency=cur(j.book.currency)||L.base();
   const known=new Set();
   const list=j.list.map(e=>{
     const amount=+e?.amount, code=e?.currency?cur(e.currency):currency;
-    if(!code||!/^expense_[\w-]{4,60}$/.test(e?.id)||!(amount>0)||amount>1e12||!DATE.test(e.date)||!Number.isFinite(Date.parse(e.date))||new Date(e.date).toISOString().slice(0,10)!==e.date||!['out','in','move'].includes(e.type))return null;
+    if(!code||!entryId(e?.id)||!(amount>0)||amount>1e12||!DATE.test(e.date)||!Number.isFinite(Date.parse(e.date))||new Date(e.date).toISOString().slice(0,10)!==e.date||!['out','in','move'].includes(e.type))return null;
+    if(e.refundOf&&(e.type!=='in'||e.refundOf!=='external'&&!entryId(e.refundOf)))return null;
     const settle=e.settle&&ids.has(e.settle.from)&&ids.has(e.settle.to)&&e.settle.from!==e.settle.to?{from:e.settle.from,to:e.settle.to}:null;
     const split=e.type!=='move'?cleanSplit(e,ids,code):null;
     if(e.type==='move'?!settle:!split)return null;
-    if(known.has(e.id)||L.round(amount,code)!==amount||e.refundOf&&e.type!=='in')return null;
+    if(known.has(e.id)||L.round(amount,code)!==amount)return null;
     known.add(e.id);
     return {
       id:e.id,updatedAt:stamp(e.updatedAt),type:e.type,amount,currency:code,
@@ -87,12 +95,12 @@ export function cleanBook(j) {
       title:S(e.title),note:S(e.note,300),shop:S(e.shop,40),category:e.category?S(e.category,60):null,
       categoryPath:(Array.isArray(e.categoryPath)?e.categoryPath:[]).slice(0,2).map(x=>S(x,40)),
       tags:(Array.isArray(e.tags)?e.tags:[]).slice(0,20).map(t=>S(t,20)),
-      refundOf:e.type==='in'&&/^expense_[\w-]{4,60}$/.test(e.refundOf)?S(e.refundOf,70):null,
+      refundOf:e.refundOf||null,
       ...(e.type==='move'?{settle}:{split,payer:ids.has(e.payer)?e.payer:mem[0].id})
     };
   }).filter(Boolean);
-  const gone=(Array.isArray(j.gone)?j.gone:[]).slice(0,20000).map(x=>({id:S(x?.id,70),at:stamp(x?.at),base:stamp(x?.base),
-    basedOn:revision(x?.basedOn,ids),prior:revision(x?.prior,ids)})).filter(x=>x.at&&/^expense_[\w-]{4,60}$/.test(x.id));
+  const gone=(Array.isArray(j.gone)?j.gone:[]).slice(0,20000).filter(x=>entryId(x?.id)).map(x=>({id:x.id,at:stamp(x.at),base:stamp(x.base),
+    basedOn:revision(x.basedOn,ids),prior:revision(x.prior,ids)})).filter(x=>x.at);
   const owner=ids.has(j.book.owner)?j.book.owner:null,sender=ids.has(j.sender)?j.sender:null;
   const recipient=ids.has(j.recipient)?j.recipient:null;
   if(j.recipient&&!recipient||j.sender&&!sender||j.book.owner&&!owner)throw Error('檔案的成員資料有誤。');
@@ -157,7 +165,11 @@ export function exchangePlan(x,me,choices=new Set()){
     if(!local)add.push(row);
     else {
       const step=compareUpdate(local,row,me);
-      if(step==='compare'){
+      // 舊版收件時會遺失「未配對退款」標示。再次收到同一版時讓使用者逐筆選擇，
+      // 不主動回寫本機，也不以舊檔覆蓋收件後的編輯。
+      const reviewRefund=step==='same'&&local.sharedHere!=null&&local.sharedHere===local.version&&
+        local.type==='in'&&!local.refundOf&&row.refundOf==='external';
+      if(step==='compare'||reviewRefund){
         conflicts.push({id:local.id,local,incoming:row});
         if(!choices.has(local.id))continue;
       }else if(step!=='change'){
