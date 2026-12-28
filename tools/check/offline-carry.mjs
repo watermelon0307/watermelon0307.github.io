@@ -90,17 +90,23 @@ assert.ok(version);
 const document=await readFile(new URL('index.html',root),'utf8');
 assert.equal(document.match(/name="yw-build" content="([^"]+)"/)?.[1],version,
   'Check the build in index.html and sw.js before generating hashes.');
-// Preferences must exist before theme, keyboard and notification scripts.
-// Keep the standalone entry and the small parser-critical copy identical.
-const settingsTag='<script data-source="os/preferences.js">';
-const settings=await readFile(new URL('os/preferences.js',root),'utf8');
-assert.ok(!/<\/script\b/i.test(settings),'Unexpected end tag in preferences');
-assert.equal(document.split(settingsTag).length,2,'Missing or duplicate preferences');
-const settingsBegin=document.indexOf(settingsTag)+settingsTag.length;
-const settingsEnd=document.indexOf('</script>',settingsBegin);
-assert.ok(settingsEnd>settingsBegin);
-const withSettings=document.slice(0,settingsBegin)+'\n'+settings+document.slice(settingsEnd);
-if (!args.length) assert.ok(withSettings===document,'Run node tools/check/offline-carry.mjs --write to refresh preferences');
+// Keep both parser-critical copies byte-identical to the standalone
+// scripts. A signed-out root visit leaves before fetching any application.
+// Authenticated storage must already be partitioned when the gate reads it.
+const identityTag='<script data-account-root data-source="yw-idn.js">';
+assert.equal(document.search(/<script\b/i),document.indexOf(identityTag),'Account isolation must run first');
+async function inline(input,tag,path,label){
+  assert.equal(input.split(tag).length,2,'Missing or duplicate '+label);
+  const source=await readFile(new URL(path,root),'utf8');
+  assert.ok(source.length>0&&!/<\/script\b/i.test(source),'Invalid inline source '+path);
+  const begin=input.indexOf(tag)+tag.length,end=input.indexOf('</script>',begin);
+  assert.ok(end>begin);
+  const output=input.slice(0,begin)+'\n'+source+input.slice(end);
+  if (!args.length) assert.ok(output===input,'Run node tools/check/offline-carry.mjs --write to refresh '+label);
+  return output;
+}
+const withIdentity=await inline(document,identityTag,'yw-idn.js','account isolation');
+const withSettings=await inline(withIdentity,'<script data-source="os/preferences.js">','os/preferences.js','preferences');
 const rows=[];
 let size=0;
 for(const path of startup){

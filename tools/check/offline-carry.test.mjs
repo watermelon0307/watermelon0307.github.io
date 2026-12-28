@@ -49,6 +49,15 @@ try{
   run(['--write']);
   assert.equal(await readFile(doc,'utf8'),header);
   assert.equal(await read(),source);
+  const idnTag='<script data-account-root data-source="yw-idn.js">';
+  await writeFile(doc,header.replace(idnTag,idnTag+'/* stale */'));
+  run([],/refresh account isolation/);
+  run(['--write']);
+  assert.equal(await readFile(doc,'utf8'),header);
+  await writeFile(doc,header.replace(idnTag,'<script></script>'+idnTag));
+  run(['--write'],/Account isolation must run first/);
+  await writeFile(doc,header);
+  run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
   {
