@@ -6,7 +6,9 @@ import {colName} from '../../calc/refs.mjs';
 export function ledgerBook(sheets) {
   const book=new Book({sheets:sheets.map(({cells,heights,...spec})=>({
     freeze:{rows:1,cols:1},...spec,heights:{1:36,...heights},
-    cells:cells.map(row=>row.map(rawOf))
+    // Book 會把二維陣列中的字串當成鍵盤輸入，可能轉成數字、日期或算式。
+    // 先用輸入層的文字前綴，連空白、全形符號、原本的單引號也能原樣保留。
+    cells:cells.map(row=>row.map(v=>typeof v==='string'&&v!==''?"'"+v:rawOf(v)))
   }))});
   sheets.forEach(({cells},i)=>{
     const last=colName(cells[0].length-1);

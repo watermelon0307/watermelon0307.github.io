@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {fromXLSX} from '../../chizu/calc/xlsx.mjs';
+import {Book} from '../../chizu/calc/book.mjs';
 import {withBrowser,overflow} from './browser.mjs';
 
 await withBrowser(async({open})=>{
@@ -11,7 +13,7 @@ await withBrowser(async({open})=>{
     const [E,L,S,T,P,I]=await Promise.all(['modules/ledger/export','modules/ledger/data','core/store','core/time','modules/ledger/project-book','modules/ledger/import-model'].map(n=>import('/chizu/'+n+'.mjs')));
     const a=L.saveAcc(null,{title:'個人帳戶',type:'bank',now:9999,bank:{last4:'6258',issuer:'測試'}});
     const b=P.startBook(S.store.create('project',{title:'外包'}).id);
-    L.save({title:'日常開銷',shop:'便利店',amount:24,account:a.id,tags:['紀錄'],category:'food'});
+    L.save({title:'日常開銷',shop:'便利店',amount:24,account:a.id,tags:['紀錄'],category:'food',reference:'1e12',note:'＝１＋２',invoice:'0123.00'});
     L.save({bookId:b.id,title:'設備費',amount:120,category:'dev'});
     L.saveSub(null,{as:'sub',type:'out',start:T.today(),amount:300,currency:'TWD',title:'私人訂閱',every:{unit:'month',n:1}});
     const rows=L.pick({book:b.id});
@@ -27,6 +29,17 @@ await withBrowser(async({open})=>{
   assert.deepEqual(checks,[['明細','每月','分類'],['明細','每月','分類','帳戶','固定收支'],['設備費'],1,'設備費',120,null,true]);
   assert.deepEqual(await overflow(p),[]);
   const openExport=()=>p.locator('.le-security button').filter({hasText:'匯出帳單'}).click();
+  await openExport();
+  await p.getByRole('tab',{name:'Excel',exact:true}).click();
+  const excel=p.waitForEvent('download');
+  await p.getByRole('button',{name:'匯出',exact:true}).last().click();
+  const bytes=await readFile(await (await excel).path());
+  const book=new Book(fromXLSX(new Uint8Array(bytes)));
+  assert.deepEqual(book.sheets.map(s=>s.name),['明細','每月','分類']);
+  const rows=book.sheet('明細'),cats=book.sheet('分類');
+  assert.deepEqual(['F2','J2','O2','R2'].map(ref=>rows.value(ref)),[24,'＝１＋２','0123.00','1e12']);
+  assert.equal(cats.value('D2'),1);
+  assert.equal(cats.styleAt(1,3).num,'0.0%');
   await openExport();
   await p.getByRole('tab',{name:'JSON',exact:true}).click();
   const download=p.waitForEvent('download');
