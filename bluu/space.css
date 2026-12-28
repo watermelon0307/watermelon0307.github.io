@@ -322,3 +322,40 @@ body[data-tab=home]:not(.full).compact #layout{grid-template-rows:min-content mi
 .scanItem .bkField,.scanReceipt .bkField{margin:8px 0}
 .scanItem .in,.scanReceipt .in{background:var(--card,#fff)}
 .scanItem .g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Scoped quick entry. Controls retain their positions as the grid filters. */
+.fastLog .apFind{position:static;margin:0;min-height:45px;padding:4px 14px}
+.fastLog .apFind input{font-size:1rem}
+.logTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;background:var(--space-soft);border-radius:18px;padding:4px;margin:14px 0}
+.logTabs button{display:flex;align-items:center;justify-content:center;text-align:center;min-height:38px;border-radius:15px;font-size:.9rem;color:var(--deep);padding:2px;font-weight:700}
+.logTabs [aria-pressed=true]{color:white;background:#4e80ac;box-shadow:0 3px 7px #4878a624}
+#logResults{min-height:183px;text-align:center;padding:4px 0}
+#logResults>p{padding-top:30px}
+.logExtras .bkRow{margin:14px 0 0;flex-wrap:wrap}
+.logExtras .bkRow button{flex:1 0 45%;padding-inline:5px}
+.fastLog:has(.logExtras[hidden]) #logResults{min-height:238px}
+.logPick>button{position:relative;border-radius:17px;padding:7px 1px}
+.logPick [aria-pressed=true]{background:var(--space-soft)}
+.logPick button i{display:grid;place-items:center;position:absolute;right:1px;top:0;min-width:21px;height:21px;font:700 .78rem/1 system-ui;border-radius:20px;color:white;background:#4577a5}
+.apIcons.quickGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;column-gap:6px;margin:0}
+.quickGrid span{overflow-wrap:anywhere}
+@media(max-width:359px){.largeText .apIcons.quickGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+
+/* Show exactly which days and how many entries are in the export. */
+.recordPreview{margin:14px 0 8px;padding:14px 13px 12px;background:var(--cat-bg,#8ab5ea22);border-radius:18px}
+.previewSum{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 10px;justify-content:space-between;line-height:1.5}
+.previewSum span,.recordDates small{color:var(--ink2);font-size:.8rem}
+.recordDates{display:flex;gap:7px;overflow:auto;padding:10px 0 2px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.recordDates button{display:flex;flex-direction:column;align-items:center;gap:5px;min-width:67px;white-space:nowrap;scroll-snap-align:start;border-radius:14px;padding:10px 11px;flex:none;background:var(--bg);color:var(--deep);font-size:.8875rem;font-variant-numeric:tabular-nums}
+.recordDates button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.recordPreview+.btns button[disabled]{opacity:.5}
+
+#modal [data-a=dyClear][hidden]{display:none}
+#dyph img{display:block;max-height:26dvh;width:100%;object-fit:contain;border-radius:17px}
+.recordPeriods.chips{display:flex;gap:5px;margin:2px 0 10px;flex-wrap:wrap}
+.recordPeriods .chip{flex:1;min-height:42px;font-size:.86rem;white-space:nowrap;padding:5px 6px}
+@media(min-width:365px){
+ :root:not(.largeText) .recordPeriods+.bkFields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ :root:not(.largeText) .recordPeriods+.bkFields input{padding-inline:9px}
+}
+@media(max-width:364px){.recordPeriods .chip{padding-inline:4px}}

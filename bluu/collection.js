@@ -99,7 +99,7 @@ const Album=window.Album={
   if(item.cat==='looks')this.includeParts(item.wear,'造型套裝');
   return true
  },
- wantsStage(){return UI.tab==='collection'&&['view','closet'].includes(UI.sub)},
+ wantsStage(){return !UI.waiting&&UI.tab==='collection'&&['view','closet'].includes(UI.sub)},
  nav(){
    const sub=UI.sub,key=sub==='view'?this.from:sub;
    $('#nav').setAttribute('aria-label','布嚕收藏冊');

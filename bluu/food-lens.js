@@ -50,7 +50,7 @@ const FoodLens=(()=>{
    get moving(){return this.t<1},
    get hint(){
      if(!this.detail)return '輕點食材放大局部';
-     const slice=Market.study&&HarvestCuts.table[Market.food.id];
+     const slice=Market.study&&window.BluuCutGuide.table[Market.food.id];
      return this.cues[this.selection]?.[5]||(slice&&(Market.study===2?slice.cut:slice.hint))||'已放大選取位置，拖曳能從側面觀察。'
    },
    html(){

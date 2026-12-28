@@ -340,3 +340,22 @@ body[data-tab=kitchen][data-sub=counter]{background:linear-gradient(145deg,#fffa
  .ctKeys button:not(.ctPlay) .i{width:20px;height:20px}
  .ctKeys{gap:1px}
 }
+
+/* Timers remain independent from step progress and virtual cooking. */
+#kClockHint[hidden],#kClockSave[hidden]{display:none}
+.kClockBtn.ico:has(#kClockHint:not([hidden])){width:auto;border-radius:18px;gap:4px;font-variant-numeric:tabular-nums;padding-inline:9px;display:flex;font-size:.84rem}
+#kAlarmList,#cookClocks{display:grid;gap:8px}
+#kAlarmList:not(:empty),#cookClocks:not(:empty){margin:10px 0 16px}
+.kAlarm{display:flex;gap:6px;align-items:center;background:#8ab8e326;border-radius:18px;padding:12px 10px 12px 17px;color:var(--ink)}
+.kAlarm.done{background:#f3bc6a38}
+.kAlarm>div{display:grid;gap:3px;min-width:0;flex:1}
+.kAlarm small{font-size:.84rem;color:var(--ink2);overflow-wrap:anywhere}
+.kAlarm .num{font-size:1.35rem;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}
+.kAlarm .ico{flex:none;background:var(--bg);width:41px;height:41px}
+.ctTimerForm{gap:10px 8px}
+.ctTimerForm .kClockName{flex:1 1 100%}
+.ctTimerForm .kClockName input{text-align:left}
+.kClockPresets{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:5px}
+.ctTimerForm .chip{width:auto;min-height:40px;flex:auto;margin-top:0;font-size:.875rem;white-space:nowrap;padding-inline:8px}
+#cookClocks{grid-template-columns:repeat(auto-fit,minmax(min(100%,206px),1fr))}
+@media(max-width:369px){.ctTimerForm .chip{flex-basis:27%}.kClockBtn.ico:has(#kClockHint:not([hidden])) .i{display:none}}

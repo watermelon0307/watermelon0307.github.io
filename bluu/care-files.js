@@ -82,15 +82,15 @@ const CareFiles={
  clear(items=[]){
    for(const item of items)if(/^l:pf[0-9a-f]{24}$/.test(item.id))Photo.del(item.id)
  },
- async save(sheet,key,data){
-   const s=this.state(sheet);if(!s)return Vault.save(key,data);
+ async save(sheet,key,data,persist=(id,row)=>Vault.save(id,row)){
+   const s=this.state(sheet);if(!s)return persist(key,data);
    if(s.record||s.busy){toast('請先結束錄音或等待檔案處理完成');return false}
    let changes;
    try{
      changes=await this.write(s);
      if(s.closed||Sheet.top()!==sheet)throw Error('cancel');
      if(changes.files.length)data.files=changes.files;else delete data.files;
-     if(!await Vault.save(key,data)){this.clear(changes.added);return false}
+     if(!await persist(key,data)){this.clear(changes.added);return false}
      this.clear(s.existing.filter(f=>!changes.files.some(q=>q.id===f.id)));
      return true
    }catch{

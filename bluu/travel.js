@@ -38,7 +38,19 @@ const hasPlan=p=>!!p&&validId(p.id)&&p.schema===2&&date(p.start)&&date(p.end)&&d
  ['stops','pack','notes','todo','checks','ledger','files','photos','members','bins','wishlist'].every(k=>p[k].every(x=>x&&validId(x.id)))&&
  p.stops.every(s=>typeof s.n==='string'&&date(s.d)&&(!s.t||time(s.t)));
 function root(id){const p=validId(id)&&DB.get('journey',id);return hasPlan(p)?p:null}
-function list(){return DB.all('journey').filter(hasPlan).sort((a,b)=>Number(a.archived)-Number(b.archived)||a.start.localeCompare(b.start))}
+// Keep only row offsets between reads. A new table version (including a
+// restore or demo switch) requires fresh validation. Drafts never reach it.
+let priorVersion,order=[];
+function list(){
+ const version=DB.version?.('journey'),rows=DB.all('journey');
+ if(version==null||version!==priorVersion){
+   const keys=[];
+   for(let i=0;i<rows.length;i++)if(hasPlan(rows[i]))keys.push(i);
+   order=keys.sort((i,j)=>Number(!!rows[i].archived)-Number(!!rows[j].archived)||rows[i].start.localeCompare(rows[j].start));
+   priorVersion=version
+ }
+ return order.map(i=>rows[i])
+}
 function commit(p,expect=p.rev||0){
  if(!hasPlan(p))return false;
  const rec=DB.m['journey/'+p.id];

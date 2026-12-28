@@ -130,6 +130,7 @@
   Sheet.open(o)
  };
  ACTS.trRegionFind=q=>{
+  if(A.pending(q,$('#trRegionList'),()=>ACTS.trRegionFind(q)))return;
   const a=A.search(q,7);$('#trRegionList').innerHTML=val(a.length?a.map(c=>{
    const m=A.ref(c);return h`<article class="trRegion"><b>${c.name} · ${BluuAtlas.regionOf(c)}</b>
      <span>${[c.phone?'+'+c.phone:'',c.currency,c.zone].filter(Boolean).join('　')}</span>${m?link(m[1],m[0]):''}</article>`

@@ -24,7 +24,7 @@ const BluuCompare=window.BluuCompare=(()=>{
  }
  const vis=['整體','構造','備料','實拍'],tabs=['認識','風味','營養','保存','庫存'];
  const tone=(d,i)=>['#e2efdf','#feead5','#e0ecfb'][i];
- const captions=(d,mode)=>mode===1?HarvestCuts.table[d.id].section:mode===2?HarvestCuts.table[d.id].slice:'';
+ const captions=(d,mode)=>mode===1?window.BluuCutGuide.table[d.id].section:mode===2?window.BluuCutGuide.table[d.id].slice:'';
  const model=(id,m)=>{
    const key=Harvest.view(id,m);
    const bounds=BluuStudio.bounds(key);
@@ -151,7 +151,7 @@ const BluuCompare=window.BluuCompare=(()=>{
    },
    recap(){
      const details=this.mode===1?'hint':this.mode===2?'cut':'look';
-     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][this.mode],d=>this.mode===3?(d.photoLabel||Market.descriptors(d)):this.mode?HarvestCuts.table[d.id][details]:Market.descriptors(d))}
+     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][this.mode],d=>this.mode===3?(d.photoLabel||Market.descriptors(d)):this.mode?window.BluuCutGuide.table[d.id][details]:Market.descriptors(d))}
         ${this.block('名稱',d=>h`<b lang="en">${d.en}</b><span lang="ja">${d.ja}</span><span lang="ko">${d.ko}</span><small>${d.alias.join('、')}</small>`)}
         ${this.block('食材分類',d=>d.cat+' · '+d.kind)}
         ${this.block('產季',d=>d.season)}

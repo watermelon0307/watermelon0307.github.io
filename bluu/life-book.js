@@ -52,7 +52,7 @@ const BluuLife=window.BluuLife=(()=>{
  };
  ACTS.lifeTint=(i,b)=>{if(!colorList[i]||!b.form)return;b.form.elements.color.value=colorList[i][1];markColor(b.form)};
  ACTS.lifeCustom=()=>{const f=$('.colorChooser')?.closest('form');if(f)markColor(f)};
- ACTS.lifeColor=id=>editColor(cleanId(id));
+ ACTS.lifeColor=id=>editColor(cleanId(id),{d:Sheet.top()?.logDate});
  function colors(){
     const a=records('color');
     const o={title:'色彩日記',protected:true,n:24,body:()=>h`<div class="colorList">
@@ -298,13 +298,14 @@ const BluuLife=window.BluuLife=(()=>{
    editTask('',{value:e.value.value,book:{steps:lines.map(n=>({n}))}})
  };
  function batches(){
+    const d=Sheet.top()?.logDate;
     const options=[
      ['water','飲水','白開水','容量（mL）'],['mood','心情','自由書寫','我的心情'],
      ['oral','口腔','刷牙','清潔備註'],['habit','生活習慣','清潔','清潔項目'],
      ['journal','生活筆記','日記','生活小事'],['eyes','用眼','休息','感受或時長']
     ].filter(([k])=>A.allowed('h_'+k)&&!Vault.has(k));
     if(!options.length)return toast('請個別開啟已上鎖的工具');
-    form('批次紀錄',()=>h`${C.dt({})}${quiet('已上鎖的項目與用藥請個別記錄')}
+    form('批次紀錄',()=>h`${C.dt({d})}${quiet('已上鎖的項目與用藥請個別記錄')}
       <div class="batchRows">${options.map(([k,title,tag,ph])=>h`<label><span><input type="checkbox" name="choose" value="${k}">${title}</span>
       <input class="in" aria-label="${ph}" placeholder="${ph}" name="${k}" type="${k==='water'?'number':'text'}" maxlength="220" data-i="batchCheck:${k}"></label>`)}</div>`,
       (v,f,o)=>{
@@ -371,10 +372,10 @@ const BluuLife=window.BluuLife=(()=>{
  ];
  for(const [id,n,i,a,note,pic] of menu)A.add(id,n,i,a,A.folder(id),note,pic);
  const extras=()=>[['lifeBatch','批次紀錄','hf_board'],['lifeColor','色彩日記','hf_bloom'],['lifeSave:later','稍後收藏','hf_book'],['lifeNewTask','生活任務','hf_steps']];
- const quick=()=>h`<div class="bkRow">${BluuActions.button()}${btn('actHistory','操作歷史','s sm','time')}</div>`;
- BluuFind.add('life','手帳',()=>{
+ const quick=()=>h`<div class="bkRow">${btn('lifeBatch','批次紀錄','s sm','list')}${btn('actHistory','操作歷史','s sm','time')}</div>${BluuActions.button()}`;
+ BluuFind.stream('life','手帳',function*(){
    if(Vault.locked('journal')||Health.hidden('journal'))return [];
-   return journal().filter(x=>x.book).map(x=>BluuFind.result(titles[x.book.type]||'手帳','book',x.value,[x.d,x.book.group].filter(Boolean).join(' · '),()=>ACTS.lifeItem(x.id),partsOf(x).join(' ')))
+   for(const x of journal())if(x.book)yield BluuFind.result(titles[x.book.type]||'手帳','book',x.value,[x.d,x.book.group].filter(Boolean).join(' · '),()=>ACTS.lifeItem(x.id),partsOf(x).join(' '))
  });
  const reset=()=>Object.assign(keepState,{filter:'',q:'',n:30});
  addEventListener('bluu:covered',reset);

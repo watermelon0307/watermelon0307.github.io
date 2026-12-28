@@ -7,12 +7,32 @@ const BluuFind=window.BluuFind=(()=>{
    ['bins','行李箱','suitcase','trBin','pack'],['todo','待辦','check','trTodo','prep'],['notes','須知','safePin','trNote','prep'],
    ['ledger','帳本','wallet','trCharge','ledger'],['places','收藏景點','pin','trPlace','map'],['photos','相冊','photo','trPhoto','shots'],
    ['entries','旅行日記','book','trEntry','shots'],['pilgrims','巡禮','camera','trStory','shots'],['posts','旅伴','pals','trGroupPost','group'],['ballots','投票','pals','trBallotShow','group']];
- const fold=s=>String(s||'').toLowerCase().normalize('NFKC').replace(/臺/g,'台').replace(/裏/g,'裡').replace(/[「」《》"“”]/g,'');
- const join=(...a)=>a.filter(x=>x!==''&&x!=null&&(typeof x==='string'||typeof x==='number')).join(' · ');
+ // Plain ASCII and unified Han text already have their normal form. Keep
+ // compatibility folding for fullwidth digits, kana, symbols and accents.
+ function fold(value){
+   let s=String(value||'');
+   const ordinary=!/[^\x00-\x7f·\u3400-\u9fff]/.test(s);
+   if(!ordinary||/[A-Z]/.test(s))s=s.toLowerCase();
+   if(!ordinary)s=s.normalize('NFKC');
+   return /[臺裏「」《》"“”]/.test(s)?s.replace(/臺/g,'台').replace(/裏/g,'裡').replace(/[「」《》"“”]/g,''):s
+ }
+ const plain=x=>typeof x==='string'?x:typeof x==='number'?String(x):'';
+ function join(...a){
+  let out='';
+  for(const x of a){
+   const s=plain(x);
+   if(s)out+=out?' · '+s:s
+  }
+  return out
+ }
  const terms=q=>fold(q).trim().split(/\s+/).filter(Boolean);
- const result=(group,icon,title,detail,run,more='')=>({group,icon,title:join(title),detail:join(detail),run,more});
+ const result=(group,icon,title,detail,run,more='')=>({group,icon,title:plain(title),detail:plain(detail),run,more,_fold:null,_title:null});
  const textFor=r=>r._fold??=fold(join(r.title,r.detail,r.group,r.more));
- const match=(r,t)=>{const all=textFor(r);return t.every(x=>all.includes(x))};
+ const hasTerms=(s,t)=>{
+   for(let i=0;i<t.length;i++)if(!s.includes(t[i]))return false;
+   return true
+ };
+ const match=(r,t)=>hasTerms(textFor(r),t);
  function runAction(a){
    const [k,...v]=a.split(':');if(!Object.hasOwn(ACTS,k))return;
    const b=document.createElement('button');b.dataset.a=a;ACTS[k](...v,b)
@@ -48,23 +68,22 @@ const BluuFind=window.BluuFind=(()=>{
  DB.subs.push(clear);
  window.addEventListener('pagehide',clear);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
- function source(key,query,t){
-   // No resolved vault entries or draft data in the reusable index.
-   if(!['tools','log','food','collect','storage'].includes(key)||Vault.open.size)return query(t);
-   const stamp=[DB.revision,DB.useDemo,Vault.epoch,today(),BluuApps.data.size].join('/');
-   const v=cache.get(key);if(v&&v.stamp===stamp)return v.rows;
-   const rows=query(t);cache.set(key,{stamp,rows});return rows
+ const stamp=()=>[DB.revision,DB.useDemo,Vault.epoch,today(),BluuApps.data.size].join('/');
+ // Large sources are iterable, so the panel can yield between batches.
+ // Programmatic searches still return a complete array synchronously.
+ function stream(key,name,rows){
+   add(key,name,t=>Array.from(rows(t)));
+   providers.get(key).rows=rows
  }
  add('tools','應用',()=>{
    return BluuApps.activeList().map(x=>result('應用',x.icon,x.n,BluuApps.description(x),()=>runAction(x.act),BluuApps.synonyms(x)))
  });
- add('log','健康',()=>{
+ stream('log','健康',function*(){
    const a=Health.combined(),hidden=new Set(DB.pref('hiddenTools',[]));
    for(const kind of Object.keys(JOURNALS))if(!BluuApps.allowed('h_'+kind))hidden.add(kind);
    if(BluuApps.hidden(3))for(const k of ['餐桌','料理'])hidden.add(k);
    if(BluuApps.hidden(5))for(const k of ['運動','步數'])hidden.add(k);
    for(const kind of Vault.kinds)if(Vault.locked(kind))hidden.add(kind);
-   const out=[];
    for(const x of a){
     if(hidden.has(x.kind))continue;
     const name=Object.hasOwn(JOURNALS,x.kind)?JOURNALS[x.kind]:null;
@@ -82,21 +101,24 @@ const BluuFind=window.BluuFind=(()=>{
     };
     if(!name&&!['運動','步數','餐桌','料理'].includes(x.kind))continue;
     const n=name?name[0]:x.kind;
-    out.push(result('健康',name?.[1]||'pulse',join(n,x.tag,x.value),join(x.d,x.t,x.note),open,x.files?.map(a=>a.n).join(' ')))
+    yield result('健康',name?.[1]||'pulse',join(n,x.tag,x.value),join(x.d,x.t,x.note),open,x.files?.map(a=>a.n).join(' '))
    }
-   for(const x of DB.all('remind'))if(!Vault.locked(x.kind)&&!Health.hidden(x.kind))out.push(result('提醒','bell',x.name,join(x.date,x.time),()=>ACTS.reminders()));
-   return out
+   for(const x of DB.all('remind'))if(!Vault.locked(x.kind)&&!Health.hidden(x.kind))yield result('提醒','bell',x.name,join(x.date,x.time),()=>ACTS.reminders());
  });
  add('trip','旅行',t=>T.list().flatMap(p=>links(p,t,true)));
- add('food','廚房',()=>{
-   const a=[];
-   const rows=(table,func)=>DB.all(table).filter(x=>T.validId(x.id)&&!DB.isDemo(table,x.id)).forEach(x=>a.push(func(x)));
-   rows('fridge',x=>result('冰箱','stack',x.n,join(x.z,x.exp,nq(x.q,x.u),x.note),()=>ACTS.fitem(x.id)));
-   rows('shop',x=>result('採買','pantryBag',x.n,join(x.done?'已採買':'待採買',nq(x.q,x.u)),()=>UI.go('kitchen','shop')));
-   rows('diary',x=>result('飲食手帳','camera',x.title,join(x.d,x.note,x.m),()=>ACTS.dyopen(x.id)));
-   for(const x of Pantry.rows)a.push(result('食材','harvest',x.n,join(x.en,x.ja,x.ko),()=>ACTS.foodOpen(x.id,'market'),join(x.alias.join(' '),x.look,x.region,x.flavor)));
-   for(const x of allRecipes())if(T.validId(x.id)&&!avoid(x).length)a.push(result('食譜','pot',x.n,join(x.cu,x.min?x.min+' 分鐘':''),()=>ACTS.recipe(x.id),x.ing?.map(a=>a.n).join(' ')));
-   return a
+ stream('food','廚房',function*(){
+   function* rows(table){
+    for(const x of DB.all(table))if(T.validId(x.id)&&!DB.isDemo(table,x.id))yield x
+   }
+   for(const x of rows('fridge')){
+     const d=Pantry.find(x.n);
+     yield result('冰箱','stack',x.n,join(x.brand,x.z,x.exp,nq(x.q,x.u),x.note),()=>ACTS.fitem(x.id),
+      join(x.spec,x.buy,d?.n,d?.en,d?.ja,d?.ko,d?.alias?.join(' ')))
+   }
+   for(const x of rows('shop'))yield result('採買','pantryBag',x.n,join(x.done?'已採買':'待採買',nq(x.q,x.u)),()=>UI.go('kitchen','shop'));
+   for(const x of rows('diary'))yield result('飲食手帳','camera',x.title,join(x.d,x.time,x.note,x.meal||x.m),()=>ACTS.dyopen(x.id));
+   for(const x of Pantry.rows)yield result('食材','harvest',x.n,join(x.en,x.ja,x.ko),()=>ACTS.foodOpen(x.id,'market'),join(x.alias.join(' '),x.look,x.region,x.flavor));
+   for(const x of allRecipes())if(T.validId(x.id)&&!avoid(x).length)yield result('食譜','pot',x.n,join(x.cu,x.min?x.min+' 分鐘':''),()=>ACTS.recipe(x.id),x.ing?.map(a=>a.n).join(' '));
  });
  add('collect','小屋',()=>{
   const a=[];
@@ -104,19 +126,50 @@ const BluuFind=window.BluuFind=(()=>{
   if(!BluuApps.hidden(5))for(const x of allCourses())if(T.validId(x.id))a.push(result('課程','move',x.n,join(x.sub,x.scene),()=>ACTS.course(x.id)));
   return a
  });
+ // Shared by local search and the assistant. Parse only explicit requests.
+ // Keep the date on the draft in case the user opens its card tomorrow.
+ const clean=q=>fold(q).replace(/[。!?！？]+$/,'').trim().replace(/^(?:(?:布嚕|請|幫我|新增|登記|記下|記錄|設定|設置|設個|設一個)\s*)+/g,'');
+ function quickDraft(q){
+  const t=clean(q);
+  if(BluuApps.allowed('cookTimer')){
+   const m=t.replace(/\s+/g,'').match(/^(?:料理|廚房|烹飪|煮飯)?(?:計時(?:器)?|倒數(?:計時)?)(?:(\d{1,3})分鐘?)?(?:(\d{1,4})秒鐘?)?$/);
+   if(m){
+    const a=+(m[1]||0),b=+(m[2]||0),total=a*60+b;
+    if(total>0&&total<=43200&&(!m[1]||b<60)){
+     const minute=Math.floor(total/60),second=total%60;
+     return {id:'cookTimer',icon:'timer',title:'計時 · '+(minute?minute+' 分':'')+(second?(minute?' ':'')+second+' 秒':''),detail:'確認後才開始倒數',
+       open:done=>BluuCooking.timer.show({minute,second},done)}
+    }
+   }
+  }
+  const times=t.match(/^(昨晚|昨天|今天|今日)?\s*(睡眠|午睡|睡覺|睡了|睡|夜間睡眠)?\s*([01]?\d|2[0-3]):([0-5]\d)\s*(?:到|至|~|–|—|-)\s*([01]?\d|2[0-3]):([0-5]\d)$/);
+  if(times&&(times[2]||times[1]==='昨晚')&&BluuApps.allowed('h_sleep')){
+   const from=times[3].padStart(2,'0')+':'+times[4],to=times[5].padStart(2,'0')+':'+times[6];
+   const nap=times[2]==='午睡';
+   // Explicit day prefixes describe the start. Without one, use the last wake date.
+   const when=times[1]?addDay(today(),(/昨/.test(times[1])?-1:0)+(from>to?1:0)):today();
+   const span=SleepSpan.compute(when,from,to);
+   if(span&&when<=today())return {id:'h_sleep',icon:'moon',title:(nap?'午睡':'睡眠')+' · '+from+' – '+to,detail:when+' 起床 · '+duration2(span.minutes),
+     open:done=>ACTS.log2('sleep','',{tag:nap?'午睡':'夜間睡眠',bedTime:from,t:to,d:when},done)}
+  }
+ }
  const commands=q=>{
-  const a=[],t=fold(q).trim().replace(/^(布嚕|請|幫我|新增|登記|記下|記錄)+/g,'');
+  const a=[],t=clean(q),draft=quickDraft(q);
+  if(draft)a.push(result('快捷草稿',draft.icon,draft.title,draft.detail,()=>draft.open()));
   const m=t.match(/^(?:剛剛)?(?:喝了?|飲水|喝水|水)\s*(\d{1,4})\s*(?:ml|毫升|cc|ml的水)?\s*水?$/i);
   if(m&&Number(m[1])>0&&Number(m[1])<=3000&&!Health.hidden('water'))a.push(result('快捷草稿','drop','飲水 · '+m[1]+' mL','先確認時間與容量，再儲存',()=>ACTS.cup(m[1])));
-  const d=t.match(/^(心情|日記|夢境|症狀|用藥|月汐|看診|就醫|睡眠|提醒|皮膚|刷牙)(?:[ :]+(.*))?$/);
+  const d=!draft&&t.match(/^(心情|日記|夢境|症狀|用藥|月汐|看診|就醫|睡眠|提醒|皮膚|刷牙)(?:[ :]+(.*))?$/);
   if(d){
    const kind=({心情:'mood',日記:'journal',夢境:'dream',症狀:'symptom',用藥:'med',月汐:'period',看診:'visit',就醫:'visit',睡眠:'sleep',提醒:'remind',皮膚:'skin',刷牙:'oral'})[d[1]];
    if(kind==='remind'||BluuApps.allowed('h_'+kind))a.push(result('快捷草稿','plus','新增'+d[1],'開啟表單，確認後才會儲存',()=>kind==='remind'?ACTS.remindNew('habit'):ACTS.log2(kind,'',{note:d[2]||''})))
   }
   const target=t.match(/^(?:去|旅行|旅遊|出發到|想去|規劃旅行)\s*([^\d]{1,28})(?:旅行|旅遊|玩)?$/);
-  if(target&&enabled('trip')){
+  if(enabled('trip')&&J.planIntent(q)){
+   const v=J.planPrefs(q),text=[v.dest,v.start,v.end||(v.draftDays?v.draftDays+' 天':'')].filter(Boolean).join(' · ');
+   a.push(result('快捷草稿','plane','AI 安排行程',text||'先核對地點和日期',()=>J.requestPlan(q)))
+  }else if(target&&enabled('trip')){
    const city=target[1].replace(/(玩|旅行|旅遊)$/,'').trim();
-   if(city)a.push(result('快捷草稿','plane','規劃到'+city+'的旅行','可自行更改日期、地點和人數',()=>J.launch({cities:[BluuAtlas.get(city)]})))
+   if(city)a.push(result('快捷草稿','plane','規劃到'+city+'的旅行','可自行更改日期、地點和人數',()=>J.launch({dest:city})))
   }
   return a
  };
@@ -125,50 +178,175 @@ const BluuFind=window.BluuFind=(()=>{
    if(!s)return a;
    const i=a.toLowerCase().indexOf(s);return h`${a.slice(0,i)}<mark>${a.slice(i,i+s.length)}</mark>${a.slice(i+s.length)}`
  };
- function search(q,which,p){
-  const t=terms(q);if(!t.length)return [];
+ function* collect(q,which,p,t,version){
+  if(!t.length)return [];
   if(p)return links(p,t);
-  let out=which?[]:commands(q);
-  for(const [key,{query}]of providers)if(enabled(key)&&(!which||which===key)){
+  const out=which?[]:commands(q);
+  let count=0;
+  for(const [key,provider]of providers)if(enabled(key)&&(!which||which===key)){
     const secondary=[];
-    for(const row of source(key,query,t)){
-      if(!match(row,t))continue;
-      const title=row._title??=fold(row.title);
-      (t.every(a=>title.includes(a))?out:secondary).push(row)
+    // No unlocked records, requests or trip files enter the reusable index.
+    const reusable=['tools','log','food','collect','storage','life'].includes(key)&&!Vault.open.size,entry=reusable&&cache.get(key);
+    const reuse=entry&&entry.stamp===version;
+    const rows=reuse?entry.rows:(provider.rows||provider.query)(t);
+    const collecting=reusable&&!reuse&&!Array.isArray(rows)?[]:null;
+    for(const row of rows){
+      if(collecting)collecting.push(row);
+      if(match(row,t)){
+       const title=row._title??=fold(row.title);
+       (hasTerms(title,t)?out:secondary).push(row)
+      }
+      if(++count%128===0)yield
     }
+    if(reusable&&!reuse&&version===stamp())cache.set(key,{stamp:version,rows:collecting||rows});
     for(const row of secondary)out.push(row)
   }
   return out
  }
+ function search(q,which,p){
+  const job=collect(q,which,p,terms(q),stamp());
+  let step;
+  do{step=job.next()}while(!step.done);
+  return step.value
+ }
+ const PAGE=35;
  function panel(p=null,q=''){
-  const dlg={title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,list:[],query:q,kind:'',count:35,
-   body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder">${K.input('q',p?p.name:'應用、日誌、物品或工具',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'試試「喝水 200 ml」或「去東京」'})}
-    ${p?'':h`<div class="trPrompts" id="apScopes"></div>`}<div id="apHitList" class="apHits"></div></form>`,
-   after:()=>{dlg.draw();if(!dlg.query)$('#apFinder input')?.focus({preventScroll:true})},
-   onClose:()=>{dlg.list=[];dlg.query='';clear()},
-   draw:()=>{
-    const t=terms(dlg.query),picks=[['','全部'],...[...providers].filter(([id])=>enabled(id)).map(([id,x])=>[id,id==='collect'&&BluuApps.hidden(2)?'課程':x.n])];
-    if(!p)$('#apScopes').innerHTML=val(picks.map(([k,n])=>chip('apScope:'+k,n,dlg.kind===k)));
-    dlg.list=search(dlg.query,dlg.kind,p);const visible=dlg.list.slice(0,dlg.count);
-    $('#apHitList').innerHTML=val(t.length?h`
-      ${visible.length?h`<span class="apMoreHits" role="status">找到 ${dlg.list.length} 項</span>`:K.empty('search','找不到符合的項目',p?'換個字試試。':'請確認工具已啟用，需要的日誌已解鎖。')}
-      ${visible.map((r,i)=>h`${visible[i-1]?.group!==r.group?h`<h3>${r.group}</h3>`:''}
-       <button class="apHit" type="button" data-a="apHit:${i}"><i>${ic(r.icon)}</i><span><b>${mark(r.title,t)}</b><small>${mark(r.detail,t)}</small></span>${ic('right')}</button>`)}
-      ${dlg.list.length>dlg.count?btn('apNextPage','更多結果','s wide sm'):''}`:K.quiet(p?'只查這趟旅行的行程、行李與回憶':'只查本機，略過上鎖、隱藏項目和保險庫','search'))
+  const dlg={
+   title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,stagePause:true,list:[],query:q,kind:'',count:PAGE,
+   body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder" role="search">
+    <div class="apQueryBar">${K.input('q',p?p.name:'工具、日誌或物品',dlg.query,'search',{input:'apQuery',ph:p?'例如　車站、日期或物品':'試試「喝水 200 ml」或「去東京」'})}
+    ${p?'':h`<div class="trPrompts" id="apScopes" role="group" aria-label="搜尋範圍"></div>`}</div>
+    <div id="apHitList" class="apHits"></div></form>`,
+   after:()=>{
+    const f=$('#apFinder'),i=f.elements.q;
+    dlg.composing=false;
+    i.addEventListener('compositionstart',()=>{dlg.composing=true});
+    i.addEventListener('compositionend',()=>{dlg.composing=false;if(i.isConnected)ACTS.apQuery(i.value)});
+    f.onkeydown=e=>{
+     if(e.isComposing||e.keyCode===229||dlg.composing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;
+     const b=e.target,x=b===i,scope=b.closest('#apScopes');
+     let next;
+     if(scope&&['ArrowRight','ArrowLeft'].includes(e.key)){
+       next=e.key==='ArrowRight'?b.nextElementSibling:b.previousElementSibling
+     }else if(!scope&&['ArrowDown','ArrowUp'].includes(e.key)){
+       const down=e.key==='ArrowDown',all=$$('#apHitList button');
+       next=x?(down?all[0]:null):all[all.indexOf(b)+(down?1:-1)]||(!down?i:null)
+     }
+     if(next){e.preventDefault();next.focus({preventScroll:true});next.scrollIntoView({block:'nearest',inline:'nearest'})}
+    };
+    dlg.draw();
+    if(!dlg.query)i.focus({preventScroll:true})
+   },
+   onClose:()=>{dlg.cancel();dlg.list=[];dlg.query='';dlg.tokens=[];clear()},
+   scopes(){
+    if(p)return;
+    const el=$('#apScopes'),picks=[['','全部'],...[...providers].filter(([id])=>enabled(id)).map(([id,x])=>[id,id==='collect'&&BluuApps.hidden(2)?'課程':x.n])];
+    if(!picks.some(([k])=>k===dlg.kind))dlg.kind='';
+    const signature=JSON.stringify(picks);
+    if(!el.children.length||signature!==dlg.signature){
+      el.innerHTML=val(picks.map(([k,n])=>h`<button type="button" class="chip" data-a="apScope:${k}">${n}</button>`));
+      dlg.signature=signature
+    }
+    for(const b of el.children){
+      const active=b.dataset.a==='apScope:'+dlg.kind;
+      if(b.getAttribute('aria-pressed')!==String(active)){
+        b.setAttribute('aria-pressed',String(active));
+        if(active&&dlg.kind)b.scrollIntoView({block:'nearest',inline:'nearest'})
+      }
+    }
+   },
+   cancel(){
+    clearTimeout(dlg.next);
+    dlg.job=null;dlg.enter=false
+   },
+   draw(){
+    dlg.cancel();
+    dlg.scopes();
+    dlg.tokens=terms(dlg.query);
+    const target=$('#apHitList');
+    const n=DB.all('care').length+DB.all('diary').length+DB.all('fridge').length+DB.all('shop').length;
+    dlg.stamp=stamp();
+    const job=dlg.job=collect(dlg.query,dlg.kind,p,dlg.tokens,dlg.stamp);
+    const advance=()=>{
+     if(dlg.job!==job||!target.isConnected||Sheet.top()!==dlg)return;
+     // If a record or lock changed while waiting, the old result and any
+     // pending Enter are both obsolete. Resolve against current data.
+     if(dlg.stamp!==stamp())return dlg.draw();
+     const until=performance.now()+7;
+     let step;
+     do{step=job.next()}while(!step.done&&(n<1500||performance.now()<until));
+     if(!step.done){
+       if(!target.hasAttribute('aria-busy')){
+         dlg.list=[];
+         target.setAttribute('aria-busy','true');
+         target.innerHTML=val(K.quiet('正在搜尋…','search'))
+       }
+       dlg.next=setTimeout(advance,0);
+       return
+     }
+     dlg.job=null;dlg.list=step.value;
+     target.removeAttribute('aria-busy');
+     dlg.paint(target);
+     if(dlg.enter&&!dlg.composing)ACTS.apQueryFirst()
+    };
+    advance()
+   },
+   paint(target){
+    target.innerHTML=val(!dlg.tokens.length?K.quiet(p?'搜尋行程、行李與回憶':'只查本機已開放的工具和紀錄','search'):
+     !dlg.list.length?K.empty('search','找不到符合的項目',p?'換個字試試':'請確認工具與日誌已開放'):
+      h`<span class="apMoreHits" role="status">找到 ${dlg.list.length} 項</span>${dlg.rows(0)}`)
+   },
+   rows(start){
+    const end=Math.min(dlg.list.length,dlg.count),out=[];
+    for(let i=start;i<end;i++){
+      const r=dlg.list[i];
+      if(dlg.list[i-1]?.group!==r.group)out.push(h`<h3>${r.group}</h3>`);
+      out.push(h`<button class="apHit" type="button" data-a="apHit:${i}"><i>${ic(r.icon)}</i><span><b>${mark(r.title,dlg.tokens)}</b><small>${mark(r.detail,dlg.tokens)}</small></span>${ic('right')}</button>`)
+    }
+    if(end<dlg.list.length)out.push(h`<button type="button" class="btn s wide sm" data-a="apNextPage">更多結果</button>`);
+    return h`${out}`
+   },
+   fresh(){
+    if(dlg.composing||dlg.job)return false;
+    if(dlg.stamp===stamp())return true;
+    // Never act on an index from an earlier database or a newly locked journal.
+    if(p&&T.root(p.id)!==p){Sheet.close();toast('旅行已更新，請重新搜尋');return false}
+    dlg.count=PAGE;dlg.draw();toast('搜尋結果已更新，請重新選擇');return false
    }
   };
   Sheet.open(dlg)
  }
- ACTS.apGlobal=()=>panel(null,$('.apFind input')?.value||'');
- ACTS.apQuery=q=>{const o=Sheet.top();o.query=q;o.count=35;o.draw()};
- ACTS.apScope=k=>{const o=Sheet.top();o.kind=k;o.count=35;o.draw()};
- ACTS.apNextPage=()=>{const o=Sheet.top();o.count+=35;o.draw()};
- ACTS.apQueryFirst=()=>{if(Sheet.top()?.list?.length===1)ACTS.apHit(0);else $('#apHitList button')?.focus()};
- ACTS.apHit=i=>{const o=Sheet.top(),r=o?.list?.[i];if(r){Sheet.closeAll(true);r.run()}};
+ ACTS.apGlobal=()=>panel(null,$('input[data-i="apSearch"]')?.value||'');
+ ACTS.apQuery=q=>{
+   const o=Sheet.top();if(!o?.fresh||o.composing||o.query===q)return;
+   o.query=q;o.count=PAGE;o.draw()
+ };
+ ACTS.apScope=k=>{
+   const o=Sheet.top();if(!o?.fresh||o.kind===k)return;
+   o.kind=k;o.count=PAGE;o.draw();$('#modal .body').scrollTop=0
+ };
+ ACTS.apNextPage=()=>{
+   const o=Sheet.top();if(!o?.fresh?.()||o.count>=o.list.length)return;
+   const next=$('#apHitList [data-a="apNextPage"]'),start=o.count;
+   o.count+=PAGE;
+   next.insertAdjacentHTML('afterend',val(o.rows(start)));
+   next.remove();
+   $('#apHitList [data-a="apHit:'+start+'"]').focus({preventScroll:true})
+ };
+ ACTS.apQueryFirst=()=>{
+   const o=Sheet.top();
+   if(o?.job&&!o.composing&&o.fresh){o.enter=true;return}
+   if(!o?.fresh?.())return;
+   if(o.list.length===1)ACTS.apHit(0);else $('#apHitList button')?.focus()
+ };
+ ACTS.apHit=i=>{
+   const o=Sheet.top();if(!o?.fresh?.())return;
+   const r=o.list[i];if(r){Sheet.closeAll(true);r.run()}
+ };
  ACTS.trSearch=()=>panel(J.work());
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||Sheet.st.length||Edit.on||Player.on||Cook.on||e.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
   if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'){e.preventDefault();panel()}
  });
- return {add,result,terms,match,search,panel,commands,links,providers,runAction,clear}
+ return {add,stream,result,terms,match,search,panel,commands,quickDraft,links,providers,runAction,clear}
 })();

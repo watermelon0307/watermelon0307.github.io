@@ -29,7 +29,7 @@ const healthArt=Object.freeze({
 });
 const opts=(items,current)=>items.map(x=>h`<option value="${x}" ${x===current?new Raw('selected'):''}>${x}</option>`);
 const field2=(name,label,value='',type='text',attrs='')=>h`<label class="fld"><span>${label}</span><input class="in" type="${type}" name="${name}" value="${value}" ${new Raw(attrs)}></label>`;
-const duration2=n=>Math.floor(n/60)+' 時 '+n%60+' 分';
+const duration2=n=>n<60?n+' 分':Math.floor(n/60)+' 時'+(n%60?' '+n%60+' 分':'');
 const Health={
  init(){setInterval(()=>this.tick(),15000);this.tick()},
  hidden:k=>DB.pref('hiddenTools',[]).includes(k),
@@ -117,9 +117,11 @@ for(const [k,[name,icon]] of Object.entries(JOURNALS)){
  }
 }
 ACTS.cup=n=>ACTS.log2('water','',{value:n});
-ACTS.log2=(kind,id='',preset={})=>{
+ACTS.log2=(kind,id='',preset={},saved)=>{
  if(typeof id!=='string')id='';
- if(Vault.locked(kind))return ACTS.pass('open',kind,()=>ACTS.log2(kind,id,preset));
+ const day=Sheet.top()?.logDate;
+ if(day&&!id&&!preset.d)preset={...preset,d:day};
+ if(Vault.locked(kind))return ACTS.pass('open',kind,()=>ACTS.log2(kind,id,preset,saved));
  if(kind==='journal'&&id){
    const saved=Vault.plain(DB.get('care',id));
    if(saved?.colorDay)return BluuLife.editColor(id);
@@ -132,16 +134,18 @@ ACTS.log2=(kind,id='',preset={})=>{
  Sheet.open({title:(id?'編輯':'新增')+name,body:()=>h`<form id="careForm" data-s="careSave:${kind}:${id}:${item.ref||''}">
  <div class="g2">${field2('d','日期',item.d||today(),'date',kind==='visit'?'required':'required max="'+today()+'"')}${field2('t','時間',item.t||nowHM(),'time','required')}</div>
  <label class="fld"><span>類別</span><select required class="in" name="tag">${kind==='med'?h`<option value="">請選擇實際狀態</option>`:''}${opts(choices,tag)}</select></label>
+ ${kind==='sleep'?SleepSpan.fields(item):''}
  ${field2('value',label,item.value||'',type==='number'||type==='duration'?'number':'text',type==='number'?'required min="1" step="1"':type==='duration'?'min="1" step="1"':'maxlength="200" '+(['period','mood','dream'].includes(kind)?'':'required'))}
  ${CareViews.fields(kind,item)}
  <label class="fld"><span>備註</span><textarea class="in" name="note" maxlength="3000">${item.note||''}</textarea></label>
  ${CareFiles.field(kind)}
  ${kind==='med'?h`<p class="note">實際服用後才選「已服用」</p>`:''}
- </form>`,draft:item,files,onClose:()=>CareFiles.close(files),after:()=>{CareViews.applyDraft();CareFiles.refresh()},foot:()=>h`${id?btn('careDel:'+id,'刪除','s'):''}${btn('sub:careForm','確認儲存','','check')}`})
+ </form>`,draft:item,files,onSaved:typeof saved==='function'?saved:null,onClose:()=>CareFiles.close(files),after:()=>{CareViews.applyDraft();if(kind==='sleep')SleepSpan.bind();CareFiles.refresh()},foot:()=>h`${id?btn('careDel:'+id,'刪除','s'):''}${btn('sub:careForm','確認儲存','','check')}`})
 };
 ACTS.careSave=(v,kind,id,ref)=>{
  const form=$('#careForm');if(!form)return;
- v.value=v.value.trim();v.note=v.note.trim();
+ if(kind==='sleep'&&!SleepSpan.collect(v))return;
+ v.value=(v.value||'').trim();v.note=v.note.trim();
  if(kind==='sleep'&&['夜間睡眠','午睡'].includes(v.tag)&&!Number(v.value))return toast('請填寫睡眠分鐘數');
  if(kind!=='visit'&&v.d+'T'+v.t>today()+'T'+nowHM())return toast('請選擇實際發生的時間');
  if(ref&&Health.records(kind,v.d).some(r=>r.ref===ref&&r.id!==id))return toast('此安排在當天已有紀錄，請編輯原紀錄');
@@ -160,9 +164,13 @@ ACTS.careSave=(v,kind,id,ref)=>{
  const formSheet=Sheet.top();if(formSheet.saving)return;formSheet.saving=true;
  if(kind==='med'&&ref&&Health.records('med',v.d).some(x=>x.ref===ref&&x.id!==id)){formSheet.saving=false;return toast('已有紀錄，請直接編輯原紀錄')}
  const key=id||uid('j');
- if(!await CareFiles.save(formSheet,key,{...v,kind,ref,minutes:kind==='sleep'&&['夜間睡眠','午睡'].includes(v.tag)?Number(v.value):0})){formSheet.saving=false;return}
+ const clock=kind==='sleep'&&formSheet.sleepFrom;
+ if(clock&&!['夜間睡眠','午睡'].includes(v.tag)){formSheet.saving=false;return toast('請選夜間睡眠或午睡')}
+ const persist=clock?(id,row)=>Night.finish(clock,id,row):undefined;
+ if(!await CareFiles.save(formSheet,key,{...v,kind,ref,minutes:kind==='sleep'&&['夜間睡眠','午睡'].includes(v.tag)?Number(v.value):0},persist)){formSheet.saving=false;return}
 
- if(kind==='sleep'&&Night.finishPending)Night.completed();
+ if(clock)Night.completed();
+ formSheet.onSaved?.();
  Sheet.closeAll();UI.render();savedMark();
  if(kind==='med'&&v.tag==='已服用'&&UI.tab==='home')Stage.react('h_log','服藥紀錄已儲存');
  };

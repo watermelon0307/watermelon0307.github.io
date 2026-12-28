@@ -356,7 +356,7 @@
    if(!opt.rows)q.pace=pace;
    if(opt.ai){q.mode='online';q.onlineDay=opt.dayCount;q.onlineNotice=opt.ai}
    T.savePlan(q,opt.ai?'AI 安排前':opt.rows?'還原版本之前':'再次規劃前',rows)
-  },{p,all:true,link:true,go:'route',msg:'手帳已更新'})
+  },{p,all:true,link:true,go:'route',returnTo:opt.ai?'trPlanAI:day':opt.rows?'trHistory':'trReplan',msg:'手帳已更新'})
  };
  ACTS.trHistory=()=>{
   const p=work();

@@ -31,9 +31,11 @@ const Life={
  },
  refreshDate(){if(this.day!==today()&&!Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on){this.day=today();UI.soft()}},
  motion(){document.documentElement.classList.toggle('largeText',DB.pref('largeText',false));document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
- change(){ window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
+ change(){ if(UI.tab!=='kitchen'||!['fridge','shelf'].includes(UI.sub))Fz.clear(); window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(){
-   const b=document.body;b.dataset.sub=UI.sub;BluuSpace.apply();
+   const b=document.body;
+   if(b.dataset.sub!==UI.sub)b.dataset.sub=UI.sub;
+   BluuSpace.apply();
    b.classList.toggle('compact',BluuSpace.get('mini')||BluuApps.hidden(2));
    b.classList.toggle('roomStill',UI.tab==='home'&&DB.pref('stillWorld',false));
    if(UI.tab==='home'){
@@ -50,15 +52,24 @@ const Life={
    window.BluuShowcase?.mount();
    if(UI.tab==='collection'){if(Album.wantsStage()&&Stage.ok)Album.mount();Album.align()}
    if(['health','routine'].includes(UI.tab))CareViews.mount();
+   window.BluuKit?.fitSections();
    if(window.BluuJournal)BluuJournal.align();
    window.BluuApps?.mount();
    if(UI.tab==='home'){this.drag();this.split()}
    if(UI.tab==='kitchen'&&UI.sub==='recipes')BluuCatalog.revealChips();
+   if(UI.tab==='kitchen'&&UI.sub==='fridge')Fz.align();
    if(UI.tab==='sleep')Night.display();
+   if(window.BluuCooking?.timer?.items.length)BluuCooking.timer.arm();
    if(UI.tab==='house')Stage.label();
    Stage.schedule();window.BluuLife?.mount?.()
  },
  scene(){
+   if(document.body.classList.contains('noScene')){
+     const hud=$('#hud'),scene=$('#sceneUI');
+     if(hud.firstChild)hud.replaceChildren();
+     if(scene.firstChild)scene.replaceChildren();
+     return
+   }
    if(window.BluuShowcase?.page()){BluuShowcase.overlay();return}
    if(UI.tab==='collection'){$('#hud').innerHTML='';$('#sceneUI').innerHTML=val(Album.wantsStage()?Album.cameraBar():'');return}
    const home=UI.tab==='home',house=UI.tab==='house';
@@ -173,17 +184,29 @@ ACTS.reco=()=>{
  Sheet.open({title:'布嚕的推薦',body:()=>h`<div class="list">${list.length?list.map(c=>courseRow(c)):h`<p>沒有相符課程，可休息或調整條件</p>${btn('go:sleep','去休息','s')}`}</div>`,foot:()=>btn('close','調整條件','s wide')});
 };
 const kitchenTiles=[['go:kitchen:fridge','冰箱','g_k_fridge'],['go:kitchen:recipes','食譜','g_k_book'],['go:kitchen:shop','採買','g_k_shop'],['go:kitchen:plan','餐單','g_k_cal'],['go:kitchen:diary','手帳','g_k_diary'],['utensils','廚具','g_k_cook'],['ingredients','食材','f_carrot'],['go:kitchen:ledger','帳本','g_k_coin']];
+// Keep the visible dishes steady when a timer, a note or another panel
+// refreshes. Recompute immediately for inventory or dietary changes.
+const inspiration=(()=>{
+ let stamp='',last=null,picks=[];
+ return ()=>{
+  const index=fridgeIndex();
+  const key=JSON.stringify([new Date().getHours(),DB.version('cooked'),DB.version('mine'),DB.pref('allergy',[]),DB.pref('favr',[])]);
+  if(index===last&&key===stamp)return picks;
+  const recipes=RCP.filter(r=>foodPhotos.includes(r.id)&&!avoid(r).length);
+  const preferred=index.available.size?recoRecipe({n:2}):['oyakodon','mushpasta'].map(id=>recipes.find(x=>x.id===id)).filter(Boolean);
+  picks=[...new Set([...preferred,...recipes])].slice(0,2);last=index;stamp=key;
+  return picks
+ }
+})();
 PAGES.kitchen=()=>{
- const recipes=RCP.filter(r=>foodPhotos.includes(r.id)&&!avoid(r).length);
- const preferred=DB.all('fridge').length?recoRecipe({n:6}):['oyakodon','mushpasta'].map(id=>recipes.find(x=>x.id===id)).filter(Boolean);
- const picks=[...new Set([...preferred,...recipes])].filter(r=>!avoid(r).length).slice(0,2);
+ const picks=inspiration();
  const soon=soonItems();
- return h`<div class="kHub">${title2('KITCHEN','智慧廚房',h`<div class="row">${icoBtn('ctClock','timer','料理計時')}${icoBtn('kArea','apps','廚房工具')}</div>`)}
+ return h`<div class="kHub">${title2('KITCHEN','智慧廚房',h`<div class="row"><button class="ico kClockBtn" data-a="ctClock" aria-label="料理計時">${ic('timer')}<span id="kClockHint" data-ctclock ${Cook.tm.length?'':new Raw('hidden')}>${BluuCooking.timer.summary()}</span></button>${icoBtn('kArea','apps','廚房工具')}</div>`)}
  ${BluuResume.link('cook')}
  <section class="kitchenHero"><div><h2>今天吃什麼？</h2><p>用手邊食材做道菜</p><div class="row">${btn('dice','隨機選餐','s sm','dice')}${btn('go:kitchen:chef','AI 小廚師','sm','spark')}</div></div>${img('s_cook')}</section>
  <div class="kTiles">${kitchenTiles.map(([act,n,im])=>h`<button data-a="${act}">${img(im)}${n}</button>`)}</div>
  ${BluuKitchen.notice()}
- ${soon.length?h`<div class="kNotice">${jump('go:kitchen:fridge','bell','冰箱提醒',soon[0].n+' 等 '+soon.length+' 項')}${btn('kPreview','找食譜','sm s')}</div>`:''}
+ ${soon.length?h`<div class="kNotice">${jump('fzDue','bell','冰箱提醒',soon[0].n+' 等 '+soon.length+' 項')}${btn('kPreview','找食譜','sm s')}</div>`:''}
  ${head2('今日靈感','kPreview','用冰箱找食譜')}
  <div class="foodGrid">${picks.length?picks.map(r=>h`<button data-a="recipe:${r.id}">${rImg(r)}<b>${r.n}</b><small>${r.cu} · ${r.min} 分鐘</small></button>`):'目前沒有符合條件的食譜'}</div>
  ${BluuKitchen.workshops()}

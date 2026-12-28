@@ -469,3 +469,32 @@ body[data-tab=collection] #wait.fail{--still-x:66.6667%;--still-y:100%}
 
 form[data-s=range2] .prompt>select{flex:auto;width:0;min-width:0}
 form[data-s=range2] .prompt>.btn{flex:none;white-space:nowrap}
+
+
+/* Sleep and nap controls. Allow wrapping in narrow sheets and large type. */
+#nightMix input[hidden],#nightSilence[hidden],#careForm .sleepSpan [hidden],#careForm [hidden]{display:none!important}
+.sleepFormat{display:flex;gap:5px;padding:4px;border-radius:16px;background:#e5edf9;margin:8px 0 14px}
+.sleepFormat button{flex:1;min-height:40px;border-radius:12px;padding-inline:7px;font-weight:700;font-size:.925rem;color:#47627f}
+.sleepFormat [aria-pressed=true]{color:#fff;background:#507daa}
+.sleepRange{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:12px}
+.sleepRange output{color:#4a628c;font-weight:700;font-size:.925rem;line-height:1.55;padding-block:12px}
+.nightSession{background:linear-gradient(118deg,#d8e8fa,#ede9fb);border-radius:22px;padding:15px 18px 8px}
+.nightSession .rowHead{margin:0;gap:8px;display:flex;flex-wrap:wrap}
+.nightSession .rowHead small{font-weight:700;color:#48688a}
+.nightSession #nightClock{font-size:1.62rem;letter-spacing:.045em;line-height:1.3}
+.nightSession .btn{padding:10px 16px;flex:none}
+.nightAlarm{display:flex;width:100%;gap:7px;align-items:center;text-align:left;margin-top:9px;min-height:43px;font-size:.94rem;color:#46618b;border-top:1px solid #86a6c245}
+.nightAlarm .i:last-child{margin-left:auto}
+.mixHead>div{display:flex;align-items:center;gap:6px}
+.mixHead{flex-wrap:wrap}
+.mixHead .more{min-height:40px}
+#nightMix>div{min-width:0}
+#nightMix input{min-height:33px;padding-inline:4px;display:block}
+#nightMix .i{flex:none}
+.nightLinks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:8px}
+.nightLinks .jump{display:flex;flex-direction:column;justify-content:center;gap:3px;font-size:.9rem;line-height:1.5;min-height:68px;padding:5px 2px;text-align:center;border:0;margin:0}
+.nightLinks .jump span{text-align:center;flex:none}
+.nightLinks .jump>.i{display:none}
+.nightLinks .jump i{background:transparent;height:27px;min-height:0}
+@media(min-width:430px){.nightLinks .jump{flex-direction:row;gap:5px}}
+@media(max-width:359px){.largeText .sleepRange{grid-template-columns:1fr;gap:0}.largeText #nightMix{grid-template-columns:1fr}}

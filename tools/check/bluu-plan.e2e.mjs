@@ -144,11 +144,17 @@ try {
  assert.ok(names.includes('京都水族館')&&!names.includes('Kyoto Aquarium'));
  assert.match(await fr.locator('.trAiCheck').textContent(),/重複景點/);
  await snap('compare');
+ const depth=await fr.evaluate(()=>history.length);
  await tap('trAdopt');
  await wait(()=>!Sheet.top()||Sheet.top()?.title==='一起更新手帳');
  if(await fr.evaluate(()=>!!Sheet.top()))await send();
  await wait(()=>!Sheet.top()&&BluuJournal.work().history[0]?.n==='AI 安排前');
  const after=await fr.evaluate(()=>BluuJournal.work());
+ const returned=await fr.evaluate(()=>{
+   const p=BluuJournal.work();
+   return [history.length,BluuJournal.current(p),document.getElementById('layout').inert]
+ });
+ assert.deepEqual(returned,[depth,before.end,false],'edit stays on the day and releases the background');
  assert.deepEqual(after.history[0].stops,before.stops);
  assert.deepEqual(after.stops.filter(s=>s.d===before.start),before.stops.filter(s=>s.d===before.start));
  assert.deepEqual(after.files,before.files);
@@ -227,8 +233,90 @@ try {
  await wait(()=>document.querySelector('.trAiStatus')?.textContent.includes('尚未設定'));
  assert.ok(!(await fr.locator('#modal footer button.wide').isVisible()));
  assert.equal(calls.length,prev);
- assert.deepEqual(errors,[]);
  console.log('Settings, unchanged plan and private journal prompt OK');
+ // Opening an older assistant reply must never reuse the latest question.
+ // The original wording (including dates and names) stays on this device
+ // unless the user selects it. Check the actual outgoing request body.
+ await page.evaluate(()=>{YWVecMem._app().llm.forceMock=false});
+ await select('model-five');
+ const initialTrips=await all();
+ const first='請幫我安排從台北到東京 2027/04/03 至 2027/04/04 的行程，兩人，私人備註西風草稿';
+ const second='請安排首爾三天兩夜的旅行，私人備註北風草稿';
+ await fr.evaluate(([a,b])=>{
+    Sheet.closeAll();UI.go('ask');Ask.run(a);Ask.run(b);
+ },[first,second]);
+ const planCard=fr.locator('[data-a=trAskAI]');
+ await wait(()=>document.querySelectorAll('[data-a=trAskAI]').length>=2);
+ await planCard.nth(0).click();
+ assert.equal(await fr.locator('#modal [name=dest]').inputValue(),'東京');
+ assert.equal(await fr.locator('#modal [name=size]').inputValue(),'2');
+ assert.equal(await fr.locator('#modal [name=end]').inputValue(),'2027-04-04');
+ await send();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-five'));
+ const include=fr.locator('#modal [name=shareRequest]');
+ assert.equal(await fr.locator('#modal [name=request]').inputValue(),first);
+ assert.ok(!await include.isChecked());
+ await include.check();await include.uncheck();
+ assert.equal(calls.length,prev);
+ mode='nearby';
+ await snap('chat-local');
+ await send();
+ await wait(()=>Sheet.top()?.trip?.mode==='online');
+ assert.equal(calls.length,prev+1);
+ const sent=()=>{
+   const q=calls.at(-1).messages.find(x=>x.role==='user').content;
+   return JSON.parse((typeof q==='string'?q:q[0].text).split('\n').find(x=>x.startsWith('{"cities":')))
+ };
+ assert.deepEqual(sent().cities,['東京']);
+ assert.ok(!('request' in sent())&&!('people' in sent()));
+ assert.doesNotMatch(JSON.stringify(calls.at(-1)),/台北|首爾|私人備註|2027[/-]04/);
+ assert.deepEqual(await all(),initialTrips);
+ await fr.evaluate(()=>{Sheet.closeAll();UI.go('ask')});
+ await planCard.nth(1).click();
+ assert.equal(await fr.locator('#modal [name=dest]').inputValue(),'首爾');
+ await fill('start','2028-02-28');
+ assert.equal(await fr.locator('#modal [name=end]').inputValue(),'2028-03-01');
+ await send();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-five'));
+ assert.equal(await fr.locator('#modal [name=request]').inputValue(),second);
+ assert.ok(!await include.isChecked());
+ await fill('request','只想看展覽');
+ await include.check();
+ assert.equal(calls.length,prev+1);
+ mode='normal';
+ await snap('chat-consent');
+ await send();
+ await wait(()=>Sheet.top()?.trip?.mode==='online');
+ assert.equal(calls.length,prev+2);
+ assert.deepEqual(sent().cities,['首爾']);
+ assert.equal(sent().request,'只想看展覽');
+ assert.doesNotMatch(JSON.stringify(calls.at(-1)),/私人備註|2028[/-]02|西風草稿|北風草稿/);
+ assert.deepEqual(await all(),initialTrips);
+ assert.deepEqual(errors,[]);
+ console.log('Two cards, one request per approval, local text omitted and edited text shared OK');
+ // Changing models while reviewing a new trip preserves the city and dates.
+ // The old question and spend/attachment permissions must not reappear.
+ await fr.evaluate(()=>{Sheet.closeAll();UI.go('ask');Ask.run('請安排東京 2027/11/03 到 2027/11/04 的旅行，順路看展覽')});
+ await planCard.last().click();
+ await send();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-five'));
+ await include.check();
+ await fr.locator('#modal [name=budget]').check();
+ await tap('trAiSetup');
+ await wait(()=>window.BluuShell.covered);
+ await select('model-six');
+ await page.frames().find(f=>f.url().includes('/os/AI.')).locator('[data-act=back]').first().click();
+ await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('model-six'));
+ assert.equal(await fr.locator('#modal [name=request]').inputValue(),'');
+ assert.ok(!await fr.locator('#modal [name=budget]').isChecked());
+ assert.equal(await include.count(),0);
+ await fr.locator('#modal header [data-a=close]').click();
+ assert.equal(await fr.locator('#modal [name=dest]').inputValue(),'東京');
+ assert.equal(await fr.locator('#modal [name=end]').inputValue(),'2027-11-04');
+ assert.equal(calls.length,prev+2);
+ assert.deepEqual(await all(),initialTrips);
+ assert.deepEqual(errors,[]);
+ console.log('Restored city and dates from a new trip after provider setup without resending text OK');
 } catch (e) {
  console.error('Failure',page.frames().map(f=>f.url().replace(base,'')),calls.length,errors);
  if(fr)console.error(await fr.evaluate(()=>[UI.tab,UI.sub,document.getElementById('modal')?.innerText?.slice(-550)]).catch(()=>[]));

@@ -490,11 +490,12 @@ const BluuStudio=window.BluuStudio={
    }
  },
  angle(deg,tilt=0,instant=false){
+   if(window.Stage?.ok&&!Stage.running)Stage.schedule();
    const o=W.orbit;
    o.ty+=wrapAng(deg*DEG-o.ty);o.tp=tilt;
    if(instant){o.y=o.ty;o.p=o.tp}o.idle=0
  },
- zoom(k){W.zmT=clamp(k,.47,1.64)},
+ zoom(k){W.zmT=clamp(k,.47,1.64);if(window.Stage?.ok&&!Stage.running)Stage.schedule()},
  draw(L,e){
    if(this.custom)return this.custom.draw(L,e);
    if(window.BluuCooking?.active)return BluuCooking.draw(L,e);

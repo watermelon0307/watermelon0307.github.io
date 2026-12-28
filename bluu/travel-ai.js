@@ -236,6 +236,11 @@
  }
  function consent(p,next,opt={}){
   const existing=!!opt.existing,hst=host(),choices=scope(p,existing,opt.date);
+  // Text brought in from a conversation is a private suggestion, separate
+  // from the city, date and budget controls. Only the reviewed version may
+  // be included. The preview, batching key and dispatch all use this rule.
+  const imported=T.str(opt.text,360);
+  const requestText=f=>imported&&!f.elements.shareRequest?.checked?'':T.str(f.elements.request.value,360);
   let model=null,lookup=null,run=null,message='',busyText='',needsRefresh=false,resume=null;
   const alive=o=>!o.closed&&o===Sheet.top();
   const dates=f=>(choices.find(x=>x[0]===f.elements.range?.value)||choices[0])[2];
@@ -251,7 +256,7 @@
    return [...new Set(p.stops.filter(x=>x.keep&&x.auto&&!x.file&&!x.booking&&keys.has(x.d)).map(x=>x.n))]
   };
   function prepare(f){
-   const fields=f.elements,text=T.str(fields.request.value,360),selected=dates(f);
+   const fields=f.elements,text=requestText(f),selected=dates(f);
    const budget=!!fields.budget.checked,attach=!!fields.includePlaces?.checked;
    const key=JSON.stringify([model,selected,text,budget,attach]);
    const completed=resume?.key===key?resume.blocks:[];
@@ -311,12 +316,15 @@
   function summary(f){
    const {parts,selected,all,available,done,hints,text}=prepare(f),s=offer(p);
    f.hasRequest=!!text;
+   const note=f.querySelector('.trShareHint');
+   if(note)note.textContent=f.elements.shareRequest.checked?'會附上文字，請移除私人資訊':'文字只留本機，勾選才送出';
    const names=places(available),list=f.elements.includePlaces,split=f.elements.separate;
    if(list){list.closest('label').hidden=!names.length;list.nextElementSibling.textContent='附上已指定景點 · '+names.length}
    if(split)split.closest('label').hidden=available.length<2;
    const box=f.querySelector('.trAiShare'),expanded=box.querySelector('details')?.open??(selected.length<=2);
    box.innerHTML=val(h`<b>${[...new Set(all.map(x=>x.city))].join(' → ')}</b>
     <p>${selected.length} 天 · ${s.pace} · ${s.transport} · ${s.themes.join('、')}</p>
+    ${text?h`<small>附上需求文字</small>`:''}
     ${!available.length?h`<p>已無空檔，不會送出</p>`:done.size?h`<p>已保留 ${done.size} 天回覆，僅補送其餘日期</p>`:
       resume?.blocks.length&&model?h`<p>需求已變更，將重新規劃</p>`:''}
     <details${attr('open',expanded)}><summary>查看送出內容 · ${parts.length} 次請求</summary>
@@ -342,16 +350,16 @@
    ${choices.length>1?select('range','規劃範圍',choices.map(([k,n])=>[k,n]),opt.day?'day':choices[0][0]):''}
    ${T.days(p)>limit?quiet('長途旅行可分段安排'):''}
    ${existing?quiet('保留手動行程、指定景點和預約','safePin'):''}
-   ${area('request','想怎麼玩？',opt.text||'','例如下午看展，傍晚散步',360,2)}
-   <small>請勿填寫個資或訂單編號</small>
+   ${area('request',imported?'聊天需求（可編輯）':'想怎麼玩？',imported,'例如下午看展，傍晚散步',360,2)}
+   ${imported?h`${check('shareRequest','附上這段文字')}<small class="trShareHint" role="status"></small>`:h`<small>會附上文字，請勿填寫個資</small>`}
    <div class="trPaper trAiShare"></div>
    ${T.days(p)>1?check('separate','逐天送出，適合較慢的模型'):''}
    ${check('budget','附上 '+p.size+' 人'+(p.per?' · 每人 '+T.money(p.per,p.base):''))}
    ${p.stops.some(x=>x.keep)?check('includePlaces','附上已指定景點'):''}
-   ${quiet('不附原始日期、預約內容或健康紀錄','safePin')}
+   ${quiet('不自動附上完整日期、預約或健康紀錄','safePin')}
    ${quiet('資料會傳送給所選服務商')}
    </fieldset></div>`,send,{
-   button:'確認送出',icon:'spark',
+   button:'確認送出',icon:'spark',protected:!!imported||privateSource,
    extra:()=>h`${btn('trAiCancel','停止','s')}${!existing?btn('trLocalDraft','改用本機','s'):btn('close','返回','s')}`,
    after(f,o){
     o.local=()=>{if(!run&&!existing)next(p)};
@@ -360,11 +368,19 @@
      needsRefresh=true;
      // A protected question is cleared on backgrounding. Come back to a
      // fresh consent sheet, never restoring its text or transmitting it.
-     if(existing&&privateSource){
+     if(privateSource||imported){
       const id=p.id,rev=p.rev,one=f.elements.range?.value==='day';
       addEventListener('bluu:visible',()=>{
-       if(!o.closed||Sheet.top()||UI.tab!=='travel'||!hst.current()||J.work()?.id!==id||J.work().rev!==rev)return;
-       plan('',one);
+       if(!o.closed||Sheet.top()||UI.tab!=='travel'||!hst.current())return;
+       if(existing){
+         if(J.work()?.id!==id||J.work().rev!==rev)return;
+         plan('',one)
+       }else{
+         if(UI.sub)return;
+         // Re-enter the reviewed trip, without the question or previous grants.
+         J.launch({...p,mode:'online'});
+         consent(p,next)
+       }
        toast('已隱藏上次提問，請重新填寫')
       },{once:true})
      }
@@ -374,7 +390,7 @@
     // Text changes are already handled by input. Rebuilding the footer
     // during textarea blur can cancel the following click on WebKit.
     f.onchange=e=>{if(e.target!==f.elements.request)summary(f)};
-    f.oninput=e=>{if(e.target===f.elements.request&&(resume?.blocks.length||f.hasRequest!==!!e.target.value.trim()))summary(f)};
+    f.oninput=e=>{if(e.target===f.elements.request&&(resume?.blocks.length||f.hasRequest!==!!requestText(f)))summary(f)};
     summary(f);
     if(!model||needsRefresh){needsRefresh=false;refresh(f,o)}else paint(f,o)
    },
@@ -445,15 +461,78 @@
  ACTS.trAiSetup=()=>Sheet.top()?.planSettings?.();
  ACTS.trAiCancel=()=>Sheet.top()?.planStop?.();
  ACTS.trLocalDraft=()=>Sheet.top()?.local?.();
- ACTS.trAskAI=()=>{
-  const q=Ask.log.slice().reverse().find(x=>!x.b)?.t||'';
-  UI.go('travel');if(ready())return J.launch({mode:'online',aiRequest:intent(q)?q:''});ACTS.trNewAI()
+ // Interpret only the message attached to the tapped card. Dates are civil
+ // dates, independent of timezone or daylight saving. Ambiguity stays editable.
+ const digits='零一二三四五六七八九';
+ function count(raw){
+  if(!raw)return 0;
+  if(/^\d+$/.test(raw))return +raw;
+  const [a,b,c]=raw.replaceAll('兩','二').split('十');
+  if(c!=null||a.length>1||b?.length>1)return 0;
+  return b==null?digits.indexOf(a):digits.indexOf(a||'一')*10+digits.indexOf(b||'零')
+ }
+ const lengthRE=/(?<![第\d])(\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|日(?=遊|游|行程|旅行|[一二兩三四五六七八九十\d]+夜))(?:[一二兩三四五六七八九十\d]+夜)?/;
+ function planPrefs(text){
+  const q=String(text||'').normalize('NFKC').trim().slice(0,400);
+  const s=q.replace(/\s+/g,'').replace(/[臺]/g,'台');
+  const pref={};
+  const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
+  const dates=s.match(stamp);
+  const when=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
+  if(dates){
+   const [,yr,month,d,yr2,month2,d2]=dates;
+   let year=Number(yr||today().slice(0,4));
+   if(!yr&&when(year,month,d)<today())year++;
+   const start=when(year,month,d);
+   if(T.date(start)){
+    pref.start=start;
+    if(d2){
+     const end=when(yr2||year+(month2&&+month2<+month?1:0),month2||month,d2);
+     if(T.date(end)&&T.diff(start,end)>=0&&T.diff(start,end)<730)pref.end=end;
+     else pref.checkEnd=true
+    }
+   }
+  }else if(/(?:明天|後天)(?:出發|去|到|起)/.test(s))pref.start=T.shift(today(),s.includes('後天')?2:1);
+  const rest=s.replace(stamp,'');
+  const len=count(lengthRE.exec(rest)?.[1]),size=count(/(?<!\d)(\d{1,2}|[一二兩三四五六七八九十]{1,3})(?:個人|人|位)(?!民)/.exec(rest)?.[1]);
+  if(len>0&&len<=730&&!pref.end&&!pref.checkEnd){
+   pref.draftDays=len;
+   if(pref.start)pref.end=T.shift(pref.start,len-1)
+  }
+  if(size>0&&size<=60)pref.size=size;
+  const positive=rest.replace(/(?:不去|不要|不想|排除|避開|不含)[^,。!;、，]{1,16}/g,'');
+  const origin=positive.match(/(?:從|由)([\p{Script=Han}]{2,10}?)(?:前往|出發|到|去|飛往|飛|至)/u);
+  if(origin)pref.origin=origin[1];
+  const route=origin?positive.replace(origin[0],'去'):positive;
+  const places=A.mentioned(route);
+  // Prefer a short explicit destination for non-featured cities. Resolve its
+  // exact country and timezone with the usual picker *after* the user opens it.
+  const other=route.match(/(?:^(?:去|想去|旅行|旅遊)|前往|去|安排|規劃)(?:到|去)?([\p{Script=Han}]{2,8}?)(?=出發|旅行|旅遊|行程|(?:[一二兩三四五六七八九十]|\d)+[日天]|$)/u)?.[1]?.replace(/的$/,'');
+  const multi=route.replace(/^.*?(?:前往|去|安排|規劃)(?:到|去)?/,'').match(/^([\p{Script=Han}]{2,6}(?:[、→][\p{Script=Han}]{2,6}?)+)(?:的)?(?:出發|旅行|旅遊|行程|(?:[一二兩三四五六七八九十]|\d)+[日天]|$)/u)?.[1];
+  if(multi&&!/規劃|幫我|安排|準備|行程|景點|前往|出發|旅行|旅遊|想去|目的地|人|希望/.test(multi))pref.dest=multi.replaceAll('→','、');
+  else if(places.length)pref.dest=places.map(c=>c.name).join('、');
+  else if(other&&other.length>=2&&!/(?:規劃|行程|旅行|安排|旅遊|出國|景點|一下|這趟|日期|天|我的|明年|下週|明日|下個|本週|個人|出發|希望|我們)/.test(other))pref.dest=other;
+  pref.tags=T.interests.filter(k=>positive.includes(k));
+  return pref
+ }
+ function requestPlan(q=''){
+  if(!BluuApps.allowed('tripAI'))return toast('旅行工具已隱藏');
+  const pref=planPrefs(q);
+  UI.go('travel');
+  if(ready())return J.launch({...pref,mode:'online',aiRequest:q});
+  offerSetup(pref)
+ }
+ ACTS.trAskAI=b=>{
+  const index=Number(b?.closest?.('[data-reply]')?.dataset.reply);
+  const m=Ask.log[index],q=Ask.log[index-1];
+  requestPlan(m?.b&&q&&!q.b&&intent(q.t)?q.t:'')
  };
- ACTS.trNewAI=()=>{
-  if(ready())return J.launch({mode:'online'});
-  Sheet.open({title:'AI 安排行程',body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫使用布嚕的 AI</b><small>沿用你的模型與帳號設定</small></span></div>
+ function offerSetup(pref){
+  Sheet.open({title:'AI 安排行程',localDraft:pref,body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫使用布嚕的 AI</b><small>沿用你的模型與帳號設定</small></span></div>
     ${goOnline()}${quiet('也可留在這裡自行規劃')}`,foot:()=>btn('trNew','本機新增旅行','s wide','plane')})
- };
+ }
+ ACTS.trNewAI=()=>ready()?J.launch({mode:'online'}):offerSetup();
+
  const plan=(text='',day=false)=>{
   const p=J.work();
   if(!p)return ACTS.trNewAI();
@@ -461,6 +540,10 @@
   return consent(p,(q,selected)=>J.comparePlan(p,'AI',{rows:q.stops,ai:q.onlineNotice,dayCount:q.onlineDay,review:review(q),focus:selected?.length===1?selected[0]:null}),{existing:true,day:day||!!date,date,text})
  };
  ACTS.trPlanAI=mode=>plan(mode==='ask'?$('#trTalk')?.elements.q.value||'':'',mode==='day');
- const intent=q=>/(?:規劃|安排|重排|排行程|設計|生成|制定|計畫|规划|计画).{0,22}(?:旅行|行程|旅遊|景點|旅程|天遊|日遊|旅游|游玩)|(?:旅行|旅遊|行程|旅程|景點|旅游).{0,16}(?:規劃|安排一下|重排|排一下|幫我排|规划)|(?:幫我|幫忙|請|帮我|请).{0,12}排.{0,8}(?:行程|旅行|旅遊)|^(?:AI\s*)?排行程|(?:重排|規劃|安排|安排一下|幫我排|帮我排|规划).{0,6}第.{1,3}[天日]|(?:行程|行程表)安排|(?:幫我|請|帮我|请)安排.{1,12}(?:天|日)(?:兩|三|四|五|六|七|八|九|十|\d+)?夜/i.test(q);
- Object.assign(J,{online:consent,aiAvailable:ready,planWithAI:plan,planIntent:intent,suggested,aiReview:review,offer})
+ const intent=q=>{
+  const s=String(q||'').normalize('NFKC').replace(/\s+/g,'');
+  if(/(?:規劃|安排|幫我排|出發|去|旅遊|旅行|前往)/.test(s)&&/\d{1,2}(?:[月.\/-])\d{1,2}/.test(s)&&(A.mentioned(s).length||/去.{2,12}(?:旅行|旅遊)/.test(s)))return true;
+  return /(?:規劃|安排|重排|排行程|設計|生成|制定|計畫|规划|计画).{0,68}(?:旅行|行程|旅遊|景點|旅程|天遊|日遊|旅游|游玩)|(?:旅行|旅遊|行程|旅程|景點|旅游).{0,16}(?:規劃|安排一下|重排|排一下|幫我排|规划)|(?:幫我|幫忙|請|帮我|请).{0,12}排.{0,8}(?:行程|旅行|旅遊)|^(?:AI\s*)?排行程|(?:重排|規劃|安排|安排一下|幫我排|帮我排|规划).{0,6}第.{1,3}[天日]|(?:行程|行程表)安排|(?:幫我|請|帮我|请)安排.{1,12}(?:天|日)(?:兩|三|四|五|六|七|八|九|十|\d+)?夜/i.test(s)||/(?:幫我排|幫我規劃|安排行程|出國|想去|旅遊|旅行|規劃|景點|行程)/.test(s)&&lengthRE.test(s)||(/(?:天|日)[一二兩三四五六七八九十\d]+夜/.test(s)&&!!A.mentioned(s).length)
+ };
+ Object.assign(J,{online:consent,aiAvailable:ready,planWithAI:plan,planIntent:intent,planPrefs,requestPlan,suggested,aiReview:review,offer})
 })();

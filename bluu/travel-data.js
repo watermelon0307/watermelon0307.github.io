@@ -170,52 +170,134 @@ for(const [key,[name,cc,zone,lat,lng,alias,items]]of Object.entries(raw)){
   return {id:key+'_'+i,city:name,area,n,lat:+y,lng:+x,note,interests,kind:interests[0],color:palette[tags.indexOf(k[0])]}
  });
 }
-let records,cityByName;
-const regionIndex=new Map();
-const fullName=(a,b)=>norm(a+b);
-const featuredAliases=[...names];
+// Normalise the shared label column in one pass. Build city objects only for
+// real matches. A visit never keeps a log of the user's typed search strings.
+const featuredAliases=new Map([...featured.values()].map(c=>[c,[]]));
+for(const [k,c] of names)featuredAliases.get(c).push(k);
+// Do not scan or load the long-tail city pack while a person is typing.
+const placeWords=Array.from(names.keys()).sort((a,b)=>b.length-a.length);
+function mentioned(text){
+ const s=norm(text),found=new Set();
+ for(let i=0;i<s.length;){
+  const word=placeWords.find(n=>s.startsWith(n,i));
+  if(word){found.add(names.get(word));i+=word.length}
+  else i++
+ }
+ return [...found]
+}
+const byCountry=new Map(Object.entries(countryNames).map(([code,n])=>[norm(n),code]));
+const prefixes=Object.create(null);
+for(const [cc,data] of Object.entries(BluuPlaces.countries))prefixes[cc]=norm(countryNames[cc]||data[0]||cc);
+let labels,haystack,offsets;
+const localCountries=new Map();
 function local(){
- if(records)return records;
- cityByName=new Map();
- records=BluuPlaces.cities.map(([cc,n,lat,lng,zi],i)=>{
-  const labels=n.split('|'),name=labels.find(v=>/^[一-鿿]+$/.test(v))||labels[0],region=countryNames[cc]||BluuPlaces.countries[cc]?.[0]||cc;
-  const alias=labels.map(norm);
-  if(!regionIndex.has(region))regionIndex.set(region,norm(region));
-  const pref=regionIndex.get(region),a={cc,i,name,lat,lng,alias,region,zone:BluuPlaces.zones[zi]};
-  a.lookup=alias.concat(alias.map(s=>fullName(region,s))).join('\x00');
-  for(const v of alias){
-    if(!cityByName.has(v))cityByName.set(v,a);
-    if(!cityByName.has(pref+v))cityByName.set(pref+v,a)
-  }
-  return a
+ if(labels)return labels;
+ const raw=BluuPlaces.cities;
+ if(!raw.length)return [];
+ // A pipe separates aliases and a NUL separates records in the source below.
+ // The source generator trims each label and reserves both separators.
+ const all=raw.map(row=>row[1]).join('\0').normalize('NFKC').toLowerCase()
+    .replace(/[· .,-]|[市縣県](?=\||\0|$)/g,'').replaceAll('臺','台').split('\0');
+ offsets=new Uint32Array(all.length+1);
+ const text=[];
+ labels=all.map((s,i)=>{
+   const cc=raw[i][0],pref=prefixes[cc]||norm(cc);
+   if(!localCountries.has(cc))localCountries.set(cc,[]);
+   localCountries.get(cc).push(i);
+   const names=s.replaceAll('|','\0'),row=names+'\0'+pref+names.replaceAll('\0','\0'+pref);
+   offsets[i+1]=offsets[i]+row.length+1;
+   text.push(row);
+   return {pref,alias:'\0'+names+'\0'}
  });
- return records
+ haystack=text.join('\x01');
+ return labels
+}
+// Skip to the next hit in the contiguous label column, then identify its row.
+// Keep the original GeoNames positions so old itineraries keep their IDs.
+function* candidates(n,country){
+ if(!labels||/[\0\x01]/.test(n))return;
+ if(country){yield* localCountries.get(country)||[];return}
+ let cursor=0;
+ while(cursor<labels.length){
+   const pos=haystack.indexOf(n,offsets[cursor]);
+   if(pos<0)return;
+   let hi=labels.length;
+   while(hi>cursor+1){
+     const m=(cursor+hi)>>>1;
+     if(offsets[m]>pos)hi=m;else cursor=m
+   }
+   yield cursor++
+ }
+}
+function atCity(i,q){
+ const row=BluuPlaces.cities[i];if(!row)return;
+ const [cc,n,lat,lng,zi]=row;
+ const v=n.split('|'),name=q||v.find(s=>/^[一-鿿]+$/.test(s))||v[0];
+ return city(name,cc,BluuPlaces.zones[zi],lat,lng,'g'+i)
 }
 function get(input){
  const q=String(input||'').trim(),n=regionQuery(q),m=q.match(/~(\d+)$/);
- if(m){
-  const a=local()[+m[1]];
-  if(a)return city(a.name,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
- }
+ if(m){const city=atCity(+m[1]);if(city)return city}
  if(names.has(n))return {...names.get(n)};
  if(!n)return city('','','',null,null);
- local();const a=cityByName.get(n);
- if(a)return city(q,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
+ if(!BluuPlaces.cities.length)throw Error('請先載入城市資料');
+ const exact='\0'+n+'\0',rows=local();
+ for(const i of candidates(n)){
+   const x=rows[i];
+   if(x.alias.includes(exact)||n.startsWith(x.pref)&&x.alias.includes('\0'+n.slice(x.pref.length)+'\0'))return atCity(i,q)
+ }
  return city(q,'','',null,null)
 }
 function search(input,limit=10){
- const n=regionQuery(input),country=Object.keys(countryNames).find(code=>norm(countryNames[code])===n),list=[...featured.values()].filter(c=>country?c.cc===country:!n||featuredAliases.some(([k,v])=>v===c&&k.includes(n)));
+ const n=regionQuery(input),country=byCountry.get(n);
+ const list=[...featured.values()].filter(c=>country?c.cc===country:!n||featuredAliases.get(c).some(k=>k.includes(n)));
  if(!n)return list;
- const primary=names.get(n);
- const more=[],near=(a,b)=>a.cc===b.cc&&(Math.abs(a.lat-b.lat)+Math.abs(a.lng-b.lng)<.085||a.alias?.some(k=>names.get(k)===b)||b.alias?.some(k=>names.get(k)===a));
- for(const a of local()){
-  if(country?a.cc!==country:!a.lookup.includes(n))continue;
-  if(more.length>=limit&&!a.alias.includes(n))continue;
-  if(list.some(x=>near(x,a))||more.some(x=>near(x,a)))continue;
-  const c=city(a.name,a.cc,a.zone,a.lat,a.lng,'g'+a.i);
-  if(a.alias.includes(n))list.splice(primary?1:0,0,c);else more.push(c)
+ const primary=names.get(n),more=[],rows=local(),exact='\0'+n+'\0';
+ for(const i of candidates(n,country)){
+  const a=rows[i];
+  const full=a.alias.includes(exact);
+  if(!full&&more.length>=limit)continue;
+  const [cc,,lat,lng]=BluuPlaces.cities[i];
+  const near=c=>c.cc===cc&&(Math.abs(c.lat-lat)+Math.abs(c.lng-lng)<.085||featuredAliases.get(c)?.some(k=>a.alias.includes('\0'+k+'\0')));
+  if(list.some(near)||more.some(near))continue;
+  if(full)list.splice(primary?1:0,0,atCity(i));else more.push(atCity(i))
  }
  return [...(primary?[primary]:[]),...list.filter(c=>c!==primary),...more].slice(0,limit)
+}
+
+function needCities(places){
+ return !BluuPlaces.cities.length&&places.some(q=>q&&!names.has(regionQuery(q)))
+}
+async function loadCities(){
+ if(BluuPlaces.cities.length)return;
+ try{await window.BluuPacks.load('cities')}
+ catch{throw Error('城市資料未載入，請連線重試')}
+}
+// Several city pickers share a single local file. Keep only the current
+// request per DOM node, and do not retain queries after the picker closes.
+function pending(q,target,refresh){
+ if(!target)return true;
+ target._atlas=null;
+ if(!needCities([q]))return false;
+ const ticket=target._atlas={};
+ target.textContent='正在載入城市…';
+ const valid=()=>target.isConnected&&target._atlas===ticket;
+ loadCities().then(()=>{if(valid())refresh()},e=>{
+   if(!valid())return;
+   const retry=document.createElement('button');
+   retry.type='button';retry.className='back';retry.textContent='城市載入失敗，點此重試';
+   retry.onclick=()=>{if(valid())refresh()};
+   target.replaceChildren(retry)
+ });
+ return true
+}
+// Verify that the submitted form is still the same draft after loading.
+async function resolveForm(f){
+ const stamp=()=>new URLSearchParams(new FormData(f)).toString(),before=stamp();
+ await loadCities();
+ if(!f.isConnected||f.closest('#modal')===null)return false;
+ if(before!==stamp())throw Error('內容已變更，請重新送出');
+ return true
 }
 function pins(c){return Object.hasOwn(idx,c?.key)?idx[c.key]:[]}
 // Resolve only reviewed names in a known city. A private address, approximate
@@ -276,5 +358,5 @@ function distance(a,b){
  const r=Math.PI/180;
  return 12742*Math.asin(Math.min(1,Math.hypot(Math.sin((a.lat-b.lat)*r/2),Math.sqrt(Math.cos(a.lat*r)*Math.cos(b.lat*r))*Math.sin((a.lng-b.lng)*r/2))))
 }
-return {norm,regionOf,get,search,pins,landmarks,matchPin,source,matches,coverage,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,count:BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
+return {norm,regionOf,get,search,pins,landmarks,matchPin,source,matches,coverage,featured,ref,browse,links,coord,city,themes,palette,distance,countryNames,mentioned,needCities,loadCities,pending,resolveForm,count:BluuPlaces.cityCount||BluuPlaces.cities.length,pinCount:Object.values(idx).flat().length};
 })();

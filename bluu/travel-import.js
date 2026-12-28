@@ -202,7 +202,8 @@
     <p>表格第一列填欄位，用逗號或 Tab 隔開</p>
     <p>日期、時間、地點、時長、分類、地址</p>
     <p>費用、交通、備註、經度、緯度</p>
-    <p>費用沿用本趟帳本幣別</p></details>`,(v,f)=>{
+    <p>費用沿用本趟帳本幣別</p></details>`,async(v,f)=>{
+      if(!p&&A.needCities(T.split(v.dest))&&!await A.resolveForm(f))return;
       const root=p||T.plan({start:v.start,end:v.end,dest:v.dest,name:v.n,mode:'manual'});
       confirm(root,parse(v.plan,root,v.d||root.start),!p)
     },{button:'核對匯入結果',after:f=>{if(!p){const el=f.elements.plan;el.onchange=()=>suggest(f);el.addEventListener('input',()=>{if(el.value.length>45)suggest(f)},{once:true})}}})

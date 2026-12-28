@@ -580,7 +580,13 @@ const money = n => 'NT$' + Math.round(n || 0).toLocaleString('en-US');
 
 /* —— 動作派送：data-a="名稱:參數:參數" —— */
 const ACTS = {};
-document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const p = el.dataset.a.split(':'), f = ACTS[p[0]]; if (!f) return; e.preventDefault(); if (window.Snd) { Snd.unlock(); if (!el.dataset.q) Snd.play('tap'); } f(...p.slice(1), el); });
+document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const p = el.dataset.a.split(':'), f = ACTS[p[0]]; if (!f) return; e.preventDefault(); if (window.Snd) { Snd.unlock(); if (!el.dataset.q) Snd.play('tap'); }
+  // WebKit does not focus a tapped button. Keep the trigger only while
+  // dispatching its action. Programmatic clicks preserve keyboard focus.
+  const trigger=Sheet.control;
+  if(e.isTrusted&&el.matches('button,a[href],[tabindex]'))Sheet.control=el;
+  try{f(...p.slice(1),el)}finally{Sheet.control=trigger}
+});
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-s]'); if (!f) return; e.preventDefault(); const p = f.dataset.s.split(':'); if (ACTS[p[0]]) ACTS[p[0]](Object.fromEntries(new FormData(f)), ...p.slice(1), f); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-c]'); if (!el) return; const p = el.dataset.c.split(':'); if (ACTS[p[0]]) ACTS[p[0]](el.type === 'checkbox' ? el.checked : el.type === 'file' ? el.files : el.value, ...p.slice(1), el); if (el.type === 'file') el.value = ''; });
 document.addEventListener('input', e => { const el = e.target.closest('[data-i]'); if (!el) return; const p = el.dataset.i.split(':'); if (ACTS[p[0]]) ACTS[p[0]](el.value, ...p.slice(1), el); });
@@ -601,10 +607,18 @@ const PAGES = {}, UI = {
   go(tab, sub = '', arg = '', o = {}) {
     if(UI.tab==='safe'&&tab!=='safe')window.BluuSafe?.lock?.('leave');
     window.TableToys?.route(tab,sub,arg);
-    const key = UI.tab + '-' + UI.sub; UI.keep[key] = scrollY; const same = UI.tab === tab && UI.sub === sub; UI.tab = tab; UI.sub = sub; UI.arg = arg; Life.change(); document.body.dataset.tab = tab; Sheet.closeAll(true); window.BluuSpace?.recent();UI.render();
-    const top = o.keep ? UI.keep[tab + '-' + sub] || 0 : same && !o.top ? scrollY : 0; scrollTo(0, top); if (!o.hist) try { history.pushState({ tab, sub, arg }, '', '#' + tab + (sub ? '-' + sub : '') + (arg && (tab==='travel'&&!!sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub)) ? '/'+encodeURIComponent(arg) : '')); } catch (e) { } if (window.Stage) Stage.onPage(tab, sub); const t = $('#page h1'); if (t && !o.quiet) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    const key=UI.tab+'-'+UI.sub,b=document.body;
+    const y=UI.keep[key]=scrollY,same=UI.tab===tab&&UI.sub===sub;
+    const top=o.keep?UI.keep[tab+'-'+sub]||0:same&&!o.top?y:0;
+    UI.tab=tab;UI.sub=sub;UI.arg=arg;
+    Life.change();
+    if(b.dataset.tab!==tab)b.dataset.tab=tab;
+    Sheet.closeAll(true);
+    window.BluuSpace?.recent();
+    UI.render();
+    if(top||y)scrollTo(0,top); if (!o.hist) try { history.pushState({ tab, sub, arg }, '', '#' + tab + (sub ? '-' + sub : '') + (arg && (tab==='travel'&&!!sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub)) ? '/'+encodeURIComponent(arg) : '')); } catch (e) { } if(UI.waiting)UI.waiting.scroll=top;else if (window.Stage) Stage.onPage(tab, sub); const t = $('#page h1'); if (t && !o.quiet) { t.tabIndex = -1; t.focus({ preventScroll: true }); }
   },
-  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box = $('#page'); box.innerHTML = val(p(UI.arg)); Life.layout(); if (key) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); },
+  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } if(window.BluuPacks?.gate?.())return; const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box = $('#page'); box.innerHTML = val(p(UI.arg)); Life.layout(); if (key) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); },
   soft() { clearTimeout(UI.rt); UI.rt = setTimeout(() => { const a = document.activeElement; if (a && a.closest && a.closest('#page') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { UI.late = true; return; } if (UI.lock) return; UI.render(); if (Sheet.st.length && Sheet.top().live) Sheet.refresh(); }, 60); },
   nav() { if(UI.tab==='collection'){Album.nav();return}if(window.BluuApps){BluuApps.nav();return}$('#nav').setAttribute('aria-label','主要功能'); const cur = UI.tab === 'ask' ? 'home' : ['report','health','sleep'].includes(UI.tab) ? 'me' : UI.tab; $('#nav').innerHTML = val(UI.NAV.map(n => h`<button data-a="go:${n[0]}" ${n[0] === cur ? new Raw('aria-current="page"') : ''}>${ic(n[2])}<span>${n[1]}</span></button>`)); }
 };
@@ -615,15 +629,107 @@ ACTS.bk = (tab, sub) => UI.go(tab, typeof sub === 'string' ? sub : '', '', { kee
 
 /* —— 面板 —— */
 const Sheet = {
-  st: [], top() { return Sheet.st[Sheet.st.length - 1]; },
-  open(o) { if(Sheet.top()?.capture)Sheet.top().capture(); if (!Sheet.st.length) Sheet.from = document.activeElement; Sheet.st.push(o); Sheet.draw(true); },
-  draw(anim) { const o = Sheet.top(), m = $('#modal'); if (!o) { m.className = ''; m.innerHTML = ''; return; } m.className = 'on'; m.innerHTML = val(h`<div class="veil" data-a="close" data-q="1"></div><div class="panel" role="dialog" aria-modal="true" aria-label="${o.title || ''}" ${anim ? '' : new Raw('style="animation:none"')}><header>${Sheet.st.length > 1 ? icoBtn('close', 'left', '返回') : ''}<h2>${o.title}</h2>${o.tools ? o.tools() : ''}${Sheet.st.length > 1 ? '' : icoBtn('close', 'x', '關閉')}</header><div class="body">${o.body()}</div>${o.foot ? h`<footer>${o.foot()}</footer>` : ''}</div>`); if (o.sc) $('.body', m).scrollTop = o.sc; if (anim) { const f = $(o.focus || '.panel header .ico', m); if (f) f.focus({ preventScroll: true }); } if (o.after) o.after(m); },
-  refresh() { const b = $('#modal .body'), o = Sheet.top(); if (!o) return; o.sc = b ? b.scrollTop : 0; const a = document.activeElement, k = a && a.dataset && a.dataset.a; Sheet.draw(false); if (k) { const n = $$('#modal [data-a]').find(e => e.dataset.a === k); if (n) n.focus({ preventScroll: true }); } },
-  close() { const o = Sheet.st.pop(); if (o && o.onClose) o.onClose(); if (Sheet.st.length) Sheet.draw(false); else { Sheet.draw(); if (Sheet.from && Sheet.from.isConnected) Sheet.from.focus({ preventScroll: true }); if (UI.late || Sheet.dirty) { Sheet.dirty = UI.late = false; UI.soft(); } } },
-  closeAll(q) { while (Sheet.st.length) { const o = Sheet.st.pop(); if (o.onClose) o.onClose(); } Sheet.draw(); }
+  st: [], origins:new WeakMap(), control:null, from:null,
+  top() { return Sheet.st[Sheet.st.length - 1]; },
+  // Remember where to return after a nested editor. No field contents, no
+  // detached input nodes and no user-provided strings in selectors.
+  bookmark() {
+    const el=Sheet.control||document.activeElement;
+    const panel=$('#modal .panel');
+    if(!panel||!panel.contains(el))return;
+    const attr=['id','data-a','name','data-i','data-c'].find(k=>el.getAttribute(k));
+    if(!attr)return;
+    const key=el.getAttribute(attr),tag=el.localName;
+    const peers=$$(tag+'['+attr+']',panel).filter(x=>x.getAttribute(attr)===key);
+    const ref={tag,attr,key,index:peers.indexOf(el)};
+    if(el.type!=='password'&&typeof el.selectionStart==='number'){
+      ref.range=[el.selectionStart,el.selectionEnd,el.selectionDirection];
+    }
+    return ref
+  },
+  restore(panel,ref) {
+    if(ref){
+      const {tag,attr,key,index,range}=ref;
+      const el=$$(tag+'['+attr+']',panel).filter(x=>x.getAttribute(attr)===key)[index];
+      if(el&&!el.disabled&&!el.closest('[hidden],[inert]')){
+        el.focus({preventScroll:true});
+        if(el===document.activeElement){
+          if(range&&typeof el.selectionStart==='number')el.setSelectionRange(...range);
+          return
+        }
+      }
+    }
+    // If the original entry disappeared, keep Tab/Shift+Tab in this dialog.
+    $('.panel header .ico',panel)?.focus({preventScroll:true})
+  },
+  open(o) {
+    const parent=Sheet.top();
+    if(parent){
+      parent.sc=$('#modal .body')?.scrollTop||0;
+      Sheet.origins.set(o,Sheet.bookmark());
+      parent.capture?.();
+    }else{
+      Sheet.from=Sheet.control||document.activeElement;
+      for(const el of $$('#layout,#nav,#edit'))el.inert=true
+    }
+    Sheet.st.push(o);
+    Sheet.draw(true)
+  },
+  draw(anim,ref) {
+    const o=Sheet.top(),m=$('#modal');
+    if(!o){
+      m.className='';m.innerHTML='';
+      for(const el of $$('#layout,#nav,#edit'))el.inert=false;
+      return
+    }
+    m.className='on';
+    m.innerHTML=val(h`<div class="veil" data-a="close" data-q="1"></div><div class="panel" role="dialog" aria-modal="true" aria-label="${o.title||''}" ${anim?'':new Raw('style="animation:none"')}>
+      <header>${Sheet.st.length>1?icoBtn('close','left','返回'):''}<h2>${o.title}</h2>${o.tools?o.tools():''}${Sheet.st.length>1?'':icoBtn('close','x','關閉')}</header>
+      <div class="body">${o.body()}</div>${o.foot?h`<footer>${o.foot()}</footer>`:''}</div>`);
+    if(anim)$(o.focus||'.panel header .ico',m)?.focus({preventScroll:true});
+    o.after?.(m);
+    if(o!==Sheet.top())return;
+    // Some lists render their controls in after(), so apply the saved offset
+    // only after the content is available.
+    if(o.sc)$('.body',m).scrollTop=o.sc;
+    if(!$('.panel',m).contains(document.activeElement))Sheet.restore(m,ref)
+  },
+  refresh() {
+    const o=Sheet.top();if(!o)return;
+    o.sc=$('#modal .body')?.scrollTop||0;
+    Sheet.draw(false,Sheet.bookmark())
+  },
+  close() {
+    const o=Sheet.st.pop();if(!o)return;
+    const ref=Sheet.origins.get(o);Sheet.origins.delete(o);
+    o.onClose?.();
+    if(Sheet.st.length)Sheet.draw(false,ref);
+    else{
+      Sheet.draw();
+      const el=Sheet.from;Sheet.from=null;
+      if(el?.isConnected)el.focus({preventScroll:true});
+      if(UI.late||Sheet.dirty){Sheet.dirty=UI.late=false;UI.soft()}
+    }
+  },
+  closeAll() {
+    if(!Sheet.st.length)return;
+    while(Sheet.st.length){const o=Sheet.st.pop();Sheet.origins.delete(o);o.onClose?.()}
+    Sheet.from=null;Sheet.draw()
+  }
 };
-ACTS.close = () => Sheet.close();
-addEventListener('keydown', e => { if (e.key === 'Escape' && Sheet.st.length) { e.preventDefault(); Sheet.close(); return; } if (e.key === 'Tab' && Sheet.st.length) { const f = $$('#modal button,#modal input,#modal select,#modal textarea,#modal a[href]').filter(x => !x.disabled && x.offsetParent); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } } });
+ACTS.close=()=>Sheet.close();
+addEventListener('keydown',e=>{
+  if(!Sheet.st.length||e.defaultPrevented||e.isComposing||e.keyCode===229)return;
+  if(e.key==='Escape'){e.preventDefault();Sheet.close();return}
+  if(e.key!=='Tab')return;
+  const controls=$$('button,input,select,textarea,a[href],[tabindex],[contenteditable="true"]',$('#modal .panel'))
+    .filter(x=>x.tabIndex>=0&&!x.disabled&&!x.closest('[hidden],[inert]')&&x.getClientRects().length);
+  if(!controls.length)return;
+  const first=controls[0],last=controls[controls.length-1],active=document.activeElement;
+  if(!controls.includes(active)||active===(e.shiftKey?first:last)){
+    e.preventDefault();(e.shiftKey?last:first).focus()
+  }
+});
 /* 需要再確認一次的動作 */
 const ask2 = (title, text, yes, fn, no = '先不要') => Sheet.open({ title, body: () => h`<p>${text}</p>`, foot: () => h`<button class="btn s" data-a="close">${no}</button><button class="btn" data-a="yes2">${yes}</button>`, yes: fn });
 ACTS.yes2 = () => { const f = Sheet.top().yes; Sheet.close(); f(); };
@@ -640,8 +746,14 @@ const isRest = d => !!DB.get('rest', d || today());
 const tableOf = d => DB.get('table', d) || { b: '', l: '', t: '', d: '' };
 const TBL = [['b', '早餐'], ['l', '午餐'], ['t', '下午茶'], ['d', '晚餐']];
 const lefts = e => e ? Math.round((new Date(e + 'T12:00:00') - new Date(today() + 'T12:00:00')) / 864e5) : null;
-const expTag = e => { const n = lefts(e); if (n === null) return ''; const w = DB.pref('warn', 3); return n < 0 ? h`<span class="tag warn">標示效期已過 ${-n} 天</span>` : n === 0 ? h`<span class="tag warn">標示效期到今天</span>` : n <= w ? h`<span class="tag y">標示效期剩 ${n} 天</span>` : ''; };
-const soonItems = () => DB.all('fridge').filter(f => f.exp && lefts(f.exp) <= DB.pref('warn', 3)).sort((a, b) => a.exp < b.exp ? -1 : 1);
+const expTag = (e,compact=false) => {
+  const n=lefts(e);
+  if(!Number.isFinite(n)||n>DB.pref('warn',3))return '';
+  const note=n<0?'已過 '+(-n)+' 天':n===0?'到今天':'剩 '+n+' 天';
+  const short=n===0?'今天到期':n < -99?'已過期':note;
+  return h`<span class="tag ${n<=0?'warn':'y'}" aria-label="標示效期${note}">${compact?short:'標示效期'+note}</span>`
+};
+const soonItems = () => fridgeIndex().warnings.slice();
 
 /* 依條件挑課程；不看吃了什麼，只看時間、地點、感受、器材與喜好 */
 function recoCourse(o = {}) {
@@ -659,16 +771,18 @@ const askBox = (v, auto) => h`<form class="ask" data-s="ask"><label class="sr" f
 ACTS.mic = el => { const i = $('#askin'); if (Mic.live) { Mic.stop(); return; } const base = i.value; let fin = ''; Mic.start((t, f) => { if (f) { fin += t; i.value = base + fin; } else i.value = base + fin + t; }, on => { const b = $('[data-a=mic]'); if (b) b.classList.toggle('on', on); }); };
 ACTS.clrdemo = () => ask2('清空示範資料', '只移除示範資料，保留你的紀錄', '清空', () => { DB.clearDemo(); UI.render(); Sheet.refresh(); toast('已清空示範資料'); });
 const dayRow=(table,d)=>DB.isDemo(table,d)?null:DB.get(table,d);
-function dayDraft(table){
-  const d=today(),old=dayRow(table,d);
+function dayDraft(table,d=today()){
+  const opened=today(),old=dayRow(table,d);
   return {protected:true,d,old,valid(){
-    if(d!==today()||old!==dayRow(table,d)||DB.outdated()){toast('紀錄已變更，請重新核對');return false}
+    if(opened!==today()||old!==dayRow(table,d)||DB.outdated()){toast('紀錄已變更，請重新核對');return false}
     return true
   }}
 }
-ACTS.steps=()=>{
-  const draft=dayDraft('steps');
-  Sheet.open({...draft,kind:'steps',title:'今天走了多少',focus:'#stepin',
+ACTS.steps=selected=>{
+  const date=typeof selected==='string'?selected:Sheet.top()?.logDate||today();
+  if(!BluuTravel.date(date)||date>today())return toast('請核對步數日期');
+  const draft=dayDraft('steps',date);
+  Sheet.open({...draft,kind:'steps',title:date===today()?'今天走了多少':'步數 · '+date,focus:'#stepin',
     body:()=>h`<p class="note">請依裝置紀錄填寫步數</p><form data-s="savestep" id="stf">
       <label class="fld"><span>步數</span><input class="in num" id="stepin" name="n" type="number" inputmode="numeric" min="0" step="1" max="200000" required value="${draft.old?.n??''}" placeholder="例如 3200"></label></form>`,
     foot:()=>btn('sub:stf','儲存')})
@@ -779,7 +893,7 @@ const Ask = {
   },
   draw() { if (UI.tab !== 'ask') return; UI.render();cancelAnimationFrame(Ask.scrolling);Ask.scrolling=requestAnimationFrame(()=>{if(UI.tab==='ask'&&!Sheet.top())scrollTo({top:document.body.scrollHeight,behavior:'instant'})}); },
   local(q) {
-    if(window.BluuJournal?.planIntent?.(q))return ['先選日期，再確認 AI 需求', [['AI 安排行程','trAskAI'],['已有旅行','go:travel']]];
+    if(window.BluuJournal?.planIntent?.(q))return !BluuApps.allowed('tripAI')?['旅行工具已隱藏',[['管理工具','spaceModules']]]:['先核對日期，再確認 AI 需求', [['AI 安排行程','trAskAI'],['已有旅行','go:travel']]];
     const smart=window.BluuHelp?.intent(q);if(smart)return smart;
     const find=window.BluuHomeUI?.ask?.(q);if(find)return find;
     const health=Health.ask(q);if(health)return health;
@@ -799,7 +913,7 @@ const Ask = {
     if (/^(嗨|哈囉|你好|布嚕|早安|晚安|hi|hello)/i.test(s) && s.length < 8) return [/晚安/.test(s) ? '晚安，做個好夢。' : '嗨！今天過得怎麼樣？', [['今天想動一動', 'say:今天想動一動'], ['今天吃什麼', 'say:今天吃什麼']], /晚安/.test(s) ? 'emo_sleepy' : 'sig_wave']; return null;
   }
 };
-PAGES.ask = () => h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>${btn('helpTools','工具','s sm','apps')}</div><div class="chat" aria-live="polite">${Ask.log.length ? '' : h`<div class="msg">${img('e_avatar')}<div>嗨，想問什麼都可以。</div></div>`}${Ask.log.map((m, i) => m.b ? h`<div class="msg">${img('e_avatar')}<div>${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i === Ask.log.length - 1 ? 'lastb' : 'b' + i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts && m.acts.length ? h`<div class="acts">${m.acts.map(a => h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>` : ''}</div></div>` : h`<div class="msg me"><div>${m.t}</div></div>`)}${Ask.busy ? h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>` : ''}</div>${Ask.log.length > 1 ? '' : h`<div class="chips" style="margin:6px 0 16px">${window.BluuHelp?.tips()}${Ask.suggest.map(t => h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>`}<div class="askbar">${askBox('')}</div>`;
+PAGES.ask = () => h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>${btn('helpTools','工具','s sm','apps')}</div><div class="chat" aria-live="polite">${Ask.log.length ? '' : h`<div class="msg">${img('e_avatar')}<div>嗨，想問什麼都可以。</div></div>`}${Ask.log.map((m, i) => m.b ? h`<div class="msg" data-reply="${i}">${img('e_avatar')}<div>${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i === Ask.log.length - 1 ? 'lastb' : 'b' + i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts && m.acts.length ? h`<div class="acts">${m.acts.map(a => h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>` : ''}</div></div>` : h`<div class="msg me"><div>${m.t}</div></div>`)}${Ask.busy ? h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>` : ''}</div>${Ask.log.length > 1 ? '' : h`<div class="chips" style="margin:6px 0 16px">${window.BluuHelp?.tips()}${Ask.suggest.map(t => h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>`}<div class="askbar">${askBox('')}</div>`;
 ACTS.ask = (v, f) => { const q = v.q; if (!q.trim()) return; const i = $('input', f || document); if (i) { i.value = ''; i.blur(); } Ask.run(q); };
 ACTS.say = (...a) => Ask.run(a.slice(0, -1).join(':'));
 ACTS.unrestq = () => { DB.del('rest', today()); Ask.say('好，活動提醒打開了。'); Ask.draw(); };
@@ -848,7 +962,7 @@ const Player = {
   on: false, c: null, st: [], i: 0, t: 0, phase: 'ready', slow: false, mus: true, vo: true, view: 'front', cue: -1, before: null, spent: 0,
   start(c,saved) {
     Object.assign(Player, { on: true, c, st: courseSteps(c), i: 0, t: 0, phase: 'ready', slow: false, view: 'front', spent: 0, pausedBy: 0, mus: DB.pref('pmus', true), vo: DB.pref('pvo', true), walk: c.mv[0] === 'walk' }); BluuResume.lesson(Player,saved); Voice.on = Player.vo; Brain.view = 'front'; Brain.pause = false; Sheet.closeAll(true); document.body.classList.add('full', 'mode-player');W.zmT=1;Object.assign(W.orbit,{ty:0,tp:0,y:0,p:0}); try { history.pushState({ player: 1 }, ''); } catch (e) { } scrollTo(0, 0); Stage.tools = Player.stage; Stage.drawTools(); Stage.wake(true);
-    Player.last = performance.now(); clearInterval(Player.iv); Player.iv = setInterval(Player.tick, 200); if (Player.mus) Snd.music(Player.walk ? 'home' : c.type === 'dance' ? 'dance' : c.lv >= 2 ? 'home' : 'calm'); if (Player.walk) { if(Stage.ok)Brain.goZone('park', { p: 5 }); Player.wk = 0; } Player.enter(); PAGES._t = UI.tab; Player.draw();
+    Player.last = performance.now(); clearInterval(Player.iv); Player.iv = 0; if (Player.mus) Snd.music(Player.walk ? 'home' : c.type === 'dance' ? 'dance' : c.lv >= 2 ? 'home' : 'calm'); if (Player.walk) { if(Stage.ok)Brain.goZone('park', { p: 5 }); Player.wk = 0; } Player.enter(); PAGES._t = UI.tab; Player.draw();
   },
   cur() { return Player.st[Player.i]; },
   enter() { const s = Player.cur(); Player.t = s.s; Player.cue = -1; Player.phase = (Player.i === 0||Player.resumeT>0) && Player.phase === 'ready' ? 'ready' : 'go'; if (Player.phase === 'ready') Player.t = 5; Player.show(); Player.draw(); Voice.say(Player.phase === 'ready' ? `準備開始${Player.c.n}。第 ${Player.i+1} 個動作，${mvName(s.m)}。` : mvName(s.m) + '。' + mvHow(s.m)[0]); },
@@ -875,10 +989,16 @@ const Player = {
   rest() { Brain.pause=false; if (Player.phase === 'rest') { Player.t = 0; return; } Player.keep = Player.phase === 'go' ? Player.t : Player.cur().s; Player.phase = 'rest'; Player.t = 30; if (Stage.ok&&!Player.walk) Brain.coach('tr_rest'); Voice.say('休息一下，喝口水。'); Player.draw(); },
   swap() { Brain.pause=false; const s = Player.cur(), a = MOVE[s.m][4]; s.o = s.o || s.m; s.m = a; Player.phase = 'go'; Player.cue = -1; Player.show(); Player.draw(); Voice.say('換成' + mvName(a) + '。'); toast('換成 ' + mvName(a)); },
   finish(early) { Brain.pause=false; Voice.stop(); Player.phase = 'done'; if(!early)BluuResume.clear('move',Player.c.id);Player.early = !!early; if (Player.walk) Brain.mode = 'life'; else if(Stage.ok)Brain.coach('tr_end'); Snd.play('done'); Player.save = { after: 0, note: '' }; Player.draw(); if (!early) Voice.say('完成了，辛苦了。記得喝水。'); },
-  close() { BluuResume.remember();Player.on = false; Brain.pause=false; Object.assign(W.orbit,{y:0,p:0,ty:0,tp:0}); clearInterval(Player.iv); Voice.stop(); Stage.wake(false); Stage.tools = null; Stage.drawTools(); document.body.classList.remove('full', 'mode-player'); Snd.music(Stage.bgm ? 'home' : null); if(Stage.ok)Brain.life(Player.walk ? 'living' : ''); UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1}); },
+  close() { BluuResume.remember();Player.on = false; Brain.pause=false; Object.assign(W.orbit,{y:0,p:0,ty:0,tp:0}); clearInterval(Player.iv); Player.iv = 0; Voice.stop(); Stage.wake(false); Stage.tools = null; Stage.drawTools(); document.body.classList.remove('full', 'mode-player'); Snd.music(Stage.bgm ? 'home' : null); if(Stage.ok)Brain.life(Player.walk ? 'living' : ''); UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1}); },
   quit() { if (Player.phase === 'done' || Player.spent < 5) { Player.close(); return; } const p = Player.phase; if (p !== 'pause') Player.toggle(); Sheet.open({ title: '要先到這裡嗎', body: () => h`<p>做到這裡就很好了，要記下今天的 ${Math.max(1, Math.round(Player.spent / 60))} 分鐘嗎？</p>`, foot: () => h`<button class="btn s" data-a="pback">繼續</button>${BluuResume.get('move')?.id===Player.c.id?btn('lifeStopPlayer','稍後接續','s sm'):''}<button class="btn" data-a="pend">結束</button>` }); try { history.pushState({ player: 1 }, ''); } catch (e) { } },
   stage() { return h`<div class="stagetop">${icoBtn('pquit', 'x', '離開')}<b>${Player.c.n}</b></div>${Player.phase === 'done' || Player.walk ? '' : h`<div class="stagebar"><div class="seg" role="group" aria-label="觀看角度">${[['front', '正面'], ['side', '側面'], ['360', '360°']].map(v => h`<button data-a="pview:${v[0]}" aria-pressed="${Player.view === v[0] ? 'true' : 'false'}">${v[1]}</button>`)}</div></div>`}`; },
-  draw() { if (!Player.on) return; $('#page').innerHTML = val(Player.phase === 'done' ? Player.end() : Player.ui()); Stage.drawTools(); },
+  draw() {
+    if (!Player.on) return;
+    if(Player.phase==='pause'||Player.phase==='done'){clearInterval(Player.iv);Player.iv=0}
+    else if(!Player.iv){Player.last=performance.now();Player.iv=setInterval(Player.tick,200)}
+    if(Player.phase!=='pause'&&!Stage.running)Stage.schedule();
+    $('#page').innerHTML = val(Player.phase === 'done' ? Player.end() : Player.ui()); Stage.drawTools()
+  },
   ui() {
     const s = Player.cur(), M1 = MOVE[s.m], how = Player.walk ? [WALKCUE[Player.hi || 0]] : mvHow(s.m), nx = Player.st[Player.i + 1], ph = Player.phase;
     return h`<div class="pbar" aria-hidden="true">${Player.st.map((x, i) => h`<i style="--p:${i < Player.i ? 100 : i === Player.i && ph !== 'ready' ? Math.round(100 * (1 - Player.t / x.s)) : 0}%"></i>`)}</div>
@@ -939,16 +1059,60 @@ PAGES['move-log'] = () => {
 ACTS.lgm = d => { const [y, m] = (Lg.m || today().slice(0, 7)).split('-').map(Number), n = new Date(y, m - 1 + +d, 1); Lg.m = n.getFullYear() + '-' + pad2(n.getMonth() + 1); UI.render(); };
 ACTS.lgd = d => { const L = DB.all('move').filter(x => x.d === d), r = isRest(d); Sheet.open({ title: `${mdOf(d)} 星期${wdOf(d)}`, live: 1, body: () => h`${L.length ? h`<div class="list">${L.map(x => h`<button class="card line" data-a="lgo:${x.id}"><div class="grow"><b>${x.n}</b><p>${x.t}・${x.min} 分鐘</p></div>${ic('right')}</button>`)}</div>` : h`<p class="lead">${r ? '這天在好好休息。' : '這天沒有活動紀錄。'}</p>`}`, foot: () => h`<button class="btn s" data-a="lgr2:${d}">${r ? '取消休息日' : '標成休息日'}</button><button class="btn" data-a="lgadd:${d}">補記活動</button>` }); };
 ACTS.lgr2 = d => { if (isRest(d)) DB.del('rest', d); else DB.put('rest', d, { n: '好好休息' }); Sheet.close(); }; ACTS.lgrest = () => ACTS.lgr2(today());
-ACTS.lgadd = d => { d = typeof d === 'string' ? d : today(); Sheet.open({ title: '補記活動', body: () => h`<form data-s="lgsave" id="lf"><label class="fld" style="margin-top:4px"><span>做了什麼</span><input class="in" name="n" placeholder="例如 騎腳踏車" required maxlength="24"></label><label class="fld"><span>分類</span><select class="in" name="cat">${CATS.filter(c => c[0] !== 'custom').map(c => h`<option value="${c[0]}">${c[1]}</option>`)}</select></label><div class="g2"><label class="fld"><span>日期</span><input class="in" type="date" name="d" value="${d}" max="${today()}"></label><label class="fld"><span>幾分鐘</span><input class="in num" type="number" inputmode="numeric" name="min" value="10" min="1" max="600"></label></div><label class="fld"><span>備註</span><input class="in" name="note" maxlength="80"></label></form>`, foot: () => h`<button class="btn" data-a="sub:lf">存起來</button>` }); };
-ACTS.lgsave = v => { if (!v.n.trim()) return; DB.put('move', uid('m'), { d: v.d || today(), t: nowHM(), c: '', n: v.n.trim(), cat: v.cat, min: Math.max(1, +v.min || 1), before: 0, after: 0, note: v.note.trim() }); Sheet.closeAll(); toast('記下來了'); };
-ACTS.lgo = id => { const x = DB.get('move', id); Sheet.open({ title: x.n, body: () => h`<p class="lead num">${mdOf(x.d)} 星期${wdOf(x.d)} ${x.t}・${x.min} 分鐘</p><div class="facts" style="grid-template-columns:1fr 1fr"><div><span>開始前</span><b>${x.before ? (FEEL.find(f => f[2] === x.before) || ['沒有記'])[0] : '沒有記'}</b></div><div><span>結束後</span><b>${x.after ? (FEEL.find(f => f[2] === x.after) || ['沒有記'])[0] : '沒有記'}</b></div></div><p style="margin-top:14px">${x.note || ''}</p>`, foot: () => h`<button class="btn s" data-a="lgdel:${id}">刪除</button>${getCourse(x.c) ? h`<button class="btn" data-a="course:${x.c}">再做一次</button>` : h`<button class="btn" data-a="close">好</button>`}` }); };
-ACTS.lgdel = id => { const x = DB.get('move', id); DB.del('move', id); Sheet.closeAll(); toast('刪除了', ['復原', () => DB.put('move', id, x)]); };
-
+function activityForm(day,source){
+  const K=BluuKit,x=source||{};
+  const dialog={kind:'movelog',protected:true,source,title:source?'編輯活動':'補記活動',
+    body:()=>h`<form data-s="lgsave" id="lf">
+      ${K.input('n','做了什麼',x.n,'text',{ph:'例如　騎腳踏車',maxlength:24,req:true})}
+      ${K.group(K.input('d','日期',day,'date',{req:true,max:today()}),K.input('t','時間',x.t||nowHM(),'time',{req:true}))}
+      ${K.group(K.select('cat','分類',CATS.filter(c=>c[0]!=='custom').map(c=>[c[0],c[1]]),x.cat||'daily'),
+        K.input('min','幾分鐘',x.min??10,'number',{req:true,min:1,max:600,step:1}))}
+      ${K.input('note','備註',x.note,'text',{maxlength:80})}
+    </form>`,foot:()=>btn('sub:lf','確認儲存','','check')};
+  Sheet.open(dialog)
+}
+ACTS.lgadd=d=>activityForm(typeof d==='string'?d:Sheet.top()?.logDate||today());
+ACTS.lgedit=id=>{
+  const x=DB.get('move',id);
+  if(x&&!x.c&&Sheet.top()?.source===x)activityForm(x.d,x);
+  else toast('紀錄已變更，請重新開啟')
+};
+ACTS.lgsave=v=>{
+  const o=Sheet.top(),x=o?.source;
+  if(o?.kind!=='movelog')return;
+  if(x&&x!==DB.get('move',x.id))return toast('紀錄已變更，請重新開啟');
+  if(!v.n.trim()||!BluuTravel.date(v.d)||v.d>today()||!BluuTravel.time(v.t))return toast('請確認名稱和時間');
+  if(!Number.isInteger(+v.min)||+v.min<1||+v.min>600||!CATS.some(c=>c[0]===v.cat))return toast('請確認分類和分鐘數');
+  const id=x?.id||uid('m');
+  const row={c:'',before:0,after:0,...x,id,d:v.d,t:v.t,n:v.n.trim(),cat:v.cat,min:+v.min,note:v.note.trim()};
+  if(!DB.commit([['move/'+id,row]],{title:o.title,toast:'已儲存活動'}))return toast('尚未儲存，請核對可用空間');
+  Lg.m=v.d.slice(0,7);
+  Sheet.closeAll(true);BluuLife.changeScreen(v.d);UI.render()
+};
+ACTS.lgo=id=>{
+  const x=DB.get('move',id);if(!x)return toast('這筆活動已移除');
+  const mood=n=>FEEL.find(f=>f[2]===n)?.[0]||'沒有記';
+  Sheet.open({title:x.n,source:x,protected:true,body:()=>h`<p class="lead num">${x.d}　${x.t} · ${x.min} 分鐘</p>
+    ${x.before||x.after?h`<div class="facts" style="grid-template-columns:1fr 1fr">
+      <div><span>開始前</span><b>${mood(x.before)}</b></div>
+      <div><span>結束後</span><b>${mood(x.after)}</b></div>
+    </div>`:''}
+    <p style="margin-top:14px">${x.note||''}</p>`,
+   foot:()=>h`${btn('lgdel:'+id,'刪除','s')}${!x.c?btn('lgedit:'+id,'編輯活動'):getCourse(x.c)?btn('course:'+x.c,'再做一次'):btn('close','好')}`})
+};
+ACTS.lgdel=id=>{
+  const x=DB.get('move',id);
+  if(!x||Sheet.top()?.source!==x)return toast('紀錄已變更，請重新開啟');
+  if(!DB.commit([['move/'+id,null]],{title:'刪除活動',toast:'已刪除活動'}))return toast('未能刪除，請確認儲存空間');
+  Sheet.closeAll(true);UI.render()
+};
 /* 健康廚房：食譜、冰箱、採買、餐單、伙食、AI 小廚師、食譜匯入 */
 const allRecipes = () => [...RCP, ...DB.all('mine')], getRecipe = id => RCP.find(r => r.id === id) || DB.get('mine', id);
 const rImg = (r,hero=false) => r.ph ? pimg(r.ph, r.n) : Life.photo(r,hero) || img(r.im || (r.own ? mealImg(r.n) : 'd_' + r.id), r.n);
 const avoid = r => { const a = DB.pref('allergy', []); return a.length?allergensOf(r).filter(x => a.includes(x)):[]; };
-const seasonSet = () => SEASON[new Date().getMonth() + 1].split(' '), inSeason = r => r.ing.some(i => seasonSet().some(s => i.n === s || (i.n.includes(s) && !/罐|醬/.test(i.n))));
+const monthFoods=Object.fromEntries(Object.entries(SEASON).map(([k,s])=>[k,s?.split(' ')]));
+const seasonSet=()=>monthFoods[new Date().getMonth()+1];
+const inSeason=(r,items=seasonSet())=>r.ing.some(i=>items.some(s=>i.n===s||(i.n.includes(s)&&!/罐|醬/.test(i.n))));
 const fkey = n => foodOf(n).k;
 // Ingredient artwork may be shared. Only explicit catalog aliases or
 // normalized literal names are interchangeable for quantities or suggestions.
@@ -961,28 +1125,44 @@ const fridgeIndex=(()=>{
   return ()=>{
     const v=DB.version('fridge'),d=today(),w=DB.pref('warn',3);
     if(current&&version===v&&day===d&&warning===w)return current;
-    const all=new Map(),available=new Map(),fresh=[],near=[],nearKeys=new Set();
+    const all=new Map(),stock=new Map(),available=new Map(),fresh=[],near=[],nearKeys=new Set(),warnings=[];
     const add=(map,id,row)=>{if(!map.has(id))map.set(id,[]);map.get(id).push(row)};
     const through=addDay(d,+w||0);
-    for(const row of DB.all('fridge')){
+    const rows=DB.all('fridge');
+    for(const row of rows){
       const id=ingredientKey(row.n);add(all,id,row);
-      if(DB.isDemo('fridge',row.id)||!(row.q>0)||row.exp&&row.exp<d)continue;
+      if(!(row.q>0))continue;
+      // Physical stock includes items to check. Recipe matching separately
+      // excludes demo rows and items past the date on their label.
+      add(stock,id,row);
+      if(row.exp&&row.exp<=through)warnings.push(row);
+      if(DB.isDemo('fridge',row.id)||row.exp&&row.exp<d)continue;
       add(available,id,row);fresh.push(row);
       if(row.exp&&row.exp<=through){nearKeys.add(id);near.push(row)}
     }
-    near.sort((a,b)=>a.exp.localeCompare(b.exp));
+    const byDate=(a,b)=>a.exp.localeCompare(b.exp);
+    near.sort(byDate);warnings.sort(byDate);
     version=v;day=d;warning=w;
-    return current={all,available,near,nearKeys,fresh}
+    return current={rows,all,stock,available,near,nearKeys,fresh,warnings}
   }
 })();
 const inFridge=n=>fridgeIndex().all.get(ingredientKey(n))?.slice()||[];
 const needs=r=>r.ing.filter(i=>!PANTRY.test(i.n));
-const haveN=r=>{const {available}=fridgeIndex();return available.size?needs(r).filter(i=>available.has(ingredientKey(i.n))).length:0};
-const hasSoon=(r,keys)=>keys.size>0&&r.ing.some(i=>keys.has(ingredientKey(i.n)));
+// A recipe's raw ingredient keys do not depend on fridge quantity or date.
+// Keep the names with their original objects to avoid caching deleted recipes.
+const recipeNames=new WeakMap();
+const recipeKey=i=>{
+  const hit=recipeNames.get(i);
+  if(hit&&hit.name===i.n)return hit.key;
+  const key=ingredientKey(i.n);
+  recipeNames.set(i,{name:i.n,key});return key
+};
+const haveN=(r,stock=fridgeIndex().available,items=needs(r))=>stock.size?items.reduce((n,i)=>n+Number(stock.has(recipeKey(i))),0):0;
+const hasSoon=(r,keys)=>keys.size>0&&r.ing.some(i=>keys.has(recipeKey(i)));
 function recoRecipe(o = {}) {
-  const near=o.fridge&&fridgeIndex().nearKeys;
+  const index=fridgeIndex(),near=o.fridge&&index.nearKeys,season=seasonSet();
   const fav = DB.pref('favr', []), hr = new Date().getHours(), last = DB.all('cooked').slice(-5).map(c => c.r); let L = allRecipes().filter(r => !avoid(r).length); if (o.topic) L = L.filter(r => r.topics && r.topics.includes(o.topic)); if (o.max) L = L.filter(r => r.min <= o.max); if (o.cu) L = L.filter(r => r.cu === o.cu); if (o.tools && o.tools.length) L = L.filter(r => r.tools.every(t => t === '不用開火' || o.tools.includes(t)) || r.tools.some(t => o.tools.includes(t))); if (o.not) L = L.filter(r => !o.not.includes(r.id));
-  return L.map(r => { let s = Math.random() * (o.calm ? .4 : 3); const hv = haveN(r), nd = needs(r).length || 1; s += (o.fridge ? 9 : 2) * hv / nd; if (fav.includes(r.id)) s += .8; if (inSeason(r)) s += o.season ? 4 : .6; if (last.includes(r.id)) s -= 1.5; const bf = r.topics && r.topics.includes('早餐'), sn = r.topics && r.topics.includes('點心'); if (!o.topic && !o.any) { if (hr >= 4 && hr < 10) s += bf ? 4 : -1; else s += sn ? -4 : bf ? -1 : 0; if (hr >= 14 && hr < 16) s += sn ? 5 : 0; } if(near&&hasSoon(r,near))s+=2; return { r, s }; }).sort((a, b) => b.s - a.s).slice(0, o.n || 3).map(x => x.r);
+  return L.map(r => { let s = Math.random() * (o.calm ? .4 : 3); const items=needs(r),hv=haveN(r,index.available,items),nd=items.length||1; s += (o.fridge ? 9 : 2) * hv / nd; if (fav.includes(r.id)) s += .8; if (inSeason(r,season)) s += o.season ? 4 : .6; if (last.includes(r.id)) s -= 1.5; const bf = r.topics && r.topics.includes('早餐'), sn = r.topics && r.topics.includes('點心'); if (!o.topic && !o.any) { if (hr >= 4 && hr < 10) s += bf ? 4 : -1; else s += sn ? -4 : bf ? -1 : 0; if (hr >= 14 && hr < 16) s += sn ? 5 : 0; } if(near&&hasSoon(r,near))s+=2; return { r, s }; }).sort((a, b) => b.s - a.s).slice(0, o.n || 3).map(x => x.r);
 }
 const recCard = r => h`<button class="rec" data-a="recipe:${r.id}"><div class="pic">${rImg(r)}</div><div class="tx"><b>${r.n}</b><span>${r.cu}・${r.min} 分鐘</span></div></button>`;
 
@@ -1056,15 +1236,156 @@ ACTS.r2p = id => { const r = getRecipe(id), T = today(), M0 = T; if(!r||avoid(r)
 
 
 /* —— 冰箱 —— */
-const Fz = { z: '' };
-PAGES['kitchen-fridge'] = () => {
-  const L = DB.all('fridge'), zs = ZONE.map(z => [z, L.filter(f => f.z === z)]), show = Fz.z ? zs.filter(z => z[0] === Fz.z) : zs.filter(z => z[1].length), M = today().slice(0, 7), fl = DB.all('flow').filter(x => x.d.startsWith(M)), c = k => fl.filter(x => x.k === k).length;
-  return h`${back('bk:kitchen', '廚房')}<div class="marketSpread"><h1>我的冰箱</h1><div class="stockModes">${!Life.noGL?h`<button class="back" data-a="shelfOpen">${ic('produceCube')}立體冰箱</button>`:''}<button class="back" data-a="ingredients">${ic('book')}食材大全</button></div></div><div class="btns" style="margin-top:12px">${btn('fnew', '新增食材', '', 'plus')}${btn('usefridge', '用現有食材做料理', 's')}</div><div class="chips x" style="margin-top:14px">${chip('fzz:', '全部 ' + L.length, !Fz.z)}${zs.map(z => chip('fzz:' + z[0], z[0] + ' ' + z[1].length, Fz.z === z[0]))}</div>
-  ${show.map(([z, a]) => h`<section class="sec" style="margin-top:18px"><header><h2>${{ 冷藏: '冷藏室', 冷凍: '冷凍室', 乾貨: '乾貨櫃', 調味: '調味架', 剩菜: '剩菜區' }[z]}</h2></header>${a.length ? h`<div class="foods">${a.sort((p, q) => (p.exp || '9') < (q.exp || '9') ? -1 : 1).map(f => h`<button class="food" data-a="fitem:${f.id}">${f.ph ? pimg(f.ph) : img('f_' + fkey(f.n))}<b>${f.n}</b><span class="num">${nq(f.q, f.u)}</span><br>${expTag(f.exp)}</button>`)}</div>` : h`<p class="lead">這裡是空的。</p>`}</section>`)}
-  ${sec('這個月', h`<div class="card"><div class="facts" style="margin:0"><div style="background:var(--bg)"><span>買進</span><b>${c('買')} 次</b></div><div style="background:var(--bg)"><span>用掉</span><b>${c('用')} 次</b></div><div style="background:var(--bg)"><span>丟棄</span><b>${c('丟')} 次</b></div></div><label class="fld"><span>效期前幾天提醒</span><select class="in" data-c="fwarn">${[1, 2, 3, 5, 7].map(n => h`<option value="${n}" ${DB.pref('warn', 3) === n ? new Raw('selected') : ''}>${n} 天</option>`)}</select></label><div class="btns"><button class="btn s sm" data-a="fshare">${ic('copy')}複製庫存給家人</button></div></div>`)}`;
+const Fz=(()=>{
+  const labels={冷藏:'冷藏室',冷凍:'冷凍室',乾貨:'乾貨櫃',調味:'調味架',剩菜:'剩菜區',其他:'其他位置'};
+  const text=new WeakMap();
+  let snapshot=null;
+  const zone=f=>ZONE.includes(f.z)?f.z:'其他';
+  function searchable(row){
+    const key=[row.n,row.brand,row.spec,row.z,row.buy,row.exp].join('•');
+    let v=text.get(row);
+    if(v?.key!==key){
+      const d=Pantry.find(row.n);
+      const aliases=d?[d.n,d.en,d.ja,d.ko,...d.alias,d.cat,d.kind]:[];
+      text.set(row,v={key,find:Pantry.key([key,...aliases].join('•'))})
+    }
+    return v.find
+  }
+  function card(f){
+    const d=!f.ph&&Pantry.find(f.n);
+    return h`<button class="food" data-a="fitem:${f.id}">${f.ph?pimg(f.ph):d?greenhouse(d):img('f_'+fkey(f.n))}
+      <b>${f.n}</b><span class="num">${nq(f.q,f.u)}</span>
+      ${f.brand?h`<small>${f.brand}</small>`:''}
+      ${f.exp?h`<small>效期 ${f.exp.replaceAll('-','.')}</small>`:''}
+      ${f.q>0?expTag(f.exp,true):h`<span class="tag">已用完</span>`}</button>`
+  }
+  const sorted=(a,b)=>String(a.exp||'9').localeCompare(String(b.exp||'9'))||String(b.buy||'').localeCompare(String(a.buy||''));
+  return {
+    z:'',q:'',warn:false,epoch:0,
+    clear(){this.q='';this.warn=false;this.z='';this.anchor='';this.epoch++;snapshot=null},
+    reveal(id){
+      if(!this.list().some(x=>x.id===id))this.clear();
+      this.anchor=id
+    },
+    groups(){
+      const index=fridgeIndex();
+      if(snapshot?.index===index&&snapshot.query===this.q&&snapshot.warn===this.warn)return snapshot.groups;
+      const terms=this.q.split(/\s+/).map(Pantry.key).filter(Boolean);
+      const groups=new Map(ZONE.map(z=>[z,[]]));
+      for(const x of this.warn?index.warnings:index.rows){
+        if(terms.length){
+          const value=searchable(x);
+          if(!terms.every(t=>value.includes(t)))continue
+        }
+        const z=zone(x);
+        if(!groups.has(z))groups.set(z,[]);
+        groups.get(z).push(x)
+      }
+      for(const batch of groups.values())batch.sort(sorted);
+      snapshot={index,query:this.q,warn:this.warn,groups:[...groups],lists:new Map()};
+      return snapshot.groups
+    },
+    list(selected=this.groups()){
+      const cache=snapshot?.groups===selected?snapshot.lists:null;
+      if(cache?.has(this.z))return cache.get(this.z);
+      const rows=selected.filter(([z])=>!this.z||z===this.z).flatMap(([,batch])=>batch);
+      if(this.warn&&!this.z)rows.sort(sorted);
+      cache?.set(this.z,rows);
+      return rows
+    },
+    filters(groups){
+      const n=groups.reduce((n,[,v])=>n+v.length,0);
+      return h`${chip('fzz:','全部 '+n,!this.z)}${groups.map(([z,x])=>chip('fzz:'+z,z+' '+x.length,this.z===z))}`
+    },
+    results(groups){
+      const rows=this.list(groups);
+      if(!rows.length){
+        const filtered=this.z||this.q||this.warn;
+        return h`<div class="fzEmpty">${img('g_k_fridge')}
+          <h2>${filtered?this.warn&&!this.z&&!this.q?'沒有待核對的食材':'找不到符合的食材':'冰箱還是空的'}</h2>
+          ${filtered?btn('fzClear','清除篩選','s sm'):btn('fnew','加入第一樣食材','s sm','plus')}</div>`
+      }
+      const page=BluuCatalog.slice('stock',rows,[this.z,this.warn,this.epoch],this.anchor);
+      this.anchor='';
+      const batches=new Map();
+      for(const f of page.list){
+        const k=this.warn?'核對標示效期':labels[zone(f)];
+        if(!batches.has(k))batches.set(k,[]);
+        batches.get(k).push(f)
+      }
+      return h`${page.pager('top')}${[...batches].map(([k,v])=>h`<section class="sec">
+        <header><h2>${k}</h2></header><div class="foods">${v.map(card)}</div></section>`)}
+        ${page.pager('bottom')}`
+    },
+    align(){
+      if(!this.z)return;
+      const filter=$('#fzZones'),selected=filter?.querySelector('[aria-pressed=true]');
+      if(selected&&filter.scrollWidth>filter.clientWidth){
+        const a=filter.getBoundingClientRect(),b=selected.getBoundingClientRect();
+        if(b.right>a.right||b.left<a.left)filter.scrollLeft+=b.left-a.left-(a.width-b.width)/2
+      }
+    },
+    refresh(){
+      const target=$('#fzResults'),filter=$('#fzZones');if(!target||!filter)return;
+      const groups=this.groups(),focus=document.activeElement,cmd=filter.contains(focus)&&focus.dataset.a;
+      const previous=filter.children;
+      const zones=['',...groups.map(([z])=>z)];
+      if(previous.length===zones.length&&zones.every((z,i)=>previous[i].dataset.a==='fzz:'+z)){
+        const total=groups.reduce((a,[,x])=>a+x.length,0);
+        for(let i=0;i<zones.length;i++){
+          const b=previous[i],label=(zones[i]||'全部')+' '+(i?groups[i-1][1].length:total);
+          if(b.textContent!==label)b.textContent=label;
+          const active=String(zones[i]===this.z);
+          if(b.getAttribute('aria-pressed')!==active)b.setAttribute('aria-pressed',active)
+        }
+      }else filter.innerHTML=val(this.filters(groups));
+      target.innerHTML=val(this.results(groups));
+      $('#fzWarn').setAttribute('aria-pressed',String(this.warn));
+      const el=filter.querySelector('[aria-pressed=true]');
+      if(el&&cmd){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest',inline:'nearest'})}
+      fillPhotos()
+    }
+  }
+})();
+PAGES['kitchen-fridge']=()=>{
+  const month=today().slice(0,7),counts={買:0,用:0,丟:0};
+  for(const x of DB.all('flow'))if(x.d?.startsWith(month)&&Object.hasOwn(counts,x.k))counts[x.k]++;
+  const groups=Fz.groups(),due=fridgeIndex().warnings.length;
+  return h`<div class="fzPage">
+   ${back('bk:kitchen','廚房')}<div class="marketSpread"><h1>我的冰箱</h1><div class="stockModes">
+   ${!Life.noGL?h`<button class="back" data-a="shelfOpen">${ic('produceCube')}立體冰箱</button>`:''}
+   <button class="back" data-a="ingredients">${ic('book')}食材大全</button></div></div>
+   <div class="btns fzActions">${btn('fnew','新增食材','','plus')}${btn('usefridge','依庫存找食譜','s')}</div>
+   <div class="fzRow"><label class="apFind">${ic('search')}<input type="search" aria-label="搜尋冰箱食材、品牌或日期" autocomplete="off" placeholder="食材或品牌" data-i="fzSearch" value="${Fz.q}"></label>
+    <button class="chip" id="fzWarn" data-a="fzWarn" aria-pressed="${Fz.warn}">${ic('bell')}效期 ${due}</button></div>
+   <div id="fzZones" class="chips x" role="group" aria-label="存放位置">${Fz.filters(groups)}</div>
+   <div id="fzResults">${Fz.results(groups)}</div>
+   <section class="sec"><header><h2>這個月</h2><button class="more" data-a="fshare">${ic('copy')}複製庫存</button></header>
+   <div class="facts">${Object.entries(counts).map(([k,n])=>h`<div><span>${{買:'買進',用:'用掉',丟:'丟棄'}[k]}</span><b>${n} 次</b></div>`)}</div>
+   <label class="fld fzAhead"><span>效期前幾天提醒</span><select class="in" data-c="fwarn">${[1,2,3,5,7].map(n=>h`<option value="${n}" ${DB.pref('warn',3)===n?new Raw('selected'):''}>${n} 天</option>`)}</select></label></section>
+   </div>`
 };
-ACTS.fzz = z => { Fz.z = typeof z === 'string' ? z : ''; UI.render(); }; ACTS.fwarn = v => { DB.setPref('warn', +v); };
-ACTS.fshare = async () => { const t = ZONE.map(z => { const a = DB.all('fridge').filter(f => f.z === z); return a.length ? z + '：' + a.map(f => f.n + ' ' + nq(f.q, f.u) + (f.exp ? '（標示效期 ' + mdOf(f.exp) + '）' : '')).join('、') : ''; }).filter(Boolean).join('\n'); toast(await copyText('家裡的冰箱 ' + mdOf(today()) + '\n' + t) ? '複製好了，貼給家人就行' : '這裡不能複製'); };
+ACTS.fzz=z=>{Fz.z=typeof z==='string'?z:'';Fz.refresh()};
+ACTS.fzSearch=q=>{Fz.q=q;Fz.epoch++;Fz.refresh()};
+ACTS.fzWarn=()=>{Fz.warn=!Fz.warn;Fz.refresh()};
+ACTS.fzClear=()=>{Fz.clear();const f=$('[data-i=fzSearch]');f.value='';Fz.refresh();f.focus({preventScroll:true})};
+ACTS.fzDue=()=>{Fz.clear();Fz.warn=true;UI.go('kitchen','fridge')};
+ACTS.fwarn=v=>{DB.setPref('warn',+v)};
+ACTS.fshare=()=>{
+  const all=Fz.list();
+  if(!all.length)return toast('沒有符合的庫存');
+  const rows=all.map(f=>[f.z,f.n,nq(f.q,f.u),f.exp].filter(Boolean).join(' · '));
+  const text=['家裡的冰箱 '+today(),...rows].join('\n');
+  Sheet.open({title:'複製庫存',protected:true,body:()=>h`<p class="note">${Fz.z||Fz.q||Fz.warn?'符合篩選':'全部庫存'} · ${rows.length} 項</p>
+    <textarea class="in fzText" aria-label="庫存預覽" rows="9" readonly>${text}</textarea>`,
+    foot:()=>btn('fzCopy','複製文字','wide','copy'),stockText:text})
+};
+ACTS.fzCopy=async()=>{
+ const o=Sheet.top();if(!o?.stockText)return;
+ const ok=await copyText(o.stockText);if(Sheet.top()!==o)return;
+ if(ok){Sheet.close();toast('已複製庫存')}else{$('.fzText')?.select();toast('請手動複製')}
+};
+
 const foodFlow=(k,n,q,u,meta={})=>{
   const id=uid('w');
   return ['flow/'+id,{id,d:today(),k,n,q,u,at:Date.now(),...meta}]
@@ -1089,7 +1410,10 @@ ACTS.fsave=(v,id)=>{
   else f.batch=key;
   const changes=[['fridge/'+key,f]];
   if(!prev&&q>0)changes.push(foodFlow('買',n,q,u,{batch:key,d:v.buy||today(),note:f.note}));
-  if(saveStock(changes,id?'編輯食材':'新增食材',id?'食材已更新':'已放入冰箱')){Sheet.closeAll();UI.render()}
+  if(saveStock(changes,id?'編輯食材':'新增食材',id?'食材已更新':'已放入冰箱')){
+    if(!prev&&UI.tab==='kitchen'&&UI.sub==='fridge')Fz.reveal(key);
+    Sheet.closeAll();UI.render()
+  }
 };
 ACTS.fitem = id => { const f = DB.get('fridge', id); if (!f) return; const st = /g|mL|ml/.test(f.u) && f.q > 20 ? 50 : 1; Sheet.open({ title: f.n, live: 1, stockView:true, tools: () => icoBtn('fedit:' + id, 'edit', '編輯'), body: () => { const f = DB.get('fridge', id); if (!f) return ''; const R1 = allRecipes().filter(r => !avoid(r).length && r.ing.some(i => ingredientKey(i.n) === ingredientKey(f.n))).sort((a, b) => haveN(b) / needs(b).length - haveN(a) / needs(a).length).slice(0, 4); return h`<div class="hero" style="padding:12px">${f.ph ? pimg(f.ph) : h`<span style="width:150px">${img('f_' + fkey(f.n))}</span>`}</div><div class="row" style="justify-content:center;margin-top:14px"><div class="step">${icoBtn(`fadj:${id}:${-st}`, 'minus', '減少')}<b style="min-width:110px" class="num">${nq(f.q, f.u)}</b>${icoBtn(`fadj:${id}:${st}`, 'plus', '增加')}</div></div><div class="row" style="justify-content:center;margin-top:12px"><span class="tag">${f.z}</span>${f.exp ? h`<span class="tag w num">標示效期 ${mdOf(f.exp)}</span>` : ''}${expTag(f.exp)}${f.open ? h`<span class="tag w num">${mdOf(f.open)} 開封</span>` : ''}</div>${f.note ? h`<p style="text-align:center;margin-top:10px">${f.note}</p>` : ''}${Market.fromStock(f)}${R1.length ? h`<h3 style="margin:22px 0 10px">可以做</h3><div class="grid2">${R1.map(recCard)}</div>` : ''}`; }, foot: () => h`<button class="btn s fit" data-a="fout:${id}:丟">丟掉了</button><button class="btn s fit" data-a="f2s:${id}">再買</button><button class="btn" data-a="fout:${id}:用">用完了</button>` }); };
 ACTS.fadj=(id,d)=>{
@@ -1266,25 +1590,26 @@ ACTS.clt = v => { Cl.t = v || '18:30'; UI.render(); }; ACTS.cla = v => { if (v &
 
 const Cook = {
   on: false, r: null, i: 0, sv: 2, ck: {}, tm: [], vo: false, big: false, lock: null,
-  start(r) { Object.assign(Cook, { on:true,r,i:-1,photos:{},od:true,ot:false,review:null,un:{},meal:null,saving:false, sv: K.sv[r.id] || r.sv, ck: {}, vo: DB.pref('cvo', false), ph: '' }); Voice.on = true; Sheet.closeAll(true); document.body.classList.add('full', 'mode-cook'); try { history.pushState({ cook: 1 }, ''); } catch (e) { } scrollTo(0, 0); Stage.tools = Cook.stage; Stage.drawTools(); Stage.wake(true); Snd.music('cook'); clearInterval(Cook.iv); Cook.iv = setInterval(Cook.tick, 250); if(Stage.ok)Brain.cook('ck_take'); Cook.draw(); },
+  start(r) { Object.assign(Cook, { on:true,r,i:-1,photos:{},od:true,ot:false,review:null,un:{},meal:null,saving:false, sv: K.sv[r.id] || r.sv, ck: {}, vo: DB.pref('cvo', false), ph: '' }); Voice.on = true; Sheet.closeAll(true); document.body.classList.add('full', 'mode-cook'); try { history.pushState({ cook: 1 }, ''); } catch (e) { } scrollTo(0, 0); Stage.tools = Cook.stage; Stage.drawTools(); Stage.wake(true); Snd.music('cook'); BluuCooking.timer.tick(); if(Stage.ok)Brain.cook('ck_take'); Cook.draw(); },
   stage() { return h`<div class="stagetop">${icoBtn('kquit', 'x', '離開')}<b>${Cook.r.n}</b></div>`; },
   go(d) { const n = Cook.i + d; if (n < -1) return; Cook.i = n; Voice.stop(); if (n >= Cook.r.steps.length) { if(Stage.ok)Brain.cook('ck_plate', { dish: dishProp(Cook.r) }); Snd.play('done'); } else if (n < 0) {if(Stage.ok) Brain.cook('ck_take');} else { const s = Cook.r.steps[n]; if(Stage.ok)Brain.cook(ACT[s.a], { dish: dishProp(Cook.r) }); if (Cook.vo) Voice.say(s.t); } Cook.draw(); scrollTo(0, 0); },
-  draw() { if (!Cook.on) return; $('#page').innerHTML = val(Cook.ui()); fillPhotos(); },
+  draw() { if (!Cook.on) return; $('#page').innerHTML = val(Cook.ui()); fillPhotos(); BluuCooking.timer.arm(); },
   ui() {
-    const r = Cook.r, n = r.steps.length, sq = scaleQ(r, Cook.sv), T = h`<div class="timers">${Cook.tm.map((t, k) => h`<div class="tm num ${t.end ? 'end' : ''}"><span>${t.n} <span data-tm="${k}">${Cook.fmt(t)}</span></span>${icoBtn('ktx:' + k, 'x', '關掉計時器')}</div>`)}</div>`;
-    if (Cook.i < 0) return h`<h1>先把食材準備好</h1><p class="lead">${Cook.sv} 人份。開始前先洗手，準備好隔熱手套。</p><div class="card" style="padding:4px 14px;margin-top:14px">${r.ing.map((x, i) => h`<button class="ck" role="checkbox" aria-checked="${Cook.ck[i] ? 'true' : 'false'}" data-a="kck:${i}" style="min-height:56px;border-bottom:1px solid var(--line)"><i>${ic('check')}</i><span style="width:38px">${img('f_' + fkey(x.n))}</span><b class="grow tx">${x.n}</b><span class="num">${sq(x)}</span></button>`)}</div><div class="btns"><button class="btn" data-a="kgo:1">開始第一步</button></div>`;
+    const r = Cook.r, n = r.steps.length, sq = scaleQ(r, Cook.sv), T = BluuCooking.timer.strip();
+    if (Cook.i < 0) return h`${T}<h1>先把食材準備好</h1><p class="lead">${Cook.sv} 人份。開始前先洗手，準備好隔熱手套。</p><div class="card" style="padding:4px 14px;margin-top:14px">${r.ing.map((x, i) => h`<button class="ck" role="checkbox" aria-checked="${Cook.ck[i] ? 'true' : 'false'}" data-a="kck:${i}" style="min-height:56px;border-bottom:1px solid var(--line)"><i>${ic('check')}</i><span style="width:38px">${img('f_' + fkey(x.n))}</span><b class="grow tx">${x.n}</b><span class="num">${sq(x)}</span></button>`)}</div><div class="btns"><button class="btn" data-a="kgo:1">開始第一步</button></div>`;
     if (Cook.i >= n) return h`${T}${BluuKitchen.review()}`;
     const s = r.steps[Cook.i], rel = r.ing.filter(x => { const k = x.n.replace(/^(去骨|帶骨|乾|罐頭|冷凍|嫩|板)/, ''), q = k.replace(/(塊|片|絲|排|丁|末)$/, ''); return s.t.includes(x.n) || s.t.includes(k.slice(0, 3)) || (q.length > 1 && s.t.includes(q)); });
     return h`<div class="pbar" aria-hidden="true">${r.steps.map((_, i) => h`<i style="--p:${i <= Cook.i ? 100 : 0}%"></i>`)}</div><p class="note num">步驟 ${Cook.i + 1} / ${n}・${ACTN[s.a]}</p><h1 class="sr">步驟 ${Cook.i + 1}</h1><p class="cookt" style="${Cook.big ? 'font-size:31px;line-height:1.6' : ''}" aria-live="polite">${s.t}</p>${rel.length ? h`<div class="row" style="margin-top:12px">${rel.map(x => h`<span class="tag w num" style="font-size:14.5px;padding:4px 12px">${x.n} ${sq(x)}</span>`)}</div>` : ''}${T}${s.m ? h`<div class="row" style="margin-top:12px"><button class="btn s" data-a="ktm:${s.m}">${ic('timer')}計時 ${s.m >= 60 ? s.m / 60 + ' 小時' : s.m + ' 分鐘'}</button></div>` : ''}<div class="btns"><button class="btn s fit" data-a="kgo:-1" aria-label="上一步">${ic('left')}</button><button class="btn" data-a="kgo:1">${Cook.i === n - 1 ? '完成' : '下一步'}</button></div><div class="row" style="justify-content:center;margin-top:10px"><button class="cbtn" data-a="kvo" aria-pressed="${Cook.vo ? 'true' : 'false'}">${ic('voice')}朗讀</button><button class="cbtn" data-a="kbig" aria-pressed="${Cook.big ? 'true' : 'false'}">${ic('text')}大字</button><button class="cbtn" data-a="ktadd">${ic('timer')}計時器</button><button class="cbtn" data-a="kings">${ic('list')}食材</button>${Mic.d ? h`<button class="cbtn" data-a="kmic" aria-pressed="${Mic.live ? 'true' : 'false'}">${ic('mic')}聲控</button>` : ''}</div>`;
   },
   use() { return BluuKitchen.usage().uses; },
-  fmt(t) { const s = Math.max(0, Math.ceil((t.at - Date.now()) / 1000)); return t.end ? '時間到' : Math.floor(s / 60) + ':' + pad2(s % 60); },
-  add(m, n) { Cook.tm.push({ n: n || (Cook.i >= 0 && Cook.r.steps[Cook.i] ? '步驟 ' + (Cook.i + 1) : '計時'), at: Date.now() + m * 60000 }); Snd.play('tick'); Cook.draw(); },
-  tick() { let ch = false; Cook.tm.forEach((t, k) => { if (!t.end && Date.now() >= t.at) { t.end = 1; ch = true; Snd.play('ding'); setTimeout(() => Snd.play('ding'), 1500); if (Cook.on) Voice.say(t.n + '的時間到了。', { force: 1 }); else toast(t.n + '的時間到了'); } const e = $(`[data-tm="${k}"]`); if (e) e.textContent = Cook.fmt(t); }); if (ch) Cook.draw(); },
-  close(complete=false) { if(!complete)BluuResume.remember();if(Cook.photos){Cook.photos.closed=true;if(Cook.photos.pending&&(!complete||Cook.od===false&&Cook.ot!==true))Photo.del(Cook.photos.pending)} Cook.on = false; if (!Cook.tm.some(t => !t.end)) { clearInterval(Cook.iv); Cook.tm = []; } Voice.stop(); Mic.stop(); Stage.wake(false); Stage.tools = null; Stage.drawTools(); document.body.classList.remove('full', 'mode-cook'); Snd.music(Stage.bgm ? 'home' : null); if(Stage.ok)Brain.life('kitchen'); UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1}); }
+  add(m,n){return BluuCooking.timer.set(Math.round(m*60),n)},
+  close(complete=false) { if(!complete)BluuResume.remember();if(Cook.photos){Cook.photos.closed=true;if(Cook.photos.pending&&(!complete||Cook.od===false&&Cook.ot!==true))Photo.del(Cook.photos.pending)} Cook.on = false; Voice.stop(); Mic.stop(); Stage.wake(false); Stage.tools = null; Stage.drawTools(); document.body.classList.remove('full', 'mode-cook'); Snd.music(Stage.bgm ? 'home' : null); if(Stage.ok)Brain.life('kitchen'); UI.go(UI.tab,UI.sub,UI.arg,{hist:1,quiet:1}); }
 };
 ACTS.cook = id => { const r = id === 'tmp' ? Ch.r : getRecipe(id); if (r) { Cook.un = {}; Cook.start(r); } }; ACTS.kgo = d => Cook.go(+d); ACTS.kck = i => { Cook.ck[i] = !Cook.ck[i]; Cook.draw(); }; ACTS.kun = id => { Cook.un[id] = !Cook.un[id]; Cook.draw(); }; ACTS.kvo = () => { Cook.vo = !Cook.vo; DB.setPref('cvo', Cook.vo); if (Cook.vo) Voice.say(Cook.r.steps[Cook.i].t); else Voice.stop(); Cook.draw(); }; ACTS.kbig = () => { Cook.big = !Cook.big; Cook.draw(); };
-ACTS.ktm = m => Cook.add(+m); ACTS.ktx = k => { Cook.tm.splice(+k, 1); Cook.draw(); }; ACTS.ktadd = () => Sheet.open({ title: '新增計時器', body: () => h`<div class="chips">${[1, 3, 5, 8, 10, 15, 20, 30].map(m => h`<button class="chip" data-a="kt2:${m}">${m} 分鐘</button>`)}</div><form class="row no" data-s="kt3" style="margin-top:14px"><label class="grow"><span class="sr">分鐘</span><input class="in num" name="m" type="number" inputmode="decimal" min="0.1" step="any" placeholder="自己填分鐘數"></label><button class="btn sm">開始</button></form>` }); ACTS.kt2 = m => { Sheet.close(); Cook.add(+m); }; ACTS.kt3 = v => { if (+v.m > 0) { Sheet.close(); Cook.add(+v.m); } };
+ACTS.ktm=m=>Cook.add(+m);
+ACTS.kt2=m=>{Sheet.close();Cook.add(+m)};
+ACTS.kt3=v=>{if(+v.m>0){Sheet.close();Cook.add(+v.m)}};
+ACTS.ktx=k=>{if(Cook.tm[k])BluuCooking.timer.remove(Cook.tm[k].id)};
 ACTS.kings = () => Sheet.open({ title: '食材', body: () => h`<div class="card" style="padding:4px 14px">${Cook.r.ing.map(x => h`<div class="ingr">${img('f_' + fkey(x.n))}<b>${x.n}</b><em>${scaleQ(Cook.r, Cook.sv)(x)}</em></div>`)}</div>` });
 ACTS.kmic = () => { if (Mic.live) { Mic.stop(); return; } Mic.start((t, f) => { if (!f || !Cook.on) return; if (/下一步|下一個|好了|繼續/.test(t)) Cook.go(1); else if (/上一步|回去/.test(t)) Cook.go(-1); else if (/再念|再說|念一次|朗讀/.test(t)) Voice.say(Cook.r.steps[Cook.i].t, { force: 1 }); else if (/計時/.test(t)) Cook.add(+(t.match(/\d+/) || [Cook.r.steps[Cook.i].m || 3])[0]); }, () => Cook.draw()); };
 ACTS.kquit = () => { if(Cook.i>=0||Object.values(Cook.ck).some(Boolean))ask2('離開料理教室', BluuResume.enabled()&&Cook.r.id!=='tmp'?'保留步驟，計時器繼續走':'計時器繼續走，不保留進度','離開',()=>Cook.close(),'繼續做');else Cook.close() };
@@ -1307,10 +1632,67 @@ PAGES['kitchen-diary'] = () => {
   ${Object.keys(by).slice(0, 30).map(d => sec(`${mdOf(d)} 星期${wdOf(d)}`, h`<div class="grid2 rs">${by[d].map(x => h`<button class="rec" data-a="dyopen:${x.id}"><div class="pic">${x.ph ? pimg(x.ph, x.title) : img(x.img || mealImg(x.title))}</div><div class="tx"><b>${x.title}</b><span class="num">${x.time}・${x.meal}${DB.isDemo('diary', x.id) ? '・示範' : ''}</span></div></button>`)}</div>`, ['bdauto:' + d, '拼成一頁']))}
   ${L.length ? '' : h`<div style="display:grid;place-items:center;text-align:center;padding:24px">${img('s_book')}<p class="lead">還沒有收藏。吃到喜歡的，記一筆吧。</p></div>`}<p class="note" style="margin-top:18px">僅憑照片無法準確判斷份量和營養</p>`;
 };
-const dyForm = (x, id) => { dyForm.ph = x.ph || ''; Sheet.open({ title: id ? '編輯' : '記一餐', focus: '#dyt', body: () => h`<div id="dyph" class="bk">${x.ph ? pimg(x.ph) : ''}</div><div class="row" style="margin-top:10px"><label class="btn s sm">${ic('camera')}${x.ph ? '換照片' : '加照片'}<input class="sr" type="file" accept="image/*" data-c="dyp"></label></div><form data-s="dysave:${id || ''}" id="dyf"><label class="fld"><span>吃了什麼</span><input class="in" id="dyt" name="title" value="${x.title || ''}" maxlength="24" required></label><div class="g3"><label class="fld"><span>哪一餐</span><select class="in" name="meal">${['早餐', '午餐', '下午茶', '晚餐', '宵夜', '親手做', '外食'].map(m => h`<option ${m === x.meal ? new Raw('selected') : ''}>${m}</option>`)}</select></label><label class="fld"><span>日期</span><input class="in" type="date" name="d" value="${x.d || today()}"></label><label class="fld"><span>時間</span><input class="in" type="time" name="time" value="${x.time || nowHM()}"></label></div><label class="fld"><span>想記住的事</span><textarea class="in" name="note" maxlength="200" placeholder="和誰吃、什麼味道">${x.note || ''}</textarea></label></form>`, after: fillPhotos, foot: () => h`${id ? h`<button class="btn s fit" data-a="dydel:${id}">刪除</button>` : ''}<button class="btn" data-a="sub:dyf">存起來</button>` }); };
-ACTS.dynew = () => dyForm({}); ACTS.dyopen = id => dyForm(DB.get('diary', id), id); ACTS.dyp = async f => { if (!f || !f[0]) return; try { dyForm.ph = await Photo.add(f[0]); $('#dyph').innerHTML = val(h`<img src="${await Photo.load(dyForm.ph)}" alt="餐點照片">`); } catch (e) { toast('照片無法讀取或儲存，請確認檔案與可用空間'); } };
-ACTS.dysave = (v, id) => { if (!v.title.trim()) return; DB.put('diary', id || uid('d'), { ...DB.get('diary',id),title: v.title.trim(), meal: v.meal, d: v.d || today(), time: v.time || '12:00', note: v.note.trim(), ph: dyForm.ph, img: mealImg(v.title.trim()) }); Sheet.close(); toast('收藏了'); if (window.Stage) Stage.react('h_diary', '寫進手帳了。'); }; ACTS.dydel = id => { const x = DB.get('diary', id); DB.del('diary', id); Sheet.close(); toast('刪除了', ['復原', () => DB.put('diary', id, x)]); };
-
+const dyForm=(x,id='')=>{
+ if(!x)return toast('這筆餐點已移除');
+ const K=BluuKit;
+ const o={protected:true,kind:'diary',id,old:id?x:null,ph:x.ph||'',title:id?'編輯餐點':'記一餐',
+   body:()=>h`<div id="dyph" class="bk">${o.ph?pimg(o.ph):''}</div>
+    <div class="row" style="margin-top:10px"><label class="btn s sm">${ic('camera')}${o.ph?'換照片':'加照片'}
+      <input class="sr" type="file" accept="image/*" data-c="dyp"></label>
+      <button class="btn g sm" type="button" data-a="dyClear" ${o.ph?'':new Raw('hidden')}>移除照片</button>
+    </div>
+    <form data-s="dysave:${id}" id="dyf">
+     ${K.input('title','吃了什麼',x.title,'text',{req:true,maxlength:24})}
+     ${K.select('meal','哪一餐',['早餐','午餐','下午茶','晚餐','宵夜','親手做','外食'],x.meal)}
+     ${K.group(K.input('d','日期',x.d||today(),'date',{req:true}),K.input('time','時間',x.time||nowHM(),'time',{req:true}))}
+     ${K.area('note','想記住的事',x.note,'和誰吃、什麼味道',200,3)}
+    </form>`,
+   focus:'#dyf [name=title]',after:()=>{const el=$('#dyf [name=title]');el.id='dyt';fillPhotos()},
+   foot:()=>h`${id?btn('dydel:'+id,'刪除','s fit'):''}${btn('sub:dyf','確認儲存','','check')}`,
+   onClose(){o.closed=true;if(o.pending&&!o.saved)Photo.del(o.pending)}
+ };
+ Sheet.open(o)
+};
+ACTS.dynew=()=>dyForm({d:Sheet.top()?.logDate});
+ACTS.dyopen=id=>dyForm(DB.get('diary',id),id);
+ACTS.dyp=files=>{
+ const o=Sheet.top();
+ if(o?.kind!=='diary')return;
+ return draftPhoto(files,o,url=>{
+    if(Sheet.top()!==o)return;
+    $('#dyph').innerHTML=val(h`<img src="${url}" alt="餐點照片">`);
+    $('[data-a="dyClear"]').hidden=false
+ })
+};
+ACTS.dyClear=()=>{
+ const o=Sheet.top();if(o?.kind!=='diary')return;
+ o.job=null;
+ if(o.pending)Photo.del(o.pending);
+ o.ph=o.pending='';
+ $('#dyph').replaceChildren();$('[data-a="dyClear"]').hidden=true
+};
+function diaryDraft(id){
+ const o=Sheet.top();
+ if(o?.kind!=='diary'||id!==o.id)return;
+ if(o.job){toast('正在讀取照片');return}
+ if(id&&o.old!==DB.get('diary',id)){toast('紀錄已變更，請重新開啟');return}
+ return o
+}
+ACTS.dysave=(v,id)=>{
+ const o=diaryDraft(id);if(!o)return;
+ const title=v.title.trim();
+ if(!title||!BluuTravel.date(v.d)||!BluuTravel.time(v.time))return toast('請確認餐點與時間');
+ const key=id||uid('d');
+ const entry={...o.old,id:key,title,meal:v.meal,d:v.d,time:v.time,note:v.note.trim(),ph:o.ph,img:mealImg(title)};
+ if(!DB.commit([['diary/'+key,entry]],{title:o.title,toast:'已收進美食手帳'}))return toast('尚未儲存，請核對可用空間');
+ o.saved=true;Sheet.close();BluuLife.changeScreen(v.d);
+ if(window.Stage)Stage.react('h_diary','寫進手帳了。')
+};
+ACTS.dydel=id=>{
+ if(!id||!diaryDraft(id))return;
+ if(!DB.commit([['diary/'+id,null]],{title:'刪除餐點',toast:'已刪除餐點'}))return toast('未能刪除，請確認儲存空間');
+ Sheet.close()
+};
 /* —— 畫手帳 —— */
 const Board = {
   im: {}, paper(x, p) {
@@ -1431,15 +1813,24 @@ const Stage = window.Stage = {
     // orientation, controls and actual animation requests resume it.
     const wake=()=>{if(Stage.ok&&(W.lowP||Brain.reduce||!Stage.running))Stage.schedule()};
     for(const ev of ['pointerdown','pointerup','wheel','keydown','resize'])addEventListener(ev,wake,{capture:true,passive:true});
+    // A screen reader or keyboard can activate a control without a pointer.
+    for(const ev of ['click','change','input'])addEventListener(ev,()=>{
+      if(Stage.ok&&!Stage.running&&(Player.on||window.BluuShowcase?.live||window.Album?.live))Stage.schedule()
+    },{capture:true,passive:true});
     stage.addEventListener('pointermove',e=>{if(e.buttons)wake()},{passive:true});
     // Only re-check when the sheet stack swaps its contents. No input or
     // per-frame layout reads. A confirmation above an editor also pauses.
     const modal=$('#modal');
     const syncForm=()=>{
       const pause=!!modal.querySelector('form')||Sheet.st.some(o=>o.copy?.localName==='form');
-      if(pause===Stage.formOpen)return;
-      Stage.formOpen=pause;
-      if(!pause)Stage.schedule();
+      const covered=Sheet.st.some(o=>o.stagePause);
+      if(pause===Stage.formOpen&&covered===Stage.reading)return;
+      Stage.formOpen=pause;Stage.reading=covered;
+      if(window.BluuCooking?.active){
+        BluuCooking.lastClock=null;
+        if(covered)window.KitchenFoley?.reset()
+      }
+      if(!covered)Stage.schedule();
     };
     syncForm();
     new MutationObserver(syncForm).observe(modal,{childList:true});
@@ -1447,7 +1838,7 @@ const Stage = window.Stage = {
     Stage.schedule()
   },
   visible(){
-    if(document.hidden||window.BluuShell?.covered)return false;
+    if(document.hidden||window.BluuShell?.covered||Stage.reading)return false;
     if(Player.on||Cook.on||document.body.classList.contains('full'))return true;
     if(Stage.formOpen&&(UI.tab==='travel'||UI.tab==='home'||UI.tab==='ask'||UI.tab==='sleep'))return false;
     return !document.body.classList.contains('noScene')&&
@@ -1499,11 +1890,14 @@ const Stage = window.Stage = {
        (!Brain.cur||Brain.cur.p<=1||ts>Stage.until+4500)){
       Stage.running=false;return
     }
+    // A paused lesson or a settled turntable has no work. Resume on explicit
+    // invalidation, not by polling from requestAnimationFrame indefinitely.
+    if((Player.on&&Player.phase==='pause')||Stage.hold||window.BluuShowcase?.live?.idle?.()||
+       (W.frames>Stage.openFrame&&window.Album?.live&&Album.idle?.())){
+      Stage.running=false;Stage.last=ts;Stage.tms=Stage.tn=0;return
+    }
     requestAnimationFrame(Stage.loop);
     const gap=ts-Stage.last;
-    if((Player.on&&Player.phase==='pause')||Stage.hold||window.BluuShowcase?.live?.idle?.()){
-      Stage.last=ts;Stage.tms=Stage.tn=0;return
-    }
     // No per-frame layout reads. Keep interactive teaching and player
     // clocks independent from the idle character's visual update rate.
     const calm=Brain.reduce||W.lowP||Stage.tier===3;

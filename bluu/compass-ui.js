@@ -159,24 +159,31 @@ const BluuKit=window.BluuKit=(()=>{
  // Keep whole labels visible, even with expanded text or a resized split view.
  let sectionObserver;
  function fitSections(){
-   sectionObserver?.disconnect();
+   if(sectionObserver){sectionObserver.disconnect();sectionObserver=null}
+   if(UI.tab!=='travel'&&UI.tab!=='dossier')return;
    const box=$('#page .bkRack'),row=box?.children[1];if(!row?.firstElementChild)return;
    const buttons=[...row.children];
    const chars=Math.max(3,...buttons.map(el=>Array.from(el.textContent.trim()).length));
+   const pos=buttons.findIndex(el=>el.getAttribute('aria-pressed')==='true');
+   let lastWidth=0,lastEm=0;
    const mark=()=>{
-     box.firstElementChild.disabled=row.scrollLeft<=1;
-     box.lastElementChild.disabled=row.scrollLeft+row.clientWidth>=row.scrollWidth-1
+     const left=row.scrollLeft,begin=left<=1,end=left+row.clientWidth>=row.scrollWidth-1;
+     if(box.firstElementChild.disabled!==begin)box.firstElementChild.disabled=begin;
+     if(box.lastElementChild.disabled!==end)box.lastElementChild.disabled=end
    };
    const fit=()=>{
      if(!row.isConnected)return;
      const width=row.clientWidth;if(!width)return;
      const em=Math.max(15,parseFloat(getComputedStyle(buttons[0]).fontSize)||16);
+     if(lastWidth===width&&lastEm===em)return;
+     lastWidth=width;lastEm=em;
      const count=Math.max(1,Math.min(buttons.length,Math.floor((width+5)/((chars+.6)*em+10))));
      row.style.setProperty('--shown',String(count));
      row.classList.toggle('withIcons',(width+5)/count>(chars+1.3)*Math.max(17,em)+27);
-     const pos=buttons.findIndex(el=>el.ariaPressed==='true');
-     row.scrollLeft=Math.max(0,pos-Math.floor((count-1)/2))*(width+5)/count;
-     mark()
+     const start=Math.max(0,Math.min(buttons.length-count,pos-Math.floor((count-1)/2)));
+     if(start||row.scrollLeft)row.scrollLeft=start*(width+5)/count;
+     box.firstElementChild.disabled=start===0;
+     box.lastElementChild.disabled=start+count>=buttons.length
    };
    row.addEventListener('scroll',mark,{passive:true});
    if(window.ResizeObserver){sectionObserver=new ResizeObserver(fit);sectionObserver.observe(row)}

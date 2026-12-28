@@ -25,8 +25,8 @@ const BluuCodes=window.BluuCodes=(()=>{
  ACTS.bkCopyCode=()=>{const d=Sheet.top();if(d?.code)copy(d.code)};
  ACTS.bkSaveCode=()=>{const d=Sheet.top();if(d?.code)$('#modal .bkQR')?.toBlob(b=>{if(b)saveLocal(d.label+'.png',b)})};
  async function decode(img,barcode=false,wide=false){
-  if(barcode&&window.BarcodeDetector)try{
-    const read=await new BarcodeDetector().detect(img);
+  if(window.BarcodeDetector)try{
+    const read=await new BarcodeDetector(barcode?{}:{formats:['qr_code']}).detect(img);
     const r=read.find(x=>typeof x.rawValue==='string'&&x.rawValue.length>0);
     if(r)return r.rawValue
   }catch{}
@@ -36,9 +36,14 @@ const BluuCodes=window.BluuCodes=(()=>{
   const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(w*scale));cv.height=Math.max(1,Math.round(h*scale));
   const c=cv.getContext('2d',{willReadFrequently:true});c.drawImage(img,0,0,cv.width,cv.height);
   const pixels=c.getImageData(0,0,cv.width,cv.height);
-  let found;
+  let found,linearTried=false;
+  if(typeof jsQR!=='function'){
+    if(barcode){linearTried=true;if((found=linear(pixels)))return found}
+    try{await window.BluuPacks?.load('scanner')}
+    catch{throw Error('掃碼工具未載入，請連線重試')}
+  }
   try{found=jsQR(pixels.data,cv.width,cv.height,{inversionAttempts:'dontInvert'})?.data}catch{}
-  if(!found&&barcode)found=linear(pixels);
+  if(!found&&barcode&&!linearTried)found=linear(pixels);
   return found||''
  }
  const L=['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
@@ -116,7 +121,15 @@ const BluuCodes=window.BluuCodes=(()=>{
    };
    const tick=async()=>{
      if(!stream||o!==Sheet.top())return;
-     try{const code=await decode($('#blCodeVideo'),barcode);if(code&&show(code))return}catch{}
+     const current=stream;
+     try{
+        const code=await decode($('#blCodeVideo'),barcode);
+        if(stream!==current)return;
+        if(code&&show(code))return
+     }catch(e){
+        if(stream!==current)return;
+        if(typeof jsQR!=='function'){clear();if(o===Sheet.top())msg(e.message);return}
+     }
      if(stream)timer=setTimeout(tick,270)
    };
    const hidden=()=>{if(document.hidden){clear();msg('已暫停鏡頭。可以再按一次開始。')}};

@@ -47,16 +47,29 @@ const TableToys=window.TableToys=(()=>{
  }
  function placedLabel(slot){
    const r=keys.get(slot),n=BluuBook.byId.get(placedKey(slot))?.name;
-   return !n?'空位':r?.study?n+' · '+HarvestCuts.table[r.ingredient][r.study===1?'section':'slice']:n
+   return !n?'空位':r?.study?n+' · '+window.BluuCutGuide.table[r.ingredient][r.study===1?'section':'slice']:n
  }
  function model(e,study=0){
    return e.ingredient?'harvest_'+e.ingredient+(study?'_'+study:''):e.model
  }
  // A capped mesh cache means a model placed on a shelf can be evicted
  // during browsing. Reacquire it on demand, including after offline reload.
+ let pendingPlate=false,retryAfter=0;
  function ensure(slot){
    if(!slot||BluuStudio.items.has(slot))return;
    const spec=keys.get(slot);
+   // A saved prop can be in the room before the first visit to the gallery.
+   // Don't delay BLUU, interrupt the scene or retry on every animation frame.
+   if(spec&&window.BluuPacks&&!BluuPacks.ready('platter')){
+     if(!pendingPlate&&performance.now()>=retryAfter){
+       pendingPlate=true;
+       BluuPacks.load('platter').then(()=>Stage.schedule(),()=>{
+         retryAfter=performance.now()+60000;
+         addEventListener('online',()=>{retryAfter=0;Stage.schedule()},{once:true})
+       }).finally(()=>{pendingPlate=false})
+     }
+     return
+   }
    if(spec?.ingredient)Harvest.view(spec.ingredient,spec.study);
    else if(spec?.dish)CookClay.view(spec.dish)
  }
@@ -66,7 +79,7 @@ const TableToys=window.TableToys=(()=>{
  }
  function detail(e){
    if(!e.ingredient&&!e.theater)return '';
-   const m=e.ingredient&&HarvestCuts.table[e.ingredient];
+   const m=e.ingredient&&window.BluuCutGuide.table[e.ingredient];
    return h`<section class="tableItem">
      ${m&&!Life.noGL?h`<div class="shelfRail" role="group" aria-label="食材展示方式">${['原樣',m.section,m.slice].map((label,i)=>shelfTab('bookStudy:'+i,label,i===Album.study))}</div>
        <p class="bookDesc" id="bookCutNote">${note(e)}</p>`:''}
@@ -77,7 +90,7 @@ const TableToys=window.TableToys=(()=>{
    </section>`
  }
  function note(e){
-   const m=HarvestCuts.table[e.ingredient];
+   const m=window.BluuCutGuide.table[e.ingredient];
    return Album.study===2?m.cut:Album.study===1?m.hint:Pantry.get(e.ingredient).look+'。'
  }
  // Preserve the exact item, cut and previous album filter when taking a

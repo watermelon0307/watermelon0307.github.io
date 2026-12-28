@@ -12,11 +12,15 @@ const BluuJournal=window.BluuJournal=(()=>{
  };
  const work=()=>T.root(UI.arg);
  const current=(p=work())=>T.shift(p.start,T.num(state(p).day,0,T.days(p)-1));
- const count=(p=work())=>T.diff(today(),p.start);
  const stamp=d=>d.slice(5,7)+'.'+d.slice(8);
  const day=d=>stamp(d)+' 週'+WD[new Date(d+'T12:00:00').getDay()];
  const span=p=>p.start.slice(0,4)+' / '+stamp(p.start)+(p.start!==p.end?' — '+(p.end.slice(0,4)!==p.start.slice(0,4)?p.end.slice(0,4)+' / ':'')+stamp(p.end):'');
- const when=p=>p.archived?'已收藏':count(p)>0?'倒數 '+count(p)+' 天':today()>p.end?'旅行回顧':count(p)===0?'今天出發':'旅途第 '+(1-count(p))+' 天';
+ const when=(p,d=today())=>{
+   if(p.archived)return '已收藏';
+   if(d>p.end)return '旅行回顧';
+   const left=T.diff(d,p.start);
+   return left>0?'倒數 '+left+' 天':!left?'今天出發':'旅途第 '+(1-left)+' 天'
+ };
  const go=(s='book',p=work(),o={})=>UI.go('travel',s,p?.id||'',{top:true,...o});
  const url=(s,p=work())=>'go:travel:'+s+':'+p.id;
  const sub=(name,label,icon,render,short=label)=>{views.set(name,{name,label,icon,render,short});PAGES['travel-'+name]=id=>page(name,id)};
@@ -36,8 +40,25 @@ const BluuJournal=window.BluuJournal=(()=>{
   try{return edit(fn,opt)}catch(e){toast(e.message)}
  }
  function finish(p,opt={}){
+   // Applying changes to this trip's visible day is an edit. Re-entering
+   // the route resets scroll, pushes duplicate history and replays the
+   // page transition while the mobile shell is releasing its overlay.
+   const same=opt.go&&UI.tab==='travel'&&UI.sub===opt.go&&UI.arg===p.id;
+   const offset=same?scrollY:0,control=opt.returnTo||Sheet.from?.dataset?.a;
    if(opt.all)Sheet.closeAll(true);else if(opt.close&&Sheet.st.length)Sheet.close();
-   if(opt.go)go(opt.go,p);else UI.render();
+   if(opt.go&&!same)go(opt.go,p);
+   else{
+     UI.render();
+     if(same){
+       const button=control&&$$('#page button[data-a]').find(el=>el.dataset.a===control);
+       const target=button||$('#page h1');
+       if(target){
+         if(!button)target.tabIndex=-1;
+         target.focus({preventScroll:true})
+       }
+       if(Math.abs(scrollY-offset)>1)window.scrollTo(0,offset)
+     }
+   }
    if(opt.msg)toast(opt.msg);
    opt.after?.(p)
  }
@@ -85,10 +106,10 @@ const BluuJournal=window.BluuJournal=(()=>{
    <div class="trContents">${meta.render(p,s)}</div>
   </div>`
  }
- function ticket(p,large=false){
-  const c=p.cities[0],n=T.days(p),s=state(p),stampCode=String(c.key||'').match(/^[A-Z]/)?c.key.toUpperCase():c.cc||'BLUU';
+ function ticket(p,large=false,d=today()){
+  const c=p.cities[0],n=T.days(p),stampCode=String(c.key||'').match(/^[A-Z]/)?c.key.toUpperCase():c.cc||'BLUU';
   return h`<div class="trTicket ${large?'expanded':''}" style="--ticket:${['#cfe5fa','#fce8c9','#d5eae7','#e1daf1'][p.theme%4||0]}">
-    <div class="trTicketCore"><small>${ic('plane')}${when(p)}</small>
+    <div class="trTicketCore"><small>${ic('plane')}${when(p,d)}</small>
      ${large?h`<h1>${p.name}</h1>`:h`<h2>${p.name}</h2>`}
      <p>${span(p)}</p>
      ${large?h`<span>${ic('route')}${p.cities.map(x=>x.name).join(' → ')}</span><span>${n} 天 ${n-1} 夜 · ${p.size} 人</span>`:''}
@@ -98,16 +119,39 @@ const BluuJournal=window.BluuJournal=(()=>{
     ${large?'':h`<button class="trTicketHit" data-a="${url('book',p)}" aria-label="開啟${p.name}"></button>`}
    </div>`
  }
- const sorted=()=>T.list().sort((a,b)=>(!!a.archived-!!b.archived)||Number(a.end<today())-Number(b.end<today())||(a.end<today()?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
+ const sorted=(d=today())=>T.list().sort((a,b)=>(!!a.archived-!!b.archived)||Number(a.end<d)-Number(b.end<d)||(a.end<d?b.start.localeCompare(a.start):a.start.localeCompare(b.start)));
+ const ongoing=(p,d)=>!p.archived&&p.end>=d;
+ const norm=v=>String(v||'').normalize('NFKC').toLowerCase().trim();
+ let queryKey=0,inspiration;
+ function results(d,list,query){
+   const show=J.show||'all',terms=norm(query).split(/\s+/).filter(Boolean);
+   const visible=list.filter(p=>{
+     if(show!=='all'&&ongoing(p,d)!==(show==='next'))return false;
+     if(!terms.length)return true;
+     const title=norm([p.name,p.start,p.end,...p.cities.flatMap(c=>[c.name,c.key,c.region])].join(' '));
+     return terms.every(t=>title.includes(t))
+   });
+   const page=BluuCatalog.slice('journey',visible,[show,terms.length?queryKey:0]);
+   return h`${page.pager('top')}<div class="trTickets">${page.list.map(p=>ticket(p,false,d))}</div>${page.pager('bottom')}
+    ${visible.length?'':quiet(terms.length?'找不到符合的旅行':'這一頁還沒有旅行。','book')}`
+ }
+ function repaint(){
+   const box=$('#trResults');if(!box)return;
+   const d=today();
+   box.innerHTML=val(results(d,sorted(d),$('#trQuery')?.value))
+ }
+ ACTS.trFindTrip=()=>{queryKey++;repaint()};
  function home(){
-   const list=sorted(),show=J.show||'all',visible=list.filter(p=>show==='all'||(show==='past'?p.archived||p.end<today():!p.archived&&p.end>=today()));
-   const n=list.filter(p=>!p.archived&&p.end>=today()).length;
+   const d=today(),list=sorted(d),show=J.show||'all';
+   const n=list.filter(p=>ongoing(p,d)).length;
+   const query=list.length>6?$('#trQuery')?.value||'':'';
    return h`<div class="trPage trLobby"><div class="trTitle"><div><small class="over">BLUU　/　TRAVEL JOURNAL</small><h1>布嚕旅行手帳</h1></div>${icoBtn('trAbout','info','手帳說明與資料來源')}</div>
     ${!list.length?h`<p class="trIntro">想去哪裡走走？</p>`:''}
     <div class="trLaunch">${btn('trNewAI','AI 安排行程','','spark')}${btn('trNew','新增旅行','s','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
     <div class="trHomeLinks">${[['trWish','heart','願望清單'],['trCardBook','stampMail','明信片'],['trWalk','walk','散步旅行'],['trOpenTools','apps','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${ic(i)}</i><span>${n}</span></button>`)}</div>
     ${list.length?h`<div class="trListHead"><h2>我的旅行</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
-    <div class="trTickets">${visible.map(p=>ticket(p))}</div>${visible.length?'':quiet('這一頁還沒有旅行。','book')}`:h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`}
+    ${list.length>6?h`<div class="ask trLookup">${ic('search')}<input id="trQuery" data-i="trFindTrip" type="search" value="${query}" maxlength="100" autocomplete="off" enterkeyhint="search" aria-label="搜尋旅行" placeholder="旅行名稱、城市或日期"></div>`:''}
+    <div id="trResults">${results(d,list,query)}</div>`:(inspiration??=h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`)}
     ${jump('go:apps','apps','全部應用')}
    </div>`
  }
@@ -126,7 +170,7 @@ const BluuJournal=window.BluuJournal=(()=>{
    ${['Kyoto','Osaka','Tainan','Seoul'].includes(key)?pagoda:tower}
    <path d="M0 70Q37 58 55 69T102 61V82H0Z" fill="${c}" opacity=".64"/><path d="M0 74Q22 70 46 75T102 72V82H0Z" fill="#ffffeb" opacity=".79"/></svg>`
  }
- const J={work,go,url,views,state,current,edit,action,item,finish,store,sub,remove,day,stamp,span,when,daysBar,proposal,ticket,cityArt,cityCard,sorted};
+ const J={work,go,url,views,state,current,edit,action,item,finish,store,sub,remove,day,stamp,span,when,daysBar,proposal,ticket,cityArt,cityCard,sorted,repaint};
  PAGES.travel=home;
  ACTS.trFilter=a=>{J.show=a;UI.render()};
  ACTS.trDay=d=>{const p=work();if(!p)return;state(p).day=T.num(d,0,T.days(p)-1);UI.render()};
@@ -137,7 +181,6 @@ const BluuJournal=window.BluuJournal=(()=>{
  J.align=()=>{
   J.mapLeave?.();window.BluuWalk?.align?.();
   if(UI.tab!=='travel')return;
-  K.fitSections();
   for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    const a=e.parentElement,r=e.getBoundingClientRect(),b=a.getBoundingClientRect();
    if(r.left<b.left||r.right>b.right)a.scrollLeft+=r.left-b.left-(b.width-r.width)/2

@@ -223,6 +223,8 @@ const BluuHelp=window.BluuHelp=(()=>{
  function intent(q){
     const s=norm(q).replace(/[\s?？。！!]/g,'');
     let m;
+    const quick=window.BluuFind?.quickDraft(q);
+    if(quick)return draft('quick',quick.title,quick.detail,quick,'核對內容');
     if(/(?:準備|整理|匯出).*(看診|門診|就醫|回診)|就醫摘要|看診資料/.test(s)){
        const ns=['symptom','visit','med'].filter(k=>!Health.hidden(k)&&!Vault.locked(k)).map(k=>[JOURNALS[k][0],Health.records(k).filter(x=>x.d<=today()&&x.d>=addDay(today(),-29)&&(k!=='med'||x.tag==='已服用')).length+' 筆']);
        return say('看診準備','近 30 天已記錄的項目',[['挑選就醫資料','hfExport'],['想問醫師的問題','log2:visit'],['用藥紀錄','go:health:med']],{stats:ns},'h_report')
@@ -285,6 +287,10 @@ const BluuHelp=window.BluuHelp=(()=>{
    const item=Ask.log[+i],x=item?.extra,data=x?.payload,k=x?.edit;
    if(!data||item.used)return;
    if(k==='cloud')return ACTS.helpCloud(i);
+   if(k==='quick'){
+     if(!A.allowed(data.id))return toast('此工具已隱藏');
+     return data.open(()=>{item.used=true;if(UI.tab==='ask'&&data.id==='cookTimer')Ask.draw()})
+   }
    if(!['table','steps','shop'].includes(k))return;
    const step=k==='steps',shopping=k==='shop',d=today();
    const formDays=group(input('d','日期',d,'date',{max:d,req:true}),step?'':input('t','時間',nowHM(),'time',{req:true}));

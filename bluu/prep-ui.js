@@ -277,7 +277,7 @@ const PrepStudy=window.PrepStudy=(()=>{
    },
 
    html(){
-     const d=Market.food,n=this.total,cut=HarvestCuts.table[d.id],one=this.loose;
+     const d=Market.food,n=this.total,cut=window.BluuCutGuide.table[d.id],one=this.loose;
      const spin=()=>h`<button class="prepSpin" data-a="foodView:spin" aria-pressed="${String(Market.spin)}">${Market.spinLabel()}</button>`;
      const name=one?'單件':this.page==='grid'?'攤開':'擺盤';
      return h`<div class="marketScene prepScene ${one?'single':this.page}" aria-label="備料觀察台">

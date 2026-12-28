@@ -258,7 +258,7 @@ const BluuPantryRoom=window.BluuPantryRoom=(()=>{
      UI.render();this.reveal()
    },
    overlay(){
-      const m=this.focused&&HarvestCuts.table[this.focused];
+      const m=this.focused&&window.BluuCutGuide.table[this.focused];
       return h`<div class="iceOverlay">
         ${icoBtn('go:kitchen:fridge','left','回冰箱清單')}
         <div>${icoBtn('shelfCenter','turntable','重設視角')}<button data-a="shelfLid">${this.aim?'關門':'開門'}</button></div>

@@ -307,7 +307,7 @@ ACTS.confirmErase=async v=>{
    const db=await Photo.open();
    if(db)await new Promise((yes,no)=>{const tx=db.transaction('p','readwrite');tx.objectStore('p').clear();tx.oncomplete=yes;tx.onabort=tx.onerror=no});
    clearTimeout(DB.sv);clearTimeout(DB.pu);DB.cloud=null;DB.dirty.clear();
-   window.BluuSafe?.lock?.('erase');localStorage.removeItem(DB.KEY);DB.base=null;window.BluuWeather?.erase();DB.m={};DB.useDemo=false;Photo.c={};Vault.open.clear();Vault.records.clear();
+   window.BluuSafe?.lock?.('erase');window.BluuCooking?.timer?.erase();localStorage.removeItem(DB.KEY);DB.base=null;window.BluuWeather?.erase();DB.m={};DB.useDemo=false;Photo.c={};Vault.open.clear();Vault.records.clear();
    removeEventListener('pagehide',DB.saveNow);
    try{history.replaceState({tab:'home',sub:''},'','#home')}catch{}
    location.reload()

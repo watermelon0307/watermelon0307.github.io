@@ -76,7 +76,7 @@
 
  ACTS.trDest=(v,el)=>{
   const last=v.split(/[、，,;；\n→]+/).at(-1).trim(),box=$('#trNames');
-  if(!box)return;
+  if(A.pending(last,box,()=>ACTS.trDest(v,el)))return;
   const list=last?A.search(last,6):[];
   box.innerHTML=val(list.map((x,i)=>h`<button type="button" data-a="trSetCity:${i}">${x.name}<small>${x.region}</small></button>`));
   box.list=list
@@ -92,7 +92,10 @@
  ACTS.trRange=(v,el)=>{
   const f=el.closest('form');const {start,end}=f.elements;
   if(!T.date(start.value))return;
-  if(el===start&&(!T.date(end.value)||end.value<start.value))end.value=T.shift(start.value,4);
+  if(el===start&&(!T.date(end.value)||end.value<start.value||start.dataset.lastEnd===end.value)){
+   end.value=T.shift(start.value,(Number(start.dataset.days)||5)-1);
+   if(start.dataset.days)start.dataset.lastEnd=end.value
+  }else if(el===end)delete start.dataset.lastEnd;
   const n=T.diff(start.value,end.value);
   $('#trRange').textContent=T.date(end.value)&&n>=0?(n+1)+' 天 '+n+' 夜':'請確認回程日期'
  };
@@ -121,7 +124,9 @@
    ${quiet(orig?'保留原景點，可到「比較方案與重排」調整':'確認前不會傳送或寫入')}
   </div>`;
   return K.form(orig?'編輯旅行':isCopy?'複製旅行':'開始一趟旅行',body,async(v,f,o)=>{
-   const args={...v,cities:T.split(v.dest).map(n=>o.chosen?.get(n)||pref.cities?.find(c=>c.name===n)||A.get(n)),tags:new FormData(f).getAll('theme')};
+   const stops=T.split(v.dest),known=n=>o.chosen?.get(n)||pref.cities?.find(c=>c.name===n);
+   if(A.needCities(stops.filter(n=>!known(n)))&&!await A.resolveForm(f))return;
+   const args={...v,cities:stops.map(n=>known(n)||A.get(n)),tags:new FormData(f).getAll('theme')};
    if(orig){
     const p=T.update(T.copy(pref),args,!!v.move);
     if(v.start!==pref.start||v.end!==pref.end||v.dest!==defaults||args.size!=pref.size||args.per!=pref.per){
@@ -140,16 +145,21 @@
    if(pref.pins){p.stops=pref.pins(p);T.apply(p,T.propose(p))}
    if(!isCopy&&v.mode==='online')return J.online(p,preview,{text:pref.aiRequest||''});
    preview(p)
-  },{button:orig?'檢查變更':'預覽旅行計畫',icon:'right',after:f=>{
+  },{protected:!!pref.aiRequest,button:orig?'檢查變更':'預覽旅行計畫',icon:'right',after:f=>{
+   if(!BluuPlaces.cities.length)A.loadCities().catch(()=>{});
    if(f.elements.mode){
     const update=()=>{const b=$('#modal footer button.wide');if(b)b.textContent=f.elements.mode.value==='online'?'下一步 · 確認 AI 設定':'預覽旅行計畫'};
     f.elements.mode.onchange=update;update()
    }
-   const el=f.elements.start;if(T.date(el.value)&&T.date(f.elements.end.value))ACTS.trRange(el.value,el)
+   const el=f.elements.start;
+   if(pref.draftDays){el.dataset.days=pref.draftDays;el.dataset.lastEnd=f.elements.end.value}
+   if(T.date(el.value)&&T.date(f.elements.end.value))ACTS.trRange(el.value,el);
+   else if(pref.checkEnd)$('#trRange').textContent='請確認回程日期';
+   else if(pref.draftDays)$('#trRange').textContent='選出發日後帶入 '+pref.draftDays+' 天'
   }})
  };
  J.launch=launch;
- ACTS.trNew=()=>launch({mode:'local'});
+ ACTS.trNew=()=>launch({...Sheet.top()?.localDraft,mode:'local'});
  ACTS.trEdit=()=>launch(work(),'edit');
  ACTS.trCopy=()=>launch(work(),'copy');
 

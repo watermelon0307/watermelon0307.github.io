@@ -160,7 +160,7 @@
       <div class="ctSteps" aria-label="六個料理階段">${B.stages.map((n,i)=>h`<button data-a="ctStep:${i}" aria-pressed="${i===0?'true':'false'}"><i>0${i+1}</i>${n}</button>`)}</div>
       <div class="ctTools">
        <button data-a="ctDishInfo">${ic('pot')}食材</button>
-       <button data-a="ctClock">${ic('timer')}<span data-ctclock>計時</span></button>
+       <button data-a="ctClock">${ic('timer')}<span data-ctclock>${clock.summary()}</span></button>
        <button data-a="ctFriend">${ic('paw')}芝芝</button>
        <button data-a="ctTidy">${ic('spark')}收拾</button>
       </div>
@@ -174,10 +174,13 @@
     if(force&&!KitchenFoley.enabled(this))KitchenFoley.reset();
     const d=this.d,v=this.v;
     if(!this.active||!v||!$('#ctPanel'))return;
+    // The next episode and command-panel actions can resume a paused scene
+    // without dispatching a click event on the player.
+    if(force&&Stage.ok&&!Stage.running)Stage.schedule();
     const hkey=[this.d.id,this.clean,v.shot.index,this.rate,this.playing,this.friend,this.inspecting,this.spin,this.mode,KitchenFoley.muted,Snd.on,this.time===this.d.sec].join('|');
     if(force||hkey!==this.drawn||this.panel!==$('#ctPanel')){
        this.drawn=hkey;this.panel=$('#ctPanel');this.seriesInfo();this.hands?.render();
-       if(force&&clock.end)clock.tick();
+       if(force&&clock.items.length)clock.tick();
        this.panel.classList.toggle('isDish',!!this.inspecting);
        $('.ctOverlay')?.classList.toggle('isDish',!!this.inspecting);
        Label($('#ctInspectLabel'),this.inspecting?'回到劇場':'看成品');
@@ -343,56 +346,200 @@
     <p class="ctNotice">廚房視角可點物品，隨時暫停或換鏡</p>
     <div class="ctStock">${[['布嚕','摸摸鼻子、耳朵或臉頰'],['鍋子、烤箱','查看進度及料理'],['冰箱','對照現有食材'],['食譜書','選擇分鏡'],['料理鐘','設定獨立計時器'],['料理','查看食材與器皿'],['餐桌前緣','享用美食'],['水槽','餐後清潔演出']].map(([n,f])=>h`<div><b>${n}</b><span>${f}</span></div>`)}</div>
     ${btn('ctCamera:room','看看整間廚房','','house')}`);
- // A wall-clock timer deliberately has no reference to the film timeline.
- // Persist a deadline, not the remaining ticks. Browser sleep cannot falsely
- // advance a recipe or confirm a meal.
- const clockKey='bluu.kitchen.clock.v1';
+ // One timer list for the recipe, theatre and kitchen. The clock knows
+ // nothing about the film playhead, stock, cooking status or food records.
+ const legacy='bluu.kitchen.clock.v1',clockKey='bluu.kitchen.timers.v2';
+ const timerName=t=>window.BluuSpace?.privateView()?'料理計時':t.n;
  const clock={
-   end:0,handle:0,
+   items:Cook.tm,handle:0,volatile:false,
+   get end(){return this.next()?.at||0},
+   next(){
+     let first;
+     for(const t of this.items)if(!t.end&&t.at&&(!first||t.at<first.at))first=t;
+     return first
+   },
    init(){
-     try{this.end=Math.max(0,Number(localStorage.getItem(clockKey))||0)}catch{}
-     if(this.end){if(this.end>Date.now())this.start();else this.reset()}
-   },
-   reset(){
-     this.end=0;clearInterval(this.handle);this.handle=0;
-     try{localStorage.removeItem(clockKey)}catch{}
-     this.tick()
-   },
-   set(seconds){
-     Snd.unlock();this.end=Date.now()+Math.round(seconds*1000);
-     try{localStorage.setItem(clockKey,String(this.end))}catch{}
-     this.start()
-   },
-   start(){clearInterval(this.handle);this.handle=setInterval(()=>this.tick(),350);this.tick()},
-   tick(){
-     const s=Math.max(0,Math.ceil((this.end-Date.now())/1000));
-     if(this.end&&!s){
-       this.reset();Snd.play('ding');toast('料理計時結束，請查看實際狀況。');
-       if(Sheet.top()?.ctTimer)Sheet.refresh();return
+     let old=0,raw;
+     try{raw=localStorage.getItem(clockKey);old=Number(localStorage.getItem(legacy))}catch{}
+     this.restore(raw);
+     if(!raw&&Number.isSafeInteger(old)&&old>Date.now()){
+       this.items.push({id:uid('kt'),n:'料理計時',at:old});
+       this.store()
      }
-     for(const el of $$('[data-ctclock]'))Label(el,s?fmt(s):'計時');
-     Label($('#ctRemaining'),fmt(s))
+     this.arm()
    },
-   show(){
-     Sheet.open({title:'料理計時器',ctTimer:true,body:()=>h`
-      <p class="ctNotice">獨立計時，請保持畫面開啟以免錯過提醒</p>
-      ${this.end?h`<div id="ctRemaining" role="timer">${fmt(Math.max(0,Math.ceil((this.end-Date.now())/1000)))}</div>${btn('ctClockStop','取消計時','s','stop')}`:h`
-       <form class="ctTimerForm" data-s="ctClockSet">
-        <label>分鐘<input name="minute" type="number" min="0" max="720" step="1" value="5" required class="in" inputmode="numeric"></label>
-        <label>秒<input name="second" type="number" min="0" max="59" step="1" value="0" required class="in" inputmode="numeric"></label>
-        <button class="btn" type="submit">${ic('timer')}開始計時</button>
-       </form>`}`})
+   restore(raw){
+     const now=Date.now(),seen=new Set(),fresh=[];
+     let rows;
+     try{rows=JSON.parse(raw||'[]')}catch{return}
+     if(!Array.isArray(rows))return;
+     for(const r of rows){
+       if(!r||typeof r.id!=='string'||!/^[a-zA-Z0-9_-]{1,52}$/.test(r.id)||seen.has(r.id))continue;
+       if(typeof r.n!=='string'||!Number.isSafeInteger(r.at))continue;
+       if(r.at===0&&(!Number.isSafeInteger(r.left)||r.left<1))continue;
+       if(r.at!==0&&(r.at<now-86400000||r.at>now+7*86400000))continue;
+       seen.add(r.id);
+       fresh.push({id:r.id,n:r.n.slice(0,18),at:r.at,left:r.at?0:r.left,end:!!r.at&&r.at<=now})
+     }
+     this.items.splice(0,this.items.length,...fresh);
+     this.volatile=false
+   },
+   store(){
+     try{
+       if(this.items.length)localStorage.setItem(clockKey,JSON.stringify(this.items.map(({id,n,at,left})=>({id,n,at,left}))));
+       else localStorage.removeItem(clockKey);
+       localStorage.removeItem(legacy);this.volatile=false
+     }catch{this.volatile=true}
+   },
+   erase(){
+     clearTimeout(this.handle);this.handle=0;this.items.length=0;this.store()
+   },
+   text(t,now=Date.now()){
+     if(t.end)return '時間到';
+     const sec=Math.max(0,Math.ceil((t.at?t.at-now:t.left)/1000));
+     return sec>=3600?Math.floor(sec/3600)+':'+fmt(sec%3600):fmt(sec)
+   },
+   summary(){
+     const t=this.next();
+     const phrase=t?this.text(t):this.items.some(t=>t.end)?'時間到':this.items.length?'已暫停':'計時';
+     return phrase
+   },
+   list(compact=false){
+     return h`${this.items.map(t=>h`<div class="kAlarm ${t.end?'done':''}">
+       <div><small>${timerName(t)}</small>
+          <b class="num" data-kleft="${t.id}" role="timer">${this.text(t)}</b></div>
+       ${!t.end?icoBtn('ctHold:'+t.id,t.at?'pause':'play',(t.at?'暫停':'繼續')+timerName(t)):''}
+       ${icoBtn(this.items.length===1&&!compact?'ctClockStop':'ctRemove:'+t.id,'x','移除'+timerName(t))}
+     </div>`)}`
+   },
+   strip(){return h`<div id="cookClocks">${this.list(true)}</div>`},
+   paint(){
+     const modal=$('#kAlarmList'),page=$('#cookClocks');
+     if(modal)modal.innerHTML=val(this.list());
+     if(page)page.innerHTML=val(this.list(true));
+     const badge=$('#kClockHint');
+     if(badge)badge.hidden=!this.items.length;
+     const note=$('#kClockSave');if(note)note.hidden=!this.volatile;
+     this.arm()
+   },
+   set(seconds,name=''){
+     if(!Number.isInteger(seconds)||seconds<1||seconds>43200){toast('計時範圍為 1 秒到 12 小時');return false}
+     const n=String(name||'').trim().slice(0,18)||this.label();
+     Snd.unlock();
+     this.items.push({id:uid('kt'),n,at:Date.now()+seconds*1000});
+     this.store();this.paint();Snd.play('tick');
+     if(this.volatile)toast('僅在這次開啟有效');
+     return true
+   },
+   label(){
+     const step=Cook.on&&Cook.i>=0&&Cook.i<Cook.r.steps.length?'步驟 '+(Cook.i+1):'計時';
+     let n=step,seq=1;
+     while(this.items.some(t=>t.n===n))n=step+' · '+(++seq);
+     return n
+   },
+   hold(id){
+     const t=this.items.find(x=>x.id===id);if(!t||t.end)return;
+     const now=Date.now();
+     if(t.at&&t.at<=now){this.tick();return}
+     if(t.at){t.left=t.at-now;t.at=0}else{t.at=now+t.left;t.left=0}
+     this.store();this.paint()
+   },
+   remove(id){
+     const at=this.items.findIndex(t=>t.id===id);if(at<0)return;
+     this.items.splice(at,1);
+     this.store();this.paint()
+   },
+   // Draw seconds only where a clock is actually visible. With no visible
+   // clock, wake once at the next deadline. A paused/empty list has no job.
+   arm(){
+     clearTimeout(this.handle);this.handle=0;
+     const visible=!document.hidden&&!window.BluuShell?.covered;
+     const labels=visible?$$('[data-ctclock]'):[],left=visible?$$('[data-kleft]'):[];
+     const showing=left.length||labels.length;
+     const now=Date.now();
+     let delay=Infinity;
+     for(const t of this.items){
+       if(t.end||!t.at)continue;
+       const gap=t.at-now;
+       delay=Math.min(delay,showing&&gap>0?((gap-1)%1000)+1:gap)
+     }
+     if(labels.length){const value=this.summary();for(const el of labels)Label(el,value)}
+     if(left.length){
+       const names=new Map(this.items.map(t=>[t.id,this.text(t,now)]));
+       for(const el of left)if(names.has(el.dataset.kleft))Label(el,names.get(el.dataset.kleft))
+     }
+     if(Number.isFinite(delay))this.handle=setTimeout(()=>this.tick(),Math.max(1,delay))
+   },
+   tick(){
+     const now=Date.now(),ended=this.items.filter(t=>!t.end&&t.at&&t.at<=now);
+     if(!ended.length){this.arm();return}
+     for(const t of ended)t.end=true;
+     this.paint();
+     if(document.hidden||window.BluuShell?.covered){this.deferred=true;return}
+     this.ring(ended)
+   },
+   ring(ended){
+     const n=ended.length===1?timerName(ended[0]):ended.length+' 個計時器';
+     Snd.play('ding');
+     if(Cook.on&&Cook.vo)Voice.say(n+'時間到，請查看實際狀況');
+     toast(n+'時間到',Sheet.top()?.ctTimer?undefined:['查看',()=>this.show()])
+   },
+   show({minute=5,second=0}={},onStarted){
+     this.tick();
+     const o={onStarted,title:'料理計時器',ctTimer:true,protected:true,stagePause:true,
+       body:()=>h`<div id="kAlarmList">${this.list()}</div>
+        <form class="ctTimerForm" data-s="ctClockSet">
+          <label class="kClockName">名稱（選填）<input class="in" name="label" placeholder="${this.label()}" maxlength="18" autocomplete="off"></label>
+          <div class="kClockPresets">${[1,3,5,10,15,30].map(m=>h`<button type="button" class="chip" data-a="ctPreset:${m}">${m} 分</button>`)}</div>
+          <label>分鐘<input name="minute" type="number" min="0" max="720" step="1" value="${minute}" required class="in" inputmode="numeric"></label>
+          <label>秒<input name="second" type="number" min="0" max="59" step="1" value="${second}" required class="in" inputmode="numeric"></label>
+          <button class="btn" type="submit">${ic('timer')}開始計時</button>
+        </form>
+        <p class="ctNotice">請保持畫面開啟，避免錯過提醒</p>
+        <p class="ctNotice" id="kClockSave" ${this.volatile?'':new Raw('hidden')}>僅在這次開啟有效</p>`,
+       after:()=>{
+         const f=$('.ctTimerForm');
+         f.oninput=e=>{if(e.target.name!=='label')for(const chip of $$('.chip',f))chip.removeAttribute('aria-pressed')};
+         this.arm()
+       },onClose:()=>queueMicrotask(()=>this.arm())};
+     Sheet.open(o)
    }
  };
  C.timer=clock;C.showClock=()=>clock.show();
- ACTS.ctClock=()=>clock.show();
- ACTS.ctClockStop=()=>{clock.reset();Sheet.close();toast('已取消計時')};
+ ACTS.ctClock=ACTS.ktadd=()=>clock.show();
+ ACTS.ctPreset=(n,b)=>{
+   const f=b.form;f.elements.minute.value=n;f.elements.second.value=0;
+   for(const x of $$('.kClockPresets .chip',f))x.setAttribute('aria-pressed',String(x===b))
+ };
+ ACTS.ctClockStop=()=>{
+   if(clock.items.length!==1||!Sheet.top()?.ctTimer)return;
+   clock.remove(clock.items[0].id);Sheet.close();toast('已移除計時')
+ };
+ ACTS.ctHold=id=>clock.hold(id);
+ ACTS.ctRemove=id=>clock.remove(id);
  ACTS.ctClockSet=v=>{
-    const sec=Number(v.minute)*60+Number(v.second);
-    if(!Number.isInteger(sec)||sec<1||sec>43259)return toast('請輸入有效的計時長度');
-    clock.set(sec);Sheet.close();toast('已開始計時')
+    const m=Number(v.minute),s=Number(v.second);
+    if(!Sheet.top()?.ctTimer)return;
+    if(!Number.isInteger(m)||m<0||m>720||!Number.isInteger(s)||s<0||s>59)return toast('請核對分與秒');
+    if(!clock.set(m*60+s,v.label))return;
+    const started=Sheet.top().onStarted;
+    Sheet.close();started?.();if(!clock.volatile)toast('已開始計時')
  };
  clock.init();
+ window.addEventListener('storage',e=>{
+   if(e.key!==clockKey&&e.key!==null)return;
+   clock.restore(e.newValue);clock.paint()
+ });
+ const resume=()=>{
+   if(clock.deferred&&!document.hidden&&!window.BluuShell?.covered){
+     clock.deferred=false;
+     const done=clock.items.filter(t=>t.end);
+     if(done.length)clock.ring(done)
+   }
+   clock.tick()
+ };
+ document.addEventListener('visibilitychange',resume);
+ for(const event of ['bluu:covered','bluu:visible','pageshow'])window.addEventListener(event,resume);
  document.addEventListener('pointerdown',ev=>{if(ev.target.id==='ctSeek'){C.seeking=true;KitchenFoley.reset()}});
  for(const evt of ['pointerup','pointercancel','blur'])window.addEventListener(evt,()=>{if(C.seeking){C.lastClock=null;C.seeking=false}});
 })();

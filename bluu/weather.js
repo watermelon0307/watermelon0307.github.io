@@ -184,6 +184,7 @@ const BluuWeather=window.BluuWeather=(()=>{
  }
  ACTS.wxFind=v=>{
   const o=Sheet.top();if(!o?.choices)return;
+  if(A.pending(v.trim(),$('#wxResults'),()=>ACTS.wxFind(v)))return;
   const a=o.cities=v.trim()?A.search(v,10).filter(okCity):o.choices;
   $('#wxResults').innerHTML=val(a.length?a.map((c,i)=>jump('wxChoose:'+i,'pin',c.name,c.region+' · '+c.zone)):quiet('找不到這座城市，試試鄰近城市或當地語言。'))
  };

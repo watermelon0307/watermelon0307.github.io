@@ -654,3 +654,21 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 .trMapHint .bkCheck{margin:0;font-size:.91rem}
 .trVenue input{margin-bottom:6px}
 .trVenue small{color:var(--sub)}
+
+
+/* Keep the input reachable on tall result lists, even on a narrow screen. */
+#apFinder .apQueryBar>.bkField{margin:1px 0 8px}
+#apFinder .apQueryBar>.bkField input{font-size:1rem}
+#apFinder .apHit{scroll-margin-top:6px;scroll-margin-bottom:8px}
+#apFinder button:focus-visible{outline:2px solid var(--act,#4a80af);outline-offset:-2px;border-radius:14px}
+#apScopes{margin:0;padding:2px 0 8px}
+#apScopes .chip{min-height:39px}
+@media(min-height:600px){
+ #apFinder .apQueryBar{position:sticky;top:-12px;padding-top:10px;margin-top:-10px;z-index:1;background:var(--bg)}
+ #apFinder #apHitList button{scroll-margin-top:145px}
+}
+#trResults{--cat-bg:#e2effa;--cat-ink:#39658c;scroll-margin-top:max(14px,env(safe-area-inset-top))}
+.trLobby .trLookup{margin:0 0 14px;display:flex;align-items:center;gap:10px;padding:0 14px;min-height:46px}
+.trLookup input{flex:1;min-width:0}
+.trLookup>.i{flex:none;color:#6b8eb1}
+#trResults .catalogPages.top label span:after{content:" ▾"}

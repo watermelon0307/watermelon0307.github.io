@@ -3,9 +3,10 @@
    the stage for one visit, including when the page is restored from history. */
 const BluuShowcase=window.BluuShowcase={
  live:null,pages:new Map(),points:new Map(),
- page(){const view=this.pages.get(UI.tab+'-'+UI.sub);return view?.available&&!view.available()?null:view},
+ page(){if(UI.waiting)return null;const view=this.pages.get(UI.tab+'-'+UI.sub);return view?.available&&!view.available()?null:view},
  overlay(){
    const p=this.page();if(!p)return;
+   if(this.live===p&&Stage.ok&&!Stage.running)Stage.schedule();
    $('#hud').replaceChildren();
    $('#sceneUI').innerHTML=val(p.overlay());
    $('#stage').setAttribute('aria-label',p.label());$('#gl').setAttribute('aria-label',p.label())
@@ -71,8 +72,23 @@ function greenhouse(d,photo=false,cls='',eager=false){
 }
 const PantryStock={
  personal:d=>DB.get('produce',d.id)||{},
- stock:d=>DB.all('fridge').filter(x=>Pantry.find(x.n)?.id===d.id&&x.q>0),
- log:d=>DB.all('flow').filter(x=>Pantry.find(x.n)?.id===d.id).sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0)),
+ stock:d=>fridgeIndex().stock.get('id:'+d.id)?.slice()||[],
+ log:(()=>{
+   const byId=new Map();let stamp=-1;
+   return d=>{
+     const v=DB.version('flow');
+     if(stamp!==v){
+       byId.clear();
+       for(const x of DB.all('flow').sort((a,b)=>b.d.localeCompare(a.d)||(b.at||0)-(a.at||0))){
+         const id=Pantry.find(x.n)?.id;if(!id)continue;
+         if(!byId.has(id))byId.set(id,[]);
+         byId.get(id).push(x)
+       }
+       stamp=v
+     }
+     return byId.get(d.id)?.slice()||[]
+   }
+ })(),
  adjust(f,q){return {q,weight:f.weight>0&&f.q>0?+(f.weight*q/f.q).toFixed(2):null}},
  weight(f){return f.weight>0&&f.u!=='g'?' · '+Number(f.weight)+' g':''},
  price(f){return f.price==null?'':({TWD:'NT$',CNY:'CN¥',JPY:'JP¥',USD:'US$'}[f.currency]||'')+Number(f.price).toLocaleString('zh-TW',{maximumFractionDigits:2})},
@@ -107,13 +123,13 @@ const Market={
  get food(){return Pantry.get(UI.arg)||Pantry.get('tomato')},
  label(){
    if(PrepStudy.active)return this.food.n+'備料，拖曳旋轉，點選查看';
-   const d=this.food,m=HarvestCuts.table[d.id];
+   const d=this.food,m=window.BluuCutGuide.table[d.id];
    return d.n+(this.detailPhoto||Life.noGL?'・實拍照片':(this.study===1?'・'+m.section:this.study===2?'・'+m.slice:'')+'，拖曳旋轉，雙指縮放')
  },
  pose(){return this.study?HarvestCuts.pose(this.food.id,this.study):Harvest.pose(this.food.id)},
  observation(d){
    if(!this.study||this.detailPhoto||Life.noGL)return '';
-   const m=HarvestCuts.table[d.id],cut=this.study===2;
+   const m=window.BluuCutGuide.table[d.id],cut=this.study===2;
    return h`<div class="cutNote">${ic('harvest')}<p><b>${cut?m.slice:m.section}</b>${cut?m.cut:m.hint}</p>${cut?PrepStudy.entry(d.id):''}</div>`
  },
  inspect(value){
@@ -265,7 +281,7 @@ const Market={
  },
  overlay(){
    if(PrepStudy.active)return PrepStudy.html();
-   const d=this.food,on=this.detailPhoto||Life.noGL,m=HarvestCuts.table[d.id],full=this.enlarged;
+   const d=this.food,on=this.detailPhoto||Life.noGL,m=window.BluuCutGuide.table[d.id],full=this.enlarged;
    return h`<div class="marketScene ${on?'isPhoto':''}">
      ${on?h`<img class="realProduce" src="${bluuAsset(Pantry.picture(d.id,true))}" alt="${d.n}實拍">`:''}
      <div class="marketSceneHead">${full?icoBtn('foodFocus','x','結束細看'):icoBtn('marketBack','left','回上一頁')}<div class="marketToggle" role="group" aria-label="食材視角">

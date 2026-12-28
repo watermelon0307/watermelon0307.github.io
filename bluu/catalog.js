@@ -4,13 +4,17 @@
 const BluuCatalog=(()=>{
  const banks=new Map();
  const flag=(name,on)=>on?new Raw(' '+name):'';
- const lengths={produce:[12,18,24],recipe:[8,12,16]};
- function slice(kind,items,filter){
+ const lengths={journey:[6,8,10],stock:[12,18,24],produce:[12,18,24],recipe:[8,12,16]};
+ function slice(kind,items,filter,anchor=''){
    const cap=lengths[kind][innerWidth>=1080?2:innerWidth>=660?1:0];
    const stamp=JSON.stringify(filter);
    let st=banks.get(kind);
    if(!st||st.stamp!==stamp)st={stamp,page:0,cap};
    if(cap!==st.cap){st.page=Math.floor(st.page*st.cap/cap);st.cap=cap}
+   if(anchor){
+     const at=items.findIndex(x=>x.id===anchor);
+     if(at!==-1)st.page=Math.floor(at/cap)
+   }
    const pages=Math.ceil(items.length/cap);
    st.page=Math.max(0,Math.min(st.page,pages-1));st.pages=pages;
    banks.set(kind,st);
@@ -19,12 +23,12 @@ const BluuCatalog=(()=>{
    const pager=position=>{
      if(pages<2)return '';
      const n=st.page+1;
-     return h`<div class="catalogPages ${position}" role="group" aria-label="${kind==='recipe'?'食譜':'食材'}頁碼">
+     return h`<div class="catalogPages ${position}" role="group" aria-label="${kind==='recipe'?'食譜':kind==='journey'?'旅行':'食材'}頁碼">
        <button data-a="catalogTurn:${kind}:-1" aria-label="上一頁"${flag('disabled',n===1)}>${ic('left')}</button>
-       <label><span aria-live="polite">${n} / ${pages}</span>
+       ${pages>80?h`<label class="catalogNumber"><input type="number" min="1" max="${pages}" inputmode="numeric" value="${n}" aria-label="前往頁碼" data-c="catalogJump:${kind}"><span> / ${pages}</span></label>`:h`<label><span aria-live="polite">${n} / ${pages}</span>
         <select data-c="catalogPage:${kind}" aria-label="選擇頁碼">
          ${Array.from({length:pages},(_,i)=>h`<option value="${i}"${flag('selected',n===i+1)}>第 ${i+1} 頁</option>`)}
-        </select></label>
+        </select></label>`}
        <button data-a="catalogTurn:${kind}:1" aria-label="下一頁"${flag('disabled',n===pages)}>${ic('right')}</button>
      </div>`
    };
@@ -33,14 +37,23 @@ const BluuCatalog=(()=>{
  function turn(kind,page){
     const st=banks.get(kind);
     if(!st||!Number.isInteger(page)||page<0||page>=st.pages||page===st.page)return;
-    if(UI.tab!=='kitchen'||(kind==='produce'?'market':'recipes')!==UI.sub)return;
+    if(kind==='journey'?(UI.tab!=='travel'||UI.sub||!$('#trResults')):(UI.tab!=='kitchen'||({produce:'market',stock:'fridge',recipe:'recipes'})[kind]!==UI.sub))return;
     st.page=page;
-    if(kind==='produce')Market.repaint();else renderRecipes();
-    const box=$(kind==='produce'?'#marketResult':'#recipeResults');
+    if(kind==='journey')BluuJournal.repaint();else if(kind==='produce')Market.repaint();else if(kind==='stock')Fz.refresh();else renderRecipes();
+    const box=$(({journey:'#trResults',produce:'#marketResult',stock:'#fzResults',recipe:'#recipeResults'})[kind]);
     const line=box?.querySelector('.catalogPages.top');
-    line?.querySelector('select')?.focus({preventScroll:true});
+    line?.querySelector('select,input')?.focus({preventScroll:true});
     if(box)box.scrollIntoView({block:'start',behavior:'instant'})
  }
+ ACTS.catalogJump=(v,kind,input)=>{
+   const st=banks.get(kind);if(!st)return;
+   const n=Number(v);
+   if(Number.isInteger(n)&&n>0&&n<=st.pages)turn(kind,n-1);
+   else{input.value=st.page+1;toast('請輸入 1 到 '+st.pages+' 的頁碼')}
+ };
+ document.addEventListener('keydown',e=>{
+   if(e.key==='Enter'&&!e.isComposing&&e.target.matches?.('.catalogNumber input')){e.preventDefault();e.target.blur()}
+ });
  ACTS.catalogTurn=(kind,dir)=>turn(kind,(banks.get(kind)?.page||0)+Number(dir));
  ACTS.catalogPage=(value,kind)=>turn(kind,Number(value));
 

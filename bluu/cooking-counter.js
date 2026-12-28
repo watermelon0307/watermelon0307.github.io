@@ -31,7 +31,7 @@ const BluuCounter=window.BluuCounter=(()=>{
    const m=methods[tech],ingredients=ids.map(Pantry.get);
    const focus=ingredients[0],title=m.name;
    const entry='cap 布嚕整理廚師帽/fridge 把食材從冰箱帶到料理台';
-   const cuts=ingredients.map((d,j)=>(j?'cut':'slice')+' '+d.n+'・'+HarvestCuts.table[d.id].slice).join('/');
+   const cuts=ingredients.map((d,j)=>(j?'cut':'slice')+' '+d.n+'・'+window.BluuCutGuide.table[d.id].slice).join('/');
    const sheet=[entry,cuts,m.heat,m.serve,m.end].join('|');
    const mix={key,ids,method:tech,ordinal:21+order};
    const d=book.compose([title,m.en,m.time,16+ids.length,m.room,tech,m.tool,m.plate,'mix',m.color,

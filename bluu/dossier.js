@@ -72,8 +72,6 @@
  };
  ACTS.hfStep=K.stepSections;
  const display=key=>{
-    C.keepSelected('.hfPage .hmTabs');
-    const after=UI.after;UI.after=()=>{after?.();K.fitSections()};
     const visible=!Vault.locked('visit'),p=sections.find(v=>v[0]===key)||sections[0];
     const title=h`<div class="hfHead">${icoBtn(key?route(''):'go:health','left',key?'健康檔案':'健康中心')}
       <div><small>${p[3]}</small><h1>${p[1]}</h1></div>

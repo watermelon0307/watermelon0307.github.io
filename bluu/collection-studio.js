@@ -177,8 +177,17 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
    if(this.loop){this.atIndex=0;this.run(this.playlist[0]||this.currentClip,true);return}
    this.sync()
  },
+ // Paused poses keep their exact clock while the camera finishes easing.
+ idle(){
+   if(!BluuStudio.paused||!BluuStudio.active||this.spin||W.snap||BluuStudio.custom)return false;
+   const o=W.orbit,g=W.goal,c=W.cam;
+   if(Math.abs(o.y-o.ty)+Math.abs(o.p-o.tp)+Math.abs(W.zm-W.zmT)>.0015)return false;
+   if(Math.abs(c.w-g.w)+Math.abs(c.h-g.h)+Math.abs(c.pitch-g.pitch)+Math.abs(c.yaw-g.yaw)>.002)return false;
+   return !g.lock||Math.hypot(...g.lock.map((n,i)=>n-c.t[i]))<.002
+ },
  sync(){
    if(!this.activeKey)return;
+   if(this.live&&Stage.ok&&!Stage.running&&(!BluuStudio.paused||this.spin))Stage.schedule();
    const clip=this.currentClip,c=CLIPS[clip],st=BluuStudio;
    const one=(a,v)=>{const b=$('[data-a="'+a+'"]');if(b)b.setAttribute('aria-pressed',String(!!v))};
    one('bookLoop',this.loop);$('[data-a=bookLoop]')?.setAttribute('aria-label','循環播放');one('bookSpin',this.spin);one('bookCloth',this.garment);
@@ -598,10 +607,10 @@ ACTS.tryOn=id=>{
 };
 ACTS.bookAllFits=()=>{
  const on=Album.currentClip||Album.poseTest||'stand2';
- const coat=Object.hasOwn(CLOTHBOOK,Album.edited.coat)?Album.edited.coat:'classic';
- const sheet=toySrc('fit_'+coat),entries=BluuStudio.fitGallery;
+ const coat=Object.hasOwn(CLOTHBOOK,Album.edited?.coat)?Album.edited.coat:'classic';
+ const entries=BluuStudio.fitGallery;
  const headings=['拿取道具','活動與伸展','日常姿勢'];
- Sheet.open({title:'試穿動作',body:()=>h`<div class="fitGallery" style="--fit-src:url('${sheet}')">
+ Sheet.open({title:'試穿動作',body:()=>h`<div class="fitGallery" style="--fit-src:url('${toySrc('fit_'+coat)}')">
     ${headings.map((label,i)=>h`<section><h3>${label}</h3>
      <div>${entries.slice(i*8,i*8+8).map(([id,name],j)=>h`<button data-a="bookPickFit:${id}" aria-pressed="${String(on===id)}">
        <span class="fitAtlas" style="background-position:${(j%4)*100/3}% ${(i*2+(j>>2))*20}%" aria-hidden="true"></span>

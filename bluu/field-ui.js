@@ -11,8 +11,8 @@ const FieldPrints=(()=>{
    ['#ece2fc','#665192','#c9b7ef','#fdfaff']
  ];
  const style=d=>palettes[d.cat==='水果'?(d.kind==='莓果類'?1:3):Number(d.no)<56?0:(Number(d.no)+1)%5];
- const name=(d,mode)=>mode===0?'圖鑑造型':HarvestCuts.table[d.id][mode===1?'section':'slice'];
- const info=(d,mode)=>mode===0?d.look:HarvestCuts.table[d.id][mode===1?'hint':'cut'];
+ const name=(d,mode)=>mode===0?'圖鑑造型':window.BluuCutGuide.table[d.id][mode===1?'section':'slice'];
+ const info=(d,mode)=>mode===0?d.look:window.BluuCutGuide.table[d.id][mode===1?'hint':'cut'];
  const cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
  function pen(canvas){
    const ctx=canvas.getContext('2d');

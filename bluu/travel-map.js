@@ -57,6 +57,10 @@
  const frac=(n,d=5)=>Number(n.toFixed(d));
  function paint(cv,p,opt={}){
   if(!cv)return;
+  if(!opt.towns&&!BluuPlaces.cities.length&&!cv._towns){
+    cv._towns=true;
+    A.loadCities().then(()=>{if(cv.isConnected)cv._fit?.()},()=>{})
+  }
   if(window.BluuPacks&&!BluuPacks.ready('land')&&!cv._coast){
     cv._coast=true;
     BluuPacks.load('land').then(()=>{if(cv.isConnected)cv._fit?.()},()=>{
@@ -364,6 +368,7 @@
    <div id="trPlaces"></div>`,after:()=>ACTS.trLocalFind('')};Sheet.open(dlg)
  };
  ACTS.trLocalFind=q=>{
+   if(A.pending(q,$('#trPlaces'),()=>ACTS.trLocalFind(q)))return;
    const dlg=Sheet.top();dlg.cities=A.search(q,16);$('#trPlaces').innerHTML=val(dlg.cities.map((x,i)=>jump('trCityMark:'+i,'globe',x.name,x.region+' · '+x.zone)))
  };
  ACTS.trCityMark=i=>{const c=Sheet.top()?.cities?.[i];if(c)placeForm(work(),null,{n:c.name+' · 市中心',lat:c.lat,lng:c.lng,note:'概略城市中心，出發前請查核實際目的地。'})};

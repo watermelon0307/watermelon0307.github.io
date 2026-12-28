@@ -91,7 +91,7 @@ const BluuApps=window.BluuApps=(()=>{
    const parent=tab==='ask'||tab==='apps'||tab==='travel'||tab==='storage'?'home':['move','kitchen','health','dossier','sleep','routine','skin','well'].includes(tab)?'health':['house','collection','play','studio'].includes(tab)?'house':'me';
    id=list.includes(parent)?parent:list.includes('me')?'me':list[0]
   }
-  const target=$('#nav');target.setAttribute('aria-label','主要功能');
+  const target=$('#nav');if(target.getAttribute('aria-label')!=='主要功能')target.setAttribute('aria-label','主要功能');
   const stamp=id+':'+list.join(',');
   if(target.dataset.view===stamp&&target.firstElementChild?.dataset.a==='go:'+list[0]&&target.childElementCount===5)return;
   target.dataset.view=stamp;
@@ -116,6 +116,16 @@ const BluuApps=window.BluuApps=(()=>{
   return h`<div class="shortcuts apShort" data-count="${a.length}" style="--slots:${a.length}">${a.map(id=>{
     const x=data.get(id);return h`<button data-a="${x.act}">${art(x)}<b>${({rest:'睡眠',skin:'護膚',kitchen:'廚房'})[id]||x.short||x.n}</b></button>`
   })}</div>`
+ }
+ function currentTool(tab,sub){
+    const parent='go:'+tab,exact=parent+(sub?':'+sub:'');
+    let fallback;
+    for(const x of data.values()){
+      if((x.act!==exact&&x.act!==parent)||x.id==='apps'||!allowed(x.id))continue;
+      if(x.act===exact)return x.id;
+      fallback??=x.id
+    }
+    return fallback
  }
  function activeList(){return [...data.values()].filter(x=>x.id!=='apps'&&allowed(x.id))}
  // Search by everyday words as well as the current interface label.
@@ -249,7 +259,7 @@ const BluuApps=window.BluuApps=(()=>{
   const p=T.list().find(x=>!x.archived&&x.end>=today());
   return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump(BluuJournal.aiAvailable()?'trNewAI':'trNew','plane',BluuJournal.aiAvailable()?'AI 安排行程':'開始一趟旅行','安排景點、行李與預算')}`
  }};
- const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,folder,hidden,allowed,centers,synonyms,description,findTools,
+ const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,currentTool,folder,hidden,allowed,centers,synonyms,description,findTools,
    reset(){activeGroup=null},mount(){if(UI.tab!=='apps')activeGroup=null}};
  return App
 })();

@@ -21,9 +21,56 @@ const sleepLines={
 const sounds2={rain:'雨夜小屋',sea:'深海與海浪',forest:'森林微風',train:'星空列車',snow:'雪夜木屋',cloud:'雲朵夢境'};
 
 const Night={
- audio:{},queues:{},finishPending:false,
+ audio:{},queues:{},finishPending:null,timer:0,until:0,
  get session(){return DB.pref('sleepClock',null)},
- init(){setInterval(()=>this.tick(),1000)},
+ init(){
+   const sync=()=>this.tick();
+   for(const ev of ['visibilitychange','pageshow','bluu:visible'])addEventListener(ev,sync);
+   DB.subs.push(k=>{if(k==='pref/sleepClock'||k==='*'||k==='pref/dreamVoice')this.arm()});
+   this.arm()
+ },
+ // Recompute elapsed time from wall clocks. Page timers are only wake-ups.
+ // No polling while idle, or during a session with no on-screen clock or alarm.
+ arm(){
+   clearTimeout(this.timer);this.timer=0;
+   const s=this.session,now=Date.now(),visible=UI.tab==='sleep'&&!document.hidden&&!window.BluuShell?.covered;
+   let next=Infinity;
+   if(s?.alarm)next=Number(s.alarm);
+   if(this.until)next=Math.min(next,this.until);
+   if(visible){
+     if(this.until)next=Math.min(next,now+((this.until-now)%60000||60000));
+     if(s)next=Math.min(next,now+1000-Math.max(0,now-s.start)%1000);
+     if(this.relaxing)next=Math.min(next,this.next);
+     if(this.opened&&s&&DB.pref('dreamVoice',false)){
+       if(!this.nextDream)this.nextDream=now+180000;
+       next=Math.min(next,this.nextDream)
+     }
+   }
+   if(Number.isFinite(next))this.timer=setTimeout(()=>this.tick(),clamp(next-now,12,2147483647))
+ },
+ saveClock(s){
+   if(!DB.commit([['pref/sleepClock',{id:'sleepClock',v:s}]])){
+     toast(DB.stale?'請重新載入後再試':'無法儲存計時，請查看空間');return false
+   }
+   return true
+ },
+ // Keep the original timer if the form is dismissed, its attachments fail
+ // or another browser tab changed the database before the final commit.
+ finish(start,key,row){
+   if(!start||this.session?.start!==start||row.kind!=='sleep'||Vault.has('sleep')){
+     toast('計時狀態已變更，請重新核對');return false
+   }
+   if(!DB.commit([['care/'+key,{...row,id:key}],['pref/sleepClock',{id:'sleepClock',v:null}]])){
+     toast('尚未儲存，計時已保留');return false
+   }
+   return true
+ },
+ resume(){
+   if(!this.session)return false;
+   if(UI.tab==='sleep'){Sheet.closeAll(true);UI.render()}
+   else UI.go('sleep');
+   toast('已接回原本的計時');return true
+ },
  say(key,alarm=false){
    let q=this.queues[key];if(!q?.length)q=this.queues[key]=sleepLines[key].split('|');
    const line=q.splice(Math.floor(Math.random()*q.length),1)[0];
@@ -34,7 +81,7 @@ const Night={
    }
  },
  animate(){
-   if(!Stage.ok)return;
+   if(!Stage.ok||UI.tab!=='sleep')return;
    W.nightSession=true;W.todAuto=false;W.tod='night';NightWorld.begin(DB.pref('world2','room'));$('#stage').classList.add('night');
    if(NightWorld.current!=='room'){NightWorld.settle();return}
    if(this.relaxing)Brain.clip('h_meditate',{sec:1800});
@@ -46,47 +93,106 @@ const Night={
  },
  touch(){this.say('touch');if(Stage.ok)W.icon('z',2)},
  leave(){
-   NightWorld.immersive=false;document.body.classList.remove('nightFull');if(!this.opened&&UI.tab==='sleep')return;
-   if(this.opened||Object.keys(this.audio).length||this.relaxing){
-    this.stop();Voice.stop();clearTimeout(Stage.bt);$('#bubble').classList.remove('on');this.opened=false;this.relaxing=false;
+   NightWorld.immersive=false;document.body.classList.remove('nightFull');if(UI.tab==='sleep')return;
+   if(this.session)this.arm();
+   if(this.opened||Object.keys(this.audio).length||this.relaxing||this.until){
+    this.stop();Voice.stop();clearTimeout(Stage.bt);$('#bubble').classList.remove('on');this.opened=false;this.relaxing=false;this.arm();
     if(Stage.ok){W.nightSession=false;Stage.env(true);Brain.stop();Brain.life();if(Stage.bgm)Snd.music('home')}
    }
  },
  async toggle(k){
-   if(this.audio[k]){this.audio[k].pause();delete this.audio[k]}
-   else{
-    const a=new Audio(bluuAsset('audio/'+k+'.mp3'));this.audio[k]=a;a.loop=true;a.volume=Number(DB.pref('vol_'+k,.22));
-    try{await a.play();if(this.audio[k]===a)this.say(k)}catch{if(this.audio[k]===a){delete this.audio[k];toast('這台裝置無法播放此音景')}}
+   if(!Object.hasOwn(sounds2,k))return;
+   if(this.audio[k]){
+     this.audio[k].pause();delete this.audio[k];this.paintMix();return
    }
-   if(UI.tab==='sleep')UI.render()
+   const a=this.audio[k]=new Audio(bluuAsset('audio/'+k+'.mp3'));
+   a.loop=true;a.volume=clamp(Number(DB.pref('vol_'+k,.22))||0,0,1);
+   this.paintMix();
+   try{await a.play();if(this.audio[k]===a)this.say(k)}
+   catch{if(this.audio[k]===a){
+     delete this.audio[k];this.paintMix();toast('音景無法播放，請檢查下載')
+   }}
  },
- stop(){for(const a of Object.values(this.audio))a.pause();this.audio={};this.until=0},
+ // Keep existing buttons and range controls in place during load and playback.
+ paintMix(){
+   const mix=$('#nightMix');if(!mix||UI.tab!=='sleep')return;
+   for(const tile of mix.children){
+     const k=tile.dataset.track,a=this.audio[k],b=tile.firstElementChild;
+     if(b.getAttribute('aria-pressed')===String(!!a))continue;
+     b.setAttribute('aria-pressed',String(!!a));
+     b.firstElementChild.outerHTML=val(ic(a?'pause':tile.dataset.icon));
+     const slider=tile.querySelector('input');
+     if(a)slider.value=a.volume;
+     slider.hidden=!a
+   }
+   const all=$('#nightSilence');
+   if(all)all.hidden=!Object.keys(this.audio).length;
+   this.paintDeadline()
+ },
+ paintDeadline(){
+   const b=$('#nightDeadline');if(!b)return;
+   const text=this.until?Math.max(1,Math.ceil((this.until-Date.now())/60000))+' 分後停止':'定時停止';
+   if(b.textContent!==text)b.textContent=text
+ },
+ stop(){
+   for(const a of Object.values(this.audio))a.pause();
+   this.audio={};this.until=0;this.paintMix();this.arm()
+ },
  tick(){
-   const now=Date.now(),s=this.session,clock=$('#nightClock');
-   if(clock&&s){const n=Math.max(0,Math.floor((now-s.start)/1000));clock.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(pad2).join(':')}
-   if(this.until&&now>=this.until){this.stop();UI.soft()}
-   if(this.relaxing&&now>this.next){this.say('relax');this.next=now+30000}
-   if(s&&s.alarm&&now>=s.alarm){
-     DB.setPref('sleepClock',{...s,alarm:0});this.stop();this.say(DB.pref('alarmType','wake'),true);
-     if(!DB.pref('quiet',false)&&Snd.on&&Number(DB.pref('wakeVol',.4))>0)Night.chime();
-     Sheet.open({title:'到了設定的起床時間',body:()=>h`<p>可以慢慢醒來。</p>`,foot:()=>h`${btn('snooze2','稍後 5 分鐘','s')}${btn('wake2','結束計時')}`})
-   }else if(s&&this.opened&&DB.pref('dreamVoice',false)&&now>this.nextDream){this.say('dream');this.nextDream=now+240000}
+   const now=Date.now(),s=this.session,visible=UI.tab==='sleep'&&!document.hidden&&!window.BluuShell?.covered;
+   if(visible&&s){
+     const clock=$('#nightClock'),n=Math.max(0,Math.floor((now-s.start)/1000));
+     if(clock)clock.textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(pad2).join(':')
+   }
+   if(this.until&&now>=this.until)this.stop();
+   else if(visible&&this.until)this.paintDeadline();
+   if(s?.alarm&&now>=s.alarm){
+     // Silence first. Never create a sleep record or repeat an overdue chime.
+     DB.setPref('sleepClock',{...s,alarm:0});DB.saveNow();
+     this.stop();
+     if(!this.finishPending){
+       this.say(DB.pref('alarmType','wake'),true);
+       if(!DB.pref('quiet',false)&&Snd.on&&Number(DB.pref('wakeVol',.4))>0)this.chime();
+       Sheet.open({title:'到了設定的起床時間',clockFor:s.start,body:()=>h`<p>可以慢慢醒來。</p>`,
+        foot:()=>h`${btn('snooze2','稍後 5 分鐘','s')}${btn('wake2','結束計時')}`})
+     }
+   }else if(visible&&this.relaxing&&now>=this.next){this.say('relax');this.next=now+30000}
+   else if(visible&&s&&this.opened&&DB.pref('dreamVoice',false)&&now>=this.nextDream){this.say('dream');this.nextDream=now+240000}
+   this.arm()
  },
  chime(){
    const c=Snd.c;if(!c)return;
    const osc=c.createOscillator(),gain=c.createGain(),t=c.currentTime;osc.frequency.value=660;gain.gain.setValueAtTime(0,t);gain.gain.linearRampToValueAtTime(Number(DB.pref('wakeVol',.4))*.15,t+.45);gain.gain.linearRampToValueAtTime(0,t+2);osc.connect(gain).connect(c.destination);osc.start();osc.stop(t+2)
  },
- completed(){DB.setPref('sleepClock',null);this.finishPending=false;this.stop();if(Stage.ok)Brain.start(5,'慢慢醒來',B.wakeUp())}
+ completed(){this.finishPending=null;this.nextDream=0;this.stop();if(Stage.ok)Brain.start(5,'慢慢醒來',B.wakeUp())}
 };
 PAGES.sleep=()=>{
  const s=Night.session;
+ const tracks=Object.entries(sounds2);
+ const stamp=s&&new Date(s.start);
+ const alarm=s?.alarm&&new Date(s.alarm);
+ const hm=d=>pad2(d.getHours())+':'+pad2(d.getMinutes());
  return h`${title2('SLEEP','晚安布嚕',icoBtn('nightSettings','tune','語音設定'))}
- ${s?h`<div class="rowHead"><h2 id="nightClock"></h2>${btn('wake2','結束計時','','sun')}</div><p class="note">${s.nap?'午睡':'睡眠'}計時中 · ${s.alarm?'提醒 '+new Date(s.alarm).toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}):'沒有設定提醒'}</p>`:h`<div class="btns">${btn('sleepStart','睡眠計時','','moon')}${btn('nap2','午睡','s','timer')}${btn('log2:sleep','補登','s','plus')}</div>`}
- ${head2('睡眠音景','fadeTimer',Night.until?'已設定停止':'定時停止')}
- <div class="mix">${Object.entries(sounds2).map(([k,n],i)=>h`<div><button data-a="ambient:${k}" aria-pressed="${String(!!Night.audio[k])}">${ic(Night.audio[k]?'pause':['rain','drop','sun','moon','snow','dusk'][i])}${n}</button>${Night.audio[k]?h`<input type="range" min="0" max="1" step=".01" data-i="ambientVol:${k}" value="${Night.audio[k].volume}" aria-label="${n}音量">`:''}</div>`)}</div>
- <p class="note">可混音。離開後停止播放，計時繼續</p>
+ ${s?h`<section class="nightSession"><div class="rowHead"><div>
+    <small>${s.nap?'午睡':'睡眠'} · ${hm(stamp)} 開始</small>
+    <h2 id="nightClock" role="timer" aria-label="已計時"></h2>
+   </div>${btn('wake2','結束計時','','sun')}</div>
+   <button class="nightAlarm" data-a="nightAlarm">${ic('timer')}${alarm?(ymd(alarm)===today()?'今天 ':'明天 ')+hm(alarm)+' 提醒':'設定起床提醒'}${ic('right')}</button></section>`
+ :h`<div class="btns">${btn('sleepStart','睡眠計時','','moon')}${btn('nap2','午睡','s','timer')}${btn('log2:sleep','補登','s','plus')}</div>`}
+ <header class="rowHead mixHead"><h2>睡眠音景</h2><div>
+   <button class="more" id="nightSilence" data-a="ambientStop" ${Object.keys(Night.audio).length?'':new Raw('hidden')}>全停</button>
+   <button class="more" data-a="fadeTimer"><span id="nightDeadline">定時停止</span>${ic('right')}</button>
+ </div></header>
+ <div class="mix" id="nightMix">${tracks.map(([k,n],i)=>{
+  const a=Night.audio[k],icon=['rain','drop','sun','moon','snow','dusk'][i];
+  return h`<div data-track="${k}" data-icon="${icon}">
+    <button data-a="ambient:${k}" aria-pressed="${String(!!a)}">${ic(a?'pause':icon)}${n}</button>
+    <input type="range" min="0" max="1" step=".01" data-i="ambientVol:${k}" value="${a?.volume??.22}" aria-label="${n}音量" ${a?'':new Raw('hidden')}>
+  </div>`
+ })}</div>
+ <p class="note">音景可混播。離開會靜音，計時繼續</p>
  ${jump('relaxStart','heart',Night.relaxing?'結束放鬆':'自然呼吸與放鬆')}
- ${jump('go:health:dream','book','夢境日記')}${jump('go:health:sleep','list','睡眠紀錄')}${jump('statKind:sleep','pulse','睡眠報告')}`
+ <div class="nightLinks">${jump('go:health:dream','book','夢境日記')}${jump('go:health:sleep','list','睡眠紀錄')}${jump('statKind:sleep','pulse','睡眠報告')}</div>`
 };
 ACTS.nightSettings=()=>Sheet.open({title:'晚安語音與鬧鐘',body:()=>h`<p class="note">${Voice.sys()?'使用裝置中文朗讀':'裝置無中文語音，改用字幕'}</p><p class="note">關閉或休眠可能漏提醒，請另設系統鬧鐘</p>${sw('pref2:nightVoice',DB.pref('nightVoice',false),'晚安朗讀')}${sw('pref2:dreamVoice',DB.pref('dreamVoice',false),'睡眠夢話','需同時開啟晚安朗讀')}
  <div class="chips">${[['wake','柔和'],['lazy','慵懶'],['sunny','元氣']].map(([k,n])=>chip('alarmType:'+k,n,DB.pref('alarmType','wake')===k))}</div>
@@ -94,27 +200,141 @@ ACTS.nightSettings=()=>Sheet.open({title:'晚安語音與鬧鐘',body:()=>h`<p c
 ACTS.wakeVol=v=>DB.setPref('wakeVol',Number(v));
 ACTS.alarmType=k=>{DB.setPref('alarmType',k);Sheet.refresh();Night.say(k,true)};
 ACTS.ambient=k=>Night.toggle(k);
-ACTS.ambientVol=(v,k)=>{if(Night.audio[k])Night.audio[k].volume=Number(v);DB.setPref('vol_'+k,Number(v))};
+ACTS.ambientVol=(v,k)=>{
+ const n=clamp(Number(v),0,1);
+ if(!Night.audio[k]||!Number.isFinite(n))return;
+ Night.audio[k].volume=n;
+ if(DB.pref('vol_'+k,.22)!==n)DB.setPref('vol_'+k,n)
+};
+ACTS.ambientStop=()=>{Night.stop();$('#page [data-a="fadeTimer"]')?.focus({preventScroll:true})};
 ACTS.fadeTimer=()=>Sheet.open({title:'定時停止音景',body:()=>h`<div class="chips">${[10,20,30,60,0].map(n=>chip('fadeSet:'+n,n?n+' 分':'取消定時',false))}</div>`});
-ACTS.fadeSet=n=>{Night.until=+n?Date.now()+n*60000:0;Sheet.close();UI.render()};
-ACTS.sleepStart=()=>Sheet.open({title:'睡眠計時',body:()=>h`<form id="sleepClock" data-s="clockStart">${field2('time','起床提醒（選填）','','time')}<p class="note">請另設系統鬧鐘，醒來再確認睡眠時間</p></form>`,foot:()=>btn('sub:sleepClock','開始計時')});
-ACTS.nap2=()=>Sheet.open({title:'午睡時間',body:()=>h`<p class="note">提醒只在頁面運作期間有效。</p><div class="chips">${[10,15,20,30,45,60].map(n=>chip('napStart:'+n,n+' 分',false))}</div>`});
+ACTS.fadeSet=n=>{
+  Night.until=+n?Date.now()+n*60000:0;Night.arm();Sheet.close();Night.paintDeadline()
+};
+function nightAlarmEditor(s){
+ const alarm=s?.alarm?new Date(s.alarm):null,time=alarm?pad2(alarm.getHours())+':'+pad2(alarm.getMinutes()):'';
+ Sheet.open({title:s?'起床提醒':'睡眠計時',editClock:s?.start,
+  body:()=>h`<form id="sleepClock" data-s="clockStart">
+   ${field2('time',s?'提醒時間':'起床提醒（選填）',time,'time')}
+   ${s?h`<p class="note">留空可取消提醒，計時會繼續</p>`:''}
+   <p class="note">裝置休眠可能漏響，請另設鬧鐘</p>
+  </form>`,foot:()=>btn('sub:sleepClock',s?'儲存提醒':'開始計時')})
+}
+ACTS.sleepStart=()=>{if(!Night.resume())nightAlarmEditor(null)};
+ACTS.nightAlarm=()=>{if(Night.session)nightAlarmEditor(Night.session)};
+ACTS.nap2=()=>{
+ if(!Night.resume())Sheet.open({title:'午睡時間',body:()=>h`<p class="note">休眠可能漏響，請另設鬧鐘</p><div class="chips">${[10,15,20,30,45,60].map(n=>chip('napStart:'+n,n+' 分',false))}</div>`})
+};
 ACTS.napStart=n=>ACTS.clockStart({nap:Number(n)});
 ACTS.clockStart=({time,nap})=>{
- let start=Date.now(),alarm=nap?start+nap*60000:0;
- if(time){let t=new Date(today()+'T'+time);if(+t<=start)t.setDate(t.getDate()+1);alarm=+t}
- DB.setPref('sleepClock',{start,alarm,nap});Night.nextDream=start+180000;Sheet.close();UI.render();Night.say(nap?'nap':'prepare');Night.animate()
+ const edit=Sheet.top()?.editClock,current=Night.session;
+ if(edit&&current?.start!==edit)return toast('計時狀態已變更，請重新核對');
+ if(!edit&&Night.resume())return;
+ const start=Date.now();let alarm=nap?start+nap*60000:0;
+ if(time){
+   const t=new Date(today()+'T'+time);
+   if(+t<=start)t.setDate(t.getDate()+1);
+   if(!Number.isFinite(+t)||pad2(t.getHours())+':'+pad2(t.getMinutes())!==time)return toast('請核對當地提醒時間');
+   alarm=+t
+ }
+ if(!Night.saveClock(edit?{...current,alarm}:{start,alarm,nap}))return;
+ Sheet.closeAll(true);
+ if(UI.tab!=='sleep')UI.go('sleep');else UI.render();
+ if(!edit){Night.nextDream=start+180000;Night.say(nap?'nap':'prepare')}
 };
-ACTS.snooze2=()=>{DB.setPref('sleepClock',{...Night.session,alarm:Date.now()+300000});Sheet.close();Night.say('snooze')};
+ACTS.snooze2=()=>{
+ const s=Night.session;
+ if(!s||s.start!==Sheet.top()?.clockFor)return;
+ if(Night.saveClock({...s,alarm:Date.now()+300000})){Sheet.close();Night.say('snooze')}
+};
 ACTS.wake2=()=>{
- const s=Night.session;if(!s)return;
- Sheet.closeAll();Night.stop();Voice.stop();Night.finishPending=true;
- ACTS.log2('sleep','',{tag:s.nap?'午睡':'夜間睡眠',value:Math.max(1,Math.round((Date.now()-s.start)/60000)),note:'開始計時 '+new Date(s.start).toLocaleString('zh-TW')});
- const sheet=Sheet.top(),foot=sheet.foot;sheet.foot=()=>h`${btn('discardClock','放棄計時','s')}${foot()}`;const onClose=sheet.onClose;sheet.onClose=()=>{onClose?.();Night.finishPending=false};Sheet.refresh()
+ const s=Night.session;if(!s||Night.finishPending)return;
+ if(Sheet.top()?.clockFor&&Sheet.top().clockFor!==s.start)return;
+ Sheet.closeAll(true);Night.stop();Voice.stop();
+ const elapsed=Math.max(1,Math.round((Date.now()-s.start)/60000));
+ ACTS.log2('sleep','',{tag:s.nap?'午睡':'夜間睡眠',value:elapsed,note:'開始計時 '+new Date(s.start).toLocaleString('zh-TW')});
+ const sheet=Sheet.top();if(!sheet||!$('#careForm'))return;
+ const foot=sheet.foot,onClose=sheet.onClose;sheet.sleepFrom=s.start;
+ Night.finishPending=sheet;
+ sheet.foot=()=>h`${btn('discardClock','放棄計時','s')}${foot()}`;
+ sheet.onClose=()=>{onClose?.();if(Night.finishPending===sheet)Night.finishPending=null};
+ Sheet.refresh()
 };
-ACTS.discardClock=()=>ask2('放棄這次計時？','不會寫入睡眠紀錄。','放棄',()=>{Night.completed();Sheet.closeAll();UI.render()});
+ACTS.discardClock=()=>{
+ const current=Sheet.top();
+ if(!Night.finishPending||current!==Night.finishPending||current.saving)return;
+ ask2('放棄這次計時？','不會寫入睡眠紀錄。','放棄',()=>{
+   if(current!==Night.finishPending||current.sleepFrom!==Night.session?.start)return toast('計時狀態已變更');
+   if(!Night.saveClock(null))return;
+   Night.completed();Sheet.closeAll(true);UI.render()
+ })
+};
 ACTS.relaxStart=()=>{
  if(Night.relaxing){Night.relaxing=false;Night.say('end');Night.animate();ACTS.log2('relax','',{tag:'自然呼吸',value:Math.max(1,Math.round((Date.now()-Night.began)/60000))+' 分鐘'})}
  else{Night.relaxing=true;Night.began=Date.now();Night.next=Night.began+30000;Night.say('meditation');Night.animate()}
  UI.render()
 };
+
+// The entered date is the wake-up date. Only infer the previous evening
+// after an explicit time entry. Older, minute-only logs remain untouched.
+const SleepSpan=(()=>{
+ const timed=tag=>tag==='夜間睡眠'||tag==='午睡';
+ const fields=item=>h`<div class="sleepSpan" hidden>
+   <div class="sleepFormat" role="group" aria-label="時長輸入方式">
+     <button type="button" data-a="spanMode:minutes">填分鐘</button>
+     <button type="button" data-a="spanMode:times">選時段</button>
+   </div>
+   <div class="sleepRange">
+     ${field2('bedTime','入睡時間',item.bedTime||'','time','disabled')}
+     <output id="sleepTotal" aria-live="polite"></output>
+   </div>
+ </div>`;
+ function compute(day,from,to){
+    if(!day||!from||!to||from===to)return;
+    const bed=from>to?addDay(day,-1):day;
+    const a=new Date(bed+'T'+from),b=new Date(day+'T'+to);
+    const hm=d=>pad2(d.getHours())+':'+pad2(d.getMinutes());
+    if(ymd(a)!==bed||ymd(b)!==day||hm(a)!==from||hm(b)!==to)return;
+    const minutes=Math.round((b-a)/60000);
+    if(minutes>0&&minutes<=1440)return {minutes,bed}
+ }
+ function update(form){
+   if(!form)return;
+   const {tag,d,t,bedTime,value}=form.elements;
+   if(!bedTime)return;
+   const on=timed(tag.value),hours=on&&form.dataset.span==='times';
+   form.querySelector('.sleepSpan').hidden=!on;
+   form.querySelector('.sleepRange').hidden=!hours;
+   form.querySelector('[data-a="spanMode:minutes"]').setAttribute('aria-pressed',String(!hours));
+   form.querySelector('[data-a="spanMode:times"]').setAttribute('aria-pressed',String(hours));
+   d.parentNode.firstElementChild.textContent=hours?'起床日期':'日期';
+   t.parentNode.firstElementChild.textContent=hours?'起床時間':'時間';
+   value.parentNode.hidden=value.disabled=hours;
+   bedTime.disabled=!hours;bedTime.required=hours;
+   bedTime.setCustomValidity('');
+   if(!hours)return;
+   const r=compute(d.value,bedTime.value,t.value);
+   const issue=!d.value||!t.value||!bedTime.value?'請填寫起訖時間':!r?'請核對起訖時間':'';
+   const out=form.querySelector('#sleepTotal');
+   out.textContent=issue||(r.bed===d.value?'當天':'前一天')+'入睡 · '+duration2(r.minutes);
+   if(issue){bedTime.setCustomValidity(issue);return}
+   value.value=r.minutes
+ }
+ function bind(){
+   const f=$('#careForm');if(!f?.elements.bedTime)return;
+   const draft=Sheet.top().draft;
+   f.dataset.span=Object.hasOwn(draft,'bedTime')?'times':'minutes';
+   f.oninput=f.onchange=e=>{
+     if(['d','t','tag','bedTime'].includes(e.target.name))update(f)
+   };
+   update(f)
+ }
+ ACTS.spanMode=mode=>{const f=$('#careForm');if(!f?.elements.bedTime)return;f.dataset.span=mode;update(f)};
+ function collect(v){
+   if(!timed(v.tag)||!Object.hasOwn(v,'bedTime'))return true;
+   const r=compute(v.d,v.bedTime,v.t);
+   if(!r){toast('請核對起訖時間');return false}
+   v.value=String(r.minutes);v.bedDate=r.bed;return true
+ }
+ return {fields,bind,collect,compute}
+})();

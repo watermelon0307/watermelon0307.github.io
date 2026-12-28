@@ -30,9 +30,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  const showTile=v=>visible(v.id)&&(!privateView()||['quick','today','food'].includes(v.id));
  const recent=()=>{
    if(privateView()||UI.tab==='home'||UI.tab==='apps'||UI.tab==='safe')return;
-   const cmd='go:'+UI.tab+(UI.sub?':'+UI.sub:'');
-   const items=BluuApps.activeList();
-   const id=(items.find(x=>x.act===cmd)||items.find(x=>x.act==='go:'+UI.tab))?.id;
+   const id=BluuApps.currentTool(UI.tab,UI.sub);
    if(!id)return;
    const keys=soon();
    if(keys[0]!==id)setRecent([id,...keys.filter(k=>k!==id)].slice(0,5))
@@ -48,7 +46,9 @@ const BluuSpace=window.BluuSpace=(()=>{
  }
  function apply(sync=false){
     const root=document.documentElement,a=mode(),theme=get('background');
-    root.dataset.space=a;root.dataset.tint=Object.hasOwn(themes,theme)?theme:'sky';
+    const tint=Object.hasOwn(themes,theme)?theme:'sky';
+    if(root.dataset.space!==a)root.dataset.space=a;
+    if(root.dataset.tint!==tint)root.dataset.tint=tint;
     window.BluuAppearance?.apply(root.dataset.tint);
     root.classList.toggle('moreContrast',DB.pref('contrast3',false));
     root.classList.toggle('hideSummary',privateView());
@@ -73,7 +73,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  }
  ACTS.spaceChoose=id=>{if(Object.hasOwn(profiles,id)){DB.setPref('space',id);Life.editing=false;repaint()}};
  ACTS.spaceReset=()=>ask2('還原這個模式？','只重設這個模式的外觀和排列','還原',()=>{
-    for(const k of ['island','nav2','mini','mute','board','background','still','sceneFraction','tracking'])DB.del('pref',keyOf(k));
+    for(const k of ['island','nav2','mini','mute','board','background','still','sceneFraction','tracking','fastLogs'])DB.del('pref',keyOf(k));
     repaint()
  });
  ACTS.spaceTint=id=>{if(Object.hasOwn(themes,id)){set('background',id);repaint()}};
@@ -113,6 +113,7 @@ const BluuSpace=window.BluuSpace=(()=>{
         more=pending.length?pending[0].time+' · '+pending.length+' 項待確認':done?'已確認 '+checked.length+' 項':DB.all('remind').some(r=>r.kind==='med'&&!DB.isDemo('remind',r.id))?'今天沒有待確認項目':intro
       }else if(k==='sleep'){
         const latest=rows.find(x=>x.tag==='夜間睡眠'&&x.minutes);
+        if(Night.session)return {k,name:Night.session.nap?'午睡計時中':'睡眠計時中',im,cmd:'go:sleep',resume:true,done:!!latest,planned:true,more:'回到計時與提醒'};
         done=!!latest;more=latest?'已記錄 · '+duration2(latest.minutes):intro
       }else if(done){
         more=k==='water'?'今天已記錄 '+rows.length+' 杯':'今天已記錄 '+rows.length+' 次'
@@ -124,9 +125,9 @@ const BluuSpace=window.BluuSpace=(()=>{
    return h`<div class="dayTitle"><h2>今日事項</h2>${known.length?h`<span class="dayCount" aria-label="已記錄 ${checked} 項，共 ${known.length} 項">${known.length===list.length?checked+' / '+known.length:checked?'已記錄 '+checked+' 項':'尚未記錄'}</span>`:''}
      <button class="dayAdd" data-a="quick">${ic('plus')}快速紀錄</button></div>
     <div class="dayStack">${list.length?list.map(x=>h`<div class="dayTask" data-kind="${x.k}">
-      <button data-a="go:health:${x.k}" class="dayLead">${img(x.im)}<span>${x.name}<small>${x.more}</small></span></button>
+      <button data-a="${x.resume?x.cmd:'go:health:'+x.k}" class="dayLead">${img(x.im)}<span>${x.name}<small>${x.more}</small></span></button>
       ${x.locked?icoBtn('go:health:'+x.k,'lock','查看'+x.name):x.add?icoBtn(x.cmd,'plus','新增'+x.name):
-         h`<button class="dayReview" data-a="${x.cmd}">${x.done?'查看':'開啟'}${ic('right')}</button>`}
+         h`<button class="dayReview" data-a="${x.cmd}">${x.resume?'繼續':x.done?'查看':'開啟'}${ic('right')}</button>`}
       ${x.done?h`<span class="dayDone">${ic('check')}</span>`:''}
     </div>`):jump('spaceTracking','tune','選擇今日事項')}</div>`
  }
@@ -218,10 +219,98 @@ const BluuSpace=window.BluuSpace=(()=>{
   ['ktools','我的廚具','pot','utensils',3,'可用的烹飪設備','g_k_cook']
  ].forEach(add);
  const extras=[['steps','散步','s_walk',5],['lgadd','活動','m_co_reach',5],['dynew','美食手帳','g_k_diary',3],['reminders','提醒','g_k_cal',0]];
- ACTS.quick=()=>{
-   const a=Object.entries(JOURNALS).filter(([k])=>!Health.hidden(k)&&BluuApps.allowed('h_'+k)).map(([k,[n]])=>['log2:'+k,n,healthArt[k]]);
-   const items=[...a,...extras.filter(x=>!BluuApps.hidden(x[3])),...(window.BluuLife?.extras?.()||[])];
-   Sheet.open({title:'快速紀錄',protected:true,body:()=>h`<div class="apIcons quickGrid">${items.map(([cmd,n,p])=>h`<button data-a="${cmd}">${img(p)}<span>${n}</span></button>`)}</div>
-     ${window.BluuLife?.quick?.()||''}${BluuKit.quiet('可在表單補記過去日期')}`})
+ // Group the original editors. No usage history or health data is needed
+ // to order the buttons. Selections are separate for the six home profiles.
+ const groupTitles=['常用','健康','照護','生活'];
+ const defaults={
+   life:'water sleep med mood dynew steps symptom lgadd',simple:'water sleep mood steps',
+   night:'sleep dream relax mood water habit reminders journal',
+   health:'med vital symptom visit water sleep period gut',
+   pet:'steps lgadd lifeColor mood dream relax dynew lifeSave:later',
+   kitchen:'dynew water lifeSave:later journal reminders lifeNewTask gut mood'
+ };
+ const category=id=>'water med sleep period symptom vital visit gut'.split(' ').includes(id)?1:
+   'eyes oral skin habit relax environment steps lgadd'.split(' ').includes(id)?2:3;
+ const words={
+   water:'喝水 水杯 飲料 咖啡 飲品',med:'吃藥 服藥 藥品 藥物 藥房',sleep:'休息 入睡 起床 午睡 晚安 補眠 睡覺',
+   mood:'情緒 心情日記 感受',period:'經期 月經 生理期 週期',symptom:'不舒服 不適 身體感受',visit:'看診 醫療 門診 回診',
+   skin:'護膚 肌膚 保養',gut:'排便 消化',oral:'牙齒 刷牙',eyes:'眼睛 視力',habit:'清潔 家務 作息',
+   journal:'日記 手帳',relax:'冥想 呼吸',steps:'步數 走路 遛狗',lgadd:'運動 健身 伸展',dynew:'餐點 料理 三餐 早餐 午餐 晚餐 飲食 拍照 吃飯',
+   lifeColor:'顏色 心情',reminders:'鬧鐘 通知',lifeNewTask:'待辦','lifeSave:later':'稍後看 書籤'
+ };
+ const fold=x=>String(x||'').normalize('NFKC').toLowerCase().replace(/\s/g,'');
+ function picker(){
+   const care=Object.entries(JOURNALS).filter(([k])=>!Health.hidden(k)&&BluuApps.allowed('h_'+k)).map(([k,[n]])=>['log2:'+k,n,healthArt[k]]);
+   const base=[...care,...extras.filter(x=>!BluuApps.hidden(x[3]))];
+   if(!BluuApps.hidden(6))base.push(...(window.BluuLife?.extras?.()||[]));
+   const rows=base.map(([cmd,n,p])=>{
+     const id=cmd.replace(/^log2:/,'');
+     return {cmd,n,p,id,group:category(id),find:fold([n,words[id],JOURNALS[id]?.[2],id].join(' '))}
+   });
+   const mode=BluuSpace.mode(),map=new Map(rows.map(x=>[x.id,x])),stored=BluuSpace.get('fastLogs');
+   const pinRows=rows.filter(x=>x.id!=='lifeBatch');
+   const usable=a=>[...new Set(a)].filter(k=>map.has(k)&&k!=='lifeBatch').slice(0,8);
+   const saved=Array.isArray(stored)?usable(stored):[],preset=usable((defaults[mode]||defaults.life).split(' '));
+   if(!preset.length)preset.push(...pinRows.slice(0,8).map(x=>x.id));
+   const logDate=BluuRecords.entryDate();
+   const o={title:logDate?'補記 · '+logDate:'快速紀錄',protected:true,stagePause:true,logDate,chosen:saved.length?saved:preset,view:0,q:'',rows:pinRows,mode,preset,
+    tools:()=>icoBtn('logArrange','tune','編輯常用'),
+    body:()=>h`<div class="fastLog">
+     <label class="apFind">${ic('search')}<input type="search" id="fastQuery" autocomplete="off" placeholder="找紀錄，例如喝水" aria-label="搜尋紀錄類型" enterkeyhint="search" data-i="logQuery" value="${o.q}"></label>
+     <div class="logTabs" role="group" aria-label="紀錄分類">${groupTitles.map((n,i)=>h`<button data-a="logGroup:${i}" aria-pressed="${!o.q&&o.view===i}">${n}</button>`)}</div>
+     <div id="logResults"></div>
+     <div class="logExtras">${window.BluuLife?.quick?.()||''}</div></div>`,
+    after(){
+      const f=$('#fastQuery');
+      f.onkeydown=e=>{
+        if(e.key!=='Enter'||e.isComposing||e.keyCode===229)return;
+        e.preventDefault();
+        const b=$('#logResults button');
+        if(b&&o.result.length===1&&fold(o.q))b.click();else b?.focus()
+      };
+      o.draw()
+    },
+    draw(){
+      const t=fold(o.q);
+      o.result=t?rows.filter(x=>x.find.includes(t)):o.view?pinRows.filter(x=>x.group===o.view):o.chosen.map(id=>map.get(id));
+      $('.logExtras').hidden=!!t;
+      $$('.logTabs button').forEach((b,i)=>b.setAttribute('aria-pressed',String(!t&&i===o.view)));
+      $('#logResults').innerHTML=val(o.result.length?h`<div class="apIcons quickGrid">${o.result.map(x=>h`<button data-a="${x.cmd}">${img(x.p)}<span>${x.n}</span></button>`)}</div>`:
+        h`<p role="status">${t?'沒有相符的紀錄':'這裡還沒有項目'}</p>${btn(t?'logClear':'logArrange',t?'清除搜尋':'編輯常用','s sm')}`)
+    }
+   };
+   return o
  }
+ ACTS.quick=()=>Sheet.open(picker());
+ ACTS.logQuery=v=>{const o=Sheet.top();o.q=v;o.draw()};
+ ACTS.logClear=()=>{const f=$('#fastQuery');f.value='';ACTS.logQuery('');f.focus()};
+ ACTS.logGroup=i=>{
+   const o=Sheet.top();if(!groupTitles[i])return;
+   o.view=+i;$('#fastQuery').value='';ACTS.logQuery('')
+ };
+ ACTS.logArrange=()=>{
+   const parent=Sheet.top(),{mode,rows}=parent;
+   const o={title:'編輯常用',protected:true,parent,chosen:[...parent.chosen],
+    body:()=>h`<p class="note">${BluuSpace.profiles[mode][0]}模式 · 依點選順序排列</p>
+    <div class="apIcons quickGrid logPick">${rows.map(({id,n,p},i)=>{
+      const at=o.chosen.indexOf(id);
+      return h`<button data-a="logPin:${i}" aria-pressed="${at>=0}">${img(p)}<span>${n}</span>${at>=0?h`<i aria-hidden="true">${at+1}</i>`:''}</button>`
+    })}</div>`,
+    foot:()=>h`${btn('logDefault','還原預設','s')}<button class="btn" data-a="saveLogPins" ${o.chosen.length?'':'disabled'}>完成 · ${o.chosen.length} / 8</button>`};
+   Sheet.open(o)
+ };
+ ACTS.logPin=i=>{
+   const o=Sheet.top(),row=o.parent.rows[i];if(!row)return;
+   const a=o.chosen,j=a.indexOf(row.id);
+   if(j>=0)a.splice(j,1);else if(a.length<8)a.push(row.id);else return toast('最多 8 項，先取消一項');
+   Sheet.refresh()
+ };
+ ACTS.logDefault=()=>{
+   const o=Sheet.top();o.chosen=[...o.parent.preset];Sheet.refresh()
+ };
+ ACTS.saveLogPins=()=>{
+   const o=Sheet.top(),p=o.parent;
+   if(!o.chosen.length||BluuSpace.mode()!==p.mode)return;
+   BluuSpace.set('fastLogs',o.chosen);Object.assign(p,{chosen:o.chosen,q:'',view:0});Sheet.close()
+ };
 })();
