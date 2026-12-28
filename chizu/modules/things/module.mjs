@@ -1,11 +1,7 @@
 import { defineModule } from '../../core/registry.mjs';
+import { tool } from './catalog.mjs';
 
 const str={type:'string'},num={type:'number'},ref={type:'string',description:'透過 find_belongings 取得的物品 id'};
-export function tool(name,title,perm,desc,properties,required=[],icon='package'){
-  const call=op=>async(args,ctx)=>(await import('./tools.mjs'))[op](name,args,ctx);
-  return {name,title,perm,desc,icon,area:'money',params:{type:'object',properties,required},
-    run:call('run'),...(perm!=='read'&&{preview:call('preview')})};
-}
 export default defineModule({
   id:'things',name:'收納盒',en:'Things',icon:'package',tint:'cocoa',group:'life',order:5,base:import.meta.url,
   area:'money',desc:'東西放哪裡、保固到什麼時候',keywords:'收納 物品 保固 位置 庫存 包裹 願望清單 比價 收藏櫃 生活文件',

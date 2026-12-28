@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {withBrowser,overflow} from './browser.mjs';
+import {withBrowser,overflow,waitForModuleState} from './browser.mjs';
 
 await withBrowser(async({open})=>{
   const p=await open({path:'/chizu/money.html#/ledger',size:'small',fixedTime:'2027-01-01T10:00:00+08:00'});
@@ -44,6 +44,6 @@ await withBrowser(async({open})=>{
   assert.deepEqual(await state(),[[],[['2027-01-03','午餐',120]]]);
   await quick.fill('12/31 交通 45');
   await quick.press('Enter');
-  await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length===1);
+  await waitForModuleState(p,'/chizu/modules/ledger/data.mjs',({mod})=>mod.pick().length===1);
   assert.deepEqual(await state(),[[['2026-12-31','交通',45]],[['2027-01-03','午餐',120]]]);
 });

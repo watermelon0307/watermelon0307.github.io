@@ -4,13 +4,13 @@ import { tr } from '../lang.mjs';
 import { Icon } from './base.mjs';
 import { cx, copyText } from './hooks.mjs';
 import { store } from '../store.mjs';
-import { titleOf, iconOf, routeOf } from '../registry.mjs';
+import { titleOf, iconOf, routeOf, canSearchLocally } from '../registry.mjs';
 import { usePane } from '../router.mjs';
 
 const TOK = /(`+)([\s\S]+?)\1|\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]|!?\[([^\]\n]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<>（）「」【】，。、；]+)|\*\*([\s\S]+?)\*\*|__([^_\n]+)__|~~([^~\n]+)~~|==([^=\n]+)==|\$([^$\n]+)\$|\*([^*\s][^*\n]*)\*/;
 const okHref = (u) => (/^(https?:|mailto:|tel:|#\/)/i.test(u) ? u : null);
 // 用標題找物件（[[標題]]）；同名時取最近改過的
-export function byTitle(t) { const s = t.split('#')[0].trim().toLowerCase(); let hit = null; for (const o of store.everything()) if ((o.title || '').trim().toLowerCase() === s && (!hit || o.updatedAt > hit.updatedAt)) hit = o; return hit; }
+export function byTitle(t) { const s = t.split('#')[0].trim().toLowerCase(); let hit = null; for (const o of store.everything()) if (canSearchLocally(o) && (o.title || '').trim().toLowerCase() === s && (!hit || o.updatedAt > hit.updatedAt)) hit = o; return hit; }
 export function WikiLink({ to, text }) { const o = byTitle(to), pane = usePane(); return o ? html`<a class="cz-wl" href=${routeOf(o)} onClick=${(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); pane.go(routeOf(o)); }}><${Icon} n=${iconOf(o)} />${text || titleOf(o)}</a>` : html`<span class="cz-wl is-none" title="還沒有這一篇">${text || to}</span>`; }
 export function inline(s, depth = 0) {
   const out = []; let i = 0;

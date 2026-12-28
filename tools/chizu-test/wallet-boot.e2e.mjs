@@ -1,6 +1,6 @@
 // 離線重開帳戶時，如果其他模組的背景匯入中斷，仍能記帳，並能查到是哪個模組沒有啟動。
 import assert from 'node:assert/strict';
-import {withBrowser,SIZES} from './browser.mjs';
+import {withBrowser,SIZES,waitForModuleState} from './browser.mjs';
 
 await withBrowser(async({browser,url})=>{
   const phone={...SIZES.phone};
@@ -73,23 +73,36 @@ await withBrowser(async({browser,url})=>{
       assert.equal(await title.innerText(),'我的帳本');
       // 圖鑑還在載入，現在新增的第一筆也應該出現在操作紀錄。
       assert.equal(await p.locator('html[data-ready]').count(),0);
+      await p.evaluate(()=>{location.hash='#/ledger';});
+      const line=p.getByLabel('記一筆，用一句話',{exact:true});
+      await line.fill('晚餐 240');
+      await line.press('Enter');
+      await waitForModuleState(p,'/chizu/modules/ledger/data.mjs',({mod})=>mod.pick().some(e=>e.title==='晚餐' && e.amount===240));
       const id=await p.evaluate(async()=>{
         const {store,flush}=await import('/chizu/core/store.mjs');
-        const item=store.create('expense',{title:'書本',type:'out',amount:240,category:'other',currency:'TWD',date:'2026-12-01'});
         await flush();
-        return item.id;
+        return store.all('expense')[0].id;
       });
+      const actions=()=>p.evaluate(async id=>{
+        const A=await import('/chizu/modules/ledger/audit-data.mjs');
+        await A.refreshHistory();
+        return A.history.peek().filter(e=>e.target===id);
+      },id);
+      assert.deepEqual((await actions()).map(e=>e.action),['create']);
+      assert.equal(await p.locator('html[data-ready]').count(),0);
       finish();
       await p.locator('html[data-ready]').waitFor({state:'attached'});
-      const actions=await p.evaluate(async id=>{
+      await p.evaluate(async id=>{
         const {store,flush}=await import('/chizu/core/store.mjs');
-        const A=await import('/chizu/modules/ledger/audit-data.mjs');
-        store.update(id,{category:'study'});
+        store.update(id,{category:'study',note:'這是私人文字'});
         await flush();
-        await A.refreshHistory();
-        return A.history.peek().filter(e=>e.target===id).map(e=>e.action);
       },id);
-      assert.deepEqual(actions,['edit','create']);
+      const history=await actions();
+      assert.deepEqual(history.map(e=>e.action),['edit','create']);
+      assert.doesNotMatch(JSON.stringify(history),/晚餐|這是私人文字/);
+      await p.reload({waitUntil:'domcontentloaded'});
+      await p.locator('html[data-ready]').waitFor({state:'attached'});
+      assert.deepEqual(await actions(),history);
     }finally{allow();finish();}
     assert.deepEqual(errors,[]);
     console.log('✓ 從芝芝切進錢包時提早載入，第一筆操作也會留下紀錄');

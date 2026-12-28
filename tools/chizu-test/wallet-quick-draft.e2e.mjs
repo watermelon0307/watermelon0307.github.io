@@ -1,6 +1,6 @@
 // 快速記帳只在這個未鎖定的錢包畫面保留原句。核對與入帳是兩個步驟。
 import assert from 'node:assert/strict';
-import {withBrowser, overflow} from './browser.mjs';
+import {withBrowser, overflow, waitForModuleState} from './browser.mjs';
 
 await withBrowser(async({open})=>{
   const p=await open({path:'/chizu/money.html#/ledger',size:'small',fixedTime:'2026-12-27T12:00:00+08:00',reduced:true});
@@ -41,7 +41,7 @@ await withBrowser(async({open})=>{
   await tap(form,'關閉');await form.waitFor({state:'detached'});
   assert.equal(await line.inputValue(),'手作筆記本');
   await line.press('Enter');await tap(form.locator('.le-pad'),'9');await tap(form,'再記一筆');
-  await p.waitForFunction(async()=>(await import('/chizu/modules/ledger/data.mjs')).pick({}).length===4);
+  await waitForModuleState(p,'/chizu/modules/ledger/data.mjs',({mod})=>mod.pick().length===4);
   await tap(form,'關閉');await form.waitFor({state:'detached'});
   assert.equal(await line.inputValue(),'');
   assert.deepEqual((await rows())[0],[9,cash,'TWD']);

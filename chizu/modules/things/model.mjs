@@ -1,8 +1,9 @@
 import {checkedQuote,comparablePrice,priceHistory,pricePerUnit} from '../ledger/price-history.mjs';
+import { wash } from './catalog.mjs';
 // 收納、庫存與物流是物品的額外資料。開封和消耗不改變購買時的規格與單價。
 export const groups=['日用品','電器','文具','書籍','美妝','收藏品','服飾','其他'];
 export const garments=['上衣','下身','洋裝','外套','鞋履','包款','配件','其他'];
-export const wash=['可穿','待洗','送洗中','收季'];
+export { wash };
 export const seasons=['四季','春','夏','秋','冬'];
 export const delivery=['待出貨','配送中','待取件','已收件','退回','取消'];
 export const track=state=>delivery.slice(0,3).includes(state);

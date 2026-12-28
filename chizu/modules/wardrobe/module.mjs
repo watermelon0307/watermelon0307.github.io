@@ -1,6 +1,5 @@
 import { defineModule } from '../../core/registry.mjs';
-import { tool } from '../things/module.mjs';
-import { wash } from '../things/model.mjs';
+import { tool, wash } from '../things/catalog.mjs';
 
 const str={type:'string'};
 export default defineModule({

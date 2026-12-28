@@ -8,6 +8,7 @@ const boot=new Script(readFileSync(new URL('shell/boot.js',root),'utf8'));
 const money=readFileSync(new URL('money.html',root),'utf8');
 const view=readFileSync(new URL('modules/ledger/view.mjs',root),'utf8');
 const core=['module.mjs','view.mjs','style.css'];
+const shared=['data.mjs','home.mjs','form.mjs','capture.mjs'];
 const art='chizu-cards.webp';
 
 // 獨立版的公用資源已由 HTML 預載，芝芝內頁則由 boot.js 補上。
@@ -31,11 +32,15 @@ function hints(hash,standalone=true){
 test('獨立錢包與芝芝捷徑先抓當頁，不夾帶帳號、搜尋內容或其他頁面',()=>{
   assert.ok(!money.includes(art));
   for(const name of core)assert.ok(money.includes('href="modules/ledger/'+name+'"'));
-  assert.deepEqual(hints(''),[art]);
+  for (const file of shared) {
+    assert.ok(view.includes("from './"+file+"'"), file);
+    assert.ok(!money.includes('href="modules/ledger/'+file+'"'),file);
+  }
+  assert.deepEqual(hints(''),[...shared,art]);
   assert.deepEqual(hints('#/today',false),[]);
   assert.deepEqual(hints('#/ledger-other',false),[]);
   for(const solo of [false,true]){
-    const base=solo?[]:core;
+    const base=solo?shared:[...core,...shared];
     for(const path of ['','/','?new=out'])assert.deepEqual(hints('#/ledger'+path,solo),[...base,art]);
     for(const path of ['toolbox','list','import','me','constructor','__proto__','..%2Fother','fake.mjs']){
       assert.deepEqual(hints('#/ledger/'+path+'?page=bank',solo),base);
@@ -55,7 +60,7 @@ test('分頁的預載提示指向實際使用的模組',()=>{
   assert.ok(files.size>0);
   for(const [,page,line] of view.matchAll(/case '([a-z]+)':([^\n]+)/g)){
     for(const [,component] of line.matchAll(/<\$\{(\w+)\}/g)){
-      if(files.has(component))assert.deepEqual(hints('#/ledger/'+page).filter(x=>x.endsWith('.mjs')),[files.get(component)],page);
+      if(files.has(component))assert.deepEqual(hints('#/ledger/'+page).filter(x=>x.endsWith('.mjs')),[...shared,files.get(component)],page);
     }
   }
 });

@@ -12,7 +12,89 @@ export const LIST = [
   'countdown', 'post', 'memo', 'album', 'fonts', 'assets', 'prompts', 'recorder', 'subtitles', 'lamp', 'bookmarks', 'contacts', 'events', 'idcards', 'receipts', 'subs', 'wishes', 'keepsake', 'wallcal', 'bottle', 'mood', 'decide', 'noise', 'dashboards', 'thinking', 'lexicon', 'flowroom',
   'apps', 'me', 'settings', 'themes', 'sync', 'history', 'trash', 'store', 'templates', 'mascot', 'dev'
 ];
-export async function loadModules(list = LIST) {
-  const bad = []; await Promise.all(list.map((id) => import(`./${id}/module.mjs`).catch((e) => { console.error(`模組「${id}」沒有載入`, e); bad.push(id); })));
-  const o = new Map([...modules].sort((a, b) => list.indexOf(a[0]) - list.indexOf(b[0]))); modules.clear(); o.forEach((v, k) => modules.set(k, v)); protectLogs(); regSig.value = regSig.peek() + 1; return bad;
+// 每個入口還會載入相依檔案。先保留空間給當前頁面，等它註冊才擴大背景下載。
+const INITIAL_LOADING = 8, MAX_LOADING = 24;
+const interrupted = new Map();
+export const canRetryModule = id => interrupted.has(id) && !modules.has(id);
+export const failedDownload = e => e instanceof TypeError &&
+  /failed to fetch dynamically imported module|importing a module script failed|error loading dynamically imported module/i.test(e.message);
+
+function finalize(list) {
+  const order = new Map(list.map((id, i) => [id, i]));
+  const sorted = [...modules].sort(([a], [b]) => (order.get(a) ?? -1) - (order.get(b) ?? -1));
+  modules.clear();
+  for (const [id, mod] of sorted) modules.set(id, mod);
+  protectLogs();
+  regSig.value = regSig.peek() + 1;
+}
+
+// 手動重試可能早於背景下載完成。同一個模組只啟動一次，避免重複安裝提醒與計時器。
+const started = new WeakSet();
+export async function boot(m) {
+  if (started.has(m)) return;
+  started.add(m);
+  try { await m.onBoot?.(); }
+  catch (e) { console.error('模組開機出錯', m.id, e); }
+}
+
+async function register(id) {
+  try {
+    await import(`./${id}/module.mjs`);
+  } catch (error) {
+    // 瀏覽器可能記住匯入失敗的網址。只針對內建入口的下載錯誤自動重試一次。
+    if (!failedDownload(error) || modules.has(id) || !LIST.includes(id)) throw error;
+    if (globalThis.navigator?.onLine !== false) {
+      try { await import(`./${id}/module.mjs?retry=1`); return; }
+      catch (e) {
+        if (!failedDownload(e) || modules.has(id)) throw e;
+        error = e;
+      }
+    }
+    interrupted.set(id, {tries:1});
+    // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
+    regSig.value = regSig.peek() + 1;
+    throw error;
+  }
+}
+
+// 重試只用啟動時記下的工具，網址裡的任意字串不能變成匯入路徑。多個視窗共用同一次重試。
+export function retryModule(id) {
+  const failure = interrupted.get(id);
+  if (!failure) return;
+  if (modules.has(id)) return failure.job;
+  if (!failure.job) {
+    failure.job = import(`./${id}/module.mjs?retry=${++failure.tries}`).then(() => {
+      const mod = modules.get(id);
+      if (!mod) throw new Error(`模組「${id}」尚未註冊`);
+      interrupted.delete(id);
+      finalize(LIST);
+      return boot(mod);
+    }).finally(() => { failure.job = null; });
+  }
+  return failure.job;
+}
+
+export async function loadModules(list = LIST, current) {
+  const pending = [...list], bad = [];
+  const pool = count => Promise.all(Array.from({length: Math.min(count, pending.length)}, worker));
+  let extra;
+  async function worker() {
+    while (pending.length) {
+      // 開機途中換頁時，下一個空位留給剛打開的工具。
+      const at = pending.indexOf(current?.());
+      const id = at < 1 ? pending.shift() : pending.splice(at, 1)[0];
+      if (modules.has(id)) continue;
+      if (interrupted.has(id)) { bad.push(id); continue; }
+      try { await register(id); }
+      catch (e) { console.error(`模組「${id}」沒有載入`, e); bad.push(id); }
+      // 不暫停第一批。即使目標一直在等待，仍可換到另一個工具。
+      if (!extra && pending.length && modules.has(current?.()) && bad.every(name => modules.has(name))) {
+        extra = pool(MAX_LOADING - INITIAL_LOADING);
+      }
+    }
+  }
+  await pool(INITIAL_LOADING);
+  if (extra) await extra;
+  finalize(list);
+  return bad;
 }

@@ -73,7 +73,7 @@ function ItemForm({ item, entry, wish, clothes, repeat, product, done }) {
     ${['requested','processing'].includes(v.state) && date('review','追蹤退款')}
     ${['sold','requested','processing','refunded'].includes(v.state) && html`<p class="cz-dim">狀態只供追蹤。退款或出售款項請另外確認入帳。</p>`}
     ${(isOn('things')||isOn('wardrobe'))&&html`<${RackFields} v=${v.rack||{}} unit=${v.unit} change=${setKey('rack')} expand=${clothes}/>`}
-    <${Field} label="標籤"><${TagField} value=${v.tags||[]} onChange=${setKey('tags')}/></${Field}>
+    <${Field} label="標籤"><${TagField} tagSource=${()=>L.tagRecords(v.bookId,P.items())} value=${v.tags||[]} onChange=${setKey('tags')}/></${Field}>
     <${Field} label="物品照片"><${Photos} ids=${v.photos||[]} onLoad=${gallery.onLoad} change=${setKey('photos')}/></${Field}>
     <${Field} label="備註"><${Area} rows=${2} value=${v.note||''} onInput=${setKey('note')} maxlength="2000"/></${Field}>
     ${error && html`<p role="alert" class="is-neg">${error}</p>`}

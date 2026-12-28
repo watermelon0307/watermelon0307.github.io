@@ -1,6 +1,6 @@
 // 同一瀏覽器資料庫中的芝芝與獨立錢包。真正開兩頁，讓 IndexedDB 和變更通知走完。
 import assert from 'node:assert/strict';
-import {withBrowser,overflow} from './browser.mjs';
+import {withBrowser,overflow,waitForModuleState} from './browser.mjs';
 await withBrowser(async({url,open})=>{
   const p=await open({path:'/chizu/money.html#/ledger',size:'phone'});
   p.setDefaultTimeout(30000);
@@ -24,9 +24,8 @@ await withBrowser(async({url,open})=>{
       store.update(id,patch);
       await flush();
     },{id,patch});
-    await p.waitForFunction(async({id,patch})=>{
-      const {store}=await import('/chizu/core/store.mjs');
-      const o=store.peek(id);
+    await waitForModuleState(p,'/chizu/core/store.mjs',({mod,arg:{id,patch}})=>{
+      const o=mod.store.peek(id);
       return Object.entries(patch).every(([key,v])=>o?.[key]===v);
     },{id,patch});
   }

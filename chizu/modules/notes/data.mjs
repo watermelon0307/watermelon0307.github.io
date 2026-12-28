@@ -2,7 +2,7 @@
 import { computed } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf } from '../../core/registry.mjs';
+import { titleOf, canSearchLocally } from '../../core/registry.mjs';
 import { snapshot } from '../../core/versions.mjs';
 import { today, fmtDate } from '../../core/time.mjs';
 import { newBlock, walk, blocksToText, cloneBlocks, RICH_TYPES } from '../../fmt/blocks.mjs';
@@ -71,7 +71,7 @@ const links = memo((o) => {
   for (const f of ['note', 'description', 'desc', 'content']) if (typeof o[f] === 'string') one(o[f], { id: null });
   return out;
 });
-const index = computed(() => { const byName = new Map(), byId = new Map(), put = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); }; for (const o of store.everything()) { if (o.secret) continue; for (const l of links(o)) put(l.id ? byId : byName, l.id || l.name, { from: o.id, ...l }); } return { byName, byId }; });
+const index = computed(() => { const byName = new Map(), byId = new Map(), put = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); }; for (const o of store.everything()) { if (!canSearchLocally(o)) continue; for (const l of links(o)) put(l.id ? byId : byName, l.id || l.name, { from: o.id, ...l }); } return { byName, byId }; });
 const namesOf = (o) => [o.title, ...(o.aliases || [])].map(low).filter(Boolean);
 /** 連到這裡的 → [{ o, hits:[{ block, content }] }]，新的在前 */
 export function backlinks(id) {

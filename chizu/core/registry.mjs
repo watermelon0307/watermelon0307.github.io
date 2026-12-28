@@ -48,6 +48,13 @@ export const moduleList = () => { regSig.value; return [...modules.values()].fil
 //   private:true（健康、證件這類：AI、搜尋摘要、匯出預設都不碰，要使用者在權限頁另外打開） }
 export function defineKind(k) { kinds.set(k.kind, { icon: 'cube', route: () => null, text: (o) => o.title, ...k }); if (k.defaults) store.setDefaults(k.kind, k.defaults); return k; }
 export const kindInfo = (kind) => kinds.get(kind) || { kind, name: kind, icon: 'cube', route: () => null, text: (o) => o?.title || '' };
+// 全站搜尋、最近項目、標籤建議與跨工具連結共用。未註冊的類型先不顯示。
+// 工具自己的清單和搜尋仍要檢查該工具的鎖定及存取權限。
+export function canSearchLocally(o) {
+  if (!o || o.deletedAt || o.secret) return false;
+  const info = kinds.get(o.kind);
+  return !!info && !info.noSearch;
+}
 export const routeOf = (o) => (o ? kindInfo(o.kind).route(o) : null);
 export const iconOf = (o) => o?.icon || kindInfo(o?.kind).icon;
 // 這個物件的內容能不能給 AI 看，規則在 privacy.mjs。grants：這段對話同意過的類別

@@ -38,6 +38,15 @@ export const readable = e => {
 };
 export const editable = e => readable(e) && (!e.bookId || !bookOf(e.bookId).archived && bookOf(e.bookId).role !== 'view');
 
+// 標籤也可能含姓名或用途。只列當前可讀帳本，空白與 null 均代表個人帳本。
+export function tagRecords(bookId, rows = store.all('expense', {archived:false})) {
+  if (veiled()) return [];
+  const book = bookOf(bookId);
+  if (bookId && (!book || book.secret || book.locked || !readable(book))) return [];
+  return rows.filter(o => (o.bookId || null) === (bookId || null) &&
+    !o.secret && !o.locked && !o.archived && o.tags?.length && readable(o));
+}
+
 // ── 分類 ── words：一句話裡出現這些就猜是這一類
 const C = (id, name, icon, tint, words = '') => ({ id, name, icon, tint, words });
 export const CATS = {
