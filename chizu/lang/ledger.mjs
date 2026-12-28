@@ -610,6 +610,20 @@ AI 工具|AI tools|AI ツール|AI 도구
 記帳中心|Ledger|家計簿|가계부
 訂閱管家|Subscriptions|サブスク管理|구독 관리
 起司存錢罐|Saving jars|貯金箱|저금통
+複製到筆記|Copy to notes|ノートにコピー|노트에 복사
+複製到芝芝筆記|Copy to Chizhi Notes|芝芝ノートにコピー|치즈 노트에 복사
+當日心得|Thoughts for the day|今日の感想|오늘의 소감
+顯示交易金額|Include amounts|取引金額を含める|거래 금액 포함
+收據預覽|Receipt preview|領収書のプレビュー|영수증 미리보기
+收據照片可能顯示金額或付款資料。|Receipt images may show amounts or payment details.|領収書の画像に金額や支払い情報が写っている場合があります。|영수증 사진에 금액이나 결제 정보가 보일 수 있어요.
+上方文字與勾選的收據會成為一篇獨立筆記，可在芝芝搜尋。錢包上鎖後筆記仍然可見。共同帳本的交易不會複製。|The text and selected receipts go into a searchable note. It stays visible when the wallet is locked. Shared transactions are excluded.|上の文章と選択した領収書は検索できる独立したノートになります。ウォレットをロックしても表示されます。共有帳簿の取引は含まれません。|위 내용과 선택한 영수증을 검색 가능한 별도 노트로 저장해요. 지갑을 잠가도 노트는 보입니다. 공유 가계부의 거래는 제외돼요.
+確認建立筆記|Create note|ノートを作成|노트 만들기
+已新增一篇筆記|Note created|ノートを作成しました|노트를 만들었어요
+複製手帳到筆記|Copy journal to notes|日記をノートにコピー|일기를 노트에 복사
+請重新確認要複製的內容。|Review the content again before copying.|コピーする内容をもう一度確認してください。|복사할 내용을 다시 확인해 주세요.
+資料已經變更或上鎖，請重新開啟手帳。|The data changed or was locked. Reopen the journal.|データが変更またはロックされました。日記を開き直してください。|데이터가 변경되었거나 잠겼어요. 일기를 다시 열어 주세요.
+這份手帳已存到筆記|This entry is already in Notes|この日記はノートに保存済みです|이미 노트에 저장된 일기예요
+標題、文字和收據都相同。|The title, text and receipts match.|タイトル、文章、領収書が一致します。|제목, 내용, 영수증이 모두 일치해요.
 消費手帳|Money journal|お買い物日記|소비 일기
 物品管理|My things|持ち物|물건 관리
 多人分帳|Split bills|割り勘|더치페이

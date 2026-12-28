@@ -35,6 +35,19 @@ test('樣本可以是字串或筆記物件', () => {
   assert.equal(b[0].id, 'x');
 });
 
+test('同一段文字出現在兩個資料夾時各自保留標題，下一篇重新計算相似度', () => {
+  const first = { title: '行程', text: '東京交通與住宿' }, second = { title: '行程\n東京交通與住宿' };
+  const trip = '東京住宿與交通', bill = '下個月要繳的水電費與電話帳單';
+  const folders = [{ id: 'a', name: '甲', samples: [first] }, { id: 'b', name: '乙', samples: [second] }, { id: 'c', name: '丙', samples: [bill] }];
+  const result = classify(trip, folders);
+  assert.deepEqual(result.map((r) => r.id), ['a', 'b', 'c']);
+  assert.equal(result[0].score, result[1].score);
+  assert.ok(result[0].why.includes('〈行程〉'));
+  assert.ok(result[1].why.includes('〈行程\n東京交通與住宿〉'));
+  assert.equal(classify(bill, folders)[0].id, 'c');
+  assert.deepEqual(classify(trip, folders), result);
+});
+
 test('看不出來就低分；沒有候選、空白內容不會壞', () => {
   assert.ok(classify('嗯', names)[0].score < 0.5);
   assert.deepEqual(classify('隨便', []), []);

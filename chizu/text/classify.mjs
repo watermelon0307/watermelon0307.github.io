@@ -34,7 +34,9 @@ export function classify(text, candidates = []) {
   const src = String(text ?? ''), list = (candidates || []).filter((c) => c && c.id !== undefined);
   if (!src.trim() || !list.length) return list.map((c) => ({ id: c.id, score: 0, why: '' }));
   const seen = evidenceOf(src), groups = list.map((c) => (c.samples || []).slice(0, MAX_SAMPLES).map((s) => ({ title: titleOf(s), vec: sampleVector(textOf(s)) })).filter((s) => s.vec.size));
-  const own = features(seen), idf = rarity([own, ...groups.flat().map((s) => s.vec)]), near = groups.map((g) => closeness(own, g, idf)), best = Math.max(0, ...near.map((n) => n.score));
+  const own = features(seen), idf = rarity([own, ...groups.flat().map((s) => s.vec)]);
+  const similarity = compareWith(own, idf);
+  const near = groups.map((g) => closeness(own, g, idf, similarity)), best = Math.max(0, ...near.map((n) => n.score));
   return list.map((c, i) => {
     const byName = nameScore(c.name || '', seen), like = near[i].score && best ? near[i].score * (0.6 + 0.4 * near[i].score / best) : 0, score = 1 - (1 - 0.85 * byName.score) * (1 - like);
     const reasons = [like >= byName.score * 0.5 && near[i].why, byName.score > 0.3 && byName.why].filter(Boolean);
@@ -76,14 +78,38 @@ function sampleVector(text) {
   return vec;
 }
 function rarity(all) {
-  const df = new Map();
-  for (const v of all) for (const k of v.keys()) df.set(k, (df.get(k) || 0) + 1);
-  return (k) => Math.log(1 + all.length / df.get(k));
+  const df = new Map(), copies = new Map();
+  for (const v of all) copies.set(v, (copies.get(v) || 0) + 1);
+  for (const [vec, count] of copies) for (const k of vec.keys()) df.set(k, (df.get(k) || 0) + count);
+  for (const [k, count] of df) df.set(k, Math.log(1 + all.length / count));
+  return (k) => df.get(k);
 }
-function closeness(own, group, idf) {
+
+// 同一篇樣本可能出現在多個資料夾。只在這次分類共用計算，保留每份樣本的標題、頻次與順序。
+function compareWith(own, idf) {
+  function size(vec) {
+    let sum = 0;
+    for (const [k, w] of vec) sum += (w * idf(k)) ** 2;
+    return Math.sqrt(sum);
+  }
+  const mine = size(own), terms = [...own], scores = new Map();
+  return (vec) => {
+    if (!mine) return 0;
+    if (scores.has(vec)) return scores.get(vec);
+    let dot = 0;
+    for (const [k, w] of terms) {
+      const other = vec.get(k);
+      if (other !== undefined) dot += w * other * idf(k) ** 2;
+    }
+    const value = dot ? dot / (mine * size(vec) || 1) : 0;
+    scores.set(vec, value);
+    return value;
+  };
+}
+
+function closeness(own, group, idf, similarity) {
   if (!group.length) return { score: 0, why: '' };
-  const size = (v) => Math.sqrt([...v].reduce((n, [k, w]) => n + (w * idf(k)) ** 2, 0)), mine = size(own);
-  const sims = group.map((s) => { let dot = 0; for (const [k, w] of own) if (s.vec.has(k)) dot += w * s.vec.get(k) * idf(k) ** 2; return { s, sim: mine ? dot / (mine * size(s.vec) || 1) : 0 }; }).sort((a, b) => b.sim - a.sim);
+  const sims = group.map((s) => ({ s, sim: similarity(s.vec) })).sort((a, b) => b.sim - a.sim);
   const top = sims.slice(0, 3), value = 0.7 * top[0].sim + 0.3 * top.reduce((n, x) => n + x.sim, 0) / top.length;
   if (top[0].sim < 0.02) return { score: 0, why: '' };
   const shared = [...own].filter(([k]) => k[0] !== '#' && top[0].s.vec.has(k)).sort((a, b) => b[1] * idf(b[0]) - a[1] * idf(a[0])).slice(0, 2).map(([k]) => k), topic = [...own].filter(([k]) => k[0] === '#' && top[0].s.vec.has(k)).sort((a, b) => b[1] - a[1])[0];
