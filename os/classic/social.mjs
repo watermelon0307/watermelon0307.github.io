@@ -117,15 +117,86 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
       g.preventDefault(), i(`/feed/explore${a.trim() ? `?q=${encodeURIComponent(a.trim())}` : ""}`);
     }, children: [o.jsx(Yl, { size: 17, strokeWidth: 1.7, "aria-hidden": true }), o.jsx("input", { value: a, onChange: (g) => r(g.target.value), placeholder: "搜尋社群…", "aria-label": "搜尋社群" })] }), o.jsxs("button", { className: "an-action an-quick", "aria-label": `通知${n.unread ? `（${n.unread} 則未讀）` : ""}`, onClick: () => i("/feed/notes"), children: [o.jsx(up, { size: 19, strokeWidth: 1.7 }), n.unread > 0 && o.jsx("i", { className: "an-dot" })] }), o.jsx("button", { className: "an-action an-quick", "aria-label": "設定", onClick: () => i("/feed/settings"), children: o.jsx(uaA, { size: 19, strokeWidth: 1.7 }) })] })] });
   }
-  function mM({ query: e, empty: A, marked: t }) {
-    const { tick: i, reload: n } = Mn(), [s, a] = M.useState(null), [r, g] = M.useState(false), I = M.useCallback(() => oA.get(`/api/angel/posts?${e}`).then((C) => {
-      a(C), g(C.length >= 30);
-    }).catch(() => a([])), [e]);
-    return M.useEffect(() => {
-      I();
-    }, [I, i]), M.useEffect(() => _A.onEvent((C) => C.type === "feed" && void I()), [I]), s === null ? o.jsx("div", { className: "an-glass an-empty", children: "讀取中…" }) : s.length ? o.jsxs(o.Fragment, { children: [s.map((C) => o.jsx(BoA, { p: C, marked: t, onChange: () => (I(), void n()) }, C.id)), r && o.jsx("button", { className: "an-soft an-wide", onClick: () => {
-      oA.get(`/api/angel/posts?${e}&before=${s[s.length - 1].createdAt}&beforeId=${encodeURIComponent(s[s.length-1].id)}`).then((C) => (a([...s, ...C]), g(C.length >= 30)));
-    }, children: "載入更多" })] }) : o.jsx("div", { className: "an-glass an-empty", children: A });
+  // The header and list read the same page. Only keep a cursor in this
+  // mounted view. A different tab or audience must never paint the old rows.
+  function usePostPage(query) {
+    const { tick, reload } = Mn();
+    const [state, set] = M.useState(null);
+    const active = M.useRef(null);
+    const batch = M.useRef(null);
+    const owner = M.useRef(null);
+    const page = state?.query === query && state.tick === tick ? state : null;
+    const read = M.useCallback(async (previous = null) => {
+      if (owner.current !== read || !query || (previous && (active.current || batch.current))) return;
+      clearTimeout(batch.current);
+      batch.current = null;
+      active.current?.abort();
+      const controller = new AbortController();
+      active.current = controller;
+      const cursor = previous?.cursor;
+      const path = "/api/angel/posts?" + query + (cursor
+        ? "&before=" + encodeURIComponent(cursor.createdAt) + "&beforeId=" + encodeURIComponent(cursor.id)
+        : "");
+      if (previous) set({ ...previous, pending: true, error: false });
+      else set(old => old?.query === query && old.tick === tick && old.rows && !old.error
+        ? { ...old, pending: true } : null);
+      try {
+        const items = await oA.read(path, controller.signal);
+        if (active.current !== controller) return;
+        const last = items.at(-1);
+        const rows = previous ? previous.rows.concat(items) : items;
+        set({ query, tick, rows, cursor: items.length >= 30 ? last : null });
+      } catch {
+        if (active.current === controller)
+          set({ ...previous, query, tick, pending: false, error: true });
+      } finally {
+        if (active.current === controller) active.current = null;
+      }
+    }, [query, tick]);
+
+    M.useEffect(() => {
+      if (!query) return;
+      owner.current = read;
+      const stop = _A.onEvent(event => {
+        if (event.type !== "feed" || batch.current) return;
+        // Coalesce notifications, with a fixed deadline even during a long
+        // burst. Ignore an earlier "more" response immediately.
+        active.current?.abort();
+        active.current = null;
+        batch.current = setTimeout(() => read(), 80);
+      });
+      void read();
+      return () => {
+        stop();
+        owner.current = null;
+        clearTimeout(batch.current);
+        batch.current = null;
+        active.current?.abort();
+        active.current = null;
+      };
+    }, [read, query]);
+    return { page, read, changed: () => { void read(); void reload(); } };
+  }
+
+  function PostList({ source, empty, marked }) {
+    const { page, read, changed } = source;
+    const rows = page?.rows;
+    if (!rows && !page?.error)
+      return o.jsx("div", { className: "an-glass an-empty", role: "status", children: "讀取中…" });
+    return o.jsxs(o.Fragment, { children: [
+      rows?.length ? rows.map(post => o.jsx(BoA, { p: post, marked, onChange: changed }, post.id))
+        : !page.error && o.jsx("div", { className: "an-glass an-empty", children: empty }),
+      page.error && o.jsx("div", { className: "an-glass an-empty", role: "alert", children: "暫時無法讀取貼文。" }),
+      (page.error || page.cursor) && o.jsx("button", {
+        className: "an-soft an-wide", disabled: !!page.pending,
+        onClick: () => read(rows ? page : null),
+        children: page.pending ? "讀取中…" : page.error ? "重新讀取" : "載入更多"
+      })
+    ] });
+  }
+  function mM({ query, empty, marked }) {
+    const source = usePostPage(query);
+    return o.jsx(PostList, { source, empty, marked });
   }
   function EoA({ p: e, primary: A }) {
     const { reload: t, bump: i } = Mn();
@@ -322,17 +393,17 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
     return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "saved", title: "收藏庫" }), o.jsx(mM, { query: "tab=saved", empty: "收藏喜歡的貼文後，它們會出現在這裡。" })] });
   }
   function aV({ id: e }) {
-    const { home: A, who: t, modal: i } = Mn(), n = Ct(), s = Lt((E) => E.boot), a = !e, r = e ? A.people.find((E) => E.id === e) : null, [g, I] = M.useState(null);
-    if (M.useEffect(() => {
-      oA.get(a ? "/api/angel/posts?tab=mine" : `/api/angel/posts?author=${encodeURIComponent(e)}`).then((E) => I(E.length));
-    }, [e, a]), !a && !r) return o.jsx("div", { className: "an-glass an-empty", children: "找不到這位居民。" });
+    const { home: A, who: t, modal: i } = Mn(), n = Ct(), s = Lt((E) => E.boot), a = !e, r = e ? A.people.find((E) => E.id === e) : null;
+    const source = usePostPage(a ? "tab=mine" : r ? `author=${encodeURIComponent(e)}` : null);
+    const g = source.page?.rows ? (source.page.cursor ? "≥" : "") + source.page.rows.length : source.page?.error ? "—" : null;
+    if (!a && !r) return o.jsx("div", { className: "an-glass an-empty", children: "找不到這位居民。" });
     const C = a ? t("user", "user") : t(uG(r), r.id), B = r ? A.clubs.filter((E) => E.members.includes(r.id)) : A.clubs.filter((E) => E.joined), c = () => {
       if (r) if (r.kind === "character") {
         const E = s.conversations.find((d) => d.type === "direct" && d.members.includes(r.id));
         n(E ? `/chat/${E.id}` : `/character/${r.id}`);
       } else n(`/feed/messages/${r.id}`);
     };
-    return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "profile", title: a ? "我的主頁" : "居民檔案" }), o.jsxs("section", { className: "an-glass", style: { marginBottom: 16 }, children: [o.jsx("div", { className: "an-profilecover" }), o.jsxs("div", { className: "an-profilebody", children: [o.jsx(Oo, { who: C, size: "lg" }), o.jsxs("div", { className: "an-between", children: [o.jsxs("div", { children: [o.jsxs("h2", { children: [C.name, " ", !a && r.kind === "character" && o.jsx("span", { className: "an-tag", children: "TA" })] }), o.jsxs("div", { className: "an-muted", children: ["@", a ? A.me.handle : r.handle] })] }), o.jsxs("div", { className: "an-flex an-wrap", style: { justifyContent: "flex-end", gap: 6 }, children: [(a || r.kind !== "character") && o.jsx("button", { className: "an-soft", onClick: () => i({ title: "換頭像", body: o.jsx(sHA, { personId: a ? "user" : r.id }) }), children: "換頭像" }), a ? o.jsx("button", { className: "an-soft", onClick: () => i({ title: "編輯個人主頁", body: o.jsx(nHA, {}) }), children: "編輯資料" }) : o.jsx(EoA, { p: r, primary: true })] })] }), o.jsx("p", { children: a ? A.me.bio || "還沒有簡介。" : r.bio }), (a ? [] : r.interests).map((E) => o.jsxs("span", { className: "an-pill", children: ["#", E] }, E)), B.map((E) => o.jsxs(fa, { to: `/feed/messages/${E.id}`, className: "an-pill", style: { textDecoration: "none" }, children: [E.emoji, " ", E.name] }, E.id)), o.jsx("div", { className: "an-divider" }), o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsxs("b", { children: [g ?? "…", " 貼文"] }), a ? o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "an-muted", children: [A.me.following, " 追蹤"] }), o.jsxs("span", { className: "an-muted", children: [A.me.followers, " 追蹤者"] })] }) : o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "an-muted", children: [r.followers, " 追蹤者"] }), r.followsYou && r.kind !== "character" && o.jsx("span", { className: "an-tag", children: "追蹤了你" }), o.jsxs("button", { className: "an-soft", onClick: c, children: [o.jsx(Sr, { size: 15, strokeWidth: 1.7, style: { verticalAlign: -3 } }), " ", r.kind === "character" ? "聊天室" : "私人訊息"] })] })] })] })] }), o.jsx(mM, { query: a ? "tab=mine" : `author=${encodeURIComponent(e)}`, empty: "還沒有貼文。" })] });
+    return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "profile", title: a ? "我的主頁" : "居民檔案" }), o.jsxs("section", { className: "an-glass", style: { marginBottom: 16 }, children: [o.jsx("div", { className: "an-profilecover" }), o.jsxs("div", { className: "an-profilebody", children: [o.jsx(Oo, { who: C, size: "lg" }), o.jsxs("div", { className: "an-between", children: [o.jsxs("div", { children: [o.jsxs("h2", { children: [C.name, " ", !a && r.kind === "character" && o.jsx("span", { className: "an-tag", children: "TA" })] }), o.jsxs("div", { className: "an-muted", children: ["@", a ? A.me.handle : r.handle] })] }), o.jsxs("div", { className: "an-flex an-wrap", style: { justifyContent: "flex-end", gap: 6 }, children: [(a || r.kind !== "character") && o.jsx("button", { className: "an-soft", onClick: () => i({ title: "換頭像", body: o.jsx(sHA, { personId: a ? "user" : r.id }) }), children: "換頭像" }), a ? o.jsx("button", { className: "an-soft", onClick: () => i({ title: "編輯個人主頁", body: o.jsx(nHA, {}) }), children: "編輯資料" }) : o.jsx(EoA, { p: r, primary: true })] })] }), o.jsx("p", { children: a ? A.me.bio || "還沒有簡介。" : r.bio }), (a ? [] : r.interests).map((E) => o.jsxs("span", { className: "an-pill", children: ["#", E] }, E)), B.map((E) => o.jsxs(fa, { to: `/feed/messages/${E.id}`, className: "an-pill", style: { textDecoration: "none" }, children: [E.emoji, " ", E.name] }, E.id)), o.jsx("div", { className: "an-divider" }), o.jsxs("div", { className: "an-flex an-wrap", children: [o.jsxs("b", { children: [g ?? "…", " 貼文"] }), a ? o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "an-muted", children: [A.me.following, " 追蹤"] }), o.jsxs("span", { className: "an-muted", children: [A.me.followers, " 追蹤者"] })] }) : o.jsxs(o.Fragment, { children: [o.jsxs("span", { className: "an-muted", children: [r.followers, " 追蹤者"] }), r.followsYou && r.kind !== "character" && o.jsx("span", { className: "an-tag", children: "追蹤了你" }), o.jsxs("button", { className: "an-soft", onClick: c, children: [o.jsx(Sr, { size: 15, strokeWidth: 1.7, style: { verticalAlign: -3 } }), " ", r.kind === "character" ? "聊天室" : "私人訊息"] })] })] })] })] }), o.jsx(PostList, { source, empty: "還沒有貼文。" })] });
   }
   function nHA() {
     const { home: e, modal: A, toast: t, reload: i } = Mn();
@@ -451,15 +522,31 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
   function IHA() {
     const e = Lt((W) => W.boot), A = ia(), t = Ct(), [i] = Vl(), [n, s] = M.useState(null), [a, r] = M.useState(false), [g, I] = M.useState(OOA), [C, B] = M.useState(0), [c, E] = M.useState(null), [d, f] = M.useState(null), [m, p] = M.useState(null), y = M.useRef(void 0);
     rHA();
+    const currentHome = M.useRef(null);
+    const mounted = M.useRef(false);
     const S = M.useCallback(async () => {
+      if (!mounted.current) return;
+      currentHome.current?.abort();
+      const controller = new AbortController();
+      currentHome.current = controller;
       try {
-        s(await oA.get("/api/angel/home")), r(false);
+        const data = await oA.read("/api/angel/home", controller.signal);
+        if (currentHome.current === controller) { s(data); r(false); }
       } catch {
-        r(true);
+        if (currentHome.current === controller) r(true);
+      } finally {
+        if (currentHome.current === controller) currentHome.current = null;
       }
     }, []);
     M.useEffect(() => {
-      S();
+      mounted.current = true;
+      void S();
+      return () => {
+        mounted.current = false;
+        currentHome.current?.abort();
+        currentHome.current = null;
+        window.clearTimeout(y.current);
+      };
     }, [S]), M.useEffect(() => {
       const W = i.get("c");
       W && A.pathname === "/feed" && t(`/feed/u/${W}`, { replace: true });
