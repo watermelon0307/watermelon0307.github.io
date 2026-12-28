@@ -72,7 +72,7 @@ export function mount({W,pane,esc,visit}){
     statusBar.append(b)
   }
   let scope='apps',version=0,active=true,composing=false,opening=false
-  let timer,watch,inflight,batches=[]
+  let timer,watch,inflight,pending,batches=[]
   const hasText=()=>queryText(input.value)
   const present=id=>active&&id===version&&pane.classList.contains('on')
   const api=(body,signal)=>W.api('/api/core/find',{body,signal})
@@ -84,6 +84,7 @@ export function mount({W,pane,esc,visit}){
     clearTimeout(watch)
     inflight?.abort()
     inflight=null
+    pending=undefined
     opening=false
     results.removeAttribute('aria-busy')
     results.replaceChildren()
@@ -211,6 +212,7 @@ export function mount({W,pane,esc,visit}){
   async function request(id,q,after,focus,reuse){
     if(!present(id))return
     const all=scope==='all',groups=all?scopes:[scope]
+    const bundle=all?globalThis.crypto?.randomUUID?.():undefined
     inflight=new AbortController()
     const {signal}=inflight,previous=batches
     batches=[]
@@ -226,7 +228,7 @@ export function mount({W,pane,esc,visit}){
             const state=await api({op:'check',tokens:[reuse.review]},signal)
             if(!state.current)throw Object.assign(Error('find_changed'),{status:409})
             page=reuse
-          }else page=await api({op:'search',group,q,after,status:group==='tasks'?taskStatus:undefined},signal)
+          }else page=await api({op:'search',group,q,after,bundle,status:group==='tasks'?taskStatus:undefined},signal)
         }catch(error){
           if(reuse)release([reuse])
           if(!present(id))return
@@ -266,9 +268,17 @@ export function mount({W,pane,esc,visit}){
     }
     results.setAttribute('aria-busy','true')
     notice('loading')
-    const start=()=>request(id,q,after,focus,reuse).catch(error=>{if(present(id))expire(error)})
+    const start=()=>{
+      if(!after)pending=q
+      request(id,q,after,focus,reuse).catch(error=>{
+        if(present(id))expire(error)
+      }).finally(()=>{if(id===version)pending=undefined})
+    }
     if(instant)start()
-    else timer=setTimeout(start,180)
+    // An Enter or a filter change commits immediately. Collect a short
+    // burst of typing before reading message history. Names and titles
+    // use a shorter delay and never open a room.
+    else timer=setTimeout(start,scope==='all'||scope==='messages'||scope==='groups'?95:65)
   }
   function select(group,focus=false){
     // The first page is already here after an All query. Revalidate its
@@ -296,6 +306,7 @@ export function mount({W,pane,esc,visit}){
   input.addEventListener('keydown',e=>{
     if(e.key!=='Enter'||e.isComposing||e.keyCode===229||composing||scope==='apps')return
     e.preventDefault()
+    if(e.repeat||pending===hasText())return
     run({instant:true})
   })
   select('apps')

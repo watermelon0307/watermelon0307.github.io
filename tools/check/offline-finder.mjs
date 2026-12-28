@@ -36,7 +36,8 @@ export async function prepare(page){
   await home(page)
 }
 export async function verify(page,build,restart){
-  const files=['os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/finder/shortcuts.mjs','os/i18n.js',
+  const files=['os/home-library.js','os/finder/panel.mjs','os/finder/catalog.mjs','os/finder/shortcuts.mjs',
+    'os/finder/pinyin.mjs','os/finder/readings.json','os/i18n.js',
     'os/files.mjs','os/lifefile.js?v=20261221find','os/chat-scroll.js',
     'os/chat-ops.js','os/bridge.js','yw-files.js','os/Workspace.html','os/workspace.js','os/todo-core.js','os/todo-editor.css']
   const hashes=await page.evaluate(async({build,files})=>{
@@ -54,14 +55,15 @@ export async function verify(page,build,restart){
     const actual=createHash('sha256').update(await readFile(new URL('../../'+file,import.meta.url))).digest('hex')
     assert.equal(hashes[i],actual,file)
   }
-  async function visit(group,q){
+  async function visit(group,q,title=q){
     const panel=await home(page)
     await panel.locator('.hl-btn[aria-label*="App"]').click()
     await panel.locator('.hl-choice[data-find='+group+']').click()
     await panel.locator('.hl-pane input').fill(q)
-    await panel.locator('.hl-hit').filter({hasText:q}).first().click()
+    await panel.locator('.hl-hit').filter({hasText:title}).first().click()
   }
-  await visit('roles','小禾')
+  // Try a phonetic hit before any online dictionary read.
+  await visit('roles','xiǎo hé','小禾')
   await frame(page,'LifeFile').locator('.lf-cv-n h2').filter({hasText:'小禾'}).waitFor()
   await visit('files','借閱')
   assert.equal(await frame(page,'Files').locator('#action textarea').inputValue(),'新書到館。')

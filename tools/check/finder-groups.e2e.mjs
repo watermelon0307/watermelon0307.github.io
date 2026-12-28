@@ -103,19 +103,23 @@ await withAngel(async page=>{
         SELECT ?||n,?,'user','text','信件批次 '||n,? FROM seq`,n,'mail_'+cid,cid,at+10)
     }
     const reads=[],plans=[]
-    const originalAll=db.all
-    db.all=function(sql,...args){
-      if(sql.includes('m.rowid AS pos')&&sql.includes('FROM messages m')){
-        if(!plans.length)plans.push(...originalAll.call(this,'EXPLAIN QUERY PLAN '+sql,...args).map(r=>r.detail))
-        reads.push(1)
+    const originalAll=db.all,originalGet=db.get
+    const watch=fn=>function(sql,...args){
+      if(sql.includes('FROM messages m')){
+        plans.push(...originalAll.call(this,'EXPLAIN QUERY PLAN '+sql,...args).map(r=>r.detail))
+        reads.push(sql)
       }
-      return originalAll.call(this,sql,...args)
+      return fn.call(this,sql,...args)
     }
+    db.all=watch(originalAll)
+    db.get=watch(originalGet)
     try{
       results.noMatch=!(await search('不存在的片段',options)).items.length
-    }finally{db.all=originalAll}
-    results.indexed=reads.length===3&&plans.some(line=>line.includes('idx_messages_conv'))&&
-      !plans.some(line=>line.includes('TEMP B-TREE'))
+    }finally{db.all=originalAll;db.get=originalGet}
+    // The whole day fits in one negative window. A voice note
+    // or private row must not cause another pass over the whole room.
+    results.indexed=reads.length===1&&reads[0].includes('yw_page_match')&&
+      plans.some(line=>line.includes('idx_messages_conv'))&&!plans.some(line=>line.includes('TEMP B-TREE'))
     if(!results.indexed)throw Error(JSON.stringify([plans,reads.length]))
     const letters=[]
     let after

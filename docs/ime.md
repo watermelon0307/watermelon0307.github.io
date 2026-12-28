@@ -148,6 +148,12 @@ KB_IME = window.WarmthIME ? window.WarmthIME.attach(this) : null;   // 接在 KB
 
 學到的字詞另外存在 `warmth.ime.learn`（只在這台裝置的 localStorage）。
 
+## 快捷搜尋與桌面搜尋
+
+`node tools/ime/build-search.mjs --write` 從已發佈的 `zh.bin` 取出單字及繁簡對照，依無聲調音節排序、去重後寫入 `os/finder/readings.json`。不讀取用戶詞庫或輸入歷史。省略 `--write` 可驗證重建結果逐位元組一致。`node --test tools/check/finder-pinyin.test.mjs` 會比對多音字、簡拼和全拼。
+
+這份衍生字表沿用下表中 `zh.bin` 的來源和授權。字表內也列出隨站點發佈的授權全文路徑。
+
 ## 資料來源與授權
 
 | 用在 | 來源 | 版本 | 授權 | 授權全文 |

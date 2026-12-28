@@ -310,17 +310,40 @@
       if (rest) html += '<section class="hl-g" data-g="other"><h4>其他</h4><div class="hl-grid">' + rest + '</div></section>';
       html += '<p class="hl-none">找不到這個 App</p></div>';
       pane.innerHTML = html;
-      pane.querySelector('input').addEventListener('input', filter);
-    }
-    function filter() {
-      var fold = window.top.WarmthSearch?.fold || function (s) { return s.normalize('NFKC').toLowerCase(); };
-      var q = fold(pane.querySelector('input').value.trim()), any = false;
-      Array.prototype.forEach.call(pane.querySelectorAll('.hl-g'), function (g) {
-        var n = 0;
-        Array.prototype.forEach.call(g.querySelectorAll('.hl-app'), function (b) { var on = !q || fold(b.getAttribute('data-n')).indexOf(q) >= 0; b.hidden = !on; if (on) n++; });
-        g.hidden = !n; if (n) any = true;
-      });
-      pane.querySelector('.hl-none').classList.toggle('on', !any);
+      var input = pane.querySelector('input');
+      var fold = window.top.WarmthSearch?.fold || function(s){return s.normalize('NFKC').toLowerCase();};
+      var groups = Array.from(pane.querySelectorAll('.hl-g'),g=>({
+        g, tiles:Array.from(g.querySelectorAll('.hl-app'),b=>({b,name:b.textContent,key:fold(b.getAttribute('data-n'))}))
+      }));
+      var empty = pane.querySelector('.hl-none');
+      var composing = false, turn = 0;
+      function paint(q,spell) {
+        var any=false;
+        for(const {g,tiles} of groups){
+          var shown=false;
+          for(const {b,name,key} of tiles){
+            var on=!q || key.includes(q) || !!spell?.(name);
+            if(b.hidden===on)b.hidden=!on;
+            if(on)shown=true;
+          }
+          if(g.hidden===shown)g.hidden=!shown;
+          if(shown)any=true;
+        }
+        empty.classList.toggle('on',!any);
+      }
+      function filter(e){
+        const id=++turn;
+        const q=fold(input.value.trim());
+        const spell=!composing&&!e?.isComposing&&window.top.WarmthSearch?.nameMatcher?.(q);
+        paint(q,typeof spell==='function'?spell:null);
+        if(spell?.then)spell.then(result=>{
+          if(result&&turn===id&&input.isConnected&&pane.classList.contains('on')&&q===fold(input.value.trim()))
+            paint(q,result);
+        });
+      }
+      input.addEventListener('input',filter);
+      input.addEventListener('compositionstart',()=>{turn++;composing=true;});
+      input.addEventListener('compositionend',()=>{composing=false;filter();});
     }
     var hideTimer, returnFocus = false, finder;
     // Keep the actual Home document alive while its full-screen dialog

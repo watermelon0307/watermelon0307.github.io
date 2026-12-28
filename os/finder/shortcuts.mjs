@@ -12,12 +12,12 @@ async function indexPeople(items,api,Q,signal){
     for(const k of keys()) stock.set(convId(k),origSig(k));
   }
   const result=[];
-  let start=performance.now();
+  let start=performance.now(),slices=0;
   for(const {id,room,name:orig} of items){
     // Keep editing and cancellation responsive during long lists. Yield at
     // most once per slice and never put a partial index into the sheet.
     if(result.length && result.length%128===0 && performance.now()-start>=6){
-      if(window.scheduler?.yield)await window.scheduler.yield();
+      if(++slices%3&&window.WarmthSearch.nextTask)await window.WarmthSearch.nextTask();
       else await new Promise(done=>setTimeout(done,0));
       if(signal.aborted)throw Error('cancelled');
       start=performance.now();
@@ -27,18 +27,20 @@ async function indexPeople(items,api,Q,signal){
     const sig=entry.sig || stock.has(room)?Q.sigOf(id,stock.get(room)||'',{conv:room},entry):null;
     const line=sig?.show?String(sig.t||''):'';
     const text=fold(Q.haystack(id,orig,entry)+'\n'+line);
-    result.push({id,room,orig,name,line,text,label:fold(name),original:fold(orig)});
+    const original=fold(orig);
+    result.push({id,room,orig,name,line,text,label:name===orig?original:fold(name),original});
   }
   return result;
 }
-function bestPeople(people,term){
+function bestPeople(people,term,spell){
   // Keep stable order within each rank. Even a common substring does not
   // allocate or sort a results list the size of the directory.
-  const buckets=[[],[],[],[]];
+  const buckets=[[],[],[],[],[],[],[],[]];
   for(const p of people){
-    const rank=Math.max(score(p.label,term),score(p.original,term),p.text.includes(term)?1:0);
+    const direct=Math.max(score(p.label,term),score(p.original,term),p.text.includes(term)?1:0);
+    const rank=direct?direct+4:spell?Math.max(spell(p.name),p.name===p.orig?0:spell(p.orig)):0;
     if(rank && buckets[rank-1].length<5)buckets[rank-1].push(p);
-    if(buckets[3].length===5)break;
+    if(buckets[7].length===5)break;
   }
   return buckets.reverse().flat().slice(0,5);
 }
@@ -72,8 +74,21 @@ export function mount({Q,os,input,status,c,live,composing,chatWin,onChat,withCha
   const catalog=(os.searchableApps?.()||[]).map(a=>({a,label:fold(a.name),keys:fold(a.keys)}));
   let people=null, options=[], rows=[], selected=0, moved=false, query='', pending=null;
   let frame=0, refresh=0, failed=false, stopWatch;
+  let spell=null, waiting=null, needsRender=false;
+  function spelling(){
+    needsRender=false;
+    const job=query&&window.WarmthSearch.nameMatcher?.(query);
+    spell=typeof job==='function'?job:null;
+    waiting=job?.then?job:null;
+    if(waiting)job.then(match=>{
+      if(waiting!==job||!valid())return;
+      waiting=null; spell=match;
+      if(composing() || input.value.trim()!==query){needsRender=!!match;state();return;}
+      if(match)render();else state();
+    });
+  }
   function state(){
-    const busy=!!pending;
+    const busy=!!pending||!!waiting;
     list.setAttribute('aria-busy',String(busy));
     status.hidden=!(query && (busy||failed));
     if(status.hidden){if(status.textContent)status.textContent='';}
@@ -159,20 +174,20 @@ export function mount({Q,os,input,status,c,live,composing,chatWin,onChat,withCha
       Q.flows().slice(0,3).forEach(flow);
       return out;
     }
-    for(const p of bestPeople(people||[],term)){
+    for(const p of bestPeople(people||[],term,spell)){
       const avatar='<span class="yq-av">'+esc(Array.from(p.orig).pop())+'</span>';
       add('room:'+p.room,'角色',avatar,p.name,p.name!==p.orig?p.orig:p.line,()=>openPerson(p));
     }
     const match=(rows,limit)=>rows.filter(x=>x.n).sort((a,b)=>b.n-a.n).slice(0,limit);
-    const hits=tools.map(t=>({k:t.k,n:score(t.label,term)||(t.alt.includes(term)?1.5:t.detail.includes(term)?1:0)}));
+    const hits=tools.map(t=>({k:t.k,n:score(t.label,term)||(t.alt.includes(term)?1.5:t.detail.includes(term)?1:spell?spell(Q.TOOLS[t.k].n)/5:0)}));
     for(const {k} of match(hits,8))tool('功能',k);
-    const apps=catalog.map(({a,label,keys})=>({a,n:score(label,term)||(keys.includes(term)?1:0)}));
+    const apps=catalog.map(({a,label,keys})=>({a,n:score(label,term)||(keys.includes(term)?1:spell?spell(a.name)/5:0)}));
     for(const {a} of match(apps,6)){
       add('app:'+a.page,'應用',svg(Q.P.more),a.name,'',()=>{
         if(!os.launchListed(a.page))toast('桌面已變更，請重新搜尋');
       });
     }
-    Q.flows().filter(f=>fold(f.n).includes(term)).slice(0,5).forEach(flow);
+    for(const {f} of match(Q.flows().map(f=>({f,n:score(fold(f.n),term)||(spell?spell(f.n)/5:0)})),5))flow(f);
     const here=chat()?.who?.(true), who=here && people?.find(p=>p.id===here.id && p.room===here.conv);
     const search=svg(Q.P.search);
     if(who)add('current','聊天記錄',search,'在和 '+who.name+' 的聊天裡找「'+text+'」','',()=>{
@@ -214,8 +229,8 @@ export function mount({Q,os,input,status,c,live,composing,chatWin,onChat,withCha
     if(frame){cancelAnimationFrame(frame);frame=0;}
     if(!valid()||composing())return;
     const text=input.value.trim();
-    if(query===text)return;
-    query=text; moved=false;
+    if(query===text){if(needsRender){needsRender=false;render();}return;}
+    query=text; moved=false; spelling();
     if(!text)abort();
     render();
     if(text)load();
@@ -232,7 +247,7 @@ export function mount({Q,os,input,status,c,live,composing,chatWin,onChat,withCha
       e.preventDefault();
       if(e.repeat)return;
       commit();
-      if(!moved && (pending||refresh) && rows[selected]?.id==='all')return;
+      if(!moved && (pending||refresh||waiting) && rows[selected]?.id==='all')return;
       fire(selected);
     }else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
       e.preventDefault(); commit();
@@ -245,14 +260,19 @@ export function mount({Q,os,input,status,c,live,composing,chatWin,onChat,withCha
     if(k==='retry'){failed=false;input.focus({preventScroll:true});load();}
     if(k==='go' && options[+b.dataset.v]===b)fire(+b.dataset.v);
   }
-  function edit(){if(!frame)frame=requestAnimationFrame(commit);}
+  function edit(){
+    // Do not park the first directory request behind the opening animation.
+    // Subsequent keystrokes still coalesce into a single paint.
+    if(!query&&input.value.trim()&&!composing()){commit();return;}
+    if(!frame)frame=requestAnimationFrame(commit);
+  }
   render();
   if(input.value && !composing())commit();
   const off=Q.on(k=>{if(k===Q.KEYS.chars)invalidate();});
   window.addEventListener('storage',storage);
   return {act,key,edit,stop(){
     off(); window.removeEventListener('storage',storage);
-    cancelAnimationFrame(frame); abort(); options=[]; rows=[]; query='';
+    cancelAnimationFrame(frame); waiting=null; spell=null; abort(); options=[]; rows=[]; query='';
     list.removeAttribute('id');
     list.textContent=''; input.value=''; input.removeAttribute('aria-activedescendant');
   }};

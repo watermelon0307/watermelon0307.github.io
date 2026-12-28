@@ -1,5 +1,29 @@
 // 比對用字串與畫面分離，避免正規化改變原文或標亮位置。
 (function () {
+  // Share only the imported code. The authenticated finder, database,
+  // cursors and active search results stay with the current local profile.
+  let catalogCode,attempt=0;
+  function catalog(){
+    if(!catalogCode){
+      const path='./finder/catalog.mjs';
+      catalogCode=import(attempt?path+'?retry='+attempt:path).catch(error=>{
+        catalogCode=null; ++attempt; throw error;
+      });
+    }
+    return catalogCode;
+  }
+  // Yield to input and painting without accumulating nested timer delays
+  // in WebKit. Nothing on the channel is persisted or sent to a frame.
+  function nextTask(){
+    if(globalThis.scheduler?.yield)return globalThis.scheduler.yield();
+    return new Promise(resolve=>{
+      try{
+        const {port1,port2}=new MessageChannel();
+        port1.onmessage=()=>{port1.close();port2.close();resolve();};
+        port2.postMessage(0);
+      }catch{setTimeout(resolve,0);}
+    });
+  }
   let segmenter;
   function fold(value) {
     return String(value ?? '').normalize('NFKC').toLowerCase()
@@ -62,5 +86,34 @@
       if (window.YWVecMemApp?.db===db) module.prepare?.(db,id,signal);
     } catch { /* An old cached worker or a blocked import must not break search. */ }
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, bind, prepare};
+  // No IME dictionary at boot. Callers get a local scorer, a promise while
+  // its public assets load, or null for plain text / a transient failure.
+  let buildMatcher,starting,retryAt=0,moduleMiss=0;
+  function nameMatcher(value) {
+    if (typeof value!=='string'||value.length<2||value.length>128) return null;
+    const term=value.normalize('NFKD').toLowerCase().replace(/u[\u0308:]/g,'v')
+      .replace(/[\u0300\u0301\u0304\u030c\s·'’\-]/gu,'');
+    if(!/^[a-z]{2,64}$/.test(term))return null;
+    if(buildMatcher)return buildMatcher(term);
+    if(!starting){
+      if(Date.now()<retryAt)return null;
+      let timer;
+      const wait=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3000);});
+      const path='./finder/pinyin.mjs';
+      const ready=import(moduleMiss?path+'?retry='+moduleMiss:path).catch(error=>{
+        ++moduleMiss; throw error;
+      }).then(async m=>{
+        const dict=await m.prepare();
+        return q=>m.compile(dict,q);
+      });
+      starting=Promise.race([wait,ready]).catch(()=>null).then(make=>{
+        clearTimeout(timer); starting=null;
+        if(make)buildMatcher=make;
+        else retryAt=Date.now()+5000;
+        return make;
+      });
+    }
+    return starting.then(make=>make?make(term):null);
+  }
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, bind, prepare, catalog, nameMatcher, nextTask};
 })();

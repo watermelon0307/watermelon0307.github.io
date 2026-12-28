@@ -3209,7 +3209,21 @@ class RIA {
   all(...A) {
     const t = this.stmt(A), i = [];
     try {
-      for (; t.step(); ) i.push(t.getAsObject());
+      // sql.js crosses into Wasm for every column name in getAsObject().
+      // The shape is fixed after the first step of this execution only.
+      // Never cache statements, column names or rows across calls/databases.
+      let columns;
+      while (t.step()) {
+        columns ??= t.getColumnNames();
+        const values = t.get(), row = {};
+        for (let k = 0; k < columns.length; k++) {
+          const key = columns[k];
+          if (key === "__proto__") {
+            Object.defineProperty(row, key, {value:values[k],enumerable:true,writable:true,configurable:true});
+          } else row[key] = values[k];
+        }
+        i.push(row);
+      }
     } finally {
       t.free();
     }
@@ -3237,6 +3251,11 @@ class RIA {
 function ywSearchFold(value) {
   return window.WarmthSearch?.fold(value) ?? String(value ?? "").toLowerCase();
 }
+// Return one bit to SQLite, not a second copy of the normalized page.
+// A control marker means that a row needs the individual visibility query.
+function ywPageMatch(value,needle) {
+  return value.includes("\x01") || ywSearchFold(value).includes(needle) ? 1 : 0;
+}
 class FIA {
   db;
   // 同一個 SQLite 實例才共用原始列。交易、回滾和寫入都會經過 dirty。
@@ -3250,6 +3269,7 @@ class FIA {
     const t = this.key ? zs.get(this.key) : void 0;
     this.db = t ? new _y.Database(t) : new _y.Database(), this.key && DD.add(this);
     this.db.create_function("yw_fold", ywSearchFold);
+    this.db.create_function("yw_page_match", ywPageMatch);
   }
   exec(A) {
     const t = A.replace(/PRAGMA\s+(journal_mode|synchronous|busy_timeout)\s*=\s*\w+\s*;?/gi, ""), i = t.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " "), n = /\b(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(i);
@@ -3389,6 +3409,7 @@ class FIA {
     // sql.js 匯出後會重開資料庫，搜尋用的函式也要重新註冊。
     const bytes = this.db.export();
     this.db.create_function("yw_fold", ywSearchFold);
+    this.db.create_function("yw_page_match", ywPageMatch);
     return bytes;
   }
   async flush(automatic = false) {
@@ -53572,7 +53593,7 @@ function ywCoreApp(e) {
       if(!body||typeof body!=='object'||Array.isArray(body))
         return c.json({error:'invalid_request'},400);
       if(!h.find){
-        const {openFinder}=await import('./os/finder/catalog.mjs');
+        const {openFinder}=await (window.WarmthSearch?.catalog?.() ?? import('./os/finder/catalog.mjs'));
         if(!h.current()||signal?.aborted)return c.json({error:'profile_changed'},409);
         h.find??=openFinder({
           db:A.db,current:h.current,now:()=>A.now().getTime(),clock:()=>performance.now(),
@@ -53581,7 +53602,10 @@ function ywCoreApp(e) {
             Intl.DateTimeFormat().resolvedOptions().timeZone,ot(A.db)?.birthday,A.db.getSetting(ywDaysKey,null)])),
           titles:id=>globalThis.YWFiles.findTitles({db:A.db,current:h.current},id),stamp:id=>ywDreamScope(A,id),
           fold:ywSearchFold,displayHans:window.YWHans?.conv,hash:ywDayRevision,token:()=>Lo.randomBytes(20).toString('hex'),
-          yield:()=>new Promise(resolve=>setTimeout(resolve,0))
+          // History scans must give cancellation timers a regular turn.
+          yield:fast=>fast&&window.WarmthSearch?.nextTask
+            ? window.WarmthSearch.nextTask()
+            : new Promise(resolve=>setTimeout(resolve,0))
         });
       }
       const value=await h.find(body,signal);

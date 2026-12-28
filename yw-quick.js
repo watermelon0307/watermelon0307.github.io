@@ -199,6 +199,11 @@
     if (!access()) return;
     ++chatTicket;
     var scope=window.YWIdn, db=window.YWVecMemApp?.db;
+    // Only after an explicit open. No profile query or dictionary fetch
+    // until the user types. Skip speculative work in reduced-resource mode.
+    if(db && window.__yuwenLocal?.ok && !document.hidden && navigator.onLine!==false &&
+       window.WarmthFluid?.policy?.preload!==false && !navigator.connection?.saveData)
+      window.WarmthSearch?.catalog?.().catch(()=>{});
     var pane=null, loading=false, composing=false;
     var c=spotCtl=Q.sheet({
       label:'全域搜尋', cls:'yq-spot', focus:false,

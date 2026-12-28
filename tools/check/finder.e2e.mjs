@@ -5,7 +5,7 @@ import {withAngel} from './angel-fixture.mjs'
 const size=Number(process.env.FIND_ROWS||10000)
 await withAngel(async page=>{
  page.setDefaultTimeout(20000)
- const outcomes=await page.evaluate(async count=>{
+ const outcomes=await page.evaluate(async({count,timing,mixed})=>{
    const db=YWVecMemApp.db
    sim.now=Date.now()-86400000
    const at=sim.now,apiFind=(body,signal)=>fetch('/api/core/find',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body),signal})
@@ -98,12 +98,38 @@ await withAngel(async page=>{
    db.run(`WITH RECURSIVE sequence(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM sequence WHERE n<?)
      INSERT INTO messages(id,conversation_id,sender,kind,content,created_at)
      SELECT 'testmsg_'||n,'main_room','user','text','今天是航行的第'||n||'天。測試短句和重複的時間。',? FROM sequence`,count,at+600)
+   if(mixed){
+     // Mix role turns, read markers, voice transcripts and long replies.
+     // Preserve the original searchable sentence, order and timestamp.
+     db.run(`INSERT INTO turns(id,conversation_id,active_variant,variant_count,created_at)
+       SELECT 'tr_'||id,conversation_id,0,1,created_at FROM messages
+       WHERE id LIKE 'testmsg_%' AND rowid%2=1`)
+     db.run(`UPDATE messages SET
+       turn_id=CASE WHEN rowid%2=1 THEN 'tr_'||id END,
+       sender=CASE WHEN rowid%2=1 THEN 'main' ELSE 'user' END,
+       meta=CASE WHEN rowid%7=0 THEN '{"read":true}' ELSE '{}' END
+       WHERE id LIKE 'testmsg_%'`)
+     db.run(`UPDATE messages SET kind='voice',meta=json_object('transcript',content),content='隱藏語音檔'
+       WHERE id LIKE 'testmsg_%' AND rowid%29=0`)
+     db.run(`UPDATE messages SET content=content||? WHERE id LIKE 'testmsg_%' AND rowid%53=0 AND kind='text'`,
+       '遠方'.repeat(200))
+   }
    let n=0
    const timer=setInterval(()=>n++,5)
    const start=performance.now()
    const old=await search('messages','原始かたかな')
    const elapsed=Math.round(performance.now()-start)
    clearInterval(timer)
+   const settled=[]
+   if(timing){
+     await __yuwenLocal.flush()
+     for(let i=0;i<3;i++){
+       const t=performance.now()
+       const hit=await search('messages','原始かたかな')
+       settled.push(Math.round(performance.now()-t))
+       if(hit.items.length!==1)throw Error('wrong old item after save')
+     }
+   }
    results.long=old.items.length===1&&n>0
    db.run("UPDATE messages SET meta='{' WHERE id='voice'")
    db.run("UPDATE conversations SET settings='{' WHERE id='branch'")
@@ -136,9 +162,10 @@ await withAngel(async page=>{
    results.invalid=await status({op:'search',group:'bad',q:'aa'})===400&&
      await status({op:'search',group:'files',q:'  '})===400&&
      await status({op:'open',ticket:'before'})===409
-   return {results,ms:elapsed,ticks:n,calls:sim.calls}
- },size)
+   return {results,ms:elapsed,ticks:n,calls:sim.calls,settled}
+ },{count:size,timing:process.env.FIND_TIMING==='1',mixed:process.env.FIND_MIXED==='1'})
  const failed=Object.keys(outcomes.results).filter(k=>outcomes.results[k]!==true)
+ if(outcomes.settled.length)console.log('after flush (ms)',outcomes.settled)
  console.log('local finder',size,'messages',outcomes.ms,'ms',outcomes.ticks,'timer ticks',Object.keys(outcomes.results).length,'checks',failed)
  assert.deepEqual(failed,[])
  assert.equal(outcomes.calls,0)

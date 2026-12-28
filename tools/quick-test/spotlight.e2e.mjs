@@ -49,6 +49,19 @@ try{
     const bytes=s=>new TextEncoder().encode(s).length;
     const orig=Storage.prototype.getItem;
     const state=window.probe={reads:0,calls:[],full:bytes(full)};
+    const read=db.all;
+    state.sql={passes:0,largest:0,total:0,slowest:0};
+    db.all=function(sql,...args){
+      if(!window.firstInput||window.firstResult||!sql.includes('FROM characters')||!sql.includes('AS flags'))
+        return read.apply(this,arguments);
+      const begin=performance.now(),rows=read.call(this,sql,...args);
+      const ms=+(performance.now()-begin).toFixed(1);
+      state.sql.passes++;
+      state.sql.largest=Math.max(state.sql.largest,rows.length);
+      state.sql.total=+(state.sql.total+ms).toFixed(1);
+      state.sql.slowest=Math.max(ms,state.sql.slowest);
+      return rows;
+    };
     Storage.prototype.getItem=function(k){
       if(String(k).endsWith(YWQuick.KEYS.chars))state.reads++;
       return orig.apply(this,arguments);
@@ -135,6 +148,7 @@ try{
   if(!observe){
     assert.deepEqual(empty.calls,[]);
     assert.deepEqual(timing.calls,['shortcuts']);
+    assert.ok(timing.sql.passes && timing.sql.largest<=512,'bounded directory reads');
     assert.ok(timing.safe);
     assert.equal(timing.rows,count);
     assert.ok(timing.reads<=3);

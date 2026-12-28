@@ -1,7 +1,6 @@
 // Local, owner-scoped queries from the Home app library. The only state that
 // outlives a query is a bounded set of short-lived opaque result references.
 // No independent text index, request on page load or conversation reads.
-import {roster as groupRoster} from '../group-turns.mjs'
 
 const LIMIT=12, BATCH=192, TTL=120000, MAX_TICKETS=300
 const GROUPS=['roles','files','messages','groups','tasks']
@@ -57,53 +56,69 @@ export function excerpt(text,needle,fold){
 
 // Compact projections avoid sending character sheets, pictures, messages'
 // metadata or private settings through the page API.
-function actors(db,now,one){
-  const rows=db.all(`SELECT id,name,created_at,kind,
-      CASE WHEN json_valid(data) THEN json_type(data,'$.blocked') NOT IN ('null','false') END AS blocked,
-      CASE WHEN json_valid(data) THEN json_type(data,'$.blockedMe') NOT IN ('null','false') END AS blocked_by,
-      CASE WHEN json_type(CASE WHEN json_valid(data) THEN data END)='object' THEN
-        json_extract(data,'$.sandbox','$.blockedMe.until',
-          '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm','$.rel.restrict.group')
-      END AS flags
-    FROM characters WHERE kind<>'npc' ${one?'AND id=?':''}
-    ORDER BY pinned DESC,kind='official',created_at,id`,...(one?[one]:[]))
-  const result=new Map()
+const ROLE_BATCH=512
+function actorRows(db,one,page=false,cursor){
+  // Each character sheet can be large. Validate its JSON and top-level
+  // shape once, before extracting flags. Keep blocked values in SQL.
+  // Quick results take their order from the rooms, not the role index.
+  const order=page?' ORDER BY rowid LIMIT '+ROLE_BATCH:
+    !one?" ORDER BY pinned DESC,kind='official',created_at,id":''
+  const where=cursor!=null?' AND rowid>CAST(? AS INTEGER)':one?' AND id=?':''
+  return db.all(`SELECT id,name,created_at,kind,${page?'CAST(rowid AS TEXT) AS atRow,':''}
+      json_type(data,'$.blocked') NOT IN ('null','false') AS blocked,
+      json_type(data,'$.blockedMe') NOT IN ('null','false') AS blocked_by,
+      json_extract(data,'$.sandbox','$.blockedMe.until',
+        '$.rel.hidden','$.rel.unfriend','$.rel.pause','$.rel.restrict.dm','$.rel.restrict.group') AS flags
+    FROM characters WHERE kind<>'npc'${where}
+      AND CASE WHEN json_valid(data) THEN json_type(data)='object' ELSE 0 END${order}`,
+    ...(where?[cursor??one]:[]))
+}
+function addActors(result,rows,now){
+  let timed=false
   for(const row of rows){
     const flags=parse(row.flags)
     if(!Array.isArray(flags)||!validId(row.id)||!safe(row.name)||!plain(row.name)||!at(row.created_at))continue
     const [sandbox,until,hidden,lost,pause,dm,group]=flags
+    if(row.blocked_by||pause)timed=true
     if(sandbox||row.blocked||row.blocked_by&&!(until>0&&until<=now)||hidden||lost||
        pause&&(pause.autoResume===false||!(pause.until>0&&pause.until<=now)))continue
     result.set(row.id,{id:row.id,name:row.name,created:row.created_at,kind:row.kind,dm:dm!==false&&dm!==0,group:group!==false&&group!==0})
   }
-  numberDuplicates(result.values(),actor=>plain(actor.name))
+  return timed
+}
+function actors(db,now,one,shared){
+  if(shared?.people)return shared.people
+  const result=new Map()
+  const timed=addActors(result,shared?.rows??actorRows(db,one),now)
+  // A temporary block or a paused chat can expire without a database
+  // write. Re-evaluate time-sensitive rows on each consumer's own clock.
+  if(shared&&!timed)shared.people=result
+  if(!one)numberDuplicates(result.values(),actor=>plain(actor.name))
   return result
 }
 function numberDuplicates(entries,title){
-  const records=[...entries]
-  const counts=new Map()
-  for(const actor of records){
-    const name=title(actor)
-    counts.set(name,(counts.get(name)||0)+1)
-  }
-  const seen=new Map()
-  for(const actor of records){
-    const name=title(actor)
-    if(counts.get(name)>1){
-      actor.ordinal=(seen.get(name)||0)+1
-      seen.set(name,actor.ordinal)
+  const last=new Map()
+  for(const item of entries){
+    const name=title(item)
+    const previous=last.get(name)
+    if(previous){
+      previous.ordinal??=1
+      item.ordinal=previous.ordinal+1
     }
+    last.set(name,item)
   }
 }
-function rooms(db,people,primaryOnly=false){
+function rooms(db,people,primaryOnly=false,only){
+  const where=only?" AND CASE WHEN json_valid(members) THEN json_extract(members,'$[0]')=? ELSE 0 END":''
   const found=new Map(),main=new Set()
   // Primary-room history checks do not need conversation titles, including hidden ones.
   for(const row of db.all(`SELECT id,members,created_at,${primaryOnly?'NULL':'title'} AS title,
-      CASE WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
+      CASE WHEN settings='{}' THEN '' WHEN json_type(CASE WHEN json_valid(settings) THEN settings END)='object' THEN
         json_extract(settings,'$.branchOf','$.quiet','$.sealAt','$.hidden','$.locked','$.archived','$.deleted','$.mode')
       END AS flags
-      FROM conversations WHERE type='direct' ORDER BY pinned DESC,last_message_at DESC,rowid`)){
-    const members=parse(row.members),flags=parse(row.flags)
+      FROM conversations WHERE type='direct'${where}
+      ORDER BY pinned DESC,last_message_at DESC,rowid`,...(only?[only]:[]))){
+    const members=parse(row.members),flags=row.flags===''?[]:parse(row.flags)
     if(!at(row.created_at)||!Array.isArray(members)||members.length!==1||!Array.isArray(flags)||!validId(row.id))continue
     const actor=people.get(members[0])
     if(!actor?.dm)continue
@@ -125,7 +140,8 @@ function rooms(db,people,primaryOnly=false){
 // Historical copies follow exactly the same person, room and pause
 // restrictions as Home search. Do not offer an alternate world line.
 export function primaryChannels(db,now,only){
-  return rooms(db,actors(db,now,only),true)
+  const people=actors(db,now,only)
+  return people.size?rooms(db,people,true,only):new Map()
 }
 
 // Local AI group rooms live in the same SQLite store as direct messages.
@@ -160,7 +176,7 @@ function groupRooms(db,people,only){
 
 // Use the same group aliases, collision handling and member order as @mentions.
 // Do not disclose other members' aliases in the message card.
-function senderName(room,id){
+function senderName(room,id,groupRoster){
   room.labels??=groupRoster([...room.members.values()],room.names,room.user)
   return plain(room.labels.mentionLabel(id))
 }
@@ -183,26 +199,50 @@ const body=`CASE WHEN m.kind='voice' THEN CASE WHEN json_valid(m.meta) THEN
     THEN coalesce(nullif(json_extract(m.meta,'$.transcript'),''),m.content)
     WHEN coalesce(json_type(m.meta,'$.transcript'),'null')='null' THEN m.content END END
   ELSE m.content END`
+const shareable=`CASE WHEN m.meta='{}' THEN 1
+  WHEN json_type(CASE WHEN json_valid(m.meta) THEN m.meta END)='object' THEN
+    NOT COALESCE(json_extract(m.meta,'$.recalled'),0)
+    AND NOT COALESCE(json_extract(m.meta,'$.hidden'),0)
+    AND NOT COALESCE(json_extract(m.meta,'$.rejected'),0)
+    AND NOT COALESCE(json_extract(m.meta,'$.noMem'),0)
+    AND NOT COALESCE(json_extract(m.meta,'$.private'),0)
+  END`
 const columns=(scan=false,term=false)=>`m.rowid AS pos,m.id,m.conversation_id AS room,m.sender,m.created_at AS sent,
   CASE WHEN m.kind IN ('text','voice') AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR
       (t.conversation_id=m.conversation_id AND m.variant=t.active_variant))
       AND length(CAST(${body} AS BLOB))<=65536
       ${term?'AND instr(yw_fold('+body+'),?)>0':''}
-    THEN CASE WHEN json_type(CASE WHEN json_valid(m.meta) THEN m.meta END)='object' THEN
-      CASE WHEN NOT COALESCE(json_extract(m.meta,'$.recalled'),0)
-      AND NOT COALESCE(json_extract(m.meta,'$.hidden'),0)
-      AND NOT COALESCE(json_extract(m.meta,'$.rejected'),0)
-      AND NOT COALESCE(json_extract(m.meta,'$.noMem'),0)
-      AND NOT COALESCE(json_extract(m.meta,'$.private'),0)
-      THEN ${body} END END
+    THEN CASE WHEN ${shareable} THEN ${body} END
     END AS body
   FROM messages m ${scan?'NOT INDEXED':''} LEFT JOIN turns t ON t.id=m.turn_id`
 
 // Look for candidates inside SQLite. Never send complete threads across the
 // WASM bridge. The range query bounds work for a common term, gaps after a
 // purge, a last-page hit and the no-match case.
-const boundary=`SELECT min(rowid) AS first,count(*) AS n FROM
-  (SELECT rowid FROM messages WHERE rowid<? ORDER BY rowid DESC LIMIT ?)`
+// Fast negative test for pages of short, ordinary text. Normalize once
+// per bounded page instead of crossing the SQLite/JS boundary for every
+// message. A newline prevents adjacent strings from combining. char(1)
+// always forces the complete query (including a literal control byte).
+// Never return this scratch text, a positive result, or a row id as a hit.
+// A single long reply, voice note or embedded NUL must not force a
+// second scan of every row. Use the same per-message predicate for those
+// rows. ?1 reuses the normalized term already bound by pageMatch.
+const rare=value=>`CASE WHEN length(CAST(${value} AS BLOB))<=65536
+  AND instr(yw_fold(${value}),?1)>0 THEN char(1) END`
+const piece=`CASE WHEN ${shareable} AND (m.turn_id IS NULL OR EXISTS (
+      SELECT 1 FROM turns t WHERE t.id=m.turn_id
+      AND t.conversation_id=m.conversation_id AND t.active_variant=m.variant
+    )) THEN
+    CASE WHEN m.kind='voice' THEN ${rare(body)}
+      WHEN typeof(m.content)='text' AND length(CAST(m.content AS BLOB))<=1024 AND instr(m.content,char(0))=0
+        THEN m.content ELSE ${rare('m.content')} END END`
+const pageMatch=`CASE WHEN sample IS NOT NULL THEN yw_page_match(sample,?) ELSE 0 END AS possible`
+const boundary=`SELECT first,n,${pageMatch}
+  FROM (SELECT min(pos) AS first,count(*) AS n,group_concat(piece,char(10)) AS sample FROM (
+    SELECT rowid AS pos,CASE WHEN deleted_at IS NULL AND kind IN ('text','voice')
+        AND conversation_id IN (SELECT value FROM json_each(?)) THEN ${piece} END AS piece
+      FROM messages m WHERE rowid<? ORDER BY rowid DESC LIMIT ?
+  ))`
 // Force the rowid range. The per-room index otherwise sorts a whole
 // conversation for each batch and becomes quadratic on long histories.
 const scanSQL=`SELECT ${columns(true)}
@@ -211,40 +251,84 @@ const scanSQL=`SELECT ${columns(true)}
   AND length(CAST(${body} AS BLOB))<=65536 AND instr(yw_fold(${body}),?)>0
   ORDER BY m.rowid DESC`
 
-// The in-room view follows the room's chronology. A bounded SELECT on
-// (conversation_id, created_at, rowid) skips other rooms and other dates.
-// Put the text match inside CASE so LIMIT bounds the number scanned even
-// on a miss. Non-hits cross the SQLite bridge with a null body only.
+// Limit reads by room and local date on idx_messages_conv. A compound
+// (created_at,rowid)<(?,?) comparison can rescan an entire timestamp on
+// every page of a bulk import. Seek into the tied millisecond by rowid,
+// then continue with strictly older times (even on an empty tied page).
 function timeline(db,id,range,term,start){
   const [from,until]=range||[0,Number.MAX_SAFE_INTEGER]
-  const sql=`SELECT ${columns(false,term)}
-    WHERE m.conversation_id=? AND m.created_at>=? AND (m.created_at,m.rowid)<(?,?)
-      AND typeof(m.created_at)='integer'
-    ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`
   const size=term?BATCH:LIMIT+1
-  const params=term?[term,id,from]:[id,from]
-  let cursor=start?.before||[until,Number.MIN_SAFE_INTEGER]
+  let [time,pos]=start?.before||[until,null]
+  let inspect=0
+  function advance(last){
+    if(!at(last?.sent)||last.sent<from||!Number.isSafeInteger(last.pos)||
+        (pos==null?last.sent>=time:last.sent!==time||last.pos>=pos))throw denied()
+    time=last.sent
+    pos=last.pos
+  }
   return ()=>{
-    const rows=db.all(sql,...params,...cursor,size)
-    const last=rows.at(-1)
-    if(last){
-      if(!at(last.sent)||!Number.isSafeInteger(last.pos)||last.sent>cursor[0]||
-          last.sent===cursor[0]&&last.pos>=cursor[1])throw denied()
-      cursor=[last.sent,last.pos]
+    const tied=pos!=null
+    const bound=tied?'m.created_at=? AND m.rowid<?':'m.created_at>=? AND m.created_at<?'
+    const args=tied?[id,time,pos]:[id,from,time]
+    const where=`WHERE m.conversation_id=? AND ${bound} AND typeof(m.created_at)='integer'
+      ORDER BY m.created_at DESC,m.rowid DESC`
+    if(term&&!inspect){
+      const {n,possible}=db.get(`SELECT n,${pageMatch}
+        FROM (SELECT count(*) AS n,group_concat(piece,char(10)) AS sample FROM (
+          SELECT CASE WHEN deleted_at IS NULL AND kind IN ('text','voice') THEN ${piece} END AS piece
+          FROM messages m ${where} LIMIT ?
+        ))`,term,...args,SCAN_WINDOW)
+      if(!possible){
+        if(n<SCAN_WINDOW){
+          pos=null
+          return {rows:[],more:tied}
+        }
+        // Covering index only. Do not materialize message contents to
+        // advance the cursor over an entirely negative page.
+        advance(db.get(`SELECT m.created_at AS sent,m.rowid AS pos FROM messages m
+          ${where} LIMIT 1 OFFSET ?`,...args,n-1))
+        return {rows:[],more:true}
+      }
+      inspect=Math.ceil(n/size)
     }
-    return {rows,more:rows.length===size}
+    // Keep the full, per-message visibility query for every possible hit.
+    const rows=db.all(`SELECT ${columns(false,term)} ${where} LIMIT ?`,
+      ...(term?[term]:[]),...args,size)
+    if(inspect)inspect--
+    if(rows.length===size){
+      advance(rows.at(-1))
+      return {rows,more:true}
+    }
+    pos=null
+    return {rows,more:tied}
   }
 }
 
+// Probe a larger range on a negative search. For a possible match,
+// keep the original small page bound (including long voice transcripts).
+const SCAN_WINDOW=6*BATCH
+const cut=`SELECT min(rowid) AS first,count(*) AS n FROM
+  (SELECT rowid FROM messages WHERE rowid<? ORDER BY rowid DESC LIMIT ?)`
 function acrossRooms(db,channels,term,start){
   let cursor=typeof start==='number'&&start?start:Number.MAX_SAFE_INTEGER
   const allowed=JSON.stringify([...channels.keys()])
+  let inspectUntil=null
   return ()=>{
-    const {n,first}=db.get(boundary,cursor,BATCH)
-    if(!n)return {rows:[]}
-    if(!Number.isSafeInteger(first)||first>=cursor)throw denied()
+    if(inspectUntil==null){
+      const {n,first,possible}=db.get(boundary,term,allowed,cursor,SCAN_WINDOW)
+      if(!n)return {rows:[]}
+      if(!Number.isSafeInteger(first)||first>=cursor)throw denied()
+      if(!possible){
+        cursor=first
+        return {rows:[],more:n===SCAN_WINDOW}
+      }
+      inspectUntil=first
+    }
+    const {first,n}=db.get(cut,cursor,BATCH)
+    if(!n||!Number.isSafeInteger(first)||first>=cursor||first<inspectUntil)throw denied()
     const rows=db.all(scanSQL,first,cursor,allowed,term)
     cursor=first
+    if(cursor===inspectUntil)inspectUntil=null
     return {rows,more:n===BATCH}
   }
 }
@@ -343,7 +427,7 @@ async function scanTasks(host,request,start,needle,matches,checkCurrent){
 }
 
 export function openFinder(host){
-  const {db,fold,hash,stamp,token}=host
+  const {db,fold,hash,stamp,token,nameMatcher=globalThis.WarmthSearch?.nameMatcher}=host
   const tickets=new Map()
   const revision=group=>group==='agenda'?host.agendaRevision():
     group==='tasks'?db.raw.taskFindRevision:db.raw.findRevision
@@ -499,6 +583,24 @@ export function openFinder(host){
     // fresh permission check, never the event body or private reminder.
     return {id:it.id,src:it.src,editable:!!it.editable,ref:it.ref,event:{origin:it.event?.origin}}
   }
+  // The Home "All" tab launches three independent lookups on the same
+  // profile. Project the roster once for that burst only. Each consumer
+  // still evaluates its own pauses, membership and message permissions.
+  // This projection is never used to open or resolve a result.
+  let projection
+  function sharedRows(bundle,group,rev){
+    if(typeof bundle!=='string'||bundle.length!==36||rev==null||
+       !['roles','groups','messages'].includes(group))return
+    if(!projection||projection.id!==bundle||projection.rev!==rev||projection.used.has(group)){
+      const next={id:bundle,rev,used:new Set(),rows:actorRows(db)}
+      projection=next
+      setTimeout(()=>{if(projection===next)projection=null},0)
+    }
+    const read=projection
+    read.used.add(group)
+    if(read.used.size===3)projection=null
+    return read
+  }
   async function search(request,signal){
     const {group,q,after,room:only,day}=request
     const multi=group==='groups'
@@ -510,27 +612,35 @@ export function openFinder(host){
     const needle=fold(plain(q))
     check((range||needle.length>0)&&needle.length<=120)
     const fingerprint=hash(key('query',group,[needle,only,range,request.status]))
-    let start=0,history=null
+    let start=0,history=null,phonetic
     if(after!=null){
       const ref=take(after,'next')
       if(ref.fingerprint!==fingerprint||ref.rev!==revision(group))throw denied()
       start=ref.start
       history=ref.history
+      phonetic=ref.phonetic
     }
     const rev=revision(group)
     const checkCurrent=()=>{
       cancel(signal)
       if(rev!==revision(group))throw denied()
     }
+    // Pin literal-only pages if the optional dictionary was unavailable.
+    // Mixing search modes mid-cursor would change the title offsets.
+    const titles=group==='roles'||(multi&&!only)
+    const shared=!after&&!only?sharedRows(request.bundle,group,rev):undefined
+    const spell=titles&&phonetic!==false&&nameMatcher?await nameMatcher(needle):null
+    checkCurrent()
+    if(phonetic&&!spell)throw denied()
     const matches=[]
     let next=null
     if(group==='tasks'){
       next=await scanTasks(host,request,start,needle,matches,checkCurrent)
     }else if(!multi&&group!=='messages'){
-      const entries=group==='roles'?[...actors(db,host.now()).values()]:host.titles()
+      const entries=group==='roles'?[...actors(db,host.now(),undefined,shared).values()]:host.titles()
       for(let i=start;i<entries.length;i++){
         const item=entries[i],title=plain(item.name??item.title)
-        if(!fold(title).includes(needle))continue
+        if(!fold(title).includes(needle)&&!(group==='roles'&&spell?.(title)))continue
         if(matches.length===LIMIT){next=i;break}
         const view=group==='roles'?
           {title,kind:'role',at:item.created,ordinal:item.ordinal}:
@@ -538,15 +648,18 @@ export function openFinder(host){
         matches.push({item,id:item.id,view})
       }
     }else{
-      const people=actors(db,host.now())
+      const people=actors(db,host.now(),undefined,shared)
       const channels=multi?groupRooms(db,people,only):rooms(db,people)
+      // Labels are only needed for a speaker in a matching group message.
+      // A missing group module cannot prevent looking up a direct chat.
+      let groupRoster
       // Room names precede message results. A continuation is either an
       // offset in this short list or a keyset boundary in the message log.
       if(multi&&!only&&(!start||start.titles)){
         const groups=[...channels.values()]
         for(let i=start?.titles||0;i<groups.length;i++){
           const room=groups[i]
-          if(!fold(room.title).includes(needle))continue
+          if(!fold(room.title).includes(needle)&&!spell?.(room.title))continue
           if(matches.length===LIMIT){next={titles:i};break}
           matches.push({id:room.id,item:{room},roomOnly:true,view:{kind:'room',
             title:room.title,at:room.born,ordinal:room.ordinal,members:room.members.size}})
@@ -554,7 +667,7 @@ export function openFinder(host){
       }
       const part=needle.split(' ').sort((a,b)=>b.length-a.length)[0]
       const read=only?timeline(db,only,range,part,start):acrossRooms(db,channels,part,start)
-      let beat=now(),chunks=0
+      let beat=now(),chunks=0,slices=0
       // Separate keyset reads bound CPU and allocation even for a query
       // with no results. Keep only the current batch and one page of hits.
       while(channels.size&&next===null){
@@ -570,14 +683,20 @@ export function openFinder(host){
           }
           const {room}=active
           const actor=room.members?.get(row.sender)
+          if(actor&&!groupRoster){
+            groupRoster=(await import('../group-turns.mjs')).roster
+            checkCurrent()
+          }
           const view=multi?
-            {title:room.title,kind:'group',ordinal:room.ordinal,author:actor?senderName(room,actor.id):undefined}:
+            {title:room.title,kind:'group',ordinal:room.ordinal,author:actor?senderName(room,actor.id,groupRoster):undefined}:
             {title:plain(room.actor.name),kind:'message',branch:room.branch,ordinal:room.actor.ordinal}
           matches.push({id:row.id,item:{row,...active},view:{...view,me:row.sender==='user',text:clip,at:row.sent}})
         }
         if(next!==null||!more)break
         if(now()-beat>=5||++chunks>=8){
-          await host.yield()
+          // Give cancellation timers the first turns, and regular time
+          // slices during a long scan. Bound high-priority continuations.
+          await host.yield(++slices>2&&slices%4!==0)
           checkCurrent()
           beat=now()
           chunks=0
@@ -589,10 +708,36 @@ export function openFinder(host){
     const items=matches.map(({id,item,view,roomOnly})=>({...view,
       ticket:keep({type:'row',group,id,roomOnly,batch,fingerprint:proof(group,item)})}))
     // Previous pages remember a boundary, never the query or any text.
-    const page=(start,history)=>keep({type:'next',batch,rev,fingerprint,start,history})
+    const page=(start,history)=>keep({type:'next',batch,rev,fingerprint,start,history,phonetic:!!spell})
     const more=next===null?null:page(next,{start,history})
     const back=history?page(history.start,history.history):null
     return {items,batch,more,back,review:keep({type:'check',batch,rev,group})}
+  }
+  // Release every SQLite statement before yielding to input. Discard a
+  // partially built index on a lock, rename, account switch or cancellation.
+  async function shortcutRooms(when,signal){
+    const people=new Map()
+    let dirty=false, cursor, beat=now(), slices=0
+    const stop=db.raw.watchDirectory?.(()=>{dirty=true})
+    try{
+      for(;;){
+        const batch=actorRows(db,null,true,cursor)
+        addActors(people,batch,when)
+        if(now()-beat>=6){
+          // Bound high-priority continuations. Timers, e.g. abort signals,
+          // can otherwise starve when the scheduler always prefers yield().
+          await host.yield(++slices%3!==0)
+          cancel(signal)
+          if(dirty)throw denied()
+          beat=now()
+        }
+        if(batch.length<ROLE_BATCH)break
+        const next=batch.at(-1).atRow
+        if(!/^-?\d+$/.test(next)||next===cursor)throw denied()
+        cursor=next
+      }
+      return people.size?rooms(db,people,true):new Map()
+    }finally{stop?.()}
   }
   return async function find(body,signal){
     cancel(signal)
@@ -604,7 +749,8 @@ export function openFinder(host){
         check(Object.keys(body).every(k=>k==='op'||k==='id'))
         if('id' in body)check(validId(body.id))
         const when=host.now()
-        const directory=primaryChannels(db,when,body.id)
+        const directory=body.id?primaryChannels(db,when,body.id):await shortcutRooms(when,signal)
+        cancel(signal)
         const items=[]
         for(const {id,actor} of directory.values()){
           items.push({room:id,id:actor.id,name:plain(actor.name)})
