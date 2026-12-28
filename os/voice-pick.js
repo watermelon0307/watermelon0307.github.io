@@ -219,7 +219,14 @@
   function stop() {
     if (!playing) return;
     var p = playing; playing = null;
-    try { if (p.audio) { p.audio.onended = p.audio.onerror = null; p.audio.pause(); } } catch (e) { /* 略過 */ }
+    clearTimeout(p.timeout);
+    p.controller?.abort();
+    try {
+      if (p.audio) {
+        p.audio.onended=p.audio.onerror=p.audio.onplaying=null;
+        p.audio.pause(); p.audio.removeAttribute('src'); p.audio.load();
+      }
+    } catch { /* released */ }
     try { if (p.url) URL.revokeObjectURL(p.url); } catch (e) { /* 略過 */ }
     try { if (p.speech && window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) { /* 略過 */ }
     paint();
@@ -280,17 +287,25 @@
   /** 用雲端聲音唸一句（會用到一點額度）。沒連上或後端說沒辦法（204）：用裝置的聲音代替 */
   function sayCloud(key, text, v, o) {
     unlock(); stop();
-    var me = playing = { key: key, st: 'load' }; paint();
+    var me = playing = { key: key, st: 'load', controller:new AbortController() }; paint();
+    me.timeout=setTimeout(function () {
+      if (playing!==me) return;
+      stop(); if (o.toast) o.toast('試聽等太久了，請再試一次。');
+    },30000);
     var body = { text: text, voice: v };
     if (o.characterId) body.characterId = o.characterId;
     var F = o.fetch || (TOP.fetch ? TOP.fetch.bind(TOP) : fetch);
-    F('/api/tts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then(function (res) {
+    Promise.resolve().then(function () {
+      if (playing!==me) return null;
+      return F('/api/tts', { method:'POST', signal:me.controller.signal, headers:{'content-type':'application/json'}, body:JSON.stringify(body) });
+    }).then(function (res) {
       if (playing !== me) return null;
       if (res.status === 200) return res.blob();
       if (res.status === 204) throw { kind: 'empty' };
       return res.json().then(function (j) { var er = String(j && j.error || ''), m = /錯誤\s*(\d{3})/.exec(er); throw { kind: m ? Number(m[1]) : /Failed to fetch|NetworkError|Load failed|aborted|timed? ?out/i.test(er) ? 'network' : 'fail' }; }, function () { throw { kind: 'fail' }; });
     }, function () { throw { kind: 'network' }; }).then(function (blob) {
       if (!blob || playing !== me) return;
+      clearTimeout(me.timeout);
       playing = null; playAudio(key, blob, true, o.toast);
     }).catch(function (e) {
       if (playing !== me) return;
@@ -647,7 +662,8 @@
     if (provs.length > 1) h += '<div class="vp-fld"><span>做在哪一家</span>' + seg('cprov', provs.map(function (k) { return PROV[k]; }), provs.indexOf(c.prov)) + '</div>';
     var rec = c.rec;
     h += '<div class="vp-recbox">';
-    if (rec) h += '<button type="button" class="vp-btn p vp-rec on" data-vp="crec">' + I.stop + '停止（' + fmtSec(c.secs) + ' / ' + fmtSec(RECORD_MAX) + '）</button>';
+    if (rec && !rec.r) h += '<button type="button" class="vp-btn vp-rec" data-vp="cancel-rec">取消等待麥克風</button>';
+    else if (rec) h += '<button type="button" class="vp-btn p vp-rec on" data-vp="crec">' + I.stop + '停止（' + fmtSec(rec.secs) + ' / ' + fmtSec(RECORD_MAX) + '）</button>';
     else h += '<button type="button" class="vp-btn vp-rec" data-vp="crec">' + I.mic + (c.blob ? '重新錄一段' : '開始錄音') + '</button><label class="vp-btn ghost vp-up">' + I.up + '上傳錄音檔<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.webm,.aac" data-vpin="cfile" hidden></label>';
     h += '</div>';
     if (c.blob && !rec) h += '<div class="vp-rows"><button type="button" class="vp-row" data-vp="cplay" aria-checked="false">' + playIcon('clone-src') + '<span class="vp-t"><b>' + esc(c.fname || '剛錄的') + '</b><small>' + (c.secs ? fmtSec(c.secs) + '・' : '') + '點一下聽聽看</small></span></button></div>';
@@ -659,41 +675,155 @@
     if (c.made) h += '<h4 class="vp-sub">做好了</h4><div class="vp-rows" role="radiogroup">' + this.row(c.made) + '</div>';
     return h;
   };
-  PP.record = function () {
-    var me = this, c = this.cl;
-    if (c.rec) { try { c.rec.r.stop(); } catch (e) { /* 略過 */ } return; }
-    var MD = null, MR = null;
-    try { MD = TOP.navigator.mediaDevices; MR = TOP.MediaRecorder; } catch (e) { MD = null; }
-    if (!MD || !MD.getUserMedia) MD = navigator.mediaDevices;
-    if (!MR) MR = window.MediaRecorder;
-    if (!MD || !MD.getUserMedia || !MR) { this.toast('這個瀏覽器不能錄音，改用上傳。'); return; }
+  // A permission dialog can outlive a sheet, a draft, or the entire app.
+  // A late grant must be released even if the browser ignored cancellation.
+  var capture = null, retired = false, inlinePicker = null;
+  function releaseTracks(stream) {
+    if (!stream) return;
+    for (const track of stream.getTracks()) {
+      try { track.stop(); } catch { /* already ended */ }
+    }
+  }
+  function endCapture(item, options={}) {
+    if (!item || item!==capture) return;
+    const {picker, r, stream, watch}=item;
+    const c=picker.cl;
+    capture=c.rec=null;
+    watch?.disconnect();
+    clearInterval(item.timer);
+    clearTimeout(item.watchdog);
+    if (r) {
+      r.onstop=r.ondataavailable=r.onerror=null;
+      if (!item.stopping && r.state!=='inactive') {
+        try { r.stop(); } catch { /* the stream still has to be released */ }
+      }
+    }
+    releaseTracks(stream);
+    if (options.save) {
+      const secs = Math.floor(((item.finished??performance.now())-item.started)/1000);
+      if (secs<RECORD_MIN) options.message='太短了，至少 '+RECORD_MIN+' 秒。';
+      else if (!item.chunks.length) options.message='沒有錄到聲音，請再試一次。';
+      else {
+        c.blob=new Blob(item.chunks,{type:r.mimeType||item.chunks[0].type||'audio/webm'});
+        c.file=null; c.fname='剛錄的一段'; c.secs=secs; c.consent=false;
+      }
+    }
+    // An interruption, failed start or short take leaves the previous
+    // recording/file and its duration untouched.
+    item.chunks.length=0;
+    if (options.quiet || picker.destroyed || picker.el!==item.el || !item.el?.isConnected) return;
+    if (options.message) picker.toast(options.message);
+    picker.render(true);
+  }
+  function canCapture(item) {
+    const p=item.picker;
+    return !retired && capture===item && !p.destroyed && p.tab==='clone' && p.el===item.el &&
+      p.el?.isConnected && !p.el.closest('[hidden],[inert]') && !document.hidden &&
+      captureVisible && window.WOS?.isCurrentProfile?.()!==false &&
+      item.owner===window.WOS?.draftOwner?.();
+  }
+  function finishCapture(item) {
+    if (capture!==item || !item.r || item.stopping) return;
+    if (!canCapture(item)) { endCapture(item); return; }
+    item.stopping=true; item.finished=performance.now();
+    clearInterval(item.timer);
+    // Some webviews never dispatch a final data or stop event.
+    item.watchdog=setTimeout(()=>endCapture(item,{message:'錄音沒有完成，請再試一次。'}),2000);
+    try { item.r.stop(); }
+    catch { endCapture(item,{message:'錄音沒有完成，請再試一次。'}); }
+  }
+  function pauseCapture() { stop(); endCapture(capture); }
+  var captureVisible = !document.hidden;
+  if (window.WOS?.onVisibility) {
+    window.WOS.onVisibility(active=>{
+      captureVisible=active;
+      if (!active) pauseCapture();
+    });
+  } else {
+    document.addEventListener('visibilitychange',()=>{
+      captureVisible=!document.hidden;
+      if (!captureVisible) pauseCapture();
+    });
+    for (const type of ['wos:hidden','wos:covered']) document.addEventListener(type,pauseCapture);
+  }
+  function retireCapture() {
+    if (retired) return;
+    retired=true;
     stop();
-    MD.getUserMedia({ audio: true }).then(function (stream) {
-      var chunks = [], r;
-      try { r = new MR(stream); } catch (e) { stream.getTracks().forEach(function (t) { t.stop(); }); me.toast('這個瀏覽器不能錄音，改用上傳。'); return; }
-      var t0 = Date.now();
-      c.rec = { r: r, stream: stream, timer: setInterval(function () { c.secs = Math.round((Date.now() - t0) / 1000); if (c.secs >= RECORD_MAX) { try { r.stop(); } catch (e) { /* 略過 */ } } var b = me.host().querySelector('[data-vp="crec"]'); if (b && c.rec) b.lastChild.textContent = '停止（' + fmtSec(c.secs) + ' / ' + fmtSec(RECORD_MAX) + '）'; }, 500) };
-      r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-      r.onstop = function () {
-        clearInterval(c.rec && c.rec.timer); stream.getTracks().forEach(function (t) { t.stop(); });
-        c.rec = null; c.secs = Math.round((Date.now() - t0) / 1000);
-        if (c.secs < RECORD_MIN) { c.blob = null; me.toast('太短了，至少 ' + RECORD_MIN + ' 秒。'); }
-        else { c.blob = new Blob(chunks, { type: r.mimeType || 'audio/webm' }); c.file = null; c.fname = '剛錄的一段'; }
+    endCapture(capture,{quiet:true});
+    if (ov) closeOverlay(true);
+    if (inlinePicker) {
+      const picker=inlinePicker;
+      picker.destroy();
+      picker.el?.replaceChildren();
+    }
+    capsP=null;
+  }
+  window.addEventListener('pagehide',pauseCapture);
+  window.addEventListener('wos:discard',retireCapture);
+  window.WOS?.onOwnerChange?.(retireCapture);
+  window.WOS?.bindHost?.(()=>{
+    TOP.document.addEventListener('yw:owner-leaving',retireCapture);
+    return ()=>TOP.document.removeEventListener('yw:owner-leaving',retireCapture);
+  });
+  PP.record = function () {
+    const me=this, c=me.cl;
+    if (c.rec) { finishCapture(c.rec); return; }
+    if (retired || capture || me.destroyed || c.st==='load') return;
+    let md, Recorder;
+    try { md=TOP.navigator.mediaDevices; Recorder=TOP.MediaRecorder; } catch { /* use this frame */ }
+    if (!md?.getUserMedia) md=navigator.mediaDevices;
+    Recorder=Recorder||window.MediaRecorder;
+    if (!md?.getUserMedia || !Recorder) { me.toast('這個瀏覽器不能錄音，改用上傳。'); return; }
+    stop();
+    const item=capture=c.rec={picker:me,el:me.el,owner:window.WOS?.draftOwner?.(),chunks:[],secs:0};
+    if (!canCapture(item)) { endCapture(item,{quiet:true}); return; }
+    // Inline character creation can replace the entire step. Observe only
+    // the ancestor chain and only while this particular take exists.
+    item.watch=new MutationObserver(()=>{ if (!canCapture(item)) endCapture(item); });
+    for (let el=item.el;el;el=el.parentElement) item.watch.observe(el,{
+      childList:true,attributes:true,attributeFilter:['hidden','inert']
+    });
+    const denied=()=>endCapture(item,{message:'無法使用麥克風，請檢查權限或改用上傳。'});
+    const failed=()=>endCapture(item,{message:'錄音失敗，請再試一次或改用上傳。'});
+    me.render(true);
+    let pending;
+    try { pending=md.getUserMedia({audio:true}); } catch { denied(); return; }
+    Promise.resolve(pending).then(stream=>{
+      if (!canCapture(item)) { releaseTracks(stream); endCapture(item); return; }
+      item.stream=stream;
+      try {
+        const r=item.r=new Recorder(stream);
+        r.ondataavailable=e=>{ if (item===capture && e.data?.size) item.chunks.push(e.data); };
+        r.onstop=()=>endCapture(item,{save:canCapture(item)});
+        r.onerror=failed;
+        item.started=performance.now();
+        r.start();
+        if (item!==capture) return;
+        item.timer=setInterval(()=>{
+          if (!canCapture(item)) { endCapture(item); return; }
+          const secs=Math.floor((performance.now()-item.started)/1000);
+          if (secs>=RECORD_MAX) { finishCapture(item); return; }
+          if (item.secs===secs) return;
+          item.secs=secs;
+          const btn=me.host().querySelector('[data-vp="crec"]');
+          if (btn?.lastChild) btn.lastChild.textContent='停止（'+fmtSec(secs)+' / '+fmtSec(RECORD_MAX)+'）';
+        },500);
         me.render(true);
-      };
-      r.start(); c.secs = 0; me.render(true);
-    }, function () { me.toast('沒有麥克風權限。到系統設定打開，或改用上傳。'); });
+      } catch { failed(); }
+    },denied);
   };
   PP.cloneGo = function () {
     var me = this, c = this.cl, host = this.host(), ni = host.querySelector('[data-vpin="cname"]');
     if (ni) c.name = ni.value.trim();
-    if (!c.blob || !c.consent || c.st === 'load') return;
+    if (retired || this.destroyed || c.rec || !c.blob || !c.consent || c.st === 'load') return;
     c.st = 'load'; c.why = ''; this.render(true);
     var FD = TOP.FormData || FormData, fd = new FD(), nm = c.name || ((this.o.name || '我') + '的聲音');
     var ext = /mp4|m4a|aac/.test(c.blob.type) ? 'm4a' : /mpeg|mp3/.test(c.blob.type) ? 'mp3' : /wav/.test(c.blob.type) ? 'wav' : /ogg/.test(c.blob.type) ? 'ogg' : 'webm';
     fd.append('file', c.blob, c.file && c.file.name ? c.file.name : 'voice.' + ext); fd.append('provider', c.prov); fd.append('consent', 'true'); fd.append('name', nm);
     var F = this.o.fetch || (TOP.fetch ? TOP.fetch.bind(TOP) : fetch);
     Promise.resolve(F('/api/voices/clone', { method: 'POST', body: fd })).then(function (res) { return res.status === 404 ? { ok: false, reason: 'old' } : res.json(); }).catch(function () { return { ok: false, reason: 'network' }; }).then(function (r) {
+      if (retired || me.destroyed) return;
       if (!r || !r.ok || !r.voiceId) { c.st = 'err'; c.why = (r && r.reason) || 'network'; me.render(true); return; }
       c.st = 'ok';
       c.made = { kind: 'cloud', prov: r.provider || c.prov, id: String(r.voiceId), name: nm, desc: '用你的錄音做的', preview: '', cloned: true };
@@ -732,6 +862,7 @@
     return hear + '<button type="button" class="vp-btn p" data-vp="ok">' + (ch.tok ? '儲存並使用' : '使用這個聲音') + '</button>';
   };
   PP.render = function (keep) {
+    if (retired || this.destroyed) return;
     var el = this.el; if (!el) return;
     var body = el.querySelector('.vp-body'), top = keep && body ? body.scrollTop : 0, ae = document.activeElement, focusQ = ae && ae.getAttribute && ae.getAttribute('data-vpin');
     var keepVals = {};
@@ -831,11 +962,19 @@
 
   // ---------- 事件 ----------
   PP.onClick = function (e) {
+    if (retired || this.destroyed) return;
     var t = e.target.closest ? e.target.closest('[data-vp]') : null;
     if (!t || !this.el || !this.el.contains(t) || t.disabled) return;
     var a = t.getAttribute('data-vp'), i = Number(t.getAttribute('data-vpi')), f = this.f, s = this.sr;
     if (a === 'close') { this.close(); return; }
-    if (a === 'tab') { var tb = this.tabs()[i]; if (tb && tb.k !== this.tab) { stop(); this.tab = tb.k; this.render(false); } return; }
+    if (a === 'tab') {
+      const tb=this.tabs()[i];
+      if (tb && tb.k!==this.tab) {
+        stop(); endCapture(this.cl.rec,{quiet:true});
+        this.tab=tb.k; this.render(false);
+      }
+      return;
+    }
     if (a === 'row') { this.pick(i); return; }
     if (a === 'best') { this.best(); return; }
     if (a === 'ok') { this.apply(); return; }
@@ -859,17 +998,19 @@
     if (a === 'dgo') { this.design(); return; }
     if (a === 'cprov') { this.cl.prov = this.provs()[i] || this.cl.prov; this.render(true); return; }
     if (a === 'crec') { this.record(); return; }
+    if (a==='cancel-rec') { endCapture(this.cl.rec); return; }
     if (a === 'cplay') { if (playing && playing.key === 'clone-src') stop(); else if (this.cl.blob) playAudio('clone-src', this.cl.blob, true, this.o.toast); return; }
     if (a === 'cgo') { this.cloneGo(); return; }
   };
   PP.onChange = function (e) {
+    if (retired || this.destroyed) return;
     var t = e.target, k = t.getAttribute && t.getAttribute('data-vpin');
     if (k === 'consent') { this.cl.consent = !!t.checked; var b = this.el.querySelector('[data-vp="cgo"]'); if (b) b.disabled = !this.cl.blob || !this.cl.consent || this.cl.st === 'load' || !!this.cl.rec; return; }
     if (k === 'cfile') {
       var file = t.files && t.files[0]; t.value = '';
-      if (!file) return;
+      if (!file || this.cl.rec || this.destroyed) return;
       if (file.size > 20 * 1024 * 1024) { this.toast('錄音檔要在 20 MB 以內。'); return; }
-      this.cl.blob = file; this.cl.file = file; this.cl.fname = file.name.replace(/\.[^.]+$/, '').slice(0, 30) || '上傳的錄音'; this.cl.secs = 0; this.render(true);
+      this.cl.consent = false; this.cl.blob = file; this.cl.file = file; this.cl.fname = file.name.replace(/\.[^.]+$/, '').slice(0, 30) || '上傳的錄音'; this.cl.secs = 0; this.render(true);
     }
   };
   PP.onKey = function (e) {
@@ -893,7 +1034,10 @@
   };
   PP.destroy = function () {
     stop();
-    var c = this.cl; if (c.rec) { try { c.rec.r.onstop = null; c.rec.r.stop(); } catch (e) { /* 略過 */ } try { c.rec.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) { /* 略過 */ } clearInterval(c.rec.timer); c.rec = null; }
+    this.destroyed=true;
+    if (inlinePicker===this) inlinePicker=null;
+    endCapture(this.cl.rec,{quiet:true});
+    this.cl.file=this.cl.blob=null; this.cl.consent=false; this.cl.fname=this.cl.name='';
   };
   PP.close = function () { if (this.inline) return; closeOverlay(); };
 
@@ -943,7 +1087,11 @@
   function picker(el, o) {
     var ctrl = new Picker(o || {});
     ctrl.inline = true;
-    ctrl.attach = function (node) { ctrl.el = node; node.classList.add('vp', 'vp-inline'); ctrl.bind(node); ctrl.render(false); };
+    inlinePicker=ctrl;
+    ctrl.attach = function (node) {
+      if (node!==ctrl.el) endCapture(ctrl.cl.rec,{quiet:true});
+      ctrl.el=node; node.classList.add('vp','vp-inline'); ctrl.bind(node); ctrl.render(false);
+    };
     ctrl.attach(el);
     ctrl.load();
     return ctrl;
@@ -1036,7 +1184,6 @@
 
   // Chrome 第一次讀取時裝置的聲音清單是空的，要等 voiceschanged
   if (window.speechSynthesis && window.speechSynthesis.addEventListener) window.speechSynthesis.addEventListener('voiceschanged', function () { if (ov && ov.ctrl && ov.ctrl.tab === 'mine' && ov.ctrl.render) ov.ctrl.render(true); });
-  window.addEventListener('pagehide', function () { stop(); });
 
   window.YWVoicePick = {
     lib: LIB, PROV: PROV, nm: nm,
