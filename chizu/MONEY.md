@@ -77,6 +77,10 @@
 
 從芝芝的「快速建立」或 `/chizu/?capture#/today` 輸入「今天午餐120元，搭車45元，買了一杯65元的奶茶」。自動辨識和指定「收支紀錄」都能預覽三筆，核對後再入帳。混合不同幣別或同時有收入和支出時，請逐筆查看。
 
+手機的「快速記錄」捷徑可先輸入文字。指定的工具就緒後即可使用。自動辨識會等收支核對可用，避免把消費誤存成日程。混合多行輸入會等各工具都載入，再選出支出與其他事項。
+
+從核對畫面按一次返回可修改原句，再按一次收起面板。重新整理不會打開同一個捷徑。要接著輸入，按「＋」或 Alt + N。
+
 輸入框尚未送出的文字只保留在本機。一般備份和包含錢包的加密備份都會排除它。還原舊檔也會保留本機正在輸入的文字。先前已匯出的檔案可能含有舊草稿，分享前建議重新備份。
 
 ### 用店家、品名和日期找帳單
@@ -367,12 +371,15 @@ node tools/chizu-test/inventory.mjs
 node tools/device-test/run.js android ios
 node --test tools/check/desk*.test.mjs tools/check/offline-install.test.mjs tools/check/stage.test.mjs tools/check/widgets.test.mjs
 node tools/check/desk.e2e.mjs
+# 模擬主畫面下載慢，檢查重試按鈕只在啟動期間顯示
+CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 ```
 
 共用瀏覽器測試預設使用 Chromium。其他引擎需先備妥相符版本的 Playwright 瀏覽器和系統元件。Firefox 保留手機尺寸和觸控，不模擬行動裝置視窗協定。WebKit 測試不能代替在 iPhone 上驗證相機、鍵盤或系統分享。
 
 | 操作 | 回歸案例（位於 `tools/chizu-test`） |
 | --- | --- |
+| 手機捷徑先輸入、延遲載入、逐筆核對與返回 | `quick-launch.e2e.mjs`、`quick-late.e2e.mjs`、`quick-money.e2e.mjs` |
 | 快速記帳原句、分頁切換、取消與送出、待確認、跨日、預設帳戶、語音和上鎖 | `wallet-quick-draft.e2e.mjs` |
 | 錢包入口別名、最近改過、今日捷徑、雙向連結與帳本標籤範圍 | `wallet-search.e2e.mjs`、`search-live.e2e.mjs` |
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |

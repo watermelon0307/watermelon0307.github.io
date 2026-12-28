@@ -17,14 +17,28 @@ try {
     localStorage.setItem('yowen_session', JSON.stringify({ id: 'desk_test', login: 'fixture', nick: '桌面測試' }));
     if (!localStorage.getItem('desk.once')) { localStorage.setItem('desk.once', '1'); localStorage.setItem('warmth.home.layout', JSON.stringify(old)); }
   }, OLD);
-  const boot = async () => {
-    await page.goto(base + '/index.html?from=intro', { waitUntil: 'domcontentloaded' });
+  const boot = async (slow = false) => {
+    const reload = page.locator('#wos-reload');
+    const url = base + '/index.html?from=intro';
+    if (slow) {
+      // 真實等待第一次下載逾時，讓使用者看見可用的重試入口。回應到達後不得擋住桌面。
+      let resume;
+      const paused = new Promise(resolve => { resume = resolve; });
+      await page.route('**/warmth-os.js', async r => { await paused; await r.continue(); }, {times: 1});
+      try {
+        await page.goto(url, {waitUntil:'commit'});
+        await reload.waitFor();
+        assert.ok(await reload.isEnabled());
+      } finally { resume(); }
+      await page.waitForLoadState('domcontentloaded');
+    } else await page.goto(url, {waitUntil:'domcontentloaded'});
     await page.waitForFunction(() => window.WarmthOS?.homeReady);
+    await reload.waitFor({state:'detached'});
     const frame = await (await page.locator('.wos-win[data-page="Home"] iframe').elementHandle()).contentFrame();
     await frame.waitForFunction(() => window.WOS?.instance()?.openDesk && document.querySelector('#dc-root')?.dataset !== undefined);
     return frame;
   };
-  let home = await boot();
+  let home = await boot(process.env.CHECK_SLOW_HOME === '1');
   const lay = () => home.evaluate(() => { const s = WOS.instance().state; return { pages: s.L.pages, dock: s.L.dock, F: s.F, lib: s.lib, page: s.page }; });
   const saved = () => home.evaluate(() => JSON.parse(localStorage.getItem('warmth.home.layout')));
 

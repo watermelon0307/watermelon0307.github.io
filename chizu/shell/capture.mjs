@@ -70,7 +70,10 @@ function Capture({ close, text0, as0, files0, date }) {
   const [text, set] = useState(text0 || settings.peek('cap.draft', '')), [as, setAs] = useState(as0), [got, setGot] = useState({ at: as0, plans: [] }), [picks, setPicks] = useState({}), [files, setFiles] = useState([]), [mic, setMic] = useState(null), [busy, setBusy] = useState(false), ta = useRef(), box = useRef(), n = useRef(0), base = useRef('');
   const typed = !!text.trim() || files.length > 0, list = quickList(), sure = as !== 'auto' && (!files.length || quicks.get(as)?.files) ? as : null, at = sure || (typed ? got.at : null), q = quicks.get(at), plans = typed && got.at === at && !q?.plain ? got.plans : [], lacks = (l, p = picks) => l.some((x, i) => (x.ask || []).some((k) => p[i + k.field] === undefined));
   const loading = booting.value;
-  const unavailable = (as !== 'auto' && !list.some(x => x.id === as)) ||
+  // 「今天午餐120元」也能命中日程和待辦。工具還在註冊時，先等能核對收支再自動判斷。
+  // 指定的工具和附件各自就緒即可使用，鍵盤送出與按鈕共用守門條件。
+  const pendingReview = loading && as === 'auto' && !files.length && !list.some(x => x.review);
+  const unavailable = pendingReview || (as !== 'auto' && !list.some(x => x.id === as)) ||
     (!!files.length && !sure && !list.some(x => x.id === 'inbox'));
   const waiting = unavailable || got.waiting;
   const session = useRef(null);

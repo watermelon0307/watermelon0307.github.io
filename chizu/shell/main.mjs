@@ -125,6 +125,10 @@ if (route.peek().id === 'ledger') {
 // 首頁能用了就開始準備離線資料，不必等其餘工具。首次安裝與其他分頁更新都保留草稿。
 const q = new URLSearchParams(location.search);
 const money = document.documentElement.hasAttribute('data-money');
+// 先消耗一次性的啟動參數，再讓手機面板建立自己的返回紀錄。
+// 工具清單仍可在背景註冊。若使用者已關閉輸入框，完成時不再開一次。
+if (q.has('capture') || q.has('share')) history.replaceState(history.state, '', location.pathname + location.hash);
+if (q.has('capture')) openCapture();
 // 分享憑證有時效。先交給錢包的預覽，避免等其他模組下載而錯過有效時間。
 if (money) {
   const token = q.get('intake');
@@ -166,7 +170,7 @@ for (const m of modules.values()) boot(m);
 startReminders();
 
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑
-if (q.has('capture')) openCapture(); if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare()); if (q.has('capture') || q.has('share')) history.replaceState(null, '', location.pathname + location.hash);
+if (q.has('share')) import('./intake.mjs').then((m) => m.takeShare());
 if (!money && 'launchQueue' in window) launchQueue.setConsumer(async (p) => { if (p.files?.length) (await import('./intake.mjs')).takeFiles(await Promise.all(p.files.map((f) => f.getFile()))); });
 document.documentElement.dataset.ready = ''; if (inShell()) document.documentElement.dataset.shell = '';
 try { const hub = parent !== window && parent.WOS?.chizu; if (hub) leave.value = () => { flush(); closeAll(); hub.close(); }; } catch { /* 不是從餘溫打開 */ }
