@@ -1,3 +1,5 @@
+import {fold} from '../../text/hans.mjs';
+
 // 第一層仍是舊版的穩定代碼。第二層和第三層保留當時的文字，不因改名影響歷史收支。
 const catalogue=`
 food 早餐 蛋餅 飯糰 三明治 蘿蔔糕 燒餅油條 麥片 吐司 粥品
@@ -115,11 +117,81 @@ for (const line of catalogue.trim().split('\n')) {
   }
 }
 export const catalogueFor=id=>index.get(id)||[];
-export function suggestPath(id,text){
-  const q=String(text||'').trim().toLowerCase();
-  if(!q)return null;
+
+// 口語簡稱只補給仍啟用的分類。單字與容易誤判的名稱要整筆相符，避免把「茶几」分成飲料。
+const aliases = new Map([
+  ['food', '餐費 早飯 午飯 晚飯 外賣 飲食 茶葉蛋 包子'],
+  ['drink', '飲品 茶錢 冰茶 熱茶'],
+  ['move', '車費 車錢 地鐵 公交 巴士 打車 的士'],
+  ['daily', '生活用品 日常用品 家庭用品'],
+  ['pet', '寵物飲食 寵物用品 寵物玩具 寵物照護']
+]);
+const shortNames = new Map([
+  ['food', '飯'], ['drink', '茶 tea coffee'],
+  ['move', 'train taxi bus metro railway'], ['study', '書'], ['digital', 'OpenAI ChatGPT iCloud iCloud+']
+]);
+const letter = code => code >= 97 && code <= 122;
+// AI 與 API 不該命中 Taipei、train 和 capital。中文旁的「AI服務」「API費用」仍可用。
+const boundary = (s, i, word) =>
+  !(letter(s.charCodeAt(i - 1)) && letter(word.charCodeAt(0))) &&
+  !(letter(s.charCodeAt(i + word.length)) && letter(word.charCodeAt(word.length - 1)));
+
+export function categoryRules(list) {
+  const byName = new Map(), exact = new Map(), first = new Map();
+  let order = 0;
+  for (const {id, name, words} of list) {
+    const title = fold(name).trim();
+    if (title && !byName.has(title)) byName.set(title, id);
+    for (const w of (shortNames.get(id) || '').split(' ')) if (w) exact.set(fold(w), id);
+    const labels = [title, ...String(words || '').split(/[\s、,，]+/), ...(aliases.get(id) || '').split(' ')];
+    for (const {sub, item} of catalogueFor(id)) {
+      // 只寫「用品」「飲食」等小標時，無法推斷這筆支出與寵物有關。
+      if (id !== 'pet') labels.push(sub);
+      labels.push(item);
+    }
+    for (const word of new Set(labels.map(fold))) {
+      if (word.length < 2) continue;
+      if (!first.has(word[0])) first.set(word[0], []);
+      first.get(word[0]).push({word, id, order:order++});
+    }
+  }
+  // 只看輸入中出現過的首字。長詞優先，同長時保留帳本的分類排序。
+  return text => {
+    const t = fold(text).trim();
+    if (!t) return null;
+    if (byName.has(t)) return byName.get(t);
+    // 數量可在品名前後，只用來辨識簡稱，不改使用者輸入的品名。
+    if (t.length <= 24) {
+      const label = t.replace(/^(?:买|喝|吃)了?\s*/, '')
+        .replace(/^[\d一二两三四五六七八九十]+\s*[杯包盒袋瓶罐本碗份]\s*|\s*[\d一二两三四五六七八九十]+\s*[杯包盒袋瓶罐本碗份]$/, '');
+      if (byName.has(label)) return byName.get(label);
+      if (exact.has(label)) return exact.get(label);
+    }
+    let best;
+    for (let i = 0; i < t.length; i++) {
+      const choices = first.get(t[i]);
+      if (!choices) continue;
+      for (const rule of choices) {
+        const w = rule.word;
+        if (best && (w.length < best.word.length || (w.length === best.word.length && rule.order >= best.order))) continue;
+        if (t.startsWith(w, i) && boundary(t, i, w)) best = rule;
+      }
+    }
+    return best?.id ?? null;
+  };
+}
+
+export function suggestPath(id,text) {
+  const t=fold(text).trim();
+  if (!t) return null;
+  const contains = label => {
+    const word=fold(label);
+    if (!word) return false;
+    for (let i=t.indexOf(word); i!==-1; i=t.indexOf(word,i+1)) if (boundary(t,i,word)) return true;
+    return false;
+  };
   const options=catalogueFor(id);
-  const found=options.filter(p=>q.includes(p.item.toLowerCase())).sort((a,b)=>b.item.length-a.item.length)[0];
-  const sub=found?.sub||options.find(p=>q.includes(p.sub.toLowerCase()))?.sub;
+  const found=options.filter(p=>contains(p.item)).sort((a,b)=>b.item.length-a.item.length)[0];
+  const sub=found?.sub||options.find(p=>contains(p.sub))?.sub;
   return sub?[sub,...(found?[found.item]:[])]:null;
 }

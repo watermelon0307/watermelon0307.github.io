@@ -43,6 +43,12 @@ await withBrowser(async({open,url})=>{
     await check(s,amounts);
     await back(s);
   }
+  const sample='午餐120、車費45、茶65，共240';
+  await check(sample,[120,45,65]);
+  assert.deepEqual(await batch.locator('.le-bat-c').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label'))),
+    ['分類：餐飲','分類：交通','分類：飲料點心']);
+  assert.equal(await submit.isEnabled(),false);
+  await back(sample);
   const toggle=on=>p.evaluate(async flag=>{(await import('/chizu/core/registry.mjs')).setOn('ledger',flag);},on);
   await check(day,[120,45,65]);
   await toggle(false);
