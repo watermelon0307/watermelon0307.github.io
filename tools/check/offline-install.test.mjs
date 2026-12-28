@@ -243,12 +243,12 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs'){
+    if(path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
       if(mode==='view-html')return resource(path,body,{'content-type':'text/html'});
-      if(mode==='view-changed')body[17]^=1;
+      if(mode==='view-changed' || mode==='pinch-changed' && path==='os/pinch-view.js')body[17]^=1;
       return resource(path,body);
     }
     if(cityView.includes(path) && init?.credentials==='omit'){
@@ -724,6 +724,27 @@ for(const [label,file] of [
   assert.deepEqual([...actual.keys()],expected?[scope+imagePath]:[]);
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
+}
+for(const source of ['unused','pages','shell','identical','private','corrupt']){
+  const path='os/pinch-view.js';
+  const t=fixture(source==='corrupt'?'pinch-changed':'ok',webcrypto);
+  const cache=t.stores.get(source==='shell'?t.previous:ordinary);
+  if(source!=='unused'){
+    const body=source==='identical'?bytesOf(path):'previous viewer';
+    cache.set(scope+path,resource(path,body,source==='private'?{'cache-control':'private'}:{}));
+  }
+  if(source==='corrupt'){
+    await assert.rejects(t.dispatch('install'),/Shared startup update incomplete/);
+    assert.ok(t.stores.get(t.previous).has(scope+'index.html'));
+    assert.ok(!t.stores.get(current)?.has(scope+'index.html'));
+  }else{
+    await t.dispatch('install');
+    const file=t.stores.get(current).get(scope+path);
+    if(source==='unused'||source==='private')assert.ok(!file);
+    else assert.deepEqual(Buffer.from(await file.arrayBuffer()),bytesOf(path));
+  }
+  assert.deepEqual(t.network.filter(p=>p===path),['pages','shell','corrupt'].includes(source)?[path]:[]);
+  console.log('✓ offline photo gestures',source);
 }
 // Before the split, a visit cached the entire launcher, even with the pet off.
 for(const placement of ['shell','pages']){
