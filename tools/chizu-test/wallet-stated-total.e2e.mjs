@@ -27,6 +27,55 @@ await withBrowser(async({open})=>{
     await input.fill(text);await input.press('Enter');await batch.waitFor();
   };
   const move=async hash=>p.evaluate(t=>{location.hash=t;},hash);
+  const named=await p.evaluate(async()=>{
+    const {readEntries,shopIn}=await import('/chizu/modules/ledger/read.mjs');
+    const {checkTotal}=await import('/chizu/modules/ledger/entry-total.mjs');
+    const inspect=text=>{
+      const {rows,totals}=readEntries(text,'TWD');
+      return [rows.map(r=>[r.title,r.amount,r.category,r.currency||'TWD',r.type]),checkTotal(totals,rows,'TWD')?.match];
+    };
+    const products=['2支牙刷','A4 紙','3D 列印','CR2032 電池','USB3.0 集線器','iPhone 16 Pro','12cm 花盆','2B 鉛筆'];
+    return {
+      pauses:inspect('我剛買了兩支牙刷，花了88元，買了棉花棒，12元，總共100元'),
+      items:inspect('午餐一百二十元蛋餅七十五元，共一百九十五元'),
+      words:inspect('午餐120 API75，便利貼20，共215'),
+      ignored:['明天提醒我買牙刷，花了120元','新增筆記本 120 元','便利貼75','打算買花盆 80 元','同學要買 2B 鉛筆 30 元嗎？'].flatMap(t=>readEntries(t,'TWD').rows),
+      prices:products.map(label=>readEntries(label+' 45元','TWD').rows.map(r=>[r.title,r.amount])),
+      names:products,only:products.flatMap(label=>readEntries(label,'TWD').rows),
+      cny:inspect('午餐 CN¥30，交通 CN¥5，合計 CN¥35'),
+      jpy:inspect('筆記本 JP￥600，牙刷 JP￥400，共 JP￥1000'),
+      gifts:inspect('收到紅包1000元，送出紅包500元，紅包支出200元，紅包300元')[0].map(r=>r.slice(-3)),
+      sweets:inspect('2塊蛋糕120元 1杯奶茶60元，總共180元'),
+      shops:['internet','Netflix','cabinet','NET 衣服','在NET買外套'].map(shopIn)
+    };
+  });
+  assert.deepEqual(named.prices,named.names.map(x=>[[x,45]]));
+  assert.deepEqual(named.only,[]);
+  assert.deepEqual(named.ignored,[]);
+  assert.deepEqual(named.pauses,[[['兩支牙刷',88,'daily','TWD','out'],['棉花棒',12,'daily','TWD','out']],true]);
+  assert.deepEqual(named.items,[[['午餐',120,'food','TWD','out'],['蛋餅',75,'food','TWD','out']],true]);
+  assert.deepEqual(named.words,[[['午餐',120,'food','TWD','out'],['API',75,'dev','TWD','out'],['便利貼',20,'study','TWD','out']],true]);
+  assert.deepEqual(named.cny,[[['午餐',30,'food','CNY','out'],['交通',5,'move','CNY','out']],true]);
+  assert.deepEqual(named.jpy,[[['筆記本',600,'study','JPY','out'],['牙刷',400,'daily','JPY','out']],true]);
+  assert.deepEqual(named.gifts,[['pocket','TWD','in'],['gift','TWD','out'],['gift','TWD','out'],['pocket','TWD','in']]);
+  assert.deepEqual(named.sweets,[[['2塊蛋糕',120,'drink','TWD','out'],['1杯奶茶',60,'drink','TWD','out']],true]);
+  assert.deepEqual(named.shops,['','','','NET','NET']);
+  assert.deepEqual(await bills(),empty);
+
+  // 同幣別原句仍能核對。補匯率後才算入主要幣別，兩種合計互不替代。
+  await enter('午餐 CN¥30，車費 CN¥5，共 CN¥35');
+  await total([30,5]);
+  assert.match(await status.innerText(),/CN¥35.*2 筆相符/s);
+  assert.match(await batch.innerText(),/2 筆缺少匯率.*暫不計入 TWD 總額/);
+  await batch.getByLabel('第 1 筆匯率').fill('4');
+  await batch.getByRole('button',{name:'套用到同日另 1 筆'}).click();
+  assert.equal(await batch.getByLabel('第 2 筆匯率').inputValue(),'4');
+  assert.doesNotMatch(await batch.innerText(),/缺少匯率/);
+  assert.match(await batch.locator('footer').innerText(),/支出 \$140/);
+  assert.match(await status.innerText(),/CN¥35.*2 筆相符/s);
+  await escape(batch);
+  assert.deepEqual(await bills(),empty);
+
   await enter(spoken);
   await total([120,45,65]);
   assert.equal(await batch.getByLabel('第 3 筆名稱').inputValue(),'奶茶');

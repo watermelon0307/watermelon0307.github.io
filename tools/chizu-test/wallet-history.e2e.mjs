@@ -48,6 +48,35 @@ await withBrowser(async({open})=>{
   assert.equal(result.other,null);
   console.log('✓ 批量文字、收據、帳單與表單各用所選帳本，封存、私密與已隱藏的交易不提供建議');
 
+  // 用整份預設清單查品名。刷、花、付、圓等字可能屬於品項，3D 和數量也不能當成價格。
+  const issues=await p.evaluate(async()=>{
+    const {paths}=await import('/chizu/modules/ledger/catalog.mjs');
+    const {cats}=await import('/chizu/modules/ledger/data.mjs');
+    const {readMany}=await import('/chizu/modules/ledger/read.mjs');
+    const spending=new Set(cats('out').map(c=>c.id)),bad=[];
+    const check=(label,expected)=>{
+      const rows=readMany(label,'TWD');
+      if(rows.length!==1||rows[0].title!==expected||rows[0].amount!==120)
+        bad.push([label,rows.map(row=>[row.title,row.amount])]);
+    };
+    for(const {id,item} of paths)check((spending.has(id)?'':'收到')+item+' 120 元',item);
+    for(const item of ['牙刷','花盆','肉圓','印刷 ①','豆花','預付卡','3D生成','棉花棒','支付寶','微信支付','巧克力方塊']){
+      check('昨天買了'+item+' 120 元',item);
+      check(item+'花了120元',item);
+    }
+    // 下一個品名可能以「月、筆、罐」開頭。已說出的上一個價格仍須保留。
+    for(const {id,item} of paths.filter(r=>spending.has(r.id))){
+      check('我剛買了'+item+'，花了120元',item);
+      const label='午餐120元'+item+'75元，共195元';
+      const pair=readMany(label,'TWD');
+      if(pair.length!==2||pair[0].amount!==120||pair[1].amount!==75||pair[1].title!==item)
+        bad.push([label,pair.map(r=>[r.title,r.amount])]);
+    }
+    return bad;
+  });
+  assert.deepEqual(issues,[]);
+  console.log('✓ 預設品項、口頭支付用語與商品型號保留完整名稱和金額');
+
   const examples=await p.evaluate(async()=>{
     const L=await import('/chizu/modules/ledger/data.mjs');
     const {readMany}=await import('/chizu/modules/ledger/read.mjs');
