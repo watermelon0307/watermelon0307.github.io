@@ -60,7 +60,9 @@ try {
   const room=await page.evaluate(async()=>{
     const {db}=YWVecMemApp;
     const {conversationId:cid,character}=await api('/api/characters',{
-      name:'露青',data:{persona:'喜歡看書。',relation:'同學',proactiveOff:true,opening:''}
+      // This fixture asserts one physical bubble. A deliberate recall and
+      // follow-up can produce two rows for a single, correctly settled turn.
+      name:'露青',data:{persona:'喜歡看書。',relation:'同學',proactiveOff:true,opening:'',alive:{recall:false,typo:false}}
     });
     const path='/api/conversations/'+cid;
     await api(path,{settings:{burst:'auto'}},'PUT');
@@ -120,6 +122,7 @@ try {
     return {pending,rows:data.filter(m=>m.sender===actor&&m.turn_id).map(m=>m.turn_id),users:data.filter(m=>m.sender==='user').length};
   },room);
   assert.deepEqual(rows,{pending:null,rows:[retry.id],users:2});
+  assert.deepEqual(await page.evaluate(()=>requests),[{id:retry.id+'~0',tools:false}]);
   console.log('✓ three simultaneous submissions, one request, one restored turn and matching receipt ID');
   await open();
   assert.deepEqual(await status(),{n:0,mode:'auto',until:0,requests:0,timer:false});

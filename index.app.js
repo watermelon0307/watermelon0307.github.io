@@ -27983,7 +27983,7 @@ async function etA(e, A, t) {
 }
 // 延遲撤回、主動訊息去重和關心重試都可能在對方已讀或接話之後才執行。
 // 僅允許自動替換原會話、原版本、未讀且未變動的候選訊息。手動刪除不走這條路。
-function ywPendingAutoMessage(e, m) {
+function ywPendingAutoMessage(e, m, recalled = false) {
   if (!m?.id || m.sender === "user") return null;
   const g = e.db.get(`SELECT m.* FROM messages m
     JOIN conversations c ON c.id=m.conversation_id
@@ -27992,10 +27992,12 @@ function ywPendingAutoMessage(e, m) {
       AND (m.turn_id IS NULL OR m.variant=tr.active_variant)
       AND c.last_read_at<m.created_at
       AND NOT EXISTS (SELECT 1 FROM messages u WHERE u.conversation_id=m.conversation_id
-        AND u.sender='user' AND u.deleted_at IS NULL AND u.created_at>m.created_at)`, m.id, m.conversationId, m.sender);
+        AND u.sender='user' AND u.deleted_at IS NULL AND (u.created_at,u.rowid)>(m.created_at,m.rowid))`, m.id, m.conversationId, m.sender);
   if (!g) return null;
   const current = ea(g);
-  if (current.meta.edited || current.meta.recalled || current.content !== m.content || current.kind !== m.kind) return null;
+  if (current.meta.edited || !!current.meta.recalled !== recalled || current.content !== m.content ||
+      current.kind !== m.kind || current.createdAt !== m.createdAt || current.turnId !== m.turnId ||
+      current.variant !== m.variant || current.meta.hidden) return null;
   return current;
 }
 async function ttA(e, A, t, ticket, reject) {
@@ -37756,20 +37758,42 @@ function gRA(e, A) {
   const t = e.db.getSetting(`alive_regret_${A}`, 0);
   return e.now().getTime() - t < e.data.tuning.alive.regretCooldownMin * 6e4;
 }
-async function lRA(e, A, t, i, n, s) {
-  const a = e.data.tuning.alive, r = e.data.tuning.chat;
-  await eQ.wait((a.recallDelayMinSec + e.rand() * (a.recallDelayMaxSec - a.recallDelayMinSec)) * 1e3);
-  // 幾秒前排的「說完又後悔」不能撤回已讀、已接話或已換版本的訊息。
-  // 在寫入 recalled、清除引用與設定冷卻時間之前，以同一個 SQLite 快照確認。
-  if (i.sender !== t || i.conversationId !== A || i.kind !== "text") return [];
-  const I = ywPendingAutoMessage(e, i);
-  if (!I) return [];
-  pa(e, i.id, I.content, { ...I.meta, recalled: true });
-  ywQuoteGone(e, i.id, "recalled");
-  e.db.setSetting(`alive_regret_${t}`, e.now().getTime());
-  const C = [];
-  for (const B of ywNL.regret(e, t, EhA(I.content, e.rand)).messages) e.bus.publish({ type: "typing", conversationId: A, sender: t, on: true }), await eQ.wait(ob(B, r.typingMsPerChar, r.typingMinMs, r.typingMaxMs)), C.push(Et(e, { conversationId: A, sender: t, content: B, turnId: n, variant: s }));
-  return e.bus.publish({ type: "typing", conversationId: A, sender: t, on: false }), C;
+async function lRA(e,A,t,i,n,s) {
+  if (i.sender!==t || i.conversationId!==A || i.kind!=="text" ||
+      i.turnId!==(n??null) || i.variant!==(s??0)) return [];
+  const a=e.data.tuning.alive, r=e.data.tuning.chat;
+  const current=ywRoleRequest(e,{});
+  function source(recalled) {
+    if (!current() || ywPaused(e)) return null;
+    const room=Xn(e.db,A,"route");
+    if (room?.type!=="direct" || room.members.length!==1 || room.members[0]!==t ||
+        room.settings?.sealAt>=i.createdAt) return null;
+    const actor=zA(e.db,t);
+    if (!actor || !ywRelOf(e,actor).dm || ywBlkMsg(e,i) || actor.data?.alive?.recall===false) return null;
+    return ywPendingAutoMessage(e,i,recalled);
+  }
+  await eQ.wait((a.recallDelayMinSec+e.rand()*(a.recallDelayMaxSec-a.recallDelayMinSec))*1e3);
+  const original=source(false);
+  if (!original) return [];
+  pa(e,i.id,original.content,{...original.meta,recalled:true});
+  ywQuoteGone(e,i.id,"recalled");
+  e.db.setSetting(`alive_regret_${t}`,e.now().getTime());
+  const lines=ywNL.regret(e,t,EhA(original.content,e.rand)).messages;
+  if (!lines.length) return [];
+  const sent=[], typing={type:"typing",conversationId:A,sender:t,generation:Ze("gen_")};
+  e.bus.publish({...typing,on:true});
+  try {
+    for(const line of lines) {
+      await eQ.wait(ob(line,r.typingMsPerChar,r.typingMinMs,r.typingMaxMs));
+      // The user can read, answer, switch profiles, erase the chat or
+      // revoke permission even during the follow-up typing animation.
+      if (!source(true)) break;
+      sent.push(Et(e,{conversationId:A,sender:t,content:line,turnId:n,variant:s}));
+    }
+    return sent;
+  } finally {
+    e.bus.publish({...typing,on:false});
+  }
 }
 // 聊天紀錄裡給模型看的註記（「（回覆「…」）」「（剛剛…）」）模型有時會照抄到自己的訊息開頭：送出前拿掉
 function ywStripNote(t) {
