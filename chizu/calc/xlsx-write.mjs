@@ -25,9 +25,13 @@ const METADATA = `${HEAD}<metadata xmlns="${MAIN}" xmlns:xda="http://schemas.mic
  */
 export function toXLSX(input, { warnings = [], printSheets = [] } = {}) {
   const list = Array.isArray(input) && input.every((s) => s?.book) ? input : null;
+  if (list && !list.length) throw Error('請至少選擇一張可見的工作表。');
   const book = list ? list[0].book : input instanceof Book ? input : input?.book instanceof Book ? input.book : new Book(input), sheets = list || book.sheets;
+  // Excel 需要一張可見的分頁。不能直接把排在最前面的隱藏明細改成可見。
+  const active = sheets.findIndex(s => !s.hidden);
+  if (active < 0) throw Error('請至少選擇一張可見的工作表。');
   book.recalc();
-  const job = { book, warnings, styles: new StyleWriter(), strings: new Map(), dynamic: false, lost: [], options: [], optionsName: book.freeName('選項清單'), knows: (name) => sheets.includes(book.find(name)) };
+  const job = { book, active, warnings, styles: new StyleWriter(), strings: new Map(), dynamic: false, lost: [], options: [], optionsName: book.freeName('選項清單'), knows: (name) => sheets.includes(book.find(name)) };
   const files = {}, parts = sheets.map((s, i) => writeSheet(job, s, i, files, printSheets[i]));
   if (job.options.length) parts.push(writeOptions(job));
   const names = [...book.names.values()].map((n) => [n.name, excelText(job, n.raw)]).filter(([, f]) => f);
@@ -41,7 +45,8 @@ export function toXLSX(input, { warnings = [], printSheets = [] } = {}) {
     const titles = printSheets[i]?.repeatHeader ? tag('definedName', { name: '_xlnm.Print_Titles', localSheetId: i }, ref + '$1:$1') : '';
     return filter + titles;
   }).join('');
-  files['xl/workbook.xml'] = HEAD + tag('workbook', { xmlns: MAIN, 'xmlns:r': REL }, '<workbookPr/><bookViews><workbookView/></bookViews>' + tag('sheets', {}, parts.map((p, i) => tag('sheet', { name: p.name, sheetId: i + 1, state: p.hidden ? 'hidden' : undefined, 'r:id': `rId${i + 1}` })).join(''))
+  const view = tag('workbookView', { activeTab: active || undefined });
+  files['xl/workbook.xml'] = HEAD + tag('workbook', { xmlns: MAIN, 'xmlns:r': REL }, '<workbookPr/><bookViews>' + view + '</bookViews>' + tag('sheets', {}, parts.map((p, i) => tag('sheet', { name: p.name, sheetId: i + 1, state: p.hidden ? 'hidden' : undefined, 'r:id': `rId${i + 1}` })).join(''))
     + (names.length || localNames ? tag('definedNames', {}, localNames + names.map(([name, f]) => tag('definedName', { name }, escapeXml(f))).join('')) : '') + '<calcPr calcId="191029" fullCalcOnLoad="1"/>');
   files['xl/_rels/workbook.xml.rels'] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, parts.map((_, i) => link(`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`)).join('') + link(`rId${n + 1}`, 'styles', 'styles.xml') + link(`rId${n + 2}`, 'sharedStrings', 'sharedStrings.xml') + (job.dynamic ? link(`rId${n + 3}`, 'sheetMetadata', 'metadata.xml') : ''));
   files['_rels/.rels'] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, link('rId1', 'officeDocument', 'xl/workbook.xml'));
@@ -77,7 +82,7 @@ function writeSheet(job, s, index, files, print) {
   const tab = s.color ? tag('tabColor', { rgb: `FF${hex(s.color).slice(1)}` }) : '';
   const xml = HEAD + tag('worksheet', { xmlns: MAIN, 'xmlns:r': REL }, [
     tab || print ? tag('sheetPr', {}, tab + (print ? tag('pageSetUpPr', { fitToPage: 1 }) : '')) : '',
-    tag('sheetViews', {}, tag('sheetView', { workbookViewId: 0, tabSelected: index === 0 }, pane)),
+    tag('sheetViews', {}, tag('sheetView', { workbookViewId: 0, tabSelected: index === job.active }, pane)),
     tag('sheetFormatPr', { defaultColWidth: chars(DEFAULTS.width), defaultRowHeight: DEFAULTS.height * 0.75, customHeight: 1 }),
     writeCols(job, s), data, writeFilter(s),
     s.merges.length ? tag('mergeCells', { count: s.merges.length }, s.merges.map((m) => tag('mergeCell', { ref: rangeName(m) })).join('')) : '',
@@ -87,7 +92,7 @@ function writeSheet(job, s, index, files, print) {
     ...extra
   ].join(''));
   if (rels.length) files[`xl/worksheets/_rels/sheet${index + 1}.xml.rels`] = HEAD + tag('Relationships', { xmlns: `${PKG}/relationships` }, rels.join(''));
-  return { name: s.name, xml, hidden: s.hidden && index > 0 };
+  return { name: s.name, xml, hidden: s.hidden };
 }
 const chars = (px) => Math.round(px / 7 * 1000) / 1000;
 

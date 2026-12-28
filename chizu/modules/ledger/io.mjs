@@ -63,7 +63,7 @@ export async function importCSV(input,{account,bookId,reconcile=false,beforePrev
     if(account&&!a)throw Error('帳戶已封存或移除，請重新選擇。');
     const profile={...body.profile,reconcile,pdf,...(bookId&&{bookId,currency:body.profile?.currency||scope.currency}),...(a&&{account:a.id,currency:body.profile?.currency||a.currency})};
     sheet(({close})=>current()&&html`<${Import} profile=${profile} currentOwner=${current} head=${body[0].map(String)} rows=${body.slice(1)} skipped=${body.skipped||0} close=${close}/>`,
-      {title:'匯入帳單',sub:pdf?'PDF':scrubBankText(f.name),icon:'upload',size:'l',privateArea:'money'});
+      {title:'匯入帳單',sub:pdf?'PDF':body.worksheet||scrubBankText(f.name),icon:'upload',size:'l',privateArea:'money'});
     return true;
   };
   const failed=e=>{if(current())toast(e.message||'這個檔案讀不到，請改用 CSV。',{tone:'warn'});};
@@ -76,7 +76,10 @@ export async function importCSV(input,{account,bookId,reconcile=false,beforePrev
       ticket?.done?.then(open).catch(failed);
       return !!ticket;
     }
-    const rows=await statement(f);
+    const rows=await statement(f,{choose:async (pages,combine)=>{
+      const {chooseWorkbookPage}=await import('./workbook-picker.mjs');
+      return chooseWorkbookPage(pages,()=>current()&&beforePreview(),{combine});
+    }});
     return beforePreview()&&open(rows);
   }catch(e){if(beforePreview())failed(e);return false;}
 }
@@ -213,7 +216,7 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
   const [page,setPage]=useState(0), [manual,setManual]=useState({}),[cats,categorize]=useState({}),[busy,wait]=useState(false);
   const eligible=books().filter(b=>b.solo&&!bookShut(b)&&b.role!=='view');
   const existing=inBook(config.bookId),waiting=draftsIn(config.bookId),day=currentDay();
-  const {out:parsed,bad,problems,error}=useMemo(()=>{
+  const {out:parsed,bad,problems,error,sources}=useMemo(()=>{
     try{return toEntries(rows,map,config);}
     catch(e){return {out:[],bad:0,problems:[],error:e.message};}
   },[rows,map,config,store.all('account').map(a=>a.id+a.version).join(),eligible.map(b=>b.id+b.version).join()]);
@@ -292,7 +295,7 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
     </${Field}>`)}
     ${(bad+skipped)>0 && html`<details><summary>略過 ${bad+skipped} 列</summary>
       ${skipped>0&&html`<p class="cz-dim">${skipped} ${profile.pdf?'列未帶入，請對照 PDF 核對補列。':'列已取消、未完成或不計收支。'}</p>`}
-      ${problems.slice(0,50).map(x=>html`<p key=${x.row} class="cz-dim">資料第 ${x.row} 列 · ${x.why}</p>`)}
+      ${problems.slice(0,50).map(x=>html`<p key=${x.row} class="cz-dim">${rows[x.row-2]?.excelSource||'資料第 '+x.row+' 列'} · ${x.why}</p>`)}
     </details>`}
     <p>${parsed.length} 筆可預覽 · 疑似重複 ${repeats.size} 筆</p>
     ${future.length>0&&html`<div class="le-hold le-import-next">
@@ -305,7 +308,8 @@ function Import({head,rows,skipped,close,profile,currentOwner}){
       const i=page*20+n, t=e.refundOf?'out':e.type, paired=linked.get(selected[i]),c=paired?.category||cats[i]||e.category;
       return html`<div class="le-preview" key=${i}>
         <${Check} on=${on(i)} label=${`匯入第 ${i+1} 筆`} onChange=${v=>setManual({...manual,[i]:v})}/>
-        <span class="le-row-t"><b translate=${e.title?'no':null}>${L.nameOf(e)}</b><small>${e.date} · ${needsTime(e,day)?'未到期 · ':''}${e.transferHint?'可能是轉帳':e.refundOf?'退款':SAY[e.type]}${repeats.has(e)?' · 疑似重複':''}${paired?' · 已配對原交易':over.has(selected[i])?' · 超過可退金額':''}</small></span>
+        <span class="le-row-t"><b translate=${e.title?'no':null}>${L.nameOf(e)}</b><small>${e.date} · ${needsTime(e,day)?'未到期 · ':''}${e.transferHint?'可能是轉帳':e.refundOf?'退款':SAY[e.type]}${repeats.has(e)?' · 疑似重複':''}${paired?' · 已配對原交易':over.has(selected[i])?' · 超過可退金額':''}</small>
+          ${sources?.[i]&&html`<small class="le-excel-source" translate="no">${sources[i]}</small>`}</span>
         <span class="le-a"><b>${L.fmt(e.amount,e.currency)}</b>${e.targetAmount?html`<small>→ ${L.fmt(e.targetAmount,e.targetCur)}</small>`:e.currency!==L.base()&&html`<small>${e.rate?L.fmt(e.amount*e.rate):'缺匯率'}</small>`}</span>
         ${e.type==='move'?html`<small>${L.accOf(e.account)?.title} → ${L.accOf(e.to)?.title}</small>`:html`<${Select} label=${`第 ${i+1} 筆分類`} size="s" disabled=${!!paired} value=${c} placeholder=${c||'未分類'} options=${L.cats(t).map(x=>({v:x.id,label:x.name}))} onChange=${cat=>categorize({...cats,[i]:cat})}/>`}
       </div>`;

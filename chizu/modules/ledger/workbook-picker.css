@@ -1,0 +1,10 @@
+.le-workbook { grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere }
+.le-workbook-pages { display:grid;gap:6px;max-height:38vh;max-height:min(38dvh,360px);overflow:auto;overscroll-behavior:contain;padding:3px }
+.le-workbook-pages button {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;
+  padding:12px;min-height:48px;border:1px solid var(--line);border-radius:var(--r-m)
+}
+.le-workbook-pages button[aria-pressed="true"] { color:var(--tone);background:var(--fill);border-color:currentColor }
+.le-workbook-pages small { min-width:1.5em;text-align:center;color:var(--ink-2);font-variant-numeric:tabular-nums }
+.le-workbook > footer { flex-wrap:wrap }
+.le-imp .le-row-t .le-excel-source { white-space:normal;overflow-wrap:anywhere }

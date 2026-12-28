@@ -7,7 +7,11 @@ import { parseDelimited } from '../../calc/delimited.mjs';
 const clean = x => String(x ?? '').replace(/^\uFEFF/,'').trim();
 const header = row => row.some(c=>/日期|时间|時間|date|取引日|ご利用日|日付|決済日時|交易日|消費日|開立|거래일시|Buchungstag|Fecha|Datum|Data|Bokföringsdag/i.test(c)) && row.some(c=>/金[額额]|amount|price|花費|收入|支出|debit|credit|gross|order total|支取|提取|提領|金[額额]|发生额|入金|取引|결제|출금액|입금액|Betrag|Débit|Crédit|Montant|Importe|Valor|Importo|Bedrag|Kwota|Belopp|Částka|Paid Out|Money Out|Outflow|Withdrawals/i.test(c));
 export function table(rows) {
-  const at=rows.slice(0,100).findIndex(header), [head,...body]=rows.slice(Math.max(at,0)).map(r=>r.map(clean));
+  const at=rows.slice(0,100).findIndex(header), [head,...body]=rows.slice(Math.max(at,0)).map(r=>{
+    const values=r.map(clean);
+    if(r.excelSource)Object.defineProperty(values,'excelSource',{value:r.excelSource});
+    return values;
+  });
   if (!head) return [];
   if(head.length>256)throw Error('請先移除額外欄位，保留帳單明細再匯入。');
   const profile=layoutOf(head);
@@ -33,7 +37,22 @@ export function table(rows) {
   return out;
 }
 export {pdfTable} from './pdf-table.mjs';
-export async function statement(file) {
+// 先合併使用者指定的原始交易列，再處理狀態和退款。分開處理會漏掉跨月份的原單。
+export function combineStatements(pages){
+  const combined=[];
+  for(const page of pages){
+    const rows=page.read(values=>values);
+    const at=rows.slice(0,100).findIndex(header);
+    if(at<0)throw Error('合併前請確認每張表都有日期和金額欄位。');
+    const head=rows[at].map(clean);
+    if(!combined.length)combined.push(head);
+    else if(combined[0].length!==head.length||head.some((c,i)=>c!==combined[0][i]))
+      throw Error('欄位名稱或順序不同，請取消選取或分開匯入。');
+    for(let i=at+1;i<rows.length;i++)combined.push(rows[i]);
+  }
+  return table(combined);
+}
+export async function statement(file,{choose}={}) {
   if (file.size>25000000) throw new Error('附件超過 25 MB，請先分段。');
   if (/\.pdf$/i.test(file.name)) {
     const {readBillPDF}=await import('./pdf-lines.mjs');
@@ -42,12 +61,20 @@ export async function statement(file) {
   }
   const data=new Uint8Array(await file.arrayBuffer());
   if (/\.xlsx$/i.test(file.name)) {
-    const {Book,fromXLSX,toCSV}=await import('../../calc/sheet.mjs');
-    const sheets=new Book(fromXLSX(data),{now:new Date().toISOString()}).sheets.filter(s=>!s.hidden);
-    const options=sheets.map(s=>table(parseDelimited(toCSV(s,{visible:true,bom:false}),{delimiter:','}).rows));
-    const matched=options.filter(rows=>rows[0]&&header(rows[0]));
-    if (matched.length>1) throw new Error('有多張交易工作表，請分別另存後匯入。');
-    return matched[0]||options[0]||[];
+    const {workbookPages}=await import('./workbook.mjs');
+    const pages=workbookPages(data,table);
+    if(pages.length===1)return pages[0].read();
+    if(choose)return choose(pages,combineStatements);
+    // 沒有互動畫面的呼叫者只能自動使用唯一可辨識的帳單。
+    let matched;
+    for(const page of pages){
+      const rows=page.read();
+      if(!rows[0]||!header(rows[0]))continue;
+      if(matched)throw Error('有多張交易工作表，請選擇要匯入的工作表。');
+      matched=rows;
+    }
+    if(!matched)throw Error('請選擇要匯入的工作表。');
+    return matched;
   }
   const enc=data[0]===255&&data[1]===254?'utf-16le':data[0]===254&&data[1]===255?'utf-16be':'utf-8';
   let text=new TextDecoder(enc).decode(data);

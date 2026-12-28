@@ -157,8 +157,11 @@ function Import({scope,close}){
     try{
       const f=file&&(await pickFiles({accept:'.csv,.tsv,.xlsx,.json,text/csv,application/json'}))[0];
       if(!active()||file&&!f)return;
-      const data=f?await readUsageFile(f):readUsageText(text);
-      if(!active())return;
+      const data=f?await readUsageFile(f,{choose:async pages=>{
+        const {chooseWorkbookPage}=await import('./workbook-picker.mjs');
+        return chooseWorkbookPage(pages,active,{usage:true});
+      }}):readUsageText(text);
+      if(!active()||!data)return;
       show(data);write('');
     }catch(e){
       if(active())warn(/^(請保留日期|用量檔過大|無法讀取用量|欄位引號|請只保留一張)/.test(e?.message)?e.message:'無法讀取，請改用含欄名的 CSV 或 JSON。');
