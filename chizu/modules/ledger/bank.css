@@ -32,7 +32,15 @@
 .le-dots button[aria-label^="第"] { padding:11px 5px; }
 .le-dots button i { display:block; width:7px; height:7px; border-radius:8px; background:var(--line); }
 .le-dots button[aria-current] i { width:18px;background:var(--tone); }
-.le-cov.le-wallet-face > .le-card-label { position:absolute; left:6.5%;top:24%;font-size:.72rem;line-height:1.2;opacity:.92; letter-spacing:.025em; font-weight:530; }
+.le-cov.le-wallet-face > .le-card-label {
+  position:absolute; left:6.5%; top:24%; max-width:87%; font-size:.72rem; line-height:1.2;
+  opacity:.92; letter-spacing:.025em; font-weight:530; display:flex; flex-wrap:wrap; gap:2px .65em;
+}
+/* 卡別可換行，尾號與幣別留在一起。放大文字時，替兩行字預留空間再放晶片。 */
+.le-cov.le-wallet-face.is-big .le-cov-h b { line-height:1.15; }
+.le-cov.le-wallet-face.is-kitten > .le-card-label { max-width:51%; }
+.le-card-label > span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.le-cov.le-wallet-face.is-big .le-card-label + .le-stamp { top:max(42%,calc(24% + 1.8rem + 5px)); }
 .le-cov.le-wallet-face.is-art:not(.is-kitten) .le-card-label,.le-cov.le-wallet-face.is-img .le-card-label {text-shadow:0 1px 3px #271402;}
 .le-cov.le-wallet-face .le-compact-no { position:absolute;top:17px;right:5%;font-size:.71rem;line-height:1.45;letter-spacing:.04em; }
 .le-cov.le-wallet-face.is-art .le-compact-no,.le-cov.le-wallet-face.is-img .le-compact-no {
@@ -45,6 +53,11 @@
 .le-bank-name { display:grid; grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center; }
 .le-bank-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .le-bank-detail .le-links button {flex-direction:column; padding:10px 2px; font-size:.77rem; line-height:1.45}
+.le-bank-detail .le-links span { text-wrap:balance; }
+@container ledger (max-width:20rem) {
+  .le-bank-detail .le-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .le-bank-detail .le-links button { flex-direction:row; }
+}
 .le-bank-detail .le-acts { justify-content:flex-start; }
 @container ledger (min-width:780px) {
   .le-bank-page { grid-template-columns:minmax(0,1.14fr) minmax(290px,1fr);gap:22px; }

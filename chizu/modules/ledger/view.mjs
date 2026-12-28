@@ -115,9 +115,12 @@ function Open({ path, query }) {
     books:['開一本',()=>editBook(null,id=>pane.go('#/ledger/book/'+id))]
   }[tab];
   const monthly = tab==='closing'||(tab==='map'&&query.span!=='all')||tab==='income'||tab === 'list' || tab === 'budget' || tab === 'journal' || tab === 'costs' || (tab === 'stats' && (!query.v || query.v === 'month'));
+  const addLabel = tab==='bank'
+    ? html`<span class="le-bank-add-full">${add[0]}</span><span class="le-bank-add-short">新增</span>`
+    : add?.[0];
   const actions = html`${search && html`<${IconBtn} n="search" label="找收支" on=${find} onClick=${()=>{setFind(!find);setQ('');}}/>`}
     ${tab==='stats'&&monthly&&html`<${Btn} class="le-page-add le-month-review" size="s" icon="calendar-check" title="月度核對" aria-label="月度核對" onClick=${()=>pane.go(at('closing'))}>月度核對</${Btn}>`}
-    ${add && html`<${Btn} kind="primary" icon="plus" class="le-page-add" title=${add[0]} aria-label=${add[0]} onClick=${add[1]}>${add[0]}</${Btn}>`}`;
+    ${add && html`<${Btn} kind="primary" icon="plus" class="le-page-add" title=${add[0]} aria-label=${add[0]} onClick=${add[1]}>${addLabel}</${Btn}>`}`;
   const tabs = search && find ? html`<div class="le-find-controls"><${Search} auto value=${q} onInput=${setQ} placeholder="名稱、店家、標籤、備註" /><${Btn} kind="plain" onClick=${()=>{setFind(false);setQ('');}}>取消</${Btn}></div>` :
     monthly ? html`<${MonthNav} compact=${tab==='closing'} full m=${m} go=${goM} />` : null;
   const main = () => {

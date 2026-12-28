@@ -3,7 +3,7 @@ import { useBlobUrl } from '../../core/blobs.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { Icon, cx } from '../../core/ui.mjs';
-import {masked,bankLabel,isBank} from './bank-model.mjs';
+import {masked,cardType,isBank} from './bank-model.mjs';
 import { aspect, photoStyle, material } from './card-frame.mjs';
 import * as L from './data.mjs';
 import {tr} from '../../core/lang.mjs';
@@ -96,7 +96,10 @@ export function Cover({a,big,summary,children,editing=false,amount,open,binding=
     ${u&&html`<${Photo} key=${u} src=${u} look=${look}/>`}
     <i class="le-card-light" aria-hidden="true"></i>
     ${!binding&&html`<span class="le-cov-h"><${Icon} n=${L.accIcon(a)}/><b translate=${a.title?'no':null}>${titleOf(a)}</b></span>
-    ${big&&isBank(a)&&html`<span class="le-card-label">${L.veiled()?'••••':bankLabel(a,tr)} · ${cur(a)}</span>`}
+    ${tagged&&html`<span class="le-card-label">
+      ${!L.veiled()&&html`<span>${tr(cardType(a))}</span>`}
+      <span>${[L.veiled()?'••••':masked(a),cur(a)].filter(Boolean).join(' · ')}</span>
+    </span>`}
     ${!big&&masked(a)&&!L.veiled()&&html`<span class="le-compact-no">${masked(a)}</span>`}
     <span class="le-stamp" aria-hidden="true"><i></i><span>CHEESE</span></span>
     <span class="le-cov-n">${info?.miss&&!a.hide&&!L.veiled()?html`<small>待核對匯率</small>`:say&&html`<small>${say}</small>`}<em class=${b<0&&!say?'is-neg':''}>${summary||tagged?homePrice(value,cur(a),a.hide,tagged):shown(a,value)}</em></span>`}

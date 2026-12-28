@@ -20,7 +20,11 @@ const known = (r) => { if (modules.has(r.id)) return r; for (const m of modules.
 const sizeOf = (w) => (w < 600 ? 'narrow' : w < 960 ? 'mid' : 'wide');
 
 export function Pane({ hash, id = 'main', onHash }) {
-  regSig.value; const r = known(parseHash(hash || HOME)), m = modules.get(r.id), box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), [shown, setShown] = useState(r.id);   // 兩頁可能共用同一個元件，只換 View 不會重畫
+  const r = known(parseHash(hash || HOME)), m = modules.get(r.id);
+  // 錢包先開好時，只在其餘模組全部到齊後重畫一次。等候特定功能的入口由 isOn 自己追蹤。
+  if (m && r.id === 'ledger') booting.value;
+  else regSig.value;
+  const box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), [shown, setShown] = useState(r.id);   // 兩頁可能共用同一個元件，只換 View 不會重畫
   useLayoutEffect(() => { const el = box.current; if (!el) return; setW(el.clientWidth); const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
   const [tries, again] = useState(0);
   useEffect(() => { let live = true; setErr(null); const hit = views.get(r.id); if (hit) { setShown(r.id); setView(() => hit); return; } if (!m) return; const t = setTimeout(() => live && setView(null), 160); loadView(r.id).then((v) => { clearTimeout(t); if (live) { setShown(r.id); setView(() => v); } }, (e) => { clearTimeout(t); console.error(e); if (live) setErr(e); }); return () => { live = false; clearTimeout(t); }; }, [r.id, !!m, tries]);
