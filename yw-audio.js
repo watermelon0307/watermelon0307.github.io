@@ -108,7 +108,9 @@
   const IOS_DEV=/iP(hone|ad|od)/.test(navigator.platform)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
   window.YWAudioUnlock=unlock;
   ["pointerdown","pointerup","touchend","click","keydown"].forEach(t=>document.addEventListener(t,ev=>{
-    if(ev.isTrusted)unlock(ev);
+    if(!ev.isTrusted)return;
+    unlock(ev);
+    if(ev.type!=="pointerdown")primeCall();
   },{capture:true,passive:true}));
   function hookMedia(media){ media.addEventListener("play",()=>{graphFor(media);actx?.resume().catch(()=>{});});
     if(media!==audio){media.addEventListener("play",()=>duck(true));media.addEventListener("ended",()=>duck(false));media.addEventListener("pause",()=>duck(false));}
@@ -340,8 +342,44 @@
   }
 
   /* ---------- 通話語音：共用同一個播放器 window.__ywCallAud ---------- */
-  // 解鎖（iPhone／iPad 要在「放開手指／點擊」當下播過一次才能之後隨時播）由 yw-call-monitor.js 的 YWCall.unlock 負責：
-  // 以前在 pointerdown 解鎖而且只試一次，但 iPhone 不把「按下去」算成使用者手勢，等於沒解鎖。
+  // 通話介面按需下載。下載前先用主頁真實手勢準備同一個播放器，
+  // 否則 iOS 可能不允許非同步載入後的第一次播放。
+  const readyPlayers=new WeakSet();
+  let pending=null;
+  unlock.callReady=a=>readyPlayers.has(a);
+  unlock.callPending=a=>pending?.player===a;
+  function primeCall(){
+    const player=window.__ywCallAud;
+    if(window.YWCall||!player||readyPlayers.has(player)||pending||!player.paused||player.src)return;
+    let url;
+    try{
+      // 50ms 無聲 PCM，8kHz 單聲道 16 位元。
+      const wav=new Uint8Array(44+800);
+      wav.set([82,73,70,70,68,3,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,
+        64,31,0,0,128,62,0,0,2,0,16,0,100,97,116,97,32,3,0,0]);
+      url=URL.createObjectURL(new Blob([wav],{type:"audio/wav"}));
+    }catch{return;}
+    const release=()=>{
+      if(pending?.release!==release)return;
+      pending=null;
+      clearTimeout(timer);
+      URL.revokeObjectURL(url);
+      // 若通話已接管播放器，不能觸碰新音源。
+      if(player.src===url)try{player.pause();player.removeAttribute("src");player.load();}catch{}
+    };
+    const timer=setTimeout(release,4000);
+    pending={player,release};
+    try{
+      player.src=url;
+      const played=player.play();
+      if(!played?.then)return;
+      played.then(()=>{
+        if(pending?.release===release)readyPlayers.add(player);
+        release();
+      },release);
+    }catch{release();}
+  }
+  window.addEventListener("pagehide",()=>pending?.release());
   (function(){ try{ if(!window.__ywCallAud)window.__ywCallAud=new Audio(); }catch{} })();
 
   /* ---------- 聊天室入口與通話聲波（通話畫面只加聲波：設定都在「我的 → 通知與聲音 → 聲音與通話」） ---------- */

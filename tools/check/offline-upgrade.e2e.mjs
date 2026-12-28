@@ -1631,15 +1631,17 @@ try {
     pass(label);
   }
   if(report.startupBefore?.mode==='voice'){
-    drop='yw-voice-api.js';
-    assert.equal(await update(),'redundant','缺少已安裝的聲音服務時應保留原版');
-    assert.deepEqual(await galleryPaths(),previousGallery,'preserve every original file, including the original voice settings');
-    assert.deepEqual(await shell(old),report.original);
-    assert.equal((await shell(build)).files,0);
+    for (const path of ['yw-voice-api.js','yw-stt.js','yw-audio.js']) {
+      drop=path;
+      assert.equal(await update(),'redundant','缺少 '+path+' 時應保留原版');
+      assert.deepEqual(await galleryPaths(),previousGallery,'preserve every original file, including the original voice settings');
+      assert.deepEqual(await shell(old),report.original);
+      assert.equal((await shell(build)).files,0);
+    }
     await checkChat(old);
     assert.equal(await page.evaluate(()=>typeof window.YWVoiceAPI?.install),'function');
     await page.goto(base+'/check.html');
-    pass('新版聲音服務下載中斷，仍可在舊版離線讀取聊天與聲音設定');
+    pass('新版聲音服務或聽寫模組下載中斷，仍可在舊版離線讀取聊天與聲音設定');
   }
   if(report.startupBefore?.mode==='inbox'){
     drop='os/friends.js';

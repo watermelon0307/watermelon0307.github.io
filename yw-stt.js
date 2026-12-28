@@ -45,13 +45,83 @@
   function mode() { var m = ''; try { m = LS.getItem('yw_asr_mode') || ''; } catch (e) { m = ''; } return m === 'browser' || m === 'cloud' ? m : 'auto'; }
   function inCall() { try { var C = window.YWCall, st = C && C.state; return !!(st && st.id); } catch (e) { return false; } }
   function lang() { var v = ''; try { v = LS.getItem('yw_asr_lang') || ''; } catch (e) { v = ''; } return v || 'zh-TW'; }
+  // A signed-in profile owns every recognizer, recording and pending upload.
+  // Hiding the tab does not end an active call. A profile handoff does.
+  var session = 0, leases = new Set(), checking = null, initialCheck = 0;
+  function lease(cancel) {
+    leases.add(cancel);
+    return function () { leases.delete(cancel); };
+  }
+  function cancelled() { return new DOMException('已取消語音辨識','AbortError'); }
+  // Race an adapter that may ignore abort. Always unsubscribe, even on a
+  // normal result, so a finished utterance never retains the recording.
+  function waitFor(promise, signal, ms, timeout) {
+    return new Promise(function (resolve,reject) {
+      var timer = 0, closed = false;
+      function finish(fn,value) {
+        if (closed) return;
+        closed = true;
+        clearTimeout(timer);
+        signal.removeEventListener('abort',abort);
+        fn(value);
+      }
+      function abort() { finish(reject,cancelled()); }
+      Promise.resolve(promise).then(function (value) { finish(resolve,value); },function (err) { finish(reject,err); });
+      if (signal.aborted) { abort(); return; }
+      signal.addEventListener('abort',abort,{once:true});
+      if (ms) timer=setTimeout(function () { finish(reject,timeout()); },ms);
+    });
+  }
+  function leave() {
+    session++;
+    clearTimeout(initialCheck);
+    if (checking) checking.ctrl.abort();
+    checking = null; avail = null; availAt = 0;
+    HC = Object.create(null);
+    // Close existing resources before a new account can request its own.
+    var old=Array.from(leases);
+    leases.clear();
+    old.forEach(function (stop) { try { stop(); } catch (_) {} });
+    opening=null;
+    users=0;
+    closeMic();
+    headAuto=false; playing=false; live=null; lastErr=null;
+  }
+  ['yw:owner-leaving','yw:writer-paused','yowen:logout','yw:guest-changed'].forEach(function (name) {
+    document.addEventListener(name,leave);
+  });
+  window.addEventListener('pagehide',leave);
+  window.addEventListener('storage',function (e) {
+    if (!e.key || e.key==='yowen_session') {
+      try {
+        if (e.key && JSON.parse(e.oldValue||'null')?.id===JSON.parse(e.newValue||'null')?.id) return;
+      } catch (_) {}
+      leave();
+    }
+  });
   function check(force) {
-    if (!force && avail && Date.now() - availAt < 60000) return Promise.resolve(avail);
-    return fetch('/api/stt').then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      avail = j && (j.elevenlabs || j.openai) ? j : { elevenlabs: false, openai: false };
-      availAt = Date.now();
+    if (checking) return checking.promise;
+    if (!force && avail && Date.now()-availAt<60000) return Promise.resolve(avail);
+    var task={ctrl:new AbortController()}, empty={elevenlabs:false,openai:false};
+    checking=task;
+    task.promise=Promise.resolve().then(function () {
+      if (task.ctrl.signal.aborted) throw cancelled();
+      return waitFor(fetch('/api/stt',{signal:task.ctrl.signal,cache:'no-store'}),task.ctrl.signal,8000,cancelled);
+    }).then(function (r) {
+      if (!r.ok) throw Error('語音服務暫時無法確認');
+      return r.json();
+    }).then(function (j) {
+      if (task!==checking || !j) return empty;
+      avail={elevenlabs:!!j.elevenlabs,openai:!!j.openai};
+      availAt=Date.now();
       return avail;
-    }).catch(function () { return avail || { elevenlabs: false, openai: false }; });
+    }).catch(function () {
+      task.ctrl.abort();
+      return task===checking && avail || empty;
+    }).finally(function () {
+      if (checking===task) checking=null;
+    });
+    return task.promise;
   }
   var configured = function () { return !!(avail && (avail.elevenlabs || avail.openai)); };
   function use() {
@@ -61,10 +131,24 @@
     if (m === 'cloud') return configured();
     return configured() && (IOS || !HAS_SR || STANDALONE);
   }
-  // 開機後問一次後端有沒有金鑰（後端在這個頁面裡，剛開機時可能還沒好，晚一點再問）
-  setTimeout(function () { check(true); }, 2500);
-  setTimeout(function () { check(true); }, 9000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) check(false); });
+  // The local router is usually ready before the home screen. Probe once,
+  // with one bounded retry for a cold/failed boot. An explicit settings
+  // refresh still bypasses the 60-second result cache.
+  function warm() {
+    clearTimeout(initialCheck);
+    if (document.hidden) return;
+    var stamp=session;
+    check(false).then(function () {
+      if (stamp!==session || avail || document.hidden) return;
+      clearTimeout(initialCheck);
+      initialCheck=setTimeout(function () { if (!document.hidden) check(false); },6500);
+    });
+  }
+  initialCheck=setTimeout(warm,2500);
+  document.addEventListener('wos:home-ready',warm,{once:true});
+  document.addEventListener('yowen:authenticated',warm);
+  document.addEventListener('visibilitychange',function () { if (!document.hidden) warm(); });
+  window.addEventListener('pageshow',function (e) { if (e.persisted)warm(); });
 
   // ---------- 簡體 → 台灣繁體（常用字；有歧義的用詞組判斷） ----------
   var SC = '們這個說麼沒時會來對為還過後嗎讓給愛見覺現點學開關問聽話錯東車電腦飯買賣錢長發頭難歡樣兒幾從動夢氣節歲機場認識誰請謝實際經應該題無論進遠運邊遲適選達連結紅綠藍黃顏線紙級約終組細織絕統繼續維網羅緣紀練績緒語讀寫講記許設計訂議證評詞試訴詩課談調諒誠詳誤詢貝負財貴費資賞賽質購貼貸帳帳鐘鐵銀鎖鑰鏡鋪鏈鍋門閉間閒鬧閱聞闊馬鳥魚龍龜雞鴨鵝貓獅頁頂項須顧預領頻顆額順煩願飲餓館飽餃飛風剛張彈強歸當錄書樂習鄉親業叢絲兩嚴喪臨舉義烏喬億僅倉價眾優傘偉傳傷倫體俠侶偵債傾償興養獸岡冊軍農馮決況凍淨涼減湊鳳憑凱擊劃劉則創刪別劇劍剝勸辦務勁勞勢區醫華協單盧衛卻廠廳歷壓厭廁廚厲縣參雙變敘疊號嘆嚇呂啟員嗚詠響啞嘩喲喚囉噴囑團園圍圖國聖壞塊堅壇墳墜處備夠夾奪奮獎婦媽娛嬰孫寧寶寵審宮寬賓寢尋導壽將爾塵嘗層屆屬豈島幣帥師簾帶幫廣莊慶廟廢異棄彎彌徹徑憶憂懷態憐總戀惡懇懸驚懼慘慣憤懶戲戰戶撲執擴掃揚擾撫拋搶護報擔擁攔擇掛擠揮擋損換撿據攝擺搖攤撐敵數斷舊顯曬曉暈暫術殺雜權條楊極構槍櫃標欄樹檔橋檢樓橫歐畢毀匯漢湯溝淚潑澤潔淺測濟濃塗濤潤漲漸溫灣濕滿滾濾滅燈靈災爐煉爛燭煙熱燒爺牽狀猶獨獵豬獻環瑪畫暢療瘋癢蓋鹽監盤著睜碼礎確礙禮禍離種積稱穩窮競筆簡簽類緊罰罷職聯聰肅腸膚腫脹膽勝膠脈髒腳臉艦藝蘆蘇蘋範薦蕩藥蓮獲營蘿慮虛蟲蝦螞蟻補襯襪裝規視覽觀討訓訊訝訪詐診譯誕諸誼謀謊謎謠謙謹貞貢責賢敗貨販貪貧貫賤貿賀賦賭賠賺讚贈趙趕趨躍踐蹤軌轉輪軟轟輕載較輛輩輝輸輯遼遷違遜遞邏遺鄧郵鄰鄭醬釀釋針釘釣鋼鉤鈴鉛銷鋒錦鍵鎮閃闖悶階陽陰陣陸陳險隨隱霧靜韋韓頑頓飢飾餅驅駁駛駐駕驗罵驕騎騙騷鮮鳴麥齊齒齡絡唄聲諾曖嬌臥惱雖與專丟亂爭虧產亞側倆葉嘍圓牆壺誇妝屜懟掙棗燙窩純繞繩緩膩蠻褲譜賴鑽閨顛饞醜餘雲準於盡';
@@ -200,12 +284,13 @@
   // 先看正在用的麥克風（iPhone 接上 AirPods 時收音也走 AirPods），再看預設的輸出裝置。裝置名稱要拿到麥克風權限後才讀得到；
   // iOS 列不列得出 AirPods 的名字要實機確認，所以另外有 setHeadset() 給通話選單手動切。
   function headCheck() {
-    var was = headset();
+    var stamp=session,was = headset();
     var tr = null; try { tr = stream && stream.getAudioTracks()[0]; } catch (e) { tr = null; }
     if (tr && isHead(tr.label)) { headAuto = true; if (headset() !== was) headFire(); return Promise.resolve(headset()); }
     var md = navigator.mediaDevices;
     if (!md || !md.enumerateDevices) { headAuto = false; if (headset() !== was) headFire(); return Promise.resolve(headset()); }
     return md.enumerateDevices().then(function (L) {
+      if (stamp!==session)return headset();
       L = L || [];
       var outs = L.filter(function (d) { return d.kind === 'audiooutput'; }), ins = L.filter(function (d) { return d.kind === 'audioinput'; });
       var out = outs.filter(function (d) { return d.deviceId === 'default'; })[0] || (outs.length === 1 ? outs[0] : null);
@@ -227,19 +312,33 @@
   // 同時有兩個地方要開麥克風（例如第一次開、權限視窗還沒按，又按了一次）：共用同一個請求，不會開出兩條、留下一條關不掉的
   var opening = null;
   function openMic() {
+    var stamp=session;
     users++;
     if (stream && stream.active) return Promise.resolve(stream);
-    if (!opening) opening = openNew().then(function (s) { opening = null; return s; }, function (e) { opening = null; throw e; });
-    return opening.catch(function (e) { users = Math.max(0, users - 1); throw e; });
+    if (!opening) {
+      var request=opening=openNew(stamp);
+      function clear() { if (opening===request)opening=null; }
+      request.then(clear,clear);
+    }
+    return opening.catch(function (e) {
+      if (session===stamp)users=Math.max(0,users-1);
+      throw e;
+    });
   }
-  function openNew() {
+  function openNew(stamp) {
     return askMic().catch(function (e) {
-      if (!e || e.name !== 'InvalidStateError') throw e;
-      return new Promise(function (res) { setTimeout(res, 320); }).then(askMic);   // 音訊模式剛切換：等一下再試一次
+      if (!e || e.name!=='InvalidStateError' || stamp!==session)throw e;
+      return new Promise(function (res) { setTimeout(res,320); }).then(function () {
+        if (stamp!==session)throw cancelled();
+        return askMic();
+      });
     }).then(function (s) {
-      if (!users) { s.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); return s; }   // 開好之前大家都已經不要了：直接關，不留一條亮著的麥克風
+      if (!users || stamp!==session) {
+        s.getTracks().forEach(function (t) { try { t.stop(); } catch (_) {} });
+        throw cancelled();
+      }
       stream = s;
-      setTimeout(headCheck, 0);
+      setTimeout(function () { if (stamp===session && stream===s)headCheck(); },0);
       try { Object.defineProperty(s, '__ywstt', { value: true }); } catch (e) { /* 略過 */ }
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
@@ -254,7 +353,8 @@
       return s;
     });
   }
-  function closeMic() {
+  function closeMic(stamp) {
+    if (stamp!=null && stamp!==session)return;
     users = Math.max(0, users - 1);
     if (users) return;
     capStop();
@@ -279,13 +379,34 @@
   function recorder() {
     var mt = mimeType(), r;
     try { r = mt ? new MediaRecorder(stream, { mimeType: mt, audioBitsPerSecond: 48000 }) : new MediaRecorder(stream); } catch (e) { r = new MediaRecorder(stream); }
-    var chunks = [];
-    r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-    var done = new Promise(function (res) { r.onstop = function () { res(new Blob(chunks, { type: (r.mimeType || mt || 'audio/webm').split(';')[0] })); }; });
+    var chunks=[],finishTimer=0,settled=false,asked=false;
+    r.ondataavailable=function (e) { if (!settled && e.data?.size)chunks.push(e.data); };
+    var done=new Promise(function (resolve,reject) {
+      function complete(err) {
+        if (settled)return;
+        settled=true;clearTimeout(finishTimer);
+        r.ondataavailable=r.onstop=r.onerror=null;
+        if (err)reject(err);
+        else resolve(new Blob(chunks,{type:(r.mimeType || mt || 'audio/webm').split(';')[0]}));
+        chunks=[];
+      }
+      r.onstop=function () { complete(); };
+      r.onerror=function (e) { complete(e?.error || Error('裝置無法完成錄音')); };
+    });
+    // Some fallback recordings are intentionally discarded without awaiting.
+    done.catch(function () {});
     r.start(400);
-    return { r: r, done: done, t0: performance.now(), stop: function () { try { if (r.state !== 'inactive') r.stop(); } catch (e) { /* 略過 */ } return done; } };
+    return {r:r,done:done,t0:performance.now(),stop:function () {
+      if (!asked && !settled) {
+        asked=true;
+        finishTimer=setTimeout(function () { if (r.onerror)r.onerror(); },2500);
+        try { if(r.state!=='inactive')r.stop(); }catch (error) { if (r.onerror)r.onerror({error:error}); }
+      }
+      return done;
+    }};
   }
-  function transcribe(blob, opts) {
+  async function transcribe(blob, opts) {
+    if (opts?.signal?.aborted)throw cancelled();
     if (!blob || blob.size < 1500) return Promise.resolve('');
     var ext = /wav/.test(blob.type) ? 'wav' : /mp4|aac/.test(blob.type) ? 'm4a' : /ogg/.test(blob.type) ? 'ogg' : 'webm';
     var fd = new FormData();
@@ -304,13 +425,33 @@
     fd.append('pri', String(pri));
     var secs = opts && opts.secs > 0 ? opts.secs : /wav/.test(blob.type) ? Math.max(0, (blob.size - 44) / 32000) : 0;
     if (secs) fd.append('secs', secs.toFixed(1));
-    return fetch('/api/stt', { method: 'POST', body: fd, signal: opts && opts.signal }).then(function (r) {
-      return r.text().then(function (t) {
-        var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
-        if (!r.ok) { var er = new Error((j && j.error) || '聽寫失敗（' + r.status + '）'); er.status = r.status; throw er; }
-        return fixText(j && j.text);
+    var ctrl=new AbortController(), signal=opts && opts.signal, stamp=session;
+    function abort() { ctrl.abort(); }
+    var release=lease(abort);
+    if (signal)signal.addEventListener('abort',abort,{once:true});
+    try {
+      if (signal?.aborted || stamp!==session)throw cancelled();
+      var request=fetch('/api/stt',{method:'POST',body:fd,signal:ctrl.signal}).then(function (r) {
+        return r.text().then(function (t) {
+          if (ctrl.signal.aborted || stamp!==session)throw cancelled();
+          var j=null;
+          try { j=JSON.parse(t); } catch (_) {}
+          if (!r.ok || typeof j?.text!=='string') {
+            var er=new Error((j && j.error) || '聽寫失敗（'+r.status+'）');
+            er.status=r.status;
+            // Only an explicit input rejection is safe to retry as a full
+            // clip. An interrupted connection may have reached the service.
+            er.rejected=r.status===422 || /^(?:ElevenLabs|OpenAI) (?:400|422)\b/.test(er.message);
+            throw er;
+          }
+          return fixText(j.text);
+        });
       });
-    });
+      return await waitFor(request,ctrl.signal);
+    } finally {
+      release();
+      if (signal)signal.removeEventListener('abort',abort);
+    }
   }
   // 辨識結果要不要丟掉：只有標點、聲音事件標記、太短的雜字、沒有人說話時常見的「幻聽字幕」
   var GHOST = /(字幕|訂閱|订阅|點贊|点赞|按讚|謝謝觀看|谢谢观看|謝謝收看|谢谢收看|感謝收看|請不吝|请不吝|明鏡與點點|Amara\.org|thanks? (you )?for watching|subtitles? by)/i;
@@ -403,6 +544,7 @@
   function listen(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
     var say = opts.status || status;
+    var stamp=session, release=lease(abort);
     var controller = new AbortController(), signal = controller.signal;
     var keep = Array.isArray(opts.keep) ? opts.keep : null;
     var stopped = false, opened = false, legacyStop = null, wd = 0, ended = false, waiters = [];
@@ -414,8 +556,8 @@
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
-    function settle() { if (ended) return; ended = true; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
-    function done() { if (stopped && !pending) { say('ended'); settle(); } }
+    function settle() { if (ended) return; ended = true; release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
+    function done() { if (!ended && stopped && !pending) { say('ended'); settle(); } }
     function fail(code, raw) { if (fatal) return; fatal = true; say('error', code, raw); stop(true); }
     function hintsNow() { try { return typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { return null; } }
     function send(frames, total, voicedMs, endWall) {
@@ -443,7 +585,7 @@
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
         if (onInterim) try { onInterim(''); } catch (er) { /* 略過 */ }
         if (e && e.fatal === 'cloud-key') fail('cloud-key', rawOf(e));
-        else if (opts.soft) say('error', e && e.fatal ? e.fatal : 'network', rawOf(e), true);   // 按住說話：繼續收音，放開時整段重新辨識
+        else if (opts.soft) say('error',e?.fatal || 'network',rawOf(e),true,e?.rejected===true);
         else if (++fails >= 3) fail(e && e.fatal ? e.fatal : 'cloud-fail', rawOf(e));
         else say('error', 'network', rawOf(e), true);   // 暫時性的：不打擾使用者
         done();
@@ -511,11 +653,11 @@
       if (live === me) live = null;
       clearTimeout(wd); clearTimeout(muteT);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
-      if (legacyStop) { try { if (signal.aborted && legacyStop.abort) legacyStop.abort(); else legacyStop(); } catch (e) { /* 略過 */ } legacyStop = null; return; }
+      if (legacyStop) { if (signal.aborted)legacyStop.abort();else legacyStop();return; }
       if (!internal && speaking && voiced * FR_MS >= 160) { var n = Math.min(ring.length, lastVoice + 1 + TAIL); send(ring.slice(0, n), n * FR, voiced * FR_MS, Date.now()); }
       speaking = false; ring = [];
       detach();
-      if (opened) { opened = false; closeMic(); }
+      if (opened) { opened = false; closeMic(stamp); }
       done();
     }
     // ---------- 收音軌：結束就重開；被系統暫停（mute）時先等，10 秒沒恢復就重開 ----------
@@ -528,12 +670,13 @@
     }
     function reopen(why) {
       if (stopped || !opened) return;
+      clearTimeout(wd);
       opened = false; speaking = false; ring = []; hist = []; muted = false; clearTimeout(muteT);
       var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
       detach();
-      closeMic();
+      closeMic(stamp);
       var now = Date.now(); reopens = reopens.filter(function (t) { return now - t < 60000; }); reopens.push(now);
-      if (reopens.length > 3) { stopped = true; say('error', 'audio-capture', 'track ' + why); settle(); return; }
+      if (reopens.length > 3) { stopped = true;controller.abort(); say('error', 'audio-capture', 'track ' + why); settle(); return; }
       reopenTimer = setTimeout(start, 350);
     }
     function onTrackEnd() { reopen('ended'); }
@@ -564,7 +707,7 @@
     function start() {
      if (stopped) return;
      openMic().then(function (s) {
-      if (stopped) { closeMic(); return; }
+      if (stopped) { closeMic(stamp); return; }
       opened = true;
       capSubs.push(feed);
       try {
@@ -580,8 +723,11 @@
         var waited = Date.now() - t0, limit = !capNode ? 9000 : actx && actx.state === 'running' ? 6000 : 3000;
         if (first || waited < limit) { wd = setTimeout(function () { watch(false); }, first ? 1600 : 800); return; }
         var i = capSubs.indexOf(feed); if (i >= 0) capSubs.splice(i, 1);
-        detach(); opened = false; closeMic();
-        legacyStop = listenLegacy(onFinal, onInterim, continuous, function (st, err, raw, soft) { say(st, err, raw, soft); if (st === 'ended') settle(); }, opts);
+        detach(); opened = false; closeMic(stamp);
+        legacyStop=listenLegacy(onFinal,onInterim,continuous,function (st,err,raw,soft,retry) {
+          if (!signal.aborted || st==='ended')say(st,err,raw,soft,retry);
+          if (st==='ended')settle();
+        },opts);
       };
       wd = setTimeout(function () { watch(true); }, 1400);
      }, function (e) { if (!stopped) { stopped = true; say('error', errCode(e), rawOf(e)); settle(); } });
@@ -590,16 +736,24 @@
     say('listening');
     start();
     var api = function () { stop(false); };
-    api.abort = function () { controller.abort(); stop(true); };
+    function abort() {
+      if (signal.aborted)return;
+      controller.abort();
+      if (stopped && legacyStop)legacyStop.abort();
+      stop(true);
+      if (!ended)say('ended');
+      settle();
+    }
+    api.abort=abort;
     api.idle = function () { return ended ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); };
-    api.audio = function () { return keep && keep.length ? wavBlob(keep, keep.length * FR) : null; };
+    api.audio = function () { return stamp===session && keep && keep.length ? wavBlob(keep, keep.length * FR) : null; };
     return api;
   }
 
   // 舊的錄音方式（MediaRecorder＋計時器抽樣音量）：只在拿不到 PCM 時當備援
   function listenLegacy(onFinal, onInterim, continuous, say, opts) {
     opts = opts || {};
-    var opened = false, controller = new AbortController(), signal = controller.signal;
+    var stamp=session, opened = false, controller = new AbortController(), signal = controller.signal;
     var stopped = false, cur = null, speaking = false, voiceMs = 0, quietMs = 0, noise = 0.008, timer = 0, last = 0, pending = 0;
     function finish(rec, keep) {
       pending++;
@@ -611,7 +765,7 @@
         if (stopped && !pending) say('ended');
       }, function (e) {
         pending--; if (signal.aborted) { if (!pending) say('ended'); return; }
-        say('error', 'network', rawOf(e), true);
+        say('error','network',rawOf(e),true,e?.rejected===true);
         try { console.warn('[stt]', e && e.message); } catch (er) { /* 略過 */ }
         if (stopped && !pending) say('ended');
       });
@@ -641,15 +795,15 @@
       clearTimeout(timer);
       if (!internal && cur && speaking) finish(cur, false); else if (cur) cur.stop();
       cur = null;
-      if (opened) { opened = false; closeMic(); }
+      if (opened) { opened = false; closeMic(stamp); }
       if (!pending) say('ended');
     }
     openMic().then(function () {
-      if (stopped) { closeMic(); return; }
+      if (stopped) { closeMic(stamp); return; }
       opened = true;
       try { cur = recorder(); tick(); }
       catch (e) { stop(true); say('error', errCode(e), rawOf(e)); }
-    }, function (e) { if (!stopped) say('error', errCode(e), rawOf(e)); stopped = true; });
+    }, function (e) { if (!stopped) { stopped=true;say('error', errCode(e), rawOf(e));say('ended'); } });
     var api = function () { stop(false); };
     api.abort = function () { controller.abort(); stop(true); };
     return api;
@@ -661,60 +815,96 @@
     var say = opts.status || status;
     var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) { say('error', 'unsupported'); return function () {}; }
-    var rec = null, stopped = false, ok = false, tries = 0, wd = 0, endAt = 0;
-    var FATAL = ['not-allowed', 'service-not-allowed', 'audio-capture', 'language-not-supported'];
-    function dead(code) { if (stopped) return; stopped = true; clearTimeout(wd); say('error', code); try { rec.abort(); } catch (e) { /* 略過 */ } }
+    var rec=null, stopped=false, closed=false, tries=0, wd=0, retry=0, endAt=0;
+    var FATAL=['not-allowed','service-not-allowed','audio-capture','language-not-supported'];
+    var release=lease(abort);
+    function detach(r) {
+      if (!r)return;
+      r.onstart=r.onaudiostart=r.onspeechstart=r.onspeechend=r.onresult=r.onerror=r.onend=null;
+    }
+    function end(code,abortDevice) {
+      if (closed)return;
+      closed=stopped=true;
+      release();clearTimeout(wd);clearTimeout(retry);
+      var r=rec;rec=null;detach(r);
+      if (abortDevice && r)try { r.abort(); }catch (_) {}
+      if (code)say('error',code);
+      else say('ended');
+    }
+    function abort() { end('',true); }
     function start() {
-      if (stopped) return;
-      try { rec = new SR(); } catch (e) { dead('unsupported'); return; }
-      rec.lang = lang(); rec.interimResults = true; rec.continuous = !!continuous;
-      try { rec.maxAlternatives = 1; } catch (e) { /* 略過 */ }
-      rec.onstart = function () { ok = true; clearTimeout(wd); say('listening'); };
-      rec.onaudiostart = function () { ok = true; clearTimeout(wd); };
-      rec.onspeechstart = function () { say('speaking'); };
-      rec.onspeechend = function () { endAt = Date.now(); };
-      rec.onresult = function (g) {
-        tries = 0;
-        for (var i = g.resultIndex; i < g.results.length; i++) {
-          var r = g.results[i], t = String(r[0] && r[0].transcript || '');
-          if (r.isFinal) { say('listening'); t = cleanFinal(fixText(t)); if (t) { try { onFinal(t, { endAt: endAt || Date.now(), sttAt: Date.now() }); } catch (e) { /* 略過 */ } } else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ } endAt = 0; }
-          else if (onInterim) try { onInterim(fixText(t)); } catch (e) { /* 略過 */ }
+      if (stopped)return;
+      try { rec=new SR(); }catch (_) { end('unsupported');return; }
+      var r=rec;
+      r.lang=lang();r.interimResults=true;r.continuous=!!continuous;
+      try { r.maxAlternatives=1; }catch (_) {}
+      r.onstart=function () { if (r===rec && !stopped) { clearTimeout(wd);say('listening'); } };
+      r.onaudiostart=function () { if (r===rec && !stopped)clearTimeout(wd); };
+      r.onspeechstart=function () { if (r===rec && !stopped)say('speaking'); };
+      r.onspeechend=function () { if (r===rec)endAt=Date.now(); };
+      r.onresult=function (g) {
+        if (r!==rec || closed)return;
+        tries=0;
+        for (var i=g.resultIndex;i<g.results.length && r===rec;i++) {
+          var result=g.results[i], t=String(result[0]?.transcript||'');
+          if (result.isFinal) {
+            if (!stopped)say('listening');
+            if (closed)return;
+            t=cleanFinal(fixText(t));
+            if (t)try { onFinal(t,{endAt:endAt||Date.now(),sttAt:Date.now()}); }catch (_) {}
+            else if (onInterim)try { onInterim(''); }catch (_) {}
+            endAt=0;
+          } else if (!stopped && onInterim)try { onInterim(fixText(t)); }catch (_) {}
         }
       };
-      rec.onerror = function (g) {
-        var code = (g && g.error) || 'unknown';
-        if (code === 'no-speech' || code === 'aborted') return;            // 沒聽到聲音：安靜地繼續聽
-        if (FATAL.indexOf(code) >= 0) { dead(code); return; }
-        if (++tries >= 3) dead('network-repeat'); else say('error', code, '', true);
+      r.onerror=function (g) {
+        if (stopped || r!==rec)return;
+        var code=g?.error||'unknown';
+        if (code==='no-speech' || code==='aborted')return;
+        if (FATAL.includes(code)) { end(code,true);return; }
+        if (++tries>=3)end('network-repeat',true);
+        else say('error',code,'',true);
       };
-      rec.onend = function () {
-        if (stopped) { say('ended'); return; }
-        if (!continuous) { stopped = true; say('ended'); return; }
-        setTimeout(start, tries ? Math.min(2000, 400 * Math.pow(2, tries - 1)) : 60);   // 瀏覽器會自己斷線：安靜地重開
+      r.onend=function () {
+        if (r!==rec)return;
+        clearTimeout(wd);detach(r);rec=null;
+        if (stopped || !continuous) { end();return; }
+        retry=setTimeout(start,tries?Math.min(2000,400*Math.pow(2,tries-1)):60);
       };
-      try { sessionForMic(); rec.start(); } catch (e) { if (!ok) dead('no-start'); }
+      wd=setTimeout(function () { if (rec===r && !stopped)end('no-start',true); },4500);
+      try { sessionForMic();r.start(); }catch (_) { end('no-start',true); }
     }
-    wd = setTimeout(function () { if (!ok && !stopped) dead('no-start'); }, 4500);
+    function finish() {
+      if (stopped)return;
+      stopped=true;
+      clearTimeout(wd);clearTimeout(retry);
+      if (!rec) { end();return; }
+      // stop() allows one final transcript. abort() always discards it.
+      wd=setTimeout(abort,2500);
+      try { rec.stop(); }catch (_) { abort(); }
+    }
+    finish.abort=abort;
     start();
-    return function () { if (stopped) return; stopped = true; clearTimeout(wd); try { rec.stop(); } catch (e) { say('ended'); } };
+    return finish;
   }
 
   // ---------- 自動選擇：挑最好的方式；真的不能用就安靜地換另一種 ----------
   var SWITCHABLE = ['service-not-allowed', 'no-start', 'network-repeat', 'language-not-supported', 'unsupported', 'cloud-key', 'cloud-quota', 'cloud-fail'];
   function auto(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
+    var stamp=session,retry=0;
     var cloudOk = (HAS_REC || HAS_PCM) && configured() && mode() !== 'browser', brOk = HAS_SR && mode() !== 'cloud';
     var order = use() ? ['cloud', 'browser'] : ['browser', 'cloud'];
     order = order.filter(function (k) { return k === 'cloud' ? cloudOk : brOk; });
     var idx = 0, stopFn = null, stopped = false, reported = false;
-    function report(code, raw) { if (reported) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
+    function report(code, raw) { if (reported || stopped || stamp!==session) return; reported = true; status('error', code, raw); if (opts.onError) try { opts.onError(code); } catch (e) { /* 略過 */ } }
     function run() {
-      if (stopped) return;
+      if (stopped || stamp!==session) return;
       var kind = order[idx];
       var st = function (state, err, raw, soft) {
-        if (stopped && state !== 'ended') return;
+        if (stamp!==session || stopped && state !== 'ended') return;
         if (state === 'error' && !soft) {
-          if (SWITCHABLE.indexOf(err) >= 0 && idx + 1 < order.length && !stopped) { idx++; try { console.warn('[stt] ' + kind + ' → ' + order[idx] + '（' + err + '）'); } catch (e) { /* 略過 */ } setTimeout(run, 0); return; }
+          if (SWITCHABLE.indexOf(err) >= 0 && idx + 1 < order.length && !stopped) { idx++; try { console.warn('[stt] ' + kind + ' → ' + order[idx] + '（' + err + '）'); } catch (e) { /* 略過 */ } retry=setTimeout(run, 0); return; }
           report(err, raw); return;
         }
         if (state === 'error') { try { document.dispatchEvent(new CustomEvent('yw-asr-status', { detail: { state: 'error', error: err, soft: true, engine: kind } })); } catch (e) { /* 略過 */ } return; }
@@ -724,10 +914,19 @@
       };
       stopFn = (kind === 'cloud' ? listen : listenBrowser)(onFinal, onInterim, continuous, { status: st, hints: opts.hints, pri: opts.pri });
     }
-    if (!order.length) { setTimeout(function () { report('unsupported'); }, 0); return function () {}; }
-    run();
-    var off = function () { if (stopped) return; stopped = true; try { if (stopFn) stopFn(); } catch (e) { /* 略過 */ } };
-    off.abort = function () { if (stopped) return; if (!stopFn || !stopFn.abort) return off(); stopped = true; stopFn.abort(); };
+    if (!order.length)retry=setTimeout(function () { report('unsupported'); },0);
+    else run();
+    var off=function () {
+      if (stopped)return;
+      stopped=true;clearTimeout(retry);
+      try { if (stopFn)stopFn(); }catch (_) {}
+    };
+    off.abort=function () {
+      clearTimeout(retry);
+      if (!stopFn?.abort)return off();
+      stopped=true;
+      stopFn.abort();
+    };
     return off;
   }
 
@@ -735,16 +934,19 @@
   function record(opts) {
     opts = opts || {};
     // 每筆錄音只持有一個麥克風使用權。取消、正常停止和失敗只歸還一次。
-    var controller = new AbortController(), released = false, finishing = null;
+    var stamp=session,controller = new AbortController(), released = false, finishing = null;
+    var untrack=lease(cancel);
     function release() {
       if (released) return;
-      released = true; closeMic(); status('ended');
+      released = true; closeMic(stamp); status('ended');
     }
     var ready = openMic().then(function () {
       if (controller.signal.aborted) { release(); return null; }
       try { var rec = recorder(); status('listening'); return rec; }
       catch (e) { release(); throw e; }
     });
+    ready.catch(untrack);
+    function cancel() { controller.abort();finish().catch(function () {}); }
     function finish() {
       if (!finishing) finishing = ready.then(function (r) {
         if (!r) return '';
@@ -756,129 +958,199 @@
           try { h = typeof opts.hints === 'function' ? opts.hints() : opts.hints; } catch (e) { h = null; }
           return transcribe(b, { signal: controller.signal, hints: h, pri: opts.pri });
         });
-      });
+      }).catch(function (err) {
+        if (controller.signal.aborted)return '';
+        throw err;
+      }).finally(untrack);
       return finishing;
     }
     return {
       ready: ready, level: rms, stop: finish,
-      cancel: function () { controller.abort(); finish().catch(function () {}); }
+      cancel: cancel
     };
   }
 
   // ---------- 聊天語音的原聲 ----------
   // 錄一份壓縮過的（約 32kbps，最長 10 分鐘）。開不起來就回 null，不影響辨識
-  function clipOf(src, own) {
-    var mt = mimeType(), r = null, chunks = [], cutOff = false, asked = false, t0 = 0, t1 = 0, timer = 0;
-    function off() { clearTimeout(timer); if (own) src.getTracks().forEach(function (t) { try { t.stop(); } catch (e) { /* 略過 */ } }); }
+  function clipOf(src,own,onEnd) {
+    var mt=mimeType(),r,chunks=[],cut=false,asked=false,discard=false,closed=false;
+    var began=0,at=0,timer=0,watch=0,result,resolve;
+    var ended=new Promise(function (ok) { resolve=ok; });
+    function end(force) {
+      if (closed)return;
+      closed=true;cut=!!force || !asked;
+      at=at || performance.now();
+      clearTimeout(timer);clearTimeout(watch);
+      if (r)r.onstop=r.onerror=r.ondataavailable=null;
+      if (own)src.getTracks().forEach(function (track) { try { track.stop(); }catch (_) {} });
+      resolve();
+      if(onEnd)onEnd();
+    }
+    function halt() {
+      if (asked || closed)return;
+      asked=true;at=performance.now();
+      watch=setTimeout(function () { end(true); },2500);
+      try { if (r.state!=='inactive')r.stop(); }catch (_) { end(true); }
+    }
+    function stop() {
+      halt();
+      if (!result)result=ended.then(function () {
+        if (discard)return null;
+        var blob=new Blob(chunks,{type:(r.mimeType || mt || 'audio/webm').split(';')[0]});
+        chunks=[];
+        return blob.size>600 ? {blob:blob,secs:Math.max(0,at-began)/1000,cut:cut} : null;
+      });
+      return result;
+    }
     try {
-      r = new MediaRecorder(src, mt ? { mimeType: mt, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
-      r.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-    } catch (e) { off(); return null; }
-    var done = new Promise(function (res) {
-      r.onstop = r.onerror = function () { r.onstop = r.onerror = null; if (!asked) cutOff = true; if (!t1) t1 = performance.now(); off(); res(); };
-    });
-    try { r.start(1000); t0 = performance.now(); } catch (e) { off(); return null; }
-    timer = setTimeout(function () { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } }, 600000);
-    // 有的裝置停了也不通知：最多等 2.5 秒，不能讓那句話卡著送不出去（這時最後一段可能不完整，照 cut 處理）
-    function halt() { if (r.state !== 'inactive') { asked = true; t1 = performance.now(); try { r.stop(); } catch (e) { /* 略過 */ } } return Promise.race([done, new Promise(function (res) { setTimeout(function () { if (r.onstop) { cutOff = true; off(); } res(); }, 2500); })]); }
+      r=new MediaRecorder(src,mt?{mimeType:mt,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000});
+      r.ondataavailable=function (e) { if (!discard && e.data?.size)chunks.push(e.data); };
+      r.onstop=function () { end(false); };r.onerror=function () { end(true); };
+      began=performance.now();
+      r.start(1000);
+    } catch (_) { end(true);return null; }
+    if (!closed)timer=setTimeout(halt,600000);
     return {
-      get alive() { return r.state === 'recording'; },
-      // cut＝錄到一半被系統停掉，不是完整的一段
-      stop: function () { return halt().then(function () { var b = new Blob(chunks, { type: (r.mimeType || mt || 'audio/webm').split(';')[0] }); return b.size > 600 ? { blob: b, secs: (t1 - t0) / 1000, cut: cutOff } : null; }); },
-      cancel: function () { halt(); chunks = []; }
+      get alive() { return !closed && r.state==='recording'; },
+      stop:stop,
+      cancel:function () { discard=true;chunks=[];halt();end(true); }
     };
   }
   // 跟著辨識一起錄：等辨識那邊把麥克風開好就接上，不會多開一條。
   // iPhone 用同一條軌（複製出來的軌常常沒有聲音）；其他裝置用複製的，辨識中途停掉時還能繼續錄
   function tap() {
-    var c = null, n = 0, gone = false, t = setInterval(function () {
-      if (gone || ++n > 250) { clearInterval(t); return; }
-      if (!stream || !stream.active) return;
+    var stamp=session,c=null,n=0,gone=false,release=lease(cancel);
+    var t=setInterval(function () {
+      if (gone || ++n>250 || stamp!==session) { cancel();return; }
+      if (!stream || !stream.active)return;
       clearInterval(t);
-      var s = stream, own = false;
-      if (!IOS) try { s = stream.clone(); own = true; } catch (e) { s = stream; }
-      c = clipOf(s, own);
-    }, 40);
+      var s=stream,own=false;
+      if (!IOS)try { s=stream.clone();own=true; }catch (_) { s=stream; }
+      c=clipOf(s,own,release);
+    },40);
+    function cancel() { gone=true;release();clearInterval(t);if (c)c.cancel(); }
     return {
-      get alive() { return !!(c && c.alive); },
-      stop: function () { gone = true; clearInterval(t); return c ? c.stop() : Promise.resolve(null); },
-      cancel: function () { gone = true; clearInterval(t); if (c) c.cancel(); }
+      get alive() { return !!c?.alive; },
+      stop:function () {
+        clearInterval(t);
+        if (!c || gone || stamp!==session) { release();return Promise.resolve(null); }
+        return c.stop().then(function (v) { return stamp===session && !gone?v:null; });
+      },
+      cancel:cancel
     };
   }
-  // 只錄音，不辨識。quiet＝旁邊還有瀏覽器的辨識在聽，狀態由那邊說
   function capture(opts) {
-    var quiet = !!(opts && opts.quiet), c = null, gone = false, freed = false;
-    function free() { if (freed) return; freed = true; closeMic(); if (!quiet) status('ended'); }
-    var ready = openMic().then(function (s) {
-      if (gone) { free(); return false; }
-      c = clipOf(s, false);
-      if (!c) { free(); throw new Error('錄音沒有開始'); }
-      if (!quiet) status('listening');
+    var stamp=session,quiet=!!opts?.quiet,c=null,gone=false,freed=false,result;
+    var release=lease(cancel);
+    function free() {
+      if (freed)return;
+      freed=true;release();closeMic(stamp);
+      if (!quiet && stamp===session)status('ended');
+    }
+    function cancel() { gone=true;release();if (c)c.cancel(); }
+    var ready=openMic().then(function (s) {
+      if (gone || stamp!==session) { free();return false; }
+      c=clipOf(s,false,free);
+      if (!c)throw new Error('錄音沒有開始');
+      if (!quiet)status('listening');
       return true;
     });
-    ready.catch(function () { /* 由呼叫的地方處理 */ });
+    ready.catch(release);
     return {
-      ready: ready, level: rms,
-      get alive() { return !!(c && c.alive); },
-      stop: function () { return ready.then(function () { return c ? c.stop() : null; }, function () { return null; }).then(function (r) { if (c) free(); return r; }); },
-      cancel: function () { gone = true; if (c) { c.cancel(); free(); } }
+      ready:ready,level:rms,
+      get alive() { return !!c?.alive; },
+      stop:function () {
+        if (!result)result=ready.then(function () { return c?c.stop():null; },function () { return null; })
+          .then(function (v) { return stamp===session && !gone?v:null; });
+        return result;
+      },
+      cancel:cancel
     };
   }
 
   // ---------- 按住說話（聊天）：跟通話同一套斷句，邊說邊出字；放開只等最後一段 ----------
   // o：hints、pri（預設 1）、onText(段落陣列, '…'＝正在說)、onError(code)＝需要使用者處理、收音已經停了的錯誤（麥克風權限、金鑰…）。
-  // 分段辨識失敗不會走 onError：按住期間照常收音，放開時整段重新辨識（listen 的 soft 模式）
-  var RECOVER = { network: 1, interrupted: 1, 'cloud-fail': 1, 'cloud-quota': 1 };
+  // A press has one completion promise, even when pointerup, touchend and
+  // a closing sheet all arrive in the same frame.
   function dictate(o) {
-    o = o || {};
-    var parts = [], cur = '', failed = 0, fatal = '', gone = false, kept = [], pri = o.pri === 0 || o.pri === 2 ? o.pri : 1;
-    function emit() { if (!gone && o.onText) try { o.onText(parts.slice(), cur); } catch (e) { /* 略過 */ } }
-    function hl() { try { return typeof o.hints === 'function' ? o.hints() : o.hints; } catch (e) { return null; } }
-    var st = function (state, err, raw, soft) {
-      status(state, err, raw, soft);
-      if (state !== 'error') return;
-      // 某一段沒辨識成功（network、cloud-fail、cloud-quota）：放開時用整段重新辨識。
-      // 收音被系統打斷（interrupted）不算：沒說完的那一段已經從整段錄音裡丟掉，其他段都辨識好了，不必重付一次
-      if (soft) { if (err !== 'interrupted') failed++; return; }
-      fatal = err || 'unknown';
-      if (!gone && o.onError) try { o.onError(fatal); } catch (e) { /* 略過 */ }
-    };
-    var fn = listen(function (t) { parts.push(t); cur = ''; emit(); }, function (t) { var nx = t === '…' ? '…' : ''; if (nx !== cur) { cur = nx; emit(); } }, true, { status: st, hints: o.hints, pri: pri, keep: kept, soft: true });
-    function oops(code, msg) { var er = new Error(msg || code); er.code = code; er.parts = parts.slice(); return er; }
-    return {
-      level: function () { return rms(); },
-      audio: function () { return fn.audio ? fn.audio() : null; },   // 整段錄音（WAV），給不能用 MediaRecorder 的裝置留原聲
-      get parts() { return parts.slice(); },
-      stop: function () {
-        if (gone) return Promise.resolve({ parts: [], redo: false });
+    o=o||{};
+    var stamp=session,parts=[],cur='',failed=false,fatal='',gone=false,kept=[],pri=o.pri===0||o.pri===2?o.pri:1;
+    var ctrl=new AbortController(),finishing,skipRedo=false,finished=false;
+    function emit() { if (!gone && o.onText)try { o.onText(parts.slice(),cur); }catch (_) {} }
+    function report(state,err,raw,soft,canRetry) {
+      if (gone)return;
+      status(state,err,raw,soft);
+      if (state!=='error')return;
+      if (soft) {
+        if (err==='interrupted')return;
+        failed=true;
+        if (!canRetry)skipRedo=err||'partial';
+        return;
+      }
+      fatal=err||'unknown';
+      if (o.onError)try { o.onError(fatal); }catch (_) {}
+    }
+    var fn=listen(function (t) {
+      if (gone)return;
+      parts.push(t);cur='';emit();
+    },function (t) {
+      var nx=t==='…'?'…':'';
+      if (!gone && nx!==cur) { cur=nx;emit(); }
+    },true,{status:report,hints:o.hints,pri:pri,keep:kept,soft:true});
+    var release=lease(cancel);
+    function oops(code,msg) {
+      var er=new Error(msg||code);
+      er.code=code;er.parts=parts.slice();
+      return er;
+    }
+    function empty() { return {parts:[],redo:false,cancelled:true}; }
+    function cancel() {
+      if (finished || ctrl.signal.aborted)return;
+      gone=true;release();
+      parts.length=0;kept.length=0;
+      ctrl.abort();
+      fn.abort();
+    }
+    async function finish() {
+      if (ctrl.signal.aborted)return empty();
+      try {
         fn();
-        var late = new Promise(function (r) { setTimeout(function () { r('late'); }, 12000); });
-        return Promise.race([fn.idle(), late]).then(function (why) {
-          gone = true;
-          if (why === 'late') failed++;
-          if (!failed && !fatal) return { parts: parts.slice(), redo: false };
-          if (fatal && !RECOVER[fatal]) throw oops(fatal);
-          var wav = fn.audio();
-          if (!wav) throw oops(fatal || 'partial');
-          var limit = new Promise(function (r, j) { setTimeout(function () { j(oops('cloud-fail', '整段重新辨識逾時')); }, 20000); });
-          return Promise.race([transcribe(wav, { hints: hl(), pri: pri, secs: kept.length * FR / 16000 }), limit]).then(function (t) {
-            t = cleanFinal(t);
-            return { parts: t ? [t] : [], redo: true };
-          }, function (e) {
-            if (e && e.code && e.parts) throw e;
-            var m = String(e && e.message || '');
-            throw oops(/\b40[13]\b/.test(m) ? 'cloud-key' : /\b(402|429)\b|quota|額度/i.test(m) ? 'cloud-quota' : 'cloud-fail', m);
-          });
-        });
-      },
-      cancel: function () { if (gone) return; gone = true; try { fn.abort(); } catch (e) { /* 略過 */ } }
+        await waitFor(fn.idle(),ctrl.signal,12000,function () { return oops('network','分段聽寫逾時'); });
+        if (ctrl.signal.aborted)return empty();
+        gone=true;
+        if (fatal || skipRedo)throw oops(fatal||skipRedo);
+        if (!failed)return {parts:parts.slice(),redo:false};
+        var wav=fn.audio();
+        if (!wav)throw oops('partial');
+        var text=cleanFinal(await waitFor(transcribe(wav,{signal:ctrl.signal,hints:o.hints,pri:pri,secs:kept.length*FR/16000}),
+          ctrl.signal,20000,function () { return oops('cloud-fail','整段重新辨識逾時'); }));
+        if (ctrl.signal.aborted)return empty();
+        if (!text && parts.length)throw oops('partial');
+        return {parts:text?[text]:[],redo:true};
+      } catch (e) {
+        if (ctrl.signal.aborted)return empty();
+        gone=true;
+        // Stop unfinished segments as well as a possible full-clip retry.
+        ctrl.abort();fn.abort();
+        if (e?.parts)throw e;
+        var m=String(e?.message||'');
+        throw oops(/\b40[13]\b/.test(m)?'cloud-key':/\b(402|429)\b|quota|額度/i.test(m)?'cloud-quota':'cloud-fail',m);
+      } finally { finished=true;release(); }
+    }
+    return {
+      level:rms,
+      audio:function () { return fn.audio?fn.audio():null; },
+      get parts() { return stamp===session?parts.slice():[]; },
+      stop:function () { if (!finishing)finishing=finish();return finishing; },
+      cancel:cancel
     };
   }
 
   // ---------- 名字庫：每個入口都帶名字（角色名、她的稱呼、對話裡的專有名詞…）----------
-  var HC = {};
+  var HC = Object.create(null);
   function hintsFor(id, extra) {
     id = id ? String(id) : '';
+    var stamp=session;
     if (id) {
       var e = HC[id];
       if (!e || (Date.now() - e.at > 300000)) {
@@ -891,6 +1163,7 @@
       }
     }
     return function () {
+      if (stamp!==session)return [];
       var L = (id && HC[id] ? HC[id].list : []).slice(), x = null;
       try { x = typeof extra === 'function' ? extra() : extra; } catch (er) { x = null; }
       return Array.isArray(x) ? L.concat(x) : L;

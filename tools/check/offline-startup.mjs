@@ -12,7 +12,7 @@ const onDemand=['yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
 const viewers=['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
-const sound=['yw-voice-api.js','yw-moss-live.js'];
+const sound=['yw-voice-api.js','yw-moss-live.js','yw-stt.js','yw-audio.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
 const outdated='os/fx.css';
@@ -20,7 +20,7 @@ const stale=mode==='stale';
 const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
-  return (changed.includes(path) || mode==='voice' && (path===playback||path===sound[0]) ||
+  return (changed.includes(path) || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
     mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
 export function setup(source,previous=source){
@@ -139,6 +139,8 @@ export async function prepare(page,open,old,files){
   if(mode==='voice'){
     assert.ok(replacePlayback);
     assert.ok(replaceSound.includes(sound[0]));
+    assert.ok(replaceSound.includes('yw-stt.js'));
+    assert.ok(replaceSound.includes('yw-audio.js'));
   }
   if(mode==='inbox')assert.equal(replaceInbox.filter(path=>path.endsWith('.js')).length,3);
   return {mode,cached,files:known.length,replacePlayback,replaceSound,replaceInbox,replaceCity,replacePet,replaceViewers};
@@ -172,6 +174,7 @@ export async function verify(chat,files,audit){
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceOut?.speakLong),'function');
   assert.equal(await chat.evaluate(()=>typeof window.top.YWVoiceAPI?.builtinMap),'function');
+  assert.equal(await chat.evaluate(()=>typeof window.top.YWSTT?.dictate),'function');
   const report=await audit(files.paths.map(path=>'/'+path));
   assert.deepEqual(report.skipped,[]);
   assert.deepEqual(report.absent.slice().sort(),[...changed,...files.added].map(path=>'/'+path).sort());

@@ -95,6 +95,17 @@ try{
     (homeOnly||gestures.played.includes('call')),mode==='home',{timeout:10000})
   const after=await page.evaluate(()=>window.gestures)
   assert.equal(after.assigned,mode==='home'?0:1)
+  if(mode!=='home'){
+    assert.deepEqual(after.attempts.filter(k=>k==='call'),['call'])
+    await page.waitForFunction(()=>window.YWAudioUnlock?.callReady?.(__ywCallAud)&&!__ywCallAud.src)
+    assert.equal(await page.evaluate(()=>!!window.YWCall),false)
+    await page.evaluate(()=>import('./yw-call-monitor.js').then(()=>{YWCall.unlock()}))
+    await page.evaluate(simulate)
+    await page.keyboard.press('Tab')
+    const later=await page.evaluate(()=>window.gestures)
+    assert.equal(later.assigned,1)
+    assert.deepEqual(later.attempts.filter(k=>k==='call'),['call'])
+  }
   assert.deepEqual(errors,[])
   console.log('✓',mode,'automatic clicks',before.auto,'trusted gesture playback',after.played.join(','))
 }catch(error){

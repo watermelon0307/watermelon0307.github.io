@@ -145,7 +145,9 @@
   function unlock() {
     try {
       const a = player();
-      if (!unlocked && !cur && !F.playing && (a.paused || a.ended || !a.src)) {
+      const boot = window.YWAudioUnlock;
+      if (boot?.callReady?.(a)) unlocked = true;
+      if (!unlocked && !boot?.callPending?.(a) && !cur && !F.playing && (a.paused || a.ended || !a.src)) {
         a.muted = false;
         const warmup = silentUrl();
         // 同一次觸碰會帶來 pointerup、touchend 與 click，重試時沿用已載入的音訊。

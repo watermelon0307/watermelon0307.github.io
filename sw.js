@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1854-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1855-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -212,9 +212,9 @@ const ANGEL_BUNDLE = [
 // 換版前就要備好程式，不能等到下次連網。音檔及角色資料不在此清單。
 const VOICE_OUTPUT = "yw-voice-out.js";
 // A returning browser may open its previously used voice settings as
-// soon as the worker activates. The two shared scripts have startup
+// soon as the worker activates. The shared scripts have startup
 // digests. Never re-download identical copies or carry old code forward.
-const VOICE_CORE = ["yw-voice-api.js","yw-moss-live.js"];
+const VOICE_CORE = ["yw-voice-api.js","yw-moss-live.js","yw-stt.js","yw-audio.js"];
 const VOICE_SETTINGS = ["os/Voice.html","os/voice.js","os/voice.css",
   "os/voice-pick.js","os/voice-pick.css","os/voice-lib.js"];
 // A shared skin only needs the reader. Wallpaper playback does not start
@@ -705,7 +705,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1854-recore";
+const STARTUP_VERSION = "2026-12-28-v1855-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -720,12 +720,12 @@ const STARTUP_COPIES = [
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"d7d6db7458b5b03519525fb4e4e964e745b414d4cb967240ad117235ce866a76"],
   ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
-  ["yw-audio.js",46319,"1f1f05a612ee6c8e299473993c9908d51e5b3eed1b5dd298c35cefa5e47c089e"],
+  ["yw-audio.js",47610,"76f95e3b12b441cac0845e82c850a0aac6beeec2a297ade42b7e790537b2a829"],
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
   ["yw-call-monitor.css",15392,"73072d15fcd4335978b86cf59e5bd99e2af70d7e58c6023d53797b5771f0c8bd"],
-  ["yw-call-monitor.js",102905,"5a4670c124230a090aa9815e1c605a64ca7ede2741c3a79eab8fbf5265ea8723"],
+  ["yw-call-monitor.js",103022,"5c37a69ef086fa1172e0bf5d2f824949fb856477ff7f5058479138f605929f91"],
   ["yw-call-turn.js",25752,"4cc4baf6372f9e76ad1bf4e09be22551a576fccf8f37370f61e3f282e284c908"],
   ["yw-say.js",33508,"7683aa90b7c12dd20f24e7f730eb1b320daf6223028721c70cca7749cce0827d"],
   ["yw-call-extras.css",8268,"fab65f5448c6a82fd39adec0fc5cdfa64c3f6129c70ad200f8bd60ac81ab0942"],
@@ -733,7 +733,7 @@ const STARTUP_COPIES = [
   ["yw-sing.css",19445,"e457d682d9ede1d617cf2d3bfd3707b39b5bbf5d919f2a2560ab7293fed502c9"],
   ["yw-sing.js",93025,"95134ad2fa5ca591711b5dbd8635c3a67715e5d95c0a805f4841ee4b3e44ce24"],
   ["yw-singlab-api.js",9118,"b5970ddc205706320940fcd4ed4d7101b920fdd637bfceef3ace9247ef5f3247"],
-  ["yw-stt.js",69709,"788f3e32566233e09b820bd9e99e08b609b7e9a44eca8e77a43cc139815dd039"],
+  ["yw-stt.js",76278,"b1ecbd4626705e7730a175e373fd7ce57a8c5327b7df40e9be6546164207696e"],
   ["yw-voice-api.js",32897,"053972c1a1f249c13eb7d08e5c0156e3e7621575fae3a0f20365ede6aa75710c"],
   ["yw-voice-out.js",57514,"ab3fa11530f19aa0844d930e3b2c54df9b4ad9d24aee550ba25eb0935974156b"],
   ["os/fonts/cormorant-garamond-300.woff2",21908,"8973d65ce70fb03cee5788acbcc36bc9e74bda2227bbef99f26c826514cc79f7"],

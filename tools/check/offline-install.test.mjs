@@ -383,7 +383,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(['os/wx-themes.js','yw-voice-out.js','yw-voice-api.js','yw-moss-live.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
+    if(['os/wx-themes.js','yw-voice-out.js','yw-voice-api.js','yw-moss-live.js','yw-stt.js','yw-audio.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
@@ -1203,7 +1203,7 @@ async function testStartup(){
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]==='os/pet.js')),['os/pet.js']);
     assert.ok(excluded.delete(scope+'os/pet.js'));
     // The boot programs are optional until their user-facing entries were opened.
-    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-moss-live.js','yw-voice-api.js','yw-voice-out.js']);
+    assert.deepEqual(keys.filter(path=>excluded.has(scope+path)).sort(),['os/char-alts.js','os/ja-reading.js','os/vn.js','os/wx-themes.js','theme-studio/bootstrap.mjs','yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js','yw-voice-out.js']);
     for(const path of ['os/ja-reading.js','os/vn.js']){
       assert.ok(!REOPEN.includes(scope+path));
       assert.ok(APP_REOPEN.find(b=>b[0]===groups).includes(path));
@@ -1221,7 +1221,7 @@ async function testStartup(){
     assert.ok(APP_REOPEN.find(b=>b[0]===angel).includes('yw-voice-out.js'));
     excluded.delete(scope+'yw-voice-out.js');
     const voice=APP_REOPEN.find(b=>b[0]==='os/Voice.html');
-    for (const path of ['yw-moss-live.js','yw-voice-api.js']){
+    for (const path of ['yw-audio.js','yw-moss-live.js','yw-stt.js','yw-voice-api.js']){
       assert.ok(voice.includes(path)&&!REOPEN.includes(scope+path));
       excluded.delete(scope+path);
     }
