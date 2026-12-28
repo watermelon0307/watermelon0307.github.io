@@ -33,6 +33,8 @@
     // 頁面名稱只查白名單。帳戶、帳本編號和查詢字串不進入檔案網址。
     var page = location.hash.split('?')[0].split('/')[2] || '';
     var files = d.hasAttribute('data-money') ? [] : ['module.mjs','view.mjs','style.css'];
+    // 共用畫面的直接相依項。瀏覽器不一定會沿著 modulepreload 找到下一層。
+    files.push('data.mjs','home.mjs','form.mjs','capture.mjs');
     var detail = new Map([
       ['library','report-gallery'],['map','places'],['widgets','widget-gallery'],['usage','wallet-usage'],
       ['invoices','vouchers'],['giftcard','vouchers'],['bills','planned'],['income','planned'],

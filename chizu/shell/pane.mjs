@@ -69,7 +69,7 @@ export function Pane({ hash, id = 'main', onHash }) {
   let body;
   if (off) body = html`<div class="cz-page"><${Empty} icon=${m.icon} title=${`「${m.name}」目前收起來了`} text="資料都還在，打開就能接著用。" action=${html`<${Btn} kind="primary" onClick=${() => setOn(m.id, true)}>打開「${m.name}」</${Btn}>`} /></div>`;
   else if (err) body = html`<${Unavailable} retry=${() => again(n => n + 1)} />`;
-  else if (!m && !booting.value && canRetryModule(r.id)) body = html`<${Unavailable} id=${r.id} />`;
+  else if (!m && canRetryModule(r.id)) body = html`<${Unavailable} id=${r.id} />`;
   else if (!m && !booting.value) body = html`<div class="cz-page"><${Empty} icon="compass" title="沒有這一頁" text="網址可能打錯，或這個功能已經移走了。" action=${html`<${Btn} onClick=${() => pane.go(HOME)}>回今日</${Btn}>`} /></div>`;
   else if (ready) body = html`<${Guard} key=${r.id} name=${m.name}><${View} path=${r.path} query=${r.query} hash=${r.hash} pane=${pane} /></${Guard}>`;
   else if (r.id === 'ledger') body = html`<div class="le-start" role="status">正在開啟小金庫</div>`;

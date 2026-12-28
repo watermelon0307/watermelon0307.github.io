@@ -12,8 +12,8 @@ export const LIST = [
   'countdown', 'post', 'memo', 'album', 'fonts', 'assets', 'prompts', 'recorder', 'subtitles', 'lamp', 'bookmarks', 'contacts', 'events', 'idcards', 'receipts', 'subs', 'wishes', 'keepsake', 'wallcal', 'bottle', 'mood', 'decide', 'noise', 'dashboards', 'thinking', 'lexicon', 'flowroom',
   'apps', 'me', 'settings', 'themes', 'sync', 'history', 'trash', 'store', 'templates', 'mascot', 'dev'
 ];
-// 每個入口還會載入相依檔案。保留網路空間給畫面、字型與使用者當下的操作。
-const MAX_LOADING = 8;
+// 每個入口還會載入相依檔案。先保留空間給當前頁面，等它註冊才擴大背景下載。
+const INITIAL_LOADING = 8, MAX_LOADING = 24;
 const interrupted = new Map();
 export const canRetryModule = id => interrupted.has(id) && !modules.has(id);
 export const failedDownload = e => e instanceof TypeError &&
@@ -28,8 +28,11 @@ function finalize(list) {
   regSig.value = regSig.peek() + 1;
 }
 
-// 各模組獨立啟動。即使頁面已經能操作，背景匯入仍可能因離線或換頁而中斷。
+// 手動重試可能早於背景下載完成。同一個模組只啟動一次，避免重複安裝提醒與計時器。
+const started = new WeakSet();
 export async function boot(m) {
+  if (started.has(m)) return;
+  started.add(m);
   try { await m.onBoot?.(); }
   catch (e) { console.error('模組開機出錯', m.id, e); }
 }
@@ -48,6 +51,8 @@ async function register(id) {
       }
     }
     interrupted.set(id, {tries:1});
+    // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
+    regSig.value = regSig.peek() + 1;
     throw error;
   }
 }
@@ -71,6 +76,8 @@ export function retryModule(id) {
 
 export async function loadModules(list = LIST, current) {
   const pending = [...list], bad = [];
+  const pool = count => Promise.all(Array.from({length: Math.min(count, pending.length)}, worker));
+  let extra;
   async function worker() {
     while (pending.length) {
       // 開機途中換頁時，下一個空位留給剛打開的工具。
@@ -80,9 +87,14 @@ export async function loadModules(list = LIST, current) {
       if (interrupted.has(id)) { bad.push(id); continue; }
       try { await register(id); }
       catch (e) { console.error(`模組「${id}」沒有載入`, e); bad.push(id); }
+      // 不暫停第一批。即使目標一直在等待，仍可換到另一個工具。
+      if (!extra && pending.length && modules.has(current?.()) && bad.every(name => modules.has(name))) {
+        extra = pool(MAX_LOADING - INITIAL_LOADING);
+      }
     }
   }
-  await Promise.all(Array.from({length: Math.min(pending.length, MAX_LOADING)}, worker));
+  await pool(INITIAL_LOADING);
+  if (extra) await extra;
   finalize(list);
   return bad;
 }

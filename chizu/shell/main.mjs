@@ -40,11 +40,14 @@ effect(() => {
   if (walletPrepared || route.value.id !== 'ledger') return;
   walletPrepared = true;
   loadCSS(new URL('../modules/ledger/style.css', import.meta.url).href);
-  if (modules.has('ledger') || document.documentElement.hasAttribute('data-ledger-launch')) return;
-  const link = document.createElement('link');
-  link.rel = 'modulepreload';
-  link.href = new URL('../modules/ledger/view.mjs', import.meta.url).href;
-  document.head.append(link);
+  if (document.documentElement.hasAttribute('data-ledger-launch')) return;
+  // 這幾個檔案都是 view 的直接相依項，提早排入同一輪下載。文字辨識和分頁仍按需載入。
+  for (const name of ['view','data','home','form','capture']) {
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = new URL(`../modules/ledger/${name}.mjs`, import.meta.url).href;
+    document.head.append(link);
+  }
 });
 await loadLang();
 const root = document.getElementById('app');
@@ -73,10 +76,9 @@ window.frameElement?.dispatchEvent(new Event('chizu-ready'));
 
 // 獨立錢包和餘溫捷徑都先掛好寫入保護、鎖定與異動紀錄，再讓使用者操作。
 // 其他模組仍照常註冊，保持跨工具選擇器和提醒可用。兩階段共用同一份模組，只開機一次。
-let first;
 if (route.peek().id === 'ledger') {
   await loadModules(['ledger']);
-  first = modules.get('ledger');
+  const first = modules.get('ledger');
   if (first) {
     boot(first);
     try { await loadView(first.id); } catch { /* Pane 提供頁面載入失敗與重試。 */ }
@@ -114,7 +116,7 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
 await loadModules(LIST, () => route.peek().id); booting.value = false;
-for (const m of modules.values()) if (m !== first) boot(m);
+for (const m of modules.values()) boot(m);
 startReminders();
 
 // 從外面進來：分享、用芝芝開啟檔案、主畫面捷徑

@@ -3,7 +3,7 @@
 import { html, useState } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
-import { titleOf, routeOf, iconOf, runTool, tools, modules, isOn } from '../../core/registry.mjs';
+import { titleOf, routeOf, iconOf, canSearchLocally, runTool, tools, modules, isOn } from '../../core/registry.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { today, addDays, weekOf, WEEK, toDate, timeOf, fmtAgo, fmtDuration, fmtRelDay, nowISO, hm, dateOf, weekday } from '../../core/time.mjs';
 import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn } from '../../core/agenda.mjs';
@@ -114,7 +114,7 @@ export function done({ size }) {
 }
 done.line = () => { const n = tasksOn().done.length; return { text: n ? `${n} 件` : '還沒有勾掉的事', to: '#/tasks?view=done', blank: !n }; };
 export function pins({ size }) {
-  const objs = store.everything().filter((o) => o.pinned && !o.secret && routeOf(o)).slice(0, { s: 4, m: 8, l: 14 }[size]), mods = settings.get('apps.recent', ['notes', 'calendar', 'canvas', 'focus']).map((id) => modules.get(id)).filter((m) => m && isOn(m.id) && m.id !== 'today').slice(0, Math.max(0, { s: 4, m: 8, l: 14 }[size] - objs.length));
+  const objs = store.everything().filter((o) => o.pinned && canSearchLocally(o) && routeOf(o)).slice(0, { s: 4, m: 8, l: 14 }[size]), mods = settings.get('apps.recent', ['notes', 'calendar', 'canvas', 'focus']).map((id) => modules.get(id)).filter((m) => m && isOn(m.id) && m.id !== 'today').slice(0, Math.max(0, { s: 4, m: 8, l: 14 }[size] - objs.length));
   return html`<${Box} title="捷徑" to="#/apps"><div class="pn">${objs.map((o) => html`<${Go} key=${o.id} to=${routeOf(o)}><${Icon} n=${iconOf(o)} /><span>${titleOf(o)}</span></${Go}>`)}${mods.map((m) => html`<${Go} key=${m.id} to=${'#/' + m.id}><${Icon} n=${m.icon} /><span>${m.name}</span></${Go}>`)}</div></${Box}>`;
 }
 

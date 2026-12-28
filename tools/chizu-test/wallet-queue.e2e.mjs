@@ -10,13 +10,17 @@ await withBrowser(async ({browser, url}) => {
   p.setDefaultTimeout(60000);
   const errors = [], ids = [], attempts = new Map();
   p.on('pageerror', e => errors.push(e.message));
-  let release, first;
+  let release, first, resume;
+  const background = new Promise(resolve => { resume = resolve; });
   const rest = new Promise(resolve => { release = resolve; });
   const firstSlot = new Promise(resolve => { first = resolve; });
   const entry = /\/chizu\/modules\/([\w-]+)\/module\.mjs$/;
+  p.on('request', req => {
+    const hit = new URL(req.url()).pathname.match(entry);
+    if (hit) ids.push(hit[1]);
+  });
   await p.route(u => entry.test(u.pathname), async r => {
     const u = new URL(r.request().url()), id = u.pathname.match(entry)[1];
-    ids.push(id);
     attempts.set(id, (attempts.get(id) || 0) + 1);
     if (id === 'me') await firstSlot;
     else if (id !== 'ledger') await rest;
@@ -40,12 +44,21 @@ await withBrowser(async ({browser, url}) => {
     console.log('暫停第一批工具時已發出', ids.length, '個入口請求');
     assert.ok(ids.length === 8 && ids.includes('me'), ids.join(','));
     assert.ok(!ids.includes('ledger'));
+    const deps = await p.locator('head link[rel="modulepreload"][href*="/ledger/"]').evaluateAll(
+      links => links.map(link => new URL(link.href).pathname.split('/').at(-1))
+    );
+    assert.deepEqual(deps.sort(), ['capture.mjs','data.mjs','form.mjs','home.mjs','view.mjs']);
     const next = p.waitForRequest('**/modules/ledger/module.mjs');
+    // 已放行的只有「我的」與「起司錢包」。其餘入口繼續擋住，直接驗證並行數量。
+    let later = 0;
+    const filled = p.waitForRequest(req => entry.test(new URL(req.url()).pathname) && ++later === 18);
     first();
     await next;
     const draft = p.getByLabel('記一筆，用一句話', {exact:true});
     await draft.fill('晚餐 240');
+    await filled;
     assert.equal(ids.indexOf('ledger'), 8);
+    assert.equal(ids.length - 2, 24);
     assert.equal(await p.locator('html[data-ready]').count(), 0);
     release();
     await p.locator('html[data-ready]').waitFor({state:'attached'});
@@ -79,8 +92,18 @@ await withBrowser(async ({browser, url}) => {
 
     // 連續中斷時停下來，使用者重試才重新請求。保留原分頁，不重新載入整個應用。
     const fresh = await ctx.newPage(), attempts2 = [];
+    const common = ['data','form','home','capture','view'].map(f => '/chizu/modules/ledger/' + f + '.mjs');
+    const requestedCommon = [];
+    fresh.on('request', req => {
+      const path = new URL(req.url()).pathname;
+      if (common.includes(path)) requestedCommon.push(path);
+    });
     fresh.setDefaultTimeout(60000);
     fresh.on('pageerror', e => errors.push(e.message));
+    await fresh.route(u => entry.test(u.pathname) && !u.pathname.endsWith('/ledger/module.mjs'), async r => {
+      await background;
+      return r.continue();
+    });
     await fresh.route(u => u.pathname.endsWith('/ledger/module.mjs'), r => {
       attempts2.push(new URL(r.request().url()).search);
       return attempts2.length <= 2
@@ -88,20 +111,42 @@ await withBrowser(async ({browser, url}) => {
         : r.continue();
     });
     await fresh.goto(url + '/chizu/money.html#/ledger', {waitUntil:'domcontentloaded'});
-    await fresh.locator('html[data-ready]').waitFor({state:'attached'});
     const again = fresh.getByRole('button', {name:'再試一次',exact:true});
     await again.waitFor();
+    assert.equal(await fresh.locator('html[data-ready]').count(), 0);
     assert.deepEqual(attempts2, ['', '?retry=1']);
     const before = await fresh.evaluate(() => performance.timeOrigin);
+    // 在註冊完成、實際啟動前計數。保留原本的啟動行為。
+    const probe = await fresh.evaluateHandle(async () => {
+      const {modules, regSig} = await import('/chizu/core/registry.mjs');
+      const result = {boots:0};
+      const off = regSig.subscribe(() => {
+        const wallet = modules.get('ledger');
+        if (!wallet) return;
+        off();
+        const run = wallet.onBoot;
+        wallet.onBoot = function (...args) { result.boots++; return run.apply(this, args); };
+      });
+      return result;
+    });
     await again.click();
     await fresh.locator('.le-wallet').waitFor();
+    const entryBox = fresh.getByLabel('記一筆，用一句話', {exact:true});
+    await entryBox.fill('車票 65');
+    assert.equal((await probe.jsonValue()).boots, 1);
+    resume();
+    await fresh.locator('html[data-ready]').waitFor({state:'attached'});
+    assert.equal((await probe.jsonValue()).boots, 1);
+    await probe.dispose();
+    assert.equal(await entryBox.inputValue(), '車票 65');
     assert.equal(await fresh.evaluate(() => performance.timeOrigin), before);
     assert.deepEqual(attempts2, ['', '?retry=1', '?retry=2']);
+    assert.deepEqual(requestedCommon.sort(), common.sort());
     assert.deepEqual(await fresh.evaluate(async () => [...(await import('/chizu/core/registry.mjs')).modules.keys()]), list);
     assert.deepEqual(errors, []);
     console.log('✓ 入口持續失敗時停止自動重試，手動重試同一分頁可用');
   } finally {
-    first(); release();
+    first(); release(); resume();
     await ctx.close();
   }
 });
