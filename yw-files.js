@@ -39,6 +39,7 @@
     // exception inside a shared parent. Older releases ignore both tables.
     `CREATE TABLE IF NOT EXISTS os_shares (
       dir TEXT NOT NULL, actor TEXT NOT NULL, mode TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(dir,actor))`,
+    'CREATE INDEX IF NOT EXISTS os_shares_actor ON os_shares(actor,dir)',
     `CREATE TABLE IF NOT EXISTS os_edits (
       doc TEXT NOT NULL, rev INTEGER NOT NULL, actor TEXT NOT NULL, PRIMARY KEY(doc,rev))`
   ];
@@ -345,22 +346,34 @@
       require(row&&row.kind==='folder'&&row.removed==null,'missing_file',404);
       const chain=path(row.parent);
       require(chain,'missing_file',404);
-      const own=new Map(db.all('SELECT actor,mode FROM os_shares WHERE dir=?',id).map(g=>[g.actor,g.mode]));
-      const actors=new Map();
-      for (const dir of chain)for (const g of db.all('SELECT actor,mode FROM os_shares WHERE dir=?',dir.id))
-        actors.set(g.actor,{mode:g.mode==='x'?'':g.mode,from:dir.title});
-      return {id,title:row.title,grants:[...new Set([...actors.keys(),...own.keys()])].map(actor=>{
-        const up=actors.get(actor),mine=own.get(actor);
-        return {actor,mode:mine===undefined?up?.mode||'':mine==='x'?'':mine,
-          ...(mine===undefined&&up?.mode?{from:up.from}:{})};
-      })};
+      const dirs=[...chain,row],actors=new Map();
+      // A move or rename changes what was approved. Track grants separately
+      // per actor so two independent choices can still be saved in either order.
+      for (const dir of dirs) {
+        for (const g of db.all('SELECT actor,mode,updated FROM os_shares WHERE dir=?',dir.id)) {
+          let grant=actors.get(g.actor);
+          if (!grant)actors.set(g.actor,grant={actor:g.actor,versions:[]});
+          grant.versions.push([dir.id,g.mode,g.updated]);
+          grant.mode=g.mode==='x'?'':g.mode;
+          grant.from=dir.id===id||!grant.mode?'':dir.title;
+        }
+      }
+      return {id,title:row.title,tree:JSON.stringify(dirs.map(d=>[d.id,d.rev])),
+        grants:[...actors.values()].map(({actor,mode,from,versions})=>({
+          actor,mode,...(from?{from}:{}),stamp:JSON.stringify(versions)
+        }))};
     }
-    function share({id,actor,mode}) {
+    function share({id,actor,mode,expected}) {
       const now=clock();
       require(actorId(actor)&&['','r','w'].includes(mode));
       const result=db.tx(()=>{
         const row=valid(id)&&one(id),chain=row&&path(row.parent);
         require(row&&row.kind==='folder'&&row.removed==null&&chain,'missing_file',404);
+        if (expected!==undefined) {
+          const before=sharing(id);
+          const prior=before.grants.find(g=>g.actor===actor);
+          require(expected?.tree===before.tree && expected.stamp===(prior?.stamp||''),'file_changed',409);
+        }
         db.run('DELETE FROM os_shares WHERE dir=? AND actor=?',id,actor);
         const grants=new Map(db.all('SELECT dir,mode FROM os_shares WHERE actor=?',actor).map(g=>[g.dir,g.mode]));
         const inherited=walk(chain,grants)?.mode||'';

@@ -64,6 +64,21 @@
     } catch(e){if(active() && seq===sequence) {ol.replaceChildren();report(e);}}
     finally { b.disabled=busy; }
   }
+  // A new account may spend longer in the app center than a one-minute
+  // visit receipt lasts. Replace only an expired, same-profile visit and
+  // only once the replacement is ready. Never clear a pending composition.
+  function angelPending(owner){
+    if(sessionStorage.getItem('an:compose')!==null)return true;
+    const raw=sessionStorage.getItem('an:open');
+    if(raw===null)return false;
+    try {
+      const prior=JSON.parse(raw);
+      const ours=prior && Object.keys(prior).sort().join(',')==='owner,t,visit' &&
+        prior.owner===owner && typeof prior.visit==='string' && /^visit_[a-z0-9]{36,64}$/.test(prior.visit) &&
+        Number.isSafeInteger(prior.t);
+      return !ours || Date.now()-prior.t<60000;
+    } catch {return true;}
+  }
   async function visit(row,b){
     if(b.disabled || !b.isConnected)return;
     const seq=++sequence, owner=W.draftOwner?.();
@@ -72,11 +87,12 @@
     note.textContent=T('loading');
     try{
       if(typeof owner!=='string' || !owner)throw Error();
+      if(angelPending(owner)){note.textContent=T('awaitAngel');return;}
       const r=await W.api(api+'/'+row.id+'/source',{body:{revision:row.revision}});
       if(!active() || seq!==sequence || !b.isConnected || owner!==W.draftOwner?.())return;
       if(!/^visit_[a-z0-9]{36,64}$/.test(r?.token||''))throw Error();
       // Never displace a draft or a pending link from another app.
-      if(sessionStorage.getItem('an:open') || sessionStorage.getItem('an:compose')){
+      if(angelPending(owner)){
         note.textContent=T('awaitAngel');
         return;
       }

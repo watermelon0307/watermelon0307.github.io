@@ -46170,7 +46170,18 @@ function ywCoreApp(e) {
     parent:c.req.query('parent')||'',q:c.req.query('q')||'',
     trash:c.req.query('trash')==='1',folders:c.req.query('folders')==='1',cursor:Number(c.req.query('cursor')||0)
   })));
-  api.get('/api/core/files/:id',run((c,h)=>ywVirtualFiles(A,h).read(c.req.param('id'),Number(c.req.query('at')||0))));
+  api.get('/api/core/files/:id',run((c,h)=>{
+    const item=ywVirtualFiles(A,h).read(c.req.param('id'),Number(c.req.query('at')||0));
+    if (c.req.query('view')!=='history') return item;
+    c.header('Cache-Control','private, no-store');
+    // One local query covers only the authors on this version page.
+    const ids=[...new Set([item.rev,item.reading,...item.history.map(x=>x.rev)]
+      .map(n=>item.edits[n]).filter(Boolean))];
+    if (ids.length) item.authors=Object.fromEntries(A.db.all(
+      "SELECT id,name FROM characters WHERE id IN (SELECT value FROM json_each(?))",
+      JSON.stringify(ids)).map(r=>[r.id,r.name]));
+    return item;
+  }));
   api.post('/api/core/files',run((c,h,b)=>ywVirtualFiles(A,h).write(b)));
   // 工作區：把資料夾分享給一位角色（yw-files.js 的 os_shares，預設全關）
   const wsRole=id=>{
@@ -46178,9 +46189,53 @@ function ywCoreApp(e) {
     if(!role||role.kind==='npc'||role.data.sandbox||ywBlkOn(A,role))throw Object.assign(new Error('role_permission'),{status:409});
     return role.id;
   };
-  api.get('/api/core/files/:id/sharing',run((c,h)=>ywVirtualFiles(A,h).sharing(c.req.param('id'))));
-  api.post('/api/core/files/:id/sharing',run((c,h,b)=>ywVirtualFiles(A,h).share({id:c.req.param('id'),
-    actor:b.mode?wsRole(b.actor):b.actor,mode:b.mode})));
+  // Never hand the file picker the cast's profiles, art, memories or wallet.
+  // Recheck the character itself on writes, even after selecting a valid row.
+  function filePeople(memory=false,grants=[]) {
+    const existing=new Set(grants.filter(g=>g.mode).map(g=>g.actor));
+    const now=A.now().getTime(),people=[];
+    const rows=A.db.all(`SELECT id,name,created_at,kind,
+      CASE WHEN json_valid(data) THEN json_extract(data,'$.sandbox','$.blocked','$.blockedMe.until') END AS flags,
+      CASE WHEN json_valid(data) THEN json_type(data,'$.blockedMe') END AS blocking,
+      CASE WHEN json_valid(data) THEN json_type(data,'$.memoryPrefs.longTerm') END AS retention
+      FROM characters ORDER BY pinned DESC,kind='official',created_at,id`);
+    for (const row of rows) {
+      const [sandbox,blocked,until]=row.flags?JSON.parse(row.flags):[];
+      const locked=!row.flags || row.kind==='npc' || sandbox || blocked ||
+        (row.blocking && !['false','null'].includes(row.blocking) && (!until || until>now));
+      if (!row.id || locked && !existing.has(row.id) || memory && row.retention==='false')continue;
+      people.push({id:row.id,name:row.name,created:row.created_at,...(locked?{revokeOnly:true}:{})});
+      existing.delete(row.id);
+    }
+    // A removed or newly blocked role must not strand a previous permission.
+    for (const id of existing) people.push({id,name:id,revokeOnly:true});
+    return people;
+  }
+  api.get('/api/core/files/:id/sharing',run((c,h)=>{
+    c.header('Cache-Control','private, no-store');
+    const folder=ywVirtualFiles(A,h).sharing(c.req.param('id'));
+    if (c.req.query('view')!=='picker') return folder;
+    return {...folder,people:filePeople(false,folder.grants),scope:ywEditScope(A)};
+  }));
+  api.post('/api/core/files/:id/sharing',run((c,h,b)=>{
+    const actor=b.mode?wsRole(b.actor):b.actor;
+    if (b.expected!==undefined) {
+      if (b.expected?.scope!==ywEditScope(A))throw Object.assign(new Error('profile_changed'),{status:409});
+      if (b.mode) {
+        const role=zA(A.db,actor);
+        if (!role || b.expected.name!==role.name || b.expected.created!==role.createdAt)
+          throw Object.assign(new Error('role_permission'),{status:409});
+      }
+    }
+    return ywVirtualFiles(A,h).share({id:c.req.param('id'),actor,mode:b.mode,expected:b.expected});
+  }));
+  api.get('/api/core/files/:id/recipients',run((c,h)=>{
+    c.header('Cache-Control','private, no-store');
+    const id=c.req.param('id');
+    if (!ywVirtualFiles(A,h).visible(id,'table.saved'))throw Object.assign(new Error('file_changed'),{status:409});
+    const {rev}=A.db.get('SELECT rev FROM os_documents WHERE id=?',id);
+    return {people:filePeople(true),scope:ywEditScope(A),rev};
+  }));
   // TA 那一側（os/ws-tools.js）：路徑從分享的資料夾算起，範圍外的一律當作不存在
   api.get('/api/core/workspace/:actor',run((c,h)=>ywVirtualFiles(A,h).agentList(wsRole(c.req.param('actor')),c.req.query('path')||'')));
   api.get('/api/core/workspace/:actor/item',run((c,h)=>ywVirtualFiles(A,h).agentRead(wsRole(c.req.param('actor')),c.req.query('path')||'')));
@@ -46228,7 +46283,9 @@ function ywCoreApp(e) {
     if (file.kind!=='table' || file.rev!==b.rev || b.confirmed!==true)
       throw Object.assign(new Error('file_changed'),{status:409});
     const cid=b.characterId,character=typeof cid==='string' && zA(A.db,cid);
+    if (b.scope!==undefined && b.scope!==ywEditScope(A))throw Object.assign(new Error('profile_changed'),{status:409});
     if (!character || character.kind==='npc' || character.data.sandbox || character.name!==b.characterName ||
+        b.created!==undefined && character.createdAt!==b.created ||
         !ywMP(A,cid).longTerm || ywBlkOn(A,character))
       throw Object.assign(new Error('role_permission'),{status:409});
     const selected=typeof b.excerpt==='string'?b.excerpt.trim():'';

@@ -1288,7 +1288,9 @@ try {
   // The gallery check compares the whole original cache too. A late
   // Main skin (e.g. warmth.css after abyss.css) is a legitimate old read.
   if (audio || deviceApps || applications) await openOfflineChat();
-  if (audio || deviceApps || applications || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+  // The workspace rollback also returns online after checking the old
+  // conversation. A late Main skin must be included in its baseline.
+  if (audio || deviceApps || applications || workspace || ['voice','inbox'].includes(report.startupBefore?.mode)) {
     // The visible OS window can still be Home (or the island may be
     // hidden) when the first chat bubble appears. Ask the previous app
     // to load Main's own selection via its normal stylesheet loader.
@@ -1308,7 +1310,7 @@ try {
     const cache=await caches.open('yw-shell-'+old)
     return (await cache.keys()).map(request=>new URL(request.url).pathname).sort()
   },old)
-  const previousGallery=(applications||report.startupBefore?.mode==='voice')&&await galleryPaths()
+  const previousGallery=(applications||workspace||report.startupBefore?.mode==='voice')&&await galleryPaths()
   report.original=await shell(old);
   assert.deepEqual(report.original.missing,[]);
   log('baseline');
@@ -1597,6 +1599,7 @@ try {
     report.workspaceInterrupted={state,previous:await shell(old)};
     assert.equal(state,'redundant','工作空間的腳本中斷時不可啟用不完整的版本');
     assert.deepEqual(report.workspaceInterrupted.previous,report.original);
+    assert.deepEqual(await galleryPaths(),previousGallery,'keep every previous workspace asset during rollback');
     assert.equal((await shell(build)).files,0);
     offline=true;
     await context.setOffline(true);
@@ -1778,7 +1781,7 @@ try {
     for (const file of ['os/lifefile.js','os/ta-phone.js','os/clock3d.js','os/phone-agent.js','os/dream.js','os/dream-store.js','os/dream-sharing.mjs','os/angel/an-settings.js',
         'os/angel/an-club.js','os/angel/an-core.js','os/angel/angel.css',
         'os/proactive.js','yw-taphone.js','yw-angel.js',
-        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js']:[])]) {
+        ...(process.env.OFFLINE_VISITS==='1'?['os/angel/an-feed.js','os/angel/an-main.js','os/workspace.js','os/universe.js','os/market-builtin.js']:[])]) {
       drop=file;
       const state=await update();
       report.roleInterrupted[file]={state,previous:await shell(old)};

@@ -1,5 +1,6 @@
 // Local clock and disposable SQLite. Hold the reply across permission and
 // visibility changes. No external posts, sign-ins, tools or models.
+import {enterAngel} from './core-visit.mjs';
 import {withAngel} from './angel-fixture.mjs';
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
@@ -96,6 +97,7 @@ await withAngel(async page=>{
   const hub=frame('Universe'),angel=frame('Angel'),source=hub.locator('article[data-id="'+data.event.id+'"] [data-cmd=open]');
   const post=angel.locator(':is(#ansheet,#anaside) .an-post').first();
   const gone=angel.locator('[data-gone=visit]').first();
+  let firstVisit=true;
   const visit=async()=>{
     await nav('Universe');
     await source.waitFor();
@@ -107,6 +109,24 @@ await withAngel(async page=>{
       };
     });
     await source.click();
+    if(firstVisit){
+      firstVisit=false;
+      await ready('Market');
+      const old=await page.evaluate(()=>sessionStorage.getItem('an:open'));
+      assert.ok(JSON.parse(old).visit);
+      await nav('Universe');
+      await source.click();
+      await hub.getByText(/有待開啟的內容/).waitFor();
+      assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),old);
+      await page.evaluate(()=>{
+        const old=JSON.parse(sessionStorage.getItem('an:open'));
+        sessionStorage.setItem('an:open',JSON.stringify({...old,t:Date.now()-61000}));
+      });
+      await source.click();
+      await enterAngel(page,true);
+      assert.notEqual(await page.evaluate(()=>top.handoff?.visit),JSON.parse(old).visit);
+      console.log('PASS app center detour, live receipt protected, expired receipt refreshed.');
+    }
     await ready('Angel');
     const r=await page.evaluate(()=>top.handoff);
     assert.deepEqual(Object.keys(r).sort(),['owner','t','visit']);

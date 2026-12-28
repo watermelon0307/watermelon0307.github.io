@@ -65,6 +65,8 @@
 #files .tag.pdf {background:#c2453f} #files .tag.word {background:#2f62b5} #files .tag.sheet {background:#23794d} #files .tag.code {background:#6c4fb3} #files .tag.image {background:#a5653a}
 #files .document em {font-style:normal;font-weight:650;color:var(--accent)}
 #files .share {padding:6px 6px 6px 16px;border-radius:16px;background:var(--paper);border:1px solid var(--line);font-size:14px;flex-wrap:nowrap}
+#files #share-choices {border:0;display:grid;gap:12px;margin:0;padding:0}
+#files #share-list {display:grid;gap:12px}
 #files .grants {display:grid;border:1px solid var(--line);border-radius:16px;overflow:hidden}
 #files .grants label {grid-template-columns:minmax(0,1fr) minmax(108px,auto);align-items:center;padding:8px 8px 8px 14px;min-height:58px}
 #files .grants label+label {border-top:1px solid var(--line)}

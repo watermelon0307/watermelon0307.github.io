@@ -254,6 +254,8 @@
     'files.shareUp': five("跟著上層資料夾分享", "跟随上层文件夹分享", "上のフォルダの共有に従います", "상위 폴더의 공유를 따릅니다", "Shared from the parent folder"),
     'files.shareCount': five("已分享給 {n} 位", "已分享给 {n} 位", "{n} 人と共有中", "{n}명과 공유 중", "Shared with {n}"),
     'files.shareHint': five("預設都不分享。唯讀：TA 聊天時看得到檔名和內容。可以改：TA 也能新增、修改，每次都先給你看差異，你確認才會存。TA 不能刪除。內容會送到你使用的 AI 服務。", "默认都不分享。只读：TA 聊天时能看到文件名和内容。可以改：TA 也能新增、修改，每次都先给你看差异，你确认才会保存。TA 不能删除。内容会发送到你使用的 AI 服务。", "初期設定では共有しません。閲覧のみ：会話中にファイル名と内容を読めます。編集可：追加と変更もできますが、毎回変更点を確認してから保存します。削除はできません。内容は利用中の AI サービスに送信されます。", "기본값은 공유 안 함입니다. 읽기만: 대화 중 파일 이름과 내용을 볼 수 있습니다. 수정 가능: 추가와 수정도 할 수 있지만 매번 변경 내용을 확인해야 저장됩니다. 삭제는 할 수 없습니다. 내용은 사용 중인 AI 서비스로 전송됩니다.", "Off by default. Read only: they can see file names and contents while chatting. Can edit: they can also add and change files, and you review every change before it is saved. They can't delete. Contents are sent to the AI service you use."),
+    'files.shareChanged': five("資料夾或權限有變動。請確認最新設定後再選一次。","文件夹或权限有变动。请确认最新设置后再选一次。","フォルダまたは権限が変更されました。最新の設定を確認して再度お選びください。","폴더나 권한이 변경되었어요. 최신 설정을 확인한 후 다시 선택하세요.","The folder or access level changed. Review the current settings and try again."),
+    'files.revokeOnly': five("目前只能收回分享","目前只能收回分享","現在は共有の解除のみ可能です","현재 공유 취소만 가능해요","You can only revoke this access"),
     'files.shareEmpty': five("還沒有可以分享的角色。", "还没有可以分享的角色。", "共有できるキャラがいません。", "공유할 캐릭터가 없습니다.", "No characters to share with yet."),
     'files.shareFrom': five("跟著", "跟随", "継承元：", "상위 폴더:", "From"),
     'files.shareOff': five("不分享", "不分享", "共有しない", "공유 안 함", "Off"),

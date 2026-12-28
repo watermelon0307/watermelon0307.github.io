@@ -9,7 +9,7 @@ const api='/api/core/files';
 const state={parent:'',trash:false,q:'',cursor:0,data:null,live:false,closed:false,busy:false,edit:null,epoch:0,queued:false};
 const OPEN='warmth.files.open';   // {id,owner,at}: a document card in a chat asks for its file here
 const blobs=[];
-let names=new Map();
+const historyPage=(id,rev=0)=>W.api(api+'/'+encodeURIComponent(id)+'?view=history&at='+rev);
 const active=()=>!state.closed&&state.live&&W.isCurrentProfile();
 const time=at=>new Intl.DateTimeFormat(I.lang(),{dateStyle:'medium',timeStyle:'short'}).format(at);
 const mb=n=>(n/1048576).toLocaleString(I.lang(),{maximumFractionDigits:1})+' MiB';
@@ -53,6 +53,7 @@ function error(e) {
   const codes=['bad_filename','name_conflict','out_of_space','too_large','invalid_folder','folder_depth','confirm_required','file_changed','missing_file','not_empty','read_only','invalid_excerpt','role_permission','compose_pending','asset_space','asset_lost','no_table'];
   const reason=e?.data?.error||e.message;
   if (reason==='profile_changed') return close();
+  if (reason==='file_changed'&&state.edit?.op==='share')return say(t('shareChanged'),true);
   if (reason==='file_changed'&&state.edit?.op==='edit') {
     const copy=$('[data-op="copy"]');
     if (copy) copy.hidden=false;
@@ -63,6 +64,8 @@ function setBusy(on) {
   state.busy=on;
   root.setAttribute('aria-busy',String(on));
   $('#reload').disabled=on;
+  const choices=$('#share-choices');
+  if (choices)choices.disabled=on;
   const submit=dialog.querySelector('[type=submit]');
   if (submit) submit.disabled=on;
   if (on) say(t('loading'));
@@ -149,7 +152,7 @@ async function visitResult(request) {
     if(hit.kind==='folder')return await navigate(hit.id);
     await navigate(hit.parent);
     if(!active())return;
-    const epoch=state.epoch,data=await W.api(api+'/'+hit.id);
+    const epoch=state.epoch,data=await historyPage(hit.id);
     if(!check(epoch))return;
     if(data.rev!==hit.rev||data.parent!==hit.parent||data.kind!==hit.kind)throw Error('changed');
     doc(data);
@@ -200,18 +203,14 @@ function draft(kind='text',name='',text='',parent=state.parent) {
 const kit=()=>import('./work-files.js').then(()=>window.YWWork);
 const fetchFile=url=>W.host.fetch(url);
 // Who wrote each version. Only the user or a character with edit access can.
-const by=(d,rev)=>d.edits?.[rev]?names.get(d.edits[rev])||'TA':'';
+function by(d,rev) {
+  const id=d.edits?.[rev];
+  return id?(Object.hasOwn(d.authors||{},id)&&d.authors[id]||'TA'):'';
+}
 function versions(d) {
   const links=[{rev:d.rev,updated:d.updated},...d.history];
   return links.length>1&&h`<details><summary>${t('versions')}</summary>
       ${links.map(p=>button('version','v'+p.rev+' · '+time(p.updated)+(by(d,p.rev)?' · '+by(d,p.rev):''),p.rev===d.reading?'chosen':'',p.rev))}</details>`;
-}
-async function loadNames(d) {
-  if (!Object.values(d.edits||{}).some(id=>!names.has(id)))return;
-  try {
-    const data=await W.api('/api/characters');
-    names=new Map((data.characters||data).map(c=>[c.id,c.name]));
-  } catch { /* the version list still works without names */ }
 }
 async function asset(d) {
   const old=d.reading!==d.rev,epoch=state.epoch;
@@ -253,31 +252,66 @@ function prompt(item) {
 }
 // Sharing is off until the user picks a character and a level here. Each
 // choice is saved at once; access is always resolved from the live tree.
-async function shareForm(id) {
-  const epoch=state.epoch;
-  const [grant,data]=await Promise.all([W.api(api+'/'+id+'/sharing'),W.api('/api/characters')]);
-  if (!check(epoch))return;
-  const own=new Map(grant.grants.map(g=>[g.actor,g]));
-  const roles=(data.characters||data).filter(c=>c?.id&&c.kind!=='npc'&&!c.data?.sandbox&&!c.data?.blocked)
-    .map((c,i)=>({id:c.id,name:c.name,i,...own.get(c.id)})).sort((a,b)=>!!b.mode-!!a.mode||a.i-b.i);
-  form('share',{id},t('share'),h`<p><b>${grant.title}</b></p><p>${t('shareHint')}</p>
-    ${!roles.length&&h`<p class="empty">${t('shareEmpty')}</p>`}
-    <div class="grants">${roles.map(c=>h`<label><span><b>${c.name}</b><small>${c.from&&t('shareFrom')+' '+c.from}</small></span>
+const GRANT_PAGE=32;
+function grantRows(page=0) {
+  const edit=state.edit;
+  if (!edit || edit.op!=='share')return;
+  const query=($('#share-query')?.value||'').trim();
+  const q=W.host?.WarmthSearch?.fold || (s=>s.normalize('NFKC').toLowerCase());
+  const key=q(query);
+  const rows=key?edit.people.filter(c=>q(c.name).includes(key)):edit.people;
+  const pages=Math.ceil(rows.length/GRANT_PAGE);
+  edit.page=Math.max(0,Math.min(pages-1,page));
+  const slice=rows.slice(edit.page*GRANT_PAGE,(edit.page+1)*GRANT_PAGE);
+  set($('#share-list'),h`${!slice.length&&h`<p class="empty">${t(query?'empty':'shareEmpty')}</p>`}
+    ${slice.length>0&&h`<div class="grants">${slice.map(c=>h`<label><span><b>${c.name}</b>
+      <small>${c.revokeOnly?t('revokeOnly'):c.from&&t('shareFrom')+' '+c.from}</small></span>
       <select data-actor="${c.id}" aria-label="${c.name}">${[['','shareOff'],['r','shareRead'],['w','shareWrite']].map(([v,k])=>
-        h`<option value="${v}" ${v===(c.mode||'')?'selected':''}>${t(k)}</option>`)}</select></label>`)}</div>`,null);
+        h`<option value="${v}" ${v===(c.mode||'')?'selected':''} ${c.revokeOnly&&!!v?'disabled':''}>${t(k)}</option>`)}</select></label>`)}</div>`}
+    ${pages>1&&h`<div class="row">${edit.page>0&&button('share-prev',t('prev'))}
+      <span role="status">${edit.page+1} / ${pages}</span>
+      ${edit.page+1<pages&&button('share-next',t('next'))}</div>`}`);
+}
+async function shareForm(id,q='',page=0) {
+  const epoch=state.epoch;
+  const grant=await W.api(api+'/'+encodeURIComponent(id)+'/sharing?view=picker');
+  if (!check(epoch))return;
+  if (!grant.tree||!grant.scope||!Array.isArray(grant.people))throw Error('file_changed');
+  const own=new Map(grant.grants.map(g=>[g.actor,g]));
+  const people=grant.people.map(c=>({...c,...own.get(c.id)})).sort((a,b)=>!!b.mode-!!a.mode);
+  form('share',{id},t('share'),h`<p><b>${grant.title}</b></p><p>${t('shareHint')}</p>
+    <fieldset id="share-choices">
+      ${people.length>GRANT_PAGE&&h`<input type="search" id="share-query" placeholder="${t('search')}"
+        aria-label="${t('search')}" maxlength="100" autocomplete="off" value="${q}">`}
+      <div id="share-list"></div>
+    </fieldset>`,null,{people,tree:grant.tree,scope:grant.scope});
+  grantRows(page);
 }
 async function grantTo(select) {
-  const {id}=state.edit.item,epoch=state.epoch;
+  const edit=state.edit, epoch=state.epoch, id=edit.item.id;
+  const actor=edit.people.find(c=>c.id===select.dataset.actor);
+  if (!actor)throw Error('role_permission');
+  const expected={tree:edit.tree,stamp:actor.stamp||'',scope:edit.scope,name:actor.name,created:actor.created};
   try {
-    const next=await W.api(api+'/'+id+'/sharing',{body:{actor:select.dataset.actor,mode:select.value}});
-    if (!check(epoch)||!select.isConnected)return;
-    const mine=next.grants.find(g=>g.actor===select.dataset.actor);
-    select.value=mine?.mode||'';
-    select.closest('label').querySelector('small').textContent=mine?.from?t('shareFrom')+' '+mine.from:'';
+    const next=await W.api(api+'/'+encodeURIComponent(id)+'/sharing',{body:{actor:actor.id,mode:select.value,expected}});
+    if (edit!==state.edit || !select.isConnected)return;
+    // Keep the control consistent even if another window came to the front
+    // while the local write was finishing. Do not accept another user's data.
+    const visible=check(epoch);
+    const mine=next.grants.find(g=>g.actor===actor.id);
+    actor.mode=mine?.mode||'';
+    actor.from=mine?.from||'';
+    actor.stamp=mine?.stamp||'';
+    select.value=actor.mode;
+    select.disabled=!!actor.revokeOnly&&!actor.mode;
+    select.closest('label').querySelector('small').textContent=actor.revokeOnly?t('revokeOnly'):
+      actor.from?t('shareFrom')+' '+actor.from:'';
     state.queued=true;
-    say(t('shareSaved'));
+    if (visible)say(t('shareSaved'));
   } catch(e) {
-    if (check(epoch)&&select.isConnected)await shareForm(id);
+    select.value=actor.mode||'';
+    if (check(epoch)&&select.isConnected&&edit===state.edit)
+      await shareForm(id,$('#share-query')?.value,edit.page);
     throw e;
   }
 }
@@ -374,6 +408,13 @@ async function action(key,id) {
   const current=state.edit?.item;
   const item=state.data?.items.find(r=>r.id===id)||current;
   const epoch=state.epoch;
+  if (key==='share-prev'||key==='share-next') {
+    if (state.edit?.op!=='share')return;
+    grantRows(state.edit.page+(key==='share-next'?1:-1));
+    dialog.scrollTop=0;
+    $('#share-list select')?.focus({preventScroll:true});
+    return;
+  }
   if (key==='folder'||key==='text') return draft(key);
   if (key==='github') return W.go('GitHub.html');
   if (key==='parent') return navigate(id);
@@ -388,11 +429,13 @@ async function action(key,id) {
   if (key==='remember'||key==='compose') {
     const text=$('#action textarea');
     const excerpt=text.selectionEnd>text.selectionStart?text.value.slice(text.selectionStart,text.selectionEnd):current.body.slice(0,440);
-    let roles=[];
+    let roles=[],scope;
     if (key==='remember') {
-      const data=await W.api('/api/characters');
+      const data=await W.api(api+'/'+encodeURIComponent(current.id)+'/recipients');
       if(!check(epoch)||state.edit?.item!==current)return;
-      roles=(data.characters||data).filter(c=>c?.id && c.kind!=='npc' && !c.data?.sandbox && !c.data?.blocked && c.data?.memoryPrefs?.longTerm!==false).map(c=>({id:c.id,name:c.name}));
+      if (!data.scope || data.rev!==current.rev || !Array.isArray(data.people))throw Error('file_changed');
+      roles=data.people;
+      scope=data.scope;
       if(!roles.length)throw Error('role_permission');
     }
     form(key,current,t(key),h`<p>${t(key+'Hint')}</p>
@@ -400,14 +443,12 @@ async function action(key,id) {
         <select name="actor" required><option value="">—</option>
           ${roles.map((role,i)=>h`<option value="${i}">${role.name} · ${i+1}</option>`)}</select>
         </label>`}
-      <label>${t('excerpt')}<textarea name="excerpt" required maxlength="440" rows="6">${excerpt.slice(0,440)}</textarea></label>`,t(key==='remember'?'authorize':'openEditor'),{roles});
+      <label>${t('excerpt')}<textarea name="excerpt" required maxlength="440" rows="6">${excerpt.slice(0,440)}</textarea></label>`,t(key==='remember'?'authorize':'openEditor'),{roles,scope});
     return;
   }
   if (key==='open') {
     if(item.kind==='folder')return navigate(item.id);
-    const data=await W.api(api+'/'+item.id);
-    if (!check(epoch))return;
-    await loadNames(data);
+    const data=await historyPage(item.id);
     if (check(epoch))await doc(data);
   } else if (key==='share')return shareForm(id||item.id);
   else if (key==='actions')prompt(item);
@@ -446,7 +487,7 @@ async function action(key,id) {
   else if (key==='copy')draft('text',current.title.slice(0,86)+' · '+t('copyLabel'),$('textarea').value,current.parent);
   else if (key==='version') {
     if(!discard())return;
-    const data=await W.api(api+'/'+current.id+'?at='+Number(id));
+    const data=await historyPage(current.id,Number(id));
     if (check(epoch)&&dialog.open&&current.id===state.edit?.item.id)await doc(data);
   } else if (key==='restore'||key==='move')return destination(key,item);
   else if (key==='rename')form(key,item,t(key),txt('title',t('name'),item.title),t(key));
@@ -462,7 +503,7 @@ async function save(form) {
     if (op==='remember') {
       const actor=state.edit.roles[Number(data.actor)];
       if(!actor || data.actor==='')throw Error('role_permission');
-      await W.api(api+'/'+item.id+'/remember',{body:{excerpt,rev:item.rev,confirmed:true,characterId:actor.id,characterName:actor.name}});
+      await W.api(api+'/'+item.id+'/remember',{body:{excerpt,rev:item.rev,confirmed:true,characterId:actor.id,characterName:actor.name,scope:state.edit.scope,created:actor.created}});
       if (!check(epoch))return;
       clear();say(t('remembered'));return;
     }
@@ -499,7 +540,14 @@ list.addEventListener('submit',e=>{
   const q=new FormData(e.target).get('q').trim();
   run(()=>navigate(q?'':state.parent,q,state.trash));
 });
-modal.addEventListener('submit',e=>{e.preventDefault();run(()=>save(e.target));});
+modal.addEventListener('submit',e=>{
+  e.preventDefault();
+  if (state.edit?.op!=='share') run(()=>save(e.target));
+});
+modal.addEventListener('input',e=>{
+  if(e.target.id==='share-query'&&!e.isComposing)grantRows();
+});
+modal.addEventListener('compositionend',e=>{if(e.target.id==='share-query')grantRows();});
 list.addEventListener('change',e=>{
   if(e.target.id!=='source')return;
   const files=[...e.target.files];e.target.value='';
@@ -538,13 +586,11 @@ function asked() {
 }
 async function visit(id) {
   let data;
-  try { data=await W.api(api+'/'+encodeURIComponent(id)); }
+  try { data=await historyPage(id); }
   catch(e) { await navigate();throw e; }
   if (!active())return;
   if (data.kind==='folder')return navigate(data.id);
   await navigate(data.parent);
-  if (!active())return;
-  await loadNames(data);
   if (active())await doc(data);
 }
 // While hidden or busy the request stays, and is picked up afterwards.

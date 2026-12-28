@@ -382,7 +382,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='wrong-type')return resource(path,'error page',{'content-type':'text/html'});
       if(mode==='cut')throw new TypeError('disconnected');
     }
-    if(['yw-voice-out.js','yw-voice-api.js','yw-moss-live.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
+    if(['os/wx-themes.js','yw-voice-out.js','yw-voice-api.js','yw-moss-live.js'].includes(path))return resource(path,readFileSync(new URL('../../'+path,import.meta.url)));
     if(init?.headers?.['If-None-Match']==='"fixture"'){conditional++;return new Response(null,{status:304});}
     return resource(path,path);
   }
@@ -414,9 +414,12 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(entries.has(github))entries.add(documents);   // 看完改動會到虛擬檔案，工作空間不必一起裝
       // A previously used social app also needs its workspace receipt.
       // This alone must not install the optional Files app.
-      if(entries.has(angel))entries.add(workspace);
+      if(entries.has(angel)){
+        entries.add(workspace);
+        entries.add(center); // launchURL can route a receipt via the chat pack
+      }
       for(const bundle of required.APP_REOPEN){
-        const wanted=apps.includes(bundle[0]);
+        const wanted=apps.includes(bundle[0]) || (bundle[0]===center && apps.includes(angel));
         assert.equal(stores.get(current).has(scope+bundle[0]),entries.has(bundle[0]),bundle[0]);
         if(wanted)for(const path of bundle)expected.add(scope+path);
       }
@@ -705,6 +708,20 @@ const keepGroups=async(t,groups)=>{
 // preserve it locally. No arbitrary URLs are copied or sent to the network.
 const imagePath='icons/icon-96.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
 const bytesOf=path=>readFileSync(new URL('../../'+path,import.meta.url));
+// When the pack has not been acquired yet, an offline social receipt can
+// open the app center. Reuse an exact public theme. Reject stale and private
+// bytes even when a matching URL already exists in a previous cache.
+for (const kind of ['exact','stale','private','absent']){
+  const t=fixture('angel'),path='os/wx-themes.js',bytes=bytesOf(path);
+  if (kind!=='absent') t.stores.get(ordinary).set(scope+path,
+    resource(path,kind==='stale'?'previous script':bytes,kind==='private'?{'Cache-Control':'private'}:{}));
+  await t.dispatch('install');
+  const next=t.stores.get(current);
+  assert.ok(next.has(scope+center) && next.has(scope+'os/market-builtin.js'));
+  assert.deepEqual(Buffer.from(await next.get(scope+path).clone().arrayBuffer()),bytes);
+  assert.equal(t.network.filter(name=>name===path).length,kind==='exact'?0:1);
+  console.log('✓ social receipt theme',kind);
+}
 const imageBody=bytesOf(imagePath);
 const imageHeaders={'content-type':'image/png'};
 const validImage=()=>resource(imagePath,imageBody,imageHeaders);

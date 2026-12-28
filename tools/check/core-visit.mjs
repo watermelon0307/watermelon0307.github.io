@@ -2,6 +2,29 @@ import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {join} from 'node:path';
 
+// Use the regular app center flow for a new profile. The event token must
+// survive the detour. An offline upgrade can also start with an installed pack.
+export async function enterAngel(page,required=false){
+  await page.waitForFunction(()=>document.querySelector(
+    '.wos-win.top.ready:is([data-page="Market"],[data-page="Angel"])') &&
+    !document.querySelector('.wos-moving,.wos-slash'),null,{timeout:20000});
+  const market=page.locator('.wos-win.top.ready[data-page="Market"]');
+  if(!await market.count()) {
+    assert.ok(!required,'A fresh profile must visit the app center');
+    return;
+  }
+  const pack=market.frameLocator('iframe').locator('#mk-talkpack');
+  const open=pack.locator('.mk-pack-a button').filter({hasText:'ANGEL.NET'});
+  await open.waitFor();
+  assert.ok(await open.isDisabled());
+  const token=await page.evaluate(()=>sessionStorage.getItem('an:open'));
+  assert.ok(JSON.parse(token)?.visit);
+  await pack.locator('[data-bi="get"]').click();
+  await pack.locator('[data-bi="del"]').waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),token);
+  await open.click();
+}
+
 // Two same-title posts are intentional. A search or the most recent item is
 // not evidence of which published invitation the receipt originally tracked.
 export async function verifyVisitLinks(page){
@@ -70,6 +93,7 @@ export async function verifyVisitLinks(page){
     return val;
   }),'draft-must-stay');
   await open(first).click();
+  await enterAngel(page);
   await ready('Angel');
   await original(setup.first).waitFor({timeout:9500}).catch(async err=>{
     console.error('open source',await angel.locator('#ansheet,#anaside').allTextContents());throw err;

@@ -215,3 +215,37 @@ test('binary receipts keep versions, budgets and generated documents',t=>{
   f.share({id:dir.id,actor:'c1',mode:'w'});
   assert.equal(f.agentAsset('c1',{confirmed:true,path:'TA 做的文件/信.docx',rev:1,id:randomUUID(),asset:asset(5,100,'# 改')}).rev,2);
 });
+
+test('permission edits compare folder lineage and the selected grant inside the write',t=>{
+  const f=fixture(t);
+  const root=f.add('資料','folder'),folder=f.add('清單','folder',root.id);
+  const pick=(actor)=>{
+    const {tree,grants}=f.sharing(folder.id);
+    return {tree,stamp:grants.find(g=>g.actor===actor)?.stamp||''};
+  };
+  const set=(actor,mode,expected)=>f.share({id:folder.id,actor,mode,expected});
+  const a0=pick('a'), b0=pick('b');
+  set('a','w',a0);
+  set('b','r',b0); // A different actor may change without blocking B.
+  const a1=pick('a');
+  set('a','',a1);
+  const changed=f.state.signals.length;
+  assert.throws(()=>set('a','w',a1),/file_changed/);
+  assert.equal(f.state.signals.length,changed);
+  assert.equal(f.agentList('a').total,0);
+  f.share({id:root.id,actor:'a',mode:'r'});
+  assert.throws(()=>set('a','w',a0),/file_changed/);
+  set('a','',pick('a'));
+  const excluded=pick('a');
+  f.share({id:root.id,actor:'a',mode:'w'});
+  assert.throws(()=>set('a','w',excluded),/file_changed/);
+  assert.equal(f.agentList('a').total,1);
+  const before=pick('b');
+  f.edit('rename',root,{title:'資料夾已更名'});
+  assert.throws(()=>set('b','w',before),/file_changed/);
+  const after=pick('b');
+  const other=f.add('別處','folder');
+  f.edit('move',folder,{parent:other.id});
+  assert.throws(()=>set('b','w',after),/file_changed/);
+  assert.equal(f.reopen().sharing(folder.id).grants.find(g=>g.actor==='b').mode,'r');
+});
