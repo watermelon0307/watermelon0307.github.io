@@ -286,12 +286,13 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
  lifeParts.storage='收納提醒';BluuApps.cards.storage=alerts;
  const ask=q=>{
    if(!/(放哪|放在|放到|在哪|收哪|收在|找不到|丟了|不見|找一下|幫我找|東西在哪)/.test(q))return;
+   if(!BluuApps.allowed('storage')||BluuSpace.privateView())return ['收納資料已隱藏', [['管理工具','dsManage']]];
    const t=H.findWhat(q),a=H.finder(q);
    if(!a.length&&!/(物品|護照|證件|耳機|手機|行李|背包|鑰匙|東西|錢包|充電器|收納箱|充電線|雨傘|卡片|書本)/.test(q))return;
    return a.length?[a.slice(0,4).map(x=>x.n+' · '+location(x)).join('\n'),a.slice(0,4).map(x=>[x.n,'hmView:item:'+x.id]),'emo_confused']:
     [t?'在這台裝置上沒有找到相符的物品。':'想找哪件物品呢？',[['找東西','go:storage'],['新增物品','hmNew:item']],'emo_confused']
  };
- BluuFind.add('storage','收納',terms=>['item','box','date','size','stock','shop'].flatMap(k=>all(k).map(x=>
+ BluuFind.add('storage','收納',terms=>['item','box','date','size','stock','shop'].filter(k=>BluuApps.allowed(({item:'storage',box:'storageBox',date:'expires',size:'sizes',stock:'supplies',shop:'supplies'})[k])).flatMap(k=>all(k).filter(x=>k!=='stock'||!Vault.locked('skin')||!(x.cat==='護膚'||x.beauty||BluuSkin.isBeauty(x))).map(x=>
    BluuFind.result(labels[k],slots[subOf(k)][4],x.n,searchTitle(k,x),()=>view(k,x.id),text(x.alias,x.note,x.code,x.barcode,k==='item'?path(x):'',k==='item'?terms.filter(q=>H.findWhat(q)&&matches(H.findWhat(q),x.n,x.alias)).join(' '):'')))));
  return {scope,states,labels,slots,subOf,main,jumpTo,safe,get,all,renderers,editors,openers,addons,identity,artwork,tiny,tabs,title,menu,finder,entry,selectItem,highlight,history,line,detailTop,details,trash,editFoot,pics,picker,chosen,save,result,attempt,view,paginate,visible,block,filterEmpty,board,refresh,change,summary,ask,alerts,alertRow,safeId:resolveId}
 })();

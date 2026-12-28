@@ -107,3 +107,21 @@ export async function dishes() {
   if(!enabled('dish'))throw Error('請先在芝芝開啟「吃什麼」。');
   return [...new Set((await db.all('objects')).filter(d=>d.kind==='dish'&&!d.deletedAt&&!d.archived&&!d.off&&!d.secret&&!d.locked&&plain(d.title)).map(d=>d.title))].sort((a,b)=>a.localeCompare(b,'zh-Hant'));
 }
+
+// Source IDs stay inside the picker frame. Re-read after selection in case
+// another window has archived, removed, or renamed the animal.
+export async function pets(selection) {
+  await init();
+  const { SPECIES } = await import('../../pixel/kinds.mjs');
+  const rows=selection?[await db.get('objects',selection.id)]:await db.all('objects');
+  if(settings.get('modules.off',[]).includes('pets'))throw Error('請先在芝芝開啟 Mofutopia。');
+  const candidates=rows.filter(d=>d?.kind==='pet' && d.id && !d.deletedAt && !d.archived && !d.off &&
+    !d.hidden && !d.private && !d.secret && !d.locked && !d.passed && !d.shared && plain(d.title))
+    .map(d=>({id:d.id,name:d.title.trim(),species:Object.hasOwn(SPECIES,d.species)?SPECIES[d.species].name:'其他'}));
+  if(selection){
+    const row=candidates[0];
+    if(!row || row.name!==selection.name || row.species!==selection.species)throw Error('無法帶回，請重新選擇寵物');
+    return {name:row.name,species:row.species};
+  }
+  return candidates.sort((a,b)=>a.name.localeCompare(b.name,'zh-Hant'));
+}

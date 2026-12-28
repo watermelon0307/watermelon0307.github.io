@@ -371,7 +371,21 @@ class Geo {
   cap(a, b, r0, r1, col, o) { return this.add(Part.tube([a, b], t => lerp(r0, r1, t), this.detail(o,14,9), 1), [0, 0, 0], col, o); }
   sdf(f, mn, mx, h, col, o) { return this.add(sdfMesh(f, mn, mx, h, 1), o && o.at || [0, 0, 0], col, o); }
   get count() { return this.p.length / 3; }
-  bounds() { let r = 0; const c = [0, 0, 0], n = this.count; if (!n) return { c, r }; const a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < this.p.length; i++) { const k = i % 3; a[k] = Math.min(a[k], this.p[i]); b[k] = Math.max(b[k], this.p[i]); } for (let k = 0; k < 3; k++) c[k] = (a[k] + b[k]) / 2; for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(this.p[i * 3] - c[0], this.p[i * 3 + 1] - c[1], this.p[i * 3 + 2] - c[2])); return { c, r }; }
+  bounds() {
+    const c=[0,0,0],half=[0,0,0],p=this.p;
+    if(!p.length)return {c,half,r:0};
+    const a=[Infinity,Infinity,Infinity],b=[-Infinity,-Infinity,-Infinity];
+    for(let i=0;i<p.length;i++){
+      const k=i%3;a[k]=Math.min(a[k],p[i]);b[k]=Math.max(b[k],p[i])
+    }
+    for(let k=0;k<3;k++){c[k]=(a[k]+b[k])*.5;half[k]=(b[k]-a[k])*.5}
+    let r2=0;
+    for(let i=0;i<p.length;i+=3){
+       const x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
+       r2=Math.max(r2,x*x+y*y+z*z)
+    }
+    return {c,r:Math.sqrt(r2),half}
+  }
 }
 
 /* 布嚕 BLUU · 著色器：霧面軟膠／黏土材質、接觸變硬的柔和陰影、環境光遮蔽、後製 */
@@ -921,7 +935,7 @@ const G = {
     G.white = G.tex(1, 1, new Uint8Array([255, 255, 255, 255]));
     G.fxInit();
   },
-  restore() { G.prog = {}; G.w = G.h = 0; for (const k of ['cT', 'dT', 'aT', 'bT', 'gT', 'eT', 'msF', 'reF', 'aF', 'bF', 'gF', 'eF', 'cR', 'dR','fallbackR', 'shT', 'shF', 'mF', 'mT', 'mR', 'shM']) G[k] = null; G.start(); for (const m of G.ms) G.load(m); for (const t of G.tx) G.canvasTex(t.cv, t, 1); },
+  restore() { G.roomDepth=null; G.prog = {}; G.w = G.h = 0; for (const k of ['cT', 'dT', 'aT', 'bT', 'gT', 'eT', 'msF', 'reF', 'aF', 'bF', 'gF', 'eF', 'cR', 'dR','fallbackR', 'shT', 'shF', 'mF', 'mT', 'mR', 'shM']) G[k] = null; G.start(); for (const m of G.ms) G.load(m); for (const t of G.tx) G.canvasTex(t.cv, t, 1); },
   ms: [], tx: [],
   compile(v, f, name) {
     const p = gl.createProgram();
@@ -949,7 +963,7 @@ const G = {
       blur: G.compile(GLSL_FULL, GLSL_BLUR, 'blur'), bloom: G.compile(GLSL_FULL, GLSL_BLOOM, 'bloom'), final: G.compile(GLSL_FULL, GLSL_FINAL, 'final')
     };
   },
-  setQuality(q) { Object.assign(G.q, q); G.build(); G.w = 0; if (G.shT) { gl.deleteTexture(G.shT); gl.deleteFramebuffer(G.shF); G.shT = null; } },
+  setQuality(q) { G.releaseDepth(); Object.assign(G.q, q); G.build(); G.w = 0; if (G.shT) { gl.deleteTexture(G.shT); gl.deleteFramebuffer(G.shF); G.shT = null; } },
   /* 可平鋪的柔和 3D 雜訊，做出手捏黏土的微小起伏 */
   noise() {
     const n = 32, r = seeded(7), L = [4, 8].map(m => { const a = []; for (let i = 0; i < m * m * m * 3; i++) a.push(r()); return { m, a }; }), d = new Uint8Array(n * n * n * 4);
@@ -977,15 +991,18 @@ const G = {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return o;
   },
   /* Geo → GPU。dyn：每格更新（表情網格） */
+  meshSerial:0,
   mesh(g, dyn, handle) {
+    let wind=0;
     const n = g.p.length / 3, sk = g.b.length > 0, st = sk ? 32 : 24, b = new ArrayBuffer(n * st), f = new Float32Array(b), u = new Uint8Array(b), s = new Int8Array(b);
     for (let i = 0; i < n; i++) {
       const o = i * st, k = o >> 2; f[k] = g.p[i * 3]; f[k + 1] = g.p[i * 3 + 1]; f[k + 2] = g.p[i * 3 + 2];
       for (let c = 0; c < 3; c++) s[o + 12 + c] = Math.round(clamp(g.n[i * 3 + c], -1, 1) * 127);
       for (let c = 0; c < 4; c++) { u[o + 16 + c] = Math.round(clamp(g.c[i * 4 + c]) * 255); u[o + 20 + c] = Math.round(clamp(g.m[i * 4 + c]) * 255); }
+      if(!sk && u[o+23]>wind)wind=u[o+23];
       if (sk) { let t = 255; for (let c = 0; c < 4; c++) { u[o + 24 + c] = g.b[i * 4 + c]; const w = Math.round(g.w[i * 4 + c] * 255); u[o + 28 + c] = w; t -= w; } u[o + 28] = clamp(u[o + 28] + t, 0, 255); }
     }
-    const big = n > 65535, bd = g.bounds(), m = { vao: null, vb: null, ib: null, n: g.i.length, ty: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, st, sk, dyn: !!dyn, buf: b, f: dyn ? f : null, s8: dyn ? s : null, ix: big ? new Uint32Array(g.i) : new Uint16Array(g.i), uv: g.uv.length ? new Float32Array(g.uv) : null, bc: bd.c, br: bd.r, nv: n };
+    const big = n > 65535, bd = g.bounds(), m = { handleId:++G.meshSerial, vao: null, vb: null, ib: null, n: g.i.length, ty: big ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, st, sk, dyn: !!dyn, buf: b, f: dyn ? f : null, s8: dyn ? s : null, ix: big ? new Uint32Array(g.i) : new Uint16Array(g.i), uv: g.uv.length ? new Float32Array(g.uv) : null, bc: bd.c, br: bd.r, half:bd.half, wind:wind/255, nv: n };
     if(handle){
       // Keep the same identity in the renderer and the album so that
       // context restoration updates the existing handle in place.
@@ -1034,6 +1051,61 @@ const G = {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.tex(s, s), 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); }
   },
 
+  // Cache only the opaque room's *depth* at economical quality settings.
+  // Deformed, animated and wind-affected meshes still cast every frame.
+  // Compare all transforms exactly. When lighting or placement changes, draw
+  // everything once before trying to reuse depth. No colour frame is cached.
+  releaseDepth(){
+     const c=G.roomDepth;G.roomDepth=null;
+     if(c?.f)gl.deleteFramebuffer(c.f);
+     if(c?.r)gl.deleteRenderbuffer(c.r)
+  },
+  roomCasters(casters,light,env,bones){
+     const size=G.q.sh;
+     if(size>1024||env.bend||G.roomDepth?.disabled)return casters;
+     const still=[],live=[];
+     for(const x of casters){
+       (x.stagePiece&&x.w&&x.m.handleId&&!x.m.wind&&!x.m.dyn?still:live).push(x)
+     }
+     if(still.length<3)return casters;
+     const c=G.roomDepth??={matrix:new Float64Array(0),n:0};
+     const count=16+20*still.length;
+     if(c.matrix.length<count)c.matrix=new Float64Array(count+80);
+     const a=c.matrix;
+     let same=c.n===count&&c.size===size,i=0;
+     const compare=v=>{if(a[i]!==v)same=false;a[i++]=v};
+     for(let j=0;j<16;j++)compare(light[j]);
+     for(const x of still){
+       compare(x.m.handleId);compare(+!!x.two);compare(x.n||x.m.n);compare(x.indexByteOffset||0);
+       for(let j=0;j<16;j++)compare(x.w[j])
+     }
+     c.n=count;c.size=size;
+     if(!same){c.ready=false;return casters}
+     if(!c.f){
+       c.f=gl.createFramebuffer();c.r=gl.createRenderbuffer();
+       if(c.f&&c.r){
+         gl.bindFramebuffer(gl.FRAMEBUFFER,c.f);
+         gl.bindRenderbuffer(gl.RENDERBUFFER,c.r);
+         gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,size,size);
+         gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,c.r);
+         gl.bindRenderbuffer(gl.RENDERBUFFER,null);
+         gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)
+       }
+       if(!c.f||!c.r||gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
+         G.releaseDepth();G.roomDepth={disabled:true};gl.bindFramebuffer(gl.FRAMEBUFFER,G.shF);return casters
+       }
+     }
+     if(!c.ready){
+       gl.bindFramebuffer(gl.FRAMEBUFFER,c.f);gl.clear(gl.DEPTH_BUFFER_BIT);
+       G.pass(still,G.prog.rigidD,G.prog.skinD,light,null,env,bones,true);
+       c.ready=true
+     }
+     gl.bindFramebuffer(gl.READ_FRAMEBUFFER,c.f);
+     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,G.shF);
+     gl.blitFramebuffer(0,0,size,size,0,0,size,size,gl.DEPTH_BUFFER_BIT,gl.NEAREST);
+     gl.bindFramebuffer(gl.FRAMEBUFFER,G.shF);
+     return live
+  },
   /* —— 每格繪製 ——
      list: [{m 網格, w 世界矩陣 | bones 骨骼, cast, alpha, tint, tex, part, bump, top}] */
   frame(list, cam, env, bones) {
@@ -1044,7 +1116,8 @@ const G = {
     const range = 24, lp = M.ortho(-r, r, -r, r, 1, range), lvp = M.mul(lp, lv), shM = M.mul(new Float32Array([.5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, .5, .5, .5, 1]), lvp);
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.shF); gl.viewport(0, 0, q.sh, q.sh); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
-    G.pass(list.filter(x => x.cast !== 0 && !(x.alpha < .6)), G.prog.rigidD, G.prog.skinD, lvp, null, env, bones, true, [f0, r * 1.5]);
+    const casters=list.filter(x=>x.cast!==0&&!(x.alpha<.6));
+    G.pass(G.roomCasters(casters,lvp,env,bones), G.prog.rigidD, G.prog.skinD, lvp, null, env, bones, true, [f0, r * 1.5]);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     /* 主畫面 */
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.msF || G.reF); gl.viewport(0, 0, G.w, G.h); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1082,11 +1155,40 @@ const G = {
     gl.frontFace(gl.CCW); gl.disable(gl.CULL_FACE); mir.tex = G.mT;
   },
   frustum(vp) { const m = vp, P = []; for (const [i, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) { const p = [m[3] + s * m[i], m[7] + s * m[4 + i], m[11] + s * m[8 + i], m[15] + s * m[12 + i]], l = Math.hypot(p[0], p[1], p[2]); P.push(p.map(v => v / l)); } return P; },
+  // Project the local box onto each frustum plane, retaining reflections,
+  // rotated/non-uniform furniture and meshes whose wind reaches the frame.
+  // Skin, mutable buffers, and curved park geometry have different bounds.
+  inView(x,planes,curve,count){
+    const w=x.w,m=x.m;
+    if(m.dyn||!m.bc)return true;
+    const a=m.bc,px=w[0]*a[0]+w[4]*a[1]+w[8]*a[2]+w[12],
+       py=w[1]*a[0]+w[5]*a[1]+w[9]*a[2]+w[13],
+       pz=w[2]*a[0]+w[6]*a[1]+w[10]*a[2]+w[14],h=m.half;
+    if(!h||curve){
+       const r=Math.max(Math.hypot(w[0],w[1],w[2]),Math.hypot(w[4],w[5],w[6]),Math.hypot(w[8],w[9],w[10]))*m.br*1.05+
+          (curve?1.5:.3);
+       for(let i=0;i<count;i++){
+          const f=planes[i];if(f[0]*px+f[1]*py+f[2]*pz+f[3]<-r)return false
+       }
+       return true
+    }
+    for(let i=0;i<count;i++){
+       const [u,v,t,b]=planes[i],dist=u*px+v*py+t*pz+b;
+       if(dist>=0)continue;
+       const extent=h[0]*Math.abs(u*w[0]+v*w[1]+t*w[2])
+         +h[1]*Math.abs(u*w[4]+v*w[5]+t*w[6])
+         +h[2]*Math.abs(u*w[8]+v*w[9]+t*w[10]);
+       // Vertex displacement is applied in world units, after the transform.
+       const sway=m.wind*(Math.abs(u)*.126+Math.abs(t)*.05);
+       if(dist+extent+sway<-.002)return false
+    }
+    return true
+  },
   pass(list, pr, ps, vp, cam, env, bones, depth) {
     const F = G.frustum(vp); let cur = null, cull = true;
     for (const x of list) {
       const m = x.m, sk = !x.w, p = sk ? ps : pr;
-      if (!sk) { const c = M.pt(x.w, m.bc), s = Math.hypot(x.w[0], x.w[1], x.w[2]) * m.br * 1.05; let out = false; const pad = depth ? 0 : env.bend ? 1.5 : .3; for (let i = 0, k = cam && cam.obl ? 4 : 6; i < k; i++) if (F[i][0] * c[0] + F[i][1] * c[1] + F[i][2] * c[2] + F[i][3] < -s - pad) { out = true; break; } if (out) continue; }
+      if (!sk && !G.inView(x,F,depth?null:env.bend?env:null,cam?.obl?4:6))continue;
       if (p !== cur) { cur = p; gl.useProgram(p.p); G.common(p, vp, cam, env, depth); if (sk) { gl.uniform4fv(p.u.uB, bones.mat); gl.uniform4fv(p.u.uSoft, bones.soft); gl.uniform4fv(p.u.uLg, bones.lg); gl.uniform4fv(p.u.uTb, bones.tb); if(bones.coatRoom)gl.uniform4fv(p.u.uFit,bones.coatRoom); } }
       const u = p.u;
       if (!sk) gl.uniformMatrix4fv(u.uModel, false, x.w);
@@ -3405,7 +3507,7 @@ const W = {
   },
 
   /* —— 鏡頭 —— */
-  shot(o) { W.goal = Object.assign({ yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6, off: [0, .82, .1], lock: null }, o); },
+  shot(o) { if(o===SHOT.life&&W.scene==='home'&&window.BluuRooms?.extra(W.zone))o=BluuRooms.shot(); W.goal = Object.assign({ yaw: 0, pitch: 9 * DEG, w: 3, h: 2.6, off: [0, .82, .1], lock: null }, o); },
   stepCam(dt) {
     const c = W.cam, g = W.goal, r = W.A.root, o = W.orbit; o.idle += dt; if (o.idle > 5 && !W.free && Brain.cur?.o?.tag!=='coach') { o.ty = damp(o.ty, 0, 1.2, dt); o.tp = damp(o.tp, 0, 1.2, dt); } o.y = damp(o.y, o.ty, 10, dt); o.p = damp(o.p, o.tp, 10, dt);
     let T = g.lock ? g.lock : [r.x + g.off[0], (W.scene === 'home' ? r.y * .55 : r.y) + g.off[1], r.z + g.off[2]]; if (W.scene === 'home' && !g.lock) { const z = ZONES[W.zone]; T = [clamp(T[0], z.x - 2.7, z.x + 2.7), T[1], clamp(T[2], -.9, 1.0)]; }
@@ -3458,7 +3560,9 @@ const W = {
       e.fog = [1, 1, 1, 0]; e.winZ = -2.1; e.wins = HOME.wins.slice().sort((a, b) => Math.abs(a[0] - f[0]) - Math.abs(b[0] - f[0])).slice(0, 2); const lk = e.lampK; e.lamps = HOME.lampDefs.filter(l => Math.abs(l.p[0] - f[0]) < 6.2).sort((a, b) => Math.abs(a.p[0] - f[0]) - Math.abs(b.p[0] - f[0])).slice(0, 3).map(l => ({ p: l.p, r: l.r, c: l.c.map(v => v * lk) }));
       if (W.party > .02) { const p = W.party, t = W.time, col = (i) => { const h = (t * .23 + i / 3) % 1; return [0, 1 / 3, 2 / 3].map(o => .35 + .9 * Math.max(0, Math.cos((h + o) * TAU))); }; e.lamps = [0, 1, 2].map(i => ({ p: [ZONES.gym.x + Math.sin(t * .9 + i * 2.1) * 2.1, 2.0, .2 + Math.cos(t * .7 + i * 2.1) * 1.0], r: 4.6, c: col(i).map(v => v * 1.35 * p) })); e.sunC = e.sunC.map(v => v * (1 - .55 * p)); e.sky = e.sky.map(v => v * (1 - .42 * p)); e.gnd = e.gnd.map(v => v * (1 - .4 * p)); }
       if (W.tvOn) e.lamps = [{ p: [-2.5, 1.0, -.6], r: 2.8, c: [.5, .75, .95].map(v => v * (.75 + .25 * Math.sin(W.time * 9))) }, ...e.lamps].slice(0, 3);
-      if(W.dreamStage?.active()) W.dreamStage.draw(L,e); else for (const n of HOME.nodes) { if (n.w && Math.abs(n.w[12] + n.m.bc[0] - f[0]) > n.m.br + W.dist * .75 + 3.5) continue; if (n.bump === undefined) n.bump = .7;
+      if(W.dreamStage?.active()) W.dreamStage.draw(L,e);
+      else if(window.BluuRooms?.extra(W.zone)&&window.BluuInteriors)BluuInteriors.draw(W.zone,L,e);
+      else for (const n of HOME.nodes) { if (n.w && Math.abs(n.w[12] + n.m.bc[0] - f[0]) > n.m.br + W.dist * .75 + 3.5) continue; if (n.bump === undefined) n.bump = .7;
         n.stagePiece=1;const tint=n.piece&&W.decor?.[n.piece];
         L.push(tint&&!n.tex?{...n,tint}:n);
        }
@@ -3490,7 +3594,7 @@ const W = {
       add('mouth',sph(R.hl([0,-.320,.419]),.065),.23);
       for(const sd of [-1,1])add(sd===1?'cheekL':'cheekR',sph(R.hl([sd*.203,-.241,.35]),.088),.127);
        for (const [s, n] of [['L', 'earL'], ['R', 'earR']]) for (const k of ['03', '05']) add(n, sph(at(`Ear.${s}.${k}`), .15), .12); add('body', sph(at('Spine'), .27)); add('belly', sph(V.mad(at('Belly'), Q.rot(R.q[BI.Belly], [0, 0, 1]), .06), .17), .10); add('pawL', sph(at('Paw.Front.L'), .13), .12); add('pawR', sph(at('Paw.Front.R'), .13), .12); add('footL', sph(at('Paw.Hind.L'), .13), .02); add('footR', sph(at('Paw.Hind.R'), .13), .02); if (R.tailTip) add('tail', sph(R.tailTip, .13), .10); add('tail', sph(at('Tail.03'), .12), .10); }
-    let best = null; for (const c of C) if (!best || c[1] < best[1]) best = c; let fu = null; if (W.scene === 'home') for (const id in HOME.furn) { const f = HOME.furn[id], c = [f.x, f.cy, f.z], b = f.box; let a = -1e9, z = 1e9, ok = true; for (let i = 0; i < 3; i++) { const h = b[i], t1 = (c[i] - h - r.o[i]) / r.d[i], t2 = (c[i] + h - r.o[i]) / r.d[i]; a = Math.max(a, Math.min(t1, t2)); z = Math.min(z, Math.max(t1, t2)); } if (z > Math.max(a, 0) && (!fu || (f.flat ? a + 2 : a) < fu[1])) fu = [id, f.flat ? a + 2 : a]; }
+    let best = null; for (const c of C) if (!best || c[1] < best[1]) best = c; let fu = null; if (W.scene === 'home') for (const id in HOME.furn) { const f = HOME.furn[id]; if(f.room&&f.room!==W.zone)continue; const c = [f.x, f.cy, f.z], b = f.box; let a = -1e9, z = 1e9, ok = true; for (let i = 0; i < 3; i++) { const h = b[i], t1 = (c[i] - h - r.o[i]) / r.d[i], t2 = (c[i] + h - r.o[i]) / r.d[i]; a = Math.max(a, Math.min(t1, t2)); z = Math.min(z, Math.max(t1, t2)); } if (z > Math.max(a, 0) && (!fu || (f.flat ? a + 2 : a) < fu[1])) fu = [id, f.flat ? a + 2 : a]; }
     if (best && (!fu || best[1] < fu[1] + .4)) return { type: 'bluu', part: best[0] }; const t = r.d[1] < -.02 ? -r.o[1] / r.d[1] : null, p = t ? V.mad(r.o, r.d, t) : null; if (W.scene === 'park' && window.PARK) { const q = PARK.pick(r); if (q) return q; } if (fu) return { type: 'furn', id: fu[0], p }; if (p && t < 24) return { type: 'floor', p }; return { type: 'none' };
   },
   /* 讓布嚕看向手指的位置 */
@@ -3584,7 +3688,7 @@ const Brain = window.Brain = {
   /* 依時間、房間、精神狀態挑下一件事 */
   next() {
     const A = Brain.A, night = W.tod === 'night', P = A.posture; if (Brain.attn > 0) { Brain.start(1, '看著你', B.idle(pick(['tilt', 'breathe', 'sig_tilt', 'earshake', 'blink']))); return; }
-    if(window.BluuModes?.idle())return;
+    if(window.BluuModes?.idle()||window.BluuRhythm?.idle())return;
     if(!Brain.place&&!Brain.calm&&A.sleep<.1&&Math.random()<.18){
       const picks=W.scene==='park'?['trip_field','trip_camera','trip_atlas','toy_windmill','trip_autumn']:
         W.zone==='bed'?(night?['zen_lights','style_cap','zen_paws']:['toy_bear','toy_hare','zen_breeze']):
@@ -3623,9 +3727,9 @@ const Brain = window.Brain = {
     if (part === 'footL' || part === 'footR') id = 't_foot'; if (A.sleep > .5) { Brain.start(5, '被叫醒了', B.wakeUp()); return; } if (part === 'body') id = Math.random() < .5 ? 't_belly' : 't_head'; Brain.start(5, CLIPS[id].n.replace('點擊', '被摸了'), B.react(id, { side }));
   },
   call() { Brain.attn = 12; if (Brain.A.sleep > .5) return Brain.start(5, '被叫醒了', B.wakeUp()); Brain.start(5, '聽到你叫他', B.come('t_name')); },
-  walkTo(p) { if (W.scene === 'park') { Brain.start(5, '走過去看看', B.go(p[0], clamp(p[2], -.6, .9))); return; } const z = ZONES[W.zone]; Brain.start(5, '走過去看看', B.go(clamp(p[0], z.x - 3.1, z.x + 3.1), clamp(p[2], W.zone === 'kitchen' ? .75 : -.75, 1.5))); },
+  walkTo(p) { if (W.scene === 'park') { Brain.start(5, '走過去看看', B.go(p[0], clamp(p[2], -.6, .9))); return; } const z = ZONES[W.zone]; Brain.start(5, '走過去看看', B.go(clamp(p[0], z.x - 3.1, z.x + 3.1), clamp(p[2], W.zone === 'kitchen' ? .75 : window.BluuRooms?.extra(W.zone) ? .28 : -.75, 1.5))); },
   clip(id, o = {}) { const c = CLIPS[id]; if (!c) return; if (B['x_' + id]) { Brain.start(5, c.n, B['x_' + id](o)); return; } const z = c.cook ? 'kitchen' : c.cat === '教練' ? 'gym' : null; Brain.start(5, c.n, id === 'ck_eat' ? B.withZone('kitchen', () => B.eat(o)) : z ? B.withZone(z, () => B.one(id, o)) : B.one(id, o)); },
-  goZone(z, o = {}) { if (z === 'park') { Brain.start(o.p || 4, '出門散步', B.toPark()); return; } Brain.start(o.p || 4, '走到' + ZONES[z].n, B.withZone(z, function* () { yield* B.stand(o.x || 0, o.z === undefined ? (z==='kitchen'?1.16:.55) : o.z); if (o.clip) yield* W.A.run(o.clip); })); },
+  goZone(z, o = {}) { if (z === 'park') { Brain.start(o.p || 4, '出門散步', B.toPark()); return; } Brain.start(o.p || 4, '走到' + ZONES[z].n, B.withZone(z, function* () { yield* B.stand(o.x || 0, o.z === undefined ? (z==='kitchen'?1.16:.55) : o.z); if(window.BluuRooms?.extra(z))W.shot(BluuRooms.shot()); if (o.clip) yield* W.A.run(o.clip); })); },
   coachYaw(c,spin=0) {
     const initial=(c?.yaw||0)*DEG;
     if(Brain.view==='manual')return Brain.manualYaw;
@@ -3668,7 +3772,7 @@ const B = {
   /* 在中島後面忙完就繞回前面，不會被擋住 */
   *front() { const A = W.A, K = ZONES.kitchen.x; if (W.scene !== 'home' || W.zone !== 'kitchen' || A.root.z > .3) return; W.shot(SHOT.life); yield* B.down(); const x = A.root.x < K - 1.2 ? K - 1.75 : K + 1.42; if (Math.abs(A.root.x - x) > .4) yield* A.walk(x, -.62, { gait: 'trot', keep: 1 }); yield* A.walk(x, .85, { gait: 'trot', keep: 1 }); yield* A.walk(K + Math.sign(x - K) * rnd(.1, .7), 1.0, { gait: 'walk', yaw: 0 }); },
   *idle(k) { const A = W.A, c = CLIPS[k]; yield* B.front(); W.shot(SHOT.life); if (Math.abs(wrapAng(A.root.yaw)) > .9 && !Brain.place) yield* A.turn(rnd(-.35, .35)); yield* A.to(c.base); yield* A.run(k, { dur: c.loop ? Math.min(c.dur, 4) : undefined }); },
-  *wander() { const A = W.A, z = ZONES[W.zone].x, n = 1 + (Math.random() * 2 | 0); W.shot(SHOT.life); yield* B.down(); for (let i = 0; i < n; i++) { const x = z + (W.zone === 'kitchen'?rnd(-2.1,1.15):rnd(-2.1, 2.1)), y = W.zone === 'kitchen' ? rnd(1.14, 1.3) : rnd(-.1, 1.1); yield* A.walk(x, y, { gait: Math.random() < .3 ? 'trot' : Math.random() < .5 ? 'slow' : 'walk', keep: i < n - 1 }); if (i < n - 1) continue; } yield* A.turn(rnd(-.4, .4)); if (Math.random() < .5) yield* A.run(pick(['sniffground', 'lookback', 'wag'])); },
+  *wander() { const A = W.A, z = ZONES[W.zone].x, n = 1 + (Math.random() * 2 | 0); W.shot(SHOT.life); yield* B.down(); for (let i = 0; i < n; i++) { const x = z + (W.zone === 'kitchen'?rnd(-2.1,1.15):rnd(-2.1, 2.1)), y = W.zone === 'kitchen' ? rnd(1.14, 1.3) : window.BluuRooms?.extra(W.zone) ? rnd(.38,1.1) : rnd(-.1, 1.1); yield* A.walk(x, y, { gait: Math.random() < .3 ? 'trot' : Math.random() < .5 ? 'slow' : 'walk', keep: i < n - 1 }); if (i < n - 1) continue; } yield* A.turn(rnd(-.4, .4)); if (Math.random() < .5) yield* A.run(pick(['sniffground', 'lookback', 'wag'])); },
   *go(x, z) { const A = W.A; W.shot(W.scene === 'park' ? SHOT.park : SHOT.life); yield* B.down(); const d = Math.hypot(A.root.x - x, A.root.z - z); yield* A.walk(x, z, { gait: d > 1.4 ? 'trot' : 'walk' }); yield* A.run('sniffground', { dur: 1.8 }); yield* A.turn(0); },
   *react(id, o) { const A = W.A; if (!Brain.place) W.shot(SHOT.near); const c = CLIPS[id]; if (id === 't_belly' && Brain.place) { yield* A.run('t_head'); return; } if (Math.abs(wrapAng(A.root.yaw)) > .8 && !Brain.place && id !== 't_tail') { if (A.loco.on) { A.loco.vT = 0; } yield* A.turn(0); } if (id === 't_tail' && !Brain.place) { yield* A.turn(-.6); } yield* A.to(c.base, 1.6); yield* A.run(id, o); if (c.base === 'back') yield* A.to('sit', 1.2); yield* A.wait(.3); W.shot(SHOT.life); },
   *pet() { const A = W.A; W.shot(SHOT.near); if (!Brain.place) { if (Math.abs(wrapAng(A.root.yaw)) > .8) yield* A.turn(0); } yield* A.to('sit', 1.8); A.play('t_pet'); while (Brain.petT > performance.now()) yield; A.stopClip(.4); yield* A.run('t_name', { dur: 1.6 }); W.shot(SHOT.life); },

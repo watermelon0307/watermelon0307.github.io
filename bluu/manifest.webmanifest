@@ -2,6 +2,7 @@
   "id": "./",
   "name": "Bluu.",
   "short_name": "Bluu.",
+  "description": "生活大小事，交給布嚕。",
   "lang": "zh-Hant-TW",
   "start_url": "./index.html",
   "scope": "./",
@@ -23,8 +24,8 @@
   ],
   "shortcuts": [
     {
-      "name": "動一動",
-      "url": "./index.html#move"
+      "name": "生活應用",
+      "url": "./index.html#apps"
     },
     {
       "name": "小廚房",
@@ -35,9 +36,8 @@
       "url": "./index.html#health"
     },
     {
-      "name": "晚安布嚕",
-      "url": "./index.html#sleep"
+      "name": "生活庫",
+      "url": "./index.html#library"
     }
-  ],
-  "description": "布嚕健康 · 一隻陪你好好生活的小藍狗。"
+  ]
 }

@@ -60,7 +60,7 @@ const CareFiles={
  },
  async read({file,blob}){
    if(blob)return blob;
-   const db=await Photo.open(),stored=await Backup.request(db.transaction('p').objectStore('p').get(file.id));
+   const db=await Photo.open(),stored=Photo.unpack(await Backup.request(db.transaction('p').objectStore('p').get(file.id)));
    if(!stored||!Object.hasOwn(this.ext,file.type))throw Error('missing');
    const key=await crypto.subtle.importKey('raw',SecureStore.bytes(file.key),'AES-GCM',false,['decrypt']);
    const data=await crypto.subtle.decrypt({name:'AES-GCM',iv:SecureStore.bytes(file.iv),additionalData:SecureStore.encode(file.id)},key,await stored.arrayBuffer());
@@ -71,11 +71,7 @@ const CareFiles={
    const staged=rows.filter(r=>r.blob);
    if(staged.length){
      const db=await Photo.open();if(!db||s.closed)throw Error('cancel');
-     await new Promise((ok,no)=>{
-      const tx=db.transaction('p','readwrite'),store=tx.objectStore('p');
-      for(const r of staged)store.add(r.blob,r.file.id);
-      tx.oncomplete=ok;tx.onabort=tx.onerror=()=>no(Error('storage'))
-     })
+     try{await Photo.store(db,staged.map(r=>[r.file.id,r.blob]))}catch{throw Error('storage')}
    }
    return {files:rows.map(r=>r.file),added:staged.map(r=>r.file)}
  },

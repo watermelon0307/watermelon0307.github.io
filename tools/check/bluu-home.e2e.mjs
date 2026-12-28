@@ -31,7 +31,10 @@ await context.route('https://planner.invalid/**',async route=>{
  if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
  const q=route.request().postDataJSON();
  calls.push(q);
- const content=mode==='food'?JSON.stringify({items:[{n:'番茄',q:2,u:'顆'}]}):mode==='chef'?JSON.stringify({n:'番茄豆腐小碗',sv:2,cu:'家常',min:5,lv:1,ing:[{n:'番茄',q:1,u:'顆'},{n:'豆腐',q:1,u:'盒'}],tools:['碗'],steps:[{t:'洗淨番茄'},{t:'依包裝標示備妥豆腐'}]}):'今天可以帶一把傘。';
+ const content=mode==='agent'?JSON.stringify({items:[
+   {kind:'agenda',n:'看展',d:'2027-04-13',time:'10:30',steps:['入場券'],url:'https://ignored.invalid'},
+   {kind:'chores',n:'收好畫筆',d:'2027-04-13',time:''}
+ ]}):mode==='lens'?JSON.stringify({kind:'plant',raw:'龜背芋\n窗邊盆栽'}):mode==='food'?JSON.stringify({items:[{n:'番茄',q:2,u:'顆'}]}):mode==='chef'?JSON.stringify({n:'番茄豆腐小碗',sv:2,cu:'家常',min:5,lv:1,ing:[{n:'番茄',q:1,u:'顆'},{n:'豆腐',q:1,u:'盒'}],tools:['碗'],steps:[{t:'洗淨番茄'},{t:'依包裝標示備妥豆腐'}]}):'今天可以帶一把傘。';
  const choice={index:0,delta:{role:'assistant',content},finish_reason:null};
  const body=q.stream?[choice,{index:0,delta:{},finish_reason:'stop'}].map(x=>'data: '+JSON.stringify({id:'fixture',object:'chat.completion.chunk',model:q.model,choices:[x]})+'\n\n').join('')+'data: [DONE]\n\n':JSON.stringify({model:q.model,choices:[{message:{role:'assistant',content},finish_reason:'stop'}]});
  await route.fulfill({status:200,headers,contentType:q.stream?'text/event-stream':'application/json',body});
@@ -73,7 +76,10 @@ try {
  await check("document.querySelectorAll('#nav button').length===5&&!DB.useDemo&&!Health.records().length");
  await snap('home');
  await tap('go:apps');
- await check("document.querySelectorAll('#page [data-center]').length===8");
+ await check("document.querySelectorAll('#page .dsPaged .dsApp').length>=12");
+ await snap('desktop');
+ await tap('go:apps:tools');
+ await check("document.querySelectorAll('#page [data-center]').length===11");
  await snap('centers');
  await tap('apGroup:6');
  await tap('go:journal');
@@ -87,7 +93,7 @@ try {
  await run('go:health:timeline');
  await check("document.querySelector('#page').innerText.includes('室內整理測試')");
  await select('kitchen-model');
- await fr.evaluate(()=>{UI.go('ask');Ask.run('出門散步，今天該帶什麼？')});
+ await fr.evaluate(()=>{UI.go('ask');Ask.run('午後突然下雨，能怎麼準備？')});
  await tap('helpEdit:1');
  assert.equal(calls.length,0);
  await request();
@@ -105,7 +111,7 @@ try {
  assert.equal(calls.length,2);
  assert.ok(!JSON.stringify(calls).includes('室內整理測試'));
  assert.ok(JSON.stringify(calls[1]).includes('番茄'));
- assert.ok(!JSON.stringify(calls[1]).includes('出門散步'));
+ assert.ok(!JSON.stringify(calls[1]).includes('突然下雨'));
  await tap('chefsave');
  await check("DB.all('mine').length===1&&BluuActions.last()?.ai===true");
  await fr.evaluate(()=>{Sheet.closeAll();UI.go('kitchen','fridge')});
@@ -133,8 +139,45 @@ try {
  assert.equal(calls.length,3);
  assert.ok(!JSON.stringify(calls[2]).includes('private-source'));
  assert.ok(JSON.stringify(calls[2]).includes('data:image/jpeg;base64,'));
+ await fr.evaluate(()=>{Sheet.closeAll(true);UI.go('ask')});
+ mode='agent';
+ await tap('helpTools');await tap('daAgent');
+ await fr.locator('#modal [name=prompt]').fill('四月看展，請安排日程');
+ assert.equal(calls.length,3);
+ await request();
+ await wait(()=>Sheet.top()?.title==='核對生活計畫');
+ await check("!BluuDay.all('agenda').length&&!BluuDay.all('chores').length");
+ assert.equal(await fr.locator('#modal [name=add]:checked').count(),0);
+ await snap('agent');
+ await fr.locator('#modal [name=n0]').fill('展場前集合');
+ await fr.locator('#modal [name=add]').first().check();
+ await send();
+ await wait(()=>UI.tab==='days'&&UI.sub==='agenda');
+ await check("BluuDay.all('agenda').length===1&&!BluuDay.all('chores').length&&BluuDay.all('agenda')[0].n==='展場前集合'&&!BluuDay.all('agenda')[0].url&&BluuActions.last()?.ai===true");
+ assert.equal(calls.length,4);
+ assert.ok(JSON.stringify(calls[3]).includes('四月看展')&&!JSON.stringify(calls[3]).includes('突然下雨'));
+ mode='lens';
+ await fr.evaluate(()=>{Sheet.closeAll(true);UI.go('home')});
+ await run('dyLens');
+ await fr.locator('#modal input[name=doc]').setInputFiles(file);
+ await tap('dlVision');
+ await wait(()=>!!document.querySelector('.visionPreview')?.naturalWidth);
+ assert.equal(calls.length,4);
+ await request();
+ await wait(()=>Sheet.top()?.title==='核對辨識結果');
+ await check("document.querySelector('#modal [name=kind]').value==='plant'&&!document.querySelector('#modal [name=attach]').checked");
+ await snap('lens');
+ await send();
+ await check("!BluuDay.all('plants').length");
+ await fr.locator('#modal [name=n]').fill('窗邊的小盆栽');
+ await send();
+ await wait(()=>BluuDay.all('plants').length===1);
+ await check("!BluuDay.all('plants')[0].photo&&BluuDay.all('plants')[0].n==='窗邊的小盆栽'&&Health.records().length===2");
+ assert.equal(calls.length,5);
+ assert.ok(JSON.stringify(calls[4]).includes('data:image/jpeg;base64,'));
+ assert.ok(!/private-source|室內整理測試|展場前集合/.test(JSON.stringify(calls)));
  assert.deepEqual(errors,[]);
- console.log('PASS direct home, eight centers, batch, timeline, AI text + image transport with isolated provider, opt-in, draft review and saving');
+ console.log('PASS life planner, camera, direct home, desktop, eleven categories, batch, timeline, AI text + image transport with isolated provider, opt-in, draft review and saving');
 } catch(e) {
  console.error('Failure',page.frames().map(f=>f.url().replace(base,'')),calls.length,errors);
  if(fr)console.error(await fr.evaluate(()=>[UI.tab,UI.sub,document.getElementById('modal')?.innerText?.slice(-420)]).catch(()=>[]));

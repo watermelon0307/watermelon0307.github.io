@@ -8,7 +8,12 @@ const SecureStore={
  b64(raw){
   let s='',a=new Uint8Array(raw);for(let i=0;i<a.length;i+=24576)s+=String.fromCharCode(...a.subarray(i,i+24576));return btoa(s)
  },
- bytes:s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),
+ bytes(s){
+  if(typeof Uint8Array.fromBase64==='function')return Uint8Array.fromBase64(s);
+  const raw=atob(s),bytes=new Uint8Array(raw.length);
+  for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+  return bytes
+ },
  fresh:n=>crypto.getRandomValues(new Uint8Array(n)),
  async key(pw,salt){
   const material=await crypto.subtle.importKey('raw',this.encode(pw),'PBKDF2',false,['deriveKey']);
@@ -167,7 +172,7 @@ const Backup={
   const db=await Photo.open();if(!db)throw Error('photos');
   let total=0;
   for(const id of ids){
-   const blob=await this.request(db.transaction('p').objectStore('p').get(id));
+   const blob=Photo.unpack(await this.request(db.transaction('p').objectStore('p').get(id)));
    if(!blob){if(required.has(id))throw Error('missing');continue}total+=blob.size;
    if(total>60*1024*1024)throw Error('size');
    results.push({id,type:blob.type,bytes:SecureStore.b64(await blob.arrayBuffer())})
@@ -181,13 +186,7 @@ const Backup={
    if(!/^l:p[a-z0-9]+$/i.test(id)||!(/^image\/(png|jpeg|webp)$/i.test(type)||type==='application/pdf'&&typeof bytes==='string'&&bytes.startsWith('JVBERi0')||type==='application/octet-stream'&&/^l:pf[0-9a-f]{24}$/.test(id)))throw Error();
    return [id,new Blob([SecureStore.bytes(bytes)],{type})]
   });
-  await new Promise((yes,no)=>{
-    const tx=db.transaction('p','readwrite'),store=tx.objectStore('p');
-    for(const [id,blob] of ready){
-     const q=store.getKey(id);q.onsuccess=()=>{if(q.result===undefined)store.add(blob,id)}
-    }
-    tx.oncomplete=yes;tx.onerror=tx.onabort=()=>no(Error('photos'))
-  })
+  try{await Photo.store(db,ready,true)}catch{throw Error('photos')}
  },
  inspect(data){
    if(data?.schema!=='bluu-health-v2'||!data.m||typeof data.m!=='object'||Array.isArray(data.m))throw Error('format');
@@ -197,6 +196,7 @@ const Backup={
      if(!/^[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+$/.test(k)||!v||!Number.isFinite(v.t)||(!v.x&&(!v.v||typeof v.v!=='object'||Array.isArray(v.v))))throw Error('format');
      const [table,id]=k.split('/'),item=v.v;
      if(!v.x&&window.BluuSafe?.owned(k)&&!BluuSafe.validRow(k,item))throw Error('vault-conflict');
+     if(!v.x&&(table==='lifeEntry'||table==='lifeEvent')&&!window.BluuDay?.valid(table,id,item))throw Error('format');
      const storage=window.BluuHome?.tableName?.(table);
      if(!v.x&&storage&&(id!==item?.id||!window.BluuHome.valid(storage,item)))throw Error('format');
      if(!v.x&&table==='dailyPlan'&&!window.BluuDaily?.validPlan(id,item))throw Error('format');

@@ -5,8 +5,11 @@ const BluuChizu=window.BluuChizu=(()=>{
  const K=BluuKit, home='https://watermelon0307.github.io/os/Bluu.html#chizu';
  const hosted=/^https?:$/.test(location.protocol)&&/\/bluu\/(index\.html)?$/.test(location.pathname)&&!!window.YWIdn?.isCurrent?.();
  const target=hosted?new URL('../chizu/bluu-share.html',location.href):null;
- const links={hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['起司錢包','#/ledger'],eat:['吃什麼','#/eat'],health:['健康','#/health']};
+ const links={pets:['Mofutopia','#/pets'],hub:['芝芝',''],tasks:['待辦','#/tasks?view=all&as=list'],calendar:['日程','#/calendar'],ledger:['起司錢包','#/ledger'],eat:['吃什麼','#/eat'],health:['健康','#/health']};
  const ways={
+  personal:['生活帳本','選擇已記下的支出','起司錢包','wallet','ledger','go:days:wallet'],
+  dailyTask:['生活待辦','名稱與預定日','待辦','check','tasks','go:days:lists'],
+  dailyEvent:['生活日程','單次日程，預覽後再加入','日程','cal','calendar','go:days:agenda'],
   shop:['採買清單','未買的食材和數量','待辦','pantryBag','tasks','go:kitchen:shop'],
   menu:['每日餐單','選一道菜存進想吃的清單','吃什麼','pot','eat','go:kitchen:plan'],
   ledger:['伙食帳本','已登記的伙食支出','起司錢包','wallet','ledger','go:kitchen:ledger'],
@@ -15,6 +18,8 @@ const BluuChizu=window.BluuChizu=(()=>{
   travel:['旅行行程','選擇日期和景點','日程','suitcase','calendar','go:travel'],
   budget:['旅行帳本','本人的實際支出，保留原幣','起司錢包','globe','ledger','go:travel']
  };
+ const daySource={personal:'wallet',dailyTask:'lists',dailyEvent:'agenda'};
+ const activeWay=id=>!Object.hasOwn(daySource,id)||!!window.BluuDay?.enabled(daySource[id])&&BluuApps.allowed('chizu');
  const medical=id=>id==='visit'||id==='fees';
  const fresh=()=>hosted&&window.YWIdn?.isCurrent?.()&&!DB.invalid&&!DB.stale&&!DB.unavailable&&!DB.full&&!DB.outdated();
  let active=null;
@@ -51,8 +56,9 @@ const BluuChizu=window.BluuChizu=(()=>{
    </div><div class="czPairArt" aria-hidden="true">${img('s_wave')}${hosted?h`<img src="../os/chizu/peek.webp" alt="">`:''}</div></section>
    ${!hosted?K.quiet('獨立版紀錄留在這裡，連結不帶資料'):h`
    <div class="czJump">${['tasks','calendar','ledger','eat'].map((key,i)=>h`<button data-a="czOpen:${key}">${ic(['list','cal','wallet','pot'][i])}${links[key][0]}</button>`)}</div>
+   ${canPet()?h`<div class="czWays"><button data-a="czPet"><i>${ic('paw')}</i><span><b>帶回寵物</b><small>只複製名字與種類</small></span><em>Mofutopia${ic('right')}</em></button></div>`:''}
    <h2>交給芝芝</h2><p class="note">確認後複製一次，後續各自編輯</p>
-   <div class="czWays">${Object.entries(ways).map(([k,[name,note,tool,icon]])=>h`<button data-a="czChoose:${k}"><i>${ic(icon)}</i><span><b>${name}</b><small>${note}</small></span><em>${tool}${ic('right')}</em></button>`)}</div>
+   <div class="czWays">${Object.entries(ways).filter(([k])=>activeWay(k)).map(([k,[name,note,tool,icon]])=>h`<button data-a="czChoose:${k}"><i>${ic(icon)}</i><span><b>${name}</b><small>${note}</small></span><em>${tool}${ic('right')}</em></button>`)}</div>
    ${K.quiet('限同一裝置和身分，不傳病歷或附件','safePin')}`}
   </div>`
  }
@@ -64,8 +70,9 @@ const BluuChizu=window.BluuChizu=(()=>{
  const validDate=d=>typeof d==='string'&&BluuTravel.date(d);
  const validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
  const pick=(a,b)=>String(b.data.date||'').localeCompare(a.data.date||'');
- function options(id){
+ function options(id,requestedDate){
   const result=[];
+  if(!activeWay(id))return result;
   function add(key,caption,details,data){
    if(!data.title||!safe(data.title))return;
    result.push({key:id+'/'+key,caption:safe(caption),details,data:{...data,title:safe(data.title)}})
@@ -78,6 +85,19 @@ const BluuChizu=window.BluuChizu=(()=>{
    if(!validDate(x.d)||!validTime(x.t))return;
    minutes=Number.isInteger(+minutes)&&+minutes>0&&+minutes<=1440?+minutes:30;
    add(key,caption,x.d+' · '+x.t+' · '+tz+' · '+minutes+' 分鐘',{kind:'event',title,date:x.d,time:x.t,minutes,zone:tz})
+  }
+  if(Object.hasOwn(daySource,id))for(const x of BluuDay.all(daySource[id])){
+    if(id==='personal'){
+      if(x.flow!=='支出'||!window.BluuMoney?.correct(x))continue;
+      const cat=({'餐飲':'food','旅行':'trip','日用':'daily','購物':'daily'})[x.category]||'other';
+      expense(x,x.id,x.n,cat,x.cost/BluuMoney.factor(x.cur),x.cur);
+      continue
+    }
+    const d=x.repeat==='once'?x.d:validDate(requestedDate)&&BluuDay.occurs(x,requestedDate)?requestedDate:BluuDay.when(x);
+    if(!d)continue;
+    const key=x.id+'/'+d;
+    if(id==='dailyTask'&&!BluuDay.done(x,d))add(key,x.n,d,{kind:'task',title:x.n,date:d});
+    if(id==='dailyEvent')event({t:x.time||'09:00',d},key,x.n,x.n,x.end?BluuTravel.minutes(x.end)-BluuTravel.minutes(x.time):30)
   }
   if(id==='shop')for(const x of live('shop')){
     if(!x.done&&safe(x.n)){
@@ -121,30 +141,31 @@ const BluuChizu=window.BluuChizu=(()=>{
   const key=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
   return {...x.data,key};
  }
- function choose(id){
-  if(!hosted||!Object.hasOwn(ways,id))return;
+ function choose(id,only='',requestedDate=''){
+  if(!hosted||!Object.hasOwn(ways,id)||!activeWay(id))return;
   if(!fresh()){toast('請先檢查帳號與本機儲存。');return}
-  const [source,,tool,,,go]=ways[id],list=options(id);
+  const [source,,tool,,,go]=ways[id],list=options(id,requestedDate).filter(v=>!only||v.key.split('/')[1]===only);
+  const editable=id==='visit'||id==='dailyEvent';
   if(!list.length){
-    Sheet.open({title:source,protected:medical(id),body:()=>K.empty(ways[id][3],'沒有可加入的項目',
-      ({shop:'沒有待買食材',visit:'只列今天起的有效預約',fees:'只列已登記支出，不含保險與理賠',budget:'只列本人支出，不含已封存旅行',travel:'請填行程時間和城市時區',menu:'先在本週餐單中安排一道菜。',ledger:'先新增已發生的伙食支出。'})[id],go,'前往'+source)});
+    Sheet.open({title:source,protected:medical(id)||!!daySource[id],body:()=>K.empty(ways[id][3],'沒有可加入的項目',
+      ({dailyTask:'沒有待完成事項',dailyEvent:'沒有相符的日程',personal:'只列支出，不含退款與收入',shop:'沒有待買食材',visit:'只列今天起的有效預約',fees:'只列已登記支出，不含保險與理賠',budget:'只列本人支出，不含已封存旅行',travel:'請填行程時間和城市時區',menu:'先在本週餐單中安排一道菜。',ledger:'先新增已發生的伙食支出。'})[id],go,'前往'+source)});
     return
   }
-  const notes={shop:'只傳品名和數量，不會代勾',visit:'以個人行程新增，請核對預填時間',fees:'只傳醫療支出金額、幣別和日期',travel:'已換算時區，請核對當地時間',budget:'只列本人支出，不含退款與還款',menu:'只加到想吃清單，不記為已用餐',ledger:'只傳項目、日期與台幣金額'};
+  const notes={dailyEvent:'單次複製，請核對預填時間',dailyTask:'只送標題與單次日期',personal:'只送名稱、日期、分類與金額',shop:'只傳品名和數量，不會代勾',visit:'以個人行程新增，請核對預填時間',fees:'只傳醫療支出金額、幣別和日期',travel:'已換算時區，請核對當地時間',budget:'只列本人支出，不含退款與還款',menu:'只加到想吃清單，不記為已用餐',ledger:'只傳項目、日期與台幣金額'};
   K.form(source+' → '+tool,()=>h`${K.quiet(notes[id])}
    ${list.length>5?K.input('filter','搜尋項目','','search',{maxlength:120}):''}
    <div class="czPicks">${list.map((row,i)=>h`<div>
     <label><input type="checkbox" name="item" value="${i}"><span><b>${row.caption}</b><small>${String(row.details||'').split(' · ').map((v,i)=>h`${i?' · ':''}<span>${v}</span>`)}</small></span></label>
-    ${id==='visit'?h`<div class="czEdit">${K.input('at'+i,'開始時間',row.data.time,'time')}${K.input('mins'+i,'分鐘',30,'number',{min:1,max:1440})}</div>`:''}
+    ${editable?h`<div class="czEdit">${K.input('at'+i,'開始時間',row.data.time,'time')}${K.input('mins'+i,'分鐘',row.data.minutes,'number',{min:1,max:1440})}</div>`:''}
    </div>`)}</div><p class="note czN" aria-live="polite">尚未選擇</p>`,
    async(v,f,o)=>{
     const chosen=[...f.querySelectorAll('[name="item"]:checked')].map(a=>list[+a.value]);
     if(!chosen.length||chosen.length>100)throw Error('請選擇 1 到 100 筆。');
     if(!fresh())throw Error('本機資料有變更，請重開連動。');
-    const intact=()=>{const map=new Map(options(id).map(x=>[x.key,x.data]));return chosen.every(x=>JSON.stringify(map.get(x.key))===JSON.stringify(x.data))};
+    const intact=()=>{const map=new Map(options(id,requestedDate).map(x=>[x.key,x.data]));return chosen.every(x=>JSON.stringify(map.get(x.key))===JSON.stringify(x.data))};
     if(!intact())throw Error('資料已變更，請重新選擇。');
     const entries=await Promise.all(chosen.map(x=>packet(x)));
-    if(id==='visit')chosen.forEach((x,i)=>{
+    if(editable)chosen.forEach((x,i)=>{
      const n=list.indexOf(x),t=v['at'+n],m=+v['mins'+n];
      if(!validTime(t)||!(Number.isInteger(m)&&m>0&&m<=1440))throw Error('請核對時間和分鐘數。');
      entries[i].time=t;entries[i].minutes=m;
@@ -164,9 +185,16 @@ const BluuChizu=window.BluuChizu=(()=>{
      }
    }});
  }
+ ACTS.czSendDay=(id,d)=>{
+   const x=window.BluuDay?.get(id);if(!x)return;
+   const way=Object.keys(daySource).find(k=>daySource[k]===x.kind);
+   if(way)choose(way,id,validDate(d)?d:'')
+ };
  ACTS.czChoose=id=>medical(id)?BluuCare.guard('visit',()=>choose(id)):choose(id);
  ACTS.czReceive=()=>{if(hosted)review('choose',[],'menu',()=>true)};
 
+ const canPet=()=>hosted&&!!window.BluuDay?.enabled('pets')&&BluuApps.allowed('chizu')&&!BluuSpace.privateView();
+ ACTS.czPet=()=>{if(canPet())review('pet',[],'pets',canPet)};
  function valid(frame){
   return !!(active&&frame===active.frame&&frame.isConnected&&Sheet.top()===active.owner&&!window.BluuShell?.covered&&
    !document.hidden&&fresh()&&active.intact());
@@ -179,7 +207,7 @@ const BluuChizu=window.BluuChizu=(()=>{
     if(active?.owner===owner)active=null;
    }
    const owner={
-    title:mode==='choose'?'帶回餐單':'確認連動',protected:true,
+    title:mode==='choose'?'帶回餐單':mode==='pet'?'帶回寵物':'確認連動',protected:true,
     body:()=>h`<div class="czPanel"><p role="status">正在開啟芝芝…</p><iframe title="芝芝連動預覽" referrerpolicy="no-referrer"></iframe></div>`,
     onClose:clear,
     after(box){
@@ -197,12 +225,19 @@ const BluuChizu=window.BluuChizu=(()=>{
          const link=new MessageChannel();
          port=link.port1;
          port.onmessage=ev=>{
-           const {result,total,name,skipped}=ev.data||{};
+           const {result,total,name,skipped,species}=ev.data||{};
            if(active?.owner!==owner||frame!==active.frame)return;
            if(result==='cancel'){Sheet.close();return}
            if(result==='ready'){clearTimeout(timer);notice.hidden=true;frame.hidden=false;return}
            if(result==='dish'&&mode==='choose'&&valid(frame)&&typeof name==='string'&&safe(name)===name&&name){
             Sheet.close();plan(name);return
+           }
+           if(result==='pet'&&mode==='pet'&&valid(frame)&&[name,species].every(t=>typeof t==='string'&&t&&safe(t)===t)&&species.length<=20){
+             Sheet.close();
+             const found=BluuDay.all('pets').find(x=>x.n===name&&x.species===species);
+             if(found){BluuDay.view(found.id);toast('已有同名的寵物');return}
+             BluuDay.edit('pets','',{n:name,species},{notice:'從 Mofutopia 帶入名字與種類',closeAll:true,show:true});
+             return
            }
            if(result==='saved'&&mode==='send'&&Number.isInteger(total)&&total>=0&&total<=entries.length){
              Sheet.closeAll(true);

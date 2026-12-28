@@ -59,6 +59,12 @@ try {
   };
   const close=()=>b.evaluate(()=>Sheet.closeAll(true));
   await b.evaluate(()=>{
+    for(const [id,kind,n,more] of [
+      ['dl155cash','wallet','手作材料',{account:'',origin:'',on:'',flow:'支出',category:'日用',book:'PRIVATE',cost:4738,cur:'USD'}],
+      ['dl155plus','wallet','PRIVATE',{account:'',origin:'',on:'',flow:'收入',category:'其他',book:'PRIVATE',cost:300,cur:'USD'}],
+      ['dl155list','lists','送還書本',{steps:['PRIVATE'],stepIds:['st055a'],who:'PRIVATE',place:'PRIVATE',source:''}],
+      ['dl155event','agenda','版畫課',{category:'課表',bring:'PRIVATE',time:'16:30',end:'17:25',place:'PRIVATE'}]
+    ])BluuDay.record({id,kind,n,d:today(),time:'11:25',note:'PRIVATE',repeat:'once',until:'',remind:false,created:Date.now(),updated:Date.now(),photo:'',...more},{},{create:true});
     DB.put('shop','si1',{n:'藍莓',q:2,u:'盒',done:0,note:'PRIVATE'});
     DB.put('shop','si2',{n:'洋蔥',q:7,u:'顆',done:1});
     DB.put('plan',today(),{b:'番茄炒蛋',d:'香菇飯糰',n:'PRIVATE'});
@@ -74,7 +80,7 @@ try {
       {id:'l2',d:p.start,by:p.members[1].id,n:'PRIVATE',raw:340,currency:'JPY',mode:'expense'}];
     BluuTravel.commit(p);
   });
-  assert.deepEqual(await b.evaluate(()=>['shop','menu','visit','fees','ledger','travel','budget'].map(k=>BluuChizu.options(k).length)),[1,2,1,1,1,1,1]);
+  assert.deepEqual(await b.evaluate(()=>['shop','menu','visit','fees','ledger','travel','budget','personal','dailyTask','dailyEvent'].map(k=>BluuChizu.options(k).length)),[1,2,1,1,1,1,1,1,1,1]);
   const x=await preview('shop');
   await x.locator('#no').tap();
   await b.waitForSelector('.czPicks');
@@ -109,13 +115,20 @@ try {
     },mode);
     await close();
   }
-  for(const k of ['visit','fees','ledger','travel','budget','menu']){
+  for(const k of ['visit','fees','ledger','travel','budget','menu','personal','dailyTask','dailyEvent']){
     const f=await preview(k);
     if(k==='travel')assert.match(await f.locator('body').innerText(),/09:00.*Asia\/Tokyo[\s\S]*08:00.*Asia\/Taipei/);
     await confirm(f);
   }
   const all=await records(b);
-  assert.equal(all.length,7);
+  assert.equal(all.length,10);
+  assert.equal(all.find(o=>o.title==='手作材料')?.currency,'USD');
+  assert.equal(all.find(o=>o.title==='送還書本')?.kind,'task');
+  const block=all.find(o=>o.title==='版畫課');
+  assert.equal(block?.kind,'event');
+  assert.equal(Date.parse(block.endAt)-Date.parse(block.startAt),55*60000);
+  assert.equal((await (await preview('personal')).locator('#yes').isHidden()),true);
+  await close();
   assert.ok(!JSON.stringify(all).includes('PRIVATE'));
   assert.equal(all.find(o=>o.kind==='event'&&o.title==='個人行程').reminders.length,0);
   assert.equal(Date.parse(all.find(o=>o.title==='公園').startAt),Date.parse('2027-04-03T00:00Z'));
@@ -126,16 +139,63 @@ try {
   await tap('yes2');
   await b.waitForFunction(()=>UI.tab==='kitchen'&&UI.sub==='plan');
   assert.deepEqual(await b.evaluate(()=>[DB.get('plan',today()).d,DB.all('table').length]),['番茄炒蛋',0]);
+  await b.evaluate(async()=>{
+    const {db}=await import('../chizu/core/db.mjs');
+    const pet={kind:'pet',title:'蜜柑',species:'cat',note:'PRIVATE',photo:'PRIVATE',vet:'PRIVATE',createdAt:new Date().toISOString()};
+    await db.write('objects',[{...pet,id:'petOne'},...['archived','private','secret','shared','locked','deletedAt'].map(k=>({...pet,id:'pet'+k,title:'PRIVATE', [k]:true}))]);
+    UI.go('days','pets');
+  });
+  const petChoice=async()=>{
+    await tap('czPet');
+    const pick=await frame(b,'#modal iframe');
+    await pick.waitForSelector('#list button');
+    assert.deepEqual(await pick.locator('#list button').allTextContents(),['蜜柑 · 貓']);
+    assert.equal((await pick.locator('body').innerText()).includes('PRIVATE'),false);
+    return pick;
+  };
+  const petResults=()=>b.evaluate(()=>BluuDay.all('pets'));
+  const refresh=await petChoice();
+  await b.evaluate(async()=>{
+    const {db}=await import('../chizu/core/db.mjs');
+    await db.write('objects',[{...await db.get('objects','petOne'),archived:true}]);
+  });
+  await refresh.locator('#list button').tap();
+  await refresh.waitForFunction(()=>document.querySelector('#title').textContent==='未完成連動');
+  await refresh.locator('#no').tap();
+  await b.evaluate(async()=>{
+    const {db}=await import('../chizu/core/db.mjs');
+    await db.write('objects',[{...await db.get('objects','petOne'),archived:false}]);
+  });
+  await (await petChoice()).locator('#list button').tap();
+  assert.equal(await b.locator('#modal input[name="species"]').inputValue(),'貓');
+  assert.equal(await b.locator('#modal input[name="n"]').inputValue(),'蜜柑');
+  assert.equal(await b.locator('#modal textarea[name="note"]').inputValue(),'');
+  assert.deepEqual(await petResults(),[]);
+  await close();
+  assert.deepEqual(await petResults(),[]);
+  await (await petChoice()).locator('#list button').tap();
+  await b.locator('#modal input[name="place"]').fill('貓窩');
+  await b.locator('#modal footer .btn').last().tap();
+  await b.waitForFunction(()=>BluuDay.all('pets').length===1);
+  const [pet]=await petResults();
+  assert.deepEqual([pet.n,pet.species,pet.place,pet.active,pet.remind],['蜜柑','貓','貓窩',false,false]);
+  assert.ok(!/PRIVATE|petOne/.test(JSON.stringify(pet)));
+  await close();
+  await (await petChoice()).locator('#list button').tap();
+  await b.waitForFunction(()=>document.querySelector('#modal')?.innerText.includes('貓窩'));
+  assert.equal((await petResults()).length,1);
+  await close();
   const second=await enter('greenFixture');
+  assert.deepEqual(await second.evaluate(()=>BluuDay.all('pets')),[]);
   assert.deepEqual(await records(second),[]);
   assert.equal(await second.evaluate(()=>BluuChizu.options('shop').length),0);
   const back=await enter('blueFixture');
-  assert.equal((await records(back)).length,7);
+  assert.equal((await records(back)).length,10);
   await back.locator('[data-a="czOpen:tasks"]').first().tap();
   await page.waitForURL(/\/os\/Chizu\.html/);
   const ch=await frame(page,'#ch-app iframe');
   await ch.waitForSelector('.ts');
   assert.ok(await ch.evaluate(()=>document.body.innerText.includes('採買 藍莓 · 2 盒')));
   assert.deepEqual(errors,[]);
-  console.log('✓ Bluu. × 芝芝 7 種匯入、拒絕重複、餐單確認、時區、個人資料及帳號分隔');
+  console.log('✓ Bluu. × 芝芝 10 種匯入、拒絕重複、寵物草稿與撤回、餐單確認、時區、個人資料及帳號分隔');
 } finally { await browser.close(); srv.close(); }

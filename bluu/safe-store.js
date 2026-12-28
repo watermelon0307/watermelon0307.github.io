@@ -220,7 +220,7 @@ const BluuSafe=window.BluuSafe=(()=>{
      let entry;
      try{
        const code=await navigator.credentials.create({publicKey:{
-         challenge:S.fresh(32),rp:{name:'布嚕健康'},
+         challenge:S.fresh(32),rp:{name:'Bluu.'},
          user:{id:S.fresh(32),name:'BLUU '+cfg.owner.slice(0,6),displayName:'布嚕私人保險庫'},
          pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
          authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},

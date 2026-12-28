@@ -61,10 +61,10 @@
     },{button:'套用'})
  };
  const categoryIcon={'家具':'case',窗簾:'towel',門窗:'mirror',床墊:'pillow',衣物:'shirt',鞋子:'sneaker',相框:'camera',行李箱:'luggage',收納盒:'case',電子設備:'tablet',家電:'dryer',空間:'carton'};
- editors.size=(x,from,id)=>{
+ editors.size=(x,from,id,seed={})=>{
    const linked=from==='item'?get('item',id):null;
-   const init=x||{item:linked?.id||'',n:linked?.n||'',design:linked?.design};
-   const cat=x?.cat||H.cats.find(n=>init.n.includes(n))||'自訂';
+   const init=x||{item:linked?.id||'',n:linked?.n||'',design:linked?.design,...seed};
+   const cat=init.cat||H.cats.find(n=>init.n.includes(n))||'自訂';
    K.form(x?'編輯尺寸':'記下尺寸',()=>h`
      ${input('n','名稱',init.n,'text',{req:true,ph:'例如　登機箱、書桌第二格'})}
      ${group(select('cat','類別',H.cats,cat),select('unit','記錄單位',H.unitsOpt,init.unit||'cm','hmSwapUnit'))}

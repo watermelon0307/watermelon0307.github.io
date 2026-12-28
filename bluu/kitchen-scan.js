@@ -8,7 +8,7 @@
  const number=(x,upper=100000)=>typeof x==='number'&&Number.isFinite(x)&&x>0&&x<=upper?x:'';
  const parse=BluuHelp.parse;
  const notFood=/白酒|紅酒|啤酒|米酒|清酒|料酒|黃酒|葡萄酒|威士忌|伏特加|蘭姆酒|波本酒|香檳|菸草|電子菸|\b(?:beer|wine|rum|vodka|whisk(?:e)?y)\b/i;
- function scanItems(receipt,fromLedger,raw){
+ function scanItems(receipt,fromLedger,raw,date=today()){
     const result=parse(raw);
     const items=Array.isArray(result.items)?result.items:[];
     if(items.length>40)throw Error('empty');
@@ -21,7 +21,7 @@
      BluuActions.note(receipt?'辨識採買收據':'辨識食材');
      form(receipt?'核對收據':'核對食材',()=>h`
        ${quiet(rows.length?'僅勾選確認要入庫的食材':'未辨識出食材，請核對總額','lock')}
-       ${input('d','購入日',today(),'date',{req:true,max:today()})}
+       ${input('d','購入日',date,'date',{req:true,max:today()})}
        ${receipt?h`<section class="scanReceipt">
           ${check('ledger','另記收據總額',false)}
           ${input('shop','店名',store,'text',{maxlength:20})}
@@ -59,6 +59,9 @@
      },{button:'確認儲存',protected:true})
     }
  }
+ // The shared camera routes a reviewed list here. Never auto-check a
+ // proposed purchase, quantity or ledger entry from a scanner.
+ window.BluuKitchenScan={review:(items,receipt,date)=>scanItems(!!receipt,true,JSON.stringify({items}),date)()};
  ACTS.fscan=(files,kind)=>{
    const receipt=kind==='receipt',fromLedger=UI.sub==='ledger';
    image(files?.[0],{title:receipt?'收據辨識':'食材辨識',

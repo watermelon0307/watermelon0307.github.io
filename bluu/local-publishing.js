@@ -116,7 +116,7 @@ const BluuPages=window.BluuPages=(()=>{
     if(/^[a-zA-Z0-9._+/-]{1,90}$/.test(x.zone||''))rows.push('X-BLUU-ZONE:'+x.zone);
     rows.push('DTSTART:'+stamp(x.utc),'DTEND:'+stamp(x.utc+(+x.dur||30)*60000))
    }else if(mins!=null){
-    rows.push('DTSTART:'+offset(mins,0),'DTEND:'+offset(mins,Number(x.dur)||30))
+    rows.push('DTSTART:'+offset(mins,0));if(!x.openEnd)rows.push('DTEND:'+offset(mins,Number(x.dur)||30))
    }else rows.push('DTSTART;VALUE=DATE:'+date(x.d),'DTEND;VALUE=DATE:'+date(BluuTravel.shift(x.d,1)));
    if(x.note)rows.push('DESCRIPTION:'+q(x.note));
    if(x.address)rows.push('LOCATION:'+q(x.address));

@@ -123,13 +123,13 @@ const BluuLife=window.BluuLife=(()=>{
  const keepState={filter:'',q:'',n:30};
  function combined(){
    const entries=records('later').map(x=>({cmd:'lifeItem:'+x.id,n:x.value,tag:x.book.group,im:'hf_postnote',memo:x.note,sub:[x.book.seen?'看完了':'',x.book.minutes?x.book.minutes+' 分鐘':'',x.d].filter(Boolean).join(' · ')}));
-   if(!A.hidden(3))for(const id of DB.pref('favr',[])){
+   if(A.allowed('recipes'))for(const id of DB.pref('favr',[])){
       const r=isId(id)&&getRecipe(id);if(r)entries.push({cmd:'recipe:'+id,n:r.n,tag:'食譜',im:r.im||'d_'+id,memo:r.cu,sub:[r.cu,r.min?r.min+' 分鐘':''].filter(Boolean).join(' · ')})
    }
-   if(!A.hidden(5))for(const id of DB.pref('favc',[])){
+   if(A.allowed('move'))for(const id of DB.pref('favc',[])){
       const c=isId(id)&&getCourse(id);if(c)entries.push({cmd:'course:'+id,n:c.n,tag:'課程',im:'m_'+(c.mv?.[0]||'co_ready'),sub:c.min+' 分鐘'})
    }
-   if(!A.hidden(4)&&!Vault.locked('skin'))for(const p of BluuSkin.products(true)){
+   if(A.allowed('vanity')&&!Vault.locked('skin'))for(const p of BluuSkin.products(true)){
       if(p.favorite&&isId(p.id))entries.push({cmd:'skInfo:'+p.id,n:p.n,tag:'產品',im:'hf_mirror',memo:p.note,sub:p.brand})
    }
    return entries
@@ -375,7 +375,7 @@ const BluuLife=window.BluuLife=(()=>{
  const quick=()=>h`<div class="bkRow">${btn('lifeBatch','批次紀錄','s sm','list')}${btn('actHistory','操作歷史','s sm','time')}</div>${BluuActions.button()}`;
  BluuFind.stream('life','手帳',function*(){
    if(Vault.locked('journal')||Health.hidden('journal'))return [];
-   for(const x of journal())if(x.book)yield BluuFind.result(titles[x.book.type]||'手帳','book',x.value,[x.d,x.book.group].filter(Boolean).join(' · '),()=>ACTS.lifeItem(x.id),partsOf(x).join(' '))
+   for(const x of journal())if(x.book&&(!window.BluuLibrary||BluuLibrary.visible(x)))yield BluuFind.result(titles[x.book.type]||'手帳','book',x.value,[x.d,x.book.group].filter(Boolean).join(' · '),()=>ACTS.lifeItem(x.id),partsOf(x).join(' '))
  });
  const reset=()=>Object.assign(keepState,{filter:'',q:'',n:30});
  addEventListener('bluu:covered',reset);

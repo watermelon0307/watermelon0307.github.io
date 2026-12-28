@@ -80,7 +80,7 @@ const BluuKit=window.BluuKit=(()=>{
   Sheet.open(dialog);return dialog
  }
  ACTS.bkSave=async(v,f)=>{
-  const dlg=Sheet.top();if(!dlg||dlg.id!==f.id||dlg.busy)return;
+  const dlg=Sheet.top();if(!dlg||dlg.id!==f.getAttribute('id')||dlg.busy)return;
   const m=f.querySelector('.bkError'),button=$('#modal footer button[data-a="sub:'+dlg.id+'"]');
   if(button)button.disabled=true;dlg.busy=true;m.textContent='';
   try{await dlg.save(v,f,dlg)}catch(e){
@@ -96,10 +96,7 @@ const BluuKit=window.BluuKit=(()=>{
   if(!blob||blob.size>12582912)throw Error('請選擇 12 MB 以內的檔案。');
   const db=await Photo.open();if(!db)throw Error('裝置未開放檔案儲存。');
   const id='l:'+uid('p');
-  await new Promise((ok,no)=>{
-   const tx=db.transaction('p','readwrite');tx.objectStore('p').add(blob,id);
-   tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(Error('無法儲存檔案，請檢查本機空間。'))
-  });
+  try{await Photo.store(db,[[id,blob]])}catch{throw Error('無法儲存檔案，請檢查本機空間。')}
   return id
  }
  async function putImage(file,limit=1500){
@@ -109,7 +106,7 @@ const BluuKit=window.BluuKit=(()=>{
  async function getBlob(id){
   if(!/^l:p[a-z0-9]+$/.test(id||''))return null;
   const db=await Photo.open();if(!db)return null;
-  return new Promise(ok=>{const q=db.transaction('p').objectStore('p').get(id);q.onerror=()=>ok(null);q.onsuccess=()=>ok(q.result||null)})
+  return new Promise(ok=>{const q=db.transaction('p').objectStore('p').get(id);q.onerror=()=>ok(null);q.onsuccess=()=>ok(Photo.unpack(q.result))})
  }
  const pick=(name='ph',text='相片',types='image/*',capture=false)=>label(text,h`<span class="bkPick"><input type="file" name="${name}" accept="${types}"${attr('capture',capture?'environment':null)}><i>${ic(types==='image/*'?'camera':'paper')}</i><b>${types==='image/*'?'拍照或選擇照片':'選擇檔案'}</b><em aria-live="polite"></em></span>`);
  document.addEventListener('change',e=>{

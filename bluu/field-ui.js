@@ -72,7 +72,7 @@ const FieldPrints=(()=>{
    };
    const footer=y=>{
      rect(72,y-48,canvas.width-144,2,1,'#d9e3df');
-     paw(104,y+8,23,lake);label('布嚕健康　食材圖鑑',151,y+18,29,lake,true,418);
+     paw(104,y+8,23,lake);label('Bluu.　食材圖鑑',151,y+18,29,lake,true,418);
      label('模型各自縮放，大小請以實物為準。',canvas.width-72,y+18,27,quiet,false,703,'right')
    };
    return {ctx,rect,dot,label,note,brand,glint,paw,tile,footer}

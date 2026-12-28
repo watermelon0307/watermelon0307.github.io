@@ -179,6 +179,7 @@
   },{button:'查看翻譯',icon:'globe',protected:true,onClose:o=>{o.ab?.abort();o.rec?.abort()}});
   d.ab=new AbortController()
  }
+ J.translate=translate;
  ACTS.trTranslate=()=>translate();
  ACTS.trFlipLang=()=>{const e=$('#modal form').elements;[e.src.value,e.dst.value]=[e.dst.value,e.src.value]};
  ACTS.trPairShow=id=>Sheet.top()?.pairShow?.(id);

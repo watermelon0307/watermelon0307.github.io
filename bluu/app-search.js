@@ -61,7 +61,7 @@ const BluuFind=window.BluuFind=(()=>{
  }
  J.find=(p,q)=>terms(q).length?links(p,terms(q)):[];
  const providers=new Map();
- const enabled=k=>k==='trip'?!BluuApps.hidden(2):k==='food'?!BluuApps.hidden(3):k==='collect'?!BluuApps.hidden(2)||!BluuApps.hidden(5):true;
+ const enabled=k=>k==='trip'?BluuApps.allowed('travel'):k==='food'?!BluuApps.hidden(3):k==='collect'?!BluuApps.hidden(2)||!BluuApps.hidden(5):true;
  const cache=new Map();
  const clear=()=>cache.clear();
  const add=(id,n,query)=>{cache.delete(id);providers.set(id,{n,query})};
@@ -81,6 +81,9 @@ const BluuFind=window.BluuFind=(()=>{
  stream('log','健康',function*(){
    const a=Health.combined(),hidden=new Set(DB.pref('hiddenTools',[]));
    for(const kind of Object.keys(JOURNALS))if(!BluuApps.allowed('h_'+kind))hidden.add(kind);
+   if(!BluuApps.allowed('table'))hidden.add('餐桌');
+   if(!BluuApps.allowed('move'))hidden.add('運動');
+   if(!BluuApps.allowed('walk'))hidden.add('步數');
    if(BluuApps.hidden(3))for(const k of ['餐桌','料理'])hidden.add(k);
    if(BluuApps.hidden(5))for(const k of ['運動','步數'])hidden.add(k);
    for(const kind of Vault.kinds)if(Vault.locked(kind))hidden.add(kind);
@@ -103,27 +106,27 @@ const BluuFind=window.BluuFind=(()=>{
     const n=name?name[0]:x.kind;
     yield result('健康',name?.[1]||'pulse',join(n,x.tag,x.value),join(x.d,x.t,x.note),open,x.files?.map(a=>a.n).join(' '))
    }
-   for(const x of DB.all('remind'))if(!Vault.locked(x.kind)&&!Health.hidden(x.kind))yield result('提醒','bell',x.name,join(x.date,x.time),()=>ACTS.reminders());
+   if(BluuApps.allowed('remind'))for(const x of DB.all('remind'))if(!Vault.locked(x.kind)&&!Health.hidden(x.kind)&&BluuApps.allowed('h_'+x.kind))yield result('提醒','bell',x.name,join(x.date,x.time),()=>ACTS.reminders());
  });
  add('trip','旅行',t=>T.list().flatMap(p=>links(p,t,true)));
  stream('food','廚房',function*(){
    function* rows(table){
     for(const x of DB.all(table))if(T.validId(x.id)&&!DB.isDemo(table,x.id))yield x
    }
-   for(const x of rows('fridge')){
+   if(BluuApps.allowed('pantry'))for(const x of rows('fridge')){
      const d=Pantry.find(x.n);
      yield result('冰箱','stack',x.n,join(x.brand,x.z,x.exp,nq(x.q,x.u),x.note),()=>ACTS.fitem(x.id),
       join(x.spec,x.buy,d?.n,d?.en,d?.ja,d?.ko,d?.alias?.join(' ')))
    }
-   for(const x of rows('shop'))yield result('採買','pantryBag',x.n,join(x.done?'已採買':'待採買',nq(x.q,x.u)),()=>UI.go('kitchen','shop'));
-   for(const x of rows('diary'))yield result('飲食手帳','camera',x.title,join(x.d,x.time,x.note,x.meal||x.m),()=>ACTS.dyopen(x.id));
-   for(const x of Pantry.rows)yield result('食材','harvest',x.n,join(x.en,x.ja,x.ko),()=>ACTS.foodOpen(x.id,'market'),join(x.alias.join(' '),x.look,x.region,x.flavor));
-   for(const x of allRecipes())if(T.validId(x.id)&&!avoid(x).length)yield result('食譜','pot',x.n,join(x.cu,x.min?x.min+' 分鐘':''),()=>ACTS.recipe(x.id),x.ing?.map(a=>a.n).join(' '));
+   if(BluuApps.allowed('shop'))for(const x of rows('shop'))yield result('採買','pantryBag',x.n,join(x.done?'已採買':'待採買',nq(x.q,x.u)),()=>UI.go('kitchen','shop'));
+   if(BluuApps.allowed('mealbook'))for(const x of rows('diary'))yield result('飲食手帳','camera',x.title,join(x.d,x.time,x.note,x.meal||x.m),()=>ACTS.dyopen(x.id));
+   if(BluuApps.allowed('food'))for(const x of Pantry.rows)yield result('食材','harvest',x.n,join(x.en,x.ja,x.ko),()=>ACTS.foodOpen(x.id,'market'),join(x.alias.join(' '),x.look,x.region,x.flavor));
+   if(BluuApps.allowed('recipes'))for(const x of allRecipes())if(T.validId(x.id)&&!avoid(x).length)yield result('食譜','pot',x.n,join(x.cu,x.min?x.min+' 分鐘':''),()=>ACTS.recipe(x.id),x.ing?.map(a=>a.n).join(' '));
  });
  add('collect','小屋',()=>{
   const a=[];
-  if(!BluuApps.hidden(2))for(const x of BluuBook.byId.values())if(T.validId(x.id))a.push(result('圖鑑','album',x.name,join(x.code,BluuBook.groups[x.cat]?.[0]),()=>UI.go('collection','view',x.id)));
-  if(!BluuApps.hidden(5))for(const x of allCourses())if(T.validId(x.id))a.push(result('課程','move',x.n,join(x.sub,x.scene),()=>ACTS.course(x.id)));
+  if(BluuApps.allowed('collect'))for(const x of BluuBook.byId.values())if(T.validId(x.id))a.push(result('圖鑑','album',x.name,join(x.code,BluuBook.groups[x.cat]?.[0]),()=>UI.go('collection','view',x.id)));
+  if(BluuApps.allowed('move'))for(const x of allCourses())if(T.validId(x.id))a.push(result('課程','move',x.n,join(x.sub,x.scene),()=>ACTS.course(x.id)));
   return a
  });
  // Shared by local search and the assistant. Parse only explicit requests.
@@ -186,7 +189,7 @@ const BluuFind=window.BluuFind=(()=>{
   for(const [key,provider]of providers)if(enabled(key)&&(!which||which===key)){
     const secondary=[];
     // No unlocked records, requests or trip files enter the reusable index.
-    const reusable=['tools','log','food','collect','storage','life'].includes(key)&&!Vault.open.size,entry=reusable&&cache.get(key);
+    const reusable=['tools','log','food','collect','daily','life'].includes(key)&&!Vault.open.size,entry=reusable&&cache.get(key);
     const reuse=entry&&entry.stamp===version;
     const rows=reuse?entry.rows:(provider.rows||provider.query)(t);
     const collecting=reusable&&!reuse&&!Array.isArray(rows)?[]:null;

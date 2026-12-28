@@ -51,6 +51,33 @@ function picker(names){
  }
  find.oninput=draw;draw();
 }
+function choosePet(api,pets){
+ title.textContent='Mofutopia · 選一隻寵物';
+ msg.textContent=pets.length?'只帶回名字與種類，儲存前可修改':'尚無可帶回的寵物';
+ find.hidden=pets.length<7;
+ find.placeholder='搜尋名字或種類';find.setAttribute('aria-label',find.placeholder);
+ list.hidden=!pets.length;
+ function draw(){
+  const q=find.value.trim().toLowerCase();
+  list.replaceChildren();
+  for(const pet of pets.filter(p=>(p.name+' '+p.species).toLowerCase().includes(q))){
+    const li=document.createElement('li'),b=document.createElement('button');
+    b.type='button';b.textContent=pet.name+' · '+pet.species;
+    b.onclick=async e=>{
+      if(!e.isTrusted||busy||!current())return;
+      busy=no.disabled=b.disabled=true;
+      try{
+        const selected=await api.pets(pet);
+        if(!current())throw Error('身分或來源已改變');
+        exit({result:'pet',name:selected.name,species:selected.species});
+      }catch(err){fail(err)}
+    };
+    li.append(b);list.append(li);
+  }
+  if(!list.children.length)list.append(note('找不到寵物'));
+ }
+ find.oninput=draw;draw();
+}
 async function receive(e){
  if(outlet||e.source!==parent||e.origin!==location.origin||e.data?.type!=='bluu-local-v1'||!e.ports[0]||!current())return;
  removeEventListener('message',receive);
@@ -63,6 +90,12 @@ async function receive(e){
      if(current())picker(names);
      return;
    }
+   if(e.data.mode==='pet'){
+     const pets=await api.pets();
+     if(current())choosePet(api,pets);
+     return;
+   }
+   if(e.data.mode!=='send')throw Error('格式不符，請更新頁面');
    const values=e.data.rows,rows=await api.prepare(values);
    if(!current())throw Error('身分或來源已改變。');
    const count=rows.filter(r=>!r.exists).length;

@@ -146,6 +146,7 @@
        </button>
        ${U.tabs(views,view,'ntTab')}
        ${view!=='prefs'?select('filter','分類',choice(),g,'ntGroup'):''}
+       ${window.BluuLoop?.listRows(view,g)}
        ${view==='today'?todayRows(r,g,panel):view==='plans'?h`
           ${list.length?h`<div class="ntRows">${list.map(x=>rowFor(x,panel,true))}</div>`:quiet('這個分類還沒有提醒。')}
           ${jump('go:routine:plan','dailyCare','日常照護清單','選擇習慣、間隔與休息日')}

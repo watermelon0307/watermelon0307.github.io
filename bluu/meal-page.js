@@ -37,7 +37,7 @@
     <div class="mpOptions">${btn('pgen','排整週','sm','spark')}${btn('p2shop2','整理採買','s sm','pantryBag')}</div>
     ${all?h`<p class="mpTip">拖曳圖片可對調餐次</p>`:''}
     <div class="days ${all?'mpWeek':'mpDay'}">${all?days.map((date,i)=>daySlots(date,rows[i],true)):daySlots(d,DB.get('plan',d)||{})}</div>
-    <div class="mpUtilities">${btn('pimp','貼上餐單','s sm','paper')}${btn('pcopy','複製本週','s sm','copy')}</div>
+    <div class="mpUtilities">${btn('pimp','貼上餐單','s sm','paper')}${btn('pcopy','複製本週','s sm','copy')}${window.BluuTable?.board()||''}</div>
     ${window.BluuChizu?.hosted?h`<div class="czMini">${BluuChizu.action('menu')}<button class="czTiny" data-a="czReceive">從芝芝挑菜${ic('right')}</button></div>`:''}
   </div>`
  };

@@ -122,6 +122,7 @@ const BluuAir=window.BluuAir=(()=>{
        <section>
           ${head2('生活安排')}
           ${choose('晾衣與出門','hf_laundry','查看天氣和準備清單','envReady')}
+          ${window.BluuLiving&&!BluuSpace.privateView()&&BluuApps.allowed('h_environment')?choose('室內溫濕度','dy_morning','手動或相容的藍牙感測器','scSensor'):''}
           ${choose('通風紀錄','hf_look','寫下開窗或換氣時間','envNew:通風')}
           ${Health.hidden('habit')?'':choose('建立通風提醒','hf_clock','自訂日期、時間和休息日','dcNewPlan:air')}
           ${head2('日誌與權限')}

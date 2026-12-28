@@ -71,6 +71,19 @@ const BluuResume=window.BluuResume=(()=>{
  }
  function rows(){
    const out=[];
+   if(window.BluuDay&&!BluuSpace.privateView())for(const k of ['study','progress','lists','chores']){
+     const D=BluuDay;if(!D.enabled(k))continue;
+     const items=D.all(k).filter(x=>!D.done(x)&&(!x.steps||x.steps.length&&BluuAgenda.completedSteps(x).length))
+         .sort((a,b)=>b.updated-a.updated).slice(0,5);
+     for(const x of items){
+        let message=D.types.get(k).caption(x);
+        if(x.steps){
+            const ok=BluuAgenda.completedSteps(x),index=x.stepIds.findIndex(id=>!ok.includes(id));
+            message=index<0?'核對完成狀態':'接著 · '+x.steps[index]
+        }
+        out.push({at:x.updated,element:jump('dyView:'+x.id,D.app(k).icon,x.n,message)})
+     }
+   }
    for(const key of ['cook','move']){
       const x=get(key);if(!x)continue;
       out.push({at:x.at,element:h`<div class="resumeLine">${jump('lifeContinue:'+key,key==='cook'?'pot':'move',x.n,x.sub)}${icoBtn('lifeForget:'+key,'x','移除進度')}</div>`})
@@ -79,10 +92,10 @@ const BluuResume=window.BluuResume=(()=>{
       const d=BluuSkin.plans.completed(k),v=BluuSkin.plans.stepsFor(k),next=v.find(x=>!d.has(x.id));
       if(next&&v.some(x=>d.has(x.id)))out.push({element:jump('lifeSkin:'+k,'hf_mirror' in IC?'hf_mirror':'cosmetic',n+'照護','接著 · '+next.n)})
    }
-   if(!Vault.locked('journal')){
-      for(const x of BluuLife.records('later').filter(x=>x.book.position&&!x.book.seen).slice(0,4))
+   if(!Vault.locked('journal')&&!Health.hidden('journal')&&!BluuSpace.privateView()){
+      if(A.allowed('later'))for(const x of BluuLife.records('later').filter(x=>x.book.position&&!x.book.seen).slice(0,4))
           out.push({element:jump('lifeItem:'+x.id,'book',x.value,'接著 · '+x.book.position)});
-      for(const x of BluuLife.records('task').slice(0,4)){
+      if(A.allowed('projects'))for(const x of BluuLife.records('task').slice(0,4)){
          const next=x.book.steps.find(s=>!s.done);
          if(next&&x.book.steps.some(s=>s.done))out.push({element:jump('lifeItem:'+x.id,'check',x.value,'接著 · '+next.n)})
       }
@@ -95,6 +108,7 @@ const BluuResume=window.BluuResume=(()=>{
  ACTS.lifeResume=()=>Sheet.open({title:'繼續上次',protected:true,body:()=>{
     const items=rows(),recent=BluuSpace.soon();
     return h`${items.length?items:K.empty('time','還沒有未完成的進度','可接續料理、課程、護理和閱讀')}
+    ${A.allowed('progress')?btn('dyNew:progress','記下專案進度','wide s','plus'):''}
     ${recent.length?head2('最近使用'):''}
     ${recent.map(id=>{const x=A.data.get(id);return x&&id!=='resume'?jump(x.act,x.icon,x.n):''})}
     ${K.quiet('接續時會重新核對時間和庫存')}

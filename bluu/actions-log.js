@@ -3,11 +3,12 @@
 // include medication, files, PINs, import, lock or sync transactions.
 const BluuActions=window.BluuActions=(()=>{
  const history=[];
- const allowed=new Set(['care','shop','steps','table','fridge','diary','cooked','plan','routeDraft','rest','move','flow','remind','ledger','relax','mine']);
+ const allowed=new Set(['lifeEntry','lifeEvent','care','shop','steps','table','fridge','diary','cooked','plan','routeDraft','rest','move','flow','remind','ledger','relax','mine']);
  const isCare=k=>k.startsWith('care/');
  function canRemember(k,x){
    if(!allowed.has(k.split('/')[0]))return false;
    if(!x)return true;
+   if(k.startsWith('lifeEntry/'))return !x.photo;
    if(k.startsWith('remind/'))return x.kind==='habit'&&x.origin==='helper';
    if(isCare(k)&&(!Object.hasOwn(JOURNALS,x.kind)||x.kind==='med'||x.vault||x.ref||x.files?.length||Vault.has(x.kind)))return false;
    return true
@@ -39,7 +40,19 @@ const BluuActions=window.BluuActions=(()=>{
     history.length=0;
     if(toast.fn){toast.fn=null;$('#toast')?.classList.remove('on')}
  }
- const current=x=>x.items.length&&!x.undone&&x.items.every(a=>DB.m[a.key]===a.after&&canRemember(a.key,a.before)&&canRemember(a.key,a.after.v));
+ function dependencies(x){
+    // Do not undo a creation while it is still referenced (for example a
+    // follow-up date, a bank record, a saved outfit or a later checkbox).
+    if(!window.BluuDay)return true;
+    for(const op of x.items){
+      if(!op.before&&op.key.startsWith('lifeEntry/')){
+        const row=op.after?.v;
+        if(!row||BluuDay.types.get(row.kind)?.blocked?.(row)||BluuDay.history(row).some(e=>!x.items.some(z=>z.key===BluuDay.evtKey(e))))return false
+      }
+    }
+    return true
+ }
+ const current=x=>x.items.length&&!x.undone&&x.items.every(a=>DB.m[a.key]===a.after&&canRemember(a.key,a.before)&&canRemember(a.key,a.after.v))&&dependencies(x);
  const last=()=>history.find(current);
  const button=()=>last()?btn('actUndo:'+last().id,'復原上一步','s sm'):'';
  ACTS.actUndo=id=>{
@@ -61,7 +74,8 @@ const BluuActions=window.BluuActions=(()=>{
          }
        }
        x.items=[];
-       UI.render();if(Sheet.top()?.historyMenu||Sheet.top()?.stockView)Sheet.refresh();toast('已復原')
+       UI.render();if(Sheet.top()?.dyView&&!BluuDay.get(Sheet.top().dyView))Sheet.close();
+       if(Sheet.top()?.historyMenu||Sheet.top()?.stockView||Sheet.top()?.dyView)Sheet.refresh();toast('已復原')
  }
  ACTS.actHistory=(filter='')=>{
     const o={title:'操作歷史',historyMenu:true,protected:true,ai:filter==='ai',body:()=>{

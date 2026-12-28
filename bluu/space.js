@@ -5,17 +5,22 @@ const BluuSpace=window.BluuSpace=(()=>{
  const K=BluuKit;
  const themes={sky:'雲朵藍',cream:'奶油黃',leaf:'薄荷綠',dream:'夢境紫',deep:'深海藍'};
  const profiles={
-   life:['生活','s_love','sky',['today','quick'],['h_med','rest','kitchen','skin']],
+   life:['全能','s_love','sky',['rhythm','quick'],['health','kitchen','agenda','wallet','outfits','travel','parcels']],
+   student:['學生','dy_study','sky',['rhythm','quick'],['agenda','study','lists','deadline','outdoor','rest','later']],
+   family:['家庭','dy_chores','leaf',['rhythm','quick'],['chores','supplies','storage','shop','plants','pets','handoff']],
+   trip:['旅行','dy_travel','cream',['rhythm','quick','travel'],['travel','tripAI','kit','trWords','card','outdoor','dossierClinic']],
+   work:['工作','hf_work','sky',['rhythm','quick'],['agenda','lists','study','progress','documents','waiting','resume']],
+   own:['自訂','dy_more','dream',['rhythm','quick'],['health','scrap','ask','dayLens']],
    health:['健康','s_report','leaf',['today','quick','health'],['h_symptom','h_vital','dossier','h_period']],
-   simple:['極簡','s_sit','sky',['today','quick'],['h_water','rest','h_mood'],true,true],
-   pet:['養成','s_wave','dream',['quick','today'],['touch','closet','collect','mem']],
+   simple:['極簡','s_sit','sky',['quick'],['ask','find','quick'],true,true],
+   pet:['電子寵物','s_wave','dream',['quick','rhythm'],['touch','closet','collect','mem']],
    night:['晚安','s_sleep','deep',['quick','today'],['rest','h_dream','h_relax','h_sleep'],false,true,true],
    kitchen:['廚房','s_cook','cream',['quick','table','food'],['pantry','recipes','table','shop']]
  };
  const mode=()=>Object.hasOwn(profiles,DB.pref('space','life'))?DB.pref('space','life'):'life';
  const def=key=>{
    const a=profiles[mode()];
-   return {background:a[2],island:a[4],mini:!!a[5],still:!!a[6],mute:!!a[7],board:{},nav2:BluuApps.presets.life,sceneFraction:57}[key]
+   return {background:a[2],island:a[4],mini:!!a[5],still:!!a[6],mute:!!a[7],board:{},nav2:mode()==='health'?BluuApps.presets.health:BluuApps.presets.life,sceneFraction:57}[key]
  };
  const legacy=new Set(['mini','mute','board','island','nav2','sceneFraction']);
  const keyOf=k=>mode()==='life'&&legacy.has(k)?k:'space_'+mode()+'_'+k;
@@ -27,7 +32,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  let history=[];
  const soon=()=>privateView()?[]:history.filter(BluuApps.allowed);
  const visible=k=>Object.hasOwn(JOURNALS,k)?BluuApps.allowed('h_'+k):k==='remind'||!BluuApps.hidden(BluuApps.folder(k));
- const showTile=v=>visible(v.id)&&(!privateView()||['quick','today','food'].includes(v.id));
+ const showTile=v=>visible(v.id)&&(!privateView()||['quick','today','rhythm','food'].includes(v.id));
  const recent=()=>{
    if(privateView()||UI.tab==='home'||UI.tab==='apps'||UI.tab==='safe')return;
    const id=BluuApps.currentTool(UI.tab,UI.sub);
@@ -37,7 +42,9 @@ const BluuSpace=window.BluuSpace=(()=>{
  };
  function setRecent(ids){history=ids}
  function prefs(){
-   const v=get('board')||{},on=profiles[mode()][3],old=mode()==='life'&&v.walk&&!v.today;
+   const v=get('board')||{},old=mode()==='life'&&v.walk&&!v.today;
+   // A saved 3.x board is already an explicit arrangement.
+   const on=mode()==='life'&&v.today&&!v.rhythm?['today','quick']:profiles[mode()][3];
    const order=[...on,...Object.keys(lifeParts).filter(id=>!on.includes(id))];
    return order.map((id,i)=>({
      id,i:v[id]?.i??(old?(i<2?i-2:i+16):i),
@@ -73,7 +80,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  }
  ACTS.spaceChoose=id=>{if(Object.hasOwn(profiles,id)){DB.setPref('space',id);Life.editing=false;repaint()}};
  ACTS.spaceReset=()=>ask2('還原這個模式？','只重設這個模式的外觀和排列','還原',()=>{
-    for(const k of ['island','nav2','mini','mute','board','background','still','sceneFraction','tracking','fastLogs'])DB.del('pref',keyOf(k));
+    for(const k of ['island','nav2','mini','mute','board','background','still','sceneFraction','tracking','fastLogs','desktop','timeSlots'])DB.del('pref',keyOf(k));
     repaint()
  });
  ACTS.spaceTint=id=>{if(Object.hasOwn(themes,id)){set('background',id);repaint()}};
@@ -152,13 +159,13 @@ const BluuSpace=window.BluuSpace=(()=>{
    const d=new Date(),name=profiles[mode()][0],mini=get('mini');
    return h`<header class="greeting spaceTop">
     <div class="spaceMark"><h1>bluu.</h1><span>${d.getMonth()+1} 月 ${d.getDate()} 日・星期${WD[d.getDay()]}</span></div>
-    <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name}${ic('down')}</button>
+    <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('down')}</button>
     ${icoBtn('apGlobal','search','全域搜尋')}${icoBtn('apSettings','tune','自訂首頁')}
     ${mini&&visible('travel')?icoBtn('mini','expand','展開小屋'):''}
    </header>`
  }
  function quick(){
-   return h`${head2('快速工具','go:apps','全部工具')}${BluuApps.shortcutRow()}`
+   return window.BluuDesk?.home()||h`${head2('生活應用','go:apps','全部應用')}${BluuApps.shortcutRow()}`
  }
  function scene(){
    return h`${icoBtn('mini','minus','收合小屋','roomMini')}<button class="enter" data-a="go:house">${ic('expand')}進入小屋</button>`
@@ -193,9 +200,9 @@ const BluuSpace=window.BluuSpace=(()=>{
       if((e.key==='+'&&!e.metaKey&&!e.ctrlKey&&!e.altKey)||((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='l')){e.preventDefault();ACTS.quick()}
    })
  }
- Object.assign(lifeParts,{today:'今日事項',quick:'快速工具'});
+ Object.assign(lifeParts,{today:'今日事項',quick:'生活應用',rhythm:'時段助手'});
  Object.assign(BluuApps.cards,{today:tasks,quick});
- return {init,mode,get,set,def,prefs,visible,showTile,apply,greeting,scene,privateView,soon,recent,profiles}
+ return {init,mode,get,set,keyOf,def,prefs,visible,tracked,showTile,apply,greeting,scene,privateView,soon,recent,profiles}
 })();
 
 // Direct links reuse the original editors, including confirmation & locks.
@@ -221,15 +228,19 @@ const BluuSpace=window.BluuSpace=(()=>{
  const extras=[['steps','散步','s_walk',5],['lgadd','活動','m_co_reach',5],['dynew','美食手帳','g_k_diary',3],['reminders','提醒','g_k_cal',0]];
  // Group the original editors. No usage history or health data is needed
  // to order the buttons. Selections are separate for the six home profiles.
- const groupTitles=['常用','健康','照護','生活'];
+ const groupTitles=['常用','健康','照護','生活','日用'];
  const defaults={
-   life:'water sleep med mood dynew steps symptom lgadd',simple:'water sleep mood steps',
+   life:'dyNew:agenda dyNew:lists dyNew:wallet dynew water sleep med mood',
+   student:'dyNew:agenda dyNew:study dyNew:lists dyNew:progress dyNew:deadline water sleep mood',
+   work:'dyNew:agenda dyNew:progress dyNew:lists dyNew:waiting dyNew:wallet steps sleep water',
+   family:'dyNew:chores dyNew:parcels dyNew:shopping dyNew:plants dyNew:wallet dyNew:pets dynew dyNew:agenda',
+   trip:'dyNew:agenda dyNew:wallet dyNew:lists dynew lifeColor water sleep steps',simple:'water sleep mood steps',
    night:'sleep dream relax mood water habit reminders journal',
    health:'med vital symptom visit water sleep period gut',
    pet:'steps lgadd lifeColor mood dream relax dynew lifeSave:later',
    kitchen:'dynew water lifeSave:later journal reminders lifeNewTask gut mood'
  };
- const category=id=>'water med sleep period symptom vital visit gut'.split(' ').includes(id)?1:
+ const category=id=>id.startsWith('dyNew:')?4:'water med sleep period symptom vital visit gut'.split(' ').includes(id)?1:
    'eyes oral skin habit relax environment steps lgadd'.split(' ').includes(id)?2:3;
  const words={
    water:'喝水 水杯 飲料 咖啡 飲品',med:'吃藥 服藥 藥品 藥物 藥房',sleep:'休息 入睡 起床 午睡 晚安 補眠 睡覺',
@@ -243,9 +254,10 @@ const BluuSpace=window.BluuSpace=(()=>{
    const care=Object.entries(JOURNALS).filter(([k])=>!Health.hidden(k)&&BluuApps.allowed('h_'+k)).map(([k,[n]])=>['log2:'+k,n,healthArt[k]]);
    const base=[...care,...extras.filter(x=>!BluuApps.hidden(x[3]))];
    if(!BluuApps.hidden(6))base.push(...(window.BluuLife?.extras?.()||[]));
+   base.push(...(window.BluuDay?.quick()||[]));
    const rows=base.map(([cmd,n,p])=>{
      const id=cmd.replace(/^log2:/,'');
-     return {cmd,n,p,id,group:category(id),find:fold([n,words[id],JOURNALS[id]?.[2],id].join(' '))}
+     return {cmd,n,p,id,group:category(id),find:fold([n,words[id],JOURNALS[id]?.[2],id,id.startsWith('dyNew:')?BluuApps.data.get(id.slice(6))?.hint:''].join(' '))}
    });
    const mode=BluuSpace.mode(),map=new Map(rows.map(x=>[x.id,x])),stored=BluuSpace.get('fastLogs');
    const pinRows=rows.filter(x=>x.id!=='lifeBatch');

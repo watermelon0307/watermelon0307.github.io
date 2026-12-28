@@ -333,8 +333,8 @@ function demoData() {
    每一筆資料一個鍵（類型/編號），先存在這台裝置，再同步到使用者自己的私人空間。
    同一筆以較新的為準；刪除留下記號，避免舊裝置把它帶回來。 */
 const bluuAsset=path=>window.BLUU_ASSETS?.[path]||path;
-const DEVICE_PREFS=new Set(['pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
-const BLUU_DEVICE_TABLES=new Set(['dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
+const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
+const BLUU_DEVICE_TABLES=new Set(['lifeEntry','lifeEvent','dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
 const deviceRecord=k=>k.startsWith('pref/space')||['pref/hideSummary','pref/contrast3','pref/recentTools','pref/modules3'].includes(k)||k.startsWith('remind/dr_')||DEVICE_PREFS.has(k)||BLUU_DEVICE_TABLES.has(k.split('/')[0]);
 const DB = {
   // Keep the on-disk format. Index keys once, update only the affected table.
@@ -373,7 +373,7 @@ const DB = {
         try{
           const previous=JSON.parse(source);
           if(!previous?.m||typeof previous.m!=='object'||Array.isArray(previous.m)||!Object.values(previous.m).every(r=>r&&typeof r==='object'&&(r.x||r.v)))throw Error();
-          DB.m=previous.m;DB.saved=DB.revision;
+          DB.m=window.BluuVolume?BluuVolume.fromDisk(previous.m):previous.m;DB.saved=DB.revision;
         }catch{DB.invalid=source;DB.warn()}
       }else{localStorage.setItem(DB.KEY+'.ready','1');localStorage.removeItem(DB.KEY+'.ready')}
     }catch{DB.unavailable=true;DB.warn()}
@@ -435,6 +435,7 @@ const DB = {
       DB.revision=revision;DB._versions=versions;
       return false
     }
+    try{window.BluuDay?.increment(previous,versions)}catch{/* A cold index rebuilds on next access. */}
     if(hint&&!window.BluuActions?.record(hint,previous)&&hint.toast)toast(hint.toast);
     for(const key of previous.keys())DB.dirty.add(key);
     clearTimeout(DB.pu);DB.pu=setTimeout(DB.push,1200);
@@ -447,8 +448,16 @@ const DB = {
     try{
       if(DB.outdated())return;
       if(DB.saved===DB.revision&&!DB.unavailable&&!DB.full)return;
-      const text=JSON.stringify({m:DB.m});
-      localStorage.setItem(DB.KEY,text);DB.base=text;DB.saved=DB.revision;
+      let text=window.BluuVolume?BluuVolume.save(DB.m):JSON.stringify({m:DB.m});
+      if(text.length>200000&&DB.outdated())return;
+      try{localStorage.setItem(DB.KEY,text)}
+      catch(e){
+         if(!window.BluuVolume||e.name!=='QuotaExceededError'||text.includes('"pref/spaceLifePages":'))throw e;
+         const packed=BluuVolume.save(DB.m,true);
+         if(packed.length>=text.length||DB.outdated())throw e;
+         localStorage.setItem(DB.KEY,packed);text=packed
+      }
+      DB.base=text;DB.saved=DB.revision;
       DB.unavailable=DB.full=false;const box=document.getElementById('writeNotice');if(box)box.hidden=true
     }catch(e){DB.full=true;DB.warn()}
   },
@@ -480,20 +489,49 @@ const Photo = {
   c: {}, as: null, idb: null,
   async init() { try { Photo.as = DB.pref("cloudOptIn",false) && window.claude && claude.use ? await claude.use('assets') : null; } catch (e) { } },
   open() { return Photo.idb || (Photo.idb = new Promise(r => { try { const q = indexedDB.open('bluu-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } })); },
+  // Some WebKit stores accept ArrayBuffers but cannot prepare Blob files.
+  // Keep the original format when available and retry only a failed,
+  // aborted transaction. Quota and duplicate-key errors are never retried.
+  bytesOnly:false,
+  unpack(value){
+    if(value instanceof Blob)return value;
+    if(value?.bytes instanceof ArrayBuffer&&value.kind==='bluu.bytes.1'&&typeof value.type==='string')return new Blob([value.bytes],{type:value.type});
+    return null
+  },
+  async store(db,rows,missing=false){
+    if(!rows.length)return;
+    const write=entries=>new Promise((ok,no)=>{
+      let error=null;
+      const tx=db.transaction('p','readwrite'),store=tx.objectStore('p');
+      tx.oncomplete=()=>ok();
+      tx.onerror=e=>{error=e.target.error||error};
+      tx.onabort=()=>no(error||tx.error||Error('storage'));
+      const abort=e=>{error=e;try{tx.abort()}catch{no(e)}};
+      try{
+        for(const [id,value] of entries){
+          if(!missing){store.add(value,id);continue}
+          const q=store.getKey(id);q.onsuccess=()=>{if(q.result===undefined)try{store.add(value,id)}catch(e){abort(e)}}
+        }
+      }catch(e){abort(e)}
+    });
+    if(!Photo.bytesOnly)try{return await write(rows)}catch(e){
+      if(!['DataCloneError','UnknownError','NotSupportedError'].includes(e.name))throw e
+    }
+    const files=[];
+    for(const [id,blob] of rows)files.push([id,{kind:'bluu.bytes.1',type:blob.type,bytes:await blob.arrayBuffer()}]);
+    await write(files);Photo.bytesOnly=true
+  },
   async shrink(file, max = 1280) { const url = URL.createObjectURL(file); try { const im = await loadImg(url), k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const layer=c.getContext('2d');layer.fillStyle='#fff';layer.fillRect(0,0,c.width,c.height);layer.drawImage(im,0,0,c.width,c.height);return await new Promise(r => c.toBlob(r, 'image/jpeg', .84)); } finally { setTimeout(() => URL.revokeObjectURL(url), 4000); } },
   async add(file) {
     const b = await Photo.shrink(file); if (!b) throw new Error('讀不到這張照片');
     if (Photo.as) try { const r = await Photo.as.upload(b); Photo.c['a:' + r.id] = r.url; return 'a:' + r.id; } catch (e) { }
     const id='l:'+uid('p'),db=await Photo.open();
     if(!db)throw Error('photo-storage');
-    await new Promise((ok,no)=>{
-      const tx=db.transaction('p','readwrite');tx.objectStore('p').add(b,id);
-      tx.oncomplete=ok;tx.onerror=tx.onabort=()=>no(Error('photo-storage'))
-    });
+    try{await Photo.store(db,[[id,b]])}catch{throw Error('photo-storage')}
     Photo.c[id]=URL.createObjectURL(b);return id;
   },
   url(id) { if (!id) return ''; if (Photo.c[id]) return Photo.c[id]; if (id.startsWith('a:')) return '/_blob/' + id.slice(2); return ''; },
-  async load(id) { const u = Photo.url(id); if (u) return u; const db = await Photo.open(); if (!db) return ''; return new Promise(r => { try { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => { if (!q.result) return r(''); r(Photo.c[id] = URL.createObjectURL(q.result)); }; q.onerror = () => r(''); } catch (e) { r(''); } }); },
+  async load(id) { const u = Photo.url(id); if (u) return u; const db = await Photo.open(); if (!db) return ''; return new Promise(r => { try { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => { const file=Photo.unpack(q.result); if (!file) return r(''); r(Photo.c[id] = URL.createObjectURL(file)); }; q.onerror = () => r(''); } catch (e) { r(''); } }); },
   async del(id) { if (!id) return; if(Photo.c[id]?.startsWith('blob:'))URL.revokeObjectURL(Photo.c[id]);delete Photo.c[id]; try { if (id.startsWith('a:')) { if (Photo.as) await Photo.as.delete(id.slice(2)); } else { const db = await Photo.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').delete(id); } } catch (e) { } }
 };
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('圖片讀取失敗')); i.src = src; });
@@ -504,7 +542,9 @@ const Saver = {
   async save(name, blob) { if (Saver.d) { try { await Saver.d.save({ filename: name, data: blob }); return 1; } catch (e) { return e && /declin|cancel|dismiss/i.test((e.code || '') + (e.message || '')) ? 0 : -1; } } return -1; },
   /* 一頁 JPEG 包成 PDF */
   async pdf(canvas) { const b = await new Promise(r => canvas.toBlob(r, 'image/jpeg', .92)), j = new Uint8Array(await b.arrayBuffer()), W = 595, H = Math.round(W * canvas.height / canvas.width), te = new TextEncoder(), P = []; let n = 0; const off = [], add = s => { const u = typeof s === 'string' ? te.encode(s) : s; P.push(u); n += u.length; }, obj = (i, s) => { off[i] = n; add(i + ' 0 obj\n' + s + '\nendobj\n'); };
-    add('%PDF-1.4\n'); obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>'); obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`); off[4] = n; add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`); add(j); add('\nendstream\nendobj\n'); const c = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`; obj(5, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); const x = n; add('xref\n0 6\n0000000000 65535 f \n' + [1, 2, 3, 4, 5].map(i => String(off[i]).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`); return new Blob(P, { type: 'application/pdf' }); }
+    add('%PDF-1.4\n'); obj(1, '<< /Type /Catalog /Pages 2 0 R >>'); obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>'); obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /I 4 0 R >> >> /Contents 5 0 R >>`); off[4] = n; add(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.length} >>\nstream\n`); add(j); add('\nendstream\nendobj\n'); const c = `q ${W} 0 0 ${H} 0 0 cm /I Do Q`; obj(5, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`); const x = n;
+    // PDF xref records are exactly 20 bytes, including their CRLF.
+    add('xref\n0 6\n0000000000 65535 f\r\n' + [1, 2, 3, 4, 5].map(i => String(off[i]).padStart(10, '0') + ' 00000 n\r\n').join('') + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`); return new Blob(P, { type: 'application/pdf' }); }
 };
 
 /* 布嚕健康 · AI、朗讀、語音輸入。全部可以缺席：沒有時改用本機規則 */
@@ -515,7 +555,7 @@ const AI = {
   err(e) { const c = e && e.code || ''; if (c === 'not_granted') { AI.off = 'no'; return 'AI 未啟用，先用本機功能'; } if (c === 'rate_limited') return '問得有點多，休息一下再試。'; if (c === 'aborted') return ''; return '這次沒有成功，再試一次看看。'; },
   async text(input, o = {}) { if (!AI.ok) throw { code: 'off' }; const r = await AI.s(input, Object.assign({ modelTier: 'default' }, o)); return r; },
   async json(input, o = {}) { if (!AI.ok) throw { code: 'off' }; if (AI.s.json) return await AI.s.json(input, Object.assign({ modelTier: 'default' }, o)); const r = await AI.s(input, o); return JSON.parse(r.text.replace(/^[\s\S]*?([[{])/, '$1').replace(/[^\]}]*$/, '')); },
-  rules: '你在「布嚕健康」裡工作。使用繁體中文、自然口語，語氣溫柔、簡短、具體，不用表情符號。原則：以均衡營養、規律用餐為核心；不做限制進食、強制節食或用運動抵銷食物；不給食物好壞評分，不談熱量超標、體重或身材；不因為吃了什麼就安排運動；休息日一樣正常吃飯。涉及疾病、特殊營養需求或醫療飲食，請對方以醫師或營養師的方案為準。沒有可靠來源就不要寫營養數字。只推薦無酒精配方，肉類、蛋、海鮮須完全熟透。新創作的食譜，每個步驟、提示和保存說明各在 20 字內。保留安全資訊，過長時分步寫。'
+  rules: '你是「布嚕生活」的生活助手。使用繁體中文、自然口語，語氣溫柔、簡短、具體，不用表情符號。原則：以均衡營養、規律用餐為核心；不做限制進食、強制節食或用運動抵銷食物；不給食物好壞評分，不談熱量超標、體重或身材；不因為吃了什麼就安排運動；休息日一樣正常吃飯。涉及疾病、特殊營養需求或醫療飲食，請對方以醫師或營養師的方案為準。沒有可靠來源就不要寫營養數字。只推薦無酒精配方，肉類、蛋、海鮮須完全熟透。新創作的食譜，每個步驟、提示和保存說明各在 20 字內。保留安全資訊，過長時分步寫。'
 };
 const RECIPE_FMT = '只輸出 JSON：{"n":"菜名","cu":"料理分類","min":總分鐘數,"lv":1到3,"sv":人份數,"tools":["廚具"],"ing":[{"n":"食材","q":數字,"u":"單位"}],"steps":[{"a":"動作代碼","t":"步驟文字","m":需要計時的分鐘數或0}],"keep":"保存方式","tip":"小提醒"}。動作代碼只能用：t取材 w清洗 c切 m攪拌 p煎炒 o燉煮蒸 s調味 i等待 e試味 l擺盤。份量不確定的食材 q 用 0、u 寫「適量」。步驟 4 到 8 個，每步一到兩句。';
 
@@ -553,6 +593,7 @@ const h = (t, ...v) => new Raw(t.reduce((a,s,i)=>{
 /* 圖片包：畫面先出現，圖片讀到再補上 */
 const NOIMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', IMGS = {}, IMGW = [];
 const imgSrc = id => {
+  if(typeof id==='string'&&/^dy_[a-z]+$/.test(id))return bluuAsset('img/domestic/day-'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('hf_')&&window.BluuClinicalProps?.goods.includes(id.slice(3)))return bluuAsset('img/clinic/'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('hm_')&&window.BluuGoods?.goods.includes(id.slice(3)))return bluuAsset('img/domestic/'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('f_')&&window.BluuPantry?.get(id.slice(2)))return bluuAsset(BluuPantry.picture(id.slice(2)));
@@ -753,6 +794,8 @@ const expTag = (e,compact=false) => {
   const short=n===0?'今天到期':n < -99?'已過期':note;
   return h`<span class="tag ${n<=0?'warn':'y'}" aria-label="標示效期${note}">${compact?short:'標示效期'+note}</span>`
 };
+const measuredStock=f=>f?.q!=null&&f.q!==''&&Number.isFinite(+f.q)&&+f.q>=0;
+const labelStock=f=>measuredStock(f)?(+f.q>0?nq(+f.q,f.u):'已用完'):'待核對數量';
 const soonItems = () => fridgeIndex().warnings.slice();
 
 /* 依條件挑課程；不看吃了什麼，只看時間、地點、感受、器材與喜好 */
@@ -767,7 +810,7 @@ const whyCourse = c => { const g = courseGear(c); return `${c.min} 分鐘・${c.
 const todayCourse = () => { const h0 = new Date().getHours(); return COURSE.find(c => c.id === (isRest() ? 'breath5' : h0 >= 21 || h0 < 4 ? 'bednight' : h0 < 9 ? 'morning' : 'desk')); };
 const courseRow = (c, extra) => h`<button class="card line" data-a="course:${c.id}">${img('m_' + (c.mv[0] === 'walk' ? 'co_march' : c.mv[Math.min(1, c.mv.length - 1)] === 'walk' ? 'co_march' : c.mv[0]))}<div class="grow"><b>${c.n}</b><p>${extra || whyCourse(c)}</p></div>${ic('right')}</button>`;
 
-const askBox = (v, auto) => h`<form class="ask" data-s="ask"><label class="sr" for="askin">問問布嚕</label><input id="askin" name="q" placeholder="${UI.tab==='home'?'有什麼需要布嚕幫忙的？':'問問布嚕……'}" autocomplete="off" enterkeyhint="send" value="${v || ''}">${Mic.d ? h`<button type="button" class="ico" data-a="mic" aria-label="用說的">${ic('mic')}</button>` : ''}<button class="ico" aria-label="送出">${ic('send')}</button></form>`;
+const askBox = (v, auto) => h`<form class="ask" data-s="ask">${window.BluuDesk?.lensButton()||''}<label class="sr" for="askin">問問布嚕</label><input id="askin" name="q" placeholder="${UI.tab==='home'?'有什麼需要布嚕幫忙的？':'問問布嚕……'}" autocomplete="off" enterkeyhint="send" value="${v || ''}">${Mic.d ? h`<button type="button" class="ico" data-a="mic" aria-label="用說的">${ic('mic')}</button>` : ''}<button class="ico" aria-label="送出">${ic('send')}</button></form>`;
 ACTS.mic = el => { const i = $('#askin'); if (Mic.live) { Mic.stop(); return; } const base = i.value; let fin = ''; Mic.start((t, f) => { if (f) { fin += t; i.value = base + fin; } else i.value = base + fin + t; }, on => { const b = $('[data-a=mic]'); if (b) b.classList.toggle('on', on); }); };
 ACTS.clrdemo = () => ask2('清空示範資料', '只移除示範資料，保留你的紀錄', '清空', () => { DB.clearDemo(); UI.render(); Sheet.refresh(); toast('已清空示範資料'); });
 const dayRow=(table,d)=>DB.isDemo(table,d)?null:DB.get(table,d);
@@ -861,13 +904,13 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於布嚕健康', body: () => h`<div class="hero">${img('s_sit')}</div><ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.state === 'ok' ? '部分紀錄會同步到私人空間' : '紀錄保存在這個瀏覽器'}</li><li>啟用雲端問答會傳送提問、食材和過敏設定</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE · 生活助手</h3><p>生活大小事，交給布嚕。</p><ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {
   log: [], busy: false,
   say(t, acts = [], extra) { Ask.log.push({ b: 1, t, acts, extra }); },
-  suggest: ['今天吃什麼','我只有 15 分鐘','上次換床單是什麼時候','整理睡眠紀錄','繼續上次的料理','幫我準備看診資料'],
+  get suggest(){return window.BluuButler?.suggestions()||['今天吃什麼','我只有 15 分鐘']},
   run(q) {
     q=q.trim().slice(0,400);if(!q)return;
     const r=Ask.local(q)||(window.BluuHelp?.ready()?BluuHelp.cloudCard(q):
@@ -894,6 +937,7 @@ const Ask = {
   draw() { if (UI.tab !== 'ask') return; UI.render();cancelAnimationFrame(Ask.scrolling);Ask.scrolling=requestAnimationFrame(()=>{if(UI.tab==='ask'&&!Sheet.top())scrollTo({top:document.body.scrollHeight,behavior:'instant'})}); },
   local(q) {
     if(window.BluuJournal?.planIntent?.(q))return !BluuApps.allowed('tripAI')?['旅行工具已隱藏',[['管理工具','spaceModules']]]:['先核對日期，再確認 AI 需求', [['AI 安排行程','trAskAI'],['已有旅行','go:travel']]];
+    const day=window.BluuButler?.intent(q);if(day)return day;
     const smart=window.BluuHelp?.intent(q);if(smart)return smart;
     const find=window.BluuHomeUI?.ask?.(q);if(find)return find;
     const health=Health.ask(q);if(health)return health;
@@ -913,7 +957,7 @@ const Ask = {
     if (/^(嗨|哈囉|你好|布嚕|早安|晚安|hi|hello)/i.test(s) && s.length < 8) return [/晚安/.test(s) ? '晚安，做個好夢。' : '嗨！今天過得怎麼樣？', [['今天想動一動', 'say:今天想動一動'], ['今天吃什麼', 'say:今天吃什麼']], /晚安/.test(s) ? 'emo_sleepy' : 'sig_wave']; return null;
   }
 };
-PAGES.ask = () => h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>${btn('helpTools','工具','s sm','apps')}</div><div class="chat" aria-live="polite">${Ask.log.length ? '' : h`<div class="msg">${img('e_avatar')}<div>嗨，想問什麼都可以。</div></div>`}${Ask.log.map((m, i) => m.b ? h`<div class="msg" data-reply="${i}">${img('e_avatar')}<div>${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i === Ask.log.length - 1 ? 'lastb' : 'b' + i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts && m.acts.length ? h`<div class="acts">${m.acts.map(a => h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>` : ''}</div></div>` : h`<div class="msg me"><div>${m.t}</div></div>`)}${Ask.busy ? h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>` : ''}</div>${Ask.log.length > 1 ? '' : h`<div class="chips" style="margin:6px 0 16px">${window.BluuHelp?.tips()}${Ask.suggest.map(t => h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>`}<div class="askbar">${askBox('')}</div>`;
+PAGES.ask = () => h`<div class="helpHead">${back('bk:home','首頁')}<h1>布嚕 AI</h1>${btn('helpTools','工具','s sm','apps')}</div><div class="chat" aria-live="polite">${Ask.log.length ? '' : window.BluuButler?.pane()||''}${Ask.log.map((m, i) => m.b ? h`<div class="msg" data-reply="${i}">${img('e_avatar')}<div>${m.extra?.title?h`<strong class="helpTitle">${m.extra.title}</strong>`:''}<span id="${i === Ask.log.length - 1 ? 'lastb' : 'b' + i}">${m.t}</span>${window.BluuHelp?.card(m,i)||''}${m.acts && m.acts.length ? h`<div class="acts">${m.acts.map(a => h`<button class="chip" data-a="${a[1]}">${a[0]}</button>`)}</div>` : ''}</div></div>` : h`<div class="msg me"><div>${m.t}</div></div>`)}${Ask.busy ? h`<div class="msg">${img('e_avatar')}<div><span class="busy" role="status" aria-label="布嚕在想"><i></i><i></i><i></i></span></div></div>` : ''}</div>${Ask.log.length > 1 ? '' : h`<div class="chips daSuggest">${window.BluuHelp?.tips()}${Ask.suggest.map(t => h`<button class="chip" data-a="say:${t}">${t}</button>`)}</div>`}<div class="askbar">${askBox('')}</div>`;
 ACTS.ask = (v, f) => { const q = v.q; if (!q.trim()) return; const i = $('input', f || document); if (i) { i.value = ''; i.blur(); } Ask.run(q); };
 ACTS.say = (...a) => Ask.run(a.slice(0, -1).join(':'));
 ACTS.unrestq = () => { DB.del('rest', today()); Ask.say('好，活動提醒打開了。'); Ask.draw(); };
@@ -1131,7 +1175,12 @@ const fridgeIndex=(()=>{
     const rows=DB.all('fridge');
     for(const row of rows){
       const id=ingredientKey(row.n);add(all,id,row);
-      if(!(row.q>0))continue;
+      // An older, date-only label can still be checked. Unknown quantity
+      // must not be offered as stock. A depleted item has no active alert.
+      if(!(row.q>0)){
+        if(!measuredStock(row)&&row.exp&&BluuTravel.date(row.exp)&&row.exp<=through)warnings.push(row);
+        continue
+      }
       // Physical stock includes items to check. Recipe matching separately
       // excludes demo rows and items past the date on their label.
       add(stock,id,row);
@@ -1254,10 +1303,10 @@ const Fz=(()=>{
   function card(f){
     const d=!f.ph&&Pantry.find(f.n);
     return h`<button class="food" data-a="fitem:${f.id}">${f.ph?pimg(f.ph):d?greenhouse(d):img('f_'+fkey(f.n))}
-      <b>${f.n}</b><span class="num">${nq(f.q,f.u)}</span>
+      <b>${f.n}</b><span class="num">${labelStock(f)}</span>
       ${f.brand?h`<small>${f.brand}</small>`:''}
       ${f.exp?h`<small>效期 ${f.exp.replaceAll('-','.')}</small>`:''}
-      ${f.q>0?expTag(f.exp,true):h`<span class="tag">已用完</span>`}</button>`
+      ${f.q>0||!measuredStock(f)?expTag(f.exp,true):''}</button>`
   }
   const sorted=(a,b)=>String(a.exp||'9').localeCompare(String(b.exp||'9'))||String(b.buy||'').localeCompare(String(a.buy||''));
   return {
@@ -1374,7 +1423,7 @@ ACTS.fwarn=v=>{DB.setPref('warn',+v)};
 ACTS.fshare=()=>{
   const all=Fz.list();
   if(!all.length)return toast('沒有符合的庫存');
-  const rows=all.map(f=>[f.z,f.n,nq(f.q,f.u),f.exp].filter(Boolean).join(' · '));
+  const rows=all.map(f=>[f.z,f.n,labelStock(f),f.exp].filter(Boolean).join(' · '));
   const text=['家裡的冰箱 '+today(),...rows].join('\n');
   Sheet.open({title:'複製庫存',protected:true,body:()=>h`<p class="note">${Fz.z||Fz.q||Fz.warn?'符合篩選':'全部庫存'} · ${rows.length} 項</p>
     <textarea class="in fzText" aria-label="庫存預覽" rows="9" readonly>${text}</textarea>`,
@@ -1415,9 +1464,10 @@ ACTS.fsave=(v,id)=>{
     Sheet.closeAll();UI.render()
   }
 };
-ACTS.fitem = id => { const f = DB.get('fridge', id); if (!f) return; const st = /g|mL|ml/.test(f.u) && f.q > 20 ? 50 : 1; Sheet.open({ title: f.n, live: 1, stockView:true, tools: () => icoBtn('fedit:' + id, 'edit', '編輯'), body: () => { const f = DB.get('fridge', id); if (!f) return ''; const R1 = allRecipes().filter(r => !avoid(r).length && r.ing.some(i => ingredientKey(i.n) === ingredientKey(f.n))).sort((a, b) => haveN(b) / needs(b).length - haveN(a) / needs(a).length).slice(0, 4); return h`<div class="hero" style="padding:12px">${f.ph ? pimg(f.ph) : h`<span style="width:150px">${img('f_' + fkey(f.n))}</span>`}</div><div class="row" style="justify-content:center;margin-top:14px"><div class="step">${icoBtn(`fadj:${id}:${-st}`, 'minus', '減少')}<b style="min-width:110px" class="num">${nq(f.q, f.u)}</b>${icoBtn(`fadj:${id}:${st}`, 'plus', '增加')}</div></div><div class="row" style="justify-content:center;margin-top:12px"><span class="tag">${f.z}</span>${f.exp ? h`<span class="tag w num">標示效期 ${mdOf(f.exp)}</span>` : ''}${expTag(f.exp)}${f.open ? h`<span class="tag w num">${mdOf(f.open)} 開封</span>` : ''}</div>${f.note ? h`<p style="text-align:center;margin-top:10px">${f.note}</p>` : ''}${Market.fromStock(f)}${R1.length ? h`<h3 style="margin:22px 0 10px">可以做</h3><div class="grid2">${R1.map(recCard)}</div>` : ''}`; }, foot: () => h`<button class="btn s fit" data-a="fout:${id}:丟">丟掉了</button><button class="btn s fit" data-a="f2s:${id}">再買</button><button class="btn" data-a="fout:${id}:用">用完了</button>` }); };
+ACTS.fitem = id => { const f = DB.get('fridge', id); if (!f) return; const st = /g|mL|ml/.test(f.u) && f.q > 20 ? 50 : 1; Sheet.open({ title: f.n, live: 1, stockView:true, tools: () => icoBtn('fedit:' + id, 'edit', '編輯'), body: () => { const f = DB.get('fridge', id); if (!f) return ''; const R1 = !(f.q>0)||f.exp&&f.exp<today()?[]:allRecipes().filter(r => !avoid(r).length && r.ing.some(i => ingredientKey(i.n) === ingredientKey(f.n))).sort((a, b) => haveN(b) / needs(b).length - haveN(a) / needs(a).length).slice(0, 4); return h`<div class="hero" style="padding:12px">${f.ph ? pimg(f.ph) : h`<span style="width:150px">${img('f_' + fkey(f.n))}</span>`}</div><div class="row" style="justify-content:center;margin-top:14px">${!measuredStock(f)?btn('fedit:'+id,'核對數量','sm','edit'):h`<div class="step">${icoBtn(`fadj:${id}:${-st}`, 'minus', '減少')}<b style="min-width:110px" class="num">${labelStock(f)}</b>${icoBtn(`fadj:${id}:${st}`, 'plus', '增加')}</div>`}</div><div class="row" style="justify-content:center;margin-top:12px"><span class="tag">${f.z}</span>${f.exp ? h`<span class="tag w num">標示效期 ${mdOf(f.exp)}</span>` : ''}${expTag(f.exp)}${f.open ? h`<span class="tag w num">${mdOf(f.open)} 開封</span>` : ''}</div>${f.note ? h`<p style="text-align:center;margin-top:10px">${f.note}</p>` : ''}${Market.fromStock(f)}${R1.length ? h`<h3 style="margin:22px 0 10px">可以做</h3><div class="grid2">${R1.map(recCard)}</div>` : ''}`; }, foot: () => h`<button class="btn s fit" data-a="fout:${id}:丟">丟掉了</button><button class="btn s fit" data-a="f2s:${id}">再買</button><button class="btn" data-a="fout:${id}:用">用完了</button>` }); };
 ACTS.fadj=(id,d)=>{
   const f=DB.get('fridge',id);if(!f)return toast('這批食材已移出');
+  if(!measuredStock(f))return ACTS.fedit(id);
   const q=Math.max(0,+(Number(f.q)+Number(d)).toFixed(2));
   if(!Number.isFinite(q)||q===f.q)return;
   const changes=[['fridge/'+id,{...f,...PantryStock.adjust(f,q)}]];
@@ -1809,6 +1859,8 @@ const Stage = window.Stage = {
       if(!Stage.offscreen)Stage.schedule()
     },{rootMargin:'10px 0px'}).observe(stage);
     for(const name of ['visibilitychange','pageshow','bluu:visible'])addEventListener(name,Stage.schedule);
+    ACTS.stageRetry=Stage.retryPack;
+    addEventListener('online',Stage.retryPack);
     // The low-power home portrait can sleep completely. Touch, focus,
     // orientation, controls and actual animation requests resume it.
     const wake=()=>{if(Stage.ok&&(W.lowP||Brain.reduce||!Stage.running))Stage.schedule()};
@@ -1844,6 +1896,16 @@ const Stage = window.Stage = {
     return !document.body.classList.contains('noScene')&&
       (UI.tab!=='home'||(!document.body.classList.contains('compact')&&!document.body.classList.contains('roomStill')))
   },
+  // Retry a network failure without forcing a full page reload. A device
+  // without WebGL keeps the regular static fallback and won't retry forever.
+  retryPack(){
+    if(!Stage.packError)return;
+    Stage.packError=false;Life.noGL=false;
+    document.body.classList.remove('flat');
+    const wait=$('#wait');wait.classList.remove('fail');
+    $('#retryActor')?.remove();$('p',wait).textContent='布嚕正在走過來……';
+    Life.scene();Stage.schedule()
+  },
   schedule(){
     if(!Stage.watching||!Stage.visible()||Life.noGL||Stage.loading)return;
     if(Stage.ok){
@@ -1853,7 +1915,20 @@ const Stage = window.Stage = {
       Stage.running=true;requestAnimationFrame(Stage.loop);
     }else if(!Stage.initialized){
       Stage.loading=true;
-      requestAnimationFrame(()=>setTimeout(()=>{
+      requestAnimationFrame(()=>setTimeout(async()=>{
+        if(!Stage.visible()||Stage.offscreen&&!Player.on&&!Cook.on){Stage.loading=false;return}
+        if(window.BluuPacks&&!BluuPacks.ready('actor')){
+          try{await BluuPacks.load('actor')}
+          catch{
+            Stage.loading=false;Stage.packError=true;
+            Life.fallback();
+            $('#wait p').textContent='';$('#wait').classList.add('fail');
+            const retry=document.createElement('button');
+            retry.type='button';retry.dataset.a='stageRetry';retry.id='retryActor';
+            retry.textContent='重新載入 3D';$('#stage').append(retry);
+            return
+          }
+        }
         Stage.loading=false;
         if(!Stage.visible()||Stage.initialized||Stage.offscreen&&!Player.on&&!Cook.on)return;
         Stage.initialized=true;Stage.boot()
@@ -1862,7 +1937,7 @@ const Stage = window.Stage = {
   },
   /* 介面先出現，3D 接著載入 */
   boot() {
-    const cv = $('#gl'), mb = Math.min(innerWidth, innerHeight), px = $('#stage').clientWidth * $('#stage').clientHeight * Math.pow(Math.min(devicePixelRatio || 1, 2), 2); Stage.tier = DB.pref('low', false) ? 3 : px > 1.7e6 ? 1 : 0; Object.assign(G.q, TIER[Stage.tier]); W.lowP = Stage.tier === 3;
+    const cv = $('#gl'), mb = Math.min(innerWidth, innerHeight), px = $('#stage').clientWidth * $('#stage').clientHeight * Math.pow(Math.min(devicePixelRatio || 1, 2), 2); Stage.tier = DB.pref('low', false)||window.BluuBudget?.small ? 3 : px > 1.7e6 ? 1 : 0; Object.assign(G.q, TIER[Stage.tier]); W.lowP = Stage.tier === 3;
     const tod = DB.pref('tod', 'auto'); W.todAuto = tod === 'auto'; if (!W.todAuto) W.tod = tod; W.weather = DB.pref('weather', 'clear'); Object.assign(W.outfit, DB.pref('wear', {})); let ok = false; try { ok = W.init(cv, { h: .022, beforeShaders:soft=>{
       if(soft){
         Stage.tier=3;
@@ -1870,7 +1945,7 @@ const Stage = window.Stage = {
       }
     }}); } catch (e) { console.error(e); ok = false; }
     if (!ok) { Life.fallback(); $('#wait p').textContent = '靜態模式'; $('#wait').classList.add('fail'); return; }
-    window.BONES_N = BONES.length; window.KEYS_N = BLUU.keys.length; W.A.soft = DB.pref('soft', 1); if (DB.pref('low', false)) W.lowP = true; Brain.init(); Brain.onSay = Stage.bubble; Brain.onChange = Stage.label; Brain.onZone = () => { if (UI.tab === 'house' && !Sheet.st.length) UI.soft(); }; Brain.onDress = () => { const w = DB.pref('wear', {}), L = WEAR.hat.slice(1, 4).map(x => x[0]); Object.assign(W.outfit, w, { hat: pick(L.filter(x => x !== w.hat)) }); }; Life.motion(); W.shot(SHOT.life); Stage.size(); W.snap = 1; Stage.ok = true;
+    window.BONES_N = BONES.length; window.KEYS_N = BLUU.keys.length; W.A.soft = DB.pref('soft', 1); if (DB.pref('low', false)||window.BluuBudget?.small) W.lowP = true; Brain.init(); Brain.onSay = Stage.bubble; Brain.onChange = Stage.label; Brain.onZone = () => { if (UI.tab === 'house' && !Sheet.st.length) UI.soft(); }; Brain.onDress = () => { const w = DB.pref('wear', {}), L = WEAR.hat.slice(1, 4).map(x => x[0]); Object.assign(W.outfit, w, { hat: pick(L.filter(x => x !== w.hat)) }); }; Life.motion(); W.shot(SHOT.life); Stage.size(); W.snap = 1; Stage.ok = true;
     cv.addEventListener('webglcontextlost', e => { e.preventDefault(); Stage.ok = false; Stage.gone(); }); cv.addEventListener('webglcontextrestored', Stage.back); addEventListener('resize', Stage.size); new ResizeObserver(Stage.size).observe($('#stage')); Stage.pointer(cv);
     Life.entrance();Stage.env();Stage.schedule();
     setInterval(() => { if (Stage.visible())Stage.env(1); }, 60000);
@@ -1930,8 +2005,8 @@ const Stage = window.Stage = {
     if(!Stage.ok||!W.canvas)return;
     const t=G.software?{...TIER[3],sh:512,pcf:6,blk:3}:TIER[Stage.tier];
     if(Object.keys(t).every(k=>G.q[k]===t[k])){Stage.size();return}
-    G.setQuality(t); W.canvas.width = 0; Stage.size(); W.snap = 1; }, quality() { const low = DB.pref('low', false); W.lowP = low; Stage.tier = low||G.software ? 3 : 1; Stage.apply();Stage.schedule();Sheet.refresh(); },
-  env(q) { if(window.BluuShowcase?.live)return;const was=W.tod; const t = UI.tab==='home'&&window.BluuSpace?.mode()==='night'&&!Player.on&&!Cook.on?'night':DB.pref('tod', 'auto'); W.todAuto = t === 'auto'; if (W.todAuto) W.autoTime(); else W.tod = t; if(was!==W.tod)Stage.schedule(); W.weather = DB.pref('weather', 'clear'); $('#stage').classList.toggle('night', W.tod === 'night'); if(UI.tab==='sleep'){W.tod='night';W.todAuto=false;W.weather=Night.audio.rain?'rain':Night.audio.snow?'snow':'clear';} if (!q && UI.tab === 'house') UI.soft(); },
+    G.setQuality(t); W.canvas.width = 0; Stage.size(); W.snap = 1; }, quality(refresh=true) { const low = DB.pref('low', false)||!!window.BluuBudget?.small; W.lowP = low; Stage.tier = low||G.software ? 3 : 1; Stage.apply();Stage.schedule();if(refresh)Sheet.refresh(); },
+  env(q) { if(window.BluuShowcase?.live)return;const was=W.tod; const t = window.BluuRhythm?.lighting()||DB.pref('tod', 'auto'); W.todAuto = t === 'auto'; if (W.todAuto) W.autoTime(); else W.tod = t; if(was!==W.tod)Stage.schedule(); W.weather = DB.pref('weather', 'clear'); $('#stage').classList.toggle('night', W.tod === 'night'); if(UI.tab==='sleep'){W.tod='night';W.todAuto=false;W.weather=Night.audio.rain?'rain':Night.audio.snow?'snow':'clear';} if (!q && UI.tab === 'house') UI.soft(); },
   /* 對話泡泡跟著頭走 */
   bubble(t, sec) { const b = $('#bubble'); b.textContent = t.length > 60 ? t.slice(0, 58) + '……' : t; b.classList.add('on'); Stage.bw = b.offsetWidth; Stage.bh = b.offsetHeight; clearTimeout(Stage.bt); Stage.bt = setTimeout(() => b.classList.remove('on'), Math.min(8, sec || 3) * 1000); },
   place() { const b = $('#bubble'); if (!b.classList.contains('on') || !W.view) return; const h0 = W.A.rig.hc; if (!h0) return; const p = [h0[0], h0[1] + .52, h0[2], 1], v = W.view.V, P = W.view.P, x = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12], y = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13], z = v[2] * p[0] + v[6] * p[1] + v[10] * p[2] + v[14], q = -z, sw = $('#stage').clientWidth, sh = $('#stage').clientHeight, X = ((P[0] * x + P[8] * z) / q * .5 + .5) * sw, Y = (.5 - (P[5] * y + P[9] * z) / q * .5) * sh, l = clamp(X - Stage.bw / 2, 10, sw - Stage.bw - 10), t = clamp(Y - Stage.bh - 8, 58, sh - Stage.bh - 40); b.style.left = l + 'px'; b.style.top = t + 'px'; b.style.setProperty('--tip', clamp(X - l, 20, Stage.bw - 20) + 'px'); },

@@ -4,12 +4,12 @@
 const BluuApps=window.BluuApps=(()=>{
  const K=BluuKit,T=BluuTravel;
  const routes={
-  home:['今日','home'],health:['健康','pulse'],house:['布嚕','paw'],journal:['紀錄','book','health','timeline'],me:['我的','user'],
+  home:['今日','home'],library:['生活庫','book'],health:['健康','pulse'],house:['布嚕','paw'],journal:['紀錄','book','health','timeline'],me:['我的','user'],
   move:['運動','move'],kitchen:['廚房','pot'],travel:['旅行','suitcase'],storage:['收納','hmBox'],apps:['應用','apps'],sleep:['睡眠','moon'],collection:['圖鑑','album'],ask:['聊天','spark']
  };
- const presets={life:['home','health','house','journal','me'],classic:['home','move','kitchen','house','me']};
- const groups=['健康中心','睡眠中心','布嚕世界','智慧廚房','個人照護','活動中心','生活手帳','布嚕 AI'];
- const order=[0,1,5,3,4,6,2,7];
+ const presets={life:['home','apps','house','library','me'],health:['home','health','house','journal','me'],classic:['home','move','kitchen','house','me']};
+ const groups=['健康中心','睡眠中心','布嚕世界','智慧廚房','個人照護','活動中心','生活手帳','布嚕 AI','居家生活','日程與學習','消費購物'];
+ const order=[8,9,10,0,1,5,3,4,6,2,7];
  const centers=[
    ['hf_kit','用藥、月汐與醫療','go:health'],
    ['hf_skybed','休息、音景與夢境','go:sleep'],
@@ -18,13 +18,17 @@ const BluuApps=window.BluuApps=(()=>{
    ['hf_mirror','護膚、口腔與清潔','go:routine'],
    ['s_walk','散步、伸展與課程','go:move'],
    ['hf_postnote','心情、收藏與回憶','go:journal'],
-   ['s_think','對話、辨識與搜尋','go:ask']
+   ['s_think','對話、辨識與搜尋','go:ask'],
+   ['dy_out','衣櫃、家務與收納','go:days:chores'],
+   ['dy_plan','日曆、清單與進度','go:days:agenda'],
+   ['dy_money','帳本、物流與購物','go:days:wallet']
  ];
  // The first 3.0 build exposed two names for each skin page.
  // Resolve old pinned keys on read only, including all six home profiles.
  const canonical=id=>id==='skinData'?'inci':id==='products'?'vanity':id;
  const folder=key=>{
    const id=canonical(key);
+   if(window.BluuDesk?.section(id)!=null)return BluuDesk.section(id);
    if(['rest','nap','sleepClock','relax','night','h_sleep','h_relax','h_dream'].includes(id))return 1;
    if(['house','touch','closet','collect','mem','travel','tripAI','wish','card','kit','camera','roomTools','game'].includes(id))return 2;
    if(['photo','kitchen','recipes','pantry','food','table','theater','counter','shop','ledger','mealbook','chef','bake','drink','cookTimer','classes','ktools','imports'].includes(id))return 3;
@@ -35,7 +39,7 @@ const BluuApps=window.BluuApps=(()=>{
    return 0
  };
  const hidden=g=>DB.pref('modules3',[]).includes?.(g)&&![0,6].includes(g);
- const allowed=k=>data.has(canonical(k))&&!hidden(folder(k))&&(!k.startsWith('h_')||!Health.hidden(k.slice(2)));
+ const allowed=k=>data.has(canonical(k))&&window.BluuDesk?.enabled(canonical(k))!==false&&!hidden(folder(k))&&(!k.startsWith('h_')||!Health.hidden(k.slice(2)));
  const belongs=tab=>({sleep:1,house:2,collection:2,travel:2,kitchen:3,routine:4,skin:4,move:5,ask:7})[tab];
  const data=new Map(),add=(id,n,icon,act,g,hint='',picture='',short='')=>data.set(id,{id,n,icon,act,g,hint,picture,short});
  const defaults=['h_med','rest','kitchen','skin'];
@@ -45,7 +49,7 @@ const BluuApps=window.BluuApps=(()=>{
  ['rest','布嚕晚安','moon','go:sleep',0,'睡眠和聲音','s_sleep','休息'],
  ['travel','旅行手帳','suitcase','go:travel',2,'行程、行李、預算與照片','','旅行'],
  ['tripAI','AI 安排行程','spark','trNewAI',2,'旅行規劃與每日安排','s_think','排行程'],
- ['apps','全部應用','apps','go:apps',0,'搜尋所有工具','','應用'],
+ ['apps','全部應用','apps','go:apps:tools',0,'搜尋所有工具','','應用'],
  ['photo','拍照記錄','camera','dynew',0,'寫一則美食手帳','g_k_diary','拍照'],
  ['ask','問問布嚕','spark','go:ask',0,'查詢與新增草稿','s_think','聊天'],
  ['health','健康中心','pulse','go:health',0,'今日健康與工具箱','s_report','健康'],
@@ -77,16 +81,18 @@ const BluuApps=window.BluuApps=(()=>{
  ])add(...a);
  for(const [id,[n,icon,list]]of Object.entries(JOURNALS))add('h_'+id,n,icon,'go:health:'+id,3,list,healthArt[id]||'',n.slice(0,3));
  const always=()=>BluuSpace.get('nav2');
- const holdTarget=list=>list.includes('journal')?'journal':list.includes('home')?'home':list[0];
+ const holdTarget=list=>list.includes('library')?'library':list.includes('journal')?'journal':list.includes('home')?'home':list[0];
  function bar(nav=always()){
   const base=Array.isArray(nav)&&nav.length===5&&nav.every(id=>Object.hasOwn(routes,id))&&new Set(nav).size===5?nav:presets.life;
   const used=base.filter(k=>!hidden(belongs(k)));
-  const others=[...presets.life,'apps','storage'].filter(k=>!used.includes(k)&&!hidden(belongs(k)));
+  const others=[...new Set([...presets.life,'health','journal','storage'])].filter(k=>!used.includes(k)&&!hidden(belongs(k)));
   return base.map(k=>used.includes(k)?k:others.shift())
  }
  function nav(){
   const list=bar(),tab=UI.tab,classic=list.join(',')===presets.classic.join(',');
   let id=(tab==='health'&&UI.sub==='timeline')||['journal','record'].includes(tab)?'journal':tab;
+  if(!list.includes(id)&&list.includes('library')&&['journal','library','record'].includes(id))id='library';
+  if(!list.includes(id)&&list.includes('apps')&&!['ask','house','collection','play','studio','report','chizu','safe'].includes(tab))id='apps';
   if(!list.includes(id)){
    const parent=tab==='ask'||tab==='apps'||tab==='travel'||tab==='storage'?'home':['move','kitchen','health','dossier','sleep','routine','skin','well'].includes(tab)?'health':['house','collection','play','studio'].includes(tab)?'house':'me';
    id=list.includes(parent)?parent:list.includes('me')?'me':list[0]
@@ -103,7 +109,7 @@ const BluuApps=window.BluuApps=(()=>{
  }
  const shortcuts=()=>{
   const chosen=BluuSpace.get('island');
-  const list=Array.isArray(chosen)?[...new Set(chosen.map(canonical))].filter(allowed).slice(0,6):[];
+  const list=Array.isArray(chosen)?[...new Set(chosen.map(canonical))].filter(allowed).slice(0,8):[];
   return list.length?list:['health','diary','quick','apps'].filter(allowed)
  };
  const art=o=>{
@@ -153,7 +159,7 @@ const BluuApps=window.BluuApps=(()=>{
    storage:'收納 遺失物品 找東西',settings:'個人中心 低耗電 字體 隱私 主題 資料備份',
    ask:'聊天 布嚕AI',remind:'生活提醒 推播 通知管理',historyAI:'撤銷 復原'
  };
- const synonyms=o=>[o.short,groups[folder(o.id)],o.hint,words[o.id]].filter(Boolean).join(' ');
+ const synonyms=o=>[o.short,window.BluuDesk?.label(o.id),groups[folder(o.id)],o.hint,words[o.id]].filter(Boolean).join(' ');
  const description=o=>{
    const str=String(o.hint||'');
    return o.id==='chizu'?'待辦、日程、餐單與帳本':str.length<=20?str:
@@ -176,7 +182,7 @@ const BluuApps=window.BluuApps=(()=>{
    if(activeGroup!==null&&activeGroup!==-1&&!ids.includes(activeGroup))activeGroup=null;
    if(activeGroup===null){
      const recent=BluuSpace.soon().map(k=>data.get(k)).filter(Boolean);
-     return h`<div class="spaceGrid apCategory" role="group" aria-label="八大中心">
+     return h`<div class="spaceGrid apCategory" role="group" aria-label="工具分類">
        ${ids.map(i=>h`<button data-a="apGroup:${i}" aria-pressed="false" data-center="${i}">
         ${img(centers[i][0])}<span>${groups[i]}<small>${centers[i][1]}</small></span>${ic('right')}</button>`)}</div>
        ${recent.length?h`<section class="apGroup">${head2('最近使用','spaceClearRecent','清除')}${icons(recent)}</section>`:''}
@@ -199,13 +205,13 @@ const BluuApps=window.BluuApps=(()=>{
   if(!items.length)return K.empty('search','找不到工具','可以改查紀錄','apGlobal','查紀錄');
   return h`<section class="apGroup">${head2('找到 '+items.length+' 項','apClear','清除')}${icons(items)}</section>`
  }
- PAGES.apps=()=>h`<div class="apPage">${title2('LIFE','全部工具',h`<div class="spaceBtns">${icoBtn('quick','plus','快速紀錄')}${icoBtn('spaceModules','tune','管理工具')}</div>`)}
+ PAGES['apps-tools']=()=>h`<div class="apPage">${back('go:apps','應用桌面')}${title2('LIFE','全部工具',h`<div class="spaceBtns">${icoBtn('quick','plus','快速紀錄')}${icoBtn('spaceModules','tune','管理工具')}</div>`)}
   <div class="apFind">${ic('search')}<input type="search" placeholder="搜尋工具" aria-label="搜尋工具" data-i="apSearch" autocomplete="off">${btn('apGlobal','查紀錄','s sm')}</div>
   <div id="apResults" aria-live="polite">${panel()}</div></div>`;
  ACTS.apSearch=q=>{const results=$('#apResults');if(results)results.innerHTML=val(panel(q))};
  ACTS.apIndex=()=>{activeGroup=null;ACTS.apClear()};
  ACTS.apGroup=id=>{
-  if(!/^(?:-1|[0-7])$/.test(id)||hidden(+id))return;
+  if(!/^(?:-1|[0-9]|10)$/.test(id)||hidden(+id))return;
   activeGroup=+id;
   const field=$('.apFind input');if(!field)return;
   field.value='';ACTS.apSearch('');
@@ -231,7 +237,7 @@ const BluuApps=window.BluuApps=(()=>{
  ACTS.apClear=()=>{const field=$('.apFind input');if(field){field.value='';ACTS.apSearch('');field.focus({preventScroll:true})}};
  ACTS.apSettings=()=>Sheet.open({panelKey:'home',title:'自訂首頁',body:()=>h`
   ${Sheet.st.some(d=>d.panelKey==='mode')?'':jump('space','sun','切換首頁模式',BluuSpace.profiles[BluuSpace.mode()][0]+'模式')}
-  ${jump('spaceTracking','check','選擇今日事項')}
+  ${jump('dySchedule','time','時段與作息')}${jump('dsManage','apps','管理應用')}${jump('spaceTracking','check','選擇今日事項')}
   ${jump('apIsland','apps','自訂快捷應用','選擇首頁常用工具')}
   ${jump('apNavigation','layers','五項導覽',bar().map(x=>routes[x][0]).join('、'))}
   ${jump('editHome','tune','排列首頁卡片')}
@@ -243,8 +249,8 @@ const BluuApps=window.BluuApps=(()=>{
  }
  function customize(key){
   const is=key==='nav',available=is?Object.keys(routes).filter(k=>!hidden(belongs(k))):[...data.keys()].filter(allowed);
-  const dlg={title:is?'五項導覽':'快捷應用',picks:[...(is?bar():shortcuts())],n:is?5:6,key,body:()=>h`
-   ${is?K.row(btn('apPreset:life','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選 1 至 6 個工具，上下移動排序')}
+  const dlg={title:is?'五項導覽':'快捷應用',picks:[...(is?bar():shortcuts())],n:is?5:8,key,body:()=>h`
+   ${is?K.row(btn('apPreset:life','生活版','sm s'),btn('apPreset:health','健康版','sm s'),btn('apPreset:classic','運動和廚房版','sm s')):K.quiet('選 1 至 8 個工具，上下移動排序')}
    ${is&&dlg.picks.length?K.quiet('長按「'+routes[holdTarget(dlg.picks)][0]+'」可快速紀錄'):''}
    ${buttons(dlg.picks,key)}<div class="chips apChoices">${available.filter(k=>!dlg.picks.includes(k)).map(k=>chip('apAdd:'+k,is?routes[k][0]:data.get(k).n,false))}</div>`,
    foot:()=>h`${is?'':btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
@@ -259,7 +265,7 @@ const BluuApps=window.BluuApps=(()=>{
   const p=T.list().find(x=>!x.archived&&x.end>=today());
   return h`${head2('旅行手帳','go:travel','我的旅行')}${p?jump('go:travel:book:'+p.id,'suitcase',p.name,p.start+' — '+p.end):jump(BluuJournal.aiAvailable()?'trNewAI':'trNew','plane',BluuJournal.aiAvailable()?'AI 安排行程':'開始一趟旅行','安排景點、行李與預算')}`
  }};
- const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,activeList,currentTool,folder,hidden,allowed,centers,synonyms,description,findTools,
-   reset(){activeGroup=null},mount(){if(UI.tab!=='apps')activeGroup=null}};
+ const App={cards,routes,presets,groups,data,add,art,nav,bar,shortcutRow,shortcuts,activeList,currentTool,folder,hidden,allowed,centers,synonyms,description,findTools,
+   reset(){activeGroup=null},mount(){if(UI.tab!=='apps'||UI.sub!=='tools')activeGroup=null}};
  return App
 })();

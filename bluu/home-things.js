@@ -60,8 +60,8 @@
        ${where(basis)}${U.picker(basis,D.home,basis.n)}
        ${photos(x)}
        ${details('數量、別名及條碼',h`${group(num('q','數量',x?.q??1,{min:1,max:999999,step:1,req:true}),input('alias','別名',x?.alias))}
-        ${codeField(x)}`,!!(x?.barcode||x?.alias||x?.q>1))}
-       ${area('note','物品備註',x?.note,'款式、用途或其他線索')}
+        ${codeField(basis)}`,!!(basis.barcode||x?.alias||x?.q>1))}
+       ${area('note','物品備註',basis.note,'款式、用途或其他線索')}
        ${x&&x.status!=='in'?quiet('這裡修改平常的收納位置，不會改變「'+H.stat[x.status]+'」狀態。'):''}`,async(v,f,o)=>{
         const data=rename(x,{n:v.n,...addr(v),...U.chosen(v),status:x?.status||'in',q:K.amount(v.q,999999,1),alias:v.alias,barcode:values(v.barcode),note:v.note});
         assertMove(x,data);

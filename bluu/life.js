@@ -14,7 +14,7 @@ const title2=(en,name,tools)=>h`<div class="rowHead heading"><div><small class="
 const jump=(act,icon,name,note='')=>h`<button class="jump" data-a="${act}"><i>${ic(icon)}</i><span>${name}${note?h`<small>${note}</small>`:''}</span>${ic('right')}</button>`;
 const lifeParts={walk:'今日散步',food:'健康廚房',table:'今日餐桌',health:'今日健康',remind:'生活提醒',travel:'旅行手帳'};
 const Life={
- reduced:()=>DB.pref('reduce',false)||!!window.BluuSpace?.get('still')||matchMedia('(prefers-reduced-motion: reduce)').matches,
+ reduced:()=>DB.pref('reduce',false)||!!window.BluuBudget?.still||!!window.BluuSpace?.get('still')||matchMedia('(prefers-reduced-motion: reduce)').matches,
  photo:(r,hero=false)=>!r.own && foodPhotos.includes(r.id)?h`<img loading="${hero?'eager':'lazy'}" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
  init(){
   this.motion();this.bindRefresh();
@@ -31,15 +31,15 @@ const Life={
  },
  refreshDate(){if(this.day!==today()&&!Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on){this.day=today();UI.soft()}},
  motion(){document.documentElement.classList.toggle('largeText',DB.pref('largeText',false));document.body.classList.toggle('reduce',this.reduced());Brain.reduce=this.reduced();Brain.calm=Brain.reduce||isRest()||!!window.BluuModes?.prefersCalm()},
- change(){ if(UI.tab!=='kitchen'||!['fridge','shelf'].includes(UI.sub))Fz.clear(); window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
+ change(){ window.BluuRooms?.leave();if(UI.tab!=='kitchen'||!['fridge','shelf'].includes(UI.sub))Fz.clear(); window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(){
    const b=document.body;
    if(b.dataset.sub!==UI.sub)b.dataset.sub=UI.sub;
    BluuSpace.apply();
    b.classList.toggle('compact',BluuSpace.get('mini')||BluuApps.hidden(2));
-   b.classList.toggle('roomStill',UI.tab==='home'&&DB.pref('stillWorld',false));
+   b.classList.toggle('roomStill',UI.tab==='home'&&(DB.pref('stillWorld',false)||BluuBudget.poster()));
    if(UI.tab==='home'){
-     const t=DB.pref('tod','auto'),d=new Date().getHours();
+     const t=window.BluuRhythm?.lighting()||DB.pref('tod','auto'),d=new Date().getHours();
      b.classList.toggle('roomDark',BluuSpace.mode()==='night'||t==='night'||t==='auto'&&(d<6||d>=19))
    }
    b.classList.toggle('noScene',!['home','house','ask','sleep'].includes(UI.tab)&&!Album.wantsStage()&&!window.BluuShowcase?.page());
@@ -54,7 +54,7 @@ const Life={
    if(['health','routine'].includes(UI.tab))CareViews.mount();
    window.BluuKit?.fitSections();
    if(window.BluuJournal)BluuJournal.align();
-   window.BluuApps?.mount();
+   window.BluuApps?.mount();window.BluuDesk?.mount();window.BluuDay?.mount();
    if(UI.tab==='home'){this.drag();this.split()}
    if(UI.tab==='kitchen'&&UI.sub==='recipes')BluuCatalog.revealChips();
    if(UI.tab==='kitchen'&&UI.sub==='fridge')Fz.align();
@@ -73,9 +73,9 @@ const Life={
    if(window.BluuShowcase?.page()){BluuShowcase.overlay();return}
    if(UI.tab==='collection'){$('#hud').innerHTML='';$('#sceneUI').innerHTML=val(Album.wantsStage()?Album.cameraBar():'');return}
    const home=UI.tab==='home',house=UI.tab==='house';
-   const logo=$('#stage .brand b');if(logo)logo.textContent=home?'布嚕的小屋':'bluu.';
+   const logo=$('#stage .brand b');if(logo)logo.textContent=home?'布嚕的生活小屋':'bluu.';
    $('#sceneUI').innerHTML=val(home?BluuSpace.scene():house?houseControls():UI.tab==='sleep'?NightWorld.controls():'');
-   $('#hud').innerHTML=val(h`${house?icoBtn('housePanel:3','tune','時間與天氣'):icoBtn('callb','paw','叫布嚕')}${icoBtn('mute',Snd.on?'voice':'mute',Snd.on?'關閉音效':'開啟音效')}${house?h`${icoBtn('hphoto','camera','拍照')}${icoBtn('go:collection','album','布嚕收藏冊')}`:''}`);
+   $('#hud').innerHTML=val(h`${house?icoBtn('housePanel:3','tune','時間與天氣'):home&&BluuBudget.poster()&&!DB.pref('stillWorld',false)?h`<button data-a="budgetLive" type="button" aria-label="省流量中，開啟 3D">開啟 3D</button>`:icoBtn('callb','paw','叫布嚕')}${icoBtn('mute',Snd.on?'voice':'mute',Snd.on?'關閉音效':'開啟音效')}${house?h`${icoBtn('hphoto','camera','拍照')}${icoBtn('go:collection','album','布嚕收藏冊')}`:''}`);
  },
  entrance(){
    Album.restore();if(window.BluuShowcase?.page()){BluuShowcase.overlay();BluuShowcase.mount();return}if(UI.tab==='collection'&&Album.wantsStage()){Album.mount();return}
@@ -294,22 +294,26 @@ ACTS.roomTools=()=>{
  const z=W.scene==='park'?'living':W.zone;
  const sorted=ROOMS.filter(([id])=>id!=='park').sort(([a],[b])=>Number(b===z)-Number(a===z));
  Sheet.open({title:'家具與工具',body:()=>h`<div class="roomIndex">
+    ${jump('lrMap','apps','所有房間','生活小屋地圖')}
     ${sorted.map(([room,name])=>h`<section>${head2(name)}${Object.values(roomLinks).filter(a=>a[4]===room).map(([n,to,icon,cmd])=>jump(cmd,icon,n,to))}</section>`)}
+    ${window.BluuRooms?.index()}
     </div>`})
 };
 
 
 function houseControls(){
  const room=W.scene==='park'?'park':W.zone;
- return h`<div class="rooms">${ROOMS.map(([id,n],i)=>h`<button data-a="hz:${id}" aria-pressed="${String(room===id)}">${ic(['house','moon','book','pot','move','sun'][i])}${n.replace('運動教室','教室')}</button>`)}</div>
+ window.BluuRooms?.leave();
+ if(window.BluuRooms?.extra(room)&&Stage.ok)return BluuRooms.controls(room);
+ return h`<div class="rooms"><button data-a="lrMap" aria-label="所有房間">${ic('apps')}房間</button>${ROOMS.map(([id,n],i)=>h`<button data-a="hz:${id}" aria-pressed="${String(room===id)}">${ic(['house','moon','book','pot','move','sun'][i])}${n.replace('運動教室','教室')}</button>`)}</div>
  <div class="toys">${[['go:collection:closet','shirt','換裝'],['tray','layers','家具'],['housePanel:0','heart','表情'],['go:house:touch','petHand','摸摸'],['housePanel:1','paw','玩耍'],['go:ask','mic','對話']].map(([a,k,n])=>h`<button data-a="${a}">${ic(k)}${n}</button>`)}</div>
- <div class="toolTray">${Life.tray?h`<div class="chips x">${chip('roomTools','工具清單',false)}${SPOTS[room].map(([id,n])=>chip('hs:'+id,n,false))}</div>`:''}<button data-a="tray">${ic(Life.tray?'down':'up')}${Life.tray?'收合家具':'使用家具'}</button></div>`
+ <div class="toolTray">${!Life.tray&&window.BluuRooms?.tray(room)}${Life.tray?h`<div class="chips x">${chip('roomTools','工具清單',false)}${(SPOTS[room]||[]).map(([id,n])=>chip('hs:'+id,n,false))}</div>`:''}<button data-a="tray">${ic(Life.tray?'down':'up')}${Life.tray?'收合家具':'使用家具'}</button></div>`
 }
 ACTS.tray=()=>{
  if(!Stage.ok&&!Life.tray)return ACTS.roomTools();
  Life.tray=!Life.tray;
  if(Stage.ok){
-  if(Life.tray){Life.oldZoom=W.zmT;W.zmT=Math.max(W.zmT||1,innerWidth>innerHeight?1.55:1.38)}
+  if(Life.tray){Life.oldZoom=W.zmT;W.zmT=Math.max(W.zmT||1,window.BluuRooms?.extra(W.zone)?1.05:innerWidth>innerHeight?1.55:1.38)}
   else W.zmT=Life.oldZoom||1
  }
  Life.scene()
@@ -362,7 +366,7 @@ ACTS.settings=()=>{
       ${sw('lifeTrack',DB.pref('space_continue',true),'記住課程與料理進度')}
       ${sw('pref2:largeText',DB.pref('largeText',false),'大字體')}
       ${sw('pref2:reduce',DB.pref('reduce',false),'減少動態效果')}
-      ${sw('hlow',DB.pref('low',false),'低耗電模式','降低 3D 畫質與更新率')}
+      ${sw('hlow',DB.pref('low',false),'低耗電模式',BluuBudget.small?'已套用餘溫效能設定':'降低 3D 畫質與更新率')}
     `:tab===1?h`
       ${sw('mute',Snd.on,'音效')}
       ${sw('hmus',Stage.bgm,'小屋音樂')}
@@ -376,6 +380,8 @@ ACTS.settings=()=>{
       ${BluuApps.hidden(7)?'':jump('helpTools','spark','布嚕 AI','每次傳送前核對文字')}
       ${window.claude?.use?sw('cloudConsent',DB.pref('cloudOptIn',false),'私人空間同步','同步部分紀錄和照片，不含旅行與保險庫'):''}
     `:h`
+      ${jump('volPanel','hmBox','儲存管理','生活資料與離線素材')}
+      ${jump('dvStart','lock','跨裝置資料','核對計畫與 WebDAV 備份')}
       ${jump('deviceData','list','匯入裝置紀錄','Apple XML、CSV')}
       ${jump('sealedBackup','lock','加密備份','可包含照片和附件')}
       ${jump('backup','paper','匯出 JSON','不含附件，已鎖資料仍加密')}

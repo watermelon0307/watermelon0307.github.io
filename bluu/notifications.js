@@ -122,7 +122,7 @@ const BluuNotices=window.BluuNotices=(()=>{
     const now=Date.now();
     if(!document.hidden&&!document.body.dataset.present)toast(msg,['查看',()=>ACTS.reminders()]);
     if(DB.pref('notify',false)&&window.Notification?.permission==='granted')try{
-       new Notification('布嚕健康',{body:msg,tag:'bluu-inbox-'+now,silent:!!BluuSpace.get('mute')})
+       new Notification('Bluu.',{body:msg,tag:'bluu-inbox-'+now,silent:!!BluuSpace.get('mute')})
     }catch{}
  }
  let inTick=false;
@@ -171,6 +171,13 @@ const BluuNotices=window.BluuNotices=(()=>{
             }
          }
          if(Object.keys(seen).length)changes.push(pair('Daily',{...last,...seen}))
+       }
+       // A damaged optional brief must not discard a pending care reminder
+       // or leave a delivery marker for something that was never delivered.
+       if(window.BluuLoop){
+          const n=notify.length,l=logs.length,c=changes.length;
+          try{BluuLoop.collect(d,tm,r,notify,logs,changes)}
+          catch{notify.length=n;logs.length=l;changes.length=c}
        }
        const entry=events(logs,r,now);
        if(entry)changes.push(pair(entry.k,entry.v));
