@@ -1821,7 +1821,7 @@
   function confirmMessage(id, owner) {
     if (outgoing && id && owner === draftOwner()) outgoing.saveNow(id, '');
   }
-  function draftStore(kind, max) {
+  function draftStore(kind, max, tabOnly = false) {
     var pending = new Map(), timer, fallback = new Map(), seen = new Map();
     var conflicts = new Map(), retryTab = new Map();
     var chat = kind === 'direct' || kind === 'group', warned = false;
@@ -1829,6 +1829,8 @@
       return tabPrefix + JSON.stringify([draftOwner(), kind, String(id)]);
     }
     function durable(k, value) {
+      // 未取得本機保存授權的輸入欄位，連本機舊稿也不讀取。
+      if (tabOnly) return;
       var name = draftPrefix(draftOwner()) + k;
       try {
         if (!localDrafts()) {
@@ -1891,7 +1893,7 @@
           } catch (_) { /* 先保住草稿，時間可略 */ }
         } catch (e) {
           fallback.set(k, value);
-          if (!chat) return;
+          if (!chat && !tabOnly) return;
           if (!warned) toast('分頁草稿暫時無法寫入，關閉前請先複製文字', 5500);
           warned = true;
           // Only retry the default per-tab store. Never overwrite a newer
@@ -1912,7 +1914,7 @@
       if (retryTab.size && currentDraftProfile()) {
         try {
           var uid = draftOwner();
-          if (!localDrafts()) retryTab.forEach(function (previous,k) {
+          if (tabOnly || !localDrafts()) retryTab.forEach(function (previous,k) {
             if (JSON.parse(k.slice(tabPrefix.length))[0] !== uid) return;
             if (sessionStorage.getItem(k) !== previous || conflicts.has(k)) {
               retryTab.delete(k);
@@ -1979,9 +1981,8 @@
         }
         pending.set(k, value);
         clearTimeout(timer);
-        // Both chat composers cap the input size. Keep the last edit in this
-        // tab even if the renderer exits before a debounce or pagehide.
-        if (!value || chat) flushPending();
+        // 聊天與限長的分頁草稿在輸入時就保存，避免在卸載前來不及寫入。
+        if (!value || chat || tabOnly) flushPending();
         else timer = setTimeout(flushPending, 250);
       }
     };
@@ -1995,6 +1996,7 @@
     confirmMessage: confirmMessage,
     draftRecovery: draftRecovery,
     draftStore: draftStore,
+    tabDraftStore: (kind, max) => draftStore(kind, max, true),
     isCurrentProfile: currentDraftProfile,
     draftOwner: draftOwner,
     conversationIntent: conversationIntent,

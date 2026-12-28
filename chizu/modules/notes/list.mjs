@@ -49,7 +49,27 @@ function Card({ o, open, sel, choose }) {
   return html`<div ref=${r} class=${cx('nt-card', o.type === 'sticky' && 'is-sticky', picked && 'is-sel', !o.secret && (list.length > 7 || weigh(o) > 14) && 'is-cut')} style=${o.type === 'sticky' && o.color ? { '--k': o.color } : undefined} role="button" tabindex="0" data-nid=${o.id} ...${press} onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(o); }}>${img && html`<div class="nt-card-i">${img.id ? html`<${Img} id=${img.id} alt="" />` : html`<img src=${img.url} alt="" loading="lazy" />`}</div>`}${(o.title?.trim() || o.secret) && html`<b><${Marks} o=${o} /><span>${nameOf(o)}</span></b>`}${o.secret ? html`<p class="cz-dim">打開要輸入密碼</p>` : html`<${BlockView} blocks=${list} compact max=${7} />`}<small>${clock(o.updatedAt)}${o.tags?.length > 0 && html`<span>${o.tags.slice(0, 3).map((t) => '#' + t).join(' ')}</span>`}</small></div>`;
 }
 function Cards({ list, open, sel, choose }) {
-  const r = useRef(), [cols, set] = useState(3), [n, mark] = useMore(list.length, 40); useEffect(() => { const el = r.current, calc = () => set(Math.max(2, Math.min(6, Math.floor((el.clientWidth + 14) / 246)))), ro = new ResizeObserver(calc); calc(); ro.observe(el); return () => ro.disconnect(); }, []);
+  const r = useRef(), [cols, set] = useState(3), [n, mark] = useMore(list.length, 40);
+  useEffect(() => {
+    const el = r.current;
+    const count = () => Math.max(2, Math.min(6, Math.floor((el.clientWidth + 14) / 246)));
+    let last = count(), frame = 0;
+    set(last);
+    // 分欄會改變容器高度，等尺寸穩定再更新，避免在觀察回呼內重排卡片。
+    const ro = new ResizeObserver(() => {
+      if (frame || count() === last) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        const next = count();
+        if (last !== next) { last = next; set(next); }
+      });
+    });
+    ro.observe(el);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
+  }, []);
   const out = Array.from({ length: cols }, () => ({ h: 0, l: [] })); for (const o of list.slice(0, n)) { const c = out.reduce((a, b) => (b.h < a.h - 0.5 ? b : a)); c.l.push(o); c.h += weigh(o); }
   return html`<div class="nt-cards" ref=${r}>${out.map((c, i) => html`<div key=${i}>${c.l.map((o) => html`<${Card} key=${o.id} o=${o} open=${open} sel=${sel} choose=${choose} />`)}</div>`)}</div>${mark}`;
 }

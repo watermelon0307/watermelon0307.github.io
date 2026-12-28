@@ -59,11 +59,26 @@ live();W.onVisibility?.(on=>{if (on)live();});
 
 /* 芝芝：第一次要用才載入；關掉只是收起來，回來還在原處 */
 let app=null, pending='';
+// 僅在本分頁保留未送出的備忘。共用外層的草稿服務，避免每次切換筆記都加一次監聽器。
+const owner=W.draftOwner?.(), scope=window.YWIdn?.scope || '';
+let retired=false, drafts;
+const current=()=>!retired && W.isCurrentProfile?.()!==false && W.draftOwner?.()===owner;
+W.onOwnerChange?.(()=>{retired=true;pending='';close();});
+function memoStore(){
+  if (!owner || !current()) return;
+  return drafts ||= W.tabDraftStore?.('quick-memo',2000);
+}
+const memoDraft={
+  current,
+  read(pane){return memoStore()?.get(JSON.stringify([scope,pane]))||'';},
+  edit(pane,text){memoStore()?.set(JSON.stringify([scope,pane]),text);}
+};
 function deliver(){
   if (!pending || !app?.contentWindow?.WOS?.open) return;
   const hash=pending;pending='';app.contentWindow.WOS.open(hash);
 }
 function open(hash) {
+  if (!current()) return W.toast('帳號或身分已切換，請重新開啟芝芝');
   layer.hidden=false;root.classList.add('is-app');main.inert=true;
   if (app) {pending=hash;deliver();app.focus();return;}
   app=document.createElement('iframe');app.title='芝芝';app.allow='microphone; camera; clipboard-read; clipboard-write; fullscreen; screen-wake-lock';app.src='../chizu/index.html'+hash;
@@ -80,7 +95,7 @@ W.handleBack=()=>{
   try {if (app.contentWindow.WOS?.handleBack?.()) return true;} catch {/* 還沒載好 */}
   close();return true;
 };
-W.chizu={open,close};   // 芝芝自己的返回鍵會叫 close
+W.chizu={open,close,memoDraft};   // 芝芝自己的返回鍵會叫 close
 // 從左邊緣往右滑：芝芝在進來的那一頁時整層跟著手指；在更裡面就只退一頁
 const underDrag=W.nestDrag;
 W.nestDrag=()=>{
