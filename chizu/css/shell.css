@@ -88,6 +88,18 @@
 .sh-find-k { display: flex; gap: 6px; padding: 0 16px 12px; border-bottom: 1px solid var(--line-2); flex: none; overflow-x: auto; scrollbar-width: none; } .sh-find-k::-webkit-scrollbar { display: none; } .sh-find-k > button { flex: none; padding: 5px 12px; border: 1px solid transparent; border-radius: var(--r-s); font-size: var(--fs-s); line-height: 1.5; color: var(--ink-2); white-space: nowrap; background: var(--surface-2); } .sh-find-k > button.is-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); }
 .sh-find-l { flex: 1; min-height: 120px; padding: 8px 8px 14px; } .sh-find-l h4 { padding: 10px 12px 4px; font-size: var(--fs-x); font-weight: 400; line-height: 1.4; color: var(--ink-3); } .sh-find-l section > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 46px; padding: 6px 12px; border-radius: var(--r-b); text-align: left; } .sh-find-l section > button.is-on { background: var(--fill-2); }
 .sf-ic { display: grid; place-items: center; width: 24px; flex: none; --ic: 20px; color: var(--ink-2); } .sf-tx { flex: 1; min-width: 0; } .sf-tx b { display: block; font-weight: var(--w-m); line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sf-tx small { display: block; font-size: var(--fs-s); line-height: 1.45; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sh-find-0 { padding: 18px 14px; font-size: .9rem; color: var(--ink-3); } .sh-find-f { display: flex; gap: 16px; padding: 10px 20px; font-size: var(--fs-x); color: var(--ink-3); border-top: 1px solid var(--line-2); flex: none; } .sh-find-f span { display: flex; align-items: center; gap: 6px; }
+.sh-find-l section > button.sf-wallet {
+  min-height: 74px; gap: 12px; padding: 12px; border-radius: 18px;
+  background: linear-gradient(110deg, var(--accent-soft), transparent);
+  box-shadow: inset 0 0 0 1px var(--line-2);
+}
+.sh-find-l section > button.sf-wallet.is-on { background-color: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent-line); }
+.sf-wallet .sf-ic, .sf-wallet .sf-ic img { width: 44px; height: 44px; }
+.sf-wallet .sf-ic img { border-radius: 13px; box-shadow: 0 2px 6px rgb(100 62 9 / 12%); }
+.sf-wallet .sf-tx b { font-weight: var(--w-t); }
+.sf-wallet .sf-tx small { white-space: normal; text-wrap: balance; color: var(--ink-2); overflow-wrap: anywhere; }
+.sf-wallet > :last-child { flex: none; color: var(--ink-2); --ic: 18px; }
+@media (max-width: 350px) { .sh-find-l section > button.sf-wallet { gap: 8px; padding: 10px; } }
 
 /* ── 快速建立 ── */
 .cz-sheet-w > .cz-sheet.is-cap { align-self: start; margin-top: min(15dvh, 140px); max-width: 600px; max-height: min(80dvh, 700px); } .is-bottom.cz-sheet-w > .cz-sheet.is-cap { align-self: end; margin-top: 0; max-height: calc(100dvh - 40px - var(--safe-t)); } .sh-cap { padding: 18px 20px 14px; display: grid; gap: 14px; } .is-bottom .sh-cap { padding: 2px 16px 8px; } .sh-cap-h { display: flex; align-items: center; gap: 10px; min-height: 32px; } .sh-cap-h > h2 { font-size: 1.125rem; line-height: 1.4; } .sh-cap-h > .cz-ib { margin-right: -6px; }

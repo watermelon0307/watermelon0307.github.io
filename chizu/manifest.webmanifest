@@ -22,7 +22,8 @@
     { "name": "今天的日程", "short_name": "日曆", "url": "./#/calendar" },
     { "name": "筆記", "url": "./#/notes" },
     { "name": "起司錢包", "short_name": "記一筆", "url": "./#/ledger?new=out" },
-    { "name": "開始專注", "short_name": "專注", "url": "./#/focus" }
+    { "name": "開始專注", "short_name": "專注", "url": "./#/focus" },
+    { "name": "搜尋與指令", "short_name": "搜尋", "url": "./?find=1#/today" }
   ],
   "share_target": { "action": "share", "method": "POST", "enctype": "multipart/form-data", "params": { "title": "title", "text": "text", "url": "url", "files": [{ "name": "files", "accept": ["image/*", "audio/*", "video/*", "text/*", "application/pdf", ".md", ".docx", ".xlsx", ".csv", ".ics", ".epub"] }] } },
   "file_handlers": [{ "action": "./", "accept": { "text/markdown": [".md", ".markdown"], "text/plain": [".txt"], "text/calendar": [".ics"], "text/csv": [".csv"], "application/pdf": [".pdf"], "application/epub+zip": [".epub"] } }],

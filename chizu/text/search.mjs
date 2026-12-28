@@ -3,7 +3,7 @@
 //   const ix = new SearchIndex();
 //   ix.add(id, { title, text, tags, kind, time })     同一個 id 再加一次就是更新
 //   ix.remove(id)
-//   ix.search('開會 預算 -草稿 tag:工作 after:2026-12', { kinds, limit, now })
+//   ix.search('開會 預算 -草稿 tag:工作 after:2026-12', { kinds, limit, now, acceptId })  acceptId(id) 先限定搜尋範圍
 //     → [{ id, score, hits:[{ field:'title'|'tags'|'text', from, to, snippet, marks:[[起, 迄]] }] }]
 //        from–to 是在該欄位原文的位置；marks 是 snippet 裡要標亮的範圍，第一個就是這個 hit
 //   ix.similar(id, k) → [{ id, score, words }]
@@ -31,7 +31,18 @@ const NOT_USED = 254, BY_CUES = 255, CUE_TRUST = [0, 0.15, 0.45, 0.75, 1, 1.15],
 
 const docOf = (packed) => packed >>> 4, tfOf = (packed) => packed & 15;
 
+const allDocs = () => true;
 export class SearchIndex {
+  // 粗排時只需要長度與時間。放在連續的數字陣列裡，先不逐篇打開全文、標籤和日期欄位。
+  #lengths = [];
+  #titleNorms = [];
+  #times = [];
+  #metrics(n, doc) {
+    this.#lengths[n] = doc?.len ?? 0;
+    this.#titleNorms[n] = doc ? 0.75 + doc.title.length / 60 : 0;
+    this.#times[n] = doc?.time ?? 0;
+  }
+
   constructor() {
     this.docs = [];                                     // 編號 → 文件；刪掉的是 null
     this.byId = new Map();
@@ -49,6 +60,7 @@ export class SearchIndex {
   add(id, item = {}) {
     const old = this.byId.get(id), n = old ?? this.free.pop() ?? this.docs.length, was = old === undefined ? null : this.docs[n], doc = docFrom(id, item);
     this.docs[n] = doc;
+    this.#metrics(n, doc);
     this.byId.set(id, n);
     this.total += doc.len - (was ? was.len : 0);
     // 只改時間或種類時，保留原有的分詞與全文快取；doc 本身已換新，排序和篩選仍會跟著更新。
@@ -64,6 +76,7 @@ export class SearchIndex {
     if (n === undefined) return false;
     const was = this.docs[n];
     this.docs[n] = null;
+    this.#metrics(n, null);
     this.byId.delete(id);
     this.free.push(n);
     this.total -= was.len;
@@ -156,7 +169,7 @@ export class SearchIndex {
     FIELDS.forEach((field, i) => {
       const weight = WEIGHT[field];
       for (const p of lists[i] || []) {
-        const n = docOf(p), doc = this.docs[n], norm = field === 'text' ? 1 - B + B * doc.len / avg : field === 'title' ? 0.75 + doc.title.length / 60 : 1;
+        const n = docOf(p), norm = field === 'text' ? 1 - B + B * this.#lengths[n] / avg : field === 'title' ? this.#titleNorms[n] : 1;
         if (!tfw[n]) docs.push(n);
         tfw[n] += weight * tfOf(p) / norm;
       }
@@ -205,9 +218,9 @@ export class SearchIndex {
     return group.bonus ? 0 : (top || Math.log(1 + this.size) || 1) * group.rank;
   }
 
-  search(q, { kinds, limit = 20, now } = {}) {
-    const newest = now ? epoch(now) : this.docs.reduce((m, d) => (d && d.time > m ? d.time : m), 0);
-    const query = parseQuery(q, now || (newest ? new Date(newest).toISOString() : '2000-01-01T00:00:00Z')), allow = this.#filter(query, kinds);
+  search(q, { kinds, limit = 20, now, acceptId } = {}) {
+    const newest = now != null ? epoch(now) : this.#times.reduce((m, t) => t > m ? t : m, 0);
+    const query = parseQuery(q, now ?? (newest || '2000-01-01T00:00:00Z')), allow = this.#filter(query, kinds, acceptId);
     if (!allow) return [];
     const { groups, phrases } = buildGroups(query, this), n = this.docs.length;
     if (!groups.length && !query.exact.length) return query.filtered ? this.#listAll(allow, limit) : [];
@@ -228,9 +241,9 @@ export class SearchIndex {
     });
     this.#scorePhrases(phrases, S, score);
     const must = query.exact.length ? this.#mustHave(query.exact, score, seen) : seen;
-    const list = must.filter(allow);
-    for (const d of list) score[d] *= (full ? 0.25 + 0.75 * covered[d] / full : 1) * fresh(this.docs[d].time, newest);
-    const byScore = (a, b) => b[0] - a[0] || this.docs[b[1]].time - this.docs[a[1]].time || b[1] - a[1];
+    const list = allow === allDocs ? must : must.filter(allow);
+    for (const d of list) score[d] *= (full ? 0.25 + 0.75 * covered[d] / full : 1) * fresh(this.#times[d], newest);
+    const byScore = (a, b) => b[0] - a[0] || this.#times[b[1]] - this.#times[a[1]] || b[1] - a[1];
     const pair = groups.filter((g) => !g.bonus).length === 1 && groups[0].word.length === 2 && groups[0].word.charCodeAt(0) >= 0x2e80 ? groups[0].word : ''; // 只查一個兩字詞：要看是不是剛好跨在兩個詞中間
     const fine = topOf(list, score, Math.max(FINE, limit * 2)).map((d) => [score[d], d]).sort(byScore).slice(0, Math.max(FINE, limit * 2)).map(([s, d], i) => [s * (pair ? (i < limit * 2 && used[0][d] === 0 && isAccident(this.#body(d), pair) ? 0.3 : 1) : this.#confirm(d, groups, used, query)), d]);
     return fine.sort(byScore).slice(0, limit).map(([s, d]) => ({ id: this.docs[d].id, score: Math.round(s * 1000) / 1000, hits: findHits(this.docs[d], groups, used.map((u) => u[d]), query.exact) }));
@@ -277,27 +290,33 @@ export class SearchIndex {
     for (const d of first) if (rest.every((s) => s.has(d))) { score[d] += 3 * exact.length; out.push(d); }
     return out;
   }
-  #containing(text) {
-    const form = formOf(text), out = new Set();
+  #containing(text, out = new Set()) {
+    const form = formOf(text);
     if (!form) { this.docs.forEach((d, n) => { if (d && FIELDS.some((x) => fold(fieldText(d, x)).includes(text))) out.add(n); }); return out; } // 只有標點符號，沒進索引
-    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (!out.has(n) && (form.sure || fold(fieldText(this.docs[n], FIELDS[i])).includes(text))) out.add(n); } });
+    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (form.sure || (!out.has(n) && fold(fieldText(this.docs[n], FIELDS[i])).includes(text))) out.add(n); } });
     return out;
   }
 
   // 條件 → 判斷某編號留不留的函式；條件互相矛盾（種類交集是空的）回 null
-  #filter(query, kinds) {
+  #filter(query, kinds, acceptId) {
     let only = kinds?.length ? new Set([].concat(kinds)) : null;
     if (query.kinds.length) { only = new Set(query.kinds.filter((k) => !only || only.has(k))); if (!only.size) return null; }
-    if (!only && !query.notKinds.length && !query.before && !query.after &&
-        !query.tags.length && !query.notTags.length && !query.not.length) return (n) => !!this.docs[n];
-    const drop = query.not.map((text) => this.#containing(text)), has = (doc, tag) => doc.tags.some((t) => { const f = fold(t); return f === tag || f.startsWith(tag + '/'); });
+    // 多個排除詞取聯集，純排除的查詢只看編號，不必開啟每份文件。
+    const drop = new Set();
+    for (const text of query.not) this.#containing(text, drop);
+    if (!only && !query.notKinds.length && !query.before && !query.after && !query.tags.length && !query.notTags.length) {
+      if (!acceptId) return drop.size ? n => !drop.has(n) : allDocs;
+      return n => !drop.has(n) && acceptId(this.docs[n].id);
+    }
+    const has = (doc, tag) => doc.tags.some((t) => { const f = fold(t); return f === tag || f.startsWith(tag + '/'); });
     return (n) => {
       const doc = this.docs[n];
-      if (!doc || (only && !only.has(doc.kind)) || query.notKinds.includes(doc.kind)) return false;
+      if (!doc || drop.has(n) || (only && !only.has(doc.kind)) || query.notKinds.includes(doc.kind)) return false;
       if (query.before && !(doc.day && doc.day < query.before)) return false;
       if (query.after && !(doc.day && doc.day >= query.after)) return false;
-      if (!query.tags.every((t) => has(doc, t)) || query.notTags.some((t) => has(doc, t))) return false;
-      return !drop.some((s) => s.has(n));
+      if (query.tags.length && !query.tags.every(t => has(doc, t))) return false;
+      if (query.notTags.length && query.notTags.some(t => has(doc, t))) return false;
+      return !acceptId || acceptId(doc.id);
     };
   }
   #listAll(allow, limit) {
@@ -396,7 +415,7 @@ export class SearchIndex {
     const data = typeof json === 'string' ? JSON.parse(json) : json, ix = new SearchIndex();
     if (!data || data.v !== 1 || !Array.isArray(data.docs)) throw new Error('搜尋索引的格式不對，請重新建立索引');
     ix.docs = data.docs.map(([id, title, text, tags, kind, time, day]) => ({ id, title, text, tags, kind, time, day, len: text.length }));
-    ix.docs.forEach((d, n) => { ix.byId.set(d.id, n); ix.total += d.len; });
+    ix.docs.forEach((d, n) => { ix.byId.set(d.id, n); ix.total += d.len; ix.#metrics(n, d); });
     for (const field of FIELDS) for (const [key, s] of data[field]) { ix.post[field].set(key, decode(s)); ix.#noteHead(key); }
     ix.vocab = new Map(data.vocab);
     return ix;
@@ -407,9 +426,22 @@ export class SearchIndex {
 // 只要前幾名時不必把一萬筆全部排序：先找出門檻分數，低於門檻的直接不看
 function topOf(list, score, k) {
   if (list.length <= k) return list;
-  const values = new Float64Array(list.length);
-  for (let i = 0; i < list.length; i++) values[i] = score[list[i]];
-  const line = values.sort()[list.length - k];
+  // 最小堆只保留前 k 個分數。門檻上同分的都留給下一輪按時間與順序決定。
+  if (!Number.isInteger(k)) return [];
+  const best = new Float64Array(k).fill(-Infinity);
+  for (const d of list) {
+    const value = score[d];
+    if (value <= best[0]) continue;
+    let i = 0;
+    for (let child = 1; child < k; child = i * 2 + 1) {
+      if (child + 1 < k && best[child + 1] < best[child]) child++;
+      if (best[child] >= value) break;
+      best[i] = best[child];
+      i = child;
+    }
+    best[i] = value;
+  }
+  const line = best[0];
   return list.filter((d) => score[d] >= line);
 }
 const fieldText = (doc, field) => (field === 'tags' ? doc.tags.join('\n') : doc[field]);

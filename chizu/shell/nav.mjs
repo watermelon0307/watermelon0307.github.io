@@ -10,7 +10,7 @@ import { Icon, IconBtn, Kbd, Avatar } from '../core/ui/base.mjs';
 import { menu, toast } from '../core/ui/overlay.mjs';
 import { useSort, moveIn } from '../core/ui/sort.mjs';
 import { cx, showKey, usePress } from '../core/ui/hooks.mjs';
-import { navFull, navOver, navMode, navKept, setNav, flipNav, NAV_MODES, phone, tiny, solo, aiHere, callAI, online, syncNote, update } from './state.mjs';
+import { booting, navFull, navOver, navMode, navKept, setNav, flipNav, NAV_MODES, phone, tiny, solo, aiHere, callAI, online, syncNote, update } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture, quickKeys } from './capture.mjs';
 import { itemMenu, sectionMenu, openNavEdit, barMenu } from './nav-edit.mjs';
@@ -69,11 +69,36 @@ export function accountMenu(e) {
 export function SaveLine() { const s = saveState.value, y = syncNote.value; return html`<small class=${cx('sh-save', (s === 'error' || (y?.bad && s !== 'saving')) && 'is-bad')}>${s === 'error' ? '有東西沒存進去' : s === 'saving' ? '儲存中' : online.value ? y?.text || '本機儲存' : '離線中，照常可用'}</small>`; }
 
 // 手機底欄：四格＋中間的「建立」。每一格都能換；其他功能在標題左邊的抽屜
-const BAR = ['today', 'calendar', 'apps', 'me'];
-export const barItems = () => { const v = settings.get('nav.bar', BAR).map(entry).filter(Boolean); for (const x of BAR) if (v.length < 4 && !v.some((e) => e.id === x)) { const e = entry(x); if (e) v.push(e); } return v.slice(0, 4); };
+// 首頁先可用，應用與我的常常還在下載。固定四個位置，點擊可讓路由優先載入該頁。
+const FIRST = new Map([
+  ['today', ['今日', 'sun']], ['calendar', ['日程', 'calendar-dots']],
+  ['apps', ['應用', 'squares-four']], ['me', ['我的', 'user-round']]
+]);
+const BAR = [...FIRST.keys()];
+function barEntry(id) {
+  const e = entry(id);
+  if (e || !booting.value || modules.has(id)) return e;
+  if (id !== 'today' && id !== 'apps' && id !== 'me' && settings.get('modules.off', []).includes(id)) return null;
+  const target = FIRST.get(id);
+  // 自訂入口的網址要等模組註冊。保留原位，避免「＋」左右跳動或誤點其他工具。
+  if (!target) return { id, pending: true, icon: 'dots-three', short: '載入中' };
+  const [short, icon] = target;
+  return { id, short, icon, href: '#/' + id };
+}
+export const barItems = () => {
+  const v = settings.get('nav.bar', BAR).map(barEntry).filter(Boolean);
+  for (const id of BAR) {
+    if (v.length >= 4) break;
+    if (v.some(e => e.id === id)) continue;
+    const e = barEntry(id);
+    if (e) v.push(e);
+  }
+  return v.slice(0, 4);
+};
 export const setBar = (i, id) => { const n = barItems().map((b) => b.id), had = n.indexOf(id); if (had >= 0) n[had] = n[i]; n[i] = id; settings.set('nav.bar', n.join() === BAR.join() ? undefined : n); };
 function Cell({ e, i, on }) {
   const press = usePress((at) => barMenu(at, e, (id) => setBar(i, id)), (ev) => { ev.preventDefault(); if (on) { document.querySelector('.sh-pane .cz-pb')?.scrollTo({ top: 0, behavior: 'smooth' }); if (route.peek().hash !== e.href) go(e.href); } else go(e.href); });
+  if (e.pending) return html`<a aria-disabled="true" aria-busy="true"><i><${Icon} n=${e.icon} /></i><span>${e.short}</span></a>`;
   return html`<a href=${e.href} class=${cx(on && 'is-on')} aria-current=${on ? 'page' : undefined} ...${press}><i><${Icon} n=${e.icon} /></i><span>${e.short}</span></a>`;
 }
 export function BottomBar({ asking }) {

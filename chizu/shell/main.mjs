@@ -106,8 +106,11 @@ const q = new URLSearchParams(location.search);
 const money = document.documentElement.hasAttribute('data-money');
 // 先消耗一次性的啟動參數，再讓手機面板建立自己的返回紀錄。
 // 工具清單仍可在背景註冊。若使用者已關閉輸入框，完成時不再開一次。
-if (q.has('capture') || q.has('share')) history.replaceState(history.state, '', location.pathname + location.hash);
+// 搜尋捷徑只負責開啟面板，不從網址讀取查詢內容。
+const find = !money && q.has('find') && !q.has('share');
+if (q.has('capture') || q.has('share') || find) history.replaceState(history.state, '', location.pathname + location.hash);
 if (q.has('capture')) openCapture();
+else if (find) openPalette();
 // 分享憑證有時效。先交給錢包的預覽，避免等其他模組下載而錯過有效時間。
 if (money) {
   const token = q.get('intake');

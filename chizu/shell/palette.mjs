@@ -1,16 +1,18 @@
 // 搜尋列（⌘K）：找內容、開功能、跑指令、算數字、用一句話建立東西、問芝芝。全部在這台裝置上完成。
-import { html, useState, useEffect, useRef, useMemo } from '../core/lib.mjs';
+import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../core/lib.mjs';
+import { booting } from './state.mjs';
+import { me } from '../core/account.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { tr } from '../core/lang.mjs';
-import { moduleList, commandList, isOn, kinds, canSearchLocally, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig } from '../core/registry.mjs';
+import { moduleList, commandList, isOn, kinds, canSearchLocally, kindInfo, titleOf, iconOf, routeOf, finders, runTool, regSig, quickList } from '../core/registry.mjs';
 import { entries } from '../core/entries.mjs';
 import { search, searchSig, openSearch } from '../core/search.mjs';
 import { go, link, openSplit } from '../core/router.mjs';
 import { fmtAgo } from '../core/time.mjs';
 import { Icon, IconBtn, Kbd, Spinner } from '../core/ui/base.mjs';
-import { sheet, toast } from '../core/ui/overlay.mjs';
-import { cx, isMac, isPhone, showKey, useDebounced } from '../core/ui/hooks.mjs';
+import { sheet, toast, dismissPrivate } from '../core/ui/overlay.mjs';
+import { cx, isMac, isPhone, showKey } from '../core/ui/hooks.mjs';
 import { ask } from './ai.mjs';
 
 export const keysOf = (c) => { const own = settings.get('keys.custom', {})[c.id]; return own === '' ? [] : own ? [own] : [].concat(c.keys || []); };
@@ -25,19 +27,110 @@ export function openPalette(text = '', { kind = '' } = {}) { if (open) { open.cl
 const recentCmds = () => settings.peek('find.recent', []);
 const remember = (id) => settings.set('find.recent', (v = []) => [id, ...v.filter((x) => x !== id)].slice(0, 8));
 
+// 收支包含帳本、退款和幣別等選擇。搜尋只開核對頁，不直接執行寫入工具。
+async function suggestions(text) {
+  const { checkEntry, plan } = await import('../ai/rules.mjs');
+  const entry = await checkEntry(text);
+  if (entry?.reason || entry?.review) return [{ entry }];
+  const plans = await plan(text);
+  const target = quickList().find(q => q.review && plans.some(p => q.review.tools.includes(p.tool.name)));
+  if (target) {
+    const { review } = target;
+    if (plans.some(p => !review.tools.includes(p.tool.name))) return [{ entry: { reason: '請把收支和其他事項分開輸入。' } }];
+    return [{ entry: { review } }];
+  }
+  if (plans.some(p => ['create_expense', 'create_expenses'].includes(p.tool.name))) {
+    return [{ entry: { reason: '請到起司錢包核對這筆操作。' } }];
+  }
+  return plans.filter(p => p.score >= 0.55 && p.tool.perm !== 'read').slice(0, 2);
+}
+
+const EMPTY = [];
+function useMatches(q, kind, enabled) {
+  const [version, refresh] = useState(0), [state, setState] = useState(null);
+  const disabled = settings.get('modules.off');
+  const request = useMemo(() => ({ text: q.trim(), kind }), [q, kind, version, regSig.value, disabled]);
+  useEffect(() => store.on(() => refresh(v => v + 1)), []);
+  useEffect(() => {
+    if (!enabled) { setState(null); return; }
+    const { text } = request, ctl = new AbortController();
+    const update = patch => {
+      if (!ctl.signal.aborted) setState(s => ({ ...(s?.request === request ? s : { request }), ...patch }));
+    };
+    const timer = setTimeout(async () => {
+      const jobs = [search(text, { kinds: kind ? [kind] : undefined, limit: 24 }).then(hits => update({ hits }))];
+      if (!kind) {
+        jobs.push(suggestions(text).then(plans => update({ plans })));
+        const more = [...finders.values()].filter(f => !f.module || isOn(f.module));
+        jobs.push(Promise.all(more.map(async f => {
+          try { return { f, r: (await f.run(text, { signal: ctl.signal }) || []).slice(0, 5) }; }
+          catch { return null; }
+        })).then(items => update({ extra: items.filter(x => x?.r.length) })));
+      }
+      await Promise.allSettled(jobs);
+      update({ ready: true });
+    }, 110);
+    return () => { clearTimeout(timer); ctl.abort(); };
+  }, [request, enabled]);
+  // 輸入或身分改變時，同一幀就撤下舊操作與摘要，不等下一次查詢結束。
+  const current = state?.request === request ? state : null;
+  return {
+    hits: current?.hits || EMPTY, extra: current?.extra || EMPTY, plans: current?.plans || EMPTY,
+    busy: enabled && !current?.ready, request
+  };
+}
+
 function Palette({ close, start, kind0 }) {
-  regSig.value; const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [hits, setHits] = useState([]), [extra, setExtra] = useState([]), [plans, setPlans] = useState([]), [busy, setBusy] = useState(false), [at, setAt] = useState(0), inp = useRef(), list = useRef(), run = useRef(0);
+  const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [at, setAt] = useState(0);
+  const inp = useRef(), list = useRef(), reviewing = useRef(null), enter = useRef(null);
   const s = q.trim().toLowerCase(), onlyCmd = s.startsWith('>'), term = onlyCmd ? s.slice(1).trim() : s;
-  useEffect(() => { const t = setTimeout(() => { inp.current?.focus(); inp.current?.select(); }, 60); openSearch().catch(() => {}); return () => clearTimeout(t); }, []);
-  const look = useDebounced(async (text, k) => {
-    const me = ++run.current; if (!text || text.startsWith('>')) { setHits([]); setExtra([]); setPlans([]); setBusy(false); return; }
-    const ctl = new AbortController(), jobs = [
-      search(text, { kinds: k ? [k] : undefined, limit: 24 }).then((r) => me === run.current && setHits(r)),
-      k ? null : import('../ai/rules.mjs').then((m) => m.plan(text)).then((r) => me === run.current && setPlans(r.filter((p) => p.score >= 0.55 && p.tool.perm !== 'read').slice(0, 2))),
-      k ? null : Promise.all([...finders.values()].filter((f) => !f.module || isOn(f.module)).map((f) => Promise.resolve(f.run(text, { signal: ctl.signal })).then((r) => ({ f, r: (r || []).slice(0, 5) }), () => null))).then((r) => me === run.current && setExtra(r.filter((x) => x?.r.length)))
-    ]; await Promise.allSettled(jobs); if (me === run.current) setBusy(false);
-  }, 110);
-  useEffect(() => { setAt(0); setBusy(!!term && !onlyCmd); look(q.trim(), kind); }, [q, kind]);
+  const owner = me.value.id, openedBy = useRef(owner), walletOn = isOn('ledger');
+  useLayoutEffect(() => { if (!walletOn) reviewing.current?.abort(); }, [walletOn]);
+  useLayoutEffect(() => { if (openedBy.current !== owner) close(); }, [owner]);
+  const loading = booting.value, active = !!term && !onlyCmd;
+  const { hits, extra, plans, busy: finding, request } = useMatches(q, kind, active && !loading);
+  const busy = finding || (active && loading);
+  const masked = settings.get('ledger.veil', false), lastMask = useRef(masked);
+  useLayoutEffect(() => {
+    const conceal = masked && !lastMask.current;
+    lastMask.current = masked;
+    if (conceal && (reviewing.current || plans[0]?.entry || (busy && !kind))) {
+      // 關閉明細後，底下的搜尋詞也不能再露出原金額。
+      reviewing.current?.abort();
+      enter.current = null;
+      dismissPrivate();
+    }
+  }, [masked, plans, busy, kind]);
+  useEffect(() => { const t = setTimeout(() => { inp.current?.focus(); inp.current?.select(); }, 60); return () => clearTimeout(t); }, []);
+  useEffect(() => { if (!loading) openSearch().catch(() => {}); }, [loading]);
+  useEffect(() => { setAt(0); }, [q, kind]);
+  useLayoutEffect(() => () => {
+    reviewing.current?.abort();
+    reviewing.current = null;
+    enter.current = null;
+  }, [q, kind, owner]);
+
+  const review = async entry => {
+    if (reviewing.current || me.peek().id !== owner) return;
+    if (entry.reason) return toast(entry.reason, { tone: 'bad' });
+    if (!isOn('ledger')) return toast('請先在應用中心開啟起司錢包。');
+    const ctl = reviewing.current = new AbortController();
+    try {
+      const saved = await entry.review.open(q.trim(), { owner, signal: ctl.signal });
+      if (saved && !ctl.signal.aborted) close();
+    } catch (error) {
+      if (!ctl.signal.aborted) toast(error.message, { tone: 'bad' });
+    } finally {
+      if (reviewing.current === ctl) reviewing.current = null;
+    }
+  };
+  // 連打後馬上按 Enter，只允許自動開啟核對，不送出資料或執行其他建議。
+  useEffect(() => {
+    if (busy || !enter.current) return;
+    const waiting = enter.current;
+    enter.current = null;
+    if (waiting === q && plans[0]?.entry) review(plans[0].entry);
+  }, [busy, plans, q]);
 
   const groups = useMemo(() => {
     const out = [], act = (title, items) => { if (items.length) out.push({ title, items }); };
@@ -51,21 +144,48 @@ function Palette({ close, start, kind0 }) {
       act('最近改過', store.everything().filter((o) => canSearchLocally(o) && (kind ? o.kind === kind : o.kind !== 'chat' && routeOf(o))).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1)).slice(0, kind ? 30 : 8).map((o) => objItem(o)));
       if (!kind) act('可以試試', cmds.filter((c) => c.tip).slice(0, 6).map(cmdItem)); return out;
     }
-    if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
+    if (plans[0]?.entry) {
+      const entry = plans[0].entry;
+      act('起司錢包', [{ key: 'ledger-review', icon: 'wallet', tone: 'cheese', title: '核對收支',
+        sub: entry.reason || (entry.stated ? '先比對合計，確認後入帳' : '確認後入帳，返回可修改'), entry }]);
+    } else if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
     const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
     const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => Math.max(match(term, m.name, tr(m.name), m.short, m.en, m.id), match(term, m.words, m.keywords, m.desc) * 0.6), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title, tr(c.title)), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
     act('功能', m1.map(modItem)); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x })))); act('指令', c1.map(cmdItem));
     act('內容', hits.map((h) => objItem(h.object, h.hits?.find((x) => x.field !== 'title')?.snippet)));
-    if (!onlyCmd && !kind) act('', [{ key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', sub: `「${q.trim()}」`, keys: 'mod+enter', run: () => ask(q.trim()) }]);
+    if (!onlyCmd && !kind && !plans[0]?.entry && !busy) act('', [{ key: 'ask', icon: 'cat', tone: 'cheese', title: '問芝芝', sub: `「${q.trim()}」`, keys: 'mod+enter', run: () => ask(q.trim()) }]);
     return out;
-  }, [q, kind, hits, extra, plans, regSig.value]);
+  }, [q, kind, hits, extra, plans, busy, request]);
   const flat = groups.flatMap((g) => g.items), cur = Math.min(at, Math.max(0, flat.length - 1));
-  const fire = (it, e) => { if (!it) return; close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
-  const key = (e) => { if (e.isComposing) return; if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = (cur + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % Math.max(1, flat.length); setAt(n); list.current?.querySelectorAll('[role=option]')[n]?.scrollIntoView({ block: 'nearest' }); } else if (e.key === 'Enter') { e.preventDefault(); if ((isMac ? e.metaKey : e.ctrlKey) && q.trim()) { close(); ask(q.trim()); } else fire(flat[cur], e); } else if (e.key === 'Tab' && !q) { e.preventDefault(); e.stopPropagation(); setKind(KINDS[(KINDS.findIndex((k) => k[0] === kind) + 1) % KINDS.length][0]); } };
+  const fire = (it, e) => { if (!it) return; enter.current = null; if (it.entry) return review(it.entry); close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
+  const key = (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
+    enter.current = null;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const n = (cur + (e.key === 'ArrowDown' ? 1 : -1) + flat.length) % Math.max(1, flat.length);
+      setAt(n);
+      list.current?.querySelectorAll('[role=option]')[n]?.scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const shortcut = (isMac ? e.metaKey : e.ctrlKey) && q.trim();
+      if (busy && !kind && (shortcut || cur === 0)) {
+        enter.current = q;
+      } else if (shortcut) {
+        // 快捷鍵和畫面上的選項一致，收支不能繞過核對直接送往聊天。
+        if (plans[0]?.entry) review(plans[0].entry);
+        else if (flat.some(it => it.key === 'ask')) { close(); ask(q.trim()); }
+      } else fire(flat[cur], e);
+    } else if (e.key === 'Tab' && !q) {
+      e.preventDefault();
+      e.stopPropagation();
+      setKind(KINDS[(KINDS.findIndex(k => k[0] === kind) + 1) % KINDS.length][0]);
+    }
+  };
   let n = -1;
   return html`<div class="sh-find-p" onKeyDown=${key}><div class="sh-find-in"><${Icon} n="magnifying-glass" /><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="搜尋任何內容，或直接說要做什麼" aria-label="搜尋" role="combobox" aria-expanded="true" aria-controls="sh-find-l" aria-activedescendant=${flat[cur] ? 'sf-' + cur : undefined} autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />${busy && html`<${Spinner} size=${16} />`}${q && html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { setQ(''); inp.current.focus(); }} />`}</div>
     <div class="sh-find-k" role="tablist">${KINDS.filter(([k]) => !k || kinds.has(k)).map(([k, l]) => html`<button type="button" role="tab" key=${k} aria-selected=${k === kind} class=${cx(k === kind && 'is-on')} onClick=${() => { setKind(k); inp.current.focus(); }}>${l}</button>`)}</div>
-    <div class="sh-find-l cz-scroll" id="sh-find-l" role="listbox" ref=${list}>${groups.map((g) => html`<section key=${g.title}>${g.title && html`<h4>${g.title}</h4>`}${g.items.map((it) => { n++; const i = n; return html`<button type="button" role="option" id=${'sf-' + i} key=${it.key} aria-selected=${i === cur} class=${cx(i === cur && 'is-on')} onMouseMove=${() => cur !== i && setAt(i)} onClick=${(e) => fire(it, e)}><span class=${cx('sf-ic', it.tone && 't-' + it.tone)}><${Icon} n=${it.icon} /></span><span class="sf-tx"><b><${Mark} text=${it.title} q=${term} /></b>${it.sub && html`<small><${Mark} text=${it.sub} q=${term} /></small>`}</span>${it.keys && !isPhone.value && html`<${Kbd}>${showKey(it.keys)}</${Kbd}>`}</button>`; })}</section>`)}${term && !busy && !hits.length && !onlyCmd && html`<p class="sh-find-0">${searchSig.value.ready ? '內容裡沒有找到。可以換個說法，或直接問芝芝。' : `正在整理搜尋索引（${searchSig.value.done}/${searchSig.value.total}）`}</p>`}</div>
+    <div class="sh-find-l cz-scroll" id="sh-find-l" role="listbox" ref=${list}>${groups.map((g) => html`<section key=${g.title}>${g.title && html`<h4>${g.title}</h4>`}${g.items.map((it) => { n++; const i = n; return html`<button type="button" role="option" id=${'sf-' + i} key=${it.key} aria-selected=${i === cur} class=${cx(i === cur && 'is-on', it.entry && 'sf-wallet')} onMouseMove=${() => cur !== i && setAt(i)} onClick=${(e) => fire(it, e)}><span class=${cx('sf-ic', it.tone && 't-' + it.tone)}>${it.entry ? html`<img alt="" src=${new URL('../icons/money.svg', import.meta.url).href} />` : html`<${Icon} n=${it.icon} />`}</span><span class="sf-tx"><b><${Mark} text=${it.title} q=${term} /></b>${it.sub && html`<small><${Mark} text=${it.sub} q=${term} /></small>`}</span>${it.entry && html`<${Icon} n="caret-right" />`}${it.keys && !isPhone.value && html`<${Kbd}>${showKey(it.keys)}</${Kbd}>`}</button>`; })}</section>`)}${term && !busy && !hits.length && !plans.length && !extra.length && !onlyCmd && html`<p class="sh-find-0">${searchSig.value.ready ? '內容裡沒有找到。可以換個說法，或直接問芝芝。' : `正在整理搜尋索引（${searchSig.value.done}/${searchSig.value.total}）`}</p>`}</div>
     ${!isPhone.value && html`<footer class="sh-find-f"><span><${Kbd}>↑↓</${Kbd}>選擇</span><span><${Kbd}>${isMac ? '↵' : 'Enter'}</${Kbd}>打開</span><span><${Kbd}>${isMac ? '⌥↵' : 'Alt+Enter'}</${Kbd}>並排打開</span><span><${Kbd}>></${Kbd}>只找指令</span></footer>`}</div>`;
 }
 export function Mark({ text, q }) { const t = String(text ?? ''), s = q?.trim().toLowerCase(); if (!s) return t; const i = t.toLowerCase().indexOf(s); return i < 0 ? t : html`${t.slice(0, i)}<mark>${t.slice(i, i + s.length)}</mark>${t.slice(i + s.length)}`; }

@@ -248,3 +248,61 @@ test('長索引在分段交界遇到跨兩字元的編號，刪除空位再存�
     assert.equal(back.docFreq('entry'), 4096);
   }
 });
+
+test('同分跨過粗排名額，保留時間與文件編號的次序，重用空位後不帶入舊值', () => {
+  const docs = Array.from({ length: 280 }, (_, i) => ({
+    id: 'n' + i, kind: 'note', title: '起司錢包', text: '芝芝 報告', time: NOW
+  }));
+  const ix = build(docs), top = { limit: 4 };
+  assert.deepEqual(ids(ix, '起司錢包', top), ['n279', 'n278', 'n277', 'n276']);
+  const compare = () => {
+    const clean = build(docs), saved = SearchIndex.from(JSON.stringify(ix));
+    for (const q of ['起司錢包', '芝芝 報告', 'kind:note after:2026-12', '行程', '芝芝']) {
+      for (const opts of [top, { limit: 92, now: NOW }]) {
+        const expected = clean.search(q, opts);
+        assert.deepEqual(ix.search(q, opts), expected);
+        assert.deepEqual(saved.search(q, opts), expected);
+      }
+    }
+  };
+  ix.remove('n273');
+  docs[273] = { ...docs[273], id: 'new', text: '行程'.repeat(180), title: '起司錢包'.repeat(15), time: '2199-09-01' };
+  ix.add('new', docs[273]);
+  compare();
+  docs[273] = { ...docs[273], text: '芝芝', time: '2000-01-01', title: '行程', kind: 'task' };
+  ix.add('new', docs[273]);
+  compare();
+});
+
+test('先選定可看的文件，再限制筆數。查整句、只篩種類與日期也一樣', () => {
+  const docs = Array.from({ length: 310 }, (_, i) => ({
+    id: 'n' + i, kind: 'note', title: '會議', text: '決議', tags: ['工作'], time: NOW
+  }));
+  const ix = build(docs);
+  const acceptId = id => id === 'n2' || id === 'n3';
+  for (const q of ['會議', '"決議"', '#工作', 'kind:note after:2026-01', '會議 #工作', '會議 -地點']) {
+    const selected = ids(ix, q, { acceptId, limit: 1 });
+    assert.equal(selected.length, 1);
+    assert.ok(acceptId(selected[0]));
+    assert.deepEqual(ids(ix, q, { acceptId: () => false }), []);
+  }
+  assert.deepEqual(ids(ix, '會議', { limit: 1 }), ['n309']);
+  ix.add('n309', { ...docs[309], text: '取消記錄' });
+  ix.add('n308', { ...docs[308], tags: ['草稿'] });
+  for (const q of ['會議 -草稿 -取消記錄', 'kind:note -草稿 -取消記錄', '會議 -草稿 -取消記錄 -會議室']) {
+    const matches = ids(ix, q, { limit: 320 });
+    assert.equal(matches.length, 308);
+    assert.ok(!matches.includes('n309') && !matches.includes('n308'));
+  }
+});
+
+test('搜尋的日期參考值支援毫秒、含時區的字串與日期物件，資料無效時仍可指定年月', () => {
+  const ms = Date.parse('2026-12-23T22:00:00Z');
+  const ix = build([{ id: 'a', title: '前一天', time: '2026-12-22' }, { id: 'b', title: '今天', time: ms }]);
+  assert.deepEqual(ids(ix, 'after:今天', { now: ms }), ['b']);
+  assert.deepEqual(ids(ix, 'before:今天', { now: new Date(ms) }), ['a']);
+  assert.equal(parseSearchQuery('after:今天', '2026-12-24T06:00:00+08:00').after, '2026-12-24');
+  assert.equal(parseSearchQuery('after:今天', 0).after, '1970-01-01');
+  assert.equal(parseSearchQuery('after:2026-12').after, '2026-12-01');
+  assert.equal(parseSearchQuery('after:昨天', NaN).problems.length, 1);
+});

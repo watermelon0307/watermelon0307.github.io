@@ -5,6 +5,7 @@ import { store } from '../../core/store.mjs';
 import { today, addDays } from '../../core/time.mjs';
 import { Btn, IconBtn, Icon, Input, sheet, menu, toast, pickFiles } from '../../core/ui.mjs';
 import { activeTarget, withTarget } from './capture-target.mjs';
+import { isOn } from '../../core/registry.mjs';
 import { me } from '../../core/account.mjs';
 import { useDictation, canListen } from '../../core/speech.mjs';
 import * as L from './data.mjs';
@@ -186,7 +187,7 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
 
 // 從芝芝的「＋」開啟。取消或換身分都不能讓舊草稿入帳。
 export async function reviewFromShell(text,{date,owner,signal}) {
-  const valid=()=>!signal.aborted&&owner===me.peek().id;
+  const valid=()=>!signal.aborted&&owner===me.peek().id&&isOn('ledger');
   if(!valid())return;
   if(shut())throw Error('收支上鎖了，先到起司錢包打開');
   const gate=lock.peek(), {dateProblem,readMany,readEntries,standaloneTotal}=await import('./read.mjs');
@@ -199,7 +200,7 @@ export async function reviewFromShell(text,{date,owner,signal}) {
   if(partial||lines.length>1&&lines.some(s=>!(totals&&standaloneTotal(s,L.base()))&&!readMany(s,L.base(),date).length))
     throw Error('未辨識，請修改或分開輸入。');
   if(!rows.length)throw Error('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
-  return openBatch(rows,{origin:'text',totals,title:`看一下這 ${rows.length} 筆`,signal});
+  return openBatch(rows,{origin:'text',totals,title:`看一下這 ${rows.length} 筆`,signal,sourceActive:valid});
 }
 
 // 在載入批次表單之前也要核對帳號和幣別，避免把上一個帳戶的草稿帶到新畫面。
@@ -207,7 +208,7 @@ const Batch=screen(()=>import('./batch.mjs'),'Batch');
 export function openBatch(rows,o={}) {
   const owner=me.peek().id,base=L.base();
   return sheet(({close})=>{
-    const valid=owner===me.value.id&&base===L.base()&&activeTarget(o.scope)&&!o.signal?.aborted;
+    const valid=owner===me.value.id&&base===L.base()&&activeTarget(o.scope)&&!o.signal?.aborted&&o.sourceActive?.()!==false;
     useLayoutEffect(()=>{if(!valid)close(null);},[valid]);
     return valid?html`<${Batch} rows=${rows} o=${o} close=${close}/>`:null;
   },{title:o.title||'一次好幾筆',icon:'list-checks',size:'l',privateArea:'money'}).done;

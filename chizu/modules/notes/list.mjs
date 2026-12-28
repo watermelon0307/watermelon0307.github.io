@@ -103,15 +103,31 @@ function useKeys({ root, ...rest }) {
 
 /** 清單這一欄。scope：這一類是什麼（key、名稱、選單） */
 export function ListPage({ scope, id, open, add, addMenu, tabs, end, side }) {
-  const pane = usePane(), key = scope.key, sort = settings.get('notes.sort', 'updatedAt'), look = settings.get('notes.look', 'list'), base = notesIn(key, sort), [q, setQ] = useState(''), dq = useSettled(q.trim(), 160), [found, setFound] = useState(null), [sel, setSel] = useState(null), root = useRef(), field = useRef(), last = useRef(null);
+  const pane = usePane(), key = scope.key, sort = settings.get('notes.sort', 'updatedAt'), look = settings.get('notes.look', 'list'), [q, setQ] = useState(''), dq = useSettled(q.trim(), 160), [result, setResult] = useState(null), [sel, setSel] = useState(null), root = useRef(), field = useRef(), last = useRef(null);
   useEffect(() => { setSel(null); setQ(''); }, [key]);
-  useEffect(() => { if (!dq) { setFound(null); return; } let on = true; const ids = new Set(base.map((n) => n.id)); search(dq, { kinds: ['note'], limit: 80, filter: (n) => ids.has(n.id) }).then((r) => { if (!on) return; const hit = new Map(r.map((x) => [x.id, x])), more = base.filter((n) => !hit.has(n.id) && nameOf(n).toLowerCase().includes(dq.toLowerCase())); setFound([...more.map((o) => ({ o })), ...r.map((x) => ({ o: x.object, text: x.hits?.find((h) => h.field !== 'title')?.snippet }))]); }); return () => { on = false; }; }, [dq, base.length]);
+  // store.all 在該類別變動前共用陣列。編輯、上鎖或交換資料夾，筆數不一定會變。
+  const notes = store.all('note'), folders = key.startsWith('f:') ? store.all('folder') : null;
+  const base = useMemo(() => notesIn(key, sort), [key, sort, notes, folders]);
+  const found = result?.base === base && result.q === dq ? result.items : null;
+  useEffect(() => {
+    if (!dq) { setResult(null); return; }
+    let live = true;
+    const ids = new Set(base.map(n => n.id));
+    search(dq, { kinds: ['note'], limit: 80, filter: n => ids.has(n.id) }).then(rows => {
+      if (!live) return;
+      const hit = new Set(rows.map(r => r.id)), term = dq.toLowerCase();
+      const more = base.filter(n => !hit.has(n.id) && nameOf(n).toLowerCase().includes(term));
+      const items = [...more.map(o => ({ o })), ...rows.map(r => ({ o: r.object, text: r.hits?.find(h => h.field !== 'title')?.snippet }))];
+      setResult({ base, q: dq, items });
+    });
+    return () => { live = false; };
+  }, [dq, base]);
   const list = found ? found.map((x) => store.peek(x.o.id)).filter((o) => o && !o.deletedAt) : base, hits = found && new Map(found.map((x) => [x.o.id, x.text])), pins = !found && !['pinned', 'daily', 'archived'].includes(key) ? list.filter((n) => n.pinned) : [], rest = pins.length ? list.filter((n) => !n.pinned) : list, [n, mark] = useMore(rest.length, 80), shown = rest.slice(0, n), ids = [...pins, ...shown].map((o) => o.id);
   const choose = (x, range) => setSel((s) => { const m = new Set(s || []); if (range && last.current) { const a = ids.indexOf(last.current), b = ids.indexOf(x); if (a >= 0 && b >= 0) for (const k of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) m.add(k); } else if (m.has(x)) m.delete(x); else m.add(x); last.current = x; return m.size ? m : null; });
   useKeys({ root, ids, id, choose, sel, setSel, add, find: () => field.current?.focus() });
   const groups = found || sort === 'title' || key === 'daily' ? [{ items: shown }] : groupByDay(shown, sort), row = (o) => html`<${Row} key=${o.id} o=${o} on=${o.id === id} open=${open} sel=${sel} choose=${choose} sort=${sort} q=${found && dq} hit=${hits?.get(o.id)} showFolder=${!key.startsWith('f:') && pane.size !== 'wide'} plain=${key === 'daily'} />`;
   const more = () => [{ label: '看法', icon: 'layout-grid', sub: LOOKS.map((l) => ({ label: l.label, icon: l.icon, checked: l.v === look, run: () => settings.set('notes.look', l.v) })) }, { label: '排列', icon: 'arrow-up-down', sub: SORTS.map(([v, label]) => ({ label, checked: v === sort, run: () => settings.set('notes.sort', v) })) }, { label: '選取多篇', icon: 'square-check', disabled: !list.length, run: () => setSel(new Set()) }, '-', ...(scope.menu?.() || []), { label: '匯入檔案', icon: 'file-up', run: async () => (await import('./files.mjs')).openImport() }, { label: key === 'all' ? '全部匯出' : '匯出這一類', icon: 'download', disabled: !base.length, run: () => openExport(base.map((x) => x.id), scope.name) }];
-  const plus = html`<span class="nt-plus"><${IconBtn} n="plus" label="新的筆記" onClick=${() => add()} /><${IconBtn} n="chevron-down" size="s" label="想記什麼" onClick=${(e) => addMenu(e.currentTarget)} /></span>`, wide = look !== 'list', body = !list.length ? html`<${None} scope=${scope} q=${dq} found=${found} add=${(x) => { setQ(''); add(x); }} />` : look === 'cards' ? html`<${Cards} list=${[...pins, ...rest]} open=${open} sel=${sel} choose=${choose} />` : look === 'table' ? html`<${Views} list=${list} open=${open} />` : html`${pins.length > 0 && html`<section class="nt-g"><h2>釘選</h2>${pins.map(row)}</section>`}${groups.map((g, i) => html`<section class="nt-g" key=${g.name || i}>${g.name && html`<h2>${g.name}</h2>`}${g.items.map(row)}</section>`)}${mark}`;
+  const plus = html`<span class="nt-plus"><${IconBtn} n="plus" label="新的筆記" onClick=${() => add()} /><${IconBtn} n="chevron-down" size="s" label="想記什麼" onClick=${(e) => addMenu(e.currentTarget)} /></span>`, wide = look !== 'list', body = dq && !found ? html`<${Skeleton} />` : !list.length ? html`<${None} scope=${scope} q=${dq} found=${found} add=${(x) => { setQ(''); add(x); }} />` : look === 'cards' ? html`<${Cards} list=${[...pins, ...rest]} open=${open} sel=${sel} choose=${choose} />` : look === 'table' ? html`<${Views} list=${list} open=${open} />` : html`${pins.length > 0 && html`<section class="nt-g"><h2>釘選</h2>${pins.map(row)}</section>`}${groups.map((g, i) => html`<section class="nt-g" key=${g.name || i}>${g.name && html`<h2>${g.name}</h2>`}${g.items.map(row)}</section>`)}${mark}`;
   return html`<${Page} class=${cx('nt', wide && 'is-look', side && 'is-side')} wide=${wide} title=${scope.name} note=${scope.note || (key !== 'all' && key !== 'memo' && base.length ? `${base.length}` : undefined)} end=${end} tabs=${tabs} actions=${plus} more=${more} foot=${sel && html`<${Bulk} sel=${sel} done=${() => setSel(null)} />`}>
     <div ref=${root} class="nt-list">${key==='memo'&&html`<${QuickMemo}/>`}${key === 'daily' && html`<${Days} open=${open} id=${id} />`}${(base.length > 5 || q) && look !== 'table' && html`<${Search} inputRef=${field} class="nt-find" value=${q} onInput=${setQ} placeholder=${key === 'all' ? '搜尋筆記' : `在「${scope.name}」裡找`} />`}${body}</div></${Page}>`;
 }
