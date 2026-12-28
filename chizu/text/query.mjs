@@ -42,9 +42,12 @@ function addFilter(out, key, value, negated, now) {
 
 // 「2026-11」「去年」「7d」「上週」→ 那段時間的第一天
 function startOf(v, now) {
-  const today = localDate(now), monday = addDays(today, 1 - weekday(today)), first = today.slice(0, 8) + '01', year = +today.slice(0, 4);
   let m;
   if ((m = /^(\d{4})(?:[-/.年](\d{1,2})月?)?(?:[-/.](\d{1,2}))?日?$/.exec(v))) return makeDate(+m[1], +(m[2] || 1), +(m[3] || 1));
+  // 明確日期不依賴現在時間。毫秒時間戳沒有時區，與索引中的數字日期一致，按 UTC 換算。
+  if (typeof now === 'number' || now instanceof Date) now = new Date(now).toJSON();
+  if (!now || !Number.isFinite(Date.parse(now))) return null;
+  const today = localDate(now), monday = addDays(today, 1 - weekday(today)), first = today.slice(0, 8) + '01', year = +today.slice(0, 4);
   if ((m = /^(\d{1,3})\s*([dwmy])$/.exec(v))) return { d: () => addDays(today, -m[1]), w: () => addDays(today, -7 * m[1]), m: () => addMonths(today, -m[1]), y: () => addMonths(today, -12 * m[1]) }[m[2]]();
   if ((m = /^(\d{1,3}|[一二两三四五六七八九十]{1,3})\s*(天|日|周|个?星期|个?礼拜|个?月|年)前?$/.exec(v)) && !/^[一二三四五六七八九十\d]+月$/.test(v)) { const n = toNumber(m[1]); return /月/.test(m[2]) ? addMonths(today, -n) : m[2] === '年' ? addMonths(today, -12 * n) : addDays(today, -n * (/周|星期|礼拜/.test(m[2]) ? 7 : 1)); }
   if ((m = /^(上上|上|这|本|下)个?(?:周|星期|礼拜)$/.exec(v)) || (m = /^(last|this|next) week$/.exec(v))) return addDays(monday, { 上上: -14, 上: -7, last: -7, 下: 7, next: 7 }[m[1]] || 0);

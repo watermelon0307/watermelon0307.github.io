@@ -93,14 +93,14 @@ export function linkMention(m, id) {
   const o = store.peek(id), n = store.peek(m.o.id); if (!o || !n) return false; const name = m.text.slice(m.from, m.to), to = titleOf(o); let done = false;
   const swap = (s) => { const parts = s.split(/(\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`|https?:\/\/\S+)/); return parts.map((p, i) => { if (done || i % 2) return p; const k = p.toLowerCase().indexOf(name.toLowerCase()); if (k < 0) return p; done = true; const was = p.slice(k, k + name.length); return `${p.slice(0, k)}[[${to}${was === to ? '' : '|' + was}]]${p.slice(k + name.length)}`; }).join(''); };
   const run = (l) => l.map((b) => (b.id === m.block && RICH_TYPES.has(b.type) ? { ...b, content: swap(b.content) } : b.cols ? { ...b, cols: b.cols.map((c) => ({ ...c, blocks: run(c.blocks) })) } : b)), blocks = run(n.blocks); if (!done) return false;
-  store.update(n.id, { blocks }, { label: `連到「${to}」` }); return true;
+  store.update(n.id, { blocks, excerpt: excerptOf(blocks, n.title) }, { label: `連到「${to}」` }); return true;
 }
 /** 改了標題，別篇裡的 [[舊標題]] 一起改。回傳改了幾篇 */
 export function renameLinks(id, from, to) {
   const a = low(from); if (!a || !to?.trim() || a === low(to) || store.all('note').some((n) => n.id !== id && low(n.title) === a)) return 0; const { byName } = index.peek(), ids = [...new Set((byName.get(a) || []).map((l) => l.from))].filter((i) => i !== id); if (!ids.length) return 0;
   const esc = from.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), re = new RegExp(`\\[\\[\\s*${esc}\\s*(?=[\\]|#^])`, 'gi'), safe = to.trim().replace(/[[\]|#^]/g, ' '), deep = (v) => (typeof v === 'string' ? (v.includes('[[') ? v.replace(re, () => '[[' + safe) : v) : Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v);
   store.update(id, { title: from.trim() }, { undo: false, keepTime: true });   // 名字和連結算同一步，復原時才不會只有連結回去、變成連不到
-  store.tx(`改名，連同 ${ids.length} 篇裡的連結`, () => { store.update(id, { title: to.trim() }); for (const i of ids) { const o = store.peek(i), p = {}; for (const f of ['blocks', 'note', 'description', 'desc', 'content']) if (o[f]) { const v = deep(o[f]); if (JSON.stringify(v) !== JSON.stringify(o[f])) p[f] = v; } if (Object.keys(p).length) store.update(i, p, { keepTime: true }); } });
+  store.tx(`改名，連同 ${ids.length} 篇裡的連結`, () => { store.update(id, { title: to.trim() }); for (const i of ids) { const o = store.peek(i), p = {}; for (const f of ['blocks', 'note', 'description', 'desc', 'content']) if (o[f]) { const v = deep(o[f]); if (JSON.stringify(v) !== JSON.stringify(o[f])) p[f] = v; } if (o.kind === 'note' && p.blocks) p.excerpt = excerptOf(p.blocks, o.title); if (Object.keys(p).length) store.update(i, p, { keepTime: true }); } });
   return ids.length;
 }
 

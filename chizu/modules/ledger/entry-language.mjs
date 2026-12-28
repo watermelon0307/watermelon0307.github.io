@@ -14,7 +14,7 @@ export const notPosted=t=>plans.test(t)||notFinal.test(t)||
 export const refundZh=/退款|退費|退费|退錢|退钱|退回(?:了)?(?:貨款|款項)|刷退|退刷/;
 export const possibleMove=/轉帳|轉賬|转账|提領|提款|領現|存入|轉到|轉出|轉入|匯到|還款|还款|(?:還|繳)(?:了)?(?:信用卡|卡費)/;
 const unconfirmed=/(?:尚未|还没|還沒|還未|沒有|没|沒|未|等待|待|正在|准备|準備)(?:收[到款]?|到[帳賬账]?|繳|缴|付款|支付|處理|确认|確認|扣款|入帳|入账|退[款錢回费費]|匯款|轉帳)|退[款费費](?:中|申請|申请|處理|处理|待[審审])|(?:申請|申请)(?:了)?(?:退|取消)|(?:交易|付款|支付|轉帳|轉賬|转账|扣款|匯款|退款|訂單|订单)(?:已經?|已)?(?:失敗|失败|取消|撤銷|撤销|關閉|关闭)|(?:取消|撤銷|撤销)(?:了)?(?:訂單|订单|交易|支付)/;
-const NOT_YET = /[？?]|多少|幾|提醒|記得|記住|別忘|要(?:買|付|繳|去|存|還|交|花)|想(?:買|要|去)|打算|計畫|預算|每(?:個)?(?:月|週|天|年)|明天|明日|明早|明晚|後天|預計|下(?:週|個月|星期)|目標|如果|^(?:請|幫我)?(?:加|新增|建立|寫|開)?(?:一?[個則篇筆張])?(?:待辦|日程|行程|筆記|備忘|便利貼|專案|手帳|提醒|任務)/;
+const NOT_YET = /[？?]|[嗎吗](?=[。！!~～\s]*$)|多少|幾|提醒|記得|記住|別忘|要(?:買|付|繳|去|存|還|交|花)|想(?:買|要|去)|打算|計畫|預算|每(?:個)?(?:月|週|天|年)|明天|明日|明早|明晚|後天|預計|下(?:週|個月|星期)|目標|如果|^(?:請|幫我)?(?:加|新增|建立|寫|開)?(?:一?[個則篇筆張])?(?:待辦|日程|行程|筆記|備忘|便利貼|專案|手帳|提醒|任務)/;
 const intention=/(?:想|打算|準備|准备|將要|将要|要|打算去)(?:吃|喝|搭車|坐車|搭车|坐车|買|买|預訂|预订|訂購|订购|預約|预约)|(?:請|请|幫|帮)(?:你|妳)?(?:幫|帮)?我(?:去)?(?:買|买|付|訂|订|繳|缴|匯|汇|轉|转)(?!了|過|过|的)/;
 export const notAnEntry=s=>intention.test(s)||unconfirmed.test(s)||NOT_YET.test(s)||notPosted(s);
 
@@ -56,7 +56,7 @@ const incoming=/\b(?:received|earned|income|salary|paycheck|wages?|bonus|allowan
 const refund=/\brefund(?:ed)?\b|返金|환불/i;
 const transfer=/\b(?:transferred|transfer|withdrew|withdrawal|repayment|paid (?:my )?credit card)\b|振込|振り込|送金|引き出|返済|송금|이체|출금|상환/i;
 const amount=/\d+(?:,\d{3})*(?:\.\d+)?/g;
-const unit=/^\s*(?:[分時点年月日冊個枚杯人回]|시간|분|명|개|번|잔|pages?\b|people\b|cups?\b|minutes?\b|hours?\b|seconds?\b|mins?\b|times?\b|(?:k?g|kg|km|m|ml|cm|lbs?)\b|[:/%％])/i;
+const unit=/^\s*(?:[分時时点點年月日冊個个枚杯人回包盒袋瓶碗罐]|시간|분|명|개|번|잔|pages?\b|people\b|(?:cups?|bottles?|bags?|box(?:es)?|packs?|packets?|cans?|pieces?)\b|minutes?\b|hours?\b|seconds?\b|mins?\b|times?\b|(?:k?g|kg|km|m|ml|cm|lbs?)\b|[:/%％])/i;
 const signs={'NT$':'TWD','HK$':'HKD','US$':'USD','A$':'AUD','CA$':'CAD','S$':'SGD','CN¥':'CNY',
   '€':'EUR','£':'GBP','₩':'KRW','円':'JPY','원':'KRW','YEN':'JPY','WON':'KRW','RMB':'CNY'};
 const left=/(NT\$|HK\$|US\$|CA\$|S\$|A\$|CN¥|\b[A-Z]{3}|[¥￥€£₩$])\s*$/i;
@@ -87,7 +87,7 @@ function valueIn(s,base,codes){
 }
 
 export function international(s){
-  return /[ぁ-んァ-ン가-힣円]|返金|交通費|昼食|夕食|給料|給与/.test(s)||latin.test(s)||
+  return /[ぁ-んァ-ン가-힣円]|返金|交通費(?!.*[元圓圆塊块])|昼食|夕食|給料|給与/.test(s)||latin.test(s)||
     !/[\u3400-\u9fff]/.test(s)&&/[a-z]{2,}/i.test(s);
 }
 // 對多語言的名稱保留原文，只有動詞、介詞及幣別從顯示文字移除。
@@ -125,7 +125,7 @@ export function spokenPrice(text){
   const match=spoken.exec(text.trimEnd());
   if(!match||!/[十百千萬万]/.test(match[1]))return null;
   const label=text.slice(0,match.index).trimEnd();
-  if(!/(?:早餐|午餐|晚餐|宵夜|下午茶|咖啡|飲料|饮料|奶茶|搭車|搭车|車費|车费|捷運|地鐵|地铁|計程車|计程车|打車|打车|公車|停車費|交通費|薪水|薪資|薪资|房租|書費|紅包|零用錢|退款|退費|收入|支出|花了|付了|收到|領到|繳了|刷了)$/.test(label))return null;
+  if(!/(?:早餐|午餐|晚餐|宵夜|下午茶|咖啡|飲料|饮料|飲品|饮品|茶|搭車|搭车|車費|车费|捷運|地鐵|地铁|計程車|计程车|打車|打车|公車|停車費|交通費|薪水|薪資|薪资|房租|書費|紅包|零用錢|退款|退費|收入|支出|花了|付了|收到|領到|繳了|刷了)$/.test(label))return null;
   const value=cnAmount(match[1]);
   return value>=10&&value<=1e9?{value,span:[match.index,match.index+match[1].length],sure:true}:null;
 }

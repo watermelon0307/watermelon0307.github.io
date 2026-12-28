@@ -48,6 +48,47 @@ await withBrowser(async({open})=>{
   assert.equal(result.other,null);
   console.log('✓ 批量文字、收據、帳單與表單各用所選帳本，封存、私密與已隱藏的交易不提供建議');
 
+  const examples=await p.evaluate(async()=>{
+    const L=await import('/chizu/modules/ledger/data.mjs');
+    const {readMany}=await import('/chizu/modules/ledger/read.mjs');
+    const {optionsFor}=await import('/chizu/modules/ledger/receipt-paste.mjs');
+    const {toEntries}=await import('/chizu/modules/ledger/import-model.mjs');
+    const {mapFields}=await import('/chizu/modules/ledger/columns.mjs');
+    const entries=s=>readMany(s,'TWD').map(x=>[x.amount,x.category]);
+    const guess=L.classifier();
+    const quick=['茶','車費','生活用品','train','AI','API'];
+    const imported=toEntries(quick.map(t=>['2026-12-24',t,'65']),mapFields(['日期','名稱','金額']),{}).out;
+    const receipts=quick.map(t=>optionsFor({}).guess(t,'out'));
+    const current=L.cats();
+    const hidden=current.filter(c=>c.id!=='drink');
+    const decisions=[guess('茶')];
+    try {
+      L.setCats('out',hidden);
+      decisions.push(guess('茶'));
+      L.setCats('out',[...hidden,{id:'custom',name:'茶',icon:'cup-soda',tint:'sea'}]);
+      decisions.push(guess('茶'));
+    } finally { L.setCats('out',null); }
+    decisions.push(guess('茶'));
+    return {
+      ignored:['茶3包','車費 08：30','車費 08: 30','茶 2 袋','茶 3 杯','車費 08:30','茶 3 小時','茶 3小时','買茶會花 23 嗎','明天車費 45 元',
+        'Tea 3 bags','Tea 2 bottles'].flatMap(entries),
+      priced:['茶 3 包 180 元','三包茶180元','買3包茶花了180元','茶 2 杯共 100 元',
+        'Paid $35 for 3 bags of tea','I paid 120 for 2 boxes of tea'].flatMap(entries),
+      spoken:entries('午餐一百二十 車費四十五 茶六十五'),
+      english:entries('Lunch $20, train $15, tea $8'),
+      travel:readMany('的士 55元、交通費 45元').map(x=>[x.title,x.category]),
+      distinguish:entries('茶 65 包子 20'),colon:entries('茶：65、車費：45'),receipts, imported:imported.map(x=>x.category),decisions
+    };
+  });
+  const classes=['drink','move','daily','move','digital','dev'];
+  assert.deepEqual(examples,{
+    ignored:[],priced:[180,180,180,100,35,120].map(x=>[x,'drink']),
+    spoken:[[120,'food'],[45,'move'],[65,'drink']],english:[[20,'food'],[15,'move'],[8,'drink']],
+    travel:[['的士','move'],['交通費','move']],distinguish:[[65,'drink'],[20,'food']],
+    colon:[[65,'drink'],[45,'move']],receipts:classes, imported:classes,decisions:['drink',null,'custom','drink']
+  });
+  console.log('✓ 文字、收據與匯入使用相同分類。數量、時間、問題與計畫不當成價格');
+
   const original=await p.evaluate(async()=>{
     const {toEntries}=await import('/chizu/modules/ledger/import-model.mjs');
     const {mapFields}=await import('/chizu/modules/ledger/columns.mjs');

@@ -8,6 +8,10 @@
 - **切換與重試**　直接進入錢包時先載入帳本。從芝芝切換時，下一個空位優先載入目前選的工具。第一批最多同時載入八個工具入口，當前工具註冊且尚未發生載入失敗後，最多同時載入二十四個。各工具依賴的檔案另計。已知工具的入口下載失敗時，連線中會再試一次。若仍失敗，可以在原頁按「再試一次」。無效網址不會下載額外模組。
 - **重新載入整頁**　如果瀏覽器記住了相依檔案的下載錯誤，即使恢復連線也可能打不開。原頁重試仍失敗時，可以選「重新載入整頁」。請先儲存同一分頁中其他工具的草稿。取消會留在原頁，確認時會先寫入待存資料，尚未寫入完成時會暫停重新載入。表單中未送出的內容不會自動儲存。
 - **搜尋和標籤**　在芝芝的功能列表或搜尋面板輸入「小金庫」「芝芝記帳」「CHEESE MONEY」或「收支管理」可找到起司錢包。全站搜尋、「最近改過」、今日捷徑、標籤建議和筆記雙向連結共用 `canSearchLocally`，排除私密、未登錄、已刪除和標記為 `noSearch` 的資料。請從錢包的「帳單」查找交易。記帳或編輯物品時輸入標籤，只從目前帳本的同類紀錄建議，隱藏金額後不提示曾用標籤。既有標籤不變。
+- **搜尋與指令**　`/chizu/?find=1#/today` 直接開啟空白搜尋框。也可以在芝芝的選單按「搜尋任何內容」，或用 Ctrl + K，Mac 用 ⌘ K。捷徑不攜帶查詢文字，開啟後會移除啟動參數。從搜尋框返回或更新頁面不會重新開啟它。有分享或快速建立的啟動請求時，優先處理原請求。
+- **從搜尋記帳**　在「全部」輸入「午餐120、車費45、茶65，共240」，按起司貓旁的「核對收支」。三筆明細共 230 元，畫面會提醒少了 10 元。返回搜尋框仍保留原句。如果收據金額是 230 元，改成「共230」再核對一次。確認後才記下三筆。也能輸入「收到退款 182 元」確認退款。辨認為收支時，Ctrl + Enter 或 ⌘ Enter 也會開啟核對頁。切換輸入內容時會撤下上一句的動作，避免誤建待辦或記入舊金額。搜尋框不會保存為長期草稿，關閉搜尋面板後需要重新輸入。
+- **分類與數量**　使用預設分類時，上述三筆依序歸入餐飲、交通、飲料點心。帳本曾經為同一品名選過其他分類時，優先採用該帳本可見的紀錄。輸入「茶 3 包 180 元」會保留數量，只用 180 元記帳。只寫「茶 3 包」或「車費 08:30」時請再補上實付金額。
+- **手機底欄**　啟動時先保留「今日、日程、＋、應用、我的」的位置。已更換的捷徑會保留原位，等所屬工具載入後再顯示。點選預設入口會讓該工具優先載入。
 - **獨立錢包**　`/chizu/money.html#/ledger`。使用相同來源和同一身分的儲存區，資料不必搬家。裝置若將獨立網頁應用的儲存區隔離，請先確認備份再切換。`money.webmanifest` 定義主畫面捷徑，`shell/boot.js`、`shell/app.mjs` 與 `sw.js` 處理獨立模式、離線資源和分享入口。
 - **首次離線安裝**　第一次開啟時請保持連線。如果瀏覽器提供「安裝錢包」，按鈕會在面板中顯示。安裝需自己點選，取消後仍可透過瀏覽器選單加到主畫面。在「我的 → 獨立錢包」可查看準備狀態、中斷後繼續下載，或確認套用新版。支援進度通知時，百分比表示已核對並存入快取的檔案比例。等瀏覽器啟用完成才會顯示「可離線使用」。第一次安裝完成時不會重新整理分頁。若瀏覽器中止安裝，`shell/offline.mjs` 會在分頁開啟期間檢查並接續下載，最多重試兩次。已下載且版本相符的檔案會沿用。首頁與帳戶的常用字型隨程式一起快取，其他字型按需載入。離線快取不包含帳本備份。
 - **檢查更新**　連線後在「我的 → 獨立錢包」按「檢查更新」。手動與每小時檢查共用同一個請求。`shell/offline.mjs` 註冊時指定 `updateViaCache: 'none'`，版本清單 `files.js` 會和 `sw.js` 一起核對。若新版下載中斷，可繼續使用現有版本，連線穩定後再按一次。請先完成目前分頁的編輯，再按「套用更新」確認。其餘分頁會保留草稿，可各自選擇何時重開。
@@ -362,6 +366,7 @@
 - **知識卡與教材**　芝芝 `#/cards`、`#/cards/{deck}`、`#/cards/{deck}/{card}`。`modules/cards` 支援從筆記和翻譯術語預覽製卡、檔案匯入及匯出、間隔複習、自由練習、學習小組件及卡組選單的學習支出草稿。練習答案只在目前頁面。選用朗讀僅使用裝置語音。`core/app-access.mjs` 和 `core/privacy.mjs` 保護卡組及其卡片，`core/registry.mjs` 限制學習工具日誌，`flow/nodes/world.mjs` 與複習佇列共用到期計算。`core/speech.mjs` 的 `localOnly` 禁止改用外部朗讀。`modules/cards/tools.mjs` 包含 `list_decks`、`study_queue`、`find_flashcards`、`create_deck`、`add_flashcards`、`edit_flashcard`、`pause_flashcard`、`delete_flashcard`。
 - **知識問答**　知識庫分頁 `#/brain` 只查一般筆記、卡片與研究原文。`modules/brain/library.mjs` 用明確的來源清單，不會擴大到收支、密碼或健康紀錄。使用者主動從手帳另存到一般筆記的文字則遵循筆記的權限。`knowledge_sources`、`knowledge_find`、`knowledge_passage` 讀取可用原文，`knowledge_save` 需確認後才能另存。來源的版本、位置、字句及存取權限均需與預覽一致。工具日誌不記查詢和內容。
 - **芝芝本機搜尋**　`core/search.mjs` 在首輪索引分批建立時也記錄異動。修改、刪除和改成私密的筆記會在交付結果前核對。整批還原備份時會捨棄還原前的快照，並讓等待中的查詢共用同一份新索引。`text/search.mjs` 保留同一項目的編號與未變動的分詞。當標題、標籤和內文都沒有使用該詞時，會從記憶體的字首表清掉舊詞。財務模組標上 `noSearch` 的項目仍只能在錢包查詢。
+- **範圍與日期**　資料夾和對話權限會先限定搜尋範圍，再取排名。全站搜尋以裝置當下的時間解析 `after:今天` 和 `before:本週` 等條件。長筆記會依可見文字建立索引，包含多欄內容、表格、圖說和影音標記。筆記已有正文時不會再把舊摘要算入索引，只有摘要的舊資料仍可找到。多項排除詞可用「會議 -延期 -草稿」。搜尋結果中的明細和標題會隨修改、移動和上鎖更新。
 - **暫用文件**　`modules/brain/files.mjs` 只使用工作室的本機文件解析器。選檔後先限定在這批文件中，離開頁面或移除檔案即失效。檔名、問題和內容不加入搜尋索引、助手工具或網址。`modules/media/view.mjs` 的「根據來源回答 → 在文件中找原文」只查當前內容。`modules/research/view.mjs` 接收來源編號、版本及文字範圍，內容變更後不套用舊標記。筆記沿用原本的 `?b=` 區塊定位。
 - **旅程天氣**　芝芝 `#/travel` 的旅程工具可查目的地天氣。`modules/travel/weather.mjs` 只在按下「搜尋城市」後，將輸入的城市名稱送往 Open-Meteo 的地名服務。由使用者挑選同名城市再按「取得預報」，第二次查詢只帶入該城市的概略座標及固定參數，不帶出旅程、行李或旅費。無 GPS、無背景更新、無回應快取。純本機模式關閉外部地圖與天氣查詢。
 - **行李建議**　`modules/travel/weather-model.mjs` 以預報服務回傳的當地日期和時區顯示近期最多 16 天。只用與旅程重疊的天氣整理建議。勾選物品並確認後才更新行李，可復原。服務使用調整及商業部署需自行確認 Open-Meteo 的使用條款和額度，地名來自 GeoNames。未提供網路的環境可繼續使用手動行程和行李。
@@ -398,6 +403,7 @@ CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 | 「告訴芝芝」核對、取消等待、停用工具及指定聊天訊息 | `ask-money.e2e.mjs`、`ask-late.e2e.mjs`、`ask-wallet-off.e2e.mjs`、`ask-voice.e2e.mjs`、`chat-wallet.e2e.mjs`、`wallet-text-privacy.e2e.mjs`、`finance-entry.test.mjs` |
 | 多筆口述與筆數、合計、差額及語音取消 | `entry-total.test.mjs`、`wallet-stated-total.e2e.mjs`、`wallet-voice-check.e2e.mjs` |
 | 快速記帳原句、分頁切換、取消與送出、待確認、跨日、預設帳戶、語音和上鎖 | `wallet-quick-draft.e2e.mjs` |
+| 手機底欄、全站搜尋、慢速啟動與核對後入帳 | `nav-start.e2e.mjs`、`wallet-palette.e2e.mjs` |
 | 錢包入口別名、最近改過、今日捷徑、雙向連結與帳本標籤範圍 | `wallet-search.e2e.mjs`、`search-live.e2e.mjs` |
 | 精簡首頁、隱藏、日均、月底、外幣、切換月份、翻譯 | `wallet-home.e2e.mjs`、`wallet-veil.e2e.mjs`、`wallet-sizes.e2e.mjs`、`wallet-lang.e2e.mjs`、`budget-plans.e2e.mjs` |
 | 預覽修正、還原、跨頁勾選與外幣退款 | `wallet-corrections.e2e.mjs`、`statement-layouts.test.mjs` |
@@ -413,7 +419,7 @@ CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 | 收據逐項驗算、折扣分攤、核對銀行單筆總額 | `receipt-lines.test.mjs`、`paper-bill.test.mjs`、`receipt-lines.e2e.mjs` |
 | 記憶權限、隱私、來源、備忘錄副本和語意搜尋 | `memory-controls.test.mjs`、`memory-controls.e2e.mjs`、`memory-memo.e2e.mjs`、`assistant-workspace.e2e.mjs` |
 | 工時計算、跨日區段、篩選、失效保護、預計入帳與實收 | `work-hours.test.mjs`、`work-hours.e2e.mjs`、`vault-math.test.mjs` |
-| 首次建立索引時同步變更、私密內容與還原備份 | `search-live.e2e.mjs`、`text-search.test.mjs` |
+| 索引建立、私密內容、還原、資料夾、長筆記與同分排序 | `search-live.e2e.mjs`、`text-search.test.mjs`、`text-search-speed.test.mjs` |
 | 知識問答、暫用文件、來源定位、授權及附引文筆記 | `knowledge.test.mjs`、`knowledge.e2e.mjs`、`knowledge-tools.e2e.mjs`、`knowledge-files.e2e.mjs` |
 | 教材支出、知識卡、製卡權限與裝置朗讀 | `flashcards.test.mjs`、`flashcards.e2e.mjs`、`study-library.e2e.mjs`、`study-source.e2e.mjs`、`speech.e2e.mjs` |
 | 選配讀字包、完整性、取消、離線辨識與移除 | `print-pack.test.mjs`、`print-pack.e2e.mjs` |

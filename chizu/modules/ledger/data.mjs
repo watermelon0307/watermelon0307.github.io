@@ -16,7 +16,7 @@ import {bankFields,checkedLabel,safeFields,linkedId,isBank,cycle,statementOf} fr
 import { validDate } from './checks.mjs';
 import {accountDay,atAccount,byAccountDay} from './account-dates.mjs';
 export {accountDay};
-import { catalogueFor, suggestPath } from './catalog.mjs';
+import { categoryRules, suggestPath } from './catalog.mjs';
 import {captured,freezePosting} from './posting.mjs';
 import {moneyValue} from './calc.mjs';
 import { currencies, currencyIndex, digits, rounded } from './currencies.mjs';
@@ -93,10 +93,19 @@ export const setCats = (type, list) => settings.set('ledger.cats', (o = {}) => {
 const NONE = { id: null, name: '未分類', icon: 'receipt', tint: 'gray' };
 // 舊資料和自動化寫進來的可能是中文名稱
 export const catOf = (id, type = 'out') => { if (!id) return NONE; const all = [...cats(type), ...cats(type === 'in' ? 'out' : 'in'), ...CATS.out, ...CATS.in]; return all.find((c) => c.id === id) || all.find((c) => c.name === id) || { ...NONE, id, name: String(id) }; };
-const wordsOf = (c) => [c.name, ...(c.words || CATS.out.concat(CATS.in).find((x) => x.id === c.id)?.words || '').split(/[\s、,，]+/)].filter((w) => w.length > 1);
+// 只重用分類與字典。歷史偏好仍由每次新建的 classifier 依帳本、權限與最新紀錄取得。
+const indexes = new WeakMap();
+const defaults = new Map([...CATS.out, ...CATS.in].map(c => [c.id, c.words]));
+function byKeyword(list) {
+  if (!indexes.has(list)) {
+    const entries = list.map(c => ({id:c.id, name:c.name, words:c.words || defaults.get(c.id)}));
+    indexes.set(list, categoryRules(entries));
+  }
+  return indexes.get(list);
+}
 /** 從名稱猜分類：以前同一個名稱用過的先，再看關鍵字（比較長的字優先） */
 export function classifier(bookId=null) {
-  const past=new Map(), rules=new Map();
+  const past=new Map();
   for(const e of suggestedHistory(bookId)){
     if(!e.title||!e.category||!e.date||e.refundOf||e.adjust||e.type==='move')continue;
     const key=e.type+'|'+fold(e.title.trim()), last=past.get(key);
@@ -107,8 +116,7 @@ export function classifier(bookId=null) {
     if(!t)return null;
     const e=past.get(type+'|'+t);
     if(e&&store.peek(e.id)===e&&allowsSuggestions(bookId)&&visibleIn(e,bookId))return e.category;
-    if(!rules.has(type))rules.set(type,cats(type).flatMap(c=>[...wordsOf(c),...catalogueFor(c.id).flatMap(x=>[x.sub,x.item])].map(word=>({id:c.id,word:fold(word)}))).sort((a,b)=>b.word.length-a.word.length));
-    return rules.get(type).find(x=>t.includes(x.word))?.id||null;
+    return byKeyword(cats(type))(t);
   };
 }
 export const guessCat=(text,type='out',bookId=null)=>classifier(bookId)(text,type);

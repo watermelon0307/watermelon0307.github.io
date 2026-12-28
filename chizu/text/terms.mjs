@@ -10,7 +10,7 @@ export const END = '\0'; // 一段文字的最後一個字補這個當第二個�
 const MAX_LEN = 32;      // 再長多半是金鑰、雜湊、網址參數，收進來只會撐大索引
 
 // 每個索引詞呼叫一次 fn(詞, 是不是英文數字單字)
-export function eachTerm(f, fn) {
+export function eachTerm(f, fn, pair) {
   const n = f.length;
   let digits = false;
   for (let i = 0; i < n;) {
@@ -18,7 +18,10 @@ export function eachTerm(f, fn) {
     if (c === SEP) { i++; continue; }
     let j = i + 1;
     while (j < n && CLASS[f.charCodeAt(j)] === c) j++;
-    if (c === CJK) for (let k = i; k < j; k++) fn(k + 1 < j ? f.substr(k, 2) : f[k] + END, false);
+    // 批次建立內文索引時，可直接使用兩個字元碼。和字串版一樣，要保留尾端的空字元。
+    if (c === CJK && pair) {
+      for (let k = i; k < j; k++) pair(f.charCodeAt(k), k + 1 < j ? f.charCodeAt(k + 1) : 0);
+    } else if (c === CJK) for (let k = i; k < j; k++) fn(k + 1 < j ? f.substr(k, 2) : f[k] + END, false);
     else {
       const w = f.slice(i, j), next = f[j];
       if (w.length <= MAX_LEN) fn(w, true);

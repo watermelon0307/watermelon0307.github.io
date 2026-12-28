@@ -69,7 +69,7 @@ test('JSON 自訂欄位，PDF 可判讀列及批次內外查重',async()=>{
 
 import { divide, byItem, exact, validSplit, transfers } from '../../chizu/modules/ledger/apportion.mjs';
 import { press,solve } from '../../chizu/modules/ledger/calc.mjs';
-import { paths as catalogue } from '../../chizu/modules/ledger/catalog.mjs';
+import { paths as catalogue, categoryRules, suggestPath } from '../../chizu/modules/ledger/catalog.mjs';
 
 test('多人代墊、指定品項、三位小數與尾差',()=>{
   const lines=[{name:'蘋果',amount:111,members:['A','B']},{name:'紙袋',amount:30,members:['B']}];
@@ -140,4 +140,33 @@ test('舊帳省略同名分類時仍查重，保留不同交易編號和獨立�
   const other={...item,reference:'R002'};
   assert.deepEqual(separate([other],[saved],labels).fresh,[other]);
   assert.deepEqual(separate([other],[{...saved,reference:''}],labels).repeats,[other]);
+});
+
+test('分類簡稱必須是整個品名，保留自訂分類、長詞與同長時的原順序',()=>{
+  const entries=[
+    {id:'drink',name:'飲料點心'}, {id:'move',name:'交通'},
+    {id:'food',name:'餐飲'}, {id:'daily',name:'日用'}, {id:'pet',name:'寵物'}
+  ];
+  const guess=categoryRules(entries);
+  assert.deepEqual(['車費','车费','地铁','交通費','的士','公交車'].map(guess),Array(6).fill('move'));
+  assert.deepEqual(['茶','茶 3 袋','一杯茶','兩杯茶','買3包茶','綠茶','飲品'].map(guess),Array(7).fill('drink'));
+  assert.deepEqual(['茶几','茶壺','茶水間','茶葉罐','園藝用品',''].map(guess),Array(6).fill(null));
+  assert.deepEqual(['茶葉蛋','生活用品','寵物用品','貓砂','寵物飲食'].map(guess),['food','daily','pet','pet','pet']);
+  assert.equal(categoryRules(entries.slice(1))('茶'),null);
+  assert.equal(categoryRules([...entries,{id:'custom',name:'茶'}])('茶'),'custom');
+  const extra={id:'pass',name:'通勤',words:'車費 交通卡加值'};
+  assert.equal(categoryRules([extra,...entries])('上班車費'),'pass');
+  assert.equal(categoryRules([...entries,extra])('上班車費'),'move');
+  assert.equal(categoryRules([...entries,extra])('搭車 交通卡加值'),'pass');
+});
+test('AI、API 有英文詞界限制，英文地名與其他單字不會被當作軟體費用',()=>{
+  const guess=categoryRules([{id:'digital',name:'數位服務'}, {id:'dev',name:'專案開發'}, {id:'move',name:'交通'}]);
+  assert.deepEqual(['train','TRAIN','ＴＲＡＩＮ'].map(guess),['move','move','move']);
+  assert.deepEqual(['Taipei','airtime','email','capital','campaign'].map(guess),Array(5).fill(null));
+  assert.deepEqual(['AI','AI服務','Taipei AI','OpenAI','OpenAI API','模型API費用'].map(guess),
+    ['digital','digital','digital','digital','dev','dev']);
+  assert.equal(suggestPath('digital','Taipei train'),null);
+  assert.equal(suggestPath('dev','capital'),null);
+  assert.deepEqual(suggestPath('dev','capital API'),['模型服務','API']);
+  assert.deepEqual(suggestPath('drink','红茶'),['茶飲','紅茶']);
 });

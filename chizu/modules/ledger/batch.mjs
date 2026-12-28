@@ -109,7 +109,7 @@ export function Batch({ rows, o, close }) {
     return ()=>o.signal.removeEventListener('abort',leave);
   },[o.signal]);
   const privateRows=o.signal||totals||rows.some(r=>r.items?.length||r.receipt||r.invoice||r.shop);
-  const hidden=o.signal?.aborted||base.current!==L.base()||!activeTarget(scope)||owner.current!==me.value.id||!!(privateRows&&L.veiled());
+  const hidden=o.signal?.aborted||o.sourceActive?.()===false||base.current!==L.base()||!activeTarget(scope)||owner.current!==me.value.id||!!(privateRows&&L.veiled());
   useLayoutEffect(()=>{if(hidden)close(null);},[hidden]);
   if(hidden)return null;
   const up = (k, p) => set(x => x.map(r => r.k === k ? { ...r, ...p, ...(r.choice===true && signature({...r,...p})!==signature(r)?{choice:null}:{}) } : r));
@@ -168,7 +168,7 @@ export function Batch({ rows, o, close }) {
     });
     originals.current.delete(group);
   }
-  const valid=()=>base.current===L.base()&&activeTarget(scope)&&owner.current===me.peek().id&&!o.signal?.aborted&&!(privateRows&&L.veiled());
+  const valid=()=>base.current===L.base()&&activeTarget(scope)&&owner.current===me.peek().id&&!o.signal?.aborted&&o.sourceActive?.()!==false&&!(privateRows&&L.veiled());
   function submit(wait){
     if(!valid()||verify||!wait&&waiting||unfinished.length||!good.length||writer.busy)return;
     const picked=good.map(({draftRate,lineAdjustment,beforeAllocation,...r})=>({...r,amount:totalOf(r),

@@ -7,12 +7,15 @@ export class Wires {
   constructor(s) { this.s = s; this.reset(); }
 
   reset() {
-    this.index = new SpatialIndex(); this.routes = new Map();
+    this.index = new SpatialIndex(); this.routes = new Map(); this.above = new Set();
     for (const e of this.s.model.edges.values()) this.place(e);
   }
 
   // 還沒算路線前先用兩端節點圈一個夠大的範圍，載入兩千條線時不必全部算完才看得到畫面
   place(edge) {
+    // 上層沒有箭頭的參考板不必在每次重畫時再查一遍全部連線。
+    if (this.isOver(edge)) this.above.add(edge.id);
+    else this.above.delete(edge.id);
     const { model } = this.s, boxes = [];
     for (const end of [edge.from, edge.to]) { const b = end.node ? model.restBox(end.node) : { x: end.x, y: end.y, w: 0, h: 0 }; if (b) boxes.push(aabb(b)); }
     const u = boxes.length === 2 && unionBoxes(boxes);
@@ -30,7 +33,12 @@ export class Wires {
       if (p.op !== 'set' || ['x', 'y', 'w', 'h', 'rot', 'hidden', 'type'].some((k) => k in p.value)) for (const b of [now, was]) if (b && b.type !== 'group') areas.push(aabb(b));
       if (p.op === 'set' && ('hidden' in p.value || 'data.ports' in p.value)) for (const id of model.expand([p.id])) for (const e of model.edgesOf(id)) edges.add(e);
     }
-    for (const id of edges) { this.routes.delete(id); const e = model.edge(id); if (e) this.place(e); else this.index.delete(id); }
+    for (const id of edges) {
+      this.routes.delete(id);
+      const edge = model.edge(id);
+      if (edge) this.place(edge);
+      else { this.index.delete(id); this.above.delete(id); }
+    }
     // 一次動了幾百個就全部重算，逐塊去找反而慢
     if (areas.length > 200) this.routes.clear();
     else for (const a of areas) for (const id of this.index.query(inflate(a, 24))) if (model.edge(id)?.kind === 'elbow') this.routes.delete(id);

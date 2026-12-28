@@ -11,7 +11,7 @@ import { dateSpans,withoutDates } from './date-words.mjs';
 import { cats, guessCat, classifier, accounts, base, CURRENCIES } from './data.mjs';
 
 const SPENT = /花了?|付了?|繳了?|刷了?|買了|請客|加值|訂了|儲值/, GOT = /^紅包|收到|拿到|入帳|入账|進帳|进账|領到|领到|賺了?|赚了?|薪水|薪資|薪资|獎金|奖金|年終|退款|退稅|利息|股利|稿費|收入|賣掉|中獎|零用錢|壓歲錢/, MOVE = /轉(?:帳|了|到|去|給)?|提款|領錢|提領|領了?現金|存(?:到|進|入|了)|還(?:了)?(?:信用卡|卡費)|繳(?:了)?(?:信用卡|卡費)/;
-const UNIT = /^\s*(?:分鐘|分|小時|點|時|頁|次|筆|笔|項|项|杯|瓶|公斤|公克|kg|g|ml|毫升|cc|公里|km|公尺|m|步|下|個|字|人|歲|%|％|：|:|\/|／|-|年|月|日|號|天|週|集|章|題|組|張|本|件|份|樓|度|折|倍|台|隻|顆|片|集|期|班|桌|位|名|排)/i;
+const UNIT = /^\s*(?:分鐘|分|小[時时]|[點点時时頁页]|次|筆|笔|項|项|杯|瓶|包(?!子|裹|包|裝|装|車|车)|袋|盒(?!飯|饭)|罐|碗|公斤|公克|kg|g|ml|毫升|cc|公里|km|公尺|m|步|下|[個个]|字|人|[歲岁]|%|％|：|:|\/|／|-|年|月|日|[號号]|天|[週周]|集|章|題|[組组]|[張张]|本|件|份|樓|度|折|倍|台|隻|顆|片|集|期|班|桌|位|名|排)/i;
 const DRAW = /提款|領錢|提領|領了?現金/, CARD = /(?:還|繳)(?:了)?(?:信用卡|卡費)/;
 export function dayIn(t){
   const T=today(),spans=dateSpans(t,T);
@@ -36,9 +36,21 @@ function currencyIn(t,m,unit){
   if(m.currency==='TWD'&&/^\s*[$＄]/.test(m.text)&&['USD','HKD','SGD','CAD','AUD'].includes(unit))return unit;
   return m.currency;
 }
+// 補登「品名：價格」時也要區分時間、日期與比值。例「車費 08:30」不能算成 30 元。
+const followsSeparator = (text, start) => /\d\s*[:：/.-]\s*$/.test(text.slice(0, start));
+function trailingPrice(text) {
+  const m = /(\d+(?:\.\d{1,2})?)\s*$/.exec(text);
+  if (!m || followsSeparator(text, m.index)) return null;
+  return { value:+m[1], currency:null, span:[m.index, text.length] };
+}
 function sum(t,unit) {
   const l = amounts(t).filter((x) => x.value > 0 && !UNIT.test(t.slice(x.span[1]))); if (l.length) { const m = l.at(-1); return { value: m.value, currency: currencyIn(t,m,unit), span: m.span, sure: !!m.currency }; }
-  const m = /(?:^|[^\d.\-/:：])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d.,/:：-])/g; let x, last = null; while ((x = m.exec(t))) { const a = x.index + x[0].length - x[1].length, b = a + x[1].length; if (!UNIT.test(t.slice(b))) last = { value: +x[1].replace(/,/g, ''), currency: null, span: [a, b], sure: false }; }
+  const m = /(?:^|[^\d.\-/:：])(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d.,/:：-])/g;
+  let x, last = null;
+  while ((x = m.exec(t))) {
+    const a = x.index + x[0].length - x[1].length, b = a + x[1].length;
+    if (!UNIT.test(t.slice(b)) && !followsSeparator(t, a)) last = { value: +x[1].replace(/,/g, ''), currency: null, span: [a, b], sure: false };
+  }
   if(!last)last=spokenPrice(t);
   if (!last && SPENT.test(t)) { const c = /[一二兩三四五六七八九]?[十百千萬][一二兩三四五六七八九十百千萬零]*/.exec(t), v = c && cnAmount(c[0]); if (v >= 10 && !UNIT.test(t.slice(c.index + c[0].length))) last = { value: v, currency: null, span: [c.index, c.index + c[0].length], sure: false }; }   // 花了一千二
   const cur = last && CURRENCIES.find((c) => c.id !== 'TWD' && t.includes(c.name)); return last && cur ? { ...last, currency: cur.id, name: cur.name, sure: true } : last;
@@ -55,7 +67,7 @@ export function read(text,unit=base(),classify=guessCat) {
   const s = sum(src,unit); if (!s || !(s.value > 0) || s.value > 1e9) return null;
   const plus = /^\s*[+＋]/.test(src), acc = accountsIn(src), type = MOVE.test(src) && !SPENT.test(src.replace(/繳(?:了)?(?:信用卡|卡費)/, '')) ? 'move' : plus || GOT.test(src) ? 'in' : 'out';
   let t = src.slice(0, s.span[0]) + ' ' + src.slice(s.span[1]); if (s.name) t = t.replace(s.name, ' '); for (const h of acc) t = t.replace(new RegExp(`(?:用|從|刷|以|付|到|進|去)?${h.w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:付|刷|裡|扣)?`), ' ');
-  t = t.replace(/^剛|^(?:先|又|再)(?=買了|搭車|搭车|坐車|坐车|付了|花了)/, ' ').replace(/[總总]共|一共|[總总合小][計计](?=\s|花|付|$)|共(?=\s|花|付|$)|大概|大約|差不多|用信用卡|刷卡|付現|用現金/g, ' ').replace(/^\s*[+＋]/, '').replace(/(?:我)?(?:花了?|付了?|繳了?|刷了?|買了|收到|領到|入帳|進帳|賺了?)/g, ' ').replace(/[，,。.、；;！!：:$＄]+/g, ' ').replace(/(?:塊錢|塊|元|圓)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:了|的|在|去)\s*/, '');
+  t = t.replace(/^剛|^(?:先|又|再)(?=買了|搭車|搭车|坐車|坐车|付了|花了)/, ' ').replace(/[總总]共|一共|[總总合小][計计](?=\s|花|付|$)|共(?=\s|花|付|$)|大概|大約|差不多|用信用卡|刷卡|付現|用現金/g, ' ').replace(/^\s*[+＋]/, '').replace(/(?:我)?(?:花了?|付了?|繳了?|刷了?|買了|收到|領到|入帳|進帳|賺了?)/g, ' ').replace(/[，,。.、；;！!：:$＄]+/g, ' ').replace(/(?:塊錢|塊|元|圓)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:了|的(?!士)|在|去)\s*/, '');
   // 數量詞包住價格時只取實際品項。「買了一杯 65 元的奶茶」記為「奶茶」。
   t=t.replace(/^我\s+(?=\S)/,'').replace(/^(?:買)?(?:一|1)(?:杯|份|碗|包|瓶|盒|件|張|本|個|袋|顆|支|片)\s*的\s*(?=\S)/, '').replace(/^買(?:一|1)(?:件|張|本|杯|碗|袋|份)(?=\S)/,'')
     .replace(/^([零〇一二兩两三四五六七八九十\d]+(?:杯|份|碗|包|瓶|盒|件|張|本|個|袋|顆|支|片))\s*的\s*(?=\S)/,'$1');
@@ -175,7 +187,16 @@ function readDetails(text,unit,defaultDate,bookId) {
       }
       continue;
     }
-    let r = read(p,unit,classify); if (!r) { const s = sum(p,unit) || (() => { const m = /(\d+(?:\.\d{1,2})?)\s*$/.exec(p); return m && !UNIT.test(p.slice(m.index + m[1].length)) ? { value: +m[1], currency: null, span: [m.index, p.length] } : null; })(); if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue; const type = GOT.test(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out', title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1])).replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim(); r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }), category: classify(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) }; }
+    let r = read(p,unit,classify);
+    if (!r) {
+      const s = sum(p,unit) || trailingPrice(p);
+      if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue;
+      const type = GOT.test(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out';
+      const title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1]))
+        .replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim().replace(/[：:]$/, '').trimEnd();
+      r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }),
+        category: classify(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) };
+    }
     if(refund.test(p))Object.assign(r,{type:'in',refundOf:'external',category:classify(r.title,'out')});
     else if(possibleMove.test(p)&&r.type!=='move')r.transferHint=true;
     const { sure, ...e } = r, shop = e.type === 'out' ? shopIn(p) : ''; if (day) e.date = day; if (shop) { e.shop = shop; const rest = (e.title || '').replace(shop, '').replace(/^(?:在|去|買|的)+/, '').trim(); if (rest.length > 1) e.title = rest; } out.push(e);
