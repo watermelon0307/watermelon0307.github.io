@@ -241,6 +241,14 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path.startsWith('os/classic/')){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      const body=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='view-html')return resource(path,body,{'content-type':'text/html'});
+      if(mode==='view-changed')body[17]^=1;
+      return resource(path,body);
+    }
     if(path==='os/char-alts.js' && init?.credentials==='omit'){
       assert.equal(init.redirect,'error');
       assert.ok(init.signal);
@@ -761,6 +769,8 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
     if(scenario==='disconnected'){
       const prior=t.stores.get(t.previous);
       prior.set(scope+roster,resource(roster,roleData,{'content-type':'application/octet-stream'}));
+      for(const [path] of JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]))
+        prior.set(scope+path,resource(path,bytesOf(path)));
       for(const [path] of JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1]))
         prior.set(scope+path,resource(path,bytesOf(path),{'content-type':'image/webp'}));
     }
@@ -892,6 +902,36 @@ async function testPortraits(){
     }
   }
   console.log('✓ green apple artwork checked before activation and reused only when public and intact');
+}
+{
+  const routes=JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]);
+  assert.equal(routes.length,3);
+  for(const state of ['exact','stale','html','changed']){
+    const t=fixture('view-'+state,webcrypto);
+    const old=t.stores.get(t.previous);
+    for(const [path] of routes){
+      const url=scope+path;
+      assert.ok(t.required.REOPEN.includes(url));
+      if(state==='exact'||state==='stale'){
+        const body=bytesOf(path);
+        if(state==='stale')body[7]^=1;
+        old.set(url,resource(path,body));
+      }
+    }
+    if(state==='exact'||state==='stale'){
+      await t.dispatch('install');
+      for(const [path] of routes){
+        const copy=t.stores.get(current).get(scope+path);
+        assert.deepEqual(Buffer.from(await copy.clone().arrayBuffer()),bytesOf(path));
+        assert.equal(t.network.filter(p=>p===path).length,Number(state!=='exact'));
+      }
+    }else{
+      await assert.rejects(t.dispatch('install'),/Incomplete classic view/);
+      assert.ok(!t.stores.has(current)&&old.has(scope+'index.html'));
+      assert.ok(!t.network.includes('index.html'));
+    }
+  }
+  console.log('✓ classic screens need correct module content and MIME, unchanged copies stay offline');
 }
 
 async function testMoments(){

@@ -10,6 +10,8 @@ const roster=JSON.parse(src.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1])[0];
 const roles=await readFile(new URL('../../'+roster,import.meta.url));
 const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
+const classic = new Map(await Promise.all(JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1])
+  .map(async ([name])=>[scope+name,await readFile(new URL('../../'+name,import.meta.url))])));
 const js=scope+'os/chat-real.js', css=scope+'os/chat-forms.css';
 const modified='Thu, 01 Jan 2026 12:00:00 GMT';
 const hour=3600000;
@@ -52,6 +54,8 @@ function setup(){
   function file(url,headers={}){
     const path=new URL(url).pathname;
     const type=path.endsWith('.css')?'text/css':path.endsWith('.html')?'text/html':path.endsWith('.wasm')?'application/wasm':'application/javascript';
+    if(classic.has(url))return tagged(url,classic.get(url),200,{'Content-Type':type,
+      Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(artwork.has(url))return tagged(url,artwork.get(url),200,{'Content-Type':'image/webp',
       Date:new Date(now-hour*4).toUTCString(),ETag:'"public-v1"',...headers});
     if(url===scope+roster)return tagged(url,roles,200,{'Content-Type':'application/octet-stream',
@@ -107,12 +111,16 @@ function setup(){
   const expired=await t.run(null);
   console.log('Warm launches',JSON.stringify({assets:all.length,first,second,expired}));
   assert.ok(all.includes(scope+roster));
+  assert.deepEqual(Array.from(all.slice(0,4)),['index.html','index.app.js','index.app.css','yw-sqlite.wasm'].map(p=>scope+p));
   // Verified immutable data is already current regardless of HTTP age.
   assert.equal(artwork.size,3);
-  for(const url of artwork.keys())assert.ok(all.includes(url));
-  assert.equal(first,all.length-1-artwork.size);
-  assert.equal(expired,all.length-1-artwork.size);
-  assert.ok(!t.calls.some(c=>c.url===scope+roster||artwork.has(c.url)));
+  assert.equal(classic.size,3);
+  const pinned=new Set([scope+roster,...artwork.keys(),...classic.keys()]);
+  assert.equal(pinned.size,7);
+  for(const url of pinned)assert.ok(all.includes(url));
+  assert.equal(first,all.length-pinned.size);
+  assert.equal(expired,all.length-pinned.size);
+  assert.ok(!t.calls.some(c=>pinned.has(c.url)));
   assert.equal(second,0,'restart within one hour should not repeat successful checks');
 }
 // Every case starts with a new worker. Checks must apply only to the exact

@@ -10,6 +10,8 @@ const roster=JSON.parse(src.match(/const ROLE_PACK = (\[[^\n]+\]);/)[1])[0];
 const roles=await readFile(new URL('../../'+roster,import.meta.url));
 const artwork = new Map(await Promise.all(JSON.parse(src.match(/const APPLE_FILES = (\[[^\n]+\]);/)[1])
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
+const classic = new Map(await Promise.all(JSON.parse(src.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1])
+  .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const scope='https://test.invalid/reader/', previous='yw-shell-before-resume';
 const app=scope+'index.app.js', root=scope+'index.html';
 const old='"installed"', current='"retry"', replaced='"replaced"';
@@ -68,6 +70,7 @@ function fixture() {
       if(opts.fail)return new Response('gateway',{status:503});
       return resource(url,current,{},'<meta name="yw-build" content="'+state.VERSION+'"><script data-yw-roster="./'+roster+'"></script>');
     }
+    if (classic.has(url.slice(scope.length)))return resource(url,current,{},classic.get(url.slice(scope.length)));
     if (artwork.has(url.slice(scope.length)))return resource(url,current,{'Content-Type':'image/webp'},artwork.get(url.slice(scope.length)));
     if (url===scope+roster)return resource(url,current,{'Content-Type':'application/octet-stream'},roles);
     if (url!==app)return resource(url);

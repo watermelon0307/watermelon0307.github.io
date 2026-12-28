@@ -176,7 +176,28 @@ assert(lookSize<4*1024*1024,'Chat layout files exceed the local verification bud
 const lookStart='const CHAT_STYLE_COPIES = [\n',lookEnd=']; // chat style copies';
 assert.equal(developer.split(lookStart).length,2);
 assert.equal(developer.split(lookEnd).length,2);
-const next=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+looks.join(',\n')+'\n'+developer.slice(developer.indexOf(lookEnd));
+const layout=developer.slice(0,developer.indexOf(lookStart)+lookStart.length)+looks.join(',\n')+'\n'+developer.slice(developer.indexOf(lookEnd));
+// Separate from optional warm-up copies. The three fallback UIs were
+// previously part of the atomic entry script. They must survive an upgrade
+// even if the old app never opened any of these screens.
+const script=await readFile(new URL('index.app.js',root),'utf8');
+const routes=[...script.matchAll(/= ywViewGroup\("\.\/(os\/classic\/[a-z-]+\.mjs)", \(\) => \(\{([^}]+)\}\)\);/g)];
+assert.deepEqual(routes.map(m=>m[1]),['os/classic/characters.mjs','os/classic/daily.mjs','os/classic/personal.mjs']);
+const uiFiles=[];
+for(const [,path,vars] of routes){
+  const body=await readFile(new URL(path,root));
+  assert.ok(body.length>0 && body.length<=256*1024,path);
+  const args=vars.split(', ');
+  assert.deepEqual(args,[...new Set(args)].sort(),path);
+  const source=body.toString('utf8');
+  assert.ok(source.includes('export function create({'+vars+'}) {'),path);
+  assert.ok(source.includes('export const inputs = '+JSON.stringify(args.join(' '))+';'),path);
+  uiFiles.push([path,body.length,createHash('sha256').update(body).digest('hex')]);
+}
+const marker=/^const CLASSIC_VIEW_FILES = \[[^\n]+\];$/m;
+assert.match(layout,marker);
+const next=layout.replace(marker,'const CLASSIC_VIEW_FILES = '+JSON.stringify(uiFiles)+';');
+console.log(uiFiles.length+' classic route modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);

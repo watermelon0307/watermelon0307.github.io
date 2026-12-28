@@ -25,6 +25,15 @@ U01、U05、U06、U07、U24、U25、U41。見[架構與升級順序](architectur
 
 用 `node tools/perf-test/home-phone.e2e.mjs` 測試 500 位聯絡人、關閉再打開、輸入過濾、換帳與取消過時請求。用 `node tools/perf-test/smooth.e2e.mjs` 驗收空白處長按、拖動中斷、返回預覽及背景繪製。
 
+## 備用介面的按需載入
+
+開啟桌面時，角色、生活、個人這三組備用頁面不阻擋聊天啟動。進入相應路由再載入 `os/classic/` 下的一個模組，同組頁面共用已完成或進行中的載入。元件沿用主程式的 React、登入狀態與資料介面。下載超過 15 秒或顯示中斷時，這一頁提供「重試」與「回主畫面」。已離開的頁面收到回應時不再切換畫面。
+
+這些頁面原本和主程式一併保留，所以離線更新仍核對全部三個模組。每個模組宣告所需的主程式變數，調整後須同步維護 `index.app.js` 的對應函式。執行 `node tools/check/offline-carry.mjs --write` 更新離線檔案的大小與雜湊，檢查 `sw.js` 的差異。發佈時同時更新主程式、模組和版本號。
+
+- 執行 `node tools/check/classic-views.e2e.mjs` 驗證 27 個路由、延遲回應、下載錯誤和原頁復原。加上 `VIEW_STRESS=1` 驗證連續切換。
+- 執行 `node tools/check/offline-install.test.mjs` 驗證更新時拒絕錯誤類型或內容。用 `OFFLINE_CLASSIC=1 OFFLINE_BASE=舊版專案目錄 node tools/check/offline-upgrade.e2e.mjs` 比對真實快取。從仍將頁面包含在主程式的版本升級時，還會中斷一次角色頁下載並離線重開舊版。
+
 ## 驗收
 
 - `node tools/check/offline-resume.test.mjs` 模擬快取換代、一次讀取失敗，以及不能接受的轉址、錯誤網址、帳號限定、截斷或錯誤格式回應。用 `node tools/check/offline-resume.e2e.mjs` 在瀏覽器中驗證真的更新中斷。`CHECK_WEBKIT=1` 使用全新、結束後丟棄的可持久化設定檔。`REPLACE_STAGED=1` 驗證同版本換檔，`EVICT_STAGED=1` 驗證瀏覽器清除暫存後重新下載。核對伺服器實收的條件請求、回傳位元組、離線讀取內容、啟用前後的外殼和續傳檔。

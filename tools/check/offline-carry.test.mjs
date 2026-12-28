@@ -30,7 +30,9 @@ try{
   const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
     ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
-  for(const path of [script,'sw.js','index.html','os/academy-index.js',...[...files,...lessons].map(row=>row[0])]){
+  const classic=JSON.parse(source.match(/const CLASSIC_VIEW_FILES = (\[[^\n]+\]);/)[1]);
+  assert.equal(classic.length,3);
+  for(const path of [script,'sw.js','index.html','index.app.js','os/academy-index.js',...[...files,...lessons,...classic].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -42,6 +44,22 @@ try{
   run(['--write']);
   assert.equal(await read(),source);
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  const [route,,digest]=classic[0];
+  const file=join(temp,route), original=await readFile(file,'utf8');
+  const edited=original.replace('Loaded only','Loaded when');
+  assert.notEqual(edited,original);
+  await writeFile(file,edited);
+  run([],/Optional offline assets changed/);
+  run(['--write']);
+  assert.equal(await read(),source.replace(digest,sha(edited)));
+  await writeFile(file,edited.replace('export const inputs = "','export const inputs = "missing '));
+  run(['--write'],/AssertionError/);
+  assert.equal(await read(),source.replace(digest,sha(edited)));
+  await writeFile(file,original);
+  run(['--write']);
+  assert.equal(await read(),source);
+  console.log('✓ route bytes, exposed dependencies and startup bindings must agree');
 
   const layouts=rows(source,'CHAT_STYLE_COPIES','chat style copies');
   const persona=layouts.filter(([name])=>name.startsWith('os/character-themes/')),styles=layouts.filter(row=>!persona.includes(row));
