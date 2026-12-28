@@ -583,6 +583,15 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if(expected===build && process.env.OFFLINE_PET==='1'){
+      const names=['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(x=>'/os/pet-'+x);
+      const {absent}=await auditCache(['/os/pet.js',...names]);
+      assert.deepEqual(absent,[]);
+      await page.waitForFunction(()=>window.WarmthPet?.visible && WarmthPet.state[0]?.anim);
+      report.petAfter=await page.evaluate(()=>PetStore.pet('fixture-pet').comp);
+      assert.equal(report.petBefore,report.petAfter);
+      console.log('✓ 桌寵程式離線版本相符，陪伴值保留');
+    }
     if(expected===build && classicFiles.length){
       const loaded=await page.evaluate(async list=>Promise.all(list.map(async file=>{
         const mod=await import(new URL(file,location.href).href);
@@ -1162,6 +1171,17 @@ try {
       return done;
     },{old,pages});
     assert.deepEqual(seen.sort(),[...pages].sort());
+  }
+  if(process.env.OFFLINE_PET==='1'){
+    await page.evaluate(()=>{
+      const id='fixture-pet';
+      const pet={id,sp:'mimi',form:'mimi01',name:'測試兔',comp:21,seen:Date.now(),born:Date.now(),desk:true,pers:'chill'};
+      localStorage.setItem('warmth.pet2',JSON.stringify({v:2,pets:[pet],active:id,hatched:1}));
+      localStorage.setItem('warmth.pet2.cfg',JSON.stringify({sz2:1,avoidBtn:false,avoidKb:false,move:'stay',reduced:true}));
+      WarmthPet.reload();
+    });
+    await page.waitForFunction(()=>WarmthPet.visible && WarmthPet.state[0]?.id==='fixture-pet');
+    report.petBefore=await page.evaluate(()=>PetStore.pet('fixture-pet').comp);
   }
   if(startup)report.startupBefore=await startup.prepare(page,openOfflineChat,old,startupFiles);
   if (chatApps) report.chatBefore=await chatApps.prepare(page,old);

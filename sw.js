@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1798-lesson";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1799-pets";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -669,11 +669,17 @@ const PUBLIC_COPIES = [
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
   ["os/weather-bottle/wb-3d-parts.js",30165,"5ce90868cb74300465a7af1c3005956be98b035a36b00dad8741100afa1e464d","weather"],
-  ["os/weather-bottle/wb-3d.js",36038,"15112b755eab8ccbf44baabd7af5532464315cae53d6f34e95ea98f348d3878f","weather"]
+  ["os/weather-bottle/wb-3d.js",36038,"15112b755eab8ccbf44baabd7af5532464315cae53d6f34e95ea98f348d3878f","weather"],
+  ["os/pet-desktop.mjs",50565,"c362c7092d824df88ba0ad72801da0e08b9868155802e74ef8b0eb29c918fe92","pet"],
+  ["os/pet-rig.js",70581,"af1ee8a29a587c88c19e949d0a4616a46b4f61a796269abc7da5234257338730","pet"],
+  ["os/pet-look.js",70675,"8b82cee971b931dc15ef69811cce1b8eec50278ce88d3215693c8b114b26e2e5","pet"],
+  ["os/pet-props.js",46929,"65b1677f799565f0e6c54eb20e1c14e9226d7b1c775e0dfc3217310be09f7117","pet"],
+  ["os/pet-anims.js",43157,"2438b1914ac0269943e1b27cb7728c4c5602aedbb69c06fa86f039b97747a71c","pet"],
+  ["os/pet-store.js",20644,"2ccf2c502d492864b2502ba594ab8b5a26325788073cb1356956cd1c6828b629","pet"]
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1798-lesson";
+const STARTUP_VERSION = "2026-12-28-v1799-pets";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -729,7 +735,7 @@ const STARTUP_COPIES = [
   ["os/ja-reading.js",3986,"c91e0d0f036eee1abdb99f2b971a568c04b47298a1cb43a446a4d268b9ea7bc6"],
   ["os/lumina/lumina-icon-256.webp",5460,"f23783f5fa8c5e4da560f205279333c6a21c95a085f1c9ceda223cdb3cf9a005"],
   ["os/meituan-agent.js",27837,"a1fd2fb3478d24db8423aecba97c4e03d6e964deb5dfedf7d92552314134dd4c"],
-  ["os/pet.js",46823,"8f1c7906d86080394848b23fa505f0bfd6abd9c00b71ef41f9f386897aed5c4e"],
+  ["os/pet.js",3754,"2c740b35c08b409896b3b14389d434ed5f8f9f5144734d14c39b32dcaaf40ba6"],
   ["os/pinch-view.js",11840,"addbd8dda3e2bef5fc0921c0d3b91975fcf2a5db9bc506d048e7491f205ed491"],
   ["os/screen-chat.js",2996,"041455ac68fb97b9d7f065b553760f057898461734dd13f7617a437a61631d39"],
   ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
@@ -1091,6 +1097,27 @@ async function resolvePinnedFile(row,read,signal) {
   if (pair || signal.aborted || self.navigator?.onLine===false || self.navigator?.connection?.saveData) return pair;
   return pinnedFile(row,key=>fetch(key,{cache:"no-cache",credentials:"omit",redirect:"error",signal}),signal);
 }
+// 桌寵程式只在這台裝置已經用過時沿用。五個共用程式全部通過
+// 檢查才補新版的入口與繪製模組，不列舉或存取領養、角色、圖片資料。
+async function copyPetFiles(read,signal) {
+  if (VERSION!==STARTUP_VERSION || signal.aborted) return;
+  const parts=PUBLIC_COPIES.filter(row=>row[3]==="pet");
+  const launcher=STARTUP_COPIES.find(([name])=>name==="os/pet.js");
+  if (parts.length!==6 || !launcher) return;
+  const [entry,rig,...rest]=parts;
+  const first=await pinnedFile(rig,read,signal);
+  if (!first || signal.aborted) return;
+  const deps=await Promise.all(rest.map(row=>pinnedFile(row,read,signal)));
+  if (!deps.every(Boolean) || signal.aborted) return;
+  const [module,loader]=await Promise.all([entry,launcher].map(row=>resolvePinnedFile(row,read,signal)));
+  if (!module || !loader || signal.aborted) return;
+  const cache=await pagesCache();
+  for (const pair of [first,...deps,module]) {
+    if (signal.aborted) return;
+    await cache.put(...pair);
+  }
+  if (!signal.aborted) await (await shellCache()).put(...loader);
+}
 async function copyIfPresent(read,signal) {
   const images=PUBLIC_COPIES.filter(row=>!row[3]);
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
@@ -1176,7 +1203,7 @@ async function carryPublic(read,selected) {
   async function carry() {
     const signal=control.signal;
     if (await lowSpace() || signal.aborted) return;
-    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal)]);
+    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal),copyPetFiles(read,signal)]);
   }
   try { await Promise.race([carry(),expire]); }
   finally { clearTimeout(timer); }

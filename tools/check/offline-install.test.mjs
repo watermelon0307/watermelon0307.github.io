@@ -241,7 +241,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path.startsWith('os/classic/') || path==='os/models/anthropic.mjs'){
+    if(path.startsWith('os/classic/') || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
@@ -715,6 +715,38 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
+// Only a previously complete, verified pet engine can trigger migration.
+for (const scenario of ['complete','legacy','unused','missing','private','changed','wrong type','save data']) {
+  const t=fixture(scenario==='save data'?'save-data':'ok',webcrypto);
+  const parts=Array.from(t.required.PUBLIC_COPIES).filter(r=>r[3]==='pet').map(r=>r[0]);
+  const [view,rig,...deps]=parts;
+  assert.equal(view,'os/pet-desktop.mjs');
+  assert.equal(rig,'os/pet-rig.js');
+  assert.equal(deps.length,4);
+  if(scenario==='complete'){
+    for(const path of ['os/pet.js',view]) t.stores.get(t.previous).set(scope+path,resource(path,bytesOf(path)));
+  }
+  if(scenario!=='unused') for(const path of [rig,...deps]){
+    if(scenario==='missing' && path===deps[0]) continue;
+    const headers=scenario==='private'?{'cache-control':'private'}:scenario==='wrong type'?{'content-type':'text/html'}:{};
+    const bytes=bytesOf(path);
+    if(scenario==='changed' && path===deps[2]) bytes[0]^=1;
+    t.stores.get(ordinary).set(scope+path,resource(path,bytes,headers));
+  }
+  if (scenario==='save data') {
+    await assert.rejects(t.dispatch('install'),/Offline update deferred/);
+    assert.ok(t.stores.has(t.previous));
+  } else await t.dispatch('install');
+  const migrated=['complete','legacy'].includes(scenario);
+  const actual=t.stores.get(pages)||new Map();
+  assert.deepEqual(t.network.filter(p=>p.startsWith('os/pet')).sort(),scenario==='legacy'?[view,'os/pet.js'].sort():[]);
+  assert.equal(actual.size,migrated?parts.length:0);
+  if(migrated){
+    for(const path of parts)assert.deepEqual(Buffer.from(await actual.get(scope+path).arrayBuffer()),bytesOf(path));
+    assert.deepEqual(Buffer.from(await t.stores.get(current).get(scope+'os/pet.js').arrayBuffer()),bytesOf('os/pet.js'));
+  }
+  console.log('✓ optional pet carry',scenario);
+}
 for(const scenario of ['full group','entry missing','dependency missing','stale dependency','wrong format','crypto unavailable','storage full']){
   const t=fixture(scenario==='storage full'?'optional-write':'ok',scenario==='crypto unavailable'?null:webcrypto);
   const rows=Array.from(t.required.PUBLIC_COPIES);
@@ -722,7 +754,8 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   assert.equal(names.length,4);
   assert.equal(names.at(-1),w3);
   const walls=rows.filter(r=>r[0].startsWith('os/art/themes/')),rest=rows.filter(r=>!walls.includes(r));
-  assert.equal(rest.length,27);
+  assert.equal(rest.filter(row=>row[3]!=='pet').length,27);
+  assert.equal(rest.filter(row=>row[3]==='pet').length,6);
   assert.ok(rest.reduce((sum,r)=>sum+r[1],0)<2097152);
   assert.equal(walls.length,64);                    // 十六套 × 日夜 × 直橫：只沿用這台用過的
   assert.ok(walls.every(r=>r[1]<=120*1024));

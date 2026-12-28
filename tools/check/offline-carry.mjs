@@ -18,7 +18,9 @@ const paths=[
   ...['christmas','gothic','valentine'].map(name=>'os/dream-wall/'+name+'-live.webp'),
   // 十六套主題的桌布（日夜 × 直橫）：只有這台裝置用過的那幾張會沿用，不會替沒選過的主題下載
   ...walls,
-  ...graphics
+  ...graphics,
+  // 只保留用過且雜湊相符的公開桌寵程式，從不讀取領養紀錄或個人造型。
+  ...['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(file=>'os/pet-'+file)
 ];
 assert.equal(new Set(paths).size,paths.length);
 const lines=[];
@@ -30,6 +32,7 @@ for(const path of paths){
   const digest=createHash('sha256').update(body).digest('hex');
   const fields=[path,body.length,digest];
   if(graphics.includes(path))fields.push('weather');
+  if(path.startsWith('os/pet-'))fields.push('pet');
   lines.push('  '+JSON.stringify(fields));
 }
 assert.ok(total<2*1024*1024,'Optional carry-over exceeds 2 MiB');
