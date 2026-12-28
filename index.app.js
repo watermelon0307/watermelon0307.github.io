@@ -36112,7 +36112,7 @@ ${A.extraContext}` : "") + (ywIso ? "" : aRA(e, t, i, A)) + (c && !ywIso && !A.c
   try {
     dream?.start();
     if (r === "chat") {
-      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { contact:permit, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
+      const hA = A.crisis || !c ? 1 : await $mA(e, i.id).catch(() => 1), mA = new IRA(e, t.id, i.id, I, C, n.maxBubbles, { liveReply: !!(A.live && c && !A.crisis && !A.ywVisit && !permit), contact:permit, quoteFrom: H, typo: W, delayMult: hA, pm: ywSt, bubbleName: c && r === "chat" && !A.crisis && !A.ywVisit && !A.ywJoin ? i.name : "", join: A.ywJoin || null, ywVisit: A.ywVisit || null, gen: { m: String(f.model || "").slice(0, 60), p: String(f.name || "").slice(0, 30) } });
       let IA = "", ywHold = ywSt?.fit === "strict" && !A.crisis, ywTool = false;
       ywMA = mA, ywTailOf = () => IA;
       // 自動偵測（12/11）：沒照格式寫的思路、選項也認得出來（IRA.push）
@@ -37543,6 +37543,21 @@ class IRA {
     const n = Et(this.ctx, { conversationId: this.convId, sender: this.sender, kind: t, content: A, meta: i, turnId: this.turnId, variant: this.variant });
     return this.order.push(n.id), this.latest.set(n.id, n), n;
   }
+  // A later fragment can retract a draft (ywSkip). Keep the original
+  // look-ahead while the stream is open, then release the first line as
+  // soon as the final fragment and options have gone through the filters.
+  waitFirst(ms) {
+    if (this.inputDone || !ms) return;
+    return new Promise(resolve => {
+      const release = () => {
+        clearTimeout(timer);
+        this.releaseFirst = null;
+        resolve();
+      };
+      const timer = setTimeout(release, ms);
+      this.releaseFirst = release;
+    });
+  }
   push(A) {
     // 串門：模型想結束時另起一行寫 [[完]]——記下來、從這一行拿掉（只剩記號就整行不送）
     if (this.style.ywVisit) {
@@ -37627,9 +37642,11 @@ class IRA {
       if (this.ywSkip?.has(n) || this.style.contact && !this.style.contact.current()) return;
       // 打字的停頓（12/11）：第一則不用再等（等 AI 回的時間就是在打字）；後面幾則從上一則出現時開始算，等 AI 寫的時間也算進去
       const ywFull = AnA(ob(t, i.typingMsPerChar, i.typingMinMs, i.typingMaxMs), this.style.delayMult ?? 1, i.moodDelay.maxMs), ywGone = this.ywLast ? Date.now() - this.ywLast : 0;
-      this.style.ywVisit || this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true }), await eQ.wait(n === 0 && !this.ywLast ? Math.min(ywFull, 250) : Math.max(0, ywFull - ywGone));
-      this.ywLast = Date.now();
+      this.style.ywVisit || this.ctx.bus.publish({ type: "typing", conversationId: this.convId, sender: this.sender, on: true });
+      if (this.style.liveReply && !this.ywLast) await this.waitFirst(Math.min(ywFull, 250));
+      else await eQ.wait(n === 0 && !this.ywLast ? Math.min(ywFull, 250) : Math.max(0, ywFull - ywGone));
       if (this.ywSkip?.has(n) || this.style.contact && !this.style.contact.current()) return;
+      this.ywLast = Date.now();
       const s = {};
       if (n === 0 && this.style.quoteFrom?.length) {
         const g = hhA(t, this.style.quoteFrom);
@@ -37697,7 +37714,11 @@ class IRA {
     }
   }
   async drain() {
-    return this.ywOB && this.ywOptFlush(), await this.chain, this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
+    if (this.ywOB) this.ywOptFlush();
+    this.inputDone = true;
+    this.releaseFirst?.();
+    await this.chain;
+    return this.order.map((A) => this.latest.get(A)).filter((A) => A.kind !== "tool" && A.kind !== "thinking");
   }
 }
 async function inA(e, A, t, i, n, s) {
