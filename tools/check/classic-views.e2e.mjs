@@ -67,7 +67,7 @@ const groups={
 const titles=[
   '建立角色','編輯角色','青杉 的事件簿','建立群聊','從聊天記錄匯入','青杉 的日記','青杉 的性格','世界書',
   '日常','手帳','監督計畫','經期照顧','摘句本','一起養花','健身','背單詞','衣櫥','待辦',
-  '我的我','裝扮空間','玻璃實驗室','AI 與語音','選一家 AI','關於與安全','100%','桌面小組件','桌面小組件'
+  '我的我','裝扮空間','玻璃實驗室','AI 與語音','選一家 AI','關於與安全',null,'桌面小組件','桌面小組件'
 ]
 page.on('pageerror',e=>errors.push(e.name))
 const go=route=>page.evaluate(route=>{location.hash='#'+route},route)
@@ -75,7 +75,14 @@ const retry=()=>page.locator('#root .yw-view-state button').first().click()
 const matches=async (url,label)=>{
   await page.waitForFunction(([route,word])=>{
     const root=document.querySelector('#root>.app')
-    return location.hash===route && root?.textContent.includes(word) && !root.querySelector('.yw-view-state')
+    if (location.hash!==route || !root || root.querySelector('.yw-view-state')) return false
+    if (word!==null) return root.textContent.includes(word)
+    // The battery follows the role's day. Compare the actual response for
+    // this render, including at a minute boundary or during overnight charging.
+    const value=window.phoneReading
+    const battery=root.querySelector('.ph-batt')
+    return Number.isInteger(value) && value>=0 && value<=100 &&
+      battery?.textContent===value+'%' && battery.getAttribute('aria-label')==='電量 '+value+'%'
   },['#'+url,label])
 }
 await page.addInitScript(()=>{
@@ -117,6 +124,15 @@ try {
     return data.characters.find(c=>c.name==='青杉')?.id
   })
   assert.ok(id)
+  await page.evaluate(id=>{
+    const fetchLocal=window.fetch
+    window.fetch=async function(input,init){
+      const r=await fetchLocal.call(this,input,init)
+      if(new URL(input.url||input,location.href).pathname==='/api/characters/'+encodeURIComponent(id)+'/phone' && r.ok)
+        window.phoneReading=(await r.clone().json()).battery
+      return r
+    }
+  },id)
   let i=0
   for(const paths of Object.values(groups)){
     for(const p of paths){

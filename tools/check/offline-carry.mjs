@@ -51,7 +51,7 @@ const startup=[
   'yw-audio.js', 'yw-call-avatar.js', 'yw-call-l2d.css', 'yw-call-l2d.js',
   'yw-call-monitor.css', 'yw-call-monitor.js', 'yw-call-turn.js', 'yw-say.js',
   'yw-sing.css', 'yw-sing.js', 'yw-singlab-api.js', 'yw-stt.js',
-  'yw-voice-api.js', 'yw-voice-form.js', 'yw-voice-out.js',
+  'yw-voice-api.js', 'yw-voice-out.js',
 
   'os/fonts/cormorant-garamond-300.woff2', 'os/fonts/cormorant-garamond-400.woff2', 'os/fonts/jost-300.woff2', 'os/fonts/jost-400.woff2',
   'os/fonts/jost-500.woff2',

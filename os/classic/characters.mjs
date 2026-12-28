@@ -135,15 +135,157 @@ export function create({A5A, CS, Ci, Ct, DJA, Db, EM, Ft, Gb, H8, Hi, HjA, IT, I
       C.key === "Enter" && !C.nativeEvent.isComposing && (C.preventDefault(), I());
     } }), o.jsx("button", { type: "button", className: "btn sm", onClick: I, disabled: g || !a.trim(), children: "加入" })] })] });
   }
-  function _8() {
-    const { id: e } = Zo(), A = Ct(), t = Lt((gA) => gA.boot), i = !!e, [n, s] = M.useState(""), [a, r] = M.useState(null), [g, I] = M.useState(false), [C, B] = M.useState(0), [c, E] = M.useState(H8), [d, f] = M.useState(""), [m, p] = M.useState(false), [y, S] = M.useState(null), [b, L] = M.useState(false), [x, J] = M.useState("custom"), [R, Y] = M.useState(""), [O, P] = M.useState(null), [z, q] = M.useState(""), [H, W] = M.useState("");
+  const LANGS = [["zh-TW","中文（台灣）"],["zh-CN","中文（普通話）"],["zh-HK","中文（廣東話）"],["ja","日本語"],["en","English"],["ko","한국어"]];
+  const PREVIEWS = {"zh-TW":"早安，今天會是怎樣的一天呢。","zh-CN":"早安，今天会是怎样的一天呢。","zh-HK":"早晨，今日會係點嘅一日呢。","ja":"おはよう。今日はどんな一日になるかな。","en":"Good morning. I wonder what today will bring.","ko":"좋은 아침이에요. 오늘은 어떤 하루가 될까요."};
+  const SLIDERS = [["stability","穩定度",.45],["similarity","相似度",.8],["style","表現力",.2]];   // 預設跟後端一樣（中文對話念起來比較自然的一組）
+  // Keep frequent slider events inside the small panel. Only an explicit
+  // save reads these changes. Never attach them to an unrelated request.
+  const VoiceDetails = M.memo(function VoiceDetails({voice, edits}) {
+    const [changes, setChanges] = M.useState(edits.current);
+    const [state, setState] = M.useState("");
+    const speaking = M.useRef(null);
+    const values = { ...voice, ...changes };
+    const language = values.language || "zh-TW";
+    const sample = PREVIEWS[language] || PREVIEWS["zh-TW"];
+    function update(key, value) {
+      edits.current = { ...edits.current, [key]: value };
+      setChanges(edits.current);
+    }
+    function stop() {
+      if (!speaking.current) return;
+      speaking.current.onend = speaking.current.onerror = null;
+      speaking.current = null;
+      window.speechSynthesis?.cancel();
+    }
     M.useEffect(() => {
-      e && oA.get(`/api/characters/${e}`).then((gA) => {
-        s(gA.name), r(gA.avatar), J(gA.kind), I(gA.kind === "memorial"), E({ ...H8, ...gA.data });
-      });
-    }, [e]), M.useEffect(() => {
-      location.hash === "#active" && setTimeout(() => document.getElementById("active")?.scrollIntoView({ behavior: "smooth" }), 300);
+      function hide() {
+        if (document.hidden && speaking.current) { stop(); setState(""); }
+      }
+      document.addEventListener("visibilitychange", hide);
+      return () => {
+        document.removeEventListener("visibilitychange", hide);
+        stop();
+      };
     }, []);
+    function play() {
+      if (speaking.current) { stop(); setState(""); return; }
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance)
+        return setState("此瀏覽器不支援朗讀");
+      try {
+        const u = new SpeechSynthesisUtterance(values.previewText?.trim() || sample);
+        u.lang = language;
+        if (window.YWSay?.fit) window.YWSay.fit(u);
+        else {
+          const match = speechSynthesis.getVoices().find(v =>
+            v.lang?.toLowerCase().split("-")[0] === language.split("-")[0]);
+          if (match) u.voice = match;
+        }
+        speechSynthesis.cancel();
+        speaking.current = u;
+        setState("停止試聽");
+        u.onend = u.onerror = event => {
+          if (speaking.current !== u) return;
+          speaking.current = null;
+          setState(event.type === "error" ? "無法朗讀，點此重試" : "");
+        };
+        speechSynthesis.speak(u);
+      } catch {
+        stop();
+        setState("無法朗讀，點此重試");
+      }
+    }
+    return o.jsxs("section", { className:"ywvf-card", "data-ywvf":"", "aria-label":"語言與音色細節", children:[
+      o.jsxs("div", { className:"ywvf-title", children:["語言與音色細節", o.jsx("small",{children:"選填，隨角色一起儲存"})] }),
+      o.jsxs("label", { className:"ywvf-row", children:[
+        o.jsx("span",{children:"語言（試聽與通話朗讀使用）"}),
+        o.jsx("select",{ "data-ywvf-lang":"", value:language, onChange:e=>update("language",e.target.value),
+          children:LANGS.map(([key,title])=>o.jsx("option",{value:key,children:title},key)) })
+      ] }),
+      o.jsxs("label", { className:"ywvf-row", children:[
+        o.jsx("span",{children:"音色名稱（備註）"}),
+        o.jsx("input",{type:"text","data-ywvf-name":"",value:values.voiceName || "",placeholder:"例如清亮、沉穩",
+          onChange:e=>update("voiceName",e.target.value)})
+      ] }),
+      o.jsx("div",{className:"ywvf-sliders",children:SLIDERS.map(([key,title,initial])=>{
+        const value=Number.isFinite(values[key])?values[key]:initial;
+        return o.jsxs("label",{children:[title,
+          o.jsx("input",{type:"range",min:0,max:1,step:0.05,value,"data-ywvf-slider":key,
+            onChange:e=>update(key,Number(e.target.value))}),
+          o.jsx("b",{"data-ywvf-out":key,children:value.toFixed(2)})
+        ]},key);
+      })}),
+      o.jsxs("label",{className:"ywvf-row",children:[
+        o.jsx("span",{children:"試聽台詞"}),
+        o.jsx("input",{type:"text","data-ywvf-preview":"",value:values.previewText || "",placeholder:sample,
+          onChange:e=>update("previewText",e.target.value)})
+      ]}),
+      o.jsx("div",{className:"ywvf-row",children:o.jsx("button",{
+        type:"button",className:"ywvf-preview-btn","data-ywvf-test":"",onClick:play,children:state||"用瀏覽器語音試聽"
+      })})
+    ]});
+  });
+  function editorData(data, edits) {
+    const changed = { ...edits };
+    for (const key of ["voiceName","previewText"]) {
+      if (typeof changed[key]==="string") changed[key]=changed[key].trim();
+    }
+    return { ...data, voice:{ ...data.voice, ...changed } };
+  }
+  // Use the normalized initial form as the baseline. For changed fields,
+  // compare against the original record, including the role's creation time.
+  function editorPatch(original, loaded, next) {
+    const patch={data:{}}, before={id:original.id, createdAt:original.createdAt, data:{}};
+    for (const key of ["name","avatar","kind"]) {
+      if (loaded[key] === next[key]) continue;
+      patch[key]=next[key];
+      before[key]=original[key];
+    }
+    for (const [key,value] of Object.entries(next.data)) {
+      if (value === undefined || JSON.stringify(loaded.data[key]) === JSON.stringify(value)) continue;
+      patch.data[key]=value;
+      before.data[key]=original.data[key];
+    }
+    return {patch,before};
+  }
+  function _8() {
+    const {id}=Zo();
+    return o.jsx(CharacterEditor,{id},id ? "edit/"+id : "new");
+  }
+  function CharacterEditor({id:e}) {
+    const [scope] = M.useState(() => oA.editScope?.());
+    const [load, setLoad] = M.useState(e ? "loading" : "ready");
+    const [retry, setRetry] = M.useState(0);
+    const alive = M.useRef(false), saving = M.useRef(false);
+    const original = M.useRef(null), baseline = M.useRef(null), edits = M.useRef({});
+    const conversation = M.useRef(""), uploaded = M.useRef(null);
+    const current = () => alive.current && scope && scope === oA.editScope?.();
+    const A = Ct(), t = Lt((gA) => gA.boot), i = !!e, [n, s] = M.useState(""), [a, r] = M.useState(null), [g, I] = M.useState(false), [C, B] = M.useState(0), [c, E] = M.useState(H8), [d, f] = M.useState(""), [m, p] = M.useState(false), [y, S] = M.useState(null), [b, L] = M.useState(false), [x, J] = M.useState("custom"), [R, Y] = M.useState(""), [O, P] = M.useState(null), [z, q] = M.useState(""), [H, W] = M.useState("");
+    M.useEffect(() => {
+      const controller = new AbortController();
+      alive.current = true;
+      if (e && scope) {
+        setLoad("loading");
+        oA.read("/api/characters/"+encodeURIComponent(e)+"?view=editor", controller.signal).then(result => {
+          if (controller.signal.aborted) return;
+          const role = result.character;
+          if (!current() || result.scope !== scope || role?.id !== e || !role.data)
+            throw Error("存檔已切換，請重新開啟角色編輯器");
+          const data = { ...H8, ...role.data };
+          original.current = role;
+          baseline.current = {name:role.name.trim(), avatar:role.avatar, kind:role.kind, data:o5A(data)};
+          s(role.name); r(role.avatar); J(role.kind); I(role.kind === "memorial"); E(data);
+          setLoad("ready");
+        }).catch(error => {
+          if (!controller.signal.aborted) { W(error.message); setLoad("failed"); }
+        });
+      }
+      return () => { alive.current=false; controller.abort(); };
+    }, [e, scope, retry]);
+    M.useEffect(() => {
+      if (load !== "ready" || location.hash !== "#active") return;
+      const timer=setTimeout(() => document.getElementById("active")?.scrollIntoView({ behavior:"smooth" }),300);
+      return () => clearTimeout(timer);
+    }, [load]);
     const _ = (gA, YA) => E((eA) => ({ ...eA, [gA]: YA })), nA = { ...iJ, ...c.alive ?? {} }, rA = (gA, YA) => E((eA) => ({ ...eA, personality: { ...eA.personality, [gA]: YA } })), CA = (gA) => E((YA) => ({ ...YA, speech: { ...YA.speech, ...gA } })), BA = (gA) => E((YA) => ({ ...YA, voice: { ...YA.voice, ...gA } })), hA = (gA) => E((YA) => ({ ...YA, growth: { ...YA.growth, enabled: YA.growth?.enabled ?? true, ...gA } })), mA = (gA) => E((YA) => ({ ...YA, emotion: { ...YA.emotion, ...gA } })), IA = (gA) => E((YA) => ({ ...YA, tags: { core: YA.tags?.core ?? [], contrast: YA.tags?.contrast ?? "", ...gA } })), V = (gA) => E((YA) => ({ ...YA, economy: { incomeTier: YA.economy?.incomeTier ?? "", spending: YA.economy?.spending ?? "", ...gA } })), EA = async (gA) => {
       if (!O) {
         P(gA ?? "all"), q("");
@@ -168,29 +310,72 @@ export function create({A5A, CS, Ci, Ct, DJA, Db, EM, Ft, Gb, H8, Hi, HjA, IT, I
       const eA = await oA.upload("/api/upload", YA);
       r(eA.url);
     }, te = async () => {
+      if (saving.current || load !== "ready") return;
       if (!n.trim()) return _A.toast({ title: "還差一步", body: "請幫 TA 取個名字" });
       const gA = x === "official" ? "official" : g ? "memorial" : "custom", YA = (c.birthday?.trim() && !OD(c.birthday) ? "生日請用「月-日」的格式，例如 03-14；不想填就留空。" : null) ?? _E({ age: c.age, relation: c.relation, growth: c.growth, kind: gA });
       if (YA) return W(YA), _A.toast({ title: "還不能儲存", body: YA });
-      W(""), p(true);
+      if (!current()) return W("存檔已切換，請重新開啟角色編輯器");
+      if (y && !b) return W("請先勾選聲音使用確認");
+      W(""); p(true); saving.current=true;
+      let phase="profile";
       try {
-        let eA = e;
-        const k = o5A(c);
-        if (!ywReviewCharacter(k)) { p(false); return; }
-        if (i ? await oA.put(`/api/characters/${e}`, { name: n.trim(), avatar: a, data: k, kind: gA }) : eA = (await oA.post("/api/characters", { name: n.trim(), avatar: a, kind: gA, data: k })).character.id, y && eA) {
-          if (!b) throw new Error("請先勾選聲音使用確認");
-          const v = new FormData();
-          v.append("file", y), v.append("provider", t.tts.elevenlabs ? "elevenlabs" : "fish"), v.append("consent", "true"), await oA.upload(`/api/characters/${eA}/voice-clone`, v);
+        const k = o5A(editorData(c, edits.current));
+        if (!ywReviewCharacter(k)) return;
+        const next = {name:n.trim(), avatar:a, kind:gA, data:k};
+        let role = original.current;
+        if (role) {
+          const changes=editorPatch(role,baseline.current,next);
+          role=await oA.put("/api/characters/"+encodeURIComponent(role.id)+"?view=editor",{scope,...changes});
+        } else {
+          const result=await oA.post("/api/characters?view=editor",{...next,scope});
+          role=result.character;
+          conversation.current=result.conversationId;
         }
-        await _A.refreshLists(), A(i ? `/character/${eA}` : `/chat/${(_A.get().boot?.conversations.find((v) => v.type === "direct" && v.members[0] === eA) ?? { id: "" }).id}`, { replace: true });
-      } catch (eA) {
-        W(eA.message), _A.toast({ title: "沒有存成功", body: eA.message });
+        // A later refresh or optional file transfer may fail. Reuse the
+        // committed character on retry instead of creating another one.
+        original.current=role;
+        baseline.current=next;
+        if (!current()) return;
+        const eA=role.id;
+        if (y && uploaded.current !== y) {
+          phase="file";
+          const v = new FormData();
+          v.append("file", y);
+          v.append("provider", t.tts.elevenlabs ? "elevenlabs" : "fish");
+          v.append("consent", "true");
+          await oA.upload("/api/characters/"+encodeURIComponent(eA)+"/voice-clone", v);
+          uploaded.current=y;
+          if (!current()) return;
+        }
+        phase="refresh";
+        await _A.refreshLists();
+        if (!current()) return;
+        const room=conversation.current || _A.get().boot?.conversations.find(v=>v.type==="direct" && v.members[0]===eA)?.id;
+        A(i || !room ? "/character/"+encodeURIComponent(eA) : "/chat/"+encodeURIComponent(room), {replace:true});
+      } catch (error) {
+        if (!alive.current) return;
+        const title=phase==="profile" ? "尚未儲存" : phase==="file" ? "角色已儲存，音檔上傳失敗" : "角色已儲存，清單未更新";
+        W(title+"。"+error.message);
+        _A.toast({title,body:error.message});
+      } finally {
+        saving.current=false;
+        if (alive.current) p(false);
       }
-      p(false);
     }, vA = () => {
-      const gA = { id: e ?? "preview", kind: "custom", name: n, avatar: a, data: c, wallet: 0, pinned: false, createdAt: 0 };
+      const gA = { id: e ?? "preview", kind: "custom", name: n, avatar: a, data: editorData(c, edits.current), wallet: 0, pinned: false, createdAt: 0 };
       kb(c.opening || `嗨，我是${n || "你的新朋友"}。今天過得怎麼樣？`, gA);
     }, Ae = t.tts.elevenlabs || t.tts.fish, Fe = ATA(), VA = c.activeness ?? c.personality.clingy, DA = c.growth?.enabled !== false, FA = !c.emotion?.off, ne = nJ(c.birthday ?? ""), se = !!c.birthday?.trim() && !OD(c.birthday), pe = [0, 1, 2].map((gA) => c.tags?.core?.[gA] ?? ""), de = c.secrets ?? [], Me = c.neverDo ?? [], Te = t.llm.provider === "mock", yA = _E({ age: c.age, relation: c.relation, growth: c.growth, kind: x === "official" ? "official" : g ? "memorial" : "custom" });
-    return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: i ? "編輯角色" : "建立角色", right: o.jsx("button", { className: "btn primary sm", onClick: te, disabled: m, children: m ? "儲存中…" : "完成" }) }), o.jsxs("div", { className: "page-pad", children: [o.jsxs("div", { className: "center", style: { margin: "18px 0 8px" }, children: [o.jsxs("label", { style: { display: "inline-block", position: "relative", cursor: "pointer" }, children: [o.jsx(go, { src: a, name: n || "?", size: 92, frame: c.frame, frameFit: c.frameFit }), o.jsx("span", { className: "icon-btn accent", style: { position: "absolute", right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16 }, children: o.jsx(Db, { size: 16 }) }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, onChange: (gA) => gA.target.files?.[0] && xA(gA.target.files[0]) })] }), a && o.jsx("div", { children: o.jsxs("button", { className: "btn ghost sm", onClick: () => r(t5A(e)), children: [o.jsx(Mb, { size: 13 }), " 用回默認"] }) })] }), o.jsxs("div", { className: "cover-pick", children: [o.jsxs("label", { className: `cover-thumb ${dA ? "" : c.cover ?? "bg-dusk"}`, style: dA ? { backgroundImage: `url(${c.cover})` } : void 0, children: [o.jsxs("span", { className: "cover-cta", children: [o.jsx(Db, { size: 15 }), " ", dA ? "換背景圖" : "上傳主頁背景圖"] }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, onChange: (gA) => gA.target.files?.[0] && aA(gA.target.files[0]) })] }), dA && o.jsxs("button", { className: "btn ghost sm", onClick: () => _("cover", void 0), children: [o.jsx(Mb, { size: 13 }), " 拿掉背景圖"] })] }), o.jsxs("div", { className: "card ve-gen", children: [o.jsxs("h3", { children: [o.jsx(Jn, { size: 16, "aria-hidden": "true" }), " 一句話生成"] }), o.jsxs("div", { className: "ve-gen-row", children: [o.jsx("input", { className: "input", value: R, maxLength: 500, "aria-label": "用一句話描述 TA", placeholder: "例：嘴硬心軟的咖啡店老闆，是我的大學學長", onChange: (gA) => Y(gA.target.value), onKeyDown: (gA) => {
+    if (!scope || load !== "ready") {
+      const loading=scope && load === "loading";
+      return o.jsxs("div",{className:"page no-tab",children:[
+        o.jsx(ai,{title:i?"編輯角色":"建立角色"}),
+        o.jsxs("section",{className:"card",role:loading?"status":"alert","aria-busy":!!loading,children:[
+          o.jsx("p",{children:loading?"正在讀取角色…":H||"請重新開啟餘溫，再編輯角色。"}),
+          scope && !loading && o.jsx("button",{type:"button",className:"btn primary",onClick:()=>setRetry(v=>v+1),children:"重新讀取"})
+        ]})
+      ]});
+    }
+    return o.jsxs("div", { className: "page no-tab", children: [o.jsx(ai, { title: i ? "編輯角色" : "建立角色", right: o.jsx("button", { className: "btn primary sm", onClick: te, disabled: m, children: m ? "儲存中…" : "完成" }) }), o.jsxs("div", { className: "page-pad", inert: m, "aria-busy": m, children: [o.jsxs("div", { className: "center", style: { margin: "18px 0 8px" }, children: [o.jsxs("label", { style: { display: "inline-block", position: "relative", cursor: "pointer" }, children: [o.jsx(go, { src: a, name: n || "?", size: 92, frame: c.frame, frameFit: c.frameFit }), o.jsx("span", { className: "icon-btn accent", style: { position: "absolute", right: -4, bottom: -4, width: 32, height: 32, borderRadius: 16 }, children: o.jsx(Db, { size: 16 }) }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, onChange: (gA) => gA.target.files?.[0] && xA(gA.target.files[0]) })] }), a && o.jsx("div", { children: o.jsxs("button", { className: "btn ghost sm", onClick: () => r(t5A(e)), children: [o.jsx(Mb, { size: 13 }), " 用回默認"] }) })] }), o.jsxs("div", { className: "cover-pick", children: [o.jsxs("label", { className: `cover-thumb ${dA ? "" : c.cover ?? "bg-dusk"}`, style: dA ? { backgroundImage: `url(${c.cover})` } : void 0, children: [o.jsxs("span", { className: "cover-cta", children: [o.jsx(Db, { size: 15 }), " ", dA ? "換背景圖" : "上傳主頁背景圖"] }), o.jsx("input", { type: "file", accept: "image/*", hidden: true, onChange: (gA) => gA.target.files?.[0] && aA(gA.target.files[0]) })] }), dA && o.jsxs("button", { className: "btn ghost sm", onClick: () => _("cover", void 0), children: [o.jsx(Mb, { size: 13 }), " 拿掉背景圖"] })] }), o.jsxs("div", { className: "card ve-gen", children: [o.jsxs("h3", { children: [o.jsx(Jn, { size: 16, "aria-hidden": "true" }), " 一句話生成"] }), o.jsxs("div", { className: "ve-gen-row", children: [o.jsx("input", { className: "input", value: R, maxLength: 500, "aria-label": "用一句話描述 TA", placeholder: "例：嘴硬心軟的咖啡店老闆，是我的大學學長", onChange: (gA) => Y(gA.target.value), onKeyDown: (gA) => {
       gA.key === "Enter" && !gA.nativeEvent.isComposing && (gA.preventDefault(), EA());
     } }), o.jsx("button", { type: "button", className: "btn primary", onClick: () => {
       EA();
@@ -204,7 +389,7 @@ export function create({A5A, CS, Ci, Ct, DJA, Db, EM, Ft, Gb, H8, Hi, HjA, IT, I
       return o.jsxs("div", { className: "ve-secret", children: [o.jsxs("div", { className: "ve-line", style: { marginBottom: 8 }, children: [o.jsx("input", { className: "input", value: gA.name, maxLength: 20, "aria-label": `第 ${YA + 1} 位的名字`, placeholder: "名字", onChange: (k) => eA({ name: k.target.value }) }), o.jsx("input", { className: "input", value: gA.role, maxLength: 20, "aria-label": `第 ${YA + 1} 位和 TA 的關係`, placeholder: "和 TA 的關係", onChange: (k) => eA({ role: k.target.value }) }), o.jsx("button", { type: "button", className: "icon-btn", "aria-label": `移除第 ${YA + 1} 位`, onClick: () => _("circle", (c.circle ?? []).filter((k, v) => v !== YA)), children: o.jsx(rn, { size: 16 }) })] }), !gA.role.trim() && o.jsx("div", { style: { display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 8 }, children: ["媽媽", "爸爸", "最好的朋友", "同事", "室友", "前任"].map((k) => o.jsx("button", { type: "button", className: "btn sm", onClick: () => eA({ role: k }), children: k }, k)) }), o.jsx("input", { className: "input", value: gA.personaLine, maxLength: 80, "aria-label": `第 ${YA + 1} 位是怎樣的人`, placeholder: "一句話：這個人怎樣、和 TA 怎麼相處", onChange: (k) => eA({ personaLine: k.target.value }) })] }, YA);
     }), (c.circle ?? []).length < 6 && o.jsxs("button", { type: "button", className: "btn sm", style: { marginTop: (c.circle ?? []).length ? 10 : 0 }, onClick: () => _("circle", [...c.circle ?? [], { name: "", role: "", personaLine: "" }]), children: [o.jsx(ks, { size: 14 }), " 新增一位"] })] }), o.jsxs(wo, { title: "作息", status: c.routine ? `${c.routine.wake} 起床・${c.routine.sleep} 睡覺` : "照行程自動安排", children: [o.jsxs("div", { className: "ve-row", children: [o.jsxs("div", { className: "grow", children: ["固定作息", o.jsx("div", { className: "small muted", children: "開啟後 TA 每天的行程會照這五個時間排；關掉就依職業自動安排。" })] }), cA("routine", "作息"), o.jsx(Ci, { on: !!c.routine, onChange: (gA) => _("routine", gA ? { ..._w } : void 0), label: "固定作息" })] }), c.routine && o.jsx("div", { className: "ve-routine", children: c7.map((gA) => o.jsxs("label", { className: "field", children: [o.jsx("span", { children: gA.label }), o.jsx("input", { className: "input", type: "time", value: c.routine?.[gA.key] ?? _w[gA.key], onChange: (YA) => _("routine", { ..._w, ...c.routine, [gA.key]: YA.target.value || _w[gA.key] }) })] }, gA.key)) })] }), o.jsxs(wo, { title: "絕不會做的事", status: Me.filter((gA) => gA.trim()).length ? `${Me.filter((gA) => gA.trim()).length} 條` : "", children: [o.jsxs("div", { className: "ve-head", children: [o.jsxs("p", { className: "ve-note", children: ["最多 ", Za.neverDo, " 條。不管關係多親、你怎麼要求，TA 都不會做的事，每次回覆都會遵守。"] }), cA("neverDo", "絕不會做的事")] }), Me.map((gA, YA) => o.jsxs("div", { className: "ve-line", children: [o.jsx("input", { className: "input", value: gA, maxLength: 80, "aria-label": `絕不會做的事 ${YA + 1}`, placeholder: "例：不會說謊哄人開心", onChange: (eA) => _("neverDo", Me.map((k, v) => v === YA ? eA.target.value : k)) }), o.jsx("button", { type: "button", className: "icon-btn", "aria-label": `移除第 ${YA + 1} 條`, onClick: () => _("neverDo", Me.filter((eA, k) => k !== YA)), children: o.jsx(rn, { size: 16 }) })] }, YA)), Me.length < Za.neverDo && o.jsxs("button", { type: "button", className: "btn sm", onClick: () => _("neverDo", [...Me, ""]), children: [o.jsx(ks, { size: 14 }), " 新增一條"] })] }), o.jsxs(wo, { title: "經濟狀況", status: c.economy?.incomeTier?.trim() ?? "", children: [o.jsxs("div", { className: "ve-head", children: [o.jsx("p", { className: "ve-note", children: "會影響 TA 請客、送禮、花錢時的反應。" }), cA("economy", "經濟狀況")] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "收入狀況" }), o.jsx("input", { className: "input", value: c.economy?.incomeTier ?? "", maxLength: 20, placeholder: "例：學生、小康、勉強打平、很有錢", onChange: (gA) => V({ incomeTier: gA.target.value }) })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "花錢習慣" }), o.jsx("input", { className: "input", value: c.economy?.spending ?? "", maxLength: 60, placeholder: "例：對自己很省，對喜歡的人很大方", onChange: (gA) => V({ spending: gA.target.value }) })] })] }), o.jsxs("div", { className: "section-title ve-title", children: ["五維人格", cA("personality", "五維人格")] }), o.jsxs("div", { className: "card", children: [o.jsx("div", { className: "chips", style: { marginBottom: 14 }, children: e5A.map((gA) => o.jsx("button", { className: "chip", onClick: () => E((YA) => ({ ...YA, personality: gA.p, speech: { ...YA.speech, length: gA.length } })), children: gA.name }, gA.name)) }), A5A.map((gA) => o.jsxs("div", { children: [o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: gA.label }), o.jsx("input", { className: "slider", type: "range", min: 0, max: 100, value: c.personality[gA.key], onChange: (YA) => rA(gA.key, Number(YA.target.value)), "aria-label": gA.label }), o.jsx("span", { className: "val", children: c.personality[gA.key] })] }), o.jsxs("div", { className: "slider-hint row", style: { justifyContent: "space-between" }, children: [o.jsx("span", { style: { fontWeight: c.personality[gA.key] <= 35 ? 600 : 400 }, children: gA.lo }), o.jsx("span", { style: { fontWeight: c.personality[gA.key] >= 65 ? 600 : 400 }, children: gA.hi })] })] }, gA.key))] }), o.jsxs("div", { className: "section-title ve-title", children: ["說話方式", cA("speech", "說話方式")] }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "口頭禪" }), o.jsx("div", { className: "chips", style: { marginBottom: 8 }, children: c.speech.catchphrases.map((gA) => o.jsxs("button", { className: "chip on", onClick: () => CA({ catchphrases: c.speech.catchphrases.filter((YA) => YA !== gA) }), children: [gA, " ", o.jsx(rn, { size: 12, className: "x" })] }, gA)) }), o.jsx("input", { className: "input", value: d, placeholder: "輸入後按 Enter 加入，例：好叭、哎呀、你說嘛", onChange: (gA) => f(gA.target.value), onKeyDown: (gA) => {
       gA.key === "Enter" && d.trim() && !gA.nativeEvent.isComposing && (gA.preventDefault(), CA({ catchphrases: [.../* @__PURE__ */ new Set([...c.speech.catchphrases, d.trim()])] }), f(""));
-    } })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "常用表情" }), o.jsx("input", { className: "input", value: c.speech.emojis.join(" "), onChange: (gA) => CA({ emojis: gA.target.value.split(/\s+/).filter(Boolean) }), placeholder: "例：🥺 😤 💕（留空＝幾乎不用）" })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "訊息長度" }), o.jsx(fs, { value: c.speech.length, onChange: (gA) => CA({ length: gA }), options: [{ value: "short", label: "短句連發" }, { value: "medium", label: "一兩句" }, { value: "long", label: "一大段" }] })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "TA 怎麼叫你" }), o.jsx("input", { className: "input", value: c.speech.callUser, onChange: (gA) => CA({ callUser: gA.target.value }), placeholder: t.user.nickname || "例：寶、笨蛋、小名" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "其他說話習慣" }), o.jsx("textarea", { className: "textarea", style: { minHeight: 64 }, value: c.speech.notes, onChange: (gA) => CA({ notes: gA.target.value }), placeholder: "例：不用句號、愛用波浪號～、生氣時只回「嗯」" })] })] }), o.jsx("div", { className: "section-title", children: "專屬聲線" }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "聲音來源" }), o.jsx(fs, { value: c.voice.provider, onChange: (gA) => BA({ provider: gA }), options: [{ value: "browser", label: "內建朗讀" }, ...t.tts.openai ? [{ value: "openai", label: "AI 音色" }] : [], ...t.tts.elevenlabs ? [{ value: "elevenlabs", label: "克隆聲音" }] : t.tts.fish ? [{ value: "fish", label: "克隆聲音" }] : []] })] }), c.voice.provider === "browser" && Fe.length > 0 && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "語音" }), o.jsxs("select", { className: "select", value: c.voice.browserVoice ?? "", onChange: (gA) => BA({ browserVoice: gA.target.value || void 0 }), children: [o.jsx("option", { value: "", children: "自動（中文）" }), Fe.map((gA) => o.jsx("option", { value: gA.name, children: gA.name }, gA.name))] })] }), c.voice.provider === "openai" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "音色" }), o.jsx("select", { className: "select", value: c.voice.voiceId ?? "alloy", onChange: (gA) => BA({ voiceId: gA.target.value }), children: ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"].map((gA) => o.jsx("option", { value: gA, children: gA[0].toUpperCase() + gA.slice(1) }, gA)) })] }), o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "語速" }), o.jsx("input", { className: "slider", type: "range", min: 0.6, max: 1.5, step: 0.05, value: c.voice.rate, onChange: (gA) => BA({ rate: Number(gA.target.value) }), "aria-label": "語速" }), o.jsx("span", { className: "val", children: c.voice.rate.toFixed(2) })] }), c.voice.provider === "browser" && o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "音高" }), o.jsx("input", { className: "slider", type: "range", min: 0.5, max: 1.6, step: 0.05, value: c.voice.pitch, onChange: (gA) => BA({ pitch: Number(gA.target.value) }), "aria-label": "音高" }), o.jsx("span", { className: "val", children: c.voice.pitch.toFixed(2) })] }), o.jsxs("button", { className: "btn sm", onClick: vA, children: [o.jsx(vQ, { size: 14 }), " 試聽"] }), Ae ? o.jsxs("div", { style: { marginTop: 16 }, children: [o.jsx("div", { className: "small muted", style: { marginBottom: 8 }, children: c.voice.clonedLabel ? "目前用的是用錄音做的聲音。" : "上傳 30 秒以上、清楚的說話錄音，可以克隆出 TA 的聲音。" }), o.jsx("input", { type: "file", accept: "audio/*,video/*", onChange: (gA) => S(gA.target.files?.[0] ?? null) }), y && o.jsxs("label", { className: "row small", style: { marginTop: 10, alignItems: "flex-start" }, children: [o.jsx("input", { type: "checkbox", checked: b, onChange: (gA) => L(gA.target.checked), style: { marginTop: 4 } }), o.jsx("span", { children: "我確認我有權使用這段聲音（是我自己、已取得本人同意，或是我已離世的家人／伴侶），只供我私人使用。" })] })] }) : o.jsx("p", { className: "small muted", style: { marginTop: 12 }, children: "想要更有活人感的聲音？在「我的 › AI 與語音」填入 ElevenLabs 或 Fish Audio 金鑰，就能上傳錄音克隆聲音。" })] }), o.jsxs("div", { className: "section-title ve-title", children: ["開場白", cA("opening", "開場白")] }), o.jsx("div", { className: "card", children: o.jsx("textarea", { className: "textarea", value: c.opening, onChange: (gA) => _("opening", gA.target.value), placeholder: `建立後 TA 傳給你的第一則訊息，換行＝分成幾則。
+    } })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "常用表情" }), o.jsx("input", { className: "input", value: c.speech.emojis.join(" "), onChange: (gA) => CA({ emojis: gA.target.value.split(/\s+/).filter(Boolean) }), placeholder: "例：🥺 😤 💕（留空＝幾乎不用）" })] }), o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "訊息長度" }), o.jsx(fs, { value: c.speech.length, onChange: (gA) => CA({ length: gA }), options: [{ value: "short", label: "短句連發" }, { value: "medium", label: "一兩句" }, { value: "long", label: "一大段" }] })] }), o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "TA 怎麼叫你" }), o.jsx("input", { className: "input", value: c.speech.callUser, onChange: (gA) => CA({ callUser: gA.target.value }), placeholder: t.user.nickname || "例：寶、笨蛋、小名" })] }), o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsx("span", { children: "其他說話習慣" }), o.jsx("textarea", { className: "textarea", style: { minHeight: 64 }, value: c.speech.notes, onChange: (gA) => CA({ notes: gA.target.value }), placeholder: "例：不用句號、愛用波浪號～、生氣時只回「嗯」" })] })] }), o.jsx("div", { className: "section-title", children: "專屬聲線" }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "field", children: [o.jsx("span", { children: "聲音來源" }), o.jsx(fs, { value: c.voice.provider, onChange: (gA) => BA({ provider: gA }), options: [{ value: "browser", label: "內建朗讀" }, ...t.tts.openai ? [{ value: "openai", label: "AI 音色" }] : [], ...t.tts.elevenlabs ? [{ value: "elevenlabs", label: "克隆聲音" }] : t.tts.fish ? [{ value: "fish", label: "克隆聲音" }] : []] })] }), c.voice.provider === "browser" && Fe.length > 0 && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "語音" }), o.jsxs("select", { className: "select", value: c.voice.browserVoice ?? "", onChange: (gA) => BA({ browserVoice: gA.target.value || void 0 }), children: [o.jsx("option", { value: "", children: "自動（中文）" }), Fe.map((gA) => o.jsx("option", { value: gA.name, children: gA.name }, gA.name))] })] }), c.voice.provider === "openai" && o.jsxs("label", { className: "field", children: [o.jsx("span", { children: "音色" }), o.jsx("select", { className: "select", value: c.voice.voiceId ?? "alloy", onChange: (gA) => BA({ voiceId: gA.target.value }), children: ["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse"].map((gA) => o.jsx("option", { value: gA, children: gA[0].toUpperCase() + gA.slice(1) }, gA)) })] }), o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "語速" }), o.jsx("input", { className: "slider", type: "range", min: 0.6, max: 1.5, step: 0.05, value: c.voice.rate, onChange: (gA) => BA({ rate: Number(gA.target.value) }), "aria-label": "語速" }), o.jsx("span", { className: "val", children: c.voice.rate.toFixed(2) })] }), c.voice.provider === "browser" && o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "音高" }), o.jsx("input", { className: "slider", type: "range", min: 0.5, max: 1.6, step: 0.05, value: c.voice.pitch, onChange: (gA) => BA({ pitch: Number(gA.target.value) }), "aria-label": "音高" }), o.jsx("span", { className: "val", children: c.voice.pitch.toFixed(2) })] }), o.jsxs("button", { className: "btn sm", onClick: vA, children: [o.jsx(vQ, { size: 14 }), " 試聽"] }), Ae ? o.jsxs("div", { style: { marginTop: 16 }, children: [o.jsx("div", { className: "small muted", style: { marginBottom: 8 }, children: c.voice.clonedLabel ? "目前用的是用錄音做的聲音。" : "上傳 30 秒以上、清楚的說話錄音，可以克隆出 TA 的聲音。" }), o.jsx("input", { type: "file", accept: "audio/*,video/*", onChange: (gA) => S(gA.target.files?.[0] ?? null) }), y && o.jsxs("label", { className: "row small", style: { marginTop: 10, alignItems: "flex-start" }, children: [o.jsx("input", { type: "checkbox", checked: b, onChange: (gA) => L(gA.target.checked), style: { marginTop: 4 } }), o.jsx("span", { children: "我確認我有權使用這段聲音（是我自己、已取得本人同意，或是我已離世的家人／伴侶），只供我私人使用。" })] })] }) : o.jsx("p", { className: "small muted", style: { marginTop: 12 }, children: "想要更有活人感的聲音？在「我的 › AI 與語音」填入 ElevenLabs 或 Fish Audio 金鑰，就能上傳錄音克隆聲音。" })] }), o.jsx(VoiceDetails, { voice:c.voice, edits }), o.jsxs("div", { className: "section-title ve-title", children: ["開場白", cA("opening", "開場白")] }), o.jsx("div", { className: "card", children: o.jsx("textarea", { className: "textarea", value: c.opening, onChange: (gA) => _("opening", gA.target.value), placeholder: `建立後 TA 傳給你的第一則訊息，換行＝分成幾則。
   例：你終於來了
   我等你好久了` }) }), o.jsx("div", { className: "section-title", id: "active", children: "主動找你" }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "slider-row", children: [o.jsx("span", { className: "lab", children: "主動度" }), o.jsx("input", { className: "slider", type: "range", min: 0, max: 100, value: VA, onChange: (gA) => _("activeness", Number(gA.target.value)), "aria-label": "主動度" }), o.jsx("span", { className: "val", children: VA })] }), o.jsxs("div", { className: "slider-hint", children: [vaA(VA), "；你沒回時會慢慢放緩，睡覺時段不打擾（叫醒、提醒除外）"] }), o.jsxs("div", { className: "row", style: { marginTop: 6 }, children: [o.jsxs("div", { className: "grow", children: ["主動找你", o.jsx("div", { className: "small muted", children: "想起什麼會自己來找你；早上醒了、晚上睡前可能來打招呼" })] }), o.jsx(Ci, { on: !c.proactiveOff, onChange: (gA) => _("proactiveOff", !gA), label: "主動找你" })] }), o.jsxs("div", { className: `ve-row${c.proactiveOff ? " off" : ""}`, style: { margin: "14px 0 0" }, children: [o.jsxs("div", { className: "grow", children: ["每天最多主動幾則", o.jsx("div", { className: "small muted", children: "選「預設」用系統的設定；選 0 則＝這個角色完全不主動傳訊息" })] }), o.jsxs("select", { className: "select", "aria-label": "每天最多主動幾則", value: typeof c.proactiveDailyCap == "number" ? String(c.proactiveDailyCap) : "", onChange: (gA) => _("proactiveDailyCap", gA.target.value === "" ? void 0 : Number(gA.target.value)), children: [o.jsx("option", { value: "", children: "預設" }), Array.from({ length: a5A + 1 }, (gA, YA) => o.jsxs("option", { value: YA, children: [YA, " 則"] }, YA))] })] })] }), o.jsx("div", { className: "section-title", children: "思考與能力" }), o.jsxs("div", { className: "card", children: [o.jsxs("div", { className: "row", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "grow", children: ["深度思考", o.jsx("div", { className: "small muted", children: "回答前先想一想，更連貫，但更慢、更費 token；聊天裡會出現「想了一下」" })] }), o.jsx(Ci, { on: !!c.deepThinking, onChange: (gA) => _("deepThinking", gA), label: "深度思考" })] }), o.jsxs("div", { className: "row", children: [o.jsxs("div", { className: "grow", children: ["讓 TA 使用工具", o.jsx("div", { className: "small muted", children: "查天氣、記下重要的事、加待辦、換頭像、布置小家、外部服務" })] }), o.jsx(Ci, { on: !c.toolsOff, onChange: (gA) => _("toolsOff", !gA), label: "使用工具" })] })] }), o.jsx("div", { className: "section-title", children: "活人感" }), o.jsx("div", { className: "card", children: O8.map(([gA, YA, eA], k) => o.jsxs("div", { className: "row", style: { marginBottom: k < O8.length - 1 ? 14 : 0 }, children: [o.jsxs("div", { className: "grow", children: [YA, o.jsx("div", { className: "small muted", children: eA })] }), o.jsx(Ci, { on: nA[gA], onChange: (v) => _("alive", { ...nA, [gA]: v }), label: YA })] }, gA)) }), o.jsx("div", { className: "section-title", children: "進階" }), o.jsx("div", { className: "card", children: o.jsxs("label", { className: "field", style: { marginBottom: 0 }, children: [o.jsxs("span", { children: ["額外系統提示", o.jsx("em", { children: "選填，原樣接在人設最後" })] }), o.jsx("textarea", { className: "textarea mono", value: c.systemExtra ?? "", onChange: (gA) => _("systemExtra", gA.target.value), placeholder: `一般不用填。
   接 VCPToolBox 時，可以在這裡放它的佔位符，例如：
