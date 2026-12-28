@@ -112,7 +112,8 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
     }, children: [o.jsx("textarea", { className: "an-field", rows: 5, maxLength: 1e3, value: s, onChange: (r) => a(r.target.value), "aria-label": "貼文內容", required: true }), o.jsx("button", { className: "an-primary", style: { marginTop: 10 }, children: "儲存" })] });
   }
   function Pl({ view: e, title: A, sub: t }) {
-    const i = Ct(), { home: n } = Mn(), [s] = Vl(), [a, r] = M.useState(s.get("q") ?? "");
+    const i = Ct(), { home: n } = Mn(), [s] = Vl(), term = s.get("q") ?? "", [a, r] = M.useState(term);
+    M.useEffect(() => r(term), [term]);
     return o.jsxs("header", { className: "an-top", children: [o.jsxs("div", { className: "an-grow", children: [o.jsxs("div", { className: "an-eyebrow", children: ["✦ ANGEL NETWORK / ", e] }), o.jsx("h1", { children: A }), t && o.jsx("div", { className: "an-muted", children: t })] }), o.jsxs("div", { className: "an-topactions", children: [o.jsxs("form", { className: "an-search", role: "search", onSubmit: (g) => {
       g.preventDefault(), i(`/feed/explore${a.trim() ? `?q=${encodeURIComponent(a.trim())}` : ""}`);
     }, children: [o.jsx(Yl, { size: 17, strokeWidth: 1.7, "aria-hidden": true }), o.jsx("input", { value: a, onChange: (g) => r(g.target.value), placeholder: "搜尋社群…", "aria-label": "搜尋社群" })] }), o.jsxs("button", { className: "an-action an-quick", "aria-label": `通知${n.unread ? `（${n.unread} 則未讀）` : ""}`, onClick: () => i("/feed/notes"), children: [o.jsx(up, { size: 19, strokeWidth: 1.7 }), n.unread > 0 && o.jsx("i", { className: "an-dot" })] }), o.jsx("button", { className: "an-action an-quick", "aria-label": "設定", onClick: () => i("/feed/settings"), children: o.jsx(uaA, { size: 19, strokeWidth: 1.7 }) })] })] });
@@ -283,18 +284,64 @@ export function create({BJA, CaA, Ct, FJA, Ft, Jn, KC, Lt, M, Mc, Mr, Ol, RQ, Sr
     })] }), o.jsx(qOA, { ref: B, onPosted: t }), o.jsx(mM, { query: E, marked: I, empty: r === "following" ? "還沒有關注誰的貼文。到「探索話題」追蹤喜歡的居民吧。" : "這個分類還沒有貼文。" })] });
   }
   function zOA() {
-    const { home: e, modal: A, tick } = Mn(), [t] = Vl(), i = (t.get("q") ?? "").trim(), [n, s] = M.useState(null), a = Ct();
+    const { home, modal, tick } = Mn();
+    const [params] = Vl();
+    const query = (params.get("q") ?? "").trim();
+    const navigate = Ct();
+    const [result, set] = M.useState(null);
+    const [revision, refresh] = M.useReducer(n => n + 1, 0);
+    const current = query && result?.query === query && result.tick === tick && result.revision === revision
+      ? result : null;
     M.useEffect(() => {
-      if (!i) {
-        s(null);
-        return;
-      }
-      let current = true;
-      oA.get(`/api/angel/search?q=${encodeURIComponent(i)}`).then(result => { if (current) s(result); });
-      return () => { current = false; };
-    }, [i, tick]);
-    const r = e.topics.length ? e.topics.map((I) => I.tag) : e.trendFallback, g = n ? n.people : e.people.filter((I) => I.kind !== "character");
-    return o.jsxs(o.Fragment, { children: [o.jsx(Pl, { view: "explore", title: "探索話題", sub: i ? `搜尋：${i}` : "發現有趣的虛構居民與內容" }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsx("h3", { children: "話題索引" }), [.../* @__PURE__ */ new Set([...r, ...e.trendFallback])].slice(0, 8).map((I) => o.jsxs("button", { className: "an-soft an-small", style: { margin: 3 }, onClick: () => a(`/feed/explore?q=${encodeURIComponent(I)}`), children: ["#", I] }, I))] }), o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [o.jsxs("div", { className: "an-between", children: [o.jsx("h3", { children: "居民搜尋結果" }), o.jsx("button", { className: "an-soft", onClick: () => A({ title: "建立虛構居民", body: o.jsx(BG, {}) }), children: "＋ 建立居民" })] }), g.length ? g.map((I) => o.jsxs("div", { className: "an-item", children: [o.jsx(Oo, { who: { name: I.name, emoji: I.emoji, colors: I.colors, avatar: I.avatar } }), o.jsxs(fa, { to: `/feed/u/${I.id}`, className: "an-grow", style: { color: "inherit", textDecoration: "none" }, children: [o.jsx("b", { children: I.name }), o.jsx("div", { className: "an-muted", children: I.bio || `@${I.handle}` })] }), o.jsx(EoA, { p: I })] }, I.id)) : o.jsx("div", { className: "an-muted", children: "沒有符合的居民。" })] }), n ? n.posts.length ? n.posts.map((I) => o.jsx(BoA, { p: I, onChange: () => a(0) }, I.id)) : o.jsx("div", { className: "an-glass an-empty", children: "找不到相關貼文。" }) : o.jsx(mM, { query: "tab=all", empty: "還沒有貼文。" })] });
+      if (!query) { set(null); return; }
+      const controller = new AbortController();
+      const finish = data => {
+        if (!controller.signal.aborted) set({ query, tick, revision, data });
+      };
+      // Search is submitted explicitly. Changing the route, editing a post
+      // or withdrawing access invalidates both people and posts together.
+      oA.read("/api/angel/search?q=" + encodeURIComponent(query), controller.signal)
+        .then(finish, () => finish(null));
+      return () => controller.abort();
+    }, [query, tick, revision]);
+    const topics = home.topics.length ? home.topics.map(item => item.tag) : home.trendFallback;
+    const people = query ? current?.data?.people : home.people.filter(person => person.kind !== "character");
+    const posts = current?.data?.posts;
+    return o.jsxs(o.Fragment, { children: [
+      o.jsx(Pl, { view: "explore", title: "探索話題", sub: query ? "搜尋：" + query : "發現有趣的虛構居民與內容" }),
+      o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [
+        o.jsx("h3", { children: "話題索引" }),
+        [...new Set([...topics, ...home.trendFallback])].slice(0, 8).map(tag =>
+          o.jsxs("button", { className: "an-soft an-small", style: { margin: 3 },
+            onClick: () => navigate("/feed/explore?q=" + encodeURIComponent(tag)), children: ["#", tag] }, tag))
+      ] }),
+      o.jsxs("div", { className: "an-glass an-widget", style: { marginBottom: 14 }, children: [
+        o.jsxs("div", { className: "an-between", children: [
+          o.jsx("h3", { children: "居民搜尋結果" }),
+          o.jsx("button", { className: "an-soft", onClick: () => modal({
+            title: "建立虛構居民", body: o.jsx(BG, {})
+          }), children: "＋ 建立居民" })
+        ] }),
+        people && (people.length ? people.map(person => o.jsxs("div", { className: "an-item", children: [
+          o.jsx(Oo, { who: { name: person.name, emoji: person.emoji, colors: person.colors, avatar: person.avatar } }),
+          o.jsxs(fa, { to: "/feed/u/" + person.id, className: "an-grow", style: {
+            color: "inherit", textDecoration: "none"
+          }, children: [
+            o.jsx("b", { children: person.name }),
+            o.jsx("div", { className: "an-muted", children: person.bio || "@" + person.handle })
+          ] }),
+          o.jsx(EoA, { p: person })
+        ] }, person.id)) : o.jsx("div", { className: "an-muted", children: "沒有符合的居民。" }))
+      ] }),
+      !query ? o.jsx(mM, { query: "tab=all", empty: "還沒有貼文。" })
+        : !current ? o.jsx("div", { className: "an-glass an-empty", role: "status", children: "搜尋中…" })
+        : !posts ? o.jsxs("div", { className: "an-glass an-empty", role: "alert", children: [
+          o.jsx("p", { children: "暫時無法搜尋社群。" }),
+          o.jsx("button", { className: "an-soft", onClick: refresh, children: "重新搜尋" })
+        ] })
+        : posts.length ? posts.map(post => o.jsx(BoA, { p: post, onChange: refresh }, post.id))
+        : o.jsx("div", { className: "an-glass an-empty", children: "找不到相關貼文。" })
+    ] });
   }
   // K4b：舊版社團搬到新版。打開新版的那個社團：寫 sessionStorage「an:open」（7af 的深連結：ANGEL.NET 開機或回到前景時讀一次就清掉），
   // 再離開舊版畫面、打開 os/Angel.html（和 TA 的手機「在 ANGEL.NET 打開」同一套）

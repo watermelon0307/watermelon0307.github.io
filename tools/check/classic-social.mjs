@@ -80,5 +80,50 @@ export async function verifyClassicSocial(page,go,matches) {
     await locate(title)
   }
   await locate('簷下測試信箋 32')
+  // Search twice while the first successful response is still held. No
+  // unfiltered feed, previous matches or page navigation during the swap.
+  const searchPath=word=>'/feed/explore?q='+encodeURIComponent(word)
+  await page.evaluate(()=>{
+    window.sessionMarker='keep'
+    socialRequests.length=0
+    const local=window.fetch
+    window.fetch=async(input,init)=>{
+      const url=new URL(input.url||input,location.href)
+      if(url.pathname!=='/api/angel/search')return local(input,init)
+      if(window.blockSearch){window.blockSearch=false;return new Response('',{status:503})}
+      const response=await local(input,init)
+      if(url.searchParams.get('q')==='新篇章 11' && !window.releaseSearch){
+        window.searchSignal=init.signal
+        await new Promise(ok=>{window.releaseSearch=ok})
+      }
+      return response
+    }
+  })
+  await go(searchPath('新篇章 11'))
+  await locate('搜尋中…')
+  await page.waitForFunction(()=>window.releaseSearch)
+  assert.doesNotMatch(await content.textContent(),/簷下測試信箋/)
+  assert.equal(await content.locator('button[aria-label="收藏"]').count(),0)
+  await go(searchPath('簷下測試信箋 01'))
+  const save=content.locator('button[aria-label="收藏"]')
+  await save.waitFor()
+  assert.equal(await page.evaluate(()=>searchSignal.aborted),true)
+  await page.evaluate(()=>releaseSearch())
+  assert.equal(await content.locator('input[aria-label="搜尋社群"]').inputValue(),'簷下測試信箋 01')
+  assert.equal(await save.getAttribute('aria-pressed'),'false')
+  await save.click()
+  await content.locator('button[aria-label="收藏"][aria-pressed="true"]').waitFor()
+  assert.equal(await page.evaluate(()=>window.sessionMarker),'keep')
+  assert.equal(await page.evaluate(()=>socialRequests.filter(p=>p.startsWith('/api/angel/posts?tab=all')).length),0)
+  await page.evaluate(()=>{window.blockSearch=true})
+  await go(searchPath('新篇章 11'))
+  await locate('暫時無法搜尋社群')
+  assert.doesNotMatch(await content.textContent(),/簷下測試信箋/)
+  await content.getByRole('button',{name:'重新搜尋',exact:true}).click()
+  await save.waitFor()
+  await go('/feed/saved')
+  await locate('簷下測試信箋 01')
+  assert.doesNotMatch(await content.textContent(),/新篇章/)
+  console.log('PASS stale search discarded, saved item updated in place, local retry and persisted collection')
   console.log('PASS classic ANGEL.NET profile, 33 saved local posts, pagination, eight views')
 }
