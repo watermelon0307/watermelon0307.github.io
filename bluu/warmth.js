@@ -27,9 +27,12 @@
    if(Edit.on){Edit.close();return true}
    if(Player.on){Player.quit();return true}
    if(Cook.on){ACTS.kquit();return true}
-   if(UI.sub){UI.go(UI.tab);return true}
-   if(UI.tab!=='home'){UI.go('home');return true}
-   return false;
+   if(!UI.sub&&UI.tab==='home')return false;
+   // WARMTH OS 已經在處理返回。只替換目前的內頁，避免多加一筆聯合歷史。
+   const tab=UI.sub?UI.tab:'home';
+   UI.go(tab,'','',{hist:true});
+   try{history.replaceState({tab,sub:'',arg:''},'','#'+tab)}catch{}
+   return true;
  }
  function route(hash){
    if(typeof hash!=='string'||!hash.startsWith('#')||Edit.on||Player.on||Cook.on||Sheet.st.length)return;

@@ -3126,6 +3126,8 @@
     if (i < 0 || i >= wins.length - 1) return;
     begin();
     const cur = topW(), target = wins[i];
+    // 已確認返回時先暫停布嚕的場景。保留畫面供轉場使用，避免離開後才開始建構 3D 角色。
+    if (cur.page === "Bluu") setCover(cur, true);
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
     const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;

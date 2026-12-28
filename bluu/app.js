@@ -1914,6 +1914,8 @@ const Stage = window.Stage = {
       Stage.openFrame=W.frames;Stage.last=performance.now();Stage.tms=Stage.tn=Stage.bad=Stage.slowFrames=0;
       Stage.running=true;requestAnimationFrame(Stage.loop);
     }else if(!Stage.initialized){
+      // 嵌入桌面的首頁先接受操作，短暫切換時不爭用主執行緒編譯角色材質。
+      // 期限從文件載入開始計算，重新顯示、獨立頁面及播放中的場景不重等。
       Stage.loading=true;
       requestAnimationFrame(()=>setTimeout(async()=>{
         if(!Stage.visible()||Stage.offscreen&&!Player.on&&!Cook.on){Stage.loading=false;return}
@@ -1932,7 +1934,7 @@ const Stage = window.Stage = {
         Stage.loading=false;
         if(!Stage.visible()||Stage.initialized||Stage.offscreen&&!Player.on&&!Cook.on)return;
         Stage.initialized=true;Stage.boot()
-      },32))
+      },window.frameElement?.id==='bw-app'&&UI.tab==='home'&&!Player.on&&!Cook.on?Math.max(32,850-performance.now()):32))
     }
   },
   /* 介面先出現，3D 接著載入 */
