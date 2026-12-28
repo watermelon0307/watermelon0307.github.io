@@ -46255,6 +46255,15 @@ function ywAnApp(e) {
   t.get("/api/an/home", wrap((c, N, D) => c.json(N.home(D, { tab: c.req.query("tab") || "", beforeId:c.req.query("beforeId"), before: Number(c.req.query("before")) || 0 }))));
   t.post("/api/an/tick", wrap(async (c, N, D) => {
     const b = await body(c);
+    // Existing opt-ins can schedule a live room on a social tick before
+    // anyone has visited the list. Register the planner before making a
+    // decision. Never trigger a tick merely because the module finished.
+    if (!globalThis.YWAngelRoom && D.db.getSetting("an:live.cfg",null)?.auto?.on===true) {
+      const R=await ywRoomEngine(c.req.raw.signal);
+      if (c.req.raw.signal?.aborted) return c.json({ error: "已取消社群更新" }, 499);
+      if (!D.current()) return c.json({ error: "帳號或存檔已變更，請重新開啟房間" }, 409);
+      if (!R) return c.json({ error: "無法載入房間排程，請確認網路後再試" }, 503);
+    }
     const result=await N.tick(D,{signal:c.req.raw.signal,force:b.force===true,sync:b.sync===true,syncOnly:b.syncOnly===true});
     if (result.decisions && D.current())A.bus.publish({type:"refresh",scope:"an:events"});
     if (result.world && D.current())ywWorldChanged(A,result.world);
@@ -46451,7 +46460,7 @@ function ywAnApp(e) {
   return t;
 }
 /* ANGEL.NET 2 房間（直播、電台、深夜故事、讀書會、聊天室共用）：/api/an/rooms…
-   引擎在 yw-angel-room.js（globalThis.YWAngelRoom，index.html 排在 yw-angel.js 後面）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
+   引擎在 yw-angel-room.js（globalThis.YWAngelRoom，首次房間請求載入）；資料表 an_rooms／an_room_msgs 是 yw-angel.js 的具名遷移步驟 an:mig:rooms。
    這裡只接路由、共用 ywAnD。房間本身不生成內容；直播的內容（RL1）由 yw-angel-room.js 的 liveStep 寫，計費一律 YWAngel.BILL_K。寫入都包在交易裡。
    直播用主持人自己的模型：ywAnLiveLlm 走和 /api/ai/design 帶 characterId 同一條路（ywRoutingRole → A.llm.get({ characterId })：綁定的服務和模型、
    親情鎖、國服規範都一樣）；你自己開播、或主持人不是你的角色時用預設的模型。示範用的假模型（mock）和新手教學角色（sandbox）算「沒有模型」，一句都不寫。 */
@@ -46494,11 +46503,52 @@ function ywAnFmSongs(A, id) {
   }
   return out.slice(0, 40);
 }
+// Register schema with the social core before any sync, backup or route.
+// The room engine waits for a room request or an opted-in social tick.
+globalThis.YWAngel?.registerRoomTables?.();
+let ywRoomModule=null, ywRoomAttempt=0;
+function ywRoomEngine(signal) {
+  if (signal?.aborted) return Promise.resolve(null);
+  if (!ywRoomModule) {
+    // A failed import may be remembered by the document. Change only
+    // the module key on retry so the offline and HTTP URL stays stable.
+    const suffix=ywRoomAttempt++ ? "#retry-"+ywRoomAttempt : "";
+    let timeout;
+    const limit=new Promise(resolve=>{timeout=setTimeout(resolve,15000,null);});
+    const source=import("./yw-angel-room.js"+suffix).then(()=>globalThis.YWAngelRoom,()=>null);
+    ywRoomModule=Promise.race([source,limit]).then(api=>{
+      clearTimeout(timeout);
+      if (!api?.list || !api?.create) {
+        ywRoomModule=null;
+        return null;
+      }
+      return api;
+    });
+  }
+  // One cancelled caller must not cancel the other applications' import.
+  if (!signal) return ywRoomModule;
+  return new Promise(resolve=>{
+    const stop=()=>resolve(null);
+    signal.addEventListener("abort",stop,{once:true});
+    ywRoomModule.then(value=>{
+      signal.removeEventListener("abort",stop);
+      resolve(value);
+    });
+  });
+}
 function ywAnRoomApp(e) {
   const A = e.ctx, t = new wU(), body = (c) => c.req.json().catch(() => ({}));
   const wrap = (fn) => async (c) => {
-    const R = globalThis.YWAngelRoom;
-    if (!globalThis.YWAngel || !R) return c.json({ error: "ANGEL.NET 還沒載入完成，重新整理一次再試" }, 503);
+    const signal=c.req.raw?.signal;
+    let R=globalThis.YWAngelRoom;
+    if (!R && globalThis.YWAngel) {
+      const db=A.db, epoch=Go(A), owner=ywSessionOwner();
+      R=await ywRoomEngine(signal);
+      if (db!==A.db || epoch!==Go(A) || owner!==ywSessionOwner() || !ywBurstCurrent(A))
+        return c.json({ error: "帳號或存檔已變更，請重新開啟房間" }, 409);
+    }
+    if (signal?.aborted) return c.json({ error: "已取消載入房間" }, 499);
+    if (!globalThis.YWAngel || !R) return c.json({ error: "無法載入 ANGEL.NET 房間，請確認網路後再試" }, 503);
     try {
       const D = ywAnD(A), response = await fn(c, R, D);
       if (c.req.method === "POST" && response?.ok && /^\/api\/an\/(bookclub|books\/[^/]+\/(plan|progress))$/.test(c.req.path) && D.current()) ywCalendarChanged(A);

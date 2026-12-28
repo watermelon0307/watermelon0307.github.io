@@ -1,6 +1,7 @@
 // Release checks must not change the checkout. Run the real generator on a
 // temporary copy of the small public files and verify both check/write modes.
 import assert from 'node:assert/strict';
+import {entryFiles} from './offline-entry-set.mjs';
 import {copyFile,mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {dirname,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -31,7 +32,7 @@ try{
     ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   const chunks=JSON.parse(source.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
-  assert.equal(chunks.length,4);
+  assert.deepEqual(chunks.map(([path])=>path),entryFiles);
   for(const path of [script,'sw.js','index.html','index.app.js','os/academy-index.js',...[...files,...lessons,...chunks].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));

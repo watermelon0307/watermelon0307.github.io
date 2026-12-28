@@ -2,6 +2,7 @@
 // resources on loopback only, except for the public content-addressed
 // catalog, artwork and route modules which must match real digests. Do not run app code.
 import assert from 'node:assert/strict';
+import {entryFiles} from './offline-entry-set.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {localBrowser} from './browser-fixture.mjs';
 const reference=process.env.WARM_REFERENCE;
@@ -90,7 +91,7 @@ try{
   // The immutable catalog is checked against SHA-256 locally. Unlike a
   // mutable document it never gets an ETag or a last-checked metadata slot.
   const checked=n-Number(!!pack)-artwork.size-chunks.size;
-  if(!reference)assert.equal(chunks.size,4);
+  if(!reference)assert.deepEqual([...chunks.keys()],entryFiles);
   if(!reference)assert.equal(artwork.size,3);
   for(const [path,bytes] of [...artwork,...chunks])
     assert.deepEqual(calls.filter(c=>c.path===path).map(c=>[c.stage,c.bytes]),[['seed',bytes.length]]);

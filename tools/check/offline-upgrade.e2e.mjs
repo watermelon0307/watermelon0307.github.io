@@ -1,6 +1,7 @@
 // Real Chromium ServiceWorker, Cache Storage, SQLite and IndexedDB. The
 // server can change releases or drop every connection. No external requests.
 import assert from 'node:assert/strict';
+import {entryFiles} from './offline-entry-set.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
@@ -594,12 +595,18 @@ async function checkChat(expected) {
     }
     if(expected===build && classicFiles.length){
       const loaded=await page.evaluate(async list=>Promise.all(list.map(async file=>{
+        if(file==='yw-angel.js')return typeof window.YWAngel?.registerRoomTables==='function';
+        if(file==='yw-angel-room.js'){
+          const result=await fetch('/api/an/rooms?kind=chat&limit=1');
+          return result.status===200 && typeof window.YWAngelRoom?.list==='function';
+        }
         const mod=await import(new URL(file,location.href).href);
         if(file==='os/models/anthropic.mjs')return typeof mod.Anthropic==='function';
         return typeof mod.create==='function' && typeof mod.inputs==='string';
       })),classicFiles);
-      assert.deepEqual(loaded,[true,true,true,true]);
-      pass('升級後離線載入角色、生活、個人頁及模型連線元件');
+      assert.deepEqual(classicFiles,entryFiles);
+      assert.deepEqual(loaded,entryFiles.map(()=>true));
+      pass('升級後離線載入角色、生活、個人頁、ANGEL.NET 房間及模型連線元件');
     }
     if (recoverPlan && expected===build) {
       const state=await page.evaluate(()=>{

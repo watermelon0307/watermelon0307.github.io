@@ -1,6 +1,7 @@
 // A real service worker can terminate between two launches. Simulate a new
 // global for each run and retain only Cache Storage. No production requests.
 import assert from 'node:assert/strict';
+import {entryFiles} from './offline-entry-set.mjs';
 import {readFile} from 'node:fs/promises';
 import {webcrypto} from 'node:crypto';
 import vm from 'node:vm';
@@ -114,9 +115,9 @@ function setup(){
   assert.deepEqual(Array.from(all.slice(0,4)),['index.html','index.app.js','index.app.css','yw-sqlite.wasm'].map(p=>scope+p));
   // Verified immutable data is already current regardless of HTTP age.
   assert.equal(artwork.size,3);
-  assert.equal(chunks.size,4);
+  assert.deepEqual([...chunks.keys()],entryFiles.map(path=>scope+path));
   const pinned=new Set([scope+roster,...artwork.keys(),...chunks.keys()]);
-  assert.equal(pinned.size,8);
+  assert.equal(pinned.size,1+artwork.size+entryFiles.length);
   for(const url of pinned)assert.ok(all.includes(url));
   assert.equal(first,all.length-pinned.size);
   assert.equal(expired,all.length-pinned.size);

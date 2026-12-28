@@ -338,8 +338,12 @@ module.exports = async function (t) {
     for (const r of ['t.get("/api/an/rooms"', 't.post("/api/an/rooms"', 't.get("/api/an/rooms/:id"', '/join"', '/leave"', '/msgs"', '/mute"', '/report"', '/close"', 't.delete("/api/an/rooms/:id"']) t.ok(blk.includes(r), '路由 ' + r);
     t.ok(/R\.say\(D, id, \{ text: b\.text, operationId: b\.operationId \}\)/.test(blk), '畫面送來的發言不能指定 author／gen（一律是你）');
     t.ok(blk.includes('D.db.tx(() => R.create') && blk.includes('D.db.tx(() => R.close'), '寫入包在交易裡');
-    t.ok(html.indexOf('src="./yw-angel.js"') > 0 && html.indexOf('src="./yw-angel-room.js"') > html.indexOf('src="./yw-angel.js"'), 'index.html 在 yw-angel.js 後面載入');
-    t.eq((sw.match(/"yw-angel-room\.js"/g) || []).length, 2, 'sw.js 兩個預存清單都有');
+    t.ok(html.includes('src="./yw-angel.js"') && !html.includes('src="./yw-angel-room.js"'), '首頁只載入 ANGEL 核心');
+    t.ok(app.includes('globalThis.YWAngel?.registerRoomTables?.()') && app.includes('import("./yw-angel-room.js"') && app.includes('await ywRoomEngine(signal)'), '先登記房間資料表，請求時才共用載入房間程式');
+    const pins=JSON.parse(sw.match(/^const ENTRY_MODULE_FILES = (\[.*\]);$/m)[1]).map(row=>row[0]);
+    t.ok(['yw-angel.js','yw-angel-room.js'].every(name=>pins.includes(name)) &&
+      sw.slice(sw.indexOf('const SHELL_LIST'),sw.indexOf('const IN_SHELL')).includes('...ENTRY_MODULES') &&
+      sw.slice(sw.indexOf('const REOPEN = [')).includes('...ENTRY_MODULES'), '房間與社群核心使用同一批完整性驗證，兩個預存清單都有');
     t.ok(!/\bfetch\(|XMLHttpRequest|document\.|window\./.test(roomSrc), 'yw-angel-room.js 不碰網路、DOM');
     const roomOnly = roomSrc.slice(0, roomSrc.indexOf('直播的內容（RL1）：主持人的段落'));
     t.ok(roomOnly.length > 1000 && !/\.llm\b|llmFor/.test(roomOnly.slice(roomOnly.indexOf('(function (G)'))), '房間本身不碰模型（只有檔尾的直播內容經 D.llmFor 拿模型）');

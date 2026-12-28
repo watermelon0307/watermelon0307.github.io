@@ -269,6 +269,7 @@ async function phone() {
   const host = (acc.find((a) => a.name === '江嶼') || {}).id;
   ok(!!host, '（準備）角色整理成 ANGEL.NET 帳號', acc.map((a) => a.name));
   for (const a of acc) { const h = JSON.parse(a.habit || '{}'); h.sleep = null; await run(p, 'UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(h), a.id); }
+  ok((await api(p, '/api/an/rooms?kind=chat&limit=1')).status===200, '先確認已載入房間介面，再縮短測試間隔');
   await p.evaluate(() => { YWAngelRoom.FM.gap = 300; });
 
   // ---- 1 「直播」分頁多了「電台」子頁；空的；開電台 ----
@@ -616,6 +617,7 @@ async function storySetup(w, h) {
   const host = (acc.find((a) => a.name === '江嶼') || {}).id;
   for (const a of acc) { const hb = JSON.parse(a.habit || '{}'); hb.sleep = null; await run(p, 'UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(hb), a.id); }
   await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'fm-test-dummy', model: 'fm-test-model', makeDefault: true } });
+  ok((await api(p, '/api/an/rooms?kind=chat&limit=1')).status===200, '先確認已載入房間介面，再縮短測試間隔');
   await p.evaluate(() => { YWAngelRoom.FM.gap = 300; });
   // 官方語音：當作已登入、上一句之後今天還剩 1200 字（只換掉外殼 YWOfficial 的兩個讀值，/api/tts 在上面已經換成測試音檔）
   await p.evaluate(() => { YWOfficial.voiceOn = () => true; YWOfficial.voiceLeft = () => ({ left: 1200, rc: 250 }); });

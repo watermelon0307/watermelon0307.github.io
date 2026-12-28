@@ -4,7 +4,7 @@
  * 只寫自己的內容生成和畫面，房間本身（開房、在場名單、禁言、檢舉、關房、軟刪除）都走這裡，不要各做一套。
  * 這個檔不碰網路、不碰 DOM，Node 也載得進來（tools/device-test/angel-room.test.js 用 node:sqlite 測）。房間本身不呼叫模型；
  * 只有直播的內容（liveStep，見檔尾「直播的內容（RL1）」）用 index.app.js 經 D.llmFor 交進來的模型寫，計費一律 YWAngel.BILL_K。
- * 要先載入 yw-angel.js（index.html 裡排在它後面；Node 裡會自己 require）。
+ * 要先載入 yw-angel.js（頁內後端會在初次使用房間時載入本檔，Node 會自己 require）。
  *
  * 資料表（yw-angel.js 的具名遷移步驟 an:mig:rooms，CREATE IF NOT EXISTS，不動任何舊表）
  *   an_rooms      id、kind（live 直播｜radio 電台｜story 深夜故事｜book 讀書會｜chat 聊天室）、host（帳號 id，'me' 是你）、title、
@@ -30,21 +30,8 @@
   var KINDS = ['live', 'radio', 'story', 'book', 'chat'];
   var KIND_LABEL = { live: '直播', radio: '電台', story: '深夜故事', book: '讀書會', chat: '聊天室' };
   var MAX_OPEN = 12, MAX_MSGS = 2000, HERE_TTL = 15 * 6e4, PAGE = 50;
-  var STEP = {
-    name: 'rooms',
-    src: 'yw-angel-room.js',
-    tables: ['an_rooms', 'an_room_msgs'],
-    up: function (db) {
-      db.raw.exec([
-        "CREATE TABLE IF NOT EXISTS an_rooms (id TEXT PRIMARY KEY, kind TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', community TEXT, cfg TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, closed_at INTEGER, deleted_at INTEGER);",
-        'CREATE INDEX IF NOT EXISTS idx_an_rooms_at ON an_rooms(created_at, id);',
-        'CREATE INDEX IF NOT EXISTS idx_an_rooms_state ON an_rooms(state, deleted_at);',
-        "CREATE TABLE IF NOT EXISTS an_room_msgs (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, gen TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '{}', kind TEXT NOT NULL DEFAULT 'msg', ref TEXT, created_at INTEGER NOT NULL);",
-        'CREATE INDEX IF NOT EXISTS idx_an_room_msgs_room ON an_room_msgs(room, created_at, id);',
-        'CREATE INDEX IF NOT EXISTS idx_an_room_msgs_ref ON an_room_msgs(ref) WHERE ref IS NOT NULL;'
-      ].join('\n'));
-    }
-  };
+  var roomTables = core().registerRoomTables();
+  var STEP = roomTables.STEP;
 
   function core() {
     if (G && G.YWAngel) return G.YWAngel;
@@ -58,7 +45,6 @@
     return n;
   }
   function ensure(db) { return N().migrate(db); }
-  (function () { var n = core(); if (n && typeof n.addStep === 'function') n.addStep(STEP); })();
 
   // ---------- 小工具 ----------
   function L() { return N().lib; }
@@ -844,19 +830,7 @@
   // D 另外要有：llmFor(id)（同直播）、songsFor(id) → [{ title, artist, from }]（index.app.js 的 ywAnFmSongs，只讀）、schedule、awake、bad、userText、crisis、me。
   var FM = { dayCap: 6, dayMax: 20, gap: 60e3, songs: 3, segs: 8, minSegs: 2, segMax: 200, picks: 30, cands: 20, shows: 200, ask: 60, timeout: 45e3 };
   var FM_KEY = { st: 'an:fm.st', cfg: 'an:fm.cfg' }, FM_TAG = 'angel_fm';
-  var FM_STEP = {
-    name: 'fm',
-    src: 'yw-angel-room.js',
-    tables: ['an_shows'],
-    down: function (db) { db.run("DELETE FROM settings WHERE key LIKE 'an:fm.listen.%' OR key = 'an:fm.album' OR key LIKE 'an:fm.studio.%'"); },
-    up: function (db) {
-      db.raw.exec([
-        "CREATE TABLE IF NOT EXISTS an_shows (id TEXT PRIMARY KEY, room TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, segs TEXT NOT NULL DEFAULT '[]', basis TEXT NOT NULL DEFAULT '{}', gen TEXT NOT NULL DEFAULT 'ai', route TEXT, ask TEXT, created_at INTEGER NOT NULL, played_at INTEGER, deleted_at INTEGER);",
-        'CREATE INDEX IF NOT EXISTS idx_an_shows_room ON an_shows(room, created_at, id);'
-      ].join('\n'));
-    }
-  };
-  (function () { var n = core(); if (n && typeof n.addStep === 'function') n.addStep(FM_STEP); })();
+  var FM_STEP = roomTables.FM_STEP;
   var FM_FROM = { pick: '你加進這個電台的歌', listen: '你和 TA 在「一起聽」聽過', phone: 'TA 手機裡今天的歌單（AI 挑的）' };
   var FM_WHY = {   // [標題, 說明, 按鈕]；按鈕代號和直播一樣（angel、pause、ai、retry），另外 fm＝電台每天的上限
     closed: ['這個電台停播了', '停播的電台不再做新節目；以前的節目照樣可以聽、可以刪。', []],

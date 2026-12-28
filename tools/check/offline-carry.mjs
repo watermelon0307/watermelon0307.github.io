@@ -196,6 +196,15 @@ for(const [,path,vars] of routes){
   assert.ok(source.includes('export const inputs = '+JSON.stringify(args.join(' '))+';'),path);
   uiFiles.push([path,body.length,createHash('sha256').update(body).digest('hex')]);
 }
+// Both pieces share a room schema. The old page loaded them together.
+assert.ok(script.includes('import("./yw-angel-room.js"+suffix)'));
+assert.ok(document.includes('src="./yw-angel.js"')&&!document.includes('src="./yw-angel-room.js"'));
+for(const path of ['yw-angel.js','yw-angel-room.js']){
+  const code=await readFile(new URL(path,root));
+  assert.ok(code.length>0 && code.length<=512*1024,path);
+  assert.ok(code.toString('utf8').includes('registerRoomTables'),path);
+  uiFiles.push([path,code.length,createHash('sha256').update(code).digest('hex')]);
+}
 const clientPath='os/models/anthropic.mjs';
 assert.ok(script.includes('import("./'+clientPath+'"+hash)'),clientPath);
 const sdk=await readFile(new URL(clientPath,root));

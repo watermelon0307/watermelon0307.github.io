@@ -190,6 +190,7 @@ async function phone() {
     await run(p, "INSERT OR REPLACE INTO an_ties(a,b,follow,fam,trust,coop,friction,src,note,updated_at) VALUES(?,'me',1,0.7,0.6,0,0,'bond','',?)", a, now);
   }
   for (const a of acc) { const h = JSON.parse(a.habit || '{}'); h.sleep = null; await run(p, 'UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(h), a.id); }   // 測試不受時鐘影響：大家都醒著
+  ok((await api(p, '/api/an/rooms?kind=chat&limit=1')).status===200, '先確認已載入房間介面，再縮短測試間隔');
   await p.evaluate(() => { YWAngelRoom.LIVE.autoGap = 2500; YWAngelRoom.LIVE.gap = 600; });
   ok((await api(p, '/api/an/live/cfg', { body: { dayCap: 60 } })).status === 200, '（準備）直播每天上限調到 60（測試會開好幾場）');
 
@@ -440,6 +441,7 @@ async function pad() {
   const host = acc.find((a) => a.name === '江嶼').id, xia = acc.find((a) => a.name === '夏棠').id;
   await run(p, "INSERT OR REPLACE INTO an_ties(a,b,follow,fam,trust,coop,friction,src,note,updated_at) VALUES(?,?,1,0.8,0.6,0,0,'bond','',?)", xia, host, Date.now());
   for (const a of acc) { const h = JSON.parse(a.habit || '{}'); h.sleep = null; await run(p, 'UPDATE an_accounts SET habit = ? WHERE id = ?', JSON.stringify(h), a.id); }
+  ok((await api(p, '/api/an/rooms?kind=chat&limit=1')).status===200, '先確認已載入房間介面，再縮短測試間隔');
   await p.evaluate(() => { YWAngelRoom.LIVE.autoGap = 2500; YWAngelRoom.LIVE.gap = 600; });
   await api(p, '/api/providers', { body: { kind: 'openai', name: '測試用模型', baseUrl: 'https://' + MOCK_HOST + '/v1', apiKey: 'live-test-dummy', model: 'live-test-model', makeDefault: true } });
   const rid = (await api(p, '/api/an/rooms', { body: { kind: 'live', title: '雨夜電車', host, topic: '城市夜景' } })).body.id;

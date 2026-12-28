@@ -1,6 +1,7 @@
 // Offline upgrades use an isolated cache until the new build is complete.
 // These policy checks supplement offline-upgrade.e2e.mjs in real Chromium.
 import assert from 'node:assert/strict';
+import {entryFiles} from './offline-entry-set.mjs';
 import {statSync,readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {webcrypto,createHash} from 'node:crypto';
@@ -241,7 +242,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(path.startsWith('os/classic/') || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs'){
+    if(path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));
@@ -938,8 +939,7 @@ async function testPortraits(){
 }
 {
   const routes=JSON.parse(src.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
-  assert.equal(routes.length,4);
-  assert.equal(routes.at(-1)[0],'os/models/anthropic.mjs');
+  assert.deepEqual(routes.map(([path])=>path),entryFiles);
   for(const state of ['exact','stale','html','changed']){
     const t=fixture('view-'+state,webcrypto);
     const old=t.stores.get(t.previous);

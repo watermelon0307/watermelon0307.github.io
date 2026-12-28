@@ -44,7 +44,7 @@
   var BILL_K = 'angel';   // 計費類別：每個 ANGEL 的模型呼叫都帶這個 ywK（index.app.js 轉成 warmth.k，官方歸「其他背景工作」）
   var K = { cfg: 'an:cfg', st: 'an:st', schema: 'an:schema', prune: 'an:prune', space: 'an:space', prof: 'an:prof' };   // an:prune：清理舊貼文看到哪裡｜an:space：我的空間（簡介、帳號名稱、興趣、封面、主題色）
   var ME = 'me', NEWS = 'news';
-  // 前 11 張是 base 步驟建的；後面是其他檔登記的步驟建的（an_rooms、an_room_msgs：yw-angel-room.js 的 rooms 步驟）。
+  // 前 11 張是 base 步驟建的；後面是延伸步驟建的（房間相關資料表由 registerRoomTables 登記）。
   // 全部列在這裡：rollback 一定清得掉、exportAll 一定帶得到（還沒建的表略過）。
   // an_rsvp：K2 的 events 步驟建的（社團活動的表態和通知進度）；an_shows：F1 的 fm 步驟建的（電台節目）
   var TABLES = ['an_accounts', 'an_ties', 'an_posts', 'an_reacts', 'an_comments', 'an_events', 'an_communities', 'an_members', 'an_blocks', 'an_log', 'an_notes', 'an_rooms', 'an_room_msgs', 'an_rsvp', 'an_shows'];
@@ -139,7 +139,7 @@
   //   - rollbackStep(db, name)：只 DROP 這一步建的表（或它自己的 down），再刪 an:mig:<name>；其他步驟和資料不碰。
   //   - rollback(db)：整個 ANGEL.NET 回滾，倒著呼叫每一步的回滾，再 DROP 殘留的 TABLES、刪掉所有 an:* 設定（和以前一樣）。
   // 第一步 base 就是原本的 11 張表；舊的 SCHEMA 1 資料庫第一次跑新程式時只補記 an:mig:base（CREATE IF NOT EXISTS 不動資料）。
-  // 別的檔（例如 yw-angel-room.js）在載入時用 YWAngel.addStep 登記自己的步驟；它們的表也要列進上面的 TABLES，
+  // 延伸功能可以用 YWAngel.addStep 登記自己的步驟；它們的表也要列進上面的 TABLES，
   // 這樣就算那個檔沒載入，rollback 一樣清得掉、exportAll 也會帶（表不存在就略過）。an:schema 照舊寫 1，給舊程式看。
   var MIG = 'an:mig:';
   var STEPS = [{ name: 'base', tables: TABLES.slice(0, 11), up: function (db) { db.raw.exec(DDL); } }];
@@ -3580,7 +3580,43 @@
     return { communities: n, posts: posts, accounts: v1Orphans(db) };
   }
 
+  // Keep migrations available for sync, export and rollback before any
+  // room is opened. These names and source tags are also used by old saves.
+  function registerRoomTables() {
+    var STEP = {
+      name: 'rooms',
+      src: 'yw-angel-room.js',
+      tables: ['an_rooms', 'an_room_msgs'],
+      up: function (db) {
+        db.raw.exec([
+          "CREATE TABLE IF NOT EXISTS an_rooms (id TEXT PRIMARY KEY, kind TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open', community TEXT, cfg TEXT NOT NULL DEFAULT '{}', created_at INTEGER NOT NULL, closed_at INTEGER, deleted_at INTEGER);",
+          'CREATE INDEX IF NOT EXISTS idx_an_rooms_at ON an_rooms(created_at, id);',
+          'CREATE INDEX IF NOT EXISTS idx_an_rooms_state ON an_rooms(state, deleted_at);',
+          "CREATE TABLE IF NOT EXISTS an_room_msgs (id TEXT PRIMARY KEY, room TEXT NOT NULL, author TEXT NOT NULL, text TEXT NOT NULL, gen TEXT NOT NULL, basis TEXT NOT NULL DEFAULT '{}', kind TEXT NOT NULL DEFAULT 'msg', ref TEXT, created_at INTEGER NOT NULL);",
+          'CREATE INDEX IF NOT EXISTS idx_an_room_msgs_room ON an_room_msgs(room, created_at, id);',
+          'CREATE INDEX IF NOT EXISTS idx_an_room_msgs_ref ON an_room_msgs(ref) WHERE ref IS NOT NULL;'
+        ].join('\n'));
+      }
+    };
+    var FM_STEP = {
+      name: 'fm',
+      src: 'yw-angel-room.js',
+      tables: ['an_shows'],
+      down: function (db) { db.run("DELETE FROM settings WHERE key LIKE 'an:fm.listen.%' OR key = 'an:fm.album' OR key LIKE 'an:fm.studio.%'"); },
+      up: function (db) {
+        db.raw.exec([
+          "CREATE TABLE IF NOT EXISTS an_shows (id TEXT PRIMARY KEY, room TEXT NOT NULL, host TEXT NOT NULL, title TEXT NOT NULL, segs TEXT NOT NULL DEFAULT '[]', basis TEXT NOT NULL DEFAULT '{}', gen TEXT NOT NULL DEFAULT 'ai', route TEXT, ask TEXT, created_at INTEGER NOT NULL, played_at INTEGER, deleted_at INTEGER);",
+          'CREATE INDEX IF NOT EXISTS idx_an_shows_room ON an_shows(room, created_at, id);'
+        ].join('\n'));
+      }
+    };
+    addStep(STEP);
+    addStep(FM_STEP);
+    return { STEP: STEP, FM_STEP: FM_STEP };
+  }
+
   var API = {
+    registerRoomTables: registerRoomTables,
     SCHEMA: SCHEMA, BILL_K: BILL_K, TABLES: TABLES, FREQ: FREQ, migrate: migrate, rollback: rollback, addStep: addStep, rollbackStep: rollbackStep, migrations: migrations, addColumn: addColumn, cfg: cfg, setCfg: setCfg, quietNow: quietNow,
     sync: sync, tick: tick, review: review, recast: recast, home: home, feed: feed, stories: stories, post: post, account: account, people: people, notes: notes, readNotes: readNotes,
     events: events, communities: communities, community: community, join: join, write: write,
