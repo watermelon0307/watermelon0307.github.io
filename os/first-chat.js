@@ -40,6 +40,7 @@
     let locale = lang(), ui = script.locales[locale] || script.locales['zh-Hant'];
     let done = 0, attempt = newRun(), stage = 'idle', notice = false, tick = 0;
     let timer = 0, frame = 0, pinFrame = 0, dead = false, exiting = false;
+    let bubble = null, lastHeight = 0, offPrefs, offOwner;
     let pin = true, from = null, move = null, exampleRun = false;
     let announcement = '', protect = 0, focused = false, synced = false;
     const redraw = () => { if (!dead) view.setState({ tick: ++tick }); };
@@ -77,6 +78,7 @@
       stage = done === length ? 'complete' : 'idle';
     }
     function save(skipped = false, reset = false) {
+      if (dead || window.WOS?.isCurrentProfile?.() === false) return;
       const other = read();
       if (notice && !other) return;
       if (!reset && synced && other && other.version === script.version &&
@@ -100,6 +102,7 @@
       view.__textStreams.clear();
     }
     function onStorage(e) {
+      if (e.key === 'warmth.cores.v1') { preference(); return; }
       if (e.key !== KEY || dead || exiting) return;
       const other = read();
       if (other && other.attempt === attempt && (other.done < done ||
@@ -115,24 +118,65 @@
       pinFrame = requestAnimationFrame(() => {
         const list = room('msglist');
         pinFrame = 0;
-        if (pin && list && !dead) list.scrollTop = list.scrollHeight;
+        align(list);
       });
     }
     function scroll() {
       const list = room('msglist');
-      if (list) pin = list.scrollHeight - list.scrollTop - list.clientHeight < 36;
+      if (!list) return;
+      const top = list.scrollTop;
+      // A queued scroll event can report our earlier position after a
+      // line wrap, a font change or a rotation. Only upward travel unpins.
+      if (list.scrollHeight - top - list.clientHeight < 36) pin = true;
+      else if (top < alignedAt - .5) pin = false;
+      else if (pin) follow();
+      alignedAt = top;
     }
-    function painted() {
-      const input = room('draft');
-      if (input) {
-        input.readOnly = true;
-        input.inputMode = 'none';
-        input.style.height = 'auto';
-        input.style.height = Math.max(40, input.scrollHeight) + 'px';
+    let alignedAt = 0;
+    function align(list) {
+      if (!pin || dead || exiting || document.hidden || !list) return;
+      const end = list.scrollHeight - list.clientHeight;
+      if (end - list.scrollTop > .5) list.scrollTop = end;
+      alignedAt = list.scrollTop;
+    }
+    function sizeInput(input) {
+      if (!input) return;
+      input.readOnly = true;
+      input.inputMode = 'none';
+      // The shared chat skin fixes the input height. Scripted text must
+      // remain fully visible, including after an orientation change.
+      input.style.setProperty('height', 'auto', 'important');
+      input.style.setProperty('height', Math.max(40, input.scrollHeight) + 'px', 'important');
+    }
+    function resized() {
+      if (dead || exiting) return;
+      sizeInput(room('draft'));
+      follow();
+    }
+    // A growing answer changes line count a handful of times. The text
+    // store can render each character without measuring the layout per tick.
+    const size = window.ResizeObserver && new ResizeObserver(entries => {
+      for (const change of entries) {
+        if (change.target === bubble) {
+          const height = change.contentRect.height;
+          if (height !== lastHeight) { lastHeight = height; follow(); }
+        } else if (change.target === room('msglist')) follow();
       }
+    });
+    function painted() {
+      if (dead || exiting) return;
+      const input = room('draft');
+      sizeInput(input);
       const list = room('msglist');
       if (!list) return;
-      if (pin) list.scrollTop = list.scrollHeight;
+      const current = stage === 'writing' ? list.querySelector('.xp-bub[aria-hidden="true"]') : null;
+      if (bubble !== current) {
+        if (bubble) size?.unobserve(bubble);
+        bubble = current;
+        lastHeight = 0;
+        if (bubble) size?.observe(bubble);
+      }
+      align(list);
       if (from) {
         const el = list.querySelector('[data-xmid="me-'+ids[done]+'"]');
         if (el?.animate && !reduced()) {
@@ -166,7 +210,9 @@
       if (stage !== 'typing' || dead || exiting) return;
       if (reduced() || document.hidden) return finish(document.hidden);
       stage = 'writing';
-      const parts = Array.from(ui.lines[done][1]);
+      const reply = ui.lines[done][1];
+      const parts = Array.from(reply);
+      let shown = 1;
       const at = performance.now(), duration = Math.min(1700, Math.max(540, parts.length * 26));
       store.write(parts[0]);
       view.__textStreams.set(ids[done], store);
@@ -174,8 +220,12 @@
       function paint(now) {
         if (stage !== 'writing' || dead || exiting) return;
         if (now - at >= duration) return finish();
-        store.write(parts.slice(0, Math.max(1, Math.ceil(parts.length * (now - at) / duration))).join(''));
-        follow();
+        const next = Math.ceil(parts.length * (now - at) / duration);
+        if (next > shown) {
+          store.write(store.read().text + parts.slice(shown, next).join(''));
+          shown = next;
+          if (!bubble || !size) follow();
+        }
         frame = requestAnimationFrame(paint);
       }
       frame = requestAnimationFrame(paint);
@@ -196,6 +246,7 @@
     }
     function reveal() { finish(); }
     function example() {
+      if (dead || exiting) return;
       exampleRun = true;
       redraw();
       const el = document.querySelector('.fc-mini');
@@ -215,6 +266,7 @@
     }
     function restart() {
       if (exiting || dead || busy()) return;
+      cancelDemo();
       stopMotion();
       adopt(fresh());
       pin = true;
@@ -241,14 +293,31 @@
       announcement = '';
       redraw();
     }
-    function suspend() { if (busy()) finish(true); }
-    function onVisibility() { if (document.hidden) suspend(); }
+    const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    function cancelDemo() {
+      document.querySelectorAll('.fc-demo,.fc-mini i').forEach(item => {
+        item.getAnimations?.().forEach(a => a.cancel());
+      });
+    }
+    function suspend() {
+      cancelDemo();
+      if (busy()) finish(true);
+    }
+    function preference() { if (!dead && !exiting && reduced()) suspend(); }
+    function onVisibility() {
+      if (document.hidden) suspend(); else resized();
+    }
     function intercept(e) {
       if (e.target.id !== 'draft') return;
       if (e.type === 'input') e.target.value = stage === 'idle' ? ui.lines[done][0] : '';
       else e.preventDefault();
     }
     function onKey(e) {
+      if ((e.repeat || e.isComposing) && (e.key === 'Enter' || e.key === ' ') &&
+          e.target.closest?.('.cr-send,.fc-reveal,.fc-again,.fc-start')) {
+        e.preventDefault();
+        return;
+      }
       if (e.key === 'Enter' && !e.repeat && !e.isComposing && e.target.id === 'draft') {
         e.preventDefault();
         if (busy()) reveal(); else send();
@@ -266,7 +335,11 @@
       window[method]('pagehide',suspend);
       document[method]('wos:hidden',suspend);
       document[method]('wos:covered',suspend);
-      window[method]('resize',follow);
+      window[method]('resize',resized);
+      window[method]('wos:fluid',preference);
+      motion?.[method]?.('change',preference);
+      document.fonts?.[method]?.('loadingdone',resized);
+      document[method]('wos:shown',resized);
     }
     function tap(e) {
       if (!e.target.closest('button') && !window.getSelection()?.toString()) reveal();
@@ -274,6 +347,11 @@
     function mount() {
       document.title = ui.title;
       listen(true);
+      const list = room('msglist');
+      if (list) size?.observe(list);
+      offPrefs = window.WOS?.listenHost?.('yw-cores-change',preference);
+      offOwner = window.WOS?.onOwnerChange?.(dispose);
+      if (dead) return;
       let replay = false;
       if (location.hash === '#replay') {
         try { replay = !!window.top.YWTutorial?.takeChatReplay?.(); } catch { /* standalone */ }
@@ -287,7 +365,12 @@
       if (notice) redraw();
     }
     function dispose() {
+      if (dead) return;
       dead = true;
+      cancelDemo();
+      size?.disconnect();
+      offPrefs?.();
+      offOwner?.();
       listen(false);
       stopMotion();
     }

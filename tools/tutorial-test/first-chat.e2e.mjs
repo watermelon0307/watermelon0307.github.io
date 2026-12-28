@@ -370,8 +370,142 @@ async function edgeCases(){
     assert.deepEqual(errors,[])
   }finally{await ctx.close()}
 }
+// Rotate a real, partially completed room. Count scroll writes in the
+// lesson list itself, including writes that don't move the view at all.
+async function motion(){
+  const {p,ctx,errors,requests}=await boot(850,445,'en',false,false,true)
+  const ui=intro.locales.en
+  try{
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    const cursor={version:intro.version,attempt:'fit',done:5,last:intro.ids[4]}
+    await p.evaluate(([key,cursor])=>localStorage.setItem(key,JSON.stringify(cursor)),[KEY,cursor])
+    const f=await launch(p)
+    await at(f,ui,5)
+    async function fit(label,expectBottom=true){
+      await f.waitForFunction(bottom=>{
+        const list=document.getElementById('msglist'), input=document.getElementById('draft')
+        if (input.scrollHeight>input.clientHeight+2) return false
+        if (bottom && list.scrollHeight-list.clientHeight-list.scrollTop>2) return false
+        return [...document.querySelectorAll('button')].every(btn=>{
+          const r=btn.getBoundingClientRect()
+          return (!r.width&&!r.height)||(r.height>=43.99&&r.width>=43.99&&r.left>=-1&&r.right<=innerWidth+1)
+        })
+      },expectBottom)
+      await layout(f,label)
+      await shot(p,label)
+    }
+    await fit('wide')
+    await p.setViewportSize({width:320,height:588})
+    await f.waitForFunction(()=>innerWidth<=320)
+    await fit('portrait')
+    const n=requests.length
+    await ctx.setOffline(true)
+    await f.evaluate(()=>{
+      const list=document.getElementById('msglist')
+      const pos=Object.getOwnPropertyDescriptor(Element.prototype,'scrollTop')
+      const writes=window.measurePin={calls:0,same:0}
+      Object.defineProperty(list,'scrollTop',{configurable:true,get(){return pos.get.call(this)},set(input){
+        const y=pos.get.call(this)
+        pos.set.call(this,input)
+        writes.calls++
+        if(pos.get.call(this)===y) writes.same++
+      }})
+    })
+    await f.locator('.cr-send').click()
+    await f.locator('.cr-typing').waitFor()
+    await at(f,ui,6)
+    await fit('received')
+    const writes=await f.evaluate(()=>measurePin)
+    console.log('One reply with line wraps',browserName,writes)
+    assert.ok(writes.calls>0 && writes.calls<18 && writes.same<=2)
+    await f.locator('.cr-send').click()
+    await f.waitForFunction(()=>document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')?.innerText.length>2)
+    await f.evaluate(()=>{
+      const list=document.getElementById('msglist')
+      list.scrollTop=21
+      list.dispatchEvent(new Event('scroll'))
+    })
+    await at(f,ui,7)
+    assert.equal(await f.evaluate(()=>document.getElementById('msglist').scrollTop),21)
+    await f.locator('.fc-demo').click()
+    await f.waitForFunction(()=>[...document.querySelectorAll('.fc-mini i')].some(el=>el.getAnimations().some(a=>a.playState==='running')))
+    await p.emulateMedia({reducedMotion:'reduce'})
+    await f.waitForFunction(()=>matchMedia('(prefers-reduced-motion: reduce)').matches)
+    await f.waitForTimeout(180)
+    assert.equal(await f.evaluate(()=>document.querySelector('.fc-mini i').getAnimations().length),0)
+    await p.setViewportSize({width:734,height:360})
+    await f.waitForFunction(()=>innerWidth>=700 && innerHeight<=360)
+    await fit('landscape',false)
+    assert.equal(await f.evaluate(()=>{
+      const button=document.querySelector('.cr-send')
+      return ['Enter',' '].every(key=>!button.dispatchEvent(new KeyboardEvent('keydown',{key,repeat:true,bubbles:true,cancelable:true})))
+    }),true)
+    await at(f,ui,7)
+    assert.equal((await checkpoint(p)).done,7)
+    assert.deepEqual(requests.slice(n),[])
+    assert.deepEqual(errors,[])
+    console.log('PASS responsive controls, offline reply, history position, reduced animation and key repeat')
+  } finally{await ctx.close()}
+}
+// Independent raw frames use the production owner namespace and real
+// StorageEvent path. The only input is the bundled script.
+async function peers(){
+  const {ctx,p:a,errors}=await boot(390,844,'zh-Hant',true)
+  const ui=intro.locales['zh-Hant']
+  async function open(as){
+    const tab=await ctx.newPage()
+    tab.on('pageerror',e=>errors.push(e.message))
+    if(as)await tab.addInitScript(id=>{
+      localStorage.setItem('yowen_session',JSON.stringify({id,login:id,nick:'測試'}))
+    },as)
+    await tab.goto(base+'/os/FirstChat.dc.html',{waitUntil:'domcontentloaded'})
+    return tab
+  }
+  async function completeStep(f){
+    await f.bringToFront()
+    const prior=(await checkpoint(f)).done
+    await f.evaluate(()=>{
+      const button=document.querySelector('.cr-send')
+      for(let i=0;i<5;i++)button.click()
+    })
+    await f.waitForFunction(([key,done])=>{
+      const state=JSON.parse(localStorage.getItem(key))
+      return state.done===done+1 && !state.pending
+    },[KEY,prior])
+  }
+  try{
+    await at(a,ui,0)
+    const b=await open()
+    await at(b,ui,0)
+    await completeStep(a)
+    await at(a,ui,1)
+    await at(b,ui,1)
+    assert.deepEqual(await checkpoint(b),await checkpoint(a))
+    await b.waitForTimeout(330)
+    await completeStep(b)
+    await at(a,ui,2)
+    const before=await checkpoint(b)
+    assert.equal(before.done,2)
+    assert.equal(before.pending,false)
+    await a.close()
+    await b.close()
+    const other=await open('u_other')
+    await at(other,ui,0)
+    await completeStep(other)
+    await at(other,ui,1)
+    assert.notEqual((await checkpoint(other)).attempt,before.attempt)
+    await other.close()
+    const back=await open('u_test')
+    await at(back,ui,2)
+    assert.deepEqual(await checkpoint(back),before)
+    assert.deepEqual(errors,[])
+    console.log('PASS shared progress for the current identity and independent cursors across sign-ins')
+  }finally{await ctx.close()}
+}
 try{
   const mode=process.env.FIRST_MODE
+  if(mode==='motion')await motion()
+  if(mode==='peers')await peers()
   if(!mode||mode==='full')await full()
   if(!mode||mode==='resume')await resume()
   if(!mode||mode==='edge')await edgeCases()

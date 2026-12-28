@@ -1,12 +1,18 @@
 /* FirstChat uses the WARMTH room skin. Only the tutorial actions live here. */
-[data-wos-root="FirstChat"] .cr-room { isolation:isolate; }
-[data-wos-root="FirstChat"] .cr-top { flex:none; }
+[data-wos-root="FirstChat"] .cr-room {
+  isolation:isolate;
+  /* Keep the background edge to edge. Give the conversation comfortable
+     line lengths, without shrinking hit targets on short or narrow devices. */
+  padding-left:max(env(safe-area-inset-left,0px),calc((100% - 820px)/2));
+  padding-right:max(env(safe-area-inset-right,0px),calc((100% - 820px)/2));
+}
+[data-wos-root="FirstChat"] .cr-top { flex:none; margin-top:max(12px,env(safe-area-inset-top,0px))!important; }
 [data-wos-root="FirstChat"] .cr-who { padding-inline-start:0; }
 [data-wos-root="FirstChat"] .cr-dot { display:none; }
 .fc-skip,.fc-start,.fc-again,.fc-reveal,.fc-demo { min-height:44px; min-width:44px; font-weight:650; touch-action:manipulation; }
 [data-wos-root="FirstChat"] .cr-back { min-height:44px; min-width:44px; }
-.fc-skip { border-radius:22px; padding:0 13px; color:var(--wk-ink-2); background:var(--wk-well); font-size:14px; }
-.fc-track { flex:none; border-radius:4px; background:var(--wk-line); height:3px; margin:12px 23px 0; }
+.fc-skip { flex:none; border-radius:22px; padding:0 13px; color:var(--wk-ink-2); background:var(--wk-well); font-size:14px; }
+.fc-track { flex:none; border-radius:4px; background:var(--wk-line); height:3px; margin:12px 23px 6px; }
 .fc-track span { display:block; transform-origin:left; width:100%; height:100%; border-radius:inherit; background:var(--wk-acc); transition:transform .22s cubic-bezier(.2,.82,.2,1); }
 #msglist { scrollbar-gutter:stable; overscroll-behavior:contain; overflow-anchor:none; }
 #msglist > * { flex-shrink:0; }
@@ -15,15 +21,15 @@
 #msglist .xp-bub[aria-hidden="true"] { cursor:pointer; }
 .fc-note,.fc-notice { font-size:12px; line-height:1.55; text-align:center; color:var(--wk-ink-2); margin:11px 5px 2px; }
 .fc-card {
-  margin:8px 0 2px 38px; width:min(254px,calc(84% - 38px)); align-self:flex-start;
+  margin:8px 0 2px 38px; width:min(260px,calc(100% - 48px)); align-self:flex-start;
   border-radius:17px; padding:12px 14px; box-sizing:border-box;
   background:var(--wk-glass); border:1px solid var(--wk-line);
   font-size:13px; line-height:1.5; color:var(--wk-ink-2); overflow-wrap:anywhere;
 }
 .fc-card strong { display:block; color:var(--wk-ink); font-size:14px; margin:0 0 3px; }
 .fc-card[data-tip="coins"] strong { font-variant-numeric:tabular-nums; }
-.fc-demo { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; font-size:13px; }
-.fc-mini { display:flex; gap:7px; position:relative; padding:3px; }
+.fc-demo { max-width:100%; display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:6px; font-size:13px; }
+.fc-mini { flex:none; display:flex; gap:7px; position:relative; padding:3px; }
 .fc-mini::before { content:""; position:absolute; left:50%; top:50%; width:37px; height:37px; border:1px solid var(--wk-line); border-radius:11px; background:var(--wk-well); transform:translate(-50%,-50%) scale(.6); opacity:0; }
 .fc-mini i { display:grid; place-content:center; width:30px; height:30px; border-radius:9px; background:#c9e8d9; color:#245747; }
 .fc-mini i + i { background:#fbddca; color:#824e3e; }
@@ -31,11 +37,13 @@
 .fc-mini.merged i { transform:translateX(11px) scale(.46); }
 .fc-mini.merged i + i { transform:translateX(-11px) scale(.46); }
 [data-wos-root="FirstChat"] .cr-foot { flex:none; padding-bottom:max(18px,env(safe-area-inset-bottom,0px))!important; }
-[data-wos-root="FirstChat"] .cr-input {
+[data-wos-root="FirstChat"] .cr-inbar { padding-block:6px!important; box-sizing:border-box; }
+[data-wos-root="FirstChat"] #draft {
+  border-radius:20px!important; padding:8px 13px!important;
   appearance:none; box-sizing:border-box; line-height:1.48; color:var(--wk-ink);
   font-family:inherit; cursor:default; caret-color:transparent; margin-inline-start:6px; overflow-wrap:anywhere;
 }
-.cr-inbar:has([aria-disabled="true"]) .cr-input { color:var(--wk-ink-2); font-size:13px!important; }
+.cr-inbar:has([aria-disabled="true"]) #draft { color:var(--wk-ink-2); font-size:13px!important; }
 .cr-send[aria-disabled="true"] { cursor:default; }
 .fc-reveal { position:absolute; inset-inline-end:12px; top:-51px; background:var(--wk-surface-solid); border:1px solid var(--wk-line); padding:0 14px; border-radius:24px; font-size:13px; color:var(--wk-ink); box-shadow:var(--cr-their-sh); }
 #msglist:has(.cr-typing), #msglist:has(.xp-bub[aria-hidden="true"]) { padding-bottom:62px!important; }
@@ -44,9 +52,16 @@
 .fc-again { font-size:14px; color:var(--wk-ink-2); padding:0 6px; }
 [data-wos-root="FirstChat"] :focus-visible { outline:2px solid var(--wk-acc); outline-offset:2px; }
 @media (max-height:500px) {
-  [data-wos-root="FirstChat"] .cr-top { margin-top:4px!important; padding-block:3px!important; }
+  [data-wos-root="FirstChat"] .cr-top { margin-top:max(4px,env(safe-area-inset-top,0px))!important; padding-block:3px!important; }
   .fc-track { margin-top:5px; }
-  [data-wos-root="FirstChat"] .cr-foot { padding-bottom:14px!important; }
+  [data-wos-root="FirstChat"] .cr-foot { padding-bottom:max(14px,env(safe-area-inset-bottom,0px))!important; }
+}
+@media (max-width:359px) {
+  .fc-skip { padding-inline:9px; }
+  [data-wos-root="FirstChat"] .cr-top { padding-inline:3px!important; margin-inline:6px!important; }
+  [data-wos-root="FirstChat"] .cr-who { gap:6px!important; }
+  [data-wos-root="FirstChat"] .cr-who-n { font-size:14px!important; }
+  .fc-card { width:calc(100% - 40px); }
 }
 @media (prefers-reduced-motion:reduce) {
   [data-wos-root="FirstChat"] *,[data-wos-root="FirstChat"] *::before { animation:none!important; transition:none!important; }
