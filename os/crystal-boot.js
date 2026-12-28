@@ -596,7 +596,7 @@
       if (started) { stop(true); return; }
       // Some browsers support transfer but only expose WebGL2 on the page.
       // Restore a fresh canvas before retrying the original rendering path.
-      if (S) prepare().then(done);
+      if (S || (eligible() && app && app.dataset.state === 'gate')) prepare().then(done);
       else done(false);
     }
     renderer.onerror = function (e) { e.preventDefault(); fail(); };
@@ -628,9 +628,37 @@
   }
 
   // ---------- 每一格 ----------
+  // Keep DOM text at native resolution. Apply the same budget to the
+  // offscreen and main-thread effects, and resample settings on replay.
+  var pixelLimit = 2, automatic = false, lastDraw = 0, slowFrames = 0;
+  function beginQuality() {
+    var quality = 'auto', light = false;
+    try {
+      quality = JSON.parse(localStorage.getItem('warmth.intro.settings') || '{}').quality || 'auto';
+      light = localStorage.getItem('warmth.lowpower') === '1' || localStorage.getItem('yw_fx') === 'lite';
+    } catch (ignore) {}
+    automatic = quality === 'auto';
+    pixelLimit = quality === 'medium' ? 1.5 : quality === 'low' ? 1 : quality === 'lite' ? 0.85 : 2;
+    if (automatic && (light || W.navigator.deviceMemory <= 3 ||
+        (W.navigator.connection && W.navigator.connection.saveData))) pixelLimit = 1;
+    slowFrames = lastDraw = 0;
+  }
+  function sampleDraw() {
+    if (!automatic || pixelLimit <= 0.85) return;
+    // Count submitted frames, not scheduled callbacks. A busy graphics
+    // worker can be slow even with perfectly regular UI frame callbacks.
+    var now = performance.now(), elapsed = now - lastDraw;
+    slowFrames = lastDraw && elapsed > 42 && elapsed < 1000 ? slowFrames + 1 : 0;
+    lastDraw = now;
+    if (slowFrames >= 3) {
+      pixelLimit = Math.min(pixelLimit, W.devicePixelRatio || 1);
+      pixelLimit = pixelLimit > 1.5 ? 1.5 : pixelLimit > 1 ? 1 : 0.85;
+      slowFrames = 0;
+    }
+  }
   function resize() {
     var w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight;
-    var dpr = Math.min(dprOverride || W.devicePixelRatio || 1, 2);
+    var dpr = Math.min(dprOverride || W.devicePixelRatio || 1, pixelLimit);
     if (w * h * dpr * dpr > 3.2e6) dpr = Math.sqrt(3.2e6 / (w * h));
     var cw = Math.max(2, Math.round(w * dpr)), ch = Math.max(2, Math.round(h * dpr));
     if (cw !== G.cw || ch !== G.ch) {
@@ -651,12 +679,14 @@
     var P = S.P;
     if (worker) {
       if (!drawing) {
+        sampleDraw();
         drawing = true;
-        worker.postMessage({time:T, short:P === SHORT, w:innerWidth, h:innerHeight, dpr:W.devicePixelRatio});
+        worker.postMessage({time:T, short:P === SHORT, w:innerWidth, h:innerHeight, dpr:Math.min(W.devicePixelRatio || 1, pixelLimit)});
       }
       drawHud(P, T);
       return;
     }
+    if (!inWorker) sampleDraw();
     resize();
     var cw = G.cw, ch = G.ch, asp = cw / ch, ma = Math.min(1, asp), dpr = G.dpr;
     var kInk = eo(ph(P.ink, T)), kAsm = ph(P.asm, T), kRing = ph(P.rings, T), kDive = ph(P.dive, T), kD = eio(kDive);
@@ -836,6 +866,7 @@
   }
   function play(mode) {
     if (S || !eligible()) return;
+    beginQuality();
     if (!buildDom()) return;
     root.classList.add('on'); root.style.opacity = '1';
     D.documentElement.classList.add('cb-on');
@@ -922,7 +953,14 @@
     // may skip the intro or resume an existing desktop without playing it.
     var warm = function () {
       if (!eligible() || FREEZE !== null || W.__osView || D.documentElement.classList.contains('calm')) return;
-      if (canThread() && app.dataset.state === 'gate') prepare();
+      if (canThread() && app.dataset.state === 'gate') {
+        W.__ywCrystalFront = prepare().then(function (ok) {
+          if (ok && eligible() && app.dataset.state === 'gate') {
+            W.dispatchEvent(new Event('warmth:crystal-ready'));
+            return true;
+          }
+        });
+      }
       else fonts();
     };
     if (D.readyState === 'loading') D.addEventListener('DOMContentLoaded', warm); else setTimeout(warm, 0);

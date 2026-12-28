@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-28-v1832-chat-agent";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-28-v1833-opening";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -514,7 +514,7 @@ const SHELL_LIST = [
   "theme-studio/art-editor.mjs", "theme-studio/art-panels.mjs", "theme-studio/art-strings.mjs", "theme-studio/art.css",
   "os/island.css", "os/island.js", "os/island-skins.js", ...ISLAND_SKINS, "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js", "os/chat-hud.js", "os/chat-hud-ui.js", "os/chat-hud.css", "os/chat-tools.js", "os/chat-tools-ui.js", "os/chat-tools.css", "os/remote-link.js", "os/phone-agent.js", "os/PhoneAgent.html", "os/phone-agent-page.js", "os/remote-page.js", "os/phone-theme.css", "os/pet.js", "os/ost.js",
   // 開場（App 裡的那一份）
-  "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261228fonts", "os/crystal-boot.js?v=20261228fonts",
+  "os/Abyss.html", "os/abyss-bridge.js", "os/abyss-render.js?v=20261228paint", "os/crystal-boot.js?v=20261228paint",
   // 主畫面
   ...WORLD_BUNDLE,
   "os/Atlas.html", "os/manor/atlas.css", "os/manor/atlas.js", "os/manor/sky.js", "os/manor/portraits.js", "os/manor/shortcuts.js", "os/manor/rooms-models.js", "os/manor/rooms-3d.js", "os/manor/prepare.js", "os/manor/cutaway.js", "os/space-store.js",
@@ -688,7 +688,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-28-v1832-chat-agent";
+const STARTUP_VERSION = "2026-12-28-v1833-opening";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],

@@ -120,6 +120,37 @@
 
   try { brandFonts.ready = prepareFonts(); } catch { /* CSS and system fonts remain available. */ }
   window.WarmthSceneFonts = brandFonts;
+  // OffscreenCanvas may work for 2D but fail for both 3D workers. Avoid
+  // compiling two large scenes on the UI thread at once. The lake's gate
+  // frame is black. Wait for the title to leave before restoring the lake.
+  async function waitForTitle() {
+    const app = document.getElementById("app"), root = document.documentElement;
+    const atGate = () => app?.dataset.state === "gate";
+    const visible = () => root.classList.contains("cb-on");
+    const preparing = window.__ywCrystalFront;
+    let ready = false;
+    if (atGate() && preparing) {
+      let limit;
+      ready = await Promise.race([preparing, new Promise(done => {
+        limit = setTimeout(done, 1600, false);
+      })]).catch(() => false);
+      clearTimeout(limit);
+    }
+    if (!app || (!ready && !visible())) return;
+    // A quiet tap can arrive before either worker has reported failure.
+    await new Promise(done => {
+      const observer = new MutationObserver(check);
+      function check() {
+        if (atGate() || visible()) return;
+        observer.disconnect();
+        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+      }
+      observer.observe(root, {attributes:true, attributeFilter:["class"]});
+      observer.observe(app, {attributes:true, attributeFilter:["data-state"]});
+      check();
+    });
+  }
+
   window.WarmthLake = function (canvas, options, fallback) {
     if (!window.Worker || !window.OffscreenCanvas || !canvas.transferControlToOffscreen ||
         !window.WebGL2RenderingContext || !document.currentScript || !window.FontFace) return null;
@@ -143,7 +174,7 @@
     let resolve, stopped = false, ready = false, busy = false;
     let black = false, frame, pointer = [0, 0], commands = [], emblem = {x: 0, y: 0, bottom: 0}, butterfly = {behind: true};
     const warm = new Promise(done => { resolve = done; });
-    const timer = setTimeout(() => fail("warmup timeout"), 24000);
+    let timer;
     function stop() {
       if (stopped) return;
       stopped = true;
@@ -160,7 +191,7 @@
       stop();
       const replacement = canvas.cloneNode(false);
       canvas.replaceWith(replacement);
-      resolve(fallback(replacement));
+      resolve(waitForTitle().then(() => fallback(replacement)));
     }
     function submit() {
       if (busy || !ready || !frame || stopped || document.hidden || window.__ywGLHold) return;
@@ -209,6 +240,9 @@
       "touch", "impact", "endPassage"]) proxy[op] = (...args) => send(op, args);
     Promise.resolve(brandFonts.ready).then(() => {
       if (stopped) return;
+      // Background tabs may not have painted yet. Time the actual worker
+      // warmup, never time spent waiting for a visible document.
+      timer = setTimeout(() => fail("warmup timeout"), 24000);
       worker.postMessage({canvas: offscreen, dpr: devicePixelRatio, options, fonts: brandFonts(),
         width: innerWidth, height: innerHeight}, [offscreen]);
     }).catch(e => fail(e.message));
