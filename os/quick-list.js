@@ -36,13 +36,15 @@
     var sel = first ? [first] : [], list = function () { return K.convs().filter(function (c) { return !c.remote; }); };
     function html() {
       var n = sel.length, d = n ? '' : ' disabled';
+      var book = Q.chars(), marked = new Set(sel);
       return '<div class="yq-h"><b>批量管理</b><p>' + (n ? '選了 ' + n + ' 段聊天' : '點一下選起來') + '</p></div>' + list().map(function (c) {
-        var on = sel.indexOf(c.key) >= 0, g = c.chId && Q.char(c.chId).grp;
+        var on = marked.has(c.key), g = c.chId && book[c.chId]?.grp;
         return '<button type="button" class="yq-li" role="checkbox" aria-checked="' + on + '" data-q="s" data-v="' + esc(c.key) + '"><span class="yq-ck">' + svg('M5 12.500l4.500 4.500L19 7.500') + '</span>' + (c.chId ? QC.ids.av(c.key) : '<span class="yq-av">群</span>') + '<span class="t1">' + esc(c.name) + '</span><span class="r">' + esc([c.pinned ? '置頂' : '', g].filter(Boolean).join(' · ')) + '</span></button>';
       }).join('') + '<div class="yq-stick"><div class="yq-chips sc"><button type="button" class="yq-chip" data-q="all">' + (n === list().length ? '全不選' : '全選') + '</button><button type="button" class="yq-chip" data-q="pin"' + d + '>置頂</button><button type="button" class="yq-chip" data-q="unpin"' + d + '>取消置頂</button><button type="button" class="yq-chip" data-q="read"' + d + '>已讀</button><button type="button" class="yq-chip" data-q="mute"' + d + '>免打擾</button><button type="button" class="yq-chip" data-q="grp"' + d + '>移到分組</button><button type="button" class="yq-chip" data-q="arch"' + d + '>封存</button></div></div>';
     }
     var ctl = Q.sheet({ label: '批量管理', html: html(), act: function (k, b) {
-      var cs = list().filter(function (c) { return sel.indexOf(c.key) >= 0; });
+      var selected = new Set(sel);
+      var cs = list().filter(function (c) { return selected.has(c.key); });
       if (k === 's') { var v = b.getAttribute('data-v'); sel = sel.indexOf(v) >= 0 ? sel.filter(function (x) { return x !== v; }) : sel.concat(v); ctl.set(html()); }
       else if (k === 'all') { sel = sel.length === list().length ? [] : list().map(function (c) { return c.key; }); ctl.set(html()); }
       else if (k === 'grp') { ctl.close(); toGroup(cs.filter(mine)); }
@@ -57,26 +59,43 @@
   function toGroup(cs) {
     if (!cs.length) { W.toast('只有角色可以分組'); return; }
     var ctl = Q.sheet({ label: '移到分組', html: '<div class="yq-h"><b>移到哪一組</b><p>' + esc(cs.map(function (c) { return c.name; }).slice(0, 4).join('、')) + (cs.length > 4 ? '…' : '') + '</p></div>' + Q.groups().map(function (g) { return '<button type="button" class="yq-li" data-q="g" data-v="' + esc(g[0]) + '"><i class="yq-dot" style="--c:' + Q.hex(g[1]) + '"></i>' + esc(g[0]) + '</button>'; }).join('') + '<button type="button" class="yq-li" data-q="g" data-v="">不分組</button><div class="yq-row2"><button type="button" class="yq-btn" data-q="ed">管理分組</button></div>', act: function (k, b) {
-      ctl.close(); if (k === 'ed') { groups(); return; }
-      var g = b.getAttribute('data-v'); cs.forEach(function (c) { Q.setChar(c.chId, { grp: g }, g ? '移到「' + g + '」' : '移出分組'); }); W.toast(g ? '移到「' + g + '」了' : '移出分組了'); again();
+      if (k === 'ed') { ctl.close(); groups(); return; }
+      var g = b.getAttribute('data-v');
+      if (!Q.moveGroup(cs.map(c=>c.chId),g)) { W.toast('未能移動，請檢查可用空間和分組後重試'); return; }
+      ctl.close(); W.toast(g ? '移到「' + g + '」了' : '移出分組了');
     } });
   }
   function groups() {
-    var g = Q.groups().map(function (x) { return x.slice(); }), all = Q.chars();
+    var previous = Q.groups(true);
+    if (!previous) { W.toast('暫時讀不到分組，請稍後再試'); return; }
+    var g = Q.clone(previous);
     function html() {
       return '<div class="yq-h"><b>分組</b><p>名字、顏色、先後都可以改</p></div><div data-s="g">' + g.map(function (x, i) { return '<div class="yq-li" data-i="' + i + '"><input type="color" value="' + (Q.hex(x[1]) || '#a9b8f0') + '" data-f="c" data-v="' + i + '" aria-label="' + esc(x[0]) + ' 的顏色" class="yq-col"><input class="yq-in" maxlength="8" data-f="n" data-v="' + i + '" value="' + esc(x[0]) + '" aria-label="分組名稱"><button type="button" class="yq-mini" data-q="d" data-v="' + i + '" aria-label="刪除 ' + esc(x[0]) + '">' + svg('M6 6l12 12M18 6L6 18') + '</button><button type="button" class="yq-hd2" aria-label="拖曳排序，也可以按上下鍵">' + svg('M5 9h14M5 15h14') + '</button></div>'; }).join('') + '</div><div class="yq-row2"><button type="button" class="yq-btn" data-q="add">新增分組</button></div><p class="yq-note">刪掉分組不會刪角色，只是回到沒有分組。</p>';
     }
-    function save() { Q.setCfg({ groups: g }, '改了分組'); again(); }
+    function save() {
+      if (Q.editGroups(previous,g)) { previous=Q.clone(g); return true; }
+      W.toast('分組已變更或無法儲存，請確認後重試');
+      previous=Q.groups(true);
+      if (!previous) { ctl.close(); return false; }
+      g=Q.clone(previous);
+      return false;
+    }
     function wire() { Q.sortable(ctl.body.querySelector('[data-s="g"]'), function (o) { g = o.map(function (i) { return g[+i]; }); save(); ctl.set(html()); wire(); }); }
     var ctl = Q.sheet({ label: '管理分組', html: html(), act: function (k, b) {
       if (k === 'add') { if (g.length >= 12) { W.toast('最多 12 組'); return; } var n = 1; while (g.some(function (x) { return x[0] === '分組 ' + n; })) n++; g.push(['分組 ' + n, '#A9B8F0']); }
-      else { if (g.length < 2) { W.toast('至少留一組'); return; } var out = g.splice(+b.getAttribute('data-v'), 1)[0]; Object.keys(all).forEach(function (id) { if (Q.char(id).grp === out[0]) Q.setChar(id, { grp: '' }); }); }
+      else { if (g.length < 2) { W.toast('至少留一組'); return; } g.splice(+b.getAttribute('data-v'), 1); }
       save(); ctl.set(html()); wire();
     }, change: function (t) {
       var i = +t.getAttribute('data-v'), x = g[i]; if (!x) return;
       if (t.getAttribute('data-f') === 'c') x[1] = Q.hex(t.value) || x[1];
-      else { var v = Q.cut(t.value.trim(), 8), was = x[0]; if (!v || g.some(function (y, j) { return j !== i && y[0] === v; })) { W.toast('換一個沒有用過的名字'); t.value = was; return; } x[0] = v; Object.keys(all).forEach(function (id) { if (Q.char(id).grp === was) Q.setChar(id, { grp: v }); }); }
-      save();
+      else { var v = Q.cut(t.value.trim(), 8), was = x[0]; if (!v || g.some(function (y, j) { return j !== i && y[0] === v; })) { W.toast('換一個沒有用過的名字'); t.value = was; return; } x[0] = v; }
+      if (!save()) { ctl.set(html()); wire(); }
+      else if (t.getAttribute('data-f') === 'n') {
+        t.value=x[0];
+        var row=t.closest('[data-i]');
+        row.querySelector('[data-f="c"]').setAttribute('aria-label',x[0]+' 的顏色');
+        row.querySelector('[data-q="d"]').setAttribute('aria-label','刪除 '+x[0]);
+      }
     } });
     wire();
   }
@@ -124,7 +143,11 @@
     }, { passive: true });
     function endPull(e) { var go = tip && tip.textContent === '放開就搜尋' && e.type === 'touchend'; if (tip) tip.remove(); tip = null; on = false; if (go) { var q = box.querySelector('#wx-q'); if (q) q.focus(); } }
     box.addEventListener('touchend', endPull); box.addEventListener('touchcancel', endPull);
-    Q.on(function () { setTimeout(again, 0); });
+    var refresh=0;
+    Q.on(function (key,why) {
+      if (why==='ops' || refresh) return;
+      refresh=setTimeout(function () { refresh=0; again(); },0);
+    });
     again();
   }
   window.YWQL = { unread: unread, muted: muted, mute: mute, actions: actions, batch: batch, groups: groups, attach: attach };

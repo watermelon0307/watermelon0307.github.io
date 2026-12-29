@@ -1,0 +1,90 @@
+// No actual profile. Exercise both halves of the legacy quick-store format.
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+const values=new Map(), calls=[];
+let blocked, silent;
+globalThis.localStorage={
+  getItem:key=>values.get(key)??null,
+  removeItem:key=>values.delete(key),
+  setItem(key,value){
+    calls.push(key);
+    if(key===blocked)throw Error('quota');
+    if(key!==silent)values.set(key,String(value));
+  }
+};
+const Q=createRequire(import.meta.url)('../../yw-quick-core.js');
+const {chars,cfg,local}=Q.KEYS;
+const first=Q.clone(Q.groups()), next=Q.clone(first);
+next[0][0]='讀書會';
+const original={a:{rk:'甲',grp:'收藏',sig:{t:'保留'}},b:{grp:'OC'},c:{grp:'收藏'}};
+values.set(chars,JSON.stringify(original));
+values.set(cfg,JSON.stringify({long:true,keys:{spot:'Mod+K'}}));
+values.set(local,JSON.stringify({pad:'保留'}));
+const initial=[...values];
+const notices=[];
+Q.on(key=>notices.push([key,Q.char('a').grp,Q.groups()[0][0]]));
+globalThis.YWIdn={isCurrent:()=>false};
+assert.equal(Q.editGroups(first,next),false);
+assert.equal(Q.setRemark('a','過期視窗'),false);
+assert.deepEqual([...values],initial);
+delete globalThis.YWIdn;
+for(const mode of ['throw','silent']) for(const key of [chars,cfg]){
+  if(mode==='throw')blocked=key;else silent=key;
+  assert.equal(Q.editGroups(first,next),false);
+  assert.deepEqual([...values],initial);
+  assert.deepEqual(notices,[]);
+  assert.deepEqual(Q.chars(),original);
+  blocked=silent=null;
+}
+assert.equal(Q.editGroups(first,first.concat(first)),false);
+assert.equal(Q.moveGroup(['a'],'沒有這一組'),false);
+assert.ok(Q.setChar('d',{grp:'收藏'}));
+calls.length=notices.length=0;
+assert.ok(Q.editGroups(first,next));
+assert.deepEqual(calls,[chars,cfg,local]);
+assert.equal(Q.char('d').grp,'讀書會','a member was added after opening the settings');
+assert.ok(notices.every(([,c,g])=>c===g && c==='讀書會'));
+assert.equal(Q.editGroups(first,first.slice(1)),false,'reject another editor with an obsolete group list');
+assert.ok(Q.setCfg({long:false}));
+assert.ok(Q.setChar('a',{tags:[['記得']]}));
+assert.equal(Q.undo().k,'groups');
+assert.equal(Q.groups()[0][0],'收藏');
+assert.equal(Q.char('a').grp,'收藏');
+assert.deepEqual(Q.char('a').tags,[['記得']]);
+assert.equal(Q.cfg().long,false);
+assert.equal(Q.cfg().keys.spot,'Mod+K');
+assert.ok(Q.editGroups(first,first.slice(1)));
+assert.equal(Q.char('a').grp,undefined);
+assert.equal(Q.char('a').sig.t,'保留');
+assert.equal(Q.char('b').grp,'OC');
+assert.ok(!Object.hasOwn(Q.chars(),'c'),'removed last field');
+assert.ok(Q.undo());
+assert.equal(Q.char('c').grp,'收藏');
+assert.ok(Q.setRemark('a','修改姓名'));
+const rename=Q.ops()[0];
+calls.length=0;
+assert.ok(Q.moveGroup(['a','b','a','c'],'OC'));
+assert.deepEqual(calls,[chars,local]);
+assert.equal(Q.ops()[0].previous.length,2);
+assert.equal(Q.char('a').grp,'OC');
+assert.ok(Q.undo(rename.i));
+assert.equal(Q.char('a').rk,'甲');
+assert.equal(Q.char('a').grp,'OC');
+assert.equal(Q.undo().k,'groups');
+assert.equal(Q.char('a').grp,'收藏');
+assert.equal(Q.char('b').grp,'OC');
+assert.equal(Q.char('c').grp,'收藏');
+assert.equal(Q.local().pad,'保留');
+assert.ok(Q.editGroups(first,next));
+assert.ok(Q.setChar('late',{grp:'讀書會'}));
+assert.equal(Q.undo(),null,'new member cannot be orphaned');
+assert.equal(Q.char('late').grp,'讀書會');
+assert.equal(Q.groups()[0][0],'讀書會');
+assert.ok(Q.setChar('late',{grp:''}));
+assert.ok(Q.moveGroup(['d'],'OC'));
+assert.equal(Q.undo(Q.ops()[1].i),null,'newer membership wins');
+assert.ok(Q.undo());
+assert.ok(Q.undo());
+assert.equal(Q.groups()[0][0],'收藏');
+assert.equal(Q.ops().length,0);
+console.log('PASS interrupted group writes, concurrent edits, deletion, mixed moves and compact undo');

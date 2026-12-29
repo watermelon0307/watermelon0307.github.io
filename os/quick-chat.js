@@ -788,6 +788,7 @@
     };
 
     Q.on(function (k, why) {
+      if (why==='ops') return;
       if(!k || k===Q.KEYS.chars || k===Q.KEYS.cfg)themeDirty=true;
       if (k === 'warmth.chat.look' && why === 'undo') { try { var L = JSON.parse(localStorage.getItem('warmth.chat.look')); if (L) inst.setState({ look: L }); } catch (e) { /* 略過 */ } }
       pendK='';

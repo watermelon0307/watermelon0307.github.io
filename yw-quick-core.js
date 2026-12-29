@@ -28,7 +28,13 @@
     return strict && cache[k].invalid ? null : v;
   }
   var subs = [];
+  function canChange() {
+    try {
+      return root.YWIdn?.isCurrent?.()!==false && root.WOS?.isCurrentProfile?.()!==false;
+    } catch (_) { return false; }
+  }
   function write(k, v, why) {
+    if (!canChange()) return false;
     var raw, s = ls();
     if (!s) return false;
     try {
@@ -37,8 +43,11 @@
       if (s.getItem(k) !== raw) return false;
     } catch (e) { return false; }
     cache[k] = { raw: raw, val: v };
-    subs.slice().forEach(function (f) { try { f(k, why || ''); } catch (e) { console.warn('[quick]', e); } });
+    notify(k,why);
     return true;
+  }
+  function notify(k,why) {
+    subs.slice().forEach(function (f) { try { f(k, why || ''); } catch (e) { console.warn('[quick]', e); } });
   }
   function on(f) { subs.push(f); return function () { var i = subs.indexOf(f); if (i >= 0) subs.splice(i, 1); }; }
   if (root.addEventListener) root.addEventListener('storage', function (e) {
@@ -88,11 +97,12 @@
   function saveChar(book,id,patch,label) {
     if (!book) return false;
     var all = Object.assign(Object.create(null), book);
-    var was = label && clone(all[id]), next = Object.assign({}, obj(all[id]));
+    var was = {}, next = Object.assign({}, obj(all[id]));
+    if (label) for (var field of Object.keys(patch)) was[field]=clone(next[field]);
     Object.keys(patch).forEach(function (k) { if (patch[k] === undefined || patch[k] === '' || patch[k] === null || (Array.isArray(patch[k]) && !patch[k].length)) delete next[k]; else next[k] = patch[k]; });
     if (Object.keys(next).length) all[id] = next; else delete all[id];
     if (!write(CK, all, 'char')) return false;
-    if (label) logOp({ t: label, k: 'char', id: id, was: was || null });
+    if (label) logOp({ t: label, k: 'char', id: id, was:was, fields:Object.keys(patch) });
     return true;
   }
   /** 改備註：舊的記進暱稱歷史 */
@@ -198,7 +208,107 @@
   function match(id, orig, q) { q = String(q || '').trim().toLowerCase(); return !q || haystack(id, orig).indexOf(q) >= 0; }
   function allTags() { var m = {}, all = read(CK); Object.keys(all).forEach(function (id) { arr(all[id].tags).forEach(function (t) { if (t && t[0] && !m[t[0]]) m[t[0]] = hex(t[1]) || '#8FB2D6'; }); }); return Object.keys(m).map(function (k) { return [k, m[k]]; }); }
   var GROUPS0 = [['收藏', '#E7A8B8'], ['OC', '#A9B8F0'], ['遊戲角色', '#8FCFC4'], ['學習助手', '#E3C68C']];
-  function groups() { var g = arr(cfg().groups).filter(function (x) { return x && x[0]; }); return g.length ? g : GROUPS0; }
+  function groups(strict) {
+    var rows=groupNames(read(GK,strict===true));
+    return rows || (strict===true ? null : GROUPS0);
+  }
+  // 分組資訊沿用角色與設定的兩個存檔。整批只寫一次名冊，兩份都
+  // 確認成功才通知訂閱者。第二份失敗時只還原本輪寫入、未被改過的值。
+  function commitGroups(book,settings) {
+    var s = ls(), touched = [];
+    if (!s || !canChange()) return false;
+    try {
+      for (var [key,value] of [[CK,book],[GK,settings]]) {
+        if (!value) continue;
+        var before = cache[key].raw;
+        if (s.getItem(key)!==before) throw Error('分組資料已變更');
+        var raw = JSON.stringify(value);
+        if (raw===before) continue;
+        s.setItem(key,raw);
+        touched.push({key,raw,before,value});
+        if (s.getItem(key)!==raw) throw Error('分組尚未儲存');
+      }
+    } catch (e) {
+      for (var item of touched.reverse()) {
+        try {
+          if (s.getItem(item.key)!==item.raw) continue;
+          if (item.before===null) s.removeItem(item.key); else s.setItem(item.key,item.before);
+        } catch (_) { /* 重新讀取實際保留的版本 */ }
+      }
+      return false;
+    }
+    for (var row of touched) cache[row.key] = {raw:row.raw,val:row.value};
+    for (var update of touched) notify(update.key,'groups');
+    return true;
+  }
+  function groupNames(c) {
+    if (!c || (c.groups!=null && !Array.isArray(c.groups))) return null;
+    var rows = c.groups?.length ? c.groups : GROUPS0;
+    if (!rows.every(g=>Array.isArray(g) && typeof g[0]==='string' && g[0])) return null;
+    return rows;
+  }
+  function assignGroup(book,id,name) {
+    var entry = Object.assign({},book[id]);
+    if (name) entry.grp=name; else delete entry.grp;
+    if (Object.keys(entry).length) book[id]=entry; else delete book[id];
+  }
+  // Select from the latest book, including characters added while the sheet
+  // was open. The undo record includes only memberships, never whole cards.
+  function changeGroups(ids,to,before,next) {
+    var c=read(GK,true), rows=groupNames(c), from='', settings=null;
+    if (!rows || typeof to!=='string') return false;
+    if (next) {
+      if (JSON.stringify(rows)!==JSON.stringify(before) || !groupNames({groups:next}) ||
+          !next.length || next.length>12 || new Set(next.map(x=>x[0])).size!==next.length) return false;
+      var added=next.filter(x=>!rows.some(y=>x[0]===y[0]));
+      var removed=rows.filter(x=>!next.some(y=>x[0]===y[0]));
+      if (removed.length>1 || added.length>1) return false;
+      from=removed[0]?.[0] || '';
+      to=added[0]?.[0] || '';
+      settings=Object.assign({},c,{groups:clone(next)});
+    } else if (to && !rows.some(g=>g[0]===to)) return false;
+    var original=read(CK,true), book=null, previous=[];
+    if (!original) return false;
+    var selected=next ? (from ? Object.keys(original).filter(id=>original[id]?.grp===from) : []) : new Set(ids);
+    for (var id of selected) {
+      if (!id || typeof id!=='string' || (Object.hasOwn(original,id) && obj(original[id])!==original[id])) return false;
+      var was=original[id]?.grp || '';
+      if (was===to) continue;
+      if (!book) book=Object.assign(Object.create(null),original);
+      previous.push([id,was]);
+      assignGroup(book,id,to);
+    }
+    if (!book && (!next || JSON.stringify(rows)===JSON.stringify(next))) return true;
+    if (!commitGroups(book,settings)) return false;
+    var title=next ? '改了分組' : (to ? '移到「'+to+'」' : '移出分組')+' · '+previous.length+' 位';
+    logOp({t:title,k:'groups',previous,to,after:settings?.groups,rawGroups:next ? c.groups : undefined});
+    return true;
+  }
+  function restoreGroups(o) {
+    var c=read(GK,true), rows=groupNames(c), settings=null, original=read(CK,true);
+    if (!original || !rows || !Array.isArray(o.previous) || typeof o.to!=='string') return false;
+    if (o.after) {
+      if (JSON.stringify(rows)!==JSON.stringify(o.after)) return false;
+      settings=Object.assign({},c);
+      if (o.rawGroups===undefined) delete settings.groups; else settings.groups=o.rawGroups;
+      if (!groupNames(settings)) return false;
+    }
+    var book=Object.assign(Object.create(null),original);
+    for (var pair of o.previous) {
+      if (!Array.isArray(pair) || typeof pair[0]!=='string' || typeof pair[1]!=='string') return false;
+      var id=pair[0], name=pair[1];
+      if ((original[id]?.grp || '')!==o.to || (Object.hasOwn(original,id) && obj(original[id])!==original[id])) return false;
+      if (!settings && name && !rows.some(g=>g[0]===name)) return false;
+      assignGroup(book,id,name);
+    }
+    // Do not orphan someone added to this group after the original action.
+    if (settings) {
+      var prior=groupNames(settings);
+      var removed=rows.filter(x=>!prior.some(y=>x[0]===y[0]));
+      if (removed.some(g=>Object.values(book).some(c=>c?.grp===g[0]))) return false;
+    }
+    return commitGroups(o.previous.length ? book : null,settings);
+  }
 
   // ---------- 介面設定 ----------
   var DEF = {
@@ -251,21 +361,39 @@
     if (!current || (current.ops!=null && !Array.isArray(current.ops))) return false;
     o.at = Date.now();
     o.i = o.at.toString(36) + Math.random().toString(36).slice(2,5);
-    return write(LK,Object.assign({},current,{ops:[o].concat(arr(current.ops)).slice(0,OPS_MAX)}),'local');
+    return write(LK,Object.assign({},current,{ops:[o].concat(arr(current.ops)).slice(0,OPS_MAX)}),'ops');
   }
   function ops() { return arr(local().ops); }
   function undo(i) {
+    if (!canChange()) return null;
     var l = arr(local(true)?.ops);
     if (l.some(x=>!x || !x.i)) return null;
     var o = i ? l.find(x=>x.i===i) : l[0];
     if (!o) return null;
+    if (o.k === 'groups') {
+      if (!restoreGroups(o)) return null;
+      setLocal({ops:l.filter(x=>x!==o)});
+      return o;
+    }
     // 同一筆資料後來又改過：從最新的一路退回去，不會把中間的改動蓋成奇怪的樣子
     var back = l.slice(0, l.indexOf(o) + 1).filter(function (x) { return x.k === o.k && x.id === o.id && x.key === o.key && (o.k !== 'cfg' || (x.ks || []).some(function (k) { return (o.ks || []).indexOf(k) >= 0; })); });
     if (o.k === 'char') {
       var book = editable(o.id);
       if (!book || (o.was != null && obj(o.was) !== o.was)) return null;
       var all = Object.assign(Object.create(null),book);
-      if (o.was) all[o.id] = o.was; else delete all[o.id];
+      // Older records hold a complete card. New records restore only fields
+      // changed by the operation, so an independent group edit survives.
+      for (var op of back) {
+        if (!Array.isArray(op.fields)) {
+          if (op.was) all[o.id]=op.was; else delete all[o.id];
+          continue;
+        }
+        var entry = Object.assign({},all[o.id]);
+        for (var field of op.fields) {
+          if (op.was?.[field]===undefined) delete entry[field]; else entry[field]=op.was[field];
+        }
+        if (Object.keys(entry).length) all[o.id]=entry; else delete all[o.id];
+      }
       if (!write(CK, all, 'undo')) return null;
     } else if (o.k === 'cfg') {
       var current = read(GK,true);
@@ -533,6 +661,8 @@
     char: char, chars: chars, clearMutes: clearMutes, setChar: setChar, setRemark: setRemark, nameOf: nameOf,
     SIG_MAX: SIG_MAX, DECO: DECO, SIG_TYPES: SIG_TYPES, FEST: FEST, POOL_MAX: POOL_MAX, slot: slot, sigOf: sigOf, sigLine: sigLine, setSig: setSig, patchSig: patchSig, sigAuto: sigAuto, sigSpent: sigSpent,
     PRES: PRES, statusOf: statusOf, muteLeft: muteLeft, match: match, haystack: haystack, allTags: allTags, groups: groups,
+    editGroups:(before,next)=>changeGroups(null,'',before,next),
+    moveGroup:(ids,to)=>changeGroups(ids,to),
     DEF: DEF, cfg: cfg, setCfg: setCfg, box: box, local: local, setLocal: setLocal, logOp: logOp, ops: ops, undo: undo, clip: clip,
     combo: combo, showKey: showKey, KEYN: KEYN, HELD: HELD, conflict: conflict, keyAction: keyAction, isMac: isMac,
     P: P, TOOLS: TOOLS, STEPS: STEPS, FLOWS: FLOWS, flows: flows, themeCode: themeCode, themeParse: themeParse
