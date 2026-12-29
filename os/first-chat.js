@@ -199,6 +199,14 @@
       sizeInput(input);
       const list = room('msglist');
       if (!list) return;
+      // Start counting from the first frame with the indicator, not from
+      // the click. A slow storage write or a busy event can cost a frame.
+      if (stage === 'typing' && !frame) {
+        frame = requestAnimationFrame(() => {
+          clearTimeout(timer);
+          timer = setTimeout(writeAnswer, 300);
+        });
+      }
       const current = stage === 'writing' ? list.querySelector('.xp-bub[aria-hidden="true"]') : null;
       if (bubble !== current) {
         if (bubble) size?.unobserve(bubble);
@@ -244,6 +252,8 @@
       const parts = Array.from(reply);
       let shown = 1;
       const at = performance.now(), duration = Math.min(1700, Math.max(540, parts.length * 26));
+      // Let a fixed reply finish even if frames stop mid-stream.
+      timer = setTimeout(() => finish(), duration + 1000);
       store.write(parts[0]);
       view.__textStreams.set(ids[done], store);
       redraw();
@@ -270,9 +280,11 @@
       announcement = ui.typing;
       if (!reduced()) from = room('draft')?.getBoundingClientRect();
       if (save() === false) return;
+      // A suspended embedded view may never deliver the first frame.
+      // The first typing frame replaces this guard with the normal delay.
+      timer = setTimeout(() => finish(), 1500);
       redraw();
       sound('sent');
-      timer = setTimeout(writeAnswer, 300);
     }
     function reveal() { finish(); }
     function example() {

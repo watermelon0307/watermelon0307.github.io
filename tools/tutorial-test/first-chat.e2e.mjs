@@ -735,8 +735,113 @@ async function revealEdges(){
     assert.deepEqual(errors,[])
   }finally{await ctx.close()}
 }
+// A busy main thread can consume a typing timer before the first paint.
+// Observe inside the frame so the driver cannot miss a brief display.
+async function busyPaint(){
+  const {p,ctx,requests,errors}=await boot(844,390,'en')
+  try{
+    const ui=intro.locales.en
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    const before=await protectedState(p),f=await launch(p,true)
+    await at(f,ui,0)
+    await ctx.setOffline(true)
+    const n=requests.length
+    const seen=await f.evaluate(()=>new Promise((resolve,reject)=>{
+      let first, paints=0
+      const timeout=setTimeout(()=>reject(Error('Missing first reply')),9000)
+      function sample(){
+        const el=document.querySelector('.cr-typing')
+        if(el?.getBoundingClientRect().height && getComputedStyle(el).visibility==='visible'){
+          first ??= performance.now()
+          ++paints
+        }
+        id=requestAnimationFrame(sample)
+      }
+      let id
+      function check(){
+        if(!document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')?.textContent)return
+        clearTimeout(timeout)
+        observer.disconnect()
+        cancelAnimationFrame(id)
+        const shown=first==null?0:performance.now()-first
+        document.querySelector('.fc-reveal').click()
+        resolve({paints,shown})
+      }
+      const observer=new MutationObserver(check)
+      observer.observe(document.body,{subtree:true,childList:true,characterData:true})
+      document.querySelector('.cr-send').click()
+      const until=performance.now()+355
+      while(performance.now()<until){} // simulate other synchronous work in this one tap
+      id=requestAnimationFrame(sample)
+    }))
+    console.log('typing paint under load',browserName,seen)
+    await at(f,ui,1)
+    const cursor=await checkpoint(p)
+    assert.equal(cursor.done,1)
+    assert.equal(cursor.pending,false)
+    assert.equal(requests.length,n)
+    assert.deepEqual(await protectedState(p),before)
+    assert.deepEqual(errors,[])
+    assert.ok(seen.paints>=1 && seen.shown>=235)
+  }finally{await ctx.close()}
+}
+// Hidden views suspend on a visibility event. Some embedded views stop
+// delivering frames even while visible. Progress must still settle once.
+async function stalledFrames(){
+  const {p,ctx,requests,errors}=await boot(390,844)
+  try{
+    const ui=intro.locales['zh-Hant']
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    const before=await protectedState(p),f=await launch(p,true)
+    await at(f,ui,0)
+    await ctx.setOffline(true)
+    const n=requests.length
+    for(const [i,phase] of ['typing','writing'].entries()){
+      const seen=await f.evaluate(({phase,reply})=>new Promise((resolve,reject)=>{
+        const raf=window.requestAnimationFrame
+        let stopped=false,typing=false,stream=false
+        function cleanup(){
+          observer.disconnect()
+          clearTimeout(guard)
+          window.requestAnimationFrame=raf
+        }
+        const guard=setTimeout(()=>{cleanup();reject(Error('stalled '+phase))},6500)
+        window.requestAnimationFrame=function(cb){
+          return raf.call(this,t=>{if(!stopped)cb(t)})
+        }
+        const observer=new MutationObserver(()=>{
+          typing ||= !!document.querySelector('.cr-typing')
+          stream ||= !!document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')?.textContent
+          if(phase==='typing'?typing:stream)stopped=true
+          if(document.querySelector('.fc-reveal'))return
+          if([...document.querySelectorAll('.cr-their .xs-orig')].at(-1)?.textContent!==reply)return
+          cleanup()
+          resolve({typing,stream,stopped})
+        })
+        observer.observe(document.body,{subtree:true,childList:true,characterData:true})
+        const send=document.querySelector('.cr-send')
+        send.click()
+        send.click()
+      }),{phase,reply:ui.lines[i][1]})
+      console.log('stalled',browserName,phase,seen)
+      assert.deepEqual(seen,{typing:true,stream:i===1,stopped:true})
+      await at(f,ui,i+1)
+      const cursor=await checkpoint(p)
+      assert.equal(cursor.done,i+1)
+      assert.equal(cursor.pending,false)
+    }
+    // Restoring frames must not revive a stale typing timer or text stream.
+    await turn(f,ui,2)
+    await at(f,ui,3)
+    assert.equal(requests.length,n)
+    assert.deepEqual(await protectedState(p),before)
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
 try{
   const mode=process.env.FIRST_MODE
+  if(mode==='busy')await busyPaint()
+  if(mode==='stalled')await stalledFrames()
   if(mode==='reveal')await revealEdges()
   if(!mode||mode==='update')await upgrades()
   if(!mode||mode==='recovery')await recovery()
