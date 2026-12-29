@@ -26,6 +26,40 @@ try {
       ? r.continue()
       : r.abort(),
   );
+  // Start without a local or cloud session. The OS may paint before the
+  // identity provider redirects. It must not consume the launch or render
+  // a demo before sign-in. The new account has a different storage scope.
+  let fetched = false;
+  p.on('request', (r) => {
+    if (r.url().split('?')[0] === base + '/os/Social.html') fetched = true;
+  });
+  // Clean link, obsolete cloud mirror, then a link that goes through
+  // the full OS boot while the provider is still resolving the identity.
+  for (const start of ['fresh', 'stale', 'full']) {
+    if (start !== 'fresh') {
+      await p.evaluate((mode) => {
+        if (mode === 'stale') {
+          localStorage.setItem(
+            'yowen_session',
+            JSON.stringify({ id: 'stale', login: 'old', mode: 'supabase' }),
+          );
+        } else localStorage.removeItem('yowen_session');
+        sessionStorage.removeItem('warmth.intro.social.until');
+      }, start);
+    }
+    const url = base + '/?social=friends' + (start === 'full' ? '&from=share' : '');
+    await p.goto(url, { waitUntil: 'commit' });
+    // Let the sign-in document finish before navigating away again.
+    await p.waitForURL((url) => url.pathname === '/intro/', {
+      waitUntil: 'load',
+      timeout: 50000,
+    });
+    assert.equal(fetched, false);
+    const remaining = await p.evaluate(
+      () => Number(sessionStorage.getItem('warmth.intro.social.until')) - Date.now(),
+    );
+    assert.ok(remaining > 0 && remaining <= 15 * 60 * 1000);
+  }
   await p.addInitScript(() => {
     if (top !== window) return;
     localStorage.setItem(
@@ -47,6 +81,24 @@ try {
       set() {},
     });
   });
+  const launch = async (path) => {
+    await p.goto(base + path, { waitUntil: 'domcontentloaded' });
+    const center = p.frameLocator('iframe[src*="Social.html"]');
+    await center.getByText('特別關注', { exact: true }).first().waitFor({ timeout: 50000 });
+    assert(!p.url().includes('social='));
+    assert(!(await p.evaluate(() => sessionStorage.getItem('warmth.intro.social.until'))));
+    assert.ok(
+      await center
+        .locator('#sidebar')
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().top >=
+            document.querySelector('.category:last-child').getBoundingClientRect().bottom,
+        ),
+    );
+    await center.getByRole('button', { name: '返回餘溫' }).first().click();
+  };
+  await launch('/?from=intro');
   const colors = new Set();
   for (const tone of ['mist', 'night', 'sakura', 'mint']) {
     await p.goto(base + '/os/Social.html');
@@ -89,27 +141,16 @@ try {
   }
   assert.equal(colors.size, 4);
   await p.evaluate(() => localStorage.setItem('warmth.ui.tone', 'mist'));
-  const launch = async (path) => {
-    await p.goto(base + path, { waitUntil: 'domcontentloaded' });
-    const center = p.frameLocator('iframe[src*="Social.html"]');
-    await center.getByText('特別關注', { exact: true }).first().waitFor({ timeout: 50000 });
-    assert(!p.url().includes('social='));
-    assert(!(await p.evaluate(() => sessionStorage.getItem('warmth.launch.social.until'))));
-    assert.ok(
-      await center
-        .locator('#sidebar')
-        .evaluate(
-          (el) =>
-            el.getBoundingClientRect().top >=
-            document.querySelector('.category:last-child').getBoundingClientRect().bottom,
-        ),
-    );
-    await center.getByRole('button', { name: '返回餘溫' }).first().click();
-  };
   await launch('/?social=friends');
-  // The intro page accepts no destination parameters other than fixed shortcuts.
-  await p.evaluate(() => sessionStorage.setItem('warmth.launch.social.until', String(Date.now() + 300000)));
-  await launch('/?from=intro');
+  // An expired marker cannot reopen social on a later visit.
+  await p.evaluate(() => sessionStorage.setItem('warmth.intro.social.until', String(Date.now() - 1000)));
+  await p.goto(base + '/?from=intro', { waitUntil: 'domcontentloaded' });
+  await p.locator('iframe[src*="Home.dc.html"],iframe[src*="Home.html"]').first().waitFor({
+    state: 'attached',
+    timeout: 50000,
+  });
+  assert.equal(await p.locator('iframe[src*="Social.html"]').count(), 0);
+  assert.equal(await p.evaluate(() => sessionStorage.getItem('warmth.intro.social.until')), null);
   await p.goto(base + '/?social=friends%2Felsewhere', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(
     () => window.__yuwenLocal && window.WarmthOS && document.querySelector('#root')?.children.length,
@@ -129,7 +170,7 @@ try {
   await p.frameLocator('iframe[src*="Social.html"]').getByText('特別關注', { exact: true }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'PASS four native color themes, typography, profile sheet, login return, allowlisted shortcut and OS contacts',
+    'PASS four native color themes, typography, profile sheet, signed-out launch, login return, expiry, allowlisted shortcut and OS contacts',
   );
 } finally {
   await browser.close();

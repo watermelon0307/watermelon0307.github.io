@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1947-guide" />
+    <meta name="yw-build" content="2026-12-29-v1948-social" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -569,7 +569,7 @@
     window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
     // 登入回來只開好友首頁。這個分頁只記短暫的到期時間，不保留好友碼、帳號或跳轉網址。
-    var socialEntry = /[?&]social=friends(&|$)/.test(q), socialKey = "warmth.launch.social.until";
+    var socialEntry = /[?&]social=friends(&|$)/.test(q), socialKey = "warmth.intro.social.until";
     if (socialEntry) ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
     else if (!/[?&]from=intro(&|$)/.test(q)) ss.removeItem(socialKey);
     if (!ls.getItem("warmth.intro.v2")) {
@@ -603,11 +603,21 @@
       // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
       var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
       if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) shortcut = "?social=friends";
-      ss.removeItem(socialKey);
+      if (shortcut !== "?social=friends") ss.removeItem(socialKey);
       history.replaceState(null, "", location.pathname + shortcut + location.hash);
       return;
     }
-    if (q || location.hash && location.hash !== "#" && location.hash !== "#/") return;
+    // A plain friends link can take the early sign-in path. A cached cloud
+    // nickname alone is not a session. Leave local accounts, callbacks and
+    // incoming calls to their normal handlers.
+    var directSocial = q === "?social=friends";
+    if (directSocial) {
+      try {
+        var localProfile = JSON.parse(ls.getItem("yowen_session") || "null");
+        if (localProfile && localProfile.id && localProfile.login && localProfile.mode !== "supabase") return;
+      } catch (e) {}
+    }
+    if ((q && !directSocial) || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
     var signedIn = false;
     try {
       var v = JSON.parse(ls.getItem("yowen_supabase_auth_v1") || "null");
@@ -623,8 +633,8 @@
       // returning users and explicit sign-in keep their original routes.
       var hasGuide = ls.getItem("warmth.intro.guide.v1");
       var offlineGuide = navigator.onLine === false && ls.getItem("warmth.intro.guide.motion");
-      if (offlineGuide || (!ls.getItem("warmth.intro.seen") && !hasGuide &&
-          !ls.getItem("warmth.guide.offer.v1") && !ls.getItem("warmth.guide.done.v1"))) {
+      if (!directSocial && (offlineGuide || (!ls.getItem("warmth.intro.seen") && !hasGuide &&
+          !ls.getItem("warmth.guide.offer.v1") && !ls.getItem("warmth.guide.done.v1")))) {
         gate = base + "os/Onboarding.dc.html" + (offlineGuide && hasGuide ? "#center" : "");
         var tone = ls.getItem("warmth.ui.tone") || "auto";
         var dim = /^(night|deep|graphite|darkroom)$/.test(tone) || (tone === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);

@@ -3954,7 +3954,25 @@
       return !data || !data.user || !!data.user.onboarded;
     } catch { return true; }
   }
-  const appReady = () => !document.querySelector(".cy-boot, .ui-boot, .yid-gate") && !!document.getElementById("root")?.children.length && !!window.EventSource;
+  function launchTarget(hasCall) {
+    // Fixed entry points only. Never accept record data,
+    // callback URLs or actions. Incoming calls take precedence.
+    const entry = new URL(location.href);
+    const bluu = entry.searchParams.get("bluu");
+    const social = entry.searchParams.get("social") === "friends";
+    const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? "Social.html" : "";
+    return { entry, social, destination };
+  }
+  function appReady() {
+    if (document.querySelector(".cy-boot, .ui-boot, .yid-gate") || !document.getElementById("root")?.children.length || !window.EventSource) return false;
+    // The engine can paint before YowenID restores the session or redirects
+    // to /intro/. Wait for that decision before consuming the friends shortcut
+    // or opening a demo in a window that should belong to an account.
+    if (location.search && window.YowenID?.session && launchTarget(CALL_RE.test(location.hash)).destination === "Social.html") {
+      return !!window.YowenID.session()?.id;
+    }
+    return true;
+  }
 
   // React can replace the loading or login view just after a timer poll.
   // Watch only while waiting. The timer also covers a late EventSource.
@@ -4006,13 +4024,8 @@
     }
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
-    // Fixed entry points only. Never accept record data,
-    // callback URLs or actions. Incoming calls take precedence.
-    const entry = new URL(location.href);
-    const bluu = entry.searchParams.get("bluu");
-    const social = entry.searchParams.get("social") === "friends";
-    const destination = callHash ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? "Social.html" : "";
-    try { sessionStorage.removeItem("warmth.launch.social.until"); } catch { /* storage unavailable */ }
+    const { entry, social, destination } = launchTarget(!!callHash);
+    try { sessionStorage.removeItem("warmth.intro.social.until"); } catch { /* storage unavailable */ }
     if (destination) {
       entry.searchParams.delete("bluu");
       if (social) entry.searchParams.delete("social");
