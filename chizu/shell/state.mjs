@@ -1,7 +1,7 @@
 // 外殼自己的狀態：側欄、芝芝面板、離線與更新。
 import { signal, computed, effect } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
-import { modules, regSig } from '../core/registry.mjs';
+import { modules, regSig, tools } from '../core/registry.mjs';
 import { route, split, bare, go } from '../core/router.mjs';
 
 const mq = (q) => { const s = signal(false); if (typeof matchMedia === 'function') { const m = matchMedia(q); s.value = m.matches; m.addEventListener('change', () => { s.value = m.matches; }); } return s; };
@@ -24,18 +24,24 @@ export const offlineNote = computed(() => {
 export const syncNote = signal(null);                                              // 同步的狀態一句話：{ text, bad }，由同步與備份更新
 export const booting = signal(true);
 // 一開始部分工具還沒註冊，同一句話可能會被判成待辦。停止對話或離開輸入列便取消等待。
-export function waitForTools(signal) {
-  if (!booting.peek() || signal.aborted) return;
+export function waitForTools(signal, readName) {
+  const ready = () => !booting.peek() || !!readName && tools.get(readName)?.perm === 'read';
+  if (signal.aborted) return false;
+  if (ready()) return true;
   return new Promise(resolve => {
     const done = () => {
       stop();
       clearTimeout(timer);
       signal.removeEventListener('abort', done);
-      resolve();
+      resolve(!signal.aborted && ready());
     };
     const timer = setTimeout(done, 12000);
     signal.addEventListener('abort', done, { once: true });
-    const stop = effect(() => { if (!booting.value) done(); });
+    const stop = effect(() => {
+      booting.value;
+      if (readName) regSig.value;
+      if (ready()) done();
+    });
   });
 }
 export const solo = typeof document === 'undefined' ? '' : document.documentElement.dataset.solo || '';   // 單獨加到主畫面的小 App（日曆、健康）只留自己的畫面

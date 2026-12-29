@@ -33,11 +33,13 @@ function restore() {
     records.set(id, make(id, { text: saved, persona: settings.peek('ai.persona'), spaceId: settings.peek('space') }));
     last = id;
   } else if (Array.isArray(saved?.items)) {
-    for (const [id, item] of storedRows(saved)) records.set(id, make(id, item));
+    for (const [id, item] of storedRows(saved)) if (item.text) records.set(id, make(id, item));
     last = saved.last;
   }
 }
 
+// 清空也要有版本。只留最近清除的編號和版本，讓延遲寫入的舊分頁不能把文字帶回來。
+const CLEAR_LIMIT = 64;
 function storedRows(data) {
   const rows = new Map();
   if (Array.isArray(data?.items)) {
@@ -46,62 +48,89 @@ function storedRows(data) {
       rows.set(item.id, typeof item.at === 'string' ? item : { ...item, at: nowISO() });
     }
   }
+  if (Array.isArray(data?.cleared)) {
+    for (const item of data.cleared.slice(-CLEAR_LIMIT)) {
+      if (typeof item?.id === 'string' && !rows.has(item.id)) rows.set(item.id, { id: item.id, version: versionOf(item) });
+    }
+  }
   return rows;
+}
+
+function saveRows(rows) {
+  const items = [], cleared = [];
+  for (const row of rows.values()) {
+    if (row.text) items.push(row);
+    else cleared.push({ id: row.id, version: versionOf(row) });
+  }
+  seen = items.length || cleared.length ? { items, last, cleared: cleared.slice(-CLEAR_LIMIT) } : undefined;
+  settings.set('ai.draft', seen);
 }
 
 // 瀏覽器會先把另一頁的設定套用進 settings。同步歷史清單，不把他頁輸入插進正在編輯的欄位。
 function syncTabs(event) {
   const saved = settings.peek('ai.draft');
   if (!loaded || saved === seen || owner !== me.peek().id) return;
-  const incoming = storedRows(saved);
-  const previous = storedRows(seen), pending = [];
-  // 設定會延後一小段時間才寫入。比對對方寫入前後的資料，只套用對方真的改過的草稿。
+  const incoming = storedRows(saved), previous = storedRows(seen);
+  const tracked = Array.isArray(saved?.cleared);
+  // 舊版的清空沒有版本。只對這類資料比對儲存事件的前一份快照。
   let before;
-  try { before = storedRows(JSON.parse(event.oldValue || '{}')?.['ai.draft']); } catch { /* 沿用收到的資料 */ }
+  if (!tracked) {
+    try { before = storedRows(JSON.parse(event.oldValue || '{}')?.['ai.draft']); } catch { /* 沿用收到的資料 */ }
+  }
   seen = saved;
-  let changed = false;
+  let changed = false, merge = false;
   for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
-    const row = incoming.get(id), d = records.get(id) || (focused?.id === id ? focused : null);
-    const prior = previous.get(id);
+    const row = incoming.get(id), prior = previous.get(id);
+    const d = records.get(id) || (focused?.id === id ? focused : null);
+    // 不同草稿各自合併。清空蓋過同一版文字，再輸入時版本會前進。
+    if (prior && row) {
+      const diff = versionOf(prior) - versionOf(row);
+      if (diff > 0 || (diff === 0 && !prior.text && row.text)) {
+        incoming.set(id, prior); merge = true; continue;
+      }
+    } else if (prior && !row) {
+      const missing = tracked || (before && (!before.has(id) || versionOf(prior) > versionOf(before.get(id))));
+      if (missing && (prior.text || (tracked && saved.cleared.length < CLEAR_LIMIT))) {
+        incoming.set(id, prior); merge = true; continue;
+      }
+    }
     if (prior?.text === row?.text) {
       if (d) d.version = Math.max(d.version, versionOf(row));
       continue;
     }
-    // 兩邊在同一瞬間寫入舊快照時，即使通知的前一版已改變，也要保留每一列的較新版本。
-    if (prior && row && versionOf(prior) > versionOf(row) ||
-        before && before.get(id)?.text === row?.text && (!prior || versionOf(prior) >= versionOf(row))) {
-      pending.push(id);
-      continue;
-    }
-    if (id === last && d?.data.peek().text && row) continue;
+    if (id === last && d?.data.peek().text && row?.text) continue;
     changed = true;
     if (d) {
       const next = { ...d.data.peek(), text: row?.text || '' };
       if (!dirty(next)) records.delete(id);
       else records.set(id, d);
-      if (row) { d.at = row.at; d.version = versionOf(row); }
+      if (row?.text) d.at = row.at;
+      d.version = Math.max(d.version, versionOf(row));
       d.data.value = next;
-    } else if (row) records.set(id, make(id, row));
+    } else if (row?.text) records.set(id, make(id, row));
   }
   if (changed) touched();
-  if (pending.length) persist(pending, true);
+  if (merge) saveRows(incoming);
 }
 if (typeof addEventListener === 'function') addEventListener('storage', syncTabs);
 
 // 每次只改指定的草稿。另一個分頁新增的紀錄不因這一頁的快照較舊而消失。
-function persist(ids = [], rebase = false) {
+function persist(ids = []) {
   if (owner !== me.peek().id) return;
   const saved = settings.peek('ai.draft'), rows = storedRows(saved);
   if (typeof saved === 'string') ids = new Set([...ids, ...records.keys()]);
   for (const id of ids) {
     const d = records.get(id), text = d?.data.peek().text;
     if (text) {
-      if (!rebase) d.version = Math.max(d.version, versionOf(rows.get(id))) + 1;
+      d.version = Math.max(d.version, versionOf(rows.get(id))) + 1;
       rows.set(id, { id, text, persona: d.persona, spaceId: d.spaceId, at: d.at, version: d.version });
-    } else rows.delete(id);
+    } else if (rows.has(id)) {
+      const version = versionOf(rows.get(id));
+      rows.delete(id);
+      rows.set(id, { id, version });
+    }
   }
-  seen = rows.size ? { items: [...rows.values()], last } : undefined;
-  settings.set('ai.draft', seen);
+  saveRows(rows);
 }
 
 // 「新對話」還沒有 chat 編號。第一則訊息送達後，後續輸入跟著它移到正式編號。

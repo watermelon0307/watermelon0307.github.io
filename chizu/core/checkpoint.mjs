@@ -7,11 +7,15 @@ import { signal } from './lib.mjs';
 
 const IX = 'cp:index', SKIP = new Set(['id', 'version', 'updatedAt', 'syncStatus', 'deletedAt']), DAYS = 7, WEEKS = 4;
 export const cpSig = signal(0);
-const pipe = (data, T) => new Response(new Blob([data]).stream().pipeThrough(new T('gzip')));
+// 直接串流文字或位元組。WebKit 在換頁時可能已無法開啟臨時 Blob。
+const pipe = (data, T) => new Response(new Response(data).body.pipeThrough(new T('gzip')));
 // 有些 WebKit 儲存區不能寫入 Blob。新快照用 ArrayBuffer，舊的 Blob 仍能讀取。
 const pack = async s => typeof CompressionStream === 'undefined'
   ? new TextEncoder().encode(s).buffer : pipe(s,CompressionStream).arrayBuffer();
-const unpack = (b,zip) => zip ? pipe(b,DecompressionStream).text() : new Response(b).text();
+async function unpack(b, zip) {
+  const data = b instanceof Blob ? await b.arrayBuffer() : b;
+  return zip ? pipe(data, DecompressionStream).text() : new Response(data).text();
+}
 export const listCheckpoints = async () => ((await db.kvGet(IX)) || []).slice().sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 /** reason：為什麼留；keep：手動留的，不會自動清掉 */
 export async function checkpoint(reason = '每天自動', { keep = false } = {}) {

@@ -17,9 +17,13 @@ export async function hear(text, signal = new AbortController().signal, onDraft)
   const t = text.trim(); if (!t) return;
   const owner = me.peek().id;
   const valid = () => !signal.aborted && me.peek().id === owner;
-  const [rules] = await Promise.all([import('../ai/rules.mjs'), waitForTools(signal)]);
+  const rules = await import('../ai/rules.mjs');
   if (!valid()) return false;
-  if (booting.peek()) throw Error('工具還在載入，原句已保留，請稍後再送出。');
+  // 交給同一個對話處理權限與等候，不必為唯讀問題下載收支辨識工具。
+  if (rules.listRequest(t)) return deliver(t, [], valid);
+  const ready = await waitForTools(signal);
+  if (!valid()) return false;
+  if (!ready) throw Error('工具還在載入，原句已保留，請稍後再送出。');
   const blocked = rules.blockedWriting?.(t);
   if (blocked) throw Error(blocked === '備忘錄' ? '請從餘溫開啟備忘錄，或選擇筆記保存全文。' : '請先在應用中心開啟' + blocked);
   const entry = await rules.walletRequest(t) || await rules.checkEntry(t);

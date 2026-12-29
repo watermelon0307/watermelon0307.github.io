@@ -1,9 +1,12 @@
 // 只有在全域權限和當次確認都通過之後，工具才會讀取這裡開放的範圍。
 import {store} from '../../core/store.mjs';
 import {settings} from '../../core/settings.mjs';
-import {kindOff,areaOf} from '../../core/privacy.mjs';
+import {effect} from '../../core/lib.mjs';
+import {kindOff,areaOf,walletClosed} from '../../core/privacy.mjs';
 import {bookShut,separate,shut} from './lock.mjs';
 const key='ledger.aiBooks',kindSet=new Set(areaOf('money').kinds);
+// 包括手動上鎖、自動上鎖和其他分頁通知。只撤回授權，不把帳本資料交給對話模組。
+effect(()=>{ walletClosed.value=shut(); });
 export const acceptsPersonal=()=>settings.get(key,{})?.personal!==false;
 export const selectable=b=>b?.kind==='lbook'&&!b.deletedAt&&!b.archived&&!b.guard&&!b.private&&!b.secret&&!b.locked&&
   !bookShut(b)&&!separate(b.id)&&!!b.solo&&b.members?.length===1;
