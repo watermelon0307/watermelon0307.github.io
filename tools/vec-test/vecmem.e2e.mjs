@@ -1278,17 +1278,7 @@ async function run(BR) {
   await draft.press('Shift+Enter');
   ok(await draft.inputValue()==='明天\n','私聊 Shift+Enter 保留換行');
   await draft.fill('');
-  await dm.evaluate(()=>{
-    window.searchPaths=[];
-    window.preSearchApi=WOS.api;
-    WOS.api=(path,opts)=>{
-      if (path.includes('/search?') || path.endsWith('/messages')) {
-        searchPaths.push(path);
-        return Promise.resolve([]);
-      }
-      return preSearchApi(path,opts);
-    };
-  });
+
   const papers={campus:'rgb(255, 254, 248)',y2k:'rgb(253, 249, 255)',metro:'rgb(243, 251, 248)',letter:'rgb(255, 250, 236)',velvet:'rgb(253, 244, 225)',trial:'rgb(255, 251, 238)',film:'rgb(255, 252, 245)'};
   // 輸入列用各款自己的頂欄材質：實色，或畫在 background-image 的漸層（這時底色是透明的）
   const bars={campus:'rgb(255, 254, 248)',y2k:'rgb(244, 238, 255)',metro:'rgb(16, 61, 75)',letter:'rgb(251, 242, 220)',velvet:'gradient',trial:'rgb(29, 30, 58)',film:'rgb(32, 41, 42)'};
@@ -1340,6 +1330,28 @@ async function run(BR) {
     ok(menuOK,'訊息選單外觀與關閉 '+(code||'還原'));
     ok(!visual[2] && visual[3]>0 && (!code || visual[0]===bars[code]), '角色主題隔離與輸入列 '+(code||'還原'),visual);
   }
+  // Exercise the real scoped preview route. A search must never post the
+  // command or change the message count, even if another room is open.
+  const messageCount=()=>p.evaluate(()=>YWVecMem._app().db.get('SELECT COUNT(*) AS n FROM messages').n);
+  const beforeSearch=await messageCount();
+  await dm.evaluate(()=>{
+    const i=WOS.instance();
+    window.searchRoom=i.__live.convOf[i.state.who].id;
+    window.searchPaths=[];
+    window.preSearchApi=WOS.api;
+    WOS.api=async(path,opts)=>{
+      const read=(!opts?.method || opts.method==='GET') && opts?.body===undefined;
+      if(!path.includes('/search?') && (read || !path.split('?')[0].endsWith('/messages')))return preSearchApi(path,opts);
+      const trace={path,read,settled:false,ok:false};
+      searchPaths.push(trace);
+      try{
+        if(!read)throw Error('Unexpected write while searching');
+        const result=await preSearchApi(path,opts);
+        trace.ok=true;
+        return result;
+      }finally{trace.settled=true;}
+    };
+  });
   await draft.fill('/搜');
   const choice=dm.locator('#yw-commands [data-command="search"]');
   await choice.evaluate(el=>el.click());
@@ -1347,16 +1359,19 @@ async function run(BR) {
   await draft.pressSequentially('abc');
   await draft.fill('/search 下午 & 茶');
   await draft.press('Enter');
-  await dm.waitForFunction(()=>window.searchPaths.length>0,null,{timeout:5000});
+  await dm.waitForFunction(()=>window.searchPaths.some(t=>t.settled),null,{timeout:5000});
   const scoped=await dm.evaluate(()=>{
     WOS.api=preSearchApi;
     const i=WOS.instance(), id=i.__live.convOf[i.state.who].id;
     const query=document.querySelector('.xm-sheet [data-in="q"]')?.value;
     document.querySelector('.xm-sheet [data-xm="close"]')?.click();
-    return query==='下午 & 茶' && !i.state.draft && searchPaths.length===1 &&
-      searchPaths[0]==='/api/conversations/'+encodeURIComponent(id)+'/search?q='+encodeURIComponent(query);
+    const expected='/api/conversations/'+encodeURIComponent(searchRoom)+'/search?q='+encodeURIComponent('下午 & 茶')+'&preview=1';
+    const [call]=searchPaths;
+    return {current:id===searchRoom,query:query==='下午 & 茶',cleared:!i.state.draft,
+      once:searchPaths.length===1,read:call.read && call.ok,preview:call.path===expected};
   });
-  ok(scoped,'私聊 /search 僅查當前對話，不發送訊息');
+  ok(Object.values(scoped).every(Boolean),'私聊 /search 只讀當前對話的一份搜尋預覽',scoped);
+  ok(await messageCount()===beforeSearch,'私聊 /search 不發送訊息');
   await draft.fill('/');
   ok(await dm.evaluate(()=>localStorage.getItem('warmth.chat.recentCommands')==='["search"]'
     && document.querySelector('#yw-commands [data-command]').textContent.includes('最近使用')),
