@@ -392,3 +392,35 @@ test('長筆記局部改寫與逐篇重建一致，包括詞頻封頂、同名�
     same();
   }
 });
+
+test('改寫後刪掉最後一處命中，再追加或重用編號時，雙字清單仍與重建一致', () => {
+  const body = word => '今天待辦。'.repeat(45) + word + '。' + '明天行程。'.repeat(45);
+  const rows = Array.from({ length: 40 }, (_, id) => ({ id, text: body('測試') }));
+  rows.push({ id: 40, text: body('一貓 배송 お茶') });
+  let ix = build(rows);
+  function check() {
+    const fresh = build(rows);
+    for (const key of ['post', 'heads', 'vocab']) assert.deepEqual(ix[key], fresh[key], key);
+    for (const query of ['"一貓"', '"渀貓"', '貓', '배송', 'お茶', '語', 'Test', '20,800']) {
+      assert.deepEqual(ix.search(query, { now: NOW }), fresh.search(query, { now: NOW }), query);
+    }
+  }
+  function write(id, text) {
+    rows[id] = { id, text };
+    ix.add(id, rows[id]);
+  }
+  // 中間一行走局部比對，追加走快速路徑。兩個「貓」詞的首字剛好相差 8192。
+  write(40, body('渀貓'));
+  write(41, body('一貓 배송 お茶'));
+  check();
+  ix = SearchIndex.from(ix.toJSON());
+  write(14, '一貓'.repeat(30) + ' Test 語 20,800');
+  write(40, '渀貓'.repeat(40));
+  write(41, '語 배송');
+  check();
+  ix.remove(14);
+  rows[14] = { id: 63, text: body('お茶') };
+  ix.add(63, rows[14]);
+  write(42, '渀貓 一貓 Test 語 20,800');
+  check();
+});
