@@ -10,10 +10,9 @@ import { CATEGORIES, PRIORITIES } from '../../core/kinds.mjs';
 import { zonedToISO, isoToZoned, timeZones, tzLabel } from '../../cal/tz.mjs';
 import { Btn, IconBtn, Icon, Select, Toggle, DateField, TimeField, RepeatField, ReminderField, TagField, Input, Area, Props, Relations, Chip, ColorField, sheet, menu, popover, pickObject, pickFiles, download, lightbox, toast, isPhone, Search, Row, Spinner, useAsync, useDebounced } from '../../core/ui.mjs';
 import { Steps, Grow } from '../tasks/parts.mjs';
-import { readLine } from './draft.mjs';
 import { askScope, clash, remove, catTone } from './item.mjs';
 import { openings } from './tools.mjs';
-import { nextSlot } from './quick.mjs';
+import { nextSlot, useDraftReader } from './quick.mjs';
 
 const KEYS = ['title', 'location', 'url', 'description', 'category', 'color', 'priority', 'flexibility', 'busy', 'recurrence', 'reminders', 'followUp', 'participants', 'checklist', 'tags', 'calendarId', 'attachments', 'timezone'];
 const FLEX = [['fixed', '固定，不要動它'], ['flexible', '可以移動'], ['tentative', '還沒確定']];
@@ -38,7 +37,13 @@ function Editor({ o, first, st, close, onSaved }) {
   const hit = useMemo(() => (len > 0 ? clash({ key: o?.key || 'new', event: { ...(o?.event || { id: 'new' }), ...dataOf(f), overrides: {} }, startAt: span.startAt, endAt: span.endAt, allDay: false }) : []), [span.startAt, span.endAt, f.allDay, f.busy]);
   useEffect(() => { if (!o) setTimeout(() => title.current?.focus(), isPhone.peek() ? 260 : 60); }, []);
   // 新的日程：標題裡寫了時間就幫忙讀出來，按了才套用
-  const think = useDebounced((t) => { const x = !o && t.length > 3 ? readLine(t).items[0] : null, a = x?.args, d = a && (a.date || a.due), h = a && (a.start || a.dueTime); setRead(a && a.title && a.title !== t && (d || h || a.location || a.allDay) ? { a, d, h, text: [d && fmtRelDay(d), h && h + (a.end ? `–${a.end}` : ''), a.allDay && '整天', a.location, a.people?.join('、')].filter(Boolean).join('・') } : null); }, 160);
+  const [typed, setTyped] = useState('');
+  const parse = !o && typed.length > 3 && typed === f.title;
+  const { reader, failed, retry } = useDraftReader(parse);
+  const think = useDebounced((t) => {
+    if (!reader || !parse || t !== st.f.title) return;
+    const x = reader.readLine(t).items[0], a = x?.args, d = a && (a.date || a.due), h = a && (a.start || a.dueTime); setRead(a && a.title && a.title !== t && (d || h || a.location || a.allDay) ? { a, d, h, text: [d && fmtRelDay(d), h && h + (a.end ? `–${a.end}` : ''), a.allDay && '整天', a.location, a.people?.join('、')].filter(Boolean).join('・') } : null); }, 160);
+  useEffect(() => { if (parse && reader) think(typed); }, [reader, parse, typed]);
   const take = () => { const { a, d, h } = read, min = a.durationMin || a.estimate || (len || 60), date = d || f.date, s = h || f.start, e = a.end || null, all = !!a.allDay && !h, z = all ? null : isoToZoned(addMinutes(zonedToISO(date, s, f.timezone), min), f.timezone); up({ title: a.title, date, allDay: all, start: s, ...(all ? { endDate: a.endDate || date } : e ? { end: e, endDate: e <= s ? addDays(date, 1) : date } : { end: z.time, endDate: z.date }), ...(a.location && { location: a.location }), ...(a.people && { participants: a.people.map((n) => { const p = store.all('person').find((x) => x.title === n || x.nick === n); return p ? { name: titleOf(p), personId: p.id } : { name: n }; }) }), ...((a.recurrence || a.repeat) && { recurrence: a.recurrence || a.repeat }), ...(a.category && { category: a.category }), ...(a.reminders && { reminders: a.reminders.map((n) => ({ offsetMinutes: n, channel: 'notification' })) }) }); setRead(null); };
   // 改開始，結束跟著走；結束比開始早就當成隔天
   const setStart = (date, start) => { if (f.allDay) { up({ date, endDate: addDays(date, Math.max(0, diffDays(f.date, f.endDate))) }); return; } const z = isoToZoned(addMinutes(zonedToISO(date, start, f.timezone), Math.max(len, 5)), f.timezone); up({ date, start, endDate: z.date, end: z.time }); };
@@ -72,7 +77,8 @@ function Editor({ o, first, st, close, onSaved }) {
   ];
   const [prep, setPrep] = useState(f.checklist.length > 0), at = rows.findIndex((r) => r && r.k === 'list'); if (prep) rows.splice(at, 1); else rows[at].add = () => setPrep(true);
   return html`<div class="ca-ed" onKeyDown=${(e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); save(); } }}><div class="ca-ed-b cz-scroll">
-    <${Grow} class="ca-ed-n" inputRef=${title} value=${f.title} label="名稱" placeholder="名稱" onInput=${(t) => { up({ title: t }); think(t); }} />
+    <${Grow} class="ca-ed-n" inputRef=${title} value=${f.title} label="名稱" placeholder="名稱" onInput=${(t) => { setRead(null); up({ title: t }); setTyped(t); }} />
+    ${parse && failed && html`<button type="button" class="ca-read" onClick=${retry}><span>暫時無法辨識時間</span><b>再試一次</b></button>`}
     ${read && html`<button type="button" class="ca-read" onClick=${take}><${Icon} n="magic-wand" /><span>${read.text}</span><b>套用</b></button>`}
     <section class="ca-when"><label><span>整天</span><${Toggle} on=${f.allDay} label="整天" onChange=${(allDay) => up({ allDay, ...(allDay && f.end === '00:00' && f.endDate > f.date && { endDate: addDays(f.endDate, -1) }), ...(!allDay && { endDate: f.end <= f.start ? addDays(f.date, 1) : f.date }) })} /></label>
       ${[['開始', f.date, f.start, setStart], ['結束', f.endDate, f.end, setEnd]].map(([n, d, t, set]) => html`<div key=${n}><span>${n}</span><${DateField} value=${d} clear=${false} quick=${n === '開始'} label=${n + '日期'} onChange=${(v) => set(v, t)} /><small>週${WEEK[weekday(d) % 7]}</small>${!f.allDay && html`<${TimeField} value=${t} clear=${false} label=${n + '時間'} onChange=${(v) => v && set(d, v)} />`}</div>`)}

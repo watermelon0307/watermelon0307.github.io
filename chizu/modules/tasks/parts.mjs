@@ -1,4 +1,5 @@
 // 待辦的一列、輸入列、小步驟、改日期與大量操作。專案、計畫、日曆要列待辦時也用這些，長相和手勢才會一樣。
+import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { html, useState, useEffect, useLayoutEffect, useRef, computed } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf, runTool } from '../../core/registry.mjs';
@@ -54,13 +55,13 @@ export function drop(ids) { const kids = (id) => (kidsOf.peek().get(id) || []).f
 // 打字的時候就把讀到的時間、重複、標籤列在下面，看懂錯了可以改成照原文
 export function AddLine({ defaults = {}, placeholder = '加一件事，例如：週五下午三點前交報告 #專題', inputRef, onAdded, small }) {
   const [text, set] = useState(''), [r, setR] = useState(null), [raw, setRaw] = useState(false), [as, setAs] = useState(null), [busy, setBusy] = useState(false), own = useRef(), ref = inputRef || own, n = useRef(0), D = useRef(null);
-  const read = async (t) => { D.current ||= await import('../calendar/draft.mjs'); return D.current.readLine(t); };
+  const read = async (t) => { D.current ||= await loadCalendarDraft(); return D.current.readLine(t); };
   const think = useDebounced(async (t) => { const me = ++n.current; if (!t.trim()) { setR(null); return; } const v = await read(t.trim()); if (me === n.current) setR(v); }, 90);
   useEffect(() => { think(text); if (!text) { setRaw(false); setAs(null); } }, [text]);
   const add = async () => {
     const t = text.trim(); if (!t || busy) return; setBusy(true);
     try {
-      D.current ||= await import('../calendar/draft.mjs'); const event = !raw && as === 'event' && D.current.readLine(t).items[0]?.kind === 'event', a = raw ? { title: t } : D.current.readAs(event ? 'event' : 'task', t);
+      D.current ||= await loadCalendarDraft(); const event = !raw && as === 'event' && D.current.readLine(t).items[0]?.kind === 'event', a = raw ? { title: t } : D.current.readAs(event ? 'event' : 'task', t);
       const base = { ...defaults, tags: [...new Set([...(defaults.tags || []), ...(a.tags || [])])] }, x = await runTool(event ? 'create_event' : 'create_task', { ...base, ...Object.fromEntries(Object.entries(a).filter(([, y]) => y !== undefined)), tags: base.tags }, { source: 'user' });
       set(''); setR(null); ref.current?.focus(); onAdded?.(store.peek(x.ids[0]), x);
     } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }

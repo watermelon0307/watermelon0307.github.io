@@ -1,4 +1,5 @@
 // 快速建立只執行清楚的新增動作。原文按行保留，收支永遠走錢包的核對流程。
+import { loadDraft as loadCalendarDraft } from '../modules/calendar/draft-loader.mjs';
 import { tools, quicks, quickList, isOn } from '../core/registry.mjs';
 import { aiReady } from '../ai/providers.mjs';
 import { plan, commandLines, blockedWriting, checkEntry, MAX_LINES } from '../ai/rules.mjs';
@@ -22,7 +23,7 @@ async function asOne(q, text, ctx, files) {
   const tool = tools.get(q.tool);
   if (!tool) return q.run ? { at: q.id, plans: [] } : wait('這個工具尚未就緒。');
   if (q.id === 'task' || q.id === 'event') {
-    const { readItemsAs } = await import('../modules/calendar/draft.mjs');
+    const { readItemsAs } = await loadCalendarDraft();
     const rows = readItemsAs(q.id, scheduleLabel(text)?.text || itemText(text), ctx);
     return { at: q.id, plans: rows.map(({ args, ask }) => ({ tool, args, ask, text, line: 0 })) };
   }

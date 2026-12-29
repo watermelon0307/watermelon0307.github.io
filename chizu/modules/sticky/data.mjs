@@ -1,5 +1,6 @@
 // 便利貼：一張是一個 sticky 物件；一面牆是一個 wall 物件，只記名稱和牆上額外畫的東西（連線、外框、手寫字）。
 // 沒有指定牆的都在「隨手貼」。同一張在「排好」和「自由貼」看到的是同一個物件，只是擺法不同。
+import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -48,7 +49,7 @@ export async function turn(id, to) {
   const g = await store.gather(`便利貼變成${{ task: '待辦', event: '日程', note: '筆記' }[to]}`, async () => {
     let r;
     if (to === 'note') r = await runTool('create_note', { title, content: more.map((s) => s.replace(/^[☐☑]/, (m) => (m === '☑' ? '- [x]' : '- [ ]'))).join('\n') }, { source: 'user' });
-    else { const D = await import('../calendar/draft.mjs'), a = D.readAs(to, title), base = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== '')); r = await runTool(to === 'task' ? 'create_task' : 'create_event', to === 'task' ? { ...base, ...(o.due && !base.due && { due: o.due }), ...(more.length && { checklist: more.map((s) => s.replace(/^[-*•☐☑]\s*/, '')) }) } : { ...base, date: base.date || o.due || today(), ...(!base.start && { allDay: true }), ...(more.length && { note: more.join('\n') }), conflict: 'keep' }, { source: 'user' }); }
+    else { const D = await loadCalendarDraft(), a = D.readAs(to, title), base = Object.fromEntries(Object.entries(a).filter(([, v]) => v !== undefined && v !== '')); r = await runTool(to === 'task' ? 'create_task' : 'create_event', to === 'task' ? { ...base, ...(o.due && !base.due && { due: o.due }), ...(more.length && { checklist: more.map((s) => s.replace(/^[-*•☐☑]\s*/, '')) }) } : { ...base, date: base.date || o.due || today(), ...(!base.start && { allDay: true }), ...(more.length && { note: more.join('\n') }), conflict: 'keep' }, { source: 'user' }); }
     store.remove([id], { label: '變成別的東西' }); return r;
   });
   return { ...g.out, undoId: g.undoId };

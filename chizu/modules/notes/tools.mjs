@@ -1,4 +1,5 @@
 // 筆記的工具：寫、接著寫、修改、整理、每日筆記、匯出。芝芝、流程、快速記錄都從這裡走。
+import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { dailyNote } from '../../ai/writing.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -11,7 +12,7 @@ import { NOTE_TYPES } from './types.mjs';
 import { makeNote, daily, appendBlocks, setBlocks, textOf, nameOf, findFolder, folderPath, isUnder, filesBlocks, mergeNotes, renameLinks, keepIds, folders } from './data.mjs';
 
 const S = (title, more) => ({ type: 'string', title, ...more }), L = (title, more) => ({ type: 'array', items: { type: 'string' }, title, ...more }), B = (title, more) => ({ type: 'boolean', title, ...more }), O = (properties, required = []) => ({ type: 'object', properties, required });
-const TARGET = { id: S('筆記編號'), query: S('筆記的標題（不知道編號時）') }, FILES = { type: 'array', items: { type: 'object' }, title: '附件' }, day = async (v) => (v ? (await import('../calendar/draft.mjs')).readDate(v) : today());
+const TARGET = { id: S('筆記編號'), query: S('筆記的標題（不知道編號時）') }, FILES = { type: 'array', items: { type: 'object' }, title: '附件' }, day = async (v) => (v ? (await loadCalendarDraft()).readDate(v) : today());
 const brief = (n) => ({ id: n.id, 標題: nameOf(n), 資料夾: folderPath(n.folderId).map(titleOf).join('/') || undefined, 標籤: n.tags?.length ? n.tags : undefined, 開頭: n.secret ? '（上鎖）' : n.excerpt, 更新: n.updatedAt?.slice(0, 16) });
 const strip = (s) => String(s || '').trim().replace(/^[「『《“"']+|[」』》”"']+$/g, '').trim();
 

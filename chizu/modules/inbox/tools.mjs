@@ -1,4 +1,5 @@
 // 收件箱的工具：聊天、快速記錄、分享、自動化都用這幾個。
+import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { fmtAgo, fmtRelDay, dateOf, timeOf, atISO, addDays, today } from '../../core/time.mjs';
@@ -7,7 +8,7 @@ const D = () => import('./data.mjs'), S = (title, more) => ({ type: 'string', ti
 const FILES = { type: 'array', title: '附件', items: { type: 'object', properties: { id: { type: 'string' }, name: { type: 'string' }, mime: { type: 'string' }, size: { type: 'number' } } } };
 const TO = ['task', 'event', 'note', 'keep', 'later', 'trash', 'new'], NAME = { task: '待辦', event: '日程', note: '筆記', keep: '留著', later: '晚點再看', trash: '丟掉', new: '放回還沒整理' };
 async function pick({ id, query }) { const d = await D(), all = [...d.fresh.value, ...d.later.value, ...d.kept.value, ...d.done.value]; if (id) { const o = store.peek(id); if (o?.kind === 'inbox') return o; } const q = String(query || id || '').trim().toLowerCase(), hit = q && all.find((o) => d.wordsOf(o).toLowerCase().includes(q)); if (!hit) throw new Error(q ? `收件箱裡沒有「${q}」` : '要說是哪一則'); return hit; }
-async function moment(v) { if (!v) return null; if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return v; const { readDate, readTime } = await import('../calendar/draft.mjs'), d = readDate(v), t = readTime(v); return d || t ? atISO(d || today(), t || '09:00') : null; }
+async function moment(v) { if (!v) return null; if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return v; const { readDate, readTime } = await loadCalendarDraft(), d = readDate(v), t = readTime(v); return d || t ? atISO(d || today(), t || '09:00') : null; }
 async function rows(a) { const d = await D(); if (a.items?.length) return Promise.all(a.items.map(async (x) => ({ o: await pick(x), ...x }))); if (a.all) { const list = d.fresh.peek(), out = []; for (const o of list) { const g = await d.think(o); if (g.sure) out.push({ o, to: g.to, dest: g }); } return out; } return [{ o: await pick(a), ...a }]; }
 const argsOf = (x) => Object.fromEntries(Object.entries({ title: x.title, ...(x.to === 'task' && { due: x.date, dueTime: x.time, project: x.project }), ...(x.to === 'event' && { date: x.date, start: x.time, end: x.end, allDay: !x.time || undefined, location: x.location }), ...(x.to === 'note' && { folder: x.folder, tags: x.tags }) }).filter(([, v]) => v !== undefined && v !== ''));
 const ITEM = { id: S('收件箱的編號'), query: S('內容裡的字（沒有編號時用）'), to: S('要去哪裡', { enum: TO, enumNames: TO.map((k) => NAME[k]) }), title: S('標題（不填就用原本的文字）'), date: S('哪一天（YYYY-MM-DD）'), time: S('幾點（HH:mm）'), end: S('幾點結束（HH:mm）'), location: S('地點'), project: S('專案'), folder: S('資料夾'), tags: { type: 'array', title: '標籤', items: { type: 'string' } }, at: S('晚點再看的時間') };

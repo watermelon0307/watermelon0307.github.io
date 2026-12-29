@@ -1,11 +1,11 @@
 // 待辦的工具。這裡只有定義（開機就載入），用到語言引擎的部分在 run、match 裡才載入。
+import { loadDraft as D } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, fmtDuration, fmtRelDay, fmtShort, nowISO } from '../../core/time.mjs';
 import { tasksOn, setTaskDone, isTaskOpen, byUrgency, childrenOf } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 
-const D = () => import('../calendar/draft.mjs');
 const S = (title, more) => ({ type: 'string', title, ...more }), N = (title, more) => ({ type: 'integer', title, minimum: 0, ...more }), L = (title, items = { type: 'string' }) => ({ type: 'array', items, title });
 export const RULE = { type: ['object', 'string'], title: '重複', description: '重複規則 { freq:"daily|weekly|monthly|yearly|lunar-yearly", interval, byWeekday:[1–7], byMonthDay:[1–31], until, count }，或直接寫「每週三」' };
 const FIELDS = {

@@ -5,8 +5,9 @@ import { today, addDays, diffDays, nowISO, fmtDuration, fmtRelDay, fmtRange, dat
 import { occurrences, editEvent, dropEvent, scheduleOpts, calTz, nextOf } from '../../core/agenda.mjs';
 import { CATEGORIES, catName } from '../../core/kinds.mjs';
 import { RULE } from '../tasks/tools.mjs';
+import { loadDraft as D } from './draft-loader.mjs';
 
-const D = () => import('./draft.mjs'), C = () => import('../../cal/index.mjs');
+const C = () => import('../../cal/index.mjs');
 const S = (title, more) => ({ type: 'string', title, ...more }), N = (title, more) => ({ type: 'integer', title, ...more }), L = (title, items = { type: 'string' }) => ({ type: 'array', items, title });
 const FIELDS = {
   date: S('日期', { description: 'YYYY-MM-DD' }), start: S('開始', { description: 'HH:mm' }), end: S('結束', { description: 'HH:mm' }), endDate: S('結束日期（跨天才填）'), durationMin: N('多久（分鐘）', { minimum: 1 }), allDay: { type: 'boolean', title: '整天' },
