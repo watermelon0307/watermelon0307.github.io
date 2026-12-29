@@ -2116,7 +2116,15 @@
     zoom: function (b) { S.zoom = b.getAttribute('data-z'); DB.setPrefs({ zoom: S.zoom }).catch(saveError); renderTab('photos'); },
     open: function (b) {
       var id = b.getAttribute('data-id'), ctx = b.getAttribute('data-ctx');
-      if (S.sel) { var on = !S.sel.ids.has(id); if (on) S.sel.ids.add(id); else S.sel.ids.delete(id); $$('[data-id="' + id + '"]', S.sel.root).forEach(function (t) { t.classList.toggle('sel', on); }); selCount(); vib(4); return; }
+      if (S.sel) {
+        if (!S.sel.root.contains(b) || !selectable(b)) { refresh(); return; }
+        const on = !S.sel.ids.has(id);
+        if (on) S.sel.ids.add(id); else S.sel.ids.delete(id);
+        $$('[data-id="' + id + '"]', S.sel.root).forEach(t => t.classList.toggle('sel', on));
+        selCount();
+        vib(4);
+        return;
+      }
       var ids = CTX[ctx] || [id]; openViewer(ids, ids.indexOf(id));
     },
     import: function (b) { importPick({ album: b.getAttribute('data-album') || '', kind: b.getAttribute('data-kind') || '', char: b.getAttribute('data-char') || '', priv: !!b.getAttribute('data-priv') }); },
@@ -2325,9 +2333,13 @@
   }
   // A background repaint replaces the pressed button. Browsers then
   // dispatch pointerup to its replacement without dispatching a click.
-  // Only hold an ordinary refresh of locked navigation, never a lock,
+  // Defer only ordinary refreshes of public navigation and selection, never a lock,
   // account/visibility change or external permission check. No synthetic
   // clicks: moving away from the button must still cancel the tap.
+  function selectable(button) {
+    const p = DB.byId(button.getAttribute('data-id'));
+    return allowedPhoto(p) && !!p.del === !!button.closest('[data-key="sys:trash"]');
+  }
   var navPress = null;
   function endNavPress() {
     var item = navPress;
@@ -2339,9 +2351,12 @@
   document.addEventListener('pointerdown', function (e) {
     endNavPress();
     if (!e.isTrusted || !e.isPrimary || e.button !== 0 || !albumVisible ||
-        privacyGate || activePin || V || S.sel || !DB || DB.isUnlocked()) return;
-    var button = e.target.closest('button[data-a="back"],button[data-a="go"]');
+        privacyGate || activePin || V || !DB || DB.isUnlocked()) return;
+    var button = e.target.closest('button[data-a]');
     if (!button || !button.closest('.al-tab.on,.pg.on') || button.closest('.sheet,.vw')) return;
+    if (S.sel) {
+      if (!S.sel.root.contains(button) || !button.matches('.th[data-a="open"]') || !selectable(button)) return;
+    } else if (!button.matches('[data-a="back"],[data-a="go"],[data-a="selmode"]')) return;
     navPress = { button: button, id: e.pointerId, timer: setTimeout(endNavPress, 1500), pending: false };
   }, true);
   document.addEventListener('pointerup', function (e) {
@@ -2355,6 +2370,7 @@
   window.addEventListener('blur', endNavPress);
   function deferForNavPress() {
     if (!navPress || !navPress.button.isConnected || !albumVisible || privacyGate || DB.isUnlocked()) return false;
+    if (navPress.button.matches('.th') && (!S.sel || !selectable(navPress.button))) return false;
     navPress.pending = true;
     return true;
   }

@@ -166,7 +166,7 @@
       blob = await r.blob(); if (!blob.size || blob.size > MAX.bytes) throw new Error('size');
       g = await API.poster(blob);
       key = 'v_' + D.id('').replace(/[^\w]/g, '') + Date.now().toString(36);
-      await API.keep(key, blob);
+      await API.keep(key, blob, () => job.current());
       job.check();
       var img = await D.commit(e, new Uint8Array(await g.jpg.arrayBuffer()), function () { return !!D.find(e, id); });
       if (!job.current() || !D.find(e, id)) return;
@@ -193,17 +193,9 @@
   }
 
   // ═════════ 影片本體與封面（跟 os/chat-pics.js 同一個資料庫） ═════════
-  function keep(key, blob) {
-    return new Promise(function (res, rej) {
-      var q = indexedDB.open('warmth-chat-video', 1);
-      q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains('v')) q.result.createObjectStore('v'); };
-      q.onerror = q.onblocked = function () { rej(new Error('db')); };
-      q.onsuccess = function () {
-        var d = q.result, t = d.transaction('v', 'readwrite'); d.onversionchange = function () { d.close(); };
-        t.objectStore('v').put({ blob: blob, name: '', at: Date.now() }, key);
-        t.oncomplete = function () { d.close(); res(); }; t.onabort = t.onerror = function () { d.close(); rej(new Error('full')); };
-      };
-    });
+  async function keep(key, blob, current = () => root.YWIdn?.isCurrent?.() !== false) {
+    const { saveVideo } = await import('./os/chat-video-store.mjs');
+    await saveVideo(key, blob, '', current);
   }
   function once(v, ev, ms) {
     return new Promise(function (res, rej) {

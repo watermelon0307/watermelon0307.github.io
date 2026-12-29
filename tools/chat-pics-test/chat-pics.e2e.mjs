@@ -155,7 +155,37 @@ async function run() {
   eq(box, { over: false, small: [] }, '面板不溢出，按鈕都至少 40px');
   await shot(p, 'sheet-6-day'); await night(p, true); await shot(p, 'sheet-6-night'); await night(p, false);
   await mf.fill('#xp-cap', '這週末去了海邊'); const before = LLM.calls.length;
+  // 同一批第 3 個影片畫面斷線一次，已經確認的上傳不該重複。
+  if (process.env.CHECK_MEDIA_DROP==='1') await mf.evaluate(() => {
+    const K=WOS.instance().__xpKit, upload=K.upload, P=IDBObjectStore.prototype, put=P.put;
+    let uploads=0, saves=0;
+    P.put=function(...args) {
+      if (this.name==='v') saves++;
+      return put.apply(this,args);
+    };
+    K.upload=async(...args)=>{
+      if (++uploads===8) throw new Error('第三格中斷');
+      return upload(...args);
+    };
+    window.finishDrop=()=>{
+      K.upload=upload;
+      P.put=put;
+      return {uploads,saves};
+    };
+  });
   await mf.click('.pk-sheet [data-x="send"]');
+  if (process.env.CHECK_MEDIA_DROP==='1') {
+    await mf.waitForFunction(() => {
+      const i=WOS.instance();
+      return i.state.threads[i.state.who].filter(m=>m.failed && m.failBody?.pics).length===6;
+    },null,{timeout:20000});
+    eq(LLM.calls.length, before, '整批還沒送出前，不呼叫模型');
+    await mf.evaluate(() => {
+      const i=WOS.instance(), m=i.state.threads[i.state.who].find(m=>m.failBody?.pics);
+      return i.__resend(i.state.who,m.id);
+    });
+    eq(await mf.evaluate(()=>window.finishDrop()),{uploads:10,saves:1},'僅補上中斷處之後的畫面，影片只存一次');
+  }
   await until(async () => (await rows(p, cid)).filter((m) => m.kind === 'image').length === 6, '六則都寫進資料庫');
   await mf.waitForSelector('.pk-stack');
   await until(() => LLM.calls.length > before, 'TA 開始回覆'); await sleep(5000);
@@ -192,8 +222,22 @@ async function run() {
   await mf.click('.pk-open .pk-card:nth-child(2)'); await mf.waitForSelector('.pk-view img'); eq(await mf.textContent('.pk-vn'), '2／6', '點格子看大圖');
   await p.keyboard.press('ArrowRight'); await sleep(200); eq(await mf.textContent('.pk-vn'), '3／6', '大圖可以左右換'); await shot(p, 'viewer');
   await mf.click('.pk-view [data-x="close"]'); await sleep(500);
+  await mf.evaluate(key => {
+    const P = IDBObjectStore.prototype, get = P.get;
+    window.__reads = 0;
+    P.get = function(k) {
+      if (this.name === 'v' && k === key) window.__reads++;
+      return get.apply(this, arguments);
+    };
+    window.restoreReads = () => { P.get = get; return window.__reads; };
+  }, R[5].meta.video.key);
   await mf.click('.pk-open .pk-card:nth-child(6)'); await mf.waitForSelector('.pk-view video');
   ok(await until(() => mf.evaluate(() => { const v = document.querySelector('.pk-view video'); return v && v.readyState >= 2 && v.videoWidth === 480; }), '影片讀得到'), '影片在這台裝置可以播放'); await shot(p, 'video-play');
+  eq(await mf.evaluate(() => window.restoreReads()), 1, '傳完即從本機影片庫重播，沒有沿用選檔時的檔案');
+  await p.evaluate(() => WarmthOS.home());
+  await mf.waitForFunction(() => document.querySelector('.pk-view video')?.paused);
+  ok(await mf.evaluate(() => document.querySelector('.pk-view video').paused), '離開聊天時暫停影片');
+  await page(p, 'Main.dc.html');
   await mf.click('.pk-view [data-x="close"]'); await sleep(500);
 
   console.log('\n重新載入之後');

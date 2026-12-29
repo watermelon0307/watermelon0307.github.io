@@ -272,7 +272,7 @@ const largeShell=[
   'os/bridge.js', 'yw-cloud-save.js', 'os/chat-menu.js',
   'os/adapt/chat.js', 'os/lib/react-dom.production.min.js', 'os/phone-agent.js',
   'os/chat-plus.js', 'os/chat-styles.js', 'os/mcp.js',
-  'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css', 'os/chat-styles.css'
+  'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css', 'os/chat-styles.css', 'os/chat-taisho.js'
 ];
 // Small, mandatory, static code only. Keep this a positive list: adding a
 // new prefetch, feature flag or endpoint must not grant upgrade reuse.
@@ -287,10 +287,10 @@ const smallShell=[
   'os/chat-glass.js', 'os/chat-hud-ui.js', 'os/chat-hud.css', 'os/chat-hud.js', 'os/chat-live.css',
   'os/chat-live.js', 'os/chat-locale.css', 'os/chat-look.css', 'os/chat-look.js',
   'os/chat-memfile.css', 'os/chat-memfile.js', 'os/chat-menu.css', 'os/chat-ops.css',
-  'os/chat-ops.js', 'os/chat-pics.css', 'os/chat-pics.js', 'os/chat-plus.css', 'os/chat-prose.js',
+  'os/chat-ops.js', 'os/chat-pics.css', 'os/chat-pics.js', 'os/chat-video-store.mjs', 'os/chat-plus.css', 'os/chat-prose.js',
   'os/chat-reveal.js', 'os/chat-scroll.js', 'os/chat-search-index.mjs', 'os/chat-search-worker.js',
   'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-taisho.css',
-  'os/chat-taisho.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
+  'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
   'os/daybook.css', 'os/daybook.js', 'os/desk.js', 'os/desk/desk.css', 'os/desk/folders.mjs',
   'os/desk/panel.mjs', 'os/desk/picker.mjs', 'os/device-page.js', 'os/device.css',
   'os/dream-store.js', 'os/finder/catalog.mjs', 'os/finder/panel.mjs', 'os/finder/pinyin.mjs',

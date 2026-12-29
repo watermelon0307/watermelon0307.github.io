@@ -70,6 +70,36 @@ try{
     if(process.env.ALBUM_SHOTS)await page.screenshot({path:process.env.ALBUM_SHOTS+'/'+name+'.png',animations:'disabled'});
   };
   await frame.locator('.th[data-id="public1"]').first().waitFor();
+  if (process.env.ALBUM_PRESS==='1') {
+    await frame.locator('.al-tab.on [data-a="selmode"]').click();
+    const photo=frame.locator('.al-tab.on .th[data-id="public1"]');
+    const count=frame.locator('#al-selbar [data-n]');
+    for (const cancel of [true,false]) {
+      await photo.scrollIntoViewIfNeeded();
+      await photo.click({trial:true});
+      const box=await photo.boundingBox(), original=await photo.elementHandle();
+      await page.mouse.move(box.x+box.width/2,box.y+box.height/2);
+      await page.mouse.down();
+      const title=cancel?'取消選取':'完成選取';
+      await frame.evaluate(async title=>{
+        const db=WarmthAlbum, albums=await db.albums();
+        albums.find(a=>a.cover==='locked').n=title;
+        await db.saveAlbums(albums);
+      }, title);
+      await frame.waitForTimeout(150);
+      const stayed=await original.evaluate(b=>b.isConnected);
+      if(cancel)await page.mouse.move(2,2);
+      await page.mouse.up();
+      await frame.waitForFunction(s=>AL.S.A.some(a=>a.n===s),title);
+      const status=await count.textContent();
+      console.log('photo press',{cancel,stayed,status});
+      assert.equal(stayed,true);
+      assert.equal(status,cancel?'選取照片':'已選 1 張');
+      assert.equal(await photo.evaluate(b=>b.classList.contains('sel')),!cancel);
+      assert.equal(await unlocked(),false);
+    }
+    await frame.locator('#al-selbar [data-a="endSel"]').click();
+  }
   await tab.click();
   await frame.locator('.alist button').first().waitFor();
   const cover=await frame.locator('.alist [data-bg="locked"]').count();

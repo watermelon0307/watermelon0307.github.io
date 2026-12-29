@@ -28,43 +28,36 @@
   // ============================================================
   // 影片本體：只放在這台裝置（每個身分各一份，由 yw-idn.js 分開）
   // ============================================================
-  var dbp = null;
-  function db() {
-    if (dbp) return dbp;
-    var p = dbp = new Promise(function (res, rej) {
-      var q = indexedDB.open('warmth-chat-video', 1);
-      q.onupgradeneeded = function () { if (!q.result.objectStoreNames.contains('v')) q.result.createObjectStore('v'); };
-      q.onsuccess = function () { var d = q.result; d.onversionchange = function () { d.close(); dbp = null; }; d.onclose = function () { dbp = null; }; res(d); };
-      q.onerror = function () { rej(q.error || new Error('打不開')); };
-      q.onblocked = function () { rej(new Error('正由其他分頁使用')); };
-    });
-    p.catch(function () { if (dbp === p) dbp = null; });
-    return p;
-  }
-  function vtx(mode, fn) {
-    return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var t = d.transaction('v', mode), q = fn(t.objectStore('v'));
-        t.oncomplete = function () { res(q && q.result); };
-        t.onabort = t.onerror = function () { rej(t.error || new Error('存不進去')); };
-      });
-    });
-  }
+  const videoStore = () => import('./chat-video-store.mjs');
+  function belongsTo(owner) { return W.isCurrentProfile() && W.draftOwner() === owner; }
   var VID = {
-    put: function (key, blob, name) {
-      var room = navigator.storage && navigator.storage.estimate ? navigator.storage.estimate().then(function (e) { return e && e.quota ? e.quota - (e.usage || 0) : Infinity; }, function () { return Infinity; }) : Promise.resolve(Infinity);
-      return room.then(function (left) {
-        if (blob.size > BODY_MAX || blob.size > left * 0.8) throw new Error('空間不夠');
-        return vtx('readwrite', function (s) { return s.put({ blob: blob, name: String(name || '').slice(0, 80), at: Date.now() }, key); });
-      });
+    async put(key, blob, name) {
+      const owner = W.draftOwner();
+      if (!belongsTo(owner)) throw new Error('已經換了身分');
+      let room;
+      try { room = await navigator.storage?.estimate?.(); } catch { /* 以實際交易結果為準 */ }
+      if (blob.size > BODY_MAX || (room?.quota && blob.size > (room.quota - (room.usage || 0)) * 0.8)) {
+        throw new DOMException('空間不夠', 'QuotaExceededError');
+      }
+      return (await videoStore()).saveVideo(key, blob, name, () => belongsTo(owner));
     },
-    get: function (key) { return key ? vtx('readonly', function (s) { return s.get(key); }).then(function (r) { return r && r.blob || null; }, function () { return null; }) : Promise.resolve(null); },
+    async get(key) {
+      const owner = W.draftOwner();
+      if (!key || !belongsTo(owner)) return null;
+      try {
+        const { videoTransaction, videoBlob } = await videoStore();
+        const record = await videoTransaction('readonly', s => s.get(key), () => belongsTo(owner));
+        return belongsTo(owner) ? videoBlob(record) : null;
+      } catch { return null; }
+    },
     // 影片留在身分專用的 IndexedDB。沒有過期影片，不必讀取整份聊天庫。
     sweep: async function (current) {
       if (typeof indexedDB.databases==='function' &&
           !(await indexedDB.databases()).some(d=>d.name==='warmth-chat-video')) return true;
       if (!current()) return false;
       const cutoff=Date.now()-30*DAY, candidates=new Map();
+      const { videoTransaction } = await videoStore();
+      const vtx = (mode, fn) => videoTransaction(mode, fn, current);
       await vtx('readonly',s=>{
         const cursor=s.openCursor();
         cursor.onsuccess=()=>{
@@ -390,6 +383,10 @@
       jobs[job.id] = job;
       run(job);
     }
+    function release(job) {
+      for (const c of job.cells) if (c.key) delete live[c.key];
+      delete jobs[job.id];
+    }
     function run(job) {
       var cells = job.cells, pics = cells.filter(function (c) { return !c.vid; }), vids = cells.length - pics.length;
       var small = pics.length > 4 ? { maxSide: 1280, quality: 0.82 } : null, per = vids > 4 ? 2 : FRAMES;
@@ -397,31 +394,54 @@
         return cells.reduce(function (pr, c) {
           return pr.then(function () { return c.done ? null : one(c); });
         }, Promise.resolve());
-        function one(c) {
+        async function upload(blob) {
+          if (!belongsTo(job.owner)) throw new Error('已經換了身分');
+          return K.upload(blob);
+        }
+        async function one(c) {
+          if (!belongsTo(job.owner)) throw new Error('已經換了身分');
           if (c.vid) {
-            var fr = c.vid.frames.length > per ? [c.vid.frames[0], c.vid.frames[c.vid.frames.length - 1]] : c.vid.frames;
-            return VID.put(c.key, c.file, c.file.name).then(function () { return true; }, function () { flash('影片本體放不進這台裝置的空間，之後在這裡不能重播；TA 還是看得到畫面'); return false; }).then(function (kept) {
-              return fr.reduce(function (p, b) { return p.then(function (u) { return K.upload(b).then(function (x) { u.push(x); return u; }); }); }, Promise.resolve([])).then(function (urls) {
-                c.done = { url: urls[0], video: { dur: c.vid.dur, w: c.vid.w, h: c.vid.h, frames: urls, name: c.file.name || '', size: c.file.size || 0 } };
-                if (kept) c.done.video.key = c.key;
-              });
-            });
+            const v = c.vid;
+            const frames = v.frames.length > per ? [v.frames[0], v.frames[v.frames.length - 1]] : v.frames;
+            if (!c.kept) {
+              try {
+                await VID.put(c.key, c.file, c.file.name);
+                c.kept = true;
+                delete live[c.key];
+              } catch (error) {
+                if (!belongsTo(job.owner)) throw error;
+                const why = error.name === 'QuotaExceededError' ? '這台裝置的空間不夠' : '瀏覽器無法保存這段影片';
+                flash(why + '，之後在這裡不能重播；TA 還是看得到畫面');
+              }
+            }
+            // 重試從上次未完成的畫面開始，不重寫已保存的影片或重傳已確認的畫面。
+            const urls = c.uploaded || (c.uploaded = []);
+            while (urls.length < frames.length) urls.push(await upload(frames[urls.length]));
+            c.done = { url: urls[0], video: { dur: v.dur, w: v.w, h: v.h, frames: urls, name: c.file.name || '', size: c.file.size || 0 } };
+            if (c.kept) c.done.video.key = c.key;
+            v.frames = null;
+          } else {
+            const r = await K.prepPic(c.file || c.doc, 'chat', small);
+            c.done = { url: await upload(r?.ok ? r.blob : c.doc) };
           }
-          var prep = K.prepPic(c.file || c.doc, 'chat', small).then(function (r) { return r && r.ok ? r.blob : c.doc; });
-          return prep.then(K.upload).then(function (u) { c.done = { url: u }; });
+          // 有上傳結果即可以原本的 operationId 重送，不必把整段影片留在工作佇列。
+          c.file = c.doc = null;
         }
       }).then(function () {
-        if (W.draftOwner && job.owner !== W.draftOwner()) throw new Error('已經換了身分');
+        if (!belongsTo(job.owner)) throw new Error('已經換了身分');
         patch(job.who, job.ids, function (m, i) { return { upUrl: cells[i].done.url }; });
         var body = { images: cells.map(function (c) { var o = Object.assign({}, c.done); if (c.send) o.album = c.send; return o; }),
           text: job.caption, operationId: job.op };
         return W.api('/api/conversations/' + encodeURIComponent(job.conv) + '/messages', { body: body }).then(function (msg) {
           if (!msg || !msg.id) throw new Error('沒有確認送達');
-          delete jobs[job.id];
+          release(job);
           return msg;
         });
       }).catch(function (e) {
-        if (W.draftOwner && job.owner !== W.draftOwner()) return;
+        if (!belongsTo(job.owner)) { release(job); return; }
+        // 儲存事件有時比 HTTP 回執先到。整批都有正式編號就不必保留重送工作。
+        const sent = new Set(threadOf(job.who).filter(m => m.srv).map(m => m.id));
+        if (job.ids.every(id => sent.has(id))) { release(job); return; }
         patch(job.who, job.ids, function (m) { return m.srv ? {} : { failed: true, upl: false, failBody: { pics: job.id }, failOwner: job.owner }; });
         inst.push(job.who, [{ from: 'sys', text: (cells.length > 1 ? '這 ' + cells.length + ' 個' : cells[0].vid ? '影片' : '照片') + '沒有送出：' + (e && e.message ? e.message : '連線失敗') }]);
         throw e;
@@ -430,6 +450,7 @@
     function resend(who, m) {
       var job = jobs[m.failBody.pics];
       if (!job || job.busy) return Promise.reject(new Error(job ? '正在重送' : '照片已經不在這裡，請重新選一次'));
+      if (job.who !== who || !belongsTo(job.owner)) return Promise.reject(new Error('已經換了身分'));
       job.busy = true; job.err = null;
       patch(who, job.ids, function (x) { return x.srv ? {} : { failed: false, upl: true, failBody: null }; });
       return run(job).then(function () { job.busy = false; if (job.err) throw job.err; });
@@ -443,7 +464,7 @@
     // ============================================================
     // 疊成一疊
     // ============================================================
-    var live = {}, view = {}, rowMap = {};
+    var live = Object.create(null), view = {}, rowMap = {};
     function runs(list, vms) {
       var out = [], a = -1;
       function plain(m) { return !!m && (m.from === 'me' || m.from === 'npc') && !!m.pic && !m.recalled && !m.xk; }
@@ -567,11 +588,36 @@
         (n > 1 ? '<button type="button" data-x="prev" aria-label="上一個">' + svgI(ICON.prev, 20) + '</button><span class="pk-vn"></span><button type="button" data-x="next" aria-label="下一個">' + svgI(ICON.next, 20) + '</button>' : '') +
         '<a class="xp-view-save" aria-label="存到裝置" hidden>' + svgI(ICON.save, 20) + '</a><button type="button" data-x="close" data-focus aria-label="關閉">' + svgI(ICON.x, 20) + '</button></div>', '看照片和影片');
       var stage = el.querySelector('.xp-view-in'), cap = el.querySelector('.xp-view-cap'), save = el.querySelector('.xp-view-save'), gest = null, url = '', turnId = 0, down = null;
-      function clear() { if (gest) { gest.destroy(); gest = null; } var v = stage.querySelector('video'); if (v) { v.pause(); v.removeAttribute('src'); v.load(); } if (url) { URL.revokeObjectURL(url); url = ''; } stage.style.touchAction = ''; }
-      function shut() { clear(); document.removeEventListener('keydown', keys); K.closeOv(el); }
+      let shown = true, timer;
+      const off = W.onVisibility(on => {
+        shown = on;
+        if (!on) stage.querySelector('video')?.pause();
+      });
+      let offOwner;
+      window.addEventListener('wos:discard', shut);
+      offOwner = W.onOwnerChange(shut);
+      function clear() {
+        clearTimeout(timer);
+        if (gest) { gest.destroy(); gest = null; }
+        const v = stage.querySelector('video');
+        if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
+        if (url) { URL.revokeObjectURL(url); url = ''; }
+        stage.style.touchAction = '';
+      }
+      function shut() {
+        if (el.__closing) return;
+        ++turnId;
+        clear();
+        off();
+        offOwner?.();
+        document.removeEventListener('keydown', keys);
+        window.removeEventListener('wos:discard', shut);
+        K.closeOv(el);
+      }
       function keys(e) { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }
-      function go(by) { if (n > 1) { idx = (idx + by + n) % n; show(); } }
-      function show() {
+      function go(by) { if (n > 1 && !el.__closing) { idx = (idx + by + n) % n; show(); } }
+      function show(attempt = 0) {
+        if (el.__closing) return;
         clear();stage.classList.remove('wm-linked');
         var m = ms[idx], my = ++turnId, b = m.alb || {}, src = K.mediaURL(m.pic);
         cap.textContent = [m.text || m.vid && m.picCap, [b.name, b.at ? day(b.at) : ''].filter(Boolean).join('・')].filter(Boolean).join('　');
@@ -579,7 +625,14 @@
         var vn = el.querySelector('.pk-vn'); if (vn) vn.textContent = (idx + 1) + '／' + n;
         stage.innerHTML = '<span class="xp-pv-spin" role="status" aria-label="讀取中"></span>';
         if (!m.vid) {
-          if (!src) { setTimeout(function () { if (my === turnId && !el.__closing) show(); }, 250); return; }
+          if (!src) {
+            if (attempt < 16) {
+              timer = setTimeout(() => { if (my === turnId) show(attempt + 1); }, 250);
+            } else {
+              stage.innerHTML = '<div class="pk-gone" role="status"><b>照片讀取失敗</b><p>請確認連線後重新開啟。</p></div>';
+            }
+            return;
+          }
           stage.innerHTML = '<img alt="' + esc(m.text || '第 ' + (idx + 1) + ' 張照片') + '" src="' + esc(src) + '">';
           save.href = src; save.download = 'warmth-photo.jpg'; save.hidden = false;
           if (source && my===1) window.WarmthMotion?.expandImage(stage.firstElementChild,source);
@@ -595,7 +648,7 @@
           stage.innerHTML = '<video controls playsinline preload="metadata"' + (src ? ' poster="' + esc(src) + '"' : '') + '></video>';
           var v = stage.firstElementChild; v.src = url;
           v.addEventListener('error', function () { if (my === turnId && url) gone(m, src, '這台裝置播不出這段影片的格式，可以存下來用別的 App 看。'); });
-          v.play().catch(function () { /* 等使用者自己按 */ });
+          if (shown) v.play().catch(function () { /* 等使用者自己按 */ });
           save.href = url; save.download = (f.name || 'warmth-video').replace(/[\\/:*?"<>|]/g, '_'); save.hidden = false;
         });
       }
@@ -603,7 +656,7 @@
         var fr = (m.vid.frames || [m.pic]).map(function (u) { return K.mediaURL(u); }).filter(Boolean);
         if (!fr.length && src) fr = [src];
         var all = (m.vid.frames || [m.pic]).length, my = turnId;
-        if (fr.length < all && (k || 0) < 20) setTimeout(function () { if (my === turnId && !el.__closing) gone(m, src, why, (k || 0) + 1); }, 200);
+        if (fr.length < all && (k || 0) < 20) timer = setTimeout(function () { if (my === turnId && !el.__closing) gone(m, src, why, (k || 0) + 1); }, 200);
         stage.innerHTML = '<div class="pk-gone"><b>' + (why ? '播不出來' : '影片檔不在這台裝置') + '</b><p>' + esc(why || '影片本體只留在當初傳送的裝置（清過瀏覽資料也會不見）。這裡只剩當時給 TA 看的畫面。') + '</p><div>' + fr.map(function (u, i) { return '<img alt="第 ' + (i + 1) + ' 格畫面" src="' + esc(u) + '">'; }).join('') + '</div></div>';
       }
       el.__esc = shut;
