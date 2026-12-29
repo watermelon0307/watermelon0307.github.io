@@ -30,9 +30,13 @@
   // 螢幕閱讀器與「完整文字數值模式」：用一段文字說清楚這件作品現在的樣子（不只靠顏色）
   var sr = document.createElement('div'); sr.className = 'ig-sr'; sr.setAttribute('role', 'status'); sr.setAttribute('aria-live', 'polite'); root.appendChild(sr);
   function paintSr() {
-    if (!S.snap) { sr.textContent = ''; return; }
+    if (!S.snap) {
+      sr.textContent = '';
+      document.getElementById('igstage')?.removeAttribute('aria-label');
+      return;
+    }
     var D = IGX.DEFS, v = S.snap.values, idx = v.map(function (x, i) { return i; }).filter(function (i) { return i < 21; }).sort(function (a, b) { return v[b] - v[a]; }).slice(0, 3);
-    sr.textContent = (S.ch ? S.ch.name + '的' : '') + IGX.HBY[S.hall].zh + '。最突出的是：' + idx.map(function (i) { return D[i].zh + WS.band(v[i]); }).join('、') + '。愉悅度' + WS.band(v[21]) + '，喚醒度' + WS.band(v[22]) + '，穩定度' + WS.band(v[23]) + '。角色模擬參數，不是心理診斷。';
+    sr.textContent = (S.ch && !S.hideName ? S.ch.name + '的' : '') + IGX.HBY[S.hall].zh + '。最突出的是：' + idx.map(function (i) { return D[i].zh + WS.band(v[i]); }).join('、') + '。愉悅度' + WS.band(v[21]) + '，喚醒度' + WS.band(v[22]) + '，穩定度' + WS.band(v[23]) + '。角色模擬參數，不是心理診斷。';
     var st = document.getElementById('igstage'); if (st) st.setAttribute('aria-label', sr.textContent);
   }
   IGX.hook.painted = paintSr;
@@ -98,7 +102,14 @@
     IGX.openSheet(h, '設定', true, { opaque: true });
     if (keep) { var sb = document.querySelector('#igsheet .ig-sheet'); if (sb) sb.scrollTop = keep; }
     liveStats(); dataStats();
-    if (S.cid) WS.explain(S.cid).then(function (t) { var e = document.getElementById('igs-ex'); if (e) e.textContent = t; });
+    var who=S.cid, masked=!!S.hideName, note=document.getElementById('igs-ex');
+    function current() {
+      return note?.isConnected && S.cid===who && !!S.hideName===masked &&
+        window.WOS?.isCurrentProfile?.()!==false && window.YWIdn?.isCurrent?.()!==false;
+    }
+    if (who) WS.explain(who,{hideName:masked}).then(function (t) {
+      if (current()) note.textContent=t;
+    }).catch(function () { if (current()) note.textContent='暫時無法讀取這位角色的說明'; });
   }
   var liveT = null;
   function liveStats() {
@@ -154,11 +165,11 @@
     if (!cid || (button && button.disabled)) return;
     if (button) button.disabled = true;
     return WS.readHistory(cid, 0, Date.now() + 1).then(function (hs) {
-      if (cid !== S.cid) { toast('角色已切換，已取消匯出'); return; }
+      if (cid !== S.cid || window.WOS?.isCurrentProfile?.()===false || window.YWIdn?.isCurrent?.()===false) { toast('角色已切換，已取消匯出'); return; }
       var mask = hidden || S.hideName;
       var snapshots = hs.map(function (x) {
         return { snapshotId: mask ? 'snapshot-' + x.at : x.sid || (cid + '|' + x.at), schemaVersion: x.sv || 1,
-          timestamp: x.at, values: x.v, sourceType: x.src || 'derived', generationSeed: x.seed || null, eventReferences: x.ev || [] };
+          timestamp: x.at, values: x.v, sourceType: x.src || 'derived', generationSeed: mask ? null : x.seed || null, eventReferences: mask ? [] : x.ev || [] };
       });
       dl('心象快照-' + (mask ? 'untitled' : name) + '.json', JSON.stringify({
         schema: 'warmth.emotion-snapshots', schemaVersion: 2, exportedAt: Date.now(),

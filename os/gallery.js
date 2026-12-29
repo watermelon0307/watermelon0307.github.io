@@ -317,7 +317,7 @@
   function openChron() {
     if (OVER.chron) return OVER.chron();
     var now = Date.now(), from = now - chron.range * 864e5;
-    var h = '<div class="ig-k">時間軸</div><div class="ig-h">' + esc(S.ch.name) + ' 的心象紀錄</div>' +
+    var h = '<div class="ig-k">時間軸</div><div class="ig-h">' + esc(S.hideName?'這位角色':S.ch.name) + ' 的心象紀錄</div>' +
       '<div class="ig-row" data-wk-capsule="ig-cr" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:12px">' + [[1, '24 小時'], [7, '7 天'], [30, '30 天'], [90, '90 天']].map(function (r) { return '<button class="ig-chip' + (chron.range === r[0] ? ' on' : '') + '" data-g="cr" data-v="' + r[0] + '">' + r[1] + '</button>'; }).join('') + '</div>' +
       '<div class="ig-row" data-wk-capsule="ig-ck" data-wk-capsule-on="#igroot[data-hall=midnight] .on" style="margin-top:8px">' + DEFS.map(function (d, i) { return i >= 21 || [0, 9, 13, 17].indexOf(i) >= 0 ? '<button class="ig-chip' + (chron.key === i ? ' on' : '') + '" data-g="ck" data-v="' + i + '">' + esc(d.zh) + '</button>' : ''; }).join('') + '<button class="ig-chip" data-g="ckmore">更多…</button></div>' +
       '<div class="ig-box"><h4 id="igchk">' + DEFS[chron.key].en + ' · ' + esc(DEFS[chron.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
@@ -452,7 +452,7 @@
     if (OVER.coll) return OVER.coll();
     collList().then(function (list) {
       var h = '<div class="ig-k">藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
-      h += list.length ? '<div class="ig-coll">' + list.map(function (x) { return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
+      h += list.length ? '<div class="ig-coll">' + list.map(function (x) { if(x.locked)return ''; return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(S.hideName?'—':x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
       openSheet(h, '收藏', true);
     });
   }
@@ -488,7 +488,7 @@
       x.fillStyle = H.sw[4]; x.font = 500 * 1 + ' ' + Math.round(22 * u) + 'px "JetBrains Mono", monospace'; x.textAlign = 'left';
       x.fillText('INNER GALLERY · ' + H.en.toUpperCase(), 80 * u, y0);
       x.fillStyle = '#F2F4F8'; x.font = '600 ' + Math.round(52 * u) + 'px "Noto Serif TC", "Songti TC", serif';
-      x.fillText(capOpt.name ? S.ch.name + ' · ' + H.zh : H.zh, 80 * u, y0 + 72 * u);
+      x.fillText(capOpt.name && !S.hideName ? S.ch.name + ' · ' + H.zh : H.zh, 80 * u, y0 + 72 * u);
       if (capOpt.vals) {
         x.font = '500 ' + Math.round(24 * u) + 'px "JetBrains Mono", monospace';
         var idx = S.snap.values.map(function (v, i) { return i; }).filter(function (i) { return i < 21; }).sort(function (a, b) { return S.snap.values[b] - S.snap.values[a]; }).slice(0, 3);
@@ -497,7 +497,7 @@
       x.fillStyle = 'rgba(255,255,255,.45)'; x.font = '400 ' + Math.round(20 * u) + 'px "Noto Sans TC", sans-serif';
       x.fillText('角色模擬參數，不是心理診斷 · ' + fmt(S.snap.at), 80 * u, size[1] - 60 * u);
       c.toBlob(function (b) {
-        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '心象-' + (capOpt.name ? S.ch.name + '-' : '') + H.zh + '.png'; document.body.appendChild(a); a.click();
+        var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = '心象-' + (capOpt.name && !S.hideName ? S.ch.name + '-' : '') + H.zh + '.png'; document.body.appendChild(a); a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
         closeSheet(); toast('已匯出 ' + size[0] + '×' + size[1]);
       }, 'image/png');
@@ -614,7 +614,17 @@
       case 'more': openMore(); break;
       case 'mod': closeSheet(); var md = MODS.filter(function (x) { return x.key === v; })[0]; if (md && md.open) setTimeout(function () { md.open(); }, 320); break;
       case 'style': S.style = v; persist(); paintVals(); openSettings(); break;
-      case 'hidename': S.hideName = !S.hideName; persist(); paintHead(); openSettings(); break;
+      case 'hidename': S.hideName = !S.hideName; persist();
+        if (S.hideName) {
+          try {
+            var widget=JSON.parse(localStorage.getItem('warmth.gallery.widget')||'null');
+            if (widget && widget.name) {
+              widget.name='';
+              localStorage.setItem('warmth.gallery.widget',JSON.stringify(widget));
+            }
+          } catch (_) {}
+        }
+        paintHead(); openSettings(); break;
       case 'enter': var intro = root.querySelector('.ig-intro'); if (intro) intro.remove(); try { localStorage.setItem('warmth.gallery.intro', '1'); } catch (er) { /* 略過 */ } break;
     }
   });
@@ -639,8 +649,8 @@
   if (UI) UI.attach({ root: root, S: S, DEFS: DEFS, GROUPS: GROUPS, HBY: HBY, HALLS: HALLS, WS: WS, esc: esc, fmt: fmt, toast: toast, hook: HOOK, formWord: formWord, formMore: formMore, closeSheet: closeSheet, disp: null });
 
   function pickChar() {
-    var h = '<div class="ig-k">誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c) {
-      return '<button class="ig-hall' + (c.id === S.cid ? ' on' : '') + '" data-g="pick-char" data-id="' + esc(c.id) + '" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><img src="' + esc(c.avatar || '') + '" alt="" style="width:40px;height:40px;border-radius:20px;object-fit:cover"><span class="zh">' + esc(c.name) + '</span></button>';
+    var h = '<div class="ig-k">誰的展館</div><div class="ig-h">要看誰的心象？</div>' + S.chars.map(function (c, index) {
+      return '<button class="ig-hall' + (c.id === S.cid ? ' on' : '') + '" data-g="pick-char" data-id="' + esc(c.id) + '" style="display:flex;align-items:center;gap:12px;padding:10px 14px"><img src="' + esc(c.avatar || '') + '" alt="" style="width:40px;height:40px;border-radius:20px;object-fit:cover"><span class="zh">' + esc(S.hideName ? '角色 '+(index+1) : c.name) + '</span></button>';
     }).join('');
     openSheet(h, '選擇角色');
   }
@@ -712,7 +722,7 @@
       S.view = { at: best.at, label: '那時的心象' }; show(Object.assign({}, S.snap, { values: best.v, at: best.at, dir: best.v.map(function () { return 'flat'; }) }));
       toast('這是 ' + fmt(best.at) + ' 存下的心象，點右上角的角色回到現在');
     });
-    else if (art && window.IGX.archive) window.IGX.archive.list().then(function (l) { if (!current(version, id)) return; var a = l.filter(function (x) { return x.id === art; })[0]; if (a) window.IGX.archive.reopen(a); else toast('找不到這件作品'); });
+    else if (art && window.IGX.archive) window.IGX.archive.get('coll',art).then(function (a) { if (!current(version, id)) return; if (a) window.IGX.archive.reopen(a); else toast('找不到這件作品'); });
   }
   if (W.on) W.on(function (ev) {
     if (!ev || ev.type !== 'message' || !ev.message || ev.message.sender !== S.cid || S.view) return;

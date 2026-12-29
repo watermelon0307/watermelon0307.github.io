@@ -38,7 +38,7 @@
     return db().then(function (d) {
       return new Promise(function (res, rej) {
         var t = d.transaction(store, mode), st = t.objectStore(store), out = fn(st);
-        t.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; t.onerror = function () { rej(t.error); }; t.onabort = function () { rej(t.error || new Error('abort')); };
+        t.oncomplete = function () { res(out && 'result' in out ? out.result : out); }; t.onerror = function () { rej(t.error); }; t.onabort = function () { rej(t.error || new Error('abort')); };
       });
     });
   }
@@ -55,7 +55,7 @@
   function noStr(n) { return 'No.' + String(n).padStart(3, '0'); }
   function pinHash(p) { var h = 5381; p = 'ig:' + p; for (var i = 0; i < p.length; i++) h = ((h << 5) + h + p.charCodeAt(i)) | 0; return String(h >>> 0); }
   var unlockedAt = 0;
-  var isUnlocked = function () { return Date.now() - unlockedAt < 5 * 60e3; };
+  var isUnlocked = function () { return unlockedAt > 0 && Date.now() >= unlockedAt && Date.now() - unlockedAt < 5 * 60e3; };
 
   // ---------- 美化設定 GalleryPreset ----------
   function makePreset() {
@@ -89,7 +89,8 @@
     return x;
   }
   function list() { return getAll('coll').then(function (a) { return a.map(norm); }); }
-  function count() { return list().then(function (a) { return a.length; }); }
+  // Reading the count must not clone covers or thumbnail data.
+  function count() { return tx('coll','readonly',function(st){return st.count();}); }
   function clear() { return Promise.all(['coll', 'snaps', 'presets', 'series'].map(function (s) { return tx(s, 'readwrite', function (st) { st.clear(); }).catch(function () {}); })); }
   function thumb(w, h) {
     var art = IGX.artCap(w, h);
@@ -118,23 +119,29 @@
   }
   // 重新展出：依 snapshotId 取回快照、依 presetId 取回美化設定；hall 可以換成別的展館重新渲染
   function reopen(a, hall) {
+    if (!currentProfile() || !accessible(a)) { toast('請先在圖錄解鎖作品'); return Promise.resolve(false); }
+    var active=S.cid;
     return Promise.all([a.snapshotId ? getOne('snaps', a.snapshotId) : null, a.presetId ? getOne('presets', a.presetId) : null]).then(function (r) {
+      if (!currentProfile() || active!==S.cid || !accessible(a)) return false;
       var sn = r[0], pre = r[1], values = (sn && sn.values) || a.v;
+      if (sn && sn.characterId && a.cid && a.cid!==sn.characterId) { toast('快照和作品的角色不相符'); return false; }
       if (!values) { toast('這件作品的快照遺失了'); return; }
       var go = function () {
+        if (!currentProfile() || !accessible(a)) return false;
         var cross = hall && hall !== a.hall;
         if (pre && !cross) applyPreset(pre);
         S.view = { at: a.at, label: cross ? '換展館重新渲染' : '收藏的快照' }; if (hall) S.hall = hall; else if (HBY[a.hall]) S.hall = a.hall;
         S.mode = 'whole'; S.tools = { auto: true }; S.subt = {};
         IGX.show(Object.assign({}, S.snap, { values: values.slice(), at: a.at, dir: values.map(function () { return 'flat'; }), generationSeed: (sn && sn.generationSeed) || S.snap.generationSeed }), true);
         toast((cross ? '用「' + HBY[S.hall].zh + '」重新渲染 ' : '重新展出 ') + noStr(a.no || 0) + (pre && !cross ? '，含當時的美化設定' : ''));
+        return true;
       };
       if (a.cid && a.cid !== S.cid) {
         var c = S.chars.filter(function (x) { return x.id === a.cid; })[0];
         if (!c) { toast('找不到這件作品的角色'); return; }
-        return IGX.setChar(c).then(function (ready) { if (ready && S.cid === a.cid) go(); });
+        return IGX.setChar(c).then(function (ready) { if (ready && S.cid === a.cid) return go(); });
       }
-      go();
+      return go();
     });
   }
 
@@ -145,11 +152,28 @@
   // ---------- 典藏圖錄 UI ----------
   var Q = { q: '', hall: '', cid: '', folder: '', series: '', sort: 'new', sel: null };
   var all = [];
+  function currentProfile() {
+    return window.YWIdn?.isCurrent?.()!==false && window.WOS?.isCurrentProfile?.()!==false;
+  }
+  function accessible(x) { return !!x && (!x.locked || isUnlocked()); }
+  function redact(x,txt) {
+    var value=String(txt||'');
+    [x.charName,x.name,x.cid].forEach(function(key){if(key)value=value.split(key).join('角色');});
+    return value;
+  }
+  function labelFor(x,txt) {
+    if (!S.hideName) return txt;
+    var value=redact(x || {},txt);
+    if (S.ch) value=redact({charName:S.ch.name,cid:S.cid},value);
+    return value;
+  }
+  function titleOf(x) { return labelFor(x,x.artworkName); }
   function ownerName(x) { return S.hideName ? '—' : (x.charName || x.name || ''); }
   function matches(x) {
+    if (!accessible(x)) return !Q.q && !Q.hall && !Q.cid && !Q.folder && !Q.series;
     if (Q.hall && x.hall !== Q.hall) return false; if (Q.cid && x.cid !== Q.cid) return false;
     if (Q.folder && x.folder !== Q.folder) return false; if (Q.series && x.series !== Q.series) return false;
-    if (Q.q) { var t = (x.artworkName + ' ' + (x.tags || []).join(' ') + ' ' + (x.finish || '') + ' ' + noStr(x.no) + ' ' + (S.hideName ? '' : x.charName) + ' ' + (HBY[x.hall] ? HBY[x.hall].zh : '')).toLowerCase(); if (t.indexOf(Q.q.toLowerCase()) < 0) return false; }
+    if (Q.q) { var t = (titleOf(x) + ' ' + labelFor(x,(x.tags || []).join(' ')) + ' ' + (x.finish || '') + ' ' + noStr(x.no) + ' ' + (S.hideName ? '' : x.charName) + ' ' + (HBY[x.hall] ? HBY[x.hall].zh : '')).toLowerCase(); if (t.indexOf(Q.q.toLowerCase()) < 0) return false; }
     return true;
   }
   function sorted(a) {
@@ -159,23 +183,26 @@
   function sel(id, label, cur, opts) { return '<label class="iga-sel"><span>' + label + '</span><select data-f="' + id + '" aria-label="' + label + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
   function openColl(keep) {
     list().then(function (a) {
+      if (!currentProfile()) return;
       all = a;
-      var chars = {}, folders = {}, series = {};
-      a.forEach(function (x) { if (x.cid) chars[x.cid] = x.charName; if (x.folder) folders[x.folder] = 1; if (x.series) series[x.series] = 1; });
+      var chars=Object.create(null),folders=Object.create(null),series=Object.create(null);
+      if (S.hideName) Q.cid='';
+      if (Q.sel) Q.sel=Q.sel.filter(function(id){return accessible(byId(id));});
+      a.filter(accessible).forEach(function (x) { if (x.cid) chars[x.cid] = x.charName; if (x.folder) folders[x.folder] = labelFor(x,x.folder); if (x.series) series[x.series] = labelFor(x,x.series); });
       var show = sorted(a.filter(matches));
       var h = '<div class="ig-k">藝術圖錄</div><div class="ig-h">私人典藏</div><p class="ig-note" style="margin-top:6px">點一件作品，會依存下的快照與美化設定重新展出；也可以換一座展館重新渲染。共 ' + a.length + ' 件（最多 ' + COLL_MAX + ' 件，鎖定的不計）。</p>' +
         '<div class="iga-bar"><input type="search" data-f="q" value="' + esc(Q.q) + '" placeholder="搜尋名稱、標籤、材質、編號" aria-label="搜尋典藏"></div>' +
         '<div class="iga-filters">' + sel('hall', '展館', Q.hall, [['', '全部展館']].concat(IGX.HALLS.map(function (x) { return [x.k, x.zh]; }))) +
         (S.hideName ? '' : sel('cid', '角色', Q.cid, [['', '全部角色']].concat(Object.keys(chars).map(function (k) { return [k, chars[k]]; })))) +
-        sel('folder', '資料夾', Q.folder, [['', '全部資料夾']].concat(Object.keys(folders).map(function (k) { return [k, k]; }))) +
-        sel('series', '展覽', Q.series, [['', '全部展覽']].concat(Object.keys(series).map(function (k) { return [k, k]; }))) +
+        sel('folder', '資料夾', Q.folder, [['', '全部資料夾']].concat(Object.keys(folders).map(function (k) { return [k, folders[k]]; }))) +
+        sel('series', '展覽', Q.series, [['', '全部展覽']].concat(Object.keys(series).map(function (k) { return [k, series[k]]; }))) +
         sel('sort', '排序', Q.sort, [['new', '日期：新到舊'], ['old', '日期：舊到新'], ['no', '編號'], ['hall', '展館'], ['who', '角色']]) + '</div>' +
         '<div class="iga-tb"><button class="ig-btn" data-g="ar-multi">' + (Q.sel ? '取消選取' : '選取多件') + '</button><button class="ig-btn" data-g="ar-series">我的展覽</button></div>';
       if (Q.sel) h += '<div class="iga-mb"><span>已選 ' + Q.sel.length + ' 件</span><button data-g="ar-bexport">批量匯出</button><button data-g="ar-bfolder">移到資料夾</button><button data-g="ar-bseries">加入展覽</button><button data-g="ar-block">鎖定</button><button data-g="ar-bdel">刪除</button></div><div id="iga-bx"></div>';
       h += show.length ? '<div class="iga-grid">' + show.map(function (x) {
         var lk = x.locked && !isUnlocked(), img = x.cover || x.thumbnail;
-        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '" data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : x.artworkName)) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
-          '<span class="iga-meta"><b>' + noStr(x.no) + '</b>' + (x.fav ? '<em>★</em>' : '') + '<span class="iga-nm">' + (lk ? '已鎖定' : esc(x.artworkName)) + '</span><span class="iga-sub">' + esc((x.finish || '') + (x.finish ? ' · ' : '') + (HBY[x.hall] ? HBY[x.hall].zh : '')) + '</span><span class="iga-sub">' + fmt(x.createdAt) + (x.series ? ' · ' + esc(x.series) : '') + '</span></span></button>';
+        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '" data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : titleOf(x))) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
+          '<span class="iga-meta"><b>' + noStr(x.no) + '</b>' + (x.fav ? '<em>★</em>' : '') + '<span class="iga-nm">' + (lk ? '已鎖定' : esc(titleOf(x))) + '</span><span class="iga-sub">' + (lk?'':esc((x.finish || '') + (x.finish ? ' · ' : '') + (HBY[x.hall] ? HBY[x.hall].zh : ''))) + '</span><span class="iga-sub">' + fmt(x.createdAt) + (!lk && x.series ? ' · ' + esc(labelFor(x,x.series)) : '') + '</span></span></button>';
       }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">' + (a.length ? '沒有符合的作品。' : '還沒有收藏。在展館裡按「收藏」，會連同當下的快照與美化設定一起收進來。') + '</p>';
       IGX.openSheet(h, '典藏', true, { opaque: true });
       var sb = document.querySelector('#igsheet .ig-sheet'); if (keep && sb) sb.scrollTop = keep;
@@ -200,27 +227,31 @@
   H['ar-multi'] = function () { Q.sel = Q.sel ? null : []; openColl(sheetTop()); };
   H['ar-open'] = function (b, id) {
     var x = all.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    if (!accessible(x)) { askPin(function () { H['ar-open'](null,id); }); return; }
     if (Q.sel) { var i = Q.sel.indexOf(id); if (i >= 0) Q.sel.splice(i, 1); else Q.sel.push(id); openColl(sheetTop()); return; }
-    if (x.locked && !isUnlocked()) { askPin(function () { openDetail(x.id); }); return; }
     openDetail(x.id);
   };
   var cur = null;
   function byId(id) { return all.filter(function (y) { return y.id === id; })[0]; }
   function openDetail(id) {
-    var x = byId(id); if (!x) { openColl(); return; }
+    var x = byId(id); if (!accessible(x)) { openColl(); return; }
     cur = id;
-    Promise.all([seriesList(), getAll('coll')]).then(function (r) {
-      var ser = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (ser.indexOf(n) < 0) ser.push(n); }); if (x.series && ser.indexOf(x.series) < 0) ser.push(x.series);
-      var folders = {}; all.forEach(function (y) { if (y.folder) folders[y.folder] = 1; });
+    seriesList().then(function (rows) {
+      if (cur!==id || !currentProfile() || !accessible(x)) return;
+      var ser=rows.map(function(s){return s.name;});
+      SERIES_DEFAULT.forEach(function(n){if(ser.indexOf(n)<0)ser.push(n);});
+      if(x.series && ser.indexOf(x.series)<0)ser.push(x.series);
+      var folders=Object.create(null);
+      all.filter(accessible).forEach(function(y){if(y.folder)folders[y.folder]=labelFor(y,y.folder);});
       var img = x.cover || x.thumbnail;
       var h = '<div class="ig-k">' + noStr(x.no) + '</div>' +
-        '<div class="iga-hero">' + (img ? '<img src="' + img + '" alt="' + esc(x.artworkName) + '">' : '') + '</div>' +
-        '<label class="iga-f"><span>作品名稱</span><input type="text" data-f="a-name" value="' + esc(x.artworkName) + '" maxlength="40"></label>' +
+        '<div class="iga-hero">' + (img ? '<img src="' + img + '" alt="' + esc(titleOf(x)) + '">' : '') + '</div>' +
+        '<label class="iga-f"><span>作品名稱</span><input type="text" data-f="a-name" value="' + esc(titleOf(x)) + '" maxlength="40"></label>' +
         '<dl class="iga-dl"><dt>編號</dt><dd>' + noStr(x.no) + '</dd><dt>展館</dt><dd>' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '</dd><dt>材質</dt><dd>' + esc(x.finish || '—') + '</dd><dt>角色</dt><dd>' + esc(ownerName(x)) + '</dd><dt>日期</dt><dd>' + fmt(x.createdAt) + '（快照 ' + fmt(x.at) + '）</dd><dt>資料</dt><dd>' + (x.legacy ? '舊版收藏：只有數值，沒有美化設定' : '快照與美化設定各自存放，可重新載入') + '</dd></dl>' +
-        '<label class="iga-f"><span>標籤（用逗號分開）</span><input type="text" data-f="a-tags" value="' + esc((x.tags || []).join('，')) + '" maxlength="60"></label>' +
-        sel('a-folder', '資料夾', x.folder || '', [['', '（無）']].concat(Object.keys(folders).map(function (k) { return [k, k]; }))) +
+        '<label class="iga-f"><span>標籤（用逗號分開）</span><input type="text" data-f="a-tags" value="' + esc(labelFor(x,(x.tags || []).join('，'))) + '" maxlength="60"></label>' +
+        sel('a-folder', '資料夾', x.folder || '', [['', '（無）']].concat(Object.keys(folders).map(function (k) { return [k, folders[k]]; }))) +
         '<div class="iga-new"><input type="text" placeholder="新資料夾名稱" id="iga-nf" maxlength="20" aria-label="新資料夾名稱"><button class="ig-btn" data-g="ar-newfolder">新增並放入</button></div>' +
-        sel('a-series', '展覽系列', x.series || '', [['', '（無）']].concat(ser.map(function (k) { return [k, k]; }))) +
+        sel('a-series', '展覽系列', x.series || '', [['', '（無）']].concat(ser.map(function (k) { return [k, labelFor(x,k)]; }))) +
         '<div class="igs-row" role="group"><span>收藏星號</span><button class="ig-chip' + (x.fav ? ' on' : '') + '" data-g="ar-fav" aria-pressed="' + !!x.fav + '">' + (x.fav ? '已收藏' : '加入收藏') + '</button></div>' +
         '<button class="igs-row" data-g="ar-lock" role="switch" aria-checked="' + !!x.locked + '"><span>私密鎖定（要輸入密碼才能打開）</span><i class="igs-sw' + (x.locked ? ' on' : '') + '" aria-hidden="true"></i></button>' +
         '<div class="igs-row"><span>自訂封面</span><label class="ig-btn" style="height:44px">選一張圖<input type="file" accept="image/*" data-f="cover" hidden></label></div>' + (x.cover ? '<button class="ig-chip" data-g="ar-uncover" style="margin-top:6px">還原成作品縮圖</button>' : '') +
@@ -284,22 +315,97 @@
   // 批量操作
   function selItems() { return (Q.sel || []).map(byId).filter(Boolean); }
   function note(msg) { var b = document.getElementById('iga-bx'); if (b) b.innerHTML = msg; }
-  H['ar-bexport'] = function () {
-    var it = selItems(); if (!it.length) { toast('先選幾件'); return; }
-    Promise.all(it.map(function (x) { return Promise.all([x.snapshotId ? getOne('snaps', x.snapshotId) : null, x.presetId ? getOne('presets', x.presetId) : null]).then(function (r) { return { artwork: stripImg(x), snapshot: r[0] ? Object.assign({}, r[0], { characterId: null, snapshotId: null }) : (x.v ? { timestamp: x.at, values: x.v } : null), preset: r[1], thumbnail: x.locked ? null : x.thumbnail }; }); })).then(function (bundle) {
-      dlText('心象典藏-' + it.length + '件.json', JSON.stringify({ schema: 'warmth.inner-gallery.collection', schemaVersion: 2, exportedAt: Date.now(), notice: WS.NOTICE, privacy: '不含聊天內容；鎖定的作品沒有附縮圖', items: bundle }, null, 1));
-      it.filter(function (x) { return !x.locked && x.thumbnail; }).slice(0, 8).forEach(function (x, k) { setTimeout(function () { dlUrl(noStr(x.no) + '.jpg', x.thumbnail); }, 400 + k * 500); });
-      toast('已匯出 ' + it.length + ' 件的資料，縮圖逐一下載中');
+  // Read every selected work and its related records in one snapshot.
+  // Authentication, selection, lock and ownership must still match at commit.
+  function exportRows(ids,valid) {
+    return db().then(function(d) {
+      return new Promise(function(resolve,reject) {
+        if (!valid()) return reject(Error('stale'));
+        var tx=d.transaction(['coll','snaps','presets']);
+        var rows=new Array(ids.length);
+        function request(store,key,consume) {
+          var rq=tx.objectStore(store).get(key);
+          rq.onsuccess=function(){
+            try {
+              if (!rq.result) throw Error('missing');
+              consume(rq.result);
+            } catch (_) { try { tx.abort(); } catch (e) {} reject(Error('incomplete')); }
+          };
+        }
+        tx.onabort=function(){ reject(Error('abort')); };
+        tx.oncomplete=function(){
+          if (!valid() || rows.some(function(r){return !accessible(r.art);})) reject(Error('changed'));
+          else resolve(rows);
+        };
+        ids.forEach(function(id,index){
+          request('coll',id,function(data) {
+            var x=norm(data);
+            if (!accessible(x)) throw Error('locked');
+            var row=rows[index]={art:x,snapshot:null,preset:null};
+            if (x.snapshotId) request('snaps',x.snapshotId,function(s){
+              if (s.characterId && x.cid && x.cid!==s.characterId) throw Error('owner');
+              row.snapshot=s;
+            });
+            if (x.presetId) request('presets',x.presetId,function(p){row.preset=p;});
+          });
+        });
+      });
     });
+  }
+  function publicWork(row) {
+    var x=row.art, s=row.snapshot, c={};
+    // Local snapshot IDs include the character ID. Do not copy arbitrary
+    // extensions, event IDs, thumbnails or the per-character seed into metadata.
+    ['id','artworkId','no','createdAt','hall','day','at','v','finish','fav','locked','legacy',
+     'privacySettings','presetId','exportSettings'].forEach(function(k) { if (x[k]!==undefined) c[k]=x[k]; });
+    c.artworkName=redact(x,x.artworkName);
+    c.tags=(x.tags||[]).map(function(t){return redact(x,t);});
+    c.folder=redact(x,x.folder);
+    c.series=redact(x,x.series);
+    return {
+      artwork:c,
+      snapshot:s?{schemaVersion:s.schemaVersion||2,characterId:null,snapshotId:null,
+        timestamp:s.timestamp,values:s.values,sourceType:s.sourceType||'derived',generationSeed:null,eventReferences:[]}:
+        (x.v ? {timestamp:x.at,values:x.v} : null),
+      preset:row.preset,
+      thumbnail:x.locked?null:x.thumbnail
+    };
+  }
+  var exporting=false;
+  H['ar-bexport'] = function (button) {
+    var ids=(Q.sel||[]).slice();
+    if (!ids.length) { toast('先選幾件'); return; }
+    if (exporting || button?.disabled || !currentProfile()) return;
+    var selection=Q.sel;
+    var valid=function(){
+      return currentProfile() && (!button || button.isConnected) && Q.sel===selection &&
+        ids.length===selection.length && ids.every(function(id,i){return id===selection[i];});
+    };
+    exporting=true;
+    if (button) button.disabled=true;
+    return exportRows(ids,valid).then(function(rows){
+      var bundle=rows.map(publicWork);
+      if (!valid()) throw Error('changed');
+      dlText('心象典藏-' + bundle.length + '件.json', JSON.stringify({
+        schema:'warmth.inner-gallery.collection',schemaVersion:2,exportedAt:Date.now(),notice:WS.NOTICE,
+        privacy:'不含聊天內容或角色編號，鎖定的作品不附縮圖',items:bundle
+      },null,1));
+      bundle.filter(function(x){return x.thumbnail;}).slice(0,8).forEach(function(x,k){
+        setTimeout(function(){
+          if (valid()) dlUrl(noStr(x.artwork.no)+'.jpg',x.thumbnail);
+        },400+k*500);
+      });
+      toast('已匯出 '+bundle.length+' 件的資料');
+    }).catch(function(){
+      if (currentProfile()) toast('無法完整匯出，請確認作品及解鎖狀態後重試');
+    }).finally(function(){exporting=false;if(button)button.disabled=false;});
   };
-  // 批量匯出預設不含角色身分：拿掉角色 id、角色名，快照裡的 characterId 也不附（分享不預設公開私人資料）
-  function stripImg(x) { var c = Object.assign({}, x); delete c.thumbnail; delete c.img; delete c.cover; delete c.cid; delete c.charName; delete c.name; c.artworkName = String(c.artworkName || '').replace(x.charName || '\u0000', '角色'); return c; }
   H['ar-bfolder'] = function () { note('<div class="iga-new"><input type="text" id="iga-bf" placeholder="資料夾名稱" maxlength="20" aria-label="資料夾名稱"><button class="ig-btn" data-g="ar-bfolder-ok">放進去</button></div>'); };
   H['ar-bfolder-ok'] = function () { var n = (document.getElementById('iga-bf').value || '').trim(); if (!n) return; Promise.all(selItems().map(function (x) { x.folder = n; return put('coll', x); })).then(function () { Q.sel = null; toast('已移到「' + n + '」'); openColl(); }); };
   H['ar-bseries'] = function () {
     seriesList().then(function (r) {
       var names = r.map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
-      note('<div class="ig-row" style="margin-top:8px">' + names.map(function (n) { return '<button class="ig-chip" data-g="ar-bseries-ok" data-v="' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div><div class="iga-new"><input type="text" id="iga-bs" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-bseries-new">建立並加入</button></div>');
+      note('<div class="ig-row" style="margin-top:8px">' + names.map(function (n) { return '<button class="ig-chip" data-g="ar-bseries-ok" data-v="' + esc(n) + '">' + esc(labelFor(null,n)) + '</button>'; }).join('') + '</div><div class="iga-new"><input type="text" id="iga-bs" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-bseries-new">建立並加入</button></div>');
     });
   };
   H['ar-bseries-ok'] = function (b, v) { Promise.all(selItems().map(function (x) { x.series = v; return put('coll', x); })).then(function () { Q.sel = null; toast('已加入《' + v + '》'); openColl(); }); };
@@ -314,16 +420,16 @@
   // 我的展覽
   H['ar-series'] = function () {
     Promise.all([seriesList(), list()]).then(function (r) {
-      var names = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); r[1].forEach(function (x) { if (x.series && names.indexOf(x.series) < 0) names.push(x.series); });
+      var names = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); r[1].filter(accessible).forEach(function (x) { if (x.series && names.indexOf(x.series) < 0) names.push(x.series); });
       var h = '<div class="ig-k">我的展覽</div><div class="ig-h">自訂展覽系列</div><p class="ig-note" style="margin-top:6px">把作品編成自己的展覽，例如《無聲的午夜》。在作品頁或批量選取裡加入。</p>' +
-        names.map(function (n) { var m = r[1].filter(function (x) { return x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + (c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(n) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
+        names.map(function (n) { var m = r[1].filter(function (x) { return accessible(x) && x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + (c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(labelFor(m[0],n)) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
         '<div class="iga-new"><input type="text" id="iga-ns" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-ex-new">建立</button></div><div class="igs-btns"><button class="ig-btn" data-g="ar-back">回到圖錄</button></div>';
       IGX.openSheet(h, '我的展覽', true, { opaque: true });
     });
   };
   H['ar-ex'] = function (b, v) { Q.series = v; Q.hall = ''; Q.cid = ''; Q.folder = ''; Q.q = ''; openColl(); };
   H['ar-ex-new'] = function () { var n = (document.getElementById('iga-ns').value || '').trim(); if (!n) return; put('series', { id: 's' + Date.now(), name: n, at: Date.now() }).then(function () { toast('建好了：《' + n + '》'); H['ar-series'](); }); };
-  H['ar-export1'] = function () { var x = byId(cur); if (!x) return; IGX.closeSheet(); setTimeout(function () { reopen(x).then(function () { setTimeout(function () { cap.art = x; openCapture(); }, 900); }); }, 320); };
+  H['ar-export1'] = function () { var x = byId(cur); if (!x) return; IGX.closeSheet(); setTimeout(function () { reopen(x).then(function (ready) { if (!ready) return; setTimeout(function () { if (!currentProfile() || !accessible(x) || (x.cid && x.cid!==S.cid)) return; cap.art = x; openCapture(); }, 900); }); }, 320); };
 
   function dlUrl(name, url) { var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800); }
   function dlText(name, text, type) { var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: type || 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
@@ -384,7 +490,7 @@
   function hideName() { return !cap.name; }
   function cardText(x, u, w, y0, o) {
     var Hh = HBY[S.hall], art = cap.art, no = art ? art.no : peekNo(), noLab = noStr(no) + (art ? '' : '（預覽）');
-    var name = (art ? art.artworkName : (S.hideName || hideName() ? '' : S.ch.name + ' · ') + Hh.zh);
+    var name = (art ? titleOf(art) : (S.hideName || hideName() ? '' : S.ch.name + ' · ') + Hh.zh);
     if (art && !cap.name) name = Hh.zh + ' · ' + noStr(no);
     var d = new Date(art ? art.createdAt : Date.now());
     x.textAlign = o && o.center ? 'center' : 'left'; var X = o && o.center ? w / 2 : (o && o.x != null ? o.x : 80 * u);
@@ -487,19 +593,20 @@
   function dayKey(t) { var d = new Date(t); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
   function dailyShot() {
     if (!window.IG3D || !S.snap || S.view || !S.cid) return;
-    var k = S.cid + '|' + dayKey(Date.now());
+    var owner=S.cid, shot=S.snap, hall=S.hall, day=dayKey(Date.now()), k=owner+'|'+day;
     getOne('daily', k).then(function (r) {
+      if (!currentProfile() || S.view || owner!==S.cid || shot!==S.snap || hall!==S.hall || day!==dayKey(Date.now())) return;
       var img = r ? r.img : null; if (!img) { try { img = thumb(96, 120); } catch (e) { img = null; } }
       if (!img) return;
       var v = S.snap.values, top = v.map(function (x, i) { return i; }).filter(function (i) { return i < 21; }).sort(function (a, b) { return v[b] - v[a]; }).slice(0, 4);
       var rec = { k: k, cid: S.cid, day: dayKey(Date.now()), at: Date.now(), img: img, top: top, vals: top.map(function (i) { return v[i]; }), values: v.slice() };
       // 每天只在第一次存；之後只更新桌面小工具用的「最新縮圖」
       if (!r) put('daily', rec).catch(function () {});
-      lsSet('warmth.gallery.widget', { cid: S.cid, name: S.ch ? S.ch.name : '', at: S.snap.at, updated: Date.now(), hall: S.hall, img: img, top: top.map(function (i, n) { return { zh: DEFS[i].zh, en: DEFS[i].en, c: DEFS[i].c, v: v[i] }; }), notice: WS.NOTICE });
+      lsSet('warmth.gallery.widget', { cid: S.cid, name: S.ch && !S.hideName ? S.ch.name : '', at: S.snap.at, updated: Date.now(), hall: S.hall, img: img, top: top.map(function (i, n) { return { zh: DEFS[i].zh, en: DEFS[i].en, c: DEFS[i].c, v: v[i] }; }), notice: WS.NOTICE });
     });
   }
   var _dm = null; H.mounted = function () { clearTimeout(_dm); _dm = setTimeout(dailyShot, 2800); };
   function daily(cid) { return getAll('daily').then(function (a) { return a.filter(function (x) { return x.cid === cid; }); }); }
 
-  IGX.archive = { db: db, list: list, count: count, clear: clear, get: getOne, put: put, del: del, makePreset: makePreset, applyPreset: applyPreset, reopen: reopen, daily: daily, dayKey: dayKey, noStr: noStr, peekNo: peekNo, dailyShot: dailyShot, thumb: thumb, applyLive: applyLive, resetLive: resetLive };
+  IGX.archive = { db: db, titleOf: titleOf, labelFor: labelFor, list: list, count: count, clear: clear, get: getOne, put: put, del: del, makePreset: makePreset, applyPreset: applyPreset, reopen: reopen, daily: daily, dayKey: dayKey, noStr: noStr, peekNo: peekNo, dailyShot: dailyShot, thumb: thumb, applyLive: applyLive, resetLive: resetLive };
 })();

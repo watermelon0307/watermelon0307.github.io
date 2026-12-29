@@ -75,12 +75,14 @@
     var k = +v, a = by[k]; if (!a) return;
     var d = new Date(a.at), ds = dayStart(a.at), de = ds + 864e5 - 1, top = a.v.map(function (x, i) { return i; }).filter(function (i) { return i < 21; }).sort(function (x, y) { return a.v[y] - a.v[x]; }).slice(0, 3);
     var why = {}; a.snaps.forEach(function (s) { if (s.why) why[s.why] = (why[s.why] || 0) + 1; });
-    Promise.all([IGX.archive.daily(S.cid), IGX.archive.list()]).then(function (r) {
+    var owner=S.cid, masked=S.hideName;
+    Promise.all([IGX.archive.daily(owner), IGX.archive.list()]).then(function (r) {
+      if (S.cid!==owner || S.hideName!==masked || by[k]!==a || window.WOS?.isCurrentProfile?.()===false) return;
       var th = r[0].filter(function (x) { return x.day === k; })[0], favs = r[1].filter(function (x) { return x.cid === S.cid && dayKey(x.createdAt) === k; }), evs = WS.events(S.cid, ds, de);
       var h = '<div class="ig-k">當日卡片</div><div class="ig-h">' + (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日</div>' +
         '<div class="igk-day">' + (th ? '<img src="' + th.img + '" alt="這天第一次進館時的作品縮圖">' : '<div class="igk-nothumb">這天沒有拍縮圖</div>') + '<div><div class="igs-k">主要狀態（當日平均）</div>' + top.map(function (i) { return '<p><i style="background:' + DEFS[i].c + '"></i><b>' + esc(DEFS[i].zh) + '</b> ' + (a.v[i] / 100).toFixed(2) + '・' + WS.band(a.v[i]) + '</p>'; }).join('') + '<p class="ig-note" style="margin:6px 0 0">這天有 ' + a.n + ' 筆快照</p></div></div>' +
-        '<div class="ig-box"><h4>事件摘要</h4><ul>' + (evs.length ? evs.map(function (e) { return '<li><span>' + esc(e.text) + '</span><span style="font-family:var(--mono);font-size:11px">' + pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()) + '</span></li>'; }).join('') : Object.keys(why).length ? Object.keys(why).map(function (w) { return '<li><span>' + esc(w) + '</span><span>' + why[w] + ' 次</span></li>'; }).join('') : '<li>暫無摘要</li>') + '</ul></div>' +
-        '<div class="ig-box"><h4>當天收藏的作品</h4><ul>' + (favs.length ? favs.map(function (x) { return '<li><span>' + esc(IGX.archive.noStr(x.no) + ' ' + (x.locked ? '（私密）' : x.artworkName)) + '</span></li>'; }).join('') : '<li>這天沒有收藏</li>') + '</ul></div>' +
+        '<div class="ig-box"><h4>事件摘要</h4><ul>' + (evs.length ? evs.map(function (e) { return '<li><span>' + esc(IGX.archive.labelFor(null,e.text)) + '</span><span style="font-family:var(--mono);font-size:11px">' + pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()) + '</span></li>'; }).join('') : Object.keys(why).length ? Object.keys(why).map(function (w) { return '<li><span>' + esc(IGX.archive.labelFor(null,w)) + '</span><span>' + why[w] + ' 次</span></li>'; }).join('') : '<li>暫無摘要</li>') + '</ul></div>' +
+        '<div class="ig-box"><h4>當天收藏的作品</h4><ul>' + (favs.length ? favs.map(function (x) { return '<li><span>' + esc(IGX.archive.noStr(x.no) + ' ' + (x.locked ? '（私密）' : IGX.archive.titleOf(x))) + '</span></li>'; }).join('') : '<li>這天沒有收藏</li>') + '</ul></div>' +
         '<div class="igs-btns"><button class="ig-btn pri" data-g="cr-show" data-v="' + k + '">用當天的平均值展出</button><button class="ig-btn" data-g="cr-dayplay" data-v="' + k + '">回放這一天</button><button class="ig-btn" data-g="cr-back">回到時間軸</button></div>';
       IGX.openSheet(h, '當日卡片', true, { opaque: true });
     });
@@ -194,7 +196,7 @@
       var ta, tb, la, lb;
       if (v === 'yt') { var ys = fr.filter(function (f) { return f.at >= ds - 864e5 && f.at < ds; }); var tds = fr.filter(function (f) { return f.at >= ds; }); if (!ys.length || !tds.length) { toast('昨天或今天沒有快照，請改用別的比較方式'); return; } ta = ys[ys.length - 1]; tb = tds[tds.length - 1]; la = '昨天'; lb = '今天'; }
       else if (v === 'ms') { var inR = fr.filter(function (f) { return f.at >= sp.from && f.at <= sp.to; }); if (inR.length < 2) { toast('這段期間的快照不夠'); return; } ta = inR[0]; tb = inR[inR.length - 1]; la = '開頭'; lb = '結尾'; }
-      else if (v === 'ev') { var evs = WS.events(S.cid, 0, now); if (!evs.length) { toast('還沒有記錄過事件（聊天、稱讚、休息…）'); return; } var e = evs[evs.length - 1]; var before = fr.filter(function (f) { return f.at < e.at; }), after = fr.filter(function (f) { return f.at >= e.at; }); if (!before.length || !after.length) { toast('事件前後沒有快照可比'); return; } ta = before[before.length - 1]; tb = after[0]; la = '事件前'; lb = '事件後・' + e.text; }
+      else if (v === 'ev') { var evs = WS.events(S.cid, 0, now); if (!evs.length) { toast('還沒有記錄過事件（聊天、稱讚、休息…）'); return; } var e = evs[evs.length - 1]; var before = fr.filter(function (f) { return f.at < e.at; }), after = fr.filter(function (f) { return f.at >= e.at; }); if (!before.length || !after.length) { toast('事件前後沒有快照可比'); return; } ta = before[before.length - 1]; tb = after[0]; la = '事件前'; lb = '事件後・' + IGX.archive.labelFor(null,e.text); }
       else { ta = nearest(fr, C.A); tb = nearest(fr, C.B); la = 'A'; lb = 'B'; }
       compare(ta, tb, la, lb, v === 'ab');
     });

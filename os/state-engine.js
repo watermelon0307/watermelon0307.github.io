@@ -297,10 +297,10 @@
   }
   function events(cid, from, to) { return evList(cid).filter(function (x) { return x.at >= (from || 0) && x.at <= (to || Date.now() + 1); }); }
   function profile(cid) { return charOf(cid).then(function (ch) { var p = profileOf(cid, ch); p.name = ch && ch.name; return p; }); }
-  function explain(cid) {
+  function explain(cid, options) {
     return profile(cid).then(function (p) {
       var pe = p.persona, hi = DEFS.map(function (d, i) { return { d: d, b: p.base[i] }; }).sort(function (a, b) { return Math.abs(b.b) - Math.abs(a.b); }).slice(0, 3);
-      return '數值怎麼來：先用後端的心情、精力、需求、關係與記憶算出「原始狀態」，加上近期事件的影響（依' + (p.name || '這位角色') + '的敏感度與人設放大或縮小，之後照各自的回歸速度慢慢淡去），再加上人格權重，限制在 0–100，最後和上一筆做平滑，每一項有變化上限，所以畫面不會突然閃爍。' +
+      return '數值怎麼來：先用後端的心情、精力、需求、關係與記憶算出「原始狀態」，加上近期事件的影響（依' + (options?.hideName ? '這位角色' : p.name || '這位角色') + '的敏感度與人設放大或縮小，之後照各自的回歸速度慢慢淡去），再加上人格權重，限制在 0–100，最後和上一筆做平滑，每一項有變化上限，所以畫面不會突然閃爍。' +
         (pe.derived ? '這位角色沒有填性格設定，用角色編號推出一組固定的氣質。' : '人設傾向：理性 ' + Math.round(pe.rational * 100) + '、幽默 ' + Math.round(pe.humor * 100) + '、共感 ' + Math.round(pe.empathy * 100) + '、黏人 ' + Math.round(pe.clingy * 100) + '、坦率 ' + Math.round(pe.candor * 100) + '。') +
         '人格權重最明顯的是' + hi.map(function (x) { return x.d.zh + (x.b > 0 ? '＋' : '−') + Math.abs(Math.round(x.b)); }).join('、') + '。不會因為你離線、沒回覆或沒登入而扣分。';
     });

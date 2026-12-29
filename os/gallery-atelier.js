@@ -1344,7 +1344,7 @@
     try {
       const q = (s) => sheetWrap.querySelector(s), S = IGX.S, HH = IGX.HBY[S.hall] || IGX.HALLS[0], DEFS = IGX.DEFS;
       const fb = q('[data-g="cap-fmt"].on'), fmt = fb ? fb.getAttribute('data-v') : 'card';
-      const showName = !!q('[data-g="cap-name"].on'), showVals = !!q('[data-g="cap-vals"].on');
+      const showName = !S.hideName && !!q('[data-g="cap-name"].on'), showVals = !!q('[data-g="cap-vals"].on');
       const size = fmt === 'wall' ? [1080, 2340] : fmt === 'square' ? [2048, 2048] : [1080, 1350];
       const W = size[0], Hh = size[1], u = W / 1080;
       const artH = Math.round(Hh * (fmt === 'wall' ? .6 : fmt === 'square' ? .7 : .66)), top = fmt === 'wall' ? Math.round(Hh * .16) : 0;
@@ -1871,7 +1871,7 @@
       h = '<small>EXHIBITIONS · 切換展館</small>' + (IGX.HALLS || []).filter((x) => x.open).map((x) => '<button class="atl-popi' + (S.hall === x.k ? ' on' : '') + '" data-atl="pop-hall" data-v="' + x.k + '" role="menuitemradio" aria-checked="' + (S.hall === x.k) + '"><i style="background:linear-gradient(135deg,' + x.sw[3] + ',' + x.sw[1] + ' 60%,' + x.sw[0] + ')"></i><span><b>' + esc(x.zh) + '</b><em>' + esc(x.en) + '</em></span></button>').join('');
     } else {
       const list = (IGX.chars && IGX.chars()) || [];
-      h = '<small>GALLERIES · 誰的展館</small><div class="atl-popl">' + list.map((c) => '<button class="atl-popi' + (c.id === S.cid ? ' on' : '') + '" data-atl="pop-char" data-v="' + esc(c.id) + '" role="menuitemradio" aria-checked="' + (c.id === S.cid) + '"><img src="' + esc(c.avatar || '') + '" alt=""><span><b>' + esc(c.name) + '</b></span></button>').join('') + '</div>';
+      h = '<small>GALLERIES · 誰的展館</small><div class="atl-popl">' + list.map((c,index) => '<button class="atl-popi' + (c.id === S.cid ? ' on' : '') + '" data-atl="pop-char" data-v="' + esc(c.id) + '" role="menuitemradio" aria-checked="' + (c.id === S.cid) + '"><img src="' + esc(c.avatar || '') + '" alt=""><span><b>' + esc(S.hideName?'角色 '+(index+1):c.name) + '</b></span></button>').join('') + '</div>';
     }
     popEl = document.createElement('div');
     popEl.className = 'atl-pop ' + kind; popEl.setAttribute('role', 'menu'); popEl.setAttribute('data-kind', kind);
