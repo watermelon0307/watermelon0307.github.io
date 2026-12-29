@@ -10,7 +10,7 @@
 //   ix.toJSON()、SearchIndex.from(json)
 //
 // 查詢語法寫在 query.mjs。找得到的不只是字面：近義詞（開會＝會議）、上位詞（日本 → 京都）、英文字尾與少打一個字母，分數依序遞減。
-import { fold } from './hans.mjs';
+import { fold, foldCode } from './hans.mjs';
 import { tokens } from './seg.mjs';
 import { isStop, classOfFolded } from './lexicon.mjs';
 import { hasSynonym } from './synonyms.mjs';
@@ -315,8 +315,8 @@ export class SearchIndex {
   }
   #containing(text, out = new Set()) {
     const form = formOf(text);
-    if (!form) { this.docs.forEach((d, n) => { if (d && FIELDS.some((x) => fold(fieldText(d, x)).includes(text))) out.add(n); }); return out; } // 只有標點符號，沒進索引
-    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (form.sure || (!out.has(n) && fold(fieldText(this.docs[n], FIELDS[i])).includes(text))) out.add(n); } });
+    if (!form) { this.docs.forEach((d, n) => { if (d && FIELDS.some((x) => hasFolded(fieldText(d, x), text))) out.add(n); }); return out; } // 只有標點符號，沒進索引
+    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (form.sure || (!out.has(n) && hasFolded(fieldText(this.docs[n], FIELDS[i]), text))) out.add(n); } });
     return out;
   }
 
@@ -467,6 +467,23 @@ function topOf(list, score, k) {
   const line = best[0];
   return list.filter((d) => score[d] >= line);
 }
+// 引號與排除詞已經折疊。逐字比對短詞就能知道是否連在一起，避免為每篇候選文件配置整篇副本。
+// 長句仍用原生 includes，避免在大量重複字上反覆比對長前綴。
+function hasFolded(source, needle) {
+  const len = needle.length, end = source.length - len;
+  if (end < 0) return false;
+  if (len > 32 || !len) return fold(source).includes(needle);
+  const first = needle.charCodeAt(0);
+  next: for (let start = 0; start <= end; start++) {
+    if (foldCode(source.charCodeAt(start)) !== first) continue;
+    for (let i = 1; i < len; i++) {
+      if (foldCode(source.charCodeAt(start + i)) !== needle.charCodeAt(i)) continue next;
+    }
+    return true;
+  }
+  return false;
+}
+
 const fieldText = (doc, field) => (field === 'tags' ? doc.tags.join('\n') : doc[field]);
 const dayOf = (time) => { try { return time ? localDate(typeof time === 'number' ? new Date(time).toISOString() : time) : ''; } catch { return ''; } };
 function docFrom(id, { title, text, tags, kind, time }) {

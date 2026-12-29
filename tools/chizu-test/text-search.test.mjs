@@ -53,6 +53,22 @@ test('標題與標籤比內文重要；一樣相關時新的排前面', () => {
   assert.deepEqual(ids(same, '讀書'), ['new', 'old']);
 });
 
+test('引號與排除詞共用逐字折疊，不能跨欄或跳過字，保留重疊開頭與長句', () => {
+  const long = '時間表'.repeat(16) + '終點';
+  const ix = build([
+    { id: 't', title: '請確認負面想像', tags: ['每週會議'], text: 'ＡＡＡＢ！星星星球🧀' + long },
+    { id: 's', title: '負面', tags: ['想像'], text: '負面想，面想像，每週 會議，星星的星球' },
+    { id: 'e', title: '🧀', text: '空白' }
+  ]);
+  for (const term of ['负面想像', '每周會議', 'aaab!', '星星星球', '星球🧀', long, '！']) {
+    assert.deepEqual(ids(ix, '"' + term + '"'), ['t'], term);
+  }
+  assert.deepEqual(ids(ix, '-"負面想像"').sort(), ['e', 's']);
+  assert.deepEqual(ids(ix, '"🧀"').sort(), ['e', 't']);
+  ix.add('t', { title: '負面想' });
+  assert.deepEqual(ids(ix, '"負面想像"'), []);
+});
+
 test('語法：引號完全比對、減號排除、標籤、種類、日期前後，可以混用', () => {
   const ix = build(NOTES);
   assert.deepEqual(ids(ix, '"牛肉麵"'), ['noodle']);

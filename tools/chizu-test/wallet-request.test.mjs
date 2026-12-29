@@ -15,6 +15,16 @@ test('常用問題、跨語言查詢與一般對話分開', () => {
     '請為我解釋什麼是總資產？','What is a subscription?', '有 100 元可以如何分配',
     '查帳單\n備忘錄：看書','報告「這個月花了多少錢」']) assert.equal(walletQuestion(q),false,q);
 });
+test('品名裡的「搜尋」和真的查帳指令分開', () => {
+  for (const s of ['AI搜尋 120 元','AI 搜尋 120 元','搜尋引擎月費 120 元','我剛買了AI搜尋，花了120元','午餐120元AI搜尋75元，共195元']) {
+    assert.equal(walletQuestion(s),false,s);
+    assert.equal(entryIntent(s),'entry',s);
+  }
+  for (const s of ['搜尋單筆 120 元的交易','幫我搜索 120 元','幫我查草莓蛋糕 230 元','請查上次買的AI搜尋 120 元','查 $230','列出 180 元的支出']) {
+    assert.equal(walletQuestion(s),true,s);
+    assert.equal(entryIntent(s),'',s);
+  }
+});
 test('精確比對單筆金額，沒有時間就用完整購買歷史找上次', () => {
   const q = '幫我查一下上次的 230 元';
   assert.equal(question(q).period,'all');
