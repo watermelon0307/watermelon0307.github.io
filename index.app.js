@@ -50834,6 +50834,21 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (f.size > 2e7) return c.json({ error: "錄音太長了" }, 400);
     const ywH = String(b.hints ?? "").split("|").map((x) => x.trim()).filter((x) => x && x.length <= ywKt.len).slice(0, ywKt.n), ywPr = /^[012]$/.test(String(b.pri ?? "")) ? +b.pri : 1, ywSec = +b.secs > 0 ? Math.min(600, +b.secs) : /wav/.test(f.type) ? Math.max(0, (f.size - 44) / 32e3) : 0, lg2 = String(b.lang ?? ""), cd = /^yue/.test(lg2) ? "yue" : /^(zh|cmn)/.test(lg2) ? "zh" : /^en/.test(lg2) ? "en" : /^ja/.test(lg2) ? "ja" : /^ko/.test(lg2) ? "ko" : "", nm2 = f.name && f.name !== "blob" ? f.name : /mp4|aac|m4a/.test(f.type) ? "voice.m4a" : /ogg/.test(f.type) ? "voice.ogg" : "voice.webm";
     const signal = c.req.raw.signal;
+    // Only a response from the selected provider can authorize retry.
+    // Never pass its body or a transport exception into the chat or log.
+    class SpeechFailure extends Error {}
+    const failure = (service,status) => {
+      const reason=status!=null ? service+" "+status : service+" 的語音辨識模型不能用";
+      return Object.assign(new SpeechFailure(reason),{fallback:status==null || [400,401,403,404,422,429].includes(status)});
+    };
+    // A successful status may already have consumed quota. Do not retry
+    // malformed bodies as another provider or turn them into silent clips.
+    const readTranscript = raw => {
+      let value;
+      try { value=JSON.parse(raw); } catch {}
+      if (typeof value?.text !== "string") throw new SpeechFailure("語音辨識回應不完整，請確認錄音。");
+      return value.text;
+    };
     const el2 = async () => {
       const ywBd = [];
       for (const md of ((L) => L.length ? L : ["scribe_v2", "scribe_v1"])(["scribe_v3", "scribe_v2", "scribe_v1"].filter((m) => !ywMem.load()["stt:bad:" + m]?.bad))) {
@@ -50845,27 +50860,24 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         const ywK = b.keyterms && /^scribe_v[23]/.test(md) && !globalThis.__ywKtBad && ywH.length > 0;
         ywK && ywH.forEach((x5) => g10.append("keyterms", x5));
         const r10 = await ywEl.run(() => fetch("https://api.elevenlabs.io/v1/speech-to-text", { method: "POST", signal, headers: { "xi-api-key": k.elevenlabsKey }, body: g10 }), { pri: ywPr, secs: ywSec, signal }), x = await r10.text();
+        if (signal.aborted) throw new DOMException("Aborted","AbortError");
         if (r10.ok) {
-          let j = {};
-          try {
-            j = JSON.parse(x);
-          } catch {
-          }
+          const text = readTranscript(x);
           ywBd.forEach((m) => {
             const q = ywMem.get("stt:bad:" + m);
             q.bad = 1;
             ywMem.put(q);
           });
-          return String(j.text ?? "");
+          return text;
         }
         if (ywK && [400, 422].includes(r10.status) && (/keyterm/i.test(x) || !/model/i.test(x))) {
           globalThis.__ywKtBad = 1;
           return el2();
         }
-        if (![400, 404, 422].includes(r10.status) || !/model/i.test(x)) throw new Error(`ElevenLabs ${r10.status}：${x.slice(0, 160)}`);
+        if (![400, 404, 422].includes(r10.status) || !/model/i.test(x)) throw failure("ElevenLabs",r10.status);
         ywBd.push(md);
       }
-      throw new Error("ElevenLabs 的語音辨識模型不能用");
+      throw failure("ElevenLabs");
     };
     const oa = async () => {
       for (const md of ["gpt-4o-mini-transcribe", "whisper-1"]) {
@@ -50878,17 +50890,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
           ywP && g10.append("prompt", ywP);
         }
         const r10 = await fetch(`${String(k.openaiBaseUrl || "https://api.openai.com/v1").replace(/\/$/, "")}/audio/transcriptions`, { method: "POST", signal, headers: { authorization: `Bearer ${k.openaiKey}` }, body: g10 }), x = await r10.text();
-        if (r10.ok) {
-          let j = {};
-          try {
-            j = JSON.parse(x);
-          } catch {
-          }
-          return String(j.text ?? "");
-        }
-        if (![400, 404].includes(r10.status) || !/model/i.test(x)) throw new Error(`OpenAI ${r10.status}：${x.slice(0, 160)}`);
+        if (signal.aborted) throw new DOMException("Aborted","AbortError");
+        if (r10.ok) return readTranscript(x);
+        if (![400, 404].includes(r10.status) || !/model/i.test(x)) throw failure("OpenAI",r10.status);
       }
-      throw new Error("OpenAI 的語音辨識模型不能用");
+      throw failure("OpenAI");
     };
     const pv2 = String(b.provider ?? ""), od = (pv2 === "openai" ? [k.openaiKey && oa, k.elevenlabsKey && el2] : [k.elevenlabsKey && el2, k.openaiKey && oa]).filter(Boolean);
     let er = null;
@@ -50898,10 +50904,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         const text = (await fn()).trim();
         return signal.aborted ? c.body(null, 499) : c.json({ text });
       } catch (e10) {
-        if (signal.aborted || e10.name === "AbortError") return c.body(null, 499);
-        er = e10;
-        // 只在辨識服務拒絕目前模型或權限時使用已設定的備援。
-        if (!/^(ElevenLabs|OpenAI)( (400|401|403|404|422|429)\b| 的語音辨識模型不能用)/.test(e10.message)) break;
+        if (signal.aborted || e10?.name === "AbortError") return c.body(null, 499);
+        er = e10 instanceof SpeechFailure ? e10 : new Error("語音辨識連線中斷，請確認錄音。");
+        if (!er.fallback) break;
       }
     }
     return c.json({ error: er ? er.message : "還沒有設定語音辨識：到「我的 → 通知與聲音 → 聲音與通話 → 聲音服務」連接 ElevenLabs，或在 AI 服務接上 OpenAI" }, er ? 502 : 400);
