@@ -55,6 +55,55 @@ export function Input({ value = '', onInput, onChange, onEnter, icon, clear, end
   return html`<span class=${cx('cz-in', p.disabled && 'is-off', c)}>${icon && html`<${Icon} n=${icon} />`}<input ref=${ref} value=${value} onInput=${(e) => onInput?.(e.target.value)} onChange=${(e) => onChange?.(e.target.value)} onKeyDown=${(e) => { if (e.key === 'Enter' && !e.isComposing && onEnter) { e.preventDefault(); onEnter(e.target.value); } }} ...${p} />${clear && value ? html`<${IconBtn} n="x" label="清除" size="s" onClick=${() => { onInput?.(''); ref.current?.focus(); }} />` : null}${end}</span>`;
 }
 export const Search = ({ placeholder = '搜尋', ...p }) => html`<${Input} type="search" enterkeyhint="search" icon="magnifying-glass" clear placeholder=${placeholder} aria-label=${placeholder} autocomplete="off" ...${p} />`;
+export const normalizeInput = v => v.replace(/\r\n?|[\u2028\u2029]/g, '\n');
+// 單行輸入框會吃掉換行。先用原本選取範圍把前後文字接回去，再開啟分行預覽。
+export function pasteLines(e, expand) {
+  const raw = e.clipboardData?.getData('text/plain');
+  if (!raw) return;
+  const text = normalizeInput(raw);
+  if (!text.includes('\n')) return;
+  e.preventDefault();
+  const { value, selectionStart: start, selectionEnd: end } = e.currentTarget;
+  expand(value.slice(0, start) + text + value.slice(end), start + text.length);
+}
+
+// 多行貼上才展開文字框。保留游標後的文字和插入位置，改到只剩一行仍可繼續編輯。
+export function LineInput({ value, inputRef, onInput, onEnter, onEscape, auto, plain, ...p }) {
+  const [expanded, expand] = useState(false), caret = useRef(null);
+  const many = !!value && (expanded || value.includes('\n'));
+  useLayoutEffect(() => {
+    if (!value) expand(false);
+    if (caret.current == null || !inputRef.current) return;
+    const el = inputRef.current, pos = caret.current;
+    caret.current = null;
+    el.focus({ preventScroll:true });
+    el.setSelectionRange(pos,pos);
+  }, [many]);
+  const paste = e => pasteLines(e, (text,pos) => {
+    caret.current = pos;
+    expand(true);
+    onInput(text);
+  });
+  const key = e => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Escape' && onEscape) return onEscape(e);
+    if (e.key !== 'Enter' || !onEnter || (many && (e.shiftKey || (isPhone.peek() && !e.ctrlKey && !e.metaKey)))) return;
+    e.preventDefault();
+    onEnter();
+  };
+  // 清空多行文字會換回單行框。只有使用者正在編輯時才還原焦點，儲存或離開時不要搶走。
+  const edit = text => {
+    if (!text && document.activeElement === inputRef.current) caret.current = 0;
+    onInput(text);
+  };
+  if (many) return html`<${Area} areaRef=${inputRef} value=${value} onInput=${edit} max=${144}
+    ...${p} enterkeyhint="enter" onKeyDown=${key} />`;
+  if (plain) return html`<input ref=${inputRef} value=${value} onInput=${e => onInput(e.currentTarget.value)}
+    onPaste=${paste} onKeyDown=${key} ...${p} />`;
+  return html`<${Input} auto=${auto} inputRef=${inputRef} value=${value} onInput=${onInput}
+    onPaste=${paste} onKeyDown=${key} ...${p} />`;
+}
+
 // 自動長高的多行輸入
 export function Area({ value = '', onInput, onEnter, rows = 2, max = 320, class: c, areaRef, auto, ...rest }) {
   const p = named(rest, useContext(Named)), r = useRef(), ref = areaRef || r;

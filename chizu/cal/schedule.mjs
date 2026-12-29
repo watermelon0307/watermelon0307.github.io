@@ -64,10 +64,25 @@ export function conflictsWith(item, list, options = {}) {
   const self = item?.event ?? item, tz = options.tz ?? homeTz(self);
   const own = !item?.event && item?.recurrence && options.from && options.to ? expand(item, { from: options.from, to: options.to, tz }) : [item];
   const others = (list ?? []).filter((x) => x && (item.key !== undefined ? x.key !== item.key : self.id === undefined || (x.event ?? x).id !== self.id));
-  return own.flatMap((one) => {
-    const probe = { startAt: one.startAt, endAt: one.endAt, allDay: one.allDay, event: { ...self, id: undefined, status: 'scheduled' } };
-    return conflicts([probe, ...others], { ...options, tz }).filter((c) => c.a === probe || c.b === probe).map((c) => ({ ...c, with: c.a === probe ? c.b : c.a, date: isoToZoned(one.startAt, tz)?.date ?? null }));
-  });
+  // 只比對正在預覽的時段。既有安排之間即使彼此重疊，也不用列出所有組合再丟掉。
+  const opts = { ...options, tz, allDay:options.allDay ?? 'ignore' };
+  const buffer = (options.buffer ?? 0) * MIN;
+  const blocks = toBlocks(others, opts).filter(b => b.state && b.event.status !== 'done');
+  const hits = [];
+  for (const one of own) {
+    const probe = { startAt:one.startAt, endAt:one.endAt, allDay:one.allDay, event:{ ...self, id:undefined, status:'scheduled' } };
+    const [p] = toBlocks([probe], opts);
+    if (!p?.state) continue;
+    const date = isoToZoned(one.startAt, tz)?.date ?? null;
+    for (const b of blocks) {
+      if (b.lo >= p.hi + buffer && b.lo > p.lo) break;
+      // 與 toBlocks 相同順序。起訖都一樣時，原先放在最前面的草稿仍排在前面。
+      const first = b.lo < p.lo || (b.lo === p.lo && b.hi > p.hi);
+      const a = first ? b : p, z = first ? p : b;
+      if (a.hi + buffer > z.lo) hits.push({ ...clash(a,z), with:b.item, date });
+    }
+  }
+  return hits;
 }
 
 // ── 空檔 ────────────────────────────────────────────────

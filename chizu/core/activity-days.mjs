@@ -15,7 +15,8 @@ const history = task => Array.isArray(task.doneLog) ? task.doneLog : [];
 export function reopenTask(task, status = 'todo') {
   const patch = { status, doneAt: null }, last = completedAt(task);
   if (task.repeat && last !== null && Array.isArray(task.doneLog)) {
-    patch.doneLog = task.doneLog.filter(item => loggedAt(item) !== last);
+    const index = task.doneLog.findLastIndex(item => loggedAt(item) === last);
+    patch.doneLog = index < 0 ? task.doneLog : task.doneLog.filter((_,i) => i !== index);
   }
   return patch;
 }
@@ -32,9 +33,10 @@ export function completedIn(task, from, to = from) {
 }
 
 // 完成紀錄保留同日不同次的操作，連結習慣則每件事每天只算一次。
-export function loggedTimes(task) {
+export function loggedTimes(task, { includeFinal = false } = {}) {
   const times = new Map();
-  for (const item of history(task)) {
+  const entries = includeFinal && task.status === 'done' && task.doneAt ? [...history(task),task.doneAt] : history(task);
+  for (const item of entries) {
     const at = loggedAt(item);
     if (at === null) continue;
     // 純日期沒有確切時刻。如果同一筆也有 ISO 時間，以有時刻的那筆為準。

@@ -47,6 +47,11 @@ export async function commandPlans(text) {
 async function suggestions(text) {
   const plans = await commandPlans(text);
   if (plans[0]?.entry) return plans;
+  // 同一句的日程和待辦共用一次核對，不能只留下前兩件或單獨執行依賴日期的後半句。
+  if ((plans.length > 1 || plans[0]?.ask?.length) && plans[0].score >= 0.55 &&
+      plans.every(p => p.line === plans[0].line && ['create_task','create_event'].includes(p.tool.name))) {
+    return [{ schedule:plans }];
+  }
   return plans.filter(p => p.score >= 0.55 && p.tool.perm !== 'read').slice(0, 2);
 }
 
@@ -87,7 +92,7 @@ function useMatches(q, kind, enabled) {
 
 function Palette({ close, start, kind0 }) {
   const [q, setQ] = useState(start), [kind, setKind] = useState(kind0), [at, setAt] = useState(0);
-  const inp = useRef(), list = useRef(), reviewing = useRef(null), enter = useRef(null);
+  const inp = useRef(), list = useRef(), reviewing = useRef(null), confirmPlan = useRef(null), enter = useRef(null);
   const s = q.trim().toLowerCase(), onlyCmd = s.startsWith('>'), term = onlyCmd ? s.slice(1).trim() : s;
   const owner = me.value.id, openedBy = useRef(owner), walletOn = isOn('ledger');
   useLayoutEffect(() => { if (!walletOn) reviewing.current?.abort(); }, [walletOn]);
@@ -112,9 +117,26 @@ function Palette({ close, start, kind0 }) {
   useLayoutEffect(() => () => {
     reviewing.current?.abort();
     reviewing.current = null;
+    confirmPlan.current?.abort();
+    confirmPlan.current = null;
     enter.current = null;
   }, [q, kind, owner]);
 
+  const schedule = async items => {
+    if (confirmPlan.current || reviewing.current || me.peek().id !== owner) return;
+    const ctl = confirmPlan.current = new AbortController();
+    try {
+      const { reviewSchedule } = await import('./schedule-review.mjs');
+      const saved = await reviewSchedule({ items, active:{ owner, signal:ctl.signal } });
+      if (!saved || ctl.signal.aborted || me.peek().id !== owner) return;
+      close();
+      toast(saved.message, { undo:saved.undo, icon:'check-circle' });
+    } catch (error) {
+      if (!ctl.signal.aborted) toast(error.message, { tone:'bad' });
+    } finally {
+      if (confirmPlan.current === ctl) confirmPlan.current = null;
+    }
+  };
   const review = async entry => {
     if (reviewing.current || me.peek().id !== owner) return;
     if (entry.reason) return toast(entry.reason, { tone: 'bad' });
@@ -134,7 +156,9 @@ function Palette({ close, start, kind0 }) {
     if (busy || !enter.current) return;
     const waiting = enter.current;
     enter.current = null;
-    if (waiting === q && plans[0]?.entry) review(plans[0].entry);
+    if (waiting.text !== q) return;
+    if (plans[0]?.entry) review(plans[0].entry);
+    else if (!waiting.shortcut && plans[0]?.schedule) schedule(plans[0].schedule);
   }, [busy, plans, q]);
 
   const groups = useMemo(() => {
@@ -153,7 +177,12 @@ function Palette({ close, start, kind0 }) {
       const entry = plans[0].entry;
       act('起司錢包', [{ key: 'ledger-review', icon: 'wallet', tone: 'cheese', title: '核對收支',
         sub: entry.reason || (entry.stated ? '先比對合計，確認後入帳' : '確認後入帳，返回可修改'), entry }]);
-    } else if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
+    } else if (plans[0]?.schedule) {
+      const group = plans[0].schedule;
+      act('照這句話做', [{ key:'schedule-review', icon:'calendar-plus', tone:'cheese', schedule:group,
+        title:group.length > 1 ? '預覽 ' + group.length + ' 項安排' : group[0].tool.title,
+        sub:(group.length === 1 ? '先核對 · ' : '') + group.slice(0,3).map(p => p.args.title || '未命名').join('、') + (group.length > 3 ? '…' : '') }]);
+    } else if (!onlyCmd && plans.length) act('照這句話做', plans.map((p, i) => ({ key: 'p' + i, icon: 'magic-wand', tone: 'cheese', title: p.tool.title, sub: p.tool.brief?.(p.args) || p.text, run: async () => { if (p.ask?.length || p.follow) return ask(q.trim()); try { const r = await runTool(p.tool.name, p.args, { source: 'user' }); toast(r.message || '好了', { undo: r.undoId }); if (r.open) go(r.open); } catch (e) { toast(e.message, { tone: 'bad' }); } } })));
     const pick = (l, f, n) => l.map((x) => [f(x), x]).filter((x) => x[0] > 0.3).sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => x[1]);
     const m1 = kind ? [] : pick(onlyCmd ? [] : mods, (m) => Math.max(match(term, m.name, tr(m.name), m.short, m.en, m.id), match(term, m.words, m.keywords, m.desc) * 0.6), 5), c1 = kind ? [] : pick(cmds, (c) => Math.max(match(term, c.title, tr(c.title)), match(term, c.keywords) * 0.8), onlyCmd ? 40 : 5);
     act('功能', m1.map(modItem)); extra.forEach(({ f, r }) => act(f.title, r.map((x, i) => ({ key: f.id + i, ...x })))); act('指令', c1.map(cmdItem));
@@ -162,7 +191,7 @@ function Palette({ close, start, kind0 }) {
     return out;
   }, [q, kind, hits, extra, plans, busy, request]);
   const flat = groups.flatMap((g) => g.items), cur = Math.min(at, Math.max(0, flat.length - 1));
-  const fire = (it, e) => { if (!it) return; enter.current = null; if (it.entry) return review(it.entry); close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
+  const fire = (it, e) => { if (!it) return; enter.current = null; if (it.entry) return review(it.entry); if (it.schedule) return schedule(it.schedule); close(); if (e?.altKey && it.hash) return openSplit(it.hash); setTimeout(() => it.run(), 0); };
   const key = (e) => {
     if (e.isComposing || e.keyCode === 229) return;
     enter.current = null;
@@ -175,7 +204,7 @@ function Palette({ close, start, kind0 }) {
       e.preventDefault();
       const shortcut = (isMac ? e.metaKey : e.ctrlKey) && q.trim();
       if (busy && !kind && (shortcut || cur === 0)) {
-        enter.current = q;
+        enter.current = { text:q, shortcut:!!shortcut };
       } else if (shortcut) {
         // 快捷鍵和畫面上的選項一致，收支不能繞過核對直接送往聊天。
         if (plans[0]?.entry) review(plans[0].entry);

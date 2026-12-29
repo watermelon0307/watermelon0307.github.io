@@ -1,0 +1,104 @@
+// 快捷指令的多行內容只在預覽裡分派。用合成的貼上事件，不接觸系統剪貼簿。
+import assert from 'node:assert/strict';
+import { withBrowser, overflow } from './browser.mjs';
+
+await withBrowser(async ({open}) => {
+  const p = await open({path:'/chizu/#/tasks',size:'small',reduced:true,fixedTime:'2026-12-30T09:00:00+08:00'});
+  p.setDefaultTimeout(30000);
+  await p.locator('html[data-ready]').waitFor({state:'attached'});
+  const before = '保留的快速建立草稿';
+  await p.evaluate(async text => (await import('./core/settings.mjs')).settings.set('cap.draft',text),before);
+  const start = () => p.evaluate(async () => (await import('./shell/state.mjs')).callAI('cmd'));
+  const cmd = p.locator('.sh-cmd'), input = cmd.locator('input'), resume = cmd.locator('.sh-resume');
+  const cap = p.locator('.sh-cap'), field = cap.locator('textarea'), check = cap.locator('.sh-plan-pick input');
+  const batch = p.locator('.le-bat');
+  const back = async () => {
+    await cap.getByRole('button',{name:'關閉'}).click();
+    await cap.waitFor({state:'detached'});
+  };
+  const paste = (value, range) => input.evaluate((el,{value,range})=>{
+    el.focus();
+    if (range) el.setSelectionRange(...range);
+    const e = new Event('paste',{bubbles:true,cancelable:true});
+    Object.defineProperty(e,'clipboardData',{value:{getData:t=>t==='text/plain'?value:''}});
+    return !el.dispatchEvent(e);
+  },{value,range});
+  const snapshot = () => p.evaluate(async () => {
+    const {store}=await import('./core/store.mjs');
+    const {settings}=await import('./core/settings.mjs');
+    return [store.all('task').map(t=>t.title),store.all('expense').map(t=>t.amount),
+      store.count('chat'),settings.peek('cmd.recent',[]),settings.peek('cap.draft')];
+  });
+  const empty = [[],[],0,[],before];
+  let ready;
+  const gate=new Promise(done=>{ready=done;});
+  try {
+    await p.route('**/shell/cmd.mjs',async r=>{await gate;await r.continue();});
+    await Promise.all([p.waitForRequest('**/shell/cmd.mjs'),start()]);
+    await input.fill('待辦 舊項目 元');
+    assert.equal(await paste('單行',[3,6]),false);
+    assert.equal(await paste('取包裹\r\n待辦 整理相冊\r午餐120元\u2028咖啡65元\u2029合計185',[3,6]),true);
+    await field.waitFor();
+    const full = '待辦 取包裹\n待辦 整理相冊\n午餐120元\n咖啡65元\n合計185 元';
+    assert.equal(await field.inputValue(),full);
+    ready();
+    await cap.getByRole('button',{name:'核對收支'}).click();
+    await batch.waitFor();
+    assert.equal(await batch.locator('li').count(),2);
+    await p.keyboard.press('Escape');
+    await batch.waitFor({state:'detached'});
+    await back();
+    assert.match(await resume.innerText(),/5 行草稿/);
+    assert.deepEqual(await snapshot(),empty);
+    await resume.click();
+    assert.equal(await field.inputValue(),full);
+    await field.fill('待辦 取包裹\n待辦 整理相冊');
+    await check.first().uncheck();
+    await cap.locator('footer button').last().click();
+    await p.waitForFunction(()=>document.querySelector('.sh-cap textarea')?.value==='待辦 取包裹');
+    await back();
+    assert.deepEqual(await snapshot(),[['整理相冊'],[],0,[],before]);
+    await resume.click();
+    assert.equal(await field.inputValue(),'待辦 取包裹');
+    await cap.locator('footer button').last().click();
+    await cap.waitFor({state:'detached'});
+    await cmd.waitFor({state:'detached'});
+    const saved = [['整理相冊','取包裹'],[],0,[],before];
+    assert.deepEqual(await snapshot(),saved);
+    console.log('✓ 載入期間貼上多行，保留選取範圍、拒絕重複合計，取消及分批建立不覆蓋原草稿');
+    await start();
+    await input.fill('日程 明天早上九點開會，早上九點半看牙醫');
+    await cmd.locator('.sh-overlap').filter({hasText:'重疊 30 分鐘'}).waitFor();
+    assert.deepEqual(await overflow(p),[]);
+    await input.fill('');
+    await paste('日程 明天早上九點開會\n日程 明天早上九點半看牙醫');
+    await field.waitFor();
+    const notice=cap.locator('.sh-overlap');
+    await notice.filter({hasText:'第 1 項重疊 30 分鐘'}).waitFor();
+    await check.first().uncheck();
+    await notice.waitFor({state:'detached'});
+    await check.first().check();
+    await notice.waitFor();
+    assert.deepEqual(await snapshot(),saved);
+    assert.deepEqual(await overflow(p),[]);
+    await back();
+    await cmd.getByRole('button',{name:'清除清單'}).click();
+    console.log('✓ 快捷指令與分行預覽提示同一時段，取消勾選後即時重算');
+    await paste('午餐125元\n待辦 還書');
+    await field.waitFor();
+    await back();
+    await cmd.getByRole('button',{name:'清除清單'}).click();
+    assert.equal(await input.inputValue(),'');
+    await paste('待辦 明天還書\n買書260元');
+    await field.waitFor();
+    await p.evaluate(async()=>(await import('./core/settings.mjs')).settings.set('ledger.veil',true));
+    await cap.waitFor({state:'detached'});
+    await cmd.waitFor({state:'detached'});
+    await start();
+    assert.equal(await input.inputValue(),'');
+    assert.deepEqual(await snapshot(),saved);
+    assert.deepEqual(await overflow(p),[]);
+    assert.deepEqual(p.errors,[]);
+    console.log('✓ 清除清單或開啟金額遮蔽，快捷指令不留原文或金額');
+  } finally { ready(); }
+});

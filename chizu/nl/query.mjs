@@ -2,7 +2,7 @@
 // parseWhen：只要時間的地方用（日期欄位打字、快速改期）。
 import { fold, R } from './fold.mjs';
 import { tighten } from './space.mjs';
-import { makeEnv, addDays } from './env.mjs';
+import { makeEnv, addDays, PART_HOURS } from './env.mjs';
 import { analyse } from './schedule.mjs';
 import { resolve } from './resolve.mjs';
 import { mergeWhen, cover, USED } from './when.mjs';
@@ -14,7 +14,6 @@ import { startsAction, EVENT_WORD } from './lexicon.mjs';
 const whenOf = (input) => input.groups.reduce((a, g) => (g.except ? a : a ? mergeWhen(a, g, input.key) ?? a : g), null);
 
 // ---- 時間範圍 ----
-const PART_HOURS = { dawn: ['00:00', '06:00'], am: ['06:00', '12:00'], noon: ['11:00', '14:00'], pm: ['12:00', '18:00'], night: ['18:00', '23:59'], late: ['21:00', '23:59'] };
 function rangeOf(w, env, type) {
   const open = { from: env.today, to: type === 'free' ? addDays(env.today, 6) : type === 'list' ? env.today : null };
   if (!w) return open;
@@ -25,7 +24,7 @@ function rangeOf(w, env, type) {
   // 「晚上七點之後有事嗎」：只說時段就是在問今天；「哪天晚上有空」才往後看
   if (!r.date) return (w.clock || w.part) && !w.someday && type !== 'next' ? { from: env.today, to: env.today } : open;
   // 「聖誕節前還有幾個會」：從今天數到那天；節日當天不算
-  if (w.deadline) return { from: env.today < r.date ? env.today : r.date, to: w.date?.say === 'fest' && r.date > env.today ? addDays(r.date, -1) : r.date };
+  if (w.deadline && !w.clock && !w.part) return { from: env.today < r.date ? env.today : r.date, to: w.date?.say === 'fest' && r.date > env.today ? addDays(r.date, -1) : r.date };
   const last = w.endDate?.b ?? w.endDate?.date ?? w.date?.endDate ?? (w.days ? addDays(r.date, w.days - 1) : r.date);
   return { from: r.date, to: last < r.date ? r.date : last };
 }
@@ -38,14 +37,24 @@ function weekdayRange({ days, prefix }, env) {
 }
 function hoursOf(w, env) {
   if (!w) return {};
-  if (w.clock) { const r = resolve(w, env, { kind: 'event', title: '', phrase: '', prev: null }); return r.start ? { timeFrom: r.start, timeTo: r.end } : { ...(r.notBefore ? { timeFrom: r.notBefore } : null), ...(r.notAfter ? { timeTo: r.notAfter } : null) }; }
-  const hours = w.part && PART_HOURS[dayKind(w.part)];
-  return hours ? { timeFrom: hours[0], timeTo: hours[1] } : {};
+  if (w.clock) {
+    // 在問「明天下午三點以前」時，三點是上界；不能套用新增日程的預設長度。
+    const when = w.deadline && !w.endClock ? { ...w, endBy:true } : w;
+    const r = resolve(when, env, { kind:'event', title:'', phrase:'', prev:null });
+    return r.start ? { timeFrom:r.start, timeTo:r.end }
+      : { ...(r.notBefore && {timeFrom:r.notBefore}), ...(r.notAfter && {timeTo:r.notAfter}) };
+  }
+  const part = w.part && dayKind(w.part), hours = PART_HOURS[part];
+  if (!hours) return {};
+  const boundary = part === 'noon' ? '12:00' : hours[0];
+  if (w.deadline) return { timeTo:boundary };
+  if (w.after === 'clock') return { timeFrom:boundary };
+  return { timeFrom:hours[0], timeTo:hours[1] };
 }
 
 // ---- 問的是哪一種 ----
 const ASK_END = '(?:嗎|呢|啊|呀|咧|\\?|\\s|[,。!~])*$', FREE = [
-  R`(?:有沒有|有|是不是|會不會)?(?:空檔|空閒(?:時間)?|空的時間|有空|沒事|沒空|空著|閒著)(?:的?(?:時間|時段|日子|地方))?\s*(?:可以)?.{0,8}?${ASK_END}`, R`(?:哪|那|什麼)(?:一?天(?![空氣])|幾天|個?時[候段間]|時|些時間)(?:[\s\ue001的]|比較|還|會|是|我|都)*(?:有空|沒事|空著|空|閒|可以|方便)`, /\b(?:am i|are we) (?:free|available|busy)\b|\bfree (?:time|slots?)\b|\bwhen (?:am|are) (?:i|we) (?:free|available)\b|\bany (?:free|open) (?:time|slots?)\b/
+  R`(?:有沒有|有|是不是|會不會)?(?:空檔|空閒(?:時間)?|空的時間|有沒有空|有空|空不空|沒事|沒空|空著|閒著)(?:的?(?:時間|時段|日子|地方))?\s*(?:可以)?.{0,8}?${ASK_END}`, R`(?:哪|那|什麼)(?:一?天(?![空氣])|幾天|個?時[候段間]|時|些時間)(?:[\s\ue001的]|比較|還|會|是|我|都)*(?:有空|沒事|空著|空|閒|可以|方便)`, /\b(?:am i|are we) (?:free|available|busy)\b|\bfree (?:time|slots?)\b|\bwhen (?:am|are) (?:i|we) (?:free|available)\b|\bany (?:free|open) (?:time|slots?)\b/
 ], NOT_FREE = R`有空(?:再|的話|時|的時候|就|來|可以|記得|幫|去)|(?:如果|要是|等).{0,4}有空|找空|空檔時`;
 const COUNT = R`(?:還)?(?:有|剩|剩下|共|要(?:開|上|做)?)?(?:幾(?![點號月時歲])|多少)(?:個|場|堂|件|次|項|則|筆|節|天)?(.{0,12}?)(?:(?:還)?(沒做完?|沒完成|未完成|要做|要處理)|(?:已經)?(做完|完成)(?:了)?)?${ASK_END}`, COUNT_EN = /\bhow many ([a-z ]+?)(?: do i have| are there| left)?(?=\s*(?:\ue001|\?|$))/;
 const NEXT = [R`(?:下一?[個場堂件項]|接下來|再來|等一下|待會)(?:的)?(行程|日程|會議|事情?|活動|課|約|待辦|安排)?(?:是|要|有|會|在|做|幹)*(?:什麼(?:時候|事|行程)?|啥|哪|幾點|幹嘛|呢)?${ASK_END}`, /^\s*(?:what'?s|what is) (?:next|up next|coming up)\b|\bnext (?:event|meeting|appointment|thing)\b/];
@@ -61,7 +70,7 @@ const LIST = [
 ], ANY_OF = R`(?:有沒有|是不是有|有無)(.{1,16}?)${ASK_END}`, YES_NO = R`^[\s\ue001]*(?:我|我們)?(?:是不是|是否|要不要|有)?(?:要|得|會(?![議談計面]))?(.{1,12}?)(?:嗎|\?)[\s?]*$`;
 // 「這個月要繳哪些費用」找「繳」；「下週要見哪些客戶」找「客戶」
 const DO_WHAT = R`^[\s\ue001的]*(?:我們?)?(?:還|都)?(?:有|要|得|該|需要|必須)+([^\s\ue001,。有要做忙幹]{1,3}?)(?:哪些|什麼|哪幾[個件項場堂筆])(.{0,8}?)${ASK_END}`, VAGUE_THING = R`^(?:的)?(?:費用|東西|事情?|錢|人|地方|項目|帳單|資料|物品)$`;
-const TASKS = R`^(?:的)?(?:待辦(?:事項|清單)?|代辦(?:事項)?|任務|todo|to-do|tasks?|事項)`, REMINDERS = R`^(?:的)?提醒`, ANYTHING = R`^(?:的|其他|別的|重要的?|什麼|哪些|任何)*(?:行程表?|日程表?|安排|事情?|活動|約|計[畫劃]|行事曆|要做的事?|要忙|things?|events?|plans?|appointments?|to do|日子|[那這]?一?天|很?忙)*$`, UNDONE = R`沒做|沒完成|未完成|還沒`, IS_DONE = R`做完|已完成|完成了`;
+const TASKS = R`^(?:的)?(?:待辦(?:事項|清單)?|代辦(?:事項)?|任務|todo|to-do|tasks?|事項)(?:還?沒(?:有)?(?:做完?|完成)|未完成|已(?:經)?完成)?$`, REMINDERS = R`^(?:的)?提醒`, ANYTHING = R`^(?:的|其他|別的|重要的?|什麼|哪些|任何)*(?:行程表?|日程表?|安排|事情?|活動|約|計[畫劃]|行事曆|要做的事?|要忙|things?|events?|plans?|appointments?|to do|日子|[那這]?一?天|很?忙)*$`, UNDONE = R`沒做|沒完成|未完成|還沒`, IS_DONE = R`做完|已完成|完成了`;
 
 /** 問的東西：待辦、跟誰、關鍵字。 */
 const WHOSE = R`^(?:[\s\ue001]|我們?的?|下一?次|下一?[堂個場](?!月|禮拜|星期|週)|這次|最近的?一?[次個場堂]|最近的|[那這]一?[場個次堂件]|的)+`;
@@ -92,6 +101,7 @@ const BY_STATUS = R`^(?:幫我)?(?:看|列出?|查|找|顯示|有哪些|還有|�
 // 「明天我要跟誰開會」
 const WITH_WHO = R`(?:跟|和|與|約了?|見)誰(.{0,8}?)${ASK_END}`;
 // 「我週末可以出門嗎」問的是有沒有空；「明天可以幫我買牛奶嗎」是拜託
+const ASK_IF_FREE = R`^[\s\ue001的]*(?:我們?)?[\s\ue001]*有沒有空(?:可以)?(?:去|來|做|看|聽|參加|練|讀|整理)[^,。]{1,12}?(?:嗎|\?)[\s?]*$`;
 const CAN_I = R`^[\s\ue001的]*(?:我們?)[\s\ue001]*(?:可以|可不可以|能不能|能|有辦法|方便)(?!幫|替|請|麻煩|提醒|安排|加|取消|改)[^,。]{1,10}?(?:嗎|\?)[\s?]*$`;
 // 「幾點睡覺比較健康」是一般常識，不是在問自己的行程
 const GENERAL = R`為什麼|為何|怎麼(?!安排|排)|如何|比較(?:好|健康|適合|划算|便宜|快)|最(?:適合|好|健康)|才(?:對|健康|正常|好)`;
@@ -107,7 +117,7 @@ function readType(input) {
   if (m) return { type: 'list', wide: true, filters: { kind: 'task', status: m[1] ? 'todo' : 'done' } };
   m = WITH_WHO.exec(s);
   if (m) { const what = text.slice(...at(m, 1)).trim(); return { type: 'list', filters: what ? { query: what } : {} }; }
-  if (input.groups.length && CAN_I.test(s)) return { type: 'free', filters: {} };
+  if (input.groups.length && (CAN_I.test(s) || ASK_IF_FREE.test(s))) return { type: 'free', filters: {} };
   m = EDGE_ONE.exec(s);
   if (m) return { type: m[1] === '第' ? 'next' : 'list', filters: subject(text, s, ...at(m, 2)) };
   if (input.groups.length && BUSY.test(s)) return { type: 'list', filters: {} };
@@ -151,11 +161,23 @@ function aboutWhat(s, m) {
 }
 const tail = (s) => s.replace(R`(?:嗎|呢|啊|呀|沒做|還沒做|要做|[\s?。!~])+$`, '').length, ASKING = R`什麼|哪些|啥|嗎|呢|\?`, HAS_CLAUSE = R`[要想得]|會(?!議|$|[\s?嗎])|可以`, KNOWN_COUNT = R`會議?|行程|待辦|任務|課|約|活動|日程|事|提醒|meeting|event|task`, NOT_YES_NO = R`好嗎|可以嗎|行嗎|幫我|提醒我|安排(?!嗎|\?)`;
 
-export function parseQuery(text, ctx) {
+export function parseQuery(text, ctx, options) {
+  return inspectQuery(text,ctx,options)?.query ?? null;
+}
+
+// 工具需要同時知道剩下的主題和無效日期，才能拒絕誤查今天。
+// parseQuery 的公開結果不含原文或額外欄位。
+export function inspectQuery(text,ctx,options) {
   const env = makeEnv(ctx), src = String(text ?? '').trim().replace(/[\s。.!！~～]+$/, '');
   if (!src || src.length > 80) return null;
   const tight = tighten(src), input = analyse(tight.text, env), asked = readType(input);
   if (!asked) return null;
+  const invalid = input.groups.some(g => g.date?.bad || g.endDate?.bad || g.toks.some(([t]) => t.bad));
+  const terms = askable(input).replaceAll(USED,'').replace(/\s+/g,'');
+  return { terms,invalid,query:queryOf(env,tight,input,asked,options) };
+}
+
+function queryOf(env,tight,input,asked,options) {
   for (const k of ['query', 'participant']) if (asked.filters[k]) asked.filters[k] = tight.restore(asked.filters[k]);
   // 過期的待辦＝期限在今天以前、還沒做完的
   if (asked.late) return { type: asked.type, range: { from: addDays(env.today, -365), to: addDays(env.today, -1) }, filters: asked.filters };
@@ -164,6 +186,8 @@ export function parseQuery(text, ctx) {
   if (asked.past) return { type: asked.type, range: { from: addDays(env.today, -365), to: env.today }, filters: asked.filters };
   const w = whenOf(input), hours = hoursOf(w, env), filters = { ...hours, ...asked.filters };
   const out = { type: asked.type, range: asked.type === 'next' && !w ? { from: env.today, to: null } : rangeOf(w, env, asked.type), filters };
+  // 「下午有空嗎」找合適的一段；明確說「三點到五點」時才核對整段。
+  if (options?.clockRange && w?.endClock && asked.type === 'free') out.clockRange = true;
   if (w?.length) { out.durationMin = w.length; if (!w.clock) return out; }
   return out;
 }

@@ -1,12 +1,14 @@
 // 芝芝懸浮助手：哪一頁都叫得到的一顆按鈕（可以拖到兩邊），和它打開的迷你對話。快捷指令在 cmd.mjs。
 import { html, computed, effect, useRef, useState, useEffect, useLayoutEffect, useSignal } from '../core/lib.mjs';
 import { route, bare } from '../core/router.mjs';
+import { isOn } from '../core/registry.mjs';
+import { openCapture, pasteLines, ResumeList } from './capture.mjs';
 import { me } from '../core/account.mjs';
 import { settings } from '../core/settings.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { Icon, IconBtn, Kbd, Spinner } from '../core/ui/base.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
-import { menu, toast, hasLayer } from '../core/ui/overlay.mjs';
+import { menu, toast, hasLayer, dismissPrivate } from '../core/ui/overlay.mjs';
 import { cx, isTouch } from '../core/ui/hooks.mjs';
 import { working, unread } from '../ai/status.mjs';
 import { booting, waysHere, aiWay, setWay, callAI, helper, helperText, ownCat, aiHere, wide, phone, solo, tiny } from './state.mjs';
@@ -94,18 +96,60 @@ function CmdHost() {
     return () => document.removeEventListener('pointerdown', outside);
   }, []);
   const change = value => { cancelDictation(); controls.current?.change(); set(value); };
+  // 和今日共用多行預覽，取消後只在這次開啟的指令列保留清單，不寫入最近指令或「＋」的草稿。
+  const [lines, setLines] = useState('');
+  const sheet = useRef(null), hidden = settings.get('ledger.veil', false), wallet = isOn('ledger');
+  const privacy = useRef({ hidden, wallet });
+  useLayoutEffect(() => {
+    const was = privacy.current;
+    privacy.current = { hidden, wallet };
+    if ((lines || sheet.current) && (hidden && !was.hidden || !wallet && was.wallet)) {
+      if (sheet.current) dismissPrivate();
+      close();
+    }
+  }, [hidden, wallet]);
+  const expand = text => {
+    if (busy || sheet.current || hasLayer() || me.peek().id !== owner) return;
+    change('');
+    setLines(text);
+    const layer = sheet.current = openCapture({ text, list: true, onDraft: (left, done) => {
+      if (me.peek().id !== owner || sheet.current !== layer) return;
+      if (done) close();
+      else setLines(left);
+    } });
+    layer.done.then(() => {
+      if (sheet.current !== layer) return;
+      sheet.current = null;
+      if (!hasLayer()) box.current?.querySelector('.sh-resume, input')?.focus({ preventScroll: true });
+    });
+  };
+  useLayoutEffect(() => () => {
+    sheet.current?.close();
+    sheet.current = null;
+  }, []);
   const key = e => {
+    if (lines) {
+      if (e.key === 'Escape' && !hasLayer()) { e.preventDefault(); e.stopPropagation(); close(); }
+      return;
+    }
     if (controls.current) return controls.current.key(e);
     if (e.isComposing || e.keyCode === 229 || hasLayer()) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     if (e.key === 'Enter') e.preventDefault();
   };
+  if (lines) return html`<div class="sh-cmd" ref=${box} role="dialog" aria-label="快捷指令" onKeyDown=${key}>
+    <div class="sh-cmd-in">
+      <${Face} size=${30} mood="idle" />
+      <${ResumeList} text=${lines} resume=${() => expand(lines)} />
+      <${IconBtn} n="x" label="清除清單" size="s" onClick=${() => { setLines(''); requestAnimationFrame(() => inp.current?.focus()); }} />
+    </div>
+  </div>`;
   return html`<div class="sh-cmd" ref=${box} role="dialog" aria-label="快捷指令" onKeyDown=${key}>
     ${V && html`<${V} q=${q} set=${set} inp=${inp} controls=${controls} close=${close} busy=${busy} setBusy=${setBusy}
       cancelDictation=${cancelDictation} hasPlan=${hasPlan} />`}
     <label class="sh-cmd-in">
       <${Face} size=${30} mood=${mic ? 'listen' : busy || !V ? 'work' : 'idle'} />
-      <input ref=${inp} value=${q} onInput=${e => change(e.target.value)}
+      <input ref=${inp} value=${q} onInput=${e => change(e.target.value)} onPaste=${e => pasteLines(e, expand)}
         placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : '問芝芝，或直接輸入指令……'}
         aria-label="快捷指令" autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />
       ${(!V || q.trim() && booting.value) && html`<${Spinner} />`}

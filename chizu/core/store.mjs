@@ -248,7 +248,18 @@ export const store = {
     let out; try { out = await fn(); } catch (e) { done(); throw e; } return { out, undoId: done() };
   },
   // 指定某一步復原（提示訊息上的「復原」、AI 操作紀錄用），不影響其他步
-  undoStep(id) { const x = extra.get(id); if (x) { extra.delete(id); undoSig.value++; x.run(); return x.label; } const i = undoStack.findIndex((e) => e.id === id); if (i < 0) return null; const [e] = undoStack.splice(i, 1); revert(e, 'undo'); redoStack.push(e); undoSig.value++; return e.label; },
+  undoStep(id, { redo = true } = {}) {
+    const x = extra.get(id);
+    if (x) { extra.delete(id); undoSig.value++; x.run(); return x.label; }
+    const i = undoStack.findIndex(e => e.id === id);
+    if (i < 0) return null;
+    const [e] = undoStack.splice(i, 1);
+    revert(e, 'undo');
+    // 失敗時回滾整批的中間步驟，不能讓「重做」把半份結果再加回來。
+    if (redo) redoStack.push(e);
+    undoSig.value++;
+    return e.label;
+  },
   // 不是物件的改動（例如切換外觀）也能復原：登記一個復原的函式，回傳的 id 和一般步驟一樣交給 undoStep。不排進 ⌘Z，免得人在寫筆記時按復原，換掉的卻是外觀
   addUndo(label, run) { const id = 'x' + shortId(); extra.set(id, { label, run }); if (extra.size > 60) extra.delete(extra.keys().next().value); return id; },
   canStep(id) { undoSig.value; return extra.has(id) || undoStack.some((e) => e.id === id); },

@@ -8,6 +8,7 @@ await withBrowser(async ({ browser, url }) => {
   for (const flow of ['slow', 'enter', 'retry', 'manual', 'warm', 'close']) {
     const ctx = await browser.newContext({ ...size, locale:'zh-TW', timezoneId:'Asia/Taipei', serviceWorkers:'block', reducedMotion:'reduce' });
     const p = await ctx.newPage();
+    await p.clock.setFixedTime(new Date('2026-12-23T14:15:00+08:00'));
     p.setDefaultTimeout(30000);
     const hits = [], errors = [];
     let release;

@@ -5,7 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, weekday, WEEK } from '../../core/time.mjs';
 import { completedAt } from '../../core/activity-days.mjs';
-import { tasksOn, openTasks, isTaskOpen, byUrgency, loadOn } from '../../core/agenda.mjs';
+import { tasksOn, openTasks, isTaskOpen, byUrgency, loadOn, taskSlot, compareTaskTime } from '../../core/agenda.mjs';
 
 export const SCOPES = [['today', '今天'], ['next', '接下來'], ['someday', '未排期'], ['all', '全部']];
 export const LOOKS = [['list', '清單'], ['matrix', '四象限'], ['135', '1-3-5'], ['board', '看板']];
@@ -18,8 +18,14 @@ export function readQuery(q = {}) {
 export const toQuery = ({ scope, look, project, tag }) => ({ view: scope, as: look, ...(project && { project }), ...(tag && { tag }) });
 export const scopeName = (s) => SCOPES.find((x) => x[0] === s)?.[1] || '完成的';
 
-const RANK = { critical: 0, high: 1, normal: 2, low: 3 }, ord = (a, b) => (a.order || 0) - (b.order || 0) || b.createdAt.localeCompare(a.createdAt), dayOf = (t) => t.due || t.start || null;
-export const sorter = (k) => ({ smart: (a, b) => (a.due || '9').localeCompare(b.due || '9') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || ord(a, b), manual: ord, new: (a, b) => b.createdAt.localeCompare(a.createdAt), short: (a, b) => (a.estimate || 999) - (b.estimate || 999) || ord(a, b), title: (a, b) => titleOf(a).localeCompare(titleOf(b), 'zh-Hant') })[k] || byUrgency;
+const RANK = { critical: 0, high: 1, normal: 2, low: 3 }, ord = (a, b) => (a.order || 0) - (b.order || 0) || b.createdAt.localeCompare(a.createdAt);
+function dayOf(t, after) {
+  const planned = taskSlot(t)?.date;
+  // 接下來先列最近的安排。沒有期限也算已排期，移走時不用改動獨立的開始日。
+  if (!t.due) return planned || t.start || null;
+  return after && planned > after && planned < t.due ? planned : t.due;
+}
+export const sorter = (k) => ({ smart: (a, b) => compareTaskTime(a,b) || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || ord(a, b), manual: ord, new: (a, b) => b.createdAt.localeCompare(a.createdAt), short: (a, b) => (a.estimate || 999) - (b.estimate || 999) || ord(a, b), title: (a, b) => titleOf(a).localeCompare(titleOf(b), 'zh-Hant') })[k] || byUrgency;
 export const dayName = (d) => { const k = fmtRelDay(d); return /^\d|月/.test(k) ? `週${WEEK[weekday(d) % 7]}` : k; }, dayNote = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 
 const passes = ({ project, tag }) => (t) => (!project || t.projectId === project) && (!tag || !!t.tags?.includes(tag));
@@ -29,11 +35,11 @@ const loose = (t) => !!dayOf(t) || !t.parentId || !store.has(t.parentId) || !isT
 export function tasksIn(s, T = today()) {
   const ok = passes(s); if (s.scope === 'today') return openTasks(T).filter(ok);
   const l = store.all('task', { archived: false }).filter((t) => isTaskOpen(t) && ok(t));
-  return s.scope === 'next' ? l.filter((t) => dayOf(t) > T) : s.scope === 'someday' ? l.filter((t) => !dayOf(t) && loose(t)) : l.filter(loose);
+  return s.scope === 'next' ? l.filter((t) => dayOf(t,T) > T) : s.scope === 'someday' ? l.filter((t) => !dayOf(t) && loose(t)) : l.filter(loose);
 }
 /** 上面那排的數字。全部不寫數字，不然只會越看越多 */
 export function counts(s) {
-  const T = today(), week = addDays(T, 7); return { today: tasksIn({ ...s, scope: 'today' }, T).length, next: tasksIn({ ...s, scope: 'next' }, T).filter((t) => dayOf(t) <= week).length, someday: tasksIn({ ...s, scope: 'someday' }, T).length };
+  const T = today(), week = addDays(T, 7); return { today: tasksIn({ ...s, scope: 'today' }, T).length, next: tasksIn({ ...s, scope: 'next' }, T).filter((t) => dayOf(t,T) <= week).length, someday: tasksIn({ ...s, scope: 'someday' }, T).length };
 }
 /** 在這一批新增時先帶的欄位 */
 export function defaultsIn(s, T = today()) {
@@ -63,24 +69,27 @@ const byDone = (a, b) => (completedAt(b) ?? 0) - (completedAt(a) ?? 0);
 export function groupsOf(s, { sort = 'smart', done = true } = {}) {
   const T = today(), ok = passes(s), by = sorter(sort), all = store.all('task', { archived: false }).filter(ok), on = (l) => l.filter(ok);
   if (s.scope === 'today') {
-    const x = tasksOn(T), load = loads(T, addDays(T, 6)), later = all.filter((t) => isTaskOpen(t) && dayOf(t) > T), at = (days) => later.filter((t) => days.includes(dayOf(t))).sort(byUrgency), rest = spanOf(addDays(T, 2), 5);
+    const x = tasksOn(T), load = loads(T, addDays(T, 6)), rest = spanOf(addDays(T, 2), 5);
+    const shown = new Set([...x.late, ...x.due, ...x.plan, ...x.doing].map(t => t.id));
+    const later = all.filter(t => isTaskOpen(t) && !shown.has(t.id) && dayOf(t,T) > T);
+    const at = days => later.filter(t => days.includes(dayOf(t,T))).sort(byUrgency);
     return [{ id: 'late', name: '過期了', tone: 'late', items: on(x.late), act: 'late' }, { ...dayGroup(T, [...on(x.due), ...on(x.plan)].sort(by), load), day: false, now: true }, { id: 'doing', name: '進行中', note: '沒排在今天', items: on(x.doing).sort(by), drop: { status: 'doing' } },
       fold([addDays(T, 1)], at([addDays(T, 1)]), load), fold(rest, at(rest), load), done && doneGroup(on(x.done))].filter(Boolean);
   }
   if (s.scope === 'next') {
-    const list = all.filter((t) => isTaskOpen(t) && dayOf(t) > T), days = spanOf(addDays(T, 1), 7), load = loads(days[0], days[6]), out = [], far = new Map(); let run = [];
+    const list = all.filter((t) => isTaskOpen(t) && dayOf(t,T) > T), days = spanOf(addDays(T, 1), 7), load = loads(days[0], days[6]), out = [], far = new Map(); let run = [];
     const flush = () => { if (run.length) out.push(fold(run, [], load)); run = []; };
-    for (const d of days) { const l = list.filter((t) => dayOf(t) === d).sort(by); if (l.length) { flush(); out.push(dayGroup(d, l, load)); } else run.push(d); } flush();
-    for (const t of list) { const d = dayOf(t); if (d > days[6]) { const k = d.slice(0, 7); far.set(k, [...(far.get(k) || []), t]); } }
+    for (const d of days) { const l = list.filter((t) => dayOf(t,T) === d).sort(by); if (l.length) { flush(); out.push(dayGroup(d, l, load)); } else run.push(d); } flush();
+    for (const t of list) { const d = dayOf(t,T); if (d > days[6]) { const k = d.slice(0, 7); far.set(k, [...(far.get(k) || []), t]); } }
     return [...out, ...[...far].sort().map(([k, l]) => ({ id: k, name: k.slice(0, 4) === T.slice(0, 4) ? `${+k.slice(5)} 月` : `${k.slice(0, 4)} 年 ${+k.slice(5)} 月`, items: l.sort(byUrgency), showDate: true, fixed: true, ask: true }))];
   }
-  if (s.scope === 'someday') return [{ id: 'none', items: tasksIn(s, T).sort(sort === 'smart' ? (a, b) => (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || ord(a, b) : by), drop: { due: null, dueTime: null, start: null }, always: true }];
+  if (s.scope === 'someday') return [{ id: 'none', items: tasksIn(s, T).sort(sort === 'smart' ? (a, b) => (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || ord(a, b) : by), drop: { due: null, dueTime: null, start: null, plannedAt: null }, always: true }];
   const closed = done && doneGroup(all.filter((t) => t.status === 'done').sort(byDone)), p = s.project && store.get(s.project);
   if (p?.columns?.length) { const cols = p.columns, known = new Set(cols.map((c) => c.id)), l = tasksIn(s, T); return [...cols.filter((c) => !c.done).map((c, i) => ({ id: 'c:' + c.id, name: c.name, color: c.color, items: l.filter((t) => t.columnId === c.id || (!i && !known.has(t.columnId))).sort(by), drop: { columnId: c.id }, defaults: { projectId: p.id, columnId: c.id }, always: true, showDate: true })), closed].filter(Boolean); }
   const l = tasksIn(s, T), week = addDays(T, 7), pick = (f) => l.filter(f).sort(by);
-  return [{ id: 'late', name: '過期了', tone: 'late', items: pick((t) => t.due && t.due < T), act: 'late' }, { ...dayGroup(T, pick((t) => dayOf(t) === T || (!t.due && t.start < T)), null), always: false, day: false },
+  return [{ id: 'late', name: '過期了', tone: 'late', items: pick((t) => t.due && t.due < T), act: 'late' }, { ...dayGroup(T, pick((t) => dayOf(t) === T || (!t.due && dayOf(t) && dayOf(t) < T)), null), always: false, day: false },
     { id: 'week', name: '七天內', items: l.filter((t) => dayOf(t) > T && dayOf(t) <= week).sort(byUrgency), showDate: true, fixed: true, ask: true }, { id: 'later', name: '之後', items: l.filter((t) => dayOf(t) > week).sort(byUrgency), showDate: true, fixed: true, ask: true },
-    { id: 'none', name: '未排期', items: pick((t) => !dayOf(t)), drop: { due: null, dueTime: null, start: null }, defaults: {} }, closed].filter(Boolean);
+    { id: 'none', name: '未排期', items: pick((t) => !dayOf(t)), drop: { due: null, dueTime: null, start: null, plannedAt: null }, defaults: {} }, closed].filter(Boolean);
 }
 // 排得比時間多：從最不急的挑，直到放得下
 export function lighter(items, over) { const l = items.filter((t) => t.estimate && !t.dueTime).sort((a, b) => (RANK[b.priority] ?? 2) - (RANK[a.priority] ?? 2) || (b.due || '').localeCompare(a.due || '')), out = new Set(); for (const t of l) { if (over <= 0) break; out.add(t.id); over -= t.estimate; } return out; }

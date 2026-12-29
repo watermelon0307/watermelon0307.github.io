@@ -5,8 +5,8 @@ import { withTestCases, overflow } from './browser.mjs';
 
 const only = process.env.ONLY, shots = process.env.SHOTS, T = (name, fn) => (only && !name.includes(only) ? null : test(name, fn));
 await withTestCases(async ({ open }) => {
-  const start = async (size = 'desktop', hash = '#/tasks?view=today', sample = true) => {
-    const p = await open({ size, path: '/chizu/' + hash }); p.setDefaultTimeout(5000); await p.waitForSelector('.ts');
+  const start = async (size = 'desktop', hash = '#/tasks?view=today', sample = true, fixedTime) => {
+    const p = await open({ size, path: '/chizu/' + hash, fixedTime }); p.setDefaultTimeout(5000); await p.waitForSelector('.ts');
     p.S = (fn, a) => p.evaluate(`Promise.all([import('/chizu/core/store.mjs'), import('/chizu/core/time.mjs')]).then(([m, t]) => (${fn})(m.store, t, ${JSON.stringify(a) ?? 'undefined'}))`);
     if (sample) await p.S((S, T) => { const D = T.today(), pr = S.create('project', { title: '搬家' }); S.create('task', { title: '打包書', due: D, estimate: 60, order: 1 }); S.create('task', { title: '約搬家公司', due: D, priority: 'critical', order: 2 }); S.create('task', { title: '繳電費', due: T.addDays(D, -2), order: 3 }); S.create('task', { title: '整理相片', order: 4 }); S.create('task', { title: '買紙箱', due: T.addDays(D, 1), order: 5 }); return pr.id; });
     await p.waitForTimeout(250); return p;
@@ -15,7 +15,7 @@ await withTestCases(async ({ open }) => {
 
   await Promise.all([
     T('打字就讀得懂：日期、時間、標籤；Enter 加入；說的是別天就告訴你放去哪', async () => {
-      const p = await start(), box = p.locator('.ts-add input').first(); await box.click(); await box.pressSequentially('明天下午三點前交報告 #專題', { delay: 8 }); await p.waitForSelector('.ts-read');
+      const p = await start('desktop', '#/tasks?view=today', true, '2026-12-23T14:15:00+08:00'), box = p.locator('.ts-add input').first(); await box.click(); await box.pressSequentially('明天下午三點前交報告 #專題', { delay: 8 }); await p.waitForSelector('.ts-read');
       const read = await p.textContent('.ts-read'); assert.match(read, /明天/); assert.match(read, /15:00/); assert.match(read, /#專題/); await shot(p, 'add'); await box.press('Enter'); await p.waitForTimeout(250);
       const t = await one(p, '交報告'); assert.ok(t, '標題只留事情本身：' + (await titles(p))); assert.equal(t.due, await D(p, 1)); assert.equal(t.dueTime, '15:00'); assert.deepEqual(t.tags, ['專題']); assert.match(await p.textContent('.cz-toasts'), /明天/); assert.equal(await box.inputValue(), '');
       await box.pressSequentially('洗碗', { delay: 8 }); await box.press('Enter'); await p.waitForTimeout(200); assert.equal((await one(p, '洗碗')).due, await D(p), '在今天的清單加，就是今天'); assert.ok((await titles(p)).includes('洗碗'));

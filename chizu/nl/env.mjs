@@ -5,6 +5,8 @@ import { addDays, weekday, daysInMonth, diffDays, toMin, fromMin, pad2, isDate }
 export { addDays, weekday, daysInMonth, diffDays, toMin, isDate };
 const PREFS = { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00' };
 
+export const PART_HOURS = { dawn: ['00:00', '06:00'], am: ['06:00', '12:00'], noon: ['11:00', '14:00'], pm: ['12:00', '18:00'], night: ['18:00', '00:00'], late: ['21:00', '00:00'] };
+
 export function makeEnv(ctx) {
   const tz = ctx?.tz || 'Asia/Taipei', here = isoToZoned(ctx?.now, tz);
   if (!here?.time) throw new TypeError('自然語言引擎需要現在的時間：ctx.now 要是 ISO 字串');

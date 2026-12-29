@@ -12,12 +12,19 @@ export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { default
 export { commandLines };
 
 // 整句只有一個清單問題才可提早查詢。保留完整的寫入標籤、物品名稱和多行內容給原流程。
-export function listRequest(text) {
+export async function listRequest(text, ctx) {
   if (typeof text !== 'string' || text.length > 80 || /[\r\n\u2028\u2029]/.test(text)) return;
-  return listQuestion(text.trim(), { ...nlContext(), weekStart: settings.peek('week.first', 1) });
+  ctx ||= { ...nlContext(), calendarTz:settings.peek('cal.tz'), weekStart: settings.peek('week.first', 1) };
+  const s = text.trim(), quick = listQuestion(s,ctx);
+  if (quick) return quick;
+  if (!/[待代][辦办]|任[務务]|行程|日程|安排|有空|空不空|空[檔档閒闲]/.test(s) ||
+      !/[哪什幾几嗎吗？?]|多少|有沒|有没|查|列出|空不空/.test(s) ||
+      writingTool(itemText(s)) || scheduleLabel(s) || alreadyDone(s)) return;
+  const {timedRequest} = await import('./timed-question.mjs');
+  return timedRequest(s,ctx,{simple:true});
 }
 export function readList(request) {
-  const tool = request && tools.get(request.name);
+  const tool = request && !request.error && tools.get(request.name);
   if (tool?.perm === 'read' && isOn(tool.module))
     return { tool, args: request.args, score: 0.97, ask: null };
 }
@@ -84,7 +91,7 @@ export async function checkEntry(text, { grouped = false } = {}) {
 export async function plan(text, extra = {}) {
   const lines = commandLines(text);
   if (lines.length > MAX_LINES || !isOn('ledger') && await checkEntry(text)) return [];
-  const ctx = { ...nlContext(), weekStart: settings.peek('week.first', 1), ...extra }, out = [];
+  const ctx = { ...nlContext(), calendarTz:extra.tz || settings.peek('cal.tz'), weekStart: settings.peek('week.first', 1), ...extra }, out = [];
   let list;
   for (const [n, line] of lines.entries()) {
     if (extra.signal?.aborted) return [];
@@ -94,13 +101,13 @@ export async function plan(text, extra = {}) {
       if (tool && isOn(tool.module)) {
         const { readItemsAs } = await loadCalendarDraft();
         const group = readItemsAs(label.kind, label.text, ctx);
-        for (const item of group) out.push({ tool, args: item.args, ask: item.ask || null, score: 0.96, text: line, line: n });
+        for (const item of group) out.push({ tool, args: item.args, ask: item.ask || null, follow: item.follow, score: 0.96, text: line, line: n });
       }
       continue;
     }
     if (alreadyDone(line)) continue;
     const body = itemText(line), target = writingTool(body);
-    const question = !target && listQuestion(body, ctx);
+    const question = !target && await listRequest(body, ctx);
     if (question) {
       // 明確查詢只能交給啟用的讀取工具。關閉該應用時，不把問句當成新增指令。
       const action = readList(question);
@@ -121,7 +128,7 @@ export async function plan(text, extra = {}) {
     out.push(one);
     for (const x of also || []) {
       const tool = tools.get(x.tool);
-      if (tool && isOn(tool.module)) out.push({ tool, args: x.args, score: x.score, ask: x.ask || null, text: line, line: n });
+      if (tool && isOn(tool.module)) out.push({ tool, args: x.args, score: x.score, ask: x.ask || null, follow: x.follow, text: line, line: n });
     }
   }
   return out;
@@ -149,6 +156,22 @@ export function fillPlan(p, pick) {
 export function previewArgs(p, pick) {
   const ask = p.ask?.filter(k => pick(k) !== undefined);
   return ask?.length ? fillPlan({ args: p.args, ask }, pick) : p.args;
+}
+// 只有同一句裡、前一項原稿仍在的情況下才能沿用它的答案。換行、停用工具或過濾弱匹配都會斷開。
+export function nextPlan(plan, previous) {
+  const link = plan.follow;
+  if (!link || link.from !== previous?.plan.args || previous.plan.line !== plan.line) return plan;
+  return { ...plan, ...link.move(previous.args) };
+}
+// 預覽與確認按相同順序填答，讓後面的時間接在已選的日期上。不要改寫快取的原稿。
+export function resolvePlans(plans, picks, { preview = false } = {}) {
+  let previous;
+  return plans.map((plan, i) => {
+    const p = nextPlan(plan, previous);
+    const args = (preview ? previewArgs : fillPlan)(p, k => picks[i + k.field]);
+    previous = { plan, args };
+    return { ...p, args };
+  });
 }
 // 沒有對應的動作時，把它當成找資料
 export async function lookup(text, limit = 5) { const q = text.replace(/^(請|幫我|麻煩)?(找一下|找找|找|搜尋|查一下|查|看看|有沒有)/, '').replace(/(在哪裡|在哪|是什麼|的筆記|嗎)?[？?。]*$/, '').trim() || text; return search(q, { limit }); }

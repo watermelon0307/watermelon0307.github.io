@@ -40,7 +40,9 @@ await withBrowser(async ({ browser, url }) => {
       await p.evaluate(async () => {
         const {store} = await import('./core/store.mjs');
         const {settings} = await import('./core/settings.mjs');
-        const {today} = await import('./core/time.mjs');
+        const {today,atISO,addDays} = await import('./core/time.mjs');
+        const next=addDays(today(),1);
+        store.create('event',{title:'午後練習',startAt:atISO(next,'14:00'),endAt:atISO(next,'15:00')});
         store.create('task',{title:'領取測試書包',due:today()});
         store.create('habit',{title:'速寫測試',target:3,logs:{[today()]:1}});
         settings.set('ai.providers',[{id:'demo',name:'測試',base:location.origin+'/sample-provider',type:'openai',model:'test'}]);
@@ -54,6 +56,17 @@ await withBrowser(async ({ browser, url }) => {
         await input.press('Enter');
       } else await ask(first);
       await p.locator('.ch-a.is-done').filter({hasText:'領取測試書包'}).waitFor();
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+      await ask(view==='chat'?'明天下午有什麼安排？':"What's on my calendar tomorrow afternoon?");
+      await p.locator('.ch-a.is-done').filter({hasText:'午後練習'}).waitFor();
+      await send.waitFor();
+      await ask('明天下午有空嗎？');
+      await p.locator('.ch-a.is-done').filter({hasText:'空得出 1 小時'}).waitFor();
+      await send.waitFor();
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+      await ask('明天 14:00 到 15:00 有空嗎？');
+      await p.locator('.ch-a.is-done').filter({hasText:'沒有連續 1 小時'}).waitFor();
+      await send.waitFor();
       assert.equal(await p.locator('html[data-ready]').count(),0);
       await ask('今天還有哪些習慣沒做？');
       await cancel();
@@ -85,7 +98,7 @@ await withBrowser(async ({ browser, url }) => {
       assert.doesNotMatch(await deniedTask.innerText(),/領取測試書包/);
       await permissions('ask');
       await p.evaluate(async () => (await import('./core/registry.mjs')).setOn('tasks',false));
-      await ask('明天的待辦有哪些？');
+      await ask(view==='chat'?'明天的待辦有哪些？':'明天兩點前有多少待辦？');
       await p.locator('.ch-a.is-done').filter({hasText:'請先在應用中心開啟這個工具'}).waitFor();
       assert.deepEqual(unexpected,[]);
       await p.evaluate(async () => {
@@ -104,7 +117,7 @@ await withBrowser(async ({ browser, url }) => {
         const {store} = await import('./core/store.mjs');
         return ['task','habit','expense','inbox','event'].map(k=>store.count(k));
       });
-      assert.deepEqual(counts,[1,1,0,0,0]);
+      assert.deepEqual(counts,[1,1,0,0,1]);
       assert.deepEqual(unexpected,[]);
       assert.deepEqual(errors,[]);
       assert.deepEqual(await overflow(p),[]);

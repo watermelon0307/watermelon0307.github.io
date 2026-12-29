@@ -5,8 +5,7 @@ import { aiReady } from '../ai/providers.mjs';
 import { plan, commandLines, blockedWriting, checkEntry, MAX_LINES } from '../ai/rules.mjs';
 import { scheduleLabel, itemText, alreadyDone } from '../ai/writing.mjs';
 import { booting } from './state.mjs';
-export { previewArgs } from '../ai/rules.mjs';
-export { PlanQuestion, questionHint } from './plan-question.mjs';
+export { PlanQuestion, questionHint, previewPlans, Overlap } from './plan-question.mjs';
 
 const ASKS = /[？?]\s*$|^(請|幫我|幫忙|麻煩|可以|能不能|怎麼|如何|為什麼|告訴我|說明|解釋|翻譯|整理|總結|摘要|推薦|建議|陪我)|^寫一(封|篇|段|首|份)/;
 const first = t => t.split('\n')[0].trim().slice(0, 80);
@@ -27,7 +26,7 @@ async function asOne(q, text, ctx, files) {
   if (q.id === 'task' || q.id === 'event') {
     const { readItemsAs } = await loadCalendarDraft();
     const rows = readItemsAs(q.id, scheduleLabel(text)?.text || itemText(text), ctx);
-    return { at: q.id, plans: rows.map(({ args, ask }) => ({ tool, args, ask, text, line: 0 })) };
+    return { at: q.id, plans: rows.map(({ args, ask, follow }) => ({ tool, args, ask, follow, text, line: 0 })) };
   }
   const args = await q.args?.(text, { ...ctx, files }) || tool.take?.({ content: text }) || { title: first(text) };
   return { at: q.id, plans: [{ tool, args, text, line: 0 }] };

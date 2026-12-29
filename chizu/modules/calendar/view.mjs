@@ -1,18 +1,18 @@
 // 日程：日、三日、週、月、年、清單。寬的時候左邊有小月曆、行事曆圖層和還沒排時間的待辦。
 // 網址：#/calendar、#/calendar/<日期>、#/calendar/<日期>/<日程 id 或 id@日期>（打開那一個）、?d=<日期>、?view=<哪種看法>
-import { html, useState, useEffect, useLayoutEffect, useRef, useMemo } from '../../core/lib.mjs';
+import { html, useState, useEffect, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { usePane, link } from '../../core/router.mjs';
 import { today, addDays, addMonths, startOfWeek, startOfMonth, weekNumber, weekday, WEEK, daysOf, fmtRelDay, fmtDuration, fmtRange, diffDays, mins, hm } from '../../core/time.mjs';
-import { occurrencesOn, occurrenceByKey, setTaskDone, nextOf, tasksOn, loadOn, gapsOn } from '../../core/agenda.mjs';
+import { occurrenceByKey, setTaskDone, nextOf, tasksOn, loadOn, gapsOn } from '../../core/agenda.mjs';
 import { Page, Cols, Seg, Btn, IconBtn, Icon, Check, MonthCal, cx, menu, sheet, pickDate, toast, useDrag, usePress, justDragged, useLatest, inField, hasLayer, reduced } from '../../core/ui.mjs';
 import { AddLine, TaskRow } from '../tasks/parts.mjs';
 import { TimeGrid, ZOOM } from './grid.mjs';
-import { MonthGrid, MonthSmall, YearGrid } from './month.mjs';
+import { MonthGrid, MonthSmall, YearGrid, calendarMarks } from './month.mjs';
 import { Agenda, DayList } from './list.mjs';
-import { openCard, openTaskCard, minOf, seen } from './item.mjs';
+import { openCard, openTaskCard, minOf, showTasks } from './item.mjs';
 import { openQuick, nextSlot } from './quick.mjs';
 import { loadDraft } from './draft-loader.mjs';
 import { LayerList, importFile, exportICS, openSubscribe, refreshStale } from './layers.mjs';
@@ -28,7 +28,12 @@ const span = (v, d) => (v === 'day' ? [d] : v === 'days' ? daysOf(d, addDays(d, 
 
 export default function Calendar({ path, query }) {
   const pane = usePane(), narrow = pane.size === 'narrow', T = today(), date = isDate(path[0]) ? path[0] : isDate(query.d) ? query.d : T, eid = path[1], key = 'cal.view.' + (narrow ? 'narrow' : 'wide'), allow = narrow ? [...SMALL, 'year'] : WIDE, want = query.view || settings.get(key, narrow ? 'day' : 'week'), view = allow.includes(want) ? want : narrow ? 'day' : 'week', root = useRef(), [focus, setFocus] = useState(null);
-  const at = (d, o) => pane.go(link('calendar', d === T ? [] : [d]), o), setView = (v, d = date) => { settings.set(key, v); at(d, { replace: true }); }, turn = (n) => at(move[view](date, n), { replace: true }), onDay = (d) => { settings.set(key, 'day'); at(d); };
+  // 從指定檢視的連結進來，換日或翻頁保留看法，手動切換才套用新的偏好。
+  const via = query.view === view ? { view } : undefined;
+  const at = (d, o, keep = true) => pane.go(link('calendar', d === T ? [] : [d], keep ? via : undefined), o);
+  const setView = (v, d = date) => { settings.set(key, v); at(d, { replace: true }, false); };
+  const turn = (n) => at(move[view](date, n), { replace: true });
+  const onDay = (d) => { settings.set(key, 'day'); at(d, undefined, false); };
   const open = (o, el) => openCard(el, o), onTask = (t, el) => openTaskCard(el, t), onNew = (slot, el, live) => openQuick(el, 'a' in slot || slot.allDay ? slot : nextSlot(slot.date), live), add = (el) => onNew({ date: view === 'month' || view === 'year' ? (date.slice(0, 7) === T.slice(0, 7) ? T : date) : span(view, date).includes(T) ? T : date }, el);
   // 只在日程畫面出現之後，利用瀏覽器的空檔準備本機解析器。省流量模式等到新增時再讀。
   useEffect(() => {
@@ -46,7 +51,7 @@ export default function Calendar({ path, query }) {
   // 從提醒、搜尋、連結來的：捲到那一個並打開它的卡片
   useEffect(() => {
     if (!eid) return; const o = occurrenceByKey(eid) || (store.peek(eid)?.recurrence && nextOf(store.peek(eid))); if (!o) { toast('找不到這個日程，可能已經刪掉了'); at(date, { replace: true }); return; }
-    const d = o.allDay ? o.startAt : minOf(o.startAt).date; if (d !== date && !path[0]) { pane.go(link('calendar', [d, eid]), { replace: true }); return; } if (!o.allDay) setFocus({ key: eid, min: minOf(o.startAt).min }); let live = true;
+    const d = o.allDay ? o.startAt : minOf(o.startAt).date; if (d !== date && !path[0]) { pane.go(link('calendar', [d, eid], via), { replace: true }); return; } if (!o.allDay) setFocus({ key: eid, min: minOf(o.startAt).min }); let live = true;
     const t = setTimeout(() => { if (!live) return; const el = root.current?.querySelector(`[data-key="${CSS.escape(o.key)}"]`); openCard(el || null, o, { onClose: () => live && at(date, { replace: true }) }); }, 260); return () => { live = false; clearTimeout(t); };
   }, [eid]);
   useKeys({ turn, setView, at, narrow, add: () => add(root.current?.querySelector('.ca-add') || null), T });
@@ -59,15 +64,15 @@ export default function Calendar({ path, query }) {
   const jump = async (e) => { const d = await pickDate(e.currentTarget, date, { clear: false }); if (d) at(d); }, title = html`<h1 class="ca-t"><button type="button" onClick=${jump} aria-label=${`${y} 年 ${m} 月，選別的日期`}>${big}<${Icon} n="caret-down" /></button></h1>`;
   const seg = html`<${Seg} class="ca-seg" size=${narrow ? undefined : 's'} block=${narrow} label="看法" value=${view} onChange=${(v) => setView(v)} options=${(narrow ? SMALL : WIDE).map((v) => ({ v, label: VIEWS[v][0] }))} />`;
   const actions = narrow ? html`${!here && html`<${Btn} size="s" onClick=${() => at(T)}>今天</${Btn}>`}<${IconBtn} n="plus" label="新增日程" class="ca-add" onClick=${(e) => add(e.currentTarget)} />` : html`<div class="ca-nav"><${IconBtn} n="caret-left" label="往前" onClick=${() => turn(-1)} /><${Btn} size="s" kind="plain" disabled=${here} onClick=${() => at(T)}>今天</${Btn}><${IconBtn} n="caret-right" label="往後" onClick=${() => turn(1)} /></div>${seg}<${Btn} kind="primary" size="s" icon="plus" class="ca-add" onClick=${(e) => add(e.currentTarget)}>新增</${Btn}>`;
-  const ev = { onOpen: open, onTask, onNew, onDay }, facing = view === 'day' && pane.width > 820;
+  const ev = { onOpen: open, onTask, onNew, onDay }, facing = view === 'day' && pane.width > 820 && showTasks();
   const body = view === 'month' ? (narrow ? html`<div class="ca-pm cz-scroll"><${MonthSmall} month=${date} value=${date} onPick=${(d) => at(d, { replace: true })} /><section><h2><button type="button" onClick=${() => onDay(date)}>${fmtRelDay(date)}<small>${/週/.test(fmtRelDay(date)) ? `${m}/${+date.slice(8)}` : `${m}/${+date.slice(8)} 週${WEEK[weekday(date) % 7]}`}</small></button></h2><${DayList} date=${date} ...${ev} /></section></div>` : html`<${MonthGrid} month=${date} ...${ev} />`) : view === 'year' ? html`<div class="ca-ys cz-scroll"><${YearGrid} year=${+y} tap=${narrow} onDay=${onDay} onMonth=${(d) => setView('month', d.slice(0, 7) === T.slice(0, 7) ? T : d)} /></div>` : view === 'list' ? html`<div class="ca-ls cz-scroll"><${Agenda} key=${date} from=${date} ...${ev} /></div>` : facing ? html`<div class="ca-two-up"><${TimeGrid} days=${days} focus=${focus} head=${false} due=${false} ...${ev} /><${DaySide} date=${date} onTask=${onTask} /></div>` : html`${narrow && view === 'day' && html`<${WeekStrip} date=${date} onPick=${(d) => at(d, { replace: true })} />`}<${TimeGrid} days=${days} focus=${focus} head=${!(narrow && view === 'day')} ...${ev} />`;
-  const rail = html`<div class="ca-side"><${MonthCal} key=${date.slice(0, 7)} value=${date} range=${view === 'week' ? [days[0], z] : undefined} marks=${(d) => occurrencesOn(d).length > 0} onPick=${(d) => at(d, { replace: true })} /><${LayerList} />${!facing && html`<${Tray} date=${date} onTask=${onTask} drag />`}</div>`;
+  const rail = html`<div class="ca-side"><${MonthCal} key=${date.slice(0, 7)} value=${date} range=${view === 'week' ? [days[0], z] : undefined} markDays=${calendarMarks} onPick=${(d) => at(d, { replace: true })} /><${LayerList} />${!facing && html`<${Tray} date=${date} onTask=${onTask} drag />`}</div>`;
   return html`<${Cols} id="cal" class="ca-cols" rail=${rail} railIcon="sliders-horizontal" railSheet=${layers}>${() => html`<${Page} class=${cx('ca', 'is-' + view)} wide flush title=${title} note=${side} actions=${actions} more=${more} tabs=${narrow && seg}><div class="ca-main" ref=${root} ...${flip}>${body}</div></${Page}>`}</${Cols}>`;
 }
 
 // 手機的日檢視：上面一排是這一週，左右滑整頁換天
 function WeekStrip({ date, onPick }) {
-  const l = span('week', date), occ = seen(l[0], l[6]), T = today(), n = useMemo(() => { const m = new Map(); for (const o of occ) m.set(o.date, (m.get(o.date) || 0) + 1); return m; }, [occ]);
+  const l = span('week', date), T = today(), n = calendarMarks(l[0],l[6]);
   return html`<div class="ca-ws" role="tablist" aria-label="這一週">${l.map((d) => html`<button type="button" role="tab" key=${d} aria-selected=${d === date} class=${cx(d === date && 'is-on', d === T && 'is-today')} onClick=${() => onPick(d)}><small>${WEEK[weekday(d) % 7]}</small><b>${+d.slice(8)}</b><i class=${n.get(d) ? 'has' : ''} /><em class=${isFest(d) ? 'is-fest' : ''}>${lunarOf(d)}</em></button>`)}</div>`;
 }
 
@@ -82,6 +87,7 @@ function Paper({ t, hide, onTask }) { const r = useRef(); useDrag(r, () => ({ ty
 
 // ── 還沒排時間的待辦：拖到格子上就排好了；不拖的話點開也能找空檔 ──
 function Tray({ drag, onTask }) {
+  if (!showTasks()) return null;
   const T = today(), all = loose(), list = all.filter((t) => t.status === 'doing' || (t.due && t.due <= addDays(T, 3)) || t.priority === 'critical' || t.priority === 'high'), l = list.length ? list : all, min = l.reduce((s, t) => s + (t.estimate || 0), 0);
   if (!all.length) return null;
   return html`<section class="ca-tray"><header><h4>還沒排時間</h4><small>${min ? fmtDuration(min) : l.length}</small></header><div>${l.slice(0, drag ? 7 : 12).map((t) => html`<${Loose} key=${t.id} t=${t} drag=${drag} onTask=${onTask} />`)}</div><${Btn} size="s" kind="plain" icon="magic-wand" onClick=${openArrange}>幫我排進空檔</${Btn}></section>`;

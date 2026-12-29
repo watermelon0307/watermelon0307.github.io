@@ -14,7 +14,7 @@ import { aiLang, tr } from '../core/lang.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
-import { walletRequest, checkEntry, plan, answerPlan, lookup, blockedWriting, commandLines, directedList, listRequest, readList } from './rules.mjs';
+import { walletRequest, checkEntry, plan, answerPlan, nextPlan, lookup, blockedWriting, commandLines, directedList, listRequest, readList } from './rules.mjs';
 import { itemText, writingTool } from './writing.mjs';
 import { working, unread, watching } from './status.mjs';
 
@@ -95,7 +95,8 @@ export class Session {
       // 單一、明確的本機唯讀問題只等需要的工具。模型、附件、變更與混合指令仍等全部就緒。
       const plain = !this.temporary && !u.files?.length && !u.calls && !u.images?.length && !u.refs?.length;
       const chat = plain && !this.sub && this.use === 'chat';
-      const question = chat && this.prepare && settings.peek('ai.fast', true) && listRequest(u.text);
+      const question = chat && this.prepare && settings.peek('ai.fast', true) && await listRequest(u.text);
+      if (this.ctl.signal.aborted) throw new DOMException('已停止', 'AbortError');
       if (this.prepare && !this.temporary) {
         const direct = !!u.calls?.length && u.calls.every(c => registry.has(c.tool));
         const ready = await this.prepare(this.ctl.signal, direct, question?.name);
@@ -119,8 +120,11 @@ export class Session {
         this.#say(ai, '「' + disabled + '」目前未啟用。這次沒有寫入，請先到應用中心開啟' + disabled + '。');
       } else if (question) {
         // 等候期間可能跨日或改了設定。重新取日期與權限，停用時不把問題轉送模型。
-        const action = readList(listRequest(u.text));
+        const latest = await listRequest(u.text);
+        if (this.ctl.signal.aborted) throw new DOMException('已停止', 'AbortError');
+        const action = readList(latest);
         if (!settings.peek('ai.fast', true)) this.#say(ai, tr('已停止'));
+        else if (latest?.error) this.#say(ai,tr(latest.error));
         else if (action) await this.#rules(ai, u, [action]);
         else this.#say(ai, tr('請先在應用中心開啟這個工具。'));
       } else if (list) {
@@ -302,7 +306,9 @@ export class Session {
       this.#say(ai, tr(ARRANGE));
       return;
     }
-    for (const p of plans) {
+    let previous;
+    for (const initial of plans) {
+      const p = nextPlan(initial, previous);
       const args = structuredClone(p.args); let quit = false;
       for (const q of p.ask || []) {
         let question = q.text;
@@ -314,7 +320,8 @@ export class Session {
         }
         if (quit) break;
       }
-      if (quit) { this.#say(ai, '好，先不處理。'); continue; }
+      if (quit) { this.#say(ai, '好，先不處理。'); return; }
+      previous = { plan: initial, args };
       const r = await this.#call(ai, { id: 'c' + shortId(8), name: p.tool.name, args }, persona, true); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
       if (r.error && j.error) { if (!r.no) this.#say(ai, j.error); } else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);
     }

@@ -1,7 +1,7 @@
 // 同步怎麼跑：每台裝置只寫自己的檔案（devices/編號），讀別台的來合併，所以不會互相蓋掉。
 //   chizu.json 格式與密碼的鹽　devices/<裝置>.gz 那台的全部內容　files/<blob> 圖片錄音，一個一份
 import { signal, untracked } from '../../core/lib.mjs';
-import { store } from '../../core/store.mjs';
+import { store, saveState } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { db } from '../../core/db.mjs';
 import { secrets } from '../../core/secrets.mjs';
@@ -49,6 +49,35 @@ function exclusive(job){
 }
 /** 同步一次。大量移除要有該次清單的確認。 */
 export function sync(opt={}){return going||exclusive(()=>once(opt));}
+// 使用者核對後，保留快照和同步共用一把鎖。其他分頁同步完成或連線變更時，不沿用過期的確認。
+export async function syncReviewed(issue, to, choice) {
+  const prior = state.peek(), who = account.peek(), grant = settings.peek('sync.wallet');
+  const fresh = () => to && settings.peek('sync.to') === to && who === account.peek() &&
+    (!issue.money || grant && settings.peek('sync.wallet') === grant) && !store.isTemporary();
+  const changed = () => new SyncError('同步狀態已變更，請重新核對。', { review:true });
+  if (going || !issue || prior.busy || prior.error !== issue || !fresh() ||
+      !(issue.notice ? choice : issue.many && issue.proof)) throw changed();
+  return exclusive(async () => {
+    if (state.peek() !== prior || !fresh()) throw changed();
+    say('正在儲存同步前的快照');
+    const pending = state.peek();
+    try {
+      const { checkpoint } = await import('../../core/checkpoint.mjs');
+      if (!fresh() || state.peek() !== pending) throw changed();
+      await checkpoint('同步之前');
+      if (!fresh() || state.peek() !== pending) throw changed();
+      if (saveState.peek() !== 'saved') throw new Error();
+    } catch (e) {
+      if (state.peek() === pending) state.value = prior;
+      if (e.review) throw e;
+      throw new SyncError('快照未能完整儲存，已暫停同步。請檢查裝置空間後再試。', { review:true });
+    }
+    const approved = issue.notice ? { walletChoice:choice } : issue.money
+      ? { walletSure:issue.proof, walletChoice:issue.answer } : { sure:issue.proof };
+    return once({ ask:true, ...approved });
+  });
+}
+
 async function once({ask=false,sure,walletSure,walletChoice}={},candidate){
   let current=settings.peek('sync.to');
   const to=candidate?.to||current,owner=account.peek();

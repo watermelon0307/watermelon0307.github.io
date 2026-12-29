@@ -3,7 +3,7 @@ import { html, signal, useState, useEffect, useLayoutEffect, useRef } from '../c
 import { runTool, tools } from '../core/registry.mjs';
 import { go, usePane } from '../core/router.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
-import { IconBtn, Icon } from '../core/ui/base.mjs';
+import { IconBtn } from '../core/ui/base.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { cx } from '../core/ui/hooks.mjs';
@@ -11,7 +11,7 @@ import { pickProvider } from '../ai/providers.mjs';
 import { me } from '../core/account.mjs';
 import { booting, waitForTools, callAI, helper, helperText } from './state.mjs';
 import { deliver } from './ai.mjs';
-import { openCapture, reviewTarget } from './capture.mjs';
+import { openCapture, reviewTarget, pasteLines, ResumeList } from './capture.mjs';
 
 export async function hear(text, signal = new AbortController().signal, onDraft) {
   const t = text.trim(); if (!t) return;
@@ -20,7 +20,9 @@ export async function hear(text, signal = new AbortController().signal, onDraft)
   const rules = await import('../ai/rules.mjs');
   if (!valid()) return false;
   // 交給同一個對話處理權限與等候，不必為唯讀問題下載收支辨識工具。
-  if (rules.listRequest(t)) return deliver(t, [], valid);
+  const question = await rules.listRequest(t);
+  if (!valid()) return false;
+  if (question) return deliver(t, [], valid);
   const ready = await waitForTools(signal);
   if (!valid()) return false;
   if (!ready) throw Error('工具還在載入，原句已保留，請稍後再送出。');
@@ -97,15 +99,7 @@ export function AskLine({ float, bare }) {
       if (active.current === job) { active.current = null; setBusy(false); }
     }
   };
-  const paste = e => {
-    if (active.current) return;
-    const text = e.clipboardData?.getData('text/plain')?.replace(/\r\n?|[\u2028\u2029]/g, '\n');
-    // 單行 input 會把貼上的換行變成空格。先照游標與反白範圍接好，再交給多行輸入框。
-    if (!text?.includes('\n')) return;
-    e.preventDefault();
-    const { value, selectionStart: start, selectionEnd: end } = e.currentTarget;
-    expand(value.slice(0, start) + text + value.slice(end));
-  };
+  const paste = e => { if (!active.current) pasteLines(e, expand); };
   const keys = e => {
     if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
     e.preventDefault();
@@ -122,9 +116,7 @@ export function AskLine({ float, bare }) {
   return html`<form class=${cx('sh-ask', float && 'is-float cz-glass', bare && 'is-bare')} autocomplete="off" onSubmit=${send}>
     ${!bare && html`<button type="button" class="sh-peek" aria-label="打開芝芝" onClick=${() => callAI()}>
       <${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /></button>`}
-    ${resume ? html`<button type="button" class="sh-resume" onClick=${() => expand()}>
-      <${Icon} n="list-checks"/>繼續整理<span>${v.split('\n').filter(s => s.trim()).length} 行草稿</span>
-      <${Icon} n="caret-right"/></button>` : html`
+    ${resume ? html`<${ResumeList} text=${v} resume=${() => expand()} />` : html`
       <input value=${v} readOnly=${busy} aria-busy=${busy} onPaste=${paste} onKeyDown=${keys}
         onInput=${e => { cancelDictation(); set(e.target.value); }} enterkeyhint="send"
         placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : bare ? '說件事，或貼上清單' : '告訴芝芝你想記下什麼……'}

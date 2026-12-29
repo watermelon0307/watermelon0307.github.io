@@ -130,6 +130,43 @@ await withBrowser(async ({open}) => {
   })
   assert.equal(written,'2027-01-08T15:00');
   console.log('✓ 只有時間沒標題時，能在預覽裡補上標題');
+  await p.clock.setFixedTime(new Date('2026-12-31T00:45:00+08:00'));
+  await input.fill('日程 明天晚上十點到凌晨一點整理相冊，早上七點跑步，九點開會\n待辦 後天下午兩點看牙醫');
+  await arrange.click();
+  await cap.getByText('已選 4 項').waitFor();
+  const line = title => cap.locator('.sh-plan').filter({hasText:title});
+  const album = line('整理相冊'), run = line('跑步'), meet = line('開會');
+  await date(run,'隔天').click();
+  assert.equal(await commit.isDisabled(),true);
+  await date(album,'12/31').click();
+  assert.match(await date(run,'隔天').innerText(), /1\/1/);
+  assert.match(await run.locator('small').innerText(), /明天.*07:00/);
+  assert.match(await meet.locator('small').innerText(), /明天.*09:00/);
+  assert.match(await line('看牙醫').locator('small').innerText(), /後天.*14:00/);
+  await date(album,'1/1').click();
+  assert.match(await run.locator('small').innerText(), /後天.*07:00/);
+  await date(run,'同一天').click();
+  assert.match(await meet.locator('small').innerText(), /明天.*09:00/);
+  await run.getByRole('button',{name:'自訂日期'}).click();
+  assert.equal(await commit.isDisabled(),true);
+  await run.locator('input[type=date]').fill('2027-01-10');
+  await date(album,'12/31').click();
+  assert.equal(await run.locator('input[type=date]').inputValue(),'2027-01-10');
+  assert.match(await meet.locator('small').innerText(), /1月10日|1\/10/);
+  await date(run,'隔天').click();
+  assert.equal(await commit.isEnabled(),true);
+  assert.deepEqual(await overflow(p),[]);
+  await commit.click();
+  await cap.waitFor({state:'detached'});
+  const sequence = await p.evaluate(async()=>{
+    const {store}=await import('./core/store.mjs');
+    const event = name => store.all('event').find(e => e.title === name);
+    return [event('整理相冊')?.startAt?.slice(0,16),event('整理相冊')?.endAt?.slice(0,16),
+      event('跑步')?.startAt?.slice(0,16),event('開會')?.startAt?.slice(0,16),
+      store.all('task').find(t=>t.title==='看牙醫')?.due];
+  });
+  assert.deepEqual(sequence,['2026-12-31T22:00','2027-01-01T01:00','2027-01-01T07:00','2027-01-01T09:00','2027-01-02']);
+  console.log('✓ 先選隔天再改第一件，跨年與自訂日期都保持一致，其他行獨立');
   assert.deepEqual(p.errors,[]);
   console.log('✓ 對話送出前可回到原草稿，指定訊息可分批整理，不改原句、不覆蓋另一份草稿');
 });

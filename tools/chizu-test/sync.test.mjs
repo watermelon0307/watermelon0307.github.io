@@ -66,7 +66,50 @@ if (!only || only.split(',').some((k) => !k.startsWith('規則'))) await withTes
     }),
     T('同步：放在資料夾；重新接上不會蓋掉新改的；少了很多東西會先停', async () => {
       const p = await start('desktop', ({ S }) => Array.from({ length: 30 }, (_, i) => S.create('note', { title: '篇' + i }).id)); const link = () => p.S(async ({ Y }) => { const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('room', { create: true }); return Y.connect({ type: 'folder', name: 'room' }, { dir: d }); }); await link(); await p.S(({ S, a }) => S.update(a, { title: '第一版' }), p.id[0]); await p.S(({ Y }) => Y.sync()); await p.S(({ Y }) => Y.disconnect()); await p.S(({ S, a }) => S.update(a, { title: '斷線後改的' }), p.id[0]); await link(); assert.equal(await p.S(({ S, a }) => S.peek(a).title, p.id[0]), '斷線後改的');
-      await p.S(({ S, a }) => S.destroy(a), p.id.slice(1)); await p.go('#/sync'); await btn(p, '現在同步').click(); await wait(p, 700); assert.match(await p.locator('.sy-now').innerText(), /少了 29 樣/); await btn(p, '看怎麼辦').click(); await wait(p); await btn(p, '照樣同步').click(); await wait(p, 900); assert.match(await p.locator('.sy-now').innerText(), /都一樣了/); assert.equal(await p.S(({ S })=>S.all('note').length),1,'重連後的舊紀錄不會把已移除的筆記放回來'); await p.S(({ G }) => G.set('ai.localOnly', true)); assert.ok(await p.S(({ Y }) => Y.sync()));
+      await p.S(({ S, a }) => S.destroy(a), p.id.slice(1));
+      await p.go('#/sync');
+      const status = p.locator('.sy-now');
+      await btn(p, '現在同步').click();
+      await status.filter({hasText:'少了 29 樣'}).waitFor();
+      const accept = async () => {
+        await btn(p, '看怎麼辦').click();
+        await btn(p, '照樣同步', {exact:true}).click();
+      };
+      // 卡在寫入快照時，阻擋第二次確認。模擬空間不足，舊狀態要能重試。
+      await p.S(async ({Y})=>{
+        const {db}=await import('/chizu/core/db.mjs');
+        const put=db.kvSet, issue=Y.state.peek().error;
+        window.checkpointTest={issue,restore(){db.kvSet=put;}};
+        db.kvSet=async (key,value)=>{
+          if(!key.startsWith('cp:'))return put(key,value);
+          await new Promise(resolve=>{window.checkpointTest.release=resolve;});
+          throw new DOMException('quota','QuotaExceededError');
+        };
+      });
+      try {
+        await accept();
+        await status.filter({hasText:'正在儲存同步前的快照'}).waitFor();
+        await p.waitForFunction(()=>!!window.checkpointTest.release);
+        assert.equal(await btn(p,'看怎麼辦').count(),0);
+        assert.equal(await p.S(async ({Y})=>{
+          try { await Y.syncReviewed(window.checkpointTest.issue,Y.target()); }
+          catch(e){return e.review;}
+        }),true);
+      } finally {
+        await p.evaluate(()=>{window.checkpointTest.restore();window.checkpointTest.release?.();});
+      }
+      await p.getByText(/快照未能完整儲存/).waitFor();
+      await status.filter({hasText:'少了 29 樣'}).waitFor();
+      assert.equal(await p.S(({Y})=>Y.state.peek().error===window.checkpointTest.issue),true);
+      await accept();
+      await status.filter({hasText:'都一樣了'}).waitFor();
+      assert.equal(await p.S(({S})=>S.all('note').length),1,'重連後的舊紀錄不會把已移除的筆記放回來');
+      assert.equal(await p.S(async ({Y})=>{
+        try { await Y.syncReviewed(window.checkpointTest.issue,Y.target()); }
+        catch(e){return e.review;}
+      }),true,'已使用的確認不能套用兩次');
+      await p.S(({ G })=>G.set('ai.localOnly',true));
+      assert.ok(await p.S(({Y})=>Y.sync()));
     }),
     T('備份：上密碼、放回（加進來、整個換掉）、金鑰不在裡面、壞檔案說清楚', async () => {
       const p = await start('phone', async ({ S, B, K, G }) => { const r = await B.blobs.put(new Blob(['照片'])); S.create('note', { title: '有圖', cover: r.id || r }); S.create('task', { title: '乙' }); await K.secrets.set('k', 'super-secret-key'); G.set('cal.step', 30); return S.all('note')[0].id; }, '#/sync'); await btn(p, '備份成檔案').click(); await wait(p); await p.getByLabel('密碼', { exact: true }).last().fill('喵'); const [d] = await Promise.all([p.waitForEvent('download'), btn(p, '存成檔案').click()]), path = await d.path(); assert.match(d.suggestedFilename(), /^芝芝備份-.+\.chizu$/); await wait(p); assert.match(await p.locator('.sy-top').innerText(), /上次備份/); assert.equal(await p.S(async ({ U }) => { const r = await U.makeBackup(); return new TextDecoder().decode(await r.blob.arrayBuffer()).includes('super-secret'); }), false);
