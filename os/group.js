@@ -91,7 +91,12 @@
   }
   function captureRow(box, keep) {
     if (!box?.clientHeight) return;
-    const top = box.getBoundingClientRect().top;
+    const {top,bottom} = box.getBoundingClientRect();
+    const focused=document.activeElement?.closest('.g-msg[data-mid]');
+    if (focused && box.contains(focused) && keep.has(focused.dataset.mid)) {
+      const rect=focused.getBoundingClientRect();
+      if (rect.bottom>top && rect.top<bottom) return {id:focused.dataset.mid,offset:rect.top-top};
+    }
     for (const el of box.querySelectorAll('.g-msg[data-mid]')) {
       if (!keep.has(el.dataset.mid)) continue;
       const rect = el.getBoundingClientRect();
@@ -156,11 +161,13 @@
       if (before) {
         const known = new Set(S.msgs.map(m => m.id));
         const anchor = captureRow(box, known);
-        S.msgs = rows.filter(m => !known.has(m.id)).concat(S.msgs);
+        const added = rows.filter(m => !known.has(m.id));
+        S.msgs = added.concat(S.msgs);
         if (!box) return;
         STK?.release();
-        repaintMsgs();
+        if (!prependPage(box,added.length)) repaintMsgs();
         restoreRow(box, anchor);
+        if (batches) parkDistant(box,box.querySelectorAll('.g-batch:not([data-empty])'));
         return true;
       }
       // SSE events or a POST receipt can overtake this read. Local sends
@@ -828,60 +835,155 @@
   function disconnectBatches() { batches?.disconnect(); batches = null; }
   function showBatch(el) {
     if (!el?.dataset.empty) return;
-    el.innerHTML = batchHtml(el._start);
+    el.innerHTML = batchHtml(el._start,el._end);
     el.style.height = '';
     el.removeAttribute('tabindex');
     delete el.dataset.empty;
+  }
+  const overscan=700;
+  function parkDistant(box,blocks) {
+    if (!box.clientHeight) return;
+    const {top,bottom}=box.getBoundingClientRect(), parked=[];
+    // Measure before making writes. IO can report an old position when
+    // keyboard navigation or another page beats its next delivery.
+    for (const el of blocks) {
+      if (!el.isConnected || el.dataset.empty || el.matches(':focus-within')) continue;
+      const r=el.getBoundingClientRect();
+      if (!r.height || (r.bottom>=top-overscan && r.top<=bottom+overscan)) continue;
+      if (Array.from(el.querySelectorAll('audio,video')).some(media=>!media.paused)) continue;
+      parked.push([el,r.height]);
+    }
+    for (const [el,height] of parked) {
+      el.style.height=height+'px';
+      el.tabIndex=0;
+      el.dataset.empty='1';
+      el.replaceChildren();
+    }
+  }
+  // Explicit findRow calls, keyboard focus and playing media can mount
+  // or retain a block without ever crossing an intersection threshold.
+  function recheck(el) {
+    if (!batches || !el?.isConnected || el.dataset.empty) return;
+    batches.unobserve(el);
+    batches.observe(el);
+  }
+  function recheckHeld(e) {
+    const el=e.target.closest?.('.g-batch');
+    if (el && !el.contains(e.relatedTarget || null)) recheck(el);
   }
   function bindBatches(box) {
     disconnectBatches();
     if(box){box.__count=S.msgs.length;updateStop();}
     if (!box?.querySelector('.g-batch')) return;
+    box.addEventListener('focusout',recheckHeld);
+    box.addEventListener('pause',recheckHeld,true);
     batches = new IntersectionObserver(entries => {
+      const outside=[];
       for (const {target:el,isIntersecting} of entries) {
         if (!el.isConnected) continue;
-        if (isIntersecting) { showBatch(el); continue; }
-        if (el.dataset.empty || el.matches(':focus-within') ||
-            Array.from(el.querySelectorAll('audio,video')).some(media => !media.paused)) continue;
-        const height = el.offsetHeight;
-        if (!height || box.clientHeight === 0) continue;
-        el.style.height = height + 'px';
-        el.tabIndex = 0;
-        el.dataset.empty = '1';
-        el.replaceChildren();
+        if (isIntersecting) showBatch(el);
+        else outside.push(el);
       }
-    }, {root:box,rootMargin:'700px 0px'});
+      if (outside.length) parkDistant(box,outside);
+    }, {root:box,rootMargin:overscan+'px 0px'});
     box.querySelectorAll('.g-batch').forEach((el,index)=>watchBatch(el,index*25));
   }
-  function watchBatch(el,start) {
-      // A parked batch keeps only its height and offset, never a second
-      // transcript or stale copies of messages edited while out of view.
+  function spanBatch(el,start,end) {
       el._start=start;
+      el._end=end;
+      el.setAttribute('aria-label','訊息 '+(start+1)+(start+1===end?'':' 至 '+end));
+  }
+  function watchBatch(el,start,end=Math.min(start+25,S.msgs.length)) {
+      // Keep only offsets, never a copy of messages edited out of view.
+      spanBatch(el,start,end);
       el.onfocus = () => { showBatch(el); el.querySelector('button,[tabindex="0"]')?.focus(); };
       batches.observe(el);
+  }
+  // A page may have fewer than 100 messages (including the final page,
+  // filtered tools or overlapping receipts). Never assume index / 25.
+  function batchAt(box,index) {
+    if (!batches || !box) return;
+    const blocks=box.getElementsByClassName('g-batch');
+    let lo=0,hi=blocks.length;
+    while (lo<hi) {
+      const mid=(lo+hi)>>>1, el=blocks[mid];
+      if (index<el._start) hi=mid;
+      else if (index>=el._end) lo=mid+1;
+      else return el;
+    }
   }
   function findRow(id) {
     const idx = S.msgs.findIndex(m => m.id === id);
     if (idx < 0) return null;
-    showBatch(document.querySelectorAll('#gmsgs .g-batch')[Math.floor(idx / 25)]);
-    return document.querySelector('#gmsgs .g-msg[data-mid="' + CSS.escape(id) + '"]');
+    const box=$('#gmsgs'), block=batchAt(box,idx);
+    if (block?.dataset.empty) { showBatch(block); recheck(block); }
+    return (block||box)?.querySelector('.g-msg[data-mid="' + CSS.escape(id) + '"]') || null;
   }
-  function batchHtml(start) {
+  function batchHtml(start,end) {
     let h='';
-    for (let i=start; i<Math.min(start+25,S.msgs.length); i++)
-      h+=msgHtml(S.msgs[i],S.msgs[i-1],S.msgs[i+1]);
+    for (let i=start; i<end; i++) h+=msgHtml(S.msgs[i],S.msgs[i-1],S.msgs[i+1]);
+    return h;
+  }
+  function blocksHtml(count) {
+    let h='';
+    for (let i=0;i<count;i+=25)
+      h+='<div class="g-batch" style="display:'+batchFlow()+'" role="group">'+batchHtml(i,Math.min(i+25,count))+'</div>';
     return h;
   }
   function msgsInner() {
     let h = olderCursor ? '<button type="button" class="g-btn g-wide" data-g="earlier">載入較早的訊息</button>' : '';
     if (!S.msgs.length && !olderCursor) h += '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
-    const virtual = S.msgs.length >= 120 && 'IntersectionObserver' in window;
-    for (let i = 0; i < S.msgs.length; i++) {
-      if (virtual && i % 25 === 0) h += '<div class="g-batch" style="display:' + batchFlow() + '" role="group" aria-label="訊息 ' + (i+1) + ' 至 ' + Math.min(i+25,S.msgs.length) + '">';
-      h += msgHtml(S.msgs[i], S.msgs[i-1], S.msgs[i+1]);
-      if (virtual && (i % 25 === 24 || i+1 === S.msgs.length)) h += '</div>';
-    }
+    const virtual = (olderCursor || S.msgs.length >= 120) && typeof IntersectionObserver==='function';
+    h += virtual ? blocksHtml(S.msgs.length) : batchHtml(0,S.msgs.length);
     return h + '<div id="gtyping">' + typingLine() + '</div>';
+  }
+  // Only the former first row can acquire a new date, call header or
+  // sender group. Keep its neighbours, their focus and playing media.
+  function joinPage(first,i) {
+    if (first.dataset.empty) return;
+    const m=S.msgs[i], next=S.msgs[i+1];
+    const before=msgHtml(m,null,next), after=msgHtml(m,S.msgs[i-1],next);
+    if (before===after) return;
+    const tpl=document.createElement('template');
+    tpl.innerHTML=before;
+    const old=Array.from(first.children).slice(0,tpl.content.childElementCount);
+    tpl.innerHTML=after;
+    // If just the day divider changed, leave the actual bubble intact.
+    if (old.at(-1)?.isEqualNode(tpl.content.lastElementChild)) {
+      old.pop();
+      tpl.content.lastElementChild.remove();
+    }
+    const focus=old.some(el=>el.contains(document.activeElement));
+    old.forEach(el=>el.remove());
+    first.prepend(tpl.content);
+    if (focus) (first.querySelector('.g-bub') || first.querySelector('button'))?.focus({preventScroll:true});
+  }
+  function prependPage(box,count) {
+    if (!batches || box.__count!==S.msgs.length-count) return false;
+    const prior=box.querySelectorAll('.g-batch'), first=prior[0];
+    if (!first || first._start!==0 || prior[prior.length-1]._end!==box.__count) return false;
+    if (!olderCursor) box.querySelector('[data-g="earlier"]')?.remove();
+    if (!count) return true;
+    const prefix=document.createElement('template');
+    prefix.innerHTML=blocksHtml(count);
+    const fresh=Array.from(prefix.content.children);
+    joinPage(first,count);
+    for (const block of prior) spanBatch(block,block._start+count,block._end+count);
+    first.before(prefix.content);
+    fresh.forEach((el,i)=>watchBatch(el,i*25,Math.min(i*25+25,count)));
+    box.__count=S.msgs.length;
+    box.__messages=null;
+    // A quote's source may just have arrived. Only mounted names need
+    // updating, parked batches resolve them on demand.
+    const names=box.querySelectorAll('.g-msg .xq-who');
+    if (names.length) {
+      const sources=new Set(S.msgs.slice(0,count).map(m=>m.id));
+      for (const name of names) {
+        const q=msgById(name.closest('.g-msg').dataset.mid)?.meta?.quote;
+        if (q && sources.has(q.id)) name.textContent=quoteWho(q);
+      }
+    }
+    return true;
   }
   // 自動捲動交給 chat-scroll.js（送出跳到最新、停在最新就跟著、看舊訊息時「↓ N 則新訊息」、鍵盤與圖片載入後重新對齊）。
   // 以前用平滑捲動：串流時每來一則就重畫，還沒捲完就被當成「沒在底部」，之後都不跟了（12/8 內測）
@@ -916,21 +1018,21 @@
   function appendLine(m) {
     finishReveal();   // 下一則到了：上一則立刻補齊
     const box=$('#gmsgs'), end=box?.querySelector('#gtyping'), n=S.msgs.length;
-    if(!end||box.__count!==n-1||n===120||m.sender==='user'&&box.querySelector('.g-errw'))return repaintMsgs();
+    if(!end||box.__count!==n-1||(n===120&&!batches)||m.sender==='user'&&box.querySelector('.g-errw'))return repaintMsgs();
     const near=box.scrollHeight-box.scrollTop-box.clientHeight<160;
     const html=msgHtml(m,S.msgs[n-2]);
     if(follows(S.conv)&&joined(S.msgs[n-2],m))unlastRow(n-2);
-    if(n>=120&&batches) {
-      if((n-1)%25===0) {
-        end.insertAdjacentHTML('beforebegin','<div class="g-batch" style="display:' + batchFlow() + '" role="group" aria-label="訊息 '+n+'">'+html+'</div>');
+    if(batches) {
+      const last=end.previousElementSibling;
+      if(!last?.classList.contains('g-batch') || last._end!==n-1)return repaintMsgs();
+      if(last._end-last._start>=25) {
+        end.insertAdjacentHTML('beforebegin','<div class="g-batch" style="display:'+batchFlow()+'" role="group">'+html+'</div>');
         watchBatch(end.previousElementSibling,n-1);
       } else {
-        const last=end.previousElementSibling;
-        if(!last?.classList.contains('g-batch'))return repaintMsgs();
-        last.setAttribute('aria-label','訊息 '+(Math.floor((n-1)/25)*25+1)+' 至 '+n);
+        spanBatch(last,last._start,n);
         if(last.dataset.empty) {
           showBatch(last);
-          batches.unobserve(last);batches.observe(last);
+          recheck(last);
         } else last.insertAdjacentHTML('beforeend',html);
       }
     } else {
@@ -993,7 +1095,7 @@
       return;
     }
     box.__messages=null;
-    const block=batches && box.querySelectorAll('.g-batch')[Math.floor(i/25)];
+    const block=batchAt(box,i);
     // A parked batch will read the current rows when it returns.
     if (block?.dataset.empty) return;
     const old=(block||box).querySelector('.g-msg[data-mid="'+CSS.escape(prior.id)+'"]');
