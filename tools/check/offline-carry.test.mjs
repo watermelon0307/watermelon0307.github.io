@@ -69,18 +69,26 @@ try{
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
-  {
-    const path=join(temp,'index.app.css'), bytes=await readFile(path);
+  for(const name of ['index.app.css','os/chat-search-index.mjs']){
+    const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
     run([],/Optional offline assets changed/);
     run(['--write']);
     const after=rows(await read(),'PATCH_FILES','release patches');
-    assert.deepEqual(after,patches.map(row=>row[0]==='index.app.css'?[row[0],row[1],sha(edited)]:row));
+    assert.deepEqual(after,patches.map(row=>row[0]===name?[row[0],row[1],sha(edited)]:row));
     await writeFile(path,bytes);
     run(['--write']);
     assert.equal(await read(),source);
     console.log('✓ same-length shell edits refresh only their own digest');
+  }
+  {
+    const path=join(temp,'os/chat-search-worker.js'), bytes=await readFile(path);
+    await writeFile(path,Buffer.alloc(128*1024+1));
+    run(['--write'],/exceeds small shell limit/);
+    assert.equal(await read(),source);
+    await writeFile(path,bytes);
+    run();
   }
 
   {

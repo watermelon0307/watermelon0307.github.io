@@ -1,4 +1,4 @@
-// Only pin named, public, optional assets. No enumeration of a user's Cache Storage.
+// Only pin named, public assets. No enumeration of a user's Cache Storage.
 // Run from any directory with Node 22+. The default mode checks without writing.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
@@ -257,7 +257,7 @@ const scenePins=/^const OPENING_FILES = \[[^\n]*\];$/m;
 assert.match(layout,scenePins);
 // Incremental recovery is bounded to named, public files of the mandatory
 // shell. A new Pages deploy can change all ETags even for identical bytes.
-const patchPaths=[
+const largeShell=[
   'index.app.js', 'yw-sqlite.wasm', 'os/Home.dc.html',
   'os/Main.dc.html', 'index.app.css', 'warmth-os.js',
   'os/i18n.js', 'vendor/supabase-js.2.119.2.js', 'os/Settings.dc.html',
@@ -266,17 +266,74 @@ const patchPaths=[
   'os/chat-plus.js', 'os/chat-styles.js', 'os/mcp.js',
   'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css'
 ];
+// Small, mandatory, static code only. Keep this a positive list: adding a
+// new prefetch, feature flag or endpoint must not grant upgrade reuse.
+// offline-warm.test also checks every pin against both shell lists.
+const smallShell=[
+  'os/adapt/settings.js', 'os/adapters.js', 'os/agenda-availability.mjs', 'os/agenda-browser.mjs',
+  'os/agenda-export.mjs', 'os/agenda-holds.mjs', 'os/agenda-ics.mjs', 'os/agenda-import-panel.mjs',
+  'os/agenda-import.mjs', 'os/agenda-sheet.mjs', 'os/agenda-widget.js', 'os/agent-page.js',
+  'os/agent-settings.mjs', 'os/agent.css', 'os/ai.css', 'os/app-switcher.js', 'os/badge.js',
+  'os/bridge.css', 'os/call-pill.js', 'os/character-theme.css', 'os/character-theme.js',
+  'os/chat-agent.mjs', 'os/chat-clip.js', 'os/chat-cover.js', 'os/chat-err.css', 'os/chat-err.js',
+  'os/chat-glass.js', 'os/chat-hud-ui.js', 'os/chat-hud.css', 'os/chat-hud.js', 'os/chat-live.css',
+  'os/chat-live.js', 'os/chat-locale.css', 'os/chat-look.css', 'os/chat-look.js',
+  'os/chat-memfile.css', 'os/chat-memfile.js', 'os/chat-menu.css', 'os/chat-ops.css',
+  'os/chat-ops.js', 'os/chat-pics.css', 'os/chat-pics.js', 'os/chat-plus.css', 'os/chat-prose.js',
+  'os/chat-reveal.js', 'os/chat-scroll.js', 'os/chat-search-index.mjs', 'os/chat-search-worker.js',
+  'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-styles.css', 'os/chat-taisho.css',
+  'os/chat-taisho.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
+  'os/daybook.css', 'os/daybook.js', 'os/desk.js', 'os/desk/desk.css', 'os/desk/folders.mjs',
+  'os/desk/panel.mjs', 'os/desk/picker.mjs', 'os/device-page.js', 'os/device.css',
+  'os/dream-store.js', 'os/finder/catalog.mjs', 'os/finder/panel.mjs', 'os/finder/pinyin.mjs',
+  'os/finder/shortcuts.mjs', 'os/fluid-panel.css', 'os/fluid-panel.js', 'os/fluid.js',
+  'os/group-turns.mjs', 'os/home-chat.js', 'os/home-library.js', 'os/home-sticky.js', 'os/icons.js',
+  'os/ime/ime.js', 'os/island-skins.js', 'os/island.css', 'os/island.js', 'os/language-prefs.js',
+  'os/lib/dc-runtime.js', 'os/lib/react.production.min.js', 'os/link-api.js', 'os/link-guests.js',
+  'os/liquid-glass.css', 'os/liquid-glass.js', 'os/locate-panel.js', 'os/mcp-agent.js',
+  'os/me-avatar.js', 'os/me/desk.mjs', 'os/me/friends.mjs', 'os/me/hub.js', 'os/me/me.css',
+  'os/me/profile.mjs', 'os/me/text.js', 'os/moments-feed.js', 'os/moments-stories.js',
+  'os/music-mini.js', 'os/nocturne-widget.js', 'os/notes/book.mjs', 'os/notify-center.js',
+  'os/ost.js', 'os/phone-agent-page.js', 'os/phone-theme.css',
+  'os/recovery.css', 'os/recovery.js', 'os/remote-link.js', 'os/settings-hub.js',
+  'os/shared/markup.mjs', 'os/shared/widget-labels.mjs', 'os/skin/Device.css', 'os/skin/Home.css',
+  'os/skin/Main.css', 'os/skin/Settings.css', 'os/skin/aero.css', 'os/skin/kit.css',
+  'os/skin/motion.js', 'os/soul-day.css', 'os/soul-day.js', 'os/statusbar.js',
+  'os/sticker-names.mjs', 'os/tasks.js', 'os/todo-core.js', 'os/todo-editor.css', 'os/tone-text.js',
+  'os/universe.css', 'os/universe.js', 'os/voice-stream.js', 'os/wall-lib.js', 'os/warmth-agent.js',
+  'os/weather-bottle/home-widget.js', 'os/world-engine.js', 'vendor/fflate/fflate.umd.js',
+  'yw-chapters.js', 'yw-clip.js', 'yw-cloud-board-view.mjs', 'yw-cloud-boards.mjs',
+  'yw-cloud-choice.mjs', 'yw-cloud-library.mjs', 'yw-cloud-memory.mjs', 'yw-cloud-merge.mjs',
+  'yw-cloud-notes.mjs', 'yw-cloud-text.mjs', 'yw-cohab-api.js', 'yw-cohab-core.js',
+  'yw-composer.js', 'yw-cores.js', 'yw-device-android.js', 'yw-device-ios.js',
+  'yw-device-iphone.js', 'yw-device-web.js', 'yw-device.js', 'yw-events.js', 'yw-extensions.js',
+  'yw-files.js', 'yw-idn.js', 'yw-len.js', 'yw-living-soul.js', 'yw-locate.js', 'yw-lock.js',
+  'yw-memfile.js', 'yw-mind.js', 'yw-music-api.js', 'yw-native-runtime.js', 'yw-nl.js',
+  'yw-official.js', 'yw-percept-collect.js', 'yw-percept.js', 'yw-persona.js', 'yw-phone-tools.js',
+  'yw-quick-core.js', 'yw-quick.css', 'yw-quick.js', 'yw-ring.js', 'yw-save-worker.js', 'yw-sdk.js',
+  'yw-shadow.js', 'yw-stage.js', 'yw-taphone.js', 'yw-todo.js', 'yw-tone.js', 'yw-tutorial.js',
+  'yw-widgets.js'
+];
+assert.ok(largeShell.length<=24 && smallShell.length<=192,'Patch count exceeded');
+const small=new Set(smallShell);
+const patchPaths=[...largeShell,...smallShell];
 const patches=[];
-let patchBytes=0;
+let patchBytes=0, smallBytes=0;
 assert.equal(new Set(patchPaths).size,patchPaths.length);
 for(const path of patchPaths){
-  assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|css|html|wasm)$/);
+  assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css|html|wasm)$/);
   const content=await readFile(new URL(path,root));
   assert.ok(content.length>0&&content.length<=5*1024*1024,path);
+  if(small.has(path)){
+    assert.match(path,/\.(?:m?js|css)$/);
+    assert.ok(content.length<=128*1024,path+' exceeds small shell limit');
+    smallBytes+=content.length;
+  }
   patchBytes+=content.length;
   patches.push('  '+JSON.stringify([path,content.length,createHash('sha256').update(content).digest('hex')]));
 }
-assert.ok(patchBytes<=9*1024*1024&&patches.length<=24,'Patch budget exceeded');
+assert.ok(patchBytes-smallBytes<=9*1024*1024,'Large shell patch budget exceeded');
+assert.ok(smallBytes<=4864*1024,'Small shell patch budget exceeded');
 const patchStart='const PATCH_FILES = [\n',patchEnd=']; // release patches';
 assert.equal(layout.split(patchStart).length,2);
 assert.equal(layout.split(patchEnd).length,2);

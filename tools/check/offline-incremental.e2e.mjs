@@ -12,33 +12,19 @@ const worker=(await read('sw.js')).toString();
 const version=worker.match(/const VERSION = "([^"]+)"/)[1];
 const old='increment-before', oldShell='yw-shell-'+old, shell='yw-shell-'+version;
 const digest=data=>createHash('sha256').update(data).digest('hex');
-const tracked=[
-  "index.app.js",
-  "yw-sqlite.wasm",
-  "os/Home.dc.html",
-  "os/Main.dc.html",
-  "index.app.css",
-  "warmth-os.js",
-  "os/i18n.js",
-  "vendor/supabase-js.2.119.2.js",
-  "os/Settings.dc.html",
-  "os/bridge.js",
-  "yw-cloud-save.js",
-  "os/chat-menu.js",
-  "os/adapt/chat.js",
-  "os/lib/react-dom.production.min.js",
-  "os/phone-agent.js",
-  "os/chat-plus.js",
-  "os/chat-styles.js",
-  "os/mcp.js",
-  "warmth-os.css",
-  "os/vecmem.js"
-];
+const pins=JSON.parse(worker.split('const PATCH_FILES = ')[1].split('; // release patches')[0]);
+const tracked=pins.map(([path])=>path);
+assert.equal(new Set(tracked).size,tracked.length);
+for(const file of ['index.app.js','yw-sqlite.wasm','os/bridge.js','os/chat-search-worker.js',
+  'os/chat-search-index.mjs','os/tone-text.js','os/todo-editor.css','yw-tutorial.js']){
+  assert.ok(tracked.includes(file),file);
+}
 const fault=process.env.INCREMENT_CASE==='damaged';
 const mixed=fault||process.env.INCREMENT_CASE==='mixed';
 const invalid=new Set(mixed?[
   'index.app.js','index.app.css','yw-sqlite.wasm','os/Home.dc.html',
-  'warmth-os.css','warmth-os.js','os/chat-menu.js','os/bridge.js','os/i18n.js'
+  'warmth-os.css','warmth-os.js','os/chat-menu.js','os/bridge.js','os/i18n.js',
+  'os/chat-search-worker.js','os/chat-search-index.mjs','os/tone-text.js','os/todo-editor.css'
 ]:[]);
 const data=new Map(await Promise.all(tracked.map(async path=>[path,await read(path)])));
 const same=tracked.filter(path=>!invalid.has(path));
@@ -85,6 +71,10 @@ const {browser,page,context,base,srv}=await localBrowser(undefined,[],{
       if(path==='warmth-os.js')headers['Cache-Control']='no-cache, max-age=600';
       if(path==='warmth-os.css')headers['Content-Type']='text/html';
       if(path==='os/chat-menu.js')headers['Content-Range']='bytes 0-1/3';
+      if(path==='os/chat-search-worker.js'){body=Buffer.from(body);body[body.length-1]^=1;}
+      if(path==='os/chat-search-index.mjs')headers['Content-Type']='text/html';
+      if(path==='os/tone-text.js')headers['Cache-Control']='must-revalidate, max-age=600';
+      if(path==='os/todo-editor.css')headers.Vary='X-Profile';
     }
     if(phase==='damaged'&&path==='index.app.js'){
       body=Buffer.from(body);body[body.length-1]^=1;
@@ -131,10 +121,11 @@ try{
   await page.evaluate(async({oldShell,tracked,mixed})=>{
     const cache=await caches.open(oldShell);
     // Populate from the network before any fetch interception.
-    for(const path of ['index.html', ...tracked]){
+    const paths=['index.html',...tracked];
+    for(let i=0;i<paths.length;i+=6)await Promise.all(paths.slice(i,i+6).map(async path=>{
       const response=await fetch('/'+path+(mixed&&path==='os/Home.dc.html'?'?room=prior':''));
       await cache.put('/'+path,response);
-    }
+    }));
     await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
     await navigator.serviceWorker.ready;
   },{oldShell,tracked,mixed});
