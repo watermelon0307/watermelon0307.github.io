@@ -48,3 +48,19 @@ test('指定存錢罐的句子只填入原始金額，不能轉成收支', () =>
   assert.equal(entryIntent('從銀行轉帳 300 元到現金'),'review');
   assert.equal(entryIntent('筆記本 100 元'),'entry');
 });
+
+test('小金庫、期間記帳和薪資的本機問句，不把標題誤認為查詢條件', () => {
+  for(const text of ['芝芝，請問我的小金庫還剩多少？','我的小金库余额是多少？','小金庫還有多少錢']) {
+    assert.equal(walletQuestion(text),true,text);
+    assert.equal(question(text).intent,'assets');
+  }
+  for(const [text,period] of [['昨天有沒有記帳？','yesterday'],['我今天有沒有記帳','today'],['上個月有記帳嗎？','last'],['芝芝，這週有記帳嗎？','week']]){
+    assert.equal(walletQuestion(text),true,text);
+    assert.equal(question(text).period,period);
+    assert.equal(question(text).keyword,'');
+  }
+  for(const text of ['今天薪水多少','這個月薪資有多少','去年收入多少錢？']) assert.equal(walletQuestion(text),true,text);
+  assert.equal(question('小金庫這個月預算還剩多少？').intent,'budget');
+  for(const text of ['今天要教我記帳嗎','我今天會收到多少薪水','小金庫是什麼','一個小金庫大概要多少錢','今天想買一個小金庫花 250 元'])
+    assert.equal(walletQuestion(text),false,text);
+});

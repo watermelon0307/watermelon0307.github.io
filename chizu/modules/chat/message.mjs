@@ -3,14 +3,17 @@ import { html, rawHtml, useState, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { me } from '../../core/account.mjs';
-import { isOn, tools, PERMS, runTool, titleOf } from '../../core/registry.mjs';
+import { isOn, routeOf, tools, PERMS, titleOf } from '../../core/registry.mjs';
 import { areaOf } from '../../core/privacy.mjs';
+import { matchScope } from '../../ai/local-matches.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { fmtAgo, fmtDuration } from '../../core/time.mjs';
 import { CATEGORIES, PRIORITIES } from '../../core/kinds.mjs';
 import { speak, stopSpeak, speaking, canSpeak } from '../../core/speech.mjs';
 import { Art, Icon, IconBtn, Btn, Chip, Img, Spinner, Md, ObjRow, ObjChip, menu, toast, confirm, lightbox, copyText, cx } from '../../core/ui.mjs';
 
+import { current } from './session.mjs';
+import { loadCSS } from '../../core/ui/hooks.mjs';
 import { Preview } from './preview.mjs';
 import { fork, mark } from './history.mjs';
 import { openCapture } from '../../shell/capture.mjs';
@@ -62,8 +65,30 @@ function Grant({ p, s }) {
   const l = (p.areas || []).map(areaOf).filter(Boolean), names = l.map((a) => a.name).join('、'), secret = l.some((a) => a.secret);
   return html`<div class=${cx('ch-grant', p.done && 'is-done')}><header><${Icon} n=${p.done ? (p.answer === 'no' ? 'prohibit' : 'check') : l[0]?.icon || 'shield-check'} /><b>${p.done ? names : `讀取「${names}」？`}</b>${p.done && html`<span>${SAID[p.answer] || SAID.no}</span>`}</header>${!p.done && html`<p>${p.to ? `需要的內容會送到${p.to}` : '內容只在這台裝置上處理'}</p><footer><${Btn} size="s" onClick=${() => s.reply(p.id, 'no')}>不要</${Btn}>${!secret && html`<${Btn} size="s" onClick=${() => s.reply(p.id, 'always')}>一律允許</${Btn}>`}<${Btn} size="s" kind="primary" onClick=${() => s.reply(p.id, 'once')}>這次對話</${Btn}></footer>`}</div>`;
 }
-const TRY = ['明天下午三點和小安開會', '每週三晚上八點複習日文', '記下：週末想去看海', '這週哪裡有空兩小時', '今天有什麼事'];
-function Help({ s }) { return html`<div class="ch-help"><div class="cz-chips">${TRY.map((t) => html`<${Chip} key=${t} onClick=${() => s.send(t)}>${t}</${Chip}>`)}</div><${Btn} size="s" kind="plain" icon="plugs-connected" onClick=${() => go('#/ai/models')}>接上 AI 模型</${Btn}></div>`; }
+// 範例只查詢，不用範例文字建立安排。
+const TRY = ['今天有哪些待辦？', '明天下午有空嗎？', '最近有哪些筆記？'];
+function Help({ s }) {
+  return html`<div class="ch-help">
+    <div class="cz-chips">${TRY.map(t => html`<${Chip} key=${t} disabled=${s.busy.value} onClick=${() => s.send(t)}>${t}</${Chip}>`)}</div>
+    <${Btn} size="s" kind="plain" icon="plugs-connected" onClick=${() => go('#/ai/models')}>接上 AI 模型</${Btn}>
+  </div>`;
+}
+
+// 同一則訊息可能同時在分行整理或轉寫筆記。各自保留尚未送出的文字，不取用「＋」的草稿。
+const noteDrafts = new WeakMap();
+function KeepText({ m, text }) {
+  const [draft, set] = useState(() => noteDrafts.get(m));
+  if (!text?.trim() || !isOn('notes') || !tools.has('create_note')) return null;
+  const label = draft != null ? '繼續寫筆記' : m.role === 'user' ? '將這則訊息寫成筆記' : '存成筆記';
+  const onDraft = (v, done) => {
+    const next = done || !v || v === text ? undefined : v;
+    if (next == null) noteDrafts.delete(m);
+    else noteDrafts.set(m, next);
+    set(next);
+  };
+  return html`<${IconBtn} n="note-pencil" size="s" label=${label} on=${draft != null} onClick=${() =>
+    openCapture({ text:draft ?? text, as:'note', onDraft })} />`;
+}
 
 function Extract({ text, review }) {
   const [busy, setBusy] = useState(false);
@@ -104,6 +129,42 @@ function Arrange({ m }) {
     ${draft === m.text ? '分行整理' : '繼續整理'}
   </${Btn}>`;
 }
+// 舊訊息只存編號。切換角色後，原先和目前兩邊都同意才能顯示。
+function LocalMatches({ ids, who, session, tool }) {
+  const pane = usePane(), [more, expand] = useState(false), [busy, setBusy] = useState(false);
+  const notes = tool === 'list_notes';
+  const allowed = () => {
+    const actor = session?.persona?.value, original = matchScope(who || actor, session?.spaceId, tool, ids);
+    const now = actor && who && actor !== who ? matchScope(actor, session?.spaceId, tool, ids) : original;
+    return o => original && now && original(o) && (now === original || now(o));
+  };
+  const visible = ids.map(id => store.get(id)).filter(allowed());
+  const page = more ? visible : visible.slice(0,5);
+  const compare = async () => {
+    const owner = me.peek().id;
+    const valid = () => me.value.id === owner && current.value === session && isOn('notes') && page.every(allowed());
+    setBusy(true);
+    try {
+      const [{openRelated}] = await Promise.all([
+        import('../notes/related.mjs'), loadCSS(new URL('../notes/style.css',import.meta.url).href)
+      ]);
+      if (valid()) openRelated(page, o => pane.go(routeOf(o)), null, valid);
+      else toast('筆記權限已變動，請重新查詢');
+    } catch { toast('暫時無法開啟比對，請再試一次'); }
+    finally { setBusy(false); }
+  };
+  return html`<div class=${cx('ch-local-results', visible.length && 'is-list')}>
+    ${notes && visible.length > 0 && html`<header>
+      <span>${visible.length} 篇筆記</span>
+      ${page.length > 1 && html`<${Btn} size="s" icon="network" busy=${busy} onClick=${compare}>${page.length < visible.length ? `比對前 ${page.length} 篇` : '找共同點'}</${Btn}>`}
+    </header>`}
+    <div class="cz-list">${page.map(o => html`<${ObjRow} key=${o.id} id=${o.id} showKind=${!notes} />`)}</div>
+    ${visible.length > 5 && html`<${Btn} size="s" kind="plain" block aria-expanded=${more}
+      icon=${more ? 'chevron-up' : 'chevron-down'} onClick=${() => expand(!more)}>${more ? '收起' : '再看 ' + (visible.length - 5) + ' 篇'}</${Btn}>`}
+    ${visible.length < ids.length && html`<p class="ch-note">已隱藏目前不能讀取的項目。</p>`}
+  </div>`;
+}
+
 export function Message({ m, s, last }) {
   if (m.role === 'user') return html`<div class="ch-u" data-msg=${m.id}>${m.files?.map(f => html`<span class="cz-chip"><${Icon} n="file" />${f.name}</span>`)}${m.refs?.length ? html`<div class="cz-chips">${m.refs.map((r) => html`<${ObjChip} key=${r} id=${r} />`)}</div>` : null}${m.images?.length ? html`<div class="ch-imgs">${m.images.map((b, i) => html`<button type="button" key=${b} aria-label="看大圖" onClick=${() => lightbox(m.images.map((x) => ({ blobId: x })), i)}><${Img} id=${b} /></button>`)}</div>` : null}${m.text && rawHtml`<p>${m.text}</p>`}${!s.busy.value && html`<div class="ch-user-tools">
     ${s.save && !!m.images?.length && html`<${Btn} kind="plain" size="s" icon="scan" onClick=${async () => {
@@ -111,16 +172,16 @@ export function Message({ m, s, last }) {
       catch { toast('無法開啟圖片取字，請稍後再試。'); }
     }}>圖片取字</${Btn}>`}
     ${s.save && /[\r\n\u2028\u2029]/.test(m.text) && html`<${Arrange} m=${m} />`}
-    ${s.save && html`<${Extract} text=${m.text} review=${m.review} />`}
+    ${s.save && html`<${Extract} text=${m.text} review=${m.review} /><${KeepText} m=${m} text=${m.text} />`}
     ${s.save && html`<${IconBtn} n="git-branch" label="從這裡分支" size="s" onClick=${() => fork(s,m)} />`}
   </div>`}</div>`;
   const parts = useMemo(() => { const out = []; for (const p of m.parts) { const top = out.at(-1); if (p.t === 'step' && p.perm === 'read' && p.status === 'ok') { if (top?.t === 'reads') top.list.push(p); else out.push({ t: 'reads', id: p.id, list: [p] }); } else out.push(p); } return out; }, [m.parts]);
   const text = m.parts.filter((p) => p.t === 'text').map((p) => p.text).join('\n\n'), say = speaking.value?.id === m.id;
-  return html`<div data-msg=${m.id} class=${cx('ch-a', 'is-' + m.state)}>${parts.map((p) => (p.t === 'text' ? html`<${Md} key=${p.id} text=${p.text} live=${p.live} />` : p.t === 'reads' ? (p.list.length > 1 ? html`<${Reads} key=${p.id} list=${p.list} s=${s} />` : html`<${Step} key=${p.id} p=${p.list[0]} s=${s} said=${text} />`) : p.t === 'step' ? html`<${Step} key=${p.id} p=${p} s=${s} said=${text} />` : p.t === 'ask' ? html`<${Ask} key=${p.id} p=${p} s=${s} />` : p.t === 'grant' ? html`<${Grant} key=${p.id} p=${p} s=${s} />` : p.t === 'objects' ? html`<div key=${p.id} class="cz-list">${p.ids.map((i) => html`<${ObjRow} key=${i} id=${i} />`)}</div>` : p.t === 'help' ? html`<${Help} key=${p.id} s=${s} />` : html`<p key=${p.id} class="ch-note">${p.text}</p>`))}
+  return html`<div data-msg=${m.id} class=${cx('ch-a', 'is-' + m.state)}>${parts.map((p) => (p.t === 'text' ? html`<${Md} key=${p.id} text=${p.text} live=${p.live} />` : p.t === 'reads' ? (p.list.length > 1 ? html`<${Reads} key=${p.id} list=${p.list} s=${s} />` : html`<${Step} key=${p.id} p=${p.list[0]} s=${s} said=${text} />`) : p.t === 'step' ? html`<${Step} key=${p.id} p=${p} s=${s} said=${text} />` : p.t === 'ask' ? html`<${Ask} key=${p.id} p=${p} s=${s} />` : p.t === 'grant' ? html`<${Grant} key=${p.id} p=${p} s=${s} />` : p.t === 'objects' ? html`<${LocalMatches} key=${p.id} ids=${p.ids} tool=${p.tool} who=${m.who} session=${s} />` : p.t === 'help' ? html`<${Help} key=${p.id} s=${s} />` : html`<p key=${p.id} class="ch-note">${p.text}</p>`))}
     ${m.state === 'run' && !m.parts.some((p) => p.live || p.status === 'run' || p.status === 'ask' || ((p.t === 'ask' || p.t === 'grant') && !p.done)) && html`<p class="ch-wait" role="status"><${Art} scene="busy" size=${56} /><span>芝芝在想</span><${Spinner} size=${14} /></p>`}
     ${m.error && html`<div class="ch-err" role="alert"><${Art} scene="oops" size=${60} /><p>${m.error.message}</p>${{ login: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>看怎麼登入</${Btn}>`, quota: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>看額度與其他模型</${Btn}>`, none: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>接上模型</${Btn}>`, limit: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>調整上限</${Btn}>` }[m.error.code] || html`<${Btn} size="s" icon="arrow-clockwise" onClick=${() => s.retry()}>再試一次</${Btn}>`}</div>`}
     ${m.state === 'stopped' && html`<p class="ch-note">已停止。前面完成的步驟都有保留，可以個別復原。</p>`}
     ${m.sources?.length ? html`<div class="ch-src"><small>根據</small>${m.sources.slice(0, 6).map((x) => html`<${ObjChip} key=${x.id} id=${x.id} />`)}</div>` : null}
-    ${m.state !== 'run' && text && html`<footer class="ch-act">${s.save && html`<${Extract} text=${text}/><${IconBtn} n="bookmark" size="s" label="收藏回答" on=${!!m.saved} disabled=${s.busy.value} onClick=${() => mark(s,m)} /><${IconBtn} n="git-branch" size="s" label="從這裡分支" disabled=${s.busy.value} onClick=${() => fork(s,m)} />`}<${IconBtn} n="copy" size="s" label="複製" onClick=${async () => (await copyText(text)) && toast('已複製')} />${canSpeak() && html`<${IconBtn} n=${say ? 'stop' : 'speaker-high'} size="s" label=${say ? '停止朗讀' : '唸出來'} on=${say} onClick=${() => (say ? stopSpeak() : speak(text.replace(/[*_`#>|]|\[\[|\]\]/g, ''), { id: m.id }).catch((e) => toast(e.message, { tone: 'bad' })))} />`}${tools.has('create_note') && html`<${IconBtn} n="note-pencil" size="s" label="存成筆記" onClick=${async () => { const r = await runTool('create_note', { title: text.replace(/[#*]/g, '').trim().split('\n')[0].slice(0, 30), markdown: text }, { source: 'user' }); toast('已存成筆記', { action: { label: '打開', run: () => go(r.open || '#/notes') } }); }} />`}${last && html`<${IconBtn} n="arrow-clockwise" size="s" label="重新回答" onClick=${() => s.retry()} />`}<small title=${m.usage ? `輸入 ${m.usage.in}、輸出 ${m.usage.out} tokens` : ''}>${m.via?.name || ''}・${fmtAgo(m.at)}</small></footer>`}</div>`;
+    ${m.state !== 'run' && text && html`<footer class="ch-act">${s.save && html`<${Extract} text=${text}/><${IconBtn} n="bookmark" size="s" label="收藏回答" on=${!!m.saved} disabled=${s.busy.value} onClick=${() => mark(s,m)} /><${IconBtn} n="git-branch" size="s" label="從這裡分支" disabled=${s.busy.value} onClick=${() => fork(s,m)} />`}<${IconBtn} n="copy" size="s" label="複製" onClick=${async () => (await copyText(text)) && toast('已複製')} />${canSpeak() && html`<${IconBtn} n=${say ? 'stop' : 'speaker-high'} size="s" label=${say ? '停止朗讀' : '唸出來'} on=${say} onClick=${() => (say ? stopSpeak() : speak(text.replace(/[*_`#>|]|\[\[|\]\]/g, ''), { id: m.id }).catch((e) => toast(e.message, { tone: 'bad' })))} />`}${s.save && html`<${KeepText} m=${m} text=${text} />`}${last && html`<${IconBtn} n="arrow-clockwise" size="s" label="重新回答" onClick=${() => s.retry()} />`}<small title=${m.usage ? `輸入 ${m.usage.in}、輸出 ${m.usage.out} tokens` : ''}>${m.via?.name || ''}・${fmtAgo(m.at)}</small></footer>`}</div>`;
 }
 export { titleOf };

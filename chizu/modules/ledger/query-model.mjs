@@ -56,7 +56,8 @@ export function infer(q,from,to,source){
   const acc=named(source.accounts,'帳戶',text,rest);
   if(acc&&!typed(text,'帳戶'))rest=omitName(rest,acc.title);
   // 已配對退款保留原支出的分類。只有明確指定「退款」分類時才查舊收入分類。
-  const cat=named(source.cats.filter(c=>c.id!=='refund'||typed(text,'分類')),'分類',text,rest);
+  const cat=named(source.cats.filter(c=>c.id!=='refund'||typed(text,'分類')),'分類',text,rest)
+    || (/薪水|薪資|月薪/.test(rest) && source.cats.find(c=>c.id==='pay'&&c.type==='in'));
   // 有金額條件的查帳只使用帳本主幣別，避免混淆原幣與換算後的金額。
   const limits=amountRule(rest);
   if((limits.min!=null||limits.max!=null)&&
@@ -71,7 +72,7 @@ export function infer(q,from,to,source){
   if (!term && limits.min != null && limits.min === limits.max && /[0-9]\s*(元|塊|块)/.test(word)) word='';
   if(!term&&(word===cat?.title||word===shop))word='';
   if(!word&&!acc&&!cat&&!namedBook&&!shop&&!tag&&!type&&limits.min==null&&limits.max==null&&
-    !/花|支出|開銷|收[入支]|消費|報[表告]|[週周月日年]報|統計|帳[本目]|明細|結餘|所有|月份|按[日月週周]|趨勢|半年|近(?:七|\d+|三十)天|商家|店家|支付|付款/.test(text))word=text;
+    !/花|支出|開銷|收[入支]|消費|報[表告]|[週周月日年]報|統計|帳[本目]|記帳|明細|結餘|所有|月份|按[日月週周]|趨勢|半年|近(?:七|\d+|三十)天|商家|店家|支付|付款/.test(text))word=text;
   return {from,to,book:namedBook?.id||'',account:acc?.id||'',category:cat?.id||'',type,word:word||'',shop:shop||'',tag:tag||'',...limits};
 }
 export function validateQuery(filter,source=choices()){

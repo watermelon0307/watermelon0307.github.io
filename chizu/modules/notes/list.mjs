@@ -82,10 +82,26 @@ function Views({ list, open }) {
 }
 
 // ── 選了好幾篇 ──
-function Bulk({ sel, done }) {
-  const ids = [...sel], n = ids.length, act = (fn) => { fn(); done(); }, merge = async () => { const v = await prompt({ title: `把 ${n} 篇合成一篇`, text: '照清單的順序接起來，原本的移到垃圾桶。', value: nameOf(store.peek(ids[0])), ok: '合成一篇' }); if (v == null) return; const x = mergeNotes(ids, v.trim()); done(); toast(x ? `合成「${nameOf(x)}」` : '上鎖的筆記要先打開才能合併', { undo: !!x }); };
+async function suggest(notes, open, done) {
+  try { (await import('./related.mjs')).openRelated(notes, open, done); }
+  catch { toast('無法載入筆記比對，請稍後再試', { tone: 'bad' }); }
+}
+function Bulk({ sel, done, related, list }) {
+  const ids = [...sel], n = ids.length, act = (fn) => { fn(); done(); };
+  const merge = async () => {
+    const chosen = list.filter(o => sel.has(o.id));
+    if (chosen.length !== n || chosen.some(o => o.secret || o.locked || o.deletedAt))
+      return toast('請先移除上鎖、唯讀或已刪除的筆記');
+    const title = await prompt({ title:`把 ${n} 篇合成一篇`, text:'照清單的順序接起來，原稿會移到垃圾桶。', value:nameOf(chosen[0]), ok:'合成一篇' });
+    if (title == null) return;
+    if (chosen.some(o => store.peek(o.id) !== o)) return toast('筆記已變動，請重新確認');
+    const merged = mergeNotes(chosen.map(o => o.id), title.trim());
+    if (!merged) return toast('無法合併這批筆記，原稿已保留');
+    done();
+    toast(`合成「${nameOf(merged)}」`, { undo:true });
+  };
   const tag = (e) => menu(e.currentTarget, [...tagsOf.peek().slice(0, 14).map(([t]) => ({ label: t, icon: 'hash', run: () => act(() => { store.tx(`加上 #${t}`, () => ids.forEach((i) => store.update(i, { tags: [...new Set([...(store.peek(i).tags || []), t])] }, { keepTime: true }))); toast(`加上 #${t}`, { undo: true }); }) })), '-', { label: '新的標籤', icon: 'plus', run: async () => { const t = (await prompt({ title: '新的標籤', placeholder: '不用打 #' }))?.trim().replace(/^#/, ''); if (t) act(() => store.tx(`加上 #${t}`, () => ids.forEach((i) => store.update(i, { tags: [...new Set([...(store.peek(i).tags || []), t])] }, { keepTime: true })))); } }]);
-  return html`<div class="nt-bulk"><b>${n ? `選了 ${n} 篇` : '點要選的筆記'}</b><span class="sp" /><${IconBtn} n="folder-input" label="放進資料夾" disabled=${!n} onClick=${(e) => menu(e.currentTarget, folderItems(ids, undefined).map((x) => (x.run ? { ...x, run: () => { x.run(); done(); } } : x)))} /><${IconBtn} n="tag" label="加標籤" disabled=${!n} onClick=${tag} /><${IconBtn} n="combine" label="合成一篇" disabled=${n < 2} onClick=${merge} /><${IconBtn} n="download" label="匯出" disabled=${!n} onClick=${() => openExport(ids, '筆記')} /><${IconBtn} n="trash" label="刪除" disabled=${!n} onClick=${() => act(() => trash(ids))} /><${Btn} size="s" kind="plain" onClick=${done}>結束選取</${Btn}></div>`;
+  return html`<div class="nt-bulk"><b>${n ? `選了 ${n} 篇` : '點要選的筆記'}</b><span class="sp" /><${IconBtn} n="folder-input" label="放進資料夾" disabled=${!n} onClick=${(e) => menu(e.currentTarget, folderItems(ids, undefined).map((x) => (x.run ? { ...x, run: () => { x.run(); done(); } } : x)))} /><${IconBtn} n="tag" label="加標籤" disabled=${!n} onClick=${tag} /><${IconBtn} n="network" label="找出相關筆記" disabled=${n < 2} onClick=${related} /><${IconBtn} n="combine" label="合成一篇" disabled=${n < 2} onClick=${merge} /><${IconBtn} n="download" label="匯出" disabled=${!n} onClick=${() => openExport(ids, '筆記')} /><${IconBtn} n="trash" label="刪除" disabled=${!n} onClick=${() => act(() => trash(ids))} /><${Btn} size="s" kind="plain" onClick=${done}>結束選取</${Btn}></div>`;
 }
 
 // 上下鍵走動、Enter 打開、N 新的一篇、X 選取、Delete 刪除
@@ -126,9 +142,16 @@ export function ListPage({ scope, id, open, add, addMenu, tabs, end, side }) {
   const choose = (x, range) => setSel((s) => { const m = new Set(s || []); if (range && last.current) { const a = ids.indexOf(last.current), b = ids.indexOf(x); if (a >= 0 && b >= 0) for (const k of ids.slice(Math.min(a, b), Math.max(a, b) + 1)) m.add(k); } else if (m.has(x)) m.delete(x); else m.add(x); last.current = x; return m.size ? m : null; });
   useKeys({ root, ids, id, choose, sel, setSel, add, find: () => field.current?.focus() });
   const groups = found || sort === 'title' || key === 'daily' ? [{ items: shown }] : groupByDay(shown, sort), row = (o) => html`<${Row} key=${o.id} o=${o} on=${o.id === id} open=${open} sel=${sel} choose=${choose} sort=${sort} q=${found && dq} hit=${hits?.get(o.id)} showFolder=${!key.startsWith('f:') && pane.size !== 'wide'} plain=${key === 'daily'} />`;
-  const more = () => [{ label: '看法', icon: 'layout-grid', sub: LOOKS.map((l) => ({ label: l.label, icon: l.icon, checked: l.v === look, run: () => settings.set('notes.look', l.v) })) }, { label: '排列', icon: 'arrow-up-down', sub: SORTS.map(([v, label]) => ({ label, checked: v === sort, run: () => settings.set('notes.sort', v) })) }, { label: '選取多篇', icon: 'square-check', disabled: !list.length, run: () => setSel(new Set()) }, '-', ...(scope.menu?.() || []), { label: '匯入檔案', icon: 'file-up', run: async () => (await import('./files.mjs')).openImport() }, { label: key === 'all' ? '全部匯出' : '匯出這一類', icon: 'download', disabled: !base.length, run: () => openExport(base.map((x) => x.id), scope.name) }];
+  const ready = q.trim() === dq && (!dq || found);
+  const related = () => {
+    // 清單可見或使用者明確選取的部分才會交給比對。搜尋尚未完成時不可退回整份清單。
+    if (!ready) return;
+    const notes = sel ? list.filter(n => sel.has(n.id)) : list;
+    return suggest(notes, open, () => setSel(null));
+  };
+  const more = () => [{ label: '看法', icon: 'layout-grid', sub: LOOKS.map((l) => ({ label: l.label, icon: l.icon, checked: l.v === look, run: () => settings.set('notes.look', l.v) })) }, { label: '排列', icon: 'arrow-up-down', sub: SORTS.map(([v, label]) => ({ label, checked: v === sort, run: () => settings.set('notes.sort', v) })) }, { label: '選取多篇', icon: 'square-check', disabled: !list.length, run: () => setSel(new Set()) }, { label: '找出相關筆記', icon: 'network', disabled: !ready || (sel ? sel.size : list.length) < 2, run: related }, '-', ...(scope.menu?.() || []), { label: '匯入檔案', icon: 'file-up', run: async () => (await import('./files.mjs')).openImport() }, { label: key === 'all' ? '全部匯出' : '匯出這一類', icon: 'download', disabled: !base.length, run: () => openExport(base.map((x) => x.id), scope.name) }];
   const plus = html`<span class="nt-plus"><${IconBtn} n="plus" label="新的筆記" onClick=${() => add()} /><${IconBtn} n="chevron-down" size="s" label="想記什麼" onClick=${(e) => addMenu(e.currentTarget)} /></span>`, wide = look !== 'list', body = dq && !found ? html`<${Skeleton} />` : !list.length ? html`<${None} scope=${scope} q=${dq} found=${found} add=${(x) => { setQ(''); add(x); }} />` : look === 'cards' ? html`<${Cards} list=${[...pins, ...rest]} open=${open} sel=${sel} choose=${choose} />` : look === 'table' ? html`<${Views} list=${list} open=${open} />` : html`${pins.length > 0 && html`<section class="nt-g"><h2>釘選</h2>${pins.map(row)}</section>`}${groups.map((g, i) => html`<section class="nt-g" key=${g.name || i}>${g.name && html`<h2>${g.name}</h2>`}${g.items.map(row)}</section>`)}${mark}`;
-  return html`<${Page} class=${cx('nt', wide && 'is-look', side && 'is-side')} wide=${wide} title=${scope.name} note=${scope.note || (key !== 'all' && key !== 'memo' && base.length ? `${base.length}` : undefined)} end=${end} tabs=${tabs} actions=${plus} more=${more} foot=${sel && html`<${Bulk} sel=${sel} done=${() => setSel(null)} />`}>
+  return html`<${Page} class=${cx('nt', wide && 'is-look', side && 'is-side')} wide=${wide} title=${scope.name} note=${scope.note || (key !== 'all' && key !== 'memo' && base.length ? `${base.length}` : undefined)} end=${end} tabs=${tabs} actions=${plus} more=${more} foot=${sel && html`<${Bulk} sel=${sel} list=${pins.length ? [...pins, ...rest] : list} related=${related} done=${() => setSel(null)} />`}>
     <div ref=${root} class="nt-list">${key==='memo'&&html`<${QuickMemo}/>`}${key === 'daily' && html`<${Days} open=${open} id=${id} />`}${(base.length > 5 || q) && look !== 'table' && html`<${Search} inputRef=${field} class="nt-find" value=${q} onInput=${setQ} placeholder=${key === 'all' ? '搜尋筆記' : `在「${scope.name}」裡找`} />`}${body}</div></${Page}>`;
 }
 function None({ scope, q, found, add }) {

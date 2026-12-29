@@ -12,8 +12,8 @@ import { mdToBlocks, blocksToMd } from '../../fmt/md.mjs';
 import { textOf, nameOf, setBlocks, renameLinks, makeNote, tagsOf, looseTodos, todosToTasks } from './data.mjs';
 
 const list = (s) => s.split('\n').map((x) => x.replace(/^\s*(?:[-*•・]|\d+[.、)])\s*/, '').trim()).filter(Boolean), ZH = '使用台灣的繁體中文，除非原文是別種語言。只輸出結果，不要前言。';
-export async function summaryOf(text, { title = '', count = 5, signal } = {}) {
-  if (aiReady('write', 'know')) { try { const t = await complete({ area: 'know', prompt: `整理這篇筆記最重要的 ${count} 點，一行一點，每點一句完整的話，不要編造。\n\n${wrapData(title || '筆記', text.slice(0, 60000))}`, system: ZH, use: 'write', signal }); const points = list(t).slice(0, count + 2); if (points.length) return { points, by: 'model' }; } catch (e) { if (e.name === 'AbortError') throw e; } }
+export async function summaryOf(text, { title = '', count = 5, signal, local = false } = {}) {
+  if (!local && aiReady('write', 'know')) { try { const t = await complete({ area: 'know', prompt: `整理這篇筆記最重要的 ${count} 點，一行一點，每點一句完整的話，不要編造。\n\n${wrapData(title || '筆記', text.slice(0, 60000))}`, system: ZH, use: 'write', signal }); const points = list(t).slice(0, count + 2); if (points.length) return { points, by: 'model' }; } catch (e) { if (e.name === 'AbortError') throw e; } }
   const { summarize } = await import('../../text/summary.mjs'), r = summarize(text, { mode: 'points', max: count }); return { points: r.points, by: 'local', reason: r.reason };
 }
 async function titlesOf(text) {

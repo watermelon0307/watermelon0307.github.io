@@ -1,7 +1,7 @@
 // 規則查詢只負責選擇資料，不會觸發記帳或改分類。
 import {samePaper} from './paper-bill.mjs';
 import {monthHint} from './phrase.mjs';
-import {queryText,clause} from './query-language.mjs';
+import {queryText,clause,entriesQuestion,vaultQuestion} from './query-language.mjs';
 
 export const examples=[
   '我這個月花了多少錢？','上個月買了哪些衣服？','我一年花了多少 AI 費用？','這瓶精華上次買多少錢？',
@@ -60,7 +60,7 @@ export function question(input) {
     /未確認|待確認|待核對|待确认|待核对/.test(text)?'pending':
     /現金流|现金流|預估餘額|预计余额|未來.*餘額|未来.*余额/.test(text)?'forecast':
     /信用卡.*(帳單|账单|待還|待还|繳款|還款|还款|未出帳|未出账)|待繳卡費|卡費.*(繳|多少)/.test(text)?'credit':
-    /淨資產|總資產|帳戶餘額|銀行.*餘額|我的資產|总资产|净资产|账户余额/.test(text)?'assets':
+    /淨資產|總資產|帳戶餘額|銀行.*餘額|我的資產|总资产|净资产|账户余额/.test(text)||vaultQuestion(text)?'assets':
     /待繳|待缴|待支付款項|即將到期.*帳單|即將繳費|要繳.*(錢|費|帳單)|繳費日|生活繳費/.test(text)?'bills':
     /優惠券|优惠券|折價券/.test(text)?'coupon':
     /退款.*(沒|待|處理|收到)|(?:沒|待|未).*退款/.test(text)?'refund':
@@ -90,7 +90,7 @@ export function question(input) {
   const by=text.match(/(?:按|每|依|逐|以)\s*(商家|店家|商店|付款方式|支付方式|帳戶|分類|月|天|日|週|周)/)?.[1];
   const dimension=by?(/商家|店家|商店/.test(by)?'shop':/付款|支付|帳戶/.test(by)?'account':/週|周/.test(by)?'week':by==='月'?'month':/天|日/.test(by)?'date':'category'):/商家|店家|商店/.test(text)?'shop':/付款|支付|帳戶/.test(text)?'account':/每[週周]|按[週周]|逐[週周]/.test(text)?'week':/每月|按月|逐月/.test(text)?'month':/每天|每日|按日|逐日/.test(text)?'date':'category';
   const keyword=quoted||text.replace(/(幫我|請|我的?|查詢?|這[瓶件本台張顆部個]|上一次買|上次買|之前買|買過|購買|歷史價格|價格|當時|多少錢?|花了|花費|了嗎|的|是|元|[？?，, ])/g,'').trim();
-  const match=text.match(/(?:買了?哪些|買了?什麼|買過哪些|有沒有買|搜尋|查找|關鍵字|有沒有|查一下)\s*(.+)$/);
+  const match=!entriesQuestion(text)&&text.match(/(?:買了?哪些|買了?什麼|買過哪些|有沒有買|搜尋|查找|關鍵字|有沒有|查一下)\s*(.+)$/);
   return {text:full,clause:text,intent,period,year,month:ym?+ym[2]:null,dimension,
     ...(intent==='usage'&&{usage}),...(intent==='watch'&&{watch}),keyword:intent==='usage'?usage.keyword:intent==='watch'?watch.keyword:intent==='price'?keyword:match?.[1]?.trim()||''};
 }

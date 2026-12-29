@@ -73,6 +73,28 @@ await withBrowser(async({open,url})=>{
   await expectEmpty();
   assert.equal(new URL(p.url()).hash,'#/chat');
   assert.equal(await p.evaluate(async()=>(await import('/chizu/core/store.mjs')).store.count('expense')),0);
+  // 真實的兩個瀏覽器分頁交錯寫入。切換遮蔽不用等輸入緩衝時間，也不能丟失另一頁正在打的文字。
+  const other=await wallet.evaluateHandle(async()=>(await import('/chizu/core/settings.mjs')).settings);
+  const ready=([s,on,t])=>!!s.peek('ledger.veil')===on&&s.peek('cap.draft')===t;
+  for(const [i,on] of [true,false,true,false].entries()){
+    const t='臨時草稿 '+i;
+    const [,disk]=await Promise.all([
+      prefs.evaluate((s,t)=>s.set('cap.draft',t),t),
+      other.evaluate((s,on)=>{
+        s.set('ledger.veil',on||undefined);
+        return !!JSON.parse(localStorage.getItem('chizu.settings'))['ledger.veil'];
+      },on)
+    ]);
+    assert.equal(disk,on);
+    await Promise.all([p.waitForFunction(ready,[prefs,on,t]),wallet.waitForFunction(ready,[other,on,t])]);
+    for (const page of [p,wallet]) {
+      const data=await page.evaluate(()=>JSON.parse(localStorage.getItem('chizu.settings')));
+      assert.equal(data['cap.draft'],t);
+      assert.equal(!!data['ledger.veil'],on);
+    }
+  }
+  await other.dispose();
+  console.log('✓ 兩頁交錯寫入草稿與金額遮蔽，四次切換都立即寫入並同步');
   await prefs.dispose();
   assert.deepEqual(p.errors,[]);
   console.log('✓ 跨分頁遮蔽同步收起聊天、電子收據、付款通知與交易預覽，重新顯示或啟用後不會恢復或入帳');

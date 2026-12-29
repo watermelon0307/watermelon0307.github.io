@@ -4,7 +4,7 @@ import { signal } from '../../core/lib.mjs';
 import { shortId } from '../../core/id.mjs';
 import { nowISO } from '../../core/time.mjs';
 import { store } from '../../core/store.mjs';
-import { settings } from '../../core/settings.mjs';
+import { settings, mergeSetting } from '../../core/settings.mjs';
 import { me } from '../../core/account.mjs';
 
 const empty = () => ({ text: '', imgs: [], docs: [], refs: [] });
@@ -56,28 +56,27 @@ function storedRows(data) {
   return rows;
 }
 
-function saveRows(rows) {
+function packRows(rows) {
   const items = [], cleared = [];
   for (const row of rows.values()) {
     if (row.text) items.push(row);
     else cleared.push({ id: row.id, version: versionOf(row) });
   }
-  seen = items.length || cleared.length ? { items, last, cleared: cleared.slice(-CLEAR_LIMIT) } : undefined;
+  return items.length || cleared.length ? { items, last, cleared: cleared.slice(-CLEAR_LIMIT) } : undefined;
+}
+function saveRows(rows) {
+  seen = packRows(rows);
   settings.set('ai.draft', seen);
 }
 
-// 瀏覽器會先把另一頁的設定套用進 settings。同步歷史清單，不把他頁輸入插進正在編輯的欄位。
-function syncTabs(event) {
-  const saved = settings.peek('ai.draft');
+// 收到別頁更新或準備寫入前先合併清單。正在編輯的欄位不插入別頁輸入。
+function syncTabs(saved, priorValue, pending) {
   if (!loaded || saved === seen || owner !== me.peek().id) return;
+  if (pending && !Array.isArray(saved?.items)) return;
   const incoming = storedRows(saved), previous = storedRows(seen);
   const tracked = Array.isArray(saved?.cleared);
   // 舊版的清空沒有版本。只對這類資料比對儲存事件的前一份快照。
-  let before;
-  if (!tracked) {
-    try { before = storedRows(JSON.parse(event.oldValue || '{}')?.['ai.draft']); } catch { /* 沿用收到的資料 */ }
-  }
-  seen = saved;
+  const before = tracked ? null : storedRows(priorValue);
   let changed = false, merge = false;
   for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
     const row = incoming.get(id), prior = previous.get(id);
@@ -110,9 +109,12 @@ function syncTabs(event) {
     } else if (row?.text) records.set(id, make(id, row));
   }
   if (changed) touched();
-  if (merge) saveRows(incoming);
+  // 切換對話即使沒有改字也會更新 last。合併磁碟上的舊清單不能讓重新整理回到另一篇。
+  if (pending && last !== saved?.last) merge = true;
+  seen = merge ? packRows(incoming) : saved;
+  return { value:seen, changed:merge };
 }
-if (typeof addEventListener === 'function') addEventListener('storage', syncTabs);
+mergeSetting('ai.draft', syncTabs);
 
 // 每次只改指定的草稿。另一個分頁新增的紀錄不因這一頁的快照較舊而消失。
 function persist(ids = []) {
