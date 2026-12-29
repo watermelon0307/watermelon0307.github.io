@@ -145,6 +145,10 @@ try {
   const retired=await doc.evaluate(d=>[d.body.classList.contains('st-reconnect'),!!d.querySelector('#stroot'),
     d.body.innerText.includes('90,127'),d.defaultView.__st.S.coins])
   assert.deepEqual(retired,[true,false,false,null])
+  assert.deepEqual(await doc.evaluate(d=>[
+    d.defaultView.WOS.openTabLink('#wallet'),d.documentElement.dataset.wosRetry,
+    d.defaultView.__st.S.tab,d.defaultView.__st.S.coins
+  ]),[false,'adapter','',null])
   await doc.dispose()
   assert.equal(await page.evaluate(()=>window.operations),0)
   assert.deepEqual(errors,[])

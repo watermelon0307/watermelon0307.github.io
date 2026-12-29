@@ -1530,10 +1530,28 @@
     const timer = setTimeout(finish, 260);
     closing.set(w, finish);
   }
+  // Only an opted-in app can accept an explicit tab link without
+  // replacing its document. Never forward queries or cross-identity data.
+  function routeTab(w, url) {
+    if (!url || !w?.ready || w.unloaded || needsRetry(w)) return false;
+    try {
+      const frame=w.frame.contentWindow, app=frame.WOS;
+      if (app?.page!==w.page || typeof app.openTabLink!=="function" || app.isCurrentProfile?.()===false) return false;
+      const next=new URL(url, OS_BASE), current=new URL(frame.location.href);
+      if (!next.hash || next.search || current.search || next.origin!==location.origin ||
+          current.origin!==next.origin || current.pathname!==next.pathname ||
+          app.openTabLink(next.hash)!==true) return false;
+      w.url=next.href;
+      return true;
+    } catch { return false; }
+  }
+  function reusableLink(w,url) {
+    return !url || routeTab(w,url) || w.url===url;
+  }
   function unpark(page, url) {
     for (const [pending, finish] of closing) {
       if (pending.page !== page) continue;
-      if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && !needsRetry(pending) && (!url || pending.url===url)) {
+      if (pending.ready && !pending.unloaded && !NO_WARM.has(page) && !needsRetry(pending) && reusableLink(pending,url)) {
         const resumed=finish(true);
         if (resumed) return revisited(resumed);
       } else finish();
@@ -1542,7 +1560,7 @@
     if (!w) return null;
     warm.delete(page);
     clearTimeout(w.warmT);
-    if (w.unloaded || needsRetry(w) || (url && w.url !== url)) { removeWin(w); return null; }
+    if (w.unloaded || needsRetry(w) || !reusableLink(w,url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
     if (w.page === "Main") w.el.inert = false;
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
@@ -3217,7 +3235,14 @@
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts)); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu" || page === "Bluu") into = new URL(url, OS_BASE).hash;
-    if (page === "Store" && /#(?:usage|wallet-chat-bill|member|topup|code|mine)$/.test(url)) into = new URL(url, OS_BASE).hash;
+    // Match the standalone Wallet.dc.html redirect before checking the
+    // existing windows. The local life wallet is a separate app.
+    if (page === "Wallet") {
+      const local=/local/.test(new URL(url,OS_BASE).hash);
+      page=local?"Pay":"Store";
+      url=urlOf(page)+(local?"":"#wallet");
+    }
+    if (page === "Store" && /#(?:usage|wallet|wallet-chat-bill|member|topup|code|mine)$/.test(url)) into = new URL(url, OS_BASE).hash;
     if ((page === "Album" && /#photo=/.test(url)) || (page === "Paint" && /#work=/.test(url)) || page === "MyApp") into = new URL(url, OS_BASE).hash;   // 作品集點回原件
     if (Object.hasOwn(MERGED,page)) {
       const [to, hash] = MERGED[page], u = new URL(url, OS_BASE);
@@ -3236,6 +3261,10 @@
       return true;
     }
     const idx = wins.findIndex((w) => w.page === page);
+    if (idx>=0 && into && routeTab(wins[idx],url)) {
+      if (idx<wins.length-1) popTo(idx);
+      return true;
+    }
     if (idx >= 0 && idx < wins.length - 1) {
       const target = wins[idx];
       if (into) try {

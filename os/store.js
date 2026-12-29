@@ -16,6 +16,9 @@
     retry.type='button';
     retry.textContent='重新載入錢包';
     retry.addEventListener('click',()=>location.reload());
+    // Account retirement is terminal for this document. The shell must
+    // discard the retired frame on close, even if it was already parked.
+    document.documentElement.dataset.wosRetry='adapter';
     document.body.classList.add('st-reconnect');
     document.body.replaceChildren(note,retry);
   }
@@ -1697,6 +1700,25 @@
   if (codeHash) { if (S.tab !== 'topup') setTab('topup'); setTimeout(function () { codeSheet(codeHash[1] || ''); }, 260); }
   if (/qpack/.test(location.hash)) setTimeout(function () { var t = document.getElementById('qpack'); if (t) view.scrollTo({ top: t.offsetTop - 10 }); }, 120);
   // 聊天「我」與右上角的餘額共用同一個錢包，包括已經在背景的錢包。
+  const tabLinks={'#member':'member','#topup':'topup','#wallet':'topup','#mine':'me'};
+  function selectLinkTab(spot) {
+    if (!sheetWrap.hidden) closeSheet();
+    if (S.tab !== spot) setTab(spot);
+    view.scrollTop=0;
+  }
+  // A saved window can already be at this hash while the reader has
+  // manually selected another tab. Handle an explicit link just once.
+  // Purchases, code sheets and private bill links keep their own checks.
+  W.openTabLink = function(hash) {
+    if (!currentOwner() || W.nested || !Object.hasOwn(tabLinks,hash)) return false;
+    if (location.hash!==hash) {
+      const next=new URL(location.href);
+      next.hash=hash;
+      history.replaceState(history.state,'',next.href);
+    }
+    selectLinkTab(tabLinks[hash]);
+    return true;
+  };
   function toCenter() {
     let target;
     try {
@@ -1707,11 +1729,9 @@
     } catch { /* 仍可用網址指定 */ }
     if (W.isCurrentProfile?.() === false) return;
     // 「我的」連過來的：錢包已經開著（收在背景）時也要換到那一頁
-    const spot = !target && { '#member':'member', '#topup':'topup', '#code':'topup', '#mine':'me' }[location.hash];
+    const spot = !target && (location.hash==='#code' ? 'topup' : tabLinks[location.hash]);
     if (spot) {
-      if (!sheetWrap.hidden) closeSheet();
-      if (S.tab !== spot) setTab(spot);
-      view.scrollTop = 0;
+      selectLinkTab(spot);
       if (location.hash === '#code' && opened) setTimeout(() => codeSheet(''), 260);
       return;
     }
