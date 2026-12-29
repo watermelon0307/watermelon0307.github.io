@@ -33,7 +33,7 @@ window.WarmthI18n.extend({
     'fluid.failedCount': {'zh-Hant': '失敗', 'zh-Hans': '失败', 'ja': '失敗', 'ko': '실패', 'en': 'Failed'},
     'fluid.cancelled': {'zh-Hant': '取消', 'zh-Hans': '取消', 'ja': 'キャンセル', 'ko': '취소', 'en': 'Cancelled'},
     'fluid.average': {'zh-Hant': '平均', 'zh-Hans': '平均', 'ja': '平均', 'ko': '평균', 'en': 'Mean'},
-    'fluid.localHelp': {'zh-Hant': '最近 240 次本機 API 呼叫，依回應狀態統計。合併讀取只算一次，取消不計入成功率及平均延遲。', 'zh-Hans': '最近 240 次本机 API 调用，按响应状态统计。合并读取只计一次，取消不计入成功率和平均延迟。', 'ja': '直近 240 回のローカル API の応答。統合された読込は 1 回と数え、取消は成功率と平均時間から除きます。', 'ko': '최근 로컬 API 응답 240개입니다. 병합한 읽기는 한 번만 계산하며 성공률과 평균 지연에서 취소 건을 제외합니다.', 'en': 'Last 240 local API calls, by response status. Merged reads count once. Success rate and mean exclude cancellations.'},
+    'fluid.localHelp': {'zh-Hant':'最近 240 次本機 API 請求，依 HTTP 狀態統計到收到回應標頭為止，不含播放時間。合併讀取算一次，取消不計入成功率和延遲。','zh-Hans':'最近 240 次本地 API 请求，按 HTTP 状态统计到收到响应头为止，不含播放时间。合并读取算一次，取消不计入成功率和延迟。','ja':'直近 240 回のローカル API の HTTP 応答とヘッダー受信までの時間です。再生時間は含みません。統合された読込は 1 回と数え、取消は成功率と遅延から除きます。','ko':'최근 로컬 API 요청 240개의 HTTP 상태와 헤더 수신까지의 시간입니다. 재생 시간은 제외합니다. 병합한 읽기는 한 번만 계산하며 취소는 성공률과 지연 시간에서 제외합니다.','en':'Last 240 local API calls by HTTP status and time to response headers. Excludes playback time. Merged reads count once. Success rate and latency exclude cancellations.'},
     'fluid.models': {'zh-Hant': '聊天模型', 'zh-Hans': '聊天模型', 'ja': 'チャットモデル', 'ko': '채팅 모델', 'en': 'Chat models'},
     'fluid.modelHelp': {'zh-Hant': '最近 240 次聊天請求。依首字中位數排列，M 編號只在本次開啟有效。Token 僅計模型回報值，扣費請查虹幣明細。', 'zh-Hans': '最近 240 次聊天请求。按首字中位数排列，M 编号仅在本次打开有效。Token 只计模型返回值，扣费请查虹币明细。', 'ja': '直近 240 件のチャットを最初の文字の中央値順に表示します。M 番号は今回のみ有効です。トークンはモデルの報告値です。課金は虹幣の明細をご確認ください。', 'ko': '최근 채팅 요청 240건을 첫 글자 지연 중앙값 순으로 표시합니다. M 번호는 이번 실행에만 유효합니다. 토큰은 모델이 보고한 값이며 요금은 거래 내역에서 확인하세요.', 'en': 'Last 240 chat attempts, sorted by median time to first text. M numbers reset on reload. Tokens are model-reported. See your wallet for charges.'},
     'fluid.io': {'zh-Hant': '輸入／輸出', 'zh-Hans': '输入／输出', 'ja': '入力／出力', 'ko': '입력 / 출력', 'en': 'In / out'},
@@ -63,6 +63,10 @@ window.WarmthI18n.extend({
     'fluid.roles': {'zh-Hant':'角色讀取','zh-Hans':'角色读取','ja':'キャラ読込','ko':'캐릭터 읽기','en':'Characters'},
     'fluid.memories': {'zh-Hant':'記憶讀取','zh-Hans':'记忆读取','ja':'記憶の読込','ko':'기억 읽기','en':'Memories'},
     'fluid.social': {'zh-Hant':'社交讀取','zh-Hans':'社交读取','ja':'SNS 読込','ko':'소셜 읽기','en':'Social'},
+    'fluid.messageWrite': {'zh-Hant':'送出訊息','zh-Hans':'发送消息','ja':'メッセージ送信','ko':'메시지 전송','en':'Message send'},
+    'fluid.stt': {'zh-Hant':'語音辨識','zh-Hans':'语音识别','ja':'音声認識','ko':'음성 인식','en':'Transcription'},
+    'fluid.tts': {'zh-Hant':'語音合成','zh-Hans':'语音合成','ja':'音声合成','ko':'음성 합성','en':'Speech synthesis'},
+    'fluid.callReply': {'zh-Hant':'通話回應','zh-Hans':'通话回应','ja':'通話応答','ko':'통화 응답','en':'Call reply'},
     'fluid.merged': {'zh-Hant':'已合併的同時讀取','zh-Hans':'已合并的同时读取','ja':'同時読込の統合','ko':'병합된 읽기','en':'Concurrent reads merged'},
     'fluid.db': {'zh-Hant': '歷史查詢', 'zh-Hans': '历史查询', 'ja': '履歴の検索', 'ko': '기록 조회', 'en': 'History query'},
     'fluid.search-index': {'zh-Hant':'搜尋建索引','zh-Hans':'建立搜索索引',ja:'検索索引',ko:'검색 색인',en:'Search indexing'},
@@ -239,8 +243,10 @@ export function openPanel() {
       node.classList.add('wf-api');
       overview(node,requests);
       pair(node,t('average')+' / P75',ms(requests.latency?.mean)+' / '+ms(requests.latency?.p75));
-      for (const g of requests.groups)
-        pair(node,t(g.group)+' · n='+g.n,pct(g)+' · '+ms(g.latency?.mean));
+      for (const g of requests.groups) {
+        const row=pair(node,t(g.group)+' · n='+g.n,pct(g)+' · '+ms(g.latency?.mean)+' · P75 '+ms(g.latency?.p75));
+        row.dataset.apiGroup=g.group;
+      }
     }
     if (models) {
       const node=section(t('models'),t('modelHelp'));
@@ -305,7 +311,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];

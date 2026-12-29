@@ -56438,6 +56438,17 @@ function ywLocalReads(app, raw) {
     if (/^\/api\/(?:angel\/(?:posts|people|clubs)|an\/(?:home|feed|people|communities))$/.test(route)) return "social";
     return "";
   }
+  // Classify writes for local diagnostics only. Never include them in
+  // the shared GET allowlist or retain an identifier, query or body.
+  function operation(method,path) {
+    if (method!=="POST" || path.length>512) return "";
+    const route=path.split("?",1)[0];
+    if (route==="/api/stt") return "stt";
+    if (route==="/api/tts") return "tts";
+    if (/^\/api\/calls\/[\w.-]+\/(?:answer|say)$/.test(route)) return "callReply";
+    if (/^\/api\/conversations\/[\w.-]+\/messages$/.test(route)) return "messageWrite";
+    return "";
+  }
   return function read(path, init, method) {
     const write = method !== "GET" && method !== "HEAD" && path!=="/api/core/find";
     if (write) invalidate();
@@ -56465,12 +56476,16 @@ function ywLocalReads(app, raw) {
       if (!metrics) return;
       try {
         const elapsed=performance.now()-start;
-        const state=response ? (response.ok?"ok":"failed") :
-          (init?.signal?.aborted || error?.name==="AbortError" ? "cancelled":"failed");
-        metrics.note("api",elapsed);
-        if (elapsed>=50) metrics.localCall?.(method,path,elapsed);
-        if (group) metrics.note(group,elapsed);
-        metrics.apiResult?.(group,elapsed,state);
+        const cancelled=response ? response.status===499 :
+          init?.signal?.aborted || error?.name==="AbortError";
+        const state=cancelled ? "cancelled" : response?.ok ? "ok" : "failed";
+        const bucket=group || operation(method,path);
+        if (!cancelled) {
+          metrics.note("api",elapsed);
+          if (elapsed>=50) metrics.localCall?.(method,path,elapsed);
+          if (bucket) metrics.note(bucket,elapsed);
+        }
+        metrics.apiResult?.(bucket,elapsed,state);
       } catch {}
     };
     let result;

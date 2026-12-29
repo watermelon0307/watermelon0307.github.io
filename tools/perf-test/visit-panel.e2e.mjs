@@ -37,7 +37,7 @@ try {
   await showPanel();
   assert.equal(await toggle.isChecked(),false);
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
-  assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(['fluid.monitor','fluid.vitalScope','fluid.models','fluid.home'])),[]);
+  assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(['fluid.monitor','fluid.vitalScope','fluid.models','fluid.home','fluid.messageWrite','fluid.stt','fluid.tts','fluid.callReply'])),[]);
   assert.deepEqual(resources,[]);
   const before=await page.evaluate(()=>WarmthFluid.config);
   await toggle.click();
@@ -63,6 +63,11 @@ try {
       await adapter.stream({purpose:'chat',messages:[],system:'sensitive-system'},()=>{});
       const failed=await fetch('/api/characters/sensitive-nonexistent');
       if (failed.ok) throw Error('fixture expected a missing record');
+      // The local router rejects both before looking for a provider.
+      const empty=new FormData();
+      const stt=await fetch('/api/stt',{method:'POST',body:empty});
+      const tts=await fetch('/api/tts',{method:'POST',body:JSON.stringify({characterId:'sensitive-nonexistent'})});
+      if (stt.status!==400 || tts.status!==404) throw Error('voice validation expected');
     } finally {llm.usageSink=capture;}
   });
   await showPanel();
@@ -71,6 +76,12 @@ try {
   assert.equal(data.vitals.versions[0].visits,1);
   assert.equal(data.vitals.versions[0].home.n,1);
   assert.ok(data.requests.failed>=1);
+  for (const group of ['stt','tts']) {
+    assert.equal(data.requests.groups.find(m=>m.group===group)?.failed,1);
+    const row=panel.locator('.wf-api [data-api-group="'+group+'"]');
+    assert.equal(await row.count(),1);
+    assert.match(await row.innerText(),/P75.*ms/);
+  }
   assert.ok(data.models.first.n>=1);
   assert.equal(data.models.tokens.input,104);
   assert.ok(await panel.locator('.wf-versions').isVisible());

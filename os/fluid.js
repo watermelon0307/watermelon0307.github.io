@@ -73,7 +73,7 @@
   let merged=0, reads=0;
   function countRead(joined) { reads++; if (joined) merged++; }
   function note(metric,ms) {
-    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|send-entry|reply-prepare|reply-visible|home)$/.test(metric)) return;
+    if (!Number.isFinite(ms) || ms < 0 || !/^(frame|longtask|ttft|api|db|inbox|roles|catalog|catalog-links|memories|social|stt|tts|callReply|messageWrite|queue|job|search-index|chat-render|stream|navigation|warm|save|input|send-visible|send-entry|reply-prepare|reply-visible|home)$/.test(metric)) return;
     let data = samples.get(metric);
     if (!data) samples.set(metric, data = []);
     data.push(ms);
@@ -125,7 +125,11 @@
     [/^\/api\/characters\/[^/]+\/memories$/,'characters/*/memories'],
     [/^\/api\/characters\/[^/]+$/,'characters/*'],
     [/^\/api\/messages\/[^/]+$/,'messages/*'],
-    [/^\/api\/(?:angel|an)\/(?:home|posts|feed)$/,'angel/feed']
+    [/^\/api\/(?:angel|an)\/(?:home|posts|feed)$/,'angel/feed'],
+    [/^\/api\/stt$/,'stt'],
+    [/^\/api\/tts$/,'tts'],
+    [/^\/api\/calls\/[^/]+\/answer$/,'calls/*/answer'],
+    [/^\/api\/calls\/[^/]+\/say$/,'calls/*/say']
   ];
   function localCall(method,path,ms) {
     if (ms<50 || typeof path!=='string' || !['GET','HEAD','POST','PUT','DELETE','PATCH'].includes(method)) return;
@@ -216,7 +220,7 @@
   // name, request, identity or exception survives the call. Assign an opaque
   // number to a cached adapter, never a stable cross-session fingerprint.
   const apiRows=[], modelRows=[], ordinals=new WeakMap();
-  const buckets=['inbox','roles','memories','social'];
+  const buckets=['inbox','roles','memories','social','stt','tts','callReply','messageWrite'];
   let nextOrdinal=1;
   function addResult(rows,ms,state) {
     if (!Number.isFinite(ms) || ms<0 || !['ok','failed','cancelled'].includes(state)) return;
