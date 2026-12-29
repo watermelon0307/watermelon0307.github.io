@@ -40,16 +40,28 @@ const isBlank = (line) => { for (let i = 0; i < line.length; i++) { const c = li
 
 // 表格一列切成格子；\| 是格子裡的直線
 export function splitRow(line) {
-  const out = [];
-  let cell = '', s = line.trim();
-  if (s[0] === '|') s = s.slice(1);
-  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
-  for (let i = 0; i < s.length; i++) {
-    if (s[i] === '\\' && s[i + 1] === '|') { cell += '|'; i++; } else if (s[i] === '|') { out.push(cell); cell = ''; } else cell += s[i];
+  const s = line.trim(), cells = [];
+  let start = s[0] === '|' ? 1 : 0;
+  const end = s.endsWith('|') && !s.endsWith('\\|') ? s.length - 1 : s.length;
+  // 以位置切片，只解開格子裡的 \|。保留全形空格等原文，長空白不必反覆回頭找結尾。
+  let escaped = false;
+  for (let i = start; i <= end; i++) {
+    if (i < end) {
+      if (s.charCodeAt(i) !== 124) continue;
+      if (s.charCodeAt(i-1) === 92) { escaped = true; continue; }
+    }
+    let stop = i;
+    while (start < stop && (s[start] === ' ' || s[start] === '\t')) start++;
+    while (stop > start && (s[stop-1] === ' ' || s[stop-1] === '\t')) stop--;
+    const cell = s.slice(start, stop);
+    cells.push(escaped ? cell.replaceAll('\\|', '|') : cell);
+    escaped = false;
+    start = i + 1;
   }
-  out.push(cell);
-  return out.map((c) => c.replace(/^[ \t]+|[ \t]+$/g, ''));
+  return cells.length ? cells : [''];
 }
+
+const MAY_CHANGE = /[\[&\\<^*_]/;
 
 // Obsidian 的提示框種類 → 我們的五種語氣
 export const TONE = { note: 'note', info: 'note', todo: 'note', abstract: 'note', summary: 'note', tldr: 'note', example: 'note', tip: 'tip', hint: 'tip', important: 'tip', success: 'tip', check: 'tip', done: 'tip', idea: 'idea', question: 'idea', help: 'idea', faq: 'idea', warning: 'warn', caution: 'warn', attention: 'warn', danger: 'warn', error: 'warn', bug: 'warn', failure: 'warn', fail: 'warn', missing: 'warn', warn: 'warn', quote: 'quote', cite: 'quote' };
@@ -72,13 +84,21 @@ class MdReader {
   }
 
   add(type, fields, indent) {
-    const b = newBlock(type, { ...fields, indent: Math.min(MAX_INDENT, indent) });
+    // 各種語法只傳進本次新建的欄位，縮排一併交給 newBlock 限制。
+    fields.indent = indent;
+    const b = newBlock(type, fields);
     if (this.pendingAttrs) { this.apply(b, this.pendingAttrs); this.fixed.add(b); this.pendingAttrs = null; }
     this.out.push(b);
     return b;
   }
-  // 參照式連結的定義可能寫在後面，所以行內文字等全部讀完再轉
-  text(b, key, raw, opts) { this.later.push({ b, key, raw, opts }); return b; }
+  // 參照式連結可能寫在後面，引用的第一段則會合併到上層。單純的文字可以直接填入。
+  text(b, key, raw, opts) {
+    if ((this.mergeLevel != null && b.type === 'paragraph') || opts?.title ||
+        (opts?.task && raw.includes('📅')) || MAY_CHANGE.test(raw)) {
+      this.later.push({ b, key, raw, opts });
+    } else b[key] = raw;
+    return b;
+  }
   apply(b, attrs) {
     for (const [k, v] of Object.entries(attrs)) if (!OWN_KEYS.has(k)) b[k] = v;
     b.indent = Math.max(0, Math.min(MAX_INDENT, Math.round(+b.indent) || 0));
@@ -243,7 +263,7 @@ class MdReader {
   // 整段只有圖片或嵌入：變成圖片、影音、引用區塊；夾在文字裡的留在行內
   media(text, level) {
     if (!/^\[?!\[/.test(text)) return false;
-    const anchor = /\s\^([A-Za-z0-9_-]+)$/.exec(text), attr = ATTR.exec(text);
+    const anchor = /\s\^([A-Za-z0-9_-]+)$/.exec(text), attr = text.includes('<!-- chizu ') && ATTR.exec(text);
     const list = this.mediaBlocks(text.slice(0, (attr || anchor || { index: text.length }).index), level);
     if (!list) return false;
     list.forEach((b, i) => { if (!i && this.pendingAttrs) { this.apply(b, this.pendingAttrs); this.fixed.add(b); this.pendingAttrs = null; } this.out.push(b); });
@@ -285,7 +305,9 @@ class MdReader {
     const body = [];
     let j = i;
     for (; j < lines.length; j++) { if (isBlank(lines[j])) body.push(''); else if (indentOf(lines[j]).ind - strip >= 4) body.push(dedent(lines[j], strip + 4)); else break; }
-    while (body.length && !body[body.length - 1].trim()) { body.pop(); j--; }
+    // 進入和離開都按相同的空行定義。若 trim() 把全形空格或不換行空格也吃掉，
+    // 只有那些字元的縮排行就會退回原位置，讓整篇筆記讀不完。
+    while (body.length && isBlank(body[body.length - 1])) { body.pop(); j--; }
     // 中文文章常用四個空白當段首縮排，那是段落不是程式碼
     if (body.every((l) => !l || isProse(l))) { for (const l of body) if (l.trim()) this.text(this.add('paragraph', {}, level), 'content', trimEndSp(l.replace(/^[ \t]+/, ''))); return j; }
     this.add('code', { lang: '', content: body.join('\n') }, level);
@@ -335,16 +357,21 @@ class MdReader {
     this.mergeLevel = Math.min(MAX_INDENT, level + 1);
     this.run(rows, level + 1);
     this.mergeLevel = outer;
-    const inner = this.out.splice(at0), texts = [...lead];
-    while (inner.length && inner[0].type === 'paragraph' && inner[0].indent === Math.min(MAX_INDENT, level + 1)) {
-      const p = inner[0], k = this.later.findIndex((x, n) => n >= late && x.b === p);
-      if (k < 0 || this.fixed.has(p)) break;
-      texts.push(this.later[k].raw);
+    const texts = [...lead];
+    let count = 0;
+    // 引用裡的段落依序保留原文。合併後一次移除，長引用不必每讀一行就搬動整張清單。
+    while (at0 + count < this.out.length) {
+      const p = this.out[at0 + count], item = this.later[late + count];
+      if (p.type !== 'paragraph' || p.indent !== Math.min(MAX_INDENT, level + 1) || item?.b !== p || this.fixed.has(p)) break;
+      texts.push(item.raw);
       if (p.anchor) b.anchor = p.anchor;
-      this.later.splice(k, 1); inner.shift();
+      count++;
+    }
+    if (count) {
+      this.out.splice(at0, count);
+      this.later.splice(late, count);
     }
     this.text(b, 'content', texts.join('\n\n'), { title: lead.length > 0, joined: true });
-    this.out.push(...inner);
   }
   callout(m, rows, level) {
     const type = m[1].trim(), title = trimEndSp(m[3] || '');
@@ -371,19 +398,34 @@ class MdReader {
 
   // ── 表格 ──
   table(lines, i, level) {
-    const head = splitRow(lines[i]), align = splitRow(lines[i + 1]).map((c) => (/^:.*:$/.test(c) ? 'center' : /:$/.test(c) ? 'right' : /^:/.test(c) ? 'left' : null)), rows = [head];
-    let j = i + 2;
+    const head = splitRow(lines[i]);
+    const align = splitRow(lines[i + 1]).map(c => {
+      if (c.startsWith(':')) return c.endsWith(':') ? 'center' : 'left';
+      return c.endsWith(':') ? 'right' : null;
+    });
+    const header = this.pendingAttrs?.header === true || head.some(c => c !== '');
+    const rows = header ? [head] : [];
+    let width = head.length, j = i + 2;
     for (; j < lines.length; j++) {
       const { ind, at } = indentOf(lines[j]), s = lines[j].slice(at);
       if (!s || !s.includes('|') || (s[0] !== '|' && this.interrupts(s, ind, [], undefined))) break;
-      rows.push(splitRow(lines[j]));
+      const row = splitRow(s);
+      width = Math.max(width, row.length);
+      rows.push(row);
     }
-    const width = Math.max(...rows.map((r) => r.length));
-    const header = this.pendingAttrs?.header === true || head.some((c) => c !== '');
-    const b = this.add('table', { header, align: Array.from({ length: width }, (_, k) => align[k] || null), widths: [] }, level);
-    b.rows = [];
-    (header ? rows : rows.slice(1)).forEach((r, y) => { b.rows.push(Array(width).fill('')); r.forEach((c, x) => { if (c) this.text(b, [y, x], c); }); });
-    if (!b.rows.length) b.rows.push(Array(width).fill(''));
+    if (align.length > width) align.length = width;
+    while (align.length < width) align.push(null);
+    const b = this.add('table', { header, align }, level);
+    if (!rows.length) rows.push([]);
+    b.rows = rows;
+    // 沿用切好的格子，只為可能依賴後文或含特殊標記的內容保存位置。
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        if (MAY_CHANGE.test(row[x])) this.later.push({b, key:[y,x], raw:row[x]});
+      }
+      while (row.length < width) row.push('');
+    }
     return j;
   }
 
@@ -490,13 +532,13 @@ class MdReader {
   finish() {
     for (const { b, key, raw, opts = {} } of this.later) {
       let text = raw, attrs = null;
-      const m = ATTR.exec(text);
+      const m = text.includes('<!-- chizu ') && ATTR.exec(text);
       if (m && (attrs = readAttrs(m[1]))) text = text.slice(0, m.index);
       if (typeof key === 'string') {
         const a = /(?:^|[ \t\n])\^([A-Za-z0-9_-]+)$/.exec(text);
         if (a && (/[A-Za-z-]/.test(a[1]) || a[1].length > 3) && (a.index > 0 || b.type !== 'paragraph')) { setAnchor(b, a[1]); text = trimEndSp(text.slice(0, a.index)); }
       }
-      if (opts.task) { const d = [...text.matchAll(/(?:^|\s)📅\uFE0F?\s*(\d{4}-\d\d-\d\d)/g)].pop(); if (d) { b.due = d[1]; text = trimEndSp(text.slice(0, d.index) + text.slice(d.index + d[0].length)); } }
+      if (opts.task && text.includes('📅')) { const d = [...text.matchAll(/(?:^|\s)📅\uFE0F?\s*(\d{4}-\d\d-\d\d)/g)].pop(); if (d) { b.due = d[1]; text = trimEndSp(text.slice(0, d.index) + text.slice(d.index + d[0].length)); } }
       let content;
       if (opts.title) { const [head, ...rest] = text.split('\n\n'); content = [boldTitle(this.inline(head)), ...(rest.length ? [this.inline(rest.join('\n\n'))] : [])].join('\n'); } else content = this.inline(text);
       if (typeof key === 'string') b[key] = content; else b.rows[key[0]][key[1]] = content;
@@ -515,7 +557,7 @@ class MdReader {
     if (!text) return '';
     text = text.replace(/^&#32;(?=\$\$.+\$\$$)/gm, '');        // 寫檔時為了不讓數學自成一塊而墊的空白
     const refs = this.refs.size && text.includes('[') ? this.refs : null;
-    if (!refs && !DIFFERS.test(text)) return text;
+    if (!refs && !DIFFERS.test(text) && !(text.includes('_') && EMPHASIS.test(text))) return text;
     text = text.replace(BR, (all, keep) => (keep ? all : '\n'));                 // <br> 前後的空白沒有意義
     const track = refs && { get: (k) => { const r = refs.get(k); if (r) r.used = true; return r; } };
     const tokens = inlineTokens(text, { dialect: 'md', refs: track });
@@ -525,7 +567,8 @@ class MdReader {
 }
 
 // 檔案寫法與 content 寫法可能不同的地方；沒有這些就整段照抄（大檔案快在這裡）
-const DIFFERS = /(?:^|[^\p{L}\p{N}])_|&(?:#\d|#[xX]|[A-Za-z])|\\\(|[A-Za-z]\*+[A-Za-z]|<br/u;
+const EMPHASIS = /(?:^|[^\p{L}\p{N}])_/u;
+const DIFFERS = /&(?:#\d|#[xX]|[A-Za-z])|\\\(|[A-Za-z]\*+[A-Za-z]|<br/;
 // 前面那一組是為了跳過程式碼與跳脫：`<br>`、\<br> 是在講這個標籤，不是換行
 export const BR = /((`+)[^`][\s\S]*?\2(?!`)|\\[^\n])|[ \t]*<br\s*\/?>[ \t]*/gi;
 // __init__.py 這類程式名稱不是粗體

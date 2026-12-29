@@ -15,7 +15,7 @@ import {Entry} from './parts.mjs';
 import * as L from './data.mjs';
 import {tr} from '../../core/lang.mjs';
 
-const bankTypes=[{v:'cards',label:'滑動卡片'},{v:'list',label:'列表'}];
+const bankTypes=[{v:'cards',label:'滑動卡片'},{v:'stack',label:'卡疊'},{v:'list',label:'列表'}];
 const cardsByBank=(list)=>{
   const groups=new Map();
   for(const a of list){
@@ -150,6 +150,47 @@ function Cards({groups,index,select,at,edit}){
     </div>`}
   </div>`;
 }
+// 一個位置對應一張實體卡。同卡的其他幣別在下方切換，不重複佔位置。
+// 每次最多讀四張卡面。展開的那張才需計算餘額，設計卡面與滑動模式共用編輯器。
+function CardStack({groups,index,select,at,edit}){
+  const stack=useRef(),follow=useRef(null);
+  const size=4,start=Math.floor(index/size)*size,end=Math.min(start+size,groups.length);
+  useLayoutEffect(()=>{
+    const next=follow.current;
+    follow.current=null;
+    if(next!==index)return;
+    const el=stack.current?.children[index-start];
+    el?.focus({preventScroll:true});
+    el?.scrollIntoView({block:'nearest',inline:'nearest'});
+  },[index]);
+  function keys(e,i){
+    if(e.defaultPrevented||e.isComposing||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    const target={ArrowUp:i-1,ArrowDown:i+1,Home:0,End:groups.length-1}[e.key];
+    if(!Number.isInteger(target))return;
+    e.preventDefault();
+    if(target<0||target>=groups.length)return;
+    if(target===index){stack.current.children[index-start]?.focus();return;}
+    follow.current=target;
+    select(target);
+  }
+  return html`<div class="le-bank-stack">
+    <div ref=${stack} role="group" aria-label="切換銀行卡" class=${reduced.value?'le-deck is-still':'le-deck'}>
+      ${groups.slice(start,end).map((g,pos)=>{
+        const i=start+pos,active=i===index,card=active?at:g[0];
+        return html`<button type="button" class="le-acc-h" key=${linkedId(g[0])}
+          aria-current=${active?'true':null} onKeyDown=${e=>keys(e,i)}
+          onClick=${()=>active?edit(card.id):select(i)}>
+          <${Cover} a=${card} big folded=${!active}/>
+        </button>`;
+      })}
+    </div>
+    ${groups.length>size&&html`<div class="le-bank-pager" role="group" aria-label="我的銀行卡">
+      <${IconBtn} n="caret-left" label="上一頁" disabled=${!start} onClick=${()=>select(start-size)}/>
+      <small aria-live="polite">${start+1}–${end} / ${groups.length}</small>
+      <${IconBtn} n="caret-right" label="下一頁" disabled=${end>=groups.length} onClick=${()=>select(end)}/>
+    </div>`}
+  </div>`;
+}
 function MoreCurrencies({a,select,compact}){
   const family=L.accounts().filter(c=>linkedId(c)===linkedId(a));
   const add=async()=>{
@@ -172,24 +213,15 @@ export function BankWallet({at,bankId,focus:quick}){
   const pane=usePane(),go=(key,params)=>pane.go(at(key,params)),list=L.accounts().filter(isBank),groups=cardsByBank(list);
   const focus=bankId.value,pick=id=>{bankId.value=id;},a=list.find(x=>x.id===focus)||list[0],index=groups.findIndex(g=>g.includes(a));
   useQuickFocus(quick,a?.id);
-  const mode=settings.get('ledger.bankMode','cards'),veil=L.veiled();
+  const saved=settings.get('ledger.bankMode','cards'),veil=L.veiled();
+  const mode=bankTypes.some(item=>item.v===saved)?saved:'cards';
+  const ShowCards=mode==='stack'?CardStack:Cards;
   if(!a)return html`<div class="le-main"><${Empty} icon="credit-card" title="收好你的第一張卡"
     text="為已有的卡片設定名稱、尾號和餘額。無需提供完整卡號，也不會連接銀行。"/></div>`;
   const bill=L.billOf(a),rows=L.pick({account:a.id}),flagged=rows.filter(e=>e.reviewFlag);
   const jump=key=>()=>go(key,{id:a.id});
-  return html`<div class="le-bank-page">
-    <div class="le-main">
-      <div class="le-bank-head">
-        <${Seg} size="s" label="銀行卡檢視" value=${mode} options=${bankTypes} onChange=${v=>settings.set('ledger.bankMode',v)}/>
-        <span class="sp"/>
-        <${IconBtn} n=${veil?'eye-off':'eye'} label=${veil?'顯示金額':'遮住金額'} onClick=${()=>settings.set('ledger.veil',veil?undefined:true)}/>
-        ${list.length>1&&html`<${IconBtn} n="dots-six-vertical" label="卡片排序" onClick=${openOrder}/>`}
-      </div>
-      ${mode==='list'?html`<section class="le-card le-bank-list">
-        ${list.map(row=>html`<${AccountLine} key=${row.id} a=${row} active=${a.id===row.id} open=${()=>pick(row.id)}/>`)}
-      </section>`:html`<${Cards} groups=${groups} index=${index} select=${i=>{if(i!==index)pick(groups[i][0].id);}} at=${a} edit=${openCard}/>`}
-      <section class="le-card le-bank-detail" aria-live="polite">
-        <${MoreCurrencies} a=${a} select=${pick} compact=${mode!=='list'}/>
+  const details=html`<section class="le-card le-bank-detail" aria-live="polite">
+        <${MoreCurrencies} a=${a} select=${pick} compact=${mode==='cards'}/>
         <nav class="le-links" aria-label="銀行卡操作">
           ${[['交易明細','receipt',()=>go('acc/'+a.id)],['匯入帳單','upload',()=>forAccount(a)],
             ['調整餘額','sliders-horizontal',()=>openCheck(a.id)],['卡片設定','settings',()=>openAccount(a.id)]].map(([label,icon,run])=>
@@ -201,9 +233,22 @@ export function BankWallet({at,bankId,focus:quick}){
           ${a.type==='card'&&html`<${Btn} icon="credit-card" onClick=${jump('credit')}>信用卡帳單</${Btn}>`}
         </div>
         <small class="cz-dim">資料只依記帳與手動匯入更新，未連接銀行。</small>
-      </section>
+      </section>`;
+  return html`<div class="le-bank-page">
+    <div class="le-main">
+      <div class="le-bank-head">
+        <${Seg} size="s" label="銀行卡檢視" value=${mode} options=${bankTypes} onChange=${v=>settings.set('ledger.bankMode',v)}/>
+        <span class="sp"/>
+        <${IconBtn} n=${veil?'eye-off':'eye'} label=${veil?'顯示金額':'遮住金額'} onClick=${()=>settings.set('ledger.veil',veil?undefined:true)}/>
+        ${list.length>1&&html`<${IconBtn} n="dots-six-vertical" label="卡片排序" onClick=${openOrder}/>`}
+      </div>
+      ${mode==='list'?html`<section class="le-card le-bank-list">
+        ${list.map(row=>html`<${AccountLine} key=${row.id} a=${row} active=${a.id===row.id} open=${()=>pick(row.id)}/>`)}
+      </section>`:html`<${ShowCards} groups=${groups} index=${index} select=${i=>{if(i!==index)pick(groups[i][0].id);}} at=${a} edit=${openCard}/>`}
+      ${mode==='cards'&&details}
     </div>
     <aside class="le-main">
+      ${mode!=='cards'&&details}
       ${bill&&html`<button type="button" class="le-card le-due-summary" onClick=${jump('credit')}>
         <span>本期待還 · ${bill.due?fmtShort(bill.due)+' 前':'未設定繳款日'}</span>
         <strong>${a.hide?'••••':L.fmt(bill.left,a.currency)}</strong>

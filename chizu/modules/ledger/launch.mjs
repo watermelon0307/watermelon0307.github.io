@@ -206,7 +206,7 @@ function WalletOffline(){
     <strong>${message}</strong>
     ${!apply&&status?.total&&html`<progress aria-label="離線檔案" value=${status.done} max=${status.total}/>`}
     ${apply?html`<${Btn} size="s" icon="arrow-clockwise" onClick=${apply}>套用更新</${Btn}>`:
-      status?.retry?(connected?html`<${Btn} size="s" onClick=${status.retry}>繼續下載</${Btn}>`:'請連上網路再試'):
+      status?.retry?(connected?html`<${Btn} size="s" onClick=${status.retry}>繼續下載</${Btn}>`:!status.autoRetry&&'請連上網路再試'):
       status?.check&&connected&&html`<${Btn} size="s" icon="arrow-clockwise" busy=${last==='checking'} onClick=${check}>檢查更新</${Btn}>`}
   </div>`;
 }

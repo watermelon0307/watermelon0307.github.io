@@ -53,14 +53,17 @@ function usePhoto(look) {
 }
 
 // 只用指標的相對位置。觸控捲動交給瀏覽器，無需動作感測器權限。
-function useLight(still) {
+function useLight(still,card) {
   const anim=useRef();
-  const end=e=>{
+  const end=()=>{
     cancelAnimationFrame(anim.current);
-    const el=e.currentTarget;
+    const el=card.current;
+    if(!el)return;
     el.classList.remove('le-lit');
     for(const k of ['--rx','--ry','--lx','--ly'])el.style.removeProperty(k);
   };
+  // 方向鍵也可能收起游標下的卡片，這時不一定有 pointerleave。
+  useLayoutEffect(()=>{if(still)end();},[still]);
   useEffect(()=>()=>cancelAnimationFrame(anim.current),[]);
   const move=e=>{
     if(still||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
@@ -119,13 +122,13 @@ function useNearbyPhoto(look,lazy){
   return [card,usePhoto(observe&&!near?{}:look)];
 }
 
-export function Cover({a,big,summary,children,editing=false,amount,open,binding=false,lazy=false,onPhotoRatio}) {
-  const look=a.look||{},art=illustration(a),[card,photo]=useNearbyPhoto(look,lazy),shine=useLight(editing);
+export function Cover({a,big,summary,children,folded=false,editing=false,amount,open,binding=false,lazy=false,onPhotoRatio}) {
+  const look=a.look||{},art=illustration(a),[card,photo]=useNearbyPhoto(look,lazy),shine=useLight(editing||folded,card);
   // 讀取中為 null，讀完但沒有檔案才通知編輯器。
   useEffect(()=>{if(photo&&!photo.url)onPhotoRatio?.(0);},[photo]);
   const u=photo?.url;
-  const info=!binding&&amount==null&&L.balanceInfo(a);
-  const b=binding?0:amount??info.amount, say=a.type==='card'?(b<0?'目前欠':''):a.type==='due'?(b<0?'我欠的':'欠我的'):'';
+  const info=!binding&&!folded&&amount==null&&L.balanceInfo(a);
+  const b=binding||folded?0:amount??info.amount, say=a.type==='card'?(b<0?'目前欠':''):a.type==='due'?(b<0?'我欠的':'欠我的'):'';
   const value=say?Math.abs(b):b,tagged=big&&isBank(a);
   const hasPhoto=!!(look.img||look.draft),hasArt=art>=0;
   const cls=cx('le-cov le-wallet-face t-'+tintOf(a),binding&&'le-bound','finish-'+material(look.finish),big&&'is-big',hasPhoto&&'is-img',
@@ -141,8 +144,8 @@ export function Cover({a,big,summary,children,editing=false,amount,open,binding=
       <span>${[L.veiled()?'••••':masked(a),cur(a)].filter(Boolean).join(' · ')}</span>
     </span>`}
     ${!big&&masked(a)&&!L.veiled()&&html`<span class="le-compact-no">${masked(a)}</span>`}
-    <span class="le-stamp" aria-hidden="true"><i></i><span>CHEESE</span></span>
-    <span class="le-cov-n">${info?.miss&&!a.hide&&!L.veiled()?html`<small>待核對匯率</small>`:say&&html`<small>${say}</small>`}<em class=${b<0&&!say?'is-neg':''}>${summary||tagged?homePrice(value,cur(a),a.hide,tagged):shown(a,value)}</em></span>`}
+    ${!folded&&html`<span class="le-stamp" aria-hidden="true"><i></i><span>CHEESE</span></span>
+    <span class="le-cov-n">${info?.miss&&!a.hide&&!L.veiled()?html`<small>待核對匯率</small>`:say&&html`<small>${say}</small>`}<em class=${b<0&&!say?'is-neg':''}>${summary||tagged?homePrice(value,cur(a),a.hide,tagged):shown(a,value)}</em></span>`}`}
     ${children}
   </${Tag}>`;
 }

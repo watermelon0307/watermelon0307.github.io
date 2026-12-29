@@ -1,7 +1,7 @@
 import { html, useState, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today } from '../../core/time.mjs';
-import { Btn, IconBtn, Icon, Input, Check, Seg, DateField, popover, toast, confirm } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Input, normalizeInput, Check, Seg, DateField, popover, toast, confirm } from '../../core/ui.mjs';
 import { useReceiptWriter, ReceiptPicture, maskPhoto } from './receipt-photo.mjs';
 import { ReceiptParts } from './receipt-parts.mjs';
 import { exactItems } from './receipt-model.mjs';
@@ -9,7 +9,7 @@ import { activeTarget, targetLabel, withTarget } from './capture-target.mjs';
 import { me } from '../../core/account.mjs';
 import * as L from './data.mjs';
 import { checkTotal } from './entry-total.mjs';
-import { readEntries, dateProblem } from './read.mjs';
+import { readList, dateProblem } from './read.mjs';
 import { newId } from '../../core/id.mjs';
 import { RecordPages } from './records.mjs';
 import { enqueue } from './review-data.mjs';
@@ -126,11 +126,12 @@ export function Batch({ rows, o, close }) {
   const sum=total('out'), inn=total('in'), missing=good.filter(r=>r.type!=='move'&&L.toBase(r,1)==null).length;
   const add = () => { show({index:list.length});set((x) => [...x, fresh(x.at(-1)?.date)]); setTimeout(() => end.current?.scrollIntoView({ block: 'end' }), 30); };
   const paste=e=>{
-    const text=e.clipboardData?.getData('text/plain')||'';
+    const text=normalizeInput(e.clipboardData?.getData('text/plain')||'');
     if(!/[\n\t]/.test(text))return;
     const problem=dateProblem(text);
     if(problem){e.preventDefault();toast(problem,{tone:'warn'});return;}
-    const {rows:got,totals:stated}=readEntries(text.replace(/\t/g,' '),scope?.currency,scope?.date,scope?.bookId);
+    const {rows:got,totals:stated,problem:lineError}=readList(text.replace(/\t/g,' '),scope?.currency,scope?.date,scope?.bookId);
+    if(lineError){e.preventDefault();toast(lineError,{tone:'warn'});return;}
     if(!got.length||got.length<2&&!stated)return;
     e.preventDefault();
     const existing=list.filter(r=>r.title||r.amount||r.receipt);

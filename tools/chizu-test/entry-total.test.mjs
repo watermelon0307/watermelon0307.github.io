@@ -4,6 +4,16 @@ import assert from 'node:assert/strict';
 import { splitTotal, checkTotal } from '../../chizu/modules/ledger/entry-total.mjs';
 import { entryIntent, notAnEntry, spokenPrice } from '../../chizu/modules/ledger/entry-language.mjs';
 
+test('清單核對保留原行號，獨立合計不佔一筆',()=>{
+  const source='午餐120元\n\n搭車45元，飲料65元\n合計230元\n共3筆';
+  assert.deepEqual(splitTotal(source,'TWD',true),{
+    text:'午餐120元\n\n搭車45元，飲料65元\n\n',totals:[{amount:230,currency:'TWD',count:3}]
+  });
+  assert.deepEqual(splitTotal('交通 45元\n財務\n\n車票 120元 合計165元','TWD',true),{
+    text:'交通 45元\n財務\n\n車票 120元',totals:[{amount:165,currency:'TWD'}]
+  });
+});
+
 test('獨立合計可帶筆數、幣別、分隔符或緊接上一筆',()=>{
   for(const [input,expected,detail] of [
     ['午餐120元，搭車45元，奶茶65元，總共230元',{amount:230,currency:'TWD'},'午餐120元，搭車45元，奶茶65元'],

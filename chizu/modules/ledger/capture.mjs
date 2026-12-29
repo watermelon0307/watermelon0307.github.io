@@ -1,9 +1,9 @@
 // 記帳的各種入口：打一句話、用說的、拍照或截圖、電子發票、一次好幾筆。
 // 只有「打字、看得出是一筆」會直接記；其他都先給你看過，按了才存。
-import { html, useState, useRef, useEffect, useLayoutEffect, useSignal } from '../../core/lib.mjs';
+import { html, useState, useRef, useEffect, useLayoutEffect, useSignal, useId } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { today, addDays } from '../../core/time.mjs';
-import { Btn, IconBtn, Icon, Input, sheet, menu, toast, pickFiles } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, LineInput, normalizeInput, sheet, menu, toast, pickFiles } from '../../core/ui.mjs';
 import { activeTarget, withTarget } from './capture-target.mjs';
 import { isOn } from '../../core/registry.mjs';
 import { me } from '../../core/account.mjs';
@@ -69,11 +69,13 @@ function checkDefaults(from) {
 export function Capture({ home, shortcuts, preview, voice, done, scope=null, draft } = {}) {
   const local=useSignal(null), line=draft||local, box=useRef();
   const [partial,say]=useState('');
+  const [issue,report]=useState(''), issueId=useId();
   const {mic:hear,talk,cancelDictation}=useDictation('ledger',say,e=>toast(e.message||'現在不能用語音',{tone:'warn'}));
   const t=hear==='listening'?partial:line.value?.text||'';
   const stopLabel=hear==='waiting'?'取消準備':'停止聽';
   // 改字時沿用第一個字當下的日期與帳戶。只在確實存入後清除送出的那份。
   const set=(text,spoken=false)=>{
+    report('');
     const old=line.peek();
     line.value=text?{text,from:old?.from??entryDefaults(),spoken:spoken||old?.spoken}:null;
   };
@@ -84,10 +86,11 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
   // 遮住金額時，離開首頁輸入欄就收起草稿。繼續編輯前不能直接送出看不見的內容。
   const [editing, edit] = useState(false), veil=home&&L.veiled();
   const covered=veil&&!editing&&!hear&&!!t.trim(), l=veil||scope?.bookId?[]:often();
+  const visibleIssue=!!issue&&!covered&&!hear&&!!t.trim();
   const active=useRef(true),serial=useRef(0),[reading,busy]=useState(false);
   useLayoutEffect(()=>()=>{active.current=false;},[]);
   // 只在開始輸入時載入分詞和日期字典。等候期間改字、離開、換帳戶或上鎖都取消這次送出。
-  const change=value=>{cancelDictation();serial.current++;busy(false);set(value);};
+  const change=value=>{cancelDictation();serial.current++;busy(false);set(normalizeInput(value));};
   const prepare=()=>{import('./read.mjs').catch(()=>{});};
   const reader=async()=>{
     const id=++serial.current,owner=me.peek().id,gate=lock.peek(),hash=location.hash;
@@ -116,18 +119,29 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
     if(!text.trim())return openEntry(withTarget({},scope));
     const rules=await reader();
     if(!rules)return;
-    const {dateProblem,readEntries}=rules;
+    const {dateProblem,readList}=rules;
     const invalid=dateProblem(text);
     if(invalid)return toast(invalid,{tone:'warn'});
-    const {rows,totals,partial}=readEntries(text,scope?.currency,scope?.date,scope?.bookId);
+    const many=text.includes('\n');
+    const {rows,totals,partial,problem,missing}=readList(text,scope?.currency,scope?.date,scope?.bookId);
+    if(problem){
+      const el=box.current;
+      if(missing&&el?.value===text){
+        const lines=text.split('\n');
+        const start=lines.slice(0,missing-1).reduce((n,s)=>n+s.length+1,0);
+        el.focus();
+        el.setSelectionRange(start,start+lines[missing-1].length);
+      }
+      return report(problem);
+    }
     if(!rows.length){
-      if(preview)return toast('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
+      if(preview||many)return toast('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
       openEntry(withTarget({title:text.trim().slice(0,40)},scope),{onSaved:clearOnSave()});return;
     }
     // 切回錢包時，不能把原句靜默記到另一個帳戶。取消過的聽寫仍走預覽。
     const first=rows[0], original=line.peek();
     const note=[scope?'':checkDefaults(original?.from),partial?'略過計畫、詢問或未完成的交易，請核對明細。':''].filter(Boolean).join(' ');
-    if(!totals&&!note&&!original?.spoken&&!preview&&!scope&&rows.length===1&&!first.reviewLanguage&&!foreign(first)&&validDate(first.date)&&!needsTime(first)&&!needsReview(first)&&
+    if(!many&&!totals&&!note&&!original?.spoken&&!preview&&!scope&&rows.length===1&&!first.reviewLanguage&&!foreign(first)&&validDate(first.date)&&!needsTime(first)&&!needsReview(first)&&
        !duplicate({...first,account:first.account||L.useAcc()})&&(first.category||first.type!=='out')){
       try{
         const e=put(first);set('');
@@ -176,12 +190,15 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
       <${Btn} icon=${hear?'square':'mic'} kind="plain" onClick=${mic}>${hear?stopLabel:'語音記帳'}</${Btn}>
       <${Btn} icon="upload" kind="plain" onClick=${()=>pickStatement()}>匯入帳單</${Btn}>
     </div>`}
-    <form onSubmit=${(e) => { e.preventDefault(); go(); }}><${Input} inputRef=${box} value=${covered?'':t}
+    <form onSubmit=${(e) => { e.preventDefault(); go(); }}><${LineInput} inputRef=${box} value=${t} masked=${covered} onEnter=${()=>go()}
       onInput=${change} onFocus=${()=>{edit(true);prepare();}} onBlur=${()=>edit(false)} autocomplete="off"
       placeholder=${hear==='waiting'?'準備聽寫中':hear?'正在聽，說完按一下停':covered?'繼續記帳':veil?'輸入用途與金額':'午餐 120、昨天計程車 230'}
-      aria-label="記一筆，用一句話" enterkeyhint="done" maxlength="300" />
-      ${t.trim() && !hear ? html`<${IconBtn} n=${covered?'pencil':'corner-down-left'} disabled=${reading} label=${reading?'辨識中':covered?'繼續記帳':'記下來'}
+      aria-label="記一筆，用一句話" aria-invalid=${visibleIssue||undefined} aria-describedby=${visibleIssue?issueId:undefined}
+      enterkeyhint="done" maxlength="2000"
+      onOverflow=${()=>toast('一次最多 2000 字，請分段貼上。',{tone:'warn'})} />
+      ${t.trim() && !hear ? html`<${IconBtn} n=${covered?'pencil':t.includes('\n')?'list-checks':'corner-down-left'} disabled=${reading} label=${reading?'辨識中':covered?'繼續記帳':t.includes('\n')?'核對清單':'記下來'}
         onPointerDown=${e=>{if(veil&&!covered)e.preventDefault();}} onClick=${() => go()} class="is-go" />` : (home?!!shortcuts:canListen()) && html`<${IconBtn} n=${hear ? 'square' : 'mic'} label=${hear ? stopLabel : home?'語音記帳':'用說的'} on=${!!hear} onClick=${mic} />`}<${IconBtn} n=${home?"dots-three":"camera"} label="拍照、截圖、一次好幾筆" onClick=${more} /></form>
+    ${visibleIssue&&html`<div class="le-warn" id=${issueId} role="alert"><${Icon} n="warning-circle"/>${issue}</div>`}
     ${!preview && l.length > 0 && !t && html`<div class="le-often" role="group" aria-label="常記的">${l.map((e) => html`<button type="button" key=${e.id} class="cz-chip" onClick=${()=>repeat(e)}><${Icon} n=${iconFor(e).icon} />${repeatTitle(e,l)}<b>${L.fmt(e.amount, e.currency)}</b></button>`)}</div>`}</section>`;
 }
 
@@ -207,15 +224,14 @@ export async function reviewFromShell(text,{date,owner,signal,receipt,active}) {
     ].filter(Boolean).join(' ');
     return openBatch([result.row],{origin:'photo',title:'核對收據',note,signal,sourceActive:valid});
   }
-  const {dateProblem,readMany,readEntries,standaloneTotal}=await import('./read.mjs');
+  const {dateProblem,readList}=await import('./read.mjs');
   if(!valid()||gate!==lock.peek())return;
   if(L.veiled())throw Error('金額已隱藏，請先在錢包顯示金額');
   const invalid=dateProblem(text);
   if(invalid)throw Error(invalid);
-  const {rows,totals,partial}=readEntries(text,L.base(),date);
-  const lines=text.split(/\n+/).map(s=>s.trim()).filter(Boolean);
-  if(partial||lines.length>1&&lines.some(s=>!(totals&&standaloneTotal(s,L.base()))&&!readMany(s,L.base(),date).length))
-    throw Error('未辨識，請修改或分開輸入。');
+  const {rows,totals,partial,problem}=readList(normalizeInput(text),L.base(),date);
+  if(problem)throw Error(problem);
+  if(partial)throw Error('未辨識，請修改或分開輸入。');
   if(!rows.length)throw Error('找不到已發生的交易。請輸入用途與金額，例如「午餐 120」。');
   return openBatch(rows,{origin:'text',totals,title:`看一下這 ${rows.length} 筆`,signal,sourceActive:valid});
 }

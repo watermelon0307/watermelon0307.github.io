@@ -205,10 +205,20 @@ export function readMany(text,unit=base(),defaultDate=null,bookId=null) {
 }
 // 合計只供核對，不讓它成為一筆交易，也不讓單筆快捷鍵略過核對。
 export function readEntries(text,unit=base(),defaultDate=null,bookId=null) {
+  return parseEntries(text,unit,defaultDate,bookId,false);
+}
+// 主動貼進記帳欄的清單要逐行核對。只讀一次歷史分類，保留跨行的日期及付款帳戶。
+export function readList(text,unit=base(),defaultDate=null,bookId=null) {
+  return parseEntries(text,unit,defaultDate,bookId,text.includes('\n'));
+}
+function parseEntries(text,unit,defaultDate,bookId,byLine) {
   if(dateProblem(text))return {rows:[]};
-  const check=splitTotal(text,unit);
+  const check=splitTotal(text,unit,byLine);
+  if(!check&&standaloneTotal(text.trim().replace(/[。！!]+$/,''),unit))
+    return {rows:[],problem:'合計只供核對，請補上交易明細。'};
   if(!check&&/[+＋].*[=＝]/.test(text))return {rows:[]};
-  const rows=readDetails(check?.text??text,unit,defaultDate,bookId,!!check);
+  const {rows,missing}=readDetails(check?.text??text,unit,defaultDate,bookId,!!check,byLine);
+  if(missing)return {rows:[],missing,problem:`請核對第 ${missing} 行的用途與金額。`};
   return {rows,totals:check?.totals,partial:!!rows.length&&notAnEntry(text)};
 }
 // 「我剛買了牙刷，花了 50 元」聽寫時常斷成兩段。只合併同一句、前段沒有價格、後段只有價錢的情況。
@@ -243,17 +253,14 @@ function pricedName(line){
   const hit=/^([\p{Script=Han}a-z]{2,16})\s*\d{1,9}(?:\.\d{1,2})?$/iu.exec(line);
   return !!hit&&itemNames.has(fold(hit[1]));
 }
-function readDetails(text,unit,defaultDate,bookId,hasTotal) {
+function lineParts(text,unit,hasTotal) {
   const groups=detailGroups(text,unit);
   // 單筆用途與價格有時會分開唸，例如「兩杯咖啡，總共 80 元」。
   if(groups.length===2&&!splitTotal(text,unit)){
     const stated=standaloneTotal(groups[1],unit);
     if(stated?.amount>0)groups.splice(0,2,groups[0]+' '+groups[1].trim());
   }
-  const out=[],all=accountsIn(text);
-  let suggest;
-  const classify=(title,type)=>(suggest??=classifier(bookId))(title,type);
-  const parts=groups.flatMap(line=>{
+  return groups.flatMap(line=>{
     // 英文的金額常出現在品名之前。只有連接詞兩邊都有數字時才切分。
     if(international(line)){
       const pieces=line.split(/\s+(?:and(?: then)?|then|그리고|그리고요)\s+|それから/i);
@@ -262,36 +269,52 @@ function readDetails(text,unit,defaultDate,bookId,hasTotal) {
     if(notAnEntry(line.trim())&&!(hasTotal&&pricedName(line.trim())))return [];
     return cut(line.trim());
   }).map(s=>s.trim()).filter(Boolean);
+}
+function readDetails(text,unit,defaultDate,bookId,hasTotal,byLine) {
+  const out=[],all=accountsIn(text);
+  let suggest;
+  const classify=(title,type)=>(suggest??=classifier(bookId))(title,type);
   let day=validDate(defaultDate)?defaultDate:null,every=null;
-  for (const input of parts) {
-    // 備援的「名稱＋數字」也要排除計畫、問句和提醒。
-    const named=hasTotal&&pricedName(input);
-    if(!named&&notAnEntry(input))continue;
-    const spans=dateSpans(input,today()),said=spans.length>0;
-    if(said)day=spans[0].date;
-    const p=withoutDates(input,spans).trim();
-    if (!/\d|[十百千萬万]|[一二兩两三四五六七八九]\s*(?:元|圓|圆|塊|块|美金|美元|日圓|日幣)/.test(p)) { const a = accountsIn(p)[0]; if (a && /都|全部|用|刷/.test(p)) every = a.a.id; continue; }
-    if(!named&&international(p)){
-      const row=localDraft(p,unit,CODES);
-      if(row){
-        const hit=accountsIn(p)[0],kind=row.refundOf?'out':row.type;
-        const category=classify(row.title,kind)||cats(kind).find(c=>c.id===row.category)?.id||null;
-        out.push({...row,category,account:hit?.a.id||null,date:day||today()});
+  const lines=byLine?text.split('\n'):[text];
+  for(const [i,line] of lines.entries()){
+    if(!line.trim())continue;
+    if(byLine&&!hasTotal&&standaloneTotal(line.trim().replace(/[。！!]+$/,''),unit))return {missing:i+1};
+    const start=out.length;
+    for (const input of lineParts(line,unit,hasTotal)) {
+      // 備援的「名稱＋數字」也要排除計畫、問句和提醒。
+      const named=hasTotal&&pricedName(input);
+      if(!named&&notAnEntry(input))continue;
+      const spans=dateSpans(input,today()),said=spans.length>0;
+      if(said)day=spans[0].date;
+      const p=withoutDates(input,spans).trim();
+      if (!/\d|[十百千萬万]|[一二兩两三四五六七八九]\s*(?:元|圓|圆|塊|块|美金|美元|日圓|日幣)/.test(p)) { const a = accountsIn(p)[0]; if (a && /都|全部|用|刷/.test(p)) every = a.a.id; continue; }
+      if(!named&&international(p)){
+        const row=localDraft(p,unit,CODES);
+        if(row){
+          const hit=accountsIn(p)[0],kind=row.refundOf?'out':row.type;
+          const category=classify(row.title,kind)||cats(kind).find(c=>c.id===row.category)?.id||null;
+          out.push({...row,category,account:hit?.a.id||null,date:day||today()});
+        }
+        continue;
       }
-      continue;
+      let r = read(p,unit,classify);
+      if (!r) {
+        const s = sum(p,unit) || trailingPrice(p);
+        if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue;
+        const type = got(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out';
+        const title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1]))
+          .replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim().replace(/[：:]$/, '').trimEnd();
+        r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }),
+          category: classify(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) };
+      }
+      if(refund.test(p))Object.assign(r,{type:'in',refundOf:'external',category:classify(r.title,'out')});
+      else if(possibleMove.test(p)&&r.type!=='move')r.transferHint=true;
+      const { sure, ...e } = r, shop = e.type === 'out' ? shopIn(p) : ''; if (day) e.date = day; if (shop) { e.shop = shop; const rest = (e.title || '').replace(shop, '').replace(/^(?:在|去|買|的)+/, '').trim(); if (rest.length > 1) e.title = rest; } out.push(e);
     }
-    let r = read(p,unit,classify);
-    if (!r) {
-      const s = sum(p,unit) || trailingPrice(p);
-      if (!s || !(s.value > 0) || s.value > 1e9 || /[？?]/.test(p)) continue;
-      const type = got(p) || /^\s*[+＋]/.test(p) ? 'in' : 'out';
-      const title = (p.slice(0, s.span[0]) + ' ' + p.slice(s.span[1]))
-        .replace(/塊錢|塊|元|\$/g, ' ').replace(/^\s*[+＋]/, '').replace(/\s+/g, ' ').trim().replace(/[：:]$/, '').trimEnd();
-      r = { type, title: title.slice(0, 40), amount: s.value, ...(s.currency && s.currency !== unit && { currency: s.currency }),
-        category: classify(title, type), account: accountsIn(p)[0]?.a.id || null, date: dayIn(p) };
-    }
-    if(refund.test(p))Object.assign(r,{type:'in',refundOf:'external',category:classify(r.title,'out')});
-    else if(possibleMove.test(p)&&r.type!=='move')r.transferHint=true;
-    const { sure, ...e } = r, shop = e.type === 'out' ? shopIn(p) : ''; if (day) e.date = day; if (shop) { e.shop = shop; const rest = (e.title || '').replace(shop, '').replace(/^(?:在|去|買|的)+/, '').trim(); if (rest.length > 1) e.title = rest; } out.push(e);
-  } if (every) for (const e of out) if (!e.account && e.type !== 'move') e.account = every; return out.length > 1 && all.length === 1 && /都|全部/.test(text) ? out.map((e) => ({ ...e, account: e.account || all[0].a.id })) : out;
+    if(byLine&&out.length===start)return {missing:i+1};
+  }
+  if(every)for(const e of out)if(!e.account&&e.type!=='move')e.account=every;
+  const rows=out.length>1&&all.length===1&&/都|全部/.test(text)
+    ? out.map(e=>({...e,account:e.account||all[0].a.id})):out;
+  return {rows};
 }

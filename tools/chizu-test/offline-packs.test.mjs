@@ -15,10 +15,10 @@ runInNewContext(file('files.js').toString(),metadata);
 const manifest=metadata.self.FILES;
 const absolute=name=>new URL(name,base).href;
 
-function boot(data,load,{stored=new Map(),old,compression=true}={}) {
+function boot(data,load,{stored=new Map(),old,compression=true,discard,registration={},invalid=false,deleted}={}) {
   const listeners=new Map(),requests=[],progress=[],unrelated=[];
   const globals={
-    location:new URL('sw.js',base),FILES:data,crypto:webcrypto,importScripts(){},
+    location:new URL('sw.js',base),FILES:data,registration,crypto:webcrypto,importScripts(){},
     clients:{async matchAll({type,includeUncontrolled}){
       if(type!=='window'||!includeUncontrolled)return [];
       return [
@@ -33,16 +33,25 @@ function boot(data,load,{stored=new Map(),old,compression=true}={}) {
       assert.equal(new URL(url).origin,base.origin);
       requests.push(path);
       const bytes=load(path);
+      if(bytes instanceof Response)return bytes;
       return bytes?new Response(bytes):new Response(null,{status:404});
     },
     caches:{
-      async keys(){return old?['chizu-abcdef01']:[];},
+      async keys(){
+        return [...(old?['chizu-abcdef01']:[]),...(stored.size||invalid?['chizu-'+data.v]:[]),'chizu-share','chizu-run'];
+      },
+      async delete(name){
+        deleted?.(name);
+        assert.equal(name,'chizu-'+data.v);
+        invalid=false;stored.clear();
+        return true;
+      },
       async open(name){
         const map=name==='chizu-'+data.v?stored:old;
         return {
           async keys(){return [...map.keys()].map(url=>({url}));},
           async match(url){return map.get(url)?.clone();},
-          async put(url,response){map.set(url,response);}
+          async put(url,response){if(!invalid&&!discard?.(url))map.set(url,response);}
         };
       }
     }
@@ -87,6 +96,57 @@ test('芝芝首裝合併小檔，還原每個原始檔案與 MIME，仍可逐檔
   console.log('首次離線安裝',stored.size,'個檔案，',requests.length,'次檔案請求');
 });
 
+const shared = ['../yw-idn.js','../yw-hans.js'];
+const bundle = '/deploy/chizu/shared-js.bin';
+const bundleBytes = file('..'+bundle);
+const sharedList = {
+  v:'abcd', list:Object.fromEntries(shared.map(path=>[path,manifest.list[path]])),
+  packs:[...manifest.packs].filter(pack=>pack.name==='shared-js').map(pack=>({
+    ...pack, files:[...pack.files].map(([index,size])=>[shared.indexOf(Object.keys(manifest.list)[index]),size])
+  }))
+};
+
+test('主站已另行發版，芝芝首裝和續傳仍使用清單核對過的共用腳本',async()=>{
+  assert.equal(sharedList.packs.length,1);
+  assert.ok(sharedList.packs[0].raw);
+  assert.deepEqual(sharedList.packs[0].files.map(([i])=>i),[0,1]);
+  const source=path=>path===bundle?bundleBytes:Buffer.from('主站新檔');
+  for (const compression of [true,false]) {
+    const first=boot(sharedList,source,{compression});
+    await first.finished;
+    assert.deepEqual(first.requests,[bundle]);
+    for (const path of shared) {
+      const item=first.stored.get(absolute(path));
+      assert.match(item.headers.get('content-type'),/^text\/javascript/);
+      assert.equal(item.headers.get('x-chizu-hash'),manifest.list[path]);
+      assert.deepEqual(Buffer.from(await item.clone().arrayBuffer()),file(path));
+    }
+    first.stored.delete(absolute(shared[0]));
+    const resumed=boot(sharedList,source,{compression,stored:first.stored});
+    await resumed.finished;
+    assert.deepEqual(resumed.requests,[bundle]);
+    const again=boot(sharedList,source,{compression,stored:first.stored});
+    await again.finished;
+    assert.deepEqual(again.requests,[]);
+  }
+});
+
+test('共用分包有誤時回到原檔，兩處都無法驗證時不完成安裝',async()=>{
+  const damaged=Buffer.from(bundleBytes);
+  damaged[0]^=1;
+  const ok=boot(sharedList,path=>path===bundle?damaged:file('..'+path));
+  await ok.finished;
+  assert.deepEqual(ok.requests,[bundle,'/yw-idn.js','/yw-hans.js']);
+  const failed=boot(sharedList,path=>path===bundle?damaged:Buffer.from('新版'));
+  await assert.rejects(failed.finished,/版本不符/);
+  assert.equal(failed.stored.size,0);
+  // 分包本身通過驗證也不代表把它切成任意兩段後就是兩個正確的腳本。
+  const wrong={...sharedList,list:{...sharedList.list,[shared[0]]:'0000000000'}};
+  const mismatch=boot(wrong,()=>bundleBytes);
+  await assert.rejects(mismatch.finished,/版本不符/);
+  assert.equal(mismatch.stored.has(absolute(shared[0])),false);
+});
+
 const sources=Array.from({length:12},(_,i)=>Buffer.from('export const x = "測試'+i+'";'));
 const bytes=gzipSync(Buffer.concat(sources));
 const pack={name:'sample',hash:sha(bytes),bytes:bytes.length,files:sources.map((b,i)=>[i,b.length])};
@@ -103,6 +163,66 @@ test('分包不存在、內容受損或沒有解壓功能時，改讀原始檔�
     assert.equal(requests.filter(x=>x.endsWith('.mjs')).length,sources.length);
     assert.equal(requests.includes(packUrl),variant!=='legacy');
     assert.equal(stored.size,sources.length);
+  }
+});
+
+test('安裝尾端只有一個檔案暫時失敗，在同次安裝補抓一次，其他檔案不重傳',async()=>{
+  for (const failure of [new TypeError('網路中斷'),new Response('',{status:503})]) {
+    let first = true;
+    const load=path=>{
+      if(path==='/chizu/2.mjs'&&first) {
+        first=false;
+        if(failure instanceof Error)throw failure;
+        return failure;
+      }
+      return get(path);
+    };
+    const {finished,requests,stored}=boot(data,load,{compression:false});
+    await finished;
+    assert.equal(stored.size,sources.length);
+    assert.equal(requests.length,sources.length+1);
+    assert.equal(requests.at(-1),'/chizu/2.mjs');
+  }
+});
+
+test('暫時性錯誤不無限重抓，找不到的檔案或無權讀取時不重試',async()=>{
+  for (const status of [503,404,403,429]) {
+    const {finished,requests,stored}=boot(data,path=>path==='/chizu/2.mjs'?new Response('',{status}):get(path),{compression:false});
+    await assert.rejects(finished,new RegExp(String(status)));
+    assert.equal(requests.filter(path=>path==='/chizu/2.mjs').length,status===503?2:1);
+    assert.ok(!stored.has(absolute('2.mjs')));
+  }
+});
+
+test('瀏覽器回收已經寫入的檔案，只修補缺少的項目，仍不完整則不能啟用',async()=>{
+  for(const permanent of [false,true]){
+    let writes=0;
+    const {finished,requests,stored}=boot(data,get,{discard:url=>url===absolute('1.mjs') && (++writes===1 || permanent)});
+    if(permanent)await assert.rejects(finished,/快取不完整/);
+    else await finished;
+    assert.equal(writes,2);
+    assert.deepEqual(requests,[packUrl,'/chizu/1.mjs']);
+    assert.equal(stored.has(absolute('1.mjs')),!permanent);
+  }
+});
+
+test('同名空快取在首裝失敗後無法再寫時只重建芝芝這一版，保留已啟用或等待中的版本',async()=>{
+  for(const state of ['cold','active','waiting']) {
+    const dropped=[],stored=new Map();
+    const registration=state==='cold'?{}:{[state]:{}};
+    const {finished}=boot(data,get,{
+      registration,stored,
+      invalid:true,
+      deleted:name=>dropped.push(name)
+    });
+    if(state==='cold'){
+      await finished;
+      assert.deepEqual(dropped,['chizu-'+data.v]);
+      assert.equal(stored.size,sources.length);
+    } else {
+      await assert.rejects(finished,/快取不完整/);
+      assert.deepEqual(dropped,[]);
+    }
   }
 });
 
@@ -144,7 +264,7 @@ function client({online=false,download,quota=false}={}) {
       const url=typeof input==='string'?input:input.url;
       requests.push([url,options?.credentials,options?.redirect]);
       if(!online)throw Error('offline');
-      return new Response(download,{headers:{'content-type':'text/javascript'}});
+      return new Response(typeof download==='function'?download(url):download,{headers:{'content-type':'text/javascript'}});
     },
     caches:{
       async keys(){return [...stores.keys()];},
@@ -183,6 +303,25 @@ function client({online=false,download,quota=false}={}) {
   }
   return {here,next,other,fill,read,reads,opens,requests,active,replace:map=>stores.set(active,map)};
 }
+
+test('共用腳本遭回收且主站先行更新，修復只取本版分包，不附帶身分或查詢參數',async()=>{
+  const path=shared[0];
+  const {read,requests,here}=client({online:true,download:url=>url.startsWith(absolute('..'+bundle+'?'))?bundleBytes:Buffer.from('主站更新')});
+  const result=await read(path+'?test=1');
+  assert.ok(result.ok);
+  assert.ok(here.has(absolute(path)));
+  assert.deepEqual(Buffer.from(await result.arrayBuffer()),file(path));
+  assert.deepEqual(requests,[
+    [absolute(path),'omit','error'],
+    [absolute('..'+bundle+'?v='+sharedList.packs[0].hash.slice(0,12)),'omit','error']
+  ]);
+  const bad=client({online:true,download:Buffer.from('未通過驗證')});
+  assert.equal((await bad.read(path)).type,'error');
+  assert.equal(bad.here.size,0);
+  const offline=client();
+  assert.equal((await offline.read(path)).type,'error');
+  assert.deepEqual(offline.requests,[]);
+});
 
 test('同批離線資源只開啟快取一次，快取物件被更換後會按名稱重查',async()=>{
   const {here,fill,read,reads,opens,requests,active,replace}=client();

@@ -14,9 +14,10 @@ const TYPES = {
   '.txt': 'text/plain; charset=utf-8', '.md': 'text/markdown; charset=utf-8', '.pdf': 'application/pdf'
 };
 
-export function serve(port = 0, { manifest } = {}) {
+export function serve(port = 0, { manifest, respond } = {}) {
   const server = http.createServer((req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (respond?.(path, req, res)) return;
     // 裝置橋接與跨分頁測試需要空白的同源文件。部分瀏覽器會直接下載 .webmanifest。
     if (path === '/__chizu_host.html') {
       res.writeHead(200, { 'content-type': TYPES['.html'] });

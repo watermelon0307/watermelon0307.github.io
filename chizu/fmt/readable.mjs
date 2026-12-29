@@ -6,7 +6,7 @@
 //   }
 // 做法：先看網頁自己標明的（JSON-LD、og、itemprop），再替每個容器打分數：成段的文字、標點多的加分，
 // 連結多的、名字像側欄廣告的扣分；挑出最高分的容器與它旁邊同一篇文章的部分。
-import { parseHtml, find, findAll, textOf } from './html-parse.mjs';
+import { parseHtml, find, walkTree, textOf } from './html-parse.mjs';
 import { treeToBlocks } from './html-read.mjs';
 import { blocksToText, walk, newBlock } from './blocks.mjs';
 import { inlineTokens, tokensText } from './inline.mjs';
@@ -25,16 +25,41 @@ const SEMANTIC = /(?:^|\s)(?:entry-content|post-content|post-body|article-conten
 const clean = (s) => String(s ?? '').replace(/[\s\u00A0]+/g, ' ').trim();
 // 比對兩段字是不是同一句：不管標點、空白、大小寫
 const key = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
-const metaOf = (root) => {
-  const map = new Map();
-  for (const m of findAll(root, 'meta')) { const k = (m.attrs.property || m.attrs.name || m.attrs.itemprop || m.attrs['http-equiv'] || '').toLowerCase(), v = clean(m.attrs.content); if (k && v && !map.has(k)) map.set(k, v); }
-  return (...names) => { for (const n of names) if (map.has(n)) return map.get(n); return ''; };
-};
+// 把會用到的頁面資訊按文件順序收好。正文很長時，不必為了標題、作者、
+// 時間和每一組 meta 欄位，各自重新走過數萬個節點。
+function pageInfo(root) {
+  const data = { heads: [], times: [], scripts: [], authors: [], dates: [] };
+  const meta = new Map();
+  walkTree(root, n => {
+    if (!n.tag || n === root) return;
+    const a = n.attrs;
+    switch (n.tag) {
+      case 'meta': {
+        const k = (a.property || a.name || a.itemprop || a['http-equiv'] || '').toLowerCase();
+        const v = clean(a.content);
+        if (k && v && !meta.has(k)) meta.set(k, v);
+        break;
+      }
+      case 'title': data.title ||= n; break;
+      case 'base': data.base ||= n; break;
+      case 'link': if (/(?:^|\s)canonical(?:\s|$)/i.test(a.rel || '')) data.canonical ||= n; break;
+      case 'h1': data.heads.push(n); break;
+      case 'time': data.times.push(n); break;
+      case 'script': if (/ld\+json/i.test(a.type || '')) data.scripts.push(n); break;
+    }
+    if (!a.class && !a.id && !a.itemprop && !a.rel) return;
+    if (DATE_NEAR.test((a.class || '') + (a.id || '') + (a.itemprop || ''))) data.dates.push(n);
+    if (/author/i.test(a.itemprop || '') || /^author$/i.test(a.rel || '') || a.id === 'js_name' ||
+        /(?:^|[\s_-])(?:author(?:[-_ ]?(?:name|info|link))?|byline(?:[-_ ]\w+)?|writer|reporter|nickname)(?:$|\s)/i.test(a.class || '')) data.authors.push(n);
+  });
+  data.meta = (...names) => { for (const n of names) if (meta.has(n)) return meta.get(n); return ''; };
+  return data;
+}
 
 // ── 網頁自己標明的資料（JSON-LD）──
-function structured(root) {
+function structured(scripts) {
   const items = [], add = (v) => { if (Array.isArray(v)) v.forEach(add); else if (v && typeof v === 'object') { items.push(v); if (v['@graph']) add(v['@graph']); if (v.mainEntity) add(v.mainEntity); } };
-  for (const s of findAll(root, (x) => x.tag === 'script' && /ld\+json/i.test(x.attrs.type || ''))) { try { add(JSON.parse(textOf(s).replace(/^\s*(?:\/\/\s*)?<!\[CDATA\[|(?:\/\/\s*)?\]\]>\s*$/g, '').replace(/[\u0000-\u001F]+/g, ' '))); } catch { /* 很多網站的 JSON-LD 是壞的，跳過就好 */ } }
+  for (const s of scripts) { try { add(JSON.parse(textOf(s).replace(/^\s*(?:\/\/\s*)?<!\[CDATA\[|(?:\/\/\s*)?\]\]>\s*$/g, '').replace(/[\u0000-\u001F]+/g, ' '))); } catch { /* 很多網站的 JSON-LD 是壞的，跳過就好 */ } }
   const isPost = (x) => /Article|BlogPosting|NewsArticle|Report|SocialMediaPosting|TechArticle|Recipe/i.test([].concat(x['@type'] || '').join(' '));
   return items.find(isPost) || {};
 }
@@ -59,12 +84,13 @@ function measure(root) {
 }
 const INLINE = set('a b strong i em span font u s small big code mark sub sup br abbr time label q cite del ins kbd');
 const density = (s) => (s.len ? s.link / s.len : 0);
-const words = (n) => ((n.attrs.class || '') + ' ' + (n.attrs.id || '')).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[\s_\-:/]+/).filter(Boolean);
+const words = (n) => !n.attrs.class && !n.attrs.id ? [] : ((n.attrs.class || '') + ' ' + (n.attrs.id || '')).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[\s_\-:/]+/).filter(Boolean);
 const has = (list, dict) => list.some((w) => dict.has(w) || (dict !== GOOD_WORD && /^(?:related|recommend|sharedaddy|disqus)/.test(w)));
 
 function isNoise(n, stats) {
-  const s = stats.get(n) || { len: 0, link: 0, links: 0, images: 0 };
   if (NOISE_TAG.has(n.tag)) return n.tag !== 'iframe' && n.tag !== 'noscript';
+  if (!n.attrs.role && !n.attrs.class && !n.attrs.id && n.tag !== 'aside' && n.tag !== 'footer') return false;
+  const s = stats.get(n) || { len: 0, link: 0, links: 0, images: 0 };
   if (/^(?:navigation|banner|contentinfo|complementary|search|menu|menubar|dialog|alert)$/.test(n.attrs.role || '')) return s.len < 2500;
   if (n.tag === 'footer') return s.len < 1200 || density(s) > 0.3;
   if (!n.attrs.class && !n.attrs.id && n.tag !== 'aside') return false;
@@ -129,26 +155,45 @@ export function readDate(text) {
   if ((m = /\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(\d{4})/.exec(s)) && month(m[2])) return ok(m[3], month(m[2]), m[1]);
   return '';
 }
-function findDate(root, ld, meta, scope) {
+function findDate({ times, dates, meta }, ld, scope, preview) {
   for (const v of [ld.datePublished, meta('article:published_time', 'og:article:published_time', 'datepublished', 'date', 'pubdate', 'publishdate', 'dc.date', 'dc.date.issued', 'dcterms.created', 'parsely-pub-date', 'article.published', 'sailthru.date'), ld.dateCreated, ld.uploadDate]) { const d = readDate(v); if (d) return d; }
-  const times = findAll(root, 'time').filter((t) => !inBad(t));
-  for (const t of times) { const d = readDate(t.attrs.datetime) || readDate(textOf(t)); if (d) return d; }
-  // 從正文往外找，離得越近越可信
-  for (let at = scope || root; at; at = at.parent) for (const el of findAll(at, (x) => DATE_NEAR.test((x.attrs.class || '') + (x.attrs.id || '') + (x.attrs.itemprop || '')) && !inBad(x) && textOf(x).length < 80)) { const d = readDate(el.attrs.content || textOf(el)); if (d) return d; }
+  for (const t of times) { if (inBad(t)) continue; const d = readDate(t.attrs.datetime) || readDate(textOf(t)); if (d) return d; }
+  // 元素要在候選區域「裡面」才算。從父節點找出與正文最近的共同範圍，
+  // 同一範圍選第一個有效日期，排除頁尾或側欄的時間。
+  if (dates.length) {
+    const order = new Map();
+    for (let at = scope; at; at = at.parent) order.set(at, order.size);
+    let best = Infinity, result;
+    for (const el of dates) {
+      if (inBad(el)) continue;
+      let parent = el.parent;
+      while (parent && !order.has(parent)) parent = parent.parent;
+      const rank = order.get(parent);
+      if (rank == null || rank >= best) continue;
+      const text = textOf(el);
+      if (text.length >= 80) continue;
+      const d = readDate(el.attrs.content || text);
+      if (d) { if (!rank) return d; best = rank; result = d; }
+    }
+    if (result) return result;
+  }
   // 標題附近的文字
-  const head = clean(textOf(scope || root, ' ')).slice(0, 600), m = /(?:民國\s*\d{2,3}|\d{4})\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}|[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}/.exec(head);
+  const head = preview().slice(0, 600), m = /(?:民國\s*\d{2,3}|\d{4})\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}|[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}/.exec(head);
   return m ? readDate(m[0]) : '';
 }
 const inBad = (n) => { for (let x = n; x; x = x.parent) if (x.tag === 'aside' || x.tag === 'footer' || (x.tag !== '#root' && has(words(x), SURE_BAD))) return true; return false; };
 const cleanByline = (s) => { const t = clean(s).replace(/^(?:作者|撰文|文字?|編輯|記者|採訪撰文|原作者|Posted by|Written by|By|Author)\s*[:：／/|｜]?\s*/i, '').replace(/\s*[／/|｜]\s*(?:台北|臺北|綜合|即時|.{2,3})?報導.*$/, '').replace(/[，,|｜／/·•]\s*$/, '').trim(); return t && t.length <= 60 && !/^https?:|[@{}<>]/.test(t) && !readDate(t) ? t : ''; };
-function findByline(root, ld, meta, scope) {
+function findByline({ authors, meta }, ld, preview) {
   const given = cleanByline(nameOf(ld.author)) || cleanByline(meta('author', 'article:author', 'dc.creator', 'parsely-author', 'twitter:data1'));
   if (given && !/^https?:/.test(given)) return given;
   // 名字可能是整個元素、裡面標了 name 的那一塊、或第一個連結
   const pick = (x) => [find(x, (y) => /name/i.test(y.attrs.itemprop || '')), x, find(x, 'a')].map((y) => (y ? cleanByline(textOf(y)) : '')).find(Boolean) || '';
-  const el = find(root, (x) => (/author/i.test(x.attrs.itemprop || '') || /^author$/i.test(x.attrs.rel || '') || /(?:^|[\s_-])(?:author(?:[-_ ]?(?:name|info|link))?|byline(?:[-_ ]\w+)?|writer|reporter|nickname)(?:$|\s)/i.test(x.attrs.class || '') || x.attrs.id === 'js_name') && !inBad(x) && pick(x) !== '');
-  if (el) return pick(el);
-  const near = clean(textOf(scope || root, '\u2003')).slice(0, 800), m = /(?:^|[\s\u2003])(?:作者|撰文|文|編輯|採訪)\s*[:：／/]\s*([^\s\u2003，,。|｜／/]{2,20})/.exec(near) || /記者\s*([\u4E00-\u9FFF]{2,4})\s*[／/]/.exec(near) || /(?:^|\u2003)\s*By\s+([A-Z][\w.'-]+(?:\s+[A-Z][\w.'-]+){0,3})/.exec(near);
+  for (const el of authors) {
+    if (inBad(el)) continue;
+    const name = pick(el);
+    if (name) return name;
+  }
+  const near = preview(), m = /(?:^|[\s\u2003])(?:作者|撰文|文|編輯|採訪)\s*[:：／/]\s*([^\s\u2003，,。|｜／/]{2,20})/.exec(near) || /記者\s*([\u4E00-\u9FFF]{2,4})\s*[／/]/.exec(near) || /(?:^|\u2003)\s*By\s+([A-Z][\w.'-]+(?:\s+[A-Z][\w.'-]+){0,3})/.exec(near);
   return m ? cleanByline(m[1]) : '';
 }
 const SPLIT = /\s+[-–—|｜»·•:]\s+|\s*[｜|»]\s*|\s+[-–—]\s*/;
@@ -165,9 +210,10 @@ function headingBefore(root, node) {
   if (node) run(root, false);
   return seen;
 }
-function findTitle(root, ld, meta, node) {
-  const raw = clean(textOf(find(root, 'title'))) || '', og = meta('og:title', 'twitter:title') || clean(decodeEntities(typeof ld.headline === 'string' ? ld.headline : '', { html: true })), site = meta('og:site_name');
-  const heads = findAll(root, 'h1').filter((h) => !inBad(h)).map((h) => clean(textOf(h))).filter(Boolean);
+function findTitle(root, ld, info, node) {
+  const { meta } = info;
+  const raw = clean(textOf(info.title)) || '', og = meta('og:title', 'twitter:title') || clean(decodeEntities(typeof ld.headline === 'string' ? ld.headline : '', { html: true })), site = meta('og:site_name');
+  const heads = info.heads.filter((h) => !inBad(h)).map((h) => clean(textOf(h))).filter(Boolean);
   let title = og || raw;
   // 「文章標題 - 網站名稱」：頁面上的大標題剛好是其中一段，就用那個大標題
   const parts = title.split(SPLIT).filter(Boolean), hit = heads.find((h) => key(h) && key(h) !== key(site) && (parts.some((x) => key(x) === key(h)) || (h.length > 3 && key(title).includes(key(h)))));
@@ -191,27 +237,52 @@ export function pageLang(declared, text) {
 // ── 收尾：抽出來的區塊前後常黏著日期、分享、相關文章 ──
 const JUNK = /^(?:廣告|（廣告）|\(廣告\)|advertisement|sponsored|請繼續往下閱讀.*|繼續閱讀|往下滑看.*|閱讀更多|read more|分享(?:到|至)?.*|share(?: this)?.*|複製連結|列印(?:本頁)?|收藏|字級.*|字體大小.*|(?:facebook|line|twitter|x|threads|email|whatsapp|telegram|微信|微博|[\s·|｜/、])+|回(?:到)?(?:頁首|首頁|上一頁|列表).*|(?:上|下)一[篇則頁].*|skip to .*|目錄|\[?編輯\]?|\d+\s*(?:則留言|個讚|次瀏覽|人按讚|comments?|likes?|views?|min read)|(?:閱讀時間|預計閱讀|本文約).{0,20}|訂閱.{0,20}|追蹤我們.*|按讚.{0,30})$/i;
 const RELATED = /^(?:【|《|［|\[|■|▍|◎|>|\s)*(?:延伸閱讀|相關(?:文章|新聞|閱讀|報導|連結|$)|推薦(?:閱讀|文章)|你可能(?:也|會|還)(?:喜歡|有興趣|想看)|更多(?:文章|新聞|報導|精彩內容)|熱門(?:文章|新聞)|看更多|猜你喜歡|(?:其他|近期)文章|related(?: (?:posts?|articles?|stories|reading))?|you may also like|more (?:from|stories|to read)|recommended|read next|further reading|leave a (?:reply|comment)|留言|comments?)(?:】|》|］|\]|:|：|\s|$)/i;
-// 清除導覽、輸出內文和收集連結會讀到同一段。只在這次擷取內共用解析結果，
-// 讓長頁面與大量不同的連結不會無限佔用記憶體。
+// 清除導覽、輸出正文和整理來源會讀到同一段。保留文字、連結比重和媒體清單，
+// 不必為整頁留著所有巢狀格式。上限同時考慮原文長度、來源數和段落數。
+function summarizeInline(source) {
+  const parts = inlineTokens(source);
+  let length = 0, linked = 0;
+  const summary = { text: tokensText(parts), mostlyLinks: false };
+  function scan(tokens, inLink) {
+    for (const k of tokens) {
+      const link = inLink || k.t === 'link';
+      if (k.t === 'link' && /^https?:/i.test(k.href)) {
+        (summary.links ||= []).push({ url: k.href, text: k.text.trim() });
+      } else if (k.t === 'image') {
+        (summary.images ||= []).push({ url: k.src, alt: k.text });
+      }
+      if (k.children) scan(k.children, link);
+      else {
+        const n = (k.text || '').trim().length;
+        length += n;
+        if (link) linked += n;
+      }
+    }
+  }
+  scan(parts, false);
+  summary.mostlyLinks = length > 0 && linked / length > 0.6;
+  return summary;
+}
 function articleInlines() {
   const seen = new Map();
-  let remaining = 512 * 1024;
-  const parse = (source) => {
+  let remaining = 1024 * 1024;
+  const parse = source => {
     const s = String(source ?? '');
     const hit = seen.get(s);
     if (hit) return hit;
-    const tokens = inlineTokens(s), entry = { tokens, text: tokensText(tokens) };
-    if (s.length <= 4096 && s.length <= remaining && seen.size < 8192) {
+    const entry = summarizeInline(s);
+    const size = s.length + 16 * ((entry.links?.length || 0) + (entry.images?.length || 0));
+    if (size <= 4096 && size <= remaining && seen.size < 16384) {
       seen.set(s, entry);
-      remaining -= s.length;
+      remaining -= size;
     }
     return entry;
   };
-  return { readInline: (s) => parse(s).text, tokens: (s) => parse(s).tokens };
+  return { readInline: s => parse(s).text, parse };
 }
-const mostlyLinks = (b, tokens) => { if (!['paragraph', 'bullet', 'numbered', 'heading', 'image'].includes(b.type)) return false; if (b.type === 'image') return !!b.href; let all = 0, inLink = 0; const run = (list, on) => { for (const k of list) { const l = on || k.t === 'link'; if (k.children) run(k.children, l); else { const n = (k.text || '').trim().length; all += n; if (l) inLink += n; } } }; run(tokens(b.content), false); return all > 0 && inLink / all > 0.6; };
-function tidy(blocks, { title, byline, published }, { readInline, tokens }) {
-  const linky = (b) => mostlyLinks(b, tokens);
+function tidy(blocks, { title, byline, published }, { readInline, parse }) {
+  const linky = b => b.type === 'image' ? !!b.href :
+    ['paragraph', 'bullet', 'numbered', 'heading'].includes(b.type) && parse(b.content).mostlyLinks;
   let list = blocks.filter((b) => !(b.type === 'paragraph' || b.type === 'bullet' || b.type === 'heading') || !JUNK.test(clean(readInline(b.content))) || readInline(b.content).length > 60);
   // 相關文章：標題之後只剩連結就整段切掉
   for (let i = list.length - 1; i > 0; i--) {
@@ -234,9 +305,13 @@ function tidy(blocks, { title, byline, published }, { readInline, tokens }) {
 }
 
 export function extractArticle(html, url = '') {
-  const root = parseHtml(html), meta = metaOf(root), ld = structured(root), baseTag = find(root, 'base')?.attrs.href, base = baseTag ? safeUrl(baseTag, url) || url : url;
-  const stats = measure(root), node = pickContent(root, stats), title = findTitle(root, ld, meta, node);
-  const scope = node?.parent?.tag !== '#root' && node?.parent ? node.parent : null, byline = findByline(root, ld, meta, scope), published = findDate(root, ld, meta, scope);
+  const root = parseHtml(html), info = pageInfo(root), { meta } = info, ld = structured(info.scripts);
+  const baseTag = info.base?.attrs.href, base = baseTag ? safeUrl(baseTag, url) || url : url;
+  const stats = measure(root), node = pickContent(root, stats), title = findTitle(root, ld, info, node);
+  const scope = node?.parent?.tag !== '#root' && node?.parent ? node.parent : root;
+  let lead;
+  const preview = () => lead ??= clean(textOf(scope, ' ')).slice(0, 800);
+  const byline = findByline(info, ld, preview), published = findDate(info, ld, scope, preview);
   const inner = node ? { tag: 'div', attrs: Object.create(null), children: node.children, parent: null } : root;       // 有些網站先把正文設成隱藏、等程式打開，所以不看它自己的樣式
   const inline = articleInlines();
   let blocks = tidy(treeToBlocks(inner, { base, asides: false, skip: (n) => n !== inner && isNoise(n, stats) }), { title, byline, published }, inline);
@@ -244,19 +319,25 @@ export function extractArticle(html, url = '') {
   // 內容要跑程式才會出現的網頁：退回網頁自己附的全文
   const body = typeof ld.articleBody === 'string' ? decodeEntities(ld.articleBody, { html: true }).trim() : '';
   if (body.length > 80 && text.length < body.length * 0.4) { blocks = body.split(/\n+/).map((s) => s.trim()).filter(Boolean).map((s) => newBlock('paragraph', { content: s.replace(/([\\`*_[\]<>#$~=])/g, '\\$1') })); text = blocksToText(blocks, inline); }
-  const canonical = safeUrl(find(root, (x) => x.tag === 'link' && /(?:^|\s)canonical(?:\s|$)/i.test(x.attrs.rel || ''))?.attrs.href || meta('og:url'), base);
+  const canonical = safeUrl(info.canonical?.attrs.href || meta('og:url'), base);
   return {
     title, byline, published, lang: pageLang(root.attrs.lang || meta('og:locale', 'content-language'), text || title), blocks, text, ...collect(blocks, inline),
     siteName: meta('og:site_name', 'application-name') || nameOf(ld.publisher), excerpt: meta('og:description', 'description', 'twitter:description') || clean(typeof ld.description === 'string' ? ld.description : ''),
     image: safeUrl(meta('og:image', 'og:image:url', 'twitter:image', 'twitter:image:src'), base), url: /^https?:/i.test(canonical) ? canonical : url
   };
 }
-function collect(blocks, { readInline, tokens }) {
-  const images = new Map(), links = new Map(), run = (list) => { for (const k of list) { if (k.t === 'link' && /^https?:/i.test(k.href) && !links.has(k.href)) links.set(k.href, { url: k.href, text: k.text.trim() }); if (k.t === 'image') images.set(k.src, { url: k.src, alt: k.text }); if (k.children) run(k.children); } };
-  walk(blocks, (b) => {
+function collect(blocks, { readInline, parse }) {
+  const images = new Map(), links = new Map();
+  function add(source) {
+    const part = parse(source);
+    if (part.links) for (const link of part.links) if (!links.has(link.url)) links.set(link.url, link);
+    if (part.images) for (const image of part.images) images.set(image.url, image);
+  }
+  walk(blocks, b => {
     if (b.type === 'image' && b.url) images.set(b.url, { url: b.url, alt: readInline(b.caption) });
     if (b.type === 'gallery') for (const x of b.items) if (x.url) images.set(x.url, { url: x.url, alt: readInline(x.caption) });
-    if (b.type === 'table') b.rows.forEach((r) => r.forEach((c) => run(tokens(c)))); else if (typeof b.content === 'string' && !/^(?:code|terminal|json|math|calc|mindmap|diagram|raw)$/.test(b.type)) run(tokens(b.content));
+    if (b.type === 'table') b.rows.forEach(r => r.forEach(add));
+    else if (typeof b.content === 'string' && !/^(?:code|terminal|json|math|calc|mindmap|diagram|raw)$/.test(b.type)) add(b.content);
   });
   return { images: [...images.values()], links: [...links.values()] };
 }

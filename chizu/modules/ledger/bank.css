@@ -4,6 +4,11 @@
 .le-bank-head,.le-wallet-cur,.le-accline,.le-bank-pager { display:flex; align-items:center; gap:8px; }
 .le-bank-head { flex-wrap:wrap; }
 .le-bank-head > .sp { flex:1; }
+@container ledger (max-width:370px) {
+  .le-bank-head { gap:3px; }
+  .le-bank-head .cz-seg.sz-s { flex:0 1 auto; max-width:calc(100% - 84px); }
+  .le-bank-head .cz-seg.sz-s > button { padding-inline:6px; }
+}
 .le-wallet-cur { justify-content:space-between; margin-bottom:4px; flex-wrap:wrap; }
 .le-wallet-cur,.le-bank-fields p,.le-bank-detail > span { font-size:var(--fs-s); color:var(--ink-2); }
 .le-bank-list { gap:0; }
@@ -28,6 +33,46 @@
 .le-card-track::-webkit-scrollbar { display:none; }
 .le-card-track > * { flex:0 0 100%; min-width:0; scroll-snap-align:center; scroll-snap-stop:always; }
 .le-card-track .le-cov { max-width:100%; }
+/* 卡疊的收合部分只有卡名、尾號和幣別。允許整張卡點選，保留原照片比例。 */
+.le-bank-stack { width:100%; max-width:500px; margin:auto; padding:4px 8px 6px; min-width:0; }
+.le-deck { display:flex; flex-direction:column; container-type:inline-size; isolation:isolate; }
+.le .le-deck > button {
+  --face-h:63.29cqi; --strip:clamp(5rem,29cqi,8.75rem); --overlap:18px;
+  display:block; position:relative; width:100%; min-width:0; padding:0; border-radius:var(--r-l);
+  height:var(--strip); text-align:left; overflow:hidden; flex:none; outline-offset:3px;
+  box-shadow:0 -3px 11px #321d131f,0 2px 5px #35160126;
+  scroll-margin-block:14px 96px;
+}
+.le .le-deck > button:not(:last-child):not([aria-current]) {
+  height:calc(var(--strip) + var(--overlap)); margin-bottom:calc(-1 * var(--overlap));
+}
+.le .le-deck > button[aria-current] {
+  height:var(--face-h); overflow:visible; box-shadow:none;
+}
+.le .le-deck > button[aria-current]:not(:last-child) { margin-bottom:10px; }
+.le .le-deck > button:focus-visible { outline:2px solid var(--tone); }
+.le .le-deck > button:not([aria-current]):focus-visible { outline-offset:-3px; outline-color:transparent; }
+.le .le-deck > button:not([aria-current]):focus-visible::after {
+  content:""; position:absolute; inset:0 0 auto; height:var(--strip);
+  box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px #4e2a08;
+  border-radius:var(--r-l); pointer-events:none;
+}
+.le .le-deck > button > .le-cov.le-wallet-face.is-big {
+  position:absolute; inset:0; margin:0; max-width:none; width:100%; height:var(--face-h);
+}
+.le .le-deck > button:not([aria-current]) > .le-wallet-face {
+  transform:none; padding-block:clamp(13px,4.6cqi,22px);
+}
+.le .le-deck > button:not([aria-current]) .le-card-label {
+  top:calc(clamp(13px,4.6cqi,22px) + 1.6rem); flex-wrap:wrap;
+}
+@container ledger (min-width:780px) {
+  .le-bank-stack { max-width:clamp(354px,46dvh,476px); }
+}
+.le-bank-stack .le-bank-pager { margin-top:7px; }
+@media (prefers-reduced-motion:no-preference) {
+  .le .le-deck:not(.is-still) > button { transition:height .22s ease,margin-bottom .22s ease; }
+}
 .le-bank-pager { justify-content:center; gap:0; margin-top:-6px; min-height:30px; color:var(--ink-2); }
 .le-bank-pager .le-card-dot { flex:0 1 30px; display:grid; place-items:center; min-width:24px; min-height:38px; padding:0; }
 .le-card-dot i { display:block; width:7px; height:7px; border-radius:8px; background:var(--line); }

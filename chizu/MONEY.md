@@ -17,11 +17,11 @@
 - **幣別與方向**　「午餐 CN¥30，交通 CN¥5，共 CN¥35」的 35 元只用來核對。人民幣可用 CN¥、CNY，日圓可用 JP¥、JPY。沒有匯率時仍可核對原幣，補上匯率才會計入主要幣別的總額。「收到紅包」預設收入，「送出紅包」「紅包支出」預設支出。只寫「紅包 500」時沿用收入預設。收支混合時請分別核對。工具提供建議，確認前仍可逐筆修改。
 - **手機底欄**　啟動時先保留「今日、日程、＋、應用、我的」的位置。已更換的捷徑會保留原位，等所屬工具載入後再顯示。點選預設入口會讓該工具優先載入。
 - **獨立錢包**　`/chizu/money.html#/ledger`。使用相同來源和同一身分的儲存區，資料不必搬家。裝置若將獨立網頁應用的儲存區隔離，請先確認備份再切換。`money.webmanifest` 定義主畫面捷徑，`shell/boot.js`、`shell/app.mjs` 與 `sw.js` 處理獨立模式、離線資源和分享入口。
-- **首次離線安裝**　第一次開啟時請保持連線。如果瀏覽器提供「安裝錢包」，按鈕會在面板中顯示。安裝需自己點選，取消後仍可透過瀏覽器選單加到主畫面。在「我的 → 獨立錢包」可查看準備狀態、中斷後繼續下載，或確認套用新版。支援進度通知時，百分比表示已核對並存入快取的檔案比例。等瀏覽器啟用完成才會顯示「可離線使用」。第一次安裝完成時不會重新整理分頁。若瀏覽器中止安裝，`shell/offline.mjs` 會在分頁開啟期間檢查並接續下載，最多重試兩次。已下載且版本相符的檔案會沿用。首頁與帳戶的常用字型隨程式一起快取，其他字型按需載入。離線快取不包含帳本備份。
+- **首次離線安裝**　第一次開啟時請保持連線。如果瀏覽器提供「安裝錢包」，按鈕會在面板中顯示。安裝需自己點選，取消後仍可透過瀏覽器選單加到主畫面。在「我的 → 獨立錢包」可查看準備狀態、中斷後繼續下載，或確認套用新版。支援進度通知時，百分比表示已核對並存入快取的檔案比例。等全部檔案到齊，瀏覽器啟用完成才會顯示「可離線使用」。首次啟用不會重整分頁，正在輸入的內容會留在原處。若安裝意外中斷，保留分頁即可。連線正常時約 3 秒後自動重試，若仍中斷再等約 15 秒重試一次。裝置離線時會等網路恢復，也可以按「繼續下載」。已保存且版本相符的檔案會沿用。首頁與帳戶的常用字型隨程式一起快取，其他字型按需載入。離線快取不包含帳本備份。
 - **檢查更新**　連線後在「我的 → 獨立錢包」按「檢查更新」。手動與每小時檢查共用同一個請求。`shell/offline.mjs` 註冊時指定 `updateViaCache: 'none'`，版本清單 `files.js` 會和 `sw.js` 一起核對。若新版下載中斷，可繼續使用現有版本，連線穩定後再按一次。請先完成目前分頁的編輯，再按「套用更新」確認。其餘分頁會保留草稿，可各自選擇何時重開。
 - **離線修復**　若瀏覽器只移除了芝芝或小金庫其中一個首頁，另一頁還在時，可以用同版本的共用內容在裝置上補回原頁。完整檔案通過核對後才會開啟。分享給小金庫的帳單仍由錢包接收，要確認才會入帳。
 - **重新載入**　其他缺少的程式會先從安裝副本復原，必要時連線補回。補回的公開網址不含分享參數或登入憑證。若入口無法復原，請連線後按「重新載入」，必要時關閉所有芝芝和小金庫分頁再開啟。若分享已過期，請從來源重新分享。請保留網站資料，清除它也會移除本機帳本。
-- **網站離線檔案**　執行 `node tools/chizu-build/files.mjs` 時一併產生 `deploy/chizu/*.bin`。部署應連同 `chizu/files.js` 一起更新。瀏覽器驗證每組下載內容後，解開標準 gzip 並依清單分別快取。舊版瀏覽器、下載不完整或驗證失敗會改抓個別原檔。小幅更新沿用本機已核對的檔案。隨身版直接使用解壓後的本機檔案。
+- **網站離線檔案**　執行 `node tools/chizu-build/files.mjs` 時一併產生 `deploy/chizu/*.bin`。部署應連同 `chizu/files.js` 一起更新。瀏覽器核對每組內容並依清單分別快取。主站共用的兩個腳本單獨存放在 `shared-js.bin`，即使主站與芝芝更新時間不同，也能取回同一版檔案。其他分包採標準 gzip。瀏覽器不支援解壓縮、下載不完整或分包驗證失敗時，會改抓個別原檔並重新核對。小幅更新沿用本機已核對的檔案。隨身版直接使用解壓後的本機檔案。
 - **布嚕支出**　從布嚕的「芝芝連動」選擇並確認後，支出才會寫入同一身分的起司錢包。預覽和寫入都會核對錢包鎖定及金額隱藏設定。詳見[連動範圍](../docs/bluu-chizu.md)。
 - **快速記帳**　`#/ledger?new=out` 開啟還沒送出的表單。在錢包內按中央加號，或長按 450 毫秒打開拍照、語音、文字、檔案與交易範本。鍵盤聚焦加號後可按向下鍵。指定的帳戶及帳本經 `capture-target.mjs` 核對，共同帳本使用分帳選單。
 - **記到哪裡**　從銀行卡包、信用卡帳單和銀行對帳打開「＋」會跟隨目前選擇的卡片，包含剛滑到的卡片。消費手帳、地圖、範本和獨立專案沿用所選帳本，從日曆按一下記帳、文字、語音或套用範本，皆會沿用選取日。輸入明確日期優先，「昨天」以實際日曆為準。未到期的交易留待確認。從卡片進入交易範本時只列該帳戶的範本。帳本唯讀、已停用或上鎖，無法從這裡新增。`capture-target.mjs` 與 `navigation.mjs` 在點擊與儲存前分別核對目標。
@@ -133,12 +133,14 @@
 - `tools/chizu-build/files.mjs` 先從 `icons/sprite.svg` 同步兩個入口的常用圖示，再產生離線清單。小金庫首頁、金額開關、底部導覽和「記一筆」的預設分類、日期、退格與轉帳按鈕可直接使用頁內圖示。自訂圖示仍可從完整圖庫載入。更換首頁按鈕或預設分類時請同步檢查 `tools/chizu-build/start-icons.mjs` 和 `tools/chizu-test/wallet-load.e2e.mjs`。
 - 首頁標題「小金庫」，卡上只顯示一次年月與主幣別代碼。點幣別代碼可切換，空白帳本直接選，有資料時先預覽換算再確認。隱藏金額時停用這個捷徑，避免露出預覽金額。當期顯示淨資產，其他月份顯示該期結餘。預設收起收支，短標籤「款」有待付款的完整無障礙名稱。按箭頭或在「我的 → 錢包主題 → 精簡首頁」切換。偏好鍵為 `ledger.compact`。用 `homePrice` 處理首頁，不把一律縮寫的規則套到含多種幣別的匯出檔。`useSummaryFit` 依實際寬度決定是否將長數字改為每列一筆，金額、字級或視窗改變時會重新量測。
 - 首頁「記一筆，用一句話」會在同一個錢包窗格的分頁間保留未送出的原句。取消批次預覽或補金額表單後可回去改字。成功記帳、按「再記一筆」或存到「待確認」後清除原句。若輸入後跨日、更換預設帳戶或幣別，單筆也會先顯示變更項目與核對畫面。語音未說完的片段不帶到其他頁面，取消聽寫預覽後再次送出仍須核對。
+- 從小金庫首頁貼上多行收支，單行欄會展開並保留游標。用「核對清單」查看明細。原文換行、空行、合計及筆數不當作額外交易。有整行未辨識時會標示行號，先讓使用者改字。貼上的內容連同原文如超過 2000 字，會完整保留原稿，請分次貼上。此處只整理收支，混合日程或待辦的清單請交給芝芝的「分行整理」。
 - 未送出的原句只在記憶體中保留，不會寫入帳本、同步或跨視窗傳遞。離開錢包、上鎖、切換身分或重載會清除。需要日後再處理時，請在核對畫面選「存到待確認」。
 - 遮住金額時，常用交易也收起，首頁草稿離開輸入欄後只顯示「繼續記帳」。重新聚焦可繼續編輯。常用交易依商家和帳戶分開統計，不使用已封存帳戶、轉帳手續費或共同帳。若當天已有相符的交易或草稿，先進預覽頁，不會直接新增。
 - 「我的」→「小組件」可將消費月曆和支出分類占比加入芝芝的「今日」。重開「今日」時，佈局會依已註冊的小工具分批載入。錢包或健康模組稍後才就緒，已顯示的專注計時器仍然保留。
 - 換日由 `rollover.mjs` 在裝置本地午夜、回到前景和頁面還原時核對，更新當期、日均可用、待確認狀態與小組件。查歷史月份時維持選取月份。進入錢包不重複放芝芝的懸浮按鈕，若有已開啟的小對話，仍會保留財務資料的授權提示。
 - 預設起司黃與奶油白。`wallet.css` 負責小金庫和分頁，`card-face.css`、`card-face.mjs` 負責卡片斜角、光澤與減少動態效果。資產頁選擇帳戶後可「設計卡面」。亮面、珠光、霧面和純色或照片可分開調整。
 - 「銀行卡」的滑動模式可用左右方向鍵連續選卡，Home 和 End 直接到第一張和最後一張，焦點在卡片上時按 Enter 可編輯。停下後只保留目前和相鄰的卡面，其餘卡片保留可滑到的位置。切到列表或改變視窗大小會保留所選的卡片。
+- 在「銀行卡」選「卡疊」可點選一張卡展開，查看餘額、最近交易與這張卡的操作。再點同一張卡可設計卡面。沿用卡片排序，每頁最多四張，同卡的其他幣別在下方切換。手機上選擇卡片後可往下滑到操作區。較寬的視窗會將操作和近期交易放在右邊。鍵盤可用上下鍵選卡、Home 和 End 跳到首末張。換頁時會釋放離開的照片。收起的卡片只顯示卡名、卡別、尾號與幣別。切換遮蔽會同時隱藏尾號與金額。
 - 資產頁超過八個帳戶時，保留所有帳戶按鈕，靠近畫面的卡片才讀取照片。離開後釋放預覽，不會刪除原照片。舊卡或封面缺長寬比時，在編輯器中從預覽讀取尺寸，保留已有的取景。照片遺失或無法解碼時，可重新匯入或選擇移除。操作前可以先關閉編輯器，確認備份是否包含原照片。
 - 帳本封面與帳戶卡面共用 `card-editor.mjs`、`card-frame.mjs`、`card-image.mjs`、`card-photo.mjs`。照片須由裝置解碼，單張至多 25 MB，在本機重編碼成最長邊 2048 像素的 JPEG。確認儲存前只做預覽。取景位置、倍率、四分之一圈轉向與鏡射獨立保存，旋轉時不反覆重編碼。新匯入的照片在儲存前可選擇「遮住敏感資料」修改草稿，能拖曳或按「新增黑框」並使用位置與大小滑桿。套用時將框內像素覆寫為黑色，來源相簿檔案不變。請勿選用有完整卡號、證件或驗證資料的照片。
 - 照片預設沿用「滿版」。直式與全景可在「照片排版」選「相框」，縮放 100% 時四周留白，保留整張照片。按「靠右上角」可將整張照片移向右上，為文字留空。可在留白方向拖動，放大後會裁掉框外部分。切換排版會置中、回到 100%，保留旋轉、鏡像和材質。「重設取景」也會重置方向，並保留所選排版。按「復原取景」可回到前一步。立體預覽、PNG 及 GLB 使用同一取景。
@@ -395,8 +397,8 @@ node tools/chizu-build/files.mjs --check
 node tools/chizu-test/portable.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.test.mjs
 node --test --test-concurrency=1 tools/chizu-test/*.e2e.mjs
-CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
-CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
+CHIZU_BROWSER=webkit node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-lines,wallet-card-stack,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
+CHIZU_BROWSER=firefox node --test --test-concurrency=1 tools/chizu-test/{wallet-home,wallet-quick-draft,wallet-lines,wallet-card-stack,wallet-sizes,wallet-cover,wallet-blobs,wallet-invoices,wallet-dates,wallet-book-refunds}.e2e.mjs
 node tools/chizu-test/inventory.mjs
 node tools/device-test/run.js android ios
 node --test tools/check/desk*.test.mjs tools/check/offline-install.test.mjs tools/check/stage.test.mjs tools/check/widgets.test.mjs
@@ -412,6 +414,7 @@ CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 | 手機捷徑先輸入、延遲載入、逐筆核對與返回 | `quick-launch.e2e.mjs`、`quick-late.e2e.mjs`、`quick-money.e2e.mjs` |
 | 「告訴芝芝」核對、取消等待、停用工具及指定聊天訊息 | `ask-money.e2e.mjs`、`ask-late.e2e.mjs`、`ask-wallet-off.e2e.mjs`、`ask-voice.e2e.mjs`、`chat-wallet.e2e.mjs`、`wallet-text-privacy.e2e.mjs`、`finance-entry.test.mjs` |
 | 多筆口述與筆數、合計、差額及語音取消 | `entry-total.test.mjs`、`wallet-stated-total.e2e.mjs`、`wallet-voice-check.e2e.mjs` |
+| 多行貼上、錯行選取、差額、重複檢查和隱藏 | `wallet-lines.e2e.mjs`、`entry-total.test.mjs` |
 | 快速記帳原句、分頁切換、取消與送出、待確認、跨日、預設帳戶、語音和上鎖 | `wallet-quick-draft.e2e.mjs` |
 | 手機底欄、全站搜尋、慢速啟動與核對後入帳 | `nav-start.e2e.mjs`、`wallet-palette.e2e.mjs` |
 | 錢包入口別名、最近改過、今日捷徑、雙向連結與帳本標籤範圍 | `wallet-search.e2e.mjs`、`search-live.e2e.mjs` |
@@ -420,9 +423,9 @@ CHECK_SLOW_HOME=1 node tools/check/desk.e2e.mjs
 | 分帳本的建議分類與手選保留 | `wallet-history.e2e.mjs` |
 | 直式相框、旋轉、復原、重開及雙格式匯出 | `wallet-framed.e2e.mjs`、`card-studio.e2e.mjs` |
 | 長按記帳、指定帳本、改選卡片、停用與跨帳本保護 | `wallet-target.e2e.mjs`、`wallet-scope.e2e.mjs`、`wallet-backdate.e2e.mjs` |
-| 連關面板後更換分頁、滑動與鍵盤選卡、照片載入範圍、列表和近期交易、圖譜拖曳 | `wallet-layers.e2e.mjs`、`wallet-carousel.e2e.mjs`、`graph-view.test.mjs` |
+| 連關面板後更換分頁、滑動與鍵盤選卡、照片載入範圍、列表和近期交易、圖譜拖曳 | `wallet-layers.e2e.mjs`、`wallet-carousel.e2e.mjs`、`wallet-card-stack.e2e.mjs`、`graph-view.test.mjs` |
 | 選取、拖放與貼上、多檔預覽、清除與逾時、離線讀字 | `wallet-import-hub.e2e.mjs`、`print-pack.e2e.mjs` |
-| 首頁、背景模組中斷、入口排序、重試與整頁重新載入、延遲辨識、離線安裝與更新 | `wallet-load.e2e.mjs`、`wallet-boot.e2e.mjs`、`wallet-queue.e2e.mjs`、`wallet-reload.e2e.mjs`、`offline-packs.test.mjs`、`offline-registration.test.mjs`、`wallet-install.e2e.mjs`、`wallet-updates.e2e.mjs` |
+| 首頁、背景模組中斷、入口排序、重試與整頁重新載入、延遲辨識、離線安裝與更新 | `wallet-load.e2e.mjs`、`wallet-boot.e2e.mjs`、`wallet-queue.e2e.mjs`、`wallet-reload.e2e.mjs`、`offline-packs.test.mjs`、`offline-registration.test.mjs`、`wallet-install.e2e.mjs`、`wallet-resume.e2e.mjs`、`wallet-updates.e2e.mjs` |
 | 卡片、相片、書架、觸控、鍵盤、重新開啟 | `card-history.test.mjs`、`wallet-blobs.e2e.mjs`、`card-frame.test.mjs`、`card-solid.test.mjs`、`card-solid.e2e.mjs`、`card-crop.e2e.mjs`、`wallet-cover.e2e.mjs`、`wallet-book.e2e.mjs`、`wallet-keyboard.e2e.mjs` |
 | 試用、年費、月均、缺匯率與分攤尾數 | `recurring.test.mjs`、`recurring.e2e.mjs`、`plan-review.e2e.mjs`、`plan-match.e2e.mjs`、`ledger-more.test.mjs` |
 | 收據卡、品名搜尋、同幣別均價、匯出與物品登記 | `voucher.test.mjs`、`voucher.e2e.mjs`、`voucher-export.e2e.mjs`、`asset-register.e2e.mjs` |

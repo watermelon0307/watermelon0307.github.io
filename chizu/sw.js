@@ -25,10 +25,13 @@ async function tagged(res, hash, url) {
 }
 // 同時給網路和快取的工作量設上限，低記憶體的手機不必一次解開所有檔案。
 async function pool(items, n, work) {
-  let index = 0;
+  let index = 0, failure;
   await Promise.all(Array.from({length: Math.min(n, items.length)}, async () => {
-    while (index < items.length) await work(items[index++]);
+    // 先等已經在寫入的工作結束，避免瀏覽器提早回收失敗安裝的快取。
+    try { while (!failure && index < items.length) await work(items[index++]); }
+    catch (e) { failure ||= e || new Error('離線安裝失敗'); }
   }));
+  if (failure) throw failure;
 }
 async function sha256(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -39,16 +42,34 @@ async function unpack(pack, signal) {
   // 的瀏覽器仍可走逐檔下載，任何網址都不從下載的資料裡讀取。
   try {
     const path = '../deploy/chizu/' + pack.name + '.bin?v=' + pack.hash.slice(0, 12);
-    const res = await fetch(abs(path), signal
-      ? {cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal}
-      : {cache:'no-store'});
+    const res = await fetch(abs(path), {
+      cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal
+    });
     if (!res.ok) return null;
     const raw = await res.arrayBuffer();
     if (raw.byteLength !== pack.bytes || await sha256(raw) !== pack.hash) return null;
-    const stream = new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+    const bytes = pack.raw ? new Uint8Array(raw) :
+      new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
     return bytes.length === pack.files.reduce((n,[,size])=>n+size,0) ? bytes : null;
   } catch { return null; }
+}
+// 餘溫可先於芝芝發布身分和字形更新。若本機回收了其中一個腳本，
+// 只從同版本分包取回對應項目，交由 keep 再驗證原檔，不混用主站新舊版本。
+const sharedScripts = (FILES.packs || []).find(p => p.name === 'shared-js');
+async function recoverShared(url, signal) {
+  if (!sharedScripts || self.navigator?.onLine === false || signal?.aborted) return;
+  const paths = [...KNOWN.keys()];
+  let offset = 0;
+  for (const [index, size] of sharedScripts.files) {
+    if (paths[index] === url) {
+      const bytes = await unpack(sharedScripts, signal);
+      if (!bytes || signal?.aborted) return;
+      return new Response(bytes.subarray(offset, offset+size), {
+        headers: { 'content-type':'text/javascript; charset=utf-8', 'x-content-type-options':'nosniff' }
+      });
+    }
+    offset += size;
+  }
 }
 // 只能回報檔案數，不能把快取內容或網址送到其他頁面。第一版安裝時分頁可能仍由外殼控制。
 async function progress(done,total) {
@@ -58,11 +79,23 @@ async function progress(done,total) {
       page.postMessage({type:'cz-offline-progress',done,total});
   } catch { /* 分頁已關閉或瀏覽器不支援，仍可完成安裝。 */ }
 }
-async function install() {
-  const cache = await caches.open(CACHE);
-  const old = (await caches.keys()).filter(k => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE);
-  const prev = await Promise.all(old.map(k => caches.open(k)));
+async function install(repair = false) {
+  const names = await caches.keys();
+  let cache = await caches.open(CACHE);
   const entries = [...KNOWN], missing = new Set(KNOWN.keys());
+  const saved = new Set((await cache.keys()).map(r => r.url));
+  // 暫時瀏覽環境可能保留上次失敗安裝的名稱，但對應的空快取已不能寫入。
+  // 僅在首裝、沒有任何可用或等待啟用的版本時，重建這版的靜態檔案快取。
+  // 一般續傳保留每一筆已下載的檔案。這裡不接觸帳本、草稿或讀字包。
+  if (names.includes(CACHE) && self.registration && !self.registration.active && !self.registration.waiting &&
+      (!saved.size || (repair && saved.size < entries.length / 2))) {
+    if (await caches.delete(CACHE)) {
+      cache = await caches.open(CACHE);
+      saved.clear();
+    }
+  }
+  const old = names.filter(k => /^chizu-[0-9a-f]+$/.test(k) && k !== CACHE);
+  const prev = await Promise.all(old.map(k => caches.open(k)));
   // 每完成約 5% 才通知一次。最後一批仍須等 activate 成功才會顯示可離線。
   const total = entries.length, step = Math.ceil(total/20);
   function prepared(url) {
@@ -70,7 +103,6 @@ async function install() {
     const done = total-missing.size;
     if (done < total && done % step === 0) progress(done,total);
   }
-  const saved = new Set((await cache.keys()).map(r=>r.url));
   if (saved.size || prev.length) await pool(entries, 8, async ([url,hash]) => {
     if (saved.has(url) && (await cache.match(url))?.headers.get(HASH) === hash) {
       prepared(url);
@@ -85,8 +117,9 @@ async function install() {
     }
   });
   // 首次安裝先處理外殼與錢包。少量更新或接續下載不必為了幾個檔案重抓整包。
-  if (typeof DecompressionStream === 'function' && self.crypto?.subtle) {
+  if (self.crypto?.subtle) {
     await pool(FILES.packs || [], 2, async pack => {
+      if (!pack.raw && typeof DecompressionStream !== 'function') return;
       const pending = [];
       let length = 0, need = 0;
       for (const [i,size] of pack.files) {
@@ -94,30 +127,50 @@ async function install() {
         if (missing.has(url)) { pending.push({url,hash,offset:length,size}); need+=size; }
         length+=size;
       }
-      if (pending.length < 8 || need < length * .6) return;
+      if (!pending.length || (pack !== sharedScripts && (pending.length < 8 || need < length * .6))) return;
       const data = await unpack(pack);
       if (!data) return;
       await pool(pending, 5, async ({url,hash,offset,size}) => {
-        const mime = url.endsWith('.mjs') ? 'text/javascript; charset=utf-8'
+        const mime = /\.m?js$/.test(url) ? 'text/javascript; charset=utf-8'
           : url.endsWith('.css') ? 'text/css; charset=utf-8'
           : url.endsWith('.woff2') ? 'font/woff2'
           : url.endsWith('.png') ? 'image/png' : 'application/octet-stream';
         const response = new Response(data.subarray(offset, offset+size), {
           headers: { 'content-type':mime, [HASH]:hash, 'x-content-type-options':'nosniff' }
         });
-        await cache.put(url,response);
+        await cache.put(url,pack === sharedScripts ? await tagged(response,hash,url) : response);
         prepared(url);
       });
     });
   }
-  // 不把部署切換期間取得的舊內容標成新版。未安裝完整時仍沿用原有的工作版本。
-  await pool([...missing], 8, async url => {
-    const hash = KNOWN.get(url);
-    const res = await fetch(url, {cache:'no-cache'});
+  // 網路短暫中斷時，先讓其他檔案寫完，再補抓少量失敗項目。清單不符、空間不足
+  // 和永久錯誤直接中止，讓原本的版本繼續工作。
+  const again = [];
+  async function download(url, retry) {
+    let res;
+    try {
+      res = await fetch(url, {cache:'no-cache',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+      if (res.status === 408 || res.status >= 500) throw new Error(res.status + ' ' + url);
+    } catch (err) {
+      if (!retry || self.navigator?.onLine === false || again.length >= 4) throw err;
+      again.push(url);
+      return;
+    }
     if (!res.ok) throw new Error(res.status + ' ' + url);
-    await cache.put(url,await tagged(res,hash,url));
+    await cache.put(url,await tagged(res,KNOWN.get(url),url));
     prepared(url);
-  });
+  }
+  await pool([...missing], 8, url => download(url, true));
+  await pool(again, 2, url => download(url, false));
+
+  // 有些瀏覽器在失敗後重註冊時會回收剛寫入的快取。不能只靠 put 成功判斷可離線。
+  const savedURLs = new Set((await (await caches.open(CACHE)).keys()).map(r => r.url));
+  for (const url of KNOWN.keys()) {
+    if (!savedURLs.has(url)) {
+      if (!repair) return install(true);
+      throw new Error('離線快取不完整');
+    }
+  }
 }
 self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if ((/^chizu-[0-9a-f]+$/.test(k) && k !== CACHE) ||
@@ -325,6 +378,12 @@ async function releaseFile(url, signal) {
       if (res?.status !== 200 || res.redirected || (name && !matches(res))) continue;
       return await keep(res);
     } catch { /* 內容不符或來源暫時無法讀取。 */ }
+  }
+  if (url === abs('../yw-idn.js') || url === abs('../yw-hans.js')) {
+    try {
+      const res = await recoverShared(url, signal);
+      if (res) return await keep(res);
+    } catch { /* 共用腳本在本站和分包都無法驗證，不提供拼湊的資料。 */ }
   }
 }
 

@@ -76,7 +76,10 @@ export function newBlock(type, fields = {}) {
     return newBlock('raw', { id, indent, format: String(type || ''), content: typeof content === 'string' && !Object.keys(rest).length ? content : JSON.stringify({ type, content, ...rest }) });
   }
   const b = { id: '', type, content: '', indent: 0, ...DEFAULTS[type]() };
-  for (const [k, v] of Object.entries(fields || {})) if (v !== undefined) b[k] = v;
+  for (const k of Object.keys(fields || {})) {
+    const v = fields[k];
+    if (v !== undefined) b[k] = v;
+  }
   b.id = b.id || newBlockId();
   b.type = type;
   b.content = String(b.content ?? '');
@@ -105,7 +108,8 @@ const SHAPE = {
   toggle: (b) => { b.open = b.open !== false; },
   code: (b) => strings(b, 'lang'),
   table: (b) => {
-    const rows = list(b.rows).map((r) => (Array.isArray(r) ? r : isObj(r) ? Object.values(r) : [r]).map(str)), width = Math.max(1, ...rows.map((r) => r.length));
+    const rows = list(b.rows).map((r) => (Array.isArray(r) ? r : isObj(r) ? Object.values(r) : [r]).map(str));
+    const width = rows.reduce((max, r) => Math.max(max, r.length), 1);
     b.rows = rows.length ? rows.map((r) => (r.length < width ? [...r, ...Array(width - r.length).fill('')] : r)) : [Array(width).fill('')];
     b.header = b.header !== false;
     b.align = list(b.align).map((a) => (a === 'left' || a === 'center' || a === 'right' ? a : null));
