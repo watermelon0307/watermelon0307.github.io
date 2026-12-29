@@ -13,21 +13,27 @@
   // ---------- 讀寫 ----------
   function ls() { try { return root.localStorage || null; } catch (e) { return null; } }
   var cache = {};
-  function read(k) {
+  function read(k,strict) {
     var s = ls(), raw = null;
-    try { raw = s ? s.getItem(k) : (cache[k] ? cache[k].raw : null); } catch (e) { raw = null; }
+    if (strict && !s) return null;
+    try { raw = s ? s.getItem(k) : (cache[k] ? cache[k].raw : null); }
+    catch (e) { if (strict) return null; }
     var c = cache[k];
-    if (c && c.raw === raw) return c.val;
+    if (c && c.raw === raw) return strict && c.invalid ? null : c.val;
     var v = null;
     try { v = raw ? JSON.parse(raw) : null; } catch (e) { v = null; }
-    if (!v || typeof v !== 'object' || Array.isArray(v)) v = {};
-    cache[k] = { raw: raw, val: v };
-    return v;
+    var invalid = !v || typeof v !== 'object' || Array.isArray(v);
+    if (invalid) v = {};
+    cache[k] = {raw:raw, val:v, invalid:invalid && raw!==null};
+    return strict && cache[k].invalid ? null : v;
   }
   var subs = [];
   function write(k, v, why) {
     var raw = JSON.stringify(v), s = ls();
-    try { if (s) s.setItem(k, raw); } catch (e) { return false; }
+    try {
+      if (s) s.setItem(k, raw);
+      if (k === LK && (!s || s.getItem(k) !== raw)) return false;
+    } catch (e) { return false; }
     cache[k] = { raw: raw, val: v };
     subs.slice().forEach(function (f) { try { f(k, why || ''); } catch (e) { console.warn('[quick]', e); } });
     return true;
@@ -194,8 +200,18 @@
     var c = id && arr(char(id).box).length ? char(id).box : arr(local().box).length ? local().box : cfg().box;
     return c.filter(function (k) { return TOOLS[k]; }).slice(0, 8);
   }
-  function local() { return read(LK); }
-  function setLocal(p) { var o = Object.assign({}, read(LK)); Object.keys(p).forEach(function (k) { if (p[k] === undefined || p[k] === null) delete o[k]; else o[k] = p[k]; }); return write(LK, o, 'local'); }
+  function local(strict) { return read(LK, strict===true); }
+  function setLocal(p) {
+    // The local key also contains clips and undo history. Never rebuild it
+    // from defaults when a read failed, even for a single position change.
+    var current = local(true);
+    if (!current) return false;
+    var next = Object.assign({}, current);
+    Object.keys(p).forEach(function(k) {
+      if (p[k] == null) delete next[k]; else next[k] = p[k];
+    });
+    return write(LK, next, 'local');
+  }
 
   // ---------- 最近操作與撤銷 ----------
   function logOp(o) { var l = arr(local().ops); o.at = Date.now(); o.i = o.at.toString(36) + Math.random().toString(36).slice(2, 5); setLocal({ ops: [o].concat(l).slice(0, OPS_MAX) }); }

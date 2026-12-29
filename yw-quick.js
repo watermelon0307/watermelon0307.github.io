@@ -319,22 +319,173 @@
   function slash() { var L = [['theme', '主題', '更換聊天主題'], ['name', '備註', '修改角色備註，後面可以直接寫'], ['sign', '簽名', '修改個人簽名'], ['avatar', '頭像', '更換頭像'], ['status', '狀態', '設定角色狀態'], ['model', '模型', '切換模型'], ['voice', '音色', '調整音色'], ['memory', '記憶', '打開記憶'], ['note', '筆記', '存成筆記'], ['save', '存檔', '建立聊天存檔'], ['branch', '分支', '從最新一則開分支'], ['translate', '翻譯', '翻譯後面的文字'], ['search', '搜尋', '搜尋這段聊天'], ['scene', '場景', '切換虛構場景'], ['game', '遊戲', '開啟遊戲選單'], ['export', '匯出', '到檔案頁匯出聊天'], ['tools', '工具', '打開快捷中心'], ['balance', '餘額', '查看虹幣'], ['mute', '免打擾', '/mute 8 就是 8 小時'], ['help', '說明', '這一頁']]; Q.sheet({ label: '斜線指令', html: head('斜線指令', '在聊天輸入框打 / 開頭，中文英文都可以') + L.map(function (x) { return '<div class="yq-li" style="min-height:44px"><span>' + x[2] + '</span><span class="r">/' + x[0] + '　/' + x[1] + '</span></div>'; }).join('') + '<p class="yq-note">自己取別名：在輸入框打 /，選最下面的「自訂快捷指令」。</p>' }); }
 
   // ================= 浮動記事本 =================
-  var padEl = null;
+  var closePad = null;
   function pad() {
-    if (padEl) { padEl.remove(); padEl = null; return; }
-    var p = obj(Q.local().padAt), t = 0;
-    padEl = document.createElement('section'); padEl.className = 'yq yq-pad'; padEl.setAttribute('role', 'dialog'); padEl.setAttribute('aria-label', '浮動記事本');
-    padEl.innerHTML = '<header><b>記事本</b><button type="button" data-p="save">存成筆記</button><button type="button" data-p="x" aria-label="收起">' + svg(X) + '</button></header><textarea maxlength="8000" aria-label="記事本內容" placeholder="邊聊邊寫，會自動留著">' + esc(Q.local().pad || '') + '</textarea>';
-    document.body.appendChild(padEl); place(p.x, p.y);
-    function place(x, y) { var w = padEl.offsetWidth, h = padEl.offsetHeight; x = Math.max(8, Math.min(innerWidth - w - 8, x == null ? innerWidth - w - 14 : x)); y = Math.max(8, Math.min(innerHeight - h - 8, y == null ? innerHeight * 0.16 : y)); padEl.style.left = x + 'px'; padEl.style.top = y + 'px'; return { x: x, y: y }; }
-    var ta = padEl.querySelector('textarea'), g = null, hd = padEl.querySelector('header');
-    ta.addEventListener('input', function () { clearTimeout(t); t = setTimeout(function () { Q.setLocal({ pad: ta.value }); }, 300); });
-    padEl.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); fin(); } });
-    function fin() { clearTimeout(t); Q.setLocal({ pad: ta.value }); if (padEl) padEl.remove(); padEl = null; }
-    padEl.addEventListener('click', function (e) { var b = e.target.closest('[data-p]'); if (!b) return; if (b.getAttribute('data-p') === 'x') fin(); else if (!ta.value.trim()) toast('還沒有寫東西'); else if (window.ywLocalDraftNote && window.ywLocalDraftNote('/note ' + ta.value.trim(), toast) === true) { ta.value = ''; fin(); } });
-    hd.addEventListener('pointerdown', function (e) { if (e.target.closest('button')) return; var r = padEl.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; hd.setPointerCapture(e.pointerId); });
-    hd.addEventListener('pointermove', function (e) { if (g) place(e.clientX - g.x, e.clientY - g.y); });
-    hd.addEventListener('pointerup', function (e) { if (g) { Q.setLocal({ padAt: place(e.clientX - g.x, e.clientY - g.y) }); g = null; } });
+    if (!access() || H.classList.contains('wos-locked') || window.WarmthLock?.shell?.locked) return;
+    if (closePad) return closePad();
+    var initial=Q.local(true);
+    if (!initial) return toast('暫時讀不到記事本，請稍後再試。');
+    var p=obj(initial.padAt), t=0, saved=String(initial.pad || ''), owner=window.YWIdn;
+    var padEl = document.createElement('section');
+    padEl.className='yq yq-pad';
+    padEl.setAttribute('role','dialog');
+    padEl.setAttribute('aria-label','浮動記事本');
+    padEl.innerHTML='<header><b>記事本</b><button type="button" data-p="save" title="存入未上鎖的備忘錄">存成筆記</button><button type="button" data-p="x" aria-label="收起">'+svg(X)+'</button></header>'+
+      '<textarea maxlength="8000" aria-label="記事本內容" placeholder="邊聊邊寫，會自動留著"></textarea>'+
+      '<footer hidden><span role="status"></span><button type="button" data-p="discard">放棄修改</button></footer>';
+    closePad=fin;
+    document.body.appendChild(padEl);
+    var ta=padEl.querySelector('textarea'), hd=padEl.querySelector('header');
+    var warning=padEl.querySelector('footer'), message=warning.querySelector('[role=status]');
+    ta.value=saved;
+    function current(){return closePad===fin && window.YWIdn===owner && access();}
+    function problem(text){
+      message.textContent=text;
+      warning.hidden=!text;
+      return false;
+    }
+    function flush(){
+      clearTimeout(t);
+      if(!current())return false;
+      if(ta.value!==saved){
+        var state=Q.local(true);
+        if(!state)return problem('無法讀取舊稿，請稍後再試。');
+        var remote=String(state.pad || '');
+        if(remote!==saved && remote!==ta.value)return problem('另一頁已修改。可把這一份存成筆記。');
+        if(remote!==ta.value && !Q.setLocal({pad:ta.value}))return problem('尚未儲存。請保留此頁，騰出空間後再收起。');
+        saved=ta.value;
+      }
+      if(!warning.hidden)problem('');
+      return true;
+    }
+    function dispose(){
+      if(closePad!==fin)return;
+      track(false);
+      closePad=null;
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange',hide);
+      document.removeEventListener('yw:writer-paused',dispose);
+      document.removeEventListener('yw:owner-leaving',dispose);
+      window.removeEventListener('wos:lock',lock);
+      window.removeEventListener('pagehide',flush,true);
+      ta.value='';
+      padEl.remove();
+    }
+    function fin(){if(flush())dispose();}
+    function hide(){if(document.hidden){cancelGrip();flush();}}
+    function lock(e){
+      if(!current())return dispose();
+      padEl.hidden=!!e.detail?.locked;
+      if(padEl.hidden){cancelGrip();flush();}else refit();
+    }
+    document.addEventListener('visibilitychange',hide);
+    document.addEventListener('yw:writer-paused',dispose);
+    document.addEventListener('yw:owner-leaving',dispose);
+    window.addEventListener('wos:lock',lock);
+    window.addEventListener('pagehide',flush,true);
+    ta.addEventListener('input', function () {
+      if(!current())return;
+      clearTimeout(t);
+      t=setTimeout(flush,300);
+    });
+    padEl.addEventListener('keydown', function(e){
+      if(e.key==='Escape' && !e.isComposing){e.stopPropagation();fin();}
+    });
+    padEl.addEventListener('click', function(e){
+      var b=e.target.closest('[data-p]');
+      if(!b || !current() || padEl.hidden)return;
+      if(b.dataset.p==='x')return fin();
+      if(b.dataset.p==='discard'){
+        if(!warning.hidden && confirm('放棄本頁未儲存的修改？原來的內容會保留。'))dispose();
+        return;
+      }
+      if(!ta.value.trim())return toast('還沒有寫東西');
+      if(!window.ywLocalDraftNote)return toast('備忘錄還沒準備好，請稍後再試。');
+      if(window.ywLocalDraftNote('/note '+ta.value.trim(),toast)!==true)return;
+      // Never clear another tab's text after saving our own copy as a note.
+      var state=Q.local(true);
+      if(!state || (saved && saved===state.pad && !Q.setLocal({pad:''})))toast('筆記已儲存。舊草稿仍可能留在記事本。');
+      dispose();
+    });
+    // Preserve the manually chosen point across keyboard and orientation
+    // changes. While dragging, geometry is fixed and only the transform moves.
+    var grip, moving=0, fitting=0, vv=window.visualViewport;
+    function limits(r){
+      var style=getComputedStyle(padEl);
+      function inset(k){return Math.max(8,parseFloat(style.getPropertyValue('--pad-'+k))||0);}
+      var left=vv?.offsetLeft||0, top=vv?.offsetTop||0;
+      return {x:left+inset('left'),y:top+inset('top'),
+        right:left+(vv?.width||innerWidth)-r.width-inset('right'),
+        bottom:top+(vv?.height||innerHeight)-r.height-inset('bottom')};
+    }
+    function clamp(box,x,y){
+      return {x:Math.max(box.x,Math.min(box.right,x)), y:Math.max(box.y,Math.min(box.bottom,y))};
+    }
+    function place(point){
+      padEl.style.left=point.x+'px';
+      padEl.style.top=point.y+'px';
+    }
+    function fit(){
+      fitting=0;
+      if(grip || padEl.hidden || closePad!==fin)return;
+      var box=limits(padEl.getBoundingClientRect());
+      place(clamp(box,Number.isFinite(p.x)?p.x:box.right-6,Number.isFinite(p.y)?p.y:box.y+innerHeight*.16));
+    }
+    function cancelGrip(e){
+      if(!grip || (e?.pointerId!=null && e.pointerId!==grip.id))return;
+      // Pointerup/cancel and DOM removal release capture implicitly. An early
+      // release while reverting the transform can lose the next WebKit press.
+      grip=null;
+      cancelAnimationFrame(moving);moving=0;
+      padEl.style.transform='';
+    }
+    function refit(){
+      cancelGrip();
+      if(!fitting)fitting=requestAnimationFrame(fit);
+    }
+    function next(e){
+      return clamp(grip.box,grip.left+e.clientX-grip.x,grip.top+e.clientY-grip.y);
+    }
+    function paint(){
+      moving=0;
+      if(grip)padEl.style.transform='translate3d('+(grip.to.x-grip.left)+'px,'+(grip.to.y-grip.top)+'px,0)';
+    }
+    hd.addEventListener('pointerdown', function(e){
+      if(grip || e.button!==0 || e.isPrimary===false || e.target.closest('button') || !current())return;
+      try{hd.setPointerCapture(e.pointerId);}catch{return;}
+      e.preventDefault();
+      var r=padEl.getBoundingClientRect();
+      grip={id:e.pointerId,left:r.left,top:r.top,x:e.clientX,y:e.clientY,box:limits(r)};
+    });
+    hd.addEventListener('pointermove',function(e){
+      if(grip?.id!==e.pointerId)return;
+      if(!grip.to && Math.hypot(e.clientX-grip.x,e.clientY-grip.y)<4)return;
+      grip.to=next(e);
+      if(!moving)moving=requestAnimationFrame(paint);
+    });
+    hd.addEventListener('pointerup',function(e){
+      if(grip?.id!==e.pointerId)return;
+      var to=grip.to && next(e);
+      cancelGrip(e);
+      if(to && current()){
+        place(to);
+        p=to;
+        if(!Q.setLocal({padAt:p}))toast('暫時無法記住記事本位置。');
+      }
+    });
+    hd.addEventListener('lostpointercapture',cancelGrip);
+    hd.addEventListener('pointercancel',cancelGrip);
+    var observe=window.ResizeObserver && new ResizeObserver(refit);
+    function track(on){
+      var method=on?'addEventListener':'removeEventListener';
+      window[method]('blur',cancelGrip);
+      window[method]('resize',refit);
+      vv?.[method]('resize',refit);
+      vv?.[method]('scroll',refit);
+      if(on){fit();observe?.observe(padEl);}
+      else{cancelGrip();cancelAnimationFrame(fitting);observe?.disconnect();}
+    }
+    track(true);
     ta.focus({ preventScroll: true });
   }
 
