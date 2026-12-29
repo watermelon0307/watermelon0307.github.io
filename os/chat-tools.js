@@ -53,6 +53,7 @@
   async function local(path,body,method=body===undefined?'GET':'POST',signal) {
     check();
     if (!window.__yuwenLocal || !path.startsWith('/api/')) throw Error('本機資料尚未就緒');
+    if (signal?.aborted) throw new DOMException('已取消','AbortError');
     const db=window.YWVecMemApp?.db, raw=db?.raw;
     const res=await OS.fetch(path,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),...(signal?{signal}:{})});
     const data=await res.json();

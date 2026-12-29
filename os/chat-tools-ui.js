@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const E=window.WarmthExtras, OS=window.WarmthOS;
-  if (!E || window!==top || window.WarmthToolbox) return;
+  if (!E || window!==top || !document.currentScript) return;
   const tools=[
     ['hud','對話浮窗','查看 AI 回覆與工具進度','M3 5h18v14H3zM10 10h8v6h-8z'],
     ['lock','系統鎖定','AI 休息與解鎖申請','M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3'],
@@ -91,9 +91,13 @@
       const b=box.getBoundingClientRect();
       if (e.target===box && (e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)) close();
     });
-    window.addEventListener('pagehide',close);
-    document.addEventListener('yowen:logout',close);
-    window.addEventListener('yw-phone-change',()=>{if (window.YWPhoneAgent?.locked) close();});
+    // The lazy host owns these lifecycle callbacks. Retain them in an older
+    // shell that still loads the view as an ordinary script.
+    if (window.WarmthToolbox===view) {
+      window.addEventListener('pagehide',close);
+      document.addEventListener('yowen:logout',close);
+      window.addEventListener('yw-phone-change',()=>{if (window.YWPhoneAgent?.locked) close();});
+    }
     window.addEventListener('storage',()=>{if (!E.current()) close();});
     document.addEventListener('yowen:authenticated',()=>{if (!E.current()) close();});
   }
@@ -101,7 +105,8 @@
     if (!E.current() || window.YWPhoneAgent?.locked) return;
     if (!box) mount();
     cleanup();
-    const n=session;
+    const n=session, quick=chat==='focus';
+    if (quick) chat=null;
     if (!box.open) box.showModal();
     title.textContent='擴充工具';back.hidden=true;selected.hidden=true;
     info('正在讀取本機角色…');
@@ -120,7 +125,7 @@
       selected.append(options);
       if (chat) selected.value=chat.role;
       selected.hidden=roles.length===0; selected.disabled=!!chat;
-      show();
+      show(quick?'focus':'');
     } catch (err) { if(n===session) { if (!chat) show(); info(err.message); } }
   }
   function openHud() {
@@ -528,16 +533,25 @@
     hint('自願計時，不會鎖定手機或阻止切換其他 App。關閉面板仍會計時，重新整理後結束。');
     const minutes=field('專注分鐘數（5–60）','number',15);
     const c=card();const time=bold('',c);time.className='tx-clock';
+    let tick;
     function update() {
-      const secs=Math.max(0,Math.ceil((until-Date.now())/1000));
+      clearTimeout(tick);
+      if (signal.aborted || document.hidden) return;
+      const left=until-Date.now(),secs=Math.max(0,Math.ceil(left/1000));
       time.textContent=secs?String(Math.floor(secs/60)).padStart(2,'0')+':'+String(secs%60).padStart(2,'0'):until?'已完成':'尚未開始';
+      if (secs) tick=setTimeout(update,Math.max(16,left-(secs-1)*1000));
     }
-    const t=setInterval(update,1000);
-    signal.addEventListener('abort',()=>clearInterval(t),{once:true});
+    document.addEventListener('visibilitychange',update);
+    signal.addEventListener('abort',()=>{
+      clearTimeout(tick);
+      document.removeEventListener('visibilitychange',update);
+    },{once:true});
     const btns=row();
     action('開始計時',()=>{until=Date.now()+60000*Math.min(60,Math.max(5,Math.floor(+minutes.value)||15));update();},btns);
     action('立即結束',()=>{until=0;update();},btns,true);
     update();
   }
-  window.WarmthToolbox=Object.freeze({open,close});
+  const view=Object.freeze({open,close});
+  document.currentScript.warmthPanel=view;
+  window.WarmthToolbox ||= view;
 })();

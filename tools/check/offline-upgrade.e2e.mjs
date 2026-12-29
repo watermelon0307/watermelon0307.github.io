@@ -834,9 +834,17 @@ async function checkChat(expected) {
       if(roomScripts.length)assert.equal(await page.evaluate(()=>typeof window.WarmthGuests.watchDraft),'function');
       report.guestScripts=Object.fromEntries(guestScripts.map((path,i)=>[path,cached[i]]));
       pass('離線啟動已載入即時訂閱、聯機與群聊角色程式，三個快取檔案內容均符合新版');
-      assert.equal(await page.evaluate(()=>!!(window.WarmthChatHUD?.status && window.WarmthExtras?.prefs &&
-        window.WarmthToolbox?.open && ['chat-hud','chat-tools'].every(name=>
-          document.querySelector('link[href$="/'+name+'.css"]')?.sheet))),true);
+      assert.equal(await page.evaluate(async()=>{
+        if (!window.WarmthChatHUD?.status || !window.WarmthExtras?.prefs || !window.WarmthToolbox?.open) return false;
+        await WarmthToolbox.open();
+        const tools=!!document.querySelector('#yw-toolbox[open] .tx-grid button');
+        WarmthToolbox.close();
+        await WarmthChatHUD.settings();
+        const hud=!!document.querySelector('#yw-hud-settings[open] [data-sync]');
+        WarmthChatHUDView.close();
+        return tools && hud && ['chat-hud','chat-tools'].every(name=>
+          document.querySelector('link[href$="/'+name+'.css"]')?.sheet);
+      }),true);
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     if (firstChat && expected===build) {

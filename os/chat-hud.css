@@ -19,12 +19,15 @@
   z-index:10012; position:fixed; top:94px; right:auto; left:auto; margin:0;
   max-width:calc(100vw - 16px); border-radius:19px; overflow:hidden; pointer-events:auto;
   background:color-mix(in srgb,var(--wk-surface-solid) 98%,transparent);
-  scroll-padding-top:max(8px,env(safe-area-inset-top)); container-type:inline-size;
+  scroll-padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right))
+    max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  max-width:calc(100vw - max(8px,env(safe-area-inset-left)) - max(8px,env(safe-area-inset-right)));
+  container-type:inline-size;
 }
 #yw-hud .yh-head,#yw-hud .yh-grab {display:flex; align-items:center}
 #yw-hud .yh-head {padding:7px 6px 7px 12px;gap:1px}
 #yw-hud .yh-grab {
-  cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none;
+  cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
   gap:10px; flex:1; overflow:hidden; border-radius:8px; min-height:38px;
 }
 #yw-hud .yh-grab:active {cursor:grabbing}

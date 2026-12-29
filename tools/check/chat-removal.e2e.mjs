@@ -148,15 +148,45 @@ try {
     const insert=say(a.room,'確認後又有對話');
     ok((await wipe(check)).status===409&&read(insert)==='確認後又有對話','較晚發出的操作保留新資料');
     check=(await prepare()).check;
+    const extra=say(b.room,'另一條對話更新',{},b.id);
+    db.run('UPDATE messages SET content=? WHERE id=?','別處修正',extra);
+    db.run('INSERT INTO turns(id,conversation_id,created_at) VALUES(?,?,?)','other_turn',b.room,++at);
+    const reply=say(b.room,'別處的回覆',{},b.id,'other_turn');
     const result=await Promise.all([wipe(check),wipe(check)]);
+    ok(result.some(r=>r.status===200)&&read(extra)==='別處修正'&&read(reply)==='別處的回覆',
+      '其他對話正常新增及編輯訊息、建立回合都不打斷確認');
     ok(result.map(r=>r.status).sort().join(',')==='200,409'&&!read(first)&&!read(insert)&&read(other)==='另一段'&&read(child)==='頻道訊息',
       '同時送出只執行一次且不影響其他分支');
     ok(!db.get("SELECT retracted_at FROM memories WHERE id='remember_first'").retracted_at,'選擇保留記憶');
     const after=say(a.room,'清空後的新訊息');
     ok((await wipe(check)).status===409&&read(after)==='清空後的新訊息','遲到的重試不能清除新訊息');
+    check=(await prepare()).check;
+    db.run("UPDATE messages SET content='批次修改' WHERE conversation_id=?",a.room);
+    ok((await wipe(check)).status===409&&read(after)==='批次修改','無法定位單一記錄的修改需重看');
+    db.run('UPDATE messages SET content=? WHERE id=?','清空後的新訊息',after);
+    check=(await prepare()).check;
+    db.run('INSERT INTO turns(id,conversation_id,created_at) VALUES(?,?,?)','new_turn',a.room,++at);
+    ok((await wipe(check)).status===409&&read(after),'同一對話剛建立回合不可清空');
+    const orphan=say(a.room,'舊存檔的回合',{},a.id,'orphan_turn');
+    check=(await prepare()).check;
+    db.run('INSERT INTO turns(id,conversation_id,created_at) VALUES(?,?,?)','orphan_turn',b.room,++at);
+    ok((await wipe(check)).status===409&&read(orphan),'其他對話匯入的回合若與本段訊息關聯也要重看');
+    check=(await prepare()).check;
+    try {
+      db.tx(()=>{say(b.room,'別處交易回滾',{},b.id);throw Error('rollback');});
+    } catch(err) {if(err.message!=='rollback')throw err;}
+    ok((await wipe(check)).status===409&&read(after),'交易回滾後重新確認');
+    check=(await prepare()).check;
+    memory('recent','後來新增的重要記憶',after);
+    ok((await wipe(check,a.room,true)).status===409&&read(after),'選擇一併移除記憶時另查記憶修改');
+    const staleBranch=(await prepare(side,true)).check;
+    db.run('UPDATE messages SET meta=? WHERE id=?',JSON.stringify({edited:true}),child);
+    ok((await api(side,'channel/delete',{check:staleBranch,forget:false})).status===409&&read(child),
+      '頻道確認後編輯訊息不可刪除');
     const branch=(await prepare(side,true)).check;
+    const independent=say(b.room,'頻道以外的新訊息',{},b.id);
     ok((await api(side,'channel/delete',{check:branch,forget:false})).status===200&&
-      !db.get('SELECT id FROM conversations WHERE id=?',side)&&read(after)==='清空後的新訊息','刪除所選分支保留主線');
+      !db.get('SELECT id FROM conversations WHERE id=?',side)&&read(after)==='清空後的新訊息'&&read(independent),'刪除所選分支保留主線');
     check=(await prepare()).check;
     localStorage.setItem('yowen_session',JSON.stringify({id:'other_test_profile'}));
     const changed=await wipe(check);

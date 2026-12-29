@@ -155,7 +155,7 @@
   function render() {
     clearTimeout(repaint); repaint = null;
     const s = state();
-    const rows = s.visible && !prefs.compact ? (rooms.get(focus)?.lines || []).map(l=>({role:l.role,text:lineText(l)})) : [];
+    const rows = s.visible && !prefs.compact ? (rooms.get(focus)?.lines || []).map(l=>({id:l.id,role:l.role,text:lineText(l)})) : [];
     window.WarmthChatHUDView?.paint(s,rows);
     if (!android()) return;
     const external = s.visible && prefs.android && device.privacy.enabled('overlay') && (s.busy || s.state !== 'idle');
@@ -290,7 +290,7 @@
   }
   async function readRecent(task) {
     const {room,ctrl}=task, {id,serial}=room, revision=++version;
-    const db=window.YWVecMemApp?.db, raw=db?.raw;
+    const db=window.YWVecMemApp?.db, raw=db?.raw, stamp=raw?.watchRoom?.(id);
     try {
       const path='/api/conversations/'+encodeURIComponent(id)+'/hud?limit='+prefs.maxLines;
       const response=await OS.fetch(path,{signal:ctrl.signal});
@@ -298,6 +298,7 @@
       const data=await response.json();
       if (ctrl.signal.aborted || revision!==version || !allowed() || focus!==id || room.serial!==serial ||
           rooms.get(id)!==room || window.YWVecMemApp?.db!==db || db?.raw!==raw ||
+          stamp!==raw?.watchRoom?.(id) ||
           data?.id!==id || !Array.isArray(data.members) || !Array.isArray(data.lines)) return false;
       room.members=new Set(data.members);
       room.lines=[]; room.seal=data.seal; room.title=clean(data.title).slice(0,44);
@@ -316,7 +317,7 @@
     configure({filter:'bound',boundChatId:id});
     if (prefs.enabled) {focus=id;getRoom(id).title=clean(title).slice(0,44);render();}
   }
-  window.WarmthChatHUD = Object.freeze({begin,configure,show,hide,sync,cancelRead:stopRead,digest,bind,status:state,
+  window.WarmthChatHUD = Object.freeze({begin,configure,show,hide,sync,cancelRead:stopRead,digest,bind,status:state,repaint:render,
     settings:target=>window.WarmthChatHUDView?.open(target)});
   device?.on?.('privacy',()=>{if (!allowed()) reset(); else {subscribe();render();}});
   device?.on?.('caps',()=>{ if (android() && prefs.android && visible) { nativeLast=''; render(); } });

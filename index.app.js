@@ -3359,6 +3359,46 @@ class FIA {
   changed = false;
   saveFailed = false;
   messageRevision = 0;
+  // Very few rooms have an outstanding confirmation or asynchronous read.
+  // Retain only a bounded revision number per room, never its messages.
+  watchRoom(id) {
+    const watched=this.watchedRooms??=new Map();
+    const now=Date.now();
+    let entry=watched.get(id);
+    if (!entry || entry.until<=now) {
+      if (watched.size>=32) watched.delete(watched.keys().next().value);
+      entry={revision:this.messageRevision};
+      watched.set(id,entry);
+    }
+    entry.until=now+120000;
+    return entry.revision;
+  }
+  changedRoom(sql,values) {
+    const watched=this.watchedRooms;
+    const now=Date.now();
+    for (const [id,item] of watched) if (item.until<=now) watched.delete(id);
+    if (!watched.size) return;
+    // Only relax invalidation for known single-row statements. Look up the
+    // affected row in SQLite itself. Rollbacks, bulk edits, moves, deletes,
+    // unknown SQL or a failed lookup still invalidate every pending guard.
+    let room;
+    if (sql && sql.length<=512 && values && this.db.getRowsModified()===1) {
+      const insert=/^INSERT\s+INTO\s+(messages|turns)\s*\(\s*id\s*,\s*conversation_id(?:\s*,\s*\w+)*\s*\)\s*VALUES\s*\(\s*\?\s*,\s*\?(?:\s*,\s*(?:\?|'system'))*\s*\)\s*;?\s*$/i.exec(sql.trim());
+      if (insert) {
+        if (insert[1].toLowerCase()==="messages") {
+          room=this.prepare("SELECT conversation_id FROM messages WHERE rowid=last_insert_rowid()").get();
+        } else {
+          // A previously orphaned message may join a newly-created turn
+          // even when that turn was imported into a different room.
+          room=this.prepare("SELECT conversation_id FROM turns t WHERE t.rowid=last_insert_rowid() AND NOT EXISTS (SELECT 1 FROM messages WHERE turn_id=t.id AND conversation_id<>t.conversation_id)").get();
+        }
+      } else if (/^UPDATE\s+messages\s+SET\s+(?:content|meta|kind)\s*=\s*\?(?:\s*,\s*(?:content|meta|kind)\s*=\s*\?)*\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim())) {
+        room=this.prepare("SELECT conversation_id FROM messages WHERE id=?").get(values[values.length-1]);
+      }
+    }
+    if (typeof room?.conversation_id==="string") watched.delete(room.conversation_id);
+    else watched.clear();
+  }
   listRevision = 0;
   asrRevision = 0;
   findRevision = 0;
@@ -3391,6 +3431,9 @@ class FIA {
         (!deviceOnly && /\bsettings\b/i.test(sql) && (values?.[0]==="user" || !values || !/INSERT INTO settings\(key, value\)/i.test(sql)))) ++this.asrRevision;
     if (!sql || /\b(messages|turns|rollback|attach|detach|vacuum)\b/i.test(sql)) {
       ++this.messageRevision;
+      if (this.watchedRooms?.size) {
+        try { this.changedRoom(sql,values); } catch { this.watchedRooms.clear(); }
+      }
       const active = this.chatIndex;
       if (active) {
         let keep = false;
@@ -18787,7 +18830,7 @@ function ywRemovalState(e,id,drop) {
   if (drop&&!branch) throw ywRoomFail(400,"主線不能刪除");
   return {id,title:room.title,branch,actor:room.type==="direct"?room.members[0]:null,
     stamp:JSON.stringify([ywEditScope(e),id,drop,room.type,room.members,room.title,
-      room.settings?.branchOf,e.db.raw.messageRevision])};
+      room.settings?.branchOf,e.db.raw.watchRoom(id)])};
 }
 function ywPrepareRemoval(e,c) {
   c.header("Cache-Control","private, no-store");
@@ -45028,13 +45071,13 @@ async function ywToolHistory(e,c) {
   if (!current() || window.YWPhoneAgent?.locked) return changed();
   const reader=ywPrivateReader(e,id,actor);
   if (!reader) return c.json({error:"找不到所選角色的私人對話"},404);
-  const revision=e.db.raw.messageRevision;
   const q=Array.from(String(c.req.query("q")||"").trim()).slice(0,80).join("");
   let rows;
   if (q) {
+    const revision=e.db.raw.watchRoom(id);
     const req={raw:c.req.raw,query:key=>key==="q"?q:key==="visibleOnly"?"1":undefined};
     rows=await ywSearchMessages(e,id,req,reader);
-    if (!current() || window.YWPhoneAgent?.locked || !rows || revision!==e.db.raw.messageRevision ||
+    if (!current() || window.YWPhoneAgent?.locked || !rows || revision!==e.db.raw.watchRoom(id) ||
         ywPrivateReader(e,id,actor)?.seal!==reader.seal)return changed();
   } else {
     rows=ywRecentForReader(e,reader,100);

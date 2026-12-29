@@ -4655,6 +4655,74 @@
     return { sheet, prev, switchId, boot, close };
   })();
 
+  // Keep these two entry points callable before loading their views. The
+  // existing SW pins the JS/CSS pairs for a first open while offline.
+  function chatPanel(name, title) {
+    let script, style, view, drawing, serial=0, retryAt=0;
+    const supported=()=>window.YWIdn?.isCurrent?.()!==false && !window.YWPhoneAgent?.locked;
+    function part(isStyle) {
+      return new Promise((resolve,reject)=>{
+        const el=document.createElement(isStyle?"link":"script");
+        if (isStyle) { el.rel="stylesheet"; el.href=OS_BASE+name+".css"; }
+        else el.src=OS_BASE+name+"-ui.js";
+        const timeout=setTimeout(()=>finish(false),12000);
+        function finish(ok) {
+          clearTimeout(timeout);
+          el.onload=el.onerror=null;
+          const ui=el.warmthPanel;
+          delete el.warmthPanel;
+          if (ok && (isStyle||ui?.open)) resolve(ui);
+          else { el.remove(); reject(new Error(title+"載入失敗")); }
+        }
+        el.onload=()=>finish(true);
+        el.onerror=()=>finish(false);
+        document.head.append(el);
+      });
+    }
+    function load() {
+      if (!script) script=part(false).catch(error=>{script=null;throw error;});
+      if (!style) style=part(true).catch(error=>{style=null;throw error;});
+      return Promise.all([script,style]).then(([ui])=>view=ui);
+    }
+    function close() {
+      serial++;
+      view?.close();
+    }
+    async function open(target) {
+      const n=++serial, db=window.YWVecMemApp?.db, raw=db?.raw;
+      const current=()=>n===serial && supported() && db===window.YWVecMemApp?.db && raw===db?.raw;
+      if (!supported()) return false;
+      const hint=!view && setTimeout(()=>{if(current())toast("正在開啟"+title+"…");},350);
+      try {
+        const ui=view||await load();
+        if (!current()) return false;
+        clearTimeout(hint);
+        await ui.open(target);
+        return current();
+      } catch {
+        if (current()) toast(title+"暫時無法開啟，請再點一次重試。");
+        return false;
+      } finally { clearTimeout(hint); }
+    }
+    function paint(state,rows) {
+      if (view) return view.paint(state,rows);
+      if (!state.visible || drawing || Date.now()<retryAt) return;
+      // Keep no snapshot in a pending import. If the room changed or the
+      // panel was hidden, let the HUD render only its current state.
+      drawing=load().then(()=>window.WarmthChatHUD?.repaint?.()).catch(()=>{
+        retryAt=Date.now()+30000;
+        if (window.WarmthChatHUD?.status()?.visible) toast(title+"暫時無法載入，可從設定重試。");
+      }).finally(()=>{drawing=null;});
+    }
+    window.addEventListener("pagehide",close);
+    document.addEventListener("yowen:logout",close);
+    window.addEventListener("yw-phone-change",()=>{ if (!supported()) close(); });
+    return Object.freeze(name==="chat-hud"?{open,close,paint}:{open,close});
+  }
+  if (window===window.top) {
+    window.WarmthToolbox ||= chatPanel("chat-tools","擴充工具");
+    window.WarmthChatHUDView ||= chatPanel("chat-hud","對話浮窗");
+  }
   window.WarmthOS = Object.freeze({
     version: "1.1.0",
     rev: 2,   // 外殼的世代：os/bridge.js 看到比這個舊的外殼，會整頁重新整理一次（留著的舊分頁自己換新版）

@@ -124,6 +124,12 @@ try {
       ok(!visible().includes('畫筆'),'stale visible');
     };
     await late(()=>event({type:'message_update',message:{id:reply,conversationId:side,meta:{hidden:true}}}));
+    release=signal=null;
+    const beforeEdit=H.sync();
+    await next(()=>release);
+    db.run('UPDATE messages SET content=? WHERE id=?','編輯完成',reply);
+    release();
+    ok(!await beforeEdit,'unguarded delayed write');
     await late(()=>H.hide());
     await late(()=>H.bind(b.room,'若林'));
     ok(H.status().id===b.room&&H.status().count===0,'rebind');

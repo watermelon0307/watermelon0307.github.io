@@ -2,13 +2,13 @@
 (() => {
   'use strict';
   const H = window.WarmthChatHUD, device = window.YWDevice;
-  if (!H || window !== top || window.WarmthChatHUDView) return;
+  if (!H || window !== top || !document.currentScript) return;
   const icon = path => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
   const wave = icon('M3 10v4m4.5-8v12M12 3v18m4.5-14v10M21 10v4');
   const gear = icon('M4 7h7m4 0h5M4 17h4m4 0h8M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M12 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0');
   const cross = icon('M6 6l12 12M18 6 6 18');
   const arrow = icon('m6 9 6 6 6-6');
-  let panel, sheet, target, moving, permission = '', lastRows = '';
+  let panel, sheet, target, moving, permission = '', lastRoom = '';
   const el = (selector, parent=sheet) => parent.querySelector(selector);
   const field = name => el('[name="'+name+'"]');
   const clip = (n,lo,hi) => Math.max(lo,Math.min(n,hi));
@@ -61,19 +61,53 @@
       notice('這個瀏覽器目前無法開啟獨立浮窗，可使用站內浮窗。');
     }
   }
+  let dragFrame=0,layoutFrame=0;
+  function bounds() {
+    const view=window.visualViewport, style=getComputedStyle(panel);
+    const w=view?.width||innerWidth, h=view?.height||innerHeight;
+    return {left:view?.offsetLeft||0,top:view?.offsetTop||0,
+      minX:parseFloat(style.scrollPaddingLeft)||8,minY:parseFloat(style.scrollPaddingTop)||8,
+      maxX:w-panel.offsetWidth-(parseFloat(style.scrollPaddingRight)||8),
+      maxY:h-panel.offsetHeight-(parseFloat(style.scrollPaddingBottom)||10)};
+  }
   function place(x,y) {
     if (!panel || panel.hidden || detached) return;
-    const view = window.visualViewport;
-    const w = view?.width || innerWidth, h = view?.height || innerHeight;
-    const left = view?.offsetLeft || 0, top = view?.offsetTop || 0;
-    const padding = parseFloat(getComputedStyle(panel).getPropertyValue('scroll-padding-top')) || 8;
-    panel.style.left = left+clip(x<0?w-panel.offsetWidth-14:x,8,w-panel.offsetWidth-8)+'px';
-    panel.style.top = top+clip(y<0?94:y,padding,h-panel.offsetHeight-10)+'px';
+    const b=bounds();
+    panel.style.left=b.left+clip(x<0?b.maxX-6:x,b.minX,b.maxX)+'px';
+    panel.style.top=b.top+clip(y<0?94:y,b.minY,b.maxY)+'px';
   }
   function reposition() {
-    if (!panel || panel.hidden || moving) return;
-    const {x,y} = H.status().prefs;
+    if (!panel || panel.hidden || moving || detached) return;
+    const {x,y}=H.status().prefs;
     place(x,y);
+  }
+  // Read geometry on press, never on a move. Only the committed position
+  // touches preferences. A cancelled gesture returns to the previous spot.
+  function paintDrag() {
+    dragFrame=0;
+    const m=moving;
+    if (!m) return;
+    panel.style.transform='translate3d('+(m.x-m.startX)+'px,'+(m.y-m.startY)+'px,0)';
+  }
+  function finishDrag(commit) {
+    const m=moving;
+    if (!m) return;
+    moving=null;
+    if (dragFrame) cancelAnimationFrame(dragFrame);
+    dragFrame=0;
+    panel.style.removeProperty('transform');
+    panel.style.removeProperty('will-change');
+    try { if(m.grip.hasPointerCapture(m.id))m.grip.releasePointerCapture(m.id); } catch {}
+    if (commit && m.dragged) H.configure({x:m.x,y:m.y});
+    else reposition();
+  }
+  function viewportChanged() {
+    if (!panel || panel.hidden || detached || layoutFrame) return;
+    layoutFrame=requestAnimationFrame(()=>{
+      layoutFrame=0;
+      if (moving) finishDrag(false);
+      else reposition();
+    });
   }
   function mountPanel() {
     panel=document.createElement('aside');
@@ -90,23 +124,39 @@
     document.body.append(panel);
     const grip=el('.yh-grab',panel);
     grip.onpointerdown=e=>{
-      if (!e.isPrimary || e.button!==0) return;
-      const rect=panel.getBoundingClientRect();
-      grip.setPointerCapture(e.pointerId);
-      moving={id:e.pointerId,x:e.clientX-rect.left,y:e.clientY-rect.top};
+      if (!e.isPrimary || e.button!==0 || moving || detached) return;
+      try { grip.setPointerCapture(e.pointerId); } catch { return; }
+      if (layoutFrame) { cancelAnimationFrame(layoutFrame); layoutFrame=0; }
+      const b=bounds(), rect=panel.getBoundingClientRect();
+      const x=rect.left-b.left,y=rect.top-b.top;
+      moving={grip,id:e.pointerId,b,startX:x,startY:y,x,y,cx:e.clientX,cy:e.clientY};
     };
+    function track(e) {
+      const m=moving;
+      if (!m || m.id!==e.pointerId) return false;
+      const dx=e.clientX-m.cx,dy=e.clientY-m.cy;
+      if (!m.dragged && dx*dx+dy*dy<9) return true;
+      m.dragged=true;
+      m.x=clip(m.startX+dx,m.b.minX,m.b.maxX);
+      m.y=clip(m.startY+dy,m.b.minY,m.b.maxY);
+      return true;
+    }
     grip.onpointermove=e=>{
-      if (moving?.id!==e.pointerId) return;
-      place(e.clientX-moving.x-(window.visualViewport?.offsetLeft||0),e.clientY-moving.y-(window.visualViewport?.offsetTop||0));
+      if (!track(e) || !moving.dragged || dragFrame) return;
+      panel.style.willChange='transform';
+      dragFrame=requestAnimationFrame(paintDrag);
     };
-    const keepPosition=()=>H.configure({x:panel.offsetLeft-(window.visualViewport?.offsetLeft||0),y:panel.offsetTop-(window.visualViewport?.offsetTop||0)});
-    grip.onlostpointercapture=()=>{ if (moving) { moving=null; keepPosition(); } };
+    grip.onpointerup=e=>{ if (track(e)) finishDrag(true); };
+    grip.onpointercancel=grip.onlostpointercapture=e=>{ if (moving?.id===e.pointerId) finishDrag(false); };
+    window.addEventListener('blur',()=>finishDrag(false));
     grip.onkeydown=e=>{
+      if (e.key==='Escape' && moving) { e.preventDefault();finishDrag(false);return; }
       const d={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]}[e.key];
-      if (!d) return;
+      if (!d || moving || detached) return;
       e.preventDefault();
-      place(Math.max(0,panel.offsetLeft+d[0]),Math.max(0,panel.offsetTop+d[1]));
-      keepPosition();
+      const b=bounds();
+      H.configure({x:clip(panel.offsetLeft-b.left+d[0],b.minX,b.maxX),
+        y:clip(panel.offsetTop-b.top+d[1],b.minY,b.maxY)});
     };
     el('[data-fold]',panel).onclick=()=>{
       const s=H.configure({compact:!H.status().prefs.compact});
@@ -114,18 +164,66 @@
     };
     el('[data-config]',panel).onclick=()=>open();
     el('[data-hide]',panel).onclick=H.hide;
-    window.addEventListener('resize',reposition);
-    window.visualViewport?.addEventListener('resize',reposition);
-    window.visualViewport?.addEventListener('scroll',reposition);
+    window.addEventListener('resize',viewportChanged);
+    window.visualViewport?.addEventListener('resize',viewportChanged);
+    window.visualViewport?.addEventListener('scroll',viewportChanged);
+  }
+  function setText(node,value) {
+    if (node.textContent!==value) node.textContent=value;
+  }
+  // Keep each bubble and the reader's scroll anchor stable while a different
+  // line streams. The keys stay in memory, never in HTML or local storage.
+  const bubbles=new Map();
+  function updateRows(list,rows,s) {
+    const switched=lastRoom!==s.id;
+    if (switched) {
+      bubbles.clear(); list.replaceChildren(); lastRoom=s.id;
+    }
+    if (!rows.length) {
+      bubbles.clear();
+      setText(list,s.prefs.compact?'':'下一則訊息會出現在這裡。');
+      return;
+    }
+    if (!bubbles.size) list.replaceChildren();
+    const next=new Set(rows.map(row=>row.id));
+    const follow=switched || list.scrollHeight-list.clientHeight-list.scrollTop<18;
+    let anchor,top;
+    if (!follow) {
+      const edge=list.getBoundingClientRect().top;
+      for(const [key,line] of bubbles) {
+        if (!next.has(key)) continue;
+        const rect=line.getBoundingClientRect();
+        if (rect.bottom>=edge) {anchor=line;top=rect.top;break;}
+      }
+    }
+    for(const [key,line] of bubbles) if (!next.has(key)) { line.remove();bubbles.delete(key); }
+    let before=list.firstElementChild;
+    for (const row of rows) {
+      let line=bubbles.get(row.id);
+      if (!line) {
+        line=document.createElement('div');
+        line.append(document.createElement('b'),document.createElement('span'));
+        bubbles.set(row.id,line);
+      }
+      setText(line.firstElementChild,row.role);
+      setText(line.lastElementChild,row.text);
+      if (line!==before) list.insertBefore(line,before);
+      before=line.nextElementSibling;
+    }
+    if (follow) list.scrollTop=list.scrollHeight;
+    else if (anchor) list.scrollTop+=anchor.getBoundingClientRect().top-top;
   }
   function paint(s,rows) {
     if (sheet?.open) refresh(s);
     if (!s.visible) {
       restorePanel();
       if (panel && !panel.hidden) {
-        moving=null; panel.hidden=true;
+        finishDrag(false);
+        if (layoutFrame) cancelAnimationFrame(layoutFrame);
+        layoutFrame=0;
+        panel.hidden=true;
         for (const selector of ['strong','[role=status]','.yh-lines','footer']) el(selector,panel).replaceChildren();
-        lastRows='';
+        bubbles.clear();lastRoom='';
       }
       return;
     }
@@ -137,27 +235,14 @@
     panel.dataset.state=s.state;
     panel.classList.toggle('yh-active',s.busy);
     panel.classList.toggle('yh-small',p.compact);
-    el('strong',panel).textContent=s.title || 'AI 對話';
+    setText(el('strong',panel),s.title || 'AI 對話');
     const status=el('[role=status]',panel);
     if (status.textContent!==s.status) status.textContent=s.status;
     const fold=el('[data-fold]',panel);
     fold.setAttribute('aria-expanded',String(!p.compact));
     fold.setAttribute('aria-label',fold.title=p.compact?'展開最近訊息':'只顯示進度');
-    const list=el('.yh-lines',panel);
-    const hash=JSON.stringify([p.compact,rows]);
-    if (lastRows!==hash) {
-      lastRows=hash;
-      const follow=list.scrollHeight-list.clientHeight-list.scrollTop<18;
-      list.replaceChildren();
-      if (!p.compact && !rows.length) list.textContent='下一則訊息會出現在這裡。';
-      for (const row of rows) {
-        const line=document.createElement('div'), tag=document.createElement('b'), content=document.createElement('span');
-        tag.textContent=row.role; content.textContent=row.text;
-        line.append(tag,content); list.append(line);
-      }
-      if (follow) list.scrollTop=list.scrollHeight;
-    }
-    el('footer',panel).textContent=[s.model,'工具 '+s.tools+' 次',s.active>1?s.active+' 個回覆中':''].filter(Boolean).join('　·　');
+    updateRows(el('.yh-lines',panel),rows,s);
+    setText(el('footer',panel),[s.model,'工具 '+s.tools+' 次',s.active>1?s.active+' 個回覆中':''].filter(Boolean).join('　·　'));
     if (!moving) place(p.x,p.y);
   }
 
@@ -324,5 +409,7 @@
     checkPermission();
   }
   function close() { if (sheet?.open) {abortRead();sheet.close();} }
-  window.WarmthChatHUDView=Object.freeze({paint,open,close});
+  const view=Object.freeze({paint,open,close});
+  document.currentScript.warmthPanel=view;
+  window.WarmthChatHUDView ||= view;
 })();

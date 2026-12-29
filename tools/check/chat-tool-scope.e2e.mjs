@@ -115,6 +115,9 @@ try {
     ok(db.get('SELECT title FROM conversations WHERE id=?',side).title==='別冊','rename stale title');
     const ctrl=new AbortController();
     ctrl.abort();
+    const sentBefore=sent.length;
+    ok(await rejects(E.local('/api/conversations/'+side,{title:'不應寫入'},'PUT',ctrl.signal)),'pre-cancel write');
+    ok(sent.length===sentBefore,'aborted request reached storage');
     ok(await rejects(E.history(a.id,side,'線索','read','',null,ctrl.signal)),'pre-cancel');
     sent.length=0;
     await T.open({role:a.id,id:side});
