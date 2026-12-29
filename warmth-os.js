@@ -232,11 +232,18 @@
     function finish(event) {
       if (event && (event.target !== el || event.propertyName !== "opacity")) return;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", interrupt);
+      window.removeEventListener("warmth:motion", interrupt);
       el.removeEventListener("transitionend", finish);
       el.removeEventListener("transitioncancel", finish);
       el.remove();
     }
-    const timer = setTimeout(finish, 310);
+    function interrupt() {
+      if (document.hidden || reduced()) finish();
+    }
+    const timer = setTimeout(finish, (window.WarmthMotion?.ms("press") ?? 120) + 90);
+    document.addEventListener("visibilitychange", interrupt);
+    window.addEventListener("warmth:motion", interrupt);
     el.addEventListener("transitionend", finish);
     el.addEventListener("transitioncancel", finish);
     el.classList.add("out");

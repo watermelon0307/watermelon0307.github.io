@@ -238,7 +238,7 @@ html[data-motion-static] .wos-edge,html.wos-magnified .wos-edge { pointer-events
 #wos-splash {
   position: fixed; inset: 0; z-index: 10060; pointer-events: auto;
   background: var(--wos-boot-bg, #0B0E16);
-  transition: opacity .22s ease;
+  transition: opacity var(--wm-press,120ms) ease-out;
 }
 #wos-splash i {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 16%); width: 64px; height: 2px; margin-left: -32px; border-radius: 2px;

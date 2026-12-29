@@ -21,6 +21,18 @@ try {
     localStorage.setItem('warmth.create.auto','off');
     localStorage.setItem('warmth.home.widgets',JSON.stringify({v:1,seq:1,list:[]}));
     localStorage.setItem('yowen_session',JSON.stringify({id:'u_progress',login:'local',nick:'測試'}));
+    document.addEventListener('wos:home-ready',()=>{
+      const cover=document.getElementById('wos-splash');
+      const fade=window.__coverCheck={covered:!!cover};
+      queueMicrotask(()=>{
+        if(!cover?.isConnected){fade.skipped=true;return;}
+        const style=getComputedStyle(cover);
+        fade.blocked=style.pointerEvents!=='none';
+        fade.out=cover.classList.contains('out');
+        fade.duration=Math.round(parseFloat(style.transitionDuration)*1000);
+        fade.expected=WarmthMotion.ms('press');
+      });
+    },{once:true});
   });
   await page.route('**/yw-angel.js*',async route=>{
     hit();await blocked;
@@ -55,6 +67,20 @@ try {
   })),{language:true,tone:true,lock:true,social:true,posts:true,live:true});
   for(const path of ['/yw-angel.js','/yw-lock.js','/yw-nl.js','/index.app.js'])
     assert.equal(urls.filter(u=>u===path).length,1,path);
+  await page.waitForFunction(()=>window.__coverCheck && !document.getElementById('wos-splash'));
+  const fade=await page.evaluate(()=>window.__coverCheck);
+  assert.ok(fade.covered,'no flash before Home is ready');
+  assert.ok(fade.out && !fade.blocked,'the ready home accepts input during the fade');
+  assert.equal(fade.duration,fade.expected,'fade follows the short feedback duration');
+  await page.emulateMedia({reducedMotion:'reduce'});
+  // A plain reload checks the cached sign-in hint before loading the
+  // desktop. The account and all providers stay local to the test.
+  await page.evaluate(()=>localStorage.setItem('yowen_supabase_auth_v1',JSON.stringify({
+    user:{id:'u_progress'},refresh_token:'only-on-loopback'
+  })));
+  await page.reload({waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.__coverCheck && WarmthOS.homeReady);
+  assert.deepEqual(await page.evaluate(()=>window.__coverCheck),{covered:true,skipped:true});
   assert.deepEqual(errors,[]);
   console.log('PASS paint before runtime, ordered dependencies, single writer and no repeat downloads');
 }finally {
