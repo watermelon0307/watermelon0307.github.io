@@ -513,8 +513,9 @@
 
   // ---------- 抽屜 ----------
   var closeT = null;
-  function openSheet(html, label, full) {
-    if (UI) return UI.openSheet(html, label, full);
+  function openSheet(html, label, full, options) {
+    if (UI) return UI.openSheet(html, label, full, options);
+    sheetWrap.toggleAttribute('data-ig-opaque',!!(full && options && options.opaque));
     clearTimeout(closeT);
     sheetWrap.hidden = false; sheetWrap.className = 'ig-sheetwrap';
     sheetWrap.innerHTML = '<div class="ig-dim" data-g="close"></div><div class="ig-sheet' + (full ? ' full' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(label || '') + '">' + (full ? '<div style="display:flex;justify-content:flex-end;padding:14px 14px 0"><button class="ig-ic" data-g="close" aria-label="關閉"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '<div class="ig-grab"></div>') + '<div class="ig-sbody">' + html + '</div></div>';

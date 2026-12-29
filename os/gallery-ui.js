@@ -440,6 +440,9 @@
   function openSheet(html, label, isFull, o) {
     o = o || {};
     var wrap = $('igsheet'); clearTimeout(SH.closeT);
+    // Only read-only full sheets can hide the scene. Editors, capture,
+    // playback and partial drawers still need live scene frames.
+    wrap.toggleAttribute('data-ig-opaque',!!(isFull && o.opaque));
     var same = SH.open && !SH.closing && !wrap.hidden && SH.el && SH.el.isConnected && SH.full === !!isFull && !o.fresh;
     if (same) {
       var body = SH.el.querySelector('.ig-sbody');
@@ -479,7 +482,7 @@
     o = o || {};
     var wrap = $('igsheet');
     if (wrap.hidden || !SH.open || SH.closing) return false;
-    SH.closing = true; wrap.classList.add('out');
+    SH.closing = true; wrap.removeAttribute('data-ig-opaque'); wrap.classList.add('out');
     var done = function () { SH.open = false; SH.closing = false; wrap.hidden = true; wrap.innerHTML = ''; wrap.classList.remove('out'); SH.el = null; SH.dim = null; root.classList.remove('igu-open'); recede(0); restoreFocus(); };
     if (o.fly !== false && SH.kind === 'val' && SH.vi != null) flyBack(SH.vi);
     if (reduce()) { if (SH.el && SH.el.animate) SH.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, fill: 'forwards' }); clearTimeout(SH.closeT); SH.closeT = setTimeout(done, 120); return true; }

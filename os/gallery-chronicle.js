@@ -31,7 +31,7 @@
       '<div class="ig-box"><h4 id="igchk">' + DEFS[C.key].en + ' · ' + esc(DEFS[C.key].zh) + '</h4><svg class="ig-chart" id="igcr" viewBox="0 0 340 120" preserveAspectRatio="none" style="height:150px"></svg><p class="ig-note" id="igcrn" style="margin-top:6px"></p></div>' +
       '<div class="ig-box"><h4>心象日曆（最近五週）</h4><div class="ig-cal igk-cal" id="igcal"></div><p class="ig-note" style="margin-top:8px">每一格是那天第一次進館時拍的縮圖；沒有縮圖的日子用最突出的狀態顏色。點一天看當日卡片。</p></div>' +
       '<p class="ig-note">只用真的存下來的快照。拖動時間軸時，每個位置都會標示是「實際紀錄」還是「視覺插值」；兩筆紀錄之間太久沒有資料的地方標成「資料缺口」，那段畫面只是視覺上的連接，不代表當時真的發生過。</p>';
-    IGX.openSheet(h, '時間軸', true);
+    IGX.openSheet(h, '時間軸', true, { opaque: true });
     var from0 = Math.min(sp.from, dayStart(now) - 34 * 864e5);
     var owner = S.cid;
     WS.history(owner, from0, now + 1).then(function (hs) {
@@ -82,7 +82,7 @@
         '<div class="ig-box"><h4>事件摘要</h4><ul>' + (evs.length ? evs.map(function (e) { return '<li><span>' + esc(e.text) + '</span><span style="font-family:var(--mono);font-size:11px">' + pad(new Date(e.at).getHours()) + ':' + pad(new Date(e.at).getMinutes()) + '</span></li>'; }).join('') : Object.keys(why).length ? Object.keys(why).map(function (w) { return '<li><span>' + esc(w) + '</span><span>' + why[w] + ' 次</span></li>'; }).join('') : '<li>暫無摘要</li>') + '</ul></div>' +
         '<div class="ig-box"><h4>當天收藏的作品</h4><ul>' + (favs.length ? favs.map(function (x) { return '<li><span>' + esc(IGX.archive.noStr(x.no) + ' ' + (x.locked ? '（私密）' : x.artworkName)) + '</span></li>'; }).join('') : '<li>這天沒有收藏</li>') + '</ul></div>' +
         '<div class="igs-btns"><button class="ig-btn pri" data-g="cr-show" data-v="' + k + '">用當天的平均值展出</button><button class="ig-btn" data-g="cr-dayplay" data-v="' + k + '">回放這一天</button><button class="ig-btn" data-g="cr-back">回到時間軸</button></div>';
-      IGX.openSheet(h, '當日卡片', true);
+      IGX.openSheet(h, '當日卡片', true, { opaque: true });
     });
   };
   H['cr-back'] = function () { openChron(); };

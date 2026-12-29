@@ -314,7 +314,7 @@ function mount(el, hall, snap, opts, cb) {
   }
 
   // ---------- 動畫 ----------
-  const clock = new T.Clock(); let raf = 0, alive = true;
+  let raf=null, launch=null, alive=true, elapsed=0, lastTick=null;
   const tmp = new T.Vector3(), proj = new T.Vector3();
   // 依實際幀率自動降級：先降像素比（2 → 1.5 → 1.25 → 1），還是太慢就請該館的模組關掉次要效果
   const pw = { n: 0, t: 0, warm: 0, lvl: 0, ema: 0 };
@@ -336,13 +336,21 @@ function mount(el, hall, snap, opts, cb) {
     }
     if (f < 32 && mod && mod.degrade && pw.lvl < 2) { pw.lvl++; perf.lvl = pw.lvl; mod.degrade(pw.lvl); }
   }
-  let lastDraw = 0, paused = false, frozenImg = null;
+  let lastDraw=0, paused=true, frozenImg=null, freezeTimer=0, manual=false;
+  let compiled=false, active=false, firstPaint=true;
   const capMs = PM[perf.mode].fps ? 1000 / PM[perf.mode].fps - 2 : 0;
-  function frame() {
+  function schedule() {
+    if (alive && !paused && raf===null) raf=requestAnimationFrame(frame);
+  }
+  function frame(now) {
+    raf=null;
     if (!alive || paused) return;
-    if (capMs) { const nw = performance.now(); if (nw - lastDraw < capMs) { raf = requestAnimationFrame(frame); return; } lastDraw = nw; }
-    const raw = clock.getDelta();
-    const dt = Math.min(0.05, raw), t = clock.elapsedTime, A = ax();
+    if (capMs && now-lastDraw<capMs) { schedule(); return; }
+    lastDraw=now;
+    const raw = lastTick===null ? 0 : Math.max(0,(now-lastTick)/1000);
+    lastTick=now;
+    elapsed+=raw;
+    const dt = Math.min(0.05, raw), t = elapsed, A = ax();
     watchPerf(Math.min(raw, 0.5));
     const speed = state.freeze ? 0 : (0.25 + A.aro * 1.4) * (REDUCE ? 0.2 : 1);
     { const sk = mod && mod.spin ? mod.spin() : 1; if (!drag && state.auto) { state.ry += (0.0016 * 60 * dt + state.vy) * speed * sk; state.vy *= Math.pow(0.95, dt * 60); } }
@@ -371,6 +379,13 @@ function mount(el, hall, snap, opts, cb) {
     if (dust) { dust.material.uniforms.uT.value = t; dust.rotation.y = t * 0.02 * (0.3 + A.aro); }
     if (mod && mod.pre) mod.pre();
     r.render(scene, cam);
+    if (firstPaint) { dom.style.opacity='1'; firstPaint=false; }
+    if (perf.mode==='static' && !freezeTimer) {
+      freezeTimer=setTimeout(()=>{
+        freezeTimer=0;
+        if (alive && !paused) freezeToImage();
+      },REDUCE?400:1400);
+    }
     if (frameHooks.length) frameHooks.slice().forEach(f => { try { f(r.domElement); } catch (e) { /* 略過 */ } });
     // 銘牌位置（解構模式顯示）
     if (cb.labels) {
@@ -384,20 +399,41 @@ function mount(el, hall, snap, opts, cb) {
       });
       cb.labels(out);
     }
-    raf = requestAnimationFrame(frame);
+    schedule();
   }
   // 先在背景把 shader 編好再開始畫，畫面淡入（不讓第一格卡住主執行緒）
   dom.style.opacity = '0'; dom.style.transition = REDUCE ? 'none' : 'opacity .7s cubic-bezier(.22,1,.36,1)';
-  // 進入背景（分頁隱藏、外殼收起）就停止算圖，回來再接著畫
-  const pause = () => { if (paused) return; paused = true; cancelAnimationFrame(raf); };
-  const resume = () => { if (!paused || !alive || frozenImg) return; paused = false; clock.getDelta(); frame(); };
-  const onVis = () => { if (document.hidden) pause(); else resume(); };
-  // 被別的 App 整個蓋住（bridge.js 的 wos:covered）：停止算圖，露出來再接著畫
-  const onCover = () => pause();
-  const onUncover = () => { if (!document.hidden && !document.documentElement.classList.contains('wos-parked')) resume(); };
-  document.addEventListener('visibilitychange', onVis); window.addEventListener('wos:park', pause); window.addEventListener('wos:unpark', resume);
-  document.addEventListener('wos:covered', onCover); document.addEventListener('wos:uncovered', onUncover);
-  if (document.documentElement.classList.contains('wos-covered')) paused = true;
+  // Conditions are independent. Uncovering a parked frame, opening the
+  // tab over another app or finishing compilation cannot start a second
+  // loop or override an explicit pause. Keep time on the visible scene.
+  const sheet=document.getElementById('igsheet');
+  function sync() {
+    const blocked=sheet && !sheet.hidden && sheet.hasAttribute('data-ig-opaque');
+    const run=alive && compiled && active && !manual && !blocked && !frozenImg;
+    if (run===!paused) return;
+    paused=!run;
+    lastTick=null;
+    if (run) { schedule(); return; }
+    if (raf!==null) cancelAnimationFrame(raf);
+    raf=null;
+    clearTimeout(freezeTimer);
+    freezeTimer=0;
+    perf.fps=0;
+  }
+  const pause=()=>{manual=true;sync();};
+  const resume=()=>{manual=false;sync();};
+  const observer=new MutationObserver(sync);
+  if (sheet) observer.observe(sheet,{attributes:true,attributeFilter:['hidden','data-ig-opaque']});
+  function watch(change) {
+    if (window.WOS?.onVisibility) return WOS.onVisibility(change);
+    // Older cached shells may precede the shared visibility subscription.
+    const events=['visibilitychange','wos:shown','wos:hidden','wos:covered','wos:uncovered'];
+    const update=()=>change(!document.hidden && !document.documentElement.matches('.wos-covered,.wos-parked'));
+    events.forEach(name=>document.addEventListener(name,update));
+    update();
+    return ()=>events.forEach(name=>document.removeEventListener(name,update));
+  }
+  const unwatch=watch(value=>{active=value;sync();});
   // 靜態模式：畫好一張藝術快照就停下來，用圖片顯示；不持續執行 3D
   const freezeToImage = () => {
     if (!alive || frozenImg) return;
@@ -405,13 +441,25 @@ function mount(el, hall, snap, opts, cb) {
       r.render(scene, cam);
       const c = document.createElement('canvas'); c.width = r.domElement.width; c.height = r.domElement.height; c.getContext('2d').drawImage(r.domElement, 0, 0);
       c.className = 'ig-staticimg'; c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-      el.appendChild(c); frozenImg = c; dom.style.visibility = 'hidden'; pause(); paused = true;
+      el.appendChild(c); frozenImg=c; dom.style.visibility='hidden'; sync();
     } catch (e) { /* 略過 */ }
   };
-  const thaw = () => { if (!frozenImg) return; frozenImg.remove(); frozenImg = null; dom.style.visibility = ''; paused = true; resume(); };
-  const go = () => { if (!alive) return; clock.getDelta(); frame(); requestAnimationFrame(() => { dom.style.opacity = '1'; }); if (perf.mode === 'static') setTimeout(freezeToImage, REDUCE ? 400 : 1400); else if (PM[perf.mode].deg && mod && mod.degrade) mod.degrade(PM[perf.mode].deg); };
+  const thaw=()=>{
+    if (!frozenImg) return;
+    frozenImg.remove();
+    frozenImg=null;
+    dom.style.visibility='';
+    sync();
+  };
+  const go=()=>{
+    launch=null;
+    if (!alive || compiled) return;
+    compiled=true;
+    if (PM[perf.mode].deg && mod?.degrade) mod.degrade(PM[perf.mode].deg);
+    sync();
+  };
   let par = false; try { par = !!(r.extensions && r.extensions.has('KHR_parallel_shader_compile')); } catch (e) { par = false; }
-  try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go, go); else requestAnimationFrame(go); } catch (e) { go(); }
+  try { if (par && r.compileAsync) r.compileAsync(scene, cam).then(go,go); else launch=requestAnimationFrame(go); } catch (e) { go(); }
 
   ctx = {
     hall, snap, state, r, scene, cam, world, items, lights: { key, rim, amb, spot }, dust, env, el, mod,
@@ -460,9 +508,14 @@ function mount(el, hall, snap, opts, cb) {
     info() { return mod && mod.info ? mod.info() : {}; },
     pause, resume, thaw, freeze: freezeToImage, get paused() { return paused; }, get frozen() { return !!frozenImg; },
     stop() {
-      alive = false; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(longT);
-      document.removeEventListener('visibilitychange', onVis); window.removeEventListener('wos:park', pause); window.removeEventListener('wos:unpark', resume);
-      document.removeEventListener('wos:covered', onCover); document.removeEventListener('wos:uncovered', onUncover);
+      alive=false;
+      sync();
+      if (launch!==null) cancelAnimationFrame(launch);
+      clearTimeout(freezeTimer);
+      observer.disconnect();
+      unwatch();
+      ro.disconnect();
+      clearTimeout(longT);
       if (frozenImg) frozenImg.remove();
       if (mod && mod.stop) mod.stop();
       disposeTree(scene);

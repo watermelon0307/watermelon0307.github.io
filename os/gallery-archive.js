@@ -177,7 +177,7 @@
         return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '" data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : x.artworkName)) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
           '<span class="iga-meta"><b>' + noStr(x.no) + '</b>' + (x.fav ? '<em>★</em>' : '') + '<span class="iga-nm">' + (lk ? '已鎖定' : esc(x.artworkName)) + '</span><span class="iga-sub">' + esc((x.finish || '') + (x.finish ? ' · ' : '') + (HBY[x.hall] ? HBY[x.hall].zh : '')) + '</span><span class="iga-sub">' + fmt(x.createdAt) + (x.series ? ' · ' + esc(x.series) : '') + '</span></span></button>';
       }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">' + (a.length ? '沒有符合的作品。' : '還沒有收藏。在展館裡按「收藏」，會連同當下的快照與美化設定一起收進來。') + '</p>';
-      IGX.openSheet(h, '典藏', true);
+      IGX.openSheet(h, '典藏', true, { opaque: true });
       var sb = document.querySelector('#igsheet .ig-sheet'); if (keep && sb) sb.scrollTop = keep;
     });
   }
@@ -227,7 +227,7 @@
         '<div class="igs-btns"><button class="ig-btn pri" data-g="ar-reopen">重新展出（原展館與美化設定）</button></div>' +
         '<div class="igs-k" style="margin-top:14px">換一座展館重新渲染（同一份快照）</div><div class="ig-row" style="margin-top:8px">' + IGX.HALLS.filter(function (hh) { return hh.open && hh.k !== x.hall; }).map(function (hh) { return '<button class="ig-chip" data-g="ar-rehall" data-v="' + hh.k + '">' + esc(hh.zh) + '</button>'; }).join('') + '</div>' +
         '<div class="igs-btns"><button class="ig-btn" data-g="ar-export1">匯出這件作品…</button><button class="ig-btn" data-g="ar-back">回到圖錄</button><button class="ig-btn" data-g="ar-del">刪除這件作品</button></div><div id="iga-cf"></div>';
-      IGX.openSheet(h, '作品', true);
+      IGX.openSheet(h, '作品', true, { opaque: true });
     });
   }
   window.IGXarSet = function (k, v) {
@@ -318,7 +318,7 @@
       var h = '<div class="ig-k">我的展覽</div><div class="ig-h">自訂展覽系列</div><p class="ig-note" style="margin-top:6px">把作品編成自己的展覽，例如《無聲的午夜》。在作品頁或批量選取裡加入。</p>' +
         names.map(function (n) { var m = r[1].filter(function (x) { return x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + (c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(n) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
         '<div class="iga-new"><input type="text" id="iga-ns" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-ex-new">建立</button></div><div class="igs-btns"><button class="ig-btn" data-g="ar-back">回到圖錄</button></div>';
-      IGX.openSheet(h, '我的展覽', true);
+      IGX.openSheet(h, '我的展覽', true, { opaque: true });
     });
   };
   H['ar-ex'] = function (b, v) { Q.series = v; Q.hall = ''; Q.cid = ''; Q.folder = ''; Q.q = ''; openColl(); };

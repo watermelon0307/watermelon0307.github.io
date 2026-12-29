@@ -95,7 +95,7 @@
       '<p class="ig-note" id="igs-em">' + ({ realtime: '角色事件一發生就更新。', eco: '合併短時間內的多次更新，少存快照。', static: '暫停更新，保留最後有效快照。' })[WS.mode()] + '</p><p class="ig-note" id="igs-ex">…</p>');
     h += sec('DATA', '資料管理', '<p class="ig-note" id="igs-dm">讀取中…</p><div class="igs-btns"><button class="ig-btn" data-g="dm-export">匯出快照 JSON</button><button class="ig-btn" data-g="dm-del">清除這位角色的歷史</button><button class="ig-btn" data-g="dm-clear">清空收藏</button></div><div id="igs-cf"></div>');
     h += '<div class="ig-box"><h4>關於這些數值</h4><p class="ig-note" style="margin:0">' + esc(WS.NOTICE) + ' 這裡不做排名，也不會把任何狀態變成你的責任，更不會因為你離線、沒回覆或沒登入而讓角色的數值變差。分享與匯出預設不含角色資料。</p></div>';
-    IGX.openSheet(h, '設定', true);
+    IGX.openSheet(h, '設定', true, { opaque: true });
     if (keep) { var sb = document.querySelector('#igsheet .ig-sheet'); if (sb) sb.scrollTop = keep; }
     liveStats(); dataStats();
     if (S.cid) WS.explain(S.cid).then(function (t) { var e = document.getElementById('igs-ex'); if (e) e.textContent = t; });
@@ -105,8 +105,11 @@
     clearTimeout(liveT);
     var el = document.getElementById('igs-live'); if (!el || !window.IG3D) return;
     var p = window.IG3D.perf(), m = window.IG3D.memory() || {};
-    el.textContent = '目前：' + p.zh + (p.frozen ? '（已畫成快照）' : '') + ' · ' + (p.frozen ? '0' : p.fps) + ' FPS · 像素比 ' + (p.pr || 0).toFixed(2) + ' · 繪製 ' + (m.calls || 0) + ' 次 · 幾何 ' + (m.geometries || 0) + ' · 貼圖 ' + (m.textures || 0) + (p.lvl ? ' · 已自動降級 ' + p.lvl + ' 級' : '');
-    liveT = setTimeout(liveStats, 1000);
+    var covered = document.getElementById('igsheet')?.hasAttribute('data-ig-opaque');
+    var detail = p.frozen ? '已畫成快照' : covered ? '設定開啟時暫停繪製' : p.paused ? '已暫停' : '';
+    if (p.fps && !p.paused) detail += (detail ? ' · 暫停前 ' : '') + p.fps + ' FPS';
+    el.textContent = p.zh + (detail ? ' · ' + detail : '') + ' · 像素比 ' + (p.pr || 0).toFixed(2) + ' · 繪製 ' + (m.calls || 0) + ' 次 · 幾何 ' + (m.geometries || 0) + ' · 貼圖 ' + (m.textures || 0) + (p.lvl ? ' · 已自動降級 ' + p.lvl + ' 級' : '');
+    if (!covered && !p.frozen) liveT = setTimeout(liveStats, 1000);
   }
   function dataStats() {
     var el = document.getElementById('igs-dm'); if (!el) return;
@@ -200,7 +203,7 @@
       var g = G.filter(function (x) { return x.key === d.g; })[0];
       return '<li><b>' + esc(d.zh) + '</b><span>' + esc(g ? g.zh : '') + '・' + WS.band(v[i]) + '・' + (v[i] / 100).toFixed(2) + '・' + ({ up: '比上一筆高', down: '比上一筆低', flat: '和上一筆差不多' })[(S.snap.dir && S.snap.dir[i]) || 'flat'] + '</span></li>';
     }).join('') + '</ul><p class="ig-note">' + esc(WS.NOTICE) + '</p>';
-    IGX.openSheet(h, '文字總覽', true);
+    IGX.openSheet(h, '文字總覽', true, { opaque: true });
   };
   document.getElementById('igsheet').addEventListener('input', function (e) {
     var t = e.target; if (!t.matches || !t.matches('[data-r]') || !window.IGAudio) return;
