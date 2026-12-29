@@ -31,6 +31,7 @@ export default `
 沒做完的明天再看，也可以直接改到別天。|Leave the rest for tomorrow, or move it to another day.|残りは明日に。別の日に変更もできます。|남은 일은 내일 보거나 다른 날로 옮기세요.
 和一些尚未整理的靈感| and some unsorted ideas|と未整理のアイデア|과 정리 안 된 아이디어
 一些尚未整理的靈感|some unsorted ideas|未整理のアイデア|정리 안 된 아이디어
+今天還有 {0}。|Still to come today — {0}.|今日の残りは{0}です。|오늘은 {0} 남았어요.
 今天有 {0}{1}。|Today: {0}{1}.|今日は {0}{1}。|오늘은 {0}{1}.
 今天還沒有安排。|Nothing planned today.|今日の予定はまだありません。|오늘 일정은 없습니다.
 接下來是{0}的「{1}」。|Next up: “{1}” at {0}.|次は {0} の「{1}」。|다음은 {0} ‘{1}’.

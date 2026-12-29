@@ -61,7 +61,7 @@ function Notes({ wall, l, open }) {
 
 export default function Sticky({ path, query }) {
   const pane = usePane(), wall = path[0] && store.get(path[0])?.kind === 'wall' ? path[0] : null, view = settings.get('sticky.view', 'grid'), walls = D.walls(), list = D.onWall(wall), api = useRef(null), [Free, setFree] = useState(null);
-  usePlace({ title: D.wallName(wall), ids: [], text: () => list.slice(0, 60).map((o) => '- ' + o.content.replace(/\n/g, '／')).join('\n') });
+  usePlace({ title: D.wallName(wall), ids: [], text: share => list.filter(share).slice(0, 60).map((o) => '- ' + o.content.replace(/\n/g, '／')).join('\n') });
   useEffect(() => { if (view === 'free' && !Free) import('./free.mjs').then((m) => setFree(() => m.Free)); }, [view]);
   useEffect(() => { if (query.at && store.has(query.at)) { openSticky(query.at); pane.go(wall ? '#/sticky/' + wall : '#/sticky', { replace: true }); } else if (query.new != null) { pane.go('#/sticky', { replace: true }); openSticky(D.stick(query.new || '', { wallId: wall }).id, { fresh: true }); } }, [query.at, query.new]);
   const add = async () => { const t = await prompt({ title: '新的一面牆', placeholder: '例如：旅行、靈感' }); if (t?.trim()) pane.go('#/sticky/' + D.addWall(t.trim()).id); };

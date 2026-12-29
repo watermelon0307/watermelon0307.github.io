@@ -5,8 +5,8 @@
 //   　　　{ label, icon, say, model }　當成你說了這句話；model:true 表示要接了模型才列
 import { store } from '../core/store.mjs';
 import { route } from '../core/router.mjs';
-import { modules, tools, isOn } from '../core/registry.mjs';
-import { areaOf, readState, areaOfKind } from '../core/privacy.mjs';
+import { modules, tools, isOn, canLeave } from '../core/registry.mjs';
+import { areaOf, readState } from '../core/privacy.mjs';
 import { aiReady } from './providers.mjs';
 import { place } from './place.mjs';
 
@@ -20,7 +20,7 @@ export function actsHere() {
   const at = place.value;
   const ids = (at?.ids || []).filter(i => {
     const item = store.get(i);
-    return item && !item.deletedAt && !item.secret && !item.locked && readState(areaOfKind(item.kind)) !== 'off';
+    return canLeave(item);
   });
   const one = ids.length === 1 ? store.peek(ids[0]) : null;
   // 操作清單只讀取頁面狀態。需要下載的表單等到按下才開啟。
@@ -29,5 +29,5 @@ export function actsHere() {
     l = m.acts({ one, ids, title: at?.title || '', hash: r.hash })?.filter(Boolean);
   } catch (e) { console.error('這一頁的操作載入失敗', r.id, e); }
   const list = (l?.length ? l : COMMON).filter((a) => a && (!a.model || aiReady('chat')) && (!a.tool || (tools.has(a.tool) && (!tools.get(a.tool).module || isOn(tools.get(a.tool).module)))));
-  return { name: at?.title || m?.name || '', shut: null, list };
+  return { name: (ids.length === (at?.ids?.length || 0) && at?.title) || m?.name || '', shut: null, list };
 }

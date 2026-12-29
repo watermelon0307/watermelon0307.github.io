@@ -1,3 +1,4 @@
+import { signal } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, today } from '../core/time.mjs';
 import { shortId } from '../core/id.mjs';
@@ -14,6 +15,36 @@ export const changed = '記憶已變更，請重新開啟。';
 const version = () => ({rev:shortId(16),at:nowISO()});
 const same = (a,b) => !!a && !!b && a.id===b.id && a.rev===b.rev && a.at===b.at;
 export const current = (item,list=memories()) => same(item,list.find(x=>x.id===item?.id));
+// 只記下本次服務確實用過的編號、版本及用途，不複製曾讀到的文字。
+// 每次檢查都重新判斷日期，跨午夜後也不補送過期的內容。
+export function memoryReads() {
+  const seen = new Map(), version = signal(0);
+  function include(items, allowed) {
+    if (!items?.length) return;
+    for (const {id,rev,at} of items) {
+      const ref = seen.get(id) || {id,rev,at,checks:new Set()};
+      ref.checks.add(allowed);
+      seen.set(id,ref);
+    }
+    version.value = version.peek() + 1;
+  }
+  return {
+    prompt:items=>include(items,contextual),
+    search:items=>include(items,searchable),
+    valid() {
+      version.value;
+      if (!seen.size) return true;
+      const records = new Map(memories().map(m=>[m.id,m]));
+      for (const ref of seen.values()) {
+        const item = records.get(ref.id);
+        if (!same(ref,item)) return false;
+        for (const check of ref.checks) if (!check(item)) return false;
+      }
+      return true;
+    }
+  };
+}
+
 export function verify(list,allow=()=>true) {
   const all = new Map(memories().map(m=>[m.id,m]));
   for (const m of list) {

@@ -1,7 +1,7 @@
 // 「今日」只讀可顯示的項目。模型收到的內容另依資料類別過濾，不附上其他應用的資料。
 import { store } from '../../core/store.mjs';
-import { today, addDays, fmtDuration, fmtRelDay } from '../../core/time.mjs';
-import { occurrencesOn, tasksOn, sessionsOn, taskSlot, calTz } from '../../core/agenda.mjs';
+import { today, addDays, diffDays, fmtDuration, fmtRelDay } from '../../core/time.mjs';
+import { occurrences, tasksOn, sessionsOn, taskSlot, calTz } from '../../core/agenda.mjs';
 import { isoToZoned, toMs } from '../../cal/tz.mjs';
 import { enabled, visible } from '../../core/plan-access.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -12,20 +12,48 @@ const say = t => {
   return part+(h%12 || 12)+' 點'+(m === 30 ? '半' : m ? ' '+m+' 分' : '');
 };
 
-export function agenda(date = today(), { ai = false, now = Date.now() } = {}) {
-  const tz = calTz(), show = o => visible(o,ai);
-  // 日程依日曆所在時區。今日的待辦期限與完成紀錄沿用本機日期。
-  const day = date === today() ? isoToZoned(now,tz).date : date;
-  const occ = enabled('event',ai) ? occurrencesOn(day).filter(o =>
-    o.event.status !== 'done' && show(o.event) && (o.allDay || toMs(o.endAt,tz) > now)) : [];
-  const tasks = enabled('task',ai) ? tasksOn(date) : null;
-  const late = tasks ? tasks.late.filter(show) : [];
-  const list = tasks ? [...late,...tasks.due.filter(show),...tasks.plan.filter(show),...tasks.doing.filter(show)] : [];
-  const done = tasks ? tasks.done.filter(show).length : 0;
+// 今天以本機日期計算待辦期限，以日曆時區計算日程和預定時段。
+// 同時提供完整的日曆（保留已結束的項目）與只列剩下事項的簡報。
+export const calendarDay = (date = today(), now = Date.now()) =>
+  addDays(isoToZoned(now,calTz()).date,diffDays(today(),date));
+export function shownEvents(from, to = from, ai = false) {
+  if (!enabled('event',ai)) return [];
+  return occurrences(from,to).filter(o => visible(o.event,ai));
+}
+export function shownTasks(date = today(), day = calendarDay(date), ai = false) {
+  if (!enabled('task',ai)) return {list:[],late:[],due:[],done:[]};
+  const show = t => visible(t,ai);
+  const tasks = tasksOn(date,{slotDate:day});
+  const late = tasks.late.filter(show), due = tasks.due.filter(show);
+  return { late,due,done:tasks.done.filter(show),list:[...late,...due,...tasks.plan.filter(show),...tasks.doing.filter(show)] };
+}
+export function agenda(date = today(), { ai = false, now = Date.now(), day = calendarDay(date,now), tasks:readTasks = true, events:readEvents = true } = {}) {
+  const tz = calTz();
+  const occ = readEvents ? shownEvents(day,day,ai).filter(o =>
+    o.event.status !== 'done' && (o.allDay || toMs(o.endAt,tz) > now)) : [];
+  const tasks = readTasks ? shownTasks(date,day,ai) : {list:[],done:[],late:[]};
+  const {list,late} = tasks, done = tasks.done.length;
   const timed = occ.filter(o => !o.allDay).sort((a,b)=>toMs(a.startAt,tz)-toMs(b.startAt,tz));
   const active = timed.find(o => toMs(o.startAt,tz) <= now);
   const next = timed.find(o => toMs(o.startAt,tz) > now);
   return { date,day,tz,tasks:list.length,events:occ.length,late:late.length,done,occ,list,active,next };
+}
+
+
+// 小尺寸卡片也要保留正在進行與接下來的日程，還有空位才往前補。
+export function timeline(items,max,now = null,tz = calTz()) {
+  const all = items.filter(o => o.allDay);
+  const timed = items.filter(o => !o.allDay).sort((a,b)=>toMs(a.startAt,tz)-toMs(b.startAt,tz));
+  const more = Math.max(0,timed.length-max);
+  if (!more) return {all,timed,more};
+  const remaining = [], finished = [];
+  for (const o of timed) {
+    const past = o.event.status === 'done' || now != null && toMs(o.endAt,tz) <= now;
+    (past ? finished : remaining).push(o);
+  }
+  if (remaining.length >= max) return {all,timed:remaining.slice(0,max),more};
+  const keep = new Set([...remaining,...finished.slice(remaining.length-max)]);
+  return {all,timed:timed.filter(o=>keep.has(o)),more};
 }
 
 const localCount = kind => enabled(kind) ?
@@ -53,7 +81,7 @@ export function briefLine(date = today(), summary = agenda(date)) {
   if (late) {
     if (c.done) out.push('今天完成了 '+c.done+' 件事。');
     if (list) out.push('明天有 '+list+'。');
-  } else if (list) out.push('今天有 '+list+'。');
+  } else if (list) out.push('今天還有 '+list+'。');
   else if (c.done) out.push('今天的 '+c.done+' 件事都做完了。');
   if (list) out.push(nextLine(n,late,false));
   if (!late && c.late) out.push('有 '+c.late+' 項過了期限。');
@@ -72,7 +100,7 @@ export function briefText(date = today(), {ai = false} = {}) {
     out.push(list ? '明天有 '+list+'。'+nextLine(n,true,true) : ai ? '明天沒有已開放的安排。' : '明天還沒有安排。');
   } else {
     const list = totals(c), inbox = !ai && localCount('inbox');
-    out.push(list ? '今天有 '+list+'。' : ai ? '今天沒有已開放的安排。' : '今天還沒有安排。',nextLine(c,false,true));
+    out.push(list ? '今天還有 '+list+'。' : ai ? '今天沒有已開放的安排。' : '今天還沒有安排。',nextLine(c,false,true));
     if (c.late) out.push('有 '+c.late+' 項過了期限。');
     if (inbox) out.push('還有一些尚未整理的靈感。');
   }

@@ -4,6 +4,7 @@
 // - 物件一律不可變：改動會換成新的物件，拿到的物件請不要直接改。
 import { signal, untracked, batch } from './lib.mjs';
 import { db, isTemporary } from './db.mjs';
+import { accessRevision, restricted } from './access-revision.mjs';
 import { newId, shortId } from './id.mjs';
 import { nowISO } from './time.mjs';
 
@@ -82,6 +83,7 @@ function indexRow(id, prev, next) {
 
 function put(id, next) {
   const prev = map.get(id);
+  if (restricted(prev,next)) notify(accessRevision);
   if (next) { map.set(id, next); dirty.add(id); gone.delete(id); } else { map.delete(id); dirty.delete(id); gone.add(id); }
   indexRow(id, prev, next);
   touchLinks(prev, next);

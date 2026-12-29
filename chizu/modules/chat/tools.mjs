@@ -16,8 +16,55 @@ import { allowedTools, personaList, personaOf, personaRaw, inScope, scoped } fro
 const S = (title, extra) => ({ type: 'string', title, ...extra }), obj = (properties, required = []) => ({ type: 'object', properties, required });
 // 有指定知識範圍的助手，只找得到範圍裡的內容
 const skillsActor=(ctx={})=>ctx.source==='ai'||ctx.personaId?personaOf(ctx.personaId||ctx.session?.persona?.peek()||'chizu'):null;
-const talker = (ctx) => { const p = ctx.session && personaRaw(ctx.session.persona.peek()); return p && scoped(p) ? p : null; };
+const talker = (ctx) => { const p = (ctx.session || ctx.personaId) && personaRaw(ctx.personaId || ctx.session.persona.peek()); return p && scoped(p) ? p : null; };
 const brief = (o) => ({ id: o.id, 種類: kindInfo(o.kind).name, 標題: titleOf(o), 時間: kindInfo(o.kind).when?.(o) || undefined, 標籤: o.tags?.length ? o.tags : undefined, 更新: o.updatedAt?.slice(0, 16) });
+
+async function readable(id,ctx) {
+  const check = () => {
+    const o = store.peek(id);
+    if (ctx.signal?.aborted) throw Error('已停止');
+    if (!o || o.deletedAt) throw Error('找不到這一筆');
+    if (ctx.source !== 'user' && !canLeave(o)) throw Error('這一筆上了鎖，或屬於關閉的類別，沒有開放給 AI');
+    const who = talker(ctx);
+    if (who && !inScope(who,o)) throw Error('這一筆不在助手的知識範圍裡');
+    return o;
+  };
+  const o = check(), area = areaOfObject(o);
+  if (ctx.source === 'user') return o;
+  if (!(await allowRead([area],ctx))) throw Error('使用者沒有同意讀取「'+area.name+'」');
+  // 可能在確認期間上鎖、換專案或改了內容，不回傳舊快照。
+  const current = check();
+  if (current !== o) throw Error('內容已更新，請重新確認');
+  return current;
+}
+
+async function searchObjects({query,kinds:only,limit},ctx) {
+  const who = talker(ctx), manual = ctx.source === 'user';
+  const hits = await search(query,{ kinds:only?.filter(k=>kinds.has(k)),limit:40,forAI:!manual,filter:who && (o=>inScope(who,o)) });
+  const valid = hit => {
+    const o = store.peek(hit.id);
+    return o === hit.object && (manual || canLeave(o)) && (!who || inScope(who,o));
+  };
+  let many = hits.filter(valid), held = 0;
+  if (ctx.source === 'ai' && !ctx.local) {
+    const areas = [...new Set(many.map(h=>areaOfObject(h.object)))];
+    if (!(await allowRead(areas,ctx))) {
+      const available = many.filter(h=>canShareWithAI(h.object,ctx.grants));
+      held = many.length - available.length;
+      many = available;
+    }
+  }
+  if (ctx.signal?.aborted) throw Error('已停止');
+  many = many.filter(valid);
+  const ranked = manual ? many : await rerank(query,many,{ valid,ctx });
+  if (ctx.signal?.aborted) throw Error('已停止');
+  const r = ranked.filter(valid).slice(0,limit);
+  return {
+    message:(r.length ? '找到 '+r.length+' 筆' : '沒有找到')+(held>0 ? '，另外 '+held+' 筆使用者沒有同意給你看' : ''),
+    ids:r.map(h=>h.id), sources:r.slice(0,6).map(h=>({ id:h.id,title:titleOf(h.object) })),
+    data:r.map(h=>({ ...brief(h.object),片段:h.hits.map(k=>k.snippet).filter(Boolean).slice(0,3) }))
+  };
+}
 
 export const chatTools = [
   { name: 'find_tools', title: '找工具', quiet: true, perm: 'read', desc: '現有工具做不到時，用一句話描述想做的事，找出其他可以用的工具與它們的參數。找到後用 use_tool 執行。', params: obj({ need: S('想做的事') }, ['need']),
@@ -31,11 +78,14 @@ export const chatTools = [
     async run({ question, options = [] }, ctx) { if (!ctx.ask) throw new Error('現在沒辦法問使用者'); const v = await ctx.ask(question, options.slice(0, 6)); return { message: v == null ? '使用者沒有回答，先停下來' : `使用者選了：${v}`, data: { answer: v } }; } },
   { name: 'search_all', title: '搜尋全部內容', core: true, perm: 'read', keywords: '找 查 在哪 哪裡 之前 寫過', desc: '在筆記、待辦、日程、收藏、附件文字等所有內容裡搜尋，回傳最相關的幾筆與片段。回答和使用者自己的資料有關的問題前先用它。',
     params: obj({ query: S('關鍵字或問題'), kinds: { type: 'array', items: { type: 'string' }, title: '只找哪些種類（例如 note、task、event、record）' }, limit: { type: 'integer', minimum: 1, maximum: 20, default: 8, title: '幾筆' } }, ['query']),
-    async run({ query, kinds: only, limit }, ctx) { const who = talker(ctx); let many = await search(query, { kinds: only?.filter((k) => kinds.has(k)), limit: who ? 400 : 40, forAI: ctx.source !== 'user', filter: who && ((o) => inScope(who, o)) }), held = 0; if (ctx.source === 'ai' && !ctx.local) { const top = many.slice(0, 40), areas = [...new Set(top.map((x) => areaOfObject(x.object)))]; if (!(await allowRead(areas, ctx))) { many = many.filter((x) => canShareWithAI(x.object, ctx.grants)); held = top.length - many.length; } } const r = (ctx.source === 'user' ? many : await rerank(query, many.slice(0, 40))).slice(0, limit); return { message: (r.length ? `找到 ${r.length} 筆` : '沒有找到') + (held > 0 ? `，另外 ${held} 筆使用者沒有同意給你看` : ''), ids: r.map((x) => x.id), sources: r.slice(0, 6).map((x) => ({ id: x.id, title: titleOf(x.object) })), data: r.map((x) => ({ ...brief(x.object), 片段: x.hits.map((h) => h.snippet).filter(Boolean).slice(0, 3) })) }; } },
+    run:searchObjects },
   { name: 'get_object', title: '讀內容', core: true, perm: 'read', desc: '用編號讀一筆內容的全文（筆記、待辦、日程、收藏…）。', params: obj({ id: S('編號') }, ['id']),
-    async run({ id }, ctx) { const o = store.peek(id); if (!o || o.deletedAt) throw new Error('找不到這一筆'); if (ctx.source !== 'user' && !canLeave(o)) throw new Error('這一筆上了鎖，或屬於關閉的類別，沒有開放給 AI'); if (!(await allowRead([areaOfObject(o)], ctx))) throw new Error(`使用者沒有同意讀取「${areaOfObject(o).name}」`); const who = talker(ctx); if (who && !inScope(who, o)) throw new Error(`這一筆不在「${who.title}」的知識範圍裡`); return { message: titleOf(o), ids: [id], sources: [{ id, title: titleOf(o) }], data: objectText(o, 12000) }; } },
+    async run({id},ctx) {
+      const o = await readable(id,ctx);
+      return { message:titleOf(o),ids:[id],sources:[{ id,title:titleOf(o) }],data:objectText(o,12000) };
+    } },
   { name: 'open_page', title: '打開畫面', core: true, perm: 'read', keywords: '打開 開啟 切到 帶我去 顯示', desc: '打開某個功能的畫面，或打開某一筆內容。page 填功能代號，id 填內容編號，二選一。', params: obj({ page: S('功能代號'), id: S('內容編號') }),
-    run({ page, id }) { const o = id && store.peek(id), h = o ? routeOf(o) : page && modules.has(page.split('/')[0]) && !modules.get(page.split('/')[0]).hidden ? '#/' + page : null; if (!h) throw new Error(`沒有這個畫面。可用的有：${[...modules.values()].filter((m) => !m.hidden).map((m) => `${m.id}（${m.name}）`).join('、')}`); go(h); return { message: `已打開${o ? `「${titleOf(o)}」` : modules.get(page.split('/')[0]).name}`, open: h }; },
+    async run({ page, id },ctx) { const o = id && await readable(id,ctx), h = o ? routeOf(o) : page && modules.has(page.split('/')[0]) && !modules.get(page.split('/')[0]).hidden ? '#/' + page : null; if (!h) throw new Error(`沒有這個畫面。可用的有：${[...modules.values()].filter((m) => !m.hidden).map((m) => `${m.id}（${m.name}）`).join('、')}`); go(h); return { message: `已打開${o ? `「${titleOf(o)}」` : modules.get(page.split('/')[0]).name}`, open: h }; },
     match(text) { const m = /^(?:請|幫我)?(?:打開|開啟|開|切到|切換到|去|到|帶我去|顯示)\s*(.+?)(?:頁面|畫面|功能)?[。.！!]?$/.exec(text.trim()); if (!m) return null; const w = m[1].trim(), hit = [...modules.values()].find((x) => !x.hidden && (x.name === w || x.id === w.toLowerCase() || x.alias?.includes(w))); return hit ? { args: { page: hit.id }, score: 0.97 } : null; } },
   { name:'find_skills',title:'尋找啟用的技能',perm:'read',desc:'在目前助手可用的技能中搜尋名稱、領域或用途。',params:obj({query:S('關鍵字')}),
     run({query},ctx){const actor=skillsActor(ctx);
@@ -66,7 +116,9 @@ export const chatTools = [
   { name:'search_memory',redactLog:true,title:'搜尋記憶',area:'mind',perm:'read',desc:'在起司罐查找可用的個人記憶。',params:obj({query:S('關鍵字')}),
     run({query=''},ctx={}) {
       if(ctx.session?.temporary||readState(areaOf('mind'))==='off')throw new Error('無法讀取記憶。');
-      const data=memory.relevant(query,memory.memories().filter(memory.searchable)).slice(0,20).map(({id,text,type,tags})=>({id,text,type,tags}));
+      const items=memory.relevant(query,memory.memories().filter(memory.searchable)).slice(0,20);
+      ctx.readMemories?.(items);
+      const data=items.map(({id,text,type,tags})=>({id,text,type,tags}));
       return { message:data.map(x=>x.text).join('／') || '沒有符合的記憶',data,open:'#/settings/jar' };
     } },
   { name: 'undo_last', title: '復原上一步', perm: 'update', keywords: '復原 還原 取消剛剛 不要了 undo', desc: '復原最近一次的資料變更。', params: obj({}), preview: () => `會復原：${store.history()[0]?.label || '（沒有可以復原的步驟）'}`, run() { const l = store.undo(); if (!l) throw new Error('沒有可以復原的步驟'); return { message: `已復原「${l}」` }; },

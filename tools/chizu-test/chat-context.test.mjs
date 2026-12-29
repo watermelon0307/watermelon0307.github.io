@@ -1,0 +1,135 @@
+// 確認視窗、角色設定及目前畫面都須遵守同一份項目權限。
+import test from 'node:test';
+import assert from 'node:assert/strict';
+globalThis.localStorage ||= { getItem:()=>null, setItem(){}, removeItem(){} };
+globalThis.BroadcastChannel = undefined;
+const root = '../../chizu/';
+const {store,ready} = await import(root+'core/store.mjs');
+const {settings} = await import(root+'core/settings.mjs');
+const {route} = await import(root+'core/router.mjs');
+const {areaOf,setRead,readPolicy,setKind} = await import(root+'core/privacy.mjs');
+const {place,systemPrompt} = await import(root+'ai/context.mjs');
+const {personaOf,promptOf} = await import(root+'ai/personas.mjs');
+await import(root+'core/kinds.mjs');
+await ready;
+const agent=personaOf('chizu'), know=areaOf('know'), plan=areaOf('plan');
+const ids=[];
+const add=(kind,title,extra={})=>{
+  const item=store.create(kind,{title,...extra});
+  ids.push(item.id);
+  return item;
+};
+test.afterEach(()=>{
+  place.value=null;
+  store.remove(ids.splice(0));
+  setRead(know,'ask');
+  setRead(plan,'ask');
+  setKind('note',true);
+  for(const key of ['modules.off','perm.tool','perm.class','perm.space','ai.memory']) settings.set(key,undefined);
+});
+
+test('上鎖後不退回畫面摘要、反白文字、角色參考或工作空間名稱',()=>{
+  route.value={id:'notes'};
+  setRead(know,'allow');
+  setRead(plan,'allow');
+  const note=add('note','書頁標題'), space=add('space','工作間名稱',{secret:true});
+  const actor={...agent,refs:[note.id]};
+  const opt={spaceId:space.id};
+  const run=()=>systemPrompt(actor,opt);
+  const view={title:'畫面標題',ids:[note.id]};
+  let called=0;
+  place.value={...view,text:()=>{ called++;return '書頁摘要'; }};
+  assert.match(run(),/書頁標題/);
+  assert.doesNotMatch(run(),/工作間名稱/);
+  store.update(note.id,{locked:true});
+  assert.doesNotMatch(run(),/書頁標題|書頁摘要|畫面標題|工作間名稱/);
+  assert.equal(called,0);
+  place.value={...view,text:'反白片段'};
+  assert.doesNotMatch(run(),/反白片段/);
+  const custom={...actor,scope:{mode:'pick',ids:[note.id]}};
+  assert.doesNotMatch(promptOf(custom),/書頁標題/);
+  store.update(note.id,{locked:false});
+  setRead(know,'off');
+  assert.doesNotMatch(run(),/書頁標題|畫面標題|反白片段/);
+  setRead(know,'ask');
+  assert.doesNotMatch(run(),/書頁標題|畫面標題|反白片段/);
+  assert.match(systemPrompt(actor,{grants:new Set(['know'])}),/書頁標題/);
+  setKind('note',false);
+  assert.doesNotMatch(systemPrompt(actor,{grants:new Set(['know'])}),/書頁標題|反白片段/);
+});
+test('兩筆只允許一筆時，顯示獲准的獨立資料，不混入跨項目的標題和選取內容',()=>{
+  route.value={id:'notes'};
+  const a=add('note','鉛筆畫整理'), b=add('note','社團內部內容');
+  setRead(know,'allow');
+  const actor={...agent,scope:{mode:'pick',ids:[a.id]}};
+  place.value={ids:[a.id,b.id],title:'聯合報告',text:'跨項目節錄'};
+  let marks=0;
+  const result=systemPrompt(actor,{personal:()=>marks++});
+  assert.match(result,/鉛筆畫整理/);
+  assert.doesNotMatch(result,/社團內部內容|聯合報告|跨項目節錄/);
+  assert.equal(marks,1);
+  place.value={ids:[],text:()=>'其他頁面名稱'};
+  assert.doesNotMatch(systemPrompt(actor),/其他頁面名稱/);
+  assert.match(systemPrompt(agent),/其他頁面名稱/);
+  settings.set('modules.off',['notes']);
+  assert.doesNotMatch(systemPrompt(agent),/其他頁面名稱/);
+});
+test('上鎖、隱藏、改工具權限會換掉舊的授權，普通改字與切換主題不會',()=>{
+  const note=add('note','私密前'), layer=add('calendar','圖層'), app=add('capp','小工具',{toolMode:'read'});
+  let before=readPolicy.peek();
+  const changed=()=>{
+    const after=readPolicy.peek();
+    assert.notEqual(after,before);
+    before=after;
+  };
+  store.update(note.id,{title:'只改文字'});
+  settings.set('theme','cheese');
+  assert.equal(readPolicy.peek(),before);
+  store.update(note.id,{locked:true});
+  store.update(note.id,{locked:false});
+  changed();
+  store.update(layer.id,{hidden:true});
+  changed();
+  store.update(app.id,{toolMode:'manual'});
+  changed();
+  store.update(note.id,{secret:true});
+  changed();
+  const task=add('task','移到另一個專案');
+  const project=add('project','私密專案',{locked:true});
+  const event=add('event','改放另一個日曆');
+  store.update(task.id,{projectId:project.id});
+  changed();
+  store.update(event.id,{calendarId:layer.id});
+  changed();
+  store.remove(task.id);
+  changed();
+  for(const [key,value] of [['perm.tool',{list_events:'deny'}],['modules.off',['tasks']],['perm.space',{room:{read:'deny'}}],['perm.class',{read:'ask'}]]) {
+    settings.set(key,value);
+    changed();
+  }
+});
+
+test('只追蹤實際用過的記憶，新增其他記憶不影響既有授權，改成私密或到期立刻失效',async()=>{
+  const {memoryReads,putMemory}=await import(root+'ai/memory.mjs');
+  const {today,addDays}=await import(root+'core/time.mjs');
+  const m=putMemory({text:'喜歡看星星'});
+  const seen=memoryReads();
+  seen.prompt([m]);
+  assert.equal(seen.valid(),true);
+  const other=putMemory({text:'想學畫畫'});
+  assert.equal(seen.valid(),true);
+  putMemory({...other,private:true});
+  assert.equal(seen.valid(),true);
+  putMemory({...m,private:true});
+  assert.equal(seen.valid(),false);
+  const hint=putMemory({text:'下次去圖書館',noPrompt:true});
+  const search=memoryReads();
+  search.search([hint]);
+  assert.equal(search.valid(),true);
+  settings.set('ai.memory',[{...hint,until:addDays(today(),-1)}]);
+  assert.equal(search.valid(),false);
+  settings.set('ai.memory',[{...hint,noSearch:true}]);
+  assert.equal(search.valid(),false);
+  settings.set('ai.memory',[]);
+  assert.equal(search.valid(),false);
+});
