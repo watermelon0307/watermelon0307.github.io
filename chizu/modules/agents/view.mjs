@@ -1,31 +1,59 @@
-// AI 中心：模型、助手、技能、連接（MCP）、權限、用量。引擎都在 chizu/ai/，這裡只有畫面。
-import { html,useEffect,useState } from '../../core/lib.mjs';
+// AI 中心只載入正在看的分頁。例如開模型設定時，不必等所有助手與用量圖表。
+import { html, useEffect, useState } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
-import { Page, Seg, cx, Btn, Note, Skeleton } from '../../core/ui.mjs';
-import { Models } from './models.mjs';
-import { Helpers } from './helpers.mjs';
-import { Skills } from './skills.mjs';
-import { Connect } from './connect.mjs';
-import { Perms, Usage } from './limits.mjs';
+import { Page, Seg, cx, Btn, Note, Skeleton, ReloadBtn } from '../../core/ui.mjs';
+import { tabs, sectionAt } from './sections.mjs';
 
-const TABS = [['models', '模型', Models], ['helpers', '助手', Helpers], ['skills', '技能', Skills], ['connect', '連接', Connect], ['perms', '權限', Perms], ['usage', '用量', Usage]], ALIAS = { keys: 'models', mcp: 'connect' };
-function Integration({id,c}){
-  const [result,set]=useState(null);
-  useEffect(()=>{
-    let live=true;
-    (id==='market'?import('./mcp-market.mjs'):id==='services'?import('./services.mjs'):import('../notes/exchange.mjs'))
-      .then(m=>{if(live)set({view:m.Services||m.Exchange||m.Market});},err=>{if(live)set({err});});
-    return ()=>{live=false;};
-  },[id]);
-  if(!result)return html`<${Skeleton} lines=${5}/>`;
-  if(result.err)return html`<${Note} tone="bad">${result.err.message}</${Note}>`;
-  return html`<${result.view} connId=${c}/>`;
+const options = tabs.map(({ v, label }) => ({ v, label }));
+const ready = new Map(), failures = new Map();
+async function fetchSection(tab) {
+  const url = new URL(tab.file + '.mjs', import.meta.url);
+  const attempt = failures.get(tab.file) || 0;
+  if (attempt) url.searchParams.set('retry', attempt);
+  try {
+    const mod = await import(url.href);
+    if (!mod[tab.name]) throw new Error(tab.name);
+    const result = { View:mod[tab.name] };
+    ready.set(tab.v, result);
+    failures.delete(tab.file);
+    return result;
+  } catch {
+    failures.set(tab.file, attempt + 1);
+    return { error:true };
+  }
 }
+
+function SectionView({ tab, connId }) {
+  const [result, set] = useState(() => ready.get(tab.v));
+  const [tries, repeat] = useState(0);
+  useEffect(() => {
+    if (ready.has(tab.v)) { set(ready.get(tab.v)); return; }
+    // 切頁後舊分頁即使較晚完成，也不能蓋掉已經填到一半的表單。
+    let live = true;
+    fetchSection(tab).then(data => { if (live) set(data); });
+    return () => { live = false; };
+  }, [tab, tries]);
+  if (!result) return html`<div role="status" aria-busy="true" aria-label=${'正在載入' + tab.label}><${Skeleton} lines=${5} /></div>`;
+  if (result.error) return html`<${Note} tone="bad" action=${tries
+    ? html`<${ReloadBtn} size="s">重新載入</${ReloadBtn}>`
+    : html`<${Btn} size="s" onClick=${() => { set(null); repeat(n => n + 1); }}>重試</${Btn}>`}>
+    ${tab.label}暫時無法載入。請確認連線，或先使用其他分頁。
+  </${Note}>`;
+  return html`<${result.View} connId=${connId} />`;
+}
+
 export default function AICenter({ path }) {
-  const pane = usePane(), at = ALIAS[path[0]] || path[0], tab = TABS.find(([v]) => v === at) || TABS[0], V = tab[2];
-  if(['services','exchange','market'].includes(at))return html`<${Integration} id=${at} key=${at} c=${path[1]}/>`;
-  return html`<${Page} title="AI 中心"  class=${cx('ag', 'is-' + tab[0])} tabs=${html`<${Seg} label="AI 中心" value=${tab[0]} block=${pane.size === 'narrow'} onChange=${(v) => pane.go('#/agents/' + v, { replace: true })} options=${TABS.map(([v, label]) => ({ v, label }))} />`}>${at==='connect'&&html`<div class="cs-row">
-      <${Btn} icon="store" onClick=${()=>pane.go('#/agents/market')}>MCP 市集</${Btn}>
-      <${Btn} icon="plug" onClick=${()=>pane.go('#/agents/services')}>第三方連接</${Btn}>
-      <${Btn} icon="notepad" onClick=${()=>pane.go('#/agents/exchange')}>筆記對照</${Btn}></div>`}<${V} key=${tab[0]} /></${Page}>`;
+  const pane = usePane(), tab = sectionAt(path[0]);
+  const section = html`<${SectionView} key=${tab.v} tab=${tab} connId=${path[1]} />`;
+  if (tab.full) return section;
+  const switcher = html`<${Seg} label="AI 中心" value=${tab.v} block=${pane.size === 'narrow'}
+    onChange=${v => pane.go('#/agents/' + v, { replace:true })} options=${options} />`;
+  return html`<${Page} title="AI 中心" class=${cx('ag', 'is-' + tab.v)} tabs=${switcher}>
+    ${tab.v === 'connect' && html`<div class="cs-row">
+      <${Btn} icon="store" onClick=${() => pane.go('#/agents/market')}>MCP 市集</${Btn}>
+      <${Btn} icon="plug" onClick=${() => pane.go('#/agents/services')}>第三方連接</${Btn}>
+      <${Btn} icon="notepad" onClick=${() => pane.go('#/agents/exchange')}>筆記對照</${Btn}>
+    </div>`}
+    ${section}
+  </${Page}>`;
 }

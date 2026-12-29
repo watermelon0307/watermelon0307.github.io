@@ -36,6 +36,12 @@ await withBrowser(async ({open}) => {
   assert.equal(await field.inputValue(),full);
   await cap.getByText('先核對收支，其他內容會留在這裡。').waitFor();
   assert.match(await cap.locator('.sh-plan b').innerText(),/185/);
+  const later = cap.locator('.sh-cap-next button');
+  assert.equal(await later.count(),2);
+  assert.match(await later.first().innerText(),/取包裹/);
+  await later.nth(1).click();
+  assert.equal(await field.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'明天下午 3 點參加讀書會');
+  assert.equal(await field.inputValue(),full);
   assert.deepEqual(await snapshot(),empty);
   await click('核對收支');
   const batch=p.locator('.le-bat');

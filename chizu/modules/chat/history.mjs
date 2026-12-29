@@ -4,7 +4,7 @@ import { fmtAgo } from '../../core/time.mjs';
 import { Search, Chip, Icon, IconBtn, confirm, toast, useMore } from '../../core/ui.mjs';
 import { current, openChat, openDraft } from './session.mjs';
 import { compose, discardDraft, draftList } from './drafts.mjs';
-import { historyPages } from './search.mjs';
+import { historyKey, historyPages } from './search.mjs';
 import { settings } from '../../core/settings.mjs';
 
 export const jump = signal(null);
@@ -30,10 +30,12 @@ export function fork(s, m) {
 }
 
 // 草稿不出現在一般搜尋結果。明確選了「草稿」才查尚未送出的文字。
-function Pending({ d, close }) {
+function Pending({ d, close, query }) {
   const { text } = d.data.value;
   const chat = !d.id.startsWith('draft_') && store.get(d.id);
-  const title = text.trim().split('\n', 1)[0].slice(0, 60) || '尚未送出的附件';
+  const index = query ? historyKey(text).indexOf(query) : -1;
+  const title = index >= 0 ? excerpt(text, index, query)
+    : text.trim().split('\n', 1)[0].slice(0, 60) || '尚未送出的附件';
   const active = current.value && compose(current.value) === d;
   return html`<div class="ch-record" aria-current=${!!active}>
     <button type="button" onClick=${() => { if (!active) (chat ? openChat : openDraft)(d.id); close?.(); }}>
@@ -52,8 +54,10 @@ function Pending({ d, close }) {
 
 function excerpt(value, index, text) {
   if (!text) return value.slice(0, 100);
-  const from = Math.max(0, index - 7), to = index + text.length;
-  return rawHtml`${from ? '…' : ''}${value.slice(from, index)}<mark>${value.slice(index, to)}</mark>${value.slice(to, to + 90)}`;
+  // 截要頭尾避免剛好切在一對 UTF-16 碼元中間。
+  const cut = n => n > 0 && /[\udc00-\udfff]/.test(value[n]) ? n - 1 : n;
+  const from = cut(Math.max(0, index - 7)), to = index + text.length;
+  return rawHtml`${from ? '…' : ''}${value.slice(from, index)}<mark>${value.slice(index, to)}</mark>${value.slice(to, cut(to + 90))}`;
 }
 
 function Matches({ chats, text, saved, dirty, pending, open }) {
@@ -66,7 +70,7 @@ function Matches({ chats, text, saved, dirty, pending, open }) {
   return html`${page.rows.map(({ c, m, value, index }) => html`<div class="ch-record" key=${c.id + ':' + (m?.id || '')} aria-current=${c.id === cur}>
     <button type="button" onClick=${() => open(c,m)}>
       <${Icon} n=${m?.saved ? 'bookmark' : c.parentId ? 'git-branch' : 'chat-circle-dots'} />
-      <span>${rawHtml`<b>${c.title}</b>`}
+      <span>${rawHtml`<b>${!m && text ? excerpt(c.title, index, text) : c.title}</b>`}
         ${value ? rawHtml`<small class="ch-excerpt">${excerpt(value, index, text)}</small>`
           : html`<small>${dirty.has(c.id) && html`<em class="ch-draft">草稿</em>`}${fmtAgo(c.updatedAt)}</small>`}
       </span>
@@ -81,14 +85,14 @@ function Matches({ chats, text, saved, dirty, pending, open }) {
 
 export function History({ close, onOpen }) {
   const [q, set] = useState(''), [filter, toggle] = useState('');
-  const text = q.trim().toLowerCase(), saved = filter === 'saved';
+  const text = q.trim(), query = historyKey(text), saved = filter === 'saved';
   const list = store.all('chat'), space = settings.get('space', null);
   const chats = useMemo(() => list.filter(o => !o.locked && !o.secret).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)), [list]);
   const drafts = current.value?.temporary ? [] : draftList().filter(d => d.spaceId === space);
   const dirty = new Set(drafts.map(d => d.id));
   const writing = filter === 'drafts' && drafts.length > 0;
   const pending = drafts.filter(d => writing
-    ? (!text || d.data.value.text.toLowerCase().includes(text) || store.peek(d.id)?.title?.toLowerCase().includes(text))
+    ? (!query || historyKey(d.data.value.text).includes(query) || historyKey(store.peek(d.id)?.title).includes(query))
     : !text && !saved && d.id.startsWith('draft_')).sort((a,b) => b.at.localeCompare(a.at));
   function open(c, m) {
     if (!openChat(c.id)) return;
@@ -103,7 +107,7 @@ export function History({ close, onOpen }) {
       ${drafts.length > 0 && html`<${Chip} icon="note-pencil" on=${writing} onClick=${() => toggle(writing ? '' : 'drafts')}>草稿</${Chip}>`}
     </div>
     <div class="ch-history-list cz-scroll" key=${filter + ':' + text}>
-      ${pending.map(d => html`<${Pending} key=${d.id} d=${d} close=${close} />`)}
+      ${pending.map(d => html`<${Pending} key=${d.id} d=${d} query=${query} close=${close} />`)}
       ${writing ? !pending.length && html`<p class="cz-dim cz-pad">沒有符合的草稿</p>`
         : html`<${Matches} chats=${chats} text=${text} saved=${saved} dirty=${dirty} pending=${pending.length} open=${open} />`}
     </div>

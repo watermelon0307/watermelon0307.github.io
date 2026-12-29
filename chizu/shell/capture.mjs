@@ -46,6 +46,36 @@ defineQuick({ id: 'ai', title: '芝芝', icon: 'cat', order: -2, typed: true, fi
 const first = (t) => t.split('\n')[0].trim().slice(0, 80), quickOf = (tool) => quickList().find((q) => q.tool === tool);
 export const reviewTarget = plans => quickList().find(x => x.review && plans.some(p => x.review.tools.includes(p.tool.name)));
 
+// 核對收支時仍可看見下一步。只使用本次輸入，不執行工具，也不預先建立其他項目。
+function Later({ rows, lines, field, busy }) {
+  const edit = n => {
+    const input = field.current;
+    if (!input || busy) return;
+    // 依原順序比對，讓兩行相同的文字也能各自定位。textarea 已經把 CRLF 正規化。
+    const value = input.value.replace(/[\u2028\u2029]/g, '\n');
+    let end = 0;
+    for (let i = 0; i <= n; i++) {
+      const start = value.indexOf(lines[i], end);
+      if (start < 0) return;
+      end = start + lines[i].length;
+    }
+    input.focus();
+    input.setSelectionRange(end - lines[n].length, end);
+    input.scrollIntoView({ block:'nearest' });
+  };
+  return html`<details class="sh-cap-next" open=${rows.length <= 3}>
+    <summary>接著整理 · ${rows.length} 項</summary>
+    ${rows.map((p, i) => {
+      const x = quickOf(p.tool.name) || p.tool;
+      const title = first(p.args.title || p.args.text || p.text || lines[p.line]);
+      return html`<button type="button" key=${i} disabled=${busy} title="編輯原文" onClick=${() => edit(p.line)}>
+        <${Icon} n=${x.icon || 'magic-wand'} /><small>${x.title}</small>
+        ${rawHtml`<span>${title}</span>`}<${Icon} n="pencil-simple" />
+      </button>`;
+    })}
+  </details>`;
+}
+
 const empty = { at: null, plans: [] };
 const normalize = v => v.replace(/\r\n?|[\u2028\u2029]/g, '\n');
 const clear = { picks: {}, omitted: [], partial: false };
@@ -230,6 +260,7 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
   // 格子之間用方向鍵走，第一排往上回到輸入列
   const walk = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key]; if (!d) return; e.preventDefault(); const l = [...e.currentTarget.children], i = l.indexOf(document.activeElement), top = l[0].offsetTop, row = l.filter((x) => x.offsetTop === top).length, j = i + (Math.abs(d) === 2 ? (d / 2) * row : d); if (j < 0 && d === -2) focus(); else l[Math.max(0, Math.min(l.length - 1, j))].focus(); };
   return html`<div class=${cx('sh-cap',listMode && 'is-list')} ref=${box}><header class="sh-cap-h"><h2>${title}</h2>${!isTouch.value && html`<${Kbd}>${showKey(quickKeys[0])}</${Kbd}>`}<span class="sp" />${(!isPhone.value || listMode || note) && html`<${IconBtn} n="x" label="關閉" size="s" onClick=${() => close()} />`}</header>
+    <div class="sh-cap-body">
     <label class="sh-cap-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><textarea ref=${ta} rows=${note ? 5 : listMode ? 3 : 1} readOnly=${busy} value=${text} placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : note ? '寫下想法，換行會保留' : (as !== 'auto' && quicks.get(as)?.hint) || (listMode ? '每行一件事，或貼上清單' : '直接告訴芝芝你想做什麼……')} aria-label="想做什麼" onKeyDown=${key} onInput=${(e) => { cancelDictation(); set(e.target.value); }} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${canListen() && (!text || mic) && html`<${IconBtn} n="microphone" label=${mic === 'waiting' ? '取消聽寫' : mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}</label>
     ${files.length > 0 && html`<div class="sh-cap-fs">${files.map((f) => html`<span key=${f.id}>${f.mime?.startsWith('image/') ? html`<${Preview} file=${originals.current.get(f.id)} />` : html`<${Icon} n="file" />`}<small>${f.name}</small><${IconBtn} n="x" size="s" disabled=${busy} label="移除" onClick=${() => { if (!working.current) { setFiles(l => l.filter(x => x.id !== f.id)); originals.current.delete(f.id); } }} /></span>`)}</div>`}
     ${files.length > 0 && html`<small class="cz-dim">關閉後只保留文字，附件需重新選取。</small>`}
@@ -279,11 +310,13 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
         </div>`;
       })}
     </div>`}
+    ${!waiting && !!got.later?.length && html`<${Later} rows=${got.later} lines=${got.lines} field=${ta} busy=${busy} />`}
     ${note ? html`<small class="cz-dim">第一行作為標題，超過 60 字會保留完整內文。</small>` : !typed && listMode ? html`<div class="sh-cap-guide">
       <b>試試這樣分行</b><p>待辦 取包裹<br/>日程 15:00 開會<br/>午餐 120 元</p>
       <small>收支會先交給起司錢包核對。要保留整段文字，請用「筆記：」開頭。</small>
     </div>` : typed ? (!listMode || showTools) && html`<div class="sh-to" role="radiogroup" aria-label="放到哪裡">${list.filter((x) => !files.length || x.files).map((x) => html`<button type="button" role="radio" key=${x.id} aria-checked=${at === x.id} class=${cx(at === x.id && 'is-on')} disabled=${busy} onClick=${() => pick(x)}><${Icon} n=${x.icon} />${x.title}</button>`)}</div>`
       : html`<div class="sh-q-g" aria-busy=${loading} onKeyDown=${walk}>${list.filter((x) => !x.typed).map((x) => html`<button type="button" key=${x.id} class=${cx('sh-q', as === x.id && 'is-on')} aria-pressed=${x.run ? undefined : as === x.id} onClick=${() => pick(x)}><${Tile} n=${x.icon} tone=${x.tint} size=${50} /><span>${x.title}</span></button>`)}</div>`}
+    </div>
     <footer>
       ${listMode && typed ? html`<${Btn} kind="plain" icon="squares-four" disabled=${busy} aria-expanded=${showTools}
         onClick=${() => toggleTools(!showTools)}>${showTools ? '收合工具' : '其他工具'}</${Btn}>`

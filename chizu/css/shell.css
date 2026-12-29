@@ -117,6 +117,13 @@ html .sh-pane > .sh-view[data-arrived] { animation: none; }
 .sh-cap-rest { border: 1px solid var(--line); background: var(--surface); }
 .sh-cap-rest p { white-space: pre-line; overflow-wrap: anywhere; margin: 4px 0; }
 .sh-cap-rest > button { justify-self: start; }
+.sh-cap-next { min-width: 0; }
+.sh-cap-next summary { font-size: .875rem; font-weight: 600; cursor: pointer; padding: 9px 4px; color: var(--ink-2); }
+.sh-cap-next button { width: 100%; display: grid; grid-template-columns: auto auto minmax(0,1fr) auto; align-items: center; gap: 9px; padding: 8px; min-height: 44px; border-top: 1px solid var(--line); text-align: start; font-size: .94rem; }
+.sh-cap-next small, .sh-cap-next svg { color: var(--ink-2); font-size: .8125rem; --ic: 16px; }
+.sh-cap-next button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cap-next button:active { background: var(--surface-2); }
+@media (hover:hover) { .sh-cap-next button:hover { background: var(--surface-2); } }
 .sh-cap-count { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: .875rem; }
 .sh-cap-count button { margin-inline-start: auto; min-height: 36px; padding-inline: 4px; }
 .sh-plan.is-skip { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); }
@@ -125,15 +132,23 @@ html .sh-pane > .sh-view[data-arrived] { animation: none; }
 .sh-cap-p { display: grid; gap: 8px; } .sh-plan { display: flex; gap: 12px; align-items: center; padding: 11px 13px; background: var(--surface-2); border-radius: var(--r-l); animation: sh-plan var(--t) var(--ease); } .sh-plan:has(.sh-plan-q) { align-items: flex-start; } @keyframes sh-plan { from { opacity: 0; transform: translateY(-4px); } } .sh-plan > div { flex: 1; min-width: 0; } .sh-plan b { display: block; font-weight: var(--w-m); line-height: 1.5; overflow-wrap: anywhere; } .sh-plan small { display: block; font-size: .8125rem; line-height: 1.5; color: var(--ink-2); } .sh-plan-q { margin-top: 8px; display: grid; gap: 6px; font-size: .9rem; } .sh-plan .cz-chip:not(.is-on) { --b: var(--surface); border-color: var(--line-2); }
 .sh-q-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; padding: 2px 0; } .sh-q { display: grid; justify-items: center; align-content: start; gap: 7px; padding: 9px 2px; border-radius: var(--r-m); font-size: .8125rem; line-height: 1.4; color: var(--ink-2); white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast); } .sh-q > .cz-tile { transition: transform var(--t) var(--ease); } .sh-q:active > .cz-tile { transform: scale(.94); } .sh-q.is-on { color: var(--ink); font-weight: var(--w-m); } .sh-q.is-on > .cz-tile { box-shadow: 0 0 0 2px var(--accent-2); } @media (hover: hover) { .sh-q:hover { background: var(--fill); color: var(--ink); } } @media (max-width: 560px) { .sh-q-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .sh-to { display: flex; flex-wrap: wrap; gap: 6px; } .sh-to > button { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-b); font-size: .875rem; line-height: 1; color: var(--ink-2); --ic: 16px; transition: background-color var(--t-fast), border-color var(--t-fast); } .sh-to > button.is-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); font-weight: var(--w-m); } @media (hover: hover) { .sh-to > button:not(.is-on):hover { background: var(--fill); } }
-.sh-cap.is-list > footer { position: sticky; bottom: 0; background: var(--sheet); padding: 8px 0; margin-bottom: -6px; z-index: 1; }
+.sh-cap-body { display: contents; }
+.sh-cap.is-list > footer { padding-block: 6px; flex: none; }
 .sh-cap.is-list > footer > button { flex: none; }
 .sh-cap.is-list > footer > button:first-child { margin-inline-start: -4px; }
 /* 輸入時辨識結果會改變項目數。固定手機面板頂端，避免關閉鍵和游標跟著跳動。 */
-.is-bottom.cz-sheet-w > .cz-sheet.is-lines { height: clamp(460px, 70dvh, 630px); max-height: calc(100dvh - 24px - var(--safe-t) - var(--kb, 0px)); margin-bottom: var(--kb, 0px); }
-.sh-cap.is-list { row-gap: 10px; }
-.is-bottom .sh-cap.is-list { display: flex; flex-direction: column; min-height: 100%; }
-.is-bottom .sh-cap.is-list > * { flex-shrink: 0; }
-.is-bottom .sh-cap.is-list > footer { margin-top: auto; }
+.is-bottom.cz-sheet-w > .cz-sheet.is-lines { height: clamp(576px, 70dvh, 630px); max-height: calc(100dvh - 24px - var(--safe-t) - var(--kb, 0px)); margin-bottom: var(--kb, 0px); }
+/* 讓操作列完整佔一行，鍵盤彈出時仍能把最後一筆捲到按鈕上方。 */
+.cz-sheet.is-lines > .cz-sheet-b { display: flex; overflow: hidden; }
+.sh-cap.is-list { display: flex; width: 100%; min-width: 0; min-height: 0; flex-direction: column; gap: 10px; }
+.sh-cap.is-list > header { flex: none; }
+.sh-cap.is-list .sh-cap-body { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0,1fr); grid-auto-rows: max-content; align-content: start; row-gap: 10px; padding: 4px; margin: -4px; overflow: auto; overscroll-behavior: contain; }
+.sh-cap.is-list textarea { max-height: max(58px, calc(28dvh - var(--kb,0px) * .28)); }
+@media (max-height: 460px) {
+  .cz-sheet-w > .cz-sheet.is-lines { margin-top: 0; align-self: center; max-height: calc(100dvh - 48px); }
+  .sh-cap.is-list { padding-block: 4px; gap: 5px; }
+  .sh-cap.is-list > footer { padding-block: 0; }
+}
 .sh-cap > footer { display: flex; align-items: center; gap: 2px; min-height: 40px; margin: 0 -4px; } .is-live { color: var(--bad) !important; } .is-live .ic { animation: sh-live 1.1s var(--ease) infinite alternate; } @keyframes sh-live { to { transform: scale(1.14); } }
 @media (max-width: 420px) { .sh-cap > footer .cz-ib { --s: 40px; } }
 

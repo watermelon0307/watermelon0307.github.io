@@ -60,12 +60,18 @@ function prepareWidgets({ currentLayout, miniLayout }) {
   if (firstWidgets.has('health')) preload('modules/health', ['tools', 'widgets', 'parts', 'forms', 'data']);
 }
 // 只提早拿當前頁面會用到的元件。由已知路徑組出網址，不把查詢內容或對話編號送出去。
-const fastViews = new Set(['today','chat','calendar','tasks']);
+const fastViews = new Set(['today','chat','calendar','tasks','agents']);
 function prepareStart(id) {
   if (prepared.has(id) || viewReady(id)) return;
   prepared.add(id);
   loadCSS(new URL(`../modules/${id}/style.css`, import.meta.url).href);
-  if (id === 'today') {
+  if (id === 'agents') {
+    const key = route.peek().path[0];
+    preload('modules/agents', ['module','view']);
+    import('../modules/agents/sections.mjs').then(({ sectionAt }) => {
+      if (route.peek().id === id && route.peek().path[0] === key) preload('modules/agents', [sectionAt(key).file]);
+    }).catch(() => {});
+  } else if (id === 'today') {
     preload('modules/today', ['module', 'modes', 'layout', 'view', 'ask', 'brief', 'board', 'edit', 'drawers', 'stuck']);
     preload('core', ['agenda', 'samples']);
     preload('cal', ['recur', 'schedule']);

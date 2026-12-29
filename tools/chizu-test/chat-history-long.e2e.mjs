@@ -30,19 +30,22 @@ await withBrowser(async ({ open }) => {
   await present(999).waitFor();
   assert.ok(await feed.locator('[data-msg]').count() <= 60);
   assert.ok((await geometry(999)).bottom >= -1);
-  await input.fill('未送出的潮汐表');
+  const draft = '未送出的潮汐表\n明天再做ＡＩ筆記';
+  await input.fill(draft);
   await btn('之前的對話').click();
   await query.fill('潮汐表');
   assert.equal(await history.locator('.ch-record').count(), 0);
   await history.getByRole('button', {name:'草稿', exact:true}).click();
   await history.locator('.ch-record').filter({hasText:'未送出的潮汐表'}).waitFor();
+  await query.fill('ai笔记');
+  await history.locator('mark').filter({hasText:'ＡＩ筆記'}).waitFor();
   await history.getByRole('button', {name:'草稿', exact:true}).click();
   await query.fill('海岸');
   await history.locator('.ch-record').first().waitFor();
   assert.equal(await history.locator('.ch-record').count(), 60);
   await history.locator('.ch-record').last().scrollIntoViewIfNeeded();
   await history.locator('.ch-record').nth(60).waitFor();
-  await query.fill('燈塔');
+  await query.fill('灯塔');
   await history.locator('mark').filter({hasText:'燈塔'}).first().waitFor();
   assert.equal(await history.locator('.ch-record').count(),1);
   assert.equal(await history.locator('.ch-excerpt 標記').count(),0);
@@ -52,7 +55,7 @@ await withBrowser(async ({ open }) => {
   await history.waitFor({state:'detached'});
   const hit = await geometry(371);
   assert.ok(hit.top > 0 && hit.bottom > 0,JSON.stringify(hit));
-  assert.equal(await input.inputValue(),'未送出的潮汐表');
+  assert.equal(await input.inputValue(),draft);
   console.log('✓ 搜尋只逐頁列出可讀紀錄，草稿另查，收藏跳回上千則中的原始回覆');
 
   // 往前、往後讀，不讓瀏覽器預設的捲動錨點和手動補償各移動一次。
@@ -77,7 +80,7 @@ await withBrowser(async ({ open }) => {
   await history.locator('.ch-record button').first().click();
   await present(0).waitFor();
   await history.waitFor({state:'detached'});
-  assert.equal(await input.inputValue(),'未送出的潮汐表');
+  assert.equal(await input.inputValue(),draft);
   await btn('送出').click();
   await feed.locator('.ch-u').filter({hasText:'未送出的潮汐表'}).waitFor();
   assert.equal(await p.evaluate(async () => (await import('./modules/chat/session.mjs')).session().messages.peek().length),1002);

@@ -38,6 +38,19 @@ test('同段對話優先列出訊息，以標題補缺。只看收藏時忽略�
   assert.equal(historyPages([newer],'已修改',false)(1).rows[0].m.text,'已修改');
 });
 
+test('歷史搜尋跨繁簡、全半形與重音，保留原文標示位置，標題不算收藏', () => {
+  const a = { title:'週末開銷', messages:[{id:'msg',saved:true,text:'🧀İ 倉庫的ＡＩ　筆記與帳單，Café'}] };
+  const b = { title:'週末帳單', messages:[] };
+  for (const [q, raw] of [['ai 笔记','ＡＩ　筆記'],['账单','帳單'],['CAFE','Café'],['倉庫','倉庫']]) {
+    const {rows} = historyPages([a,b], q, true)(10);
+    assert.equal(rows.length,1);
+    assert.equal(rows[0].value.slice(rows[0].index,rows[0].index+q.length),raw,q);
+  }
+  const page = historyPages([a,b], '周末账单',false)(1);
+  assert.equal(page.rows[0].c,b);
+  assert.equal(page.rows[0].index,0);
+});
+
 test('條列的編號、縮排、簡體標題及段落各自保留原始內容', () => {
   const raw='• 待辦 取書\r\n1. 日程 看展\u20282. 笔记：下星期\r\n\r\n  预算 180 元\u2029- [ ] 不要執行';
   const lines=commandLines(raw);

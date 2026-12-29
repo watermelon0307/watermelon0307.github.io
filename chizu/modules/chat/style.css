@@ -49,7 +49,7 @@
 .ch-history-list>.cz-dim {margin:0}
 .ch-history>.cz-chips {gap:6px}
 .ch-record small.ch-excerpt {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.5}
-.ch-excerpt mark {background:var(--accent);color:var(--accent-ink);border-radius:4px}
+.ch-record mark {background:var(--accent);color:var(--accent-ink);border-radius:4px}
 .ch-record,.ch-record>button:first-child,.ch-temp {display:flex;align-items:center;gap:10px;min-width:0}
 .ch-record {border-radius:var(--r-m);padding:6px;gap:2px}
 .ch-record[aria-current=true],.ch-record:hover {background:var(--fill)}

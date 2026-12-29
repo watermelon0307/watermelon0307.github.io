@@ -97,7 +97,8 @@ async function multiple(lines, q, ctx) {
     if (entry?.reason) return wait(entry.reason);
     const plans = make.filter(p => belongs(target, p));
     const result = await review(target, entry?.review ? [] : plans, excerpt, ctx.date, entry?.stated);
-    return { ...result, remaining, rest, lines, count: money.size };
+    const later = outside.filter(p => !money.has(p.line));
+    return { ...result, remaining, later, rest, lines, count: money.size };
   }
   if (q?.review) return review(q, [], source, ctx.date);
   if (!make.length) return wait('還沒有辨識到可建立的項目。可在每行加上「待辦」或「日程」，也可以選擇筆記保存全文。');
