@@ -1276,6 +1276,13 @@ function folderGesture(step) {
 function prepareOffline() {
   if (!('serviceWorker' in navigator)) return
   const sw = navigator.serviceWorker
-  const reg = embedded ? sw.ready : sw.register('../sw.js').then(() => sw.ready)
-  reg.then((r) => r.active?.postMessage({ type: 'yw-warm-guide' })).catch(() => {})
+  const warm = () => {
+    if (!navigator.onLine) return
+    const reg = embedded || sw.controller ? sw.ready : sw.register('../sw.js').then(() => sw.ready)
+    reg.then((r) => r.active?.postMessage({ type: 'yw-warm-guide' })).catch(() => {})
+  }
+  // An update can replace a controller that predates the guide's bundle.
+  sw.addEventListener('controllerchange', warm)
+  window.addEventListener('online', warm)
+  warm()
 }

@@ -1,7 +1,7 @@
 // Run on loopback with a clean identity. No account, remote services or
 // production conversation fixtures are necessary to complete a practice run.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { localBrowser } from '../check/browser-fixture.mjs'
 import { languages, historyKey, completionKey, registry } from '../../os/onboarding/engine.mjs'
 const book = registry(
@@ -28,6 +28,27 @@ const tap = async (...keys) => {
 }
 const route = (hash) => p.goto(base + '/os/Onboarding.dc.html' + (hash ? '#' + hash : ''))
 const state = () => p.evaluate((k) => JSON.parse(localStorage.getItem(k)), historyKey)
+// Await actual Cache Storage reads. A pending Promise is truthy even when
+// the browser has not fetched the remaining language packs yet.
+const files = [
+  '/index.html',
+  '/yw-idn.js',
+  '/os/Onboarding.dc.html',
+  ...readdirSync(new URL('../../os/onboarding/', import.meta.url))
+    .filter((name) => /\.(?:json|css|mjs|webp)$/.test(name))
+    .map((name) => '/os/onboarding/' + name),
+]
+const waitForBundle = () =>
+  p.evaluate(async (paths) => {
+    const deadline = performance.now() + 20000
+    let missing = paths
+    while (missing.length && performance.now() < deadline) {
+      const found = await Promise.all(missing.map(async (path) => (await caches.match(path))?.status === 200))
+      missing = missing.filter((_, i) => !found[i])
+      if (missing.length) await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    if (missing.length) throw Error('Offline files still missing: ' + missing.join(', '))
+  }, files)
 async function screen(view) {
   await p.locator('body[data-screen="' + view + '"]').waitFor()
   assert.ok(
@@ -190,7 +211,21 @@ try {
     ),
   )
   console.log('PASS 12 steps, pause, replay, fixed Q&A, practice and reset isolation')
-  await p.waitForFunction(async () => !!(await caches.match(new URL('../yw-idn.js', location.href))))
+  await waitForBundle()
+  if (!webkit) {
+    // A connection can drop before the last locale has been acquired.
+    await context.setOffline(true)
+    await p.waitForFunction(() => !navigator.onLine)
+    const absent = await p.evaluate(async () => {
+      const locale = '/os/onboarding/ko.json'
+      for (const name of await caches.keys()) await (await caches.open(name)).delete(locale)
+      return !(await caches.match(locale))
+    })
+    assert.ok(absent)
+    await context.setOffline(false)
+    await waitForBundle()
+    console.log('PASS reconnect repairs the missing language pack before offline reload')
+  }
   const closed = new Promise((resolve) => srv.close(resolve))
   srv.closeAllConnections()
   await closed
