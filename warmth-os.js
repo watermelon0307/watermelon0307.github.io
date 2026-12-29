@@ -5119,8 +5119,9 @@
         timer = 0;
         if (waiting || navigator.onLine === false || saving()) return;
         waiting = true;
-        navigator.serviceWorker.ready.then(r => {
-          if (!r.active || navigator.onLine === false || saving()) return;
+        const ready = window.__yuwenLocal?.ensureWorker?.() ?? navigator.serviceWorker.ready;
+        ready.then(r => {
+          if (!r?.active || navigator.onLine === false || saving()) return;
           worker = r.active;
           worker.postMessage({ type: "yw-warm" });
           last = performance.now();

@@ -55631,13 +55631,60 @@ function zI({ kind: e, size: A = 64, still: t = false, label: i, className: n })
 }
 const yh = "清除", pHA = () => window.__yuwenLocal;
 const foA = [{ slot: "location", label: "住哪裡", example: "例如：高雄", color: "#6f86c6", icon: o.jsx(EM, { size: 16 }) }, { slot: "job", label: "工作", example: "例如：出版社編輯", color: "#c39b62", icon: o.jsx($sA, { size: 16 }) }, { slot: "living", label: "居住狀況", example: "例如：一個人住", color: "#7a9e7e", icon: o.jsx(Mc, { size: 16 }) }, { slot: "health", label: "健康", example: "例如：感冒中", color: "#d9735f", icon: o.jsx(QJA, { size: 16 }) }, { slot: "relationship", label: "感情狀態", example: "例如：單身", color: "#b77ba8", icon: o.jsx(RQ, { size: 16 }) }], yHA = 864e5;
-async function moA() {
-  if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return null;
-  try {
-    return await fetch("sw.js", { method: "HEAD" }).then((A) => A.ok && (A.headers.get("content-type") ?? "").includes("javascript")) ? await navigator.serviceWorker.register("sw.js") : null;
-  } catch {
-    return null;
-  }
+// One registration per page. register() checks status, redirects and MIME
+// itself. A separate HEAD doubles the trip and can fail on GET-only hosts.
+let ywWorkerTask = null, ywActiveWorker = null;
+function ywWorkerOnline() {
+  // Reconnection can beat a late rejection from the original network.
+  if (!ywWorkerTask) moA();
+  else ywWorkerTask.then(()=>{
+    if (!ywActiveWorker && navigator.onLine!==false) moA();
+  });
+}
+function moA() {
+  if (ywWorkerTask) return ywWorkerTask;
+  if (ywActiveWorker?.active?.state==="activated") return Promise.resolve(ywActiveWorker);
+  if (!/^https?:$/.test(location.protocol)) return Promise.resolve(null);
+  let workers;
+  try { workers=navigator.serviceWorker; } catch { /* sandboxed frame */ }
+  if (!workers) return Promise.resolve(null);
+  ywActiveWorker=null;
+  window.addEventListener("online",ywWorkerOnline,{once:true});
+  const offline=navigator.onLine===false;
+  ywWorkerTask=new Promise(resolve=>{
+    let registration, worker, ended=false;
+    // ready never rejects, including after an unsuccessful first install.
+    // Bound the request and detach the state listener on all exit paths.
+    const timer=setTimeout(()=>finish(null),20000);
+    function finish(value) {
+      if (ended) return;
+      ended=true;
+      clearTimeout(timer);
+      worker?.removeEventListener("statechange",changed);
+      resolve(value);
+    }
+    function changed() {
+      if (registration.active?.state==="activated") finish(registration);
+      else if (worker.state==="redundant") finish(null);
+    }
+    (async()=>{
+      registration=await (offline ? workers.getRegistration() : workers.register("sw.js"));
+      if (ended) return;
+      worker=registration?.active || registration?.installing || registration?.waiting;
+      if (!worker || worker.scriptURL!==new URL("sw.js",location.href).href) return finish(null);
+      worker.addEventListener("statechange",changed);
+      changed();
+    })().catch(()=>finish(null));
+  }).then(reg=>{
+    ywWorkerTask=null;
+    if (!reg || offline) window.addEventListener("online",ywWorkerOnline,{once:true});
+    else {
+      ywActiveWorker=reg;
+      window.removeEventListener("online",ywWorkerOnline);
+    }
+    return reg;
+  });
+  return ywWorkerTask;
 }
 function lQ() {
   return typeof Notification > "u" ? "unsupported" : Notification.permission;
@@ -57245,7 +57292,7 @@ function ywMergeAccess() {
   return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,fromBoards,watchHistory};
 }
 function uKA() {
-  window.__yuwenLocal = { events: ywLiveFeed(), mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     return ywLoadOk;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }

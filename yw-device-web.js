@@ -127,6 +127,7 @@
   }
   function swReg() {
     if (!("serviceWorker" in navigator)) return Promise.resolve(null);
+    if (W.__yuwenLocal?.ensureWorker) return W.__yuwenLocal.ensureWorker();
     return navigator.serviceWorker.getRegistration().then(function (r) {
       if (r) return r;
       return navigator.serviceWorker.register("sw.js").then(function () { return navigator.serviceWorker.ready; });
