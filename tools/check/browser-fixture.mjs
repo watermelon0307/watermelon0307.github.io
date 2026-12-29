@@ -29,18 +29,26 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
     const touchKit=process.env.CHECK_WEBKIT==='1';
     const options={viewport,locale:'zh-TW',serviceWorkers,timezoneId,
       ...(mobileTouch||touchKit&&!desktopWebKit?{hasTouch:true,isMobile:true,deviceScaleFactor:2}:{})};
-    if(touchKit&&persistentWebKit){
-      // Empty userDataDir creates a fresh temporary profile. Ephemeral
-      // WebKit can discard a failed worker's unreferenced CacheStorage.
-      context=await webkit.launchPersistentContext('',options);
-      browser=context.browser();
-    }else{
-      browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
-      context=await browser.newContext(options);
+    async function launch() {
+      if(touchKit&&persistentWebKit){
+        // Empty userDataDir creates a fresh temporary profile. Ephemeral
+        // WebKit can discard a failed worker's unreferenced CacheStorage.
+        context=await webkit.launchPersistentContext(typeof persistentWebKit==='string' ? persistentWebKit : '',options);
+        browser=context.browser();
+      }else{
+        browser=touchKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args});
+        context=await browser.newContext(options);
+      }
+      await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
+      const page=await context.newPage();
+      page.setDefaultTimeout(12000);
+      return {browser,context,page};
     }
-    await context.route('**/*',route=>new URL(route.request().url()).origin===base ? route.continue() : route.abort());
-    const page=await context.newPage();
-    page.setDefaultTimeout(12000);
-    return {browser,context,page,base,srv};
+    async function restart() {
+      await (touchKit && persistentWebKit ? context : browser).close();
+      try { return await launch(); }
+      catch(error){ await (browser||context)?.close().catch(()=>{}); throw error; }
+    }
+    return {...await launch(),base,srv,restart};
   } catch (e) { await (browser||context)?.close();srv.close();throw e; }
 }

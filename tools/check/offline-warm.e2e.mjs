@@ -3,7 +3,9 @@
 // catalog, artwork and route modules which must match real digests. Do not run app code.
 import assert from 'node:assert/strict';
 import {entryFiles} from './offline-entry-set.mjs';
-import {readFile,writeFile} from 'node:fs/promises';
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 import {localBrowser} from './browser-fixture.mjs';
 const reference=process.env.WARM_REFERENCE;
 const source=await readFile(reference || new URL('../../sw.js',import.meta.url),'utf8');
@@ -25,9 +27,11 @@ self.addEventListener('message',event=>{
 });
 `;
 const next='next-build';
-let stage='setup',version=1,upgrade=false;
+let stage='setup',version=1,upgrade=false,evicted=false;
 const calls=[],errors=[];
-const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
+const kit=process.env.CHECK_WEBKIT==='1';
+const profile=kit ? await mkdtemp(join(tmpdir(),'warmth-warm-')) : '';
+let {browser,context,page,base,srv,restart}=await localBrowser(undefined,[],{serviceWorkers:'allow',persistentWebKit:profile,
   async serve(req,res,path,type){
     if(path==='probe.html'){
       res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>Local preload</title>');
@@ -37,8 +41,13 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
       res.writeHead(200,{'Content-Type':'text/javascript','Cache-Control':'no-cache'}).end(upgrade ? worker.replace('const VERSION = "'+build+'"','const VERSION = "'+next+'"') : worker);
       return true;
     }
+    if(stage==='setup'&&path==='offline.html'){
+      // Start with an empty shell AND an empty browser HTTP cache.
+      res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end('offline');
+      return true;
+    }
     const root=path==='index.html' && upgrade;
-    const rev=root?3:path===key?version:1;
+    const rev=root?3:path===removed&&evicted?4:path===key?version:1;
     const tag='"synthetic-'+rev+'"';
     const changed=req.headers['if-none-match']!==tag;
     const status=changed?200:304;
@@ -50,6 +59,9 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
     res.writeHead(status,headers).end(body);
     return true;
   }
+}).catch(async error=>{
+  if(profile) await rm(profile,{recursive:true,force:true});
+  throw error;
 });
 page.on('pageerror',error=>errors.push(error.message));
 const report={build,browser:browser.version(),reference:!!reference,stages:{},errors};
@@ -77,8 +89,8 @@ try{
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  const session=await context.newCDPSession(page);
-  await session.send('ServiceWorker.enable');
+  const session=kit?null:await context.newCDPSession(page);
+  await session?.send('ServiceWorker.enable');
   await page.evaluate(async shell=>{
     await (await caches.open(shell)).delete('/offline.html');
   },shell);
@@ -116,7 +128,15 @@ try{
     assert.equal(meta.exposed,false);
     report.meta=meta;
   }
-  await session.send('ServiceWorker.stopAllWorkers');
+  if(kit){
+    // WebKit has no CDP stop command. Close the entire browser, keep only
+    // its disposable disk profile and reconnect to the same loopback origin.
+    stage='restart';
+    ({browser,context,page}=await restart());
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.goto(base+'/probe.html');
+    await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  }else await session.send('ServiceWorker.stopAllWorkers');
   const again=await run('restarted');
   assert.notEqual(again.instance,same.instance);
   report.restarted=true;
@@ -134,6 +154,9 @@ try{
   assert.equal(edited.unchanged,edited.requests);
   assert.ok(calls.some(r=>r.stage==='changed' && r.path===key));
   assert.equal(await page.evaluate(async({shell,removed})=>(await caches.open(shell)).delete('/'+removed),{shell,removed}),true);
+  // Evict the file and change its server version. WebKit may otherwise
+  // satisfy a missing CacheStorage entry from the ordinary HTTP cache.
+  evicted=true;
   const missing=await run('evicted');
   assert.equal(missing.requests,reference?n:1);
   assert.equal(missing.requests-missing.unchanged,1);
@@ -183,13 +206,27 @@ try{
   await context.setOffline(true);
   const offline=await run('offline');
   assert.equal(offline.requests,0);
+  if(kit){
+    // In WebKit's emulated offline mode fetch() can reject before a
+    // service-worker fetch event. Disconnect the actual origin instead,
+    // leaving the browser able to deliver that event to the active worker.
+    const closed=new Promise(resolve=>srv.close(resolve));
+    srv.closeAllConnections();
+    await closed;
+    await context.setOffline(false);
+    assert.equal(srv.listening,false);
+  }
   report.latest=await page.evaluate(async key=>(await fetch('/'+key)).text(),key);
   assert.equal(report.latest,'/* synthetic version 2 */');
   assert.deepEqual(errors,[]);
   console.log('✓ background validation, restart, replacement, eviction and offline reading');
 }finally{
-  await browser.close();
-  srv.closeAllConnections();
-  srv.close();
+  try {
+    await (kit?context:browser).close();
+  }finally{
+    srv.closeAllConnections();
+    if(srv.listening)srv.close();
+    if(profile) await rm(profile,{recursive:true,force:true});
+  }
   if(process.env.WARM_OUT)await writeFile(process.env.WARM_OUT,JSON.stringify(report,null,2)+'\n');
 }
