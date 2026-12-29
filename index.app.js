@@ -2396,17 +2396,18 @@ const bIA = yz(DIA), K0 = "./yw-sqlite.wasm", SIA = "yuwen-html", XI = "files";
 let JE = null, ywLoadOk = false, ywGaveUp = false, ywWarned = false;
 // 存檔保護：只有「這次啟動完整讀到存檔」（ywLoadOk）之後才寫入 IndexedDB。
 // 以前讀存檔只等 4 秒，逾時就照常啟動、建一個空的資料庫，200 毫秒後把空的寫回去，蓋掉玩家原本的角色和聊天（12/8 內測回報「重新登入後角色全部消失」）。
-function MIA(expected) {
+function MIA(expected,existingOnly=false) {
+  const recover=existingOnly||!!expected;
   return new Promise((resolve,reject)=>{
     const t=indexedDB.open(SIA,1);
     t.onupgradeneeded=()=>{
       // Recovery must never silently create an empty profile.
-      if (expected) t.transaction.abort();
+      if (recover) t.transaction.abort();
       else t.result.createObjectStore(XI);
     };
     t.onsuccess=()=>{
       const db=t.result;
-      if (expected && (db.name!==expected || !db.objectStoreNames.contains(XI))) {
+      if (recover && ((expected && db.name!==expected) || !db.objectStoreNames.contains(XI))) {
         db.close();
         reject(Error("重新連線的存檔不符"));
       } else resolve(db);
@@ -2927,12 +2928,32 @@ function ywReadRange(range,speech,data) {
     page(range);
   });
 }
+function ywReadInterrupted(error) {
+  return error?.name==="UnknownError" || error?.name==="InvalidStateError";
+}
 async function LIA(assertOwner) {
-  let expected, required, requiredDevices;
+  let expected, required, requiredDevices, retryOpen=false;
   for (;;) {
     if (ywGaveUp) return;
     assertOwner();
-    const db=await MIA(expected);
+    let db;
+    try {
+      db=await MIA(expected,retryOpen);
+    } catch (error) {
+      if (ywGaveUp) return;
+      assertOwner();
+      // The identity layer pins this page's database name. A factory
+      // interruption and an interrupted scan share ONE retry. Before a
+      // first handle exists we cannot compare keys with a previous scan,
+      // so require the real database and its device secret on re-open.
+      if (retryOpen) throw Object.assign(Error("本機存檔尚未開啟"),{code:"SAVE_REOPEN",cause:error});
+      if (expected || !ywReadInterrupted(error)) throw error;
+      retryOpen=true;
+      required=["sqlite:"+Xs.join(IF.dataDir,"yuwen.db")];
+      if (!IF.appSecret) required.push(Xs.join(IF.dataDir,"secret.key"));
+      await new Promise(resolve=>setTimeout(resolve,120));
+      continue;
+    }
     if (ywGaveUp) { db.close(); return; }
     JE=db;
     // No callbacks from an interrupted attempt can populate a later one.
@@ -2958,7 +2979,8 @@ async function LIA(assertOwner) {
       if (ywGaveUp) return;
       assertOwner();
       if (closed) throw new DOMException("本機資料庫已中斷","InvalidStateError");
-      if (required?.some(key=>!data.files.has(key)) || requiredDevices?.some(key=>!data.devices.has(key)))
+      if (required?.some(key=>!data.files.has(key) || (retryOpen && !data.files.get(key)?.byteLength)) ||
+          requiredDevices?.some(key=>!data.devices.has(key)))
         throw Error("重新連線後找不到原存檔");
       adopt();
       ywObserveFiles(db);
@@ -2970,7 +2992,7 @@ async function LIA(assertOwner) {
       // WebKit can terminate its storage process during an interrupted
       // navigation. A data mismatch, explicit abort or quota error is not
       // a reason to retry. Preserve the ordinary read-only export path.
-      if (expected || (error?.name!=="UnknownError" && error?.name!=="InvalidStateError")) {
+      if (expected || retryOpen || !ywReadInterrupted(error)) {
         adopt();
         throw error;
       }
@@ -58070,7 +58092,9 @@ async function hKA() {
   try {
     await qoA(LIA(assertOwner), 9e4);
   } catch (x) {
-    A = false, ywGaveUp = true, ywWhy = x && x.message === "timeout" ? "timeout" : JE ? "interrupted" : "unavailable";
+    A=false;
+    ywGaveUp=true;
+    ywWhy=x?.message==="timeout" ? "timeout" : (JE || x?.code==="SAVE_REOPEN") ? "interrupted" : "unavailable";
     console.warn("[存檔] 這次沒有讀完：", ywWhy, x);
   }
   clearTimeout(ywSlow);
