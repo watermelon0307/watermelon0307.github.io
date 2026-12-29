@@ -13,6 +13,7 @@ import { calTz, occurrences, occurrenceByKey, isTaskOpen } from '../../core/agen
 import { nlContext } from '../../ai/rules.mjs';
 import { parseSchedule, parseWhen } from '../../nl/index.mjs';
 import { zonedToISO, isoToZoned } from '../../cal/tz.mjs';
+import { isDate } from '../../cal/day.mjs';
 import { alignStart } from '../../cal/recur.mjs';
 import { normalizeRule } from '../../cal/rule.mjs';
 
@@ -29,10 +30,13 @@ let last = null;
 // 引擎會把只有時間的算成今天，所以拿那一天當成今天再讀一次：結果跟著跑的就是沒說哪天
 function saysDay(text, { date, now }) { if (/今[天日晚早晨夜]/.test(text)) return true; const real = context(now ? { now } : {}), a = parseWhen(text, real)?.date; if (!a) return false; return parseWhen(text, { ...real, now: `${date}T00:00:00${String(real.now).slice(19)}` })?.date !== date || a === date; }
 export function readLine(text, extra) {
-  const key = text + '|' + (extra?.now || '') + (extra?.date || ''); if (last?.key === key) return last.value;
-  const ctx = context(extra), tags = [], clean = text.replace(TAG, (_, a, t) => { tags.push(t); return a; }).trim(), r = parseSchedule(clean, ctx), dated = !!parseWhen(clean, ctx), day = extra?.date && !saysDay(clean, extra) ? extra.date : null;
+  // 同一句話跨過午夜、改了時區或預設提醒時間，都要按新的當地時間重讀。
+  const ctx = context(extra), key = JSON.stringify([text, ctx.now, ctx.date, ctx.tz, ctx.prefs, ctx.weekStart]);
+  if (last?.key === key) return last.value;
+  const tags = [], clean = text.replace(TAG, (_, a, t) => { tags.push(t); return a; }).trim(), r = parseSchedule(clean, ctx), dated = !!parseWhen(clean, ctx), day = extra?.date && !saysDay(clean, extra) ? extra.date : null;
   const idea = IDEA.test(clean) && !(dated && /[點点:：]\s*\d|\d\s*[點点:：]/.test(clean)), items = idea ? [] : r.items.map((d, i) => {
-    const ask = r.questions.filter((q) => q.item === i).map((q) => ({ field: q.field, text: q.text, options: q.options, apply: APPLY[q.field] })), kind = d.kind === 'event' ? 'event' : 'task', args = kind === 'event' ? eventArgs(d, ctx) : taskArgs(d, ctx);
+    const kind = d.kind === 'event' ? 'event' : 'task', args = kind === 'event' ? eventArgs(d, ctx) : taskArgs(d, ctx);
+    const ask = r.questions.filter(q => q.item === i).map(q => questionFor(kind, args, q, ctx));
     if (tags.length) args.tags = tags; if (day && kind === 'event' && d.date !== day) { if (args.endDate) args.endDate = addDays(day, diffDays(d.date || day, args.endDate)); args.date = day; ask.splice(0, ask.length, ...ask.filter((q) => q.field !== 'date')); } if (day && kind === 'task') args.due = day;
     const score = kind === 'event' ? Math.min(0.96, d.confidence) : d.kind === 'reminder' ? 0.95 : args.due ? Math.max(0.86, d.confidence) : DOING.test(clean) ? 0.78 : 0.5;
     return { kind, args, ask: ask.length ? ask : null, score, text: clean };
@@ -60,21 +64,56 @@ export function readItemsAs(kind, text, extra) {
       ? { ...item, args: { ...item.args, title: text.trim() } } : item;
     if (it.kind === kind) return it;
     const args = convert(kind, it, day);
-    const fields = kind === 'task' ? { date: 'due', start: 'dueTime' } : { due: 'date', dueTime: 'start' };
-    const ask = it.ask?.map(q => {
-      const field = fields[q.field] || q.field;
-      return { ...q, field, apply: field === 'dueTime'
-        ? (a, value) => { if (value === 'allDay') delete a.dueTime; }
-        : APPLY[field] };
-    });
+    const ask = it.ask?.map(q => questionFor(kind, args, q, context(extra)));
     return { kind, args, ask };
   });
 }
 export function readAs(kind, text, extra) {
   return readItemsAs(kind, text, extra)[0].args;
 }
-// 回答之後要一起動的欄位：選了「整天」就沒有幾點
-const APPLY = { start: (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; delete a.end; } } };
+// 待辦的日期和時間是 due、dueTime，日程才用 date、start。從工具列改種類時也要轉換選項。
+const fieldsFor = {
+  task: { date: 'due', start: 'dueTime', recurrence: 'repeat' },
+  event: { due: 'date', dueTime: 'start', repeat: 'recurrence' }
+};
+// 日期問題只接受日期，避免把單獨的「下午三點」當作今天。日期與時間皆以原問題的當地時間解讀。
+function readAnswer(input, raw, ctx, options) {
+  if (typeof raw !== 'string') return;
+  const value = raw.trim();
+  if (!value || value.length > 64) return;
+  if (input === 'date' && DATE.test(value)) return isDate(value) ? value : undefined;
+  if (input === 'time') {
+    if (TIME.test(value)) return pad(value);
+    if (/^(allDay|全天|整天)$/.test(value) && options?.some(o => o.value === 'allDay')) return 'allDay';
+  }
+  const w = parseWhen(value, ctx);
+  if (!w || w.span[0] !== 0 || w.span[1] !== value.length || w.range || w.recurrence) return;
+  if (input === 'date') return !w.time && isDate(w.date) ? w.date : undefined;
+  return TIME.test(w.time) ? pad(w.time) : undefined;
+}
+function questionFor(kind, args, q, ctx) {
+  const field = fieldsFor[kind][q.field] || q.field;
+  let apply;
+  if (field === 'date' && args.date && args.endDate) {
+    // 跨日行程更換起始日時，結束日也移動相同天數，保留原來的長度。
+    const days = diffDays(args.date, args.endDate);
+    apply = (a, date) => { a.endDate = addDays(date, days); };
+  } else if (field === 'start') {
+    apply = (a, time) => {
+      if (time === 'allDay') { a.allDay = true; delete a.start; delete a.end; }
+      else delete a.allDay;
+    };
+  } else if (field === 'dueTime') {
+    apply = (a, time) => { if (time === 'allDay') delete a.dueTime; };
+  }
+  const out = { field, text: q.text, options: q.options, apply };
+  if (field === 'date' || field === 'due' || field === 'start' || field === 'dueTime') {
+    out.input = field === 'date' || field === 'due' ? 'date' : 'time';
+    out.readAnswer = v => readAnswer(out.input, v, ctx, out.options);
+    out.retry = out.input === 'date' ? '請選一天，或輸入日期，例如「12/31」。' : '請選時間，或輸入時刻，例如「下午三點」。';
+  } else if (field === 'title') out.input = 'text';
+  return out;
+}
 const put = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v != null && v !== '' && v !== false && !(Array.isArray(v) && !v.length)));
 const eventArgs = (d) => put({ title: d.title, date: d.date, start: d.start, end: d.end, endDate: d.endDate !== d.date && d.endDate, durationMin: d.end ? null : d.durationMin, allDay: d.allDay, recurrence: d.recurrence, skipDates: d.exceptionDates, location: d.location, url: d.url, people: (d.participants || []).map((p) => p.name), category: d.category, priority: d.priority !== 'normal' && d.priority, flexibility: d.flexibility !== 'fixed' && d.flexibility, reminders: (d.reminders || []).map((r) => r.offsetMinutes), checklist: (d.checklist || []).map((c) => c.title), note: d.note, conflict: d.conflict !== 'ask' && d.conflict });
 const taskArgs = (d) => put({ title: d.title, due: d.due || d.date, dueTime: d.dueTime || d.start, estimate: d.kind === 'reminder' ? null : d.durationMin, repeat: d.recurrence, priority: d.priority !== 'normal' && d.priority, category: d.category !== 'other' && d.category, reminders: d.kind === 'reminder' ? (d.reminders?.length ? d.reminders : [{ offsetMinutes: 0 }]).map((r) => r.offsetMinutes) : (d.reminders || []).map((r) => r.offsetMinutes), checklist: (d.checklist || []).map((c) => c.title), note: d.note });

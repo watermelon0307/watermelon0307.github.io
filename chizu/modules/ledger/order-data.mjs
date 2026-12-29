@@ -9,6 +9,8 @@ import {validAmount,validDate} from './checks.mjs';
 import {shipping,delivery} from '../things/model.mjs';
 import * as L from './data.mjs';
 import * as P from './possessions.mjs';
+import {orders,outstanding,upcomingDebt} from './holdings.mjs';
+export {orders,outstanding,upcomingDebt};
 
 const check=(value,why)=>{
   if(shut())throw Error('請先解鎖錢包。');
@@ -24,15 +26,12 @@ const date=d=>{
 };
 const history=(o,msg)=>[...(o?.history||[]),{date:today(),msg}];
 export const services=['無','退貨申請','換貨中','送修中','退款申請','退款處理中','處理完成'];
-export const orders=()=>shut()?[]:store.all('moneyorder',{archived:false}).filter(L.readable)
-  .sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt.localeCompare(a.createdAt));
 export const coupons=()=>shut()?[]:store.all('moneycoupon',{archived:false}).filter(L.readable)
   .sort((a,b)=>(a.expires||'9999').localeCompare(b.expires||'9999'));
 export const paid=o=>{
   const e=store.get(o.expenseId);
   return e?.kind==='expense'&&L.readable(e)&&e.orderId===o.id?e:null;
 };
-export const outstanding=o=>!o.expenseId&&!o.cancelled&&L.readable(o);
 export const activeService=o=>services.slice(1,-1).includes(o.service);
 export const isOpen=o=>!!paid(o)&&!['已收件','退回','取消'].includes(o.shipment?.state);
 export function stage(o){
@@ -174,6 +173,5 @@ export function upcoming(now=today(),days=30){
   for(const c of coupons())if(couponStatus(c,list)==='可使用')add(c,c.expires,'優惠券到期');
   return out.sort((a,b)=>a.date.localeCompare(b.date));
 }
-export const upcomingDebt=()=>orders().filter(o=>outstanding(o)&&o.payable);
 export const orderFlows=(include=()=>true)=>upcomingDebt().filter(o=>o.due&&include(o)).map(o=>({v:-o.amount,date:o.due,name:o.title+' · 訂單',currency:o.currency,
   icon:'shopping-bag',route:'orders?id='+o.id}));

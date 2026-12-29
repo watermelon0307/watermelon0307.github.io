@@ -1,5 +1,17 @@
 // 繁中|English|日本語|한국어。寫法見 core/lang.mjs 的 addWords
 export default `
+確認日程|Confirm event|予定の確認|일정 확인
+確認待辦|Confirm task|タスクの確認|할 일 확인
+準時提醒|At the scheduled time|設定時刻に通知|설정 시각에 알림
+自訂時間|Custom time|時刻を指定|시간 지정
+現在還沒天亮，「明天」是指哪一天？|It's still early. Which date do you mean by “tomorrow”?|まだ夜明け前です。「明日」はどちらの日ですか？|아직 이른 시간이에요. ‘내일’은 어느 날짜인가요?
+幾點提醒？|What time should I remind you?|何時に通知しますか？|몇 시에 알려드릴까요?
+幾點開始？|What time does it start?|何時に始まりますか？|몇 시에 시작하나요?
+這件事是哪一天？|Which day is this for?|何日の予定ですか？|어느 날의 일정인가요?
+是哪一天？|Which day?|何日ですか？|어느 날인가요?
+這段時間要做什麼？|What's planned for this time?|この時間に何をしますか？|이 시간에는 무엇을 할까요?
+請選一天，或輸入日期，例如「12/31」。|Choose a day or enter a date such as 12/31.|日付を選ぶか、12/31 のように入力してください。|날짜를 선택하거나 12/31처럼 입력하세요.
+請選時間，或輸入時刻，例如「下午三點」。|Choose a time or enter one such as 15:00.|時刻を選ぶか、15:00 のように入力してください。|시간을 선택하거나 15:00처럼 입력하세요.
 不多，累的時候也能做|Light, doable when tired|少なめ、疲れていてもできる|적음, 피곤해도 가능
 很多，要在有精神的時候做|Heavy, do it when energetic|多め、元気なときに|많음, 기운 있을 때
 這件待辦已經不在了|This task is gone|このタスクはありません|이 할 일이 없음
@@ -190,10 +202,10 @@ export default `
 一共 {0} 件|{0} in total|全 {0} 件|총 {0}개
 還沒有完成的待辦|Nothing completed yet|完了したタスクなし|완료한 할 일 없음
 做完一件就會留在這裡，想知道自己這陣子做了什麼時可以回來看。|Completed tasks stay here for you to look back on.|完了したタスクはここに残ります。|완료한 일은 여기에 남습니다.
-最近兩週每天完成幾件|Completed per day, last two weeks|直近2週間の日別完了数|최근 2주 일별 완료 수
+最近兩週每天完成幾次|Completed per day, last two weeks|直近2週間の日別完了数|최근 2주 일별 완료 수
 最近七天做完|Done in 7 days|直近7日の完了|최근 7일 완료
 {0}：{1} 件|{0}: {1}|{0}：{1} 件|{0}: {1}개
-重複的，這次做完了|Repeating, done this time|繰り返し、今回は完了|반복, 이번은 완료
+重複待辦|Repeating task|繰り返しタスク|반복 할 일
 重要又急的先做；重要但不急的排時間做，別讓它變成急的。|Urgent and important first; schedule the important before it becomes urgent.|重要かつ緊急を先に。重要だが急がないものは時間を決めて。|중요하고 급한 것 먼저, 중요하지만 급하지 않은 것은 시간을 정해 두세요.
 表格|Table|表|표
 看板|Board|ボード|보드

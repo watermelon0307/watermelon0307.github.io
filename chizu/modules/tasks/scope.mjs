@@ -4,6 +4,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, weekday, WEEK } from '../../core/time.mjs';
+import { completedAt } from '../../core/activity-days.mjs';
 import { tasksOn, openTasks, isTaskOpen, byUrgency, loadOn } from '../../core/agenda.mjs';
 
 export const SCOPES = [['today', '今天'], ['next', '接下來'], ['someday', '未排期'], ['all', '全部']];
@@ -57,7 +58,7 @@ function fold(days, items, load) {
 export const dayGroup = (d, items, load) => ({ id: d, name: dayName(d), note: dayNote(d), items, load: load?.get(d), drop: { due: d }, defaults: { due: d }, always: true, day: true });
 const spanOf = (from, n) => Array.from({ length: n }, (_, i) => addDays(from, i)), loads = (a, b) => new Map(loadOn(a, b).map((d) => [d.date, d]));
 const doneGroup = (items, name = '做完了') => ({ id: 'done', name, items, done: true, shut: true });
-const byDone = (a, b) => (b.doneAt || '').localeCompare(a.doneAt || '');
+const byDone = (a, b) => (completedAt(b) ?? 0) - (completedAt(a) ?? 0);
 
 export function groupsOf(s, { sort = 'smart', done = true } = {}) {
   const T = today(), ok = passes(s), by = sorter(sort), all = store.all('task', { archived: false }).filter(ok), on = (l) => l.filter(ok);

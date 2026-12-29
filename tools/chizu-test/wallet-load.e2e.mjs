@@ -73,7 +73,7 @@ await withBrowser(async({browser,url})=>{
     await form.getByRole('button',{name:'關閉',exact:true}).click();
     await form.waitFor({state:'detached'});
     await p.unroute(sprite);
-    for(const name of ['read','batch','safe'])assert.ok(!paths.has('/chizu/modules/ledger/'+name+'.mjs'),name);
+    for(const name of ['read','batch','safe','costs','project-book','order-data','possessions','item-life','price-history','card-photo','card-image','paper-design'])assert.ok(!paths.has('/chizu/modules/ledger/'+name+'.mjs'),name);
     // 辨識檔案下載時修改草稿，舊文字不可以寫進帳本，也不應覆蓋新的輸入。
     const typing=p.waitForRequest(read),box=p.getByLabel('記一筆，用一句話',{exact:true});
     await box.fill('午餐 120');

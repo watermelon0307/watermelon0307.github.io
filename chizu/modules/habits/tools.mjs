@@ -3,6 +3,7 @@ import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf, tools } from '../../core/registry.mjs';
 import { tr } from '../../core/lang.mjs';
+import { pendingSourceDays } from './source-days.mjs';
 import { isDate } from '../../cal/day.mjs';
 import { today, addDays, daysOf, fmtRelDay } from '../../core/time.mjs';
 
@@ -42,7 +43,8 @@ export const habitTools = [
     async run({ left, completed, date = today() }) {
       if (!isDate(date)) throw Error('日期要寫成 YYYY-MM-DD');
       if (left && completed) throw Error('請選擇還沒做或已完成');
-      const m = await M(), label = fmtRelDay(date), now = today(), current = date === now;
+      const [m] = await Promise.all([M(), pendingSourceDays()]);
+      const label = fmtRelDay(date), now = today(), current = date === now;
       const active = m.running().filter(h => current || m.firstDay(h) <= date);
       const done = h => m.doneOn(h, date), due = h => m.isDue(h, date);
       const list = active.filter(h => completed ? done(h) : left ? due(h) && !done(h) : current || due(h) || m.valOn(h, date) > 0);

@@ -9,7 +9,7 @@ import { Btn, Icon, Progress, Select, Toggle, sheet, toast, cx } from '../../cor
 import { FOLK, HATS } from '../../pixel/folk.mjs';
 import { alive, awayOn, comeBack, firstDay } from './data.mjs';
 import * as W from './world.mjs';
-import { linksOn, sync } from './links.mjs';
+import { linksOn, sync } from './link-options.mjs';
 import { Frame, Box, Leaf } from './ui.mjs';
 import { FolkPic, MiniPic } from './scene.mjs';
 import { shots } from './album.mjs';
@@ -45,5 +45,5 @@ export const openFolk = (id) => sheet(({ close }) => {
 // ── 自動記錄 ──
 export function Links() {
   const all = alive(), l = linksOn();
-  return html`<${Frame} title="自動記錄" sub="別處記過的，這裡不用再記一次" class="hi-lk"><section class="hi-box"><ul class="hi-list">${l.map((x) => { const hs = all.filter((h) => h.link === x.id); return html`<li key=${x.id}><div class="hi-row"><span class="hi-ic"><${Icon} n=${x.icon} /></span><span><b>${x.name}</b><small>${hs.length ? hs.map(titleOf).join('、') : x.app}</small></span>${hs.length ? html`<${Btn} size="s" onClick=${() => { store.tx('改成自己記', () => hs.forEach((h) => store.update(h.id, { link: '' }))); toast('改成自己記', { undo: true }); }}>關閉</${Btn}>` : html`<${Btn} size="s" onClick=${async () => { await create({ title: x.id === 'pet' ? '照顧毛孩' : x.name, link: x.id, how: x.target === 1 ? 'once' : 'value', target: x.target, unit: x.unit }); sync(); }}>連結</${Btn}>`}</div></li>`; })}</ul></section><p class="hi-quiet hi-foot-n">只讀取你在芝芝裡記的數字，不會連到其他 App。已經有的習慣可以在「改設定」裡連結。</p></${Frame}>`;
+  return html`<${Frame} title="自動記錄" sub="別處記過的，這裡不用再記一次" class="hi-lk"><section class="hi-box"><ul class="hi-list">${l.map((x) => { const hs = all.filter((h) => h.link === x.id); return html`<li key=${x.id}><div class="hi-row"><span class="hi-ic"><${Icon} n=${x.icon} /></span><span><b>${x.name}</b><small>${hs.length ? hs.map(titleOf).join('、') : x.app}</small></span>${hs.length ? html`<${Btn} size="s" onClick=${() => { store.tx('改成自己記', () => hs.forEach((h) => store.update(h.id, { link: '' }))); toast('改成自己記', { undo: true }); }}>關閉</${Btn}>` : html`<${Btn} size="s" onClick=${async () => { await create({ title: x.id === 'pet' ? '照顧毛孩' : x.name, link: x.id, how: x.target === 1 ? 'once' : 'value', target: x.target, unit: x.unit }); sync().catch(() => toast('已儲存習慣，進度暫時無法更新，請稍後再試')); }}>連結</${Btn}>`}</div></li>`; })}</ul></section><p class="hi-quiet hi-foot-n">只讀取你在芝芝裡記的數字，不會連到其他 App。已經有的習慣可以在「改設定」裡連結。</p></${Frame}>`;
 }

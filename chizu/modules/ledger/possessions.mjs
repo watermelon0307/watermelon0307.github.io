@@ -8,6 +8,8 @@ import { store } from '../../core/store.mjs';
 import { today, addDays } from '../../core/time.mjs';
 import { rackInfo,track } from '../things/model.mjs';
 import * as L from './data.mjs';
+import {items,statusOf,visibleSource} from './holdings.mjs';
+export {items,statusOf,original} from './holdings.mjs';
 
 export const states = [
   ['owned','使用中'], ['wish','願望清單'], ['requested','已申請退款'], ['processing','退款處理中'],
@@ -15,22 +17,6 @@ export const states = [
 ].map(([v,label])=>({v,label}));
 export const stateLabel = state=>states.find(s=>s.v===state)?.label || '使用中';
 export const normalize=itemKey;
-export const original = x=>{
-  const e=store.get(x?.expenseId);
-  return e?.kind==='expense' && !e.secret && !e.locked && L.readable(e) && e.type==='out' ? e : null;
-};
-export const statusOf = x=>{
-  const e=original(x);
-  if (e && L.refunded(e.id)>=e.amount) return 'refunded';
-  return x.state;
-};
-function visibleSource(x){
-  const e=x.expenseId&&store.get(x.expenseId);
-  return !e||e.deletedAt||!e.secret&&!e.locked&&L.readable(e);
-}
-export const items = () => store.all('possession',{archived:false})
-  .filter(x=>!x.secret&&!x.locked&&L.readable(x)&&visibleSource(x))
-  .sort((a,b)=>(b.date||'').localeCompare(a.date||'') || b.updatedAt.localeCompare(a.updatedAt));
 export const pending = () => items().filter(x=>['requested','processing'].includes(statusOf(x)));
 export const sameName = (title,except) => items().filter(x=>x.id!==except && normalize(x.title)===normalize(title));
 export function reminders(x, now=today(), n=14) {

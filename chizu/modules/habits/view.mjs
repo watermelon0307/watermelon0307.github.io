@@ -8,7 +8,7 @@ import { today, addMonths, monthGrid, startOfMonth, toDate, fmtDate, fmtShort, W
 import { Icon, IconBtn, Btn, Empty, EditText, Progress, Stepper, Seg, Skeleton, cx, menu, popover, toast, usePress, useAsync as load } from '../../core/ui.mjs';
 import { alive, isDue, wants, doneOn, valOn, goalOf, howOf, restOn, typeOf, whenOf, amountOf, streakOf, rateOf, stageOf, plantOf, planOf, firstDay, addOn, setOn, setRest, move, nextOf } from './data.mjs';
 import { ISLE, ISLES, isleOf } from './world.mjs';
-import { LINKS } from './links.mjs';
+import { LINKS } from './link-options.mjs';
 import { Frame, Box, Hit, Dot, lineOf, extraActs, followers } from './ui.mjs';
 import { PlantPic } from './scene.mjs';
 import { Home } from './home.mjs';

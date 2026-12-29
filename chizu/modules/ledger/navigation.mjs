@@ -1,9 +1,8 @@
 // 五個分頁保留原有網址。開啟記帳表單不會遺失目前的月份或篩選。
-import {viewImports,exportLedger,receiveNote,openSafe} from './deferred.mjs';
+import {screen,viewImports,exportLedger,receiveNote,openSafe} from './deferred.mjs';
 import { html, useLayoutEffect, useRef } from '../../core/lib.mjs';
 import { usePane } from '../../core/router.mjs';
 import { offlineNote } from '../../shell/state.mjs';
-import { Papers } from './paper-design.mjs';
 import { paperOf,paperStyle,walletShapes } from './papers.mjs';
 import { Icon, Btn, Field, Select, Toggle, menu, sheet, hasLayer } from '../../core/ui.mjs';
 import { settings } from '../../core/settings.mjs';
@@ -34,6 +33,7 @@ export const themes = [
   ['forest','森林','#4c7867'],['night','暗黑','#30383e'],['pixel','像素','#9987cf'],['minimal','極簡','#b0b5b9']
 ];
 const theme=()=>settings.get('ledger.appearance','cheese');
+const Papers=screen(()=>import('./paper-design.mjs'),'Papers');
 const color=jacket=>paperOf(jacket?.paper||settings.get('ledger.customPaper','mint'));
 const shape=jacket=>walletShapes.find(x=>x.id===(jacket?.shape||settings.get('ledger.customShape')))?.id||'default';
 export const themeClass=jacket=>jacket||theme()==='custom'?'le le-swatch le-shape-'+shape(jacket)+

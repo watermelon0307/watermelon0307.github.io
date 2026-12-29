@@ -1,40 +1,58 @@
-// 只暫存哪些來源、哪幾天有異動，不保留原始紀錄。即使島嶼仍在載入，也能接到剛匯入的資料。
-import { dateOf, today } from '../../core/time.mjs';
+import { activityDays } from '../../core/activity-days.mjs';
 
-const SOURCE = { session: 'focus', task: 'tasks', journal: 'journal', petlog: 'pet', petplan: 'pet' };
-const HEALTH = new Set(['water', 'sleep', 'steps', 'move']);
-export const sourceOf = o => o.kind === 'health' ? (HEALTH.has(o.type) ? o.type : null) : (Object.hasOwn(SOURCE, o.kind) ? SOURCE[o.kind] : null);
-
-export function completedDays(task) {
-  const days = new Set();
-  if (task.doneAt) days.add(dateOf(task.doneAt));
-  // 一件重複待辦的 doneAt 和 doneLog 可能同時指向同一天。
-  for (const item of Array.isArray(task.doneLog) ? task.doneLog : []) {
-    const when = typeof item === 'string' ? item : item?.at || item?.date;
-    if (when) days.add(dateOf(when));
-  }
-  return days;
+// 畫面一開就能完成待辦、補寫手帳，連結的工具可能還在下載。
+// 只暫存來源和日期。沒有對應習慣時，不需要先載入整套習慣功能。
+let getUpdates, loading, retries = 0;
+export function loadLinks() {
+  if (loading) return loading;
+  const url = new URL('./links.mjs', import.meta.url);
+  if (retries) url.searchParams.set('retry', retries);
+  loading = import(url.href).catch(error => {
+    loading = null;
+    // 瀏覽器可能沿用失敗的網址。等下次需要核對時再發出新請求。
+    retries++;
+    throw error;
+  });
+  return loading;
 }
 
-export function rememberDays(queue, changes) {
-  if (!changes?.length) return;
-  const now = today();
-  const mark = (source, day) => {
-    if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day) || day > now) return;
-    if (!queue.has(source)) queue.set(source, new Set());
-    queue.get(source).add(day);
-  };
-  for (const change of changes) {
-    for (const o of [change.before, change.after]) {
-      if (!o) continue;
-      const source = sourceOf(o);
-      if (!source) continue;
-      if (source === 'tasks') {
-        for (const d of completedDays(o)) mark(source, d);
-      } else {
-        mark(source, source === 'focus' && o.startAt ? dateOf(o.startAt) : o.date || now);
-        if (source === 'pet') mark(source, now);
-      }
+export function watchSourceDays(store) {
+  if (getUpdates) return;
+  let scheduled = false, updating;
+  const schedule = () => {
+    if (scheduled || !pending.size) return;
+    if (!store.where('habit', h => !h.paused && !h.archived && pending.has(h.link)).length) {
+      pending.clear();
+      return;
     }
-  }
+    scheduled = true;
+    // 同一時段的改動只核對一次。上一批尚未完成或程式下載中，新的日期繼續合併。
+    const delay = new Promise(done => setTimeout(done, 180));
+    updating = Promise.all([updating, delay, loadLinks().catch(() => null)]).then(async ([,, links]) => {
+      scheduled = false;
+      if (!links) return false; // 下載失敗，保留日期供下次操作重試。
+      const days = new Map(pending);
+      pending.clear();
+      try {
+        await links.update(days);
+        return true;
+      } catch {
+        // 重算中仍可能有新異動。合併回待辦的日期，下次依最新紀錄核對。
+        for (const [key, set] of days) {
+          if (!pending.has(key)) pending.set(key, set);
+          else for (const day of set) pending.get(key).add(day);
+        }
+        return false;
+      }
+    });
+  };
+  const pending = activityDays(store, schedule);
+  schedule();
+  // 查詢只等待已排好的更新。即使後面還有操作，也不必一直等待。
+  getUpdates = async () => {
+    schedule();
+    if (await updating === false && pending.size) throw new Error('習慣進度暫時無法更新，請稍後再試');
+  };
 }
+
+export const pendingSourceDays = () => getUpdates?.();

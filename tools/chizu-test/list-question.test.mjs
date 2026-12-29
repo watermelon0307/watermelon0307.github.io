@@ -8,7 +8,8 @@ const root = '../../chizu/';
 const { store, ready } = await import(root + 'core/store.mjs');
 const { tools, setOn, runTool } = await import(root + 'core/registry.mjs');
 const { today, addDays } = await import(root + 'core/time.mjs');
-const { plan } = await import(root + 'ai/rules.mjs');
+const { plan, answerPlan, fillPlan, previewArgs } = await import(root + 'ai/rules.mjs');
+const { readItemsAs } = await import(root + 'modules/calendar/draft.mjs');
 await import(root + 'core/kinds.mjs');
 for (const name of ['calendar', 'habits', 'tasks']) await import(root + 'modules/' + name + '/module.mjs');
 await ready;
@@ -25,6 +26,65 @@ const read = async text => {
   assert.equal(tools.get(name).perm, 'read');
   return runTool(name, args, { source: 'user' });
 };
+
+test('凌晨改選跨年行程的日期，預覽和實際起訖一起移動，重選不會累加', () => {
+  const [it] = readItemsAs('event', '明天晚上十點到凌晨一點讀書', ctx);
+  const span = a => [a.date, a.start, a.endDate, a.end];
+  const initial = ['2027-01-01', '22:00', '2027-01-02', '01:00'];
+  assert.deepEqual(span(it.args), initial);
+  for (const i of [0, 1, 0]) {
+    const pick = k => k.options[i].value;
+    const chosen = previewArgs(it, pick);
+    assert.deepEqual(span(chosen), i ? initial : ['2026-12-31', '22:00', '2027-01-01', '01:00']);
+    assert.deepEqual(fillPlan(it, pick), chosen);
+    assert.deepEqual(span(it.args), initial);
+  }
+});
+
+test('凌晨提醒、待辦與日程互換，未選的時間不預填，時區和偏好改變時重讀', () => {
+  const text = '提醒我明天交作業';
+  const first = k => k.options[0].value;
+  const [task] = readItemsAs('task', text, ctx);
+  const partial = previewArgs(task, k => k.field === 'due' ? first(k) : undefined);
+  assert.equal(partial.due, '2026-12-31');
+  assert.equal(partial.dueTime, undefined);
+  for (const line of [text, '明天早上看書']) {
+    const [t] = readItemsAs('task', line, ctx);
+    const [e] = readItemsAs('event', line, ctx);
+    const a = fillPlan(t, first), b = fillPlan(e, first);
+    assert.deepEqual([a.due, a.dueTime, a.date, a.start], ['2026-12-31', '09:00', undefined, undefined]);
+    assert.deepEqual([b.date, b.start, b.due, b.dueTime, !!b.allDay], ['2026-12-31', '09:00', undefined, undefined, false]);
+    assert.deepEqual(previewArgs(t, first), a);
+    assert.deepEqual(previewArgs(e, first), b);
+  }
+  const parse = (tz, morning) => readItemsAs('task', text, { ...ctx, tz, prefs: { morning } })[0];
+  assert.equal(fillPlan(parse(ctx.tz, '08:30'), first).dueTime, '08:30');
+  assert.equal(fillPlan(parse(ctx.tz, '09:30'), first).dueTime, '09:30');
+  const us = parse('America/Los_Angeles', '09:30');
+  assert.equal(us.args.due, '2026-12-31');
+  assert.deepEqual(us.ask.map(k => k.field), ['dueTime']);
+});
+
+test('在對話中自己回答日期或時刻，無效回答不會改寫原來的預覽', () => {
+  const [event] = readItemsAs('event', '明天晚上十點到凌晨一點讀書', ctx);
+  const [task] = readItemsAs('task', '提醒我明天交作業', ctx);
+  for (const [day, start, end] of [
+    ['今天','2026-12-31','2027-01-01'], ['1/1','2027-01-01','2027-01-02'], ['下週五','2027-01-08','2027-01-09']
+  ]) {
+    const a = fillPlan(event, () => day);
+    assert.deepEqual([a.date, a.endDate], [start, end]);
+  }
+  const args = structuredClone(task.args);
+  const date = task.ask.find(q => q.field === 'due'), time = task.ask.find(q => q.field === 'dueTime');
+  for (const v of ['2/30', '2027-02-30', '下午3點', '橘子', '']) assert.equal(answerPlan(args,date,v),false,v);
+  for (const v of ['25:00', '2027-01-01', '橘子', '']) assert.equal(answerPlan(args,time,v),false,v);
+  assert.deepEqual(args, task.args);
+  assert.equal(answerPlan(args,date,'今天'),true);
+  assert.equal(answerPlan(args,time,'下午三點'),true);
+  assert.deepEqual([args.due, args.dueTime], ['2026-12-31','15:00']);
+  assert.equal(answerPlan(args,time,'8:35'),true);
+  assert.equal(args.dueTime,'08:35');
+});
 
 test('啟動順序不同，查習慣、待辦和日程都用各自的工具', async () => {
   const entries = [...tools];

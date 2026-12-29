@@ -6,7 +6,8 @@ import { me } from '../../core/account.mjs';
 import { isOn, tools, PERMS, runTool, titleOf } from '../../core/registry.mjs';
 import { areaOf } from '../../core/privacy.mjs';
 import { usePane, go } from '../../core/router.mjs';
-import { fmtAgo } from '../../core/time.mjs';
+import { fmtAgo, fmtDuration } from '../../core/time.mjs';
+import { CATEGORIES, PRIORITIES } from '../../core/kinds.mjs';
 import { speak, stopSpeak, speaking, canSpeak } from '../../core/speech.mjs';
 import { Art, Icon, IconBtn, Btn, Chip, Img, Spinner, Md, ObjRow, ObjChip, menu, toast, confirm, lightbox, copyText, cx } from '../../core/ui.mjs';
 
@@ -17,13 +18,38 @@ import { commandLines } from '../../ai/writing.mjs';
 const VERB = { read: '讀取', create: '建立', update: '套用', delete: '刪除', share: '分享', external: '送出' };
 const MARK = { run: null, ok: 'check', no: 'prohibit', bad: 'warning', stop: 'stop' };
 const plain = (t) => String(t || '').split('\n')[0].replace(/\*\*|[`#>]|\[\[|\]\]/g, '').trim();
+// 建立前把同一個日期與時刻放在一起。展開工具仍可查看完整參數。
+function creationRows(args) {
+  const data = { ...args }, result = [];
+  const add = (label, ...fields) => {
+    const text = fields.map(k => data[k]).filter(Boolean).join(' ');
+    if (text) result.push([label, text]);
+    for (const k of fields) delete data[k];
+  };
+  add('標題', 'title');
+  add('期限', 'due', 'dueTime');
+  add('開始', 'date', 'start');
+  add('結束', 'endDate', 'end');
+  if (typeof data.allDay === 'boolean') data.allDay = data.allDay ? '是' : '否';
+  for (const [k, values] of [['category', CATEGORIES], ['priority', PRIORITIES]]) {
+    if (data[k]) data[k] = values.find(v => v.id === data[k])?.name ?? data[k];
+  }
+  if (Array.isArray(data.reminders) && data.reminders.every(v => Number.isSafeInteger(v) && v >= 0)) {
+    result.push(['提醒', data.reminders.map(v => v === 0 ? '準時提醒' : '提前 ' + fmtDuration(v)).join('、') || '不提醒']);
+    delete data.reminders;
+  }
+  return result.concat(Object.entries(data));
+}
 function Step({ p, s, said }) {
   const [open, set] = useState(false), pane = usePane(), t = tools.get(p.name), asking = p.status === 'ask', args = p.args && Object.keys(p.args).length ? p.args : null, undone = p.undoId && !store.canStep(p.undoId);
+  const creation = p.name === 'create_task' ? '確認待辦' : p.name === 'create_event' ? '確認日程' : '';
+  const fields = () => asking && !open && creation
+    ? creationRows(args) : Object.entries(args);
   const label = (k) => t?.params?.properties?.[k]?.title || k, show = (v) => (typeof v === 'object' ? JSON.stringify(v, null, 1) : String(v));
-  return html`<div class=${cx('ch-step', 'is-' + p.status, 'p-' + p.perm)}><div class="ch-step-h"><button type="button" aria-expanded=${open} onClick=${() => set(!open)}><i>${p.status === 'run' ? html`<${Spinner} size=${14} />` : html`<${Icon} n=${asking ? 'hand-palm' : MARK[p.status] || 'check'} />`}</i><b>${asking ? `要${VERB[p.perm]}嗎：${p.title}` : p.title}</b>${p.perm === 'read' && p.message && !said?.includes(p.message.split('\n')[0]) && html`<span>${plain(p.message)}</span>`}</button>
+  return html`<div class=${cx('ch-step', 'is-' + p.status, 'p-' + p.perm)}><div class="ch-step-h"><button type="button" aria-expanded=${open} onClick=${() => set(!open)}><i>${p.status === 'run' ? html`<${Spinner} size=${14} />` : html`<${Icon} n=${asking ? 'hand-palm' : MARK[p.status] || 'check'} />`}</i><b>${asking ? creation || `要${VERB[p.perm]}嗎：${p.title}` : p.title}</b>${p.perm === 'read' && p.message && !said?.includes(p.message.split('\n')[0]) && html`<span>${plain(p.message)}</span>`}</button>
     ${p.open && p.status === 'ok' && html`<${Btn} size="s" kind="plain" onClick=${() => pane.go(p.open)}>打開</${Btn}>`}${p.undoId && !undone && html`<${Btn} size="s" kind="plain" icon="arrow-u-up-left" onClick=${() => { const l = store.undoStep(p.undoId); toast(l ? '已復原：' + l : '這一步已經不能復原'); }}>復原</${Btn}>`}${asking && html`<${IconBtn} n="dots-three" size="s" label="這個工具的權限" onClick=${(e) => menu(e, [{ label: '這個工具以後直接執行', icon: 'lightning', disabled: t?.always, hint: t?.always ? '這類操作每次都要確認' : '', run: async () => { if (await confirm({ title: `以後不再詢問「${p.title}」？`, text: '芝芝之後可以直接使用這個工具。隨時可以到「AI 中心 → 權限」改回來。', ok: '不再詢問' })) { settings.set('perm.tool', (v = {}) => ({ ...v, [p.name]: 'allow' })); s.reply(p.id, true); } } }, { label: '不准使用這個工具', icon: 'prohibit', run: () => { settings.set('perm.tool', (v = {}) => ({ ...v, [p.name]: 'deny' })); s.reply(p.id, false); } }, '-', { label: '查看所有權限', icon: 'shield-check', run: () => go('#/ai/perms') }], { title: PERMS[p.perm] })} />`}</div>
     ${p.perm !== 'read' && p.message && !asking && html`<p class="ch-step-m">${p.message}</p>`}
-    ${(open || asking) && html`<div class="ch-step-b">${asking && html`<${Preview} value=${p.preview} />`}${(open || (asking && !p.preview)) && args && html`<dl>${Object.entries(args).filter(([, v]) => v != null && v !== '').map(([k, v]) => html`<div key=${k}><dt>${label(k)}</dt><dd>${show(v)}</dd></div>`)}</dl>`}${open && p.ids?.length ? html`<div class="cz-list">${p.ids.slice(0, 10).map((i) => html`<${ObjRow} key=${i} id=${i} />`)}</div>` : null}</div>`}
+    ${(open || asking) && html`<div class="ch-step-b">${asking && html`<${Preview} value=${p.preview} />`}${(open || (asking && !p.preview)) && args && html`<dl>${fields().filter(([, v]) => v != null && v !== '').map(([k, v]) => html`<div key=${k}><dt>${label(k)}</dt><dd>${show(v)}</dd></div>`)}</dl>`}${open && p.ids?.length ? html`<div class="cz-list">${p.ids.slice(0, 10).map((i) => html`<${ObjRow} key=${i} id=${i} />`)}</div>` : null}</div>`}
     ${asking && html`<footer><${Btn} onClick=${() => s.reply(p.id, false)}>先不要</${Btn}><${Btn} kind=${p.perm === 'delete' ? 'danger' : 'primary'} onClick=${() => s.reply(p.id, true)}>${VERB[p.perm]}</${Btn}></footer>`}
     ${p.status === 'ok' && p.perm === 'create' && p.ids?.length ? html`<div class="ch-made">${p.ids.slice(0, 5).map((i) => html`<${ObjRow} key=${i} id=${i} />`)}${p.ids.length > 5 && html`<small>還有 ${p.ids.length - 5} 項</small>`}</div>` : null}</div>`;
 }

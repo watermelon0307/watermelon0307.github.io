@@ -127,6 +127,28 @@ export async function plan(text, extra = {}) {
   return out;
 }
 // 把使用者補選的答案填回去（缺的時間、項目）；pick(k) 給這一題的答案
-export function fillPlan(p, pick) { const a = structuredClone(p.args); for (const k of p.ask || []) { const v = pick(k), path = String(k.field).split('.'); let o = a; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = v; k.apply?.(a, v); } return a; }
+// 手動回答日期或時刻時，先在提問的時區裡辨識。無效回答留在原問題，不能套用到草稿。
+export function answerPlan(args, q, value) {
+  const v = q.readAnswer ? q.readAnswer(value) : value;
+  if (q.readAnswer && v == null) return false;
+  const path = String(q.field).split('.');
+  let o = args;
+  while (path.length > 1) o = o[path.shift()] ||= {};
+  o[path[0]] = v;
+  q.apply?.(args, v);
+  return true;
+}
+export function fillPlan(p, pick) {
+  const args = structuredClone(p.args);
+  for (const q of p.ask || []) {
+    if (!answerPlan(args, q, pick(q))) throw new Error(q.retry || q.text);
+  }
+  return args;
+}
+// 選項尚未填齊時，只替換已選的欄位。重選時永遠由原始辨識結果推算。
+export function previewArgs(p, pick) {
+  const ask = p.ask?.filter(k => pick(k) !== undefined);
+  return ask?.length ? fillPlan({ args: p.args, ask }, pick) : p.args;
+}
 // 沒有對應的動作時，把它當成找資料
 export async function lookup(text, limit = 5) { const q = text.replace(/^(請|幫我|麻煩)?(找一下|找找|找|搜尋|查一下|查|看看|有沒有)/, '').replace(/(在哪裡|在哪|是什麼|的筆記|嗎)?[？?。]*$/, '').trim() || text; return search(q, { limit }); }

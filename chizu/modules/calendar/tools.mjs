@@ -29,7 +29,7 @@ const slotText = (s) => `${fmtRelDay(dateOf(s.startAt))} ${fmtRange(s.startAt, s
 export const calendarTools = [
   { name: 'create_event', title: '新增日程', icon: 'calendar-plus', core: true, perm: 'create', keywords: '行程 約 開會 上課 會議 活動 預約 排', desc: '在行事曆加一個有時間的安排（會議、上課、約會、整天的活動）。只是要做的事、沒有固定時段的用 create_task。使用者沒說幾點時先問。時間撞到別的安排會在結果裡說明。',
     params: { type: 'object', required: ['title'], properties: { title: S('標題'), ...FIELDS, calendarId: S('放在哪個行事曆'), conflict: S('撞到別的安排時', { enum: ['ask', 'keep', 'find_free', 'skip'], description: 'ask 先問、keep 照樣加、find_free 換到最近的空檔、skip 不加' }) } },
-    brief: (a) => [a.date && (/^\d{4}-/.test(a.date) ? fmtRelDay(a.date) : a.date), a.allDay ? '整天' : a.start && a.start + (a.end ? ' – ' + a.end : ''), a.recurrence && '重複', a.location].filter(Boolean).join('・') || '日程',
+    brief: (a) => [a.date && (/^\d{4}-/.test(a.date) ? fmtRelDay(a.date) : a.date), a.allDay ? '整天' : a.start && a.start + (a.end ? ' – ' + (a.endDate && a.endDate !== a.date && /^\d{4}-\d\d-\d\d$/.test(a.endDate) ? fmtRelDay(a.endDate) + ' ' : '') + a.end : ''), a.recurrence && '重複', a.location].filter(Boolean).join('・') || '日程',
     async match(text, ctx) { const r = (await D()).readLine(text, ctx), x = r.items[0]; if (!x || x.kind !== 'event') return null; return { args: x.args, score: x.score, ask: x.ask, also: r.items.slice(1).map((i) => ({ tool: i.kind === 'event' ? 'create_event' : 'create_task', args: i.args, score: i.score, ask: i.ask })) }; },
     async run(a, ctx = {}) {
       const d = await D(); let e = d.eventData(a); if (!e.title) throw new Error('要給這個日程一個名稱');

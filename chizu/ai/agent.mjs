@@ -14,7 +14,7 @@ import { aiLang, tr } from '../core/lang.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
-import { walletRequest, checkEntry, plan, lookup, blockedWriting, commandLines, directedList, listRequest, readList } from './rules.mjs';
+import { walletRequest, checkEntry, plan, answerPlan, lookup, blockedWriting, commandLines, directedList, listRequest, readList } from './rules.mjs';
 import { itemText, writingTool } from './writing.mjs';
 import { working, unread, watching } from './status.mjs';
 
@@ -304,7 +304,16 @@ export class Session {
     }
     for (const p of plans) {
       const args = structuredClone(p.args); let quit = false;
-      for (const q of p.ask || []) { const v = await this.askUser(ai, q.text, q.options); if (v == null) { quit = true; break; } const val = v.value ?? v; const path = String(q.field).split('.'); let o = args; while (path.length > 1) o = o[path.shift()] ||= {}; o[path[0]] = val; if (q.apply) q.apply(args, val); }
+      for (const q of p.ask || []) {
+        let question = q.text;
+        while (!quit) {
+          const v = await this.askUser(ai, question, q.options);
+          if (v == null) { quit = true; break; }
+          if (answerPlan(args, q, v.value ?? v)) break;
+          question = q.retry || q.text;
+        }
+        if (quit) break;
+      }
       if (quit) { this.#say(ai, '好，先不處理。'); continue; }
       const r = await this.#call(ai, { id: 'c' + shortId(8), name: p.tool.name, args }, persona, true); let j = {}; try { j = JSON.parse(r.content.replace(/^<資料[^>]*>\n|\n<\/資料>$/g, '')); } catch { /* 內容太長被截斷 */ }
       if (r.error && j.error) { if (!r.no) this.#say(ai, j.error); } else if (p.tool.perm === 'read' && j.message) this.#say(ai, j.message);

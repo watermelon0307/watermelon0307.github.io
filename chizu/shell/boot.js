@@ -44,9 +44,21 @@
   // 餘溫的捷徑會開啟一般芝芝頁面。只在直達錢包時提早請求需要的資源。
   if (/^#\/ledger(?:[/?]|$)/.test(location.hash)) {
     d.dataset.ledgerLaunch = '';
+    // 基本樣式已在前面，主程式還沒執行。提早載入小金庫和它引用的樣式，
+    // 讓開啟提示可以先顯示。載入失敗時由 loadCSS 重新取一次。
+    document.addEventListener('readystatechange', function () {
+      if (document.readyState !== 'interactive') return;
+      var css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = 'modules/ledger/style.css';
+      css.dataset.czStyle = 'pending';
+      css.onload = function () { css.dataset.czStyle = 'ready'; };
+      css.onerror = function () { css.remove(); };
+      document.head.appendChild(css);
+    }, { once: true });
     // 頁面名稱只查白名單。帳戶、帳本編號和查詢字串不進入檔案網址。
     var page = location.hash.split('?')[0].split('/')[2] || '';
-    var files = d.hasAttribute('data-money') ? [] : ['module.mjs','view.mjs','style.css'];
+    var files = d.hasAttribute('data-money') ? [] : ['module.mjs','view.mjs'];
     // 共用畫面的直接相依項。瀏覽器不一定會沿著 modulepreload 找到下一層。
     files.push('data.mjs','home.mjs','form.mjs','capture.mjs');
     var detail = new Map([
@@ -63,7 +75,7 @@
       var link = document.createElement('link');
       link.href = 'modules/ledger/' + name;
       if (name.endsWith('.mjs')) link.rel = 'modulepreload';
-      else { link.rel = 'preload'; link.as = name.endsWith('.css') ? 'style' : 'image'; }
+      else { link.rel = 'preload'; link.as = 'image'; }
       document.head.appendChild(link);
     });
     // WebKit 重新整理後可能沿用失敗的模組預載。重試時先更新同源入口的快取，
