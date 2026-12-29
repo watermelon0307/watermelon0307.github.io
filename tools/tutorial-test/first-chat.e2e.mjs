@@ -366,8 +366,20 @@ async function edgeCases(){
       await readOnly.locator('#draft').press('Enter')
       await at(readOnly,ui,1)
       await layout(readOnly,'storage failure')
-      assert.equal((await checkpoint(p)).skipped,true)
-      console.log('PASS local storage full: no crash, warning, can still follow script')
+      const original=await checkpoint(p)
+      assert.equal(original.skipped,true)
+      await ctx.setOffline(true)
+      for(let k=1;k<intro.ids.length;k++){
+        await readOnly.locator('#draft').press('Enter')
+        if(k+1===intro.ids.length)await readOnly.locator('.fc-start').waitFor()
+        else await at(readOnly,ui,k+1)
+      }
+      assert.equal(await readOnly.locator('.cr-mine').count(),9)
+      assert.deepEqual(await checkpoint(p),original)
+      await readOnly.locator('.fc-again').click()
+      await at(readOnly,ui,0)
+      assert.deepEqual(await checkpoint(p),original)
+      console.log('PASS quota full: offline 9/9 and replay in memory, existing checkpoint retained')
     }
     assert.deepEqual(errors,[])
   }finally{await ctx.close()}
@@ -504,8 +516,43 @@ async function peers(){
     console.log('PASS shared progress for the current identity and independent cursors across sign-ins')
   }finally{await ctx.close()}
 }
+// Another tab can already have accepted the next fixed prompt while
+// this one is displaying its earlier typing animation. Deliver its storage
+// event after the old animation finishes, as with a suspended tab.
+async function overlap(){
+  const {ctx,p,errors,requests}=await boot(390,844,'zh-Hant',true)
+  const ui=intro.locales['zh-Hant']
+  try{
+    await at(p,ui,0)
+    await ctx.setOffline(true)
+    const n=requests.length
+    const {newer,stored}=await p.evaluate(([key,last])=>{
+      document.querySelector('.cr-send').click()
+      const first=JSON.parse(localStorage.getItem(key))
+      if(!first.pending||first.done!==0)throw Error('pending fixture')
+      const newer={...first,done:1,last,pending:true}
+      localStorage.setItem(key,JSON.stringify(newer))
+      document.getElementById('msglist').click()
+      const stored=JSON.parse(localStorage.getItem(key))
+      window.dispatchEvent(new StorageEvent('storage',{key,newValue:JSON.stringify(newer)}))
+      return {newer,stored}
+    },[KEY,intro.ids[0]])
+    assert.deepEqual(stored,newer,'late completion overwrote the next send')
+    await at(p,ui,2)
+    assert.deepEqual(requests.slice(n),[])
+    await ctx.setOffline(false)
+    await p.reload({waitUntil:'domcontentloaded'})
+    await at(p,ui,2)
+    const saved=await checkpoint(p)
+    assert.equal(saved.done,2)
+    assert.equal(saved.pending,false)
+    assert.deepEqual(errors,[])
+    console.log('PASS a late animation preserves the next pending send across offline exit and reload')
+  }finally{await ctx.close()}
+}
 try{
   const mode=process.env.FIRST_MODE
+  if(!mode||mode==='overlap'||mode==='peers')await overlap()
   if(mode==='motion')await motion()
   if(mode==='peers')await peers()
   if(!mode||mode==='full')await full()

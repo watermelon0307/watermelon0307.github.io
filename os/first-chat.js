@@ -70,19 +70,31 @@
         return null;
       }
     }
+    // A send counts from the tap, even while its fixed answer is animating.
+    // A different tab can already be one tap ahead of our completed count.
+    const accepted = obj => Math.min(length, obj.done + Number(obj.pending === true));
+    const progress = () => done + Number(busy());
     function adopt(obj) {
       attempt = obj.attempt;
       // The tap is the checkpoint. If the app was closed during the text
       // animation, reconstruct its full reply once from the bundled script.
-      done = Math.min(length, obj.done + (obj.pending === true ? 1 : 0));
+      done = accepted(obj);
       stage = done === length ? 'complete' : 'idle';
     }
     function save(skipped = false, reset = false) {
       if (dead || window.WOS?.isCurrentProfile?.() === false) return;
       const other = read();
       if (notice && !other) return;
-      if (!reset && synced && other && other.version === script.version &&
-          (attempt !== other.attempt || other.done > done)) return;
+      if (!reset && other && (!synced || attempt !== other.attempt ||
+          accepted(other) > progress() || other.done > done)) {
+        // A delayed storage event must not be needed to protect the newer
+        // checkpoint, including a replay that began while we were hidden.
+        // If a replay could not be saved, keep the new session usable in
+        // memory without erasing or restoring its previous checkpoint.
+        if (notice) return;
+        if (!exiting) followRecord(other);
+        return false;
+      }
       const record = { version: script.version, attempt, done, last: ids[done-1] || '',
         pending: busy(), skipped };
       try {
@@ -105,9 +117,15 @@
       if (e.key === 'warmth.cores.v1') { preference(); return; }
       if (e.key !== KEY || dead || exiting) return;
       const other = read();
+      if (!other && notice) { redraw(); return; }
       if (other && other.attempt === attempt && (other.done < done ||
-          (other.done === done && other.pending === busy()))) return;
+          accepted(other) < progress() || (other.done === done && !!other.pending === busy()))) return;
+      followRecord(other);
+    }
+    function followRecord(other) {
+      const restarting = !other || other.attempt !== attempt;
       stopMotion();
+      if (restarting) { cancelDemo(); exampleRun = false; protect = 0; pin = true; }
       adopt(other || fresh());
       synced = !!other;
       announcement = '';
@@ -202,7 +220,7 @@
       ++done;
       stage = done === length ? 'complete' : 'idle';
       if (stage === 'complete') announcement += ' '+ui.done;
-      save();
+      if (save() === false) return;
       redraw();
       if (!quiet) sound('received');
     }
@@ -239,7 +257,7 @@
       pin = true;
       announcement = ui.typing;
       if (!reduced()) from = room('draft')?.getBoundingClientRect();
-      save();
+      if (save() === false) return;
       redraw();
       sound('sent');
       timer = setTimeout(writeAnswer, 300);
