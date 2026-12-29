@@ -172,11 +172,23 @@
       if (c.status === 'declined') return { t: '已拒接', ic: IC.miss, cls: 'miss' };
       return c.kind === 'user' ? { t: c.video ? '你打視訊給 TA' : '你打給 TA', ic: IC.out, cls: 'out' } : { t: c.video ? 'TA 打視訊給你' : 'TA 打給你', ic: IC.inc, cls: 'inc' };
     }
+    // A confirmed removal can still be writing when the same log is reopened.
+    // Wait for that role's writes before reading a new list; never replay them.
+    const removing = new Map();
     function openLog(who) {
       var x = X(), ch = chOf(who);
       if (!x) return;
       if (!ch) { flash('這位角色還沒有通話記錄'); return; }
       var L = null, bad = false;
+      var armed = null;
+      function resetConfirmation() {
+        if (!armed) return;
+        armed.removeAttribute('data-sure');
+        armed.classList.remove('sure');
+        armed.setAttribute('aria-label', '從記錄拿掉這一通');
+        armed = null;
+      }
+      const active = () => el && el.isConnected && !el.classList.contains('out');
       function paint() {
         var n = L ? L.length : 0, total = L ? L.reduce(function (s, c) { return s + (c.durationSec || 0); }, 0) : 0;
         return '<div class="xm-peek kc-peek"><b>通話記錄</b><p>' + esc(nameOf(who)) + (L ? ' · ' + (n ? n + ' 通' + (total ? '，一共講了 ' + mmss(total) : '') : '還沒有通過電話') : '') + '</p></div>' +
@@ -187,7 +199,7 @@
               var live = c.status === 'active' || c.status === 'ringing';
               return '<div class="kc-row kc-r-' + k.cls + '" role="listitem"><button type="button" class="kc-open" data-xm="open" data-v="' + esc(c.id) + '" aria-label="' + esc(k.t + '，' + sub + (live ? '。點一下回到通話' : '。點一下看內容')) + '"><i aria-hidden="true">' + ico(k.ic) + '</i><span><b>' + k.t + '</b><small>' + esc(sub) + '</small>' +
                 (c.last && c.last.text && !live ? '<em>' + esc((c.last.who === 'user' ? '你：' : '') + split(c.last.text).text) + '</em>' : '') + '</span></button>' +
-                (live ? '' : '<button type="button" class="kc-del" data-xm="del" data-v="' + esc(c.id) + '" aria-label="從記錄拿掉這一通">' + ico(IC.miss) + '</button>') + '</div>';
+                (live ? '' : '<button type="button" class="kc-del" data-xm="del" data-v="' + esc(c.id) + '" aria-label="從記錄拿掉這一通"' + (removing.has(c.id) ? ' disabled aria-busy="true"' : '') + '>' + ico(IC.miss) + '</button>') + '</div>';
             }).join('') + '</div>'
             : '<p class="xm-note">按上面的電話鍵打給 ' + esc(nameOf(who)) + '，講完之後每一通都會留在這裡，隨時可以回來看說了什麼。</p>') +
           '<div class="xm-row"><button type="button" class="xm-btn" data-xm="close" data-first>關閉</button><button type="button" class="xm-btn p" data-xm="call">打給 ' + esc(nameOf(who)) + '</button></div>';
@@ -199,13 +211,51 @@
           if (c.status === 'active' || c.status === 'ringing') { x.closeSheet(); W.openApp('#/call/' + encodeURIComponent(c.id)); return; }
           x.closeSheet();
           setTimeout(function () { openRecord(who, { id: c.id, dur: c.durationSec || 0, lines: null, missed: c.status === 'missed', declined: c.status === 'declined', video: !!c.video, out: c.kind === 'user', ts: c.startedAt || c.createdAt }, true); }, 260);
-        } else if (key === 'del' && c) {
-          if (b.getAttribute('data-sure') !== '1') { b.setAttribute('data-sure', '1'); b.classList.add('sure'); b.setAttribute('aria-label', '再按一次，從記錄拿掉這一通'); flash('再按一次就從記錄拿掉（聊天裡的通話卡片還在）'); return; }
-          W.api('/api/calls/' + encodeURIComponent(c.id), { method: 'DELETE' }).then(function () { L = L.filter(function (o) { return o.id !== c.id; }); redraw(); flash('從通話記錄拿掉了'); }, function () { flash('沒有拿掉，等一下再試'); });
+        } else if (key === 'del' && c && active()) {
+          if (removing.has(c.id) || c.status === 'active' || c.status === 'ringing') return;
+          if (armed !== b) {
+            resetConfirmation();
+            armed = b;
+            b.setAttribute('data-sure', '1');
+            b.classList.add('sure');
+            b.setAttribute('aria-label', '再按一次，從記錄拿掉這一通');
+            flash('再按一次就從記錄拿掉（聊天裡的通話卡片還在）');
+            return;
+          }
+          resetConfirmation();
+          b.disabled = true;
+          b.setAttribute('aria-busy', 'true');
+          const result = W.api('/api/calls/' + encodeURIComponent(c.id), {method:'DELETE'})
+            .then(reply => !!reply?.ok, () => false)
+            .then(ok => {
+              removing.delete(c.id);
+              if (!active()) return;
+              if (ok) L = L.filter(o => o.id !== c.id);
+              redraw();
+              flash(ok ? '從通話記錄拿掉了' : '沒有拿掉，等一下再試');
+            });
+          removing.set(c.id, {role:ch.id, result});
         }
       });
-      function redraw() { var card = el && el.querySelector('.xm-card'); if (card && el.isConnected) card.innerHTML = paint(); }
-      W.api('/api/calls?characterId=' + encodeURIComponent(ch.id) + '&limit=80').then(function (r) { L = Array.isArray(r) ? r : []; }, function () { bad = true; }).then(redraw);
+      function redraw() {
+        if (!active()) return;
+        const card = el.querySelector('.xm-card');
+        if (!card) return;
+        const y = card.querySelector('.kc-list')?.scrollTop || 0;
+        resetConfirmation();
+        card.innerHTML = paint();
+        const list = card.querySelector('.kc-list');
+        if (list) list.scrollTop = y;
+      }
+      function readLog() {
+        if (!active()) return;
+        W.api('/api/calls?characterId=' + encodeURIComponent(ch.id) + '&limit=80')
+          .then(r => { L = Array.isArray(r) ? r : []; }, () => { bad = true; })
+          .then(redraw);
+      }
+      const writes = Array.from(removing.values()).filter(job => job.role === ch.id);
+      if (writes.length) Promise.allSettled(writes.map(job => job.result)).then(readLog);
+      else readLog();
     }
     inst.__callLog = openLog;
 

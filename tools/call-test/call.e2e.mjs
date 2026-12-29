@@ -348,9 +348,47 @@ async function run() {
   await closeSheet(mf);
   await mf.evaluate(() => { const I = WOS.instance(); I.__callLog(I.state.who); });
   await mf.waitForSelector('.xm-sheet.in .kc-list', { timeout: 8000 }); await sleep(300);
-  await mf.click('.xm-sheet.in .kc-row:nth-child(1) [data-xm="del"]'); await sleep(300);
-  ok((await calls(p)).length === 2 && (await flashes(mf)).some((x) => /再按一次就從記錄拿掉/.test(x)), '拿掉要按兩次（第一次只提醒）');
-  await mf.click('.xm-sheet.in .kc-row:nth-child(1) [data-xm="del"]'); await sleep(600);
+  // Slow writes: two identical taps while waiting must not enqueue another
+  // removal, and a rejected write must restore the two-step confirmation.
+  const removeSelector='.xm-sheet.in .kc-row:nth-child(1) [data-xm="del"]';
+  const readyToRemove=()=>mf.waitForFunction(s=>{
+    const b=document.querySelector(s);
+    return b && !b.disabled && !b.hasAttribute('aria-busy') &&
+      !b.closest('.xm-sheet').getAnimations({subtree:true}).some(a=>a.playState==='running'&&a.effect.getTiming().iterations!==Infinity);
+  },removeSelector);
+  await readyToRemove();
+  await mf.evaluate(()=>{
+    const api=WOS.api;
+    window.removeRequests=[];
+    window.restoreCallApi=()=>{WOS.api=api;};
+    WOS.api=function(path,options){
+      if(!path.startsWith('/api/calls/') || options?.method!=='DELETE')return api.apply(this,arguments);
+      return new Promise((resolve,reject)=>removeRequests.push(ok=>ok?api.call(this,path,options).then(resolve,reject):reject(new Error('offline'))));
+    };
+  });
+  const repeated=()=>mf.evaluate(s=>{
+    const b=document.querySelector(s);
+    for(let i=0;i<8;i++)b.dispatchEvent(new MouseEvent('click',{bubbles:true}));
+    return [removeRequests.length,b.disabled,b.getAttribute('aria-busy')];
+  },removeSelector);
+  await mf.click(removeSelector);
+  await mf.waitForSelector(removeSelector+'[data-sure="1"]');
+  ok((await calls(p)).length===2 && (await flashes(mf)).some(x=>/再按一次就從記錄拿掉/.test(x)), '拿掉要按兩次（第一次只提醒）');
+  await mf.click(removeSelector);
+  eq(await repeated(),[1,true,'true'],'移除未完成時連按也只送一次');
+  await mf.evaluate(()=>removeRequests[0](false));
+  await readyToRemove();
+  ok((await calls(p)).length===2 && !(await mf.getAttribute(removeSelector,'data-sure')), '斷線不刪除，恢復後必須重新確認');
+  await mf.click(removeSelector);
+  eq(await mf.evaluate(()=>removeRequests.length),1,'失敗後第一次按下不重送');
+  await mf.click(removeSelector);
+  eq(await repeated(),[2,true,'true'],'手動確認重試只多一次請求');
+  await mf.evaluate(()=>{
+    const I=WOS.instance();I.__callLog(I.state.who);
+  });
+  await mf.waitForSelector('.xm-sheet.in .kc-wait');
+  await mf.evaluate(()=>{window.restoreCallApi();removeRequests[1](true);});
+  await mf.waitForFunction(()=>document.querySelectorAll('.xm-sheet.in .kc-row').length===1);
   sh = await sheet(mf);
   ok((await calls(p)).length === 1 && sh.rows.length === 1 && (await cards(mf)).length === 2, '再按一次：記錄少一通，聊天裡的卡片還在', [sh.rows.length, (await cards(mf)).length]);
   await closeSheet(mf);

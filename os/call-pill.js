@@ -1,7 +1,7 @@
 /* 通話浮窗（window.WarmthCallPill）· 外殼（最上層視窗）
    通話中按「縮小」（或回桌面）離開通話畫面：電話不會掛，畫面上浮著一條小窗——頭像、名字、TA 剛說的那一句、綠色的通話時間。
    - 點一下回到通話；右邊的紅色鍵直接掛斷；上下拖可以挪位置（記在 warmth.callpill.y）。
-   - 哪一通：看網址（#/call/<id>，通話畫面藏在後面時網址還留著）；每 1.5 秒問一次 GET /api/calls/:id（App 內建的後端，不連外），
+   - 哪一通：看網址（#/call/<id>，通話畫面藏在後面時網址還留著）；前景每 1.5 秒問一次 GET /api/calls/:id（App 內建的後端，不連外），
      結束、未接、被掛斷就收起來，並把藏在後面的通話畫面帶回首頁。
    - 只管「已經接通」的電話；響鈴中的來電是靈動島（os/island.js）的事。
    - 聊天室（os/chat-call.js）會問 current()：已經在講就不撥第二通。 */
@@ -19,7 +19,8 @@
   const said = (t) => String(t || "").replace(/\[\[[^\]]*\]\]/g, "").replace(/[（(][^）)]{0,40}[）)]/g, "").replace(/\s{2,}/g, " ").trim();
 
   let cur = null;      // { id, characterId, status, startedAt, name, avatar, last, lastWho }
-  let el = null, pollT = 0, tickT = 0, chars = {};
+  let el = null, pollT = 0, tickT = 0, reading = null;
+  let cancelDrag = () => {}, suspended = false, retired = false;
 
   function css() {
     if (document.getElementById("wos-callpill-css")) return;
@@ -59,99 +60,215 @@ html:not(.wos-on) #wos-callpill,html.wos-dreaming #wos-callpill{display:none}
     document.body.appendChild(el);
     placeY(readY());
     // 點一下回通話；上下拖超過 6px 算挪位置（放開後那一下不算點）
-    let d = null, moved = false;
-    el.addEventListener("pointerdown", (e) => { if (e.button) return; d = { y: e.clientY, top: el.getBoundingClientRect().top, id: e.pointerId }; moved = false; });
+    let d = null, moved = false, raf = 0;
+    el.addEventListener("pointerdown", (e) => {
+      if (d || e.button || !e.isPrimary) return;
+      const y = el.getBoundingClientRect().top;
+      d = { y: e.clientY, top: y, dest: y, max: maxY(), id: e.pointerId, owner: e.target.closest("button") || el };
+      moved = false;
+      try { d.owner.setPointerCapture(d.id); } catch { /* 略過 */ }
+    });
+    function draw() {
+      raf = 0;
+      if (!d) return;
+      if ("translate" in el.style) el.style.translate = "0 " + (d.dest - d.top) + "px";
+      else placeY(d.dest);
+    }
     el.addEventListener("pointermove", (e) => {
       if (!d || e.pointerId !== d.id) return;
       const dy = e.clientY - d.y;
       if (!moved && Math.abs(dy) < 6) return;
-      if (!moved) { moved = true; el.classList.add("drag"); try { el.setPointerCapture(d.id); } catch { /* 略過 */ } }
-      placeY(d.top + dy);
+      if (!moved) { moved = true; el.classList.add("drag"); }
+      d.dest = Math.max(8, Math.min(d.max, d.top + dy));
+      if (!raf) raf = requestAnimationFrame(draw);
     });
-    const up = (e) => { if (!d || (e && e.pointerId !== d.id)) return; d = null; if (moved) { el.classList.remove("drag"); try { localStorage.setItem(KEY, String(Math.round(el.getBoundingClientRect().top))); } catch { /* 略過 */ } setTimeout(() => { moved = false; }, 0); } };
-    el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+    function finish(e, commit) {
+      if (!d || (e && e.pointerId !== d.id)) return;
+      const last = d;
+      d = null;
+      cancelAnimationFrame(raf);
+      raf = 0;
+      try { last.owner.releasePointerCapture(last.id); } catch { /* 略過 */ }
+      if (!moved) return;
+      el.style.removeProperty("translate");
+      el.classList.remove("drag");
+      if (commit) {
+        const y = Math.round(last.dest);
+        placeY(y);
+        try { localStorage.setItem(KEY, String(y)); } catch { /* 略過 */ }
+      } else placeY(readY());
+      setTimeout(() => { if (!d) moved = false; }, 0);
+    }
+    cancelDrag = () => finish(null, false);
+    el.addEventListener("pointerup", e => finish(e, true));
+    el.addEventListener("pointercancel", e => finish(e, false));
+    el.addEventListener("lostpointercapture", e => finish(e, false));
+    window.addEventListener("blur", cancelDrag);
     el.addEventListener("click", (e) => {
       if (moved) { e.preventDefault(); e.stopPropagation(); return; }
       if (e.target.closest(".end")) { hangup(); return; }
       if (e.target.closest(".go")) open();
     }, true);
-    window.addEventListener("resize", () => placeY(el.getBoundingClientRect().top));
+    window.addEventListener("resize", () => { cancelDrag(); placeY(readY()); });
     return el;
   }
   function readY() { try { const v = Number(localStorage.getItem(KEY)); return Number.isFinite(v) && v > 0 ? v : null; } catch { return null; } }
+  const maxY = () => Math.max(60, window.innerHeight - 60 - 24);
   function placeY(y) {
     if (!el) return;
     if (y == null) { el.style.top = ""; return; }
-    const max = Math.max(60, window.innerHeight - 60 - 24);
+    const max = maxY();
     el.style.top = Math.max(8, Math.min(max, y)) + "px";
   }
 
   function paint() {
-    if (!cur || cur.status !== "active") { if (el) el.hidden = true; clearInterval(tickT); tickT = 0; return; }
+    if (!cur || cur.status !== "active") {
+      clock();
+      if (el && !el.hidden) {
+        el.hidden = true;
+        el.querySelector(".tx b").textContent = el.querySelector(".tx small").textContent = "";
+        el.querySelector(".go").removeAttribute("aria-label");
+        el.querySelector(".end").removeAttribute("aria-label");
+        el.querySelector(".av").removeAttribute("src");
+      }
+      return;
+    }
     build();
     const nm = cur.name || "TA", av = el.querySelector(".av");
     if (cur.avatar) { if (av.tagName !== "IMG" || av.getAttribute("src") !== cur.avatar) { const im = document.createElement("img"); im.className = "av"; im.alt = ""; im.src = cur.avatar; av.replaceWith(im); } }
-    else { if (av.tagName === "IMG") { const sp = document.createElement("span"); sp.className = "av"; sp.setAttribute("aria-hidden", "true"); av.replaceWith(sp); } el.querySelector(".av").textContent = Array.from(nm)[0] || ""; }
-    el.querySelector(".tx b").textContent = nm;
-    el.querySelector(".tx small").textContent = cur.last ? (cur.lastWho === "user" ? "你：" : "") + cur.last : "通話中";
+    else { if (av.tagName === "IMG") { const sp = document.createElement("span"); sp.className = "av"; sp.setAttribute("aria-hidden", "true"); av.replaceWith(sp); } write(".av", Array.from(nm)[0] || ""); }
+    write(".tx b", nm);
+    write(".tx small", cur.last ? (cur.lastWho === "user" ? "你：" : "") + cur.last : "通話中");
+    label(".go", "和 " + nm + " 通話中，" + (cur.last ? "剛說：" + cur.last + "。" : "") + "點一下回到通話");
+    label(".end", "掛斷和 " + nm + " 的電話");
+    if (el.hidden) el.hidden = false;
+    clock();
+  }
+  function write(selector, value) {
+    const target = el.querySelector(selector);
+    if (target.textContent !== value) target.textContent = value;
+  }
+  function label(selector, value) {
+    const target = el.querySelector(selector);
+    if (target.getAttribute("aria-label") !== value) target.setAttribute("aria-label", value);
+  }
+  function tick() {
+    if (el && cur) write(".tm span", cur.startedAt ? mmss((Date.now() - cur.startedAt) / 1000) : "00:00");
+  }
+
+  // The pill mirrors the ongoing call. Pausing a view must never stop
+  // the audio service or send a hang-up. Keep one timer and one read.
+  function paused() { return retired || suspended || document.hidden; }
+  function clock() {
+    const show = !paused() && cur?.status === "active" && html.classList.contains("wos-on");
+    if (!show) {
+      clearInterval(tickT);
+      tickT = 0;
+      cancelDrag();
+      return;
+    }
     tick();
-    el.querySelector(".go").setAttribute("aria-label", "和 " + nm + " 通話中，" + (cur.last ? "剛說：" + cur.last + "。" : "") + "點一下回到通話");
-    el.querySelector(".end").setAttribute("aria-label", "掛斷和 " + nm + " 的電話");
-    el.hidden = false;
     if (!tickT) tickT = setInterval(tick, 1000);
   }
-  function tick() { if (el && cur && cur.startedAt) el.querySelector(".tm span").textContent = mmss((Date.now() - cur.startedAt) / 1000); }
-
-  async function charOf(id) {
-    if (!id) return null;
-    if (chars[id]) return chars[id];
-    try { const r = await window.fetch("/api/characters/" + encodeURIComponent(id), { cache: "no-store" }); if (r.ok) { const c = await r.json(); chars[id] = { name: String(c.name || ""), avatar: typeof c.avatar === "string" ? c.avatar : "" }; } } catch { /* 下次再問 */ }
-    return chars[id] || null;
+  function stopRead() {
+    clearTimeout(pollT);
+    pollT = 0;
+    const old = reading;
+    reading = null;
+    if (old) { clearTimeout(old.timeout); old.abort?.abort(); }
+  }
+  function routeId() {
+    const match = CALL_RE.exec(location.hash);
+    if (!match) return "";
+    try { return decodeURIComponent(match[1]); } catch { return match[1]; }
   }
   function drop() {
     const was = cur;
-    cur = null; clearTimeout(pollT); pollT = 0; paint();
+    stopRead();
+    cur = null;
+    paint();
     const O = OS();
-    // 通話畫面還藏在後面（網址還是那一通）：帶它回首頁，免得之後又被打開
-    if (was && O && !O.legacy && O.legacyHome && location.hash.indexOf(was.id) >= 0) O.legacyHome();
+    if (was && !retired && O && !O.legacy && O.legacyHome && routeId() === was.id) O.legacyHome();
+  }
+  function schedule() {
+    if (cur && !paused() && !pollT && !reading) pollT = setTimeout(poll, 1500);
   }
   async function poll() {
-    clearTimeout(pollT); pollT = 0;
-    if (!cur) return;
-    const id = cur.id;
+    clearTimeout(pollT);
+    pollT = 0;
+    if (!cur || paused() || reading) return;
+    const call = cur;
+    const job = reading = { abort: window.AbortController ? new AbortController() : null };
+    // Some in-app API transports finish even after abort. Keep the identity
+    // check after every await, including when the same call ID is re-opened.
+    job.timeout = setTimeout(() => {
+      if (job !== reading) return;
+      stopRead();
+      schedule();
+    }, 8000);
+    const options = { cache: "no-store", signal: job.abort?.signal };
     try {
-      const r = await window.fetch("/api/calls/" + encodeURIComponent(id), { cache: "no-store" });
-      if (!cur || cur.id !== id) return;
+      const r = await window.fetch("/api/calls/" + encodeURIComponent(call.id), options);
+      if (reading !== job) return;
       if (r.status === 404) { drop(); return; }
-      if (r.ok) {
-        const c = await r.json();
-        if (!cur || cur.id !== id) return;
-        cur.status = String(c.status || "");
-        if (cur.status !== "active" && cur.status !== "ringing") { drop(); return; }
-        cur.characterId = c.characterId || cur.characterId;
-        cur.startedAt = Number(c.startedAt) || cur.startedAt || 0;
-        const tr = Array.isArray(c.transcript) ? c.transcript : [];
-        for (let i = tr.length - 1; i >= 0; i--) { const t = said(tr[i] && tr[i].text); if (t) { cur.last = t; cur.lastWho = tr[i].who; break; } }
-        const ch = await charOf(cur.characterId);
-        if (!cur || cur.id !== id) return;
-        if (ch) { cur.name = ch.name; cur.avatar = ch.avatar; }
+      if (!r.ok) return;
+      const c = await r.json();
+      if (reading !== job) return;
+      call.status = String(c.status || "");
+      if (call.status !== "active" && call.status !== "ringing") { drop(); return; }
+      if (c.characterId && c.characterId !== call.characterId) {
+        call.characterId = c.characterId;
+        call.name = call.avatar = "";
+        call.profile = false;
+      }
+      call.startedAt = Number(c.startedAt) || call.startedAt || 0;
+      const tr = Array.isArray(c.transcript) ? c.transcript : [];
+      for (let i = tr.length - 1; i >= 0; i--) {
+        const t = said(tr[i]?.text);
+        if (t) { call.last = t; call.lastWho = tr[i].who; break; }
+      }
+      paint();
+      if (call.characterId && !call.profile) {
+        const res = await window.fetch("/api/characters/" + encodeURIComponent(call.characterId), options);
+        if (reading !== job || !res.ok) return;
+        const ch = await res.json();
+        if (reading !== job) return;
+        call.name = String(ch.name || "");
+        call.avatar = typeof ch.avatar === "string" ? ch.avatar : "";
+        call.profile = true;
+        paint();
       }
     } catch { /* 下次再問 */ }
-    paint();
-    if (cur) pollT = setTimeout(poll, 1500);
+    finally {
+      if (job === reading) {
+        clearTimeout(job.timeout);
+        reading = null;
+        schedule();
+      }
+    }
   }
   function track(id) {
     id = String(id || "");
-    if (!id) return;
-    if (cur && cur.id === id) { if (!pollT) poll(); return; }
-    cur = { id, characterId: "", status: "", startedAt: 0, name: "", avatar: "", last: "", lastWho: "" };
-    poll();
+    if (!id || retired) return;
+    if (cur?.id !== id) {
+      stopRead();
+      cur = { id, characterId: "", status: "", startedAt: 0, name: "", avatar: "", last: "", lastWho: "" };
+      paint();
+    }
+    if (!pollT && !reading) poll();
   }
   function watch() {
-    const m = CALL_RE.exec(location.hash);
-    if (m) { let id = m[1]; try { id = decodeURIComponent(id); } catch { /* 原樣 */ } if (cur) cur.away = false; track(id); return; }
-    // 網址離開了通話（多半是在通話畫面按了掛斷）：馬上問一次，不等下一輪
+    if (retired) return;
+    const id = routeId();
+    if (id) { track(id); if (cur) cur.away = false; return; }
+    // 退出通話時立即確認，不疊加第二個在途讀取。
     if (cur && !cur.away) { cur.away = true; poll(); }
+  }
+  function resume() {
+    if (paused()) { stopRead(); clock(); return; }
+    watch();
+    if (cur && !pollT && !reading) poll();
+    clock();
   }
 
   function open() { const O = OS(); if (cur && O) O.openApp("#/call/" + encodeURIComponent(cur.id)); }
@@ -160,7 +277,7 @@ html:not(.wos-on) #wos-callpill,html.wos-dreaming #wos-callpill{display:none}
     const id = cur.id;
     try { navigator.vibrate && navigator.vibrate(12); } catch { /* 略過 */ }
     // 通話畫面還在後面：按它自己的掛斷（麥克風、聲音、鈴聲它會收好）；不在了才直接跟後端說結束
-    const b = location.hash.indexOf(id) >= 0 ? [...document.querySelectorAll("#root .call button")].find((x) => /掛斷/.test(x.textContent || "")) : null;
+    const b = routeId() === id ? [...document.querySelectorAll("#root .call button")].find((x) => /掛斷/.test(x.textContent || "")) : null;
     if (b) b.click();
     else window.fetch("/api/calls/" + encodeURIComponent(id) + "/end", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
     drop();
@@ -168,16 +285,19 @@ html:not(.wos-on) #wos-callpill,html.wos-dreaming #wos-callpill{display:none}
     if (O && O.toast) O.toast("電話掛斷了");
   }
 
-  window.addEventListener("hashchange", watch);
-  window.addEventListener("popstate", watch);
-  setInterval(watch, 1200);
+  for (const event of ["hashchange", "popstate", "wos:call-route"]) window.addEventListener(event, watch);
+  window.addEventListener("wos:shell-visible", () => queueMicrotask(clock));
+  window.addEventListener("pagehide", () => { suspended = true; resume(); });
+  window.addEventListener("pageshow", () => { suspended = false; resume(); });
+  document.addEventListener("visibilitychange", resume);
+  document.addEventListener("yw:owner-leaving", () => { retired = true; drop(); });
   watch();
 
   window.WarmthCallPill = Object.freeze({
     /** 現在接通中的那一通：{ id, characterId, status, startedAt, name, last }；沒有就是 null */
     current: () => (cur && cur.status === "active" ? { id: cur.id, characterId: cur.characterId, status: cur.status, startedAt: cur.startedAt, name: cur.name, last: cur.last } : null),
     /** 浮窗現在看不看得到（通話中，而且人不在通話畫面） */
-    get visible() { return !!(el && !el.hidden && html.classList.contains("wos-on")); },
+    get visible() { return !!(!paused() && el && !el.hidden && html.classList.contains("wos-on")); },
     open, hangup, track,
   });
 })();
