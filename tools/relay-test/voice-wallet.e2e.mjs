@@ -231,6 +231,7 @@ try {
   }
   await list.evaluate(el=>{el.scrollTop=el.scrollHeight});
   assert.ok(await list.evaluate(el=>el.scrollTop>0 && el.lastElementChild.getBoundingClientRect().bottom<=el.getBoundingClientRect().bottom+1));
+  const beforeReceipt=walletCalls;
   const split=await page.evaluate(async()=>{
     const first=YWOfficial.wallet(40);
     const same=YWOfficial.wallet(1);
@@ -241,9 +242,22 @@ try {
     return [same===first,current!==first,shared===current,states.every(s=>s.coins===4750)];
   });
   assert.deepEqual(split,[true,true,true,true]);
+  // The paid event also starts a 200-row statement refresh. This can
+  // outlive both 40-row queries. Wait for its actual render, otherwise
+  // the following read may correctly join it and never open the gate.
+  await store.locator('#sttxl:not([aria-busy]) .st-li.tx').first().waitFor();
+  assert.equal(await list.locator('.st-li.tx').count(),7);
+  assert.equal(walletCalls-beforeReceipt,2,'one statement before and one after the receipt');
   bodyGate={started:Promise.withResolvers(),done:Promise.withResolvers()};
   const late=page.evaluate(()=>YWOfficial.wallet(200).then(()=>'leak',e=>e.message));
-  await bodyGate.started.promise;
+  let deadline;
+  try {
+    await Promise.race([
+      bodyGate.started.promise,
+      late.then(()=>{ throw Error('Expected a fresh statement request'); }),
+      new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('Missing statement response headers')),8000);})
+    ]);
+  } finally { clearTimeout(deadline); }
   await page.evaluate(()=>login('other-account','other-token'));
   bodyGate.done.resolve();
   assert.match(await late,/帳號已變更/);

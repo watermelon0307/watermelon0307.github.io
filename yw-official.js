@@ -388,13 +388,13 @@
     if (j == null && r.status!==204) throw new Error('後端未傳回完整資料，請稍後核對。');
     return j;
   }
-  const walletReads = new Map();
+  let walletReads = new Map();
   let walletRevision = 0;
   // A read started before a receipt must never service a new query.
   // Leave the original promise to its caller, which guards its own view.
   function newWalletRevision() {
     ++walletRevision;
-    walletReads.clear();
+    walletReads = new Map();
   }
   for (const event of ['yw-len-paid','yw-official-settlement-pending','yw-official-wallet-updated'])
     window.addEventListener(event, newWalletRevision);
@@ -530,32 +530,44 @@
     const old=walletReads.get(limit);
     if (old && old.owner===owner) return old.request;
     const revision = walletRevision;
-    // The smaller view only needs the newest transactions. Reuse a
-    // statement already in flight without exposing the rest of its rows.
-    const full = walletReads.get(200);
-    if (limit < 200 && full && full.owner === owner) {
-      const request = full.request.then(w => ({ ...w, tx: w.tx.slice(0,limit) })).finally(() => {
-        if (walletReads.get(limit)?.request === request) walletReads.delete(limit);
-      });
-      walletReads.set(limit, { owner, request });
-      return request;
-    }
-    const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),20000);
-    const request=api('/wallet?limit='+limit,{signal:controller.signal}).then(w=>{
-      if (owner!==checkAccount() || !ownsPage()) throw new Error('帳號已變更，請重新查詢。');
-      if (!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))
-        throw new Error('錢包資料不完整，請稍後重新核對。');
-      if (revision === walletRevision) shareNeed(w.welcome);
-      return w;
-    }).catch(error=>{
-      if (controller.signal.aborted) throw new Error('核對錢包逾時，請稍後重試。');
-      throw error;
+    // One microtask lets a statement requested by the same receipt
+    // serve its smaller balance views even if they were requested first.
+    // Each receipt owns a separate batch. Larger reads never depend on
+    // smaller ones, and no view receives more rows than it requested.
+    const batch = walletReads;
+    const request = Promise.resolve().then(async () => {
+      const verify = () => {
+        if (!ownsPage() || owner!==checkAccount()) throw new Error('帳號已變更，請重新查詢。');
+      };
+      verify();
+      let covering, size=limit;
+      for (const [count,entry] of batch) if (count>size && entry.owner===owner) {
+        covering=entry.request;
+        size=count;
+      }
+      if (covering) {
+        const w=await covering;
+        verify();
+        return { ...w, tx:w.tx.slice(0,limit) };
+      }
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),20000);
+      try {
+        const w=await api('/wallet?limit='+limit,{signal:controller.signal});
+        verify();
+        if (controller.signal.aborted) throw new Error();
+        if (!Number.isSafeInteger(w?.coins) || w.coins<0 || !Array.isArray(w.tx))
+          throw new Error('錢包資料不完整，請稍後重新核對。');
+        if (revision===walletRevision) shareNeed(w.welcome);
+        return w.tx.length>limit ? { ...w, tx:w.tx.slice(0,limit) } : w;
+      } catch(error) {
+        if (controller.signal.aborted) throw new Error('核對錢包逾時，請稍後重試。');
+        throw error;
+      } finally { clearTimeout(timer); }
     }).finally(()=>{
-      clearTimeout(timer);
-      if (walletReads.get(limit)?.request===request) walletReads.delete(limit);
+      if (batch.get(limit)?.request===request) batch.delete(limit);
     });
-    walletReads.set(limit,{owner,request});
+    batch.set(limit,{owner,request});
     return request;
   }
   // 這台裝置的代碼（和雲端存檔共用 warmth.cloud.dev，所有身分、所有帳號共用）：新人禮、每日任務領取時帶上，

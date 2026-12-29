@@ -35,7 +35,7 @@ const env=vm.createContext({
     const route=new URL(input.url).pathname.split('/llm')[1]
     if(['/wallet','/tasks/claim','/code','/spend'].includes(route)){
       assert.equal(input.method,route==='/wallet'?'GET':'POST')
-      const entry={...deferred(),route,body:input.method==='POST'?input.json():null}
+      const entry={...deferred(),route,limit:new URL(input.url).searchParams.get("limit"),body:input.method==='POST'?input.json():null}
       wallet.push(entry)
       return entry.promise
     }
@@ -235,3 +235,33 @@ assert.equal((await switched).coins,125)
 assert.equal(receipts.at(-1).coins,125)
 assert.ok(![...timers.values()].some(item=>item.ms===30000))
 console.log('PASS one client request, explicit retry retains confirmation, new account gets a new reference')
+
+// Requests in ascending order share the one largest in-flight statement.
+// No transaction may move across an account or a receipt boundary.
+const start=wallet.length
+const views=Array.from({length:161},(_,i)=>api.wallet(40+i))
+const finishBatch=await entry('/wallet',start)
+assert.equal(wallet[start].limit,'200')
+finishBatch(ledger(850))
+assert.deepEqual((await Promise.all(views)).map(w=>w.tx.length),views.map((_,i)=>i+40))
+const pending40=api.wallet(40)
+events.dispatchEvent(new CustomEvent('yw-len-paid',{detail:{coins:770,rc:80}}))
+const pending50=api.wallet(50)
+const pending100=api.wallet(100)
+await tick()
+assert.deepEqual(wallet.slice(start+1).map(w=>w.limit),['40','100'])
+wallet[start+2].finish(Response.json(ledger(770)))
+wallet[start+1].finish(Response.json(ledger(850)))
+assert.deepEqual((await Promise.all([pending40,pending50,pending100])).map(w=>[w.coins,w.tx.length]),[[850,40],[770,50],[770,100]])
+const cancelled=api.wallet(80).catch(e=>e.message)
+account='fifth'
+assert.match(await cancelled,/帳號已變更/)
+assert.equal(wallet.length,start+3)
+const delayed=[api.wallet(80),api.wallet(120)].map(p=>p.catch(e=>e.message))
+const atLimit=await entry('/wallet',start+3)
+const deadline=[...timers.values()].find(t=>t.ms===20000)
+deadline.f()
+atLimit(ledger(1))
+for (const msg of await Promise.all(delayed)) assert.match(msg,/逾時/)
+assert.ok(![...timers.values()].some(item=>item.ms===20000))
+console.log('PASS 161 mixed readers, receipt boundary, account switch and late body')
