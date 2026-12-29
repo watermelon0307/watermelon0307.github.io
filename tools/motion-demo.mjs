@@ -70,8 +70,9 @@ const html=page
     ${tokens}
     html,body{height:100%;margin:0;overflow:hidden}
     #motion #back,.temporary #motion .status{display:none}
-    #motion button{transition:scale var(--wm-press) var(--wm-ease)}
-    html:not([data-motion-still]) #motion button:active{scale:.965}
+    /* As in bridge.js, drag surfaces own their transform during a gesture. */
+    #motion button:not([data-no-press],[data-no-press] *){transition:scale var(--wm-press) var(--wm-ease)}
+    html:not([data-motion-still]) #motion button:not([data-no-press],[data-no-press] *):active{scale:.965}
     #demo-toast{position:fixed;bottom:24px;left:50%;translate:-50% 0;width:max-content;max-width:82%;background:var(--wk-ink);color:var(--wk-bg1);padding:12px 18px;border-radius:16px;font:14px/1.5 system-ui;z-index:10}
     ${inline}
   </style>`)

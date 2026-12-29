@@ -142,7 +142,11 @@ try {
   const r=await folder.boundingBox(),cx=r.x+r.width/2,cy=r.y+r.height/2;
   await page.mouse.move(cx,cy);await page.mouse.down();
   await page.mouse.move(cx+85,cy,{steps:6});
-  assert.ok(Math.abs((await folder.boundingBox()).x+(await folder.boundingBox()).width/2-cx-85)<1.5);
+  // Sample center and scale from the same frame. A generic press transition
+  // must not lag behind the scale driven by the finger.
+  const folderPose=await folder.boundingBox();
+  assert.ok(Math.abs(folderPose.x+folderPose.width/2-cx-85)<1.5);
+  assert.ok(Math.abs(folderPose.width-(r.width-.08*85))<1,JSON.stringify({r,folderPose}));
   await page.mouse.move(cx+5,cy,{steps:6});await page.mouse.up();
   await folder.evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   assert.ok(Math.abs((await folder.boundingBox()).x-r.x)<1);
