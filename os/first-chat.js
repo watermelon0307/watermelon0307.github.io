@@ -43,16 +43,19 @@
     let bubble = null, lastHeight = 0, offPrefs, offOwner;
     let pin = true, from = null, move = null, exampleRun = false;
     let announcement = '', protect = 0, focused = false, synced = false;
+    let localReplay = false;
     const redraw = () => { if (!dead) view.setState({ tick: ++tick }); };
     const busy = () => stage === 'typing' || stage === 'writing';
     const fresh = () => ({ version: script.version, attempt: newRun(), done: 0 });
+    // null is an empty or malformed record. undefined means we can't safely
+    // replace what's there (an I/O error or a script newer than this page).
     function read() {
+      let raw;
+      try { raw = localStorage.getItem(KEY); }
+      catch { return undefined; }
       try {
-        const obj = JSON.parse(localStorage.getItem(KEY) || 'null');
-        if (obj && Number.isInteger(obj.version) && obj.version > script.version) {
-          notice = true;
-          return null; // A cached, older client must not overwrite a newer script.
-        }
+        const obj = JSON.parse(raw || 'null');
+        if (obj && Number.isInteger(obj.version) && obj.version > script.version) return undefined;
         if (!obj || !Number.isInteger(obj.version) || obj.version < 0 ||
             typeof obj.attempt !== 'string' || !/^[a-z0-9]{1,12}$/.test(obj.attempt) ||
             !Number.isInteger(obj.done) || obj.done < 0 || obj.done > length) return null;
@@ -65,8 +68,7 @@
         }
         return obj;
       } catch {
-        // Bad JSON may be replaced on the next send. A disabled store
-        // still permits the whole tutorial in this window.
+        // An incomplete JSON record can be repaired locally.
         return null;
       }
     }
@@ -83,15 +85,16 @@
     }
     function save(skipped = false, reset = false) {
       if (dead || window.WOS?.isCurrentProfile?.() === false) return;
+      if (reset) localReplay = true;
       const other = read();
-      if (notice && !other) return;
+      if (other === undefined) { notice = true; return; }
       if (!reset && other && (!synced || attempt !== other.attempt ||
           accepted(other) > progress() || other.done > done)) {
         // A delayed storage event must not be needed to protect the newer
         // checkpoint, including a replay that began while we were hidden.
         // If a replay could not be saved, keep the new session usable in
         // memory without erasing or restoring its previous checkpoint.
-        if (notice) return;
+        if (localReplay) return;
         if (!exiting) followRecord(other);
         return false;
       }
@@ -100,8 +103,9 @@
       try {
         const encoded = JSON.stringify(record);
         localStorage.setItem(KEY, encoded);
-        if (localStorage.getItem(KEY) !== encoded) notice = true;
+        if (localStorage.getItem(KEY) !== encoded) { notice = true; return; }
         synced = true;
+        localReplay = notice = false;
       } catch { notice = true; }
     }
     function stopMotion() {
@@ -117,7 +121,7 @@
       if (e.key === 'warmth.cores.v1') { preference(); return; }
       if (e.key !== KEY || dead || exiting) return;
       const other = read();
-      if (!other && notice) { redraw(); return; }
+      if (other === undefined) { notice = true; redraw(); return; }
       if (other && other.attempt === attempt && (other.done < done ||
           accepted(other) < progress() || (other.done === done && !!other.pending === busy()))) return;
       followRecord(other);
@@ -128,6 +132,7 @@
       if (restarting) { cancelDemo(); exampleRun = false; protect = 0; pin = true; }
       adopt(other || fresh());
       synced = !!other;
+      localReplay = notice = false;
       announcement = '';
       redraw();
     }

@@ -550,8 +550,74 @@ async function overlap(){
     console.log('PASS a late animation preserves the next pending send across offline exit and reload')
   }finally{await ctx.close()}
 }
+// A failed read doesn't mean this account has an empty checkpoint.
+// A transient write error should not disable later saves for this lesson.
+async function recovery(){
+  const {ctx,p,errors,requests}=await boot(390,844,'zh-Hant',true,true)
+  const ui=intro.locales['zh-Hant']
+  try{
+    await at(p,ui,0)
+    const saved={...await checkpoint(p),done:4,last:intro.ids[3]}
+    await p.evaluate(([key,obj])=>localStorage.setItem(key,JSON.stringify(obj)),[KEY,saved])
+    await p.addInitScript(key=>{
+      const get=Storage.prototype.getItem, set=Storage.prototype.setItem
+      const fault=window.learnIO={read:true,write:false,calls:0}
+      Storage.prototype.getItem=function(k){
+        if(fault.read && k===key)throw new DOMException('Temporary interruption','SecurityError')
+        return get.apply(this,arguments)
+      }
+      Storage.prototype.setItem=function(k){
+        if(k===key){
+          ++fault.calls
+          if(fault.write)throw new DOMException('Quota full','QuotaExceededError')
+        }
+        return set.apply(this,arguments)
+      }
+    },KEY)
+    await p.reload()
+    await at(p,ui,0)
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,1)
+    assert.equal(await p.evaluate(()=>learnIO.calls),0,'An unreadable lesson checkpoint is not a blank account')
+    await p.locator('.fc-notice').waitFor()
+    await p.evaluate(()=>{learnIO.read=false})
+    assert.deepEqual(await checkpoint(p),saved)
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,4)
+    assert.deepEqual(await checkpoint(p),saved)
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+    await p.evaluate(key=>localStorage.removeItem(key),KEY)
+    await p.reload()
+    await at(p,ui,0)
+    await ctx.setOffline(true)
+    await p.evaluate(()=>{learnIO.read=false;learnIO.write=true})
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,1)
+    await p.locator('.fc-notice').waitFor()
+    assert.equal(await checkpoint(p),null)
+    await p.evaluate(()=>{learnIO.write=false})
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,2)
+    assert.equal((await checkpoint(p))?.done,2,'A successful write recovers offline progress')
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+    await p.evaluate(()=>{learnIO.write=true})
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,3)
+    await p.locator('.fc-notice').waitFor()
+    assert.equal((await checkpoint(p)).done,2)
+    await p.evaluate(()=>{learnIO.write=false})
+    await p.locator('#draft').press('Enter')
+    await at(p,ui,4)
+    await p.locator('.fc-notice').waitFor({state:'hidden'})
+    assert.equal((await checkpoint(p)).done,4)
+    assert.deepEqual(errors,[])
+    assert.equal(requests.filter(([method])=>method!=='GET').length,0)
+    console.log('PASS unreadable checkpoints protected, in-memory sends resaved after quota recovery')
+  }finally{await ctx.close()}
+}
 try{
   const mode=process.env.FIRST_MODE
+  if(!mode||mode==='recovery')await recovery()
   if(!mode||mode==='overlap'||mode==='peers')await overlap()
   if(mode==='motion')await motion()
   if(mode==='peers')await peers()
