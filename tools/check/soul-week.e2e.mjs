@@ -93,7 +93,32 @@ await withAngel(async (page,base)=>{
   assert.doesNotMatch(await week.innerText(),/PRIVATE/);
   assert.equal(await week.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   const before=await week.elementHandle();
+  // A redundant notification still checks its authorized view but must
+  // leave the open disclosure and its DOM untouched.
+  await before.evaluate(()=>{
+    const read=WOS.api;
+    window.soulRead=new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>{WOS.api=read;reject(Error('missing soul read'));},5000);
+      WOS.api=async function(path,...options){
+        const data=await read.call(this,path,...options);
+        if (path.includes('/east/life?view=soul')) {
+          WOS.api=read;
+          clearTimeout(timer);
+          setTimeout(resolve,0);
+        }
+        return data;
+      };
+    });
+  });
   await page.evaluate(()=>YWVecMemApp.bus.publish({type:'refresh',scope:'soul:east'}));
+  assert.ok(await before.evaluate(async el=>{await window.soulRead;return el.isConnected && el.open;}));
+  // Advance a real half hour in the scheduler. The new readings must
+  // replace the previous snapshot while the same disclosure stays open.
+  assert.ok(await page.evaluate(now=>{
+    const e=YWVecMemApp;
+    e.now=()=>new Date(now);
+    return weekStep.ywSoulStep(e,'east',now);
+  },data.now+18e5));
   await before.evaluate(el=>new Promise((resolve,reject)=>{
     if (!el.isConnected) return resolve();
     const obs=new MutationObserver(()=>{
