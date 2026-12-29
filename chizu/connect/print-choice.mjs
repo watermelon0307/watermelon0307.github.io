@@ -5,13 +5,13 @@ import {canReadHere} from './photo-text.mjs';
 import {printAccess} from './print-access.mjs';
 
 // 已能用裝置、瀏覽器或可攜版讀取時，直接顯示原本的操作。
-export function PrintChoice({manage=false,children,disabled=false}){
+export function PrintChoice({manage=false,children,disabled=false,unsupported=null}){
   if(canReadHere())return manage?null:children;
-  if(!globalThis.Worker||!globalThis.WebAssembly||!navigator.serviceWorker)return null;
-  return html`<${OptionalReader} manage=${manage} disabled=${disabled}>${children}</${OptionalReader}>`;
+  if(!globalThis.Worker||!globalThis.WebAssembly||!navigator.serviceWorker)return unsupported;
+  return html`<${OptionalReader} manage=${manage} disabled=${disabled} unsupported=${unsupported}>${children}</${OptionalReader}>`;
 }
 
-function OptionalReader({manage,disabled,children}){
+function OptionalReader({manage,disabled,children,unsupported}){
   const [info,set]=useState(null),[problem,warn]=useState('');
   const request=useRef(null);
   useEffect(()=>{
@@ -37,7 +37,7 @@ function OptionalReader({manage,disabled,children}){
     };
   },[]);
   if(!info||info.state==='unsupported')return !manage&&offline.value?.state==='installing'
-    ?html`<small class="cz-dim" role="status">離線準備完成後，可下載裝置讀字。</small>`:null;
+    ?html`<small class="cz-dim" role="status">離線準備完成後，可下載裝置讀字。</small>`:info?unsupported:null;
   const ready=info.state==='ready',pending=info.state==='installing';
   if(ready&&!manage)return children;
   const change=async action=>{

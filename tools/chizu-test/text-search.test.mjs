@@ -53,6 +53,22 @@ test('標題與標籤比內文重要；一樣相關時新的排前面', () => {
   assert.deepEqual(ids(same, '讀書'), ['new', 'old']);
 });
 
+test('引號與排除詞共用逐字折疊，不能跨欄或跳過字，保留重疊開頭與長句', () => {
+  const long = '時間表'.repeat(16) + '終點';
+  const ix = build([
+    { id: 't', title: '請確認負面想像', tags: ['每週會議'], text: 'ＡＡＡＢ！星星星球🧀' + long },
+    { id: 's', title: '負面', tags: ['想像'], text: '負面想，面想像，每週 會議，星星的星球' },
+    { id: 'e', title: '🧀', text: '空白' }
+  ]);
+  for (const term of ['负面想像', '每周會議', 'aaab!', '星星星球', '星球🧀', long, '！']) {
+    assert.deepEqual(ids(ix, '"' + term + '"'), ['t'], term);
+  }
+  assert.deepEqual(ids(ix, '-"負面想像"').sort(), ['e', 's']);
+  assert.deepEqual(ids(ix, '"🧀"').sort(), ['e', 't']);
+  ix.add('t', { title: '負面想' });
+  assert.deepEqual(ids(ix, '"負面想像"'), []);
+});
+
 test('語法：引號完全比對、減號排除、標籤、種類、日期前後，可以混用', () => {
   const ix = build(NOTES);
   assert.deepEqual(ids(ix, '"牛肉麵"'), ['noodle']);
@@ -339,4 +355,40 @@ test('大量增加內文時，重複字、同槽異字、獨字和表情符號�
   ix.add(84, { text: '。' });
   assert.deepEqual(ids(ix, '獨特標籤'), [85]);
   assert.deepEqual(ids(SearchIndex.from(ix.toJSON()), '獨特標籤'), [85]);
+});
+
+test('長筆記局部改寫與逐篇重建一致，包括詞頻封頂、同名標籤、數字和中日韓文末尾', () => {
+  const lines = Array.from({length:52},(_,i)=>'會議第 '+i+' 節。重要事項 C++ 1,200。');
+  const doc = { id:'memo', title:'Invoice 物品', tags:['ear','house'], text:lines.join('\n') };
+  const docs = [{id:'first',text:'今天買了牛奶 C#'},doc,{id:'last',text:'單價 42 元'}];
+  let ix = build(docs);
+  function same() {
+    const fresh = build(docs);
+    for (const key of ['post','heads','vocab','total']) assert.deepEqual(ix[key],fresh[key],key);
+    for (const q of ['會議','物品','milk','1200','單價','Invoice','學','お茶','배송'])
+      assert.deepEqual(ix.search(q,{now:NOW}),fresh.search(q,{now:NOW}),q);
+  }
+  for (const [i,line] of [
+    [22,'會議第 22 節。耳機 ear 1,200 C#。'],
+    [0,'發票單號 Invoice 12-04-25 放在 house 抽屜。'],
+    [27,'取件。下午去買お茶與牛奶 배송'],
+    [51,'明天重新買 milk。'],
+    [1,''], [22,'會議第 22 節。重要事項 C++ 1,200。'], [0,'只剩標題和標籤']
+  ]) {
+    lines[i]=line;
+    doc.text=lines.join('\n');
+    ix.add(doc.id,doc);
+    same();
+    if (i===27) ix=SearchIndex.from(ix.toJSON());
+  }
+  for (const [title,tags,tail] of [
+    ['發票',[], ' t #tag 21,423.20 元'],
+    ['單價',['milk'],' 出門便條 milk 500'],
+    ['單價',['milk'],''],
+    ['單價',['milk'],' 42+41=83']
+  ]) {
+    Object.assign(doc,{title,tags,text:lines.join('\n')+tail});
+    ix.add(doc.id,doc);
+    same();
+  }
 });

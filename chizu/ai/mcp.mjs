@@ -21,7 +21,9 @@ const abort=(id,name)=>{
   for(const [ctl,k] of pending)if((!id||id===k.id)&&(!name||name===k.name))ctl.abort();
 };
 
+const offline = () => globalThis.navigator?.onLine === false;
 function unavailable(){
+  if(offline())return '目前離線，MCP 工具已暫停。';
   if(localOnly())return '純本機模式已暫停 MCP 連線。';
   if(W?.stopped?.())return '餘溫已停止 MCP，或帳號已切換。';
   return '';
@@ -45,6 +47,8 @@ async function initialize(){
     W=window.WMCP;
     effect(()=>{localOnly();settings.get(DISABLED);untracked(syncTools);});
     window.addEventListener('focus',syncTools);
+    window.addEventListener('offline',syncTools);
+    window.addEventListener('online',syncTools);
     window.addEventListener('storage',e=>{if(!e.key||/warmth\.connect\.(servers|perms)|mcp-stopped|yowen_(supabase_auth|session)/.test(e.key))syncTools();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncTools();});
     return W;
@@ -57,6 +61,7 @@ async function initialize(){
 }
 export async function mcp(){
   if(W)return W;
+  if(offline())throw Error(unavailable());
   boot??=initialize().finally(()=>{boot=null;});
   return boot;
 }

@@ -1,60 +1,105 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
-import { writingTool } from './writing.mjs';
+import { writingTool, writingText, commandLines, scheduleLabel, itemText, alreadyDone } from './writing.mjs';
 import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz } from '../core/time.mjs';
 
 export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00', ...settings.peek('nl.prefs', {}) } });
-function commandLines(text) {
-  const s = String(text || '').trim();
-  // 「日記：」或「今天的筆記：」後的換行仍是原文，不能把第二行當成其他指令。
-  if (s.includes('\n') && /^[^\n：:]{0,18}(?:日記|手帳|筆記|日誌)(?:裡|上)?\s*[：:]/.test(s) && writingTool(s)) return [s];
-  return s.split(/\n+/).map(line => line.trim()).filter(Boolean);
-}
+export { commandLines };
+// 長清單由快速建立分批顯示。其他入口不得把整份清單當成一句話而只儲存第一行。
+export const MAX_LINES = 32;
 
 // 沒有可用的寫入工具時，明確拒絕，不讓私密文字落到模型或其他應用。
 export function blockedWriting(text) {
-  if (!/日記|手帳|筆記|日誌/.test(text)) return null;
   for (const line of commandLines(text)) {
-    const target = writingTool(line);
+    const target = writingTool(itemText(line));
     if (!target) continue;
     const tool = tools.get(target);
-    if (!tool || !isOn(tool.module)) return target === 'write_journal' ? '手帳' : '筆記';
+    if (!tool || !isOn(tool.module)) return target === 'write_journal' ? '手帳' : target === 'add_memo' ? '備忘錄' : '筆記';
   }
   return null;
 }
 
-export async function checkEntry(text) {
+// 對話中的明確指令清單先留在裝置上，由原訊息開啟逐項確認。
+export function directedList(text) {
+  if (!/[\n\r\u2028\u2029]/.test(text)) return false;
+  const lines = commandLines(text);
+  return lines.length > 1 && lines.some(l => scheduleLabel(l) || alreadyDone(l) || writingTool(itemText(l)));
+}
+
+// 私人查帳與存錢指令只帶原句進錢包。先排除清單與指定筆記的文字。
+export async function walletRequest(text) {
+  const s = text.trim();
+  if (!s || s.length > 180 || /[\r\n\u2028\u2029]/.test(s) || writingTool(itemText(s)) || scheduleLabel(s) || alreadyDone(s)) return;
+  const [{ savingsRequest }, { walletQuestion }] = await Promise.all([
+    import('../modules/ledger/wallet-request.mjs'), import('../modules/ledger/query-language.mjs')
+  ]);
+  const action = savingsRequest(s) ? 'saving' : walletQuestion(s) ? 'query' : null;
+  if (!action) return;
+  return isOn('ledger') ? { action } : { reason: '請先在應用中心開啟起司錢包。' };
+}
+
+export async function checkEntry(text, { grouped = false } = {}) {
   if (!/[0-9０-９十百千萬万一二三四五六七八九兩两]/.test(text)) return;
-  // 多行筆記的下一行可能剛好寫到付款，不能拆成另一筆交易。
-  if (text.includes('\n') && /(?:筆記|日記|日誌|手帳|備忘錄|手帐|日记|笔记)(?:裡|上)?\s*[：:]/.test(text)) return;
+  const lines = commandLines(text).map(itemText);
+  const protectedLine = line => alreadyDone(line) || writingTool(line) || scheduleLabel(line);
+  if (lines.every(protectedLine)) return;
   const guard = await import('../modules/ledger/entry-language.mjs').catch(() => null);
   if (!guard) return { waiting: true, reason: '收支辨識沒有載入，請稍後重試或指定工具。' };
-  const intents = text.split(/\n+/).filter(s => s.trim()).map(guard.entryIntent);
+  const intents = lines.map(line => protectedLine(line) ? '' : guard.entryIntent(line));
   if (!intents.some(Boolean)) return;
-  const stated = !guard.notAnEntry(text) && guard.splitTotal(text);
+  const stated = !lines.some(protectedLine) && !guard.notAnEntry(text) && guard.splitTotal(lines.join('\n'));
   const quick = quicks.get('ledger');
   if (!quick?.review || !isOn('ledger')) return { waiting: true, reason: '請先在應用中心開啟起司錢包。' };
   // 報出的合計要在同一張表核對，不能拆成另一個單筆新增動作。
   if (stated) return { at: quick.id, plans: [], review: quick.review, stated: true };
+  // 混合清單由分行入口隔開，不能用整段原文開啟錢包，也不能直接交給模型。
+  if (grouped && !intents.every(Boolean)) return { list: true };
   if (intents.includes('review')) {
     if (!intents.every(Boolean)) return { waiting: true, reason: '請把退款或轉帳與其他事項分開送出。' };
     return { at: quick.id, plans: [], review: quick.review };
   }
+  // 對話中的收支，以及其他入口的外語金額，由本人核對幣別。
+  if (intents.every(Boolean) && (grouped || lines.some(guard.international)))
+    return { at: quick.id, plans: [], review: quick.review, amounts: true };
 }
 
 // → [{ tool, args, score, ask, text, line }]，一行可以有好幾件事；line 是第幾行
 export async function plan(text, extra = {}) {
-  if (!isOn('ledger') && await checkEntry(text)) return [];
-  const ctx = { ...nlContext(), ...extra }, lines = commandLines(text), out = [], list = toolList().filter((t) => t.match);
-  for (const [n, line] of (lines.length <= 8 ? lines : [text]).entries()) {
-    // 指定的工具沒開就不建立動作，不把私密文字轉交給日程等通用規則。
-    const target = writingTool(line);
+  const lines = commandLines(text);
+  if (lines.length > MAX_LINES || !isOn('ledger') && await checkEntry(text)) return [];
+  const ctx = { ...nlContext(), ...extra }, out = [], list = toolList().filter(t => t.match);
+  for (const [n, line] of lines.entries()) {
+    if (extra.signal?.aborted) return [];
+    const label = scheduleLabel(line);
+    if (label) {
+      const tool = tools.get('create_' + label.kind);
+      if (tool && isOn(tool.module)) {
+        const { readItemsAs } = await import('../modules/calendar/draft.mjs');
+        const group = readItemsAs(label.kind, label.text, ctx);
+        for (const item of group) out.push({ tool, args: item.args, ask: item.ask || null, score: 0.96, text: line, line: n });
+      }
+      continue;
+    }
+    if (alreadyDone(line)) continue;
+    const body = itemText(line), target = writingTool(body);
     let best = null;
-    for (const t of list) { if (target && target !== t.name) continue; let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also }; }
-    if (best && best.score >= 0.45) { const { also, ...one } = best; out.push(one, ...(also || []).filter((x) => tools.has(x.tool) && isOn(tools.get(x.tool).module)).map((x) => ({ tool: tools.get(x.tool), args: x.args, score: x.score, ask: x.ask || null, text: line, line: n }))); }
+    for (const t of list) {
+      if (target && target !== t.name) continue;
+      let m;
+      try { m = await t.match(target ? writingText(body) : body, ctx); }
+      catch (e) { console.warn('規則判斷出錯', t.name, e); }
+      if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also };
+    }
+    if (!best || best.score < 0.45) continue;
+    const { also, ...one } = best;
+    out.push(one);
+    for (const x of also || []) {
+      const tool = tools.get(x.tool);
+      if (tool && isOn(tool.module)) out.push({ tool, args: x.args, score: x.score, ask: x.ask || null, text: line, line: n });
+    }
   }
   return out;
 }

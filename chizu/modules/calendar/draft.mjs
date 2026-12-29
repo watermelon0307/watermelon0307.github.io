@@ -40,11 +40,38 @@ export function readLine(text, extra) {
   last = { key, value: { items, idea, tags, dated } }; return last.value;
 }
 // 使用者自己說了這是待辦或日程：照那一種讀，規則猜成另一種也換過來；看不懂就整句當標題
-export function readAs(kind, text, extra) {
-  const v = readLine(text, extra), it = v.items[0], a = it?.args, day = extra?.date; if (!a) { const title = text.replace(TAG, ' ').trim().split('\n')[0].trim() || text; return put(kind === 'task' ? { title, due: day, tags: v.tags } : { title, date: day || today(), allDay: true, tags: v.tags }); }
+function convert(kind, it, day) {
+  const a = it.args;
   if (it.kind === kind) return a;
   return put(kind === 'task' ? { title: a.title, due: a.date, dueTime: a.start, estimate: a.durationMin, repeat: a.recurrence, category: a.category !== 'other' && a.category, note: [a.location && '地點：' + a.location, a.people?.length && '和 ' + a.people.join('、')].filter(Boolean).join('\n'), tags: a.tags }
     : { title: a.title, date: a.due || day || today(), start: a.dueTime, allDay: !a.dueTime, durationMin: a.estimate, recurrence: a.repeat, category: a.category, priority: a.priority, note: a.note, reminders: a.reminders, checklist: a.checklist, tags: a.tags });
+}
+// 一句話可能有多項日程。切換類型時每一項都要保留，時間選項也要套用到對應的欄位。
+export function readItemsAs(kind, text, extra) {
+  const v = readLine(text, extra), items = v.items, day = extra?.date;
+  if (!items.length) {
+    const title = text.replace(TAG, ' ').trim().split('\n')[0].trim() || text;
+    const args = put(kind === 'task' ? { title, due: day, tags: v.tags } : { title, date: day || today(), allDay: true, tags: v.tags });
+    return [{ kind, args }];
+  }
+  return items.map(item => {
+    // 單行標題若被完整判讀成時間（例如「今天的安排」），仍要有可辨認的名稱。
+    const it = items.length === 1 && !item.args.title && text.trim()
+      ? { ...item, args: { ...item.args, title: text.trim() } } : item;
+    if (it.kind === kind) return it;
+    const args = convert(kind, it, day);
+    const fields = kind === 'task' ? { date: 'due', start: 'dueTime' } : { due: 'date', dueTime: 'start' };
+    const ask = it.ask?.map(q => {
+      const field = fields[q.field] || q.field;
+      return { ...q, field, apply: field === 'dueTime'
+        ? (a, value) => { if (value === 'allDay') delete a.dueTime; }
+        : APPLY[field] };
+    });
+    return { kind, args, ask };
+  });
+}
+export function readAs(kind, text, extra) {
+  return readItemsAs(kind, text, extra)[0].args;
 }
 // 回答之後要一起動的欄位：選了「整天」就沒有幾點
 const APPLY = { start: (a, v) => { if (v === 'allDay') { a.allDay = true; delete a.start; delete a.end; } } };

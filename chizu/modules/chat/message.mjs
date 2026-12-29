@@ -1,5 +1,5 @@
 // 一則訊息：文字、工具步驟、確認卡、選項。
-import { html, useState, useMemo } from '../../core/lib.mjs';
+import { html, rawHtml, useState, useMemo } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { me } from '../../core/account.mjs';
@@ -10,14 +10,12 @@ import { fmtAgo } from '../../core/time.mjs';
 import { speak, stopSpeak, speaking, canSpeak } from '../../core/speech.mjs';
 import { Art, Icon, IconBtn, Btn, Chip, Img, Spinner, Md, ObjRow, ObjChip, menu, toast, confirm, lightbox, copyText, cx } from '../../core/ui.mjs';
 
+import { Preview } from './preview.mjs';
 import { fork, mark } from './history.mjs';
+import { openCapture } from '../../shell/capture.mjs';
+import { commandLines } from '../../ai/writing.mjs';
 const VERB = { read: '讀取', create: '建立', update: '套用', delete: '刪除', share: '分享', external: '送出' };
 const MARK = { run: null, ok: 'check', no: 'prohibit', bad: 'warning', stop: 'stop' };
-// 執行前的預覽：文字，或 { text, changes:[{ title, field, from, to }], items:[物件 id 或 { title, sub, icon }] }
-export function Preview({ value }) {
-  if (!value) return null; if (typeof value === 'string') return html`<${Md} text=${value} class="ch-pv" />`; const v = Array.isArray(value) ? { changes: value } : value;
-  return html`<div class="ch-pv">${v.text && html`<${Md} text=${v.text} />`}${v.changes?.length ? html`<ul class="ch-diff">${v.changes.slice(0, 30).map((c, i) => html`<li key=${i}>${c.title && html`<b>${c.title}</b>`}${c.field && html`<small>${c.field}</small>`}<span>${(c.from ?? c.before) != null && (c.from ?? c.before) !== '' && html`<del>${String((c.from ?? c.before))}</del>`}${(c.to ?? c.after) != null && (c.to ?? c.after) !== '' && html`<ins>${String(c.to ?? c.after)}</ins>`}</span></li>`)}</ul>${v.changes.length > 30 && html`<small>還有 ${v.changes.length - 30} 項沒有列出來</small>`}` : null}${v.items?.length ? html`<div class="cz-list">${v.items.slice(0, 12).map((x, i) => (typeof x === 'string' ? html`<${ObjRow} key=${x} id=${x} />` : html`<div class="cz-row" key=${i}><div class="cz-row-main">${x.icon && html`<span class="cz-row-ic"><${Icon} n=${x.icon} /></span>`}<span class="cz-row-tx"><b>${x.title}</b>${x.sub && html`<small>${x.sub}</small>`}</span></div></div>`))}</div>${v.items.length > 12 && html`<small>共 ${v.items.length} 項</small>`}` : null}</div>`;
-}
 const plain = (t) => String(t || '').split('\n')[0].replace(/\*\*|[`#>]|\[\[|\]\]/g, '').trim();
 function Step({ p, s, said }) {
   const [open, set] = useState(false), pane = usePane(), t = tools.get(p.name), asking = p.status === 'ask', args = p.args && Object.keys(p.args).length ? p.args : null, undone = p.undoId && !store.canStep(p.undoId);
@@ -41,20 +39,55 @@ function Grant({ p, s }) {
 const TRY = ['明天下午三點和小安開會', '每週三晚上八點複習日文', '記下：週末想去看海', '這週哪裡有空兩小時', '今天有什麼事'];
 function Help({ s }) { return html`<div class="ch-help"><div class="cz-chips">${TRY.map((t) => html`<${Chip} key=${t} onClick=${() => s.send(t)}>${t}</${Chip}>`)}</div><${Btn} size="s" kind="plain" icon="plugs-connected" onClick=${() => go('#/ai/models')}>接上 AI 模型</${Btn}></div>`; }
 
-function Extract({text}){
-  if(!text || !isOn('ledger') || !/(?:(?:\d+(?:[.,]\d+)?|[零〇一二兩两三四五六七八九十百千萬万]{1,18})\s*(?:元|塊|块|圓|円|원)|(?:[總总]共|一共|[合總总小][計计]|共[計计]|total)\s*[:：]?\s*[\d一二兩两三四五六七八九十百千萬万]|[$＄¥￥€₩]\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車|退款|退費|退回|刷退|轉帳|轉賬|转账|提領|提款|還款|refund|transfer|返金|환불).{0,36}\d)/i.test(text.normalize('NFKC')))return null;
-  const owner=me.value.id;
-  const valid=()=>owner===me.peek().id && isOn('ledger');
-  const extract=async()=>{
+function Extract({ text, review }) {
+  const [busy, setBusy] = useState(false);
+  if (!text || !isOn('ledger') || !review && !/(?:(?:\d+(?:[.,]\d+)?|[零〇一二兩两三四五六七八九十百千萬万]{1,18})\s*(?:元|塊|块|圓|円|원)|(?:[總总]共|一共|[合總总小][計计]|共[計计]|total)\s*[:：]?\s*[\d一二兩两三四五六七八九十百千萬万]|[$＄¥￥€£₩]\s*\d|\d\s*(?:TWD|USD|HKD|CNY|JPY|KRW|EUR|GBP|AUD|CAD|SGD|RMB)\b|\b(?:TWD|USD|HKD|CNY|JPY|KRW|EUR|GBP|AUD|CAD|SGD|RMB)\s*\d|(?:花|買|付款|收入|消費|記帳|早餐|午餐|晚餐|搭車|退款|退費|退回|刷退|轉帳|轉賬|转账|提領|提款|還款|refund|transfer|返金|환불).{0,36}\d)/i.test(text.normalize('NFKC'))) return null;
+  const owner = me.value.id;
+  const extract = async e => {
+    if (busy) return;
+    const button = e.currentTarget;
+    const valid = () => button.isConnected && owner === me.peek().id && isOn('ledger');
+    setBusy(true);
     try {
-      const { incoming }=await import('../ledger/incoming.mjs');
-      if(valid()) await incoming(text,'chat',valid);
-    } catch { if(valid())toast('請從起司錢包開啟記帳。'); }
+      if (review === 'saving' || review === 'query') {
+        const { openWalletRequest } = await import('../ledger/chat-review.mjs');
+        if (valid()) await openWalletRequest(review, text, valid);
+        return;
+      }
+      const { incoming } = await import('../ledger/incoming.mjs');
+      if (valid()) await incoming(text, 'chat', valid);
+    } catch { if (valid()) toast('請從起司錢包開啟記帳。'); }
+    finally { setBusy(false); }
   };
-  return html`<${IconBtn} n="receipt" size="s" label="從這則訊息記帳" onClick=${extract}/>`;
+  if (review === 'saving' || review === 'query')
+    return html`<${Btn} kind="soft" size="s" icon=${review === 'saving' ? 'piggy-bank' : 'wallet'} busy=${busy} onClick=${extract}>
+      ${review === 'saving' ? '核對存錢目標' : '在錢包查帳'}
+    </${Btn}>`;
+  return review
+    ? html`<${Btn} kind="soft" size="s" icon="receipt" busy=${busy} onClick=${extract}>從這則訊息記帳</${Btn}>`
+    : html`<${IconBtn} n="receipt" size="s" label="從這則訊息記帳" disabled=${busy} onClick=${extract}/>`;
+}
+// 原訊息與輸入列都不改。關閉面板時只為本次畫面保留尚未處理的行。
+const drafts = new WeakMap();
+function Arrange({ m }) {
+  const [draft, set] = useState(() => drafts.get(m) ?? m.text);
+  if (!/[\r\n\u2028\u2029]/.test(m.text) || commandLines(m.text).length < 2 || m.calls) return null;
+  if (!draft) return html`<small class="cz-dim">已整理</small>`;
+  return html`<${Btn} size="s" kind="plain" icon="list-checks"
+    onClick=${() => openCapture({ text: draft, list: true, onDraft: (v, done) => { const remaining = done ? '' : v || m.text; drafts.set(m, remaining); set(remaining); } })}>
+    ${draft === m.text ? '分行整理' : '繼續整理'}
+  </${Btn}>`;
 }
 export function Message({ m, s, last }) {
-  if (m.role === 'user') return html`<div class="ch-u" data-msg=${m.id}>${m.files?.map(f => html`<span class="cz-chip"><${Icon} n="file" />${f.name}</span>`)}${m.refs?.length ? html`<div class="cz-chips">${m.refs.map((r) => html`<${ObjChip} key=${r} id=${r} />`)}</div>` : null}${m.images?.length ? html`<div class="ch-imgs">${m.images.map((b, i) => html`<button type="button" key=${b} aria-label="看大圖" onClick=${() => lightbox(m.images.map((x) => ({ blobId: x })), i)}><${Img} id=${b} /></button>`)}</div>` : null}${m.text && html`<p>${m.text}</p>`}${!s.busy.value&&html`<${Extract} text=${m.text}/>`}${s.save && !s.busy.value && html`<${IconBtn} n="git-branch" label="從這裡分支" size="s" onClick=${() => fork(s,m)} />`}</div>`;
+  if (m.role === 'user') return html`<div class="ch-u" data-msg=${m.id}>${m.files?.map(f => html`<span class="cz-chip"><${Icon} n="file" />${f.name}</span>`)}${m.refs?.length ? html`<div class="cz-chips">${m.refs.map((r) => html`<${ObjChip} key=${r} id=${r} />`)}</div>` : null}${m.images?.length ? html`<div class="ch-imgs">${m.images.map((b, i) => html`<button type="button" key=${b} aria-label="看大圖" onClick=${() => lightbox(m.images.map((x) => ({ blobId: x })), i)}><${Img} id=${b} /></button>`)}</div>` : null}${m.text && rawHtml`<p>${m.text}</p>`}${!s.busy.value && html`<div class="ch-user-tools">
+    ${s.save && !!m.images?.length && html`<${Btn} kind="plain" size="s" icon="scan" onClick=${async () => {
+      try { (await import('./photo-text.mjs')).openPhotoText(s, m); }
+      catch { toast('無法開啟圖片取字，請稍後再試。'); }
+    }}>圖片取字</${Btn}>`}
+    ${s.save && /[\r\n\u2028\u2029]/.test(m.text) && html`<${Arrange} m=${m} />`}
+    ${s.save && html`<${Extract} text=${m.text} review=${m.review} />`}
+    ${s.save && html`<${IconBtn} n="git-branch" label="從這裡分支" size="s" onClick=${() => fork(s,m)} />`}
+  </div>`}</div>`;
   const parts = useMemo(() => { const out = []; for (const p of m.parts) { const top = out.at(-1); if (p.t === 'step' && p.perm === 'read' && p.status === 'ok') { if (top?.t === 'reads') top.list.push(p); else out.push({ t: 'reads', id: p.id, list: [p] }); } else out.push(p); } return out; }, [m.parts]);
   const text = m.parts.filter((p) => p.t === 'text').map((p) => p.text).join('\n\n'), say = speaking.value?.id === m.id;
   return html`<div data-msg=${m.id} class=${cx('ch-a', 'is-' + m.state)}>${parts.map((p) => (p.t === 'text' ? html`<${Md} key=${p.id} text=${p.text} live=${p.live} />` : p.t === 'reads' ? (p.list.length > 1 ? html`<${Reads} key=${p.id} list=${p.list} s=${s} />` : html`<${Step} key=${p.id} p=${p.list[0]} s=${s} said=${text} />`) : p.t === 'step' ? html`<${Step} key=${p.id} p=${p} s=${s} said=${text} />` : p.t === 'ask' ? html`<${Ask} key=${p.id} p=${p} s=${s} />` : p.t === 'grant' ? html`<${Grant} key=${p.id} p=${p} s=${s} />` : p.t === 'objects' ? html`<div key=${p.id} class="cz-list">${p.ids.map((i) => html`<${ObjRow} key=${i} id=${i} />`)}</div>` : p.t === 'help' ? html`<${Help} key=${p.id} s=${s} />` : html`<p key=${p.id} class="ch-note">${p.text}</p>`))}
@@ -62,6 +95,6 @@ export function Message({ m, s, last }) {
     ${m.error && html`<div class="ch-err" role="alert"><${Art} scene="oops" size=${60} /><p>${m.error.message}</p>${{ login: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>看怎麼登入</${Btn}>`, quota: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>看額度與其他模型</${Btn}>`, none: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>接上模型</${Btn}>`, limit: html`<${Btn} size="s" onClick=${() => go('#/ai/models')}>調整上限</${Btn}>` }[m.error.code] || html`<${Btn} size="s" icon="arrow-clockwise" onClick=${() => s.retry()}>再試一次</${Btn}>`}</div>`}
     ${m.state === 'stopped' && html`<p class="ch-note">已停止。前面完成的步驟都有保留，可以個別復原。</p>`}
     ${m.sources?.length ? html`<div class="ch-src"><small>根據</small>${m.sources.slice(0, 6).map((x) => html`<${ObjChip} key=${x.id} id=${x.id} />`)}</div>` : null}
-    ${m.state !== 'run' && text && html`<footer class="ch-act"><${Extract} text=${text}/>${s.save && html`<${IconBtn} n="bookmark" size="s" label="收藏回答" on=${!!m.saved} disabled=${s.busy.value} onClick=${() => mark(s,m)} /><${IconBtn} n="git-branch" size="s" label="從這裡分支" disabled=${s.busy.value} onClick=${() => fork(s,m)} />`}<${IconBtn} n="copy" size="s" label="複製" onClick=${async () => (await copyText(text)) && toast('已複製')} />${canSpeak() && html`<${IconBtn} n=${say ? 'stop' : 'speaker-high'} size="s" label=${say ? '停止朗讀' : '唸出來'} on=${say} onClick=${() => (say ? stopSpeak() : speak(text.replace(/[*_`#>|]|\[\[|\]\]/g, ''), { id: m.id }).catch((e) => toast(e.message, { tone: 'bad' })))} />`}${tools.has('create_note') && html`<${IconBtn} n="note-pencil" size="s" label="存成筆記" onClick=${async () => { const r = await runTool('create_note', { title: text.replace(/[#*]/g, '').trim().split('\n')[0].slice(0, 30), markdown: text }, { source: 'user' }); toast('已存成筆記', { action: { label: '打開', run: () => go(r.open || '#/notes') } }); }} />`}${last && html`<${IconBtn} n="arrow-clockwise" size="s" label="重新回答" onClick=${() => s.retry()} />`}<small title=${m.usage ? `輸入 ${m.usage.in}、輸出 ${m.usage.out} tokens` : ''}>${m.via?.name || ''}・${fmtAgo(m.at)}</small></footer>`}</div>`;
+    ${m.state !== 'run' && text && html`<footer class="ch-act">${s.save && html`<${Extract} text=${text}/><${IconBtn} n="bookmark" size="s" label="收藏回答" on=${!!m.saved} disabled=${s.busy.value} onClick=${() => mark(s,m)} /><${IconBtn} n="git-branch" size="s" label="從這裡分支" disabled=${s.busy.value} onClick=${() => fork(s,m)} />`}<${IconBtn} n="copy" size="s" label="複製" onClick=${async () => (await copyText(text)) && toast('已複製')} />${canSpeak() && html`<${IconBtn} n=${say ? 'stop' : 'speaker-high'} size="s" label=${say ? '停止朗讀' : '唸出來'} on=${say} onClick=${() => (say ? stopSpeak() : speak(text.replace(/[*_`#>|]|\[\[|\]\]/g, ''), { id: m.id }).catch((e) => toast(e.message, { tone: 'bad' })))} />`}${tools.has('create_note') && html`<${IconBtn} n="note-pencil" size="s" label="存成筆記" onClick=${async () => { const r = await runTool('create_note', { title: text.replace(/[#*]/g, '').trim().split('\n')[0].slice(0, 30), markdown: text }, { source: 'user' }); toast('已存成筆記', { action: { label: '打開', run: () => go(r.open || '#/notes') } }); }} />`}${last && html`<${IconBtn} n="arrow-clockwise" size="s" label="重新回答" onClick=${() => s.retry()} />`}<small title=${m.usage ? `輸入 ${m.usage.in}、輸出 ${m.usage.out} tokens` : ''}>${m.via?.name || ''}・${fmtAgo(m.at)}</small></footer>`}</div>`;
 }
 export { titleOf };

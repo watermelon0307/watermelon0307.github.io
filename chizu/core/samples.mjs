@@ -8,7 +8,7 @@ import { blockId } from './id.mjs';
 
 const b = (type, content, more) => ({ id: blockId(), type, content, ...more });
 export const samplesOf = () => store.everything().filter((o) => o.sample);
-export const hasSamples = () => samplesOf().length > 0;
+export const hasSamples = () => store.hasSamples();
 
 function core({ create, day, at, ids }) {
   const T = today(), an = ids.an = create('person', { title: '小安', nick: '安', company: '起司工作室', role: '美術' }).id, zhe = ids.zhe = create('person', { title: '阿哲', role: '3D' }).id;

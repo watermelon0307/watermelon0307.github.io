@@ -9,7 +9,7 @@ import { addSamples, removeSamples, hasSamples } from '../../core/samples.mjs';
 import { Btn, IconBtn, menu, confirm, toast, useNow, cx, Card, headEnd, Start, leave, LeaveBtn, isPhone } from '../../core/ui.mjs';
 import { booting, tiny } from '../../shell/state.mjs';
 import { aiReady } from '../../ai/providers.mjs';
-import { usePlace } from '../../ai/context.mjs';
+import { usePlace } from '../../ai/place.mjs';
 import { briefText, briefLine, counts, saved, rewrite, readAloud } from './brief.mjs';
 import { layouts, currentLayout, miniLayout, useLayout } from './layout.mjs';
 import { Board } from './board.mjs';

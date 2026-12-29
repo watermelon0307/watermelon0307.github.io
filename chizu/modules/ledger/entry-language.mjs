@@ -1,4 +1,5 @@
 // 本機文字與語音共用的草稿。只處理明確金額，不將計畫、通知狀態或查詢當成已完成交易。
+import {notPurchase} from './wallet-request.mjs';
 import {itemNumber} from './entry-number.mjs';
 import {splitTotal} from './entry-total.mjs';
 export {splitTotal};
@@ -19,7 +20,7 @@ const NOT_YET = /[？?]|[嗎吗](?=[。！!~～\s]*$)|多少|幾|提醒|記得|�
 const intention=/(?:想|打算|準備|准备|將要|将要|要|打算去)(?:吃|喝|搭車|坐車|搭车|坐车|買|买|預訂|预订|訂購|订购|預約|预约)|(?:請|请|幫|帮)(?:你|妳)?(?:幫|帮)?我(?:去)?(?:買|买|付|訂|订|繳|缴|匯|汇|轉|转)(?!了|過|过|的)/;
 // 「筆記本 80 元」是品項。仍保留「新增筆記」「便利貼」等指令，且不略過任何其他意圖檢查。
 const pricedStationery=/^(?:筆記本|笔记本|筆記工具|笔记工具|便利貼|便利贴)(?=\s*(?:花了?|付了?)?\s*(?:(?:(?:NT|US|HK)?[$＄]|(?:CN|JP)?[¥￥]|RMB|CNY|JPY|TWD|USD|HKD|[€£₩])\s*[0-9０-９]|(?:[\d０-９]+(?:[.．][\d０-９]{1,2})?|[一二兩两三四五六七八九十百千萬万零]{1,16})\s*(?:[元塊块圓圆]|美[金元]|日[幣圓元]|歐元|人民[幣币])))/i;
-export const notAnEntry=s=>intention.test(s)||unconfirmed.test(s)||NOT_YET.test(s.replace(pricedStationery,''))||notPosted(s);
+export const notAnEntry=s=>intention.test(s)||notPurchase(s)||unconfirmed.test(s)||NOT_YET.test(s.replace(pricedStationery,''))||notPosted(s);
 
 export function entryDates(value){
   return String(value??'').replace(/[０-９．／－，＄￥]/g,x=>x.normalize('NFKC'))

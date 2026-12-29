@@ -14,7 +14,9 @@ watchHistory();
 
 // 記一筆會從別的頁面打開，樣式要自己帶
 const planDefaults=fields=>()=>({...fields,currency:settings.get('ledger.currency','TWD')});
-const css = () => loadCSS(new URL('./style.css', import.meta.url).href), add = (o) => Promise.all([import('./form.mjs'), css()]).then(([m]) => m.openEntry(o)), W = (id, title, desc, icon, sizes, more) => tile({id,title,desc,icon,sizes,...more});
+const css = () => loadCSS(new URL('./style.css', import.meta.url).href), add = (o, valid) => Promise.all([import('./form.mjs'), css()]).then(([m]) => {
+  if (!valid || valid()) return m.openEntry(o);
+}), W = (id, title, desc, icon, sizes, more) => tile({id,title,desc,icon,sizes,...more});
 export default defineModule({
   id: 'ledger', aiAllows:toolAllows, name: '起司錢包', short: '起司錢包', en: 'Cheese Wallet', icon: 'wallet', tint: 'cheese', group: 'life', order: 1, base: import.meta.url, desc: '記帳、預算、訂閱、共同帳本', keywords: 'CHIZHI MONEY CHEESE MONEY Cheese Wallet 小金庫 芝芝記帳 小金库 芝芝记账 起司钱包 收支管理 消費手帳 物品 專案成本 錢 記帳 花費 支出 收入 預算 帳單 訂閱 薪水 分期 分帳 存錢 發票 帳戶 信用卡',
   // private：AI 不碰；要不要給 AI 看在「隱私與安全」決定
@@ -47,7 +49,7 @@ export default defineModule({
         return prices ? ()=>prices.captureSummary(plans) : ()=>({title:'收支紀錄',detail:'核對收支'});
       },
       open: (text, ctx) => Promise.all([import('./capture.mjs'), css()]).then(([m]) => m.reviewFromShell(text,ctx))
-    }, hint: '午餐 120、昨天計程車 230 用信用卡、收到薪水 45000', args: async (text) => { const r = (await import('./read.mjs')).read(text); if (!r) return { text }; const { sure, ...a } = r; return a; }, run: ({ date } = {}) => add({ ...(date && { date }) }) }],
+    }, hint: '午餐 120、昨天計程車 230 用信用卡、收到薪水 45000', args: async (text) => { const r = (await import('./read.mjs')).read(text); if (!r) return { text }; const { sure, ...a } = r; return a; }, run: ({ date, valid } = {}) => add({ ...(date && { date }) }, valid) }],
   commands: [
     { id: 'ledger.add', title: '記一筆', icon: 'wallet', keywords: '記帳 花錢 支出 記一筆 记一笔 快速記帳 起司錢包 起司钱包 小金庫 小金库 芝芝記帳 芝芝记账 CHEESE MONEY', run: () => add() },
     { id: 'ledger.in', title: '記收入', icon: 'banknote', keywords: '薪水 收到錢', run: () => add({ type: 'in' }) },

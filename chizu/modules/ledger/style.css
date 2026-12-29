@@ -194,7 +194,10 @@
 
 /* 紙本收據與發票共用的逐項核對。堅持同列比較兩種金額，品名可以換行。 */
 .le-bat-m .le-parts {flex:1 0 100%;min-width:0;width:100%;font-size:var(--fs-s);line-height:1.55}
-.le-parts summary {cursor:pointer;font-weight:var(--w-t);padding-block:8px}
+.le-parts summary {cursor:pointer;font-weight:var(--w-t);padding-block:8px;display:flex;align-items:center;gap:8px;min-height:40px;list-style:none}
+.le-parts summary::-webkit-details-marker {display:none}
+.le-parts summary::before {content:"";flex:none;width:7px;height:7px;border-right:1.5px solid;border-bottom:1.5px solid;transform:rotate(-45deg)}
+.le-parts[open]>summary::before {transform:rotate(45deg)}
 .le-parts-table {display:grid;gap:7px;padding:8px 0;font-variant-numeric:tabular-nums}
 .le-parts-table > * {display:flex;align-items:baseline;gap:8px;min-width:0}
 .le-parts-table > * > :first-child {flex:1;text-align:start;min-width:0;overflow-wrap:anywhere}

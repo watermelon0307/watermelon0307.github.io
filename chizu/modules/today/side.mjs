@@ -2,19 +2,19 @@
 import { drawers } from './drawers.mjs';
 import { html, useRef,useState } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { widgets, modules, widgetList, moduleList, regSig } from '../../core/registry.mjs';
-import { Btn, IconBtn, Icon, Search, Empty, sheet, useAsync, useSort, moveIn, cx, loadCSS } from '../../core/ui.mjs';
+import { modules, widgetList, moduleList } from '../../core/registry.mjs';
+import { Btn, IconBtn, Icon, Search, Empty, sheet, useSort, moveIn, cx, loadCSS } from '../../core/ui.mjs';
 import { Face } from '../../core/ui/face.mjs';
 import { showAI } from '../../shell/state.mjs';
-import { load, ready, Body } from './board.mjs';
+import { useWidgets, ready, Body } from './board.mjs';
 
 loadCSS(new URL('./style.css', import.meta.url).href);
-const KIT = ['schedule', 'tasks', 'focus'].map((k) => 'today.' + k), items = () => settings.get('kit.items', KIT).filter((id) => widgets.has(id));
+const KIT = ['schedule', 'tasks', 'focus'].map((k) => 'today.' + k), items = () => settings.get('kit.items', KIT);
 const put = (l) => settings.set('kit.items', l.join() === KIT.join() ? undefined : l), flip = (id) => { const l = items(); put(l.includes(id) ? l.filter((x) => x !== id) : [...l, id]); };
 export default function Side({ onClose }) {
-  regSig.value; const ids = items(), on = new Set(widgetList().map((w) => w.id)), r = useRef(); useAsync(() => Promise.all(ids.map(load)), [ids.join()]); useSort(r, { hold: true, onSort: ({ id, index }) => put(moveIn(items(), id, index)) });
+  const ids = useWidgets(items()), r = useRef(); useSort(r, { hold: true, onSort: ({ id, index }) => put(moveIn(items(), id, index)) });
   return html`<section class="td-side" aria-label="小工具"><header class="ch-h"><h2>小工具</h2><span class="sp" /><${IconBtn} n="sliders-horizontal" label="選擇小工具" onClick=${pick} /><button type="button" class="cz-ib sh-cat" aria-label="換成芝芝" title="換成芝芝" onClick=${() => showAI(true)}><${Face} size=${26} /></button><${IconBtn} n="x" label="關閉" onClick=${onClose} /></header>
-    <div class="td-side-b cz-scroll" ref=${r} data-list="side">${ids.filter((id) => on.has(id) && ready(id)).map((id) => html`<div class="td-c" key=${id} data-id=${id}><${Body} id=${id} /></div>`)}${!ids.length && html`<${Empty} small icon="squares-four" title="挑幾個放在這裡" action=${html`<${Btn} size="s" icon="plus" onClick=${pick}>選擇小工具</${Btn}>`} />`}</div></section>`;
+    <div class="td-side-b cz-scroll" ref=${r} data-list="side">${ids.filter(ready).map((id) => html`<div class="td-c" key=${id} data-id=${id}><${Body} id=${id} /></div>`)}${!ids.length && html`<${Empty} small icon="squares-four" title="挑幾個放在這裡" action=${html`<${Btn} size="s" icon="plus" onClick=${pick}>選擇小工具</${Btn}>`} />`}</div></section>`;
 }
 const pick = () => sheet(() => html`<${Pick} />`, { title: '選擇小工具', icon: 'squares-four', size: 's' });
 function Pick() {

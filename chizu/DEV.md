@@ -321,6 +321,13 @@ export default defineModule({
 
 ## 7½. 入口、首頁與懸浮助手（2026-12-25 改版後的樣子）
 
+[芝芝對話小指南](CHAT.md)涵蓋分行整理、查帳、存錢與草稿。修改對話時請一起檢查以下行為。
+
+- `shell/main.mjs` 優先預載目前畫面。能先輸入的畫面，涉及工具的動作仍要檢查是否已經註冊。AI 中心的檔名只來自 `modules/agents/sections.mjs`。用 `agents-early.e2e.mjs`、`chat-early.e2e.mjs` 和 `command-early.e2e.mjs` 測試延遲、停止、切頁及重試。
+- `modules/chat/drafts.mjs` 只把一般對話的未送出文字放在本機設定。歷史搜尋逐頁讀取，切到草稿才查未送出內容。請回歸 `chat-history-long`、`chat-tabs`、`chat-drafts`，並確認切換使用者後舊回覆不能重新建立已刪除的對話。
+- `shell/capture-plan.mjs` 分開收支、其他計畫和未辨識內容。預覽不執行工具。核對後只消耗已處理的行。用 `capture-screen.e2e.mjs` 和 `quick-lines.e2e.mjs` 檢查鍵盤空間、重複行、撤銷與原文。
+- `ai/agent.mjs` 的本機規則與模型服務各自管理同意範圍。`chat-consent`、`chat-local-lists`、`chat-query` 使用測試服務核對實際送出的訊息，測試不要帶入真實帳目或金鑰。
+
 **入口合併、功能不合併。** 側欄、底欄、應用中心、搜尋擺的都是「入口」，只從 `core/entries.mjs` 拿：模組 id、`PARTS`（模組裡的某一頁）、`HUBS`（合併起來的一組，在標題同一行切換）、`o:<物件 id>`（使用者釘的東西、自訂應用）。`entry(id)` 對關掉或還沒做好的回傳 null，畫面自己跳過。
 
 - 每一頁一個 `<Page title="…">`：屬於某一組的頁面標題會自動變成那一組的切換，不要自己再做一排；右邊的「問芝芝」、左邊打開側欄的按鈕也由它放。自己排標題的整頁模組用 `<HubTabs>`、`<Start />`、`headEnd`。

@@ -3,7 +3,14 @@ import { settings } from '../../core/settings.mjs';
 import { go } from '../../core/router.mjs';
 export default defineModule({
   id: 'agents', name: 'AI 中心', en: 'AI center', icon: 'sparkle', tint: 'cheese', group: 'ai', order: 2, base: import.meta.url, alias: ['ai'], desc: '模型、助手、技能、連接與權限', keywords: '模型 MCP Skills 技能 權限 代理 助手 API Key 金鑰 用量',
-  onBoot(){if(settings.peek('mcp.restore')===true)import('../../ai/mcp.mjs').then(m=>m.mcp()).catch(()=>{});},
+  onBoot(){
+    if(settings.peek('mcp.restore')!==true)return;
+    const restore=()=>{
+      if(settings.peek('mcp.restore')===true)import('../../ai/mcp.mjs').then(m=>m.mcp()).catch(()=>{});
+    };
+    if(globalThis.navigator?.onLine===false)window.addEventListener('online',restore,{once:true});
+    else restore();
+  },
   commands: [
     { id: 'ai.model', title: '連接 AI 模型', icon: 'cpu', keywords: 'API Key 金鑰 OpenAI Claude Gemini Ollama', run: () => go('#/agents/models') },
     { id:'ai.helpers',title:'管理專項助手',icon:'users-three',keywords:'查帳 分帳 管家 角色 切換',run:()=>go('#/agents/helpers') },

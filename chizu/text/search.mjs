@@ -10,7 +10,7 @@
 //   ix.toJSON()、SearchIndex.from(json)
 //
 // 查詢語法寫在 query.mjs。找得到的不只是字面：近義詞（開會＝會議）、上位詞（日本 → 京都）、英文字尾與少打一個字母，分數依序遞減。
-import { fold } from './hans.mjs';
+import { fold, foldCode } from './hans.mjs';
 import { tokens } from './seg.mjs';
 import { isStop, classOfFolded } from './lexicon.mjs';
 import { hasSynonym } from './synonyms.mjs';
@@ -129,7 +129,8 @@ export class SearchIndex {
         continue;
       }
       if (field === 'text') this.#pairs = null; // 刪改時一併放開舊清單
-      const changes = termChanges(from, to, oldWords, words);
+      const changes = (field === 'text' && !oldWords.size && !words.size && editChanges(from, to, post, n, oldWords, words))
+        || termChanges(from, to, oldWords, words);
       for (const [key, packed] of changes) {
         const tf = tfOf(packed);
         if (tf) {
@@ -314,8 +315,8 @@ export class SearchIndex {
   }
   #containing(text, out = new Set()) {
     const form = formOf(text);
-    if (!form) { this.docs.forEach((d, n) => { if (d && FIELDS.some((x) => fold(fieldText(d, x)).includes(text))) out.add(n); }); return out; } // 只有標點符號，沒進索引
-    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (form.sure || (!out.has(n) && fold(fieldText(this.docs[n], FIELDS[i])).includes(text))) out.add(n); } });
+    if (!form) { this.docs.forEach((d, n) => { if (d && FIELDS.some((x) => hasFolded(fieldText(d, x), text))) out.add(n); }); return out; } // 只有標點符號，沒進索引
+    this.#lists(form).forEach((l, i) => { for (const p of l || []) { const n = docOf(p); if (form.sure || (!out.has(n) && hasFolded(fieldText(this.docs[n], FIELDS[i]), text))) out.add(n); } });
     return out;
   }
 
@@ -466,6 +467,23 @@ function topOf(list, score, k) {
   const line = best[0];
   return list.filter((d) => score[d] >= line);
 }
+// 引號與排除詞已經折疊。逐字比對短詞就能知道是否連在一起，避免為每篇候選文件配置整篇副本。
+// 長句仍用原生 includes，避免在大量重複字上反覆比對長前綴。
+function hasFolded(source, needle) {
+  const len = needle.length, end = source.length - len;
+  if (end < 0) return false;
+  if (len > 32 || !len) return fold(source).includes(needle);
+  const first = needle.charCodeAt(0);
+  next: for (let start = 0; start <= end; start++) {
+    if (foldCode(source.charCodeAt(start)) !== first) continue;
+    for (let i = 1; i < len; i++) {
+      if (foldCode(source.charCodeAt(start + i)) !== needle.charCodeAt(i)) continue next;
+    }
+    return true;
+  }
+  return false;
+}
+
 const fieldText = (doc, field) => (field === 'tags' ? doc.tags.join('\n') : doc[field]);
 const dayOf = (time) => { try { return time ? localDate(typeof time === 'number' ? new Date(time).toISOString() : time) : ''; } catch { return ''; } };
 function docFrom(id, { title, text, tags, kind, time }) {
@@ -487,6 +505,44 @@ function dropPosting(post, key, n) {
   if (list.length === 1) return post.delete(key);
   if (at === list.length - 1) list.pop(); else list.splice(at, 1);
   return false;
+}
+
+// 修改長筆記時，只有邊界內的詞頻會變。保留標點與數字分隔符的完整切詞環境，
+// 找不到安全邊界或舊次數已封頂而又減少時，交回完整切詞。
+const separator = c => c === '\n' || c === ' ' || c === '\t' || c === '。' || c === '！' || c === '？';
+function editChanges(from, to, post, n, oldWords, words) {
+  const min = Math.min(from.length, to.length);
+  if (min < 320 || Math.max(from.length, to.length) > 1.5 * min) return;
+  let start = 0, end = 0;
+  while (start < min && from.charCodeAt(start) === to.charCodeAt(start)) start++;
+  while (start > 0 && !separator(from[start - 1])) start--;
+  while (end < min - start && from.charCodeAt(from.length - end - 1) === to.charCodeAt(to.length - end - 1)) end++;
+  while (end > 0 && !separator(from[from.length - end])) end--;
+  if (start + end < min / 2) return;
+
+  // 此時標題和標籤不含需要更新的英文詞。中日韓詞不放進共用英文詞表。
+  const delta = new Map(), names = new Set();
+  const count = (text, step) => eachTerm(fold(text.slice(start, text.length - end)), (key, word) => {
+    delta.set(key, (delta.get(key) || 0) + step);
+    if (word) names.add(key);
+  });
+  count(to, 1);
+  count(from, -1);
+  const changes = new Map();
+  for (const [key, diff] of delta) {
+    if (!diff) continue;
+    const list = post.get(key), at = list ? lowerBound(list, n * 16) : -1;
+    const before = at >= 0 && docOf(list[at]) === n ? tfOf(list[at]) : 0;
+    if (before === MAX_TF && diff < 0) return;
+    const after = Math.min(MAX_TF, before + diff);
+    changes.set(key, before * 16 + after);
+  }
+  for (const key of names) {
+    const change = changes.get(key);
+    if (change >>> 4) oldWords.add(key);
+    if (tfOf(change)) words.add(key);
+  }
+  return changes;
 }
 
 // 新舊詞頻共用一張表，高四位是舊次數、低四位是新次數。先讀新文，新增索引詞的順序與正文相同。

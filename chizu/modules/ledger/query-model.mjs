@@ -68,6 +68,7 @@ export function infer(q,from,to,source){
   const term=text.replace(/(?:帳本|帳戶|分類|店家|商家|在|標籤)[是為:=]?\s*「[^」]*」/g,'').match(/「([^」]+)」/)?.[1];
   let word=typed(text,'關鍵字')||term||rest.match(/衣服|衣物|服飾|\bAI\b|人工智慧|模型費|API/i)?.[0]||
     q.keyword?.split(/[,，。]|(?:依|按|逐|每)(?:日|天|月|週|周|分類|商家|帳戶)|單筆/)[0]?.trim();
+  if (!term && limits.min != null && limits.min === limits.max && /[0-9]\s*(元|塊|块)/.test(word)) word='';
   if(!term&&(word===cat?.title||word===shop))word='';
   if(!word&&!acc&&!cat&&!namedBook&&!shop&&!tag&&!type&&limits.min==null&&limits.max==null&&
     !/花|支出|開銷|收[入支]|消費|報[表告]|[週周月日年]報|統計|帳[本目]|明細|結餘|所有|月份|按[日月週周]|趨勢|半年|近(?:七|\d+|三十)天|商家|店家|支付|付款/.test(text))word=text;
@@ -96,8 +97,8 @@ export function findRows(filter,ai=false){
     f.account&&source.accounts.find(x=>x.id===f.account).title,
     f.category&&source.cats.find(x=>x.id===f.category).title,f.type&&types.find(x=>x.v===f.type).label,
     f.shop&&'商家「'+f.shop+'」',f.tag&&'#'+f.tag,f.word&&'關鍵字「'+f.word+'」',
-    f.min!=null&&!L.veiled()&&(f.minOpen?'> ':'≥ ')+L.fmt(f.min),
-    f.max!=null&&!L.veiled()&&(f.maxOpen?'< ':'≤ ')+L.fmt(f.max)
+    f.min!=null&&!L.veiled()&&(f.min===f.max?'= ':f.minOpen?'> ':'≥ ')+L.fmt(f.min),
+    f.max!=null&&f.max!==f.min&&!L.veiled()&&(f.maxOpen?'< ':'≤ ')+L.fmt(f.max)
   ].filter(Boolean);
   const amount=f.min!=null||f.max!=null;
   if(amount&&L.veiled())throw Error('金額已隱藏，請先在錢包顯示金額');

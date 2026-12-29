@@ -23,6 +23,21 @@ export const offlineNote = computed(() => {
 });
 export const syncNote = signal(null);                                              // 同步的狀態一句話：{ text, bad }，由同步與備份更新
 export const booting = signal(true);
+// 一開始部分工具還沒註冊，同一句話可能會被判成待辦。停止對話或離開輸入列便取消等待。
+export function waitForTools(signal) {
+  if (!booting.peek() || signal.aborted) return;
+  return new Promise(resolve => {
+    const done = () => {
+      stop();
+      clearTimeout(timer);
+      signal.removeEventListener('abort', done);
+      resolve();
+    };
+    const timer = setTimeout(done, 12000);
+    signal.addEventListener('abort', done, { once: true });
+    const stop = effect(() => { if (!booting.value) done(); });
+  });
+}
 export const solo = typeof document === 'undefined' ? '' : document.documentElement.dataset.solo || '';   // 單獨加到主畫面的小 App（日曆、健康）只留自己的畫面
 
 // 右邊那一欄：芝芝或小工具，一次放一種。桌面停在旁邊（會記住開關）；平板的側邊助手是浮層

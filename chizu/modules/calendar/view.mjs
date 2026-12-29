@@ -18,7 +18,7 @@ import { LayerList, importFile, exportICS, openSubscribe, refreshStale } from '.
 import { openFree, openRearrange, openArrange, openBackplan, loose } from './sheets.mjs';
 import { lunarOf, isFest, lunarText, festivals, solarTerm } from './lunar.mjs';
 import { active, DAY } from '../../core/lang.mjs';
-import { usePlace } from '../../ai/context.mjs';
+import { usePlace } from '../../ai/place.mjs';
 
 const VIEWS = { day: [DAY, 'd'], days: ['三日', '3'], week: ['週', 'w'], month: ['月', 'm'], year: ['年', 'y'], list: ['清單', 'a'] }, SMALL = ['day', 'days', 'month', 'list'], WIDE = ['day', 'week', 'month', 'year', 'list'];
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && !Number.isNaN(Date.parse(s)), first = () => settings.get('week.first', 1);

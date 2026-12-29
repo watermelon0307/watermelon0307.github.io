@@ -29,9 +29,9 @@ export function Funds({standalone=false}) {
 }
 
 export const openFund = (id) => sheet(({ close }) => html`<${Fund} id=${id} close=${close} />`, { title: titleOf(store.peek(id)), icon: 'piggy-bank', size: 'm', side: true }).done;
-function Fund({ id, close }) {
+export function Fund({ id, close, initial = '' }) {
   const check=usePlanCheck(), f=L.planView(store.get(id));
-  const [amt,set]=useState(''), [way,setW]=useState(1), [from,setF]=useState(null);
+  const [amt,set]=useState(initial), [way,setW]=useState(1), [from,setF]=useState(null);
   if(!f||f.archived||f.deletedAt||shut())return null;
   const n=readAmount(amt), x=L.fundOf(f);
   const acc=L.accounts().filter(a=>a.currency===L.base()&&a.type!=='due'), to=acc.find(a=>a.id===f.account);

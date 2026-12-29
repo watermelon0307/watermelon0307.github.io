@@ -9,7 +9,7 @@ await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', { seed, clock = '10:00', hash } = {}) => {
     const p = await open({ size, path: '/chizu/#/today', clock }); p.setDefaultTimeout(6000);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
-    await p.waitForSelector('.td-board > .td-w'); if (seed) await p.S(seed); if (hash) await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(500);
+    await p.waitForSelector('.td-board[aria-busy=false] > .td-w', { timeout: 20000 }); if (seed) await p.S(seed); if (hash) await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForTimeout(500);
     p.items = () => p.S(({ L }) => L.currentLayout().items.map((i) => [i.id, i.size, i.w].filter(Boolean).join(' '))); p.cards = () => p.locator('.td-board > .td-w[data-id]').evaluateAll((l) => l.map((x) => x.dataset.id)); return p;
   };
   const wait = (p, ms = 300) => p.waitForTimeout(ms), btn = (p, name, o) => p.getByRole('button', { name, ...o }), edit = async (p) => { await btn(p, '編輯佈局').click(); await wait(p); };

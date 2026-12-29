@@ -18,7 +18,7 @@ import { route, split, usePane } from '../../core/router.mjs';
 import { localOnly } from '../../ai/providers.mjs';
 import { MoneyPickup, offerWalletFiles, selectWalletFiles } from './launch.mjs';
 import { pending } from './review-data.mjs';
-import { lock, shut } from './lock.mjs';
+import { lock, shut, ready as lockReady } from './lock.mjs';
 import { put, needsReview, foreign } from './capture-rows.mjs';
 
 /** 常記的：最近兩個月同樣名稱、同樣金額記過三次以上 */
@@ -186,11 +186,28 @@ export function Capture({ home, shortcuts, preview, voice, done, scope=null, dra
 }
 
 // 從芝芝的「＋」開啟。取消或換身分都不能讓舊草稿入帳。
-export async function reviewFromShell(text,{date,owner,signal}) {
-  const valid=()=>!signal.aborted&&owner===me.peek().id&&isOn('ledger');
+export async function reviewFromShell(text,{date,owner,signal,receipt,active}) {
+  const valid=()=>!signal.aborted&&owner===me.value.id&&isOn('ledger')&&active?.()!==false;
+  await lockReady;
   if(!valid())return;
   if(shut())throw Error('收支上鎖了，先到起司錢包打開');
-  const gate=lock.peek(), {dateProblem,readMany,readEntries,standaloneTotal}=await import('./read.mjs');
+  const gate=lock.peek();
+  // 圖片只交出使用者選定的這一張文字。核對表單只接收已篩選的欄位，保留原圖在對話。
+  if(receipt){
+    const {receiptFromText}=await import('./receipt-text.mjs');
+    if(!valid()||gate!==lock.peek())return;
+    if(L.veiled())throw Error('金額已隱藏，請先在錢包顯示金額');
+    const result=receiptFromText(text,{base:L.base(),today:today(),guess:L.classifier(),localOCR:receipt.localOCR===true});
+    if(!result.row)throw Error(result.reason || '請核對收據的付款狀態和總額。');
+    const note=[
+      result.inferredTWD?'裝置讀到 NTS，已暫填新臺幣。請核對金額、日期與幣別。':'請核對金額、日期與幣別。',
+      result.assumedDate&&'未讀到明確日期，請核對交易日期。',
+      result.sensitive&&'已略過疑似敏感資料。',
+      '不會附上照片或收據原文。'
+    ].filter(Boolean).join(' ');
+    return openBatch([result.row],{origin:'photo',title:'核對收據',note,signal,sourceActive:valid});
+  }
+  const {dateProblem,readMany,readEntries,standaloneTotal}=await import('./read.mjs');
   if(!valid()||gate!==lock.peek())return;
   if(L.veiled())throw Error('金額已隱藏，請先在錢包顯示金額');
   const invalid=dateProblem(text);
