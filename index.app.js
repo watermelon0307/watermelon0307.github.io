@@ -52242,21 +52242,47 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     Object.assign(E, ywDreamDB(A).exportRows());   // 夢境（dl_lines、dl_msgs）：不符合上面的前綴，要自己帶；還沒搬進資料庫的夢在 localStorage，用夢境的「匯出 JSON」
     return E.user = ot(A.db), c.header("content-disposition", `attachment; filename="yuwen-export-${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}.json"`), c.json(E);
   }), i.get("/api/events", (c) => cGA(c, async (E) => {
-    const d = [];
-    let f = null;
-    const m = A.bus.subscribe((p) => {
-      d.push(JSON.stringify(p)), f?.();
+    let queue=[],wake=null;
+    const signal=c.req.raw.signal;
+    const detach=A.bus.subscribe(event=>{
+      queue.push(JSON.stringify(event));
+      wake?.();
     });
-    for (E.onAbort(() => {
-      m(), f?.();
-    }), await E.writeSSE({ event: "hello", data: "{}" }); !E.aborted; ) {
-      for (; d.length; ) await E.writeSSE({ event: "ev", data: d.shift() });
-      await new Promise((p) => {
-        const tm = setTimeout(p, 25e3);
-        f = () => { clearTimeout(tm), p(); };   // 有事件提早醒來：把這支計時器收掉（不然每個事件留一支，25 秒後一起醒）
-      }), f = null, !d.length && !E.aborted && await E.writeSSE({ event: "ping", data: "" });
+    // The browser uses a local Fetch response. Aborting the Request and
+    // cancelling its response reader are independent operations.
+    const unsubscribe=()=>{
+      detach();
+      wake?.();
+      queue=[];
+    };
+    const abort=()=>E.abort();
+    E.onAbort(unsubscribe);
+    signal.addEventListener("abort",abort,{once:true});
+    try {
+      if (signal.aborted) return abort();
+      await E.writeSSE({event:"hello",data:"{}"});
+      while (!E.aborted) {
+        if (queue.length) {
+          // Drain in order without shifting every remaining element on a burst.
+          const batch=queue;
+          queue=[];
+          for (const data of batch) {
+            if (E.aborted) break;
+            await E.writeSSE({event:"ev",data});
+          }
+          continue;
+        }
+        await new Promise(resolve=>{
+          const timer=setTimeout(resolve,25000);
+          wake=()=>{clearTimeout(timer);resolve();};
+        });
+        wake=null;
+        if (!queue.length && !E.aborted) await E.writeSSE({event:"ping",data:""});
+      }
+    } finally {
+      signal.removeEventListener("abort",abort);
+      unsubscribe();
     }
-    m();
   })), i;
 }
 async function Uv(e, A, t, lease, i = 5 * 1024 * 1024, pre = "u_") {
@@ -56426,41 +56452,79 @@ function lKA(e, A) {
     constructor(C) {
       super(), this.url = C, this.run();
     }
+    reader = null;
     async run() {
+      const signal=this.ctrl.signal;
+      let reader;
       try {
-        const C = await window.fetch(this.url, { signal: this.ctrl.signal });
-        this.readyState = 1;
-        const B = C.body.pipeThrough(new TextDecoderStream()).getReader();
-        let c = "";
-        for (; ; ) {
-          const { value: E, done: d } = await B.read();
-          if (d) break;
-          c += E;
-          let f;
-          for (; (f = c.indexOf(`
-
-`)) >= 0; ) {
-            const m = c.slice(0, f);
-            c = c.slice(f + 2);
-            let p = "message";
-            const y = [];
-            for (const b of m.split(`
-`)) b.startsWith("event:") ? p = b.slice(6).trim() : b.startsWith("data:") && y.push(b.slice(5).replace(/^ /, ""));
-            const S = new MessageEvent(p, { data: y.join(`
-`) });
-            this.dispatchEvent(S), p === "message" && this.onmessage?.(S);
+        const response=await window.fetch(this.url,{signal});
+        if (signal.aborted || !response.ok || !response.body) {
+          response.body?.cancel().catch(()=>{});
+          if (signal.aborted) return;
+          throw Error("Event stream unavailable");
+        }
+        this.reader=reader=response.body.getReader();
+        this.readyState=1;
+        const decoder=new TextDecoder();
+        const lineEnd=/[\r\n]/g;
+        let line="",type="",afterCR=false;
+        const data=[];
+        while (!signal.aborted) {
+          const part=await reader.read();
+          if (signal.aborted || part.done) break;
+          const chunk=decoder.decode(part.value,{stream:true});
+          // Parse SSE lines as they arrive, including split CRLF and UTF-8.
+          // A listener can close the source inside the first event of a batch.
+          if (!chunk) continue;
+          let start=0,end;
+          while ((end=lineEnd.exec(chunk))) {
+            const pos=end.index;
+            if (afterCR && pos===start && end[0]==="\n") {
+              afterCR=false;
+              start=pos+1;
+              continue;
+            }
+            afterCR=end[0]==="\r";
+            const field=line+chunk.slice(start,pos);
+            start=pos+1;
+            line="";
+            if (!field) {
+              if (data.length) {
+                const event=new MessageEvent(type||"message",{data:data.join("\n")});
+                this.dispatchEvent(event);
+                if (event.type==="message" && !signal.aborted) this.onmessage?.(event);
+                if (signal.aborted) return;
+              }
+              data.length=0;
+              type="";
+            } else if (field.startsWith("event:")) type=field.slice(6).trim();
+            else if (field==="data") data.push("");
+            else if (field.startsWith("data:")) data.push(field.slice(5).replace(/^ /,""));
+          }
+          if (start<chunk.length) {
+            afterCR=false;
+            line+=chunk.slice(start);
           }
         }
       } catch {
-        if (!this.ctrl.signal.aborted) {
-          const B = new Event("error");
-          this.dispatchEvent(B), this.onerror?.(B);
+        if (!signal.aborted) reader?.cancel().catch(()=>{});
+      } finally {
+        this.readyState=2;
+        this.reader=null;
+        reader?.releaseLock();
+        // Unexpected EOF also needs to wake the reconnect handler.
+        if (!signal.aborted) {
+          const event=new Event("error");
+          this.dispatchEvent(event);
+          this.onerror?.(event);
         }
       }
-      this.readyState = 2;
     }
     close() {
-      this.ctrl.abort(), this.readyState = 2;
+      if (this.ctrl.signal.aborted) return;
+      this.readyState=2;
+      this.ctrl.abort();
+      this.reader?.cancel().catch(()=>{});
     }
   }
   window.EventSource = i;
