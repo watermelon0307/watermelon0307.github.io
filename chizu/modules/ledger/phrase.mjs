@@ -80,6 +80,16 @@ export function amountRule(text){
   for(const [,amount,op] of s.matchAll(new RegExp(n+'(以上|以下|以內|以内)','g'))){
     limits[op==='以上'?'min':'max']=toNumber(amount);
   }
+  // 查「上次的 230 元」是等額條件。日期、規格、區間與被引號保護的品名不能當成金額。
+  if (limits.min == null && limits.max == null && /查|搜尋|找出|列出|金額/.test(s)) {
+    const marked = '(?:' + currency + '(' + number + ')(?:元|塊|块)|(?:NT\\$|CN¥|US\\$|¥|\\$)(' + number + ')(?![\\d.,年月日]))';
+    const prices = [...s.matchAll(new RegExp('(?:^|[^0-9.,-])' + marked, 'g'))];
+    const range = s.match(new RegExp('(?:^|[^0-9.,-])' + marked + '(?:至|到|[-–—~])' + marked));
+    if (range) return { min:toNumber(range[1] || range[2]), max:toNumber(range[3] || range[4]) };
+    if (prices.length === 1 && !/(?:[\d元塊块](?:至|到|[-–—~])[$¥]?\d)/.test(s)) {
+      limits.min = limits.max = toNumber(prices[0][1] || prices[0][2]);
+    }
+  }
   return limits;
 }
 

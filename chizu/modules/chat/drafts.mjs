@@ -1,0 +1,184 @@
+// 側欄、全頁與迷你視窗共用同一份輸入。只保存一般對話的文字，附件留在當前頁面。
+// 這些資料不在 chat 物件裡，不參與模型內容、對話分支、全文索引和匯出。
+import { signal } from '../../core/lib.mjs';
+import { shortId } from '../../core/id.mjs';
+import { nowISO } from '../../core/time.mjs';
+import { store } from '../../core/store.mjs';
+import { settings } from '../../core/settings.mjs';
+import { me } from '../../core/account.mjs';
+
+const empty = () => ({ text: '', imgs: [], docs: [], refs: [] });
+const bySession = new WeakMap(), records = new Map(), revision = signal(0);
+const dirty = a => !!(a.text || a.imgs.length || a.docs.length || a.refs.length);
+const key = () => 'draft_' + shortId(12);
+const touched = () => { revision.value = revision.peek() + 1; };
+export const readable = c => c?.kind === 'chat' && !c.deletedAt && !c.secret && !c.locked;
+const legacyId = settings.peek('ai.chat');
+let loaded = false, last = '', owner, seen, focused;
+
+const versionOf = item => Number.isSafeInteger(item?.version) && item.version > 0 ? item.version : 0;
+function make(id, info = {}) {
+  const { text = '', persona = 'chizu', spaceId = null, at = nowISO() } = info;
+  return { id, persona, spaceId, at, version: versionOf(info), data: signal({ ...empty(), text }) };
+}
+
+function restore() {
+  if (loaded) return;
+  loaded = true;
+  owner = me.peek().id;
+  const saved = seen = settings.peek('ai.draft');
+  // 舊版只有一個輸入框。只把這段文字接回上次所在的對話，不複製給每段歷史。
+  if (typeof saved === 'string' && saved) {
+    const id = legacyId || key();
+    records.set(id, make(id, { text: saved, persona: settings.peek('ai.persona'), spaceId: settings.peek('space') }));
+    last = id;
+  } else if (Array.isArray(saved?.items)) {
+    for (const [id, item] of storedRows(saved)) records.set(id, make(id, item));
+    last = saved.last;
+  }
+}
+
+function storedRows(data) {
+  const rows = new Map();
+  if (Array.isArray(data?.items)) {
+    for (const item of data.items) {
+      if (typeof item?.id !== 'string' || typeof item.text !== 'string' || !item.text) continue;
+      rows.set(item.id, typeof item.at === 'string' ? item : { ...item, at: nowISO() });
+    }
+  }
+  return rows;
+}
+
+// 瀏覽器會先把另一頁的設定套用進 settings。同步歷史清單，不把他頁輸入插進正在編輯的欄位。
+function syncTabs(event) {
+  const saved = settings.peek('ai.draft');
+  if (!loaded || saved === seen || owner !== me.peek().id) return;
+  const incoming = storedRows(saved);
+  const previous = storedRows(seen), pending = [];
+  // 設定會延後一小段時間才寫入。比對對方寫入前後的資料，只套用對方真的改過的草稿。
+  let before;
+  try { before = storedRows(JSON.parse(event.oldValue || '{}')?.['ai.draft']); } catch { /* 沿用收到的資料 */ }
+  seen = saved;
+  let changed = false;
+  for (const id of new Set([...previous.keys(), ...incoming.keys()])) {
+    const row = incoming.get(id), d = records.get(id) || (focused?.id === id ? focused : null);
+    const prior = previous.get(id);
+    if (prior?.text === row?.text) {
+      if (d) d.version = Math.max(d.version, versionOf(row));
+      continue;
+    }
+    // 兩邊在同一瞬間寫入舊快照時，即使通知的前一版已改變，也要保留每一列的較新版本。
+    if (prior && row && versionOf(prior) > versionOf(row) ||
+        before && before.get(id)?.text === row?.text && (!prior || versionOf(prior) >= versionOf(row))) {
+      pending.push(id);
+      continue;
+    }
+    if (id === last && d?.data.peek().text && row) continue;
+    changed = true;
+    if (d) {
+      const next = { ...d.data.peek(), text: row?.text || '' };
+      if (!dirty(next)) records.delete(id);
+      else records.set(id, d);
+      if (row) { d.at = row.at; d.version = versionOf(row); }
+      d.data.value = next;
+    } else if (row) records.set(id, make(id, row));
+  }
+  if (changed) touched();
+  if (pending.length) persist(pending, true);
+}
+if (typeof addEventListener === 'function') addEventListener('storage', syncTabs);
+
+// 每次只改指定的草稿。另一個分頁新增的紀錄不因這一頁的快照較舊而消失。
+function persist(ids = [], rebase = false) {
+  if (owner !== me.peek().id) return;
+  const saved = settings.peek('ai.draft'), rows = storedRows(saved);
+  if (typeof saved === 'string') ids = new Set([...ids, ...records.keys()]);
+  for (const id of ids) {
+    const d = records.get(id), text = d?.data.peek().text;
+    if (text) {
+      if (!rebase) d.version = Math.max(d.version, versionOf(rows.get(id))) + 1;
+      rows.set(id, { id, text, persona: d.persona, spaceId: d.spaceId, at: d.at, version: d.version });
+    } else rows.delete(id);
+  }
+  seen = rows.size ? { items: [...rows.values()], last } : undefined;
+  settings.set('ai.draft', seen);
+}
+
+// 「新對話」還沒有 chat 編號。第一則訊息送達後，後續輸入跟著它移到正式編號。
+export function compose(s, pending) {
+  let d = bySession.get(s);
+  if (d) return d;
+  if (s.temporary) d = make(key());
+  else {
+    restore();
+    d = records.get(s.id || pending) || make(s.id || key(), { persona: s.persona.peek(), spaceId: s.spaceId });
+    focused = d;
+    if (last !== d.id) { last = d.id; if (records.size) persist(); }
+  }
+  bySession.set(s, d);
+  return d;
+}
+
+export function keepDraft(s) {
+  const d = bySession.get(s);
+  if (!d || s.temporary || !s.id || d.id === s.id) return;
+  const old = d.id;
+  d.id = s.id;
+  if (last === old) last = d.id;
+  if (!records.delete(old)) return;
+  records.set(d.id, d);
+  touched(); persist([old, d.id]);
+}
+
+export function changeDraft(s, patch) {
+  const d = compose(s);
+  const was = d.data.peek(), next = { ...was, ...patch };
+  if (!s.temporary) {
+    if (owner !== me.peek().id || (s.id && !readable(store.peek(s.id)))) return;
+    keepDraft(s);
+    d.at = nowISO();
+    d.persona = s.persona.peek();
+    if (dirty(next)) records.set(d.id, d);
+    else records.delete(d.id);
+    focused = d;
+    last = d.id;
+    if (dirty(was) !== dirty(next)) touched();
+  }
+  d.data.value = next;
+  if (!s.temporary && next.text !== was.text) persist([d.id]);
+}
+
+export const clearDraft = s => changeDraft(s, empty());
+export function discardDraft(id) {
+  const d = records.get(id);
+  if (!d) return;
+  records.delete(id);
+  d.data.value = empty();
+  touched(); persist([id]);
+}
+export function pendingDraft(id) {
+  restore();
+  const d = records.get(id || last);
+  return d?.id.startsWith('draft_') ? d : null;
+}
+export function draftList() {
+  restore();
+  revision.value;
+  return [...records.values()].filter(d => d.id.startsWith('draft_') || readable(store.peek(d.id)));
+}
+
+// 放進垃圾桶還可以放回。永久刪除後，一併捨棄該段對話的未送出內容。
+store.on(e => {
+  if (e.type !== 'destroy' || !e.ids?.length) return;
+  restore();
+  if (owner !== me.peek().id) return;
+  let removed = false;
+  for (const id of e.ids) {
+    const d = records.get(id);
+    if (!d) continue;
+    records.delete(id);
+    d.data.value = empty();
+    removed = true;
+  }
+  if (removed) { touched(); persist(e.ids); }
+});

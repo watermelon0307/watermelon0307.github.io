@@ -11,6 +11,8 @@ const map = new Map(), objSig = new Map(), kindSig = new Map(), kindCache = new 
 const idx = { out: new Map(), in: new Map() };                                     // 具名關聯的反向索引
 const osig = (id) => { let s = objSig.get(id); if (!s) objSig.set(id, s = signal(0)); return s; };
 const ksig = (k) => { let s = kindSig.get(k); if (!s) kindSig.set(k, s = signal(0)); return s; };
+// 尚未有人讀取的紀錄沒有訂閱者，匯入時不必先為每一筆建立 signal。
+const notify = s => { if (s) s.value = s.peek() + 1; };
 const defaults = new Map();                                                        // kind → 建立時的預設欄位（defineKind 登記）
 
 export const saveState = signal('saved');                                          // saved | saving | error
@@ -42,14 +44,49 @@ export async function flush() {
 function touchLinks(before, after) {
   const drop = (o) => { for (const l of o?.links || []) idx.in.get(l.to)?.delete(o.id); };
   const add = (o) => { for (const l of o?.links || []) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } };
-  if (before?.links !== after?.links || !after) { drop(before); if (after) add(after); for (const l of [...(before?.links || []), ...(after?.links || [])]) osig(l.to).value++; }
+  if (before?.links !== after?.links || !after) { drop(before); if (after) add(after); for (const l of [...(before?.links || []), ...(after?.links || [])]) notify(objSig.get(l.to)); }
 }
+// 首頁同時顯示多種小工具。每個類型只讀自己的成員，改一筆待辦時不再掃過整個帳本。
+const members = new Map(), reorder = new Set(), samples = new Set(), samplePresent = signal(false);
+function orderedIds(kind) {
+  const ids = members.get(kind);
+  // 舊備份換類型時，依 map 原始插入順序排列。同批換一萬筆也只整理一次。
+  if (reorder.delete(kind) && ids) {
+    ids.clear();
+    for (const row of map.values()) if (row.kind === kind) ids.add(row.id);
+  }
+  return ids || [];
+}
+function indexRow(id, prev, next) {
+  if (prev?.kind !== next?.kind) {
+    if (prev) {
+      const old = members.get(prev.kind);
+      old?.delete(id);
+      if (!old?.size) members.delete(prev.kind);
+      kindCache.delete(prev.kind);
+      notify(kindSig.get(prev.kind));
+    }
+    if (next) {
+      let ids = members.get(next.kind);
+      if (!ids) members.set(next.kind, ids = new Set());
+      if (prev && ids.size) reorder.add(next.kind);
+      ids.add(id);
+    }
+  }
+  if (prev?.sample || next?.sample) {
+    if (next?.sample && !next.deletedAt) samples.add(id);
+    else samples.delete(id);
+    samplePresent.value = samples.size > 0;
+  }
+}
+
 function put(id, next) {
   const prev = map.get(id);
   if (next) { map.set(id, next); dirty.add(id); gone.delete(id); } else { map.delete(id); dirty.delete(id); gone.add(id); }
+  indexRow(id, prev, next);
   touchLinks(prev, next);
-  const kind = (next || prev).kind;
-  kindCache.delete(kind); osig(id).value++; ksig(kind).value++; ksig('*').value++;
+  if (next) { kindCache.delete(next.kind); notify(kindSig.get(next.kind)); }
+  notify(objSig.get(id)); notify(kindSig.get('*'));
 }
 const alive = (o) => !o.deletedAt;
 
@@ -100,6 +137,23 @@ function revert(entry, dir) {
   schedule(); emit({ type: 'change', label: (dir === 'undo' ? '復原：' : '重做：') + entry.label, source: 'undo', at: nowISO(), changes: inverse });
 }
 
+function joinSteps(label, part) {
+  if (!part.length) return null;
+  for (const e of part) undoStack.splice(undoStack.indexOf(e), 1);
+  const changes = new Map();
+  for (const e of part) for (const c of e.changes) {
+    const previous = changes.get(c.id);
+    if (previous) previous.after = c.after;
+    else changes.set(c.id, { ...c });
+  }
+  const end = part[part.length - 1];
+  undoStack.push({ id: end.id, label: label || end.label, source: end.source, at: end.at,
+    changes: [...changes.values()].filter(c => c.before !== c.after), n: ++steps, t: Date.now() });
+  undoSig.value++;
+  tx.last = end.id;
+  return end.id;
+}
+
 export const store = {
   tx,
   get lastTx() { return tx.last; },
@@ -110,12 +164,24 @@ export const store = {
   all(kind, { trash = false, archived = true } = {}) {
     ksig(kind).value;
     let c = kindCache.get(kind);
-    if (!c) { c = [...map.values()].filter((o) => o.kind === kind); kindCache.set(kind, c); c.live = c.filter(alive); c.active = c.live.filter((o) => !o.archived); c.dead = c.filter((o) => o.deletedAt); }
+    if (!c) {
+      c = { live: [], active: [], dead: [] };
+      for (const id of orderedIds(kind)) {
+        const o = map.get(id);
+        if (o.deletedAt) c.dead.push(o);
+        else {
+          c.live.push(o);
+          if (!o.archived) c.active.push(o);
+        }
+      }
+      kindCache.set(kind, c);
+    }
     return trash ? c.dead : archived ? c.live : c.active;
   },
   where(kind, fn, opts) { return store.all(kind, opts).filter(fn); },
   everything({ trash = false } = {}) { ksig('*').value; return [...map.values()].filter((o) => (trash ? o.deletedAt : alive(o))); },
   count(kind) { return store.all(kind).length; },
+  hasSamples() { return samplePresent.value; },
 
   create(kind, data = {}, opts = {}) {
     return tx(opts.label || '新增', () => {
@@ -171,12 +237,14 @@ export const store = {
   undo() { const e = undoStack.pop(); if (!e) return null; revert(e, 'undo'); redoStack.push(e); undoSig.value++; return e.label; },
   redo() { const e = redoStack.pop(); if (!e) return null; revert(e, 'redo'); undoStack.push(e); undoSig.value++; return e.label; },
   // 好幾步（中間可以等待）併成一步：整理一整疊、跑完一個自動化，按一次復原就全部回去。回傳 { out, undoId }
+  // 快速建立會等待不同工具。只有確定是這批連續寫入的紀錄才合併，不能帶走同時在另一欄做的修改。
+  joinRecent(label, ids) {
+    if (ids.length < 2 || ids.length > undoStack.length) return null;
+    const part = undoStack.slice(-ids.length);
+    return part.every((e, i) => e.id === ids[i]) ? joinSteps(label, part) : null;
+  },
   async gather(label, fn) {
-    const from = steps, done = () => {
-      const part = undoStack.filter((e) => e.n > from); if (!part.length) return null; for (const e of part) undoStack.splice(undoStack.indexOf(e), 1);
-      const m = new Map(); for (const e of part) for (const c of e.changes) { const h = m.get(c.id); if (h) h.after = c.after; else m.set(c.id, { ...c }); }
-      const end = part[part.length - 1]; undoStack.push({ id: end.id, label: label || end.label, source: end.source, at: end.at, changes: [...m.values()].filter((c) => c.before !== c.after), n: ++steps, t: Date.now() }); undoSig.value++; tx.last = end.id; return end.id;
-    };
+    const from = steps, done = () => joinSteps(label, undoStack.filter(e => e.n > from));
     let out; try { out = await fn(); } catch (e) { done(); throw e; } return { out, undoId: done() };
   },
   // 指定某一步復原（提示訊息上的「復原」、AI 操作紀錄用），不影響其他步
@@ -199,7 +267,19 @@ export const store = {
 // ---------- 開機 ----------
 export const ready = (async () => {
   const list = await db.all('objects');
-  untracked(() => batch(() => { for (const o of list) { map.set(o.id, o); for (const l of o.links || []) { let s = idx.in.get(l.to); if (!s) idx.in.set(l.to, s = new Set()); s.add(o.id); } } for (const k of new Set(list.map((o) => o.kind))) ksig(k).value++; ksig('*').value++; }));
+  untracked(() => batch(() => {
+    for (const o of list) {
+      const prev = map.get(o.id);
+      map.set(o.id, o);
+      indexRow(o.id, prev, o);
+      touchLinks(prev, o);
+      notify(objSig.get(o.id));
+    }
+    // 開機畫面可能在資料讀回前就看過某一類空清單。
+    kindCache.clear();
+    for (const k of members.keys()) notify(kindSig.get(k));
+    notify(kindSig.get('*'));
+  }));
   loaded.value = true;
   try {
     let key = await db.kvGet('channel'); if (!key) { key = shortId(12); await db.kvSet('channel', key); }

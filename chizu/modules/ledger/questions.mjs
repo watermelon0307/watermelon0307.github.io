@@ -85,7 +85,7 @@ export function question(input) {
     /去年/.test(text)?'lastYear':/今年|年度|年報|\d{4}年/.test(text)?'year':
     /一年|12個月|十二個月/.test(text)?'rolling':
     /本月|當月|這個?月/.test(text)?'month':
-    /歷年|全部|所有|至今|目前|曾經/.test(text)||['price','duplicate','project','watch','usage'].includes(intent)?'all':'month';
+    /歷年|全部|所有|至今|目前|曾經|上次|上一次/.test(text)||['price','duplicate','project','watch','usage'].includes(intent)?'all':'month';
   const year=+(ym?.[1]||text.match(/(\d{4})年/)?.[1]||0);
   const by=text.match(/(?:按|每|依|逐|以)\s*(商家|店家|商店|付款方式|支付方式|帳戶|分類|月|天|日|週|周)/)?.[1];
   const dimension=by?(/商家|店家|商店/.test(by)?'shop':/付款|支付|帳戶/.test(by)?'account':/週|周/.test(by)?'week':by==='月'?'month':/天|日/.test(by)?'date':'category'):/商家|店家|商店/.test(text)?'shop':/付款|支付|帳戶/.test(text)?'account':/每[週周]|按[週周]|逐[週周]/.test(text)?'week':/每月|按月|逐月/.test(text)?'month':/每天|每日|按日|逐日/.test(text)?'date':'category';

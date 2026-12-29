@@ -80,7 +80,7 @@ export function retryModule(id) {
   return failure.job;
 }
 
-export async function loadModules(list = LIST, current, preparing) {
+export async function loadModules(list = LIST, current, preparing, firstWidgets) {
   // 重視首個畫面時也留一條路給別的工具，切換頁面不必等待它。
   const initial = preparing ? 2 : INITIAL_LOADING;
   const pending = [...list], bad = [];
@@ -89,7 +89,12 @@ export async function loadModules(list = LIST, current, preparing) {
   async function worker() {
     while (pending.length) {
       // 開機途中換頁時，下一個空位留給剛打開的工具。
-      const at = pending.indexOf(current?.());
+      const page = current?.();
+      let at = pending.indexOf(page);
+      // 只在已知模組清單中往前移。最後註冊順序、切頁優先權都不變。
+      if (at < 0 && page === 'today' && firstWidgets?.size) {
+        at = pending.findIndex(id => firstWidgets.has(id));
+      }
       const id = at < 1 ? pending.shift() : pending.splice(at, 1)[0];
       if (modules.has(id)) continue;
       if (interrupted.has(id)) { bad.push(id); continue; }

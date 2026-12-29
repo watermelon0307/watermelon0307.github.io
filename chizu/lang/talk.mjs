@@ -251,4 +251,127 @@ export default `
 新增專案|New project|プロジェクトを追加|프로젝트 추가
 新增收支|New entry|収支を追加|내역 추가
 會連到 hacker-news.firebaseio.com|Connects to hacker-news.firebaseio.com|hacker-news.firebaseio.com に接続します|hacker-news.firebaseio.com에 연결돼요
+原圖|Original image|元の画像|원본 이미지
+捨棄|Discard|破棄|버리기
+已整理|Organized|整理済み|정리됨
+已記帳|Recorded|記録済み|기록됨
+辨識中|Reading|読み取り中|인식 중
+其他工具|More tools|ほかのツール|다른 도구
+點原訊息下方的「分行整理」，可以逐項確認。未勾選的內容會保留。|Choose “Review list” on your message to confirm each item. Unchecked items stay in the draft.|元のメッセージの「行ごとに確認」で内容を確かめてください。未選択の項目は下書きに残ります。|원래 메시지에서 ‘줄별로 정리’를 눌러 확인하세요. 선택하지 않은 항목은 초안에 남습니다.
+請點原訊息旁的「從這則訊息記帳」。我會把合計和明細分開核對，確認前不會入帳。|Choose “Log from this message” to check the items against the total. Nothing is saved until you confirm.|元のメッセージの「このメッセージから記帳」で明細と合計を照合できます。確認するまで記帳しません。|원문 옆의 ‘이 메시지로 기록’을 눌러 항목과 합계를 대조하세요. 확인 전에는 기록하지 않아요.
+請點原訊息旁的「從這則訊息記帳」，核對退款或轉帳。確認前不會入帳。|Choose “Log from this message” to review the refund or transfer. Nothing is saved until you confirm.|元のメッセージの「このメッセージから記帳」で返金や振替を確認してください。確認するまで記帳しません。|원문 옆의 ‘이 메시지로 기록’을 눌러 환불이나 이체를 검토하세요. 확인 전에는 기록하지 않아요.
+請點原訊息旁的「從這則訊息記帳」，核對品項、金額與幣別。|Choose “Log from this message” to check the items, amounts and currencies.|元のメッセージから「このメッセージから記帳」を選び、品目と金額、通貨をご確認ください。|원래 메시지의 ‘이 메시지로 기록’을 눌러 항목, 금액, 통화를 확인하세요.
+分行整理|Review list|行ごとに確認|줄별로 정리
+取消等待|Stop waiting|待機をやめる|대기 취소
+取消聽寫|Cancel dictation|音声入力を中止|받아쓰기 취소
+回到全部|Review all|すべて確認|전체 보기
+回到最新|Jump to latest|最新へ|최신 메시지로
+圖片取字|Read text|文字を読む|텍스트 추출
+圖片文字|Image text|画像の文字|이미지 속 글자
+圖片預覽|Image preview|画像プレビュー|이미지 미리보기
+對話圖片|Chat image|チャットの画像|대화 이미지
+常用操作|Quick actions|よく使う操作|자주 쓰는 작업
+捨棄草稿|Discard draft|下書きを破棄|초안 버리기
+搜尋草稿|Search drafts|下書きを検索|초안 검색
+收合工具|Hide tools|ツールを閉じる|도구 접기
+收藏回答|Save reply|回答を保存|답변 저장
+整理清單|Review a list|リストを整理|목록 정리
+模型中心|Models|モデル管理|모델 관리
+深度研究|Deep research|詳しく調べる|심층 조사
+繼續整理|Continue review|整理を続ける|정리 계속하기
+臨時對話|Temporary chat|一時チャット|임시 대화
+語音對話|Voice chat|音声チャット|음성 대화
+辨識這張|Read image|この画像を読む|이 이미지 인식
+選擇項目|Select items|項目を選択|항목 선택
+閱讀網頁|Read webpage|ウェブページを読む|웹페이지 읽기
+今天的安排|Today’s plans|今日の予定|오늘 일정
+先確認原文|Check the text|原文を確認|원문 확인
+從這裡分支|Branch here|ここから分岐|여기서 분기
+收藏的回答|Saved replies|保存した回答|저장한 답변
+放入輸入列|Add to draft|入力欄に追加|초안에 추가
+準備聽寫…|Starting dictation…|音声入力を準備中…|받아쓰기 준비 중…
+較新的訊息|Newer messages|新しいメッセージ|다음 메시지
+較早的訊息|Earlier messages|以前のメッセージ|이전 메시지
+回到一般對話|Back to regular chat|通常のチャットに戻る|일반 대화로 돌아가기
+已存到待確認|Saved for review|確認待ちに保存済み|확인 대기 목록에 저장됨
+待辦 取包裹|Task: Pick up a parcel|タスク：荷物を受け取る|할 일: 택배 찾기
+搜尋歷史訊息|Search past messages|過去のメッセージを検索|이전 메시지 검색
+核對這張收據|Review this receipt|このレシートを確認|이 영수증 확인
+試試這樣分行|Try one item per line|1行ずつ入力する例|한 줄에 하나씩 입력해 보세요
+辨識其餘圖片|Read remaining|残りを読む|나머지 인식
+開啟小金庫…|Opening wallet…|ウォレットを開いています…|지갑 여는 중…
+尚未送出的附件|Unsent attachment|未送信の添付ファイル|미전송 첨부 파일
+已建立對話分支|Chat branch created|チャットを分岐しました|대화가 분기되었어요
+核對存錢目標|Review savings goal|貯金目標を確認|저축 목표 확인
+在錢包查帳|Check in Wallet|ウォレットで確認|지갑에서 조회
+點「核對存錢目標」，選好存錢罐和金額再存。|Choose “Review savings goal” to check the goal and amount before saving.|「貯金目標を確認」で貯金箱と金額を確認してから記録してください。|‘저축 목표 확인’을 눌러 저금통과 금액을 확인한 다음 저장하세요.
+點「在錢包查帳」查看結果，帳目不會寫進對話。|Choose “Check in Wallet” to see the results. Your records stay out of this chat.|「ウォレットで確認」で結果を表示します。明細はチャットに残りません。|‘지갑에서 조회’를 눌러 결과를 확인하세요. 거래 내역은 대화에 남지 않아요.
+從這則訊息記帳|Log from this message|このメッセージから記帳|이 메시지로 기록
+想聊更多，可以|For more options,|もっと話すには|더 이야기하려면
+捨棄這份草稿？|Discard this draft?|この下書きを破棄しますか？|이 초안을 버릴까요?
+正在儲存圖片…|Saving image…|画像を保存中…|이미지 저장 중…
+正在讀取附件…|Reading attachments…|添付ファイルを読み込み中…|첨부 파일 읽는 중…
+沒有符合的草稿|No matching drafts|一致する下書きはありません|일치하는 초안이 없어요
+沒有符合的訊息|No matching messages|一致するメッセージはありません|일치하는 메시지가 없어요
+用文字取代圖片|Replace with text|文字に置換|텍스트로 대체
+請先核對收支。|Review the amounts first.|先に収支を確認してください。|먼저 수입과 지출을 확인하세요.
+請先核對文字。|Check the text first.|先に文字を確認してください。|먼저 텍스트를 확인하세요.
+午餐 120 元|Lunch 120 TWD|昼食 120 TWD|점심 120 TWD
+擷取一次分享畫面|Capture shared screen once|共有画面を1回だけ撮影|공유 화면 한 번 캡처
+日程 15:00 開會|Event: 15:00 Meeting|予定：15:00 会議|일정: 15:00 회의
+未選的會留在原稿|Unselected items stay in your draft|未選択の項目は下書きに残ります|미선택 항목은 초안에 남아요
+錄音、影片或字幕|Audio, video or subtitles|録音・動画・字幕|녹음, 영상 또는 자막
+說件事，或貼上清單|Type or paste a list|入力、またはリストを貼り付け|입력하거나 목록 붙여넣기
+寫下想法，換行會保留|Write your note. Line breaks are kept.|改行もそのまま保存されます|줄바꿈을 유지해요. 생각을 적어 보세요
+每行一件事，或貼上清單|One item per line, or paste a list|1行に1件、またはリストを貼り付け|한 줄에 하나씩 입력하거나 목록 붙여넣기
+貼上清單逐項整理，確認後再儲存。|Paste a list. Review each item before saving.|リストを貼り付けて、項目を確認してから保存できます。|목록을 붙여넣고 항목별로 확인한 뒤 저장하세요.
+分行整理（Shift + Enter）|Review list (Shift + Enter)|行ごとに確認（Shift + Enter）|줄별로 정리 (Shift + Enter)
+{n} 行草稿|{n} draft line[s]|下書き {n} 行|초안 {n}줄
+未辨識 {n} 行|{n} unrecognized line[s]|未認識 {n} 行|인식되지 않은 줄 {n}개
+先整理已辨識的 {n} 行|Review {n} recognized line[s]|認識した {n} 行を確認|인식된 {n}줄 먼저 확인
+第 {n} 行 {0}|Line {n} – {0}|{n} 行目 {0}|{n}번째 줄 {0}
+已選 {n} 項|{n} selected|{n} 件選択中|{n}개 선택
+一次可整理 {n} 行。請分批輸入，或選擇筆記保存全文。|Review up to {n} lines at a time. Split the list or save it as a note.|一度に {n} 行まで整理できます。分けて入力するか、全文をノートに保存してください。|한 번에 {n}줄까지 정리할 수 있어요. 나누어 입력하거나 노트로 저장하세요.
+這個工具尚未就緒。|This tool isn’t ready yet.|このツールは準備中です。|아직 도구를 준비하고 있어요.
+每次最多附六張圖片。|Attach up to six images at once.|一度に添付できる画像は6枚までです。|이미지는 한 번에 6장까지 첨부할 수 있어요.
+臨時對話不儲存圖片。|Temporary chats don’t save images.|一時チャットでは画像を保存しません。|임시 대화에서는 이미지를 저장하지 않아요.
+無法辨識，請重新輸入。|Couldn’t read this. Try entering it again.|認識できませんでした。もう一度入力してください。|인식하지 못했어요. 다시 입력하세요.
+請從起司錢包開啟記帳。|Open Cheese Wallet to add an entry.|チーズウォレットから記帳してください。|치즈 지갑에서 거래를 추가하세요.
+這些內容會留在輸入列。|These lines will stay in your draft.|この内容は入力欄に残ります。|이 내용은 입력란에 남아요.
+附件沒有可讀取的文字。|No readable text in the attachment.|添付ファイルに読み取れる文字がありません。|첨부 파일에 읽을 수 있는 글자가 없어요.
+請先選擇一個可用的工具。|Choose an available tool first.|利用できるツールを選択してください。|사용 가능한 도구를 먼저 선택하세요.
+正在載入工具，可隨時停止。|Loading tools. You can stop anytime.|ツールを読み込み中です。いつでも停止できます。|도구를 불러오는 중이에요. 언제든 중지할 수 있어요.
+沒有載入錢包，請稍後再試。|Couldn’t open Wallet. Try again later.|ウォレットを開けませんでした。後でもう一度お試しください。|지갑을 열지 못했어요. 잠시 후 다시 시도하세요.
+無法複製，請選取文字複製。|Select the text to copy it manually.|文字を選択してコピーしてください。|텍스트를 선택해서 직접 복사하세요.
+草稿剛剛有更改，請重新確認。|The draft changed. Review it again.|下書きが変わりました。もう一度確認してください。|초안이 변경되었어요. 다시 확인하세요.
+請保留書寫內容，或分開輸入。|Keep the full text or enter it separately.|文章をそのまま残すか、分けて入力してください。|글 전체를 유지하거나 나누어 입력하세요.
+請先在應用中心開啟起司錢包。|Enable Cheese Wallet in Apps first.|アプリセンターでチーズウォレットを有効にしてください。|앱 센터에서 치즈 지갑을 먼저 켜세요.
+請先在應用中心開啟這個工具。|Enable this tool in Apps first.|アプリセンターでこのツールを有効にしてください。|앱 센터에서 이 도구를 먼저 켜세요.
+請把收支和其他事項分行輸入。|Put transactions and other items on separate lines.|収支とほかの項目を別の行に入力してください。|거래와 다른 항목을 별도 줄에 입력하세요.
+請把收支和其他事項分開送出。|Send transactions separately from other items.|収支とほかの項目を分けて送信してください。|거래와 다른 항목을 따로 보내세요.
+未送出的文字和附件將一併移除。|This removes the unsent text and attachments.|未送信の文章と添付ファイルが削除されます。|미전송 텍스트와 첨부 파일이 함께 삭제돼요.
+無法開啟圖片取字，請稍後再試。|Couldn’t open the text reader. Try again later.|文字認識を開けませんでした。後でもう一度お試しください。|문자 인식을 열 수 없어요. 잠시 후 다시 시도하세요.
+可以修正原文，或先處理其他項目。|Edit the text or review other items first.|原文を直すか、ほかの項目を先に確認できます。|원문을 고치거나 다른 항목을 먼저 확인하세요.
+文字超過 50 萬字，請先分段。|This exceeds 500,000 characters. Split it into sections.|50万字を超えています。分けてください。|50만 자를 초과했어요. 나누어 입력하세요.
+核對文字、日期和金額，或直接貼上|Check the text, dates and amounts, or paste here|文字・日付・金額を確認、または貼り付け|글자, 날짜와 금액을 확인하거나 여기에 붙여넣기
+附件仍在輸入列，請先送出或移除。|Send or remove attachments first.|先に添付ファイルを送信または削除してください。|먼저 첨부 파일을 보내거나 제거하세요.
+關閉後只保留文字，附件需重新選取。|Only text is kept after closing. Attach files again when you return.|閉じると文章だけが残ります。添付ファイルは選び直してください。|닫으면 글만 남아요. 첨부 파일은 다시 선택하세요.
+同一行有不同類型的事項，請分行輸入。|Put each type of item on a separate line.|種類の異なる項目は別の行に入力してください。|종류가 다른 항목은 별도 줄에 입력하세요.
+影片只擷取代表畫面，聲音請另附字幕。|Only selected frames are attached. Add captions for the audio.|動画は一部の静止画のみ添付します。音声には字幕を追加してください。|영상의 주요 장면만 첨부해요. 음성은 자막을 따로 추가하세요.
+文字會接在草稿後面，原訊息保持不變。|Text is appended to your draft. The original message stays unchanged.|文字を下書きの末尾に追加します。元のメッセージは変わりません。|초안 끝에 글자를 추가해요. 원래 메시지는 유지돼요.
+辨識未完成。可以重試，或直接輸入文字。|Couldn’t read the full image. Retry or type the text.|読み取れませんでした。再試行するか、直接入力してください。|인식하지 못했어요. 다시 시도하거나 직접 입력하세요.
+這裡無法使用裝置讀字，可直接貼上文字。|On-device recognition is unavailable. Paste the text here.|端末の文字認識は使えません。文字を貼り付けてください。|기기에서 문자 인식을 사용할 수 없어요. 텍스트를 붙여넣으세요.
+工具還在載入，原句已保留，請稍後再送出。|Tools are still loading. Your text is safe. Try sending again shortly.|ツールを読み込み中です。入力は残っているので、後で再送してください。|도구를 불러오는 중이에요. 원문은 남아 있으니 잠시 후 다시 보내세요.
+請從餘溫開啟備忘錄，或選擇筆記保存全文。|Open Memos in Warmth or save the full text as a note.|Warmth からメモを開くか、全文をノートに保存してください。|Warmth에서 메모를 열거나 글 전체를 노트로 저장하세요.
+臨時對話不儲存圖片或影片，請改用文字附件。|Temporary chats can only use text attachments.|一時チャットにはテキストファイルだけを添付できます。|임시 대화에는 텍스트 파일만 첨부할 수 있어요.
+有文字的圖片會從草稿移除，文字按圖片順序加入。|Text replaces the images you’ve transcribed, in their original order.|文字がある画像だけを下書きから外し、元の順で文字を追加します。|글자가 있는 이미지만 제거하고 원래 순서대로 글자를 추가해요.
+第一行作為標題，超過 60 字會保留完整內文。|The first line is the title. Long titles keep their full text in the note.|1行目がタイトルになります。60字を超えた場合は全文を本文に残します。|첫 줄이 제목이에요. 60자를 넘으면 본문에 전체 내용을 보관해요.
+這些項目已勾選完成。請取消原文的勾選，再建立待辦或日程。|These items are already checked. Uncheck them to create tasks or events.|完了済みです。タスクや予定を作るにはチェックを外してください。|이미 완료된 항목이에요. 체크를 해제한 뒤 할 일이나 일정을 만드세요.
+這個工具一次只能建立一項。請分開輸入或選擇筆記保存全文。|This tool handles one item at a time. Enter items separately or save the text as a note.|このツールは1件ずつ作成します。分けて入力するか、全文をノートに保存してください。|이 도구는 한 번에 한 항목만 만들 수 있어요. 따로 입력하거나 노트로 저장하세요.
+這個項目已勾選完成。請先取消原文的勾選，或選擇筆記保存全文。|This item is already checked. Uncheck it or save it as a note.|完了済みの項目です。チェックを外すか、ノートに保存してください。|이미 완료된 항목이에요. 체크를 해제하거나 노트로 저장하세요.
+收支會先交給起司錢包核對。要保留整段文字，請用「筆記：」開頭。|Review transactions in Cheese Wallet first. Start with “Note:” to keep the whole text.|収支はチーズウォレットで確認します。全文を残すには「ノート：」で始めてください。|거래는 치즈 지갑에서 먼저 확인해요. 전체 글을 보관하려면 “노트:”로 시작하세요.
+臨時對話不存紀錄、不讀寫記憶、不執行工具。模型服務仍有自己的資料政策。|Temporary chats skip history, memory and tools. Your model provider’s data policy still applies.|一時チャットでは履歴を保存せず、メモリーやツールを使いません。モデル提供元のデータポリシーは適用されます。|임시 대화에서는 기록을 저장하지 않으며 메모리와 도구를 사용하지 않아요. 모델 제공업체의 데이터 정책은 그대로 적용돼요.
+還沒有辨識到可建立的項目。可在每行加上「待辦」或「日程」，也可以選擇筆記保存全文。|No items recognized. Start lines with “Task:” or “Event:”, or save the text as a note.|項目を認識できませんでした。「タスク：」か「予定：」で始めるか、全文をノートに保存してください。|항목을 인식하지 못했어요. “할 일:” 또는 “일정:”으로 시작하거나 노트로 저장하세요.
+不會附上照片或收據原文。|Photos and the original receipt text stay out of the entry.|写真やレシートの原文は記録に添付しません。|사진과 영수증 원문은 기록에 첨부하지 않아요.
+已略過疑似敏感資料。|Potentially sensitive fields were skipped.|機密情報の可能性がある項目を除外しました。|민감할 수 있는 정보는 제외했어요.
 `;

@@ -27,8 +27,8 @@ export function openPalette(text = '', { kind = '' } = {}) { if (open) { open.cl
 const recentCmds = () => settings.peek('find.recent', []);
 const remember = (id) => settings.set('find.recent', (v = []) => [id, ...v.filter((x) => x !== id)].slice(0, 8));
 
-// 收支包含帳本、退款和幣別等選擇。搜尋只開核對頁，不直接執行寫入工具。
-async function suggestions(text) {
+// 搜尋與快捷指令共用收支核對流程。保留原句的幣別、退款與合計，不能直接執行新增工具。
+export async function commandPlans(text) {
   const { checkEntry, plan } = await import('../ai/rules.mjs');
   const entry = await checkEntry(text);
   if (entry?.reason || entry?.review) return [{ entry }];
@@ -42,6 +42,11 @@ async function suggestions(text) {
   if (plans.some(p => ['create_expense', 'create_expenses'].includes(p.tool.name))) {
     return [{ entry: { reason: '請到起司錢包核對這筆操作。' } }];
   }
+  return plans;
+}
+async function suggestions(text) {
+  const plans = await commandPlans(text);
+  if (plans[0]?.entry) return plans;
   return plans.filter(p => p.score >= 0.55 && p.tool.perm !== 'read').slice(0, 2);
 }
 

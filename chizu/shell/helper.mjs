@@ -1,13 +1,15 @@
 // 芝芝懸浮助手：哪一頁都叫得到的一顆按鈕（可以拖到兩邊），和它打開的迷你對話。快捷指令在 cmd.mjs。
-import { html, computed, effect, useRef, useState, useEffect } from '../core/lib.mjs';
+import { html, computed, effect, useRef, useState, useEffect, useLayoutEffect, useSignal } from '../core/lib.mjs';
 import { route, bare } from '../core/router.mjs';
+import { me } from '../core/account.mjs';
 import { settings } from '../core/settings.mjs';
 import { Face } from '../core/ui/face.mjs';
-import { Icon } from '../core/ui/base.mjs';
+import { Icon, IconBtn, Kbd, Spinner } from '../core/ui/base.mjs';
+import { useDictation, canListen } from '../core/speech.mjs';
 import { menu, toast, hasLayer } from '../core/ui/overlay.mjs';
-import { cx } from '../core/ui/hooks.mjs';
+import { cx, isTouch } from '../core/ui/hooks.mjs';
 import { working, unread } from '../ai/status.mjs';
-import { waysHere, aiWay, setWay, callAI, helper, ownCat, aiHere, wide, phone, solo, tiny } from './state.mjs';
+import { booting, waysHere, aiWay, setWay, callAI, helper, helperText, ownCat, aiHere, wide, phone, solo, tiny } from './state.mjs';
 import { studio } from './studio.mjs';
 import { AIPanel } from './ai.mjs';
 
@@ -60,6 +62,58 @@ export function Mini() {
   });
   return html`<div class="sh-mini-w"><div ref=${el} class=${cx('sh-mini', ph && 'is-low')} role="dialog" aria-label="芝芝助手" style=${{ '--x': at.x, '--y': at.y }} onClickCapture=${(e) => { if (haul.skip.current) { haul.skip.current = false; e.stopPropagation(); e.preventDefault(); } }}><${AIPanel} mini head=${{ onPointerDown: haul.down }} onClose=${() => { helper.value = ''; }} /></div></div>`;
 }
+// 快捷指令的輸入框跟外殼一起開啟，規則與預覽稍後才到。輸入法組字、游標和原文都不換掉。
 let C = null;
-function CmdHost() { const [V, set] = useState(() => C); useEffect(() => { if (!V) import('./cmd.mjs').then((m) => { C = m.Cmd; set(() => C); }, () => { helper.value = ''; toast('快捷指令沒有載入成功', { tone: 'bad' }); }); }, []); return V ? html`<${V} />` : null; }
+function CmdHost() {
+  const [V, show] = useState(() => C), [q, set] = useState(helperText.peek()), [busy, setBusy] = useState(false);
+  const controls = useRef(), inp = useRef(), box = useRef(), hasPlan = useSignal(false);
+  const owner = me.value.id, openedBy = useRef(owner);
+  const { mic, talk, cancelDictation } = useDictation('cmd', set, e => toast(e.message, { tone: 'bad' }));
+  const close = (left = '') => { helperText.value = left; helper.value = ''; };
+  useLayoutEffect(() => { if (owner !== openedBy.current) close(); }, [owner]);
+  useLayoutEffect(() => {
+    inp.current?.focus({ preventScroll: true });
+    inp.current?.select();
+    if (V) return;
+    let active = true;
+    import('./cmd.mjs').then(m => {
+      C = m.Cmd;
+      if (active) show(() => C);
+    }, () => {
+      if (!active) return;
+      close(inp.current?.value);
+      toast('快捷指令沒有載入成功', { tone: 'bad' });
+    });
+    return () => { active = false; };
+  }, []);
+  useEffect(() => {
+    const outside = e => {
+      if (!hasLayer() && !box.current?.contains(e.target) && !e.target.closest?.('.cz-toasts, .cz-ov')) close(controls.current?.private ? '' : inp.current?.value);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, []);
+  const change = value => { cancelDictation(); controls.current?.change(); set(value); };
+  const key = e => {
+    if (controls.current) return controls.current.key(e);
+    if (e.isComposing || e.keyCode === 229 || hasLayer()) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === 'Enter') e.preventDefault();
+  };
+  return html`<div class="sh-cmd" ref=${box} role="dialog" aria-label="快捷指令" onKeyDown=${key}>
+    ${V && html`<${V} q=${q} set=${set} inp=${inp} controls=${controls} close=${close} busy=${busy} setBusy=${setBusy}
+      cancelDictation=${cancelDictation} hasPlan=${hasPlan} />`}
+    <label class="sh-cmd-in">
+      <${Face} size=${30} mood=${mic ? 'listen' : busy || !V ? 'work' : 'idle'} />
+      <input ref=${inp} value=${q} onInput=${e => change(e.target.value)}
+        placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : '問芝芝，或直接輸入指令……'}
+        aria-label="快捷指令" autocomplete="off" autocapitalize="off" spellcheck=${false} enterkeyhint="go" />
+      ${(!V || q.trim() && booting.value) && html`<${Spinner} />`}
+      ${(!q || mic) && canListen() && html`<${IconBtn} n="microphone" label=${mic === 'waiting' ? '取消聽寫' : mic ? '停止聽寫' : '用說的'}
+        on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${e => { e.preventDefault(); talk(); }} />`}
+      ${q && !mic && html`<${IconBtn} n="x" label="清除" size="s" onClick=${e => { e.preventDefault(); change(''); inp.current?.focus(); }} />`}
+      ${!isTouch.value && html`<${Kbd}>${hasPlan.value || q.trim() ? 'Enter' : 'Esc'}</${Kbd}>`}
+    </label>
+  </div>`;
+}
 export const Helper = () => html`<${Fab} />${helper.value === 'mini' && html`<${Mini} />`}${helper.value === 'cmd' && html`<${CmdHost} />`}`;

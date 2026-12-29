@@ -1,13 +1,28 @@
 /* 和芝芝對話。桌面停在右邊、手機是整頁浮層、#/chat 是全頁，三處同一個樣子。 */
 .ch { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; min-width: 0; }
 .ch-h { display: flex; align-items: center; gap: 2px; padding: 12px 10px 8px 16px; flex: none; } .ch-who { display: flex; align-items: center; gap: 10px; min-width: 0; text-align: left; border-radius: 12px; } .ch-who > span:last-child { min-width: 0; } .ch-who b { display: flex; align-items: center; gap: 5px; line-height: 1.4; --ic: 11px; } .ch-who small { display: block; font-size: .78rem; line-height: 1.4; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ch-b { flex: 1; min-height: 0; padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 20px; } .ch.is-full .ch-b { padding-inline: max(20px, calc((100% - 720px) / 2)); } .ch.is-full .ch-f { padding-inline: max(14px, calc((100% - 744px) / 2)); } .ch.is-full .ch-h { padding-top: calc(14px + var(--safe-t)); }
+.ch-feed { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.ch-feed .ch-page-btn { align-self: center; flex: none; }
+.ch-feed .ch-page-btn:last-child { margin-bottom: 34px; }
+.ch-feed .ch-latest { position: absolute; align-self: center; bottom: 10px; border-radius: var(--r-full); background: var(--surface); box-shadow: var(--sh-2); }
+@media (pointer:coarse) {
+  .ch-feed .ch-latest, .ch-feed .ch-page-btn, .ch-history .cz-chip, .ch-record .cz-ib { min-height: 44px; min-width: 44px; }
+}
+.ch-b { overflow-anchor: none; flex: 1; min-height: 0; padding: 12px 20px 20px; display: flex; flex-direction: column; gap: 20px; } .ch.is-full .ch-b { padding-inline: max(20px, calc((100% - 720px) / 2)); } .ch.is-full .ch-f { padding-inline: max(14px, calc((100% - 744px) / 2)); } .ch.is-full .ch-h { padding-top: calc(14px + var(--safe-t)); }
 .ch-f { padding: 4px 14px calc(14px + var(--dock-h, 0px) + var(--safe-b, 0px)); flex: none; } .cz-sheet .ch-f, .ch.is-dock .ch-f { padding-bottom: 14px; }
 .ch-in { display: flex; align-items: flex-end; min-height: 48px; padding: 4px; border: 1px solid var(--line); border-radius: 24px; background: var(--field); transition: border-color var(--t-fast), box-shadow var(--t-fast); } .ch-in:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent); } .ch-in textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: none; resize: none; padding: 7px 4px; line-height: 1.55; } .ch-in .cz-ib { --s: 38px; border-radius: 50%; } @media (pointer: coarse) { .ch-in textarea { font-size: max(16px, 1rem); } .ch-in .cz-ib { --s: 40px; } }
 .ch-att { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 4px 8px; } .ch-th { position: relative; } .ch-th img { width: 56px; height: 56px; object-fit: cover; border-radius: 10px; display: block; } .ch-th .cz-ib { position: absolute; right: -8px; top: -8px; border-radius: 50%; background: var(--raised); box-shadow: 0 0 0 1px var(--line-2); --s: 26px; --ic: 12px; }
 
 /* 開場 */
 .ch-hello { margin: auto 0; display: grid; justify-items: start; gap: 8px; padding: 4px 0 8px; } .ch-hello h3 { font-size: 1.1875rem; } .ch-hello p { color: var(--ink-2); line-height: 1.7; } .ch-here { display: grid; gap: 8px; margin-top: 8px; } .ch-here small, .ch-note { font-size: .84rem; color: var(--ink-3); line-height: 1.6; }
+.ch-start { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; width: 100%; margin: 10px 0 4px; }
+.ch-start button { display: flex; align-items: center; justify-content: flex-start; min-height: 56px; text-align: start; gap: 10px; padding: 10px 14px;
+  border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); color: var(--ink); font-weight: var(--w-m); font-size: .9375rem; }
+.ch-start button > .ic { flex: none; color: var(--caramel-ink); }
+.ch-start button:disabled { opacity: .56; cursor: progress; }
+.ch-start button:enabled:active { background: var(--accent-soft); }
+@media (hover:hover) { .ch-start button:enabled:hover { background: var(--accent-soft); border-color: var(--accent-line); } }
+@container pane (max-width: 335px) { .ch-start button { padding-inline: 8px; gap: 6px; font-size: .875rem; } }
 .ch-tips { display: grid; justify-items: stretch; gap: 8px; width: 100%; margin-top: 10px; } .ch-tips > button { padding: 10px 14px; border: 1px solid var(--line-2); border-radius: 14px; text-align: left; line-height: 1.55; font-size: .9rem; color: var(--ink-2); transition: background-color var(--t-fast), color var(--t-fast); } @media (hover: hover) { .ch-tips > button:hover { background: var(--fill); color: var(--ink); } } .ch-tips > button:active { background: var(--fill-2); }
 
 /* 一來一往：你說的話有底色，芝芝說的話直接寫 */
@@ -27,8 +42,14 @@
 /* 讀資料的授權卡 */
 .ch-grant { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent-line); border-radius: var(--r-m); background: var(--accent-soft); } .ch-grant header { display: flex; align-items: center; gap: 8px; --ic: 18px; } .ch-grant header b { font-weight: var(--w-t); } .ch-grant header span { color: var(--ink-2); font-size: var(--fs-s); } .ch-grant p { margin: 0; font-size: var(--fs-s); color: var(--ink-2); } .ch-grant footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .ch-grant.is-done { padding: 8px 12px; border-color: var(--line-2); background: none; }
 .ch-ask { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r-l); background: var(--surface); } .ch-ask > b { line-height: 1.5; } .ch-ask form { display: flex; gap: 6px; align-items: center; } .ch-ask.is-done > span { color: var(--ink-2); }
-.ch-history {display:grid;gap:8px;min-width:0}
-.ch-history>.cz-chip {justify-self:start}
+.cz-sheet-w > .cz-sheet.is-chat-history {height:min(76dvh,650px)}
+.is-bottom.cz-sheet-w > .cz-sheet.is-chat-history {height:clamp(460px,80dvh,680px);max-height:calc(100dvh - 20px - var(--safe-t) - var(--kb,0px));margin-bottom:var(--kb,0px)}
+.ch-history {display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;min-width:0;height:100%}
+.ch-history-list {display:grid;align-content:start;gap:8px;min-width:0;min-height:0;padding:3px;margin:-3px}
+.ch-history-list>.cz-dim {margin:0}
+.ch-history>.cz-chips {gap:6px}
+.ch-record small.ch-excerpt {white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.5}
+.ch-excerpt mark {background:var(--accent);color:var(--accent-ink);border-radius:4px}
 .ch-record,.ch-record>button:first-child,.ch-temp {display:flex;align-items:center;gap:10px;min-width:0}
 .ch-record {border-radius:var(--r-m);padding:6px;gap:2px}
 .ch-record[aria-current=true],.ch-record:hover {background:var(--fill)}
@@ -36,10 +57,27 @@
 .ch-record span {display:grid;min-width:0;gap:4px}
 .ch-record b,.ch-record small {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-record small {color:var(--ink-2);font-size:13px}
+.ch-arrange, .ch-user-tools { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.ch-user-tools:empty { display: none; }
+.ch-arrange { margin-inline: auto 6px; color: var(--ink-2); font-size: .8125rem; }
+.ch-arrange button { min-height: 36px; padding-inline: 6px; }
+.ch-u > p { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.ch-draft {font-style:normal;font-weight:600;color:var(--ink);margin-inline-end:8px}
+.ch-draft::before {content:"";display:inline-block;width:7px;height:7px;margin-inline-end:5px;border-radius:50%;background:var(--accent);vertical-align:.08em}
 .ch-temp {background:var(--surface-2);color:var(--ink-2);padding:10px 14px;font-size:13px}
 .ch-hit {outline:2px solid var(--accent-line);outline-offset:4px;border-radius:var(--r-b)}
 .ch-act {flex-wrap:wrap}
 .ch-att .cz-chip {max-width:100%}
+.ch-photo {display:grid;gap:12px;min-width:0}
+.ch-photo .ch-photo-original {display:flex;align-items:center;gap:6px;justify-content:center;background:var(--surface-2);border-radius:var(--r-m);padding:8px}
+.ch-photo-original img {flex:1;min-width:0;object-fit:contain;max-width:100%;height:clamp(92px,24dvh,240px)}
+.ch-photo small {line-height:1.55}
+.ch-photo small[role=alert] {color:var(--bad)}
+.ch-photo-controls,.ch-photo footer {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ch-photo-controls>small:first-child {margin-inline-end:auto;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.ch-photo textarea {width:100%;min-width:0;resize:vertical;padding:10px 12px;border-radius:var(--r-m);border:1px solid var(--line);background:var(--field);font:inherit;line-height:1.6;color:var(--ink)}
+.ch-photo footer {justify-content:space-between}
+.is-bottom.cz-sheet-w > .cz-sheet.is-photo-text {max-height:calc(100dvh - 20px - var(--safe-t) - var(--kb,0px));margin-bottom:var(--kb,0px)}
 .ch-att .cz-chip>span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch-voice {display:grid;justify-items:center;text-align:center;gap:12px}
 .ch-voice canvas {width:min(100%,260px);aspect-ratio:13/11}

@@ -14,7 +14,7 @@ import { App } from './app.mjs';
 import { loadView, viewReady } from './pane.mjs';
 import { startOffline, watchController } from './offline.mjs';
 import { loadLang } from '../core/lang.mjs';
-import { booting, update, offline, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
+import { booting, update, offline, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, aiOpen, wide, solo, tiny, kitOpen, showKit } from './state.mjs';
 import { openPalette } from './palette.mjs';
 import { openCapture, quickKeys } from './capture.mjs';
 import { openLook, allThemes } from '../core/ui/look.mjs';
@@ -35,17 +35,82 @@ defineCommand({ id: 'look', title: '切換外觀', icon: 'palette', keys: 'alt+u
 for (const t of allThemes()) defineCommand({ id: 'theme-' + t.id, title: '主題：' + t.name, icon: 'swatch-book', keywords: `外觀 介面 ${t.desc}`, run: () => pickTheme(t.id) });
 
 // 在模組註冊前先下載目前畫面需要的程式，只有進入該頁時才執行。
+const hinted = new Set();
 function preload(root, scripts) {
   for (const name of scripts) {
+    const key = root + '/' + name;
+    if (hinted.has(key)) continue;
+    hinted.add(key);
     const link = document.createElement('link');
     link.rel = 'modulepreload';
     link.href = new URL(`../${root}/${name}.mjs`, import.meta.url).href;
     document.head.append(link);
   }
 }
-const prepared = new Set();
+const prepared = new Set(), firstWidgets = new Set();
+function prepareWidgets({ currentLayout, miniLayout }) {
+  if (route.peek().id !== 'today') return;
+  const layout = tiny.peek() ? miniLayout() : currentLayout();
+  const off = new Set(settings.peek('modules.off', []));
+  for (const { id } of layout.items) {
+    const owner = id.split('.')[0];
+    if (!off.has(owner) && LIST.includes(owner)) firstWidgets.add(owner);
+  }
+  if (firstWidgets.has('today')) preload('modules/today', ['widgets']);
+  if (firstWidgets.has('health')) preload('modules/health', ['tools', 'widgets', 'parts', 'forms', 'data']);
+}
+// 只提早拿當前頁面會用到的元件。由已知路徑組出網址，不把查詢內容或對話編號送出去。
+const fastViews = new Set(['today','chat','calendar','tasks']);
+function prepareStart(id) {
+  if (prepared.has(id) || viewReady(id)) return;
+  prepared.add(id);
+  loadCSS(new URL(`../modules/${id}/style.css`, import.meta.url).href);
+  if (id === 'today') {
+    preload('modules/today', ['module', 'modes', 'layout', 'view', 'ask', 'brief', 'board', 'edit', 'drawers', 'stuck']);
+    preload('core', ['agenda', 'samples']);
+    preload('cal', ['recur', 'schedule']);
+    preload('mascot', ['index', 'parts']);
+    preload('ai', ['place']);
+    // 不等佈局，先給輸入列。只依這一頁用到的工具調整下載順序。
+    import('../modules/today/layout.mjs').then(prepareWidgets).catch(() => {});
+  } else if (id === 'calendar' || id === 'tasks') {
+    preload('ai', ['place']);
+    preload('core', ['agenda']);
+    preload('cal', ['day','recur','schedule','rule','tz','busy','judge','lunar','words']);
+    if (id === 'calendar') {
+      preload('modules/calendar', ['module','tools','view','grid','quick','editor','layers','list','item','lunar','month','sheets','draft']);
+      preload('modules/tasks', ['parts','tools']);
+      preload('ai', ['rules','writing']);
+      preload('nl', ['index']);
+    } else {
+      preload('modules/tasks', ['module','tools','view','detail','list','parts','looks','scope','plan']);
+    }
+  } else {
+    preload('modules/chat', ['module', 'tools', 'view']);
+    prepareAssistant('full');
+  }
+}
+// 打開助手才一起下載它的樣式與依賴，快捷指令不需要對話、草稿或模型。
+function prepareAssistant(way) {
+  const cmd = way === 'cmd', key = cmd ? 'cmd' : 'panel';
+  if (prepared.has(key)) return;
+  prepared.add(key);
+  loadCSS(new URL('../modules/chat/style.css', import.meta.url).href);
+  if (cmd) preload('shell', ['cmd']);
+  else {
+    preload('modules/chat', ['panel', 'composer', 'attachments', 'session', 'drafts', 'history', 'search', 'thread', 'message']);
+    preload('ai', ['agent', 'context', 'personas', 'skills', 'skills-builtin', 'skill-library']);
+  }
+  preload('modules/chat', ['acts', 'preview']);
+  preload('ai', ['acts', 'place', 'rules', 'writing']);
+}
+effect(() => {
+  if (helper.value) prepareAssistant(helper.value);
+  if (aiOpen.value) prepareAssistant('side');
+});
 effect(() => {
   const { id, path, query } = route.value;
+  if (fastViews.has(id)) return prepareStart(id);
   // 從餘溫開備忘錄時只需便箋，等到查看筆記清單或內文才下載編輯工具。
   if (id === 'notes' && !path.length && query.view === 'memo') return;
   if (id === 'notes' && path[0] && path[0] !== 'folder' && !prepared.has('editor')) {
@@ -160,13 +225,14 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   startOffline(service, offer, window, status => { offline.value = status; });
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
-// 備忘錄捷徑只需要一個輸入框。先給它載入空間，切換、失敗或慢網路均不會卡住其餘工具。
+// 先給目前頁的輸入列載入空間。切換、失敗或慢網路均不會卡住其餘工具。
 {
   const launch = route.peek();
   const memoStart = launch.id === 'notes' && !launch.path.length && launch.query.view === 'memo';
-  const until = performance.now() + 300;
-  const preparing = memoStart ? () => route.peek() === launch && !viewReady('notes') && performance.now() < until : null;
-  await loadModules(LIST, () => route.peek().id, preparing);
+  const until = performance.now() + (memoStart ? 300 : 160);
+  const firstView = memoStart || fastViews.has(launch.id);
+  const preparing = firstView ? () => route.peek() === launch && !viewReady(launch.id) && performance.now() < until : null;
+  await loadModules(LIST, () => route.peek().id, preparing, firstWidgets);
 }
 booting.value = false;
 for (const m of modules.values()) boot(m);

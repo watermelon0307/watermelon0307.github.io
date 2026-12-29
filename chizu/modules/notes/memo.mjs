@@ -113,6 +113,6 @@ export const memoTools = [
     async run({ query, limit = 20 }) { readMemos(); const { list, lock } = memos.peek(), q = String(query || '').trim().toLowerCase(), hit = list.filter((n) => !q || n.all.includes(q)), cut = hit.slice(0, limit); return { message: cut.length ? `找到 ${hit.length} 則備忘：\n${cut.map((n) => `- ${n.title}${n.text ? `：${n.text.slice(0, 60)}` : ''}`).join('\n')}` : `沒有找到備忘${lock ? `（另有 ${lock} 則上鎖）` : ''}`, open: '#/notes?view=memo', data: cut.map((n) => ({ id: n.id, 標題: n.title, 內容: n.text.slice(0, 600) })) }; } },
   { name: 'add_memo', title: '記進備忘錄', icon: 'notepad', perm: 'create', keywords: '備忘 記一則 備忘錄寫下', desc: '在餘溫的備忘錄新增一則。只有使用者說「備忘」時用；一般的記錄用 create_note。', params: { type: 'object', properties: { text: S('內容'), title: S('標題') }, required: ['text'] },
     preview: (a) => ({ text: '記進備忘錄', items: [{ title: a.title || a.text.split('\n')[0], sub: a.title ? a.text.slice(0, 80) : undefined, icon: 'notepad' }] }),
-    match(text) { const m = /^(?:請|幫我)?(?:備忘|記進備忘錄|(?:在|到)?備忘錄(?:裡)?(?:寫下|記下|記|寫|新增))\s*[：:，,]?\s*([\s\S]+)$/.exec(text.trim()); return m ? { args: { text: m[1] }, score: 0.95 } : null; },
+    match(text) { const m = /^(?:請|幫我)?(?:備忘錄(?=\s*[：:])|記進備忘錄|(?:在|到)?備忘錄(?:裡)?(?:寫下|記下|記|寫|新增)|備忘)\s*[：:，,]?\s*([\s\S]+)$/.exec(text.trim()); return m ? { args: { text: m[1] }, score: 0.95 } : null; },
     async run({ text, title }) { addMemo(text, title); return { message: '記進備忘錄了', open: '#/notes?view=memo' }; } }
 ];

@@ -143,9 +143,9 @@ function Result({ r,group,project,setProject,customize }) {
   </div>`;
 }
 
-export function Desk({at}) {
+export function Desk({at, initial = ''}) {
   const nav=usePane();
-  const [input,write]=useState(''), [text,ask]=useState(''), [dimension,group]=useState(''), [project,setProject]=useState('');
+  const [input,write]=useState(initial), [text,ask]=useState(initial), [dimension,group]=useState(''), [project,setProject]=useState('');
   const [manual,select]=useState(null);
   if(shut())return null;
   if(L.veiled())return html`<p class="le-card cz-dim">金額已隱藏，請先在右上角選單顯示金額。</p>`;

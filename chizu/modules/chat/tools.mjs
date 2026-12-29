@@ -80,7 +80,7 @@ export const chatTools = [
   { name: 'ask_agent', title: '請其他助手幫忙', perm: 'read', desc: '把獨立子任務交給開啟中的助手。先用 list_assistants 查詢助手代號。task 要寫清楚目標與需要的背景。', params: obj({ persona: S('助手代號'), task: S('任務') }, ['persona', 'task']),
     async run({ persona, task }, ctx) {
       const p = personaList().find((x) => x.id === persona || x.title === persona); if (!p) throw new Error('沒有這位助手'); if (ctx.session?.sub) throw new Error('助手不能再叫其他助手');
-      const s = new Session({ persona: p.id, save: false, sub: true, spaceId: ctx.spaceId, grants: ctx.grants, consent: ctx.consent }); const off = () => s.stop(); ctx.signal?.addEventListener('abort', off, { once: true });
+      const s = new Session({ persona: p.id, save: false, sub: true, spaceId: ctx.spaceId, parent: ctx.session?.current, consent: ctx.consent }); const off = () => s.stop(); ctx.signal?.addEventListener('abort', off, { once: true });
       // 子任務遇到需要確認的操作，一樣由使用者決定
       const stopWatch = s.messages.subscribe((l) => { const m = l.at(-1); for (const x of m?.parts || []) { if (x.t === 'step' && x.status === 'ask' && !x.asked) { x.asked = true; ctx.confirm?.({ tool: tools.get(x.name), args: x.args, preview: x.preview }).then((v) => s.reply(x.id, v)); } if (x.t === 'ask' && !x.done && !x.asked) { x.asked = true; ctx.ask?.(`${p.title}想問：${x.question}`, x.options).then((v) => s.reply(x.id, v)); } } });
       try { const m = await s.send(task); if (m?.state === 'error') throw new Error(m.error?.message || '沒有完成'); return { message: `${p.title}完成了`, sources: m.sources, data: m.parts.filter((x) => x.t === 'text').map((x) => x.text).join('\n\n') || '（沒有文字結果）' }; } finally { stopWatch(); ctx.signal?.removeEventListener('abort', off); }

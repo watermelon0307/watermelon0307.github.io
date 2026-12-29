@@ -1,18 +1,17 @@
 // 這一頁可以請芝芝做的事：開場時是一排排的按鈕，聊起來之後收成輸入框上面的一排。
 // 健康、收支沒有開放時不列操作，只說明並給一顆「允許」；允許了也還是每段對話先問。
-import { html, useState, useEffect } from '../../core/lib.mjs';
-import { route } from '../../core/router.mjs';
-import { settings } from '../../core/settings.mjs';
+import { html, computed } from '../../core/lib.mjs';
 import { setRead } from '../../core/privacy.mjs';
 import { Icon, Btn, toast, cx } from '../../core/ui.mjs';
-import { place } from '../../ai/context.mjs';
 import { actsHere } from '../../ai/acts.mjs';
+import { booting } from '../../shell/state.mjs';
 
-export function useActs(on = true) {
-  const [v, set] = useState(null), hash = route.value.hash, at = place.value, open = settings.get('ai.read', null);
-  useEffect(() => { if (!on) return; let live = true; actsHere().then((x) => live && set(x), (e) => console.error(e)); return () => { live = false; }; }, [on, hash, at, open]);
-  return on ? v : null;
-}
+// 切到收支或健康時先顯示權限，不讓上一頁的按鈕留在畫面上。共用同一頁的結果。
+const actions = computed(() => {
+  booting.value;
+  return actsHere();
+});
+export const useActs = (on = true) => on ? actions.value : null;
 const doAct = (a, s, e) => (a.run ? a.run(e.currentTarget) : a.tool ? s.act(a.label, [{ tool: a.tool, args: a.args || {} }]) : s.send(a.say));
 export function Acts({ acts, s, row }) {
   if (!acts) return null; if (acts.shut) return html`<${Shut} area=${acts.shut} row=${row} />`; if (!acts.list.length) return null;

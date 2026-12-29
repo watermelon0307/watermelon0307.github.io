@@ -7,7 +7,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { usePane, link } from '../../core/router.mjs';
 import { today, fmtRelDay } from '../../core/time.mjs';
 import { isTaskOpen } from '../../core/agenda.mjs';
-import { usePlace } from '../../ai/context.mjs';
+import { usePlace } from '../../ai/place.mjs';
 import { Page, Cols, Seg, IconBtn, Icon, cx, menu, toast, copyText, useDrop } from '../../core/ui.mjs';
 import { AddLine, dateItems } from './parts.mjs';
 import { TaskPane } from './detail.mjs';

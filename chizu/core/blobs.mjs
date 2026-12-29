@@ -1,8 +1,20 @@
 // 檔案（圖片、錄音、PDF…）和物件分開存；物件只記 blobId。
-import { useState, useEffect } from './lib.mjs';
+import { useState, useEffect, useLayoutEffect, useRef } from './lib.mjs';
 import { db } from './db.mjs';
 import { newId } from './id.mjs';
 import { nowISO } from './time.mjs';
+
+// 尚未儲存的圖片只在元件掛載時保有網址，不加入檔案庫。
+export function usePreviewImage(file) {
+  const ref = useRef();
+  useLayoutEffect(() => {
+    if (!file || !ref.current) return;
+    const url = URL.createObjectURL(file);
+    ref.current.src = url;
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return ref;
+}
 
 const urls = new Map(), pending = new Map();
 function release(id) {
@@ -11,6 +23,12 @@ function release(id) {
 }
 export const blobs = {
   async put(blob, { name = blob.name || '未命名', id = newId('blob'),private:restricted=false } = {}) { await db.write('blobs', [{ id, blob, name, mime: blob.type || 'application/octet-stream', size: blob.size, at: nowISO(),...(restricted&&{private:true}) }]); release(id); return id; },
+  async addFiles(rows) {
+    const at = nowISO();
+    if (rows.length) await db.addBlobs(rows.map(({ id, blob, name }) => ({
+      id, blob, name: name || '未命名', mime: blob.type || 'application/octet-stream', size: blob.size, at
+    })));
+  },
   async addPrivate(rows,name){
     const at=nowISO();
     if(rows.length)await db.addBlobs(rows.map(({id,blob})=>({id,blob,name,mime:blob.type,size:blob.size,at,private:true})));

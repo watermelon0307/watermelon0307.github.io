@@ -1,15 +1,15 @@
 // 快速建立（＋）：整個芝芝的入口。上面一句話，下面是各功能登錄的格子（registry 的 quick）。
 // 打了字：離線規則判斷這是待辦、日程還是別的，猜錯點一下就換。沒打字：點一格就開始。
-import { html, useState, useEffect, useRef, useLayoutEffect } from '../core/lib.mjs';
+import { html, rawHtml, useState, useEffect, useMemo, useRef, useLayoutEffect } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
-import { blobs } from '../core/blobs.mjs';
-import { tools, quicks, quickList, defineQuick, captureList, runTool } from '../core/registry.mjs';
+import { blobs, usePreviewImage } from '../core/blobs.mjs';
+import { newId } from '../core/id.mjs';
+import { quicks, quickList, defineQuick, captureList } from '../core/registry.mjs';
 import { go } from '../core/router.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
-import { Icon, IconBtn, Btn, Chip, Img, Kbd, Tile, sheet, toast, pickFiles, useDebounced, useFileDrop, cx, isPhone, isTouch, isMac, inApp, showKey } from '../core/ui.mjs';
+import { Icon, IconBtn, Btn, Chip, Kbd, Tile, sheet, toast, pickFiles, useFileDrop, cx, isPhone, isTouch, isMac, inApp, showKey } from '../core/ui.mjs';
 import { Face } from '../core/ui/face.mjs';
-import { aiReady } from '../ai/providers.mjs';
-import { ask } from './ai.mjs';
+import { ask, deliver } from './ai.mjs';
 import { booting } from './state.mjs';
 import { me } from '../core/account.mjs';
 
@@ -17,135 +17,276 @@ import { me } from '../core/account.mjs';
 export const quickKeys = inApp ? ['mod+n', 'alt+n', 'mod+shift+n'] : ['alt+n', 'mod+n', 'mod+shift+n'];
 let open = null;
 // as：'auto' 或某一格的 id　date：從某一天的頁面打開時帶進來，句子裡沒說日期就用這天
-export function openCapture({ text = '', as = 'auto', files = [], date } = {}) { if (open) return open; open = sheet(({ close }) => html`<${Capture} close=${close} text0=${text} as0=${as} files0=${files} date=${date} />`, { bare: true, cls: 'is-cap', title: '快速建立', size: 'm', keepFocus: true }); open.done.then(() => { open = null; }); return open; }
+export function openCapture({ text = '', as = 'auto', files = [], date, onDraft, list = false } = {}) {
+  if (open) return open;
+  const controller = new AbortController();
+  const active = { owner: me.peek().id, signal: controller.signal };
+  // 從首頁或搜尋展開時，取消、修改與分批送出都回到原輸入列，不覆蓋「＋」正在寫的內容。
+  const draft = onDraft || (v => settings.set('cap.draft', v || undefined));
+  const initial = onDraft ? text : text || settings.peek('cap.draft', '');
+  const note = as === 'note' && !!onDraft;
+  const title = list ? '分行整理' : note ? '寫筆記' : '快速建立';
+  const props = { text0: initial, as0: as, files0: files, date, draft, active, listMode: list, note, title };
+  const layer = sheet(({ close }) => html`<${Capture} close=${close} ...${props} />`,
+    { bare: true, cls: list ? 'is-cap is-lines' : 'is-cap', title, size: 'm', keepFocus: true });
+  open = layer;
+  const stop = () => { controller.abort(); layer.close(); };
+  document.addEventListener('yw:owner-leaving', stop);
+  layer.done.then(() => {
+    controller.abort();
+    document.removeEventListener('yw:owner-leaving', stop);
+    if (open === layer) open = null;
+  });
+  return layer;
+}
 // 直接開始某一種，不先看面板（今日的快速鍵）
 export const startQuick = (id, o = {}) => { const q = quicks.get(id); return q?.run ? q.run({ text: '', ...o }) : openCapture({ ...o, as: id }); };
 defineQuick({ id: 'ai', title: '芝芝', icon: 'cat', order: -2, typed: true, files: true, verb: '交給芝芝', run: ({ text, files = [] }) => ask(text, { images: files.filter((f) => f.mime?.startsWith('image/')).map((f) => f.id) }) });
 
-// 像在問問題、請芝芝做事，不是要記下什麼
-const ASKS = /[？?]\s*$|^(請|幫我|幫忙|麻煩|可以|能不能|怎麼|如何|為什麼|告訴我|說明|解釋|翻譯|整理|總結|摘要|推薦|建議|陪我)|^寫一(封|篇|段|首|份)/;
 const first = (t) => t.split('\n')[0].trim().slice(0, 80), quickOf = (tool) => quickList().find((q) => q.tool === tool);
 export const reviewTarget = plans => quickList().find(x => x.review && plans.some(p => x.review.tools.includes(p.tool.name)));
-// → { at：會放到哪一格（好幾種時是 null）, plans：[{ tool, args, ask }] }
-async function read(text, as, { date, files = [] } = {}) {
-  const ctx = date ? { date } : {}, q = quicks.get(as), args = async (q) => (await q.args?.(text, { ...ctx, files })) || tools.get(q.tool).take?.({ content: text }) || { title: first(text) };
-  if (files.length || q?.plain || q && !q.tool) { const w = !files.length || q?.files ? q : quicks.get('inbox'); return { at: w.id, plans: w.tool ? [{ tool: tools.get(w.tool), args: await args(w) }] : [] }; }
-  const lines = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  // 多行內容有可能分屬不同工具，不能在註冊到一半時就只執行其中幾行。
-  const wait = { at: q?.id || null, plans: [], waiting: true };
-  if (lines.length > 1 && !q && booting.peek()) return wait;
-  const { plan, blockedWriting, checkEntry } = await import('../ai/rules.mjs');
-  if (!q && blockedWriting?.(text)) return wait;
-  const entry = (!q || q.review) && await checkEntry(text);
-  if (entry) {
-    const preview = entry.stated ? await entry.review.preview?.([], { text, date }) : null;
-    return { ...wait, waiting: false, ...entry, preview };
-  }
-  const all = await plan(text, ctx), make = all.filter(p => p.tool.perm === 'create' && p.score >= 0.6);
-  if (lines.length > 1 && make.length && !make.some(p => p.text === text)) {
-    const covered = new Set(make.map(p => p.line));
-    const rest = lines.filter((s,i) => !covered.has(i));
-    if (rest.length) return { ...wait, rest };
-  }
-  // 一句多筆和逐行輸入共用錢包的預覽，避免明確選擇收支時只記第一筆。
-  const target = q || reviewTarget(make);
-  if (target?.review) {
-    const {id, review} = target;
-    const plans = make.filter(p => review.tools.includes(p.tool.name));
-    const preview = plans.length && !plans.some(p => p.ask?.length) && review.preview
-      ? await review.preview(plans) : null;
-    if (plans.length && plans.length < make.length) {
-      // 只有收支進入核對。確認後其餘原文仍留在面板，不能跟著入帳或一起消失。
-      const selected = new Set(plans.map(p => p.line));
-      if (make.some(p => !review.tools.includes(p.tool.name) && selected.has(p.line))) return { ...wait, rest: lines };
-      const excerpt = lines.filter((s,i) => selected.has(i)).join('\n');
-      const remaining = lines.filter((s,i) => !selected.has(i)).join('\n');
-      return { at: id, plans, review, preview, excerpt, remaining };
-    }
-    return { at: id, plans, review, preview };
-  }
 
-  if (q) { const hit = make.length && make.every((p) => p.tool.name === q.tool) ? make : [{ tool: tools.get(q.tool), args: await args(q) }]; return { at: q.id, plans: hit }; }
-  if (make.length) { const ids = new Set(make.map((p) => quickOf(p.tool.name)?.id)); return { at: ids.size === 1 ? [...ids][0] || null : null, plans: make }; }
-  // 載入中的待辦、日程等仍可能識別這句話。先保留輸入，不把它交給別的工具。
-  if (booting.peek()) return { at: null, plans: [], waiting: true };
-  return all.some((p) => p.score >= 0.7) || !quicks.has('inbox') || (ASKS.test(text) && aiReady('chat')) ? { at: 'ai', plans: [] } : read(text, 'inbox', { date, files });
+const empty = { at: null, plans: [] };
+const normalize = v => v.replace(/\r\n?|[\u2028\u2029]/g, '\n');
+const clear = { picks: {}, omitted: [], partial: false };
+const lacks = (plans, { picks, omitted }) => plans.some((p, i) => !omitted.includes(p.line) &&
+  p.ask?.some(k => picks[i + k.field] === undefined));
+
+function Preview({ file }) {
+  const img = usePreviewImage(file);
+  return html`<img ref=${img} alt="" />`;
 }
 
-function Capture({ close, text0, as0, files0, date }) {
-  const [text, set] = useState(text0 || settings.peek('cap.draft', '')), [as, setAs] = useState(as0), [got, setGot] = useState({ at: as0, plans: [] }), [picks, setPicks] = useState({}), [files, setFiles] = useState([]), [busy, setBusy] = useState(false), ta = useRef(), box = useRef(), n = useRef(0);
+function Capture({ close, text0, as0, files0, date, draft, active, listMode, note, title }) {
+  const [text, setText] = useState(normalize(text0)), [as, setAs] = useState(as0);
+  const [showTools, toggleTools] = useState(false);
+  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState(null), [choices, choose] = useState(clear);
+  const ta = useRef(), box = useRef(), working = useRef(false), originals = useRef(new Map());
+  const valid = () => !active.signal.aborted && active.owner === me.peek().id;
+  function set(v) {
+    if (!valid() || working.current) return;
+    const value = normalize(typeof v === 'function' ? v(text) : v);
+    draft(value);
+    setText(value);
+  }
   const { mic, talk, cancelDictation } = useDictation('capture', t => set(text ? text + '\n' + t : t), e => toast(e.message, { tone: 'bad' }));
-  const typed = !!text.trim() || files.length > 0, list = quickList(), sure = as !== 'auto' && (!files.length || quicks.get(as)?.files) ? as : null, at = sure || (typed ? got.at : null), q = quicks.get(at), plans = typed && got.at === at && !q?.plain ? got.plans : [], lacks = (l, p = picks) => l.some((x, i) => (x.ask || []).some((k) => p[i + k.field] === undefined));
+  const typed = !!text.trim() || files.length > 0, list = quickList();
+  const sure = as !== 'auto' && (!files.length || quicks.get(as)?.files) ? as : null;
   const loading = booting.value;
-  // 「今天午餐120元」也能命中日程和待辦。工具還在註冊時，先等能核對收支再自動判斷。
-  // 指定的工具和附件各自就緒即可使用，鍵盤送出與按鈕共用守門條件。
-  const pendingReview = loading && as === 'auto' && !files.length && !list.some(x => x.review);
-  const unavailable = pendingReview || (as !== 'auto' && !list.some(x => x.id === as)) ||
-    (!!files.length && !sure && !list.some(x => x.id === 'inbox'));
+  const unavailable = loading && as === 'auto' && !files.length && !list.some(x => x.review)
+    || as !== 'auto' && !list.some(x => x.id === as)
+    || !!files.length && !sure && !list.some(x => x.id === 'inbox');
+  // 只有同一段原文、同一個工具的結果能啟用送出。選好時間後，舊的非同步回傳不再清掉選項。
+  const req = useMemo(() => ({ text: text.trim(), as, files, loading, unavailable }),
+    [text, as, files, loading, unavailable, settings.get('modules.off')]);
+  const current = useRef();
+  const got = answer?.req === req ? answer.result : empty;
+  const fresh = answer?.req === req;
+  const at = sure || (typed ? got.at : null), q = quicks.get(at);
+  const plans = typed && got.at === at && !q?.plain ? got.plans : [];
+  const { picks, omitted, partial } = choices;
+  const update = patch => { if (!working.current) choose(v => ({ ...v, ...patch })); };
+  const missing = lacks(plans, choices);
+  const blocked = !!got.rest?.length && !partial;
   const waiting = unavailable || got.waiting;
-  const session = useRef(null);
-  useLayoutEffect(() => {
-    const controller = new AbortController();
-    session.current = { signal: controller.signal, owner: me.peek().id };
-    return () => controller.abort();
-  }, []);
-  const focus = () => { const el = ta.current; el?.focus({ preventScroll: true }); el?.setSelectionRange(el.value.length, el.value.length); };
-  // 手機先讓人看得到有哪些可以選，點了輸入列或選了一種才叫出鍵盤
-  // 鍵盤打開面板時立刻接住第一個字，之後不再用計時器搶走方向鍵選好的格子。
-  useLayoutEffect(() => { if (!isTouch.peek() || text || as !== 'auto') focus(); }, []);
-  useEffect(() => { if (files0.length) add(files0); }, []);
-
-  useLayoutEffect(() => { const el = ta.current; if (el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, innerHeight * 0.36) + 'px'; } }, [text, as]);
-  const look = async () => {
-    const me = ++n.current;
-    if (!typed || unavailable) return;
-    const r = await read(text.trim(), as, { date, files });
-    if (me === n.current) { setGot(r); setPicks({}); }
+  const multi = got.lines?.length > 1;
+  const count = plans.filter(p => !omitted.includes(p.line)).length;
+  const summary = !waiting && typed && got.at === at && got.preview?.();
+  const label = blocked ? '先確認原文' : multi && !got.review && !count ? '選擇項目' : missing ? '先選時間' : q?.review ? '核對收支' : count > 1 ? `建立 ${count} 項` : q?.verb || '建立';
+  const focus = () => {
+    const el = ta.current;
+    el?.focus({ preventScroll: true });
+    el?.setSelectionRange(el.value.length, el.value.length);
   };
-  // 延遲的是文字辨識，不是工具選擇。切換工具後只用當前選項和附件。
-  const think = useDebounced(look, 140);
-  useEffect(() => { settings.set('cap.draft', text || undefined); think(); }, [text]);
-  useEffect(() => { look(); }, [as, files, unavailable, loading]);
-  const add = async (list) => { for (const f of list) { const id = await blobs.put(f, { name: f.name }); setFiles((l) => [...l, { id, name: f.name, mime: f.type, size: f.size }]); } };
-  useFileDrop(box, (d) => { if (d.files.length) add(d.files); else if (d.text || d.url) set((t) => (t ? t + '\n' : '') + (d.text || d.url)); });
-  const leave = (then) => { settings.set('cap.draft', undefined); close(); then?.(); };
+  useLayoutEffect(() => {
+    if (!isTouch.peek() || text || as !== 'auto' || listMode) focus();
+  }, []);
+  useEffect(() => { if (files0.length) add(files0); }, []);
+  useLayoutEffect(() => {
+    const el = ta.current;
+    if (el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, innerHeight * (listMode ? 0.28 : 0.36)) + 'px';
+    }
+  }, [text, as]);
+  const inspect = () => {
+    if (!req.job) req.job = import('./capture-plan.mjs').then(m => m.read(req.text, req.as, {
+      date, files: req.files, signal: req.controller.signal
+    })).catch(e => ({ ...empty, waiting: true, reason: e.message || '無法辨識，請重新輸入。' }));
+    return req.job;
+  };
+  useLayoutEffect(() => {
+    const previous = current.current;
+    current.current = req;
+    choose(clear);
+    if (!typed || unavailable) return;
+    const controller = req.controller = new AbortController();
+    const look = async () => {
+      const result = await inspect();
+      if (valid() && !controller.signal.aborted && current.current === req) setAnswer({ req, result });
+    };
+    const delay = previous && previous.text !== req.text ? 140 : 0;
+    const timer = setTimeout(look, delay);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [req]);
+
+  // 辨識只用檔名及類型，原檔留在此面板。關閉或移除附件不留下沒有歸屬的檔案。
+  const add = list => {
+    if (!valid() || working.current || !list.length) return;
+    const rows = Array.from(list, file => {
+      const id = newId('blob');
+      originals.current.set(id, file);
+      return { id, name: file.name, mime: file.type, size: file.size };
+    });
+    setFiles(prev => [...prev, ...rows]);
+  };
+  useFileDrop(box, d => {
+    if (d.files.length) add(d.files);
+    else if (d.text || d.url) set(t => (t ? t + '\n' : '') + (d.text || d.url));
+  });
+  const leave = then => { if (valid()) { draft('', true); close(); then?.(); } };
+  const keep = remaining => {
+    draft(remaining);
+    setText(remaining);
+    setAs('auto');
+    setAnswer(null);
+    choose(clear);
+    box.current?.scrollIntoView({ block: 'start' });
+  };
+
   const save = async () => {
-    const t = text.trim(); if (busy || !typed || unavailable) return; cancelDictation(); setBusy(true);
+    if (working.current || !valid() || !typed || unavailable || blocked || missing) return;
+    if (plans.length && !count) return;
+    cancelDictation();
+    working.current = true;
+    setBusy(true);
     try {
-      const r = await read(t, as, { date, files }), w = quicks.get(r.at); if (r.waiting || lacks(r.plans)) { n.current++; setGot(r); return; }
-      if (r.review) {
-        const active = session.current;
-        if (!active || active.signal.aborted || active.owner !== me.peek().id) return;
-        const saved = await r.review.open(r.excerpt || t, { date, ...active });
-        if (!saved || active.signal.aborted || active.owner !== me.peek().id) return;
-        if (!r.remaining) return leave();
-        n.current++;
-        setAs('auto'); setGot({at:null,plans:[]}); setPicks({});
-        settings.set('cap.draft', r.remaining);
-        set(r.remaining);
+      const r = await inspect();
+      if (!valid() || current.current !== req) return;
+      const w = quicks.get(r.at);
+      if (r.waiting || lacks(r.plans, choices) || (!fresh && r.lines?.length > 1)) {
+        setAnswer({ req, result: r });
         return;
       }
-      if (!r.plans.length) return void leave(() => w.run({ text: t, files, date }));
-      const { fillPlan } = await import('../ai/rules.mjs'); let last; for (const [i, p] of r.plans.entries()) last = await runTool(p.tool.name, fillPlan(p, (k) => picks[i + k.field]), { source: 'user' });
-      leave(() => { toast(r.plans.length > 1 ? `已建立 ${r.plans.length} 項` : last.message, { undo: last.undoId, icon: 'check-circle' }); if (w?.open && last.open) go(last.open); });
-    } catch (e) { toast(e.message, { tone: 'bad' }); } finally { setBusy(false); }
+      if (r.review) {
+        const saved = await r.review.open(r.excerpt || req.text, { date, ...active });
+        if (!saved || !valid()) return;
+        return r.remaining ? keep(r.remaining) : leave();
+      }
+      if (w?.id === 'ai') {
+        const sent = await deliver(req.text, files.map(f => originals.current.get(f.id)), () => valid() && current.current === req);
+        if (sent) leave();
+        return;
+      }
+      if (!r.plans.length) {
+        if (!w?.run) throw Error('請先選擇一個可用的工具。');
+        return leave(() => w.run({ text: req.text, files, date }));
+      }
+      const { savePlans } = await import('./capture-save.mjs');
+      if (!valid() || current.current !== req) return;
+      let result;
+      if (files.length) await blobs.addFiles(files.map(f => ({ ...f, blob: originals.current.get(f.id) })));
+      try {
+        if (!valid() || current.current !== req) return;
+        result = await savePlans(r, picks, omitted, active);
+      } finally {
+        if (files.length && !result?.count) await blobs.remove(files.map(f => f.id));
+      }
+      if (!valid()) return;
+      if (result.count) {
+        if (result.remaining) keep(result.remaining);
+        else leave(() => { if (w?.open && result.open) go(result.open); });
+        toast(result.message, { undo: result.undo, icon: 'check-circle' });
+      }
+      if (result.error) throw result.error;
+    } catch (e) {
+      if (valid()) toast(e.message, { tone: 'bad' });
+    } finally {
+      working.current = false;
+      if (valid()) setBusy(false);
+    }
   };
-  const pick = (x) => { if (!typed && x.run) return leave(() => x.run({ text: '', date })); if (typed && !x.tool && x.id !== 'ai') return leave(() => x.run({ text: text.trim(), date })); setAs(as === x.id ? 'auto' : x.id); focus(); };
-  const key = (e) => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && ((isMac ? e.metaKey : e.ctrlKey) || (!isTouch.peek() && !e.shiftKey && !quicks.get(sure)?.plain))) { e.preventDefault(); save(); } else if (e.key === 'ArrowDown' && !typed) { e.preventDefault(); box.current.querySelector('.sh-q')?.focus(); } };
+  const pick = x => {
+    if (working.current) return;
+    cancelDictation();
+    if (!typed && x.run) return leave(() => x.run({ text: '', date }));
+    if (typed && !x.tool && x.id !== 'ai') return leave(() => x.run({ text: text.trim(), date }));
+    toggleTools(false);
+    setAs(as === x.id ? 'auto' : x.id);
+    focus();
+  };
+  const key = e => {
+    if (e.isComposing || e.keyCode === 229) return;
+    const enter = !isTouch.peek() && !e.shiftKey && !listMode && !multi && !quicks.get(sure)?.plain;
+    if (e.key === 'Enter' && ((isMac ? e.metaKey : e.ctrlKey) || enter)) {
+      e.preventDefault();
+      save();
+    } else if (e.key === 'ArrowDown' && !typed) {
+      const first = box.current.querySelector('.sh-q');
+      if (first) { e.preventDefault(); first.focus(); }
+    }
+  };
   // 格子之間用方向鍵走，第一排往上回到輸入列
   const walk = (e) => { const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 2, ArrowUp: -2 }[e.key]; if (!d) return; e.preventDefault(); const l = [...e.currentTarget.children], i = l.indexOf(document.activeElement), top = l[0].offsetTop, row = l.filter((x) => x.offsetTop === top).length, j = i + (Math.abs(d) === 2 ? (d / 2) * row : d); if (j < 0 && d === -2) focus(); else l[Math.max(0, Math.min(l.length - 1, j))].focus(); };
-  const summary = !waiting && typed && got.at === at && got.preview?.();
-  const missing = lacks(plans), label = missing ? '先選時間' : q?.review ? '核對收支' : plans.length > 1 ? `建立 ${plans.length} 項` : q?.verb || '建立';
-  return html`<div class="sh-cap" ref=${box}><header class="sh-cap-h"><h2>快速建立</h2>${!isTouch.value && html`<${Kbd}>${showKey(quickKeys[0])}</${Kbd}>`}<span class="sp" />${!isPhone.value && html`<${IconBtn} n="x" label="關閉" size="s" onClick=${() => close()} />`}</header>
-    <label class="sh-cap-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><textarea ref=${ta} rows="1" readOnly=${busy} value=${text} placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : (as !== 'auto' && quicks.get(as)?.hint) || '直接告訴芝芝你想做什麼……'} aria-label="想做什麼" onKeyDown=${key} onInput=${(e) => { cancelDictation(); set(e.target.value); }} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${canListen() && (!text || mic) && html`<${IconBtn} n="microphone" label=${mic === 'waiting' ? '取消聽寫' : mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}</label>
-    ${files.length > 0 && html`<div class="sh-cap-fs">${files.map((f) => html`<span key=${f.id}>${f.mime?.startsWith('image/') ? html`<${Img} id=${f.id} />` : html`<${Icon} n="file" />`}<small>${f.name}</small><${IconBtn} n="x" size="s" label="移除" onClick=${() => { setFiles((l) => l.filter((x) => x.id !== f.id)); blobs.remove(f.id); }} /></span>`)}</div>`}
+  return html`<div class=${cx('sh-cap',listMode && 'is-list')} ref=${box}><header class="sh-cap-h"><h2>${title}</h2>${!isTouch.value && html`<${Kbd}>${showKey(quickKeys[0])}</${Kbd}>`}<span class="sp" />${(!isPhone.value || listMode || note) && html`<${IconBtn} n="x" label="關閉" size="s" onClick=${() => close()} />`}</header>
+    <label class="sh-cap-in"><${Face} size=${30} mood=${mic ? 'listen' : busy ? 'work' : 'idle'} /><textarea ref=${ta} rows=${note ? 5 : listMode ? 3 : 1} readOnly=${busy} value=${text} placeholder=${mic === 'waiting' ? '準備聽寫…' : mic ? '我在聽…' : note ? '寫下想法，換行會保留' : (as !== 'auto' && quicks.get(as)?.hint) || (listMode ? '每行一件事，或貼上清單' : '直接告訴芝芝你想做什麼……')} aria-label="想做什麼" onKeyDown=${key} onInput=${(e) => { cancelDictation(); set(e.target.value); }} onPaste=${(e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length) { e.preventDefault(); add(f); } }} />${canListen() && (!text || mic) && html`<${IconBtn} n="microphone" label=${mic === 'waiting' ? '取消聽寫' : mic ? '停止聽寫' : '用說的'} on=${mic ? true : undefined} class=${mic ? 'is-live' : ''} onClick=${(e) => { e.preventDefault(); talk(); }} />`}</label>
+    ${files.length > 0 && html`<div class="sh-cap-fs">${files.map((f) => html`<span key=${f.id}>${f.mime?.startsWith('image/') ? html`<${Preview} file=${originals.current.get(f.id)} />` : html`<${Icon} n="file" />`}<small>${f.name}</small><${IconBtn} n="x" size="s" disabled=${busy} label="移除" onClick=${() => { if (!working.current) { setFiles(l => l.filter(x => x.id !== f.id)); originals.current.delete(f.id); } }} /></span>`)}</div>`}
+    ${files.length > 0 && html`<small class="cz-dim">關閉後只保留文字，附件需重新選取。</small>`}
     ${typed && !waiting && got.remaining && html`<small class="cz-dim" role="status">先核對收支，其他內容會留在這裡。</small>`}
-    ${typed && waiting && html`<small class="cz-dim" role="status">${got.rest?.length
-      ? html`<span>未辨識，請修改或分開輸入。</span><br/><b style="overflow-wrap:anywhere">${got.rest.join('、')}</b>`
-      : loading ? '工具載入中，可先輸入或選擇工具。' : got.reason || '此工具無法使用，請選其他工具。'}</small>`}
+    ${typed && (waiting || !fresh && loading) && html`<small class="cz-dim" role="status">
+      ${loading ? '工具載入中，可先輸入或選擇工具。' : got.reason || '此工具無法使用，請選其他工具。'}</small>`}
+    ${!!got.rest?.length && html`<div class="sh-cap-rest">
+      <div role="status"><b>未辨識 ${got.rest.length} 行</b>
+        ${rawHtml`<p>${got.rest.join('\n')}</p>`}
+        <small>${partial ? '這些內容會留在輸入列。' : '可以修正原文，或先處理其他項目。'}</small>
+      </div>
+      <${Btn} size="s" icon=${partial ? 'undo-2' : 'list-checks'} disabled=${busy} onClick=${() => update({ partial: !partial })}>
+        ${partial ? '回到全部' : `先整理已辨識的 ${got.count} 行`}
+      </${Btn}>
+    </div>`}
     ${summary && html`<div class="sh-plan"><${Tile} n=${q?.icon || 'wallet'} tone=${q?.tint || 'matcha'} size=${36} /><div><b>${summary.title}</b><small>${summary.detail}</small></div></div>`}
-    ${!waiting && !summary && plans.length > 0 && html`<div class="sh-cap-p">${plans.map((p, i) => { const x = quickOf(p.tool.name) || p.tool; return html`<div key=${i} class="sh-plan"><${Tile} n=${x.icon || 'magic-wand'} tone=${x.tint || 'cheese'} size=${36} /><div><b>${p.args.title || p.text || first(text)}</b><small>${[...new Set([x.title, ...(p.tool.brief?.(p.args) || '').split('・')])].filter(Boolean).join('・')}</small>${(p.ask || []).map((k) => html`<div class="sh-plan-q" key=${k.field}><span>${k.text}</span><div class="cz-chips">${(k.options || []).map((o) => { const v = o.value ?? o; return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v} onClick=${() => setPicks((m) => ({ ...m, [i + k.field]: v }))}>${o.label ?? o}</${Chip}>`; })}</div></div>`)}</div></div>`; })}</div>`}
-    ${typed ? html`<div class="sh-to" role="radiogroup" aria-label="放到哪裡">${list.filter((x) => !files.length || x.files).map((x) => html`<button type="button" role="radio" key=${x.id} aria-checked=${at === x.id} class=${cx(at === x.id && 'is-on')} onClick=${() => pick(x)}><${Icon} n=${x.icon} />${x.title}</button>`)}</div>`
+    ${!waiting && !summary && plans.length > 0 && html`<div class="sh-cap-p">
+      ${multi && !got.review && html`<div class="sh-cap-count">
+        <b aria-live="polite">已選 ${count} 項</b>
+        <span>未選的會留在原稿</span>
+        <button type="button" class="cz-link" disabled=${busy}
+          onClick=${() => update({ omitted: omitted.length ? [] : [...new Set(plans.map(p => p.line))] })}>
+          ${omitted.length ? '全選' : '全不選'}
+        </button>
+      </div>`}
+      ${plans.map((p, i) => {
+        const x = quickOf(p.tool.name) || p.tool, selected = !omitted.includes(p.line);
+        const title = p.args.title || p.args.text || p.text || first(text);
+        const toggle = () => update({ omitted: selected ? [...omitted, p.line] : omitted.filter(l => l !== p.line) });
+        return html`<div key=${i} class=${cx('sh-plan', !selected && 'is-skip')}>
+          <${Tile} n=${x.icon || 'magic-wand'} tone=${x.tint || 'cheese'} size=${36} />
+          <div>
+            ${rawHtml`<b>${title}</b>`}
+            <small>${[...new Set([x.title, ...(p.tool.brief?.(p.args) || '').split('・')])].filter(Boolean).join('・')}</small>
+            ${selected && (p.ask || []).map(k => html`<div class="sh-plan-q" key=${k.field}>
+              <span>${k.text}</span>
+              <div class="cz-chips">${(k.options || []).map(o => {
+                const v = o.value ?? o;
+                return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v}
+                  onClick=${() => update({ picks: { ...picks, [i + k.field]: v } })}>${o.label ?? o}</${Chip}>`;
+              })}</div></div>`)}
+          </div>
+          ${multi && !got.review && (i === 0 || p.line !== plans[i - 1].line) && html`<label class="sh-plan-pick">
+            <input type="checkbox" checked=${selected} disabled=${busy} aria-label=${'第 ' + (p.line + 1) + ' 行 ' + String(title).slice(0,50)}
+              onChange=${toggle} />
+          </label>`}
+        </div>`;
+      })}
+    </div>`}
+    ${note ? html`<small class="cz-dim">第一行作為標題，超過 60 字會保留完整內文。</small>` : !typed && listMode ? html`<div class="sh-cap-guide">
+      <b>試試這樣分行</b><p>待辦 取包裹<br/>日程 15:00 開會<br/>午餐 120 元</p>
+      <small>收支會先交給起司錢包核對。要保留整段文字，請用「筆記：」開頭。</small>
+    </div>` : typed ? (!listMode || showTools) && html`<div class="sh-to" role="radiogroup" aria-label="放到哪裡">${list.filter((x) => !files.length || x.files).map((x) => html`<button type="button" role="radio" key=${x.id} aria-checked=${at === x.id} class=${cx(at === x.id && 'is-on')} disabled=${busy} onClick=${() => pick(x)}><${Icon} n=${x.icon} />${x.title}</button>`)}</div>`
       : html`<div class="sh-q-g" aria-busy=${loading} onKeyDown=${walk}>${list.filter((x) => !x.typed).map((x) => html`<button type="button" key=${x.id} class=${cx('sh-q', as === x.id && 'is-on')} aria-pressed=${x.run ? undefined : as === x.id} onClick=${() => pick(x)}><${Tile} n=${x.icon} tone=${x.tint} size=${50} /><span>${x.title}</span></button>`)}</div>`}
-    <footer><${IconBtn} n="image" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} />${isPhone.value && html`<${IconBtn} n="camera" label="拍照" onClick=${async () => add(await pickFiles({ accept: 'image/*', capture: 'environment' }))} />`}<${IconBtn} n="paperclip" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} />${captureList().map((c) => html`<${IconBtn} key=${c.id} n=${c.icon} label=${c.title} onClick=${async () => { const r = await c.run({ text, set, addFiles: add, close }); if (r?.close !== false && r) close(); }} />`)}<span class="sp" />${typed && html`<${Btn} kind="primary" busy=${busy} disabled=${missing || waiting} onClick=${save} title=${isMac ? '⌘ Enter' : 'Ctrl + Enter'}>${label}</${Btn}>`}</footer></div>`;
+    <footer>
+      ${listMode && typed ? html`<${Btn} kind="plain" icon="squares-four" disabled=${busy} aria-expanded=${showTools}
+        onClick=${() => toggleTools(!showTools)}>${showTools ? '收合工具' : '其他工具'}</${Btn}>`
+        : html`<${IconBtn} n="image" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} />${isPhone.value && html`<${IconBtn} n="camera" label="拍照" onClick=${async () => add(await pickFiles({ accept: 'image/*', capture: 'environment' }))} />`}<${IconBtn} n="paperclip" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} />${captureList().map((c) => html`<${IconBtn} key=${c.id} n=${c.icon} label=${c.title} onClick=${async () => { const r = await c.run({ text, set, addFiles: add, close }); if (r?.close !== false && r) close(); }} />`)}`}
+      <span class="sp" />${typed && html`<${Btn} kind="primary" busy=${busy} disabled=${!fresh || missing || waiting || blocked || !!plans.length && !count} onClick=${save} title=${isMac ? '⌘ Enter' : 'Ctrl + Enter'}>${label}</${Btn}>`}</footer></div>`;
 }

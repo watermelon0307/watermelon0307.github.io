@@ -1,28 +1,44 @@
 // 首頁的格子。同一列一樣高、一定排滿；還沒有內容的小工具收成一行放在最下面，不佔一整張卡。
-import { html, useRef, useState, useLayoutEffect } from '../../core/lib.mjs';
+import { html, signal, computed, useEffect, useMemo, useRef, useState, useLayoutEffect } from '../../core/lib.mjs';
 import { settings } from '../../core/settings.mjs';
-import { widgets, modules, widgetList } from '../../core/registry.mjs';
+import { widgets, modules, isOn, regSig } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { booting } from '../../shell/state.mjs';
-import { Btn, IconBtn, Icon, Guard, Empty, Spinner, menu, useSort, moveIn, useAsync, cx, toast, loadCSS, reduced } from '../../core/ui.mjs';
+import { Btn, IconBtn, Icon, Guard, Empty, Spinner, menu, useSort, moveIn, cx, toast, loadCSS, reduced } from '../../core/ui.mjs';
 import { justDragged } from '../../core/ui/sort.mjs';
 import { saveLayout, arrange, colsOf, widthOf, WIDTHS, NAMES } from './layout.mjs';
 import { openGallery } from './edit.mjs';
 
 // 「今日」和側欄共用同一個載入工作。失敗後仍能手動重試。
-const got = new Map(), bad = new Map(), loading = new Map();
+const got = new Map(), bad = new Map(), loading = new Map(), arrived = signal(0);
 export async function load(id) {
   const w = widgets.get(id); if (!w || got.has(id)) return;
   if (loading.has(id)) return loading.get(id);
   const job = loadWidget(id, w);
   loading.set(id, job);
-  try { await job; } finally { loading.delete(id); }
+  try { await job; } finally { loading.delete(id); arrived.value = arrived.peek() + 1; }
 }
 async function loadWidget(id, w) {
   const mod = modules.get(w.module);
   try { const [m] = await Promise.all([w.load(), mod?.base && !mod.noStyle && mod.id !== 'today' && loadCSS(new URL('./style.css', mod.base).href)]); got.set(id, m.default || m); bad.delete(id); } catch (e) { console.error(e); bad.set(id, e); }
 }
-export const ready = (id) => got.has(id) || bad.has(id);
+export const ready = (id) => {
+  if (got.has(id) || bad.has(id)) return true;
+  arrived.value;
+  return false;
+};
+// 只追蹤佈局內的工具。有一張卡還在下載時，其他卡可以先顯示。
+export function useWidgets(wanted, edit = false) {
+  const signature = JSON.stringify(wanted);
+  const active = useMemo(() => computed(() => JSON.stringify(wanted.filter(id => {
+    const w = widgets.get(id);
+    if (!w) { regSig.value; return false; }
+    return edit || !w.module || isOn(w.module);
+  }))), [signature, edit]).value;
+  const ids = useMemo(() => JSON.parse(active), [active]);
+  useEffect(() => { for (const id of ids) if (!ready(id)) load(id); }, [ids]);
+  return ids;
+}
 // 單獨畫一個小工具（右側面板用）：放「少」的那一種
 export function Body({ id }) { const w = widgets.get(id), C = got.get(id), cfg = settings.get('kit.cfg', {})[id] || {}; return C ? html`<${Guard} name=${w.title}><${C} size=${(w.sizes || ['m'])[0]} half cfg=${cfg} setCfg=${(c) => settings.set('kit.cfg', (v = {}) => ({ ...v, [id]: { ...v[id], ...c } }))} title=${w.title} /></${Guard}>` : html`<p class="cz-dim">「${w.title}」沒有載入成功。</p>`; }
 // 一行版：小工具自己給 line()→{ text, to, blank, act:{ label, run } }；blank 是「還沒有東西」
@@ -69,9 +85,7 @@ function useGlide(ref, key) {
 export function Board({ layout, edit }) {
   const pane = usePane(), r = useRef(), [draft, setDraft] = useState(null);
   // 模組會分批註冊。儲存的佈局不變時，仍要補載後到的小工具，保留已經顯示的卡片。
-  const on = new Set(widgetList().map((w) => w.id));
-  const ids = layout.items.map((i) => i.id).filter((id) => edit ? widgets.has(id) : on.has(id));
-  useAsync(() => Promise.all(ids.map(load)), [JSON.stringify(ids)]);
+  const ids = useWidgets(layout.items.map(i => i.id), edit), on = new Set(ids);
   const complete = ids.every(ready), cols = colsOf(pane.width - (pane.size === 'narrow' ? 0 : 48)), blank = settings.get('today.blank', 'line'), cards = [], rest = [];
   if (complete || !edit) for (let it of layout.items) {
     if (!edit && (!on.has(it.id) || !ready(it.id))) continue;

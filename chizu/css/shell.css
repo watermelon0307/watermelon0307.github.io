@@ -62,6 +62,9 @@ html .sh-pane > .sh-view[data-arrived] { animation: none; }
 
 /* ── 告訴芝芝 ── */
 .sh-ask { position: relative; display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 6px 0 8px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--field); transition: border-color var(--t-fast), box-shadow var(--t-fast); } .sh-ask:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent); } .sh-ask input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: 0; font-size: max(16px, 1rem); text-overflow: ellipsis; padding: 0; } .sh-ask .cz-ib { --s: 38px; } .sh-peek { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; }
+.sh-ask.is-bare { gap: 4px; }
+.sh-resume { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; text-align: left; font-weight: var(--w-m); height: 100%; padding-right: 5px; --ic: 19px; }
+.sh-resume span { color: var(--ink-2); font-size: .82rem; font-weight: 400; margin-inline-start: auto; }
 .sh-ask.is-float { position: absolute; z-index: 20; left: 50%; bottom: calc(18px + var(--safe-b)); width: min(600px, calc(100% - 44px)); height: 54px; margin-left: calc(min(600px, 100% - 44px) / -2); border-color: transparent; background: var(--glass); }
 
 /* ── 手機底部分頁 ── */
@@ -106,9 +109,31 @@ html .sh-pane > .sh-view[data-arrived] { animation: none; }
 .cz-sheet-w > .cz-sheet.is-cap { align-self: start; margin-top: min(15dvh, 140px); max-width: 600px; max-height: min(80dvh, 700px); } .is-bottom.cz-sheet-w > .cz-sheet.is-cap { align-self: end; margin-top: 0; max-height: calc(100dvh - 40px - var(--safe-t)); } .sh-cap { padding: 18px 20px 14px; display: grid; gap: 14px; } .is-bottom .sh-cap { padding: 2px 16px 8px; } .sh-cap-h { display: flex; align-items: center; gap: 10px; min-height: 32px; } .sh-cap-h > h2 { font-size: 1.125rem; line-height: 1.4; } .sh-cap-h > .cz-ib { margin-right: -6px; }
 .sh-cap-in { display: flex; align-items: flex-start; gap: 10px; padding: 9px 8px 9px 11px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); cursor: text; transition: border-color var(--t-fast), box-shadow var(--t-fast); } .sh-cap-in:focus-within { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); } .sh-cap-in > .cz-ib { margin: -2px 0; } .sh-cap-in textarea { flex: 1; min-width: 0; border: 0; outline: 0; background: none; resize: none; padding: 2px 0; font-size: 1.0625rem; line-height: 1.6; }
 .sh-cap-fs { display: flex; flex-wrap: wrap; gap: 8px; } .sh-cap-fs > span { position: relative; display: flex; align-items: center; gap: 7px; height: 46px; padding: 4px 2px 4px 5px; border-radius: 10px; background: var(--surface-2); --ic: 20px; } .sh-cap-fs img { width: 38px; height: 38px; object-fit: cover; border-radius: 7px; } .sh-cap-fs small { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82rem; }
+.sh-cap { grid-template-columns: minmax(0, 1fr); }
+.sh-cap-in textarea { overflow-y: auto; }
+.sh-cap-guide, .sh-cap-rest { display: grid; gap: 8px; border-radius: var(--r-m); padding: 14px 16px; background: var(--surface-2); font-size: .94rem; line-height: 1.6; }
+.sh-cap-guide p { border-left: 2px solid var(--line); padding-left: 12px; line-height: 1.85; }
+.sh-cap-guide small, .sh-cap-rest small, .sh-cap-count span { font-size: .8125rem; color: var(--ink-2); }
+.sh-cap-rest { border: 1px solid var(--line); background: var(--surface); }
+.sh-cap-rest p { white-space: pre-line; overflow-wrap: anywhere; margin: 4px 0; }
+.sh-cap-rest > button { justify-self: start; }
+.sh-cap-count { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: .875rem; }
+.sh-cap-count button { margin-inline-start: auto; min-height: 36px; padding-inline: 4px; }
+.sh-plan.is-skip { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); }
+.sh-plan-pick { flex: none; display: grid; place-items: center; align-self: stretch; margin: -6px -8px -6px -6px; min-width: 44px; min-height: 44px; cursor: pointer; }
+.sh-plan-pick input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
 .sh-cap-p { display: grid; gap: 8px; } .sh-plan { display: flex; gap: 12px; align-items: center; padding: 11px 13px; background: var(--surface-2); border-radius: var(--r-l); animation: sh-plan var(--t) var(--ease); } .sh-plan:has(.sh-plan-q) { align-items: flex-start; } @keyframes sh-plan { from { opacity: 0; transform: translateY(-4px); } } .sh-plan > div { flex: 1; min-width: 0; } .sh-plan b { display: block; font-weight: var(--w-m); line-height: 1.5; overflow-wrap: anywhere; } .sh-plan small { display: block; font-size: .8125rem; line-height: 1.5; color: var(--ink-2); } .sh-plan-q { margin-top: 8px; display: grid; gap: 6px; font-size: .9rem; } .sh-plan .cz-chip:not(.is-on) { --b: var(--surface); border-color: var(--line-2); }
 .sh-q-g { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px 4px; padding: 2px 0; } .sh-q { display: grid; justify-items: center; align-content: start; gap: 7px; padding: 9px 2px; border-radius: var(--r-m); font-size: .8125rem; line-height: 1.4; color: var(--ink-2); white-space: nowrap; transition: background-color var(--t-fast), color var(--t-fast); } .sh-q > .cz-tile { transition: transform var(--t) var(--ease); } .sh-q:active > .cz-tile { transform: scale(.94); } .sh-q.is-on { color: var(--ink); font-weight: var(--w-m); } .sh-q.is-on > .cz-tile { box-shadow: 0 0 0 2px var(--accent-2); } @media (hover: hover) { .sh-q:hover { background: var(--fill); color: var(--ink); } } @media (max-width: 560px) { .sh-q-g { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .sh-to { display: flex; flex-wrap: wrap; gap: 6px; } .sh-to > button { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 34px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: var(--r-b); font-size: .875rem; line-height: 1; color: var(--ink-2); --ic: 16px; transition: background-color var(--t-fast), border-color var(--t-fast); } .sh-to > button.is-on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--ink); font-weight: var(--w-m); } @media (hover: hover) { .sh-to > button:not(.is-on):hover { background: var(--fill); } }
+.sh-cap.is-list > footer { position: sticky; bottom: 0; background: var(--sheet); padding: 8px 0; margin-bottom: -6px; z-index: 1; }
+.sh-cap.is-list > footer > button { flex: none; }
+.sh-cap.is-list > footer > button:first-child { margin-inline-start: -4px; }
+/* 輸入時辨識結果會改變項目數。固定手機面板頂端，避免關閉鍵和游標跟著跳動。 */
+.is-bottom.cz-sheet-w > .cz-sheet.is-lines { height: clamp(460px, 70dvh, 630px); max-height: calc(100dvh - 24px - var(--safe-t) - var(--kb, 0px)); margin-bottom: var(--kb, 0px); }
+.sh-cap.is-list { row-gap: 10px; }
+.is-bottom .sh-cap.is-list { display: flex; flex-direction: column; min-height: 100%; }
+.is-bottom .sh-cap.is-list > * { flex-shrink: 0; }
+.is-bottom .sh-cap.is-list > footer { margin-top: auto; }
 .sh-cap > footer { display: flex; align-items: center; gap: 2px; min-height: 40px; margin: 0 -4px; } .is-live { color: var(--bad) !important; } .is-live .ic { animation: sh-live 1.1s var(--ease) infinite alternate; } @keyframes sh-live { to { transform: scale(1.14); } }
 @media (max-width: 420px) { .sh-cap > footer .cz-ib { --s: 40px; } }
 

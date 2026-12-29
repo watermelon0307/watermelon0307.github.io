@@ -13,7 +13,12 @@ await withBrowser(async ({ open }) => {
     p.ids = await p.S(({ S, T }) => { const t = T.today(), mk = (k, o) => S.create(k, o).id; return { a: mk('task', { title: '完成報告', due: t }), b: mk('task', { title: '買牛奶', due: T.addDays(t, 1) }), e: mk('event', { title: '日文課', startAt: T.atISO(T.addDays(t, 1), '10:00'), endAt: T.atISO(T.addDays(t, 1), '12:00') }), n: mk('note', { title: '拍照筆記', blocks: ['使用iPhone拍照,很清楚', '- 先擦鏡頭', '- 打開格線', '', ''].map((content, i) => ({ id: 'b' + i, type: 'paragraph', content })) }) }; });
     if (hash !== '#/today') await p.go(hash, 800); return p;
   };
-  const wait = (p, ms = 350) => p.waitForTimeout(ms), fab = (p) => p.locator('.sh-fab'), mini = (p) => p.locator('.sh-mini'), cmd = (p) => p.locator('.sh-cmd'), has = (l) => l.count().then((n) => n > 0), clean = async (p) => assert.deepEqual([...(await overflow(p)), ...p.errors], []), way = async (p, v) => { await p.S(({ N }, v) => N.callAI(v), v); await wait(p, 500); };
+  const wait = (p, ms = 350) => p.waitForTimeout(ms), fab = (p) => p.locator('.sh-fab'), mini = (p) => p.locator('.sh-mini'), cmd = (p) => p.locator('.sh-cmd'), has = (l) => l.count().then((n) => n > 0), clean = async (p) => assert.deepEqual([...(await overflow(p)), ...p.errors], []), way = async (p, v) => { await p.S(({ N }, v) => N.callAI(v), v);
+    if (v === 'cmd') {
+      // 輸入框先就緒，操作選項需要等對應模組；慢載入期間的輸入由 command-early 另測。
+      await p.waitForFunction(() => document.activeElement?.matches('.sh-cmd input') &&
+        document.querySelector('.sh-cmd [role=option]'), null, {timeout:12000});
+    } else await wait(p, 500); };
   const drag = async (p, dx, dy) => { const b = await fab(p).boundingBox(), x = b.x + 27, y = b.y + 27; await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 }); await p.mouse.move(x + dx, y + dy, { steps: 4 }); return () => p.mouse.up(); };
   await Promise.all([
     T('懸浮按鈕：每一頁都在，首頁看得到輸入卡時先不出來；可以拖到左邊、收起來、放回來', async () => {
@@ -30,8 +35,8 @@ await withBrowser(async ({ open }) => {
       const m = await start('phone'); await fab(m).click({ button: 'right' }); await wait(m, 300); assert.equal(await has(m.getByRole('menuitem', { name: '側邊助手' })), false); await m.getByRole('menuitem', { name: '完整對話' }).click(); await wait(m, 700); assert.equal(await m.evaluate(() => location.hash), '#/chat'); await clean(p); await clean(m);
     }),
     T('迷你對話：不離開這一頁，操作跟著頁面換；按 Esc 收起來', async () => {
-      const p = await start(); await fab(p).click(); await wait(p, 900); assert.equal(await p.evaluate(() => location.hash), '#/tasks'); assert.deepEqual((await p.locator('.ch-acts button').allInnerTexts()).map((s) => s.trim()), ['先做哪一件', '排進空檔', '過期的有哪些', '這週要做什麼']);
-      await p.go('#/calendar', 800); assert.ok((await p.locator('.ch-acts button').allInnerTexts()).some((s) => s.includes('找空檔'))); await mini(p).getByRole('button', { name: '明天有什麼事' }).click(); await wait(p, 600); assert.match(await mini(p).innerText(), /日文課/);
+      const p = await start(); await fab(p).click(); await mini(p).getByRole('button',{name:'先做哪一件'}).waitFor(); assert.equal(await p.evaluate(() => location.hash), '#/tasks'); assert.deepEqual((await p.locator('.ch-acts button').allInnerTexts()).map((s) => s.trim()), ['先做哪一件', '排進空檔', '過期的有哪些', '這週要做什麼']);
+      await p.go('#/calendar', 800); assert.ok((await p.locator('.ch-acts button').allInnerTexts()).some((s) => s.includes('找空檔'))); await mini(p).getByRole('button', { name: '明天有什麼事' }).click(); await mini(p).getByText(/日文課/).first().waitFor({timeout:12000}); assert.match(await mini(p).innerText(), /日文課/);
       await p.go('#/notes/' + p.ids.n, 1000); await mini(p).getByRole('button', { name: '排版' }).click(); await wait(p, 700); assert.match(await mini(p).innerText(), /改成清單/); assert.equal(await p.S(({ S }, id) => S.get(id).blocks.length, p.ids.n), 5, '還沒同意就不動'); await mini(p).getByRole('button', { name: '套用', exact: true }).click(); await wait(p, 700);
       assert.deepEqual(await p.S(({ S }, id) => S.get(id).blocks.map((b) => b.type + ':' + b.content), p.ids.n), ['paragraph:使用 iPhone 拍照，很清楚', 'bullet:先擦鏡頭', 'bullet:打開格線']); await mini(p).getByRole('button', { name: '復原' }).click(); await wait(p); assert.equal(await p.S(({ S }, id) => S.get(id).blocks.length, p.ids.n), 5);
       await p.keyboard.press('Escape'); await wait(p); assert.equal(await has(mini(p)), false); await clean(p);
@@ -52,7 +57,7 @@ await withBrowser(async ({ open }) => {
       const p = await start('phone', '#/today'); await p.locator('.td-ask input').fill('把完成報告改到後天'); await p.locator('.td-ask input').press('Enter'); await cmd(p).getByRole('button',{name:'套用'}).waitFor({timeout:12000}); assert.equal(await has(cmd(p)), true); assert.match(await cmd(p).innerText(), /修改待辦[\s\S]*後天/); await cmd(p).getByRole('button', { name: '套用' }).click(); await wait(p, 500); assert.equal(await p.S(({ S, T }, id) => T.diffDays(T.today(), S.get(id).due), p.ids.a), 2); await clean(p);
     }),
     T('健康、收支：沒開放就只說明；允許之後才列出操作，也能收回', async () => {
-      const p = await start('tablet', '#/health'); await fab(p).click(); await wait(p, 900); assert.match(await mini(p).innerText(), /健康紀錄沒有開放給芝芝/); assert.equal(await has(p.locator('.ch-acts button')), false); await mini(p).getByRole('button', { name: '允許', exact: true }).click(); await wait(p, 500);
+      const p = await start('tablet', '#/health'); await fab(p).click(); await mini(p).getByRole('button',{name:'允許',exact:true}).waitFor(); assert.match(await mini(p).innerText(), /健康紀錄沒有開放給芝芝/); assert.equal(await has(p.locator('.ch-acts button')), false); await mini(p).getByRole('button', { name: '允許', exact: true }).click(); await wait(p, 500);
       assert.equal(await p.S(({ G }) => G.get('ai.read').health), 'ask'); assert.ok(await has(mini(p).getByRole('button', { name: '這七天怎麼樣' }))); await p.getByRole('button', { name: '收回' }).click(); await wait(p, 400); assert.equal(await p.S(({ G }) => G.get('ai.read', null)), null); assert.match(await mini(p).innerText(), /沒有開放給芝芝/); await p.go('#/ledger', 900); assert.match(await mini(p).innerText(), /財務紀錄沒有開放給芝芝/); await clean(p);
     }),
     T('右側小工具：桌面才有，和芝芝共用一欄；挑過的會記住', async () => {

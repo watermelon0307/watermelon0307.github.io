@@ -340,3 +340,39 @@ test('大量增加內文時，重複字、同槽異字、獨字和表情符號�
   assert.deepEqual(ids(ix, '獨特標籤'), [85]);
   assert.deepEqual(ids(SearchIndex.from(ix.toJSON()), '獨特標籤'), [85]);
 });
+
+test('長筆記局部改寫與逐篇重建一致，包括詞頻封頂、同名標籤、數字和中日韓文末尾', () => {
+  const lines = Array.from({length:52},(_,i)=>'會議第 '+i+' 節。重要事項 C++ 1,200。');
+  const doc = { id:'memo', title:'Invoice 物品', tags:['ear','house'], text:lines.join('\n') };
+  const docs = [{id:'first',text:'今天買了牛奶 C#'},doc,{id:'last',text:'單價 42 元'}];
+  let ix = build(docs);
+  function same() {
+    const fresh = build(docs);
+    for (const key of ['post','heads','vocab','total']) assert.deepEqual(ix[key],fresh[key],key);
+    for (const q of ['會議','物品','milk','1200','單價','Invoice','學','お茶','배송'])
+      assert.deepEqual(ix.search(q,{now:NOW}),fresh.search(q,{now:NOW}),q);
+  }
+  for (const [i,line] of [
+    [22,'會議第 22 節。耳機 ear 1,200 C#。'],
+    [0,'發票單號 Invoice 12-04-25 放在 house 抽屜。'],
+    [27,'取件。下午去買お茶與牛奶 배송'],
+    [51,'明天重新買 milk。'],
+    [1,''], [22,'會議第 22 節。重要事項 C++ 1,200。'], [0,'只剩標題和標籤']
+  ]) {
+    lines[i]=line;
+    doc.text=lines.join('\n');
+    ix.add(doc.id,doc);
+    same();
+    if (i===27) ix=SearchIndex.from(ix.toJSON());
+  }
+  for (const [title,tags,tail] of [
+    ['發票',[], ' t #tag 21,423.20 元'],
+    ['單價',['milk'],' 出門便條 milk 500'],
+    ['單價',['milk'],''],
+    ['單價',['milk'],' 42+41=83']
+  ]) {
+    Object.assign(doc,{title,tags,text:lines.join('\n')+tail});
+    ix.add(doc.id,doc);
+    same();
+  }
+});
