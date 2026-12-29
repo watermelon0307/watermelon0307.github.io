@@ -6,8 +6,8 @@ import { withTestCases, overflow } from './browser.mjs';
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', D: 'modules/projects/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', B: 'core/blobs.mjs' };
 await withTestCases(async ({ open }) => {
-  const start = async (size = 'desktop', hash = '#/projects', seed) => {
-    const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
+  const start = async (size = 'desktop', hash = '#/projects', seed, fixedTime) => {
+    const p = await open({ size, path: '/chizu/#/today', fixedTime }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.go = async (h, w = 500) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(w); }; p.at = () => p.evaluate(() => location.hash);
     p.item = (id) => p.S(({ S, a }) => { const o = S.peek(a); return o && !o.deletedAt ? JSON.parse(JSON.stringify(o)) : null; }, id); p.all = (kind) => p.S(({ S, a }) => JSON.parse(JSON.stringify(S.all(a))), kind);
@@ -30,7 +30,7 @@ await withTestCases(async ({ open }) => {
       await p.S(({ D }) => { D.createProject({ title: '新的' }); }); await wait(p); const c = p.locator('.pr-card', { hasText: '新的' }); await c.locator('input').fill('第一件'); await p.keyboard.press('Enter'); await wait(p); assert.equal((await p.all('task')).filter((t) => t.title === '第一件').length, 1); assert.match(await c.textContent(), /0\/1/); await c.locator('h3').click(); await wait(p, 500); assert.match(await p.at(), /#\/projects\/p/); assert.deepEqual(p.errors, []);
     }),
     T('總覽：說明、照速度估哪天做完、加里程碑、加一件事', async () => {
-      const p = await start('desktop', one, seed); await p.waitForSelector('.pr-ov'); assert.match(await p.textContent('.pr-tell'), /照最近的速度（一週 [\d.]+ 件），大約 \d+\/\d+ 做完，(比期限晚 \d+ 天|來得及)/); assert.ok(await p.locator('.pr-box svg').count()); assert.equal(await p.locator('.pr-ov-m .ts-row').first().locator('b').textContent(), '做列表'); assert.ok(!/試用/.test(await p.textContent('.pr-ov-m .ts-l')), '還在等別件的不列進接下來');
+      const p = await start('desktop', one, seed, '2026-12-23T14:15:00+08:00'); await p.waitForSelector('.pr-ov'); assert.match(await p.textContent('.pr-tell'), /照最近的速度（一週 [\d.]+ 件），大約 \d+\/\d+ 做完，(比期限晚 \d+ 天|來得及)/); assert.ok(await p.locator('.pr-box svg').count()); assert.equal(await p.locator('.pr-ov-m .ts-row').first().locator('b').textContent(), '做列表'); assert.ok(!/試用/.test(await p.textContent('.pr-ov-m .ts-l')), '還在等別件的不列進接下來');
       await p.locator('.pr-desc').fill('做給系上老師看'); await p.locator('.pr-ov .ts-add input').fill('約老師 明天'); await p.keyboard.press('Enter'); await wait(p, 600); const t = (await p.all('task')).find((x) => x.title === '約老師'); assert.equal(t.projectId, p.id); assert.ok(t.due); assert.equal((await p.item(p.id)).desc, '做給系上老師看');
       await p.getByRole('button', { name: '加里程碑' }).click(); await p.waitForSelector('.cz-ask input'); await p.locator('.cz-ask input').fill('第一版'); await p.keyboard.press('Enter'); await wait(p, 500); await p.locator('[data-day], .cz-mc button').locator('visible=true').last().click(); await wait(p, 400); assert.equal((await p.item(p.id)).marks[0].title, '第一版'); await p.locator('.pr-mk').click(); await wait(p, 250); await p.getByText('達成了').click(); await wait(p); assert.equal((await p.item(p.id)).marks[0].done, true); assert.deepEqual(p.errors, []);
     }),

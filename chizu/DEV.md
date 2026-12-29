@@ -58,7 +58,9 @@
 ```
 
 ### 待辦 `task`
-`status(todo|doing|done|cancelled) priority(low|normal|high|critical) important urgent start due dueTime estimateMinutes spentMinutes parentId projectId columnId order checklist reminders repeat(同重複規則) assignee doneAt energy(low|mid|high)`
+`status(todo|doing|done|cancelled) priority(low|normal|high|critical) important urgent start due dueTime plannedAt estimate estimateMinutes spentMinutes parentId projectId columnId order checklist reminders repeat(同重複規則) assignee doneAt doneLog energy(low|mid|high)`
+
+`plannedAt` 是時段起點的 ISO 時刻，`estimate` 用分鐘，舊紀錄也可讀 `estimateMinutes`。排程與期限各自保留。按日期顯示時用 `taskSlot` 和 `plannedDuring`，結束點不含在內。查已完成內容用 `completedIn` 與 `loggedTimes`，只有日期的紀錄不推測時刻。
 
 ### 筆記 `note`
 `type(normal|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties`
@@ -325,8 +327,10 @@ export default defineModule({
 
 - `shell/main.mjs` 優先預載目前畫面。能先輸入的畫面，涉及工具的動作仍要檢查是否已經註冊。AI 中心的檔名只來自 `modules/agents/sections.mjs`。用 `agents-early.e2e.mjs`、`chat-early.e2e.mjs` 和 `command-early.e2e.mjs` 測試延遲、停止、切頁及重試。
 - `modules/chat/drafts.mjs` 只把一般對話的未送出文字放在本機設定。歷史搜尋逐頁讀取，切到草稿才查未送出內容。請回歸 `chat-history-long`、`chat-tabs`、`chat-drafts`，並確認切換使用者後舊回覆不能重新建立已刪除的對話。
+- `core/plan-access.mjs` 區分本機顯示與工具讀取。讀寫前都要檢查父層和資料種類。日程衝突的結構化結果也要隱去未開放的名稱。重寫今日簡報與手動拆解前核對當前帳號、來源和模型，取消或變更時丟棄回覆。回歸測試見 `plan-access.test.mjs` 與 `brief-privacy.e2e.mjs`。
+- `shell/schedule-review.mjs` 與對話、快速建立共用 `nextPlan` 和 `resolvePlans`。更新日期與時間後要重算後續日期、相依時段和重疊提示。批次儲存失敗時，只回復這次新增的步驟，避免撤銷其他視窗的操作。跑 `schedule-lines`、`schedule-quick`、`schedule-overnight`、`command-lines` 和 `schedule-search`。
 - `shell/capture-plan.mjs` 分開收支、其他計畫和未辨識內容。預覽不執行工具。核對後只消耗已處理的行。用 `capture-screen.e2e.mjs` 和 `quick-lines.e2e.mjs` 檢查鍵盤空間、重複行、撤銷與原文。
-- `ai/rules.mjs` 的 `listRequest` 只接受整句都是待辦或習慣查詢的文字。「今日」與「對話」共用 `Session`。開啟快速辨識時，`waitForTools` 等指定的讀取工具，執行前再核對日期、帳號和權限。附件、收支和混合指令仍走完整辨識。`chat-list-early` 會暫緩載入錢包，驗證查詢、取消和中途撤權。
+- `ai/rules.mjs` 的 `listRequest` 只接受整句都是待辦、習慣、日程或空檔查詢的文字。「今日」與「對話」共用 `Session`。開啟快速辨識時，`waitForTools` 等指定的讀取工具，執行前再核對日期、帳號和權限。附件、收支和混合指令仍走完整辨識。`chat-list-early` 會暫緩載入錢包，驗證查詢、取消和中途撤權。`chat-agenda` 驗證分時段的唯讀查詢及後續送到模型的訊息。
 - `ai/agent.mjs` 的本機規則與模型服務各自管理同意範圍。`chat-consent`、`chat-local-lists`、`chat-query` 使用測試服務核對實際送出的訊息，測試不要帶入真實帳目或金鑰。
 - `core/privacy.mjs` 以 `readPolicy` 追蹤可讀範圍。錢包透過 `modules/ledger/ai-access.mjs` 同步上鎖狀態。變更權限時要停止尚未傳送的工具結果，並讓已失效的授權及相關前文留在原來的範圍。`chat-consent` 同時查收支與待辦，核對中途撤銷、一律允許、隱藏後還原和上鎖後的下一輪請求。
 

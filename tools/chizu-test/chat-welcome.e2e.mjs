@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { withBrowser, overflow } from './browser.mjs';
 
 await withBrowser(async ({ open }) => {
-  const p = await open({ path: '/chizu/#/chat', reduced:true, size:'small' });
+  const p = await open({ path: '/chizu/#/chat', reduced:true, size:'small', fixedTime:'2026-12-30T14:15:00+08:00' });
   p.setDefaultTimeout(30000);
   await p.locator('html[data-ready]').waitFor({state:'attached'});
   const action = name => p.locator('.ch-start').getByRole('button',{name,exact:true});
@@ -89,6 +89,30 @@ await withBrowser(async ({ open }) => {
   });
   assert.deepEqual(times,[['領包裹',''],['開會','09:00'],['看牙醫','14:00'],['跟小美吃飯','19:00']]);
   assert.deepEqual((await snapshot()).counts,[0,1,4,0]);
+  await p.clock.setFixedTime(new Date('2026-12-31T00:45:00+08:00'));
+  await action('整理清單').click();
+  await text.fill('待辦 明天早上九點開會，下午兩點看牙醫，晚上七點跟小美吃飯\n待辦 明天下午五點寄信');
+  await cap.getByText('已選 4 項').waitFor();
+  await cap.locator('.sh-plan-pick input').last().uncheck();
+  const rows=cap.locator('.sh-plan'), create=cap.locator('footer button').last();
+  assert.equal(await create.isDisabled(),true);
+  await rows.first().locator('button').filter({hasText:'12/31'}).click();
+  assert.equal(await create.isEnabled(),true);
+  for (const i of [0,1,2]) assert.match(await rows.nth(i).locator('small').innerText(),/今天/);
+  assert.match(await rows.last().locator('small').innerText(),/明天/);
+  await create.click();
+  await p.waitForFunction(()=>document.querySelector('.sh-cap textarea')?.value==='待辦 明天下午五點寄信');
+  await cap.getByText('寄信',{exact:true}).waitFor();
+  assert.equal(await create.isDisabled(),true);
+  const due=await p.evaluate(async()=>{
+    const {store}=await import('./core/store.mjs');
+    return store.all('task').slice(-3).map(t=>[t.due,t.dueTime]);
+  });
+  assert.deepEqual(due,[['2026-12-31','09:00'],['2026-12-31','14:00'],['2026-12-31','19:00']]);
+  await close();
+  assert.equal(await draft.inputValue(),'待辦 明天下午五點寄信');
+  await draft.fill('');
+  console.log('✓ 凌晨一行多件待辦一起改日期，省略的行繼續留在草稿且不沿用前次答案');
   await action('今天的安排').click();
   await p.locator('.ch-u').filter({hasText:'今天有什麼事'}).waitFor();
   assert.deepEqual(await overflow(p),[]);

@@ -5,7 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { today, addDays, addMinutes, dateOf, timeOf, fmtRelDay, fmtRange, fmtDuration, diffDays, diffMinutes, fmtDate } from '../../core/time.mjs';
-import { editEvent, dropEvent, setEventStatus, occurrences, calTz, isTaskOpen, setTaskDone } from '../../core/agenda.mjs';
+import { inMain, editEvent, dropEvent, setEventStatus, occurrences, busyBetween, plannedDuring, taskSlot, calTz, isTaskOpen, setTaskDone } from '../../core/agenda.mjs';
 import { CATEGORIES } from '../../core/kinds.mjs';
 import { describe } from '../../cal/rule.mjs';
 import { conflictsWith } from '../../cal/schedule.mjs';
@@ -16,10 +16,11 @@ loadCSS(new URL('./style.css', import.meta.url).href);
 
 export const catTone = { study: 'taro', work: 'sea', life: 'matcha', create: 'caramel', fun: 'strawberry', other: 'cocoa' };
 // 畫面上看得到的：圖層關掉的不算，待辦也可以整層關掉（只影響畫面，提醒和今日照常）
-export const showMain = () => settings.get('cal.show.main', true), showTasks = () => settings.get('cal.show.tasks', true), inMain = (e) => !e.calendarId || e.calendarId === 'main' || !store.has(e.calendarId);
+export const showMain = () => settings.get('cal.show.main', true), showTasks = () => settings.get('cal.show.tasks', true) && !settings.get('modules.off', []).includes('tasks');
+export { inMain };
 const others = new WeakMap(), days = new WeakMap(), NONE = [];
 export function seen(from, to) { const l = occurrences(from, to); if (showMain()) return l; let r = others.get(l); if (!r) others.set(l, r = l.filter((o) => !inMain(o.event))); return r; }
-export function seenTasks(from, to) { if (!showTasks()) return NONE; const all = store.all('task', { archived: false }), k = `${from}|${to}|${calTz()}`; let m = days.get(all); if (!m) days.set(all, m = new Map()); let r = m.get(k); if (!r) { r = all.filter((t) => { const p = t.plannedAt && minOf(t.plannedAt).date, d = p || t.due; return (d && d >= from && d <= to) || (t.due && t.due >= from && t.due <= to); }); if (m.size > 40) m.clear(); m.set(k, r); } return r; }
+export function seenTasks(from, to) { if (!showTasks()) return NONE; const all = store.all('task', { archived: false }), k = `${from}|${to}|${calTz()}`; let m = days.get(all); if (!m) days.set(all, m = new Map()); let r = m.get(k); if (!r) { r = all.filter((t) => { return plannedDuring(t,from,to) || (t.due && t.due >= from && t.due <= to); }); if (m.size > 40) m.clear(); m.set(k, r); } return r; }
 export const layerOf = (e) => (e.calendarId && e.calendarId !== 'main' ? store.get(e.calendarId) : null);
 export const isLocked = (e) => !!(e.locked || layerOf(e)?.readonly);
 // 顏色：自己指定的 → 所屬行事曆的 → 分類的
@@ -67,7 +68,7 @@ export const edit = async (o) => (await import('./editor.mjs')).openEditor(o);
 // ── 點開看到的卡片 ──
 // 給 anchor 的話長在它旁邊；手機是底部面板
 export function openCard(anchor, o, { onClose } = {}) { const p = popover(anchor, ({ close }) => html`<${Card} o=${o} close=${close} />`, { width: 340, cls: 'ca-pop' }); p.done.then(() => onClose?.()); return p; }
-export function clash(o) { if (o.allDay || o.event.busy === 'free') return []; const from = addDays(dateOf(o.startAt), -1), to = addDays(dateOf(o.endAt), 1); return conflictsWith({ key: o.key, event: o.event, startAt: o.startAt, endAt: o.endAt, allDay: false }, occurrences(from, to), { tz: calTz(), from, to }).filter((c) => c.kind === 'overlap'); }
+export function clash(o) { if (o.allDay || o.event.busy === 'free') return []; const from = addDays(dateOf(o.startAt), -1), to = addDays(dateOf(o.endAt), 1); return conflictsWith({ key: o.key, event: o.event, startAt: o.startAt, endAt: o.endAt, allDay: false }, busyBetween(from, to, { visible:true }), { tz: calTz(), from, to }).filter((c) => c.kind === 'overlap'); }
 const mapURL = (q) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
 function Card({ o: first, close }) {
   const ev = store.get(first.event.id), o = { ...first, event: ev || first.event }, e = o.event, lay = layerOf(e), lock = isLocked(e), tone = look(e), hit = clash(o), [more, setMore] = useState(false), done = e.status === 'done', act = (fn) => { close(); setTimeout(fn, 0); };
@@ -90,7 +91,8 @@ function Card({ o: first, close }) {
 }
 // 排在日曆上的待辦
 export function openTaskCard(anchor, t) {
-  return popover(anchor, ({ close }) => { const x = store.get(t.id), act = (fn) => { close(); setTimeout(fn, 0); }; if (!x || x.deletedAt) return null; const min = x.estimate || 30, open = isTaskOpen(x); return html`<article class="ca-card is-task"><header><${Check} on=${!open} label=${titleOf(x)} onChange=${(v) => { setTaskDone(x.id, v); if (v) { close(); toast(`完成「${titleOf(x)}」`, { scene: 'done', undo: true, icon: 'check-circle' }); } }} /><div><h3 class=${open ? '' : 'is-done'}>${titleOf(x)}</h3><p>${x.plannedAt ? `${fmtDate(dateOf(x.plannedAt))}　${fmtRange(x.plannedAt, addMinutes(x.plannedAt, min))}` : x.due ? `${fmtRelDay(x.due)}${x.dueTime ? ' ' + x.dueTime : ''}截止` : ''}${x.plannedAt && html`<small>${fmtDuration(min)}</small>`}</p></div></header>
+  return popover(anchor, ({ close }) => { const x = store.get(t.id), act = (fn) => { close(); setTimeout(fn, 0); }; if (!x || x.deletedAt) return null; const slot = taskSlot(x), min = x.estimate || 30, open = isTaskOpen(x);
+    const end = slot && (slot.date === slot.endDate ? slot.endTime : fmtRelDay(slot.endDate) + ' ' + slot.endTime); return html`<article class="ca-card is-task"><header><${Check} on=${!open} label=${titleOf(x)} onChange=${(v) => { setTaskDone(x.id, v); if (v) { close(); toast(`完成「${titleOf(x)}」`, { scene: 'done', undo: true, icon: 'check-circle' }); } }} /><div><h3 class=${open ? '' : 'is-done'}>${titleOf(x)}</h3><p>${slot ? `${fmtDate(slot.date)}　${slot.time} – ${end}` : x.due ? `${fmtRelDay(x.due)}${x.dueTime ? ' ' + x.dueTime : ''}截止` : ''}${x.plannedAt && html`<small>${fmtDuration(min)}</small>`}</p></div></header>
     ${x.plannedAt && x.due && html`<div class="ca-line"><${Icon} n="flag" /><div>${fmtRelDay(x.due)}${x.dueTime ? ' ' + x.dueTime : ''}要完成</div></div>`}${x.firstStep && html`<div class="ca-line"><${Icon} n="footprints" /><div>先做：${x.firstStep}</div></div>`}
     <footer>${open && html`<${Btn} size="s" icon="timer" onClick=${() => act(() => go('#/focus?task=' + x.id))}>專注</${Btn}>`}<${Btn} size="s" icon="arrow-square-out" onClick=${() => act(() => go('#/tasks/' + x.id))}>打開</${Btn}><span class="sp" />${x.plannedAt && html`<${Btn} size="s" kind="plain" onClick=${() => { store.update(x.id, { plannedAt: null }, { label: '從日曆拿掉' }); close(); toast('從日曆拿掉了，待辦還在', { undo: true }); }}>從日曆拿掉</${Btn}>`}</footer></article>`; }, { width: 320, cls: 'ca-pop' });
 }

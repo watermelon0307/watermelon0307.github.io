@@ -68,7 +68,7 @@ function fromSpan(span, env, kind) {
   return { date: span.unit === 'weekend' ? span.date : null, asks: [ask] };
 }
 function fromToken(tok, env, base) {
-  if (tok.say === 'base') return { date: addDays(base ?? env.today, tok.shift), asks: [] };
+  if (tok.say === 'base') return { date: addDays(base ?? env.today, tok.shift), asks: [], carried: !!base };
   const say = (text, days) => ({ field: 'date', text, options: dayChoices([...new Set(days.filter(Boolean))], env) });
   if (tok.bad) {
     const m = /(\d+)\D+(\d+)/.exec(tok.bad), last = m && +m[1] >= 1 && +m[1] <= 12 ? monthLast(env.y + (+m[1] < env.m ? 1 : 0), +m[1]) : monthLast(env.y, env.m);
@@ -235,7 +235,7 @@ function applyRule(out, rule, w, env, time, { kind, title }) {
 }
 function pickDay(w, env, ctx, time, out) {
   const at = time ? time.min : null, day = chooseDate(w, env, ctx, at), whole = wholeDays(w, day.date, ctx.title, ctx.kind);
-  const got = { date: day.date, asks: [...out.asks, ...day.asks], explicit: !!day.explicit };
+  const got = { date: day.date, asks: [...out.asks, ...day.asks], explicit: !!day.explicit, carried: !!day.carried };
   if (whole) { Object.assign(got, { allDay: !!day.date || !!whole.days, endDate: whole.endDate ?? null }); return got; }
   if (at !== null && at >= DAY && got.date) got.date = addDays(got.date, Math.floor(at / DAY));
   // 「1/8 到 1/10 早上九點」：好幾天、每天同一個時間

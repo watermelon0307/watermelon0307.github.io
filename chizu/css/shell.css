@@ -126,6 +126,11 @@ html .sh-pane > .sh-view[data-arrived] { animation: none; }
 @media (hover:hover) { .sh-cap-next button:hover { background: var(--surface-2); } }
 .sh-cap-count { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; font-size: .875rem; }
 .sh-cap-count button { margin-inline-start: auto; min-height: 36px; padding-inline: 4px; }
+.sh-schedule > footer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0 2px; background: var(--raised); }
+.sh-schedule .sh-plan small { overflow-wrap: anywhere; }
+.sh-overlap { display: flex; align-items: flex-start; gap: 6px; width: fit-content; max-width: 100%; padding: 5px 8px; background: var(--warn-soft); border-radius: var(--r-b); color: var(--ink); font-size: var(--fs-s); line-height: 1.45; overflow-wrap: anywhere; --ic: 16px; }
+.sh-overlap > svg { flex: none; margin-top: .12em; }
+.sh-plan .sh-overlap { margin-top: 5px; }
 .sh-plan.is-skip { background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink-2); }
 .sh-plan-pick { flex: none; display: grid; place-items: center; align-self: stretch; margin: -6px -8px -6px -6px; min-width: 44px; min-height: 44px; cursor: pointer; }
 .sh-plan-pick input { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }

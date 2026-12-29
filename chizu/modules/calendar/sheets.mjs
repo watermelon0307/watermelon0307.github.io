@@ -6,7 +6,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { today, addDays, nowISO, dateOf, timeOf, fmtRelDay, fmtRange, fmtDuration, fmtDate, startOfWeek, diffDays, WEEK, weekday, hm, mins, minsToTime } from '../../core/time.mjs';
-import { occurrences, scheduleOpts, isTaskOpen, byUrgency, editEvent } from '../../core/agenda.mjs';
+import { occurrences, busyBetween, scheduleOpts, isTaskOpen, byUrgency, editEvent } from '../../core/agenda.mjs';
 import { availability } from '../../cal/share.mjs';
 import { suggest } from '../../cal/schedule.mjs';
 import { tzLabel } from '../../cal/tz.mjs';
@@ -55,7 +55,7 @@ export const loose = () => store.all('task', { archived: false }).filter((t) => 
 export function openArrange() { return sheet(({ close }) => html`<${Arrange} close=${close} />`, { title: '把待辦排進空檔', center: true, size: 'm', cls: 'ca-sh' }); }
 function Arrange({ close }) {
   const all = useMemo(loose, []), T = today(), soon = all.filter((t) => t.due && t.due <= addDays(T, 7)), [sel, setSel] = useState(() => new Set((soon.length ? soon : all).slice(0, 5).map((t) => t.id))), [len, setLen] = useState({}), [days, setDays] = useState(5), [step, setStep] = useState(0), [way, setWay] = useState(null), from = hm() > '20:00' ? addDays(T, 1) : T, to = addDays(from, days - 1);
-  const plans = useMemo(() => (step ? suggest(all.filter((t) => sel.has(t.id)).map((t) => ({ id: t.id, title: titleOf(t), estimate: len[t.id] || t.estimate || 30, due: t.due, priority: t.priority })), occurrences(addDays(from, -1), addDays(to, 1)), scheduleOpts({ from, to, now: nowISO() })).filter((p) => !p.sameAs) : []), [step]), plan = plans.find((p) => p.id === way) || plans[0];
+  const plans = useMemo(() => (step ? suggest(all.filter((t) => sel.has(t.id)).map((t) => ({ id: t.id, title: titleOf(t), estimate: len[t.id] || t.estimate || 30, due: t.due, priority: t.priority })), busyBetween(addDays(from, -1), addDays(to, 1)), scheduleOpts({ from, to, now: nowISO() })).filter((p) => !p.sameAs) : []), [step]), plan = plans.find((p) => p.id === way) || plans[0];
   // 太長的會拆成幾次：第一次排在待辦本身，其他的各做成一個日程，連回那件待辦
   const run = () => { store.tx('排進空檔', () => { for (const it of plan.items) { if (it.part === 1) store.update(it.draft.id, { plannedAt: it.startAt, estimate: it.parts > 1 ? it.minutes : it.draft.estimate }); else store.create('event', { title: `${it.draft.title}（${it.part}/${it.parts}）`, startAt: it.startAt, endAt: it.endAt, category: store.peek(it.draft.id)?.category || 'other', flexibility: 'flexible', links: [{ to: it.draft.id, rel: 'related' }] }); } }); close(); toast(`排好 ${new Set(plan.items.map((x) => x.draft.id)).size} 件`, { undo: true, icon: 'check-circle' }); go('#/calendar/' + plan.items[0].date); };
   if (!all.length) return html`<${Empty} icon="checks" title="沒有還沒排時間的待辦" action=${html`<${Btn} icon="arrow-right" onClick=${() => { close(); go('#/tasks'); }}>看待辦</${Btn}>`} />`;

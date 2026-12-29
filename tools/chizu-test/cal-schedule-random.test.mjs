@@ -56,6 +56,22 @@ test('衝突：300 個隨機行事曆，和兩兩逐分鐘比對一樣', () => {
   }
 });
 
+test('只查一筆：300 組行事曆，順序、間隔、同時開始與多筆重疊都和完整交叉比對相同', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const r = random(seed), list = calendar(r, 35, true);
+    const draft = { ...r.pick(list), id:'草稿', title:'草稿', status:'scheduled', busy:'busy' };
+    const at = minuteOf(draft.startAt);
+    list.push({ ...draft, id:'短', endAt:isoOf(at+15) }, { ...draft, id:'長', endAt:isoOf(at+180) },
+      { ...draft, id:'同時' }, { ...draft, id:'接上', startAt:draft.endAt, endAt:isoOf(minuteOf(draft.endAt)+45) });
+    const opts = { tz:T, buffer:r.pick([0,5,30]), exclude:r.pick(['短','同時',[]]) };
+    const show = ({a,b,minutes,gap,kind,move,text}) => [a.title,b.title,minutes,gap,kind,move,text];
+    const want = S.conflicts([draft,...list],opts).filter(c => c.a === draft || c.b === draft);
+    const got = S.conflictsWith(draft,list,opts);
+    assert.deepEqual(got.map(x => x.with.id),want.map(x => x.a === draft ? x.b.id : x.a.id), '排列 ' + seed);
+    assert.deepEqual(got.map(c=>show({...c,a:c.a.event || c.a,b:c.b.event || c.b})),want.map(show), '說明 ' + seed);
+  }
+});
+
 test('空檔與每天份量：300 個隨機行事曆，和一分鐘一格算的一樣', () => {
   for (let seed = 1; seed <= 300; seed++) {
     const r = random(seed * 7), o = settings(r), list = calendar(r, r.int(0, 24)), { free } = grid(list, o), gaps = S.freeGaps(list, { ...o, minMinutes: 1 });

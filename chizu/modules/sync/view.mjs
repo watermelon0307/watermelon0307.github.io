@@ -7,7 +7,7 @@ import { fmtAgo, fmtRelDay, dateOf, timeOf, nowISO } from '../../core/time.mjs';
 import { routeOf } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { Page, Section, List, Row, Field, Toggle, Input, Btn, IconBtn, Icon, Note, Seg, Spinner, Progress, cx, sheet, toast, confirm, prompt, download, pickFiles, copyText } from '../../core/ui.mjs';
-import { state, target, canFolder, sync, connect, disconnect, dropDevice, device, here, walletEnabled, setWallet } from './run.mjs';
+import { state, target, canFolder, sync, syncReviewed, connect, disconnect, dropDevice, device, here, walletEnabled, setWallet } from './run.mjs';
 import { makeBackup, readBackup, weigh, restoreBackup,hasWallet,includesMoney } from './backup.mjs';
 
 const KIND = { folder: ['folder-sync', '資料夾'], dav: ['server', 'WebDAV'], s3: ['cloud', 'S3 空間'] }, S = (k, d) => settings.get(k, d);
@@ -48,19 +48,26 @@ function WalletSync({t,last,go}){
 }
 function Linked({ t }) {
   const s = state.value, l = S('sync.last', null), clash = S('sync.clash', []), pane = usePane(), me = here.value; if (!me) device();
-  const go = async (o) => { try { const r = await sync({ ask: true, ...o }); if (r) toast(hasWallet()&&r.wallet!=='synced'?'一般資料已同步':r.got ? `拿到 ${r.got} 樣新的` : '兩邊一樣了', { tone: 'ok' }); } catch { /* 錯誤顯示在畫面上 */ } };
+  const go = async (o, issue) => {
+    try {
+      const r = await (issue ? syncReviewed(issue, t, o?.walletChoice) : sync({ ask:true, ...o }));
+      if (r) toast(hasWallet() && r.wallet !== 'synced' ? '一般資料已同步' : r.got ? `拿到 ${r.got} 樣新的` : '兩邊一樣了', { tone:'ok' });
+    } catch (e) {
+      // 同步錯誤會顯示在狀態列。保留快照失敗時，狀態列仍用來核對這次變更。
+      if (e.review) toast(e.message, { tone:'warn' });
+    }
+  };
   const err = s.error?.money&&!walletEnabled(t,l)?null:s.error,review=!!(err?.notice||err?.many),limited=hasWallet()&&(!walletEnabled(t,l)||l?.wallet!=='synced');
   return html`<${Section} title="同步" note=${`${KIND[t.type][1]}・${where(t)}`} action=${html`<${IconBtn} n="dots-three" label="同步的更多動作" onClick=${async (e) => { const { menu } = await import('../../core/ui.mjs'); menu(e.currentTarget, [{ label: '改這台的名字', icon: 'pencil-simple', run: async () => { const n = await prompt({ title: '這台裝置叫什麼', value: me?.name || '' }); if (n?.trim()) { settings.set('sync.name', n.trim()); await device(); go(); } } }, t.type !== 'folder' && { label: '改連線資料', icon: 'server', run: () => openForm(t.type, t) }, { label: '不再同步', icon: 'unplug', danger: true, run: async () => { if (await confirm({ title: '不再同步？', text: '這台的東西都會留著，那邊的也不會刪，只是之後不再一起更新。', ok: '不再同步', danger: true })) { try{await disconnect();toast('不再同步了');}catch(err){toast(err.message,{tone:'warn'});} } } }]); }} />`}>
     <div class=${cx('sy-now', review?'is-review':err && 'is-bad')} role="status">${s.busy ? html`<${Spinner} />` : html`<${Icon} n=${review?'git-merge':err ? 'warning-circle' : 'check-circle'} />`}<div><b>${s.busy ? s.step : review?'等待確認':err ? '同步停住了' : l ? (limited?'一般資料已同步':'都一樣了') : '還沒同步過'}</b><small>${err && !s.busy ? err.text : l ? `上次同步：${fmtAgo(l.at)}${l.files ? `，傳了 ${l.files} 個檔案` : ''}` : ''}</small></div>${!s.busy && (err?.notice?html`<span class="sy-check"><${Btn} size="s" icon="arrows-clockwise" kind="plain" onClick=${()=>go()}>重新同步</${Btn}><${Btn} kind="primary" size="s"  onClick=${async()=>{
       try{
         const {compareWallet}=await import('./compare.mjs');
         const choice=await compareWallet(err.notice);
-        if(choice){
-          await (await import('../../core/checkpoint.mjs')).checkpoint('同步之前');
-          await go({walletChoice:choice});
-        }
+        if(choice) await go({walletChoice:choice},err);
       }catch(e){toast(e.message,{tone:'warn'});}
-    }}>比對版本</${Btn}></span>`:err?.many ? html`<${Btn} size="s" onClick=${async () => { if (await confirm({ title: '照樣同步？', text: err.text + ' 之後可以從時光機找回來。', ok: '照樣同步', danger: true })) { await (await import('../../core/checkpoint.mjs')).checkpoint('同步之前'); go(err.money?{walletSure:err.proof,walletChoice:err.answer}:{sure:err.proof}); } }}>看怎麼辦</${Btn}>` : err?.pass || err?.auth ? html`<${Btn} size="s" onClick=${() => openForm(t.type, t)}>改連線資料</${Btn}>` : html`<${Btn} size="s" disabled=${!online.value && t.type !== 'folder'} onClick=${() => go()}>${err?.again ? '允許' : '現在同步'}</${Btn}>`)}</div>${err?.cors && !s.busy && html`<${Cors} type=${t.type} />`}
+    }}>比對版本</${Btn}></span>`:err?.many ? html`<${Btn} size="s" onClick=${async () => {
+      if (await confirm({ title:'照樣同步？', text:err.text + ' 同步前會保留這台裝置現有的文字紀錄。快照不含附件，也無法補回已永久刪除的資料。', ok:'照樣同步', danger:true })) await go(null,err);
+    }}>看怎麼辦</${Btn}>` : err?.pass || err?.auth ? html`<${Btn} size="s" onClick=${() => openForm(t.type, t)}>改連線資料</${Btn}>` : html`<${Btn} size="s" disabled=${!online.value && t.type !== 'folder'} onClick=${() => go()}>${err?.again ? '允許' : '現在同步'}</${Btn}>`)}</div>${err?.cors && !s.busy && html`<${Cors} type=${t.type} />`}
     <${List}><${Field} row class="sy-auto" label="自動同步" hint="打開時、停手一分鐘後、每十分鐘"><${Toggle} on=${S('sync.auto', true)} label="自動同步" onChange=${(v) => settings.set('sync.auto', v ? undefined : false)} /></${Field}><${WalletSync} t=${t} last=${l} go=${go}/><${Row} icon=${icon(me?.name)} title=${me?.name || '這台'} sub="這台裝置" />${(l?.devices || []).map((d) => html`<${Row} key=${d.id} icon=${icon(d.name)} title=${d.name} sub=${d.at ? `上次同步：${fmtAgo(d.at)}` : ''} end=${html`<${IconBtn} n="x" size="s" label=${`移除 ${d.name}`} onClick=${async () => { if (await confirm({ title: `移除「${d.name}」？`, text: '只是把它從清單拿掉。它再同步的時候會重新出現。', ok: '移除' })) { try { await dropDevice(d.id); } catch (e) { toast(e.message, { tone: 'bad' }); } } }} />`} />`)}</${List}>${l && !l.devices?.length && html`<p class="cz-dim">在另一台裝置打開芝芝，選同一個地方，就會合在一起。</p>`}</${Section}>
     ${clash.length > 0 && html`<${Section} title="兩台都改了同一個地方" action=${html`<${Btn} size="s" kind="plain" onClick=${() => settings.set('sync.clash', undefined)}>都看過了</${Btn}>`}><p class="cz-dim">能合的都合好了，同一句話改得不一樣的，另一份收在「之前的版本」。</p><${List}>${clash.map((c) => { const o = store.get(c.id); return html`<${Row} key=${c.id} icon="git-merge" title=${c.title} sub=${fmtAgo(c.at)} onClick=${async () => { settings.set('sync.clash', (x = []) => { const n = x.filter((y) => y.id !== c.id); return n.length ? n : undefined; }); if (o?.blocks) (await import('../../editor/versions.mjs')).openVersions(c.id); else pane.go(o && routeOf(o) ? routeOf(o) : '#/history/versions'); }} />`; })}</${List}></${Section}>`}`;
 }

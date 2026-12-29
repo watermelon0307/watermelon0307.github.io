@@ -2,6 +2,8 @@
 // 打了字：離線規則判斷這是待辦、日程還是別的，猜錯點一下就換。沒打字：點一格就開始。
 import { html, rawHtml, useState, useEffect, useMemo, useRef, useLayoutEffect } from '../core/lib.mjs';
 import { settings } from '../core/settings.mjs';
+import { normalizeInput as normalize } from '../core/ui/form.mjs';
+export { pasteLines } from '../core/ui/form.mjs';
 import { blobs, usePreviewImage } from '../core/blobs.mjs';
 import { newId } from '../core/id.mjs';
 import { quicks, quickList, defineQuick, captureList } from '../core/registry.mjs';
@@ -77,7 +79,11 @@ function Later({ rows, lines, field, busy }) {
 }
 
 const empty = { at: null, plans: [] };
-const normalize = v => v.replace(/\r\n?|[\u2028\u2029]/g, '\n');
+export function ResumeList({ text, resume }) {
+  return html`<button type="button" class="sh-resume" onClick=${resume}>
+    <${Icon} n="list-checks"/>繼續整理<span>${text.split('\n').filter(s => s.trim()).length} 行草稿</span>
+    <${Icon} n="caret-right"/></button>`;
+}
 const clear = { picks: {}, omitted: [], partial: false };
 
 function Preview({ file }) {
@@ -285,9 +291,9 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
           ${omitted.length ? '全選' : '全不選'}
         </button>
       </div>`}
-      ${plans.map((p, i) => {
+      ${req.reader.previewPlans(plans, picks, { omitted }).map((p, i) => {
         const x = quickOf(p.tool.name) || p.tool, selected = !omitted.includes(p.line);
-        const args = req.reader.previewArgs(p, k => picks[i + k.field]);
+        const { args } = p;
         const title = args.title || args.text || p.text || first(text);
         const toggle = () => update({ omitted: selected ? [...omitted, p.line] : omitted.filter(l => l !== p.line) });
         return html`<div key=${i} class=${cx('sh-plan', !selected && 'is-skip')}>
@@ -295,6 +301,7 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
           <div>
             ${rawHtml`<b>${title}</b>`}
             <small>${[...new Set([x.title, ...(p.tool.brief?.(args) || '').split('・')])].filter(Boolean).join('・')}</small>
+            <${req.reader.Overlap} text=${p.overlap}/>
             ${selected && (p.ask || []).map(k => html`<${req.reader.PlanQuestion} key=${k.field}
               q=${k} busy=${busy} value=${picks[i + k.field]}
               pick=${v => update({ picks: { ...picks, [i + k.field]: v } })} />`)}

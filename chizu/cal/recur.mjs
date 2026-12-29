@@ -203,7 +203,11 @@ export function occurrenceDays(o, { tz, from, to } = {}) {
 export function taskAsEvent(task, tz) {
   if (!isDate(task?.due)) return null;
   const timezone = task.timezone ?? tz, startAt = task.dueTime ? zonedToISO(task.due, task.dueTime, timezone) ?? task.due : task.due;
-  return { ...task, kind: 'task', startAt, endAt: startAt, timezone, allDay: isDate(startAt), recurrence: task.repeat ?? null, status: task.status === 'doing' ? 'started' : task.status === 'todo' || task.status === 'waiting' ? 'scheduled' : task.status, busy: 'free' };
+  // 完成一次會把期限移到下一次。剩餘次數也要往前走，否則「共三次」會一直重複。
+  const repeat = task.repeat;
+  const recurrence = repeat?.count && Array.isArray(task.doneLog) && task.doneLog.length
+    ? { ...repeat, count:Math.max(1, repeat.count - task.doneLog.length) } : repeat ?? null;
+  return { ...task, kind: 'task', startAt, endAt: startAt, timezone, allDay: isDate(startAt), recurrence, status: task.status === 'doing' ? 'started' : task.status === 'todo' || task.status === 'waiting' ? 'scheduled' : task.status, busy: 'free' };
 }
 
 /**

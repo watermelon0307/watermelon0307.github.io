@@ -74,6 +74,28 @@ await withBrowser(async ({open}) => {
   await p.locator('.ch-in [aria-label="停止"]').click();
   await send.waitFor();
   assert.deepEqual(await counts(),[1,1]);
+  await submit('待辦 明天晚上八點整理相冊，早上七點跑步，九點開會');
+  await answer('明天','今天');
+  const confirm = async (title, due) => {
+    const preview=step.filter({hasText:title});
+    await preview.waitFor();
+    assert.ok((await preview.innerText()).includes(due));
+    await preview.getByRole('button',{name:'建立',exact:true}).click();
+  };
+  await confirm('整理相冊','2026-12-31 20:00');
+  await question.filter({hasText:'同一天還是隔天'}).waitFor();
+  const tomorrow=question.getByRole('button',{name:/隔天.*1\/1/});
+  await tomorrow.click();
+  await confirm('跑步','2027-01-01 07:00');
+  await confirm('開會','2027-01-01 09:00');
+  await send.waitFor();
+  assert.deepEqual(await counts(),[4,1]);
+  const follow = await p.evaluate(async()=>{
+    const {store}=await import('./core/store.mjs');
+    return store.all('task').slice(-3).map(t=>[t.title,t.due,t.dueTime]);
+  });
+  assert.deepEqual(follow,[['整理相冊','2026-12-31','20:00'],['跑步','2027-01-01','07:00'],['開會','2027-01-01','09:00']]);
+  console.log('✓ 同一句先回答今天再選隔天，芝芝逐項詢問的日期和待辦一致');
   assert.deepEqual(await overflow(p),[]);
   assert.deepEqual(p.errors,[]);
   console.log('✓ 凌晨手動回答日期、時刻和重試，確認前可停止，跨年預覽和儲存一致');

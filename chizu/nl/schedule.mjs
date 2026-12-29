@@ -171,12 +171,13 @@ function whenOf(item, prev, env) {
 // 「重要會議」「十分重要的報告」：形容詞留在標題裡，只記下優先級；「整理重要文件」說的是文件，不算
 const PRIORITY_ORDER = ['critical', 'high', 'low'], URGENT_TITLE = R`^(?:緊急(?!聯絡|出口|醫療|避難|照明|應變)|急件)`, IMPORTANT_TITLE = R`^(?:參加|開|準備)?(?:真的|非常|超級?|很|十分|特別|最)?重要(?!性|度)`;
 
-function build(item, input, env, prev, shared) {
+function build(item, input, env, prev, shared, selected) {
   const { tight } = input, content = readContent(item, input), base = whenOf(item, prev, env);
   if (content.times > 1) base.repeat = { ...base.repeat, need: 'weekday', times: content.times };
   const w = base ? { ...base, excepts: item.excepts.flatMap((g) => g.except) } : { ...NO_WHEN, excepts: item.excepts.flatMap((g) => g.except) };
   const trailing = isTrailingAsk(item, content) || (!!w.deadline && item.mods.some((m) => m.kind === 'remindMe')), kind = decideKind(trailing ? { ...item, mods: item.mods.filter((m) => m.kind !== 'remindMe') } : item, w, content, input);
-  const carry = prev && (!item.line || item.w || item.context.header) ? prev : null;
+  // 從某一天點進來，只有沒說日期的第一件事用那天。後續的「隔天」和明確日期各自解析。
+  const carry = prev && (!item.line || item.w || item.context.header) ? prev : w.soon ? null : selected;
   const r = resolve(w, env, { kind, title: content.title.key, phrase: w.phrase ? tight.raw(...w.phrase).trim() : '', prev: carry });
   const pick = (name) => item.mods.filter((m) => m.kind === name), draft = blankDraft(kind, env);
   Object.assign(draft, { title: content.name, date: r.date, endDate: r.endDate, start: r.start, end: r.end, durationMin: r.durationMin, allDay: r.allDay, recurrence: r.recurrence, exceptionDates: r.exceptionDates, due: r.due, dueTime: r.dueTime, location: content.location, participants: content.participants });
@@ -195,10 +196,12 @@ function build(item, input, env, prev, shared) {
   draft.reminders = item.mods.some((m) => m.kind === 'noRemind') ? [] : readReminders(item, draft, draft.dueTime ? toMin(draft.dueTime) : r.startMin, env, shared);
   if (trailing && !draft.reminders.length) draft.reminders = [{ offsetMinutes: 0, channel: CHANNEL }];
   draft.note = [...item.notes, ...pick('note').map((m) => [m.from, m.to])].map(([a, b]) => tight.raw(a, b)).map((x) => x.replace(/^[\s,，。、;；:：]+|[\s,，。、;；:：]+$/g, '')).filter(Boolean).join('\n');
-  const asks = questionsFor(draft, r.asks, item, env, trailing);
+  // 只有名稱時沿用格線的時段，不再問一次幾點。模糊時段、日期錯誤等問題照常保留。
+  const slot = selected && carry === selected && r.carried && !base;
+  const asks = questionsFor(draft, r.asks, item, env, trailing, slot);
   draft.confidence = confidenceOf(draft, content, item, asks);
   draft.spans = spansOf(item, w, content, list, input);
-  return { draft, asks, state: { date: draft.date, startMin: r.startMin, explicit: r.explicit || !!(carry?.explicit && !item.w?.date), w } };
+  return { draft, asks, parent: r.carried ? carry : null, state: { date: draft.date, startMin: r.startMin, explicit: r.explicit || !!(carry?.explicit && !item.w?.date), w } };
 }
 const blankDraft = (kind, env) => ({
   kind, title: '', date: null, endDate: null, start: null, end: null, durationMin: null, allDay: false, timezone: env.tz, recurrence: null, exceptionDates: [], reminders: [], category: 'other', priority: 'normal', flexibility: 'fixed', conflict: 'ask',
@@ -206,15 +209,20 @@ const blankDraft = (kind, env) => ({
 });
 
 const EARLY = [[0, '準時'], [10, '10 分鐘前'], [30, '30 分鐘前'], [60, '1 小時前'], [1440, '1 天前']];
-function questionsFor(draft, asks, item, env, trailing) {
-  const out = [...asks, ...(item.choose ? [item.choose] : [])];
-  for (const q of missing(draft, env)) if (!out.some((x) => x.field === q.field)) out.push(q);
+function questionsFor(draft, asks, item, env, trailing, slot) {
+  // 「七點或八點」也可能有早晚兩種解讀。合成同一道題，避免一個答案套用兩次。
+  const out = item.choose ? [...asks.filter(q => q.field !== item.choose.field), item.choose] : [...asks];
+  for (const q of missing(draft, env)) {
+    if (slot && q.field === 'start' && draft.kind !== 'reminder') continue;
+    if (!out.some(x => x.field === q.field)) out.push(q);
+  }
   if (trailing) out.push({ field: 'reminders', text: '要提前多久提醒？', options: EARLY.map(([n, label]) => ({ label, value: [{ offsetMinutes: n, channel: CHANNEL }] })) });
   return out;
 }
 // 「週三或週四」「三點或四點」：先用第一個，把每個選項都列出來問
 function chooseOne(list, env, title) {
-  const all = list.map((w) => resolve({ ...w, either: false }, env, { kind: 'event', title, phrase: '', prev: null })), unique = (key) => [...new Set(all.map((r) => r[key]).filter(Boolean))], dates = unique('date'), starts = unique('start');
+  const all = list.map((w) => resolve({ ...w, either: false }, env, { kind: 'event', title, phrase: '', prev: null })), unique = (key) => [...new Set(all.map((r) => r[key]).filter(Boolean))], dates = unique('date');
+  const starts = [...new Set(all.flatMap(r => r.asks.find(q => q.field === 'start')?.options.map(o => o.value) || [r.start]).filter(Boolean))];
   if (dates.length > 1) return { field: 'date', text: '要選哪一天？', options: dates.map((d) => ({ label: dateLabel(d, env), value: d })) };
   return starts.length > 1 ? { field: 'start', text: '要選哪個時間？', options: starts.map((t) => ({ label: timeLabel(t), value: t })) } : null;
 }
@@ -265,7 +273,8 @@ function dropChatter(built, input, env) {
   return kept.some((b) => isPlan(b, env)) ? kept : count * 2 >= built.length ? null : built;
 }
 
-export function parseSchedule(text, ctx) {
+export function parseSchedule(text, ctx, { trackDates = false, selectedDate = null } = {}) {
+  const selected = selectedDate ? { date: selectedDate, startMin: null, explicit: true } : null;
   const env = makeEnv(ctx), src = String(text ?? '');
   if (!src.trim()) return { items: [], questions: [], rest: '' };
   const skip = politeLength(fold(src)), tight = tighten(src, skip), input = { ...analyse(tight.text, env), tight, asked: skip > 0 };
@@ -276,12 +285,32 @@ export function parseSchedule(text, ctx) {
   const built = [];
   let prev = null;
   for (const item of found) {
-    const one = build(conflict && !item.mods.some((m) => m.kind === 'conflict') ? { ...item, mods: [...item.mods, conflict] } : item, input, env, prev, shared);
+    const one = build(conflict && !item.mods.some((m) => m.kind === 'conflict') ? { ...item, mods: [...item.mods, conflict] } : item, input, env, prev, shared, selected);
     if (isEmpty(one.draft) || isRule(item, fold(one.draft.title))) continue;
+    // 「2 月 30 日、下週」尚無確定日期。只借用第一個選項計算下一件的間隔，
+    // 原來的日期仍然留空，必須等使用者親自選擇。
+    // 選擇另一個開始時刻時，一般時段維持原時長，明說「隔天十點」「凌晨兩點」則固定結束。
+    if (trackDates && one.draft.start && one.draft.end && one.draft.durationMin > 0) {
+      const time = one.asks.find(q => q.field === 'start'), { endClock, endDateTok } = one.state.w;
+      if (time) {
+        const { start, end, durationMin } = one.draft;
+        const fixed = endClock && (endDateTok || toMinutes(endClock) !== null);
+        const range = fixed ? { end, days:Math.floor((toMin(start) + durationMin) / 1440) } : { durationMin };
+        one.asks = one.asks.map(q => q === time ? { ...q, range } : q);
+      }
+    }
+    if (trackDates && !one.state.date) {
+      const proposed = one.asks.find(q => q.field === 'date')?.options?.[0]?.value;
+      if (proposed) one.state.date = proposed;
+    }
     built.push({ ...one, item }); prev = one.state;
   }
   const kept = built.length ? dropChatter(built, input, env) : built;
   if (!kept) return asNote(src, env, skip);
+  // 只有逐項確認才需要前後關係。略去插話後，不把兩個無關的日期接在一起。
+  if (trackDates) for (let i = 1; i < kept.length; i++) {
+    if (kept[i].parent === kept[i - 1].state) kept[i].draft.inheritsDate = kept[i].parent.date;
+  }
   const left = kept.length < built.length ? built.filter((b) => !kept.includes(b)).map((b) => b.draft.title).join('，') : '';
   return { items: kept.map((b) => b.draft), questions: kept.flatMap((b, k) => b.asks.map((q) => ({ item: k, ...q }))), rest: kept.length ? left : src.trim() };
 }

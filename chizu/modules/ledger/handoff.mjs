@@ -8,6 +8,7 @@ import { Btn, Field, Input, Select, Area, Toggle, Img, sheet, toast } from '../.
 import { day } from './checks.mjs';
 import { lineOf,details } from './journal-lines.mjs';
 import { allowed } from './report-access.mjs';
+import { RetryTool } from './linked-tool.mjs';
 import * as L from './data.mjs';
 
 function current(o){
@@ -23,7 +24,8 @@ export function deadline(source,date,label){
     {title:'加入芝芝日程',icon:'calendar-days',size:'s'}).done;
 }
 export function DateCopy({source,date,label='繳費',title='加入日程'}){
-  if(!canSchedule(source,date))return null;
+  if(!date||!current(source))return null;
+  if(!isOn('calendar'))return html`<${RetryTool} id="calendar" name="日程"/>`;
   return html`<${Btn} size="s" kind="plain" icon="calendar-days" onClick=${()=>deadline(source,date,label)}>${title}</${Btn}>`;
 }
 function Schedule({source,date,label,close}){
@@ -59,8 +61,8 @@ function Schedule({source,date,label,close}){
 }
 
 const personal=o=>current(o)&&(!o.bookId||store.get(o.bookId)?.solo);
-export function dayNotes(date,rows,page){
-  if(!isOn('notes')||L.veiled()||(page&&!personal(page)))return;
+export function dayNotes(date,rows,page,trigger){
+  if((trigger&&!trigger.isConnected)||!isOn('notes')||L.veiled()||(page&&!personal(page)))return;
   const safe=rows.filter(personal);
   let open=true;
   const layer=sheet(({close})=>html`<${NoteCopy} date=${date} rows=${safe} page=${page} close=${close} active=${()=>open}/>`,

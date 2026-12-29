@@ -1,7 +1,7 @@
 // 我的今日：空白收成一行、勾選小工具、拖曳換位、拉大小、多套佈局、依時段切換、輸入卡。ONLY=關鍵字 只跑其中幾個
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withTestCases, overflow } from './browser.mjs';
+import { withTestCases, overflow, waitForModuleState } from './browser.mjs';
 
 const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some((k) => name.includes(k)) ? null : test(name, fn));
 const MODS = { S: 'core/store.mjs', G: 'core/settings.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'modules/today/layout.mjs', M: 'core/samples.mjs' };
@@ -53,8 +53,12 @@ await withTestCases(async ({ open }) => {
       await p.S(({ G }) => { G.set('today.clock', [{ at: '00:00', id: 'min' }]); G.set('today.auto', true); }); await wait(p, 500); assert.equal((await p.locator('.td-lines .td-sl').count()), 3, '極簡是三行'); await p.S(({ L }) => L.useLayout('day')); await wait(p); assert.equal(await p.S(({ G }) => G.get('today.auto', false)), false, '自己選了就不再自動換'); assert.deepEqual(p.errors, []);
     }),
     T('輸入卡：快速鍵、換按鈕、直接說一句話；沒有安排時的那一句', async () => {
-      const p = await start('desktop'), ask = p.locator('.td-ask'); assert.match(await ask.textContent(), /今天想做點什麼？.*交給芝芝幫你整理。/s); await btn(p, '記健康').click(); await wait(p, 600); assert.ok(await p.locator('.cz-sheet, .cz-modal, [role=dialog]').count()); await p.keyboard.press('Escape'); await wait(p, 400);
-      await ask.locator('input').fill('明天下午三點看牙醫'); await p.keyboard.press('Enter'); await wait(p, 900); const e = await p.S(({ S }) => S.all('event').map((x) => x.title)); assert.deepEqual(e, ['看牙醫']);
+      const p = await start('desktop'), ask = p.locator('.td-ask'); assert.match(await ask.textContent(), /今天想做點什麼？.*交給芝芝幫你整理。/s); await btn(p, '記健康').click();
+      const dialog = p.locator('.cz-sheet, .cz-modal, [role=dialog]').first();
+      await dialog.waitFor(); await p.keyboard.press('Escape'); await dialog.waitFor({ state:'hidden' });
+      await ask.locator('input').fill('明天下午三點看牙醫'); await p.keyboard.press('Enter');
+      await waitForModuleState(p, '/chizu/core/store.mjs', ({mod})=>mod.store.all('event').length>0);
+      const e = await p.S(({ S }) => S.all('event').map((x) => x.title)); assert.deepEqual(e, ['看牙醫']);
       await edit(p); await p.getByRole('tab', { name: '設定' }).click(); await wait(p); await p.locator('.td-pick').getByRole('button', { name: '寫手帳' }).click(); await btn(p, '完成', { exact: true }).click(); await wait(p); assert.equal(await p.locator('.td-key').count(), 5); assert.deepEqual(p.errors, []);
     }),
     T('專注計時：開始、倒數、暫停；手機不左右超出，編輯也不超出', async () => {

@@ -6,7 +6,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf, routeOf, iconOf, canSearchLocally, runTool, tools, modules, isOn } from '../../core/registry.mjs';
 import { usePane, go } from '../../core/router.mjs';
 import { today, addDays, weekOf, WEEK, toDate, timeOf, fmtAgo, fmtDuration, fmtRelDay, nowISO, hm, dateOf, weekday } from '../../core/time.mjs';
-import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, gapsOn, minutesOn } from '../../core/agenda.mjs';
+import { occurrences, occurrencesOn, openTasks, tasksOn, setTaskDone, isLate, taskSlot, gapsOn, minutesOn } from '../../core/agenda.mjs';
 import { catName } from '../../core/kinds.mjs';
 import { Btn, IconBtn, Icon, Check, Chip, Cat, Row, List, Progress, MonthCal, menu, objectMenu, usePress, useNow, toast, popover, cx } from '../../core/ui.mjs';
 import { openCapture, startQuick } from '../../shell/capture.mjs';
@@ -22,7 +22,10 @@ const MAX = { s: 4, m: 5, l: 12 };
 // ── 待辦 ──
 export function TaskLine({ t, done, meta = true }) {
   const press = usePress((at) => menu(at, objectMenu(t), { title: titleOf(t) })), late = !done && isLate(t);
-  return html`<div class=${cx('tk', done && 'is-done')} ...${press}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => { setTaskDone(t.id, v); if (v) toast(`完成「${titleOf(t)}」`, { scene: 'done', undo: true, tone: 'ok' }); }} /><${Go} to=${routeOf(t)}>${titleOf(t)}</${Go}>${meta && html`<span class="tk-m">${late ? html`<span class="is-late">${fmtRelDay(t.due)}</span>` : t.dueTime && html`<span>${t.dueTime}</span>`}${t.category && html`<${Cat} id=${t.category}>${catName(t.category)}</${Cat}>`}</span>`}</div>`;
+  const slot = !done && taskSlot(t), date = today();
+  const clock = slot && slot.date === date ? slot.time
+    : slot && slot.date < date && slot.last >= date ? (slot.endDate === date ? '到 ' + slot.endTime : '跨日') : t.dueTime;
+  return html`<div class=${cx('tk', done && 'is-done')} ...${press}><${Check} on=${!!done} label=${`完成「${titleOf(t)}」`} onChange=${(v) => { setTaskDone(t.id, v); if (v) toast(`完成「${titleOf(t)}」`, { scene: 'done', undo: true, tone: 'ok' }); }} /><${Go} to=${routeOf(t)}>${titleOf(t)}</${Go}>${meta && html`<span class="tk-m">${late ? html`<span class="is-late">${fmtRelDay(t.due)}</span>` : clock && html`<span>${clock}</span>`}${t.category && html`<${Cat} id=${t.category}>${catName(t.category)}</${Cat}>`}</span>`}</div>`;
 }
 function AddTask({ due = today() }) {
   const [v, set] = useState(''), add = async (e) => { e.preventDefault(); const t = v.trim(); if (!t) return; set(''); if (tools.has('create_task')) await runTool('create_task', { title: t, due }, { source: 'user' }); else store.create('task', { title: t, due }, { label: '新增待辦' }); };

@@ -1,7 +1,7 @@
 // 模組、物件種類、工具、指令、小工具的登錄處。
 // 芝芝 AI、指令面板、自動化、造物（App 產生器）、開發者中心看到的都是同一份工具清單。
 import { signal, untracked } from './lib.mjs';
-import { appAllows } from './app-access.mjs';
+import { appAllows, planParentsAllow } from './app-access.mjs';
 import { store } from './store.mjs';
 import { settings } from './settings.mjs';
 import { secrets } from './secrets.mjs';
@@ -63,6 +63,7 @@ export function readStateOf(o){
   // 收支等共用種類由核心登錄，權限仍由所屬資料區的模組檢查。
   const info=kinds.get(o?.kind),guard=areaOfKind(o?.kind,info).guard;
   if(!appAllows(o)||guard&&!modules.get(guard)?.aiAllows?.(o))return 'never';
+  if(!planParentsAllow(o, parent => appAllows(parent) && !['never','off'].includes(readOf(parent,kinds.get(parent.kind)))))return 'never';
   return readOf(o,info);
 }
 export const canShareWithAI = (o, grants) => granted(readStateOf(o), areaOfObject(o), grants);
@@ -137,7 +138,8 @@ export async function runTool(name, args = {}, ctx = {}) {
   if (ctx.signal?.aborted) throw new Denied('已停止');
   try {
     const before = store.lastTx, r = (await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
-    let undoId = store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId ||= store.addUndo(out.message || t.title, out.undo); delete out.undo; }
+    // 非同步工具回來前，別的欄位可能已經寫入。優先記下工具建立當下的復原編號。
+    let undoId = 'undoId' in out ? out.undoId : store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId ||= store.addUndo(out.message || t.title, out.undo); delete out.undo; }
     writeLog({ ...base, args, ok: true, message: out.message || '', undoId, ms: Math.round(performance.now() - started) });
     return { ok: true, undoId, ...out };
   } catch (e) { writeLog({ ...base, args, ok: false, error: e.message, ms: Math.round(performance.now() - started) }); throw e; }

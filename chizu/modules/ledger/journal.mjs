@@ -7,6 +7,8 @@ import { settings } from '../../core/settings.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, addDays, startOfWeek, daysOf, WEEK, fmtDate } from '../../core/time.mjs';
 import { isOn,titleOf } from '../../core/registry.mjs';
+import { action } from './deferred.mjs';
+import { RetryTool } from './linked-tool.mjs';
 import {useGallery,maskPhoto,ReceiptPicture,receiptPhoto,useReceiptWriter} from './receipt-photo.mjs';
 import { Btn, Icon, IconBtn, Img, Field, Area, Select, Seg, sheet, toast, pickFiles, download } from '../../core/ui.mjs';
 import * as L from './data.mjs';
@@ -80,6 +82,20 @@ function DiaryEditor({ date,bookId,close }) {
   </div>`;
 }
 
+// 切日期、切帳本、離開或上鎖後，不讓下載中的舊請求打開當時的手帳。
+let copyJob, attempts = 0;
+const copyNotes = action(() => {
+  if (copyJob) return copyJob;
+  const url = new URL('./handoff.mjs', import.meta.url);
+  if (attempts) url.searchParams.set('retry', attempts);
+  copyJob = import(url.href).catch(error => {
+    attempts++;
+    copyJob = null;
+    throw error;
+  });
+  return copyJob;
+}, 'dayNotes');
+
 function Daily({ date, rows, book, calendar }) {
   useQuickFocus(calendar,date);
   const bookId=book?.id||null, page=dayOf(date,bookId), written=!!(page?.caption||page?.photos?.length), total=L.total(rows), [busy,set]=useState(false);
@@ -106,7 +122,9 @@ function Daily({ date, rows, book, calendar }) {
     <div class="le-acts">
       ${book?.role!=='view' && html`<${Btn} kind="primary" icon="plus" onClick=${()=>openEntry({date,bookId})}>補登交易</${Btn}>`}
       <${Btn} icon="notebook-pen" disabled=${L.veiled()} onClick=${edit}>${written?'修改手帳':'寫手帳'}</${Btn}>
-      ${!L.veiled()&&isOn('notes')&&(!book||book.solo)&&(written||rows.length>0)&&html`<${Btn} kind="plain" size="s" icon="copy" onClick=${()=>import('./handoff.mjs').then(m=>m.dayNotes(date,rows,page))}>複製到筆記</${Btn}>`}
+      ${!L.veiled()&&(!book||book.solo)&&(written||rows.length>0)&&(isOn('notes')
+        ? html`<${Btn} kind="plain" size="s" icon="copy" onClick=${e=>copyNotes(date,rows,page,e.currentTarget)}>複製到筆記</${Btn}>`
+        : html`<${RetryTool} id="notes" name="筆記"/>`)}
       ${(page||rows.length>0) && html`<${IconBtn} label="匯出手帳長圖" n="download" disabled=${busy} onClick=${exportPage}/>`}
     </div>
     ${written&&html`<${StoryPage} date=${date} page=${L.veiled()?{...page,photos:[]}:page} show=${id=>photoSheet(id,'手帳照片',()=>L.readable(page))}/>`}
