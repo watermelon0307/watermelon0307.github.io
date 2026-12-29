@@ -227,8 +227,8 @@
 
     // 不用 showModal：那樣會蓋過外殼的靈動島（來電、提醒）。改成一般的 dialog 疊在視窗上面，底下的視窗暫時 inert（點不到、Tab 不進去）
     host.appendChild(dlg);
-    S.inert = [];
-    for (const w of host.querySelectorAll(':scope > .wos-win')) { S.inert.push([w, w.inert]); w.inert = true; }
+    S.inert = new Map();
+    for (const w of host.querySelectorAll(':scope > .wos-win')) { S.inert.set(w, w.inert); w.inert = true; }
     try { dlg.show(); } catch (e) { dlg.setAttribute('open', ''); }
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !S.closing) { e.preventDefault(); dismiss(S); } });
     size();
@@ -415,8 +415,11 @@
     teardown(S);
   }
   function teardown(S) {
+    if (S.disposed) return;
+    S.disposed = true;
     S.off && S.off();
     for (const [w, was] of S.inert || []) w.inert = was;
+    S.inert?.clear();
     try { S.dlg.close(); } catch (e) { /* 略過 */ }
     S.dlg.remove();
     if (cur === S) cur = null;
@@ -428,5 +431,11 @@
     if (now) { S.closing = true; teardown(S); } else dismiss(S);
   }
 
-  window.WarmthSwitcher = Object.freeze({ open, close, isOpen: () => !!cur });
+  // 切換期間，聊天可能剛移到背景，也可能已回到前景。收起時套用最新狀態。
+  function holdInert(w, value) {
+    if (!cur?.inert?.has(w)) return false;
+    cur.inert.set(w, value);
+    return true;
+  }
+  window.WarmthSwitcher = Object.freeze({ open, close, holdInert, isOpen: () => !!cur });
 })();

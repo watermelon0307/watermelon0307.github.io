@@ -9,7 +9,7 @@ const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['lifecycle','visit','historySwitch','previews','routing','effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -25,7 +25,7 @@ if (report.rooms) {
 if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest);
 
 async function verify(mode) {
-  const mobileTouch=mode==='display' && process.env.DISPLAY_TOUCH==='1';
+  const mobileTouch=mode==='switcher' || mode==='display' && process.env.DISPLAY_TOUCH==='1';
   const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,desktopWebKit:mode==='scroll' || mode==='wallet'});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
@@ -290,7 +290,10 @@ async function verify(mode) {
     if(mode==='rooms')await page.evaluate(()=>sessionStorage.setItem('wos.openConv','room_1'));
     const frame=await openMain();
     if(mode==='rooms')await frame.waitForFunction(()=>WOS.instance().__viewingConv?.()==='room_1');
-    if(mode==='submit'){
+    if(mode==='switcher'){
+      await select(frame,1);
+      report.switcher=await (await import('./switcher-state.mjs')).verifySwitcher(page,frame);
+    } else if(mode==='submit'){
       await select(frame,1);
       report.submit=await (await import('./search-submit.mjs')).searchSubmit(frame);
     } else if(mode==='visit') {

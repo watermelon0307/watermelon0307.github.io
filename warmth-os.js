@@ -1558,13 +1558,17 @@
     try { return w.frame.contentDocument?.documentElement?.dataset.wosRetry === "adapter"; }
     catch { return false; }
   }
+  // 多工選單還在收合時，底下的視窗要維持隔離。只更新選單結束後應有的狀態。
+  function setParkedInput(w, parked) {
+    if (w.page === "Main" && !switcherUI?.holdInert?.(w.el, parked)) w.el.inert = parked;
+  }
   function park(w) {
     if (!w || w === wins[0]) return;
     if (NO_WARM.has(w.page) || !w.ready || w.unloaded || needsRetry(w)) { removeWin(w); return; }
     const old = warm.get(w.page);
     if (old && old !== w) { warm.delete(w.page); removeWin(old); }
     resetWin(w);
-    if (w.page === "Main") w.el.inert = true;
+    setParkedInput(w, true);
     w.el.classList.remove("top", "lift"); w.el.classList.add("hid", "warm"); w.el.style.visibility = "";
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:park")); } catch { /* 略過 */ }   // 讓畫面停掉還在播的聲音
     warm.delete(w.page); warm.set(w.page, w);
@@ -1651,7 +1655,7 @@
     clearTimeout(w.warmT);
     if (w.unloaded || needsRetry(w) || !reusableLink(w,url)) { removeWin(w); return null; }
     w.el.classList.remove("warm");
-    if (w.page === "Main") w.el.inert = false;
+    setParkedInput(w, false);
     try { w.frame.contentWindow.dispatchEvent(new CustomEvent("wos:unpark")); } catch { /* 略過 */ }
     return revisited(w);
   }
