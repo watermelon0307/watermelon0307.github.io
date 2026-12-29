@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1997-stars" />
+    <meta name="yw-build" content="2026-12-29-v1998-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -719,7 +719,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=e3a7e27d5e971cfc7f49";
+      entry.href = "./index.app.js?v=6b4d49054559e3833824";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -728,15 +728,29 @@
         const job = pending.get(path);
         if (job) {
           pending.delete(path);
-          if (!pending.size) { clearTimeout(expire); delete window.__ywTakeBoot; }
+          if (!pending.size) release();
         }
         return job;
       }
-      const expire = setTimeout(function () {
+      // The deferred app module may still be in flight on a slow link.
+      // Its own bounded reads take over as soon as a job is claimed.
+      // Only start retiring unclaimed resources after deferred scripts run.
+      let expire;
+      function release() {
+        clearTimeout(expire);
+        document.removeEventListener("DOMContentLoaded", arm);
+        window.removeEventListener("pagehide", leave);
+        for (const name of terminal) window.removeEventListener(name, release);
         for (const job of pending.values()) job.ctrl.abort();
         pending.clear();
-        delete window.__ywTakeBoot;
-      }, 30000);
+        if (window.__ywTakeBoot === take) delete window.__ywTakeBoot;
+      }
+      function leave(event) { if (!event.persisted) release(); }
+      function arm() { if (pending.size) expire = setTimeout(release, 30000); }
+      const terminal = ["warmth:startup-ready", "warmth:startup-failed", "warmth:startup-blocked"];
+      for (const name of terminal) window.addEventListener(name, release);
+      window.addEventListener("pagehide", leave);
+      document.addEventListener("DOMContentLoaded", arm, {once:true});
       window.__ywTakeBoot = take;
       // An account-scoped hint only affects when to download the public
       // catalog. The app checks the saved database before using the subset.
@@ -1305,7 +1319,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=e3a7e27d5e971cfc7f49"></script>
+    <script type="module" src="./index.app.js?v=6b4d49054559e3833824"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js" defer></script>
@@ -1330,7 +1344,6 @@
       <script src="./yw-say.js" defer></script>
       <script src="./yw-call-turn.js" defer></script>
       <script src="./yw-vfx.js" defer></script><!-- 語音的聲音效果〔輕笑〕與唱的段落〔唱〕：後端轉語音、聊天室語音條共用 -->
-      <script src="./yw-moss-live.js" defer></script>
       <script src="./yw-stt.js" defer></script>
       <script src="./yw-voice-out.js" defer></script>
       <script src="./yw-ring.js" defer></script>

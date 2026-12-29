@@ -1302,7 +1302,7 @@ async function testStartup(){
     for(const [i,[path,size]] of STARTUP_COPIES.entries()){
       // Cold startup and background warm-up must never download
       // the optional GPU probe or an unopened household panel.
-      if([...callView,'os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'].includes(path)){
+      if([...callView,'yw-moss-live.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs'].includes(path)){
         assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path));
         const expected=path===callView[0]?callView:[path];
         assert.deepEqual(Array.from(t.required.LAZY_REOPEN.find(bundle=>bundle[0]===path)),expected);

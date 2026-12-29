@@ -4,13 +4,20 @@ import assert from 'node:assert/strict';
 import {statSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-const names=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
+const names=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js","yw-moss-live.js"];
 const baseline=process.env.CALL_START_BASELINE==='1';
 const requests=[],errors=[];
 let block=false,mode='ok',release;
+const late=process.env.CALL_LATE_LIVE==='1';
+let liveRelease, failLive=late;
 async function serve(req,res,path,type){
   if (!names.includes(path))return;
   requests.push(path);
+  if (path==='yw-moss-live.js' && failLive) {
+    if (!liveRelease) await new Promise(ok=>{liveRelease=ok});
+    res.writeHead(503,{'Content-Type':type,'Cache-Control':'no-store'}).end('offline');
+    return true;
+  }
   if (path==='yw-call-monitor.js' && block) await new Promise(ok=>{release=ok});
   if (path!=='yw-call-monitor.js' || mode==='ok')return;
   if (mode==='empty')res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-store'}).end('/* incomplete */');
@@ -42,6 +49,7 @@ try {
   console.log('Call assets at home',JSON.stringify({requests:requests.length,bytes}));
   assert.deepEqual([...requests].sort(),baseline?[...names].sort():[]);
   if(!baseline){
+    assert.equal(await page.evaluate(()=>!!window.YWMossLive),false);
     const id=await page.evaluate(async()=>{
       const post=(path,data)=>fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
       const {character}=await (await post('/api/characters',{name:'曉文',data:{opening:'你好。'}})).json();
@@ -86,21 +94,38 @@ try {
     mode='ok';
     await retry.click();
     await accept.waitFor();
+    if(late){
+      // Keep the decoder request stalled while the user can answer/decline.
+      assert.ok(liveRelease);
+      await decline('retry_call');
+      liveRelease();
+      await page.waitForFunction(()=>performance.getEntriesByType('resource').some(e=>e.name.includes('/yw-moss-live.js')));
+      await page.evaluate(()=>localStorage.setItem('yw_call_engine','moss'));
+      await dial('live_retry');
+      await retry.waitFor();
+      assert.equal(await accept.count(),0);
+      failLive=false;
+      await retry.click();
+      await accept.waitFor();
+      assert.equal(await page.evaluate(()=>YWMossLive.enabled()),true);
+    }
+    await page.waitForFunction(()=>window.YWCall?.__moss);
     const loaded=await page.evaluate(()=>[!!window.YWCall?.__moss,!!window.YWCallAvatar,!!window.YWCallL2D,!!window.YWCallExtra,
       ...['monitor','l2d','extras'].map(key=>document.querySelectorAll('link[rel=stylesheet][href*="yw-call-'+key+'.css"]').length)]);
     assert.deepEqual(loaded,[true,true,true,true,1,1,1]);
-    await decline('retry_call');
+    await decline(late?'live_retry':'retry_call');
     const size=requests.length;
     await dial('hot_call');
     await accept.waitFor();
     await decline('hot_call');
     assert.equal(requests.length,size);
-    for(const file of names.slice(1))assert.equal(requests.filter(r=>r===file).length,1,file);
+    for(const file of names.slice(1))assert.equal(requests.filter(r=>r===file).length,late&&file==="yw-moss-live.js"?3:1,file);
     assert.equal(await page.evaluate(()=>permissionsAsked),0);
     console.log('PASS cancel while loading, retry 503 and incomplete module, hot reuse, declined records, no device access');
   }
   assert.deepEqual(errors,[]);
 }finally{
   if(release)release();
+  if(liveRelease)liveRelease();
   await context.close();await browser.close();srv.close();
 }

@@ -55113,6 +55113,7 @@ async function ywProviderModels(id, signal) {
 const ywCallAssets = (() => {
   const check={
     './yw-call-monitor.js':()=>!!window.YWCall?.view,
+    './yw-moss-live.js':()=>typeof window.YWMossLive?.enabled==='function',
     './yw-call-l2d.js':()=>!!window.YWCallL2D,
     './yw-call-avatar.js':()=>!!window.YWCallAvatar,
     './yw-call-extras.js':()=>!!window.YWCallExtra?.view
@@ -55122,18 +55123,29 @@ const ywCallAssets = (() => {
   function extras() {
     return asset('./yw-call-extras.js',++albumAttempt);
   }
+  // A normal call stays available if the optional live voice module is
+  // slow. Never route a selected live call to a different engine just
+  // because its script is missing. Let the caller retry the missing file.
+  function needsLive() {
+    try { return !window.YWCall?.__moss && localStorage.getItem('yw_call_engine')==='moss'; }
+    catch { return false; }
+  }
   function load() {
     if (pending) return pending;
-    if (loaded) return Promise.resolve();
+    if (loaded && !needsLive()) return Promise.resolve();
     const n=++attempt;
+    const live=asset('./yw-moss-live.js',n);
+    const required=needsLive();
+    if (!required) live.catch(()=>{});
     // Optional decoder. A missing module must not block a call or its controls.
     if (!window.YWVoiceStream) asset('./os/voice-stream.js',n).catch(()=>{});
     pending=Promise.all([
       asset('./yw-call-monitor.css',n), asset('./yw-call-l2d.css',n),
       asset('./yw-call-extras.css',n), asset('./yw-call-monitor.js',n),
-      asset('./yw-call-l2d.js',n), extras(), asset('./yw-call-avatar.js',n)
+      asset('./yw-call-l2d.js',n), extras(), asset('./yw-call-avatar.js',n), required ? live : null
     ]).then(()=>{
       window.dispatchEvent(new Event('yw:call-runtime'));
+      if (needsLive()) throw new Error('view_module');
       loaded=true;
     }).finally(()=>{ pending=null; });
     return pending;
@@ -55151,7 +55163,7 @@ const ywCallAssets = (() => {
       return window.YWCallExtra.forget(url,current);
     }
   });
-  return {load,get ready(){return loaded;}};
+  return {load,get ready(){return loaded && !needsLive();}};
 })();
 function pTA() {
   const { id: e = "" } = Zo(), A = ia(), t = Ct(), i = Lt((IA) => IA.boot), [n, s] = M.useState(null), [a, r] = M.useState(A.state?.line ?? ""), [g, I] = M.useState(""), [C, B] = M.useState(false), [c, E] = M.useState(false), [d, f] = M.useState(false), [m, p] = M.useState(""), [y, S] = M.useState(0), [b, L] = M.useState(false), x = M.useRef(null), J = M.useRef(null), R = M.useRef(() => {

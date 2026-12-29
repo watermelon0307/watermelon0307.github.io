@@ -48,7 +48,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.gallery.char` | [os/gallery.js#L709](../os/gallery.js#L709)、[os/memory-eyes.js#L384](../os/memory-eyes.js#L384)、[os/memory.js#L499](../os/memory.js#L499) |
 | 儲存寫入 | `sessionStorage setItem warmth.persona.char` | [os/char-plus.js#L153](../os/char-plus.js#L153)、[os/dream.js#L1717](../os/dream.js#L1717)、[os/persona.js#L98](../os/persona.js#L98) |
 | 儲存寫入 | `sessionStorage setItem warmth.store.center` | [os/adapt/chat.js#L519](../os/adapt/chat.js#L519)、[os/chat-err.js#L97](../os/chat-err.js#L97)、[os/wx.js#L895](../os/wx.js#L895) |
-| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L55434](../index.app.js#L55434)、[os/adapt/chat.js#L1373](../os/adapt/chat.js#L1373)、[os/adapters.js#L349](../os/adapters.js#L349) |
+| 儲存寫入 | `sessionStorage setItem yw.call.video` | [index.app.js#L55446](../index.app.js#L55446)、[os/adapt/chat.js#L1373](../os/adapt/chat.js#L1373)、[os/adapters.js#L349](../os/adapters.js#L349) |
 | 儲存寫入 | `localStorage setItem warmth.ai.rev` | [os/ai.js#L169](../os/ai.js#L169)、[yw-official.js#L834](../yw-official.js#L834) |
 | 儲存寫入 | `localStorage setItem warmth.boardgame.` | [os/bg-play.js#L35](../os/bg-play.js#L35)、[os/bg-table.js#L256](../os/bg-table.js#L256) |
 | 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1581](../os/Main.dc.html#L1581)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |

@@ -11,6 +11,9 @@ const packed=readLibrary(original)
 const corrupted=original.toString().replace(/(const ywRoleStarter=\{[^\n]*?"digest":")[a-f0-9]+(")/,
   (_,head,tail)=>head+'0'.repeat(64)+tail)
 assert.throws(()=>readLibrary(Buffer.from(corrupted)),/Corrupt bootstrap roster/)
+const bundle=text=>text+'\n;window.__qaRoleLinks=()=>ywRosterRelations(YWVecMemApp);'
+// Use the same cache-busting URL format accepted by the desktop loader.
+const faultyURL='./index.app.js?v='+createHash('sha256').update(bundle(corrupted)).digest('hex').slice(0,20)
 const baseCards=packed.cards.filter(c=>!c.fan||!c.library)
 const added=packed.cards.find(c=>c.library&&c.fan&&!c.form)
 assert.ok(added&&baseCards.length&&baseCards.length<packed.cards.length)
@@ -22,14 +25,14 @@ const {page,base,browser,srv}=await localBrowser(undefined,[],{serve(req,res,pat
   if(path==='index.html'&&req.url.includes('fault=seed')){
     const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8')
     res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
-      .end(html.replace(/\.\/index\.app\.js(?:\?v=[a-f0-9]{20})?"/g,'./index.app.js?fault=seed"'))
+      .end(html.replace(/\.\/index\.app\.js(?:\?v=[a-f0-9]{20})?"/g,faultyURL+'"'))
     return true
   }
   if(path==='index.app.js'){
-    const fault=req.url.includes('fault=seed')
+    const fault=req.url===faultyURL.slice(1)
     if(fault) damaged++
     res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-store'})
-      .end((fault?corrupted:original.toString())+'\n;window.__qaRoleLinks=()=>ywRosterRelations(YWVecMemApp);')
+      .end(bundle(fault?corrupted:original.toString()))
     return true
   }
   if(path!==packed.file)return false

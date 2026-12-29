@@ -8,11 +8,12 @@ assert.ok(['1','visited','stale','voice','inbox','studio'].includes(mode));
 const pet='os/pet.js';
 const probe='os/w3d-gpu.js';
 const callView=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
-const onDemand=['yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
+const liveVoice='yw-moss-live.js';
+const onDemand=[liveVoice,'yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
 const viewers=['os/stk-plus.js','os/douyin-together.js','os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
-const sound=['yw-voice-api.js','yw-moss-live.js','yw-stt.js','yw-audio.js'];
+const sound=['yw-voice-api.js','yw-stt.js','yw-audio.js'];
 const inbox=['os/wx.js','os/wx.css','os/wx-manage.js','os/friends.js'];
 const panel=['os/mcp-chat.js','os/shop-chat.js','os/snoop-chat.js'];
 const outdated='os/fx.css';
@@ -107,6 +108,7 @@ export async function prepare(page,open,old,files){
   if(mode==='visited')assert.equal(files.roomVisited,true);
   if(!files.roomVisited)files.paths=files.paths.filter(path=>path!==probe);
   if(mode==='studio')assert.ok(known.includes(studio),'opening the studio should cache its editor');
+  if(mode==='voice')assert.ok(known.includes(liveVoice),'voice settings should cache the live engine');
   files.unusedPanel=onDemand.filter(path=>!known.includes(path) &&
     !(callView.includes(path) && known.includes(callView[0])));
   files.paths=files.paths.filter(path=>!files.unusedPanel.includes(path));

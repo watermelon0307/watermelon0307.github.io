@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1997-stars";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1998-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -589,7 +589,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   const path = url.slice(SCOPE.length);
   // The guide requests its own offline bundle after first use. Returning
   // users who never open it need no extra downloads on the Home screen.
-  if (GUIDE_BUNDLE.includes(path) || path==="os/audio-chat.mjs") return false;
+  if (GUIDE_BUNDLE.includes(path) || path==="os/audio-chat.mjs" || path==="yw-moss-live.js") return false;
   // The cloud save picker imports this helper before any optional app opens.
   if (path === "os/shared/markup.mjs") return true;
   if (OPENING_PATHS.includes(path) || OPTIONAL_PANELS.includes(path)) return false;
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1997-stars";
+const STARTUP_VERSION = "2026-12-29-v1998-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -854,7 +854,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88489,"e666b75faad953204d688a0fcfbe2ed5b93a451cc561aeba5a7cb2e91efd3e31"];
+const ENTRY_DOCUMENT = ["index.html",89305,"19749419d211c87fc63177107afb2b7f9e1ce18f327fb06a82e7e25cb1ae4cce"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -928,7 +928,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3984241,"e3a7e27d5e971cfc7f49e2376ce130a8fc885a009f7a90e8ce63921fb430d8be"],
+  ["index.app.js",3984913,"6b4d49054559e383382495edccfac33361c0dcc4a461b78fc7a478ae3977dd0a"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
   ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
