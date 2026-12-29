@@ -1471,32 +1471,50 @@
           }
         });
       el.searchWho = who;
-      if (who) {
+      el.autoSearch = typeof q0 === 'string' && !!q0;
+      if (who && !el.autoSearch) {
         const room=convOf(who);
         if (room?.id) {
           // Let the drawer paint before the shell starts its disposable
           // local index. Do not warm a global, multi-character search.
           const task=el.searchWarmup=new AbortController();
           requestAnimationFrame(()=> {
-            if (sheet!==el || task.signal.aborted || document.hidden ||
+            if (sheet!==el || el.searchRequest || task.signal.aborted || document.hidden ||
                 document.documentElement.matches('.wos-parked,.wos-covered')) return;
             try { window.top.WarmthSearch?.prepare?.(room.id,task.signal); } catch {}
           });
         }
       }
-      WarmthSearch.bind(el.querySelector('[data-in="q"]'), doSearch);
-      if (typeof q0 === 'string' && q0) setTimeout(function () {
-        if (sheet === el && el.querySelector('[data-in="q"]').value === q0) doSearch();
-      }, 120);
+      const field = el.querySelector('[data-in="q"]');
+      function invalidate() {
+        if (sheet !== el) return;
+        el.autoSearch = false;
+        el.searchRequest?.abort();
+        el.searchRequest = null;
+        el.querySelector('.xm-results').replaceChildren();
+      }
+      field.addEventListener('input', invalidate);
+      field.addEventListener('compositionstart', invalidate);
+      el.querySelector('[data-in="d"]').addEventListener('input', invalidate);
+      WarmthSearch.bind(field, () => { if (sheet === el) doSearch(); });
+      if (el.autoSearch) setTimeout(() => {
+        if (sheet === el && el.autoSearch && field.value === q0) doSearch();
+      }, 0);
     }
     var KINDS = [['', '全部'], ['text', '文字'], ['image', '圖片'], ['voice', '語音'], ['sticker', '表情'], ['money', '紅包轉帳'], ['quote', '引用過的'], ['link', '連結']];
     function nameOfKey(k) { var c = chOf(k); return (c && c.name) || 'TA'; }
     function doSearch() {
-      if (!sheet) return;
-      sheet.searchRequest?.abort();
-      sheet.searchRequest = null;
+      if (!sheet || W.isCurrentProfile?.() === false) return;
+      sheet.autoSearch = false;
       var q = String(sheet.querySelector('[data-in="q"]').value || '').trim(), d = sheet.querySelector('[data-in="d"]').value, box = sheet.querySelector('.xm-results');
       var kb = sheet.querySelector('[data-xm="kind"][aria-pressed="true"]'), kind = kb ? kb.getAttribute('data-v') : '';
+      // Coalesce only in-flight work within this drawer. A later submit
+      // must still see new, edited or retracted messages.
+      const key = JSON.stringify([q, d, kind]);
+      if (sheet.searchRequest && sheet.searchKey === key) return;
+      sheet.searchRequest?.abort();
+      sheet.searchRequest = null;
+      sheet.searchKey = key;
       if (!q && !d && !kind) { box.innerHTML = '<p class="xm-wait">輸入關鍵字、選一個日期，或選一種訊息類型</p>'; return; }
       box.innerHTML = '<p class="xm-wait">搜尋中…</p>';
       var me = sheet, ks = me.searchWho ? [me.searchWho] : keys(), failed = 0;
@@ -1531,9 +1549,11 @@
       }
       Promise.all(Array.from({length:Math.min(3,ks.length)}, run)).then(function (all) {
         if (sheet !== me || me.searchRequest !== request || request.signal.aborted) return;
+        me.searchRequest = null;
+        if (W.isCurrentProfile?.() === false) return;
         var hits = [].concat.apply([], all).filter(function (h) { return h.m && h.m.content; }).sort(function (a, b) { return (b.m.createdAt || 0) - (a.m.createdAt || 0); }).slice(0, 60);
         // 搜尋失敗和「沒有找到」分開說；失敗的可以重試
-        if (!hits.length && failed) { box.innerHTML = '<p class="xm-wait">' + (!navigator.onLine ? '這台裝置現在沒有網路，' : '') + '搜尋沒有完成（' + failed + ' 段對話讀取失敗）。<button type="button" class="xm-retry" data-xm="research">重試</button></p>'; var rb = box.querySelector('[data-xm="research"]'); if (rb) rb.onclick = function (e) { e.stopPropagation(); doSearch(); }; return; }
+        if (!hits.length && failed) { box.innerHTML = '<p class="xm-wait">' + (!navigator.onLine ? '這台裝置現在沒有網路，' : '') + '搜尋沒有完成（' + failed + ' 段對話讀取失敗）。<button type="button" class="xm-retry" data-xm="research">重試</button></p>'; var rb = box.querySelector('[data-xm="research"]'); if (rb) rb.onclick = function (e) { e.stopPropagation(); if (sheet === me && box.contains(rb)) doSearch(); }; return; }
         if (!hits.length) { box.innerHTML = '<p class="xm-wait">沒有找到' + (q ? '「' + esc(q) + '」' : '') + (d ? '（' + esc(d) + '）' : '') + '</p>'; return; }
         box.innerHTML = '<p class="xm-count">' + WarmthI18n.searchCount(hits.length) + (failed ? '（另有 ' + failed + ' 段對話讀取失敗，結果可能不完整）' : '') + '</p>' + hits.map(function (h) {
           var t = String(h.m.content), ws = WarmthI18n.chatDate(h.m.createdAt ?? Date.now(), 'full');

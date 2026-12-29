@@ -89,7 +89,7 @@ export function mountHistory({host,room,request,select,active}){
     check(n)
   }
   async function load(after=null){
-    if(!active()||opening)return
+    if(!active()||opening||submit.disabled)return
     const previous=clear(),n=serial
     const q=input.value.trim(),date=day.value
     submit.textContent=t('search')
@@ -119,6 +119,7 @@ export function mountHistory({host,room,request,select,active}){
   }
   submit.disabled=false
   input.addEventListener('input',reset)
+  input.addEventListener('compositionstart',reset)
   day.addEventListener('input',reset)
   window.WarmthSearch.bind(input,()=>load())
   submit.addEventListener('click',()=>load())

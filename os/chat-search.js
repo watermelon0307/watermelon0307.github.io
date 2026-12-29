@@ -113,7 +113,7 @@
     input.addEventListener('keydown',e=>{
       if (e.key !== 'Enter' || composing || e.isComposing || e.keyCode === 229) return;
       e.preventDefault();
-      submit();
+      if (!e.repeat) submit();
     });
   }
   // Start only on an explicit room search. Keep SQLite and the disposable

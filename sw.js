@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1934-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1935-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1934-recore";
+const STARTUP_VERSION = "2026-12-29-v1935-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -879,7 +879,7 @@ const PATCH_FILES = [
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
   ["os/bridge.js",151876,"7c72fbd452c380cc9b654123e6c7c02a06d97beb5ffe99da7ebc65fcd56e193a"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
-  ["os/chat-menu.js",134733,"e8c61ee3bf7a9ff14828f6e2cf03720103adfd3d11de687be7b82fc9c311f798"],
+  ["os/chat-menu.js",135739,"6566fc5a84dbb2efc317a49ed27a70616f7bf273edf689268097217dcfef8ec0"],
   ["os/adapt/chat.js",135070,"beb267aa2ac7f74695891aafdb8289cd173d5271691a7339f01d4d74d917d38f"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
@@ -938,7 +938,7 @@ const PATCH_FILES = [
   ["os/chat-scroll.js",44143,"4298392a163686cdcfd1c96649a67e14381caabfecd3c78127784635e944b92b"],
   ["os/chat-search-index.mjs",17802,"7423c07a2ab655928ea3bc335c55ed3ad86f5036dbfb63cd50b65e0779698f57"],
   ["os/chat-search-worker.js",8570,"4ca9ca991ef82509080db00d8b112e075aa19c6ff1b3865a42c625dcb05b308a"],
-  ["os/chat-search.js",7685,"942691870d3cda12d1fa11e75fc0bae14b9299e6377afaf5908ffacc2c59a29c"],
+  ["os/chat-search.js",7700,"f79d7eb2f2d348df2226e65826e7274652ae18a9f848976a3c56ab02e4949862"],
   ["os/chat-styles-art.css",32258,"a76d68c13e64104ba5ce42939ede40a7dc8f062b5bbbf62e06cf5c11fde9b12e"],
   ["os/chat-styles.css",90795,"bde149bcd9595ef841a1e51225cc9c2cb8ef794b367f6d96c747792812217d43"],
   ["os/chat-taisho.css",44540,"af1a7dd4dacd31e8c9fd6f4a9520b07fc05008325c185b9e24b22f54b0557ed7"],
