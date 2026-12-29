@@ -141,3 +141,43 @@ test('1 MB 的 Markdown 在 300 毫秒內讀完', () => {
   for (let i = 0; i < 4; i++) { const t = performance.now(); mdToBlocks(big); times.push(performance.now() - t); }
   assert.ok(Math.min(...times) < 300, times.map(Math.round).join('、') + ' ms');
 });
+
+test('僅含特殊空格的縮排行仍會往下讀，也保留引用內的原文', () => {
+  for (const ws of ['\u3000', '\u00a0', '\u2003', '\u2029']) {
+    const direct = mdToBlocks('    ' + ws + '\n\n下一段', { segments: true });
+    assert.deepEqual(direct.blocks.map(b => b.content), [ws, '下一段']);
+    assert.ok(direct.segments.list.every(s => s.from < s.to));
+    const nested = mdToBlocks('> \t\t' + ws + '\n\n> 第一句\n>\n> 第二句');
+    assert.deepEqual(nested.blocks.map(b => [b.type, b.content]), [['quote', ''], ['code', '\t' + ws], ['quote', '第一句\n\n第二句']]);
+  }
+});
+
+test('表格保留全形空格、跳脫與後置連結，補齊短列而不共用儲存格', () => {
+  const blanks = ' '.repeat(25000);
+  assert.deepEqual(splitRow('| \t甲' + blanks + '乙\t | 　項目  | \\|\\| |'), ['甲' + blanks + '乙', '　項目', '||']);
+  const [task, table] = mdToBlocks('- [ ] 讀書 📅 2026-12-30\n\n| 大小 | 連結 |\n| :-- | --: |\n| 小\\|大 | [說明][x] |\n| 測試 |\n| 測試 |\n\n[x]: https://example.org').blocks;
+  assert.equal(task.content, '讀書');
+  assert.equal(task.due, '2026-12-30');
+  assert.deepEqual(table.align, ['left', 'right']);
+  assert.deepEqual(table.rows, [['大小','連結'], ['小|大','[說明](https://example.org)'], ['測試',''], ['測試','']]);
+  table.rows[2][1] = '新內容';
+  assert.equal(table.rows[3][1], '');
+});
+
+test('長引用中的段落按順序合併，代號、巢狀清單與下一段各自保留', () => {
+  const main = Array.from({ length: 2000 }, (_, i) => '段落 ' + (i+1));
+  const src = '> ' + main.join('\n>\n> ') + ' ^tail\n>\n> - 清單\n> - 另外\n\n最後一段';
+  const [quote, first, second, next] = mdToBlocks(src).blocks;
+  assert.equal(quote.content, main.join('\n\n'));
+  assert.equal(quote.anchor, 'tail');
+  assert.deepEqual([first, second, next].map(b => [b.type, b.indent, b.content]),
+    [['bullet', 1, '清單'], ['bullet', 1, '另外'], ['paragraph', 0, '最後一段']]);
+});
+
+test('大型表格不把整張表展開成函式參數，最後一列能正常匯入再讀回', () => {
+  const rows = 140000;
+  const [table] = mdToBlocks('| 名稱 |\n| --- |\n' + '| 甲 |\n'.repeat(rows) + '| 末列 |').blocks;
+  assert.equal(table.rows.length, rows + 2);
+  assert.deepEqual(table.rows.at(-1), ['末列']);
+  assert.deepEqual(newBlock('table', table).rows.at(-1), ['末列']);
+});

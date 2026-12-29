@@ -1,7 +1,7 @@
 // 首次安裝會從餘溫外殼或未控制的分頁切到芝芝，不能因此重整正在輸入的頁面。
 const worker = new URL('../sw.js', import.meta.url);
 const scope = new URL('./', worker).pathname;
-const grace = 330000;
+const retryDelays = [3000, 15000];
 
 export function watchController(service, changed) {
   const own = () => {
@@ -21,7 +21,7 @@ export function watchController(service, changed) {
 // 安裝中斷可由使用者續傳。慢速網路若被瀏覽器中止，最多自動重試兩次。
 // 只會補齊缺少的檔案，已經啟用的版本要經使用者確認才切換。
 export function startOffline(service, onWaiting, host = window, onStatus = () => {}) {
-  let current, retries = 0, connecting = false, offered, timer;
+  let current, retries = 0, connecting = false, offered, timer, inspectCurrent;
   let state, from, checking, done=0, interruptions=0;
   // 手動檢查和原有的每小時檢查共用同一個請求。這裡只查詢與下載，不會套用更新。
   function check() {
@@ -41,11 +41,14 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
       .finally(() => { checking = null; });
     return checking;
   }
-  const report = next => {
+  const report = (next, retry = true) => {
     if (next === 'interrupted') interruptions++;
+    const autoRetry = next === 'paused' && retry && retries < retryDelays.length && !current?.active && !current?.waiting;
+    if (autoRetry) scheduleRetry();
+    else cancelRetry();
     state = next;
     if (current?.installing !== from) { from=current?.installing; done=0; }
-    onStatus({ state, retry: state === 'paused' ? resume : null,
+    onStatus({ state, retry: state === 'paused' ? resume : null, ...(autoRetry && { autoRetry }),
       ...((state === 'ready' || state === 'interrupted') && { check }) });
   };
   service.addEventListener('message', event => {
@@ -59,13 +62,37 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
     done=data.done;
     onStatus({state,done,total:data.total,retry:null});
   });
-  function resume() {
+  function cancelRetry() {
+    if (timer != null) host.clearTimeout(timer);
+    timer = undefined;
+    host.removeEventListener('online', autoResume);
+    host.removeEventListener('online', resume);
+  }
+  function scheduleRetry() {
+    if (timer != null) return;
+    if (host.navigator.onLine === false) {
+      host.addEventListener('online', autoResume, {once:true});
+    } else {
+      timer = host.setTimeout(autoResume, retryDelays[retries]);
+    }
+  }
+  function autoResume() { timer = undefined; return resume(true); }
+  function resume(automatic) {
     if (connecting || current?.active || current?.waiting ||
         (current?.installing && current.installing.state !== 'redundant')) return;
+    cancelRetry();
     if (host.navigator.onLine === false) {
       report('paused');
-      host.addEventListener('online', resume, { once: true });
+      // 手動要求仍有效，即使兩次自動重試都已用完。
+      if (automatic !== true) {
+        cancelRetry();
+        host.addEventListener('online', resume, {once:true});
+      }
       return;
+    }
+    if (automatic === true) {
+      if (retries >= retryDelays.length) return;
+      retries++;
     }
     return connect();
   }
@@ -76,7 +103,11 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
     // 每次發版改動的往往只有 importScripts 載入的 files.js。
     // 使用預設 imports 時，瀏覽器可能只驗證 sw.js 而沿用未到期的舊版本清單。
     try { r = await service.register(worker, { scope, updateViaCache: 'none' }); }
-    catch (e) { report('paused'); console.warn('無法準備離線使用', e); return; }
+    catch (e) {
+      report('paused', !['SecurityError','NotAllowedError','NotSupportedError'].includes(e?.name));
+      console.warn('無法準備離線使用', e);
+      return;
+    }
     finally { connecting = false; }
     if (!r) { report('unavailable'); return; }
     if (current !== r) {
@@ -104,13 +135,10 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
         report('paused');
       }
       r.addEventListener('updatefound', inspect);
-      inspect();
+      inspectCurrent = inspect;
     }
-    if (!r.active && !r.waiting && retries < 2 && !timer) {
-      retries++;
-      timer = true;
-      host.setTimeout(() => { timer = false; return resume(); }, grace);
-    }
+    // 同一個註冊物件也可能在重試前就完成安裝，或在 register 回傳前中斷。
+    inspectCurrent();
   }
   return connect();
 }

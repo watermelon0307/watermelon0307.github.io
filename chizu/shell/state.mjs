@@ -10,10 +10,11 @@ export const phone = computed(() => !mid.value);
 export const online = signal(typeof navigator === 'undefined' ? true : navigator.onLine);
 if (typeof addEventListener === 'function') { addEventListener('online', () => { online.value = true; }); addEventListener('offline', () => { online.value = false; }); }
 export const update = signal(null);                                                // 新版本已下載好：呼叫它就換過去
-export const offline = signal(null);                                               // { state, retry, check?, done?, total? }
+export const offline = signal(null);                                               // { state, retry, autoRetry?, check?, done?, total? }
 export const offlineNote = computed(() => {
   if (update.value) return '有新版本可套用';
-  const {state,done,total}=offline.value||{};
+  const {state,done,total,autoRetry}=offline.value||{};
+  if (state==='paused' && autoRetry) return online.value?'稍後自動續傳':'連上網路後自動續傳';
   const label=({
     ready:'可離線使用', installing:'準備離線資料中', updating:'可離線使用，正在下載更新',
     interrupted:'更新中斷，仍可離線使用',

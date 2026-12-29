@@ -68,7 +68,7 @@ export function pasteLines(e, expand) {
 }
 
 // 多行貼上才展開文字框。保留游標後的文字和插入位置，改到只剩一行仍可繼續編輯。
-export function LineInput({ value, inputRef, onInput, onEnter, onEscape, auto, plain, ...p }) {
+export function LineInput({ value, inputRef, onInput, onEnter, onEscape, auto, plain, masked, onOverflow, ...p }) {
   const [expanded, expand] = useState(false), caret = useRef(null);
   const many = !!value && (expanded || value.includes('\n'));
   useLayoutEffect(() => {
@@ -79,11 +79,22 @@ export function LineInput({ value, inputRef, onInput, onEnter, onEscape, auto, p
     el.focus({ preventScroll:true });
     el.setSelectionRange(pos,pos);
   }, [many]);
-  const paste = e => pasteLines(e, (text,pos) => {
-    caret.current = pos;
-    expand(true);
-    onInput(text);
-  });
+  const paste = e => {
+    // 在原生欄位按 maxlength 截斷之前攔下整次貼上，避免只留下清單前幾行。
+    if (onOverflow && p.maxlength) {
+      const el = e.currentTarget, raw = e.clipboardData?.getData('text/plain');
+      if (raw && el.value.length + normalizeInput(raw).length - (el.selectionEnd-el.selectionStart) > p.maxlength) {
+        e.preventDefault();
+        onOverflow();
+        return;
+      }
+    }
+    if (!many) pasteLines(e, (text,pos) => {
+      caret.current = pos;
+      expand(true);
+      onInput(text);
+    });
+  };
   const key = e => {
     if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'Escape' && onEscape) return onEscape(e);
@@ -96,11 +107,13 @@ export function LineInput({ value, inputRef, onInput, onEnter, onEscape, auto, p
     if (!text && document.activeElement === inputRef.current) caret.current = 0;
     onInput(text);
   };
-  if (many) return html`<${Area} areaRef=${inputRef} value=${value} onInput=${edit} max=${144}
+  // 隱私模式只收起內容，原欄位維持不變，點回文字框時不會因更換元素而失焦。
+  const display = masked ? '' : value;
+  if (many) return html`<${Area} areaRef=${inputRef} value=${display} onInput=${edit} max=${144} onPaste=${paste}
     ...${p} enterkeyhint="enter" onKeyDown=${key} />`;
-  if (plain) return html`<input ref=${inputRef} value=${value} onInput=${e => onInput(e.currentTarget.value)}
+  if (plain) return html`<input ref=${inputRef} value=${display} onInput=${e => onInput(e.currentTarget.value)}
     onPaste=${paste} onKeyDown=${key} ...${p} />`;
-  return html`<${Input} auto=${auto} inputRef=${inputRef} value=${value} onInput=${onInput}
+  return html`<${Input} auto=${auto} inputRef=${inputRef} value=${display} onInput=${onInput}
     onPaste=${paste} onKeyDown=${key} ...${p} />`;
 }
 

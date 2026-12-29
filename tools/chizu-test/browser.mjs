@@ -31,8 +31,8 @@ async function slot() {
 }
 
 // fn({ browser, url, open })；open({size, dark, path, reduced, dsf, init}) → page（page.errors 收集錯誤）
-export async function withBrowser(fn, { args = [], manifest } = {}) {
-  const free = await slot(), site = await serve(0,{manifest});
+export async function withBrowser(fn, { args = [], manifest, respond } = {}) {
+  const free = await slot(), site = await serve(0,{manifest, respond});
   const done = () => free();
   process.once('exit', done);
   for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => { done(); process.exit(1); });

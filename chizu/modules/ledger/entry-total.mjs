@@ -65,7 +65,7 @@ function hasDetailPrice(s){
 }
 
 // 拆出的是數字、幣別和筆數。核對資訊不寫進任何一筆交易。
-export function splitTotal(text,base='TWD'){
+export function splitTotal(text,base='TWD',keepLines=false){
   if(!marker.test(text)&&!/[=＝]/.test(text))return null;
   const parts=[],totals=[];
   const normalized=normalize(text);
@@ -77,20 +77,26 @@ export function splitTotal(text,base='TWD'){
     if(stated&&entries.length>1&&entries.some(s=>/早餐|午餐|晚餐|飲料|饮料|交通|搭車|車費|元|塊|块|[$¥]/.test(s))&&entries.every(s=>/^(?:[\p{Script=Han}A-Za-z]+)\s*[$¥]?\s*\d+(?:\.\d{1,3})?\s*(?:元|塊|块|美元|日圓)?$/u.test(s)))
       return {text:entries.join('，'),totals:[stated]};
   }
-  const groups=normalized.split(/[\n，,、；;。！!]+/);
-  for(const part of groups){
-    const s=part.trim();
-    if(!s)continue;
-    const partTotal=declared(s,base);
-    if(!partTotal){parts.push(s);continue;}
-    if(partTotal.head)parts.push(partTotal.head);
-    totals.push(partTotal.stated);
+  // 逐行核對時，只移去合計本身。保留空行與原行號，避免把前一行的品名接到下一行的價格。
+  const lines=[];
+  for(const line of normalized.split('\n')){
+    const start=parts.length;
+    for(const part of line.split(/[，,、；;。！!]+/)){
+      const s=part.trim();
+      if(!s)continue;
+      const partTotal=declared(s,base);
+      if(!partTotal){parts.push(s);continue;}
+      if(partTotal.head)parts.push(partTotal.head);
+      totals.push(partTotal.stated);
+    }
+    if(keepLines)lines.push(parts.slice(start).join('，'));
   }
   // 「午餐，總共 80」沒有可供核對的明細，仍是單筆。
   if(!totals.length||!parts.some(hasDetailPrice))return null;
+  const details=keepLines?lines.join('\n'):parts.join('，');
   if(totals.length===2&&totals.filter(t=>t.amount!=null).length===1&&totals.filter(t=>t.count!=null).length===1)
-    return {text:parts.join('，'),totals:[{...totals[0],...totals[1]}]};
-  return {text:parts.join('，'),totals};
+    return {text:details,totals:[{...totals[0],...totals[1]}]};
+  return {text:details,totals};
 }
 
 // 比對原幣的最小單位，不用今日匯率，也不能把退款、轉帳和支出相加。

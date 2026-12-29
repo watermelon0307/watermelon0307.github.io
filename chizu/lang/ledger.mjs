@@ -169,6 +169,10 @@ export default `
 一次好幾筆|Several at once|まとめて記録|여러 건 한 번에
 匯入電子發票明細|Import e-invoices|電子レシート明細を読み込む|전자영수증 가져오기
 其他記法|Other ways|ほかの記録方法|다른 기록 방법
+核對清單|Review entries|明細を確認|내역 확인
+合計只供核對，請補上交易明細。|Add the individual entries to check this total.|合計を確認するため、明細を追加してください。|합계를 확인하려면 거래 내역을 추가하세요.
+請核對第 {n} 行的用途與金額。|Check the description and amount on line {n}.|{n} 行目の用途と金額を確認してください。|{n}번째 줄의 용도와 금액을 확인하세요.
+一次最多 2000 字，請分段貼上。|Paste up to 2,000 characters at a time.|一度に貼り付けられるのは 2000 文字までです。|한 번에 2000자까지 붙여넣을 수 있어요.
 記一筆，用一句話|Add with one sentence|ひとことで記録|한 문장으로 기록
 拍照、截圖、一次好幾筆|Photo, screenshot, several|写真・スクショ・まとめて|사진·스크린샷·여러 건
 正在聽，說完按一下停|Listening. Tap to stop|聞いています。終わったらタップ|듣는 중. 끝나면 누르세요
@@ -791,6 +795,8 @@ AI 記帳|AI entry|AI 記帳|AI 입력
 準備離線資料中|Preparing offline files|オフライン用データを準備中|오프라인 파일 준비 중
 準備離線資料中 · {n}%|Preparing offline files · {n}%|オフライン用データを準備中 · {n}%|오프라인 파일 준비 중 · {n}%
 離線檔案|Offline files|オフライン用ファイル|오프라인 파일
+稍後自動續傳|Resuming shortly|まもなく自動で再開します|곧 자동으로 재개됩니다
+連上網路後自動續傳|Resumes when online|接続が戻ると自動で再開します|연결되면 자동으로 재개됩니다
 離線下載中斷|Offline download paused|オフライン用のダウンロードを中断しました|오프라인 다운로드 일시 중지
 這個環境未啟用離線安裝|Offline installation is unavailable here|ここではオフライン用にインストールできません|여기서는 오프라인 설치를 사용할 수 없어요
 有新版本可套用|Update ready|更新の準備ができました|업데이트 준비 완료

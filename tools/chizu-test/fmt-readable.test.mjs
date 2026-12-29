@@ -192,6 +192,26 @@ test('重複段落、同名連結、表格和圖片都保留，換頁後依新�
   }
 });
 
+test('標示的日期優先取正文附近的，作者排除側欄，連結保留第一個名稱', () => {
+  const html = `<html><head><title>晨讀 | 雜誌</title>
+    <base href="https://example.com/path/"><link rel="canonical" href="note"></head>
+    <body><div class="date">2023-01-01</div>
+    <aside><span rel="author">另一位</span></aside>
+    <section><p class="posted">2026-05-02</p>
+    <span class="author"><b itemprop="name">林芝</b></span>
+    <article><h1>晨讀</h1><p>這裡是本文，我們在午後下著雨的書房閱讀今天的課程，文章出處請參考<a href="../x">第一篇</a>和<a href="../x">同頁</a>。</p></article>
+    </section></body></html>`;
+  const page = extractArticle(html);
+  assert.equal(page.title, '晨讀');
+  assert.equal(page.byline, '林芝');
+  assert.equal(page.published, '2026-05-02');
+  assert.equal(page.url, 'https://example.com/path/note');
+  assert.deepEqual(page.links, [{ url: 'https://example.com/x', text: '第一篇' }]);
+  const revised = extractArticle(html.replace('<head>', '<head><meta name="author" content="阿晴"><meta name="date" content="2025-12-01">'));
+  assert.equal(revised.byline, '阿晴');
+  assert.equal(revised.published, '2025-12-01');
+});
+
 test('1 MB 以上的長網頁也很快', () => {
   const html = '<html><body>' + NAV + '<article>' + P('這是一段用來測速度的文字，裡面有標點，也有一點長度，才像真的文章內容。<a href="/x">連結</a>。').repeat(9000) + '</article></body></html>';
   const t = performance.now(), r = extractArticle(html, 'https://a.example/');

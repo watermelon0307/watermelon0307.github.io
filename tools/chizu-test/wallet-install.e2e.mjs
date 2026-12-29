@@ -58,6 +58,7 @@ await withBrowser(async({browser,url,goOffline})=>{
     assert.ok(packs.has('/deploy/chizu/wallet.bin'));
     assert.ok(packs.has('/deploy/chizu/shell.bin'));
     assert.ok(packs.has('/deploy/chizu/app-icons.bin'));
+    assert.ok(packs.has('/deploy/chizu/shared-js.bin'));
     assert.ok(packs.has('/deploy/chizu/wallet-fonts.bin'));
     const steps=await p.evaluate(()=>window.offlineSteps);
     assert.ok(steps.some(s=>/^準備離線資料中 · \d+%$/.test(s)),JSON.stringify(steps));

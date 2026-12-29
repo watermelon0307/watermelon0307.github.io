@@ -449,6 +449,13 @@ usePlace({ title: '正在看什麼', ids: [id], text: 選取的文字, apply: (n
 - 所有圖示按鈕要有 `label`；自製的互動元件要有正確的 `role`、`aria-*`、鍵盤操作（方向鍵、Enter、Esc）；看得到的焦點框不要拿掉；狀態不能只靠顏色（加圖示或文字）；即時訊息用 `aria-live="polite"`。
 - 拖曳一定要有不用拖的替代作法（選單「移到…」、方向鍵）。
 
+### 網站離線檔案
+
+- 改動芝芝程式或主站的 `yw-idn.js`、`yw-hans.js` 後，從專案根目錄執行 `node tools/chizu-build/files.mjs`，將 `chizu/files.js` 和有改變的 `deploy/chizu/*.bin` 同步部署。用 `node tools/chizu-build/files.mjs --check` 比對實際內容。
+- 網站的 `shared-js.bin` 存放同版本的兩個共用腳本。清單裡的 `raw` 表示不需解壓縮。安裝時先比對整包，再核對各腳本。主站先行更新時，舊版芝芝仍能使用當初核對的腳本。隨身版由啟動器從本機原檔產生分包。
+- `node --test tools/chizu-test/offline-packs.test.mjs tools/chizu-test/offline-registration.test.mjs` 驗證中斷、核對、手動續傳與更新。另執行 `node tools/chizu-test/wallet-resume.e2e.mjs` 模擬主站先更新、下載中斷兩次、草稿保留和斷網重開。可透過 `CHIZU_BROWSER` 選用 chromium、webkit 或 firefox。
+- 首次安裝只會在失敗後重試。已啟用的舊版在更新中斷後仍能使用，切換新版需要使用者確認。快取檔案完整不代表已備份本機資料。
+
 ## 10. 檢查與交件
 
 1. `node --check` 每個改過的 `.mjs`。

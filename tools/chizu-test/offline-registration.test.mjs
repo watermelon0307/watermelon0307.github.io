@@ -7,7 +7,14 @@ async function fixture(...registrations) {
   const timers = [], hourly = [], offers = [], calls = [], statuses = [];
   const host = Object.assign(new EventTarget(), {
     navigator: { onLine: true },
-    setTimeout(fn, ms) { assert.equal(ms, 330000); timers.push(fn); },
+    setTimeout(fn, ms) {
+      assert.ok(ms===3000||ms===15000);
+      const token={fn,ms};timers.push(token);return token;
+    },
+    clearTimeout(token) {
+      const index=timers.indexOf(token);
+      if(index>=0)timers.splice(index,1);
+    },
     setInterval(fn, ms) { assert.equal(ms, 3600000); hourly.push(fn); }
   });
   const service = registration({
@@ -22,7 +29,7 @@ async function fixture(...registrations) {
   await startOffline(service, r => offers.push(r), host, state => statuses.push(state));
   const run = async () => {
     assert.equal(timers.length, 1);
-    await timers.shift()();
+    await timers.shift().fn();
   };
   assert.ok(calls[0][0].endsWith('/chizu/sw.js'));
   assert.equal(calls[0][0], calls[0][1] + 'sw.js');
@@ -150,15 +157,68 @@ test('檢查失敗和新版下載中斷仍保留現有版本，重試由使用�
 
 test('中斷可手動續傳，連按兩次只註冊一次，已啟用時不重抓', async () => {
   const sw=registration({state:'installing'}), r=registration({installing:sw});
-  const {statuses,calls,run}=await fixture(r,registration({active:{state:'activated'}}));
+  const {statuses,calls,timers}=await fixture(r,registration({active:{state:'activated'}}));
   sw.state='redundant';
   sw.dispatchEvent(new Event('statechange'));
   const paused=statuses.at(-1);
   assert.equal(paused.state,'paused');
   await Promise.all([paused.retry(),paused.retry()]);
   assert.equal(statuses.at(-1).state,'ready');
-  await run();
+  assert.equal(timers.length,0);
   assert.equal(calls.length,2);
+});
+
+test('首裝明確中斷後短暫退避再續傳，同一註冊物件也會重查狀態', async () => {
+  const sw=registration({state:'installing'}), r=registration({installing:sw});
+  const {calls,statuses,timers,hourly,run}=await fixture(r,r,r);
+  assert.equal(timers.length,0,'下載進度慢時不推測失敗');
+  sw.state='redundant';
+  for (let i=0;i<2;i++) sw.dispatchEvent(new Event('statechange'));
+  assert.equal(statuses.at(-1).state,'paused');
+  assert.equal(statuses.at(-1).autoRetry,true);
+  assert.deepEqual(timers.map(t=>t.ms),[3000]);
+  await run();
+  assert.deepEqual(timers.map(t=>t.ms),[15000]);
+  assert.equal(statuses.at(-1).state,'paused');
+  r.installing=null;
+  r.active=registration({state:'activated'});
+  sw.dispatchEvent(new Event('statechange'));
+  assert.equal(statuses.at(-1).state,'ready');
+  assert.equal(timers.length,0);
+  assert.equal(calls.length,2);
+  assert.equal(hourly.length,1);
+});
+
+test('首次中斷遇到斷網就等恢復，不必等幾分鐘或重複按續傳', async () => {
+  const sw=registration({state:'installing'}), r=registration({installing:sw});
+  const {calls,host,statuses,timers}=await fixture(r,r);
+  host.navigator.onLine=false;
+  r.installing=null;
+  sw.state='redundant';
+  sw.dispatchEvent(new Event('statechange'));
+  assert.equal(timers.length,0);
+  assert.equal(statuses.at(-1).state,'paused');
+  host.navigator.onLine=true;
+  for (let i=0;i<2;i++) host.dispatchEvent(new Event('online'));
+  await Promise.resolve();
+  assert.equal(calls.length,2);
+  assert.deepEqual(timers.map(t=>t.ms),[15000]);
+});
+
+test('用完自動重試次數後仍可在斷網時要求手動續傳', async () => {
+  const {calls,host,statuses,timers,run}=await fixture(registration(),registration(),registration(),registration({active:{}}));
+  await run();await run();
+  assert.equal(timers.length,0);
+  host.navigator.onLine=false;
+  const paused=statuses.at(-1);
+  assert.ok(!paused.autoRetry);
+  paused.retry();paused.retry();
+  assert.equal(calls.length,3);
+  host.navigator.onLine=true;
+  host.dispatchEvent(new Event('online'));
+  await Promise.resolve();
+  assert.equal(statuses.at(-1).state,'ready');
+  assert.equal(calls.length,4);
 });
 
 test('首次安裝被中止後，只重試兩次，更新計時器始終只有一個', async () => {
