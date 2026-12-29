@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1994-stars";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1995-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1994-stars";
+const STARTUP_VERSION = "2026-12-29-v1995-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -747,7 +747,7 @@ const STARTUP_COPIES = [
   ["os/chat-sing.js",31069,"206239a7f9f7ef997d2285d98a99dda6a91ab503599f4b3facf4688aea07b73e"],
   ["os/sing-client.js",11604,"d7d6db7458b5b03519525fb4e4e964e745b414d4cb967240ad117235ce866a76"],
   ["yw-audio.css",14354,"f705bd46eeba6b24d2fd4b7c2010fe867012c46cf1552fde94caea59c0312ced"],
-  ["yw-audio.js",47610,"76f95e3b12b441cac0845e82c850a0aac6beeec2a297ade42b7e790537b2a829"],
+  ["yw-audio.js",48158,"ed349a5cab8004d5bf0df21cc53ee38a6082ca4f2509c73e59defb718c8e15c6"],
   ["yw-call-avatar.js",17166,"8f0f7d30a6789d851fe36c15e50039736ecb635c001d84fed5481dc2b10f5307"],
   ["yw-call-l2d.css",4774,"40216575c68e7dc21cb0761c41b30d9ade0d6535329e506052e7866897b76218"],
   ["yw-call-l2d.js",15672,"e1c7166f71d3d9d2dc4ac9469739445e8affd1ac3fa8a9c2a98089a141d0484c"],
@@ -831,10 +831,10 @@ const STARTUP_COPIES = [
   ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
   ["yw-listen-log.js",7978,"5f85277a4b0b7c8596e17be7053444d362a2843da19e7e3e711a7e17fa10bd4f"],
   ["yw-moss-live.js",30104,"66d80d85e3f2a6e6b74005f4d4faa20d45c0be7a7e569a0f6d8e4005beb0c5f5"],
-  ["yw-music-account.js",6355,"afedc9e39dcc49c32b878faefe5af3a459eba9e2ec3b920b5a64275612c2ef8b"],
+  ["yw-music-account.js",14090,"26577eb5398f6a82b1e4888576e9d1f1b51f9924ca06d353dd9ee751aa48050c"],
   ["yw-music-companion.css",3882,"e2c9e388fd957db039efdc4115a839eebff28256c3ef62c4e18b462ba78000ea"],
-  ["yw-music-companion.js",17462,"f1b9c8ed9c27f40fdbfc261c22f99173e2fafcef7647f016cf6c1920f3c3f19a"],
-  ["yw-music-core.js",5061,"b73eb362ac69115638f769567099205cfbf5749c53a834098a1f6541cfbe4d99"],
+  ["yw-music-companion.js",18485,"587a2d73101733367289f07c23aaffa091d68c629d06a24585287015f46c9e10"],
+  ["yw-music-core.js",5067,"6c09bc5bcc57c7524137c88d2d70bbcce7705f131df42e843c747eaf22dbfccf"],
   ["yw-native.css",482,"2c6c5ae7419fbbf668ea8281de73ba2431703312925ea2da7caa47aab66c7e53"],
   ["yw-ncm.js",7261,"a869b8a6afeadca07fade9aab665a0213b9a7ccd4390c6c00692586ad2709b01"],
   ["yw-notice.js",25761,"93ee1ef63a610efe201b7b876b26a8a61d747b4437afc8f7fffe7a2459a120aa"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88489,"d14427a679ffaff039224fd22f5c662c41b1777fbc7b18883bd70629e7a67f15"];
+const ENTRY_DOCUMENT = ["index.html",88490,"093a0ba356ae563e3cab90e900432603901a8944c7b37450b79cdd528d651c90"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const PATCH_FILES = [
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
   ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",357778,"5e5675598b39f8ffd38b4587024e2a77d8f2cda4cb22f0dd8a4754fc3208eddc"],
+  ["warmth-os.js",358053,"ec2290693029039d11ebfb9ccb4a4a133af4b352c41f079723f5a8cb371e8274"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
@@ -944,7 +944,7 @@ const PATCH_FILES = [
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
   ["os/chat-plus.js",123446,"4675f281d62e0ab5eb7a04c63061c262417b297109a5a5da8ee423ee2dd22539"],
   ["os/chat-styles.js",117907,"e91d1929d649ce7dd22a4ac8cb941cee8d9afe629613bbe98b3cb7b8c92ae1b7"],
-  ["os/mcp.js",104116,"86fbe750164a72a728c7151cafb6defbdd66b027214c530d3a229b8fa1547cb2"],
+  ["os/mcp.js",105637,"4a6df08840d970137bf01c5332121a584c8585667ed2b5cef44dfc5bb680e9c6"],
   ["warmth-os.css",81130,"f85c865f1594e7bc60c998cf0b556ceec40ff7889e0dd7a17fcfdad83e850fd4"],
   ["os/vecmem.js",92905,"d5749e6e1037d14593e5af2c9307b2a0e8cf0e4e4bc7141f1d8178862c2c4139"],
   ["os/home-boards.js",132920,"770d3bd9adc2d42365a0639a4a00555210dc659218a31104dc1f6729ca55d8b8"],
@@ -1040,7 +1040,7 @@ const PATCH_FILES = [
   ["os/liquid-glass.css",8906,"12ea8f27631bce55288af046371f4c398423bebef09f581f6411fbc8ca20dddf"],
   ["os/liquid-glass.js",10616,"9eba5a3362f55eaff460ccf38075c9a7f544c2679b1e80d70092aaf385bad7d1"],
   ["os/locate-panel.js",19043,"ef266972dddc3b3296071a3264043031f583ee768b56b1abac7bcc8a8ee0fe5e"],
-  ["os/mcp-agent.js",51126,"fe10e033fb3c8bc1c005c49cc45f17e5ea9f4d543a40de5f26a8b5d174b1b6fe"],
+  ["os/mcp-agent.js",51538,"91cc6a8f9601f9d377399eb13816100ccf382510e64220650150e6c75cc64b29"],
   ["os/me-avatar.js",12248,"021beedace54cfceb8724993600d8e24f4c6edddab5dd0f18240be268a0c0563"],
   ["os/me/desk.mjs",3554,"e8a92139a34b54f827804a1815b380f780fcc28b392c72f1d43bad87ff7281fe"],
   ["os/me/friends.mjs",16309,"c76b27056f67a3c244ad9ec559eb00969a49b2e8f035e1b55bde41f58ecfde65"],

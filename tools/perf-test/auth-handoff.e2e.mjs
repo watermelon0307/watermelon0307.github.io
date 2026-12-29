@@ -20,9 +20,10 @@ const {page,base,browser,srv}=await localBrowser({width:360,height:716},[],{
 try {
   const errors=[]
   page.on('pageerror',err=>errors.push(err.name))
-  let probes=0
+  let probes=0, relayProbes=0
   await page.route(url=>url.origin!==base,route=>{
     if(new URL(route.request().url()).pathname==='/functions/v1/llm')probes++
+    if(new URL(route.request().url()).pathname==='/functions/v1/mcp')relayProbes++
     return route.abort()
   })
   await page.addInitScript(()=>{
@@ -51,6 +52,7 @@ try {
   // hint is not an active account for a background service.
   await page.waitForTimeout(1750)
   assert.equal(probes,0)
+  assert.equal(relayProbes,0,'no relay probe before account handoff')
   const waiting=await page.evaluate(()=>[
     !!YowenID.session()?.id,WarmthOS.visible,
     !!document.querySelector('iframe[src*="Home.dc.html"]'),wakeups.filter(x=>x[0]===700).length
@@ -81,6 +83,7 @@ try {
   await page.waitForFunction(()=>window.WarmthOS?.homeReady&&WarmthOS.visible&&
     !document.querySelector('#wos-stuck,.yid-gate,#wos-splash'),null,{timeout:45000})
   assert.equal(probes,0,'inactive or missing authentication never warmed the model')
+  assert.equal(relayProbes,0,'a desktop with no active relay needs no health request')
   assert.deepEqual(errors,[])
   console.log('✓ no premature desktop, immediate wake after restore and a recoverable error for missing auth code')
 } finally {

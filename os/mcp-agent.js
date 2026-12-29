@@ -64,7 +64,7 @@
   // Share the parsed catalogue and local vectors, never credentials or access
   // decisions. Idle batches avoid computing thousands of embeddings in chat.
   function indexTools(M) {
-    const snapshot=M.servers().filter(liveSrv).map(s=>({id:s.id,name:s.name||s.info?.name||'MCP',tools:s.tools}));
+    const snapshot=M.servers().filter(configured).map(s=>({id:s.id,relay:s.via!=='direct',name:s.name||s.info?.name||'MCP',tools:s.tools}));
     directory=snapshot;
     const v=window.YWVecMem;
     if(!v?.embedLocal||!window.requestIdleCallback)return snapshot;
@@ -143,28 +143,40 @@
   }
 
   /* ---------- 這位角色現在能用的工具 ---------- */
-  let relayOk = null;   // 轉送函式能不能用（null＝還沒問）
-  function liveSrv(s) { return !!(s && s.on && (s.tools || []).length && !s.err && s.transport !== "stdio" && (s.transport !== "sse"||s.via==="direct") && s.authType !== "oauth" && (s.via === "direct" || relayOk !== false)); }
+  function configured(s) { return !!(s && s.on && !s.locked && (s.tools || []).length && !s.err && s.transport !== "stdio" && (s.transport !== "sse"||s.via==="direct") && s.authType !== "oauth"); }
+  function liveSrv(s) {
+    return configured(s) && (s.via==='direct'||W()?.relayHealth?.()!==false);
+  }
+  function availableNow(M, entry) {
+    if (entry.local.length === entry.all.length) return entry.all;
+    // Only a granted relay tool justifies a health probe. Never wait for a
+    // GET in the chat pipeline. Role + server checks still run at execution.
+    if (!document.hidden) M.ready?.();
+    return M.relayHealth?.()===false ? entry.local : entry.all;
+  }
   /** [{ sid, sname, t, confirm, builtin }] */
   function avail(cid) {
     const M = W();
     if (!M || !cid || !M.chatOn(cid)) return [];
-    const state=[...M.routingState(),relayOk];
+    const state=M.routingState();
     if(state.some((v,i)=>v!==previousState[i])) { previousState=state;accessCache.clear();directory=null; }
-    if(accessCache.has(cid))return accessCache.get(cid);
+    if(accessCache.has(cid))return availableNow(M,accessCache.get(cid));
     const out = [], grants=M.role.roles(), perms=M.perms();
     if (M.MEM && M.MEM.on()) M.MEM.tools.forEach((t) => { if(t.need==='read'&&!M.gate('read',perms).ok)return; const g = M.role.gate(cid, M.MEM.id, t,grants); if (g.ok) out.push({ sid: M.MEM.id, sname: M.MEM.name, t, confirm: t.name==="memory.add"||!!g.confirm, builtin: true }); });
+    const local = out.slice();
     (directory||indexTools(M)).forEach((s) => {
       s.tools.forEach((t) => {
         if(!/^[\p{L}\p{N}_.:/-]{1,128}$/u.test(t.name))return;
         const g = M.gate(t.need,perms); if (!g.ok) return;
         const rg = M.role.gate(cid, s.id, t,grants); if (!rg.ok) return;
         out.push({ sid: s.id, sname: s.name || (s.info && s.info.name) || "MCP", t, confirm: rg.level!==4 || t.need!=="search" || highRisk(t) || piiOf(t) || !!(g.confirm || rg.confirm) });
+        if (!s.relay) local.push(out[out.length-1]);
       });
     });
     if(accessCache.size>=6)accessCache.delete(accessCache.keys().next().value);
-    accessCache.set(cid,out);
-    return out;
+    const entry={all:out,local};
+    accessCache.set(cid,entry);
+    return availableNow(M,entry);
   }
   function highRisk(t) { const M = W(); return !!(M && (M.role.sensitive(t) || M.userOnly(t) || M.moderate(t))); }
   // 會把地址、電話、收件人這類個人資料送給對方的（美團外賣這類服務常有）：不管權限怎麼設，每一次都先問你（看工具名稱與參數名稱）
@@ -723,8 +735,7 @@
     const bootFlow=()=>import('./flow/browser.mjs').then(m=>m.boot()).catch(e=>console.warn('Flow',e.message));
     window.addEventListener('warmth:flow-boot',bootFlow);
     if (localStorage.getItem('warmth.flow.enabled')==='1') bootFlow();
-    const M = W();
-    if (M && M.ready) M.ready().then((r) => { relayOk = !!(r && r.ok); }, () => { relayOk = false; });
+
     O.subscribe((ev) => {
       verifyPending(ev);
       if (!ev || ev.type !== "message" || ev.generation || !ev.message) return;

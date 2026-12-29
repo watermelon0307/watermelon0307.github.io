@@ -153,7 +153,7 @@
     const previous = readJson(LS_SESSION, null);
     if (supabase && previous?.mode === "demo" && previous.id && previous.id !== account.id) {
       // 音樂模組據此複製本機示範帳號資料；原帳號與原始收藏均不刪除。
-      writeJson("yowen_demo_music_source_v1", { id: previous.id });
+      writeJson("yowen_demo_music_source_v1", { id: previous.id, target: account.id });
     }
     const value = {
       id: account.id,

@@ -22,7 +22,7 @@
   function companionSettings(raw) {
     const r = raw && typeof raw === "object" ? raw : {};
     return {
-      proactive: r.proactive !== false,       // 主動點歌，預設開啟、可關閉
+      proactive: r.proactive === true,        // 只有明確開啟過的帳號才主動點歌
       quiet: r.quiet === true,                // 安靜模式：關閉角色發言
       lastNudgeAt: Number.isFinite(r.lastNudgeAt) ? r.lastNudgeAt : 0,
     };

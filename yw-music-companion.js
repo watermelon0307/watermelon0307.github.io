@@ -11,7 +11,7 @@
   const SETTINGS_KEY = "yw_music_companion_v1";
   const HISTORY_KEY = "yw_music_history_v1";
   const PENDING_KEY = "yw_music_pending_recs";
-  const DB_NAME = "yw_music_db", STORE = "tracks";
+  const library = Account.library;
   let ownerId = Account.id;
   let settings = Core.companionSettings(Account.read(SETTINGS_KEY, {}));
   let history = Account.read(HISTORY_KEY, []);
@@ -25,9 +25,9 @@
   })[c]);
   const activeChatId = () => audioApi()?.currentChatId?.() || "";
   const audioApi = () => window.__ywAudio;
-  const saveSettings = () => Account.write(SETTINGS_KEY, settings);
-  const saveHistory = () => Account.write(HISTORY_KEY, history);
-  const savePending = () => Account.write(PENDING_KEY, pending);
+  const saveSettings = () => Account.write(SETTINGS_KEY, settings,ownerId);
+  const saveHistory = () => Account.write(HISTORY_KEY, history,ownerId);
+  const savePending = () => Account.write(PENDING_KEY, pending,ownerId);
 
   let toastTimer;
   function toast(text, error = false) {
@@ -41,33 +41,7 @@
   }
 
   /* 同一個曲庫，不另建歌曲資料層。 */
-  let dbPromise;
-  function db() {
-    if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: "id" });
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
-    return dbPromise;
-  }
-  async function allTracks() {
-    const database = await db();
-    return new Promise((resolve, reject) => {
-      const req = database.transaction(STORE).objectStore(STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).filter(track => Account.owns(track)));
-      req.onerror = () => reject(req.error);
-    });
-  }
-  async function putTrack(track) {
-    const owned = Account.withOwner(track, track.ownerId || ownerId);
-    const database = await db();
-    return new Promise((resolve, reject) => {
-      const req = database.transaction(STORE, "readwrite").objectStore(STORE).put(owned);
-      req.onsuccess = () => resolve(owned);
-      req.onerror = () => reject(req.error);
-    });
-  }
+  const allTracks=library.read, putTrack=library.put;
 
   function barHtml() {
     return `<section id="ywcBar" class="ywc-bar" aria-label="角色音樂陪伴">
@@ -81,7 +55,7 @@
         <label><input type="checkbox" data-ywc-setting="proactive" ${settings.proactive ? "checked" : ""}><span>主動點歌</span></label>
         <label><input type="checkbox" data-ywc-setting="quiet" ${settings.quiet ? "checked" : ""}><span>安靜模式</span></label>
       </div>
-      <p class="ywc-status">${settings.quiet ? "安靜模式開啟：只播放音樂，角色不發言。" : "角色會依人設推薦音樂，也能聊聊歌曲與你匯入的歌詞。"}</p>
+      <p class="ywc-status"></p>
     </section>`;
   }
   function inject() {
@@ -96,6 +70,7 @@
       wireBar(bar);
     }
     syncSettingsUI();
+    updateButtons();
   }
   function changeSetting(input) {
     const key = input.dataset?.ywcSetting;
@@ -103,6 +78,7 @@
     settings = Core.companionSettings({ ...settings, [key]: input.checked });
     saveSettings();
     syncSettingsUI();
+    reconsider();
     toast(key === "quiet"
       ? (settings.quiet ? "安靜模式已開啟，角色不會再主動發言" : "安靜模式已關閉")
       : (settings.proactive ? "主動點歌已開啟" : "主動點歌已關閉，仍可手動請 TA 推薦"));
@@ -127,19 +103,20 @@
     if (proactive) proactive.checked = settings.proactive;
     if (quiet) quiet.checked = settings.quiet;
     const status = $(".ywc-status", bar);
-    if (status) status.textContent = settings.quiet
-      ? "安靜模式開啟：只播放音樂，角色不發言。"
-      : "角色會依人設推薦音樂，也能聊聊歌曲與你匯入的歌詞。";
+    const text = settings.quiet
+      ? "安靜模式已開啟，只播放音樂。"
+      : settings.proactive ? "播放時可主動推薦，兩次至少相隔 30 分鐘。"
+      : "點「TA 點歌」請角色推薦，或開啟主動點歌。";
+    if (status && status.textContent!==text) status.textContent=text;
   }
 
-  async function postMode(mode, track, lyricsExcerpt = "") {
-    const cid = activeChatId();
+  async function postMode(mode, track, lyricsExcerpt, cid, signal) {
     if (!cid) {
       toast("請先從角色聊天室開啟一起聽", true);
       return { ok: false };
     }
     const response = await fetch(`/api/conversations/${encodeURIComponent(cid)}/music-nudge`, {
-      method: "POST",
+      method: "POST", signal,
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         mode,
@@ -153,22 +130,58 @@
     return { ok: true, cid };
   }
 
-  let requestInFlight = false;
+  let inFlight, timer, suspended = false;
+  function permission(automatic) {
+    if (suspended || settings.quiet || !ownerId || !activeChatId() || !library.valid(library.revision)) return false;
+    return !automatic || Core.shouldNudge({
+      proactive: settings.proactive, quiet: settings.quiet,
+      playing: audioApi()?.playing, visible: !document.hidden, lastAt: settings.lastNudgeAt,
+    },Date.now());
+  }
+  function updateButtons() {
+    for (const button of document.querySelectorAll("#ywcBar [data-ywc-mode]")) button.disabled=!!inFlight;
+  }
+  function stopRequest() {
+    inFlight?.control.abort();
+    inFlight = null;
+    updateButtons();
+  }
+  function schedule() {
+    clearTimeout(timer);
+    timer=null;
+    if (inFlight || suspended || document.hidden || !ownerId || !settings.proactive || settings.quiet ||
+        !audioApi()?.playing || !activeChatId()) return;
+    const delay=Math.min(Core.NUDGE_INTERVAL_MS,Math.max(60000,settings.lastNudgeAt+Core.NUDGE_INTERVAL_MS-Date.now()));
+    timer=setTimeout(maybeNudge,delay);
+  }
+  function reconsider() {
+    if (inFlight && (!permission(inFlight.automatic) || inFlight.cid !== activeChatId())) stopRequest();
+    schedule();
+  }
   async function request(mode, automatic = false) {
-    if (settings.quiet) {
-      if (!automatic) toast("安靜模式開啟中；關閉後角色才會發言");
-      return false;
-    }
-    if (requestInFlight) {
+    if (inFlight) {
       if (!automatic) toast("TA 正在回覆，請稍候");
       return false;
     }
-    const api = audioApi();
-    if (!api) return false;
-    let track = api.current;
+    const api=audioApi();
+    if (!api || !permission(automatic)) {
+      if (!automatic) toast(settings.quiet ? "安靜模式開啟中；關閉後角色才會發言" : "請先從角色聊天室開啟一起聽",true);
+      return false;
+    }
+    // Reserve the turn before any asynchronous lookup. Never send a result
+    // to a different role, even if the conversation changes while we wait.
+    const revision=library.revision, cid=activeChatId(), control=new AbortController();
+    const job={automatic,cid,control};
+    inFlight=job;
+    const current=()=>job===inFlight && !control.signal.aborted && library.valid(revision) &&
+      cid===activeChatId() && permission(automatic);
+    updateButtons();
+    schedule();
+    let track=api.current;
     try {
       if (mode === "recommend") {
         const tracks = await allTracks();
+        if (!current()) return false;
         track = Core.pickRecommendation(tracks, history, track?.id, Date.now());
         if (!track) {
           if (!automatic) toast("歌單裡還沒有可推薦的其他歌曲，請先匯入音樂", true);
@@ -188,11 +201,17 @@
           return false;
         }
       }
-      const requestOwner = ownerId;
-      requestInFlight = true;
-      document.querySelectorAll("#ywcBar [data-ywc-mode]").forEach(button => { button.disabled = true; });
-      const posted = await postMode(mode, track, excerpt);
-      if (!posted.ok || requestOwner !== ownerId) return false;
+      if (!current()) return false;
+      if (automatic) {
+        // Fail closed on an offline, malformed or late permission response.
+        const timeout=setTimeout(()=>control.abort(),6000);
+        try {
+          const response=await fetch("/api/autonomy/pause",{signal:control.signal,cache:"no-store"});
+          if (!response.ok || (await response.json())?.paused!==false || !current()) return false;
+        } finally { clearTimeout(timeout); }
+      }
+      const posted=await postMode(mode,track,excerpt,cid,control.signal);
+      if (!posted.ok || !current()) return false;
       if (mode === "recommend") {
         pending.push({ name: track.name, artist: track.artist || "", at: Date.now() });
         pending = pending.slice(-50);
@@ -205,29 +224,20 @@
       }
       return true;
     } catch (error) {
-      if (!automatic) toast(error.message || "操作失敗", true);
+      if (!automatic && current()) toast(error.message || "操作失敗", true);
       return false;
     } finally {
-      requestInFlight = false;
-      document.querySelectorAll("#ywcBar [data-ywc-mode]").forEach(button => { button.disabled = false; });
+      if (job===inFlight) {
+        inFlight=null;
+        updateButtons();
+        schedule();
+      }
     }
   }
 
   async function maybeNudge() {
-    const api = audioApi();
-    if (!api || !activeChatId() || requestInFlight) return false;
-    const allowed = Core.shouldNudge({
-      proactive: settings.proactive,
-      quiet: settings.quiet,
-      playing: api.playing,
-      visible: document.visibilityState === "visible",
-      lastAt: settings.lastNudgeAt,
-    }, Date.now());
-    if (!allowed) return false;
-    // 一鍵暫停所有自主活動中（os/Proactive.html）：TA 不自己點歌；你按「請 TA 推薦」照常
-    const paused = await fetch("/api/autonomy/pause").then(r => (r.ok ? r.json() : null)).then(j => !!(j && j.paused), () => false);
-    if (paused) return false;
-    return request("recommend", true);
+    if (!permission(true)) { schedule(); return false; }
+    return request("recommend",true);
   }
 
   /* 只有 audio.play() 真正成功才會收到這個事件。 */
@@ -269,6 +279,7 @@
     const audio = audioApi()?.audioEl;
     if (!audio || audio.__ywcListeningBound) return;
     audio.__ywcListeningBound = true;
+    for (const event of ['play','pause','ended']) audio.addEventListener(event,reconsider);
     audio.addEventListener("play", () => {
       const current = audioApi()?.current;
       listenState = current ? { id: String(current.id), time: audio.currentTime } : null;
@@ -292,7 +303,7 @@
     audio.addEventListener("pause", () => { listenState = null; flushListening(); });
     audio.addEventListener("ended", () => { listenState = null; flushListening(); });
   }
-  window.addEventListener("pagehide", flushListening);
+
 
   const SOURCE_NAMES = {
     local: "本機音檔", netease: "網易雲分享", qq: "QQ 音樂分享",
@@ -348,8 +359,10 @@
   async function replay(id) {
     const item = history.slice().reverse().find(entry => String(entry.id) === String(id));
     if (!item) return;
+    const revision = library.revision;
     try {
       const tracks = await allTracks();
+      if (!library.valid(revision)) return;
       let track = tracks.find(entry => String(entry.id) === String(id)) || tracks.find(entry => Core.sameSong(entry, item));
       if (!track) {
         track = {
@@ -357,12 +370,14 @@
           source: "recommend", lyricsText: "", createdAt: Date.now(),
         };
         await putTrack(track);
+        if (!library.valid(revision)) return;
       }
       await audioApi()?.refreshTracks?.();
+      if (!library.valid(revision)) return;
       closeHistory();
       await audioApi()?.playTrack?.(track.id);
     } catch (error) {
-      toast(error.message || "無法播放這首歌", true);
+      if (library.valid(revision)) toast(error.message || "無法播放這首歌", true);
     }
   }
 
@@ -379,6 +394,8 @@
   });
 
   function activateAccount(id) {
+    stopRequest();
+    suspended=false;
     flushListening();
     ownerId = Account.activate(id);
     settings = Core.companionSettings(Account.read(SETTINGS_KEY, {}));
@@ -390,24 +407,28 @@
     unsavedMs = 0;
     closeHistory();
     inject();
+    schedule();
   }
   document.addEventListener("yowen:authenticated", event => activateAccount(event.detail?.id));
   document.addEventListener("yowen:logout", () => activateAccount(""));
 
-  let observerQueued = false;
-  const observer = new MutationObserver(() => {
-    if (observerQueued) return;
-    observerQueued = true;
-    setTimeout(() => {
-      observerQueued = false;
-      inject();
-      bindListening();
-    }, 100);
-  });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
+  // The player owns its subtree and announces replacement synchronously.
+  // Observing the entire shell used to turn our own label writes into a loop.
+  document.addEventListener("yw:audio-render",inject);
+  document.addEventListener("visibilitychange",reconsider);
+  for (const event of ["hashchange","wos:chat-route","popstate"]) window.addEventListener(event,reconsider);
+  function suspend() {
+    suspended=true;
+    stopRequest();
+    schedule();
+    flushListening();
+  }
+  window.addEventListener("pagehide",suspend);
+  window.addEventListener("pageshow",()=>{ suspended=false; reconsider(); });
+  for (const event of ["yw:writer-paused","yw:owner-leaving"]) document.addEventListener(event,suspend);
   inject();
   bindListening();
-  setInterval(maybeNudge, 60000);
+  schedule();
 
   /* 測試與同頁模組用的唯讀快照；不取代既有播放器 API。 */
   window.__ywMusicCompanion = {

@@ -8,59 +8,18 @@
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const Account = window.YWMusicAccount;
   if (!Account) return;
-  const LS = "yw_audio_v1", DB_NAME = "yw_music_db", STORE = "tracks";
+  const LS = "yw_audio_v1";
   let ownerId = Account.id;
   const defaultSettings = () => ({ currentId:null, volume:.85, repeat:"list", mini:false, lastChatId:"" });
   let settings = Object.assign(defaultSettings(), Account.read(LS, {}));
-  function persist() { Account.write(LS, settings); }
+  function persist() { Account.write(LS, settings, ownerId); }
   let toastTimer;
   function toast(text, err=false) { $(".ywa-toast")?.remove(); const el=document.createElement("div"); el.className="ywa-toast"+(err?" err":""); el.textContent=text; document.body.appendChild(el); clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.remove(),2800); }
   const fmt = sec => `${Math.floor((sec||0)/60)}:${String(Math.floor((sec||0)%60)).padStart(2,"0")}`;
 
   /* ---------- IndexedDB：音檔與歌詞保存在這台裝置，按帳號隔離 ---------- */
-  let dbPromise;
-  function db() {
-    if (!dbPromise) dbPromise = new Promise((resolve,reject) => {
-      const req=indexedDB.open(DB_NAME,1);
-      req.onupgradeneeded=()=>req.result.createObjectStore(STORE,{keyPath:"id"});
-      req.onsuccess=()=>resolve(req.result); req.onerror=()=>reject(req.error);
-    });
-    return dbPromise;
-  }
-  async function idbAll() { const d=await db(); return new Promise((res,rej)=>{const r=d.transaction(STORE).objectStore(STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error);}); }
-  async function idbPut(t) { const owned=Account.withOwner(t,t.ownerId||ownerId);const d=await db();return new Promise((res,rej)=>{const r=d.transaction(STORE,"readwrite").objectStore(STORE).put(owned);r.onsuccess=()=>res(owned);r.onerror=()=>rej(r.error);}); }
-  async function idbDel(id) { const d=await db(); return new Promise((res,rej)=>{const r=d.transaction(STORE,"readwrite").objectStore(STORE).delete(id);r.onsuccess=()=>res();r.onerror=()=>rej(r.error);}); }
-  let trackMigration=null;
-  async function migrateLegacyTracks(){
-    if(trackMigration)return trackMigration;
-    const claimedBy=Account.trackMigrationOwner();
-    const cloud=Account.cloudTrackMigration();
-    if(!claimedBy&&!cloud)return;
-    trackMigration=(async()=>{
-      const all=await idbAll();
-      const idMap={};
-      for(const original of [...all]){
-        let track=original;
-        if(!track.ownerId&&claimedBy){
-          track=await idbPut({...track,ownerId:claimedBy});
-          const index=all.findIndex(item=>item.id===track.id);if(index>=0)all[index]=track;
-        }
-        if(cloud&&track.ownerId===cloud.sourceOwnerId){
-          const clonedId=Account.cloudTrackId(track.id,cloud.ownerId);
-          idMap[track.id]=clonedId;
-          if(all.some(item=>item.id===clonedId))continue;
-          const clone=await idbPut({...track,id:clonedId,ownerId:cloud.ownerId,migratedFrom:{ownerId:track.ownerId,trackId:track.id}});
-          all.push(clone);
-        }
-      }
-      if(claimedBy)Account.finishTrackMigration(claimedBy);
-      if(cloud){
-        Account.finishCloudTrackMigration(cloud.ownerId,idMap);
-        if(ownerId===cloud.ownerId&&idMap[settings.currentId])settings.currentId=idMap[settings.currentId];
-      }
-    })().catch(error=>{trackMigration=null;throw error;});
-    return trackMigration;
-  }
+  const library = Account.library;
+  const idbPut = library.put, idbDel = library.remove;
 
   /* ---------- 狀態 ---------- */
   const S = { open:false, tab:"now", tracks:[], current:null, playing:false, lyrics:[], lyricIndex:-1,
@@ -71,7 +30,7 @@
   const audio = new Audio(); audio.preload="metadata"; audio.volume=settings.volume; audio.crossOrigin="anonymous";
   let objectUrl=null, cloudResolving=false;
 
-  function chatId() { const m=location.hash.match(/#\/chat\/([^/?&#]+)/); return m?decodeURIComponent(m[1]):settings.lastChatId||""; }
+  function chatId() { const m=location.hash.match(/#\/chat\/([^/?&#]+)/); try {return m?decodeURIComponent(m[1]):settings.lastChatId||"";} catch { return ""; } }
   function currentTrack() { return S.tracks.find(t=>t.id===settings.currentId)||null; }
   function sourceName(t) { return ({local:"本機音檔",netease:"網易雲分享",qq:"QQ 音樂分享",itunes:"iTunes 試聽",recommend:"TA 推薦",elevenmusic:"Eleven Music 創作",sing:"TA 唱的歌"})[t?.source]||"音樂"; }
   function parseLrc(text) {
@@ -153,7 +112,14 @@
     if(S.mini && S.current) return miniHtml();
     return "";
   }
-  function render(){const root=$("#ywAudioRoot");if(root)root.innerHTML=rootHtml();wire();renderMini();}
+  function render(){
+    const root=$("#ywAudioRoot");
+    if (!root) return;
+    root.innerHTML=rootHtml();
+    wire();
+    renderMini();
+    if (S.open && S.tab==="now") document.dispatchEvent(new Event("yw:audio-render"));
+  }
 
   function nowHtml(){const t=currentTrack();if(!t)return `<div class="ywm-page ywm-now"><div class="ywm-empty">還沒有音樂。<br>先去「歌單」匯入手機裡的音檔，或貼上網易雲／QQ 音樂分享。</div><div class="ywm-actions"><button class="ywm-btn red" data-tab="list">＋ 匯入音樂</button><button class="ywm-btn" data-voice-settings="">替 TA 挑聲音</button></div><p class="ywm-note">角色點歌、歌曲／歌詞討論、安靜模式與一起聽紀錄從第一次開啟就能使用。</p></div>`;
     return `<div class="ywm-page ywm-now"><div class="ywm-disc-wrap"><div class="ywm-disc ${S.playing?"playing":""}">${t.cover?`<img src="${esc(t.cover)}" alt="">`:""}</div></div>
@@ -246,25 +212,56 @@
   }
 
   /* ---------- 播放 ---------- */
-  async function refreshTracks(){
-    const requestedOwner=ownerId;
-    try{await migrateLegacyTracks();}catch(error){console.warn("音樂舊資料遷移未完成",error);}
-    const all=await idbAll();
-    if(requestedOwner!==ownerId)return;
-    S.tracks=(requestedOwner?all.filter(track=>Account.owns(track,requestedOwner)):[]).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
-    S.current=S.tracks.find(track=>track.id===settings.currentId)||null;
-    if(!S.current){settings.currentId=null;S.lyrics=[];S.lyricIndex=-1;}
-    if(S.mini&&!$("#ywAudioRoot")){const root=document.createElement("div");root.id="ywAudioRoot";document.body.appendChild(root);}
-    render();
+  let loadedRevision = -1, lastRead = null;
+  function refreshTracks() {
+    const revision=library.revision;
+    if (!ownerId || !library.valid(revision)) return Promise.resolve(false);
+    const pending=library.read();
+    if (lastRead?.pending===pending) return lastRead.done;
+    const entry={pending};
+    lastRead=entry;
+    entry.done=pending.then(rows=>{
+      if (lastRead!==entry || !library.valid(revision)) return false;
+      S.tracks=rows.slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+      S.current=currentTrack();
+      if (!S.current && settings.currentId) {
+        // A first cloud copy may have remapped the local id.
+        const mapped=Account.read(LS,{}).currentId;
+        S.current=S.tracks.find(t=>t.id===mapped && t.migratedFrom?.trackId===settings.currentId)||null;
+        if (S.current) settings.currentId=S.current.id;
+      }
+      if (!S.current) {settings.currentId=null;S.lyrics=[];S.lyricIndex=-1;}
+      loadedRevision=revision;
+      if(S.mini&&!$("#ywAudioRoot")){const root=document.createElement("div");root.id="ywAudioRoot";document.body.appendChild(root);}
+      render();
+      return true;
+    }).catch(error=>{
+      if (lastRead===entry && library.valid(revision)) {
+        console.warn("暫時讀不到私人曲庫",error?.name);
+        if (S.open) toast("無法讀取本機曲庫，請重新開啟再試。",true);
+      }
+      return false;
+    }).finally(()=>{ if (lastRead===entry) lastRead=null; });
+    return entry.done;
+  }
+  function initialTracks() {
+    if (!document.hidden && ownerId && loadedRevision!==library.revision) return refreshTracks();
+  }
+  function writeFailed(error) {
+    if (error?.name!=="AbortError") toast("無法更新本機曲庫，請檢查儲存空間後再試。",true);
   }
   async function toggleFavorite(id){
     const track=S.tracks.find(item=>item.id===id);if(!track)return;
-    track.favorite=!track.favorite;await idbPut(track);await refreshTracks();
-    toast(track.favorite?"已加入私人收藏":"已取消收藏");
+    const revision=library.revision;
+    const favorite=!track.favorite;
+    await idbPut({...track,favorite});
+    if (await refreshTracks() && library.valid(revision))
+      toast(favorite?"已加入私人收藏":"已取消收藏");
   }
   function clearAccountPlayback(){
     audio.pause();audio.removeAttribute("src");audio.load();
     if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
+    lastRead=null; loadedRevision=-1;
     S.current=null;S.tracks=[];S.playing=false;S.lyrics=[];S.lyricIndex=-1;S.mini=false;S.chatOpen=false;S.chatMessages=[];
   }
   async function activateAccount(id){
@@ -272,9 +269,10 @@
     if(changed){
       clearAccountPlayback();ownerId=next;settings=Object.assign(defaultSettings(),Account.read(LS,{}));
       audio.volume=settings.volume;S.listFilter="all";S.composeResultId="";S.composeStatus=null;S.composeChar=null;S.wantChar="";S.composeChoices=null;
+      S.compose={title:"",prompt:"",duration:30000,instrumental:false};S.composing=false;S.importing=false;S.mini=settings.mini;
       if(!ownerId)S.open=false;
     }
-    render();await refreshTracks();
+    render();await initialTracks();
   }
   async function resolveCloud(t){if(t.url)return t.url;if(cloudResolving)throw new Error("正在尋找試聽，請稍候");cloudResolving=true;toast("正在尋找這首歌的公開試聽…");try{const q=encodeURIComponent(`${t.name} ${t.artist||""}`);const r=await fetch(`https://itunes.apple.com/search?term=${q}&media=music&entity=song&country=TW&lang=zh_tw&limit=1`);const j=await r.json();const hit=j.results?.[0];if(!hit?.previewUrl)throw new Error("找不到公開試聽；請匯入本機音檔");t.url=hit.previewUrl;t.preview=true;t.previewName=hit.trackName||"";t.previewArtist=hit.artistName||"";t.duration=30;t.cover=hit.artworkUrl100?.replace("100x100","500x500");await idbPut(t);return t.url;}finally{cloudResolving=false;}}
   async function playTrack(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;try{settings.currentId=id;settings.lastChatId=chatId();S.current=t;S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;persist();const hasBlob=t.source==="local"||t.source==="elevenmusic"||t.source==="sing";const src=hasBlob?URL.createObjectURL(t.blob):await resolveCloud(t);if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}if(hasBlob)objectUrl=src;audio.src=src;audio.volume=settings.volume;await audio.play();S.playing=true;S.tab="now";document.dispatchEvent(new CustomEvent("yw-music-play",{detail:{id:t.id,name:t.name,artist:t.artist||"",source:t.source,at:Date.now()}}));render();}catch(e){S.playing=false;render();toast(e.message||"播放失敗",true);}}
@@ -287,13 +285,14 @@
   /* ---------- 匯入 ---------- */
   function pickFiles(){const inp=document.createElement("input");inp.type="file";inp.accept="audio/*,.lrc";inp.multiple=true;inp.onchange=()=>importFiles([...inp.files]);inp.click();}
   async function importFiles(files){const audios=files.filter(f=>f.type.startsWith("audio/")||/\.(mp3|m4a|aac|wav|ogg|flac)$/i.test(f.name));const lrcs=files.filter(f=>/\.lrc$/i.test(f.name));if(!audios.length){toast("請選擇音檔，也可以一起選 .lrc 歌詞",true);return {n:0,message:"請選擇音檔，也可以一起選 .lrc 歌詞"};}toast(`正在匯入 ${audios.length} 首…`);let n=0;
-    for(const f of audios){try{const base=f.name.replace(/\.[^.]+$/,"");let name=base,artist="本機音樂";const parts=base.split(" - ");if(parts.length>=2){artist=parts.shift().trim();name=parts.join(" - ").trim();}const lrc=lrcs.find(l=>l.name.replace(/\.lrc$/i,"")===base);const lyricsText=lrc?await lrc.text():"";await idbPut({id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,artist,source:"local",blob:f,lyricsText,createdAt:Date.now()+n});n++;}catch(e){console.warn(e);}}
+    const stamp=library.revision;
+    for(const f of audios){try{const base=f.name.replace(/\.[^.]+$/,"");let name=base,artist="本機音樂";const parts=base.split(" - ");if(parts.length>=2){artist=parts.shift().trim();name=parts.join(" - ").trim();}const lrc=lrcs.find(l=>l.name.replace(/\.lrc$/i,"")===base);const lyricsText=lrc?await lrc.text():"";if(!library.valid(stamp))return {n};await idbPut({id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name,artist,source:"local",blob:f,lyricsText,createdAt:Date.now()+n});n++;}catch(e){if(!library.valid(stamp))return {n};console.warn(e.name);}}
     await refreshTracks();const miss=audios.length-n,message=n?`已匯入 ${n} 首，音檔只保存在這台裝置`+(miss?`；${miss} 首沒有存進去（空間不夠或檔案讀不到）`:""):"沒有存進去：這台裝置的空間不夠，或檔案讀不到";toast(message,!n);return {n,message};
   }
   function parseShare(text,source){const tracks=[];String(text).split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{let name="",artist="未知歌手";let m=line.match(/分享(.+?)的(?:单曲|單曲)《([^》]+)》/)||line.match(/《([^》]+)》/);if(m){if(m[2]){artist=m[1].trim();name=m[2].trim();}else{name=m[1].trim();artist=line.split("《")[0].replace(/^分享/,"").trim()||"未知歌手";}}else if(line.includes(" - ")){const p=line.split(" - ");artist=p.shift().trim();name=p.join(" - ").trim();}else if(line.includes("-")){const p=line.split("-");artist=p.shift().trim();name=p.join("-").trim();}else if(/^https?:\/\//.test(line)){return;}else{name=line.replace(/分享.*?(单曲|單曲)/,"").trim();}if(name)tracks.push({name:name.slice(0,100),artist:artist.slice(0,80),source});});return tracks;}
-  async function importShare(){const text=$("#ywmShareText")?.value.trim();const found=parseShare(text,S.importSource);if(!found.length)return toast("沒有讀到歌曲，請貼上分享文字或「歌手 - 歌名」",true);for(let i=0;i<found.length;i++)await idbPut(Object.assign(found[i],{id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,lyricsText:"",createdAt:Date.now()+i}));S.importing=false;await refreshTracks();toast(`已匯入 ${found.length} 首歌曲資訊；播放時會尋找公開試聽`);}
+  async function importShare(){const text=$("#ywmShareText")?.value.trim();const stamp=library.revision,found=parseShare(text,S.importSource);if(!found.length)return toast("沒有讀到歌曲，請貼上分享文字或「歌手 - 歌名」",true);for(let i=0;i<found.length;i++){if(!library.valid(stamp))return;await idbPut(Object.assign(found[i],{id:"tr_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+i,lyricsText:"",createdAt:Date.now()+i}));}if(!library.valid(stamp))return;S.importing=false;await refreshTracks();toast(`已匯入 ${found.length} 首歌曲資訊；播放時會尋找公開試聽`);}
   async function editLyrics(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;const box=$("#ywmLyricEditor");box.innerHTML=`<div class="ywm-card"><div class="ywm-field"><span>「${esc(t.name)}」歌詞（支援 LRC 時間軸）</span><textarea id="ywmLrcText" placeholder="[00:01.00]第一句歌詞">${esc(t.lyricsText||"")}</textarea></div><div class="ywm-form-row"><button class="ywm-btn" data-cancel-lrc>取消</button><button class="ywm-btn red" data-save-lrc="${id}">保存歌詞</button></div></div>`;box.scrollIntoView({behavior:"smooth"});}
-  async function saveLyrics(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;t.lyricsText=$("#ywmLrcText")?.value||"";await idbPut(t);if(id===settings.currentId){S.lyrics=parseLrc(t.lyricsText);S.lyricIndex=-1;}await refreshTracks();toast("歌詞已保存");}
+  async function saveLyrics(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;const lyricsText=$("#ywmLrcText")?.value||"";await idbPut({...t,lyricsText});if(id===settings.currentId){S.lyrics=parseLrc(lyricsText);S.lyricIndex=-1;}await refreshTracks();toast("歌詞已保存");}
 
   /* ---------- 邊聽邊聊：讀寫真正的餘溫訊息 ---------- */
   function chatHtml(){return `<div class="ywm" style="background:#171717f5;z-index:2"><div class="ywm-head"><button data-chat-close>‹</button><span class="ywm-head-title">邊聽邊聊</span><span class="ywm-note" style="margin-left:auto">${esc(currentTrack()?.name||"")}</span></div><div class="ywm-body" id="ywaChatBody" style="padding:14px">${S.chatMessages.length?S.chatMessages.map(m=>`<div style="display:flex;justify-content:${m.sender==="user"?"flex-end":"flex-start"};margin:8px 0"><div style="max-width:78%;padding:9px 12px;border-radius:14px;background:${m.sender==="user"?"#ec4141":"#ffffff12"};font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(m.content)}</div></div>`).join(""):`<div class="ywm-empty">說點什麼，音樂不會中斷。</div>`}</div><form id="ywaChatForm" style="display:flex;gap:8px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#222"><input id="ywaChatInput" style="flex:1;border:1px solid #ffffff20;background:#111;color:#fff;border-radius:20px;padding:10px 15px;outline:none" placeholder="和 TA 聊聊這首歌…" autocomplete="off"><button class="ywm-btn red" type="submit">送出</button></form></div>`;}
@@ -320,10 +319,10 @@
     if(b.hasAttribute("data-chat"))return openChat();if(b.hasAttribute("data-chat-close")){S.chatOpen=false;render();return;}if(b.hasAttribute("data-share"))return shareCurrent();
     if(b.dataset.track)return playTrack(b.dataset.track);if(b.dataset.import==="local")return pickFiles();if(b.dataset.import==="netease"&&window.YWNcm){window.YWNcm.open().then(ok=>{if(ok)return;toast("連不上手機上的網易雲伺服器（ncm_web），先改用貼上分享文字",true);S.importSource="netease";S.importing=true;render();});return;}
     if(b.dataset.import){S.importSource=b.dataset.import;S.importing=true;render();return;}
-    if(b.hasAttribute("data-cancel-import")){S.importing=false;render();return;}if(b.hasAttribute("data-parse-import"))return importShare();
-    if(b.dataset.favorite)return toggleFavorite(b.dataset.favorite);
-    if(b.dataset.lyric)return editLyrics(b.dataset.lyric);if(b.dataset.del){idbDel(b.dataset.del).then(async()=>{if(settings.currentId===b.dataset.del){audio.pause();audio.removeAttribute("src");settings.currentId=null;S.current=null;persist();}await refreshTracks();});return;}
-    if(b.hasAttribute("data-cancel-lrc")){$("#ywmLyricEditor").innerHTML="";return;}if(b.dataset.saveLrc)return saveLyrics(b.dataset.saveLrc);
+    if(b.hasAttribute("data-cancel-import")){S.importing=false;render();return;}if(b.hasAttribute("data-parse-import"))return importShare().catch(writeFailed);
+    if(b.dataset.favorite)return toggleFavorite(b.dataset.favorite).catch(writeFailed);
+    if(b.dataset.lyric)return editLyrics(b.dataset.lyric);if(b.dataset.del){idbDel(b.dataset.del).then(async()=>{if(settings.currentId===b.dataset.del){audio.pause();audio.removeAttribute("src");settings.currentId=null;S.current=null;persist();}await refreshTracks();}).catch(writeFailed);return;}
+    if(b.hasAttribute("data-cancel-lrc")){$("#ywmLyricEditor").innerHTML="";return;}if(b.dataset.saveLrc)return saveLyrics(b.dataset.saveLrc).catch(writeFailed);
     if(b.dataset.musicExample!=null){syncComposeForm();const x=MUSIC_EXAMPLES[+b.dataset.musicExample];S.compose={...S.compose,title:x.title,prompt:x.prompt,instrumental:x.instrumental};S.composeStatus=null;render();return;}
     if(b.hasAttribute("data-compose-music"))return composeMusic();if(b.dataset.playGenerated)return playTrack(b.dataset.playGenerated);
     if(b.hasAttribute("data-sing-new")){
@@ -383,7 +382,7 @@
   (function(){ try{ if(!window.__ywCallAud)window.__ywCallAud=new Audio(); }catch{} })();
 
   /* ---------- 聊天室入口與通話聲波（通話畫面只加聲波：設定都在「我的 → 通知與聲音 → 聲音與通話」） ---------- */
-  function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;settings.lastChatId=decodeURIComponent(cid[1]);persist();const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
+  function ensureChatButton(){const cid=location.hash.match(/#\/chat\/([^/?&#]+)/);if(!cid)return;const id=chatId();if(!id)return;if(id!==settings.lastChatId){settings.lastChatId=id;persist();}const composer=$(".composer.glass")||$(".composer");if(!composer||$(".ywa-chat-btn",composer))return;const b=document.createElement("button");b.type="button";b.className="ywa-chat-btn";b.title="一起聽";b.textContent="🎧";b.onclick=()=>open("now");const plus=$(".cbtn.plus",composer);composer.insertBefore(b,plus||composer.firstChild);}
   function ensureCallViz(){const call=$(".call");if(!call||$(".ywa-callviz",call))return;const top=$(".top",call);if(!top)return;const box=document.createElement("div");box.className="ywa-callviz";box.innerHTML=`<canvas width="600" height="80" role="img" aria-label="聲波"></canvas>`;top.appendChild(box);}
   /* 通話中的語音辨識不再顯示狀態文字（聆聽、收到語音、暫時性的錯誤都不打擾）；
      真的需要使用者處理的失敗由 yw-call-monitor.js 說一次並切到打字。這裡只記住最近的狀態給除錯用。 */
@@ -405,7 +404,41 @@
   document.addEventListener("yowen:authenticated",event=>activateAccount(event.detail?.id).catch(error=>toast(error.message,true)));
   document.addEventListener("yowen:logout",()=>activateAccount("").catch(()=>{}));
 
-  let queued=false;const observer=new MutationObserver(()=>{if(queued)return;queued=true;setTimeout(()=>{queued=false;ensureChatButton();ensureCallViz();},250);});observer.observe(document.documentElement,{childList:true,subtree:true});
-  document.addEventListener("DOMContentLoaded",()=>setTimeout(()=>{refreshTracks();ensureChatButton();ensureCallViz();},600),{once:true});
-  setTimeout(refreshTracks,500);
+  // Watch the composer/call only for the lifetime of that route. Streamed
+  // text can change many times per frame, so keep already-mounted nodes.
+  let route, target, attached;
+  function mountControls() {
+    if (document.hidden || !route || attached?.isConnected) return;
+    if (route==="chat") {
+      ensureChatButton();
+      attached=$(".composer .ywa-chat-btn");
+    } else {
+      ensureCallViz();
+      attached=$(".call .ywa-callviz");
+    }
+  }
+  const observer=new MutationObserver(mountControls);
+  function detachControls() {
+    observer.disconnect();
+    route=target=attached=null;
+  }
+  function followRoute() {
+    detachControls();
+    if (document.hidden || !document.body) return;
+    route=/^#\/(chat|call)\/[^/?&#]+/.exec(location.hash)?.[1];
+    if (!route) return;
+    target=document.getElementById("root") || document.body;
+    observer.observe(target,{childList:true,subtree:true});
+    mountControls();
+  }
+  for (const name of ["hashchange","popstate","wos:call-route","wos:chat-route","pageshow"])
+    window.addEventListener(name,followRoute);
+  window.addEventListener("pagehide",detachControls);
+  document.addEventListener("visibilitychange",()=>{followRoute();initialTracks();});
+  function start() {
+    followRoute();
+    setTimeout(initialTracks,500);
+  }
+  if (document.readyState==="loading") document.addEventListener("DOMContentLoaded",start,{once:true});
+  else start();
 })();

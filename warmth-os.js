@@ -4353,7 +4353,14 @@
   // pushState / replaceState 不會觸發 hashchange。只有通話路由改變
   // 才喚醒浮窗（事件不帶網址、通話編號或逐字稿）。
   let hadCallRoute = CALL_RE.test(location.hash) ? location.hash : "";
+  const chatRoute = () => /^#\/chat\/[^/?#]+/.test(location.hash) ? location.hash : "";
+  let hadChatRoute = chatRoute();
   function onRoute() {
+    const chat = chatRoute();
+    if (chat !== hadChatRoute) {
+      hadChatRoute = chat;
+      window.dispatchEvent(new Event("wos:chat-route"));
+    }
     const route = CALL_RE.test(location.hash) ? location.hash : "";
     if (route !== hadCallRoute) {
       hadCallRoute = route;

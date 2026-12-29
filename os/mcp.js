@@ -152,7 +152,7 @@
     } catch (_) { return true; }
   }
   var sseModule;
-  function abortPending() { if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
+  function abortPending() { resetHealth();if(sseModule)sseModule.disconnectAll();requests.forEach(function(c){c.abort();}); requests.clear(); }
   function stop(on) {
     if(initialOwner!==owner())throw Error('帳號已切換');
     permissionsChanged();
@@ -163,6 +163,7 @@
     return true;
   }
   if (window.addEventListener) window.addEventListener('storage',function(e){
+    if(!e.key||e.key.endsWith('yowen_supabase_auth_v1')||e.key.endsWith('yowen_session'))resetHealth();
     if(!e.key||[SK,PK,RK,CHK,MEMK,stopKey,'yowen_supabase_auth_v1','yowen_session'].some(k=>e.key.endsWith(k)))permissionsChanged();
     if(!e.key || (e.key.endsWith(stopKey) && (e.newValue==='1' || stopped())) ||
         ((e.key.endsWith('yowen_supabase_auth_v1') || e.key.endsWith('yowen_session')) && stopped()))abortPending();
@@ -243,16 +244,54 @@
     if (!srv || !srv.url || srv.authType !== 'warmth' || srv.via !== 'direct' || srv.transport !== 'http') return '';
     return readerIds.find(function (id) { return srv.url === readerURL(id); }) || '';
   }
-  var readyP = null;
+  // Health GET only. Never replay or merge a tool invocation. A failed check
+  // can recover on the next use, without a polling timer or retaining a JWT.
+  let health = null;
+  function resetHealth() {
+    const current = health;
+    health = null;
+    current?.control?.abort();
+  }
+  for (const name of ['offline','pagehide']) window.addEventListener?.(name,resetHealth);
+  for (const name of ['yw:owner-leaving','yw:writer-paused','yowen:logout'])
+    window.document?.addEventListener?.(name,resetHealth);
+  function relayHealth() {
+    if (window.navigator?.onLine===false) return false;
+    return health?.ok ?? null;
+  }
   function ready(force) {
-    if (readyP && !force) return readyP;
-    var f = fn();
-    if (!f) return (readyP = Promise.resolve({ ok: false, why: 'noconf', msg: '這個網站還沒設定 Supabase，連不了外部服務' }));
-    readyP = fetch(f.url, { headers: f.key ? { apikey: f.key, Authorization: 'Bearer ' + (token() || f.key) } : {} })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { return j && j.ok ? { ok: true, v: j.v } : { ok: false, why: 'nofn', msg: '「mcp」小函式還沒部署，連不了 MCP Server' }; })
-      .catch(function () { return { ok: false, why: 'net', msg: '連不到轉送函式，等一下再試' }; });
-    return readyP;
+    const f=fn();
+    if (!f) {
+      resetHealth();
+      return Promise.resolve({ok:false,why:'noconf',msg:'這個網站還沒設定 Supabase，連不了外部服務'});
+    }
+    const network={ok:false,why:'net',msg:'連不到轉送函式，等一下再試'};
+    if (stopped() || window.navigator?.onLine===false) {
+      resetHealth();
+      return Promise.resolve(network);
+    }
+    if (health && health.url!==f.url) resetHealth();
+    if (health && (health.pending || (!force && health.until>Date.now()))) return health.promise;
+    const control=window.AbortController ? new AbortController() : null;
+    const entry={url:f.url,control,pending:true,ok:relayHealth()};
+    health=entry;
+    const headers=f.key ? {apikey:f.key,Authorization:'Bearer '+(token() || f.key)} : {};
+    entry.promise=exchange(f.url,{headers,redirect:'error',cache:'no-store'},{signal:control?.signal,ms:5500},
+      r=>r.ok ? r.json() : null)
+      .then(j=>j?.ok ? {ok:true,v:j.v} : {ok:false,why:'nofn',msg:'「mcp」小函式還沒部署，連不了 MCP Server'})
+      .catch(()=>network)
+      .then(result=>{
+        if (health!==entry || stopped() || fn()?.url!==entry.url) {
+          if (health===entry) resetHealth();
+          return network;
+        }
+        entry.control=null;
+        entry.pending=false;
+        entry.ok=result.ok;
+        entry.until=Date.now()+(result.ok ? 180000 : 15000);
+        return result;
+      });
+    return entry.promise;
   }
 
   // The quick connector is deliberately separate from manually configured DiDi servers.
@@ -1566,7 +1605,7 @@
     didi, baidu, queryProfile,
     scheduleSlot: scheduleSlot,
     PERMS: PERMS, ALWAYS: ALWAYS, STATES: ST, PROTO: PROTO,
-    ready: ready, relay: fn, credentialError: credentialError, readerURL: readerURL, readerId: readerId,
+    ready: ready, relayHealth, relay: fn, credentialError: credentialError, readerURL: readerURL, readerId: readerId,
     connect: connect, list: list, pages: pages, call: call, run: run, rpc: rpc, callVia: callVia, direct: directRpc,
     exportPublicServers, importPublicServers, needsVault, watchServer,
     servers: servers, server: server, putServer: putServer, saveSecure:saveSecure, delServer: delServer, tools: tools,
