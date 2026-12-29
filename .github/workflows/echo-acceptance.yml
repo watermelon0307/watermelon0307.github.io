@@ -1,0 +1,40 @@
+# Manual, fixed scope. No custom SQL, branch, user, host or concurrency inputs.
+name: ECHO 正式環境限量驗收
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 使用隔離資料執行 1、2、4 組交易，測試後一律回滾
+        required: true
+        type: choice
+        options: [rollback-only]
+permissions:
+  contents: read
+concurrency:
+  group: backend-deploy
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main' && github.repository == 'watermelon0307/watermelon0307.github.io' && inputs.mode == 'rollback-only'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 檢查環境及加密互通
+        run: |
+          psql --version
+          node --version
+          node tools/echo-test/protocol.test.mjs
+      - name: 隔離交易與延遲驗收
+        env:
+          ECHO_CHECK_SITE: production
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -o pipefail
+          node tools/echo-test/transactional.mjs | tee -a "$GITHUB_STEP_SUMMARY"
