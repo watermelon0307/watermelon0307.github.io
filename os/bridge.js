@@ -1042,6 +1042,9 @@
   // ---------- 換畫面：交給外殼做轉場 ----------
   var DIR = location.pathname.replace(/[^/]*$/, '');
   function topRect(el) {
+    // Only the classic Home zoom uses this rectangle. Do not force both
+    // frame layouts just to discard it on a fade, slide or direct switch.
+    if (host?.needsLaunchRect===false) return null;
     var r = el.getBoundingClientRect(), f = { left: 0, top: 0 };
     if (!r.width || !r.height) return null;   // 從搜尋結果代點的列本身是藏著的：沒有位置可以放大，用一般轉場
     try { if (window.frameElement) f = window.frameElement.getBoundingClientRect(); } catch (e) {}

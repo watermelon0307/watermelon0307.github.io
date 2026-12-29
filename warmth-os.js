@@ -1228,15 +1228,19 @@
       try { animation.finish(); } catch { animation.cancel(); }
     }
   }
-  function frames(el, kf, dur, easing, final, syncStart = false) {
+  function frames(el, kf, dur, easing, final, start) {
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
-      const a = el.animate(kf, { duration: dur * (window.WarmthFluid?.policy.speed || 1), easing, fill: "backwards" });
+      const duration=dur * (window.WarmthFluid?.policy.speed || 1);
+      const a = el.animate(kf, { duration, easing, fill: "backwards" });
       // For an already rendered window, begin fading on this document's
       // timeline without waiting for the first compositor acknowledgement.
-      if (syncStart && document.timeline?.currentTime != null && a.timeline === document.timeline) {
-        try { a.startTime = performance.now(); } catch { /* keep the default pending start */ }
+      if (start != null && document.timeline?.currentTime != null && a.timeline === document.timeline) {
+        // Loading a cached app can consume the first frame. Count that work
+        // in the fade without skipping the opening when a device is busy.
+        const now=performance.now(), phase=duration * .18;
+        try { a.startTime=Math.max(start,now-phase); } catch { /* keep the default pending start */ }
       }
       if (busy) transitions.add(a);
       const release = () => { transitions.delete(a); };
@@ -3107,14 +3111,14 @@
   // 自動模式在載入時同步做淡入。首次進入仍有一道光，舊視窗直接接回原位置。
   const resumeEase = "cubic-bezier(.2,0,0,1)";
   const fadeDuration = 155;
-  async function fadeWindow(w, target, accent = false) {
+  async function fadeWindow(w, target, accent = false, start) {
     if (target) resetWin(target);
     showWin(target || w);
     const dur = target && autoTransition() ? 110 : fadeDuration;
     const fx = accent ? slashFx("", 1, dur, true) : null;
     try {
       await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-        dur, !target && autoTransition() ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, true);
+        dur, !target && autoTransition() ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now());
     } finally { fx?.remove(); }
   }
 
@@ -3141,9 +3145,10 @@
     w.el.classList.add("wos-entering");
     markTop(); relabel(); pushHistory();
     try {
+      const since=reused ? start : undefined;
       if (transOff() || reduced()) showWin(w);
-      else if (lightMotion()) await fadeWindow(w);
-      else if (autoTransition()) await fadeWindow(w, null, !reused);
+      else if (lightMotion()) await fadeWindow(w,null,false,since);
+      else if (autoTransition()) await fadeWindow(w,null,!reused,since);
       else if (slashOn()) await veilTransition(w);
       // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
       // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
@@ -4850,6 +4855,7 @@
     get liveWallActive() { return html.classList.contains("wos-livewall"); },
     /** 主畫面載好了沒（公告等它好了才跳） */
     get homeReady() { return !!(wins[0] && wins[0].ready); },
+    get needsLaunchRect() { return topW()===wins[0] && transMode()==="classic" && !reduced() && !lightMotion(); },
     setLiveWall(on) {
       try { localStorage.setItem(LIVE_KEY, on ? "on" : "off"); } catch { /* 略過 */ }
       if (!booted) return;
