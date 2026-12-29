@@ -99,6 +99,21 @@
       leave();
     }
   });
+  // Limit the complete read. A local fetch adapter may deliver the headers
+  // and then ignore cancellation while its body is still pending.
+  async function readJSON(url,ctrl,ms) {
+    try {
+      var response=fetch(url,{signal:ctrl.signal,cache:'no-store'}).then(function (r) {
+        if (ctrl.signal.aborted)throw cancelled();
+        if (!r.ok)throw Error('語音服務暫時無法確認');
+        return r.json();
+      });
+      return await waitFor(response,ctrl.signal,ms,cancelled);
+    } catch (err) {
+      ctrl.abort();
+      throw err;
+    }
+  }
   function check(force) {
     if (checking) return checking.promise;
     if (!force && avail && Date.now()-availAt<60000) return Promise.resolve(avail);
@@ -106,17 +121,13 @@
     checking=task;
     task.promise=Promise.resolve().then(function () {
       if (task.ctrl.signal.aborted) throw cancelled();
-      return waitFor(fetch('/api/stt',{signal:task.ctrl.signal,cache:'no-store'}),task.ctrl.signal,8000,cancelled);
-    }).then(function (r) {
-      if (!r.ok) throw Error('語音服務暫時無法確認');
-      return r.json();
+      return readJSON('/api/stt',task.ctrl,8000);
     }).then(function (j) {
       if (task!==checking || !j) return empty;
       avail={elevenlabs:!!j.elevenlabs,openai:!!j.openai};
       availAt=Date.now();
       return avail;
     }).catch(function () {
-      task.ctrl.abort();
       return task===checking && avail || empty;
     }).finally(function () {
       if (checking===task) checking=null;
@@ -447,7 +458,16 @@
           return fixText(j.text);
         });
       });
-      return await waitFor(request,ctrl.signal);
+      // Continuous calls and legacy voice messages have no outer deadline.
+      // Bound each attempt, including the body, without replaying audio.
+      // Leave extra upload time for long recordings and imported files.
+      var longClip=secs>30 || (!secs && blob.size>128*1024);
+      return await waitFor(request,ctrl.signal,longClip?120000:30000,function () {
+        return new DOMException('語音辨識逾時','TimeoutError');
+      });
+    } catch (err) {
+      if (err?.name==='TimeoutError')ctrl.abort();
+      throw err;
     } finally {
       release();
       if (signal)signal.removeEventListener('abort',abort);
@@ -1154,7 +1174,6 @@
     var item=HC.get(key);
     if (!item)return;
     HC.delete(key);
-    clearTimeout(item.timer);
     if(item.ctrl)item.ctrl.abort();
   }
   function hintsFor(id, extra, room) {
@@ -1182,15 +1201,12 @@
       // Even a late response from the same character must match the room's
       // current permissions and generation. Never serve stale hints on error.
       (async function () {
-        entry.timer=setTimeout(function () { ctrl.abort(); },4000);
         try {
-          var r=await fetch(path,{signal:ctrl.signal,cache:'no-store'});
-          var j=r.ok ? await r.json() : null;
+          var j=await readJSON(path,ctrl,4000);
           if(valid() && HC.get(key)===entry && !ctrl.signal.aborted && fresh(entry) && Array.isArray(j?.hints))
             entry.list=j.hints.filter(function (s) {return typeof s==='string' && s.length<=24;}).slice(0,12);
         }catch (er) { /* 無提示仍可正常聽寫 */ }
         finally {
-          clearTimeout(entry.timer);
           entry.ctrl=null;
           if(!entry.list)entry.until=Date.now()+1500;
         }

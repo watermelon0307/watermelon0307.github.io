@@ -16,7 +16,7 @@ try {
     const tick=window.setTimeout.bind(window),cancel=window.clearTimeout.bind(window),waiting=p.waiting=new Map();
     p.tick=()=>new Promise(ok=>tick(ok,0));
     window.setTimeout=(fn,ms,...args)=>{
-      if (![12000,20000,6500,8000,2500,600000,4500].includes(ms))return tick(fn,ms,...args);
+      if (![4000,30000,120000,12000,20000,6500,8000,2500,600000,4500].includes(ms))return tick(fn,ms,...args);
       const id=tick(()=>{},700000);
       waiting.set(id,{ms,fn});
       return id;
@@ -171,6 +171,117 @@ try {
   assert.deepEqual(partial,['network',['明天去圖書館'],true]);
   await clear();
   ok('下一段斷線時前面的文字與錄音仍可用，不重複送出');
+
+  const gaps=await step(async()=>{
+    const p=probe,s=YWSTT,original=window.fetch;
+    const tasks=[],observed={};
+    // Deliver only the headers. A stalled local adapter need not honor abort.
+    window.fetch=async(url,init)=>{
+      const method=init.method||'GET';
+      const task={signal:init.signal,method};
+      tasks.push(task);
+      return {ok:true,status:200,json:()=>new Promise(resolve=>{task.send=resolve;}),
+        text:()=>new Promise(resolve=>{task.send=data=>resolve(JSON.stringify(data));})};
+    };
+    const fired=async ms=>{
+      await p.tick();
+      if([...p.waiting.values()].some(t=>t.ms===ms))p.advance(ms);
+      await p.tick();
+    };
+    const status=async reason=>{
+      p.leave();
+      let settled=false;
+      const before=s.check(true);
+      const duplicate=s.check();
+      before.then(()=>{settled=true;});
+      await p.tick();
+      const task=tasks.at(-1);
+      if(reason==='leave') { p.leave();await p.tick(); }
+      else await fired(8000);
+      observed[reason]=[before===duplicate,!!task.send,settled,task.signal.aborted,s.configured];
+      task.send({elevenlabs:true});
+      await before;
+      observed[reason].push(s.configured);
+    };
+    await status('timeout');
+    await status('leave');
+    const realNow=Date.now,begin=realNow();
+    try {
+      window.YWVecMemApp={db:{raw:{listRevision:1,asrRevision:1}}};
+      const start=tasks.length,read=s.hints('role',null,'channel');
+      read();
+      await fired(4000);
+      const stale=tasks.at(-1);
+      observed.hints=[tasks.length-start,stale.signal.aborted,read()];
+      Date.now=()=>begin+8000;
+      read();read();
+      await p.tick();
+      observed.hints.push(tasks.length-start);
+      if(stale!==tasks.at(-1))tasks.at(-1).send({hints:['新提示']});
+      stale.send({hints:['過期提示']});
+      await p.tick();
+      observed.hints.push(read());
+    } finally { Date.now=realNow; p.leave(); delete window.YWVecMemApp; }
+    const clip=new Blob([new Uint8Array(32200)],{type:'audio/wav'});
+    const start=tasks.length;
+    let state='waiting';
+    const tx=s.transcribe(clip).then(()=>{state='ok';},e=>{state=e.name;});
+    await fired(30000);
+    const post=tasks.at(-1);
+    observed.upload=[post.method,!!post.send,state,post.signal.aborted,tasks.length-start];
+    post.send({text:'過期的文字'});
+    await tx;
+    observed.upload.push(state);
+    window.fetch=original;
+    observed.healthy=(await s.check()).elevenlabs;
+    return observed;
+  });
+  assert.deepEqual(gaps,{
+    timeout:[true,true,true,true,false,false],leave:[true,true,true,true,false,false],
+    hints:[1,true,[],2,['新提示']],upload:['POST',true,'TimeoutError',true,1,'TimeoutError'],healthy:true
+  });
+  await clear();
+  ok('收到標頭後斷線仍會解除等待，聲音服務與提示能再次查詢，錄音不重送');
+
+  const continuous=await step(async()=>{
+    const p=probe, before=p.n(), result=[], failures=[];
+    p.later=null;
+    p.plan=['hold','ok'];
+    const listen=YWSTT.listen(text=>result.push(text),null,true,{status:(s,err)=>{
+      if(s==='error')failures.push(err);
+    }});
+    await p.segment();
+    p.feed(new Float32Array(18000));
+    await p.segment();
+    p.feed(new Float32Array(18000));
+    await p.tick();
+    const started=p.n()-before;
+    p.advance(30000);
+    await p.tick();
+    listen();
+    await listen.idle();
+    p.later();await p.tick();
+    return [started,p.n()-before,p.posts[before].signal.aborted,failures,result];
+  });
+  assert.deepEqual(continuous,[1,2,true,['network'],['明天去圖書館']]);
+  await clear();
+  ok('通話第一句逾時不會卡住第二句，晚到內容不會插回或重送');
+
+  const large=await step(async()=>{
+    const p=probe,before=p.n();
+    p.later=null;p.plan=['hold'];
+    const clip=new Blob([new Uint8Array(32000*60+44)],{type:'audio/wav'});
+    const value=YWSTT.transcribe(clip).catch(e=>e.name);
+    await p.tick();
+    const waits=[...p.waiting.values()].map(t=>t.ms);
+    p.advance(120000);
+    const error=await value;
+    p.later();await p.tick();
+    return [waits,error,p.n()-before,p.posts.at(-1).signal.aborted];
+  });
+  assert.deepEqual(large,[[120000],'TimeoutError',1,true]);
+  await clear();
+  ok('較長的原音保留上傳時間，超過上限仍能停止');
 
   const mics=await step(async()=>{
     const p=probe,s=YWSTT;
