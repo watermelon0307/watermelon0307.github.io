@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1988-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1989-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",155749,"24919adc92671ff369b623cb20e8a5055d9a6d87a2cbae57f6c33e03e34f0e5e"],
+  ["os/bridge.js",157516,"484e913073ef172445701c1723dc3ccadad739116810b9fe50ebfb5c48b20482"],
   ["os/bridge.css",27936,"23a6c519a14973b580d51d222e7f70188484f13dd95e9bb6eb7921dad3884693"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1988-recore";
+const STARTUP_VERSION = "2026-12-29-v1989-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88228,"ce611b0cd651266afa361688ffbe53d992179dca8d501e5b1f0740a9c5737647"];
+const ENTRY_DOCUMENT = ["index.html",88228,"c83b74e2270133432c8145e0127f5fc845f7af3ce9ea156354bb8a9f17437831"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -936,7 +936,7 @@ const PATCH_FILES = [
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
-  ["os/bridge.js",155749,"24919adc92671ff369b623cb20e8a5055d9a6d87a2cbae57f6c33e03e34f0e5e"],
+  ["os/bridge.js",157516,"484e913073ef172445701c1723dc3ccadad739116810b9fe50ebfb5c48b20482"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",136588,"4ed3c3cdf2e1c66b22be2da7b240c18d10f8a955766f8cc2ad460f348fa80fdd"],
   ["os/adapt/chat.js",135070,"beb267aa2ac7f74695891aafdb8289cd173d5271691a7339f01d4d74d917d38f"],
@@ -1024,7 +1024,7 @@ const PATCH_FILES = [
   ["os/fluid-panel.js",37098,"988a92358c9711558c42785201587b5820f458de35ab515e21ee820c160d06b2"],
   ["os/fluid.js",21554,"20e2d9d75fd614f6275ed5cbea7ba3b808379baaf424b271c83e070e6770201c"],
   ["os/group-turns.mjs",15880,"e840f7117c449d7e8520ad498f2c7c81640aba3239018a20e9adf6eb0d8357aa"],
-  ["os/home-chat.js",11748,"26fbc048a4031c69181f75cae643fcd7d167977b6783d954d96c6904eaf69c78"],
+  ["os/home-chat.js",13350,"c0e74b1a49e5a93a59cbd5636da520403afbc96bb8d98faa73481ff0ab397495"],
   ["os/home-library.js",33754,"2b122270bf42fae157a7a4d6d614c4debbdffec2eec2b0382efa2b27991272d3"],
   ["os/home-sticky.js",25278,"39d385b7e9326bbe61acb8906c7c8050f48d9c16b2ad8dcaedacf22ce37c69dd"],
   ["os/icons.js",80664,"8afd247c1fd5b1128004cc03ae2e1c5a5daab802a8f02b7a43ab9d35b766b929"],

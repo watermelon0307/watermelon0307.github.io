@@ -209,7 +209,9 @@ async function run() {
   let l = await anims(mf);
   const idle = l.filter((a) => a.inf && a.st === 'running' && !a.vis);
   ok(idle.length === 0, '聊天室停著時，沒有「看不見卻還在跑」的循環動畫', idle);
-  ok(l.filter((a) => a.inf && a.st === 'paused' && !a.vis).length >= 3 && (await mf.evaluate(() => window.__wosRest.held())) >= 3, '藏起來的那幾個是暫停（不是被拿掉）', l.filter((a) => a.inf).map((a) => a.n + ':' + a.st));
+  // Chat may defer mounting all call and gift panels. Exercise the minimum
+  // of three paused effects below on known nodes rather than requiring extra
+  // dormant components in the production thread.
   ok(await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length === 0), '外殼的載入線在內容載好之後不再跑');
 
   // ---- 自己放一組來試：藏著 → 暫停；露出來 → 接著動 ----
@@ -218,6 +220,11 @@ async function run() {
     const root = document.querySelector('[data-wos-root]') || document.body, box = document.createElement('div');
     box.id = 'tbox'; box.style.cssText = 'position:absolute;left:10px;top:300px;z-index:99;visibility:hidden;opacity:0;transition:opacity .2s, visibility .2s';
     box.innerHTML = '<i id="tA" style="display:block;width:20px;height:20px;animation:tPulse 2s infinite"></i><i id="tP" style="display:block;width:20px;height:20px;animation:tPulse 2s infinite;animation-play-state:paused"></i><i id="tO" style="display:block;width:20px;height:20px;animation:tOnce 30s 1"></i>';
+    for(const id of ['tC','tD']) {
+      const child=box.querySelector('#tA').cloneNode();
+      child.id=id;
+      box.append(child);
+    }
     root.appendChild(box);
     const bl = document.createElement('i'); bl.id = 'tB'; bl.style.cssText = 'position:absolute;left:40px;top:300px;z-index:99;width:20px;height:20px;background:red;animation:tBlink 1.2s infinite'; root.appendChild(bl);
     const none = document.createElement('div'); none.id = 'tnone'; none.style.cssText = 'display:none'; none.innerHTML = '<i id="tN" style="display:block;animation:tPulse 2s infinite"></i>'; root.appendChild(none);
@@ -226,16 +233,30 @@ async function run() {
   l = await waitA(mf, (l) => by(l, 'tA').st === 'paused' ? l : null, 32);
   ok(!!l, '藏起來的那一層裡的循環動畫：最晚兩秒多就暫停', by(await anims(mf), 'tA'));
   l = await anims(mf);
+  ok(['tA','tC','tD'].every(id=>by(l,id).inf && !by(l,id).vis && by(l,id).st==='paused')
+    && (await mf.evaluate(()=>window.__wosRest.held()))>=3,
+    '三個作用中的循環效果都留在原節點，藏起來後全數暫停',l);
   eq(by(l, 'tO').st, 'running', '一次性的動畫不碰（就算它在藏起來的那一層裡）');
   await sleep(1800); l = await anims(mf);
   eq(by(l, 'tB').st, 'running', '自己在閃爍（動畫把透明度變 0）的不會被誤停');
   await mf.evaluate(() => { const b = document.getElementById('tbox'); b.style.visibility = 'visible'; b.style.opacity = '1'; });
   l = await waitA(mf, (l) => by(l, 'tA').st === 'running' ? l : null, 8);
   ok(!!l, '露出來：一秒內接著動', by(await anims(mf), 'tA'));
+  ok(!!l && ['tA','tC','tD'].every(id=>by(l,id).st==='running'),'同一個容器裡的效果同時恢復');
   eq(by(await anims(mf), 'tP').st, 'paused', '頁面自己暫停的那個，露出來也不會被叫醒');
   await mf.evaluate(() => { const b = document.getElementById('tbox'); b.style.visibility = 'hidden'; b.style.opacity = '0'; });
   l = await waitA(mf, (l) => by(l, 'tA').st === 'paused' ? l : null, 32);
   ok(!!l, '再藏起來：又暫停', by(await anims(mf), 'tA'));
+  // No transition, click or animation event when just the parent attribute
+  // changes. Waiting for a fallback timer would be too late.
+  await mf.evaluate(()=>{const b=document.getElementById('tbox');b.style.transition='none';});
+  await sleep(380);
+  await mf.evaluate(()=>{const b=document.getElementById('tbox');b.style.visibility='visible';b.style.opacity='1';});
+  ok(!!await waitA(mf,l=>['tA','tC','tD'].every(id=>by(l,id).st==='running'),10),
+    '直接更改父層樣式，三個效果一併恢復');
+  await mf.evaluate(()=>{document.getElementById('tbox').style.opacity='0';});
+  ok(!!await waitA(mf,l=>['tA','tC','tD'].every(id=>by(l,id).st==='paused'),10),
+    '直接更改父層透明度，三個效果一併暫停');
   // display:none 換成顯示
   await mf.evaluate(() => { document.getElementById('tnone').style.display = 'block'; });
   l = await waitA(mf, (l) => by(l, 'tN').st === 'running' ? l : null, 16);

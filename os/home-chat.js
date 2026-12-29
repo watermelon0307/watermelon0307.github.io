@@ -81,7 +81,7 @@
 
   function place() {
     if (!bub || !app) return;
-    if (!app.isConnected) { app = chatApp(); if (!app) { hide(false); return; } }
+    if (!app.isConnected) { app = chatApp(); if (!app) { hide(false); start(); return; } }
     var r = app.getBoundingClientRect(), bw = bub.offsetWidth, bh = bub.offsetHeight;
     // Dock 上方還有換頁圓點和「＋」。保留圓點向上延伸的 10px 觸控區和提示尖角。
     var dots = document.querySelector('.pgd'), pager = dots && dots.getBoundingClientRect();
@@ -95,15 +95,50 @@
   function reposition() {
     if (!raf && bub && !document.hidden) raf=requestAnimationFrame(()=>{raf=0;place();});
   }
+  // A stationary icon needs no polling while its hint is visible. Check
+  // occlusion once when the host adds a sheet, or the icon changes page.
+  var releaseHint = null;
+  function recheck() {
+    if (!bub || timer || document.hidden) return;
+    timer = setTimeout(tick, 100);
+  }
+  function listenForLayers() {
+    if (!window.MutationObserver) return null;
+    const begin = function () {
+      const layers = new MutationObserver(recheck);
+      for (const target of [document.body, document.querySelector('.hroot')]) {
+        if (target) layers.observe(target, {childList:true});
+      }
+      try {
+        const host = window.top.document;
+        for (const target of [host.body,host.documentElement,host.querySelector('.wos-layer')]) {
+          if (target) layers.observe(target, {childList:true});
+        }
+      } catch { /* 外部頁面不能讀取外殼 */ }
+      const screen = window.IntersectionObserver && new IntersectionObserver(recheck);
+      if (screen && app) screen.observe(app);
+      return () => { screen?.disconnect(); layers.disconnect(); };
+    };
+    return W.bindHost ? W.bindHost(begin) : begin();
+  }
   const watch=window.ResizeObserver ? new ResizeObserver(reposition) : null;
   window.addEventListener('resize',reposition);
   document.addEventListener('scroll',reposition,{capture:true,passive:true});
   document.addEventListener('transitionend',reposition);
-  document.addEventListener('wos:covered',()=>{if(bub) hide(false);});
+  document.addEventListener('wos:covered',stopHint);
+  document.addEventListener('wos:home-rest',recheck);
+  window.addEventListener('pagehide',stopHint);
+  window.addEventListener('pageshow',start);
   // Opening the app library covers the dock within this same iframe.
   // Pause the first-run hint without marking it as seen.
-  function pauseHint() { if (bub) { bub.hidden=true; hide(false); } }
-  for (const event of ['wos:library','wos:folder','wos:lift']) document.addEventListener(event,pauseHint);
+  function stopHint() {
+    clearTimeout(timer);
+    timer = 0;
+    if (bub) { bub.hidden=true; hide(false); }
+  }
+  for (const event of ['wos:library','wos:folder','wos:lift']) {
+    document.addEventListener(event,()=>{stopHint();start();});
+  }
   function show(a) {
     if (bub) return;
     app = a;
@@ -118,6 +153,7 @@
     requestAnimationFrame(function () { requestAnimationFrame(function () { if (bub) bub.classList.add('on'); }); });
     watch?.observe(a);
     watch?.observe(bub);
+    releaseHint = listenForLayers();
     bub.addEventListener('click', function (e) {
       var b = e.target.closest('[data-h]'); if (!b) return;
       var go = b.getAttribute('data-h') === 'go', target = app;
@@ -128,6 +164,8 @@
   function hide(done) {
     if (done) mark();
     watch?.disconnect();
+    releaseHint?.(); releaseHint = null;
+    clearTimeout(timer); timer = 0;
     cancelAnimationFrame(raf); raf = 0;
     Array.prototype.forEach.call(document.querySelectorAll('.ywhc-on'), function (a) { a.classList.remove('ywhc-on'); });
     var b = bub; bub = null; app = null;
@@ -150,18 +188,21 @@
     if (ok && !bub) show(a);
     else if (ok) reposition();
     else if (!ok && bub) hide(false);   // 被蓋住、換頁、進入編輯：先收起來，之後再出現（還沒算看過）
-    timer = setTimeout(tick, bub ? 1200 : 2000);
+    if (!bub || !releaseHint) timer = setTimeout(tick, bub ? 1200 : 2000);
   }
-  function start() { if (!timer && !seen()) timer = setTimeout(tick, 2400); }
+  function start() {
+    if (bub) { recheck(); return; }
+    if (!timer && !document.hidden && !seen() && !document.documentElement.matches('.wos-covered,.wos-parked'))
+      timer = setTimeout(tick, 2400);
+  }
   document.addEventListener('wos:uncovered',start);
   document.addEventListener('wos:shown',start);
-  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) start(); });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopHint(); else start(); });
   W.adapt('Home', function (inst) {
     if (typeof inst?.watchHomeOverlays !== 'function') { start(); return; }
     inst.watchHomeOverlays(function () {
       if (!covered(inst)) { start(); return; }
-      clearTimeout(timer); timer = 0;
-      pauseHint();
+      stopHint();
     });
   });
   window.addEventListener('storage', function (e) { if (e.key === KEY && seen() && bub) hide(false); });

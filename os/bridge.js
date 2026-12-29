@@ -481,11 +481,36 @@
       if (kfMemo.size >= 160) kfMemo.delete(kfMemo.keys().next().value);
       kfMemo.set(k, v); return v;
     }
+    // Only watch elements that can hide an infinite CSS effect, including
+    // ancestors shared by several effects. Never observe the chat subtree.
+    let observed = new Set();
+    const changes = window.MutationObserver && new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          if (record.oldValue !== record.target.getAttribute(record.attributeName)) { soon(); return; }
+        } else {
+          for (const node of record.removedNodes) if (observed.has(node)) { soon(); return; }
+        }
+      }
+    });
+    function watchLoops(nodes, running) {
+      // Stylesheets can also change through CSSOM without a DOM event.
+      // Keep a sparse fallback only while an effect needs monitoring.
+      if (!running && periodic) { clearInterval(periodic); periodic = 0; }
+      if (running && !periodic) periodic = setInterval(soon, changes ? 6000 : 1500);
+      if (changes && (observed.size !== nodes.size || [...nodes].some(n => !observed.has(n)))) {
+        changes.disconnect();
+        const opts = {childList:true, attributes:true, attributeOldValue:true,
+          attributeFilter:['class','style','hidden','open','aria-hidden','inert','data-state']};
+        for (const n of nodes) changes.observe(n, opts);
+      }
+      observed = nodes;
+    }
     function scan() {
       queued = 0;
-      if (gated() || document.hidden) return;   // 整頁看不見時 bridge.css 已經全部暫停
+      if (!visible()) return;   // 整頁看不見時 bridge.css 已經全部暫停
       var list; try { list = document.getAnimations(); } catch (e) { return; }
-      if (!list.length) { held.clear(); return; }
+      if (!list.length) { held.clear(); watchLoops(new Set(), false); return; }
       var fadeO = new Set(), fadeV = new Set(), cs = new Map(), i, a, t;
       for (i = 0; i < list.length; i++) {
         a = list[i]; t = a.effect && a.effect.target; if (!t || a.playState === 'finished' || a.playState === 'idle') continue;
@@ -502,12 +527,16 @@
         }
         return animV || style(el).visibility === 'visible';
       };
-      var keep = new Set();
+      var keep = new Set(), nodes = new Set(), running = false;
       for (i = 0; i < list.length; i++) {
         a = list[i]; if (!(a instanceof window.CSSAnimation)) continue;
         t = a.effect && a.effect.target; if (!t) continue;
         var mine = held.has(a);
-        if (!mine) { if (a.playState !== 'running') continue; var tm = a.effect.getComputedTiming(); if (tm.iterations !== Infinity) continue; }
+        if (!mine && a.effect.getComputedTiming().iterations !== Infinity) continue;
+        for (var node = t; node && node.nodeType === 1 && !nodes.has(node); node = node.parentElement)
+          nodes.add(node);
+        if (!mine && a.playState !== 'running') continue;
+        running = true;
         var vis = seen(t);
         if (!vis) { if (a.playState === 'running') { try { a.pause(); } catch (e) { continue; } } keep.add(a); }
         else if (mine && a.playState === 'paused') {
@@ -517,12 +546,15 @@
         }
       }
       held = keep;
+      watchLoops(nodes, running || (!changes && nodes.size > 0));
     }
     // getAnimations() can force a style flush. Coalesce a burst of changes and
     // run after a paint in idle time, away from the first frame of navigation.
     var last = 0, pending = 0, idle = 0, periodic = 0;
     function stopScan() {
       clearInterval(periodic);
+      changes?.disconnect();
+      observed.clear();
       clearTimeout(pending);
       if (idle) window.cancelIdleCallback?.(idle);
       periodic = pending = idle = queued = 0;
@@ -547,23 +579,26 @@
     }
     function watch() {
       if (!visible()) { stopScan(); return; }
-      if (!periodic) periodic=setInterval(soon,1500);
+
       soon();
     }
     function changed(e) {
       if (e.type==='animationstart') markMotion(e.target);
+      else if (!observed.size) return;
       // Typing into an editor doesn't change the visibility of ambient effects.
       // Newly created effects are picked up by animationstart.
       if (e.type==='keyup' && e.target?.matches?.('input,textarea,[contenteditable]')) return;
       if (e.type.startsWith('transition') && !/^(opacity|visibility|display|transform|translate|scale|content-visibility)$/.test(e.propertyName)) return;
       soon();
     }
-    ['transitionrun','transitionend','animationstart','click','pointerup','keyup'].forEach(function (ev) {
+    ['transitionrun','transitionend','animationstart','animationcancel','animationend','click','pointerup','keyup'].forEach(function (ev) {
       document.addEventListener(ev,changed,true);
     });
     ['wos:uncovered','wos:covered','visibilitychange'].forEach(ev=>document.addEventListener(ev,watch));
     ['wos:unpark','wos:park','pageshow'].forEach(ev=>window.addEventListener(ev,watch));
     window.addEventListener('pagehide',stopScan);
+    window.addEventListener('resize', soon);
+    window.addEventListener('wos:discard', stopScan);
     watch();
     window.__wosRest = { scan: scan, held: function () { return held.size; } };
   })();
