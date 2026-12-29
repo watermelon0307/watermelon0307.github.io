@@ -616,7 +616,12 @@
     paintHead(); paintBg(); bubble(C); paintReply(C); paintList(true); grow(); paintPlanCounts(C);
     list.addEventListener('scroll', onScroll, { passive: true });
     inp.addEventListener('input', function () { draft(C,inp.value); grow(); status(C, C.draft ? 'typing' : 'stop'); if (C.watcher) C.watcher.poke(); });
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) { e.preventDefault(); sendText(); } });
+    inp.addEventListener('keydown', function (e) {
+      if (e.defaultPrevented || e.key !== 'Enter' || e.shiftKey || e.isComposing || e.keyCode === 229) return;
+      if (!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) return;
+      e.preventDefault();
+      if (!e.repeat && C === S.chat && C.dom?.inp === inp && inp.isConnected) sendText();
+    });
     inp.addEventListener('focus', function () { setPanel(''); });
   }
   function grow() {

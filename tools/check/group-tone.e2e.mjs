@@ -32,6 +32,11 @@ await withAngel(async page=>{
     const t='散步 '+(++total);
     const d=f.locator('#gdraft');
     await d.fill(t);
+    if(total===1){
+      await d.dispatchEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true});
+      await f.evaluate(()=>new Promise(resolve=>requestAnimationFrame(resolve)));
+      assert.equal(await d.inputValue(),t);
+    }
     await d.press('Enter');
     await f.waitForFunction(text=>GR.S.msgs.some(m=>!m.local&&m.sender==='user'&&m.content===text),t);
   }

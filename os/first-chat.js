@@ -359,12 +359,16 @@
       else e.preventDefault();
     }
     function onKey(e) {
-      if ((e.repeat || e.isComposing) && (e.key === 'Enter' || e.key === ' ') &&
-          e.target.closest?.('.cr-send,.fc-reveal,.fc-again,.fc-start')) {
+      if (e.defaultPrevented || (e.key !== 'Enter' && e.key !== ' ')) return;
+      const input = e.target.id === 'draft';
+      if (!input && !e.target.closest?.('.cr-send,.fc-reveal,.fc-again,.fc-start,.fc-skip')) return;
+      // The lesson is read-only. A confirmation keystroke or a held
+      // shortcut must never advance the lesson or activate the next button.
+      if (e.repeat || e.isComposing || e.keyCode === 229) {
         e.preventDefault();
         return;
       }
-      if (e.key === 'Enter' && !e.repeat && !e.isComposing && e.target.id === 'draft') {
+      if (input && e.key === 'Enter') {
         e.preventDefault();
         if (busy()) reveal(); else send();
       }

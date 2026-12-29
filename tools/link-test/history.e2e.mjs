@@ -82,11 +82,40 @@ async function main(){
   await q('#lk-msgs .lk-msg[data-id="'+change.id+'"]').waitFor()
   const draft='還沒送出的私人筆記'
   await q('#lk-in').fill(draft)
+  if(mode==='search'){
+    const safe=await q('#lk-in').evaluate(el=>{
+      // Keep the touch-enabled browser for the other steps but exercise
+      // the desktop Enter shortcut here as if a fine pointer was attached.
+      const media=window.matchMedia
+      window.matchMedia=function(query){
+        return query==='(hover: hover) and (pointer: fine)'?{matches:true}:media.call(window,query)
+      }
+      try{
+        const held=new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true})
+        const consumed=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})
+        consumed.preventDefault()
+        el.dispatchEvent(held)
+        el.dispatchEvent(consumed)
+        return {blocked:held.defaultPrevented,kept:el.value}
+      }finally{window.matchMedia=media}
+    })
+    assert.deepEqual(safe,{blocked:true,kept:draft})
+  }
   await open()
   assert.equal(lookup.length,0)
   if(mode==='search'){
     await input.fill(secret)
     await waitText('沒有符合的可見訊息')
+    assert.equal(lookup.length,1)
+    const busy=await input.evaluate(el=>{
+      const flag=k=>document.querySelector('#lk-sr').getAttribute(k)
+      const held=new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true,cancelable:true})
+      el.dispatchEvent(held)
+      return {prevented:held.defaultPrevented,busy:flag('aria-busy')}
+    })
+    await p.waitForTimeout(250)
+    console.log('Search with held Enter',busy,'reads',lookup.length)
+    assert.deepEqual(busy,{prevented:true,busy:null})
     assert.equal(lookup.length,1)
     assert.equal(await input.evaluate((el,secret)=>[localStorage,sessionStorage].some(s=>JSON.stringify(s).includes(secret)),secret),false)
     await input.fill('')

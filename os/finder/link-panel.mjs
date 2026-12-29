@@ -200,9 +200,9 @@ export function mountLookup({el,room,member,people,query,date,type,output,rpc,cu
   query.addEventListener('compositionend',()=>{composing=false;edit()})
   query.addEventListener('input',edit)
   query.addEventListener('keydown',e=>{
-    if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!composing){
+    if(!e.defaultPrevented&&e.key==='Enter'&&!e.isComposing&&e.keyCode!==229&&!composing){
       e.preventDefault()
-      run()
+      if(!e.repeat)run()
     }
   })
   date.addEventListener('input',edit)

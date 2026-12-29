@@ -321,6 +321,13 @@ async function edgeCases(){
       await f.evaluate(()=>{
         document.querySelector('#draft').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',repeat:true,bubbles:true}))
         document.querySelector('#draft').dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',isComposing:true,bubbles:true}))
+        const field=document.querySelector('#draft')
+        // Safari may report a composition confirmation as a plain
+        // Enter with the process key code, after compositionend.
+        field.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true}))
+        const consumed=new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true})
+        consumed.preventDefault()
+        field.dispatchEvent(consumed)
       })
       await f.waitForTimeout(400)
       await at(f,ui,2)
@@ -463,6 +470,9 @@ async function motion(){
     await fit('landscape',false)
     assert.equal(await f.evaluate(()=>{
       const button=document.querySelector('.cr-send')
+      for(const el of [button,document.querySelector('.fc-skip')]){
+        if(el.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',keyCode:229,bubbles:true,cancelable:true})))return false
+      }
       return ['Enter',' '].every(key=>!button.dispatchEvent(new KeyboardEvent('keydown',{key,repeat:true,bubbles:true,cancelable:true})))
     }),true)
     await at(f,ui,7)

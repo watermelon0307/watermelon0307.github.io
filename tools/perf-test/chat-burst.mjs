@@ -117,15 +117,21 @@ export async function verifyBurst(frame,select){
       let attempts=0;
       WOS.beginMessage=()=>{attempts++;return null;};
       try{
-        for(const flags of [{isComposing:true},{keyCode:229}]){
+        for(const flags of [{isComposing:true},{keyCode:229},{repeat:true},{ctrlKey:true,repeat:true}]){
           editor.dispatchEvent(new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'Enter',...flags}));
         }
-        const skipped=attempts===0;
+        const handled=new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'Enter'});
+        handled.preventDefault();
+        editor.dispatchEvent(handled);
+        const newline=new KeyboardEvent('keydown',{bubbles:true,cancelable:true,key:'Enter',shiftKey:true,repeat:true});
+        editor.dispatchEvent(newline);
+        const skipped=attempts===0 && !newline.defaultPrevented;
         document.querySelector('.cr-send').click();
         await burstProbe.settle();
         return {skipped,attempts,retained:!!draft&&seq===i.state.seq&&editor.value===draft&&i.state.draft===draft};
       }finally{WOS.beginMessage=begin;}
     });
+    console.log('Draft guard',protectedDraft);
     assert.deepEqual(protectedDraft,{skipped:true,attempts:1,retained:true});
     await send(1);
     const retained=await frame.evaluate(async()=>{

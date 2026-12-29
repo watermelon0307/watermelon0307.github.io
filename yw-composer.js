@@ -31,8 +31,15 @@
     try {
       if (window.YWPreferences.chat.modifier() && !e.ctrlKey && !e.metaKey) {
         e.stopPropagation(); // 保留 textarea 原生換行
+        return;
       }
     } catch { /* 無儲存權限時沿用預設鍵 */ }
+    // Holding the shortcut can repeat after the first send clears
+    // the field, or while a newer draft is waiting in the same room.
+    if (e.repeat || e.defaultPrevented) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }, true);
 })();
 
