@@ -29,7 +29,7 @@ import { esc, icon, glyph, button as btn, ib, pretty, $, option, field, download
 import { canvas } from './canvas.mjs'
 import { identity } from './registry.mjs'
 import { trpgSaves, saveAngelDraft } from './applications.mjs'
-import { api, local, boot, db, currentOwner, archiveAPI, previewBrief, previewCalendar } from './browser.mjs'
+import { api, local, boot, db, runtime, currentOwner, archiveAPI, previewBrief, previewCalendar } from './browser.mjs'
 
 const libraryTemplates = () => [
   ...templates(),
@@ -61,7 +61,8 @@ let panelPending = false,
   rawEdited = false,
   traceRun,
   refresh = 0,
-  refreshing = false
+  refreshing = false,
+  editorVisible = !document.hidden
 const views = new Map()
 const selected = () => board.node([...board.selected][0])
 const time = (t) => new Date(t).toLocaleString('zh-TW', { hour12: false })
@@ -979,6 +980,7 @@ async function checkInbox() {
   taskNext = performance.now() + 5000
   const generation = dialogGeneration
   const rows = await readInbox(backend)
+  if (!editorVisible || !currentOwner()) return
   const hint = $('#taskChanged')
   // Do not move an approval/cancellation target under the user's pointer.
   if (generation === dialogGeneration && hint && taskRevision !== revisionOf(rows)) hint.hidden = false
@@ -1118,7 +1120,7 @@ function stopWatching() {
   streamTimer = 0
 }
 function observe(summary) {
-  if (!backend.watch || document.hidden || !summary || !running(summary.status)) {
+  if (!backend.watch || !editorVisible || document.hidden || !summary || !running(summary.status)) {
     stopWatching()
     return
   }
@@ -1143,10 +1145,7 @@ function observe(summary) {
       if (!pendingAction && Date.now() >= streamRetry) debug().catch(failure)
     })
 }
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopWatching()
-})
-window.addEventListener('pagehide', stopWatching)
+
 async function debug() {
   if (!project || !board) return
   const serial = ++refresh,
@@ -3236,11 +3235,38 @@ export async function mountStudio() {
       e.returnValue = ''
     }
   })
-  setInterval(() => {
-    if (!document.hidden && !pendingAction && !refreshing) {
-      refreshing = true
-      const update = modal.open && $('#taskScreen') ? checkInbox() : debug()
-      update.catch(failure).finally(() => (refreshing = false))
+  // Rendering the task list is independent of running a workflow. A
+  // covered iframe has document.hidden === false, even after returning Home.
+  window.__wosKeep = () =>
+    !!(dirty || panelPending || pendingAction || runtime.controllers.size) && currentOwner()
+  let pollTimer = 0
+  function poll() {
+    if (!editorVisible || pendingAction || refreshing || !currentOwner()) return
+    refreshing = true
+    const update = modal.open && $('#taskScreen') ? checkInbox() : debug()
+    update.catch(e => { if (editorVisible && currentOwner()) failure(e) })
+      .finally(() => { refreshing = false })
+  }
+  function visibility(visible) {
+    if (!visible) {
+      editorVisible = false
+      clearInterval(pollTimer)
+      pollTimer = 0
+      ++refresh
+      stopWatching()
+    } else if (!pollTimer && currentOwner()) {
+      const resume = !editorVisible
+      editorVisible = true
+      pollTimer = setInterval(poll, 900)
+      if (resume) poll()
     }
-  }, 900)
+  }
+  if (window.WOS?.onVisibility) window.WOS.onVisibility(visibility)
+  else {
+    const sync = () => visibility(!document.hidden)
+    document.addEventListener('visibilitychange', sync)
+    window.addEventListener('pagehide', () => visibility(false))
+    window.addEventListener('pageshow', sync)
+    sync()
+  }
 }

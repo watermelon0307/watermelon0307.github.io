@@ -388,8 +388,21 @@ async function tick() {
     console.warn('Flow Studio', e.message)
   }
 }
+// A host can finish booting after its editor. Only yield the recurring
+// scan to an active scheduler for the very same account and local identity.
+// A standalone editor, or a shell that failed to load, keeps its own timer.
+const hostScheduler = Symbol.for('warmth.flow.host-scheduler')
+function hosted() {
+  if (window === topWindow || !window.WOS?.live) return false
+  try {
+    return topWindow[hostScheduler]?.(identityScope) === true
+  } catch {
+    return false
+  }
+}
 export function boot() {
   if (!navigator.locks) throw Error('瀏覽器缺少 Web Locks，請使用 HTTPS 或 localhost')
+  if (hosted()) return
   if (!window.warmthFlowTimer) {
     if (window === topWindow && window.WarmthOS?.subscribe)
       updateSubscriptions = subscribeToApps({
@@ -400,7 +413,16 @@ export function boot() {
         lock: serialLocal,
         notify,
       })
-    window.warmthFlowTimer = setInterval(tick, 1800)
+    window.warmthFlowTimer = setInterval(() => {
+      if (!currentOwner() || hosted()) {
+        clearInterval(window.warmthFlowTimer)
+        window.warmthFlowTimer = null
+        return
+      }
+      tick()
+    }, 1800)
+    if (window === topWindow && window.WarmthOS)
+      window[hostScheduler] = scope => scope === identityScope && !!window.warmthFlowTimer && currentOwner()
     wake()
   }
 }
