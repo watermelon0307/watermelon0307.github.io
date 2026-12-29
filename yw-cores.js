@@ -47,10 +47,18 @@
   var CHAOS_RE = /腦洞|整活|惡搞|玩梗|吐槽|搞笑|亂來|發瘋|抽象|海龜湯|劇本殺|如果.{0,6}會怎樣|meta|分支|即興|沙盒/i;
   // 後端開了哪些核心（GET /llm 的 cores）：還沒讀到就當作都可以；失序要另外設 xAI 金鑰才會開
   var READY = null;
+  function useCores(ids) {
+    if (Array.isArray(ids) && ids.every(id => typeof id === 'string') &&
+        (!READY || READY.length !== ids.length || READY.some((id, i) => ids[i] !== id))) {
+      READY = ids.slice();
+      emit('yw-cores-change', null);
+    }
+    return READY && READY.slice();
+  }
   function refreshReady() {
     var O = window.YWOfficial;
-    if (!O || !O.status) return Promise.resolve(READY);
-    return O.status().then(function (st) { if (st && Array.isArray(st.cores)) { READY = st.cores.slice(); emit('yw-cores-change', null); } return READY; }, function () { return READY; });
+    if (!O || !O.status) return Promise.resolve(useCores(null));
+    return O.status().then(st => useCores(st?.ready ? st.cores : null), () => useCores(null));
   }
   function avail(id) { return id === AUTO.id || !READY || READY.indexOf(id) >= 0; }
   function pickOk(id) { return avail(id) ? id : avail('warmth-afterglow') ? 'warmth-afterglow' : 'warmth-binary'; }
@@ -385,5 +393,9 @@
     chatCue: chatCue, preview: preview, play: function (k) { play(k, true); },
     SLIDERS: SLIDERS, MODES: MODES
   };
-  setTimeout(refreshReady, 1500);
+  // One public check for model and voice availability. A closed sign-in
+  // gate does not need a second timer or an independent network request.
+  function readReady() { useCores(window.YWOfficial?.readyCores); }
+  window.addEventListener('yw-official-models', readReady);
+  readReady();
 })();

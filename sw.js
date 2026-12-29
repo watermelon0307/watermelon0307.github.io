@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1991-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1992-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1991-recore";
+const STARTUP_VERSION = "2026-12-29-v1992-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88228,"8e431cc858c33256b78d289d22e916fb578eb693dfc2a6bd59df2960ff10f040"];
+const ENTRY_DOCUMENT = ["index.html",88228,"7516f6a4a66eb2835056ee1fe8e46af1561d627ea31219716dfbc203b780b20a"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1100,7 +1100,7 @@ const PATCH_FILES = [
   ["yw-cohab-api.js",36475,"3138adedac41bd579ef187f40989fe6df45a32697439dc251735471bd82ff3b3"],
   ["yw-cohab-core.js",20048,"36e5c9fffdd2d77fbaf7ad4519f2cf778b2b7bcfe146e2cebe3cf7547db2ab32"],
   ["yw-composer.js",27230,"8d9a2a5a162117f470c55cdea78f7e8831edb9268d444ddcc9ad31a5cf9e3187"],
-  ["yw-cores.js",32633,"e708a81061e9644de8c5b0ca905dff943a38104b5accc3cb4c4b36571be05409"],
+  ["yw-cores.js",33105,"ea6d00e35c0364d08970bba16b9e7b27366db880834c9cd7eb9dc989fa771f31"],
   ["yw-device-android.js",32029,"967d695dd69c9e5783ff24abe3069e3d3921eb8b229f09420e1d64263bf24d11"],
   ["yw-device-ios.js",29922,"afbb6bb543a7f5aa387635c1748836b6ce9b8f9b349c045c9b3ac4dfe42bf091"],
   ["yw-device-iphone.js",38707,"304876e37cdaabcd91a5314957e3f06c987b10e8f6599d7923c06c8d034c402c"],
@@ -1119,7 +1119,7 @@ const PATCH_FILES = [
   ["yw-music-api.js",20192,"3fb7e22250844a874cb3b76b37be2b49778f27c7fc7f0bd1936fdeaf8d4f5185"],
   ["yw-native-runtime.js",12078,"dd386723fa37da868b68eb2d411f3a141a07f88bc2794e25e06e09ece40d45df"],
   ["yw-nl.js",65401,"fea0462d7ccace2bee35e89ea918383dbe912840ebf78a07f5a1c4648cd41780"],
-  ["yw-official.js",54476,"1eb93ba3a240f2761e87afd7efe81b15a8e653ec086e3b9ddc6f5550a204828e"],
+  ["yw-official.js",56455,"860f63c7fd8ba5330bce022ea8c695fc0f21f67d517aab7936d1adb2b95feaf1"],
   ["yw-percept-collect.js",25089,"b2a11f4c5a5dec62402b0de80c49ebeea34f2c0a9fbc55b19c3eb9236e940a0c"],
   ["yw-percept.js",54023,"52db6b3b578bdec43a005861555214d3f4c52468cc34e401607517333d66b4ae"],
   ["yw-persona.js",63770,"3504d0ee0b52ed8c794a2178d2255b9813068ba4bf5d20fe92bb63e6d027d560"],

@@ -20,7 +20,8 @@ const env=vm.createContext({
   document:doc,
   addEventListener:events.addEventListener.bind(events),
   dispatchEvent:events.dispatchEvent.bind(events),
-  setInterval:(f,d)=>polls.set(d,f),
+  setInterval:(f,d)=>{polls.set(d,f);return d},
+  clearInterval:d=>polls.delete(d),
   setTimeout(f,ms){timers.set(++serial,{f,ms});return serial},
   clearTimeout:key=>timers.delete(key),
   YOWEN_AUTH_CONFIG:{supabaseUrl:'https://warmth.test'},
@@ -92,9 +93,11 @@ for(const [leave,back] of [['pagehide','pageshow'],['offline','online']]){
   const result=observe(api.quota(true))
   const obsolete=await next(n+1)
   dispatch(leave)
+  assert.equal(polls.size,0,'background membership and provider timers stopped')
   assert.match(await result,/中止/)
   assert.ok(obsolete.signal.aborted)
   dispatch(back)
+  assert.deepEqual([...polls.keys()].sort((a,b)=>a-b),[20000,600000])
   const replacement=api.quota(true)
   const valid=await next(n+2)
   obsolete.fail(new TypeError('offline'))

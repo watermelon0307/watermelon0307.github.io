@@ -597,6 +597,7 @@
       status: Number.isInteger(result.status) ? result.status : null,
       voice: typeof result.voice === 'boolean' ? result.voice : null
     };
+    if (state.ready && Array.isArray(result.cores)) emit('yw-official-models', null);
     return result;
   }
   function disconnected() { return { ready: false, problem: 'network', down: true }; }
@@ -783,7 +784,7 @@
     // returns. Never let the pre-disconnect setup select a new provider.
     const epoch = serviceEpoch;
     const current = () => !pageAway && epoch === serviceEpoch &&
-      ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
+      (firstRoom || foregroundAccount()) && ownsPage() && sameSession(owner, storedAuth()) && !!storedToken();
     // A room may join the regular first-run setup early, never select a
     // different service for a configured user. Check again inside the writer.
     const guard = () => current() && (!firstRoom || firstRoom());
@@ -839,10 +840,13 @@
   // 自接 API 只給微光（含）以上：登入了、會員等級不夠（或還不知道）就鎖在官方；App 後端選模型時問 locked()（index.app.js 的 ywOfficialPick）
   function locked() { return !!(BASE && storedToken() && membership().ownApi !== true); }
   var enforceBusy = false;
-  function enforce() {
-    if (!BASE || !window.WarmthOS || !window.WarmthOS.fetch || enforceBusy || !locked()) return;
+  function enforce(tierOnly) {
+    if (!foregroundAccount() || !window.WarmthOS?.fetch || enforceBusy) return;
+    // A locked account already checks and selects its official provider
+    // below. Do not race that read with a second first-run setup.
+    if (!locked()) return tierOnly ? undefined : autoProvide();
     const owner = storedAuth();
-    const current = () => ownsPage() && sameSession(owner, storedAuth()) && locked();
+    const current = () => foregroundAccount() && sameSession(owner, storedAuth()) && locked();
     if (!current()) return;
     enforceBusy = true;
     status().then(function (s) {
@@ -855,28 +859,65 @@
       });
     }).catch(function () { /* 下次再試 */ }).then(function () { enforceBusy = false; });
   }
-  var checkTierOnReturn = false;
+  // Only the foreground account needs speculative health, provider and
+  // membership checks. Manual actions keep their own deadlines and guards.
+  function foregroundAccount() {
+    if (!BASE || pageAway || document.hidden || navigator.onLine === false || !ownsPage()) return false;
+    const owner = storedAuth();
+    if (!owner.token) return false;
+    const id = window.YowenID;
+    if (!id && document.querySelector?.('meta[name="yw-build"]')) return false;
+    if (id?.mode !== 'supabase') return true;
+    const current = id.session?.()?.id;
+    return !!current && (!owner.userId || owner.userId === current);
+  }
+  var providerPoll = null, tierPoll = null, warmDue = false, setupDue = false;
+  var checkTierOnReturn = false, nextTierAt = 0, storageSetup, storageTier;
   function refreshTier() {
-    if (!BASE || !storedToken() || !ownsPage()) { checkTierOnReturn = false; return; }
-    if (pageAway || document.hidden || navigator.onLine === false) { checkTierOnReturn = true; return; }
+    if (!foregroundAccount()) { checkTierOnReturn = true; return; }
     checkTierOnReturn = false;
-    quota(true).then(enforce, function () {
-      // Keep valid cached rights while offline. Resume only the scheduled
-      // read when visible again, never a model operation or a payment.
-      if (pageAway || document.hidden || navigator.onLine === false) checkTierOnReturn = true;
+    nextTierAt = Date.now() + 600000;
+    quota(true).then(() => enforce(true), function () {
+      // Resume only the scheduled read, never a generation or payment.
+      if (!foregroundAccount()) checkTierOnReturn = true;
     });
   }
-  function resumeTier() { if (checkTierOnReturn) refreshTier(); }
-  window.addEventListener('pageshow', resumeTier);
-  window.addEventListener('online', resumeTier);
-  document.addEventListener('visibilitychange', resumeTier);
-  setTimeout(refreshTier, 3000);
-  setInterval(refreshTier, 600000);
-  setInterval(enforce, 20000);
-  setTimeout(autoProvide, 5000);
-  setTimeout(function () { status(); }, 1500);
-  setInterval(autoProvide, 20000);
-  window.addEventListener('storage', function (e) { if (e && (e.key === null || e.key === 'yowen_supabase_auth_v1')) { checkAccount(); setTimeout(autoProvide, 500); setTimeout(refreshTier, 800); } });
+  function pauseChecks() {
+    if (providerPoll != null) clearInterval(providerPoll);
+    if (tierPoll != null) clearInterval(tierPoll);
+    providerPoll = tierPoll = null;
+  }
+  function runChecks() {
+    if (!foregroundAccount()) { pauseChecks(); return; }
+    if (warmDue) { warmDue = false; status(); }
+    if (checkTierOnReturn || nextTierAt && Date.now() >= nextTierAt) refreshTier();
+    if (providerPoll == null) providerPoll = setInterval(enforce, 20000);
+    if (tierPoll == null) tierPoll = setInterval(refreshTier, 600000);
+    if (setupDue) { setupDue = false; return autoProvide(); }
+  }
+  function scheduleSetup() { setupDue = true; return runChecks(); }
+  if (BASE) {
+    window.addEventListener('pagehide', pauseChecks);
+    window.addEventListener('offline', pauseChecks);
+    window.addEventListener('pageshow', runChecks);
+    window.addEventListener('online', runChecks);
+    document.addEventListener('visibilitychange', runChecks);
+    document.addEventListener('yowen:authenticated', runChecks);
+    document.addEventListener('yowen:logout', pauseChecks);
+    document.addEventListener('yw:owner-leaving', pauseChecks);
+    window.addEventListener('storage', function (e) {
+      if (e.key !== null && e.key !== 'yowen_supabase_auth_v1') return;
+      checkAccount();
+      clearTimeout(storageSetup);
+      clearTimeout(storageTier);
+      storageSetup = setTimeout(scheduleSetup, 500);
+      storageTier = setTimeout(refreshTier, 800);
+    });
+    setTimeout(function () { warmDue = true; runChecks(); }, 1500);
+    setTimeout(refreshTier, 3000);
+    setTimeout(scheduleSetup, 5000);
+    runChecks();
+  }
 
   // 從 Stripe 付款頁回來（網址帶 ?paid=訂單代碼）：記下來，外殼開好之後打開商城等開通
   (function back() {
@@ -919,6 +960,7 @@
     // 最近一次問到的會員等級（free／lite／plus／twilight／premium／pro／infinity；沒問過是空字串）：引擎同步要用（主動訊息高頻率限會員）
     tierCached: function () { return membership().tier || ''; },
     get health() { return lastHealth && { ...lastHealth }; },
+    get readyCores() { return Array.isArray(state.ready?.cores) ? state.ready.cores.slice() : null; },
     get usage() { checkAccount(); return state.usage; },
     consent: { has: consented, ask: askConsent, reset: function () { try { localStorage.removeItem(CK); } catch (e) { /* 略過 */ } } },
     get accountId() { return storedAuth().userId; },

@@ -6,18 +6,56 @@ import {runInNewContext} from 'node:vm'
 import {test} from 'node:test'
 
 const script=await readFile(new URL('../../yw-official.js',import.meta.url),'utf8')
+const cores=await readFile(new URL('../../yw-cores.js',import.meta.url),'utf8')
 const settle=()=>new Promise(done=>setImmediate(done))
+
+test('the model list and voice receipts share only valid results, including when loaded late',async()=>{
+  for(const late of [false,true]){
+    const c=client()
+    let changes=0
+    c.ctx.addEventListener('yw-cores-change',()=>changes++)
+    if(!late)runInNewContext(cores,c.ctx,{timeout:1000})
+    const pending=c.api.status()
+    if(!late)assert.equal([...c.timers].filter(t=>t.delay===1500).length,1)
+    c.requests[0].ready({cores:['warmth-binary'],voice:true,voiceReceipts:true})
+    await pending
+    if(late)runInNewContext(cores,c.ctx,{timeout:1000})
+    const list=c.ctx.YWCores
+    assert(list.avail('warmth-binary'))
+    assert(!list.avail('warmth-afterglow'))
+    const read=await list.refreshReady()
+    read.push('warmth-afterglow')
+    c.api.readyCores.push('warmth-afterglow')
+    assert(!list.avail('warmth-afterglow'))
+    assert.equal(changes,1)
+    assert.equal(c.requests.length,1)
+    const refresh=c.api.status(true)
+    c.requests[1].ready({cores:['warmth-afterglow']})
+    await refresh
+    assert(!list.avail('warmth-binary'))
+    assert(list.avail('warmth-afterglow'))
+    assert.equal(changes,2)
+    const failed=c.api.status(true)
+    c.requests[2].resolve(new Response('no',{status:503}))
+    await failed
+    assert(!list.avail('warmth-binary'))
+    assert.equal(changes,2)
+  }
+})
 function client({online=true,throwNow=false,configured=true}={}){
   const listeners=new Map(),requests=[],timers=new Set(),saved=[]
+  const document=new EventTarget(),polls=new Set()
+  document.hidden=false
   const base='https://local.test',config={supabaseUrl:base,supabasePublishableKey:'publishable'}
   const ctx={
-    document:{addEventListener(){},hidden:false},location:new URL(base+'/'),navigator:{onLine:online},
+    document,location:new URL(base+'/'),navigator:{onLine:online},
     URL,Headers,Response,Request,AbortController,TextDecoder,TransformStream,Event,CustomEvent,
     YOWEN_AUTH_CONFIG:configured?config:{},
     localStorage:{getItem:()=>null,setItem:k=>saved.push(k)},
     addEventListener(type,f){if(!listeners.has(type))listeners.set(type,[]);listeners.get(type).push(f)},
     dispatchEvent(e){for(const f of listeners.get(e.type)||[])f(e)},
-    setInterval(){},setTimeout(fn,delay){const t={fn,delay};timers.add(t);return t},clearTimeout(t){timers.delete(t)},
+    setInterval(fn,delay){const t={fn,delay};polls.add(t);return t},clearInterval(t){polls.delete(t)},
+    setTimeout(fn,delay){const t={fn,delay};timers.add(t);return t},clearTimeout(t){timers.delete(t)},
     fetch(url,opts){
       assert.equal(url,base+'/functions/v1/llm')
       assert.deepEqual(Object.keys(opts.headers),['apikey'])
@@ -34,8 +72,63 @@ function client({online=true,throwNow=false,configured=true}={}){
     if(type==='online'||type==='offline')ctx.navigator.onLine=type==='online'
     ctx.dispatchEvent({type,...extra})
   }
-  return {api:ctx.YWOfficial,fire,requests,timers,ctx,saved,alarms:()=>[...timers].filter(t=>t.delay===12000)}
+  return {api:ctx.YWOfficial,fire,requests,timers,ctx,polls,saved,alarms:()=>[...timers].filter(t=>t.delay===12000)}
 }
+
+test('only a current, visible account preflights the model and polls; real reads still share a request',async()=>{
+  const c=client()
+  const doc=c.ctx.document
+  const wake=()=>doc.dispatchEvent(new Event('yowen:authenticated'))
+  const show=hidden=>{
+    doc.hidden=hidden
+    doc.dispatchEvent(new Event('visibilitychange'))
+  }
+  let account
+  c.ctx.YowenID={mode:'supabase',session:()=>account}
+  function elapse(delay){
+    const job=[...c.timers].find(t=>t.delay===delay)
+    assert(job)
+    c.timers.delete(job)
+    job.fn()
+  }
+  elapse(1500)
+  c.ctx.localStorage.getItem=k=>k==='yowen_supabase_auth_v1'?JSON.stringify({
+    access_token:'session',user:{id:'restored'}
+  }):null
+  wake()
+  account={id:'old'}
+  wake()
+  show(true)
+  account={id:'restored'}
+  wake()
+  await settle()
+  assert.equal(c.requests.length,0)
+  assert.equal(c.polls.size,0)
+  show(false)
+  wake()
+  const manual=c.api.status()
+  assert.equal(c.requests.length,1)
+  assert.deepEqual([...c.polls].map(t=>t.delay).sort((a,b)=>a-b),[20000,600000])
+  c.requests[0].ready({voice:true})
+  assert.equal((await manual).ready,true)
+  show(true)
+  assert.equal(c.polls.size,0)
+  c.fire('offline')
+  show(false)
+  assert.equal(c.polls.size,0)
+  c.fire('online')
+  c.fire('online')
+  await settle()
+  assert.equal(c.requests.length,2)
+  assert.equal(c.polls.size,2)
+  c.requests[1].ready()
+  await settle()
+  account=null
+  doc.dispatchEvent(new Event('yowen:logout'))
+  show(false)
+  assert.equal(c.polls.size,0)
+  assert.deepEqual(c.saved,[])
+})
 
 test('a synchronous browser rejection returns a normal network report and permits the next probe',async()=>{
   const c=client({throwNow:true})
