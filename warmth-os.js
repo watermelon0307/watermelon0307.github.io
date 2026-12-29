@@ -2768,6 +2768,14 @@
     }
   }
   const swIds = new WeakMap();
+  // 只防止在多工選單誤關當次視窗。這不是裝置鎖，也不繞過閒置回收和帳號切換。
+  const swGuarded = new WeakSet();
+  function guardRecent(id, on) {
+    const w = byId(id);
+    if (!w || busy || !visible) return false;
+    if (on) swGuarded.add(w); else swGuarded.delete(w);
+    return true;
+  }
   let swSeq = 0;
   const swId = (w) => { let id = swIds.get(w); if (!id) { id = "w" + (++swSeq); swIds.set(w, id); } return id; };
   function recentWindows() {
@@ -2806,7 +2814,7 @@
     return w.unloaded ? "paused" : "open";
   }
   function switcherEntries() {
-    return recentWindows().map((w) => ({ id: swId(w), page: w.page, name: nameOf(w.page), state: windowState(w), look: appLook(w.page) }));
+    return recentWindows().map((w) => ({ id: swId(w), page: w.page, name: nameOf(w.page), state: windowState(w), guarded: swGuarded.has(w), look: appLook(w.page) }));
   }
   // 點卡片：開著的視窗用 switchRecent 換到最上面；背景保留的直接接回來（不重新載入）。
   // 背景的換上來時，原本最上面那個能保留就也放進背景（狀態留著）；不能保留的（遊戲、3D、還沒載好）留在視窗堆疊裡，不會被關掉。
@@ -2841,7 +2849,7 @@
   }
   function closeById(id) {
     const w = byId(id);
-    if (!w || busy) return false;
+    if (!w || busy || swGuarded.has(w)) return false;
     if (warm.get(w.page) === w) {
       warm.delete(w.page); clearTimeout(w.warmT); removeWin(w); recentsChanged();
       return true;
@@ -2944,8 +2952,12 @@
     if (!ui) { toast("多工切換器沒有載入，請確認網路後再試一次"); return false; }
     if (!visible || busy || !phoneWide() || ui.isOpen()) return false;
     switcherUI = ui;
+    const owner = desktopOwner(), current = () => visible && owner === desktopOwner();
     ui.open({
-      host: layer, from, entries: switcherEntries, activate: switchTo, close: closeById, unsaved: unsavedOf,
+      host: layer, from, entries: switcherEntries, unsaved: unsavedOf,
+      activate: id => current() && switchTo(id),
+      close: id => current() && closeById(id),
+      guard: (id, on) => current() && guardRecent(id, on),
       workspaces: phoneDesktops, openWorkspace: openDesktopPhone, home, reduced, busy: () => busy > 0,
       toast: (msg) => setTimeout(() => toast(msg), 60),
     });

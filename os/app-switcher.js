@@ -87,12 +87,24 @@
   }
 
   // ---------- 一張卡片 ----------
-  function card(entry) {
+  function describe(c, entry) {
+    const {state, name, guarded} = entry;
+    const label = STATE[state] + (guarded ? ' · 防誤關' : '');
+    c.dataset.state = state;
+    c.querySelector('.wos-sw-open').setAttribute('aria-label', (state === 'current' ? '回到 ' : '切換到 ') + name + '，' + label);
+    c.querySelector('.wos-sw-cap small').textContent = label;
+    c.querySelector('.wos-sw-x').disabled = !!guarded;
+    const guard = c.querySelector('.wos-sw-guard');
+    if (guard) {
+      guard.setAttribute('aria-pressed', String(!!guarded));
+      guard.title = (guarded ? '解除防誤關' : '防止從多工關閉') + ' · ' + name;
+    }
+  }
+  function card(entry, allowGuard) {
     const c = el('div', 'wos-sw-card');
     c.setAttribute('role', 'listitem');
     c.dataset.id = entry.id;
     c.dataset.page = entry.page;
-    c.dataset.state = entry.state;
     const look = entry.look || {};
     if (look.a) c.style.setProperty('--a', look.a);
     if (look.b) c.style.setProperty('--b', look.b);
@@ -100,14 +112,14 @@
     c.classList.toggle('light', light);
     const open = el('button', 'wos-sw-open');
     open.type = 'button';
-    open.setAttribute('aria-label', (entry.state === 'current' ? '回到 ' : '切換到 ') + entry.name + '，' + STATE[entry.state]);
+
     const glyph = el('span', 'wos-sw-glyph');
     glyph.setAttribute('aria-hidden', 'true');
     if (look.img) { glyph.classList.add('pic'); glyph.style.backgroundImage = look.img; }
     else if (look.d) glyph.appendChild(glyphSvg(look.d, look.a, look.b, light));
     else glyph.appendChild(el('span', 'mono', Array.from(entry.name)[0] || '·'));
     const cap = el('span', 'wos-sw-cap');
-    cap.append(el('b', '', entry.name), el('small', '', STATE[entry.state]));
+    cap.append(el('b', '', entry.name), el('small'));
     open.append(glyph, cap);
     const x = el('button', 'wos-sw-x');
     x.type = 'button';
@@ -116,6 +128,16 @@
     xs.appendChild(icon(['M6 6l12 12M18 6L6 18']));
     x.appendChild(xs);
     c.append(open, x);
+    if (allowGuard) {
+      const guard = el('button', 'wos-sw-guard');
+      guard.type = 'button';
+      guard.setAttribute('aria-label', entry.name + ' 防誤關');
+      const wrap = el('span');
+      wrap.appendChild(icon(['M6 10h12a1 1 0 011 1v9a1 1 0 01-1 1H6a1 1 0 01-1-1v-9a1 1 0 011-1z','M12 14v3','M8 10V7a4 4 0 018 0v3']));
+      guard.appendChild(wrap);
+      c.appendChild(guard);
+    }
+    describe(c, entry);
     return c;
   }
 
@@ -168,7 +190,7 @@
     }
 
     for (const entry of api.entries()) {
-      const c = card(entry);
+      const c = card(entry, !!api.guard);
       S.cards.set(entry.id, entry);
       rail.appendChild(c);
     }
@@ -209,6 +231,15 @@
     dlg.addEventListener('click', (e) => {
       if (S.closing || (e.detail && !S.armed)) return;
       const t = e.target;
+      if (t.closest('.wos-sw-guard')) {
+        const c = t.closest('.wos-sw-card'), entry = S.cards.get(c.dataset.id);
+        if (!entry || c.matches('.gone,.asking')) return;
+        if (!api.guard(entry.id, !entry.guarded)) { say('無法變更防誤關，請重新打開多工'); return; }
+        entry.guarded = !entry.guarded;
+        describe(c, entry);
+        say('「' + entry.name + '」' + (entry.guarded ? '已開啟防誤關' : '已解除防誤關'));
+        return;
+      }
       if (t.closest('.wos-sw-x')) { const c = t.closest('.wos-sw-card'); requestClose(S, c); return; }
       if (t.closest('.wos-sw-open')) { choose(S, t.closest('.wos-sw-card')); return; }
       if (!t.closest('button, .wos-sw-card, .wos-sw-ask, .wos-sw-chips')) dismiss(S);
@@ -268,7 +299,7 @@
       c.style.opacity = String(1 - Math.min(1, Math.max(0, -off) / (h * 1.1)) * 0.65);
     };
     c.addEventListener('pointerdown', (e) => {
-      if (g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-ask')) return;
+      if (g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-guard, .wos-sw-ask')) return;
       g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, raf: 0, off: 0 };
       S.cancelDrag = () => {
         if (!g) return;
@@ -334,6 +365,11 @@
     if (!c || S.closing || c.classList.contains('gone')) return;
     const entry = S.cards.get(c.dataset.id);
     if (!entry) return;
+    if (entry.guarded) {
+      if (swiped) back(S, c);
+      S.say('請先解除「' + entry.name + '」的防誤關');
+      return;
+    }
     let why = '';
     try { why = S.api.unsaved(entry.id) || ''; } catch (e) { why = ''; }
     if (why) {
@@ -387,6 +423,15 @@
       const dx = before.get(o) - o.getBoundingClientRect().left;
       if (dx) anim(S.api, o, [{ transform: 'translate3d(' + dx.toFixed(1) + 'px,0,0)' }, { transform: 'none' }], 320, SHEET).then(drop);
     }
+    if (entry.state === 'current') {
+      const entries = new Map(S.api.entries().map(x => [x.id, x]));
+      for (const o of others) {
+        const item = entries.get(o.dataset.id);
+        if (!item || !o.isConnected || o.matches('.gone')) continue;
+        S.cards.set(item.id, item);
+        describe(o, item);
+      }
+    }
     S.syncCount();
     S.say('已關閉「' + entry.name + '」');
     const focus = next && next.classList.contains('wos-sw-card') ? next.querySelector('.wos-sw-open') : S.dlg.querySelector('.wos-sw-home');
@@ -423,7 +468,7 @@
         const r = zoom.getBoundingClientRect(), box = dlg.getBoundingClientRect();
         const ghost = zoom.cloneNode(true);
         ghost.classList.add('ghost');
-        ghost.querySelectorAll('.wos-sw-x').forEach((n) => n.remove());
+        ghost.querySelectorAll('.wos-sw-x,.wos-sw-guard').forEach((n) => n.remove());
         ghost.removeAttribute('role');
         ghost.setAttribute('aria-hidden', 'true');
         Object.assign(ghost.style, { left: (r.left - box.left) + 'px', top: (r.top - box.top) + 'px', width: r.width + 'px', height: r.height + 'px', transform: '', opacity: '' });

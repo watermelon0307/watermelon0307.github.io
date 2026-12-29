@@ -643,25 +643,30 @@ dialog.wos-sw :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .wos-sw-card.light .wos-sw-glyph .mono { color: #2A3245; }
 .wos-sw-card.light .wos-sw-cap { background: linear-gradient(to top, rgba(255, 255, 255, .62), rgba(255, 255, 255, 0)); }
 .wos-sw-card.light .wos-sw-cap small { color: rgba(27, 34, 48, .78); }
-.wos-sw-card.light .wos-sw-x { color: #1B2230; }
-.wos-sw-card.light .wos-sw-x span { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 2px 8px -3px rgba(0, 0, 0, .25); }
-.wos-sw-card.light .wos-sw-x:focus-visible span { outline-color: #1B2230; }
+.wos-sw-card.light :is(.wos-sw-x,.wos-sw-guard) { color: #1B2230; }
+.wos-sw-card.light :is(.wos-sw-x,.wos-sw-guard) span { background: rgba(255, 255, 255, .55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .8), 0 2px 8px -3px rgba(0, 0, 0, .25); }
+.wos-sw-card.light :is(.wos-sw-x,.wos-sw-guard):focus-visible span { outline-color: #1B2230; }
 .wos-sw-card.light[data-state="current"] .wos-sw-cap small::before { background: #2FA36B; box-shadow: 0 0 0 3px rgba(47, 163, 107, .2); }
 .wos-sw-card[data-state="current"] .wos-sw-cap small::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #8DF2C0; box-shadow: 0 0 0 3px rgba(141, 242, 192, .25); }
-.wos-sw-x {
+:is(.wos-sw-x,.wos-sw-guard) {
   position: absolute; z-index: 1; top: 6px; right: 6px; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; background: none;
   display: grid; place-items: center; color: #fff; cursor: pointer; touch-action: manipulation;
 }
-.wos-sw-x span {
+:is(.wos-sw-x,.wos-sw-guard) span {
   width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(10, 12, 18, .32); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .24);
   transition: scale .2s cubic-bezier(.2, .8, .2, 1), background .2s;
 }
-.wos-sw-x svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-.wos-sw-x:active span { scale: .88; background: rgba(10, 12, 18, .55); }
-.wos-sw-x:focus-visible { outline: none; }
-.wos-sw-x:focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
-.wos-sw-card.asking .wos-sw-x { visibility: hidden; }
+:is(.wos-sw-x,.wos-sw-guard) svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+:is(.wos-sw-x,.wos-sw-guard):active span { scale: .88; background: rgba(10, 12, 18, .55); }
+:is(.wos-sw-x,.wos-sw-guard):focus-visible { outline: none; }
+:is(.wos-sw-x,.wos-sw-guard):focus-visible span { outline: 2px solid #fff; outline-offset: 2px; }
+.wos-sw-card.asking :is(.wos-sw-x,.wos-sw-guard) { visibility: hidden; }
+.wos-sw-guard { left: 6px; right: auto; }
+.wos-sw-guard span svg { width: 17px; height: 17px; stroke-width: 1.9; stroke-linejoin: round; }
+.wos-sw-guard[aria-pressed=false] path:last-child { transform: translate(6px, -1px); }
+.wos-sw-card .wos-sw-guard[aria-pressed=true] span { background: #dbf7e6; color: #153b30; box-shadow: 0 1px 5px #0002; }
+.wos-sw-x:disabled { opacity: .35; cursor: default; }
 .wos-sw-ask {
   position: absolute; z-index: 2; inset: 0; border-radius: 30px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 22px 18px 18px;
   background: rgba(10, 12, 18, .74); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
@@ -704,7 +709,7 @@ dialog.wos-sw :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .wos-sw-live { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-height: 600px) { .wos-sw-in { padding-top: calc(env(safe-area-inset-top, 0px) + 12px); } .wos-sw-ws { padding-top: 10px; } .wos-sw-foot { padding-top: 10px; } }
 @media (prefers-reduced-motion: reduce) {
-  .wos-recents > span, .wos-homebar.wos-hold i, .wos-sw-open, .wos-sw-x span, .wos-sw-home { transition: none !important; }
+  .wos-recents > span, .wos-homebar.wos-hold i, .wos-sw-open, .wos-sw-x span, .wos-sw-guard span, .wos-sw-home { transition: none !important; }
   .wos-sw-rail { scroll-behavior: auto; }
 }
 
