@@ -1379,29 +1379,77 @@ class Component extends DCLogic {
     this.flash('已套用「' + t[0] + '」');
   }
   // ---------- 外部資料（其他 App 存在這台裝置上的資料）----------
+  // Only a mounted widget can subscribe to its source. Keep just its
+  // display fields in render state. Compare the actual input, since edits
+  // in the middle can leave both the length and suffix unchanged.
+  widgetSources(kinds=new Set(this.state.wl.map(w=>w.k))) {
+    return ['sms','wallet','neon','listen','cycle','wx'].filter(k=>kinds.has(k)).join('|');
+  }
   extRead() {
+    if (this._homeRetired || window.WOS?.isCurrentProfile?.()===false) return;
+    if (this._homeMounted && !this.homeVisible()) { this._widgetDirty=true; return; }
     const ls = (() => { try { return window.localStorage; } catch (e) { return null; } })(); if (!ls) return;
-    const get = (k) => { try { return ls.getItem(k); } catch (e) { return null; } }, js = (raw) => { try { return JSON.parse(raw || 'null'); } catch (e) { return null; } };
-    const raws = ['warmth.msg', 'warmth.coins', 'warmth.coinlog', 'warmth.neon.save', 'warmth.neon.citizen', 'warmth.listen'].map(get), key = raws.map((r) => (r ? r.length + ':' + r.slice(-40) : '-')).join('|');
-    if (key !== this._extKey) {
-      this._extKey = key;
-      const ext = { msg: js(raws[0]), coins: raws[1] === null ? null : Math.max(0, Math.round(+raws[1] || 0)), clog: js(raws[2]), ns: js(raws[3]), cz: js(raws[4]), listen: js(raws[5]) };
-      this.setState({ ext });
+    const fetched=new Map(), keys=new Set(['warmth.np','warmth.ui.tone']);
+    const get=k=>{
+      keys.add(k);
+      if (!fetched.has(k)) {
+        try { fetched.set(k,ls.getItem(k)); } catch { fetched.set(k,null); }
+      }
+      return fetched.get(k);
+    };
+    const js=raw=>{ try { return JSON.parse(raw || 'null'); } catch { return null; } };
+    const prev=this._extInputs, next=new Map(), ext={};
+    let changed=false;
+    const read=(name,key,pick)=>{
+      const raw=get(key), old=prev?.get(key);
+      let item=old;
+      if (!item || item.raw!==raw) {
+        item={raw, value:pick(raw)};
+        changed=true;
+      }
+      next.set(key,item);
+      ext[name]=item.value;
+    };
+    const kinds=new Set(this.state.wl.map(w=>w.k));
+    this._activeSources=this.widgetSources(kinds);
+    if (kinds.has('sms')) read('sms','warmth.msg',r=>this.smsPreview(js(r)));
+    if (kinds.has('wallet')) {
+      read('coins','warmth.coins',r=>r===null?null:Math.max(0,Math.round(+r||0)));
+      read('clog','warmth.coinlog',r=>{
+        const rows=js(r), t=Array.isArray(rows) && rows[0];
+        return t?[{n:t.n,amt:t.amt}]:[];
+      });
     }
+    let city;
+    const cityData=()=>city===undefined?(city=js(get('warmth.neon.save'))):city;
+    if (kinds.has('neon')) {
+      read('ns','warmth.neon.save',()=>{
+        const v=cityData();
+        return v?{min:v.min,day:v.day,wx:v.wx,coin:v.coin}:null;
+      });
+      read('cz','warmth.neon.citizen',r=>({name:js(r)?.name}));
+    }
+    if (kinds.has('listen')) read('listen','warmth.listen',r=>{
+      const v=js(r);
+      return v?{who:v.who,at:v.at}:null;
+    });
+    this._extInputs=next;
+    if (changed || (prev && prev.size!==next.size)) this.setState({ext});
     const wr = get('warmth.wallpaper');
     const wn = this.wallKey();   // 日夜；整套主題的桌布直橫也不同張
     if (wr !== this._wallRaw || wn !== this._wallNight) { const tn = wn !== this._wallNight; this._wallRaw = wr; this._wallNight = wn; const w = this.wallParse(js(wr)); if (tn || JSON.stringify(w) !== JSON.stringify(this.state.wall)) this.setState({ wall: w }); }
     const fr = get('warmth.widgets');
     if (fr !== this._flagRaw) { this._flagRaw = fr; this.wSyncIn(js(fr)); }
     this.cyRead(get);
-    this.wxRead(get);
+    this.wxRead(get,cityData);
+    this._widgetKeys=keys;
   }
   // 月汐小組件：主畫面上有放才載入 cycle-core.js；資料、主題或日期變了才重算（不在每秒的時鐘重畫裡讀整份紀錄）
   cyRead(get) {
     if (!this.state.wl.some((w) => w.k === 'cycle')) return;
     const MC = window.MoonCore;
     if (!MC) {
-      if (!this._cyLoad) { this._cyLoad = 1; const sc = document.createElement('script'); sc.src = 'cycle-core.js'; sc.onload = () => { this._cyKey = ''; this.cyRead(get); }; document.head.appendChild(sc); }
+      if (!this._cyLoad) { this._cyLoad = 1; const sc = document.createElement('script'); sc.src = 'cycle-core.js'; sc.onload = () => { this._cyKey = ''; this.extRead(); }; document.head.appendChild(sc); }
       return;
     }
     const r = get(MC.KEY), key = (r ? r.length + ':' + r.slice(-60) : '-') + '|' + get('warmth.ui.tone') + '|' + document.documentElement.getAttribute('data-wos-tone') + '|' + new Date().toDateString();
@@ -1521,8 +1569,8 @@ class Component extends DCLogic {
   zhNum(n) { const d = '零一二三四五六七八九'; if (n < 10) return d[n]; if (n < 20) return '十' + (n % 10 ? d[n % 10] : ''); return d[Math.floor(n / 10)] + '十' + (n % 10 ? d[n % 10] : ''); }
   // ---------- 天氣小組件：只讀天氣瓶存在這台裝置的資料（warmth.local.locate.v1 自動定位的城市、warmth.bottle.v1 選的城市、warmth.bottle.wx 存下來的天氣；新霓市讀 warmth.neon.save）----------
   // 主畫面有放天氣才載入 weather-bottle/wb-core.js；資料、設定或分鐘變了才重算。沒有資料就說怎麼拿到，不放假天氣
-  wxRead(get) {
-    if (!this.state.wl.some((w) => w.k === 'wx')) return;
+  wxRead(get,cityData) {
+    if (!this.state.wl.some((w) => w.k === 'wx')) { this._wxKey=null; return; }
     const C = window.WBCore;
     if (!C) {
       if (!this._wxLoad && Date.now() >= (this._wxAfter || 0)) {
@@ -1534,12 +1582,21 @@ class Component extends DCLogic {
       }
       return;
     }
-    const now = Date.now(), cr = get(C.CFG_KEY), wr = get(C.WX_KEY), nr = get('warmth.neon.save'), lr = get(C.LOCATE_KEY), tail = (r) => (r ? r.length + ':' + r.slice(-80) : '-');
-    const key = Math.floor(now / 60000) + '|' + (cr || '-') + '|' + (lr || '-') + '|' + this.locGranted + '|' + tail(wr) + '|' + tail(nr);
-    if (key === this._wxKey) return;
-    this._wxKey = key;
+    const now=Date.now(), cr=get(C.CFG_KEY);
+    let config;
+    try { config=JSON.parse(cr); } catch {}
+    // Keep the real-city and fictional-city reads separate. The city
+    // widget and its weather share the same snapshot within a refresh.
+    const neon=config?.src==='neon', nr=neon?get('warmth.neon.save'):null;
+    const wr=neon?null:get(C.WX_KEY), lr=neon?null:get(C.LOCATE_KEY);
+    const key=[Math.floor(now/60000),cr,lr,this.locGranted,wr,nr];
+    if (key.every((value,n)=>value===this._wxKey?.[n])) return;
+    this._wxKey=key;
     let v;
-    try { v = this.wxView(C, cr, wr, nr, now, lr); } catch (e) { v = { st: 'fail' }; }
+    try {
+      const cfg=C.cleanCfg(config,{getItem:k=>k===C.LOCATE_KEY?lr:null});
+      v=this.wxView(C,cfg,wr,neon?cityData():null,now,lr);
+    } catch { v={st:'fail'}; }
     if (v.hint) v.granted = !!this.locGranted;
     this.wxSet(v);
     if (v.hint && this.locGranted === undefined) { this.locGranted = false; try { window.top.YWLocate.granted().then((ok) => { this.locGranted = ok; if (ok) this.extRead(); }); } catch (e) {} }
@@ -1566,11 +1623,10 @@ class Component extends DCLogic {
     this.locPanel().then((Pn) => Pn.ready()).then((L) => { L.hideHint(); this._wxKey = ''; this.extRead(); this.flash('好，不再提了。想用時到 我的 → 帳號與安全 → 感知'); }).catch(() => this.flash('這次沒存成功，稍後再試'));
   }
   wxSet(v) { const j = JSON.stringify(v); if (j !== this._wxJson) { this._wxJson = j; this.setState({ wxv: v }); } }
-  wxView(C, cr, wr, nr, now, lr) {
+  wxView(C, cfg, wr, cityData, now, lr) {
     const js = (r) => { try { return JSON.parse(r || 'null'); } catch (e) { return null; } }, wd = ['日', '一', '二', '三', '四', '五', '六'];
-    const cfg = C.cleanCfg(js(cr));
     if (cfg.src === 'neon') {
-      const v = C.neonView(js(nr)), city = '新霓市（虛構）';
+      const v = C.neonView(cityData), city = '新霓市（虛構）';
       if (v.status !== 'live' || !v.state) return { st: 'empty', src: 'neon', city, et: '新霓市還沒開始', es: '先到新霓市入住，或在天氣瓶改看真實天氣' };
       const name = C.STATE_NAME[v.state.id] || '';
       return { st: 'ok', src: 'neon', city, big: name, word: true, name: '新霓市的天氣', sub: 'DAY ' + v.day + ' · ' + v.clock, glyph: this.WXN[v.state.id] || 'cloud', fc: [], line: '新霓市 · 虛構的城市' };
@@ -1647,8 +1703,9 @@ class Component extends DCLogic {
   }
   wSample(x) { const c = x.c || {}, S = this.WSAMPLE; return x.k === 'note' || x.k === 'quote' ? c.text === S[x.k] : x.k === 'count' ? c.t === S.count : false; }
   relT(ts, now) { const m = Math.floor((now - ts) / 60000); if (m < 1) return '剛剛'; if (m < 60) return m + ' 分鐘前'; if (m < 1440) return Math.floor(m / 60) + ' 小時前'; return Math.floor(m / 1440) + ' 天前'; }
-  smsRows(n) {
-    const m = this.state.ext && this.state.ext.msg, out = [];
+  smsRows(n) { return (this.state.ext?.sms||[]).slice(0,n); }
+  smsPreview(m) {
+    const out = [];
     if (!m || !m.convs) return out;
     Object.keys(m.convs).forEach((k) => {
       const c = m.convs[k], L = c && Array.isArray(c.msgs) ? c.msgs : [], last = L[L.length - 1]; if (!last || c.arch || c.block) return;
@@ -1656,7 +1713,7 @@ class Component extends DCLogic {
       const txt = last.t === 'img' ? '[圖片]' : last.t === 'voice' ? '[語音]' : last.t === 'pay' || last.t === 'tf' ? '[轉帳]' : last.t === 'loc' ? '[位置]' : last.t === 'sticker' ? '[貼圖]' : String(last.text || '').replace(/\s+/g, ' ');
       out.push({ k, who: T[0], mark: T[1], color: T[2], ink: T[3], text: (last.from === 'me' ? '我：' : '') + txt, at: +last.at || 0, un: (c.unread || 0) > 0 });
     });
-    return out.sort((a, b) => b.at - a.at).slice(0, n);
+    return out.sort((a, b) => b.at - a.at).slice(0, 5);
   }
   // 扭蛋機小組件：讀扭蛋機自己的 IndexedDB（warmth-gashapon／prefs／daily），不存在就不建立
   gaInfo() {
@@ -2070,6 +2127,7 @@ class Component extends DCLogic {
     this._widgetEvents.forEach(ev => document.addEventListener(ev,this._resumeWidgets));
     this.npRead(); this.extRead();
     this._onSt = e => {
+      if (e.key && this._widgetKeys && !this._widgetKeys.has(e.key)) return;
       if (e.key === 'warmth.ui.tone' && !this.state.wpOn && this._wallNight === this.wallKey() &&
           !this.state.wl.some(w => w.k === 'cycle')) return;
       this._readWidgets();
@@ -2128,6 +2186,7 @@ class Component extends DCLogic {
   }
   stopHomePulse() {
     this._homeRetired=true;
+    this._extInputs=this._wxKey=this._widgetKeys=this._sourceList=null;
     clearInterval(this.tick); this.tick=0;
     this._tlOn?.(); this._tlOn=null;
   }
@@ -2231,6 +2290,10 @@ class Component extends DCLogic {
   }
   componentDidUpdate() {
     this.widgetTypefaces();
+    if (!this._homeRetired && this.state.wl!==this._sourceList) {
+      this._sourceList=this.state.wl;
+      if (this._activeSources!==this.widgetSources()) this._readWidgets?.();
+    }
     if (this._homeCovered) this.syncHomePulse();
     if (this._overlays) {
       const mode = this.overlayMode();
