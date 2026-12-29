@@ -2,7 +2,9 @@
 import { loadDraft as D } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
-import { today, addDays, fmtDuration, fmtRelDay, fmtShort, nowISO } from '../../core/time.mjs';
+import { tr } from '../../core/lang.mjs';
+import { isDate } from '../../cal/day.mjs';
+import { today, addDays, dateOf, fmtDuration, fmtRelDay, fmtShort, nowISO } from '../../core/time.mjs';
 import { tasksOn, setTaskDone, isTaskOpen, byUrgency, childrenOf } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 
@@ -61,14 +63,48 @@ export const taskTools = [
     params: { type: 'object', required: ['title'], properties: { title: S('標題'), ...FIELDS, parentId: S('母項的編號') } }, brief: (a) => briefSync(a),
     async match(text, ctx) { const d = await D(), r = d.readLine(text, ctx), x = r.items.find((i) => i.kind === 'task'); if (!x || r.items.length > 1 && r.items[0].kind === 'event') return null; const rest = r.items.filter((i) => i !== x); return { args: x.args, score: x.score, ask: x.ask, also: rest.map((i) => ({ tool: i.kind === 'event' ? 'create_event' : 'create_task', args: i.args, score: i.score, ask: i.ask })) }; },
     async run(a) { const d = await D(), data = d.taskData(a); if (!data.title) throw new Error('要給這件事一個名稱'); const t = store.create('task', data, { label: `新增「${data.title}」` }); return { message: `已加入「${t.title}」${t.due ? `，${d.dueText(t)}` : ''}`, ids: [t.id], open: '#/tasks/' + t.id, data: brief(t) }; } },
-  { name: 'list_tasks', title: '看待辦', core: true, perm: 'read', keywords: '有什麼要做 待辦 清單 過期 今天要做', desc: '列出待辦。when 可以是 today、late（過期）、week（七天內）、someday（未排期）、done（今天完成的）、all，或某一天 YYYY-MM-DD。',
-    params: { type: 'object', properties: { when: S('哪時候的', { default: 'today' }), project: S('只看哪個專案'), tag: S('只看哪個標籤'), limit: N('最多幾筆', { default: 30 }) } },
+  { name: 'list_tasks', title: '看待辦', core: true, perm: 'read', keywords: '有什麼要做 待辦 清單 過期 今天要做', desc: '列出待辦。when 可以是 today、late（過期）、week（七天內）、someday（未排期）、done（今天完成的）、all，或某一天 YYYY-MM-DD。日期區間可另給 until，含首尾兩天。',
+    params: { type: 'object', properties: { when: S('哪時候的', { default: 'today' }), until: S('結束日 YYYY-MM-DD'), completed: { type: 'boolean', title: '只看已完成' }, project: S('只看哪個專案'), tag: S('只看哪個標籤'), limit: N('最多幾筆', { default: 30 }) } },
     match(text) { const s = text.trim(); if (/^(今天|今日|現在)?(有|還有)?(什麼|哪些|多少)?(要做的?事?|待辦|任務|代辦)(清單|事項)?(有哪些|有什麼|呢)?[？?。]?$/.test(s)) return { args: { when: 'today' }, score: 0.94 }; if (/(過期|逾期|沒做完|拖延).*(待辦|事|任務)?/.test(s) && s.length < 14) return { args: { when: 'late' }, score: 0.93 }; if (/^(這|本|接下來).*(週|七天).*(待辦|要做|任務)/.test(s)) return { args: { when: 'week' }, score: 0.93 }; return null; },
-    async run({ when, project, tag, limit }) {
-      const d = await D(), T = today(), w = when === 'today' || !when ? 'today' : when, day = /^\d{4}/.test(w) ? w : d.readDate(w), all = store.all('task', { archived: false }), open = all.filter(isTaskOpen), pid = project && d.findProject(project); let list;
-      if (w === 'late') list = open.filter((t) => t.due && t.due < T); else if (w === 'week') list = open.filter((t) => (t.due || t.start) && (t.due || t.start) <= addDays(T, 7)); else if (w === 'someday') list = open.filter((t) => !t.due && !t.start); else if (w === 'done') list = tasksOn(T).done; else if (w === 'all') list = open; else { const x = tasksOn(day || T); list = [...x.late, ...x.due, ...x.plan, ...x.doing]; }
-      if (pid) list = list.filter((t) => t.projectId === pid); if (tag) list = list.filter((t) => t.tags?.includes(tag.replace(/^#/, ''))); list = [...list].sort(byUrgency); const cut = list.slice(0, limit || 30), name = { today: '今天', late: '過期', week: '七天內', someday: '未排期', done: '今天完成', all: '還沒做' }[w] || (day ? d.dueText({ due: day }) : '');
-      return { message: cut.length ? `${name}的待辦有 ${list.length} 件：\n${cut.slice(0, 12).map((t) => line(t, d.dueText)).join('\n')}${list.length > 12 ? `\n…還有 ${list.length - 12} 件` : ''}` : `${name}沒有待辦`, ids: cut.map((t) => t.id), data: cut.map(brief) };
+    async run({ when = 'today', until, completed, project, tag, limit }) {
+      const d = await D(), T = today(), all = store.all('task', { archived: false });
+      const done = completed || when === 'done';
+      const mode = { late: '過期', someday: '未排期', all: '還沒做' }[when];
+      let list, name;
+      if (mode) {
+        if (until || done) throw Error('請指定要查看的起訖日期');
+        name = mode;
+        list = all.filter(isTaskOpen).filter(t => when === 'late' ? t.due && t.due < T : when !== 'someday' || !t.due && !t.start);
+      } else {
+        const from = ['today', 'done', 'week'].includes(when) ? T : isDate(when) ? when : d.readDate(when);
+        const end = until || (when === 'week' ? addDays(T, 6) : from);
+        if (!isDate(from) || !isDate(end) || end < from) throw Error('請核對待辦日期，結束日不能早於開始日');
+        if (from === end) {
+          const x = tasksOn(from);
+          list = done ? x.done : [...x.late, ...x.due, ...x.plan, ...x.doing];
+          name = fmtRelDay(from);
+        } else {
+          // 一件事的開始日與到期日都在區間內時只算一次。重複待辦以實際完成紀錄為準。
+          const inside = day => day && day >= from && day <= end;
+          const finished = at => at && inside(dateOf(at));
+          list = all.filter(t => done
+            ? (t.status === 'done' && finished(t.doneAt)) || t.doneLog?.some(l => finished(l.at))
+            : isTaskOpen(t) && (inside(t.start) || inside(t.due)));
+          name = fmtShort(from) + ' – ' + fmtShort(end);
+        }
+      }
+      const pid = project && d.findProject(project);
+      if (project && !pid) throw Error('找不到這個專案');
+      if (pid) list = list.filter(t => t.projectId === pid);
+      if (tag) list = list.filter(t => t.tags?.includes(tag.replace(/^#/, '')));
+      list = [...list].sort(byUrgency);
+      const cut = list.slice(0, limit || 30), shown = cut.slice(0, 12);
+      const heading = done ? `${name}完成 ${list.length} 件待辦` : `${name}的待辦有 ${list.length} 件`;
+      const empty = done ? `${name}沒有完成的待辦` : `${name}沒有待辦`;
+      const rows = shown.map(t => line(t, item => tr(d.dueText(item))));
+      if (list.length > shown.length) rows.push(tr(`…還有 ${list.length - shown.length} 件`));
+      const message = cut.length ? tr(heading) + '\n\n' + rows.join('\n') : tr(empty);
+      return { message, ids: cut.map(t => t.id), data: cut.map(brief) };
     } },
   { name: 'complete_task', title: '完成待辦', core: true, perm: 'update', keywords: '做完了 完成 勾掉 打勾', desc: '把一件待辦標成完成（done:false 是改回還沒做）。重複的待辦會自動排到下一次。', params: { type: 'object', properties: { ...pick, done: { type: 'boolean', title: '完成了', default: true } } },
     async preview(a) { const { o } = (await D()).target(a, ['task']); return { items: [o.id], text: a.done === false ? '改回還沒做' : '標成完成' }; },

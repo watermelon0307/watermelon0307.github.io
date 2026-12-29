@@ -13,6 +13,8 @@ await withBrowser(async({open})=>{
   const next=()=>btn('核對所選',list).click();
   const close=()=>list.waitFor({state:'detached'});
   await btn('記憶管理').waitFor();
+  // 設定頁可以比對話模組先開啟。在測試中直接呼叫工具前等候它完成註冊。
+  await p.locator('html[data-ready]').waitFor({ state:'attached' });
   const data=await p.evaluate(async()=>{
     const [M,{settings},{runTool,toolLog}]=await Promise.all(['ai/memory','core/settings','core/registry'].map(n=>import('/chizu/'+n+'.mjs')));
     const local=M.putMemory({text:'照片風格是微光',noSearch:true});

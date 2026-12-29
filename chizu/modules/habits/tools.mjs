@@ -2,6 +2,8 @@
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf, tools } from '../../core/registry.mjs';
+import { tr } from '../../core/lang.mjs';
+import { isDate } from '../../cal/day.mjs';
 import { today, addDays, daysOf, fmtRelDay } from '../../core/time.mjs';
 
 const M = () => import('./data.mjs'), S = (title, more) => ({ type: 'string', title, ...more }), I = (title, more) => ({ type: 'integer', title, ...more });
@@ -13,7 +15,7 @@ export function findOne(a) {
 }
 const said = (t) => list().filter((h) => titleOf(h).length > 1 && t.includes(titleOf(h))).sort((a, b) => titleOf(b).length - titleOf(a).length)[0];
 const dayOf = (t) => (/前天/.test(t) ? addDays(today(), -2) : /昨天|昨晚/.test(t) ? addDays(today(), -1) : today());
-const brief = (h, m) => { const T = today(), r = m.rateOf(h), s = m.streakOf(h); return { id: h.id, 名稱: titleOf(h), 頻率: m.whenOf(h), 份量: m.amountOf(h) || undefined, 今天: `${m.valOn(h, T)}/${m.goalOf(h)}`, 連續: `${s.n} ${s.unit}`, 最近30天: r.pct + '%', 一共: `${m.daysDone(h)} 天`, 暫停: h.paused || undefined }; };
+const brief = (h, m, s = m.streakOf(h)) => { const T = today(), r = m.rateOf(h); return { id: h.id, 名稱: titleOf(h), 頻率: m.whenOf(h), 份量: m.amountOf(h) || undefined, 今天: `${m.valOn(h, T)}/${m.goalOf(h)}`, 連續: `${s.n} ${s.unit}`, 最近30天: r.pct + '%', 一共: `${m.daysDone(h)} 天`, 暫停: h.paused || undefined }; };
 const fields = (a, m) => { const x = {}; for (const k of ['title', 'unit', 'cue', 'color', 'icon', 'tiny']) if (a[k] !== undefined) x[k] = a[k]; if (a.target !== undefined) x.target = Math.max(1, Math.round(a.target)); if (a.reminders) x.reminders = a.reminders.filter((t) => /^\d\d:\d\d$/.test(t)).sort(); if (a.paused !== undefined) x.paused = !!a.paused; if (a.how && ['once', 'count', 'timer', 'value'].includes(a.how)) x.how = a.how; if (a.quit !== undefined) x.quit = !!a.quit; if (a.plan_days) x.plan = { days: Math.min(365, Math.max(2, Math.round(a.plan_days))), start: today() }; const s = a.schedule; if (s?.type) x.schedule = s.type === 'weekdays' ? { type: s.type, days: [...new Set((s.days || []).filter((d) => d >= 1 && d <= 7))].sort() } : s.type === 'weekly' ? { type: s.type, times: Math.min(7, Math.max(1, s.times || 3)) } : s.type === 'every' ? { type: s.type, n: Math.min(90, Math.max(2, s.n || 3)) } : { type: 'daily' }; if (x.schedule?.type === 'weekdays' && !x.schedule.days.length) throw new Error('要選星期幾'); return x; };
 
 export const habitTools = [
@@ -28,9 +30,50 @@ export const habitTools = [
       if (n?.[2]) { const l = list().filter((x) => !x.paused && m.goalOf(x) > 1 && (x.unit || '').startsWith(n[2])); if (l.length === 1 && [...titleOf(l[0])].some((c) => s.includes(c))) { const w = await tools.get('log_health')?.match(s); return { args: { id: l[0].id, amount: m.readNum(n[1]), ...at }, score: 0.95, ...(w && { also: [{ tool: 'log_health', ...w }] }) }; } } return null;   // 養了「喝水」的人說喝了兩杯：習慣和健康都記
     },
     async run(a) { const m = await M(), h = findOne(a), d = a.date || today(); if (!/^\d{4}-\d\d-\d\d$/.test(d)) throw new Error('日期要寫成 YYYY-MM-DD'); if (d > today()) throw new Error('還沒到的日子不能先記'); const g = m.goalOf(h), v = a.set != null ? a.set : a.amount != null ? m.valOn(h, d) + a.amount : Math.max(g, m.valOn(h, d)); m.setOn(h.id, d, v); const n = store.peek(h.id), s = m.streakOf(n), ok = m.doneOn(n, d); return { message: `「${titleOf(h)}」${d === today() ? '今天' : fmtRelDay(d)}${g > 1 ? ` ${m.valOn(n, d)}/${g} ${h.unit}${ok ? '，做到了' : ''}` : ok ? '做到了' : '改成沒做'}${ok && s.n > 1 ? `，連續 ${s.n} ${s.unit}` : ''}`, ids: [h.id], open: '#/habits/' + h.id, data: brief(n, m) }; } },
-  { name: 'list_habits', title: '看習慣', core: true, perm: 'read', keywords: '習慣 今天還沒做 連續幾天', desc: '列出習慣、今天做到哪、連續多久。', params: { type: 'object', properties: { left: { type: 'boolean', title: '只看今天還沒做的' } } },
-    match: (t) => { const s = t.trim(); return /習慣/.test(s) && /(還沒|沒做|剩|哪些|什麼|怎麼樣|如何|進度|幾天|狀況|列表|清單)/.test(s) && !/新增|養成/.test(s) ? { args: /還沒|沒做|剩/.test(s) ? { left: true } : {}, score: 0.93 } : null; },
-    async run({ left }) { const m = await M(), T = today(), l = m.running().filter((h) => !left || (m.isDue(h) && !m.doneOn(h, T))); return { message: !l.length ? (left && m.running().length ? '今天的習慣都做到了' : '還沒有習慣') : `${left ? '今天還沒做的' : '正在養的習慣'}\n\n${l.map((h) => { const s = m.streakOf(h); return `- **${titleOf(h)}** ${m.goalOf(h) > 1 ? `${m.valOn(h, T)}/${m.goalOf(h)} ${h.unit}` : m.doneOn(h, T) ? '今天做到了' : m.isDue(h) ? '今天還沒' : '今天不用'}${s.n > 1 ? `，連續 ${s.n} ${s.unit}` : ''}，最近 30 天 ${m.rateOf(h).pct}%`; }).join('\n')}`, ids: l.map((h) => h.id), data: l.map((h) => brief(h, m)) }; } },
+  { name: 'list_habits', title: '看習慣', core: true, perm: 'read', keywords: '習慣 今天還沒做 連續幾天', desc: '列出習慣與當天的進度。可指定一天，或只看該做而未完成、已完成的習慣。',
+    params: { type: 'object', properties: { date: S('日期 YYYY-MM-DD'), left: { type: 'boolean', title: '只看還沒做的' }, completed: { type: 'boolean', title: '只看已完成' } } },
+    match(t) {
+      // 明確的清單問句已由 rules 處理。描述習慣的泛問句不搶走會議或講座搜尋。
+      const s = t.trim();
+      if (!/習慣/.test(s) || /新增|養成|講座|會議|課程|行程|日程|活動/.test(s)) return null;
+      if (/(還沒|沒做|剩|哪些|什麼|怎麼樣|如何|進度|幾天|狀況|列表|清單)/.test(s))
+        return { args: /還沒|沒做|剩/.test(s) ? { left: true } : {}, score: 0.92 };
+    },
+    async run({ left, completed, date = today() }) {
+      if (!isDate(date)) throw Error('日期要寫成 YYYY-MM-DD');
+      if (left && completed) throw Error('請選擇還沒做或已完成');
+      const m = await M(), label = fmtRelDay(date), now = today(), current = date === now;
+      const active = m.running().filter(h => current || m.firstDay(h) <= date);
+      const done = h => m.doneOn(h, date), due = h => m.isDue(h, date);
+      const list = active.filter(h => completed ? done(h) : left ? due(h) && !done(h) : current || due(h) || m.valOn(h, date) > 0);
+      const ids = list.map(h => h.id), data = [];
+      if (!list.length) {
+        const message = completed ? `${label}沒有已完成的習慣`
+          : left && active.some(done) ? `${label}的習慣都做到了`
+          : !active.length && current ? '還沒有習慣' : `${label}沒有要做的習慣`;
+        return { message: tr(message), ids, data };
+      }
+      const title = completed ? `${label}已完成的習慣`
+        : left ? (date > now ? `${label}要做的習慣` : `${label}還沒完成的習慣`)
+        : current ? '正在養的習慣' : `${label}的習慣`;
+      const lines = list.map(h => {
+        const n = m.valOn(h, date), goal = m.goalOf(h);
+        const progress = goal > 1 ? `${n}/${goal}${h.unit ? ' ' + h.unit : ''}` : done(h) ? '做到了' : due(h) ? '未完成' : '休息';
+        // 查單日完成情況只取當天的值。清單總覽才計算歷來連續紀錄和近 30 天達成率。
+        const focused = left || completed;
+        let extra = '';
+        if (current && !focused) {
+          const streak = m.streakOf(h), summary = brief(h, m, streak);
+          data.push(summary);
+          extra = (streak.n > 1 ? ' · ' + tr(`連續 ${summary.連續}`) : '') + ' · ' + tr('最近 30 天') + ' ' + summary.最近30天;
+        } else {
+          data.push({ id: h.id, 名稱: titleOf(h), 日期: date, 進度: progress });
+        }
+        const detail = focused && goal === 1 ? '' : ' ' + (goal > 1 ? progress : tr(progress));
+        return `- **${titleOf(h)}**${detail}${extra}`;
+      });
+      return { message: tr(title) + '\n\n' + lines.join('\n'), ids, data };
+    } },
   { name: 'update_habit', title: '改習慣', core: true, perm: 'update', keywords: '改頻率 暫停習慣 提醒', desc: '改習慣的名稱、頻率、份量、提醒，或先停一下（paused）。只填要改的。', params: { type: 'object', properties: { ...pick, title: S('新的名稱'), schedule: SCHED, target: I('一天要多少'), unit: S('單位'), reminders: { type: 'array', title: '提醒時間 HH:MM', items: { type: 'string' } }, cue: S('接在什麼後面做'), paused: { type: 'boolean', title: '先停一下' } } },
     async preview(a) { const m = await M(), h = findOne(a), x = fields(a, m), N = { title: '名稱', schedule: '頻率', target: '一天要多少', unit: '單位', reminders: '提醒', cue: '接在後面', paused: '先停一下', color: '顏色', icon: '圖示', tiny: '最小的一步', how: '怎麼記', quit: '想少做的事', plan: '階段計畫' }, say = (k, v) => (k === 'schedule' ? m.whenOf({ schedule: v || {} }) : k === 'plan' ? (v ? `${v.days} 天` : '沒有') : Array.isArray(v) ? v.join('、') || '沒有' : typeof v === 'boolean' ? (v ? '是' : '否') : v == null || v === '' ? '沒有' : String(v)); return { changes: Object.keys(x).map((k) => ({ title: titleOf(h), field: N[k], from: say(k, h[k]), to: say(k, x[k]) })) }; },
     match(t) { const s = t.trim(), h = /習慣|暫停|停一下|繼續/.test(s) && said(s); return !h ? null : /(暫停|先停|停一下)/.test(s) ? { args: { id: h.id, paused: true }, score: 0.92 } : /(繼續|恢復)/.test(s) ? { args: { id: h.id, paused: false }, score: 0.92 } : null; },

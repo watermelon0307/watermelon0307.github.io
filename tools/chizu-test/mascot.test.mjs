@@ -7,7 +7,7 @@ const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some(
 const MODS = { S: 'core/store.mjs', R: 'core/registry.mjs', G: 'core/settings.mjs', L: 'ai/rules.mjs', Y: 'modules/mascot/life.mjs' };
 await withBrowser(async ({ open }) => {
   const start = async (size = 'desktop', seed, hash = '#/today') => {
-    const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
+    const p = await open({ size, path: '/chizu/#/today', clock: '10:00' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.locator('html[data-ready]').waitFor({ state:'attached', timeout:30000 });
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.G = m.G.settings; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.hash = () => p.evaluate(() => location.hash); p.go = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(500); }; if (seed) p.id = await p.S(seed); await p.go(hash); return p;
   };

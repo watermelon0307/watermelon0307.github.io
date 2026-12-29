@@ -1,6 +1,7 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
 import { loadDraft as loadCalendarDraft } from '../modules/calendar/draft-loader.mjs';
+import { listQuestion } from './list-question.mjs';
 import { writingTool, writingText, commandLines, scheduleLabel, itemText, alreadyDone } from './writing.mjs';
 import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
@@ -71,7 +72,8 @@ export async function checkEntry(text, { grouped = false } = {}) {
 export async function plan(text, extra = {}) {
   const lines = commandLines(text);
   if (lines.length > MAX_LINES || !isOn('ledger') && await checkEntry(text)) return [];
-  const ctx = { ...nlContext(), ...extra }, out = [], list = toolList().filter(t => t.match);
+  const ctx = { ...nlContext(), weekStart: settings.peek('week.first', 1), ...extra }, out = [];
+  let list;
   for (const [n, line] of lines.entries()) {
     if (extra.signal?.aborted) return [];
     const label = scheduleLabel(line);
@@ -86,7 +88,16 @@ export async function plan(text, extra = {}) {
     }
     if (alreadyDone(line)) continue;
     const body = itemText(line), target = writingTool(body);
+    const question = !target && listQuestion(body, ctx);
+    if (question) {
+      // 明確查詢只能交給啟用的讀取工具。關閉該應用時，不把問句當成新增指令。
+      const tool = tools.get(question.name);
+      if (tool?.perm === 'read' && isOn(tool.module))
+        out.push({ tool, args: question.args, score: 0.97, ask: null, text: line, line: n });
+      continue;
+    }
     let best = null;
+    list ||= toolList().filter(t => t.match);
     for (const t of list) {
       if (target && target !== t.name) continue;
       let m;
