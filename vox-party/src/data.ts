@@ -178,4 +178,5 @@ export type Room = Config & {
   serial: number;
   allowJoin?: boolean;
   local?: boolean;
+  hosted?: boolean;
 };

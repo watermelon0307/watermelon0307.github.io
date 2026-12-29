@@ -5,9 +5,9 @@
 
 從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。
 
-## [VOX PARTY · 聲音遊樂場](vox-party/)
+## [VOX PARTY · 聲音遊樂場](https://watermelon0307.github.io/vox-party/)
 
-猜歌、盲配音、模仿與多人聲音派對。靜態版可單人遊玩，[多人連線與開發說明](vox-party/README.md)。
+猜歌、盲配音、模仿與多人聲音派對。網頁可單人遊玩，或開啟最多 8 人的好友房。[多人連線與開發說明](vox-party/README.md)。
 
 ## [OC Studio 3D · 原創角色工坊](oc-studio/)
 

@@ -1,3 +1,4 @@
+import { connectHosted, deploymentEndpoint, type HostedRoom } from "./hosted";
 import { Studio } from "./studio";
 import React, { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
@@ -75,6 +76,7 @@ const icons = [Gamepad2, Users, Trophy, Blocks, UserRound];
 const standalone = (window as Window & { voxAssets?: Record<string, string> })
   .voxAssets;
 const asset = (file: string) => standalone?.[file] || "public/" + file;
+const inviteKey = new URLSearchParams(location.hash.slice(1)).get("host") || "";
 const invited = new URLSearchParams(location.search).get("room") || "";
 function Wave() {
   return (
@@ -181,6 +183,9 @@ function App() {
     [motion, animate] = useState(() => read("motion", true)),
     [seen, mark] = useState(() => read("seen", false)),
     [busy, wait] = useState(false);
+  const [endpoint, setEndpoint] = useState("");
+  const hosted = useRef<HostedRoom | null>(null);
+  const [checking, setChecking] = useState(!standalone);
   const local = useRef<ReturnType<typeof roomFor> | null>(null),
     socket = useRef<WebSocket | null>(null),
     timer = useRef<number>(0);
@@ -196,8 +201,15 @@ function App() {
     if (!standalone)
       fetch("./api/status")
         .then((r) => r.text())
-        .then((t) => connect(t === "vox"))
-        .catch(() => {});
+        .then(async (t) => {
+          if (t === "vox") return connect(true);
+          if (t.trim() !== "local") return;
+          const url = await deploymentEndpoint();
+          setEndpoint(url);
+          connect(Boolean(url));
+        })
+        .catch(() => {})
+        .finally(() => setChecking(false));
     if (invited) window.history.replaceState({}, "", location.pathname);
   }, []);
   useEffect(() => {
@@ -237,6 +249,10 @@ function App() {
     window.scrollTo(0, 0);
   }, [page, room?.phase]);
   function send(type: string, value?: unknown) {
+    if (hosted.current) {
+      hosted.current.send({ type, value });
+      return;
+    }
     if (local.current) {
       if (action(local.current, "me", { type, value }))
         render(view(local.current, "me") as Room);
@@ -247,6 +263,8 @@ function App() {
       socket.current.send(JSON.stringify({ type, value }));
   }
   function start(c: Config, join = false, solo = false) {
+    if (busy) return;
+    if (!solo && checking) return notify("正在檢查多人連線，請稍候。");
     if (!name.trim()) {
       open("個人資料");
       notify("請先設定暱稱");
@@ -269,6 +287,38 @@ function App() {
     }
     if (!online) return notify("此靜態版本僅支援本機遊玩，請使用連線版加入");
     wait(true);
+    if (endpoint) {
+      try {
+        hosted.current = connectHosted({
+          endpoint,
+          config: c,
+          name: name.trim(),
+          joinCode: join ? code : "",
+          pinnedHost: join && code === invited ? inviteKey : "",
+          update: (playerId, nextRoom) => {
+            identify(playerId);
+            render(nextRoom);
+            wait(false);
+            open((m) =>
+              ["建立房間", "加入房間", "混合派對", "遊戲設定"].includes(m)
+                ? ""
+                : m,
+            );
+          },
+          error: notify,
+          disconnected: (reason) => {
+            hosted.current = null;
+            wait(false);
+            render(null);
+            notify(reason);
+          },
+        });
+      } catch {
+        wait(false);
+        notify("無法啟動好友房，請確認網路。");
+      }
+      return;
+    }
     const s: WebSocket & { datasetRoom?: boolean } = new WebSocket(
       (location.protocol === "https:" ? "wss://" : "ws://") +
         location.host +
@@ -313,6 +363,8 @@ function App() {
     };
   }
   function leave() {
+    hosted.current?.close();
+    hosted.current = null;
     local.current = null;
     socket.current?.close();
     socket.current = null;
@@ -530,7 +582,7 @@ function App() {
                       key={a}
                       onClick={() => {
                         if (a === "主持人模式") {
-                          set({ ...base, limit: 30 });
+                          set({ ...base, limit: endpoint ? 8 : 30 });
                           open("建立房間");
                         } else open(a);
                       }}
@@ -892,7 +944,14 @@ function App() {
                   紅藍對抗: <p>在準備室選擇隊伍，依全隊總分決勝。</p>,
                 }[config.mode]
               }
-              {online ? (
+              {checking ? (
+                <p>正在檢查多人連線…</p>
+              ) : endpoint ? (
+                <p>
+                  線上好友房 · 最多 8
+                  人。房主請保持頁面開啟，離開即關房。請只將房號分享給信任的朋友。
+                </p>
+              ) : online ? (
                 <label>
                   房間人數上限
                   <select
@@ -920,7 +979,11 @@ function App() {
                 onClick={() => start(config)}
               >
                 <Plus />
-                {online ? "建立房間" : "建立本機房間"}
+                {busy || checking
+                  ? "連線中…"
+                  : online
+                    ? "建立房間"
+                    : "建立本機房間"}
               </button>
               {modal === "遊戲設定" && (
                 <button onClick={() => start(config, false, true)}>
@@ -930,7 +993,8 @@ function App() {
               )}
             </>
           )}
-          {modal === "加入房間" && !online && (
+          {modal === "加入房間" && checking && <p>正在檢查多人連線…</p>}
+          {modal === "加入房間" && !checking && !online && (
             <>
               <p>
                 本機版可直接單人遊玩。加入好友的房間需要透過多人伺服器開啟遊戲。
@@ -967,6 +1031,11 @@ function App() {
                   }
                 />
               </label>
+              {endpoint && (
+                <p>
+                  請確認房主身分，只加入信任的好友房。錄音送出後會經房主的裝置分享給房內玩家。
+                </p>
+              )}
               <button className="primary" disabled={code.length !== 6 || busy}>
                 <LogIn />
                 加入房間
@@ -977,7 +1046,9 @@ function App() {
             <>
               <p>
                 {host && room && room.players.length > 1
-                  ? "房主會轉交給下一位玩家。"
+                  ? room.hosted
+                    ? "離開後將關閉好友房，所有玩家會回到大廳。"
+                    : "房主會轉交給下一位玩家。"
                   : "離開後將結束目前的遊戲進度。"}
               </p>
               <button className="primary" onClick={leave}>
@@ -1048,7 +1119,10 @@ function App() {
               )}
               <p>語言 · 繁體中文</p>
               <p>
-                暱稱、戰績與工坊作品儲存於此瀏覽器。錄音只有在你送出後才會分享給房內玩家，伺服器不寫入磁碟。
+                暱稱、戰績與工坊作品儲存於此瀏覽器。錄音只有在你送出後才會分享給房內玩家。
+                {endpoint
+                  ? "線上好友房透過 Supabase Realtime 轉送加密資料，由房主的裝置處理遊戲與錄音。關房後不會保留房間紀錄。"
+                  : "房間伺服器不會將錄音寫入磁碟。"}
               </p>
             </>
           )}
@@ -1332,7 +1406,12 @@ function PlayRoom({
       notify("瀏覽器無法自動複製，請手動選取。");
     }
   }
-  const link = location.origin + location.pathname + "?room=" + r.code;
+  const link =
+    location.origin +
+    location.pathname +
+    "?room=" +
+    r.code +
+    (r.hosted ? "#host=" + encodeURIComponent(r.host) : "");
   const script = custom?.script || scripts[r.scene];
   const title = custom?.title || games[game][0],
     correct = custom?.questions ? 0 : r.question;
@@ -1696,6 +1775,13 @@ function PlayRoom({
           ) : (
             <>
               <h3>房間代碼</h3>
+              {r.hosted && (
+                <p>
+                  {host
+                    ? "請保持頁面開啟，離開會關房。"
+                    : "本場由房主的裝置主持。"}
+                </p>
+              )}
               <div className="between">
                 <strong className="code">
                   {r.code.slice(0, 3)} {r.code.slice(3)}

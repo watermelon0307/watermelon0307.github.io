@@ -1,6 +1,6 @@
 // Cache only VOX assets. Room status must always come from the current server.
 const prefix = "vox-party-v";
-const cacheName = prefix + "1";
+const cacheName = prefix + "2";
 const root = new URL("./", self.location.href);
 const assets = [
   "./",
@@ -8,7 +8,7 @@ const assets = [
   "manifest.webmanifest",
   "public/icon.svg",
   "bundle/app.css",
-  "bundle/app.js",
+  "bundle/app.js?v=rooms1",
   "bundle/hero.webp",
   "bundle/noto.woff2",
   "bundle/montserrat-latin-800-normal.woff2",
