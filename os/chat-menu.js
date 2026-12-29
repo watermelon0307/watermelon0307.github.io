@@ -236,7 +236,7 @@
         if (!press || press.id !== id) return;
         press = null;
         suppressUntil = Date.now() + 700;
-        try { if (navigator.vibrate) navigator.vibrate(10); } catch (er) { /* 略過 */ }
+        window.WarmthMotion?.haptic(10);
         openMenu(id, t);
       }, 460) };
       t.classList.add('xm-pressing');
@@ -319,9 +319,10 @@
       syncSheetOwner();
       return result;
     };
-    function closeSheet(discard) {
+    function closeSheet(discard,flight) {
       if (!sheet) return;
       var el = sheet; sheet = null;
+      el.releaseGrip?.();
       el.searchRequest?.abort();
       el.searchWarmup?.abort();
       el.chapterRequest?.abort();
@@ -332,7 +333,8 @@
       const panel = el.querySelector('.xm-card');
       if (panel) panel.inert = true;
       el.classList.remove('in'); el.classList.add('out');
-      setTimeout(function () { el.remove(); }, REDUCE ? 10 : 260);
+      if (flight) flight.then(()=>el.remove());
+      else setTimeout(function () { el.remove(); }, REDUCE || window.WarmthMotion?.still() ? 10 : 260);
     }
     function openSheet(html, label, onClick) {
       closeSheet();
@@ -382,12 +384,20 @@
     function tutE(ev) { try { var T = window.top && window.top.YWTutorial; if (T) T.emit(ev); } catch (e) { /* 略過 */ } try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: { ev: ev } })); } catch (e) { /* 略過 */ } }
     function act(k, label, icon, cls) { return '<button type="button" class="xm-act ' + (cls || '') + '" data-xm="' + k + '">' + ico(icon) + '<span>' + esc(label) + '</span></button>'; }
 
+    function replyTo(m,who,sid,txt,ch) {
+      inst.setState({ replyTo: { text: txt || '［訊息］', who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: sid, sender: m.from === 'me' ? 'user' : 'npc', full: txt } });
+      setTimeout(function () {
+        if (inst.state.who===who && inst.state.view==='chat') document.getElementById('draft')?.focus();
+      },60);
+    }
     function openMenu(id, el) {
       var who = inst.state.who, m = msgById(who, id);
       if (inst.__xops && inst.__xops.multiOn()) { if (!inst.__xops.pickTo || !inst.__xops.pickTo(id)) inst.__xops.toggle(id); return; }   // 多選中長按另一則：從最後點的那一則一路選到它；沒有可以多選的就當作勾選
       if (m && m.from === 'sys' && m.err) { errMenu(who, m); return; }
       if (!m || m.from === 'sys') return;
       var sid = m.sid && /^m_/.test(String(m.sid)) ? m.sid : null, mine = m.from === 'me', txt = textOf(m), ch = chOf(who);
+      if (el?.isConnected) window.WarmthMotion?.animate(el,[{scale:'1',translate:'0 0'},
+        {scale:'1.04',translate:'0 -6px',offset:.6},{scale:'1',translate:'0 0'}],'sheet',{easing:'ease-out'});
       var name = mine ? '你' : (ch && ch.name) || 'TA';
       var acts = [], X = inst.__xops || null;
       // 順序照「聊天基本操作」：引用、複製、轉發、（回應在上方一排）、收藏、置頂、翻譯、多選、訊息詳情……刪除放最後
@@ -432,6 +442,10 @@
       var sh = openSheet(html, '訊息選單', function (k, b) { run(k, b, who, m, sid, txt, ch); });
       window.YWCharacterTheme?.styleMenu(sh, el);
       sh.trigger = el;
+      const grip=sh.querySelector('.xm-peek');
+      grip?.classList.add('wm-grip');
+      sh.releaseGrip=window.WarmthMotion?.dragSheet(grip,sh.querySelector('.xm-card'),sh.querySelector('.xm-dim'),
+        flight=>{ if (sheet===sh) closeSheet(false,flight); });
       sh.addEventListener('keydown', function (ev) {
         if (!['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End','Tab'].includes(ev.key)) return;
         var buttons = Array.from(sh.querySelectorAll('button:not(:disabled)')).filter(function (b) { return b.getClientRects().length; });
@@ -604,8 +618,7 @@
       if (inst.__xops && typeof inst.__xops[k] === 'function' && /^(part|multi|upto|info|cont|mem|nomem|shot)$/.test(k)) { inst.__xops[k]({ who: who, m: m, sid: sid, txt: txt, ch: ch }); return; }
       if (k === 'quote') {
         closeSheet();
-        inst.setState({ replyTo: { text: txt || '［訊息］', who: m.from === 'me' ? '自己' : (ch && ch.name) || 'TA', sid: sid, sender: m.from === 'me' ? 'user' : 'npc', full: txt } });
-        setTimeout(function () { var el = document.getElementById('draft'); if (el) el.focus(); }, 60);
+        replyTo(m,who,sid,txt,ch);
         return;
       }
       if (k === 'copy') { closeSheet(); copyText(txt); return; }
@@ -1602,19 +1615,20 @@
     root.addEventListener('pointerdown', function (e) {
       if (inst.state.view !== 'chat' || (e.button && e.button !== 0) || e.isPrimary === false) return;
       if (e.target.closest && e.target.closest('input,textarea,select,.xp-ov,.xm-sheet,.xp-mic,[role="dialog"]')) return;
-      sw = { x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false };
+      if (window.WarmthMotion?.gestures(e.target)===false || sw?.on) return;
+      sw = { x0: e.clientX, y0: e.clientY, id: e.pointerId, on: false, turn:roomTurn };
     }, true);
     root.addEventListener('pointermove', function (e) {
       if (!sw || e.pointerId !== sw.id) return;
       var dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
       if (!sw.on) {
-        if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }
+        if (dx < -9 || (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx))) { sw = null; return; }
         if (dx > 16 && dx > Math.abs(dy) * 1.7) { sw.on = true; endPress(); root.classList.add('xm-swiping'); try { var sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (er) { /* 略過 */ } }
         else return;
       }
       var k = (dx - 16) / 120;
       paintTab(k, k >= 1);
-      if (k >= 1 && !sw.buzz) { sw.buzz = true; try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* 略過 */ } }
+      if (k >= 1 && !sw.buzz) { sw.buzz = true; window.WarmthMotion?.haptic(); }
       if (k < 1) sw.buzz = false;
     }, true);
     function swEnd(e) {
@@ -1624,11 +1638,12 @@
       root.classList.remove('xm-swiping');
       suppressUntil = Date.now() + 400;
       var dx = e.clientX - s.x0;
-      if (e.type === 'pointerup' && dx - 16 >= 120) { if (tab) tab.classList.add('go'); setTimeout(function () { hideTab(); if (tab) tab.classList.remove('go'); }, 700); openMemory(); }
+      if (e.type === 'pointerup' && dx - 16 >= 120 && s.turn===roomTurn && !sheet && window.WarmthMotion?.gestures()!==false) { if (tab) tab.classList.add('go'); setTimeout(function () { hideTab(); if (tab) tab.classList.remove('go'); }, 700); openMemory(); }
       else hideTab();
     }
     root.addEventListener('pointerup', swEnd, true);
     root.addEventListener('pointercancel', swEnd, true);
+    root.addEventListener('lostpointercapture', swEnd, true);
     // 第一次進聊天室：提示一下可以右滑
     var memHinted = false, hintTimer;
     try { memHinted = localStorage.getItem('warmth.mem.hint') === '1'; } catch (e) { /* 略過 */ }

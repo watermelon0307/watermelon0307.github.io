@@ -120,6 +120,12 @@ function setup(){
   t.options.offline=true;
   t.options.response=()=>{throw Error('no network');};
   const {shell,required,foreground}=t.boot(null);
+  for(const path of ['os/Motion.html','os/motion-center.css','os/motion-center.js','os/motion-engine.js']){
+    const base=scope+path;
+    assert.ok(required.includes(base),path+' absent from offline settings');
+    shell.set(base,t.file(base));
+    assert.equal(await (await foreground(base)).text(),'old body');
+  }
   for(const path of ['index.app.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js']){
     const base=scope+path;
     const tag=html.split('./'+path+'?v=')[1].split('"')[0];

@@ -22,12 +22,12 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
     var natApp = false; try { natApp = !!(window.top.YWDevice && window.top.YWDevice.info.native); } catch (er) { natApp = false; }
     var I18 = (function () { try { return window.WarmthI18n || null; } catch (e) { return null; } })();
     function stickySub() { var k = window.WarmthSticky ? window.WarmthSticky.label() : '跟著戀人'; return T('set.sticky.sub', 'TA 每天在主畫面留一張便利貼') + ' · ' + ({ '已關閉': T('set.sticky.off', '已關閉'), '跟著戀人': T('set.sticky.auto', '跟著戀人'), '指定的角色': T('set.sticky.pick', '指定的角色') }[k] || k); }
-    function transMode() { try { var v = localStorage.getItem('warmth.fx.trans'); return v === 'classic' || v === 'off' ? v : 'veil'; } catch (er) { return 'veil'; } }
+    function transMode() { try { var v = localStorage.getItem('warmth.fx.trans'); return !v ? 'auto' : v === 'classic' || v === 'off' ? v : 'veil'; } catch (er) { return 'veil'; } }
     function vautoOn() { try { return localStorage.getItem('warmth.voice.autoplay') === '1'; } catch (er) { return false; } }
     function vautoSub() { return vautoOn() ? T('set.vauto.on', '開 · TA 傳來的新訊息會用 TA 的聲音自動唸（點一下關閉）') : T('set.vauto.off', '關 · 點泡泡上方的播放鍵才唸（點一下打開）'); }
     function transSub() {
       var m = transMode();
-      return m === 'veil' ? T('set.trans.veil', '光幕 · 換 App 時一道柔光掠過（點一下切換）') : m === 'classic' ? T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下切換）') : T('set.trans.none', '關閉 · 直接換畫面，沒有動畫（點一下切換）');
+      return m === 'auto' ? '自動 · 從圖示展開，忙碌時淡入' : m === 'veil' ? T('set.trans.veil', '光幕 · 換 App 時一道柔光掠過（點一下切換）') : m === 'classic' ? T('set.trans.classic', '經典 · 從圖示放大、左右滑動（點一下切換）') : T('set.trans.none', '關閉 · 直接換畫面，沒有動畫（點一下切換）');
     }
     function lockSub() { var on = false; try { on = !!window.top.WarmthOS.screenLock.on; } catch (er) { on = false; } return on ? T('set.lock.on', '開著 · 打開餘溫要先解鎖') : T('set.lock.off', '關著 · 可以用圖案或數字鎖住餘溫的畫面'); }
     pool.innerHTML =
@@ -182,12 +182,12 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
         W.toast(von ? T('set.vauto.toast.on', '已開啟自動播放語音') : T('set.vauto.toast.off', '已關閉自動播放語音'));
         return;
       }
-      if (id === 'trans') {   // 光幕 → 經典 → 關閉 → 光幕
-        var nx = { veil: 'classic', classic: 'off', off: 'veil' }[transMode()];
-        try { localStorage.setItem('warmth.fx.trans', nx); } catch (er) { /* 存不了就不換 */ }
+      if (id === 'trans') {   // 自動 → 光幕 → 經典 → 關閉 → 自動
+        var nx = { auto:'veil', veil: 'classic', classic: 'off', off: 'auto' }[transMode()];
+        try { if (nx==='auto') localStorage.removeItem('warmth.fx.trans'); else localStorage.setItem('warmth.fx.trans', nx); } catch (er) { /* 存不了就不換 */ }
         var subEl = b.querySelector('.rs');
         if (subEl) subEl.textContent = transSub();
-        W.toast(nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
+        W.toast(nx === 'auto' ? '已換成自動轉場' : nx === 'veil' ? T('set.trans.on', '已換成光幕轉場') : nx === 'classic' ? T('set.trans.off', '已換成經典轉場') : T('set.trans.noned', '已關閉轉場動畫'));
         return;
       }
       if (id === 'agechk') {

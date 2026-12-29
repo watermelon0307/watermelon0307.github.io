@@ -33,6 +33,10 @@ dialog.wos-sw :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   scroll-snap-align: center; touch-action: pan-x; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .wos-sw-card.drag { z-index: 2; }
+.wos-sw-rail .wos-sw-card:not(.gone) .wos-sw-open {
+  transform:translateX(calc(-18px * var(--wm-offset,0))) scale(calc(1 - .06 * var(--wm-offset,0) * var(--wm-offset,0)));
+  opacity:calc(1 - .18 * var(--wm-offset,0) * var(--wm-offset,0));
+}
 .wos-sw-open, .wos-sw-card.ghost {
   display: block; margin: 0; padding: 0; border: 0; border-radius: 30px; overflow: hidden; color: #fff; text-align: left;
   background:

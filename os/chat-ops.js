@@ -38,7 +38,7 @@
         try { new MutationObserver(soon).observe(root, { childList: true, subtree: true }); } catch (e) { /* 略過 */ }
         scan();
       })();
-      var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+      const motion=window.WarmthMotion;
       function tut(ev, d) {
         try { window.dispatchEvent(new CustomEvent('yw-tut', { detail: Object.assign({ ev: ev }, d || {}) })); } catch (e) { /* 略過 */ }
         try { if (window.top !== window && window.top.YWTutorial) window.top.YWTutorial.emit(ev, d); } catch (e) { /* 跨來源就算了 */ }
@@ -58,7 +58,12 @@
         if (m.card) return '［卡片］' + (m.card.content || '');
         return t;
       }
-      function focusDraft() { setTimeout(function () { var el = document.getElementById('draft'); if (el) try { el.focus(); } catch (e) { /* 略過 */ } }, 60); }
+      function focusDraft() {
+        const turn=X.roomTurn();
+        setTimeout(function () {
+          if (turn===X.roomTurn() && inst.state.view==='chat' && !X.sheet()) document.getElementById('draft')?.focus();
+        },60);
+      }
 
       // ================= 畫面資料：引用框（誰說的、選取的一段、多重、撤回） =================
       var prev = inst.renderVals;
@@ -224,46 +229,63 @@
         sqIcon.innerHTML = X.ico(X.IC.quote);
         root.appendChild(sqIcon); return sqIcon;
       }
+      const returning=new WeakMap();
       root.addEventListener('pointerdown', function (e) {
-        if (multiOn() || inst.state.view !== 'chat' || (e.button && e.button !== 0) || e.isPrimary === false) return;
-        var t = e.target.closest && e.target.closest('[data-xmid]');
-        if (!t || !root.contains(t) || t.closest('.xm-sheet') || t.closest('.xp-ov') || t.closest('.xo-bar') || t.closest('.pk-deck') || t.classList.contains('xp-meta')) return;   // 一疊照片的左右撥是換張，不是引用
-        sq = { x0: e.clientX, y0: e.clientY, id: e.pointerId, el: t, row: t.closest('.cr-row') || t, on: false, dx: 0 };
+        if (sq?.on || motion?.gestures(e.target)===false || multiOn() || inst.state.view !== 'chat' || e.button>0 || e.isPrimary===false) return;
+        const el=e.target.closest?.('[data-xmid]');
+        if (!el || !root.contains(el) || el.closest('.xm-sheet,.xp-ov,.xo-bar,.pk-deck,.xp-meta')) return;
+        sq={x0:e.clientX,y0:e.clientY,id:e.pointerId,el,row:el.closest('.cr-row') || el,k:scale(),
+          pointer:motion?.pointer(e),mid:el.dataset.xmid,who:inst.state.who,turn:X.roomTurn()};
       }, true);
       root.addEventListener('pointermove', function (e) {
-        if (!sq || e.pointerId !== sq.id) return;
-        var k = scale(), dx = (e.clientX - sq.x0) / k, dy = (e.clientY - sq.y0) / k;
+        if (!sq || e.pointerId!==sq.id) return;
+        sq.pointer?.move(e);
+        const k=sq.k,dx=(e.clientX-sq.x0)/k,dy=(e.clientY-sq.y0)/k;
         if (!sq.on) {
-          if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { sq = null; return; }
-          if (dx < -9 && Math.abs(dx) > Math.abs(dy) * 1.15) {
-            sq.on = true; X.suppress(700);
-            try { var sel = window.getSelection(); if (sel) sel.removeAllRanges(); } catch (er) { /* 略過 */ }
-            var r = sq.row.getBoundingClientRect(), rr = root.getBoundingClientRect(), ic = icon();
-            ic.style.top = ((r.top - rr.top) / k + r.height / k / 2 - 17) + 'px';
-            ic.classList.add('on');
-          } else return;
+          if (dx>9 || (Math.abs(dy)>12 && Math.abs(dy)>Math.abs(dx))) { sq=null; return; }
+          if (dx>=-9 || Math.abs(dx)<=Math.abs(dy)*1.15) return;
+          sq.on=true; X.suppress(700);
+          try { window.getSelection()?.removeAllRanges(); sq.el.setPointerCapture(e.pointerId); } catch {}
+          // Re-grab at the visible position if a previous release is still settling.
+          const previous=returning.get(sq.row);
+          sq.start=previous?.playState==='running' ? parseFloat(getComputedStyle(sq.row).translate)||0 : 0;
+          previous?.cancel();
+          const r=sq.row.getBoundingClientRect(), rr=root.getBoundingClientRect(), ic=icon();
+          ic.style.top=((r.top-rr.top+r.height/2)/k-17)+'px';
+          ic.classList.add('on');
         }
-        inst.sg = null;   // 讓聊天室自己的「左滑看心情」這一次不動
-        var d = Math.max(-88, Math.min(0, dx)); sq.dx = d;
-        sq.row.style.transition = 'none'; sq.row.style.transform = 'translateX(' + d + 'px)';
-        var ic2 = icon(); ic2.style.setProperty('--k', String(Math.min(1, -d / 58)));
-        var ready = d <= -58;
-        if (ready && !sq.buzz) { sq.buzz = true; try { if (navigator.vibrate) navigator.vibrate(8); } catch (er) { /* 略過 */ } }
-        if (!ready) sq.buzz = false;
-        ic2.classList.toggle('ready', ready);
+        inst.sg=null;
+        // A re-grab inherits position, never the previous quote threshold.
+        const raw=Math.min(0,sq.start*Math.max(0,1-Math.abs(dx)/58)+dx);
+        const d=sq.dx=raw>=-58 ? raw : -58+(motion?.rubber(raw+58,30) ?? Math.max(-30,raw+58));
+        sq.row.style.translate=d+'px 0';
+        const ready=d<=-58;
+        icon().style.setProperty('--k', String(Math.min(1,-d/58)));
+        if (ready && !sq.buzz) motion?.haptic();
+        sq.buzz=ready;
+        sq.el.classList.toggle('wm-quote',ready);
+        icon().classList.toggle('ready',ready);
       }, true);
       function sqEnd(e) {
-        if (!sq || e.pointerId !== sq.id) return;
-        var s = sq; sq = null;
+        if (!sq || e.pointerId!==sq.id || (e.type==='lostpointercapture' && e.target!==sq.el)) return;
+        const s=sq; sq=null;
         if (!s.on) return;
         X.suppress(450);
-        s.row.style.transition = REDUCE ? 'none' : 'transform .26s cubic-bezier(.2,.9,.2,1)'; s.row.style.transform = '';
-        setTimeout(function () { s.row.style.transition = ''; }, 300);
-        if (sqIcon) sqIcon.classList.remove('on', 'ready');
-        if (e.type === 'pointerup' && s.dx <= -58) quoteLocal(s.el.getAttribute('data-xmid'));
+        s.row.style.translate='';
+        s.el.classList.remove('wm-quote');
+        sqIcon?.classList.remove('on','ready');
+        const vx=(s.pointer?.speed(e).vx || 0)/s.k;
+        const a=motion?.animate(s.row,[{translate:s.dx+'px 0'},{translate:'0 0'}],'refresh',
+          {easing:motion.easing(motion.release(vx,-s.dx,'refresh'))});
+        if (a) returning.set(s.row,a);
+        if (e.type==='pointerup' && s.dx<=-58 && s.turn===X.roomTurn() && inst.state.view==='chat' &&
+            inst.state.who===s.who && s.el.isConnected && s.el.dataset.xmid===s.mid &&
+            !X.sheet() && !multiOn() && motion?.gestures()!==false) quoteLocal(s.mid);
       }
       root.addEventListener('pointerup', sqEnd, true);
       root.addEventListener('pointercancel', sqEnd, true);
+      root.addEventListener('lostpointercapture',sqEnd,true);
+      document.addEventListener('wos:hidden',()=>{ if (sq) sqEnd({pointerId:sq.id,type:'pointercancel'}); });
       function quoteLocal(id, part) {
         var who = inst.state.who, m = X.msgById(who, id), ch = X.chOf(who);
         if (!m) return;

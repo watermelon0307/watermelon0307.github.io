@@ -151,16 +151,21 @@
       el.innerHTML = html;
       root.appendChild(el);
       stack.push(el);
-      requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('xp-in'); }); });
-      setTimeout(function () { var f = el.querySelector('[data-focus]') || el.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
+      requestAnimationFrame(function () { requestAnimationFrame(function () { if (!el.__closing) el.classList.add('xp-in'); }); });
+      setTimeout(function () { if (el.__closing || !el.isConnected) return; var f = el.querySelector('[data-focus]') || el.querySelector('button'); if (f) try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
       return el;
     }
     function closeOv(el, then) {
       if (!el || el.__closing) return;
       el.__closing = true;
+      const image=el.classList.contains('xp-view') && el.querySelector('.xp-view-in img');
+      const returning=image && window.WarmthMotion?.collapseImage(image);
+      if (returning) { el.classList.add('wm-returning');el.inert=true; }
       el.classList.remove('xp-in'); el.classList.add('xp-out');
       stack = stack.filter(function (x) { return x !== el; });
-      setTimeout(function () { el.remove(); if (then) then(); }, REDUCE ? 10 : 300);
+      const finish=()=>{el.remove(); if (then) then();};
+      if (returning) returning.finished.then(finish,finish);
+      else setTimeout(finish, REDUCE || window.WarmthMotion?.still() ? 10 : 300);
     }
     document.addEventListener('keydown', function (e) {
       if (e.defaultPrevented || e.isComposing || (e.key !== 'Escape' && e.key !== 'Tab')) return;
@@ -486,9 +491,9 @@
       var m = msgOf(b.getAttribute('data-xmid')), who = inst.state.who;
       if (!m) return;
       if (b.classList.contains('xp-pic')) {
-        if (inst.__pics && inst.__pics.tap(m, who)) return;   // 一疊裡的、影片：可以左右看、可以播放
+        if (inst.__pics && inst.__pics.tap(m, who, b)) return;   // 一疊裡的、影片：可以左右看、可以播放
         var u = m.pic ? mediaURL(m.pic) : '';
-        if (u) viewer({ src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
+        if (u) viewer({ source:b, src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
         else if (m.picCap) viewer({ src: '', grad: m.picGrad, cap: m.picCap });
       } else if (b.classList.contains('xp-voice')) {
         if (m.from === 'me' && !m.voice.audio) { setTranscript(m); }
@@ -599,6 +604,7 @@
       var stage = el.querySelector('.xp-view-in'), pic = stage.firstElementChild, gest = null;
       function shut() { if (gest) { gest.destroy(); gest = null; } closeOv(el); }
       el.__esc = shut;
+      if (o.source && pic) window.WarmthMotion?.expandImage(pic,o.source);
       if (window.YWPinch && pic) {
         gest = window.YWPinch.attach(stage, pic, {
           zoom: !!o.src, backdrop: el.querySelector('.xp-view-bd'),
@@ -689,7 +695,16 @@
     // ============================================================
     var aud = null, SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';
     function unlock() {   // iOS：在點擊當下先讓播放器「被使用者啟動過」，之後拿到語音檔才能播
-      if (!aud) { aud = new Audio(); aud.preload = 'auto'; }
+      if (!aud) {
+        aud = new Audio(); aud.preload = 'auto';
+        aud.addEventListener('timeupdate',()=>{
+          // Until the optional waveform module loads, keep progress on the native media clock.
+          if (inst.__vk || !vstate.id || !Number.isFinite(aud.duration) || aud.duration<=0 || document.hidden) return;
+          const button=root.querySelector('.xp-voice.xp-play:not(.vk-on)');
+          if (button?.dataset.xmid===String(vstate.id))
+            button.style.setProperty('--wm-played',String(Math.min(1,aud.currentTime/aud.duration)));
+        });
+      }
       if (!aud.__unlocked) { aud.__unlocked = true; try { aud.src = SILENT; var p = aud.play(); if (p && p.catch) p.catch(function () {}); } catch (e) { /* 略過 */ } }
       return aud;
     }

@@ -242,16 +242,50 @@
       var value = Math.round(px * 10) / 10 + 'px';
       if (bar.style.getPropertyValue('--vk-px') !== value) bar.style.setProperty('--vk-px', value);
     }
-    var lastFrame = 0;
+    // Share this single playback clock with the compact default voice button.
+    // Sample the stored RMS envelope at the playhead. Do not reroute audio,
+    // request the microphone, or decode again on a frame.
+    var lastFrame = 0, compact = null, sampleKey = '', lastPeak = '';
+    function detachMeter(){
+      if (!compact) return;
+      compact.classList.remove('wm-meter');
+      for (const name of ['played','left','mid','right']) compact.style.removeProperty('--wm-'+name);
+      compact=null;
+      lastPeak='';
+    }
+    function paintMeter(button,f,audio) {
+      if (button!==compact) { detachMeter(); compact=button; }
+      f=Math.max(0,Math.min(1,f));
+      const pct=f.toFixed(4);
+      if (button.style.getPropertyValue('--wm-played')!==pct) button.style.setProperty('--wm-played',pct);
+      const hex=audio && peaks[sampleKey];
+      if (!hex || hex.length!==NP || window.WarmthMotion?.still() || window.WarmthFluid?.policy.light) {
+        button.classList.remove('wm-meter');
+        lastPeak='';
+        return;
+      }
+      const i=Math.min(NP-1,Math.floor(f*NP));
+      const slice=(hex[i-1]||hex[i])+hex[i]+(hex[i+1]||hex[i]);
+      if (slice===lastPeak && button.classList.contains('wm-meter') && button.style.getPropertyValue('--wm-mid')) return;
+      lastPeak=slice;
+      button.classList.add('wm-meter');
+      ['left','mid','right'].forEach((name,j)=>{
+        const height=.16+.84*parseInt(slice[j],16)/15;
+        button.style.setProperty('--wm-'+name,height.toFixed(3));
+      });
+    }
     function tick(now) {
       if (now - lastFrame < 40) { raf = requestAnimationFrame(tick); return; }
       lastFrame = now;
       raf = 0;
       var P = inst.__xpVoice, st = P && P.state ? P.state() : null;
       if (!st || !st.id || (st.st !== 'play' && st.st !== 'pause')) { clearProg(); lastId = null; return; }
-      if (st.id !== lastId) { lastId = st.id; t0 = Date.now(); }
-      var b = null;
-      Array.prototype.forEach.call(root.querySelectorAll('.xp-voice.vk-on.xp-play, .xp-voice.vk-on.xp-pause'), function (el) { b = el; });
+      if (st.id !== lastId) {
+        lastId = st.id; t0 = Date.now();
+        sampleKey=keyOf(thread(inst.state.who).find(m=>m.id===st.id));
+      }
+      const b=root.querySelector('.xp-voice[data-xmid]:is(.xp-play,.xp-pause)');
+      if (compact && (b!==compact || b.classList.contains('vk-on'))) detachMeter();
       if (b && !(drag && drag.on)) {
         var a = P.audio ? P.audio() : null, f = 0, wv = b.querySelector('.vk-wave');
         if (a && st.mode === 'audio' && isFinite(a.duration) && a.duration > 0.2) {
@@ -263,43 +297,59 @@
           f = Math.min(0.98, elapsed / d);
         }
         if (wv) writeProgress(b, f * wv.offsetWidth);
+        else if (b.dataset.xmid===String(st.id)) paintMeter(b,f,st.mode==='audio');
       }
       if (st.st === 'play') raf = requestAnimationFrame(tick);
     }
-    function clearProg() { Array.prototype.forEach.call(root.querySelectorAll('.xp-voice'), function (el) { if (el.style.getPropertyValue('--vk-px')) el.style.removeProperty('--vk-px'); }); }
+    function clearProg() { detachMeter(); Array.prototype.forEach.call(root.querySelectorAll('.xp-voice'), function (el) { if (el.style.getPropertyValue('--vk-px')) el.style.removeProperty('--vk-px'); }); }
     function kick() { if (!raf) raf = requestAnimationFrame(tick); }
     // 拖聲波：跳到那個位置（只有雲端聲音有音檔可以跳）。橫向拖超過 8px 才算，不會跟點一下、長按打架
     var drag = null;
     function seekTo(e) {
-      var r = drag.wv.getBoundingClientRect(), f = Math.max(0, Math.min(0.995, (e.clientX - r.left) / Math.max(1, r.width)));
-      writeProgress(drag.bar, f * r.width); drag.f = f;
+      var r = drag.box, f = Math.max(0, Math.min(0.995, (e.clientX - r.left) / Math.max(1, r.width)));
+      writeProgress(drag.bar, f * drag.width); drag.f = f;
     }
     root.addEventListener('pointerdown', function (e) {
       var wv = e.target.closest && e.target.closest('.xp-voice.vk-on .vk-wave'), P = inst.__xpVoice, st = P && P.state ? P.state() : null, a = P && P.audio ? P.audio() : null;
       if (!wv || !st || !st.id || st.mode !== 'audio' || !a || !isFinite(a.duration) || !(a.duration > 0.2)) return;
       var bar = wv.closest('.xp-voice');
       if (String(bar.getAttribute('data-xmid')) !== String(st.id)) return;
-      drag = { wv: wv, bar: bar, x: e.clientX, on: false, a: a, f: 0 };
+      if ((drag && drag.id!==e.pointerId) || (e.pointerType && !e.isPrimary) || e.button>0 ||
+          window.WarmthMotion?.config.gestures===false) return;
+      drag = { wv: wv, bar: bar, x: e.clientX, y:e.clientY, on: false, a: a, f: 0, id:e.pointerId,
+        state:st,box:wv.getBoundingClientRect(),width:wv.offsetWidth };
     });
     root.addEventListener('pointermove', function (e) {
-      if (!drag) return;
-      if (!drag.on && Math.abs(e.clientX - drag.x) > 8) { drag.on = true; drag.bar.classList.add('vk-seek'); }
+      if (!drag || e.pointerId!==drag.id) return;
+      if (!drag.on && Math.abs(e.clientY-drag.y)>Math.max(8,Math.abs(e.clientX-drag.x))) { drag=null; return; }
+      if (!drag.on && Math.abs(e.clientX - drag.x) > 8) {
+        drag.on = true;
+        drag.bar.classList.add('vk-seek');
+        try { drag.wv.setPointerCapture(e.pointerId); } catch {}
+      }
       if (drag.on) seekTo(e);
     });
-    function dragEnd() {
-      if (!drag) return;
+    function dragEnd(e) {
+      if (!drag || e.pointerId!==drag.id || (e.type==='lostpointercapture' && e.target!==drag.wv)) return;
       var d = drag; drag = null;
       if (!d.on) return;
       d.bar.classList.remove('vk-seek');
+      if (e.type!=='pointerup' || d.state!==inst.__xpVoice.state() || !d.bar.isConnected) { kick();return; }
       try { d.a.currentTime = d.f * d.a.duration; } catch (er) { /* 略過 */ }
       // 放開會多一次 click（暫停／播放）：吞掉這一次
       var eat = function (ev) { ev.stopPropagation(); ev.preventDefault(); root.removeEventListener('click', eat, true); };
       root.addEventListener('click', eat, true); setTimeout(function () { root.removeEventListener('click', eat, true); }, 400);
       kick();
     }
-    root.addEventListener('pointerup', dragEnd); root.addEventListener('pointercancel', dragEnd);
+    for (const name of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(name,dragEnd,true);
+    document.addEventListener('wos:hidden',()=>{
+      drag?.bar.classList.remove('vk-seek');
+      drag=null;
+      if (raf) cancelAnimationFrame(raf);
+      raf=0;lastId=null;clearProg();
+    });
     var rv2 = inst.renderVals;
-    inst.renderVals = function () { var v = rv2.apply(this, arguments); var P = inst.__xpVoice, st = P && P.state ? P.state() : null; if (st && st.id) kick(); return v; };
+    inst.renderVals = function () { var v = rv2.apply(this, arguments); var P = inst.__xpVoice, st = P && P.state ? P.state() : null; if (st && st.id || lastId!=null) kick(); return v; };
 
     // 雲端聲音的音檔拿到了：照真的音量重畫這一則的聲波
     inst.__vkBlob = function (m, blob) {

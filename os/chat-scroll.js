@@ -281,6 +281,13 @@
           if (Math.abs(width-w) < rowTolerance) width = w;
           if (Math.abs(height-h) < rowTolerance) height = h;
           if (width === w && height === h) continue;
+          // Keep the bottom edge anchored. Compensate only the newly wrapped
+          // line of the latest response, never resize the scroll container.
+          if (stick && !touching && active() && target===box.lastElementChild &&
+              target.classList.contains('cr-their') && height>h+2 && height-h<65 && h>20) {
+            window.WarmthMotion?.animate(target,[{scale:'1 '+h/height,transformOrigin:'bottom'},
+              {scale:'1 1',transformOrigin:'bottom'}],145,{easing:'ease-out'});
+          }
         }
         target.style.setProperty('--row-w', width + 'px');
         target.style.setProperty('--row-h', height + 'px');
@@ -602,12 +609,61 @@
     // A requestAnimationFrame after the scroll alignment measures pre-paint
     // visibility. Only send a duration to diagnostics, never a row or a draft.
     let visible=true, visit=0, sentVisit=-1;
-    W.onVisibility?.(on=>{ visible=on; if (!on) visit++; });
-    inst.__measureSent = function (who, id, start) {
+    let stopFlight=null;
+    W.onVisibility?.(on=>{ visible=on; if (!on) {visit++;stopFlight?.();} });
+    // The list clips everything below the last row. Move an inert text-only
+    // surface over the composer, then hand off to the real, accessible row.
+    // Never copy a media element, form control, quote, message ID or listener.
+    function flyFromInput(el,bubble,source,r,motion) {
+      stopFlight?.();
+      const text=bubble.querySelector(':scope > .sc-interp')?.textContent;
+      if (!text || r.height>155 || bubble.querySelector('.xq,img,[role=img]') || window.WarmthFluid?.policy.light) {
+        motion.animate(bubble,[{opacity:.55,translate:'0 8px'},{opacity:1,translate:'0 0'}],'page');
+        return;
+      }
+      const scale=scaleOf(el);
+      const style=getComputedStyle(bubble), flight=document.createElement('span');
+      flight.className='wm-flight';
+      flight.setAttribute('aria-hidden','true');
+      flight.inert=true;
+      flight.textContent=text;
+      Object.assign(flight.style,{
+        position:'fixed',left:r.left+'px',top:r.top+'px',pointerEvents:'none',overflow:'hidden',
+        width:r.width/scale+'px',height:r.height/scale+'px',transform:'scale('+scale+')',transformOrigin:'top left',
+        zIndex:999,boxSizing:'border-box',overflowWrap:'anywhere',whiteSpace:style.whiteSpace,
+        fontFamily:style.fontFamily,fontSize:style.fontSize,fontWeight:style.fontWeight,
+        letterSpacing:style.letterSpacing,lineHeight:style.lineHeight,padding:style.padding,
+        border:style.border,borderRadius:style.borderRadius,color:style.color,background:style.background
+      });
+      const dx=source.left-r.left+(6-parseFloat(style.paddingLeft))*scale;
+      const dy=source.top-r.top;
+      document.body.append(flight);
+      const travel=motion.animate(flight,[
+        {translate:dx+'px '+dy+'px',borderRadius:'22px',opacity:.65},
+        {translate:'0 0',opacity:1,offset:.85},{translate:'0 0',opacity:0}
+      ],'page',{easing:motion.easing(0,true)});
+      if (!travel) {flight.remove();return;}
+      const reveal=motion.animate(bubble,[{opacity:0},{opacity:0,offset:.85},{opacity:1}],
+        'page',{easing:motion.easing(0,true)});
+      const cancel=()=>{
+        if (stopFlight!==cancel) return;
+        stopFlight=null;
+        el.removeEventListener('pointerdown',cancel);
+        el.removeEventListener('wheel',cancel);
+        window.removeEventListener('resize',cancel);
+        travel.cancel();reveal?.cancel();flight.remove();
+      };
+      stopFlight=cancel;
+      el.addEventListener('pointerdown',cancel,{passive:true});
+      el.addEventListener('wheel',cancel,{passive:true});
+      window.addEventListener('resize',cancel);
+      travel.finished.then(cancel,cancel);
+    }
+    inst.__measureSent = function (who, id, start,source) {
       if (!visible || !Number.isFinite(start) || start<0 || start>performance.now()+1 || !Number.isSafeInteger(id)) return;
       const row=inst.state.threads[who]?.find(m=>m.id===id);
       if (row?.from!=='me' || !row.operationId || row.srv) return;
-      watchBubble(who,id,start,false);
+      watchBubble(who,id,start,false,source);
     };
     inst.__measureReply = function (who, id, stamp) {
       if (!visible || document.hidden || !inChat() || inst.state.who!==who || !S.atLatest() ||
@@ -616,7 +672,7 @@
       if (!Number.isFinite(start) || start<0 || start>performance.now()+1) return;
       watchBubble(who,id,start,true);
     };
-    function watchBubble(who,id,start,reply) {
+    function watchBubble(who,id,start,reply,source) {
       const round=visit, mounted=reply ? performance.now() : start;
       // Mark the first eligible send at dispatch. An older bubble coming
       // into view later cannot turn the second send into the first.
@@ -633,6 +689,15 @@
           // For a message taller than the viewport the last line must be visible.
           if (r.height && bounds.height && r.bottom>bounds.top && r.bottom<=bounds.bottom+1 &&
               (r.top>=bounds.top-1 || r.height>bounds.height)) {
+            const motion=window.WarmthMotion;
+            if (motion && !motion.still() && r.height<=bounds.height) {
+              if (!reply && source?.width) {
+                flyFromInput(el,bubble,source,r,motion);
+              } else if (reply) {
+                motion.animate(bubble,[{scale:'.92',translate:'0 6px',opacity:.4},
+                  {scale:'1',translate:'0 0',opacity:1}],'notification');
+              }
+            }
             const ms=performance.now()-start;
             try {
               const fluid=window.top.WarmthFluid;
@@ -652,9 +717,17 @@
     function sync() {
       var s = inst.state || {};
       if (s.view !== snap.view || s.who !== snap.who) {
+        stopFlight?.();
         visit++;
         resetPaging();
         var entering = s.view === 'chat' && (snap.view !== 'chat' || s.who !== snap.who);
+        if (entering && snap.who!==s.who && window.WarmthMotion && !WarmthMotion.still()) {
+          const room=root.querySelector('.cr-room');
+          for (const el of room?.querySelectorAll('.cr-who-av,.cr-who-n') || [])
+            WarmthMotion.animate(el,[{opacity:.25,translate:'-8px 0'},{opacity:1,translate:'0 0'}],'page');
+          const wall=room?.querySelector(':scope > div[aria-hidden="true"]');
+          if (wall) WarmthMotion.animate(wall,[{opacity:0},{opacity:getComputedStyle(wall).opacity}],'theme');
+        }
         snap.view = s.view; snap.who = s.who;
         if (entering) reading.enter(s.who); else reading.cancel();
       }

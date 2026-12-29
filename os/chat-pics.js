@@ -468,7 +468,7 @@
     function scale() { try { return inst.scale ? inst.scale() || 1 : 1; } catch (e) { return 1; } }
     root.addEventListener('pointerdown', function (e) {
       var d = e.target.closest && e.target.closest('.pk-stack:not(.pk-open) .pk-deck');
-      if (!d || multiOn() || e.isPrimary === false || e.button) return;
+      if (!d || multiOn() || e.isPrimary === false || e.button || window.WarmthMotion?.gestures()===false) return;
       dr = { id: e.pointerId, x: e.clientX, y: e.clientY, t: Date.now(), top: d.querySelector('.pk-p0'), key: d.parentElement.getAttribute('data-pk-g'), on: false, dx: 0 };
     }, true);
     root.addEventListener('pointermove', function (e) {
@@ -502,14 +502,14 @@
       var list = threadOf(who), i = list.indexOf(m), vms = [], r = i < 0 ? null : runs(list, vms).find(function (x) { return x[0] <= i && i <= x[1]; });
       return r ? list.slice(r[0], r[1] + 1) : [m];
     }
-    function tap(m, who) {
+    function tap(m, who, source) {
       if (!m.pic) return false;
       var all = siblings(m, who);
       if (all.length < 2 && !m.vid && !m.alb) return false;
-      gallery(all, all.indexOf(m), who);
+      gallery(all, all.indexOf(m), who, source);
       return true;
     }
-    function gallery(ms, idx, who) {
+    function gallery(ms, idx, who, source) {
       var n = ms.length, el = K.overlay('xp-view pk-view', '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"></div><p class="xp-view-cap" aria-live="polite"></p><div class="xp-view-bar">' +
         (n > 1 ? '<button type="button" data-x="prev" aria-label="上一個">' + svgI(ICON.prev, 20) + '</button><span class="pk-vn"></span><button type="button" data-x="next" aria-label="下一個">' + svgI(ICON.next, 20) + '</button>' : '') +
         '<a class="xp-view-save" aria-label="存到裝置" hidden>' + svgI(ICON.save, 20) + '</a><button type="button" data-x="close" data-focus aria-label="關閉">' + svgI(ICON.x, 20) + '</button></div>', '看照片和影片');
@@ -519,7 +519,7 @@
       function keys(e) { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }
       function go(by) { if (n > 1) { idx = (idx + by + n) % n; show(); } }
       function show() {
-        clear();
+        clear();stage.classList.remove('wm-linked');
         var m = ms[idx], my = ++turnId, b = m.alb || {}, src = K.mediaURL(m.pic);
         cap.textContent = [m.text || m.vid && m.picCap, [b.name, b.at ? day(b.at) : ''].filter(Boolean).join('・')].filter(Boolean).join('　');
         cap.hidden = !cap.textContent; save.hidden = true;
@@ -529,6 +529,7 @@
           if (!src) { setTimeout(function () { if (my === turnId && !el.__closing) show(); }, 250); return; }
           stage.innerHTML = '<img alt="' + esc(m.text || '第 ' + (idx + 1) + ' 張照片') + '" src="' + esc(src) + '">';
           save.href = src; save.download = 'warmth-photo.jpg'; save.hidden = false;
+          if (source && my===1) window.WarmthMotion?.expandImage(stage.firstElementChild,source);
           if (window.YWPinch) gest = window.YWPinch.attach(stage, stage.firstElementChild, { zoom: true, backdrop: el.querySelector('.xp-view-bd'), fade: [cap, el.querySelector('.xp-view-bar')], onTap: function () { if (eat < Date.now()) shut(); }, onClose: shut });
           return;
         }

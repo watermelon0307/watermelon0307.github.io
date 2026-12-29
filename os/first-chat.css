@@ -13,7 +13,7 @@
 [data-wos-root="FirstChat"] .cr-back { min-height:44px; min-width:44px; }
 .fc-skip { flex:none; border-radius:22px; padding:0 13px; color:var(--wk-ink-2); background:var(--wk-well); font-size:14px; }
 .fc-track { flex:none; border-radius:4px; background:var(--wk-line); height:3px; margin:12px 23px 6px; }
-.fc-track span { display:block; transform-origin:left; width:100%; height:100%; border-radius:inherit; background:var(--wk-acc); transition:transform .22s cubic-bezier(.2,.82,.2,1); }
+.fc-track span { display:block; transform-origin:left; width:100%; height:100%; border-radius:inherit; background:var(--wk-acc); transition:transform var(--wm-page,.32s) var(--wm-ease,cubic-bezier(.2,.82,.2,1)); }
 #msglist { scrollbar-gutter:stable; overscroll-behavior:contain; overflow-anchor:none; }
 #msglist > * { flex-shrink:0; }
 #msglist .xp-bub { display:block; white-space:pre-wrap; user-select:text; -webkit-user-select:text; }

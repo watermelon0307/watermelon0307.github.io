@@ -15,7 +15,7 @@
   var ON = '.on,.active,.sel,.cur,.is-on,.is-active,[aria-selected="true"],[aria-checked="true"],[aria-pressed="true"],[aria-current]:not([aria-current="false"])';
   var boxes = [], memo = new Map(), scanT = 0, mq = null, reduce = false;
   try { mq = W.matchMedia('(prefers-reduced-motion: reduce)'); reduce = mq.matches; if (mq.addEventListener) mq.addEventListener('change', function () { reduce = mq.matches; }); } catch (e) { /* 舊瀏覽器 */ }
-  function calm() { return reduce || DE.classList.contains('wk-lite'); }
+  function calm() { return W.WarmthMotion?.still() || reduce || DE.classList.contains('wk-lite'); }
   function raf(fn) { return (W.requestAnimationFrame || function (f) { return setTimeout(function () { f(Date.now()); }, 16); })(fn); }
 
   function activeOf(b) {
@@ -51,10 +51,20 @@
     b.raf = 0;
     if (!b.c.isConnected || b.c.__wkcap!==b) return;
     var dt = clamp((now - b.t) / 1000, 0.001, 0.034); b.t = now;
-    var n = dt > 0.018 ? 2 : 1, h = dt / n, i, j, go = false;
-    for (j = 0; j < n; j++) for (i = 0; i < 4; i++) {
-      var a = -b.k[i] * (b.p[i] - b.tg[i]) - b.d[i] * b.v[i];
-      b.v[i] += a * h; b.p[i] += b.v[i] * h;
+    var motion=W.WarmthMotion, n = dt > 0.018 ? 2 : 1, h = dt / n, i, j, go = false;
+    if (motion) {
+      var cfg=motion.config;
+      for (i=0;i<4;i++) {
+        var params=motion.spring() ? {stiffness:b.k[i]*cfg.stiffness/340,damping:b.d[i]*cfg.damping/26,mass:cfg.mass} :
+          {stiffness:484,damping:44,mass:1};
+        var state=motion.solve(dt*cfg.speed,b.p[i],b.v[i],b.tg[i],params);
+        b.p[i]=calm()?b.tg[i]:state.x; b.v[i]=calm()?0:state.v;
+      }
+    } else {
+      for (j = 0; j < n; j++) for (i = 0; i < 4; i++) {
+        var a = -b.k[i] * (b.p[i] - b.tg[i]) - b.d[i] * b.v[i];
+        b.v[i] += a * h; b.p[i] += b.v[i] * h;
+      }
     }
     for (i = 0; i < 4; i++) if (Math.abs(b.p[i] - b.tg[i]) > 0.3 || Math.abs(b.v[i]) > 8) go = true;
     if (!go) { b.p = b.tg.slice(); b.v = [0, 0, 0, 0]; b.moving = false; }

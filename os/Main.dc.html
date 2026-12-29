@@ -75,7 +75,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
 .ns .in{transform-origin:50% 0}
 /* 訊息含頭像與語音列，避免整列縮放後停留在合成圖層。淡入結束就交回普通排版。 */
 @keyframes crRowIn{from{opacity:.45}to{opacity:1}}
-.in.cr-row{animation:crRowIn .18s ease-out}
+.in.cr-row{animation:crRowIn var(--wm-notification,.28s) ease-out}
 @media(prefers-reduced-motion:reduce){#msglist>.in.cr-row{animation:none!important}}
 .d1{animation:dot 1.1s infinite}.d2{animation:dot 1.1s .15s infinite}.d3{animation:dot 1.1s .3s infinite}
 .rip{animation:rip 2s ease-out infinite}.rip2{animation-delay:1s}.nudge{animation:nudge 2.2s ease-in-out infinite}
@@ -320,7 +320,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,16,.55)); opacity: {{ib.dim}}; transition: opacity .5s; pointer-events: none"></div>
   </div>
 
-  <div class="cr-room {{cs.dark}} {{cs.form}}" data-cr-wall="{{wp.op}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; color: {{t.text}}; background: {{t.bg}}; transform: {{chv.t}}; visibility: {{chv.vis}}; transition: transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s, background .5s, color .5s; box-shadow: -24px 0 50px rgba(0,0,0,.4)">
+  <div class="cr-room {{cs.dark}} {{cs.form}}" data-cr-wall="{{wp.op}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; color: {{t.text}}; background: {{t.bg}}; transform: {{chv.t}}; visibility: {{chv.vis}}; transition: transform var(--wm-page,.32s) var(--wm-bound,cubic-bezier(.2,.9,.2,1)), visibility var(--wm-page,.32s), background var(--wm-theme,.45s), color var(--wm-theme,.45s); box-shadow: -24px 0 50px rgba(0,0,0,.4)">
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none; opacity: {{t.starOp}}; transition: opacity .5s"><path sc-camel-d="{{stars}}" fill="#FFFFFF" opacity=".45"></path></svg>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: {{wp.bg}}; filter: {{wp.fl}}; transform: scale({{wp.sc}}); opacity: {{wp.op}}; transition: opacity .5s, filter .3s, transform .3s"></div>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: {{wp.dimC}}; opacity: {{wp.dim}}; transition: opacity .3s"></div>
@@ -375,7 +375,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
         </sc-if>
       </div>
     </sc-if>
-    <div id="msglist" class="ns cr-list" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; transform: {{chv.shift}}; transition: {{chv.shTr}}">
+    <div id="msglist" class="ns cr-list" data-motion-viewport="" data-shape="{{cs.shape}}" sc-camel-on-wheel="{{swh}}" sc-camel-on-pointer-down="{{spd}}" sc-camel-on-pointer-move="{{spm}}" sc-camel-on-pointer-up="{{spu}}" sc-camel-on-pointer-cancel="{{spu}}" sc-camel-on-lost-pointer-capture="{{spu}}" style="position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 6px 14px 12px; display: flex; flex-direction: column; touch-action: pan-y pinch-zoom; transform: var(--wm-side,{{chv.shift}}); transition: {{chv.shTr}}">
       <sc-if value="{{hello.on}}" hint-placeholder-val="{{false}}"><div class="cr-sys cr-hello" style="align-self: center; flex: none; display: block; max-width: 78%; margin: 84px 0 auto; padding: 12px 18px; border-radius: 18px; background: {{t.chip}}; text-align: center; color: {{t.muted}}"><b style="display: block; font-size: 14.5px; line-height: 21px; font-weight: 600">{{hello.t}}</b><span style="display: block; margin-top: 2px; font-size: 12.5px; line-height: 18px">{{hello.s}}</span></div></sc-if>
       <sc-for list="{{msgs}}" as="m" hint-placeholder-count="3" memo data-dc-blocks>
         <sc-if value="{{m.divider}}" hint-placeholder-val="{{true}}">
@@ -626,7 +626,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     </div>
   </div>
 
-  <div id="sidep" role="dialog" aria-label="{{npc.name}} 的心情與好感" sc-camel-on-wheel="{{pwh}}" sc-camel-on-pointer-down="{{ppd}}" sc-camel-on-pointer-move="{{ppm}}" sc-camel-on-pointer-up="{{ppu}}" sc-camel-on-pointer-cancel="{{ppu}}" style="position: absolute; inset: 0; overflow: hidden; touch-action: pan-y pinch-zoom; background: radial-gradient(80% 40% at 80% 0%, rgba(255,140,190,.18), transparent 70%), radial-gradient(80% 45% at 10% 20%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0B1434 0%, #070D1F 55%, #050916 100%); transform: translateX({{sp.x}}px); visibility: {{sp.vis}}; transition: {{sp.tr}}; box-shadow: -24px 0 50px rgba(0,0,0,.5)">
+  <div id="sidep" role="dialog" aria-label="{{npc.name}} 的心情與好感" sc-camel-on-wheel="{{pwh}}" sc-camel-on-pointer-down="{{ppd}}" sc-camel-on-pointer-move="{{ppm}}" sc-camel-on-pointer-up="{{ppu}}" sc-camel-on-pointer-cancel="{{ppu}}" sc-camel-on-lost-pointer-capture="{{ppu}}" style="position: absolute; inset: 0; overflow: hidden; touch-action: pan-y pinch-zoom; background: radial-gradient(80% 40% at 80% 0%, rgba(255,140,190,.18), transparent 70%), radial-gradient(80% 45% at 10% 20%, rgba(74,112,255,.26), transparent 70%), linear-gradient(180deg, #0B1434 0%, #070D1F 55%, #050916 100%); transform: var(--wm-side,translateX({{sp.x}}px)); visibility: {{sp.vis}}; transition: {{sp.tr}}; box-shadow: -24px 0 50px rgba(0,0,0,.5)">
     <sc-if value="{{panels.side}}" hint-placeholder-val="{{false}}">
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none"><path sc-camel-d="{{stars}}" fill="#FFFFFF" opacity=".4"></path></svg>
     <div class="ns" style="position: absolute; inset: 0; overflow-y: auto; padding: 14px 16px 30px; box-sizing: border-box">
@@ -726,7 +726,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
   </button>
 
   <button aria-label="關閉面板" sc-camel-on-click="{{closeSheet}}" style="position: absolute; z-index: 12; inset: 0; background: var(--c-scrim, rgba(4,6,18,.5)); opacity: {{sh.scrim}}; pointer-events: {{sh.pe}}; visibility: {{sh.vis}}; transition: opacity .35s, visibility .35s"></button>
-  <div class="gls cr-sheet" role="dialog" aria-label="{{sh.title}}" style="position: absolute; z-index: 12; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: var(--c-ink, #EAF1FF); transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform .48s cubic-bezier(.2,1,.3,1), visibility .48s; display: flex; flex-direction: column; gap: 14px">
+  <div class="gls cr-sheet" role="dialog" aria-label="{{sh.title}}" style="position: absolute; z-index: 12; left: 0; right: 0; bottom: 0; padding: 10px 18px 28px; box-sizing: border-box; border-radius: 30px 30px 0 0; color: var(--c-ink, #EAF1FF); transform: {{sh.t}}; visibility: {{sh.vis}}; transition: transform var(--wm-sheet,.38s) var(--wm-ease,cubic-bezier(.2,1,.3,1)), visibility var(--wm-sheet,.38s); display: flex; flex-direction: column; gap: 14px">
     <div style="width: 40px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--c-fill-3, rgba(255,255,255,.22))"></div>
     <div style="font-size: 17px; font-weight: 800">{{sh.title}}</div>
     <sc-if value="{{sh.more}}" hint-placeholder-val="{{true}}">
@@ -1533,7 +1533,7 @@ class Component extends DCLogic {
       },
       listens: { yan: 4, bai: 1, zhou: 2 }, today: { yan: 0, bai: 0, zhou: 0 },
       checked: false, streak: 1, pop: null,
-      side: false, sdx: 0, sdrag: false, calSel: null, hint: false,
+      side: false, sdrag: false, calSel: null, hint: false,
       together: null, tsong: 2, tplay: true, tT0: Date.now(), tnow: Date.now(), tPos: 0, tlike: {},
       call: null, secs: 0, mute: false, spk: false, vid: false, pip: 1, pipD: null, mini: false, outN: 0,
       coins: 1280, rpv: null, rpN: 0, tfv: null, pay: null,
@@ -2164,8 +2164,11 @@ class Component extends DCLogic {
   toBottom() { this.later(30, () => { const el = document.getElementById('msglist'); if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' }); }); }
   submitDraft(event) {
     const {who, seq} = this.state;
+    // Measure before clearing a multi-line draft or closing the quote strip.
+    const source=window.WarmthMotion && !WarmthMotion.still() && this.state.draft
+      ? document.getElementById('draft')?.getBoundingClientRect() : null;
     const result = this.send();
-    if (this.state.seq > seq) this.__measureSent?.(who, seq, event?.timeStamp);
+    if (this.state.seq > seq) this.__measureSent?.(who, seq, event?.timeStamp,source);
     return result;
   }
   push(who, list) {
@@ -2287,51 +2290,71 @@ class Component extends DCLogic {
     this.npcSay(who, this.CH[who].end, 600);
   };
   scale() { const el = document.getElementById('msglist'); if (!el) return 1; const r = el.getBoundingClientRect(); return r.width / el.offsetWidth || 1; }
-  spd = (e) => { if (this.state.side) return; this.sg = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, lt: Date.now(), v: 0, mode: 'p', k: this.scale() }; };
-  spm = (e) => {
-    const g = this.sg;
-    if (!g || g.pid !== e.pointerId) return;
-    const dx = (e.clientX - g.sx) / g.k, dy = (e.clientY - g.sy) / g.k, now = Date.now();
-    g.v = (e.clientX - g.lx) / g.k / Math.max(1, now - g.lt); g.lx = e.clientX; g.lt = now;
-    if (g.mode === 'p') {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g.mode = 'no'; return; }
-      if (dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.2) { g.mode = 'drag'; try { document.getElementById('msglist').setPointerCapture(e.pointerId); } catch (x) {} }
-      else return;
+  // Re-render the lazy panel only on pickup and release. During the gesture
+  // keep one pointer and update two compositor transforms, even in long rooms.
+  startSide(e, closing) {
+    if (this.state.side!==closing || window.WarmthMotion?.gestures(e.target)===false ||
+        e.isPrimary===false || e.button>0 || this.sg?.drag || this.pg2?.drag) return;
+    this[closing?'pg2':'sg']={pid:e.pointerId, sx:e.clientX, sy:e.clientY, k:this.scale(),
+      pointer:window.WarmthMotion?.pointer(e), who:this.state.who};
+  }
+  moveSide(e, closing) {
+    const key=closing?'pg2':'sg', g=this[key];
+    if (!g || g.pid!==e.pointerId) return;
+    g.pointer?.move(e);
+    const dx=(e.clientX-g.sx)/g.k, dy=(e.clientY-g.sy)/g.k;
+    if (!g.drag) {
+      if (Math.abs(dy)>10 && Math.abs(dy)>Math.abs(dx) || (closing ? dx<-10 : dx>10)) {
+        this[key]=null; return;
+      }
+      if (Math.abs(dx)<=10 || Math.abs(dx)<Math.abs(dy)*1.2) return;
+      g.list=document.getElementById('msglist'); g.panel=document.getElementById('sidep');
+      if (!g.list || !g.panel) { this[key]=null; return; }
+      g.drag=true; g.width=this.dw();
+      g.start=closing ? 0 : g.width;
+      try {
+        const matrix=getComputedStyle(g.panel).transform;
+        if (matrix!=='none') g.start=new DOMMatrix(matrix).m41;
+        (closing ? g.panel : g.list).setPointerCapture(e.pointerId);
+      } catch { /* A synthetic pointer or an older view can lack capture. */ }
+      // The DC renderer updates the inline style when it mounts the panel.
+      // Restore the latest sample once after that commit, not a stale start.
+      g.paint=()=>{
+        if (g.frame!=null) cancelAnimationFrame(g.frame);
+        g.frame=null;
+        if (this[key]!==g) return;
+        const x=g.x ?? g.start;
+        g.panel.style.setProperty('--wm-side','translate3d('+x+'px,0,0)');
+        g.list.style.setProperty('--wm-side','translate3d('+(-60*(1-x/g.width))+'px,0,0)');
+      };
+      this.setState({sdrag:true,hint:false},g.paint);
     }
-    if (g.mode === 'drag') this.setState({ sdx: Math.max(-this.dw(), Math.min(0, dx)), sdrag: true, hint: false });
-  };
-  spu = (e) => {
-    const g = this.sg;
-    if (!g || g.pid !== e.pointerId) return;
-    this.sg = null;
-    if (g.mode !== 'drag') return;
-    const open = this.state.sdx < -100 || g.v < -0.45;
-    this.setState({ side: open, sdx: 0, sdrag: false, calSel: open ? null : this.state.calSel });
-  };
-  ppd = (e) => { if (!this.state.side) return; this.pg2 = { pid: e.pointerId, sx: e.clientX, sy: e.clientY, lx: e.clientX, lt: Date.now(), v: 0, mode: 'p', k: this.scale() }; };
-  ppm = (e) => {
-    const g = this.pg2;
-    if (!g || g.pid !== e.pointerId) return;
-    const dx = (e.clientX - g.sx) / g.k, dy = (e.clientY - g.sy) / g.k, now = Date.now();
-    g.v = (e.clientX - g.lx) / g.k / Math.max(1, now - g.lt); g.lx = e.clientX; g.lt = now;
-    if (g.mode === 'p') {
-      if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { g.mode = 'no'; return; }
-      if (dx > 10 && Math.abs(dx) > Math.abs(dy) * 1.2) { g.mode = 'drag'; try { document.getElementById('sidep').setPointerCapture(e.pointerId); } catch (x) {} }
-      else return;
-    }
-    if (g.mode === 'drag') this.setState({ sdx: Math.max(0, Math.min(this.dw(), dx)), sdrag: true });
-  };
-  ppu = (e) => {
-    const g = this.pg2;
-    if (!g || g.pid !== e.pointerId) return;
-    this.pg2 = null;
-    if (g.mode !== 'drag') return;
-    const close = this.state.sdx > 100 || g.v > 0.45;
-    this.setState({ side: !close, sdx: 0, sdrag: false });
-  };
+    g.x=Math.min(g.width,Math.max(0,g.start+dx));
+    if (g.frame==null) g.frame=requestAnimationFrame(g.paint);
+  }
+  endSide(e, closing) {
+    const key=closing?'pg2':'sg', g=this[key];
+    if (!g || g.pid!==e.pointerId || e.type==='lostpointercapture' && e.target!==e.currentTarget) return;
+    this[key]=null;
+    if (!g.drag) return;
+    if (g.frame!=null) cancelAnimationFrame(g.frame);
+    const v=(g.pointer?.speed(e).vx || 0)/g.k;
+    const go=e.type==='pointerup' && window.WarmthMotion?.gestures()!==false && this.state.who===g.who &&
+      this.state.view==='chat' && (closing ? g.x+v*130>100 && v>-.45 : g.width-g.x-v*130>100 && v<.45);
+    const side=go ? !closing : this.state.side;
+    g.panel.style.removeProperty('--wm-side');
+    g.list.style.removeProperty('--wm-side');
+    this.setState({side,sdrag:false,calSel:side && !closing ? null : this.state.calSel});
+  }
+  spd = (e) => this.startSide(e,false);
+  spm = (e) => this.moveSide(e,false);
+  spu = (e) => this.endSide(e,false);
+  ppd = (e) => this.startSide(e,true);
+  ppm = (e) => this.moveSide(e,true);
+  ppu = (e) => this.endSide(e,true);
   wheel(e, open) {
     const s = this.state;
-    if (s.side === open || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    if (window.WarmthMotion?.gestures()===false || s.side === open || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
     this.wx = (this.wx || 0) + e.deltaX;
     clearTimeout(this.wxT); this.wxT = this.later(240, () => { this.wx = 0; });
     if (open && this.wx > 70) { this.wx = 0; this.setState({ side: true, hint: false, calSel: null }); }
@@ -2700,7 +2723,7 @@ class Component extends DCLogic {
     const lastOf = (k) => { const l = s.threads[k] || []; for (let j = l.length - 1; j >= 0; j--) { const x = l[j]; if (!(x.from === 'npc' && (x.type === 'rp' || x.type === 'tf'))) return x; } return undefined; };
     const preview = (k) => { const m = lastOf(k); if (!m) return ''; if (m.type === 'stk') { const st = this.stkGet(m.sid); return (m.from === 'me' ? '你：' : '') + '[表情] ' + (st ? st.n : ''); } if (m.type === 'inv') return '🎧 邀請一起聽'; if (m.type === 'rp') return (m.from === 'me' ? '你：' : '') + '[紅包] ' + m.note; if (m.type === 'tf') return (m.from === 'me' ? '你：' : '') + '[轉帳] ' + m.amt + ' 元'; if (m.img) return '[圖片]'; return (m.from === 'me' ? '你：' : '') + (m.files ? '[文件] ' + m.files.map((f) => f.name).join('、') + ' ' : '') + (m.sub || m.text || ''); };
     const sorted = this.ORDER.slice().sort((a, b) => ((lastOf(b) || {}).ts || 0) - ((lastOf(a) || {}).ts || 0));
-    const sx = s.side ? (s.sdrag ? s.sdx : 0) : this.dw() + (s.sdrag ? s.sdx : 0);
+    const sx = s.side ? 0 : this.dw();
     const name = ch.nicks[np.nick];
     // 外框常駐，內容第一次使用時才建立。關閉後沿用同一份 DOM，保留淡出和捲動位置。
     const panels = this._panels || (this._panels = {});
@@ -2726,7 +2749,7 @@ class Component extends DCLogic {
       rows: sorted.map((k) => { const m = lastOf(k), n = s.unread[k] || 0, pending = this.__isTyping ? this.__isTyping(k) : s.typing === k; return { name: C[k].nicks[s.npc[k].nick], mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, ringB: C[k].ringB, deco: C[k].deco, decoC: C[k].decoC, prev: pending ? '輸入中…' : preview(k), prevC: pending ? '#7FE3BD' : (n ? '#C9D3F0' : '#7889B0'), time: m ? this.hm(m.ts) : '', lis: s.together === k, n, bT: n ? 'scale(1)' : 'scale(0)', aria: C[k].name + (n ? '，' + n + ' 則未讀' : ''), open: () => this.openChat(k) }; }),
       openNew: () => this.setState({ sheet: 'new' }),
       newOpts: this.ORDER.map((k) => ({ n: '邀請 ' + C[k].name + ' 一起聽', d: s.together === k ? '正在一起聽' : '直接在聊天室送出邀請', mark: C[k].mark, bg: C[k].av[s.npc[k].av % 4], ink: C[k].ink, run: () => { this.openChat(k); this.later(560, () => this.invite(k)); } })),
-      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: s.side ? 'translateX(-60px)' : s.sdrag ? 'translateX(' + (s.sdx * 0.18).toFixed(1) + 'px)' : 'none', shTr: s.sdrag ? 'none' : 'transform .45s cubic-bezier(.2,.9,.2,1)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
+      chv: { t: s.view === 'chat' ? 'none' : 'translateX(104%)', vis: s.view === 'chat' ? 'visible' : 'hidden', shift: s.side ? 'translateX(-60px)' : 'none', shTr: s.sdrag ? 'none' : 'transform var(--wm-page,.32s) var(--wm-bound,ease-out)', tabOp: s.side ? 0 : 1, hintOp: s.hint && !s.call && s.view === 'chat' && !s.side ? 1 : 0 },
       toInbox: () => this.setState({ view: 'inbox', side: false, sheet: '' }),
       threadStatus: {
         visible: !!threadStatus, failed: threadStatus === 'failed' || threadStatus === 'older',
@@ -2761,7 +2784,7 @@ class Component extends DCLogic {
       // 我的今日心情：設計稿是「還沒記錄」；正式模式由 chat-real.js 換成心情日曆（os/mood-store.js）真的紀錄
       md: { him, n: todayMood.n, c: todayMood.c, e: todayMood.e, m: todayMood.m, note: this.NOTES[who][mi(today.getDate(), ki)], my: '還沒記錄', myFill: 'none', myLine: '#FFC98A', myDash: '3.2 3.4', myMark: 'M24 20v10M19 25h10', myInk: '#FFC98A', myGo: '去心情日曆記一筆 ›' },
       cal: { title: y + ' 年 ' + (mo + 1) + ' 月', cells, selC: selPast ? selMood.c : '#4E5F86', selTitle: (mo + 1) + ' 月 ' + sel + ' 日' + (selPast ? ' · ' + him + '「' + selMood.n + '」' : ' · 還沒到'), selNote: selPast ? this.NOTES[who][mi(sel, ki)] : '這一天還沒發生，先留給明天。' },
-      sp: { x: sx.toFixed(1), vis: s.side || s.sdrag ? 'visible' : 'hidden', tr: s.sdrag ? 'none' : 'transform .5s cubic-bezier(.2,.9,.2,1), visibility .5s' },
+      sp: { x: sx.toFixed(1), vis: s.side || s.sdrag ? 'visible' : 'hidden', tr: s.sdrag ? 'none' : 'transform var(--wm-page,.32s) var(--wm-bound,ease-out), visibility var(--wm-page,.32s)' },
       spd: this.spd, spm: this.spm, spu: this.spu, ppd: this.ppd, ppm: this.ppm, ppu: this.ppu, swh: this.swh, pwh: this.pwh,
       openSide: () => this.setState({ side: true, hint: false, calSel: null, prof: false }), closeSide: () => this.setState({ side: false }),
       callOut: () => this.callOut(false), videoOut: () => (WCS && WCS.findVid && WCS.findVid() && this.__findInChat ? this.__findInChat() : this.callOut(true)), vidAria: WCS && WCS.findVid && WCS.findVid() && this.__findInChat ? '搜尋這段聊天' : '視訊通話',

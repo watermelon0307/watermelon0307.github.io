@@ -85,7 +85,10 @@ export function press(home,event) {
     if(g.mode==='swipeFolder') {
       const dx=g.lx-sx;
       const boundary=home.fdPage(f,foP-Math.sign(dx))===foP;
-      panel.style.setProperty('--fd-swipe',Math.max(-62,Math.min(62,dx*(boundary ? .13 : .55)))+'px');
+      const motion=window.WarmthMotion;
+      if (motion?.gestures()===false) return;
+      const offset=boundary ? (motion?.rubber(dx,32) ?? dx*.13) : dx;
+      panel.style.setProperty('--fd-swipe',Math.max(-160,Math.min(160,offset))+'px');
       return;
     }
     if(g.mode!=='arrange')return;
@@ -176,7 +179,7 @@ export function press(home,event) {
     if(home.state.F[fo]!==f || home.state.fo!==fo)return;
     if(active==='arrange') home.fdOrder(id,slot);
     if(active==='swipeFolder'){
-      const dx=g.lx-sx, vx=Date.now()-g.lt<100?g.vx:0;
+      const dx=g.lx-sx, vx=window.WarmthMotion?.gestures()!==false && Date.now()-g.lt<100?g.vx:0;
       if(Math.abs(dx)>58 || Math.abs(vx)>.45)home.fdPageTo(foP-Math.sign(Math.abs(vx)>.45?vx:dx));
     }
   }

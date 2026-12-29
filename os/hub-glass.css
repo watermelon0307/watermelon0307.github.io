@@ -29,7 +29,7 @@
   /* 小圓鈕（疊在封面圖上） */
   --g-chip: linear-gradient(180deg, rgba(255, 255, 255, .24), rgba(255, 255, 255, .06)), rgba(11, 20, 36, .26);
   --g-chip-rim: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .16), 0 6px 14px -6px rgba(0, 0, 0, .6);
-  --spring: cubic-bezier(.32, 1.55, .5, 1);
+  --spring: var(--wm-ease,cubic-bezier(.32, 1.55, .5, 1));
 }
 
 /* ---------- 夜色極光（取代 hub.css 的 ::before） ---------- */
@@ -135,7 +135,22 @@ html.hb-in .hb-tabs button.on { background: none; box-shadow: none; color: #FFFF
 .hb-cond[data-b="must"] .b { background: var(--g-on); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8); }
 
 /* ---------- 角色卡：玻璃卡，封面上的圓鈕是小水滴 ---------- */
-.hb-card { background: var(--g-fill); box-shadow: var(--g-rim), 0 22px 44px -30px rgba(0, 0, 0, .95); transition: transform .45s var(--spring), box-shadow .3s; }
+.hb-card { background: var(--g-fill); box-shadow: var(--g-rim), 0 22px 44px -30px rgba(0, 0, 0, .95); transition: transform var(--wm-page,.32s) var(--spring), box-shadow var(--wm-refresh,.3s); }
+/* The first page stays searchable. Larger result sets mount full cards near
+   the viewport. Multi-column masonry uses all sizes for balancing columns. */
+#hbgrid.m-list { --estimated-card-height:112px; }
+#hbgrid.m-detail { --estimated-card-height:238px; }
+#hbmain:has(#hbgrid[data-windowed]) {overflow-anchor:none}
+#hbgrid > .hb-slot {
+  min-width:0;block-size:var(--estimated-card-height,364px);border-radius:16px;
+  background:var(--g-fill);color:var(--ink);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+}
+@supports (content-visibility:auto) and (contain-intrinsic-block-size:auto 120px) {
+  #hbgrid:not(.m-masonry,[data-windowed]) > .hb-card:nth-child(n+13) {
+    content-visibility:auto;
+    contain-intrinsic-block-size:auto var(--estimated-card-height,364px);
+  }
+}
 .hb-card:hover { transform: translateY(-5px) scale(1.01); box-shadow: var(--g-rim-hi), 0 28px 56px -28px rgba(0, 0, 0, .95), 0 0 0 1px rgba(169, 216, 245, .16); }
 .hb-card.press, .hb-card:active { box-shadow: var(--g-rim-hi), inset 0 0 0 1.5px rgba(117, 169, 232, .9), 0 0 0 4px rgba(117, 169, 232, .18), 0 0 30px rgba(117, 169, 232, .35); }
 .hb-card.sel { box-shadow: var(--g-rim-hi), inset 0 0 0 2px var(--ice), 0 0 0 3px rgba(169, 216, 245, .2), 0 0 26px rgba(169, 216, 245, .25); }
@@ -327,3 +342,9 @@ html.hb-in .hb-tabs button.on { background: none; box-shadow: none; color: #FFFF
 @media (prefers-reduced-motion: reduce) {
   .hb-wall i, .hb-wall b, .hb-sbox::before { animation: none !important; }
 }
+
+.hb-layer .hb-bs{animation:hbUp var(--wm-sheet,.38s) var(--wm-bound,var(--ease)) both}
+.hb-layer .hb-drawer{animation:hbLeft var(--wm-sheet,.38s) var(--wm-bound,var(--ease)) both}
+.hb-layer.out :is(.hb-dim,.hb-bs,.hb-drawer,.hb-modal){animation-duration:calc(var(--wm-sheet,.38s) * .68)}
+.hb-layer.out .hb-bs[data-wm-leaving]{animation:none}
+html:not([data-motion-static]) .hb-bs .hb-fhead {touch-action:none;cursor:grab}

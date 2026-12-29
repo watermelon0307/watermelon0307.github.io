@@ -4,8 +4,11 @@
 #stlayer { isolation: isolate; }
 #sthub, #stmain { position: absolute; inset: 0; box-sizing: border-box; overflow: hidden auto; }
 #sthub { padding: 20px 16px 40px; }
-#stmain { z-index: 3; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 44px; background: var(--wk-bg); transition: transform .28s var(--wk-ease-sheet), visibility .28s; }
-#stmain:not(.sh-mode-f) { transform: translateX(100%); visibility: hidden; }
+#stmain { z-index: 3; display: flex; flex-direction: column; gap: 12px; padding: 0 16px 44px; background: var(--wk-bg); transition: transform var(--wm-page,.32s) var(--me-ease,var(--wm-bound,var(--wk-ease-sheet))), opacity var(--wm-page,.32s) var(--me-ease,var(--wm-bound,ease)), visibility var(--wm-page,.32s); }
+#stmain:not(.sh-mode-f) { transform: translateX(100%); opacity:.68; visibility: hidden; }
+#stroot:not(.me-wide) #sthub { transition: transform var(--wm-page,.32s) var(--me-ease,var(--wm-bound,ease)), opacity var(--wm-page,.32s) var(--me-ease,var(--wm-bound,ease)); }
+#stroot:not(.me-wide) #sthub[inert] { transform: translateX(-18%); opacity: .58; }
+#stroot :is(#stmain,#sthub).me-tracking { transition:none!important; }
 #stmain > * { flex: none; }
 #stmain > :is(.gc, .me-pane, .sh-foot) { display: none; }
 #stmain > .sh-on { display: block; }
@@ -224,7 +227,7 @@ html.wk-night .me-cover { background: radial-gradient(110% 90% at 85% 8%, hsl(va
 .me-bal .me-btn { flex: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  #stmain { transition: none; }
+  #stmain, #stroot:not(.me-wide) #sthub { transition: none; }
   #stlayer .row.hit, .ms-dim, .ms-sheet { animation: none; }
   .ms.out .ms-sheet { transition: none; }
 }

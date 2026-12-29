@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [WARMTH Motion Engine](docs/motion-engine.md)
+
+從「我的 → 外觀與主題 → 動態效果」進入。可調整彈簧、速度與手勢，試用五個互動情境，並在裝置上量測幀間隔。[試用霧藍動效中心](https://watermelon0307.github.io/os/Motion.html)
+
 ## [WARMTH SOCIAL · 好友中心](https://watermelon0307.github.io/?social=friends)
 
 從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。

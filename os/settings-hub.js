@@ -17,7 +17,7 @@
     friends: [['@friends'], ['#stblock']],
     collect: [['fav', 'owned', 'themes'], ['#stdress', 'frames', 'pet'], ['read']],
     desk: [['@desk'], ['arrange', '#stdesk', 'widgetperm', 'sticky', 'install'], ['reset']],
-    look: [['#sthero'], ['tonelink', 'artboards'], ['#stmotion', 'trans', 'fx', 'fluid']],
+    look: [['#sthero'], ['tonelink', 'artboards'], ['#stmotion', 'motion', 'trans', 'fx', 'fluid']],
     notify: [['#stnotify', 'vibe'], ['#stsound', 'vautoplay']],
     companion: [['initpolicy', '#sttalk', 'length', 'tone'], ['chars', 'memory', 'memfile'], ['voicebars', 'sendkey', 'chathud'], ['toolperm', 'chattools', 'agenthub'], ['#stplan']],
     account: [['agechk'], ['security', 'identity', 'lang'], ['device', 'screenlock', 'percept', 'corehub'], ['logout']],
@@ -83,6 +83,7 @@
       rows.tonelink.dataset.shKeys = '配色 顏色 色調 主題 深色 淺色 tone color theme dark light ' + Object.keys(TONE).map((x) => toneName(x) + ' ' + TONE[x]).join(' ');
     });
     add(line('artboards', 'M3 6Q3 4 5 4H19Q21 4 21 6V18Q21 20 19 20H5Q3 20 3 18ZM3 16L9 10L14 15L17 12L21 16M15 9H15.1', T('artwork.title', '動態桌布工坊'), T('artwork.sub', '畫板、圖層、動態影格與配色'), () => W.openApp('#/studio?art=1'), { keys: '主題工作室 畫板 動態桌布 動畫 桌布工坊 motion wallpaper theme studio' }));
+    add(line('motion', 'M2 12h3l3-8 5 16 3-12 2 4h4', '動態效果', 'WARMTH Motion Engine', b=>W.go('Motion.html',b), {keys:'動畫 彈簧 手勢 速度 動效 spring motion'}));
     if (window.WarmthFluid) add(line('fluid', 'M3 18a10 10 0 1 1 18 0M12 14l5-6M5 18h14', T('fluid.title', '性能與流暢度'), T('fluid.hint', '性能模式、目標幀率、即時診斷'), async (b) => {
       if (b.getAttribute('aria-busy') === 'true') return;
       b.setAttribute('aria-busy', 'true');
@@ -333,11 +334,15 @@
       if (!retired && turn === paneTurn && now() === k && m.show) m.show(part || '');
     }
     const now = () => cat || (wide ? 'profile' : '');
+    const motion=window.WarmthMotion;
+    let trailing='', clearTrailing, pan=null, resetEase;
+    function stopPan() { pan?.end(0,0); }
     function show() {
-      const c = now();
+      const c = now(), visible=c || trailing;
       sc.classList.toggle('sh-mode-hub', !c); sc.classList.toggle('sh-mode-f', !!c);
-      for (const x of cards) x.el.classList.toggle('sh-on', x.cat === c && (!!x.own || !!x.el.querySelector(':scope > .row')));
-      const title = bar.querySelector('b'), label = c ? H.name(c) : '';
+      for (const x of cards) x.el.classList.toggle('sh-on', x.cat === visible && (!!x.own || !!x.el.querySelector(':scope > .row')));
+      const title = bar.querySelector('b'), label = visible ? H.name(visible) : '';
+      if (sc.inert!==!c) sc.inert=!c;
       if (title.textContent !== label) title.textContent = label;
       if (hub) hub.select(wide ? c : '');
       const cover = !!c && !wide;
@@ -346,6 +351,9 @@
     }
     function open(k, part, keep) {
       if (!LAYOUT[k]) return;
+      stopPan();
+      clearTimeout(clearTrailing);
+      trailing='';
       prepare(k);
       const from = document.activeElement, was = cat;
       cat = k;
@@ -357,7 +365,15 @@
       if (!wide && from && from.closest && from.closest('#sthub')) bar.querySelector('.sh-back').focus({ preventScroll: true });
     }
     function home(fresh) {
+      stopPan();
       const was = cat;
+      clearTimeout(clearTrailing);
+      // Keep the outgoing title and rows in the moving layer, inert, until
+      // it is offscreen. A quick re-open takes over the same live element.
+      trailing=!fresh && !wide && motion?.ms('page') ? was : '';
+      if (trailing) clearTrailing=setTimeout(()=>{
+        trailing='';if (!cat && !wide) show();
+      },motion.ms('page')+35);
       cat = '';
       show();
       if (wide) { resetScroll(sc); pane('profile'); }
@@ -521,10 +537,60 @@
       return false;
     };
 
+    // Mobile categories share the shell's edge. Deeper sheets and editors
+    // keep their own Back behaviour. No pointer listeners inside this frame.
+    const previousDrag=W.nestDrag;
+    if (motion) W.nestDrag=function() {
+      const nested=previousDrag?.apply(this,arguments);
+      if (nested || retired || !cat || wide || pan || !motion.gestures()) return nested;
+      const entry=cat, state=W.instance()?.state;
+      const covered=!!(state?.page || state?.sheet || state?.menu || state?.aw?.step ||
+        document.querySelector('.ms:not([hidden]),dialog[open]'));
+      const viewport=window.innerWidth || 1, width=sc.offsetWidth || 1;
+      const start=covered ? 0 : new DOMMatrixReadOnly(getComputedStyle(sc).transform).m41/width;
+      let at=0;
+      const run=pan={move,end};
+      if (!covered) {
+        sc.classList.add('me-tracking');hubEl.classList.add('me-tracking');
+        move(0);
+      }
+      function move(p) {
+        if (run!==pan || covered) return;
+        at=Math.max(0,Math.min(1,start+p));
+        sc.style.transform='translate3d('+(at*width).toFixed(2)+'px,0,0)';
+        sc.style.opacity=String(1-at*.32);
+        hubEl.style.transform='translate3d('+(-18*(1-at))+'%,0,0)';
+        hubEl.style.opacity=String(.58+.42*at);
+      }
+      function end(p,v) {
+        if (run!==pan) return;
+        pan=null;
+        const go=motion.gestures() && entry===cat && !wide && !retired &&
+          motion.backIntent(p*viewport,v*viewport,viewport);
+        if (!covered) {
+          const ease=motion.easing(motion.release(v*viewport,((go?1:0)-at)*viewport,'page'),true);
+          clearTimeout(resetEase);
+          for (const layer of [sc,hubEl]) {
+            layer.style.setProperty('--me-ease',ease);
+            layer.classList.remove('me-tracking');
+            layer.style.transform=layer.style.opacity='';
+          }
+          resetEase=setTimeout(()=>{
+            sc.style.removeProperty('--me-ease');hubEl.style.removeProperty('--me-ease');
+          },motion.ms('page')+35);
+        }
+        if (go) W.handleBack();
+      }
+      return run;
+    };
+    document.addEventListener('wos:hidden',stopPan);
+    document.addEventListener('wos:covered',stopPan);
+    addEventListener('wos:motion',()=>{ if (!motion?.gestures()) stopPan(); });
     // 版面：夠寬就左右兩欄
     function measure() {
       const w = root.offsetWidth >= 740;
       if (w === wide && root.classList.contains('me-wide') === w) return;
+      stopPan();
       wide = w;
       root.classList.toggle('me-wide', w);
       show();

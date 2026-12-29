@@ -319,3 +319,11 @@ html .xm-sheet.xm-link-settings[role="dialog"] > .xm-card {
   .xm-agent .xa-who, .xm-agent .xa-tabs { margin-bottom: 2px; }
   .xm-agent:has(.xa-confirm:not([hidden])) .xa-tabs { display: none; }
 }
+html:not([data-motion-static]) .xp-bub[data-xmid]{touch-action:pan-y pinch-zoom}
+.xp-bub.wm-quote{outline:2px solid var(--wk-acc,#98acda);outline-offset:2px}
+html:not([data-motion-clear]) .xm-sheet.in .xm-dim{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.xm-sheet.in .xm-card{transition:transform var(--wm-sheet,.38s) var(--wm-ease,ease-out),opacity var(--wm-notification,.28s)}
+html:not([data-motion-static]) .xm-peek.wm-grip{touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+html:not([data-motion-static]) .xm-peek.wm-grip::before{content:"";display:block;width:38px;height:4px;margin:-6px auto 5px;border-radius:5px;background:currentColor;opacity:.32}
+.xm-sheet.out .xm-card[data-wm-leaving]{transform:none;opacity:1;transition:none}
+html:not([data-motion-clear]) .xm-sheet.out:has([data-wm-leaving]) .xm-dim{-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}

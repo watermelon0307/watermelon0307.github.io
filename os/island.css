@@ -280,3 +280,7 @@
 .iskp-pv { display: block; height: 104px; overflow: hidden; contain: paint; background: linear-gradient(165deg, #B9C4D6, #8E9AB4 60%, #6F7A97); }
 .iskp-c > b { padding: 9px 12px 11px; font-size: 13.5px; font-weight: 650; }
 .iskp-pv > i { position: absolute; left: 50%; top: 13px; } .iskp-pv > i + i { top: 52px; }
+html:not([data-motion-still]) .isl-b {
+  transition:left .56s var(--isl-spring),transform var(--wm-notification,.28s) var(--wm-ease,ease-out),opacity var(--wm-notification,.28s)
+}
+html[data-motion-still] :is(.isl,.isl-b,.isl-v,.isl-deco,.isl-v *) {transition:none!important;animation:none!important}

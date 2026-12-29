@@ -9,6 +9,7 @@
   var TICK = 40, MAXMS = 1500, PER = 34;
   var live = new Set();
   function calm() {
+    if (window.WarmthMotion?.still()) return true;
     try { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return true; } catch (e) { /* 略過 */ }
     try { if (localStorage.getItem('warmth.lowpower') === '1') return true; } catch (e) { /* 略過 */ }
     return document.documentElement.classList.contains('a11y-reduce');
@@ -23,7 +24,7 @@
     return !document.hidden && t.length > 2 && t.length <= 2000 && !/\[\[|[〔♪]|https?:\/\//.test(t) && !calm();
   }
   function run(text, paint, done) {
-    var list = chars(text), n = list.length, total = Math.min(MAXMS, n * PER), t0 = performance.now(), at = 0, timer = 0, over = false;
+    var list = chars(text), n = list.length, total = window.WarmthMotion?.ms(Math.min(MAXMS,n*PER)) ?? Math.min(MAXMS, n * PER), t0 = performance.now(), at = 0, timer = 0, over = false;
     function finish() {
       if (over) return;
       over = true; clearTimeout(timer); live.delete(finish);
@@ -43,6 +44,7 @@
   function all() { Array.from(live).forEach(function (f) { f(); }); }
   document.addEventListener('visibilitychange', function () { if (document.hidden) all(); });
   document.addEventListener('wos:hidden', all);
+  window.addEventListener('wos:motion',()=>{if(calm())all();});
   window.addEventListener('pagehide', all);
   window.YWReveal = { ok: ok, run: run, finishAll: all };
 })();

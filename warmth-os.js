@@ -65,7 +65,7 @@
     document.head.appendChild(hints);
   }
   try { hintHome(); } catch { /* Unsupported hints never delay or block boot. */ }
-  const PLAIN = new Set(["AI","Abyss","Academy","Agent","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","Bluu","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Social","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
+  const PLAIN = new Set(["AI","Abyss","Academy","Agent","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","Bluu","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","Motion","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Social","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
   // 手機的桌布與圖示跟著開場主題（在桌布或 Icon 工坊另外選了就以使用者的為準）
@@ -81,7 +81,7 @@
   const NAMES = {
     Home: "主畫面", Main: "聊天", FirstChat: "新手教學", Onboarding: "新手指南", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
-    Clock: "時鐘", Settings: "我的", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
+    Clock: "時鐘", Settings: "我的", Motion: "動態效果", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Agent: "智能代理", Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
     Abyss: "開場",
   };
@@ -659,19 +659,19 @@
   }
   // 電腦／平板有自己版面的畫面：視窗不再是放大的手機，而是整張桌面大的卡片
   const WIDE = new Set(["Connect","Flow"]);
-  function wideGeom() {
-    const W = window.innerWidth || 390, H = viewH();
+  function wideGeom(H=viewH()) {
+    const W = window.innerWidth || 390;
     const m = Math.round(clamp(Math.min(W, H) * 0.024, 12, 28));
     const w = Math.min(W - m * 2, 1240), h = H - m * 2;
     return { x: Math.round((W - w) / 2), y: Math.round((H - h) / 2), w, h, r: 26 };
   }
   const WVARS = ["--wx", "--wy", "--ww", "--wh", "--wr", "--ds"];
-  function sizeWin(w) {                   // 每個視窗自己的大小；沒設就跟著整層的（手機比例卡片）
+  function sizeWin(w,height) {                   // 每個視窗自己的大小；沒設就跟著整層的（手機比例卡片）
     if (!w || !w.el) return;
     const big = WIDE.has(w.page) && (window.innerWidth || 0) >= 600;
     const st = w.el.style;
     if (!big) { WVARS.forEach((k) => st.removeProperty(k)); w.el.classList.remove("wos-wide"); return; }
-    const g = wideGeom();
+    const g = wideGeom(height);
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
     st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", "1");
@@ -680,9 +680,22 @@
 
   function layout() {
     if (!layer) return;
-    const height = syncViewH();
+    const width=viewportWidth(),height=syncViewH(),st=layer.style;
+    // Safari can send both window and visualViewport events for one frame.
+    // Apply the visible offset synchronously, but don't size the stack twice.
+    if (st.getPropertyValue("--ww")===width+"px") {
+      if (st.getPropertyValue("--wh")===height+"px") return;
+      // A phone keyboard changes only the inherited height. Its input and
+      // list receive the native viewport size together, without a second
+      // tween or touching hidden apps, desktop artwork and switcher buttons.
+      if (width<600 && !tiles.length && !dreamFront && !switcherOpen() &&
+          wins.length>1 && wins[0].el.classList.contains("hid")) {
+        st.setProperty("--wh",height+"px");
+        return;
+      }
+    }
     fitTiles();
-    const g = geom(height), st = layer.style;
+    const g = geom(height);
     st.setProperty("--wx", g.x + "px"); st.setProperty("--wy", g.y + "px");
     st.setProperty("--ww", g.w + "px"); st.setProperty("--wh", g.h + "px");
     st.setProperty("--wr", g.r + "px"); st.setProperty("--ds", String(g.s));
@@ -692,7 +705,7 @@
     hs.setProperty("--wos-x", g.x + "px"); hs.setProperty("--wos-y", g.y + "px");
     hs.setProperty("--wos-w", g.w + "px"); hs.setProperty("--wos-s", String(g.s));
 
-    wins.forEach(sizeWin);
+    wins.forEach(w=>sizeWin(w,height));
     // 轉成寬螢幕（平板橫放、分割畫面拉寬）：手機的多工切換器收起來，「最近」小鍵也跟著藏起來
     if (switcherOpen() && !phoneWide()) switcherUI.close(true);
     recentsChanged();
@@ -1200,7 +1213,13 @@
   function applyTone() {
     const k = toneKey(), profile = PROFILE_MODES[k];
     if (profile) loadProfiles();
-    if (html.getAttribute("data-wos-tone") === k) return false;
+    const previous=html.getAttribute("data-wos-tone");
+    if (previous===k) return false;
+    if (previous && window.WarmthMotion && !WarmthMotion.still()) {
+      html.classList.add('wm-toning');
+      clearTimeout(applyTone.timer);
+      applyTone.timer=setTimeout(()=>html.classList.remove('wm-toning'),WarmthMotion.ms('theme')+30);
+    }
     if (profile) html.setAttribute("data-wos-profile",profile);
     else html.removeAttribute("data-wos-profile");
     html.style.removeProperty("--wos-tone");
@@ -1251,8 +1270,43 @@
     if (pendingTab && !pendingTab.controller.signal.aborted && matches(pendingTab.target)) return pendingTab.target;
     return wins.find(matches);
   }
-  function interrupt(next) {
-    queued = next;
+  const motion = window.WarmthMotion;
+  window.addEventListener('warmth:motion',()=>{
+    if (motion?.still()) for (const a of transitions) {
+      try { a.finish(); } catch { a.cancel(); }
+    }
+  });
+  window.addEventListener("wos:lock",e=>{
+    if (!motion || motion.still() || e.detail?.locked || wins.length!==1) return;
+    const doc=wins[0].frame.contentDocument;
+    const icons=doc?.querySelectorAll('#hmgrid [data-app],#hmdock [data-app]');
+    if (!icons) return;
+    const visible=Array.from(icons).filter(icon=>{
+      const box=icon.getBoundingClientRect();
+      return box.right>0 && box.left<doc.documentElement.clientWidth && box.width;
+    });
+    visible.slice(0,32).forEach((icon,i)=>motion.animate(icon,
+      [{opacity:0,scale:'.85',translate:'0 16px'},{opacity:1,scale:'1',translate:'0 0'}],
+      'page',{delay:motion.ms(60+12*i),fill:'backwards'}));
+  });
+  // Transfer the compositor pose across one stack commit, without leaving
+  // stale geometry on cached windows or waking an unrelated document.
+  let reversing;
+  function interrupt(next, reopening) {
+    const w=topW();
+    const inverse = (next===home || next===back) &&
+      (w?.el.classList.contains("wos-entering") || w?.settling);
+    let pose;
+    if ((inverse || (w?.closingMotion && w.page===reopening)) && w.motionSource && wins.length>1) {
+      const under=w.settling?.under || wins[wins.length-2];
+      const css=getComputedStyle(w.el);
+      pose={w, under, transform:css.transform, opacity:css.opacity, clip:css.clipPath,
+        below:getComputedStyle(under.el).transform, shade:getComputedStyle(under.shade).opacity};
+    }
+    queued = () => {
+      reversing=pose;
+      try { next(); } finally { reversing=null; }
+    };
     pendingTab?.controller.abort();
     for (const animation of transitions) {
       try { animation.finish(); } catch { animation.cancel(); }
@@ -1262,7 +1316,7 @@
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
-      const duration=dur * (window.WarmthFluid?.policy.speed || 1);
+      const duration=motion?.ms(dur) ?? dur * (window.WarmthFluid?.policy.speed || 1);
       const a = el.animate(kf, { duration, easing, fill: "backwards" });
       // For an already rendered window, begin fading on this document's
       // timeline without waiting for the first compositor acknowledgement.
@@ -3173,72 +3227,89 @@
     const G = geom();
     return { tx: rect.x + rect.w / 2 - (G.x + G.w / 2), ty: rect.y + rect.h / 2 - (G.y + G.h / 2), sx: clamp(rect.w / G.w, 0.04, 1), sy: clamp(rect.h / G.h, 0.02, 1) };
   }
-  function morphFrames(a, b, ez, op) {
-    const N = 32, outer = [], inner = [];
+  // Compensate for the unequal width and height scale of an icon. The two
+  // local radii produce one circular screen-space corner, including mid-grab.
+  function cardClip(sx,sy,width,height) {
+    const r=Math.min(32,Math.min(width*sx,height*sy)*.23,Math.max(0,1-Math.min(sx,sy))*152);
+    return `inset(0px round ${(r/sx).toFixed(2)}px / ${(r/sy).toFixed(2)}px)`;
+  }
+  function morphFrames(a, b, ez, op, velocity=0) {
+    const N = 32, outer = [], inner = [], {w,h}=geom();
     for (let i = 0; i <= N; i++) {
-      const t = i / N, p = ez(t), L = (u, v) => u + (v - u) * p;
+      const t = i / N, p = motion ? motion.curve(t,velocity,true) : ez(t), L = (u, v) => u + (v - u) * p;
       const sx = L(a.sx, b.sx), sy = L(a.sy, b.sy);
-      outer.push({ offset: t, transform: `translate3d(${L(a.tx, b.tx).toFixed(2)}px,${L(a.ty, b.ty).toFixed(2)}px,0) scale(${sx.toFixed(5)},${sy.toFixed(5)})`, opacity: op(t) });
+      outer.push({ offset: t, transform: `translate3d(${L(a.tx, b.tx).toFixed(2)}px,${L(a.ty, b.ty).toFixed(2)}px,0) scale(${sx.toFixed(5)},${sy.toFixed(5)})`, opacity: op(t),
+        clipPath:!i && a.clip ? a.clip : cardClip(sx,sy,w,h) });
       inner.push({ offset: t, transform: `scale(1,${(sx / sy).toFixed(5)})` });
     }
     return { outer, inner };
   }
   function nowBox(el) {   // 視窗現在的樣子（例如往上滑到一半）
-    try { const m = new DOMMatrixReadOnly(getComputedStyle(el).transform); if (m && m.a > 0) return { tx: m.e, ty: m.f, sx: m.a, sy: m.d }; } catch { /* 略過 */ }
+    try {
+      const css=getComputedStyle(el), m=new DOMMatrixReadOnly(css.transform);
+      if (m.a>0 && m.d>0) return {tx:m.e,ty:m.f,sx:m.a,sy:m.d,clip:css.clipPath==="none"?"":css.clipPath};
+    } catch { /* 略過 */ }
     return { tx: 0, ty: 0, sx: 1, sy: 1 };
   }
   async function openZoom(w, rect) {
-    const home0 = wins[0], D = 410, E = "cubic-bezier(.2,.9,.2,1)";
-    const f = morphFrames(boxOf(rect), { tx: 0, ty: 0, sx: 1, sy: 1 }, EZ_OPEN, (t) => Math.min(1, t / 0.14));
+    const home0 = wins[0], D = autoTransition() ? (motion?.times.open ?? 450) : 410, E = motion?.easing(0,true) || "cubic-bezier(.2,.9,.2,1)";
+    const start=w.el.style.transform ? nowBox(w.el) : boxOf(rect);
+    const alpha=Number(w.el.style.opacity || 0);
+    const f = morphFrames(start, { tx: 0, ty: 0, sx: 1, sy: 1 }, EZ_OPEN, (t) => Math.min(1, alpha+t / 0.14));
     showWin(w);
     await Promise.all([
-      frames(w.el, f.outer, D, "linear", { transform: "", opacity: "" }),
+      frames(w.el, f.outer, D, "linear", { transform: "", opacity: "", clipPath:"" }),
       frames(w.body, f.inner, D, "linear", { transform: "" }),
-      frames(home0.el, [{ transform: "scale(1)" }, { transform: "scale(1.07)" }], D, E, { transform: "scale(1.07)" }),
-      frames(home0.shade, [{ opacity: 0 }, { opacity: 0.5 }], D, E, { opacity: "0.5" }),
+      frames(home0.el, [{ transform: home0.el.style.transform || "scale(1)" }, { transform: "scale(1.07)" }], D, E, { transform: "scale(1.07)" }),
+      frames(home0.shade, [{ opacity: home0.shade.style.opacity || 0 }, { opacity: 0.5 }], D, E, { opacity: "0.5" }),
     ]);
   }
-  async function closeZoom(w, rect) {
-    const home0 = wins[0], D = 350, E = "cubic-bezier(.32,.72,.18,1)";
+  async function closeZoom(w, rect, liftSpeed=0) {
+    const home0 = wins[0], D = motion?.times.close ?? 400;
     showWin(home0);
     const a = nowBox(w.el), b = rect ? boxOf(rect) : { tx: 0, ty: 0, sx: 0.72, sy: 0.72 }, fadeAt = rect ? 0.72 : 0.4;
-    const f = morphFrames(a, b, EZ_CLOSE, (t) => (t <= fadeAt ? 1 : Math.max(0, 1 - (t - fadeAt) / (1 - fadeAt))));
+    const alpha = Number(w.el.style.opacity || 1);
+    // Express the release in terms of the lower edge held by the finger.
+    const remaining=liftSpeed ? a.ty-b.ty+(a.sy-b.sy)*geom().h/2 : 0;
+    const velocity=remaining>0 && motion ? Math.max(0,motion.release(liftSpeed,remaining,D)) : 0;
+    const E=motion?.easing(velocity,true) || "cubic-bezier(.32,.72,.18,1)";
+    const f = morphFrames(a,b,EZ_CLOSE,t=>alpha*(t<=fadeAt?1:Math.max(0,1-(t-fadeAt)/(1-fadeAt))),velocity);
     const h0 = home0.el.style.transform || "scale(1.07)", s0 = home0.shade.style.opacity || "0.5";
     await Promise.all([
-      frames(w.el, f.outer, D, "linear", { transform: f.outer[f.outer.length - 1].transform, opacity: "0" }),
+      frames(w.el, f.outer, D, "linear", { transform: f.outer[f.outer.length - 1].transform, opacity: "0", clipPath:"" }),
       frames(w.body, f.inner, D, "linear", { transform: f.inner[f.inner.length - 1].transform }),
       frames(home0.el, [{ transform: h0 }, { transform: "scale(1)" }], D, E, { transform: "" }),
       frames(home0.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
     ]);
   }
   async function openSlide(w, from) {
-    const D = 345, E = "cubic-bezier(.22,.78,.22,1)", W = viewportWidth();
+    const D = autoTransition() ? (motion?.times.page ?? 320) : 345, E = motion?.easing(0,true) || "cubic-bezier(.22,.78,.22,1)", W = viewportWidth();
     showWin(w);
     w.el.classList.add("lift");
     await Promise.all([
-      frames(w.el, [{ transform: `translate3d(${W}px,0,0)` }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
-      frames(from.el, [{ transform: "translate3d(0,0,0)" }, { transform: `translate3d(${-0.3 * W}px,0,0)` }], D, E, { transform: `translate3d(${-0.3 * W}px,0,0)` }),
-      frames(from.shade, [{ opacity: 0 }, { opacity: 0.42 }], D, E, { opacity: "0.42" }),
+      frames(w.el, [{ transform: w.el.style.transform || `translate3d(${W}px,0,0)`, opacity:w.el.style.opacity || .64 }, { opacity:1, transform: "translate3d(0,0,0)" }], D, E, { transform: "",opacity:"" }),
+      frames(from.el, [{ transform: from.el.style.transform || "translate3d(0,0,0)" }, { transform: `translate3d(${-0.3 * W}px,0,0)` }], D, E, { transform: `translate3d(${-0.3 * W}px,0,0)` }),
+      frames(from.shade, [{ opacity: from.shade.style.opacity || 0 }, { opacity: 0.42 }], D, E, { opacity: "0.42" }),
     ]);
     w.el.classList.remove("lift");
   }
   async function closeSlide(w, below) {
-    const D = 305, E = "cubic-bezier(.3,.72,.25,1)", W = viewportWidth();
+    const D = autoTransition() ? (motion?.times.page ?? 320) : 305, E = motion?.easing(0,true) || "cubic-bezier(.3,.72,.25,1)", W = viewportWidth();
     showWin(below);
     w.el.classList.add("lift");
     const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
     await Promise.all([
-      frames(w.el, [{ transform: t0 }, { transform: `translate3d(${W}px,0,0)` }], D, E, { transform: `translate3d(${W}px,0,0)` }),
+      frames(w.el, [{ transform: t0, opacity:w.el.style.opacity || 1 }, { transform: `translate3d(${W}px,0,0)`,opacity:.64 }], D, E, { transform: `translate3d(${W}px,0,0)`,opacity:".64" }),
       frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], D, E, { transform: "" }),
       frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], D, E, { opacity: "" }),
     ]);
   }
 
   // ---------- 光幕轉場：一片深空藍的柔邊幕從側邊掠過，前緣帶一道細光，蓋住的那一瞬間換畫面，中間淡淡浮出目的地的名字 ----------
-  // 設定裡可以換成「經典」（從圖示放大、左右滑動）或「關閉」（直接換畫面）：localStorage warmth.fx.trans = "classic" / "off"
+  // 未指定風格時依來源與裝置負載自動選擇。既有光幕、經典及關閉偏好照常生效。
   const TRANS_KEY = "warmth.fx.trans";
   const transMode = () => { try { const v = localStorage.getItem(TRANS_KEY); return v === "classic" || v === "off" ? v : "veil"; } catch { return "veil"; } };   // 光幕／經典／關閉
-  const slashOn = () => transMode() === "veil";
+  const slashOn = () => !autoTransition() && transMode() === "veil";
   const transOff = () => transMode() === "off";
   function autoTransition() {
     try { return !localStorage.getItem(TRANS_KEY); } catch { return false; }
@@ -3251,7 +3322,7 @@
   function slashFx(label, dir, duration, lite = false) {
     const el = document.createElement("div");
     el.className = "wos-slash" + (dir < 0 ? " rev" : "") + (lite ? " lite" : "");
-    el.style.setProperty("--veil-time", duration + "ms");
+    el.style.setProperty("--veil-time", (motion?.ms(duration) ?? duration) + "ms");
     el.setAttribute("aria-hidden", "true");
     el.innerHTML = '<i class="a"></i><i class="b"></i><i class="c"></i><b></b>';
     el.lastChild.textContent = String(label || "");
@@ -3301,16 +3372,43 @@
   }
 
   // ---------- 導覽 ----------
-  function pushHistory() { try { history.pushState(Object.assign({}, history.state, { wos: wins.length - 1 }), "", location.href); } catch { /* 略過 */ } }
+  // history.go() completes asynchronously. A launch during the closing
+  // animation must not push into the history branch being traversed away
+  // from. Only defer the history writes, never the incoming UI or gesture.
+  let traversal=null;
+  function writeDepth(depth,replace=false) {
+    try {
+      const state=Object.assign({},history.state,{wos:depth});
+      if (replace) history.replaceState(state,"",location.href);
+      else history.pushState(state,"",location.href);
+    } catch { /* A rate-limited history must not block navigation. */ }
+  }
+  function pushHistory() {
+    if (traversal) traversal.latest=wins.length-1;
+    else writeDepth(wins.length-1);
+  }
+  function completeTraversal(expired) {
+    if (!traversal) return;
+    const {latest,timer}=traversal;
+    clearTimeout(timer);
+    traversal=null;
+    const value=history.state?.wos;
+    const depth=Number.isSafeInteger(value) && value>=0 ? value : 0;
+    if (depth>latest) {
+      if (expired) writeDepth(latest,true);
+      else syncHistory(latest);
+    } else for (let i=depth+1;i<=latest;i++) writeDepth(i);
+  }
   function syncHistory(want = wins.length - 1) {
-    let d = 0;
-    try { d = history.state && typeof history.state.wos === "number" ? history.state.wos : 0; } catch { d = 0; }
+    if (traversal) { traversal.latest=want; return; }
+    const d = history.state?.wos;
+    if (!Number.isSafeInteger(d)) return;
     if (d > want) {
-      ignorePop++;
-      try { history.go(want - d); } catch { ignorePop--; }
+      traversal={latest:want,timer:setTimeout(()=>completeTraversal(true),1500)};
+      try { history.go(want - d); } catch { completeTraversal(true); }
     }
   }
-  async function push(page, url, rect) {
+  async function push(page, url, rect, link=false) {
     const start = performance.now();
     window.WarmthFluid?.sample();
     begin();
@@ -3320,21 +3418,36 @@
     if (w) { setCover(w, false); w.el.classList.remove("hid"); w.el.classList.add("pre"); }
     else { w = makeWin(page, url); w.el.classList.add("pre"); layer.appendChild(w.el); }
     wins.push(w);
+    const resume=reversing?.w===w ? reversing : null;
+    if (resume) {
+      w.el.style.transform=resume.transform;
+      w.el.style.opacity=resume.opacity;
+      w.el.style.clipPath=resume.clip==="none" ? "" : resume.clip;
+      from.el.style.transform=resume.below;
+      from.shade.style.opacity=resume.shade;
+      if (from===wins[0]) rect=w.origin || rect;
+      link=true;
+    }
+    w.origin = from===wins[0] && rect ? {...rect, viewport:viewportWidth(), height:geom().h} : null;
+    w.motionSource = false;
     w.el.classList.add("wos-entering");
     markTop(); relabel(); pushHistory();
     try {
       const since=reused ? start : undefined;
       if (transOff() || reduced()) showWin(w);
       else if (lightMotion()) await fadeWindow(w,null,false,since);
-      else if (autoTransition()) await fadeWindow(w,null,!reused,since);
+      else if (autoTransition() && !rect && (!link || from===wins[0])) await fadeWindow(w,null,!reused,since);
       else if (slashOn()) await veilTransition(w);
       // 經典：馬上帶著開啟畫面（App 的底色、圖示和名字）放大／滑進來，畫面好了再淡進來（剛關掉留著的 App 本來就好了，直接看到內容）。
       // 以前最多乾等 0.7 秒才開始動，手機上幾乎每次都等滿，點下去像沒反應；而且新頁一開始載入就佔住主執行緒，
       // 等到一半才開始的動畫會被卡住。一點下去就開始，動畫交給合成器，後面主執行緒再忙也照樣順
-      else if (rect && from === wins[0]) await openZoom(w, rect);
-      else await openSlide(w, from);
-      resetWin(from); hideWin(from);
-    } finally { w.el.classList.remove("wos-entering"); end(); }
+      else {
+        w.motionSource = true;
+        if (w.origin) await openZoom(w,w.origin);
+        else await openSlide(w,from);
+      }
+      if (!w.handedOff) { resetWin(from); hideWin(from); }
+    } finally { w.handedOff=false; w.el.classList.remove("wos-entering"); end(); }
     window.WarmthFluid?.note('navigation',performance.now()-start);
     if (reused) window.WarmthFluid?.note('warm',performance.now()-start);
     trimDeep();
@@ -3343,16 +3456,31 @@
     if (i < 0 || i >= wins.length - 1) return;
     begin();
     const cur = topW(), target = wins[i];
+    // Home from a detail view belongs to the app that opened the stack.
+    // Read it before parking the intermediate windows.
+    const launch = i===0 ? wins[1] : null, origin = launch?.origin;
     // 已確認返回時先暫停布嚕的場景。保留畫面供轉場使用，避免離開後才開始建構 3D 角色。
     if (cur.page === "Bluu") setCover(cur, true);
     wins.splice(i + 1, wins.length - i - 2).forEach(park);   // 中間的視窗先收起來（留著的再打開會很快）
     wake(target);
+    const pose=reversing;
+    reversing=null;
+    if (pose?.w===cur) {
+      cur.el.style.transform=pose.transform;
+      cur.el.style.opacity=pose.opacity;
+      cur.el.style.clipPath=pose.clip==="none" ? "" : pose.clip;
+      if (target===pose.under) {
+        target.el.style.transform=pose.below;
+        target.shade.style.opacity=pose.shade;
+      }
+    }
     const veil = !(opt.instant || reduced() || transOff()) && slashOn() && !cur.el.style.transform;
     if (!veil) setCover(target, false);
     // Commit Back with the decision to close. The old document may still
     // finish its animation while a new top-level navigation is loading.
     if (!opt.noHistory) syncHistory(i);
     try {
+      cur.closingMotion=true;
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
       else if (i === 0 && cur.page === "Onboarding" && cur.frame.contentWindow?.WOS?.finishGuide) {
         resetWin(target); showWin(target);
@@ -3360,11 +3488,15 @@
         try { await cur.frame.contentWindow.WOS.finishGuide(cur.frame, target.frame, cur.el, frames); }
         catch { /* the normal pop cleanup below always restores Home */ }
       }
-      else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition()))) await fadeWindow(cur, target);
+      else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition() && !cur.motionSource && !origin))) await fadeWindow(cur, target);
       else if (veil) await veilTransition(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
-      else if (i === 0) await closeZoom(cur, iconRect(cur.page));
+      else if (i === 0) {
+        const rect=origin && origin.viewport===viewportWidth() && origin.height===geom().h ? origin : iconRect(launch.page);
+        await closeZoom(cur,rect,opt.liftSpeed);
+      }
       else await closeSlide(cur, target);
     } finally {
+      cur.closingMotion=false;
       wins.pop();
       cur.el.classList.remove("top");
       cur.el.style.visibility = "hidden";
@@ -3399,6 +3531,8 @@
       old.el.style.zIndex = String(wins.length - 1);
       labelWindow(old);
       wins[wins.length-1] = w;
+      w.origin=old.origin;
+      w.motionSource=old.motionSource;
       committed = true;
       w.el.classList.add("wos-entering");
       markTop(); relabel();
@@ -3424,7 +3558,7 @@
     if (!page) return false;
     if (GONE.has(page)) { toast("這個功能已移除"); return false; }
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
-    if (busy) { interrupt(() => nav(url, opts)); return true; }
+    if (busy) { interrupt(() => nav(url, opts),page); return true; }
     if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu" || page === "Bluu") into = new URL(url, OS_BASE).hash;
     // Match the standalone Wallet.dc.html redirect before checking the
     // existing windows. The local life wallet is a separate app.
@@ -3487,7 +3621,7 @@
       return true;
     }
     if (opts.mode === "tab" && wins.length > 1) { swapTop(page, new URL(url, OS_BASE).href); return true; }
-    push(page, new URL(url, OS_BASE).href, opts.from || null);
+    push(page, new URL(url, OS_BASE).href, opts.from || null, opts.link);
     return true;
   }
   function back() {
@@ -3500,6 +3634,7 @@
   window.addEventListener("storage", (e) => { if (e.key === "warmth.ai.rev" && booted) maybeCreate(); });   // 剛把 API 設好：回到主畫面就跳出角色創建
   window.addEventListener("popstate", (e) => {
     if (ignorePop > 0) { ignorePop--; return; }
+    if (traversal) { completeTraversal(false); return; }
     if (!visible || !booted || wins.length < 2) return;
     const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
     // 多工切換器開著時，返回（iOS 左緣滑回、Android 返回鍵）只收起切換器，不退出 App
@@ -3527,10 +3662,60 @@
     cancelAnimationFrame(gesture.raf);
     move(gesture.distance);
   }
+  function canGrab(w) {
+    return w===topW() && (!busy || (busy===1 && !queued && !pendingTab &&
+      ((w.settling && !w.settling.taken) || (w.motionSource && !w.handedOff && w.el.classList.contains("wos-entering")))));
+  }
+  // A cancelled gesture can be grabbed again while returning. Keep ownership
+  // per run: a previous promise must never hide the new gesture's lower layer.
+  function startSettle(w,under) {
+    const run=w.settling={under,taken:false};
+    w.el.classList.add("wos-settling");
+    return run;
+  }
+  function endSettle(w,run) {
+    if (run && w.settling===run) {
+      w.settling=null;
+      w.el.classList.remove("wos-settling");
+    }
+  }
+  // Only take ownership after the direction threshold. A tap never freezes
+  // an incoming app. Finish its promises while leaving both layers visible.
+  function grabOpening(w,under) {
+    if (!busy) return null;
+    const b=nowBox(w.el), bg=nowBox(under.el);
+    const opacity=getComputedStyle(w.el).opacity, shade=+getComputedStyle(under.shade).opacity;
+    if (w.settling) {
+      w.settling.taken=true;
+      if (w.settling.under!==under) hideWin(w.settling.under);
+    } else w.handedOff=true;
+    for (const a of transitions) {
+      try { a.finish(); } catch { a.cancel(); }
+    }
+    return {b,bg,opacity,shade};
+  }
+  function holdContent(w,pose) {
+    if (!pose) return;
+    w.el.style.opacity=pose.opacity;
+    if (pose.b.clip) w.el.style.clipPath=pose.b.clip;
+    if (pose.b.sx!==pose.b.sy) w.body.style.transform='scale(1,'+pose.b.sx/pose.b.sy+')';
+  }
+  function flattenCard(el,sequence) {
+    if (el.style.clipPath) {
+      sequence[0].clipPath=el.style.clipPath;
+      sequence[sequence.length-1].clipPath="inset(0px round 0px)";
+      el.style.clipPath="";
+    }
+    return sequence;
+  }
+  function settleContent(w,time,ease) {
+    if (!w.body.style.transform) return;
+    return frames(w.body,[{transform:w.body.style.transform},{transform:'none'}],time,ease,{transform:''});
+  }
   function gestures(w, edge, bar) {
     let g = null;
     edge.addEventListener("pointerdown", (e) => {
-      if (g || busy || w !== topW() || wins.length < 2) return;
+      if (g || !canGrab(w) || wins.length < 2 || motion?.gestures()===false || e.button>0 || e.isPrimary===false) return;
       g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false, width: Math.max(1, viewportWidth()) };
       try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
     });
@@ -3565,7 +3750,7 @@
     const stopHold = (s) => { if (!s) return; clearTimeout(s.hold); clearTimeout(s.hint); bar.classList.remove("wos-hold"); };
     bar.addEventListener("pointerdown", (e) => {
       if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
-      if (h || busy || w !== topW()) return;
+      if (h || !canGrab(w) || e.button>0 || e.isPrimary===false) return;
       h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
       if (phoneWide() && (e.pointerType !== "mouse" || e.button === 0)) {
@@ -3591,6 +3776,7 @@
       h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
       const dy = Math.max(0, h.y0 - e.clientY);
       if (h.hold && (dy >= 6 || Math.abs(e.clientX - h.x0) > 10)) { stopHold(h); h.hold = 0; }
+      if (motion?.gestures()===false) return;
       if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
       queueMove(h, liftMove, dy);
     });
@@ -3598,6 +3784,7 @@
       if (!h || e.pointerId !== h.id) return;
       const s = h; h = null;
       stopHold(s);
+      if (motion?.gestures()===false && !s.on && s.y0-e.clientY>70) { home(); return; }
       if (s.on) { finishMove(s, liftMove); liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0); return; }
       // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
       // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
@@ -3618,7 +3805,7 @@
       chip.addEventListener("pointerdown", (e) => {
         if (c?.on) return;
         c = null;   // 上一次沒收到放開（手指滑出去）也不卡住
-        if (busy || w !== topW() || e.pointerType === "mouse") return;
+        if (!canGrab(w) || e.pointerType === "mouse" || motion?.gestures()===false) return;
         c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       });
       chip.addEventListener("pointermove", (e) => {
@@ -3677,18 +3864,27 @@
   }
   function dragStart(w) {
     const i = wins.indexOf(w), below = wins[i - 1];
-    if (!below) return false;
+    if (!below || !canGrab(w)) return false;
+    const pose=grabOpening(w,below);
     begin();
     wake(below);
     resetWin(w); resetWin(below); showWin(below, true);
     w.el.classList.add("lift");
-    drag = { w, below, width: viewportWidth() };
+    holdContent(w,pose);
+    drag = { w, below, pose, width: viewportWidth() };
     dragMove(0);
     return true;
   }
   function dragMove(dx) {
     if (!drag) return;
-    const { w, below, width } = drag, p = clamp(dx / width, 0, 1);
+    const { w, below, width, pose } = drag, p = clamp(dx / width, 0, 1);
+    if (pose) {
+      const {b,bg,shade}=pose;
+      w.el.style.transform=`translate3d(${b.tx+dx}px,${b.ty}px,0) scale(${b.sx},${b.sy})`;
+      below.el.style.transform=`translate3d(${bg.tx*(1-p)}px,0,0) scale(${1+(bg.sx-1)*(1-p)})`;
+      below.shade.style.opacity=String(shade*(1-p));
+      return;
+    }
     w.el.style.transform = `translate3d(${dx.toFixed(1)}px,0,0)`;
     below.el.style.transform = `translate3d(${(-0.3 * width * (1 - p)).toFixed(1)}px,0,0)`;
     below.shade.style.opacity = (0.42 * (1 - p)).toFixed(3);
@@ -3697,16 +3893,20 @@
     const d = drag;
     drag = null;
     if (!d) return;
-    const { w, below, width } = d, go = dx > width * 0.33 || v > 0.35;
-    const T = go ? clamp((width - dx) / Math.max(0.8, v), 150, 340) : 300, E = "cubic-bezier(.2,.8,.25,1)";
+    const { w, below, width } = d;
+    const go = motion ? motion.backIntent(dx,v,width) : dx>0 && (dx>width*.33 || v>.55) && v>-.45;
+    const T = go ? clamp((width - dx) / Math.max(0.8, v), 150, 340) : 300;
+    const E = motion?.easing(motion.release(v,go ? width-dx : -dx,T),true) || "cubic-bezier(.2,.8,.25,1)";
     const t0 = w.el.style.transform, b0 = below.el.style.transform, s0 = below.shade.style.opacity || "0";
+    const run=go ? null : startSettle(w,below);
     try {
       if (go) {
         // A cancelled or nested swipe never reaches this point.
         syncHistory(wins.length - 2);
         setCover(below, false);
         await Promise.all([
-          frames(w.el, [{ transform: t0 }, { transform: `translate3d(${width}px,0,0)` }], T, E, { transform: `translate3d(${width}px,0,0)` }),
+          settleContent(w,T,E),
+          frames(w.el, flattenCard(w.el,[{ transform: t0, opacity:w.el.style.opacity||1 }, { transform: `translate3d(${width}px,0,0)`,opacity:.64 }]), T, E, { transform: `translate3d(${width}px,0,0)`,opacity:".64" }),
           frames(below.el, [{ transform: b0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
           frames(below.shade, [{ opacity: s0 }, { opacity: 0 }], T, E, { opacity: "" }),
         ]);
@@ -3715,53 +3915,69 @@
         resetWin(below); showWin(below); markTop(); relabel();
       } else {
         await Promise.all([
-          frames(w.el, [{ transform: t0 }, { transform: "translate3d(0,0,0)" }], T, E, { transform: "" }),
+          settleContent(w,T,E),
+          frames(w.el, flattenCard(w.el,[{ transform: t0, opacity:w.el.style.opacity||1 }, { transform: "translate3d(0,0,0)",opacity:1 }]), T, E, { transform: "",opacity:"" }),
           frames(below.el, [{ transform: b0 }, { transform: `translate3d(${-0.3 * width}px,0,0)` }], T, E, {}),
           frames(below.shade, [{ opacity: s0 }, { opacity: 0.42 }], T, E, {}),
         ]);
-        w.el.classList.remove("lift");
-        hideWin(below);
+        if (!run.taken) {
+          w.el.classList.remove("lift");
+          hideWin(below);
+        }
       }
-    } finally { end(); }
+    } finally { endSettle(w,run);end(); }
   }
   function liftStart(w) {
-    if (wins.length < 2) return false;
+    if (wins.length < 2 || !canGrab(w)) return false;
+    const home0=wins[0],pose=grabOpening(w,home0);
+    w.el.classList.remove("lift");
     begin();
-    const home0 = wins[0];
     wins.slice(1, -1).forEach(hideWin);
     resetWin(w); resetWin(home0); showWin(home0, true);
     // 跟著手指縮小時每一格的縮放比例都不一樣：不先講好「這張只會變形」，瀏覽器每一格都把整張畫面照新的比例重畫一次
     // （左緣滑回只有平移，沒這個問題）。手勢結束由 resetWin／hideWin 收掉
     w.el.style.willChange = home0.el.style.willChange = "transform";
-    const { h, r } = geom();
-    lift = { w, home0, h, r };
+    const {w:width,h}=geom();
+    holdContent(w,pose);
+    lift = { w, home0, h, width, pose };
     liftMove(0);
     return true;
   }
   function liftMove(dy) {
     if (!lift) return;
-    const { w, home0, h, r } = lift, p = clamp(dy / (h * 0.55), 0, 1);
-    w.el.style.transform = `translate3d(0,${(-dy * 0.6).toFixed(1)}px,0) scale(${(1 - 0.42 * p).toFixed(4)})`;
-    w.el.style.clipPath = `inset(0px 0px 0px 0px round ${(r + (44 - r) * p).toFixed(1)}px)`;
-    home0.el.style.transform = `scale(${(1.07 - 0.07 * p).toFixed(4)})`;
-    home0.shade.style.opacity = (0.5 * (1 - p)).toFixed(3);
+    const { w, home0, h, width, pose } = lift, p = clamp(dy / (h * 0.55), 0, 1);
+    // The bottom follows the finger 1:1. Allow the top to move inward by
+    // 16% of the drag instead of pushing the title beyond the screen.
+    const b=pose?.b, startHeight=h*(b?.sy||1);
+    const ratio=1-Math.min(.64,dy*1.16/startHeight);
+    const sx=ratio*(b?.sx||1), sy=ratio*(b?.sy||1);
+    const ty=(b?.ty||0)-dy+(1-ratio)*startHeight/2;
+    w.el.style.transform=`translate3d(${b?.tx||0}px,${ty.toFixed(1)}px,0) scale(${sx.toFixed(5)},${sy.toFixed(5)})`;
+    w.el.style.clipPath=cardClip(sx,sy,width,h);
+    home0.el.style.transform = `scale(${(1+((pose?.bg.sx??1.07)-1)*(1-p)).toFixed(4)})`;
+    home0.shade.style.opacity = ((pose?.shade??.5)*(1-p)).toFixed(3);
   }
   async function liftEnd(dy, v) {
     const L = lift;
     lift = null;
     if (!L) return;
-    const go = dy > 70 || v > 0.35;
-    if (go) { end(); popTo(0); return; }
-    const E = "cubic-bezier(.2,.8,.25,1)";
+    const go = dy > 0 && (dy > 70 || v > .35) && v > -.45;
+    if (go && !queued) { queued=()=>popTo(0,{liftSpeed:v}); end(); return; }
+    const run=startSettle(L.w,L.home0);
+    const E = motion?.easing(motion.release(v,-dy,300),true) || "cubic-bezier(.2,.8,.25,1)";
     try {
       await Promise.all([
-        frames(L.w.el, [{ transform: L.w.el.style.transform }, { transform: "translate3d(0,0,0) scale(1)" }], 300, E, { transform: "", clipPath: "" }),
+        settleContent(L.w,300,E),
+        frames(L.w.el, flattenCard(L.w.el,[{ transform: L.w.el.style.transform,opacity:L.w.el.style.opacity||1 },
+          { transform: "translate3d(0,0,0) scale(1)",opacity:1 }]), 300, E, { transform: "",opacity:"" }),
         frames(L.home0.el, [{ transform: L.home0.el.style.transform }, { transform: "scale(1.07)" }], 300, E, {}),
         frames(L.home0.shade, [{ opacity: L.home0.shade.style.opacity }, { opacity: 0.5 }], 300, E, {}),
       ]);
-      hideWin(L.home0);
-      L.w.el.style.willChange = "";
-    } finally { end(); }
+      if (!run.taken) {
+        hideWin(L.home0);
+        L.w.el.style.willChange = "";
+      }
+    } finally { endSettle(L.w,run);end(); }
   }
 
   /** 顯示 WARMTH OS；page 給了就打開那個畫面（例："Main"、"IconStudio.html"） */
@@ -5081,7 +5297,8 @@
     get liveWallActive() { return html.classList.contains("wos-livewall"); },
     /** 主畫面載好了沒（公告等它好了才跳） */
     get homeReady() { return !!(wins[0] && wins[0].ready); },
-    get needsLaunchRect() { return topW()===wins[0] && transMode()==="classic" && !reduced() && !lightMotion(); },
+    get automaticLaunch() { return autoTransition(); },
+    get needsLaunchRect() { return topW()===wins[0] && (autoTransition() || transMode()==="classic") && !reduced() && !lightMotion(); },
     setLiveWall(on) {
       try { localStorage.setItem(LIVE_KEY, on ? "on" : "off"); } catch { /* 略過 */ }
       if (!booted) return;

@@ -664,7 +664,7 @@
     if (reduced() || !card.animate) { done(); return; }
     const h = card.offsetHeight;
     card.animate([{ transform: getComputedStyle(card).transform === "none" ? "translateX(0)" : getComputedStyle(card).transform, opacity: 1, height: h + "px", marginBottom: "" },
-      { transform: "translateX(-110%)", opacity: 0, height: "0px", marginBottom: "-8px" }], { duration: 260, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).finished.then(done, done);
+      { transform: "translateX(-110%)", opacity: 0, height: "0px", marginBottom: "-8px" }], { duration: window.WarmthMotion?.ms(260) ?? 260, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" }).finished.then(done, done);
   }
   function onKey(e) {
     if (e.key === "Escape") { e.preventDefault(); close(); return; }
@@ -683,11 +683,12 @@
   // ---- 手勢：卡片往左滑清除；標題、時間、底部橫條往上滑收起
   let g = null, swipeEat = false;
   function onDown(e) {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (g || e.isPrimary===false || window.WarmthMotion?.gestures()===false || e.button>0) return;
     const card = e.target.closest(".wos-nc-card"), pull = e.target.closest("[data-pull]");
     if (card && !e.target.closest('[data-a="del"]')) g = { kind: "card", el: card, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
     else if (pull || e.target === ui.veil) g = { kind: "sheet", id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dy: 0, on: false };
     else return;
+    g.t=e.timeStamp;g.v=0;g.last=0;
     window.addEventListener("pointermove", onMove, { passive: false });
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -695,31 +696,44 @@
   function onMove(e) {
     if (!g || e.pointerId !== g.id) return;
     const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    const pos=g.kind==="card" ? dx : dy;
+    g.v=g.v*.5+.5*(pos-g.last)/Math.max(5,e.timeStamp-g.t);
+    g.last=pos;g.t=e.timeStamp;
     if (!g.on) {
       if (g.kind === "card" && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) { g.on = true; g.el.classList.add("drag"); try { g.el.setPointerCapture(e.pointerId); } catch { /* 略過 */ } }
-      else if (g.kind === "sheet" && dy < -8 && Math.abs(dy) > Math.abs(dx)) { g.on = true; ui.sheet.style.transition = "none"; ui.veil.style.transition = "none"; }
+      else if (g.kind === "sheet" && dy < -8 && Math.abs(dy) > Math.abs(dx)) {
+        g.on=true;
+        g.height=sheetH();
+        g.start=freezeSheet();
+      }
       else if (Math.abs(dy) > 12 || Math.abs(dx) > 12) { end(); return; }
       else return;
     }
     e.preventDefault();
     if (g.kind === "card") { g.dx = Math.min(24, dx); g.el.style.transform = "translateX(" + (g.dx > 0 ? g.dx * 0.3 : g.dx) + "px)"; }
-    else { g.dy = Math.min(0, dy); place(g.dy); }
+    else { g.dy = Math.min(0,g.start+dy); place(g.dy,g.height); }
   }
   function onUp(e) {
     if (!g || e.pointerId !== g.id) return;
-    const G = g, v = (G.kind === "card" ? G.dx : G.dy) / Math.max(1, performance.now() - G.t);
+    const G=g, released=e.type==="pointerup", v=released && e.timeStamp-G.t<100 ? G.v : 0;
     end();
     if (!G.on) return;
     swipeEat = true;
     setTimeout(() => { swipeEat = false; }, 0);
     if (G.kind === "card") {
       G.el.classList.remove("drag");
-      if (G.dx < -Math.min(110, G.el.offsetWidth * 0.32) || (G.dx < -40 && v < -0.5)) dismiss(G.el, false);
-      else { G.el.style.transition = reduced() ? "none" : "transform .3s " + SHEET; G.el.style.transform = ""; setTimeout(() => { G.el.style.transition = ""; }, 320); }
+      if (released && v<.45 && (G.dx < -Math.min(110, G.el.offsetWidth * .32) || (G.dx < -40 && v < -.5))) dismiss(G.el, false);
+      else {
+        const motion=window.WarmthMotion;
+        const duration=motion?.ms("refresh") ?? 300;
+        const ease=motion?.easing(motion.release(v,-G.dx,"refresh")) || SHEET;
+        G.el.style.transition = reduced() ? "none" : "transform "+duration+"ms "+ease;
+        G.el.style.transform = "";
+        setTimeout(() => { if (!G.el.classList.contains('drag')) G.el.style.transition = ""; }, duration+20);
+      }
     } else {
-      const H = sheetH();
-      if (G.dy < -H * 0.18 || v < -0.45) close();
-      else snapOpen();
+      if (released && v<.45 && (G.dy < -G.height * .18 || v < -.45)) close(false,v);
+      else snapOpen(v);
     }
   }
   function end() {
@@ -731,22 +745,37 @@
 
   // ---- 開與關
   const sheetH = () => (ui && ui.sheet.getBoundingClientRect().height) || window.innerHeight || 800;
-  function place(y) {
-    const H = sheetH();
-    ui.sheet.style.transform = "translate3d(0," + Math.round(y) + "px,0)";
-    ui.veil.style.opacity = String(Math.max(0, Math.min(1, 1 + y / H)));
+  function sheetY() {
+    const t=getComputedStyle(ui.sheet).transform;
+    return t==="none" ? 0 : new DOMMatrixReadOnly(t).m42;
   }
-  function animTo(y, after) {
+  function freezeSheet() {
+    clearTimeout(animTo.t);
+    const y=sheetY();
+    ui.sheet.style.transition=ui.veil.style.transition="none";
+    place(y);
+    return y;
+  }
+  function place(y,H=sheetH()) {
+    ui.sheet.style.transform = "translate3d(0," + Math.round(y) + "px,0)";
+    const p=Math.max(0, Math.min(1, 1 + y / H));
+    ui.veil.style.opacity = String(p);
+    if (window.WarmthMotion?.glass()) ui.sheet.style.setProperty("--wm-blur",Math.round(p*30)+"px");
+  }
+  function animTo(y, after, speed=0) {
     const still = reduced();
-    const t = still ? "none" : "transform .42s " + SHEET;
+    const duration=window.WarmthMotion?.ms("sheet") ?? 380;
+    const motion=window.WarmthMotion;
+    const ease=motion?.easing(motion.release(speed,y-sheetY(),"sheet"),true) || SHEET;
+    const t = still ? "none" : "transform "+duration+"ms "+ease+",backdrop-filter "+duration+"ms ease-out";
     ui.sheet.style.transition = t;
-    ui.veil.style.transition = still ? "none" : "opacity .42s " + SHEET;
+    ui.veil.style.transition = still ? "none" : "opacity "+duration+"ms ease-out";
     void ui.sheet.offsetWidth;
     place(y);
     clearTimeout(animTo.t);
-    if (after) animTo.t = setTimeout(after, still ? 0 : 430);
+    if (after) animTo.t = setTimeout(after, still ? 0 : duration+10);
   }
-  function snapOpen() { animTo(0, () => { if (ui) { ui.sheet.style.transition = ""; ui.sheet.style.transform = ""; } }); }
+  function snapOpen(speed) { animTo(0, () => { if (ui) { ui.sheet.style.transition = ""; ui.sheet.style.transform = ""; } },speed); }
   function canOpen() { const O = OS(); return !!O && O.visible && !html.classList.contains("wos-boot") && !html.classList.contains("wos-legacy") && !html.classList.contains("wos-locked") && current(); }
   // 底下的視窗暫時點不到、Tab 不進去（從主畫面往下拉時，放手之後才鎖，免得拉到一半的手指被中斷）
   function lockBehind() {
@@ -778,14 +807,14 @@
   }
   function open(v) {
     if (!canOpen()) return false;
-    const was = openNow;
+    const was=openNow, returning=ui && !ui.root.hidden;
     show(v);
     lockBehind();
-    if (!was) { place(-sheetH()); snapOpen(); }
+    if (!was) { if (returning) freezeSheet(); else place(-sheetH()); snapOpen(); }
     ui.sheet.focus({ preventScroll: true });
     return true;
   }
-  function close(now) {
+  function close(now,speed=0) {
     if (!ui || !openNow) return;
     openNow = false;
     clearInterval(clockT);
@@ -804,29 +833,32 @@
     html.classList.remove("wos-nc-open");
     if (lastFocus && lastFocus.isConnected && lastFocus !== document.body) { try { lastFocus.focus({ preventScroll: true }); } catch { /* 略過 */ } }
     lastFocus = null;
-    if (now) fin(); else animTo(-sheetH(), fin);
+    if (now) { clearTimeout(animTo.t); fin(); } else animTo(-sheetH(), fin,speed);
   }
   // 主畫面頂端往下拉：手指拉多少、面板就下來多少（statusbar.js 呼叫）
-  let pullV = "n";
+  let pullV = "n", pullHeight=0,pullStart=0;
   function drag(phase, dy, v, vy) {
     if (phase === "start") {
-      if (openNow || !canOpen()) return false;
+      if (openNow || !canOpen() || window.WarmthMotion?.gestures()===false) return false;
       pullV = v === "c" ? "c" : "n";
+      const returning=ui && !ui.root.hidden;
       show(pullV);
       ui.root.classList.add("pulling");   // 拉的時候面板不接事件：滑鼠拖曳也繼續回到主畫面
+      pullHeight=sheetH();
+      pullStart=returning ? freezeSheet() : -pullHeight;
       ui.sheet.style.transition = "none"; ui.veil.style.transition = "none";
-      place(-sheetH());
+      place(pullStart,pullHeight);
       return true;
     }
     if (!ui || !openNow) return false;
-    const H = sheetH();
-    if (phase === "move") { place(Math.min(0, -H + Math.max(0, dy) * 1.05)); return true; }
+    const H=pullHeight||sheetH();
+    if (phase === "move") { place(Math.min(0,pullStart+Math.max(0,dy)),H); return true; }
     ui.root.classList.remove("pulling");
-    if (phase === "end" && (dy > Math.min(140, H * 0.16) || (vy || 0) > 0.45)) {
+    if (phase === "end" && (vy||0)>-.45 && (dy > Math.min(140, H * 0.16) || (vy || 0) > 0.45)) {
       lockBehind();
-      snapOpen();
+      snapOpen(vy);
       ui.sheet.focus({ preventScroll: true });
-    } else close();
+    } else close(false,vy);
     return true;
   }
   const isOpen = () => openNow;

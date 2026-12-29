@@ -44,7 +44,7 @@ html.wk-night .ywt-tip, html.wos-dark .ywt-tip { color: #EEF2FB; background: rgb
 .ywt-x { width: 44px; height: 44px; margin: -10px -10px -10px 0; border: 0; background: none; color: inherit; opacity: .55; display: grid; place-items: center; cursor: pointer; border-radius: 50%; }
 .ywt-x svg, .ywt-px svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .ywt-bar { height: 3px; margin: 10px 0 2px; border-radius: 2px; background: rgba(90, 110, 150, .16); overflow: hidden; }
-.ywt-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7FA8E0, #A48EE8); transition: width .5s cubic-bezier(.22, 1, .36, 1); }
+.ywt-bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #7FA8E0, #A48EE8); transform-origin:left; transition:transform var(--wm-page,.32s) var(--wm-ease,ease-out); }
 .ywt-tip h3 { margin: 10px 0 4px; font-size: 17px; line-height: 1.35; font-weight: 750; letter-spacing: .01em; }
 .ywt-tip p { margin: 0; font-size: 14px; line-height: 1.6; text-wrap: pretty; }
 .ywt-tip p + p { margin-top: 6px; }
@@ -130,3 +130,6 @@ html.wk-night .ywt-pill, html.wk-night .ywt-hint { color: #EEF2FB; background: r
 .ywt-toast.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .ywt-ring .ywt-g, .ywt-ring .ywt-g::after, .ywt-gi { animation: none !important; } .ywt-hole, .ywt-tip { transition: none; } }
 .ywt-coins li { align-items: center; }
+.ywt-b {transition:scale var(--wm-press,.12s) var(--wm-ease,ease-out)}
+.ywt-b:active{scale:.96}
+html[data-motion-still] :is(.ywt-layer,.ywt-layer *,.ywt-layer *::after) {animation:none!important;transition:none!important}

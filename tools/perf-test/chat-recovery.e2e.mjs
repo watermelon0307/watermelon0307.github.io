@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be lifecycle, visit, historySwitch, previews, routing, effects, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -290,7 +290,10 @@ async function verify(mode) {
     if(mode==='rooms')await page.evaluate(()=>sessionStorage.setItem('wos.openConv','room_1'));
     const frame=await openMain();
     if(mode==='rooms')await frame.waitForFunction(()=>WOS.instance().__viewingConv?.()==='room_1');
-    if(mode==='switcher'){
+    if(mode==='motion') {
+      await select(frame,1);
+      await (await import('./chat-motion.mjs')).verifyChatMotion(page,frame);
+    } else if(mode==='switcher'){
       await select(frame,1);
       report.switcher=await (await import('./switcher-state.mjs')).verifySwitcher(page,frame);
     } else if(mode==='submit'){

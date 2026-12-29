@@ -93,6 +93,7 @@
   if (!REDUCE && window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches) {
     var lqF = 0, lqX = 0.3, lqY = 0;
     root.addEventListener('pointermove', function (e) {
+      if (window.WarmthMotion?.gestures()===false || window.WarmthFluid?.policy.light) return;
       lqX = e.clientX / (window.innerWidth || 1); lqY = e.clientY / (window.innerHeight || 1);
       if (lqF) return;
       lqF = requestAnimationFrame(function () {
@@ -574,6 +575,102 @@
     if (tile) tile.focus({ preventScroll: true });
     return true;
   }
+  // Keep one stable, named grid slot per result. Outside the overscan
+  // area only its cover button remains, without images, SVGs or controls.
+  // A keyboard user can still tab to every name and open the full card.
+  let nextRows=null, roleWindow=null;
+  const canWindow=n=>n>40 && S.mode!=='masonry' && 'IntersectionObserver' in window;
+  function roleSlot(row) {
+    const c=row.c || row;
+    return '<button type="button" class="hb-slot" data-a="open" data-id="'+esc(c.id)+
+      '" aria-label="查看 '+esc(c.name)+' 的資料">'+esc(c.name)+'</button>';
+  }
+  function windowRoles(grid,rows) {
+    grid.setAttribute('data-windowed','');
+    const indexes=new WeakMap();
+    function anchorIndex() {
+      // Ordered grid rows have a monotone bottom. Locate the first visible
+      // row without walking hundreds of results or depending on hit testing.
+      const top=mainEl.getBoundingClientRect().top;
+      let lo=0,hi=grid.children.length;
+      while (lo<hi) {
+        const i=(lo+hi)>>1;
+        if (grid.children[i].getBoundingClientRect().bottom<=top) lo=i+1;
+        else hi=i;
+      }
+      return Math.min(lo,grid.children.length-1);
+    }
+    function watch(el,index) { indexes.set(el,index);observer.observe(el); }
+    function replace(el,show,height) {
+      if (!grid.isConnected || el.parentNode!==grid) return;
+      const index=indexes.get(el),row=rows[index];
+      if (!row || el.dataset.id!==String((row.c || row).id)) return;
+      observer.unobserve(el);
+      el.insertAdjacentHTML('beforebegin',show ? card(row,index) : roleSlot(row));
+      const next=el.previousElementSibling;
+      if (!show) next.style.blockSize=height;
+      el.remove();
+      watch(next,index);
+      return next;
+    }
+    const observer=new IntersectionObserver(entries=>{
+      if (!grid.isConnected) return;
+      const writes=[];
+      for (const {target,isIntersecting,boundingClientRect} of entries) {
+        if (target.parentNode!==grid) continue;
+        const stub=target.classList.contains('hb-slot');
+        if (stub && isIntersecting) writes.push([target,true]);
+        else if (!stub && !isIntersecting && boundingClientRect.height &&
+                 !target.contains(document.activeElement) && !target.classList.contains('press')) {
+          // Read layout height before mutating any of the cards. An OS zoom
+          // changes the viewport rectangle, not the block size in this grid.
+          writes.push([target,false,getComputedStyle(target).height]);
+        }
+      }
+      if (!writes.length) return;
+      const scroll=mainEl.scrollTop,index=anchorIndex();
+      const before=grid.children[index].offsetTop;
+      for (const op of writes) replace(...op);
+      // A tall card above the viewport may replace a shorter estimate.
+      // Keep the same first row at the same pixel, including on WebKit.
+      const shift=grid.children[index].offsetTop-before;
+      if (shift) mainEl.scrollTop=scroll+shift;
+    },{root:mainEl,rootMargin:'980px 0px'});
+    function focus(e) {
+      const el=e.target;
+      if (el.classList.contains('hb-slot')) {
+        const prev=e.relatedTarget;
+        const backwards=prev && (prev.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_PRECEDING);
+        const node=replace(el,true);
+        const buttons=Array.from(node?.querySelectorAll('button') || []).filter(b=>b.offsetHeight>0);
+        (backwards ? buttons.at(-1) : buttons[0])?.focus();
+      }
+    }
+    // A focused card is pinned while it has focus. Recheck it on blur even
+    // if it has already left the observed area and will not cross it again.
+    function unpin(e) {
+      const el=e.target.closest('.hb-card');
+      if (!el || el.contains(e.relatedTarget) || !indexes.has(el)) return;
+      observer.unobserve(el);observer.observe(el);
+    }
+    grid.addEventListener('focusin',focus);
+    grid.addEventListener('focusout',unpin);
+    Array.from(grid.children).forEach(watch);
+    return {
+      grid,
+      append(items){
+        const from=rows.length;
+        rows.push(...items);
+        grid.insertAdjacentHTML('beforeend',items.map(roleSlot).join(''));
+        for(let i=from;i<rows.length;i++) watch(grid.children[i],i);
+      },
+      destroy(){
+        observer.disconnect();
+        grid.removeEventListener('focusin',focus);
+        grid.removeEventListener('focusout',unpin);
+      }
+    };
+  }
   function resultsHtml() {
     var h = '', c = S.cond, nC = condCount(c);
     if (nC) h += '<div class="hb-conds">' + condChips(c, true) + '<button class="hb-clear" data-a="cond-clear">全部清除</button><button class="hb-clear" data-a="save-search">' + ic('star') + ' 存成我的理想角色</button></div>';
@@ -618,7 +715,9 @@
         '<div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button class="hb-btn" data-a="retry">' + ic('refresh') + '重新整理</button>' + (nC ? '<button class="hb-btn" data-a="cond-clear">清除條件</button>' : '') + '<button class="hb-btn pri" data-a="ai">' + ic('spark') + 'AI 找角色</button></div>');
     }
     var show = res.slice(0, S.shown);
-    h += '<div class="hb-grid m-' + S.mode + '" id="hbgrid">' + show.map(function (r, i) { return card(r, i); }).join('') + '</div>';
+    nextRows=canWindow(show.length) ? show : null;
+    h += '<div class="hb-grid m-' + S.mode + '" id="hbgrid">' +
+      show.map((r,i)=>nextRows && i>=12 ? roleSlot(r) : card(r,i)).join('') + '</div>';
     if (res.length > S.shown) h += '<div style="text-align:center;margin:16px 0"><button class="hb-btn" data-a="more-res" id="hbmore">再看 ' + Math.min(40, res.length - S.shown) + ' 位</button></div>';
     if (S.st.cm === 'loading') h += loader('社群角色還在讀…');
     else if (S.st.cm === 'not_ready') h += '<p class="hb-note">' + ic('shield') + '社群角色庫還沒開通，結果只有官方、二創與你自己的角色。</p>';
@@ -735,15 +834,30 @@
   }
 
   // ---------- 彈窗與抽屜 ----------
+  let layerRun=0,closeTimer,releaseGrip;
   function layer(html, cls) {
+    ++layerRun;
+    clearTimeout(closeTimer);
+    releaseGrip?.();
     layerEl.hidden = false; layerEl.classList.remove('out'); layerEl.className = 'hb-layer' + (cls ? ' ' + cls : '');
     layerEl.innerHTML = html; paintDuals(layerEl); paintUp();
-    var f = layerEl.querySelector('[autofocus], .hb-fhead button, .hb-modal button, .hb-menu button'); if (f) setTimeout(function () { try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
+    const panel=layerEl.querySelector('.hb-bs');
+    releaseGrip=window.WarmthMotion?.dragSheet(panel?.querySelector('.hb-fhead'),panel,
+      layerEl.querySelector('.hb-dim'),layerClose);
+    var f = layerEl.querySelector('[autofocus], .hb-fhead button, .hb-modal button, .hb-menu button'); if (f) setTimeout(function () { if (!f.isConnected || layerEl.classList.contains('out')) return; try { f.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 60);
   }
-  function layerClose() {
+  function layerClose(flight) {
     if (layerEl.hidden) return false;
+    if (layerEl.classList.contains('out')) return true;
+    releaseGrip?.();releaseGrip=null;
     layerEl.classList.add('out');
-    setTimeout(function () { layerEl.hidden = true; layerEl.innerHTML = ''; layerEl.classList.remove('out'); }, REDUCE ? 10 : 260);
+    const run=layerRun;
+    function finish(){
+      if (run!==layerRun) return;
+      layerEl.hidden=true;layerEl.innerHTML='';layerEl.classList.remove('out');
+    }
+    if (flight?.then) flight.then(finish);
+    else closeTimer=setTimeout(finish, REDUCE || window.WarmthMotion?.still() ? 10 : (window.WarmthMotion?.ms(260) ?? 260));
     S.draft = null;
     return true;
   }
@@ -908,16 +1022,28 @@
   // 結果往下捲到底：自動多載一些
   var io = null;
   function watchMore() {
+    if (roleWindow && !roleWindow.grid.isConnected) {
+      roleWindow.destroy();
+      roleWindow=null;
+    }
+    if (nextRows) { roleWindow=windowRoles($('hbgrid'),nextRows); nextRows=null; }
     if (io) { io.disconnect(); io = null; }
     var m = $('hbmore'); if (!m || !('IntersectionObserver' in window)) return;
-    io = new IntersectionObserver(function (es) { if (es[0] && es[0].isIntersecting) { io.disconnect(); io = null; moreRes(); } }, { root: mainEl, rootMargin: '300px' });
+    io = new IntersectionObserver(function (es,owner) {
+      if (owner===io && m.isConnected && es[0]?.isIntersecting) {
+        io.disconnect(); io = null; moreRes();
+      }
+    }, { root: mainEl, rootMargin: '300px' });
     io.observe(m);
   }
   function moreRes() {
     var res = run(), from = S.shown; S.shown += 40;
     var g = $('hbgrid'), m = $('hbmore');
     if (!g) { render(); return; }
-    g.insertAdjacentHTML('beforeend', res.slice(from, S.shown).map(function (r, i) { return card(r, i); }).join(''));
+    const batch=res.slice(from,S.shown);
+    if (!roleWindow && canWindow(from+batch.length)) roleWindow=windowRoles(g,res.slice(0,from));
+    if (roleWindow) roleWindow.append(batch);
+    else g.insertAdjacentHTML('beforeend',batch.map((r,i)=>card(r,i)).join(''));
     if (m) { if (res.length > S.shown) { m.textContent = '再看 ' + Math.min(40, res.length - S.shown) + ' 位'; watchMore(); } else m.parentElement.remove(); }
     paintUp();
   }

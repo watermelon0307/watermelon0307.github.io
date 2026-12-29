@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>動態效果 · WARMTH Motion Engine</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Motion" data-fit="flex"></script>
+<script src="preferences.js"></script>
+<script src="fluid.js"></script>
+<script src="motion-engine.js"></script>
+<link rel="stylesheet" href="motion-center.css">
+</head>
+<body>
+<div id="motion" data-wos-root>
+  <svg class="defs" aria-hidden="true">
+    <symbol id="wave" viewBox="0 0 40 32"><path d="M3 13v6M11 7v18M19 3v26M27 8v16M35 13v6" stroke-width="5"/></symbol>
+    <symbol id="repeat" viewBox="0 0 24 24"><path d="M3.5 10a8.5 8.5 0 1 1 1.8 7M3.5 4v6h6"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H6a3 3 0 0 0-3 3v8a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="spring" viewBox="0 0 24 24"><path d="M2 13h3l3-9 5 16 3-12 2 5h4"/></symbol>
+    <symbol id="apps" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5c0 4.8-4 8.5-9 8.5q-2 0-3.8-.8L3 21l1.5-5A8.3 8.3 0 0 1 3 11.5C3 6.7 7 3 12 3s9 3.7 9 8.5Z"/><path d="M8 12h.2m3.7 0h.2m3.7 0h.2"/></symbol>
+    <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="4"/><path d="M10 18h4"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="bell" viewBox="0 0 24 24"><path d="M5 11V9a7 7 0 0 1 14 0v2l2 6H3l2-6Zm4 9a4 4 0 0 0 6 0"/></symbol>
+    <symbol id="guide" viewBox="0 0 24 24"><path d="m2 8 10-5 10 5-10 5L2 8Zm4 3v6q6 5 12 0v-6m4-3v8"/></symbol>
+    <symbol id="drag" viewBox="0 0 24 24"><path d="m4 8-3 3 3 3m16-6 3 3-3 3M8 15V6a1.7 1.7 0 0 1 3.4 0v5l5.5 1.5q1.5.5 1 3L17 21h-7l-5-6q-.8-2 1.2-1.8L8 15Z"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="M10 3c1 7 2 8 9 9-7 1-8 2-9 9-1-7-2-8-9-9 7-1 8-2 9-9Zm9-2v6m-3-3h6"/></symbol>
+    <symbol id="layers" viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="leaf" viewBox="0 0 24 24"><path d="M5 19C-3 3 14 7 21 2c0 11-2 22-16 17Zm-3 3 13-12"/></symbol>
+    <symbol id="circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></symbol>
+    <symbol id="tune" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 18h12m4 0h2M3 12h8m4 0h6"/><circle cx="8" cy="6" r="2"/><circle cx="13" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
+    <symbol id="dial" viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0H3Zm9-5 5-5"/><circle cx="12" cy="13" r="1"/></symbol>
+  </svg>
+  <header><div class="wrap">
+    <button id="back" aria-label="返回"><svg><path d="m15 5-7 7 7 7"/></svg></button>
+    <strong><svg><use href="#wave"/></svg>WARMTH</strong>
+    <span class="status" role="status">已自動儲存</span>
+    <button id="export"><svg><use href="#copy"/></svg>複製動效配置</button>
+  </div></header>
+  <main class="wrap">
+    <div class="title">
+      <div><h1>動態效果</h1><p>WARMTH Motion Engine</p></div>
+      <nav aria-label="預覽情境">
+        <button data-scene="physics" aria-pressed="true"><svg><use href="#spring"/></svg>彈簧</button>
+        <button data-scene="desktop"><svg><use href="#apps"/></svg>桌面</button>
+        <button data-scene="system"><svg><use href="#phone"/></svg>系統</button>
+        <button data-scene="chat"><svg><use href="#chat"/></svg>聊天</button>
+        <button data-scene="guide"><svg><use href="#guide"/></svg>教學</button>
+      </nav>
+    </div>
+    <div class="lab">
+      <section id="stage" aria-label="動效互動展示">
+        <svg class="shore" viewBox="0 0 720 400" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="fog-bank" x2="0" y2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity=".3"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity=".02"/>
+            </linearGradient>
+            <linearGradient id="reflection" x2="0" y2="1">
+              <stop offset="0" stop-color="currentColor" stop-opacity=".75"/>
+              <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path fill="url(#fog-bank)" d="M0 149Q28 154 81 191T164 202C191 199 222 230 270 228S389 214 421 203 477 179 502 185 556 204 591 160Q626 117 656 124T720 91V288H0Z"/>
+          <path fill="url(#fog-bank)" d="M0 196C47 193 95 202 120 224S180 242 207 238 295 247 373 236 471 248 535 218C580 197 601 221 635 195S693 151 720 160V287H0Z"/>
+          <path fill="url(#fog-bank)" d="M0 228Q36 214 79 240T167 258Q225 255 252 272H425Q497 261 544 237T635 226Q676 228 720 203V288H0Z"/>
+          <path fill="url(#reflection)" d="M0 271H720V398H0Z"/>
+          <path class="water" d="M0 286q83 1 150-4t210 2q166 4 360-6v122H0Z"/>
+          <path class="glint" opacity=".64" d="M0 271h720M27 283h113m10 0h25m390 7h101m-79 9h105M14 302h105m8 0h27m395 30h50m10 0h83m-625 4h55m40 11h42m399 3h32"/>
+        </svg>
+        <div class="hud">
+          <b>即時預覽</b>
+          <button id="measure" aria-label="量測畫面更新率" aria-controls="measurement"><svg><use href="#dial"/></svg><span>量測</span></button>
+          <button id="replay"><svg><use href="#repeat"/></svg>重播</button>
+        </div>
+        <div id="scene"></div>
+        <div class="hint"><svg><use href="#drag"/></svg><span></span></div>
+      </section>
+      <section class="panel" id="physics">
+        <h2><svg><use href="#tune"/></svg>彈簧物理 <small>Spring Physics</small></h2>
+        <div id="sliders"></div>
+        <button id="reset"><svg><use href="#repeat"/></svg>恢復預設參數</button>
+      </section>
+    </div>
+    <div id="measurement" role="status" hidden></div>
+    <div id="notice" role="status" hidden></div>
+    <h2 class="section-title">動效模式</h2>
+    <div id="modes" role="group" aria-label="動效模式"></div>
+    <div class="details">
+      <section class="panel"><h2><svg><use href="#dial"/></svg>動畫速度 <output for="speed"></output></h2>
+        <input id="speed" aria-label="動畫速度" type="range" min=".5" max="2" step=".05">
+        <div class="marks"><span>0.50×</span><button id="normal">1.00×</button><span>2.00×</span></div>
+        <button id="spec">查看動效時間表 <span>↗</span></button>
+      </section>
+      <section class="panel" id="options" aria-label="動效選項"></section>
+    </div>
+  </main>
+  <dialog aria-labelledby="sheet-title"><div class="dialog-title"><h2 id="sheet-title"></h2><button aria-label="關閉">×</button></div><div id="content"></div></dialog>
+</div>
+<script src="motion-center.js"></script>
+</body>
+</html>

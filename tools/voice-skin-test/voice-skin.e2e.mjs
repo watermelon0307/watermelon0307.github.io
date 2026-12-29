@@ -383,6 +383,26 @@ async function run() {
   await shot(p, 'paused');
   await sleep(500);
   ok(Math.abs((await vst()).t - pausedAt) < 0.05, '暫停的時候時間不會偷偷往前');
+  const cancelled=await mf.evaluate(async id=>{
+    const wave=document.querySelector('.xp-voice[data-xmid="'+id+'"] .vk-wave'),box=wave.getBoundingClientRect();
+    const event=(type,x,pointerId=71)=>wave.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId,
+      isPrimary:true,pointerType:'touch',clientX:box.left+box.width*x,clientY:box.top+box.height/2}));
+    const bar=wave.closest('button'),progress=()=>parseFloat(bar.style.getPropertyValue('--vk-px'));
+    const before=progress(), time=WOS.instance().__xpVoice.audio().currentTime;
+    event('pointerdown',.05);event('pointermove',.88);
+    const moved=progress(),memory=!!document.querySelector('.xm-swiping');
+    event('pointerup',.88,72);
+    const retained=bar.classList.contains('vk-seek');
+    event('pointercancel',.88);
+    event('pointerdown',.95);event('pointermove',.07);
+    const quote=!!document.querySelector('.xo-swq.on') || !!WOS.instance().sg?.drag;
+    event('pointercancel',.07);
+    await new Promise(resolve=>setTimeout(resolve,160));
+    return {before,moved,after:progress(),retained,memory,quote,delta:WOS.instance().__xpVoice.audio().currentTime-time};
+  },vm[0].id);
+  ok(!cancelled.memory && !cancelled.quote,'聲波前後拖曳不會開啟記憶館、引用或側欄',cancelled);
+  ok(cancelled.retained && cancelled.moved>cancelled.before && Math.abs(cancelled.after-cancelled.before)<1 &&
+    Math.abs(cancelled.delta)<.02,'拖曳聲波時忽略另一根手指，取消會復原播放位置與進度',cancelled);
   await tap(mf, vm[0]); await sleep(600);
   V = await vst();
   ok(V.st === 'play' && V.paused === false && V.t > pausedAt, '第三下：從剛剛停的地方接著播', V);
@@ -476,6 +496,23 @@ async function run() {
   B = await bars();
   ok(B.every((b) => !b.on && b.n === 0 && b.oldIc !== 'none') && (await flashes(mf)).some((x) => /改回跟著聊天排版/.test(x)), '選「跟著聊天」：語音條變回原本的樣子', B.map((b) => b.cls));
 
+  await mf.evaluate(()=>{window.__tts='ok';});
+  await sleep(120);
+  await tap(mf,vm[0]);await sleep(520);
+  const meter=()=>mf.evaluate(id=>{
+    const button=document.querySelector('.xp-voice[data-xmid="'+id+'"]'),track=WOS.instance().__xpVoice.audio();
+    return {progress:Number(button.style.getPropertyValue('--wm-played')),audio:track.currentTime/track.duration,
+      active:button.classList.contains('wm-meter'),height:Number(button.style.getPropertyValue('--wm-mid'))};
+  },vm[0].id);
+  const start=await meter();
+  ok(start.active && start.height>0 && start.progress>0 && Math.abs(start.progress-start.audio)<.09,
+    '預設語音泡泡會取樣已有聲波，進度跟隨播放時間',start);
+  await tap(mf,vm[0]);await sleep(250);
+  const paused=await meter();await sleep(200);
+  ok(paused.progress>0 && (await meter()).progress===paused.progress,'預設語音泡泡暫停時進度停住',paused);
+  await mf.evaluate(()=>WOS.instance().__xpVoice.stop());await sleep(240);
+  const cleared=await meter();
+  ok(!cleared.active && !cleared.height && !cleared.progress,'停止時釋放聲波樣式與進度',cleared);
   eq(errs, [], '沒有程式錯誤');
   await ctx.close();
 }

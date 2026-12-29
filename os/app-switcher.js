@@ -40,8 +40,11 @@
   function anim(api, node, frames, ms, easing, delay) {
     if (still(api) || !node.animate) return Promise.resolve();
     try {
-      const a = node.animate(frames, { duration: ms, easing: easing || EASE, delay: delay || 0, fill: 'both' });
-      return a.finished.then(() => a, () => a);
+      const motion=window.WarmthMotion;
+      const ease=motion && (easing===SPRING || easing===SHEET) ? motion.easing() : easing || EASE;
+      const opts={easing:ease,delay:motion?.ms(delay||0) ?? (delay||0),fill:'both'};
+      const a=motion ? motion.animate(node,frames,ms,opts) : node.animate(frames,{duration:ms,...opts});
+      return a?.finished.then(() => a, () => a) ?? Promise.resolve();
     } catch (e) { return Promise.resolve(); }
   }
   const drop = (a) => { try { a && a.cancel && a.cancel(); } catch (e) { /* 略過 */ } };
@@ -330,15 +333,35 @@
       }
     });
     rail.querySelectorAll('.wos-sw-card').forEach((c) => swipe(S, c));
+    // The rail keeps its native scrolling, snap points and 44px hit areas.
+    // Only transform the visible faces using the measured card stride.
+    let raf=0,stride=1;
+    const depth=()=>{
+      raf=0;
+      const pos=rail.scrollLeft/stride, flat=still(api) || !window.WarmthMotion?.gestures();
+      Array.from(rail.children).forEach((node,i)=>{
+        const offset=flat ? 0 : Math.max(-1,Math.min(1,i-pos));
+        const value=offset.toFixed(3);
+        if (node.style.getPropertyValue('--wm-offset')!==value) node.style.setProperty('--wm-offset',value);
+      });
+    };
+    const schedule=()=>{if (!raf && !S.closing) raf=requestAnimationFrame(depth);};
+    S.measure=()=>{stride=(rail.firstElementChild?.offsetWidth||0)+16;schedule();};
     const cancel = () => S.cancelDrag?.();
-    const onResize = () => { cancel(); if (S.dlg.isConnected) size(); };
+    const onResize = () => { cancel(); if (S.dlg.isConnected) { size(); S.measure(); } };
+    rail.addEventListener('scroll',schedule,{passive:true});
     addEventListener('resize', onResize);
+    addEventListener('warmth:motion', schedule);
     addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', cancel);
     S.off = () => {
       cancel();
       clearTimeout(announcement);
+      cancelAnimationFrame(raf);
+      S.shrink?.cancel();
+      rail.removeEventListener('scroll', schedule);
       removeEventListener('resize', onResize);
+      removeEventListener('warmth:motion', schedule);
       removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', cancel);
     };
@@ -351,14 +374,30 @@
     dlg.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !e.defaultPrevented && !S.closing) { e.preventDefault(); dismiss(S); } });
     size();
     rail.scrollLeft = 0;
+    S.measure();
     const first = rail.querySelector('.wos-sw-open') || homeBtn;
     try { first.focus({ preventScroll: true }); } catch (e) { first.focus(); }
-    // 進場：背景淡入，卡片由下往上浮起、一張接一張
+    // Shrink the existing compositor layer to its own card. Never take a
+    // screenshot, clone a live iframe or keep content from background apps.
     if (!still(api)) {
+      const live=host.querySelector(':scope > .wos-win.top');
+      const current=rail.querySelector('[data-state="current"]');
+      const motion=window.WarmthMotion;
+      if (current && live && motion && !window.WarmthFluid?.policy.light) {
+        const box=live.getBoundingClientRect(), r=current.getBoundingClientRect();
+        const dx=r.left-box.left+(r.width-box.width)/2;
+        const dy=r.top-box.top+(r.height-box.height)/2;
+        if (box.width && box.height) S.shrink=motion.animate(live,[
+          {transform:'none',opacity:1},
+          {transform:'translate3d('+dx+'px,'+dy+'px,0) scale('+r.width/box.width+','+r.height/box.height+')',opacity:0}
+        ],'close',{easing:motion.easing(0,true),fill:'both'});
+      }
       anim(api, dlg, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease-out').then(drop);
       anim(api, top, [{ opacity: 0, transform: 'translate3d(0,-8px,0)' }, { opacity: 1, transform: 'none' }], 260, EASE, 40).then(drop);
       [...rail.querySelectorAll('.wos-sw-card')].slice(0, 4).forEach((c, i) => {
-        anim(api, c, [{ opacity: 0, transform: 'translate3d(0,36px,0) scale(.94)' }, { opacity: 1, transform: 'none' }], 360, SHEET, 30 + i * 45).then(drop);
+        const active=c===current && S.shrink;
+        anim(api, c, [{ opacity: 0, transform: active ? 'scale(1.13)' : 'translate3d(0,36px,0) scale(.94)' },
+          { opacity: 1, transform: 'none' }], 360, SHEET, active ? 80 : 30 + i * 45).then(drop);
       });
       for (const n of [hint, ws, foot]) anim(api, n, [{ opacity: 0 }, { opacity: 1 }], 240, 'ease-out', 140).then(drop);
     }
@@ -369,12 +408,13 @@
   // ---------- 卡片往上滑＝關閉（只認明顯往上的手勢；左右交給捲動） ----------
   function swipe(S, c) {
     let g = null;
-    const paint = (off, h) => {
-      c.style.transform = 'translate3d(0,' + off.toFixed(1) + 'px,0)';
-      c.style.opacity = String(1 - Math.min(1, Math.max(0, -off) / (h * 1.1)) * 0.65);
+    const paint = (s) => {
+      const p = Math.min(1,Math.max(0,-s.off)/(s.height*1.1));
+      c.style.transform = 'translate3d('+s.left+'px,'+s.off.toFixed(1)+'px,0) scale('+s.scale+')';
+      c.style.opacity = String((1-p*.65)*s.alpha);
     };
     c.addEventListener('pointerdown', (e) => {
-      if (g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-guard, .wos-sw-ask')) return;
+      if (window.WarmthMotion?.gestures() === false || g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-guard, .wos-sw-ask')) return;
       g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, raf: 0, off: 0 };
       S.cancelDrag = () => {
         if (!g) return;
@@ -390,15 +430,17 @@
       if (!g.on) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         if (dy < 0 && -dy > Math.abs(dx) * 1.15) {
-          // 只在方向鎖定時量一次高度；接手還沒結束的進場或回彈，不讓舊動畫蓋掉手勢。
-          g.h = c.offsetHeight || 400;
-          g.from = 0;
-          const pending = c.getAnimations?.() || [];
-          if (pending.length) {
-            try { g.from = new DOMMatrixReadOnly(getComputedStyle(c).transform).m42; } catch (e) { /* none */ }
-            pending.forEach(drop);
-          }
+          // Pick up a settling card where it is now. A saved distance from
+          // an earlier swipe must never count towards closing this one.
           g.on = true;
+          const css=getComputedStyle(c);
+          let pose;
+          try { if (css.transform !== 'none') pose = new DOMMatrixReadOnly(css.transform); } catch { /* no matrix */ }
+          g.height=c.offsetHeight||400;
+          g.start=pose?.f||0;g.left=pose?.e||0;g.scale=pose?.a||1;
+          const fade=1-Math.min(1,Math.max(0,-g.start)/(g.height*1.1))*.65;
+          g.alpha=Math.min(1,Math.max(.7,Number(css.opacity)/fade));
+          c.getAnimations?.().forEach(a=>a.cancel());
           try { c.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
           c.classList.add('drag');
         } else { S.armed = false; S.cancelDrag = null; g = null; return; }
@@ -406,9 +448,14 @@
       const dt = Math.max(8, e.timeStamp - g.t);
       g.v = g.v * 0.5 + ((e.clientY - g.y) / dt) * 0.5; g.y = e.clientY; g.t = e.timeStamp;
       g.off = offset(g, dy);
-      if (!g.raf) g.raf = requestAnimationFrame(() => { if (g) { g.raf = 0; paint(g.off, g.h); } });
+      if (!g.raf) g.raf = requestAnimationFrame(() => { if (g) { g.raf = 0; paint(g); } });
     });
-    const offset = (s, dy) => (dy < 0 ? dy : dy * 0.2) + s.from * Math.max(0, 1 - Math.abs(dy) / (s.h * 0.25));
+    const offset = (s, dy) => {
+      // The interrupted pose is an origin, never extra swipe distance. Only
+      // resist movement past the resting edge when the drag reverses.
+      const extra = Math.max(0, dy + Math.min(0, s.start));
+      return s.start + dy - extra + (extra ? (window.WarmthMotion?.rubber(extra, 35) ?? extra * .2) : 0);
+    };
     const up = (e) => {
       if (!g || e.pointerId !== g.id) return;
       // 觸控按下時瀏覽器先把指標交給按鈕，改由卡片接手時按鈕會收到 lostpointercapture（冒泡上來）：那不是放手
@@ -419,24 +466,28 @@
       S.armed = false;   // 只擋這次放手補出的 click；新按下或鍵盤操作立即生效
       c.classList.remove('drag');
       const dy = e.type === 'pointerup' ? e.clientY - s.y0 : 0;
-      const fast = e.type === 'pointerup' && e.timeStamp - s.t < 100 && s.v < -0.55;
       if (S.closing) { c.style.transform = ''; c.style.opacity = ''; return; }
-      if (e.type === 'pointerup') paint(offset(s, dy), s.h);
-      if (-dy > s.h * 0.28 || (dy < -24 && fast)) requestClose(S, c, true);
-      else back(S, c);
+      const speed = e.type === 'pointerup' && e.timeStamp - s.t < 100 ? -s.v : 0;
+      if (e.type === 'pointerup') s.off = offset(s, dy);
+      paint(s);
+      if (dy < 0 && speed > -.45 && (-dy > s.height * .28 || (dy < -24 && speed > .55)))
+        requestClose(S, c, true, Math.max(0, speed), s.height);
+      else back(S, c, -speed, -s.off);
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
     c.addEventListener('lostpointercapture', up);
   }
-  function back(S, c) {
+  function back(S,c,speed=0,distance=0) {
+    const motion=window.WarmthMotion;
+    const ease=motion?.easing(motion.release(speed,distance,'sheet')) || SPRING;
     const from = c.style.transform || 'none', op = c.style.opacity || '1';
     c.style.transform = ''; c.style.opacity = '';
-    return anim(S.api, c, [{ transform: from, opacity: op }, { transform: 'none', opacity: 1 }], 380, SPRING).then(drop);
+    return anim(S.api, c, [{ transform: from, opacity: op }, { transform: 'none', opacity: 1 }], 380, ease).then(drop);
   }
 
   // ---------- 關閉一個 App：先問 App 有沒有沒存好的內容 ----------
-  function requestClose(S, c, swiped) {
+  function requestClose(S, c, swiped, velocity, height) {
     if (!c || S.closing || c.classList.contains('gone')) return;
     const entry = S.cards.get(c.dataset.id);
     if (!entry) return;
@@ -452,7 +503,7 @@
       ask(S, c, entry, why);
       return;
     }
-    finishClose(S, c, entry);
+    finishClose(S, c, entry, velocity, height);
   }
   function ask(S, c, entry, why) {
     if (c.querySelector('.wos-sw-ask')) return;
@@ -475,7 +526,7 @@
     anim(S.api, box, [{ opacity: 0 }, { opacity: 1 }], 180, 'ease-out').then(drop);
     keep.focus({ preventScroll: true });
   }
-  async function finishClose(S, c, entry) {
+  async function finishClose(S, c, entry, velocity, height) {
     if (S.closing || c.classList.contains('gone')) return;
     let ok = false;
     try { ok = S.api.close(entry.id); } catch (e) { ok = false; }
@@ -487,7 +538,8 @@
     const rail = S.rail, others = [...rail.querySelectorAll('.wos-sw-card:not(.gone)')];
     const before = new Map(others.map((o) => [o, o.getBoundingClientRect().left]));
     const from = c.style.transform || 'none', op = c.style.opacity || '1';
-    const a = await anim(S.api, c, [{ transform: from, opacity: op }, { transform: 'translate3d(0,-115%,0) scale(.96)', opacity: 0 }], 260, 'cubic-bezier(.4,0,.6,1)');
+    const flight=velocity ? Math.max(105, Math.min(260, height*.65/velocity)) : 260;
+    const a = await anim(S.api, c, [{ transform: from, opacity: op }, { transform: 'translate3d(0,-115%,0) scale(.96)', opacity: 0 }], flight, velocity ? 'ease-out' : 'cubic-bezier(.4,0,.6,1)');
     if (S.closing || cur !== S) { drop(a); return; }
     const next = c.nextElementSibling && c.nextElementSibling.classList.contains('wos-sw-card') ? c.nextElementSibling : c.previousElementSibling;
     c.remove(); drop(a);
@@ -508,6 +560,7 @@
       }
     }
     S.syncCount();
+    S.measure();
     S.say('已關閉「' + entry.name + '」');
     const focus = next && next.classList.contains('wos-sw-card') ? next.querySelector('.wos-sw-open') : S.dlg.querySelector('.wos-sw-home');
     if (focus && (!document.activeElement || document.activeElement === document.body || document.activeElement === S.dlg)) focus.focus({ preventScroll: true });
@@ -536,8 +589,14 @@
     S.closing = true;
     S.cancelDrag?.();
     const { dlg, api } = S;
+    const live=S.shrink?.effect?.target;
+    const restore=!zoom && !still(api) && live?.isConnected && live.classList.contains('top');
+    const css=restore && getComputedStyle(live);
+    const pose=restore && {transform:css.transform,opacity:css.opacity};
+    S.shrink?.cancel();
     if (!still(api)) {
       const jobs = [];
+      if (pose) jobs.push(anim(api,live,[pose,{transform:'none',opacity:1}],320,SHEET).then(drop));
       if (zoom) {
         // 在卡片列外面放一張一樣的卡片來放大（卡片列會裁掉超出去的部分）
         const r = zoom.getBoundingClientRect(), box = dlg.getBoundingClientRect();
@@ -555,7 +614,7 @@
           { transform: 'none', borderRadius: '30px', opacity: 1 },
           { transform: 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + sx + ',' + sy + ')', borderRadius: '6px', opacity: 1, offset: 0.72 },
           { transform: 'translate3d(' + tx + 'px,' + ty + 'px,0) scale(' + sx + ',' + sy + ')', borderRadius: '0px', opacity: 0 }
-        ], 340, SHEET));
+        ], window.WarmthMotion?.times.open ?? 450, SHEET));
         jobs.push(anim(api, dlg.querySelector('.wos-sw-in'), [{ opacity: 1 }, { opacity: 0 }], 160, 'ease-out'));
         jobs.push(anim(api, dlg, [{ backgroundColor: getComputedStyle(dlg).backgroundColor }, { backgroundColor: 'rgba(13,16,23,0)' }], 300, 'ease-out', 60));
       } else {

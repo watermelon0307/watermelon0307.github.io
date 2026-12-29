@@ -95,6 +95,7 @@
   transform-origin: 50% 50%;
 }
 #wos-layer[hidden] { display: none; }
+html.wm-toning :is(#wos-layer,.wos-win) {transition:background-color var(--wm-theme,.45s),box-shadow var(--wm-theme,.45s)}
 #wos-layer.wos-tab {
   background: var(--wos-desk);
 }
@@ -182,7 +183,8 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 @media (prefers-reduced-motion: reduce) { .wos-launch .lt { animation: none; } }
 .wos-win:not(.top) .wos-frame, .wos-moving .wos-frame, .wos-moving .wos-crumb, .wos-moving .wos-homebar { pointer-events: none; }
 /* Only the ready incoming document may receive input while the layers overlap. */
-.wos-moving .wos-win.wos-entering.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar) { pointer-events:auto; }
+.wos-moving .wos-win.wos-entering.top.ready:not(.pre,.hid) :is(.wos-frame,.wos-crumb,.wos-homebar),
+.wos-moving .wos-win.wos-settling.top .wos-homebar { pointer-events:auto; }
 .wos-shade { position: absolute; inset: 0; z-index: 5; background: rgb(var(--wos-ink-rgb)); opacity: 0; pointer-events: none; }
 
 /* 左上「‹ 上一頁」：畫面自己沒有返回鍵時才出現，蓋在設計稿的假狀態列上 */
@@ -222,7 +224,7 @@ html[data-wos-tone="sakura"] .wos-open-skip, html[data-wos-tone="mint"] .wos-ope
 
 /* 左緣滑回的感應區（看不見） */
 /* 放大閱讀時邊緣留給瀏覽器平移，縮回原比例恢復側滑返回。 */
-html.wos-magnified .wos-edge { pointer-events: none; }
+html[data-motion-static] .wos-edge,html.wos-magnified .wos-edge { pointer-events: none; }
 .wos-edge { position: absolute; z-index: 3; left: 0; top: 13%; bottom: 9%; width: calc(var(--ds, 1) * 16px); touch-action: none; }
 
 /* 開機遮罩（html.wos-boot 由 index.html 開頭的小腳本加上；這個元素接手後淡出）
@@ -594,8 +596,9 @@ html.wos-oncall .wos-pill { top: calc(env(safe-area-inset-top, 0px) + 118px); bo
   position: absolute; inset: 0; display: flex; flex-direction: column; will-change: transform;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 0 env(safe-area-inset-bottom, 0px);
   background: linear-gradient(180deg, rgba(20, 24, 34, .7), rgba(13, 16, 23, .8));
-  -webkit-backdrop-filter: blur(30px) saturate(1.5); backdrop-filter: blur(30px) saturate(1.5);
+  -webkit-backdrop-filter: blur(var(--wm-blur,30px)) saturate(1.5); backdrop-filter: blur(var(--wm-blur,30px)) saturate(1.5);
 }
+html[data-motion-clear] .wos-nc-sheet {backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(16,20,28,.96)}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .wos-nc-sheet { background: rgba(16, 20, 28, .95); } }
 html[data-fluid-clear] .wos-nc-sheet { background: rgba(16, 20, 28, .95); }
 .wos-nc :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

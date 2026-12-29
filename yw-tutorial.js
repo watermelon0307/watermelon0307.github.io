@@ -384,6 +384,7 @@
       tip = el('section', 'ywt-tip'); tip.setAttribute('role', 'dialog'); tip.setAttribute('aria-label', '新手教學');
       layer.appendChild(hole); layer.appendChild(ring); layer.appendChild(tip);
       document.body.appendChild(layer);
+      window.WarmthMotion?.magnet(tip,'.ywt-b');
       tip.addEventListener('click', function (e) {
         var b = e.target.closest('[data-t]'); if (!b) return;
         var k = b.getAttribute('data-t');
@@ -430,7 +431,7 @@
         var e = q(d, t.sel); if (!e) continue;
         var r = e.getBoundingClientRect();
         hook(d);
-        return { x: fr.left + r.left, y: fr.top + r.top, w: r.width, h: r.height, i: i };
+        return { x: fr.left + r.left, y: fr.top + r.top, w: r.width, h: r.height, i: i, target:e };
       }
       // 目標找不到、但開著選單或面板（例如長按選單）：亮整張面板，免得把玩家正在用的東西蓋暗
       if (s.sheetOk !== false) { var c = q(d, '.xm-sheet .xm-card'); if (c) { var r2 = c.getBoundingClientRect(); hook(d); return { x: fr.left + r2.left, y: fr.top + r2.top, w: r2.width, h: r2.height, sheet: true }; } }
@@ -507,7 +508,7 @@
       tip.innerHTML =
         '<div class="ywt-hd"><span class="ywt-step">STEP ' + ('0' + n).slice(-2) + '/' + ('0' + tot).slice(-2) + '</span><span class="ywt-ch">' + esc(ch.title) + '</span>' +
         '<button type="button" class="ywt-x" data-t="pause" aria-label="先暫停教學"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
-        '<div class="ywt-bar" aria-hidden="true"><i style="width:' + Math.round((n - 1) / tot * 100) + '%"></i></div>' +
+        '<div class="ywt-bar" aria-hidden="true"><i style="transform:scaleX(' + (n - 1) / tot + ')"></i></div>' +
         '<h3>' + esc(s.title) + '</h3><p>' + esc(s.text) + '</p>' +
         (s.kind === 'coins' ? coinsHtml(s) : '') +
         (g && arr(s.target).length ? '<p class="ywt-g2"><i class="ywt-gi g-' + esc(s.trigger) + '"></i>' + g + '亮起來的地方</p>' : '') +
@@ -521,6 +522,12 @@
       rect = null;
       track(false);
       track(active());
+      if (active()) {
+        window.WarmthMotion?.animate(tip,[{opacity:.35,translate:'0 14px'},{opacity:1,translate:'0 0'}],'page');
+        if (rect) window.WarmthMotion?.animate(hole,[{scale:'.93'},{scale:'1'}],'folder');
+        if (rect?.target && rect.w<180 && rect.h<96) window.WarmthMotion?.animate(rect.target,
+          [{scale:'1'},{scale:'1.06',offset:.5},{scale:'1'}],'theme',{easing:'ease-in-out'});
+      }
     }
     function track(on) {
       if (!on) {
@@ -562,7 +569,15 @@
       else top = Math.max(12, vh - th - 24);
       tip.style.top = Math.round(top) + 'px';
     }
-    function ok() { if (tip) { tip.classList.add('ok'); var b = tip.querySelector('.ywt-bar i'); var s = curStep(); if (b && s) { var ch = CH[s.tutorial_id]; b.style.width = Math.round((ch.steps.indexOf(s) + 1) / ch.steps.length * 100) + '%'; } } }
+    function ok() {
+      if (!tip) return;
+      tip.classList.add('ok');
+      var b = tip.querySelector('.ywt-bar i'), s = curStep();
+      if (b && s) {
+        var ch = CH[s.tutorial_id];
+        b.style.transform='scaleX('+(ch.steps.indexOf(s)+1)/ch.steps.length+')';
+      }
+    }
     function hide() { clearTimeout(celebrating); track(false); }
     function done(ch) {
       mount();
@@ -576,6 +591,7 @@
       tip.style.top = Math.max(12, window.innerHeight - (tip.offsetHeight || 220) - 24) + 'px';
       var close = function (e) { if (e.target.closest('[data-t2="close"]')) { tip.removeEventListener('click', close); layer.classList.remove('on', 'done'); } };
       tip.addEventListener('click', close);
+      window.WarmthMotion?.animate(tip,[{scale:'.84',opacity:0},{scale:'1',opacity:1}],'open');
     }
     var toastEl = null, toastT = 0;
     function say(m) {

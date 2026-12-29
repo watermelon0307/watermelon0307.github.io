@@ -40,7 +40,7 @@
     let locale = lang(), ui = script.locales[locale] || script.locales['zh-Hant'];
     let done = 0, attempt = newRun(), stage = 'idle', notice = false, tick = 0;
     let timer = 0, frame = 0, pinFrame = 0, dead = false, exiting = false;
-    let bubble = null, lastHeight = 0, offPrefs, offOwner;
+    let bubble = null, lastHeight = 0, offPrefs, offOwner, offMotion;
     let pin = true, from = null, move = null, exampleRun = false;
     let announcement = '', protect = 0, focused = false, synced = false;
     let localReplay = false;
@@ -222,7 +222,7 @@
           const dx = (from.left + from.width / 2 - r.left - r.width / 2);
           const dy = Math.min(180, from.top - r.top);
           move = el.animate([{ transform: 'translate('+dx+'px,'+dy+'px) scale(.9)', opacity: .35 },
-            { transform: 'none', opacity: 1 }], { duration: 255, easing: 'cubic-bezier(.2,.82,.2,1)' });
+            { transform: 'none', opacity: 1 }], { duration: window.WarmthMotion?.ms('page') ?? 255, easing: window.WarmthMotion?.easing() || 'cubic-bezier(.2,.82,.2,1)' });
         }
         from = null;
       }
@@ -251,7 +251,8 @@
       const reply = ui.lines[done][1];
       const parts = Array.from(reply);
       let shown = 1;
-      const at = performance.now(), duration = Math.min(1700, Math.max(540, parts.length * 26));
+      const at = performance.now(), base = Math.min(1700, Math.max(540, parts.length * 26));
+      const duration = window.WarmthMotion?.ms(base) ?? base;
       // Let a fixed reply finish even if frames stop mid-stream.
       timer = setTimeout(() => finish(), duration + 1000);
       store.write(parts[0]);
@@ -298,7 +299,7 @@
       const [note, calendar] = el.children;
       if (!note.animate) return;
       for (const item of [note,calendar]) item.getAnimations().forEach(a => a.cancel());
-      const timing = { duration: 1400, easing: 'ease-in-out' };
+      const timing = { duration: window.WarmthMotion?.ms(1400) ?? 1400, easing: 'ease-in-out' };
       note.animate([{transform:'none'}, {transform:'scale(1.08)',offset:.24},
         {transform:'translateX(37px) scale(1.08)',offset:.51},
         {transform:'translateX(37px) scale(1.08)',offset:.76},
@@ -396,6 +397,7 @@
     }
     function mount() {
       describeRoom();
+      offMotion=window.WarmthMotion?.magnet(document,'.fc-demo,.fc-start,.fc-again,.cr-send');
       listen(true);
       const list = room('msglist');
       if (list) size?.observe(list);
@@ -420,6 +422,7 @@
       cancelDemo();
       size?.disconnect();
       offPrefs?.();
+      offMotion?.();
       offOwner?.();
       listen(false);
       stopMotion();

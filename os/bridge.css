@@ -368,3 +368,13 @@ img[src$="/avatars/twst-malleus.png"] { object-position: 50% 17%; }
 img[src$="/avatars/twst-lilia.png"] { object-position: 50% 7%; }
 img[src$="/avatars/twst-silver.png"] { object-position: 50% 7%; }
 img[src$="/avatars/twst-sebek.png"] { object-position: 50% 7%; }
+
+/* Only during a tone change. Preserve existing transitions on moving controls. */
+html.wm-toning :is(body,.wos-fit,.gc,.row,.rt,.rs,.tile,.wk-card,.wk-bar,.wk-sheet) {
+  transition: color var(--wm-theme),background-color var(--wm-theme),border-color var(--wm-theme),box-shadow var(--wm-theme);
+}
+html[data-motion-clear] :is(.gls,.wk-glass,.wk-sheet,.xm-bg,.xm-mask,#hmfolder>button,[data-wm-sheet-shade]) {
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+}
+.wos-toast.on {animation:wm-toast var(--wm-notification,280ms) var(--wm-ease,ease-out)}
+@keyframes wm-toast {from {opacity:0;translate:0 10px;scale:.95}}

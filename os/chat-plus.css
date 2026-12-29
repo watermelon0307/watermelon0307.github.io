@@ -363,3 +363,22 @@
 
 .xp-agent.xp-expanded .xp-cft { display:block;padding:7px 4px;font-size:12px;opacity:.85 }
 .xp-agent.xp-expanded .xp-ctx b::after {content:"  ⌃";opacity:.65}
+.xp-voice:not(.vk-on):is(.xp-play,.xp-pause)::after {
+  content:'';position:absolute;left:14px;right:14px;bottom:4px;height:2px;border-radius:2px;
+  background:currentColor;opacity:.65;transform-origin:left;transform:scaleX(var(--wm-played,0));transition:transform 70ms linear
+}
+.xp-voice.wm-meter:not(.vk-on):is(.xp-play,.xp-pause) .xp-vw b {
+  top:0;left:2px;width:3px;height:18px;background:currentColor;border:0;border-radius:3px;
+  transform:scaleY(var(--wm-left, .5));transition:transform 80ms linear;animation:none
+}
+.xp-voice.wm-meter:not(.vk-on):is(.xp-play,.xp-pause) .xp-vw b:nth-child(2){left:8px;transform:scaleY(var(--wm-mid, .6))}
+.xp-voice.wm-meter:not(.vk-on):is(.xp-play,.xp-pause) .xp-vw b:nth-child(3){left:14px;transform:scaleY(var(--wm-right, .5))}
+html[data-motion-still] .xp-voice .xp-vw b{animation:none!important}
+html[data-motion-still] .xp-voice::after{transition:none!important}
+
+/* Only the shared image owns the transform while its crop expands. */
+.xp-view:not(.xp-out) .xp-view-in.wm-linked,
+.xp-view.wm-returning .xp-view-in{opacity:1;transform:none;transition:none}
+.xp-view.wm-returning{pointer-events:none}
+.xp-view.wm-returning :is(.xp-view-bar,.xp-view-cap){opacity:0!important;transition:opacity var(--wm-press,.12s)!important}
+.xp-view.wm-returning .xp-view-bd{transition:opacity var(--wm-close,.4s)!important}
