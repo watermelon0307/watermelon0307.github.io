@@ -2396,10 +2396,22 @@ const bIA = yz(DIA), K0 = "./yw-sqlite.wasm", SIA = "yuwen-html", XI = "files";
 let JE = null, ywLoadOk = false, ywGaveUp = false, ywWarned = false;
 // 存檔保護：只有「這次啟動完整讀到存檔」（ywLoadOk）之後才寫入 IndexedDB。
 // 以前讀存檔只等 4 秒，逾時就照常啟動、建一個空的資料庫，200 毫秒後把空的寫回去，蓋掉玩家原本的角色和聊天（12/8 內測回報「重新登入後角色全部消失」）。
-function MIA() {
-  return new Promise((e, A) => {
-    const t = indexedDB.open(SIA, 1);
-    t.onupgradeneeded = () => t.result.createObjectStore(XI), t.onsuccess = () => e(t.result), t.onerror = () => A(t.error);
+function MIA(expected) {
+  return new Promise((resolve,reject)=>{
+    const t=indexedDB.open(SIA,1);
+    t.onupgradeneeded=()=>{
+      // Recovery must never silently create an empty profile.
+      if (expected) t.transaction.abort();
+      else t.result.createObjectStore(XI);
+    };
+    t.onsuccess=()=>{
+      const db=t.result;
+      if (expected && (db.name!==expected || !db.objectStoreNames.contains(XI))) {
+        db.close();
+        reject(Error("重新連線的存檔不符"));
+      } else resolve(db);
+    };
+    t.onerror=()=>reject(t.error);
   });
 }
 const zs = /* @__PURE__ */ new Map();
@@ -2709,16 +2721,20 @@ const ywSpeechCache=(()=>{
   function clear() { cool(); names.clear(); }
   return {names,generated,read,save,forget,clear,cool};
 })();
-function ywReadRange(range,speech=false) {
+function ywReadRange(range,speech,data) {
   return new Promise((resolve, reject) => {
-    const tx = JE.transaction(XI, "readonly"), store = tx.objectStore(XI);
+    const tx = data.db.transaction(XI, "readonly"), store = tx.objectStore(XI);
     let finished = false;
     const fail = error => {
       reject(error);
       try { tx.abort(); } catch {}
     };
     tx.onabort = () => reject(tx.error || new DOMException("存檔讀取中斷", "AbortError"));
-    tx.onerror = event => reject(event.target.error);
+    // An abort can fail outstanding requests before the transaction reports
+    // the actual storage error. Keep the original reason for recovery.
+    tx.onerror = event => {
+      if (event.target.error?.name!=="AbortError") reject(event.target.error);
+    };
     tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));
 
     // 回呼內繼續排入下一批，維持同一個唯讀交易。讀取失敗或逾時絕不開放寫入。
@@ -2734,11 +2750,11 @@ function ywReadRange(range,speech=false) {
       if (Array.isArray(key) && key[0] === "yw:pending-save") return 0;
       if (Array.isArray(key) && key[0] === "yw:device-settings") {
         if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("裝置連線設定格式錯誤");
-        ywDeviceRecords.set(key[1], value);
+        data.devices.set(key[1], value);
         return 0;
       }
       const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
-      zs.set(String(key), bytes);
+      data.files.set(String(key), bytes);
       return bytes.byteLength;
     }
 
@@ -2761,7 +2777,7 @@ function ywReadRange(range,speech=false) {
             return;
           }
           for (const key of keys) {
-            if (ywSpeechCache.generated(key)) ywSpeechCache.names.add(key);
+            if (ywSpeechCache.generated(key)) data.clips.add(key);
             else read(store.get(key),value=>remember(key,value));
           }
           next();
@@ -2808,18 +2824,62 @@ function ywReadRange(range,speech=false) {
     page(range);
   });
 }
-async function LIA() {
-  JE = await MIA();
-  // 先讀資料庫本體（sqlite:）和設定檔（/data/，含加密金鑰），再讀上傳的圖片與語音。
-  // 以前照鍵名順序讀，「sqlite:」排在所有「/uploads/」後面：圖片、語音越多的玩家，資料庫越晚才讀到。
-  const K = IDBKeyRange;
-  const speech=K.bound("/data/tts/","/data/tts0",false,true);
-  for (const range of [K.bound("sqlite:", "sqlite:\uffff"),
-    K.bound("/data/","/data/tts/",false,true), speech, K.bound("/data/tts0","/data/\uffff"),
-    K.upperBound("/data/",true), K.bound("/data/\uffff","sqlite:",true,true), K.lowerBound("sqlite:\uffff",true)])
-    await ywReadRange(range,range===speech);
-  if (ywGaveUp) return;   // 已經逾時放棄：記憶體裡是空的資料庫，讀完了也不能開放寫入
-  ywLoadOk = true;
+async function LIA(assertOwner) {
+  let expected, required, requiredDevices;
+  for (;;) {
+    if (ywGaveUp) return;
+    assertOwner();
+    const db=await MIA(expected);
+    if (ywGaveUp) { db.close(); return; }
+    JE=db;
+    // No callbacks from an interrupted attempt can populate a later one.
+    const data={db,files:new Map(),devices:new Map(),clips:new Set()};
+    let closed=false;
+    const markClosed=()=>{closed=true;};
+    db.addEventListener("close",markClosed);
+    function adopt() {
+      for (const [key,value] of data.files) zs.set(key,value);
+      for (const [key,value] of data.devices) ywDeviceRecords.set(key,value);
+      for (const key of data.clips) ywSpeechCache.names.add(key);
+    }
+    try {
+      assertOwner();
+      // 先讀資料庫本體（sqlite:）和設定檔（/data/，含加密金鑰），再讀上傳的圖片與語音。
+      // 以前照鍵名順序讀，「sqlite:」排在所有「/uploads/」後面：圖片、語音越多的玩家，資料庫越晚才讀到。
+      const K = IDBKeyRange;
+      const speech=K.bound("/data/tts/","/data/tts0",false,true);
+      for (const range of [K.bound("sqlite:", "sqlite:\uffff"),
+        K.bound("/data/","/data/tts/",false,true), speech, K.bound("/data/tts0","/data/\uffff"),
+        K.upperBound("/data/",true), K.bound("/data/\uffff","sqlite:",true,true), K.lowerBound("sqlite:\uffff",true)])
+        await ywReadRange(range,range===speech,data);
+      if (ywGaveUp) return;
+      assertOwner();
+      if (closed) throw new DOMException("本機資料庫已中斷","InvalidStateError");
+      if (required?.some(key=>!data.files.has(key)) || requiredDevices?.some(key=>!data.devices.has(key)))
+        throw Error("重新連線後找不到原存檔");
+      adopt();
+      ywLoadOk=true;
+      return;
+    } catch (error) {
+      if (ywGaveUp) return;
+      assertOwner();
+      // WebKit can terminate its storage process during an interrupted
+      // navigation. A data mismatch, explicit abort or quota error is not
+      // a reason to retry. Preserve the ordinary read-only export path.
+      if (expected || (error?.name!=="UnknownError" && error?.name!=="InvalidStateError")) {
+        adopt();
+        throw error;
+      }
+      expected=db.name;
+      required=[...data.files.keys()].filter(key=>key.startsWith("sqlite:") || ywSecretFile(key));
+      requiredDevices=[...data.devices.keys()];
+      data.files.clear(); data.devices.clear(); data.clips.clear();
+      db.close();
+      await new Promise(resolve=>setTimeout(resolve,120));
+    } finally {
+      db.removeEventListener("close",markClosed);
+    }
+  }
 }
 // The worker has its own IndexedDB connection. Reserve a generation in a
 // small foreground transaction first. Use the actual (account-scoped) DB
@@ -57787,7 +57847,7 @@ async function hKA() {
   clearTimeout(e);   // 讀存檔有自己的提示：資料多的時候要等，不能 15 秒就說「打不開」
   const ywSlow = setTimeout(() => wG("正在讀取你的資料…<br><small>資料比較多或手機比較忙時要久一點，請先不要關掉這一頁。</small>"), 3e3);
   try {
-    await qoA(LIA(), 9e4);
+    await qoA(LIA(assertOwner), 9e4);
   } catch (x) {
     A = false, ywGaveUp = true, ywWhy = x && x.message === "timeout" ? "timeout" : JE ? "interrupted" : "unavailable";
     console.warn("[存檔] 這次沒有讀完：", ywWhy, x);

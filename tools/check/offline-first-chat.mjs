@@ -15,8 +15,12 @@ export async function prepare(page) {
     assert.deepEqual(prior,{done:0,pending:true,skipped:true})
   } else {
     await frame.locator('.cr-send').click()
-    await frame.locator('.fc-reveal').click()
+    // The dedicated first-chat test exercises tap-to-reveal. Let the
+    // stream finish here, since an automatic reply can finish between
+    // WebKit's visibility check and the synthetic tap on a busy device.
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.local.first-chat')).done===1)
+    assert.equal(await frame.locator('.cr-mine').count(),1)
+    assert.ok((await frame.locator('.cr-who-s').textContent()).includes('2/9'))
     await frame.locator('.fc-skip').click()
   }
   await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('iframe[src*="FirstChat"]'))
@@ -43,8 +47,10 @@ export async function verify(page,online=false) {
   assert.deepEqual([saved.version,saved.done,saved.pending],[version,1,false])
   assert.ok((await frame.locator('.cr-who-s').textContent()).includes('2/9'))
   await frame.locator('.cr-send').click()
-  await frame.locator('.fc-reveal').click()
+  // Exercise a complete offline reply, including the final autosave.
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.local.first-chat')).done===2)
+  assert.equal(await frame.locator('.cr-mine').count(),2)
+  assert.ok((await frame.locator('.cr-who-s').textContent()).includes('3/9'))
   await frame.locator('.fc-skip').click()
   await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('iframe[src*="FirstChat"]'))
   assert.deepEqual(await state(),before)
