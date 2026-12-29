@@ -335,9 +335,14 @@ html.wk body {
   color: var(--ink);
   font-size: 14px;
 }
+/* 凹槽和水紋會改變局部底色。沿用主題字色，不再疊加透明度。 */
+#social .total,
 #social input::placeholder {
-  color: var(--c-ink-3);
-  opacity: 0.85;
+  color: var(--muted);
+  color: color-mix(in srgb, var(--muted) 85%, var(--ink));
+}
+#social input::placeholder {
+  opacity: 1;
 }
 #social .shortcuts {
   display: grid;
@@ -548,7 +553,6 @@ html.wk body {
   color: var(--c-ink-3);
 }
 #social .total {
-  color: var(--muted);
   font-size: 15px;
 }
 #social .expanded {
@@ -569,7 +573,7 @@ html.wk body {
   width: 100%;
   aspect-ratio: 320/168;
   /* 固定插畫的前景與天空一起設計，無論配色都維持可讀對比。 */
-  background: url(radio.svg) center/cover var(--wk-bg0);
+  background: url(radio.svg) center/cover #102b4c;
   color: white;
   border-radius: var(--radius);
   text-align: left;
@@ -589,8 +593,8 @@ html.wk body {
   font-size: 12px;
   gap: 5px;
   padding: 7px 12px;
-  background: #ffffff30;
-  border: 1px solid #ffffff42;
+  background: #102b4c66;
+  border: 1px solid #ffffff70;
   border-radius: 20px;
   margin-top: 5px;
 }
