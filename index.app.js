@@ -37322,20 +37322,74 @@ function ywManualAdd(e, convId, b) {
   ywHistoryChanged(e, conv.id);
   return { ok: true, message: m };
 }
+// 僅在同一份本機資料庫重用最近八間的日期與條數。訊息、版本或日期
+// 有變就重新讀取。側欄收起時最多數到第 65 則，超過 64 則就等展開再核對。
+const ywChatDayCounts=new WeakMap();
+async function ywChatDayCount(db,id,start,end,where,preview,revision,changed) {
+  const raw=db.raw;
+  const counts=ywChatDayCounts.get(raw) || new Map();
+  const hit=counts.get(id);
+  if (hit && hit.start===start && hit.end===end && hit.revision===revision && (preview || hit.n!==null)) return hit;
+
+  // 只在日期索引讀取分段位置，正文不離開 SQLite。若整段都在同一毫秒，
+  // 以索引內的 rowid 接續，直到讀完該時間為止，不重掃前幾頁。
+  const span=`FROM messages m WHERE m.conversation_id=? AND m.sender='user' AND m.deleted_at IS NULL`;
+  let low=Math.max(0,start), after=start<=0, pos=null, at=null, n=0, slice=performance.now();
+  for (;;) {
+    const bound=after ? 'm.created_at>?' : 'm.created_at>=?';
+    const page=pos===null ? bound+' AND m.created_at<?' : 'm.created_at=? AND m.rowid>=?';
+    const edge=db.get(`SELECT m.created_at t,CAST(m.rowid AS TEXT) p ${span} AND ${page}
+      ORDER BY m.created_at,m.rowid LIMIT 1 OFFSET 2048`,id,low,pos??end);
+    const tied=pos!==null || edge?.t===low;
+    let range=where+' AND ', bind=[id,low];
+    if (tied) {
+      range+='m.created_at=?';
+      if (pos!==null) { range+=' AND m.rowid>=?'; bind.push(pos); }
+      if (edge) { range+=' AND m.rowid<?'; bind.push(edge.p); }
+    } else {
+      range+=bound+' AND m.created_at<?';
+      bind.push(edge?.t??end);
+    }
+    const row=preview
+      ? db.get(`SELECT count(*) n, min(at) at FROM (SELECT m.created_at at ${range} ORDER BY m.created_at LIMIT ?)`,...bind,65-n)
+      : db.get(`SELECT count(*) n, min(m.created_at) at ${range}`,...bind);
+    at ??= row.at;
+    n+=row.n;
+    if (preview && n>64) { n=null; break; }
+    if (!edge && !tied) break;
+    if (edge) low=edge.t;
+    pos=tied && edge ? edge.p : null;
+    after=!edge;
+    if (performance.now()-slice>=5) {
+      await ywYieldForInput();
+      if (changed()) return null;
+      slice=performance.now();
+    }
+  }
+  const result={n,at,start,end,revision};
+  if (counts.size>=8 && !counts.has(id)) counts.delete(counts.keys().next().value);
+  counts.set(id,result);
+  ywChatDayCounts.set(raw,counts);
+  return result;
+}
+
 // 好感面板只需要日期與今日條數。按日使用 idx_user_direct_msg 跳過較舊的訊息，
 // 不載入正文，不依賴畫面已經捲到第幾頁，也不修改養成模式的 relationship。
-async function ywChatAffection(e, conv, todayOnly) {
+async function ywChatAffection(e, conv, todayOnly, preview, signal) {
+  const raw=e.db.raw, revision=raw.watchRoom(conv.id);
+  const changed=()=>signal.aborted || raw!==e.db.raw || raw.watchRoom(conv.id)!==revision;
   const now = e.now(), start = new Date(now), end = new Date(now);
   start.setHours(0, 0, 0, 0);
   end.setHours(24, 0, 0, 0);
   const where = `FROM messages m LEFT JOIN turns t ON t.id=m.turn_id
     WHERE m.conversation_id=? AND m.sender='user' AND m.deleted_at IS NULL
-      AND m.created_at>0 AND m.kind IN ('text','voice','image','sticker')
-      AND (m.turn_id IS NULL OR m.variant=t.active_variant) AND json_valid(m.meta)
+      AND m.kind IN ('text','voice','image','sticker')
+      AND (m.turn_id IS NULL OR m.variant=t.active_variant) AND (m.meta='{}' OR (json_valid(m.meta)
       AND NOT EXISTS (SELECT 1 FROM json_each(m.meta) f WHERE f.key IN
-        ('branchCopy','rejected','recalled','manual','imported','flowCommand','error','visit') AND f.value IS NOT NULL AND f.value!=0)`;
-  const today = e.db.get(`SELECT count(*) n, min(m.created_at) at ${where} AND m.created_at>=? AND m.created_at<?`,conv.id,+start,+end);
-  const days = today.n ? [today.at] : [];
+        ('branchCopy','rejected','recalled','manual','imported','flowCommand','error','visit') AND f.value IS NOT NULL AND f.value!=0)))`;
+  const today=await ywChatDayCount(e.db,conv.id,+start,+end,where,preview,revision,changed);
+  if (!today || changed()) return null;
+  const days=today.at ? [today.at] : [];
   // 已有的等級上限為五級，每級 100 點。按本地日曆翻日，夏令時間也適用。
   // 每批只解析一次 SQL。最後一段找出更早的首個有效日期，跳過空白月份。
   const cursor = new Date(start), batch = 32;
@@ -37350,19 +37404,22 @@ async function ywChatAffection(e, conv, todayOnly) {
     }
     ranges.push([0,+cursor]);
     const rows=e.db.all(`SELECT (SELECT m.created_at ${where}
-        AND m.created_at>=json_extract(r.value,'$[0]') AND m.created_at<json_extract(r.value,'$[1]')
+        AND m.created_at>0 AND m.created_at>=json_extract(r.value,'$[0]') AND m.created_at<json_extract(r.value,'$[1]')
         ORDER BY m.created_at DESC LIMIT 1) AS at FROM json_each(?) r ORDER BY r.key`,conv.id,JSON.stringify(ranges));
     for (const row of rows) if (row.at && days.length<500) days.push(row.at);
     const older=rows.at(-1)?.at;
     if (!(older && older<+cursor)) break;
     cursor.setTime(older);
     cursor.setHours(0,0,0,0);
-    if (performance.now()-slice>8) {
-      await new Promise(resolve=>setTimeout(resolve,0));
+    if (performance.now()-slice>6) {
+      await ywYieldForInput();
+      if (changed()) return null;
       slice=performance.now();
     }
   }
-  return {characterId:conv.members[0],conversationId:conv.id,day:Ye(now),today:today.n,days,untilMidnight:+end-now.getTime()};
+  const done=e.now().getTime();
+  if (done<+start || done>=+end) return null;
+  return {characterId:conv.members[0],conversationId:conv.id,day:Ye(now),today:today.n,days,untilMidnight:+end-done};
 }
 function ywChatDays(e, convId, tz) {
   const off = Math.max(-840, Math.min(840, Number(tz) || 0)) * 6e4;   // tz＝Date#getTimezoneOffset()（分鐘）
@@ -51300,7 +51357,14 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     if (!conv) return c.json({error:"not found"},404);
     if (c.req.query("view")==="affection") {
       if (conv.type!=="direct" || conv.members.length!==1) return c.json({error:"僅適用於私聊"},400);
-      return c.json(await ywChatAffection(A,conv,c.req.query("today")==="1"));
+      const raw=A.db.raw, signal=c.req.raw.signal, today=c.req.query("today")==="1", preview=c.req.query("preview")==="1";
+      for (let attempt=0;attempt<2 && !signal.aborted;attempt++) {
+        const room=attempt ? Xn(A.db,conv.id,"route") : conv;
+        if (A.db.raw!==raw || room?.type!=="direct" || room.members.length!==1 || room.members[0]!==conv.members[0]) break;
+        const data=await ywChatAffection(A,room,today,preview,signal);
+        if (data) return c.json(data);
+      }
+      return c.json({error:"紀錄已變更，請重新核對"},signal.aborted?499:409);
     }
     return c.json({days:ywChatDays(A,conv.id,c.req.query("tz"))});
   }), i.post("/api/messages/:id/remember", async (c) => {

@@ -222,6 +222,20 @@
 .isl-nm { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .isl-nm b { min-width: 0; font-size: 15px; }
 .isl-nm small { flex: none; }
+/* 聊天中只顯示一行預覽，收起橫幅不清除未讀。 */
+#wos-island[data-chat-banner], .isk-old[data-chat-banner] {
+  top: calc(var(--wos-y, 0px) + max(env(safe-area-inset-top, 0px) + 6px, var(--isl-chat-y,72px) * var(--isl-s,1)));
+}
+.isk[data-chat-banner] .isl.big .isl-thread { top: 0; height: 100%; }
+.isl-thread { padding-inline: 8px 2px; gap: 8px; }
+.isl-thread .isl-av { width: 30px; height: 30px; flex: none; font-size: 14px; }
+.isl-thread b, .isl-snippet { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.isl-thread b { flex: none; max-width: 34%; font-size: 13px; font-weight: 650; }
+.isl-snippet { flex: 1; min-width: 0; color: var(--isk-ink-2); }
+.isl-thread .isl-fold { width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center; }
+.isl-fold svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.isl-fold:active { background: var(--isk-btn); }
+.isl-fold:focus-visible { outline-offset: -5px !important; }
 .isl-e .isl-top .isl-pill { flex: none; }
 .isl-txt small.isl-green { color: var(--isk-green); }
 /* 主畫面選擇：圓形單選 */

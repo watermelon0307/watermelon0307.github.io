@@ -452,11 +452,12 @@
       unsavedAff.delete(id);
     } catch { unsavedAff.set(id,rec); }
   }
-  async function checkAff(id, conv, kin, current) {
+  async function checkAff(id, conv, kin, current, exact=false, signal) {
     const full = !checkedAff.has(conv);
-    const data = await W.api('/api/conversations/'+encodeURIComponent(conv)+'/days?view=affection'+(full?'':'&today=1'));
+    const data = await W.api('/api/conversations/'+encodeURIComponent(conv)+'/days?view=affection'+(full?'':'&today=1')+(exact?'':'&preview=1'),{signal});
     if (!current() || !W.isCurrentProfile()) return;
-    if (data?.characterId!==id || data.conversationId!==conv || !Array.isArray(data.days) || !Number.isInteger(data.today))
+    if (data?.characterId!==id || data.conversationId!==conv || !Array.isArray(data.days) ||
+        (!Number.isInteger(data.today) && (exact || data.today!==null || !data.days.length)))
       throw Error('無法核對聊天日期');
     // 讀取結束才合併，保留這段期間由其他互動加上的點數。
     const rec=getAff(id) || {p:0,log:[]};
@@ -534,7 +535,7 @@
           // 主畫面先於聊天室開啟時，也能核對歷史。沒有放好感小組件時不查。
           if (affCh && hasAffWidget) {
             const a=affCh;
-            checkAff(a.id,a.conv,a.kin,()=>!ended && rev===duoVersion && affCh===a).then(result=>{
+            return checkAff(a.id,a.conv,a.kin,()=>!ended && rev===duoVersion && affCh===a,false,request.signal).then(result=>{
               if (result && affCh===a && inst.wosAff?.p!==result.rec.p) { setAff(); W.refresh(); }
             }).catch(()=>{}); // 離線保留上次得分
           }

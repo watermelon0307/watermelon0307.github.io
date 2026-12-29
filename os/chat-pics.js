@@ -59,19 +59,72 @@
       });
     },
     get: function (key) { return key ? vtx('readonly', function (s) { return s.get(key); }).then(function (r) { return r && r.blob || null; }, function () { return null; }) : Promise.resolve(null); },
-    // 訊息早就不在了、又放超過 30 天的影片才清掉（刪除的訊息還能復原，所以不馬上刪）
-    sweep: function () {
-      try { if (Date.now() - (+localStorage.getItem('warmth.chat.vidsweep') || 0) < DAY) return; localStorage.setItem('warmth.chat.vidsweep', String(Date.now())); } catch (e) { return; }
-      W.api('/api/chat-videos').then(function (r) {
-        if (!r || !Array.isArray(r.keys)) return;
-        var keep = new Set(r.keys), old = Date.now() - 30 * DAY;
-        return vtx('readwrite', function (s) {
-          var c = s.openCursor();
-          c.onsuccess = function () { var x = c.result; if (!x) return; if (!keep.has(x.key) && x.value && x.value.at < old) x.delete(); x.continue(); };
-        });
-      }).catch(function () { /* 下次再清 */ });
+    // 影片留在身分專用的 IndexedDB。沒有過期影片，不必讀取整份聊天庫。
+    sweep: async function (current) {
+      if (typeof indexedDB.databases==='function' &&
+          !(await indexedDB.databases()).some(d=>d.name==='warmth-chat-video')) return true;
+      if (!current()) return false;
+      const cutoff=Date.now()-30*DAY, candidates=new Map();
+      await vtx('readonly',s=>{
+        const cursor=s.openCursor();
+        cursor.onsuccess=()=>{
+          const x=cursor.result;
+          if (!x || !current()) return;
+          const at=x.value?.at;
+          if (typeof x.key==='string' && Number.isFinite(at) && at>0 && at<cutoff) candidates.set(x.key,at);
+          x.continue();
+        };
+      });
+      if (!current()) return false;
+      if (!candidates.size) return true;
+
+      // 軟刪除的訊息仍算引用。切換帳戶、更換存檔、還原或收到訊息都放棄本輪。
+      const raw=window.top.YWVecMemApp?.db?.raw, revision=raw?.messageRevision;
+      const stable=()=>current() && window.top.YWVecMemApp?.db?.raw===raw && !raw.inTx && raw.messageRevision===revision;
+      if (!Number.isSafeInteger(revision) || !stable()) return false;
+      const r=await W.api('/api/chat-videos');
+      if (!stable() || !Array.isArray(r?.keys) || r.keys.some(k=>typeof k!=='string')) return false;
+      for (const key of r.keys) candidates.delete(key);
+      if (candidates.size) await vtx('readwrite',s=>{
+        if (!stable()) return;
+        // 讀回時間再刪，避免在核對引用期間以同一把 key 重送。
+        for (const [key,at] of candidates) {
+          const get=s.get(key);
+          get.onsuccess=()=>{
+            if (!stable()) { s.transaction.abort(); return; }
+            if (get.result?.at===at) s.delete(key);
+          };
+        }
+      });
+      return stable();
     }
   };
+
+  function scheduleVideoSweep() {
+    const key='warmth.chat.vidsweep', owner=W.draftOwner();
+    let timer, visible=false, started=false;
+    const current=()=>visible && W.isCurrentProfile() && W.draftOwner()===owner;
+    function due() {
+      try {
+        const last=Number(localStorage.getItem(key)), now=Date.now();
+        return !last || last>now || now-last>=DAY;
+      } catch { return false; }
+    }
+    if (!due()) return;
+    const stop=W.onVisibility(on=>{
+      visible=on;
+      clearTimeout(timer);
+      if (on && !started) timer=setTimeout(sweepVideos,20000);
+    });
+    async function sweepVideos() {
+      if (!current() || started) return;
+      started=true;
+      try {
+        if (due() && await VID.sweep(current) && current()) localStorage.setItem(key,String(Date.now()));
+      } catch { /* 未完成不留標記，重開時可再核對 */ }
+      finally { stop(); }
+    }
+  }
 
   // ---------- 在這台裝置取影片的畫面 ----------
   function once(v, ev, ms) {
@@ -570,7 +623,7 @@
     }
 
     inst.__pics = { open: openSheet, redraw: function () { K.refresh(); }, resend: resend, match: match, tap: tap, rowOf: function (who, id) { return who === inst.state.who && rowMap[String(id)] || String(id); } };
-    setTimeout(VID.sweep, 20000);
+    scheduleVideoSweep();
     K.refresh();
   });
 })();

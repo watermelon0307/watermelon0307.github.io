@@ -168,6 +168,7 @@
     root.style.setProperty("--isl-s", tablet ? (getComputedStyle(html).getPropertyValue("--wos-s").trim() || "1") : "1");
     root.classList.toggle("lite", reduced());
     if (hole !== hw()) { root.toggleAttribute("data-hw", hole); render(); }
+    alignBanner();
   }
 
   // ---------- 要顯示什麼 ----------
@@ -242,10 +243,30 @@
       `<div class="isl-v isl-x" style="width:${w}px">${avatar(c, true)}<span class="isl-txt"><small>${esc(sub)}</small><b>${esc(c.name || "來電")}</b></span>` +
       `<span class="isl-acts${a.video ? " three" : ""}"><button type="button" class="isl-btn red" data-a="decline" aria-label="拒絕">${I.hang}</button><button type="button" class="isl-btn green" data-a="answer" aria-label="${a.video ? "只用語音接聽" : "接聽"}">${I.phone}</button>${a.video ? `<button type="button" class="isl-btn green" data-a="answerVideo" aria-label="開鏡頭接聽">${camIcon()}</button>` : ""}</span></div>` };
   }
+  // 聊天導覽列會依裝置、安全區及樣式改變。只在新橫幅與尺寸改變時量一次，
+  // 不推動訊息或輸入框，也不改來電、計時器及其他應用的顯示位置。
+  let measureBanner=0;
+  function alignBanner() {
+    if (measureBanner || !root?.hasAttribute("data-chat-banner")) return;
+    measureBanner=requestAnimationFrame(()=>{
+      measureBanner=0;
+      if (retired || root.hidden || !root.hasAttribute("data-chat-banner")) return;
+      let bar;
+      try { bar=topFrameWin()?.document.querySelector(".cr-top")?.getBoundingClientRect(); } catch { /* 切換視窗時沿用預設位置 */ }
+      const y=bar?.height ? Math.ceil(bar.bottom)+6 : 72;
+      root.style.setProperty("--isl-chat-y",y+"px");
+    });
+  }
   function alertSpec(n) {
     const w = WIDE();
     if (n.kind === "msg") {
       const c = who(n.sender);
+      if (OS()?.current==="Main") {
+        const width=Math.min(w-8,348);
+        return {w:width,h:46,r:23,chat:true,sig:"thread"+n.id+c.name+c.avatar,label:`${c.name||"新訊息"}：${n.text}`,html:
+          `<div class="isl-v isl-message isl-thread" style="width:${width}px">${avatar(c)}<b>${esc(c.name||"新訊息")}</b><span class="isl-snippet">${esc(n.text)}</span>`+
+          `<button class="isl-fold" type="button" data-a="fold" aria-label="收起訊息通知"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`};
+      }
       const two = n.text.length > Math.floor((w - 110) / 13.5);
       return { w, h: two ? 90 : 72, r: two ? 40 : 36, sig: n.id + c.name + c.avatar, label: `${c.name || "新訊息"}：${n.text}`, html:
         `<div class="isl-v isl-x isl-message" style="width:${w}px">${avatar(c)}<span class="isl-txt"><span class="isl-nm"><b>${esc(c.name || "新訊息")}</b><small>現在</small></span><p>${esc(n.text)}</p></span></div>` };
@@ -329,7 +350,8 @@
     else spec = compactSpec(v.act);
     if (!spec) { hideAll(); return; }
     // 真的動態島：高的狀態多留一截，內容整個排在挖孔下面
-    const hole = hw(), tall = v.type !== "compact" && hole ? ((spec.h || 36) <= 36 ? 38 : 30) : 0;
+    root.toggleAttribute("data-chat-banner",!!spec.chat);
+    const hole = hw(), tall = v.type !== "compact" && hole && !spec.chat ? ((spec.h || 36) <= 36 ? 38 : 30) : 0;
     const h = (spec.h || 36) + tall, r = tall ? Math.max(spec.r || 18, 32) : spec.r || 18, w = spec.w;
     const key = v.type + ":" + (v.act ? v.act.id : cur.id) + ":" + spec.sig;
     const others = v.type === "compact" ? v.list.filter((a) => a !== v.act && a.kind !== "media") : [];
@@ -353,7 +375,7 @@
     if (v.type === "compact") { main.setAttribute("role", "button"); main.setAttribute("aria-expanded", "false"); }
     else { main.setAttribute("role", "group"); main.removeAttribute("aria-expanded"); }
     scrim.hidden = v.type !== "exp";
-    if (key !== shown.key) swap(spec.html, key);
+    if (key !== shown.key) { if (spec.chat) alignBanner(); swap(spec.html, key); }
     else update(main.querySelector(".isl-v:not(.out)"), v);
     // 小圓
     const keep = new Set();
@@ -476,13 +498,13 @@
   let press = null;
   function gestures() {
     main.addEventListener("pointerdown", (e) => {
-      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (press || (e.pointerType === "mouse" && e.button !== 0)) return;
       if (e.target.closest && e.target.closest("button")) return;
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, long: false, moved: false, swiped: false };
+      press = { id: e.pointerId, key: shown.key, x: e.clientX, y: e.clientY, long: false, moved: false, swiped: false };
       try { main.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
       mark("press", true);
       press.t = setTimeout(() => {
-        if (!press || press.moved) return;
+        if (!press || press.moved || press.key!==shown.key) return;
         press.long = true;
         mark("press", false);
         haptic(10);
@@ -490,7 +512,7 @@
       }, 430);
     });
     main.addEventListener("pointermove", (e) => {
-      if (!press || e.pointerId !== press.id) return;
+      if (!press || e.pointerId !== press.id || press.key!==shown.key) return;
       const dx = e.clientX - press.x, dy = e.clientY - press.y;
       if (!press.moved && Math.hypot(dx, dy) > 9) { press.moved = true; clearTimeout(press.t); mark("press", false); }
       if (!press.swiped && dy < -18 && Math.abs(dy) > Math.abs(dx)) { press.swiped = true; onSwipeUp(); }
@@ -502,10 +524,11 @@
       mark("press", false);
       const p = press;
       press = null;
-      if (e.type === "pointerup" && !p.long && !p.moved) onTap();
+      if (e.type === "pointerup" && p.key===shown.key && !p.long && !p.moved) onTap();
     };
     main.addEventListener("pointerup", end);
     main.addEventListener("pointercancel", end);
+    main.addEventListener("lostpointercapture", end);
     main.addEventListener("keydown", (e) => {
       if (e.target !== main) return;
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(); }
@@ -578,6 +601,7 @@
     else if (name === "t-cancel") { timerCancel(); collapse(); }
     else if (name === "t-open") { collapse(); openClock(); }
     else if (name === "timerstop") { stopChime(); dismiss(); }
+    else if (name==="fold" && v?.type==="alert" && cur?.kind==="msg") dismiss();
   }
   function announce(t, message=false) {
     clearTimeout(announceTimer);
@@ -1167,6 +1191,7 @@
       clearInterval(tickT);
       stopChime();
       cancelAnimationFrame(rafQ);
+      cancelAnimationFrame(measureBanner);
       if (root) { root.hidden=true; root.replaceChildren(); }
       if (live) live.textContent="";
     },{once:true});

@@ -130,6 +130,74 @@ export async function verifyAffection(page,frame,openMain,baseline) {
   await waitFor(1,1);
   await enter(1);
   await waitFor(4,8);
+  // More than two index pages with identical timestamps and a partial
+  // last page. Include leading/imported rows and another timestamp after it.
+  const crowded=await frame.evaluate(async()=>{
+    const {db,now}=top.YWVecMemApp;
+    const stamp=new Date(now()); stamp.setHours(11,0,0,0);
+    const url='/api/conversations/room_8/days?view=affection&today=1';
+    db.run(`WITH RECURSIVE n(v) AS (VALUES(0) UNION ALL SELECT v+1 FROM n WHERE v<6144)
+      INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at)
+      SELECT 'tie_'||v,'room_8','user','text','test',CASE WHEN v<4096 THEN '{"imported":true}' ELSE '{}' END,
+        ?+CASE WHEN v=6144 THEN 1 ELSE 0 END FROM n`,+stamp);
+    const get=db.get;
+    let scanned=0;
+    db.get=function(sql,...args){
+      if (args[0]==='room_8' && /FROM messages m/.test(sql)) scanned++;
+      return get.apply(this,arguments);
+    };
+    try {
+      const small=await WOS.api(url+'&preview=1'), exact=await WOS.api(url);
+      const reads=scanned;
+      db.run("UPDATE messages SET content=? WHERE id=?","unrelated","read_9_1");
+      const repeat=await WOS.api(url);
+      const more=scanned-reads;
+      db.run("UPDATE messages SET meta=? WHERE id=?",JSON.stringify({recalled:true}),"tie_4096");
+      const recalled=await WOS.api(url);
+      db.run("DELETE FROM messages WHERE id=?","tie_6144");
+      const removed=await WOS.api(url);
+      return {first:small.days[0]-stamp,preview:small.today,totals:[exact.today,repeat.today,recalled.today,removed.today],
+        paged:reads>2,additional:more};
+    } finally { db.get=get; }
+  });
+  assert.deepEqual(crowded,{first:0,preview:null,totals:[2049,2049,2048,2047],paged:true,additional:0});
+  // The closed thread still needs the earliest eligible date. It must
+  // never count excluded rows against its bound, or show a partial total.
+  const busy=await frame.evaluate(async()=>{
+    const {db,now}=top.YWVecMemApp, d=new Date(now());
+    d.setHours(12,0,0,0);
+    const url='/api/conversations/room_7/days?view=affection';
+    const preview=()=>WOS.api(url+'&preview=1');
+    db.tx(()=>{
+      for(let n=0;n<150;n++) db.run(
+        "INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,'room_7','user','text','sample',?,?)",
+        'ignore_'+n,['{"branchCopy":true}','{"imported":2}','{"visit":"1"}','{"error":1}','{'][n%5],+d-150+n);
+      db.run("INSERT INTO turns(id,conversation_id,active_variant,variant_count,created_at) VALUES ('busy_turn','room_7',1,2,?)",+d);
+      db.run("INSERT INTO messages(id,conversation_id,turn_id,sender,kind,content,created_at) VALUES ('alternative','room_7','busy_turn','user','voice','sample',?)",+d-1);
+      for(let n=0;n<64;n++) db.run(
+        "INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,'room_7','user','image','sample',?,?)",
+        'busy_'+n,n%2?'{"recalled":false}':'{}',+d+n);
+    });
+    const small=await preview();
+    db.run("UPDATE turns SET active_variant=0 WHERE id='busy_turn'");
+    const pending=await preview();
+    const exact=await WOS.api(url);
+    db.run(`WITH RECURSIVE n(value) AS (VALUES(0) UNION ALL SELECT value+1 FROM n WHERE value<995)
+      INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at)
+      SELECT 'dense_'||value,'room_7','user','text','test','{}',?+value FROM n`, +d+64);
+    return [small.today, small.days[0]-d, pending.today, pending.days[0]-d, exact.today, exact.days[0]-d];
+  });
+  assert.deepEqual(busy,[64,0,null,-1,65,-1]);
+  await enter(7);
+  await waitFor(1,null);
+  assert.equal((await status()).today,'…');
+  await panel();
+  await waitFor(1,1061);
+  assert.equal((await status()).today,1061);
+  await close();
+  await enter(1);
+  await waitFor(4,8);
+  console.log('Dense day and active variants verified. Closed thread defers total until requested.');
   // An old message outside the visible page is enough. Jump across a year
   // of days without reading the text or counting any copied branch twice.
   const stats=await frame.evaluate(async()=>{

@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','notices','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -26,7 +26,7 @@ if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest
 
 async function verify(mode) {
   const mobileTouch=mode==='switcher' || mode==='display' && process.env.DISPLAY_TOUCH==='1';
-  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,desktopWebKit:mode==='scroll' || mode==='wallet'});
+  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,persistentWebKit:mode==='videos',desktopWebKit:mode==='scroll' || mode==='wallet'});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
       if(mode==='settings')await page.setViewportSize({width:1180,height:700});
@@ -36,6 +36,7 @@ async function verify(mode) {
       });
     }
     if(mode==='first'||mode==='delivery'||mode==='voice')await (await import('./chat-delivery.mjs')).installDeliveryTest(page);
+    if (mode==='videos') await (await import('./chat-video-sweep.mjs')).installSweep(page);
     page.on('pageerror',e=>report.errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;
@@ -383,6 +384,11 @@ async function verify(mode) {
       await (await import('./chat-voice-preferences.mjs')).verifyVoice(page,frame);
     } else if(mode==='affection') {
       await (await import('./chat-affection.mjs')).verifyAffection(page,frame,openMain,baseline);
+    } else if(mode==='videos') {
+      await (await import('./chat-video-sweep.mjs')).verifySweep(page,frame,openMain);
+    } else if(mode==='notices') {
+      await select(frame,1);
+      await (await import('./chat-notices.mjs')).verifyChatNotices(page,frame);
     } else if(mode==='stickers') {
       await select(frame,1);
       await (await import('./chat-stickers.mjs')).verifyStickerNames(page,frame,baseline);

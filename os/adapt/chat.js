@@ -772,7 +772,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         patch.aff[k] ??= 0;
         patch.alog[k] ??= [];
         patch.listens[k] ??= 0;
-        patch.today[k] ??= 0;
+        if (patch.today[k]===undefined) patch.today[k]=0;
         // 好感度：設計稿給「沈硯／江逾白／顧聞舟」的假分數（376…）和假紀錄不能拿來用——換成這台裝置真的記下的（沒有就是 0）
         var rec = getAff(charOf[k]?.id);
         if (rec || !affSeeded[k]) {
@@ -796,7 +796,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       return result;
     };
     // 只核對前台私聊。訊息事件和送出回執可能同時到，合併後讀取已確認的記錄。
-    let affTimer, midnight, affVisible=false, affRevision=0, affReceipt=null;
+    let affRequest, affTimer, midnight, affVisible=false, affRevision=0, affReceipt=null;
     const affStatus=new Map();
     function refreshAff(key=inst.state.who, receipt) {
       if (key!==inst.state.who) {
@@ -809,6 +809,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (receipt && affReceipt?.id===receipt && affReceipt.conv===conv) return;
       affReceipt=null;
       clearTimeout(affTimer);
+      affRequest?.abort();
       const rev=++affRevision;
       const current=()=>rev===affRevision && affVisible && inst.state.who===key && inst.state.view==='chat' &&
         convOf[key]?.id===conv && charOf[key]?.id===ch.id && W.isCurrentProfile();
@@ -816,8 +817,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       if (receipt) affReceipt={id:receipt,conv};
       affTimer=setTimeout(async()=>{
         if (!current()) return;
+        const request=affRequest=new AbortController();
         try {
-          const result=await checkAff(ch.id,conv,!!ch.data?.familyLock,current);
+          const result=await checkAff(ch.id,conv,!!ch.data?.familyLock,current,!!inst.state.side,request.signal);
           if (!result || !current()) return;
           const {rec,today,credited,saved,untilMidnight}=result;
           const status=!saved?'儲存空間不足，暫時只在本頁顯示':rec.p>=500?'已達最高等級':credited?'今日已計入':'今日尚未計入';
@@ -828,8 +830,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           if (changed || s.aff[key]!==rec.p || (s.side && s.today[key]!==today) || JSON.stringify(s.alog[key])!==JSON.stringify(rec.log)) {
             inst.setState({aff:{...s.aff,[key]:rec.p},alog:{...s.alog,[key]:rec.log},today:{...s.today,[key]:today}});
           } else if (s.today[key]!==today) {
-            // Only the closed side panel reads this count. Opening it renders
-            // the latest count, without rebuilding the thread on every send.
+            // The exact count is requested on panel open. Do not rebuild the thread.
             inst.state={...s,today:{...s.today,[key]:today}};
           }
         } catch {
@@ -837,6 +838,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
           affReceipt=null;
           affStatus.set(conv,'暫時無法核對，重新打開面板可再試');
           inst.setState({});
+        } finally {
+          if (affRequest===request) affRequest=null;
         }
       },0);
     }
@@ -855,6 +858,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       affRevision++;
       affReceipt=null;
       affVisible=false;
+      affRequest?.abort();
       cancelPreview();
       clearTimeout(midnight);
       clearTimeout(affTimer);
@@ -1566,6 +1570,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     function realDays(v) {
       var who = inst.state.who, ch = charOf[who], t0 = ch && Number(ch.createdAt);
       if (!ch || !v || !v.af || !v.pf) return;
+      if (inst.state.today[who]===null) v.af.msgs='…';
       var DAY = 86400000, today = new Date(); today.setHours(0, 0, 0, 0);
       if (!(t0 > 0)) { v.pf.since = ''; v.pf.startTxt = '—'; return; }
       var st = new Date(t0); st.setHours(0, 0, 0, 0);
