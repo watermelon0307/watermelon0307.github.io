@@ -466,6 +466,8 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     const unzip=scope+'vendor/fflate/fflate.umd.js';
     assert.ok(REOPEN.includes(unzip)&&WARM_LIST.includes(unzip),'role archive fallback must work even if Flow was never opened');
     assert.ok(!APP_REOPEN.flat().includes('vendor/fflate/fflate.umd.js'),'one shared copy');
+    for(const file of ['os/chat-search-worker.js','os/chat-search-index.mjs','os/chat-search.js'])
+      assert.ok(REOPEN.includes(scope+file)&&WARM_LIST.includes(scope+file),file+' required for offline chat search');
     assert.ok(REOPEN.includes(scope+'yw-tutorial.js'),'the entry must work on the first offline boot after upgrade');
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===tutorial)),lessonFiles);
     for (const path of lessonFiles) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);

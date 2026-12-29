@@ -278,7 +278,7 @@
     });
 
     // ---------- 抽屜 ----------
-    var sheet = null, roomTurn = 0, roomReads = null;
+    var sheet = null, sheetTurn = 0, roomTurn = 0, roomReads = null;
     // Chapter lists can be in flight before there is a sheet to close.
     // Only opt-in reads share this signal. Never interrupt a confirmed write.
     function roomSignal() {
@@ -341,6 +341,7 @@
       el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', label || '選單');
       el.innerHTML = '<div class="xm-dim" data-xm="close"></div><div class="xm-card">' + html + '</div>';
       root.appendChild(el);
+      sheetTurn++;
       sheet = el;
       el.addEventListener('click', function (e) {
         if (sheet !== el) return;
@@ -1456,9 +1457,17 @@
           else if (k === 'kind') { sheet.querySelectorAll('[data-xm="kind"]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); }); doSearch(); }
           else if (k === 'hit') {
             var who = b.getAttribute('data-who'), hsid = b.getAttribute('data-sid'); closeSheet();
-            if (typeof inst.openChat === 'function' && (inst.state.view !== 'chat' || inst.state.who !== who)) inst.openChat(who);
-            if (hsid && inst.__xops) setTimeout(function () { inst.__xops.jump(hsid, { who: who }); }, 260);   // 原文定位：跳到那一則並短暫高亮
-            else flash(b.getAttribute('data-when') || '');
+            const same=inst.state.view==='chat' && inst.state.who===who;
+            if (!same && typeof inst.openChat==='function') inst.openChat(who);
+            if (hsid && inst.__xops) {
+              // The closing drawer is already inert. Begin resolving the
+              // source while the exit transition runs. A newer sheet wins.
+              const origin=roomTurn, ticket=sheetTurn;
+              const here=()=>!sheet && ticket===sheetTurn && origin===roomTurn && W.isCurrentProfile?.()!==false;
+              const jump=()=>{ if(here()) inst.__xops.jump(hsid,{who,fromSearch:here}); };
+              if (same) jump();
+              else setTimeout(jump, REDUCE ? 10 : 260);
+            } else flash(b.getAttribute('data-when') || '');
           }
         });
       el.searchWho = who;
@@ -1504,11 +1513,11 @@
       function search(k) {
         var conv = convOf(k); if (!conv) return Promise.resolve([]);
         const path = '/api/conversations/' + encodeURIComponent(conv.id) + '/search?q=' +
-          encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '') + dates + scope;
+          encodeURIComponent(q) + (kind ? '&kind=' + encodeURIComponent(kind) : '') + dates + scope + '&preview=1';
         return api(path, { signal:request.signal }).then(function (r) {
           var arr = Array.isArray(r) ? r : (r && (r.results || r.messages || r.hits)) || [];
           // 後端搜尋回 { id, sender, text, createdAt }，統一成 content
-          return arr.map(function (m) { var x = m.message || m; return { k: k, m: { id: x.id, sender: x.sender, content: x.content != null ? x.content : x.text, createdAt: x.createdAt } }; });
+          return arr.map(function (m) { var x = m.message || m; return { k: k, m: { id: x.id, sender: x.sender, clip: x.clip, content: x.content != null ? x.content : x.text, createdAt: x.createdAt } }; });
         }, function () { if (!request.signal.aborted) failed++; return []; });
       }
       async function run() {
@@ -1528,7 +1537,9 @@
         if (!hits.length) { box.innerHTML = '<p class="xm-wait">沒有找到' + (q ? '「' + esc(q) + '」' : '') + (d ? '（' + esc(d) + '）' : '') + '</p>'; return; }
         box.innerHTML = '<p class="xm-count">' + WarmthI18n.searchCount(hits.length) + (failed ? '（另有 ' + failed + ' 段對話讀取失敗，結果可能不完整）' : '') + '</p>' + hits.map(function (h) {
           var t = String(h.m.content), ws = WarmthI18n.chatDate(h.m.createdAt ?? Date.now(), 'full');
-          var hl = WarmthSearch.mark(t, q, esc);
+          // An old shell may still return complete bodies during an upgrade.
+          var part = h.m.clip == null && WarmthSearch.excerpt ? WarmthSearch.excerpt(t,q) : {text:t,clip:h.m.clip};
+          var hl = (part.clip & 1 ? '…' : '') + WarmthSearch.mark(part.text, q, esc) + (part.clip & 2 ? '…' : '');
           return '<button type="button" class="xm-hit" data-xm="hit" data-sid="' + esc(h.m.id || '') + '" data-who="' + esc(h.k) + '" data-when="' + esc(nameOfKey(h.k) + ' · ' + ws) + '"><span><b>' + esc(h.m.sender === 'user' ? '你' : nameOfKey(h.k)) + '</b><em>' + esc(nameOfKey(h.k)) + ' · ' + esc(ws) + '</em></span><p>' + hl + '</p></button>';
         }).join('');
       });

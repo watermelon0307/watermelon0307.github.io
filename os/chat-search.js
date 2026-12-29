@@ -62,6 +62,50 @@
     }
     return html + escape(text.slice(cursor));
   }
+  // Only the drawer requests an excerpt. Keep the source untouched and
+  // return clipping flags separately: added punctuation must never match.
+  function excerpt(value, query) {
+    const text=String(value??'');
+    if (text.length<=38) return {text,clip:0};
+    const needle=fold(query), key=needle ? fold(text) : '';
+    let at=needle ? key.indexOf(needle) : -1;
+    if (at>0 && key!==text && (key.length!==text.length || fold(text.slice(at,at+needle.length))!==needle)) {
+      // NFKC may expand a ligature or compose several code points. Locate
+      // the first matching source glyph without a per-character offset map.
+      let lo=0,hi=text.length;
+      while (hi>lo+1) {
+        const mid=Math.floor((lo+hi)/2);
+        if (fold(text.slice(0,mid)).length<=at) lo=mid;
+        else hi=mid;
+      }
+      at=lo;
+    }
+    let start=Math.max(0,at-12);
+    let end=Math.min(text.length,start+Math.max(128,needle.length*3+32));
+    if (!start && end===text.length) return {text,clip:0};
+    // Most rows only need code-unit offsets. For emoji, marks and complex
+    // scripts use a grapheme boundary at either end of the preview.
+    if (!/^[\x20-\x7e\n\r\t\u3041-\u3096\u3400-\u9fff]+$/.test(text)) {
+      segmenter ??= typeof Intl.Segmenter==='function' && new Intl.Segmenter('ja');
+      const segments=segmenter && segmenter.segment(text);
+      if (segments?.containing) {
+        if (start) {
+          const head=segments.containing(start);
+          const next=head.index+head.segment.length;
+          start=next<=at ? next : head.index;
+        }
+        if (end<text.length) {
+          const tail=segments.containing(end);
+          end=tail.index>Math.max(start,at) ? tail.index : tail.index+tail.segment.length;
+        }
+      } else {
+        // Even a WebView without Segmenter must not split a surrogate pair.
+        if (start && /[\uDC00-\uDFFF]/.test(text[start])) start--;
+        if (end<text.length && /[\uDC00-\uDFFF]/.test(text[end])) end--;
+      }
+    }
+    return {text:text.slice(start,end),clip:(start?1:0)|(end<text.length?2:0)};
+  }
   function bind(input, submit) {
     let composing = false;
     input.addEventListener('compositionstart',()=>{ composing=true; });
@@ -117,5 +161,5 @@
     }
     return starting.then(make=>make?make(term):null);
   }
-  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, bind, prepare, catalog, nameMatcher, nextTask};
+  (typeof window === 'undefined' ? self : window).WarmthSearch = {fold, mark, excerpt, bind, prepare, catalog, nameMatcher, nextTask};
 })();

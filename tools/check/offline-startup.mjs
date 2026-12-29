@@ -168,9 +168,37 @@ export function requests(log,files,before){
   }
   return hits;
 }
+async function searchWithoutNetwork(chat,audit){
+  const path='/os/chat-search-worker.js';
+  const {absent,skipped}=await audit([path]);
+  assert.deepEqual({absent,skipped},{absent:[],skipped:[]});
+  // Exercise both the worker and its importScripts dependency on the first
+  // disconnected launch. The previous version may not have used search.
+  const reply=await chat.evaluate(async path=>{
+    const worker=new Worker(path);
+    let timer;
+    try{
+      return await new Promise((resolve,reject)=>{
+        timer=setTimeout(()=>reject(Error('offline search timeout')),10000);
+        worker.onerror=event=>reject(Error(event.message||'offline worker load failed'));
+        worker.onmessage=({data})=>{
+          if(data.id===1&&data.value?.layout===2&&data.value.visible===1)
+            worker.postMessage({id:2,needle:'離線'});
+          else resolve(data);
+        };
+        worker.postMessage({id:1,buffers:[new TextEncoder().encode('T離線搜尋')],keys:['[93]']});
+      });
+    }finally{
+      clearTimeout(timer);
+      worker.terminate();
+    }
+  },path);
+  assert.deepEqual(reply,{id:2,value:[93]});
+}
 export async function verify(chat,files,audit){
   const card=await inspect(chat,stale);
   assert.equal(card.online,false);
+  await searchWithoutNetwork(chat,audit);
   await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function' && window.top.__ywDiscover?.entries?.length===3);
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));
   assert.equal(await chat.evaluate(()=>!!window.__stkPlus && !!WOS.instance()?.__stkp),true);

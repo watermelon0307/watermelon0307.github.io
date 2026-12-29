@@ -10,6 +10,7 @@ let footprint=0, count=0, overflow=false;
 const MAX_ROWS=128000;
 const MiB=1024*1024;
 const limit=(self.navigator?.deviceMemory<=2?12:24)*MiB;
+const normalText=/^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]*$/;
 function append(batch) {
   if (overflow || count+batch.length>MAX_ROWS || batch.length>512) return false;
   if (!batch.length) return true;
@@ -25,7 +26,7 @@ function append(batch) {
     if (!Number.isSafeInteger(pos)) return false;
     // These code points already match the shared NFKC, case and
     // kana folding rules. Mixed or combining text takes the full path.
-    const normal=sub==='' && /^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]*$/.test(content)
+    const normal=sub==='' && normalText.test(content)
       ? content+' ' : WarmthSearch.fold(content+' '+sub);
     const k=i*3;
     ids[i]=pos;
@@ -57,11 +58,12 @@ function search(needle,withCaption) {
   if (overflow || typeof needle!=='string' || !needle) return null;
   const result=outliers.slice();
   for (const {ids,offsets,text} of pages) {
+    const plain=offsets.length===ids.length+1;
     let at=text.indexOf(needle);
     if (at<0) continue;
     for(let i=0;i<ids.length;i++) {
-      const k=i*3+(withCaption?2:0);
-      const start=offsets[k], end=offsets[k+1];
+      const k=plain?i:i*3+(withCaption?2:0);
+      const start=offsets[k], end=offsets[k+1]-(plain&&!withCaption?1:0);
       // At most one result per row. An earlier match might be from the
       // other search mode, or straddle a row boundary. Never skip ahead
       // by the needle length, as the first real match can overlap it.
@@ -105,6 +107,33 @@ function appendPage(packed) {
 // Layout 2 uses a raw UTF-8 page and a same-order rowid vector. Split on
 // the invalid UTF-8 byte 0xff. An actual U+001E in imported text must not
 // split a message, so decode those rare pages one record at a time.
+// A page of ordinary messages has a one-character tag and a
+// one-character separator. Their combined width exactly funds the two
+// boundary spaces required by SQLite's body/caption expressions.
+// Return null for a mixed page so the per-row decoder can handle it.
+function appendPlain(packed,keys) {
+  if (packed[0]!=='T') return null;
+  const n=keys.length;
+  const text=packed.slice(1).replace(/\x1eT/g,'  ')+'  ';
+  if (!normalText.test(text)) return null;
+  const ids=new Float64Array(n), offsets=new Uint32Array(n+1);
+  const bytes=ids.byteLength+offsets.byteLength+256+2*text.length;
+  if (overflow || footprint+bytes>limit || count+n>MAX_ROWS) return false;
+  let start=0;
+  for (let i=0;i<n;i++) {
+    if (!Number.isSafeInteger(keys[i])) return false;
+    const next=packed.indexOf('\x1e',start);
+    if ((next===-1)!==(i===n-1)) return false;
+    ids[i]=keys[i];
+    offsets[i]=start;
+    start=next+1;
+  }
+  offsets[n]=text.length;
+  pages.push({ids,offsets,text});
+  footprint+=bytes;
+  count+=n;
+  return {visible:n};
+}
 function appendCompact(bytes,keys) {
   if (typeof keys!=='string' || keys.length>12288 || bytes.byteLength>limit) return false;
   const ids=JSON.parse(keys);
@@ -122,7 +151,10 @@ function appendCompact(bytes,keys) {
   } else {
     // These transferred bytes belong to this worker alone. Decode once.
     for (let i=bytes.indexOf(255);i!==-1;i=bytes.indexOf(255,i+1)) bytes[i]=30;
-    entries=decoder.decode(bytes).split('\x1e');
+    const packed=decoder.decode(bytes);
+    const plain=appendPlain(packed,ids);
+    if (plain!==null) return plain;
+    entries=packed.split('\x1e');
   }
   if (entries.length!==ids.length) return false;
   const visible=[];

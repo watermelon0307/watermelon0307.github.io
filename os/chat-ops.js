@@ -124,11 +124,12 @@
         var key = o.who || inst.state.who, hit = findSid(key, sid);
         if (inst.state.who !== key || inst.state.view !== 'chat') return;
         const id = inst.__live?.convOf?.[key]?.id;
-        let canScroll = unstick();
-        const active = () => (!o.here || o.here()) && inst.state.who === key && inst.state.view === 'chat' &&
+        let canScroll = unstick(), reader;
+        const currentSheet = () => !o.fromSearch || (reader ? X.sheet()===reader : o.fromSearch());
+        const active = () => currentSheet() && (!o.here || o.here()) && inst.state.who === key && inst.state.view === 'chat' &&
           id === inst.__live?.convOf?.[key]?.id && W.isCurrentProfile?.() !== false &&
           (typeof canScroll !== 'function' || canScroll());
-        function preview() { if (active()) peek(sid, id, active, o.original); }
+        function preview() { if (active()) peek(sid, id, active, o.original, el => { reader=el; }); }
         var go = function (m, tries) {
           setTimeout(function () {
             if (!active()) return;
@@ -189,7 +190,7 @@
         timer=setTimeout(check,1500);
         return check;
       }
-      function peek(sid, id, active, original) {
+      function peek(sid, id, active, original, opened) {
         (original ? original() : api('/api/messages/' + encodeURIComponent(sid))).then(function (r) {
           if (!active()) return;
           if (r && (!id || r.conversationId !== id)) { flash('找不到目前對話中的原訊息'); return; }
@@ -204,6 +205,7 @@
               if (k === 'cp') { X.closeSheet(); X.copyText(r.text || r.content || ''); }
               if (k === 'q') { X.closeSheet(); inst.setState({ replyTo: { text: String(r.text || '').slice(0, 120), who: nameOf(r.sender, ch) === '你' ? '自己' : nameOf(r.sender, ch), sid: r.id, sender: r.sender === 'user' ? 'user' : 'npc', full: r.text } }); focusDraft(); }
             });
+          opened(view);
           if(original)review=reviewOriginal(view,r.review,active);
         }, function (e) { if (active()) flash('找不到原訊息：' + (e && e.message || '')); });
       }

@@ -145,6 +145,39 @@ assert.equal(mark('Ｆｏｏ','foo',escape),'<mark>Ｆｏｏ</mark>');
 assert.equal(mark('e\u0301','é',escape),'<mark>e\u0301</mark>');
 console.log('✓ compact pages, oversized and hidden records, exact Unicode spans',2*cases.size);
 
+// Drawer snippets are opt-in, unescaped plain text. Presentation adds
+// ellipses after matching so they cannot create a punctuation hit.
+{
+  const {excerpt}=runInNewContext(ui+'\nself.WarmthSearch',{self:{}});
+  const check=(start,hit,end,q=hit)=>{
+    const text=start+hit+end;
+    const part=excerpt(text,q);
+    assert.ok(part.text.includes(hit),JSON.stringify({q,cut:part.clip}));
+    assert.ok(part.text.length<=Math.max(160,hit.length*3+40));
+    assert.ok(text.includes(part.text));
+    assert.ok(part.text.indexOf(hit)<=24);
+    assert.ok(!/^[\uDC00-\uDFFF\u0300-\u036f\u200D]|[\uD800-\uDBFF\u200D]$/.test(part.text));
+    return part;
+  };
+  assert.equal(check('短','文','').clip,0);
+  assert.equal(check('a'.repeat(80000),'結尾','').clip,1);
+  assert.equal(check('','開頭','訊息'.repeat(300)).clip,2);
+  assert.equal(check('風'.repeat(222),'這裡','雨'.repeat(234)).clip,3);
+  assert.equal(check('👩‍💻'.repeat(33),'ＡＢＣ','📚'.repeat(200),'abc').clip,3);
+  assert.equal(check('ﬀ'.repeat(360),'ＴＥＳＴ','e\u0301'.repeat(360),'test').clip,3);
+  assert.equal(check('e\u0301'.repeat(320),'ｶﾞ','後'.repeat(120),'が').clip,3);
+  assert.equal(check('한글'.repeat(87),'e\u0301','👩‍💻'.repeat(131),'é').clip,3);
+  assert.equal(check('前'.repeat(45),'ﬀ','後'.repeat(128),'f').clip,3);
+  const html=check('外'.repeat(200),'<b>底</b>','<img>');
+  assert.ok(!mark(html.text,'底',escape).includes('<img>'));
+  assert.equal(excerpt('語'.repeat(510),'').text.length,128);
+  assert.equal(excerpt('語'.repeat(510),'只在附註').clip,2);
+  const old=runInNewContext(ui+'\nself.WarmthSearch',{self:{},Intl:{}});
+  const mobile=old.excerpt('😀'.repeat(92)+'!'+ '😀'.repeat(180),'!');
+  assert.ok(mobile.text.includes('!') && !mobile.text.includes('�'));
+  console.log('✓ Local previews keep Unicode highlights, bounded markup and the original source');
+}
+
 // v2 keeps raw text separate from the rowid vector. Literal separator bytes,
 // text resembling metadata and empty text must not cross row boundaries.
 function compact(entries,ids=entries.map((_,i)=>i+1)) {
@@ -187,3 +220,31 @@ for (const bad of [
   assert.equal(index({needle:'前頁'}),null);
 }
 console.log('✓ Complete v2 pages only, exact control characters, raw labels, hidden and oversized rows');
+
+// Pure text and captioned rows can share a worker. The two spaces after
+// each body are different search boundaries, not part of the next row.
+{
+  const messages=worker(), expected=[];
+  let pos=Number.MAX_SAFE_INTEGER;
+  function loadPage(list) {
+    const keys=list.map(()=>pos--);
+    assert.equal(messages(compact(list.map(x=>typeof x==='string'?'T'+x:JSON.stringify(x)),keys)).visible,list.length);
+    list.forEach((x,i)=>{
+      const [body,sub='',caption='']=typeof x==='string'?[x]:x;
+      expected.push({id:keys[i],plain:fold(body+' '+sub),full:fold(body+' '+caption+' '+sub)});
+    });
+  }
+  const data=['','',' ','前','後','很長的句子','\n昨日','。','a','a ','今日','見面','ひらがな','0','\t','x    y'];
+  loadPage(Array.from({length:512},(_,i)=>data[i%data.length]));
+  loadPage(['今日',['後','轉錄','說明'],'昨日']);
+  loadPage(['','前','後','\x1eT今日','結尾','文字\u0000']);
+  loadPage(['昨日','Σ','Ｔ','今天','ぎ','ｷﾞ','😺','e\u0301']);
+  loadPage(['今日']);
+  for (const includeCaption of [true,false]) {
+    for (const needle of [...data.slice(2),'  ','   ','前 ','前  ','前  後','\x1e','\x1et','轉錄','說明','t','ぎ','😺','é','日  今','\x00','σ']) {
+      assert.deepEqual(messages({needle,includeCaption}),
+        expected.filter(row=>row[includeCaption?'full':'plain'].includes(needle)).map(row=>row.id),JSON.stringify({needle,includeCaption}));
+    }
+  }
+  console.log('✓ Plain and mixed pages preserve search boundaries, Unicode, captions and 53-bit positions');
+}

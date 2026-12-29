@@ -19125,9 +19125,9 @@ function pa(e, A, t, i, generation) {
   if (!generation) ywNL.et1(e, n, pa, ea);
   return n;
 }
-function ta(e, A, t, i, beforeId, backlog = false) {
+function ta(e, A, t, i, beforeId, backlog = false, seekId) {
   const metrics = globalThis.WarmthFluid, start = metrics && performance.now();
-  try { return ywMessagePage(e, A, t, i, beforeId, backlog); }
+  try { return ywMessagePage(e, A, t, i, beforeId, backlog, seekId); }
   finally { metrics?.note("db", performance.now()-start); }
 }
 // 相簿收圖用：從新到舊，每次最多看 4000 則訊息、回 80 則有圖的。rowid 只在這一輪翻頁用，不存起來。
@@ -19143,18 +19143,25 @@ function ywAlbumPictures(db, { what, since, before, now }) {
   const more = low > 1 && (!since || !!db.get("SELECT 1 FROM messages WHERE rowid < ? AND created_at >= ? LIMIT 1", low, since));
   return { now, next: rows.length === size ? Number(rows[size - 1].pos) : more ? low : 0, items: rows.map(ea).filter((m) => !m.meta.recalled) };
 }
-function ywMessagePage(e, A, t, i, beforeId, backlog) {
+function ywMessagePage(e, A, t, i, beforeId, backlog, seekId) {
   // 同毫秒按 SQLite 插入順序翻頁。只接受本對話且時間一致的錨點。
   const anchor = beforeId && e.get("SELECT rowid AS pos FROM messages WHERE id=? AND conversation_id=? AND created_at=?", beforeId, A, t);
   // Apply the story view before LIMIT. A page containing only hidden
   // operations must not make the story appear to end.
   const view = backlog ? " AND m.kind NOT IN ('thinking','tool')" : "";
   const cursor = anchor ? "(m.created_at, m.rowid) < (?, ?)" : "m.created_at < ?";
-  const args = anchor ? [A,t,anchor.pos,i] : [A,t ?? Number.MAX_SAFE_INTEGER,i];
-  return e.all(`SELECT m.* FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
+  const bounds = anchor ? [A,t,anchor.pos] : [A,t ?? Number.MAX_SAFE_INTEGER];
+  const page = `FROM messages m LEFT JOIN turns t ON t.id = m.turn_id
      WHERE m.conversation_id = ? AND m.deleted_at IS NULL AND (m.turn_id IS NULL OR m.variant = t.active_variant)
        ${view} AND ${cursor}
-     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`, ...args).map(ea).reverse();
+     ORDER BY m.created_at DESC, m.rowid DESC LIMIT ?`;
+  // Long jumps used to transfer up to forty pages, even when the target
+  // was far older. Probe only IDs within the same visible page sequence.
+  // An empty response lets the caller open the original-message reader.
+  if (seekId && anchor && i===100 && !backlog &&
+      !e.get(`SELECT 1 AS found FROM (SELECT m.id ${page}) WHERE id=? LIMIT 1`,
+        ...bounds,4000,seekId)) return [];
+  return e.all(`SELECT m.* ${page}`,...bounds,i).map(ea).reverse();
 }
 async function tu(e, A) {
   e.bus.publish({ type: "toast", title: A.title, body: A.body, url: A.url, avatar: A.avatar ?? null }), e.push && await e.push.send(A).catch(() => {
@@ -45386,12 +45393,15 @@ async function ywSearchMessages(e, conversation, req, reader) {
      ORDER BY m.created_at DESC,m.rowid DESC LIMIT ?`, ...bindings, limit);
   if(reader)return rows.map(({sender,kind,createdAt,content,sub})=>({sender,kind,createdAt,
     text:content+(typeof sub==="string"&&sub ? `（${sub}）` : "")}));
+  const excerpt = req.query("preview")==="1" && window.WarmthSearch?.excerpt;
   const names = new Map();
+  // Full-text clients and the private reader above retain their original response.
   return rows.map(ea).map(m => {
     if (!names.has(m.sender)) names.set(m.sender,osA(e,m.sender));
     const text = filter || day ? ywQText(m) : m.content;
+    const body = text+(m.meta.sub ? `（${m.meta.sub}）` : "");
     return { id:m.id, ...(visibleOnly ? {conversationId:m.conversationId} : {}), sender:m.sender, senderName:names.get(m.sender), kind:m.kind,
-      text:text+(m.meta.sub ? `（${m.meta.sub}）` : ""), createdAt:m.createdAt };
+      ...(excerpt ? excerpt(body,needle) : {text:body}), createdAt:m.createdAt };
   });
 }
 function rsA(e) {
@@ -50704,7 +50714,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = c.req.query("before"), requested = Number(c.req.query("limit") ?? 50);
     // SQLite treats a negative LIMIT as unbounded.
     const limit = Number.isFinite(requested) ? Math.max(0, Math.min(100, Math.floor(requested))) : 50;
-    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, limit, c.req.query("beforeId"), c.req.query("view")==="story"));
+    return c.json(ta(A.db, c.req.param("id"), E ? Number(E) : null, limit, c.req.query("beforeId"), c.req.query("view")==="story", c.req.query("seekId")));
   }), i.post("/api/conversations/:id/messages", async (c) => {
     const E = await c.req.json();
     // images：一次傳好幾張照片、影片（最多 9 個），只觸發一次回覆

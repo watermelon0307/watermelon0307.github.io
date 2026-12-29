@@ -1049,7 +1049,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       try {
         let before=firstServer(list);
         for (let i=0;before && i<(max || 30);i++) {
-          const path='/api/conversations/'+encodeURIComponent(conv.id)+'/messages?limit=100'+cursor(before.ts,before.sid);
+          const path='/api/conversations/'+encodeURIComponent(conv.id)+'/messages?limit=100'+cursor(before.ts,before.sid)+
+            (!i && max===40 ? '&seekId='+encodeURIComponent(sid) : '');
           const rows=await W.api(path);
           if (!current() || !Array.isArray(rows) || !rows.length) return false;
           pages.push(rows);

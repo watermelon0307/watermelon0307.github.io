@@ -3,13 +3,14 @@
 // by rowid. Repeated tuple bounds alone can rescan an entire import.
 const PAGE = 384;
 class Cursor {
+  constructor(forward=false) { this.op=forward?'>':'<'; }
   bounds() {
     if (this.time == null) return ['', []];
     if (this.pos!=null && !this.tied)
-      return [' AND (m.created_at,m.rowid)<(?,?)',[this.time,this.pos]];
+      return [` AND (m.created_at,m.rowid)${this.op}(?,?)`,[this.time,this.pos]];
     return this.pos == null
-      ? [' AND m.created_at<?', [this.time]]
-      : [' AND m.created_at=? AND m.rowid<?', [this.time,this.pos]];
+      ? [` AND m.created_at${this.op}?`, [this.time]]
+      : [` AND m.created_at=? AND m.rowid${this.op}?`, [this.time,this.pos]];
   }
   advance(last) {
     if (last) {
@@ -53,8 +54,22 @@ class HistoryPages {
   constructor(db,conversation) {
     this.db=db;
     this.conversation=conversation;
-    this.cursor=new Cursor();
+    // Read the complete thread in forward index order. Imported histories
+    // generally have contiguous increasing rowids. Only the worker consumes
+    // these pages. The final SQL and the direct recent-page scan keep their
+    // original newest-first ordering.
+    this.cursor=new Cursor(true);
     this.more=true;
+    // A dense single-room import can be read in bounded rowid ranges,
+    // with no sort or lookup per row. Never walk a large sparse archive.
+    const span=db.get('SELECT (SELECT min(rowid) FROM messages) AS lo,(SELECT max(rowid) FROM messages) AS hi');
+    if (span && Number.isSafeInteger(span.lo) && Number.isSafeInteger(span.hi)) {
+      const size=span.hi-span.lo+1;
+      if (size>=4096 && size<=153600 && db.get(
+        'SELECT 1 AS dense FROM messages WHERE conversation_id=? LIMIT 1 OFFSET ?',
+        conversation,Math.floor(size*.8)
+      )) this.span={lo:span.lo,hi:span.hi};
+    }
   }
   release() {
     const stmt=this.stmt;
@@ -77,13 +92,11 @@ class HistoryPages {
   }
   next() {
     const {cursor}=this, size=512;
-    const [range,args]=cursor.bounds();
+
     // Keep ordered IDs separate. Plain rows need no JSON stringification.
     // 0xff cannot be a byte in valid UTF-8, even inside a control sequence.
     // D = skip, L = recheck in SQL. Neither carries any message text.
-    const page=this.read(`SELECT count(*) AS n, min(ts) AS ts, json_group_array(pos) AS ids,
-      CAST(group_concat(entry,x'ff') AS BLOB) AS packed FROM (
-        SELECT m.rowid AS pos,m.created_at AS ts,CASE
+    const record=`CASE
           WHEN m.deleted_at IS NOT NULL OR
             (m.turn_id IS NOT NULL AND m.variant IS NOT (
               SELECT active_variant FROM turns WHERE id=m.turn_id
@@ -98,10 +111,25 @@ class HistoryPages {
           ELSE json_array(m.content,
             CAST(COALESCE(json_extract(m.meta,'$.sub'),'') AS TEXT),
             CAST(COALESCE(json_extract(m.meta,'$.caption'),'') AS TEXT))
-          END AS entry
+          END`;
+    if (this.span) {
+      const {lo,hi}=this.span;
+      const end=Math.min(lo+size-1,hi);
+      const page=this.read(`SELECT count(*) AS n,json_group_array(m.rowid) AS ids,
+        CAST(group_concat(${record},x'ff') AS BLOB) AS packed
+        FROM messages m NOT INDEXED
+        WHERE m.conversation_id=? AND m.rowid BETWEEN ? AND ?`,[this.conversation,lo,end]);
+      this.span.lo=end+1;
+      this.more=end<hi;
+      return page;
+    }
+    const [range,args]=cursor.bounds();
+    const page=this.read(`SELECT count(*) AS n, max(ts) AS ts, json_group_array(pos) AS ids,
+      CAST(group_concat(entry,x'ff') AS BLOB) AS packed FROM (
+        SELECT m.rowid AS pos,m.created_at AS ts,${record} AS entry
         FROM messages m
         WHERE m.conversation_id=?${range}
-        ORDER BY m.created_at DESC,m.rowid DESC LIMIT ${size}
+        ORDER BY m.created_at ASC,m.rowid ASC LIMIT ${size}
       )`,[this.conversation,...args]);
     const {n,ts,ids}=page;
     if (n===size) {
@@ -196,8 +224,8 @@ class ThreadIndex {
     });
   }
   async build(db) {
-    const pages=new HistoryPages(db,this.conversation);
     const started=performance.now(), inflight=[];
+    const pages=new HistoryPages(db,this.conversation);
     let buffers=[], keys=[], bytes=0;
     let count=0,since=started;
     const consume=async()=>{

@@ -267,5 +267,187 @@ export async function verifySearchDrawer(p,frame,cid) {
   },cid);
   assert.deepEqual(limits,{small:true,cancelled:true,included:true,common:true,short:true});
   console.log('搜尋面板 · 低耗電、閒置中斷、原文定位與長文覆核',count,match.ms,limits);
+  await verifySnippet(p,frame,cid);
+  await compareOrder(p,cid);
   return {count,ms:match.ms};
+}
+
+// An import's rowids need not agree with its message dates. Exercise a
+// second, sparse room after the large dense one. Multiple complete pages
+// share a time, with older and newer dates on either side of those ties.
+async function compareOrder(p,primary) {
+  const result=await p.evaluate(async primary=>{
+    const db=YWVecMemApp.db, peer='room_18', tag='跨頁定位';
+    const ids=async (room,indexed) => {
+      const response=await fetch('/api/conversations/'+encodeURIComponent(room)+'/search?'+new URLSearchParams({q:tag,indexed}));
+      if(!response.ok) throw Error('search '+response.status);
+      return (await response.json()).map(x=>x.id);
+    };
+    db.tx(()=>{
+      db.run(`WITH RECURSIVE seq(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM seq WHERE i<6144)
+        INSERT INTO messages(id,conversation_id,sender,kind,content,created_at,variant,meta,deleted_at)
+        SELECT 'review_'||i,?, 'user','text',CASE WHEN i%347=0 THEN ?||i ELSE '普通文字' END,
+          CASE WHEN i%5=1 THEN 20000-i ELSE 10000+(i%2) END,0,
+          CASE WHEN i=347 THEN '{"recalled":true}' ELSE '{}' END,
+          CASE WHEN i=694 THEN 50000 ELSE NULL END
+        FROM seq`,peer,tag);
+      db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,created_at) VALUES('review_private',?,'user','text',?,10000)",primary,tag);
+    });
+    const reference=await ids(peer,0), actual=await ids(peer,1);
+    if (!await db.raw.chatIndex?.ready || db.raw.chatIndex.conversation!==peer)
+      throw Error('sparse room did not finish indexing');
+    const home=await ids(primary,1);
+    if(!await db.raw.chatIndex?.ready || db.raw.chatIndex.conversation!==primary)
+      throw Error('large room did not finish indexing');
+    db.raw.chatIndex.close();
+    return {reference,actual,home};
+  },primary);
+  assert.ok(result.reference.length>=10);
+  assert.deepEqual(result.actual,result.reference);
+  assert.ok(!result.actual.some(id=>['review_347','review_694','review_private'].includes(id)));
+  assert.deepEqual(result.home,['review_private']);
+  console.log('✓ 倒序日期與大量同時刻訊息，換聊天室後索引結果及順序仍與直接查詢一致');
+}
+
+// A long hit must travel to the drawer as a small, match-centred excerpt.
+// The full reader remains available and crossing its 40-page horizon must
+// not inflate the mounted transcript or transfer thousands of other rows.
+async function verifySnippet(p,frame,cid) {
+  const original=await p.evaluate(async id=>{
+    const q='超出長度的結尾',db=YWVecMemApp.db;
+    const full=await __find(q), mini=await __find(q,{preview:1});
+    if(full.length!==1 || mini.length!==1 || full[0].id!=='perf_46' ||
+       mini[0].id!==full[0].id || full[0].clip!==undefined || !full[0].text.startsWith('長篇開頭') ||
+       !full[0].text.endsWith(q) || !mini[0].text.includes(q) || mini[0].clip!==1)
+      throw Error('unexpected source or excerpt');
+    const anchor=db.get('SELECT created_at AS t FROM messages WHERE id=?','perf_9000');
+    const base='/api/conversations/'+encodeURIComponent(id)+'/messages?limit=100&before='+anchor.t+'&beforeId=perf_9000';
+    const seek=async extra=>{
+      const res=await fetch(base+extra);
+      if(!res.ok) throw Error('seek failed');
+      return (await res.json()).map(row=>row.id);
+    };
+    const adjacent=await seek('');
+    if(adjacent.length!==100 || (await seek('&seekId=perf_5000')).join()!==adjacent.join() ||
+       (await seek('&seekId=perf_4999')).length || (await seek('&seekId=outside')).length)
+      throw Error('incorrect page horizon');
+    const bytes=a=>new TextEncoder().encode(JSON.stringify(a)).length;
+    return {full:bytes(full),mini:bytes(mini),length:full[0].text.length};
+  },cid);
+  assert.ok(original.full>50000 && original.mini<800);
+  const result=await frame.evaluate(async()=>{
+    const inst=WOS.instance(), panel=()=>inst.__xmApi.sheet();
+    const before=inst.state.threads[inst.state.who].length;
+    const api=WOS.api;
+    let pages=0,probes=0,lookups=0,done,dom;
+    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    try{
+      WOS.api=async function(path,...args){
+        const text=String(path);
+        if(text.includes('messages?limit=100')){
+          pages++;
+          if(text.includes('&seekId=perf_46'))probes++;
+        }
+        const data=await api.call(this,path,...args);
+        if(text.includes('/search?') && text.includes('preview=1')){lookups++;done=performance.now();}
+        return data;
+      };
+      inst.__findInChat();
+      const sheet=panel(), start=performance.now();
+      sheet.querySelector('[data-in="q"]').value='超出長度的結尾';
+      const observer=new MutationObserver(()=>{
+        if(sheet.querySelector('[data-xm="hit"]'))dom??=performance.now();
+      });
+      observer.observe(sheet.querySelector('.xm-results'),{childList:true});
+      try{
+        sheet.querySelector('[data-xm="go"]').click();
+        while(!dom && performance.now()-start<6000)await next();
+      } finally {observer.disconnect();}
+      const hit=sheet.querySelector('[data-xm="hit"]');
+      const mark=hit?.querySelector('mark')?.textContent==='超出長度的結尾';
+      const size=hit?.querySelector('p')?.textContent.length;
+      if(!hit||!dom||!done)throw Error('no excerpt painted');
+      const click=performance.now();
+      hit.click();
+      let body;
+      do {await next();body=panel()?.querySelector('.xo-long')?.textContent;}
+      while(!body && performance.now()-click<7000);
+      if(!body?.startsWith('長篇開頭') || !body.endsWith('超出長度的結尾')) throw Error('original unavailable');
+      const elapsed=Math.round(performance.now()-click);
+      const after=inst.state.threads[inst.state.who].length;
+      panel().querySelector('[data-xm="close"]').click();
+      return {lookups,pages,probes,mark,size,complete:body.length,stable:before===after,
+        responseMs:Math.round(done-start),domMs:Math.round(dom-start),
+        frameMs:Math.round(click-start),readerMs:elapsed};
+    } finally {WOS.api=api;}
+  });
+  assert.equal(result.lookups,1);
+  assert.equal(result.pages,1);
+  assert.equal(result.probes,1);
+  assert.ok(result.mark && result.size<140 && result.stable);
+  assert.equal(result.complete,original.length);
+  const check=await frame.evaluate(async()=>{
+    const inst=WOS.instance(), X=inst.__xmApi, api=WOS.api, copy=X.copyText;
+    const original=inst.state.replyTo;
+    const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    async function waitFor(test) {
+      const time=performance.now();
+      while(!test()) {
+        if(performance.now()-time>8000)throw Error('search action interrupted');
+        await next();
+      }
+    }
+    const choose=async()=>{
+      inst.__findInChat();
+      const el=X.sheet(), hit=()=>el.querySelector('[data-xm="hit"]');
+      el.querySelector('[data-in="q"]').value='超出長度的結尾';
+      el.querySelector('[data-xm="go"]').click();
+      await waitFor(hit);
+      hit().click();
+    };
+    let release,ready=false,settled=false,reads=0,copied='';
+    const hold=new Promise(r=>{release=r;});
+    try{
+      // Delay the real query, then let the user open and dismiss a second
+      // panel before the original response arrives.
+      WOS.api=async function(path,...args){
+        const data=await api.call(this,path,...args);
+        if(String(path).includes('&seekId=perf_46')){
+          ready=true;
+          await hold;
+          settled=true;
+        }
+        if(String(path).endsWith('/messages/perf_46'))reads++;
+        return data;
+      };
+      await choose();
+      await waitFor(()=>ready);
+      inst.__findInChat();
+      X.closeSheet();
+      release();
+      await waitFor(()=>settled);
+      await next();
+      if(X.sheet()||reads)throw Error('closed panel reopened');
+      WOS.api=api;
+      // Inspect the exact payload at the clipboard boundary. No browser
+      // permissions or personal clipboard contents are required.
+      X.copyText=text=>{copied=text;};
+      await choose();
+      await waitFor(()=>X.sheet()?.querySelector('.xo-long'));
+      X.sheet().querySelector('[data-xm="cp"]').click();
+      if(X.sheet()||!copied.endsWith('超出長度的結尾'))throw Error('copy did not receive the full text');
+      await choose();
+      await waitFor(()=>X.sheet()?.querySelector('.xo-long'));
+      X.sheet().querySelector('[data-xm="q"]').click();
+      const reply=inst.state.replyTo;
+      return {copied:copied.length,reply:reply?.sid,complete:reply?.full===copied,closed:!X.sheet()};
+    }finally{
+      release();
+      WOS.api=api;
+      X.copyText=copy;
+      inst.setState({replyTo:original});
+    }
+  });
+  assert.deepEqual(check,{copied:original.length,reply:'perf_46',complete:true,closed:true});
+  console.log('✓ Long search and original',JSON.stringify({original,result}));
 }
