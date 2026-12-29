@@ -47,7 +47,8 @@ export function fixture() {
   try {
     const migration =
       read('../../supabase/migrations/20270314_warmth_social.sql') +
-      read('../../supabase/migrations/20270315_warmth_social_feed.sql');
+      read('../../supabase/migrations/20270315_warmth_social_feed.sql') +
+      read('../../supabase/migrations/20270316_warmth_echo.sql');
     run(
       read('../link-test/stub-auth.sql') +
         read('../../supabase/migrations/20270104_warmth_link.sql') +
