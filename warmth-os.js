@@ -3966,10 +3966,11 @@
   function appReady() {
     if (document.querySelector(".cy-boot, .ui-boot, .yid-gate") || !document.getElementById("root")?.children.length || !window.EventSource) return false;
     // The engine can paint before YowenID restores the session or redirects
-    // to /intro/. Wait for that decision before consuming the friends shortcut
-    // or opening a demo in a window that should belong to an account.
-    if (location.search && window.YowenID?.session && launchTarget(CALL_RE.test(location.hash)).destination === "Social.html") {
-      return !!window.YowenID.session()?.id;
+    // to /intro/. Do not consume a shortcut or open a guest planner
+    // in a window that should belong to an account.
+    if (location.search && window.YowenID?.session) {
+      const target = launchTarget(CALL_RE.test(location.hash)).destination;
+      if (target === "Social.html" || target === "Bluu.html#travel") return !!window.YowenID.session()?.id;
     }
     return true;
   }
@@ -4025,7 +4026,10 @@
     const callHash = CALL_RE.test(location.hash) ? location.hash : "";
     if (!callHash) legacyHome();
     const { entry, social, destination } = launchTarget(!!callHash);
-    try { sessionStorage.removeItem("warmth.intro.social.until"); } catch { /* storage unavailable */ }
+    try {
+      sessionStorage.removeItem("warmth.intro.social.until");
+      sessionStorage.removeItem("warmth.intro.bluu.plan");
+    } catch { /* storage unavailable */ }
     if (destination) {
       entry.searchParams.delete("bluu");
       if (social) entry.searchParams.delete("social");

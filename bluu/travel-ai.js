@@ -200,15 +200,47 @@
  const host=()=>window.BluuShell?.tripAI;
  const ready=()=>!!(host()||AI.ok);
  const same=(a,b)=>!!a&&!!b&&['provider','model','mode','bound','char','honoured'].every(k=>a[k]===b[k]);
- function explain(e){
-  const code=e?.planCode||e?.data?.why||e?.code,status=Number(e?.data?.status||e?.status);
-  const msg={stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定餘溫 AI',empty:'沒有合適時段，請調整需求',format:'行程格式不完整，請再試一次',limit:'請縮短需求或減少天數',timeout:'模型回覆逾時，請稍後再試',route_changed:'模型已更換，請重新確認',offline:'目前離線，請檢查網路',net:'連不上模型，請查看 AI 設定',refusal:'模型未接受，請調整需求',stopped:'已停止，原行程不變',not_granted:'請先開啟 AI 權限',quota:'額度不足，請查看 AI 設定',rate_limited:'請稍後再試',content:'請選擇適合全家的活動'};
-  if(msg[code])return msg[code];
-  if([401,403].includes(status))return '授權失敗，請查看 AI 設定';
-  if(status===402||/額度|虹幣|quota|credit|balance/i.test(e?.data?.error||''))return msg.quota;
-  if(status===429)return '請求過多，請稍後再試';
-  return navigator.onLine===false?msg.offline:'AI 連線失敗，請再試一次'
+ // The shell wraps upstream HTTP errors in a 502. Prefer its inner status.
+ // Never render the raw service error. It may echo a prompt or a credential.
+ function reason(e,official=false){
+  if(e?.planCode)return e.planCode;
+  const code=e?.data?.why||e?.code,body=String(e?.data?.error||'');
+  const status=Number(e?.data?.status??e?.status);
+  if(code==='route_changed')return code;
+  if(/billing_unknown|charge_conflict|unconfirmed|扣款.*待確認|尚未確認傳送/i.test(body))return 'pending';
+  if(status===401)return official?'login':'auth';
+  if(status===403)return /consent|取消傳送/i.test(body)?'stopped':'auth';
+  if(status===402||/額度|虹幣用完|insufficient_quota|credits? exhausted|insufficient.balance/i.test(body))return 'quota';
+  if(status===429)return 'rate_limited';
+  if(status===408||status===504)return 'timeout';
+  if([413,422,400].includes(status)&&/max.?tokens|context.length|token.limit|too (?:many|long)|上限|太長/i.test(body))return 'limit';
+  if([400,404,405,422].includes(status)||/回應是網頁/.test(body))return official?'service':'provider_config';
+  if(code==='empty')return 'no_reply';
+  if(code==='provider'&&status!==503)return 'provider';
+  if(status>=500)return official?'service':'upstream';
+  if(navigator.onLine===false)return 'offline';
+  if(e?.name==='TypeError'&&/fetch|network|load failed/i.test(e.message))return 'net';
+  return code
  }
+ const problems={
+  stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定可用模型，請查看 AI 設定',
+  unavailable:'預設模型無法使用，請查看 AI 設定',
+  login:'請登入餘溫，再連接官方模型',link:'尚未設定模型，可連接餘溫',
+  save_model:'模型未儲存，請檢查 AI 設定',lookup_timeout:'讀取模型逾時，請重新檢查',
+  service:'餘溫服務暫時無法使用',upstream:'模型服務暫時無法使用',
+  provider_config:'請檢查服務網址和模型名稱',provider:'模型回覆異常，請檢查服務',
+  access_check:'未能核對模型權限，請重新檢查',
+  auth:'授權失敗，請查看 AI 設定',pending:'傳送狀態未明，請先核對用量',
+  empty:'沒有合適時段，請調整需求',no_reply:'模型沒有回覆，可換個模型',
+  format:'行程格式不完整，請再試一次',limit:'請縮短需求或減少天數',
+  length:'模型回覆過長，請縮短需求',think:'模型只回傳思考，請調低推理',
+  timeout:'模型回覆逾時，請稍後再試',route_changed:'模型已更換，請重新確認',
+  offline:'目前離線，連線後會重新檢查',net:'連不上模型，請查看 AI 設定',
+  refusal:'模型未接受，請調整需求',filter:'模型未接受，請調整需求',
+  stopped:'已停止，原行程不變',not_granted:'請先開啟 AI 權限',
+  quota:'額度不足，請查看 AI 設定',rate_limited:'請求過多，請稍後再試',
+  content:'請選擇適合全家的活動'
+ };
  function specifiedDay(p,text){
   const s=text.normalize('NFKC');
   const matches=Array.from(s.matchAll(/(?:第\s*(\d{1,3}|[一二兩三四五六七八九十]{1,3})\s*[天日]|day\s*(\d{1,3}))/gi));
@@ -228,7 +260,122 @@
   return choices
  }
  const osUrl=()=>window.BluuShell?new URL('../?bluu=travel',location.href).href:'https://watermelon0307.github.io/?bluu=travel';
- const goOnline=()=>h`<a class="btn wide" target="_blank" rel="noopener noreferrer" href="${osUrl()}">${ic('spark')}在餘溫開啟</a>`;
+ // Drafts may originate in another tab or a local file. Allow only the
+ // fields displayed next to the button, in both directions. No free text
+ // request, ID, booking, budget, note or account can cross this channel.
+ function basics(p){
+  const data={};
+  if(!p||typeof p!=='object')return data;
+  const dest=T.str(p.dest,280);
+  if(dest&&!/[\p{C}<>]/u.test(dest))data.dest=dest;
+  if(T.date(p.start))data.start=p.start;
+  if(data.start&&T.date(p.end)&&T.diff(data.start,p.end)>=0&&T.diff(data.start,p.end)<730)data.end=p.end;
+  if(!data.end&&Number.isInteger(p.draftDays)&&p.draftDays>0&&p.draftDays<=730)data.draftDays=p.draftDays;
+  if(Number.isInteger(p.size)&&p.size>0&&p.size<=60)data.size=p.size;
+  if(Array.isArray(p.tags))data.tags=T.interests.filter(k=>p.tags.includes(k));
+  return data
+ }
+ function sharedFields(p){
+  return basics({...p,dest:p?.cities?.map(c=>c.name).join('、')||p?.dest})
+ }
+ function goOnline(p){
+  const data=sharedFields(p);
+  const details=[data.dest,data.start,data.end?'至 '+data.end:data.draftDays?data.draftDays+' 天':'',
+    data.size?data.size+' 人':'',data.tags?.join('、')].filter(Boolean);
+  const carry=details.length&&window.MessageChannel&&window.crypto?.getRandomValues;
+  return h`<div class="trAiHandoff">
+    ${carry?h`<div class="trPaper">${details.join(' · ')}</div>
+     ${quiet('只帶上方資料，原手帳不變')}
+     ${btn('trAiContinue','帶入餘溫接續規劃','wide','spark')}
+     <small role="status" class="trCarryStatus"></small>`:''}
+    <a class="btn wide ${carry?'s sm':''}" target="_blank" rel="noopener noreferrer" href="${osUrl()+'&bluuPlan=new'}">${carry?'開啟空白表單':h`${ic('spark')}開啟餘溫 AI 規劃`}</a>
+  </div>`
+ }
+
+ // The receiver lives on the trusted WARMTH origin. The URL carries
+ // only a random rendezvous ID. Wait for the new tab to acknowledge
+ // over its own MessagePort before transferring any selected fields.
+ const offerType='bluu:planner:v1';
+ let cancelOffer;
+ ACTS.trAiContinue=button=>{
+  const o=Sheet.top(),data=o?.planStart;
+  if(!data||ready()||!button?.isConnected)return;
+  const link=new URL(osUrl()),status=button.parentElement.querySelector('.trCarryStatus');
+  const key=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');
+  link.searchParams.set('bluuPlan',key);
+  cancelOffer?.();
+  let peer,port,timer;
+  try{
+   peer=window.open('about:blank','_blank');
+   if(!peer)throw Error();
+   peer.opener=null;
+   peer.location.replace(link.href)
+  }catch{
+   try{peer?.close()}catch{}
+   status.textContent='請允許新視窗，或開空白表單';return
+  }
+  const until=Date.now()+60000;
+  function finish(note=''){
+   clearTimeout(timer);port?.close();
+   removeEventListener('pagehide',stop);
+   cancelOffer=null;button.disabled=false;status.textContent=note
+  }
+  function stop(){finish()}
+  function active(){
+   return !peer.closed&&Date.now()<until&&o===Sheet.top()&&!o.closed&&cancelOffer===stop&&
+     (!window.YWIdn?.isCurrent||window.YWIdn.isCurrent())
+  }
+  function offer(){
+   if(!active())return finish('未能帶入，可再試一次');
+   port?.close();
+   const channel=new MessageChannel();
+   port=channel.port1;
+   port.onmessage=e=>{
+    if(e.target!==port||e.data!==key||!active())return;
+    port.postMessage(data);
+    finish('已帶入，請在餘溫核對')
+   };
+   try{peer.postMessage({type:offerType,key},link.origin,[channel.port2])}catch{}
+   timer=setTimeout(offer,900)
+  }
+  cancelOffer=stop;button.disabled=true;status.textContent='正在開啟餘溫…';
+  addEventListener('pagehide',stop,{once:true});
+  // The new tab initially has an opaque URL. Let its navigation start.
+  timer=setTimeout(offer,450)
+ };
+ J.resumePlanner=field=>{
+  const hst=host(),key=hst?.takePlanner?.();
+  if(!key)return;
+  const visit=UI.visit;
+  const clear=()=>UI.visit===visit&&UI.tab==='travel'&&!UI.sub&&!Sheet.top()&&
+    hst.current()&&!window.BluuShell.covered&&BluuApps.allowed('tripAI')&&!field.value;
+  const launch=data=>{if(clear())J.launch({...basics(data),mode:'online'})};
+  if(key==='new'){queueMicrotask(()=>launch());return}
+  let timer,port;
+  function close(){
+   clearTimeout(timer);port?.close();
+   top.removeEventListener('message',receive);
+   removeEventListener('pagehide',close);
+   removeEventListener('bluu:covered',close)
+  }
+  function receive(e){
+   if(!e.isTrusted||e.data?.type!==offerType||e.data.key!==key||!e.ports?.length||!clear())return;
+   port?.close();
+   port=e.ports[0];
+   port.onmessage=m=>{
+    if(m.target!==port)return;
+    close();launch(m.data)
+   };
+   port.postMessage(key)
+  }
+  top.addEventListener('message',receive);
+  addEventListener('pagehide',close,{once:true});
+  addEventListener('bluu:covered',close,{once:true});
+  timer=setTimeout(()=>{
+   close();
+   if(clear()){launch();toast('未收到資料，可在此填寫')}
+  },8000)
+ };
  function payload(p,days,user,budget,places){
   const s=offer(p);
   return {cities:[...new Set(days.map(x=>x.city))],pace:s.pace,themes:s.themes,transport:s.transport,days,
@@ -236,13 +383,23 @@
    ...(places?.length?{alreadyPlanned:places}:{}),...(user?{request:user}:{})}
  }
  function consent(p,next,opt={}){
-  const existing=!!opt.existing,hst=host(),choices=scope(p,existing,opt.date);
+  const existing=!!opt.existing,hst=host();
+  if(!ready())return offerSetup(p,existing?'stored':'draft',()=>next(p));
+  const choices=scope(p,existing,opt.date);
   // Text brought in from a conversation is a private suggestion, separate
   // from the city, date and budget controls. Only the reviewed version may
   // be included. The preview, batching key and dispatch all use this rule.
   const imported=T.str(opt.text,360);
   const requestText=f=>imported&&!f.elements.shareRequest?.checked?'':T.str(f.elements.request.value,360);
-  let model=null,lookup=null,run=null,message='',busyText='',needsRefresh=false,resume=null;
+  let model=null,lookup=null,run=null,message='',issue='',busyText='',needsRefresh=false,resume=null;
+  let unwatch;
+  function describe(code,multiple=false){
+   issue=code;
+   message=Object.hasOwn(problems,code)?problems[code]:'本次未完成，請重新檢查';
+   if(multiple&&['timeout','limit','length','format','think'].includes(code)){
+    message=({timeout:'模型逾時',limit:'模型容量不足',length:'回覆過長',format:'行程格式不完整',think:'模型只回傳思考'})[code]+'，可改用逐天送出'
+   }
+  }
   const alive=o=>!o.closed&&o===Sheet.top();
   const dates=f=>(choices.find(x=>x[0]===f.elements.range?.value)||choices[0])[2];
   const calendar=new Map(),options=new Map();
@@ -289,29 +446,34 @@
      <b>${lookup?'正在確認餘溫模型':mode==='own'||mode==='official'?[provider,id].filter(Boolean).join(' · ')||'餘溫預設模型':mode==='legacy'?'裝置提供的 AI':hst?'餘溫 AI':'請在餘溫內使用 AI'}</b>
      <small>${mode==='official'?'官方服務可能使用虹幣':mode==='own'?'自訂服務依供應商計費':mode==='legacy'?'依裝置服務計費':hst?'沿用你的預設模型':'僅在確認後送出'}</small>
      </span>${hst&&!run?btn('trAiSetup','AI 設定','s sm'):''}</div>
-     ${!ready()?goOnline():''}
-     ${hst&&!can&&!lookup?btn('trAiRefresh','重新檢查','s sm','rewind'):''}`);
+     ${!ready()?goOnline(p):''}
+     ${hst&&!can&&!lookup?h`<div class="trAiRecovery">
+       ${issue==='login'&&hst.account?btn('trAiAccount','帳號與安全','sm'):''}
+       ${issue==='link'&&hst.planningRoute?btn('trAiConnect','連接餘溫模型','sm','spark'):''}
+       ${btn('trAiRefresh','重新檢查','s sm','rewind')}</div>`:''}`);
    f.querySelector('.trAiStatus').textContent=busyText||message;
    f.querySelector('fieldset').disabled=!!run;
    if(!run)summary(f);
    if(run||message)f.closest('.body').scrollTop=0;
   }
-  async function refresh(f,o){
+  async function refresh(f,o,connect=false){
    if(run||lookup||!alive(o))return;
    if(!hst){
     model=AI.ok?{mode:'legacy'}:null;
     paint(f,o);return
    }
    const request=lookup=new AbortController();
-   model=null;message='';paint(f,o);
-   const timer=setTimeout(()=>request.abort(),11000);
+   model=null;issue=message='';paint(f,o);
+   // Shell status and access checks can take 12 and 15 seconds respectively.
+   const timer=setTimeout(()=>request.abort(),16000);
    try{
     if(!hst.current())throw fault('stale');
-    const route=await AI.until(request.signal,()=>hst.route(request.signal));
+    const route=await AI.until(request.signal,()=>hst.planningRoute?
+      hst.planningRoute(request.signal,connect):hst.route(request.signal));
     if(!hst.current())throw fault('stale');
     if(!['own','official'].includes(route?.mode))throw fault('demo');
     model=route
-   }catch(e){message=explain(e)}
+   }catch(e){describe(request.signal.aborted?'lookup_timeout':reason(e))}
    finally{clearTimeout(timer);if(lookup===request){lookup=null;paint(f,o)}}
   }
   function summary(f){
@@ -339,9 +501,18 @@
     if(button.textContent!==label)button.textContent=label
    }
   }
+  function modelReady(){
+   // Only retry a read. A selected service never switches behind the
+   // visitor's back and no event can replay a generation request.
+   if(model||lookup||run||!alive(dlg)||!hst||window.BluuShell?.covered||
+      !['login','offline','link','service','demo','net','lookup_timeout','access_check','unavailable'].includes(issue))return;
+   const f=document.getElementById(dlg.id);
+   if(f)refresh(f,dlg)
+  }
   function onReturn(){
    const o=Sheet.top();
    if(needsRefresh&&o===dlg){needsRefresh=false;refresh(document.getElementById(o.id),o)}
+   else modelReady()
   }
   function stop(){if(run){run.user=true;run.abort()}}
   const privateSource=Sheet.st.some(o=>o.protected);
@@ -363,10 +534,12 @@
    button:'確認送出',icon:'spark',protected:!!imported||privateSource,
    extra:()=>h`${btn('trAiCancel','停止','s')}${!existing?btn('trLocalDraft','改用本機','s'):btn('close','返回','s')}`,
    after(f,o){
+    if(!hst)o.planStart=sharedFields(p);
     o.keepDraft=true;
     o.local=()=>{if(!run&&!existing)next(p)};
-    o.planSettings=()=>{
+    o.planSettings=(account=false)=>{
      if(run||!hst)return;
+     lookup?.abort();
      needsRefresh=true;
      // A protected question is cleared on backgrounding. Come back to a
      // fresh consent sheet, never restoring its text or transmitting it.
@@ -386,9 +559,10 @@
        toast('已隱藏上次提問，請重新填寫')
       },{once:true})
      }
-     hst.settings()
+     if(account&&hst.account)hst.account();
+     else hst.settings()
     };
-    o.planRefresh=()=>refresh(f,o);o.planStop=stop;
+    o.planRefresh=(connect=false)=>refresh(f,o,connect&&issue==='link');o.planStop=stop;
     // Text changes are already handled by input. Rebuilding the footer
     // during textarea blur can cancel the following click on WebKit.
     f.onchange=e=>{if(e.target!==f.elements.request)summary(f)};
@@ -396,8 +570,10 @@
     summary(f);
     if(!model||needsRefresh){needsRefresh=false;refresh(f,o)}else paint(f,o)
    },
-   onClose(){removeEventListener('bluu:visible',onReturn);removeEventListener('pagehide',stop);lookup?.abort();stop()}
+   onClose(){unwatch?.();removeEventListener('online',modelReady);removeEventListener('bluu:visible',onReturn);removeEventListener('pagehide',stop);lookup?.abort();stop()}
   });
+  unwatch=hst?.onModelReady?.(modelReady);
+  addEventListener('online',modelReady);
   addEventListener('bluu:visible',onReturn);addEventListener('pagehide',stop);
 
 
@@ -407,7 +583,7 @@
    if(run||lookup||!alive(o)||!model||!ready())return;
    const r=model,{key,selected,text,parts}=prepare(f);
    if(!parts.length)return;
-   if(text&&/酒吧|賭博|賭場|赌场|夜店|品酒|買酒|購酒|菸草|電子[煙菸]/.test(text)){message=explain(fault('content'));paint(f,o);return}
+   if(text&&/酒吧|賭博|賭場|赌场|夜店|品酒|買酒|購酒|菸草|電子[煙菸]/.test(text)){describe('content');paint(f,o);return}
    if(!resume||resume.key!==key)resume={key,blocks:[]};
    const controller=run=new AbortController(),{signal}=controller;
    function check(){
@@ -419,15 +595,19 @@
     check();
     for(let i=0;i<parts.length;i++){
      busyText='布嚕正在安排行程'+(parts.length>1?' · '+(i+1)+' / '+parts.length:'…');
-     message='';paint(f,o);
-     const {days,prompt}=parts[i],maxTokens=Math.min(6000,1300+760*days.length);
+     message=issue='';paint(f,o);
+     if(r.mode==='official'&&navigator.onLine===false)throw fault('offline');
+     const {days,prompt}=parts[i];
+     // Avoid exceeding common per-response limits for one-day requests.
+     const ceiling=days.length===1?2048:r.mode==='own'?4096:6000;
+     const maxTokens=Math.min(ceiling,1300+760*days.length);
      if(prompt.length>16500)throw fault('limit');
      timer=setTimeout(()=>controller.abort(),188000);
      const request=async()=>{
       if(!hst)return AI.json(rules+'\n'+prompt,{maxTokens,signal});
       const result=await hst.send(r,system,prompt,maxTokens,signal);
       if(!same(r,result?.route))throw fault('route_changed');
-      if(result.truncated)throw fault('format');
+      if(result.truncated)throw fault('length');
       return extract(result.text,days)
      };
      let data;
@@ -445,11 +625,9 @@
    }catch(e){
     if(!alive(o))return;
     const problem=signal.aborted?fault(controller.user?'stopped':'timeout'):e;
-    const changed=(e?.data?.why||e?.planCode)==='route_changed';
-    if(changed){resume=null;model=null}
-    message=explain(problem);
-    if((problem.planCode||problem?.data?.why)==='timeout'&&parts.some(x=>x.days.length>1))message='模型逾時，可改用逐天送出';
-    if(e?.planCode==='stale'){resume=null;model=null}
+    describe(reason(problem,r.mode==='official'),parts.some(x=>x.days.length>1));
+    if(['stale','route_changed'].includes(issue))resume=null;
+    if(hst&&['stale','route_changed','login','offline'].includes(issue))model=null
    }finally{
     clearTimeout(timer);
     if(run===controller){run=null;busyText='';paint(f,o)}
@@ -459,6 +637,8 @@
  }
  ACTS.trAiRefresh=()=>Sheet.top()?.planRefresh?.();
  ACTS.trAiSetup=()=>Sheet.top()?.planSettings?.();
+ ACTS.trAiConnect=()=>Sheet.top()?.planRefresh?.(true);
+ ACTS.trAiAccount=()=>Sheet.top()?.planSettings?.(true);
  ACTS.trAiCancel=()=>Sheet.top()?.planStop?.();
  ACTS.trLocalDraft=()=>Sheet.top()?.local?.();
  // Interpret only the message attached to the tapped card. Dates are civil
@@ -564,9 +744,15 @@
   const m=Ask.log[index],q=Ask.log[index-1];
   requestPlan(m?.b&&q&&!q.b&&intent(q.t)?q.t:'')
  };
- function offerSetup(pref){
-  Sheet.open({title:'AI 安排行程',localDraft:pref,body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫使用布嚕的 AI</b><small>沿用你的模型與帳號設定</small></span></div>
-    ${goOnline()}${quiet('也可留在這裡自行規劃')}`,foot:()=>btn('trNew','本機新增旅行','s wide','plane')})
+ function offerSetup(pref,source='quick',local){
+  const planStart=sharedFields(pref);
+  Sheet.open({title:'AI 安排行程',localDraft:pref,planStart,local,
+   body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫接續規劃</b><small>沿用你的模型，確認後才送出</small></span></div>
+    ${goOnline(planStart)}`,
+   foot:()=>source==='stored'?btn('close','返回手帳','s wide'):
+    source==='draft'?btn('trLocalDraft','改用本機','s wide','plane'):btn('trNew','本機新增旅行','s wide','plane'),
+   onClose(){cancelOffer?.()}
+  })
  }
  ACTS.trNewAI=button=>{
    const text=J.quickText(button),pref=text?planPrefs(text):{};

@@ -610,6 +610,8 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 .trPlanner fieldset{display:grid;min-width:0;border:none;padding:0;margin:0;gap:9px}
 .trPlanner .trAiModel>.btn{display:flex;margin-bottom:10px;text-decoration:none;align-items:center;justify-content:center}
 .trAiModel .trAssistantTitle{margin:0 0 12px}
+.trAiRecovery{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.trAiRecovery .btn{min-height:42px;flex:1 1 auto}
 .trAiModel .trAssistantTitle>span{min-width:0}
 .trAiModel .trAssistantTitle .btn{flex:none}
 .trAiStatus:not(:empty){padding:10px 12px;background:#e2efff;color:#30577c;border-radius:13px;margin:6px 0 14px;font-size:.875rem}
@@ -801,3 +803,9 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
  .brCityStrip:has(> :nth-child(2):last-child) .trCityArt{display:none}
  .brCityStrip:has(> :nth-child(2):last-child) .brPickedCity>button{padding-left:5px}
 }
+
+.trAiHandoff{display:grid;gap:9px;margin-block:10px;min-width:0;overflow-wrap:anywhere}
+.trAiHandoff .trPaper{margin:0;line-height:1.65;font-size:14px}
+.trAiHandoff .trCarryStatus{text-align:center}
+.trAiHandoff .trCarryStatus:empty{display:none}
+.trAiHandoff a{text-decoration:none}

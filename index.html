@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1950-social" />
+    <meta name="yw-build" content="2026-12-29-v1951-bluu" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -572,6 +572,13 @@
     var socialEntry = /[?&]social=friends(&|$)/.test(q), socialKey = "warmth.intro.social.until";
     if (socialEntry) ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
     else if (!/[?&]from=intro(&|$)/.test(q)) ss.removeItem(socialKey);
+    // A Bluu travel shortcut can pass through sign-in. Retain only the
+    // fixed route and an optional one-use rendezvous ID, never trip data.
+    var tripKey = "warmth.intro.bluu.plan";
+    var tripEntry = /^\?bluu=travel(?:&bluuPlan=(new|[a-f0-9]{32}))?$/.exec(q);
+    var returning = /[?&]from=intro(&|$)/.test(q);
+    if (tripEntry && !location.hash) ss.setItem(tripKey, (Date.now() + 15 * 60 * 1000) + ":" + (tripEntry[1] || ""));
+    else if (!returning) ss.removeItem(tripKey);
     if (!ls.getItem("warmth.intro.v2")) {
       ls.removeItem("warmth.intro.seen");
       ls.setItem("warmth.intro.v2", "1");
@@ -597,27 +604,32 @@
       d.style.setProperty("--wos-boot-bg", NIGHT[th] || NIGHT.abyss);
       d.classList.add("wos-dream");
     }
-    if (/[?&]from=intro(&|$)/.test(q)) {
+    if (returning) {
       ss.setItem("yw_boot", "1");
       ss.setItem("warmth.intro.session", "1");
       // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
       var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
       if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) shortcut = "?social=friends";
       if (shortcut !== "?social=friends") ss.removeItem(socialKey);
+      var trip = /^(\d{13}):(new|[a-f0-9]{32})?$/.exec(ss.getItem(tripKey) || "");
+      ss.removeItem(tripKey);
+      if (!shortcut && !location.hash && trip && Number(trip[1]) > Date.now()) {
+        shortcut = "?bluu=travel" + (trip[2] ? "&bluuPlan=" + trip[2] : "");
+      }
       history.replaceState(null, "", location.pathname + shortcut + location.hash);
       return;
     }
-    // A plain friends link can take the early sign-in path. A cached cloud
+    // Plain app links can take the early sign-in path. A cached cloud
     // nickname alone is not a session. Leave local accounts, callbacks and
     // incoming calls to their normal handlers.
-    var directSocial = q === "?social=friends";
-    if (directSocial) {
+    var directApp = q === "?social=friends" || !!tripEntry;
+    if (directApp) {
       try {
         var localProfile = JSON.parse(ls.getItem("yowen_session") || "null");
         if (localProfile && localProfile.id && localProfile.login && localProfile.mode !== "supabase") return;
       } catch (e) {}
     }
-    if ((q && !directSocial) || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
+    if ((q && !directApp) || (location.hash && location.hash !== "#" && location.hash !== "#/")) return;
     var signedIn = false;
     try {
       var v = JSON.parse(ls.getItem("yowen_supabase_auth_v1") || "null");
@@ -633,7 +645,7 @@
       // returning users and explicit sign-in keep their original routes.
       var hasGuide = ls.getItem("warmth.intro.guide.v1");
       var offlineGuide = navigator.onLine === false && ls.getItem("warmth.intro.guide.motion");
-      if (!directSocial && (offlineGuide || (!ls.getItem("warmth.intro.seen") && !hasGuide &&
+      if (!directApp && (offlineGuide || (!ls.getItem("warmth.intro.seen") && !hasGuide &&
           !ls.getItem("warmth.guide.offer.v1") && !ls.getItem("warmth.guide.done.v1")))) {
         gate = base + "os/Onboarding.dc.html" + (offlineGuide && hasGuide ? "#center" : "");
         var tone = ls.getItem("warmth.ui.tone") || "auto";

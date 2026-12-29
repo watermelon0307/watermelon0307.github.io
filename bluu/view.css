@@ -1522,7 +1522,7 @@ body:is([data-tab=home],[data-tab=ask]) #toast:not(.on),
 
 /* The request stays editable above its parsed travel details. */
 .trLobby .trTitle{margin-bottom:13px}
-.trPlanner{display:grid;gap:10px;margin-bottom:15px}
+.trLobby .trPlanner{display:grid;gap:10px;margin-bottom:15px}
 .trPlanLine,.trPlanHint,.trLaunch,.trDayBar,.trClay i small,.trDays small{display:flex;align-items:center}
 .trPlanLine{gap:8px;background:var(--v-pane);border-radius:21px;box-shadow:var(--v-shadow);border:1px solid var(--v-border);min-height:51px;padding:8px 13px}
 .trPlanLine:focus-within{outline:2px solid var(--brand);outline-offset:2px}
@@ -1560,7 +1560,7 @@ body:is([data-tab=home],[data-tab=ask]) #toast:not(.on),
 }
 @media(max-width:341px){.trLaunch .btn .i{display:none}}
 @media(min-width:795px){
- .trPlanner{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:11px}
+ .trLobby .trPlanner{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:11px}
  .trPlanHint{grid-column:1/-1;grid-row:2}
  .trLaunch .btn{padding-inline:16px}
  .trPage .trClay{grid-template-columns:repeat(6,minmax(0,1fr))}

@@ -245,7 +245,8 @@ const BluuJournal=window.BluuJournal=(()=>{
   if(UI.tab!=='travel')return;
   if(!UI.sub){
     // Keep the visit boundary even when an empty form was reused.
-    const field=$('#trQuick');if(field)visits.set(field,UI.visit)
+    const field=$('#trQuick');
+    if(field){visits.set(field,UI.visit);J.resumePlanner?.(field)}
   }
   for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    BluuView.reveal(e.parentElement,e)
