@@ -113,6 +113,31 @@ function setup(){
   return {boot,run,options,caches,cache,stores,calls,file,tagged,seed,tick:n=>now+=n};
 }
 {
+  // Simulate a controlled shell with only its canonical public files
+  // cached. WebKit must resolve each stamped URL without an extra GET.
+  const html=await readFile(new URL('../../index.html',import.meta.url),'utf8');
+  const t=setup();
+  t.options.offline=true;
+  t.options.response=()=>{throw Error('no network');};
+  const {shell,required,foreground}=t.boot(null);
+  for(const path of ['index.app.js','os/badge.js','yw-tutorial.css','yw-share.js']){
+    const base=scope+path;
+    const tag=html.split('./'+path+'?v=')[1].split('"')[0];
+    assert.match(tag,/^[a-f0-9]{20}$/);
+    const alias=base+'?v='+tag;
+    assert.ok(required.includes(base),path);
+    shell.set(base,t.file(base));
+    const before=t.calls.length;
+    assert.equal(await (await foreground(alias)).text(),'old body');
+    assert.equal(t.calls.length,before,path);
+    assert.ok(!shell.has(alias));
+    for(const other of [alias+'0',alias+'&user=test',base+'?v=other']){
+      await assert.rejects(foreground(other),/no network/);
+    }
+  }
+  console.log('✓ only current public entry aliases can reopen the canonical offline copy');
+}
+{
   const t=setup(),all=t.seed('tag',null);
   const first=await t.run(null),second=await t.run(null);
   t.tick(hour);

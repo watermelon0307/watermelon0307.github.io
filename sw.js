@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1916-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1917-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1916-recore";
+const STARTUP_VERSION = "2026-12-29-v1917-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -816,10 +816,8 @@ const STARTUP_COPIES = [
   ["yw-pcstudio.js",17995,"75c495537243f0862f21c9f0a554f34adc3ecd2002834e568eafdf719b6c0b6c"],
   ["os/pc-studio.mjs",86451,"8af074eb7828c86a30e61ae831a59096a98a0b653e7ae86ae912d55728e378f6"],
   ["yw-profile-sync.js",5025,"c06cb73eb58c9e90e550d47d1245401308483ee0a9e0b8b79ca6ab597eba1dc4"],
-  ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
   ["yw-theme-tokens.css",32550,"212dac55da91e0d2647d1fa804fef30cfad17f8482356532a09974f1a0916892"],
   ["yw-timelab.js",69220,"4f5e8cd26e6884e5486464544c42ec6802fbd1bf0f43f0ee67a7e4acf40883b4"],
-  ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
   ["yw-vfx.js",23465,"6d5f0df8fccae0735f57fb29ec8d0b4681b6a98a24a48664e8c6d7080ec1ae38"],
   ["yw-visit.js",5246,"6d5a1f443403adf0e1134d3985600707b960ea7d277afd0e3cece24bd39c1d4e"],
   ["yw-visual.css",9338,"c1b7dcecb34cc90586de8677b69c683731f33a9565d6a29be07e27a58007843f"],
@@ -833,6 +831,9 @@ const CORE_APP = new URL("index.app.js", SCOPE).href;
 const REOPEN = [
   // Older WebViews need the gzip fallback before a saved chat can open.
   "vendor/fflate/fflate.umd.js", "yw-tutorial.js",
+  // These small public files are referenced directly by index.html.
+  "manifest.webmanifest", "yw-share.js", "yw-tutorial.css",
+  "os/music-shelf.js", "os/music-ta.js", "os/ws-tools.js",
   ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, "os/phone-theme.css", "os/nocturne-widget.js", "os/agenda-widget.js", "os/weather-bottle/home-widget.js", "os/ost.js",
   "yw-locate.js", "os/locate-panel.js", "yw-percept-collect.js", "yw-device-android.js", "yw-device-ios.js", "yw-device-iphone.js",
   "os/island.css", "os/island.js", "os/island-skins.js", "os/call-pill.js", "os/app-switcher.js", "os/notify-center.js", "os/music-mini.js",
@@ -1074,8 +1075,21 @@ const PATCH_FILES = [
   ["yw-todo.js",17342,"4dc89d6808c37b0a2afcef64fdac096bb6f2720501d2a694d6d830c03eb14bf4"],
   ["yw-tone.js",17318,"5464907c1a8f26070df5deed9c990d78fe170362453af2938ef858cbdccc89eb"],
   ["yw-tutorial.js",45888,"c9258832089434b9792a367c0684c81fe00a88be6792003badc71cdaecc0f5de"],
-  ["yw-widgets.js",11502,"fe9a6d56a4a4ff923e148221a4f7556b337a91be62cef72f2409007796b3afdb"]
+  ["yw-widgets.js",11502,"fe9a6d56a4a4ff923e148221a4f7556b337a91be62cef72f2409007796b3afdb"],
+  ["yw-share.js",8317,"92d37662371043192c210fa7139a22d9a519f9f0dc4b148b413c6354299dc0f1"],
+  ["yw-tutorial.css",15968,"6e0550d0d416f0b816cbfde3eb4ee27886c82720866f6a88e5da78d524905fa4"],
+  ["os/music-shelf.js",5453,"d9e03d5760a32547138d12e52f2652de701d78ed2cba15348445eb64a4e87a27"],
+  ["os/music-ta.js",29955,"f487f0f22d59520501321fb5e47a38e50c94b59c6e5604f75d5691b04d52c5cd"],
+  ["os/ws-tools.js",50311,"438ccaaf5ebbc87835d383c59d6fdd8e44a3c75b41dbf72410f2b9977c4a7a1e"]
 ]; // release patches
+// Content-versioned tags must not bypass this worker's offline cache.
+// Only the exact public URLs of this release can reuse canonical entries.
+const ENTRY_ALIASES = new Map();
+for (const path of ["index.app.js","yw-share.js","os/badge.js","yw-tutorial.css"]) {
+  const name=new URL(path,SCOPE).href;
+  const digest=PATCH_FILES.find(row=>row[0]===path)[2];
+  ENTRY_ALIASES.set(name+"?v="+digest.slice(0,20),name);
+}
 const PATCH_PINS=new Map((VERSION===STARTUP_VERSION?PATCH_FILES:[]).map(row=>[new URL(row[0],SCOPE).href,row]));
 function patchPolicy(file) {
   const policy=file?.headers.get("Cache-Control")||"";
@@ -2019,7 +2033,8 @@ async function page(event, req, url) {
 }
 // 其他檔案（js、css、圖）：10 分鐘內存過的直接用（和 Pages 的快取時間一樣），之後先問網路，連不上才用存的
 async function asset(event, req, url) {
-  const key = url.href;
+  const key = ENTRY_ALIASES.get(url.href) || url.href;
+  if (key!==url.href) req=new Request(key,req);
   let hit = await lookup(key);
   if (EXACT_PUBLIC.has(key) && hit) {
     if (!await exactMatch(key,hit)) hit=null;

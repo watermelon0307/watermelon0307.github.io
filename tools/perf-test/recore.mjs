@@ -167,7 +167,7 @@ async function sample(browser,site,warmup) {
       await p.waitForFunction(()=>window.__recoreMarks?.paint&&WarmthOS.homeReady&&WarmthOS.visible&&
         window.__yuwenLocal?.ok&&!document.querySelector('#wos-splash,.yid-gate'),null,{timeout:60000})
       const row=await p.evaluate(()=>{
-        const entry=performance.getEntriesByType('resource').find(e=>e.name.endsWith('/index.app.js'))
+        const entry=performance.getEntriesByType('resource').find(e=>new URL(e.name).pathname.endsWith('/index.app.js'))
         const uncovered=Math.round(performance.now())
         const home=document.querySelector('.wos-win[data-page="Home"] iframe,iframe[src*="Home.dc.html"]')?.contentWindow
         const assets=win=>win.performance.getEntriesByType('resource').filter(e=>e.name.startsWith(location.origin+'/'))
@@ -210,7 +210,7 @@ async function sample(browser,site,warmup) {
           canStartSmall:!!globalThis.crypto?.subtle&&typeof DecompressionStream==='function',
           roleTimings:packs.length,roleWire:packs.reduce((s,e)=>s+(e.transferSize||0),0),roleEnd:Math.round(packs[0]?.responseEnd||0),
           catalog:window.WarmthFluid?.snapshot().catalog?.p50,jsEnd:Math.round(entry?.responseEnd||0),
-          jsTransfer:entry?.transferSize??null,jsRequests:performance.getEntriesByType('resource').filter(e=>e.name.endsWith('/index.app.js')).length}
+          jsTransfer:entry?.transferSize??null,jsRequests:performance.getEntriesByType('resource').filter(e=>new URL(e.name).pathname.endsWith('/index.app.js')).length}
       })
       assert.ok(row.backend>0&&row.home>0&&row.dom>0&&row.paint>0)
       // WebKit can record both a preload and its cache hit. Count actual

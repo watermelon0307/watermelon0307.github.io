@@ -69,18 +69,24 @@ try{
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
-  for(const name of ['index.app.css','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
-    run([],/Optional offline assets changed/);
+    const link='./'+name+'?v=';
+    const count=header.split(link).length-1;
+    if(name==='index.app.js')assert.equal(count,2);
+    run([],count?/refresh the entry URLs/:/Optional offline assets changed/);
     run(['--write']);
     const after=rows(await read(),'PATCH_FILES','release patches');
     assert.deepEqual(after,patches.map(row=>row[0]===name?[row[0],row[1],sha(edited)]:row));
+    if(count) assert.equal(await readFile(doc,'utf8'),header.replaceAll(
+      link+sha(bytes).slice(0,20),link+sha(edited).slice(0,20)));
     await writeFile(path,bytes);
     run(['--write']);
     assert.equal(await read(),source);
-    console.log('✓ same-length shell edits refresh only their own digest');
+    assert.equal(await readFile(doc,'utf8'),header);
+    console.log('✓ same-length edits refresh only the matching digest and entry tags for '+name);
   }
   {
     const path=join(temp,'os/chat-search-worker.js'), bytes=await readFile(path);

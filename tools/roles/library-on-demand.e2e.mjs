@@ -22,7 +22,7 @@ const {page,base,browser,srv}=await localBrowser(undefined,[],{serve(req,res,pat
   if(path==='index.html'&&req.url.includes('fault=seed')){
     const html=readFileSync(new URL('../../index.html',import.meta.url),'utf8')
     res.writeHead(200,{'content-type':'text/html','cache-control':'no-store'})
-      .end(html.replaceAll('./index.app.js"','./index.app.js?fault=seed"'))
+      .end(html.replace(/\.\/index\.app\.js(?:\?v=[a-f0-9]{20})?"/g,'./index.app.js?fault=seed"'))
     return true
   }
   if(path==='index.app.js'){

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1916-recore" />
+    <meta name="yw-build" content="2026-12-29-v1917-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -662,7 +662,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js";
+      entry.href = "./index.app.js?v=80b2528be9cd668c7126";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1182,7 +1182,7 @@
     <div id="root"></div>
     <!-- 主程式與壓縮角色庫分別快取。index.app.js 放在載入畫面後面。type="module" 等整頁讀完才執行，順序和以前相同（在下面所有 defer 腳本之前）。
          以前整包內嵌在這個檔案裡（index.html 約 6.3 MB）；拆出去之後跟下面的腳本同時下載，index.html 改了也不用整包重下載。拆法見 tools/app-bundle/split.mjs -->
-    <script type="module" src="./index.app.js"></script>
+    <script type="module" src="./index.app.js?v=80b2528be9cd668c7126"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js" defer></script>
@@ -1193,8 +1193,8 @@
     <script src="./yw-diag.js" defer></script>
     <script src="./yw-official.js" defer></script>
     <script src="./yw-cores.js" defer></script><!-- 智能核心（拾光／雙星／失序）：風格調配、狀態動畫、提示音；要排在 yw-official.js 後面 -->
-    <script src="./yw-share.js?v=20261209b" defer></script><!-- 新人見面禮：轉發給 QQ／微信好友的偵測 -->
-    <script src="./os/badge.js?v=20261209a" defer></script><!-- 新人紀念徽章（教學的見面禮那一列要畫） -->
+    <script src="./yw-share.js?v=92d37662371043192c21" defer></script><!-- 新人見面禮：轉發給 QQ／微信好友的偵測 -->
+    <script src="./os/badge.js?v=2b99b16b69cd5765b00e" defer></script><!-- 新人紀念徽章（教學的見面禮那一列要畫） -->
     <script src="./yw-ads-config.js" defer></script>
     <script src="./yw-ads.js" defer></script>
     <script src="./yw-notice.js" defer></script>
@@ -1238,7 +1238,7 @@
     <!-- 浮窗和工具面板由 warmth-os.js 首次使用時載入。 -->
     <script src="./os/chat-hud.js" defer></script>
     <script src="./os/chat-tools.js" defer></script>
-    <link rel="stylesheet" href="./yw-tutorial.css?v=20261209c" />
+    <link rel="stylesheet" href="./yw-tutorial.css?v=6e0550d0d416f0b816cb" />
     <script src="./yw-tutorial.js" defer></script><!-- 新手教學引擎（內容在 os/tutorial.json） -->
     <link rel="stylesheet" href="./os/island.css" />
     <script src="./os/island.js" defer></script>

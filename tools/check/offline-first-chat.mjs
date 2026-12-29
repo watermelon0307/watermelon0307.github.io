@@ -21,7 +21,7 @@ export async function prepare(page) {
   }
   await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('iframe[src*="FirstChat"]'))
 }
-export async function verify(page) {
+export async function verify(page,online=false) {
   const state=()=>page.evaluate(()=>{
     const db=YWVecMemApp.db
     return {
@@ -33,7 +33,7 @@ export async function verify(page) {
     }
   })
   const before=await state()
-  assert.equal(await page.evaluate(()=>navigator.onLine),false)
+  assert.equal(await page.evaluate(()=>navigator.onLine),online)
   assert.ok(await page.evaluate(()=>YWTutorial.startChat()))
   const frame=page.frameLocator('.wos-win.top.ready iframe[src*="FirstChat.dc.html"]')
   await frame.locator('.cr-send').waitFor()

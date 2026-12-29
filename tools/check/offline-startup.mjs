@@ -195,9 +195,9 @@ async function searchWithoutNetwork(chat,audit){
   },path);
   assert.deepEqual(reply,{id:2,value:[93]});
 }
-export async function verify(chat,files,audit){
+export async function verify(chat,files,audit,online=false){
   const card=await inspect(chat,stale);
-  assert.equal(card.online,false);
+  assert.equal(card.online,online);
   await searchWithoutNetwork(chat,audit);
   await chat.waitForFunction(()=>typeof window.WarmthVN?.open==='function' && window.top.__ywDiscover?.entries?.length===3);
   await chat.waitForFunction(()=>window.WXM?.kit && window.WarmthFriends && document.querySelector('.wx-nav'));

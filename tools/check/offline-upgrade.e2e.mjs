@@ -87,6 +87,9 @@ const startupFiles=startup?.setup(current,previous===root?current:await readFile
 let release=old,offline=false,drop='',loaded=0;
 const versions=new Map();
 let chatRequests=null, attempt=null;
+const disconnect=process.env.OFFLINE_DROP_TEST==='1';
+if(disconnect)assert.notEqual(process.env.OFFLINE_WARM,'1','requires native offline events');
+const currentEntry=(await readFile(resolve(root,'index.html'),'utf8')).match(/\.\/index\.app\.js\?v=[a-f0-9]{20}"/)[0];
 const complete=['index.html','index.app.js','yw-sqlite.wasm','warmth-os.js','os/Main.dc.html','os/Home.dc.html','os/bridge.js','os/adapters.js'];
 const message='週日去圖書館，記得帶書。';
 let brokenPlan;
@@ -136,6 +139,11 @@ async function serve(req,res,path,type){
   if (layouts && version===old) body=layouts.previous(path,body);
   if (path==='sw.js' && version===old) body=Buffer.from(body.toString().replace(/const VERSION = "[^"]+"/,'const VERSION = "'+old+'"'));
   if (path==='index.html' && release===old) body=Buffer.from(body.toString().replace(/(<meta name="yw-build" content=")[^"]+/, '$1'+old));
+  // The fixture appends different markers even if the module bytes match.
+  // In that case use the legacy key for the previous synthetic module.
+  if(path==='index.html' && version===old &&
+      (previous===root || body.toString().includes(currentEntry)))
+    body=Buffer.from(body.toString().replace(/\.\/index\.app\.js\?v=[a-f0-9]{20}"/g,'./index.app.js"'));
   // Even a CI run with a single checkout needs two distinguishable bundles.
   if (path==='index.app.js') body=Buffer.concat([body,Buffer.from('\nwindow.offlineBundle='+JSON.stringify(release)+';\n')]);
   if(chatApps && path==='os/chat-tidy.js' && release===old)
@@ -152,7 +160,7 @@ async function serve(req,res,path,type){
   }
   return true;
 }
-const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',serve,timezoneId:process.env.OFFLINE_PHONE_CLOCKS==='1'?'UTC':undefined});
+const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',persistentWebKit:disconnect,serve,timezoneId:process.env.OFFLINE_PHONE_CLOCKS==='1'?'UTC':undefined});
 report.browser=browser.version();
 const errors=report.errors;
 const missing=new Set(),loadFailures=[];
@@ -591,7 +599,7 @@ async function verifyBootRecovery() {
 const firstChat=process.env.OFFLINE_FIRST_CHAT==='1'?await import('./offline-first-chat.mjs'):null;
 async function checkChat(expected) {
   offline=true;
-  await context.setOffline(true);
+  await context.setOffline(!disconnect);
   try {
     await boot(expected);
     console.log('offline app opened',expected);
@@ -872,7 +880,7 @@ async function checkChat(expected) {
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
     }
     if (firstChat && expected===build) {
-      await firstChat.verify(page);
+      await firstChat.verify(page,disconnect);
       pass('新手教學在換版後斷網可接續，角色、正式聊天與餘額不變');
     }
     if(startup && expected===build)await startup.voiceAfterUpgrade(page,auditCache);
@@ -882,7 +890,7 @@ async function checkChat(expected) {
       if(expected===build)pass('八套聊天排版可直接切換，保留原本選擇與已用底圖，未載入其他底圖');
     }
     if(startup && expected===build){
-      report.startup=await startup.verify(chat,startupFiles,auditCache);
+      report.startup=await startup.verify(chat,startupFiles,auditCache,disconnect);
       pass('立即離線後朗讀程式可用，未變更時無需再下載');
       pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');
     }
@@ -1332,14 +1340,14 @@ try {
   // Reconnects during rollback can complete an idle skin request from
   // Home, Flow or Main. Take the baseline only after the previous app
   // has loaded each selected skin using its normal stylesheet loader.
-  if (audio || deviceApps || applications || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
+  if (disconnect || audio || deviceApps || applications || workspace || agent || ['voice','inbox'].includes(report.startupBefore?.mode)) {
     const selected=await page.evaluate(async pages=>{
       const skins=window.WarmthIslandSkins;
       if(!skins)return [];
       const ids=[...new Set(pages.map(name=>skins.current(name).id).filter(Boolean))];
       for(const id of ids)if(!await skins.load(id))throw Error('Previous skin unavailable: '+id);
       return ids;
-    },agent?['Home','Flow','Main']:['Main']);
+    },agent?['Home','Flow','Main']:disconnect?['Home','Main']:['Main']);
     for(const id of selected)await page.waitForFunction(async({cacheName,id})=>{
       const hit=await caches.match('/os/island-skins/'+id+'.css',{cacheName});
       return !!hit?.ok && window.WarmthIslandSkins.ready(id);
@@ -1925,7 +1933,8 @@ try {
   }
   const active=await update();
   // Cut the app server off before reading any cache inventory or result.
-  // checkChat also puts the browser itself into offline mode.
+  // By default also take the browser offline. OFFLINE_DROP_TEST leaves
+  // navigator.onLine true while the fixture closes every socket (WebKit).
   offline=true;
   console.log('worker:',active);
   report.upgraded={state:active,cache:await shell(build)};

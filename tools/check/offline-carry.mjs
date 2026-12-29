@@ -81,8 +81,8 @@ const startup=[
   'yw-discover.js', 'yw-gift.js', 'yw-listen-log.js', 'yw-moss-live.js',
   'yw-music-account.js', 'yw-music-companion.css', 'yw-music-companion.js', 'yw-music-core.js',
   'yw-native.css', 'yw-ncm.js', 'yw-notice.js', 'yw-pcstudio.js', 'os/pc-studio.mjs',
-  'yw-profile-sync.js', 'yw-share.js', 'yw-theme-tokens.css', 'yw-timelab.js',
-  'yw-tutorial.css', 'yw-vfx.js', 'yw-visit.js',
+  'yw-profile-sync.js', 'yw-theme-tokens.css', 'yw-timelab.js',
+  'yw-vfx.js', 'yw-visit.js',
   'yw-visual.css', 'yw-websearch.js',
 ];
 assert.equal(new Set([...paths,...startup]).size,paths.length+startup.length);
@@ -312,13 +312,15 @@ const smallShell=[
   'yw-official.js', 'yw-percept-collect.js', 'yw-percept.js', 'yw-persona.js', 'yw-phone-tools.js',
   'yw-quick-core.js', 'yw-quick.css', 'yw-quick.js', 'yw-ring.js', 'yw-save-worker.js', 'yw-sdk.js',
   'yw-shadow.js', 'yw-stage.js', 'yw-taphone.js', 'yw-todo.js', 'yw-tone.js', 'yw-tutorial.js',
-  'yw-widgets.js'
+  'yw-widgets.js', 'yw-share.js', 'yw-tutorial.css', 'os/music-shelf.js', 'os/music-ta.js', 'os/ws-tools.js'
 ];
 assert.ok(largeShell.length<=24 && smallShell.length<=192,'Patch count exceeded');
 const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
+const entryTags=new Map([['index.app.js',2],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
+let entryHtml=withSettings;
 assert.equal(new Set(patchPaths).size,patchPaths.length);
 for(const path of patchPaths){
   assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:m?js|css|html|wasm)$/);
@@ -330,7 +332,19 @@ for(const path of patchPaths){
     smallBytes+=content.length;
   }
   patchBytes+=content.length;
-  patches.push('  '+JSON.stringify([path,content.length,createHash('sha256').update(content).digest('hex')]));
+  const digest=createHash('sha256').update(content).digest('hex');
+  patches.push('  '+JSON.stringify([path,content.length,digest]));
+  // WebKit can reuse an old in-memory module without consulting the new
+  // worker. Change both the modulepreload and the script URL with its bytes.
+  if(entryTags.has(path)){
+    const target='./'+path+'?v='+digest.slice(0,20);
+    const tag=new RegExp('\\./'+path.replaceAll('.','\\.')+'(?:\\?v=[a-f0-9]{1,20})?(?=")','g');
+    assert.equal(entryHtml.match(tag)?.length,entryTags.get(path),'Missing or duplicate entry tag '+path);
+    entryHtml=entryHtml.replace(tag,target);
+    if(path==='index.app.js')assert.ok(entryHtml.includes('entry.href = "'+target+'"') &&
+      entryHtml.includes('<script type="module" src="'+target+'">'),'Entry preload URL mismatch');
+    entryTags.delete(path);
+  }
 }
 assert.ok(patchBytes-smallBytes<=9*1024*1024,'Large shell patch budget exceeded');
 assert.ok(smallBytes<=4864*1024,'Small shell patch budget exceeded');
@@ -344,7 +358,11 @@ const next=patched.replace(scenePins,'const OPENING_FILES = '+JSON.stringify(ope
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');
-if(withSettings!==document&&args[0]==='--write')await writeFile(new URL('index.html',root),withSettings);
+assert.equal(entryTags.size,0,'Entry tags missing from shell manifest');
+if(entryHtml!==document){
+  assert.equal(args[0],'--write','Run node tools/check/offline-carry.mjs --write to refresh the entry URLs');
+  await writeFile(new URL('index.html',root),entryHtml);
+}
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
 console.log(paths.length+' optional assets, '+(total+wallSize)+' bytes');
