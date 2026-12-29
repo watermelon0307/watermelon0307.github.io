@@ -5,17 +5,19 @@ import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
 import { shortId } from '../core/id.mjs';
 import { nowISO } from '../core/time.mjs';
-import { tools as registry, toolList, runTool, Denied, canLeave, titleOf } from '../core/registry.mjs';
+import { tools as registry, isOn, toolList, runTool, Denied, canLeave, titleOf } from '../core/registry.mjs';
 import { areaOf, readPolicy, readState, setRead, walletClosed } from '../core/privacy.mjs';
 import { route } from '../core/router.mjs';
 import { secrets } from '../core/secrets.mjs';
 import { chat, pickProvider, aiReady, isLocal, AIError } from './providers.mjs';
 import { aiLang, tr } from '../core/lang.mjs';
 import { systemPrompt, wrapData, objectText, imageURL } from './context.mjs';
+import { matchScope, rememberMatch } from './local-matches.mjs';
 import { personaOf, allowedTools } from './personas.mjs';
 import { routeFor } from './route.mjs';
 import { memoryReads } from './memory.mjs';
 import { walletRequest, checkEntry, plan, answerPlan, nextPlan, lookup, blockedWriting, commandLines, directedList, listRequest, readList } from './rules.mjs';
+import { offlineReply } from './chat-phrases.mjs';
 import { itemText, writingTool } from './writing.mjs';
 import { working, unread, watching } from './status.mjs';
 
@@ -121,7 +123,7 @@ export class Session {
       const list = classify && this.prepare && (entry?.list || (!entry && directedList(u.text)));
       const writing = classify && this.prepare && !entry && !list && writingTool(itemText(u.text));
       const simple = plain && !disabled && !question && !entry && !list && !writing && u.text.length < 90;
-      const quick = simple && settings.peek('ai.fast', true) ? await plan(u.text) : [];
+      const quick = simple && settings.peek('ai.fast', true) ? await plan(u.text, { conversation: chat }) : [];
       if (this.ctl.signal.aborted) throw new DOMException('已停止', 'AbortError');
       if (this.temporary) {
         if (aiReady(this.use)) await this.#model(ai, u);
@@ -259,6 +261,8 @@ export class Session {
   async #call(ai, c, persona, local = false) {
     let { name, args } = c; if (name === 'use_tool') { name = args?.name; args = args?.args ?? {}; if (typeof args === 'string') { try { args = JSON.parse(args); } catch { args = null; } } }
     const t = registry.get(name), id = c.id, quiet = t?.quiet;
+    const notes = local && this.prepare && name === 'list_notes';
+    let approved;
     if (!quiet) this.#push(ai, { t: 'step', id, name, title: t?.title || name || '不知道的工具', perm: t?.perm, args: secrets.redact(args), status: 'run' });
     const fail = (message, status = 'bad') => { if (!quiet) this.#step(ai, id, { status, message }); if (local) return { error:true,message,no:status === 'no' }; return { content: JSON.stringify({ ok: false, error: message }), error: true, no: status === 'no' }; };
     if (!t) return fail('沒有這個工具，先用 find_tools 查有哪些'); if (args === null) return fail('參數不完整，請重新整理後再呼叫一次');
@@ -272,13 +276,32 @@ export class Session {
         signal: this.ctl.signal, spaceId: this.spaceId, session: this, local, grants: this.grants,
         consent: (areas, recipient) => this.consent(ai, areas, recipient),
         ask: (q, o) => this.askUser(ai, q, o),
-        confirm: async info => {
+        confirm: async (info, valid) => {
           this.#step(ai, id, { status: 'ask', preview: info.preview, args: info.args });
-          const answer = await this.#wait(id);
-          this.#step(ai, id, { status: answer ? 'run' : 'no' });
+          const policy = notes && readPolicy.peek();
+          const waiting = this.#wait(id);
+          const watch = valid && effect(() => { if (!valid()) this.reply(id, false); });
+          let answer;
+          try { answer = await waiting; }
+          finally { watch?.(); }
+          if (valid && !valid()) {
+            this.#step(ai, id, { preview:undefined, args:{}, status:'bad' });
+            throw Error('筆記或權限已變動，請重新確認');
+          }
+          if (notes && answer) {
+            if (policy !== readPolicy.peek() || this.persona.peek() !== persona.id) answer = false;
+            else approved = policy;
+          }
+          this.#step(ai, id, { status: answer ? 'run' : 'no', preview:undefined });
           return answer;
         }
       });
+      // 對話裡的本機清單只記編號。之後上鎖、封存或調整權限，舊卡片也會跟著更新。
+      if (notes && r.ids?.length) {
+        rememberMatch(r.ids, persona.id, approved);
+        this.#step(ai, id, { status:'ok' });
+        return { objects:r.ids };
+      }
       if (!quiet) this.#step(ai, id, { status: 'ok', message: r.message || '', undoId: r.undoId || null, ids: r.ids || [], open: r.open || null, show: r.show || null });
       if (r.sources) this.#patch(ai, (m) => ({ ...m, sources: [...(m.sources || []), ...r.sources.filter((s) => !(m.sources || []).some((x) => x.id === s.id))] }));
       // 本機的答案不經過給模型的 JSON。明細很大時，截斷 JSON 會連簡短的回覆一起丟失。
@@ -335,7 +358,7 @@ export class Session {
         : '目前沒有看圖模型，請提供圖片中的文字。');
       return;
     }
-    this.#patch(ai, (m) => ({ ...m, via: u.calls ? { id: 'act', name: '快速操作' } : { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text); const persona = personaOf(this.persona.peek());
+    this.#patch(ai, (m) => ({ ...m, via: u.calls ? { id: 'act', name: '快速操作' } : { id: 'rules', name: '離線規則' } })); plans ||= await plan(u.text, { conversation: !this.sub && this.use === 'chat' }); const persona = personaOf(this.persona.peek());
     // 對話已有逐行確認入口。不能只執行其中看得懂的行，或讓同一筆收支被確認兩次。
     if (this.prepare && !u.calls && !u.refs?.length && !u.images?.length && u.text.includes('\n') && commandLines(u.text).length > 1 && plans.some(p => p.tool.perm === 'create')) {
       this.#say(ai, tr(ARRANGE));
@@ -358,11 +381,23 @@ export class Session {
       if (quit) { this.#say(ai, '好，先不處理。'); return; }
       previous = { plan: initial, args };
       const r = await this.#call(ai, { id:'c'+shortId(8), name:p.tool.name, args },persona,true);
+      if (r.objects) this.#push(ai, { t:'objects', id:shortId(6), tool:p.tool.name, ids:r.objects });
       if (r.message && !r.no && (r.error || p.tool.perm === 'read')) this.#say(ai,r.message);
     }
     if (plans.length) return;
-    const hits = await lookup(u.text).catch(() => []);
-    if (hits.length) { this.#say(ai, `找到 ${hits.length} 筆可能有關的內容：`); this.#push(ai, { t: 'objects', id: shortId(6), ids: hits.map((h) => h.id) }); } else this.#say(ai, '我現在用的是離線規則，聽得懂的事比較有限。');
+    const reply = this.use === 'chat' && !this.sub && !u.calls && !u.refs?.length && !u.images?.length
+      && offlineReply(u.text, isOn('notes') && registry.has('create_note'));
+    if (reply) {
+      this.#say(ai, tr(reply.text));
+      if (reply.help) this.#push(ai, { t: 'help', id: shortId(6) });
+      return;
+    }
+    const id = this.persona.peek(), allow = matchScope(id, this.spaceId);
+    const found = allow ? await lookup(u.text, 5, o => o.id !== this.id && allow(o)).catch(() => []) : [];
+    if (this.ctl.signal.aborted) return;
+    const current = this.persona.peek() === id && matchScope(id, this.spaceId);
+    const hits = current ? found.filter(h => store.peek(h.id) === h.object && current(h.object)) : [];
+    if (hits.length) { this.#say(ai, `找到 ${hits.length} 筆可能有關的內容：`); this.#push(ai, { t: 'objects', id: shortId(6), ids: hits.map((h) => h.id) }); } else this.#say(ai, tr('我沒找到符合的內容。離線時可以查行程、待辦和筆記。'));
     this.#push(ai, { t: 'help', id: shortId(6) });
   }
   // ---- 存檔 ----

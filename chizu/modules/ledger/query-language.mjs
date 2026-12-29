@@ -161,17 +161,24 @@ export function queryText(value){
   });
 }
 
+// 問有沒有記帳時只篩期間，不能拿「記帳」當作商品名稱。
+export const entriesQuestion = text => /^(?:芝芝[，,]?)?(?:請問|請|幫我查(?:一下)?|我想問)?我?(?:今天|今日|昨天|昨日|本月|上個?月|這個?月|本週|這週|上週)我?(?:有沒有記帳(?:了)?|(?:有|沒)?記帳(?:了)?[嗎吗])$/.test(text.replace(/\s/g,''));
+export const vaultQuestion = text => /^(?:芝芝[，,]?)?(?:請問|請|幫我查(?:一下)?|查詢|查看)?(?:我的?)?小金[庫库](?:裡面?|里)?(?:目前|現在)?(?:還|總共|一共|共)?(?:有|剩下?|剩餘|的?餘額|淨資產)(?:是)?多少(?:錢)?$/.test(text.replace(/\s/g,''));
+
 // 查詢在錢包裡顯示。用同一套語言規則辨認問題，避開一般知識問答、付款提醒以及商家名稱。
 export function walletQuestion(original) {
   const source = original.trim();
   if (!source || source.length > 180 || /[\r\n\u2028\u2029]/.test(source)) return false;
   const text = clause(queryText(source));
   if (/^(?:請|请)?(?:幫我|帮我)?(?:查帳|查收支|查交易)/.test(text)) return true;
+  if (entriesQuestion(text) || vaultQuestion(text)) return true;
   if (/有哪些(?:種類|類型|優缺點|好處|壞處|功能|服務)|有什麼(?:不同|差別|用)|比較好|怎樣|哪個好|^(?:what is (?:a|an)|why (?:does|do)|how to)\b/i.test(text)) return false;
   if (/如何(?:使用|設定|理財|記帳|開戶|取消|申請)|(?:是什麼|是什麼意思|是甚麼)$|什麼是|怎麼|為什麼|解釋|原理|介紹|推薦|教我|提醒|記得|別忘|想買|打算|如果|預計|(?:建立|新增|取消|刪除)(?:一筆)?(?:交易|訂閱|記帳|帳單|預算)/.test(text) &&
       !/花最多|花在哪/.test(text)) return false;
   if (/(?:改|修改|調整|重新).{0,22}(?:記帳|交易|消費|支出).{0,8}分類|(?:交易|記帳).{0,6}重新分類/.test(text)) return true;
   if (lookupRequest(text) && /(?:[0-9]+\s*(?:元|塊|块)|[$¥]\s*\d)/.test(text)) return true;
+  if (/薪[水資]|月薪/.test(text) && /今天|今日|昨天|昨日|本月|上個?月|這個?月|今年|去年|我的/.test(text) &&
+      /多少|幾筆|查詢|列出/.test(text) && !/預計|估計|將來|明天|下個?月|會收到|能拿/.test(text)) return true;
   if (!/帳單|交易|記帳|帳本|訂閱|扣款|待繳|待還|待確認|費用|退款|發票|收據|報銷|付款|支出|消費|花了|花費|花多少|花最多|花在哪|收入|開銷|預算|淨資產|總資產|我的資產|餘額|存錢罐|儲蓄罐|基金|現金流|訂單|優惠券|還款|款項|報價|期望價|日均成本|降價|物品用完|上次買|之前買|買了?哪些|買了?什麼|專案成本/.test(text)) return false;
   return /查(?:看|詢|一下|找)?|列出|整理|統計|找出|產生|生成|報表|回顧|多少|哪些|哪裡|花最多|花在哪|幾筆|還沒|未收到|待處理|何時|多久|快到期|現金流如何|買了?什麼|重複記帳|按(?:月|日|分類|商家|帳戶|付款方式)|單筆.*(?:以上|以下)|有沒有|上次買/.test(text) ||
     /\b(?:how much|which|when (?:is|are|will)|show (?:me|my)|list my|find my)\b|いくら|いつ|どの|얼마|언제|어떤/i.test(text);

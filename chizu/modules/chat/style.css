@@ -84,3 +84,9 @@
 .ch-voice p {max-height:22dvh;overflow:auto;margin:0;font-size:14px;color:var(--ink-2);overflow-wrap:anywhere}
 .ch-voice p mark {background:var(--accent);color:var(--accent-ink);border-radius:4px}
 .ch-voice>div {display:flex;gap:8px;align-items:center}
+
+/* 筆記和其他本機搜尋結果 */
+.ch-local-results.is-list { min-width: 0; padding: 6px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); }
+.ch-local-results > header { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; padding: 2px 2px 6px 6px; border-bottom: 1px solid var(--line-2); color: var(--ink-2); font-size: var(--fs-s); }
+.ch-local-results > header .cz-btn { min-height: 38px; }
+.ch-local-results.is-list > .ch-note { margin: 6px; }

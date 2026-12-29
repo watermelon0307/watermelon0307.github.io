@@ -128,16 +128,26 @@ export async function runTool(name, args = {}, ctx = {}) {
   const area = ctx.source === 'ai' ? areaOfTool(t, modules.get(t.module)) : null;
   if (perm === 'deny') { writeLog({ ...base, ok: false, error: '沒有權限' }); throw new Denied(area && (t.perm === 'read' ? readState(area) : writeState(area)) === 'off' ? `「${area.name}」沒有開放給 AI ${t.perm === 'read' ? '讀取' : '修改'}，可以到「設定 → 隱私與安全」調整` : `「${t.title}」目前不允許自動執行，可以到權限設定打開`); }
   if (area && t.perm === 'read' && !(await allowRead([area], ctx))) { writeLog({ ...base, ok: false, error: '沒有同意讀取' }); throw new Denied(`你沒有同意讀取「${area.name}」`); }
+  // 工具可以把核對前選定的版本留在這次呼叫裡，只交給預覽和執行，不寫進對話或日誌。
+  let reviewed;
   if (perm === 'ask') {
     if (!ctx.confirm) throw new Denied(`「${t.title}」需要你確認才能執行`);
-    let preview = null; try { preview = await t.preview?.(args, ctx); } catch { /* 預覽做不出來就只列參數 */ }
-    const ans = await ctx.confirm({ tool: t, args, preview });
+    let preview = null;
+    if (t.prepareReview) {
+      reviewed = await t.prepareReview(args, ctx);
+      preview = await t.preview?.(args, ctx, reviewed);
+      if (ctx.signal?.aborted) throw new Denied('已停止');
+    } else {
+      try { preview = await t.preview?.(args, ctx); } catch { /* 預覽做不出來就只列參數 */ }
+    }
+    const ans = await ctx.confirm({ tool: t, args, preview }, reviewed?.valid);
     if (!ans) { writeLog({ ...base, ok: false, error: '你選擇不執行' }); throw new Denied('你選擇不執行'); }
     if (typeof ans === 'object') args = ans;
   }
   if (ctx.signal?.aborted) throw new Denied('已停止');
   try {
-    const before = store.lastTx, r = (await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
+    if (reviewed && (permFor(t, ctx) === 'deny' || t.module && !isOn(t.module))) throw new Denied('權限已變動，請重新確認');
+    const before = store.lastTx, r = (reviewed ? await t.run(args, ctx, reviewed) : await t.run(args, ctx)) || {}, out = typeof r === 'object' && !Array.isArray(r) ? r : { data: r };
     // 非同步工具回來前，別的欄位可能已經寫入。優先記下工具建立當下的復原編號。
     let undoId = 'undoId' in out ? out.undoId : store.lastTx !== before ? store.lastTx : null; if (typeof out.undo === 'function') { undoId ||= store.addUndo(out.message || t.title, out.undo); delete out.undo; }
     writeLog({ ...base, args, ok: true, message: out.message || '', undoId, ms: Math.round(performance.now() - started) });

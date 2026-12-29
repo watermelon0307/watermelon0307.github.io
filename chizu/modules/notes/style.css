@@ -64,3 +64,17 @@
 .nt-draft { display:grid; gap:14px; padding: 4px 0 }
 .nt-draft > div { display:grid; gap:6px }
 .nt-draft footer { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px }
+
+/* 本機比對結果 */
+.nt-related { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+.nt-related > p { color: var(--ink-2); font-size: var(--fs-s); line-height: 1.6; }
+.nt-related ul { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.nt-related li { padding: 9px 14px; border: 1px solid var(--line); border-radius: var(--r-l); }
+.nt-related li.is-on { background: var(--accent-soft); border-color: var(--accent-line); }
+.nt-related li > div, .nt-related-note { display: flex; gap: 10px; align-items: center; }
+.nt-related li > div { padding-bottom: 5px; border-bottom: 1px solid var(--line-2); }
+.nt-related .nt-why, .nt-related-note { min-width: 0; min-height: 44px; padding-block: 6px; width: 100%; text-align: start; }
+.nt-related .nt-why { color: var(--ink); font-size: var(--fs-s); font-weight: var(--w-m); overflow-wrap: anywhere; }
+.nt-related-note span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nt-related-note .ic { color: var(--ink-3); }
+.nt-related footer { position: sticky; bottom: 0; padding-block: 8px; background: var(--surface); }

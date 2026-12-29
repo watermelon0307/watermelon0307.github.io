@@ -34,15 +34,17 @@ await withBrowser(async ({ open }) => {
   });
   const veil = on => p.evaluate(async on => (await import('./core/settings.mjs')).settings.set('ledger.veil', on), on);
   const send = async t => {
-    const answer = await p.evaluate(async text => {
+    const {id,answer} = await p.evaluate(async text => {
       const s = (await import('./modules/chat/session.mjs')).session();
       const timer = setTimeout(() => s.stop(), 8000);
       try {
         await s.send(text);
         const m = s.messages.peek().at(-1);
-        return m.parts.map(x => x.text || '').join(' ') || m.error?.message;
+        return { id:s.messages.peek().at(-2).id, answer:m.parts.map(x => x.text || '').join(' ') || m.error?.message };
       } finally { clearTimeout(timer); }
     }, t);
+    // 模型狀態可以先於畫面完成。等新訊息自己的工具列，避免連續查帳點到上一則。
+    await p.locator('.ch-u[data-msg="'+id+'"] .ch-user-tools').waitFor();
     return answer;
   };
   const last = label => p.locator('.ch-user-tools').last().getByRole('button',{ name:label, exact:true });
@@ -69,11 +71,26 @@ await withBrowser(async ({ open }) => {
   assert.match(await send('這個月花了多少錢？'),/在錢包查帳/);
   await query.click();
   await desk.waitFor();
+  assert.equal(await desk.locator('input[type=search]').inputValue(),'這個月花了多少錢？');
   assert.match(await desk.innerText(),/檸檬塔/);
   assert.doesNotMatch(await desk.innerText(),/草莓蛋糕/);
   await p.keyboard.press('Escape');
   await desk.waitFor({state:'detached'});
   await see('chat-query-done');
+  for (const [request,expected] of [
+    ['芝芝，今天有沒有記帳？',/檸檬塔/],
+    ['芝芝，請問我的小金庫還剩多少？',/淨資產/]
+  ]) {
+    assert.match(await send(request),/在錢包查帳/);
+    await query.click();
+    await desk.waitFor();
+    assert.equal(await desk.locator('input[type=search]').inputValue(),request);
+    assert.match(await desk.innerText(),expected);
+    assert.doesNotMatch(await desk.innerText(),/草莓蛋糕/);
+    await p.keyboard.press('Escape');
+    await desk.waitFor({state:'detached'});
+  }
+  assert.deepEqual(await amounts(),[2,[],[]]);
   await p.evaluate(async () => (await import('./core/settings.mjs')).settings.set('ai.fast',false));
   assert.match(await send('這個月花了多少錢？'),/在錢包查帳/);
 

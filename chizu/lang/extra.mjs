@@ -1,5 +1,9 @@
 // 繁中|English|日本語|한국어：芝芝 AI、吃什麼、參考板、便利貼、空間、主題、自動化
 export default `
+想記下來，點上方訊息的筆記圖示就能編輯。|To keep this, tap the note icon under your message. You can edit it before saving.|残したいときは、元のメッセージの下にあるノートのアイコンをタップしてください。編集してから保存できます。|기록하려면 원래 메시지 아래의 노트 아이콘을 누르세요. 내용을 수정한 후 저장할 수 있어요.
+這段話沒有新增待辦或行程。|No tasks or events were added.|タスクや予定は追加していません。|할 일이나 일정은 추가하지 않았어요.
+現在是離線模式，查不到即時天氣和新聞。|Live weather and news are unavailable offline.|オフラインでは最新の天気やニュースを確認できません。|오프라인에서는 실시간 날씨와 뉴스를 확인할 수 없어요.
+自由問答需要可用的 AI 模型。離線時可以查本機資料，例如「最近有哪些筆記？」|Open-ended questions need an AI model. Offline, you can ask about your local data. Try “Recent notes”.|自由な質問には AI モデルが必要です。オフラインでは「最近のノート」などで端末内を検索できます。|자유로운 질문에는 AI 모델이 필요해요. 오프라인에서는 “최근 노트”처럼 기기의 자료를 검색할 수 있어요.
 還有哪些待辦|What’s left to do|残っているタスクは？|남은 할 일은?
 最近寫了什麼|What I wrote lately|最近書いたもの|최근에 쓴 것
 回覆太長，先停在這裡。跟我說「繼續」就會接著寫。|That’s a long reply, so I’ll stop here. Say “continue” and I’ll go on.|長くなったのでここで止めます。「続けて」と言えば続きを書きます。|답이 길어서 여기서 멈출게요. ‘계속’이라고 하면 이어서 쓸게요.

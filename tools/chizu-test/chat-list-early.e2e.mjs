@@ -22,7 +22,7 @@ await withBrowser(async ({ browser, url }) => {
       await p.route(path, async r => { await gate; await r.continue(); });
       return { release, started:p.waitForRequest(path, {timeout:90000}) };
     };
-    const ledger = await hold('ledger'), habits = await hold('habits');
+    const ledger = await hold('ledger'), habits = await hold('habits'), notes = await hold('notes');
     const send = p.locator('.ch-in [aria-label="送出"]');
     const waiting = p.locator('.ch-f [role=status]').filter({hasText:'載入工具'});
     const ask = async text => {
@@ -35,7 +35,7 @@ await withBrowser(async ({ browser, url }) => {
       await send.waitFor();
     };
     try {
-      await Promise.all([ledger.started, habits.started, p.goto(url+'/chizu/#/'+view, {waitUntil:'domcontentloaded'})]);
+      await Promise.all([ledger.started, habits.started, notes.started, p.goto(url+'/chizu/#/'+view, {waitUntil:'domcontentloaded'})]);
       await waitForModuleState(p, './core/registry.mjs', ({mod}) => mod.tools.has('list_tasks'));
       await p.evaluate(async () => {
         const {store} = await import('./core/store.mjs');
@@ -44,19 +44,34 @@ await withBrowser(async ({ browser, url }) => {
         const next=addDays(today(),1);
         store.create('event',{title:'午後練習',startAt:atISO(next,'14:00'),endAt:atISO(next,'15:00')});
         store.create('task',{title:'領取測試書包',due:today()});
+        store.create('note',{title:'行前練習筆記'});
         store.create('habit',{title:'速寫測試',target:3,logs:{[today()]:1}});
         settings.set('ai.providers',[{id:'demo',name:'測試',base:location.origin+'/sample-provider',type:'openai',model:'test'}]);
         settings.set('ai.default','demo');
       });
       await p.route('**/sample-provider/**', r => r.abort());
       const first = '今天有哪些待辦？';
+      const noteQuery = '芝芝，最近有哪些筆記？';
       if (view === 'today') {
         const input = p.locator('.sh-ask:visible input').first();
         await input.fill(first);
         await input.press('Enter');
       } else await ask(first);
       await p.locator('.ch-a.is-done').filter({hasText:'領取測試書包'}).waitFor();
+      await send.waitFor();
+      await ask(noteQuery);
+      // 第一次在工具載入前取消。仍能立即問時間及待辦，不啟用其他工具。
+      await cancel();
+      await ask('芝芝，現在幾點？');
+      await p.locator('.ch-a.is-done').filter({hasText:/現在是 \d\d:\d\d/}).waitFor();
+      await send.waitFor();
       assert.equal(await p.locator('html[data-ready]').count(),0);
+      await ask('芝芝，3 公里換算成公尺');
+      await p.locator('.ch-a.is-done').filter({hasText:'3,000 公尺'}).waitFor();
+      await send.waitFor();
+      await ask('2 + 2 等於幾？');
+      await p.locator('.ch-a.is-done').filter({hasText:'2 + 2 = 4'}).waitFor();
+      await send.waitFor();
       await ask(view==='chat'?'明天下午有什麼安排？':"What's on my calendar tomorrow afternoon?");
       await p.locator('.ch-a.is-done').filter({hasText:'午後練習'}).waitFor();
       await send.waitFor();
@@ -67,6 +82,14 @@ await withBrowser(async ({ browser, url }) => {
       await ask('明天 14:00 到 15:00 有空嗎？');
       await p.locator('.ch-a.is-done').filter({hasText:'沒有連續 1 小時'}).waitFor();
       await send.waitFor();
+      assert.equal(await p.locator('html[data-ready]').count(),0);
+      // 筆記載好後重新問。只等該工具，題目和筆記都不能交給已設定的模型。
+      await ask(noteQuery);
+      await waiting.waitFor();
+      notes.release();
+      await p.locator('.ch-a.is-done .ch-local-results').filter({hasText:'行前練習筆記'}).waitFor();
+      await send.waitFor();
+      assert.equal(await p.locator('.ch-a.is-done .ch-local-results').filter({hasText:'行前練習筆記'}).count(),1);
       assert.equal(await p.locator('html[data-ready]').count(),0);
       await ask('今天還有哪些習慣沒做？');
       await cancel();
@@ -115,15 +138,15 @@ await withBrowser(async ({ browser, url }) => {
       await p.locator('html[data-ready]').waitFor({state:'attached'});
       const counts = await p.evaluate(async () => {
         const {store} = await import('./core/store.mjs');
-        return ['task','habit','expense','inbox','event'].map(k=>store.count(k));
+        return ['task','habit','expense','inbox','event','note'].map(k=>store.count(k));
       });
-      assert.deepEqual(counts,[1,1,0,0,1]);
+      assert.deepEqual(counts,[1,1,0,0,1,1]);
       assert.deepEqual(unexpected,[]);
       assert.deepEqual(errors,[]);
       assert.deepEqual(await overflow(p),[]);
       console.log('✓',view,'只等查詢工具，已中止與停用項目不執行，不向模型傳送，收支仍等待錢包');
     } finally {
-      ledger.release(); habits.release(); await ctx.close();
+      ledger.release(); habits.release(); notes.release(); await ctx.close();
     }
   }
 });

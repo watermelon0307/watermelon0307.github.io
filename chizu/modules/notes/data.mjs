@@ -38,11 +38,40 @@ export const folders = computed(() => {
 });
 export function folderPath(id) { const out = [], seen = new Set(); for (let f = store.peek(id); f && !f.deletedAt && !seen.has(f.id); f = store.peek(f.parentId)) { seen.add(f.id); out.unshift(f); } return out; }
 export const isUnder = (id, root) => folderPath(id).some((f) => f.id === root);
-// 名稱或路徑「學校/日文」→ 資料夾；create 時沒有就建
-export function findFolder(name, { create } = {}) {
-  if (!name) return null; if (store.peek(name)?.kind === 'folder') return store.peek(name); const parts = String(name).split(/[/／]/).map((x) => x.trim()).filter(Boolean), all = store.all('folder', { archived: false }); if (!parts.length) return null;
-  if (parts.length === 1) { const hit = all.find((f) => low(f.title) === low(parts[0])); if (hit || !create) return hit || null; }
-  let p = null; for (const t of parts) { let f = store.all('folder', { archived: false }).find((x) => low(x.title) === low(t) && (x.parentId || null) === (p?.id || null)); if (!f) { if (!create) return null; f = store.create('folder', { title: t, parentId: p?.id || null }); } p = f; } return p;
+// 先核對現有路徑與缺少的層級。直到真正寫入時，才在筆記的同一次交易補建資料夾。
+export function folderTarget(name, allow) {
+  const parts = String(name || '').split(/[/／]/).map(x => x.trim()).filter(Boolean);
+  const direct = store.peek(name);
+  const finish = (f, rest) => {
+    const path = folderPath(f?.id);
+    if (allow && f && (f.deletedAt || f.archived || !path.every(o => o.kind === 'folder' && !o.archived && allow(o))))
+      throw Error('資料夾不開放使用');
+    return { path, rest, label:[...path.map(titleOf), ...rest].join('/') };
+  };
+  if (direct?.kind === 'folder') return finish(direct, []);
+  if (!parts.length) {
+    if (name && allow) throw Error('請填寫資料夾名稱');
+    return finish(null, []);
+  }
+  const all = store.all('folder', {archived:false});
+  let parent = null;
+  for (let i=0; i<parts.length; i++) {
+    const key = low(parts[i]);
+    const found = all.filter(f => low(f.title) === key && (parts.length === 1 || (f.parentId || null) === (parent?.id || null)));
+    if (!found.length) return finish(parent, parts.slice(i));
+    if (allow && found.length > 1) throw Error('有同名的資料夾，請指定完整路徑或編號');
+    parent = found[0];
+  }
+  return finish(parent, []);
+}
+
+export function findFolder(name, { create, allow } = {}) {
+  if (!name) return null;
+  const { path, rest } = folderTarget(name, allow);
+  if (!create && rest.length) return null;
+  let parent = path.at(-1);
+  for (const title of rest) parent = store.create('folder',{title, parentId:parent?.id || null});
+  return parent || null;
 }
 // 刪資料夾：裡面的筆記和小資料夾移到上一層，不會跟著不見
 export function dropFolder(id) { const f = store.peek(id); if (!f) return; store.tx(`刪除資料夾「${titleOf(f)}」`, () => { for (const n of store.where('note', (x) => x.folderId === id)) store.update(n.id, { folderId: f.parentId || null }, { keepTime: true }); for (const k of store.where('folder', (x) => x.parentId === id)) store.update(k.id, { parentId: f.parentId || null }); store.remove(id); }); }
@@ -73,6 +102,8 @@ const links = memo((o) => {
 });
 const index = computed(() => { const byName = new Map(), byId = new Map(), put = (m, k, v) => { const l = m.get(k); if (l) l.push(v); else m.set(k, [v]); }; for (const o of store.everything()) { if (!canSearchLocally(o)) continue; for (const l of links(o)) put(l.id ? byId : byName, l.id || l.name, { from: o.id, ...l }); } return { byName, byId }; });
 const namesOf = (o) => [o.title, ...(o.aliases || [])].map(low).filter(Boolean);
+// 只解析傳入的筆記。範圍比對不建立全站索引。
+export const noteReferences = note => ({ titles: namesOf(note), references: links(note) });
 /** 連到這裡的 → [{ o, hits:[{ block, content }] }]，新的在前 */
 export function backlinks(id) {
   const o = store.get(id); if (!o) return []; const { byName, byId } = index.value, by = new Map();
@@ -81,23 +112,26 @@ export function backlinks(id) {
 }
 /** 提到這個名字、但還沒連起來的段落。名字太短（一個字）就不找，會到處都是 */
 export function mentions(id, max = 30) {
-  const o = store.peek(id), names = o ? namesOf(o).filter((n) => [...n].length >= 2) : []; if (!names.length) return []; const linked = new Set(backlinks(id).map((x) => x.o.id)), out = [];
+  const o = store.peek(id), names = canSearchLocally(o) ? namesOf(o).filter((n) => [...n].length >= 2) : []; if (!names.length) return []; const linked = new Set(backlinks(id).map((x) => x.o.id)), out = [];
   for (const n of store.all('note', { archived: false })) {
-    if (n.id === id || n.secret || linked.has(n.id)) continue; const t = textOf(n).toLowerCase(); if (!names.some((x) => t.includes(x))) continue;
-    walk(n.blocks, (b) => { if (!RICH_TYPES.has(b.type)) return; const p = inlineText(b.content), l = p.toLowerCase(), name = names.find((x) => l.includes(x)); if (!name || (/^[\w ]+$/.test(name) && !new RegExp(`(^|[^\\w])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w])`).test(l))) return; const i = l.indexOf(name); out.push({ o: n, block: b.id, text: p, from: i, to: i + name.length }); return 'stop'; }); if (out.length >= max) break;
+    if (n.id === id || n.secret || n.locked || linked.has(n.id)) continue; const t = textOf(n).toLowerCase(); if (!names.some((x) => t.includes(x))) continue;
+    walk(n.blocks, (b) => { if (!RICH_TYPES.has(b.type)) return; const p = inlineText(b.content), l = p.toLowerCase(), name = names.find((x) => l.includes(x)); if (!name || (/^[\w ]+$/.test(name) && !new RegExp(`(^|[^\\w])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\w])`).test(l))) return; const i = l.indexOf(name); out.push({ o: n, target: o, block: b.id, text: p, from: i, to: i + name.length }); return 'stop'; }); if (out.length >= max) break;
   }
   return out;
 }
 /** 把那一段裡的名字換成連結；原本在程式碼、連結裡的不動 */
 export function linkMention(m, id) {
-  const o = store.peek(id), n = store.peek(m.o.id); if (!o || !n) return false; const name = m.text.slice(m.from, m.to), to = titleOf(o); let done = false;
+  const o = store.peek(id), n = store.peek(m.o.id); if (!canSearchLocally(o) || !canSearchLocally(n) || o.kind !== 'note' || n.kind !== 'note' || n.locked || n.archived || m.o !== n || m.target !== o) return false; const name = m.text.slice(m.from, m.to), to = titleOf(o); let done = false;
   const swap = (s) => { const parts = s.split(/(\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)|`[^`]*`|https?:\/\/\S+)/); return parts.map((p, i) => { if (done || i % 2) return p; const k = p.toLowerCase().indexOf(name.toLowerCase()); if (k < 0) return p; done = true; const was = p.slice(k, k + name.length); return `${p.slice(0, k)}[[${to}${was === to ? '' : '|' + was}]]${p.slice(k + name.length)}`; }).join(''); };
   const run = (l) => l.map((b) => (b.id === m.block && RICH_TYPES.has(b.type) ? { ...b, content: swap(b.content) } : b.cols ? { ...b, cols: b.cols.map((c) => ({ ...c, blocks: run(c.blocks) })) } : b)), blocks = run(n.blocks); if (!done) return false;
   store.update(n.id, { blocks, excerpt: excerptOf(blocks, n.title) }, { label: `連到「${to}」` }); return true;
 }
 /** 改了標題，別篇裡的 [[舊標題]] 一起改。回傳改了幾篇 */
-export function renameLinks(id, from, to) {
-  const a = low(from); if (!a || !to?.trim() || a === low(to) || store.all('note').some((n) => n.id !== id && low(n.title) === a)) return 0; const { byName } = index.peek(), ids = [...new Set((byName.get(a) || []).map((l) => l.from))].filter((i) => i !== id); if (!ids.length) return 0;
+export function renameLinks(id, from, to, allow = canSearchLocally) {
+  const a = low(from); if (!a || !to?.trim() || a === low(to) || store.all('note').some((n) => n.id !== id && low(n.title) === a)) return 0; const { byName } = index.peek(), ids = [...new Set((byName.get(a) || []).map((l) => l.from))].filter(i => {
+    const item = store.peek(i);
+    return i !== id && item && !item.deletedAt && !item.secret && !item.locked && allow(item);
+  }); if (!ids.length) return 0;
   const esc = from.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+'), re = new RegExp(`\\[\\[\\s*${esc}\\s*(?=[\\]|#^])`, 'gi'), safe = to.trim().replace(/[[\]|#^]/g, ' '), deep = (v) => (typeof v === 'string' ? (v.includes('[[') ? v.replace(re, () => '[[' + safe) : v) : Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, deep(x)])) : v);
   store.update(id, { title: from.trim() }, { undo: false, keepTime: true });   // 名字和連結算同一步，復原時才不會只有連結回去、變成連不到
   store.tx(`改名，連同 ${ids.length} 篇裡的連結`, () => { store.update(id, { title: to.trim() }); for (const i of ids) { const o = store.peek(i), p = {}; for (const f of ['blocks', 'note', 'description', 'desc', 'content']) if (o[f]) { const v = deep(o[f]); if (JSON.stringify(v) !== JSON.stringify(o[f])) p[f] = v; } if (o.kind === 'note' && p.blocks) p.excerpt = excerptOf(p.blocks, o.title); if (Object.keys(p).length) store.update(i, p, { keepTime: true }); } });
@@ -116,9 +150,26 @@ export function appendBlocks(id, add, { under, label = '寫進筆記' } = {}) {
   list.splice(at, 0, ...add); return setBlocks(id, list, { label });
 }
 // 合併：照順序接成一篇，每篇的標題變成小標；原本的移到垃圾桶
-export function mergeNotes(ids, title) {
-  const list = ids.map((i) => store.peek(i)).filter((n) => n && !n.secret); if (list.length < 2) return null; const name = title || nameOf(list[0]);
-  return store.tx(`合併 ${list.length} 篇筆記`, () => { const n = makeNote({ title: name, tags: [...new Set(list.flatMap((x) => x.tags || []))], folderId: list[0].folderId, blocks: list.flatMap((x, i) => [...(x.title && (i || x.title !== name) ? [newBlock('heading', { level: 2, content: x.title })] : []), ...cloneBlocks(x.blocks)]) }); for (const x of list) for (const l of x.links || []) store.link(n.id, l.to, l.rel); store.remove(list.map((x) => x.id)); return n; });
+export function mergeNotes(ids, title, allow = canSearchLocally) {
+  const source = new Set(ids);
+  const list = ids.map(id => store.peek(id));
+  if (source.size < 2 || source.size !== ids.length || list.some(n =>
+    n?.kind !== 'note' || n.deletedAt || n.secret || n.locked || !allow(n) || !Array.isArray(n.blocks))) return null;
+  const name = title || nameOf(list[0]);
+  const names = list.flatMap(n => [n.title, ...(n.aliases || [])]).filter(t => t && low(t) !== low(name));
+  const blocks = list.flatMap((n, i) => [
+    ...(n.title && (i || n.title !== name) ? [newBlock('heading', { level:2, content:n.title })] : []),
+    ...cloneBlocks(n.blocks)
+  ]);
+  // 也保留由第三篇筆記指向原稿的關聯。外部物件不用跟著改，原稿放回時可照原樣使用。
+  const links = list.flatMap(n => store.linksOf(n.id)).filter(l => !source.has(l.id) && allow(store.peek(l.id)));
+  return store.tx(`合併 ${list.length} 篇筆記`, () => {
+    const n = makeNote({ title:name, aliases:[...new Set(names)], tags:[...new Set(list.flatMap(x => x.tags || []))],
+      folderId:list[0].folderId, blocks });
+    for (const l of links) store.link(n.id, l.id, l.rel);
+    store.remove(ids);
+    return store.peek(n.id);
+  });
 }
 export const filesBlocks = (files) => files.map((f) => { const title = (f.name || '').replace(/\.[^.]+$/, ''), m = f.mime || f.type || ''; return /^image\//.test(m) ? newBlock('image', { blobId: f.id, caption: '' }) : /^audio\//.test(m) ? newBlock('audio', { blobId: f.id, title }) : /^video\//.test(m) ? newBlock('video', { blobId: f.id, title }) : newBlock('file', { blobId: f.id, name: f.name || '檔案', size: f.size || 0, mime: m }); });
 // 一段文字裡的待辦區塊，還沒放進待辦清單的

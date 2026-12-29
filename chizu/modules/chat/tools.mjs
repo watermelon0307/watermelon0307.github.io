@@ -67,6 +67,18 @@ async function searchObjects({query,kinds:only,limit},ctx) {
 }
 
 export const chatTools = [
+  { name:'local_math', title:'本機計算', perm:'read', keywords:'計算 算式 單位換算', redactLog:true,
+    desc:'計算單行數字算式或常見單位換算，不讀取帳本。',params:obj({ expression:S('算式') },['expression']),
+    async run({expression}) { return (await import('../../ai/calculation.mjs')).solveLocal(expression); } },
+  { name:'device_time', title:'裝置時間', perm:'read', keywords:'現在幾點 星期幾 日期 時間',
+    desc:'使用這台裝置的日期或時間，不讀取行事曆。',
+    params:obj({ part:{type:'string',enum:['date','time'],default:'time',title:'日期或時間'},
+      locale:{type:'string',enum:['zh-TW','en','ja','ko'],default:'zh-TW',title:'語言'} }),
+    run({part,locale}) {
+      const options = part === 'date' ? {dateStyle:'full'} : {hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+      const text = new Intl.DateTimeFormat(locale,options).format(Date.now());
+      return { message:part === 'time' && locale === 'zh-TW' ? '現在是 ' + text + '。' : text };
+    } },
   { name: 'find_tools', title: '找工具', quiet: true, perm: 'read', desc: '現有工具做不到時，用一句話描述想做的事，找出其他可以用的工具與它們的參數。找到後用 use_tool 執行。', params: obj({ need: S('想做的事') }, ['need']),
     run: ({ need }, ctx) => { const p=skillsActor(ctx); const list = rankTools(need, (p?allowedTools(p,toolList()):toolList()).filter((t) => t.name !== 'find_tools' && t.name !== 'use_tool')).slice(0, 8); return { message: list.length ? `找到 ${list.length} 個工具` : '沒有找到合適的工具', data: list.map((t) => ({ name: t.name, 用途: `${t.title}：${t.desc}`, 權限: PERMS[t.perm], params: t.params })) }; } },
   { name: 'use_tool', title: '使用工具', quiet: true, perm: 'read', desc: '執行用 find_tools 找到的工具。name 是工具名稱，args 是那個工具的參數。', params: obj({ name: S('工具名稱'), args: { type: 'object', title: '參數' } }, ['name']), run: ({ name, args }, ctx) => {

@@ -1,6 +1,8 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
 import { loadDraft as loadCalendarDraft } from '../modules/calendar/draft-loader.mjs';
+import { clockQuestion, noteQuestion, chatSchedule, lookupText, questionBody, localGreeting, chatCalendar } from './chat-phrases.mjs';
+import { mathQuestion } from './calculation.mjs';
 import { listQuestion } from './list-question.mjs';
 import { writingTool, writingText, commandLines, scheduleLabel, itemText, alreadyDone } from './writing.mjs';
 import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
@@ -15,7 +17,7 @@ export { commandLines };
 export async function listRequest(text, ctx) {
   if (typeof text !== 'string' || text.length > 80 || /[\r\n\u2028\u2029]/.test(text)) return;
   ctx ||= { ...nlContext(), calendarTz:settings.peek('cal.tz'), weekStart: settings.peek('week.first', 1) };
-  const s = text.trim(), quick = listQuestion(s,ctx);
+  const s = questionBody(text), quick = clockQuestion(s) || mathQuestion(s) || noteQuestion(s,ctx) || listQuestion(s,ctx);
   if (quick) return quick;
   if (!/[待代][辦办]|任[務务]|行程|日程|安排|有空|空不空|空[檔档閒闲]/.test(s) ||
       !/[哪什幾几嗎吗？?]|多少|有沒|有没|查|列出|空不空/.test(s) ||
@@ -107,6 +109,7 @@ export async function plan(text, extra = {}) {
     }
     if (alreadyDone(line)) continue;
     const body = itemText(line), target = writingTool(body);
+    if (!target && extra.conversation && localGreeting(body)) continue;
     const question = !target && await listRequest(body, ctx);
     if (question) {
       // 明確查詢只能交給啟用的讀取工具。關閉該應用時，不把問句當成新增指令。
@@ -115,12 +118,18 @@ export async function plan(text, extra = {}) {
       continue;
     }
     let best = null;
+    const calendar = !extra.conversation || chatCalendar(body);
     list ||= toolList().filter(t => t.match);
     for (const t of list) {
       if (target && target !== t.name) continue;
+      if (!calendar && ['list_events','list_tasks','find_free_time'].includes(t.name)) continue;
       let m;
       try { m = await t.match(target ? writingText(body) : body, ctx); }
       catch (e) { console.warn('規則判斷出錯', t.name, e); }
+      if (m && extra.conversation) {
+        if ((t.name === 'create_task' || t.name === 'create_event') && !chatSchedule(body, m.score)) continue;
+        if (t.name === 'log_health' && m.args?.type === 'mood' && !/記錄|紀錄|记录|记下|記下|心情\s*[：:]/.test(body)) continue;
+      }
       if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also };
     }
     if (!best || best.score < 0.45) continue;
@@ -174,4 +183,18 @@ export function resolvePlans(plans, picks, { preview = false } = {}) {
   });
 }
 // 沒有對應的動作時，把它當成找資料
-export async function lookup(text, limit = 5) { const q = text.replace(/^(請|幫我|麻煩)?(找一下|找找|找|搜尋|查一下|查|看看|有沒有)/, '').replace(/(在哪裡|在哪|是什麼|的筆記|嗎)?[？?。]*$/, '').trim() || text; return search(q, { limit }); }
+export async function lookup(text, limit = 5, filter) {
+  const query = lookupText(text);
+  const hits = await search(query, { limit, filter, forAI:true });
+  // 避免長句只因同一個「看」或「花」就翻出私人資料。短關鍵字和單字查詢照常顯示。
+  if (query.length < 4) return hits;
+  return hits.filter(h => {
+    let first;
+    for (const {snippet, marks} of h.hits) for (const [a,b] of marks) {
+      const word = snippet.slice(a,b);
+      first ??= word;
+      if (b - a > 1 || first !== word) return true;
+    }
+    return false;
+  });
+}

@@ -65,6 +65,16 @@
 ### 筆記 `note`
 `type(normal|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties`
 
+### 對話查筆記與確認變更
+
+- `ai/chat-phrases.mjs` 區分唯讀問句、問候和明確的新增指令。首頁和對話都用 `conversation`，快速建立的短標題規則獨立。日期條件以本機時區的日界線套用在 `updatedAt`，不要用固定毫秒數切日。
+- `core/settings.mjs` 只寫尚未提交的欄位，儲存前先讀取同帳號的最新設定。金額遮蔽、資料讀寫權限與工具開關會立即提交。多份草稿由 `modules/chat/drafts.mjs` 比對版本，清除紀錄不能被舊分頁重新帶回。儲存受阻時保留本頁狀態，並在頁面恢復時再讀取設定。
+- `ai/calculation.mjs` 只接受有限的算術字元和單位。讀取型工具 `local_math` 延後載入既有的 `calc/calcnote.mjs`，不執行程式碼或讀取帳本。
+- `list_notes` 的本機查詢結果只把物件編號帶回對話。重新顯示、展開、比對或確認時都須重查目前權限、角色和原始範圍。單次授權保存在記憶體，查詢不會把摘要抄進對話或工具紀錄。
+- `modules/notes/related-data.mjs` 篩選候選範圍，背景比對只使用候選的標題、標籤、節錄與關係。取消時停止工作。確定前再次核對物件版本，整批連結使用單一 `store.tx`，不覆寫文章。
+- `modules/notes/changes.mjs` 在確認卡顯示前固定目標與版本。目的地已改名、現有或新建路徑與預覽不符，都要請使用者重新核對。不可略過其中一篇、改用同名物件或在核對前先建資料夾。多選合併採清單顯示順序。
+- 回歸測試見 `chat-phrases`、`notes-access`、`notes-edits`、`settings-tabs`、`notes-related`，以及瀏覽器測試 `chat-keep-text`、`chat-list-early`、`chat-matches`、`chat-note-links`、`chat-note-changes`、`notes-related`。
+
 ## 3. 區塊（筆記內容）
 
 筆記的 `blocks` 是**平的陣列**，用 `indent`（0–6）表示層級；`toggle` 與可摺疊標題收起時，隱藏後面縮排更深（或標題層級更低）的區塊。只有 `columns` 會把區塊放在裡面。

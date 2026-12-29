@@ -1,13 +1,12 @@
 // 「告訴芝芝」先核對收支和變更，一般待辦可直接記下並復原。
 import { html, signal, useState, useEffect, useLayoutEffect, useRef } from '../core/lib.mjs';
-import { runTool, tools } from '../core/registry.mjs';
-import { go, usePane } from '../core/router.mjs';
+import { runTool } from '../core/registry.mjs';
+import { usePane } from '../core/router.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
 import { IconBtn } from '../core/ui/base.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { toast } from '../core/ui/overlay.mjs';
 import { cx } from '../core/ui/hooks.mjs';
-import { pickProvider } from '../ai/providers.mjs';
 import { me } from '../core/account.mjs';
 import { booting, waitForTools, callAI, helper, helperText } from './state.mjs';
 import { deliver } from './ai.mjs';
@@ -33,9 +32,10 @@ export async function hear(text, signal = new AbortController().signal, onDraft)
   if (entry?.action) return deliver(t, [], valid);
   if (entry?.reason) throw Error(entry.reason);
   if (entry?.review) return !!(await entry.review.open(t, { owner, signal }));
-  const ps = await rules.plan(t);
-  if (!valid()) return false;
+  // 單句沿用對話的判斷。只有明確的「放進收件箱」才可以直接寫入收件箱。
   const lines = rules.commandLines(t).length;
+  const ps = await rules.plan(t, { conversation: lines === 1, signal });
+  if (!valid()) return false;
   const all = new Set(ps.map(p => p.line)).size === lines;
   const review = reviewTarget(ps)?.review;
   if (review) {
@@ -54,8 +54,7 @@ export async function hear(text, signal = new AbortController().signal, onDraft)
     return;
   }
   if (all && ps.length && ps.every((p) => p.tool.perm !== 'read' && p.score >= 0.7)) { helperText.value = t; helper.value = 'cmd'; return; }
-  if (ps.length || pickProvider('chat') || !tools.has('add_inbox')) return deliver(t, [], valid);
-  const r = await runTool('add_inbox', { text: t }, { source: 'user' }); toast('先放進收件箱', { action: { label: '看看', run: () => go('#/inbox') }, icon: 'tray' }); return r;
+  return deliver(t, [], valid);
 }
 export const asking = signal('');                                                   // 輸入列現在的樣子（在聽、在做），旁邊的芝芝跟著變表情
 // 首頁、分割欄和底欄各保留自己的草稿。只在這一頁的記憶體裡，換身分時清空。

@@ -10,6 +10,7 @@
 //
 // 怎麼判斷：先列出每一篇談到哪些詞、多重（標題最重，內文提得越多次越重）；一個詞在這兩群都有份量、在別群又少見，才算共同的話題。
 // 「最近、記得、提高」這種到處都有的詞不算，兩邊各順口提到一次的也不算。
+import { gapTextLimit } from './gap-input.mjs';
 import { communities, indexGraph, inGroup } from './network.mjs';
 import { tokens } from '../text/seg.mjs';
 import { fold } from '../text/hans.mjs';
@@ -36,12 +37,12 @@ function meaning(t, key) {
 
 // ---------- 每一篇談到什麼 ----------
 // weight：詞 → 份量 0–1；shown：詞 → 原本的寫法；runs：連在一起的詞，找「奶油乳酪」這種完整說法用
-function profile(node, maxText) {
+function profile(node, maxText, cutsByRun) {
   const out = { weight: new Map(), shown: new Map(), runs: [], flat: '', tags: new Set() }, seen = new Map();
   const read = (text, heavy) => {
     const src = String(text || ''); if (!src.trim()) return;
     let run = [], end = -1;
-    for (const t of tokens(src)) {
+    for (const t of tokens(src, { cutsByRun })) {
       const key = fold(t.text), m = meaning(t, key);
       if (run.length && (t.from !== end || !m)) { out.runs.push(run); run = []; }
       if (!m) continue;
@@ -67,7 +68,7 @@ function sharedWords(a, b, rare, least = 0.03) {
     if (!b.weight.has(run[i].key)) { i++; continue; }
     let j = i + 1, key = run[i].key; while (j < run.length && b.flat.includes(key + run[j].key)) key += run[j++].key;
     const part = run.slice(i, j), worth = part.some((p) => !COMMON.has(p.key)); i = j;
-    const score = Math.max(...part.map((p) => (b.weight.has(p.key) ? heat(p.key) : 0))) * (1 + 0.1 * (part.length - 1));
+    const score = part.reduce((max, p) => b.weight.has(p.key) ? Math.max(max, heat(p.key)) : max, 0) * (1 + 0.1 * (part.length - 1));
     if (worth && score >= least) both.push({ key, text: part.reduce((s, p) => s + (s && /[a-z0-9]$/i.test(s) && /^[a-z0-9]/i.test(p.text) ? ' ' : '') + p.text, ''), score });
   }
   both.sort((p, q) => q.score - p.score || q.key.length - p.key.length || (p.key < q.key ? -1 : 1));
@@ -87,16 +88,20 @@ const either = (list) => 1 - list.reduce((p, v) => p * (1 - v), 1);             
 function* search(nodes, edges, { of = null, limit = 8, pairs = 3, maxLinks = 0, minScore = 0.15, orphans = true } = {}) {
   const seen = new Set(), list = nodes.filter((n) => n && !n.ghost && !seen.has(n.id) && seen.add(n.id)).sort((a, b) => (a.id < b.id ? -1 : 1)), total = list.length;
   if (total < 2) return [];
-  const group = of || communities(list, edges).of, maxText = Math.max(100, Math.min(1500, Math.floor(400000 / total))), notes = [], df = new Map();
-  for (const n of list) { const p = profile(n, maxText); notes.push(p); for (const k of p.weight.keys()) df.set(k, (df.get(k) || 0) + 1); if ((notes.length & 7) === 0) yield; }
-  const rare = (k) => Math.log(1 + total / df.get(k)) / Math.log(1 + total);             // 越少見越有意義：只在兩三篇出現的接近 1
+  const group = of || communities(list, edges).of, maxText = gapTextLimit(total), notes = [], df = new Map(), cuts = new Map();
+  for (const n of list) { const p = profile(n, maxText, cuts); notes.push(p); for (const k of p.weight.keys()) df.set(k, (df.get(k) || 0) + 1); if ((notes.length & 7) === 0) yield; }
+  // 只在本次查找共用短句的斷詞位置及每個詞的稀有度。不把筆記內容留在模組層。
+  const scale = Math.log(1 + total), rarity = new Map();
+  for (const [key, count] of df) if (count > 1) rarity.set(key, Math.log(1 + total / count) / scale);
+  const rare = (k) => rarity.get(k) ?? 1;
   const { keys, members, lone } = split(list, group), ctx = { list, notes, rare, df, g: indexGraph(list, edges), keys, members };
   const found = yield* betweenGroups(ctx, { pairs, maxLinks, minScore });
-  if (orphans) found.push(...(yield* forLone(ctx, lone, minScore)));
+  if (orphans) yield* forLone(ctx, lone, minScore, found);
   return found.sort((p, q) => q.score - p.score || (p.kind < q.kind ? -1 : p.kind > q.kind ? 1 : 0) || (p.pairs[0].from < q.pairs[0].from ? -1 : 1)).slice(0, limit);
 }
 export function knowledgeGaps(nodes, edges, options) { const job = search(nodes, edges, options); for (;;) { const r = job.next(); if (r.done) return r.value; } }
 export async function findGaps(nodes, edges, { signal, ...options } = {}) {
+  signal?.throwIfAborted?.();
   const job = search(nodes, edges, options); let t = performance.now();
   for (;;) {
     const r = job.next(); if (r.done) return r.value;
@@ -125,11 +130,14 @@ function* topics({ notes, members, df }) {
 
 function* betweenGroups(ctx, { pairs, maxLinks, minScore }) {
   const { members, keys } = ctx, by = yield* topics(ctx), links = linkCounts(ctx), found = [], hits = new Map();
+  let work = 0;
   for (const [k, groups] of by) {
+    if ((++work & 31) === 0) yield;
     const busy = groups.filter((g) => g.s >= SOME).sort((p, q) => q.m - p.m || p.c - q.c).slice(0, 60).sort((p, q) => p.c - q.c); if (busy.length < 2) continue;
     // 只有兩三群在談的，比每一群都談一點的更能說明「它們該連起來」。many 是實際上有幾群把它當話題，own 是這個詞有多專屬於少數幾群
     const most = groups.reduce((v, g) => Math.max(v, g.m), 0), many = Math.max(2, groups.reduce((sum, g) => sum + (g.m / most) ** 2, 0)), own = Math.log(1 + members.length / many) / Math.log(1 + members.length / 2);
     for (let i = 0; i < busy.length; i++) for (let j = i + 1; j < busy.length; j++) {
+      if ((++work & 1023) === 0) yield;
       const p = busy[i], q = busy[j], m = Math.sqrt(p.m * q.m), s = own * p.s * q.s * Math.sqrt(m / most); if (s < SURE) continue;
       const at = p.c * members.length + q.c; if (!hits.has(at)) hits.set(at, []); hits.get(at).push([s, k, m]);
     }
@@ -153,7 +161,12 @@ function linkCounts({ g, list, members }) {
   return out;
 }
 
-const closeness = (a, b, rare) => { const [p, q] = a.weight.size > b.weight.size ? [b.weight, a.weight] : [a.weight, b.weight], found = []; for (const [k, w] of p) { const v = q.get(k); if (v) found.push(rare(k) * Math.sqrt(w * v)); } return either(found); };
+function closeness(a, b, rare) {
+  const [p, q] = a.weight.size > b.weight.size ? [b.weight, a.weight] : [a.weight, b.weight];
+  let miss = 1;
+  for (const [k, w] of p) { const v = q.get(k); if (v) miss *= 1 - rare(k) * Math.sqrt(w * v); }
+  return 1 - miss;
+}
 const cite = ({ list, notes, rare }, i, j, score) => { const s = sharedWords(notes[i], notes[j], rare); return s.words.length || s.tags.length ? { from: list[i].id, to: list[j].id, score: round(score), shared: all(s), why: pairWhy(s) } : null; };
 
 // 只看真的談到共同話題的那幾篇；一篇只推薦一次，建議才不會都擠在同一篇
@@ -171,17 +184,48 @@ function bestPairs(ctx, A, B, words, max) {
 function tally(pairs) { const m = new Map(); for (const p of pairs) p.shared.forEach((w, k) => m.set(w, (m.get(w) || 0) + p.score / (k + 1))); return [...m].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).map(([w]) => w).filter((w, i, list) => !list.some((o) => o !== w && o.includes(w))).slice(0, 5); }
 
 // 孤立的節點：找談的東西最接近的一兩個，提議接回去
-function* forLone(ctx, lone, minScore) {
-  const { notes, rare, df, list } = ctx, post = new Map(), out = []; if (!lone.length) return out;
-  notes.forEach((p, i) => { for (const [k, w] of p.weight) { if (df.get(k) < 2) continue; if (!post.has(k)) post.set(k, []); post.get(k).push([i, w]); } });
+function* forLone(ctx, lone, minScore, out) {
+  if (!lone.length) return;
+  const { notes, rare, df, list } = ctx, post = new Map(), threshold = Math.max(SURE, minScore);
+  // 一對筆記至少要有一個詞滿足 rare × w × v >= threshold，而兩邊的權重都不超過 1。
+  // 先排除必定不達標的配對。計算相似度時仍取完整權重，讓共同標籤也能影響排名。
+  for (let i = 0; i < notes.length; i++) {
+    for (const [k, w] of notes[i].weight) {
+      if (df.get(k) < 2 || rare(k) * w < threshold) continue;
+      if (!post.has(k)) post.set(k, []);
+      post.get(k).push([i, w]);
+    }
+    if ((i & 127) === 127) yield;
+  }
+  const seen = new Uint32Array(list.length);
   let work = 0;
   for (const i of lone) {
-    const top = new Map(); for (const [k, w] of notes[i].weight) for (const [j, v] of post.get(k) || []) if (j !== i) top.set(j, Math.max(top.get(j) || 0, rare(k) * w * v));
-    // 至少要有一個詞證據夠強，零碎的巧合不算
-    const near = [...top].filter(([, s]) => s >= Math.max(SURE, minScore)).map(([j]) => [closeness(notes[i], notes[j], rare), j]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, 5), best = [];
-    for (const [s, j] of near) { const p = cite(ctx, i, j, s); if (p) best.push(p); if (best.length === 2) break; }
-    if (best.length) out.push({ kind: 'orphan', id: list[i].id, names: [nameOf(list[i])], links: 0, score: best[0].score, shared: tally(best), pairs: best, why: `「${brief(nameOf(list[i]))}」還沒有和任何東西連在一起，內容和「${brief(nameOf(list.find((n) => n.id === best[0].to)))}」很接近` });
-    if ((++work & 7) === 0) yield;
+    const near = [];
+    for (const [key, weight] of notes[i].weight) {
+      const candidates = post.get(key);
+      if (!candidates) continue;
+      const evidence = rare(key) * weight;
+      if (evidence < threshold) continue;
+      for (const [j, v] of candidates) {
+        if ((++work & 255) === 0) yield;
+        if (i === j || seen[j] === i + 1 || !(evidence * v >= threshold)) continue;
+        seen[j] = i + 1;
+        const score = closeness(notes[i], notes[j], rare);
+        let at = 0;
+        while (at < near.length && (near[at][0] > score || (near[at][0] === score && near[at][1] < j))) at++;
+        if (at < 5) { near.splice(at, 0, [score, j]); if (near.length > 5) near.pop(); }
+      }
+    }
+    const best = [];
+    let closest;
+    for (const [score, j] of near) {
+      const pair = cite(ctx, i, j, score);
+      if (!pair) continue;
+      if (!best.length) closest = list[j];
+      best.push(pair);
+      if (best.length === 2) break;
+    }
+    if (best.length) out.push({ kind: 'orphan', id: list[i].id, names: [nameOf(list[i])], links: 0, score: best[0].score, shared: tally(best), pairs: best, why: `「${brief(nameOf(list[i]))}」還沒有和任何東西連在一起，內容和「${brief(nameOf(closest))}」很接近` });
+    yield;
   }
-  return out;
 }
