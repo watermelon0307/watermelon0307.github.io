@@ -16118,10 +16118,32 @@ function vdA(e) {
 }
 class RdA {
   listeners = /* @__PURE__ */ new Set();
+  // Only live turn identifiers travel in the handshake. The local DB
+  // owns transcripts. Never retain a prompt, preview, voice or draft here.
+  typing = new Map();
+  trackTurn(event) {
+    const m = event.type === "message" ? event.message : null;
+    if (event.type !== "typing" && (!m || !this.typing.size)) return;
+    const {conversationId,sender} = m || event;
+    if (!conversationId || !sender || sender === "user" || sender === "system") return;
+    const key = JSON.stringify([conversationId,sender]);
+    const state = this.typing.get(key);
+    const gen = event.generation;
+    if (!m && event.on) {
+      this.typing.set(key, {conversationId,sender,generation:gen || state?.generation,waiting:true});
+    } else if (state && (!gen || state.generation === gen)) {
+      if (!m) this.typing.delete(key);
+      else if (m.kind !== "tool" && m.kind !== "thinking") {
+        state.waiting = false;
+        if (gen && m.turnId && m.kind === "text") state.stream = {id:m.id,turnId:m.turnId};
+      }
+    }
+  }
   subscribe(A) {
     return this.listeners.add(A), () => this.listeners.delete(A);
   }
   publish(A) {
+    this.trackTurn(A);
     for (const t of this.listeners) try {
       t(A);
     } catch {
@@ -52264,7 +52286,8 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     signal.addEventListener("abort",abort,{once:true});
     try {
       if (signal.aborted) return abort();
-      await E.writeSSE({event:"hello",data:"{}"});
+      const session = {typing:[...A.bus.typing.values()],groups:[...ywGroupQueues.get(A)?.keys() || []]};
+      await E.writeSSE({event:"hello",data:JSON.stringify(session)});
       while (!E.aborted) {
         if (queue.length) {
           // Drain in order without shifting every remaining element on a burst.
@@ -53490,20 +53513,25 @@ function ywLiveFeed() {
     if (clients.size && !retired)
       timer=setTimeout(()=>{timer=null;open();}, Math.min(30000,1500 * 2 ** retry++));
   }
-  function tell(client,name,event) {
+  function tell(client,name,event,session) {
     if (!clients.has(client)) return;
-    try { client[name]?.(event); } catch { /* isolate consumers */ }
+    try { client[name]?.(event,session); } catch { /* isolate consumers */ }
   }
   function open() {
     if (retired || source || timer!==null || !clients.size) return;
     let own;
     try { source=own=new EventSource("/api/events"); }
     catch { reconnect();return; }
-    own.addEventListener("hello",()=>{
+    own.addEventListener("hello",event=>{
       if (source!==own || online) return;
       online=true;
       const retrying=retry>0;
-      for (const client of [...clients]) tell(client,"ready",retrying);
+      let session;
+      if (retrying) try {
+        const data=JSON.parse(event.data);
+        if (Array.isArray(data?.typing) && Array.isArray(data?.groups)) session=data;
+      } catch { /* older local event source */ }
+      for (const client of [...clients]) tell(client,"ready",retrying,session);
     });
     own.addEventListener("ev",event=>{
       if (source!==own) return;
@@ -53530,7 +53558,13 @@ function GjA() {
   ey = window.__yuwenLocal.events((e) => {
     const A = JSON.parse(e.data);
     UjA(A), $x.forEach((t) => t(A));
-  }, retrying => {
+  }, (retrying,session) => {
+    if (session) {
+      const typing=Object.create(null);
+      for (const turn of session.typing) if (turn.waiting)
+        (typing[turn.conversationId]??=[]).push(turn.sender);
+      gr({typing});
+    }
     // 第一次握手前剛讀過完整清單。資料若已變動、缺少版本或重新連線，仍重新讀取。
     const revision=Cs.boot?.listRevision;
     if (connected || retrying || !Number.isSafeInteger(revision) || revision!==globalThis.YWVecMemApp?.db?.raw?.listRevision)
@@ -53556,7 +53590,11 @@ function UjA(e) {
       break;
     case "typing": {
       const A = new Set(Cs.typing[e.conversationId] ?? []);
-      e.on ? A.add(e.sender) : A.delete(e.sender), gr({ typing: { ...Cs.typing, [e.conversationId]: [...A] } });
+      e.on ? A.add(e.sender) : A.delete(e.sender);
+      const typing = { ...Cs.typing };
+      if (A.size) typing[e.conversationId]=[...A];
+      else delete typing[e.conversationId];
+      gr({typing});
       break;
     }
     case "call_cancelled":

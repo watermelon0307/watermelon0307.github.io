@@ -3727,10 +3727,10 @@
       deliver(ev);
     };
     let connected=false;
-    const ready = retrying => {
+    const ready = (retrying,session) => {
       // Re-read from the DB after a gap. Replaying old call or send actions
       // would duplicate notifications and writes.
-      if (connected || retrying) deliver({type:"refresh",scope:"conversations",reconnected:true});
+      if (connected || retrying) deliver({type:"refresh",scope:"conversations",reconnected:true,session});
       connected=true;
     };
     try {

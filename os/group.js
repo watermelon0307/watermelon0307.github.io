@@ -80,39 +80,122 @@
   }
   var drafts = W.draftStore('group', 4000);
   var loadSeq = 0, olderCursor = null, fetchingOlder = false;
+  let reading = false, reconciling = false, revisit = false;
   function active(id) { return S.conv && S.conv.id === id; }
-  function loadMsgs(older) {
-    if (!S.conv) return Promise.resolve();
+  function reconcileRoom() {
+    if (!S.conv || !W.isCurrentProfile()) return;
+    // Don't invalidate a lookup, a room opening or an older-page prepend.
+    // Multiple gaps during one read need just one additional snapshot.
+    if (reading) { revisit = true; return; }
+    loadMsgs('reconcile');
+  }
+  function captureRow(box, keep) {
+    if (!box?.clientHeight) return;
+    const top = box.getBoundingClientRect().top;
+    for (const el of box.querySelectorAll('.g-msg[data-mid]')) {
+      if (!keep.has(el.dataset.mid)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom > top) return {id:el.dataset.mid, offset:rect.top-top};
+    }
+  }
+  function restoreRow(box, anchor) {
+    const el = anchor && findRow(anchor.id);
+    if (el) box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - anchor.offset;
+  }
+  function localRow(m) { return m.local || m.localNotice; }
+  function acknowledged(id, operationId) {
+    return active(id) && S.msgs.some(m =>
+      !localRow(m) && m.sender==='user' && m.meta?.operationId===operationId);
+  }
+  async function loadMsgs(older) {
+    if (!S.conv) return;
     const before = older === true && olderCursor;
-    if (older === true && (!before || fetchingOlder)) return Promise.resolve();
+    if (older === true && (!before || fetchingOlder)) return;
+    const sync = older === 'reconcile';
     const id = S.conv.id, seq = ++loadSeq, owner = W.draftOwner();
-    const valid = () => active(id) && seq === loadSeq && owner === W.draftOwner();
-    fetchingOlder = !!before;
+    const valid = () => active(id) && seq === loadSeq && owner === W.draftOwner() && W.isCurrentProfile();
     const path = '/api/conversations/' + encodeURIComponent(id);
-    const query = before ? '&before=' + encodeURIComponent(before.createdAt) + '&beforeId=' + encodeURIComponent(before.id) : '';
-    return api(path + '/messages?limit=100' + query).then(rows => {
-      if (!valid() || !Array.isArray(rows)) return;
-      // 使用未過濾的分頁錨點，隱藏的工具紀錄與同毫秒的訊息也要往前走。
-      olderCursor = rows.length === 100 && rows[0].id !== before?.id ? rows[0] : null;
-      const visible = rows.filter(m => m.kind !== 'tool' && m.kind !== 'thinking');
-      if (!before) {
-        S.msgs = visible;
-        api(path + '/read', {body:{}}).catch(() => {});
+    const prior = before ? null : new Set(S.msgs);
+    const first = sync && S.msgs.find(m => !localRow(m));
+    let tail;
+    if (sync) for (let i=S.msgs.length-1; i>=0; i--) if (!localRow(S.msgs[i])) { tail=S.msgs[i]; break; }
+    const pages = [], seen = new Set();
+    let cursor = before;
+    if (reconciling && before) revisit = true;
+    reading = true;
+    reconciling = sync;
+    fetchingOlder = !!before;
+    try {
+      // Recover the part the reader actually had open. Seek by (time, id)
+      // because imports can contain a whole page with one timestamp.
+      do {
+        const query = cursor ? '&before=' + encodeURIComponent(cursor.createdAt) + '&beforeId=' + encodeURIComponent(cursor.id) : '';
+        const page = await api(path + '/messages?limit=100&view=story' + query);
+        if (!valid()) return;
+        if (!Array.isArray(page)) throw Error('訊息資料格式錯誤');
+        const more = page.length === 100 && page[0].id !== cursor?.id;
+        let rows = page.filter(m => m.kind !== 'tool' && m.kind !== 'thinking');
+        if (first && page.length) {
+          const at = rows.findIndex(m => m.id === first.id);
+          if (at >= 0) rows = rows.slice(at);
+          else if (page[0].createdAt < first.createdAt && (pages.length || page.at(-1).createdAt >= first.createdAt)) rows = rows.filter(m => m.createdAt >= first.createdAt);
+        }
+        const trimmed = rows.length < page.length;
+        cursor = (more || trimmed) && rows.length ? rows[0] : null;
+        // A deleted first item may have left no row from this page.
+        if (trimmed && !rows.length && more) cursor = pages.at(-1)?.[0] || null;
+        pages.push(rows);
+        if (!cursor || !first || !more || page[0].createdAt < first.createdAt || rows[0]?.id === first.id) break;
+        if (seen.has(cursor.id)) throw Error('重複的訊息頁');
+        seen.add(cursor.id);
+        if (pages.length % 4 === 0) await new Promise(resolve => setTimeout(resolve, 0));
+        if (!valid()) return;
+      } while (cursor);
+      const rows = pages.reverse().flat(), box = $('#gmsgs');
+      olderCursor = cursor;
+      if (before) {
+        const known = new Set(S.msgs.map(m => m.id));
+        const anchor = captureRow(box, known);
+        S.msgs = rows.filter(m => !known.has(m.id)).concat(S.msgs);
+        if (!box) return;
+        STK?.release();
+        repaintMsgs();
+        restoreRow(box, anchor);
         return true;
       }
-      const box = $('#gmsgs'), anchor = box?.querySelector('.g-msg');
-      const y = anchor?.getBoundingClientRect().top;
-      const known = new Set(S.msgs.map(m => m.id));
-      S.msgs = visible.filter(m => !known.has(m.id)).concat(S.msgs);
-      if (!box) return;
-      STK?.release();
-      repaintMsgs();
-      const current = anchor && findRow(anchor.dataset.mid);
-      if (current) box.scrollTop += current.getBoundingClientRect().top - y;
+      // SSE events or a POST receipt can overtake this read. Local sends
+      // are acknowledged by operation id, never by the words someone typed.
+      const fresh = S.msgs.filter(m => !localRow(m) && !prior.has(m));
+      const next = new Map(rows.map(m => [m.id, m]));
+      for (const m of fresh) next.set(m.id,m);
+      const sent = new Set();
+      for (const m of next.values()) if (m.sender === 'user' && m.meta?.operationId) sent.add(m.meta.operationId);
+      for (const m of S.msgs) if (localRow(m) && !sent.has(m.operationId)) next.set(m.id, m);
+      const following = STK ? STK.atLatest() : box && box.scrollHeight-box.scrollTop-box.clientHeight < 160;
+      const anchor = sync && !following && captureRow(box, next);
+      S.msgs = Array.from(next.values());
+      if (sync && box && S.view === 'room') {
+        if (!following) {
+          const cut = tail && rows.findIndex(m => m.id===tail.id);
+          const arriving = new Set(fresh.map(m => m.id));
+          const unseen = rows.filter((m,i) => !arriving.has(m.id) && m.sender!=='user' &&
+            (!tail || (cut>=0 ? i>cut : m.createdAt>tail.createdAt)));
+          STK?.added(unseen.length);
+        }
+        repaintMsgs();
+        restoreRow(box, anchor);
+      }
+      if (!sync || (visible && !document.hidden && S.view === 'room' && following))
+        api(path + '/read', {body:{}}).catch(() => {});
       return true;
-    }).catch(() => {
+    } catch {
       if (valid()) toast('讀取群聊紀錄失敗，請重試');
-    }).finally(() => { if (seq === loadSeq) fetchingOlder = false; });
+    } finally {
+      if (seq === loadSeq) {
+        fetchingOlder = reading = reconciling = false;
+        if (revisit && valid()) { revisit = false; reconcileRoom(); }
+      }
+    }
   }
   function saveSettings(patch, extra, target) {
     var g = target || S.conv; if (!g) return Promise.reject(new Error('沒有群組'));
@@ -549,7 +632,7 @@
     var id = S.conv && S.conv.id, owner = W.draftOwner();
     if (!id) return Promise.reject(new Error('群組已經關閉'));
     var op = window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'gf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
-    var local = { id: 'local_' + op, sender: 'user', kind: 'text', content: '［文件］' + packed.map(function (f) { return '《' + f.name + '》'; }).join('') + (cap ? '\n' + cap : ''), createdAt: Date.now(), local: true, packed: packed,
+    var local = { id: 'local_' + op, sender: 'user', kind: 'text', content: '［文件］' + packed.map(function (f) { return '《' + f.name + '》'; }).join('') + (cap ? '\n' + cap : ''), createdAt: Date.now(), local: true, operationId: op, packed: packed,
       meta: { caption: cap, files: packed.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, chars: f.text.length, total: f.total }; }) } };
     S.msgs.push(local); repaintMsgs(); scrollEnd();
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: { text: cap, files: packed, operationId: op } }).then(function (msg) {
@@ -558,6 +641,7 @@
       if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; repaintMsgs(); }
     }, function (e) {
       var i = S.msgs.indexOf(local); if (i >= 0) { S.msgs.splice(i, 1); if (active(id)) repaintMsgs(); }
+      if (owner === W.draftOwner() && acknowledged(id,op)) return;
       throw e;
     });
   }
@@ -797,6 +881,15 @@
   });
   function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
   let generationSeq=0;
+  function readGeneration(id) {
+    const seq=++generationSeq;
+    api('/api/generation?conversationId='+encodeURIComponent(id)).then(r=>{
+      if(seq!==generationSeq||!active(id)||!W.isCurrentProfile())return;
+      S.generating=!!r?.active;
+      if(!S.generating)S.typing={};
+      if(S.view==='room')repaintMsgs(true);
+    }).catch(()=>{});
+  }
   function updateStop() {
     const stop=$('.g-stop');
     if(stop)stop.hidden=!S.generating&&!Object.values(S.typing).some(Boolean);
@@ -872,11 +965,9 @@
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
     olderCursor = null;
+    revisit = false;
     S.generating=false;
-    const seq=++generationSeq;
-    api('/api/generation?conversationId='+encodeURIComponent(id)).then(r=>{
-      if(seq===generationSeq&&active(id)){S.generating=!!r?.active;updateStop();}
-    }).catch(()=>{});
+    readGeneration(id);
     S.conv = g; S.msgs = []; S.typing = {}; S.draft = drafts.get(id); S.reply = null; S.view = 'room'; render();
     if (S.draft) autosize($('#gdraft'));
     return loadMsgs().then(function (ok) {
@@ -917,7 +1008,7 @@
     retries.delete(id);
     var body = { text: t, operationId: operationId };
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
-    var local = { id: 'local_' + Date.now(), sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
+    var local = { id: 'local_' + operationId, operationId, sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
     S.msgs.push(local); repaintMsgs(); scrollEnd();
     // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
@@ -934,6 +1025,10 @@
       repaintMsgs();
     }, function (e) {
       if (owner !== W.draftOwner()) return;
+      if (acknowledged(id,operationId)) {
+        W.confirmMessage(operationId,owner);
+        return;
+      }
       if (typed && !drafts.get(id)) {
         if (!body.quoteId) retries.set(id, {operationId, text:t, owner});
         drafts.set(id, t);
@@ -946,7 +1041,7 @@
       if (!active(id)) return;
       var idx = S.msgs.indexOf(local);
       if (idx >= 0) S.msgs.splice(idx, 1);
-      S.msgs.push({ id: 'err' + Date.now(), sender: 'system', kind: 'system', content: '未確認送達，請先核對對話：' + (e && e.message || '連線失敗') + ' · ' + t, meta: {}, createdAt: Date.now() });
+      S.msgs.push({ id: 'err' + operationId, operationId, localNotice:true, sender: 'system', kind: 'system', content: '未確認送達，請先核對對話：' + (e && e.message || '連線失敗') + ' · ' + t, meta: {}, createdAt: Date.now() });
       repaintMsgs();
     });
   }
@@ -1469,6 +1564,18 @@
     if (!ev) return;
     var cid = ev.conversationId || (ev.message && ev.message.conversationId);
     if (S.view === 'list' && (ev.type === 'message' || ev.type === 'refresh')) { loadAll().then(function () { if (S.view === 'list') render(); }); return; }
+    if (ev.type === 'refresh' && ev.reconnected && ev.scope === 'conversations' && S.conv) {
+      if (ev.session) {
+        generationSeq++;
+        S.generating=ev.session.groups.includes(S.conv.id);
+        S.typing=Object.create(null);
+        for (const turn of ev.session.typing)
+          if (turn.conversationId===S.conv.id && turn.waiting) S.typing[turn.sender]=true;
+        if (S.view==='room') repaintMsgs(true);
+      } else readGeneration(S.conv.id);
+      reconcileRoom();
+      return;
+    }
     if (!S.conv || cid !== S.conv.id) return;
     if (ev.type === 'group_generation') {
       generationSeq++;S.generating=!!ev.on;
@@ -1479,15 +1586,20 @@
     if (ev.type === 'message' && ev.message) {
       var m = ev.message; if (m.kind === 'tool' || m.kind === 'thinking') return;
       if (S.msgs.some(function (x) { return x.id === m.id; })) return;
-      if (m.sender === 'user') { var li = -1; S.msgs.forEach(function (x, i) { if (x.local && x.content === m.content) li = i; }); if (li >= 0) { S.msgs[li] = m; if (S.view === 'room') repaintMsgs(); return; } }
+      if (m.sender === 'user') {
+        const op=m.meta?.operationId;
+        const li=S.msgs.findIndex(x=>op ? (x.local || x.localNotice) && x.operationId===op : x.local && !x.operationId && x.content===m.content);
+        if (li>=0) { S.msgs[li]=m; if (S.view==='room') repaintMsgs(); return; }
+      }
       if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !(m.meta && m.meta.gcall) && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
       S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
     } else if (ev.type === 'message_update' && ev.message) {
       S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
     } else if (ev.type === 'typing') {
+      generationSeq++;
       if (!!S.typing[ev.sender] === !!ev.on) return;
       S.typing[ev.sender] = !!ev.on; if (S.view === 'room') repaintMsgs(true);
-    } else if (ev.type === 'messages_removed') loadMsgs().then(function () { if (S.view === 'room') repaintMsgs(); });
+    } else if (ev.type === 'messages_removed') reconcileRoom();
   });
   // 從群通話回來：「還沒掛斷」的提示跟著換
   function refreshCall() {

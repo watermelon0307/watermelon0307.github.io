@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1896-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1897-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -705,7 +705,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1896-recore";
+const STARTUP_VERSION = "2026-12-29-v1897-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -865,19 +865,19 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3953931,"891a95c7328dd574f2f7cfb5b78997e30eb358abfcbab6bf5e08f4c1c5e68783"],
+  ["index.app.js",3955657,"6b9d6c9c4b9d799e2ffaaf15565dfcdb8ef3d83dfe8d83b1f85cf2663a34ded0"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
   ["os/Main.dc.html",431925,"6171b020bd2269527173a38d03894b9071a5712b1be58c46cc89454a2a134fe9"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",322432,"0d3b728f8d4a4bfce2e3b8484ff463db8ce70e5fd9bb254cf59900c776c5a2f2"],
+  ["warmth-os.js",322450,"7916e9776df243d1f012468ef560eedbf5f0011267956a5aa54cf7c0344b0ba4"],
   ["os/i18n.js",253404,"e9024413e7479e98ac4d0162ba0b5d27b92aa813b79d43017fc446b38d6de80f"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",182742,"3545c0abd46c1817ae12a88c9f04d7e2acf521681f17dd103d15f23a4b8def35"],
   ["os/bridge.js",147041,"9fad542aca61b0bec1cbabc89b69c2ec336cc59edd9de28c0bd081db85d68e1b"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",134005,"c2e61cf13e215340c2c98f0b34811c11f8fea969e00d1ee0ffc4ea5022655ded"],
-  ["os/adapt/chat.js",134099,"c26da5676b505cffc61f3c4b61169739fcbdfc695e3647af485a7d2de1bb858c"],
+  ["os/adapt/chat.js",134919,"43d31251247723b5507141118c5c683ee390ada29e87b57f52f866d20aa72df7"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
   ["os/chat-plus.js",119990,"af5da5cf975613c9554ac7546a0d596817680550162f3e8d8727c1358f53c408"],

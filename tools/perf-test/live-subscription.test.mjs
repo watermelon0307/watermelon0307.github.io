@@ -62,3 +62,18 @@ listen(()=>{});stop();
 assert.equal(sources.length,count);assert.equal(timers.size,0);
 assert.deepEqual(seen,['main','os','main','last']);
 console.log('✓ One local feed, initial failure, stale events, retry cap/reset, disposal and account retirement');
+
+const Bus=runInNewContext(code.slice(code.indexOf('class RdA {'),code.indexOf('async function FdA('))+';RdA');
+const bus=new Bus(), sender='role_a',conversationId='room_a';
+const signal=(on,generation)=>bus.publish({type:'typing',conversationId,sender,on,generation,prompt:'private'});
+signal(true,'g1');
+signal(true);
+signal(false,'old');
+const state=()=>JSON.parse(JSON.stringify([...bus.typing.values()]));
+assert.deepEqual(state(),[{conversationId,sender,generation:'g1',waiting:true}]);
+const stream={id:'line_1',turnId:'turn_1'};
+bus.publish({type:'message',generation:'g1',message:{conversationId,sender,...stream,kind:'text',content:'private',meta:{}}});
+assert.deepEqual(state(),[{conversationId,sender,generation:'g1',waiting:false,stream}]);
+signal(false,'g1');
+assert.equal(bus.typing.size,0);
+console.log('✓ Only active identifiers in the handshake. No prompt, draft or message content');

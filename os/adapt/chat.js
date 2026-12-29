@@ -1514,6 +1514,25 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (key4) refreshAff(key4);
         if (key4) loadThread(key4).catch(function () {});
       } else if (ev.type === 'refresh' && (ev.scope === 'all' || ev.scope === 'conversations')) {
+        if (ev.reconnected && ev.session) {
+          generating.clear();
+          waiting.clear();
+          for (const turn of ev.session.typing) {
+            const {conversationId:id,generation:gen,sender,stream} = turn;
+            if (!keyOfConv[id]) continue;
+            if (turn.waiting) waiting.set(id,gen);
+            if (!gen) continue;
+            generating.set(gen,id);
+            if (stream && !streams.has(stream.id)) {
+              beginText({...stream,conversationId:id,sender,kind:'text'},gen);
+            }
+          }
+          for (const [sid,store] of streams) {
+            if (!store.reveal && generating.get(store.generation)!==store.id) streams.delete(sid);
+          }
+          const who = inst.state.who;
+          inst.setState({typing:inst.__isTyping(who) ? who : null});
+        }
         load();
       }
     });
