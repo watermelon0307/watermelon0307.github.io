@@ -2,7 +2,7 @@
 // 有 Intl.Segmenter 就把它當參考意見，再用自己的詞庫修正（它常把「全聯」「待辦」「番茄鐘」切碎）；
 // 沒有（例如 Firefox 124 以前）就只靠詞庫加「不認得的字併成一個詞」，兩條路走同一套計分。
 import { fold, isTradOnly, isHansOnly } from './hans.mjs';
-import { classOfFolded, isSurname, MAX_WORD } from './lexicon.mjs';
+import { classOfFolded, isSurname, maxWordLength } from './lexicon.mjs';
 import { parseLines } from './lines.mjs';
 
 const HAN = '\\p{Script=Han}〆', KANA = '\\p{Script=Hiragana}\\p{Script=Katakana}ー';
@@ -65,7 +65,8 @@ function bestSplit(f, hints) {
     if (cost[i] === Infinity) continue;
     const cls = classOfFolded(f[i]);
     relax(i, 1, cls === 's' ? COST.stopChar : cls ? COST.single : COST.unknown);
-    for (let len = 2; len <= MAX_WORD && i + len <= n; len++) if (classOfFolded(f.substr(i, len))) relax(i, len, COST.word - len * 0.01);
+    const max = Math.min(n - i, maxWordLength(f.charCodeAt(i)));
+    for (let len = 2; len <= max; len++) if (classOfFolded(f.substr(i, len))) relax(i, len, COST.word - len * 0.01);
     NUMBER_WORD.lastIndex = i;
     const num = NUMBER_WORD.exec(f);
     if (num && num[0].length > 1) relax(i, num[0].length, COST.number);

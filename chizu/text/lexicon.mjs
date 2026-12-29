@@ -116,6 +116,14 @@ for (const m of '一 二 三 四 五 六 七 八 九 十 十一 十二'.split(' 
 for (const [cls, list] of Object.entries(NOUN)) put(list, cls);
 put(VERB, 'v'); put(ADJ, 'a'); put(SINGLE, '1'); put(SINGLE_NOUN, 'n1');
 export const MAX_WORD = 8;
+// 記下每個起首字在詞庫裡的最長詞長，斷詞時跳過不可能命中的字串切片。
+// 按 UTF-16 碼元計長，與斷詞的下標和詞庫中的折疊文字一致。
+const maxLengths = new Uint8Array(65536);
+for (const k of CLASS.keys()) {
+  const ch = k.charCodeAt(0);
+  if (k.length > maxLengths[ch]) maxLengths[ch] = Math.min(MAX_WORD, k.length);
+}
+export const maxWordLength = code => maxLengths[code];
 
 const EN_STOP = new Set(split(`a an the and or but if then else than so as at by for from in into of off on onto out over per to up upon with without within about above after again against all also although always am among any anyone anything are aren't around because been before being below between both can can't cannot could couldn't did didn't do does doesn't doing don't done down during each either enough etc even ever every everyone few first further get gets getting go goes going gone got had hadn't has hasn't have haven't having he he'd he'll he's her here here's hers herself him himself his how how's however i i'd i'll i'm i've isn't is it it'd it'll it's its itself just keep know last less let let's like likely made make many may maybe me might more most much must my myself need neither never next no nor not nothing now often ok okay once one only other others our ours ourselves own please quite rather really right said same say says see seem seems she she'd she'll she's should shouldn't since some someone something sometimes still such sure take tell than thank thanks that that's their theirs them themselves there there's these they they'd they'll they're they've thing things think this those though through thus today together tomorrow too toward towards two under until us use used using usually very want wants was wasn't way we we'd we'll we're we've well went were weren't what what's when where which while who who's whom whose why will with won't would wouldn't yes yesterday yet you you'd you'll you're you've your yours yourself hi hello hey dear regards best new good great old big small long short high low way ways lot lots kind sort week month year day days hour hours minute minutes time times am pm a.m p.m vs via eg ie re cc fyi x kg g mg ml l cm mm km m kb mb gb tb px pt hr hrs min mins sec usd ntd nt twd jpy rmb kcal bpm http https www com html`));
 const JA_STOP = new Set(split(`これ それ あれ この その あの ここ そこ あそこ こと もの ところ とき ため よう そう どう なに なん 何 誰 私 僕 俺 あなた 彼 彼女 です ます でした ました である だった だ する した して される いる いた いて ある あった あり なる なった なって できる できた ない なかった なくて けど けれど しかし でも そして また まだ もう とても ちょっと すごく たくさん から まで より など だけ しか ほど くらい ぐらい ながら について として による によって において は が を に で と も の へ や か ね よ な わ さん ちゃん くん 様 今日 明日 昨日 今 後 前 中 上 下 時 分 日 月 年 一つ 二つ つもり はず わけ せい おかげ しまって しまった いう いった 思う 思った 行って 行った 来て 来た 見て 見た`));

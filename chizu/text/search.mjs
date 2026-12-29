@@ -32,8 +32,10 @@ const NOT_USED = 254, BY_CUES = 255, CUE_TRUST = [0, 0.15, 0.45, 0.75, 1, 1.15],
 const docOf = (packed) => packed >>> 4, tfOf = (packed) => packed & 15;
 
 const allDocs = () => true;
-// 僅在連續追加較長的內文時使用。固定容量，槽位衝突會回到原索引查找。
+// 相鄰兩字的原始碼和倒排清單。只保留固定數量的參照，碰撞時回到原索引查找。
 const PAIR_SLOTS = 8192;
+const pairSlot = (a, b) => ((a * 137) ^ b) & (PAIR_SLOTS - 1);
+const pairTable = () => ({ keys: new Int32Array(PAIR_SLOTS), lists: new Array(PAIR_SLOTS) });
 export class SearchIndex {
   // 粗排時只需要長度與時間。放在連續的數字陣列裡，先不逐篇打開全文、標籤和日期欄位。
   #lengths = [];
@@ -96,6 +98,10 @@ export class SearchIndex {
         if (from) kept.push(post);
         continue;
       }
+      if (field === 'text' && !this.#pairs && this.docs.length > 32 && Math.max(from.length, to.length) >= 64) {
+        this.#pairs = pairTable();
+      }
+      const pairs = field === 'text' ? this.#pairs : null;
       // 新資料接在最後時，該欄位一定沒有舊的文件編號。邊切詞邊追加，
       // 重複詞只增加清單尾端的次數，不必先另建整份文件的詞頻表。
       if (!from && n === this.docs.length - 1) {
@@ -116,10 +122,10 @@ export class SearchIndex {
         };
         // 相鄰字重複出現時，沿用這一欄的清單，避免建立數百萬個雙字字串。
         let pair;
-        if (field === 'text' && n >= 32 && to.length >= 64) {
-          const { keys, lists } = this.#pairs ??= { keys: new Int32Array(PAIR_SLOTS), lists: new Array(PAIR_SLOTS) };
+        if (pairs) {
+          const { keys, lists } = pairs;
           pair = (a, b) => {
-            const code = (a << 16) | b, i = ((a * 137) ^ b) & (PAIR_SLOTS - 1);
+            const code = (a << 16) | b, i = pairSlot(a, b);
             if (keys[i] === code) return append(lists[i]);
             keys[i] = code;
             lists[i] = record(String.fromCharCode(a, b), false);
@@ -128,16 +134,44 @@ export class SearchIndex {
         eachTerm(fold(to), record, pair);
         continue;
       }
-      if (field === 'text') this.#pairs = null; // 刪改時一併放開舊清單
       const changes = (field === 'text' && !oldWords.size && !words.size && editChanges(from, to, post, n, oldWords, words))
-        || termChanges(from, to, oldWords, words);
-      for (const [key, packed] of changes) {
+        || termChanges(from, to, oldWords, words, pairs);
+      for (let [key, packed] of changes) {
         const tf = tfOf(packed);
+        if (tf === (packed >>> 4)) continue;
+        let list;
+        // 重切整段內文時，沿用建索引時的雙字清單。只有沒命中或要刪掉整個詞才需要字串。
+        if (typeof key === 'number') {
+          const a = key >>> 16, b = key & 0xffff, slot = pairSlot(a, b);
+          if (pairs.keys[slot] === key) list = pairs.lists[slot];
+          else {
+            const term = String.fromCharCode(a, b);
+            list = post.get(term);
+            if (list) {
+              pairs.keys[slot] = key;
+              pairs.lists[slot] = list;
+            } else key = term;
+          }
+        } else list = post.get(key);
         if (tf) {
-          if ((packed >>> 4) !== tf && !putPosting(post, key, n, tf)) this.#noteHead(key);
+          if (list) putPosting(list, n, tf);
+          else {
+            post.set(key, [n * 16 + tf]);
+            this.#noteHead(key);
+          }
           continue;
         }
-        if (!dropPosting(post, key, n)) continue;
+        if (!dropPosting(list, n)) continue;
+        if (typeof key === 'number') key = String.fromCharCode(key >>> 16, key & 0xffff);
+        post.delete(key);
+        // 局部編輯走字串路徑，也要放開剛刪掉的空清單。同槽不同詞不受影響。
+        if (pairs && key.length === 2) {
+          const slot = pairSlot(key.charCodeAt(0), key.charCodeAt(1));
+          if (pairs.lists[slot] === list) {
+            pairs.keys[slot] = 0;
+            pairs.lists[slot] = null;
+          }
+        }
         // 清單空了。字首表由標題、標籤、內文共用，最後一個欄位移除才一併清除。
         if (key.length !== 2 || key.charCodeAt(0) < 0x2e80) continue;
         if (this.post.title.has(key) || this.post.tags.has(key) || this.post.text.has(key)) continue;
@@ -490,19 +524,17 @@ function docFrom(id, { title, text, tags, kind, time }) {
   const body = String(text ?? '');
   return { id, title: String(title ?? ''), text: body, tags: (tags || []).map(String), kind: kind || '', time: epoch(time) || 0, day: dayOf(time), len: body.length };
 }
-// 回傳這個索引詞原本就有沒有
-function putPosting(post, key, n, tf) {
-  const list = post.get(key), packed = n * 16 + tf;
-  if (!list) { post.set(key, [packed]); return false; }
-  if (list[list.length - 1] < n * 16) { list.push(packed); return true; }
+function putPosting(list, n, tf) {
+  const packed = n * 16 + tf;
+  if (list[list.length - 1] < n * 16) { list.push(packed); return; }
   const at = lowerBound(list, n * 16);
   if (docOf(list[at]) === n) list[at] = packed; else list.splice(at, 0, packed);
-  return true;
 }
-function dropPosting(post, key, n) {
-  const list = post.get(key), at = list ? lowerBound(list, n * 16) : -1;
-  if (at < 0 || docOf(list[at]) !== n) return;
-  if (list.length === 1) return post.delete(key);
+// 只有最後一份文件也移除時，才需要從索引刪掉這個詞。
+function dropPosting(list, n) {
+  const at = list ? lowerBound(list, n * 16) : -1;
+  if (at < 0 || docOf(list[at]) !== n) return false;
+  if (list.length === 1) return true;
   if (at === list.length - 1) list.pop(); else list.splice(at, 1);
   return false;
 }
@@ -546,20 +578,26 @@ function editChanges(from, to, post, n, oldWords, words) {
 }
 
 // 新舊詞頻共用一張表，高四位是舊次數、低四位是新次數。先讀新文，新增索引詞的順序與正文相同。
-function termChanges(from, to, oldWords, words) {
+function termChanges(from, to, oldWords, words, pairs) {
   const change = new Map();
-  if (to) eachTerm(fold(to), (key, word) => {
-    const count = change.get(key) || 0;
-    if (count < MAX_TF) change.set(key, count + 1);
-    if (word) words.add(key);
-  });
-  if (from) eachTerm(fold(from), (key, word) => {
-    if (to) {
-      const counts = change.get(key) || 0;
-      if ((counts >>> 4) < MAX_TF) change.set(key, counts + 16);
-    } else change.set(key, 16); // 整欄刪除時，有出現就足夠。
-    if (word) oldWords.add(key);
-  });
+  if (to) {
+    const add = (key, word) => {
+      const count = change.get(key) || 0;
+      if (count < MAX_TF) change.set(key, count + 1);
+      if (word) words.add(key);
+    };
+    eachTerm(fold(to), add, pairs && ((a, b) => add((a << 16) | b, false)));
+  }
+  if (from) {
+    const remove = (key, word) => {
+      if (to) {
+        const counts = change.get(key) || 0;
+        if ((counts >>> 4) < MAX_TF) change.set(key, counts + 16);
+      } else change.set(key, 16); // 整欄刪除時，有出現就足夠。
+      if (word) oldWords.add(key);
+    };
+    eachTerm(fold(from), remove, pairs && ((a, b) => remove((a << 16) | b, false)));
+  }
   return change;
 }
 
