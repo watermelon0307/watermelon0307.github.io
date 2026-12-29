@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1910-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1911-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -92,7 +92,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",255804,"a6ef79039f1a93932db4055ef56dd45aad4ee98e218d341857bdcea328dc2554"],
+  ["os/i18n.js",256103,"02c1a19ae33229fe4d0e53f0fff381286fcce6a67cf5691eb243290234296d50"],
   ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -544,7 +544,7 @@ const SHELL_LIST = [
   "os/Beta.html", "os/experiments.js", "os/beta.js?v=20261215b", "os/beta.css?v=20261215b", "os/skin/Beta.css",
   ...VOICE_SETTINGS, ...SETTINGS_BUNDLE, ...PRIVACY_BUNDLE, ...OST_BUNDLE, ...SHORTCUTS_BUNDLE, ...WEATHER_CODE,
   "os/Home.dc.html", "os/bridge.css", "os/bridge.js", "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
-  "os/icons.js", "os/adapters.js", "bluu/img/launcher-192.png", "os/letter-box.js", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
+  "os/icons.js", "os/adapters.js", "bluu/img/launcher-192.png", "os/letter-box.js", "os/home-boards.js", "os/home-boards.css", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/nocturne-widget.js", "os/agenda-widget.js", "os/tone-text.js", "os/weather-bottle/home-widget.js", "os/wall-lib.js", "os/skin/kit.css", "os/skin/aero.css", ...DREAM_SKINS, "os/skin/aero-sky.svg", "os/skin/Home.css", "os/skin/motion.js", "os/statusbar.js",
   // The two opening pages no longer embed duplicate font files.
   "os/fonts/warmth-serif-300.woff2", "os/fonts/warmth-serif-400.woff2", "os/fonts/cormorant-garamond-500.woff2",
   "os/fonts/cormorant-garamond-400-italic.woff2", "os/fonts/cormorant-garamond-500-italic.woff2", "os/fonts/playfair-display-400.woff2",
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1910-recore";
+const STARTUP_VERSION = "2026-12-29-v1911-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -854,7 +854,7 @@ const REOPEN = [
   "warmth-os.js", "warmth-os.css", "os/Home.dc.html", "os/Main.dc.html", "os/adapt/chat.js", "os/bridge.js", "os/bridge.css",
   "os/lib/react.production.min.js", "os/lib/react-dom.production.min.js", "os/lib/dc-runtime.js",
   "os/skin/kit.css", "os/skin/Home.css", "os/skin/Main.css", "os/icons.js", "os/adapters.js", "os/i18n.js",
-  "os/vecmem.js", "os/home-chat.js", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
+  "os/vecmem.js", "os/home-chat.js", "os/home-boards.js", "os/home-boards.css", "os/home-library.js", "os/desk.js", "os/desk/panel.mjs", "os/desk/folders.mjs", "os/desk/picker.mjs", "os/desk/desk.css", "os/finder/panel.mjs", "os/finder/catalog.mjs", "os/finder/shortcuts.mjs", "os/finder/pinyin.mjs", "os/finder/readings.json", "os/home-sticky.js", "os/tone-text.js", "os/chat-search.js", "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-err.js",
   "os/language-prefs.js", "os/chat-styles.js", "os/chat-styles.css", "os/chat-locale.css",
   "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-prose.js", "os/chat-look.css", "os/character-theme.js", "os/character-theme.css", "os/wall-lib.js", "os/chat-err.css",
   "os/chat-live.css", "os/chat-live.js", "os/chat-memfile.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-menu.js", "os/chat-menu.css",
@@ -869,11 +869,11 @@ const REOPEN = [
 const PATCH_FILES = [
   ["index.app.js",3969136,"d15d51fd44be7c13d18cbd7d6cb7a9e502ec7ecf64b124b8789a3e371fc790a9"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
+  ["os/Home.dc.html",386441,"63ddaa5717513bbd4facbde38927de0e076ffbe48293d9cbb2fdb9df546278e1"],
   ["os/Main.dc.html",432660,"091a70f3e3b780c05ac7ba1da40a72e3ff2ad69d201fe98a791fda1bd96350e3"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
   ["warmth-os.js",322918,"dd8ebfbb56f8762f7f3c34da316db11140026c97dd78cd9be4fcb1a37d1b3201"],
-  ["os/i18n.js",255804,"a6ef79039f1a93932db4055ef56dd45aad4ee98e218d341857bdcea328dc2554"],
+  ["os/i18n.js",256103,"02c1a19ae33229fe4d0e53f0fff381286fcce6a67cf5691eb243290234296d50"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
   ["os/bridge.js",147041,"9fad542aca61b0bec1cbabc89b69c2ec336cc59edd9de28c0bd081db85d68e1b"],
@@ -886,7 +886,9 @@ const PATCH_FILES = [
   ["os/chat-styles.js",117612,"55ebd5e30f2d143740f2252ca207a63b5d2e0b78b31ca5ae288a99b1641fa857"],
   ["os/mcp.js",104116,"86fbe750164a72a728c7151cafb6defbdd66b027214c530d3a229b8fa1547cb2"],
   ["warmth-os.css",90788,"f500acce1cf8cf48538afde76a04a2af5c46cc737998415f4029caf4c024223c"],
-  ["os/vecmem.js",92905,"d5749e6e1037d14593e5af2c9307b2a0e8cf0e4e4bc7141f1d8178862c2c4139"]
+  ["os/vecmem.js",92905,"d5749e6e1037d14593e5af2c9307b2a0e8cf0e4e4bc7141f1d8178862c2c4139"],
+  ["os/home-boards.js",132920,"770d3bd9adc2d42365a0639a4a00555210dc659218a31104dc1f6729ca55d8b8"],
+  ["os/home-boards.css",56128,"5e88eba258f91dedeb98fc0b6ccd8a62bea110c2742a3e8676c1e5222a984ebb"]
 ]; // release patches
 const PATCH_PINS=new Map((VERSION===STARTUP_VERSION?PATCH_FILES:[]).map(row=>[new URL(row[0],SCOPE).href,row]));
 function patchPolicy(file) {

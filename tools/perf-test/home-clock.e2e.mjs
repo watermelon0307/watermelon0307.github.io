@@ -365,9 +365,13 @@ try {
     const i=WOS.instance(),doc=document.documentElement;
     const patch=x=>new Promise(resolve=>i.setState(x,resolve));
     const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-    const d=i.csDef(),board=i.csNormBoard({id:'desk',items:[]},'local'),saved=i.state.csD;
-    d.boards=[board]; d.home=[board.id];
-    await patch({page:i.state.L.pages.length,csD:d});
+    // Keep the board applied through uncover, which rechecks storage.
+    const before=localStorage.getItem('warmth.cs');
+    localStorage.setItem('warmth.cs',JSON.stringify({v:1,home:['desk'],boards:[{id:'desk',items:[]}]}));
+    await i.csCheckBoards();
+    await patch({page:i.state.L.pages.length});
+    const board=i.csHomeBoard();
+    if (board?.id!=='desk') throw Error('board did not mount');
     const ctx=new OfflineAudioContext(1,4096,48000);
     const an=i._csan=ctx.createAnalyser(),read=an.getByteFrequencyData.bind(an);
     const buffers=new WeakSet();
@@ -394,7 +398,9 @@ try {
     document.dispatchEvent(new Event('wos:uncovered'));
     await sleep(730);
     const resumed=reads-visible-covered;
-    await patch({page:0,csD:saved});
+    if(before==null)localStorage.removeItem('warmth.cs');else localStorage.setItem('warmth.cs',before);
+    await i.csCheckBoards();
+    await patch({page:0});
     const last=reads;
     await sleep(440);
     const offPage=reads-last;

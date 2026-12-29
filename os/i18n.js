@@ -88,6 +88,8 @@
     'files.agent': five("戰役助理", "战役助理", "キャンペーン助手", "캠페인 도우미", "Campaign assistant"),
     // 桌面捷徑（os/desk/）
     'desk.dialog': five("新增到主畫面", "添加到主屏幕", "ホーム画面に追加", "홈 화면에 추가", "Add to home"),
+    'desk.boardLoading': five("載入畫板中…", "正在加载画板…", "ボードを読込中…", "보드 불러오는 중…", "Loading board…"),
+    'desk.boardRetry': five("重試載入畫板", "重新加载画板", "ボードを再読込", "보드 다시 불러오기", "Retry board"),
     'desk.title': five("自訂桌面", "自定义桌面", "ホームをカスタマイズ", "홈 화면 꾸미기", "Customize home"),
     'desk.tab.sc': five("捷徑", "快捷方式", "ショートカット", "바로가기", "Shortcuts"),
     'desk.tab.w': five("小組件", "小组件", "ウィジェット", "위젯", "Widgets"),

@@ -264,7 +264,7 @@ const patchPaths=[
   'os/bridge.js', 'yw-cloud-save.js', 'os/chat-menu.js',
   'os/adapt/chat.js', 'os/lib/react-dom.production.min.js', 'os/phone-agent.js',
   'os/chat-plus.js', 'os/chat-styles.js', 'os/mcp.js',
-  'warmth-os.css', 'os/vecmem.js'
+  'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css'
 ];
 const patches=[];
 let patchBytes=0;

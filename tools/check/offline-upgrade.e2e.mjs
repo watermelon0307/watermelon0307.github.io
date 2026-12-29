@@ -664,6 +664,19 @@ async function checkChat(expected) {
         pass('換版斷網後只讀取核准的行程，冷啟動可下載相同備份。清除工作流紀錄保留原始待辦。');
       }
     }
+    if (process.env.OFFLINE_HOME_BOARDS==='1' && expected===build) {
+      const home=page.frames().find(f=>f.url().includes('/os/Home.dc.html'));
+      const {absent}=await auditCache(['/os/home-boards.js','/os/home-boards.css']);
+      assert.deepEqual(absent,[]);
+      await home.waitForFunction(()=>window.WOS?.instance()?.csHomeBoards()[0]?.id==='clock_board');
+      assert.equal(await home.evaluate(()=>navigator.onLine),false);
+      const n=await home.evaluate(()=>WOS.instance().state.L.pages.length+1);
+      await home.getByRole('button',{name:'第 '+n+' 頁',exact:true}).click();
+      await home.waitForFunction(()=>WOS.instance().csHomeBoard()?.id==='clock_board');
+      await home.locator('.cspg .csi .cdtm').first().waitFor();
+      await home.getByRole('button',{name:'第 1 頁',exact:true}).click();
+      pass('新版啟用後立刻離線，舊版套用的畫板仍可從桌面開啟、顯示數字時鐘和返回');
+    }
     if (widgets && expected===build) {
       report.widgets=await widgets.verify(page,build,report.originalWidgets,()=>boot(build));
       pass('小組件換版後離線保存排列，關閉私人預覽後再重開，資料保留且預覽未恢復');
@@ -1224,6 +1237,15 @@ try {
   if (audio) report.audioBefore=await audio.prepare(page,old);
   if (deviceApps) report.deviceBefore=await deviceApps.prepare(page,old);
   if (agent) report.originalAgent=await agent.prepare(page,old);
+  if (process.env.OFFLINE_HOME_BOARDS==='1') {
+    const home=page.frames().find(f=>f.url().includes('/os/Home.dc.html'));
+    await home.evaluate(()=>{
+      localStorage.setItem('warmth.cs',JSON.stringify({v:1,home:['clock_board'],boards:[{
+        id:'clock_board',name:'離線畫板',
+        items:[{id:'offline_clock',type:'clock_digital',layout:{x:18,y:120,width:170,height:170}}]
+      }]}));
+    });
+  }
   if (widgets) report.originalWidgets=await widgets.prepare(page,old);
   if (artworks) report.originalTheme=await artworks.prepare(page,old);
   if (stage) report.originalActor=await stage.prepare(page,old);
