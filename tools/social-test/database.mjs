@@ -8,7 +8,7 @@ const quote = (s) =>
   s == null
     ? 'null'
     : "'" + (typeof s === 'object' ? JSON.stringify(s) : String(s)).replaceAll("'", "''") + "'";
-export function fixture() {
+export function fixture({ references = false } = {}) {
   assert.ok(
     !process.env.PGHOST ||
       ['localhost', '127.0.0.1', '::1'].includes(process.env.PGHOST) ||
@@ -48,9 +48,15 @@ export function fixture() {
     const migration =
       read('../../supabase/migrations/20270314_warmth_social.sql') +
       read('../../supabase/migrations/20270315_warmth_social_feed.sql') +
-      read('../../supabase/migrations/20270316_warmth_echo.sql');
+      read('../../supabase/migrations/20270316_warmth_echo.sql') +
+      read('../../supabase/migrations/20270317_warmth_interests.sql') +
+      read('../../supabase/migrations/20270318_warmth_planets.sql') +
+      read('../../supabase/migrations/20270319_warmth_orbit.sql') +
+      read('../../supabase/migrations/20270320_warmth_stages.sql') +
+      (references ? read('../../supabase/migrations/20270321_warmth_works.sql') : '');
     run(
       read('../link-test/stub-auth.sql') +
+        'create schema if not exists extensions;create extension if not exists pgcrypto with schema extensions;\n' +
         read('../../supabase/migrations/20270104_warmth_link.sql') +
         read('../../supabase/migrations/20270109_warmth_friends.sql') +
         migration +

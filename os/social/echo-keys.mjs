@@ -34,7 +34,23 @@ export async function openSession(own, state) {
   check(
     typeof first === 'boolean' &&
       id(room) &&
-      ['friend', 'daily', 'gaming', 'anime', 'language', 'art'].includes(topic),
+      [
+        'friend',
+        'daily',
+        'gaming',
+        'anime',
+        'language',
+        'art',
+        'soul',
+        'same',
+        'study',
+        'music',
+        'today',
+        'voice',
+        'planet',
+        'meet',
+        'party',
+      ].includes(topic),
   );
   check(key !== own.pub);
   const peer = decode(key, 87);

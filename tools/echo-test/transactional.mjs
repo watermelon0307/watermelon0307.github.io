@@ -9,6 +9,7 @@ import { setTimeout as pace } from 'node:timers/promises';
 import { newSeat, openSession } from '../../os/social/echo-keys.mjs';
 const env = process.env;
 const hosted = env.ECHO_CHECK_SITE === 'production';
+const angel = process.argv[2] === '--stars';
 const ref = 'lsgxrixqabdtlabjqyuz';
 const requireThat = (ok, detail) => {
   if (!ok) throw new Error(detail);
@@ -25,7 +26,7 @@ async function target() {
   if (!hosted) {
     requireThat(env.PGHOST?.startsWith('/') && /^[0-9]+$/.test(env.PGPORT), 'requires a local test socket');
     const { fixture } = await import('../social-test/database.mjs');
-    local = fixture();
+    local = fixture({ references: angel });
     const name = local.run('select current_database()');
     requireThat(/^social_test_[a-f0-9]{32}$/.test(name), 'invalid local fixture');
     return { PGHOST: env.PGHOST, PGPORT: env.PGPORT, PGDATABASE: name };
@@ -133,10 +134,17 @@ async function work(width) {
     cohort = randomUUID();
   const [a, b] = await Promise.all([newSeat(), newSeat()]);
   const samples = [];
-  async function call(i, action, extra = {}) {
+  const tag = 'music/Q11604296/米津玄師';
+  const topic = angel ? 'same' : 'art';
+  async function call(i, action, extra = {}, endpoint = 'echo') {
     requireThat(!abort && ++operations <= 175, 'fixed request budget reached');
     if (hosted) await pace(150);
-    const args = { p_ticket: i ? b.ticket : a.ticket, p_action: action, ...extra };
+    requireThat(['echo', 'planet', 'stars', 'stage'].includes(endpoint), 'service not supported');
+    const args = {
+      p_action: action,
+      ...(endpoint === 'echo' ? { p_ticket: i ? b.ticket : a.ticket } : {}),
+      ...extra,
+    };
     const params = Object.entries(args)
       .map(([key, val]) => key + '=>' + sqlString(val))
       .join(',');
@@ -147,7 +155,9 @@ async function work(width) {
         sqlString(users[i]) +
         ';set local "request.jwt.claims"=' +
         sqlString(claims) +
-        ';select public.warmth_link_echo(' +
+        ';select public.warmth_link_' +
+        endpoint +
+        '(' +
         params +
         ')::text',
     );
@@ -166,6 +176,12 @@ async function work(width) {
       10500,
     );
     requireThat(ok[0] === 'ready', 'preflight stopped: capacity, privileges or user hooks');
+    if (angel) {
+      const health = await query(
+        "select (not has_table_privilege('authenticated','warmth_stars.picks','select') and not has_table_privilege('anon','warmth_stars.posts','select') and not has_table_privilege('authenticated','warmth_stars.audience','select') and (select count(*) from warmth_stars.catalog)>=2202 and (select count(*) from warmth_stars.works)>=71000)",
+      );
+      requireThat(health[0] === 't', 'scope or catalog preflight failed');
+    }
     // Neither the synthetic users nor any profile or pulse is ever visible
     // to another transaction. No email, phone, Auth API, push or chat delivery.
     const comma = (fn) => users.map((id, i) => fn(sqlString(id), sqlString(profiles[i]))).join(',');
@@ -179,11 +195,25 @@ async function work(width) {
         ';set local role authenticated',
     );
     requireThat((await call(0, 'status')).eligible, 'unapproved fixture');
+    if (angel) {
+      for (const i of [0, 1]) {
+        const profile = await call(
+          i,
+          'save',
+          { p_data: JSON.stringify({ version: 0, tags: [{ id: tag, show: true, match: true }] }) },
+          'stars',
+        );
+        requireThat(
+          profile.profile?.tags[0]?.id === tag && !profile.profile.discoverable,
+          'interests failed',
+        );
+      }
+    }
     requireThat(
-      (await call(0, 'join', { p_topic: 'art', p_pub: a.pub })).state === 'waiting',
+      (await call(0, 'join', { p_topic: topic, p_pub: a.pub })).state === 'waiting',
       'unexpected initial state',
     );
-    const second = await call(1, 'join', { p_topic: 'art', p_pub: b.pub });
+    const second = await call(1, 'join', { p_topic: topic, p_pub: b.pub });
     const first = await call(0, 'poll');
     requireThat(
       first.state === 'paired' && first.room === second.room && first.key === b.pub && second.key === a.pub,
@@ -191,12 +221,22 @@ async function work(width) {
     );
     const [one, two] = await Promise.all([openSession(a, first), openSession(b, second)]);
     const room = { p_room: first.room };
+    if (angel) {
+      requireThat(first.common?.[0] === tag && second.common?.[0] === tag, 'interest overlap failed');
+      const optIn = await call(0, 'share_card', room);
+      requireThat(optIn.shared && !optIn.card, 'premature disclosure');
+      const mutual = await call(1, 'share_card', room);
+      requireThat(
+        mutual.card?.nickname === 'Echo test' && mutual.card?.code && !mutual.card.id,
+        'mutual consent failed',
+      );
+    }
     const invite = await call(0, 'offer', room);
     requireThat(invite.call === 'outgoing', 'invalid offer');
     const voice = { ...room, p_call: invite.nonce };
     requireThat((await call(1, 'answer', voice)).call === 'live', 'consent missing');
     let cursor = [0, 0];
-    for (let j = 0; j < 3; j++)
+    for (let j = 0; j < (angel ? 1 : 3); j++)
       for (const i of [0, 1]) {
         const content = 'QA · ' + randomUUID();
         const packet = await (i ? two : one).write(content);
@@ -211,11 +251,90 @@ async function work(width) {
     requireThat((await call(1, 'hangup', voice)).call === 'idle', 'hangup failed');
     requireThat((await call(1, 'leave')).state === 'closed', 'leave failed');
     requireThat((await call(0, 'poll')).state === 'closed', 'session not closed');
+    if (angel) {
+      await call(0, 'join', { p_planet: 'music' }, 'stars');
+      const post = await call(
+        0,
+        'post',
+        {
+          p_planet: 'music',
+          p_data: JSON.stringify({ kind: 'post', text: '音樂交流', tag, anonymous: true }),
+        },
+        'planet',
+      );
+      const feed = await call(
+        1,
+        'list',
+        { p_planet: 'music', p_data: JSON.stringify({ filter: 'recommend', tag }) },
+        'planet',
+      );
+      requireThat(
+        feed.length === 1 &&
+          feed[0].id === post.id &&
+          feed[0].anonymous &&
+          !feed[0].card &&
+          feed[0].tag === tag,
+        'content not isolated',
+      );
+      const tickets = await Promise.all([newSeat(), newSeat()]);
+      const stage = (i, action, data = {}, peer) =>
+        call(
+          i,
+          action,
+          {
+            p_ticket: tickets[i].ticket,
+            p_pub: tickets[i].pub,
+            p_data: JSON.stringify(data),
+            ...(peer ? { p_peer: peer } : {}),
+          },
+          'stage',
+        );
+      const show = await stage(0, 'create', {
+        title: '音樂交流',
+        kind: 'talk',
+        world: 'music',
+        size: 6,
+        tag,
+      });
+      const guest = await stage(1, 'join', { id: show.id });
+      requireThat(
+        show.tag === tag && guest.id === show.id && guest.members.length === 2,
+        'stage admission failed',
+      );
+      const ask = await stage(1, 'request');
+      requireThat(
+        ask.members.some((p) => p.id === guest.self && p.requested && !p.mic),
+        'queue failed',
+      );
+      const approved = await stage(0, 'approve', {}, guest.self);
+      requireThat(
+        approved.members.some((p) => p.id === guest.self && p.seat === 2 && !p.mic),
+        'premature activation',
+      );
+      requireThat((await stage(0, 'leave')).state === 'closed', 'stage closure failed');
+    }
     await query('reset role;rollback');
     const ids = profiles.map(sqlString).join(',');
     const roomID = sqlString(first.room);
+    const extraChecks = angel
+      ? [
+          ['profiles', 'person'],
+          ['picks', 'person'],
+          ['subscriptions', 'person'],
+          ['posts', 'author'],
+          ['stages', 'host'],
+          ['audience', 'person'],
+          ['stage_receipts', 'person'],
+        ]
+          .map(
+            ([name, col]) =>
+              '(select count(*) from warmth_stars.' + name + ' where ' + col + ' in (' + ids + '))+',
+          )
+          .join('')
+      : '';
     const check = await query(
       'begin read only;set local statement_timeout=1800;select ' +
+        extraChecks +
         '(select count(*) from auth.users where id in (' +
         users.map(sqlString).join(',') +
         '))+' +
@@ -253,7 +372,9 @@ async function work(width) {
 try {
   settings = await target();
   report(
-    'ECHO ' + (hosted ? 'hosted' : 'local') + ' transactional check · SQL client times including round trip',
+    (angel ? 'ANGEL.NET + ECHO ' : 'ECHO ') +
+      (hosted ? 'hosted' : 'local') +
+      ' transactional check · SQL client times including round trip',
   );
   for (const width of [1, 2, 4]) {
     const t = performance.now();
@@ -282,7 +403,11 @@ try {
   report(
     'PASS ' +
       operations +
-      ' RPCs · 7 isolated pairs · 42 encrypted messages · no persistent test users or room data',
+      ' RPCs · 7 isolated pairs · ' +
+      (angel
+        ? '14 encrypted messages · opt-in match and cards, topic posts, seven stages'
+        : '42 encrypted messages') +
+      ' · no persistent test users or room data',
   );
 } catch (e) {
   // Filter arbitrary service/connection error messages out of hosted logs.
