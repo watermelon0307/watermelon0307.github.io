@@ -6,6 +6,13 @@ const part=process.argv[2]?.split('/').map(Number);
 await withAngel(async page=>{
   const frame=async name=>{for (let i=0;i<150;i++) {const f=page.frames().find(x=>x.url().includes('/'+name));if (f) return f;await page.waitForTimeout(100);}throw Error('沒有打開 '+name);};
   const top=()=>page.evaluate(()=>{const f=document.querySelector('.wos-win.top iframe');return f?new URL(f.contentWindow.location.href).pathname.split('/').pop():'';});
+  // 重型場景正在啟動時，計時器可能比動畫的完成事件先執行。
+  // 只在上一次返回的轉場結束後，才決定是否還有應用內頁需要返回。
+  async function back() {
+    await page.evaluate(()=>WarmthOS.back());
+    await page.waitForFunction(()=>!document.querySelector('.wos-moving'));
+    await page.waitForTimeout(700);
+  }
   const until=async(want,why)=>{for (let i=0;i<120;i++) {if (await top()===want) return;await page.waitForTimeout(100);}assert.equal(await top(),want,why);};
   await page.evaluate(()=>{localStorage.setItem('warmth.connect.servers',JSON.stringify([{id:'a1',name:'甲',url:'https://a.example/mcp',on:true,tools:[]},{id:'b1',name:'乙',url:'https://b.example/mcp',on:true,err:'過期',tools:[]}]));WarmthOS.nav('Chizu.html');});
   const f=await frame('Chizu.html');await f.waitForSelector('#ch-ask');
@@ -16,7 +23,7 @@ await withAngel(async page=>{
     assert.equal(page.frames().some(x=>x.url().includes('/chizu/index.html')),false,'還沒用到芝芝就不載入');
     for (const u of go) {
       const file=u.split('#')[0];await f.evaluate(h=>WOS.go(h),u);await until(file,u);await page.waitForTimeout(400);
-      for (let i=0;i<4&&await top()!=='Chizu.html';i++) {await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);}
+      for (let i=0;i<4&&await top()!=='Chizu.html';i++) await back();
       await until('Chizu.html','從 '+u+' 回來');
     }
   }
@@ -24,7 +31,7 @@ await withAngel(async page=>{
     // 說一句話：只放進輸入框，不會自己送出
     await f.fill('#ch-ask','幫我排這週');await f.press('#ch-ask','Enter');const c=await frame('chizu/index.html');
     await c.waitForFunction(()=>document.querySelector('.ch textarea')?.value==='幫我排這週');assert.equal(await c.evaluate(()=>document.querySelectorAll('.ch-m, .ch-msg').length),0);
-    const back=async()=>{await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);},shut=()=>f.evaluate(()=>document.getElementById('ch-app').hidden);
+    const shut=()=>f.evaluate(()=>document.getElementById('ch-app').hidden);
     await back();assert.equal(await shut(),true,'在進來的那一頁按返回：回到芝芝 AI');assert.equal(await top(),'Chizu.html');
     for (const u of cz) {   // 每個入口都是做好的頁面，沒有「還在熟成」
       await f.evaluate(h=>WOS.chizu.open(h),u);await c.waitForFunction(id=>location.hash.startsWith(id),u.startsWith('#/ai/')?'#/a':u);await page.waitForTimeout(350);
@@ -58,7 +65,8 @@ await withAngel(async page=>{
     await put([...notes,memo('m4','有標題的備忘','',{blocks:[{id:'hd',t:'h1',v:'本週要買貓砂'}]})]);
     await c.click('.nt-list .nt-row:has-text("有標題的備忘")');
     await until('Notes.dc.html','從芝芝打開舊版面備忘');const n=await frame('Notes.dc.html');await n.waitForFunction(()=>/貓砂/.test([document.body?.innerText,...[...document.querySelectorAll('textarea,input')].map(x=>x.value)].join('\n')));
-    await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);for (let i=0;i<3&&await top()!=='Chizu.html';i++) {await page.evaluate(()=>WarmthOS.back());await page.waitForTimeout(700);}await until('Chizu.html','從備忘錄回來');
+    for (let i=0;i<4&&await top()!=='Chizu.html';i++) await back();
+    await until('Chizu.html','從備忘錄回來');
     await put([],1);await c.waitForFunction(()=>/先整理一次/.test(document.querySelector('.nt-list')?.textContent||''));assert.equal(await c.locator('.nt-memo').count(),0);assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.notes')).v),1);
     await put([]);
     // 夜間：芝芝跟著餘溫

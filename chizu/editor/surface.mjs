@@ -82,6 +82,7 @@ export class Surface {
   }
   blur() {
     if (this.focused()) return;
+    this.pendingAppend = null;
     if (this.composing) { this.composing = false; this.readBack('compositionend'); }
     if (active.peek()?.surface === this && !document.activeElement?.closest?.('[data-edkeep]')) active.value = null;
     if (trigger.peek()?.surface === this) trigger.value = null;
@@ -126,6 +127,7 @@ export class Surface {
 
   // ── 改內容之前 ──
   onBefore(e) {
+    this.pendingAppend = null;
     if (!this.focused()) return;
     const h = this.host, t = e.inputType, sel = this.sel(), stop = (f) => { if (e.cancelable) e.preventDefault(); f?.(); };
     if (h.readOnly?.()) return stop();
@@ -139,6 +141,16 @@ export class Surface {
       case 'insertText':
         if (e.data == null) return;
         if (!flat || /\n/.test(e.data)) return stop(() => this.type(sel, e.data));
+        // WebKit 偶爾在新段落把第二個字插到第一個字之前。只記錄可核對的單一
+        // 純文字節點，瀏覽器的選取範圍與預計插入位置都必須在第一個字之後。
+        if (o > 0 && o <= 2 && e.data && !e.defaultPrevented && e.getTargetRanges) {
+          const [range] = e.getTargetRanges(), node = range?.startContainer;
+          if (node?.nodeType === 3 && node.length === o && node.data !== ZW && node.parentElement?.dataset.tid === id &&
+              node.parentElement.childNodes.length === 1 && node === range.endContainer &&
+              range.startOffset === o && range.endOffset === o && [...node.data].length === 1) {
+            this.pendingAppend = { id, before: node.data, text: e.data };
+          }
+        }
         return;                                                                   // 一般打字：瀏覽器做
       case 'insertReplacementText': if (!one) stop(); return;                     // 自動修正
       case 'insertParagraph': return stop(() => h.enter?.(sel));
@@ -171,8 +183,26 @@ export class Surface {
   swap(id, from, to, runs, opt) { const r = replace(this.content(id), from, to, runs); this.host.edit([[id, r.content]], caret(id, r.end), opt); }
 
   // ── 瀏覽器改完了：讀回來 ──
-  onInput(e) { if (!this.focused()) return; if (this.composing || e.isComposing) { this.host.composing?.(); return; } this.readBack(e.inputType, e.data); }
-  onCompose(e) { if (!this.focused()) return; const s = this.sel(); if (s && s.a.id !== s.f.id) this.host.removeRange?.(s); this.composing = true; const b = s && this.find(s.f.id); b?.removeAttribute('data-empty'); }
+  onInput(e) {
+    const pending = this.pendingAppend;
+    this.pendingAppend = null;
+    if (!this.focused()) return;
+    if (this.composing || e.isComposing) { this.host.composing?.(); return; }
+    if (pending && e.inputType === 'insertText' && e.data === pending.text) {
+      const selection = getSelection(), node = selection.focusNode;
+      // 僅修正新字完整出現在錯誤一側、且游標也停在那裡的情況。沿用正常的
+      // 回讀、格式規則與復原紀錄，不攔截組字、自動更正或手動移到句首的輸入。
+      if (selection.isCollapsed && selection.focusOffset === pending.text.length &&
+          node?.nodeType === 3 && node.parentElement?.dataset.tid === pending.id &&
+          node.parentElement.childNodes.length === 1 && this.root.contains(node) &&
+          node.data === pending.text + pending.before) {
+        node.data = pending.before + pending.text;
+        selection.collapse(node, node.length);
+      }
+    }
+    this.readBack(e.inputType, e.data);
+  }
+  onCompose(e) { this.pendingAppend = null; if (!this.focused()) return; const s = this.sel(); if (s && s.a.id !== s.f.id) this.host.removeRange?.(s); this.composing = true; const b = s && this.find(s.f.id); b?.removeAttribute('data-empty'); }
   onComposed(e) { if (!this.composing) return; this.composing = false; this.readBack('compositionend', e.data); this.sync(); }
   readBack(type = '', data = '') {
     const s = getSelection(), n = s.focusNode, h = this.host;

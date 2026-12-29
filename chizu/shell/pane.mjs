@@ -9,6 +9,7 @@ import { canRetryModule, retryModule, failedDownload } from '../modules/index.mj
 import { booting } from './state.mjs';
 
 const views = new Map(), scrolls = new Map(), failedViews = new Map();
+export const viewReady = id => views.has(id);
 async function importView(m) {
   if (m.load) return m.load();
   const url = new URL('./view.mjs', m.base);
@@ -51,10 +52,18 @@ function Unavailable({ id, retry }) {
       ${refresh && html`<${ReloadBtn} kind="plain" disabled=${busy}>重新載入整頁</${ReloadBtn}>`}`} /></div>`;
 }
 
+// The shell can hide an entire iframe with display:none. CSS restarts a
+// finished animation when that same document is shown again. Remember only
+// the completed entrance on this DOM node, not a route or a user's content.
+function arrived(event) {
+  if (event.target === event.currentTarget && /^sh-(in|back|fade|rise)$/.test(event.animationName))
+    event.currentTarget.setAttribute('data-arrived', '');
+}
+
 export function Pane({ hash, id = 'main', onHash }) {
   const r = known(parseHash(hash || HOME)), m = modules.get(r.id);
-  // 錢包先開好時，只在其餘模組全部到齊後重畫一次。等候特定功能的入口由 isOn 自己追蹤。
-  if (m && r.id === 'ledger') booting.value;
+  // 錢包或備忘錄先開好時，只在其餘模組全部到齊後重畫一次。等候特定功能的入口由 isOn 自己追蹤。
+  if (m && (r.id === 'ledger' || (r.id === 'notes' && !r.path.length && r.query.view === 'memo'))) booting.value;
   else regSig.value;
   const box = useRef(), back = useRef([]), [w, setW] = useState(typeof innerWidth === 'undefined' ? 1200 : innerWidth), [View, setView] = useState(() => views.get(r.id) || null), [err, setErr] = useState(null), [shown, setShown] = useState(r.id);   // 兩頁可能共用同一個元件，只換 View 不會重畫
   useLayoutEffect(() => { const el = box.current; if (!el) return; setW(el.clientWidth); const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -68,6 +77,9 @@ export function Pane({ hash, id = 'main', onHash }) {
   }, [id, hash, sizeOf(w), Math.round(w / 40)]);
   // 返回時回到剛剛看的位置
   const key = id + r.hash;
+  useLayoutEffect(() => {
+    box.current?.firstElementChild?.removeAttribute('data-arrived');
+  }, [key]);
   useLayoutEffect(() => { const y = direction.peek() === 'back' ? scrolls.get(key) : 0; if (!y || !View) return; let n = 0; const set = () => { const el = box.current?.querySelector('.cz-pb'); if (el) { el.scrollTop = y; if (Math.abs(el.scrollTop - y) > 2 && n++ < 12) requestAnimationFrame(set); } }; set(); }, [key, !!View]);
   const ready = View && shown === r.id, off = m && !m.hidden && !isOn(r.id);
   let body;
@@ -78,5 +90,5 @@ export function Pane({ hash, id = 'main', onHash }) {
   else if (ready) body = html`<${Guard} key=${r.id} name=${m.name}><${View} path=${r.path} query=${r.query} hash=${r.hash} pane=${pane} /></${Guard}>`;
   else if (r.id === 'ledger') body = html`<div class="le-start" role="status">正在開啟小金庫</div>`;
   else body = html`<div class="cz-page sh-wait"><${Skeleton} lines=${6} /></div>`;
-  return html`<${PaneCtx.Provider} value=${pane}><section class=${cx('sh-pane', 'p-' + r.id)} data-size=${pane.size} data-dir=${direction.value} aria-label=${m?.name} ref=${box} onScrollCapture=${(e) => { if (e.target.classList?.contains('cz-pb')) scrolls.set(key, e.target.scrollTop); }}><div class="sh-view" key=${off || err || !ready ? 'x' + r.id : r.id}>${body}</div></section></${PaneCtx.Provider}>`;
+  return html`<${PaneCtx.Provider} value=${pane}><section class=${cx('sh-pane', 'p-' + r.id)} data-size=${pane.size} data-dir=${direction.value} aria-label=${m?.name} ref=${box} onScrollCapture=${(e) => { if (e.target.classList?.contains('cz-pb')) scrolls.set(key, e.target.scrollTop); }}><div class="sh-view" onAnimationEnd=${arrived} key=${off || err || !ready ? 'x' + r.id : r.id}>${body}</div></section></${PaneCtx.Provider}>`;
 }

@@ -12,14 +12,19 @@ const shared=['data.mjs','home.mjs','form.mjs','capture.mjs'];
 const art='chizu-cards.webp';
 
 // 獨立版的公用資源已由 HTML 預載，芝芝內頁則由 boot.js 補上。
-function hints(hash,standalone=true){
+function hints(hash,standalone=true,inspect){
   const links=[];
   const d={dataset:standalone?{solo:'ledger'}:{},hasAttribute:key=>standalone&&key==='data-money'};
   const document={documentElement:d,head:{appendChild:node=>links.push(node)},querySelector:()=>null,createElement:()=>({noModule:false})};
-  const window={addEventListener(){},indexedDB:{}};
+  const events=new Map();
+  const window={addEventListener(name,fn){
+    if(!events.has(name)) events.set(name,[]);
+    events.get(name).push(fn);
+  },indexedDB:{}};
   window.top=window;
-  boot.runInNewContext({location:{hash,search:''},document,window,URLSearchParams,navigator:{language:'zh-TW'},
+  boot.runInNewContext({location:{hash,search:'',href:new URL('money.html'+hash,root).href},document,window,URL,URLSearchParams,navigator:{language:'zh-TW'},
     localStorage:{getItem:()=>null},matchMedia:()=>({matches:false}),CSS:{supports:()=>true}});
+  inspect?.(d,events);
   return links.map(({href,rel,as})=>{
     assert.match(href,/^modules\/ledger\/[\w-]+\.(?:mjs|webp|css)$/);
     assert.ok(existsSync(new URL(href,root)),href);
@@ -28,6 +33,19 @@ function hints(hash,standalone=true){
     return href.slice('modules/ledger/'.length);
   });
 }
+
+test('模組預載失敗會留下供重試與手動恢復共用的標記',()=>{
+  for(const solo of [true,false])hints('#/ledger',solo,(_,events)=>{
+    const fail=(name,rel='modulepreload')=>{
+      const target={tagName:'LINK',rel,href:new URL('modules/ledger/'+name,root).href,dataset:{}};
+      for (const listener of events.get('error')) listener({target});
+      return target.dataset.czRetry;
+    };
+    assert.equal(fail('module.mjs','preload'),undefined);
+    assert.equal(fail('view.mjs'),'');
+    assert.equal(fail('module.mjs'),'');
+  });
+});
 
 test('獨立錢包與芝芝捷徑先抓當頁，不夾帶帳號、搜尋內容或其他頁面',()=>{
   assert.ok(!money.includes(art));

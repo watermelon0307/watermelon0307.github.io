@@ -13,7 +13,9 @@ export function host() { try { return parent !== window && parent.WOS?.chizu ? p
 
 // 讀不懂的格式（還沒轉的舊版、壞掉的資料）回 null：這時候只能看不能寫，免得蓋掉
 function readBook() {
-  const raw = host()?.localStorage.getItem(KEY); if (raw == null) return structuredClone(EMPTY);
+  const w = host();
+  if (!w || w.WOS.chizu.memoDraft?.current?.() === false) return null;
+  const raw = w.localStorage.getItem(KEY); if (raw == null) return structuredClone(EMPTY);
   try { const db = JSON.parse(raw); return db?.v === 2 && Array.isArray(db.notes) && db.notes.every((n) => n?.id && Array.isArray(n.blocks)) ? db : null; } catch { return null; }
 }
 const table = (rows) => { const l = rows.filter((r) => Array.isArray(r) && r.length); if (!l.length) return ''; const line = (r) => `| ${r.map((c) => String(c ?? '').replace(/\|/g, '／').replace(/\n/g, ' ')).join(' | ')} |`; return [line(l[0]), `| ${l[0].map(() => '---').join(' | ')} |`, ...l.slice(1).map(line)].join('\n'); };
@@ -45,6 +47,7 @@ export function readMemos() {
 if (host()) { readMemos(); addEventListener('storage', (e) => { if (!e.key || e.key.endsWith(KEY)) readMemos(); }); addEventListener('focus', readMemos); }
 
 function write(fn) {
+  if (host()?.WOS.chizu.memoDraft?.current?.() === false) throw new Error('帳號或身分已切換，請重新開啟芝芝');
   const db = readBook(); if (!db) throw new Error('備忘錄的資料要先整理，請打開備忘錄一次');
   const r = fn(db);
   try { host().localStorage.setItem(KEY, JSON.stringify(db)); } catch { throw new Error('空間不夠，沒有存進備忘錄'); }
@@ -95,7 +98,7 @@ export const binMemo = (id, on = true) => write((db) => {
   if(!n||!!n.del===on)throw new Error('這則備忘目前無法移動。');
   n.at = Date.now();n.del = on ? n.at : 0;
 });
-export function openMemo(id) { const w = host(); if (!w) return; if (id) w.sessionStorage.setItem(OPEN, JSON.stringify({ id, at: Date.now() })); w.WOS.go('Notes.dc.html'); }
+export function openMemo(id) { const w = host(); if (!w || w.WOS.chizu.memoDraft?.current?.() === false) return; if (id) w.sessionStorage.setItem(OPEN, JSON.stringify({ id, at: Date.now() })); w.WOS.go('Notes.dc.html'); }
 /** 存一份到芝芝的筆記，原本那則不動 */
 export function copyMemo(id) {
   const n = readable(readBook(),id); if (!n) throw new Error('找不到這則備忘');

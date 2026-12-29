@@ -1,8 +1,9 @@
 // 筆記左邊的「備忘錄」：餘溫備忘錄的清單。一般文字直接寫，複雜版面交給備忘錄編輯器
-import { html, useEffect, useState } from '../../core/lib.mjs';
+import { html, useEffect, useRef, useState } from '../../core/lib.mjs';
+import { usePane } from '../../core/router.mjs';
 import { Page, IconBtn, Icon, Btn, Input, Area, Check, Field, sheet, Search, Empty, List, toast, menu, usePress } from '../../core/ui.mjs';
 import { fmtRelDay, ymd } from '../../core/time.mjs';
-import { memos, readMemos, addMemo, binMemo, openMemo, copyMemo, memoDraft, updateMemo } from './memo.mjs';
+import { host, memos, readMemos, addMemo, binMemo, openMemo, copyMemo, memoDraft, updateMemo } from './memo.mjs';
 
 const safe = (fn) => { try { return fn(); } catch (e) { toast(e.message, { tone: 'bad' }); return null; } };
 const bin = (n) => safe(() => { binMemo(n.id); toast(`「${n.title}」移到備忘錄的垃圾桶`, { action: { label: '復原', run: () => safe(() => binMemo(n.id, false)) } }); });
@@ -35,13 +36,24 @@ function Memo({ n, open }) {
 }
 
 export function QuickMemo(){
-  const [t,setT]=useState('');
+  const {id}=usePane(), draft=host()?.WOS.chizu.memoDraft;
+  const [t,setT]=useState(()=>draft?.read(id)||'');
+  const text=useRef(t), composing=useRef(false);
+  const change=value=>{
+    text.current=value;
+    setT(value);
+    draft?.edit(id,value);
+  };
   const add=e=>{
     e.preventDefault();
-    if(t.trim()&&safe(()=>addMemo(t)))setT('');
+    // 兩次提交可能早於下一次渲染。只在實際寫入成功後清掉這次的輸入。
+    const value=text.current;
+    if(!composing.current && value.trim() && safe(()=>addMemo(value))) change('');
   };
   return html`<form class="nt-memo" onSubmit=${add}>
-    <${Input} value=${t} onInput=${setT} placeholder="記一則備忘…" aria-label="記一則備忘" enterkeyhint="done" maxlength="2000"/>
+    <${Input} value=${t} onInput=${change}
+      onCompositionStart=${()=>{composing.current=true;}} onCompositionEnd=${()=>{composing.current=false;}}
+      placeholder="記一則備忘…" aria-label="記一則備忘" enterkeyhint="done" maxlength="2000"/>
     <${Btn} type="submit" disabled=${!t.trim()}>記下</${Btn}>
   </form>`;
 }

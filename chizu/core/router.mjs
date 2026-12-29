@@ -18,6 +18,23 @@ export const tabs = signal(settings.peek('tabs', [{ id: 't1', hash: HOME }]));
 export const activeTab = signal(settings.peek('tab', 't1'));
 const keep = () => { settings.set('tabs', tabs.peek()); settings.set('tab', activeTab.peek()); };
 
+// 經過其他應用後，WebKit 可能在子框 history.back() 時重建整個外殼。
+// 僅由餘溫入口啟用，記錄本視窗的路徑，沒有跨帳號或跨分頁的持久副本。
+const portal = (() => {
+  try {
+    if (parent !== window && parent.WOS?.chizu?.localNavigation) return parent.WOS.chizu;
+  } catch { /* 獨立頁面 */ }
+})();
+export const embedded = !!portal;
+const visits = [];
+export const hasVisit = () => visits.length > 0;
+export const resetVisits = () => { visits.length = 0; };
+function remember(hash) {
+  if (!hash || visits.at(-1) === hash) return;
+  visits.push(hash);
+  if (visits.length > 64) visits.shift();
+}
+
 // 關閉浮層會用到瀏覽器的「返回」，要等它真的退完才能換頁，不然會退錯地方
 let popping = 0, queued = null;
 export const popStart = () => { popping++; };
@@ -27,15 +44,29 @@ const guards = new Set();                                                       
 export const beforeLeave = (fn) => { guards.add(fn); return () => guards.delete(fn); };
 export function go(hash, { replace = false, tab = false, pane } = {}) {
   if (!hash) return;
+  if (embedded && !hash.startsWith('#')) hash = parseHash(hash).hash;
   if (popping) { queued = [hash, { replace, tab, pane }]; return; }
   guards.forEach((g) => g(hash));
   if (pane === 'split') { split.value = hash; settings.set('split', hash); return; }
   if (tab) { const id = 't' + shortId(5); batch(() => { tabs.value = [...tabs.value, { id, hash }]; activeTab.value = id; }); keep(); }
   direction.value = 'in';
   if (location.hash === hash) { apply(); return; }
-  if (replace) { history.replaceState(history.state, '', hash); apply(); } else location.hash = hash;
+  if (embedded && !replace) remember(location.hash || HOME);
+  if (replace || embedded) { history.replaceState(history.state, '', hash); apply(); } else location.hash = hash;
 }
-export const goBack = () => { if (history.length > 1) { direction.value = 'back'; history.back(); } else go(HOME); };
+export function goBack() {
+  if (embedded) {
+    if (!visits.length) return portal.close();
+    const hash = visits.pop();
+    guards.forEach(g => g(hash));
+    direction.value = 'back';
+    history.replaceState(history.state, '', hash);
+    apply();
+  } else if (history.length > 1) {
+    direction.value = 'back';
+    history.back();
+  } else go(HOME);
+}
 export function openSplit(hash) { split.value = hash; settings.set('split', hash); }
 export function closeSplit() { split.value = null; settings.set('split', null); }
 export function switchTab(id) { const t = tabs.peek().find((x) => x.id === id); if (!t || id === activeTab.peek()) return; activeTab.value = id; keep(); go(t.hash, { replace: true }); }
@@ -50,7 +81,31 @@ function apply() {
   keep();
 }
 if (typeof addEventListener === 'function') {
-  addEventListener('hashchange', () => { apply(); direction.value = 'in'; });
+  // 舊連結也走同一份內頁歷史。只處理內嵌頁面自己的新路徑，
+  // 不攔截瀏覽器返回、文字錨點、下載或跨頁連結。
+  if (embedded) window.navigation?.addEventListener('navigate', e => {
+    if (!e.cancelable || e.defaultPrevented || !e.hashChange || e.navigationType !== 'push' || e.downloadRequest != null) return;
+    const hash = new URL(e.destination.url).hash;
+    if (!hash.startsWith('#/')) return;
+    e.preventDefault();
+    queueMicrotask(() => go(hash));
+  });
+  if (embedded && !window.navigation) addEventListener('click', e => {
+    if (e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    const link = e.target.closest?.('a[href^="#/"]');
+    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+    e.preventDefault();
+    go(link.hash);
+  });
+  addEventListener('hashchange', () => {
+    // 保留舊版內部連結直接改 hash 的導覽順序。
+    if (embedded && route.peek().hash !== location.hash) {
+      if (visits.at(-1) === location.hash) visits.pop();
+      else remember(route.peek().hash);
+    }
+    apply();
+    direction.value = 'in';
+  });
   if (!tabs.peek().some((t) => t.id === activeTab.peek())) activeTab.value = tabs.peek()[0]?.id;
 }
 

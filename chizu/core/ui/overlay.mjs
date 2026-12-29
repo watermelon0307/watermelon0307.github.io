@@ -7,7 +7,7 @@
 import { Art, mascotOn } from './face.mjs';
 import { html, signal, useState, useRef, useEffect, useLayoutEffect } from '../lib.mjs';
 import { cx, isPhone, showKey, inField } from './hooks.mjs';
-import { popStart, popDone, goBack } from '../router.mjs';
+import { popStart, popDone, goBack, embedded } from '../router.mjs';
 import { store, flush, saveState } from '../store.mjs';
 import { shortId } from '../id.mjs';
 import { useBlobUrl } from '../blobs.mjs';
@@ -32,7 +32,7 @@ if (typeof addEventListener === 'function') addEventListener('popstate', () => {
 const mark = (l) => { l.wait = false; l.hist = true; history.pushState({ ov: l.id }, ''); };
 function openLayer(o) {
   const id = shortId(), layer = { id, at: performance.now(), from: document.activeElement, ...o }; let ok; layer.done = new Promise((r) => { ok = r; }); layer.resolve = ok;
-  if (isPhone.peek() && o.type !== 'menu-pop') { if (ignore) layer.wait = true; else mark(layer); }
+  if (!embedded && isPhone.peek() && o.type !== 'menu-pop') { if (ignore) layer.wait = true; else mark(layer); }
   // 快速連開面板時直接卸下已結束的上一層，避免它繼續重繪舊表單、搶回焦點。
   // 手機仍由 popstate 完成原有的歷史清理。
   const active = stack.peek().filter(l => !l.closing);
@@ -49,6 +49,12 @@ function closeLayer(id, value, fromPop) {
       if (!l.keepFocus && l.from?.isConnected && !isPhone.peek()) l.from.focus({ preventScroll: true });
     } catch { /* 原本的按鈕不在了 */ }
   }, 240);
+}
+export function closeTop() {
+  const top = stack.peek().filter(l => !l.closing).at(-1);
+  if (!top) return false;
+  closeLayer(top.id);
+  return true;
 }
 export const closeAll = () => stack.peek().slice().reverse().forEach((l) => closeLayer(l.id));
 // 鎖定時不能讓正在退場的面板和提示繼續顯示私密內容。先結束對話，保留返回手勢的歷史清理。

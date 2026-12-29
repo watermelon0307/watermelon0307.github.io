@@ -1,11 +1,31 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
+import { writingTool } from './writing.mjs';
 import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
 import { settings } from '../core/settings.mjs';
 import { nowISO, localTz } from '../core/time.mjs';
 
 export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00', ...settings.peek('nl.prefs', {}) } });
+function commandLines(text) {
+  const s = String(text || '').trim();
+  // 「日記：」或「今天的筆記：」後的換行仍是原文，不能把第二行當成其他指令。
+  if (s.includes('\n') && /^[^\n：:]{0,18}(?:日記|手帳|筆記|日誌)(?:裡|上)?\s*[：:]/.test(s) && writingTool(s)) return [s];
+  return s.split(/\n+/).map(line => line.trim()).filter(Boolean);
+}
+
+// 沒有可用的寫入工具時，明確拒絕，不讓私密文字落到模型或其他應用。
+export function blockedWriting(text) {
+  if (!/日記|手帳|筆記|日誌/.test(text)) return null;
+  for (const line of commandLines(text)) {
+    const target = writingTool(line);
+    if (!target) continue;
+    const tool = tools.get(target);
+    if (!tool || !isOn(tool.module)) return target === 'write_journal' ? '手帳' : '筆記';
+  }
+  return null;
+}
+
 export async function checkEntry(text) {
   if (!/[0-9０-９十百千萬万一二三四五六七八九兩两]/.test(text)) return;
   // 多行筆記的下一行可能剛好寫到付款，不能拆成另一筆交易。
@@ -28,10 +48,12 @@ export async function checkEntry(text) {
 // → [{ tool, args, score, ask, text, line }]，一行可以有好幾件事；line 是第幾行
 export async function plan(text, extra = {}) {
   if (!isOn('ledger') && await checkEntry(text)) return [];
-  const ctx = { ...nlContext(), ...extra }, lines = String(text).split(/\n+/).map((s) => s.trim()).filter(Boolean), out = [], list = toolList().filter((t) => t.match);
+  const ctx = { ...nlContext(), ...extra }, lines = commandLines(text), out = [], list = toolList().filter((t) => t.match);
   for (const [n, line] of (lines.length <= 8 ? lines : [text]).entries()) {
+    // 指定的工具沒開就不建立動作，不把私密文字轉交給日程等通用規則。
+    const target = writingTool(line);
     let best = null;
-    for (const t of list) { let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also }; }
+    for (const t of list) { if (target && target !== t.name) continue; let m = null; try { m = await t.match(line, ctx); } catch (e) { console.warn('規則判斷出錯', t.name, e); } if (m && m.score > (best?.score || 0)) best = { tool: t, args: m.args || {}, score: m.score, ask: m.ask || null, text: line, line: n, also: m.also }; }
     if (best && best.score >= 0.45) { const { also, ...one } = best; out.push(one, ...(also || []).filter((x) => tools.has(x.tool) && isOn(tools.get(x.tool).module)).map((x) => ({ tool: tools.get(x.tool), args: x.args, score: x.score, ask: x.ask || null, text: line, line: n }))); }
   }
   return out;

@@ -38,23 +38,29 @@ export async function boot(m) {
 }
 
 async function register(id) {
-  try {
-    await import(`./${id}/module.mjs`);
-  } catch (error) {
-    // 瀏覽器可能記住匯入失敗的網址。只針對內建入口的下載錯誤自動重試一次。
-    if (!failedDownload(error) || modules.has(id) || !LIST.includes(id)) throw error;
-    if (globalThis.navigator?.onLine !== false) {
-      try { await import(`./${id}/module.mjs?retry=1`); return; }
-      catch (e) {
-        if (!failedDownload(e) || modules.has(id)) throw e;
-        error = e;
-      }
+  // 預載已經失敗的入口，部分瀏覽器會在 import 原網址時再抓一次。
+  // 直接共用下面的一次自動重試，避免同一入口連發三次請求。
+  let failure;
+  const missed = id === 'ledger' &&
+    globalThis.document?.querySelector?.('head link[rel="modulepreload"][href="modules/ledger/module.mjs"][data-cz-retry]');
+  if (!missed) {
+    try { await import(`./${id}/module.mjs`); return; }
+    catch (e) {
+      if (!failedDownload(e) || modules.has(id) || !LIST.includes(id)) throw e;
+      failure = e;
     }
-    interrupted.set(id, {tries:1});
-    // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
-    regSig.value = regSig.peek() + 1;
-    throw error;
   }
+  if (globalThis.navigator?.onLine !== false) {
+    try { await import(`./${id}/module.mjs?retry=1`); return; }
+    catch (e) {
+      if (!failedDownload(e) || modules.has(id)) throw e;
+      failure = e;
+    }
+  }
+  interrupted.set(id, {tries:1});
+  // 即使所有其他入口都還在等待，使用者也能立即在原頁重試。
+  regSig.value = regSig.peek() + 1;
+  throw failure || new Error('小金庫未能預載，目前離線');
 }
 
 // 重試只用啟動時記下的工具，網址裡的任意字串不能變成匯入路徑。多個視窗共用同一次重試。
@@ -74,7 +80,9 @@ export function retryModule(id) {
   return failure.job;
 }
 
-export async function loadModules(list = LIST, current) {
+export async function loadModules(list = LIST, current, preparing) {
+  // 重視首個畫面時也留一條路給別的工具，切換頁面不必等待它。
+  const initial = preparing ? 2 : INITIAL_LOADING;
   const pending = [...list], bad = [];
   const pool = count => Promise.all(Array.from({length: Math.min(count, pending.length)}, worker));
   let extra;
@@ -88,12 +96,12 @@ export async function loadModules(list = LIST, current) {
       try { await register(id); }
       catch (e) { console.error(`模組「${id}」沒有載入`, e); bad.push(id); }
       // 不暫停第一批。即使目標一直在等待，仍可換到另一個工具。
-      if (!extra && pending.length && modules.has(current?.()) && bad.every(name => modules.has(name))) {
-        extra = pool(MAX_LOADING - INITIAL_LOADING);
+      if (!extra && pending.length && !preparing?.() && modules.has(current?.()) && bad.every(name => modules.has(name))) {
+        extra = pool(MAX_LOADING - initial);
       }
     }
   }
-  await pool(INITIAL_LOADING);
+  await pool(initial);
   if (extra) await extra;
   finalize(list);
   return bad;

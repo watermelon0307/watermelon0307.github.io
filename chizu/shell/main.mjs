@@ -6,12 +6,12 @@ import { modules, defineCommand } from '../core/registry.mjs';
 import { startTheme, setLook, defineTheme, pickTheme } from '../core/theme.mjs';
 import { startReminders } from '../core/remind.mjs';
 import { closeAll, leave, loadCSS } from '../core/ui.mjs';
-import { go, openSplit, route, closeSplit, split } from '../core/router.mjs';
-import { toast, confirm } from '../core/ui/overlay.mjs';
+import { embedded, goBack, hasVisit, resetVisits, go, openSplit, route, closeSplit, split } from '../core/router.mjs';
+import { toast, confirm, hasLayer, closeTop } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
 import { LIST, boot, loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
-import { loadView } from './pane.mjs';
+import { loadView, viewReady } from './pane.mjs';
 import { startOffline, watchController } from './offline.mjs';
 import { loadLang } from '../core/lang.mjs';
 import { booting, update, offline, flipNav, navOver, setNav, NAV_MODES, WAYS, callAI, helper, wide, solo, kitOpen, showKit } from './state.mjs';
@@ -87,7 +87,28 @@ store.on((e) => { if (e.type === 'change' && !settings.peek('persist') && naviga
 // 餘溫外殼按返回鍵時，先關芝芝自己的浮層或退一頁
 // 回到進來的那一頁就交還給餘溫；餘溫要換到別頁時用 open，不多留一格返回紀錄
 const page = () => location.hash.replace(/^#\/?/, '').split('?')[0] || 'today'; let entry = page();
-window.WOS = { ...(window.WOS || {}), handleBack: () => { if (navOver.peek()) { navOver.value = ''; return true; } if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; } if (history.state?.ov || page() !== entry) { history.back(); return true; } return false; }, atEntry: () => !history.state?.ov && page() === entry, open: (hash) => { closeAll(); if (hash) go(hash, { replace: true }); entry = page(); } };
+window.WOS = {
+  ...(window.WOS || {}),
+  handleBack() {
+    if (navOver.peek()) { navOver.value = ''; return true; }
+    if (embedded && closeTop()) return true;
+    if (helper.peek() && !history.state?.ov) { helper.value = ''; return true; }
+    if (embedded) {
+      if (!hasVisit()) return false;
+      goBack();
+      return true;
+    }
+    if (history.state?.ov || page() !== entry) { history.back(); return true; }
+    return false;
+  },
+  atEntry: () => embedded ? !navOver.peek() && !helper.peek() && !hasLayer() && !hasVisit() : !history.state?.ov && page() === entry,
+  open(hash) {
+    closeAll();
+    resetVisits();
+    if (hash) go(hash, { replace: true });
+    entry = page();
+  }
+};
 
 window.frameElement?.dispatchEvent(new Event('chizu-ready'));
 
@@ -139,7 +160,15 @@ if ('serviceWorker' in navigator && (!/^(localhost|127\.)/.test(location.hostnam
   startOffline(service, offer, window, status => { offline.value = status; });
   service.addEventListener('message', e => { if (e.data?.type === 'cz-open' && /^#\//.test(e.data.hash)) go(e.data.hash); });
 }
-await loadModules(LIST, () => route.peek().id); booting.value = false;
+// 備忘錄捷徑只需要一個輸入框。先給它載入空間，切換、失敗或慢網路均不會卡住其餘工具。
+{
+  const launch = route.peek();
+  const memoStart = launch.id === 'notes' && !launch.path.length && launch.query.view === 'memo';
+  const until = performance.now() + 300;
+  const preparing = memoStart ? () => route.peek() === launch && !viewReady('notes') && performance.now() < until : null;
+  await loadModules(LIST, () => route.peek().id, preparing);
+}
+booting.value = false;
 for (const m of modules.values()) boot(m);
 startReminders();
 

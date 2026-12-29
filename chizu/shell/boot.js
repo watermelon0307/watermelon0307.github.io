@@ -32,6 +32,15 @@
     var link = e.target;
     if (link?.tagName === 'LINK' && link.rel === 'modulepreload') link.dataset.czRetry = '';
   }, true);
+  // 只在直接打開備忘錄時提早取回這一頁。網址中的文字不進入資源請求。
+  if (/^#\/notes\?/.test(location.hash) && new URLSearchParams(location.hash.slice(8)).get('view') === 'memo') {
+    ['view','data','types','memo','memo-view','folders','tools'].forEach(function (name) {
+      var hint = document.createElement('link');
+      hint.rel = 'modulepreload';
+      hint.href = 'modules/notes/' + name + '.mjs';
+      document.head.appendChild(hint);
+    });
+  }
   // 餘溫的捷徑會開啟一般芝芝頁面。只在直達錢包時提早請求需要的資源。
   if (/^#\/ledger(?:[/?]|$)/.test(location.hash)) {
     d.dataset.ledgerLaunch = '';
