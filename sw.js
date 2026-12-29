@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1911-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1912-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -87,12 +87,12 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",147041,"9fad542aca61b0bec1cbabc89b69c2ec336cc59edd9de28c0bd081db85d68e1b"],
+  ["os/bridge.js",147636,"3c6bacc4d79aa2dbd492095128f057cce703758479c7042d45c876024fa549a2"],
   ["os/bridge.css",27298,"626771370e8d94fdb7ed99ffe9999cd426d4f1b79c3481fc621b6bdb1e813066"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12374,"3f18656a0829ebfebc5454f5c504b5f3ad063cf8325cc3115bbd11c93fdd56e4"],
-  ["os/i18n.js",256103,"02c1a19ae33229fe4d0e53f0fff381286fcce6a67cf5691eb243290234296d50"],
+  ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1911-recore";
+const STARTUP_VERSION = "2026-12-29-v1912-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -869,14 +869,14 @@ const REOPEN = [
 const PATCH_FILES = [
   ["index.app.js",3969136,"d15d51fd44be7c13d18cbd7d6cb7a9e502ec7ecf64b124b8789a3e371fc790a9"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
-  ["os/Home.dc.html",386441,"63ddaa5717513bbd4facbde38927de0e076ffbe48293d9cbb2fdb9df546278e1"],
-  ["os/Main.dc.html",432660,"091a70f3e3b780c05ac7ba1da40a72e3ff2ad69d201fe98a791fda1bd96350e3"],
+  ["os/Home.dc.html",386328,"2881034ff7a3ca2e5642315001b66c3f30186ede1098f12ff89b817337ffd7a9"],
+  ["os/Main.dc.html",432560,"a871a7c4b181ac3f51d2cc57f292433beb8ec1db90b4f0f577e20018cea25ae7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
   ["warmth-os.js",322918,"dd8ebfbb56f8762f7f3c34da316db11140026c97dd78cd9be4fcb1a37d1b3201"],
-  ["os/i18n.js",256103,"02c1a19ae33229fe4d0e53f0fff381286fcce6a67cf5691eb243290234296d50"],
+  ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
-  ["os/bridge.js",147041,"9fad542aca61b0bec1cbabc89b69c2ec336cc59edd9de28c0bd081db85d68e1b"],
+  ["os/bridge.js",147636,"3c6bacc4d79aa2dbd492095128f057cce703758479c7042d45c876024fa549a2"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",134005,"c2e61cf13e215340c2c98f0b34811c11f8fea969e00d1ee0ffc4ea5022655ded"],
   ["os/adapt/chat.js",134998,"784ba8dcb9d60529c1c841a22c13c7fe91cb2dc97372ef69d3d19d70eea7cc28"],

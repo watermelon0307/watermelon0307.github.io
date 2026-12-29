@@ -1,0 +1,80 @@
+// A cached shell can supply one immutable phrase table to many windows.
+// The active locale, palette and live listeners belong to each document.
+import assert from 'node:assert/strict';
+import {localBrowser} from '../check/browser-fixture.mjs';
+const {browser,page,srv,base}=await localBrowser();
+page.setDefaultTimeout(45000);
+const errors=[],hits=[];
+let unavailable=false;
+page.on('pageerror',e=>errors.push(e.message.slice(0,126)));
+try{
+  // Routing disables the browser's HTTP cache. Count actual script requests.
+  await page.route('**/os/tone-text.js',route=>{
+    const outer=route.request().frame()===page.mainFrame();
+    hits.push(outer);
+    return outer && unavailable ? route.fulfill({status:503,body:''}) : route.continue();
+  });
+  await page.addInitScript(()=>{
+    if(window!==top)return;
+    Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get(){return {}},set(){}});
+    for(const k of ['warmth.intro.v3','warmth.intro.seen','warmth.beta.welcome.v1','warmth.guide.offer.v1'])
+      localStorage.setItem(k,'1');
+    localStorage.setItem('warmth.create.auto','off');
+    localStorage.setItem('warmth.lang','zh-Hant');
+    localStorage.setItem('yowen_session',JSON.stringify({id:'u_tone',login:'local',nick:'文字驗收'}));
+    sessionStorage.setItem('warmth.intro.session','1');
+  });
+  async function frame(file){
+    await page.waitForFunction(f=>[...document.querySelectorAll('iframe')].some(tag=>{
+      return tag.src.includes('/os/'+f) && tag.contentWindow?.WarmthTone?.greet;
+    }),file);
+    return page.frames().find(f=>f.url().includes('/os/'+file));
+  }
+  for(const fail of [false,true]){
+    unavailable=fail;
+    hits.length=0;
+    await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+    await page.waitForFunction(()=>window.WarmthOS?.homeReady && WarmthOS.visible && !document.querySelector('#wos-splash'));
+    const home=await frame('Home.dc.html');
+    assert.equal(await page.evaluate(()=>!!window.WarmthTone),!fail);
+    const palette=await home.evaluate(()=>{
+      const t=WarmthTone,topTone=top.WarmthTone,cls=document.documentElement.classList;
+      const before=cls.contains('wk-night'),outer=topTone?.night(),values=[];
+      try{
+        for(const night of [false,true]){
+          cls.toggle('wk-night',night);
+          values.push(t.greet(new Date(2026,0,1,10)));
+          if(topTone?.night()!==outer)throw Error('cross-window palette');
+        }
+        topTone?.mount(window);
+        if(t!==WarmthTone)throw Error('duplicate listeners');
+        return values;
+      }finally{cls.toggle('wk-night',before);}
+    });
+    assert.ok(palette.every(Boolean));
+    assert.notEqual(...palette);
+    await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
+    const main=await frame('Main.dc.html');
+    await main.waitForFunction(()=>!!window.WarmthI18n);
+    const mainCopy=await main.evaluate(()=>{
+      const key='mood.chat.day';
+      return [WarmthI18n.t(key),WarmthTone.dict()[key][WarmthI18n.lang()]];
+    });
+    assert.equal(mainCopy[0],mainCopy[1]);
+    await page.waitForFunction(()=>WarmthOS.current==='Main' && !document.querySelector('.wos-moving'));
+    await page.evaluate(()=>WarmthOS.nav('LockScreen.html'));
+    const lock=await frame('LockScreen.html');
+    assert.ok(await lock.evaluate(()=>WarmthTone.text('lock')));
+    assert.deepEqual(hits,fail?[true,false,false,false]:[true]);
+    assert.equal(await home.evaluate(()=>{
+      localStorage.setItem('warmth.lang','en');
+      try{return WarmthTone.label('desk.boardRetry');}
+      finally{localStorage.setItem('warmth.lang','zh-Hant');}
+    }),'Retry board');
+  }
+  assert.deepEqual(errors,[]);
+  console.log('✓ Shared phrases, separate palettes and language, plus local fallback in Home, chat and lock settings');
+}finally{
+  await browser.close();
+  srv.close();
+}

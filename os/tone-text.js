@@ -5,9 +5,9 @@
    - 明暗真的換了（bridge.js、warmth-os.js 發 'wos:night'）或換了語言，這一頁自己重畫。
    句子也放進 os/i18n.js 的字串表（key：mood.<名字>.day／.night），有載 i18n.js 的頁面可以直接 t()；
    主畫面和外殼沒有載那份大字串表，所以這裡自己認得語言。 */
-(function (root) {
+(function (host) {
   'use strict';
-  if (root.WarmthTone) return;
+  if (host.WarmthTone) return;
   var CODES = ['zh-Hant', 'zh-Hans', 'ja', 'ko', 'en'];
   // 每句：[亮, 暗]，順序同 CODES
   var T = {
@@ -25,32 +25,51 @@
     c = String(c || '').trim(); if (CODES.indexOf(c) >= 0) return c; var l = c.toLowerCase();
     return /^zh[-_]?(hans|cn|sg)/.test(l) || l === 'zh' ? 'zh-Hans' : /^zh/.test(l) ? 'zh-Hant' : /^ja/.test(l) ? 'ja' : /^ko/.test(l) ? 'ko' : /^en/.test(l) ? 'en' : '';
   }
-  // 跟 os/i18n.js 同一套：存過的語言 → 瀏覽器的語言 → 繁中
-  function lang() {
-    var I = root.WarmthI18n; if (I && I.lang) return I.lang();
-    var l = ''; try { l = norm(localStorage.getItem('warmth.lang')); } catch (e) { /* 略過 */ }
-    if (!l) try { (navigator.languages || [navigator.language]).some(function (c) { l = norm(c); return !!l; }); } catch (e) { /* 略過 */ }
-    return l || 'zh-Hant';
-  }
-  function night() { return document.documentElement.classList.contains('wk-night'); }
-  function text(key, o) {
-    var e = T[key]; if (!e) return '';
-    var row = e[night() ? 1 : 0], s = row[CODES.indexOf(lang())] || row[0];
-    return o && o.n != null ? s.split('{n}').join(String(o.n)) : s;
-  }
-  function greet(d) { var h = (d || new Date()).getHours(); return text(h < 5 || h >= 23 ? 'home.late' : h < 12 ? 'home.am' : h < 18 ? 'home.pm' : 'home.eve'); }
   // 整張表換成 i18n.js 的形狀
   function dict() {
     var out = {};
     Object.keys(T).forEach(function (k) { ['day', 'night'].forEach(function (m, i) { var r = out['mood.' + k + '.' + m] = {}; CODES.forEach(function (c, j) { r[c] = T[k][i][j]; }); }); });
     return out;
   }
-  root.WarmthTone = { text: text, greet: greet, night: night, dict: dict };
-  if (root.WarmthI18n && root.WarmthI18n.extend) root.WarmthI18n.extend(dict());
+  // Home does not need to download the full Settings dictionary.
+  var LABELS = {
+    'desk.boardLoading': ["載入畫板中…", "正在加载画板…", "ボードを読込中…", "보드 불러오는 중…", "Loading board…"],
+    'desk.boardRetry': ["重試載入畫板", "重新加载画板", "ボードを再読込", "보드 다시 불러오기", "Retry board"],
+  };
 
-  if (typeof document === 'undefined' || !document.addEventListener) return;
-  function repaint() { var W = root.WOS, i = null; try { i = W && W.instance && W.instance(); if (i && i.setState) i.setState({}); } catch (e) { /* 頁面還沒好：下次重畫就會換 */ } }
-  document.addEventListener('wos:night', repaint);
-  document.addEventListener('warmth:lang', repaint);
-  if (!root.WarmthI18n) root.addEventListener('storage', function (e) { if (e.key === 'warmth.lang') repaint(); });
+  // Only strings and helpers are shared. The child owns its listeners,
+  // locale and palette. The shell keeps no registry of rendered windows.
+  function mount(root) {
+    if (!root || root.WarmthTone) return;
+    if (root !== host && (root.top !== host || root.location.origin !== host.location.origin)) return;
+    var document = root.document, navigator = root.navigator;
+    function label(key) {
+      var row = LABELS[key];
+      return row ? row[CODES.indexOf(lang())] || row[0] : '';
+    }
+    // 跟 os/i18n.js 同一套：存過的語言 → 瀏覽器的語言 → 繁中
+    function lang() {
+      var I = root.WarmthI18n; if (I && I.lang) return I.lang();
+      var l = ''; try { l = norm(root.localStorage.getItem('warmth.lang')); } catch (e) { /* 略過 */ }
+      if (!l) try { (navigator.languages || [navigator.language]).some(function (c) { l = norm(c); return !!l; }); } catch (e) { /* 略過 */ }
+      return l || 'zh-Hant';
+    }
+    function night() { return document.documentElement.classList.contains('wk-night'); }
+    function text(key, o) {
+      var e = T[key]; if (!e) return '';
+      var row = e[night() ? 1 : 0], s = row[CODES.indexOf(lang())] || row[0];
+      return o && o.n != null ? s.split('{n}').join(String(o.n)) : s;
+    }
+    function greet(d) { var h = (d || new Date()).getHours(); return text(h < 5 || h >= 23 ? 'home.late' : h < 12 ? 'home.am' : h < 18 ? 'home.pm' : 'home.eve'); }
+    root.WarmthTone = { text: text, greet: greet, night: night, dict: dict, label: label };
+    if (root === host) root.WarmthTone.mount = mount;
+    if (root.WarmthI18n && root.WarmthI18n.extend) root.WarmthI18n.extend(dict());
+
+    if (typeof document === 'undefined' || !document.addEventListener) return;
+    function repaint() { var W = root.WOS, i = null; try { i = W && W.instance && W.instance(); if (i && i.setState) i.setState({}); } catch (e) { /* 頁面還沒好：下次重畫就會換 */ } }
+    document.addEventListener('wos:night', repaint);
+    document.addEventListener('warmth:lang', repaint);
+    if (!root.WarmthI18n) root.addEventListener('storage', function (e) { if (!root.WarmthI18n && e.key === 'warmth.lang') repaint(); });
+  }
+  mount(host);
 })(window);

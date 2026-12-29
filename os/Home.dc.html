@@ -15,7 +15,6 @@
 <script src="home-sticky.js"></script>
 <script src="nocturne-widget.js"></script><!-- 琴譜小組件：把譜畫進下面的 .wnc -->
 <script src="agenda-widget.js"></script><!-- 日程小組件：把未來七天的行程畫進下面的 .wag（你同意才顯示） -->
-<script src="tone-text.js"></script><!-- 跟著明暗換的句子：日期下面那句問候 -->
 <script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
@@ -2108,8 +2107,9 @@ class Component extends DCLogic {
     else if (s.csAu?.nz && s.csAu.nzEnd && now>=s.csAu.nzEnd) this.csTick(null,false);
   }
   csCheckBoards() {
+    if (this._homeRetired || window.WOS?.isCurrentProfile?.()===false) return;
     if (!this._csReady) {
-      if (this._homeRetired || this._csJob || !this.homeVisible() || window.WOS?.isCurrentProfile?.()===false) return;
+      if (this._csJob || !this.homeVisible()) return;
       if (!this.csWantsPages()) {
         if (this.state.csLoader) this.setState({csLoader:''});
       } else if (!this.state.csLoader) return this.loadHomeBoards();
@@ -3241,8 +3241,8 @@ class Component extends DCLogic {
       dateLine: (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日 ' + ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'][d.getDay()],
       moodLine: window.WarmthTone ? window.WarmthTone.greet(d) : '',
       hpd: this.hpd, hpm: this.hpm, hpu: this.hpu, hlost: this.hlost,
-      boardLoading:s.csLoader==='loading' && (window.WarmthI18n?.t('desk.boardLoading','載入畫板中…') || '載入畫板中…'),
-      boardFailed:s.csLoader==='failed' && (window.WarmthI18n?.t('desk.boardRetry','重試載入畫板') || '重試載入畫板'),
+      boardLoading:s.csLoader==='loading' && (window.WarmthTone?.label?.('desk.boardLoading') || '載入畫板中…'),
+      boardFailed:s.csLoader==='failed' && (window.WarmthTone?.label?.('desk.boardRetry') || '重試載入畫板'),
       boardRetry:()=>this.loadHomeBoards(),
       csPg: this.csHomeVals(), csGoHref: s.csGoHref || 'Components.dc.html',
       stripX,

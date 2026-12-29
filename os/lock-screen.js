@@ -322,7 +322,7 @@
     tm.innerHTML = '<span data-t="' + s.slice(0, 2) + '">' + s.slice(0, 2) + '</span><em aria-hidden="true"><i></i><i></i></em><span data-t="' + s.slice(3) + '">' + s.slice(3) + '</span>'; tm.setAttribute('aria-label', s);
     box.style.setProperty('--lk-day', ((d.getHours() * 60 + d.getMinutes()) / 1440).toFixed(4));
     var l = lang(); try { box.querySelector('.lk-date').textContent = new Intl.DateTimeFormat(l === 'zh-Hant' ? 'zh-TW' : l === 'zh-Hans' ? 'zh-CN' : l, { month: 'long', day: 'numeric', weekday: 'long' }).format(d).replace(/日(?=[星週周])/, '日 '); } catch (e) { /* 略過 */ }
-    var say = ''; try { say = topWin().WarmthTone ? topWin().WarmthTone.text('lock') : ''; } catch (e) { say = ''; } box.querySelector('.lk-say').textContent = say;
+    var say = ''; try { say = (topWin().WarmthTone || root.WarmthTone)?.text('lock') || ''; } catch (e) { say = ''; } box.querySelector('.lk-say').textContent = say;
   }
 
   // ---------- 求助專線（和聊天、ANGEL.NET 同一組；依安裝的地區） ----------

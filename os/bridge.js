@@ -170,6 +170,19 @@
   var PAGE = (script && script.getAttribute('data-page')) || (location.pathname.split('/').pop() || '').replace(/\.dc\.html$|\.html$/, '');
   // 時光研究所的專注限制：專注中、而且選了黑名單或白名單時才載入 os/timelab-guard.js（要不要擋由它判斷，這裡只讀一個很小的摘要）
   try { var tlg = JSON.parse(localStorage.getItem('warmth.timelab.guard') || 'null'); if (tlg && tlg.on && PAGE !== 'TimeLab') { var tgs = document.createElement('script'), tbase = script && script.src ? script.src : location.href; tgs.src = new URL('timelab-guard.js' + (script && script.src ? new URL(script.src).search : ''), tbase).href; tgs.setAttribute('data-page', PAGE); (document.head || document.documentElement).appendChild(tgs); } } catch (e) { /* 略過 */ }
+  // A standalone page or older shell still loads the local fallback.
+  if (PAGE === 'Home' || PAGE === 'Main' || PAGE === 'LockScreen') {
+    try { if (TOP !== window) TOP.WarmthTone?.mount?.(window); } catch {}
+    if (!window.WarmthTone && document.head) {
+      var tone = document.createElement('script');
+      tone.src = new URL('tone-text.js', script && script.src || location.href).href;
+      tone.onload = function () {
+        var view = window.WOS?.instance?.();
+        if (view && !view._homeRetired) view.setState?.({});
+      };
+      document.head.appendChild(tone);
+    }
+  }
   var DESIGN_W = 390, DESIGN_H = 844, MIN_H = 640;
   // data-fit="flex"：這一頁自己會排版（手機／平板／電腦各有版面），不要把 390 的設計稿等比放大
   var FLEX = !!(script && script.getAttribute('data-fit') === 'flex');
