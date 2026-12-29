@@ -47,12 +47,37 @@
 
   // 僅在呼叫端建立的這一輪有效。切換訊息時，舊的 play()、讀取與解碼事件都不能碰新播放器。
   function play(audio, response, opt) {
-    const reader = response.body.getReader(), signal = opt.signal;
+    const signal = opt.signal;
+    // A stale result may arrive after the same audio element was reassigned.
+    // Discard its body without locking it or resetting the current player.
+    if (signal.aborted) { response.body.cancel().catch(() => {}); return; }
+    const reader = response.body.getReader();
     let source, buffer, url, watchdog, stalled, complete, stopped = false, started = false;
     // Chat can request the original file for reuse or waveform analysis.
     // A preview needs the complete body only until the first audible frame.
     const retain = typeof opt.complete==='function';
     let parts = [], pending = [], received = false, hasAudio = false;
+    let queued = 0, resume, deadline;
+    function clearQueue() {
+      pending = [];
+      queued = 0;
+      resume?.();
+      resume = null;
+    }
+    // Never delay an idle decoder. Only join fragments that arrived while it
+    // was busy. Full-size chunks pass through without another copy.
+    function packet() {
+      if (pending.length === 1) return pending[0];
+      const joined = new Uint8Array(queued);
+      let offset = 0;
+      for (const chunk of pending) { joined.set(chunk,offset); offset += chunk.byteLength; }
+      return joined;
+    }
+    function checkStall() {
+      const left = deadline - performance.now();
+      if (left > 0) stalled = setTimeout(checkStall,left);
+      else fail();
+    }
     const oldRemote = audio.disableRemotePlayback;
     const oldOut = audio.getAttribute('data-yw-voice-out');
     function detach() {
@@ -69,7 +94,7 @@
       else audio.setAttribute('data-yw-voice-out', oldOut);
       audio.disableRemotePlayback = oldRemote;
       source = buffer = null;
-      pending = [];
+      clearQueue();
     }
     function stop() {
       if (stopped) return;
@@ -98,25 +123,39 @@
     function drain() {
       if (!buffer || buffer.updating || stopped) return;
       try {
-        if (pending.length) buffer.appendBuffer(pending.shift());
-        else if (received && source.readyState === 'open') {
+        if (pending.length) {
+          buffer.appendBuffer(packet());
+          deadline = performance.now() + 30000;
+          clearQueue();
+        } else if (received && source.readyState === 'open') {
           buffer.onupdateend = null;
           source.endOfStream();
+          clearTimeout(stalled);
         }
       } catch (_) { fallback(); }
     }
     async function read() {
       try {
+        deadline = performance.now() + 30000;
+        stalled = setTimeout(checkStall,30000);
         while (!stopped) {
-          stalled = setTimeout(fail, 30000);
           const {done, value} = await reader.read();
-          clearTimeout(stalled);
           if (stopped) return;
           if (done) break;
           if (!value.byteLength) continue;
+          deadline = performance.now() + 30000;
           hasAudio=true;
           if (retain || !started) parts.push(value);
-          if (source) { pending.push(value); drain(); }
+          // Pull only one batch ahead. Stop and decode fallback wake the
+          // reader too, even if the media element never fires updateend.
+          if (pending.length && (queued + value.byteLength > 32768 || pending.length >= 2048)) {
+            await new Promise(resolve => { resume = resolve; });
+          }
+          if (source && !stopped) {
+            pending.push(value);
+            queued += value.byteLength;
+            drain();
+          }
         }
         if (stopped) return;
         if (!hasAudio) return fail();
@@ -127,9 +166,12 @@
         if (retain) opt.complete(complete);
         drain();
       } catch (_) { fail(); }
-      finally { reader.releaseLock(); }
+      finally {
+        // The final decoder update may still be pending at EOF.
+        if (stopped || !source) clearTimeout(stalled);
+        reader.releaseLock();
+      }
     }
-    if (signal.aborted) return stop();
     signal.addEventListener('abort', stop, {once:true});
     try {
       const C = sourceType();

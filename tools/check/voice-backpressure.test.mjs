@@ -1,0 +1,116 @@
+// The browser test exercises a real decoder. Here we deliberately freeze its
+// updateend event while an actual Web Stream is waiting to supply more bytes.
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {runInNewContext} from 'node:vm'
+import {readFile} from 'node:fs/promises'
+import {setImmediate as settle} from 'node:timers/promises'
+const code=await readFile(new URL('../../os/voice-stream.js',import.meta.url),'utf8')
+
+async function paused(count=32){
+  const log=[], controller=new AbortController()
+  const state={reads:0,cancelled:0,log,controller}
+  const body=new ReadableStream({
+    pull(c){
+      if(state.reads===count)return c.close()
+      ++state.reads
+      c.enqueue(new Uint8Array(8192).fill(state.reads))
+    },
+    cancel(){++state.cancelled}
+  },{highWaterMark:0})
+  const buffer={
+    updating:false,
+    appendBuffer(value){this.updating=true;log.push(['append',value.byteLength])}
+  }
+  let now=0,next=0
+  const timers=new Map()
+  const window={AbortController,ReadableStream,MediaSource:class {
+    constructor(){state.source=this;this.readyState='open'}
+    endOfStream(){this.readyState='ended'}
+    static isTypeSupported(){return true}
+    addSourceBuffer(){return buffer}
+  }}
+  const url={createObjectURL:()=> 'blob:voice',revokeObjectURL(v){log.push(['release',v])}}
+  const audio={
+    play(){return Promise.resolve()},
+    getAttribute(){return null},setAttribute(){},removeAttribute(){},hasAttribute(){return false}
+  }
+  const record=name=>x=>log.push([name,x])
+  runInNewContext(code,{
+    window,Blob,URL:url,performance:{now:()=>now},clearTimeout:id=>timers.delete(id),
+    setTimeout(fn,ms){timers.set(++next,{fn,at:now+ms});return next}
+  })
+  const response=new Response(body)
+  window.YWVoiceStream.play(audio,response,{
+    signal:controller.signal,rate:1,started:record('play'),ended:record('end'),
+    complete:record('cache'),fallback:record('fallback'),failed:record('failed')
+  })
+  state.source.onsourceopen()
+  await settle()
+  assert.ok(buffer.updating)
+  assert.ok(state.reads>=2 && state.reads<=6,'reader must yield instead of downloading every packet')
+  assert.equal(response.body.locked,count>state.reads)
+  return Object.assign(state,{audio,buffer,timers,body:response.body,advance(ms){
+    now+=ms
+    for(const [id,timer] of [...timers])if(timers.has(id)&&timer.at<=now){
+      timers.delete(id)
+      timer.fn()
+    }
+  }})
+}
+async function cleaned(s){
+  await settle()
+  assert.equal(s.timers.size,0)
+  assert.equal(s.body.locked,false)
+  assert.equal(s.log.filter(([k])=>k==='release').length,1)
+  assert.equal(s.buffer.onupdateend,null)
+  assert.equal(s.source.onsourceopen,null)
+}
+
+test('stop with a full queue cancels the reader once and discards partial audio',async()=>{
+  const s=await paused()
+  s.controller.abort()
+  await cleaned(s)
+  assert.equal(s.cancelled,1)
+  assert.deepEqual(s.log,[['append',8192],['release','blob:voice']])
+})
+test('before playback the same response is recovered in order on decoder timeout',async()=>{
+  const s=await paused()
+  s.advance(10000)
+  await cleaned(s)
+  assert.equal(s.cancelled,0)
+  assert.equal(s.reads,32)
+  assert.deepEqual(s.log.map(([k])=>k),['append','release','fallback'])
+  const bytes=new Uint8Array(await s.log.at(-1)[1].arrayBuffer())
+  assert.equal(bytes.length,32*8192)
+  assert.ok(bytes.every((b,i)=>b===1+Math.floor(i/8192)))
+})
+test('after audible playback a stalled queue cannot replay or commit a partial file',async()=>{
+  const s=await paused()
+  s.audio.onplaying()
+  s.advance(29999)
+  assert.equal(s.cancelled,0)
+  s.advance(1)
+  await cleaned(s)
+  assert.equal(s.cancelled,1)
+  assert.deepEqual(s.log.map(([k])=>k),['append','play','release','failed'])
+  assert.equal(s.log.at(-1)[1],true)
+})
+
+test('the decoder watchdog spans EOF but stops after the final updateend',async()=>{
+  for(const drained of [false,true]){
+    const s=await paused(2)
+    s.audio.onplaying()
+    if(drained){
+      while(s.buffer.updating){
+        s.buffer.updating=false
+        s.buffer.onupdateend()
+      }
+      assert.equal(s.source.readyState,'ended')
+    }
+    s.advance(30000)
+    assert.equal(s.log.some(([k])=>k==='failed'),!drained)
+    if(drained)s.audio.onended()
+    await cleaned(s)
+  }
+})
