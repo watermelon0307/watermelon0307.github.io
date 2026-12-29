@@ -32,6 +32,8 @@ import {
     updatePolicy,
     selected = '',
     visible = true;
+  let loading, countdownTimer, wasActive, retryLink = '';
+  const panels = new Set(['tasks', 'log', 'bell', 'screen', 'clock']);
   const tabs = { home: '總覽', tasks: '任務', patrol: '巡檢', tools: '工具', safety: '安全' };
   const glyphs = {
     home: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -563,6 +565,8 @@ import {
     main.scrollTop = 0;
   }
   function render() {
+    clearTimeout(countdownTimer);
+    if (loading) return;
     if (!A?.current() || !W.isCurrentProfile()) {
       stopInputs();
       main.innerHTML = empty('請從餘溫重新開啟智能代理。');
@@ -570,6 +574,7 @@ import {
       return;
     }
     snapshot = A.snapshot(actor);
+    wasActive = A.active(snapshot.config);
     $('#stop').textContent = snapshot.stopped ? '已停止' : '緊急停止';
     $('#mode').textContent = A.modes[snapshot.config.mode] + '模式 ›';
     $('nav').innerHTML = Object.entries(tabs)
@@ -596,6 +601,7 @@ import {
     const text = tab === 'home' ? $('#command')?.value : '';
     main.innerHTML = halted + ({ home, tasks, patrol, tools, safety }[tab] || extras)(snapshot.config);
     updatePolicy = tab === 'safety' ? bindPolicy($('#policy'), A) : null;
+    tickClock();
     if (text && $('#command')) $('#command').value = text;
     if (focused) $('#command')?.focus({ preventScroll: true });
     if (tab === 'plans')
@@ -608,11 +614,13 @@ import {
       });
   }
   function update() {
+    if (loading || !visible || retryLink) return;
     if (!A.current() || !actor) return render();
     const next = A.snapshot(actor);
     if (
       !snapshot ||
       next.version !== snapshot.version ||
+      A.active(next.config) !== wasActive ||
       next.paused !== snapshot.paused ||
       next.stopped !== snapshot.stopped
     ) {
@@ -622,13 +630,14 @@ import {
     }
     snapshot = next;
     if (['home', 'tasks', 'bell', 'log', 'clock'].includes(tab)) render();
+    else if (tab === 'clock') tickClock();
   }
   // Never substitute the last actor for a chat whose role is no longer available.
-  function route() {
-    const query = new URLSearchParams(location.hash.slice(1));
+  function route(hash) {
+    const query = new URLSearchParams(hash.slice(1));
     const id = query.get('actor');
     if (!id) return render();
-    history.replaceState(null, '', location.pathname + location.search);
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     insertDraft = null;
     selected = '';
     fromSettings = '';
@@ -641,24 +650,63 @@ import {
     actor = picker.value = id;
     selected = query.get('job');
     const panel = query.get('panel');
-    if (['tasks', 'log', 'bell', 'screen', 'clock'].includes(panel)) fromSettings = panel;
+    if (panels.has(panel)) fromSettings = panel;
     insertDraft = A.takeInput(id, query.get('draft'));
     redirect(insertDraft ? 'keyboard' : fromSettings || (selected === 'settings' ? 'safety' : 'tasks'));
   }
-  async function init() {
+  async function init(hash = location.hash) {
     if (!A || !W.live) {
       main.innerHTML = empty('請從餘溫 App 資料庫打開智能代理。');
       return;
     }
-    const chars = await A.roles();
-    if (!A.current()) return render();
-    roles = chars
-      .filter((c) => c.id && c.kind !== 'npc' && !c.data?.blocked && !c.data?.blockedMe)
-      .map(({ id, name }) => ({ id, name }));
-    actor = roles.some((c) => c.id === actor) ? actor : roles[0]?.id || '';
-    picker.innerHTML = options(Object.fromEntries(roles.map((c) => [c.id, c.name])), actor);
-    route();
+    loading?.abort();
+    retryLink = '';
+    const read = loading = new AbortController();
+    clearTimeout(countdownTimer);
+    stopInputs();
+    const linked = new URLSearchParams(hash.slice(1)).has('actor');
+    if (linked) {
+      actor = fromSettings = selected = '';
+      insertDraft = snapshot = updatePolicy = null;
+      picker.replaceChildren();
+      main.innerHTML = empty('正在讀取角色…');
+    }
+    picker.disabled = true;
+    main.setAttribute('aria-busy', 'true');
+    try {
+      const chars = await A.roles(read.signal);
+      if (read !== loading) return;
+      loading = null;
+      if (!A.current() || !W.isCurrentProfile()) return render();
+      roles = chars
+        .filter((c) => c.id && c.kind !== 'npc' && !c.data?.blocked && !c.data?.blockedMe)
+        .map(({ id, name }) => ({ id, name }));
+      actor = roles.some((c) => c.id === actor) ? actor : roles[0]?.id || '';
+      picker.innerHTML = options(Object.fromEntries(roles.map((c) => [c.id, c.name])), actor);
+      route(hash);
+    } catch {
+      if (read.signal.aborted) return;
+      loading = null;
+      retryLink = hash;
+      actor = '';
+      picker.replaceChildren();
+      main.innerHTML = empty('讀取角色失敗，請重新開啟或重試。') + btn('reload', '重試');
+    } finally {
+      if (!read.signal.aborted) {
+        picker.disabled = false;
+        main.removeAttribute('aria-busy');
+      }
+    }
   }
+  // Accept only settings panels in a reused window. Job references and
+  // one-time input tickets keep their own navigation and validation.
+  W.openTabLink = function (hash) {
+    if (W.nested || !A?.current() || !W.isCurrentProfile()) return false;
+    const params = new URLSearchParams(hash.slice(1));
+    if (!params.get('actor') || !panels.has(params.get('panel')) || [...params].length !== 2) return false;
+    init(hash);
+    return true;
+  };
   async function share() {
     const by = actor;
     if (A.snapshot(by).stopped) throw Error('代理已停止');
@@ -920,7 +968,7 @@ import {
   async function handle(b) {
     const [act, ref] = String(b.dataset.act || '').split(':');
     if (act === 'back') {
-      if (insertDraft || tab === fromSettings || Object.hasOwn(tabs, tab)) {
+      if (loading || retryLink || insertDraft || tab === fromSettings || Object.hasOwn(tabs, tab)) {
         insertDraft = null;
         stopInputs();
         return W.back();
@@ -934,6 +982,7 @@ import {
       render();
       return;
     }
+    if (loading) return;
     if (b.dataset.tab) {
       selected = '';
       return redirect(b.dataset.tab);
@@ -945,7 +994,7 @@ import {
     const c = A.snapshot(actor).config;
     switch (act) {
       case 'reload':
-        return init();
+        return init(retryLink || location.hash);
       case 'restart':
         if (await ask('恢復代理', '重新允許已授權工具工作。先前取消的任務不會重播。')) {
           A.resume();
@@ -1158,13 +1207,17 @@ import {
   window.addEventListener('hashchange', () => {
     if (!location.hash || !A?.current()) return;
     // A cached center may predate a role just created in another app.
-    init().catch(() => {
-      stopInputs();
-      main.innerHTML = empty('讀取角色失敗，請返回聊天重試。');
-    });
+    init();
   });
   W.bindHost(() => A?.on(update));
   W.onOwnerChange(() => {
+    loading?.abort();
+    loading = null;
+    retryLink = '';
+    clearTimeout(countdownTimer);
+    actor = '';
+    roles = [];
+    snapshot = insertDraft = null;
     stopInputs();
     main.replaceChildren();
     picker.replaceChildren();
@@ -1172,6 +1225,7 @@ import {
   W.onVisibility((show) => {
     visible = show;
     if (!show) {
+      clearTimeout(countdownTimer);
       stopInputs();
       if (tab === 'keyboard') {
         insertDraft = null;
@@ -1180,18 +1234,17 @@ import {
       if ($('#command')) $('#command').value = '';
     } else if (actor) update();
   });
-  setInterval(() => {
-    if (!visible || !actor || !snapshot) return;
-    if (!A.current()) {
-      actor = '';
-      render();
-      return;
-    }
-    if ($('#countdown')) $('#countdown').textContent = remaining();
-    if (snapshot.config.until > 0 && !A.active(snapshot.config) && !snapshot.expired) {
-      render();
-      snapshot.expired = true;
-    }
-  }, 1000);
-  init().catch(() => (main.innerHTML = empty('讀取角色失敗，請重新開啟餘溫。') + btn('reload', '重試')));
+  // Grant expiry is already scheduled by WarmthAgent. Only a running,
+  // visible focus countdown needs a per-second display update.
+  function tickClock() {
+    clearTimeout(countdownTimer);
+    if (loading || !visible || !actor || !snapshot || tab !== 'clock') return;
+    const clock = $('#countdown');
+    if (!clock) return;
+    const text = remaining();
+    if (clock.textContent !== text) clock.textContent = text;
+    const left = snapshot.focus - Date.now();
+    if (left > 0) countdownTimer = setTimeout(tickClock, (left % 1000 || 1000) + 1);
+  }
+  init();
 })();

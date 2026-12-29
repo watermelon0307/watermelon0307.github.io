@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1992-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1993-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1992-recore";
+const STARTUP_VERSION = "2026-12-29-v1993-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88228,"7516f6a4a66eb2835056ee1fe8e46af1561d627ea31219716dfbc203b780b20a"];
+const ENTRY_DOCUMENT = ["index.html",88228,"1fdd6d50749b9b00653516ccbcb9cb21af217bdd113808018e3e24dc00556acd"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const PATCH_FILES = [
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
   ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",357553,"623c81d85f133b0f7572096b231306c05389e290106af1e68dc726c1bd308de8"],
+  ["warmth-os.js",357573,"668d19c63740ec3706096d11c996ee93b128708bacf447533a6842dad49a8180"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
@@ -961,7 +961,7 @@ const PATCH_FILES = [
   ["os/agenda-import.mjs",6781,"60bd0b6dadb248612e462af1f15f1de15469a0c0430a34911f8c8d7eba833eac"],
   ["os/agenda-sheet.mjs",15359,"3549344b342efa924bc029393bcab13046a51faf10cd2609a8ab22803b4c9625"],
   ["os/agenda-widget.js",18144,"aebd039c43c389833ffdf5ce04211e6386cd4485464808516575ebc4e6ff45df"],
-  ["os/agent-page.js",47730,"08cd0eded6bb925e461c31e64adeb23fff507c2b71f27232e614c19f6a2f971f"],
+  ["os/agent-page.js",49803,"68f6efdcb9c354032f8c11addaefcd2ede020d5fa1a19e4a139a11dc86de67bd"],
   ["os/agent-settings.mjs",14929,"1951c982d762c599949cf35f1e833672fa90128fbdcfd8c2e15686e6c378af1e"],
   ["os/agent.css",9227,"6916a72a6b70ccedb62f4433f7df35e11d9ef6b3d050d6d7b2f2492ad5777d70"],
   ["os/ai.css",18223,"caf22c4024a3fc4f4761d99b51af519a25dddf23fcf1dd9b046ad556aadfbc1f"],
@@ -1083,7 +1083,7 @@ const PATCH_FILES = [
   ["os/universe.js",17014,"1417220fa20f6bf4ff1632969c55f7f5863498badc07f1d59573db2df13219d2"],
   ["os/voice-stream.js",9140,"f2c9c7acc1ec4d7a4f08156eb10eb8a2945c1a02f14b73399cc5e6ee1ce18950"],
   ["os/wall-lib.js",4054,"9115beb826a11eb0d79f16944fba2ceb98cc5c2994891d994aedef8d429569ba"],
-  ["os/warmth-agent.js",57729,"ae178369b078680f876616b935eeacf0d41fa6bfa2e13bd3d51cf7be31b5db8b"],
+  ["os/warmth-agent.js",58015,"f994d5260570392d31c11e7fd87d186041e54d2d6658fb7d15746a7d9432ee54"],
   ["os/weather-bottle/home-widget.js",9568,"ec590aa30c574aab01c7fbb8c5a6d3c4aa46926a2d2e98a47081df33ee4961b1"],
   ["os/world-engine.js",13350,"c5a333fd03138fb6716e42ab3c93a360a9fc7a13c4b267e96bd2d08255feef71"],
   ["vendor/fflate/fflate.umd.js",32665,"c3b34f2e9f5e74d4d7d64e01cac7a0c01954c6c406414d42185c7b53d6875ddf"],

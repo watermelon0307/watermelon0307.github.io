@@ -3650,7 +3650,7 @@
     if (GONE.has(page)) { toast("這個功能已移除"); return false; }
     // 轉場排隊時保留原入口，等執行時再套用舊頁的預設分頁。
     if (busy) { interrupt(() => nav(url, opts),page); return true; }
-    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu" || page === "Bluu") into = new URL(url, OS_BASE).hash;
+    if (page === "Settings" || page === "Flow" || page === "Connect" || page === "Table" || page === "Market" || page === "MemFile" || page === "Voice" || page === "Games" || page === "Chizu" || page === "Bluu" || page === "Agent") into = new URL(url, OS_BASE).hash;
     // Match the standalone Wallet.dc.html redirect before checking the
     // existing windows. The local life wallet is a separate app.
     if (page === "Wallet") {

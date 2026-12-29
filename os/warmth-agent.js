@@ -1292,9 +1292,13 @@
         controller.abort();
       }
     }
-    async function roles() {
+    async function roles(signal) {
       check();
-      const result = await request('characters?view=agent');
+      if (signal?.aborted) throw Error('已取消讀取角色');
+      const result = await request('characters?view=agent', signal);
+      // The local adapter can finish a read after cancellation. Its old
+      // pause flag must not replace the current account's settings.
+      if (signal?.aborted) throw Error('已取消讀取角色');
       check();
       if (!Array.isArray(result.roles) || typeof result.paused !== 'boolean') throw Error('角色清單未就緒');
       if (paused !== result.paused) {
