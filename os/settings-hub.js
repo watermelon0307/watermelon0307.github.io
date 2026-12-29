@@ -210,10 +210,10 @@
     // 聊天草稿留在這台裝置：明文，所以開啟、關閉都先說清楚再做
     function makeDraft() {
       const row = add(line('localdraft', 'M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3', t('me.r.draft'), '', () => draw(true), { end: '', keys: '聊天 草稿 恢復 本機 保存 draft' }));
-      function draw(toggle) {
-        pending.delete('device');
+      function draw(toggle, flagOnly = false) {
+        if (!flagOnly) pending.delete('device');
         try {
-          let on = W.localDrafts(), old = on === false && W.dormantDrafts && W.dormantDrafts();
+          let on = W.localDrafts(), old = !flagOnly && on === false && W.dormantDrafts && W.dormantDrafts();
           if (toggle && old) { if (W.openRecovery) W.openRecovery(); return; }
           if (toggle && on !== null) {
             const owner = W.draftOwner();
@@ -234,14 +234,18 @@
       }
       let queued = false;
       window.addEventListener('storage', (e) => {
-        if (!e.key || e.key === 'yowen_session' || (e.key.startsWith('yw.localDraft.') && e.key.endsWith('.enabled'))) draw(false);
-        else if (!queued && e.key.startsWith('yw.localDraft.') && row.getAttribute('aria-pressed') === 'false') {
+        if (!e.key || e.key === 'yowen_session' || (e.key.startsWith('yw.localDraft.') && e.key.endsWith('.enabled'))) draw(false, pending.has('device'));
+        else if (!queued && !pending.has('device') && e.key.startsWith('yw.localDraft.') && row.getAttribute('aria-pressed') === 'false') {
           queued = true;   // 別的分頁可能一次清很多筆
-          requestAnimationFrame(() => { queued = false; draw(false); });
+          requestAnimationFrame(() => { queued = false; draw(false, pending.has('device')); });
         }
       });
+      // The control's accessible state must be truthful even while its
+      // section is collapsed. Reading the flag never enumerates old drafts.
       row.load = () => draw(false);
-      document.addEventListener('wos:draftchange', row.load);
+      row.invalidate = () => { pending.add('device'); draw(false, true); };
+      document.addEventListener('wos:draftchange', () => draw(false, pending.has('device')));
+      row.invalidate();
     }
 
     // 雲端存檔：top.YWCloud 有才放這一列；先看狀態再看開關（沒登入時要說「需要登入」，不是「未開啟」）
@@ -478,7 +482,7 @@
     // 從主畫面重新打開（同一個 iframe 會重複使用）：回到首頁最上面；有指定分類的話以指定的為準。
     // 網址用 iframe 當初的 src 判斷，免得吃到之前在頁內切換留下的 #。
     document.addEventListener('wos:shown', () => {
-      pending.add('device');
+      rows.localdraft.invalidate();
       pending.add('companion');
       let entry = '';
       try { entry = new URL(window.frameElement ? window.frameElement.src : location.href).hash; } catch (e) { entry = ''; }
@@ -492,7 +496,7 @@
     // 別的地方改了主動找你或角色名單：這一頁開著也跟著換
     try { if (W.on) W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) { rows.initpolicy.load(); hub.load(); } }); } catch (e) { /* 略過 */ }
     document.addEventListener('wos:uncovered', () => {
-      pending.add('device');
+      rows.localdraft.invalidate();
       pending.add('companion');
       reload(!link(intent()));   // 從子頁回來時留在原本那一類
     });

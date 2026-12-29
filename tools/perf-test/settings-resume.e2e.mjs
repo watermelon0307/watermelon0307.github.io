@@ -59,6 +59,7 @@ try {
     p.getItem=function(k){if(this===localStorage && k===prefix+draft)reads.bodies++;return get.call(this,k)};
   });
   await open();
+  assert.equal(await settings.locator('[data-wos=localdraft]').getAttribute('aria-pressed'),'false');
   const first=await settings.evaluate(()=>window.reads);
   const voice=()=>page.evaluate(()=>window.voiceReads);
   console.log('Home',first,await voice());
