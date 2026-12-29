@@ -15,12 +15,17 @@ const BluuDesk=window.BluuDesk=(()=>{
  ['outfits','電子衣櫃','衣櫃','wardrobe','shirt',8,'衣物、穿搭與洗衣'],
  ['parcels','包裹物流','物流','parcel','hmBox',10,'配送、取件與訂單'],
  ['plants','植物花園','植物','plant','leaf',8,'植物和照護紀錄'],
+ ['gardenBook','植物圖鑑','圖鑑','pilea','book',8,'選一盆適合的植物'],
+ ['gardenCare','養護日誌','養護','mentha','leaf',8,'澆水、修剪與觀察'],
+ ['gardenAlbum','成長相簿','相簿','polaroid','camera',8,'對照不同時期的照片'],
  ['pets','寵物照護','寵物','pet','paw',8,'照護、用品和聯絡資料'],
  ['shopping','生活購物','購物','shopping','pantryBag',10,'採購、比價與願望'],
  ['chores','家務中心','家務','chores','hmBox',8,'清潔日程與分工'],
  ['study','學習空間','學習','study','book',9,'專注、課表與進度'],
  ['documents','文件中心','文件','papers','paper',8,'掃描、分類與效期'],
  ['lists','待辦清單','清單','tasks','check',9,'待辦、子任務及提醒'],
+ ['templates','清單範本','範本','checklist','check',9,'重用待辦、家務或出門清單','ltAll'],
+ ['lifeTags','快捷標籤','標籤','tag','hmTag',8,'掃描 QR 或感應 NFC','hmToolTags'],
  ['outdoor','出門助手','出門','out','check',8,'出門前逐項檢查'],
  ['appliances','家電管理','家電','_hm_cable','home',8,'智慧家庭、房間、保固與維修'],
  ['progress','專案進度','進度','resume','time',9,'作品進度與下一步'],
@@ -37,7 +42,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  ['trWords','即時翻譯','翻譯','translate','globe',2,'常用旅行語、文字和語音','trTranslate'],
  ['dayLens','萬物相機','相機','camera','camera',7,'相片辨識、條碼與文件','dyLens'],
  ['autoLife','生活自動化','自動化','rules','tune',7,'簡報、提醒與回顧','go:rules'],
- ['library','生活庫','生活庫','memory','book',6,'生活時間軸和八種記憶','go:library'],
+ ['library','日記','日記','memory','book',6,'生活時間軸與回憶','go:library'],
  ['game','布嚕玩具箱','玩具箱','playbox','paw',2,'接球、翻牌配對、拼圖和食材猜題','playbox'],
  ['dsTools','更多應用','更多','more','apps',6,'所有已啟用的工具','go:apps:tools']
  ].forEach(v=>register(...v));
@@ -59,7 +64,8 @@ const BluuDesk=window.BluuDesk=(()=>{
    simple:'find quick ask dsTools',
    night:'rest h_sleep h_dream h_relax night nap relax sleepClock'
  };
- const enabled=id=>!['dsTools','apps','settings','find','quick'].includes(id)?!stopped().includes(id):true;
+ const needsPlants=id=>['gardenBook','gardenCare','gardenAlbum'].includes(id);
+ const enabled=id=>!['dsTools','apps','settings','find','quick'].includes(id)?!stopped().includes(id)&&(!needsPlants(id)||!stopped().includes('plants')):true;
  const stopped=()=>{const a=DB.pref('spacePaused');return Array.isArray(a)?a:[]};
  const first=()=>['life','own'].includes(S.mode())?grid:[...(modes[S.mode()]||'').split(' '),'dsTools'];
  const cleanTitle=v=>typeof v==='string'?v.trim().slice(0,20):'';
@@ -157,8 +163,38 @@ const BluuDesk=window.BluuDesk=(()=>{
      <span class="dsArt">${icon(k)}</span><span>${name}</span>${edit?ic('more'):''}</button>`
  };
  const lensButton=()=>A.allowed('dayLens')?h`<button class="ico lensButton" type="button" aria-label="萬物相機" data-a="dyLens">${ic('camera')}</button>`:'';
+ // Two by two for the new start page. Custom pins still refer to live
+ // tools, so a hidden module can never be launched from a stale card.
+ const painted={
+   agenda:['今日安排','日程與待辦','today','dyBrief'],
+   kitchen:['小廚房','今天吃什麼','stew'],
+   diary:['健康日記','記錄生活狀態','heartbook'],
+   later:['我的收藏','發現生活靈感','starbox']
+ };
+ const badge=k=>{
+    if(!k||!Object.hasOwn(painted,k)||!S.simpleDay()||DB.pref('appIcon','clay')!=='clay')return '';
+    return img('dy_'+painted[k][2],'','leBadge')
+ };
+ function homeCell(k){
+    const item=byId(k);
+    const [name,tip,art,act]=painted[k]||[item.n,A.description(item)||label(k)];
+    const count=k==='agenda'&&!S.privateView()&&A.allowed('agenda')?BluuDay.planned(today()).length:0;
+    const subtitle=count?count+' 項待辦':tip;
+    const icon=art&&DB.pref('appIcon','clay')==='clay'?img('dy_'+art):A.art(item);
+    return h`<button class="leTile" type="button" data-key="${k}" data-a="${act||item.act}" aria-haspopup="${act?'dialog':'false'}"
+        aria-description="長按開啟快捷操作" title="${name} · ${subtitle}">
+      <span class="leCopy"><b>${name}</b><small>${subtitle}</small></span>
+      <span class="leArt">${icon}</span></button>`
+ }
  function home(){
    const next=A.shortcuts();
+   if(S.simpleDay()&&next.length<=4){
+     const plus=next.length%2===1;
+     return h`<div class="dsHome leGrid">
+       ${next.map(homeCell)}
+       ${plus?h`<button data-a="apIsland" class="leAdd">${ic('plus')}新增捷徑</button>`:''}
+     </div>`
+   }
    return h`${head2('生活應用','go:apps','全部應用')}
     <div class="dsApps dsHome">${next.map(k=>app(k))}
      ${next.length<8?h`<button class="dsApp" data-a="apIsland"><span class="dsArt dsPlus">${ic('plus')}</span><span>新增</span></button>`:''}
@@ -180,20 +216,39 @@ const BluuDesk=window.BluuDesk=(()=>{
    family:['chores','parcels'],student:['agenda','lists'],night:['rest','library'],work:['agenda','progress'],
    kitchen:['table','pantry'],health:['health','agenda'],trip:['travel','outdoor'],pet:['house','dayLens'],simple:['find','quick']
  };
- const tileOptions=()=>Object.entries(tiles).filter(([k])=>shown(k));
+ // The saved value is always a registry key, never a caption or URL.
+ // Reevaluate access when painting, saving and launching a shortcut.
+ const isTile=k=>typeof k==='string'&&!!byId(k)&&byId(k).act!=='go:apps:tools';
+ const tileBins=()=>{
+   const bins=new Map([['常用小組件',Object.entries(tiles).filter(([k])=>shown(k))]]);
+   for(const {id,n} of A.activeList()){
+      if(Object.hasOwn(tiles,id))continue;
+      const name=A.areaName(id)||'生活';
+      if(!bins.has(name))bins.set(name,[]);
+      bins.get(name).push([id,n])
+   }
+   return bins
+ };
+ const tileOptions=()=>[...tileBins().values()].flat();
+ const slotSelect=()=>{
+   const bins=tileBins();
+   return (key,name,value)=>K.label(name,h`<select class="in" name="${key}">${
+     [...bins].map(([g,items])=>h`<optgroup label="${g}">${K.opts(items,value)}</optgroup>`)
+   }</select>`)
+ };
  // Persist two whitelisted keys per page. A disabled tool can be restored
  // later, but its old name, count, amount and photo must not linger onscreen.
  const tilePair=(raw,check=false)=>{
     const defaults=presetTiles[S.mode()]||['agenda','ask'];
     const options=[...(Array.isArray(raw)?raw:[]),...defaults,'quick','find'];
-    return [...new Set(options.filter(k=>typeof k==='string'&&Object.hasOwn(tiles,k)&&(!check||shown(k))))].slice(0,2)
+    return [...new Set(options.filter(k=>isTile(k)&&(!check||shown(k))))].slice(0,2)
  };
  function groupsOf(raw){
    const groups={};
    if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
      for(const [id,pair] of Object.entries(raw)){
        if(!/^(0|[1-9]\d?)$/.test(id)||!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1])continue;
-       if(pair.every(k=>typeof k==='string'&&Object.hasOwn(tiles,k)))groups[id]=pair.slice()
+       if(pair.every(isTile))groups[id]=pair.slice()
      }
    }
    return groups
@@ -201,6 +256,11 @@ const BluuDesk=window.BluuDesk=(()=>{
  function tile(k,live=false){
    const d=new Date(),D=BluuDay,T=BluuTravel,secret=S.privateView(),date=today();
    const base=byId(k),art=base.picture||'dy_more',open=base.act;
+   if(!Object.hasOwn(tiles,k)){
+      if(!isTile(k)||!shown(k))return '';
+      return h`<button class="dsAI leLaunch" data-a="dsOpenTool:${k}" data-tile-id="${k}" aria-label="開啟${base.n}">
+          <span>${base.n}</span><b>開啟 ${ic('right')}</b>${A.art(base)}</button>`
+   }
    const simple=(label,p=art,act=open)=>h`<button data-tile-id="${k}" class="dsAI" data-a="${act}">
       <span>${tiles[k]}</span><b>${label} ${ic('right')}</b>${img(p)}</button>`;
    const metric=(value,unit,detail,act=open,p=art)=>h`<button data-tile-id="${k}" class="dsMetric" data-a="${act}">
@@ -314,7 +374,7 @@ const BluuDesk=window.BluuDesk=(()=>{
    const bar=c.bar.filter(shown);
    return h`<div class="dsDesk${c.widgets?' vwHasWidgets':''}${state.edit?' dsEditing':''}${c.clear?' dsGlass':''}" data-wall="${c.wall}">
       ${c.photo&&!S.privateView()?h`<div class="dsWallpaper">${K.photo(c.photo)}</div>`:''}
-      ${title2('OS','生活應用',controls())}
+      ${title2('OS','生活桌面',controls())}
       ${state.edit?h`<div class="dsHints">${img('s_book')}
         ${btn('dsManage','加減應用','s sm','plus')}${btn('dsCreate','建資料夾','s sm','apps')}${btn('dsWall','桌布','s sm','photo')}
         <small>疊放建資料夾，靠邊可翻頁</small></div>`:c.widgets?widgets(c):''}
@@ -331,7 +391,7 @@ const BluuDesk=window.BluuDesk=(()=>{
        </div>
       </div>
       ${bar.length?h`<div class="dsApps dsDock" aria-label="常用列">${bar.map(k=>app(k,state.edit))}</div>`:''}
-      <div class="dsLinks">${btn('go:apps:tools','全部工具','g sm','apps')}${btn('dsControl','控制中心','g sm','tune')}</div>
+      <div class="dsLinks">${btn('leBrowse:index','生活總覽','g sm','apps')}${btn('dsControl','控制中心','g sm','tune')}</div>
    </div>`
  }
  PAGES.apps=desktop;
@@ -459,6 +519,7 @@ const BluuDesk=window.BluuDesk=(()=>{
        <div class="dsApps">${f.items.filter(shown).map(k=>app(k))}</div>
        ${jump('dsMove:'+id+':x:split','apps','解散資料夾','應用會留在桌面')}`:
      h`${A.activeList().some(x=>x.id===id)?jump('apIsland:'+id,'home',A.shortcuts().includes(id)?'調整首頁位置':'放到首頁'):''}
+       ${shown(id)&&isTile(id)?jump('dsPinWidget:'+id,'layers','設為小組件'):''}
        ${bar?jump('dsMove:'+id+':x:add','apps','移到桌面'):c.bar.length<4?jump('dsMove:'+id+':x:dock','plus','加入常用列'):''}
        ${jump('dsCreate::'+id,'plus','新資料夾')}
        ${folders.map(d=>jump('dsMove:'+id+':'+d.id+':into','book','移到「'+d.title+'」'))}
@@ -508,12 +569,12 @@ const BluuDesk=window.BluuDesk=(()=>{
         const toggle=(id,off)=>h`<button type="button" data-a="dsToggle:${id}">${off?'啟用':'停用'}</button>`;
         list.innerHTML=val(h`${filtered.slice(0,o.visible).map(id=>{
           const x=byId(id),off=!enabled(id),offAll=A.hidden(A.folder(id)),health=id.startsWith('h_')&&Health.hidden(id.slice(2));
-          const exists=c.taken.has(id);
+          const exists=c.taken.has(id),parentOff=needsPlants(id)&&!enabled('plants');
           const folder=[...c.folders.values()].find(f=>f.items.includes(id));
           return h`<div class="dsManageRow">${icon(id)}<span>${x.n}
-             <small>${off?'已停用':offAll?'已隱藏整個分類':health?'健康工具已隱藏':c.bar.includes(id)?'常用列':folder?'在「'+folderLabel(folder)+'」':A.groups[A.folder(id)]}</small></span>
+             <small>${parentOff?'需啟用植物花園':off?'已停用':offAll?'已隱藏整個分類':health?'健康工具已隱藏':c.bar.includes(id)?'常用列':folder?'在「'+folderLabel(folder)+'」':A.areaName(id)}</small></span>
              ${shown(id)?h`<button type="button" data-a="dsPin:${id}">${exists?'移除':'加入'}</button>`:''}
-             ${offAll||health?h`<button data-a="${offAll?'spaceModules':'modules'}">管理</button>`:fixed.has(id)?'':toggle(id,off)}</div>`
+             ${offAll||health?h`<button data-a="${offAll?'spaceModules':'modules'}">管理</button>`:fixed.has(id)?'':toggle(parentOff?'plants':id,off)}</div>`
         })}
         ${!filtered.length?quiet(words.length?'找不到相符應用':o.view==='pause'?'沒有停用的應用':'沒有其他項目'):''}
         ${filtered.length>o.visible?btn('dsNext','再顯示 32 項','wide s sm'):''}`)
@@ -532,31 +593,37 @@ const BluuDesk=window.BluuDesk=(()=>{
    }
  };
  ACTS.dsToggle=id=>{
-   if(!byId(id)||fixed.has(id))return;
+   if(!byId(id)||fixed.has(id)||needsPlants(id)&&!enabled('plants'))return;
    const old=stopped(),v=enabled(id)?[...old,id]:old.filter(k=>k!==id);
    if(!DB.commit([['pref/spacePaused',{id:'spacePaused',v}]]))return toast('未能儲存設定');
    BluuFind.clear();Ask.clearPrivate();state.page=0;UI.render();Sheet.top()?.draw?.()
  };
  // Keep the shared layout intact unless the user edits it. Hidden widgets
  // can be enabled again later. Only slot IDs are saved, never their content.
- function wallpaper(choosePage=false){
-   const c=config(),pr=S.get('desktop'),owner=S.keyOf('desktop'),options=tileOptions();
+ function wallpaper(choosePage=false,pin=''){
+   const c=config(),pr=S.get('desktop'),owner=S.keyOf('desktop'),options=slotSelect();
    const count=Math.max(1,Math.ceil(visible(c).length/capacity()));
    const groups={...c.groups,all:c.pair},changed=new Set();
    const page=String(Math.min(count-1,state.page));
    const showTabs=count>1||!!c.groups[0];
    let tab=showTabs&&choosePage?page:'all';
+   if(pin){
+      if(!isTile(pin)||!shown(pin))return;
+      const pair=tilePair(groups[tab]||groups.all,true);
+      if(!pair.includes(pin))pair[1]=pin;
+      groups[tab]=pair;changed.add(tab)
+   }
    const preview=id=>groups[id]||groups.all;
-   const allowed=pair=>pair.length===2&&pair[0]!==pair[1]&&pair.every(k=>Object.hasOwn(tiles,k)&&shown(k));
+   const allowed=pair=>pair.length===2&&pair[0]!==pair[1]&&pair.every(k=>isTile(k)&&shown(k));
    const tabs=!showTabs?['all']:['all',...Array.from({length:count},(_,n)=>String(n))];
    const slots=tilePair(preview(tab),true);
    form('桌布與小組件',()=>h`
      <div class="dsSwatches">${Object.entries(skins).map(([k,n])=>h`<label><input type="radio" name="wall" value="${k}"${attr('checked',k===c.wall)}><i data-wall="${k}"></i>${n}</label>`)}</div>
-     ${check('widgets','顯示小組件',c.widgets)}
+     ${check('widgets','顯示小組件',!!pin||c.widgets)}
      <div class="dsSlotOptions">
        ${showTabs?h`<div class="dwTabs" role="group" aria-label="小組件配置">
         ${tabs.map(id=>h`<button type="button" data-layout="${id}">${id==='all'?'共用':'第 '+(+id+1)+' 頁'}</button>`)}</div>`:''}
-       ${group(select('left','左側',options,slots[0]),select('right','右側',options,slots[1]))}
+       ${group(options('left','左側',slots[0]),options('right','右側',slots[1]))}
        <div class="dsWidgets dsSample" inert aria-hidden="true"></div>
        ${showTabs?h`<div class="dwHint"><span role="status"></span>
           <button type="button" data-layout="inherit">恢復共用</button></div>`:''}
@@ -586,7 +653,7 @@ const BluuDesk=window.BluuDesk=(()=>{
         pane.hidden=!widgets.checked;
         if(pane.hidden){sample.replaceChildren();return}
         const pair=[left.value,right.value];
-        sample.innerHTML=val(h`${pair.filter(k=>shown(k)&&Object.hasOwn(tiles,k)).map(k=>tile(k))}`);
+        sample.innerHTML=val(h`${pair.filter(k=>shown(k)&&isTile(k)).map(k=>tile(k))}`);
         if(!hint)return;
         const own=tab!=='all'&&!!groups[tab];
         hint.querySelector('button').hidden=!own;
@@ -626,6 +693,15 @@ const BluuDesk=window.BluuDesk=(()=>{
     }})
  }
  ACTS.dsWall=()=>wallpaper();
+ ACTS.dsPinWidget=k=>{
+    if(!isTile(k)||!shown(k))return toast('請重新選擇工具');
+    wallpaper(inDesk(),k)
+ };
+ ACTS.dsOpenTool=(k,el)=>{
+    if(!isTile(k)||!shown(k))return toast('工具已停用');
+    const [action,...args]=byId(k).act.split(':');
+    ACTS[action]?.(...args,el)
+ };
  ACTS.dsReset=()=>ask2('還原桌面？','還原本模式排列，保留生活紀錄','還原',()=>{
     const c=config();
     if(save(config({}))){K.drop(c.photo);state.page=0;state.edit=false;rerender()}
@@ -633,6 +709,13 @@ const BluuDesk=window.BluuDesk=(()=>{
  ACTS.dsControl=()=>Sheet.open({title:'控制中心',body:()=>h`<div class="dsControl">
    <div class="dsApps">
     ${[['space','dy_more','助手模式'],['dsWall','dy_color','桌布'],['dsManage','dy_tasks','應用'],['reminders','dy_alarm','通知']].map(([a,p,n])=>h`<button class="dsApp" data-a="${a}"><span class="dsArt">${img(p)}</span><span>${n}</span></button>`)}
+   </div>
+   <div class="leControl">
+     <div>${btn('apIsland','自訂捷徑','g sm','tune')}${btn('apGlobal','搜尋工具','g sm','search')}</div>
+     <div class="dsApps" aria-label="首頁捷徑" role="group">
+      ${A.shortcuts().map(k=>h`<button class="dsApp" data-a="dsOpenTool:${k}" aria-label="${byId(k).n}">
+       <span class="dsArt">${icon(k)}</span><span>${label(k)}</span></button>`)}
+     </div>
    </div>
    ${sw('spaceGlobal:hideSummary',S.privateView(),'隱私模式','隱藏摘要與搜尋結果')}
    ${sw('dsLow',DB.pref('low',false),'低耗電','降低 3D 畫面更新頻率')}
@@ -817,5 +900,5 @@ const BluuDesk=window.BluuDesk=(()=>{
       if(box.bottom>innerHeight-90||box.top<25)el.scrollIntoView({block:'center',behavior:'instant'})
    }
  }
- return {bookmark,returnTo,resting:()=>!state.edit&&!drag,enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
+ return {bookmark,returnTo,badge,resting:()=>!state.edit&&!drag,enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
 })();

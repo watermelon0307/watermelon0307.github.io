@@ -140,7 +140,25 @@ const BluuRhythm=window.BluuRhythm=(()=>{
    e.preventDefault();e.stopImmediatePropagation();prevent=null
  },true);
  for(const type of ['blur','pointercancel','pagehide','bluu:covered'])addEventListener(type,cancel);
- const brief=()=>{
+ const extras=()=>h`${large.matches&&visibleWeek()?h`<div class="vwHomeWeek">${week()}</div>`:''}
+    ${!S.privateView()&&window.BluuLoop?.strip?.()||''}`;
+ // Use the same agenda cursor as the large clock card. The details and
+ // manual time controls live one tap away, leaving the room unobscured.
+ const greeting=['早安！','午安！','晚安！'];
+ function periods(){
+    const slot=current(),privateView=S.privateView();
+    const act=!privateView&&A.allowed(slot.id)?A.data.get(slot.id):null;
+    return h`<div class="lePeriod" data-band="${slot.b}">
+      <div class="vwLandscape">${img(BluuBudget.saving?slot.pic:sky[slot.b])}</div>
+      <strong>${greeting[slot.b]}</strong>
+      <span>${slot.manual?'固定在'+slot.name:'依時間自動切換'}</span>
+     </div>
+     <div class="leChoose">${switcher(slot)}</div>
+     ${act?jump(act.act,act.icon,slot.n,slot.tip):''}
+     ${jump('dySchedule','time','時段與作息')}${jump('space','tune','首頁模式')}`
+ }
+ ACTS.leWhen=()=>Sheet.open({title:'今天的節奏',periods:true,body:periods,foot:()=>btn('close','完成','wide','check')});
+ const brief=(front=false)=>{
    const x=current(),privateView=S.privateView(),enabled=A.allowed(x.id);
    const active=Night.session&&!S.privateView()&&A.allowed('rest')&&S.visible('sleep')&&!Vault.locked('sleep')&&S.tracked().includes('sleep');
    const list=active||privateView?[]:cards(x);
@@ -148,8 +166,24 @@ const BluuRhythm=window.BluuRhythm=(()=>{
    const next=list[pos];
    const alt=list.length?h`<button class="brFlip" type="button" data-a="brFlip:1"
      aria-label="下一則，現在是第 ${pos+1} 則，共 ${list.length+1} 則"><span>${pos+1} / ${list.length+1}</span>${ic('right')}</button>`:'';
-   const n=privateView?'管理隱私設定':next?.n?[(next.time||''),next.n].filter(Boolean).join('  '):enabled?x.tip:'生活大小事，交給布嚕。';
+   const n=privateView?'管理隱私設定':next?.n?[(next.time||''),next.n].filter(Boolean).join('  '):enabled?x.tip:'你的生活，慢慢來。';
    const name=privateView?'生活摘要已隱藏':active?Night.session.nap?'午睡計時中':'睡眠計時中':next?(next.time&&next.time>nowHM()?'接下來':next.kind==='agenda'&&next.time&&next.end>nowHM()?'進行中':'今天的安排'):x.n;
+   if(front){
+     const title=active||next?name:greeting[x.b];
+     const teaser=privateView?'生活摘要已隱藏':active?'回到計時與提醒':next?n:BluuPal.greeting();
+     const jumpTo=privateView?'lbPrivacy':active?'go:sleep':next?'dyView:'+next.id+':'+today():A.allowed('ask')?'go:ask':'go:apps:tools';
+     return h`<section class="leHello dyRhythm" data-band="${x.b}">
+       <div class="leMoment vwBrief">
+        <button class="dyMain" data-a="${jumpTo}" aria-live="polite">
+         <b>${title}</b><small>${teaser}${next||active?ic('right'):''}</small>
+        </button>
+        ${alt}
+        <button class="leClock" data-a="leWhen" aria-label="${x.name}，切換時段" aria-haspopup="dialog" title="時段與作息">
+         ${img(['dy_rise','dy_sunny','dy_luna'][x.b])}${ic('vCaret')}
+        </button>
+       </div>
+      </section>`
+   }
    const poster=BluuBudget.saving?x.pic:sky[x.b];
    return h`<section class="dyRhythm" data-band="${x.b}">
       <div class="dyBrief vwBrief">
@@ -211,7 +245,7 @@ const BluuRhythm=window.BluuRhythm=(()=>{
  }
  ACTS.dyBand=k=>{
    if(!['0','1','2','auto'].includes(k))return;
-   set({...times(),band:k==='auto'?null:+k})
+   if(set({...times(),band:k==='auto'?null:+k})&&Sheet.top()?.periods)Sheet.refresh()
  };
  ACTS.dySchedule=()=>{
    const now=current(),existing=times(),slots=rows();
@@ -233,5 +267,5 @@ const BluuRhythm=window.BluuRhythm=(()=>{
      },{extra:()=>btn('dyReset','還原','s sm')})
  };
  ACTS.dyReset=()=>ask2('還原時段？','只會重設這個模式的作息','還原',()=>{if(set({}))Sheet.closeAll(true)});
- return {rows,current,lighting,init,idle}
+ return {rows,current,lighting,init,idle,extras,lead:()=>brief(true)}
 })();

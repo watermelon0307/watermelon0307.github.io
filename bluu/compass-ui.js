@@ -124,6 +124,14 @@ const BluuKit=window.BluuKit=(()=>{
    }
  });
  const isPhoto=id=>/^l:p[a-z0-9]+$/.test(id||'');
+ function dropMany(ids){
+   const files=new Set(ids.filter(isPhoto));
+   if(!files.size)return;
+   // Scan once, including references in records restored from a backup.
+   const matches=JSON.stringify(DB.m).matchAll(/"(l:p[a-z0-9]+)"/g);
+   for(const [,id] of matches)files.delete(id);
+   for(const id of files)Photo.del(id)
+ }
  function drop(id){
   if(isPhoto(id)&&!JSON.stringify(DB.m).includes('"'+id+'"'))Photo.del(id)
  }
@@ -200,5 +208,5 @@ const BluuKit=window.BluuKit=(()=>{
    const row=$('#page .bkRack')?.children[1];if(!row)return;
    row.scrollBy({left:Number(direction)*(row.clientWidth+5),behavior:'instant'})
  }
- return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,offline,read};
+ return {fitSections,stepSections,fmtDay,keyOf,balance,filePick,upload,csv,saveCSV,progress,attr,label,input,num,area,opts,select,check,group,tag,quiet,row,empty,validLink,link,photo,update,form,uniq,ensure,save,amount,pick,putBlob,getBlob,putImage,isPhoto,drop,dropMany,offline,read};
 })();

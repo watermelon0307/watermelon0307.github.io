@@ -86,12 +86,19 @@ try {
  assert.equal(new URL(page.url()).searchParams.has('bluu'),false);
  await check("document.querySelectorAll('#nav button').length===5&&!DB.useDemo&&!Health.records().length");
  await snap('home');
- await tap('go:apps');
+ await check("document.querySelectorAll('#page .leTile').length===4&&!!document.querySelector('#page #askin')");
+ await tap('go:apps:tools');
+ await check("document.querySelectorAll('#page [data-center]').length===10");
+ await snap('centers');
+ await tap('apGroup:11');
+ await tap('go:days:gardenBook');
+ await check("document.querySelectorAll('.btGrid button').length===12");
+ await tap('go:apps:tools');
+ await tap('leBrowse:desk');
  await check("document.querySelectorAll('#page .dsPaged .dsApp').length>=12");
  await snap('desktop');
- await tap('go:apps:tools');
- await check("document.querySelectorAll('#page [data-center]').length===11");
- await snap('centers');
+ await tap('leBrowse:index');
+ await check("document.querySelectorAll('#page [data-center]').length===10");
  await tap('apGroup:6');
  await check(`!document.querySelector('#apResults [data-a="go:apps:tools"]')&&BluuApps.activeList().every(x=>x.act!=='go:apps:tools')`);
  await tap('go:journal');
@@ -189,7 +196,7 @@ try {
  assert.ok(JSON.stringify(calls[4]).includes('data:image/jpeg;base64,'));
  assert.ok(!/private-source|室內整理測試|展場前集合/.test(JSON.stringify(calls)));
  assert.deepEqual(errors,[]);
- console.log('PASS life planner, camera, direct home, desktop, eleven categories, batch, timeline, AI text + image transport with isolated provider, opt-in, draft review and saving');
+ console.log('PASS life planner, camera, direct home, desktop, ten centers, garden, profiles, batch, timeline, AI text + image transport with isolated provider, opt-in, draft review and saving');
 } catch(e) {
  console.error('Failure',page.frames().map(f=>f.url().replace(base,'')),calls.length,errors);
  if(fr)console.error(await fr.evaluate(()=>[UI.tab,UI.sub,document.getElementById('modal')?.innerText?.slice(-420)]).catch(()=>[]));

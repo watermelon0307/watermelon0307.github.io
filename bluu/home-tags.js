@@ -6,7 +6,7 @@
  const {scope,entry,result,save,attempt,openers,editors,addons,history,trash,pics,line,details,detailTop,editFoot,selectItem,renderers,view}=U;
  ACTS.hmQR=(k,id)=>{
     const x=get(k,id);
-    if(x&&['box','stock','item'].includes(k))C.qr(H.uuid(k,x),text(x.code,x.n),'標籤只含本機編號，下載後可列印','BLUU-'+k+'-'+id)
+    if(x&&permitted(k))C.qr(H.uuid(k,x),text(x.code,x.n),'標籤只含本機編號，下載後可列印','BLUU-'+k+'-'+id)
  };
  // Labels contain no personal IDs for shortcuts. Only these fixed openers
  // are accepted. Scanning cannot save, confirm, send, or follow a URL.
@@ -20,11 +20,16 @@
  };
  const codeFor=id=>'BLUU#tool/'+id;
  const shortcut=s=>typeof s==='string'&&Object.keys(tags).find(id=>s===codeFor(id));
- const usable=id=>typeof id==='string'&&Object.hasOwn(tags,id)&&tags[id][3]();
- const known=s=>!!shortcut(s)||H.resolve(s).length>0;
- ACTS.hmToolTags=()=>Sheet.open({title:'快捷標籤',protected:true,body:()=>h`
+ const shortcuts={water:'h_water',sleep:'h_sleep',habit:'h_habit',color:'colors',pantry:'pantry',resume:'resume'};
+ const usable=id=>typeof id==='string'&&Object.hasOwn(tags,id)&&BluuApps.allowed(shortcuts[id])&&tags[id][3]();
+ const goods={item:'storage',box:'storageBox',stock:'supplies'};
+ const permitted=k=>Object.hasOwn(goods,k)&&!BluuSpace.privateView()&&BluuApps.allowed(goods[k]);
+ const matchesCode=s=>H.resolve(s).filter(({k})=>permitted(k));
+ const known=s=>!!shortcut(s)||!!BluuLabel.read(s)||matchesCode(s).length>0;
+ ACTS.hmToolTags=()=>BluuApps.allowed('lifeTags')&&Sheet.open({title:'快捷標籤',tagMenu:true,protected:true,body:()=>h`
     ${row(btn('hmScan','掃描 QR 標籤','s sm','scan'),window.NDEFReader?btn('hmNfc','感應 NFC','s sm','hmTag'):'')}
     ${quiet('只開啟工具，紀錄由你儲存','lock')}
+    ${BluuLabel.permit('plant')||BluuLabel.permit('room')?jump('leTagList','hmTag','植物與房間標籤','建立、查看或停用'):''}
     ${head2('製作標籤')}
     ${Object.entries(tags).filter(([id])=>usable(id)).map(([id,[label,icon]])=>h`
        <div class="row">
@@ -41,7 +46,9 @@
       if(!usable(key))return toast('此工具已隱藏');
       Sheet.closeAll(true);return tags[key][2]()
     }
-    const found=H.resolve(String(code||'').trim());
+    const s=String(code||'').trim(),local=BluuLabel.read(s);
+    if(local)return BluuLabel.open(local);
+    const found=matchesCode(s);
     if(!found.length)return toast('這個編號沒有連結本機紀錄。');
     if(found.length===1){const {k,x}=found[0];return view(k,x.id)}
     Sheet.open({title:'這個編號有幾筆結果',protected:true,body:()=>h`${found.map(({k,x})=>entry(k,x))}`})
@@ -49,33 +56,39 @@
  ACTS.hmLocate=ACTS.hmReader=()=>K.form('讀取物品標籤',()=>h`
     ${row(btn('hmScan','掃描 QR 標籤','s sm','scan'),btn('hmScan:bar','掃描商品條碼','s sm','scan'),window.NDEFReader?btn('hmNfc','感應 NFC','s sm','hmTag'):'')}
     ${input('code','或輸入箱號、自訂編號或條碼','','text',{maxlength:112,req:true})}
-    ${quiet('只查本機物品及快捷工具','lock')}`,v=>{
+    ${quiet('只查本機標籤與物品','lock')}`,v=>{
       const s=K.ensure(v.code,'請填寫編號。');if(!known(s))throw Error('請確認本機編號');
       Sheet.close();lookup(s)
  },{protected:true,button:'查找物品',icon:'search'});
  ACTS.hmScan=k=>C.scan(code=>lookup(code.trim()),{barcode:k==='bar',label:k==='bar'?'掃描條碼':'掃描收納標籤',test:s=>known(s.trim())});
  ACTS.hmNfc=(k,id)=>{
-    const tool=k==='tool',write=tool||['item','box','stock'].includes(k),item=write&&!tool&&get(k,id);
+    const tool=k==='tool',pointer=k==='local',label=pointer&&BluuLabel.get(id);
+    if(typeof k!=='string')k='';
+    if(k&&!tool&&!pointer&&!permitted(k))return;
+    const write=tool||pointer||Object.hasOwn(goods,k),item=write&&!tool&&!pointer&&get(k,id);
+    const allowed=()=>!DB.outdated()&&!document.hidden&&!window.BluuShell?.covered&&
+        (tool?usable(id):pointer?!!label&&label===BluuLabel.get(id):!write||permitted(k)&&item&&item===get(k,id));
     if(!window.NDEFReader)return toast('這個瀏覽器不支援 NFC。');
-    if(tool?!usable(id):write&&!item)return;
+    if(!allowed())return;
     const ctrl=new AbortController(),{signal}=ctrl;
     const dlg={title:write?'寫入 NFC 標籤':'讀取 NFC 標籤',protected:true,
-      body:()=>h`${tool?h`<h3>${tags[id][0]}</h3>`:item?detailTop(k,item):''}${quiet(tool?'僅寫入工具代號，不含個人紀錄':write?'請靠近空白標籤，只寫入物品編號':'靠近布嚕標籤，讀取後自動停止','hmTag')}
+      body:()=>h`${tool?h`<h3>${tags[id][0]}</h3>`:pointer?allowed()?h`<h3>${BluuLabel.label(label)}</h3>`:'':item?detailTop(k,item):''}${quiet(pointer?'只寫入隨機編號':tool?'僅寫入工具代號，不含個人紀錄':write?'請靠近空白標籤，只寫入物品編號':'靠近布嚕標籤，讀取後自動停止','hmTag')}
         <p role="status" id="hmNfcMsg"></p>`,
       foot:()=>btn('hmNfcStart',write?'確認寫入空白標籤':'開始感應','wide','hmTag'),
       async run(){
-       if(dlg.busy)return;
+       if(dlg.busy||Sheet.top()!==dlg)return;
+       if(!allowed())return toast('請重新開啟標籤');
        const msg=n=>{if(!signal.aborted&&Sheet.top()===dlg)$('#hmNfcMsg').textContent=n};
        dlg.busy=true;msg('把裝置靠近標籤…');
        try{
         const reader=new NDEFReader();dlg.reader=reader;
         if(write){
-          await reader.write({records:[{recordType:'text',data:tool?codeFor(id):H.uuid(k,item)}]},{overwrite:false,signal});
+          await reader.write({records:[{recordType:'text',data:tool?codeFor(id):pointer?BluuLabel.code(label):H.uuid(k,item)}]},{overwrite:false,signal});
           if(!signal.aborted&&Sheet.top()===dlg){Sheet.close();toast(tool?'已寫入快捷標籤':'已寫入本機識別碼')}
         }else{
           reader.onreadingerror=()=>msg('無法讀取，請再靠近一點。');
           reader.onreading=({message})=>{
-            if(signal.aborted||Sheet.top()!==dlg)return;
+            if(signal.aborted||Sheet.top()!==dlg||!allowed())return;
             for(const r of message.records){
              if(r.recordType!=='text'||(r.data?.byteLength||0)>128)continue;
              const raw=new TextDecoder().decode(r.data);
@@ -88,9 +101,12 @@
         }
        }catch{dlg.busy=false;msg('請核對 NFC 權限和標籤內容')}
       },
-      onClose(){ctrl.abort();document.removeEventListener('visibilitychange',hidden)}
+      onClose(){ctrl.abort();document.removeEventListener('visibilitychange',hidden);removeEventListener('bluu:covered',hidden);removeEventListener('pagehide',hidden)}
     };
-    const hidden=()=>{if(document.hidden&&Sheet.top()===dlg)Sheet.close()};
+    const hidden=e=>{if(document.hidden||e.type!=='visibilitychange'){
+       ctrl.abort();if(Sheet.top()===dlg)Sheet.close()
+    }};
+    addEventListener('bluu:covered',hidden);addEventListener('pagehide',hidden);
     document.addEventListener('visibilitychange',hidden);Sheet.open(dlg)
  };
  ACTS.hmNfcStart=()=>Sheet.top()?.run?.();

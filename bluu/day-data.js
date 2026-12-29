@@ -29,7 +29,9 @@ const BluuDay=window.BluuDay=(()=>{
  function valid(k,id,v){
    if(!T.validId(id)||v?.id!==id||!cleanObj(v)||!T.date(v.d)||v.time!==''&&!T.time(v.time)||
       typeof v.note!=='string'||!Number.isSafeInteger(v.updated)||!types.has(v.kind))return false;
-   if(k==='lifeEvent')return T.validId(v.ref)&&['on','due'].every(key=>v[key]==null||typeof v[key]==='string')&&typeof v.op==='string'&&/^[a-zA-Z][\w]{0,28}$/.test(v.op)&&typeof v.label==='string'&&v.label.length<=72&&(!v.on||T.date(v.on))&&(!v.item||T.validId(v.item));
+   if(k==='lifeEvent')return T.validId(v.ref)&&
+     (v.photo===undefined||v.kind==='plants'&&v.op==='care'&&photoId(v.photo))&&
+     ['on','due'].every(key=>v[key]==null||typeof v[key]==='string')&&typeof v.op==='string'&&/^[a-zA-Z][\w]{0,28}$/.test(v.op)&&typeof v.label==='string'&&v.label.length<=72&&(!v.on||T.date(v.on))&&(!v.item||T.validId(v.item));
    const def=types.get(v.kind);
    return k==='lifeEntry'&&!!text(v.n)&&v.n.length<=120&&Number.isSafeInteger(v.created)&&
      photoId(v.photo)&&Object.hasOwn(recurrence,v.repeat)&&typeof v.until==='string'&&(!v.until||T.date(v.until)&&v.until>=v.d)&&
@@ -163,10 +165,12 @@ const BluuDay=window.BluuDay=(()=>{
    const x=get(id);if(!x||!enabled(x.kind))return;
    const why=types.get(x.kind).blocked?.(x);
    if(why)return toast(why);
-   ask2('刪除這筆紀錄？',x.n+(history(x).length?' 和相關歷程':'')+(x.photo?'，含照片無法復原':''),'刪除',()=>{
-      if(get(id)!==x||types.get(x.kind).blocked?.(x))return toast('資料已變更，請重新開啟');
-      if(!DB.commit([[keyOf(x),null],...history(x).map(e=>[evtKey(e),null])],{title:'刪除'+title(x.kind),toast:'已刪除'}))return toast('未能刪除');
-      if(x.photo)K.drop(x.photo);
+   const past=history(x),files=[x.photo,...past.map(e=>e.photo)].filter(Boolean);
+   ask2('刪除這筆紀錄？',x.n+(past.length?' 和相關歷程':'')+(files.length?'，含照片無法復原':''),'刪除',()=>{
+      const now=history(x);
+      if(!enabled(x.kind)||get(id)!==x||types.get(x.kind).blocked?.(x)||past.length!==now.length||now.some((e,i)=>e!==past[i]))return toast('資料已變更，請重新開啟');
+      if(!DB.commit([[keyOf(x),null],...past.map(e=>[evtKey(e),null])],{title:'刪除'+title(x.kind),toast:'已刪除'}))return toast('未能刪除');
+      K.dropMany(files);
       Sheet.closeAll(true);UI.render()
    })
  }
@@ -280,7 +284,7 @@ const BluuDay=window.BluuDay=(()=>{
    const old=id?get(id):null;if(id&&old?.kind!==k)return toast('已沒有這筆紀錄');
    if(!draft||typeof draft!=='object')draft={};
    const now=Date.now(),base={kind:k,id:uid('dl'),n:'',d:BluuRecords.entryDate()||today(),time:'',note:'',created:now,updated:now,repeat:'once',until:'',photo:'',remind:false};
-   const x=old||{...base,...def.initial?.(),...draft,id:base.id,kind:k};
+   const x=old?(options.prepare?{...old,...options.prepare(old)}:old):{...base,...def.initial?.(),...draft,id:base.id,kind:k};
    const dialog=form((old?'編輯':'新增')+title(k),o=>h`<div class="dyForm">
      ${options.notice?quiet(options.notice):''}
      ${input('n',def.name||'名稱',x.n,'text',{req:true,ph:def.example||'',maxlength:120})}
@@ -303,6 +307,7 @@ const BluuDay=window.BluuDay=(()=>{
        if(o.closed||Sheet.top()!==o)return;
        if(!enabled(k))fail('這個應用已停用');
        const changes={n:text(ensure(v.n),120),d,time:def.time?v.time||'':'',note:clip(v.note,2400),photo:image,repeat,until,remind:!!v.remind,...fields};
+       options.checkSource?.();
        const out=record(old||base,changes,{ai:options.ai,create:!old});
        def.saved?.(out);options.saved?.(out);
        if(options.closeAll)Sheet.closeAll(true);else Sheet.close();
@@ -326,7 +331,7 @@ const BluuDay=window.BluuDay=(()=>{
    if(!rows.length)return '';
    const count=Sheet.top()?.limit||20;
    return h`<details class="dyHistory" open><summary>生活歷程 · ${rows.length}</summary>
-    ${rows.slice(0,count).map(v=>h`<div><span>${v.d} ${v.time}</span><b>${v.label}</b>${v.note?h`<p>${v.note}</p>`:''}</div>`)}
+    ${rows.slice(0,count).map(v=>h`<div><span>${v.d} ${v.time}</span><b>${v.label}</b>${v.kind==='plants'&&v.photo&&enabled('gardenAlbum')&&!S.privateView()?btn('leGrow:'+x.id+':'+v.id,'成長照片','s sm','camera'):''}${v.note?h`<p>${v.note}</p>`:''}</div>`)}
     ${rows.length>count?btn('dyHistory','查看更多','s sm wide'):''}</details>`
  };
  ACTS.dyHistory=()=>{const o=Sheet.top();o.limit=(o.limit||20)+20;Sheet.refresh()};

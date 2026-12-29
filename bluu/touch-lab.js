@@ -479,8 +479,12 @@ IC.petHand='<path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5
    for(const [s,d] of [['L',1],['R',-1]]){
      l('cheek'+s,h([.254*d,-.243,.312]),[.129,.094,.08],.013,r.qh,d);
      l('eye',h([.205*d,-.118,.383]),[.123,.095,.052],.018,r.qh,d);
-     for(let j=2;j<=5;j++)l('ear'+s,at('Ear.'+s+'.0'+j),j<4?.112:.143,.012,r.qh,d);
-     l('ear'+s,s==='L'?r.earTip0:r.earTip1,.104,.002,r.qh,d);
+     const locks=window.BluuFleece?.anchors(r,d);
+     if(locks)for(const [c,rad] of locks)l('ear'+s,c,rad,.012,r.qh,d);
+     else{
+       for(let j=2;j<=5;j++)l('ear'+s,at('Ear.'+s+'.0'+j),j<4?.112:.143,.012,r.qh,d);
+       l('ear'+s,s==='L'?r.earTip0:r.earTip1,.104,.002,r.qh,d)
+     }
      l('paw'+s,at('Paw.Front.'+s),.127,.018,r.qh,d);
      l('foot',at('Paw.Hind.'+s),.131,.008,r.qh,d)
    }
@@ -771,7 +775,7 @@ IC.petHand='<path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5
      if(!hh)return;
      const hhRad=clamp(W.view.P[5]/hh[2]*.26,.045,.43);
      const anchor=(part,s)=>{
-       if(part==='earL'||part==='earR')return r['earTip'+(s>0?0:1)];
+       if(part==='earL'||part==='earR')return window.BluuFleece?.anchors(r,s)?.[0][0]||r['earTip'+(s>0?0:1)];
        if(part==='pawL'||part==='pawR'||part==='foot')return r.p[BI['Paw.'+(part==='foot'?'Hind.':'Front.')+(s>0?'L':'R')]];
        if(part==='tail')return r.tailTip;
        if(part==='belly'||part==='coat')return r.p[BI.Belly];

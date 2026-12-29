@@ -333,8 +333,8 @@ function demoData() {
    每一筆資料一個鍵（類型/編號），先存在這台裝置，再同步到使用者自己的私人空間。
    同一筆以較新的為準；刪除留下記號，避免舊裝置把它帶回來。 */
 const bluuAsset=path=>window.BLUU_ASSETS?.[path]||path;
-const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/spaceCompact','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/nightMixes','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
-const BLUU_DEVICE_TABLES=new Set(['lifeEntry','lifeEvent','dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
+const DEVICE_PREFS=new Set(['pref/spaceRoutines','pref/spaceLifePages','pref/spaceCompact','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/nightMixes','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
+const BLUU_DEVICE_TABLES=new Set(['lifeEntry','lifeEvent','lifeTemplate','lifeLabel','dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
 const deviceRecord=k=>k.startsWith('pref/space')||['pref/hideSummary','pref/contrast3','pref/recentTools','pref/modules3'].includes(k)||k.startsWith('remind/dr_')||DEVICE_PREFS.has(k)||BLUU_DEVICE_TABLES.has(k.split('/')[0]);
 const DB = {
   // Keep the on-disk format. Index keys once, update only the affected table.
@@ -765,7 +765,10 @@ document.addEventListener('click', e => { const el = e.target.closest('[data-a]'
   // dispatching its action. Programmatic clicks preserve keyboard focus.
   const trigger=Sheet.control;
   if(e.isTrusted&&el.matches('button,a[href],[tabindex]'))Sheet.control=el;
-  try{f(...p.slice(1),el)}finally{Sheet.control=trigger}
+  try{
+    if(el.classList.contains('leTile'))BluuView.openTile(el,()=>f(...p.slice(1),el));
+    else f(...p.slice(1),el)
+  }finally{Sheet.control=trigger}
 });
 document.addEventListener('submit', e => { const f = e.target.closest('form[data-s]'); if (!f) return; e.preventDefault(); const p = f.dataset.s.split(':'); if (ACTS[p[0]]) ACTS[p[0]](Object.fromEntries(new FormData(f)), ...p.slice(1), f); });
 document.addEventListener('change', e => { const el = e.target.closest('[data-c]'); if (!el) return; const p = el.dataset.c.split(':'); if (ACTS[p[0]]) ACTS[p[0]](el.type === 'checkbox' ? el.checked : el.type === 'file' ? el.files : el.value, ...p.slice(1), el); if (el.type === 'file') el.value = ''; });
@@ -787,13 +790,14 @@ const PAGES = {}, UI = {
     if(!UI.spot||UI.waiting||UI.tab==='safe')return;
     const desk=UI.tab==='apps'&&!UI.sub?window.BluuDesk?.bookmark():null;
     UI.positions.delete(UI.spot);
-    UI.positions.set(UI.spot,{key,scroll,desk});
+    const folders=UI.tab==='apps'&&UI.sub==='tools'&&UI.arg==='0'&&!$('#page .apFind input')?.value?[...document.querySelectorAll('.leFolders details[open]')].map(e=>e.dataset.folder):null;
+    UI.positions.set(UI.spot,{key,scroll,desk,folders});
     if(UI.positions.size>96)UI.positions.delete(UI.positions.keys().next().value)
   },
   NAV: [['home', '今日', 'home'], ['move', '運動', 'move'], ['kitchen', '廚房', 'pot'], ['house', '小屋', 'paw'], ['me', '我的', 'user']],
   pushRoute(){
     const {tab,sub,arg}=UI;
-    const item=tab==='travel'&&sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub);
+    const item=tab==='apps'&&sub==='tools'&&/^(?:-1|[0-9]|1[0-2])$/.test(arg)||tab==='travel'&&sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub);
     const hash='#'+tab+(sub?'-'+sub:'')+(arg&&item?'/'+encodeURIComponent(arg):'');
     const spot=++UI.sequence;
     try{history.pushState({tab,sub,arg,spot},'',hash);UI.spot=spot}catch{UI.spot=0}
@@ -805,7 +809,8 @@ const PAGES = {}, UI = {
     const food = tab==='kitchen' && ['food','theater','compare'].includes(sub) && /^[a-z0-9_-]{1,98}$/.test(token);
     const item = tab==='collection' && /^[a-zA-Z0-9_-]{1,98}$/.test(token) && (sub==='shelf' || sub==='view' && BluuBook.byId.has(token));
     const trip = tab==='travel' && sub && /^[a-zA-Z0-9_-]{1,52}$/.test(token);
-    return {tab,sub,arg:food || item || trip ? token : ''};
+    const hub = tab==='apps' && sub==='tools' && /^(?:-1|[0-9]|1[0-2])$/.test(token);
+    return {tab,sub,arg:food || item || trip || hub ? token : ''};
   },
   go(tab, sub = '', arg = '', o = {}) {
     // Old entries can outlive a bundle update or refer to a removed tool.
@@ -955,7 +960,7 @@ const Sheet = {
     }
     m.className='on';
     m.innerHTML=val(h`<div class="veil" data-a="close" data-q="1"></div><div class="panel" role="dialog" aria-modal="true" aria-label="${o.title||''}" ${anim?'':new Raw('style="animation:none"')}>
-      <header>${Sheet.st.length>1?icoBtn('close','left','返回'):''}<h2>${o.title}</h2>${o.tools?o.tools():''}${Sheet.st.length>1?'':icoBtn('close','x','關閉')}</header>
+      <header>${Sheet.st.length>1?icoBtn('close','left','返回'):''}<h2>${o.weekView?BluuDesk.badge('agenda'):''}${o.title}</h2>${o.tools?o.tools():''}${Sheet.st.length>1?'':icoBtn('close','x','關閉')}</header>
       <div class="body">${o.body()}</div>${o.foot?h`<footer>${o.foot()}</footer>`:''}</div>`);
     if(anim)$(o.focus||'.panel header .ico',m)?.focus({preventScroll:true});
     o.after?.(m);
@@ -1093,7 +1098,7 @@ const courseRow = (c, extra) => h`<button class="card line" data-a="course:${c.i
 const askBox = (v='') => h`<form class="ask" data-s="ask">${window.BluuDesk?.lensButton()||''}
  <label class="sr" for="askin">問問布嚕</label>
  ${UI.tab==='ask'?h`<textarea id="askin" name="q" data-page="ask" rows="1" maxlength="400" placeholder="問問布嚕……" autocomplete="off" enterkeyhint="send">${v}</textarea>`:
- h`<input id="askin" name="q" data-page="${UI.tab}" maxlength="400" placeholder="有什麼需要布嚕幫忙的？" autocomplete="off" enterkeyhint="send" value="${v}">`}
+ h`<input id="askin" name="q" data-page="${UI.tab}" maxlength="400" placeholder="告訴布嚕，你想做什麼⋯" autocomplete="off" enterkeyhint="send" value="${v}">`}
  ${Mic.d?h`<button type="button" class="ico" data-a="mic" aria-label="用說的">${ic('mic')}</button>`:''}
  <button class="ico" aria-label="送出">${ic('send')}</button>
 </form>`;
@@ -1190,7 +1195,7 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 1.2</h3><p>生活大小事，交給布嚕。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 2.0</h3><p>讓生活中的每一件小事，都變得簡單一點。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {
@@ -1243,7 +1248,14 @@ const Ask = {
     if (/動一動|想動|運動|伸展|舒展|做什麼活動/.test(s) && !/紀錄|整理/.test(s)) { const c = recoCourse({ min: 10, energy: DB.pref('energy', 2), place: DB.pref('place', '') })[0].c; return [`「${c.n}」怎麼樣？${c.desc}大約 ${c.min} 分鐘，累了隨時停。`, [['看看這個課程', 'course:' + c.id], ['換一個', 'say:今天想動一動'], ['我自己挑', 'go:move']], 'co_reach']; }
     if (/一週.*餐單|安排.*餐單|排.*餐單|餐單.*安排/.test(s)) { return ['先看看這週的餐單草稿。', [['預覽餐單', 'pSuggest'], ['看本週', 'pNow']], 'h_report']; }
     if (/採買.*清單|整理.*採買|要買什麼/.test(s))return ['確認缺項後加入清單',[['查看缺項','kMissing']],'h_log'];
-    if (/冰箱/.test(s)) { const f = DB.all('fridge'), so = soonItems(); return [f.length ? `冰箱裡有 ${f.slice(0, 10).map(x => x.n).join('、')}${f.length > 10 ? `，還有 ${f.length - 10} 樣` : ''}。${so.length ? so[0].n + '快到標示效期了，記得先看看。' : ''}` : '冰箱現在是空的。', [['打開我的冰箱', 'go:kitchen:fridge'], ['用現有食材做料理', 'usefridge']], 'fridge']; }
+    if (/冰箱/.test(s)) {
+      if(!BluuApps.allowed('pantry'))return ['冰箱已停用',[['管理應用','dsManage']]];
+      const links=[['查看庫存','go:kitchen:fridge']];
+      if(BluuSpace.privateView())return ['目前已隱藏生活摘要',links];
+      const {fresh,near}=fridgeIndex(),names=BluuKit.uniq(fresh.map(x=>x.n));
+      if(names.length&&BluuApps.allowed('recipes'))links.push(['用現有食材做料理','usefridge']);
+      return [names.length?`冰箱裡有 ${names.slice(0,6).join('、')}${names.length>6?' 等 '+names.length+' 樣':''}。${near.length?'請核對 '+near[0].n+' 的標示效期。':''}`:'尚無可配對的庫存',links,'fridge']
+    }
     if (/吃什麼|晚餐吃|午餐吃|煮什麼|想吃/.test(s)) { const r = recoRecipe({ n: 3 }); if(!r.length)return BluuHelp.menu(); return [`今天試試${r.map(x => x.n).join('、')}？第一道大約 ${r[0].min} 分鐘。`, r.map(x => [x.n, 'recipe:' + x.id]).concat([['換一批', 'say:今天吃什麼']]), 'sniffair']; }
     if (/宿舍/.test(s)) { const r = recoRecipe({ n: 2, topic: '宿舍' }), c = recoCourse({ min: 5, place: '臥室', energy: 2 })[0].c; return [`在宿舍的話，可以做「${c.n}」，不會吵到樓下。吃的可以試試${r.map(x => x.n).join('或')}，鍋子一個就夠。`, [[c.n, 'course:' + c.id], ...r.map(x => [x.n, 'recipe:' + x.id])], 'f_window']; }
     if (m = s.match(/記(?:錄|下)?.*?(早餐|午餐|下午茶|點心|晚餐)/)) { const k = { 早餐: 'b', 午餐: 'l', 下午茶: 't', 點心: 't', 晚餐: 'd' }[m[1]]; return [`${m[1]}吃了什麼？你可以打「${m[1]}吃了……」，或按下面填寫、加照片。`, [['填寫' + m[1], 'meal:' + k]], 'h_diary']; }

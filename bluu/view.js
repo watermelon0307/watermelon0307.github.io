@@ -347,5 +347,63 @@ const BluuView=window.BluuView=(()=>{
    if(!stamp)return;
    observer.observe(box,{childList:true,subtree:true,attributes:true,characterData:true})
  }
- return {present,reveal,clearStrips,wordmark,tabIcon,room,restore,sheet,fitAsk,turn,withheld,curtain,closePeek,paint,watchPage,controls}
+ // Carry only a known illustration between two live layouts. Do not
+ // rasterize a page, retain a screenshot or clone forms or personal photos.
+ let stopLift,carrying=false;
+ function openTile(button,run){
+    const source=button.querySelector('.leArt>img');
+    if(!source||!smooth())return run();
+    const target=()=>$(Sheet.top()?'#modal .panel>header .leBadge':'#page .heading .leBadge');
+    lift(source,target,()=>{
+       carrying=true;
+       try{run()}finally{carrying=false}
+    })
+ }
+ const cancelLift=()=>stopLift?.();
+ const smooth=()=>!Life.reduced()&&!document.body.classList.contains('low')&&
+     !document.hidden&&!window.BluuShell?.covered&&typeof Element.prototype.animate==='function';
+ function landmark(node){
+   if(!node?.isConnected||!node.matches('.btPot img,.leAreas [data-center]>img,.leEmblem img,.leTile .leArt>img,.leBadge')||node.hasAttribute('data-im'))return;
+   const r=node.getBoundingClientRect(),size=Math.min(r.width,r.height);
+   if(size<8||r.bottom<12||r.top>innerHeight-12||r.right<12||r.left>innerWidth-12)return;
+   return {x:r.left+r.width/2,y:r.top+r.height/2,size,url:node.src}
+ }
+ function lift(from,to,run){
+    cancelLift();
+    const a=smooth()&&from?.complete&&from.naturalWidth?landmark(from):null;
+    run?.();
+    if(!a||!smooth())return;
+    const node=to(),b=landmark(node);
+    if(!b||!b.url||b.url!==a.url||node===from)return;
+    const dx=a.x-b.x,dy=a.y-b.y,s=a.size/b.size;
+    if(Math.hypot(dx,dy)<6&&Math.abs(s-1)<.1)return;
+    // The sheet clips to its scrollport. Put the travelling artwork above
+    // it for one transition only. Neither focus nor hit tests leave the app.
+    const art=document.createElement('img');
+    art.alt='';art.className='leLift';art.draggable=false;art.setAttribute('aria-hidden','true');
+    art.src=a.url;
+    Object.assign(art.style,{width:b.size+'px',height:b.size+'px',top:(b.y-b.size/2)+'px',left:(b.x-b.size/2)+'px'});
+    const frames=[],handlers=['pointerdown','keydown','wheel','resize','pagehide','bluu:covered'];
+    const clear=()=>{
+       for(const ev of handlers)removeEventListener(ev,clear,true);
+       if(stopLift===clear)stopLift=null;
+       art.remove();
+       for(const motion of frames){motion.onfinish=motion.oncancel=null;motion.cancel()}
+    };
+    try{
+       document.body.append(art);
+       stopLift=clear;
+       const span=260;
+       const slide=art.animate([
+         {transform:'translate('+dx+'px,'+dy+'px) scale('+s+')'},
+         {transform:'translate(0,0) scale(1)'}
+       ],{duration:span,easing:'cubic-bezier(.22,.76,.3,1.04)'});
+       frames.push(slide);
+       for(const el of [node,from])if(el.isConnected)frames.push(el.animate(
+           [{opacity:0},{opacity:0,offset:.84},{opacity:1}],{duration:span}));
+       slide.onfinish=slide.oncancel=clear;
+       for(const ev of handlers)addEventListener(ev,clear,{capture:true,passive:true})
+    }catch{clear()}
+ }
+ return {smooth,lift,openTile,carrying:()=>carrying,cancelLift,present,reveal,clearStrips,wordmark,tabIcon,room,restore,sheet,fitAsk,turn,withheld,curtain,closePeek,paint,watchPage,controls}
 })();

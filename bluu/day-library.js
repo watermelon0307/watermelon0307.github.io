@@ -218,7 +218,7 @@ const BluuLibrary=window.BluuLibrary=(()=>{
     $('[data-a=lbShelf]')?.focus({preventScroll:true})
  };
  PAGES.library=()=>h`<section class="dyPage lbPage">
-    ${title2('LIBRARY','生活庫',h`<div class="spaceBtns">${icoBtn('apGlobal','search','搜尋生活庫')}${icoBtn('quick','plus','快速紀錄')}</div>`)}
+    ${title2('JOURNAL','日記',h`<div class="spaceBtns">${icoBtn('apGlobal','search','搜尋日記與生活紀錄')}${icoBtn('quick','plus','快速紀錄')}</div>`)}
     <div class="dySplit"><aside class="vwShelf">${menu()}</aside>${trail()}</div>
    </section>`;
  return {entries,read,range,visible,healthEnabled,sections,line}

@@ -833,7 +833,7 @@ layout(location=0) out vec4 o;
 uniform float uAlpha; uniform float uStudioShadow; uniform vec4 uTint; uniform float uBump;
 #ifdef SKIN
 uniform vec4 uGleam[2];
-uniform int uPart; uniform vec4 uCloth; uniform vec4 uThread; uniform vec4 uBlush; uniform vec4 uFur; /* 部位、腮紅、淋濕 */
+uniform int uPart; uniform vec4 uCloth; uniform vec4 uThread; uniform vec4 uBlush; uniform vec4 uFur; uniform vec4 uMark; /* 部位、腮紅、淋濕 */
 float el(vec2 p,vec2 c,vec2 r){vec2 q=(p-c)/r; float k=length(q); return (k-1.)*min(r.x,r.y);}
 float el3(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r)); return a*(a-1.)/b;}
 float sm(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
@@ -867,6 +867,12 @@ void main(){
   if(uPart==4){
     // The glint lives in the deformed surface. It shares the pupil's depth,
     // silhouette and bone, even for a wink seen from behind the cheek.
+    // Only the lip rim and brows share fur pigments. Preserve the eye,
+    // inner mouth and tongue colours across all four silhouettes.
+    if(uFur.y>0.){
+      if(distance(vC.rgb,vec3(.710,.851,.945))<.022)alb=toLin(uMark.a==1.?vec3(1.,.951,.823):uFur.yzw);
+      if(distance(vC.rgb,vec3(.231,.525,.698))<.018)alb=toLin(uMark.rgb*.76);
+    }
     vec4 lens=vB.x>0.?uGleam[0]:uGleam[1];
     float r=length(vB.xy-lens.xy);
     float aa=max(.00035,.5*fwidth(r));
@@ -880,11 +886,23 @@ void main(){
     vec3 q=vB-vec3(0.,1.23,0.); float aa=.55*(fwidth(q.x)+fwidth(q.y))+.0005;
     float p=sm(sm(el(q.xy,vec2(-.302,-.100),vec2(.192,.208)),el(q.xy,vec2(-.164,.018),vec2(.119,.163)),.045),el(q.xy,vec2(-.170,-.115),vec2(.105,.105)),.05);
     p=-sm(-p,length(q.xy-vec2(-.150,-.315))-.050,.035); /* 鼻子旁邊那道小凹口 */
-    float on=step(.0,q.z); alb=mix(alb,toLin(vec3(.352,.59,.757)),(1.-smoothstep(-aa,aa,p))*on);
+    float on=step(.0,q.z);
+    if(uPart==1&&uFur.y>0.){
+      alb=toLin(uFur.yzw);
+      if(uMark.a==1.){
+        // Shiba's cream urajiro follows the jaw, with paired tan brows.
+        float line=-.187-.064*exp(-pow(abs(abs(q.x)-.22)*9.,2.))+.024*cos(q.x*13.);
+        float mask=(1.-smoothstep(line-.016,line+.012,q.y))*smoothstep(-.22,.34,q.z);
+        float brow=1.-smoothstep(.064,.077,length((abs(q.xy-vec2(0.,.056))-vec2(.201,0.))*vec2(1.,1.69)));
+        alb=mix(alb,toLin(vec3(1.,.951,.823)),max(mask,brow*on));
+      }
+      alb=mix(alb,toLin(uMark.rgb),(1.-smoothstep(-aa,aa,p))*on*(uMark.a==1.?.54:.92));
+    }else alb=mix(alb,toLin(vec3(.352,.59,.757)),(1.-smoothstep(-aa,aa,p))*on);
     alb=mix(alb,vec3(1.),(1.-smoothstep(.0006,.0036+aa,abs(p)))*on*.13);
     vec2 bl=vec2(abs(q.x)-.305,q.y+.245); float bb=(1.-smoothstep(.0,.098,length(bl*vec2(1.,1.35))))*step(.0,q.z);
     alb=mix(alb,toLin(uBlush.rgb),bb*uBlush.a);
   } else if(uPart==2){ /* 身體：奶白肚皮、腳趾縫 */
+    if(uFur.y>0.)alb=toLin(uFur.yzw);
     int kind=int(vM.w*10.+.5);
     if(kind>=1&&kind<=4){
       bool hind=kind<=2;
@@ -897,6 +915,7 @@ void main(){
       float pad=min(heart,tips);
       float sole=smoothstep(.49,.76,b.z)*(1.-smoothstep(-fuzz,fuzz,pad));
       vec3 jelly=mix(vec3(.40,.65,.82),vec3(.60,.795,.916),smoothstep(-.035,.21,-pad));
+      if(uMark.a>0.)jelly=mix(vec3(.81,.50,.47),vec3(.998,.733,.705),smoothstep(-.035,.21,-pad));
       alb=mix(alb,toLin(jelly),sole);
       float curve=(hind?.267:.266)+.029*(1.-b.y);
       float groove=(1.-smoothstep(.001,.054+fuzz*.46,abs(u.x-curve)))*smoothstep(hind?.414:.57,hind?.73:.88,b.y);
@@ -910,6 +929,10 @@ void main(){
       alb=mix(alb,toLin(vec3(1.,.966,.895)),(1.-smoothstep(-aa,aa,e))*on); alb=mix(alb,vec3(1.),(1.-smoothstep(.0006,.0036+aa,abs(e)))*on*.25);
     }
 
+  } else if(uPart==5){
+    // Each accessory mesh stores blend weights, never a garment tint.
+    vec3 ear=uMark.a==0.?uMark.rgb:vC.r*uFur.yzw+vC.g*uMark.rgb+vC.b*vec3(1.,.718,.663);
+    alb=toLin(ear);
   } else if(uPart==3){ /* 獨立縫製的外衣。色版只作用於衣片，絕不套到角色皮膚。 */
       vec3 q=vB;
       float b=.55*(fwidth(q.x)+fwidth(q.y))+.0005;
@@ -1513,7 +1536,7 @@ const G = {
       if (!depth) {
         gl.uniform1f(u.uAlpha, x.alpha === undefined ? 1 : x.alpha); gl.uniform4fv(u.uTint, x.tint || G.noTint); gl.uniform1f(u.uBump, x.bump === undefined ? 1 : x.bump); gl.uniform1f(u.uGlowK, x.glow === undefined ? 1 : x.glow);
         if (sk && x.part===4) gl.uniform4fv(u.uGleam,m.gleam || BLUU.gleamBase);
-        if (sk) { gl.uniform1i(u.uPart, x.part || 0);gl.uniform4fv(u.uCloth,W.jacket?.fabric||G.noTint);gl.uniform4fv(u.uThread,W.jacket?.trim||G.noTint); gl.uniform4f(u.uSoft, bones.soft[0], bones.soft[1], bones.soft[2], x.soft === 0 ? 0 : bones.soft[3]); gl.uniform4fv(u.uBlush, bones.blush); gl.uniform4f(u.uFur, bones.wet || 0, 0, 0, 0); }
+        if (sk) { gl.uniform1i(u.uPart, x.part || 0);gl.uniform4fv(u.uCloth,W.jacket?.fabric||G.noTint);gl.uniform4fv(u.uThread,W.jacket?.trim||G.noTint); gl.uniform4f(u.uSoft, bones.soft[0], bones.soft[1], bones.soft[2], x.soft === 0 ? 0 : bones.soft[3]); gl.uniform4fv(u.uBlush, bones.blush); const fur=W.pelt;gl.uniform4f(u.uFur,bones.wet||0,fur?.coat[0]||0,fur?.coat[1]||0,fur?.coat[2]||0);gl.uniform4fv(u.uMark,fur?.mark||G.noTint); }
         else { gl.uniform4fv(u.uSection,!cam.obl&&x.stagePiece&&env.slice?env.slice:G.noTint); gl.uniform1f(u.uTexOn, x.mir && x.tex ? 2 : x.tex ? 1 : 0); if (x.mir) gl.uniform2f(u.uMir, 1 / G.w, 1 / G.h); if (x.tex) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, x.tex.t || x.tex); } }
       }
       const two = !!x.two; if (two === cull) { cull = !two; cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); }
@@ -4379,7 +4402,9 @@ const W = {
     if(booth&&W.exhibit.current?.garment){
      BluuTailor.draw(L);
     }else if(!booth||!W.exhibit.objectOnly){
-    W.drawProps(L); const al = W.bones ? .30 : undefined; if(window.BluuTailor)BluuTailor.draw(L,al); L.push({ m: S.mb, part: 2, alpha: al, order: 1 }, { m: S.mh, part: 1, alpha: al, order: 2 }, { m: S.me, alpha: al, order: 3 }, { m: W.face, part: 4, cast: 0, bump: 0, alpha: al, order: 4 }); if (W.cape) W.cape.draw(L); if (W.bones) W.drawBones(L);
+    W.drawProps(L); const al = W.bones ? .30 : undefined; if(window.BluuTailor)BluuTailor.draw(L,al); L.push({ m: S.mb, part: 2, alpha: al, order: 1 }, { m: S.mh, part: 1, alpha: al, order: 2 });
+    if(W.pelt&&window.BluuFleece)BluuFleece.draw(L,al);else L.push({m:S.me,alpha:al,order:3});
+    L.push({m:W.face,part:4,cast:0,bump:0,alpha:al,order:4}); if (W.cape) W.cape.draw(L); if (W.bones) W.drawBones(L);
     }
     if (!booth && home && !W.lowP && !W.dreamStage?.active()) for (const mr of [HOME.mirror, HOME.gmirror]) if (mr && Math.abs(mr.c[0] - f[0]) < 3.4 + W.dist * .2 && W.view.eye[2] > mr.c[2]) { e.mirC = lin(e.mid.map(v => v)); e.mirC = e.mid; G.vp = M.mul(W.view.P, W.view.V); G.reflect(L.filter(x => !x.w || (x.w[14] + x.m.bc[2] > mr.c[2] + .05 && !x.mir && !x.top)), W.view, Object.assign({}, e, { fade: 0 }), A.rig, mr); }
     window.BluuTouch?.draw(L,W.ddt||0);
@@ -4509,6 +4534,7 @@ const Brain = window.Brain = {
       const options=Brain.chosenIdle.filter(id=>CLIPS[id]?.cat==='待機'&&!CLIPS[id].act&&CLIPS[id].n!==Brain.label);
       if(options.length){const c=CLIPS[pick(options)];Brain.start(1,c.n,B.idle(c.id));return}
     }
+    if(window.BluuPal?.idle())return;
     if(Math.random()<.36){
       const group=Object.values(CLIPS).filter(c=>c.code&&c.base===P&&(!Brain.calm||!c.animated));
       if(group.length){const c=pick(group);Brain.start(1,c.n,B.idle(c.id));return}

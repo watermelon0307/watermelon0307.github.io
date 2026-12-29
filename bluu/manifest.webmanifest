@@ -2,13 +2,13 @@
   "id": "./",
   "name": "Bluu.",
   "short_name": "Bluu.",
-  "description": "生活大小事，交給布嚕。",
+  "description": "讓生活中的每一件小事，都變得簡單一點。",
   "lang": "zh-Hant-TW",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#F6F9FC",
-  "theme_color": "#F6F9FC",
+  "background_color": "#F4F8FC",
+  "theme_color": "#F4F8FC",
   "icons": [
     {
       "src": "img/launcher-192.png",
@@ -24,8 +24,8 @@
   ],
   "shortcuts": [
     {
-      "name": "生活應用",
-      "url": "./index.html#apps"
+      "name": "生活",
+      "url": "./index.html#apps-tools"
     },
     {
       "name": "小廚房",
@@ -36,7 +36,7 @@
       "url": "./index.html#health"
     },
     {
-      "name": "生活庫",
+      "name": "日記",
       "url": "./index.html#library"
     }
   ]

@@ -302,7 +302,12 @@ const BluuHelp=window.BluuHelp=(()=>{
     if(BluuSpace.privateView())return say('智慧廚房','已隱藏庫存及收藏',[['瀏覽食譜','go:kitchen:recipes']]);
     if(/不要|排除|忌|不能|避免|過敏|不含|不吃|無麩|素食/.test(query))
       return say('先核對限制','請設定過敏原，再篩選食譜',[['過敏原設定','diet'],['食譜篩選','go:kitchen:recipes']]);
-    const {rows,filters}=BluuKitchen.suggest(query);
+    const byStock=/(冰箱|庫存|手邊|現有食材)/.test(query);
+    const stock=byStock?fridgeIndex().fresh:[];
+    if(byStock&&!stock.length)return say('冰箱與食譜','尚無可配對的庫存',[['查看庫存','go:kitchen:fridge'],['挑食材','kPreview'],['瀏覽食譜','go:kitchen:recipes']]);
+    const matchSet=BluuKitchen.suggest(query),filters=matchSet.filters;
+    const rows=byStock?matchSet.rows.filter(x=>x.found.size):matchSet.rows;
+    if(byStock)filters.unshift('依庫存');
     const last=Ask.log.slice(-3).reverse().find(x=>x.extra?.recipeEnd!==undefined)?.extra;
     const match=filters.join('、'),start=last?.recipeQuery===match&&last.recipeEnd<rows.length?last.recipeEnd:0;
     const list=rows.slice(start,start+3);
@@ -312,10 +317,11 @@ const BluuHelp=window.BluuHelp=(()=>{
     }));
     const title=match&&match.length<=20?match:'冰箱與收藏';
     const choices=rows.length>3&&!filters.length?[['換一批','say:今天吃什麼']]:[];
+    if(byStock)choices.push(['查看庫存','go:kitchen:fridge']);
     choices.push(['挑食材','kPreview'],['飲食需求','diet']);
     if(A.allowed('table'))choices.push(['看餐單','pNow']);
     return say(title,items.length?'請再核對效期、調味和過敏原':'未找到符合這些條件的食譜',
-        choices,{items,recipeEnd:start+items.length,recipeQuery:match},'h_report')
+        choices,{items,stats:byStock?[['庫存',K.uniq(stock.map(x=>x.n)).slice(0,3).join('、')]]:[],recipeEnd:start+items.length,recipeQuery:match},'h_report')
  }
  const draft=(kind,title,line,values,action='編輯草稿')=>say(title,line,[],{edit:kind,payload:values,editLabel:action});
  function intent(q){
@@ -341,7 +347,8 @@ const BluuHelp=window.BluuHelp=(()=>{
        return say('生活記憶',x?x.d+' '+x.t:'目前沒有找到紀錄',[...(x?[[x.n.slice(0,15),x.cmd]]:[]),['搜尋更多','lifeMemory'],['居家清潔','go:routine:linen']],{payload:{key}})
     }
     if(/(?:我|想|要|準備|安排).*(出國|出遊|旅行)|^出國$/.test(s)&&!A.hidden(2)){
-      return say('旅行準備','行程、行李和家務一起整理',[['AI 安排行程','trAskAI'],['旅行手帳','go:travel'],['行李與待辦','lifeDraft:0'],['生活交接','lifeList:handoff']])
+      const steps=[['tripAI','AI 安排行程','trAskAI'],['travel','旅行手帳','go:travel'],['projects','行李與待辦','lifeDraft:0'],['handoff','生活交接','lifeList:handoff']].filter(([k])=>A.allowed(k)).map(([,n,a])=>[n,a]);
+      return say('旅行準備',steps.length?'行程、行李和家務一起整理':'先啟用旅行工具',steps.length?steps:[['管理應用','dsManage']]);
     }
     if(/(?:接續|繼續|上次的|上次做到|恢復|接著)/.test(s)&&/料理|做菜|課程|運動|閱讀|手帳|護理|保養|進度/.test(s)){
        const k=/料理|做菜/.test(s)?'cook':/運動|課程/.test(s)?'move':'',item=k&&BluuResume.get(k);
@@ -353,10 +360,11 @@ const BluuHelp=window.BluuHelp=(()=>{
        return say('白話整理','擷取日期、重點和待辦',[['貼上或讀取文字','lifePlain'],['讀取文件','lifeScan'],['收件箱','lifeList:inbox']]);
     if(/收藏.*(圖|相片|照片|影片|網址|餐廳|文章)|稍後收藏/.test(s))
        return say('稍後收藏','選擇內容並核對分類',[['新增收藏','lifeSave:later'],['收進手帳','lifeSave:inbox'],['我的收藏','go:journal:keep']]);
-    const dinner=/(?:吃|煮)(?:點|些|一點)?(?:什麼|啥)|(?:冰箱|想用|可以用|家裡有).*(?:推薦|料理|做什麼|能做|食譜)|(?:推薦|找).*食譜|(?:食材|分鐘?).{0,16}(?:料理|食譜)/.test(s);
+    const dinner=/(?:吃|煮)(?:點|些|一點)?(?:什麼|啥)|(?:冰箱|想用|可以用|家裡有).*(?:推薦|料理|做什麼|能做|食譜|能吃|可以?吃|還有什麼|能煮)|(?:推薦|找).*食譜|(?:食材|分鐘?).{0,16}(?:料理|食譜)/.test(s);
     if(dinner&&!/藥|不舒服|受傷|生病|感冒|疼痛|頭痛|診斷|醫師|治療|看診/.test(s))return menu(s);
+    if(/^(?:我|現在|有|還有|只有|空閒|只剩|剩下|還剩)*一刻鐘(?:時間)?$/.test(s))return intent('我只有15分鐘');
     if((m=s.match(/(?:只有|我有|現在有|剩下|空檔|有空|空閒|還有|休息)(\d{1,3})分/))&&+m[1]>0){
-       const n=+m[1];return say('空閒推薦',n+' 分鐘也可以放空',[...freeList(n),['調整時間','lifeFree:'+n]])
+       const n=+m[1];if(!A.allowed('free'))return say('空閒推薦','這個工具已停用',[['管理應用','dsManage']]);return say('空閒推薦',n+' 分鐘也可以放空',[...freeList(n),['調整時間','lifeFree:'+n]])
     }
     if(/(搬家|入學).*(清單|準備|任務)|準備(搬家|入學)/.test(s))
       return say('生活任務','先建立可以修改的步驟',[['編輯清單',/搬家/.test(s)?'lifeDraft:1':'lifeDraft:2']]);
@@ -462,16 +470,16 @@ const BluuHelp=window.BluuHelp=(()=>{
     Ask.clearPrivate();Ask.log.length=0;Sheet.closeAll();UI.render()
  });
  const rules=[
-   ['meals','餐單缺食材','kMissing','查看缺項',()=>!A.hidden(3)&&window.BluuKitchen?.missing().list.length],
-   ['due','食材即將到期','kPreview','用冰箱找食譜',()=>!A.hidden(3)&&soonItems().length],
-   ['resume','料理或課程未完成','lifeResume','繼續上次',()=>!A.hidden(3)&&BluuResume.get('cook')||!A.hidden(5)&&BluuResume.get('move')],
-   ['evening','晚上 9 點後','go:sleep','晚安時間',()=>!A.hidden(1)&&new Date().getHours()>=21],
-   ['morning','清晨 5 至 9 點','go:health:sleep','昨晚睡得如何',()=>!A.hidden(1)&&!Health.hidden('sleep')&&new Date().getHours()>=5&&new Date().getHours()<10],
-   ['free','午休 12 至 13 點','lifeFree','空閒推薦',()=>[12,13].includes(new Date().getHours())]
+   ['meals','餐單缺食材','kMissing','查看缺項',()=>A.allowed('table')&&A.allowed('pantry')&&window.BluuKitchen?.missing().list.length],
+   ['due','食材即將到期','kPreview','用冰箱找食譜',()=>A.allowed('pantry')&&A.allowed('recipes')&&soonItems().length],
+   ['resume','料理或課程未完成','lifeResume','繼續上次',()=>A.allowed('resume')&&(A.allowed('recipes')&&BluuResume.get('cook')||A.allowed('move')&&BluuResume.get('move'))],
+   ['evening','晚上 9 點後','go:sleep','晚安時間',()=>A.allowed('rest')&&new Date().getHours()>=21],
+   ['morning','清晨 5 至 9 點','go:health:sleep','昨晚睡得如何',()=>A.allowed('h_sleep')&&!Health.hidden('sleep')&&new Date().getHours()>=5&&new Date().getHours()<10],
+   ['free','午休 12 至 13 點','lifeFree','空閒推薦',()=>A.allowed('free')&&[12,13].includes(new Date().getHours())]
  ];
  const tips=()=>{
    const pref=DB.pref('helpHints',[]);
-   if(!pref?.length||BluuSpace.privateView())return '';
+   if(!pref?.length||BluuSpace.privateView()||!A.allowed('flows'))return '';
    return rules.filter(([id,,,,ok])=>pref.includes(id)&&ok()).map(([id,n,act,label])=>chip(act,label,false))
  };
  ACTS.flowRules=()=>form('生活建議',()=>h`

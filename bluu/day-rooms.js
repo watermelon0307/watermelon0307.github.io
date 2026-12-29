@@ -35,7 +35,7 @@ const BluuRooms=window.BluuRooms=(()=>{
    stores:[['收納架','東西在哪裡','learn_tidy'],['用品櫃','家庭庫存','learn_cards'],['家電箱','家電保固','learn_mark']],
    mail:[['包裹架','物流進度','learn_tidy'],['郵筒','旅行明信片','trip_camera'],['服務鈴','退換貨','learn_mark']],
    trip:[['行李箱','我的旅行','trip_field'],['地球儀','安排行程','trip_atlas'],['站牌','翻譯','learn_cards']],
-   memo:[['畫具','色彩日記','learn_pencil'],['相機','布嚕相冊','trip_camera'],['剪貼簿','生活庫','learn_mark']],
+   memo:[['畫具','色彩日記','learn_pencil'],['相機','布嚕相冊','trip_camera'],['剪貼簿','日記','learn_mark']],
    gallery:[['玻璃櫃','布嚕圖鑑','toy_bear'],['收藏冊','稍後收藏','learn_cards'],['紀念瓶','旅行願望','trip_autumn']],
    boutique:[['展示架','試穿造型','style_cap'],['禮物盒','布嚕收藏','sig_wave'],['提袋','購物清單','learn_tidy']]
  };

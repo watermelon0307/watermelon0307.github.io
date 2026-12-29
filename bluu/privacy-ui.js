@@ -199,6 +199,8 @@ const Backup={
      if(!v.x&&(table==='lifeEntry'||table==='lifeEvent')&&!window.BluuDay?.valid(table,id,item))throw Error('format');
      const storage=window.BluuHome?.tableName?.(table);
      if(!v.x&&storage&&(id!==item?.id||!window.BluuHome.valid(storage,item)))throw Error('format');
+     if(!v.x&&table==='lifeTemplate'&&(id!==item?.id||!window.BluuLists?.valid(item)))throw Error('format');
+     if(!v.x&&table==='lifeLabel'&&(id!==item?.id||!window.BluuLabel?.valid(item)))throw Error('format');
      if(!v.x&&table==='dailyPlan'&&!window.BluuDaily?.validPlan(id,item))throw Error('format');
      if(!v.x&&table==='skinPlan'&&!window.BluuSkin?.plans?.valid?.(id,item))throw Error('format');
      if(!v.x&&table==='journey'&&(id!==item?.id||!window.BluuJournal?.valid?.(item)))throw Error('format');

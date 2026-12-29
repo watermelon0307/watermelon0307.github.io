@@ -192,7 +192,8 @@ const BluuHomeUI=window.BluuHomeUI=(()=>{
    const p=summary('room');
    if(!p.rooms.length)return K.empty('hmRoom','讓布嚕畫出你的房間','登記物品和位置，建立收納地圖','hmNew:item','新增物品');
    return h`${K.label('目前房間',h`<select class="in" data-c="hmRoomFilter">${K.opts(p.rooms,p.room)}</select>`)}
-    <p class="hmCaption">點家具查看物品，編號對應清單</p>
+    <div class="leTagRoom"><p class="hmCaption">點家具查看物品</p>
+     ${BluuLabel.permit('room')?btn('leTagRoom','房間標籤','s sm','hmTag'):''}</div>
     <div class="hmPlaces">${p.slice.map((u,i)=>h`<button data-a="hmPlace:${u.id}" aria-pressed="${p.focus===u}"><b>${i+1}</b><span>${u.n}<small>${u.items.length} 件 · ${u.boxes.length} 箱</small></span></button>`)}</div>
     ${paginate(p)}
     ${p.focus?h`${head2(p.focus.n,'hmNewFor','加入這裡')}<section class="hmStack">

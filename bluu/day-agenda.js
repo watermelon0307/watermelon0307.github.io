@@ -239,6 +239,7 @@ const BluuAgenda=window.BluuAgenda=(()=>{
      caption:(x,d=today())=>words([x.repeat==='once'?dayName(x.d):D.recurrence[x.repeat],x.time,x.who,x.steps.length?completedSteps(x,d||today()).length+' / '+x.steps.length:'']),
      content:(x,d)=>steps(x,d),
      actions:(x,d)=>h`${k==='outdoor'&&A.allowed('agenda')&&D.get(x.source)?.kind==='agenda'?jump('dyView:'+x.source+':'+x.d,'cal','查看原本日程'):k==='chores'&&A.allowed('handoff')?jump('agHandoff:'+x.id,'stampMail','加入交接手冊'):''}
+       ${x.steps.length&&enabled('templates')&&!S.privateView()?jump('ltKeep:'+x.id,'star','存為範本','只保留名稱與步驟'):''}
        ${k==='lists'&&A.allowed('chizu')&&BluuChizu.hosted?jump('czSendDay:'+x.id+':'+d,'cal','交給芝芝','先核對待辦草稿'):''}`,
      foot:(x,d)=>tick(x,d,props.finish||'完成待辦'),completedLabel:props.completedLabel||'已完成'
    })
@@ -310,12 +311,14 @@ const BluuAgenda=window.BluuAgenda=(()=>{
        return D.limited(k,rows,chunk=>h`<div class="agTasks">${chunk.map((x,i)=>h`
          ${i===0||group(chunk[i-1])!==group(x)?h`<h3 data-cat="${group(x)}">${slots[group(x)]}<small>${numbers[group(x)]}</small></h3>`:''}${row(x)}`)}</div>`)
     };
-    const templates=h`<section class="agSeeds"><h3>從範本開始</h3>${examples[k].map(([name,...steps],i)=>jump('agExample:'+k+':'+i,['check','star','layers'][i],name,steps.join('、')))}</section>`;
+    const mine=has&&BluuLists.forKind(k).length>0;
+    const templates=h`<section class="agSeeds">${mine?'':BluuLists.header(k)}${examples[k].map(([name,...steps],i)=>jump('agExample:'+k+':'+i,['check','star','layers'][i],name,steps.join('、')))}</section>`;
     return D.shell(k,h`<div class="dySplit agWorkList"><div class="agToolsSide">
        <section class="dyHero">${A.art(app(k))}<div><small>${has?'截至今天':day.slice(5).replace('-',' / ')}</small><strong>${has?total+' 項待辦':k==='lists'?'先記一件事':k==='chores'?'從哪裡整理？':'要帶些什麼？'}</strong>
         ${btn('dyNew:'+k,'新增'+title(k),'sm','plus')}</div></section>
        <div class="agRelated">${extra.actions||''}</div>
-       ${has?h`<details class="dyFold"><summary>常用範本</summary>${templates}</details>`:''}</div>
+       ${mine?h`<section class="agSeeds">${BluuLists.header(k,'我的範本')}</section>`:''}
+       ${has?h`<details class="dyFold"><summary>${mine?'內建範本':'常用範本'}</summary>${templates}</details>`:''}</div>
        <section class="agMine">${has?h`${D.filter(k,[['','進行中'],['now','待處理'],['soon','接下來'],['done','已完成'],['all','全部']],true,'搜尋名稱、地點或步驟')}
        ${D.list(k,show)}`:templates}</section></div>`,{en:extra.en||'TASKS',nav:extra.nav||tools,add:has?undefined:false})
  }
@@ -336,23 +339,25 @@ const BluuAgenda=window.BluuAgenda=(()=>{
     valid:x=>basicStrings(x,['category','who']),caption:x=>words([x.category,dayName(x.d),x.who,done(x)?'已結束':'']),
     details:x=>[['聯絡人',x.who]],actions:x=>btn('agNote:'+x.id,'補充進度','s wide','edit'),foot:(x,d)=>tick(x,d,'結束等待')
  });
- function addNote(id){
+ function addNote(id,preset,onSave){
    const x=D.get(id);if(!x||!enabled(x.kind))return;
    const release=x.kind==='progress'||x.kind==='study',waiting=x.kind==='waiting';
+   const where=typeof preset==='string'&&preset?D.text(preset):x.where;
    form(release?'儲存進度':'補充紀錄',()=>h`${group(input('d','日期',today(),'date',{req:true,max:today()}),input('time','時間',nowHM(),'time',{req:true}))}
-      ${release?input('where','上次停在',x.where,'text',{ph:'例如　第 32 頁'}):''}
+      ${release?input('where','上次停在',where,'text',{ph:'例如　第 32 頁'}):''}
       ${release?input('next','下一步',x.next):''}
       ${waiting?input('nextDay','下次追蹤',x.d,'date',{req:true}):''}
       ${area('note','這次的紀錄','','選填',900,3)}`,v=>{
       assert(T.date(v.d)&&v.d<=today()&&T.time(v.time),'請確認時間');
+      assert(D.get(id)===x&&enabled(x.kind)&&(!onSave||D.enabled('ask')&&!BluuSpace.privateView()),'進度已變動，請重新核對');
       const changes=release?{where:text(v.where),next:text(v.next)}:waiting?{d:v.nextDay}:{};
       const label=release?'更新進度':waiting?'更新等待狀況':'已記錄';
       const note=words([release&&text(v.where),release&&v.next&&'接著 '+text(v.next),D.clip(v.note,900)],'\n');
       D.record(x,changes,{event:D.event(x,'note',label,{d:v.d,time:v.time,note}),title:label});
-      K.update()
+      onSave?.();K.update()
     },{protected:true})
  }
- ACTS.agNote=addNote;
+ ACTS.agNote=id=>addNote(id);
  D.define('last',{title:'上次紀錄',name:'做了什麼？',time:true,example:'換床單、剪頭髮',initial:()=>({time:nowHM()}),
    read:v=>{assert(v.d<=today(),'請選擇今天或之前的日期');return {}},
    caption:x=>words([x.d,x.time]),foot:x=>btn('agNote:'+x.id,'再記一次','wide','plus')
@@ -398,7 +403,7 @@ const BluuAgenda=window.BluuAgenda=(()=>{
    })
  }
  ACTS.agClass=()=>{D.state('agenda').filter='課表';UI.go('days','agenda')};
- return {date,set,dates,monthStep,dayRows,overlap,taskList,completedSteps,stepData,steps,ensureURL,basicStrings,checkCodes,tools,tick,mark,lastList}
+ return {addNote,date,set,dates,monthStep,dayRows,overlap,taskList,completedSteps,stepData,steps,ensureURL,basicStrings,checkCodes,tools,tick,mark,lastList}
 })();
 
 /* A seven-day view backed by the same local calendar. Appointments lacking
@@ -488,6 +493,7 @@ const BluuWeek=window.BluuWeek=(()=>{
       ${summary(a,o.day)}
       <div class="wkActions">${btn('wkGaps:'+o.from+':7','找空檔','s sm','time')}
         ${D.enabled('ask')?btn('daPlan','批次安排','s sm','layers'):''}
+        ${canPlan()&&[monday(),T.shift(monday(),7)].includes(o.from)?btn('wkLife:'+o.from,'安排生活','s sm','cal'):''}
       </div>
       ${head2(label(o.day),'daSchedule:'+o.day,'看日曆')}
       ${first.length?first.map(x=>jump('dyView:'+x.id+':'+o.day,D.app(x.kind).icon,x.n,D.words([x.time?x.time+(x.end?' – '+x.end:''):'全天',D.title(x.kind),D.done(x,o.day)&&'已完成']))):quiet('這天還沒有安排')}
@@ -564,5 +570,126 @@ const BluuWeek=window.BluuWeek=(()=>{
      ${select('len','至少需要',lengths,String(duration))}
      ${quiet('只查生活日曆，不含外部行程') }`,drawGaps,{protected:true,button:'查找時段'})
  };
- return {days,query,openings,enabled}
+ // A proposal lives in this sheet alone. We never move an appointment,
+ // check off a chore, or pass titles/locations to an online service.
+ const spans=(d,rows=D.onDay(d))=>{
+    let free=openings(d,{from:'08:00',to:'21:00',min:15}).map(a=>[T.minutes(a.time),T.minutes(a.end)]);
+    // Reserve 15 minutes for items with only a start and for timed tasks.
+    for(const x of rows)if(T.time(x.time)&&(!x.end||x.kind!=='agenda')){
+       const at=T.minutes(x.time);
+       free=minus(free,at,at+15)
+    }
+    return free
+ };
+ function minus(free,a,b){
+    return free.flatMap(([lo,hi])=>hi<=a||lo>=b?[[lo,hi]]:[[lo,a],[b,hi]].filter(([l,h])=>h-l>=15))
+ }
+ function proposal(from){
+    const all=days(from),items=[],slots=[];
+    for(const cell of all){
+       const {d,all:rows,pending}=cell;
+       const first=items.length;
+       let free=spans(d,rows);
+       for(const [a,b]of free)slots.push({d,time:T.hm(a),end:T.hm(b)});
+       const scheduled=new Set(rows.filter(x=>x.kind==='agenda').map(x=>x.n));
+       const offer=(n,target,duration,source)=>{
+          if(scheduled.has(n))return;
+          let dist=Infinity,minute;
+          for(const [lo,hi]of free){
+             const earliest=Math.ceil(lo/5)*5;
+             if(hi-earliest<duration)continue;
+             const a=clamp(target,earliest,Math.floor((hi-duration)/5)*5);
+             if(Math.abs(a-target)<dist){dist=Math.abs(a-target);minute=a}
+          }
+          if(minute==null)return;
+          free=minus(free,minute,minute+duration);
+          items.push({d,n,time:T.hm(minute),end:T.hm(minute+duration),source})
+       };
+       const open=x=>!x.time&&!scheduled.has('留給・'+D.text(x.n,70))&&!scheduled.has(x.n);
+       const task=pending.find(x=>x.kind==='chores'&&open(x))||pending.find(x=>x.kind==='lists'&&open(x));
+       if(task)offer('留給・'+D.text(task.n,70),task.kind==='chores'?1080:600,30,task);
+       if(!rows.some(x=>x.kind==='agenda'&&/休息|小憩|放空|留白/.test(x.n)))offer('休息一下',900,15);
+       cell.ideas=items.slice(first).map((x,j)=>({...x,index:j+first})).sort((a,b)=>a.time.localeCompare(b.time))
+    }
+    return {from,days:all.filter(x=>x.d>=today()),items,slots}
+ }
+ const canPlan=()=>enabled()&&D.enabled('ask');
+ const planState=()=>{const o=Sheet.top();return o?.weekPlan&&canPlan()?o:null};
+ ACTS.wkOnline=()=>{
+    const o=planState();if(!o||!BluuHelp.ready())return;
+    const allowed=o.weekPlan.slots.slice(0,28);
+    if(!allowed.length)return toast('暫時沒有空檔');
+    const text='請從下列空檔挑選，每項 15 分鐘。\n'+allowed.map(s=>s.d+' '+s.time+'–'+s.end).join('\n')+'\n我想安排：';
+    BluuButler.planWithAI(text,{allowed,duration:15})
+ };
+ function choices(entry){
+    const {d,all,ideas}=entry;
+    const titles=all.filter(x=>x.time&&x.kind==='agenda');
+    const note=titles.slice(0,2).map(x=>x.time+' '+D.text(x.n,16)).join('、');
+    return h`<section>
+      <header><b>${label(d)}</b><span>${all.length?'原有 '+all.length+' 項':'尚無安排'}</span></header>
+      ${note?h`<small>${note}${titles.length>2?'…':''}</small>`:''}
+      ${!ideas.length?h`<small>沒有新增建議</small>`:ideas.map(({n,time,end,index:i,source})=>h`<div class="leSlot">
+        <label><input type="checkbox" name="slot" value="${i}">
+          <span><strong>${n}</strong><small>${time} – ${end} · ${source?D.title(source.kind):'休息'}</small></span>
+          ${ic('edit')}</label>
+        <div class="leSlotEdit" hidden>${input('n'+i,'日程名稱',n,'text',{maxlength:76})}
+        ${group(input('a'+i,'開始時間',time,'time'),input('b'+i,'結束時間',end,'time'))}</div>
+      </div>`)}
+    </section>`
+ }
+ function commitPlan(plan,v,f){
+    const checked=new Set(new FormData(f).getAll('slot')),changes=[];
+    D.assert(canPlan(),'請先啟用日曆與摘要');
+    D.assert(checked.size,'先勾選想加入的時段');
+    for(const [i,pick]of plan.items.entries()){
+       if(!checked.has(String(i)))continue;
+       const {d,source}=pick,n=D.text(v['n'+i],76),time=v['a'+i],end=v['b'+i];
+       D.assert(n&&T.time(time)&&T.time(end)&&end>time,'請核對名稱與時間');
+       const rows=D.onDay(d);
+       if(source)D.assert(rows.includes(source)&&!D.done(source,d)&&D.enabled(source.kind),'待辦已變更，請重新安排');
+       D.assert(!rows.some(x=>x.kind==='agenda'&&x.n===n)&&!changes.some(([,x])=>x.d===d&&x.n===n),'同日已有這項日程');
+       const a=T.minutes(time),b=T.minutes(end);
+       D.assert(spans(d,rows).some(([lo,hi])=>lo<=a&&hi>=b)&&
+          !changes.some(([,x])=>x.d===d&&time<x.end&&end>x.time),'請選擇白天的空檔，避免重疊');
+       const id=uid('dl'),now=Date.now();
+       const x={id,kind:'agenda',n,d,time,end,category:'日程',place:'',bring:'',note:'',photo:'',
+          repeat:'once',until:'',remind:false,created:now,updated:now};
+       D.assert(!D.get(id)&&!changes.some(([,x])=>x.id===id)&&D.valid('lifeEntry',id,x));
+       changes.push(['lifeEntry/'+id,x])
+    }
+    D.assert(changes.length===checked.size,'請重新選擇時段');
+    D.assert(DB.commit(changes,{title:'一週安排',toast:'已加入 '+changes.length+' 項'}),'空間不足，尚未儲存');
+    Sheet.closeAll(true);BluuAgenda.set(changes[0][1].d);UI.go('days','agenda')
+ }
+ ACTS.wkLife=from=>{
+    if(!canPlan()||!safeDate(from)||![monday(),T.shift(monday(),7)].includes(from))return toast('請重新查詢本週或下週');
+    const plan=proposal(from);
+    if(!plan.items.length)return ACTS.wkView(from);
+    const tip=plan.days.some(y=>y.all.some(x=>x.time&&!x.end));
+    const weekName=from===monday()?'本週':'下週';
+    return form(weekName+'生活安排',()=>h`
+     <div class="lePlan"><div class="lePlanTop">
+       ${img('dy_today')}<div><strong>${mdOf(plan.days[0].d)} – ${mdOf(plan.days.at(-1).d)}</strong>
+       <small>勾選即可改名、調整時間</small></div>
+     </div>
+     ${quiet('建議時段 08:00 至 21:00')}
+     ${tip?quiet('只有開始時間的項目先留 15 分鐘'):''}
+     ${plan.days.map(choices)}
+     ${quiet('只新增日程，原待辦保持不變','lock')}
+     ${BluuHelp.ready()?btn('wkOnline','用空檔向 AI 提案','s sm wide','spark'):''}</div>`,
+     (v,f)=>commitPlan(plan,v,f),{protected:true,button:'加入日曆',after:(f,o)=>{
+        if(o.weekPlan)return;
+        o.weekPlan=plan;
+        f.addEventListener('change',e=>{
+           if(e.target.name!=='slot')return;
+           const editor=e.target.closest('.leSlot').querySelector('.leSlotEdit');
+           editor.hidden=!e.target.checked;
+           const n=f.querySelectorAll('[name=slot]:checked').length;
+           const save=$('#modal footer button[data-a="sub:'+o.id+'"]');
+           if(save)save.innerHTML=val(h`${ic('check')}${n?'加入 '+n+' 項':'加入日曆'}`)
+        })
+     }})
+ };
+ return {days,query,openings,enabled,proposal}
 })();

@@ -86,7 +86,7 @@ const BluuRecords=window.BluuRecords=(()=>{
    const {start,end,days,kind}=range(),single=start===end;
    displayed=viewKey();
    return h`<div class="recordWrap">
-     <div class="rowHead heading"><div><small class="over">BLUU JOURNAL</small><h1>健康時間軸</h1></div>
+     <div class="rowHead heading"><div>${BluuDesk.badge('diary')}<small class="over">BLUU JOURNAL</small><h1>健康時間軸</h1></div>
        <div class="spaceBtns noPrint">${icoBtn('bookScope','tune','日期、分類與匯出')}${icoBtn('quick','plus','快速紀錄')}</div></div>
      ${Vault.banner()}
      <div class="recordSwitch noPrint">${[['','時間軸'],['go:journal','生活手帳'],['rpFromLog','健康報告']].map(([cmd,n])=>cmd?h`<button data-a="${cmd}">${n}</button>`:h`<span aria-current="page">${n}</span>`)}</div>

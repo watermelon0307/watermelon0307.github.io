@@ -522,7 +522,7 @@ const BluuHousehold=window.BluuHousehold=(()=>{
    const when=nextDate(x);
    return words([x.species,x.place,when?words([x.care||'照護',dayName(when)],' '):'',x.warranty?'保固 '+x.warranty:''])
  };
- ACTS.dhRecord=(id,on)=>{
+ ACTS.dhRecord=(id,on,mode)=>{
    const x=get(id);if(!x||!enabled(x.kind)||!careActions[x.kind])return;
    const d=T.date(on)&&on<=today()&&due(x,on)?on:today();
    // A care note and completion of a scheduled chore are separate decisions.
@@ -533,18 +533,26 @@ const BluuHousehold=window.BluuHousehold=(()=>{
       return t<=date&&due(x,t)&&!logFor(x,t)?t:''
    };
    const choices=uniq([x.care,...careActions[x.kind]].filter(Boolean));
+   const album=x.kind==='plants'&&enabled('gardenAlbum')&&!BluuSpace.privateView();
+   const photoFirst=album&&mode==='photo';
    form(x.n,()=>h`${group(input('d','日期',d,'date',{max:today(),req:true}),input('time','時間',nowHM(),'time',{req:true}))}
-      ${select('action','做了什麼',choices,x.care)}
+      ${select('action','做了什麼',choices,photoFirst?'觀察':x.care)}
       ${input('who','負責人',x.who)}
       ${area('note','紀錄','','選填',1500,3)}
-      ${x.active?check('finish','同時完成日曆事項'):''}`,v=>{
+      ${album?K.pick('ph','成長照片'+(photoFirst?'':'（選填）')):''}
+      ${x.active?check('finish','同時完成日曆事項'):''}`,async(v,f,o)=>{
        assert(T.date(v.d)&&T.time(v.time)&&v.d+'T'+v.time<=today()+'T'+nowHM(),'請確認日期和時間');
        assert(choices.includes(v.action)&&enabled(x.kind));
+       if(photoFirst)assert(f.elements.ph.files[0],'請加入成長照片');
+       const photo=album?await K.upload(f,o):'';
+       if(o.closed||Sheet.top()!==o)return;
+       assert(get(id)===x&&enabled(x.kind)&&(!photo||enabled('gardenAlbum')&&!BluuSpace.privateView()),'資料已變更，請重新開啟');
        const match=target(v.d,v.action);
        assert(!v.finish||match&&match===v.finish,'日曆已變更，請重新核對');
        const ev=D.event(x,'care',v.action,{d:v.d,time:v.time,on:v.finish?match:'',note:words([text(v.who),D.clip(v.note,1500)],'\n')});
+       if(photo)ev.photo=photo;
        D.record(x,{}, {event:ev,title:'新增'+D.title(x.kind)+'紀錄',toast:'已記下'});
-       Sheet.close();D.update()
+       Sheet.close();if(Sheet.top()?.plantPicker)Sheet.close();D.update()
    },{button:'儲存紀錄',protected:true,after(f,o){
        o.keepDraft=true;
        const e=f.elements,c=e.finish;
@@ -594,11 +602,11 @@ const BluuHousehold=window.BluuHousehold=(()=>{
        valid:x=>strings(x,['species','place','info','who','care'])&&typeof x.active==='boolean'&&(!unit||(!x.warranty||T.date(x.warranty))&&(!x.purchase||T.date(x.purchase))),
        details:x=>[[thing,x.species],['地點',x.place],['負責人',x.who],[garden?'日照環境':unit?'維修聯絡':'動物醫院',x.info],[activity,x.care],['購買日期',x.purchase],['保固',x.warranty&&words([x.warranty,H.dueLabel(x.warranty)])]],
        showDate:x=>x.active,caption:careLine,
-       art:x=>{const fallback=careArt(k,x);return fallback?img('dy_'+fallback):A.art(app(k))},
-       actions:x=>h`${unit&&!BluuSpace.privateView()&&enabled('h_environment')?jump('scSensor:'+x.id,'leaf','這個房間的溫濕度'):''}${handoff(x)}${unit?go('waiting','dhRepair:'+x.id,'time','追蹤維修'):''}`,
+       art:x=>{const fallback=garden&&window.BluuPlants?.asset(x)||careArt(k,x);return fallback?img('dy_'+fallback):A.art(app(k))},
+       actions:x=>h`${garden?BluuPlants.actions(x):''}${unit&&!BluuSpace.privateView()&&enabled('h_environment')?jump('scSensor:'+x.id,'leaf','這個房間的溫濕度'):''}${handoff(x)}${unit?go('waiting','dhRepair:'+x.id,'time','追蹤維修'):''}`,
        foot:(x,d)=>btn('dhRecord:'+x.id+':'+d,unit?'記下保養或送修':'新增照護紀錄','wide','plus')
     });
-    D.page(k,()=>homeNav(k,careShelf(k,kind),en))
+    D.page(k,()=>homeNav(k,careShelf(k,kind),en,garden?{nav:BluuPlants.nav}:{}))
  }
  const careArt=(k,x)=>{
     const title=(x.species+' '+x.n).toLowerCase();
@@ -685,7 +693,7 @@ const BluuHousehold=window.BluuHousehold=(()=>{
       </div>`;
     return h`<div class="vwCareShelf" data-room="${k}"><section class="vwCareTop">
       <div><h2>${heading}</h2><p>${headingNote}</p>
-      ${empty?btn('dyNew:'+k,'新增'+kind,'sm','plus'):
+      ${empty?h`${btn('dyNew:'+k,'新增'+kind,'sm','plus')}${garden&&enabled('gardenBook')?btn('go:days:gardenBook','選品種','s sm','book'):''}`:
           enabled('agenda')?btn('go:days:agenda','生活日曆','s sm','cal'):''}</div>
       <figure aria-hidden="true">${hero.map(icon=>img('dy_'+icon))}</figure>
     </section>

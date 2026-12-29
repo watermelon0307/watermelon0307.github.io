@@ -114,6 +114,15 @@ const BluuButler=window.BluuButler=(()=>{
  const draft=(k,v)=>enabled(k)?emit(D.title(k)+'草稿',words([v.n,dayName(v.d),words([v.time,v.end],' – '),v.amount?words([v.cur,v.amount],' '):''])||'請補充細節',[],{edit:'day',payload:{k,values:v},editLabel:'核對後記錄'}):unavailable();
  function edit(item,data){
    const {k,values}=data;
+   if(data.mark){
+      if(k!=='progress'||!enabled(k)||S.privateView()||!enabled('ask'))return toast('請先開啟進度與摘要');
+      if(data.ref){
+         const x=D.get(data.ref);
+         if(!x||x.kind!=='progress'||x.updated!==data.stamp)return toast('進度已變更，請再查一次');
+         return BluuAgenda.addNote(x.id,values.where,()=>{item.used=true})
+      }
+      return D.edit(k,'',values,{ai:true,notice:'輸入名稱和接續位置',saved:()=>{item.used=true}})
+   }
    if(!['agenda','lists','chores','wallet','outdoor','progress','study','parcels','last'].includes(k)||!enabled(k))return toast('這個應用已停用');
    return D.edit(k,'',values,{ai:true,notice:k==='wallet'?'請核對日期、幣別和金額':'核對名稱、時間及提醒',saved:()=>{item.used=true}})
  }
@@ -252,10 +261,72 @@ const BluuButler=window.BluuButler=(()=>{
  };
  const clipOwn=v=>D.clip(v,180);
 
+ // Keep punctuation in the title. A card holds the draft in the current
+ // chat only. A match can offer to update an existing progress entry.
+ function checkpoint(raw){
+    const position=raw.match(/(?:第\s*)?([0-9０-９一二三四五六七八九十百千零〇兩幾?？]+)\s*([集話頁章關課回卷])(?:\s*(?:了|啦|呢|嗎|吧))?$/);
+    if(!position||!/(?:看到|追到|讀到|學到|玩到|打到|停在|記住|記下|上次)/.test(raw))return;
+    const blocked=guard('progress');if(blocked)return blocked;
+    const unit=position[2],num=position[1].normalize('NFKC'),look=/幾|\?/.test(num);
+    const prefix=raw.slice(0,position.index);
+    // Preserve work names such as 我在、學會玩 and 你看到我.
+    const quoted=prefix.match(/[《「『“"]([^》」』”"]+)[》」』”"]/u);
+    const title=text(quoted?.[1]||prefix
+       .replace(/^(?:布嚕|麻煩|請|幫我|替我|可以|能否|記住|記一下|記得|記下|記錄|我?上次|我?已經|我?剛剛|我?現在|我?剛|查一下|查查|[:：，,\s])+/,'')
+       .replace(/^(?:我)(?=看到|讀到|學到|追到|玩到|打到|停在)/,'')
+       .replace(/(?:已經|上次|現在|剛剛|剛)?(?:看到|讀到|學到|追到|玩到|打到|停在|的進度(?:是|在|到)?|進度(?:是|在|到)?)[：:,，\s]*$/,'')
+       .replace(/[：:,，\s]+$/,''),90);
+    const match=title?all('progress').find(x=>lc(x.n)===lc(title)):null;
+    const where=look?'':'第'+num+unit;
+    if(match&&look)return emit('上次停在',match.where||'還沒有記下位置',[['更新進度','agNote:'+match.id],['查看作品','dyView:'+match.id]]);
+    const links=look&&!title?all('progress').slice().sort((a,b)=>b.updated-a.updated).slice(0,3)
+        .map(x=>entry('time',x.n,x.where||'填寫進度','agNote:'+x.id)):[];
+    const values={n:title,where,d:today()};
+    return emit(match?'更新進度':'記住進度',words([title.slice(0,12),where])||'補上名稱和集數就好',
+       [link('progress','查看進度')],{links,edit:'day',payload:{k:'progress',mark:true,ref:match?.id,stamp:match?.updated,values},
+       editLabel:match?'核對新位置':'填寫進度'})
+ }
+ // Use the same allowlisted launchers as the Life index. Opening a shortcut
+ // still takes a tap and never passes user text as an action or a URL.
+ function launcher(s){
+    const label=s.replace(/^(?:布嚕|我想|我要|請|幫我|麻煩)*(?:開啟|打開|前往|帶我去|找出)(?:我的)?/,'');
+    if(!label||label.length>36)return;
+    if(label===s&&!/^(?:(?:nfc|qr)(?:生活)?標籤|快捷標籤|緊急資訊卡|我的範本|清單範本|自訂生活清單|家庭交接|生活資訊解析|物品資料庫|旅行工具箱|文件到期助手|退換貨助手|中斷管理|訂閱管理|空閒時間助手|生活記憶搜尋)$/.test(s))return;
+    const results=A.findTools(label);
+    if(!results.length)return;
+    const chosen=results.find(o=>lc(o.n)===label)||results[0];
+    if(chosen.id==='templates')return guard('templates')||emit('清單範本','選一種清單',[
+        link('lists','待辦','ltShelf:lists'),link('chores','家務','ltShelf:chores'),link('outdoor','出門','ltShelf:outdoor'),['全部範本','ltAll']]);
+    if(chosen.id==='lifeTags')return guard('lifeTags')||emit('快捷標籤','選擇要讀取或製作的標籤',[
+        ['製作標籤','hmToolTags'],(BluuLabel.permit('plant')||BluuLabel.permit('room'))&&['植物與房間','leTagList'],
+        link('storage','讀取標籤','hmReader')]);
+    return emit(chosen.n,A.description(chosen),results.slice(0,4).map(x=>[x.n,x.act]))
+ }
  function intent(raw){
     const q=strip(raw),s=lc(q);
     if(!s)return;
     if(!enabled('ask'))return unavailable();
+    const launch=launcher(s);if(launch)return launch;
+    if(/^(?:請|幫我|我想|我要|布嚕|麻煩|替我|可以)*(?:(?:安排|規劃|排|整理)(?:一下|好)?(?:這|本|下)(?:週|周|星期|禮拜)(?:的)?(?:生活|作息|日程|日常|家務|休息|待辦)(?:計畫|安排|規劃)?|(?:這|本|下)(?:週|周|星期|禮拜)(?:的)?生活(?:安排|提案|計畫|規劃))(?:好嗎|一下|吧)?$/.test(s)){
+       const stop=guard('agenda');if(stop)return stop;
+       const from=T.shift(monday(),/下(?:週|周|星期|禮拜)/.test(s)?7:0),plan=BluuWeek.proposal(from);
+       const count=plan.days.reduce((n,v)=>n+v.all.length,0),notes=plan.days.reduce((n,v)=>n+v.pending.filter(y=>y.kind==='chores').length,0);
+       return emit((from===monday()?'本週':'下週')+'生活安排',plan.items.length?'選擇想留出的時段':'暫時沒有合適的空檔',
+         [['核對安排','wkLife:'+from],['一週日曆','wkView:'+from]],
+         {stats:[['已排事項',count+' 項'],...(enabled('chores')?[['待辦家務',notes+' 項']]:[]),['建議時段',plan.items.length+' 段']]})
+    }
+    if(/(?:帳單|賬單|繳費單|對帳單|收費單|明細表).*(?:意思|看不懂|什麼|哪一筆|說什|怎麼看)|(?:讀懂|看懂|解讀|解釋|解析|白話|幫我看|看不懂).{0,12}(?:帳單|賬單|繳費單|收費單|對帳單)/.test(s)){
+       const restricted=guard('plain');if(restricted)return restricted;
+       return emit('帳單解讀','先遮住帳號與個人資料',[
+          link('plain','貼上帳單文字','leBill'),link('plain','讀取圖片或文件','leBillFile'),
+          link('dayLens','收據記帳','dyLens:receipt')
+       ])
+    }
+    const mark=checkpoint(String(raw).trim().replace(/[。！？!?]+$/g,'').trim());if(mark)return mark;
+    if(/^(?:我|今天|現在|剛剛|有點|好|很|真的|覺得|特別|太|有些|怎麼|突然|有一點|稍微|超)*(?:累|疲倦|疲憊|沒精神|想休息)(?:了|呀|啊|喔|一下|一會|一會兒|想休息|怎麼辦|喔喔)*$/.test(s)){
+       const links=[link('relax','自然呼吸'),link('nap','小憩計時'),link('move','今天休息','helpRest')].filter(Boolean);
+       return emit('休息一下','找個舒服的位置，先歇一會兒。',links,{},'x_restmode')
+    }
     if(/智慧家庭|居家情境|離家檢查|出門前檢查|睡前檢查|家電檢查/.test(s)){
         const lock=guard('appliances');if(lock)return lock;
         const k=/睡前/.test(s)?'睡前':/回家/.test(s)?'回家':/出門|離家/.test(s)?'離家':'';
@@ -283,13 +354,15 @@ const BluuButler=window.BluuButler=(()=>{
           ['穿搭提案','outPrep:'+d+':outfits'],link('outfits','我的衣櫃'),link('outdoor','出門物品','outPrep:'+d)
        ],{links:tips})
     }
-    if(/(?:今天|今日|明天|明日|後天|.*出門).*(?:帶什麼|帶哪些|準備什麼|出門準備|要帶|出門清單)|出門要帶|^(?:我|請問|布嚕)*要帶什麼/.test(s)){
+    const destinations=/(?:帶什麼|帶哪些|準備什麼|要帶|出門清單|隨身清單|出門檢查)/.test(s)&&enabled('outdoor')?BluuOuting.places(s):[];
+    if(destinations.length||/(?:今天|今日|明天|明日|後天|.*出門).*(?:帶什麼|帶哪些|準備什麼|出門準備|要帶|出門清單)|出門要帶|出門檢查|^(?:我|請問|布嚕)*要帶什麼/.test(s)){
        if(S.privateView())return unavailable(true);
        const d=dateOf(q)||today(),links=bring(d),has=BluuHousehold.packing(d).length;
-       const weather=BluuOuting.forecasts(d),a=BluuOuting.bag(d,weather.length===1?weather[0]:null);
-       if(a.lines.length)links.unshift(entry('suitcase','出門準備',a.lines.slice(0,5).map(x=>x.n).join('、'),'outPrep:'+d));
+       const weather=BluuOuting.forecasts(d),a=BluuOuting.bag(d,weather.length===1?weather[0]:null,[],destinations);
+       const route='outPrep:'+d+(destinations.length?':outdoor:'+destinations.join('.'):'');
+       if(a.lines.length)links.unshift(entry('suitcase','出門準備',a.lines.slice(0,5).map(x=>x.n).join('、'),route));
        return emit(dayName(d)+'出門',links.length?'出門前一起核對':'還沒記下要帶的東西',[
-          link('outdoor','出門準備','outPrep:'+d),has&&link('outdoor','合併成清單','dyBring:'+d),
+          link('outdoor','出門準備',route),has&&link('outdoor','合併成清單','dyBring:'+d),
           link('agenda','看日程','daSchedule:'+d),link('h_environment','查城市天氣','trWeather')
        ],{links:links.slice(0,4)})
     }
@@ -325,12 +398,19 @@ const BluuButler=window.BluuButler=(()=>{
     }
     if(/(?:今天|今日|明天|明日|後天|這週|下週).*(?:日程|課表|行事曆|行程|排班|要做什麼|待辦|有什麼事)|我的日程/.test(s)&&!/安排|出遊|旅行|提醒|新增|加入|記下|記得/.test(s)){
        if(S.privateView())return unavailable(true);
-       const d=dateOf(q)||today(),rows=D.planned(d);
-       return emit(dayName(d)+'的安排',rows.length?rows.length+' 項還沒完成':'這天還沒有待辦',[link('agenda','看日曆','daSchedule:'+d),link('agenda','新增日程','dyNew:agenda:'+d),link('lists','待辦清單')],
-        {links:rows.slice(0,5).map(x=>entry(app(x.kind).icon,x.n,words([x.time,x.place]),view(x,d)[1]))})
+       const d=dateOf(q)||today(),rows=D.planned(d),hints=enabled('remind')&&rows.filter(x=>x.remind).length;
+       return emit(dayName(d)+'的安排',rows.length?rows.length+' 項還沒完成':'這天還沒有待辦',[link('agenda','看日曆','daSchedule:'+d),link('agenda','新增日程','dyNew:agenda:'+d),link('lists','待辦清單'),link('remind',hints?hints+' 項提醒':'提醒中心')],
+        {links:rows.slice(0,5).map(x=>entry(app(x.kind).icon,x.n,words([x.time,enabled('remind')&&x.remind?'已設提醒':'',x.place]),view(x,d)[1]))})
     }
     if(/^(?:幫我|請|我要|想要|打開|開始)*(?:萬物相機|辨識照片|拍照辨識|拍張收據|掃收據|掃描商品條碼)$/.test(s))return enabled('dayLens')?emit('萬物相機','選擇影像後再辨識',[['開啟相機','dyLens'+(/收據/.test(s)?':receipt':/條碼/.test(s)?':barcode':'')]]):unavailable();
-    if(/^(?:早晨簡報|每日簡報|早安簡報|整理本週|每週整理|生活自動化)$/.test(s))return enabled('autoLife')?emit('生活簡報','依目前的本機紀錄整理',[link('autoLife','查看簡報','daRun:'+(/週/.test(s)?'weekly':'morning')),link('autoLife','管理簡報')]):unavailable();
+    if(/^(?:請|幫我|我想|我要|布嚕)*(?:建立|新增|設定|編輯|調整|管理|檢查|開啟)?(?:自訂流程|生活流程|生活自動化|自動化流程|補貨之前|出門之前|週末回顧|晚間安靜模式)$/.test(s)){
+       const stop=guard('autoLife');if(stop)return stop;
+       const action=/補貨/.test(s)?'lpRecipe:shopping':/出門/.test(s)?'lpRecipe:home':/週末/.test(s)?'lpRecipe:weekend':/安靜/.test(s)?'ntPrefs':'lpCreate';
+       return emit('生活自動化','選擇時間、條件和內容',[
+         [action==='ntPrefs'?'安靜時段':action==='lpCreate'?'新增流程':'試用範本',action],
+         ['我的流程','lpMine'],link('autoLife','全部簡報')])
+    }
+    if(/^(?:早晨簡報|每日簡報|早安簡報|整理本週|每週整理)$/.test(s))return enabled('autoLife')?emit('生活簡報','依目前的本機紀錄整理',[link('autoLife','查看簡報','daRun:'+(/週/.test(s)?'weekly':'morning')),link('autoLife','管理簡報')]):unavailable();
     if(/(?:幫我|我要|請|想要|需要|建立).*生活交接|家務交接|生成交接/.test(s))return enabled('handoff')?emit('生活交接','選擇項目，再編輯交接手冊',[link('handoff','挑選項目','daHandoff'),link('handoff','查看交接')]):unavailable();
     const a=billDraft(q)||taskDraft(q);if(a)return draft(a.k,a.values)
  }
@@ -606,7 +686,7 @@ const BluuButler=window.BluuButler=(()=>{
      ['ask','helpTools','dy_more','更多工具']
    ].filter(([id])=>enabled(id)).slice(0,4);
    return h`<section class="daIntro">
-      <div><div><strong>生活大小事，交給布嚕。</strong>
+      <div><div><strong>今天想做點什麼？</strong>
         <span>${ic(V.ready()?'cloud':'vDevice')}${V.ready()?'可用餘溫 AI，送出前會核對':'使用本機工具'}</span>
       </div></div>
       <nav aria-label="助手模式">
@@ -615,9 +695,9 @@ const BluuButler=window.BluuButler=(()=>{
    </section>`
  };
  const suggestions=()=>[
-    ['outdoor','明天要帶什麼'],['wallet','這個月花了多少錢'],['pantry','今天吃什麼'],
+    ['agenda','今天有什麼事情'],['agenda','幫我安排這週的生活'],['outdoor','明天要帶什麼'],['wallet','這個月花了多少錢'],['pantry','今天吃什麼'],
     ['free','我現在有 15 分鐘'],['progress','繼續上次的作品'],['library','幫我整理今天'],
-    ['memory','上次換床單是什麼時候'],['h_sleep','整理睡眠紀錄'],['h_visit','幫我準備看診資料']
+    ['memory','上次換床單是什麼時候'],['plain','這個帳單是什麼意思'],['progress','幫我記住看到第幾集'],['nap','我今天好累'],['h_sleep','整理睡眠紀錄'],['h_visit','幫我準備看診資料']
  ].filter(([k])=>enabled(k)).map(x=>x[1]);
  return {dateOf,parseTime,billDraft,taskDraft,draft,intent,edit,expenses,forecast,expiring,summary,track,bring,compose,planWithAI,review,modeBar,pane,suggestions}
 })();

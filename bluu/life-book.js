@@ -12,7 +12,7 @@ const BluuLife=window.BluuLife=(()=>{
  const records=type=>journal().filter(x=>type==='color'?x.colorDay:x.book?.type===type);
  const find=id=>isId(id)&&C.find('journal',id);
  const titles={later:'稍後收藏',inbox:'智慧收件箱',task:'生活任務',handoff:'生活交接',plain:'白話筆記'};
- const topics=['文章','影片','想去的餐廳','料理','護膚知識','圖片','靈感','其他'];
+ const topics=['文章','影片','想去的餐廳','店家','技能','願望','書籍','課程進度','遊戲進度','料理','護膚知識','圖片','靈感','其他'];
  const parts=['家務','植物','包裹','寵物照護','其他'];
  const templates={
    '旅行':['確認行程和交通','整理證件與行李','安排家務和植物照護','儲存聯絡資訊和地址'],
@@ -265,7 +265,7 @@ const BluuLife=window.BluuLife=(()=>{
    if(!groups.includes(keepState.filter))keepState.filter='';
    if(!list.some(x=>x.unread))keepState.unread=false;
    return h`<div class="bkBookmarks">${back('go:journal','生活手帳')}
-    ${title2('LIBRARY','我的收藏',h`<div class="spaceBtns">${curtain()}${icoBtn('lifeSave:later','plus','新增收藏')}</div>`)}
+    ${title2('LIBRARY','我的收藏',h`<div class="spaceBtns">${curtain()}${icoBtn('lifeSave:later','plus','新增收藏')}</div>`,'later')}
     ${Vault.locked('journal')?gate():''}
     ${concealed()?reveal():h`<form class="apFind bkFind" data-s="bkEnter">${ic('search')}<input type="search" value="${keepState.q}" data-i="lifeQuery" maxlength="90" autocomplete="off" enterkeyhint="search" placeholder="搜尋標題、網址或進度" aria-label="搜尋我的收藏"></form>
      <div class="chips x lifeKinds">
@@ -470,9 +470,24 @@ const BluuLife=window.BluuLife=(()=>{
  function extract(text){
     const source=String(text||'').trim().slice(0,6000);
     const parts=K.uniq(source.split(/[。\n；！？]+/).map(s=>s.trim()).filter(Boolean));
-    const dates=K.uniq(source.match(/(?:20\d\d[.年/-])?\d{1,2}[.月/-]\d{1,2}日?(?:\s*(?:下午|上午)?\d{1,2}[:：]\d{2})?|(?:上午|下午)?\d{1,2}[:：]\d{2}|(?:今日|明日|明天|今天|後天|下週[一二三四五六日])/g)||[]);
+    const dates=K.uniq(source.match(/(?:20\d\d[.年/-]\d{1,2}[.月/-]\d{1,2}|\d{1,2}[月/-]\d{1,2})日?(?:\s*(?:下午|上午)?\d{1,2}[:：]\d{2})?|(?:上午|下午)?\d{1,2}[:：]\d{2}|(?:今日|明日|明天|今天|後天|下週[一二三四五六日])/g)||[]);
     const todo=parts.filter(s=>/需|請|帶|準備|確認|必須|完成|繳|付款|歸還|到期|注意|禁止|截止|記得/.test(s)).slice(0,12);
     const terms={'有效期限':'標示可以使用的期限','開封後':'打開包裝之後','攜帶':'記得帶上','須知':'需要知道的事','切勿':'不要','繳交':'交出','逾期':'超過指定時間','檢附':'一起附上','收訖':'已收到','核對':'逐項檢查','辦理':'處理','截止':'最後期限','請於':'請在'};
+    // Retain the printed units and qualifiers. In particular, a minimum
+    // payment, an outstanding balance and a total are different figures.
+    if(/帳單|賬單|應繳|最低應繳|繳費期限|帳款|電費單|水費單|繳款截止|付款期限|amount due|balance due|due date/i.test(source)){
+      const lines=parts.flatMap(s=>s.split(/[,，](?!\d{3})|(?=繳款期限|繳費期限|最晚付款|繳款截止日|本期應繳|最低應繳|本期費用|上期未繳)/)).map(s=>s.trim()).filter(Boolean);
+      const amount=/(?:最低應繳(?:金額)?|本期應繳(?:金額)?|應繳(?:總額|金額|費用)?|上期未繳|本期費用|總金額|本期帳款|付款金額|amount due|balance due|金額合計|合計)\s*[：:]?\s*(?:[A-Za-z]{2,4}\s*)?[¥￥$€£₩]?\s*(-?\d[\d,]*(?:\.\d{1,2})?)\s*(?:[元圓円]|NTD|USD|JPY|TWD|CNY|KRW)?/gi;
+      const sums=K.uniq(lines.flatMap(s=>s.match(amount)||[]).map(t=>t.trim())).slice(0,6);
+      const deadlines=lines.filter(s=>/繳款截止|繳費期限|繳款期限|最晚付款|付款期限|到期日|請於|最遲|截止日|due date/i.test(s)).slice(0,3);
+      const rest=todo.filter(s=>!sums.some(m=>s.includes(m))&&!deadlines.some(d=>s.includes(d))).slice(0,3);
+      if(sums.length||deadlines.length){
+        const notes=[...sums,...deadlines,...rest].map(s=>s.slice(0,155));
+        if(sums.some(s=>s.includes('最低應繳')))notes.push('最低應繳僅是一部分，請核對總額');
+        notes.push('請對照原帳單確認金額與日期');
+        return {dates:dates.slice(0,16).join('、'),items:K.uniq(notes).join('\n')}
+      }
+    }
     const points=(todo.length?todo:parts).slice(0,8).map(s=>s.replace(new RegExp(Object.keys(terms).join('|'),'g'),m=>terms[m]).slice(0,250));
     return {dates:dates.slice(0,16).join('、'),items:points.join('\n')}
  }
@@ -495,6 +510,15 @@ const BluuLife=window.BluuLife=(()=>{
    })
  }
  ACTS.lifePlain=id=>plain(cleanId(id));
+ function bill(text=''){
+    if(!A.allowed('ask')||!A.allowed('plain')||!A.allowed('h_journal')||BluuSpace.privateView())return toast('請先啟用白話整理與手帳');
+    return guard(()=>{
+       const src=typeof text==='string'?text.slice(0,6000).trim():'',info=src?extract(src):null;
+       plain('',{value:'帳單重點',book:{text:src,dates:info?.dates||''},note:info?.items||''})
+    })
+ }
+ ACTS.leBill=()=>bill();
+ ACTS.leBillFile=()=>BluuReader.pickText(bill,{limit:6000,title:'本機讀取帳單'});
  ACTS.lifeExplain=id=>{
    const x=find(id);if(!x)return;
    plain('',{value:x.value,book:{text:x.note}})

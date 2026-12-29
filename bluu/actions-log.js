@@ -3,12 +3,13 @@
 // include medication, files, PINs, import, lock or sync transactions.
 const BluuActions=window.BluuActions=(()=>{
  const history=[];
- const allowed=new Set(['lifeEntry','lifeEvent','care','shop','steps','table','fridge','diary','cooked','plan','routeDraft','rest','move','flow','remind','ledger','relax','mine']);
+ const allowed=new Set(['lifeEntry','lifeEvent','lifeTemplate','care','shop','steps','table','fridge','diary','cooked','plan','routeDraft','rest','move','flow','remind','ledger','relax','mine']);
  const isCare=k=>k.startsWith('care/');
  function canRemember(k,x){
    if(!allowed.has(k.split('/')[0]))return false;
    if(!x)return true;
-   if(k.startsWith('lifeEntry/'))return !x.photo;
+   if(k.startsWith('lifeTemplate/'))return !!window.BluuLists?.valid(x)&&!BluuSpace.privateView()&&BluuDay.enabled(x.k);
+   if(k.startsWith('lifeEntry/')||k.startsWith('lifeEvent/'))return !x.photo;
    if(k.startsWith('remind/'))return x.kind==='habit'&&x.origin==='helper';
    if(isCare(k)&&(!Object.hasOwn(JOURNALS,x.kind)||x.kind==='med'||x.vault||x.ref||x.files?.length||Vault.has(x.kind)))return false;
    return true
@@ -73,9 +74,10 @@ const BluuActions=window.BluuActions=(()=>{
            break
          }
        }
+       if(x.items.some(op=>op.key.startsWith('lifeTemplate/')))BluuFind.clear();
        x.items=[];
        UI.render();if(Sheet.top()?.dyView&&!BluuDay.get(Sheet.top().dyView))Sheet.close();
-       if(Sheet.top()?.historyMenu||Sheet.top()?.stockView||Sheet.top()?.dyView)Sheet.refresh();toast('已復原')
+       if(Sheet.top()?.historyMenu||Sheet.top()?.stockView||Sheet.top()?.dyView||Sheet.top()?.listShelf)Sheet.refresh();toast('已復原')
  }
  ACTS.actHistory=(filter='')=>{
     const o={title:'操作歷史',historyMenu:true,protected:true,ai:filter==='ai',body:()=>{

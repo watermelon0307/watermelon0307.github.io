@@ -10,14 +10,14 @@ Object.assign(IC,{
  drag:'<path d="M9 6h.1M15 6h.1M9 12h.1M15 12h.1M9 18h.1M15 18h.1" stroke-width="3"/>'
 });
 const head2=(name,act,more)=>h`<header class="rowHead"><h2>${name}</h2>${act?h`<button class="more" data-a="${act}">${more}${ic('right')}</button>`:''}</header>`;
-const title2=(en,name,tools)=>h`<div class="rowHead heading"><div><small class="over">BLUU ${en}</small><h1>${name}</h1></div>${tools}</div>`;
+const title2=(en,name,tools,art)=>h`<div class="rowHead heading"><div>${art?BluuDesk.badge(art):''}<small class="over">BLUU ${en}</small><h1>${name}</h1></div>${tools}</div>`;
 const jump=(act,icon,name,note='')=>h`<button class="jump" data-a="${act}"><i>${ic(icon)}</i><span>${name}${note?h`<small>${note}</small>`:''}</span>${ic('right')}</button>`;
 const lifeParts={walk:'今日散步',food:'健康廚房',table:'今日餐桌',health:'今日健康',remind:'生活提醒',travel:'旅行手帳'};
 const Life={
  reduced:()=>DB.pref('reduce',false)||!!window.BluuBudget?.still||!!window.BluuSpace?.get('still')||matchMedia('(prefers-reduced-motion: reduce)').matches,
  photo:(r,hero=false)=>!r.own && foodPhotos.includes(r.id)?h`<img loading="${hero?'eager':'lazy'}" class="realFood" alt="${r.n}・料理示意" src="${bluuAsset('img/food/'+r.id+'.jpg')}">`:null,
  init(){
-  this.motion();this.bindRefresh();
+  this.motion();
   matchMedia('(prefers-reduced-motion: reduce)').addEventListener?.('change',()=>this.motion());
   const oldTap=ACTS.mute;
   ACTS.mute=()=>{oldTap();this.scene();if(Sheet.st.length)Sheet.refresh()};
@@ -33,6 +33,8 @@ const Life={
  },
  refreshDate(){if(this.day!==today()&&!Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on){this.day=today();UI.soft()}},
  endSlide(){
+   this.stopPull?.();
+   window.BluuView?.cancelLift();
    const slide=this.slide;
    if(!slide)return;
    this.slide=null;
@@ -51,6 +53,7 @@ const Life={
    const b=document.body;
    if(b.dataset.sub!==UI.sub)b.dataset.sub=UI.sub;
    BluuSpace.apply();
+   if(UI.tab==='home')this.bindRefresh();
    b.classList.toggle('compact',BluuSpace.get('mini')||BluuApps.hidden(2));
    b.classList.toggle('roomStill',UI.tab==='home'&&(DB.pref('stillWorld',false)||BluuBudget.poster()));
    if(UI.tab==='home'||UI.tab==='house'){
@@ -68,7 +71,7 @@ const Life={
         !this.reduced()&&!document.hidden&&!window.BluuShell?.covered&&page.animate){
        // Transforming the desktop makes it the containing block for its
        // fixed paper and photos. They would jump to viewport size at 210 ms.
-       const frames=UI.tab==='apps'&&!UI.sub?[{opacity:.45},{opacity:1}]:
+       const frames=UI.tab==='apps'||BluuView.carrying()?[{opacity:.45},{opacity:1}]:
          [{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}];
        const slide=this.slide=page.animate(frames,{duration:210,easing:'ease-out'});
        if(slide)slide.onfinish=slide.oncancel=()=>{if(this.slide===slide)this.slide=null}
@@ -94,6 +97,7 @@ const Life={
    Stage.schedule();window.BluuLife?.mount?.()
  },
  scene(){
+   window.BluuPal?.backdrop();
    if(UI.tab!=='house'||UI.sub||!Stage.ok)document.body.classList.remove('vwZen');
    if(document.body.classList.contains('noScene')){
      const hud=$('#hud'),scene=$('#sceneUI');
@@ -159,8 +163,10 @@ ACTS.board=()=>{Life.editing=!Life.editing;UI.render()};
 ACTS.tile=(id,op)=>Life.edit(id,op);
 ACTS.resetBoard=()=>{BluuSpace.set('board',{});BluuSpace.set('sceneFraction',57);UI.render()};
 ACTS.mini=()=>{BluuSpace.set('mini',!BluuSpace.get('mini'));UI.render()};
-function dashboard(){
- const tb=tableOf(today()),steps=DB.get('steps',today());
+function dashboard(front=false,tiles=Life.prefs()){
+ // Avoid reading today's meals and steps if neither tile is on the board.
+ const showing=id=>!Life.editing&&tiles.some(x=>!x.off&&x.id===id&&BluuSpace.showTile(x));
+ const tb=showing('table')&&tableOf(today()),steps=showing('walk')&&DB.get('steps',today());
  const content={
  ...window.BluuApps?.cards,
  walk:()=>h`<button class="feature walk" data-a="steps"><b>今日散步</b><strong>${steps?steps.n.toLocaleString()+' 步':'記下步數'}</strong>${img('s_walk')}</button><button class="fLink" data-a="trWalk">去散步 ${ic('right')}</button>`,
@@ -169,10 +175,15 @@ function dashboard(){
  health:()=>h`${head2('今日健康','go:health','健康中心')}${Health.summary()}`,
  remind:()=>{const so=soonItems(),plan=Health.due();return h`${head2('生活提醒','reminders','管理')}${plan.slice(0,2).map(r=>jump('reminders','bell',r.time+' · '+BluuNotices.title(r)))}${so.slice(0,2).map(f=>jump('fitem:'+f.id,'pot',f.n+' · '+(lefts(f.exp)<0?'已過標示日期':lefts(f.exp)===0?'今天到期':'剩 '+lefts(f.exp)+' 天')))}${Pharmacy.alertRow()}${window.BluuHomeUI?.alertRow()||''}${!so.length&&!plan.length&&!Pharmacy.alertRow()&&!window.BluuHomeUI?.alertRow()?jump('reminders','bell','今天沒有待辦提醒'):''}`}
  };
- return h`<aside class="dashboard"><div class="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整小屋與今日資訊寬度" aria-valuemin="42" aria-valuemax="66" aria-valuenow="57"></div><div class="rowHead boardTitle" ${Life.editing?'':new Raw('hidden')}><h2>排列首頁</h2><button class="customize" data-a="board">${ic(Life.editing?'check':'tune')}${Life.editing?'完成':'自訂'}</button></div>${!Life.editing&&!BluuSpace.privateView()&&window.BluuModes?.home()||''}<div class="tiles2">${Life.prefs().filter(v=>Life.editing||!v.off&&BluuSpace.showTile(v)).map(({id,wide,off})=>h`<article data-tile="${id}" class="${wide?'wideTile':''} ${Life.editing?'sorting':''}">${Life.editing?h`<div class="editRow"><button class="grip" aria-label="拖曳排序">${ic('drag')}</button><b>${lifeParts[id]}</b>${icoBtn('tile:'+id+':-1','up','前移')}${icoBtn('tile:'+id+':1','down','後移')}<button data-a="tile:${id}:wide">${wide?'縮小':'放大'}</button><button data-a="tile:${id}:off">${off?'顯示':'隱藏'}</button></div>`:content[id]()}</article>`)}${Life.editing?btn('resetBoard','恢復預設排列','s'):''}</div></aside>`
+ return h`<aside class="dashboard${front?' leDash':''}"><div class="divider" role="separator" tabindex="0" aria-orientation="vertical" aria-label="調整小屋與今日資訊寬度" aria-valuemin="42" aria-valuemax="66" aria-valuenow="57"></div><div class="rowHead boardTitle" ${Life.editing?'':new Raw('hidden')}><h2>排列首頁</h2><button class="customize" data-a="board">${ic(Life.editing?'check':'tune')}${Life.editing?'完成':'自訂'}</button></div>${!Life.editing&&!BluuSpace.privateView()&&window.BluuModes?.home()||''}${front?BluuRhythm.extras():''}<div class="tiles2">${tiles.filter(v=>!front||v.id!=='rhythm').filter(v=>Life.editing||!v.off&&BluuSpace.showTile(v)).map(({id,wide,off})=>h`<article data-tile="${id}" class="${wide?'wideTile':''} ${Life.editing?'sorting':''}">${Life.editing?h`<div class="editRow"><button class="grip" aria-label="拖曳排序">${ic('drag')}</button><b>${lifeParts[id]}</b>${icoBtn('tile:'+id+':-1','up','前移')}${icoBtn('tile:'+id+':1','down','後移')}<button data-a="tile:${id}:wide">${wide?'縮小':'放大'}</button><button data-a="tile:${id}:off">${off?'顯示':'隱藏'}</button></div>`:content[id]()}</article>`)}${Life.editing?btn('resetBoard','恢復預設排列','s'):''}</div></aside>`
 }
-PAGES.home=()=>h`${BluuSpace.greeting()}
- <div class="homeActions">${BluuApps.hidden(7)?'':askBox('')}${DB.useDemo?h`<button class="more" data-a="settings">示範模式 · 前往設定</button>`:''}</div>${dashboard()}`;
+PAGES.home=()=>{
+ const tiles=Life.prefs();
+ const active=tiles.filter(v=>!v.off&&BluuSpace.showTile(v));
+ const front=BluuSpace.simpleDay()&&!Life.editing&&active.length===2&&active[0].id==='rhythm'&&active[1].id==='quick'&&active.every(v=>v.wide);
+ return h`${BluuSpace.greeting(front)}${front?BluuRhythm.lead():''}
+ <div class="homeActions">${BluuApps.allowed('ask')?askBox(''):''}${DB.useDemo?h`<button class="more" data-a="settings">示範模式 · 前往設定</button>`:''}</div>${dashboard(front,tiles)}`;
+};
 
 const scenes=['daily','yoga','dance','strength','chair','pilates','cardio','balance','neck','wrist','full','bed','outdoor','access','recover','custom'];
 function sceneArt(cat,im){
@@ -246,7 +257,7 @@ const kitchenPlan=()=>{
 };
 PAGES.kitchen=()=>{
  const mask=BluuSpace.privateView(),soon=mask?[]:soonItems();
- return h`<div class="kHub">${title2('KITCHEN','智慧廚房',h`<div class="row"><button class="ico kClockBtn" data-a="ctClock" aria-label="料理計時">${ic('timer')}<span id="kClockHint" data-ctclock ${Cook.tm.length?'':new Raw('hidden')}>${BluuCooking.timer.summary()}</span></button>${icoBtn('kArea','vApps','廚房工具')}</div>`)}
+ return h`<div class="kHub">${title2('KITCHEN','智慧廚房',h`<div class="row"><button class="ico kClockBtn" data-a="ctClock" aria-label="料理計時">${ic('timer')}<span id="kClockHint" data-ctclock ${Cook.tm.length?'':new Raw('hidden')}>${BluuCooking.timer.summary()}</span></button>${icoBtn('kArea','vApps','廚房工具')}</div>`,'kitchen')}
  ${mask?'':BluuResume.link('cook')}
  <div class="vwGalley">
    <section class="kitchenHero">
@@ -420,6 +431,7 @@ PAGES.me=()=>{
      <section class="vwMeLinks">
        ${head2('偏好與資料')}
        ${jump('apSettings','tune','自訂首頁')}
+       ${A.allowed('pal')?jump('palEdit','paw','我的布嚕'):''}
        ${A.allowed('remind')?jump('reminders','bell','提醒與通知'):''}
        ${jump('vwSettings:1','vSound','音效與語音')}
        ${jump('go:safe','safePin','個人資料保險庫')}
@@ -532,28 +544,60 @@ Life.split=function(){
   e.preventDefault();change(options[e.key],true)
  }
 };
+// Keep the only non-passive scroll listener inside the home heading.
+// Other pages, the 3D stage and ordinary list scrolling never wait for it.
+const refreshHosts=new WeakSet();
 Life.bindRefresh=function(){
- let start,drag=0;const pet=$('.refreshPet');
- document.addEventListener('touchstart',e=>{
-  start=UI.tab==='home'&&!Sheet.st.length&&!Player.on&&!Cook.on&&scrollY<=1&&e.touches.length===1&&e.target.closest('.greeting')&&!e.target.closest('button')?e.touches[0].clientY:null;
-  drag=0;
- },{passive:true});
- document.addEventListener('touchmove',e=>{
-  if(start==null)return;
-  if(e.touches.length!==1){start=null;pet.classList.remove('visible');return}
-  drag=clamp((e.touches[0].clientY-start)/92,0,1);
-  if(drag&&e.cancelable)e.preventDefault();
-  if(!Life.reduced()){pet.classList.toggle('visible',drag>0);pet.style.setProperty('--peek',drag)}
- },{passive:false});
- const release=e=>{
-   if(start===null||start===undefined)return;
-   start=null;pet.classList.remove('visible');
-   if(drag<1||e.type==='touchcancel')return;
-   Life.day=today();Health.tick();UI.render();
-   if(Stage.ok)Stage.env(1);
-   if(Life.reduced())toast('已更新今天的生活');else{
-    pet.classList.add('done');setTimeout(()=>pet.classList.remove('done'),600)
-   }
+ const host=$('#page .greeting');
+ if(!host||refreshHosts.has(host))return;
+ refreshHosts.add(host);
+ let finger=null;
+ const pet=$('.refreshPet');
+ const allowed=()=>host.isConnected&&UI.tab==='home'&&!document.hidden&&!window.BluuShell?.covered&&
+    !Sheet.st.length&&!Player.on&&!Cook.on&&!Edit.on&&window.scrollY<=1;
+ const stop=()=>{
+   if(!finger)return;
+   finger=null;pet.classList.remove('visible');pet.style.removeProperty('--peek');
+   window.removeEventListener('touchstart',extra,true);
+   if(Life.stopPull===stop)Life.stopPull=null
  };
- document.addEventListener('touchend',release);document.addEventListener('touchcancel',release);
+ const extra=e=>{if(e.touches.length!==1)stop()};
+ host.addEventListener('touchstart',e=>{
+    Life.stopPull?.();
+    if(e.touches.length!==1||e.target.closest('button,a,input,[data-a]')||!allowed())return;
+    const t=e.touches[0];
+    finger={id:t.identifier,x:t.clientX,y:t.clientY,amount:0,visit:UI.visit,quiet:Life.reduced()||document.body.classList.contains('low')};
+    Life.stopPull=stop;
+    pet.classList.remove('done');
+    window.addEventListener('touchstart',extra,{capture:true,passive:true})
+ },{passive:true});
+ host.addEventListener('touchmove',e=>{
+    if(!finger)return;
+    const t=e.touches[0];
+    if(e.touches.length!==1||!e.cancelable||t.identifier!==finger.id||
+        !allowed()||UI.visit!==finger.visit)return stop();
+    const dy=t.clientY-finger.y,dx=Math.abs(t.clientX-finger.x);
+    if(dy<0||dx>Math.max(9,dy*.84))return stop();
+    if(dy<=0)return;
+    e.preventDefault();
+    finger.amount=Math.min(1,dy/92);
+    if(!finger.quiet){
+       pet.classList.add('visible');
+       pet.style.setProperty('--peek',finger.amount)
+    }
+ },{passive:false});
+ host.addEventListener('touchcancel',stop,{passive:true});
+ host.addEventListener('touchend',e=>{
+    if(!finger)return;
+    const f=finger;
+    stop();
+    if(f.amount<1||e.touches.length||e.changedTouches[0]?.identifier!==f.id||
+        f.visit!==UI.visit||!allowed())return;
+    Life.day=today();Health.tick();UI.render();
+    if(Stage.ok)Stage.env(1);
+    if(f.quiet||Life.reduced())return toast('已更新今天的生活');
+    clearTimeout(Life.peekEnd);
+    pet.classList.add('done');
+    Life.peekEnd=setTimeout(()=>pet.classList.remove('done'),600)
+ },{passive:true})
 };

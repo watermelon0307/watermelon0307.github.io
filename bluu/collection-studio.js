@@ -361,6 +361,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
        <button data-a="alUndo" ${this.fitIndex>0?'':new Raw('disabled')} title="復原" aria-label="復原試穿">${ic('rewind')}</button>
        <button data-a="alRedo" ${this.fitIndex+1<this.fits.length?'':new Raw('disabled')} title="重做" aria-label="重做試穿">${ic('rewind')}</button>
        <button data-a="bookRestore">重設</button>
+       ${BluuApps.allowed('pal')?h`<button data-a="palEdit" aria-label="布嚕外觀">外觀</button>`:''}
        <button data-a="bookSaveLook">${ic('plus')} 儲存搭配</button>
      </div>
      <div class="shelfRail closetNav">${keys.map(k=>shelfTab('bookCategory:'+k,({looks:'造型',saved:'我的搭配'})[k]||BluuBook.parts[k],k===t))}</div>

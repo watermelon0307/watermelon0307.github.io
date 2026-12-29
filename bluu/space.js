@@ -5,7 +5,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  const K=BluuKit;
  const themes={sky:'雲朵藍',cream:'奶油黃',leaf:'薄荷綠',dream:'夢境紫',deep:'深海藍'};
  const profiles={
-   life:['全能','s_love','sky',['rhythm','quick'],['health','kitchen','agenda','wallet','outfits','travel','parcels']],
+   life:['全能','s_love','sky',['rhythm','quick'],['agenda','kitchen','diary','later']],
    student:['學生','dy_study','sky',['rhythm','quick'],['agenda','study','lists','deadline','outdoor','rest','later']],
    family:['家庭','dy_chores','leaf',['rhythm','quick'],['chores','supplies','storage','shop','plants','pets','handoff']],
    trip:['旅行','dy_travel','cream',['rhythm','quick','travel'],['travel','tripAI','kit','trWords','card','outdoor','dossierClinic']],
@@ -18,9 +18,13 @@ const BluuSpace=window.BluuSpace=(()=>{
    kitchen:['廚房','s_cook','cream',['quick','table','food'],['pantry','recipes','table','shop']]
  };
  const mode=()=>Object.hasOwn(profiles,DB.pref('space','life'))?DB.pref('space','life'):'life';
+ // The classic layout and all eleven per-mode shortcuts keep their
+ // original keys. Never migrate an explicit board or pin list on load.
+ const classic=['health','kitchen','agenda','wallet','outfits','travel','parcels'];
+ const simpleDay=()=>mode()==='life'&&DB.pref('space_life_cover',true)!==false;
  const def=key=>{
    const a=profiles[mode()];
-   return {background:a[2],island:a[4],mini:!!a[5],still:!!a[6],mute:!!a[7],board:{},nav2:mode()==='health'?BluuApps.presets.health:BluuApps.presets.life,sceneFraction:57}[key]
+   return {background:a[2],island:mode()==='life'&&!simpleDay()?classic:a[4],mini:!!a[5],still:!!a[6],mute:!!a[7],board:{},nav2:mode()==='health'?BluuApps.presets.health:BluuApps.presets.life,sceneFraction:57}[key]
  };
  const legacy=new Set(['mini','mute','board','island','nav2','sceneFraction']);
  const keyOf=k=>mode()==='life'&&legacy.has(k)?k:'space_'+mode()+'_'+k;
@@ -68,6 +72,7 @@ const BluuSpace=window.BluuSpace=(()=>{
     ${head2(profiles[mode()][0]+'模式設定')}
     <div class="spaceTints">${Object.entries(themes).map(([id,n])=>h`<button aria-pressed="${get('background')===id}" data-a="spaceTint:${id}"><i data-color="${id}">${get('background')===id?ic('check'):''}</i>${n}</button>`)}</div>
     ${visible('travel')?sw('spaceToggle:mini',!get('mini'),'首頁顯示小屋'):''}
+    ${mode()==='life'?sw('dayCover',simpleDay(),'精簡首頁','保留自訂捷徑與排列'):''}
     ${sw('spaceToggle:still',!get('still'),'介面動態',DB.pref('reduce',false)?'已開啟減少動態效果':'')}
     ${sw('spaceToggle:mute',!get('mute'),'操作音效')}
     ${Sheet.st.some(d=>d.panelKey==='home')?'':jump('apSettings','tune','卡片、快捷與導覽')}
@@ -78,9 +83,10 @@ const BluuSpace=window.BluuSpace=(()=>{
  function repaint(){
    apply(true);if(UI.tab==='home'&&Stage.ok)Stage.env(1);UI.render();Sheet.refresh()
  }
+ ACTS.dayCover=()=>{if(mode()==='life'){set('cover',!simpleDay());repaint()}};
  ACTS.spaceChoose=id=>{if(Object.hasOwn(profiles,id)){DB.setPref('space',id);Life.editing=false;repaint()}};
  ACTS.spaceReset=()=>ask2('還原這個模式？','只重設這個模式的外觀和排列','還原',()=>{
-    for(const k of ['island','nav2','mini','mute','board','background','dayTint','still','sceneFraction','tracking','fastLogs','desktop','timeSlots'])DB.del('pref',keyOf(k));
+    for(const k of ['island','nav2','mini','mute','board','background','dayTint','still','sceneFraction','tracking','fastLogs','desktop','timeSlots','cover','browse'])DB.del('pref',keyOf(k));
     repaint()
  });
  ACTS.spaceTint=id=>{if(Object.hasOwn(themes,id)){set('background',id);repaint()}};
@@ -155,14 +161,16 @@ const BluuSpace=window.BluuSpace=(()=>{
    const ids=Sheet.top()?.ids;if(!ids?.length)return toast('請選擇至少一項');
    set('tracking',ids);Sheet.closeAll(true);UI.render()
  };
- function greeting(){
+ function greeting(front=false){
    const d=new Date(),name=profiles[mode()][0],mini=get('mini');
-   return h`<header class="greeting spaceTop">
+   const add=front&&BluuApps.allowed('quick');
+   return h`<header class="greeting spaceTop${front?' leTop':''}">
     <div class="spaceMark">${BluuView.wordmark()}
      <button class="vwDate" data-a="dyBrief" title="查看本週" aria-label="${d.getMonth()+1} 月 ${d.getDate()} 日，查看本週"><time>${d.getMonth()+1} 月 ${d.getDate()} 日</time><time class="brMD">${d.getMonth()+1}/${d.getDate()}</time><span> · 星期${WD[d.getDay()]}</span>${ic('right')}</button>
     </div>
-    <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('vCaret')}</button>
-    ${icoBtn('apGlobal','search','全域搜尋')}${icoBtn('apSettings','tune','自訂首頁')}
+    ${front?h`<button class="ico" data-a="apGlobal" title="全域搜尋" aria-label="全域搜尋">${ic('search')}</button>
+     ${add?icoBtn('quick','plus','快速紀錄'):''}`:h`<button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('vCaret')}</button>
+    ${icoBtn('apGlobal','search','全域搜尋')}`}${icoBtn('apSettings','tune','自訂首頁')}
     ${mini&&visible('travel')?icoBtn('mini','expand','展開小屋'):''}
    </header>`
  }
@@ -204,7 +212,7 @@ const BluuSpace=window.BluuSpace=(()=>{
  }
  Object.assign(lifeParts,{today:'今日事項',quick:'生活應用',rhythm:'時段助手'});
  Object.assign(BluuApps.cards,{today:tasks,quick});
- return {init,mode,get,set,keyOf,def,prefs,visible,tracked,showTile,apply,greeting,scene,privateView,soon,recent,profiles}
+ return {init,mode,simpleDay,get,set,keyOf,def,prefs,visible,tracked,showTile,apply,greeting,scene,privateView,soon,recent,profiles}
 })();
 
 // Direct links reuse the original editors, including confirmation & locks.

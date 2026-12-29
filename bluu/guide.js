@@ -4,11 +4,23 @@
 const BluuGuide=window.BluuGuide=(()=>{
  const fold=t=>String(t||'').normalize('NFKC').toLowerCase().replace(/[\s·?？。，！!.,]/g,'');
  const desk=()=>[
+  ['week','幫我安排這週的生活','s_wave','從空檔安排家務與休息','本週 下週 一週安排 時段 待辦 生活規劃 時間 安排生活',
+   ['打開一週安排，選本週或下週','點「安排生活」查看空檔','勾選項目後可改時間與名稱','確認後才會加入日曆'],
+   [['一週安排','wkView','agenda'],['生活日曆','go:days:agenda','agenda']],'agenda'],
+  ['plant','照顧我的植物','s_love','圖鑑、提醒與成長相簿','植物圖鑑 植物花園 澆水 葉子 種植 養護 成長 照顧植物',
+   ['從植物圖鑑挑選品種','點「加入我的花園」','填入名稱與照護時間','照顧後可存下照片與筆記'],
+   [['植物圖鑑','go:days:gardenBook','gardenBook'],['我的植物','go:days:plants','plants']],'gardenBook'],
+  ['look','換布嚕的外觀','s_hop','造型、毛色與個性','造型 柴犬 比熊 馬爾濟斯 毛色 外觀 個性 性格 換狗狗',
+   ['開啟「我的布嚕」','選造型、毛色與個性','點「套用」看看布嚕','可隨時恢復原版'],
+   [['我的布嚕','palEdit','pal'],['衣帽間','go:collection:closet','closet']],'pal'],
+  ['rules','自訂生活流程','s_rest','按時間或開啟時執行','自動化 建立流程 觸發條件 簡報 生活流程 新增流程',
+   ['在「流程」點「新增流程」','選時間、條件與想看的內容','先預覽，再儲存並啟用','開啟布嚕時才會執行'],
+   [['生活自動化','go:rules','autoLife']],'autoLife'],
   ['start','整理我的首頁','s_wave','常用工具與時段','首頁 桌布 自訂 快捷 拖曳 卡片 長按 時段 模式 入口',
-   ['在「今日」長按常用應用','拖曳排序，或點選調整','完成後儲存這個模式的排列'],
+   ['在首頁長按常用工具','拖曳排序，或點選調整','完成後儲存這個模式的排列'],
    [['編輯快捷','apIsland'],['自訂首頁','apSettings']]],
   ['find','快速找工具','s_book','搜尋、紀錄與草稿','搜尋 全域 快速新增 查詢 找東西 快捷鍵 鍵盤',
-   ['從「今日」點放大鏡','電腦可按 Ctrl 或 ⌘ 加 K','輸入工具名稱或想找的紀錄','點進結果核對後再儲存'],
+   ['從首頁點放大鏡','電腦可按 Ctrl 或 ⌘ 加 K','輸入工具名稱或想找的紀錄','點進結果核對後再儲存'],
    [['開啟搜尋','apGlobal'],['全部工具','go:apps:tools']]],
   ['tools','找回隱藏的應用','s_tilt','桌面與顯示設定','消失 不見 還原 功能 隱藏 顯示 應用 模組 資料夾',
    ['先檢查應用是否啟用','再看所屬模組是否顯示','健康工具可以個別隱藏','停用入口會保留原紀錄'],
@@ -23,7 +35,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    [['進入小屋','go:house','house'],['衣帽間','go:collection:closet','closet'],['布嚕圖鑑','go:collection','collect']],'house'],
   ['day','補記之前的生活','s_water','選日期與紀錄類別','補登 健康 飲水 補記 歷史 日誌 上週 昨天 時間軸',
    ['在健康中心點選日期','選要補記的工具','核對時間與內容再儲存','用藥只確認實際服用情況'],
-   [['健康中心','go:health','health'],['生活庫','go:library']],'health'],
+   [['健康中心','go:health','health'],['日記','go:library','library']],'health'],
   ['kitchen','把食材變成餐單','s_cook','從庫存找到食譜','智慧廚房 料理 冰箱 食譜 庫存 食材 餐單 採買',
    ['先在冰箱登記現有食材','開啟食譜，選「庫存優先」','挑選料理後加入餐單','實際使用後再調整庫存'],
    [['我的冰箱','go:kitchen:fridge','pantry'],['開啟食譜','go:kitchen:recipes','recipes'],['小廚房','go:kitchen','kitchen']],'kitchen'],
@@ -44,7 +56,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    [['生活應用','go:apps'],['桌布與小組件','dsWall']]],
   ['review','回顧這個月','s_report','週、月、年與照片','看週報 生活週報 月報 年報 匯出回顧 年度 回顧 月曆',
    ['先挑一週、一個月或一年','點日曆查看那天的紀錄','右上角可匯出回顧','可另選加上美食照片'],
-   [['生活週報','go:report','weekly'],['生活庫','go:library','library']],'weekly'],
+   [['生活週報','go:report','weekly'],['日記','go:library','library']],'weekly'],
   ['clothes','排一週穿搭','s_rain','挑單品和安排日期','衣櫃 穿搭 搭一套 衣物 洗衣 配衣服 造型 衣著',
    ['放入常穿的衣物','點「搭一套」挑選單品','選擇日期，儲存穿搭','實際穿過再記錄'],
    [['電子衣櫃','go:days:outfits','outfits']],'outfits'],
@@ -77,10 +89,10 @@ const BluuGuide=window.BluuGuide=(()=>{
    [['芝芝連動','go:chizu','chizu']],'chizu']
  ];
  const groups=[
-  ['上手','start find desk tools ai link'],
-  ['生活','day clinic kitchen tray clothes review'],
-  ['玩樂','house play film album atlas trip'],
-  ['設定','notify display save compact private camera']
+  ['上手','start find week desk tools ai link'],
+  ['生活','day clinic kitchen plant tray clothes review'],
+  ['玩樂','house look play film album atlas trip'],
+  ['設定','notify rules display save compact private camera']
  ].map(([title,keys])=>[title,keys.split(' ')]);
  // Exact titles take priority over a mention in a step or troubleshooting note.
  const matching=(list,words)=>{
@@ -96,7 +108,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    };
    return list.map(t=>[t,rank(t)]).filter(([,n])=>n>=0).sort((a,b)=>a[1]-b[1]).map(([t])=>t)
  };
- const visible=x=>!x[7]||BluuApps.allowed(x[7]);
+ const visible=x=>(!x[7]||BluuApps.allowed(x[7]))&&(x[0]!=='week'||BluuApps.allowed('ask'));
  const topics=()=>desk().filter(visible);
  const readQuery=q=>q.replace(/^(?:請問|請|教我|布嚕|幫我)\s*/,'').replace(/^(?:(?:請)?問一下|使用指南|操作說明|怎麼|如何|在哪裡|教學)\s*(?:找到|找|開啟|看|用|使用|進入|設定)?/,'');
  const get=k=>topics().find(t=>t[0]===k);
@@ -112,7 +124,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    }
   }
  };
- const art={start:'dy_lodge',find:'dy_search',tools:'dy_folders',ai:'s_think',trip:'dy_travel',house:'s_hop',day:'dy_health',kitchen:'dy_kitchen',notify:'dy_alarm',display:'dy_color',save:'dy_inbox',private:'dy_pass',link:'g_k_link',desk:'dy_tasks',review:'dy_popup',clothes:'dy_hangers',tray:'dy_bento',clinic:'hf_book',atlas:'dy_stamptokyo',play:'dy_playbox',film:'dy_camera',album:'dy_memory',camera:'dy_post',compact:'dy_box'};
+ const art={week:'dy_today',plant:'dy_plant',look:'dy_pupbluu',rules:'dy_rules',start:'dy_lodge',find:'dy_search',tools:'dy_folders',ai:'s_think',trip:'dy_travel',house:'s_hop',day:'dy_health',kitchen:'dy_kitchen',notify:'dy_alarm',display:'dy_color',save:'dy_inbox',private:'dy_pass',link:'g_k_link',desk:'dy_tasks',review:'dy_popup',clothes:'dy_hangers',tray:'dy_bento',clinic:'hf_book',atlas:'dy_stamptokyo',play:'dy_playbox',film:'dy_camera',album:'dy_memory',camera:'dy_post',compact:'dy_box'};
  const results=(q,group)=>{
    const words=readQuery(q.normalize('NFKC')).split(/\s+/).map(fold).filter(Boolean);
    const list=topics(),ids=groups[group][1];
@@ -123,7 +135,7 @@ const BluuGuide=window.BluuGuide=(()=>{
  ACTS.vwGuide=()=>{
   const lessons=new Set(topics().map(t=>t[0]));
   const o={title:'使用指南',group:0,query:'',body:()=>h`<div class="vwGuide">
-    <div class="vwWelcome"><div><small>BLUU LIFE · 1.2</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
+    <div class="vwWelcome"><div><small>BLUU LIFE · 2.0</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
     <label class="vwLearnFind">${ic('search')}<input type="search" enterkeyhint="search" aria-label="搜尋操作說明" placeholder="搜尋操作說明" value="${o.query}" maxlength="48" autocomplete="off" autocapitalize="none"></label>
     <div class="vwLearnGroups" role="group" aria-label="指南分類"${BluuKit.attr('hidden',!!o.query.trim())}>
      ${groups.map(([title,keys],i)=>keys.some(k=>lessons.has(k))?h`<button type="button" data-guide="${i}" aria-pressed="${i===o.group}">${title}</button>`:'')}
