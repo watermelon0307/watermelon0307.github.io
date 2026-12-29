@@ -7,7 +7,7 @@ import warnings
 from pathlib import Path
 from zipfile import ZipFile
 
-from verify_assets import OFFLINE_ASSETS, OFFLINE_GROUPS, PREFIX, REQUIRED, verify
+from verify_assets import OFFLINE_ASSETS, OFFLINE_GROUPS, PREFIX, REQUIRED, entry_assets, verify
 
 
 class VerifyAssets(unittest.TestCase):
@@ -50,6 +50,56 @@ class VerifyAssets(unittest.TestCase):
                     warnings.filterwarnings('ignore', category=UserWarning, message='Duplicate name:.*')
                     out.writestr(PREFIX[extension] + self.model, self.contents[self.model])
         return path
+
+    def test_real_entry(self):
+        web = Path(__file__).resolve().parents[2]
+        startup = entry_assets(web)
+        for asset in ('yw-idn.js', 'yw-lock.js', 'index.app.js', 'yw-cloud-save.js', 'os/mcp-vault.js'):
+            self.assertIn(asset, startup)
+        self.assertFalse([name for name in startup if not (web / name).is_file()])
+
+    def use_inline_entry(self):
+        self.replace_entry(b'<script src="./yw-idn.js" data-account-root></script><script src="./yw-lock.js"></script>',
+                           b'<script data-account-root data-source="yw-idn.js">\nfixture</script>'
+                           b'<script>const installWarmthTags = () => document.write(markup.join(""))</script>')
+        self.replace_entry(b'<script type="module" src="index.app.js"></script>',
+                           b'<template data-wos-launch><script defer src="./yw-lock.js"></script>'
+                           b'<script type="module" src="./index.app.js"></script>')
+        self.replace_entry(b'<script defer src="./yw-cloud-save.js"></script>',
+                           b'<script defer src="./yw-cloud-save.js"></script>'
+                           b'</template><script>installWarmthTags()</script>')
+
+    def test_inline_launcher_archives(self):
+        self.use_inline_entry()
+        for suffix in PREFIX:
+            with self.subTest(suffix=suffix):
+                self.assertEqual(verify(self.bundle(suffix), self.web), (len(self.contents), 3))
+
+    def test_inline_controller_stale_or_inert(self):
+        self.use_inline_entry()
+        source = self.contents['index.html']
+        for before, after in [
+            (b'\nfixture</script>', b'\nchanged</script>'),
+            (b'data-account-root', b'async data-account-root'),
+            (b'data-account-root', b''),
+            (b'<script data-account-root', b'<script src="./os/boot.js"></script><script data-account-root'),
+            (b'data-source="yw-idn.js"', b'data-source="yw-lock.js"'),
+            (b'document.write(markup.join(""))', b''),
+            (b'data-wos-launch', b''),
+            (b'installWarmthTags()', b''),
+            (b'<script>installWarmthTags()', b'<script type="text/plain">installWarmthTags()'),
+            (b'defer src="./yw-lock.js"', b'src="./yw-lock.js"'),
+            (b'defer src="./yw-cloud-save.js"', b'async src="./yw-cloud-save.js"'),
+            (b'defer src="./os/mcp-vault.js"', b'type="text/plain" src="./os/mcp-vault.js"'),
+            (b'os/mcp-vault.js', b'yw-cloud-save.js'),
+            (b'yowen-id.js', b'yw-idn.js'),
+            (b'</template>', b''),
+        ]:
+            with self.subTest(change=(before, after)):
+                self.contents['index.html'] = source
+                self.replace_entry(before, after)
+                with self.assertRaises(ValueError):
+                    verify(self.bundle(), self.web)
 
     def test_android_and_ios(self):
         for suffix in ['.apk', '.aab', '.ipa']:

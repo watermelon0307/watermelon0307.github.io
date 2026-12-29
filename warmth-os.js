@@ -1343,7 +1343,7 @@
     } catch { return Promise.resolve(); }
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
-  function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
+  function moving(on) { layer && layer.classList.toggle("wos-moving", on); syncCrumb(); }
   function begin(backSwipe = false) { if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
@@ -3193,6 +3193,8 @@
   }
   function resetCrumb(w) {
     w.childOpen = w.sub = w.needCrumb = w.clash = false;
+    w.crumbDue = 0;
+    syncCrumb();
     if (w.crumb) w.crumb.hidden = true;
   }
   function lookCrumb(w, initial) {
@@ -3204,13 +3206,53 @@
     // 之後只會收起（例如開場動畫結束、露出畫面自己的返回鍵），不會在打開彈窗時突然冒出來
     if (w.needCrumb && has) { w.needCrumb = false; relabel(); }
   }
+  // 只有前景頁需要外殼補返回鍵時才持續檢查。開場後的第二次判斷
+  // 在頁面被蓋住時保留期限，回來才量，不替每個背景視窗留計時器。
+  let crumbTimer = 0, crumbOwner = null, crumbSuspended = false;
+  function crumbTarget() {
+    if (crumbSuspended || !visible || busy || document.hidden) return null;
+    const w = topW();
+    return w && w.crumb && w.ready && !w.unloaded && !w.childOpen &&
+      (w.crumbDue || w.needCrumb || w.clash) ? w : null;
+  }
+  function syncCrumb() {
+    const w = crumbTarget();
+    if (w === crumbOwner && crumbTimer) return;
+    clearTimeout(crumbTimer);
+    crumbTimer = 0;
+    crumbOwner = w;
+    if (!w) return;
+    const wait = w.crumbDue ? Math.max(0, Math.ceil(w.crumbDue - performance.now())) : Infinity;
+    crumbTimer = setTimeout(probeCrumb, w.needCrumb || w.clash ? Math.min(450, wait) : wait);
+  }
+  function probeCrumb() {
+    const w = crumbOwner;
+    crumbTimer = 0;
+    crumbOwner = null;
+    if (w && w === crumbTarget()) {
+      const now = performance.now();
+      if (w.crumbDue && now >= w.crumbDue) {
+        w.crumbDue = 0;
+        w.crumbReview = now + 1600;
+        lookCrumb(w, true);
+      } else if (!w.crumbDue && now >= w.crumbReview) {
+        w.crumbReview = now + 1600;
+        lookCrumb(w);
+      }
+      if (w.needCrumb || w.clash) crumbClash(w);
+    }
+    syncCrumb();
+  }
   function checkCrumb(w) {
     if (!w.crumb) return;
+    w.crumbDue = performance.now() + 900;
     lookCrumb(w, true);
-    setTimeout(() => lookCrumb(w, true), 900);
+    syncCrumb();
   }
-  // 畫面內切換（開場動畫結束、打開子頁）之後返回鍵可能出現或消失：定時看一下最上面那張
-  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0]) lookCrumb(w); } }, 1600);
+  window.addEventListener("wos:shell-visible", syncCrumb);
+  document.addEventListener("visibilitychange", syncCrumb);
+  window.addEventListener("pagehide", () => { crumbSuspended = true; syncCrumb(); });
+  window.addEventListener("pageshow", () => { crumbSuspended = false; syncCrumb(); });
   // 「‹ 上一頁」底下剛好是畫面自己的按鈕（例如朋友圈發文框左上角的「取消」）：先讓開，那個按鈕收起來再出現
   function crumbClash(w) {
     const c = w.crumb;
@@ -3228,8 +3270,8 @@
     } catch { hit = false; }
     if (hit !== !!w.clash) { w.clash = hit; relabel(); }
   }
-  setInterval(() => { if (visible && !busy && !document.hidden) { const w = topW(); if (w && w !== wins[0] && !w.childOpen && (w.needCrumb || w.clash)) crumbClash(w); } }, 450);
   function relabel() {
+    syncCrumb();
     wins.forEach((w, i) => {
       if (!w.crumb) return;
       const below = wins[i - 1];

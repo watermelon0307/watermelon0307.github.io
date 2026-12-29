@@ -29,8 +29,9 @@ def digest(stream):
     return sha.hexdigest()
 
 
-# Synchronous account and lock initialization precede deferred authentication
-# and the credential vault. They must all run before the cloud controller.
+# Legacy launch runs account and lock synchronously. In the desktop entry
+# the same account code is inline and the lock runs before the other deferred
+# controllers. Both layouts require the vault before the cloud controller.
 SYNC_SCRIPTS = (
     ('yw-idn.js', False), ('yw-lock.js', False),
     ('yowen-supabase.js', True), ('yowen-id.js', True),
@@ -41,22 +42,90 @@ STORE_HEADER = b'window.__YW_STORE_BUILD__ = true;\n'
 
 class Entry(HTMLParser):
     """Resolve startup files from index.html without opening any URLs."""
-    def __init__(self):
+    def __init__(self, web):
         super().__init__()
+        self.web = web
         self.versions = []
         self.scripts = []
         self.assets = set()
+        self.inline_account = False
+        self.launch = False
+        self.await_install = False
+        self.installer = False
+        self.body = None
+        self.script_count = 0
+
+    def handle_data(self, text):
+        if self.body is not None:
+            self.body.append(text)
+
+    def handle_endtag(self, tag):
+        if tag == 'template':
+            if not self.launch:
+                raise ValueError('入口應用群組不完整')
+            self.launch = False
+            self.await_install = True
+        elif tag == 'script' and self.body is not None:
+            body = ''.join(self.body)
+            self.body = None
+            if self.await_install:
+                if not self.installer or body.strip() != 'installWarmthTags()':
+                    raise ValueError('入口應用群組未啟動')
+                self.await_install = False
+            elif self.inline_account and self.script_count == 1:
+                path = self.web / 'yw-idn.js'
+                if not path.is_file() or not body.strip() or body != '\n' + path.read_text(encoding='utf-8'):
+                    raise ValueError('入口身分隔離程式與 yw-idn.js 不一致')
+            elif 'const installWarmthTags =' in body and 'document.write(markup.join(""))' in body:
+                self.installer = True
+
+    def close(self):
+        super().close()
+        if self.await_install or self.launch or self.body is not None:
+            raise ValueError('入口腳本或應用群組不完整')
+        if self.inline_account != self.installer:
+            raise ValueError('身分或載入順序與入口版本不同')
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        # A launch group is inert until the immediately following parser
+        # script installs it. Never count an arbitrary template as running.
+        if self.await_install and (tag != 'script' or attrs):
+            raise ValueError('入口應用群組缺少啟動指令')
+        if tag == 'template':
+            if self.launch or not self.installer or 'data-wos-launch' not in attrs:
+                raise ValueError('入口應用群組缺少啟動程式')
+            self.launch = True
+            return
+        if self.launch and tag not in ('script', 'link', 'meta'):
+            raise ValueError('入口應用群組只支援直接載入資源')
         if tag == 'meta' and attrs.get('name') == 'yw-build':
             self.versions.append(attrs.get('content'))
         if tag == 'script':
+            self.script_count += 1
             url = attrs.get('src')
+            if 'src' not in attrs:
+                if self.launch:
+                    raise ValueError('入口應用群組不支援行內程式')
+                if 'data-account-root' in attrs or attrs.get('data-source') == 'yw-idn.js':
+                    if (self.script_count != 1 or set(attrs) != {'data-account-root', 'data-source'}
+                            or attrs.get('data-source') != 'yw-idn.js'):
+                        raise ValueError('身分初始化重複、屬性或載入順序不同')
+                    self.inline_account = True
+                    self.assets.add('yw-idn.js')
+                    self.scripts.append(('yw-idn.js', False, False))
+                if attrs.get('type') in (None, 'text/javascript') and 'nomodule' not in attrs:
+                    self.body = []
+                return
         elif tag == 'link':
             url = attrs.get('href')
         else:
             return
+        if self.launch:
+            allowed = {'src', 'href', 'defer', 'type', 'rel', 'crossorigin', 'data-native-adapter', 'name', 'content'}
+            if (set(attrs) - allowed or not re.fullmatch(r'\./(?:[\w-]+/)*[\w.-]+\.(?:m?js|css)(?:\?v=[\w.-]+)?', url or '')
+                    or (tag == 'link' and attrs.get('rel') != 'stylesheet')):
+                raise ValueError('啟動程式無法載入入口資源 ' + str(url))
         if not url:
             return
         src = urlsplit(url)
@@ -71,12 +140,14 @@ class Entry(HTMLParser):
             kind = (attrs.get('type') or '').strip().lower()
             if 'nomodule' in attrs or kind not in ('', 'text/javascript', 'application/javascript', 'module'):
                 return
+            if self.inline_account and name in dict(SYNC_SCRIPTS) and (not self.launch or kind == 'module'):
+                raise ValueError('身分、權限或雲端存檔載入順序不同')
             delayed = 'defer' in attrs or kind == 'module'
             self.scripts.append((name, delayed, 'async' in attrs))
 
 
 def entry_assets(web):
-    entry = Entry()
+    entry = Entry(web)
     entry.feed((web / 'index.html').read_text(encoding='utf-8'))
     entry.close()
     sw = (web / 'sw.js').read_text(encoding='utf-8')
@@ -85,11 +156,16 @@ def entry_assets(web):
         raise ValueError('入口網頁與離線版本不一致')
     critical = dict(SYNC_SCRIPTS)
     scripts = [item for item in entry.scripts if item[0] in critical]
-    expected = [(name, delayed, False) for name, delayed in SYNC_SCRIPTS]
+    expected = [(name, delayed or (entry.inline_account and name == 'yw-lock.js'), False)
+                for name, delayed in SYNC_SCRIPTS]
     if scripts != expected or entry.scripts[0][0] != 'yw-idn.js':
         raise ValueError('身分、權限或雲端存檔腳本缺漏、重複或載入順序不同')
-    if 'index.app.js' not in [s[0] for s in entry.scripts]:
-        raise ValueError('入口沒有載入主程式')
+    if [s for s in entry.scripts if s[0] == 'index.app.js'] != [('index.app.js', True, False)]:
+        raise ValueError('入口沒有載入主程式或主程式重複、非依序執行')
+    if entry.inline_account:
+        names = [s[0] for s in entry.scripts]
+        if not names.index('yw-lock.js') < names.index('index.app.js') < names.index('yowen-supabase.js'):
+            raise ValueError('鎖定、主程式與登入載入順序不同')
     return entry.assets | {'index.html', 'sw.js', 'yw-sqlite.wasm'}
 
 
