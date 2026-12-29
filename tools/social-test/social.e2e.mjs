@@ -65,6 +65,13 @@ try {
   }
   await p.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(await p.locator('.total').allTextContents(), ['128', '24', '36', '5', '8']);
+  const missing = await page();
+  await missing.route('**/avatars/duheng.webp', (r) => r.abort());
+  await missing.goto(path);
+  const mio = missing.getByRole('button', { name: 'Mio', exact: true }).first();
+  await mio.locator('.avatar').filter({ hasText: 'M' }).waitFor();
+  assert.equal(await mio.locator('.presence').count(), 1);
+  await missing.close();
   const query = p.getByRole('searchbox');
   assert.equal(dictionaryRequests, 0);
   await query.fill('小川');

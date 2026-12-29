@@ -198,10 +198,11 @@ function avatar(f, size = 44, online = false) {
   let src = L.okImg(f.avatar);
   if (preview && f.picture)
     src = f.picture === 'cat' ? 'social/cat.svg' : '../avatars/' + f.picture + '.webp';
-  const a = span(
-    'avatar',
-    src ? img(src) : f.kind === '匿名' ? icon('ghost') : Array.from(f.nickname || '?')[0],
-  );
+  const fallback = () => (f.kind === '匿名' ? icon('ghost') : Array.from(f.nickname || '?')[0]);
+  const photo = src && img(src);
+  const a = span('avatar', photo || fallback());
+  // An unavailable image should not remove the presence indicator.
+  if (photo) photo.addEventListener('error', () => photo.replaceWith(fallback()), { once: true });
   a.style.setProperty('--size', size + 'px');
   if (online && f.status)
     a.append(

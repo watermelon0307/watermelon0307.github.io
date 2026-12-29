@@ -728,6 +728,30 @@ const keepGroups=async(t,groups)=>{
 // preserve it locally. No arbitrary URLs are copied or sent to the network.
 const imagePath='icons/icon-96.png', w3='os/weather-bottle/wb-3d.js', pages='yw-pages-'+version;
 const bytesOf=path=>readFileSync(new URL('../../'+path,import.meta.url));
+// Only reuse visited, public sample portraits. The client must still
+// update when images are missing, stale, private or from another site.
+for(const visited of [false,true]){
+  const t=fixture(visited?'social':'ok');
+  const photos=Array.from(t.required.PUBLIC_COPIES).filter(r=>r[3]==='social').map(r=>r[0]);
+  const {example}=await import('../../os/social/model.mjs');
+  const {friends,candidates,me}=example();
+  const expected=[...new Set([...friends,...candidates,me].map(f=>f.picture).filter(k=>k&&k!=='cat'))];
+  assert.deepEqual(photos.sort(),expected.map(k=>'avatars/'+k+'.webp').sort());
+  const img=(path,body,headers={})=>resource(path,body,{'content-type':'image/webp',...headers});
+  const prev=t.stores.get(ordinary);
+  const chuan='avatars/asakuraminato.webp',mio='avatars/duheng.webp';
+  const others=photos.filter(path=>path!==chuan && path!==mio);
+  prev.set(scope+chuan,img(chuan,bytesOf(chuan)));
+  t.stores.get(t.previous).set(scope+mio,img(mio,bytesOf(mio)));
+  prev.set(scope+others[0],img(others[0],bytesOf(others[0]),{'cache-control':'private'}));
+  prev.set(scope+others[1],img(others[1],Buffer.alloc(bytesOf(others[1]).length)));
+  prev.set(scope+others[2],img(others[2]+'?user=other',bytesOf(others[2])));
+  await keepGroups(t,visited?[socialFiles]:[]);
+  const cached=t.stores.get(pages)||new Map();
+  assert.deepEqual([...cached.keys()].sort(),visited?[scope+chuan,scope+mio].sort():[]);
+  assert.ok(!t.network.some(path=>photos.includes(path)));
+  console.log('✓ optional demo portraits',visited?'visited':'unused');
+}
 for(const scenario of ['unused','photo','partial','exact','cut']){
   const t=fixture(scenario==='cut'?'call-cut':'ok',webcrypto);
   const prev=t.stores.get(ordinary),photo='yw-call-extras.js';
@@ -892,7 +916,10 @@ for(const scenario of ['full group','entry missing','dependency missing','stale 
   const names=rows.filter(r=>r[3]==='weather').map(r=>r[0]);
   assert.equal(names.length,4);
   assert.equal(names.at(-1),w3);
-  const walls=rows.filter(r=>r[0].startsWith('os/art/themes/')),rest=rows.filter(r=>!walls.includes(r));
+  const walls=rows.filter(r=>r[0].startsWith('os/art/themes/'));
+  const photos=rows.filter(row=>row[3]==='social');
+  assert.ok(photos.reduce((sum,row)=>sum+row[1],0)<=512*1024);
+  const rest=rows.filter(r=>!walls.includes(r)&&!photos.includes(r));
   assert.equal(rest.filter(row=>row[3]!=='pet').length,27);
   assert.equal(rest.filter(row=>row[3]==='pet').length,6);
   assert.ok(rest.reduce((sum,r)=>sum+r[1],0)<2097152);

@@ -12,29 +12,37 @@ const themes=['abyss','amethyst','christmas','gothic','valentine','vapor'];
 const graphics=['vendor/three/three.min.js','os/weather-bottle/wb-3d-glsl.js','os/weather-bottle/wb-3d-parts.js','os/weather-bottle/wb-3d.js'];
 const walls=['aether','apricot','aurora','berrynote','celadon','clearsky','dream','ember','milktea','mintdiary','moon','neon','pinkfog','ribbon','starglass','wisteria']
   .flatMap(name=>['day-p','day-w','night-p','night-w'].map(kind=>'os/art/themes/'+name+'-'+kind+'.webp'));
+// Public sample art only. No private avatars, account keys, or URL scans.
+const portraits=['asakuraminato','duheng','zero','xiatang','lingyao','jiangyubai','wuyan','jiangyu',
+  'herl','guwenzhou','liwei','izawaseiya','aetheran','gen','peijin'].map(name=>'avatars/'+name+'.webp');
 const paths=[
   'icons/apple-touch-icon.png','icons/icon-96.png',
   ...themes.flatMap(name=>['','-tab','-tab-l'].map(kind=>'os/dream-wall/'+name+kind+'.webp')),
   ...['christmas','gothic','valentine'].map(name=>'os/dream-wall/'+name+'-live.webp'),
   // 十六套主題的桌布（日夜 × 直橫）：只有這台裝置用過的那幾張會沿用，不會替沒選過的主題下載
   ...walls,
+  ...portraits,
   ...graphics,
   // 只保留用過且雜湊相符的公開桌寵程式，從不讀取領養紀錄或個人造型。
   ...['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(file=>'os/pet-'+file)
 ];
 assert.equal(new Set(paths).size,paths.length);
 const lines=[];
-let total=0,wallSize=0;
+let total=0,wallSize=0,portraitSize=0;
 for(const path of paths){
   const body=await readFile(new URL(path,root));
   assert.ok(body.length>0 && body.length<=1024*1024,path);
-  if(walls.includes(path)){ assert.ok(body.length<=120*1024,path+' over 120 KB'); wallSize+=body.length; } else total+=body.length;
+  if(walls.includes(path)){ assert.ok(body.length<=120*1024,path+' over 120 KB'); wallSize+=body.length; }
+  else if(portraits.includes(path))portraitSize+=body.length;
+  else total+=body.length;
   const digest=createHash('sha256').update(body).digest('hex');
   const fields=[path,body.length,digest];
   if(graphics.includes(path))fields.push('weather');
+  if(portraits.includes(path))fields.push('social');
   if(path.startsWith('os/pet-'))fields.push('pet');
   lines.push('  '+JSON.stringify(fields));
 }
+assert.ok(portraitSize<=512*1024,'Optional demo portraits exceed 512 KiB');
 assert.ok(total<2*1024*1024,'Optional carry-over exceeds 2 MiB');
 assert.ok(wallSize<16*300*1024,'Theme wallpapers exceed 300 KB per theme');
 const prefix='const PUBLIC_COPIES = [\n',suffix='\n]; // public copies';
@@ -365,5 +373,5 @@ if(entryHtml!==document){
 }
 if(next!==src&&args[0]==='--write')await writeFile(worker,next);
 else assert.ok(next===src,'Optional offline assets changed. Run node tools/check/offline-carry.mjs --write and review sw.js.');
-console.log(paths.length+' optional assets, '+(total+wallSize)+' bytes');
+console.log(paths.length+' optional assets, '+(total+wallSize+portraitSize)+' bytes');
 console.log(rows.length+' startup files, '+size+' bytes, '+version);

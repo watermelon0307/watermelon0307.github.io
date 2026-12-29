@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1948-social";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1949-social";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -703,6 +703,21 @@ const PUBLIC_COPIES = [
   ["os/art/themes/wisteria-day-w.webp",73918,"c43addf1914dc083af8969389dc3fdddbc33ee6280ef707905082b4cef7a2df3"],
   ["os/art/themes/wisteria-night-p.webp",74300,"07424111412ac017d5f1380eb8e3871410a9fce8432e20db2f65ad378fea3a8b"],
   ["os/art/themes/wisteria-night-w.webp",71784,"75dc19eb3b049445a8083f103c3988ad408047954206427328515755f74e516b"],
+  ["avatars/asakuraminato.webp",29920,"2b583a25956ca913367528a4a889233bfd5ccc30da3441c8b760b5e57e5f6c77","social"],
+  ["avatars/duheng.webp",27884,"66501cc77e82ac9ccf4a9a467e6bc5ff00c249fc3a06748c8236280307d6fbaa","social"],
+  ["avatars/zero.webp",16782,"08e20942809f4b29dc80c7972bbb2163653d524562df8798f6992a9c285bed41","social"],
+  ["avatars/xiatang.webp",28788,"801fb3d4c27a693f719c024dd42b15c8eefa7a7e482f4202d17619273634b44c","social"],
+  ["avatars/lingyao.webp",32532,"4c2457fe3e707871a3bcabc20b69657f9c15e50ff80c4221e81c38cae5703760","social"],
+  ["avatars/jiangyubai.webp",31810,"bc01721db2d982a7b7f27f973fff20818aeb69b884b6a835d171ea391deeedbf","social"],
+  ["avatars/wuyan.webp",28942,"74bb785a4558be88698b30ee85d51ece83a1a08f044efff5c13ae92dc3937e4b","social"],
+  ["avatars/jiangyu.webp",29522,"b68937894d71cb048cd5e25866b5f8257803b4af70f23aafb902cd69a24c5e34","social"],
+  ["avatars/herl.webp",25136,"57903a1217cdc6a1e9bfbefebb1d2f54092a0e7ec6018d12d97d2cd87579f074","social"],
+  ["avatars/guwenzhou.webp",22466,"d375dbe7b289191d9710bd5c0be48f9c1e3d21b4c9f9fd4384567f4bb84d77d1","social"],
+  ["avatars/liwei.webp",14658,"736eaa758b7df8bd4b7fe54a0c6fe25d0f017b897a693f6838f0dbbd3c865267","social"],
+  ["avatars/izawaseiya.webp",28148,"f252944c842f92e0151245a77302eb668e0138c71f7d6bab976a9d4573ec5cfe","social"],
+  ["avatars/aetheran.webp",38738,"cf17db9d2e4d1e4a3df5b5dea547ade3a317233fb1a57086a215b9f08d7b605f","social"],
+  ["avatars/gen.webp",22550,"cee485580cc0a4307acc74903bc3b287badf16c81b0a00a5ce22f08a7ba81498","social"],
+  ["avatars/peijin.webp",31866,"2525329f5170e31cba13b36ec708286e6ae17b9333a44ceae16badaf920a41ec","social"],
   ["vendor/three/three.min.js",760677,"ae1b0ea208fcc43cfd26264765b8f723c33064fcda3ad8bd51c2720af3d8450e","weather"],
   ["os/weather-bottle/wb-3d-glsl.js",25513,"928b55f6114792424b94b8791411191771c340934efa950370f8bd0c2cdf8398","weather"],
   ["os/weather-bottle/wb-3d-parts.js",30165,"5ce90868cb74300465a7af1c3005956be98b035a36b00dad8741100afa1e464d","weather"],
@@ -716,7 +731,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1948-social";
+const STARTUP_VERSION = "2026-12-29-v1949-social";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1429,8 +1444,11 @@ async function copyPetFiles(read,signal,selected) {
   }
   if (loader && !signal.aborted) await (await shellCache()).put(...loader);
 }
-async function copyIfPresent(read,signal) {
-  const images=PUBLIC_COPIES.filter(row=>!row[3]);
+async function copyIfPresent(read,signal,selected) {
+  // Reuse verified public demo portraits only if this device opened Social.
+  // Missing pictures are optional and never cause a download during install.
+  const social=selected.has(new URL(SOCIAL_BUNDLE[0],SCOPE).href);
+  const images=PUBLIC_COPIES.filter(row=>!row[3] || (social && row[3]==="social"));
   const group=PUBLIC_COPIES.filter(row=>row[3]==="weather");
   const pick=row=>pinnedFile(row,read,signal).catch(()=>null);
   // Check the weather entry before loading the shared 3D library. Publish
@@ -1540,7 +1558,7 @@ async function carryPublic(read,selected) {
   async function carry() {
     const signal=control.signal;
     if (await lowSpace() || signal.aborted) return;
-    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal,wrote=>{advanced=wrote;}),copyPetFiles(read,signal,selected)]);
+    await Promise.allSettled([copyIfPresent(read,signal,selected),copyStartup(read,selected,signal,wrote=>{advanced=wrote;}),copyPetFiles(read,signal,selected)]);
   }
   try { await Promise.race([carry(),expire]); }
   finally { clearTimeout(timer); }
