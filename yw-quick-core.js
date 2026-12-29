@@ -29,10 +29,12 @@
   }
   var subs = [];
   function write(k, v, why) {
-    var raw = JSON.stringify(v), s = ls();
+    var raw, s = ls();
+    if (!s) return false;
     try {
-      if (s) s.setItem(k, raw);
-      if (k === LK && (!s || s.getItem(k) !== raw)) return false;
+      raw = JSON.stringify(v);
+      s.setItem(k, raw);
+      if (s.getItem(k) !== raw) return false;
     } catch (e) { return false; }
     cache[k] = { raw: raw, val: v };
     subs.slice().forEach(function (f) { try { f(k, why || ''); } catch (e) { console.warn('[quick]', e); } });
@@ -51,12 +53,24 @@
   function hex(v) { return /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : ''; }
 
   // ---------- 角色 ----------
-  function char(id) { return obj(read(CK)[id]); }
+  // Display code can use defaults. Editors must distinguish a missing row
+  // from an unreadable book, including the first read used to build a patch.
+  function editable(id) {
+    if (!id) return null;
+    var all = read(CK,true);
+    if (!all || (Object.hasOwn(all,id) && obj(all[id]) !== all[id])) return null;
+    return all;
+  }
+  function char(id,strict) {
+    var all = strict===true ? editable(id) : read(CK);
+    return !all ? null : Object.hasOwn(all,id) ? obj(all[id]) : {};
+  }
   function chars() { return read(CK); }
   // Clear just the matching deadlines in a single storage write, retaining
   // notes, tags and changes made while a save was pending.
   function clearMutes(due) {
-    var all=read(CK), next=null;
+    var all=read(CK,true), next=null;
+    if (!all) return false;
     for(var pair of due){
       var id=pair[0], end=pair[1];
       if(!Object.hasOwn(all,id) || all[id]?.mu!==end || end>Date.now())continue;
@@ -69,8 +83,12 @@
   }
   /** 改一位角色的快捷資料。label 有給就記進「最近操作」，可以撤銷 */
   function setChar(id, patch, label) {
-    if (!id) return false;
-    var all = Object.assign({}, read(CK)), was = clone(all[id]), next = Object.assign({}, obj(all[id]));
+    return saveChar(editable(id), id, patch, label);
+  }
+  function saveChar(book,id,patch,label) {
+    if (!book) return false;
+    var all = Object.assign(Object.create(null), book);
+    var was = label && clone(all[id]), next = Object.assign({}, obj(all[id]));
     Object.keys(patch).forEach(function (k) { if (patch[k] === undefined || patch[k] === '' || patch[k] === null || (Array.isArray(patch[k]) && !patch[k].length)) delete next[k]; else next[k] = patch[k]; });
     if (Object.keys(next).length) all[id] = next; else delete all[id];
     if (!write(CK, all, 'char')) return false;
@@ -80,9 +98,11 @@
   /** 改備註：舊的記進暱稱歷史 */
   function setRemark(id, name) {
     name = cut(String(name || '').replace(/\s+/g, ' ').trim(), 24);
-    var c = char(id), h = arr(c.nh).filter(function (x) { return x && x[0] !== c.rk; });
+    var book = editable(id);
+    if (!book) return false;
+    var c = obj(book[id]), h = arr(c.nh).filter(function (x) { return x && x[0] !== c.rk; });
     if (c.rk && c.rk !== name) h.unshift([c.rk, Date.now()]);
-    return setChar(id, { rk: name, nh: h.slice(0, HIS_MAX) }, name ? '備註改成「' + name + '」' : '清除備註');
+    return saveChar(book, id, { rk: name, nh: h.slice(0, HIS_MAX) }, name ? '備註改成「' + name + '」' : '清除備註');
   }
   /** 列表和聊天室頂端顯示的名字 */
   function nameOf(id, orig, entry) { var c = entry || char(id); return c.rk || c.nick || orig || ''; }
@@ -121,8 +141,14 @@
   }
   function sigLine(id, orig, opt, entry) { var s = sigOf(id, orig, opt, entry); return s.show ? (s.deco ? s.deco + ' ' : '') + String(s.t || '').replace(/\s*\n+\s*/g, ' ') : ''; }
   /** 寫一句新的簽名；by：me（你）或 ai（AI 生成，標示虛構） */
+  function signatureBook(id) {
+    var book=editable(id), sig=book?.[id]?.sig;
+    return sig!=null && obj(sig)!==sig ? null : book;
+  }
   function setSig(id, text, opt) {
-    var o = opt || {}, s = Object.assign({}, obj(char(id).sig)), t = cut(String(text || '').replace(/\r/g, '').trim(), SIG_MAX);
+    var book = signatureBook(id);
+    if (!book) return false;
+    var o = opt || {}, s = Object.assign({}, obj(book[id]?.sig)), t = cut(String(text || '').replace(/\r/g, '').trim(), SIG_MAX);
     if (o.by === 'ai' && s.lock) return false;
     if (s.t && s.t !== t) s.h = [[s.t, Date.now(), s.by || 'me']].concat(arr(s.h).filter(function (x) { return x && x[0] !== s.t && x[0] !== t; })).slice(0, HIS_MAX);
     if (o.until) { s.prev = s.until ? s.prev || '' : s.t || ''; s.until = o.until; } else { delete s.until; delete s.prev; }
@@ -130,12 +156,14 @@
     s.by = o.by === 'ai' ? 'ai' : 'me';
     ['deco', 'fx', 'ty'].forEach(function (k) { if (k in o) { if (o[k]) s[k] = o[k]; else delete s[k]; } });
     if ('show' in o) { if (o.show === false) s.show = false; else delete s.show; }
-    return setChar(id, { sig: s }, o.quiet ? '' : t ? '簽名改成「' + cut(t.replace(/\n/g, ' '), 12) + '」' : '恢復原本的簽名');
+    return saveChar(book,id, { sig: s }, o.quiet ? '' : t ? '簽名改成「' + cut(t.replace(/\n/g, ' '), 12) + '」' : '恢復原本的簽名');
   }
   function patchSig(id, p, label) {
-    var s = Object.assign({}, obj(char(id).sig));
+    var book = signatureBook(id);
+    if (!book) return false;
+    var s = Object.assign({}, obj(book[id]?.sig));
     Object.keys(p).forEach(function (k) { if (p[k] === undefined || p[k] === null || p[k] === '') delete s[k]; else s[k] = p[k]; });
-    return setChar(id, { sig: Object.keys(s).length ? s : undefined }, label);
+    return saveChar(book,id, { sig: Object.keys(s).length ? s : undefined }, label);
   }
   /** AI 自動更新：預設關；只有 mode=auto、沒鎖、隔夠久、今天沒到上限才會動 */
   function sigAuto(id, now) {
@@ -150,9 +178,11 @@
     return { ok: true, used: used, cap: cap, ask: a.ask !== false };
   }
   function sigSpent(id, rc, now) {
-    var s = obj(char(id).sig), a = Object.assign({}, obj(s.ai)), t = now || Date.now(), day = new Date(t).toDateString();
+    var book = signatureBook(id);
+    if (!book) return false;
+    var s = obj(book[id]?.sig), a = Object.assign({}, obj(s.ai)), t = now || Date.now(), day = new Date(t).toDateString();
     a.used = (a.day === day ? Number(a.used) || 0 : 0) + (Number(rc) || 0); a.day = day; a.last = t;
-    return patchSig(id, { ai: a });
+    return saveChar(book,id,{sig:Object.assign({},s,{ai:a})});
   }
 
   // ---------- 狀態、免打擾 ----------
@@ -189,7 +219,9 @@
     return o;
   }
   function setCfg(patch, label) {
-    var c = Object.assign({}, read(GK)), was = {};
+    var current = read(GK,true);
+    if (!current) return false;
+    var c = Object.assign(Object.create(null),current), was = {};
     Object.keys(patch).forEach(function (k) { was[k] = clone(c[k]); if (patch[k] === undefined || patch[k] === null) delete c[k]; else c[k] = patch[k]; });
     var ok = write(GK, c, 'cfg');
     if (ok && label) logOp({ t: label, k: 'cfg', was: was, ks: Object.keys(patch) });
@@ -214,23 +246,54 @@
   }
 
   // ---------- 最近操作與撤銷 ----------
-  function logOp(o) { var l = arr(local().ops); o.at = Date.now(); o.i = o.at.toString(36) + Math.random().toString(36).slice(2, 5); setLocal({ ops: [o].concat(l).slice(0, OPS_MAX) }); }
+  function logOp(o) {
+    var current = local(true);
+    if (!current || (current.ops!=null && !Array.isArray(current.ops))) return false;
+    o.at = Date.now();
+    o.i = o.at.toString(36) + Math.random().toString(36).slice(2,5);
+    return write(LK,Object.assign({},current,{ops:[o].concat(arr(current.ops)).slice(0,OPS_MAX)}),'local');
+  }
   function ops() { return arr(local().ops); }
   function undo(i) {
-    var l = ops(), o = i ? l.filter(function (x) { return x.i === i; })[0] : l[0];
+    var l = arr(local(true)?.ops);
+    if (l.some(x=>!x || !x.i)) return null;
+    var o = i ? l.find(x=>x.i===i) : l[0];
     if (!o) return null;
     // 同一筆資料後來又改過：從最新的一路退回去，不會把中間的改動蓋成奇怪的樣子
     var back = l.slice(0, l.indexOf(o) + 1).filter(function (x) { return x.k === o.k && x.id === o.id && x.key === o.key && (o.k !== 'cfg' || (x.ks || []).some(function (k) { return (o.ks || []).indexOf(k) >= 0; })); });
-    if (o.k === 'char') { var all = Object.assign({}, read(CK)); if (o.was) all[o.id] = o.was; else delete all[o.id]; if (!write(CK, all, 'undo')) return null; }
-    else if (o.k === 'cfg') { var c = Object.assign({}, read(GK)); back.forEach(function (x) { Object.keys(obj(x.was)).concat(x.ks || []).forEach(function (k) { if (x.was && x.was[k] !== undefined) c[k] = x.was[k]; else delete c[k]; }); }); if (!write(GK, c, 'undo')) return null; }
+    if (o.k === 'char') {
+      var book = editable(o.id);
+      if (!book || (o.was != null && obj(o.was) !== o.was)) return null;
+      var all = Object.assign(Object.create(null),book);
+      if (o.was) all[o.id] = o.was; else delete all[o.id];
+      if (!write(CK, all, 'undo')) return null;
+    } else if (o.k === 'cfg') {
+      var current = read(GK,true);
+      if (!current) return null;
+      var c = Object.assign(Object.create(null),current);
+      back.forEach(function (x) {
+        Object.keys(obj(x.was)).concat(x.ks || []).forEach(function (k) {
+          if (x.was && x.was[k] !== undefined) c[k] = x.was[k]; else delete c[k];
+        });
+      });
+      if (!write(GK, c, 'undo')) return null;
+    }
     // 別的模組存的一整份設定（例如聊天外觀）：把那一份放回去，再通知開著的畫面
-    else if (o.k === 'ls') { var st = ls(), v = back.length ? o.was : null; try { if (v == null) st.removeItem(o.key); else st.setItem(o.key, v); } catch (e) { return null; } subs.slice().forEach(function (f) { try { f(o.key, 'undo'); } catch (e) { /* 略過 */ } }); }
+    else if (o.k === 'ls' && o.key === 'warmth.chat.look') { var st = ls(), v = back.length ? o.was : null; try { if (v == null) st.removeItem(o.key); else st.setItem(o.key, v); } catch (e) { return null; } subs.slice().forEach(function (f) { try { f(o.key, 'undo'); } catch (e) { /* 略過 */ } }); }
+    else return null;
     setLocal({ ops: l.filter(function (x) { return back.indexOf(x) < 0; }) });
     return o;
   }
 
   // ---------- 全局剪貼簿（只在這台裝置） ----------
-  function clip(t) { t = cut(String(t || '').trim(), 2000); if (!t) return; var l = arr(local().clip).filter(function (x) { return x && x[0] !== t; }); setLocal({ clip: [[t, Date.now()]].concat(l).slice(0, 20) }); }
+  function clip(t) {
+    t = cut(String(t || '').trim(), 2000);
+    if (!t) return false;
+    var current = local(true);
+    if (!current || (current.clip!=null && !Array.isArray(current.clip))) return false;
+    var l = arr(current.clip).filter(x=>x && x[0]!==t);
+    return write(LK,Object.assign({},current,{clip:[[t,Date.now()]].concat(l).slice(0,20)}),'local');
+  }
 
   // ---------- 快捷鍵 ----------
   var isMac = /Mac|iP(hone|ad|od)/.test((root.navigator && (root.navigator.platform || root.navigator.userAgent)) || '');

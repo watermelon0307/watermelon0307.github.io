@@ -41,6 +41,10 @@
     if (!W.live || !inst || inst.__quick || typeof inst.renderVals !== 'function') return;
     inst.__quick = true;
     function flash(t) { if (typeof inst.flash === 'function') inst.flash(t); else W.toast(t); }
+    function saved(ok) {
+      if (!ok) flash('沒有儲存成功，請檢查裝置的儲存空間和權限後再試。');
+      return !!ok;
+    }
     function S() { return inst.state || {}; }
     function chOf(who) { var L = inst.__live; return (L && L.charOf && L.charOf[who]) || null; }
     function convOf(who) { var L = inst.__live; return (L && L.convOf && L.convOf[who]) || null; }
@@ -361,29 +365,32 @@
       else sigChange(P, t);
     }
     function saveCard() {
+      var entry = Q.char(P.id,true);
+      if (!saved(entry)) return;
       var p = { nick: val('nick').trim(), code: val('code').trim(), emoji: val('emoji').trim(), item: val('item').trim(), desc: val('desc').trim(), grp: P.grp, src: P.src, al: val('al').split(/[、,，]/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 8) };
-      var col = Q.hex(val('color')); if (col && (col !== '#a9b8f0' || Q.char(P.id).color)) p.color = col;
-      if (val('cfk').trim() && val('cfv').trim()) p.cf = arr(Q.char(P.id).cf).concat([[val('cfk').trim(), val('cfv').trim()]]).slice(0, 12);
-      Q.setChar(P.id, p, '更新「' + nm(P.who) + '」的名片'); flash('名片存好了'); redraw(); repaint();
+      var col = Q.hex(val('color')); if (col && (col !== '#a9b8f0' || entry.color)) p.color = col;
+      if (val('cfk').trim() && val('cfv').trim()) p.cf = arr(entry.cf).concat([[val('cfk').trim(), val('cfv').trim()]]).slice(0, 12);
+      if (!saved(Q.setChar(P.id, p, '更新「' + nm(P.who) + '」的名片'))) return; flash('名片存好了'); redraw(); repaint();
     }
     function panelAct(k, b) {
-      var v = b.getAttribute('data-v'), who = P.who, id = P.id, c = Q.char(id);
+      var v = b.getAttribute('data-v'), who = P.who, id = P.id, c = Q.char(id,true);
+      if (!saved(c)) return;
       if (k === 'ex') { var x = b.getAttribute('data-k'); P.ex = P.ex === x ? '' : x; if (P.ex === 'sig') sigInit(P); P.mux = false; repaint(); var n = P.ctl.body.querySelector('.yq-ex'); if (n) n.parentNode.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
       if (sigAct(P, k, b)) return;
-      if (k === 'rk1' || k === 'rk0' || k === 'oldname') { Q.setRemark(id, k === 'rk0' ? '' : k === 'oldname' ? v : val('rk')); P.ex = ''; flash(Q.char(id).rk ? '備註改好了' : '用回本名'); redraw(); repaint(); return; }
+      if (k === 'rk1' || k === 'rk0' || k === 'oldname') { if (!saved(Q.setRemark(id, k === 'rk0' ? '' : k === 'oldname' ? v : val('rk')))) return; P.ex = ''; flash(Q.char(id).rk ? '備註改好了' : '用回本名'); redraw(); repaint(); return; }
       if (k === 'avh') { setAvatar(who, arr(c.ah)[+v]); return; }
       if (k === 'st') { var p = v.split('|'); P.ctl.body.querySelector('[data-f="ste"]').value = p[0]; P.ctl.body.querySelector('[data-f="stt"]').value = p[1]; press(b); return; }
       if (k === 'stu') { P.stu = +v; press(b); return; }
-      if (k === 'st1' || k === 'st0') { var t = val('stt').trim(); if (k === 'st1' && !t) { flash('寫一個狀態，或選上面的'); return; } Q.setChar(id, { st: k === 'st0' ? undefined : { e: Q.cut(val('ste').trim(), 4), t: Q.cut(t, 16), until: P.stu ? Date.now() + P.stu * 3600000 : undefined } }, k === 'st0' ? '狀態改回照作息' : '狀態改成「' + t + '」'); P.ex = ''; redraw(); repaint(); return; }
+      if (k === 'st1' || k === 'st0') { var t = val('stt').trim(); if (k === 'st1' && !t) { flash('寫一個狀態，或選上面的'); return; } if (!saved(Q.setChar(id, { st: k === 'st0' ? undefined : { e: Q.cut(val('ste').trim(), 4), t: Q.cut(t, 16), until: P.stu ? Date.now() + P.stu * 3600000 : undefined } }, k === 'st0' ? '狀態改回照作息' : '狀態改成「' + t + '」'))) return; P.ex = ''; redraw(); repaint(); return; }
       if (k === 'theme') { P.ctl.close(); strip(who); return; }
-      if (k === 'tag') { var l = arr(c.tags), has = l.some(function (z) { return z[0] === v; }); if (!has && l.length >= 8) { flash('一位最多 8 個標籤'); return; } var col = getComputedStyle(b.querySelector('i')).getPropertyValue('--c').trim(); Q.setChar(id, { tags: has ? l.filter(function (z) { return z[0] !== v; }) : l.concat([[v, Q.hex(col) || '#8FB2D6']]) }, has ? '拿掉標籤「' + v + '」' : '加上標籤「' + v + '」'); redraw(); repaint(); return; }
-      if (k === 'tagadd') { var tn = val('tagn').trim(); if (!tn) return; Q.setChar(id, { tags: arr(c.tags).filter(function (z) { return z[0] !== tn; }).concat([[Q.cut(tn, 10), Q.hex(val('tagc')) || '#A9B8F0']]).slice(-8) }, '加上標籤「' + tn + '」'); redraw(); repaint(); return; }
+      if (k === 'tag') { var l = arr(c.tags), has = l.some(function (z) { return z[0] === v; }); if (!has && l.length >= 8) { flash('一位最多 8 個標籤'); return; } var col = getComputedStyle(b.querySelector('i')).getPropertyValue('--c').trim(); if (!saved(Q.setChar(id, { tags: has ? l.filter(function (z) { return z[0] !== v; }) : l.concat([[v, Q.hex(col) || '#8FB2D6']]) }, has ? '拿掉標籤「' + v + '」' : '加上標籤「' + v + '」'))) return; redraw(); repaint(); return; }
+      if (k === 'tagadd') { var tn = val('tagn').trim(); if (!tn) return; if (!saved(Q.setChar(id, { tags: arr(c.tags).filter(function (z) { return z[0] !== tn; }).concat([[Q.cut(tn, 10), Q.hex(val('tagc')) || '#A9B8F0']]).slice(-8) }, '加上標籤「' + tn + '」'))) return; redraw(); repaint(); return; }
       if (k === 'pin') { setPin(who, !(convOf(who) || {}).pinned).then(repaint); return; }
       if (k === 'mu') { if (v === 'x') { P.mux = true; repaint(); return; } setMute(who, +v).then(repaint); return; }
       if (k === 'muh') { var hr = Math.round(+val('muh')); if (!(hr >= 1 && hr <= 720)) { flash('填 1 到 720 小時'); return; } P.mux = false; setMute(who, hr * 3600000).then(repaint); return; }
       if (k === 'mu0') { setMute(who, 0).then(repaint); return; }
       if (k === 'grp' || k === 'src') { P[k] = P[k] === v ? '' : v; Array.prototype.forEach.call(b.parentNode.children, function (z) { z.setAttribute('aria-pressed', String(z === b && !!P[k])); }); return; }
-      if (k === 'cf-') { Q.setChar(id, { cf: arr(c.cf).filter(function (z, i) { return i !== +v; }) }, '刪除一個自訂欄位'); repaint(); return; }
+      if (k === 'cf-') { if (!saved(Q.setChar(id, { cf: arr(c.cf).filter(function (z, i) { return i !== +v; }) }, '刪除一個自訂欄位'))) return; repaint(); return; }
       if (k === 'card1') { saveCard(); return; }
       if (k === 'card0') { P.ctl.close(); card(who); return; }
       if (k === 'box') { P.ctl.close(); toolbox(who); return; }
@@ -433,33 +440,41 @@
     function sigCount(o) { if (!o || !o.sg || !o.ctl) return; var n = o.ctl.body.querySelector('[data-cnt]'); if (n) { var l = Q.len(o.sg.t); n.textContent = l + ' / ' + Q.SIG_MAX; n.classList.toggle('yq-err', l > Q.SIG_MAX); } }
     function sigInput(o, t) { if (t.getAttribute('data-f') !== 'sigt') return; o.sg.t = t.value; o.sg.by = ''; sigCount(o); var p = o.ctl.body.querySelector('.yq-sigpv p'); if (p) p.textContent = (o.sg.deco ? o.sg.deco + ' ' : '') + (t.value || '……'); }
     function sigChange(o, t) {
-      var k = t.getAttribute('data-f'), s = obj(Q.char(o.id).sig), v = t.value;
-      if (k === 'sigam' || k === 'sigpm' || k === 'signt') { var c = Object.assign({}, obj(s.sch)); c[k.slice(3)] = Q.cut(v.trim(), Q.SIG_MAX); Q.patchSig(o.id, { sch: c }); redraw(); }
-      else if (k === 'sigpl') { Q.patchSig(o.id, { pool: v.split('\n').map(function (x) { return Q.cut(x.trim(), Q.SIG_MAX); }).filter(Boolean).slice(0, Q.POOL_MAX) }); redraw(); }
+      var k = t.getAttribute('data-f'), v = t.value;
+      if (!k || !k.startsWith('sig') || k==='sigt') return;
+      var entry = Q.char(o.id,true);
+      if (!saved(entry)) return;
+      var s = obj(entry.sig);
+      if (k === 'sigam' || k === 'sigpm' || k === 'signt') { var c = Object.assign({}, obj(s.sch)); c[k.slice(3)] = Q.cut(v.trim(), Q.SIG_MAX); if (!saved(Q.patchSig(o.id, { sch: c }))) return; redraw(); }
+      else if (k === 'sigpl') { if (!saved(Q.patchSig(o.id, { pool: v.split('\n').map(function (x) { return Q.cut(x.trim(), Q.SIG_MAX); }).filter(Boolean).slice(0, Q.POOL_MAX) }))) return; redraw(); }
       else if (k === 'sigfd') { o.ctl.body.querySelector('[data-f="sigft"]').value = obj(s.fest)[v] || ''; }
-      else if (k === 'sigft') { var f = Object.assign({}, obj(s.fest)), d = o.ctl.body.querySelector('[data-f="sigfd"]').value; if (v.trim()) f[d] = Q.cut(v.trim(), Q.SIG_MAX); else delete f[d]; Q.patchSig(o.id, { fest: Object.keys(f).length ? f : undefined }); redraw(); }
-      else if (k === 'sigev' || k === 'sigcap') { var a = Object.assign({}, obj(s.ai)); a[k === 'sigev' ? 'every' : 'cap'] = Math.max(0, Math.min(5000, Math.round(+v || 0))); Q.patchSig(o.id, { ai: a }); }
+      else if (k === 'sigft') { var f = Object.assign({}, obj(s.fest)), d = o.ctl.body.querySelector('[data-f="sigfd"]').value; if (v.trim()) f[d] = Q.cut(v.trim(), Q.SIG_MAX); else delete f[d]; if (!saved(Q.patchSig(o.id, { fest: Object.keys(f).length ? f : undefined }))) return; redraw(); }
+      else if (k === 'sigev' || k === 'sigcap') { var a = Object.assign({}, obj(s.ai)); a[k === 'sigev' ? 'every' : 'cap'] = Math.max(0, Math.min(5000, Math.round(+v || 0))); if (!saved(Q.patchSig(o.id, { ai: a }))) return; }
     }
     function sigAct(o, k, b) {
       if (k.indexOf('sig') !== 0 || k === 'sig') return false;
       if (!o.sg) return true;
-      var g = o.sg, v = b.getAttribute('data-v'), s = obj(Q.char(o.id).sig), id = o.id, p;
+      var entry = Q.char(o.id,true);
+      if (!saved(entry)) return true;
+      var g = o.sg, v = b.getAttribute('data-v'), s = obj(entry.sig), id = o.id, p;
+      function patch(data,label) { return saved(Q.patchSig(id,data,label)); }
       if (k === 'sigd') g.deco = v; else if (k === 'sigy') g.ty = g.ty === v ? '' : v; else if (k === 'sigfx') g.fx = v; else if (k === 'sigu') g.until = +v; else if (k === 'sigshow') g.show = !g.show; else if (k === 'sigm') g.more = !g.more;
       else if (k === 'sigl') { g.t = v; g.by = ''; } else if (k === 'sigh') { p = arr(s.h)[+v]; if (p) { g.t = p[0]; g.by = p[2] === 'ai' ? 'ai' : ''; } }
-      else if (k === 'siglock') Q.patchSig(id, { lock: s.lock ? undefined : true }, s.lock ? '簽名解除鎖定' : '鎖定簽名');
-      else if (k === 'sigf') { if (g.t.trim()) { Q.patchSig(id, { fav: [g.t.trim()].concat(arr(s.fav).filter(function (x) { return x !== g.t.trim(); })).slice(0, 20) }); flash('收藏了'); } }
-      else if (k === 'sigf-') Q.patchSig(id, { fav: arr(s.fav).filter(function (x, i) { return i !== +v; }) });
-      else if (k === 'sigsch') Q.patchSig(id, { schOn: s.schOn ? undefined : true }); else if (k === 'sigpool') Q.patchSig(id, { poolOn: s.poolOn ? undefined : true });
-      else if (k === 'sigmode' || k === 'sigask') { p = Object.assign({}, obj(s.ai)); if (k === 'sigmode') p.mode = v; else p.ask = p.ask === false; Q.patchSig(id, { ai: p }); }
-      else if (k === 'sigwl') { var w = Object.assign({}, obj(s.wl)), c = convId(o.who); if (w[c] != null) delete w[c]; else w[c] = Q.cut(g.t.trim(), Q.SIG_MAX) || '……'; Q.patchSig(id, { wl: Object.keys(w).length ? w : undefined }, '世界線簽名'); }
-      else if (k === 'sig0') { Q.patchSig(id, { t: undefined, until: undefined, prev: undefined, by: undefined, h: s.t ? [[s.t, Date.now(), s.by || 'me']].concat(arr(s.h)).slice(0, 20) : s.h, deco: undefined, fx: undefined, schOn: undefined, poolOn: undefined }, '恢復原本的簽名'); sigInit(o); flash('用回 TA 原本的簽名'); }
+      else if (k === 'siglock') patch({ lock: s.lock ? undefined : true }, s.lock ? '簽名解除鎖定' : '鎖定簽名');
+      else if (k === 'sigf') { if (g.t.trim()) { if (!patch({ fav: [g.t.trim()].concat(arr(s.fav).filter(function (x) { return x !== g.t.trim(); })).slice(0, 20) })) return true; flash('收藏了'); } }
+      else if (k === 'sigf-') patch({ fav: arr(s.fav).filter(function (x, i) { return i !== +v; }) });
+      else if (k === 'sigsch') patch({ schOn: s.schOn ? undefined : true }); else if (k === 'sigpool') patch({ poolOn: s.poolOn ? undefined : true });
+      else if (k === 'sigmode' || k === 'sigask') { p = Object.assign({}, obj(s.ai)); if (k === 'sigmode') p.mode = v; else p.ask = p.ask === false; patch({ ai: p }); }
+      else if (k === 'sigwl') { var w = Object.assign({}, obj(s.wl)), c = convId(o.who); if (w[c] != null) delete w[c]; else w[c] = Q.cut(g.t.trim(), Q.SIG_MAX) || '……'; patch({ wl: Object.keys(w).length ? w : undefined }, '世界線簽名'); }
+      else if (k === 'sig0') { if (!patch({ t: undefined, until: undefined, prev: undefined, by: undefined, h: s.t ? [[s.t, Date.now(), s.by || 'me']].concat(arr(s.h)).slice(0, 20) : s.h, deco: undefined, fx: undefined, schOn: undefined, poolOn: undefined }, '恢復原本的簽名')) return true; sigInit(o); flash('用回 TA 原本的簽名'); }
       else if (k === 'sigai') { aiSig(o); return true; }
       else if (k === 'sig1') {
         if (Q.len(g.t) > Q.SIG_MAX) { flash('簽名最多 200 字，現在 ' + Q.len(g.t) + ' 字'); return true; }
         // 正在用世界線的簽名：改的是這條線的那一句
         var wl = obj(s.wl), cid = convId(o.who);
-        if (wl[cid] != null) { wl = Object.assign({}, wl); wl[cid] = g.t.trim() || '……'; Q.patchSig(id, { wl: wl, deco: g.deco, fx: g.fx, show: g.show ? undefined : false }, '改了這條世界線的簽名'); }
-        else Q.setSig(id, g.t === origSig(o.who) && !s.t ? '' : g.t, { deco: g.deco, fx: g.fx, ty: g.ty, show: g.show, by: g.by || 'me', until: g.until ? Date.now() + g.until * 3600000 : 0 });
+        if (wl[cid] != null) { wl = Object.assign({}, wl); wl[cid] = g.t.trim() || '……'; if (!saved(Q.patchSig(id, { wl: wl, deco: g.deco, fx: g.fx, show: g.show ? undefined : false }, '改了這條世界線的簽名'))) return true; }
+        else if (g.by === 'ai' && s.lock) { flash('簽名已鎖定，請先解除鎖定'); return true; }
+        else if (!saved(Q.setSig(id, g.t === origSig(o.who) && !s.t ? '' : g.t, { deco: g.deco, fx: g.fx, ty: g.ty, show: g.show, by: g.by || 'me', until: g.until ? Date.now() + g.until * 3600000 : 0 }))) return true;
         redraw(); flash('簽名改好了'); if (o.solo) o.ctl.close(); else { o.ex = ''; repaint(); } return true;
       }
       redraw(); if (o.solo) { o.ctl.set(soloHtml(o)); sigCount(o); } else repaint();
@@ -500,7 +515,7 @@
       askSig(who, obj(Q.char(id).sig).ty).then(function (r) {
         Q.sigSpent(id, r.rc);
         if (!a.ask) { if (Q.setSig(id, r.t, { by: 'ai' })) { flash('TA 換了簽名（AI 生成，虛構）'); redraw(); } return; }
-        var ctl = Q.sheet({ label: '新的簽名', html: '<div class="yq-h"><b>TA 想換一句簽名</b><p>AI 生成 · 虛構內容</p></div><div class="yq-sigpv"><p>' + esc(r.t) + '</p></div><div class="yq-row2"><button type="button" class="yq-btn" data-q="close">先不要</button><button type="button" class="yq-btn p" data-q="ok" data-first>換上</button></div>', act: function () { Q.setSig(id, r.t, { by: 'ai' }); redraw(); ctl.close(); } });
+        var ctl = Q.sheet({ label: '新的簽名', html: '<div class="yq-h"><b>TA 想換一句簽名</b><p>AI 生成 · 虛構內容</p></div><div class="yq-sigpv"><p>' + esc(r.t) + '</p></div><div class="yq-row2"><button type="button" class="yq-btn" data-q="close">先不要</button><button type="button" class="yq-btn p" data-q="ok" data-first>換上</button></div>', act: function () { if (!saved(Q.setSig(id, r.t, { by: 'ai' }))) return; redraw(); ctl.close(); } });
       }, function () { /* 沒有寫成就等下一次，不打擾 */ }).then(function () { delete autoBusy[id]; });
     }
 
@@ -766,8 +781,8 @@
 
     // ================= 斜線指令 =================
     inst.__quickSlash = {
-      theme: function () { run('theme'); }, name: function (t) { if (t) { Q.setRemark(idOf(S().who), t); flash('備註改好了'); redraw(); } else run('note'); }, sign: function (t) { if (t) { if (Q.len(t) > Q.SIG_MAX) { flash('簽名最多 200 字'); return false; } Q.setSig(idOf(S().who), t); flash('簽名改好了'); redraw(); } else run('sig'); },
-      avatar: function () { panel(S().who, 'av'); }, status: function (t) { if (t) { var p = Array.from(t), e = /\p{Extended_Pictographic}/u.test(p[0]) ? p.shift() : ''; Q.setChar(idOf(S().who), { st: { e: e, t: Q.cut(p.join('').trim(), 16) } }, '改了狀態'); redraw(); } else panel(S().who, 'st'); },
+      theme: function () { run('theme'); }, name: function (t) { if (t) { if (!saved(Q.setRemark(idOf(S().who), t))) return false; flash('備註改好了'); redraw(); } else run('note'); }, sign: function (t) { if (t) { if (Q.len(t) > Q.SIG_MAX) { flash('簽名最多 200 字'); return false; } if (!saved(Q.setSig(idOf(S().who), t))) return false; flash('簽名改好了'); redraw(); } else run('sig'); },
+      avatar: function () { panel(S().who, 'av'); }, status: function (t) { if (t) { var p = Array.from(t), e = /\p{Extended_Pictographic}/u.test(p[0]) ? p.shift() : ''; if (!saved(Q.setChar(idOf(S().who), { st: { e: e, t: Q.cut(p.join('').trim(), 16) } }, '改了狀態'))) return false; redraw(); } else panel(S().who, 'st'); },
       voice: function () { run('voice'); }, save: function (t) { save(t); }, branch: function () { run('branch'); }, tools: function () { host('hub'); }, balance: function () { host('balance'); }, export: function () { W.go('Files.html'); }, help: function () { host('slash'); },
       mute: function (t) { var h = parseFloat(t); if (t && !(h > 0 && h <= 720)) { flash('例如 /mute 8，代表 8 小時'); return false; } t ? setMute(S().who, h * 3600000) : panel(S().who, 'mute'); }
     };
