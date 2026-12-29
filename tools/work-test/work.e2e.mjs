@@ -183,11 +183,27 @@ try {
     ok('修改：先問、看得到新舊差異、按了才寫；舊版留著，記得是誰改的');
 
     await say('再把第三天刪掉', ['我改一下。[[工作區 動作=修改 路徑=旅行計畫/行程.md 內容=刪掉第三天]]', '好，那就不改。']);
-    await card.getByText('不要', { exact: true }).click(); await sys(/你沒有讓 阿哲 改/); assert.equal((await readDoc()).rev, 2); await quiet();
+    // Inspect the retiring dialog in the same event, before the transition
+    // or the next review. Both the old and new job have a "開始寫" button.
+    const denial = card.filter({hasText:'刪掉第三天'}).getByText('不要',{exact:true});
+    await denial.evaluate(no=>{
+      const el=no.closest('.ywk-sheet');
+      el.addEventListener('click',event=>{
+        if (!no.contains(event.target)) return;
+        window.closedReview={
+          target:el.matches('.ywk-sheet') && el.isConnected,
+          clickable:el.isConnected && !el.inert && !!el.querySelector('button:enabled'),
+          dialog:el.isConnected && el.getAttribute('role')==='dialog' && el.getAttribute('aria-hidden')!=='true',
+          focus:el.contains(document.activeElement)
+        };
+      });
+    });
+    await denial.click(); await sys(/你沒有讓 阿哲 改/); assert.equal((await readDoc()).rev, 2); await quiet();
+    assert.deepEqual(await p.evaluate(()=>window.closedReview),{target:false,clickable:false,dialog:false,focus:false});
 
     docs.push('## 花費\n\n| 項目 | 金額 |\n| --- | --- |\n| 車票 | 1490 |\n| 住宿 | 5200 |\n| 合計 | =SUM(B2:B3) |\n| =HYPERLINK("http://evil.test") | 0 |');
     await say('做一份花費的 Excel 給我', ['好，做給你。[[工作區 動作=做文件 格式=excel 標題=京都花費 內容=項目和金額，最後加總]]', '做好了，打開看看。']);
-    await card.getByText('開始寫').click(); await card.locator('.ywk-paper td').filter({ hasText: '6690' }).waitFor(); await shot('agent-doc');
+    await card.filter({hasText:'京都花費.xlsx'}).getByText('開始寫').click(); await card.locator('.ywk-paper td').filter({ hasText: '6690' }).waitFor(); await shot('agent-doc');
     await card.getByText('存進工作區').click(); await sys(/寫好了「京都花費\.xlsx」/); await quiet();
     const act = (await get('/api/conversations/' + conv + '/messages?limit=20')).find((m) => m.meta?.action?.type === 'docfile' && /京都花費/.test(m.content));
     assert.equal(act.sender, role);
