@@ -166,6 +166,10 @@
     homeBtn.type = 'button';
     homeBtn.append(icon(['M4 10.6 12 4l8 6.6V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z']), el('span', '', '回主畫面'));
     foot.appendChild(homeBtn);
+    const batch = el('button', 'wos-sw-batch', '關閉背景');
+    batch.type = 'button';
+    batch.hidden = true;
+    if (api.closeBackground) foot.appendChild(batch);
     const live = el('p', 'wos-sw-live');
     live.setAttribute('aria-live', 'polite');
     const mid = el('div', 'wos-sw-mid');
@@ -174,12 +178,19 @@
     dlg.appendChild(inner);
 
     const S = cur = { api, dlg, rail, closing: false, armed: false, cards: new Map() };
-    const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
+    let announcement;
+    const say = (t) => {
+      clearTimeout(announcement);
+      live.textContent = '';
+      announcement = setTimeout(() => { live.textContent = t; }, 30);
+    };
+    const candidates = () => [...S.cards.values()].filter(x => x.releasable && !x.guarded && x.state !== 'current');
     const count = () => rail.querySelectorAll('.wos-sw-card').length;
     function syncCount() {
       const n = count();
       sub.textContent = n ? n + ' 個 App' : '';
       rail.hidden = !n; hint.hidden = !n; empty.hidden = !!n;
+      batch.hidden = !api.closeBackground || !candidates().length;
     }
     function size() {
       const W = dlg.clientWidth || innerWidth, H = (mid.clientHeight || dlg.clientHeight * 0.7) - (hint.offsetHeight || 20) - 12;
@@ -222,6 +233,67 @@
     syncCount();
 
     // ---------- 事件 ----------
+    function confirmBatch() {
+      if (S.closing || S.cancelBatch || api.busy() || rail.querySelector('.asking,.gone')) return;
+      const items = candidates();
+      if (!items.length) return;
+      S.cancelDrag?.();
+      const shade = el('div', 'wos-sw-shade');
+      const panel = el('div', 'wos-sw-confirm');
+      panel.setAttribute('role', 'alertdialog');
+      panel.setAttribute('aria-modal', 'true');
+      const title = el('h3', '', '關閉閒置的背景應用？');
+      title.id = 'wos-sw-batch-title';
+      const desc = el('p', '', '只檢查' + items.map(x => '「' + x.name + '」').join('、') + '。會略過未儲存、正在工作或防誤關的視窗。');
+      desc.id = 'wos-sw-batch-detail';
+      panel.setAttribute('aria-labelledby', title.id);
+      panel.setAttribute('aria-describedby', desc.id);
+      const cancel = el('button', 'keep', '取消'), go = el('button', 'go', '確認關閉');
+      cancel.type = go.type = 'button';
+      panel.append(title, desc, cancel, go);
+      shade.appendChild(panel);
+      inner.inert = true;
+      dlg.appendChild(shade);
+      const done = S.cancelBatch = () => {
+        S.cancelBatch = null;
+        shade.remove();
+        inner.inert = false;
+        const focus = batch.hidden ? rail.querySelector('.wos-sw-open') || homeBtn : batch;
+        focus.focus({ preventScroll: true });
+      };
+      shade.addEventListener('keydown', e => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          (document.activeElement === cancel ? go : cancel).focus({ preventScroll: true });
+        }
+      });
+      shade.addEventListener('click', e => {
+        e.stopPropagation();
+        if (S.closing || !S.cancelBatch) return;
+        if (e.target === cancel || e.target === shade) { done(); return; }
+        if (e.target !== go || go.disabled) return;
+        go.disabled = true;
+        let closed;
+        try { closed = api.closeBackground(items.map(x => x.id)); } catch { /* 保留其他視窗 */ }
+        if (closed) {
+          const gone = new Set(closed);
+          for (const c of rail.querySelectorAll('.wos-sw-card')) {
+            if (!gone.has(c.dataset.id)) continue;
+            S.cards.delete(c.dataset.id);
+            c.remove();
+          }
+          syncCount();
+        }
+        const status = !closed ? '請重新開啟多工後再試' :
+          '已關閉 ' + closed.length + ' 個背景應用' + (closed.length < items.length ? '，略過 ' + (items.length - closed.length) + ' 個' : '');
+        hint.textContent = status;
+        say(status);
+        done();
+      });
+      cancel.focus({ preventScroll: true });
+      anim(api, panel, [{ opacity: 0, transform: 'translateY(10px) scale(.97)' }, { opacity: 1, transform: 'none' }], 220, EASE).then(drop);
+    }
     homeBtn.addEventListener('click', () => { if (!S.closing) dismiss(S).then(() => api.home()); });
     // 長按 Home 條放開時，瀏覽器可能把那一下補成 click 送到切換器：只認在切換器裡按下去的點擊（鍵盤的 click 不受影響）
     dlg.addEventListener('pointerdown', (e) => {
@@ -229,14 +301,16 @@
       S.armed = e.isPrimary && e.button === 0;
     }, true);
     dlg.addEventListener('click', (e) => {
-      if (S.closing || (e.detail && !S.armed)) return;
+      if (S.closing || S.cancelBatch || (e.detail && !S.armed)) return;
       const t = e.target;
+      if (t.closest('.wos-sw-batch')) { confirmBatch(); return; }
       if (t.closest('.wos-sw-guard')) {
         const c = t.closest('.wos-sw-card'), entry = S.cards.get(c.dataset.id);
         if (!entry || c.matches('.gone,.asking')) return;
         if (!api.guard(entry.id, !entry.guarded)) { say('無法變更防誤關，請重新打開多工'); return; }
         entry.guarded = !entry.guarded;
         describe(c, entry);
+        syncCount();
         say('「' + entry.name + '」' + (entry.guarded ? '已開啟防誤關' : '已解除防誤關'));
         return;
       }
@@ -263,6 +337,7 @@
     document.addEventListener('visibilitychange', cancel);
     S.off = () => {
       cancel();
+      clearTimeout(announcement);
       removeEventListener('resize', onResize);
       removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', cancel);

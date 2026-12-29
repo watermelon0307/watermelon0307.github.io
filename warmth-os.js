@@ -2814,7 +2814,7 @@
     return w.unloaded ? "paused" : "open";
   }
   function switcherEntries() {
-    return recentWindows().map((w) => ({ id: swId(w), page: w.page, name: nameOf(w.page), state: windowState(w), guarded: swGuarded.has(w), look: appLook(w.page) }));
+    return recentWindows().map((w) => ({ id: swId(w), page: w.page, name: nameOf(w.page), state: windowState(w), guarded: swGuarded.has(w), releasable: canCheckBackground(w), look: appLook(w.page) }));
   }
   // 點卡片：開著的視窗用 switchRecent 換到最上面；背景保留的直接接回來（不重新載入）。
   // 背景的換上來時，原本最上面那個能保留就也放進背景（狀態留著）；不能保留的（遊戲、3D、還沒載好）留在視窗堆疊裡，不會被關掉。
@@ -2837,15 +2837,53 @@
     return true;
   }
   // 關掉前先問那一頁：還有沒存好的內容（beforeunload 會擋下來的）或還在背景工作（例如正在放歌）
-  function unsavedOf(id) {
-    const w = byId(id);
-    if (!w || !w.ready || w.unloaded) return "";
+  function leavingRisk(w) {
+    if (!w || w.unloaded) return '';
     try {
-      const f = w.frame.contentWindow, ev = new f.Event("beforeunload", { cancelable: true });
+      const f = w.frame.contentWindow;
+      if (!w.ready || !f || !f.document) return 'busy';
+      const ev = new f.Event('beforeunload', { cancelable: true });
       f.dispatchEvent(ev);
-      if (ev.defaultPrevented) return "draft";
-    } catch { /* 讀不到就當沒有 */ }
-    return keepsAlive(w) ? "busy" : "";
+      if (ev.defaultPrevented) return 'draft';
+      return f.__wosKeep?.() ? 'busy' : '';
+    } catch { return 'busy'; }
+  }
+  function unsavedOf(id) { return leavingRisk(byId(id)); }
+  // 批次關閉採保守清單，未確認生命週期的頁面（特別是通訊、遊戲與編輯器）只允許個別處理。
+  const batchPages = new Set(['Album', 'Clock', 'Favorites', 'Flow', 'Gallery', 'Guide', 'Help',
+    'Library', 'Me', 'Modules', 'Music', 'Notes', 'Photos', 'Settings']);
+  function canCheckBackground(w) {
+    return !!w && w !== topW() && batchPages.has(w.page) && (w.ready || w.unloaded);
+  }
+  function canRelease(w) {
+    if (!canCheckBackground(w) || swGuarded.has(w)) return false;
+    if (w.unloaded) return true;
+    try {
+      const doc = w.frame.contentDocument;
+      if (!doc || doc.readyState !== 'complete' || needsRetry(w)) return false;
+      if (doc.querySelector('dialog[open],[contenteditable=true],input[type=password],iframe')) return false;
+      // 筆記把收起的面板留在原頁，不能用元素是否存在來判斷；背景頁也不要強迫排版。
+      for (const panel of doc.querySelectorAll('[aria-modal=true]:not([hidden]):not([aria-hidden=true])')) {
+        if (panel.style.visibility !== 'hidden' && panel.style.display !== 'none') return false;
+      }
+      for (const media of doc.querySelectorAll('audio,video')) if (!media.paused && !media.ended) return false;
+      for (const input of doc.querySelectorAll('textarea,input:not([type]),input[type=text],input[type=email],input[type=url],input[type=file]')) {
+        if (input.files?.length || input.value !== input.defaultValue) return false;
+      }
+      return !leavingRisk(w);
+    } catch { return false; }
+  }
+  // 只處理使用者看到並確認過的視窗識別碼。關閉一個頁面時，下一個可能開始工作或移到前景。
+  function closeBackground(ids, current) {
+    if (!current() || busy) return null;
+    const closed = [];
+    for (const id of new Set(ids)) {
+      if (!current() || busy) break;
+      const w = byId(id);
+      if (!canRelease(w) || !current() || w === topW() || byId(id) !== w) continue;
+      if (closeById(id)) closed.push(id);
+    }
+    return closed;
   }
   function closeById(id) {
     const w = byId(id);
@@ -2958,6 +2996,7 @@
       activate: id => current() && switchTo(id),
       close: id => current() && closeById(id),
       guard: (id, on) => current() && guardRecent(id, on),
+      closeBackground: ids => closeBackground(ids, current),
       workspaces: phoneDesktops, openWorkspace: openDesktopPhone, home, reduced, busy: () => busy > 0,
       toast: (msg) => setTimeout(() => toast(msg), 60),
     });
