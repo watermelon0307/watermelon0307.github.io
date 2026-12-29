@@ -38,6 +38,7 @@ try{
     const r=bar.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2;
     for(const [name,dx=0,dy=0,extra] of steps){
       if(name==='blur'||name==='resize'){window.dispatchEvent(new Event(name));continue;}
+      if(name==='toggle'){if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');continue;}
       bar.dispatchEvent(new PointerEvent('pointer'+name,{bubbles:true,cancelable:true,
         pointerType:type,pointerId:47,isPrimary:true,clientX:x+dx,clientY:y+dy,...extra}));
     }
@@ -80,6 +81,8 @@ try{
   await trace([['down'],['move',62],['move',72,-100],['cancel']]);
   await stay('Album');
   await trace([['down'],['move',-70],['blur'],['up',-78]]);
+  await stay('Album');
+  await trace([['down'],['move',-82],['toggle'],['up',-90]]);
   await stay('Album');
   await trace([['down'],['move',-70],['resize'],['up',-78]]);
   await stay('Album');

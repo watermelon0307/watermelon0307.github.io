@@ -759,7 +759,7 @@
   function onClick(ev) {
     const b = ev.target.closest && ev.target.closest("button");
     if (!b || !ui.root.contains(b) || b.disabled) return;
-    if (swipeEat) { swipeEat = false; return; }
+    if (swipeEat && ev.detail) { swipeEat = false; return; }
     if (b.getAttribute("role") === "tab") { setView(b.dataset.v, false); return; }
     const a = b.dataset.a, card = b.closest(".wos-nc-card"), e = card && S && S.list.find((x) => x.id === card.dataset.id);
     if (a === "close") close();
@@ -823,6 +823,7 @@
   // ---- 手勢：卡片往左滑清除；標題、時間、底部橫條往上滑收起
   let g = null, swipeEat = false;
   function onDown(e) {
+    if (e.isPrimary && e.button === 0) swipeEat = false;
     if (g || window.WarmthMotion?.gestures()===false || !openNow || preview || !e.isPrimary || e.button !== 0) return;
     const card = e.target.closest(".wos-nc-card"), pull = e.target.closest("[data-pull]");
     if (card && !e.target.closest('[data-a="del"]')) g = { kind: "card", el: card, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
@@ -841,11 +842,17 @@
     window[fn]("blur", abortGesture);
     window[fn]("pagehide", abortGesture);
     window[fn]("resize", abortGesture);
+    window[fn]("warmth:motion", checkMotion);
     document[fn]("visibilitychange", abortGesture);
   }
   function secondary(e) { if (g && e.pointerId !== g.id) abortGesture(); }
   function lost(e) { if (g && e.target === g.handle && e.pointerId === g.id) abortGesture(); }
   function abortGesture() { if (g) onUp({type:"pointercancel", pointerId:g.id}); }
+  function checkMotion() {
+    if (window.WarmthMotion?.gestures() !== false) return;
+    abortGesture();
+    cancelPreview();
+  }
   function draw(G) {
     if (G.kind === "card") G.el.style.transform = "translateX(" + (G.dx > 0 ? G.dx * 0.3 : G.dx) + "px)";
     else place(G.dy, G.height);
@@ -888,8 +895,9 @@
     const completed = e.type === "pointerup";
     const distance = completed ? (G.kind === "card" ? e.clientX - G.x : e.clientY - G.y) : 0;
     const v = completed && e.timeStamp - G.t < 100 && distance < 0 ? G.v : 0;
+    // A cancelled touch may still produce a click well after this task.
+    // The next real press or keyboard activation works immediately.
     swipeEat = true;
-    setTimeout(() => { swipeEat = false; }, 0);
     if (G.kind === "card") {
       G.el.classList.remove("drag");
       if (completed && v<.45 && (distance < -Math.min(110, G.el.offsetWidth * .32) || (distance < -40 && v < -.5))) {
@@ -1020,6 +1028,7 @@
     preview = null;
     window.removeEventListener("resize", cancelPreview);
     window.removeEventListener("pagehide", cancelPreview);
+    window.removeEventListener("warmth:motion", checkMotion);
     document.removeEventListener("visibilitychange", cancelPreview);
     ui.root.classList.remove("pulling");
     ui.root.inert = false;
@@ -1040,6 +1049,7 @@
       if (!returning) place(p.start, p.height);
       window.addEventListener("resize", cancelPreview);
       window.addEventListener("pagehide", cancelPreview);
+      window.addEventListener("warmth:motion", checkMotion);
       document.addEventListener("visibilitychange", cancelPreview);
       return true;
     }

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1989-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1990-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1989-recore";
+const STARTUP_VERSION = "2026-12-29-v1990-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88228,"c83b74e2270133432c8145e0127f5fc845f7af3ce9ea156354bb8a9f17437831"];
+const ENTRY_DOCUMENT = ["index.html",88228,"9b76df40fd21083388fb538c812fcb496293047d1128634021b958853dfe4cc7"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const PATCH_FILES = [
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
   ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",355719,"2fc53dc844e24b099622f93bc3f27a0f5a038d80a9f38575f9ee47783602d8a8"],
+  ["warmth-os.js",357179,"bcb334f1708f279ef05a7bcfcc7bfafd43ea38034167e907260ab8dc95fd3f20"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
@@ -966,7 +966,7 @@ const PATCH_FILES = [
   ["os/agent.css",9227,"6916a72a6b70ccedb62f4433f7df35e11d9ef6b3d050d6d7b2f2492ad5777d70"],
   ["os/ai.css",18223,"caf22c4024a3fc4f4761d99b51af519a25dddf23fcf1dd9b046ad556aadfbc1f"],
   ["os/app-switcher.css",13056,"b2bbbfee70525cc697e192d38f39b2fb095ba0c8618a6c1a9829d1d1abfa48bc"],
-  ["os/app-switcher.js",33126,"44b9d7ab33a6fb7f5400ed630902427ee88584dc6c6acb1316198880d59e568f"],
+  ["os/app-switcher.js",33243,"9da305cac7f060c806400c8661fcc06086333cfd8b5193b5b4f33bda87a5bb12"],
   ["os/badge.js",5875,"2b99b16b69cd5765b00e6ae64f5ed4758da9fcaa9193b49d9cca4a85cfa2c04a"],
   ["os/bridge.css",27936,"23a6c519a14973b580d51d222e7f70188484f13dd95e9bb6eb7921dad3884693"],
   ["os/call-pill.js",15781,"bb9ca1958bf6ac1352335ee2e8478de94efaeb32fd154504cb7c9c490365e233"],
@@ -1053,7 +1053,7 @@ const PATCH_FILES = [
   ["os/music-mini.js",19460,"48c5e9d3669df5e7debc6c3055a2b474c39fa96f4ca9b5124f8719f1d1bee121"],
   ["os/nocturne-widget.js",6183,"79fd4a2b0fec2acf5c39a52d8c46c9c09e7d4f117fe22b51c985e6589e2da5e7"],
   ["os/notes/book.mjs",3548,"9945fb7f03ff66729d0f71955699e908c3d727150214912d837fca2bde88566d"],
-  ["os/notify-center.js",60622,"cb5a0c7860114eb4428ebce8de79f0655500a9fa18f73f4dce2cca0ce792ec5a"],
+  ["os/notify-center.js",61086,"e9ec759faa9b9642513b656dd80f06facc1da4e959525cc531732d454971350d"],
   ["os/ost.js",52025,"dfcd5381333c4b185763d43c62f83d65ffc9b8412433f3d6ea5d5f8e616dcd6b"],
   ["os/phone-agent-page.js",22701,"b69c08363f818c78a009f2a1a0e5bad40c5c4abf20a77cf5cb4792ba9273b57f"],
   ["os/phone-theme.css",3883,"90945d03eb273858c967ed185b0e256191b0d50113c582ce8802b97ae6b5d94e"],
@@ -1072,7 +1072,7 @@ const PATCH_FILES = [
   ["os/skin/motion.js",12836,"439cbe531859f895d08de7074b134eacff0d506e72e7b0be0be217b1978359a6"],
   ["os/soul-day.css",8162,"61b54525ca056b85e8aa0a0a7954bb4310bd2f01dbbbe8d0f59b9a5480e09fb8"],
   ["os/soul-day.js",11854,"99730282e4c04d86b70ae278a87f5bc9437ca0bda0d59878b1a9c95d54bc13b2"],
-  ["os/statusbar.js",27177,"e380aa92d6c2fcd02315ddf91b8837868f0eeb5cc5893c55d612b91afc5994b2"],
+  ["os/statusbar.js",27438,"997c3168a92d450c250741c85e6e1b2796d9aa73f9b0928588170c6051f0c8be"],
   ["os/studio-draft.js",2921,"e0e1e90e83ffbc672e5812e746b192069f2132d88db916880790caf14a35b3ce"],
   ["os/sticker-names.mjs",10123,"f4b8e3709a578b5cef529a604eb57ac1e2c47b5aa75e451a1deefbc3978b5b99"],
   ["os/tasks.js",6022,"f8defa9958da5eb0121b14a58b408c76a716504298a1777d9ca23e8e5ab79adb"],

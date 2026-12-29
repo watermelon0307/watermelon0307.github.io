@@ -1278,6 +1278,9 @@
   }
   const motion = window.WarmthMotion;
   window.addEventListener('warmth:motion',()=>{
+    // A gesture that lost permission cannot commit on a later release,
+    // even when motion was re-enabled in the meantime.
+    if (motion?.gestures() === false) pendingBack?.();
     if (motion?.still()) for (const a of transitions) {
       try { a.finish(); } catch { a.cancel(); }
     }
@@ -3167,7 +3170,7 @@
     return pill.width > 0 && x >= pill.left - 6 && x <= pill.right + 6 && y >= pill.top - 8 && y <= pill.bottom + 8;
   }
   function recentsTap(w, e) {
-    if (busy || w !== topW() || w.recents.dataset.swiped) return;
+    if (busy || w !== topW()) return;
     if (e.detail > 0 && e.clientX != null) {
       const onPill = onRecentPill(w.recents, e.clientX, e.clientY);
       if (!onPill && appTarget(w, e.clientX, e.clientY)) { tapThrough(w, e.clientX, e.clientY); return; }
@@ -3897,6 +3900,8 @@
       window.removeEventListener("blur", abortPress);
       window.removeEventListener("resize", abortPress);
       window.removeEventListener("pagehide", abortPress);
+      window.removeEventListener("warmth:motion", checkPress);
+      document.removeEventListener("yw:owner-leaving", abortPress);
       document.removeEventListener("visibilitychange", abortPress);
       document.removeEventListener("pointerdown", otherPointer, true);
       try { bar.releasePointerCapture(s.id); } catch { /* 已釋放 */ }
@@ -3907,6 +3912,7 @@
       const s = endPress();
       if (s.on) { finishMove(s, liftMove); liftEnd(0, 0); }
     };
+    const checkPress = () => { if (motion?.gestures() === false) abortPress(); };
     const otherPointer = (e) => { if (h && e.pointerId !== h.id) abortPress(); };
     // 手指上推到一定高度後才開始等。持續滑動會重新計時，拉回條旁就取消。
     const pauseLift = (s, x, dy) => {
@@ -3935,6 +3941,8 @@
       window.addEventListener("blur", abortPress);
       window.addEventListener("resize", abortPress);
       window.addEventListener("pagehide", abortPress);
+      window.addEventListener("warmth:motion", checkPress);
+      document.addEventListener("yw:owner-leaving", abortPress);
       document.addEventListener("visibilitychange", abortPress);
       document.addEventListener("pointerdown", otherPointer, true);
       s.phone = phoneWide();
@@ -4039,13 +4047,31 @@
         cancelPending();
         if (!handled || !e.detail) recentsTap(w, e);
       });
+      const trackChip = (listen) => {
+        const fn = listen ? "addEventListener" : "removeEventListener";
+        window[fn]("blur", abortChip);
+        window[fn]("resize", abortChip);
+        window[fn]("pagehide", abortChip);
+        window[fn]("warmth:motion", checkChip);
+        document[fn]("visibilitychange", abortChip);
+        document[fn]("yw:owner-leaving", abortChip);
+        document[fn]("pointerdown", otherChip, true);
+      };
+      const checkChip = () => { if (motion?.gestures() === false) abortChip(); };
+      const otherChip = (e) => { if (c && e.pointerId !== c.id) abortChip(); };
+      const abortChip = () => {
+        if (!c) return;
+        const id = c.id;
+        chipUp({type:"pointercancel",pointerId:id});
+        try { chip.releasePointerCapture(id); } catch { /* 已釋放 */ }
+      };
       chip.addEventListener("pointerdown", (e) => {
-        handled = false;
-        if (c?.on) return;
-        c = null;   // 上一次沒收到放開（手指滑出去）也不卡住
-        if (!activeBar() || motion?.gestures()===false || e.pointerType === "mouse") return;
-        if (!e.isPrimary || e.button !== 0) { handled = true; return; }
+        if (c) abortChip();
+        handled = !e.isPrimary || e.button !== 0;
+        if (handled || !activeBar() || motion?.gestures()===false || e.pointerType === "mouse") return;
         c = { owner: desktopOwner(), id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+        trackChip(true);
+        try { chip.setPointerCapture(c.id); } catch { /* 不支援時仍可在小鍵上操作 */ }
       });
       chip.addEventListener("pointermove", (e) => {
         if (!c || e.pointerId !== c.id) return;
@@ -4056,8 +4082,7 @@
         if (!c.on) {
           if (dy < 8 || dy < Math.abs(e.clientX - c.x0)) return;
           c.on = liftStart(w);
-          if (!c.on) { c = null; return; }
-          try { chip.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+          if (!c.on) { abortChip(); return; }
         }
         queueMove(c, liftMove, dy);
       });
@@ -4065,16 +4090,20 @@
         if (!c || e.pointerId !== c.id) return;
         if (e.type === "lostpointercapture" && e.target !== chip) return;   // 小鍵裡的圖形交出隱含捕捉，不是手勢結束
         const s = c; c = null;
+        trackChip(false);
         if (!s.on) {
           if (handled || e.type !== "pointerup" || Math.hypot(e.clientX - s.x0, e.clientY - s.y0) >= 10 ||
               !activeBar() || s.owner !== desktopOwner()) { handled = true; return; }
           afterTap(e.clientX, e.clientY, s.owner);
           return;
         }
-        chip.dataset.swiped = "1";
-        setTimeout(() => { delete chip.dataset.swiped; }, 400);
+        // Ignore only this gesture's click. Keyboard activation or a new
+        // pointerdown should not wait for an arbitrary cooldown.
+        handled = true;
         finishMove(s, liftMove);
-        if (e.type === "pointerup") liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0);
+        const live = e.type === "pointerup" && visible && !document.hidden &&
+          w === topW() && s.owner === desktopOwner();
+        if (live) liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0);
         else liftEnd(0, 0);
       };
       chip.addEventListener("pointerup", chipUp);

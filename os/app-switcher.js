@@ -351,7 +351,11 @@
     const onResize = () => { cancel(); if (S.dlg.isConnected) { size(); S.measure(); } };
     rail.addEventListener('scroll',schedule,{passive:true});
     addEventListener('resize', onResize);
-    addEventListener('warmth:motion', schedule);
+    const onMotion = () => {
+      if (window.WarmthMotion?.gestures() === false) cancel();
+      schedule();
+    };
+    addEventListener('warmth:motion', onMotion);
     addEventListener('blur', cancel);
     document.addEventListener('visibilitychange', cancel);
     S.off = () => {
@@ -361,7 +365,7 @@
       S.shrink?.cancel();
       rail.removeEventListener('scroll', schedule);
       removeEventListener('resize', onResize);
-      removeEventListener('warmth:motion', schedule);
+      removeEventListener('warmth:motion', onMotion);
       removeEventListener('blur', cancel);
       document.removeEventListener('visibilitychange', cancel);
     };

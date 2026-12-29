@@ -38,6 +38,7 @@ try{
     const r=handle.getBoundingClientRect(), x=r.left+4, y=r.top+r.height/2;
     for(const [kind,dx=0,dy=0,extra] of steps){
       if(kind==='resize'||kind==='blur'){window.dispatchEvent(new Event(kind));continue;}
+      if(kind==='toggle'){if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');continue;}
       handle.dispatchEvent(new PointerEvent(kind==='lost'?'lostpointercapture':'pointer'+kind,
         {bubbles:true,cancelable:true,pointerType:'touch',pointerId:31,isPrimary:true,clientX:x+dx,clientY:y+dy,...extra}));
     }
@@ -47,6 +48,7 @@ try{
     [['down'],['move',175],['lost',175]],
     [['down'],['move',175],['blur'],['up',200]],
     [['down'],['move',175],['resize'],['up',200]],
+    [['down'],['move',175],['toggle'],['up',201]],
     [['down'],['move',175],['down',55,11,{isPrimary:false,pointerId:32}],['up',200]],
     [['down',0,0,{button:2,pointerType:'mouse'}],['move',160],['up',160]],
     [['down',0,0,{isPrimary:false}],['move',160],['up',160]],

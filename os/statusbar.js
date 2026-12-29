@@ -198,7 +198,7 @@
       pl.innerHTML = '<button type="button" class="ync-b ync-n" data-v="n">' + BELL + '<b></b></button><button type="button" class="ync-b ync-c" data-v="c" aria-label="控制中心">' + SLIDERS + '</button>';
       pl.addEventListener('click', function (e) {
         var b = e.target.closest && e.target.closest('button');
-        if (!b || pulled) { pulled = false; return; }
+        if (!b || (pulled && e.detail)) { pulled = false; return; }
         var A = notifyApi(); if (A) A.open(b.getAttribute('data-v'));
       });
       (document.body || document.documentElement).appendChild(pl);
@@ -292,6 +292,7 @@
     document[fn]('lostpointercapture', lostPull, true);
     window[fn]('blur', abortPull);
     window[fn]('resize', abortPull);
+    window[fn]('wos:motion', checkMotion);
   }
   function holdScroll(e) {
     if (pulling && pulling.on && e.cancelable) e.preventDefault();
@@ -300,6 +301,9 @@
     if (pulling && e.pointerId === pulling.id && e.target === pulling.handle) abortPull();
   }
   function abortPull() { if (pulling) pullEnd({ pointerId: pulling.id, type: 'pointercancel' }); }
+  function checkMotion() {
+    if (window.WarmthMotion && !window.WarmthMotion.gestures()) abortPull();
+  }
   function pullDown(e) {
     if (pulling) { if (pulling.id !== e.pointerId) abortPull(); return; }
     if (paused || !e.isPrimary || e.button !== 0 || !notifyApi() || document.documentElement.matches('.wos-parked,.wos-covered')) return;
@@ -356,7 +360,8 @@
       else if (P.vy > 0 && e.clientY - P.y > 44 && e.clientY >= P.ly - 4) speed = P.vy;
     }
     if (N) N.drag(release ? 'end' : 'cancel', release ? e.clientY - P.y : 0, P.v, speed);
-    setTimeout(function () { pulled = false; }, 0);
+    // Keep the click guard until the next pointerdown. A cancellation
+    // during a swipe can precede the real finger release by several frames.
   }
   function mount() {
     if (mounted) return;

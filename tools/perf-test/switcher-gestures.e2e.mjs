@@ -64,9 +64,12 @@ try{
   const finish=()=>page.mouse.up();
   await album.evaluate(c=>Promise.allSettled(c.getAnimations().map(a=>a.finished)));
   // The native pointer is still held when focus / viewport changes.
-  for(const change of ['blur','resize']) {
+  for(const change of ['motion','blur','resize']) {
     await pull();
-    if(change==='blur')await page.evaluate(()=>dispatchEvent(new Event('blur')));
+    if(change==='motion'){
+      await page.evaluate(()=>{if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');});
+      assert.equal(await album.evaluate(c=>c.classList.contains('drag')),false,'motion change ended the swipe');
+    }else if(change==='blur')await page.evaluate(()=>dispatchEvent(new Event('blur')));
     else await page.setViewportSize({width:370,height:800});
     await page.waitForFunction(()=>!document.querySelector('.wos-sw-card.drag'));
     await finish();

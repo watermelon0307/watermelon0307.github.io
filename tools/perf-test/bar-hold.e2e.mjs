@@ -54,6 +54,28 @@ try{
     assert.equal(await top(),'Album');
   };
   const lift=()=>trace([['down'],['move',2,-102]]);
+  // The release must belong to the cancelled interaction even when a
+  // preference is restored before the finger comes up.
+  await lift();
+  await page.evaluate(()=>{if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');});
+  await trace([['up',2,-126]]);
+  await missing();
+  const chip=page.locator('.wos-win.top .wos-recents');
+  for (const interruption of ['motion','blur','resize','other']) {
+    await chip.evaluate((chip,interruption)=>{
+      const box=chip.getBoundingClientRect();
+      const send=(type,dy,id=64)=>chip.dispatchEvent(new PointerEvent('pointer'+type,
+        {bubbles:true, pointerType:'touch', isPrimary:id===64, pointerId:id, clientX:box.x+5, clientY:box.y+4+dy}));
+      send('down',0);
+      send('move',-116);
+      if(interruption==='motion'){if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');}
+      else if(interruption==='other')send('down',0,65);
+      else dispatchEvent(new Event(interruption));
+      send('up',-131);
+      chip.dispatchEvent(new MouseEvent('click',{bubbles:true,detail:1}));
+    },interruption);
+    await missing();
+  }
   for(const name of ['blur','resize','cancel','down']){
     await lift();
     if(name==='down')await trace([['move',1,-9],['up',1,-7]]);

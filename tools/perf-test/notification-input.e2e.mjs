@@ -50,6 +50,7 @@ try{
     const r=handle.getBoundingClientRect(), x=r.left+r.width/2, y=r.top+r.height/2;
     for(const [kind,dx=0,dy=0,extra] of steps){
       if(kind==='resize'||kind==='blur'){window.dispatchEvent(new Event(kind));continue;}
+      if(kind==='toggle'){if(!top.WarmthMotion.save({gestures:false}) || !top.WarmthMotion.save({gestures:true}))throw Error('motion setting');continue;}
       handle.dispatchEvent(new PointerEvent(kind==='lost'?'lostpointercapture':'pointer'+kind,
         {bubbles:true,cancelable:true,pointerType:'touch',pointerId:33,isPrimary:true,clientX:x+dx,clientY:y+dy,...extra}));
     }
@@ -62,6 +63,10 @@ try{
   await input(bell,[...down,['cancel',0,220]]);
   await waitClosed(page);
   checks.unread=(await read())[0];
+  await input(bell,[...down,['toggle'],['up',0,220]]);
+  assert.equal((await read())[2],false,'disabled pull no longer owns the preview');
+  await waitClosed(page);
+  assert.equal((await read())[0],checks.unread,'disabled pull kept unread status');
   await page.evaluate(()=>WarmthNotify.open('n'));
   await waitOpen(page,'n');
   const card=page.locator('.wos-nc-card').first();
@@ -73,6 +78,13 @@ try{
       await new Promise(requestAnimationFrame);
     });
   };
+  const before=await read();
+  await input(card,[['down'],['move',-170],['toggle'],['up',-177]]);
+  await over();
+  assert.deepEqual(await read(),before,'notification survived an interrupted swipe');
+  assert.equal(await card.evaluate(c=>c.style.transform),'');
+  await card.locator('[data-a=open]').first().evaluate(b=>b.dispatchEvent(new MouseEvent('click',{detail:1,bubbles:true})));
+  assert.equal(await ncOpen(page),true,'late click after an interrupted swipe ignored');
   await input(card,[['down'],['move',-170],['cancel',-170]]);
   await over();
   checks.retained=(await read())[1];
