@@ -1,4 +1,20 @@
 /* 餘溫：聲音、通話聲波與一起聽 */
+/* 邊聽邊聊獨立於播放器，重繪播放器時保留閱讀與輸入位置。 */
+.ywa-chat.ywm { z-index:10071; padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px); }
+.ywa-chat .ywm-head-title { white-space:nowrap }
+.ywa-chat .ywm-note { margin-left:auto; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; min-width:0 }
+.ywa-chat .ywm-body { padding:14px; min-height:0; overflow-anchor:none; overscroll-behavior-y:contain }
+.ywa-chat .ywa-line { width:fit-content; max-width:78%; padding:9px 12px; margin:8px 0; background:#ffffff12;
+  font-size:14px; line-height:1.6; border-radius:14px; white-space:pre-wrap; overflow-wrap:anywhere }
+.ywa-chat .me { margin-left:auto; background:#c53239 }
+.ywa-chat form { display:flex; align-items:center; gap:8px; padding:12px 12px calc(12px + env(safe-area-inset-bottom,0px)); background:#222 }
+.ywa-chat input { flex:1; min-width:0; border:1px solid #ffffff38; background:#111; color:white; border-radius:20px; padding:10px 15px; font-size:16px }
+.ywa-chat button { min-width:44px; min-height:44px }
+.ywa-chat button:disabled { opacity:.66; cursor:default }
+.ywa-chat [role=status] span:not(:empty) { display:block; margin:5px 14px; color:#ffdaa2; font-size:14px; overflow-wrap:anywhere }
+.ywa-chat [data-action] button { background:none; color:#fff; border:none; padding:0 16px; font-weight:600; cursor:pointer }
+.ywa-chat :focus-visible { outline:2px solid #fff; outline-offset:-2px }
+#ywAudioRoot [data-chat][aria-busy=true] { opacity:.6 }
 :root { --ywa-red:#ec4141; --ywa-bg:#171717; --ywa-panel:#222; --ywa-text:#fff; --ywa-muted:#a9a9a9; }
 .ywa-hidden { display:none !important; }
 .ywa-toast { position:fixed; left:50%; top:18%; transform:translateX(-50%); z-index:10200; max-width:min(88vw,420px); padding:10px 18px; border-radius:24px; background:rgba(20,20,20,.94); color:#fff; box-shadow:0 8px 30px #0008; font-size:13px; text-align:center; pointer-events:none; }

@@ -76,6 +76,7 @@ const chatFiles=[
   ['os/chat-call.js','os/chat-call.css'],
   ['os/chat-gift.js','os/chat-gift.css'],
   ['os/chat-voice.js','os/chat-voice.css','os/voice-skin.js','os/voice-skin.css','yw-voice-out.js'],
+  ['os/audio-chat.mjs'],
   ['os/chat-whisper.js'],
   ['os/chat-topics.js']
 ];
@@ -626,7 +627,7 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
       assert.ok(!REOPEN.includes(scope+path),'do not force '+path);
       assert.ok(listed.has(scope+path),'missing asset '+path);
       assert.ok(statSync(new URL('../../'+path,import.meta.url)).isFile(),path);
-      assert.equal(WARM_LIST.includes(scope+path),path!==topics[0],path);
+      assert.equal(WARM_LIST.includes(scope+path),path!==topics[0] && path!=='os/audio-chat.mjs',path);
     }
     for(const rel of ALBUM_BUNDLE)assert.ok(!WARM_LIST.includes(scope+rel),'album stays on demand');
     for(const bundle of APP_REOPEN.filter(b=>[angel,connect,identity].includes(b[0]))){

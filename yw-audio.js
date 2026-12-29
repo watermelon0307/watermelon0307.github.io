@@ -26,7 +26,7 @@
     importSource:"netease", composeChar:null, wantChar:"", composeChoices:null, hasKey:false,
     composing:false, composeStatus:null, composeResultId:"",
     compose:{ title:"", prompt:"", duration:30000, instrumental:false },
-    chatOpen:false, chatMessages:[], mini:settings.mini };
+    mini:settings.mini };
   const audio = new Audio(); audio.preload="metadata"; audio.volume=settings.volume; audio.crossOrigin="anonymous";
   let objectUrl=null, cloudResolving=false;
 
@@ -90,7 +90,7 @@
   const inOS=()=>!!window.WarmthOS;
   /** 聲音設定搬到「我的 → 通知與聲音 → 聲音與通話」：舊的「音色」分頁沒有了，要去的人帶到新的地方 */
   function goVoiceSettings(hash){
-    if(S.open){S.open=false;S.chatOpen=false;if(S.current||audio.src){settings.mini=true;S.mini=true;}persist();render();}
+    if(S.open){S.open=false;if(S.current||audio.src){settings.mini=true;S.mini=true;}persist();render();}
     // 那一頁已經開著（例如從「唱歌」進來這個面板）時，外殼不會重新載入它：直接請它換到要去的畫面
     try{if(hash)for(const f of document.querySelectorAll("iframe")){const w=f.contentWindow;if(w&&/\/Voice\.html$/.test(w.location.pathname)&&w.location.hash!==hash)w.location.replace(w.location.pathname+w.location.search+hash);/* replace：不多一筆瀏覽紀錄，外殼退回時才不會把它退掉 */}}catch{}
     try{if(window.WarmthOS&&window.WarmthOS.nav){window.WarmthOS.nav("Voice.html"+(hash||""));return;}}catch{}
@@ -103,12 +103,12 @@
     if(!$("#ywAudioRoot")){const root=document.createElement("div");root.id="ywAudioRoot";document.body.appendChild(root);}
     render(); refreshTracks(); if(tab==="compose")loadCompose();
   }
-  function close(mini=true) { S.open=false; S.chatOpen=false; if(mini && (S.current||audio.src)){settings.mini=true;S.mini=true;} persist(); render(); }
+  function close(mini=true) { S.open=false; if(mini && (S.current||audio.src)){settings.mini=true;S.mini=true;} persist(); render(); }
   function rootHtml() {
     if(S.open) return `<div class="ywm" role="dialog" aria-label="一起聽">
       <div class="ywm-head"><button data-close title="縮成漂浮窗">⌄</button><span class="ywm-head-title">一起聽</span><button class="ywm-back" data-back title="${inOS()?"關閉，回到剛才的畫面":"關閉並返回聊天"}">${inOS()?"✕ 返回":"✕ 返回聊天"}</button>
       <div class="ywm-head-tabs">${[["now","播放"],["list","歌單"],["compose","創作"]].map(([k,n])=>`<button data-tab="${k}" class="${S.tab===k?"on":""}">${n}</button>`).join("")}</div></div>
-      <div class="ywm-body">${S.tab==="list"?listHtml():S.tab==="compose"?composeHtml():nowHtml()}</div>${dockHtml()}${S.chatOpen?chatHtml():""}</div>`;
+      <div class="ywm-body">${S.tab==="list"?listHtml():S.tab==="compose"?composeHtml():nowHtml()}</div>${dockHtml()}</div>`;
     if(S.mini && S.current) return miniHtml();
     return "";
   }
@@ -118,6 +118,7 @@
     root.innerHTML=rootHtml();
     wire();
     renderMini();
+    syncChat();
     if (S.open && S.tab==="now") document.dispatchEvent(new Event("yw:audio-render"));
   }
 
@@ -262,7 +263,8 @@
     audio.pause();audio.removeAttribute("src");audio.load();
     if(objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
     lastRead=null; loadedRevision=-1;
-    S.current=null;S.tracks=[];S.playing=false;S.lyrics=[];S.lyricIndex=-1;S.mini=false;S.chatOpen=false;S.chatMessages=[];
+    forgetChat();
+    S.current=null;S.tracks=[];S.playing=false;S.lyrics=[];S.lyricIndex=-1;S.mini=false;
   }
   async function activateAccount(id){
     const next=Account.activate(id),changed=next!==ownerId;
@@ -295,18 +297,87 @@
   async function saveLyrics(id){const t=S.tracks.find(x=>x.id===id);if(!t)return;const lyricsText=$("#ywmLrcText")?.value||"";await idbPut({...t,lyricsText});if(id===settings.currentId){S.lyrics=parseLrc(lyricsText);S.lyricIndex=-1;}await refreshTracks();toast("歌詞已保存");}
 
   /* ---------- 邊聽邊聊：讀寫真正的餘溫訊息 ---------- */
-  function chatHtml(){return `<div class="ywm" style="background:#171717f5;z-index:2"><div class="ywm-head"><button data-chat-close>‹</button><span class="ywm-head-title">邊聽邊聊</span><span class="ywm-note" style="margin-left:auto">${esc(currentTrack()?.name||"")}</span></div><div class="ywm-body" id="ywaChatBody" style="padding:14px">${S.chatMessages.length?S.chatMessages.map(m=>`<div style="display:flex;justify-content:${m.sender==="user"?"flex-end":"flex-start"};margin:8px 0"><div style="max-width:78%;padding:9px 12px;border-radius:14px;background:${m.sender==="user"?"#ec4141":"#ffffff12"};font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(m.content)}</div></div>`).join(""):`<div class="ywm-empty">說點什麼，音樂不會中斷。</div>`}</div><form id="ywaChatForm" style="display:flex;gap:8px;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#222"><input id="ywaChatInput" style="flex:1;border:1px solid #ffffff20;background:#111;color:#fff;border-radius:20px;padding:10px 15px;outline:none" placeholder="和 TA 聊聊這首歌…" autocomplete="off"><button class="ywm-btn red" type="submit">送出</button></form></div>`;}
-  async function openChat(){const cid=chatId();if(!cid)return toast("請先從角色聊天室開啟一起聽",true);S.chatOpen=true;render();await loadChat();}
-  async function loadChat(){const cid=chatId();if(!cid)return;try{const j=await fetch(`/api/conversations/${encodeURIComponent(cid)}/messages?limit=30`).then(r=>r.json());const arr=Array.isArray(j)?j:(j.messages||[]);S.chatMessages=arr.filter(m=>m.kind==="text"||m.kind==="action").slice(-30);const body=$("#ywaChatBody");if(body){body.innerHTML=S.chatMessages.map(m=>`<div style="display:flex;justify-content:${m.sender==="user"?"flex-end":"flex-start"};margin:8px 0"><div style="max-width:78%;padding:9px 12px;border-radius:14px;background:${m.sender==="user"?"#ec4141":"#ffffff12"};font-size:13px;line-height:1.6;white-space:pre-wrap">${esc(m.content)}</div></div>`).join("");body.scrollTop=body.scrollHeight;}}catch{}}
-  async function sendChat(text){const cid=chatId();if(!cid||!text.trim())return;try{const r=await fetch(`/api/conversations/${encodeURIComponent(cid)}/messages`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:text.trim()})});if(!r.ok)throw new Error("傳送失敗");await loadChat();let count=0;const timer=setInterval(async()=>{await loadChat();if(++count>=4)clearInterval(timer);},2200);}catch(e){toast(e.message,true);}}
-  async function shareCurrent(){const t=currentTrack(),cid=chatId();if(!t)return;if(!cid)return toast("請先從角色聊天室開啟一起聽",true);try{const r=await fetch(`/api/conversations/${encodeURIComponent(cid)}/action`,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({type:"music",title:t.name,artist:t.artist})});if(!r.ok)throw new Error("分享失敗");toast("已分享給 TA，回到聊天室繼續聊");close(true);location.hash=`#/chat/${cid}`;}catch(e){toast(e.message,true);}}
+  let conversation, opening, retryImport=false, sharing;
+  function dismissChat(focus=false) {
+    const pending=opening;
+    opening=null;
+    pending?.button?.removeAttribute("aria-busy");
+    return !!conversation?.close(focus) || !!pending;
+  }
+  function syncChat() {
+    if (!S.open || S.tab!=="now") return dismissChat();
+    if (opening && chatId()!==opening.cid) dismissChat();
+    conversation?.sync();
+  }
+  function forgetChat() {
+    dismissChat();
+    if (conversation) conversation.reset();
+    else if (ownerId) {
+      // A restored tab can sign out before it ever loads the chat module.
+      try { sessionStorage.removeItem("yw_audio_drafts_v1:"+encodeURIComponent(ownerId)); } catch {}
+    }
+    conversation=null;
+    sharing?.abort();
+    sharing=null;
+  }
+  for(const name of ["yw:owner-leaving","yw:writer-paused"])
+    document.addEventListener(name,forgetChat);
+  async function openChat() {
+    const cid=chatId(), stamp=library.revision;
+    if(!cid) return toast("請先從角色聊天室開啟一起聽",true);
+    if(!library.valid(stamp)) return toast("帳號已切換，請重新開啟對話",true);
+    if(opening?.cid===cid) return;
+    const own=opening={cid,button:$("#ywAudioRoot [data-chat]")};
+    own.button?.setAttribute("aria-busy","true");
+    try {
+      if (!conversation) {
+        const module=await import("./os/audio-chat.mjs"+(retryImport?"?retry=1":""));
+        if(opening!==own || !library.valid(stamp) || chatId()!==cid) return;
+        conversation=module.createAudioChat({owner:ownerId,valid:()=>library.valid(stamp),route:chatId,
+          title:()=>currentTrack()?.name||"",root:$("#ywAudioRoot")});
+      }
+      conversation.open(cid);
+    } catch {
+      retryImport=true;
+      if (opening===own && library.valid(stamp)) toast("對話暫時無法開啟，請再試一次",true);
+    } finally {
+      if (opening===own) opening=null;
+      own.button?.removeAttribute("aria-busy");
+    }
+  }
+  async function shareCurrent(){
+    const t=currentTrack(),cid=chatId(),stamp=library.revision;
+    if(!t || sharing || !library.valid(stamp))return;
+    if(!cid)return toast("請先從角色聊天室開啟一起聽",true);
+    const task=sharing=new AbortController();
+    const timeout=setTimeout(()=>task.abort(),20000);
+    const visible=()=>sharing===task && library.valid(stamp) && S.open && S.tab==="now" &&
+      chatId()===cid && currentTrack()?.id===t.id;
+    try{
+      const r=await fetch("/api/conversations/"+encodeURIComponent(cid)+"/action",{
+        method:"POST",headers:{"content-type":"application/json"},signal:task.signal,
+        body:JSON.stringify({type:"music",title:t.name,artist:t.artist})
+      });
+      if(!r.ok)throw new Error();
+      if(!visible())return;
+      toast("已分享給 TA，回到聊天室繼續聊");
+      if(conversation?.close())return;
+      close(true);
+      location.hash="#/chat/"+encodeURIComponent(cid);
+    }catch{
+      if(visible())toast("無法確認分享結果，請先核對對話",true);
+    }finally{
+      clearTimeout(timeout);
+      if(sharing===task)sharing=null;
+    }
+  }
 
   /* ---------- 漂浮窗 ---------- */
   function miniHtml(){const t=currentTrack();return `<div class="ywm-mini" id="ywmMini"><div class="ywm-mini-cover">${t.cover?`<img src="${esc(t.cover)}">`:""}</div><div class="ywm-mini-info" data-mini-open><div class="ywm-mini-name">${esc(t.name)} · ${esc(t.artist)}</div><div class="ywm-mini-lyric">${esc(S.lyrics[S.lyricIndex]?.text||"正在一起聽")}</div></div><button data-toggle>${S.playing?"⏸":"▶"}</button><button class="ywm-mini-close" data-mini-close>×</button></div>`;}
   function renderMini(){/* 全螢幕與漂浮窗由同一個 root 管理，避免重複 */}
   function makeMiniDraggable(){const el=$("#ywmMini");if(!el)return;let start=null;el.addEventListener("pointerdown",e=>{if(e.target.closest("button,[data-mini-open]"))return;start={x:e.clientX,y:e.clientY,left:el.offsetLeft,top:el.offsetTop};el.setPointerCapture(e.pointerId);});el.addEventListener("pointermove",e=>{if(!start)return;el.style.left=Math.max(4,Math.min(innerWidth-el.offsetWidth-4,start.left+e.clientX-start.x))+"px";el.style.top=Math.max(4,Math.min(innerHeight-el.offsetHeight-4,start.top+e.clientY-start.y))+"px";el.style.right="auto";el.style.bottom="auto";});el.addEventListener("pointerup",()=>start=null);}
 
-  function backToChat(){S.open=false;S.mini=false;settings.mini=false;persist();render();if(inOS())return;const cid=chatId();if(cid&&!location.hash.includes("/chat/"))location.hash=`#/chat/${encodeURIComponent(cid)}`;}
+  function backToChat(){if(dismissChat(true))return;S.open=false;S.mini=false;settings.mini=false;persist();render();if(inOS())return;const cid=chatId();if(cid&&!location.hash.includes("/chat/"))location.hash=`#/chat/${encodeURIComponent(cid)}`;}
 
   /* ---------- 事件委派 ---------- */
   function wire(){const root=$("#ywAudioRoot");if(!root)return;root.onclick=e=>{const b=e.target.closest("button,[data-track],[data-mini-open]");if(!b)return;
@@ -316,7 +387,7 @@
     if(b.dataset.filter){S.listFilter=b.dataset.filter;S.tab="list";render();return;}
     if(b.hasAttribute("data-close"))return close(true);if(b.hasAttribute("data-back"))return backToChat();if(b.hasAttribute("data-toggle"))return toggle();if(b.hasAttribute("data-prev"))return step(-1);if(b.hasAttribute("data-next"))return step(1);
     if(b.hasAttribute("data-repeat")){settings.repeat=settings.repeat==="one"?"list":"one";persist();render();return;}
-    if(b.hasAttribute("data-chat"))return openChat();if(b.hasAttribute("data-chat-close")){S.chatOpen=false;render();return;}if(b.hasAttribute("data-share"))return shareCurrent();
+    if(b.hasAttribute("data-chat"))return openChat();if(b.hasAttribute("data-share"))return shareCurrent();
     if(b.dataset.track)return playTrack(b.dataset.track);if(b.dataset.import==="local")return pickFiles();if(b.dataset.import==="netease"&&window.YWNcm){window.YWNcm.open().then(ok=>{if(ok)return;toast("連不上手機上的網易雲伺服器（ncm_web），先改用貼上分享文字",true);S.importSource="netease";S.importing=true;render();});return;}
     if(b.dataset.import){S.importSource=b.dataset.import;S.importing=true;render();return;}
     if(b.hasAttribute("data-cancel-import")){S.importing=false;render();return;}if(b.hasAttribute("data-parse-import"))return importShare().catch(writeFailed);
@@ -336,7 +407,7 @@
     root.oninput=e=>{if(e.target.id==="ywmSeek"){audio.currentTime=+e.target.value;}
     if(e.target.id==="ywmComposePrompt"||e.target.id==="ywmComposeTitle"){syncComposeForm();const count=$("#ywmPromptCount");if(count)count.textContent=`${[...S.compose.prompt].length}／2000`;const submit=$("[data-compose-music]",root);if(submit)submit.disabled=!S.hasKey||S.composing||[...S.compose.prompt].length<4;}};
     root.onchange=e=>{if(e.target.id==="ywmComposeDuration"||e.target.id==="ywmComposeInstrumental")syncComposeForm();};
-    const form=$("#ywaChatForm",root);if(form)form.onsubmit=e=>{e.preventDefault();const inp=$("#ywaChatInput");const text=inp.value;inp.value="";sendChat(text);};
+
     makeMiniDraggable();
   }
 
@@ -423,6 +494,7 @@
     route=target=attached=null;
   }
   function followRoute() {
+    syncChat();
     detachControls();
     if (document.hidden || !document.body) return;
     route=/^#\/(chat|call)\/[^/?&#]+/.exec(location.hash)?.[1];

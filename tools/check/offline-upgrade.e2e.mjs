@@ -603,6 +603,7 @@ async function verifyBootRecovery() {
   }finally{page.off('response',observe)}
   pass('冷啟動缺少朋友圈元件，使用同版快取重讀一次，原訊息保留且沒有網路傳輸')
 }
+const audioChat=process.env.OFFLINE_AUDIO_CHAT==='1'?await import('./offline-audio-chat.mjs'):null;
 const firstChat=process.env.OFFLINE_FIRST_CHAT==='1'?await import('./offline-first-chat.mjs'):null;
 async function checkChat(expected) {
   offline=true;
@@ -885,6 +886,10 @@ async function checkChat(expected) {
           document.querySelector('link[href$="/'+name+'.css"]')?.sheet);
       }),true);
       pass('更新後立即斷網，對話浮窗和擴充工具模組、樣式均可用');
+    }
+    if (audioChat && expected===build) {
+      await audioChat.check(page,message,true);
+      pass("換版斷網，邊聽邊聊重開、舊訊息可讀、草稿保留且沒有自動傳送");
     }
     if (firstChat && expected===build) {
       await firstChat.verify(page,disconnect);
@@ -1215,6 +1220,7 @@ try {
     await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  if(audioChat)await audioChat.seed(page);
   await boot(old);
   await page.evaluate(async text=>{
     const {db}=YWVecMemApp,at=Date.now()-60000;
@@ -1238,6 +1244,7 @@ try {
       await import('/yw-cloud-merge.mjs');
     });
   }
+  if (audioChat) await audioChat.check(page,message,false);
   if (firstChat) await firstChat.prepare(page);
   if(direct)await visitLink();
   if(layouts)await layouts.prepare(page);
