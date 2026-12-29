@@ -653,6 +653,7 @@
       var s = inst.state || {};
       if (s.view !== snap.view || s.who !== snap.who) {
         visit++;
+        resetPaging();
         var entering = s.view === 'chat' && (snap.view !== 'chat' || s.who !== snap.who);
         snap.view = s.view; snap.who = s.who;
         if (entering) reading.enter(s.who); else reading.cancel();
@@ -686,7 +687,7 @@
     // ---------- 往上翻再補：長對話只裝最新 60 則，快滑到頂才一頁一頁補更早的（資料在 os/adapters.js 的 __loadOlder） ----------
     // 補的時候原本最上面那一則要留在原地（瀏覽器的捲動錨點在捲到最頂時不作用、Safari 完全沒有，所以自己對位置）。
     // 看完回到最新、或離開聊天室：收回只留最新 60 則，免得幾百則一直留在頁面上拖慢打字。
-    var KEEP = 60, TRIM_AT = 110, older = { busy: false, anchor: null, trimT: 0 };
+    var KEEP = 60, TRIM_AT = 110, older = { job: null, anchor: null, trimT: 0 };
     // 引用、搜尋、回到最新和送出訊息都有明確的目的地。保留進行中的
     // 載入，但別讓補頁後的第二次位置校正把畫面拉回原來的閱讀點。
     function latest() { older.anchor = null; reading.latest(); }
@@ -717,14 +718,18 @@
     // 頂端的小提示：載入中／已經是最早的訊息／載入失敗＋重試（以前失敗不出聲，看起來像「沒有更早的」）
     var tip = null, tipT = 0;
     function showTip(kind, text) {
-      var r = W.root(); if (!r) return;
       clearTimeout(tipT);
+      if (!kind) {
+        if (tip) { tip.style.opacity = '0'; tip.style.pointerEvents = 'none'; tip.replaceChildren(); }
+        return;
+      }
+      var r = W.root(); if (!r) return;
       if (!tip || tip.parentNode !== r) {
         tip = document.createElement('div'); tip.className = 'yw-older'; tip.setAttribute('role', 'status');
         tip.style.cssText = 'position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 76px);z-index:30;transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 32px);box-sizing:border-box;padding:5px 5px 5px 14px;border-radius:17px;font-size:12.5px;line-height:18px;background:rgba(26,30,44,.9);color:#F2F5FF;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 22px -12px rgba(0,0,0,.55);opacity:0;transition:opacity .16s;pointer-events:none';
         r.appendChild(tip);
       }
-      if (!kind) { tip.style.opacity = '0'; tip.style.pointerEvents = 'none'; return; }
+
       // 放在訊息列表頂端下面一點；頂上還蓋著別的東西（示範模式的提醒條、通話膠囊…）就再往下
       try {
         var L = listEl(), rr = r.getBoundingClientRect(), k = (r.offsetHeight && rr.height / r.offsetHeight) || 1;
@@ -742,42 +747,63 @@
       if (kind === 'end') tipT = setTimeout(function () { showTip(''); }, 1600);
     }
     var endShown = '';
+    // Each visit owns its page, delayed indicator and alignment frames. Even
+    // returning to the same chat cannot let an earlier visit unlock this one.
+    function resetPaging() {
+      const job = older.job;
+      older.job = null;
+      older.anchor = null;
+      clearTimeout(older.trimT);
+      endShown = '';
+      showTip('');
+      if (!job) return;
+      clearTimeout(job.slow);
+      cancelAnimationFrame(job.frame);
+      job.controller.abort();
+    }
+    window.addEventListener('wos:discard',resetPaging);
+    window.addEventListener('pagehide',resetPaging);
     inst.__retryOlder = () => wantOlder(true);
     function wantOlder(retry) {
       var el = listEl(), s = inst.state || {};
-      if (!el || older.busy || reading.active() || !inChat() || !inst.__loadOlder) return;
+      if (!el || snap.who !== s.who || snap.view !== s.view || older.job || reading.active() || !inChat() || !inst.__loadOlder) return;
       if (!retry && (S.atLatest() || inst.__threadStatus?.(s.who)==='older')) return;
       if (!retry && el.scrollTop > Math.max(700, el.clientHeight * 1.5)) return;
       if (inst.__olderEnd && inst.__olderEnd(s.who)) {
         if (el.scrollTop < 4 && endShown !== s.who) { endShown = s.who; showTip('end', '已經是最早的訊息'); }
         return;
       }
-      var who = s.who;
-      older.busy = true;
-      var slow = setTimeout(function () { if (older.busy && inst.state.who === who && inChat()) showTip('load', '正在載入更早的訊息…'); }, 260);
-      inst.__loadOlder(who, { rejectOnError: true, before: () => { if (inst.state.who === who) mark(); } }).then(function (n) {
-        clearTimeout(slow); showTip('');
-        if (!n) { older.anchor = null; older.busy = false; return; }
+      const who = s.who, job = older.job = {controller:new AbortController()};
+      const active = () => older.job === job && inst.state.who === who && inChat();
+      job.slow = setTimeout(function () { if (active()) showTip('load', '正在載入更早的訊息…'); }, 260);
+      inst.__loadOlder(who, { signal:job.controller.signal, rejectOnError:true, before:() => { if (active()) mark(); } }).then(function (n) {
+        if (!active()) return;
+        clearTimeout(job.slow); showTip('');
+        if (!n) { older.anchor = null; older.job = null; return; }
         // 位置是在 componentDidUpdate 裡對的（下面，畫面更新的同一格、還沒畫出來之前）。
         // React 可能晚一點才真的更新畫面，所以這裡等到新的那一頁出現在最上面，再對一次（圖片還沒有高度時會差幾 px）才放手。
         var tries = 0;
         (function wait() {
+          if (!active()) return;
           var el = listEl(), a = older.anchor, f = el && firstMsg(el);
           var drawn = !a || !f || f.getAttribute('data-xmid') !== a.id;
-          if (drawn || ++tries > 30) { settle(); requestAnimationFrame(function () { settle(); older.anchor = null; older.busy = false; if (inst.state.who === who) wantOlder(); }); }
-          else { settle(); requestAnimationFrame(wait); }
+          settle();
+          job.frame = requestAnimationFrame(drawn || ++tries > 30 ? function () {
+            if (!active()) return;
+            settle(); older.anchor = null; older.job = null; wantOlder();
+          } : wait);
         })();
       }, function (e) {
-        clearTimeout(slow); older.anchor = null; older.busy = false;
-        if (inst.state.who !== who || !inChat()) { showTip(''); return; }
+        if (!active()) return;
+        clearTimeout(job.slow); older.anchor = null; older.job = null;
         showTip('err', !navigator.onLine ? '沒有網路，載不到更早的訊息' : '載不到更早的訊息：' + ((e && e.message) || '不明原因'));
       });
     }
     function wantTrim() {
       clearTimeout(older.trimT);
-      if (older.busy || threadLen() < TRIM_AT) return;
+      if (older.job || threadLen() < TRIM_AT) return;
       older.trimT = setTimeout(function () {
-        if (older.busy || !inst.__trimThread || threadLen() < TRIM_AT || busyUi()) return;
+        if (older.job || !inst.__trimThread || threadLen() < TRIM_AT || busyUi()) return;
         var s = inst.state || {};
         if (inChat() && !S.atLatest()) return;   // 還在看舊的：不收
         inst.__trimThread(s.who, KEEP);
@@ -796,8 +822,7 @@
         if (s.who !== lastWho || s.view !== lastView) {
           // 離開聊天室、換人：把剛剛那一個對話收回最新 60 則
           var prev = lastWho, was = lastView; lastWho = s.who; lastView = s.view;
-          showTip(''); endShown = '';
-          if (was === 'chat' && inst.__trimThread && !older.busy && ((s.threads || {})[prev] || []).length >= TRIM_AT) setTimeout(function () { var n = inst.state || {}; if (!(n.view === 'chat' && n.who === prev)) inst.__trimThread(prev, KEEP); }, 600);
+          if (was === 'chat' && inst.__trimThread && ((s.threads || {})[prev] || []).length >= TRIM_AT) setTimeout(function () { var n = inst.state || {}; if (!(n.view === 'chat' && n.who === prev)) inst.__trimThread(prev, KEEP); }, 600);
         }
       } catch (e) { console.warn('[聊天捲動]', e); }
       return r;

@@ -934,16 +934,16 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // A cursor belongs to a stored row, including rows without a visible
     // bubble. Skip a completely filtered page without declaring end of history.
     // Only keep the current page. Yield between bursts on large imports.
-    async function visiblePage(key, conv, round, read, limit, before) {
+    async function visiblePage(key, conv, round, read, limit, before, signal) {
       const base = '/api/conversations/' + encodeURIComponent(conv.id) + '/messages?limit=' + limit;
       const visited = new Set();
-      const current = () => convOf[key] === conv && threadRound[key] === round;
+      const current = () => !signal?.aborted && convOf[key] === conv && threadRound[key] === round;
       while (current()) {
         if (before) {
           if (visited.has(before.sid)) throw new Error('歷史訊息讀取位置未前進');
           visited.add(before.sid);
         }
-        const rows = await W.api(base + (before ? cursor(before.ts, before.sid) : ''));
+        const rows = await W.api(base + (before ? cursor(before.ts, before.sid) : ''), signal ? {signal} : undefined);
         if (!current()) return [];
         if (!Array.isArray(rows)) throw new Error('歷史訊息格式錯誤');
         if (rows.length < limit || rows.some(read.map)) return rows;
@@ -1073,25 +1073,31 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     var olderFailed = Object.create(null), OLDER_PAGE = 40, olderBusy = Object.create(null), olderEnd = Object.create(null), olderCur = Object.create(null);
     inst.__loadOlder = function (key, hooks) {
       var conv = convOf[key];
-      if (!conv || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
+      const signal = hooks?.signal;
+      if (!conv || signal?.aborted || olderBusy[key] || olderEnd[conv.id]) return Promise.resolve(0);
       var cur = function () { return (inst.state.threads && inst.state.threads[key]) || []; };
       var oldest = firstServer(cur()), prior = olderCur[conv.id];
       if (prior && (!oldest || prior.ts < oldest.ts)) oldest = prior;
       if (oldest == null) return Promise.resolve(0);
-      olderBusy[key] = true;
-      const round = threadRound[key];
+      const round = threadRound[key], read = beginHistoryRead(conv);
+      // Some local reads finish despite abort. Release the slot and the edit
+      // tracker immediately, but never release a newer read of the same room.
+      olderBusy[key] = release;
+      function release() {
+        if (olderBusy[key] !== release) return;
+        delete olderBusy[key];
+        signal?.removeEventListener('abort', release);
+        read.finish();
+      }
+      signal?.addEventListener('abort',release,{once:true});
+      const current = () => olderBusy[key] === release && convOf[key] === conv && threadRound[key] === round;
       function failed() {
-        olderBusy[key] = false;
-        if (convOf[key] === conv && threadRound[key] === round) {
-          olderFailed[key] = conv;
-          if (inst.state.who === key) inst.setState({});
-        }
+        olderFailed[key] = conv;
+        if (inst.state.who === key) inst.setState({});
         return 0;
       }
-      const read = beginHistoryRead(conv);
-      return visiblePage(key,conv,round,read,OLDER_PAGE,oldest).then(function (rows) {
-        olderBusy[key] = false;
-        if (convOf[key] !== conv || threadRound[key] !== round) return 0;
+      return visiblePage(key,conv,round,read,OLDER_PAGE,oldest,signal).then(function (rows) {
+        if (!current()) return 0;
         if (!Array.isArray(rows)) return failed();
         if (olderFailed[key]) { delete olderFailed[key]; inst.setState({}); }
         var have = Object.create(null); cur().forEach(function (m) { if (m.sid) have[m.sid] = true; });
@@ -1110,10 +1116,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         return add.length;
       }, function (e) {
         // 狀態列讀取失敗狀態即可。捲動元件另外需要錯誤訊息，但不能跨對話顯示。
+        if (!current()) return 0;
         failed();
-        if (hooks?.rejectOnError && inst.state.who === key && convOf[key] === conv && threadRound[key] === round) throw e;
+        if (hooks?.rejectOnError && inst.state.who === key && current()) throw e;
         return 0;
-      }).finally(read.finish);
+      }).finally(release);
     };
     inst.__olderEnd = function (key) { var conv = convOf[key]; return !conv || !!olderEnd[conv.id]; };
     // 收回：只留最新 keep 則（翻過很多舊訊息之後，畫面上的元素不會一直留著拖慢打字和捲動）
