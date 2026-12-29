@@ -9,7 +9,7 @@
        · TA 說話時（YWSTT.playback(true)）門檻提高，喇叭的回音不會被當成你在說話
        · 太短或不像人聲的聲音不送出；辨識結果只有標點或是常見的幻聽字幕就丟掉
    - YWSTT.dictate(opts)：按住說話用（聊天）。跟通話同一套斷句：邊說邊送、字一段一段出來（opts.onText(段落, 正在說='…')），
-       同時保留整段錄音；放開時 stop() 只等最後一段，任何一段辨識失敗就用整段重新辨識一次，不送出少一截的話
+       放開後保留聽出的字和原音。只有每一段都明確遭拒，而且原音完整，才整段再試一次。
        → Promise<{ parts, redo }>；失敗時 reject 的 Error 帶 code 與 parts（已經辨識出來的段落）。cancel() 直接丟掉
    - YWSTT.record(opts)：舊的「錄完一段再辨識」，{ stop() → Promise<文字>, cancel() }（只剩拿不到 PCM 時的備援）
    - 名字提示：每個入口都可以帶 opts.hints（陣列或回傳陣列的函式）；YWSTT.hints(角色 id, 額外的詞, 對話 id) 回傳一個函式，
@@ -559,7 +559,7 @@
   var MUTE_MS = 10000;                 // 收音被系統暫停這麼久還沒恢復（而且畫面在前景）：重開麥克風
   /* opts：status（狀態回呼，沒給就發 yw-asr-status）、hints（陣列或函式）、pri（排隊優先順序）、
      keep（陣列：把從頭到尾的 16kHz 錄音一格一格放進去，給「整段重新辨識」用；收音被打斷時丟掉的那一段也從這裡移掉）、
-     soft（true＝按住說話用：某一段辨識失敗都只發 soft 錯誤、繼續收音，不關麥克風，放開時由 dictate 整段重新辨識；只有金鑰不能用才回報）。
+     soft（true＝按住說話用：單段失敗仍繼續收音，放開後由 dictate 核對能否重試）。
      回傳停止函式；它身上另外有 idle()（全部辨識完的 Promise）、audio()（整段錄音的 WAV）、abort()（停止而且不送最後一段） */
   function listen(onFinal, onInterim, continuous, opts) {
     opts = opts || {};
@@ -574,6 +574,7 @@
     var nf = 0.004, minA = 1, minB = 1, minN = 0;
     var speaking = false, uStart = 0, uLen = 0, lastVoice = 0, voiced = 0, endAt = 0;
     var chain = Promise.resolve(), pending = 0, fails = 0, fatal = false;
+    var accepted = false, clipped = false;
     var muted = false, muteT = 0, uKeep = 0;   // uKeep：正在說的這一段在 keep 裡從哪一格開始
 
     function settle() { if (ended) return; ended = true; release(); if (live===me)live=null; var w = waiters; waiters = []; w.forEach(function (f) { try { f(); } catch (e) { /* 略過 */ } }); }
@@ -596,6 +597,9 @@
       };
       chain = chain.then(run).then(function (t) {
         pending--; if (signal.aborted) { done(); return; } fails = 0;
+        // A successful request can have no usable words, including silence
+        // and filtered text. It may still have consumed the caller's quota.
+        accepted=true;
         t = cleanFinal(t, voicedMs);
         if (t) { try { onFinal(t, { voicedMs: voicedMs, endAt: endWall, sttAt: Date.now() }); } catch (e) { /* 略過 */ } }
         else if (onInterim) try { onInterim(''); } catch (e) { /* 略過 */ }
@@ -664,7 +668,15 @@
       var y = rs(f32), all = y;
       if (left.length) { all = new Int16Array(left.length + y.length); all.set(left, 0); all.set(y, left.length); }
       var o = 0;
-      for (; o + FR <= all.length; o += FR) { var fr = all.slice(o, o + FR); if (keep && keep.length < KEEP_MAX) keep.push(fr); frame(fr); if (stopped) return; }
+      for (; o + FR <= all.length; o += FR) {
+        var fr = all.slice(o, o + FR);
+        if (keep) {
+          if (keep.length < KEEP_MAX) keep.push(fr);
+          else clipped=true;
+        }
+        frame(fr);
+        if (stopped) return;
+      }
       left = all.slice(o);
     }
     function stop(internal) {
@@ -767,6 +779,8 @@
     api.abort=abort;
     api.idle = function () { return ended ? Promise.resolve() : new Promise(function (r) { waiters.push(r); }); };
     api.audio = function () { return stamp===session && keep && keep.length ? wavBlob(keep, keep.length * FR) : null; };
+    // A retry must never replay an accepted phrase or a truncated backup.
+    api.retryAudio = function () { return ended && !accepted && !clipped && !legacyStop ? api.audio() : null; };
     return api;
   }
 
@@ -1140,12 +1154,12 @@
         gone=true;
         if (fatal || skipRedo)throw oops(fatal||skipRedo);
         if (!failed)return {parts:parts.slice(),redo:false};
-        var wav=fn.audio();
+        var wav=fn.retryAudio();
         if (!wav)throw oops('partial');
         var text=cleanFinal(await waitFor(transcribe(wav,{signal:ctrl.signal,hints:o.hints,pri:pri,secs:kept.length*FR/16000}),
           ctrl.signal,20000,function () { return oops('cloud-fail','整段重新辨識逾時'); }));
         if (ctrl.signal.aborted)return empty();
-        if (!text && parts.length)throw oops('partial');
+        if (!text)throw oops('partial');
         return {parts:text?[text]:[],redo:true};
       } catch (e) {
         if (ctrl.signal.aborted)return empty();

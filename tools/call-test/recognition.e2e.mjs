@@ -65,6 +65,7 @@ try {
       }
       p.posts.push({signal:init.signal,size:init.body.get('file').size});
       const next=p.plan.shift()||'ok';
+      if(next==='silent')return response(200,{text:''});
       if(next==='lost')throw new TypeError('Network interrupted');
       if(next==='quota')return response(502,{error:'ElevenLabs 429'});
       if(next==='reject')return response(502,{error:'OpenAI 422'});
@@ -171,6 +172,43 @@ try {
   assert.deepEqual(partial,['network',['明天去圖書館'],true]);
   await clear();
   ok('下一段斷線時前面的文字與錄音仍可用，不重複送出');
+
+  const mixed=await step(async()=>{
+    const p=probe, results=[];
+    for(const plan of [['ok','reject'],['reject','ok'],['silent','reject'],['reject','reject']]) {
+      p.plan=plan;
+      const start=p.n(),d=YWSTT.dictate();
+      await p.segment();p.feed(new Float32Array(18000));
+      await p.segment();
+      const a=d.stop(),b=d.stop();
+      try {
+        const value=await a;
+        results.push([a===b,value.redo,value.parts,p.n()-start]);
+      } catch (err) {
+        results.push([a===b,err.code,err.parts,p.n()-start,d.audio()?.size>0]);
+      }
+    }
+    return results;
+  });
+  const kept=[true,'partial',['明天去圖書館'],2,true];
+  assert.deepEqual(mixed,[kept,kept,[true,'partial',[],2,true],[true,true,['明天去圖書館'],3]]);
+  await clear();
+  ok('前段或後段已受理就不再上傳整份原音，已辨識的字交給草稿，全部明確拒絕才整段重試');
+
+  const truncated=await step(async()=>{
+    const p=probe,before=p.n();
+    p.plan=['reject'];
+    const d=YWSTT.dictate();
+    await p.tick();
+    // Fill the 90 s backup before the only utterance. A partial copy must
+    // never be uploaded or accepted as the complete original recording.
+    for(let i=0;i<91;i++)p.feed(new Float32Array(16000));
+    await p.segment();
+    try { await d.stop(); } catch(e) { return [e.code,e.parts,p.n()-before]; }
+  });
+  assert.deepEqual(truncated,['partial',[],1]);
+  await clear();
+  ok('原音備份不足以覆蓋整段時，不重傳截斷的錄音');
 
   const gaps=await step(async()=>{
     const p=probe,s=YWSTT,original=window.fetch;
