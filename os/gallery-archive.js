@@ -149,9 +149,60 @@
     x.tags = x.tags || []; x.no = x.no || 0;
     return x;
   }
-  function list() { return getAll('coll').then(function (a) { return a.map(norm); }); }
+  // The original light client fell back to localStorage on mobile.
+  // Move that small queue only when a collection is actually requested.
+  // Never replace a current work, even when an old timestamp ID collides.
+  var legacyImport=null, legacyKey='warmth.gallery.coll';
+  function recoverLegacy(){
+    if (!currentProfile()) return Promise.reject(Error('changed'));
+    if (legacyImport) return legacyImport;
+    var raw,rows;
+    try {
+      raw=localStorage.getItem(legacyKey);
+      if (!raw) return Promise.resolve();
+      rows=JSON.parse(raw);
+      if (!Array.isArray(rows) || !rows.every(function(x){
+        return x && typeof x.id==='string' && x.id && !x.artworkId &&
+          typeof x.cid==='string' && Array.isArray(x.v);
+      })) throw Error('legacy');
+    } catch (e) {
+      if (raw) return Promise.reject(Error('legacy'));
+      return Promise.resolve();
+    }
+    if (!rows.length) return Promise.resolve();
+    function unchanged(){return currentProfile() && localStorage.getItem(legacyKey)===raw;}
+    legacyImport=transact('coll','readwrite',function(t,read){
+      var store=t.objectStore('coll');
+      function restore(i,alternate){
+        if (i>=rows.length) return;
+        var old=rows[i];
+        var record=alternate ? Object.assign({},old,{id:'legacy-'+i+'-'+old.id}) : old;
+        read(store.get(record.id),function(found){
+          if (!found) store.add(record);
+          else if (JSON.stringify(found)!==JSON.stringify(record)) {
+            if (alternate) throw Error('conflict');
+            restore(i,true);
+            return;
+          }
+          restore(i+1,false);
+        });
+      }
+      restore(0,false);
+    },unchanged).then(function(){
+      if (!unchanged()) throw Error('changed');
+      localStorage.removeItem(legacyKey);
+    }).finally(function(){legacyImport=null;});
+    return legacyImport;
+  }
+  function list() {
+    return recoverLegacy().catch(function(){
+      if (currentProfile()) toast('舊收藏尚未移入，原件已保留，請稍後再試');
+    }).then(function(){return getAll('coll');}).then(function(rows){return rows.map(norm);});
+  }
   // Reading the count must not clone covers or thumbnail data.
-  function count() { return tx('coll','readonly',function(st){return st.count();}); }
+  function count() {
+    return recoverLegacy().then(function(){return tx('coll','readonly',function(st){return st.count();});});
+  }
   // Compare only metadata kept for the current confirmation. Covers are
   // never written to localStorage, diagnostic logs or DOM attributes here.
   function identity(row) {
@@ -186,7 +237,7 @@
       return function(){return current;};
     },valid);
   }
-  function prepareClear(){return clearScope(null);}
+  function prepareClear(){return recoverLegacy().then(function(){return clearScope(null);});}
   function clear(plan,valid) {
     if (!plan || typeof valid!=='function') return Promise.reject(Error('confirm'));
     return clearScope(plan,valid).then(function(){
@@ -325,7 +376,7 @@
       toast('目前無法建立快照，請稍後重試');
       return;
     }
-    return insertWork(art,snapRec,pre).then(function(){
+    return recoverLegacy().then(function(){return insertWork(art,snapRec,pre);}).then(function(){
       if (!currentProfile()) return;
       lsSet('warmth.gallery.no',Math.max(art.no,peekNo()-1));
       toast('收進典藏了，'+noStr(art.no)+' '+HBY[art.hall].zh);
@@ -427,7 +478,7 @@
       if (Q.sel) h += '<div class="iga-mb"><span>已選 ' + Q.sel.length + ' 件</span><button data-g="ar-bexport">批量匯出</button><button data-g="ar-bfolder">移到資料夾</button><button data-g="ar-bseries">加入展覽</button><button data-g="ar-block">鎖定</button><button data-g="ar-bdel">刪除</button></div><div id="iga-bx"></div>';
       h += show.length ? '<div class="iga-grid">' + show.map(function (x) {
         var lk = x.locked && !isUnlocked(), img = x.cover || x.thumbnail;
-        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '"' + (Q.sel ? ' aria-pressed="' + (Q.sel.indexOf(x.id)>=0) + '"' : '') + ' data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : titleOf(x))) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
+        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '"' + (Q.sel ? ' aria-pressed="' + (Q.sel.indexOf(x.id)>=0) + '"' : '') + ' data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : titleOf(x))) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + esc(img) + '" alt="">' : '')) + '</span>' +
           '<span class="iga-meta"><b>' + noStr(x.no) + '</b>' + (x.fav ? '<em>★</em>' : '') + '<span class="iga-nm">' + (lk ? '已鎖定' : esc(titleOf(x))) + '</span><span class="iga-sub">' + (lk?'':esc((x.finish || '') + (x.finish ? ' · ' : '') + (HBY[x.hall] ? HBY[x.hall].zh : ''))) + '</span><span class="iga-sub">' + fmt(x.createdAt) + (!lk && x.series ? ' · ' + esc(labelFor(x,x.series)) : '') + '</span></span></button>';
       }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">' + (a.length ? '沒有符合的作品。' : '還沒有收藏。在展館裡按「收藏」，會連同當下的快照與美化設定一起收進來。') + '</p>';
       IGX.openSheet(h, '典藏', true, { opaque: true });
@@ -504,7 +555,7 @@
       all.filter(accessible).forEach(function(y){if(y.folder)folders[y.folder]=labelFor(y,y.folder);});
       var img = x.cover || x.thumbnail;
       var h = '<div class="ig-k">' + noStr(x.no) + '</div>' +
-        '<div class="iga-hero">' + (img ? '<img src="' + img + '" alt="' + esc(titleOf(x)) + '">' : '') + '</div>' +
+        '<div class="iga-hero">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(titleOf(x)) + '">' : '') + '</div>' +
         '<label class="iga-f"><span>作品名稱</span><input type="text" data-f="a-name" value="' + esc(titleOf(x)) + '" maxlength="40"></label>' +
         '<dl class="iga-dl"><dt>編號</dt><dd>' + noStr(x.no) + '</dd><dt>展館</dt><dd>' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '</dd><dt>材質</dt><dd>' + esc(x.finish || '—') + '</dd><dt>角色</dt><dd>' + esc(ownerName(x)) + '</dd><dt>日期</dt><dd>' + fmt(x.createdAt) + '（快照 ' + fmt(x.at) + '）</dd><dt>資料</dt><dd>' + (x.legacy ? '舊版收藏：只有數值，沒有美化設定' : '快照與美化設定各自存放，可重新載入') + '</dd></dl>' +
         '<label class="iga-f"><span>標籤（用逗號分開）</span><input type="text" data-f="a-tags" value="' + esc(labelFor(x,(x.tags || []).join('，'))) + '" maxlength="60"></label>' +
@@ -756,7 +807,7 @@
     Promise.all([seriesList(), list()]).then(function (r) {
       var names = r[0].map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); }); r[1].filter(accessible).forEach(function (x) { if (x.series && names.indexOf(x.series) < 0) names.push(x.series); });
       var h = '<div class="ig-k">我的展覽</div><div class="ig-h">自訂展覽系列</div><p class="ig-note" style="margin-top:6px">把作品編成自己的展覽，例如《無聲的午夜》。在作品頁或批量選取裡加入。</p>' +
-        names.map(function (n) { var m = r[1].filter(function (x) { return accessible(x) && x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + (c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(labelFor(m[0],n)) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
+        names.map(function (n) { var m = r[1].filter(function (x) { return accessible(x) && x.series === n; }); var c = m.filter(function (x) { return !x.locked && (x.cover || x.thumbnail); })[0]; return '<button class="iga-ex" data-g="ar-ex" data-v="' + esc(n) + '"><span class="iga-exi">' + (c ? '<img src="' + esc(c.cover || c.thumbnail) + '" alt="">' : '') + '</span><span><b>《' + esc(labelFor(m[0],n)) + '》</b><em>' + m.length + ' 件</em></span></button>'; }).join('') +
         '<div class="iga-new"><input type="text" id="iga-ns" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-ex-new">建立</button></div><div class="igs-btns"><button class="ig-btn" data-g="ar-back">回到圖錄</button></div>';
       IGX.openSheet(h, '我的展覽', true, { opaque: true });
     });

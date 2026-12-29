@@ -383,33 +383,60 @@
     });
   }
   function lsList() { try { return JSON.parse(localStorage.getItem(LS_COLL) || '[]') || []; } catch (e) { return []; } }
+  // Legacy fallback when the archive module has not loaded. Keep old
+  // items in their original store until the transactional importer runs.
+  var localCopies=new WeakSet();
   function collList() {
-    return idbTx('readonly', function (st) { return st.getAll(); }).then(function (all) {
-      var old = lsList();
-      if (!old.length) return all;
-      // 搬家：舊的 localStorage 收藏寫進 IndexedDB，成功後才刪掉舊的
-      return idbTx('readwrite', function (st) { old.forEach(function (x) { if (x && x.id) st.put(x); }); }).then(function () {
-        try { localStorage.removeItem(LS_COLL); } catch (e) { /* 略過 */ }
-        return idbTx('readonly', function (st) { return st.getAll(); });
-      }, function () { return all.concat(old); });
-    }, function () { return lsList(); }).then(function (all) {
-      all.sort(function (a, b) { return a.id < b.id ? 1 : a.id > b.id ? -1 : 0; });
-      collCache = all; return all;
+    return idbTx('readonly',function(st){return st.getAll();}).catch(function(){return [];}).then(function(rows){
+      var used=new Set(rows.map(function(x){return x.id;}));
+      var old=lsList();
+      if (Array.isArray(old)) old.forEach(function(x){
+        if (x && x.id && !used.has(x.id)) {used.add(x.id);localCopies.add(x);rows.push(x);}
+      });
+      collCache=rows.filter(function(x){return !x.locked;});
+      return collCache.sort(function(a,b){return a.id<b.id?1:a.id>b.id?-1:0;});
     });
   }
   function collPut(item) {
-    return idbTx('readwrite', function (st) { st.put(item); }).then(function () {
-      return collList().then(function (all) { var extra = all.slice(COLL_MAX); if (!extra.length) return true; return idbTx('readwrite', function (st) { extra.forEach(function (x) { st.delete(x.id); }); }).then(function () { return true; }); });
-    }, function () {
-      // 沒有 IndexedDB（例如某些私密瀏覽）：退回 localStorage，縮圖已經很小
-      var list = lsList(); list.unshift(item);
-      try { localStorage.setItem(LS_COLL, JSON.stringify(list.slice(0, 12))); return true; } catch (e) { return false; }
+    return idbTx('readwrite',function(st){
+      var request=st.count();
+      request.onsuccess=function(){if(request.result<COLL_MAX) st.add(item);};
+      return request;
+    }).then(function(total){return total<COLL_MAX;},function(){
+      try {
+        var rows=JSON.parse(localStorage.getItem(LS_COLL)||'[]');
+        if (!Array.isArray(rows) || rows.length>=12 || rows.some(function(x){return !x || x.id===item.id;})) return false;
+        rows.unshift(item);
+        localStorage.setItem(LS_COLL,JSON.stringify(rows));
+        return true;
+      } catch (_) { return false; }
     });
   }
   function collDel(id) {
-    return idbTx('readwrite', function (st) { st.delete(id); }).catch(function () { /* 略過 */ }).then(function () {
-      var old = lsList(); if (old.some(function (x) { return x.id === id; })) { try { localStorage.setItem(LS_COLL, JSON.stringify(old.filter(function (x) { return x.id !== id; }))); } catch (e) { /* 略過 */ } }
-    });
+    var selected=collCache.find(function(x){return x.id===id;});
+    if (!selected || selected.locked || !window.confirm('刪除這件作品？無法復原。')) return;
+    // Remove one matching copy only. A storage error must not redirect
+    // deletion to a different work that happens to have the same ID.
+    var json=JSON.stringify(selected);
+    var removing;
+    if (localCopies.has(selected)) {
+      removing=Promise.resolve().then(function(){
+        var rows=lsList();
+        var index=rows.findIndex(function(x){return x.id===id && JSON.stringify(x)===json;});
+        if (index<0) throw Error('changed');
+        rows.splice(index,1);
+        localStorage.setItem(LS_COLL,JSON.stringify(rows));
+      });
+    } else {
+      removing=idbTx('readwrite',function(st){
+        var request=st.get(id);
+        request.onsuccess=function(){
+          if (JSON.stringify(request.result)===json) st.delete(id);
+          else request.transaction.abort();
+        };
+      });
+    }
+    return removing.then(openColl,function(){toast('尚未刪除作品，請重新開啟圖錄');});
   }
   // 匯出、縮圖共用的底色：和展館畫面的背景一致（白天、夜晚各一組）
   var CAPBG = {
@@ -452,7 +479,7 @@
     if (OVER.coll) return OVER.coll();
     collList().then(function (list) {
       var h = '<div class="ig-k">藝術圖錄</div><div class="ig-h">收藏的作品</div><p class="ig-note" style="margin-top:6px">點一件作品，會用當時的快照重新展出；換一座展館看，同一份狀態會長成另一個樣子。最多保留 ' + COLL_MAX + ' 件。</p>';
-      h += list.length ? '<div class="ig-coll">' + list.map(function (x) { if(x.locked)return ''; return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + x.img + '" alt="">' : '') + '<span>' + esc(S.hideName?'—':x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
+      h += list.length ? '<div class="ig-coll">' + list.map(function (x) { if(x.locked)return ''; return '<button class="ig-ci" data-g="coll-open" data-v="' + esc(x.id) + '">' + (x.img ? '<img src="' + esc(x.img) + '" alt="">' : '') + '<span>' + esc(S.hideName?'—':x.name) + ' · ' + esc(HBY[x.hall] ? HBY[x.hall].zh : '') + '<br>' + fmt(x.at) + '</span><span class="x" data-g="coll-del" data-v="' + esc(x.id) + '" role="button" aria-label="刪除">×</span></button>'; }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">還沒有收藏。按工具列的「收藏」把此刻的作品留下來。</p>';
       openSheet(h, '收藏', true);
     });
   }
@@ -596,7 +623,7 @@
         closeSheet(); toast('用那天的平均值展出；點右上角的角色可以回到現在');
         break;
       case 'coll': openColl(); break;
-      case 'coll-del': e.stopPropagation(); collDel(v).then(openColl); break;
+      case 'coll-del': e.stopPropagation(); collDel(v); break;
       case 'coll-open':
         var it = collCache.filter(function (x) { return x.id === v; })[0]; if (!it) break;
         closeSheet();

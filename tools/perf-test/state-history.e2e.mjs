@@ -67,17 +67,41 @@ try{
       }
       check(!(await ws.history('missing')).length,'empty');
       if(!before){
+        const full=await ws.readHistory(id,first);
+        const expected=new TextEncoder().encode(JSON.stringify(full)).length;
+        callbacks=maxRows=0;
+        let largest=0;
+        const stringify=JSON.stringify;
+        JSON.stringify=function(data,...args){
+          if(Array.isArray(data))largest=Math.max(largest,data.length);
+          return stringify(data,...args);
+        };
+        try {
+          const start=performance.now(),summary=await ws.historyStats(id,first,first+(n-1)*step);
+          const ms=+(performance.now()-start).toFixed(1);
+          check(summary.count===n&&summary.bytes===expected,'UTF-8 full summary');
+          check(largest<=128&&maxRows===128&&callbacks===n/128,'bounded summary');
+          samples.push({operation:'summary',ms,callbacks,maxRows,largest,expected});
+        } finally {JSON.stringify=stringify}
+        for(const length of [0,1,127,128,129,257]){
+          const part=await ws.historyStats(id,first,first+(length-1)*step);
+          check(part.count===length&&part.bytes===new TextEncoder().encode(JSON.stringify(full.slice(0,length))).length,'stats '+length);
+        }
         p.getAll=undefined;
         check(valid(await ws.history(id,first,first+step*4),0,5),'legacy cursor');
+        check((await ws.historyStats(id,first,first+step*4)).count===5,'legacy summary');
         p.getAll=function(...a){return watch(all.apply(this,a))};
         callbacks=0;interrupt=true;
         const stopped=await ws.readHistory(id,first).then(()=>false,()=>true);
         check(stopped&&callbacks===2,'strict read rejects aborted second page');
         callbacks=0;
         check((await ws.history(id,first)).length===0,'chart never returns a partial list');
+        callbacks=0;
+        check(await ws.historyStats(id,first).then(()=>false,()=>true),'no partial statistics on abort');
         interrupt=false;
         await write(store=>{add(store,id+'|2',0);add(store,id+'|x',1)});
         check(valid(await ws.history(id),0,n),'prefix isolation');
+        check((await ws.historyStats(id)).count===n,'isolated summary');
         check((await ws.latest(id)).cid===id,'latest owner');
         await ws.event(id,{kind:'chat',capture:false});
         await ws.event('peer',{kind:'chat',capture:false});
@@ -95,6 +119,7 @@ try{
         check(failed&&aborted&&valid(await ws.history(id),0,n)&&ws.events(id).length===1,'failed delete retained all');
         const saved=await ws.clearHistory(id,()=>true);
         check(saved.eventsRemoved&&(await ws.history(id)).length===0&&ws.events(id).length===0,'confirmed delete');
+        check((await ws.historyStats(id)).count===0,'empty summary after delete');
         for(const other of ['peer',id+'|2',id+'|x']){
           check((await ws.history(other)).length===1,'preserved '+other);
         }

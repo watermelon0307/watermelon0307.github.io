@@ -8,6 +8,7 @@
  *   WarmthState.compute(cid)         → Promise<Snapshot>（不存檔）
  *   WarmthState.capture(cid, why)    → Promise<Snapshot>（算完，有變化才存一筆快照）
  *   WarmthState.history(cid, from, to) → Promise<Snapshot[]>
+ *   WarmthState.historyStats(cid, from, to) → Promise<{count,bytes}> (UTF-8 JSON)
  *   WarmthState.latest(cid)          → Promise<Snapshot|null>
  *   WarmthState.watch(W)             聊天頁用：角色回話後（防抖）自動存一筆
  *
@@ -343,15 +344,22 @@
       }
     };
   }
-  function readHistory(cid, from, to) {
-    if (!cid) return Promise.resolve([]);
+  // Scan in the same transaction and range used by chart/export. For
+  // settings, retain two counters instead of the entire history and its
+  // serialized copy. Count UTF-8 bytes including separators and brackets.
+  function readHistory(cid,from,to){return scanHistory(cid,from,to,false);}
+  function historyStats(cid,from,to){return scanHistory(cid,from,to,true);}
+  function scanHistory(cid, from, to, summary) {
+    var result=summary ? {count:0,bytes:2} : [];
+    var encoder=summary && typeof TextEncoder!=='undefined' ? new TextEncoder() : null;
+    if (!cid) return Promise.resolve(result);
     from = Math.max(0, Math.ceil(from || 0));
     to = Math.floor(to == null ? Date.now() + 1 : to);
-    if (from > to) return Promise.resolve([]);
+    if (from > to) return Promise.resolve(result);
     return db().then(function (d) {
       if (!d || !currentAccount()) throw Error('快照儲存區不可用');
       return new Promise(function (resolve, reject) {
-        var result = [], limit = 128, complete = false;
+        var limit = 128, complete = false;
         var lo = cid + '|' + String(from).padStart(14, '0'), hi = cid + '|' + String(to).padStart(14, '0');
         var tx = d.transaction('snaps'), store = tx.objectStore('snaps');
         tx.onabort = function () { reject(tx.error || Error('快照讀取中斷')); };
@@ -359,8 +367,22 @@
           if (complete && currentAccount()) resolve(result);
           else reject(Error('快照讀取不完整'));
         };
+        var page=[];
+        function flush() {
+          if (!page.length) return;
+          var json=JSON.stringify(page);
+          var bytes=encoder ? encoder.encode(json).length : new Blob([json]).size;
+          result.bytes+=bytes-2+(result.count?1:0);
+          result.count+=page.length;
+          page.length=0;
+        }
         function keep(row) {
-          if (row && row.cid === cid && Array.isArray(row.v) && row.at >= from && row.at <= to) result.push(row);
+          if (!row || row.cid!==cid || !Array.isArray(row.v) || !(row.at>=from && row.at<=to)) return;
+          if (!summary) result.push(row);
+          else {
+            page.push(row);
+            if (page.length>=limit) flush();
+          }
         }
         function batch(start, open) {
           var range = IDBKeyRange.bound(start, hi, open);
@@ -368,7 +390,7 @@
             var cursor = store.openCursor(range);
             cursor.onsuccess = transactionStep(tx, reject, function () {
               var c = cursor.result;
-              if (!c) { complete = true; return; }
+              if (!c) { flush(); complete = true; return; }
               keep(c.value);
               c.continue();
             });
@@ -378,7 +400,7 @@
           q.onsuccess = transactionStep(tx, reject, function () {
             var rows = q.result;
             rows.forEach(keep);
-            if (rows.length < limit || rows[limit - 1].k === hi) { complete = true; return; }
+            if (rows.length < limit || rows[limit - 1].k === hi) { flush(); complete = true; return; }
             batch(rows[limit - 1].k, true);
           });
         }
@@ -589,7 +611,7 @@
 
   window.WarmthState = {
     DEFS: DEFS, GROUPS: GROUPS, BY: BY, NOTICE: NOTICE,
-    compute: compute, capture: capture, derive: derive, doingText: doingText, history: history, readHistory: readHistory, clearHistory: clearHistory, latest: latest, watch: watch,
+    compute: compute, capture: capture, derive: derive, doingText: doingText, history: history, readHistory: readHistory, historyStats: historyStats, clearHistory: clearHistory, latest: latest, watch: watch,
     event: event, events: events, EVENTS: EVENTS, profile: profile, explain: explain, mode: mode, setMode: setMode, hash: hash,
     band: function (v) { return v < 20 ? '很低' : v < 40 ? '偏低' : v < 60 ? '中等' : v < 80 ? '偏高' : '很高'; }
   };

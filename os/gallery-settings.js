@@ -82,7 +82,19 @@
     eco: '降低動畫更新頻率（24 FPS）、減少光學效果、像素比 1，省電。',
     static: '只畫一張藝術快照就停下來，不持續執行 3D；要旋轉時請改回其他模式。'
   };
-  var dataInfo = null, statsVersion = 0;
+  // Reopening the same settings sheet during an outstanding scan
+  // reuses the read; completed results are never cached across visits.
+  var statsVersion=0, pendingStats=null;
+  function pendingSummary(cid) {
+    if (pendingStats && pendingStats.cid===cid) return pendingStats.promise;
+    var job={cid:cid};
+    job.promise=Promise.all([
+      WS.historyStats(cid,0,Date.now()+1),
+      IGX.archive ? IGX.archive.count() : Promise.resolve(0)
+    ]).finally(function(){if(pendingStats===job)pendingStats=null;});
+    pendingStats=job;
+    return job.promise;
+  }
   function openSettings(keep) {
     var au = window.IGAudio, ag = au ? au.get() : { on: false, master: .7, ambient: .7, sfx: .8, muted: false }, pf = window.IG3D ? window.IG3D.perf() : { mode: 'auto', modes: [] };
     var h = '<div class="ig-k">設定</div><div class="ig-h">展館設定</div>';
@@ -122,16 +134,21 @@
     el.textContent = p.zh + (detail ? ' · ' + detail : '') + ' · 像素比 ' + (p.pr || 0).toFixed(2) + ' · 繪製 ' + (m.calls || 0) + ' 次 · 幾何 ' + (m.geometries || 0) + ' · 貼圖 ' + (m.textures || 0) + (p.lvl ? ' · 已自動降級 ' + p.lvl + ' 級' : '');
     if (!covered && !p.frozen) liveT = setTimeout(liveStats, 1000);
   }
-  function dataStats() {
-    var el = document.getElementById('igs-dm'); if (!el) return;
-    var now = Date.now(), cid = S.cid, version = ++statsVersion;
-    function valid() { return el.isConnected && version === statsVersion && S.cid === cid; }
-    WS.readHistory(cid, 0, now + 1).then(function (hs) {
+  function dataStats(fresh) {
+    var el=document.getElementById('igs-dm');if(!el)return;
+    var cid=S.cid, version=++statsVersion;
+    if (fresh) pendingStats=null;
+    function valid() {
+      return el.isConnected && version===statsVersion && S.cid===cid &&
+        window.WOS?.isCurrentProfile?.()!==false && window.YWIdn?.isCurrent?.()!==false;
+    }
+    pendingSummary(cid).then(function(result){
       if (!valid()) return;
-      var bytes = JSON.stringify(hs).length;
-      return (IGX.archive ? IGX.archive.count() : Promise.resolve(0)).then(function (n) { if (!valid()) return; dataInfo = { n: hs.length, bytes: bytes, coll: n }; el.textContent = (S.ch && !S.hideName ? S.ch.name : '這位角色') + ' 有 ' + hs.length + ' 筆快照（約 ' + Math.max(1, Math.round(bytes / 1024)) + ' KB，保留 90 天）；收藏 ' + n + ' 件。'; });
-    }).catch(function () {
-      if (valid()) el.textContent = '快照資料讀取失敗，請稍後重試。';
+      var summary=result[0], kb=Math.max(1,Math.round(summary.bytes/1024));
+      el.textContent=(S.ch && !S.hideName ? S.ch.name : '這位角色')+' 有 '+summary.count+
+        ' 筆快照（約 '+kb+' KB，保留 90 天），收藏 '+result[1]+' 件。';
+    }).catch(function(){
+      if (valid()) el.textContent='快照資料讀取失敗，請稍後重試。';
     });
   }
   function confirmBox(msg, act) {
@@ -199,7 +216,7 @@
       clearTimeout(window.WOS.__igT);
       if (window.IGUI && window.IGUI.forgetHistory) window.IGUI.forgetHistory();
       toast(result.eventsRemoved ? '已清除這位角色的快照與事件' : '已清除快照，但未能移除事件');
-      dataStats();
+      dataStats(true);
       if (button.isConnected) document.getElementById('igs-cf').innerHTML = '';
     }, function () {
       toast('快照未清除，請重新確認後再試');
@@ -250,7 +267,7 @@
     clearChoice=null;button.disabled=true;
     if (choice.field) choice.field.disabled=true;
     return IGX.archive.clear(choice.plan,valid).then(function(){
-      if (choice.live()) { toast('收藏已清空'); dataStats(); }
+      if (choice.live()) { toast('收藏已清空'); dataStats(true); }
     },function(){
       if (choice.live()) toast('收藏未清空，請重新確認後再試');
     }).finally(function(){if(button.isConnected)document.getElementById('igs-cf').innerHTML='';});

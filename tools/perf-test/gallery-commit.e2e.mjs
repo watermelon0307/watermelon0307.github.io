@@ -91,6 +91,30 @@ try{
       return el.textContent;
     };
   });
+  // Old mobile storage, including an ID collision with a newer work.
+  // An interrupted migration must leave its source intact and retry once.
+  const restored=await frame.evaluate(async()=>{
+    const {archive:a}=IGX,key='warmth.gallery.coll';
+    const old=[{id:'first',cid:'room_0',name:'原圖',at:11,hall:'sculpture',v:[4,13]},
+      {id:'mobile',cid:'room_0',name:'第二件',at:12,hall:'sculpture',v:[14,21]}];
+    const raw=JSON.stringify(old);
+    await seed([saved('first',{locked:true})]);
+    localStorage.setItem(key,raw);
+    failAt('coll',['add'],1);
+    const before=await a.count().then(()=>false,()=>true);
+    const safe=localStorage.getItem(key)===raw&&(await allRows()).coll.length===1;
+    const [items,n]=await Promise.all([a.list(),a.count()]);
+    // Simulate a lost acknowledgement just after the transaction.
+    localStorage.setItem(key,raw);
+    const retry=(await a.list()).length;
+    const newer=(await a.get('coll','first')).locked;
+    const source=localStorage.getItem(key);
+    const copies=items.filter(x=>x.legacy).map(x=>[x.name,x.v]);
+    return {before,safe,n,retry,newer,source,copies};
+  });
+  assert.deepEqual(restored,{before:true,safe:true,n:3,retry:3,newer:true,source:null,
+    copies:[['原圖',[4,13]],['第二件',[14,21]]]});
+  console.log({restored});
   const first=await frame.evaluate(async()=>{
     const family=[saved('first'),saved('second')];
     await seed(family);
