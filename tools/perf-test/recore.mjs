@@ -21,7 +21,8 @@ const hintCheck=process.env.RECORE_HINT_CHECK||''
 const profiles={fast:{mode:'fast'},eco:{mode:'eco'},disabled:{mode:'fast',preload:false},
   data:{mode:'fast',saveData:true},low:{mode:'fast',lowMemory:true},uncached:{mode:'fast'}}
 if(hintCheck)assert.ok(Object.hasOwn(profiles,hintCheck))
-const guest=process.env.RECORE_GUEST==='1'
+const welcome=process.env.RECORE_WELCOME==='1'
+const guest=welcome||process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
 const runs=Number(process.env.RECORE_RUNS||3)
@@ -186,6 +187,8 @@ async function sample(browser,site,warmup) {
         const homeJs=child.filter(e=>e.initiatorType==='script')
           .reduce((n,e)=>n+(e.encodedBodySize||0),0)
         const marks={...window.__recoreMarks}
+        const firstPaint=performance.getEntriesByName('first-contentful-paint','paint')[0]
+        if(firstPaint)marks.fcp=Math.round(firstPaint.startTime)
         for(const phase of ['lock','save','engine','app']){
           const at=performance.getEntriesByName('warmth:boot:'+phase,'mark')[0]?.startTime
           if(Number.isFinite(at))marks['boot_'+phase]=Math.round(at)
@@ -242,6 +245,24 @@ async function sample(browser,site,warmup) {
       if(kind==='repeat')assert.ok(row.roleRequests<=1,'duplicate role pack request')
       else assert.equal(row.roleRequests,site.bundle.roleBytes&&!(site.bundle.starter&&row.canStartSmall)?1:0,'unexpected public catalog request')
       assert.deepEqual(errors,[])
+      if (process.env.RECORE_ENTRY_SOURCES==='1' && !warmup && site===sites.next) {
+        // Enrol after the cold measurement. Reopen a new page in the
+        // same cache, with no routing or worker to intercept the module.
+        if (kind==='cold') {
+          assert.equal(await p.evaluate(()=>WarmthFluid.setVitals(true)),true)
+        } else {
+          await p.waitForFunction(()=>window.WarmthFluid?.vitals().status==='active')
+          const via=await p.evaluate(()=>WarmthFluid.vitals().versions[0].boot.via)
+          const gets=hits.filter(([path])=>path==='/index.app.js').length
+          console.error('Reopen', {gets,via})
+          assert.equal(Object.values(via).reduce((sum,series)=>sum+series.n,0),1)
+          assert.equal(via.worker.n,0)
+          if(!useWebKit) {
+            assert.equal(gets,0)
+            assert.equal(via.cache.n,1)
+          } else assert.equal(gets?via.cache.n:via.network.n,0)
+        }
+      }
       rows.push({kind,...row})
       await p.close()
     }
@@ -253,9 +274,19 @@ async function sample(browser,site,warmup) {
 async function introSample(browser,site,warmup){
   const ctx=await browser.newContext({locale:'zh-TW',viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})
   const rows=[]
-  await ctx.addInitScript(()=>{
+  const entrance=welcome?'/os/Onboarding.dc.html':'/intro/'
+  await ctx.addInitScript(({welcome,guest})=>{
+    if(window!==top)return
     localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,intro:'full',theme:'abyss',sound:false,quality:'auto'}))
     if(location.pathname==='/'){
+      // Reproduce the same visit type in a disposable profile. The repeat
+      // navigation retains the HTTP cache, not the first visit's cursor.
+      if(welcome)for(const key of ['warmth.intro.seen','warmth.intro.guide.v1','warmth.intro.guide.motion',
+        'warmth.local.guide.progress','warmth.guide.offer.v1','warmth.guide.done.v1'])localStorage.removeItem(key)
+      else if(guest){
+        localStorage.setItem('warmth.intro.v2','1')
+        localStorage.setItem('warmth.intro.seen','1')
+      }
       sessionStorage.setItem('recore.fixture.entry',String(performance.timeOrigin))
       return
     }
@@ -269,21 +300,29 @@ async function introSample(browser,site,warmup){
       }).observe({type:'layout-shift',buffered:true})
     }
     const show=()=>{
-      const button=document.getElementById('gateQuiet')
+      const button=welcome?document.querySelector('[data-mini="send"]'):document.getElementById('gateQuiet')
       if(!button||!button.offsetHeight)return requestAnimationFrame(show)
+      if(welcome){
+        metrics.mounted??=Math.round(performance.now())
+        const r=button.getBoundingClientRect()
+        let opacity=1
+        for(let el=button;el;el=el.parentElement)opacity*=Number(getComputedStyle(el).opacity)
+        if(opacity<.9 || button.disabled || button.closest('[inert]') ||
+          !button.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)))return requestAnimationFrame(show)
+      }
       metrics.gate=Math.round(performance.now())
     }
     requestAnimationFrame(show)
-  })
+  },{welcome,guest})
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
       const before=site.totals(), requestsAt=site.hits.length
       const {p,errors}=await measuredPage(ctx)
       if(guest){
         await p.goto(site.base+'/',{waitUntil:'commit',timeout:60000})
-        await p.waitForURL(u=>u.origin===site.base&&u.pathname==='/intro/',{waitUntil:'domcontentloaded',timeout:30000})
+        await p.waitForURL(u=>u.origin===site.base&&u.pathname===entrance,{waitUntil:'domcontentloaded',timeout:30000})
       }else await p.goto(site.base+'/intro/index.html',{waitUntil:'domcontentloaded',timeout:60000})
-      await p.waitForFunction(()=>window.__opening?.gate && document.querySelector('#gateSound:not(.wait)'),null,{timeout:30000})
+      await p.waitForFunction(welcome=>window.__opening?.gate && (welcome||document.querySelector('#gateSound:not(.wait)')),welcome,{timeout:30000})
       const row=await p.evaluate(async()=>{
         const usable=Math.round(performance.now())
         await document.fonts.ready
@@ -296,9 +335,9 @@ async function introSample(browser,site,warmup){
       const totals=site.totals()
       if(guest){
         assert.ok(Number.isFinite(row.before)&&row.before>=0,'missing entry clock')
-        for(const k of ['gate','usable','dom','fcp'])if(row[k]!=null)row[k]+=row.before
+        for(const k of ['mounted','gate','usable','dom','fcp'])if(row[k]!=null)row[k]+=row.before
         const seen=site.hits.slice(requestsAt)
-        const first=seen.findIndex(([path])=>path==='/intro/')
+        const first=seen.findIndex(([path])=>path===entrance)
         // Repeat navigations can come from the HTTP cache. A zero byte
         // hit never proves that no speculative loading was attempted.
         if(first>=0){
@@ -319,7 +358,7 @@ const measure=intro?introSample:sample
 const sites={next:await serve('.')}
 if(process.env.RECORE_BASE)sites.base=await serve(process.env.RECORE_BASE)
 const browser=await (useWebKit?webkit:chromium).launch(useWebKit?{}:{executablePath:process.env.CHROMIUM_PATH})
-const report={runs,rate,scene:guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
+const report={runs,rate,scene:welcome?'welcome':guest?'guest':intro?'entry':'home',network:networkMbps?{mbps:networkMbps,latency}:null,engine:useWebKit?'webkit':'chromium',measurements:{},summary:{}}
 try{
   const ids=Object.keys(sites)
   for(const id of ids){
@@ -338,7 +377,7 @@ try{
     for(const kind of ['cold','repeat']){
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
-      for(const k of ['before','rootRequests','rootBody','desktopRequests','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
+      for(const k of ['before','rootRequests','rootBody','desktopRequests','mounted','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
         'homeMounted','homeCommon','homeJs','bytes','downloads','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue

@@ -13,8 +13,7 @@
 <script src="home-chat.js"></script><!-- 聊天入口：名字膠囊、第一次進主畫面的「聊天在這裡」提示 -->
 <script src="home-library.js"></script>
 <script src="home-sticky.js"></script>
-<script src="nocturne-widget.js"></script><!-- 琴譜小組件：把譜畫進下面的 .wnc -->
-<script src="agenda-widget.js"></script><!-- 日程小組件：把未來七天的行程畫進下面的 .wag（你同意才顯示） -->
+<!-- 日程和琴譜由 syncWidgetModules 依實際佈局載入。 -->
 <script src="weather-bottle/home-widget.js"></script><!-- 天氣瓶小組件：把瓶子放進下面的 .wbt（其餘邏輯都在那支檔案） -->
 <script src="wall-lib.js"></script><!-- 自己上傳過的桌布（「我的」分類，IndexedDB） -->
 <script src="statusbar.js" data-mount></script><!-- 主畫面最上面的狀態欄（應用中心可以裝、自己做；沒開就什麼都不畫） -->
@@ -2070,6 +2069,48 @@ class Component extends DCLogic {
   cancelLater(t) {
     if (this.timers.delete(t)) clearTimeout(t);
   }
+  // A widget module owns its renderer and its observers. Only load on
+  // the visible Home. Reuse code across removals, never an old data model.
+  syncWidgetModules() {
+    const {wl}=this.state;
+    const live=this._homeMounted && !this._homeRetired && this.homeVisible() && window.WOS?.isCurrentProfile?.()!==false;
+    const modules=this._widgetModules ||= [
+      {kind:'agenda', hook:'WarmthAgendaWidget'},
+      {kind:'nocturne', hook:'WarmthNocturneWidget'}
+    ];
+    for (const m of modules) {
+      const placed=!!live && wl.some(w=>w.k===m.kind);
+      if (m.placed===placed) continue;
+      if (m.retry) { window.removeEventListener('online',m.retry); m.retry=null; }
+      m.placed=placed;
+      if (window[m.hook]) { window[m.hook](placed); continue; }
+      if (!placed || m.loading || !window.WOS?.loadScript) continue;
+      const path=m.kind+'-widget.js';
+      const load=async()=>{
+        m.loading=true;
+        try {
+          for (let i=0;i<2 && m.placed;i++) {
+            if (await window.WOS.loadScript(path)) {
+              // A covered, removed or retired desktop must stay asleep.
+              if (m.placed && !this._homeRetired && window.WOS.isCurrentProfile?.()!==false) window[m.hook]?.(true);
+              return;
+            }
+            document.querySelector('script[data-wos-src="'+path+'"]')?.remove();
+          }
+          if (m.placed) {
+            this.flash('「'+this.WT[m.kind][0]+'」載入失敗，連線恢復或回到桌面時會重試');
+            m.retry=()=>{
+              m.retry=null;
+              m.placed=false;
+              this.syncWidgetModules();
+            };
+            window.addEventListener('online',m.retry,{once:true});
+          }
+        } finally { m.loading=false; }
+      };
+      load().catch(()=>{ if (m.placed) this.flash('小組件暫時無法開啟'); });
+    }
+  }
   widgetTypefaces() {
     const {wl, wed} = this.state;
     if (this._typefaceWidgets === wl && this._typefaceEditor === wed) return;
@@ -2112,6 +2153,7 @@ class Component extends DCLogic {
       if (this._homeRetired) return;
       this.syncAudioMeter?.();
       this.syncHomePulse();
+      this.syncWidgetModules();
       if (this._homeCovered) { this._widgetDirty=true; return; }
       this.csCheckBoards();
       this.updateHomeTime(Date.now());
@@ -2142,6 +2184,7 @@ class Component extends DCLogic {
     this._onMy = (e) => this.myAppsSync(e); try { window.addEventListener('storage', this._onMy); } catch (x) {}
     this._homeMounted=true;
     this.syncHomePulse();
+    this.syncWidgetModules();
   }
   // One heartbeat for the wall clock, widgets and the active Studio board.
   // Only keep time behind another page for tasks that can actually finish.
@@ -2191,6 +2234,7 @@ class Component extends DCLogic {
   }
   stopHomePulse() {
     this._homeRetired=true;
+    this.syncWidgetModules();
     this._extInputs=this._wxKey=this._widgetKeys=this._sourceList=null;
     clearInterval(this.tick); this.tick=0;
     this._tlOn?.(); this._tlOn=null;
@@ -2297,6 +2341,7 @@ class Component extends DCLogic {
     this.widgetTypefaces();
     if (!this._homeRetired && this.state.wl!==this._sourceList) {
       this._sourceList=this.state.wl;
+      this.syncWidgetModules();
       if (this._activeSources!==this.widgetSources()) this._readWidgets?.();
     }
     if (this._homeCovered) this.syncHomePulse();

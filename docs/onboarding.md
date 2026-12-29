@@ -15,6 +15,12 @@
 
 拖動到一半取消、滑回原處、停在目標上，或看完手勢示範，都不會算作完成。資料夾只暫存兩個內建圖示的 ID，完成或跳過即清除。搜尋字串、示範訊息和桌面配置都留在練習畫面中，沒有接入模型、虹幣或正式對話。
 
+## 新手聊天教學
+
+登入後，在「我的」開啟「幫助與關於」，選「新手聊天教學」。也可以從新手指南首頁進入或搜尋。四步手勢入門與訪客練習維持獨立。
+
+聊天教學沿用正式聊天室的氣泡和發送鍵。依序送出九句預填訊息，點回覆可直接顯示全文。劇本來自 `os/first-chat.json`，不呼叫模型，不扣虹幣，進度只存於本機目前身分。返回指南可接著上次進度繼續。「跳過」與「開始使用餘溫」都會回到桌面。需要從頭開始時，在「幫助與關於」選「重新體驗教學」。
+
 ## 預覽與測試入口
 
 從專案根目錄啟動靜態伺服器，再用瀏覽器開啟下列相對路徑。離線快取需要 HTTPS 或 localhost。
@@ -73,6 +79,8 @@ node tools/tutorial-test/onboarding-mini.e2e.mjs
 node tools/tutorial-test/onboarding.e2e.mjs
 node tools/tutorial-test/onboarding-motion.e2e.mjs
 node tools/tutorial-test/onboarding-shell.e2e.mjs
+node tools/tutorial-test/guide-first-chat.e2e.mjs
+node tools/tutorial-test/first-chat.e2e.mjs
 node tools/tutorial-test/onboarding-layout.e2e.mjs
 node tools/cloud-save-test/cloud-save.test.mjs
 node tools/boot-test/boot.e2e.mjs

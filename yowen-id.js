@@ -266,7 +266,9 @@
   function bootDone() { return !document.querySelector(".cy-boot, .ui-boot"); }
 
   async function gateLoop() {
-    if (G.el || !bootDone() || session() || status.expired) return;   // 登入過期：等使用者自己按「重新登入」，不硬轉走
+    if (G.el || session() || status.expired) { stopGateWatch(); return; }
+    if (supabase && window.YOWEN_GATE_URL && document.body) { mount(); return; }
+    if (!bootDone()) return;
     if (!document.getElementById("root")?.children.length) return;
     mount();
   }
@@ -282,6 +284,7 @@
 
   function mount() {
     if (G.el || session()) return;
+    stopGateWatch();
     const element = document.createElement("div");
     element.className = "yid-gate";
     element.innerHTML = '<div class="yid-card" role="dialog" aria-modal="true" aria-labelledby="yidTitle"></div>';
@@ -614,6 +617,7 @@
   }
 
   function afterAuth(account, via) {
+    stopGateWatch();
     unmount();
     if (lastAuthenticatedId === account.id) return;
     lastAuthenticatedId = account.id;
@@ -636,7 +640,7 @@
     G.method = "password";
     G.msg = "";
     unmount();
-    if (bootDone()) mount();
+    if (bootDone()) mount(); else watchGate();
   }
 
   function storedCloudAccount() {
@@ -926,14 +930,30 @@
     mode: authMode,
   });
 
-  let scheduled = false;
+  let scheduled = 0;
   function schedule() {
-    if (scheduled) return;
-    scheduled = true;
-    setTimeout(() => { scheduled = false; gateLoop().catch(() => {}); }, 300);
+    if (scheduled || G.el) return;
+    scheduled = setTimeout(() => { scheduled = 0; gateLoop().catch(() => {}); }, 300);
   }
-  const observer = new MutationObserver(() => { if (!G.el) schedule(); });
-  observer.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", schedule, { once: true });
+  const observer = new MutationObserver(schedule);
+  function stopGateWatch() {
+    observer.disconnect();
+    clearTimeout(scheduled);
+    scheduled = 0;
+  }
+  function watchGate() {
+    if (G.el || status.expired || session()) { stopGateWatch(); return; }
+    // Only legacy entry points depend on React finishing its welcome page.
+    // The cloud gate is driven by restore/session events, not chat renders.
+    if (!supabase || !window.YOWEN_GATE_URL) {
+      observer.observe(document.getElementById("root") || document.documentElement, { childList: true, subtree: true });
+    }
+    schedule();
+  }
+  if (!supabase) window.addEventListener("storage", e => {
+    if (e.key == null || e.key === LS_SESSION) watchGate();
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watchGate, { once: true });
+  else watchGate();
   readyPromise = initializeAuth();
 })();

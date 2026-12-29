@@ -45,37 +45,152 @@
   // ---------------------------------------------------------------- 紀錄
   const KINDS = ["msg", "call", "todo", "timer"];
   const valid = (n) => n && typeof n === "object" && typeof n.id === "string" && KINDS.includes(n.kind) && Number.isFinite(n.at);
-  let S = null, saveT = 0, saveErr = false;
+  let S = null, disk = null, damaged = false, saveT = 0, saveErr = false, dirty = false, waiting = false;
   const listeners = new Set();
+  const empty = () => ({ v: 1, list: [], dropped: 0, todoAt: 0 });
+  function decode(raw) {
+    if (raw === null) return empty();
+    try {
+      const o = JSON.parse(raw);
+      if (!o || (o.v != null && o.v !== 1) || !Array.isArray(o.list) ||
+          o.list.length > CAP || !o.list.every(valid)) return null;
+      return { v: 1, list: o.list, dropped: Math.max(0, Math.floor(Number(o.dropped) || 0)), todoAt: Number(o.todoAt) || 0 };
+    } catch { return null; }
+  }
+  function preserve(raw) {
+    // Never overwrite an earlier recovery copy, or the only copy if the
+    // backup cannot be verified. Future schemas are left to a newer shell.
+    try { if (Number(JSON.parse(raw)?.v) > 1) return false; } catch { /* malformed */ }
+    for (let i = 0; i < 3; i++) {
+      const key = KEY + ".bak" + (i ? "." + i : "");
+      const prior = localStorage.getItem(key);
+      if (prior === raw) return true;
+      if (prior !== null) continue;
+      localStorage.setItem(key, raw);
+      return localStorage.getItem(key) === raw;
+    }
+    return false;
+  }
   function load() {
     if (S) return S;
-    let raw = null, o = null, bad = false;
-    try { raw = localStorage.getItem(KEY); o = raw ? JSON.parse(raw) : null; } catch { bad = raw != null; o = null; }
-    if (raw != null && !bad && !(o && typeof o === "object" && Array.isArray(o.list))) bad = true;
-    if (bad) { try { localStorage.setItem(KEY + ".bak", raw); } catch { /* 備份不了也不覆蓋掉：下面照常寫新的 */ } }
-    S = { v: 1, list: [], dropped: 0, todoAt: 0 };
-    if (o && Array.isArray(o.list)) {
-      S.list = o.list.filter(valid).slice(0, CAP);
-      S.dropped = Math.max(0, Math.floor(Number(o.dropped) || 0));
-      S.todoAt = Number(o.todoAt) || 0;
+    try { disk = localStorage.getItem(KEY); } catch { disk = null; }
+    S = decode(disk);
+    damaged = !S;
+    if (damaged) {
+      S = empty();
+      try {
+        const old = JSON.parse(disk);
+        if (Array.isArray(old?.list) && (old.v == null || old.v === 1)) S.list = old.list.filter(valid).slice(0, CAP);
+      } catch { /* Preserve the original before saving anything. */ }
     }
-    // 第一次記錄：從現在開始算（之前 TA 加過的待辦不補成通知）
     if (!S.todoAt) { S.todoAt = Date.now(); save(); }
     scrub();
     return S;
   }
+
+  // Preserve changes from other tabs. A stable group key can outlive a
+  // specific event, so a stale read/dismiss must not clear its replacement.
+  const rowKey = e => e.key || e.id;
+  function sameEvent(a, b) {
+    if (!a || !b || a.kind !== b.kind) return false;
+    if (a.kind === "msg" && a.mid) return a.mid === b.mid;
+    return a.at === b.at && a.id === b.id;
+  }
+  function merge(old, remote) {
+    const byKey = rows => new Map(rows.map(e => [rowKey(e), e]));
+    const before = byKey(old.list), other = byKey(remote.list);
+    const kept = [];
+    for (const e of S.list) {
+      const key = rowKey(e), was = before.get(key), r = other.get(key);
+      other.delete(key);
+      if (!r) {
+        if (!sameEvent(e, was)) kept.push(e);
+        continue;
+      }
+      if (sameEvent(e, r)) {
+        e.seen = !!(e.seen || r.seen);
+        if (r.name && (!e.name || e.name === was?.name)) e.name = r.name;
+        if (r.group && (!e.group || e.group === was?.group)) e.group = r.group;
+        if (e.kind === "msg") {
+          if (r.priv || e.priv) { e.priv = true; e.text = GENERIC[e.mk] || GENERIC.text; }
+          else if (e.text === was?.text) e.text = r.text;
+          e.n = Math.max(e.n || 1, r.n || 1);
+        }
+        if (e.kind === "todo" && r.priv) { e.title = ""; e.due = null; e.priv = true; }
+        if (e.kind === "call" && (r.st === "missed" || e.st === "ringing")) e.st = r.st;
+        kept.push(e);
+      } else {
+        const mine = !sameEvent(e, was), theirs = !sameEvent(r, was);
+        const latest = !mine || (theirs && r.at > e.at) ? r : e;
+        if (mine && theirs && e.kind === "msg" && r.kind === "msg")
+          latest.n = Math.max(e.n || 1, r.n || 1, (was?.n || 0) + 2);
+        kept.push(latest);
+      }
+    }
+    for (const [key, r] of other) if (!sameEvent(before.get(key), r)) kept.push(r);
+    kept.sort((a, b) => b.at - a.at);
+    S.list = kept.slice(0, CAP);
+    const cleared = S.dropped < old.dropped || remote.dropped < old.dropped;
+    S.dropped = (cleared ? Math.min : Math.max)(S.dropped, remote.dropped) + kept.length - S.list.length;
+    S.todoAt = Math.max(S.todoAt, remote.todoAt);
+    scrub(false);
+  }
+
+  function flush() {
+    clearTimeout(saveT);
+    saveT = 0;
+    if (!dirty || !S || !current()) return;
+    let ok = false, changed = false;
+    try {
+      const raw = localStorage.getItem(KEY);
+      if (raw !== disk) {
+        const remote = decode(raw);
+        if (remote) { merge(decode(disk) || empty(), remote); changed = true; }
+        disk = raw;
+        damaged = !remote;
+      }
+      if (!damaged || preserve(disk)) {
+        const txt = JSON.stringify(S);
+        if (txt !== disk) localStorage.setItem(KEY, txt);
+        ok = localStorage.getItem(KEY) === txt;
+        if (ok) { disk = txt; damaged = false; }
+      }
+    } catch { /* Retain the pending data, retry at the next lifecycle change. */ }
+    dirty = !ok;
+    if (changed || saveErr !== !ok) { saveErr = !ok; emit(); }
+  }
   function save(now) {
     if (!current()) return;
-    clearTimeout(saveT);
-    const go = () => {
+    dirty = true;
+    if (now) return flush();
+    if (saveT || waiting) return;
+    saveT = setTimeout(() => {
       saveT = 0;
-      if (!S || !current()) return;
-      const txt = JSON.stringify(S);
-      let ok = false;
-      try { localStorage.setItem(KEY, txt); ok = localStorage.getItem(KEY) === txt; } catch { ok = false; }
-      if (saveErr !== !ok) { saveErr = !ok; emit(); }
-    };
-    if (now) go(); else saveT = setTimeout(go, 120);
+      // Serialize normal commits when Web Locks are available. Never wait
+      // on an async task during pagehide or when redacting sensitive text.
+      try {
+        if (navigator.locks?.request) {
+          waiting = true;
+          navigator.locks.request("warmth-notify-save", () => {
+            waiting = false;
+            flush();
+          }).catch(() => { waiting = false; flush(); });
+          return;
+        }
+      } catch { waiting = false; }
+      flush();
+    }, 120);
+  }
+  function refresh() {
+    if (!current()) return;
+    if (dirty) {
+      if (saveErr) flush();
+      return;
+    }
+    try { if (localStorage.getItem(KEY) === disk) return; } catch { return; }
+    S = null;
+    load();
+    emit();
   }
   function emit() {
     const n = unseen();
@@ -85,14 +200,14 @@
   const unseen = () => (S ? S.list.filter((x) => !x.seen).length : 0);
   // 「只顯示名字」：內容不留在這台裝置
   const GENERIC = { text: "傳了一則訊息", voice: "傳了一則語音訊息", image: "傳了一張圖片", sticker: "傳了貼圖" };
-  function scrub() {
+  function scrub(persist = true) {
     if (!S || prefs().preview === "full") return false;
     let changed = false;
     for (const e of S.list) if (e.kind === "msg" && !e.priv) { e.text = GENERIC[e.mk] || GENERIC.text; e.priv = true; changed = true; }
     for(const e of S.list) if(e.kind==="todo" && (!e.priv || e.title || e.due)){
       e.title="";e.due=null;e.priv=true;changed=true;
     }
-    if (changed) save(true);
+    if (changed && persist) save(true);
     return changed;
   }
   function add(rec) {
@@ -102,10 +217,11 @@
     let e = rec.key ? list.find((x) => x.key === rec.key) : null;
     if (e) {
       list.splice(list.indexOf(e), 1);
+      e = { ...e }; // 新通知即使沿用同一個群組 ID，也不是舊清除動畫的目標。
       if (e.charId!==rec.charId) delete e.name;
       Object.assign(e, rec, { seen: false });
     } else e = Object.assign({ id: rec.kind + ":" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seen: false }, rec);
-    if (openNow && view === "n") { e.seen = true; fresh.add(e.id); }   // 通知中心開著：新來的直接出現在清單裡，標一個小點
+    if (openNow && !preview && view === "n") { e.seen = true; fresh.add(e.id); }   // 通知中心開著：新來的直接出現在清單裡，標一個小點
     list.unshift(e);
     while (list.length > CAP) { list.pop(); S.dropped++; }
     save();
@@ -200,14 +316,14 @@
     load();
     const e = S.list.find((x) => x.kind === "msg" && x.key === "msg:" + m.conversationId);
     if (upd) {   // 字幕、語音轉文字晚一點才到：只更新同一則
-      if (e && e.mid === m.id && full) { const t = textOf(m); if (t && t !== e.text) { e.text = t; save(); emit(); } }
+      if (m.id != null && e && e.mid === String(m.id) && full && !e.priv) { const t = textOf(m); if (t && t !== e.text) { e.text = t; save(); emit(); } }
       return;
     }
     if (!P.notify || viewing(m.conversationId)) return;
-    if (e && e.mid === m.id) return;   // 同一則事件來兩次
+    if (m.id != null && e && e.mid === String(m.id)) return;   // 同一則事件來兩次
     const text = full ? textOf(m) : (GENERIC[m.kind] || GENERIC.text);
     if (!text) return;
-    const rec = add({ kind: "msg", key: "msg:" + m.conversationId, convId: String(m.conversationId), charId: String(m.sender), mid: String(m.id || ""), mk: String(m.kind),
+    const rec = add({ kind: "msg", key: "msg:" + m.conversationId, convId: String(m.conversationId), charId: String(m.sender), mid: String(m.id ?? ""), mk: String(m.kind),
       at: Number(m.createdAt) || Date.now(), text, priv: !full, n: e ? (e.n || 1) + 1 : 1 });
     named(rec);
   }
@@ -283,39 +399,58 @@
   }
 
   // ---------------------------------------------------------------- 打開時核對：讀過的、接過的拿掉
-  let convs = null;
+  let readSeq = 0;
   async function reconcile() {
     if (!S || !current()) return;
-    let changed = false;
-    if (S.list.some((x) => x.kind === "msg")) {
+    const seq = ++readSeq;
+    const active = () => current() && seq === readSeq;
+    const messages = S.list.filter(e => e.kind === "msg");
+    const calls = S.list.filter(e => e.kind === "call" && (e.st === "ringing" || e.st === "active")).slice(0, 8);
+    // Both readers work on the exact rows present when the request started.
+    // A refresh may reuse a conversation key, timestamp or even the card ID.
+    async function conversations() {
+      if (!messages.length) return;
       try {
         const r = await window.fetch("/api/conversations", { cache: "no-store" });
         const rows = r.ok ? await r.json() : null;
-        if (Array.isArray(rows)) {
-          convs = new Map(rows.map((c) => [String(c.id), c]));
-          for (const e of [...S.list]) {
-            if (e.kind !== "msg") continue;
-            const c = convs.get(e.convId);
-            if (c && c.unread === 0 && Number(c.lastMessageAt) >= e.at) { S.list.splice(S.list.indexOf(e), 1); changed = true; }   // 在聊天裡讀過了
-            else if (c && c.type === "group" && c.title && e.group !== c.title) { e.group = String(c.title).slice(0, 40); changed = true; }
+        if (!active() || !Array.isArray(rows)) return;
+        const convs = new Map(rows.map(c => [String(c.id), c]));
+        let changed = false;
+        for (const e of messages) {
+          const i = S.list.indexOf(e);
+          if (i < 0) continue;
+          const c = convs.get(e.convId);
+          if (c?.unread === 0 && Number(c.lastMessageAt) >= e.at) {
+            S.list.splice(i, 1);
+            changed = true;
+          } else if (c?.type === "group" && c.title) {
+            const title = String(c.title).slice(0, 40);
+            if (title !== e.group) { e.group = title; changed = true; }
           }
         }
+        if (changed) { save(); emit(); }
       } catch { /* 讀不到就照原樣列 */ }
     }
-    const calls = S.list.filter((x) => x.kind === "call" && (x.st === "ringing" || x.st === "active")).slice(0, 8);
-    await Promise.all(calls.map(async (e) => {
+    async function call(e) {
       try {
+        const before = e.st;
         const r = await window.fetch("/api/calls/" + encodeURIComponent(e.callId), { cache: "no-store" });
-        if (r.status === 404) { e.st = "missed"; changed = true; return; }
         const c = r.ok ? await r.json() : null;
-        const st = String(c && c.status || "");
+        const i = S.list.indexOf(e);
+        if (!active() || i < 0 || e.st !== before) return;
+        const st = r.status === 404 ? "missed" : c?.status;
         if (!st) return;
-        if (c.startedAt || st === "declined") { S.list.splice(S.list.indexOf(e), 1); changed = true; return; }   // 接了或你拒接的：不算通知
-        const next = st === "ringing" ? "ringing" : st === "active" ? "active" : "missed";
-        if (next !== e.st) { e.st = next; changed = true; }
+        if (c?.startedAt || st === "declined") S.list.splice(i, 1);
+        else {
+          const next = st === "ringing" || st === "active" ? st : "missed";
+          if (next === before) return;
+          e.st = next;
+        }
+        save();
+        emit();
       } catch { /* 下次再確認 */ }
-    }));
-    if (changed) { save(); emit(); }
+    }
+    await Promise.all([conversations(), ...calls.map(call)]);
   }
 
   // ---------------------------------------------------------------- 點通知 → 真的去處
@@ -535,7 +670,7 @@
     }
     const notes = [];
     if (S && S.dropped > 0) notes.push("通知中心只留最近 " + CAP + " 則，更早的 " + S.dropped + " 則已經拿掉（訊息本身還在聊天裡）。");
-    if (saveErr) notes.push("這台裝置的儲存空間不夠，新的通知沒有存起來，重新整理後會看不到。");
+    if (saveErr) notes.push("新的通知沒有存起來。請檢查可用空間與儲存權限。舊資料未能備份時會保留原本的紀錄。");
     if (P.preview !== "full") notes.push("「通知預覽」是「只顯示名字」，所以這裡不記訊息內容。");
     notes.push("只記在這台裝置、只有現在這個身分看得到；在聊天裡讀過的會自己拿掉。");
     h += '<div class="wos-nc-notes">' + notes.map((t) => "<p>" + esc(t) + "</p>").join("") + "</div>";
@@ -614,7 +749,7 @@
     if (focus) ui.root.querySelector('[role="tab"][data-v="' + view + '"]')?.focus();
   }
   function markSeen() {
-    if (!S) return;
+    if (preview || !S) return;
     let any = false;
     for (const e of S.list) if (!e.seen) { fresh.add(e.id); e.seen = true; any = true; }
     if (any) { save(); for (const fn of [...listeners]) { try { fn(0); } catch { listeners.delete(fn); } } }
@@ -653,11 +788,16 @@
     else if (a === "settings") { close(); OS()?.nav(PAGE("Settings.dc.html")); }
     else if (a === "fx") { close(true); setTimeout(() => window.WarmthIsland?.settings?.(), 30); }
   }
+  const dismissing = new WeakSet();
   function dismiss(card, focusNext) {
+    if (!card.isConnected || dismissing.has(card)) return;
+    dismissing.add(card);
     const id = card.dataset.id, next = card.nextElementSibling?.matches?.(".wos-nc-card") ? card.nextElementSibling : card.previousElementSibling?.matches?.(".wos-nc-card") ? card.previousElementSibling : null;
     const nid = next && next.dataset.id;
+    const original = S?.list.find(e => e.id === id);
     const done = () => {
-      drop(id);
+      dismissing.delete(card);
+      if (!original || !current() || !S?.list.includes(original) || !drop(id)) return;
       say("清除了一則通知");
       if (focusNext) { const f = nid && ui.root.querySelector('.wos-nc-card[data-id="' + CSS.escape(nid) + '"] [data-a="open"]'); (f || ui.pn).focus({ preventScroll: true }); }
     };
@@ -683,47 +823,79 @@
   // ---- 手勢：卡片往左滑清除；標題、時間、底部橫條往上滑收起
   let g = null, swipeEat = false;
   function onDown(e) {
-    if (g || e.isPrimary===false || window.WarmthMotion?.gestures()===false || e.button>0) return;
+    if (g || window.WarmthMotion?.gestures()===false || !openNow || preview || !e.isPrimary || e.button !== 0) return;
     const card = e.target.closest(".wos-nc-card"), pull = e.target.closest("[data-pull]");
     if (card && !e.target.closest('[data-a="del"]')) g = { kind: "card", el: card, id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dx: 0, on: false };
     else if (pull || e.target === ui.veil) g = { kind: "sheet", id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), dy: 0, on: false };
     else return;
     g.t=e.timeStamp;g.v=0;g.last=0;
-    window.addEventListener("pointermove", onMove, { passive: false });
-    window.addEventListener("pointerup", onUp);
-    window.addEventListener("pointercancel", onUp);
+    trackGesture(true);
+  }
+  function trackGesture(add) {
+    const fn = add ? "addEventListener" : "removeEventListener";
+    window[fn]("pointermove", onMove, { passive: false });
+    window[fn]("pointerup", onUp);
+    window[fn]("pointercancel", onUp);
+    window[fn]("pointerdown", secondary, true);
+    window[fn]("lostpointercapture", lost);
+    window[fn]("blur", abortGesture);
+    window[fn]("pagehide", abortGesture);
+    window[fn]("resize", abortGesture);
+    document[fn]("visibilitychange", abortGesture);
+  }
+  function secondary(e) { if (g && e.pointerId !== g.id) abortGesture(); }
+  function lost(e) { if (g && e.target === g.handle && e.pointerId === g.id) abortGesture(); }
+  function abortGesture() { if (g) onUp({type:"pointercancel", pointerId:g.id}); }
+  function draw(G) {
+    if (G.kind === "card") G.el.style.transform = "translateX(" + (G.dx > 0 ? G.dx * 0.3 : G.dx) + "px)";
+    else place(G.dy, G.height);
   }
   function onMove(e) {
-    if (!g || e.pointerId !== g.id) return;
-    const dx = e.clientX - g.x, dy = e.clientY - g.y;
-    const pos=g.kind==="card" ? dx : dy;
-    g.v=g.v*.5+.5*(pos-g.last)/Math.max(5,e.timeStamp-g.t);
-    g.last=pos;g.t=e.timeStamp;
-    if (!g.on) {
-      if (g.kind === "card" && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) { g.on = true; g.el.classList.add("drag"); try { g.el.setPointerCapture(e.pointerId); } catch { /* 略過 */ } }
-      else if (g.kind === "sheet" && dy < -8 && Math.abs(dy) > Math.abs(dx)) {
-        g.on=true;
-        g.height=sheetH();
-        g.start=freezeSheet();
-      }
-      else if (Math.abs(dy) > 12 || Math.abs(dx) > 12) { end(); return; }
+    const G = g;
+    if (!G || e.pointerId !== G.id) return;
+    const dx = e.clientX - G.x, dy = e.clientY - G.y;
+    const pos = G.kind === "card" ? dx : dy;
+    const dt = Math.max(5, e.timeStamp - G.t);
+    G.v = (dt < 100 ? G.v * .5 : 0) + .5 * (pos - G.last) / dt;
+    G.last = pos; G.t = e.timeStamp;
+    if (!G.on) {
+      if (G.kind === "card" && Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        G.el.classList.add("drag");
+        G.el.style.transition = "none";
+        G.handle = G.el;
+      } else if (G.kind === "sheet" && dy < -8 && -dy > Math.abs(dx)) {
+        G.height = sheetH();
+        G.handle = ui.sheet;
+        G.start = freezeSheet(G.height);
+      } else if (Math.abs(dy) > 12 || Math.abs(dx) > 12) { end(); return; }
       else return;
+      G.on = true;
+      try { G.handle.setPointerCapture(G.id); } catch { /* 事件仍由 window 接收 */ }
     }
-    e.preventDefault();
-    if (g.kind === "card") { g.dx = Math.min(24, dx); g.el.style.transform = "translateX(" + (g.dx > 0 ? g.dx * 0.3 : g.dx) + "px)"; }
-    else { g.dy = Math.min(0,g.start+dy); place(g.dy,g.height); }
+    if (e.cancelable) e.preventDefault();
+    if (G.kind === "card") G.dx = Math.min(24, dx);
+    else G.dy = Math.min(0, G.start + dy);
+    if (!G.frame) G.frame = requestAnimationFrame(() => {
+      G.frame = 0;
+      if (g === G) draw(G);
+    });
   }
   function onUp(e) {
     if (!g || e.pointerId !== g.id) return;
-    const G=g, released=e.type==="pointerup", v=released && e.timeStamp-G.t<100 ? G.v : 0;
+    const G = g;
     end();
     if (!G.on) return;
+    const completed = e.type === "pointerup";
+    const distance = completed ? (G.kind === "card" ? e.clientX - G.x : e.clientY - G.y) : 0;
+    const v = completed && e.timeStamp - G.t < 100 && distance < 0 ? G.v : 0;
     swipeEat = true;
     setTimeout(() => { swipeEat = false; }, 0);
     if (G.kind === "card") {
       G.el.classList.remove("drag");
-      if (released && v<.45 && (G.dx < -Math.min(110, G.el.offsetWidth * .32) || (G.dx < -40 && v < -.5))) dismiss(G.el, false);
-      else {
+      if (completed && v<.45 && (distance < -Math.min(110, G.el.offsetWidth * .32) || (distance < -40 && v < -.5))) {
+        draw(G);
+        dismiss(G.el, false);
+      } else {
         const motion=window.WarmthMotion;
         const duration=motion?.ms("refresh") ?? 300;
         const ease=motion?.easing(motion.release(v,-G.dx,"refresh")) || SHEET;
@@ -732,15 +904,17 @@
         setTimeout(() => { if (!G.el.classList.contains('drag')) G.el.style.transition = ""; }, duration+20);
       }
     } else {
-      if (released && v<.45 && (G.dy < -G.height * .18 || v < -.45)) close(false,v);
+      if (completed && v<.45 && (distance < -G.height * .18 || (distance < -24 && v < -.45))) close(false,v);
       else snapOpen(v);
     }
   }
   function end() {
-    window.removeEventListener("pointermove", onMove);
-    window.removeEventListener("pointerup", onUp);
-    window.removeEventListener("pointercancel", onUp);
+    if (!g) return;
+    const G = g;
     g = null;
+    if (G.frame) cancelAnimationFrame(G.frame);
+    trackGesture(false);
+    try { G.handle?.releasePointerCapture(G.id); } catch { /* 已釋放 */ }
   }
 
   // ---- 開與關
@@ -749,11 +923,11 @@
     const t=getComputedStyle(ui.sheet).transform;
     return t==="none" ? 0 : new DOMMatrixReadOnly(t).m42;
   }
-  function freezeSheet() {
+  function freezeSheet(H) {
     clearTimeout(animTo.t);
     const y=sheetY();
     ui.sheet.style.transition=ui.veil.style.transition="none";
-    place(y);
+    place(y,H);
     return y;
   }
   function place(y,H=sheetH()) {
@@ -798,16 +972,16 @@
       html.classList.add("wos-nc-open");
       clearInterval(clockT);
       clockT = setInterval(() => { const c = ui && view === "n" && ui.pn.querySelector(".wos-nc-clock b"); if (c) c.textContent = hm(Date.now()); }, 15000);
-      reconcile().then(() => { if (openNow) paint(); });
+      reconcile();
     }
     view = v === "c" ? "c" : "n";
     if (view === "c") readPause(); else markSeen();
-    paint();
     emit();
   }
   function open(v) {
     if (!canOpen()) return false;
-    const was=openNow, returning=ui && !ui.root.hidden;
+    const was = openNow && !preview, returning = ui && !ui.root.hidden;
+    finishPreview();
     show(v);
     lockBehind();
     if (!was) { if (returning) freezeSheet(); else place(-sheetH()); snapOpen(); }
@@ -816,6 +990,8 @@
   }
   function close(now,speed=0) {
     if (!ui || !openNow) return;
+    finishPreview();
+    clearTimeout(animTo.t);
     openNow = false;
     clearInterval(clockT);
     clearTimeout(armClear); armClear = 0;
@@ -836,25 +1012,47 @@
     if (now) { clearTimeout(animTo.t); fin(); } else animTo(-sheetH(), fin,speed);
   }
   // 主畫面頂端往下拉：手指拉多少、面板就下來多少（statusbar.js 呼叫）
-  let pullV = "n", pullHeight=0,pullStart=0;
+  // 展開前只是預覽，不能寫入已讀。觸控端每幀傳一次位置，直接呼叫 drag 時同步套用。
+  let preview = null;
+  function finishPreview() {
+    if (!preview) return;
+
+    preview = null;
+    window.removeEventListener("resize", cancelPreview);
+    window.removeEventListener("pagehide", cancelPreview);
+    document.removeEventListener("visibilitychange", cancelPreview);
+    ui.root.classList.remove("pulling");
+    ui.root.inert = false;
+  }
+  function cancelPreview() { if (preview) close(true); }
   function drag(phase, dy, v, vy) {
     if (phase === "start") {
       if (openNow || !canOpen() || window.WarmthMotion?.gestures()===false) return false;
-      pullV = v === "c" ? "c" : "n";
-      const returning=ui && !ui.root.hidden;
-      show(pullV);
-      ui.root.classList.add("pulling");   // 拉的時候面板不接事件：滑鼠拖曳也繼續回到主畫面
-      pullHeight=sheetH();
-      pullStart=returning ? freezeSheet() : -pullHeight;
+      const returning = ui && !ui.root.hidden;
+      const p = preview = { start: 0, height: 0 };
+      clearTimeout(animTo.t);
+      show(v === "c" ? "c" : "n");
+      ui.root.classList.add("pulling");
+      ui.root.inert = true;
       ui.sheet.style.transition = "none"; ui.veil.style.transition = "none";
-      place(pullStart,pullHeight);
+      p.height = sheetH();
+      p.start = returning ? freezeSheet(p.height) : -p.height;
+      if (!returning) place(p.start, p.height);
+      window.addEventListener("resize", cancelPreview);
+      window.addEventListener("pagehide", cancelPreview);
+      document.addEventListener("visibilitychange", cancelPreview);
       return true;
     }
-    if (!ui || !openNow) return false;
-    const H=pullHeight||sheetH();
-    if (phase === "move") { place(Math.min(0,pullStart+Math.max(0,dy)),H); return true; }
-    ui.root.classList.remove("pulling");
-    if (phase === "end" && (vy||0)>-.45 && (dy > Math.min(140, H * 0.16) || (vy || 0) > 0.45)) {
+    if (!ui || !openNow || !preview) return false;
+    const p = preview, H = p.height;
+    if (phase === "move") {
+      place(Math.min(0, p.start + Math.max(0, dy)), H);
+      return true;
+    }
+
+    finishPreview();
+    if (phase === "end" && (vy || 0) > -.45 && (dy > Math.min(140, H * 0.16) || (dy > 44 && vy > 0.45))) {
+      if (view === "n") { markSeen(); paint(); }
       lockBehind();
       snapOpen(vy);
       ui.sheet.focus({ preventScroll: true });
@@ -873,6 +1071,7 @@
     const off = O.subscribe(onEvent);
     document.addEventListener("yw:owner-leaving", () => {
       retired = true;
+      dirty = false; disk = null;
       forgetActors();
       S={v:1,list:[],dropped:0,todoAt:0};
       if (typeof off === "function") off();
@@ -893,9 +1092,14 @@
     window.addEventListener("storage", (e) => {
       if (!current()) return;
       if (!e.key || /warmth\.settings$/.test(e.key)) { scrub(); if (openNow) paint(); }
-      if (e.key && /warmth\.local\.notify\.v1$/.test(e.key) && !saveT) { S = null; load(); emit(); }   // 同一個身分的另一個分頁記了新的
+      if (!e.key || e.key === KEY) refresh();
     });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && openNow) reconcile().then(() => openNow && paint()); });
+    window.addEventListener("pagehide", flush);
+    window.addEventListener("pageshow", e => { if (e.persisted) refresh(); });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) flush();
+      else { refresh(); if (openNow) reconcile(); }
+    });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(start, 0), { once: true });
   else setTimeout(start, 0);

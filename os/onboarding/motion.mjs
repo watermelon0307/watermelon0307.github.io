@@ -25,15 +25,30 @@ export function animate(node, keys, duration, options = {}) {
 export function launchLogo(root) {
   if (reduced()) return
   const logo = root.querySelector('.brand')
-  const bounds = logo.getBoundingClientRect()
-  const x = (innerWidth - bounds.width) / 2 - bounds.left
-  const y = (innerHeight - bounds.height) / 2 - bounds.top
-  const scale = innerWidth < 500 ? 1.55 : 1.8
-  const atCenter = 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')'
+  // Keep the interactive first step in place. Its Send target must never
+  // have to wait for the decorative logo to cross the stage.
+  const mini = !!root.querySelector('.mini-stage')
+  const opening = []
+  const play = (...args) => {
+    const track = animate(...args)
+    if (track) opening.push(track)
+  }
+  let atCenter
+  if (!mini) {
+    const bounds = logo.getBoundingClientRect()
+    const x = (innerWidth - bounds.width) / 2 - bounds.left
+    const y = (innerHeight - bounds.height) / 2 - bounds.top
+    const scale = innerWidth < 500 ? 1.55 : 1.8
+    atCenter = 'translate3d(' + x + 'px,' + y + 'px,0) scale(' + scale + ')'
+  }
   const blur = lite() ? 'none' : 'blur(12px)'
-  animate(
+  play(
     logo,
-    [
+    mini ? [
+      { transform: 'translateY(-6px) scale(.9)', opacity: 0.4 },
+      { transform: 'scale(1.045)', opacity: 1, offset: 0.32 },
+      { transform: 'none', opacity: 1 },
+    ] : [
       { transform: atCenter, opacity: 0, filter: blur, offset: 0 },
       { transform: atCenter, opacity: 1, filter: 'blur(0)', offset: 0.41 },
       { transform: atCenter, opacity: 1, filter: 'blur(0)', offset: 0.55, easing: ease },
@@ -43,11 +58,11 @@ export function launchLogo(root) {
     { easing: 'cubic-bezier(.28,.05,.5,1)' },
   )
   const glow = document.querySelector('.launch-glow')
-  animate(
+  play(
     glow,
     [
       { opacity: 0, transform: 'scale(.22)' },
-      { opacity: 0.84, offset: 0.42 },
+      { opacity: mini ? 0.32 : 0.84, offset: 0.42 },
       { opacity: 0, transform: 'scale(1.45)' },
     ],
     800,
@@ -55,16 +70,29 @@ export function launchLogo(root) {
   for (const [index, el] of [
     ...root.querySelectorAll('header .cluster,.hero .orbit,.hero .copy,.hero .actions,.mini-stage,.mini-foot'),
   ].entries()) {
-    animate(
+    play(
       el,
       [
-        { opacity: 0, transform: 'translateY(12px) scale(.98)' },
+        { opacity: mini ? 0.45 : 0, transform: mini ? 'none' : 'translateY(12px) scale(.98)' },
         { opacity: 1, transform: 'none' },
       ],
       320,
-      { delay: 400 + index * 46, fill: 'backwards' },
+      { delay: mini ? index * 18 : 400 + index * 46, fill: 'backwards' },
     )
   }
+
+  // Do not consume the input or stop unrelated reply / page animations.
+  if (!opening.length) return
+  const events = ['pointerdown', 'keydown', 'wheel', 'visibilitychange']
+  const clear = () => {
+    for (const type of events) document.removeEventListener(type, finish, true)
+  }
+  const finish = () => {
+    clear()
+    for (const track of opening) track.cancel()
+  }
+  for (const type of events) document.addEventListener(type, finish, { capture: true, passive: true })
+  Promise.allSettled(opening.map((track) => track.finished)).then(clear)
 }
 export function openSheet(sheet) {
   animate(

@@ -23,13 +23,28 @@ const fit=async()=>{
 try {
   page.on('pageerror',e=>errors.push(e.message))
   page.on('request',req=>{if(!req.url().startsWith('blob:')&&!req.url().startsWith('data:'))requests.push(req.url())})
+  // Progress written by the earlier ten-page edition must survive upgrades.
+  await page.addInitScript(storageKey=>{
+    if (!localStorage.getItem(storageKey))
+      localStorage.setItem(storageKey,JSON.stringify({schema:'warmth-recore-checks',version:1,checked:['folders','tasks']}));
+  },key)
   await page.goto(url)
   assert.deepEqual(requests,[url])
   const fields=el('.taskbox input')
   const ids=await fields.evaluateAll(list=>list.map(x=>x.value))
   assert.equal(new Set(ids).size,24)
   assert.equal(ids.length,24)
-  assert.equal(await el('.sheet').count(),10)
+  assert.deepEqual(ids,'rates swipe cancel folders pages dock tasks alerts search privacy link load lists leak freeze sync stream memory voice devices offline soak preserve ledger'.split(' '))
+  assert.deepEqual(await checked(),['folders','tasks'])
+  assert.equal(await el('.sheet').count(),12)
+  assert.deepEqual(await el('.folio span:last-child').allTextContents(),
+    Array.from({length:12},(_,i)=>String(i+1).padStart(2,'0')+' / 12'))
+  assert.match(await el('#recent').innerText(),/防誤關/)
+  assert.match(await el('#switch').innerText(),/P95/)
+  await page.emulateMedia({media:'print'})
+  const sheets=await el('.sheet').evaluateAll(items=>items.map(s=>Math.round(s.getBoundingClientRect().height)))
+  assert.ok(sheets.every(height=>height>690 && height<=696),String(sheets))
+  await page.emulateMedia({media:'screen'})
   assert.equal(await el('link[rel=stylesheet],script[src],iframe,img[src],form').count(),0)
   assert.equal(await el('#pdf').evaluate(a=>a.href),base+'/docs/warmth-recore.pdf')
   assert.equal(await el('#download').evaluate(a=>a.href),url)
@@ -57,9 +72,29 @@ try {
   await page.evaluate(()=>document.documentElement.style.fontSize='')
   await page.evaluate(()=>localStorage.setItem('other.test','keep'))
   await context.setOffline(true)
+  const [samples]=await Promise.all([page.waitForEvent('download'),el('#sample-csv').tap()])
+  assert.equal(samples.suggestedFilename(),'WARMTH-RECORE-home-20261229.csv')
+  const [header,...opened]=(await readFile(await samples.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
+  assert.equal(opened.length,48)
+  assert.equal(header.length,18)
+  const timing=metric=>header.indexOf(metric)
+  const versions=['1.7.46','1.9.56']
+  for (const [index,version] of versions.entries()) {
+    for (const [phase,mode] of ['首開','快取重開'].entries()) {
+      const group=opened.filter(row=>row[0]===version&&row[2]===mode)
+      assert.equal(group.length,12)
+      assert.equal(new Set(group.map(row=>row[1])).size,12)
+      for (const [column,label] of ['桌面就緒ms','遮罩消失ms'].entries()) {
+        const slow=group.map(row=>Number(row[timing(label)])).sort((a,b)=>a-b)[8]
+        assert.equal(slow,numeric(pairs[phase*2+column][index]))
+      }
+    }
+  }
   await method.locator('summary').tap()
   assert.equal(await method.locator('table').isVisible(),false)
   await el('a[href="#list"]').tap()
+  await fields.nth(ids.indexOf('folders')).uncheck()
+  await fields.nth(ids.indexOf('tasks')).uncheck()
   await el('.taskbox label').first().tap()
   await el('.taskbox label').last().tap()
   assert.deepEqual(await checked(),[ids[0],ids.at(-1)])

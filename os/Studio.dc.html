@@ -10,6 +10,7 @@
 <script src="bridge.js" data-page="Studio"></script>
 <script src="i18n.js"></script>
 <script src="look-kit.js"></script>
+<script src="studio-draft.js"></script>
 <script src="adapters.js"></script><script src="demo-chars.js"></script><!-- 預覽對話＝最近聊過天的角色 -->
 <script src="lib/dc-runtime.js" data-dc-static></script>
 </head>
@@ -19,6 +20,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Iansui&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&amp;family=Noto+Serif+TC:wght@500;700&amp;display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
+  /* 固定畫布不能讓瀏覽器把整頁捲走，工具內的清單仍使用原生捲動。 */
+  @supports (overflow: clip) { #sdroot[data-wos-root] { overflow: clip !important; } }
 body{margin:0}
 a{color:inherit;text-decoration:none}a:hover{color:inherit}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .2s cubic-bezier(.2,.8,.2,1),opacity .25s,background .35s,color .35s,box-shadow .35s}
@@ -962,19 +965,26 @@ class Component extends DCLogic {
 
   // ---------- lifecycle ----------
   componentDidMount() {
+    this._studio = window.WarmthStudioDraft?.('warmth.studio.draft',
+      d => d?.v === 1 && d.tok && typeof d.tok === 'object' && !!d.tok.tpl, t => this.toastMsg(t));
+    const dirty = () => JSON.stringify(this.state.holdTok || this.state.tok) !== (this.state.applied || this._base);
+    this._keepTool = () => !!this.toolWin('icons')?.__wosKeep?.() ||
+      ((!this._studio || ((this._dt || this._studio.failed()) && this._studio.current())) && dirty());
+    window.__wosKeep = this._keepTool;
     const ls = this.ls();
     const patch = {};
     patch.tok = this.readTok(); patch.applied = JSON.stringify(patch.tok); patch.prevOn = this.prevHas();
     // 上次沒按套用就離開：接回草稿（warmth.studio.draft），提示一聲；真正套用中的主題（warmth.tokens）不動
     this._base = patch.applied || JSON.stringify(patch.tok || this.state.tok);
     try {
-      const d = JSON.parse((ls && ls.getItem('warmth.studio.draft')) || 'null');
-      if (d && d.v === 1 && d.tok && typeof d.tok === 'object' && d.tok.tpl) {
+      const d = this._studio?.read();
+      if (d) {
         const tk = this.withParts(this.sanitize(d.tok).tok, d.tok.parts || (d.p ? null : undefined));
-        if (JSON.stringify(tk) !== this._base) { patch.tok = tk; patch.dnOn = true; } else ls.removeItem('warmth.studio.draft');
+        if (JSON.stringify(tk) !== this._base) { patch.tok = tk; patch.dnOn = true; }
       }
     } catch (e) { /* 草稿壞了就不接 */ }
     this._draftJ = JSON.stringify(patch.tok || this.state.tok);
+    this._draftA = patch.applied;
     try { const sc = JSON.parse((ls && ls.getItem('warmth.schemes')) || '[]'); patch.schemes = Array.isArray(sc) ? sc.filter((x) => x && x.tok && x.n).slice(0, 12) : []; } catch (e) { patch.schemes = []; }
     setTimeout(() => this.wallSync(this.state.tok), 0);
     patch.lowpower = !!(ls && ls.getItem('warmth.lowpower') === '1');
@@ -1008,8 +1018,18 @@ class Component extends DCLogic {
     };
     window.addEventListener('storage', this._onTone); document.addEventListener('wos:shown', this._onTone);
     this.toneCss(0);
-    this._flushDraft = () => { if (this._dt) this.writeDraft(); };
-    window.addEventListener('pagehide', this._flushDraft);
+    this._flushDraft = () => {
+      if (this._dt || this._studio?.failed()) this.writeDraft();
+      // 外層重新顯示時，內嵌 iframe 的 visibilityState 可能沒有改變。
+      const icons = this.toolWin('icons');
+      if (icons?.__wosKeep?.()) icons.WarmthTool?.flushDraft?.();
+    };
+    this._stopDraft = this._studio?.watch(dirty, this._flushDraft);
+    this._warnDraft = e => {
+      this._flushDraft();
+      if (this._keepTool()) { e.preventDefault(); e.returnValue = ''; }
+    };
+    window.addEventListener('beforeunload', this._warnDraft);
     ['wos:shown', 'wos:uncovered'].forEach((ev) => document.addEventListener(ev, this._onLink));
     // 整個畫面本身不捲動（overflow: hidden）；裡面的工具把輸入框帶進視野時，瀏覽器可能把它捲走又捲不回來，這裡釘回原位
     this._onScr = (e) => { const el = e.target; if (el && el.id === 'sdroot' && (el.scrollTop || el.scrollLeft)) { el.scrollTop = 0; el.scrollLeft = 0; } };
@@ -1118,13 +1138,15 @@ class Component extends DCLogic {
     const tok = this.readTok(); this.wallSync(tok);
     const j = JSON.stringify(tok), pv = this.prevHas(); if (pv !== this.state.prevOn) this.setState({ prevOn: pv }); if (j === JSON.stringify(this.state.tok) && j === this.state.applied) return;
     clearTimeout(this._dt); this._dt = 0; this._forked = false; this._base = j;
-    try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
+    this._studio?.write(null);
     this.setState({ tok, applied: j, hist: [], dnOn: false, sf: null }); this.showTone(this.curTone()); this.fontLoad(tok.font); if (tok.chatFont) this.fontLoad(tok.chatFont);
   }
   componentWillUnmount() {
+    if (window.__wosKeep === this._keepTool) delete window.__wosKeep;
     this.cancelToneFrame();
-    if (this._dt) this.writeDraft();
-    window.removeEventListener('pagehide', this._flushDraft);
+    this._flushDraft();
+    this._stopDraft?.();
+    window.removeEventListener('beforeunload', this._warnDraft);
     this.timers.forEach((t) => clearTimeout(t)); this.timers = []; clearTimeout(this._szT); window.removeEventListener('resize', this._onSize); if (this._csOff) this._csOff(); if (this._shp) { try { this._shp.destroy(); } catch (e) { /* 略過 */ } this._shp = null; }
     window.removeEventListener('hashchange', this._onHash); window.removeEventListener('storage', this._onLink); window.removeEventListener('message', this._onTool);
     window.removeEventListener('storage', this._onTone); document.removeEventListener('wos:shown', this._onTone);
@@ -1165,13 +1187,14 @@ class Component extends DCLogic {
   // ---------- 草稿（warmth.studio.draft）：還沒套用的主題修改，離開工作室也留著；套用或捨棄就清掉 ----------
   writeDraft() {
     clearTimeout(this._dt); this._dt = 0;
-    const s = this.state, tok = s.holdTok || s.tok, tj = JSON.stringify(tok), base = s.applied || this._base, ls = this.ls();
-    try { if (tj !== base) ls.setItem('warmth.studio.draft', JSON.stringify({ v: 1, p: 1, at: Date.now(), tok })); else ls.removeItem('warmth.studio.draft'); } catch (e) { /* 存不了就算了 */ }
+    const s = this.state, tok = s.holdTok || s.tok, tj = JSON.stringify(tok), base = s.applied || this._base;
+    if (this._studio) this._studio.write(tj === base ? null : { v: 1, p: 1, at: Date.now(), tok });
+    else if (tj !== base) this.toastMsg('尚未載入草稿儲存工具，請先保留這個視窗');
     if (tj === base && s.dnOn) this.setState({ dnOn: false });
   }
   dropDraft() {
     clearTimeout(this._dt); this._dt = 0;
-    try { this.ls().removeItem('warmth.studio.draft'); } catch (e) { /* 略過 */ }
+    this._studio?.write(null);
     let tok = null; try { tok = JSON.parse(this.state.applied || this._base); } catch (e) { tok = null; }
     if (tok) { this._forked = false; this.setState({ tok, hist: [], dnOn: false }); this.fontLoad(tok.font); }
     this.toastMsg('已捨棄沒套用的修改');
@@ -1505,6 +1528,7 @@ class Component extends DCLogic {
     this.toastMsg('「' + this.tplOf(tpl).n + '」換回官方版了');
   }
   apply() {
+    if (this._studio && !this._studio.current()) { this.toastMsg('帳號已變更，請重新開啟介面工作室'); return; }
     if (this.state.holdTok) this.free();
     const full = this.clone(this.state.holdTok || this.state.tok), base = JSON.parse(this.state.applied || this._base || '{}');
     const ch = this.diffKeys(full, base), any = (ks) => ch.some((k) => ks.indexOf(k) >= 0);

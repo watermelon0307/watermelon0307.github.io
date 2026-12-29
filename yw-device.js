@@ -351,6 +351,46 @@
       if (f === "push") call("notify.sync", { items: [] }, { internal: true });
     }
 
+    // Only the entry document opts in. Cached pages with the two static
+    // tags and hosts that register adapters themselves keep their order.
+    var nativePending = null;
+    function loadNativeAdapter() {
+      var doc = env.document, entry = doc && doc.currentScript;
+      if (!entry || !entry.hasAttribute || !entry.hasAttribute("data-native-adapter") || !entry.src) return;
+      var platform = getInfo().platform;
+      var file = platform === "android-native" ? "yw-device-android.js" :
+                 platform === "ios-native" ? "yw-device-ios.js" : "";
+      if (!file || adapters.some(function (a) { return a.id === getInfo().os; })) return;
+      var source;
+      try {
+        if (env.Capacitor.getPlatform() !== getInfo().os) return;
+        source = new URL(file, entry.src).href;
+      } catch (e) { return; }
+      var finish;
+      nativePending = new Promise(function (resolve) { finish = resolve; });
+      var timer = setTimeout(complete, 8000);
+      function complete() {
+        if (!nativePending) return;
+        clearTimeout(timer);
+        nativePending = null;
+        finish();
+      }
+      function request(retry) {
+        try {
+          var script = doc.createElement("script");
+          script.src = source;
+          script.onload = complete;
+          script.onerror = function () {
+            script.remove();
+            if (retry && nativePending && (!env.navigator || env.navigator.onLine !== false)) request(false);
+            else complete();
+          };
+          doc.head.appendChild(script);
+        } catch (e) { complete(); }
+      }
+      request(true);
+    }
+
     /* --- 轉接檔登記 --- */
     function register(a) {
       if (!a || typeof a !== "object" || !a.id) return false;
@@ -379,6 +419,7 @@
 
     /* --- 能力表 --- */
     function capabilities(opts) {
+      if (nativePending && !fakeOn()) return nativePending.then(function () { return capabilities(opts); });
       if (capsCache && !(opts && opts.fresh) && now() - capsAt < 30000) return Promise.resolve(clone(capsCache));
       if (capsWaiting) return capsWaiting;
       var inf = getInfo();
@@ -423,6 +464,20 @@
       function revoked() { return fail("off","權限已變更，已捨棄這次結果"); }
       if (!current()) {
         return Promise.resolve(fail("off", store().paused ? "已經全部暫停了，到「這台手機」打開才會做" : "「" + nameOf(gate) + "」還沒打開，到「這台手機」打開才會做", { feature: gate }));
+      }
+      // Never queue a tap that can open a permission prompt, send
+      // content or change settings. Internal stops and read-only queries
+      // may wait for registration, then re-check the owner and consent.
+      if (nativePending && !fakeOn()) {
+        var status = /^(?:permission|notify|notifications|nudge|overlay|inbox)\.status$/.test(method);
+        if (!internal && !status && method !== "usage.today" && method !== "usage.range" && method !== "notifications.recent")
+          return Promise.resolve(fail("starting", "裝置功能正在啟動，請稍後再試一次"));
+        var owner = env.YWIdn, scope = owner && owner.scope;
+        return nativePending.then(function () {
+          if (!internal && (!current() || owner !== env.YWIdn ||
+              (owner && (scope !== owner.scope || (owner.isCurrent && !owner.isCurrent()))))) return revoked();
+          return call(method, args, opts);
+        });
       }
       var list = active.filter(function (a) { return a.methods && typeof a.methods[method] === "function"; });
       var i = 0, read, cancel, ctrl;
@@ -820,6 +875,7 @@
     register(fakeAdapter);
     // 轉接檔比核心早載入時，會先排在 window.__ywDeviceQ
     try { var q = env.__ywDeviceQ; if (Array.isArray(q)) { env.__ywDeviceQ = null; q.forEach(register); } } catch (e) { /* 略過 */ }
+    loadNativeAdapter();
     return api;
   }
 

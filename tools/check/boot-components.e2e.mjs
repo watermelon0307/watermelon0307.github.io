@@ -4,6 +4,9 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {localBrowser} from './browser-fixture.mjs'
 
+const manifest=await readFile(new URL('../../index.html',import.meta.url),'utf8')
+const build=manifest.match(/name="yw-build" content="([a-z0-9._-]+)"/i)[1]
+
 const routes=['yw-music-api.js','yw-cohab-core.js','yw-cohab-api.js']
 const keys=['os/moments-feed.js','os/moments-stories.js','os/favorites.js',...routes]
 const requests=(expected)=>assert.deepEqual(keys.map(k=>counts.get(k)),expected)
@@ -12,10 +15,17 @@ const {browser,page,base,srv}=await localBrowser({width:320,height:640},[],{
   mobileTouch:true,
   async serve(req,res,path,type){
     if(!keys.includes(path))return
-    assert.equal(new URL(req.url,'http://localhost').search,'')
     const n=(counts.get(path)||0)+1
+    assert.equal(new URL(req.url,'http://localhost').search,n===1?'':'?v='+build)
     counts.set(path,n)
     const headers={'content-type':type,'cache-control':'no-store'}
+    if(mode==='stale' && n===1 && path===keys[0]){
+      // The browser has cached a script from another build that loads
+      // without a syntax error, but cannot install the required routes.
+      res.writeHead(200,{'content-type':type,'cache-control':'public,max-age=300'})
+      res.end('/* earlier incomplete response */')
+      return true
+    }
     if(mode==='lost'&&path===keys[0]||mode==='optional'&&keys.slice(1,3).includes(path)||mode==='once'&&n===1||
       mode==='missing:'+path||mode==='music'&&path===routes[0]&&n===1||
       (mode==='feed'||mode==='switch')&&path===keys[0]&&n===1){
@@ -91,6 +101,8 @@ try{
   assert.doesNotMatch(msg,/private-failure-marker|u_boot_assets|初次開啟/)
   assert.deepEqual(await navigate('normal'),ready)
   requests([1,1,1,1,1,1])
+  assert.deepEqual(await navigate('stale'),ready)
+  requests([2,1,1,1,1,1])
   assert.deepEqual(errors,[])
-  console.log('✓ one retry for failed assets only, no extra normal requests, persistent failure stops before app, records unchanged')
+  console.log('✓ one versioned retry, including stale HTTP cache, for failed assets only, no extra normal requests, persistent failure stops before app, records unchanged')
 }finally{await browser.close();srv.close()}

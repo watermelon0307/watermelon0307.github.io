@@ -51,6 +51,8 @@
   "offline": "Offline. You can still read and practice.",
   "lost": "Progress can’t be saved. You can continue.",
   "sandbox": "Practice mode",
+  "firstChat": "Chat tutorial",
+  "firstChatSide": "9 turns · Free",
   "assistant": "WARMTH Guide",
   "local": "Official guide · Local script",
   "hello": "Welcome to WARMTH! Pick a question to get started.",

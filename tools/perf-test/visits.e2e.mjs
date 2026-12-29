@@ -81,7 +81,7 @@ try {
   await page.evaluate(([key,epoch])=>{
     // Corrupt, oversized history, earlier version and actual CLS=0.
     const visits=Array.from({length:35},(_,i)=>({id:(i+1).toString(16).padStart(32,'0'),
-      version:'v1748',LCP:i+1,INP:null,CLS:0,url:'sensitive-content'}));
+      version:'v1748',home:300,via:'sensitive-content',parts:[1,2,3,4,5,'sensitive-content'],LCP:i+1,INP:null,CLS:0,url:'sensitive-content'}));
     visits.push({id:'a'.repeat(32),version:'sensitive-content',CLS:2});
     visits.push({id:'b'.repeat(32),version:'v1748',LCP:-1,INP:'sensitive-content'});
     localStorage.setItem(key,JSON.stringify({epoch,visits}));
@@ -93,6 +93,8 @@ try {
   assert.equal(older.INP.p75,null);
   assert.equal(older.CLS.p75,0);
   assert.equal(older.LCP.p75,28);
+  assert.equal(older.boot.via.unknown.n,older.home.n);
+  assert.equal(older.boot.phases.scripts.n,0);
   assert.ok(JSON.parse(await read(visits)).visits.length<=30);
   assert.doesNotMatch(JSON.stringify(paired),/sensitive-content|epoch|[a-f\d]{32}/);
   assert.doesNotMatch(await read(visits),/sensitive-content/);

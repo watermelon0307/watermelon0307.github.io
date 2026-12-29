@@ -91,7 +91,8 @@
   function sync() {
     clearInterval(timer);
     timer = 0;
-    if (document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) { pill(); return; }
+    if (leaving || document.hidden || document.documentElement.matches('.wos-parked,.wos-covered')) { pausePill(); return; }
+    paused = false;
     cur = read();
     pill();
     if (!cur) { if (box) box.hidden = true; return; }
@@ -122,6 +123,23 @@
   var BELL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.6 1.8H4.4z"/><path d="M10 20.2a2.2 2.2 0 0 0 4 0"/></svg>';
   var SLIDERS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7.5h8M17 7.5h2M5 16.5h2M11 16.5h8"/><circle cx="15" cy="7.5" r="2"/><circle cx="9" cy="16.5" r="2"/></svg>';
   var pl = null, plOff = null, plTry = 0, plRaf = 0, plObs = null, plSeen = null;
+  var paused = true, leaving = false, mounted = false, zoneHeight = 52, retry = 0;
+  function unwatch() {
+    if (plObs) plObs.disconnect();
+    if (plIsl) plIsl.removeEventListener('transitionend', queueFree);
+    plIsl = plObs = plSeen = null;
+  }
+  function pausePill() {
+    abortPull();
+    paused = true;
+    if (plRaf) cancelAnimationFrame(plRaf);
+    plRaf = 0;
+    clearTimeout(retry);
+    retry = plTry = 0;
+    unwatch();
+    if (plOff) { try { plOff(); } catch (e) { /* 外殼已關 */ } plOff = null; }
+    if (pl && !pl.hidden) pl.hidden = true;
+  }
   function notifyApi() { try { return window.top !== window && window.top.WarmthNotify || null; } catch (e) { return null; } }
   function hroot() { var hm = document.getElementById('hmroot'); return hm && hm.parentElement; }
   // 主畫面本身露在最上面嗎：點的位置底下是主畫面的底（不是按鈕、資料夾、搜尋…這些疊上來的東西），也不是編輯主畫面的橫條
@@ -166,14 +184,16 @@
     } catch (e) { return null; }
   }
   function pill() {
+    if (paused) return;
     var N = notifyApi();
     if (!N) {
       if (pl) pl.hidden = true;
-      if (window.top !== window && plTry < 8) { plTry++; setTimeout(pill, 1200); }   // 外殼的通知中心晚一點才載好
+      if (window.top !== window && !retry && plTry < 8) { plTry++; retry = setTimeout(function () { retry = 0; pill(); }, 1200); }   // 外殼的通知中心晚一點才載好
       return;
     }
     if (!pl) {
       pl = document.createElement('div');
+      pl.hidden = true;
       pl.id = 'ync'; pl.className = 'ync'; pl.setAttribute('role', 'group'); pl.setAttribute('aria-label', '通知中心與控制中心');
       pl.innerHTML = '<button type="button" class="ync-b ync-n" data-v="n">' + BELL + '<b></b></button><button type="button" class="ync-b ync-c" data-v="c" aria-label="控制中心">' + SLIDERS + '</button>';
       pl.addEventListener('click', function (e) {
@@ -182,33 +202,38 @@
         var A = notifyApi(); if (A) A.open(b.getAttribute('data-v'));
       });
       (document.body || document.documentElement).appendChild(pl);
-      plOff = N.on(count);
-      setTimeout(queueFree, 1200); setTimeout(queueFree, 4000);   // 主畫面第一次排好版之後再看一次
-      window.addEventListener('pagehide', function () { if (plOff) { try { plOff(); } catch (e) { /* 外殼已關 */ } plOff = null; } });
-      watch();
     }
+    if (!plOff) plOff = N.on(count);
     count(N.count());
     queueFree();
   }
   function count(n) {
     if (!pl) return;
     n = Number(n) || 0;
+    var badge = pl.querySelector('b'), value = n > 99 ? '99+' : String(n);
+    var button = pl.querySelector('.ync-n'), label = '通知中心' + (n > 0 ? '，' + n + ' 則新通知' : '');
+    if (button.getAttribute('aria-label') === label && badge.textContent === value) return;
     pl.classList.toggle('has', n > 0);
-    pl.querySelector('b').textContent = n > 99 ? '99+' : String(n);
-    pl.querySelector('.ync-n').setAttribute('aria-label', '通知中心' + (n > 0 ? '，' + n + ' 則新通知' : ''));
+    badge.textContent = value;
+    button.setAttribute('aria-label', label);
+    queueFree();
   }
   // 疊上來的東西（資料夾、搜尋、App 資料庫、編輯橫條）是用 style 打開的：只看主畫面最外層那幾層的 style 變化
-  function watch() {
-    var root = hroot(), hm = document.getElementById('hmroot');
-    if (!root || !window.MutationObserver) { setTimeout(watch, 1500); return; }
-    if (plObs) plObs.disconnect();
+  function watch(root) {
+    unwatch();
+    if (!window.MutationObserver) return;
+    if (!root) {
+      // 在 React 送出第一個畫面前不強制排版。只等根節點出現，不反覆建立計時器。
+      plObs = new MutationObserver(function () { if (hroot()) queueFree(); });
+      plObs.observe(document.body, { childList: true, subtree: true });
+      return;
+    }
+    var hm = document.getElementById('hmroot');
     plObs = new MutationObserver(queueFree);
     plObs.observe(root, { childList: true, attributes: true, attributeFilter: ['style', 'class'] });
     for (var i = 0; i < root.children.length; i++) plObs.observe(root.children[i], { attributes: true, attributeFilter: ['style', 'class'] });
     for (var j = 0; j < hm.children.length; j++) plObs.observe(hm.children[j], { attributes: true, attributeFilter: ['style'] });
-    plIsl = null; watchIsland();
     plSeen = root;
-    queueFree();
   }
   // 靈動島出現、收起：膠囊讓位（外殼的靈動島可能比主畫面晚建好，所以每次檢查時補掛）
   var plIsl = null;
@@ -224,17 +249,26 @@
     } catch (e) { /* 外殼不同來源就不管 */ }
   }
   function queueFree() {
-    if (plRaf || !pl) return;
+    if (paused || plRaf || !pl) return;
     plRaf = requestAnimationFrame(function () {
       plRaf = 0;
-      if (!pl) return;
-      if (hroot() && hroot() !== plSeen) watch(); else watchIsland();
+      if (paused || !pl) return;
+      var root = hroot();
+      if (!plObs || root !== plSeen) watch(root);
+      if (!root || !notifyApi()) { if (!pl.hidden) pl.hidden = true; return; }
+      watchIsland();
       var slot = slots();
+      if (!slot) {
+        // 自訂狀態列沒有空位，膠囊隱藏時仍須能從安全區下拉。
+        zoneHeight = (parseFloat(getComputedStyle(pl).top) || 8) + 44;
+        if (!pl.hidden) pl.hidden = true;
+        return;
+      }
       pl.classList.toggle('left', slot === 'l');
-      var off = document.hidden || document.documentElement.matches('.wos-parked,.wos-covered') || !notifyApi() || !slot;
-      if (off) { pl.hidden = true; return; }
-      pl.hidden = false;
+      if (pl.hidden) pl.hidden = false;
       var r = pl.getBoundingClientRect(), ib = islandBox();
+      // 膠囊頂端已含安全區與 8px 間距，沿用此次量測，點按桌面不再插入探針。
+      zoneHeight = r.top + 44;
       // 靈動島出現時蓋住膠囊：左邊空著就移到左邊，不然先收起來（從靈動島往下滑一樣打開通知中心）
       if (ib && ib.b > r.top && ib.l < r.right && ib.r > r.left) {
         if (slot !== 'c' || !leftFree()) { pl.hidden = true; return; }
@@ -242,19 +276,40 @@
         r = { left: pl.offsetLeft, right: pl.offsetLeft + pl.offsetWidth, top: pl.offsetTop, width: pl.offsetWidth, height: pl.offsetHeight };   // 自己也有移動動畫，看停下來的位置
         if (ib.l < r.right + 4) { pl.hidden = true; return; }
       }
-      pl.hidden = !homeFree(r.left + r.width / 2, r.top + r.height / 2);
+      if (!homeFree(r.left + r.width / 2, r.top + r.height / 2)) pl.hidden = true;
     });
   }
   // 從主畫面頂端往下拉
   var pulling = null, pulled = false;
-  function zoneH() { var p = document.createElement('div'), v; p.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden'; document.body.appendChild(p); v = p.getBoundingClientRect().height || 0; p.remove(); return v + 52; }
+
+  // 不在整張桌面攔截捲動。從頂端起手才追蹤這一根手指，方向確定才阻止預設捲動。
+  function trackPull(add) {
+    var fn = add ? 'addEventListener' : 'removeEventListener';
+    document[fn]('pointermove', pullMove, { capture: true, passive: false });
+    document[fn]('touchmove', holdScroll, { capture: true, passive: false });
+    document[fn]('pointerup', pullEnd, true);
+    document[fn]('pointercancel', pullEnd, true);
+    document[fn]('lostpointercapture', lostPull, true);
+    window[fn]('blur', abortPull);
+    window[fn]('resize', abortPull);
+  }
+  function holdScroll(e) {
+    if (pulling && pulling.on && e.cancelable) e.preventDefault();
+  }
+  function lostPull(e) {
+    if (pulling && e.pointerId === pulling.id && e.target === pulling.handle) abortPull();
+  }
+  function abortPull() { if (pulling) pullEnd({ pointerId: pulling.id, type: 'pointercancel' }); }
   function pullDown(e) {
-    if (pulling || (e.pointerType === 'mouse' && e.button !== 0) || !notifyApi() || document.documentElement.matches('.wos-parked,.wos-covered')) return;
+    if (pulling) { if (pulling.id !== e.pointerId) abortPull(); return; }
+    if (paused || !e.isPrimary || e.button !== 0 || !notifyApi() || document.documentElement.matches('.wos-parked,.wos-covered')) return;
     var onPill = pl && !pl.hidden && pl.contains(e.target);
-    if (!onPill && (e.clientY > zoneH() || !homeFree(e.clientX, e.clientY, e.target))) return;
+    if (!onPill && (e.clientY > zoneHeight || !homeFree(e.clientX, e.clientY, e.target))) return;
     var vb = onPill && e.target.closest ? e.target.closest('[data-v]') : null;
     pulling = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false, v: vb ? vb.getAttribute('data-v') : (e.clientX > window.innerWidth * 0.6 ? 'c' : 'n'), t: 0, ly: e.clientY, vy: 0 };
     pulled = false;
+    pulling.handle = e.target;
+    trackPull(true);
   }
   function pullMove(e) {
     var P = pulling;
@@ -263,38 +318,58 @@
     if (!P.on) {
       if (dy > 10 && dy > Math.abs(dx) * 1.2) {
         var N = notifyApi();
-        if (!N || !N.drag('start', 0, P.v)) { pulling = null; return; }
+        if (!N || !N.drag('start', 0, P.v)) { abortPull(); return; }
         P.on = true; pulled = true;
-      } else if (Math.abs(dx) > 12 || dy < -10) { pulling = null; return; }
+      } else if (Math.abs(dx) > 12 || dy < -10) { abortPull(); return; }
       else return;
     }
     if (e.cancelable) e.preventDefault();
-    if (P.t) P.vy = P.vy * 0.3 + 0.7 * ((e.clientY - P.ly) / Math.max(1, now - P.t));
-    P.t = now; P.ly = e.clientY;
-    notifyApi() && notifyApi().drag('move', dy, P.v);
+    var dt = now - P.t;
+    if (P.t) {
+      var delta = e.clientY - P.ly;
+      var reverse = Math.abs(delta) > 4 && P.vy * delta < 0;
+      P.vy = (dt < 120 && !reverse ? P.vy * 0.3 : 0) + 0.7 * delta / Math.max(5, dt);
+    }
+    P.t = now; P.ly = e.clientY; P.dy = dy;
+    // Let the motion engine observe a synchronous pose. Collapse only the
+    // physical pointer samples, not programmatic calls to the sheet.
+    if (!P.frame) P.frame = requestAnimationFrame(function () {
+      P.frame = 0;
+      var N = notifyApi();
+      if (N && pulling === P) N.drag('move', P.dy, P.v);
+    });
   }
   function pullEnd(e) {
     var P = pulling;
     if (!P || e.pointerId !== P.id) return;
     pulling = null;
+    trackPull(false);
     if (!P.on) return;
-    var N = notifyApi();
-    if (N) N.drag(e.type === 'pointercancel' ? 'cancel' : 'end', e.clientY - P.y, P.v, Date.now() - P.t < 120 ? P.vy : 0);
+    var N = notifyApi(), release = e.type === 'pointerup';
+    if (P.frame) {
+      cancelAnimationFrame(P.frame);
+      if (N && release) N.drag('move', P.dy, P.v);
+    }
+    var speed = 0;
+    if (release && Date.now() - P.t < 120) {
+      if (P.vy < 0 && e.clientY <= P.ly + 4) speed = P.vy;
+      else if (P.vy > 0 && e.clientY - P.y > 44 && e.clientY >= P.ly - 4) speed = P.vy;
+    }
+    if (N) N.drag(release ? 'end' : 'cancel', release ? e.clientY - P.y : 0, P.v, speed);
     setTimeout(function () { pulled = false; }, 0);
   }
   function mount() {
+    if (mounted) return;
+    mounted = true;
     style(document);
     try { if (window.top !== window && !document.getElementById('ync-css')) { var pc = document.createElement('style'); pc.id = 'ync-css'; pc.textContent = PCSS; (document.head || document.documentElement).appendChild(pc); } } catch (e) { /* 略過 */ }
     if (window.top !== window) {
       document.addEventListener('pointerdown', pullDown, true);
-      document.addEventListener('pointermove', pullMove, { capture: true, passive: false });
-      document.addEventListener('pointerup', pullEnd, true);
-      document.addEventListener('pointercancel', pullEnd, true);
-      // 主畫面外層（iPad 兩側的空白）沒有 touch-action:none：從頂端往下拉時別讓瀏覽器拿去捲動，不然手指會被 pointercancel 中斷
-      document.addEventListener('touchmove', function (e) { if (pulling && e.cancelable) e.preventDefault(); }, { capture: true, passive: false });
       document.addEventListener('click', queueFree, true);
       document.addEventListener('keyup', queueFree, true);
       window.addEventListener('resize', queueFree);
+      window.addEventListener('pagehide', function () { leaving = true; sync(); });
+      window.addEventListener('pageshow', function () { if (leaving) { leaving = false; sync(); } });
     }
     if (document.body) sync(); else document.addEventListener('DOMContentLoaded', sync);
     window.addEventListener('storage', function (e) { if (!e.key || /(^|:)warmth\.home\.statusbar$/.test(e.key)) sync(); });

@@ -126,7 +126,7 @@ function setup(){
     shell.set(base,t.file(base));
     assert.equal(await (await foreground(base)).text(),'old body');
   }
-  for(const path of ['index.app.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js']){
+  for(const path of ['index.app.js','yw-device.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js']){
     const base=scope+path;
     const tag=html.split('./'+path+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);

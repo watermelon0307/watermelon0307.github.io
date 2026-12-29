@@ -12,6 +12,45 @@ const valid=(value)=>Number.isFinite(value) && value>=0 && value<=Number.MAX_SAF
 const clean=(name,value)=>valid(value) ? +value.toFixed(name==='CLS'?4:1) : null;
 const revision=s=>typeof s==='string' && /^v[0-9]{3,9}$/.test(s);
 
+// Classify only the exact same-origin main module. Revalidation, duplicate
+// timings, opaque or missing counters cannot prove a cache hit. A worker
+// may fetch upstream even when the document sees a zero transfer size.
+const paths=['network','cache','worker','unknown'];
+const phases=['scripts','lock','read','dependencies','initialize','desktop'];
+export function delivery(entries,controlled=false) {
+  if (entries?.length!==1) return 'unknown';
+  const {workerStart,deliveryType,transferSize,encodedBodySize,responseStatus}=entries[0]||{};
+  if (responseStatus && responseStatus!==200) return 'unknown';
+  if (workerStart>0 || deliveryType==='cache-storage') return 'worker';
+  if (controlled || (deliveryType && deliveryType!=='cache')) return 'unknown';
+  if (!valid(encodedBodySize) || !encodedBodySize || !valid(transferSize)) return 'unknown';
+  if (transferSize===0) return 'cache';
+  return transferSize>=encodedBodySize && transferSize>300?'network':'unknown';
+}
+
+function mainDelivery() {
+  try {
+    const url=new URL('./index.app.js',location.href).href;
+    const scripts=Array.from(document.scripts).filter(s=>s.type==='module' && s.src.split('?')[0]===url);
+    if (scripts.length===1) return delivery(performance.getEntriesByName(scripts[0].src,'resource'),
+      !!navigator.serviceWorker?.controller);
+  } catch { /* Restricted performance APIs. */ }
+  return 'unknown';
+}
+
+function bootData(row,via,parts) {
+  if (!valid(row.home)) return;
+  row.via=paths.includes(via)?via:'unknown';
+  // Each phase and the total are independently rounded to 0.1 ms.
+  if (parts?.length===phases.length && Array.isArray(parts) && parts.every(valid) &&
+      Math.abs(parts.reduce((sum,n)=>sum+n,0)-row.home)<0.4) row.parts=parts.map(n=>clean('home',n));
+}
+
+function percentile(values) {
+  const sorted=values.filter(valid).sort((a,b)=>a-b);
+  return {n:sorted.length,p75:sorted[Math.ceil(.75*sorted.length)-1]??null};
+}
+
 export function collect(rows,current) {
   const versions=[current];
   const other=rows.slice().reverse().find(row=>row.version!==current);
@@ -19,9 +58,13 @@ export function collect(rows,current) {
   return versions.map(version=>{
     const samples=rows.filter(row=>row.version===version);
     const stats={version,visits:samples.length};
-    for (const metric of fields) {
-      const sorted=samples.map(row=>row[metric]).filter(valid).sort((a,b)=>a-b);
-      stats[metric]={n:sorted.length,p75:sorted[Math.ceil(.75*sorted.length)-1]??null};
+    for (const metric of fields) stats[metric]=percentile(samples.map(row=>row[metric]));
+    if (stats.home.n) {
+      const boots=samples.filter(row=>valid(row.home));
+      stats.boot={
+        via:Object.fromEntries(paths.map(v=>[v,percentile(boots.filter(r=>(r.via||'unknown')===v).map(r=>r.home))])),
+        phases:Object.fromEntries(phases.map((name,i)=>[name,percentile(boots.map(r=>r.parts?.[i]))]))
+      };
     }
     return stats;
   });
@@ -39,12 +82,13 @@ function readVisits(key,epoch) {
     if (!revision(row?.version) || typeof row.id!=='string' || !/^[0-9a-f]{32}$/.test(row.id)) continue;
     const out={version:row.version,id:row.id};
     for (const name of fields) out[name]=clean(name,row[name]);
+    bootData(out,row.via,row.parts);
     if (fields.some(k=>out[k]!==null)) result.set(row.id,out);
   }
   return Array.from(result.values());
 }
 
-export function observeVisits(epoch,key,consent,home) {
+export function observeVisits(epoch,key,consent,home,startup) {
   const version=document.querySelector('meta[name="yw-build"]')?.content?.match(/^\d{4}-\d{2}-\d{2}-(v\d{3,9})(?:-|$)/)?.[1];
   if (!version) throw Error('Missing build number');
   let active=true, current={id:nonce(),version}, restored=false, failed=false;
@@ -93,7 +137,13 @@ export function observeVisits(epoch,key,consent,home) {
   }
   function visits() {
     const rows=readVisits(key,epoch).filter(row=>row.id!==current.id);
-    if (!restored) current.home=clean('home',home());
+    if (!restored && !valid(current.home)) {
+      current.home=clean('home',home());
+      if (valid(current.home)) {
+        const details=startup?.(current.home);
+        bootData(current,mainDelivery(),details && phases.map(k=>details[k]));
+      }
+    }
     if (fields.some(k=>valid(current[k]))) rows.push({...current});
     return rows.slice(-30);
   }

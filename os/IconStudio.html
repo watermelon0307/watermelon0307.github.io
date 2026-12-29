@@ -9,8 +9,10 @@
 <script src="bridge.js" data-page="IconStudio"></script>
 <script>/* 嵌在介面工作室的「圖示」分頁裡（Studio.dc.html#icons → IconStudio.html?embed=1）：外框交給工作室，這裡只留預覽、分頁與內容。直接打開這一頁不受影響 */
 try { if (/[?&]embed=1(&|$)/.test(location.search) && window.parent !== window) document.documentElement.classList.add("is-embed"); } catch (e) {}</script>
-<script src="icons.js"></script><script src="desk.js"></script>
+<script src="icons.js"></script><script src="desk.js"></script><script src="studio-draft.js"></script>
 <style>
+  /* 固定畫布不能讓瀏覽器把整頁捲走，工具內的清單仍使用原生捲動。 */
+  @supports (overflow: clip) { #isroot[data-wos-root] { overflow: clip !important; } }
 @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;800;900&display=swap');
 body { margin: 0; }
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .2s cubic-bezier(.2,.8,.2,1), background .3s, box-shadow .3s, color .3s; }
@@ -385,20 +387,33 @@ html.is-embed .toast { top: 14px; }
 
   // ---------- 草稿：還沒套用的修改先存在 warmth.icons.draft（停手 0.6 秒才存；離開這頁時立刻存），下次打開接回來。
   // 草稿只是編輯中的參數，主畫面真正用的圖示（WarmthIcons.save）要按「套用」才會變；套用或捨棄就把草稿清掉 ----------
-  var DRAFT = 'warmth.icons.draft', draftT = 0, draftNote = false;
-  function writeDraft() { clearTimeout(draftT); draftT = 0; try { if (isDirty()) localStorage.setItem(DRAFT, JSON.stringify({ v: 1, at: Date.now(), cfg: cfg })); else localStorage.removeItem(DRAFT); } catch (e) { /* 存不了就算了 */ } }
+  var draftT = 0, draftNote = false, draftLast = saved;
+  var draft = window.WarmthStudioDraft?.('warmth.icons.draft',
+    d => d?.v === 1 && d.cfg && typeof d.cfg === 'object' && !Array.isArray(d.cfg), toast);
+  function writeDraft() {
+    clearTimeout(draftT); draftT = 0;
+    var value = JSON.stringify(cfg);
+    if (draftLast === value && !draft?.failed()) return;
+    if (!draft) { toast('尚未載入草稿儲存工具，請先保留這個視窗'); return; }
+    if (draft.write(value === saved ? null : { v: 1, at: Date.now(), cfg: cfg })) draftLast = value;
+  }
   function saveDraft() { clearTimeout(draftT); draftT = setTimeout(writeDraft, 600); }
-  function dropDraft() { clearTimeout(draftT); draftT = 0; draftNote = false; try { localStorage.removeItem(DRAFT); } catch (e) { /* 略過 */ } }
+  function flushDraft() { if (draftT || draft?.failed()) writeDraft(); }
+  function dropDraft() {
+    clearTimeout(draftT); draftT = 0; draftNote = false; draftLast = saved;
+    draft?.write(null);
+  }
+  window.__wosKeep = () => (!draft || ((draftT || draft.failed()) && draft.current())) && isDirty();
   function noteHtml() {
     return draftNote ? '<div class="draftnote" role="status"><span>已接回上次沒套用的修改</span><button class="dn-drop" id="dnDrop" type="button">捨棄</button>' +
       '<button class="dn-x" id="dnX" type="button" aria-label="關閉提示"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' : '';
   }
   function restoreDraft() {
-    var d = null; try { d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) { d = null; }
-    if (!d || d.v !== 1 || !d.cfg || typeof d.cfg !== 'object') return;
+    var d = draft?.read();
+    if (!d) return;
     var c = I.clean(d.cfg);
-    if (JSON.stringify(c) === saved) { dropDraft(); return; }
-    cfg = c; draftNote = true;
+    if (JSON.stringify(c) === saved) return;
+    cfg = c; draftLast = JSON.stringify(c); draftNote = true;
   }
   function discardDraft() { cfg = I.clean(JSON.parse(saved)); hist = []; dropDraft(); render(); toast('已捨棄沒套用的修改'); }
 
@@ -406,6 +421,7 @@ html.is-embed .toast { top: 14px; }
   function isDirty() { return JSON.stringify(cfg) !== saved; }
   function doUndo() { if (!hist.length) { toast('沒有可以復原的步驟'); return false; } cfg = I.clean(JSON.parse(hist.pop())); render(); return true; }
   function doApply() {
+    if (draft && !draft.current()) { toast('帳號已變更，請重新開啟圖示工坊'); return false; }
     if (!I.save(cfg)) { toast('裝置空間不足，沒有存到'); return false; }
     saved = JSON.stringify(cfg); var hadNote = draftNote; dropDraft(); if (hadNote) renderBody(); toast('已套用到主畫面'); notify(); return true;
   }
@@ -415,7 +431,7 @@ html.is-embed .toast { top: 14px; }
     if (sig === lastSig) return; lastSig = sig;
     try { window.parent.postMessage({ wosTool: 'icons', dirty: d, undo: hist.length }, location.origin); } catch (e) {}
   }
-  window.WarmthTool = { id: 'icons', apply: doApply, undo: doUndo, state: function () { return { dirty: isDirty(), undo: hist.length }; } };
+  window.WarmthTool = { id: 'icons', apply: doApply, undo: doUndo, flushDraft, state: function () { return { dirty: isDirty(), undo: hist.length }; } };
   if (EMBED) ['click', 'input', 'change'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(notify, 0); }, true); });
   // 整頁本身不捲動（overflow: hidden）；被瀏覽器捲走（例如把輸入框帶進視野）就釘回原位
   $('#isroot').addEventListener('scroll', function () { if (this.scrollTop || this.scrollLeft) { this.scrollTop = 0; this.scrollLeft = 0; } });
@@ -586,12 +602,15 @@ html.is-embed .toast { top: 14px; }
     if (f.size > 15 * 1024 * 1024) { toast('圖片太大了（上限 15MB）'); return; }
     I.fileToDataURL(f).then(function (src) { return I.loadImage(src).then(function (img) { ed.src = src; ed.img = img; ed.zoom = 1; ed.x = 0; ed.y = 0; ed.seeds = []; ed.mode = 'image'; renderSheet(); refreshOut(); }); }).catch(function (err) { toast(err.message || '讀不到這張圖片'); });
   });
-  window.addEventListener('beforeunload', function (e) { if (draftT) writeDraft(); if (JSON.stringify(cfg) !== saved && !EMBED) { e.preventDefault(); e.returnValue = ''; } });
-  window.addEventListener('pagehide', function () { if (draftT) writeDraft(); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden && draftT) writeDraft(); });
+  window.addEventListener('beforeunload', function (e) {
+    flushDraft();
+    if (isDirty() && !EMBED) { e.preventDefault(); e.returnValue = ''; }
+  });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) flushDraft(); });
 
   // ---------- 開始 ----------
   restoreDraft();
+  draft?.watch(isDirty, flushDraft);
   render();
   I.images.all().then(function (m) { imgs = m || {}; render(); });
   I.onChange(function () { var fresh = I.load(); if (JSON.stringify(cfg) === saved) { cfg = fresh; saved = JSON.stringify(cfg); } I.images.all().then(function (m) { imgs = m || {}; render(); }); });

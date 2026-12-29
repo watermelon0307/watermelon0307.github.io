@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1952-motion" />
+    <meta name="yw-build" content="2026-12-29-v1984-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -709,7 +709,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=ca443f9ec44e4056ddbf";
+      entry.href = "./index.app.js?v=e3a7e27d5e971cfc7f49";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -930,12 +930,43 @@
   root.YWPreferences = Object.freeze({recover,read,save,low,setLow,chat,island,desktopNames,notifications,quiet,migrateMessages,proactive,online});
 })(window);
 </script>
-<script src="./yw-composer.js"></script>
-<script src="./os/character-theme.js"></script>
-<link rel="stylesheet" href="./os/character-theme.css">
-<script defer src="./os/moments-stories.js"></script>
-<script defer src="./os/favorites.js"></script>
-<script defer src="./os/moments-feed.js"></script>
+    <script>
+    // Keep the speculative scanner out of the desktop while the entry
+    // script decides whether to show the guide or sign-in. Parser insertion
+    // preserves the original module/defer order and DOMContentLoaded barrier.
+    // The adjacent templates contain build-time tags only. No user values,
+    // request parameters, text nodes or inline handlers are replayed.
+    const installWarmthTags = () => {
+      const t = document.currentScript.previousElementSibling;
+      if (document.readyState !== "loading" || !t?.matches("template[data-wos-launch]")) return;
+      const markup = [];
+      for (const node of t.content.children) {
+        const tag = node.localName;
+        const file = node.getAttribute(tag === "link" ? "href" : "src");
+        const allowed = tag === "meta"
+          ? /^yw-[a-z]+-styles$/.test(node.name) && node.content === "lazy"
+          : (tag === "script" || tag === "link" && node.rel === "stylesheet") &&
+            /^\.\/(?:[\w-]+\/)*[\w.-]+\.(?:m?js|css)(?:\?v=[\w.-]+)?$/.test(file);
+        if (!allowed || node.textContent || node.getAttributeNames().some(key =>
+          !/^(?:src|href|defer|type|rel|crossorigin|data-native-adapter|name|content)$/.test(key))) {
+          console.warn("Skipped an unexpected desktop resource tag");
+          continue;
+        }
+        markup.push(node.outerHTML);
+      }
+      t.remove();
+      document.write(markup.join(""));
+    };
+    </script>
+    <template data-wos-launch>
+    <!-- Keep the original first two scripts ahead of the other deferred scripts. -->
+    <script src="./yw-len.js" defer></script>
+    <script src="./yw-hans.js" defer></script>
+<script defer src="./yw-composer.js"></script>
+<script defer src="./os/character-theme.js"></script>
+
+    </template>
+    <script>installWarmthTags()</script>
 <script data-yw-compat="ios">/* 舊 iPhone／iPad 相容（iOS 16.3 以前的 Safari 不認得正規表示式的「後顧」(?<=…)／(?<!…)）。
    只在不支援的瀏覽器上生效：建立 RegExp 失敗時，拿掉後顧那一段再試一次（比對會稍微寬鬆，但不會整頁黑掉）。
    這段只能用舊語法寫；由 tools/compat/ios-compat.mjs 放進 index.html 的 <head> 最前面。 */
@@ -1147,9 +1178,18 @@
       .yw-banner-actions button { padding: 4px 12px; font-size: 14px; font-weight: 600; background: rgba(255,255,255,.85); }
       .yw-banner button:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
     </style>
-    <script src="./yw-cohab-core.js"></script>
-    <script src="./yw-cohab-api.js"></script>
-    <script src="./yw-music-api.js"></script><script src="./os/chat-search.js"></script><script src="./os/language-prefs.js"></script><script src="./yw-nl.js"></script><script>window.ywNL || (window.ywNL = { MARK: /\[\[\s*zh[^\]]*\]\]/gi, norm: function(v) {
+    <!-- Keep execution order, let the parser reach #boot while modules download.
+         The three inline fallbacks run after their matching classic scripts. -->
+    <template data-wos-launch>
+    <script defer src="./yw-cohab-core.js"></script>
+    <script defer src="./yw-cohab-api.js"></script>
+    <script defer src="./yw-music-api.js"></script>
+    <script defer src="./os/chat-search.js"></script>
+    <script defer src="./os/language-prefs.js"></script>
+    <script defer src="./yw-nl.js"></script>
+    </template>
+    <script>installWarmthTags()</script>
+    <script type="module">window.ywNL || (window.ywNL = { MARK: /\[\[\s*zh[^\]]*\]\]/gi, norm: function(v) {
   return v;
 }, code: function() {
 }, cut: function(t) {
@@ -1197,18 +1237,50 @@
 }, wdemo: function() {
   return "";
 } });
-</script><script src="./yw-tone.js"></script><script src="./yw-mind.js?v=2dcfb8d421b199611799"></script><script src="./yw-percept.js"></script><script src="./yw-persona.js"></script><script defer src="./yw-memfile.js"></script><script defer src="./yw-chapters.js"></script><script defer src="./yw-clip.js"></script><script defer src="./yw-pay-ask.js"></script><script defer src="./yw-living-soul.js"></script><script defer src="./yw-events.js"></script><script defer src="./yw-todo.js"></script><script defer src="./yw-files.js"></script><script defer src="./yw-stage.js"></script><script defer src="./yw-widgets.js"></script><script defer src="./yw-sdk.js"></script><script defer src="./yw-extensions.js"></script><script src="./yw-angel.js"></script><script src="./yw-taphone.js"></script><script src="./yw-shadow.js"></script><script src="./yw-lock.js"></script><script>window.ywLock || (window.ywLock = { held: function() {
+</script>
+    <template data-wos-launch>
+    <script defer src="./yw-tone.js"></script>
+    <script defer src="./yw-mind.js?v=2dcfb8d421b199611799"></script>
+    <script defer src="./yw-percept.js"></script>
+    <script defer src="./yw-persona.js"></script>
+    <script defer src="./yw-angel.js"></script>
+    <script defer src="./yw-taphone.js"></script>
+    <script defer src="./yw-shadow.js"></script>
+    <script defer src="./yw-lock.js"></script>
+    </template>
+    <script>installWarmthTags()</script>
+    <script type="module">window.ywLock || (window.ywLock = { held: function() {
 }, busy: function() {
 } });
-</script><script>window.ywTone || (window.ywTone = { add: function(l) {
+</script>
+    <script type="module">window.ywTone || (window.ywTone = { add: function(l) {
   return l;
 } });
 </script>
-    <script src="./yw-voice-api.js"></script>
-    <script src="./yw-singlab-api.js"></script>
-    <script src="./yw-cover-api.js"></script>
-    <script src="./yw-relay.js"></script>
+    <template data-wos-launch>
+    <script defer src="./yw-voice-api.js"></script>
+    <script defer src="./yw-singlab-api.js"></script>
+    <script defer src="./yw-cover-api.js"></script>
+    <script defer src="./yw-relay.js"></script>
+    <script defer src="./os/moments-stories.js"></script>
+    <script defer src="./os/favorites.js"></script>
+    <script defer src="./os/moments-feed.js"></script>
+    <script defer src="./yw-memfile.js"></script>
+    <script defer src="./yw-chapters.js"></script>
+    <script defer src="./yw-clip.js"></script>
+    <script defer src="./yw-pay-ask.js"></script>
+    <script defer src="./yw-living-soul.js"></script>
+    <script defer src="./yw-events.js"></script>
+    <script defer src="./yw-todo.js"></script>
+    <script defer src="./yw-files.js"></script>
+    <script defer src="./yw-stage.js"></script>
+    <script defer src="./yw-widgets.js"></script>
+    <script defer src="./yw-sdk.js"></script>
+    <script defer src="./yw-extensions.js"></script>
     
+    <!-- Let the parser discover all the remaining desktop resources in one pass.
+         Keep the styles and lazy-view anchors in cascade order in the head. -->
+    <link rel="stylesheet" href="./os/character-theme.css">
     <link rel="stylesheet" crossorigin href="./index.app.css" />
         <link rel="stylesheet" href="./neon-upgrade.css" />
     <meta name="yw-city-styles" content="lazy" />
@@ -1222,14 +1294,8 @@
       <link rel="stylesheet" href="./yw-visual.css" />
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
-      
-  <style id="wos-perf-legacy">html.wos-on:not(.wos-legacy) #root *,html.wos-on:not(.wos-legacy) #root *::before,html.wos-on:not(.wos-legacy) #root *::after{animation-play-state:paused!important}</style></head>
-  <body>
-    <div id="boot"><div><div class="logo">餘溫</div><div>載入中…</div><noscript><div class="boot-msg">這裡不能執行程式。請用 Chrome、Edge 或 Safari 直接打開這個檔案。</div></noscript></div></div>
-    <div id="root"></div>
-    <!-- 主程式與壓縮角色庫分別快取。index.app.js 放在載入畫面後面。type="module" 等整頁讀完才執行，順序和以前相同（在下面所有 defer 腳本之前）。
-         以前整包內嵌在這個檔案裡（index.html 約 6.3 MB）；拆出去之後跟下面的腳本同時下載，index.html 改了也不用整包重下載。拆法見 tools/app-bundle/split.mjs -->
-    <script type="module" src="./index.app.js?v=ca443f9ec44e4056ddbf"></script>
+    <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
+    <script type="module" src="./index.app.js?v=e3a7e27d5e971cfc7f49"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js" defer></script>
@@ -1247,8 +1313,6 @@
     <script src="./yw-notice.js" defer></script>
     <script src="./yw-gift.js" defer></script><!-- 營運方送的禮物：按「收下」才入帳 -->
     <script src="./yw-chat-sync.js" defer></script><!-- 聊天紀錄存一份到後端（營運後台的聊天監控；告知見 yowen-auth-config.js 的 chatMonitorNotice） -->
-    <script src="./yw-len.js"></script>
-    <script src="./yw-hans.js"></script>
       <script src="./yw-music-account.js" defer></script>
       <script src="./yw-ncm.js" defer></script>
       <script src="./yw-audio.js" defer></script>
@@ -1267,13 +1331,12 @@
       <script src="./yw-music-companion.js" defer></script>
       <script src="./yw-listen-log.js" defer></script>
       <script src="./yw-native-runtime.js" defer></script>
-      <script src="./yw-device.js" defer></script>
+      <script src="./yw-device.js?v=1141f555ad8d50a041fe" data-native-adapter defer></script>
       <script src="./yw-locate.js" defer></script><!-- 自動定位：整個 App 只有這一個開關（天氣、主畫面、感知共用） -->
       <script src="./yw-percept-collect.js" defer></script><!-- 感知：她的生活有動靜才叫醒 TA（os/Percept.html） -->
       <script src="./yw-device-web.js" defer></script>
       <script src="./yw-device-iphone.js" defer></script>
-      <script src="./yw-device-android.js" defer></script>
-      <script src="./yw-device-ios.js" defer></script>
+      <!-- yw-device.js 只在原生 App 載入對應的裝置轉接檔。 -->
       <script src="./yw-phone-tools.js" defer></script>
       <script type="module" src="./theme-studio/bootstrap.mjs"></script>
     <link rel="stylesheet" href="./warmth-os.css" />
@@ -1315,6 +1378,50 @@
     <script src="./os/dream-store.js" defer></script><!-- 夢境：醒來時勾了「讓 TA 隱約記得」的夢，主線聊天裡 TA 會記得片段（note） -->
     <script src="./os/pet.js" defer></script>
     <script src="./os/ost.js" defer></script>
+    </template>
+    <script>installWarmthTags()</script>
+
+  <style id="wos-perf-legacy">html.wos-on:not(.wos-legacy) #root *,html.wos-on:not(.wos-legacy) #root *::before,html.wos-on:not(.wos-legacy) #root *::after{animation-play-state:paused!important}</style></head>
+  <body>
+    <div id="boot"><div><div class="logo">餘溫</div><div>載入中…</div><noscript><div class="boot-msg">這裡不能執行程式。請用 Chrome、Edge 或 Safari 直接打開這個檔案。</div></noscript></div></div>
+    <style>
+      #wos-start-wait { position:fixed; z-index:10063; top:calc(42% + 117px); left:0; right:0; margin:0 auto; box-sizing:border-box; max-width:380px; padding:0 18px; text-align:center; font:400 14px/1.55 -apple-system,system-ui,sans-serif; color:#dae6ff; opacity:1; animation:none; pointer-events:none }
+      html:not(.wos-boot) #wos-start-wait { display:none }
+      @media (max-height:460px) { #wos-start-wait { top:max(8px,env(safe-area-inset-top,0px)); font-size:13px } }
+    </style>
+    <script>
+    (function () {
+      // The module ahead of the auth adapter can take seconds to download.
+      // Only describe loading here. The adapter owns the actual session check.
+      var note;
+      var timer = setTimeout(function () {
+        if (window.YowenID || !document.documentElement.classList.contains("wos-boot")) return;
+        var lang, pending = false;
+        try {
+          lang = localStorage.getItem("warmth.lang");
+          pending = !!localStorage.getItem("yowen_supabase_auth_v1");
+        } catch (_) {}
+        var text = {
+          "zh-Hans": ["正在载入聊天和桌面…", "正在载入登录组件，随后会确认登录状态。"],
+          en: ["Loading chat and desktop…", "Loading sign-in tools. Your session will be checked next."],
+          ja: ["チャットとデスクトップを読み込み中…", "ログイン機能を読み込んだ後に、ログイン状態を確認します。"],
+          ko: ["채팅과 바탕 화면을 불러오는 중…", "로그인 기능을 불러온 후 로그인 상태를 확인할게요."]
+        };
+        note = document.createElement("p");
+        note.id = "wos-start-wait";
+        if (pending) note.className = "yid-wait";
+        note.setAttribute("role", "status");
+        note.textContent = (Object.prototype.hasOwnProperty.call(text, lang) ? text[lang] :
+          ["正在載入聊天和桌面…", "正在載入登入元件，接著會確認登入狀態。"])[pending ? 1 : 0];
+        document.body.appendChild(note);
+      }, 1100);
+      document.addEventListener("DOMContentLoaded", function () {
+        clearTimeout(timer);
+        if (note) note.remove();
+      }, { once: true });
+    })();
+    </script>
+    <div id="root"></div>
       
   </body>
 </html>

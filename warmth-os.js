@@ -158,6 +158,7 @@
 
   let layer = null, splash = null, pill = null;
   let visible = false, booted = false, busy = 0, ignorePop = 0, queued = null, layerTok = 0, backHash = null;
+  let pendingBack = null;
   const wins = [];                      // 視窗堆疊：wins[0] 永遠是主畫面
   const subs = new Set();
   let es = null, esTimer = 0, esRetry = 0;
@@ -302,7 +303,12 @@
   // 以前只有外殼本身沒載到時才有「重新整理」（index.html 開頭），外殼載到了、但主程式或主畫面卡住時會一直停在遮罩
   const STUCK_MS = 15000;
   let stuckT = setTimeout(stuck, STUCK_MS);
+  // The shell follows the auth scripts in document order. A failed script
+  // must not silently switch a cloud installation to local demo mode.
+  const missingAuth = (!window.YOWEN_AUTH_CONFIG && document.querySelector('script[src^="./yowen-auth-config.js"]')) ||
+    (!window.YowenID?.session && document.querySelector('script[src^="./yowen-id.js"]'));
   function startupIssue(){
+    if (missingAuth) return "登入元件沒有載入，已暫停開啟桌面。請檢查連線後重新整理。";
     const el=document.getElementById("boot");
     return el?.dataset.startupFailed==="yes"?el.querySelector(".boot-msg")?.textContent:"";
   }
@@ -1307,6 +1313,7 @@
       reversing=pose;
       try { next(); } finally { reversing=null; }
     };
+    pendingBack?.();
     pendingTab?.controller.abort();
     for (const animation of transitions) {
       try { animation.finish(); } catch { animation.cancel(); }
@@ -1337,7 +1344,7 @@
   }
   const stopAnims = (el) => { try { el.getAnimations && el.getAnimations().forEach((a) => a.cancel()); } catch { /* 略過 */ } };
   function moving(on) { layer && layer.classList.toggle("wos-moving", on); }
-  function begin() { leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
+  function begin(backSwipe = false) { if (!backSwipe) pendingBack?.(); leaveTiles(); busy++; moving(true); if (busy === 1) syncDream(); }
   function end() { busy = Math.max(0, busy - 1); if (!busy) { moving(false); syncDream(); const f = queued; queued = null; if (f) f(); } }
 
   // ---------- 開啟畫面：視窗放大、內容還沒載好之前，先看到這個 App 的圖示和名字（不是空白卡片） ----------
@@ -2840,12 +2847,42 @@
       w.recents.hidden = !on;
       w.recents.querySelector("b").textContent = String(n);
       w.recents.setAttribute("aria-label", "多工切換：最近使用的 " + n + " 個 App");
-      w.homebar?.setAttribute("aria-label", phone ? "回主畫面（點一下或往上滑；長按看最近使用的 App）" : "回主畫面（點一下或往上滑）");
+      w.homebar?.setAttribute("aria-label", phone ? (on ? "上滑回主畫面，左右滑動切換 App，長按或上滑停留看最近使用" : "上滑回主畫面，長按或上滑停留看最近使用") : "回主畫面（點一下或往上滑）");
     }
   }
   const swIds = new WeakMap();
   // 只防止在多工選單誤關當次視窗。這不是裝置鎖，也不繞過閒置回收和帳號切換。
   const swGuarded = new WeakSet();
+  // 橫滑期間固定最近順序，只保存視窗編號。右滑到上一個，連滑可繼續找，反向回到原處。
+  let quickTrail = null;
+  function quickList(w, dx) {
+    const recent = recentWindows().filter(item => item === w ||
+      (item.usedAt > 0 && item.ready && !item.unloaded && !needsRetry(item)));
+    const ids = recent.map(swId), last = quickTrail, front = swId(w);
+    if (ids.length < 2 || ids[0] !== front) return null;
+    if (last && performance.now() < last.until && last.ids[last.index] === front &&
+        ids.length === last.ids.length && ids.every(id => last.ids.includes(id))) return last;
+    return { ids, index: 0, direction: Math.sign(dx) };
+  }
+  function quickChoice(s, dx) {
+    if (!s.list || !dx) return null;
+    const { ids, index, direction } = s.list;
+    const next = (index + direction * Math.sign(dx) + ids.length) % ids.length;
+    return { id: ids[next], index: next };
+  }
+  function quickFinish(s, dx, dy, time) {
+    if (!s.list || !phoneWide() || s.owner !== desktopOwner() ||
+        Math.abs(dx) * 1.5 < Math.abs(dy) || Math.abs(dx) < 26) return;
+    if (Math.abs(dx) < 56 && !(time - s.t < 90 && Math.sign(dx) * s.vx > 0.45)) return;
+    const choice = quickChoice(s, dx), target = byId(choice.id);
+    if (!target?.ready || target.unloaded || needsRetry(target) || !target.usedAt) return;
+    if (!switchTo(choice.id) || topW() !== target) return;
+    quickTrail = { ids: s.list.ids, index: choice.index, direction: s.list.direction, until: performance.now() + 2400 };
+    // 只淡入新內容，控制項的點擊座標保持不動，連滑或點按不必等轉場。
+    if (!s.reduce && target.el.animate) {
+      target.el.animate([{ opacity: 0.84 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(.2,.82,.28,1)" });
+    }
+  }
   function guardRecent(id, on) {
     const w = byId(id);
     if (!w || busy || !visible) return false;
@@ -3117,7 +3154,6 @@
     recents.className = "wos-recents";
     recents.hidden = true;
     recents.innerHTML = '<span aria-hidden="true"><svg viewBox="0 0 20 20"><rect x="6.5" y="3" width="10.5" height="12" rx="2.6"/><path d="M3.5 6.8v7.6A2.6 2.6 0 0 0 6.1 17h7.1"/></svg><b>0</b></span>';
-    recents.addEventListener("click", (e) => recentsTap(w, e));
     w.el.append(crumb, bar, edge, recents);
     w.crumb = crumb;
     w.homebar = bar;
@@ -3126,11 +3162,14 @@
     recentsChanged();
   }
   // 小鍵只佔 Home 條範圍內、橫線右邊的空位（不多蓋 App 的畫面）。保險起見：點在小膠囊外、底下又剛好是 App 的按鈕或輸入框時，照舊交給 App
+  function onRecentPill(chip, x, y) {
+    const pill = chip.firstChild.getBoundingClientRect();
+    return pill.width > 0 && x >= pill.left - 6 && x <= pill.right + 6 && y >= pill.top - 8 && y <= pill.bottom + 8;
+  }
   function recentsTap(w, e) {
     if (busy || w !== topW() || w.recents.dataset.swiped) return;
     if (e.detail > 0 && e.clientX != null) {
-      const pill = w.recents.firstChild.getBoundingClientRect();
-      const onPill = e.clientX >= pill.left - 6 && e.clientX <= pill.right + 6 && e.clientY >= pill.top - 8 && e.clientY <= pill.bottom + 8;
+      const onPill = onRecentPill(w.recents, e.clientX, e.clientY);
       if (!onPill && appTarget(w, e.clientX, e.clientY)) { tapThrough(w, e.clientX, e.clientY); return; }
     }
     openSwitcher("button");
@@ -3712,59 +3751,161 @@
     if (!w.body.style.transform) return;
     return frames(w.body,[{transform:w.body.style.transform},{transform:'none'}],time,ease,{transform:''});
   }
-  function gestures(w, edge, bar) {
-    let g = null;
+  // 外層與 iframe 邊緣共用同一個判定。僅在拖曳期間監聽中斷，手指離開後不持有子頁。
+  function bindBackEdge(edge, allowed, start) {
+    const doc = edge.ownerDocument, view = doc.defaultView;
+    let active = null;
+    const events = ["blur", "resize", "pagehide", "wos:cover", "wos:park"];
+    function watch(add) {
+      const fn = add ? "addEventListener" : "removeEventListener";
+      for (const name of events) view[fn](name, abort);
+      doc[fn]("visibilitychange", abort);
+      doc[fn]("pointerdown", other, true);
+      if (doc !== document) {
+        document[fn]("pointerdown", other, true);
+        window[fn]("pagehide", abort);
+        window[fn]("blur", abort);
+      }
+      window[fn]("wos:shell-visible", abort);
+      document[fn]("yw:owner-leaving", abort);
+    }
+    function finish(event) {
+      const s = active;
+      if (!s) return;
+      active = null;
+      if (pendingBack === abort) pendingBack = null;
+      watch(false);
+      try { edge.releasePointerCapture(s.id); } catch { /* 已釋放 */ }
+      if (!s.target) return;
+      if (s.raf) cancelAnimationFrame(s.raf);
+      const released = event && visible && !doc.hidden && s.owner === desktopOwner() && !switcherOpen();
+      const dx = released ? clamp(event.clientX - s.x0, 0, s.width) : 0;
+      // 少量晃動、停住和明確拉回都不算甩動。
+      const v = released && dx >= 24 && event.clientX >= s.x - 3 && event.timeStamp - s.t < 100 ? s.v : 0;
+      if (released) s.target.move(dx / s.width);
+      s.target.end(dx / s.width, v / s.width);
+    }
+    function abort() { finish(null); }
+    function other() { abort(); }
+    function cancel(e) { if (active && e.pointerId === active.id) abort(); }
     edge.addEventListener("pointerdown", (e) => {
-      if (g || !canGrab(w) || wins.length < 2 || motion?.gestures()===false || e.button>0 || e.isPrimary===false) return;
-      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false, width: Math.max(1, viewportWidth()) };
-      try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
+      if (active || pendingBack || !e.isPrimary || e.button !== 0 || !visible || doc.hidden || (doc !== document && busy) || motion?.gestures()===false ||
+          switcherOpen() || window.WarmthNotify?.isOpen?.() || !allowed()) return;
+      active = { id:e.pointerId, owner:desktopOwner(), x0:e.clientX, y0:e.clientY,
+        x:e.clientX, t:e.timeStamp, v:0, width:Math.max(1, view === window ? viewportWidth() : view.innerWidth) };
+      pendingBack = abort;
+      watch(true);
+      try { edge.setPointerCapture(e.pointerId); } catch { active.noCapture = true; }
     });
     edge.addEventListener("pointermove", (e) => {
-      if (!g || e.pointerId !== g.id) return;
-      const dt = Math.max(8, e.timeStamp - g.t);
-      g.v = g.v * 0.5 + ((e.clientX - g.x) / dt) * 0.5; g.x = e.clientX; g.t = e.timeStamp;
-      const dx = Math.max(0, e.clientX - g.x0);
-      if (!g.on) {
-        if (dx < 6) return;
-        // 畫面裡疊開了一層（聊天裡的朋友圈）：先拉那一層，不是整個 App
-        try { const W2 = w.frame.contentWindow && w.frame.contentWindow.WOS; g.nest = W2 && W2.nestDrag ? W2.nestDrag() : null; } catch { g.nest = null; }
-        g.on = g.nest ? true : dragStart(w);
-        if (!g.on) { g = null; return; }
+      const s = active;
+      if (!s || e.pointerId !== s.id) return;
+      const dx = e.clientX - s.x0;
+      const first = !s.target;
+      if (first) {
+        const dy = Math.abs(e.clientY - s.y0);
+        if (Math.max(Math.abs(dx), dy) < 7) return;
+        if (dx < 0 || dy >= dx || (doc !== document && busy) || !visible || motion?.gestures()===false || !allowed()) return abort();
+        if (dx < dy * 1.25 || dx < 9) return;
+        s.target = start(abort);
+        if (!s.target) return abort();
       }
-      if (g.nest) g.nest.move(dx / g.width); else queueMove(g, dragMove, dx);
+      const dt = Math.max(8, e.timeStamp - s.t);
+      s.v = (dt < 100 ? s.v * 0.5 : 0) + (e.clientX - s.x) / dt * 0.5;
+      s.x = e.clientX;
+      s.t = e.timeStamp;
+      // Hand off an interrupted transition in this event. Otherwise the
+      // new owner can snap to the old origin for one frame before a paint.
+      const progress = clamp(dx / s.width, 0, 1);
+      if (first) s.target.move(progress);
+      else queueMove(s, s.target.move, progress);
     });
-    const up = (e) => {
-      if (!g || e.pointerId !== g.id) return;
-      const s = g; g = null;
-      const dx = e.type === "pointerup" ? Math.max(0, e.clientX - s.x0) : 0;
-      const v = e.type === "pointerup" && e.timeStamp - s.t < 100 ? s.v : 0;
-      if (s.nest) { s.nest.end(dx / s.width, v / s.width); return; }
-      if (s.on) { finishMove(s, dragMove); dragEnd(dx, v); }
-    };
-    edge.addEventListener("pointerup", up);
-    edge.addEventListener("pointercancel", up);
-    edge.addEventListener("lostpointercapture", up);
+    edge.addEventListener("pointerup", (e) => { if (active && e.pointerId === active.id) finish(e); });
+    edge.addEventListener("pointercancel", cancel);
+    edge.addEventListener("lostpointercapture", cancel);
+    edge.addEventListener("pointerleave", (e) => { if (active?.noCapture) cancel(e); });
+    return abort;
+  }
+  function gestures(w, edge, bar) {
+    bindBackEdge(edge, () => canGrab(w) && wins.length > 1, (cancel) => {
+      try {
+        const nested = w.frame.contentWindow?.WOS?.nestDrag?.(cancel);
+        if (nested) return nested;
+      } catch { return null; }
+      if (!dragStart(w)) return null;
+      const width = drag.width;
+      return { move: (p) => dragMove(p * width), end: (p, v) => dragEnd(p * width, v * width) };
+    });
 
+    // 只有輕點能交給 Home 條下方的輸入框或按鈕。手指離開點按範圍後，繞回原點也不再是輕點。
     let h = null;
-    // 手機寬度：按住不動 0.42 秒＝打開多工切換器。手指一往上推（6px）就是原本的回主畫面，往旁邊滑或放開就取消，不影響點一下
-    const stopHold = (s) => { if (!s) return; clearTimeout(s.hold); clearTimeout(s.hint); bar.classList.remove("wos-hold"); };
+    const stopHold = (s) => {
+      clearTimeout(s.hold); clearTimeout(s.hint); s.hold = 0;
+      bar.classList.remove("wos-hold");
+    };
+    const activeBar = () => visible && !document.hidden && canGrab(w) && !switcherOpen();
+    const endPress = () => {
+      const s = h; h = null;
+      stopHold(s);
+      if (s.axis === "x") {
+        if (s.raf) cancelAnimationFrame(s.raf);
+        delete bar.dataset.quick;
+        bar.firstElementChild.style.transform = "";
+      }
+      window.removeEventListener("blur", abortPress);
+      window.removeEventListener("resize", abortPress);
+      window.removeEventListener("pagehide", abortPress);
+      document.removeEventListener("visibilitychange", abortPress);
+      document.removeEventListener("pointerdown", otherPointer, true);
+      try { bar.releasePointerCapture(s.id); } catch { /* 已釋放 */ }
+      return s;
+    };
+    const abortPress = () => {
+      if (!h) return;
+      const s = endPress();
+      if (s.on) { finishMove(s, liftMove); liftEnd(0, 0); }
+    };
+    const otherPointer = (e) => { if (h && e.pointerId !== h.id) abortPress(); };
+    // 手指上推到一定高度後才開始等。持續滑動會重新計時，拉回條旁就取消。
+    const pauseLift = (s, x, dy) => {
+      if (!s.phone) return;
+      if (s.hold && dy >= 62 && Math.abs(dy - s.anchorY) < 9 && Math.abs(x - s.anchorX) < 9) return;
+      clearTimeout(s.hold); s.hold = 0;
+      if (dy < 62 || Math.abs(x - s.x0) > dy) return;
+      s.anchorX = x; s.anchorY = dy;
+      s.hold = setTimeout(() => {
+        if (h !== s || !s.on || lift?.w !== w || busy !== 1 || queued || !visible || document.hidden ||
+            w !== topW() || !phoneWide() || s.owner !== desktopOwner()) return;
+        endPress();
+        if (s.raf) cancelAnimationFrame(s.raf);
+        const { home0 } = lift;
+        lift = null;
+        try { resetWin(w); hideWin(home0); } finally { end(); }
+        if (!activeBar()) return;
+        openSwitcher("hold");
+      }, 310);
+    };
     bar.addEventListener("pointerdown", (e) => {
-      if (e.pointerType !== "mouse") e.preventDefault();   // 觸控：Home 條不要搶走焦點（點穿下去的輸入框才叫得出鍵盤）
-      if (h || !canGrab(w) || e.button>0 || e.isPrimary===false) return;
-      h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
-      try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
-      if (phoneWide() && (e.pointerType !== "mouse" || e.button === 0)) {
-        const s = h;
+      if (h || e.button !== 0 || !e.isPrimary || !activeBar()) return;
+      if (e.pointerType !== "mouse") e.preventDefault();
+      const s = h = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, axis: "", owner: desktopOwner() };
+      try { bar.setPointerCapture(e.pointerId); } catch { /* 不支援時仍可在條上操作 */ }
+      window.addEventListener("blur", abortPress);
+      window.addEventListener("resize", abortPress);
+      window.addEventListener("pagehide", abortPress);
+      document.addEventListener("visibilitychange", abortPress);
+      document.addEventListener("pointerdown", otherPointer, true);
+      s.phone = phoneWide();
+      if (s.phone) {
         s.hint = setTimeout(() => {
-          if (h !== s || s.on) return;
+          if (h !== s || s.axis || !activeBar()) return;
           bar.classList.add("wos-hold");
           if (mayWarmSwitcher()) loadSwitcher();
         }, 140);
         s.hold = setTimeout(() => {
-          if (h !== s || s.on || busy) return;
-          h = null;
-          stopHold(s);
-          try { bar.releasePointerCapture(s.id); } catch { /* 略過 */ }
+          if (h !== s || s.axis) return;
+          endPress();
+          if (!activeBar()) return;
           try { navigator.vibrate?.(8); } catch { /* 不支援震動 */ }
           openSwitcher("hold");
         }, HOLD_MS);
@@ -3772,44 +3913,101 @@
     });
     bar.addEventListener("pointermove", (e) => {
       if (!h || e.pointerId !== h.id) return;
+      const dx = Math.abs(e.clientX - h.x0), dy = h.y0 - e.clientY;
+      if (!h.axis) {
+        if (dy < 6 && Math.hypot(dx, dy) < 10) return;
+        if (!activeBar()) { abortPress(); return; }
+        stopHold(h);
+        h.axis = dx > Math.abs(dy) ? "x" : dy > 0 ? "up" : "down";
+      }
+      if (motion?.gestures()===false) return;
+      if (h.axis === "x" && h.vx === undefined) {
+        h.x = h.x0; h.vx = 0; h.reduce = reduced();
+        if (phoneWide()) h.list = quickList(w, e.clientX - h.x0);
+      }
+      if (h.axis === "x") {
+        const s = h, offset = e.clientX - s.x0;
+        if (!s.list) return;
+        s.vx = s.vx * 0.45 + 0.55 * (e.clientX - s.x) / Math.max(8, e.timeStamp - s.t);
+        s.t = e.timeStamp; s.x = e.clientX;
+        queueMove(s, distance => {
+          const sign = Math.abs(distance) < 12 ? 0 : Math.sign(distance);
+          if (s.preview !== sign) {
+            s.preview = sign;
+            const other = sign && byId(quickChoice(s, distance).id);
+            if (other) bar.dataset.quick = nameOf(other.page);
+            else delete bar.dataset.quick;
+          }
+          if (!s.reduce) bar.firstElementChild.style.transform = "translate3d(" + (38 * Math.tanh(distance / 87)).toFixed(1) + "px,0,0)";
+        }, offset);
+        return;
+      }
+      if (h.axis !== "up") return;
       const dt = Math.max(8, e.timeStamp - h.t);
       h.v = h.v * 0.5 + ((h.y - e.clientY) / dt) * 0.5; h.y = e.clientY; h.t = e.timeStamp;
-      const dy = Math.max(0, h.y0 - e.clientY);
-      if (h.hold && (dy >= 6 || Math.abs(e.clientX - h.x0) > 10)) { stopHold(h); h.hold = 0; }
-      if (motion?.gestures()===false) return;
-      if (!h.on) { if (dy < 6) return; h.on = liftStart(w); if (!h.on) { h = null; return; } }
-      queueMove(h, liftMove, dy);
+      if (!h.on) { h.on = liftStart(w); if (!h.on) { abortPress(); return; } }
+      pauseLift(h, e.clientX, dy);
+      queueMove(h, liftMove, Math.max(0, dy));
     });
     bar.addEventListener("pointerup", (e) => {
       if (!h || e.pointerId !== h.id) return;
-      const s = h; h = null;
-      stopHold(s);
-      if (motion?.gestures()===false && !s.on && s.y0-e.clientY>70) { home(); return; }
-      if (s.on) { finishMove(s, liftMove); liftEnd(Math.max(0, s.y0 - e.clientY), e.timeStamp - s.t < 100 ? s.v : 0); return; }
-      // 手指點一下（沒往上推）：Home 條蓋在畫面最底下，常常剛好壓在輸入框、送出鍵上——
-      // 以前點一下就回主畫面，在聊天點輸入框準備打字會整個退回桌面。現在觸控的點一下交給底下的東西，往上推才回主畫面；滑鼠點照舊
+      const s = endPress(), dy = s.y0 - e.clientY;
+      if (s.on) {
+        finishMove(s, liftMove);
+        const live = visible && !document.hidden && w === topW() && s.owner === desktopOwner();
+        liftEnd(live ? Math.max(0, dy) : 0, live && e.timeStamp - s.t < 100 ? s.v : 0);
+        return;
+      }
+      if (motion?.gestures()===false && s.axis === "up" && dy > 70 && activeBar()) { home(); return; }
+      if (s.axis === "x" && e.button === 0 && activeBar()) quickFinish(s, e.clientX - s.x0, dy, e.timeStamp);
+      if (s.axis || e.button !== 0 || Math.hypot(e.clientX - s.x0, dy) >= 10 || !activeBar()) return;
       if (e.pointerType === "mouse") home(); else tapThrough(w, e.clientX, e.clientY);
     });
-    const cancelLift = (e) => {
-      if (!h || e.pointerId !== h.id) return;
-      const s = h; h = null;
-      stopHold(s);
-      if (s.on) { finishMove(s, liftMove); liftEnd(0, 0); }
-    };
+    const cancelLift = (e) => { if (e.pointerId === h?.id) abortPress(); };
     bar.addEventListener("pointercancel", cancelLift);
     bar.addEventListener("lostpointercapture", cancelLift);
     // 多工小鍵就在 Home 條旁邊：從它身上往上推，一樣是回主畫面（不會因為手指偏了一點就沒反應）；推過之後那一下不算點擊
     const chip = w.recents;
     let c = null;
     if (chip) {
+      // Chromium 在視窗剛換過來時偶爾只給 touch/pointer 事件，不給 click。
+      // 先讓原生 click 處理；僅對確實點在小膠囊上的輕點補開，不代點下面的 App。
+      let pending = 0, handled = false;
+      const cancelPending = () => {
+        if (!pending) return;
+        clearTimeout(pending); pending = 0;
+        window.removeEventListener("blur", cancelPending);
+        window.removeEventListener("resize", cancelPending);
+        document.removeEventListener("visibilitychange", cancelPending);
+        document.removeEventListener("pointerdown", cancelPending, true);
+      };
+      const afterTap = (x, y, owner) => {
+        pending = setTimeout(() => {
+          cancelPending();
+          if (!activeBar() || chip.hidden || owner !== desktopOwner() || !onRecentPill(chip, x, y)) return;
+          handled = true;
+          openSwitcher("button");
+        }, 84);
+        window.addEventListener("blur", cancelPending);
+        window.addEventListener("resize", cancelPending);
+        document.addEventListener("visibilitychange", cancelPending);
+        document.addEventListener("pointerdown", cancelPending, true);
+      };
+      chip.addEventListener("click", (e) => {
+        cancelPending();
+        if (!handled || !e.detail) recentsTap(w, e);
+      });
       chip.addEventListener("pointerdown", (e) => {
+        handled = false;
         if (c?.on) return;
         c = null;   // 上一次沒收到放開（手指滑出去）也不卡住
-        if (!canGrab(w) || e.pointerType === "mouse" || motion?.gestures()===false) return;
-        c = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
+        if (!activeBar() || motion?.gestures()===false || e.pointerType === "mouse") return;
+        if (!e.isPrimary || e.button !== 0) { handled = true; return; }
+        c = { owner: desktopOwner(), id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false };
       });
       chip.addEventListener("pointermove", (e) => {
         if (!c || e.pointerId !== c.id) return;
+        if (Math.hypot(e.clientX - c.x0, e.clientY - c.y0) >= 10) handled = true;
         const dt = Math.max(8, e.timeStamp - c.t);
         c.v = c.v * 0.5 + ((c.y - e.clientY) / dt) * 0.5; c.y = e.clientY; c.t = e.timeStamp;
         const dy = Math.max(0, c.y0 - e.clientY);
@@ -3825,7 +4023,12 @@
         if (!c || e.pointerId !== c.id) return;
         if (e.type === "lostpointercapture" && e.target !== chip) return;   // 小鍵裡的圖形交出隱含捕捉，不是手勢結束
         const s = c; c = null;
-        if (!s.on) return;
+        if (!s.on) {
+          if (handled || e.type !== "pointerup" || Math.hypot(e.clientX - s.x0, e.clientY - s.y0) >= 10 ||
+              !activeBar() || s.owner !== desktopOwner()) { handled = true; return; }
+          afterTap(e.clientX, e.clientY, s.owner);
+          return;
+        }
         chip.dataset.swiped = "1";
         setTimeout(() => { delete chip.dataset.swiped; }, 400);
         finishMove(s, liftMove);
@@ -3866,7 +4069,7 @@
     const i = wins.indexOf(w), below = wins[i - 1];
     if (!below || !canGrab(w)) return false;
     const pose=grabOpening(w,below);
-    begin();
+    begin(true);
     wake(below);
     resetWin(w); resetWin(below); showWin(below, true);
     w.el.classList.add("lift");
@@ -3961,7 +4164,7 @@
     const L = lift;
     lift = null;
     if (!L) return;
-    const go = dy > 0 && (dy > 70 || v > .35) && v > -.45;
+    const go = dy > 0 && (dy > 70 || (dy >= 18 && v > .35)) && v > -.45;
     if (go && !queued) { queued=()=>popTo(0,{liftSpeed:v}); end(); return; }
     const run=startSettle(L.w,L.home0);
     const E = motion?.easing(motion.release(v,-dy,300),true) || "cubic-bezier(.2,.8,.25,1)";
@@ -4179,8 +4382,11 @@
     const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? "Social.html" : "";
     return { entry, social, destination };
   }
+  function needsSession() {
+    return window.YowenID?.mode === "supabase" && !window.YowenID.session()?.id;
+  }
   function appReady() {
-    if (document.querySelector(".cy-boot, .ui-boot, .yid-gate") || !document.getElementById("root")?.children.length || !window.EventSource) return false;
+    if (document.querySelector(".cy-boot, .ui-boot, .yid-gate") || !document.getElementById("root")?.children.length || !window.EventSource || needsSession()) return false;
     // The engine can paint before YowenID restores the session or redirects
     // to /intro/. Do not consume a shortcut or open a guest planner
     // in a window that should belong to an account.
@@ -4191,28 +4397,37 @@
     return true;
   }
 
-  // React can replace the loading or login view just after a timer poll.
-  // Watch only while waiting. The timer also covers a late EventSource.
+  // A stable login screen has no polling loop. Authentication, or removal
+  // of the actual gate, wakes the shell even when React makes no changes.
   let bootTimer, bootObserver;
-  function waitForApp(ms) {
-    clearTimeout(bootTimer);
+  function stopWaitingForApp() {
     bootObserver?.disconnect();
+    bootObserver=null;
+    clearTimeout(bootTimer);
+    document.removeEventListener("yowen:authenticated", wakeBoot);
+  }
+  function wakeBoot() {
+    stopWaitingForApp();
+    if (!booted) bootTimer=setTimeout(boot,0);
+  }
+  function waitForApp(ms) {
+    stopWaitingForApp();
+    const gate=document.querySelector(".yid-gate");
+    if (gate || needsSession()) document.addEventListener("yowen:authenticated", wakeBoot);
+    if (gate?.parentNode && window.MutationObserver) {
+      bootObserver=new MutationObserver(()=>{ if (!gate.isConnected) wakeBoot(); });
+      bootObserver.observe(gate.parentNode,{childList:true});
+      return;
+    }
     const root=document.getElementById('root');
     if (root && window.MutationObserver) {
-      bootObserver=new MutationObserver(()=>{
-        if (!appReady()) return;
-        bootObserver.disconnect();
-        clearTimeout(bootTimer);
-        bootTimer=setTimeout(boot,0);
-      });
+      bootObserver=new MutationObserver(()=>{ if (appReady()) wakeBoot(); });
       bootObserver.observe(root,{childList:true,subtree:true});
     }
     bootTimer=setTimeout(boot,ms);
   }
   async function boot() {
-    bootObserver?.disconnect();
-    bootObserver=null;
-    clearTimeout(bootTimer);
+    stopWaitingForApp();
     if (booted) return;
     cover();
     // The engine can finish before this deferred shell is evaluated.
@@ -5213,6 +5428,7 @@
     nav,
     back,
     home,
+    bindBackEdge,
     /** 手機寬度（<640）打開多工切換器（和長按 Home 條相同）；寬螢幕回傳 false */
     switcher: () => openSwitcher("api"),
     /** 工作區清單（和布局對話框、手機多工切換器同一份）：[{ name, saved, apps, ready, missing, wide }] */
@@ -5546,7 +5762,10 @@
         if (!started || waiting || timer || saving() || navigator.onLine === false) return;
         timer = setTimeout(request, Math.max(1200, 30000 - (performance.now() - last)));
       };
-      window.addEventListener("online", resume);
+      window.addEventListener("online", () => {
+        try { navigator.serviceWorker.controller?.postMessage({ type: "yw-online" }); } catch {}
+        resume();
+      });
       window.addEventListener("warmth:fluid", () => {
         if (paused === saving()) return;
         paused = !paused;

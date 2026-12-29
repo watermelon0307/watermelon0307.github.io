@@ -1,0 +1,84 @@
+// Exercise the real worker with a clock and cached public files. The device
+// still claims it is online, but the connection to the origin is down.
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const scope='https://local.invalid/',handlers={},calls=[];
+let now=Date.now(),reply='drop',rejectLate;
+const worker={registration:{scope},location:new URL(scope),navigator:{onLine:true},
+  addEventListener(k,f){handlers[k]=f}};
+const shell=new Map();
+for(const path of ['index.html','os/Home.dc.html','os/Main.dc.html','os/bridge.js']){
+  const mime=path.endsWith('.html')?'text/html':'application/javascript';
+  shell.set(scope+path,()=>new Response(path,{headers:{'content-type':mime,etag:'"etag1"'}}));
+}
+const stores={open:async name=>({match:async k=>name.startsWith('yw-shell-')?shell.get(k)?.():undefined,
+    put:async()=>{},keys:async()=>[],delete:async()=>false}),match:async()=>undefined};
+const fetch=async req=>{
+  calls.push(req.url||req);
+  if(reply==='drop')throw new TypeError('disconnected');
+  if(reply==='late')return new Promise((_,reject)=>{rejectLate=reject;});
+  if(reply==='abort')throw new DOMException('cancelled','AbortError');
+  const r=new Response(null,{status:reply});
+  Object.defineProperty(r,'type',{value:'basic'});
+  return r;
+};
+const ctx=vm.createContext({self:worker,navigator:worker.navigator,caches:stores,Headers,URL,Response,Request,
+  setTimeout,clearTimeout,fetch,AbortController,Date:class extends Date{static now(){return now}}});
+vm.runInContext(readFileSync(new URL('../../sw.js',import.meta.url),'utf8'),ctx);
+const get=async(path,options={})=>{
+  const request=new Request(scope+path,options);
+  if(!path.endsWith('.js'))Object.defineProperty(request,'mode',{value:'navigate'});
+  const tasks=[];let response;
+  handlers.fetch({request,respondWith(v){response=v},waitUntil(p){tasks.push(p)}});
+  const r=await response;
+  await Promise.all(tasks);
+  return r?.text();
+};
+const home='os/Home.dc.html',chat='os/Main.dc.html';
+assert.equal(await get('index.html'),'index.html');
+assert.equal(await get(home),home);
+assert.equal(await get(chat),chat);
+assert.deepEqual(calls,[scope+'index.html'],'cached documents must share a brief connection failure');
+assert.equal(await get('os/bridge.js'),'os/bridge.js');
+assert.equal(calls.length,1,'do not revalidate an already verified shell script on a broken connection');
+assert.equal(await get('index.html?token=hidden'),undefined);
+assert.equal(await get(home,{headers:{authorization:'Bearer fixture'}}),undefined);
+assert.equal(await get('api/chat'),undefined);
+assert.equal(calls.length,1,'private requests are outside this cache');
+await get('uncached.html');
+assert.equal(calls.length,2,'uncached pages still try the network');
+await get(home,{cache:'reload'});
+assert.equal(calls.length,3,'explicit reload bypasses the pause');
+await get(home);
+assert.equal(calls.length,3);
+now+=5100;
+await get(chat);
+assert.equal(calls.length,4,'retry after the short pause even without a connection event');
+handlers.online();
+await get(chat);
+assert.equal(calls.length,5,'reconnect immediately resumes network checks');
+reply=304;
+await get(chat,{cache:'no-cache'});
+await get(home);
+assert.equal(calls.length,7,'successful revalidation resets the pause');
+reply=503;
+await get(chat);
+await get(home);
+assert.equal(calls.length,9,'an HTTP failure is not loss of connectivity');
+reply='drop';
+const cancellation=new AbortController();cancellation.abort();
+await get(home,{signal:cancellation.signal});
+await get(chat);
+assert.equal(calls.length,11,'aborting one navigation must not suppress other documents');
+handlers.online();
+reply='late';
+const pending=get(chat);
+while(!rejectLate)await new Promise(resolve=>setImmediate(resolve));
+handlers.message({source:{type:'window',url:scope+'index.html'},data:{type:'yw-online'}});
+rejectLate(new TypeError('old connection closed'));
+assert.equal(await pending,chat);
+reply=304;
+assert.equal(await get(home),home);
+assert.equal(calls.length,13,'late errors before reconnect must not trip the new connection');
+console.log('✓ public page fallback, explicit reload, reconnect, stale failures and cache isolation');

@@ -1,5 +1,5 @@
 /* 日程小組件（os/agenda-widget.js；由 os/Home.dc.html 載入）
-   主畫面只多三樣東西：WT 多一行「agenda」、版面多一個空的 <div class="wag">、載入這支檔案的一行。
+   Home controls placement. An older cached Home still mounts the script directly.
    內容讀 GET /api/core/widgets 的 agenda（未來七天的計畫、提醒、紀念日、已參加的活動；待辦另有權限，不混進來）。
    授權沿用小組件看板那一套（yw-widgets.js）：每台裝置、每個桌面、使用者自己按過同意才讀得到內容，
    沒同意時這裡只有「允許顯示行程」；同意後隨時能在編輯這個小組件的面板，或 我的 › 桌面與捷徑 › 桌面小組件 的盾牌關掉。
@@ -92,13 +92,13 @@
     });
   }
   function read() {
-    if (!W || !W.live || !seen || !mounts().length) return;
+    if (!active || !W || !W.live || !seen || !mounts().length) return;
     var mine = ++turn;
     W.api(API + '?preview=1').then(function (m) { if (mine === turn && seen) { model = m; err = ''; draw(); } },
       function (e) { if (mine === turn && seen) { model = null; err = (e && e.message) || 'x'; draw(); } });
     clearTimeout(beat); beat = setTimeout(read, 60080 - Date.now() % 60000);   // 看得見時才每分鐘換一次（今天／明天、已經過去的那件）
   }
-  function later() { clearTimeout(t); t = setTimeout(function () { t = 0; if (mounts().length) { css(); boot(); if (model) draw(); else { draw(); read(); } } else { clearTimeout(beat); model = null; } }, 80); }
+  function later() { if (!active) return; clearTimeout(t); t = setTimeout(function () { t = 0; if (mounts().length) { css(); boot(); if (model) draw(); else { draw(); read(); } } else { clearTimeout(beat); model = null; } }, 80); }
   function hide() { turn++; clearTimeout(beat); if (model) model.data = {}; draw(); }   // 離開主畫面：行程文字不留在畫面裡
   var WHY = { board_changed: '小組件剛在別的視窗改過，再按一次。', profile_changed: '帳號已切換，請重新整理。', desk_changed: '桌面剛剛切換了，再按一次。', storage_failed: '這台裝置存不了設定（可能是無痕模式或空間滿了）。', board_capacity: '桌面布局數量到上限了，先到「我的 › 桌面與捷徑 › 桌面小組件」整理。', unsupported_board: '看不懂目前的小組件布局，資料沒有動；請先更新餘溫。' };
   function why(e) { var c = (e && e.data && e.data.error) || (e && e.message); return WHY[c] || '沒有完成，請再試一次。'; }
@@ -134,21 +134,46 @@
     d.addEventListener('close', function () { d.remove(); if (from && from.isConnected) from.focus({ preventScroll: true }); }, { once: true });
     document.body.appendChild(d); d.showModal(); b[1].focus({ preventScroll: true });
   }
-  function boot() {
-    if (started) return; W = window.WOS; if (!W) return; started = true;
-    if (!W.live) return;
-    if (W.onVisibility) W.onVisibility(function (on) { if (seen === on) return; seen = on; if (on) read(); else hide(); });
-    if (W.onOwnerChange) W.onOwnerChange(function () { model = null; err = ''; turn++; draw(); });
-    if (W.listenHost) W.listenHost('warmth:desk-change', function () { model = null; turn++; draw(); read(); });
-    if (W.on) W.on(function (e) { if (e && (e.type === 'core' || e.type === 'refresh' && ['widgets:change', 'core:privacy', 'core:changes', 'life:share', 'todos', 'all', 'characters'].indexOf(e.scope) >= 0)) { clearTimeout(boot.t); boot.t = setTimeout(read, 160); } });
-    window.addEventListener('storage', function (e) { if (!e.key || e.key.indexOf('warmth.local.widget-view.') >= 0) read(); });
+  var disconnect = [];
+  function storageChange(e) {
+    if (!e.key || e.key.indexOf('warmth.local.widget-view.') >= 0) read();
   }
-  document.addEventListener('click', function (e) {
+  function boot() {
+    if (!active || started) return; W = window.WOS; if (!W) return; started = true;
+    if (!W.live) return;
+    function watch(stop) { if (typeof stop === 'function') disconnect.push(stop); }
+    if (W.onVisibility) watch(W.onVisibility(function (on) { if (seen === on) return; seen = on; if (on) read(); else hide(); }));
+    if (W.onOwnerChange) watch(W.onOwnerChange(function () { model = null; err = ''; turn++; draw(); }));
+    if (W.listenHost) watch(W.listenHost('warmth:desk-change', function () { model = null; turn++; draw(); read(); }));
+    if (W.on) watch(W.on(function (e) { if (seen && e && (e.type === 'core' || e.type === 'refresh' && ['widgets:change', 'core:privacy', 'core:changes', 'life:share', 'todos', 'all', 'characters'].indexOf(e.scope) >= 0)) { clearTimeout(boot.t); boot.t = setTimeout(read, 160); } }));
+    window.addEventListener('storage', storageChange);
+  }
+  function action(e) {
     var a = e.target.closest && e.target.closest('[data-ag-ask],[data-ag-sw]'); if (!a) return;
     e.preventDefault(); e.stopPropagation(); boot(); if (!W || !W.live) return;
     if (a.hasAttribute('data-ag-ask') || a.getAttribute('aria-checked') !== 'true') return ask(a);
     run(revoke, function (m) { if (W.toast) W.toast(m); });
-  }, true);
-  try { new MutationObserver(function (L) { if (L.some(function (m) { return m.type === 'attributes' || [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.matches('.wag,[data-ag-cfg]') || n.querySelector('.wag,[data-ag-cfg]')); }) || [].some.call(m.removedNodes, function (n) { return n.nodeType === 1 && (n.matches('.wag') || n.querySelector('.wag')); }); })) later(); }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ag-size'] }); } catch (e) { /* 略過 */ }
-  document.addEventListener('wos:ready', later); later();
+  }
+  var observer, active = false;
+  window.WarmthAgendaWidget = function (on) {
+    if (active === on) return;
+    active = on;
+    if (!on) {
+      if (observer) observer.disconnect();
+      clearTimeout(t); clearTimeout(boot.t); clearTimeout(beat);
+      for (var stop of disconnect.splice(0)) stop();
+      started = false; seen = true;
+      document.removeEventListener('click', action, true);
+      document.removeEventListener('wos:ready', later);
+      window.removeEventListener('storage', storageChange);
+      turn++; model = null; err = '';
+      draw();
+      return;
+    }
+    try { observer = observer || new MutationObserver(function (L) { if (L.some(function (m) { return m.type === 'attributes' || [].some.call(m.addedNodes, function (n) { return n.nodeType === 1 && (n.matches('.wag,[data-ag-cfg]') || n.querySelector('.wag,[data-ag-cfg]')); }) || [].some.call(m.removedNodes, function (n) { return n.nodeType === 1 && (n.matches('.wag') || n.querySelector('.wag')); }); })) later(); }); observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ag-size'] }); } catch (e) { /* 略過 */ }
+    document.addEventListener('click', action, true);
+    document.addEventListener('wos:ready', later);
+    later();
+  };
+  if (!document.currentScript?.hasAttribute('data-wos-src')) window.WarmthAgendaWidget(true);
 })();

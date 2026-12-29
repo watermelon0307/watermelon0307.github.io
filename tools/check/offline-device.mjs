@@ -127,10 +127,14 @@ export async function prepare(page,old){
   return {bottle,sample,files:previousPaths.length};
 }
 
-export async function verify(page,build,auditCache){
+export async function verify(page,build,auditCache,disconnect=false){
   const frame=await home(page);
   const sample=await localWeather(frame);
-  assert.equal(sample.offline,true);
+  // The socket-drop fixture deliberately keeps navigator.onLine true.
+  // Both modes must show offline weather from the saved snapshot and
+  // transfer zero bytes through the end of checkChat().
+  assert.equal(sample.offline,!disconnect);
+  console.log('✓ 裝置離線狀態符合測試情境',disconnect?'連線中斷，瀏覽器仍顯示在線':'瀏覽器離線');
   await loadBottle(frame);
   const check=await auditCache(paths);
   assert.deepEqual(check.absent,[]);

@@ -595,7 +595,10 @@ async function verifyBootRecovery() {
       navigator.onLine,window.bootTestLoads,!!window.YWMomentsFeed?.backgroundEnabled,
       YWVecMemApp.db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content
     ])
-    assert.deepEqual(state,[false,2,true,message])
+    // The socket-drop fixture leaves navigator.onLine true. Both paths
+    // require two worker responses and the same saved message. The outer
+    // check also asserts that the server sent zero bytes while offline.
+    assert.deepEqual(state,[disconnect,2,true,message])
     assert.deepEqual(received,[[200,true],[200,true]])
   }finally{page.off('response',observe)}
   pass('冷啟動缺少朋友圈元件，使用同版快取重讀一次，原訊息保留且沒有網路傳輸')
@@ -659,7 +662,7 @@ async function checkChat(expected) {
       pass('離線重開配樂設定仍維持關閉，可修改播放模式，已下載且未變更的公開資源沒有重新下載');
     }
     if (deviceApps && expected===build) {
-      report.device=await deviceApps.verify(page,build,auditCache);
+      report.device=await deviceApps.verify(page,build,auditCache,disconnect);
       pass('換版後立即斷網，裝置設定可進入捷徑，主畫面能讀取先前的天氣，程式逐一符合新版');
     }
     if (agent && expected===build) {

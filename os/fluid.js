@@ -344,7 +344,7 @@
   if (startupConsent) {
     import('./page-vitals.mjs').then(({observeVisits})=>{
       if (!stopped && consent()===startupConsent)
-        recorder=observeVisits(startupConsent,visitKey,consent,()=>samples.get('home')?.[0]);
+        recorder=observeVisits(startupConsent,visitKey,consent,()=>samples.get('home')?.[0],startup);
     }).catch(()=>{ loadFailed=true; });
     window.addEventListener('pageshow',()=>{if (consent()!==startupConsent) stopVitals();});
   }

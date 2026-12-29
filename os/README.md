@@ -550,4 +550,6 @@ YWLive2D.look(characterId, { props: { glasses: 'off' }, lean: false });         
 - `os/fluid.js` 保存最近 240 筆本機 API 呼叫與 240 筆聊天模型請求。合併讀取只算一次，取消另列。延遲計到取得 Response，串流完成和模型首字分開計。模型依同一分頁的轉接器編號分組，首字 P50 僅使用已開始輸出文字的請求。用量只列模型實際回報的輸入和輸出，失敗也可能有用量。帳務請查交易明細。
 - 只有手動開啟 Web Vitals 才會下載 `os/page-vitals.mjs` 及隨附的 `web-vitals`。從下次啟動起，依身分在本機保留最多 30 次造訪。每次進入背景或還原頁面時更新。關閉會移除兩個 `warmth.local.web-vitals.v1` 系列項目，並停止觀測。設定與紀錄均排除於雲端存檔。
 - P75 按實際樣本數計算，顯示本版與最近使用的另一個版本。首頁就緒是導覽起點到 `wos:home-ready`。LCP、INP 和 CLS 測量最外層網頁，內嵌應用互動另列。瀏覽器不支援或還沒有樣本時顯示「—」。小樣本僅作本機診斷，不代表所有使用者。
+- 桌面就緒時間依主程式 `index.app.js` 的單次資源記錄分組。只有能確認來自瀏覽器 HTTP 快取的群組適用 500 ms 目標。經 Service Worker 的請求可能還需要連網，另列統計。舊資料、重新驗證、缺少數據或無法唯一識別來源時歸入未分類。只有時間、固定的來源代號及啟動階段數值會新增到紀錄。最慢階段按照各階段的 P75 選取，各階段 P75 相加不等於總體 P75。
+- 可用 `node tools/perf-test/entry-source.test.mjs` 檢查分類，再以 `RECORE_ENTRY_SOURCES=1 RECORE_RUNS=1 node tools/perf-test/recore.mjs` 比對同一個瀏覽器環境中第二次開啟的本機伺服器下載次數。
 - 測試可執行 `node tools/perf-test/diagnostics.test.mjs`、`node tools/perf-test/visits.e2e.mjs`、`node tools/perf-test/visit-panel.e2e.mjs`、`node tools/perf-test/fluid.e2e.mjs` 與 `PERF_ONLY=stream node tools/perf-test/perf.mjs`。

@@ -44,6 +44,34 @@ export async function verifySwitcher(page,frame) {
   assert.deepEqual(await state(),{inert:false,parked:false});
   assert.equal(await draft.inputValue(),'未送出的草稿＋');
   assert.equal(await frame.evaluate(()=>WOS.instance().__viewingConv()),'room_1');
+  // Switch directly from the home indicator, without loading the card picker again.
+  const quick=async(dx,name)=>{
+    const r=await page.locator('.wos-win.top .wos-homebar').boundingBox();
+    const x=r.x+r.width/2,y=r.y+r.height/2;
+    if(page.context().browser().browserType().name()==='chromium'){
+      const c=await page.context().newCDPSession(page);
+      try{
+        for(const d of [0,dx/3,dx]){
+          await c.send('Input.dispatchTouchEvent',{type:d?'touchMove':'touchStart',touchPoints:[{x:x+d,y}]});
+        }
+        await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+      }finally{await c.detach();}
+    }else{
+      await page.mouse.move(x,y);
+      await page.mouse.down();
+      await page.mouse.move(x+dx,y,{steps:4});
+      await page.mouse.up();
+    }
+    await settle();
+    assert.equal(await page.evaluate(()=>WarmthOS.current),name,'swipe switches only the foreground app');
+    await ready(name);
+  };
+  await quick(96,'Notes');
+  assert.deepEqual(await state(),{inert:true,parked:true});
+  await quick(-96,'Main');
+  assert.deepEqual(await state(),{inert:false,parked:false});
+  assert.equal(await draft.inputValue(),'未送出的草稿＋');
+  assert.equal(await frame.evaluate(()=>WOS.instance().__viewingConv()),'room_1');
   // A rotation or the system back action may force-close an outgoing dialog.
   // Its animation completing later must not change the replacement's lock.
   await open();

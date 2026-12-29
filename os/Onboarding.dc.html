@@ -11,10 +11,28 @@
 <link rel="modulepreload" href="onboarding/mini.mjs">
 <link rel="modulepreload" href="onboarding/spring.mjs">
 <link rel="modulepreload" href="onboarding/motion.mjs">
-<link rel="preload" as="fetch" href="onboarding/scripts.json" crossorigin>
+<link rel="modulepreload" href="onboarding/icons.mjs">
+<link rel="modulepreload" href="onboarding/sandbox.mjs">
 <link rel="preload" as="image" href="onboarding/sky.webp" fetchpriority="low">
 <link rel="icon" href="data:,">
-<script>
+<script id="lesson-requests">
+  // Hand the actual JSON requests to the app. WebKit may fetch a preload
+  // twice. Never build a request from an arbitrary stored preference.
+  (() => {
+    if (typeof fetch !== 'function') return;
+    const jobs = document.currentScript.jobs = new Map();
+    let lang;
+    try { lang = localStorage.getItem('warmth.lang'); } catch {}
+    const names = ['scripts'];
+    if (['zh-Hant','zh-Hans','ja','en','ko'].includes(lang)) names.push(lang);
+    else if (parent === window) names.push('zh-Hant'); // Frames may inherit the host language.
+    for (const name of names) {
+      const url = new URL('onboarding/' + name + '.json', document.baseURI);
+      const job = fetch(url);
+      job.catch(() => {}); // a fast network refusal can precede app.mjs
+      jobs.set(url.href, job);
+    }
+  })();
   try {
     const tone = localStorage.getItem('warmth.ui.tone') || 'auto';
     const dim = /^(night|deep|graphite|darkroom)$/.test(tone) ||
@@ -27,7 +45,7 @@
 </script>
 <link rel="stylesheet" href="onboarding/style.css">
 <link rel="stylesheet" href="onboarding/mini.css">
-<script type="module" src="onboarding/app.mjs"></script>
+
 </head>
 <body>
 <div class="sky" aria-hidden="true"></div>
@@ -36,6 +54,53 @@
 <div id="guide" role="main" data-wos-root tabindex="-1"></div>
 <dialog id="sheet"></dialog>
 <div id="status" role="status"></div>
+<aside id="lesson-retry" class="center" role="alert" hidden style="position:fixed;inset:0;margin:auto;padding:24px;overflow:auto">
+  <h2>WARMTH</h2>
+  <p>教學還沒載入完成，請檢查連線後再試一次。<br>Still loading. Check your connection or try again.</p>
+  <button class="secondary">重試 · Retry</button>
+  <a href="../intro/">登入 · Sign in</a>
+</aside>
+<script type="module" id="lesson-module" src="onboarding/app.mjs"></script>
+<script>
+  // This path also works if an imported module never evaluates. No automatic
+  // reloads. A late, successful boot replaces the prompt without restarting.
+  (() => {
+    const panel = document.getElementById('lesson-retry');
+    const script = document.getElementById('lesson-module');
+    const root = document.getElementById('guide');
+    function recover() {
+      if (root.firstElementChild) return;
+      panel.hidden = false;
+      window.WOS?.screenReady?.();
+    }
+    let lang;
+    try { lang = localStorage.getItem('warmth.lang'); } catch {}
+    const text = {
+      'zh-Hans': ['教学还未载入，请检查网络后重试。', '重试', '登录'],
+      'zh-Hant': ['教學還沒載入完成，請檢查連線後再試一次。', '重試', '登入'],
+      en: ['The guide hasn’t loaded yet. Check your connection and try again.', 'Retry', 'Sign in'],
+      ja: ['ガイドを読み込めません。接続を確認して、もう一度お試しください。', '再試行', 'ログイン'],
+      ko: ['가이드를 아직 불러오지 못했어요. 인터넷 연결을 확인한 후 다시 시도해 주세요.', '다시 시도', '로그인'],
+    };
+    if (Object.hasOwn(text, lang)) {
+      panel.lang = lang;
+      panel.querySelectorAll('p, button, a').forEach((el, i) => el.textContent = text[lang][i]);
+    }
+    panel.retry = recover;
+    const timer = setTimeout(recover, 10000);
+    script.addEventListener('error', recover, { once: true });
+    panel.querySelector('button').onclick = () => location.reload();
+    if (parent !== window) panel.querySelector('a').hidden = true;
+    const observer = new MutationObserver(() => {
+      if (!root.firstElementChild) return;
+      observer.disconnect();
+      clearTimeout(timer);
+      script.removeEventListener('error', recover);
+      panel.remove();
+    });
+    observer.observe(root, { childList: true });
+  })();
+</script>
 <noscript><a href="../intro/">登入餘溫 · Sign in</a></noscript>
 </body>
 </html>

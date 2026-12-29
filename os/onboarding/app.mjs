@@ -44,7 +44,11 @@ if (!Object.hasOwn(languages, lang)) {
 }
 const packs = new Map()
 const load = async (file) => {
-  const res = await fetch(new URL(file + '.json', import.meta.url))
+  const url = new URL(file + '.json', import.meta.url)
+  const jobs = document.getElementById('lesson-requests')?.jobs
+  const early = jobs?.get(url.href)
+  jobs?.delete(url.href)
+  const res = await (early || fetch(url))
   if (!res.ok) throw Error(file)
   return res.json()
 }
@@ -431,6 +435,19 @@ async function act(action, el) {
   if (key === 'close') return closeSheet(sheet)
   if (key === 'skip') return exit(true)
   if (key === 'exit') return exit()
+  if (key === 'firstChat' && embedded) {
+    if (main.getAttribute('aria-busy') === 'true') return
+    main.setAttribute('aria-busy', 'true')
+    try {
+      if (!parent.YWTutorial?.startChat) return window.WOS.go('FirstChat.dc.html', el)
+      if (!(await parent.YWTutorial.startChat())) notify(t('again'))
+    } catch {
+      notify(t('again'))
+    } finally {
+      main.removeAttribute('aria-busy')
+    }
+    return
+  }
   if (key === 'lang')
     return dialog(
       t('lang'),
@@ -581,14 +598,25 @@ async function boot() {
 }
 boot().catch((error) => {
   console.error(error)
+  const panel = document.getElementById('lesson-retry')
+  if (panel?.retry && !main.firstElementChild) return panel.retry()
   main.innerHTML =
     '<div class="center"><h2>WARMTH</h2><p>無法載入教學，請重新連線。 · Unable to load guide.</p><button class="secondary" onclick="location.reload()">重試 · Retry</button><a href="../intro/">登入 · Sign in</a></div>'
+  window.WOS?.screenReady?.()
 })
 
 function groupRows(cat) {
   return book.groups[cat]
     .map((id, i) => entry('lesson:' + id, log.done(id) ? 'check' : cat, t(id), pad(i + 1)))
     .join('')
+}
+// Only the signed-in desktop owns this room. The guide never reads its
+// saved cursor or adds one of the nine turns to the guide completion count.
+function firstChatEntry(phrase = '') {
+  if (!embedded || !strings.firstChat || !strings.firstChatSide) return ''
+  const caption = t('firstChat') + ' ' + t('firstChatSide')
+  if (phrase && !caption.toLocaleLowerCase().includes(phrase)) return ''
+  return entry('firstChat', 'chat', t('firstChat'), t('firstChatSide'))
 }
 function results() {
   const phrase = query.trim().toLocaleLowerCase()
@@ -599,7 +627,8 @@ function results() {
       ),
     )
     return (
-      matches.map((id) => entry('lesson:' + id, log.done(id) ? 'check' : book.items[id].cat, t(id))).join('') ||
+      firstChatEntry(phrase) +
+        matches.map((id) => entry('lesson:' + id, log.done(id) ? 'check' : book.items[id].cat, t(id))).join('') ||
       `<p class="empty">${t('empty')}</p>`
     )
   }
@@ -632,7 +661,7 @@ function center() {
         <progress value="${count}" max="${book.ids.length}"></progress>
       </section>
       ${current ? button('resume', icon('replay') + (current.id === 'mini' ? t('mini.resume') : t('resume')) + ' · ' + (current.id === 'mini' ? Math.min(current.step + 1, 4) : current.step + 1), 'primary') : ''}
-      <div class="glass rows">${entry('mini', 'quick', t('mini.name'), '4')}${embedded ? entry('live', 'desk', t('live')) : ''}${entry('assistant', 'chat', t('assistant'))}${entry('tour', 'quick', t('full'), '12')}</div>
+      <div class="glass rows">${entry('mini', 'quick', t('mini.name'), '4')}${firstChatEntry()}${embedded ? entry('live', 'desk', t('live')) : ''}${entry('assistant', 'chat', t('assistant'))}${entry('tour', 'quick', t('full'), '12')}</div>
     </div>
     <div class="glass rows" id="results">${results()}</div>
     ${button('replay', icon('replay') + t('replay'), 'secondary')}

@@ -30,6 +30,9 @@ await page.addInitScript(()=>{
   if(location.pathname==='/index.html')window.requestAnimationFrame=()=>0;
   localStorage.setItem('warmth.intro.settings',JSON.stringify({v:3,theme:'abyss',intro:'full',quality:'low',sound:false}));
   localStorage.setItem('warmth.intro.v3','1');
+  // The returning signed-out visitor takes the sign-in path. Fresh launches enter the guide.
+  localStorage.setItem('warmth.intro.v2','1');
+  localStorage.setItem('warmth.intro.seen','1');
   localStorage.setItem('warmth.lang','zh-Hant');
   Object.defineProperty(HTMLCanvasElement.prototype,'transferControlToOffscreen',{value:undefined});
   const get=HTMLCanvasElement.prototype.getContext;

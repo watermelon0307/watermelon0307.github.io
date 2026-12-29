@@ -40,6 +40,12 @@ window.WarmthI18n.extend({
     'fluid.vitals': {'zh-Hant': '在這台裝置記錄 Web Vitals', 'zh-Hans': '在本机记录 Web Vitals', 'ja': 'この端末で Web Vitals を記録', 'ko': '이 기기에 Web Vitals 기록', 'en': 'Record Web Vitals on this device'},
     'fluid.vitalHelp': {'zh-Hant': '從下次開啟起，保留本身分最近 30 次造訪的數值，只在本機使用。關閉即清除紀錄。', 'zh-Hans': '从下次打开起，保留当前身份最近 30 次访问的数值，仅在本机使用。关闭即清除记录。', 'ja': '次回からこのプロフィールの直近 30 回の値のみ端末に保存します。オフにすると消去されます。', 'ko': '다음 실행부터 현재 프로필의 최근 방문 30회 수치만 기기에 저장합니다. 끄면 기록을 지웁니다.', 'en': 'Starting next launch, keep the last 30 visits for this profile only on this device. Turning this off clears the records.'},
     'fluid.vitalScope': {'zh-Hant': 'P75 · 僅計外層頁面。n 是各項樣本數。— 表示沒有資料或瀏覽器不支援。', 'zh-Hans': 'P75 · 仅统计外层页面。n 是各项样本数。— 表示没有数据或浏览器不支持。', 'ja': 'P75 · 外側のページのみ。n はサンプル数です。— はデータなし、または非対応です。', 'ko': 'P75 · 최상위 페이지만 측정합니다. n은 표본 수이며 — 는 데이터가 없거나 지원되지 않음을 뜻합니다.', 'en': 'P75 for the outer page only. Each n is a sample count. — means missing data or unsupported metrics.'},
+    'fluid.start.sourcesHelp': {"zh-Hant":"按主程式來源分組，顯示桌面就緒時間。Service Worker 可能連網取檔。","zh-Hans":"按主程序来源分组，显示桌面就绪时间。Service Worker 可能联网取文件。","ja":"メインスクリプトの取得元別にホームの準備時間を表示します。Service Worker は通信することもあります。","ko":"메인 스크립트 출처별 홈 준비 시간입니다. Service Worker도 네트워크를 사용할 수 있습니다.","en":"Time to desktop readiness by main script source. A service worker may use the network."},
+    'fluid.start.network': {"zh-Hant":"網路下載","zh-Hans":"网络下载","ja":"ネットワーク","ko":"네트워크 다운로드","en":"Network transfer"},
+    'fluid.start.cache': {"zh-Hant":"HTTP 快取","zh-Hans":"HTTP 缓存","ja":"HTTP キャッシュ","ko":"HTTP 캐시","en":"HTTP cache"},
+    'fluid.start.worker': {"zh-Hant":"經 Service Worker","zh-Hans":"经 Service Worker","ja":"Service Worker 経由","ko":"Service Worker 경유","en":"Service worker"},
+    'fluid.start.unknown': {"zh-Hant":"來源未明","zh-Hans":"来源未明","ja":"取得元不明","ko":"출처 미상","en":"Unclassified"},
+    'fluid.start.bottleneck': {"zh-Hant":"耗時最長的階段","zh-Hans":"耗时最长的阶段","ja":"最も時間がかかった処理","ko":"가장 오래 걸린 단계","en":"Slowest phase"},
     'fluid.next': {'zh-Hant': '將從下次開啟餘溫時開始記錄。', 'zh-Hans': '将从下次打开余温时开始记录。', 'ja': '次回起動時に記録を開始します。', 'ko': '다음 실행부터 기록합니다.', 'en': 'Recording starts next launch.'},
     'fluid.loading': {'zh-Hant': '正在載入測量工具…', 'zh-Hans': '正在加载测量工具…', 'ja': '計測ツールを読み込み中…', 'ko': '측정 도구 불러오는 중…', 'en': 'Loading measurement tools…'},
     'fluid.vitalError': {'zh-Hant': '無法載入工具或儲存紀錄，請檢查網路和儲存空間後再試。', 'zh-Hans': '无法加载工具或保存记录，请检查网络和存储空间后重试。', 'ja': '読み込みまたは記録に失敗しました。接続と空き容量をご確認ください。', 'ko': '도구를 불러오거나 저장할 수 없습니다. 네트워크와 저장 공간을 확인해 주세요.', 'en': 'Could not load tools or save readings. Check your connection and free space.'},
@@ -282,6 +288,22 @@ export function openPanel() {
         const row=pair(node,(name==='home'?t('home'):name)+' · n='+n,display);
         line(row.firstElementChild,'em',t('target')+' ≤ '+(name==='CLS'?goal:ms(goal)));
         if (p75!=null && p75>goal) row.classList.add('wf-over');
+      }
+      if (!item.boot) continue;
+      line(node,'p',t('start.sourcesHelp'));
+      for (const [kind,stat] of Object.entries(item.boot.via)) {
+        if (!stat.n) continue;
+        const row=pair(node,t('start.'+kind)+' · n='+stat.n,ms(stat.p75));
+        if (kind==='cache') {
+          line(row.firstElementChild,'em',t('target')+' ≤ '+ms(500));
+          if (stat.p75>500) row.classList.add('wf-over');
+        }
+      }
+      const slow=Object.entries(item.boot.phases).filter(([,s])=>s.n).sort((a,b)=>b[1].p75-a[1].p75)[0];
+      if (slow) {
+        const [phase,stat]=slow;
+        const row=pair(node,t('start.bottleneck')+' · n='+stat.n,ms(stat.p75));
+        line(row.firstElementChild,'em',t('start.'+phase));
       }
     }
   }

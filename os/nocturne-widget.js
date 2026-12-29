@@ -1,5 +1,5 @@
 /* 琴譜小組件（os/nocturne-widget.js；由 os/Home.dc.html 載入）
-   主畫面只多三樣東西：WT 多一行「nocturne」、版面多一個空的 <div class="wnc">、載入這支檔案的一行。
+   Home owns placement. Removed and covered widgets must not scan unrelated DOM.
    顯示正在彈的（或最近聽的）那一首的一小節五線譜與那句歌詞，資料是 os/nocturne.js 的收藏；沒有就照實說還沒有。
    主畫面沒有放這個小組件時，譜的程式一個都不載。 */
 (function () {
@@ -29,9 +29,25 @@
   }
   function scan() {
     t = 0; var els = [].filter.call(document.querySelectorAll('.wnc[data-nc]'), function (e) { return !e.closest('x-dc'); }); if (!els.length) return;
-    css(); load().then(function () { if (window.WarmthStaff && !document.getElementById('wnc-st')) { var s = document.createElement('style'); s.id = 'wnc-st'; s.textContent = window.WarmthStaff.CSS; document.head.insertBefore(s, document.getElementById('wnc-css')); } els.forEach(function (e) { if (e.isConnected) draw(e); }); }, function () { /* 載不到就留空，不影響主畫面 */ });
+    css(); load().then(function () { if (!active || window.WOS?.isCurrentProfile?.() === false) return; if (window.WarmthStaff && !document.getElementById('wnc-st')) { var s = document.createElement('style'); s.id = 'wnc-st'; s.textContent = window.WarmthStaff.CSS; document.head.insertBefore(s, document.getElementById('wnc-css')); } els.forEach(function (e) { if (e.isConnected) draw(e); }); }, function () { /* 載不到就留空，不影響主畫面 */ });
   }
-  function later() { if (!t) t = setTimeout(scan, 90); }
-  try { new MutationObserver(later).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-nc-size'] }); } catch (e) { /* 略過 */ }
-  window.addEventListener('storage', function (e) { if (!e.key || /nocturne/.test(e.key)) later(); }); document.addEventListener('wos:shown', later); later();
+  var observer, active = false;
+  function later() { if (active && !t) t = setTimeout(scan, 90); }
+  function storageChange(e) { if (!e.key || /nocturne/.test(e.key)) later(); }
+  window.WarmthNocturneWidget = function (on) {
+    if (active === on) return;
+    active = on;
+    if (!on) {
+      if (observer) observer.disconnect();
+      window.removeEventListener('storage', storageChange);
+      document.removeEventListener('wos:shown', later);
+      clearTimeout(t); t = 0;
+      return;
+    }
+    try { observer = observer || new MutationObserver(later); observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-nc-size'] }); } catch (e) { /* 略過 */ }
+    window.addEventListener('storage', storageChange);
+    document.addEventListener('wos:shown', later);
+    later();
+  };
+  if (!document.currentScript?.hasAttribute('data-wos-src')) window.WarmthNocturneWidget(true);
 })();

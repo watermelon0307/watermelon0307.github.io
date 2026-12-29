@@ -57873,6 +57873,19 @@ function ywRecoverBootAssets() {
   if (!window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
   if (!window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
   if (!paths.length) return null;
+  // A second tag with exactly the same URL can re-execute a stale HTTP
+  // response without another GET. Only direct network retries use the
+  // public release key. A controlling worker owns the canonical offline URL.
+  function retryURL(path) {
+    const url = new URL("./" + path, location.href);
+    try {
+      if (/^https?:$/.test(url.protocol) && !navigator.serviceWorker?.controller && navigator.onLine !== false) {
+        const build = document.querySelector('meta[name="yw-build"]')?.content;
+        if (/^[a-z0-9][a-z0-9._-]{0,95}$/i.test(build || "")) url.searchParams.set("v", build);
+      }
+    } catch { /* Storage and worker APIs can be restricted. */ }
+    return url.href;
+  }
   function reload(path) {
     return new Promise(resolve => {
       const tag = document.createElement("script");
@@ -57887,7 +57900,7 @@ function ywRecoverBootAssets() {
         tag.async = true;
         tag.referrerPolicy = "no-referrer";
         tag.onload = tag.onerror = finish;
-        tag.src = new URL("./" + path, location.href).href;
+        tag.src = retryURL(path);
         document.head.append(tag);
       } catch { finish(); }
     });

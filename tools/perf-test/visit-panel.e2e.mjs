@@ -37,7 +37,7 @@ try {
   await showPanel();
   assert.equal(await toggle.isChecked(),false);
   assert.equal(await page.evaluate(k=>localStorage.getItem(k),key),null);
-  assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(['fluid.monitor','fluid.vitalScope','fluid.models','fluid.home','fluid.messageWrite','fluid.stt','fluid.tts','fluid.callReply'])),[]);
+  assert.deepEqual(await panel.evaluate(()=>WarmthI18n.missingTranslations(['fluid.start.cache','fluid.start.worker','fluid.start.sourcesHelp','fluid.start.bottleneck','fluid.monitor','fluid.vitalScope','fluid.models','fluid.home','fluid.messageWrite','fluid.stt','fluid.tts','fluid.callReply'])),[]);
   assert.deepEqual(resources,[]);
   const before=await page.evaluate(()=>WarmthFluid.config);
   await toggle.click();
@@ -75,6 +75,15 @@ try {
   const data=await page.evaluate(()=>WarmthFluid.snapshot());
   assert.equal(data.vitals.versions[0].visits,1);
   assert.equal(data.vitals.versions[0].home.n,1);
+  const boot=data.vitals.versions[0].boot;
+  assert.equal(Object.values(boot.via).reduce((sum,v)=>sum+v.n,0),1);
+  if (!wk) assert.equal(boot.via.network.n,1);
+  for (const phase of ['scripts','lock','read','dependencies','initialize','desktop']) {
+    assert.equal(boot.phases[phase].n,1,phase);
+    assert.ok(Math.abs(boot.phases[phase].p75-data.startup[phase])<=.11);
+  }
+  assert.doesNotMatch(await panel.locator('.wf-versions').innerText(),/fluid\.start\./);
+  console.log('Desktop P75',boot.via,boot.phases);
   assert.ok(data.requests.failed>=1);
   for (const group of ['stt','tts']) {
     assert.equal(data.requests.groups.find(m=>m.group===group)?.failed,1);

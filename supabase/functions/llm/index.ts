@@ -2738,6 +2738,21 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
       if (up.max_tokens === undefined && up.max_completion_tokens === undefined) up.max_tokens = maxTok;
     }
     delete up.user; delete up.warmth;
+    // The original void refund is only for pre-consume2 databases. Modern
+    // quota reservations all have a verifiable settlement, even summaries
+    // and failures before the upstream model has sent a response body.
+    const settleQuota = async (due: number) => {
+      const st = await rpc("warmth_settle", { p_charge: charge, p_cost: due });
+      const back = receiptAmount(st?.back);
+      if (st?.ok !== true || receiptAmount(st.cost) !== due || back !== cost - due)
+        throw new Error("quota settlement pending");
+      return {due,back};
+    };
+    const releaseQuota = async () => {
+      if (!r.legacy) { await settleQuota(0); return; }
+      const ack = await rpc("warmth_refund", { p_charge: charge });
+      if (ack !== null) throw new Error("legacy refund pending");
+    };
     const U = await callUp(up, adv, LC, req.signal, who.uid.slice(0, 8), core && !adv ? core : null, paidFlow ? undefined : pubModel, distinct);
     if (U.ok !== true) {
       let refunded = false;
@@ -2747,7 +2762,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
             const result = await rpc("warmth_coins_refund", { p_user: who.uid, p_ref: holdRef, p_amount: hold, p_note: "沒有回覆，退回" });
             refunded = result?.ok === true && receiptAmount(result.refunded) === hold;
           } else {
-            await rpc("warmth_refund", { p_charge: charge });
+            await releaseQuota();
             refunded = true;
           }
         } catch { /* 回應端顯示待確認，保留原交易供核對。 */ }
@@ -2771,7 +2786,10 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     if (r.ok && r.src) h["x-warmth-src"] = String(r.src);
     if (r.ok && typeof r.pack === "number") h["x-warmth-pack"] = String(r.pack);
     const quotaByLength = !hold && !!(r.ok && lm && !r.dup && !r.legacy);
-    if (quotaByLength) h["x-warmth-settle"] = "1";
+    // Fixed-price streams (e.g. a summary) also need a final receipt if
+    // they were reserved with consume2. Do not announce a fee on a replay.
+    const fixedStream = U.stream && !hold && !quotaByLength && r.ok && !reused && !r.legacy;
+    if (quotaByLength || fixedStream) h["x-warmth-settle"] = "1";
     if (hold) {
       h["x-warmth-rc"] = String(hold);
       if (left != null) h["x-warmth-coins"] = String(left);
@@ -2779,11 +2797,7 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const settleQ = async (chars: number) => {
       if (!lm) throw new Error("missing quota mode");
       const due = chars > 0 ? Math.min(cost, settlePoints(lenPoints(lm),chars) + (image ? 1 : 0)) : 0;
-      const st = await rpc("warmth_settle", { p_charge: charge, p_cost: due });
-      const back = receiptAmount(st?.back);
-      if (st?.ok !== true || receiptAmount(st.cost) !== due || back !== cost - due)
-        throw new Error("quota settlement pending");
-      return {due,back};
+      return settleQuota(due);
     };
     const settleCoins = async (chars: number) => {
       const due = rcFor(chars,hold), back = hold - due;
@@ -2802,13 +2816,13 @@ function gateway(env: Env, fx: typeof fetch, trial?: "normal" | "failover") {
     const release = async () => {
       if (reused) return;
       if (hold) await settleCoins(0);
-      else if (quotaByLength) await settleQ(0);
-      else await rpc("warmth_refund", {p_charge:charge});
+      else await releaseQuota();
     };
     if (U.stream) {
       return new Response(meter(U.stream,U.finish,async (chars,usable)=>{
         if (!hold && !quotaByLength) {
           if (!usable) await release();
+          if (fixedStream) return `: warmth-pts ${usable ? cost : 0} ${usable ? 0 : cost} ${r.src || "day"}\n\n`;
           return;
         }
         if (hold) {

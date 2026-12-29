@@ -272,7 +272,7 @@ const largeShell=[
   'os/bridge.js', 'yw-cloud-save.js', 'os/chat-menu.js',
   'os/adapt/chat.js', 'os/lib/react-dom.production.min.js', 'os/phone-agent.js',
   'os/chat-plus.js', 'os/chat-styles.js', 'os/mcp.js',
-  'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css'
+  'warmth-os.css', 'os/vecmem.js', 'os/home-boards.js', 'os/home-boards.css', 'os/chat-styles.css'
 ];
 // Small, mandatory, static code only. Keep this a positive list: adding a
 // new prefetch, feature flag or endpoint must not grant upgrade reuse.
@@ -289,7 +289,7 @@ const smallShell=[
   'os/chat-memfile.css', 'os/chat-memfile.js', 'os/chat-menu.css', 'os/chat-ops.css',
   'os/chat-ops.js', 'os/chat-pics.css', 'os/chat-pics.js', 'os/chat-plus.css', 'os/chat-prose.js',
   'os/chat-reveal.js', 'os/chat-scroll.js', 'os/chat-search-index.mjs', 'os/chat-search-worker.js',
-  'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-styles.css', 'os/chat-taisho.css',
+  'os/chat-search.js', 'os/chat-styles-art.css', 'os/chat-taisho.css',
   'os/chat-taisho.js', 'os/chat-tools-ui.js', 'os/chat-tools.css', 'os/chat-tools.js',
   'os/daybook.css', 'os/daybook.js', 'os/desk.js', 'os/desk/desk.css', 'os/desk/folders.mjs',
   'os/desk/panel.mjs', 'os/desk/picker.mjs', 'os/device-page.js', 'os/device.css',
@@ -306,7 +306,7 @@ const smallShell=[
   'os/recovery.css', 'os/recovery.js', 'os/remote-link.js', 'os/settings-hub.js',
   'os/shared/markup.mjs', 'os/shared/widget-labels.mjs', 'os/skin/Device.css', 'os/skin/Home.css',
   'os/skin/Main.css', 'os/skin/Settings.css', 'os/skin/aero.css', 'os/skin/kit.css',
-  'os/skin/motion.js', 'os/soul-day.css', 'os/soul-day.js', 'os/statusbar.js',
+  'os/skin/motion.js', 'os/soul-day.css', 'os/soul-day.js', 'os/statusbar.js', 'os/studio-draft.js',
   'os/sticker-names.mjs', 'os/tasks.js', 'os/todo-core.js', 'os/todo-editor.css', 'os/tone-text.js',
   'os/universe.css', 'os/universe.js', 'os/voice-stream.js', 'os/wall-lib.js', 'os/warmth-agent.js',
   'os/weather-bottle/home-widget.js', 'os/world-engine.js', 'vendor/fflate/fflate.umd.js',
@@ -327,7 +327,9 @@ const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
-const entryTags=new Map([['index.app.js',2],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
+const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
+assert.ok(src.includes('for (const path of '+JSON.stringify([...entryTags.keys()])+') {'),
+  'Every content-versioned entry must have a matching offline alias');
 let entryHtml=withSettings;
 assert.equal(new Set(patchPaths).size,patchPaths.length);
 for(const path of patchPaths){
@@ -362,7 +364,10 @@ assert.equal(layout.split(patchEnd).length,2);
 assert.ok(layout.indexOf(patchStart)<layout.indexOf(patchEnd));
 const patched=layout.slice(0,layout.indexOf(patchStart)+patchStart.length)+patches.join(',\n')+'\n'+layout.slice(layout.indexOf(patchEnd));
 console.log(patches.length+' incremental shell files, '+patchBytes+' bytes');
-const next=patched.replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+const entryRow=['index.html',Buffer.byteLength(entryHtml),createHash('sha256').update(entryHtml).digest('hex')];
+const entryDocument=/^const ENTRY_DOCUMENT = \[[^\n]*\];$/m;
+assert.ok(entryDocument.test(patched),'Missing launch document integrity row');
+const next=patched.replace(entryDocument,'const ENTRY_DOCUMENT = '+JSON.stringify(entryRow)+';').replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

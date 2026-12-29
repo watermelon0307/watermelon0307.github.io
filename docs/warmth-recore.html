@@ -86,6 +86,9 @@ aside{margin-top:auto;padding:1rem 0 0;border-top:1px solid var(--border);font-s
 .group{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3px;padding:7px;box-shadow:inset 0 0 0 1px #72998b55;background:var(--paper)}
 .group i{width:100%;aspect-ratio:1;background:#2b6a55;border-radius:26%}
 .group i+i{background:#e9b780}
+.swipes{grid-template-columns:auto minmax(48px,4rem) auto;justify-items:center}.group.multitask{grid-template-rows:1fr;gap:.22rem;padding:.32rem}
+.multitask i{aspect-ratio:auto;height:90%;border-radius:.31rem;transform:translateY(.08rem)}
+.multitask i+i{transform:translateY(-.08rem)}
 .drag figcaption{grid-column:1/-1;text-align:center;color:var(--soft);font-size:.87rem}
 .metrics figcaption{font-weight:650;font-size:.91rem;margin:0 0 .45rem}
 .metrics .bar+figcaption{margin-top:1.1rem}
@@ -234,7 +237,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <li><b>按「發送」</b><p>下一句會自動填好。按下發送就會記下進度。點一下回答可直接看完，有示範卡時還能重播。</p></li>
 <li><b>回到桌面</b><p>最後按「開始使用餘溫」。中途跳過或更新版本後，可從原入口續看或選「重新體驗教學」。</p></li></ol>
 <aside>本機劇本載入後可離線操作，不呼叫 AI，不消耗 Token 或虹幣。只在這個瀏覽器依身分儲存進度，和正式聊天、角色記憶分開。</aside>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>01 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>01 / 12</span></div></article>
 <article id="launch" class="sheet"><div class="sheet-head"><span><span class="index">02</span>使用指南</span><span class="code">RE:CORE</span></div>
 <h2>把桌面整理成順手的樣子</h2>
 <p class="lede">先試著把兩個常用的應用放進同一個資料夾。</p>
@@ -246,41 +249,68 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <li><b>放在一起</b><p>在目標上停約 0.35 秒。看到合併提示後放手，就能建立或加入資料夾。</p></li>
 <li><b>微調位置與外觀</b><p>打開資料夾可改名、調整底色與透明度。長按裡面的圖示，再拖回桌面就能移出。</p></li></ol>
 <aside>只剩一個應用時，圖示會回到桌面。解散資料夾會保留裡面的應用與資料。</aside>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>02 / 10</span></div></article>
-<article id="privacy" class="sheet"><div class="sheet-head"><span><span class="index">03</span>聊天與隱私</span><span class="code">RE:CORE</span></div>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>02 / 12</span></div></article>
+<article id="recent" class="sheet"><div class="sheet-head"><span><span class="index">03</span>最近使用</span><span class="code">RE:CORE</span></div>
+<h2>在兩個應用之間來回</h2>
+<p class="lede">先開兩個應用，從餘溫底部的橫條開始試。</p>
+<figure class="drag swipes">
+<span class="app"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 21h26m-6-6 6 6-6 6M29 11H3l6-6m-6 6 6 6"/></svg></span>
+<svg class="arrow" viewBox="0 0 65 28" aria-hidden="true"><path d="M21 25v-21l-7 7m7-7 7 7m9 1v12m7-12v12"/></svg>
+<span class="group multitask" aria-hidden="true"><i></i><i></i></span>
+<figcaption>橫滑切換。上滑後停一下，選擇最近使用的視窗。</figcaption></figure>
+<ol class="guide">
+<li><b>快速切換</b><p>沿著橫條左右滑，看到應用名稱再放手。剛切換完，往反方向滑就能回到上一個視窗。</p></li>
+<li><b>打開多工</b><p>上滑停一下，或點「最近」。左右滑看卡片，輕點切換，往上滑卡片就能關閉。</p></li>
+<li><b>保留手上的工作</b><p>按鎖頭開啟「防誤關」。「關閉背景」會列出待檢查的應用，略過防誤關、忙碌或尚未儲存的視窗。</p></li></ol>
+<aside>防誤關只保護目前的視窗。關閉瀏覽器前仍要儲存草稿。多人共用裝置時，離開前請登出。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>03 / 12</span></div></article>
+<article id="privacy" class="sheet"><div class="sheet-head"><span><span class="index">04</span>聊天與隱私</span><span class="code">RE:CORE</span></div>
 <h2>選擇通知要顯示什麼</h2>
 <p class="lede">共享螢幕或借出裝置前，可以先收起訊息預覽。</p>
 <div class="reading"><h3>只顯示名字</h3><p>在「我的」選「通知與聲音」，把「通知預覽」調成「只顯示名字」。通知中心會清除已存的訊息預覽，頂端橫幅和朗讀區也會隱藏內文。</p>
 <h3>暫停主動聯繫</h3><p>從主畫面頂端往下拉打開控制中心。選「暫停所有自主活動」，或在「誰可以主動找你」指定角色。</p>
-<h3>翻閱舊訊息</h3><p>直接在聊天室搜尋。長對話首次建索引可能需要一些時間。斷線後重連時，先前的草稿和正在看的位置會保留。</p>
+<h3>翻閱舊訊息</h3><p>直接在聊天室搜尋。長對話首次建索引可能需要一些時間。網路中斷時先留在原分頁，等連線恢復再核對草稿和閱讀位置。</p>
 <h3>如果生成中斷</h3><p>先看最後一則訊息，系統會保留已收到的文字。需要更多時再接續。正式 AI 對話與語音仍依方案計費。</p></div>
 <aside>如果通話回應慢，可在「性能與流暢度」打開「開發者診斷」，分別查看模型首字和語音開始播放的等待時間。只有實際播放才有播放紀錄。</aside>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>03 / 10</span></div></article>
-<article id="numbers" class="sheet"><div class="sheet-head"><span><span class="index">04</span>效能實測</span><span class="code">RE:CORE</span></div>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>04 / 12</span></div></article>
+<article id="numbers" class="sheet"><div class="sheet-head"><span><span class="index">05</span>效能實測</span><span class="code">RE:CORE</span></div>
 <h2>省流量，或少占記憶體</h2>
-<p class="lede">到「我的」→「外觀與主題」→「性能與流暢度」。兩個開關可一起用，切換效能模式也會保留。</p>
+<p class="lede">在「我的」打開「外觀與主題」裡的「性能與流暢度」。兩個開關可一起用，切換效能模式也會保留。</p>
 <div class="reading"><h3>省流量</h3><p>暫停額外的背景預載。出門前先打開要離線用的頁面，確認內容已存好。</p>
-<h3>低記憶體</h3><p>只保留一個可回收的閒置視窗。重開時可能要多等一下，原圖、訊息與草稿會保留。</p></div>
+<h3>低記憶體</h3><p>只保留一個可回收的閒置視窗。重開時可能需要重新載入。長文草稿請先儲存。</p></div>
 <figure class="metrics"><figcaption>首次桌面就緒 · 毫秒</figcaption>
-<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>6,362</b></div><div class="bar next"><span>1.9.0</span><i style="--width:49.83%"></i><b>3,170</b></div>
+<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>6,224</b></div><div class="bar next"><span>1.9.56</span><i style="--width:51.65%"></i><b>3,215</b></div>
 <figcaption>開場遮罩消失前傳輸量 · MB</figcaption>
-<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>8.51</b></div><div class="bar next"><span>1.9.0</span><i style="--width:47.14%"></i><b>4.01</b></div></figure>
-<p class="fine">本機 Chromium，390 × 844，15 Mbps，延遲 32 毫秒。略過登入與開場，停用離線服務。含內頁及標頭，各測 10 次取 P50。</p>
-<aside>首開至遮罩消失從 6,896 降至 3,496 毫秒，快取重開至就緒從 1,821 降至 1,326 毫秒。本例先載入 26 名角色，開啟完整角色庫時另計流量。首開與重開尚未達 1.5 秒、500 毫秒目標。</aside>
+<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>8.51</b></div><div class="bar next"><span>1.9.56</span><i style="--width:45.76%"></i><b>3.90</b></div></figure>
+<p class="fine">本機 Chromium，390 × 844，15 Mbps，延遲 32 毫秒。略過登入與開場，停用離線服務。含內頁及標頭，各測 12 次取 P50。</p>
+<aside>首開至遮罩消失從 6,765 降至 3,546 毫秒，快取重開至就緒從 1,965 降至 1,391 毫秒。本例先載入 26 名角色，開啟完整角色庫時另計流量。首開與重開尚未達 1.5 秒、500 毫秒目標。</aside>
 <details class="lab-method no-print">
 <summary>測試方法與較慢的開啟時間</summary>
-<p>2026 年 12 月 29 日，使用同一部測試機、相同的本機測試帳號和網路設定，兩版輪流開啟。首次載入用乾淨的瀏覽器環境，再開新分頁測快取。舊版會讀完整角色庫，新版先讀 26 名角色。已有其他角色的帳號可能需要較長時間。</p>
+<p>2026 年 12 月 29 日，使用同一部測試機、相同的本機測試帳號和網路設定，兩版輪流開啟。首次載入用乾淨的瀏覽器環境，再開新分頁測快取。舊版啟動時讀入 510 名角色，新版先讀 26 名。測試機同時有其他測試在執行。已有其他角色的帳號可能需要較長時間。</p>
 <p>「就緒」從導覽開始計至桌面回報載入完成。「看到桌面」還包含載入遮罩退場時間。傳輸量統計至遮罩消失，使用瀏覽器回報的傳輸大小。1 MB 為 100 萬位元組。</p>
+<p>瀏覽器畫出第一筆文字或圖片時，載入中的桌面可能還不能操作。首次內容顯示時間（FCP）中位數從 680 降到 356 毫秒，P75 從 788 降到 416 毫秒。這裡沒有量登入、模型或完整角色庫的等待時間。</p>
 <table><caption>開啟時間 P75 · 毫秒</caption>
-<thead><tr><th scope="col">測量階段</th><th scope="col">1.7.46</th><th scope="col">1.9.0</th></tr></thead><tbody>
-<tr><th scope="row">首次就緒</th><td>6,735</td><td>3,334</td></tr>
-<tr><th scope="row">首次看到桌面</th><td>7,440</td><td>3,742</td></tr>
-<tr><th scope="row">快取重開就緒</th><td>2,072</td><td>1,489</td></tr>
-<tr><th scope="row">重開看到桌面</th><td>2,611</td><td>1,957</td></tr>
+<thead><tr><th scope="col">測量階段</th><th scope="col">1.7.46</th><th scope="col">1.9.56</th></tr></thead><tbody>
+<tr><th scope="row">首次就緒</th><td>6,264</td><td>3,273</td></tr>
+<tr><th scope="row">首次看到桌面</th><td>6,823</td><td>3,700</td></tr>
+<tr><th scope="row">快取重開就緒</th><td>2,073</td><td>1,459</td></tr>
+<tr><th scope="row">重開看到桌面</th><td>2,604</td><td>1,788</td></tr>
 </tbody></table>
-<p>每組 10 筆從快到慢排列。上圖取第 5 筆（P50），此表取第 8 筆（P75）。裝置、網路與資料量會影響實際時間。這些是實驗室的開啟時間，無法代表所有使用者的網站體驗。</p>
+<p>每組 12 筆從快到慢排列。上圖取第 6 筆（P50），此表取第 9 筆（P75）。裝置、網路與資料量會影響實際時間。這些是實驗室的開啟時間，無法代表所有使用者的網站體驗。</p>
+<p><a class="btn" id="sample-csv" download="WARMTH-RECORE-home-20261229.csv" href="data:text/csv;charset=utf-8;base64,77u/54mI5pysLOi8quasoSzplovllZ/mlrnlvI8s5qih5pOs5a+s5bqmcHgs5qih5pOs6auY5bqmcHgs6aC75a+sTWJwcyzlu7bpgbJtcyzpppbmrKHlhaflrrnpoa/npLptcyzmnKzmqZ/lvoznq6/lsLHnt5JtcyzmoYzpnaLlsLHnt5JtcyzmoYzpnaLnuaroo71tcyzpga7nvanmtojlpLFtcyzngI/opr3lmajlm57loLHlgrPovLjph49CLOWvpumam+S4i+i8ieaVuCzph43opIfkuIvovInmlbgs5ZWf5YuV6KeS6Imy5pW4LOmVt+S7u+WLmeaVuCzplbfku7vli5notoXlh7o1MG1z55qE57i95pmC6ZaTbXMNCjEuOS41NiwxLOmmlumWiywzOTAsODQ0LDE1LDMyLDMzMiwyNDQ5LDMwMjMsMzA5MiwzMzQwLDM4OTgxOTYsMTYzLDAsMjYsMywxODkNCjEuOS41NiwxLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDU4MCwxMDE2LDEzMTcsMTM3MCwxNjUxLDAsMCwwLDI2LDQsMTg0DQoxLjcuNDYsMSzpppbplossMzkwLDg0NCwxNSwzMiw2NzIsNTM2Miw2MTAwLDYxNTksNjYzOSw4NTE0OTI2LDE5MywxLDUxMCwzLDU0NQ0KMS43LjQ2LDEs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNDkyLDEzNTUsMTgwOCwxODg5LDIzNDEsODgwMywxLDAsNTEwLDQsMzg3DQoxLjcuNDYsMizpppbplossMzkwLDg0NCwxNSwzMiw2NTYsNTQ2Miw2MTcyLDYzMDYsNjcyMCw4NTE0OTI2LDE5MywxLDUxMCw0LDUyMg0KMS43LjQ2LDIs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNjU2LDE1MTAsMTk2NSwyMDMxLDI1MDAsODgwMywxLDAsNTEwLDUsNDg0DQoxLjkuNTYsMizpppbplossMzkwLDg0NCwxNSwzMiwzNjQsMjczNiwzMjczLDMzNDAsMzYxNywzODk2NTQyLDE2MywwLDI2LDQsMzUxDQoxLjkuNTYsMizlv6vlj5bph43plossMzkwLDg0NCwxNSwzMiw2MDAsMTA3MSwxMzgwLDE0NTIsMTY5NiwwLDAsMCwyNiw1LDUyNQ0KMS45LjU2LDMs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNDcyLDI2MTQsMzI2OCwzMzMxLDM1OTYsMzg5NjU0MiwxNjMsMCwyNiwzLDI0OQ0KMS45LjU2LDMs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNTQ0LDk2OCwxNDU5LDE1MjIsMTc4OCwwLDAsMCwyNiw2LDYxMA0KMS43LjQ2LDMs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNjYwLDU1MzcsNjIyNCw2MzM1LDY3NjUsODUxNDkyNiwxOTMsMSw1MTAsMyw1NjQNCjEuNy40NiwzLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDQ3NiwxNzUwLDI0MjMsMjY2NiwyOTg2LDIyOTQxOSw3LDAsNTEwLDQsNTE1DQoxLjcuNDYsNCzpppbplossMzkwLDg0NCwxNSwzMiw4MjQsNTQ1OSw2MTk5LDYyNzgsNjczNyw4NTE0OTI2LDE5MywxLDUxMCw0LDQ5MQ0KMS43LjQ2LDQs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNTE2LDIwMzIsMjU5NiwyNzQ0LDMxMzQsODgwMywxLDAsNTEwLDMsNDU5DQoxLjkuNTYsNCzpppbplossMzkwLDg0NCwxNSwzMiwzMjgsMjU2NiwzMDYyLDMxMjYsMzM4MywzODk4MTk2LDE2MywwLDI2LDQsMjQ5DQoxLjkuNTYsNCzlv6vlj5bph43plossMzkwLDg0NCwxNSwzMiw2MzIsMTA0MywxNDEzLDE0ODAsMTczOSwwLDAsMCwyNiwzLDIxMw0KMS45LjU2LDUs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsMzU2LDI1MjgsMzA3MCwzMTM4LDMzOTIsMzg5ODE5NiwxNjMsMCwyNiwzLDIxOQ0KMS45LjU2LDUs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsMjk2LDk5MiwxMzkxLDE1MDksMTcyNywwLDAsMCwyNiw1LDQwNQ0KMS43LjQ2LDUs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNjgwLDUyNDksNTkyNyw2MTA2LDY0NzEsODUxNDkyNiwxOTMsMSw1MTAsMyw0ODINCjEuNy40Niw1LOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDQ0MCwxMzAwLDE4NzYsMjAyMywyNDE5LDg4MDMsMSwwLDUxMCw1LDM5Mw0KMS43LjQ2LDYs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNjk2LDU0MDcsNjE0Niw2MjI3LDY2NzcsODUxNDkyNiwxOTMsMSw1MTAsMyw2MzcNCjEuNy40Niw2LOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDQ0OCwxNDQ4LDE4NTMsMTkxNSwyMzg0LDg4MDMsMSwwLDUxMCw2LDM2Ng0KMS45LjU2LDYs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNTQ0LDI3OTcsMzM1NCwzNDMzLDM3MDAsMzg5NjU0MiwxNjMsMCwyNiw0LDM0OQ0KMS45LjU2LDYs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNDg0LDEyMTksMTYzNSwxNzIyLDE5NjAsMCwwLDAsMjYsNSwzMzINCjEuOS41Niw3LOmmlumWiywzOTAsODQ0LDE1LDMyLDM0MCwyNDc4LDMwMDUsMzA2NSwzMzI1LDM4OTgxOTYsMTYzLDAsMjYsMywyNDMNCjEuOS41Niw3LOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDIyMCw4OTUsMTQwMywxNDc3LDE3NDIsMCwwLDAsMjYsNCwyMjkNCjEuNy40Niw3LOmmlumWiywzOTAsODQ0LDE1LDMyLDc4NCw1NDg0LDYyNjcsNjMzMCw2ODA4LDg1MTQ5MjYsMTkzLDEsNTEwLDMsNTQ1DQoxLjcuNDYsNyzlv6vlj5bph43plossMzkwLDg0NCwxNSwzMiw0NTIsMTMyOCwxNzcyLDE4NDAsMjUzMSw4ODAzLDEsMCw1MTAsNCwzNDENCjEuNy40Niw4LOmmlumWiywzOTAsODQ0LDE1LDMyLDY2MCw1NTQ4LDYyNDQsNjMwOSw2ODQ4LDg1MTQ5MjYsMTkzLDEsNTEwLDQsNDcwDQoxLjcuNDYsOCzlv6vlj5bph43plossMzkwLDg0NCwxNSwzMiw0ODQsMTM5MywyMDczLDIxOTUsMjYwNCw4ODAzLDEsMCw1MTAsMyw1MjYNCjEuOS41Niw4LOmmlumWiywzOTAsODQ0LDE1LDMyLDM5MiwyNzQ2LDMyNzMsMzMzNCwzNzc3LDM4OTY1NDIsMTYzLDAsMjYsNSwzODUNCjEuOS41Niw4LOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDI0OCw4MDcsMTEzMywxMjQ5LDE0NjcsMCwwLDAsMjYsMywxNzENCjEuOS41Niw5LOmmlumWiywzOTAsODQ0LDE1LDMyLDQ0NCwyNjI0LDMyMTUsMzI4MSwzNTQ2LDM4OTgxOTYsMTYzLDAsMjYsNSwxOTMNCjEuOS41Niw5LOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDQ0NCwxMzU4LDE2NjEsMTcyMiwxOTkwLDAsMCwwLDI2LDYsNTczDQoxLjcuNDYsOSzpppbplossMzkwLDg0NCwxNSwzMiwxMDcyLDU4NzMsNjYxNSw2Nzc2LDcxNDMsODczNTU0MiwxOTksMSw1MTAsNCwxMTc4DQoxLjcuNDYsOSzlv6vlj5bph43plossMzkwLDg0NCwxNSwzMiw5NjAsMTgzMywyMzQxLDI0MTUsMjkzMyw4ODAzLDEsMCw1MTAsNyw3MDUNCjEuNy40NiwxMCzpppbplossMzkwLDg0NCwxNSwzMiw2NjgsNTQ4MCw2MjU2LDYzMjIsNjgxNyw4MzcwNjI2LDE5NywwLDUxMCw2LDYzMQ0KMS43LjQ2LDEwLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDQyMCwxMjcwLDIwMzIsMjE1MiwyNTY0LDE3MDI1NywzLDAsNTEwLDUsNjI4DQoxLjkuNTYsMTAs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsMzUyLDI5NTAsMzY0MiwzNzM4LDQwMTMsMzg5NjU0MiwxNjIsMCwyNiw0LDM3Mg0KMS45LjU2LDEwLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDY4OCwxMjM2LDE2MTAsMTY3NSwxOTQyLDAsMCwwLDI2LDYsMzQxDQoxLjkuNTYsMTEs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsNDE2LDI4NTgsMzQ5MSwzNTU5LDM4MjgsMzg5NjU0MiwxNjMsMCwyNiwzLDQxNQ0KMS45LjU2LDExLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDM1Miw5NzYsMTM0MiwxNDM5LDE2NzIsMCwwLDAsMjYsNCwyNDkNCjEuNy40NiwxMSzpppbplossMzkwLDg0NCwxNSwzMiw3OTYsNTkzNSw2OTI1LDcwMjMsNzQ3MCw4NzM1NTQyLDE5OSwxLDUxMCw3LDc5OQ0KMS43LjQ2LDExLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDMyOCwxNDg1LDIwMjYsMjExMiwyNTY2LDg4MDMsMSwwLDUxMCwzLDUxNw0KMS43LjQ2LDEyLOmmlumWiywzOTAsODQ0LDE1LDMyLDc4OCw1NTI1LDYyNjQsNjMzOSw2ODIzLDg1MTQ5MjYsMTkzLDEsNTEwLDQsNTcxDQoxLjcuNDYsMTIs5b+r5Y+W6YeN6ZaLLDM5MCw4NDQsMTUsMzIsNDE2LDEyMzksMTYyOSwxNjg3LDIxODYsODgwMywxLDAsNTEwLDUsMjk4DQoxLjkuNTYsMTIs6aaW6ZaLLDM5MCw4NDQsMTUsMzIsMjU2LDI0NTksMjk5NiwzMDYyLDMzMjcsMzg5ODE5NiwxNjMsMCwyNiw0LDIyOA0KMS45LjU2LDEyLOW/q+WPlumHjemWiywzOTAsODQ0LDE1LDMyLDI5MiwxMDQzLDEzNzQsMTUzOSwxNzA0LDAsMCwwLDI2LDUsMzI0DQo=">下載 48 筆啟動實測資料（CSV）</a></p>
 </details>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>04 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>05 / 12</span></div></article>
+<article id="switch" class="sheet"><div class="sheet-head"><span><span class="index">06</span>應用切換實測</span><span class="code">RE:CORE</span></div>
+<h2>點開後，多久能操作？</h2>
+<p class="lede">從應用庫點進已載入的應用，從手指放開算起，直到畫面上的控制項可以操作。</p>
+<figure class="metrics"><figcaption>切換到應用 · P50 · 毫秒</figcaption>
+<div class="bar"><span>1.9.20</span><i style="--width:61%"></i><b>61</b></div><div class="bar next"><span>1.9.44</span><i style="--width:54%"></i><b>54</b></div>
+<figcaption>較慢的切換 · P95 · 毫秒</figcaption>
+<div class="bar"><span>1.9.20</span><i style="--width:98%"></i><b>98</b></div><div class="bar next"><span>1.9.44</span><i style="--width:89%"></i><b>89</b></div></figure>
+<div class="reading"><h3>這些數字代表什麼？</h3><p>1.9.44 這組有一半的切換在 54 毫秒內完成，約 95% 在 89 毫秒內完成。回到桌面另計，兩版中位數分別是 102 和 103 毫秒。</p>
+<h3>你也可以試試</h3><p>聊天捲到舊訊息，留一句未送出的文字。切到另一個應用再切回來，確認閱讀位置和草稿都還在。</p></div>
+<aside>本機 Chromium，390 × 844。兩版各開啟 160 次，依序測舊、新、新、舊版。上圖只計已載入的 125 與 126 次。首次開啟、AI 回覆和實體裝置的觸控延遲另測。</aside>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>06 / 12</span></div></article>
 </div>
 <section id="list" class="summary-block" aria-labelledby="list-title">
 <div class="summary"><h2 id="list-title">我的驗收清單</h2><strong id="total" aria-live="polite">0 / 24 · 0%</strong></div>
@@ -306,7 +336,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 </section>
 <div class="grid">
 <article class="sheet taskbox" aria-labelledby="part-0">
-<div class="sheet-head"><span><span class="index">05</span>驗收清單</span><span class="code partial">0 / 3</span></div>
+<div class="sheet-head"><span><span class="index">07</span>驗收清單</span><span class="code partial">0 / 3</span></div>
 <h2 id="part-0">動效</h2>
 <p class="lede">用連續操作檢查畫面，記錄裝置型號、更新率與省電設定。</p>
 <label class="row">
@@ -321,9 +351,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <input type="checkbox" autocomplete="off" value="cancel"/>
 <span class="copy"><strong><span class="title">動畫可隨時打斷</span><em class="tried">部分已測</em></strong>
 <span>轉場中再次觸控，切到背景後返回。確認沒有卡住或誤開。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>05 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>07 / 12</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-1">
-<div class="sheet-head"><span><span class="index">06</span>驗收清單</span><span class="code partial">0 / 4</span></div>
+<div class="sheet-head"><span><span class="index">08</span>驗收清單</span><span class="code partial">0 / 4</span></div>
 <h2 id="part-1">桌面</h2>
 <p class="lede">先用幾個熟悉的應用測試。完成後，確認應用仍能開啟。</p>
 <label class="row">
@@ -341,10 +371,10 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <label class="row">
 <input type="checkbox" autocomplete="off" value="tasks"/>
 <span class="copy"><strong><span class="title">多工切換與應用快照</span><em class="tried">部分已測</em></strong>
-<span>開啟「低記憶體」，切換聊天室。核對草稿、捲動位置與私密預覽。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>06 / 10</span></div></article>
+<span>用底部橫條切換，核對草稿與閱讀位置。開啟防誤關，再試「關閉背景」。</span></span></label>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>08 / 12</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-2">
-<div class="sheet-head"><span><span class="index">07</span>驗收清單</span><span class="code partial">0 / 4</span></div>
+<div class="sheet-head"><span><span class="index">09</span>驗收清單</span><span class="code partial">0 / 4</span></div>
 <h2 id="part-2">系統</h2>
 <p class="lede">切換身分時，確認上一個身分的資料沒有出現在畫面或搜尋結果。</p>
 <label class="row">
@@ -363,9 +393,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <input type="checkbox" autocomplete="off" value="link"/>
 <span class="copy"><strong><span class="title">跨應用分享與跳轉</span><em class="tried">部分已測</em></strong>
 <span>從搜尋開啟一則舊訊息再返回，從檔案取消分享，核對位置與草稿。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>07 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>09 / 12</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-3">
-<div class="sheet-head"><span><span class="index">08</span>驗收清單</span><span class="code partial">0 / 5</span></div>
+<div class="sheet-head"><span><span class="index">10</span>驗收清單</span><span class="code partial">0 / 5</span></div>
 <h2 id="part-3">效能</h2>
 <p class="lede">比較前後兩版時固定網路、帳號資料量和瀏覽器版本，冷啟動與快取分開量。</p>
 <label class="row">
@@ -388,9 +418,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <input type="checkbox" autocomplete="off" value="sync"/>
 <span class="copy"><strong><span class="title">多層快取與增量同步</span><em class="tried">部分已測</em></strong>
 <span>離線時編輯內容，再連線。對照原本的草稿與收據，確認沒有重複資料。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>08 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>10 / 12</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-4">
-<div class="sheet-head"><span><span class="index">09</span>驗收清單</span><span class="code partial">0 / 3</span></div>
+<div class="sheet-head"><span><span class="index">11</span>驗收清單</span><span class="code partial">0 / 3</span></div>
 <h2 id="part-4">AI</h2>
 <p class="lede">正式聊天與語音可能計費。請使用隔離測試帳號及核准的測試服務。</p>
 <label class="row">
@@ -405,9 +435,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <input type="checkbox" autocomplete="off" value="voice"/>
 <span class="copy"><strong><span class="title">語音與視訊延遲</span><em>待實機驗收</em></strong>
 <span>通話中打斷語音，確認沒有重播。另以手機量測弱網下首段音訊與畫面恢復時間。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>09 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>11 / 12</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-5">
-<div class="sheet-head"><span><span class="index">10</span>驗收清單</span><span class="code partial">0 / 5</span></div>
+<div class="sheet-head"><span><span class="index">12</span>驗收清單</span><span class="code partial">0 / 5</span></div>
 <h2 id="part-5">驗收</h2>
 <p class="lede">保留測試版本與裝置記錄。備份還原及扣費測試一律使用測試資料。</p>
 <label class="row">
@@ -430,9 +460,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <input type="checkbox" autocomplete="off" value="ledger"/>
 <span class="copy"><strong><span class="title">安全性與重複扣費</span><em class="tried">部分已測</em></strong>
 <span>用測試帳本並行重送同一收據。核對成功一次、失敗釋放與帳號隔離。</span></span></label>
-<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>10 / 10</span></div></article>
+<div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>12 / 12</span></div></article>
 </div>
-<footer><span>餘溫 · RE:CORE 手冊 03</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
+<footer><span>餘溫 · RE:CORE 手冊 04</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
 </main>
 <dialog id="confirm" aria-labelledby="clear-title">
 <h3 id="clear-title">清空所有勾選？</h3>

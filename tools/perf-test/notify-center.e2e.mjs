@@ -29,7 +29,7 @@ async function boot(viewport,user) {
   },user);
   await page.goto(env.base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await ready(page);
-  env.cdp=await env.context.newCDPSession(page);
+  if (env.browser.browserType().name()==='chromium') env.cdp=await env.context.newCDPSession(page);
   return env;
 }
 async function ready(page) {
@@ -54,7 +54,20 @@ async function waitOpen(page,view) {
 }
 async function waitClosed(page) { await page.waitForFunction(()=>!WarmthNotify.isOpen() && document.getElementById('wos-nc').hidden,null,{timeout:8000}); }
 async function touchDrag(env,from,to,steps=10) {
-  const {cdp}=env;
+  const {cdp,page}=env;
+  // Playwright WebKit has no CDP input session. Exercise real hit-testing,
+  // pointer capture and the same drawer with its native mouse sequence.
+  if (!cdp) {
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    try {
+      for (let i=1;i<=steps;i++) {
+        await page.mouse.move(from[0]+(to[0]-from[0])*i/steps,from[1]+(to[1]-from[1])*i/steps);
+        await page.waitForTimeout(16);
+      }
+    } finally { await page.mouse.up(); }
+    return;
+  }
   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:from[0],y:from[1]}]});
   for (let i=1;i<=steps;i++) {
     await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:from[0]+(to[0]-from[0])*i/steps,y:from[1]+(to[1]-from[1])*i/steps}]});

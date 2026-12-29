@@ -73,7 +73,7 @@ function fixture(mode,provider,{pending=false,invoice,fault}={}){
         assert.equal(args.p_amount,600-(charged?45:0));
       }else{
         assert.equal(args.p_charge,debits[0].args.p_charge);
-        if(['summary','legacy'].includes(mode))assert.equal(fn,'warmth_refund');
+        if(mode==='legacy')assert.equal(fn,'warmth_refund');
         else {
           assert.equal(fn,'warmth_settle');
           assert.equal(args.p_cost,charged?1:0);
@@ -227,7 +227,13 @@ try{
       if(!successful)assert.match(body,/"error":/);
       else assert.match(body,/\[DONE\]/);
       const bills=body.match(/^: warmth-(pts|rc|pending)\b/gm)||[];
-      assert.equal(bills.length,['day','pack','coins'].includes(mode)?1:0);
+      assert.equal(bills.length,['day','pack','coins','summary'].includes(mode)?1:0);
+      if(mode==='summary'){
+        assert.equal(r.headers.get('x-warmth-settle'),'1');
+        const held=Number(r.headers.get('x-warmth-cost'));
+        assert.ok(held>0);
+        assert.equal(body.trim().split('\n').at(-1),': warmth-pts '+(charged?held:0)+' '+(charged?0:held)+' day');
+      }
       await s.verify({charged,successful});
     });
     await check(mode+'/cancel-before-data',async()=>{

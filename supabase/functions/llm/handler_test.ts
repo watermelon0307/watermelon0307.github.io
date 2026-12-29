@@ -695,8 +695,14 @@ function upSetup(o: { up: Record<string, any>; env?: Record<string, string>; cfg
       const fn = u.pathname.slice("/rest/v1/rpc/".length), args = JSON.parse(init.body || "{}");
       calls.push({ fn, args });
       if (fn === "warmth_consume2") return new Response(JSON.stringify(typeof o.consume === "function" ? o.consume(args) : o.consume || { ok: true, src: "day", used: 1, month: 1, pack: 0 }));
-      if (fn === "warmth_settle") return new Response(JSON.stringify({ ok: true, back: 0, cost: args.p_cost }));
-      if (fn === "warmth_refund") return new Response("null", {status: o.refundStatus || 200});
+      if (fn === "warmth_settle") {
+        const hold = calls.filter(x => x.fn === "warmth_consume2" && x.args.p_charge === args.p_charge).at(-1);
+        assert.ok(hold, "必須有原預扣");
+        assert.ok(args.p_cost >= 0 && args.p_cost <= hold.args.p_cost);
+        const status = args.p_cost === 0 ? o.refundStatus || 200 : 200;
+        return Response.json({ok: true, back: hold.args.p_cost - args.p_cost, cost: args.p_cost}, {status});
+      }
+      if (fn === "warmth_refund") throw Error("有收據的預扣不能退回無收據的舊介面");
       if (fn === "warmth_coins_spend") return new Response(JSON.stringify(typeof o.spend === "function" ? o.spend(args) : o.spend || { ok: true, coins: 900 }));
       if (fn === "warmth_charge_reuse") return o.reuse === undefined ? new Response("not found", { status: 404 }) : new Response(JSON.stringify(o.reuse));
       if (fn === "warmth_coins_refund") return new Response(JSON.stringify({ ok: true, refunded: args.p_amount }), {status: o.refundStatus || 200});
@@ -743,7 +749,7 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   assert.equal(ups[0].url, "https://api.sublyx.org/v1/chat/completions");
   assert.equal(ups[0].model, "gemini-3.8-flash");
   assert.ok(calls.some((x) => x.fn === "warmth_consume2"), "有先預扣");
-  const c0 = calls.find((x) => x.fn === "warmth_consume2")!, rf = calls.find((x) => x.fn === "warmth_refund");
+  const c0 = calls.find((x) => x.fn === "warmth_consume2")!, rf = calls.find((x) => x.fn === "warmth_settle" && x.args.p_cost === 0);
   assert.ok(rf && rf.args.p_charge === c0.args.p_charge, "沒有回覆就整句退回（同一筆扣點）");
   assert.ok(!JSON.stringify(j).includes("sk-test-secret"), "回給 App 的內容沒有金鑰");
   assert.ok(!/gemini|sublyx/i.test(j.error.message), "不外露上游模型名稱");
@@ -774,7 +780,7 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
   assert.deepEqual(ups.map((x) => x.model), ["m1", "m1"]);
   assert.ok(Date.now() - t0 < 20_000, "沒有等滿 90 秒");
   assert.equal(calls.filter((x) => x.fn === "warmth_consume2").length, 1, "只扣一次");
-  assert.ok(!calls.some((x) => x.fn === "warmth_refund"), "成功就不退");
+  assert.ok(!calls.some((x) => x.fn === "warmth_settle" && x.args.p_cost === 0), "成功就不退");
 }
 {
   // 第二把金鑰：主要模型卡住 → 改用 WARMTH_LLM_KEY2 的備用模型（預設 gpt-6.1-sol），帶的是第二把金鑰；只扣一次
@@ -848,7 +854,7 @@ const NF = { status: 404, body: '{"error":{"message":"Resource not found","type"
     assert.equal(r.headers.get("x-should-retry"), retry ? null : "false");
     // 上游暫時出錯（500／502／503／504）換備援模型再試一次（備援不存在時仍回原本的原因）；設定錯誤、頻率限制不重試
     assert.equal(ups.length, [500, 502, 503, 504].includes(st) ? 2 : 1, "HTTP " + st + " 換模型次數");
-    assert.ok(calls.some((x) => x.fn === "warmth_refund"), "HTTP " + st + " 整句退回");
+    assert.ok(calls.some((x) => x.fn === "warmth_settle" && x.args.p_cost === 0), "HTTP " + st + " 整句退回");
   }
   // 額度用完仍然是 quota（不會被當成連線錯誤），也不會打上游
   const q = upSetup({ up: {}, consume: { ok: false, used: 50, month: 50, pack: 0 } });
@@ -921,7 +927,7 @@ console.log("handler_test ok");
       assert.equal(r.status, 502, who + mode);
       assert.equal(j.error.type, "upstream_not_found", who + mode);
       assert.equal(r.headers.get("x-should-retry"), "false", who + mode);
-      const cs = calls.filter((x) => x.fn === "warmth_consume2"), rf = calls.filter((x) => x.fn === "warmth_refund");
+      const cs = calls.filter((x) => x.fn === "warmth_consume2"), rf = calls.filter((x) => x.fn === "warmth_settle" && x.args.p_cost === 0);
       assert.ok(cs.length >= 1, who + mode + " 有預扣");
       assert.equal(rf.length, 1, who + mode + " 退一次");
       assert.equal(rf[0].args.p_charge, cs.at(-1)!.args.p_charge, who + mode + " 退的是同一筆");
@@ -959,7 +965,7 @@ console.log("handler_test ok");
   assert.equal(r1.status, 503);
   assert.notEqual(r1.headers.get("x-should-retry"), "false", "503 可以重試");
   const first = S.calls.find((x) => x.fn === "warmth_consume2")!.args.p_charge;
-  assert.equal(S.calls.filter((x) => x.fn === "warmth_refund").length, 1);
+  assert.equal(S.calls.filter((x) => x.fn === "warmth_settle" && x.args.p_cost === 0).length, 1);
   S.ups.length = 0;
   (S as any).calls.length = 0;
   // 上游恢復
@@ -970,7 +976,7 @@ console.log("handler_test ok");
   const c2 = S2.calls.filter((x) => x.fn === "warmth_consume2");
   assert.equal(c2.length, 1, "重試成功只預扣一次");
   assert.equal(c2[0].args.p_charge, first, "重試用同一筆扣款編號（資料庫以它去重）");
-  assert.equal(S2.calls.filter((x) => x.fn === "warmth_refund").length, 0, "成功不退");
+  assert.equal(S2.calls.filter((x) => x.fn === "warmth_settle" && x.args.p_cost === 0).length, 0, "成功不退");
   assert.equal(S2.ups.length, 1, "成功那次只叫上游一次");
 }
 {
@@ -1395,7 +1401,7 @@ for(const fallback of [false,true]){
   const reservations=calls.filter(x=>x.fn==="warmth_consume2");
   assert.equal(reservations.length,1);
   assert.equal(reservations[0].args.p_cat,"multi");
-  assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,fallback?0:1);
+  assert.equal(calls.filter(x=>x.fn==="warmth_settle" && x.args.p_cost===0).length,fallback?0:1);
 }
 // Group turns must not use the same slow upstream as its own fallback.
 // A real second route remains eligible under a single charge.
@@ -1413,7 +1419,7 @@ for (const fallback of [false,true]) {
   assert.equal(r.headers.get("x-warmth-len"),null);
   assert.equal(calls.filter(x=>x.fn==="warmth_consume2").length,1);
   assert.equal(calls.find(x=>x.fn==="warmth_consume2")!.args.p_cat,"chat");
-  assert.equal(calls.filter(x=>x.fn==="warmth_refund").length,fallback?0:1);
+  assert.equal(calls.filter(x=>x.fn==="warmth_settle" && x.args.p_cost===0).length,fallback?0:1);
 }
 for (const effort of ["off","low"]){
   let cap=0;

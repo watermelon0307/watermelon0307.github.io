@@ -69,7 +69,7 @@ try{
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
-  for(const name of ['index.app.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-device.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);
@@ -168,13 +168,19 @@ try{
 
   const next='fixture-next';
   const previous=source.replace('const VERSION = "'+build+'"','const VERSION = "'+next+'"');
-  await writeFile(doc,header.replace('content="'+build+'"','content="'+next+'"'));
+  const nextHeader=header.replace('content="'+build+'"','content="'+next+'"');
+  const documentPin=text=>'const ENTRY_DOCUMENT = '+JSON.stringify(['index.html',Buffer.byteLength(text),sha(text)])+';';
+  assert.ok(previous.includes(documentPin(header)));
+  await writeFile(doc,nextHeader);
   await writeFile(worker,previous);
   run([],/Optional offline assets changed/);
   assert.equal(await read(),previous);
   run(['--write']);
   const updated=await read();
-  assert.equal(updated,previous.replace('const STARTUP_VERSION = "'+build+'"','const STARTUP_VERSION = "'+next+'"'));
+  assert.equal(await readFile(doc,'utf8'),nextHeader);
+  assert.equal(updated,previous
+    .replace('const STARTUP_VERSION = "'+build+'"','const STARTUP_VERSION = "'+next+'"')
+    .replace(documentPin(header),documentPin(nextHeader)));
   run();
   console.log('✓ a new release requires an explicit snapshot update');
 
