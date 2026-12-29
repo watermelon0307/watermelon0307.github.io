@@ -69,7 +69,7 @@ try{
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
 
-  for(const name of ['index.app.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
+  for(const name of ['index.app.js','yw-mind.js','yw-share.js','yw-tutorial.css','os/badge.js','index.app.css','os/chat-search-index.mjs']){
     const path=join(temp,name), bytes=await readFile(path);
     const edited=Buffer.from(bytes);edited[0]^=1;
     await writeFile(path,edited);

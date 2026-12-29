@@ -319,7 +319,7 @@ const small=new Set(smallShell);
 const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
-const entryTags=new Map([['index.app.js',2],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
+const entryTags=new Map([['index.app.js',2],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1]]);
 let entryHtml=withSettings;
 assert.equal(new Set(patchPaths).size,patchPaths.length);
 for(const path of patchPaths){

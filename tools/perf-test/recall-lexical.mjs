@@ -35,6 +35,39 @@ for(let i=0;i<144;i++){
   const query=i%4===0?'雪杉咖啡店':line(), opts={now,focus:line(),lexicalOnly:i%2===0};
   const pick={limit:next(7)+1,pinKeep:next(4),fill:next(3)};
   const rank=mind.rank(rows,query,opts), selection=mind.pm.pick(rows,rank,pick);
+  // Compare cold, partially built and hot searches. The new array and
+  // objects are intentional. Scores must use the current row and time.
+  let pending;
+  const termIndex={defer(build){ pending=build; }};
+  const search=(input,q,o)=>{
+    const actual=mind.rank(input,q,{...o,termIndex});
+    const expected=(baseline||mind).rank(input,q,o);
+    assert.deepEqual(ids(actual),ids(expected));
+    for (const order of [actual,input,input.slice().reverse()]){
+      const cached=mind.pm.pick(input,order,{...pick,termIndex});
+      assert.deepEqual(ids(cached),ids((baseline||mind).pm.pick(input,order,pick)));
+    }
+    assert(actual.every(r=>input.includes(r)));
+  };
+  search(rows,query,opts);
+  const interrupted=pending;
+  for(let p=0;p<10;p++)pending();
+  search(rows,query,opts);
+  assert.equal(interrupted(),false);
+  while(pending()){}
+  search(rows,query,opts);
+  assert.equal(termIndex.rows.size,rows.length);
+  const revised=rows.slice(1).reverse().map((m,k)=>({...m,hits:k,importance:1+k%5}));
+  revised[1].content='石階旁的樹葉';
+  revised[2].state='改到明天早上';
+  revised[3].keys=['new_terms','牽牛花'];
+  revised.push({id:'added',content:'海風與藍天',importance:3});
+  const revisedOpts={...opts,now:now+7200000,focus:'牽牛花',boost:m=>m.hits?2:1};
+  search(revised,'牽牛花與樹葉',revisedOpts);
+  assert.equal(termIndex.rows.has(rows[0].id),false);
+  assert.equal(termIndex.rows.has(revised[1].id),false);
+  while(pending()){}
+  search(revised,'牽牛花與樹葉',revisedOpts);
   assert(selection.length<=pick.limit && selection.every(m=>rows.includes(m)&&!m.retracted));
   for(let k=0;k<selection.length;k++)
     assert(!selection.slice(0,k).some(m=>mind.pm.near(selection[k].content,m.content,.5)));
@@ -49,5 +82,19 @@ for(let i=0;i<144;i++){
     assert.deepEqual(mind.pm.profileParts(rows,{}),baseline.pm.profileParts(rows,{}));
   }
   checked+=rows.length;
+}
+{
+  let next;
+  const termIndex={defer(fn){next=fn;}};
+  const rows=Array.from({length:700},(_,i)=>({id:'row'+i,
+    content:Array.from({length:62},(_,j)=>'word'+(i*62+j)).join(' ')}));
+  rows.push({id:'large',content:'枝葉'.repeat(900)},{id:'long',content:'m'.repeat(100)});
+  const query='word269 word38888 枝葉';
+  const expected=ids((baseline||mind).rank(rows,query,{now}));
+  const run=()=>assert.deepEqual(ids(mind.rank(rows,query,{now,termIndex})),expected);
+  run();while(next()){}
+  assert(termIndex.words.size>=32768 && termIndex.words.size<36000);
+  assert(!termIndex.rows.has('large') && !termIndex.rows.has('long'));
+  run();
 }
 console.log('lexical selection',{checked,reference:!!baseline});

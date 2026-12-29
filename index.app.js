@@ -3134,6 +3134,7 @@ let ywFileEpoch=0;
 const ywMediaWrites=new Set(), ywReaderStops=new Set();
 function ywStopMediaWrites() {
   ++ywFileEpoch;
+  ywDropTerms();
   ywSpeechCache.cool();
   ywStopServiceWork();
   for (const ctrl of [...ywReaderStops]) ctrl.abort();
@@ -14130,6 +14131,10 @@ class dCA {
     this.raw.exec(`CREATE INDEX IF NOT EXISTS idx_memories_inactive_source ON memories(character_id,source_message_id) WHERE source_message_id IS NOT NULL AND (retracted_at IS NOT NULL OR superseded_by IS NOT NULL OR state='待你同意')`);
     // 分享給別的角色的記憶通常只有幾條：想起時不用掃整張表。
     this.raw.exec("CREATE INDEX IF NOT EXISTS idx_memories_shared ON memories(created_at) WHERE scope IN ('some','all')");
+    // Keep eligible memories in the exact order used by direct chat.
+    // Source, current branch and permissions remain live predicates.
+    this.raw.exec(`CREATE INDEX IF NOT EXISTS idx_memories_recall ON memories(character_id,pinned DESC,created_at DESC)
+      WHERE retracted_at IS NULL AND superseded_by IS NULL AND COALESCE(state,'') <> '待你同意' AND COALESCE(scope,'')<>'me'`);
     // Add after migrating unresolved.source_message_id for old saves. A
     // flag affects one source across roles, while schedules need only the
     // latest few still-open reminders in a single role.
@@ -21679,6 +21684,7 @@ function ywMemPatchRow(e, id, x) {
   set.length && e.db.run(`UPDATE memories SET ${set.join(", ")} WHERE id=?`, ...args, id);
 }
 function ywMemoryChanged(e,cid,retired=[],shared=false) {
+  if (ywActiveTerms?.db===e.db && ywActiveTerms.cid===cid) ywDropTerms();
   // 這位有分享出去的記憶：別的角色手上正在用的那份也要作廢，重新讀過才算
   try { shared=shared||!!e.db.get?.("SELECT 1 FROM memories WHERE scope IN ('some','all') AND character_id=? LIMIT 1",cid); } catch { shared=true; }
   if (shared) {
@@ -21849,7 +21855,7 @@ function ywMindRank(e, A, t) {
   if (!M) return null;
   try {
     const i = t.t;
-    return M.rank(e, A, { now: t.now, focus: t.focus, boost: (m) => (m.why && m.why.trim() ? i.whyBoost : 1) * (m.resolved ? i.resolvedFactor : 1) * FfA(m, t.mood, i) * (1 + 0.1 * Math.log2(1 + (Number(m.hits) || 0))) });
+    return M.rank(e, A, { now: t.now, focus: t.focus, termIndex:t.termIndex, boost: (m) => (m.why && m.why.trim() ? i.whyBoost : 1) * (m.resolved ? i.resolvedFactor : 1) * FfA(m, t.mood, i) * (1 + 0.1 * Math.log2(1 + (Number(m.hits) || 0))) });
   } catch (x) {
     console.error("[mind] rank", x);
     return null;
@@ -21943,6 +21949,63 @@ const ywPM = () => {
   return M && M.pm ? M.pm : null;
 };
 const ywRecallVersions = new WeakMap();
+// Retain terms for one live direct conversation until the view changes. Every turn still
+// reads the authorised rows from SQLite. Never cache prompt text, query
+// history, shared grants, mood, order, scores or vector responses.
+let ywActiveTerms;
+function ywDropTerms() {
+  const job=ywActiveTerms;
+  if (!job) return;
+  ywActiveTerms=null;
+  clearTimeout(job.expiry);
+  job.cancel?.();
+  job.rows=job.words=null;
+}
+function ywTermsAllowed() {
+  const f=globalThis.WarmthFluid;
+  return !document.hidden && !f?.policy?.lowMemory && f?.config?.mode!=="eco" &&
+    !(globalThis.navigator?.deviceMemory<=2) && !globalThis.YWPreferences?.low?.();
+}
+function ywChatTerms(e,cid,count,room) {
+  const owner=ywSessionOwner(), epoch=ywFileEpoch;
+  if (!owner || count<512 || !ywTermsAllowed() || !ywBurstCurrent(e)) {
+    ywDropTerms();
+    return;
+  }
+  let job=ywActiveTerms;
+  if (!job || job.db!==e.db || job.cid!==cid || job.room!==room || job.owner!==owner || job.epoch!==epoch) {
+    ywDropTerms();
+    job=ywActiveTerms={db:e.db,cid,room,owner,epoch,defer,page:globalThis.WarmthOS?.current};
+  }
+  // Replace any pending build with the current (already filtered) rows.
+  job.cancel?.();
+  job.cancel=null;
+  clearTimeout(job.expiry);
+  job.expiry=setTimeout(ywDropTerms,120000);
+  return job;
+  function defer(step) {
+    const idle=typeof requestIdleCallback==="function" && typeof cancelIdleCallback==="function";
+    function schedule() {
+      const token=idle ? requestIdleCallback(pump) : setTimeout(pump,24);
+      job.cancel=()=>idle ? cancelIdleCallback(token) : clearTimeout(token);
+    }
+    function pump(deadline) {
+      if (ywActiveTerms!==job) return;
+      job.cancel=null;
+      if (!ywTermsAllowed() || !ywBurstCurrent(e) || epoch!==ywFileEpoch || owner!==ywSessionOwner()) {
+        ywDropTerms();
+        return;
+      }
+      try {
+        const until=performance.now()+Math.min(3,deadline?.timeRemaining?.()??3);
+        for (let i=0;i<192 && performance.now()<until;i++) if (!step()) return;
+        schedule();
+      } catch { ywDropTerms(); }
+    }
+    schedule();
+  }
+}
+
 function ywRecallGuard(db, cid) {
   let versions = ywRecallVersions.get(db);
   if (!versions) ywRecallVersions.set(db, versions = new Map());
@@ -22145,7 +22208,7 @@ function ywPMAfter(e, A, n, p) {
 function ywPMPick(s, A, t, fallback, a) {
   const P = ywPM();
   if (P) try {
-    return P.pick(s, ywMindRank(s, A, t) || fallback(), { limit: t.limit, pinKeep: 0, fill: t.backgroundFill });
+    return P.pick(s, ywMindRank(s, A, t) || fallback(), { limit: t.limit, pinKeep: 0, fill: t.backgroundFill, termIndex:t.termIndex });
   } catch (x) {
     console.error("[pm] pick", x);
   }
@@ -22454,7 +22517,7 @@ function Gm(e, A, t, i, n = {}) {
   const cap = n.cap > 0 ? n.cap : 0, total = cap && n.total > 0 ? Math.min(cap, n.total) : cap || (n.total > 0 ? n.total : 0);
   total && (i = Math.min(i, total));
   const s = e.now().getTime(), rows = n.rows ?? ywRecallRows(e,A), ywCl = ywCoolMap(e, A);
-  const r = rows.filter(B => B.pinned || !(ywCl[B.id] > s)), g = su(e, A), I = e.data.tuning.memory, C = ywMindBudget(jfA(r, t, { limit: i, backgroundFill: cap ? 0 : 1, focus: n.focus || "", now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback && !cap ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) }), i);
+  const r = rows.filter(B => B.pinned || !(ywCl[B.id] > s)), g = su(e, A), I = e.data.tuning.memory, C = ywMindBudget(jfA(r, t, { limit: i, termIndex:n.termIndex, backgroundFill: cap ? 0 : 1, focus: n.focus || "", now: s, rand: e.rand, t: I, flashbackPerTurn: n.flashback && !cap ? e.data.tuning.chat.flashbackPerTurn : 0, mood: g ? { valence: g.valence, arousal: g.arousal } : null, pastRange: PfA(t, new Date(s), Hf(e, A).firstAt, I.firstMetDays) }), i);
   if (total) {
     // 你問到某段時間：至少留一個位子給那段時間的事
     total > 1 && C.past.length && (C.picked = C.picked.slice(0, total - 1));
@@ -36682,7 +36745,10 @@ async function Ul(e, A) {
   const resident=ywResident(rows), loose=resident.ids.size ? rows.filter(m=>!resident.ids.has(m.id)) : rows;
   // 向量記憶也有找到時，三條裡留一條的位子給它
   const recallTop=recallMax || ywRecallTop, vectorRoom=recallTop===ywRecallTop && recalled && validRecall?.() ? 1 : 0;
-  const memories = !mayRecall ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { rows: loose, cap: recallMax, total: recallTop-vectorRoom, trace, flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") });
+  const termIndex = mayRecall && A.live && c && r==="chat" && !A.crisis && !A.ywVisit && !contact
+    ? ywChatTerms(e,i.id,loose.length,t.id) : undefined;
+  if (!termIndex && A.live && r==="chat" && ywActiveTerms) ywDropTerms();
+  const memories = !mayRecall ? "" : Gm(e, i.id, p, n.memoriesPerTurn, { rows: loose, termIndex, cap: recallMax, total: recallTop-vectorRoom, trace, flashback: c && !A.crisis, focus: String(d.filter((hA) => hA.sender === "user" && hA.kind !== "image").at(-1)?.content ?? "") });
   if (mayRecall && recalled && validRecall?.()) {
     for (const id of resident.ids) trace.ids?.add(id);
     const selected = selectRecall?.(trace.ids, Math.max(0, recallTop - (trace.count || 0)));
@@ -53799,6 +53865,14 @@ function ywEndListReads() {
 }
 for (const type of ["yw:owner-leaving","yw:writer-paused","yowen:logout"])
   document.addEventListener(type,ywEndListReads);
+for (const type of ["yw:owner-leaving","yw:writer-paused","yowen:logout","yw:guest-changed"])
+  document.addEventListener(type,ywDropTerms);
+window.addEventListener("pagehide",ywDropTerms);
+document.addEventListener("visibilitychange",()=>{ if (document.hidden) ywDropTerms(); });
+window.addEventListener("warmth:fluid",()=>{ if (ywActiveTerms && !ywTermsAllowed()) ywDropTerms(); });
+window.addEventListener("wos:front",()=>{
+  if (ywActiveTerms && ywActiveTerms.page!==globalThis.WarmthOS?.current) ywDropTerms();
+});
 
 function ywReadLists() {
   const scope=ywEditScope(), revision=globalThis.YWVecMemApp?.db?.raw?.listRevision;

@@ -34,6 +34,7 @@ const ctx=vm.createContext({
   AS(key,bytes){return new Promise(resolve=>writes.push({key,bytes,resolve}));}
 });
 vm.runInContext(section('const ywSpeechCache=', 'function ywReadRange(')+
+  section('let ywActiveTerms;', 'function ywTermsAllowed(')+
   section('let ywFileEpoch=0;', 'function ywMediaFailure(')+
   section('const ywServiceWork=', 'class LdA {')+
   section('let _y = null;','var tk = { exports: {} }')+

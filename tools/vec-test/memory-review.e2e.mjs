@@ -61,7 +61,9 @@ const r=await memoFixture(async()=>{
   const m=(await(await fetch('/api/characters/mira/memories')).json()).memories.find(x=>x.id===prev.keep);
   out.keep=m&&[m.title,m.brief,m.keys,m.scope,m.scopeTo,m.image,m.imageName];
   const NEW=['title','brief','scope','scope_to','reviewed_at','image','image_name'];
+  // Reconstruct the legacy schema before scope and its indexes existed.
   db.raw.exec('DROP INDEX IF EXISTS idx_memories_shared');
+  db.raw.exec('DROP INDEX IF EXISTS idx_memories_recall');
   for(const c of NEW)db.raw.exec('ALTER TABLE memories DROP COLUMN '+c);
   const n=db.get('SELECT count(*) n FROM memories').n;
   db.run("INSERT INTO memories(id,character_id,kind,content,state,importance,pinned,source,created_at) VALUES('legacy','mira','fact','對方以前養過一隻叫布丁的倉鼠','',3,0,'chat',?)",Date.now()-864e5);
@@ -72,6 +74,7 @@ const r=await memoFixture(async()=>{
   const old=(await(await fetch('/api/characters/mira/memories')).json()).memories.find(x=>x.id==='legacy');
   out.old=[old.title,old.scope,old.reviewed,old.image]; out.recall=/布丁/.test(T.Gm(YWVecMemApp,'mira','你記得布丁嗎',6));
   db.migrate();   // 再跑一次也不會壞
+  out.indexes=db.all("PRAGMA index_list(memories)").map(i=>i.name).filter(n=>['idx_memories_recall','idx_memories_shared'].includes(n)).sort();
   return out;
 });
 
@@ -86,5 +89,6 @@ assert.deepEqual([r.leak,r.searchLeak,r.mcpLeak],[false,false,false]);
 assert.deepEqual(r.shared,['',true]); assert.equal(r.sharedMark,400); assert.equal(r.sharedAlive,null);
 assert.deepEqual(r.reload.keep,['陽台窗簾','選了窗簾',['窗簾'],'some',['noel'],'/uploads/u_curtain.jpg','淺藍窗簾']);
 assert.deepEqual([r.reload.before,r.reload.after,r.reload.rows],[[],NEW.length,1]);
+assert.deepEqual(r.reload.indexes,['idx_memories_recall','idx_memories_shared']);
 assert.deepEqual(r.reload.old,['','',null,'']); assert.equal(r.reload.recall,true);
 console.log('✓ 記憶庫邊界：升級、重開、總數、框、收起來的不外流、分享的不能亂標');

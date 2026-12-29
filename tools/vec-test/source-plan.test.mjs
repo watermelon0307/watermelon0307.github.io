@@ -61,12 +61,18 @@ try {
     probe.rows.length=0;
     const value=fn();
     const plan=probe.sql.flatMap(([query,args])=>db.prepare('EXPLAIN QUERY PLAN '+query).all(...args)
-      .map(x=>x.detail).filter(s=>/\b(?:SCAN|SEARCH) (?:memories|unresolved|mi)\b/.test(s)));
+      .map(x=>x.detail).filter(s=>/\b(?:SCAN|SEARCH) (?:memories|unresolved|mi)\b|USE TEMP B-TREE/.test(s)));
     result[label]={rows:probe.rows.slice(),plan};
     return value;
   }
   measure('flag',()=>ctx.ywSourceChanged(app,{members:['B']},'s105'));
   const one=measure('fact',()=>ctx.ywRecallRows(app,'A',['m20000','m20000','missing']));
+  const eligible=measure('ordered',()=>ctx.ywRecallRows(app,'A'));
+  assert.equal(eligible.length,20000);
+  assert.equal(eligible[0].id,'m20000');
+  assert.equal(eligible.at(-1).id,'m1');
+  assert.ok(result.ordered.plan.some(s=>s.includes('idx_memories_recall')));
+  assert.ok(!result.ordered.plan.some(s=>s.includes('USE TEMP B-TREE')));
   const hook=measure('hook',()=>ctx.pc(app,'A',false,['u20000','u20000','missing']));
   const recent=measure('schedule',()=>ctx.pc(app,'A',false,null,-5));
   const open=measure('tidy',()=>ctx.pc(app,'A',false,null,30));

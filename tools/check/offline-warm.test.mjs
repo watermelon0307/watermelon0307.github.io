@@ -120,7 +120,7 @@ function setup(){
   t.options.offline=true;
   t.options.response=()=>{throw Error('no network');};
   const {shell,required,foreground}=t.boot(null);
-  for(const path of ['index.app.js','os/badge.js','yw-tutorial.css','yw-share.js']){
+  for(const path of ['index.app.js','yw-mind.js','os/badge.js','yw-tutorial.css','yw-share.js']){
     const base=scope+path;
     const tag=html.split('./'+path+'?v=')[1].split('"')[0];
     assert.match(tag,/^[a-f0-9]{20}$/);

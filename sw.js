@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1920-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1921-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1920-recore";
+const STARTUP_VERSION = "2026-12-29-v1921-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -868,7 +868,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3977916,"987769557937b95556947eb009aabcc4b8d1b8412a9af0ae0697e51c177cc073"],
+  ["index.app.js",3981328,"8c62d633185cea362948569b2dfc314ec6e627d30521bb8450f1b2a0f9b74a4e"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",386972,"e70e3e6f3764e7206edfec758a64cd995f2084e95e29bc6471baffe29f31598a"],
   ["os/Main.dc.html",432560,"a871a7c4b181ac3f51d2cc57f292433beb8ec1db90b4f0f577e20018cea25ae7"],
@@ -1054,7 +1054,7 @@ const PATCH_FILES = [
   ["yw-locate.js",16398,"535bb18e29c446404d0eb2119dc7f1f25be6bb5b0941bfce1a2cc9ac78f86673"],
   ["yw-lock.js",14678,"ad5341b43730002a413b7d33301061fd90d51d4a85c3182bc4cbd1dd93e097e8"],
   ["yw-memfile.js",42764,"f684b2c0183443e1d7fcb1825cc7c1bbdeff1a8aa5fb7ae24a4cabfa9e7f9e96"],
-  ["yw-mind.js",69137,"bd060578f0e00a5b390de2a1521de48a64db23c4301d5215914ab7d1508cbb7f"],
+  ["yw-mind.js",73143,"2dcfb8d421b199611799387bce5d9562a4f7cc7c6a6368a8b5e03b7c8ea70444"],
   ["yw-music-api.js",20192,"3fb7e22250844a874cb3b76b37be2b49778f27c7fc7f0bd1936fdeaf8d4f5185"],
   ["yw-native-runtime.js",12078,"dd386723fa37da868b68eb2d411f3a141a07f88bc2794e25e06e09ece40d45df"],
   ["yw-nl.js",65401,"fea0462d7ccace2bee35e89ea918383dbe912840ebf78a07f5a1c4648cd41780"],
@@ -1085,7 +1085,7 @@ const PATCH_FILES = [
 // Content-versioned tags must not bypass this worker's offline cache.
 // Only the exact public URLs of this release can reuse canonical entries.
 const ENTRY_ALIASES = new Map();
-for (const path of ["index.app.js","yw-share.js","os/badge.js","yw-tutorial.css"]) {
+for (const path of ["index.app.js","yw-mind.js","yw-share.js","os/badge.js","yw-tutorial.css"]) {
   const name=new URL(path,SCOPE).href;
   const digest=PATCH_FILES.find(row=>row[0]===path)[2];
   ENTRY_ALIASES.set(name+"?v="+digest.slice(0,20),name);

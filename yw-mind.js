@@ -181,16 +181,72 @@
   function queryParts(text) {
     return { words: Array.from(new Set(terms(text))), phrases: phrases(text) };
   }
-  function indexTerms(docs, query, focus) {
+  // The caller owns one short-lived index for a single profile and role.
+  // Recheck the exact current input on every read. Only tokenisation and
+  // normalisation are reusable. Never reuse a result, score or permission.
+  function lookupTerms(docs, wanted, lease) {
+    if (!lease || !docs.length) return null;
+    const words = lease.words || (lease.words = new Map());
+    const previous = lease.rows, rows = lease.rows = new Map(), queue = [];
+    const matches = new Array(words.size);
+    for (const [key,word] of wanted) {
+      const code = words.get(key);
+      if (code !== undefined) matches[code] = word;
+    }
+    // At most 640 Ki UTF-16 source units for the currently selected role.
+    // Older or unusually long memories still run through the normal scanner.
+    let remaining=640*1024;
+    for (let i=0; i<docs.length && i<16384; i++) {
+      const doc=docs[i], size=doc.text.length;
+      if (typeof doc.id!=='string' || doc.id.length>192 || !size || size>1536 || size>remaining) continue;
+      remaining-=size;
+      const cached=previous?.get(doc.id);
+      if (cached && cached.charCodeAt(0)===size && cached.startsWith(doc.text,5) &&
+          cached.charCodeAt(4)===doc.body.length && cached.startsWith(doc.body,5+cached.charCodeAt(3))) {
+        rows.set(doc.id,cached);
+        doc.indexed=cached;
+      } else queue.push({id:doc.id,text:doc.text,body:doc.body});
+    }
+    if (queue.length && words.size<32768) {
+      let next=0;
+      lease.defer(function build() {
+        if (lease.rows!==rows || next===queue.length || words.size>=32768) return false;
+        const item=queue[next], terms=[];
+        queue[next++]=null;
+        if (/[a-zA-Z0-9]{65}/.test(item.text)) return next<queue.length;
+        function encode(key) {
+          let code=words.get(key);
+          if (code===undefined) words.set(key,code=words.size);
+          return code;
+        }
+        scanTerms(item.text.toLowerCase(),key=>terms.push(encode(key)));
+        const salient=new Set();
+        collectSalient(item.body,word=>salient.add(encode(termKey(word))));
+        const normal=norm(item.text);
+        // Five UTF-16 header units identify the exact text, normalised
+        // text, term IDs and body within the text. The remaining units are
+        // unique salient IDs for duplicate detection. Never persist them.
+        const header=String.fromCharCode(item.text.length,normal.length,terms.length,
+          item.text.indexOf(item.body),item.body.length);
+        rows.set(item.id,[header,item.text,normal,String.fromCharCode(...terms,...salient)].join(''));
+        return next<queue.length;
+      });
+    }
+    return matches;
+  }
+  function indexTerms(docs, query, focus, lease) {
     const wanted = new Map();
     for (const word of query.words) wanted.set(termKey(word), word);
     if (focus) for (const word of focus.words) wanted.set(termKey(word), word);
     const df = Object.create(null);
     let length = 0, count, tf;
     const normalize = query.phrases.length || focus?.phrases.length;
+    const matches=lookupTerms(docs,wanted,lease);
     function add(key) {
       ++count;
-      const word = wanted.get(key);
+      record(wanted.get(key));
+    }
+    function record(word) {
       if (!word) return;
       if (!tf) tf = Object.create(null);
       if (!tf[word]) df[word] = (df[word] || 0) + 1;
@@ -199,10 +255,20 @@
     for (const doc of docs) {
       count = 0;
       tf = null;
-      scanTerms(doc.text.toLowerCase(), add);
+      if (doc.indexed) {
+        const entry=doc.indexed, start=doc.text.length+5, end=start+entry.charCodeAt(1);
+        count=entry.charCodeAt(2);
+        for (let i=end; i<end+count; i++) {
+          const word=matches[entry.charCodeAt(i)];
+          if (word) record(word);
+        }
+        if (normalize) doc.normal=entry.slice(start,end);
+      } else {
+        scanTerms(doc.text.toLowerCase(), add);
+        if (normalize) doc.normal=norm(doc.text);
+      }
       length += doc.length = count;
       doc.tf = tf;
-      if (normalize) doc.normal = norm(doc.text);
     }
     return {docs, df, avg: length / docs.length || 1};
   }
@@ -240,11 +306,11 @@
   function rank(mems, query, opts) {
     opts = opts || {};
     var now = num(opts.now, Date.now()), K = opts.k || 60;
-    var docs = (mems || []).map(function (m) { return { id: m.id, text: docText(m) }; });
+    var docs = (mems || []).map(function (m) { return { id: m.id, text: docText(m), body: str(m.content) }; });
     var lists = [];
     const main = queryParts(query);
     const focus = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? queryParts(opts.focus) : null;
-    const index = indexTerms(docs, main, focus);
+    const index = indexTerms(docs, main, focus, opts.termIndex);
     var lex = bm25(index, main), maxLex = 0, id0;
     for (id0 in lex) if (lex[id0] > maxLex) maxLex = lex[id0];
     // 只靠一兩個單字沾到邊的（不到最高分的兩成）不算命中：RRF 只看名次，不濾掉的話「小」這種字也會被當成很相關
@@ -663,11 +729,26 @@
     return Object.keys(out);
   }
   // 同一輪只拆一次候選。只保留已選出的少數幾條，離開函式即釋放。
-  function distinctHalf() {
+  function distinctHalf(lease) {
     const kept = [];
     return function (row) {
+      const cached=lease?.rows?.get(row.id), body=str(row.content);
+      if (cached && cached.charCodeAt(4)===body.length && cached.startsWith(body,5+cached.charCodeAt(3))) {
+        const offset=5+cached.charCodeAt(0)+cached.charCodeAt(1)+cached.charCodeAt(2);
+        const size=cached.length-offset;
+        if (size<3) return true;
+        for (const other of kept) {
+          const need=Math.max(3,Math.ceil(Math.min(size,other.size)/2));
+          let common=0;
+          for (let i=offset;i<cached.length;i++) if (other.has(cached.charCodeAt(i)) && ++common>=need) return false;
+        }
+        const words=new Set();
+        for (let i=offset;i<cached.length;i++) words.add(cached.charCodeAt(i));
+        kept.push(words);
+        return true;
+      }
       const words = new Set();
-      collectSalient(row.content, word => words.add(word));
+      collectSalient(body, word => words.add(lease?.words?.get(termKey(word)) ?? word));
       if (words.size >= 3) {
         for (const other of kept) {
           const need = Math.max(3, Math.ceil(Math.min(words.size, other.size) / 2));
@@ -725,7 +806,7 @@
     o = o || {};
     var limit = Math.max(1, num(o.limit, 6)), pinKeep = Math.max(0, num(o.pinKeep, 0)), fill = Math.max(0, num(o.fill, 2));
     var live = (mems || []).filter(function (m) { return m && !m.retracted; }), out = [], seen = {};
-    const accept = distinctHalf();
+    const accept = distinctHalf(o.termIndex);
     function add(m) {
       if (seen[m.id] || out.length >= limit) return;
       seen[m.id] = 1;
@@ -736,7 +817,10 @@
       .sort(function (a, b) { return num(b.importance, 3) - num(a.importance, 3) || num(b.createdAt, 0) - num(a.createdAt, 0); })
       .slice(0, Math.min(pinKeep, Math.max(0, limit - 2))).forEach(add);
     // 2. 相關的，照排名
-    (ranked || []).forEach(function (m) { if (m && !m.retracted) add(m); });
+    if (ranked) for (const m of ranked) {
+      if (out.length>=limit) break;
+      if (m && !m.retracted) add(m);
+    }
     // 3. 還有空位：補最重要（5 分的人生大事）、沒過期的（不補已經是過去式的和收藏的話）。
     //    12/12 起只補 5 分的、而且已經有相關的就不補：平常的「重要」記憶留給長期輪廓，不要每句都塞
     if (out.length < limit && !out.length && fill > 0) {

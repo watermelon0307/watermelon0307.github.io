@@ -7,6 +7,7 @@ const {browser,page,base,srv}=await localBrowser();
 const errors=[];
 const size=Number(process.env.RECALL_ROWS||4000);
 const turns=Number(process.env.RECALL_TURNS||5);
+const cache=process.env.RECALL_IDLE==='1';
 assert(Number.isSafeInteger(size)&&size>=1&&size<=100000);
 assert(Number.isSafeInteger(turns)&&turns>=1&&turns<=50);
 try {
@@ -22,7 +23,8 @@ try {
     jfA=timed('rank',jfA);
     ywPMProfile=timed('profile',ywPMProfile);
     ywMindFixNote=timed('fix',ywMindFixNote);
-    window.memProbe={Ul,Xn,zA,sc,ywRecallRows,ywResident,Gm,jfA,ec,Of,ywPMProfile,ywMindFixNote};
+    window.memProbe={Ul,Xn,zA,sc,ywRecallRows,ywResident,Gm,jfA,ec,Of,ywPMProfile,ywMindFixNote,
+      terms:()=>ywActiveTerms,ensureTerms:ywChatTerms,changed:ywMemoryChanged};
   `;
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',body:source+probe}));
@@ -38,7 +40,7 @@ try {
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.memProbe && window.YWVecMemApp &&
     window.ywMind?.pm && window.YWVecMem?._app(),null,{timeout:45000});
-  const results=await page.evaluate(async ({size,turns})=>{
+  const results=await page.evaluate(async ({size,turns,cache})=>{
     const e=YWVecMemApp,{db}=e,f=memProbe;
     for(const [obj,k] of [[ywMind,'rank'],[ywMind.pm,'pick']]){
       const original=obj[k];
@@ -93,6 +95,17 @@ try {
         'turn_'+i,room,'還記得雪杉讀書會嗎？',e.now().getTime());
       window.timings={started:performance.now()};
       await f.Ul(e,{live:true,conv:f.Xn(db,room),character:f.zA(db,cid),allowActions:false});
+      if(cache){
+        const index=f.terms();
+        if(!index || index.cid!==cid)throw Error('no current chat index');
+        const begin=performance.now();
+        while(index.cancel && performance.now()-begin<15000)
+          await new Promise(done=>setTimeout(done,20));
+        if(index.cancel || !index.rows || index.rows.size<Math.min(size,2000)*.9)throw Error('idle indexing did not settle');
+        const record=answer.at(-1);
+        record.prepared=index.rows.size;
+        record.background=performance.now()-begin;
+      }
     }
     // Compare the projection with the same account's full view, including
     // attribution, corrections, attachments, retractions and privacy changes.
@@ -133,8 +146,39 @@ try {
     db.run("UPDATE memories SET retracted_at=? WHERE id='fact'",now);
     if(latest().some(m=>m.id==='fact')||f.ywMindFixNote(e,cid))throw Error('retraction');
     if(db.get("SELECT image FROM memories WHERE id='fact'").image!==nested)throw Error('lost source');
+    if(cache){
+      const active=f.terms(),snapshot=latest();
+      const cached=()=>ywMind.rank(snapshot,query,{now,termIndex:active}).map(x=>x.id);
+      const expected=ywMind.rank(snapshot,query,{now}).map(x=>x.id);
+      if(JSON.stringify(cached())!==JSON.stringify(expected)||active.rows.has('fact'))
+        throw Error('revoked memory retained by lexical index');
+      const changed=snapshot[0];
+      changed.content='沿河的海棠樹';
+      const find=()=>ywMind.rank(snapshot,'海棠樹',{now,termIndex:active});
+      if(!find().includes(changed))throw Error('edited row stayed stale');
+      const branch=f.ensureTerms(e,cid,size,'another-room');
+      if(!branch || branch===active || active.rows || active.words)throw Error('conversation changed but index survived');
+      ywMind.rank(snapshot,query,{now,termIndex:branch});
+      const other=f.ensureTerms(e,'another',size);
+      if(!other || other===branch || branch.rows || branch.words)throw Error('role switch kept the previous index');
+      const current=f.ensureTerms(e,cid,size);
+      ywMind.rank(snapshot,query,{now,termIndex:current});
+      f.changed(e,cid);
+      if(f.terms()||current.rows||current.words)throw Error('memory changes did not release the current index');
+      const saved=WarmthFluid.config;
+      const low=f.ensureTerms(e,cid,size);
+      ywMind.rank(snapshot,query,{now,termIndex:low});
+      if(!WarmthFluid.save({...saved,lowMemory:true}) || f.terms() || low.rows || f.ensureTerms(e,cid,size))
+        throw Error('low-memory mode retained lexical data');
+      if(!WarmthFluid.save(saved))throw Error('preference restore failed');
+      const close=f.ensureTerms(e,cid,size);
+      ywMind.rank(snapshot,query,{now,termIndex:close});
+      document.dispatchEvent(new CustomEvent('yw:writer-paused'));
+      await new Promise(done=>setTimeout(done,100));
+      if(f.terms() || close.rows || close.words)throw Error('paused account restored a pending index');
+    }
     return answer.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,typeof v==='number'?Math.round(v*10)/10:v])));
-  },{size,turns});
+  },{size,turns,cache});
   console.log(JSON.stringify({size,results}));
   assert.equal(results.length,turns);
   assert(results.every(x=>x.pinned&&x.found));
