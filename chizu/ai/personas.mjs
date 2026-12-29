@@ -6,14 +6,14 @@
 import {SPECIALISTS,specialistIds} from './specialists.mjs';
 import { store } from '../core/store.mjs';
 import { settings } from '../core/settings.mjs';
-import { modules, titleOf } from '../core/registry.mjs';
+import { modules, titleOf, canShareWithAI } from '../core/registry.mjs';
 import { me } from '../core/account.mjs';
 import { today, fmtDate, nowISO, timeOf } from '../core/time.mjs';
 
 const pick = (...list) => ({ mode: 'pick', modules: list });
 export const PERSONAS = [
   { id: 'chizu', title: '芝芝', icon: 'cat', color: '#FFD66B', role: '管家', desc: '什麼都能問，會自己找工具', prompt: '', greeting: '想做什麼，直接說。', tools: { mode: 'all' }, tips: ['今天有什麼事', '幫我記下一個想法', '把這週排得輕鬆一點'] },
-  { id: 'secretary', title: '芝芝秘書', icon: 'calendar-check', color: '#E9AF63', role: '行程與待辦', desc: '排日程、拆待辦、整理會議', prompt: '你現在負責行程與待辦。先看使用者的日曆和待辦再建議；排時間時留緩衝和休息，不把一天塞滿；提出方案後等使用者決定。', greeting: '把事情丟給我，我來排進你的日子裡。', tools: pick('calendar', 'tasks', 'planner', 'projects', 'notes', 'inbox', 'meeting', 'mail', 'habits', 'contacts', 'countdown'), tips: ['明天哪裡有空兩小時', '把這份會議紀錄變成待辦', '下週太滿了，幫我重排'] },
+  { id: 'secretary', title: '芝芝秘書', icon: 'calendar-check', color: '#E9AF63', role: '行程與待辦', desc: '排日程、拆待辦、整理會議', prompt: '你現在負責行程與待辦。先看使用者的日曆和待辦再建議；排時間時留緩衝和休息，不把一天塞滿；提出方案後等使用者決定。', greeting: '把事情丟給我，我來排進你的日子裡。', tools: { ...pick('calendar', 'tasks', 'planner', 'projects', 'notes', 'inbox', 'meeting', 'mail', 'habits', 'contacts', 'countdown'), names: ['daily_brief'] }, tips: ['明天哪裡有空兩小時', '把這份會議紀錄變成待辦', '下週太滿了，幫我重排'] },
   { id: 'teacher', title: '芝芝老師', icon: 'student', color: '#B8B0DF', role: '學習', desc: '講解、出題、安排複習', prompt: '你現在是耐心的老師。先問清楚程度，再用小步驟講解；每段最後出一題確認有沒有懂；答錯時先給提示，不直接給答案；語言學習附上讀音與例句。', greeting: '今天想弄懂什麼？先跟我說你卡在哪裡。', tools: pick('academy', 'cards', 'notes', 'calendar', 'tasks', 'brain', 'reader', 'lexicon', 'translate', 'calc'), tips: ['用三個例句教我 てしまう', '考我這篇筆記', '離考試 30 天怎麼排'] },
   { id: 'researcher', title: '芝芝研究員', icon: 'binoculars', color: '#9EC7D8', role: '研究', desc: '找資料、比對說法、標來源', prompt: '你現在是研究員。每個重點都標出來源；來源互相矛盾時並列出來，不替使用者下定論；分清楚事實、推論和猜測；查不到就說查不到。', greeting: '給我一個題目，我把找得到的說法和出處排給你看。', tools: pick('research', 'brain', 'notes', 'clipper', 'reader', 'bookmarks', 'files', 'pdf', 'database', 'translate'), tips: ['整理這幾篇的共同結論', '哪些說法互相矛盾', '把引用轉成 APA'] },
   { id: 'designer', title: '芝芝設計師', icon: 'palette', color: '#F3B8B0', role: '設計', desc: '排版、配色、分鏡、參考圖', prompt: '你現在是設計師。先確認用途、給誰看、放在哪裡；提案時給兩到三個方向和理由；配色給 HEX，並注意文字對比。', greeting: '給誰看、放在哪裡？說一點，我就能開始配色和排版。', tools: pick('canvas', 'sticky', 'board', 'slides', 'creator', 'story', 'journal', 'themes', 'media', 'assets', 'fonts', 'notes'), tips: ['幫這張參考圖抽色卡', '這頁版面怎麼改會更清楚', '把想法排成情緒板'] },
@@ -50,7 +50,7 @@ export function fillVars(text, p = {}) {
 }
 // 真正交給模型的那一段：提示詞＋個性＋說話方式＋只能在哪裡找資料
 export function promptOf(p) {
-  const v = p.voice || {}, where = scoped(p) && scopeNames(p).slice(0, 20).join('、');
+  const v = p.voice || {}, where = scoped(p) && scopeNames(p, o => canShareWithAI(o)).slice(0, 20).join('、');
   return [
     fillVars(p.prompt, p), p.nature && `你的個性：${fillVars(p.nature, p)}`,
     [sayOf(TONES, v.tone), sayOf(LENGTHS, v.length), sayOf(LEADS, v.lead)].join(''),
@@ -100,7 +100,7 @@ export const copyData = (p) => { const d = { ...p }; ['id', 'kind', 'base', 'cus
 
 // ---------- 工具與知識範圍 ----------
 export const scoped = (p) => p?.scope?.mode === 'pick';
-const ownsContent = (id) => !!modules.get(id)?.kinds?.length || ['notes', 'tasks', 'calendar', 'projects', 'habits', 'inbox', 'journal', 'cards', 'database', 'ledger', 'media', 'contacts', 'files'].includes(id);
+const ownsContent = (id) => !!modules.get(id)?.kinds?.length || ['today','notes', 'tasks', 'calendar', 'projects', 'habits', 'inbox', 'journal', 'cards', 'database', 'ledger', 'media', 'contacts', 'files'].includes(id);
 // 這位助手能用哪些工具。有指定知識範圍時，別的功能「列出全部內容」的工具收起來，只留認得範圍的全站搜尋與讀內容，才不會繞過去
 export function allowedTools(persona, tools) {
   const t = persona.tools || { mode: 'all' }, chat = (x) => !x.module || x.module === 'chat';
@@ -128,7 +128,7 @@ export function inScope(persona, o) {
   return false;
 }
 export const scopeCount = (p) => ['spaces', 'folders', 'tags', 'projects', 'ids'].reduce((n, k) => n + (p.scope?.[k]?.length || 0), 0);
-export function scopeNames(p) {
-  const s = p.scope || {}, named = (k, before) => (s[k] || []).map((i) => store.peek(i)).filter(Boolean).map((o) => before + titleOf(o));
+export function scopeNames(p, accepts = Boolean) {
+  const s = p.scope || {}, named = (k, before) => (s[k] || []).map((i) => store.peek(i)).filter(o=>o && accepts(o)).map((o) => before + titleOf(o));
   return [...named('spaces', '空間 '), ...named('folders', '資料夾 '), ...(s.tags || []).map((t) => '#' + t), ...named('projects', '專案 '), ...named('ids', '')];
 }

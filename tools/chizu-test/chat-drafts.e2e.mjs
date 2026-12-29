@@ -109,9 +109,12 @@ await withBrowser(async ({open}) => {
     const {store}=await import('./core/store.mjs');
     const {session}=await import('./modules/chat/session.mjs');
     const s=session(), id=s.id;
-    let release;
-    s.prepare=()=>new Promise(resolve=>{release=resolve;});
+    // 先讓本機清單判讀走完，確定對話已進入「正在等工具」才模擬晚到。
+    let release, started;
+    const preparing = new Promise(resolve=>{started=resolve;});
+    s.prepare=()=>new Promise(resolve=>{release=resolve;started();});
     const answer=s.send('這一段正在回覆');
+    await Promise.race([preparing,answer.then(()=>{throw Error('未等到工具載入');})]);
     const before=store.all('chat').length;
     store.remove(id);
     await store.destroy(id);
@@ -123,6 +126,24 @@ await withBrowser(async ({open}) => {
   await draft('');
   assert.equal(await p.locator('.ch-u').count(),0);
   console.log('✓ 永久刪除後不因較晚完成的回覆重新建立對話');
+  // 若還沒進入 prepare 就被刪掉，不得等候載入或重新寫回。
+  const early = await p.evaluate(async()=>{
+    const {store}=await import('./core/store.mjs');
+    const {session}=await import('./modules/chat/session.mjs');
+    const {settings}=await import('./core/settings.mjs');
+    settings.set('ai.fast',true);
+    const s=session();
+    let calls=0;
+    s.prepare=async()=>{calls++;return true;};
+    const answer=s.send('今天有哪些待辦？'), id=s.id;
+    store.remove(id);
+    await store.destroy(id);
+    await answer;
+    return [!!id,session()!==s,s.ctl.signal.aborted,store.has(id),calls];
+  });
+  assert.deepEqual(early,[true,true,true,false,0]);
+  await draft('');
+  console.log('✓ 刪除與工具載入交錯時，尚未開始的操作不繼續執行');
   assert.deepEqual(await overflow(p),[]);
   assert.deepEqual(p.errors,[]);
   console.log('✓ 各段歷史對話只帶回自己的草稿，附件留在本頁，送出一份不清掉另一份');

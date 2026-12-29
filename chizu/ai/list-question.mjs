@@ -120,8 +120,34 @@ function calendarQuestion(input, ctx) {
   return { name:'list_events',args:{ ...args,limit:40 } };
 }
 
+// 簡報只接受明確的整句查詢。保留「明天做簡報」或「簡報 80 元」給建立流程。
+function dailyQuestion(text) {
+  if (!/簡報|简报|安排|(?:日程|行程).*[待代][辦办]|[待代][辦办].*(?:日程|行程)|briefing|(?:events|calendar|schedule).*tasks|tasks.*(?:events|calendar|schedule)|予定と|일정과/i.test(text)) return;
+  const raw = text.normalize('NFKC').trim().toLowerCase().replace(/[。.!?]+$/,'');
+  let tomorrow = false;
+  if (/[a-z]/.test(raw)) {
+    const m = raw.match(/^(?:please )?(?:(?:show|give) me |list |what are )?(?:my )?(today|tomorrow)['’]s (?:briefing|(?:events|calendar|schedule) and tasks|tasks and (?:events|calendar|schedule))$/)
+      || raw.match(/^(?:please )?(?:(?:show|give) me |list |what are )?(?:my )?(?:briefing|(?:events|calendar|schedule) and tasks|tasks and (?:events|calendar|schedule)) (?:for )?(today|tomorrow)$/)
+      || raw.match(/^(?:please )?(?:(?:show|give) me )?(?:my )?(?:daily|morning) briefing(?: for (today|tomorrow))?$/);
+    if (!m) return;
+    tomorrow = m[1] === 'tomorrow';
+  } else if (/予定と|일정과/.test(raw)) {
+    const s = raw.replace(/\s/g,'');
+    if (!/^(?:(?:今日|明日)の予定と(?:タスク|やること)(?:を教えて)?|(?:오늘|내일)(?:의)?일정과할일(?:을?알려줘)?)$/.test(s)) return;
+    tomorrow = /明日|내일/.test(s);
+  } else {
+    const s = fold(raw).replace(/\s/g,'').replace(/^(?:请问|麻烦|请)?(?:帮我|替我)?(?:显示|查看|看一下|看看|看|列出|告诉我|给我)?(?:我的?)?/,'');
+    const m = s.match(/^(今天|今日|明天|明日|晨间|每日)(?:的)?(简报|(?:有哪些|有什么|还有什么|还有哪些)?安排(?:有哪些|有什么)?|(?:有什么事\?列出|有哪些|有什么)?(?:(?:日程|行程)(?:和|与|及|、)待办|待办(?:和|与|及|、)(?:日程|行程))(?:有哪些|有什么)?)(?:吗|呢)?$/);
+    if (!m || /晨间|每日/.test(m[1]) && m[2] !== '简报') return;
+    tomorrow = /明/.test(m[1]);
+  }
+  return {name:'daily_brief',args:tomorrow ? {when:'tomorrow'} : {}};
+}
+
 export function listQuestion(text, ctx) {
   if (text.length > 80 || /[\n\r\u2028\u2029]/.test(text)) return;
+  const combined = dailyQuestion(text);
+  if (combined) return combined;
   if (!/習慣|习惯|任務|任务|[待代][办辦]|task|habit|to-?do|タスク|やること|할\s*일|습관|작업/i.test(text)) return calendarQuestion(text,ctx);
   const s = wording(text);
   const topic = s.match(SUBJECT)?.[0];

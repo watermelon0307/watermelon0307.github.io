@@ -19,7 +19,7 @@ import { Stuck } from './stuck.mjs';
 
 function Counters({ summary }) {
   const c = counts(today(),summary), pane = usePane();
-  const list = [['tasks', '待辦', c.tasks, '#/tasks'], ['events', '日程', c.events, '#/calendar/' + today()], ['notes', '筆記', c.notes, '#/notes'], ['focus', '專注', c.focus, '#/focus', '分']];
+  const list = [['tasks', '待辦', c.tasks, '#/tasks'], ['events', '日程', c.events, '#/calendar/' + c.day], ['notes', '筆記', c.notes, '#/notes'], ['focus', '專注', c.focus, '#/focus', '分']];
   return html`<nav class="td-nums" aria-label="今天的數字">${list.map(([k, n, v, to, u]) => html`<a key=${k} href=${to} onClick=${(e) => { if (e.metaKey || e.ctrlKey) return; e.preventDefault(); pane.go(to); }}><b class="num">${v}${u && html`<small>${u}</small>`}</b><span>${n}</span></a>`)}</nav>`;
 }
 function Welcome() {

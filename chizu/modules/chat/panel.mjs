@@ -1,5 +1,6 @@
 // 芝芝的對話面板：桌面停在右邊、手機是整頁浮層、#/chat 是全頁。三處同一段對話。
 import { html, computed, useEffect, useRef, useLayoutEffect, useState } from '../../core/lib.mjs';
+import { tr } from '../../core/lang.mjs';
 import { isOn } from '../../core/registry.mjs';
 import { go } from '../../core/router.mjs';
 import { pickProvider, localOnly } from '../../ai/providers.mjs';
@@ -37,7 +38,7 @@ export function ChatPanel({ onClose, full, dock, mini, start, head }) {
     <${Composer} key=${s} s=${s} busy=${busy} api=${comp} at=${at} hint=${mini || dock ? '問芝芝，或直接輸入指令……' : '跟芝芝說'} onSend=${() => latest.current?.()} /></section>`;
 }
 // 只在該工具變成可用時更新按鈕。文字指令仍要等所有工具載好才分流。
-const calendar = computed(() => isOn('calendar'));
+const daily = computed(() => isOn('today') && (isOn('calendar') || isOn('tasks')));
 const notes = computed(() => isOn('notes'));
 const wallet = computed(() => isOn('ledger'));
 function WelcomeActions({ s, comp }) {
@@ -52,7 +53,7 @@ function WelcomeActions({ s, comp }) {
     finally { setOpening(false); }
   };
   const rows = [
-    ['sun', '今天的安排', () => s.act('今天有什麼事', [{ tool: 'list_events', args: {} }]), calendar.value],
+    ['sun', '今天的安排', () => s.act(tr('今天有什麼事？列出日程和待辦'), [{ tool: 'daily_brief', args: {} }]), daily.value],
     ['list-checks', '整理清單', () => comp.current?.capture('list'), true],
     ['note-pencil', '寫筆記', () => comp.current?.capture('note'), notes.value],
     ['wallet', '記一筆', enter, wallet.value, opening]

@@ -327,6 +327,8 @@ export default defineModule({
 
 - `shell/main.mjs` 優先預載目前畫面。能先輸入的畫面，涉及工具的動作仍要檢查是否已經註冊。AI 中心的檔名只來自 `modules/agents/sections.mjs`。用 `agents-early.e2e.mjs`、`chat-early.e2e.mjs` 和 `command-early.e2e.mjs` 測試延遲、停止、切頁及重試。
 - `modules/chat/drafts.mjs` 只把一般對話的未送出文字放在本機設定。歷史搜尋逐頁讀取，切到草稿才查未送出內容。請回歸 `chat-history-long`、`chat-tabs`、`chat-drafts`，並確認切換使用者後舊回覆不能重新建立已刪除的對話。
+- `modules/today/day.mjs` 提供今日、明天、課表與簡報的可見項目。日程和待辦時段用日曆日期，待辦期限與完成紀錄用裝置日期。`daily_brief` 再查 `list_tasks`、`list_events` 的讀取權與角色限制。離線輸出使用工具原本的文字，不截斷 JSON 後再反解。請回歸 `daily-brief.test.mjs`、`today-plan.e2e.mjs` 和 `chat-daily.e2e.mjs`。
+- `ai/agent.mjs` 的含個人資料對話只在同一次模型授權內續用。舊版記錄從第一輪工具結果起也要防止後續引用。`core/store.mjs` 的 `accessRevision` 與 `core/privacy.mjs` 的 `readPolicy` 負責撤回。記憶另外用 `memoryReads` 核對實際用過的項目。記憶內容、授權與模型網址都不能隨這些標記寫回對話。請用 `chat-context.test.mjs`、`chat-context.e2e.mjs` 檢查鎖定、切換模型、等待確認與舊版對話。
 - `core/plan-access.mjs` 區分本機顯示與工具讀取。讀寫前都要檢查父層和資料種類。日程衝突的結構化結果也要隱去未開放的名稱。重寫今日簡報與手動拆解前核對當前帳號、來源和模型，取消或變更時丟棄回覆。回歸測試見 `plan-access.test.mjs` 與 `brief-privacy.e2e.mjs`。
 - `shell/schedule-review.mjs` 與對話、快速建立共用 `nextPlan` 和 `resolvePlans`。更新日期與時間後要重算後續日期、相依時段和重疊提示。批次儲存失敗時，只回復這次新增的步驟，避免撤銷其他視窗的操作。跑 `schedule-lines`、`schedule-quick`、`schedule-overnight`、`command-lines` 和 `schedule-search`。
 - `shell/capture-plan.mjs` 分開收支、其他計畫和未辨識內容。預覽不執行工具。核對後只消耗已處理的行。用 `capture-screen.e2e.mjs` 和 `quick-lines.e2e.mjs` 檢查鍵盤空間、重複行、撤銷與原文。

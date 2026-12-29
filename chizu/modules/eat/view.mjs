@@ -15,7 +15,7 @@ const facts = (d) => [D.wayName(d.way), d.price != null && `$${d.price}`, d.meal
 export function done(d, meal) { D.eat(d.id, { meal }); toast(`${meal}吃${d.title}`, { undo: true, icon: 'utensils', ...(isOn('ledger') && { action: { label: '記一筆帳', run: async () => (await import('../ledger/form.mjs')).openEntry({ title: d.title, amount: d.price || undefined, category: 'food' }) } }) }); }
 
 export default function Eat({ query }) {
-  const pane = usePane(), l = D.all(), [f0, meal, setMeal] = [D.filterNow(), ...useState(D.mealNow)], f = { ...f0, meal }; usePlace({ title: '吃什麼', ids: [], text: () => l.slice(0, 80).map((d) => `- ${d.title}（${[facts(d), ago(d)].filter(Boolean).join('，')}）`).join('\n') });
+  const pane = usePane(), l = D.all(), [f0, meal, setMeal] = [D.filterNow(), ...useState(D.mealNow)], f = { ...f0, meal }; usePlace({ title: '吃什麼', ids: [], text: share => l.filter(share).slice(0, 80).map((d) => `- ${d.title}（${[facts(d), ago(d)].filter(Boolean).join('，')}）`).join('\n') });
   useEffect(() => { if (query.at && store.has(query.at)) { edit(query.at); pane.go('#/eat', { replace: true }); } }, [query.at]);
   const more = () => [{ label: '從常見的挑', icon: 'list-checks', run: openIdeas }, l.length > 2 && { label: '兩個選一個', icon: 'swords', run: () => openDuel(f) }].filter(Boolean);
   if (!l.length) return html`<${Page} class="et" title="吃什麼"><${Empty} icon="utensils" title="先放幾個想吃的" text="放好之後，猶豫的時候幫你選一個。" action=${html`<${Btn} kind="primary" onClick=${openIdeas}>從常見的挑</${Btn}>`} /><${Add} /></${Page}>`;

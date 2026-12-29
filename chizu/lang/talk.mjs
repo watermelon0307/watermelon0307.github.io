@@ -302,6 +302,25 @@ export default `
 辨識這張|Read image|この画像を読む|이 이미지 인식
 選擇項目|Select items|項目を選択|항목 선택
 閱讀網頁|Read webpage|ウェブページを読む|웹페이지 읽기
+每日簡報|Daily briefing|毎日のまとめ|하루 브리핑
+明天的安排|Tomorrow’s plans|明日の予定|내일 일정
+今天有什麼事？列出日程和待辦|Show me today's events and tasks|今日の予定とタスクを教えて|오늘 일정과 할 일을 알려줘
+今天剩下的日程|Upcoming and ongoing today|今日の残りの予定|오늘 남은 일정
+明天的日程|Tomorrow’s events|明日のスケジュール|내일의 일정
+今天還沒做完的待辦|Unfinished tasks for today|今日の未完了のタスク|오늘 남은 할 일
+明天的待辦|Tomorrow’s tasks|明日のタスク|내일 할 일
+全天|All day|終日|하루 종일
+預定|Scheduled|予定|예정
+沒有開放日程或待辦。請先檢查應用與讀取權限。|Check app and read permissions. Neither events nor tasks are available.|予定とタスクが見られません。アプリと読み取り権限を確認してください。|일정과 할 일을 볼 수 없어요. 앱과 읽기 권한을 확인해 주세요.
+只列出前 6 項。|Showing the first 6.|最初の6件を表示しています。|처음 6개만 표시해요.
+明天沒有待處理的安排。|Nothing pending for tomorrow.|明日に残っている予定はありません。|내일 남은 일정이 없어요.
+今天沒有剩下的安排。|Nothing left on the list today.|今日の残りはありません。|오늘 남은 일정이 없어요.
+只列出已開放的日程。|Only permitted events are shown.|許可された予定のみ表示しています。|허용된 일정만 표시해요.
+只列出已開放的待辦。|Only permitted tasks are shown.|許可されたタスクのみ表示しています。|허용된 할 일만 표시해요.
+沒有可列出的日程。|No events to show.|表示できる予定はありません。|표시할 일정이 없어요.
+沒有可列出的待辦。|No tasks to show.|表示できるタスクはありません。|표시할 할 일이 없어요.
+日程和預定時段依日曆時區顯示|Calendar time zone for events and time blocks|予定と時間枠はカレンダーのタイムゾーンで表示|일정과 예정 시간은 캘린더 시간대로 표시
+待辦期限依本機日期顯示|Local date for deadlines|期限は端末の日付で表示|기한은 기기 날짜로 표시
 今天的安排|Today’s plans|今日の予定|오늘 일정
 先確認原文|Check the text|原文を確認|원문 확인
 從這裡分支|Branch here|ここから分岐|여기서 분기

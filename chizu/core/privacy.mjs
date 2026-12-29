@@ -3,6 +3,7 @@
 // 敏感的（健康、寵物、財務）預設關閉，打開也只到「先問」。上鎖的內容沒有開關，一律不讀。
 import { computed, signal } from './lib.mjs';
 import { settings } from './settings.mjs';
+import { accessRevision } from './store.mjs';
 
 export const AREAS = [
   { id: 'plan', name: '待辦與日程', icon: 'calendar-check', read: 'ask', write: 'ask', kinds: ['task', 'event', 'calendar', 'project', 'goal', 'habit', 'session', 'space', 'countdown', 'timer'], mods: ['tasks', 'calendar', 'planner', 'projects', 'habits', 'focus', 'today', 'countdown', 'time', 'home'] },
@@ -31,7 +32,8 @@ export const readState = (a) => get('ai.read', a);
 export const walletClosed = signal(false);
 // 政策只在連續授權期間共用，改回原設定也會重新確認。未開放財務時，鎖錢包不干擾對話。
 export const readPolicy = computed(() => {
-  const policy = [settings.get('ai.read'), settings.get('ai.kinds')];
+  const policy = [settings.get('ai.read'), settings.get('ai.kinds'), accessRevision.value,
+    settings.get('perm.tool'), settings.get('perm.space'), settings.get('perm.class'), settings.get('modules.off')];
   if (readState(areaOf('money')) !== 'off')
     policy.push(walletClosed.value, settings.get('ledger.aiBooks'), settings.get('ledger.veil'));
   return policy;

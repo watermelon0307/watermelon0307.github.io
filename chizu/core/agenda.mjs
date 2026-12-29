@@ -131,12 +131,12 @@ export function compareTaskTime(a,b) {
 }
 export const byUrgency = (a, b) => compareTaskTime(a,b) || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 // late 過期、due 當天到期、plan 排在這天做（start 或 plannedAt）、doing 進行中、done 這天完成的。late 與 doing 只有「今天」才列
-export function tasksOn(date = today()) {
+export function tasksOn(date = today(), {slotDate = date} = {}) {
   const isToday = date === today(), out = { late: [], due: [], plan: [], doing: [], done: [] };
   for (const t of store.all('task', { archived: false })) {
     if (doneOn(t, date)) { out.done.push(t); if (!open(t) || !t.repeat) continue; }
     if (!open(t)) continue;
-    if (t.due === date) out.due.push(t); else if (isToday && t.due && t.due < date) out.late.push(t); else if (t.start === date || plannedDuring(t,date)) out.plan.push(t); else if (isToday && (t.status === 'doing' || (t.start && t.start < date && !t.due))) out.doing.push(t);
+    if (t.due === date) out.due.push(t); else if (isToday && t.due && t.due < date) out.late.push(t); else if (t.start === date || plannedDuring(t,slotDate)) out.plan.push(t); else if (isToday && (t.status === 'doing' || (t.start && t.start < date && !t.due))) out.doing.push(t);
   }
   for (const k of ['late', 'due', 'plan', 'doing']) out[k].sort(byUrgency); return out;
 }
