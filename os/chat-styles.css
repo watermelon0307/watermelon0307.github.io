@@ -342,6 +342,14 @@ html:not([data-chat-style="warmth"]) .cs-on .wx-search:focus-within { box-shadow
 html :is(.gls, .blur, .cbtn, .cpt, .emop, .stkp, .cr-lb, .hint) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 #msglist.cr-list { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 
+/* 進場第一幀就能讀到訊息，只有退場等滑出後才隱藏。反向操作直接取消等待。 */
+.cr-room[data-cr-visibility] {
+  transition: transform var(--wm-page,.32s) var(--wm-bound,cubic-bezier(.2,.9,.2,1)),
+              visibility 0s linear var(--cr-hide-delay,0s),
+              background-color var(--wm-theme,.45s), color var(--wm-theme,.45s);
+}
+.cr-room[data-cr-visibility="hidden"] { visibility: hidden; --cr-hide-delay: var(--wm-page,.32s); }
+
 /* 共用的小零件（新舊主題都用） */
 .cr-hd, .cr-hdd, .cr-im, .cr-tick { display: none; }
 .cr-qk, .stkem { display: none; }   /* 拍照、照片、換表情符號：只有通訊軟體那幾款放在輸入列（chat-styles/app.css） */
@@ -353,7 +361,7 @@ html:not([data-chat-style="night"]) .cr-inbar > .cr-gift.cr-gift.cr-gift.cr-gift
 
 /* ---------- 霧（所有排版的底） ---------- */
 div:is([data-wos-root="Main"], [data-wos-root="FirstChat"]) { background: var(--c-solid) !important; }
-.cr-room:not(.cs-dark) { font-family: var(--c-sans); box-shadow: none !important; transition: transform .5s cubic-bezier(.2, .9, .2, 1), visibility .5s !important; }
+.cr-room:not(.cs-dark) { font-family: var(--c-sans); box-shadow: none !important; }
 .cr-room:not(.cs-dark) > svg:first-child { display: none; }
 .cr-room:not(.cs-dark) .cr-top { background: var(--cr-top) !important; box-shadow: var(--c-edge), var(--c-shadow) !important; -webkit-backdrop-filter: blur(20px) saturate(1.3) !important; backdrop-filter: blur(20px) saturate(1.3) !important; }
 .cr-room:not(.cs-dark) .cr-top button { color: var(--cr-ink); }

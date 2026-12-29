@@ -320,7 +320,7 @@ input{font:inherit;color:inherit}input::placeholder{color:inherit;opacity:.5}
     <div aria-hidden="true" style="position: absolute; inset: 0; background: var(--c-scrim, rgba(3,6,16,.55)); opacity: {{ib.dim}}; transition: opacity .5s; pointer-events: none"></div>
   </div>
 
-  <div class="cr-room {{cs.dark}} {{cs.form}}" data-cr-wall="{{wp.op}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; color: {{t.text}}; background: {{t.bg}}; transform: {{chv.t}}; visibility: {{chv.vis}}; transition: transform var(--wm-page,.32s) var(--wm-bound,cubic-bezier(.2,.9,.2,1)), visibility var(--wm-page,.32s), background var(--wm-theme,.45s), color var(--wm-theme,.45s); box-shadow: -24px 0 50px rgba(0,0,0,.4)">
+  <div class="cr-room {{cs.dark}} {{cs.form}}" data-cr-wall="{{wp.op}}" data-cr-visibility="{{chv.vis}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; color: {{t.text}}; background: {{t.bg}}; transform: {{chv.t}}; box-shadow: -24px 0 50px rgba(0,0,0,.4)">
     <svg aria-hidden="true" width="390" height="844" style="position: absolute; left: 0; top: 0; pointer-events: none; opacity: {{t.starOp}}; transition: opacity .5s"><path sc-camel-d="{{stars}}" fill="#FFFFFF" opacity=".45"></path></svg>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: {{wp.bg}}; filter: {{wp.fl}}; transform: scale({{wp.sc}}); opacity: {{wp.op}}; transition: opacity .5s, filter .3s, transform .3s"></div>
     <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: {{wp.dimC}}; opacity: {{wp.dim}}; transition: opacity .3s"></div>

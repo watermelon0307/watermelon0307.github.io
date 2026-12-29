@@ -262,4 +262,42 @@ export async function verifyChatMotion(page,frame) {
   assert.ok(!await frame.evaluate(()=>WOS.instance().state.replyTo));
   console.log('✓ Menu drag, cancellation, mid-spring re-grab and release without selecting an action');
   console.log('✓ Quote swipe, reversal, cancellation, disabled gestures and long-press sheet');
+
+  // Read in the DOM update itself. Waiting for the next animation frame would
+  // hide a one-frame delay between mounting the text and making it readable.
+  const roomSteps=await frame.evaluate(async()=>{
+    const room=document.querySelector('.cr-room');
+    const inspect=()=>{
+      const css=getComputedStyle(room);
+      return {
+        visibility:css.visibility,
+        ms:room.getAnimations().find(a=>a.transitionProperty==='transform')?.effect.getTiming().duration,
+        readable:!!room.querySelector('#msglist').innerText.trim()
+      };
+    };
+    const change=view=>new Promise(resolve=>{
+      const obs=new MutationObserver(()=>{obs.disconnect();resolve(inspect());});
+      obs.observe(room,{attributes:true,attributeFilter:['data-cr-visibility']});
+      WOS.instance().setState({view});
+    });
+    const finish=async()=>{
+      await Promise.allSettled(room.getAnimations().map(a=>a.finished));
+      return inspect();
+    };
+    const exit=await change('inbox'),hidden=await finish();
+    const enter=await change('chat');
+    await finish();
+    WarmthMotion.save({speed:1.25});
+    const fast=await change('inbox');
+    const reversed=await change('chat');
+    const done=await finish();
+    WarmthMotion.save({speed:1});
+    return {exit,hidden,enter,fast,reversed,done};
+  });
+  const {exit,hidden,enter,fast,reversed,done}=roomSteps;
+  assert.deepEqual([exit.visibility,hidden.visibility,enter.visibility,reversed.visibility,done.visibility],
+    ['visible','hidden','visible','visible','visible'],JSON.stringify(roomSteps));
+  assert.ok(enter.readable && done.readable,JSON.stringify(roomSteps));
+  assert.deepEqual([exit.ms,enter.ms,fast.ms],[320,320,256],JSON.stringify(roomSteps));
+  console.log('✓ First-frame chat text, delayed hide, reversal and speed-adjusted room transitions');
 }
