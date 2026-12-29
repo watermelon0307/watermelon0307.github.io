@@ -151,7 +151,7 @@
     inner.append(top, mid, ws, foot, live);
     dlg.appendChild(inner);
 
-    const S = cur = { api, dlg, rail, closing: false, suppress: 0, cards: new Map() };
+    const S = cur = { api, dlg, rail, closing: false, armed: false, cards: new Map() };
     const say = (t) => { live.textContent = ''; setTimeout(() => { live.textContent = t; }, 30); };
     const count = () => rail.querySelectorAll('.wos-sw-card').length;
     function syncCount() {
@@ -202,9 +202,12 @@
     // ---------- 事件 ----------
     homeBtn.addEventListener('click', () => { if (!S.closing) dismiss(S).then(() => api.home()); });
     // 長按 Home 條放開時，瀏覽器可能把那一下補成 click 送到切換器：只認在切換器裡按下去的點擊（鍵盤的 click 不受影響）
-    dlg.addEventListener('pointerdown', () => { S.armed = true; }, true);
+    dlg.addEventListener('pointerdown', (e) => {
+      S.cancelDrag?.();
+      S.armed = e.isPrimary && e.button === 0;
+    }, true);
     dlg.addEventListener('click', (e) => {
-      if (S.closing || performance.now() < S.suppress || (e.detail && !S.armed)) return;
+      if (S.closing || (e.detail && !S.armed)) return;
       const t = e.target;
       if (t.closest('.wos-sw-x')) { const c = t.closest('.wos-sw-card'); requestClose(S, c); return; }
       if (t.closest('.wos-sw-open')) { choose(S, t.closest('.wos-sw-card')); return; }
@@ -212,18 +215,27 @@
     });
     rail.addEventListener('keydown', (e) => {
       const c = e.target.closest && e.target.closest('.wos-sw-card');
-      if (!c || S.closing) return;
+      if (!c || S.closing || c.classList.contains('gone')) return;
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const next = e.key === 'ArrowRight' ? c.nextElementSibling : c.previousElementSibling;
         if (next && next.classList.contains('wos-sw-card')) { e.preventDefault(); next.querySelector('.wos-sw-open').focus(); }
       } else if ((e.key === 'Delete' || e.key === 'Backspace') && !c.querySelector('.wos-sw-ask')) {
-        e.preventDefault(); requestClose(S, c);
+        e.preventDefault();
+        if (!e.repeat) requestClose(S, c);
       }
     });
     rail.querySelectorAll('.wos-sw-card').forEach((c) => swipe(S, c));
-    const onResize = () => { if (S.dlg.isConnected) size(); };
+    const cancel = () => S.cancelDrag?.();
+    const onResize = () => { cancel(); if (S.dlg.isConnected) size(); };
     addEventListener('resize', onResize);
-    S.off = () => removeEventListener('resize', onResize);
+    addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', cancel);
+    S.off = () => {
+      cancel();
+      removeEventListener('resize', onResize);
+      removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', cancel);
+    };
 
     // 不用 showModal：那樣會蓋過外殼的靈動島（來電、提醒）。改成一般的 dialog 疊在視窗上面，底下的視窗暫時 inert（點不到、Tab 不進去）
     host.appendChild(dlg);
@@ -251,14 +263,20 @@
   // ---------- 卡片往上滑＝關閉（只認明顯往上的手勢；左右交給捲動） ----------
   function swipe(S, c) {
     let g = null;
-    const paint = (off) => {
-      const h = c.offsetHeight || 400;
+    const paint = (off, h) => {
       c.style.transform = 'translate3d(0,' + off.toFixed(1) + 'px,0)';
       c.style.opacity = String(1 - Math.min(1, Math.max(0, -off) / (h * 1.1)) * 0.65);
     };
     c.addEventListener('pointerdown', (e) => {
-      if (g || S.closing || (e.pointerType === 'mouse' && e.button !== 0) || e.target.closest('.wos-sw-x, .wos-sw-ask')) return;
+      if (g || !S.armed || S.closing || c.matches('.gone,.asking') || e.target.closest('.wos-sw-x, .wos-sw-ask')) return;
       g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, y: e.clientY, t: e.timeStamp, v: 0, on: false, raf: 0, off: 0 };
+      S.cancelDrag = () => {
+        if (!g) return;
+        S.armed = false;
+        const id = g.id;
+        up({ type: 'pointercancel', pointerId: id });
+        try { if (c.hasPointerCapture(id)) c.releasePointerCapture(id); } catch (e) { /* 已放手 */ }
+      };
     });
     c.addEventListener('pointermove', (e) => {
       if (!g || e.pointerId !== g.id) return;
@@ -266,29 +284,39 @@
       if (!g.on) {
         if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
         if (dy < 0 && -dy > Math.abs(dx) * 1.15) {
+          // 只在方向鎖定時量一次高度；接手還沒結束的進場或回彈，不讓舊動畫蓋掉手勢。
+          g.h = c.offsetHeight || 400;
+          g.from = 0;
+          const pending = c.getAnimations?.() || [];
+          if (pending.length) {
+            try { g.from = new DOMMatrixReadOnly(getComputedStyle(c).transform).m42; } catch (e) { /* none */ }
+            pending.forEach(drop);
+          }
           g.on = true;
           try { c.setPointerCapture(e.pointerId); } catch (er) { /* 略過 */ }
           c.classList.add('drag');
-        } else { g = null; return; }
+        } else { S.armed = false; S.cancelDrag = null; g = null; return; }
       }
       const dt = Math.max(8, e.timeStamp - g.t);
       g.v = g.v * 0.5 + ((e.clientY - g.y) / dt) * 0.5; g.y = e.clientY; g.t = e.timeStamp;
-      g.off = dy < 0 ? dy : dy * 0.2;
-      if (!g.raf) g.raf = requestAnimationFrame(() => { if (g) { g.raf = 0; paint(g.off); } });
+      g.off = offset(g, dy);
+      if (!g.raf) g.raf = requestAnimationFrame(() => { if (g) { g.raf = 0; paint(g.off, g.h); } });
     });
+    const offset = (s, dy) => (dy < 0 ? dy : dy * 0.2) + s.from * Math.max(0, 1 - Math.abs(dy) / (s.h * 0.25));
     const up = (e) => {
       if (!g || e.pointerId !== g.id) return;
       // 觸控按下時瀏覽器先把指標交給按鈕，改由卡片接手時按鈕會收到 lostpointercapture（冒泡上來）：那不是放手
       if (e.type === 'lostpointercapture' && e.target !== c) return;
-      const s = g; g = null;
+      const s = g; g = null; S.cancelDrag = null;
       cancelAnimationFrame(s.raf);
       if (!s.on) return;
-      S.suppress = performance.now() + 350;   // 放開後的那一下 click 不要當成「切換」
+      S.armed = false;   // 只擋這次放手補出的 click；新按下或鍵盤操作立即生效
       c.classList.remove('drag');
       const dy = e.type === 'pointerup' ? e.clientY - s.y0 : 0;
       const fast = e.type === 'pointerup' && e.timeStamp - s.t < 100 && s.v < -0.55;
-      paint(dy < 0 ? dy : dy * 0.2);
-      if (-dy > (c.offsetHeight || 400) * 0.28 || fast) requestClose(S, c, true);
+      if (S.closing) { c.style.transform = ''; c.style.opacity = ''; return; }
+      if (e.type === 'pointerup') paint(offset(s, dy), s.h);
+      if (-dy > s.h * 0.28 || (dy < -24 && fast)) requestClose(S, c, true);
       else back(S, c);
     };
     c.addEventListener('pointerup', up);
@@ -337,6 +365,7 @@
     keep.focus({ preventScroll: true });
   }
   async function finishClose(S, c, entry) {
+    if (S.closing || c.classList.contains('gone')) return;
     let ok = false;
     try { ok = S.api.close(entry.id); } catch (e) { ok = false; }
     if (!ok) {
@@ -348,23 +377,25 @@
     const before = new Map(others.map((o) => [o, o.getBoundingClientRect().left]));
     const from = c.style.transform || 'none', op = c.style.opacity || '1';
     const a = await anim(S.api, c, [{ transform: from, opacity: op }, { transform: 'translate3d(0,-115%,0) scale(.96)', opacity: 0 }], 260, 'cubic-bezier(.4,0,.6,1)');
+    if (S.closing || cur !== S) { drop(a); return; }
     const next = c.nextElementSibling && c.nextElementSibling.classList.contains('wos-sw-card') ? c.nextElementSibling : c.previousElementSibling;
     c.remove(); drop(a);
     S.cards.delete(entry.id);
     // 其他卡片滑過來補位
     for (const o of others) {
+      if (!o.isConnected || o.matches('.drag,.gone')) continue;
       const dx = before.get(o) - o.getBoundingClientRect().left;
       if (dx) anim(S.api, o, [{ transform: 'translate3d(' + dx.toFixed(1) + 'px,0,0)' }, { transform: 'none' }], 320, SHEET).then(drop);
     }
     S.syncCount();
     S.say('已關閉「' + entry.name + '」');
     const focus = next && next.classList.contains('wos-sw-card') ? next.querySelector('.wos-sw-open') : S.dlg.querySelector('.wos-sw-home');
-    if (focus) focus.focus({ preventScroll: true });
+    if (focus && (!document.activeElement || document.activeElement === document.body || document.activeElement === S.dlg)) focus.focus({ preventScroll: true });
   }
 
   // ---------- 點卡片：切換，卡片放大成全螢幕後淡出，底下就是那個 App ----------
   async function choose(S, c) {
-    if (!c || S.closing || c.querySelector('.wos-sw-ask')) return;
+    if (!c || S.closing || c.matches('.gone,.asking')) return;
     const entry = S.cards.get(c.dataset.id);
     if (!entry) return;
     let ok = false;
@@ -383,6 +414,7 @@
   async function dismiss(S, zoom) {
     if (S.closing) return;
     S.closing = true;
+    S.cancelDrag?.();
     const { dlg, api } = S;
     if (!still(api)) {
       const jobs = [];
@@ -418,6 +450,7 @@
     if (S.disposed) return;
     S.disposed = true;
     S.off && S.off();
+    S.dlg.getAnimations?.({ subtree: true }).forEach(drop);
     for (const [w, was] of S.inert || []) w.inert = was;
     S.inert?.clear();
     try { S.dlg.close(); } catch (e) { /* 略過 */ }
