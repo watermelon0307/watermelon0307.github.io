@@ -54542,6 +54542,8 @@ const ywCallAssets = (() => {
     if (pending) return pending;
     if (loaded) return Promise.resolve();
     const n=++attempt;
+    // Optional decoder. A missing module must not block a call or its controls.
+    if (!window.YWVoiceStream) asset('./os/voice-stream.js',n).catch(()=>{});
     pending=Promise.all([
       asset('./yw-call-monitor.css',n), asset('./yw-call-l2d.css',n),
       asset('./yw-call-extras.css',n), asset('./yw-call-monitor.js',n),

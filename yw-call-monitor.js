@@ -203,15 +203,19 @@
     });
   }
   // 只有服務明確拒絕的限流才可重試。連線中斷時，供應商可能已合成及計費。
-  async function synth(text, prev, controller) {
+  function discardAudio(r) {
+    try { if (!r?.body?.locked) r?.body?.cancel().catch(()=>{}); } catch {}
+  }
+  async function synth(text, prev, controller, driver) {
     const signal = controller.signal;
-    const body = JSON.stringify({ text, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: prev ? prev.slice(-240) : undefined });
+    const body = JSON.stringify({ text, stream:driver ? true : undefined, characterId: S.ch && S.ch.id, fast: opt.fast() || undefined, prev: prev ? prev.slice(-240) : undefined });
     const timer = setTimeout(() => controller.abort(), 30000);
     try {
       for (let busy = 0; !signal.aborted; busy++) {
         const r = await fetch("/api/tts", { method: "POST", signal, headers: { "content-type": "application/json" }, body });
-        if (signal.aborted) break;
+        if (signal.aborted) { discardAudio(r); break; }
         if (r.status === 200) {
+          if (driver?.streamed(r)) return {stream:r,driver};
           const buf = await r.arrayBuffer();
           if (signal.aborted || !buf.byteLength) break;
           return { buf, type: r.headers.get("content-type") || "audio/mpeg" };
@@ -322,6 +326,7 @@
     it.released = true;
     clearTimeout(it.gapT);
     it.controller?.abort();
+    if (it.pendingAudio) { discardAudio(it.pendingAudio);it.pendingAudio=null; }
     if (it.audioUrl) URL.revokeObjectURL(it.audioUrl);
     it.audioUrl = ""; it.controller = it.prep = it.env = null;
     it.prev = it.say = ""; // 字幕與通話記錄只需 text / sub
@@ -336,9 +341,13 @@
       if (it.first) mark("tts1Req");
       const gen = Q.gen;
       it.controller = new AbortController();
-      it.prep = synth(it.say, it.prev, it.controller).then(r => {
-        if (gen !== Q.gen || it.released) return null;
-        it.state = "ready";
+      // Only the first audible sentence needs an early decoder. Prefetched
+      // sentences keep their ordinary file path and two-request limit.
+      const driver=!it.prev && !it.quiet && cloudVoice() && window.YWVoiceStream;
+      it.prep = synth(it.say, it.prev, it.controller,driver?.supported?.() ? driver : null).then(r => {
+        if (gen !== Q.gen || it.released) { discardAudio(r.stream); return null; }
+        if (r.stream) it.pendingAudio=r.stream;
+        else it.state = "ready";
         if (it.first) mark("tts1Back");
         prefetch();
         if (!r.buf) return r;
@@ -411,6 +420,7 @@
       playback(true);
       const detach = () => {
         const a = me.a;
+        if (me.streaming) { me.a=null; return; } // controller owns decoder cleanup
         if (!a) return;
         a.onended = a.onerror = a.onplaying = null;
         try { a.pause(); a.removeAttribute("src"); a.load(); } catch { /* 裝置差異 */ }
@@ -426,19 +436,74 @@
         if (me.gone || me.done || me.kind === "ss") return;
         // 播出半句之後中斷，保留字幕，不把句子從頭再念一遍。
         if (it.quiet || me.started) return finish();
-        me.kind = "ss"; detach(); speakBrowser(me, finish);
+        me.kind = "ss"; detach();
+        if (S.held) me.again=true;
+        else speakBrowser(me, finish);
       };
-      if (res && res.url) {
+      const started = () => {
+        if (cur!==me || me.done || me.gone || me.kind!=="el" || me.started) return;
+        me.started = unlocked = true;
+        mark("audio1");
+      };
+      const playFile = url => {
         const a = player(); me.kind = "el"; me.a = a;
         a.onended = () => { if (cur === me && me.kind === "el") finish(); };
         a.onerror = () => { if (cur === me && !S.held) viaBrowser(); };
-        a.onplaying = () => { if (cur === me && me.kind === "el" && !me.done) { me.started = true; mark("audio1"); } };
+        a.onplaying = started;
         try {
-          a.muted = false; a.src = res.url;
+          a.muted = false; a.src = url;
+          if (S.held) return;  // resume() continues this same element
           const p = a.play();
           if (p && p.catch) p.then(() => { unlocked = true; }, () => { if (!S.held) viaBrowser(); });
         } catch { viaBrowser(); }
-      } else viaBrowser();
+      };
+      if (!res?.stream) return res?.url ? playFile(res.url) : viaBrowser();
+      it.pendingAudio=null;
+      const a=player(), signal=it.controller.signal;
+      me.kind="el"; me.a=a; me.streaming=true;
+      const active=()=>cur===me && !me.done && !me.gone && !signal.aborted;
+      const released=()=>{
+        if (!active() || !me.streaming) return false;
+        // YWVoiceStream has already revoked its MediaSource URL.
+        me.a=null; me.streaming=false;
+        return true;
+      };
+      const received=blob=>{
+        if (!active()) return;
+        it.state="ready";
+        prefetch();
+        // Playback has priority. Only decode an envelope for the still
+        // active sentence after the complete MP3 has arrived.
+        blob.arrayBuffer().then(buf=>active() ? envelope(buf) : null)
+          .then(env=>{if (active()) it.env=env;}).catch(()=>{});
+      };
+      try {
+        a.muted=false;
+        res.driver.play(a,res.stream,{
+          signal,rate:1,started,complete:received,
+          ended(){ if (released()) finish(); },
+          failed(partial){
+            if (!released()) return;
+            if (partial) me.started=true;
+            viaBrowser();
+          },
+          fallback(blob){
+            if (!released()) return;
+            try {
+              // Decoder unavailable before first sound. Use these same
+              // bytes, never a second provider request.
+              it.audioUrl=URL.createObjectURL(blob);
+              received(blob);
+              playFile(it.audioUrl);
+            } catch { viaBrowser(); }
+          }
+        });
+      } catch {
+        if (released()) {
+          discardAudio(res.stream);
+          viaBrowser();
+        }
+      }
     });
   }
   let ssDead = false;
