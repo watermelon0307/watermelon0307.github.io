@@ -3716,22 +3716,38 @@
       });
       return;
     }
-    try {
-      es = new EventSource("/api/events");
-    } catch { es = null; return; }
-    es.addEventListener("ev", (e) => {
+    const deliver = ev => {
+      for (const fn of [...subs]) { try { fn(ev); } catch (err) { console.warn("[WarmthOS] subscriber", err); } }
+      maybeSurfaceCall(ev);
+    };
+    const receive = e => {
       let ev = null;
       try { ev = JSON.parse(e.data); } catch { return; }
       esRetry = 0;
-      for (const fn of [...subs]) { try { fn(ev); } catch (err) { console.warn("[WarmthOS] subscriber", err); } }
-      maybeSurfaceCall(ev);
-    });
-    es.addEventListener("error", () => {
-      try { es.close(); } catch { /* 已關 */ }
-      es = null;
-      clearTimeout(esTimer);
-      esTimer = setTimeout(openEvents, Math.min(30000, 1500 * 2 ** esRetry++));
-    });
+      deliver(ev);
+    };
+    let connected=false;
+    const ready = retrying => {
+      // Re-read from the DB after a gap. Replaying old call or send actions
+      // would duplicate notifications and writes.
+      if (connected || retrying) deliver({type:"refresh",scope:"conversations",reconnected:true});
+      connected=true;
+    };
+    try {
+      if (window.__yuwenLocal?.events) {
+        es={close:window.__yuwenLocal.events(receive,ready)};
+        return;
+      }
+      const own=es=new EventSource("/api/events");
+      own.addEventListener("ev",e=>{ if (es===own) receive(e); });
+      own.addEventListener("error", () => {
+        if (es!==own) return;
+        es = null;
+        try { own.close(); } catch { /* 已關 */ }
+        clearTimeout(esTimer);
+        esTimer = setTimeout(openEvents, Math.min(30000, 1500 * 2 ** esRetry++));
+      });
+    } catch { es = null; }
   }
   function subscribe(fn) {
     if (typeof fn !== "function") return () => {};

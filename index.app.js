@@ -53460,18 +53460,79 @@ function Kq(e) {
   WsA(Eu(e.ui)), document.documentElement.dataset.scanlines = e.scanlines ? "on" : "off";
 }
 let ey = null, Hv = null;
+// One transport per local database. A window can stop listening without
+// tearing down the main inbox, and an obsolete error cannot close its successor.
+function ywLiveFeed() {
+  const clients=new Set();
+  let source=null,online=false,timer=null,retry=0,retired=false;
+  function stop() {
+    clearTimeout(timer);
+    timer=null;
+    const old=source;
+    source=null;
+    online=false;
+    old?.close();
+  }
+  function retire() {
+    retired=true;
+    clients.clear();
+    stop();
+    for (const type of leave) document.removeEventListener(type,retire);
+  }
+  const leave=["yw:owner-leaving","yw:writer-paused","yowen:logout"];
+  for (const type of leave) document.addEventListener(type,retire);
+  function reconnect() {
+    stop();
+    if (clients.size && !retired)
+      timer=setTimeout(()=>{timer=null;open();}, Math.min(30000,1500 * 2 ** retry++));
+  }
+  function tell(client,name,event) {
+    if (!clients.has(client)) return;
+    try { client[name]?.(event); } catch { /* isolate consumers */ }
+  }
+  function open() {
+    if (retired || source || timer!==null || !clients.size) return;
+    let own;
+    try { source=own=new EventSource("/api/events"); }
+    catch { reconnect();return; }
+    own.addEventListener("hello",()=>{
+      if (source!==own || online) return;
+      online=true;
+      const retrying=retry>0;
+      for (const client of [...clients]) tell(client,"ready",retrying);
+    });
+    own.addEventListener("ev",event=>{
+      if (source!==own) return;
+      retry=0;
+      for (const client of [...clients]) tell(client,"receive",event);
+    });
+    own.addEventListener("error",()=>{ if (source===own) reconnect(); });
+  }
+  return function listen(receive,ready) {
+    if (retired) return ()=>{};
+    const client={receive,ready};
+    clients.add(client);
+    // The other consumer may already have completed its first handshake.
+    if (online) tell(client,"ready",false);
+    else open();
+    return ()=>{
+      if (clients.delete(client) && !clients.size) { stop();retry=0; }
+    };
+  };
+}
 function GjA() {
+  if (ey) return;
   let connected=false;
-  ey || (ey = new EventSource("/api/events"), ey.addEventListener("ev", (e) => {
+  ey = window.__yuwenLocal.events((e) => {
     const A = JSON.parse(e.data);
     UjA(A), $x.forEach((t) => t(A));
-  }), ey.addEventListener("hello", () => {
+  }, retrying => {
     // 第一次握手前剛讀過完整清單。資料若已變動、缺少版本或重新連線，仍重新讀取。
     const revision=Cs.boot?.listRevision;
-    if (connected || !Number.isSafeInteger(revision) || revision!==globalThis.YWVecMemApp?.db?.raw?.listRevision)
+    if (connected || retrying || !Number.isSafeInteger(revision) || revision!==globalThis.YWVecMemApp?.db?.raw?.listRevision)
       _A.refreshLists(true);
     connected=true;
-  }));
+  });
 }
 function Zq() {
   Hv || (Hv = window.setTimeout(() => {
@@ -57112,7 +57173,7 @@ function ywMergeAccess() {
   return {key:db.raw.key,current,open,fromHistory,fromMessages,fromMemories,fromLibrary,fromBoards,watchHistory};
 }
 function uKA() {
-  window.__yuwenLocal = { mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
+  window.__yuwenLocal = { events: ywLiveFeed(), mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
     return ywLoadOk;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
