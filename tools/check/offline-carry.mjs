@@ -241,7 +241,35 @@ for(const theme of ['season','christmas','gothic','valentine','vapor']){
 }
 const scenePins=/^const OPENING_FILES = \[[^\n]*\];$/m;
 assert.match(layout,scenePins);
-const next=layout.replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
+// Incremental recovery is bounded to named, public files of the mandatory
+// shell. A new Pages deploy can change all ETags even for identical bytes.
+const patchPaths=[
+  'index.app.js', 'yw-sqlite.wasm', 'os/Home.dc.html',
+  'os/Main.dc.html', 'index.app.css', 'warmth-os.js',
+  'os/i18n.js', 'vendor/supabase-js.2.119.2.js', 'os/Settings.dc.html',
+  'os/bridge.js', 'yw-cloud-save.js', 'os/chat-menu.js',
+  'os/adapt/chat.js', 'os/lib/react-dom.production.min.js', 'os/phone-agent.js',
+  'os/chat-plus.js', 'os/chat-styles.js', 'os/mcp.js',
+  'warmth-os.css', 'os/vecmem.js'
+];
+const patches=[];
+let patchBytes=0;
+assert.equal(new Set(patchPaths).size,patchPaths.length);
+for(const path of patchPaths){
+  assert.match(path,/^(?:[a-z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|css|html|wasm)$/);
+  const content=await readFile(new URL(path,root));
+  assert.ok(content.length>0&&content.length<=5*1024*1024,path);
+  patchBytes+=content.length;
+  patches.push('  '+JSON.stringify([path,content.length,createHash('sha256').update(content).digest('hex')]));
+}
+assert.ok(patchBytes<=9*1024*1024&&patches.length<=24,'Patch budget exceeded');
+const patchStart='const PATCH_FILES = [\n',patchEnd=']; // release patches';
+assert.equal(layout.split(patchStart).length,2);
+assert.equal(layout.split(patchEnd).length,2);
+assert.ok(layout.indexOf(patchStart)<layout.indexOf(patchEnd));
+const patched=layout.slice(0,layout.indexOf(patchStart)+patchStart.length)+patches.join(',\n')+'\n'+layout.slice(layout.indexOf(patchEnd));
+console.log(patches.length+' incremental shell files, '+patchBytes+' bytes');
+const next=patched.replace(scenePins,'const OPENING_FILES = '+JSON.stringify(opening)+';').replace(marker,'const ENTRY_MODULE_FILES = '+JSON.stringify(uiFiles)+';');
 console.log(uiFiles.length+' verified entry modules, '+uiFiles.reduce((n,row)=>n+row[1],0)+' bytes');
 console.log(looks.length+' chat layout files, '+lookSize+' bytes');
 console.log(runtime.length+' SDK files, '+bytes+' bytes');

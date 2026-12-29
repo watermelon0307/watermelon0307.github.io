@@ -30,12 +30,21 @@ try{
   const build=source.match(/^const VERSION = "([^"]+)"/m)[1];
   const files=[...rows(source,'PUBLIC_COPIES','public copies'),...rows(source,'STARTUP_COPIES','startup copies'),
     ...rows(source,'SDK_PLAYER_COPIES','sdk player copies'),...rows(source,'CHAT_STYLE_COPIES','chat style copies')];
+  const patches=rows(source,'PATCH_FILES','release patches');
+  assert.ok(patches.some(([path])=>path==='index.app.js'));
+  assert.ok(patches.some(([path])=>path==='yw-sqlite.wasm'));
+  assert.equal(new Set(patches.map(row=>row[0])).size,patches.length);
+  for(const [path,size,digest] of patches){
+    const bytes=await readFile(new URL(path,root));
+    assert.equal(size,bytes.length,path);
+    assert.equal(digest,sha(bytes),path);
+  }
   const lessons=rows(source,'ACADEMY_COPIES','academy copies');
   const chunks=JSON.parse(source.match(/const ENTRY_MODULE_FILES = (\[[^\n]+\]);/)[1]);
   const opening=JSON.parse(source.match(/const OPENING_FILES = (\[[^\n]+\]);/)[1]);
   assert.deepEqual(opening.map(row=>row[0]).sort(),['christmas','gothic','season','valentine','vapor'].map(k=>'os/opening/'+k+'.mjs'));
   assert.deepEqual(chunks.map(([path])=>path),entryFiles);
-  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...lessons,...chunks,...opening].map(row=>row[0])]){
+  for(const path of [script,'sw.js','index.html','index.app.js','os/preferences.js','os/academy-index.js',...[...files,...patches,...lessons,...chunks,...opening].map(row=>row[0])]){
     assert.match(path,/^(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+$/);
     assert.ok(!path.includes('..'));
     const dest=join(temp,path);
@@ -59,6 +68,20 @@ try{
   await writeFile(doc,header);
   run();
   console.log('✓ active file lists reproduce the worker, even from another working directory');
+
+  {
+    const path=join(temp,'index.app.css'), bytes=await readFile(path);
+    const edited=Buffer.from(bytes);edited[0]^=1;
+    await writeFile(path,edited);
+    run([],/Optional offline assets changed/);
+    run(['--write']);
+    const after=rows(await read(),'PATCH_FILES','release patches');
+    assert.deepEqual(after,patches.map(row=>row[0]==='index.app.css'?[row[0],row[1],sha(edited)]:row));
+    await writeFile(path,bytes);
+    run(['--write']);
+    assert.equal(await read(),source);
+    console.log('✓ same-length shell edits refresh only their own digest');
+  }
 
   {
     const [name,,old]=opening[0], asset=join(temp,name), before=await readFile(asset,'utf8');

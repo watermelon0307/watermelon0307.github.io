@@ -78,7 +78,7 @@ function setup(){
     const self={location:new URL(scope),registration:{scope},crypto:options.noCrypto ? null : webcrypto,clients:{async claim(){}},
       navigator:{onLine:!options.offline,connection:{saveData:options.saveData,effectiveType:options.network},storage:{async estimate(){return {usage:options.low?95:15,quota:100};}}},
       addEventListener(key,fn){events[key]=fn;}};
-    const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight})',
+    const api=vm.runInNewContext(source+'\n;({WARM_LIST,SHELL,asset,inflight,REOPEN,noteChecked,storeChecks,page,newer(){newAt=Date.now()}})',
       {self,caches,fetch,URL,Response,Request,Headers,AbortController,setTimeout,clearTimeout,Date:time,TextEncoder,crypto:webcrypto});
     if(list)api.WARM_LIST.splice(0,api.WARM_LIST.length,...list);
     function trigger(key,id,type='yw-warm'){
@@ -87,7 +87,14 @@ function setup(){
       return job;
     }
     return {shell:cache(api.SHELL),entries:[...api.WARM_LIST],name:api.SHELL,activate:()=>trigger('activate'),warm:id=>trigger('message',id),pause:id=>trigger('message',id,'yw-warm-pause'),
-      foreground:url=>api.asset({waitUntil(){}},new Request(url),new URL(url))};
+      required:api.REOPEN, newer:api.newer,
+      async mark(url,response){
+        const checked=[];
+        assert.ok(await api.noteChecked(checked,api.WARM_LIST.indexOf(url),url,response,response,true));
+        await api.storeChecks(checked);
+      },
+      document:url=>api.page({waitUntil(){}},new Request(url),new URL(url)),
+      foreground:(url,cache='default')=>api.asset({waitUntil(){}},new Request(url,{cache}),new URL(url))};
   };
   function seed(mode,urls){
     const {shell,entries}=boot(urls);
@@ -124,6 +131,43 @@ function setup(){
   assert.ok(!t.calls.some(c=>pinned.has(c.url)));
   assert.equal(second,0,'restart within one hour should not repeat successful checks');
 }
+// A foreground receipt belongs to this release, exact public headers and
+// a short window. An ordinary warm-up 304 never earns this permission.
+{
+  const t=setup(), all=t.boot(null);
+  const assets=JSON.parse(src.split('const PATCH_FILES = ')[1].split('; // release patches')[0]);
+  for(const [path] of assets){
+    assert.ok(all.entries.includes(scope+path),path+' outside preload shell');
+    assert.ok(all.required.includes(scope+path),path+' not mandatory');
+  }
+  assert.ok(!assets.some(([path])=>path==='index.html'),'the root must always check for a new release');
+}
+for (const kind of ['verified','ordinary','expire','clock','new-release','changed','reload','none','no-cache','must-revalidate','short','vary','page','new-page']){
+  const t=setup(), document=kind==='page'||kind==='new-page';
+  const url=scope+(document?'os/Home.dc.html':'index.app.css'), list=[url];
+  const header={'Cache-Control':'max-age=600','Vary':'Accept-Encoding'};
+  const first=t.boot(list);
+  const response=t.file(url,header);
+  first.shell.set(url,response);
+  if(kind==='ordinary')assert.equal(await t.run(list),1);
+  else await first.mark(url,response);
+  if(kind==='changed')first.shell.set(url,t.file(url,{...header,ETag:'"other"'}));
+  if(kind==='none')t.options.blocked=true;
+  if(kind==='expire')t.tick(600000);
+  else if(kind==='clock')t.tick(-1);
+  else t.tick(599999);
+  if(kind==='must-revalidate'||kind==='no-cache')response.headers.set('Cache-Control',kind+', max-age=600');
+  if(kind==='short')response.headers.set('Cache-Control','max-age=60');
+  if(kind==='vary')response.headers.set('Vary','X-Profile');
+  t.calls.length=0;
+  const boot=t.boot(list,kind==='new-release'?src.replace(/const VERSION = "[^"]+"/,'const VERSION = "new-release"'):src);
+  boot.shell.set(url,first.shell.get(url));
+  if(kind==='new-page')boot.newer();
+  if(document)await boot.document(url);
+  else await boot.foreground(url,kind==='reload'?'reload':'default');
+  assert.equal(t.calls.length,kind==='verified'||kind==='page'?0:1,kind);
+}
+console.log('✓ only an exact public copy defers a normal reopen for ten minutes');
 // Every case starts with a new worker. Checks must apply only to the exact
 // public representation and time window that earned them.
 for(const mode of ['tag','date']){

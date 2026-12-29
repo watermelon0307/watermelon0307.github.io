@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1862-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1863-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -705,7 +705,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1862-recore";
+const STARTUP_VERSION = "2026-12-29-v1863-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -860,6 +860,40 @@ const REOPEN = [
   // A failed core update should not download a new catalog unnecessarily.
   ROLE_PACK[0], ...APPLE_ART, ...ENTRY_MODULES
 ].map(p => new URL(p, SCOPE).href);
+// Mutable URLs are pinned only for the duration of this release. Reuse a
+// prior public shell file only when its decoded bytes match this install.
+// Keep these separate from immutable artwork: a later online version of
+// index.html must still be able to request newer scripts.
+const PATCH_FILES = [
+  ["index.app.js",3942057,"795571eddaa8cb491cfe92acbaa76f2d4e230b4eee8d636540529e4eef601e8e"],
+  ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
+  ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
+  ["os/Main.dc.html",431925,"6171b020bd2269527173a38d03894b9071a5712b1be58c46cc89454a2a134fe9"],
+  ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
+  ["warmth-os.js",319194,"e910d96f785a4564cde716e960b7d46f8a93622e5d91259a36713cf1e35c07b3"],
+  ["os/i18n.js",253404,"e9024413e7479e98ac4d0162ba0b5d27b92aa813b79d43017fc446b38d6de80f"],
+  ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
+  ["os/Settings.dc.html",182742,"3545c0abd46c1817ae12a88c9f04d7e2acf521681f17dd103d15f23a4b8def35"],
+  ["os/bridge.js",146478,"c151448f8b886873119f5dd843e1eee6563d8e4b2aaaa8de759bd0b25360e4f7"],
+  ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
+  ["os/chat-menu.js",134005,"c2e61cf13e215340c2c98f0b34811c11f8fea969e00d1ee0ffc4ea5022655ded"],
+  ["os/adapt/chat.js",133662,"793fbcfd73a41148a8d593863df5b977dffe65e69dd9565f3ee6c6bac02f9ab4"],
+  ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
+  ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
+  ["os/chat-plus.js",119591,"b7d79f33c87f6ac3013c3901c0b6abe24d237e7010414c5e973c2c54c359e321"],
+  ["os/chat-styles.js",117612,"55ebd5e30f2d143740f2252ca207a63b5d2e0b78b31ca5ae288a99b1641fa857"],
+  ["os/mcp.js",104116,"86fbe750164a72a728c7151cafb6defbdd66b027214c530d3a229b8fa1547cb2"],
+  ["warmth-os.css",90464,"16c92ea6937a7395226243ed6de2d352c3edf2b4d691a89bdd093275f1b67411"],
+  ["os/vecmem.js",89348,"54bf8f4ec6866a836fab173bd35d2f6f0d5e97575873378604e29f92a4e2428a"]
+]; // release patches
+const PATCH_PINS=new Map((VERSION===STARTUP_VERSION?PATCH_FILES:[]).map(row=>[new URL(row[0],SCOPE).href,row]));
+function patchPolicy(file) {
+  const policy=file?.headers.get("Cache-Control")||"";
+  if (/\b(?:no-cache|no-store|private|must-revalidate|proxy-revalidate)\b/i.test(policy)) return false;
+  if (/\bno-cache\b/i.test(file?.headers.get("Pragma")||"")) return false;
+  const ages=policy.match(/(?:^|,)\s*max-age\s*=\s*\d+\s*(?=,|$)/gi);
+  return ages?.length===1 && Number(ages[0].split("=")[1])*1000>=FRESH_MS;
+}
 // A failed upgrade may already have downloaded the large public bundle.
 // A separate URL keeps it out of normal lookups, including older workers'
 // cross-cache fallbacks. This is a validator candidate, never a direct hit.
@@ -1047,9 +1081,29 @@ async function installShell() {
       return;
     }
     const resume=url===CORE_APP && retry;
-    const hit=resume?.file || (entries.has(url) ? entries.get(url) : await previousFile(url));
+    let hit=resume?.file || (entries.has(url) ? entries.get(url) : await previousFile(url));
+    const patch=PATCH_PINS.get(url);
+    let discarded=false;
+    const checking=patch && hit && patchPolicy(hit);
+    if (checking) {
+      const pair=await pinnedFile(patch,()=>hit,controller.signal).catch(()=>null);
+      if (controller.signal.aborted) throw Error("Offline update timed out");
+      if (pair && !resume) {
+        await cache.put(...pair);
+        // A reused response keeps its original Date and other headers.
+        // Record the local validation separately, only for this build.
+        await noteChecked(checked,WARM_LIST.indexOf(url),url,hit,hit,true);
+        return;
+      }
+      if (!pair) {
+        // A stale ETag can otherwise validate corrupt bytes with a 304.
+        if (resume) await clearRetry();
+        hit=null;
+        discarded=true;
+      }
+    }
     const headers = hit ? cond(hit) : {};
-    const res = await fetch(url, {headers, cache:"no-cache", credentials:"same-origin", signal:controller.signal});
+    const res = await fetch(url, {headers, cache:discarded?"reload":"no-cache", credentials:"same-origin", signal:controller.signal});
     if (res.status===304) {
       if (!mayStore(res)) throw Error("Non-public revalidation");
       // 伺服器回覆「未修改」時，只能沿用本次實際核對的公開檔案。
@@ -1061,6 +1115,8 @@ async function installShell() {
     const file = res.status === 304 ? hit : res;
     if (file.status !== 200 || file.type !== "basic" || file.redirected || !mayStore(file)) throw Error("Offline update incomplete");
     if (!validBody(url,file)) throw Error("Unexpected offline resource type");
+    if (patch && (checking || patchPolicy(file)) && res.status!==304 &&
+        !await pinnedFile(patch,()=>file,controller.signal)) throw Error("Offline shell file mismatch");
     if (url === ROOT_DOC) {
       const html=await file.clone().text();
       if (!html.includes('name="yw-build" content="' + VERSION + '"') ||
@@ -1382,7 +1438,10 @@ const WARM_AGE=60*60*1000;
 const WARM_META="yw-checked-v1:"+new URL(SCOPE).pathname;
 const WARM_KEY=new URL(".update/checked-v1",SCOPE).href;
 function validCheck(entry) {
-  return Array.isArray(entry) && entry.length===2 && Number.isSafeInteger(entry[0]) &&
+  // Only an exact local comparison may defer a foreground request. An
+  // ordinary 304 still suppresses only repeated background checks.
+  return Array.isArray(entry) && (entry.length===2 || entry.length===3 && entry[2]===1) &&
+    Number.isSafeInteger(entry[0]) &&
     typeof entry[1]==="string" && /^[0-9a-f]{64}$/.test(entry[1]);
 }
 async function readChecks() {
@@ -1420,17 +1479,27 @@ async function warmKey(url,file) {
     return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
   } catch { return ""; }
 }
-async function noteChecked(items,index,url,hit,res) {
+async function noteChecked(items,index,url,hit,res,verified=false) {
   if (index<0 || !hit || res.type!=="basic" || res.url!==url || !mayStore(res) || !variesByEncoding(res) ||
       !revalidated(cond(hit),res,false)) return false;
   const key=await warmKey(url,hit);
   if (!key) return false;
-  items[index]=[Date.now(),key];
+  items[index]=verified?[Date.now(),key,1]:[Date.now(),key];
   return true;
 }
 async function checkedRecently(entry,url,hit) {
   const age=Date.now()-entry[0];
   return age>=0 && age<WARM_AGE && entry[1]===await warmKey(url,hit);
+}
+// Carry a successful public-file check across worker restarts. Scope the
+// short foreground grace period to the precise file, validator and build.
+// Explicit reloads, changed pages and other requests keep using the network.
+let installedChecks;
+async function recentPatch(url,hit,req) {
+  if (req.cache!=="default" || updating() || !PATCH_PINS.has(url) || !patchPolicy(hit)) return false;
+  const items=await (installedChecks || (installedChecks=readChecks()));
+  const entry=items[WARM_LIST.indexOf(url)];
+  return entry?.[2]===1 && Date.now()-entry[0]<FRESH_MS && await checkedRecently(entry,url,hit) && !updating();
 }
 async function exactMatch(url,file,signal=new AbortController().signal) {
   const row=EXACT_PUBLIC.get(url);
@@ -1725,7 +1794,7 @@ async function page(event, req, url) {
   try {
     let res;
     if (hit) {   // 存過：帶著 ETag 問（沒變＝304，用存的這份）
-      if (useLocal(key)) return asDoc(hit,0,same);
+      if (useLocal(key) || await recentPatch(key,hit,req)) return asDoc(hit,0,same);
       res = await checkNetwork(key, { headers: cond(hit), credentials: "same-origin" },hit);
       if (res.status === 304 || res.status >= 500) return asDoc(hit, 0, same);   // 沒變；或伺服器暫時出錯：用上次那份
       if (res.redirected || res.type !== "basic") return fetch(req);
@@ -1759,7 +1828,8 @@ async function asset(event, req, url) {
     const other=await reopenFromShell(key) || await pairedAsset(key);
     if (other) return other;
   }
-  if (hit && (offline || useLocal(key) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating())) return hit;
+  if (hit && (offline || useLocal(key) || req.cache==="default" && fresh(hit,FRESH_MS) && !updating() ||
+      await recentPatch(key,hit,req))) return hit;
   try {
     return await viaNet(event,key,req,hit);
   } catch (err) {
