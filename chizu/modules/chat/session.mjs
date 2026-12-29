@@ -3,16 +3,16 @@ import { signal } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { Session } from '../../ai/agent.mjs';
-import { booting, waitForTools } from '../../shell/state.mjs';
+import { waitForTools } from '../../shell/state.mjs';
 import { compose, keepDraft, pendingDraft, readable } from './drafts.mjs';
 import { me } from '../../core/account.mjs';
 
 // 聊天視窗可以先打字。使用者送出的原文會先顯示，工具到齊後才分辨是收支、手帳或其他指令。
 function create(options) {
   const owner = me.peek().id;
-  return new Session({ ...options, prepare: async (signal, direct) => {
-    if (!direct) await waitForTools(signal);
-    return owner === me.peek().id && (direct || !booting.peek());
+  return new Session({ ...options, prepare: async (signal, direct, readName) => {
+    const ready = direct || await waitForTools(signal, readName);
+    return ready && owner === me.peek().id;
   } });
 }
 

@@ -58,9 +58,15 @@ await withBrowser(async({open})=>{
     await blobs.remove(one);
     result.gone=(await blobs.url(one))===null;
     const C=await import('/chizu/core/checkpoint.mjs');
-    const it=await C.checkpoint('儲存測試',{keep:true});
-    const saved=await db.kvGet('cp:'+it.id);
-    result.checkpoint=saved instanceof ArrayBuffer&&it.size===saved.byteLength&&Array.isArray(await C.readCheckpoint(it.id));
+    // WebKit 換頁時可能已不能再打開臨時 Blob 的串流。新快照直接壓縮及解壓縮位元組。
+    const stream=Blob.prototype.stream;
+    let it,saved;
+    try{
+      Blob.prototype.stream=()=>{throw new DOMException('臨時 Blob 無法開啟','NotReadableError');};
+      it=await C.checkpoint('儲存測試',{keep:true});
+      saved=await db.kvGet('cp:'+it.id);
+      result.checkpoint=saved instanceof ArrayBuffer&&it.size===saved.byteLength&&Array.isArray(await C.readCheckpoint(it.id));
+    }finally{Blob.prototype.stream=stream;}
     const original=db.kvGet;
     db.kvGet=k=>k==='cp:'+it.id?new Blob([saved]):original(k);
     try{result.legacy=Array.isArray(await C.readCheckpoint(it.id));}finally{db.kvGet=original;}

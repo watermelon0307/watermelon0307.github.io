@@ -1,6 +1,7 @@
 // AI 能讀、能改哪些資料。分八類，讀取和修改分開設定；工具、搜尋、對話背景、外掛都只問這裡，不各自判斷。
 //   off 關閉｜ask 先問：讀取是每段對話問一次，修改是每次先給你看差別｜allow 允許
 // 敏感的（健康、寵物、財務）預設關閉，打開也只到「先問」。上鎖的內容沒有開關，一律不讀。
+import { computed, signal } from './lib.mjs';
 import { settings } from './settings.mjs';
 
 export const AREAS = [
@@ -25,6 +26,16 @@ export const areaOfPage = (id) => MOD.get(id) || null;
 const def = (key, a) => (key === 'ai.read' ? a.read : settings.get('perm.class', {}).update === 'deny' ? 'off' : a.write);
 const get = (key, a) => { const v = settings.get(key, {})[a.id]; return a.secret && v === 'allow' ? 'ask' : v || def(key, a); };
 export const readState = (a) => get('ai.read', a);
+
+// 鎖定狀態只在本機。錢包上鎖時，先前同意過的工具結果不能再用作模型前文。
+export const walletClosed = signal(false);
+// 政策只在連續授權期間共用，改回原設定也會重新確認。未開放財務時，鎖錢包不干擾對話。
+export const readPolicy = computed(() => {
+  const policy = [settings.get('ai.read'), settings.get('ai.kinds')];
+  if (readState(areaOf('money')) !== 'off')
+    policy.push(walletClosed.value, settings.get('ledger.aiBooks'), settings.get('ledger.veil'));
+  return policy;
+});
 // 讀都不能讀的，就不能改
 export const writeState = (a) => (readState(a) === 'off' ? 'off' : get('ai.write', a));
 const put = (key, a, v) => settings.set(key, (o = {}) => { const n = { ...o, [a.id]: v }; if (v === def(key, a)) delete n[a.id]; return Object.keys(n).length ? n : undefined; });

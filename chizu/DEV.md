@@ -326,7 +326,9 @@ export default defineModule({
 - `shell/main.mjs` 優先預載目前畫面。能先輸入的畫面，涉及工具的動作仍要檢查是否已經註冊。AI 中心的檔名只來自 `modules/agents/sections.mjs`。用 `agents-early.e2e.mjs`、`chat-early.e2e.mjs` 和 `command-early.e2e.mjs` 測試延遲、停止、切頁及重試。
 - `modules/chat/drafts.mjs` 只把一般對話的未送出文字放在本機設定。歷史搜尋逐頁讀取，切到草稿才查未送出內容。請回歸 `chat-history-long`、`chat-tabs`、`chat-drafts`，並確認切換使用者後舊回覆不能重新建立已刪除的對話。
 - `shell/capture-plan.mjs` 分開收支、其他計畫和未辨識內容。預覽不執行工具。核對後只消耗已處理的行。用 `capture-screen.e2e.mjs` 和 `quick-lines.e2e.mjs` 檢查鍵盤空間、重複行、撤銷與原文。
+- `ai/rules.mjs` 的 `listRequest` 只接受整句都是待辦或習慣查詢的文字。「今日」與「對話」共用 `Session`。開啟快速辨識時，`waitForTools` 等指定的讀取工具，執行前再核對日期、帳號和權限。附件、收支和混合指令仍走完整辨識。`chat-list-early` 會暫緩載入錢包，驗證查詢、取消和中途撤權。
 - `ai/agent.mjs` 的本機規則與模型服務各自管理同意範圍。`chat-consent`、`chat-local-lists`、`chat-query` 使用測試服務核對實際送出的訊息，測試不要帶入真實帳目或金鑰。
+- `core/privacy.mjs` 以 `readPolicy` 追蹤可讀範圍。錢包透過 `modules/ledger/ai-access.mjs` 同步上鎖狀態。變更權限時要停止尚未傳送的工具結果，並讓已失效的授權及相關前文留在原來的範圍。`chat-consent` 同時查收支與待辦，核對中途撤銷、一律允許、隱藏後還原和上鎖後的下一輪請求。
 
 **入口合併、功能不合併。** 側欄、底欄、應用中心、搜尋擺的都是「入口」，只從 `core/entries.mjs` 拿：模組 id、`PARTS`（模組裡的某一頁）、`HUBS`（合併起來的一組，在標題同一行切換）、`o:<物件 id>`（使用者釘的東西、自訂應用）。`entry(id)` 對關掉或還沒做好的回傳 null，畫面自己跳過。
 

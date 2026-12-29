@@ -10,6 +10,18 @@ import { nowISO, localTz } from '../core/time.mjs';
 
 export const nlContext = () => ({ now: nowISO(), tz: localTz(), prefs: { defaultDuration: 60, morning: '09:00', noon: '12:00', afternoon: '14:00', evening: '19:00', ...settings.peek('nl.prefs', {}) } });
 export { commandLines };
+
+// 整句只有一個清單問題才可提早查詢。保留完整的寫入標籤、物品名稱和多行內容給原流程。
+export function listRequest(text) {
+  if (typeof text !== 'string' || text.length > 80 || /[\r\n\u2028\u2029]/.test(text)) return;
+  return listQuestion(text.trim(), { ...nlContext(), weekStart: settings.peek('week.first', 1) });
+}
+export function readList(request) {
+  const tool = request && tools.get(request.name);
+  if (tool?.perm === 'read' && isOn(tool.module))
+    return { tool, args: request.args, score: 0.97, ask: null };
+}
+
 // 長清單由快速建立分批顯示。其他入口不得把整份清單當成一句話而只儲存第一行。
 export const MAX_LINES = 32;
 
@@ -91,9 +103,8 @@ export async function plan(text, extra = {}) {
     const question = !target && listQuestion(body, ctx);
     if (question) {
       // 明確查詢只能交給啟用的讀取工具。關閉該應用時，不把問句當成新增指令。
-      const tool = tools.get(question.name);
-      if (tool?.perm === 'read' && isOn(tool.module))
-        out.push({ tool, args: question.args, score: 0.97, ask: null, text: line, line: n });
+      const action = readList(question);
+      if (action) out.push({ ...action, text: line, line: n });
       continue;
     }
     let best = null;
