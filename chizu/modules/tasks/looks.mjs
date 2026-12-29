@@ -5,6 +5,7 @@ import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, fmtRelDay, weekday, WEEK, ymd, toDate } from '../../core/time.mjs';
 import { Icon, Empty, Skeleton, useMore } from '../../core/ui.mjs';
+import { loggedTimes, completedAt } from '../../core/activity-days.mjs';
 import { wasDoneOn } from '../../core/agenda.mjs';
 import { TaskRow } from './parts.mjs';
 import { tasksIn, defaultsIn } from './scope.mjs';
@@ -36,11 +37,20 @@ function More({ V, s, open }) {
   return html`<${V.ViewHost} source=${source} views=${views} activeId=${views.some((v) => v.id === active) ? active : views[0].id} onViews=${(l) => settings.set('tasks.views', l)} onActive=${(i) => settings.set('tasks.view.on', i)} onOpen=${(o) => open(o)} />`;
 }
 
-// ── 完成的：照完成的日子排，上面是最近兩週每天做完幾件 ──
+// ── 完成的：照完成的日子排，上面是最近兩週每天完成幾次 ──
 export function DoneBody({ s, open, id }) {
-  const all = store.all('task', { archived: false }), log = useMemo(() => { const out = []; for (const t of all) { if ((s.project && t.projectId !== s.project) || (s.tag && !t.tags?.includes(s.tag))) continue; if (t.status === 'done' && t.doneAt) out.push({ t, at: t.doneAt }); for (const l of t.doneLog || []) if (t.repeat || l.at !== t.doneAt) out.push({ t, at: l.at, again: true }); } return out.sort((a, b) => b.at.localeCompare(a.at)); }, [all, s.project, s.tag]);
+  const all = store.all('task', { archived: false }), log = useMemo(() => {
+    const out = [];
+    for (const t of all) {
+      if ((s.project && t.projectId !== s.project) || (s.tag && !t.tags?.includes(s.tag))) continue;
+      const last = completedAt(t);
+      if (last !== null) out.push({ t, at: last });
+      for (const item of loggedTimes(t)) if (item.at !== last) out.push({ t, ...item, again: true });
+    }
+    return out.sort((a, b) => b.at - a.at);
+  }, [all, s.project, s.tag]);
   const by = new Map(); for (const x of log) { const d = ymd(toDate(x.at)); by.set(d, [...(by.get(d) || []), x]); } const T = today(), days = Array.from({ length: 14 }, (_, i) => addDays(T, i - 13)), max = Math.max(1, ...days.map((d) => by.get(d)?.length || 0)), list = [...by], [n, mark] = useMore(list.length, 14), root = useRef(), week = days.slice(7).reduce((k, d) => k + (by.get(d)?.length || 0), 0);
   if (!log.length) return html`<${Empty} icon="checks" title="還沒有完成的待辦" />`;
-  return html`<div ref=${root} class="ts-body"><figure class="ts-days" aria-label="最近兩週每天完成幾件"><figcaption>最近七天做完 <b>${week}</b> 件</figcaption><div>${days.map((d) => { const k = by.get(d)?.length || 0; return html`<button type="button" key=${d} disabled=${!k} class=${d === T ? 'is-today' : ''} title=${`${fmtRelDay(d)}：${k} 件`} onClick=${() => root.current.querySelector(`[data-day="${d}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><i style=${{ '--h': k / max }}>${k > 0 && html`<b>${k}</b>`}</i><span>${WEEK[weekday(d) % 7]}</span></button>`; })}</div></figure>
-    ${list.slice(0, n).map(([d, l]) => html`<section class="ts-g" key=${d} data-day=${d}><header><h2>${fmtRelDay(d)}</h2><small>${l.length} 件</small></header><div class="ts-l" role="list">${l.map((x, i) => html`<div key=${x.t.id + i} class="ts-i">${x.again ? html`<div class="ts-row is-done is-log" tabindex="0" role="listitem" onClick=${() => open(x.t)}><span class="ts-log"><${Icon} n="repeat" /></span><div class="ts-tx"><b>${titleOf(x.t)}</b><small>重複的，這次做完了</small></div></div>` : html`<${TaskRow} t=${x.t} on=${id === x.t.id} onOpen=${open} hide=${['date']} />`}</div>`)}</div></section>`)}${mark}</div>`;
+  return html`<div ref=${root} class="ts-body"><figure class="ts-days" aria-label="最近兩週每天完成幾次"><figcaption>最近七天做完 <b>${week}</b> 次</figcaption><div>${days.map((d) => { const k = by.get(d)?.length || 0; return html`<button type="button" key=${d} disabled=${!k} class=${d === T ? 'is-today' : ''} title=${`${fmtRelDay(d)}：${k} 次`} onClick=${() => root.current.querySelector(`[data-day="${d}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><i style=${{ '--h': k / max }}>${k > 0 && html`<b>${k}</b>`}</i><span>${WEEK[weekday(d) % 7]}</span></button>`; })}</div></figure>
+    ${list.slice(0, n).map(([d, l]) => html`<section class="ts-g" key=${d} data-day=${d}><header><h2>${fmtRelDay(d)}</h2><small>${l.length} 次</small></header><div class="ts-l" role="list">${l.map((x, i) => html`<div key=${x.t.id + i} class="ts-i" role=${x.again ? 'listitem' : undefined}>${x.again ? html`<button type="button" class="ts-row is-done is-log" onClick=${() => open(x.t)}><span class="ts-log"><${Icon} n="repeat" /></span><span class="ts-tx"><b>${titleOf(x.t)}</b><small>${x.time && html`<time dateTime=${new Date(x.at).toISOString()}>${x.time}</time>`}重複待辦</small></span></button>` : html`<${TaskRow} t=${x.t} on=${id === x.t.id} onOpen=${open} hide=${['date']} />`}</div>`)}</div></section>`)}${mark}</div>`;
 }

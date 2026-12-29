@@ -48,6 +48,8 @@ export default `
 移除|Remove|外す|제거
 拍照|Take photo|写真を撮る|사진 찍기
 交給芝芝處理|Let Chizu handle it|チーズーに任せる|치즈에게 맡기기
+先選日期|Pick a date first|先に日付を選択|날짜 먼저 선택
+先填標題|Add a title|先にタイトルを入力|제목 먼저 입력
 先選時間|Pick a time first|先に時間を選択|시간 먼저 선택
 存下|Save|保存|저장
 分享的檔案|Shared file|共有ファイル|공유된 파일

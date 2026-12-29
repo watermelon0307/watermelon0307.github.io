@@ -4,9 +4,9 @@ import {me} from '../../core/account.mjs';
 import {blobs} from '../../core/blobs.mjs';
 import {Btn,Img,sheet,toast} from '../../core/ui.mjs';
 import {shut} from './lock.mjs';
-import {photoFile} from './card-photo.mjs';
 
 export async function receiptPhoto(file){
+  const {photoFile}=await import('./card-photo.mjs');
   return (await photoFile(file)).draft;
 }
 export function usePhotoURL(blob){

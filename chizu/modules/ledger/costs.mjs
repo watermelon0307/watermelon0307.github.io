@@ -7,24 +7,12 @@ import { Btn, Input, Field, Select, loadCSS, toast } from '../../core/ui.mjs';
 import * as L from './data.mjs';
 import {assignedBook,projectEntries,attributes,exportProject,startBook} from './project-book.mjs';
 import {bookShut} from './lock.mjs';
-import { costs, revenues, usage, costKind, estimate } from './profit.mjs';
+import { costs, usage, costKind, estimate } from './profit.mjs';
 import { Entry } from './parts.mjs';
 import {useQuickFocus,targetOf} from './capture-target.mjs';
 import { openEntry } from './form.mjs';
 
-export function CostFields({ value, change, income=false }) {
-  const cost=value||{};
-  const label=income?'收入來源':'成本項目',kinds=income?revenues:costs;
-  return html`<${Field} row label=${label}><${Select} size="s" label=${label}
-      value=${kinds.find(x=>x.v===cost.costKind)?.v||'other'} options=${kinds}
-      onChange=${costKind=>change({costKind,feature:cost.feature,tier:cost.tier})}/></${Field}>
-    <div class="le-fields">${[['feature','對應功能'],['tier','會員方案']].map(([k,name])=>html`<${Field} key=${k} label=${name}>
-      <${Input} aria-label=${name} value=${cost[k]||''} maxlength="48" onInput=${text=>change({...cost,[k]:text})}/></${Field}>`)}</div>
-    ${!income&&['api','tts','image','model3d'].includes(cost.costKind) && html`<div class="le-fields">
-      ${usage.map(([k,label])=>html`<${Field} key=${k} label=${label}><${Input} inputmode=${k==='model'?'text':'numeric'}
-        value=${cost[k]??''} onInput=${v=>change({...cost,[k]:v})} maxlength=${k==='model'?80:14}/></${Field}>`)}
-    </div>`}`;
-}
+export { CostFields } from './form.mjs';
 
 // 退款跟著原本的費用分組，Token 只算實際紀錄的用量。
 export function projectTotals(rows) {

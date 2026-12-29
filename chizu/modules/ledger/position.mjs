@@ -1,7 +1,6 @@
 // 淨值、資產及負債分開加總。不同人之間的待還款不能先互抵。
 // 個別帳本內沿用共同結算的個人淨額，未換算或上鎖的資料另作提示。
-import {upcomingDebt} from './order-data.mjs';
-import {items,statusOf} from './possessions.mjs';
+import {upcomingDebt,items,statusOf} from './holdings.mjs';
 import {store} from '../../core/store.mjs';
 import {bookShut,shut} from './lock.mjs';
 import * as P from './split.mjs';

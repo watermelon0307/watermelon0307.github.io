@@ -5,6 +5,7 @@ import { titleOf } from '../../core/registry.mjs';
 import { tr } from '../../core/lang.mjs';
 import { isDate } from '../../cal/day.mjs';
 import { today, addDays, dateOf, fmtDuration, fmtRelDay, fmtShort, nowISO } from '../../core/time.mjs';
+import { completedIn, loggedTimes, reopenTask } from '../../core/activity-days.mjs';
 import { tasksOn, setTaskDone, isTaskOpen, byUrgency, childrenOf } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, catName } from '../../core/kinds.mjs';
 
@@ -70,7 +71,7 @@ export const taskTools = [
       const d = await D(), T = today(), all = store.all('task', { archived: false });
       const done = completed || when === 'done';
       const mode = { late: '過期', someday: '未排期', all: '還沒做' }[when];
-      let list, name;
+      let list, name, completedDay;
       if (mode) {
         if (until || done) throw Error('請指定要查看的起訖日期');
         name = mode;
@@ -81,14 +82,14 @@ export const taskTools = [
         if (!isDate(from) || !isDate(end) || end < from) throw Error('請核對待辦日期，結束日不能早於開始日');
         if (from === end) {
           const x = tasksOn(from);
+          if (done) completedDay = from;
           list = done ? x.done : [...x.late, ...x.due, ...x.plan, ...x.doing];
           name = fmtRelDay(from);
         } else {
           // 一件事的開始日與到期日都在區間內時只算一次。重複待辦以實際完成紀錄為準。
           const inside = day => day && day >= from && day <= end;
-          const finished = at => at && inside(dateOf(at));
           list = all.filter(t => done
-            ? (t.status === 'done' && finished(t.doneAt)) || t.doneLog?.some(l => finished(l.at))
+            ? completedIn(t, from, end)
             : isTaskOpen(t) && (inside(t.start) || inside(t.due)));
           name = fmtShort(from) + ' – ' + fmtShort(end);
         }
@@ -101,7 +102,12 @@ export const taskTools = [
       const cut = list.slice(0, limit || 30), shown = cut.slice(0, 12);
       const heading = done ? `${name}完成 ${list.length} 件待辦` : `${name}的待辦有 ${list.length} 件`;
       const empty = done ? `${name}沒有完成的待辦` : `${name}沒有待辦`;
-      const rows = shown.map(t => line(t, item => tr(d.dueText(item))));
+      const rows = shown.map(t => {
+        if (!done) return line(t, item => tr(d.dueText(item)));
+        // 問過去做完的事，不能拿這件待辦下一次到期的日期當作完成日。
+        const times = completedDay && loggedTimes(t).filter(x => x.time && dateOf(x.at) === completedDay);
+        return '- ' + titleOf(t) + (times?.length ? '（' + times.slice(0, 4).map(x => x.time).join('、') + (times.length > 4 ? '…' : '') + '）' : '');
+      });
       if (list.length > shown.length) rows.push(tr(`…還有 ${list.length - shown.length} 件`));
       const message = cut.length ? tr(heading) + '\n\n' + rows.join('\n') : tr(empty);
       return { message, ids: cut.map(t => t.id), data: cut.map(brief) };
@@ -117,7 +123,7 @@ export const taskTools = [
       if (c.date) a.due = c.date; if (c.start) a.dueTime = c.start; if (c.shift?.days) a.shiftDays = c.shift.days; for (const k of ['title', 'priority', 'category', 'note']) if (c[k] != null && c[k] !== '') a[k] = c[k]; if (c.recurrence) a.repeat = c.recurrence; if (c.durationMin) a.estimate = c.durationMin; if (c.reminders) a.reminders = c.reminders.map((r) => r.offsetMinutes); if (c.addChecklist) a.checklist = [...t.o.checklist.map((x) => x.title), ...c.addChecklist.map((x) => x.title || x)];
       return Object.keys(a).length > 1 ? { args: a, score: Math.min(0.95, e.confidence * (0.6 + 0.4 * t.score) + 0.05) } : null;
     },
-    async run(a) { const d = await D(), { o } = d.target(a, ['task']), p = await patchOf(o, a); if (!Object.keys(p).length) throw new Error('沒有說要改什麼'); if (p.status === 'done') { delete p.status; delete p.doneAt; store.tx(`修改「${titleOf(o)}」`, () => { if (Object.keys(p).length) store.update(o.id, p); setTaskDone(o.id, true); }); } else store.update(o.id, p, { label: `修改「${titleOf(o)}」` }); const t = store.peek(o.id); return { message: `已更新「${titleOf(t)}」${p.due !== undefined || p.dueTime !== undefined ? `，${d.dueText(t) || '沒有期限'}` : ''}`, ids: [t.id], data: brief(t) }; } },
+    async run(a) { const d = await D(), { o } = d.target(a, ['task']), p = await patchOf(o, a); if (!Object.keys(p).length) throw new Error('沒有說要改什麼'); if (p.status === 'done') { delete p.status; delete p.doneAt; store.tx(`修改「${titleOf(o)}」`, () => { if (Object.keys(p).length) store.update(o.id, p); setTaskDone(o.id, true); }); } else store.update(o.id, p.status ? { ...reopenTask(o, p.status), ...p } : p, { label: `修改「${titleOf(o)}」` }); const t = store.peek(o.id); return { message: `已更新「${titleOf(t)}」${p.due !== undefined || p.dueTime !== undefined ? `，${d.dueText(t) || '沒有期限'}` : ''}`, ids: [t.id], data: brief(t) }; } },
   { name: 'delete_task', title: '刪除待辦', perm: 'delete', desc: '把待辦移到垃圾桶（30 天內救得回來），底下的子待辦一起。', params: { type: 'object', properties: pick }, preview: async (a) => ({ text: '會移到垃圾桶', items: [(await D()).target(a, ['task']).o.id] }),
     async match(text) { const m = /^(?:請|幫我)?(?:刪除|刪掉|移除|不做)\s*(?:待辦)?\s*[「『]?(.+?)[」』]?(?:這件事|了)?[。.]?$/.exec(text.trim()), t = m && (await D()).findTarget({ query: m[1] }); return t?.kind === 'task' && t.score > 0.68 ? { args: { id: t.o.id }, score: 0.92 } : null; },
     async run(a) { const { o } = (await D()).target(a, ['task']), kids = (id) => childrenOf(id).flatMap((c) => [c.id, ...kids(c.id)]); store.remove([o.id, ...kids(o.id)], { label: `刪除「${titleOf(o)}」` }); return { message: `「${titleOf(o)}」已移到垃圾桶` }; } },

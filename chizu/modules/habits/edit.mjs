@@ -8,7 +8,7 @@ import { createHabit, readHabit, guessIcon, IDEAS, PALETTE, alive, amountOf, whe
 import { ISLES, guessIsle } from './world.mjs';
 import { PLANTS } from '../../pixel/deco.mjs';
 import { MiniPic, PlantPic } from './scene.mjs';
-import { LINKS, linksOn, sync } from './links.mjs';
+import { LINKS, linksOn, sync } from './link-options.mjs';
 
 export const openNew = (first = {}) => sheet(({ close }) => html`<${Form} close=${close} first=${first} />`, { title: '新的習慣', size: 'm', center: true }).done;
 export const openEdit = (id) => sheet(({ close }) => html`<${Form} close=${close} id=${id} />`, { title: '改這個習慣', size: 'm', center: true }).done;
@@ -25,7 +25,7 @@ function Form({ id, first, close }) {
   useEffect(() => { if (h) return; const t = setTimeout(() => r.current?.focus(), isPhone.peek() ? 260 : 60); return () => clearTimeout(t); }, []);
   const save = () => {
     const name = title.trim(); if (!name) { r.current?.focus(); return; } const x = { ...v, title: name, how, unit: v.unit.trim() || '次', target: how === 'once' ? 1 : v.target, cue: v.cue.trim(), tiny: v.tiny.trim(), reminders: [...new Set(v.reminders)].filter(Boolean).sort(), isle: v.isle || (h ? '' : isle) };
-    if (type === 'weekdays' && !s.days?.length) x.schedule = { type: 'daily' }; if (x.after === id) x.after = ''; if (h) store.update(id, x, { label: `改「${titleOf(h)}」` }); const o = h ? store.peek(id) : createHabit(x); if (x.link) sync([today()]).catch(() => {}); close(o);
+    if (type === 'weekdays' && !s.days?.length) x.schedule = { type: 'daily' }; if (x.after === id) x.after = ''; if (h) store.update(id, x, { label: `改「${titleOf(h)}」` }); const o = h ? store.peek(id) : createHabit(x); if (x.link) sync([today()]).catch(() => toast('已儲存習慣，進度暫時無法更新，請稍後再試')); close(o);
   };
   const day = (d) => { const l = new Set(s.days || []); if (l.has(d)) l.delete(d); else l.add(d); up({ schedule: { type: 'weekdays', days: [...l].sort() } }); };
   const setHow = (w) => up({ how: w, ...(w === 'once' ? { target: 1 } : w === 'timer' ? { target: v.unit === '分鐘' ? v.target : 15, unit: '分鐘' } : w === 'value' ? { target: how === 'value' ? v.target : 1, unit: v.unit === '次' ? '' : v.unit } : { target: Math.max(2, v.target > 200 ? 2 : v.target), unit: v.unit === '分鐘' || !v.unit ? '次' : v.unit }) });

@@ -64,4 +64,24 @@ export async function copyText(text) { try { await navigator.clipboard.writeText
 export function download(data, name, mime) { const b = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
 export const pickFiles = ({ accept = '', multiple = false, capture } = {}) => new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept; i.multiple = multiple; if (capture) i.setAttribute('capture', capture); i.style.display = 'none'; i.onchange = () => { ok([...i.files]); i.remove(); }; i.addEventListener('cancel', () => { ok([]); i.remove(); }); document.body.append(i); i.click(); });
 export const loadScript = (() => { const done = new Map(); return (src) => { if (!done.has(src)) done.set(src, new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { done.delete(src); no(new Error('載入失敗：' + src)); }; document.head.append(s); })); return done.get(src); }; })();
-export const loadCSS = (() => { const done = new Map(); return (href) => { if (!done.has(href)) done.set(href, new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = l.onerror = ok; document.head.append(l); })); return done.get(href); }; })();
+// 獨立入口可能已開始載入樣式。共用同一份請求和完成訊號，失敗時再用一般方式載入。
+export const loadCSS = (() => {
+  const done = new Map();
+  return href => {
+    if (!done.has(href)) done.set(href, new Promise(ok => {
+      const load = () => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.onload = link.onerror = ok;
+        document.head.append(link);
+      };
+      const early = document.head.querySelector?.('link[data-cz-style]');
+      if (early?.href !== href) return load();
+      if (early.dataset.czStyle === 'ready') return ok();
+      early.addEventListener('load', ok, {once:true});
+      early.addEventListener('error', load, {once:true});
+    }));
+    return done.get(href);
+  };
+})();

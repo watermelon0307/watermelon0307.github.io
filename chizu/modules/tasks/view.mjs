@@ -1,6 +1,6 @@
 // 待辦：上面選看哪一批，再選怎麼看，下面就是要做的事；右邊是一件事的細節。
 // 網址的寫法在 scope.mjs；#/tasks/<id> 打開那一件，清單留在原地
-import { html, useState, useRef } from '../../core/lib.mjs';
+import { html, useState, useRef, useLayoutEffect } from '../../core/lib.mjs';
 import { store } from '../../core/store.mjs';
 import { settings } from '../../core/settings.mjs';
 import { titleOf } from '../../core/registry.mjs';
@@ -44,9 +44,25 @@ function Main({ s, id, to, open, end }) {
 
 // 最上面那排：看哪一批。篩選只有在用的時候才多一顆
 function Scopes({ s, to }) {
+  const pills = useRef();
+  useLayoutEffect(() => {
+    const nav = pills.current, active = nav?.querySelector('[aria-current="page"]');
+    if (!active) return;
+    // 只捲動分頁列，保留清單所在的位置和鍵盤焦點。
+    const reveal = () => {
+      const box = nav.getBoundingClientRect(), tab = active.getBoundingClientRect();
+      if (tab.right > box.right) nav.scrollLeft += Math.ceil(tab.right - box.right);
+      else if (tab.left < box.left) nav.scrollLeft -= Math.ceil(box.left - tab.left);
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(nav);
+    for (const pill of nav.children) observer.observe(pill);
+    return () => observer.disconnect();
+  }, [s.scope]);
   const n = counts(s), { projects, tags } = filters(), p = s.project && projects.find((x) => x.id === s.project), on = !!(s.project || s.tag);
   const pick = (e) => menu(e.currentTarget, [projects.length > 0 && { head: '專案' }, ...projects.map((x) => ({ label: x.name, color: `var(--${x.color})`, checked: x.id === s.project, run: () => to({ project: x.id === s.project ? null : x.id, scope: s.scope === 'today' && !s.project ? 'all' : s.scope }) })), tags.length > 0 && { head: '標籤' }, ...tags.slice(0, 20).map((x) => ({ label: '#' + x.name, checked: x.name === s.tag, run: () => to({ tag: x.name === s.tag ? null : x.name, scope: s.scope === 'today' && !s.tag ? 'all' : s.scope }) })), !projects.length && !tags.length && { label: '還沒有專案或標籤', disabled: true }, on && '-', on && { label: '清掉篩選', icon: 'x', run: () => to({ project: null, tag: null }) }], { title: '篩選' });
-  return html`<div class="ts-scopes"><nav class="ts-pills" aria-label="看哪一批">${SCOPES.map(([v, label]) => html`<${Pill} key=${v} v=${v} label=${label} n=${n[v]} on=${s.scope === v} pick=${() => to({ scope: v })} />`)}${s.scope === 'done' && html`<button type="button" class="is-on" aria-current="page">完成的</button>`}</nav>
+  return html`<div class="ts-scopes"><nav class="ts-pills" ref=${pills} aria-label="看哪一批">${SCOPES.map(([v, label]) => html`<${Pill} key=${v} v=${v} label=${label} n=${n[v]} on=${s.scope === v} pick=${() => to({ scope: v })} />`)}${s.scope === 'done' && html`<button type="button" class="is-on" aria-current="page">完成的</button>`}</nav>
     ${s.project && html`<button type="button" class="ts-filter" aria-label=${`不只看「${p?.name || '專案'}」`} onClick=${() => to({ project: null })}><i class=${'cz-dot t-' + (p?.color || 'caramel')} /><span>${p?.name || '專案'}</span><${Icon} n="x" /></button>`}${s.tag && html`<button type="button" class="ts-filter" aria-label=${`不只看 #${s.tag}`} onClick=${() => to({ tag: null })}><span>#${s.tag}</span><${Icon} n="x" /></button>`}
     <${IconBtn} n="funnel" label="篩選" on=${on} onClick=${pick} /></div>`;
 }

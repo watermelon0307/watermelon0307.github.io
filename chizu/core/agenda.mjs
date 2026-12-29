@@ -6,6 +6,7 @@
 // protects() gapsOn(date)    留給自己的時間、還空著的時間
 // 改日程用 editEvent／dropEvent／setEventStatus（會問清楚「只改這次、之後、全部」的 scope），完成待辦用 setTaskDone。
 import { store } from './store.mjs';
+import { completedIn as doneOn, reopenTask } from './activity-days.mjs';
 import { settings } from './settings.mjs';
 import { today, localTz, ymd, addDays, nowISO, atISO, toDate } from './time.mjs';
 import { expandAll, editSeries, removeFromSeries, nextOccurrence, occurrenceDays, taskAsEvent } from '../cal/recur.mjs';
@@ -52,7 +53,6 @@ export function setEventStatus(o, status, { label, ...opts } = {}) {
 
 // ---------- 待辦 ----------
 const open = (t) => t.status !== 'done' && t.status !== 'cancelled';
-const doneOn = (t, d) => (t.status === 'done' && t.doneAt && ymd(toDate(t.doneAt)) === d) || (t.doneLog || []).some((l) => ymd(toDate(l.at)) === d);
 const RANK = { critical: 0, high: 1, normal: 2, low: 3 };
 export const byUrgency = (a, b) => (a.due || '9') .localeCompare(b.due || '9') || (a.dueTime || '99').localeCompare(b.dueTime || '99') || (RANK[a.priority] ?? 2) - (RANK[b.priority] ?? 2) || (a.order || 0) - (b.order || 0) || a.createdAt.localeCompare(b.createdAt);
 // late 過期、due 當天到期、plan 排在這天做（start）、doing 進行中、done 這天完成的。late 與 doing 只有「今天」才列
@@ -72,15 +72,17 @@ export const childrenOf = (id) => store.all('task').filter((t) => t.parentId ===
 // 完成／取消完成。重複的待辦：記一筆完成紀錄，期限跳到下一次；做完母項時，底下還沒做的一起完成
 export function setTaskDone(id, on = true, { label, ...opts } = {}) {
   const t = store.peek(id); if (!t) return null; const at = nowISO();
+  if (on && t.status === 'done') return t;
+  const log = Array.isArray(t.doneLog) ? t.doneLog : [];
   if (on && t.repeat) {
     const base = t.due || today(), from = addDays(base > today() ? base : today(), 1), ev = taskAsEvent({ ...t, due: base }, calTz()), next = nextOccurrence(ev, from, { tz: calTz() });
-    const patch = { doneLog: [...(t.doneLog || []), { due: base, at }].slice(-400), checklist: (t.checklist || []).map((c) => ({ ...c, completed: false })), spentMinutes: 0 };
+    const patch = { doneLog: [...log, { due: base, at }].slice(-400), checklist: (t.checklist || []).map((c) => ({ ...c, completed: false })), spentMinutes: 0 };
     return store.update(id, next ? { ...patch, due: ymd(toDate(next.startAt)), status: 'todo' } : { ...patch, status: 'done', doneAt: at }, { label: label || `完成「${t.title}」`, ...opts });
   }
   return store.tx(label || (on ? `完成「${t.title}」` : `取消完成「${t.title}」`), () => {
     if (on) for (const c of childrenOf(id)) if (open(c)) setTaskDone(c.id, true);
-    if (!on && t.repeat && t.status !== 'done') { const last = t.doneLog?.at(-1); return store.update(id, { due: last?.due || t.due, doneLog: (t.doneLog || []).slice(0, -1) }); }
-    return store.update(id, on ? { status: 'done', doneAt: at } : { status: 'todo', doneAt: null });
+    if (!on && t.repeat && t.status !== 'done') return store.update(id, { due: log.at(-1)?.due || t.due, doneLog: log.slice(0, -1) });
+    return store.update(id, on ? { status: 'done', doneAt: at } : reopenTask(t));
   }, opts);
 }
 export const isTaskOpen = open;

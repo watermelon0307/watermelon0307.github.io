@@ -19,10 +19,24 @@ import { SplitBox, splitOK, openSettle, openRefund } from './share.mjs';
 import { choosePath, pathText } from './classification.mjs';
 import { suggestPath } from './catalog.mjs';
 import { chooseCurrency } from './currency-select.mjs';
-import { CostFields } from './costs.mjs';
-import { usageData } from './profit.mjs';
+import { costs, revenues, usage, usageData } from './profit.mjs';
 import { moneyValue, press, pretty, parseRate } from './calc.mjs';
 import { shut, bookShut } from './lock.mjs';
+
+// 記一筆可直接填寫專案欄位，無須載入整張專案損益表。
+export function CostFields({ value, change, income=false }) {
+  const cost=value||{};
+  const label=income?'收入來源':'成本項目',kinds=income?revenues:costs;
+  return html`<${Field} row label=${label}><${Select} size="s" label=${label}
+      value=${kinds.find(x=>x.v===cost.costKind)?.v||'other'} options=${kinds}
+      onChange=${costKind=>change({costKind,feature:cost.feature,tier:cost.tier})}/></${Field}>
+    <div class="le-fields">${[['feature','對應功能'],['tier','會員方案']].map(([k,name])=>html`<${Field} key=${k} label=${name}>
+      <${Input} aria-label=${name} value=${cost[k]||''} maxlength="48" onInput=${text=>change({...cost,[k]:text})}/></${Field}>`)}</div>
+    ${!income&&['api','tts','image','model3d'].includes(cost.costKind) && html`<div class="le-fields">
+      ${usage.map(([k,label])=>html`<${Field} key=${k} label=${label}><${Input} inputmode=${k==='model'?'text':'numeric'}
+        value=${cost[k]??''} onInput=${v=>change({...cost,[k]:v})} maxlength=${k==='model'?80:14}/></${Field}>`)}
+    </div>`}`;
+}
 
 export const TYPES = [{ v: 'out', label: '支出' }, { v: 'in', label: '收入' }, { v: 'move', label: '轉帳' }];
 // 鎖著的時候可以記新的，但不能打開舊的

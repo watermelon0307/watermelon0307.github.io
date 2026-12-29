@@ -9,6 +9,7 @@ import { closeAll, leave, loadCSS } from '../core/ui.mjs';
 import { embedded, goBack, hasVisit, resetVisits, go, openSplit, route, closeSplit, split } from '../core/router.mjs';
 import { toast, confirm, hasLayer, closeTop } from '../core/ui/overlay.mjs';
 import { inShell } from '../core/account.mjs';
+import { activityDays } from '../core/activity-days.mjs';
 import { LIST, boot, loadModules } from '../modules/index.mjs';
 import { App } from './app.mjs';
 import { loadView, viewReady } from './pane.mjs';
@@ -139,7 +140,9 @@ await loadLang();
 const root = document.getElementById('app');
 root.querySelector('.le-start')?.remove();
 render(html`<${App} />`, root); document.documentElement.classList.add('is-up');
-await ready; loaded.value = true;
+await ready;
+activityDays(store);
+loaded.value = true;
 
 // 手機鍵盤的高度：底部的玻璃與面板跟著往上讓
 const vv = window.visualViewport; if (vv) { const kb = () => { const k = Math.round(innerHeight - vv.height - vv.offsetTop), on = k > 90, d = document.documentElement; d.toggleAttribute('data-kb', on); d.style.setProperty('--kb', on ? k + 'px' : '0px'); }; vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); }

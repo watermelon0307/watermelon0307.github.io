@@ -7,10 +7,11 @@ import { tools, modules, commandList, runTool, isOn } from '../core/registry.mjs
 import { areaOfTool, setRead } from '../core/privacy.mjs';
 import { entries } from '../core/entries.mjs';
 import { go } from '../core/router.mjs';
-import { Icon, Btn, Chip, Tile, Md, toast, useDebounced, cx, isMac, hasLayer } from '../core/ui.mjs';
+import { PlanQuestion, questionHint } from './plan-question.mjs';
+import { Icon, Btn, Tile, Md, toast, useDebounced, cx, isMac, hasLayer } from '../core/ui.mjs';
 import { booting } from './state.mjs';
 import { me } from '../core/account.mjs';
-import { fillPlan } from '../ai/rules.mjs';
+import { fillPlan, previewArgs } from '../ai/rules.mjs';
 import { Preview } from '../modules/chat/preview.mjs';
 import { useActs } from '../modules/chat/acts.mjs';
 import { match, commandPlans } from './palette.mjs';
@@ -25,7 +26,7 @@ async function draw(p) { if (p.ask?.length || p.tool.perm === 'read') return p; 
 
 export function Cmd({ q, set, inp, controls, close, busy, setBusy, cancelDictation, hasPlan }) {
   const [got, setGot] = useState(null), [picks, setPicks] = useState({}), [done, setDone] = useState(null), [at, setAt] = useState(0), list = useRef(), n = useRef(0), acts = useActs(), s = q.trim();
-  const plans = (s || got?.act) && got?.text === s ? got.plans : [], lacks = plans.some((p, i) => (p.ask || []).some((k) => picks[i + k.field] === undefined)), dead = plans.length > 0 && plans.every((p) => p.bad);
+  const plans = (s || got?.act) && got?.text === s ? got.plans : [], hint = questionHint(plans, picks), lacks = !!hint, dead = plans.length > 0 && plans.every((p) => p.bad);
   const owner = me.value.id, loading = booting.value, walletOn = isOn('ledger');
   const mask = settings.get('ledger.veil', false), prior = useRef({ walletOn, mask }), reviewing = useRef(null);
   useLayoutEffect(() => {
@@ -117,7 +118,7 @@ export function Cmd({ q, set, inp, controls, close, busy, setBusy, cancelDictati
     if (e.key === 'Escape') { if (hasLayer()) return; e.preventDefault(); e.stopPropagation(); if (done || got?.act) { setDone(null); setGot(null); } else close(); } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && total) { e.preventDefault(); const i = (cur + (e.key === 'ArrowDown' ? 1 : -1) + total) % total; setAt(i); list.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }); }
     else if (e.key === 'Enter' && e.target === inp.current) { e.preventDefault(); if (s && (loading || got?.text !== s)) look(s); else if (got?.entry) review(got.entry); else if ((isMac ? e.metaKey : e.ctrlKey) && s) { close(); ask(s); } else if (lead && cur === 0) { if (!lacks && !dead) exec(); } else rows[cur - lead]?.run(inp.current); }
   };
-  const ways = new Set(plans.map((p) => p.tool.perm)), verb = lacks ? '先選一個' : plans.length > 1 ? `執行 ${plans.length} 項` : VERB[plans[0]?.tool.perm] || '執行', kind = ways.has('delete') ? 'danger' : 'primary'; let group = null;
+  const ways = new Set(plans.map((p) => p.tool.perm)), verb = lacks ? hint : plans.length > 1 ? `執行 ${plans.length} 項` : VERB[plans[0]?.tool.perm] || '執行', kind = ways.has('delete') ? 'danger' : 'primary'; let group = null;
   const shut = !s && !done && acts?.shut, open = plans.length > 0 || rows.length > 0 || done || shut;
   useLayoutEffect(() => {
     hasPlan.value = !!lead;
@@ -135,8 +136,10 @@ export function Cmd({ q, set, inp, controls, close, busy, setBusy, cancelDictati
   `;
 }
 function Plan({ p, i, picks, pick }) {
-  const t = p.tool, brief = t.brief?.(p.args) || '', name = p.args.title || (typeof p.args.text === 'string' && p.args.text.slice(0, 80)) || '';
+  const t = p.tool, args = previewArgs(p, k => picks[i + k.field]);
+  const brief = t.brief?.(args) || '', name = args.title || (typeof args.text === 'string' && args.text.slice(0, 80)) || '';
   return html`<section><header><${Tile} n=${t.icon || modules.get(t.module)?.icon || 'magic-wand'} tone=${modules.get(t.module)?.tint || 'cheese'} size=${34} /><span><b>${t.title}</b>${(name || brief) && html`<small>${[...new Set([name, ...brief.split('・')])].filter(Boolean).join('・')}</small>`}</span></header>
     ${p.bad && html`<p class="is-bad">${p.bad}</p>`}${p.view && html`<${Preview} value=${p.view} />`}
-    ${(p.ask || []).map((k) => html`<div class="sh-plan-q" key=${k.field}><span>${k.text}</span><div class="cz-chips">${(k.options || []).map((o) => { const v = o.value ?? o; return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v} onClick=${() => pick(i + k.field, v)}>${o.label ?? o}</${Chip}>`; })}</div></div>`)}</section>`;
+    ${(p.ask || []).map(k => html`<${PlanQuestion} key=${k.field} q=${k} value=${picks[i + k.field]}
+      pick=${v => pick(i + k.field, v)} />`)}</section>`;
 }

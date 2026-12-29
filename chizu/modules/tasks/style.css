@@ -4,6 +4,13 @@
 /* 看哪一批、新增、怎麼看 */
 .ts-scopes { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; margin-right: -8px; } .ts-pills { display: flex; gap: 6px; flex: 0 1 auto; min-width: 0; margin-left: calc(-1 * var(--px)); padding: 2px 0 2px var(--px); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .ts-pills::-webkit-scrollbar { display: none; } .ts-scopes > .cz-ib { --ic: 19px; margin-left: auto; }
 .ts-pills > button { position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 36px; padding: 0 15px; border-radius: var(--r-full); font-size: var(--fs-b); line-height: 1; color: var(--ink-2); transition: background-color var(--t-fast), color var(--t-fast); } .ts-pills > button small { font-size: var(--fs-x); color: var(--ink-3); font-variant-numeric: tabular-nums; } .ts-pills > .is-on { background: var(--accent); color: var(--accent-ink); font-weight: var(--w-t); } .ts-pills > .is-on small { color: inherit; opacity: .72; font-weight: var(--w-m); } .ts-pills > .is-drop { box-shadow: inset 0 0 0 2px var(--accent-2); } @media (hover: hover) { .ts-pills > button:not(.is-on):hover { background: var(--fill); color: var(--ink); } } @media (pointer: coarse) { .ts-pills > button::after { content: ""; position: absolute; inset: -4px 0; } }
+/* 小螢幕要能讀到目前分頁。歷史使用真實按鈕，鍵盤也能開啟。 */
+@container pane (max-width: 480px) {
+  .ts-pills { gap: 2px; }
+  .ts-pills > button { padding-inline: 8px; }
+}
+.ts-row.is-log { width: 100%; text-align: start; }
+.ts-row.is-log time { font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .ts-filter { display: inline-flex; align-items: center; gap: 7px; min-width: 0; height: 32px; padding: 0 9px 0 12px; border: 1px solid var(--accent-line); border-radius: var(--r-full); background: var(--accent-soft); font-size: var(--fs-s); line-height: 1; --ic: 13px; } .ts-filter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; } .ts-filter .ic { flex: none; opacity: .6; }
 .ts-top { display: grid; gap: 14px; min-width: 0; } .ts.is-wide .ts-top { max-width: 760px; } .ts-bar { display: flex; align-items: center; gap: 6px; } .ts-bar .cz-ib.is-on { background: var(--accent-soft); }
 .ts:is(.as-matrix, .as-board, .as-more) > .cz-pb { display: flex; flex-direction: column; } .ts:is(.as-matrix, .as-board, .as-more) .ts-body { flex: 1 0 auto; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; --gy: 16px; } .ts:is(.as-board, .as-more) .ts-body { flex: 1 1 0; min-height: 540px; } .ts-look { display: flex; flex-direction: column; min-width: 0; min-height: 0; } .ts-look > * { flex: 1; min-height: 0; }

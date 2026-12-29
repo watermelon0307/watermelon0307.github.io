@@ -7,7 +7,7 @@ import { newId } from '../core/id.mjs';
 import { quicks, quickList, defineQuick, captureList } from '../core/registry.mjs';
 import { go } from '../core/router.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
-import { Icon, IconBtn, Btn, Chip, Kbd, Tile, sheet, toast, pickFiles, useFileDrop, cx, isPhone, isTouch, isMac, inApp, showKey } from '../core/ui.mjs';
+import { Icon, IconBtn, Btn, Kbd, Tile, sheet, toast, pickFiles, useFileDrop, cx, isPhone, isTouch, isMac, inApp, showKey } from '../core/ui.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { ask, deliver } from './ai.mjs';
 import { booting } from './state.mjs';
@@ -79,8 +79,6 @@ function Later({ rows, lines, field, busy }) {
 const empty = { at: null, plans: [] };
 const normalize = v => v.replace(/\r\n?|[\u2028\u2029]/g, '\n');
 const clear = { picks: {}, omitted: [], partial: false };
-const lacks = (plans, { picks, omitted }) => plans.some((p, i) => !omitted.includes(p.line) &&
-  p.ask?.some(k => picks[i + k.field] === undefined));
 
 function Preview({ file }) {
   const img = usePreviewImage(file);
@@ -117,13 +115,13 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
   const plans = typed && got.at === at && !q?.plain ? got.plans : [];
   const { picks, omitted, partial } = choices;
   const update = patch => { if (!working.current) choose(v => ({ ...v, ...patch })); };
-  const missing = lacks(plans, choices);
+  const missing = req.reader?.questionHint(plans, picks, omitted);
   const blocked = !!got.rest?.length && !partial;
   const waiting = unavailable || got.waiting;
   const multi = got.lines?.length > 1;
   const count = plans.filter(p => !omitted.includes(p.line)).length;
   const summary = !waiting && typed && got.at === at && got.preview?.();
-  const label = blocked ? '先確認原文' : multi && !got.review && !count ? '選擇項目' : missing ? '先選時間' : q?.review ? '核對收支' : count > 1 ? `建立 ${count} 項` : q?.verb || '建立';
+  const label = blocked ? '先確認原文' : multi && !got.review && !count ? '選擇項目' : missing ? missing : q?.review ? '核對收支' : count > 1 ? `建立 ${count} 項` : q?.verb || '建立';
   const focus = () => {
     const el = ta.current;
     el?.focus({ preventScroll: true });
@@ -141,9 +139,10 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
     }
   }, [text, as]);
   const inspect = () => {
-    if (!req.job) req.job = import('./capture-plan.mjs').then(m => m.read(req.text, req.as, {
-      date, files: req.files, signal: req.controller.signal
-    })).catch(e => ({ ...empty, waiting: true, reason: e.message || '無法辨識，請重新輸入。' }));
+    if (!req.job) req.job = import('./capture-plan.mjs').then(m => {
+      req.reader = m;
+      return m.read(req.text, req.as, { date, files: req.files, signal: req.controller.signal });
+    }).catch(e => ({ ...empty, waiting: true, reason: e.message || '無法辨識，請重新輸入。' }));
     return req.job;
   };
   useLayoutEffect(() => {
@@ -195,7 +194,7 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
       const r = await inspect();
       if (!valid() || current.current !== req) return;
       const w = quicks.get(r.at);
-      if (r.waiting || lacks(r.plans, choices) || (!fresh && r.lines?.length > 1)) {
+      if (r.waiting || req.reader?.questionHint(r.plans, picks, omitted) || (!fresh && r.lines?.length > 1)) {
         setAnswer({ req, result: r });
         return;
       }
@@ -288,20 +287,17 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
       </div>`}
       ${plans.map((p, i) => {
         const x = quickOf(p.tool.name) || p.tool, selected = !omitted.includes(p.line);
-        const title = p.args.title || p.args.text || p.text || first(text);
+        const args = req.reader.previewArgs(p, k => picks[i + k.field]);
+        const title = args.title || args.text || p.text || first(text);
         const toggle = () => update({ omitted: selected ? [...omitted, p.line] : omitted.filter(l => l !== p.line) });
         return html`<div key=${i} class=${cx('sh-plan', !selected && 'is-skip')}>
           <${Tile} n=${x.icon || 'magic-wand'} tone=${x.tint || 'cheese'} size=${36} />
           <div>
             ${rawHtml`<b>${title}</b>`}
-            <small>${[...new Set([x.title, ...(p.tool.brief?.(p.args) || '').split('・')])].filter(Boolean).join('・')}</small>
-            ${selected && (p.ask || []).map(k => html`<div class="sh-plan-q" key=${k.field}>
-              <span>${k.text}</span>
-              <div class="cz-chips">${(k.options || []).map(o => {
-                const v = o.value ?? o;
-                return html`<${Chip} key=${o.label ?? o} on=${picks[i + k.field] === v}
-                  onClick=${() => update({ picks: { ...picks, [i + k.field]: v } })}>${o.label ?? o}</${Chip}>`;
-              })}</div></div>`)}
+            <small>${[...new Set([x.title, ...(p.tool.brief?.(args) || '').split('・')])].filter(Boolean).join('・')}</small>
+            ${selected && (p.ask || []).map(k => html`<${req.reader.PlanQuestion} key=${k.field}
+              q=${k} busy=${busy} value=${picks[i + k.field]}
+              pick=${v => update({ picks: { ...picks, [i + k.field]: v } })} />`)}
           </div>
           ${multi && !got.review && (i === 0 || p.line !== plans[i - 1].line) && html`<label class="sh-plan-pick">
             <input type="checkbox" checked=${selected} disabled=${busy} aria-label=${'第 ' + (p.line + 1) + ' 行 ' + String(title).slice(0,50)}
@@ -321,5 +317,5 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
       ${listMode && typed ? html`<${Btn} kind="plain" icon="squares-four" disabled=${busy} aria-expanded=${showTools}
         onClick=${() => toggleTools(!showTools)}>${showTools ? '收合工具' : '其他工具'}</${Btn}>`
         : html`<${IconBtn} n="image" label="圖片" onClick=${async () => add(await pickFiles({ accept: 'image/*', multiple: true }))} />${isPhone.value && html`<${IconBtn} n="camera" label="拍照" onClick=${async () => add(await pickFiles({ accept: 'image/*', capture: 'environment' }))} />`}<${IconBtn} n="paperclip" label="檔案" onClick=${async () => add(await pickFiles({ multiple: true }))} />${captureList().map((c) => html`<${IconBtn} key=${c.id} n=${c.icon} label=${c.title} onClick=${async () => { const r = await c.run({ text, set, addFiles: add, close }); if (r?.close !== false && r) close(); }} />`)}`}
-      <span class="sp" />${typed && html`<${Btn} kind="primary" busy=${busy} disabled=${!fresh || missing || waiting || blocked || !!plans.length && !count} onClick=${save} title=${isMac ? '⌘ Enter' : 'Ctrl + Enter'}>${label}</${Btn}>`}</footer></div>`;
+      <span class="sp" />${typed && html`<${Btn} kind="primary" busy=${busy} disabled=${!fresh || !!missing || waiting || blocked || !!plans.length && !count} onClick=${save} title=${isMac ? '⌘ Enter' : 'Ctrl + Enter'}>${label}</${Btn}>`}</footer></div>`;
 }

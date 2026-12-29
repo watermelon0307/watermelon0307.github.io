@@ -4,6 +4,7 @@ import { store } from '../../core/store.mjs';
 import { titleOf, runTool } from '../../core/registry.mjs';
 import { usePane } from '../../core/router.mjs';
 import { today, addMinutes, dateOf, timeOf, fmtRelDay, fmtRange, fmtDuration, fmtDate, hasTime } from '../../core/time.mjs';
+import { loggedTimes, completedAt, reopenTask } from '../../core/activity-days.mjs';
 import { isTaskOpen, isLate } from '../../core/agenda.mjs';
 import { PRIORITIES, TASK_STATUS, CATEGORIES } from '../../core/kinds.mjs';
 import { Page, Icon, IconBtn, Btn, Check, Select, DateField, TimeField, DurationField, RepeatField, ReminderField, TagField, Relations, Props, Area, Md, Dot, Empty, Spinner, cx, menu, popover, pickDate, pickObject, toast, useAsync } from '../../core/ui.mjs';
@@ -35,8 +36,8 @@ export function TaskPane({ id, close, back, open }) {
   ];
   const putProject = async (a) => { const p = await pickObject(a, { kinds: ['project'], title: '放進哪個專案', create: (title) => store.create('project', { title }) }); if (p) up({ projectId: p.id, columnId: p.columns?.[0]?.id || null }, `放進「${titleOf(p)}」`); };
   const putPerson = async (a) => { const p = await pickObject(a, { kinds: ['person'], title: '找人，或打新的名字', create: (title) => store.create('person', { title }) }); if (p) up({ assignee: p.id }, '改負責人'); };
-  const again = t.doneLog?.length || 0;
-  return html`<${Page} class="ts-one" back=${back} title=${html`<button type="button" class="ts-state" onClick=${(e) => menu(e.currentTarget, TASK_STATUS.map((s) => ({ label: s.name, color: `var(--${s.color})`, checked: s.id === t.status, run: () => (s.id === 'done' ? finish(t, true) : up({ status: s.id, doneAt: null }, '改狀態')) })))}><i class=${'cz-dot t-' + (TASK_STATUS.find((s) => s.id === t.status)?.color || 'cocoa')} />${TASK_STATUS.find((s) => s.id === t.status)?.name}<${Icon} n="caret-down" /></button>`}
+  const times = loggedTimes(t), again = times.length, done = completedAt(t);
+  return html`<${Page} class="ts-one" back=${back} title=${html`<button type="button" class="ts-state" onClick=${(e) => menu(e.currentTarget, TASK_STATUS.map((s) => ({ label: s.name, color: `var(--${s.color})`, checked: s.id === t.status, run: () => (s.id === 'done' ? finish(t, true) : up(reopenTask(t, s.id), '改狀態')) })))}><i class=${'cz-dot t-' + (TASK_STATUS.find((s) => s.id === t.status)?.color || 'cocoa')} />${TASK_STATUS.find((s) => s.id === t.status)?.name}<${Icon} n="caret-down" /></button>`}
     actions=${html`${live && html`<${Btn} size="s" icon="timer" onClick=${() => pane.go('#/focus?task=' + id)}>專注</${Btn}>`}<${IconBtn} n="dots-three" label="更多" onClick=${(e) => menu(e.currentTarget, taskMenu(t), { title: titleOf(t) })} />${close && html`<${IconBtn} n="x" label="關掉細節" onClick=${close} />`}`}>
     ${parent && html`<button type="button" class="ts-up" onClick=${() => open?.(parent)}><${Icon} n="corner-down-right" />屬於「${titleOf(parent)}」</button>`}
     <div class=${cx('ts-title', !live && 'is-done')}><${Check} size="l" on=${!live} label=${live ? '完成' : '改回還沒做'} tone=${live && t.priority !== 'normal' && t.priority !== 'low' ? PRI[t.priority].tone : undefined} onChange=${(v) => finish(t, v)} /><${Grow} value=${t.title} label="標題" placeholder="要做什麼" onInput=${(title) => up({ title }, '改標題', 'title')} /></div>
@@ -49,7 +50,7 @@ export function TaskPane({ id, close, back, open }) {
       <${Area} aria-label="任務回顧" value=${t.review || ''} placeholder="遇到什麼困難？下次想怎麼做？" onInput=${review => up({review},'任務回顧','review')} />
     </section>`}
     <${Relations} id=${id} title="相關的內容" />
-    <p class="ts-foot">${fmtDate(t.createdAt)}加的${again ? `・做過 ${again} 次，最近一次是${fmtRelDay(dateOf(t.doneLog.at(-1).at))}` : ''}${t.status === 'done' && t.doneAt ? `・${fmtRelDay(dateOf(t.doneAt))}${hasTime(t.doneAt) ? ' ' + timeOf(t.doneAt) : ''}做完` : ''}</p>
+    <p class="ts-foot">${fmtDate(t.createdAt)}加的${again ? `・做過 ${again} 次` + (done === times.at(-1).at ? '' : `，最近一次是${fmtRelDay(dateOf(times.at(-1).at))}`) : ''}${done !== null ? `・${fmtRelDay(dateOf(done))}${hasTime(t.doneAt) ? ' ' + timeOf(t.doneAt) : ''}做完` : ''}</p>
   </${Page}>`;
 }
 // 幫忙拆：建議先放在下面給人看，按了才加進去
