@@ -1341,6 +1341,43 @@
   }
 
   // ---------- 視窗 ----------
+  // A navigation error or an empty 200 can fire iframe.load. Never
+  // tear down the boot cover for those. Retry just the public, untouched
+  // initial Home document, never a nested app or a user navigation.
+  function watchHome(w,delay=6000) {
+    clearTimeout(w.loadT);
+    w.loadT=setTimeout(()=>{
+      const frame=w.frame;
+      if (w!==wins[0] || w.ready || w.readyAt || w.unloaded || !frame.isConnected ||
+          w.page!==homeName() || frame.src!==urlOf(homeName())) return;
+      try {
+        const d=frame.contentDocument;
+        // A genuinely slow page can still be parsing its scripts. Give
+        // progress one extra window without duplicating those resources.
+        if (!w.homeGrace && d?.URL===frame.src && d.readyState==="loading" && d.scripts.length) {
+          w.homeGrace=true;
+          watchHome(w,3000);
+          return;
+        }
+        if (d?.querySelector('.wos-fit') && frame.contentWindow.WOS?.instance?.()) {
+          ready(w);
+          return;
+        }
+        const untouched=!d || (d.URL==="about:blank" || d.URL===frame.src) &&
+          !d.querySelector('.wos-fit, input, textarea, select, [contenteditable]');
+        if (untouched && !w.homeRetried && window.YWIdn?.isCurrent?.()!==false &&
+            !document.querySelector('.yid-gate,#ywlock')) {
+          w.homeRetried=true;
+          watchHome(w);
+          try { frame.contentWindow.location.replace(frame.src); }
+          catch { frame.src=urlOf(homeName()); }
+          return;
+        }
+      } catch { /* Leave unknown documents and user state alone. */ }
+      clearTimeout(stuckT);
+      stuck();
+    },delay);
+  }
   function makeWin(page, url, isHome) {
     const el = document.createElement("div");
     el.className = "wos-win";
@@ -1374,7 +1411,8 @@
       if (p && p !== w.page) { w.page = p; w.url = urlOf(p); el.setAttribute("data-page", p); fr.title = nameOf(p); sizeWin(w); relabel(); }
       clearTimeout(w.loadT);
       if (w === topW()) frontChanged();
-      if (!w.ready) w.loadT = setTimeout(() => ready(w), 1500);   // bridge 沒回報也一定顯示
+      if (isHome && !w.readyAt && !w.ready) watchHome(w,1500);
+      else if (!w.ready) w.loadT = setTimeout(() => ready(w), 1500);
     });
     w.loadStarted = performance.now();
     fr.src = url;
@@ -1395,6 +1433,7 @@
       const st = document.getElementById("wos-stuck");
       if (st) st.remove();
       document.dispatchEvent(new Event("wos:home-ready"));
+      warmSwitcher();
     }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
@@ -2906,7 +2945,7 @@
     if (!layer || window.innerWidth>=640 || window.WarmthSwitcher || switcherLoad) return;
     const go = () => {
       const policy = window.WarmthFluid?.policy;
-      if (phoneWide() && !policy?.dataSaver && !policy?.lowMemory) loadSwitcher();
+      if (!document.hidden && visible && wins.length===1 && phoneWide() && !policy?.dataSaver && !policy?.lowMemory) loadSwitcher();
     };
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2500);
   }
@@ -3636,6 +3675,7 @@
       else if (introAutoOff() || introLite()) { try { sessionStorage.setItem("warmth.intro.session", "1"); sessionStorage.removeItem("warmth.intro.handoff"); } catch { /* 略過 */ } }   // 之後才載的桌布場景不要自己播起開場
       wins.push(h);
       layer.appendChild(h.el);
+      if (!h.ready) watchHome(h);
       if (due) makeDream(true);
       else if (tabletWidth()) { holdDream(h); paintStill(); }
       else if (liveWall()) holdDream(h);   // 手機的動態桌布：等主畫面好了、停手之後才載（開機時一起載會整段卡住）
@@ -3876,7 +3916,6 @@
     show(destination);
     if (destination) deskBoot();
     else if (!callHash) resumeDesktop();
-    warmSwitcher();
     if (callHash) {
       // 網址帶著通話：還在通話中才打開通話畫面；響鈴中交給靈動島；已經結束就回桌面
       const id = decodeURIComponent(callHash.slice(7).split(/[/?#]/)[0] || "");
