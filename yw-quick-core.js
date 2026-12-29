@@ -349,10 +349,12 @@
     var current = local(true);
     if (!current) return false;
     var next = Object.assign({}, current);
-    Object.keys(p).forEach(function(k) {
+    var keys = Object.keys(p);
+    keys.forEach(function(k) {
       if (p[k] == null) delete next[k]; else next[k] = p[k];
     });
-    return write(LK, next, 'local');
+    var visit = keys.length && keys.every(function (k) { return k === 'recent' || k === 'lr'; });
+    return write(LK, next, visit ? 'chat-visit' : 'local');
   }
 
   // ---------- 最近操作與撤銷 ----------

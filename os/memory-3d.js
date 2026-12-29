@@ -541,9 +541,20 @@ function reveal(R, el) {
     if (R!==rt || R.host.parentNode!==el || !el.isConnected || R.stage.disposed) return;
     R.host.classList.add('on');
     const fb=el.querySelector('.mm-fallback');
-    if (fb) {
+    if (fb && !fb.classList.contains('out')) {
+      const finish = event => {
+        if (event && (event.target !== fb || event.propertyName !== 'opacity')) return;
+        clearTimeout(timer);
+        fb.removeEventListener('transitionend',finish);
+        fb.removeEventListener('transitioncancel',finish);
+        fb.remove();
+      };
+      // A reduced-motion change may cancel a fade or bypass it entirely.
+      const timer = setTimeout(finish,750);
+      fb.addEventListener('transitionend',finish);
+      fb.addEventListener('transitioncancel',finish);
       fb.classList.add('out');
-      fb.addEventListener('transitionend',()=>fb.remove(),{once:true});
+      if (document.documentElement.hasAttribute('data-fluid-still')) finish();
     }
   })));
 }

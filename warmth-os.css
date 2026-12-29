@@ -876,7 +876,10 @@ html[data-fluid-clear] .wos-nc-sheet { background: rgba(16, 20, 28, .95); }
   .wos-nc-tabs button, .wos-nc-tile, .wos-nc-ti, .wos-nc-knob, .wos-nc-knob i, .wos-nc-tc, .wos-nc-clear { transition: none !important; }
 }
 
-/* User motion and glass preferences follow every live OS window. */
+/* User motion and glass preferences follow every live OS window.
+ * Positive transition durations (even .01ms) start new transitions on
+ * previously static elements. Stop them, including any theme delays.
+ * Keep animationend for components that finish via CSS keyframes. */
 /* Unlayered theme rules can be highly specific and use !important.
  * Keep the plain rules below for legacy WebViews. Layered important
  * declarations take precedence on engines with cascade layer support. */
@@ -885,14 +888,14 @@ html[data-fluid-clear] .wos-nc-sheet { background: rgba(16, 20, 28, .95); }
     backdrop-filter:none!important; -webkit-backdrop-filter:none!important;
   }
   html[data-fluid-still] *, html[data-fluid-still] *::before, html[data-fluid-still] *::after {
-    animation-duration:.01ms!important; animation-iteration-count:1!important;
-    transition-duration:.01ms!important; scroll-behavior:auto!important;
+    animation-duration:.01ms!important; animation-iteration-count:1!important; animation-delay:0s!important;
+    transition-duration:0s!important; transition-delay:0s!important; scroll-behavior:auto!important;
   }
 }
 
 html[data-fluid-still] *, html[data-fluid-still] *::before, html[data-fluid-still] *::after {
-  animation-duration:.01ms!important; animation-iteration-count:1!important;
-  transition-duration:.01ms!important; scroll-behavior:auto!important;
+  animation-duration:.01ms!important; animation-iteration-count:1!important; animation-delay:0s!important;
+  transition-duration:0s!important; transition-delay:0s!important; scroll-behavior:auto!important;
 }
 html[data-fluid-clear] *, html[data-fluid-clear] *::before, html[data-fluid-clear] *::after {
   backdrop-filter:none!important; -webkit-backdrop-filter:none!important;

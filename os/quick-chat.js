@@ -231,21 +231,37 @@
     function topMsg() {
       var list = document.getElementById('msglist'); if (!list) return null;
       if (list.scrollHeight - list.scrollTop - list.clientHeight < 160) return null;   // 就在最下面，不用記
-      var y = list.getBoundingClientRect().top, b = Array.prototype.filter.call(list.querySelectorAll('[data-xmid]'), function (x) { return x.getBoundingClientRect().bottom > y + 20; })[0];
-      var m = b && ((S().threads || {})[S().who] || []).filter(function (x) { return String(x.id) === b.getAttribute('data-xmid'); })[0];
+      var y = list.getBoundingClientRect().top;
+      var b = Array.prototype.find.call(list.querySelectorAll('[data-xmid]'), function (x) { return x.getBoundingClientRect().bottom > y + 20; });
+      var id = b && b.getAttribute('data-xmid');
+      var m = b && ((S().threads || {})[S().who] || []).find(function (x) { return String(x.id) === id; });
       return m && m.sid ? { sid: String(m.sid), ts: m.ts || 0 } : null;
     }
     function remember() {
-      if (!inChat()) return; var c = convId(S().who), p = topMsg(); if (!c) return;
-      var o = Object.assign({}, obj(Q.local().lr)); if (p) { o[c] = p; var ks = Object.keys(o); if (ks.length > 60) delete o[ks[0]]; Q.setLocal({ lr: o }); }
+      if (!inChat()) return;
+      var c = convId(S().who), p = c && topMsg();
+      if (!p) return;
+      var local = Q.local(true);
+      if (!local || (local.lr != null && obj(local.lr) !== local.lr)) return;
+      var old = obj(local.lr)[c];
+      if (old && old.sid === p.sid && old.ts === p.ts) return;
+      var o = Object.assign(Object.create(null), obj(local.lr));
+      delete o[c];
+      o[c] = p;
+      var ks = Object.keys(o);
+      if (ks.length > 60) delete o[ks[0]];
+      Q.setLocal({ lr: o });
     }
     var openChat = inst.openChat;
     inst.openChat = function (who) { try { if (who !== S().who || S().view !== 'chat') remember(); } catch (e) { /* 略過 */ } return openChat.apply(this, arguments); };
     document.addEventListener('wos:hidden', remember);
     window.addEventListener('pagehide', remember);
     function entered(who) {
-      var r = arr(Q.local().recent).filter(function (k) { return k !== idOf(who); });
-      Q.setLocal({ recent: [idOf(who)].concat(r).slice(0, 20) });
+      var id = idOf(who), local = id && Q.local(true);
+      if (local && (local.recent == null || Array.isArray(local.recent))) {
+        var r = arr(local.recent);
+        if (r[0] !== id) Q.setLocal({ recent: [id].concat(r.filter(function (k) { return k !== id; })).slice(0, 20) });
+      }
       autoSig(who);
     }
     function goMsg(sid) {
@@ -788,7 +804,9 @@
     };
 
     Q.on(function (k, why) {
-      if (why==='ops') return;
+      // Recents and reading positions are read when a shortcut runs. They
+      // don't change any bubbles, toolbars or profile details in this room.
+      if (why==='ops' || (k===Q.KEYS.local && why==='chat-visit')) return;
       if(!k || k===Q.KEYS.chars || k===Q.KEYS.cfg)themeDirty=true;
       if (k === 'warmth.chat.look' && why === 'undo') { try { var L = JSON.parse(localStorage.getItem('warmth.chat.look')); if (L) inst.setState({ look: L }); } catch (e) { /* 略過 */ } }
       pendK='';

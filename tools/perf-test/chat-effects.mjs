@@ -16,6 +16,9 @@ export async function verifyEffects(frame) {
           content:'';background:rgb(87 102 120 / 50%);
           -webkit-backdrop-filter:blur(19px)!important;backdrop-filter:blur(19px)!important;
           animation-duration:2s!important;transition-duration:1s!important;
+        }
+        html body #late-theme-probe::before {
+          content:'';animation-delay:2s!important;transition-delay:1s!important;
         }`;
       doc.head.append(style);
       doc.body.append(test);
@@ -26,6 +29,7 @@ export async function verifyEffects(frame) {
     const values=(node,pseudo)=>{
       const css=node.ownerDocument.defaultView.getComputedStyle(node,pseudo);
       return {filter:css.backdropFilter||css.webkitBackdropFilter||'none',
+        ad:parseFloat(css.animationDelay),td:parseFloat(css.transitionDelay),
         duration:parseFloat(css.animationDuration),transition:parseFloat(css.transitionDuration)};
     };
     const snap=async(mode,override={})=>{
@@ -35,6 +39,7 @@ export async function verifyEffects(frame) {
       const out={mode,glass:fluid.policy.glass,move:fluid.policy.motion,
         clear:html.hasAttribute('data-fluid-clear'),still:html.hasAttribute('data-fluid-still'),
         bars:bars().map(el=>values(el).filter),
+        delayed:[probe,parent].map(({test})=>values(test,'::before')),
         probes:[probe,parent].flatMap(({test})=>[values(test),values(test,'::after')])};
       samples.push(out);
     };
@@ -61,7 +66,10 @@ export async function verifyEffects(frame) {
     if(s.clear)assert.deepEqual(s.bars,['none','none'],s.mode);
     for(const t of s.probes) {
       assert.equal(t.filter==='none',s.clear,JSON.stringify(s));
-      assert.ok(s.still ? t.duration<.001 && t.transition<.001 : t.duration===2 && t.transition===1,JSON.stringify(t));
+      assert.ok(s.still ? t.duration<.001 && t.transition===0 : t.duration===2 && t.transition===1,JSON.stringify(t));
+    }
+    for(const t of s.delayed) {
+      assert.deepEqual([t.ad,t.td],s.still?[0,0]:[2,1]);
     }
   }
   assert.deepEqual(result[1].bars,result.at(-1).bars);

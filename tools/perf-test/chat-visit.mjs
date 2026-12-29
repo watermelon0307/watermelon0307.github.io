@@ -31,6 +31,11 @@ export async function verifyVisit(frame,select) {
     const i=WOS.instance();
     const count=()=>i.renderVals().msgs.filter(v=>v.xlCls==='xm-rise').length;
     const load=count();
+    const rows=[...document.querySelectorAll('#msglist>.cr-row:not(.cr-typing)')];
+    visitProbe.paint={
+      mounted:rows.length,
+      replay:rows.filter(row=>getComputedStyle(row).animationName.split(', ').includes('crRowIn')).length
+    };
     const added=await i.__loadOlder(i.state.who);
     await visitProbe.settle();
     const old=i.renderVals().msgs.slice(0,added).filter(v=>v.xlCls==='xm-rise').length;
@@ -49,6 +54,9 @@ export async function verifyVisit(frame,select) {
   console.log('history animation, re-entry reads',before,after);
   assert.equal(before.added,40);
   assert.deepEqual(after,['room_1','room_1'],'returning from the inbox refreshes the same room only once');
+  const paint=await frame.evaluate(()=>visitProbe.paint);
+  assert.ok(paint.mounted>5);
+  assert.equal(paint.replay,0,'loaded rows should not replay the default appearance animation');
   assert.equal(before.load,0,'the initial page should never play arrival animations');
   assert.equal(before.old,0,'history is not an incoming message');
   await enter(2);
@@ -64,4 +72,42 @@ export async function verifyVisit(frame,select) {
   assert.deepEqual(stop,{stopped:true,rooms:['room_1','room_1','room_2','room_3','room_3']});
   console.log('PASS cancel superseded read, delayed response, one retry for service unavailable');
   console.log('PASS same-room resume, coalesced renders, no animations on older pages');
+  await frame.waitForFunction(()=>window.YWQuick?.local(true)?.recent?.[0]==='reader_3');
+  const changes=await frame.evaluate(()=>{
+    const i=WOS.instance(), q=window.YWQuick, original=i.setState;
+    const reasons=[];
+    const stop=q.on((key,why)=>{if(key===q.KEYS.local)reasons.push(why);});
+    let renders=0;
+    i.setState=function(){renders++;return original.apply(this,arguments);};
+    try{
+      const latest=q.local(true).recent;
+      const marker={sid:'read_3_120',ts:120};
+      q.setLocal({lr:{room_3:marker}});
+      q.setLocal({recent:latest.slice(0,2)});
+      const navigation=renders;
+      q.setLocal({box:['theme'],recent:latest});
+      const saved=q.local(true);
+      return {navigation,updated:renders>navigation,reasons,last:saved.lr?.room_3?.sid,
+        current:saved.recent?.[0],box:saved.box};
+    }finally{stop();i.setState=original;}
+  });
+  console.log('reading position, recent rooms and toolbar',changes);
+  assert.deepEqual(changes,{navigation:0,updated:true,reasons:['chat-visit','chat-visit','local'],
+    last:'read_3_120',current:'reader_3',box:['theme']});
+
+  const arrival=await frame.evaluate(async()=>{
+    const i=WOS.instance(), who=i.state.who, prior=i.state.threads[who], last=prior.at(-1);
+    const test=[{...last,id:'arrival_them',sid:'test_them',text:'收到'},
+      {...last,id:'arrival_me',sid:'test_me',from:'me',text:'回覆'}];
+    i.setState({threads:{...i.state.threads,[who]:[...prior,...test]}});
+    await visitProbe.settle();
+    const samples=test.map(message=>{
+      const el=document.querySelector('[data-xmid="'+message.id+'"]')?.closest('.cr-row');
+      return el && [el.classList.contains('xm-rise'),getComputedStyle(el).animationName];
+    });
+    i.setState({threads:{...i.state.threads,[who]:prior}});
+    return samples;
+  });
+  assert.deepEqual(arrival,[[true,'xl-rise'],[true,'xl-fly']]);
+
 }

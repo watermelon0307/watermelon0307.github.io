@@ -15,7 +15,7 @@ const pick=async data=>{
 }
 const fit=async()=>{
   const overflow=await page.evaluate(()=>{
-    const elems=[...document.querySelectorAll('body,header,nav,.sheet,.summary-block,.actions,.row,.copy,.hero,.line,.drag,.metrics')]
+    const elems=[...document.querySelectorAll('body,header,nav,.sheet,.summary-block,.actions,.row,.copy,.hero,.line,.drag,.metrics,.lab-method,.lab-method table')]
     return elems.filter(x=>x.scrollWidth>x.clientWidth+1).map(x=>x.className||x.tagName)
   })
   assert.deepEqual(overflow,[])
@@ -33,6 +33,19 @@ try {
   assert.equal(await el('link[rel=stylesheet],script[src],iframe,img[src],form').count(),0)
   assert.equal(await el('#pdf').evaluate(a=>a.href),base+'/docs/warmth-recore.pdf')
   assert.equal(await el('#download').evaluate(a=>a.href),url)
+  const method=el('.lab-method')
+  await method.locator('summary').tap()
+  assert.equal(await method.locator('table:visible').count(),1)
+  const numeric=cell=>Number(cell.replaceAll(',',''))
+  const pairs=await method.locator('tbody tr').evaluateAll(rows=>rows.map(row=>[...row.querySelectorAll('td')].map(el=>el.textContent)))
+  assert.equal(pairs.length,4)
+  for (const [index,row] of pairs.entries()) {
+    assert.equal(row.length,2)
+    for (const [i,value] of row.map(numeric).entries()) {
+      assert.ok(value>0)
+      if(index%2)assert.ok(value>=numeric(pairs[index-1][i]),'cannot see desktop before ready')
+    }
+  }
   for(const [width,height] of [[320,625],[390,844],[820,1024],[1024,768],[1366,768]]) {
     await page.setViewportSize({width,height})
     await page.emulateMedia({colorScheme:width===320?'dark':'light',reducedMotion:'reduce'})
@@ -44,6 +57,8 @@ try {
   await page.evaluate(()=>document.documentElement.style.fontSize='')
   await page.evaluate(()=>localStorage.setItem('other.test','keep'))
   await context.setOffline(true)
+  await method.locator('summary').tap()
+  assert.equal(await method.locator('table').isVisible(),false)
   await el('a[href="#list"]').tap()
   await el('.taskbox label').first().tap()
   await el('.taskbox label').last().tap()
@@ -54,7 +69,7 @@ try {
   const raw=await readFile(await download.path(),'utf8')
   const doc=JSON.parse(raw)
   assert.deepEqual(doc,{schema:'warmth-recore-checks',version:1,checked:[ids[0],ids.at(-1)]})
-  await el('summary').tap()
+  await el('#transfer summary').tap()
   await el('#showCode').tap()
   assert.equal(await el('#code').inputValue(),raw)
   await context.setOffline(false)
@@ -81,7 +96,7 @@ try {
     assert.match(await el('#status').innerText(),/已合併進度/)
     assert.deepEqual(await checked(),[ids[0],ids[1],ids.at(-1)])
     await fields.first().uncheck()
-    await el('summary').tap()
+    await el('#transfer summary').tap()
   }
   await el('#code').fill('{"bad":0}')
   const before=await checked()

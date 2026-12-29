@@ -171,6 +171,12 @@ summary{font-weight:600;cursor:pointer;color:var(--green);padding:.6rem .2rem;mi
 #code{width:100%;font:1rem/1.4 monospace;display:block;padding:.7rem;margin:.72rem 0;background:var(--bg);color:var(--ink);border:1px solid var(--border);border-radius:.8rem}
 details .actions button{padding:.6rem}
 
+.lab-method{font-size:.94rem;margin-top:.6rem}
+.lab-method p{margin:.5rem 0 .8rem}
+.lab-method table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+.lab-method th,.lab-method td{padding:.4rem .15rem;border-bottom:1px solid var(--border);text-align:right}
+.lab-method th:first-child{text-align:left}
+.lab-method caption{text-align:left;padding:.5rem 0;color:var(--green);font-weight:700}
 button:disabled{cursor:default;opacity:.6;box-shadow:none}
 @page{size:114mm 184mm;margin:0}
 @media print{
@@ -225,9 +231,9 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <div class="bubble mine">你好！</div><div class="bubble">你好，歡迎來到餘溫！接下來，我會帶你認識這裡的功能。</div></div>
 <ol class="guide">
 <li><b>找到教學</b><p>在「我的」打開「幫助與關於」，選「新手聊天教學」。</p></li>
-<li><b>按「發送」</b><p>輸入框會填好下一句，無須打字。點一下回答就能看完，有示範卡時也可以重播。</p></li>
-<li><b>回到桌面</b><p>最後按「開始使用餘溫」。中途可以跳過，之後從原入口續看或選「重新體驗教學」。</p></li></ol>
-<aside>教學使用本機劇本。載入後可離線操作，不呼叫 AI、不消耗 Token 或虹幣，也不會寫入正式聊天和角色記憶。進度存在此瀏覽器的當前身分。</aside>
+<li><b>按「發送」</b><p>下一句會自動填好。按下發送就會記下進度。點一下回答可直接看完，有示範卡時還能重播。</p></li>
+<li><b>回到桌面</b><p>最後按「開始使用餘溫」。中途跳過或更新版本後，可從原入口續看或選「重新體驗教學」。</p></li></ol>
+<aside>本機劇本載入後可離線操作，不呼叫 AI，不消耗 Token 或虹幣。只在這個瀏覽器依身分儲存進度，和正式聊天、角色記憶分開。</aside>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>01 / 10</span></div></article>
 <article id="launch" class="sheet"><div class="sheet-head"><span><span class="index">02</span>使用指南</span><span class="code">RE:CORE</span></div>
 <h2>把桌面整理成順手的樣子</h2>
@@ -245,10 +251,10 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <h2>選擇通知要顯示什麼</h2>
 <p class="lede">共享螢幕或借出裝置前，可以先收起訊息預覽。</p>
 <div class="reading"><h3>只顯示名字</h3><p>在「我的」選「通知與聲音」，把「通知預覽」調成「只顯示名字」。通知中心會清除已存的訊息預覽，頂端橫幅和朗讀區也會隱藏內文。</p>
-<h3>暫停主動聯繫</h3><p>從主畫面頂端往下拉，打開控制中心。可使用「暫停所有自主活動」，或在「誰可以主動找你」決定允許的角色。臨時暫停與深夜勿擾各有用途。</p>
-<h3>讀長對話時</h3><p>在聊天室搜尋訊息。大段歷史需要先建立索引，第一次可能比較久。改字、刪除或切換身分後，查詢時會重新核對資料。</p>
-<h3>如果生成中斷</h3><p>先看最後一則訊息，已有的內容會保留。需要更多時再接續。正式 AI 對話與語音仍依方案計費。</p></div>
-<aside>語音快取只處理合成片段。相同音色與內容可以共用讀取，最後一位播放者停止時會取消未完成的串流。離線播放仍需要這台裝置已存有相符的片段。</aside>
+<h3>暫停主動聯繫</h3><p>從主畫面頂端往下拉打開控制中心。選「暫停所有自主活動」，或在「誰可以主動找你」指定角色。</p>
+<h3>翻閱舊訊息</h3><p>直接在聊天室搜尋。長對話首次建索引可能需要一些時間。斷線後重連時，先前的草稿和正在看的位置會保留。</p>
+<h3>如果生成中斷</h3><p>先看最後一則訊息，系統會保留已收到的文字。需要更多時再接續。正式 AI 對話與語音仍依方案計費。</p></div>
+<aside>如果通話回應慢，可在「性能與流暢度」打開「開發者診斷」，分別查看模型首字和語音開始播放的等待時間。只有實際播放才有播放紀錄。</aside>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>03 / 10</span></div></article>
 <article id="numbers" class="sheet"><div class="sheet-head"><span><span class="index">04</span>效能實測</span><span class="code">RE:CORE</span></div>
 <h2>省流量，或少占記憶體</h2>
@@ -256,11 +262,24 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <div class="reading"><h3>省流量</h3><p>暫停額外的背景預載。出門前先打開要離線用的頁面，確認內容已存好。</p>
 <h3>低記憶體</h3><p>只保留一個可回收的閒置視窗。重開時可能要多等一下，原圖、訊息與草稿會保留。</p></div>
 <figure class="metrics"><figcaption>首次桌面就緒 · 毫秒</figcaption>
-<div class="bar"><span>1.7.84</span><i style="--width:100.00%"></i><b>3,333</b></div><div class="bar next"><span>1.7.94</span><i style="--width:97.09%"></i><b>3,236</b></div>
-<figcaption>首次傳輸量 · MB</figcaption>
-<div class="bar"><span>1.7.84</span><i style="--width:100.00%"></i><b>4.50</b></div><div class="bar next"><span>1.7.94</span><i style="--width:96.63%"></i><b>4.35</b></div></figure>
-<p class="fine">本機 Chromium，390 × 844，15 Mbps，延遲 32 毫秒。兩版均用預設模式，略過登入和開場。含桌面框架，未啟用離線服務。各取 7 次中位數。</p>
-<aside>快取重開從 962 變為 938 毫秒。首開 1.5 秒和重開 500 毫秒仍是目標。實機可在同頁開啟「開發者診斷」查看。</aside>
+<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>6,362</b></div><div class="bar next"><span>1.9.0</span><i style="--width:49.83%"></i><b>3,170</b></div>
+<figcaption>開場遮罩消失前傳輸量 · MB</figcaption>
+<div class="bar"><span>1.7.46</span><i style="--width:100.00%"></i><b>8.51</b></div><div class="bar next"><span>1.9.0</span><i style="--width:47.14%"></i><b>4.01</b></div></figure>
+<p class="fine">本機 Chromium，390 × 844，15 Mbps，延遲 32 毫秒。略過登入與開場，停用離線服務。含內頁及標頭，各測 10 次取 P50。</p>
+<aside>首開至遮罩消失從 6,896 降至 3,496 毫秒，快取重開至就緒從 1,821 降至 1,326 毫秒。本例先載入 26 名角色，開啟完整角色庫時另計流量。首開與重開尚未達 1.5 秒、500 毫秒目標。</aside>
+<details class="lab-method no-print">
+<summary>測試方法與較慢的開啟時間</summary>
+<p>2026 年 12 月 29 日，使用同一部測試機、相同的本機測試帳號和網路設定，兩版輪流開啟。首次載入用乾淨的瀏覽器環境，再開新分頁測快取。舊版會讀完整角色庫，新版先讀 26 名角色。已有其他角色的帳號可能需要較長時間。</p>
+<p>「就緒」從導覽開始計至桌面回報載入完成。「看到桌面」還包含載入遮罩退場時間。傳輸量統計至遮罩消失，使用瀏覽器回報的傳輸大小。1 MB 為 100 萬位元組。</p>
+<table><caption>開啟時間 P75 · 毫秒</caption>
+<thead><tr><th scope="col">測量階段</th><th scope="col">1.7.46</th><th scope="col">1.9.0</th></tr></thead><tbody>
+<tr><th scope="row">首次就緒</th><td>6,735</td><td>3,334</td></tr>
+<tr><th scope="row">首次看到桌面</th><td>7,440</td><td>3,742</td></tr>
+<tr><th scope="row">快取重開就緒</th><td>2,072</td><td>1,489</td></tr>
+<tr><th scope="row">重開看到桌面</th><td>2,611</td><td>1,957</td></tr>
+</tbody></table>
+<p>每組 10 筆從快到慢排列。上圖取第 5 筆（P50），此表取第 8 筆（P75）。裝置、網路與資料量會影響實際時間。這些是實驗室的開啟時間，無法代表所有使用者的網站體驗。</p>
+</details>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>04 / 10</span></div></article>
 </div>
 <section id="list" class="summary-block" aria-labelledby="list-title">
@@ -338,12 +357,12 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>用名稱與拼音搜尋，核對跳轉。換帳號後再搜，確認內容隔離。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="privacy"/>
-<span class="copy"><strong><span class="title">統一資料及權限中心</span><em>待補驗證</em></strong>
-<span>確認拒絕後不能跨應用讀取。撤回授權時，舊請求必須失效。</span></span></label>
+<span class="copy"><strong><span class="title">統一資料及權限中心</span><em class="tried">部分已測</em></strong>
+<span>關閉檔案分享，核對舊連結與執行中的請求。另查相冊的原檔存取權。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="link"/>
-<span class="copy"><strong><span class="title">跨應用分享與跳轉</span><em>待補驗證</em></strong>
-<span>從來源頁開啟指定內容，取消分享後回到原本的位置。</span></span></label>
+<span class="copy"><strong><span class="title">跨應用分享與跳轉</span><em class="tried">部分已測</em></strong>
+<span>從搜尋開啟一則舊訊息再返回，從檔案取消分享，核對位置與草稿。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>07 / 10</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-3">
 <div class="sheet-head"><span><span class="index">08</span>驗收清單</span><span class="code partial">0 / 5</span></div>
@@ -359,8 +378,8 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>分頁查看十萬則訊息。讀舊訊息時收到回覆，位置應穩定。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="leak"/>
-<span class="copy"><strong><span class="title">記憶體洩漏檢查</span><em>待補驗證</em></strong>
-<span>開關應用 50 次，記錄監聽器、背景任務與記憶體趨勢。</span></span></label>
+<span class="copy"><strong><span class="title">記憶體洩漏檢查</span><em class="tried">部分已測</em></strong>
+<span>反覆開關同一組應用，記下每 50 次的記憶體、頁面節點與監聽器數量。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="freeze"/>
 <span class="copy"><strong><span class="title">背景凍結及卸載</span><em class="tried">部分已測</em></strong>
@@ -368,7 +387,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <label class="row">
 <input type="checkbox" autocomplete="off" value="sync"/>
 <span class="copy"><strong><span class="title">多層快取與增量同步</span><em class="tried">部分已測</em></strong>
-<span>先離線修改，再連線，確認衝突可處理且沒有重複資料。</span></span></label>
+<span>離線時編輯內容，再連線。對照原本的草稿與收據，確認沒有重複資料。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>08 / 10</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-4">
 <div class="sheet-head"><span><span class="index">09</span>驗收清單</span><span class="code partial">0 / 3</span></div>
@@ -385,7 +404,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <label class="row">
 <input type="checkbox" autocomplete="off" value="voice"/>
 <span class="copy"><strong><span class="title">語音與視訊延遲</span><em>待實機驗收</em></strong>
-<span>測量首段音訊與畫面恢復時間，測試打斷、弱網和切換鏡頭。</span></span></label>
+<span>通話中打斷語音，確認沒有重播。另以手機量測弱網下首段音訊與畫面恢復時間。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>09 / 10</span></div></article>
 <article class="sheet taskbox" aria-labelledby="part-5">
 <div class="sheet-head"><span><span class="index">10</span>驗收清單</span><span class="code partial">0 / 5</span></div>
@@ -398,10 +417,10 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <label class="row">
 <input type="checkbox" autocomplete="off" value="offline"/>
 <span class="copy"><strong><span class="title">弱網與離線</span><em class="tried">部分已測</em></strong>
-<span>預先載入再斷網。接續教學，重新連線後核對進度與原訊息。</span></span></label>
+<span>送出教學第 1 句後立即跳過，斷網重開，確認保留進度且沒有扣款。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="soak"/>
-<span class="copy"><strong><span class="title">長時間壓力</span><em>待實機驗收</em></strong>
+<span class="copy"><strong><span class="title">長時間壓力</span><em class="tried">部分已測</em></strong>
 <span>連續操作、待機和返回，記錄耗電、記憶體與錯誤趨勢。</span></span></label>
 <label class="row">
 <input type="checkbox" autocomplete="off" value="preserve"/>
@@ -413,7 +432,7 @@ button:disabled{cursor:default;opacity:.6;box-shadow:none}
 <span>用測試帳本並行重送同一收據。核對成功一次、失敗釋放與帳號隔離。</span></span></label>
 <div class="folio"><span>餘溫 · WARMTH RE:CORE</span><span>10 / 10</span></div></article>
 </div>
-<footer><span>餘溫 · RE:CORE 手冊 02</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
+<footer><span>餘溫 · RE:CORE 手冊 03</span><nav aria-label="延伸閱讀"><a href="https://watermelon0307.github.io/docs/warmth-2027.html">2027 發展規劃</a><a href="#start">回到教學 ↑</a></nav></footer>
 </main>
 <dialog id="confirm" aria-labelledby="clear-title">
 <h3 id="clear-title">清空所有勾選？</h3>
