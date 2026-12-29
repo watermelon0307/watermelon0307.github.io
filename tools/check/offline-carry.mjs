@@ -273,7 +273,7 @@ const smallShell=[
   'os/adapt/settings.js', 'os/adapters.js', 'os/agenda-availability.mjs', 'os/agenda-browser.mjs',
   'os/agenda-export.mjs', 'os/agenda-holds.mjs', 'os/agenda-ics.mjs', 'os/agenda-import-panel.mjs',
   'os/agenda-import.mjs', 'os/agenda-sheet.mjs', 'os/agenda-widget.js', 'os/agent-page.js',
-  'os/agent-settings.mjs', 'os/agent.css', 'os/ai.css', 'os/app-switcher.js', 'os/badge.js',
+  'os/agent-settings.mjs', 'os/agent.css', 'os/ai.css', 'os/app-switcher.css', 'os/app-switcher.js', 'os/badge.js',
   'os/bridge.css', 'os/call-pill.js', 'os/character-theme.css', 'os/character-theme.js',
   'os/chat-agent.mjs', 'os/chat-clip.js', 'os/chat-cover.js', 'os/chat-err.css', 'os/chat-err.js',
   'os/chat-glass.js', 'os/chat-hud-ui.js', 'os/chat-hud.css', 'os/chat-hud.js', 'os/chat-live.css',

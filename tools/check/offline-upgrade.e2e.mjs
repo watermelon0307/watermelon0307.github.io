@@ -894,6 +894,18 @@ async function checkChat(expected) {
       if(expected===build)pass('八套聊天排版可直接切換，保留原本選擇與已用底圖，未載入其他底圖');
     }
     if(startup && expected===build){
+      const recentFiles=await auditCache(['/warmth-os.css','/os/app-switcher.js','/os/app-switcher.css']);
+      assert.deepEqual(recentFiles.absent,[]);
+      assert.deepEqual(recentFiles.skipped,[]);
+      await page.waitForFunction(()=>!document.querySelector('.wos-moving,.wos-slash'));
+      assert.equal(await page.evaluate(()=>WarmthOS.switcher()),true,'switcher opens offline');
+      const dialog=page.locator('dialog.wos-sw');
+      await dialog.locator('[data-page=Main] .wos-sw-guard').waitFor();
+      assert.equal(await dialog.evaluate(d=>getComputedStyle(d).zIndex),'9000');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({state:'detached'});
+      assert.equal(await page.locator('.wos-win.top[data-page=Main]').evaluate(el=>el.inert),false);
+      pass('更新後立即斷網，多工的腳本和樣式都為同一版本，關閉後能回到聊天');
       report.startup=await startup.verify(chat,startupFiles,auditCache,disconnect);
       pass('立即離線後朗讀程式可用，未變更時無需再下載');
       pass('離線開啟角色資料卡程式，逐檔核對啟動資源，未沿用已變更的檔案');

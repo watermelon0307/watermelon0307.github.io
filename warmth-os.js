@@ -1437,7 +1437,6 @@
       const st = document.getElementById("wos-stuck");
       if (st) st.remove();
       document.dispatchEvent(new Event("wos:home-ready"));
-      warmSwitcher();
     }
     if (w === wins[0] && !dreamFront) uncover();   // 主畫面好了才拿掉開機遮罩（開場在前面時等開場）
   }
@@ -2736,16 +2735,35 @@
   const phoneWide = () => !!layer && layer.clientWidth < 640;
   const HOLD_MS = 420;   // 長按多久打開（比 iOS 的長按選單短一點，比一般點一下長很多）
   let switcherLoad = null, switcherUI = null, recentsQueued = false, phoneSkipped = [];
+  let switcherStyled = false, switcherIdle = false;
+  function switcherFile(css) {
+    if (css ? switcherStyled : window.WarmthSwitcher) return Promise.resolve(true);
+    return new Promise(resolve => {
+      const node = document.createElement(css ? "link" : "script");
+      if (css) { node.rel = "stylesheet"; node.href = OS_BASE + "app-switcher.css"; }
+      else { node.async = true; node.src = OS_BASE + "app-switcher.js"; }
+      const finish = ok => {
+        clearTimeout(timer);
+        node.onload = node.onerror = null;
+        if (!ok) node.remove();
+        else if (css) switcherStyled = true;
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), 10000);
+      node.onerror = () => finish(false);
+      node.onload = () => {
+        try { finish(css ? !!node.sheet?.cssRules?.length : !!window.WarmthSwitcher?.open); }
+        catch { finish(false); }
+      };
+      document.head.appendChild(node);
+    });
+  }
   function loadSwitcher() {
-    if (window.WarmthSwitcher) return Promise.resolve(window.WarmthSwitcher);
-    if (switcherLoad) return switcherLoad;
-    switcherLoad = new Promise((ok) => {
-      const s = document.createElement("script");
-      s.src = OS_BASE + "app-switcher.js";
-      s.async = true;
-      s.onload = () => ok(window.WarmthSwitcher || null);
-      s.onerror = () => { s.remove(); switcherLoad = null; ok(null); };
-      document.head.appendChild(s);
+    // 腳本和樣式平行、共用進行中的請求。兩者齊備才顯示；失敗時保留成功的那份。
+    if (!switcherLoad) switcherLoad = Promise.all([switcherFile(true), switcherFile(false)]).then(([css, js]) => {
+      if (css && js) return window.WarmthSwitcher;
+      switcherLoad = null;
+      return null;
     });
     return switcherLoad;
   }
@@ -2759,6 +2777,7 @@
   function syncRecents() {
     if (!wins.some(w=>w.recents)) return;
     const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
+    if (on) warmSwitcher();
     for (const w of wins) {
       if (!w.recents) continue;
       w.recents.hidden = !on;
@@ -2986,11 +3005,12 @@
   }
   async function openSwitcher(from) {
     if (!visible || busy || !phoneWide() || switcherOpen()) return false;
+    const owner = desktopOwner(), requested = topW(), current = () => visible && owner === desktopOwner();
     const ui = await loadSwitcher();
+    if (!current() || requested !== topW() || !phoneWide() || busy || document.hidden) return false;
     if (!ui) { toast("多工切換器沒有載入，請確認網路後再試一次"); return false; }
-    if (!visible || busy || !phoneWide() || ui.isOpen()) return false;
+    if (ui.isOpen()) return false;
     switcherUI = ui;
-    const owner = desktopOwner(), current = () => visible && owner === desktopOwner();
     ui.open({
       host: layer, from, entries: switcherEntries, unsaved: unsavedOf,
       activate: id => current() && switchTo(id),
@@ -3002,14 +3022,20 @@
     });
     return true;
   }
-  // 手機上用得到才先載介面（第一次長按就不用等網路）；平板、電腦不載
+  // 最近使用按鈕出現後才在閒置時預備，首頁與單一應用不下載整套切換器。
+  function mayWarmSwitcher() {
+    const policy = window.WarmthFluid?.policy;
+    return layer && !switcherLoad && !document.hidden && visible && phoneWide() &&
+      !policy?.dataSaver && !policy?.lowMemory;
+  }
   function warmSwitcher() {
-    if (!layer || window.innerWidth>=640 || window.WarmthSwitcher || switcherLoad) return;
+    if (switcherIdle || !mayWarmSwitcher()) return;
+    switcherIdle = true;
     const go = () => {
-      const policy = window.WarmthFluid?.policy;
-      if (!document.hidden && visible && wins.length===1 && phoneWide() && !policy?.dataSaver && !policy?.lowMemory) loadSwitcher();
+      switcherIdle = false;
+      if (mayWarmSwitcher() && wins.length - 1 + warm.size >= 2) loadSwitcher();
     };
-    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2500);
+    if (window.requestIdleCallback) requestIdleCallback(go, {timeout: 2200}); else setTimeout(go, 380);
   }
   function chrome(w) {
     tileButton(w);
@@ -3535,7 +3561,11 @@
       try { bar.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
       if (phoneWide() && (e.pointerType !== "mouse" || e.button === 0)) {
         const s = h;
-        s.hint = setTimeout(() => { if (h === s && !s.on) bar.classList.add("wos-hold"); }, 140);
+        s.hint = setTimeout(() => {
+          if (h !== s || s.on) return;
+          bar.classList.add("wos-hold");
+          if (mayWarmSwitcher()) loadSwitcher();
+        }, 140);
         s.hold = setTimeout(() => {
           if (h !== s || s.on || busy) return;
           h = null;
