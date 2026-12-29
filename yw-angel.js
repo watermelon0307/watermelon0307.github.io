@@ -1240,8 +1240,12 @@
     var out = {};
     if (!ids.length) return out;
     var q = ids.map(function () { return '?'; }).join(',');
-    qa(db, 'SELECT post, kind, COUNT(*) n FROM an_reacts WHERE post IN (' + q + ') GROUP BY post, kind', ids).forEach(function (r) { (out[r.post] = out[r.post] || {})[r.kind] = Number(r.n); });
-    qa(db, 'SELECT post, COUNT(*) n FROM an_comments WHERE deleted = 0 AND post IN (' + q + ') GROUP BY post', ids).forEach(function (r) { (out[r.post] = out[r.post] || {}).comments = Number(r.n); });
+    // Counts on the feed and receipts have the same visibility as the detail.
+    // A mute only affects the feed. A block also hides past interactions.
+    qa(db, "SELECT post, kind, COUNT(*) n FROM an_reacts r WHERE post IN (" + q +
+      ") AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.actor AND b.kind='block') GROUP BY post, kind", ids).forEach(function (r) { (out[r.post] = out[r.post] || {})[r.kind] = Number(r.n); });
+    qa(db, "SELECT post, COUNT(*) n FROM an_comments c WHERE deleted=0 AND post IN (" + q +
+      ") AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=c.author AND b.kind='block') GROUP BY post", ids).forEach(function (r) { (out[r.post] = out[r.post] || {}).comments = Number(r.n); });
     qa(db, "SELECT post, kind FROM an_reacts WHERE actor = 'me' AND post IN (" + q + ')', ids).forEach(function (r) { (out[r.post] = out[r.post] || {})['my_' + r.kind] = true; });
     return out;
   }
@@ -1262,7 +1266,7 @@
       v.quote = q && q.kind !== 'story' && canSee(q, related ? related.blocks : blocks(db),db,now,related?.friends) && restrict(p.vis,q.vis) === p.vis ? { id: q.id, vis:q.vis, text: clip(q.text, 120), author: view(acc.get(q.author)), genLabel: genLabel(q.gen), at: Number(q.created_at) } : { gone: true };
     }
     if (p.community) { var cm = related ? related.groups.get(p.community) : db.get('SELECT name FROM an_communities WHERE id = ?', p.community); v.communityName = cm ? cm.name : ''; }
-    if (deep) { var blocked = blocks(db); v.likers = db.all("SELECT actor, why FROM an_reacts WHERE post = ? AND kind = 'like' ORDER BY created_at DESC LIMIT 30", p.id).filter(function (r) { return blocked[r.actor] !== 'block'; }).map(function (r) { return { who: view(acc.get(r.actor)), why: r.why }; }); }
+    if (deep) { v.likers = db.all("SELECT actor, why FROM an_reacts r WHERE post = ? AND kind = 'like' AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=r.actor AND b.kind='block') ORDER BY created_at DESC LIMIT 30", p.id).map(function (r) { return { who: view(acc.get(r.actor)), why: r.why }; }); }
     return v;
   }
   // The only table names are fixed literals below. Bind all data, including cursor IDs.

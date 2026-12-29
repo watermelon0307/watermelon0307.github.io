@@ -895,19 +895,22 @@ export function createActions({
     var db = migrate(D.db), p = db.get('SELECT * FROM an_posts WHERE id = ?', id), text = clip(body && body.text, 300);
     if (!canSee(p,blocks(db),db,D.now())) return { error: '這則貼文已經不在了' };
     if (!text) return { error: '寫點什麼再送出' };
-    var rt = body.replyTo && db.get('SELECT id FROM an_comments WHERE id = ? AND post = ?', body.replyTo, id) ? body.replyTo : null;
+    var rt = body.replyTo || null;
+    if (rt && (typeof rt!=='string' || !db.get("SELECT 1 FROM an_comments c WHERE id=? AND post=? AND deleted=0 AND NOT EXISTS (SELECT 1 FROM an_blocks b WHERE b.target=c.author AND b.kind='block')",rt,id)))
+      return {error:'原留言無法查看。請重新開啟貼文確認回覆對象。',status:409};
     const token = typeof body.operationId === 'string' && /^[a-zA-Z0-9_-]{16,64}$/.test(body.operationId) ? body.operationId : '';
     if (body.operationId!=null && !token) return {error:'送出識別碼無效，請先確認草稿。',status:400};
     var cid = token ? 'ac_request_'+token : D.id('ac_');
+    const receipt=()=>({id:cid,comments:counts(db,[id])[id]?.comments||0});
     if (token) {
       const prior = db.get('SELECT * FROM an_comments WHERE id=?',cid);
       if (prior) return !prior.deleted && prior.post===id && prior.author===ME && prior.text===text && prior.reply_to===rt
-        ? {id:cid,duplicate:true} : {error:'這則留言已有不同的紀錄，請先核對留言。',status:409};
+        ? {...receipt(),duplicate:true} : {error:'這則留言已有不同的紀錄，請先核對留言。',status:409};
     }
     db.run("INSERT INTO an_comments(id, post, author, reply_to, text, gen, created_at) VALUES(?,?,?,?,?,'user',?)", cid, id, ME, rt, text, D.now());
     bump(D, ME, p.author, { fam: 0.02 });
     log(D, ME, 'comment', p.author, clip(text, 40));
-    return { id: cid };
+    return receipt();
   }
   function people(D) {
     var db = migrate(D.db), b = blocks(db), fol = {};

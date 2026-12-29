@@ -161,7 +161,7 @@
         if (AN.aside.__key === 'post:' + p.id) AN.closeAside();
         if (p.pinned && AN.pinGone) AN.pinGone(p);   // 刪掉的是置頂的：我的空間開著就重畫（會說有一則置頂已經刪除）
         AN.toast('已刪除');
-      }).catch(function (er) { AN.toast('刪除沒有成功：' + AN.why(er)); });
+      }).catch(function (er) { AN.toast('刪除尚未確認。' + AN.why(er)); });
     });
     else if (op === 'mute' || op === 'block') AN.setBlock(a, op);
     else if (op === 'pin' && AN.pinPost) AN.pinPost(p);
@@ -217,8 +217,9 @@
         }).catch(function (e2) {
           sending = false;
           body.querySelectorAll('[data-v]').forEach(function (x) { x.removeAttribute('aria-busy'); });
-          if (!body.isConnected) { AN.toast('沒有改成：' + AN.why(e2)); return; }
-          err.textContent = '沒有改成：' + AN.why(e2); err.hidden = false;
+          const status='變更尚未確認。'+AN.why(e2);
+          if (!body.isConnected) { AN.toast(status); return; }
+          err.textContent = status; err.hidden = false;
         });
       });
     });
@@ -261,7 +262,7 @@
         AN.toast(kind === 'none' ? '已解除' : kind === 'mute' ? '已靜音 ' + a.name : '已封鎖 ' + a.name);
         if (AN.reload) AN.reload(true);
         return true;
-      }).catch(function (e) { AN.toast('沒有成功：' + AN.why(e)); return false; });
+      }).catch(function (e) { AN.toast('變更尚未確認。' + AN.why(e)); return false; });
     };
     if (kind === 'block') return AN.confirm('封鎖 ' + a.name + '？', '封鎖後你不會再看到這個帳號的貼文、留言和讚，對方也不會再回應你的貼文，同時會取消追蹤。之後可以在設定裡解除。', '封鎖', true).then(function (ok) { return ok ? go() : false; });
     return go();
@@ -280,7 +281,7 @@
     let initial={};
     try { initial=JSON.parse(replyDrafts.get(id)) || {}; } catch {}
     let replyTo=initial.replyTo || null, sending=false, request=initial.operationId || '', revision=0;
-    function load(keep) {
+    function load() {
       const current=++revision;
       // A one-use receipt supplies the authorized first read. Refreshes
       // after a reply or an explicit retry still ask for current content.
@@ -291,8 +292,8 @@
         AN.remember([p]);
         var likers = (p.likers || []).filter(function (l) { return l.who && l.who.id; });
         const byId=new Map(p.thread.map(c=>[c.id,c]));
-        var draft = keep && box.querySelector('textarea') ? box.querySelector('textarea').value : String(initial.text||'').slice(0,300);
-        box.innerHTML = AN.postHTML(p, { full: true }) +
+        const editor=box.querySelector('.an-reply');
+        const html=AN.postHTML(p, { full: true }) +
           (likers.length ? '<section><div class="an-sec" style="margin-top:4px"><h2>誰按了讚</h2><small>' + likers.length + '</small></div><div class="an-likers">' +
             likers.map(function (l) { return '<div class="an-liker">' + AN.av(l.who, 28) + '<span>' + AN.name(l.who) + '</span>' + (l.why ? '<small>' + esc(l.why) + '</small>' : '') + '</div>'; }).join('') + '</div></section>' : '') +
           '<section class="an-thread" aria-label="留言"><div class="an-sec" style="margin-top:4px"><h2>留言</h2><small>' + p.thread.length + '</small></div>' +
@@ -304,27 +305,38 @@
               '<div class="an-txt">' + esc(c.text) + '</div>' +
               '<div class="an-meta">' + (c.genLabel ? '<span class="an-gen">' + esc(c.genLabel) + '</span>' : '') + (c.stance === 'disagree' ? '<span>不同意見</span>' : '') +
               (c.mine ? '' : '<button type="button" class="an-link" data-reply="' + esc(c.id) + '" data-name="' + esc(c.author.name) + '">回覆</button>') + '</div></div></div>';
-          }).join('') : '<p class="an-hint" style="padding:8px 0 4px">還沒有留言。' + (p.mine && p.vis !== 'private' ? '和你熟的角色看到時可能會回。' : '') + '</p>') + '</section>' +
+          }).join('') : '<p class="an-hint" style="padding:8px 0 4px">還沒有留言。' + (p.mine && p.vis !== 'private' ? '和你熟的角色看到時可能會回。' : '') + '</p>') + '</section>';
+        // Keep the actual editor mounted across a refresh. Replacing an
+        // active textarea loses its IME composition, selection and next draft.
+        if (editor) {
+          while (editor.previousSibling) editor.previousSibling.remove();
+          editor.insertAdjacentHTML('beforebegin',html);
+        } else box.innerHTML=html+
           '<form class="an-reply" novalidate><textarea rows="1" maxlength="300" placeholder="寫留言…" aria-label="留言"></textarea><button type="submit" class="an-btn sm" disabled>' + svg(IC.send) + '<span>送出</span></button></form>';
         var ta = box.querySelector('textarea'), btn = box.querySelector('.an-reply button');
-        ta.value = draft; btn.disabled = !draft.trim();
+        if (!editor) ta.value=String(initial.text||'').slice(0,300);
+        btn.disabled = !ta.value.trim() || sending;
+        ta.placeholder='寫留言…';
+        paint(id);
         function saveReply(edit) {
           if (edit) request='';
-          const snap=ta.value ? JSON.stringify({text:ta.value,replyTo,operationId:request}) : '';
+          initial=ta.value ? {text:ta.value,replyTo,operationId:request} : {};
+          const snap=ta.value ? JSON.stringify(initial) : '';
           replyDrafts.set(id,snap);
           return snap;
         }
         if (replyTo && byId.has(replyTo)) ta.placeholder='回覆 '+byId.get(replyTo).author.name+'…';
         else if (replyTo) { replyTo=null; request=''; AN.toast('原留言已不存在，請重新選擇回覆對象。'); }
-        ta.addEventListener('input', function () { saveReply(true); btn.disabled = !ta.value.trim() || sending; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
-        ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
-        box.querySelector('.an-reply').addEventListener('submit', function (e) { e.preventDefault(); send(); });
+        if (!editor) ta.addEventListener('input', function () { saveReply(true); btn.disabled = !ta.value.trim() || sending; ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; });
+        if (!editor) ta.addEventListener('keydown', function (e) { if (!e.isComposing && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); send(); } });
+        if (!editor) box.querySelector('.an-reply').addEventListener('submit', function (e) { e.preventDefault(); send(); });
         box.querySelectorAll('[data-reply]').forEach(function (b) {
           b.addEventListener('click', function () { replyTo = b.getAttribute('data-reply'); saveReply(true); ta.placeholder = '回覆 ' + b.getAttribute('data-name') + '…'; ta.focus(); });
         });
         function send() {
           var text = ta.value.trim();
           if (!text || sending) return;
+          const issued=revision;
           sending = true; btn.disabled = true;
           request ||= operation();
           const snapshot=saveReply(false);
@@ -334,13 +346,14 @@
             if (same) {
               replyDrafts.set(id,''); replyDrafts.flush?.(); initial={};
               ta.value=''; request=''; replyTo=null;
+              ta.style.height=''; ta.placeholder='寫留言…';
             }
             const q=POSTS.get(id);
-            if (q) { q.comments=(q.comments||0)+1; paint(id); }
+            if (q && Number.isSafeInteger(r?.comments)) { q.comments=r.comments; paint(id); }
             if (r && r.help) AN.help(r.help);
-            if (!box.isConnected || current!==revision) return;
-            return load(!same).then(function () {
-              if (!same || !box.isConnected) return;
+            if (!box.isConnected || issued!==revision) return;
+            return load().then(function () {
+              if (!same || !box.isConnected || ta.value) return;
               const last=box.querySelector('.an-c:last-of-type');
               if (last) last.scrollIntoView({block:'nearest',behavior:AN.reduce()?'auto':'smooth'});
             });
@@ -451,12 +464,13 @@
       const eventAtSend=isEv;
       operationId ||= operation();
       const snapshot=saveDraft(false);
-      composeDrafts.flush();
+      composeDrafts.flush?.();
       AN.api('/api/an/post', { text: text, vis: vis, quote: o.quote || null, community: isEv ? null : (community || null), event: isEv, title: title, operationId }).then(function (r) {
         sending=false;
         if(composeDrafts.get(dkey)===snapshot) {
           composeDrafts.set(dkey,'');
-          if(legacy) drafts.set('compose','');
+          composeDrafts.flush?.();
+          if(legacy) { drafts.set('compose',''); drafts.flush?.(); }
           if(body.isConnected) AN.closeSheet();
         } else upd();
         if (o.done) o.done();
@@ -465,7 +479,7 @@
         if (r && r.help) setTimeout(function () { AN.help(r.help); }, 380);
       }).catch(function (e) {
         sending = false; upd();
-        AN.toast('沒有發布成功：' + AN.why(e) + '（內容還在）');
+        AN.toast('發布尚未確認。' + AN.why(e) + '（內容還在）');
       });
     });
   };

@@ -46962,11 +46962,11 @@ function ywAnApp(e) {
     };
     return commitActivity(c,D,()=>N.write(D,input),render,input?.event?"活動":"貼文");
   }));
-  t.delete("/api/an/post/:id", action((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
+  t.delete("/api/an/post/:id", action((c, N, D) => commitActivity(c,D,()=>N.remove(D,c.req.param("id")),out,"刪文變更")));
   // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
   t.post("/api/an/post/:id/vis", action(async (c, N, D) => {
     const b = await body(c);
-    return out(c, D.db.tx(() => N.setVis(D, c.req.param("id"), String(b.vis || ""))));
+    return commitActivity(c,D,()=>N.setVis(D,c.req.param("id"),String(b.vis || "")),out,"可見範圍");
   }));
   t.post("/api/an/post/:id/react", action(async (c, N, D) => {
     const b = await body(c);
@@ -46989,11 +46989,11 @@ function ywAnApp(e) {
   t.get("/api/an/people", action((c, N, D) => c.json({ people: N.people(D) })));
   t.post("/api/an/follow", action(async (c, N, D) => {
     const b = await body(c);
-    return out(c, N.follow(D, String(b.target || ""), b.on !== false));
+    return commitActivity(c,D,()=>N.follow(D,String(b.target || ""),b.on !== false),out,"追蹤設定");
   }));
   t.post("/api/an/block", action(async (c, N, D) => {
     const b = await body(c);
-    return out(c, N.block(D, String(b.target || ""), String(b.kind || "")));
+    return commitActivity(c,D,()=>N.block(D,String(b.target || ""),String(b.kind || "")),out,"封鎖與靜音設定");
   }));
   t.get("/api/an/events", action((c, N, D) => c.json({ events: N.events(D) })));
   t.get("/api/an/communities", wrap((c, N, D) => c.json({ communities: N.communities(D) })));
