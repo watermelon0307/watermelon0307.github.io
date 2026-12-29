@@ -240,7 +240,9 @@ async function run(w, h, full) {
   console.log('\n' + (w < 600 ? '手機' : 'iPad') + ' ' + w + '×' + h);
   const { ctx, p, errs, outside } = await open(w, h);
   const now = Date.now();
-  const A = await createChar(p, '林知夏', A_DATA), B = await createChar(p, '沒聊過的阿澄', B_DATA);
+  // Keep the empty fixture empty even when the background scheduler runs.
+  // living-soul.e2e also verifies an unchatted role with real simulation data.
+  const A = await createChar(p, '林知夏', A_DATA), B = await createChar(p, '沒聊過的阿澄', { ...B_DATA, proactiveOff:true });
   await seed(p, A.id, now);
 
   // ---- 1. 聊天室資料卡 → 生命檔案 ----
@@ -405,7 +407,9 @@ async function run(w, h, full) {
   await fr.click('.lf-sheet.on [data-a="pick"][data-id="' + B.id + '"]');
   await waitLife(fr, '沒聊過的阿澄');
   await sleep(300);
-  ok((await fr.evaluate(() => document.querySelector('.lf-cv-s').textContent)) === 'TA 自己的生活還沒開始記錄：你們還沒在私聊說過話。', '沒聊過：封面照實說還沒開始記錄、因為還沒在私聊說過話');
+  const empty = (await api(p, '/api/characters/' + B.id + '/life')).body;
+  eq([empty.engine.chatted,empty.engine.started,empty.soul.status],[false,false,'off'],'未私聊且自主活動已關閉，沒有產生生活紀錄');
+  eq(await fr.evaluate(() => document.querySelector('.lf-cv-s').textContent), 'TA 還沒有生活紀錄。你們還沒在私聊說過話。', '封面分開說明生活紀錄與私聊狀態');
   t = await panelText(fr);
   ok(t.indexOf('你們還沒在私聊說過話') >= 0 && !!(await fr.$('#lf-panel [data-a="chat"]')), '夢（換角色時留在同一頁）：照實說原因，有「去跟 TA 聊天」');
   await tab(fr, 'exp');

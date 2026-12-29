@@ -71,10 +71,20 @@ export async function inspectReadings(page,seed,{dir,touch=false,offline=false}=
   if(!offline){
     await list.focus()
     await list.evaluate(el=>{el.scrollTop=75})
-    const old=await list.elementHandle()
-    await page.evaluate(id=>YWVecMemApp.bus.publish({type:'refresh',scope:'soul:'+id}),actor)
-    await f.waitForFunction(el=>!el.isConnected,old)
-    assert.ok(await list.evaluate(el=>document.activeElement===el&&el.scrollTop>65))
+    // Unchanged refreshes keep the very same list. Change one input to
+    // the social metric and restore it to exercise both real replacements.
+    const saved=await page.evaluate(id=>YWVecMemApp.db.get('SELECT data FROM characters WHERE id=?',id).data,actor)
+    const other=JSON.parse(saved)
+    other.dims={...other.dims,soc:other.dims?.soc>=50 ? 0 : 100}
+    for (const data of [JSON.stringify(other),saved]){
+      const old=await list.elementHandle()
+      await page.evaluate(({id,data})=>{
+        YWVecMemApp.db.run('UPDATE characters SET data=? WHERE id=?',data,id)
+        YWVecMemApp.bus.publish({type:'refresh',scope:'soul:'+id})
+      },{id:actor,data})
+      await f.waitForFunction(el=>!el.isConnected,old)
+      assert.ok(await list.evaluate(el=>document.activeElement===el&&el.scrollTop>65))
+    }
   }
   await show('readings',false)
   await show('week')

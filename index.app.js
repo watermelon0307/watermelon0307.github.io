@@ -24513,6 +24513,9 @@ async function RS(e, A) {
     if (ywSoulPermission(e,zA(e.db,A))!=="running") return null;   // 停用、封鎖或暫停時不補算生活、不做夢
     const t = jn(e, A, (n) => CAA(n) !== null);
     if (!t) return null;
+    // Boot catch-up can commit before the next L0 tick. The tick will
+    // correctly skip the same interval, so notify an open profile now.
+    if (t.w.fresh || t.w.lifeSteps > 0) e.bus?.publish({type:"refresh",scope:"soul:"+A});
     let i = null;
     const signature = ywDayCharacter(t.w.ch);
     const allowed = ch=>ywSoulPermission(e,ch)==="running" && ywDayCharacter(ch)===signature;
@@ -24806,7 +24809,7 @@ function ywSoulAvailableDays(e,ch,raw,now,hidden) {
   if(hidden)for(const day of days)if(hidden.day(day))days.delete(day);
   return days.size?{days,today}:null;
 }
-function ywSoulView(e, ch, stored) {
+function ywSoulView(e, ch, stored, cover) {
   const soul = globalThis.YWLivingSoul;
   if (!soul) return null;
   let status = ywSoulPermission(e, ch);
@@ -24826,6 +24829,10 @@ function ywSoulView(e, ch, stored) {
   const snapshot=(soul.visibleSnapshot || soul.snapshot)({ status, life:raw.life, mood, showMood, now, dims:ywDimsN(ch.data.dims),
     base:ywEmoBaseOf(ch.data,tu.emotion) || { v:tu.emotion.valence.baseline }, names:tu.inner.life.actions },
     {hidden,days:available||new Set()});
+  // A visible profile may be waiting for its first simulation tick.
+  // Reuse the authorized snapshot. Never query messages or return the inner document.
+  if (cover && snapshot.status === "running" && !snapshot.filtered &&
+      Number.isSafeInteger(raw.bornAt) && raw.bornAt > 0 && raw.bornAt <= now) cover.since = raw.bornAt;
   if(snapshot.days?.length){
     snapshot.days=snapshot.days.filter(row=>available?.has(row.day));
     if(snapshot.days.length)snapshot.born=ch.createdAt;
@@ -51764,9 +51771,12 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     const E = c.req.param("id");
     return zA(A.db, E) ? (await LY(A, E), c.json(await CyA(A, E))) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/life", (c) => {
-    // 角色生命檔案（只讀，不叫模型、不跑 LY()）：見 ywLifeView
+    // 只讀，不叫模型、不跑 LY()。
     const E = zA(A.db, c.req.param("id"));
-    if (E && c.req.query("view") === "soul") return c.json({ id:E.id, soul:ywSoulView(A,E) });
+    if (E && c.req.query("view") === "soul") {
+      const cover = c.req.query("cover") === "1" ? {} : undefined;
+      return c.json({ id:E.id, soul:ywSoulView(A,E,undefined,cover), cover });
+    }
     return E ? c.json(ywLifeView(A, E, { before: c.req.query("before"), kinds: c.req.query("kinds"), limit: c.req.query("limit") })) : c.json({ error: "not found" }, 404);
   }), i.get("/api/characters/:id/life/social", c => ywOutingRoute(A,c)),
     i.put("/api/characters/:id/life/social", c => ywOutingRoute(A,c,"write")),

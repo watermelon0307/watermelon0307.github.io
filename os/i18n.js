@@ -560,6 +560,8 @@
     'core.awaitAngel': { 'zh-Hant':"ANGEL.NET 有待開啟的內容，請先到社群查看。", 'zh-Hans':"ANGEL.NET 有待打开的内容，请先到社区查看。", ja:"先に ANGEL.NET で保留中の内容を開いてください。", ko:"ANGEL.NET에서 대기 중인 내용을 먼저 열어 주세요.", en:"Open the pending item in ANGEL.NET first." },
     'core.open': { 'zh-Hant':"開啟來源", 'zh-Hans':"打开来源", ja:"元を開く", ko:"출처 열기", en:"Open source" },
     'soul.clock': { 'zh-Hant':"裝置時間早於已儲存的生活紀錄（{at}）。已保留原有進度，請核對時間，校時後再開啟。", 'zh-Hans':"设备时间早于已保存的生活记录（{at}）。已保留原有进度，请核对时间，校时后再打开。", ja:"端末の時刻が最後の記録（{at}）より前です。進行状況は保持されています。端末の時刻を確認し、修正後に開き直してください。", ko:"기기의 시간이 마지막 활동 기록({at})보다 이릅니다. 기존 기록은 보존됩니다. 기기 시간을 확인한 후 다시 열어 주세요.", en:"Your device clock is behind the last saved activity ({at}). Progress is preserved. Check your clock, then reopen this profile." },
+    'soul.recordBeforeChat': five("TA 已有生活紀錄。你們還沒在私聊說過話。", "TA 已有生活记录。你们还没在私聊说过话。", "生活の記録があります。まだ個別チャットで話していません。", "생활 기록이 있어요. 아직 개인 채팅에서 대화하지 않았어요.", "There are life records. You haven’t chatted privately yet."),
+    'soul.beforeChat': five("TA 還沒有生活紀錄。你們還沒在私聊說過話。", "TA 还没有生活记录。你们还没在私聊说过话。", "生活の記録はまだありません。まだ個別チャットで話していません。", "아직 생활 기록이 없어요. 개인 채팅에서도 아직 대화하지 않았어요.", "There are no life records yet. You haven’t chatted privately yet."),
     'soul.compare': five("比較兩天", "比较两天", "2日間を比較", "두 날짜 비교", "Compare two days"),
     'soul.needTwo': five("至少要有兩天可查看的紀錄，才能比較。", "至少要有两天可查看的记录，才能比较。", "比較には閲覧できる日が2日以上必要です。", "비교하려면 볼 수 있는 기록이 이틀 이상 필요해요.", "You need records for at least two visible days to compare."),
     'soul.pairReading': five("正在核對兩天的紀錄…", "正在核对两天的记录…", "両日の記録を確認中…", "두 날짜의 기록을 확인하는 중…", "Checking both days…"),

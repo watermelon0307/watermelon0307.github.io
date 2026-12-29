@@ -112,6 +112,11 @@ try {
   const box=page.frameLocator('iframe[src*="LifeFile.html"]').last().locator('#lf-soul');
   await box.locator('summary').first().waitFor({state:'visible',timeout:16000});
   assert.match(await box.innerText(),/看書學東西/);
+  const profile=page.frameLocator('iframe[src*="LifeFile.html"]').last();
+  const record=await page.evaluate(async ()=>(await (await fetch('/api/characters/book/life')).json()).engine);
+  assert.deepEqual([record.started,record.chatted],[true,false]);
+  assert.equal(await profile.locator('.lf-cv-s').innerText(),'TA 已有生活紀錄。你們還沒在私聊說過話。');
+  assert.ok(await profile.locator('.lf-cv-date').isVisible());
   const openFromEdge=async (target,bottom)=>{
     const size=await target.evaluate(x=>[x.offsetWidth,x.offsetHeight]);
     assert.ok(size.every(x=>x>=44),'活動與歷程都能從 44px 觸控範圍開啟 '+size);

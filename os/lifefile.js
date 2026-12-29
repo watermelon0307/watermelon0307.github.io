@@ -162,8 +162,13 @@
     const e = S.d.engine || {}, rel = (S.d.growth && S.d.growth.relationship) || {}, met = rel.days > 0 ? '認識第 ' + rel.days + ' 天。' : '';
     if (e.npc) return '劇情角色只在劇情裡出現，沒有自己的生活紀錄。';
     if (!e.emotion) return met + '情緒引擎關著，TA 自己的生活不會往前走。';
+    // A character can have simulated days before the first private message.
+    // Only the date in the header belongs to the life record.
+    if (e.chatted === false) {
+      if (e.started || S.d.soul?.status === 'running') return lifeText('recordBeforeChat','TA 已有生活紀錄。你們還沒在私聊說過話。');
+      return lifeText('beforeChat','TA 還沒有生活紀錄。你們還沒在私聊說過話。');
+    }
     if (e.started && e.since) return met + '從 ' + ymd(e.since) + '開始記錄 TA 自己的生活' + (e.model ? '。' : '；現在沒接上真的模型，新的紀錄只會留下固定句。');
-    if (!e.chatted) return 'TA 自己的生活還沒開始記錄：你們還沒在私聊說過話。';
     return met + 'TA 自己的生活還沒開始記錄。';
   }
 
@@ -254,12 +259,29 @@
       '<ul class="lf-meters">'+meters+'</ul>'+(mood ? '<p class="lf-note">'+esc(mood)+'</p>' : '')+filtered+soulCurve(s.curve || [],s.curveThrough)+
       soulWeek(s)+(h.length ? '<details data-part="trail"><summary>近 24 小時生活軌跡</summary><ol>'+h.map(x=>'<li>'+esc(md(x.at)+' '+hm(x.at)+' · '+x.label+' · '+(CAUSES[x.reason]||'日常需求'))+'</li>').join('')+'</ol></details>' : '')+'</details>';
   }
+  // The sticky tabs move as the cover grows. Preserve the position within
+  // the article, without pulling a reader who is still looking at the cover.
+  function anchorArticle() {
+    const sc=$('lf-scroll'), pin=$('lf-pin');
+    if (!sc?.scrollTop || !pin) return null;
+    const offset=sc.scrollTop-pin.offsetTop;
+    if (offset<0) return null;
+    return ()=>{
+      const target=pin.offsetTop+offset;
+      if (Math.abs(sc.scrollTop-target) > .5) sc.scrollTop=target;
+    };
+  }
   let soulRevision = 0, soulQueued = false;
   // Only refresh this part of the profile. Never reset its open editor or pagination.
   function updateSoul(drop) {
     const el = $('lf-soul');
     ++soulRevision;
-    if (drop && el) { el.replaceChildren(); if (S.d) S.d.soul = null; }
+    if (drop && el) {
+      const restore=anchorArticle();
+      el.replaceChildren();
+      if (S.d) S.d.soul = null;
+      restore?.();
+    }
     if (retired || parked || covered || document.hidden) { S.stale=true; return; }
     if (soulQueued) return;
     soulQueued = true;
@@ -268,12 +290,30 @@
       const id=S.id, data=S.d, rev=soulRevision, box=$('lf-soul');
       if (!id || !box || !data || !valid()) return;
       try {
-        const r = await api(lifeUrl(id,'view=soul'));
+        const waiting=data.engine && !data.engine.started;
+        const r = await api(lifeUrl(id,waiting?'view=soul&cover=1':'view=soul'));
         if (!valid() || data!==S.d || rev!==soulRevision || id!==S.id || r?.id!==id || box!==$('lf-soul')) return;
+        const since=waiting && r.soul?.status==='running' ? r.cover?.since : null;
+        const first=Number.isSafeInteger(since) && since>0 && since<864e13;
+        if (!first && data.soul && JSON.stringify(data.soul)===JSON.stringify(r.soul)) return;
+        const restore=anchorArticle();
         const open=new Set(Array.from(box.querySelectorAll('details[open]'),x=>x.dataset.part));
         const oldList=box.querySelector('.lf-readings dl');
         const listTop=oldList?.scrollTop||0, listFocus=oldList && document.activeElement===oldList;
         data.soul=r.soul;
+        if (first) {
+          data.engine.started=true;
+          data.engine.since=since;
+          const stamp=document.createElement('span');
+          stamp.className='lf-cv-date wk-num';
+          stamp.textContent=dots(since)+' 起';
+          document.querySelector('#lf-cover .lf-cv-k')?.append(stamp);
+        }
+        const subtitle=document.querySelector('#lf-cover .lf-cv-s');
+        if (subtitle && (first || data.engine?.chatted === false)) {
+          const text=statusLine();
+          if (text!==subtitle.textContent) subtitle.textContent=text;
+        }
         box.innerHTML=soulHtml(data.soul);
         box.querySelectorAll('details').forEach(x=>{x.open=open.has(x.dataset.part);});
         const newList=box.querySelector('.lf-readings dl');
@@ -281,6 +321,7 @@
           newList.scrollTop=listTop;
           if(listFocus)newList.focus({preventScroll:true});
         }
+        restore?.();
       } catch { if (id===S.id && rev===soulRevision) S.stale=true; }
     });
   }
