@@ -210,7 +210,13 @@
       });
     }
     return api('/api/conversations/' + encodeURIComponent(g.id), { method: 'PUT', body: body }).then(function (c) {
-      if (c && c.id === g.id) { if (active(c.id)) S.conv = c; S.groups = S.groups.map(function (x) { return x.id === c.id ? c : x; }); }
+      if (c && c.id === g.id) {
+        if (active(c.id)) {
+          S.conv = c;
+          if (st(c).dnd || !toneEnabled(st(c).tone)) releaseTone();
+        }
+        S.groups = S.groups.map(x=>x.id===c.id ? c : x);
+      }
       return c;
     });
   }
@@ -1079,7 +1085,9 @@
     var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
     var able = (S.conv.members || []).filter(function (m) { return !listed('muted', m); });
     if (gs.speakMode !== 'mention' && able.length && able.every(function (m) { return listed('quietMembers', m); }) && !/[@＠]/.test(t)) toast('大家都在安靜，@ 一位試試');
-    try { var T = window.top; if (T && T.YWAudioUnlock) T.YWAudioUnlock(); } catch (e) { /* 略過 */ }
+    // Plain text needs neither the player graph nor speech synthesis.
+    // Only prime this room's own chime during the trusted send gesture.
+    if (!gs.dnd && toneEnabled(gs.tone)) toneContext();
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
       if (msg?.id) W.confirmMessage(operationId, owner);
       if (!active(id) || owner !== W.draftOwner()) return;
@@ -1592,11 +1600,28 @@
   });
 
   // ---------- 提示音 ----------
-  function tone(kind) {
-    if (!kind || kind === 'none') return;
+  function toneEnabled(kind) { return !!kind && kind!=='none'; }
+  function toneContext() {
     try {
-      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-      var c = tone.c || (tone.c = new AC()); if (c.state !== 'running') c.resume().catch(function () {});
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC || S.view==='retired') return;
+      if (!tone.c || tone.c.state==='closed') tone.c=new AC();
+      if (tone.c.state!=='running') tone.c.resume().catch(()=>{});
+      return tone.c;
+    } catch { /* Audio unavailable: keep the text path usable. */ }
+  }
+  function releaseTone() {
+    const c=tone.c;
+    if (!c) return;
+    tone.c=null;
+    try { if (c.state!=='closed') c.close().catch(()=>{}); } catch {}
+  }
+  window.addEventListener('pagehide',releaseTone);
+  window.addEventListener('wos:park',releaseTone);
+  function tone(kind) {
+    if (!toneEnabled(kind)) return;
+    try {
+      const c=toneContext(); if (!c) return;
       var notes = { crystal: [1568, 2093], bell: [880, 1320], soft: [660, 990], wood: [523, 784] }[kind] || [880, 1320];
       notes.forEach(function (f, i) { var o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + i * 0.09; o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(0.12, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.5); o.connect(g); g.connect(c.destination); o.start(t0); o.stop(t0 + 0.55); });
     } catch (e) { /* 略過 */ }
@@ -1689,6 +1714,7 @@
     if(token)visitResult(token);
   });
   W.onOwnerChange(()=>{
+    releaseTone();
     ++findSeq;
     pending=null;
     cd=null;
