@@ -551,6 +551,7 @@
   function ambLevel() { return Math.max(0.0001, AMB.vol * (AMB.duck ? 0.25 : 1) * 0.35); }
   function ambStop() {
     AMB.want = '';
+    clearInterval(duckTimer); duckTimer = 0;
     if (!AMB.src) return;
     var s = AMB.src, l = AMB.lfo, g = AMB.g;
     try { g.gain.setTargetAtTime(0.0001, AC.currentTime, 0.35); } catch (e) { /* 略過 */ }
@@ -559,7 +560,8 @@
   }
   function ambPlay(kind, vol) {
     if (typeof vol === 'number') AMB.vol = vol;
-    var a = ac(); if (!a || a.state !== 'running' || document.hidden) { AMB.want = kind; return; }
+    if (!ambFront || document.hidden) { AMB.want = kind; return; }
+    var a = ac(); if (!a || a.state !== 'running') { AMB.want = kind; return; }
     AMB.want = '';
     if (AMB.kind === kind && AMB.g) { AMB.g.gain.setTargetAtTime(ambLevel(), a.currentTime, 0.3); return; }
     if (AMB.src) { var keep = AMB.vol; ambStop(); AMB.vol = keep; }
@@ -572,6 +574,7 @@
       lfo.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(g); g.connect(a.destination);
       lfo.start(); s.start(); g.gain.setTargetAtTime(ambLevel(), a.currentTime, 0.8);
       AMB.src = s; AMB.g = g; AMB.lfo = lfo; AMB.kind = kind;
+      duckTimer = setInterval(duckCheck,700);
     } catch (e) { AMB.src = null; }
   }
   function ambSet(kind, vol) { if (!kind) { ambStop(); return; } ambPlay(kind, vol); }
@@ -584,8 +587,18 @@
   }
   function duckCheck() { if (!AMB.src) return; var d = voiceOn(); if (d !== AMB.duck) { AMB.duck = d; try { AMB.g.gain.setTargetAtTime(ambLevel(), AC.currentTime, 0.25); } catch (e) { /* 略過 */ } } }
   ['play', 'playing', 'pause', 'ended'].forEach(function (ev) { document.addEventListener(ev, duckCheck, true); });
-  setInterval(duckCheck, 700);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) { var k = AMB.kind; ambStop(); AMB.want = k; } else if (AMB.want) ambPlay(AMB.want); });
+  var duckTimer = 0;
+  var ambFront = !document.hidden;
+  function ambientVisible(show) {
+    ambFront = show;
+    if (!show) {
+      var k = AMB.kind || AMB.want;
+      ambStop();
+      AMB.want = k;
+    } else if (AMB.want) ambPlay(AMB.want);
+  }
+  if (W.onVisibility) W.onVisibility(ambientVisible);
+  else document.addEventListener('visibilitychange', function () { ambientVisible(!document.hidden); });
 
   // ---------- 轉場：進通信帖時障子窗拉開 ----------
   var calm = function () { return REDUCE || !C.motion; };
@@ -843,8 +856,17 @@
     // 系統換成夜色：紙面跟著換
     try { new MutationObserver(function () { css(false); bgMemo = {}; refresh(); }).observe(H, { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* 略過 */ }
     // 時辰變了（清晨→白晝…）：每 5 分鐘看一次
-    var lastT = tod();
-    setInterval(function () { var t = tod(); if (t !== lastT) { lastT = t; refresh(); } }, 300000);
+    var lastT = tod(), clock = 0;
+    function checkTime() {
+      var t = tod();
+      if (t !== lastT) { lastT = t; refresh(); }
+    }
+    function clockVisible(show) {
+      clearInterval(clock); clock = 0;
+      if (show) { checkTime(); clock = setInterval(checkTime,300000); }
+    }
+    if (W.onVisibility) W.onVisibility(clockVisible);
+    else clockVisible(true);
   });
 
   // 飄落物那一層：只有一張圖、一種動法，用 CSS 變數換

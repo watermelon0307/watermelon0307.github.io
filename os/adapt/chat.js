@@ -1230,6 +1230,7 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         patch.seq=Math.max(inst.state.seq || 0,seq+1);
         if (keys.indexOf(inst.state.who) < 0 && keys.length) patch.who = keys[0];
         inst.setState(patch);
+        if (keys.length) document.dispatchEvent(new Event('wos:chat-roster'));
         if (active) { checkedAff.delete(convOf[active].id); refreshAff(active); }
         return Promise.allSettled(Array.from(wanted,loadThread)).then(function () {
           if (round===loadRound) { orderKeys(); W.refresh(); }

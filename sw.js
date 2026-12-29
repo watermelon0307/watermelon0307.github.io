@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1902-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1903-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -340,7 +340,9 @@ const INBOX_REOPEN = ["os/wx.js","os/wx.css","os/wx-manage.js","os/friends.js"];
 // A previously opened photo viewer must work on the first offline launch
 // after an upgrade. Do not pull the viewer on devices that never cached it.
 // Main chat can cache the story reader without ever opening Group.
-const CHAT_EXTRAS = ["os/pinch-view.js", "os/vn.js", "os/vn.css", "os/douyin-together.js"];
+// The sticker library and the chat roster handshake must also work
+// immediately after an update, before the optional warm-up can run.
+const CHAT_EXTRAS = ["os/stk-plus.js", "os/pinch-view.js", "os/vn.js", "os/vn.css", "os/douyin-together.js"];
 // Opening an audio or video call loads these together. History photos can
 // use the album helper independently without enabling a whole call bundle.
 const CALL_VIEW = ["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
@@ -705,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1902-recore";
+const STARTUP_VERSION = "2026-12-29-v1903-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -768,7 +770,7 @@ const STARTUP_COPIES = [
   ["os/screen-chat.js",2996,"041455ac68fb97b9d7f065b553760f057898461734dd13f7617a437a61631d39"],
   ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
-  ["os/stk-plus.js",80517,"737929c49a50eadae64b014416fc870fefb85880455a0f9a8f4400e4f86aec4b"],
+  ["os/stk-plus.js",82318,"0588155493f7c78c6631986170c48c9bd5eb8c95a94bf09716b9fd24986b0aeb"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
   ["os/vn.js",235894,"31808301ebca2df38f0738b7d85c9a61b6e50f9e245dddeb21f918daa488df6f"],
   ["os/w3d-gpu.js",2266,"813baea6f9f42bbde74c34320af805622428f20e6f25d0c14951c398d00a4192"],
@@ -868,7 +870,7 @@ const PATCH_FILES = [
   ["index.app.js",3958204,"6ceee4cbd3cfe7b923ea72f87b4d601ac8f962858d666e84f41a28cfbfb16798"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
-  ["os/Main.dc.html",431925,"6171b020bd2269527173a38d03894b9071a5712b1be58c46cc89454a2a134fe9"],
+  ["os/Main.dc.html",432660,"091a70f3e3b780c05ac7ba1da40a72e3ff2ad69d201fe98a791fda1bd96350e3"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
   ["warmth-os.js",322521,"c147517eda7f506380c3cca44919f1959e81f5a89c8df0f89f989a23db08c5d9"],
   ["os/i18n.js",254218,"e452761764c44a7c9985758c74767c1d443a35131bcb510e3a01cc27df0f331c"],
@@ -877,10 +879,10 @@ const PATCH_FILES = [
   ["os/bridge.js",147041,"9fad542aca61b0bec1cbabc89b69c2ec336cc59edd9de28c0bd081db85d68e1b"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",134005,"c2e61cf13e215340c2c98f0b34811c11f8fea969e00d1ee0ffc4ea5022655ded"],
-  ["os/adapt/chat.js",134919,"43d31251247723b5507141118c5c683ee390ada29e87b57f52f866d20aa72df7"],
+  ["os/adapt/chat.js",134998,"784ba8dcb9d60529c1c841a22c13c7fe91cb2dc97372ef69d3d19d70eea7cc28"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
-  ["os/chat-plus.js",119990,"af5da5cf975613c9554ac7546a0d596817680550162f3e8d8727c1358f53c408"],
+  ["os/chat-plus.js",122418,"85e0ffb3876104c35e7b9d75aed3cd41b5adf5a91796632cc5d217895bd765b8"],
   ["os/chat-styles.js",117612,"55ebd5e30f2d143740f2252ca207a63b5d2e0b78b31ca5ae288a99b1641fa857"],
   ["os/mcp.js",104116,"86fbe750164a72a728c7151cafb6defbdd66b027214c530d3a229b8fa1547cb2"],
   ["warmth-os.css",90788,"f500acce1cf8cf48538afde76a04a2af5c46cc737998415f4029caf4c024223c"],

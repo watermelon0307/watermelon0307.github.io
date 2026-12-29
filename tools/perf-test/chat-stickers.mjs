@@ -210,6 +210,22 @@ export async function verifyStickerNames(page,chat,baseline){
   // Clear just the usage fields in two stickers. A selection must not send the other.
   const custom=uploaded.filter(st=>st.name.startsWith('小問號')).slice(0,2);
   const cell=st=>mgr.locator('[data-grid] [data-id="'+st.id+'"]');
+  // Focus the second field synchronously as keyboard navigation can do.
+  // A delayed autofocus of the name field must not undo that choice.
+  const stayed=await cell(custom[0]).evaluate(async button=>{
+    button.click();
+    const sheet=document.querySelector('.sp-ed');
+    const meaning=sheet.querySelector('[data-m]');
+    meaning.focus({preventScroll:true});
+    const active=document.activeElement===meaning;
+    await new Promise(resolve=>setTimeout(resolve,140));
+    const result=[active,document.activeElement===meaning];
+    sheet.querySelector('[data-x=close]').click();
+    return result;
+  });
+  assert.deepEqual(stayed,[true,true]);
+  await chat.locator('.sp-ed').waitFor({state:'detached'});
+  console.log('PASS rapid field change keeps focus in sticker usage');
   for(const [i,st] of custom.entries()){
     await cell(st).click();
     const edit=chat.locator('.sp-ed');

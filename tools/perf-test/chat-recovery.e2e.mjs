@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be visit, historySwitch, previews, routing, effects, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be lifecycle, visit, historySwitch, previews, routing, effects, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, stickers, sizing, scroll, windowed, search, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['visit','historySwitch','previews','routing','effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','rooms','tab','local'].includes(mode));
+  assert.ok(['lifecycle','visit','historySwitch','previews','routing','effects','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','affection','stickers','sizing','scroll','windowed','search','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -53,6 +53,8 @@ async function verify(mode) {
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__yuwenLocal && window.WarmthOS?.homeReady && WarmthOS.visible,null,{timeout:45000});
     report.engine=browser.version();
+    const lifecycle=mode==='lifecycle'?await import('./chat-lifecycle.mjs'):null;
+    const empty=lifecycle?await lifecycle.emptyInbox(page):null;
     await page.evaluate(async()=>{
       const {db,now}=YWVecMemApp,at=now().getTime()-120000;
       db.setSetting('yw:initMode','none');
@@ -72,6 +74,7 @@ async function verify(mode) {
       });
       await __yuwenLocal.flush();
     });
+    if(lifecycle)return await lifecycle.lifecycle(page,empty,select);
     async function openMain() {
       await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
       await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor({timeout:30000});
@@ -79,14 +82,14 @@ async function verify(mode) {
       await frame.waitForFunction(()=>!!window.WOS?.instance()?.__live?.keyOfConv?.room_20,null,{timeout:20000});
       return frame;
     }
-    const select=async(frame,n)=>{
+    async function select(frame,n){
       await frame.evaluate(n=>{ WOS.instance().__openConv('room_'+n); },n);
       await frame.waitForFunction(n=>{
         const i=WOS.instance(),rows=i.state.threads?.[i.state.who];
         return i.__viewingConv?.()==='room_'+n && rows?.at(-1)?.sid==='read_'+n+'_150' &&
           !!document.querySelector('#draft') && document.querySelectorAll('#msglist .xp-bub').length>1;
       },n,{timeout:16000});
-    };
+    }
 
     async function switchRooms(frame) {
       const timing=[];

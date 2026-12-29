@@ -451,6 +451,10 @@
         const room = !!(W.live && s.view === 'chat' && !s.side && !s.prof);
         const nextLayer = chatLayer(s);
         if (layer !== nextLayer) { layer = nextLayer; queueMicrotask(syncDetail); }
+        if (controlsWho !== who || controlsView !== s.view || controlsTyping !== s.typing || !stopBtn?.hidden) {
+          controlsWho = who; controlsView = s.view; controlsTyping = s.typing;
+          queueControls();
+        }
         if (v && Array.isArray(v.msgs)) v.msgs = v.msgs.map(function (vm, i) { return enhance(vm, list[i], who); });
         if (v && Array.isArray(v.tools)) v.tools = tools(v.tools, who);
         v.xmic = inst.__composerState(s.draft).xmic;
@@ -1003,13 +1007,21 @@
     // App 被收起來（外殼先留著，再打開接著用）：停掉語音、試聽和錄音
     window.addEventListener('pagehide', stopVoice);
     document.addEventListener('wos:hidden', function () { stopVoice(); stopSong(); if (ses) micEnd('cancel'); });
-    // 離開聊天室、換人：停止播放
-    // 以按下播放時的聊天室為準，避免剛進聊天室就播放時被前一次輪詢誤停。
-    setInterval(function () {
-      if (!vstate.id && !song.id) return;
-      var s = inst.state || {};
-      if (s.view !== playingView || s.who !== playingWho) { stopVoice(); stopSong(); }
-    }, 500);
+    // Room changes are committed by renderVals. A microtask sees the final
+    // state after a batched render without keeping a playback poll alive.
+    var controlsWho, controlsView, controlsTyping, controlsQueued = false;
+    function queueControls() {
+      if (controlsQueued) return;
+      controlsQueued = true;
+      queueMicrotask(function () {
+        controlsQueued = false;
+        var s = inst.state || {};
+        if ((vstate.id || song.id) && (s.view !== playingView || s.who !== playingWho)) {
+          stopVoice(); stopSong();
+        }
+        syncStop();
+      });
+    }
 
     // ============================================================
     // 停止生成：TA 正在回覆（輸入中）時，聊天室底部浮出「停止」；按下就中斷這次生成，已經說出來的部分會留下
@@ -1021,25 +1033,74 @@
     stopBtn.setAttribute('aria-label', '停止 TA 這次的回覆');
     stopBtn.innerHTML = '<i aria-hidden="true"></i><span>停止回覆</span>';
     root.appendChild(stopBtn);
-    stopBtn.addEventListener('click', function () {
-      stopBtn.disabled = true;
-      inst.__finishReveal?.();   // 正在逐字露出的那一則直接補齊
-      W.api('/api/generation/stop', { body: { conversationId: convOf(inst.state.who)?.id } }).then(function (r) {
-        flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
-      }).catch(function () { flash('停不下來，請再試一次'); }).then(function () { stopBtn.disabled = false; });
-    });
-    setInterval(function () {
+    var stopping = new Set();
+    function activeRoom() {
       var s = inst.state || {};
-      var on = !!(W.live && s.view === 'chat' && (inst.__generating?.(s.who) || (s.typing && s.typing === s.who)));
-      if (stopBtn.hidden === on) stopBtn.hidden = !on;
-      if (!on) return;
+      if (!voiceVisible || !W.live || !W.isCurrentProfile() || s.view !== 'chat') return;
+      return (s.typing === s.who || inst.__generating?.(s.who)) && convOf(s.who)?.id;
+    }
+    stopBtn.addEventListener('click', async function () {
+      var id = activeRoom(), owner = W.draftOwner();
+      if (!id || stopBtn.hidden || stopping.has(id)) return;
+      var here = function () {
+        return voiceVisible && W.isCurrentProfile() && W.draftOwner() === owner &&
+          inst.state.view === 'chat' && convOf(inst.state.who)?.id === id;
+      };
+      stopping.add(id); stopBtn.disabled = true;
+      try {
+        inst.__finishReveal?.();
+        var r = await W.api('/api/generation/stop', { body: { conversationId: id } });
+        if (here()) flash(r && r.stopped ? '已停止，這次回覆到這裡為止' : 'TA 已經回完了');
+      } catch (_) {
+        if (here()) flash('停不下來，請再試一次');
+      } finally { stopping.delete(id); syncStop(); }
+    });
+    var stopFrame = 0, watchStop = null, stopList, stopChips, stopFallback = 0;
+    function queuePosition() {
+      if (!stopFrame && !stopBtn.hidden) stopFrame = requestAnimationFrame(positionStop);
+    }
+    function positionStop() {
+      stopFrame = 0;
+      if (!voiceVisible || stopBtn.hidden) return;
       // 貼著訊息區的下緣：輸入列比較高的排版、表情面板或鍵盤打開時都不會壓到
       var list = root.querySelector('.cr-room .cr-list'), h = root.getBoundingClientRect(), k = (h.height / root.offsetHeight) || 1;
       if (!list) return;
+      if (watchStop && list !== stopList) {
+        if (stopList) watchStop.unobserve(stopList);
+        stopList = list; watchStop.observe(list);
+      }
       var y = list.getBoundingClientRect().bottom, chips = root.querySelector('.cr-room .cr-chips'), c = chips && chips.getBoundingClientRect();
+      if (watchStop && chips !== stopChips) {
+        if (stopChips) watchStop.unobserve(stopChips);
+        stopChips = chips;
+        if (chips) watchStop.observe(chips);
+      }
       if (c && c.height) y = Math.min(y, c.top);   // 訊息區延伸到輸入列後面的排版（照片主題）：以快捷膠囊的上緣為準
       var b = Math.max(8, Math.round((h.bottom - y) / k + 10)) + 'px'; if (stopBtn.style.bottom !== b) stopBtn.style.bottom = b;
-    }, 250);
+    }
+    function syncStop() {
+      var id = activeRoom(), on = !!id;
+      if (stopBtn.disabled !== stopping.has(id)) stopBtn.disabled = stopping.has(id);
+      if (on === stopBtn.hidden) stopBtn.hidden = !on;
+      if (!on) {
+        if (stopFrame) cancelAnimationFrame(stopFrame);
+        if (watchStop) watchStop.disconnect();
+        if (stopFallback) clearInterval(stopFallback);
+        watchStop = stopList = stopChips = null; stopFrame = stopFallback = 0;
+        return;
+      }
+      if (!watchStop && window.ResizeObserver) {
+        watchStop = new ResizeObserver(queuePosition);
+        watchStop.observe(root);
+      }
+      if (!watchStop && !stopFallback) stopFallback = setInterval(queuePosition,250);
+      queuePosition();
+    }
+    // A stream can keep generating after the typing dots disappear.
+    // Observe the generation boundary even when React skips a render.
+    W.on?.(function (ev) {
+      if (ev.type === 'typing' || ev.type === 'refresh') queueControls();
+    });
 
     // 附在聊天外框的提示和置頂列，要跟著聊天退到好感、資料卡下方。
     // （右上角原本的虹幣小籤已拿掉：餘額看快捷中心的虹幣浮球和小錢包，yw-quick.js）
@@ -1060,6 +1121,7 @@
     W.onVisibility(function (on) {
       voiceVisible=on;
       if (!on)trimClips();
+      syncStop();
       syncDetail();
     });
 

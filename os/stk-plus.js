@@ -295,13 +295,20 @@
     function catName(id) { if (!id || id === 'none') return '未分類'; var c = catOf(id); return c ? c.name : '未分類'; }
 
     // 內建表情包也放進角色的表情包庫（照「管理」裡的設定：停用的不放、改過名字的用新名字），角色才會用
-    var syncing = false;
+    var syncing = false, syncT = 0, active = false, needSync = true;
     function syncBuiltin() {
-      if (syncing || typeof inst.stkAll !== 'function') return;
-      var cid = anyChar();
+      syncT = 0;
+      if (syncing || !active || !needSync || !W.isCurrentProfile() || typeof inst.stkAll !== 'function') return;
+      var cid = anyChar(), owner = W.draftOwner(), before = lib;
       if (!cid) return;
+      var valid = function () { return active && W.isCurrentProfile() && owner === W.draftOwner() && anyChar() === cid; };
+      needSync = false;
       syncing = true;
-      load(true).then(function () {
+      // Join an in-flight panel read. A failed load leaves the last
+      // library visible, but that snapshot must never drive a write.
+      var retry = false;
+      load().then(function () {
+        if (!valid() || lib === before || !lib.loaded) { retry = true; return; }
         var want = {}, add = [], del = [], ren = [];
         inst.stkAll().forEach(function (st) { if (!st.x) want[st.id] = st; });
         Object.keys(lib.builtin).forEach(function (sid) {
@@ -318,14 +325,33 @@
         if (add.length) jobs.push(W.api('/api/stickers/import', { body: { characterId: cid, shared: true, text: add.join('\n') } }).catch(function () { return null; }));
         del.forEach(function (id) { jobs.push(W.api('/api/stickers/' + encodeURIComponent(id), { method: 'DELETE' }).catch(function () { return null; })); });
         ren.forEach(function (x) { jobs.push(W.api('/api/stickers/' + encodeURIComponent(x[0]) + '/edit', { method: 'PUT', body: { name: x[1].n, meaning: x[1].t.join('、') } }).catch(function () { return null; })); });
-        return Promise.all(jobs).then(function () { if (jobs.length) return load(true); });
-      }).then(function () { syncing = false; }, function () { syncing = false; });
+        return Promise.all(jobs).then(function () { if (jobs.length && valid()) return load(true); });
+      }).catch(function () { retry = true; }).then(function () {
+        syncing = false;
+        // A user edit during the read gets one new pass. On failure wait
+        // for reconnect or a new visit instead of spinning offline.
+        if (needSync) scheduleSync(1200);
+        else if (retry) needSync = true;
+      });
     }
     // 「管理」裡改了內建表情的設定：晚一點同步一次
-    var origSet = inst.stkSet, syncT = 0;
-    if (typeof origSet === 'function') inst.stkSet = function () { var r = origSet.apply(this, arguments); clearTimeout(syncT); syncT = setTimeout(syncBuiltin, 1500); return r; };
-    function whenLive(fn, n) { if (anyChar()) fn(); else if ((n || 0) < 60) setTimeout(function () { whenLive(fn, (n || 0) + 1); }, 500); }
-    whenLive(function () { load(); setTimeout(syncBuiltin, 1200); });
+    var origSet = inst.stkSet;
+    function scheduleSync(delay) {
+      clearTimeout(syncT); syncT = 0;
+      if (!needSync || syncing || !active || !W.isCurrentProfile() || !anyChar()) return;
+      syncT = setTimeout(syncBuiltin, delay);
+    }
+    if (typeof origSet === 'function') inst.stkSet = function () {
+      var r = origSet.apply(this, arguments);
+      needSync = true; scheduleSync(1500);
+      return r;
+    };
+    // New accounts may get their first character long after the first
+    // thirty seconds. No repeated queries while the account is empty.
+    function resumeSync() { if (!syncT) scheduleSync(1200); }
+    document.addEventListener('wos:chat-roster', resumeSync);
+    window.addEventListener('online', resumeSync);
+    W.onVisibility(function (show) { active = show; scheduleSync(1200); });
 
     // ---------- 傳出去 ----------
     function sendMine(st) {
@@ -652,7 +678,23 @@
       el.innerHTML = html;
       if (html.includes('data-stk-src')) watchThumbs();
       root.appendChild(el);
-      requestAnimationFrame(function () { requestAnimationFrame(function () { el.classList.add('xp-in'); }); });
+      var field = el.matches('.sp-ed,.sp-ask') && el.querySelector('[data-n]');
+      var prior = document.activeElement;
+      // Keyboard navigation or a tap may reach another field while the
+      // sheet is entering. Never move the caret back after that choice.
+      function touched() { field = null; }
+      if (field) {
+        el.addEventListener('pointerdown', touched, true);
+        el.addEventListener('focusin', touched, true);
+      }
+      requestAnimationFrame(function () { requestAnimationFrame(function () {
+        el.removeEventListener('pointerdown', touched, true);
+        el.removeEventListener('focusin', touched, true);
+        if (el.__closing || !el.isConnected) return;
+        el.classList.add('xp-in');
+        if (field && active && prior === document.activeElement && !document.hidden && root.lastElementChild === el)
+          try { field.focus({ preventScroll:true }); } catch (_) { /* optional focus */ }
+      }); });
       return el;
     }
     function close(el, then) {
@@ -848,7 +890,6 @@
           Promise.all(jobs).then(function () { close(el); flash('存好了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有存到'); });
         }
       });
-      setTimeout(function () { try { nIn.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
     }
 
     // ---------- 分類：新增、設定（改名、封面、給誰用、角色用不用、刪除）、排順序、搬表情包 ----------
@@ -885,7 +926,6 @@
       };
       el.addEventListener('click', function (e) { var b = e.target.closest('[data-x]'); if (!b) return; if (b.getAttribute('data-x') === 'close') close(el); else go(); });
       nIn.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); go(); } });
-      setTimeout(function () { try { nIn.focus({ preventScroll: true }); } catch (e) { /* 略過 */ } }, 80);
       return el;
     }
     function newCat(then) {

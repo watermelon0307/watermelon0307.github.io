@@ -828,9 +828,22 @@
     var st = document.createElement('style');
     st.textContent = 'html.wos-lightwall .wos-fit .wgt.sk-glass{--wi:var(--hw-ink)!important;--ws:var(--hw-sub)!important;--wl:var(--hw-line)!important;--wa:var(--hw-acc)!important}';
     document.head.appendChild(st);
-    function sync() { var w = inst.state && inst.state.wall; document.documentElement.classList.toggle('wos-lightwall', !!(w && w.light)); }
+    // Wallpaper changes already render Home. Read the final colour once
+    // after a change, including changes while the desktop was covered.
+    var light, before = inst.renderVals;
+    function sync() {
+      var next = !!inst.state?.wall?.light;
+      if (light === next) return;
+      light = next;
+      document.documentElement.classList.toggle('wos-lightwall', light);
+    }
     sync();
-    setInterval(sync, 700);
+    if (typeof before === 'function') inst.renderVals = function () {
+      var view = before.apply(this, arguments);
+      if (light !== !!inst.state?.wall?.light) queueMicrotask(sync);
+      return view;
+    };
+    W.onVisibility?.(function (show) { if (show) sync(); });
   });
 
   // ============================================================

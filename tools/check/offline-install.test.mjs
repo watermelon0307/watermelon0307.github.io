@@ -244,7 +244,7 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
-    if(callView.includes(path) || path==='os/douyin-together.js' || path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
+    if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       assert.ok(init.signal);
@@ -775,7 +775,7 @@ for(const [label,file] of [
   if(expected)assert.deepEqual(Buffer.from(await actual.get(scope+imagePath).arrayBuffer()),imageBody);
   console.log('✓ carry public image',label);
 }
-for(const path of ['os/pinch-view.js','os/vn.js','os/vn.css','os/douyin-together.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
+for(const path of ['os/stk-plus.js','os/pinch-view.js','os/vn.js','os/vn.css','os/douyin-together.js','yw-discover.js','os/w3d-gpu.js','yw-cohab.js','yw-cohab.css','os/pc-studio.mjs','yw-pcstudio.js'])for(const source of ['unused','pages','shell','identical','private','corrupt']){
   const fault=path==='os/pinch-view.js'?'pinch-changed':'story-changed';
   const t=fixture(source==='corrupt'?fault:'ok',webcrypto);
   const cache=t.stores.get(source==='shell'?t.previous:ordinary);
