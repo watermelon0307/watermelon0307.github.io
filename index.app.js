@@ -18131,6 +18131,20 @@ function ywInitSweep(e) {
   catch (x) { console.warn("[init] 補排",x); }
   return rejected.length;
 }
+// 設定首頁只顯示主動訊息開關及可聯絡的人數，不載入頭像、排程和每日明細。
+// 與完整頁共用角色正規化和關係判斷。ok 不代表現在適合發訊息。
+function ywInitCount(e) {
+  const mode = ywInitMode(e), aiChats = ot(e.db).aiChats === true;
+  let count = 0;
+  if (mode !== "none") {
+    const chatted = mode === "chatted" ? ywChattedSet(e) : null;
+    for (const row of e.db.all("SELECT id,kind,data FROM characters WHERE kind <> 'npc'")) {
+      const ch = Q7(row);
+      if (ywInitOf(e, ch, mode, chatted?.has(JSON.stringify([ch.id]))).ok && ywRelOf(e, ch).proactive) ++count;
+    }
+  }
+  return { mode, count, aiChats };
+}
 function ywInitView(e) {
   const mode=ywInitMode(e), T=e.data.tuning.proactive, u=ot(e.db), now=e.now(), at=now.getTime();
   // 只讀取曾主動聊過的單人會話和排程時間，不對角色列表逐一查詢對話。
@@ -50472,7 +50486,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/characters/:id/wake", c=>ywWakeSettings(A,c)),
   i.post("/api/characters/:id/lock-review", c=>ywReviewBreak(A,c)),
   i.put("/api/characters/:id/wake", async c=>ywWakeSettings(A,c,await c.req.json())),
-  i.get("/api/proactive", (c) => c.json(ywInitView(A))), i.put("/api/proactive", async (c) => {
+  i.get("/api/proactive", (c) => c.json(c.req.query("view") === "count" ? ywInitCount(A) : ywInitView(A))), i.put("/api/proactive", async (c) => {
     // 未知的模式或無效時段不得放寬權限。先檢查整份修改，再一起寫入。
     const E = await c.req.json().catch(()=>null);
     if (!E || typeof E!=="object" || Array.isArray(E) ||
@@ -51254,7 +51268,13 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     } catch {
     }
     return c.json({ levels: L.l, sure: !!L.s, official: !!L.official, rejected: Object.keys(xe) });
-  }), i.get("/api/providers", (c) => c.json(A.llm.providerStatus("group"))), i.post("/api/providers", async (c) => {
+  }), i.get("/api/providers", (c) => {
+    if (c.req.query("view") !== "label") return c.json(A.llm.providerStatus("group"));
+    // 「我的」只顯示預設模型的標籤。沿用選擇次序，不解密金鑰或建立模型客戶端。
+    const providers = [...A.db.getSetting("providers", []), ...A.llm.envConfigs()];
+    const id = A.llm.defaultId(providers), selected = providers.find(p => p.id === id);
+    return c.json({ provider: selected ? { name: selected.name || "AI", model: selected.model || "" } : null });
+  }), i.post("/api/providers", async (c) => {
     const E = await c.req.json();
     if (E.kind !== "anthropic" && E.kind !== "openai") return c.json({ error: "kind 錯誤" }, 400);
     return saveDevice(c,()=>{

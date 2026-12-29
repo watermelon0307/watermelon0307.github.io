@@ -852,19 +852,56 @@ class Component extends DCLogic {
   // 日程總表與相遇紀念卡（os/daybook.js）：第一次打開「待辦與行事曆」才下載；離開這一頁就收掉
   componentDidUpdate() {
     const on = this.state.page === 'todo', at = (k) => document.querySelector('#stpage [data-daybook="' + k + '"]');
-    if (!on) { if (this.daybook) { this.daybook.stop(); this.daybook = null; } return; }
+    if (!on) { this.dbFailed = false; if (this.daybook) { this.daybook.stop(); this.daybook = null; } return; }
     const list = at('list');
     if (!list || (this.daybook && this.daybook.el === list)) return;
     if (this.daybook) { this.daybook.stop(); this.daybook = null; }
-    if (window.WarmthDaybook) { this.daybook = Object.assign(window.WarmthDaybook.mount({ meet: at('meet'), list, inst: this }), { el: list }); return; }
-    if (this.dbLoading) return;
-    this.dbLoading = true;
+    if (typeof window.WarmthDaybook?.mount === 'function') {
+      list.removeAttribute('aria-busy');
+      this.daybook = Object.assign(window.WarmthDaybook.mount({ meet: at('meet'), list, inst: this }), { el: list });
+      return;
+    }
+    // 載入失敗時保留可操作的重試，其他資料更新不能再次觸發下載。
+    const failed = !!this.dbFailed, state = failed ? 'error' : 'loading';
+    if (list.firstElementChild?.dataset.daybookState !== state) {
+      const msg = document.createElement('p');
+      msg.className = 'note'; msg.style.cssText = 'padding:12px 16px;margin:0';
+      msg.dataset.daybookState = state;
+      msg.setAttribute('role', 'status');
+      msg.textContent = failed ? this.tr('days.unavailable', '日程總表載入失敗。') : this.tr('core.loading', '讀取中…');
+      if (failed) {
+        const retry = document.createElement('button');
+        retry.type = 'button'; retry.className = 'gbtn'; retry.textContent = this.tr('core.retry', '重試');
+        retry.onclick = () => {
+          if (this.dead || !this.dbFailed || this.state.page !== 'todo' || !list.isConnected) return;
+          this.dbFailed = false;
+          this.componentDidUpdate();
+        };
+        msg.append(' ', retry);
+      }
+      list.setAttribute('aria-busy', String(!failed));
+      list.replaceChildren(msg);
+    }
+    if (failed || this.dbStop) return;
     const sc = document.createElement('script'); sc.src = 'daybook.js';
-    sc.onload = () => { this.dbLoading = false; if (!this.dead) this.componentDidUpdate(); };
-    sc.onerror = () => { this.dbLoading = false; sc.remove(); const el = at('list'); if (el) el.innerHTML = '<p class="note" style="padding:12px 16px;margin:0">日程總表沒有載入成功。回上一頁再進來會重試。</p>'; };
+    const finish = () => {
+      if (this.dbStop !== stop) return;
+      stop();
+      if (this.dead || this.state.page !== 'todo') return;
+      this.dbFailed = typeof window.WarmthDaybook?.mount !== 'function';
+      this.componentDidUpdate();
+    };
+    const timer = setTimeout(finish, 20000);
+    const stop = this.dbStop = () => {
+      clearTimeout(timer);
+      sc.onload = sc.onerror = null;
+      sc.remove();
+      this.dbStop = null;
+    };
+    sc.onload = sc.onerror = finish;
     document.head.appendChild(sc);
   }
-  componentWillUnmount() { this.dead = true; if (this.daybook) this.daybook.stop(); if (this.agenda) this.agenda.stop(); clearTimeout(this.lifeT); window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => { document.removeEventListener(ev, this._onStore); document.removeEventListener(ev, this._onLife); }); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
+  componentWillUnmount() { this.dead = true; this.dbStop?.(); if (this.daybook) this.daybook.stop(); if (this.agenda) this.agenda.stop(); clearTimeout(this.lifeT); window.removeEventListener('storage', this._onStore); ['wos:shown', 'wos:uncovered'].forEach((ev) => { document.removeEventListener(ev, this._onStore); document.removeEventListener(ev, this._onLife); }); this.timers.forEach(clearTimeout); clearInterval(this.dgI); clearInterval(this.bkI); clearInterval(this.rsI); clearInterval(this.awI); }
   save(patch) {
     const changes = {};
     Object.keys(patch).forEach((k) => { if (Object.hasOwn(this.DEF,k) && k !== 'low' && k !== 'priv') changes[k] = patch[k]; });

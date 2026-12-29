@@ -432,6 +432,7 @@
     'ics.retry': five("讀取中斷，請重試。", "读取中断，请重试。", "読み込めません。再試行してください。", "읽기가 중단되었습니다. 다시 시도하세요.", "Couldn’t read the file. Try again."),
     // 日程總表與相遇紀念卡（os/daybook.js）
     'days.title': five("日程總表", "日程总表", "予定のまとめ", "일정 모아보기", "All dates"),
+    'days.unavailable': five("日程總表載入失敗。", "日程总表加载失败。", "予定のまとめを読み込めません。", "일정 모아보기를 불러올 수 없어요.", "Couldn’t load the calendar."),
     'days.sub': five("接下來的日子都在這裡", "接下来的日子都在这里", "これからの日がここに並びます", "다가오는 날이 모두 여기에 있어요", "What's coming up"),
     'days.add': five("新增", "新增", "追加", "추가", "Add"),
     'days.newDay': five("新增日子", "新增日子", "日を追加", "날짜 추가", "Add a date"),
@@ -864,6 +865,8 @@
     'set.speech':         { 'zh-Hant': '用語風格', 'zh-Hans': '用语风格', ja: '言葉づかい', ko: '말투', en: 'Wording style' },
     'set.speech.sub':     { 'zh-Hant': 'TA 們用哪種說法', 'zh-Hans': 'TA 们用哪种说法', ja: 'どんな言い回しで話すか', ko: '어떤 말투로 말할지', en: 'How they phrase things' },
     'set.ai':             { 'zh-Hant': 'AI 服務', 'zh-Hans': 'AI 服务', ja: 'AI サービス', ko: 'AI 서비스', en: 'AI service' },
+    'set.ai.unset':       five("還沒有設定 AI", "还没有设置 AI", "AI が設定されていません", "AI가 설정되지 않았어요", "No AI service configured"),
+    'set.ai.unavailable': five("暫時無法讀取 AI 設定", "暂时无法读取 AI 设置", "AI 設定を読み込めません", "AI 설정을 불러올 수 없어요", "Couldn’t load AI settings"),
     'set.ai.cur':         { 'zh-Hant': '目前：{n}', 'zh-Hans': '目前：{n}', ja: '現在：{n}', ko: '현재: {n}', en: 'Now: {n}' },
     'set.ai.demo':        { 'zh-Hant': '目前：離線示範', 'zh-Hans': '目前：离线示范', ja: '現在：オフラインのデモ', ko: '현재: 오프라인 데모', en: 'Now: offline demo' },
     'set.mcp':            { 'zh-Hant': '萬物互聯（MCP）', 'zh-Hans': '万物互联（MCP）', ja: '万物互聯（MCP）', ko: '만물 연결 (MCP)', en: 'Connect (MCP)' },

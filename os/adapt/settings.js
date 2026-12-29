@@ -133,7 +133,8 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
       row('notice', T('set.notice', '公告與更新'), T('set.notice.sub', '官方公告、活動與每一次的版本更新內容'), ['#FFE2CC', '#E08A5E'], 'M5 10.5 17 6v12L5 13.5zM5 10.5H3.5v3H5M8 14l1.2 4.5h2.3L10.5 15') +
       row('logout', T('settings.logout', '退出登入'), T('settings.logout.sub', '登出這個帳號，回到登入畫面'), ['#C0C7D6', '#7E8AA6'], 'M15 4.5H6.5v15H15M10 12h9M16 8.5 19.5 12 16 15.5');
     sc.appendChild(pool);
-    function paintIdn() { var el = sc.querySelector('[data-wos="identity"] .rs'); if (el) el.textContent = idnSub(); }
+    function rowText(el, value) { if (el && el.textContent !== value) el.textContent = value; }
+    function paintIdn() { rowText(sc.querySelector('[data-wos="identity"] .rs'), idnSub()); }
     paintIdn();
     try { var Yw = idnApi(); if (Yw && Yw.on) W.bindHost(()=>Yw.on(paintIdn)); } catch (er) { /* 略過 */ }
     window.addEventListener('storage', function (e) { if (e.key === 'yw.idn') paintIdn(); });
@@ -141,7 +142,7 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
       paintIdn();
       for (const [name, sub] of [['vautoplay', vautoSub], ['trans', transSub], ['sticky', stickySub], ['screenlock', lockSub]]) {
         const el = sc.querySelector('[data-wos="'+name+'"] .rs');
-        if (el) el.textContent = sub();
+        if (el) rowText(el, sub());
       }
     }
     document.addEventListener('wos:shown', refreshSettingsRows);
@@ -251,26 +252,47 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
       var origVals = inst.renderVals;
       inst.renderVals = function () {
         var v = origVals.apply(this, arguments);
-        if (aiRow) { v.prov = Object.assign({}, v.prov, { row: aiRow.row }); v.ai = Object.assign({}, v.ai, { voiceTxt: aiRow.voice }); }
+        v.prov = Object.assign({}, v.prov, { row: retired ? '' : (aiRow || T('core.loading', '讀取中…')) });
         return v;
       };
-      var aiVersion = 0;
-      var refreshAi = function () {
-        var version = ++aiVersion;
-        Promise.all([W.api('/api/providers'), W.api('/api/settings/voice').catch(function () { return null; })]).then(function (r) {
-          if (version !== aiVersion) return;
-          var list = (r[0] && r[0].providers) || [], d = null;
-          list.forEach(function (p) { if (p.id === r[0].defaultId) d = p; });
-          var vo = r[1], cloned = vo && ((vo.elevenlabsKey && vo.elevenlabsKey !== '') || (vo.fishKey && vo.fishKey !== '') || (vo.env && (vo.env.elevenlabs || vo.env.fish)));
-          aiRow = { row: d ? (d.name || 'AI') + ' · ' + (d.model || '') : '還沒有設定 AI', voice: cloned ? '：可克隆' : '：瀏覽器內建' };
+      var aiVersion = 0, aiVisible = false, retired = false;
+      function refreshAi() {
+        if (!aiVisible || retired) return;
+        const version = ++aiVersion;
+        const current = () => version === aiVersion && aiVisible && !retired && (!W.isCurrentProfile || W.isCurrentProfile());
+        // 同一輪變更只查最後一次，舊的讀取也不能蓋過剛切換的設定。
+        Promise.resolve().then(() => current() && W.api('/api/providers?view=label')).then((data) => {
+          if (!current()) return;
+          if (!data || (data.provider === undefined && !Array.isArray(data.providers))) throw Error();
+          // 舊版服務忽略 view，仍可讀取原本的清單。
+          const d = Array.isArray(data.providers) ? data.providers.find(p => p.id === data.defaultId) : data.provider;
+          const row = d ? (d.name || 'AI') + ' · ' + (d.model || '') : T('set.ai.unset', '還沒有設定 AI');
+          if (aiRow === row) return;
+          aiRow = row;
           inst.setState({});
-        }).catch(function () {});
-      };
-      refreshAi();
-      window.addEventListener('pageshow', refreshAi);
-      document.addEventListener('wos:shown', refreshAi);
+        }).catch(function () {
+          if (!current() || aiRow) return;
+          aiRow = T('set.ai.unavailable', '暫時無法讀取 AI 設定');
+          inst.setState({});
+        });
+      }
+      function showAi(show) {
+        aiVisible = show;
+        if (show) refreshAi();
+        else ++aiVersion;
+      }
+      if (W.onOwnerChange) W.onOwnerChange(() => {
+        retired = true; aiRow = null; ++aiVersion;
+        inst.setState({});
+      });
+      if (W.onVisibility) W.onVisibility(showAi);
+      else {
+        showAi(!document.hidden);
+        document.addEventListener('wos:shown', () => showAi(!document.hidden));
+        document.addEventListener('wos:hidden', () => showAi(false));
+        document.addEventListener('visibilitychange', () => showAi(!document.hidden));
+      }
       window.addEventListener('storage', function (e) { if (e.key === 'warmth.ai.rev') refreshAi(); });
-      document.addEventListener('visibilitychange', function () { if (!document.hidden) refreshAi(); });
     }
 
     // 備份、還原、清除：原型是假的進度條，這裡改成真的資料

@@ -109,7 +109,18 @@ await withAngel(async page=>{
   console.log('✓ Hidden changes, deferred refresh and legacy opt-out');
   const lifecycle=await f.evaluate(async()=>{
     const app=WOS.instance(), original={}, count={on:0,onVisibility:0}, peak={on:0,onVisibility:0};
-    const settled=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    // A frame callback can run twice before the React commit, especially on
+    // busy WebKit. Require a real mounted panel and a real teardown every time.
+    const settled=async(open)=>{
+      const until=performance.now()+9000;
+      while (performance.now()<until) {
+        const panel=document.querySelector('#stpage [data-daybook="list"]');
+        if(open ? panel && app.daybook?.el===panel && count.on===1 && count.onVisibility===1
+                : !panel && !app.daybook && count.on===0 && count.onVisibility===0) return;
+        await new Promise(r=>requestAnimationFrame(r));
+      }
+      throw Error('Daybook did not '+(open?'mount':'unmount')+' '+JSON.stringify(count));
+    };
     // 計算真實事件匯流排及可見性監聽的建立和解除，不攔截實際訂閱。
     for(const key of Object.keys(count)){
       original[key]=WOS[key];
@@ -124,10 +135,10 @@ await withAngel(async page=>{
     try {
       for(let i=0;i<8;i++){
         app.push('todo');
-        await settled();
-        if(app.daybook)opened++;
+        await settled(true);
+        opened++;
         WOS.handleBack();
-        await settled();
+        await settled(false);
       }
     } finally { Object.assign(WOS,original); }
     return {opened,count,peak};

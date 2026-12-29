@@ -154,9 +154,9 @@
       const row = add(line('initpolicy', 'M12 4.5a5.5 5.5 0 0 0-5.5 5.5v3.2L5 16h14l-1.5-2.8V10A5.5 5.5 0 0 0 12 4.5zM10 19a2 2 0 0 0 4 0', t('me.r.init'), t('me.r.init.s'), (b) => W.go('Proactive.html', b), { keys: '主動 主動訊息 誰可以主動找你 省額度 用量 API 禁止 角色主動 打電話 動態 在線 隱身 proactive' }));
       row.load = () => {
         if (!W.live) return;
-        window.YWPreferences.proactive().then((r) => {
+        window.YWPreferences.proactive(null, 'count').then((r) => {
           if (r.stale || !r.data) return;
-          const d = r.data, n = (d.chars || []).filter((c) => c.ok).length;
+          const d = r.data, n = Number.isInteger(d.count) ? d.count : (d.chars || []).filter((c) => c.ok).length;
           say(row, t('me.r.init.now', { m: t('me.r.init.' + (/^(chatted|none)$/.test(d.mode) ? d.mode : 'all')), n }));
           hub.online(d.mode || 'all');
           const I = W.instance();   // 「私下聊天」存在這一頁的 localStorage，跟真正的開關對齊
@@ -321,10 +321,12 @@
       const c = now();
       sc.classList.toggle('sh-mode-hub', !c); sc.classList.toggle('sh-mode-f', !!c);
       for (const x of cards) x.el.classList.toggle('sh-on', x.cat === c && (!!x.own || !!x.el.querySelector(':scope > .row')));
-      bar.querySelector('b').textContent = c ? H.name(c) : '';
+      const title = bar.querySelector('b'), label = c ? H.name(c) : '';
+      if (title.textContent !== label) title.textContent = label;
       if (hub) hub.select(wide ? c : '');
       const cover = !!c && !wide;
-      root.querySelector('#sthub').inert = cover;
+      const area = root.querySelector('#sthub');
+      if (area.inert !== cover) area.inert = cover;
     }
     function open(k, part, keep) {
       if (!LAYOUT[k]) return;

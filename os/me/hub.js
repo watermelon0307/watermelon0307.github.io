@@ -79,7 +79,10 @@
         im.onerror = () => { if (im.parentNode === el) face(el, { ...who, img: '' }); };
         im.src = who.img;
       }
-    } else el.textContent = Array.from(who.mark || who.name || '')[0] || '';
+    } else {
+      const mark = Array.from(who.mark || who.name || '')[0] || '';
+      if (el.firstElementChild || el.textContent !== mark) el.textContent = mark;
+    }
   }
 
   // ---------- 動態與訪客：朋友圈存在這台的那一份 ----------
@@ -221,7 +224,8 @@
       if (retired) return;
       const me = identity(), c = coins(), p = plan(), acc = label, nick = acc && acc.name !== '我' ? acc.name : me.name, B = window.WarmthBadge, sku = B && B.shown();
       face(av, Object.assign({}, me, { img: photo || me.img, name: nick }));
-      av.setAttribute('aria-label', T('me.p.avatar'));
+      const avatarLabel = T('me.p.avatar');
+      if (av.getAttribute('aria-label') !== avatarLabel) av.setAttribute('aria-label', avatarLabel);
       put($('.me-name b'), nick);
       const mark = $('.me-name i'); if (mark.dataset.sku !== (sku || '')) { mark.dataset.sku = sku || ''; mark.innerHTML = sku ? B.svg(sku, 22) : ''; }
       put($('.me-id small'), acc ? acc.handle : me.handle ? '@' + me.handle : '');
@@ -231,8 +235,9 @@
       face($('.me-idn-b .me-face'), me);
       put($('.me-idn-b b'), me.name);
       put($('.me-idn-b small span'), me.role + (mode ? T('me.sep') + T(mode === 'none' ? 'me.off' : 'me.on') : ''));
-      $('.me-idn-b small i').hidden = !mode;
-      $('.me-idn-b small i').className = mode && mode !== 'none' ? 'on' : '';
+      const dot = $('.me-idn-b small i'), status = mode && mode !== 'none' ? 'on' : '';
+      if (dot.hidden !== !mode) dot.hidden = !mode;
+      if (dot.className !== status) dot.className = status;
     }
     // 名字、帳號名稱、頭像、好友數要問後端；換身份或中途又問一次時，舊的回覆不算
     function load() {
@@ -349,8 +354,13 @@
       input, body, load, paint, reset, activity: () => activity,
       space: (v) => { if (!retired && v && v.space && v.account) { space = v; label = v.account; paint(); } return space; },
       online: (v) => { mode = v || ''; paint(); },
-      foot: (v) => { $('.me-foot').textContent = v; },
-      select: (k) => { hub.querySelectorAll('.sh-cat').forEach((c) => c.setAttribute('aria-current', String(c.dataset.cat === k))); }
+      foot: (v) => put($('.me-foot'), v),
+      select: (k) => {
+        hub.querySelectorAll('.sh-cat').forEach((c) => {
+          const current = String(c.dataset.cat === k);
+          if (c.getAttribute('aria-current') !== current) c.setAttribute('aria-current', current);
+        });
+      }
     };
   }
   window.WarmthMe = { CATS, T, esc, icon, CHEV, line, say, knob, name, json, host, identity, face, feed, official, plan, balance, coins, build };

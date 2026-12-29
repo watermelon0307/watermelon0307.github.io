@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1906-recore" />
+    <meta name="yw-build" content="2026-12-29-v1907-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -840,7 +840,7 @@
   let version = 0, pending;
   const current = () => (root===window || sameProfile(root)) && (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
   function owner() { return root.WOS.draftOwner(); }
-  async function proactive(body) {
+  async function proactive(body, view) {
     if (!current()) return {stale:true};
     const account = owner();
     if (pending) {
@@ -850,7 +850,8 @@
     }
     const turn = ++version;
     const stale = () => !current() || account !== owner() || turn !== version;
-    const request = root.WOS.api('/api/proactive', body ? {method:'PUT',body} : {});
+    const path = !body && view === 'count' ? '/api/proactive?view=count' : '/api/proactive';
+    const request = root.WOS.api(path, body ? {method:'PUT',body} : {});
     if (body) pending = request;
     try {
       const data = await request;

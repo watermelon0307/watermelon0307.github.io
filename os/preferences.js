@@ -141,7 +141,7 @@
   let version = 0, pending;
   const current = () => (root===window || sameProfile(root)) && (root.WOS.isCurrentProfile?.() ?? root.YWIdn?.isCurrent?.()) !== false;
   function owner() { return root.WOS.draftOwner(); }
-  async function proactive(body) {
+  async function proactive(body, view) {
     if (!current()) return {stale:true};
     const account = owner();
     if (pending) {
@@ -151,7 +151,8 @@
     }
     const turn = ++version;
     const stale = () => !current() || account !== owner() || turn !== version;
-    const request = root.WOS.api('/api/proactive', body ? {method:'PUT',body} : {});
+    const path = !body && view === 'count' ? '/api/proactive?view=count' : '/api/proactive';
+    const request = root.WOS.api(path, body ? {method:'PUT',body} : {});
     if (body) pending = request;
     try {
       const data = await request;
