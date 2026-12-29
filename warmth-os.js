@@ -1257,7 +1257,7 @@
       try { animation.finish(); } catch { animation.cancel(); }
     }
   }
-  function frames(el, kf, dur, easing, final, start) {
+  function frames(el, kf, dur, easing, final, start, resuming = false) {
     for (const k in final || {}) el.style[k] = final[k];
     if (reduced() || !el.animate) return Promise.resolve();
     try {
@@ -1266,10 +1266,14 @@
       // For an already rendered window, begin fading on this document's
       // timeline without waiting for the first compositor acknowledgement.
       if (Number.isFinite(start) && document.timeline?.currentTime != null && a.timeline === document.timeline) {
-        // Loading a cached app can consume the first frame. Count that work
-        // in the fade without skipping the opening when a device is busy.
-        const now=performance.now(), phase=duration * .18;
-        try { a.startTime=Math.max(start,now-phase); } catch { /* keep the default pending start */ }
+        // At 60/120 Hz the animation clock can still refer to the previous
+        // frame after a busy tap. A cached app is already interactive. Align
+        // its first sample with that frame, leaving most of the fade intact.
+        const now=performance.now(), clock=document.timeline.currentTime;
+        const begin=resuming
+          ? clock-Math.min(duration*.32,Math.max(0,now-start,now-clock))
+          : Math.max(start,now-duration*.18);
+        try { a.startTime=begin; } catch { /* keep the default pending start */ }
       }
       if (busy) transitions.add(a);
       const release = () => { transitions.delete(a); };
@@ -3198,13 +3202,14 @@
     if (target) resetWin(target);
     showWin(target || w);
     const automatic = autoTransition();
+    const resuming = automatic && !target && start != null && w.ready;
     let dur = fadeDuration;
     if (automatic && target) dur = 85;
-    else if (automatic && start != null && w.ready) dur = resumeDuration;
+    else if (resuming) dur = resumeDuration;
     const fx = accent ? slashFx("", 1, dur, true) : null;
     try {
       await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-        dur, !target && automatic ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now());
+        dur, !target && automatic ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now(),resuming);
     } finally { fx?.remove(); }
   }
 
@@ -3305,7 +3310,7 @@
       w.el.classList.add("wos-entering");
       markTop(); relabel();
       if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,automatic ? resumeEase : "ease-out",{},
-        cached ? start : automatic ? performance.now() : undefined);
+        cached ? start : automatic ? performance.now() : undefined,!!cached && automatic);
     } finally {
       pendingTab = null;
       accent?.remove();

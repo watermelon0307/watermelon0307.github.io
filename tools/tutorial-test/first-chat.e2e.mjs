@@ -671,8 +671,73 @@ async function recovery(){
     console.log('PASS unreadable checkpoints protected, in-memory sends resaved after quota recovery')
   }finally{await ctx.close()}
 }
+async function revealEdges(){
+  const {p,ctx,requests,errors}=await boot(820,1180,'ja')
+  try{
+    const ui=intro.locales.ja
+    await p.waitForFunction(()=>WarmthOS.homeReady&&__yuwenLocal.ok)
+    const before=await protectedState(p),f=await launch(p,true)
+    await at(f,ui,0)
+    await ctx.setOffline(true)
+    const n=requests.length
+    for(const [i,when] of ['typing','writing','automatic','late'].entries()){
+      await at(f,ui,i)
+      const seen=await f.evaluate(({when,reply})=>new Promise((resolve,reject)=>{
+        // Watch real renders inside the document. An external automation
+        // client can lose its target if the fixed reply ends mid-click.
+        let active,typing=false,stream=false,clicks=0,stable=true,old,fw=0
+        const stop=setTimeout(()=>{observer.disconnect();reject(Error('reveal '+when))},9000)
+        function check(){
+          const current=document.querySelector('.fc-reveal')
+          const writing=document.querySelector('.cr-their .xp-bub[aria-hidden="true"] .xs-orig')
+          if(current){
+            if(active && active!==current)stable=false
+            active=current
+            typing ||= !!document.querySelector('.cr-typing')
+            stream ||= !!writing?.textContent
+            if(when==='late'&&!old){
+              old=current
+              current.focus({preventScroll:true})
+            }
+            if(!clicks && (when==='typing'&&typing || when==='writing'&&stream)){
+              const r=current.getBoundingClientRect()
+              if(!current.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))return
+              clicks++
+              current.click()
+              current.click()
+            }
+            return
+          }
+          if(!active)return
+          const text=Array.from(document.querySelectorAll('.cr-their .xs-orig')).at(-1)?.textContent
+          if(text!==reply){fw++;return}
+          observer.disconnect()
+          clearTimeout(stop)
+          if(old)old.click()
+          resolve({typing,stream,stable,clicks,fw,returned:!old||document.activeElement?.matches('.cr-send')})
+        }
+        const observer=new MutationObserver(check)
+        observer.observe(document.body,{subtree:true,childList:true,characterData:true})
+        document.querySelector('.cr-send').click()
+      }),{when,reply:ui.lines[i][1]})
+      console.log('reveal',when,JSON.stringify(seen))
+      assert.ok(seen.typing&&seen.stable&&seen.fw===0,when)
+      if(when!=='typing')assert.ok(seen.stream,when)
+      assert.equal(seen.clicks,i<2?1:0)
+      assert.equal(seen.returned,true)
+      await f.waitForTimeout(305)
+      await at(f,ui,i+1)
+      const cursor=await checkpoint(p)
+      assert.ok(cursor.done===i+1 && !cursor.pending)
+    }
+    assert.equal(requests.length,n)
+    assert.deepEqual(await protectedState(p),before)
+    assert.deepEqual(errors,[])
+  }finally{await ctx.close()}
+}
 try{
   const mode=process.env.FIRST_MODE
+  if(mode==='reveal')await revealEdges()
   if(!mode||mode==='update')await upgrades()
   if(!mode||mode==='recovery')await recovery()
   if(!mode||mode==='overlap'||mode==='peers')await overlap()
