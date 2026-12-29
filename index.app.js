@@ -2721,6 +2721,109 @@ const ywSpeechCache=(()=>{
   function clear() { cool(); names.clear(); }
   return {names,generated,read,save,forget,clear,cool};
 })();
+// The browser can terminate its storage process while a chat is open.
+// A connection is not permission to overwrite a newer or cleared save.
+// Verify the last acknowledged SQL, device settings and secret keys in
+// one read-only transaction. Never recover by copying a guessed snapshot.
+let ywDisconnected=null, ywRecoveryAt=-Infinity;
+function ywObserveFiles(db) {
+  const owner=ywSessionOwner();
+  db.addEventListener("close",()=>{
+    if (db!==JE || gF || !ywLoadOk || ywGaveUp || ywRestoreTransaction) return;
+    const lost=ywDisconnected={db,owner,epoch:ywFileEpoch};
+    if (!ywCanReconnect(lost)) return;
+    const now=performance.now();
+    if (now-ywRecoveryAt<30000) { ywWriteWarning(); return; }
+    ywRecoveryAt=now;
+    setTimeout(async()=>{
+      if (!ywCanReconnect(lost)) return;
+      try { await ywReconnect(lost); }
+      catch { if (ywCanReconnect(lost)) ywWriteWarning(); }
+    },120);
+  },{once:true});
+}
+function ywCanReconnect(lost) {
+  return !lost.stale && lost===ywDisconnected && lost.db===JE && lost.epoch===ywFileEpoch &&
+    !gF && !ywRestoreTransaction && ywLoadOk && !ywGaveUp && !!lost.owner &&
+    ywBootOwnerMatches(lost.owner) && globalThis.ywLock?.writable?.()!==false;
+}
+function ywCheckReceipt(db) {
+  const files=new Map();
+  for (const [path,bytes] of zs)
+    if (path.startsWith("sqlite:") || ywSecretFile(path)) files.set(path,bytes);
+  for (const handle of DD) {
+    if (!handle.key) continue;
+    // zs may already hold uncommitted changes. Compare against the last
+    // successful write (or the exact bytes that were read on startup).
+    if (!handle.confirmedBytes) throw Error("本機存檔尚未確認");
+    files.set(handle.key,handle.confirmedBytes);
+  }
+  if (![...files.keys()].some(key=>key.startsWith("sqlite:")) || ywPendingSecret)
+    throw Error("沒有可比對的本機存檔");
+  const devices=new Map(ywDeviceRecords);
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(XI,"readonly"), store=tx.objectStore(XI);
+    const different=()=>{ try { tx.abort(); } catch {} reject(Error("重新連線時存檔已更動")); };
+    tx.onabort=()=>reject(Error("無法核對本機存檔"));
+    tx.oncomplete=()=>files.size || devices.size ? reject(Error("原本的存檔已移除")) : resolve();
+    // Inspect only names for unrelated files, in bounded batches.
+    function page(range) {
+      const keys=store.getAllKeys(range,256);
+      keys.onsuccess=()=>{
+        try {
+          for (const key of keys.result) {
+            const device=Array.isArray(key) && key[0]==="yw:device-settings";
+            if (!device && !(typeof key==="string" && (key.startsWith("sqlite:") || ywSecretFile(key)))) continue;
+            const records=device ? devices : files, id=device ? key[1] : key;
+            if (!records.has(id)) return different();
+            const expected=records.get(id);
+            const req=store.get(key);
+            req.onsuccess=()=>{
+              try {
+                if (device) {
+                  if (JSON.stringify(expected)!==JSON.stringify(req.result)) return different();
+                } else {
+                  const bytes=req.result instanceof Uint8Array ? req.result : new Uint8Array(req.result);
+                  if (bytes.length!==expected.length) return different();
+                  for (let i=0;i<bytes.length;i++) if (bytes[i]!==expected[i]) return different();
+                }
+                records.delete(id);
+              } catch { different(); }
+            };
+          }
+          if (keys.result.length===256) page(IDBKeyRange.lowerBound(keys.result[255],true));
+        } catch { different(); }
+      };
+    }
+    page();
+  });
+}
+function ywReconnect(lost) {
+  if (lost.retry) return lost.retry;
+  let active=true;
+  function check() {
+    if (!active || !ywCanReconnect(lost) || ywSaving.size) throw Error("請重新核對本機存檔");
+  }
+  async function open() {
+    check();
+    const db=await MIA(lost.db.name);
+    try {
+      check();
+      await ywCheckReceipt(db);
+      check();
+      ywObserveFiles(db);
+      JE=db;
+      ywDisconnected=null;
+    } catch (error) { db.close(); throw error; }
+  }
+  lost.retry=qoA(open(),10000).then(async()=>{
+    for (const handle of [...DD]) if (handle.changed && !handle.inTx && DD.has(handle))
+      await handle.flush();
+    if (!ywDisconnected && ![...DD].some(handle=>handle.saveFailed))
+      document.getElementById("yw-write-failure")?.remove();
+  }).finally(()=>{ active=false; lost.retry=null; });
+  return lost.retry;
+}
 function ywReadRange(range,speech,data) {
   return new Promise((resolve, reject) => {
     const tx = data.db.transaction(XI, "readonly"), store = tx.objectStore(XI);
@@ -2858,6 +2961,7 @@ async function LIA(assertOwner) {
       if (required?.some(key=>!data.files.has(key)) || requiredDevices?.some(key=>!data.devices.has(key)))
         throw Error("重新連線後找不到原存檔");
       adopt();
+      ywObserveFiles(db);
       ywLoadOk=true;
       return;
     } catch (error) {
@@ -3364,6 +3468,7 @@ class FIA {
     if (!_y) throw new Error("sql.js 尚未載入");
     this.key = A === ":memory:" ? "" : `sqlite:${A}`;
     const t = this.key ? zs.get(this.key) : void 0;
+    this.confirmedBytes=t;
     if(prepared&&(prepared.key!==this.key||prepared.bytes!==t))
       throw Error("Save changed during startup");
     this.db=prepared?.db??(t?new _y.Database(t):new _y.Database());
@@ -3617,7 +3722,7 @@ class FIA {
       if (replacing) this.submitSnapshot?.(true);   // 舊的那份看到有更新的了，就不寫
       writing=this.pendingSave=this.writeSnapshot(bytes,automatic,deviceOnly).then(ok => {
         if (ok === false) throw new Error("本機存檔未完成");
-        if (ok && this.pendingSave===writing) this.savedBytes=bytes;
+        if (ok && this.pendingSave===writing) this.confirmedBytes=this.savedBytes=bytes;
       });
       await writing;
       globalThis.WarmthFluid?.note("save",performance.now()-started);
@@ -53680,6 +53785,8 @@ function ywDropListRead() {
   ywListsJob=null;
   job?.ctrl.abort();
 }
+for (const event of ["yw:owner-leaving","yw:writer-paused","yowen:logout","yw:guest-changed"])
+  document.addEventListener(event,()=>{ if (ywDisconnected) ywDisconnected.stale=true; });
 function ywEndListReads() {
   ++ywBootSerial;
   ywDropListRead();
@@ -57404,6 +57511,7 @@ function ywWriteWarning() {
     const buttons = notice.querySelectorAll("[data-i]");
     buttons.forEach(button => button.disabled = true);
     try {
+      if (action===bD && ywDisconnected) await ywReconnect(ywDisconnected);
       await action();
       if (action === bD && [...DD].some(db => db.saveFailed)) throw new Error("請稍後再試");
     } catch {
@@ -57597,7 +57705,7 @@ function ywMergeAccess() {
 }
 function uKA() {
   window.__yuwenLocal = { events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
-    return ywLoadOk;
+    return ywLoadOk && !ywDisconnected;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
 function ywBootOwnerMatches(owner) {
