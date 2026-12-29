@@ -69,17 +69,38 @@ try {
   await s.fill('.ls textarea', code); await sleep(500); await s.click('.ls .p'); await sleep(1000); assert.equal(await s.evaluate(() => localStorage.getItem('warmth.theme')), 'strawberry-letter'); ok('美化碼：少字擋下來，貼好先預覽再換');
 
   await s.evaluate(() => WOS.instance().go('color')); await s.waitForSelector('#sdsf-h'); await sleep(500);
-  await s.evaluate(() => WOS.instance().surfSet({ op: 60, blur: 8 })); await sleep(300); await s.fill('input[maxlength="9"]', '#E0574F'); await sleep(200); await s.click('[aria-label="強調色用到全部畫面"]'); await sleep(400);
+  const applied = (view, blur, accent = null) => view.waitForFunction(([blur, accent]) => {
+    const c = getComputedStyle(document.documentElement);
+    return /8px/.test(c.getPropertyValue('--wk-glass-blur')) === blur &&
+      (!accent || c.getPropertyValue('--wk-btn').trim() === accent);
+  }, [blur, accent], { polling: 40, timeout: 3000 });
+  await s.evaluate(() => WOS.instance().surfSet({ op: 60, blur: 8 })); await sleep(300); await s.fill('input[maxlength="9"]', '#E0574F'); await sleep(200); await s.click('[aria-label="強調色用到全部畫面"]');
+  await Promise.all([applied(r.page, true), applied(m, true, '#E0574F')]);
   const vars = (f) => f.evaluate(() => { const c = getComputedStyle(document.documentElement); return ['--wk-glass-blur', '--wk-btn', '--wk-surface', '--wk-blur'].map((k) => c.getPropertyValue(k).trim()); });
   const shell = await vars(r.page), inPage = await vars(m); assert.match(shell[0], /8px/); assert.match(inPage[0], /8px/); assert.equal(inPage[1], '#E0574F'); assert.match(inPage[2], /60%|0?\.6/);
-  await r.page.evaluate(() => { localStorage.setItem('yw_fx', 'lite'); document.documentElement.classList.add('wk-lite'); dispatchEvent(new StorageEvent('storage', { key: 'yw_fx', newValue: 'lite' })); }); await sleep(200);
+  await r.page.evaluate(() => { localStorage.setItem('yw_fx', 'lite'); document.documentElement.classList.add('wk-lite'); dispatchEvent(new StorageEvent('storage', { key: 'yw_fx', newValue: 'lite' })); }); await applied(r.page, false);
   assert.ok(!/8px/.test((await vars(r.page))[0]), '簡化特效維持實色');
   await r.page.evaluate(() => { localStorage.removeItem('yw_fx'); document.documentElement.classList.remove('wk-lite'); dispatchEvent(new StorageEvent('storage', { key: 'yw_fx' })); });
-  await s.evaluate(() => WOS.instance().surfSet({ op: null, blur: null, acc: null })); await sleep(400); assert.ok(!/8px/.test((await vars(m))[0])); ok('面板與強調色：外殼與各頁一起換，簡化特效維持實色，可以回到原本');
+  await Promise.all([applied(r.page, true), applied(m, true)]);
+  await s.evaluate(() => WOS.instance().surfSet({ op: null, blur: null, acc: null })); await applied(m, false); assert.ok(!/8px/.test((await vars(m))[0])); ok('面板與強調色：外殼與各頁一起換，簡化特效維持實色，可以回到原本');
 
   /* ---- 跟著明暗換的句子 ---- */
-  const h = await r.frame('Home.dc.html'), mood = () => h.evaluate(() => document.querySelector('.hmood')?.textContent);
-  await s.evaluate(() => WOS.instance().pickTone('mist')); await sleep(500); const day = await mood(); await s.evaluate(() => WOS.instance().pickTone('night')); await sleep(500); const night = await mood();
+  const h = await r.frame('Home.dc.html');
+  async function greeting(tone) {
+    await s.evaluate(t => WOS.instance().pickTone(t), tone);
+    // The home frame is covered while Studio is open. Wait for both the
+    // cross-window storage event and the actual greeting, not an arbitrary
+    // delay or the paused animation clock of the underlying frame.
+    await h.waitForFunction(t => {
+      const root = document.documentElement;
+      const line = document.querySelector('.hmood')?.textContent;
+      return root.getAttribute('data-wos-tone') === t &&
+        root.classList.contains('wk-night') === (t === 'night') &&
+        !!line && line === window.WarmthTone?.greet(new Date(WOS.instance().state.now));
+    }, tone, { polling: 40, timeout: 3000 });
+    return h.locator('.hmood').textContent();
+  }
+  const day = await greeting('mist'), night = await greeting('night');
   assert.ok(day && night && day !== night); ok('明暗一換，主畫面那句跟著換：' + day + ' → ' + night);
 
   /* ---- 改回跟大家一樣、刪角色 ---- */

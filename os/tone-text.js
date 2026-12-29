@@ -66,7 +66,13 @@
     if (root.WarmthI18n && root.WarmthI18n.extend) root.WarmthI18n.extend(dict());
 
     if (typeof document === 'undefined' || !document.addEventListener) return;
-    function repaint() { var W = root.WOS, i = null; try { i = W && W.instance && W.instance(); if (i && i.setState) i.setState({}); } catch (e) { /* 頁面還沒好：下次重畫就會換 */ } }
+    function repaint(event) {
+      try {
+        var view = root.WOS?.instance?.();
+        if (event?.type === 'wos:night' && view?.syncToneText?.()) return;
+        view?.setState?.({});
+      } catch (e) { /* 頁面還沒好：下次重畫就會換 */ }
+    }
     document.addEventListener('wos:night', repaint);
     document.addEventListener('warmth:lang', repaint);
     if (!root.WarmthI18n) root.addEventListener('storage', function (e) { if (!root.WarmthI18n && e.key === 'warmth.lang') repaint(); });

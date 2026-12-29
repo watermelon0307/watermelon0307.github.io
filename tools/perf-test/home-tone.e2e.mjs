@@ -56,6 +56,28 @@ try{
     await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
     const main=await frame('Main.dc.html');
     await main.waitForFunction(()=>!!window.WarmthI18n);
+    // Even while the room covers the desktop, the first uncovered frame
+    // must already have the matching line. Do not wake the whole home view.
+    await home.waitForFunction(()=>!!document.querySelector('.hmood')?.textContent, null, {polling:50});
+    await home.evaluate(()=>{
+      const cls=document.documentElement.classList, initial=cls.contains('wk-night');
+      const line=document.querySelector('.hmood'), leaf=(line.querySelector('.sc-interp') || line).firstChild;
+      const view=WOS.instance(), update=view.setState;
+      let redraws=0;
+      try {
+        view.setState=()=>{++redraws;};
+        for(const dark of [!initial,initial,!initial,initial]){
+          cls.toggle('wk-night',dark);
+          document.dispatchEvent(new CustomEvent('wos:night',{detail:{night:dark}}));
+          if(!line.contains(leaf) || line.textContent!==WarmthTone.greet(new Date(view.state.now)))
+            throw Error('stale greeting');
+        }
+        if(redraws)throw Error('theme re-rendered the whole desktop');
+      } finally {
+        cls.toggle('wk-night',initial);
+        view.setState=update;
+      }
+    });
     const mainCopy=await main.evaluate(()=>{
       const key='mood.chat.day';
       return [WarmthI18n.t(key),WarmthTone.dict()[key][WarmthI18n.lang()]];

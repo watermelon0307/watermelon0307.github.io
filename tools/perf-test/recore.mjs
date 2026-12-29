@@ -15,6 +15,12 @@ import {createServer} from 'node:http'
 import {resolve,sep,extname} from 'node:path'
 import {gzipSync} from 'node:zlib'
 const {chromium,webkit}=await import(process.env.PLAYWRIGHT_MODULE||'playwright')
+// RECORE_HINT_CHECK exercises real request headers in Chromium. A fixed
+// fast profile makes this opt-in check independent of runner CPU count.
+const hintCheck=process.env.RECORE_HINT_CHECK||''
+const profiles={fast:{mode:'fast'},eco:{mode:'eco'},disabled:{mode:'fast',preload:false},
+  data:{mode:'fast',saveData:true},low:{mode:'fast',lowMemory:true},uncached:{mode:'fast'}}
+if(hintCheck)assert.ok(Object.hasOwn(profiles,hintCheck))
 const guest=process.env.RECORE_GUEST==='1'
 const intro=guest||process.env.RECORE_INTRO==='1'
 const useWebKit=process.env.CHECK_WEBKIT==='1'
@@ -42,7 +48,7 @@ async function serve(folder) {
     const gzip=type!=='application/octet-stream'&&raw.byteLength>700&&!/image\/(?:webp|png|jpeg|gif)|font/.test(type)
     const bytes=gzip?gzipSync(raw,{level:6}):raw
     return {bytes,decoded:raw.byteLength,headers:{
-      'content-type':type,'content-length':bytes.length,'cache-control':'public, max-age=600',
+      'content-type':type,'content-length':bytes.length,'cache-control':hintCheck==='uncached'?'no-store':'public, max-age=600',
       'content-security-policy':policy,...(gzip?{'content-encoding':'gzip'}:{})
     }}
   }
@@ -63,7 +69,7 @@ async function serve(folder) {
       const {bytes,headers}=await fetchFile(path.endsWith('/')?path+'index.html':path)
       res.writeHead(200,headers)
       if(req.method==='HEAD')return res.end()
-      if(!intro||guest)hits.push([path,bytes.length])
+      if(!intro||guest)hits.push([path,bytes.length,/prefetch/i.test(req.headers['sec-purpose']||req.headers.purpose||'')])
       if(intro){
         totals.requests++
         totals.bodyBytes+=bytes.length
@@ -149,6 +155,9 @@ async function sample(browser,site,warmup) {
     document.addEventListener('DOMContentLoaded',()=>stamp('dom'),{once:true})
     performance.setResourceTimingBufferSize?.(1600)
   })
+  if(hintCheck)await ctx.addInitScript(profile=>{
+    if(window===top)localStorage.setItem('warmth.fluid.v1',JSON.stringify(profile))
+  },profiles[hintCheck])
   const rows=[]
   try {
     for(const kind of warmup?['priming']:['cold','repeat']){
@@ -210,7 +219,23 @@ async function sample(browser,site,warmup) {
       // GET response bodies only. Do not save URLs, query strings or account data.
       row.bytes=hits.reduce((n,[,l])=>n+l,0)
       row.downloads=hits.length
+      row.hints=hits.filter(([,,hint])=>hint).length
+      row.hintRepeats=hits.filter(([path,,hint])=>hint&&hits.some(([name,,other])=>name===path&&!other)).length
       row.duplicates=hits.length-new Set(hits.map(([path])=>path)).size
+      if(hintCheck && site===sites.next){
+        const allowed=hintCheck==='fast' && kind!=='repeat' && !useWebKit
+        if(allowed)assert.ok(row.hints>0,'eligible browser never started a Home hint')
+        else assert.equal(row.hints,0,'unexpected hint on cache hit or constrained profile')
+        if(!guest && kind==='cold'){
+          const icon=hits.filter(([path])=>path==='/os/art/bluu-192.webp')
+          assert.ok(icon.length===1 && icon[0][1]>0 && icon[0][1]<10000,'expected one small desktop image')
+          assert.ok(!hits.some(([path])=>path==='/bluu/img/launcher-192.png'),'duplicate original install icon')
+        }
+        for(const [path,,hint] of hits){
+          if(hint)assert.match(path,/^\/(?:yw-idn\.js|os\/[a-zA-Z./-]+\.(?:js|css))$/)
+        }
+        assert.equal(row.duplicates,0,'duplicate request body during startup')
+      }
       row.roleRequests=site.packDownloads()-prev
       row.engineRequests=site.engineDownloads()-engines
       if(site.bundle.roleBytes)assert.ok(row.engineRequests<=1,'duplicate database engine request')
@@ -314,7 +339,7 @@ try{
       const ofKind=rows.filter(x=>x.kind===kind)
       const result=summary[kind]={}
       for(const k of ['before','rootRequests','rootBody','desktopRequests','gate','fcp','usable','shift','fonts','fontBytes','bodyBytes','backend','home','paint','uncovered','catalog','jsEnd','jsTransfer','roleEnd','roleRequests','dom','boot_lock','boot_save','boot_engine','boot_app','homeStart','homeResponse','homeInteractive','homeDom',
-        'homeMounted','homeCommon','homeJs','bytes','downloads','duplicates','transferred','requests','longTasks','blocked']){
+        'homeMounted','homeCommon','homeJs','bytes','downloads','hints','hintRepeats','duplicates','transferred','requests','longTasks','blocked']){
         const a=ofKind.map(x=>x[k]).filter(Number.isFinite).sort((x,y)=>x-y)
         if(!a.length)continue
         const p=n=>a[Math.ceil(a.length*n)-1]

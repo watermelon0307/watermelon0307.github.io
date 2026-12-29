@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1912-recore" />
+    <meta name="yw-build" content="2026-12-29-v1913-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -691,7 +691,14 @@
         const response = fetch(path, {signal:ctrl.signal, priority:"high",
           credentials:"omit", mode:"same-origin", redirect:"error", referrerPolicy:"no-referrer"});
         // Loading the module can outlast a fast network refusal.
-        response.catch(function () {});
+        response.then(function (res) {
+          // A deployment that disables HTTP caching would download the
+          // same assets twice. Reuse the static host's existing response.
+          if (path !== "./yw-sqlite.wasm" || !res.ok || res.redirected) return;
+          const cache = res.headers.get("cache-control") || "";
+          take.cacheable = /(?:^|,)\s*max-age\s*=\s*[1-9]\d*\s*(?:,|$)/i.test(cache)
+            && !/\b(?:no-store|no-cache|private)\b/i.test(cache);
+        }).catch(function () {});
         pending.set(path, {ctrl, response});
       }
     })(document.currentScript.dataset.ywRoster);

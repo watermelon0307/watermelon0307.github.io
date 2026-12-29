@@ -666,7 +666,13 @@ async function checkChat(expected) {
     }
     if (process.env.OFFLINE_HOME_BOARDS==='1' && expected===build) {
       const home=page.frames().find(f=>f.url().includes('/os/Home.dc.html'));
-      const {absent}=await auditCache(['/os/home-boards.js','/os/home-boards.css']);
+      const {absent}=await auditCache(['/os/home-boards.js','/os/home-boards.css','/os/art/bluu-192.webp']);
+      assert.deepEqual(await home.evaluate(async()=>{
+        const image=new Image();
+        image.src=WarmthDesk.app('bluu').img;
+        await image.decode();
+        return [new URL(image.src).pathname,image.naturalWidth,image.naturalHeight];
+      }),['/os/art/bluu-192.webp',192,192]);
       assert.deepEqual(absent,[]);
       await home.waitForFunction(()=>window.WOS?.instance()?.csHomeBoards()[0]?.id==='clock_board');
       assert.equal(await home.evaluate(()=>navigator.onLine),false);

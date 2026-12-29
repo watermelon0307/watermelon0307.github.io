@@ -27,9 +27,13 @@
   var PACKS = { talkpack: ['couple', 'angel', 'mail', 'phone'] };
 
   // ---------- 功能捷徑（圖示線稿：Lucide，ISC） ----------
+  // The desktop uses a 192 px derivative. Keep the original PNG for
+  // older WebViews and the app's independent install icon.
+  var bluuIcon = window.CSS?.supports?.('background-image', 'image-set(url("x.webp") type("image/webp"))')
+    ? '../os/art/bluu-192.webp' : '../bluu/img/launcher-192.png';
   var BUILTIN = {
     bluu: { n: 'Bluu.', href: 'Bluu.html', g: 'gChat', c: ['#C5E6FF', '#5897CB'], k: '布嚕 布噜 Bluu. BLUU LIFE 生活助手 生活庫 萬物相機 健康 Health 小藍狗 3D 醫療聯絡簿 睡眠 經期 飲水 運動 食材 小屋 旅行 芝芝 日程 衣櫃 物流 包裹 家務 收納 記帳',
-      img: '../bluu/img/launcher-192.png', d: 'M5 8c1-4 13-4 14 0l.7 5c.4 8-15.8 8-15.4 0zM5 8C2 8 .8 16 4.1 15M19 8c3 0 4.2 8 .9 7M9 11.5v.3M15 11.5v.3M10 15q2 2.2 4 0M12 15v-1' },
+      img: bluuIcon, d: 'M5 8c1-4 13-4 14 0l.7 5c.4 8-15.8 8-15.4 0zM5 8C2 8 .8 16 4.1 15M19 8c3 0 4.2 8 .9 7M9 11.5v.3M15 11.5v.3M10 15q2 2.2 4 0M12 15v-1' },
   };
   var SC = {
     sc_ask: { n: '問芝芝', href: 'Chizu.html#/chat', g: 'gMood', c: ['#FFF0C4', '#E3A93C'], k: '芝芝 助手 對話 AI 提問',

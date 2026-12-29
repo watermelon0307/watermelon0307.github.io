@@ -36,6 +36,35 @@
   const CALL_RE = /^#\/call\/[^/?#]+/;
   const OS_BASE = new URL("os/", document.baseURI).href;
   const OS_PATH = new URL(OS_BASE).pathname;
+  // Overlap static Home resources with cold engine startup. A prefetched
+  // document can still be requested again as a navigation. Leave it and
+  // all private / session-dependent requests to the actual Home frame.
+  function hintHome() {
+    const policy = window.WarmthFluid?.policy;
+    if (!window.__ywTakeBoot?.cacheable || !policy?.preload || policy.lowMemory || policy.dataSaver || document.hidden ||
+        navigator.onLine === false || !/^https?:$/.test(location.protocol) ||
+        self !== top || new URL(OS_BASE).origin !== location.origin ||
+        window.__yuwenLocal || document.querySelector(".yid-gate") || navigator.serviceWorker?.controller ||
+        CALL_RE.test(location.hash) || !desktopOwner()) return;
+    if (!document.createElement("link").relList?.supports?.("prefetch")) return;
+    const entry = performance.getEntriesByName(document.currentScript.src, "resource")[0];
+    if (!entry?.transferSize) return; // HTTP cache or unknown
+    const hints = document.createDocumentFragment();
+    for (const path of [
+      "../yw-idn.js", "bridge.css", "lib/react.production.min.js", "lib/react-dom.production.min.js",
+      "bridge.js", "icons.js", "desk.js", "adapters.js", "home-chat.js", "home-library.js",
+      "statusbar.js", "lib/dc-runtime.js", "skin/kit.css", "skin/Home.css"
+    ]) {
+      const file = document.createElement("link");
+      file.rel = "prefetch";
+      file.href = OS_BASE + path;
+      file.referrerPolicy = "no-referrer";
+      file.onload = file.onerror = () => file.remove();
+      hints.appendChild(file);
+    }
+    document.head.appendChild(hints);
+  }
+  try { hintHome(); } catch { /* Unsupported hints never delay or block boot. */ }
   const PLAIN = new Set(["AI","Abyss","Academy","Agent","Air","Album","Alts","Amethyst","Angel","Anima","AppLab","Atlas","Avatar","Beta","Blocklist","Bluu","BoardClub","BoardWorkshop","Buddy","Camera","CardClub","CatPanic","ChessClub","Chizu","Connect","Couple","Create","Creator","Debate","Developer","Device","DrawParty","Dream","Eats","EternalNight","Farm","Favorites","Feedback","Files","Flow","Frames","Gallery","GameCreator","Games","Gashapon","Gifts","GitHub","Group","GroupCall","Guide","HeartPanic","Help","Hop","IconStudio","Identity","LiarManor","Library","LifeFile","Link","LockScreen","MCP","Manor","Market","MemFile","Memory","Modules","MyApp","Mystery","NeonEntry","Nocturne","OST","Paint","Pay","Percept","Persona","Pet","PetMaker","PhoneAgent","Proactive","Read","RoundTable","Schedule","Shadow","Shortcuts","Sing","SingLab","Space","Stage","Store","TaPhone","Table","TimeLab","Travel","TrpgClub","Tycoon","Undercover","Universe","Voice","Wander","Watch","Weather","Werewolf","Widgets","Workspace","WorldBook","XiangqiClub","avatar-stage","bg-cards-demo","bg-mini-demo","bg-play-demo","bg-style","mystery-3d-demo","w3d-demo","w3d-tabletop-demo"]);   // tools/check/architecture.mjs --write-routes
   // 主畫面永遠是手機主畫面（Home）。開場動畫（Abyss.html 五個主題＋Amethyst.html 紫晶之心，設定存在 warmth.intro.settings）在主畫面上面一層播，
   // 播完淡出、露出手機；平板上它留在手機後面當背景，手機上它留在主畫面後面當動態桌布（可以在設定關掉）。
