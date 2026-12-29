@@ -286,7 +286,56 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
   const retry=read(path,{},'GET');
   pending.at(-1).ok(new Response('retry'));
   assert.equal(await (await retry).text(),'retry');
-  console.log('✓ 唯讀併發去重、獨立讀取、寫入失效、取消隔離、帳號切換、失敗釋放');
+  // A GET can start *during* a write and outlive its commit. It is a valid
+  // snapshot for those original callers, never for a post-commit refresh.
+  for (const fail of [false,true]) {
+    const i=pending.length;
+    const write=read(path,{method:'POST'},'POST');
+    const during=read(path,{},'GET');
+    const duplicate=read(path,{},'GET');
+    assert.equal(pending.length,i+2);
+    if (fail) {
+      pending[i].no(Error('lost acknowledgement'));
+      await assert.rejects(write,/lost acknowledgement/);
+    } else {
+      pending[i].ok(new Response('ok'));
+      await write;
+    }
+    const current=read(path,{},'GET');
+    assert.equal(pending.length,i+3,'post-write GET reused a response from before settlement');
+    pending[i+1].ok(new Response('previous'));
+    assert.equal(await (await during).text(),'previous');
+    assert.equal(await (await duplicate).text(),'previous');
+    const same=read(path,{},'GET');
+    assert.equal(pending.length,i+3,'late old response removed the newer in-flight read');
+    pending[i+2].ok(new Response('committed'));
+    assert.equal(await (await current).text(),'committed');
+    assert.equal(await (await same).text(),'committed');
+  }
+  // A scheduler or SSE handler can mutate SQLite without a UI POST.
+  const raw={readRevision:123}, local=readScope(backend,raw);
+  for (const key of [path,'/api/characters','/api/characters/abc/memories','/api/an/feed']) {
+    const i=pending.length;
+    const prev=local(key,{},'GET');
+    ++raw.readRevision;
+    const current=local(key,{},'GET');
+    const also=local(key,{},'GET');
+    assert.equal(pending.length,i+2,'stale in-flight response after SQLite changed');
+    pending[i].ok(new Response('snapshot'));
+    pending[i+1].ok(new Response('fresh'));
+    assert.equal(await (await prev).text(),'snapshot');
+    assert.equal(await (await current).text(),'fresh');
+    assert.equal(await (await also).text(),'fresh');
+  }
+  // Optional profiling cannot prevent a request or a coalesced result.
+  const measured=vm.runInNewContext(section('function ywLocalReads(', 'function lKA(')+'ywLocalReads',
+    {window:{WarmthFluid:{note(){throw Error('metrics');},read(){throw Error('counter');}}},performance,Request,rKA:'https://example.invalid'})(backend);
+  const count=pending.length;
+  const all=Array.from({length:8},()=>measured(path,{},'GET'));
+  assert.equal(pending.length,count+1);
+  pending[count].ok(new Response('readable'));
+  for (const res of await Promise.all(all)) assert.equal(await res.text(),'readable');
+  console.log('✓ 唯讀併發去重、獨立讀取、寫入前後失效、資料庫變更、監控隔離、取消隔離、帳號切換、失敗釋放');
 }
 {
   const window={addEventListener(){},dispatchEvent(){}};

@@ -3399,6 +3399,9 @@ class FIA {
     if (typeof room?.conversation_id==="string") watched.delete(room.conversation_id);
     else watched.clear();
   }
+  // Ephemeral version of this database, including scheduler/agent writes.
+  // This is metadata for coalescing overlapping reads, never persisted.
+  readRevision = 0;
   listRevision = 0;
   asrRevision = 0;
   findRevision = 0;
@@ -3414,6 +3417,7 @@ class FIA {
   roleRevision = 0;
   sqlChanged = true;
   dirty(sql, deviceOnly=false, values=null) {
+    ++this.readRevision;
     if (!deviceOnly) this.sqlChanged=true;
     if (this.directoryListeners?.size && !this.directoryPending &&
         (!sql || /\b(characters|conversations|rollback|attach|detach|vacuum)\b/i.test(sql))) {
@@ -56420,8 +56424,12 @@ if (ywAvatarRoot.pathname !== "/avatars/") {
 }
 // Only collapse simultaneous reads of local JSON. Never retain a completed
 // response, include credentials, tee a live stream, or share an abort signal.
-function ywLocalReads(app) {
+function ywLocalReads(app, raw) {
   const pending = new Map();
+  const invalidate = () => pending.clear();
+  function count(metrics,hit) {
+    try { metrics?.read?.(hit); } catch { /* diagnostics must not block a read */ }
+  }
   function scope(path) {
     const route = path.split("?",1)[0];
     if (/^\/api\/conversations(?:\/[\w.-]+(?:\/messages)?)?$/.test(route)) return "inbox";
@@ -56431,19 +56439,25 @@ function ywLocalReads(app) {
     return "";
   }
   return function read(path, init, method) {
-    if (method !== "GET" && method !== "HEAD" && path!=="/api/core/find") pending.clear();
+    const write = method !== "GET" && method !== "HEAD" && path!=="/api/core/find";
+    if (write) invalidate();
     const metrics=window.WarmthFluid;
     const group=method === "GET" && path.length<=512 && scope(path);
     const share=group && !init?.signal && !init?.body &&
       (!init || Object.keys(init).every(key=>key==="method" || key==="headers")) &&
       (!init?.headers || (Object.keys(init.headers).length===1 && init.headers["Content-Type"]==="application/json"));
+    const revision=share && raw?.readRevision;
     let entry=share && pending.get(path);
+    if (entry && revision!==entry.revision) {
+      pending.delete(path);
+      entry=null;
+    }
     // Promise handlers run in registration order. Give each earlier reader
     // a clone and the last reader the original body.
     const take=response=>--entry.readers ? response.clone() : response;
     if (entry && entry.readers<8) {
       entry.readers++;
-      metrics?.read?.(true);
+      count(metrics,true);
       return entry.promise.then(take);
     }
     const start=metrics && performance.now();
@@ -56463,21 +56477,24 @@ function ywLocalReads(app) {
     // A same-origin Request already carries its body, headers and signal.
     // Do not rebuild its stream as a second RequestInit (unsupported on iOS).
     try { result=Promise.resolve(app.fetch(init instanceof Request ? init : new Request(rKA+path,init))); }
-    catch (error) { record(null,error); throw error; }
+    catch (error) { if (write) invalidate(); record(null,error); throw error; }
+    // An overlapping read can start before commit and finish *after* it.
+    // Retain its original readers, but don't join it after either outcome.
+    if (write) result.then(invalidate,invalidate);
     if (metrics) {
-      if (share) metrics.read?.(false);
+      if (share) count(metrics,false);
       result.then(response=>record(response),error=>record(null,error));
     }
     if (!share || entry || pending.size>=32) return result;
-    entry={promise:result,readers:1};
+    entry={promise:result,readers:1,revision};
     pending.set(path,entry);
     const release=()=>{if (pending.get(path)===entry) pending.delete(path);};
     result.then(release,release);
     return result.then(take);
   };
 }
-function lKA(e, A) {
-  const t = window.fetch.bind(window), request = ywLocalReads(e);
+function lKA(e, A, raw) {
+  const t = window.fetch.bind(window), request = ywLocalReads(e,raw);
   let retired=false;
   const canReadUpload=()=>!retired && !gF && !ywRestoreTransaction && globalThis.YWIdn?.isCurrent?.()!==false;
   window.fetch = (I, C) => {
@@ -57262,7 +57279,7 @@ function BKA(officials,prepared) {
   globalThis.YWDreamDB.revokeMemory = id=>{
     if (ywBurstCurrent(e.ctx)) ywMemoryChanged(e.ctx,id);
   };
-  A.route("/", zUA(e)), lKA(A, IF.dataDir), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
+  A.route("/", zUA(e)), lKA(A, IF.dataDir, e.ctx.db.raw), uKA(), e.scheduler.start(5e3), moA(), OIA.createRoot(document.getElementById("root")).render(M.createElement(M.StrictMode, null, M.createElement(TWA)));
 }
 // Record only the startup stage. A later loading hint must never replace
 // a terminal failure or expose a database key, profile or provider message.
