@@ -1746,7 +1746,10 @@
     const depth=innerWidth<640?2:five?freeLimit:4;
     for (let i = 1; i < wins.length - depth; i++) {
       const w = wins[i];
-      if (w.unloaded) continue;
+      // The stack and the parked cache must agree. In particular, Notes
+      // raises its flag only after a failed save. Recheck on the next
+      // trim so a successful retry doesn't pin that editor indefinitely.
+      if (w.unloaded || keepsAlive(w)) continue;
       discardFrame(w);
       resetCrumb(w);
       w.ready = false; w.el.classList.remove("ready");
