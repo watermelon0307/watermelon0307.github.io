@@ -60,6 +60,14 @@
     sc.__hub = true;
     const bar = sc.querySelector('.sh-bar'), rows = {}, cards = [], paint = [];
     let cat = '', wide = false, hub = null;
+    // Keep private draft discovery and voice settings off the home path.
+    // A category deep link or the first search also needs current row labels.
+    const pending = new Set(['device', 'companion']);
+    function prepare(k) {
+      if (!pending.delete(k)) return;
+      if (k === 'device') rows.localdraft.load();
+      if (k === 'companion') rows.voicebars.load();
+    }
 
     // ============================================================
     // 列：adapters.js、React 以外的都在這裡做出來
@@ -203,6 +211,7 @@
     function makeDraft() {
       const row = add(line('localdraft', 'M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5zM13.5 7l3 3', t('me.r.draft'), '', () => draw(true), { end: '', keys: '聊天 草稿 恢復 本機 保存 draft' }));
       function draw(toggle) {
+        pending.delete('device');
         try {
           let on = W.localDrafts(), old = on === false && W.dormantDrafts && W.dormantDrafts();
           if (toggle && old) { if (W.openRecovery) W.openRecovery(); return; }
@@ -231,8 +240,8 @@
           requestAnimationFrame(() => { queued = false; draw(false); });
         }
       });
-      for (const n of ['wos:draftchange', 'wos:shown']) document.addEventListener(n, () => draw(false));
-      draw(false);
+      row.load = () => draw(false);
+      document.addEventListener('wos:draftchange', row.load);
     }
 
     // 雲端存檔：top.YWCloud 有才放這一列；先看狀態再看開關（沒登入時要說「需要登入」，不是「未開啟」）
@@ -330,6 +339,7 @@
     }
     function open(k, part, keep) {
       if (!LAYOUT[k]) return;
+      prepare(k);
       const from = document.activeElement, was = cat;
       cat = k;
       show();
@@ -343,8 +353,8 @@
       const was = cat;
       cat = '';
       show();
-      if (wide) { sc.scrollTop = 0; pane('profile'); }
-      if (fresh) { hub.reset(); hubEl.scrollTop = 0; }
+      if (wide) { resetScroll(sc); pane('profile'); }
+      if (fresh) { hub.reset(); resetScroll(hubEl); }
       else if (was && !wide) { const c = hubEl.querySelector('.sh-cat[data-cat="' + was + '"]'); if (c) c.focus({ preventScroll: true }); }
     }
     bar.querySelector('.sh-back').addEventListener('click', () => home());
@@ -359,6 +369,8 @@
     const inPlace = (el) => el.tagName === 'DIV' || el.hasAttribute('aria-pressed') || /^(speech|trans|vautoplay)$/.test(el.dataset.wos);
     function flash(el) { el.scrollIntoView({ block: 'center' }); el.classList.remove('hit'); void el.offsetWidth; el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1700); }
     function query(q) {
+      prepare('device');
+      prepare('companion');
       const key = fold(q), out = [], hit = (s) => fold(s).includes(key);
       for (const c of H.CATS) if (hit(H.name(c.k))) out.push({ id: 'c-' + c.k, icon: icon(c.d), title: H.name(c.k), sub: t('set.cat.' + c.k + '.s') === 'set.cat.' + c.k + '.s' ? '' : t('set.cat.' + c.k + '.s'), run: () => open(c.k) });
       for (const c of cards) for (const el of c.el.querySelectorAll(':scope > .row')) if (hit(words(el))) {
@@ -376,6 +388,11 @@
     // 身份、在線、首頁
     // ============================================================
     const hubEl = root.querySelector('#sthub');
+    // Writing scrollTop, even zero, forces layout of the newly visible
+    // frame. Only reset on a fresh launch after an actual scroll.
+    const moved = new Set();
+    for (const el of [hubEl, sc]) el.addEventListener('scroll', () => moved.add(el), { passive: true });
+    function resetScroll(el) { if (moved.delete(el)) el.scrollTop = 0; }
     const shell = (fn) => { try { if (W.host && W.host[fn]) { W.host[fn](); return; } } catch (e) { /* 單獨開這一頁 */ } W.toast(t('me.shell')); };
     hub = H.build({
       hub: hubEl, open, query, idn: () => shell('identitySheet'), prev: () => shell('identityPrev'),
@@ -386,7 +403,8 @@
     function reload(keepPane) {
       refresh();
       hub.load();
-      for (const id of ['initpolicy', 'voicebars']) rows[id].load();
+      rows.initpolicy.load();
+      prepare(now());
       // home/link 已經處理了首次顯示；只在從子頁回來時更新保留的欄位。
       if (keepPane && mods[now()]) pane(now());
     }
@@ -460,6 +478,8 @@
     // 從主畫面重新打開（同一個 iframe 會重複使用）：回到首頁最上面；有指定分類的話以指定的為準。
     // 網址用 iframe 當初的 src 判斷，免得吃到之前在頁內切換留下的 #。
     document.addEventListener('wos:shown', () => {
+      pending.add('device');
+      pending.add('companion');
       let entry = '';
       try { entry = new URL(window.frameElement ? window.frameElement.src : location.href).hash; } catch (e) { entry = ''; }
       hub.input.blur();
@@ -471,7 +491,11 @@
     });
     // 別的地方改了主動找你或角色名單：這一頁開著也跟著換
     try { if (W.on) W.on((ev) => { if (ev && ev.type === 'refresh' && (!ev.scope || ev.scope === 'all' || ev.scope === 'characters')) { rows.initpolicy.load(); hub.load(); } }); } catch (e) { /* 略過 */ }
-    document.addEventListener('wos:uncovered', () => { reload(!link(intent())); });   // 從子頁回來不算重新打開，留在原本那一類
+    document.addEventListener('wos:uncovered', () => {
+      pending.add('device');
+      pending.add('companion');
+      reload(!link(intent()));   // 從子頁回來時留在原本那一類
+    });
 
     const back0 = W.handleBack;
     W.handleBack = function () {
@@ -512,7 +536,7 @@
     measure();
     refresh();
     hub.load();
-    rows.initpolicy.load(); rows.voicebars.load();
+    rows.initpolicy.load();
     if (!link(intent()) && !link(location.hash)) home();
   });
 })();
