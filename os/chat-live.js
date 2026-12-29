@@ -21,7 +21,9 @@
     if (!root || !W.live) return;
     inst.__xl = true;
 
-    var REDUCE = (function () { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+    var motion;
+    try { motion=matchMedia('(prefers-reduced-motion: reduce)'); } catch (e) {}
+    function reduced() { return !!motion?.matches; }
     function lowPower() { try { return localStorage.getItem('warmth.lowpower') === '1'; } catch (e) { return false; } }
     function live() { return inst.__live || null; }
     function convOf(who) { var L = live(); return L && L.convOf ? L.convOf[who] || null : null; }
@@ -37,7 +39,7 @@
     function burstMode(who) { var v = setOf(who).burst; return v === 'manual' || v === 'off' ? v : 'auto'; }
     function cut(s, n) { var a = Array.from(String(s || '')); return a.length > n ? a.slice(0, n).join('') + '…' : a.join(''); }
 
-    var openT = {}, openW = {}, openO = {}, pick = {}, busy = {}, known = {}, fresh = {};
+    var openT = {}, openW = {}, openO = {}, pick = {}, busy = {};
 
     // ============================================================
     // 畫面欄位
@@ -126,23 +128,47 @@
     // ============================================================
     // 包一層 renderVals：新訊息的動效 class、三種卡片的欄位、連發的藥丸
     // ============================================================
-    var lastWho = null;
+    // Only animate a new tail, never an initial page, jump or prepend. Keep
+    // just the previous edge and at most 24 short-lived IDs in this visit.
+    var edgeRoom=null, edge=null, blank=false, fresh=new Map();
+    function sameRow(m) {
+      return m && ((edge.sid && edge.sid===m.sid) || (edge.id!=null && edge.id===m.id));
+    }
+    function arrivals(s,list,now) {
+      var room=foreground && s.view==='chat' && (convOf(s.who)?.id || s.who);
+      if (!room || edgeRoom!==room || reduced()) fresh.clear();
+      else {
+        for (var [key,at] of fresh) if (now-at>=1100) fresh.delete(key);
+        if (list.length && (edge || blank)) {
+          var i=list.length-1;
+          if (edge) while (i>=0 && !sameRow(list[i])) i--;
+          if ((blank || i>=0) && i<list.length-1 && !lowPower()) {
+            var start=blank ? 0 : i+1;
+            for (var n=Math.max(start,list.length-24); n<list.length; n++) {
+              var m=list[n];
+              if (!m || m.id==null) continue;
+              fresh.set(m.id,now);
+              if (fresh.size>24) fresh.delete(fresh.keys().next().value);
+            }
+          }
+        }
+      }
+      edgeRoom=room;
+      var last=room && list[list.length-1];
+      edge=last ? {id:last.id,sid:last.sid} : null;
+      blank=room && !list.length && inst.__threadLoaded?.(s.who);
+    }
     var prev = inst.renderVals;
     inst.renderVals = function () {
       var v = prev.apply(this, arguments);
       try {
         var s = inst.state, who = s.who, list = thread(who), now = Date.now();
         if (v && Array.isArray(v.msgs)) {
-          var kn = known[who], first = !kn || !list.length;
-          if (!kn) kn = known[who] = {};
-          var anim = !REDUCE && !lowPower();
+          arrivals(s,list,now);
           v.msgs.forEach(function (vm, i) {
             var m = list[i];
             if (!vm || !m) return;
-            var a = 'i' + m.id, b = m.sid ? 's' + m.sid : '';
-            if (!kn[a] && !(b && kn[b])) { if (!first && anim) fresh[a] = now; }
-            kn[a] = 1; if (b) kn[b] = 1;
-            var fr = fresh[a] && now - fresh[a] < 1100;
+            var fr = fresh.size && fresh.has(m.id);
             if (fr && (vm.mine || vm.theirs)) vm.csG = String(vm.csG || '') + (vm.mine ? ' xm-rise xm-me' : ' xm-rise');
             vm.xlCls = fr ? 'xm-rise' : '';
             if (m.xk === 'think') paintThink(vm, m, who);
@@ -153,8 +179,7 @@
             if (vm.xRefOn) { vm.xRefs = m.refs.map(function (r) { return { n: r.n }; }); vm.xRefA = '看來源：' + m.refs.map(function (r) { return '第 ' + r.n + ' 條 ' + (r.src || r.t); }).join('、'); }
           });
         }
-        if (who !== lastWho) { lastWho = who; syncBurst(who); }
-        schedulePill();
+        if (s.view==='chat' || showing) schedulePill();
       } catch (e) { console.warn('[chat-live]', e); }
       return v;
     };
@@ -214,75 +239,123 @@
     // ============================================================
     // 連發：還在打字、等你說完的藥丸
     // ============================================================
-    var bq = Object.create(null), reads = Object.create(null), sending = Object.create(null);
-    var pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingOn = false;
+    var bq = Object.create(null), sending = Object.create(null);
+    var foreground = true, showing = null, read = null;
+    var pill = null, pillTxt = null, pillBtn = null, pillBar = null, lastOn = 0, typingRoom = null;
     function curConv() { var c = inst.state.view === 'chat' ? convOf(inst.state.who) : null; return c && c.type !== 'group' ? c : null; }
-    function syncBurst(who) {
-      var c = convOf(who);
-      if (!c) return;
-      var id = c.id, ticket = reads[id] = {};
-      W.api('/api/conversations/' + encodeURIComponent(id) + '/burst').then(function (r) {
-        if (reads[id] !== ticket) return;
-        delete reads[id];
-        bq[id] = r && r.n ? r : null;
-        schedulePill();
-      }, function () { if (reads[id] === ticket) delete reads[id]; });
+    function cancelRead(id) {
+      if (!read || read.id!==id) return;
+      var ticket=read;
+      read=null;
+      clearTimeout(ticket.retry);
+      ticket.controller.abort();
+    }
+    // Work from the committed room, not the previewed character during
+    // render. Re-entering the same chat needs a fresh count, too.
+    function followRoom(id) {
+      if (showing===id) return;
+      cancelRead(showing);
+      if (showing && !sending[showing]) delete bq[showing];
+      showing=id;
+      typingRoom=null;
+      if (!id || sending[id]) return;
+      var ticket=read={id:id,controller:new AbortController()};
+      function fetchCount(retry) {
+        if (read!==ticket) return;
+        if (!foreground || curConv()?.id!==id) { cancelRead(id); return; }
+        W.api('/api/conversations/' + encodeURIComponent(id) + '/burst',{signal:ticket.controller.signal}).then(function (r) {
+          if (read!==ticket) return;
+          read=null;
+          if (!foreground || curConv()?.id!==id) return;
+          if (r?.n) bq[id]=r; else delete bq[id];
+          schedulePill();
+        }, function (error) {
+          if (read!==ticket) return;
+          // Only the read is retried. "說完了" always needs an explicit tap.
+          var status=error?.status;
+          if (!retry && error?.name!=='AbortError' && (!status || status===408 || status>=500)) {
+            ticket.retry=setTimeout(fetchCount,550,true);
+          } else read=null;
+        });
+      }
+      fetchCount(false);
     }
     W.on(function (ev) {
       if (!ev || ev.type !== 'burst' || !ev.conversationId) return;
-      // A live change supersedes any snapshot requested before it.
-      delete reads[ev.conversationId];
-      bq[ev.conversationId] = ev.n ? ev : null;
+      var id=ev.conversationId;
+      cancelRead(id);
+      if (!sending[id] && (!foreground || id!==curConv()?.id)) return;
+      if (ev.n) bq[id]=ev; else delete bq[id];
       schedulePill();
     });
     function ping(on) {
       var c = curConv();
       if (!c || burstMode(inst.state.who) !== 'auto') return;
-      typingOn = on; lastOn = on ? Date.now() : 0;
+      typingRoom = on ? c.id : null; lastOn = on ? Date.now() : 0;
       W.api('/api/conversations/' + encodeURIComponent(c.id) + '/typing', { body: { on: !!on } }).catch(function () { /* 舊版後端 */ });
     }
     root.addEventListener('input', function (e) {
       if (!e.target || e.target.id !== 'draft') return;
       var has = !!String(e.target.value || '').trim();
+      var typingOn = typingRoom && typingRoom===curConv()?.id;
       if (has && (!typingOn || Date.now() - lastOn > 2000)) ping(true);
       else if (!has && typingOn) ping(false);
     }, true);
-    root.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'draft' && typingOn && !String(e.target.value || '').trim()) ping(false); }, true);
+    root.addEventListener('focusout', function (e) { if (e.target && e.target.id === 'draft' && typingRoom && typingRoom===curConv()?.id && !String(e.target.value || '').trim()) ping(false); }, true);
     function goNow() {
       var c = curConv();
-      if (!c || !bq[c.id] || sending[c.id]) return;
+      if (!foreground || !c || c.id!==showing || !pill?.classList.contains('on') || !bq[c.id] || sending[c.id]) return;
       var id = c.id, batch = sending[id] = bq[id];
-      delete reads[id];
+      cancelRead(id);
       if (pillBtn) pillBtn.disabled = true;
       W.api('/api/conversations/' + encodeURIComponent(id) + '/burst', { body: {} }).then(function (r) {
         delete sending[id];
         // The next batch may already have arrived while the acknowledgement
         // was in flight. Only clear the one the user actually submitted.
-        if (bq[id] === batch) bq[id] = null;
-        if (curConv()?.id !== id) return;
+        if (bq[id]===batch || showing!==id) delete bq[id];
+        if (!foreground || curConv()?.id!==id) return;
         paintPill();
         if (r && !r.went && !bq[id]) flash('這一批沒有需要再送出的訊息');
       }, function (e) {
         delete sending[id];
-        if (curConv()?.id !== id) return;
+        if (!foreground || curConv()?.id!==id) { delete bq[id]; return; }
         paintPill();
         flash('沒有送出：' + (e && e.message ? e.message : '連線失敗'));
       });
     }
     var pillRaf = 0, revealRaf = 0, countdown = 0;
-    function schedulePill() { if (pillRaf) return; pillRaf = requestAnimationFrame(function () { pillRaf = 0; paintPill(); }); }
+    function schedulePill() {
+      if (!foreground || pillRaf) return;
+      pillRaf = requestAnimationFrame(function () { pillRaf = 0; paintPill(); });
+    }
+    W.onVisibility?.(active=>{
+      foreground=active;
+      if (active) { schedulePill(); return; }
+      fresh.clear(); edge=null; edgeRoom=null; blank=false;
+      followRoom(null);
+      if (pillRaf) cancelAnimationFrame(pillRaf);
+      pillRaf=0;
+      hidePill();
+    });
+    function hidePill() {
+      if (revealRaf) { cancelAnimationFrame(revealRaf); revealRaf=0; }
+      countdown=null;
+      root.classList.remove('xl-pon');
+      if (!pill || pill.getAttribute('aria-hidden')==='true') return;
+      pill.classList.remove('on');
+      pill.setAttribute('aria-hidden','true');
+      pillBtn.disabled=true;
+    }
     function paintPill() {
-      var c = curConv(), q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
+      if (!foreground) return;
+      var c = curConv();
+      followRoom(c?.id || null);
+      var q = c ? bq[c.id] : null, mode = c ? burstMode(inst.state.who) : 'off';
       if (q && (q.mode === 'manual' || q.mode === 'auto' || q.mode === 'off')) mode = q.mode;
       var show = !!(q && q.n && (mode === 'manual' || q.n >= 2 || q.why === 'more'));   // 自動：連發兩則以上，或你的話看起來還沒說完
       var foot = root.querySelector('.cr-foot');
-      root.classList.toggle('xl-pon', !!(show && foot));   // 藥丸出現時訊息列表底下多留一點空間，不蓋住最後一則
-      if (!show || !foot) {
-        if (revealRaf) { cancelAnimationFrame(revealRaf); revealRaf = 0; }
-        if (pill && pill.classList.contains('on')) pill.classList.remove('on');
-        countdown = null;
-        return;
-      }
+      if (!show || !foot) { hidePill(); return; }
+      root.classList.add('xl-pon');
       if (!pill) {
         pill = document.createElement('div');
         pill.className = 'xl-burst';
@@ -292,6 +365,7 @@
         pillBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); goNow(); });
       }
       if (pill.parentNode !== foot) foot.appendChild(pill);
+      if (pill.hasAttribute('aria-hidden')) pill.removeAttribute('aria-hidden');
       var nm = nameOf(inst.state.who);
       var label = mode === 'manual' ? nm + ' 在等你說完 · 已傳 ' + q.n + ' 則'
         : q.why === 'more' ? (q.n >= 2 ? '連發 ' + q.n + ' 則 · ' : '') + nm + ' 等你說下去…'
@@ -303,7 +377,7 @@
       pill.classList.toggle('xl-man', mode === 'manual');
       // 自動模式：倒數條（你一打字就重來）
       var left = mode === 'auto' && q.until ? Math.max(0, q.until - Date.now()) : 0;
-      var until = left > 0 && !REDUCE ? q.until : 0;
+      var until = left > 0 && !reduced() ? q.until : 0;
       if (countdown !== until || !pillBar.style.animation) {
         countdown = until;
         pillBar.style.animation = 'none';
@@ -311,7 +385,8 @@
       }
       if (!revealRaf && !pill.classList.contains('on')) revealRaf = requestAnimationFrame(function () {
         revealRaf = 0;
-        pill.classList.add('on');
+        if (foreground && curConv()?.id===showing && bq[showing]) pill.classList.add('on');
+        else hidePill();
       });
     }
   });

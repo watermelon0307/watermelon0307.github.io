@@ -3,6 +3,9 @@ import {start} from '../look-test/rig.mjs';
 
 const rig=await start();
 try {
+  // This fixture sends two greetings. Use the test account's own setting
+  // so a banner never covers the title while opening the signature editor.
+  await rig.page.evaluate(()=>YWPreferences.save({notify:false}));
   const m=await rig.chatWith(0), [a,b]=rig.ids;
   await m.waitForFunction(()=>window.YWQuickChat && window.YWQL && window.WXM?.kit);
   await m.evaluate(other=>{
