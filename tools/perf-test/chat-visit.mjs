@@ -99,14 +99,26 @@ export async function verifyVisit(frame,select) {
     const i=WOS.instance(), who=i.state.who, prior=i.state.threads[who], last=prior.at(-1);
     const test=[{...last,id:'arrival_them',sid:'test_them',text:'收到'},
       {...last,id:'arrival_me',sid:'test_me',from:'me',text:'回覆'}];
-    i.setState({threads:{...i.state.threads,[who]:[...prior,...test]}});
-    await visitProbe.settle();
-    const samples=test.map(message=>{
-      const el=document.querySelector('[data-xmid="'+message.id+'"]')?.closest('.cr-row');
-      return el && [el.classList.contains('xm-rise'),getComputedStyle(el).animationName];
-    });
-    i.setState({threads:{...i.state.threads,[who]:prior}});
-    return samples;
+    const list=document.getElementById('msglist');
+    const nodes=()=>test.map(message=>list.querySelector('[data-xmid="'+message.id+'"]')?.closest('.cr-row'));
+    // A pair of animation frames alone need not include the scheduled React
+    // commit on a busy device. Sample the actual first mount of both rows.
+    try {
+      return await new Promise((resolve,reject)=>{
+        const done=()=>{mo.disconnect();clearTimeout(timeout);};
+        const mo=new MutationObserver(()=>{
+          const rows=nodes();
+          if(rows.some(el=>!el))return;
+          done();
+          resolve(rows.map(el=>[el.classList.contains('xm-rise'),getComputedStyle(el).animationName]));
+        });
+        const timeout=setTimeout(()=>{done();reject(new Error('arrival rows did not mount'));},6000);
+        mo.observe(list,{childList:true,subtree:true});
+        i.setState({threads:{...i.state.threads,[who]:[...prior,...test]}});
+      });
+    }finally{
+      i.setState({threads:{...i.state.threads,[who]:prior}});
+    }
   });
   assert.deepEqual(arrival,[[true,'xl-rise'],[true,'xl-fly']]);
 

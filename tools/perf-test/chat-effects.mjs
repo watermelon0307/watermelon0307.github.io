@@ -75,4 +75,34 @@ export async function verifyEffects(frame) {
   assert.deepEqual(result[1].bars,result.at(-1).bars);
   assert.deepEqual(result[1].bars,result[4].bars);
   console.log('PASS fast and battery modes, independent motion and blur preferences, late theme rules in shell and chat');
+  const page=frame.page();
+  const prefs=await frame.evaluate(()=>({layout:WCS.get(),cfg:top.WarmthFluid.config}));
+  const setMode=mode=>page.evaluate(mode=>WarmthFluid.save(WarmthFluid.preset(mode)),mode);
+  const glass=()=>frame.waitForFunction(()=>{
+    const state=document.documentElement.getAttribute('data-lg');
+    return state?.startsWith('on')&&document.querySelector('#msglist [style*="--gx"]');
+  });
+  try {
+    assert.ok(await setMode('ultra'));
+    assert.ok(await frame.evaluate(()=>WCS.set('liquid')));
+    await glass();
+    assert.ok(await setMode('fast'));
+    await frame.waitForFunction(()=>document.documentElement.dataset.lg==='film');
+    assert.equal(await frame.locator('#msglist [style*="--gx"]').count(),0);
+    assert.ok(await setMode('ultra'));
+    await glass();
+    await page.evaluate(()=>WarmthOS.nav('Notes.dc.html'));
+    await page.waitForFunction(()=>{
+      const m=document.querySelector('.wos-win[data-page="Main"] iframe')?.contentDocument;
+      return document.querySelector('.wos-win.top.ready[data-page="Notes"]') &&
+        m?.documentElement.classList.contains('wos-covered') &&
+        !m.documentElement.hasAttribute('data-lg') && !m.querySelector('#msglist [style*="--gx"]');
+    });
+    await page.evaluate(()=>WarmthOS.back());
+    await glass();
+  } finally {
+    await frame.evaluate(({layout,cfg})=>{WCS.set(layout);top.WarmthFluid.save(cfg);},prefs);
+  }
+  await frame.waitForFunction(()=>!document.documentElement.hasAttribute('data-lg'));
+  console.log('PASS live chat theme, resource mode, cover, return and theme removal');
 }

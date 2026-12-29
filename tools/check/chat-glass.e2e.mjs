@@ -6,7 +6,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp' };
 const row = (who, bg, ink) => `<div class="cr-row cr-${who} g-first g-last" style="display:flex;${who === 'mine' ? 'align-self:flex-end' : ''}"><span class="cr-col" style="display:flex;flex-direction:column"><button class="xp-bub" style="padding: 9px 14px; background: ${bg}; color: ${ink}; border: 0">一則訊息</button></span></div>`;
@@ -18,7 +18,7 @@ const PAGE = `<!doctype html><html data-chat-style="liquid"><head><meta charset=
 <div id="msglist" class="cr-list" data-shape="def" style="position:relative;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column">${(row('their', 'var(--cr-their)', 'var(--cr-their-ink)') + row('mine', 'var(--cr-mine)', 'var(--cr-mine-ink)')).repeat(14)}${row('their', '#FFE08A', '#402A00')}${row('mine', '#123456', '#FFFFFF')}</div>
 <div class="cr-foot"><textarea id="draft" class="cr-input" rows="1" style="border:0"></textarea></div></div>
 <script>window.made=0;window.freed=0;var mk=URL.createObjectURL,rv=URL.revokeObjectURL;URL.createObjectURL=function(b){made++;return mk.call(URL,b)};URL.revokeObjectURL=function(u){freed++;return rv.call(URL,u)};
-var fit=null;window.WOS={adapt:function(n,f){fit=f}}</script><script src="chat-glass.js"></script>
+var fit=null;window.WOS={adapt:function(n,f){fit=f},onVisibility(f){window.showGlass=f;f(true)}}</script><script src="chat-glass.js"></script>
 <script>var inst={state:{who:'a',unread:{a:2,b:3,c:4}},ORDER:['a','b','c'],setState:function(){this.renderVals()},renderVals:function(){return {dz:{meBg:'#FED',meInk:'#321',meMark:'我'}}}};
 fit(inst);var l=document.getElementById('msglist');l.scrollTop=l.scrollHeight;
 window.wall=function(bg){var w=document.getElementById('wall');w.style.backgroundImage=bg||'none';w.style.backgroundSize='cover';w.style.opacity=bg?'1':'0';inst.renderVals()};</script></body></html>`;
@@ -28,7 +28,7 @@ const srv = createServer((q, r) => {
   try { const b = readFileSync(join(ROOT, p)); r.writeHead(200, { 'content-type': TYPE[extname(p)] || 'application/octet-stream' }).end(b); } catch { r.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
 await new Promise((ok) => srv.once('listening', ok));
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+const browser = process.env.CHECK_WEBKIT==='1' ? await webkit.launch() : await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } }), errs = []; page.on('pageerror', (e) => errs.push(e.message));
   await page.goto('http://127.0.0.1:' + srv.address().port + '/os/t.html');
@@ -61,7 +61,122 @@ try {
   await page.evaluate(() => { document.documentElement.classList.remove('wk-lite'); inst.renderVals(); }); await mode('on');
   // 換到別的排版：屬性、變數、小圖都不留
   await page.evaluate(() => { wall('url("chat-styles/img/liquid-day-p.webp")'); }); await page.waitForFunction(() => /blob:/.test(document.documentElement.style.getPropertyValue('--l-wb')));
-  await page.evaluate(() => { document.documentElement.setAttribute('data-chat-style', 'mono'); dispatchEvent(new Event('wcs:change')); }); await page.waitForTimeout(400);
+  // Let the last geometry change settle before sending a burst. Observe
+  // pending callbacks as well as actual measurements in this isolated page.
+  const burst = await page.evaluate(async()=>{
+    const native=window.setTimeout, clear=window.clearTimeout;
+    const open=window.checks=new Set();
+    window.setTimeout=function(fn,ms,...args){
+      if(ms!==460)return native(fn,ms,...args);
+      const id=native(()=>{open.delete(id);fn(...args);},ms);
+      open.add(id);
+      return id;
+    };
+    window.clearTimeout=function(id){open.delete(id);clear(id);};
+    const b=l.querySelector('.xp-bub').firstChild;
+    for(let j=0;j<120;j++){b.data='文字串流 '+j;await Promise.resolve();}
+    return {pending:open.size,last:b.data};
+  });
+  console.log('Stream updates and pending layout checks',burst);
+  assert.deepEqual(burst,{pending:1,last:'文字串流 119'});
+  await aligned('串流結束');
+  assert.equal(await page.evaluate(()=>checks.size),0);
+  // A delta that stays on the same line should not cause a full geometry
+  // pass. Count actual bubble reads, without overriding their measurements.
+  const stable=await page.evaluate(async()=>{
+    const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+    const cells=[...l.querySelectorAll('.xp-bub')], bubble=cells.at(-3);
+    let reads=0;
+    try{
+      for(const el of cells) {
+        const measure=el.getBoundingClientRect;
+        el.getBoundingClientRect=function(){reads++;return measure.call(this);};
+      }
+      for(let n=0;n<24;n++){
+        bubble.firstChild.data=n%2?'一則訊息':'一條訊息';
+        await tick();
+      }
+      return {rows:cells.length,reads};
+    }finally{
+      for(const el of cells)delete el.getBoundingClientRect;
+    }
+  });
+  console.log('Bubble geometry reads over 24 single-line updates',stable);
+  assert.ok(stable.rows>=24 && stable.reads < 10*stable.rows);
+  await page.evaluate(()=>{l.querySelector('.xp-bub').firstChild.data='多行訊息'.repeat(30);});
+  await aligned('多行換行之後');
+  // A covering app must release the preview and observers synchronously,
+  // even if the browser stops rAF and timers in this frame.
+  const paused=await page.evaluate(async()=>{
+    l.querySelector('.xp-bub').firstChild.data='下一句';
+    await Promise.resolve();
+    showGlass(false);
+    const before=made;
+    for(let n=0;n<10;n++){
+      l.querySelector('.xp-bub').firstChild.data='背景 '+n;
+      l.dispatchEvent(new Event('scroll'));
+      inst.renderVals();
+      await Promise.resolve();
+    }
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    return [checks.size,document.documentElement.hasAttribute('data-lg'),made-freed,made-before,
+      document.querySelectorAll('[style*="--gx"]').length];
+  });
+  assert.deepEqual(paused,[0,false,0,0,0]);
+  await page.evaluate(()=>showGlass(true));
+  await mode('on'); await aligned('回到聊天室');
+  assert.equal(await page.evaluate(()=>made-freed),1);
+  for(const pref of ['data-fluid-clear','data-fluid-lite']){
+    await page.evaluate(k=>document.documentElement.setAttribute(k,''),pref);
+    await mode('film');
+    assert.equal(await wb(),'');
+    assert.deepEqual(await page.evaluate(()=>[made-freed,document.querySelector('.cr-back').dataset.n,document.querySelector('.cr-who').dataset.me]),[0,'7','我']);
+    await page.evaluate(k=>document.documentElement.removeAttribute(k),pref);
+    await mode('on');
+  }
+  await page.evaluate(()=>{
+    window.beforeEncode=HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob=function(cb,...args){
+      beforeEncode.call(this,b=>{window.latePreview=()=>cb(b);},...args);
+    };
+    wall('url("chat-styles/img/liquid-night-p.webp")');
+  });
+  await page.waitForFunction(()=>window.latePreview);
+  await page.evaluate(()=>{
+    showGlass(false);
+    HTMLCanvasElement.prototype.toBlob=beforeEncode;
+    showGlass(true);
+  });
+  await mode('on');
+  const latest=await wb();
+  assert.ok(/blob:/.test(latest));
+  await page.evaluate(()=>latePreview());
+  await aligned('舊縮圖延遲回來');
+  assert.equal(await wb(),latest);
+  assert.equal(await page.evaluate(()=>made-freed),1);
+  await page.evaluate(()=>{inst.state.view='inbox';inst.renderVals();});
+  await page.waitForFunction(()=>!document.documentElement.hasAttribute('data-lg'));
+  assert.equal(await page.evaluate(()=>made-freed),0);
+  await page.evaluate(()=>{inst.state.view='chat';inst.renderVals();});
+  await mode('on');
+  // Reattach without ResizeObserver. An older device must keep full
+  // alignment even if every update replaces text nodes rather than .data.
+  await page.evaluate(()=>{
+    showGlass(false);
+    window.ResizeObserver=undefined;
+    showGlass(true);
+  });
+  await mode('on');
+  await page.evaluate(()=>{ l.querySelector('.xp-bub').textContent='沒有尺寸觀察器'.repeat(9); });
+  await aligned('尺寸觀察器不可用');
+  await page.evaluate(()=>{
+    window.leaving=[...l.querySelectorAll('.xp-bub')].find(el=>el.style.getPropertyValue('--gx'));
+    leaving.replaceChildren(document.createElement('span'));
+    leaving.style.display='none';
+  });
+  await page.waitForFunction(()=>!leaving.style.getPropertyValue('--gx') && !leaving.style.getPropertyValue('--gy'));
+  console.log('PASS liquid wallpaper suspension, same-image race, energy mode, return to inbox');
+  await page.evaluate(() => { document.documentElement.setAttribute('data-chat-style', 'mono'); dispatchEvent(new Event('wcs:change')); });
   assert.deepEqual(await page.evaluate(() => [document.documentElement.hasAttribute('data-lg'), /--(?:g|l-|lg-)/.test(document.documentElement.getAttribute('style') || ''), document.querySelectorAll('[style*="--g"], .cr-back[data-n], .cr-who[data-me]').length, made - freed]), [false, false, 0, 0], '換走要拿乾淨');
   assert.deepEqual(errs, []); console.log('液態排版的玻璃：通過');
 } finally { await browser.close(); srv.close(); }
