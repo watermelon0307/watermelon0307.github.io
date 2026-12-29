@@ -113,6 +113,9 @@
 .xp-view.xp-out .xp-view-bd { opacity: 0 !important; }
 .xp-view-in { position: relative; flex: 1; min-height: 0; width: 100%; display: grid; place-items: center; padding: 60px 10px 10px; box-sizing: border-box; opacity: 0; transform: scale(.92); transition: opacity .3s, transform .35s cubic-bezier(.2, .9, .2, 1); touch-action: none; -webkit-user-select: none; user-select: none; }
 .xp-view-in img { -webkit-user-drag: none; -webkit-touch-callout: none; }
+.xp-view-in img[hidden], .xp-view-save[hidden] { display: none; }
+.xp-view-retry { min-height: 48px; padding: 10px 18px; border: 1px solid #FFFFFF42; border-radius: 26px; font: inherit; font-size: 15px; color: #fff; background: #FFFFFF24; }
+.xp-view-retry:active { background: #FFFFFF40; }
 .xp-view.xp-in .xp-view-in { opacity: 1; transform: none; }
 .xp-view.xp-out .xp-view-in { opacity: 0; transform: scale(.96); }
 .xp-view-in img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; display: block; }

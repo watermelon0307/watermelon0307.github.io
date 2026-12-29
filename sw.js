@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v11002-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v11003-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -88,7 +88,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",157516,"484e913073ef172445701c1723dc3ccadad739116810b9fe50ebfb5c48b20482"],
+  ["os/bridge.js",161748,"c77b7ece7b0b11c491101e40c4fcc1c684fcae1ef2b0e60861f1bb04df5dc670"],
   ["os/bridge.css",27936,"23a6c519a14973b580d51d222e7f70188484f13dd95e9bb6eb7921dad3884693"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v11002-recore";
+const STARTUP_VERSION = "2026-12-29-v11003-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -854,7 +854,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",90296,"a093fd2ae86ad138e4f5f6572a3a8ae7103228693169141cc3f5c282be363140"];
+const ENTRY_DOCUMENT = ["index.html",90296,"c141947b721dadcd9f9b640637793343607e5d09fbcb5b69fb4e9cb4ecdfea12"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -928,22 +928,22 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3988051,"627d0a7dbd6e8b2aa0be0126059e549a6c1efd4aa2a13dbf9e6b79ef5d2c5dd1"],
+  ["index.app.js",3990338,"c74fbdd806457643aca7be6401d88ebdf5b3a301f868cac7629503f0f4f3eb1b"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
-  ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
+  ["os/Main.dc.html",433805,"95b709425fd3977e299de9834b691f1a974bce1f883347b62ee7ef92405f0114"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
   ["warmth-os.js",358053,"ec2290693029039d11ebfb9ccb4a4a133af4b352c41f079723f5a8cb371e8274"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
-  ["os/bridge.js",157516,"484e913073ef172445701c1723dc3ccadad739116810b9fe50ebfb5c48b20482"],
+  ["os/bridge.js",161748,"c77b7ece7b0b11c491101e40c4fcc1c684fcae1ef2b0e60861f1bb04df5dc670"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",136588,"4ed3c3cdf2e1c66b22be2da7b240c18d10f8a955766f8cc2ad460f348fa80fdd"],
   ["os/adapt/chat.js",135312,"a3ad96d6de01ed4be58423e0c4c830aae1b62d03d2371d835fb827af1b46939a"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
-  ["os/chat-plus.js",123446,"4675f281d62e0ab5eb7a04c63061c262417b297109a5a5da8ee423ee2dd22539"],
+  ["os/chat-plus.js",126131,"57967f0dbdf3f12616110ae57cd584c82bd526d8ea1d43e048c1d1e4fcaef095"],
   ["os/chat-styles.js",117907,"e91d1929d649ce7dd22a4ac8cb941cee8d9afe629613bbe98b3cb7b8c92ae1b7"],
   ["os/mcp.js",105637,"4a6df08840d970137bf01c5332121a584c8585667ed2b5cef44dfc5bb680e9c6"],
   ["warmth-os.css",81130,"f85c865f1594e7bc60c998cf0b556ceec40ff7889e0dd7a17fcfdad83e850fd4"],
@@ -994,9 +994,9 @@ const PATCH_FILES = [
   ["os/chat-ops.css",18880,"334d97594bc88d159182e7b620a2d2060e79ceda1919f85700724fa9b224166d"],
   ["os/chat-ops.js",60282,"5e64099cf8d5d2e416cc96e07068b4077fdcf812343077e5a04d49d02bd7e361"],
   ["os/chat-pics.css",13099,"9482653e0b0b3322d666579a80985b77aeb19d38c2a00febc22d3877bd1f39a0"],
-  ["os/chat-pics.js",47110,"17007b0ad743b661b607b6168546c33da60a96b6802eebbdd1ba23b9f8c80d49"],
+  ["os/chat-pics.js",55828,"f0914e853bfdfc1297e694ea7383545b6c112b3dc4e6a76919ac9beddd76dded"],
   ["os/chat-video-store.mjs",3444,"aea3f1ccae2d0d162f7b6b2563258e488b47bfa8449f1ecde2e944237e510009"],
-  ["os/chat-plus.css",40661,"2ac1b8d6653ff67617c6371fb69a67091534eb1d32e57aab4f27b0cb41b5f6fb"],
+  ["os/chat-plus.css",40951,"39885a1d7295730b7944b0eaea7edd0ddbe8ec2444d9a1b6eb85aefb8c8fb9b7"],
   ["os/chat-prose.js",15742,"967233f18bd5041a227e70eefc33964cd3984b36658948396a6e06ee8e9f4562"],
   ["os/chat-reveal.js",2649,"7a3aa3afacb24bdb9dc7bb0d71376d79fe0f41930ebb35c362e6165b01962e01"],
   ["os/chat-scroll.js",48367,"6b8dfc11ed7eb2d0ea1419bdca5c5b351515d4133105269ae17ac76361c74922"],

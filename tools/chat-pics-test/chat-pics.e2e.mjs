@@ -268,8 +268,12 @@ async function run() {
   ok(/1 張私密照片沒有列出來/.test(await mf.textContent('.pk-lib [data-note]')), '而且會說有幾張沒列出來');
   await mf.click('.pk-li:nth-child(1)'); await mf.click('.pk-li:nth-child(2)'); await shot(p, 'library-day');
   await mf.click('.pk-lib [data-x="ok"]'); await ready(mf, 2);
+  eq(await mf.getAttribute('.pk-sw','aria-checked'), 'false', '聊天內選照片預設不附加紀錄');
+  await mf.click('[data-x="alb"]');
   await mf.waitForFunction(() => /句當時的對話/.test(document.querySelector('.pk-sw').textContent), null, { timeout: 8000 });
-  await mf.click('[data-x="ctx"]'); await shot(p, 'album-record-day');
+  await mf.click('[data-x="ctx"]');
+  await mf.waitForSelector('.pk-sheet .pk-ctx');
+  await shot(p, 'album-record-day');
   ok(/外婆家的院子/.test(await mf.textContent('.pk-ctx')) && !/IMG_2044/.test(await mf.textContent('.pk-ctx')), '看得到會帶上什麼；相機檔名不當名字');
   await night(p, true); await shot(p, 'album-record-night'); await night(p, false);
   let n0 = LLM.calls.length; await mf.fill('#xp-cap', '這是老照片'); await mf.click('.pk-sheet [data-x="send"]');
@@ -302,9 +306,41 @@ async function run() {
   await mf.evaluate(() => { const o = WOS.api; window.__o = o; WOS.api = (x, y) => /\/messages$/.test(x) && y && y.body && y.body.images ? Promise.reject(new Error('網路斷了')) : o(x, y); });
   await openPanel(mf); await mf.setInputFiles('.pk-sheet [data-in="album"]', await photos(p, [2, 4])); await ready(mf, 2); await mf.click('.pk-sheet [data-x="send"]');
   await mf.waitForFunction(() => { const i = WOS.instance(); return i.state.threads[i.state.who].filter((m) => m.failed && m.failBody).length === 2; }, null, { timeout: 20000 });
-  await shot(p, 'send-failed'); await mf.evaluate(() => { WOS.api = window.__o; const i = WOS.instance(), m = i.state.threads[i.state.who].find((m) => m.failed && m.failBody); return i.__resend(i.state.who, m.id); });
+  await shot(p, 'send-failed');
+  await mf.evaluate(() => {
+    const i=WOS.instance(), pending=i.state.threads[i.state.who].filter(m=>m.failed&&m.failBody);
+    const urls=pending.map(m=>m.pic);
+    const revoke=URL.revokeObjectURL;
+    window.previewHold={urls,dropped:0,restore(){ URL.revokeObjectURL=revoke; }};
+    URL.revokeObjectURL=function(url) {
+      if (urls.includes(url)) window.previewHold.dropped++;
+      return revoke.call(this,url);
+    };
+    i.__pics.tap(pending[0],i.state.who);
+  });
+  await mf.waitForSelector('.pk-view img');
+  ok(await mf.evaluate(async () => {
+    const t=window.previewHold;
+    return t.urls.length===2 && (await Promise.all(t.urls.map(async url =>
+      url.startsWith('blob:') && (await fetch(url)).ok))).every(Boolean);
+  }), '上傳失敗的兩張預覽仍可以開啟');
+  await mf.evaluate(() => { WOS.api = window.__o; const i = WOS.instance(), m = i.state.threads[i.state.who].find((m) => m.failed && m.failBody); return i.__resend(i.state.who, m.id); });
   await calm(); R = (await rows(p, cid)); eq(R.slice(had).filter((m) => m.kind === 'image').length, 2, '重送後整批都到，沒有多一份');
   ok(await mf.evaluate(() => { const i = WOS.instance(); return !i.state.threads[i.state.who].some((m) => m.failBody) && document.querySelectorAll('.pk-stack').length >= 1; }), '畫面上不再是失敗');
+  ok(await mf.evaluate(() => {
+    const t=window.previewHold;
+    const i=WOS.instance(), list=i.state.threads[i.state.who].filter(m=>m.pic).slice(-2);
+    return !t.dropped && list.length===2 && list.every(m=>m.pic.startsWith('/uploads/')&&m.pic===m.picSrv);
+  }), '送達後改用永久位置，看大圖期間先不收回預覽');
+  await p.keyboard.press('ArrowRight');
+  await mf.waitForFunction(()=> {
+    const img=document.querySelector('.pk-view img');
+    return img?.src===window.previewHold.urls[1] && img.naturalWidth>0;
+  });
+  await mf.click('.pk-view [data-x="close"]');
+  await mf.waitForFunction(()=>window.previewHold.dropped===2,null,{timeout:5000});
+  await mf.evaluate(()=>window.previewHold.restore());
+  ok(true,'相鄰預覽仍可切換，關閉後兩張都會釋放');
 
   console.log('\n邊界');
   const u = R.filter((m) => m.kind === 'image').map((m) => m.content), post = (b) => api(p, '/api/conversations/' + cid + '/messages', { body: b });
@@ -359,6 +395,8 @@ async function run() {
   for (const id of await al.evaluate(() => WarmthAlbum.all().then((l) => l.filter((x) => !x.priv).map((x) => x.id)))) { await al.locator('[data-id="' + id + '"]').last().click(); await sleep(150); }
   await al.click('[data-a="sShare"]'); await al.click('[data-a="sh:chat"]'); await al.waitForSelector('#sc-who [data-c]');
   ok(/2 個會傳進聊天，疊成一疊，TA 看完整批再回你/.test(await al.textContent('.sheet .lead, .lead')) || /疊成一疊/.test(await al.evaluate(() => document.body.textContent)), '說清楚會怎麼傳'); await shot(p, 'album-send');
+  ok(!(await al.isChecked('#sc-rec')), '從相簿分享也預設只傳影像');
+  await al.check('#sc-rec');
   await al.click('#sc-who [data-c="' + cid + '"]');
   await until(async () => (await rows(p, cid)).filter((m) => m.kind === 'image').length === cnt + 2, '兩張都傳進聊天');
   await until(() => LLM.calls.length > n0, 'TA 回覆'); await calm(); c = LLM.calls[n0];
@@ -368,11 +406,37 @@ async function run() {
 
   // 送到了但回應沒回來：再按一次只補回應，不會多一批
   const tot = async () => (await rows(p, cid)).filter((m) => m.kind === 'image').length, t0 = await tot();
-  await al.evaluate(() => { const o = WOS.api; let n = 0; WOS.api = (x, y) => /\/messages$/.test(x) && y && y.body && y.body.images && !n++ ? o(x, y).then(() => { throw new Error('回應沒回來'); }) : o(x, y); });
+  await al.evaluate(() => {
+    const request = WOS.api;
+    window.albumOps = [];
+    WOS.api = async (path, options) => {
+      const images = options?.body?.images;
+      if (!/\/messages$/.test(path) || !images) return request(path,options);
+      const first = !albumOps.length;
+      albumOps.push({ id:options.body.operationId, paths:images.map(x=>x.url).join(","), hasRecord:images.some(x=>x.album) });
+      const reply = await request(path, options);
+      if (first) throw new Error('回應沒回來');
+      return reply;
+    };
+  });
   if (!(await al.$('[data-a="sShare"]:visible'))) { await al.click('[data-a="selmode"]'); await sleep(400); for (const id of await al.evaluate(() => WarmthAlbum.all().then((l) => l.filter((x) => !x.priv).map((x) => x.id)))) { await al.locator('[data-id="' + id + '"]').last().click(); await sleep(150); } }
   await al.click('[data-a="sShare"]'); await al.click('[data-a="sh:chat"]'); await al.waitForSelector('#sc-who [data-c]'); await al.click('#sc-who [data-c="' + cid + '"]');
-  await until(async () => (await tot()) === t0 + 2, '第一次其實已經送到'); await al.waitForSelector('#sc-who [data-c]:enabled'); await al.click('#sc-who [data-c="' + cid + '"]');
+  await until(async () => (await tot()) === t0 + 2, '第一次其實已經送到');
+  const retry = al.locator('#sc-who [data-c="' + cid + '"]');
+  await al.waitForSelector('#sc-who [data-c]:enabled');
+  ok(await al.evaluate(()=>!window.albumOps[0].hasRecord), '從相簿再次分享也不沿用上次的紀錄授權');
+  if (process.env.CHECK_MEDIA_DROP==='1') {
+    await al.check('#sc-rec');
+    await retry.click();
+    await al.waitForFunction(()=>window.albumOps.length===2);
+    await al.waitForSelector('#sc-who [data-c]:enabled');
+    eq(await tot(),t0+2,'變更是否附上紀錄後重試，不會建立第二批');
+    await al.uncheck('#sc-rec');
+  }
+  await retry.click();
   await until(() => al.evaluate(() => !document.querySelector('#sc-who')), '再按一次就完成'); eq(await tot(), t0 + 2, '回應沒回來時再按一次，不會多一批'); await calm();
+  eq(await al.evaluate(()=>new Set(window.albumOps.map(x=>x.id)).size),1,'重試沿用同一個操作編號');
+  eq(await al.evaluate(()=>new Set(window.albumOps.map(x=>x.paths)).size),1,'切換紀錄設定不重傳已確認的影像');
   // 別的角色拍的、傳的照片：自動名字和那個人寫的話不給這一位；同一位的照帶
   const rec = await al.evaluate((me) => { const R = WarmthChatPics.record, y = [{ id: 'c_other', name: '阿川' }], m = [{ id: me, name: '小雪' }]; return [R({ src: 'char', name: '阿川 拍的照片', note: '只想給你看', chars: y }, ['小雪'], me), R({ src: 'chat', ai: true, name: '阿川', chars: y }, ['小雪'], me), R({ src: 'char', name: '小雪 拍的照片', note: '窗邊的光', chars: m }, ['小雪'], me), R({ src: 'import', name: '生日那天', note: '蛋糕很好吃', chars: y }, ['小雪'], me)]; }, conv.members[0]);
   eq(rec, [{ name: '', note: '' }, { name: '', note: '' }, { name: '小雪 拍的照片', note: '窗邊的光' }, { name: '生日那天', note: '蛋糕很好吃' }], '別的角色的名字和私下寫的話不會帶給這一位');

@@ -192,8 +192,21 @@
     // ============================================================
     // 傳照片的面板
     // ============================================================
+    // Keep the exact album permission snapshot with the local job, outside
+    // message data. Also recheck when resending a previously uploaded batch.
+    async function verifyAlbum(cells) {
+      const groups = new Map();
+      for (const c of cells) if (c.verify) {
+        if (!groups.has(c.verify)) groups.set(c.verify, []);
+        groups.get(c.verify).push(c.photoId);
+      }
+      for (const [verify, ids] of groups) await verify(ids);
+    }
     function openSheet(who, src, image) {
-      var nm = K.nameOf(who), cells = [], chain = Promise.resolve(), withAlb = true, showCtx = false, seq = 0;
+      const owner = W.draftOwner(), room = K.convOf(who)?.id;
+      let busy = false, context, offOwner, offSelected;
+      const isHere = () => !el.__closing && belongsTo(owner) && inst.state.who === who && room === K.convOf(who)?.id;
+      var nm = K.nameOf(who), cells = [], chain = Promise.resolve(), withAlb = false, showCtx = false, seq = 0;
       var el = K.overlay('xp-sheet xp-pick pk-sheet', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div>' +
         '<h3>傳給 ' + esc(nm) + '</h3><div class="xp-pv pk-box" data-box></div>' +
         '<div class="pk-from"><button type="button" data-x="album">' + svgI(ICON.pic, 19) + '裝置相簿</button><button type="button" data-x="camera">' + svgI(ICON.cam, 19) + '拍照</button><button type="button" data-x="lib">' + svgI(ICON.lib, 19) + '餘溫相簿</button></div>' +
@@ -225,25 +238,94 @@
         box.className = 'xp-pv pk-box' + (n ? ' xp-has' : '') + (n === 1 ? ' pk-one' : '');
         if (!n) box.innerHTML = '<button type="button" class="xp-pv-empty" data-x="album">' + svgI(ICON.pic, 30) + '<b>選照片或影片</b><small>一次最多 ' + MAX + ' 個</small></button>';
         else box.innerHTML = cells.map(cellHTML).join('') + (n < MAX && n > 1 ? '<button type="button" class="pk-c pk-add" data-x="album" aria-label="再加">' + svgI(ICON.plus, 22) + '<small>' + n + '／' + MAX + '</small></button>' : '');
-        var bad = cells.filter(function (c) { return c.st === 'bad'; }), g = good().length, wait = cells.some(function (c) { return c.st === 'wait'; });
-        sendB.disabled = !g || wait; sendB.textContent = g > 1 ? '傳送 ' + g + ' 個' : '傳送';
+        var bad = cells.filter(c => c.st === 'bad');
         paintNote(); paintAlb();
         if (bad.length && n > 1) note.textContent = bad.length + ' 個傳不了，會略過：' + bad[0].text;
       }
+      function resetRecords() {
+        withAlb = showCtx = false;
+        const request = context;
+        context = null;
+        if (request) { clearTimeout(request.timer); request.controller.abort(); }
+        for (const c of cells) { c.ctxLoad = false; c.ctx = []; c.ctxError = false; }
+      }
+      async function toggleRecords() {
+        if (withAlb) { resetRecords(); paintAlb(); return; }
+        const photos = good().filter(c => c.alb);
+        if (!photos.length || !isHere()) return;
+        withAlb = true;
+        const controller = new AbortController(), group = new Map();
+        const request = context = { controller };
+        for (const c of photos) {
+          c.ctxLoad = true;
+          if (!group.has(c.lookup)) group.set(c.lookup, []);
+          group.get(c.lookup).push(c);
+        }
+        paintAlb();
+        // A change of mind, new selection or dismissal invalidates every late
+        // result, including responses from the local bridge that ignore abort.
+        function finish(selected, lines) {
+          if (request !== context || !withAlb || !isHere()) return;
+          for (const c of selected) {
+            if (c.gone || !c.ctxLoad) continue;
+            c.ctxLoad = false;
+            c.ctxError = !Array.isArray(lines);
+            c.ctx = c.ctxError ? [] : lines;
+          }
+          if (!photos.some(c => c.ctxLoad && !c.gone)) {
+            clearTimeout(request.timer);
+            context = null;
+          }
+          paintAlb();
+        }
+        const valid = await validSelection(photos);
+        if (request !== context) return;
+        if (!valid || !isHere()) { resetRecords(); paintAlb(); return; }
+        request.timer = setTimeout(() => { controller.abort(); finish(photos); }, 6500);
+        for (const [url,selected] of group) {
+          W.api(url, { signal:controller.signal }).then(
+            result => finish(selected, result?.lines), () => finish(selected));
+        }
+      }
+      function enabled() {
+        const list = good();
+        sendB.disabled = busy || !list.length || cells.some(c => c.st === 'wait' || (withAlb && c.ctxLoad));
+        sendB.textContent = busy ? '核對中…' : list.length > 1 ? '傳送 ' + list.length + ' 個' : '傳送';
+      }
       function paintAlb() {
-        var a = cells.filter(function (c) { return c.alb && c.st === 'ok'; });
+        if (el.__closing) return;
+        const a = good().filter(c => c.alb);
+        if (!a.length && withAlb) resetRecords();
+        enabled();
         albBox.hidden = !a.length;
-        if (!a.length) { albBox.innerHTML = ''; return; }
-        var lines = a.reduce(function (n, c) { return n + c.ctx.length; }, 0), load = a.some(function (c) { return c.ctxLoad; });
-        var what = ['時間'].concat(a.some(function (c) { return c.alb.name; }) ? ['名字'] : [], a.some(function (c) { return c.alb.note; }) ? ['備註'] : [], a.some(function (c) { return c.alb.place; }) ? ['地點'] : []);
-        albBox.innerHTML = '<button type="button" class="pk-sw" role="switch" aria-checked="' + withAlb + '" data-x="alb"><span><b>一起帶上照片的紀錄</b><small>' + (load ? '正在找當時的對話…' : what.join('、') + (lines ? '，還有 ' + lines + ' 句當時的對話' : '；這段聊天裡找不到當時的對話')) + '</small></span><i aria-hidden="true"></i></button>' +
-          (withAlb && !load ? '<button type="button" class="pk-more" data-x="ctx" aria-expanded="' + showCtx + '">' + (showCtx ? '收起' : '看看會帶上什麼') + '</button>' : '') +
-          (withAlb && showCtx && !load ? '<ul class="pk-ctx">' + a.map(function (c) {
+        if (!a.length) { albBox.replaceChildren(); return; }
+        // Keep the switch and preview trigger mounted across async reads.
+        if (!albBox.firstElementChild) {
+          albBox.innerHTML = '<button type="button" class="pk-sw" role="switch" data-x="alb"><span><b>一起帶上照片的紀錄</b><small aria-live="polite"></small></span><i aria-hidden="true"></i></button>' +
+            '<button type="button" class="pk-more" data-x="ctx" hidden>看看會帶上什麼</button>';
+        }
+        const sw = albBox.querySelector('.pk-sw'), more = albBox.querySelector('.pk-more');
+        const lines = a.reduce((n, c) => n + c.ctx.length, 0), load = a.some(c => c.ctxLoad);
+        const fields = ['時間'];
+        if (a.some(c => c.alb.name)) fields.push('名字');
+        if (a.some(c => c.alb.note)) fields.push('備註');
+        if (a.some(c => c.alb.place)) fields.push('地點');
+        sw.setAttribute('aria-checked', String(withAlb));
+        sw.querySelector('small').textContent = !withAlb ? '目前只分享影像。開啟後會查找當時的對話。'
+          : load ? '正在找當時的對話…' : fields.join('、') +
+            (lines ? '，還有 ' + lines + ' 句當時的對話' : a.some(c => c.ctxError) ? '' : '；這段聊天裡找不到當時的對話') +
+            (a.some(c => c.ctxError) ? '。未能讀取的對話不會附上。' : '');
+        more.hidden = !withAlb || load;
+        more.setAttribute('aria-expanded', String(showCtx));
+        more.textContent = showCtx ? '收起' : '看看會帶上什麼';
+        albBox.querySelector('.pk-ctx')?.remove();
+        if (withAlb && showCtx && !load) albBox.insertAdjacentHTML('beforeend','<ul class="pk-ctx">' + a.map(function (c) {
             var b = c.alb; return '<li><b>' + esc([b.name, b.at ? day(b.at) : '', b.place].filter(Boolean).join('・') || '照片') + '</b>' + (b.note ? '<p>' + esc(b.note) + '</p>' : '') + c.ctx.map(function (l) { return '<p>' + (l.me ? '你' : esc(nm)) + '：' + esc(l.t) + '</p>'; }).join('') + '</li>';
-          }).join('') + '</ul>' : '');
+        }).join('') + '</ul>');
       }
       function dropCell(c) { if (c.url) URL.revokeObjectURL(c.url); c.gone = true; }
       function addFiles(files, extra) {
+        if (busy || el.__closing) return;
         var list = Array.from(files || []), room = MAX - cells.length, over = list.length - room;
         list = list.slice(0, Math.max(0, room));
         if (over > 0) flash('一次最多 ' + MAX + ' 個，後面 ' + over + ' 個沒有加進來');
@@ -264,37 +346,96 @@
         }, function () { c.st = 'bad'; c.text = '這張圖讀不出來'; });
       }
       function fromLib(ps) {
-        var conv = K.convOf(who), names = [nm, conv && conv.title].filter(Boolean), chId = conv && conv.members && conv.members[0];
+        if (!isHere() || busy) return;
+        const conv = K.convOf(who);
         if (!conv) { flash('這段聊天還沒有接上'); return; }
-        var ex = ps.map(function (x) {
-          var p = x.p, r = record(p, names, chId), o = { ctxLoad: true, alb: { name: r.name, at: p.at, added: p.added, place: String(p.place || '').slice(0, 60), note: r.note } };
-          var org = String(p.origin || '').replace(/^chat:/, '');
-          W.api('/api/conversations/' + encodeURIComponent(conv.id) + '/photo-context?at=' + (+p.at || 0) + (/^\/uploads\//.test(org) ? '&image=' + encodeURIComponent(org) : '')).then(function (r) { return r && r.lines || []; }, function () { return []; })
-            .then(function (l) { var c = cells.find(function (y) { return y.alb === o.alb; }); if (c) { c.ctx = l; c.ctxLoad = false; paintAlb(); } });
-          return o;
+        resetRecords();
+        const ex = ps.map(({p, verify}) => {
+          const r = record(p, [nm, conv.title].filter(Boolean), conv.members?.[0]);
+          const org = String(p.origin || '').replace(/^chat:/, '');
+          return {
+            verify, photoId:p.id,
+            lookup:'/api/conversations/' + encodeURIComponent(conv.id) + '/photo-context?at=' + (+p.at || 0) +
+              (/^\/uploads\//.test(org) ? '&image=' + encodeURIComponent(org) : ''),
+            alb:{ name:r.name, at:p.at, added:p.added, place:String(p.place || '').slice(0, 60), note:r.note }
+          };
         });
-        addFiles(ps.map(function (x) { return x.blob; }), ex);
+        if (!offSelected) offSelected = window.WarmthAlbum.on(selectionChanged);
+        addFiles(ps.map(x => x.blob), ex);
       }
       function pick(kind) { var inp = q('[data-in="' + kind + '"]'); if (cells.length >= MAX) { flash('已經 ' + MAX + ' 個了，先拿掉幾個'); return; } inp.value = ''; inp.click(); }
       el.querySelectorAll('input[type=file]').forEach(function (inp) { inp.addEventListener('change', function () { addFiles(inp.files); }); });
       cap.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!sendB.disabled) sendB.click(); } });
-      el.__esc = function () { K.closeOv(el, function () { if (!el.__sent) cells.forEach(dropCell); }); };
+      async function validSelection(batch) {
+        try {
+          await verifyAlbum(batch);
+          return !el.__closing && batch.every(c => !c.gone);
+        } catch (error) {
+          // The user may still be composing while another tab locks the
+          // album or edits a file. Preserve captions and unaffected files.
+          for (const c of batch) {
+            if (el.__closing || el.__sent) return false;
+            if (!c.verify || c.gone) continue;
+            try { await c.verify(c.photoId); }
+            catch {
+              if (el.__closing || el.__sent) return false;
+              if (c.gone) continue;
+              dropCell(c);
+              cells.splice(cells.indexOf(c), 1);
+            }
+          }
+          if (el.__closing || el.__sent) return false;
+          resetRecords();
+          paint();
+          flash(error?.message || '相簿已變更，請重新選取照片');
+          return false;
+        }
+      }
+      function selectionChanged(what) {
+        if (el.__closing || el.__sent || !['photos','lock','external','external-lock','external-pin'].includes(what)) return;
+        const selected = cells.filter(c => c.verify && !c.gone);
+        if (selected.length) validSelection(selected);
+      }
+      function closeSheet() {
+        if (el.__closing) return;
+        offOwner?.();
+        offSelected?.();
+        resetRecords();
+        K.closeOv(el, () => { if (!el.__sent) cells.forEach(dropCell); });
+      }
+      el.__esc = closeSheet;
+      offOwner = W.onOwnerChange(closeSheet);
+      async function submit() {
+        if (el.__closing || busy || el.__sent || sendB.disabled) return;
+        if (!room || !isHere()) { flash('聊天已切換，照片未送出'); return; }
+        const batch = good();
+        busy = true;
+        if (batch.some(c => c.verify)) {
+          enabled();
+          if (!await validSelection(batch)) { busy = false; enabled(); return; }
+        }
+        if (!isHere()) {
+          busy = false;
+          if (!el.__closing) { enabled(); flash('聊天已切換，照片未送出'); }
+          return;
+        }
+        el.__sent = true;
+        cells.filter(c => c.st !== 'ok').forEach(dropCell);
+        send(who, batch, cap.value.trim(), withAlb);
+        closeSheet();
+      }
       el.addEventListener('click', function (e) {
+        if (el.__closing || el.__sent) return;
         var b = e.target.closest('[data-x]'); if (!b) return;
         var x = b.getAttribute('data-x');
         if (x === 'close') el.__esc();
+        else if (busy) return;
         else if (x === 'album' || x === 'camera') pick(x);
         else if (x === 'lib') { if (cells.length >= MAX) flash('已經 ' + MAX + ' 個了，先拿掉幾個'); else openLib(MAX - cells.length, fromLib); }
         else if (x === 'del') { var i = cells.findIndex(function (c) { return c.id === b.getAttribute('data-id'); }); if (i >= 0) { dropCell(cells[i]); cells.splice(i, 1); paint(); } }
-        else if (x === 'alb') { withAlb = !withAlb; paintAlb(); }
-        else if (x === 'ctx') { showCtx = !showCtx; paintAlb(); }
-        else if (x === 'send' && !sendB.disabled && !el.__sent) {
-          if (inst.state.who !== who) { el.__esc(); flash('聊天已切換，照片未送出'); return; }
-          el.__sent = true;
-          cells.filter(function (c) { return c.st !== 'ok'; }).forEach(dropCell);
-          send(who, good(), cap.value.trim(), withAlb);
-          K.closeOv(el);
-        }
+        else if (x === 'alb') toggleRecords();
+        else if (x === 'ctx' && withAlb && !b.hidden) { showCtx = !showCtx; paintAlb(); }
+        else if (x === 'send') submit();
       });
       paintNote(); paint();
       if (image) addFiles(Array.isArray(image) ? image : [image]);
@@ -308,12 +449,28 @@
       var el = K.overlay('xp-sheet pk-lib', '<div class="xp-scrim" data-x="close"></div><div class="xp-panel" role="document"><div class="xp-grab" aria-hidden="true"></div><h3>餘溫相簿</h3><div class="pk-lg" data-grid><p class="pk-em" role="status">讀取相簿…</p></div><p class="xp-note" data-note></p>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="close">取消</button><button type="button" class="xp-go" data-x="ok" disabled>加入</button></div></div>', '從餘溫相簿挑');
       var grid = el.querySelector('[data-grid]'), okB = el.querySelector('[data-x="ok"]'), note = el.querySelector('[data-note]'), A = null, list = [], sel = [], shown = 0, io = null, busy = false;
+      let offOwner, offLibrary;
+      function close() {
+        if (el.__closing) return;
+        io?.disconnect();
+        offOwner?.();
+        offLibrary?.();
+        K.closeOv(el);
+      }
+      el.__esc = close;
+      offOwner = W.onOwnerChange(close);
       W.loadScript('album-store.js').then(function () {
         A = window.WarmthAlbum;
         if (!A) throw new Error('相簿沒有載入，等一下再試');
         return A.all();
       }).then(function (all) {
         if (el.__closing) return;
+        offLibrary = A.on(what => {
+          if (['lock','external','external-lock','external-pin'].includes(what)) {
+            close();
+            flash('相簿已變更，請重新開啟');
+          }
+        });
         var priv = all.filter(function (p) { return p.priv && !p.del; }).length;
         list = all.filter(function (p) { return !p.del && !p.priv && !p.raw; }).sort(function (a, b) { return b.at - a.at; });
         note.textContent = priv ? priv + ' 張私密照片沒有列出來；要傳的話，請到相簿解鎖後再分享。' : '';
@@ -334,7 +491,7 @@
         if (io) io.disconnect();
         if (shown < list.length && window.IntersectionObserver) { io = new IntersectionObserver(function (es) { if (es.some(function (e) { return e.isIntersecting; })) more(); }, { root: grid, rootMargin: '400px' }); io.observe(grid.lastElementChild); }
       }
-      function thumb(b, id) { A.url(id, 't').then(function (u) { if (u) { b.style.backgroundImage = K.cssURL(u); } }, function () { b.classList.add('pk-no'); }); }
+      function thumb(b, id) { A.url(id, 't').then(function (u) { if (u && !el.__closing) { b.style.backgroundImage = K.cssURL(u); } }, function () { b.classList.add('pk-no'); }); }
       function paint() {
         grid.querySelectorAll('.pk-li').forEach(function (b) { var i = sel.indexOf(b.getAttribute('data-id')); b.setAttribute('aria-pressed', String(i >= 0)); b.querySelector('em').textContent = i >= 0 ? i + 1 : ''; });
         okB.disabled = !sel.length || busy; okB.textContent = busy ? '拿照片…' : sel.length ? '加入 ' + sel.length + ' 個' : '加入';
@@ -347,13 +504,24 @@
           paint(); return;
         }
         if (!b) return;
-        if (b.getAttribute('data-x') === 'close') K.closeOv(el);
+        if (b.getAttribute('data-x') === 'close') close();
         else if (sel.length && !busy) {
           busy = true; paint();
           var verify = A.permission(sel), out = [];
-          sel.reduce(function (pr, id) {
-            return pr.then(function () { return verify(id); }).then(function () { return A.fullBlob(id); }).then(function (bl) { if (!bl) throw new Error('有一張照片的檔案不在這台裝置'); out.push({ p: A.byId(id), blob: bl }); });
-          }, Promise.resolve()).then(function () { K.closeOv(el); done(out); }, function (er) { busy = false; paint(); flash(er && er.message || '照片拿不出來，再試一次'); });
+          sel.reduce((pr, id) => pr.then(async () => {
+            if (el.__closing) return;
+            await verify(id);
+            const blob = await A.fullBlob(id);
+            if (!blob) throw new Error('有一張照片的檔案不在這台裝置');
+            out.push({ p:A.byId(id), blob, verify });
+          }), Promise.resolve()).then(() => verify()).then(() => {
+            if (!el.__closing) { close(); done(out); }
+          }).catch(er => {
+            if (el.__closing) return;
+            busy = false;
+            paint();
+            flash(er?.message || '照片拿不出來，再試一次');
+          });
         }
       });
     }
@@ -372,6 +540,7 @@
       if (!conv) { flash('這段聊天還沒有接上'); return; }
       var job = { id: rid('L'), op: rid('p_'), who: who, conv: conv.id, owner: W.draftOwner && W.draftOwner(), caption: caption, cells: cells };
       cells.forEach(function (c) {
+        pendingPreviews.set(c.url, { views:0, done:false });
         if (c.vid) { c.key = rid('v_'); live[c.key] = c.file; }
         c.send = withAlb && c.alb ? Object.assign({}, c.alb, { ctx: c.ctx.map(function (l) { return l.id; }) }) : null;
       });
@@ -383,9 +552,54 @@
       jobs[job.id] = job;
       run(job);
     }
+    // The picker creates one temporary object URL per file. Only a confirmed
+    // batch may switch to durable upload paths. A viewer keeps its original
+    // selection (including adjacent photos) until its closing animation ends.
+    const pendingPreviews = new Map();
+    function dropPreview(url) {
+      if (pendingPreviews.delete(url)) URL.revokeObjectURL(url);
+    }
+    function holdPreviews(urls) {
+      const held = urls.filter(url => pendingPreviews.has(url));
+      if (!held.length) return;
+      for (const url of held) pendingPreviews.get(url).views++;
+      return () => {
+        for (const url of held) {
+          const record = pendingPreviews.get(url);
+          if (record && --record.views === 0 && record.done) dropPreview(url);
+        }
+      };
+    }
+    function disposePreviews() {
+      for (const url of pendingPreviews.keys()) dropPreview(url);
+      jobs = {};
+      live = Object.create(null);
+    }
+    window.addEventListener('wos:discard', disposePreviews);
+    W.onOwnerChange(disposePreviews);
     function release(job) {
-      for (const c of job.cells) if (c.key) delete live[c.key];
       delete jobs[job.id];
+      const finished = [];
+      for (const c of job.cells) {
+        if (c.key) delete live[c.key];
+        if (/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(c.done?.url)) finished.push(c.url);
+      }
+      if (!finished.length || !belongsTo(job.owner)) return;
+      patch(job.who, job.ids, (m, i) => {
+        const cell = job.cells[i];
+        return cell.url === m.pic && finished.includes(m.pic)
+          ? { pic:cell.done.url, picSrv:cell.done.url, upl:false } : {};
+      });
+      // Allow the outgoing picker and the current render to finish first.
+      setTimeout(() => {
+        for (const url of finished) {
+          const record = pendingPreviews.get(url);
+          if (record) {
+            record.done = true;
+            if (!record.views) dropPreview(url);
+          }
+        }
+      }, 450);
     }
     function run(job) {
       var cells = job.cells, pics = cells.filter(function (c) { return !c.vid; }), vids = cells.length - pics.length;
@@ -394,7 +608,8 @@
         return cells.reduce(function (pr, c) {
           return pr.then(function () { return c.done ? null : one(c); });
         }, Promise.resolve());
-        async function upload(blob) {
+        async function upload(blob, c) {
+          if (c.verify) await c.verify(c.photoId);
           if (!belongsTo(job.owner)) throw new Error('已經換了身分');
           return K.upload(blob);
         }
@@ -416,18 +631,19 @@
             }
             // 重試從上次未完成的畫面開始，不重寫已保存的影片或重傳已確認的畫面。
             const urls = c.uploaded || (c.uploaded = []);
-            while (urls.length < frames.length) urls.push(await upload(frames[urls.length]));
-            c.done = { url: urls[0], video: { dur: v.dur, w: v.w, h: v.h, frames: urls, name: c.file.name || '', size: c.file.size || 0 } };
+            while (urls.length < frames.length) urls.push(await upload(frames[urls.length], c));
+            c.done = { url: urls[0], video: { dur: v.dur, w: v.w, h: v.h, frames: urls, name: c.alb ? (c.send?.name || '') : (c.file.name || ''), size: c.file.size || 0 } };
             if (c.kept) c.done.video.key = c.key;
             v.frames = null;
           } else {
             const r = await K.prepPic(c.file || c.doc, 'chat', small);
-            c.done = { url: await upload(r?.ok ? r.blob : c.doc) };
+            c.done = { url: await upload(r?.ok ? r.blob : c.doc, c) };
           }
           // 有上傳結果即可以原本的 operationId 重送，不必把整段影片留在工作佇列。
           c.file = c.doc = null;
         }
-      }).then(function () {
+      }).then(async function () {
+        if (cells.some(c => c.verify)) await verifyAlbum(cells);
         if (!belongsTo(job.owner)) throw new Error('已經換了身分');
         patch(job.who, job.ids, function (m, i) { return { upUrl: cells[i].done.url }; });
         var body = { images: cells.map(function (c) { var o = Object.assign({}, c.done); if (c.send) o.album = c.send; return o; }),
@@ -588,7 +804,16 @@
         (n > 1 ? '<button type="button" data-x="prev" aria-label="上一個">' + svgI(ICON.prev, 20) + '</button><span class="pk-vn"></span><button type="button" data-x="next" aria-label="下一個">' + svgI(ICON.next, 20) + '</button>' : '') +
         '<a class="xp-view-save" aria-label="存到裝置" hidden>' + svgI(ICON.save, 20) + '</a><button type="button" data-x="close" data-focus aria-label="關閉">' + svgI(ICON.x, 20) + '</button></div>', '看照片和影片');
       var stage = el.querySelector('.xp-view-in'), cap = el.querySelector('.xp-view-cap'), save = el.querySelector('.xp-view-save'), gest = null, url = '', turnId = 0, down = null;
-      let shown = true, timer;
+      const release = holdPreviews(ms.map(m => m.pic));
+      let shown = true;
+      const pending = new Set();
+      function watch(source, apply) {
+        const id = turnId;
+        const stop = K.watchMedia(source, value => {
+          if (id === turnId && !el.__closing) apply(value);
+        });
+        if (stop) pending.add(stop);
+      }
       const off = W.onVisibility(on => {
         shown = on;
         if (!on) stage.querySelector('video')?.pause();
@@ -597,7 +822,9 @@
       window.addEventListener('wos:discard', shut);
       offOwner = W.onOwnerChange(shut);
       function clear() {
-        clearTimeout(timer);
+        for (const cancel of pending) cancel();
+        pending.clear();
+        save.removeAttribute('href');
         if (gest) { gest.destroy(); gest = null; }
         const v = stage.querySelector('video');
         if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
@@ -612,33 +839,41 @@
         offOwner?.();
         document.removeEventListener('keydown', keys);
         window.removeEventListener('wos:discard', shut);
-        K.closeOv(el);
+        K.closeOv(el, release);
       }
       function keys(e) { if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1); }
       function go(by) { if (n > 1 && !el.__closing) { idx = (idx + by + n) % n; show(); } }
-      function show(attempt = 0) {
+      function show() {
         if (el.__closing) return;
         clear();stage.classList.remove('wm-linked');
-        var m = ms[idx], my = ++turnId, b = m.alb || {}, src = K.mediaURL(m.pic);
+        var m = ms[idx], my = ++turnId, b = m.alb || {}, src = '';
         cap.textContent = [m.text || m.vid && m.picCap, [b.name, b.at ? day(b.at) : ''].filter(Boolean).join('・')].filter(Boolean).join('　');
         cap.hidden = !cap.textContent; save.hidden = true;
         var vn = el.querySelector('.pk-vn'); if (vn) vn.textContent = (idx + 1) + '／' + n;
         stage.innerHTML = '<span class="xp-pv-spin" role="status" aria-label="讀取中"></span>';
         if (!m.vid) {
-          if (!src) {
-            if (attempt < 16) {
-              timer = setTimeout(() => { if (my === turnId) show(attempt + 1); }, 250);
-            } else {
-              stage.innerHTML = '<div class="pk-gone" role="status"><b>照片讀取失敗</b><p>請確認連線後重新開啟。</p></div>';
-            }
-            return;
+          function fail() {
+            if (el.__closing || my !== turnId) return;
+            if (gest) { gest.destroy(); gest = null; }
+            save.hidden = true;
+            save.removeAttribute('href');
+            stage.innerHTML = '<div class="pk-gone" role="status"><b>照片讀取失敗</b><button type="button" data-x="retry">重新載入</button></div>';
           }
-          stage.innerHTML = '<img alt="' + esc(m.text || '第 ' + (idx + 1) + ' 張照片') + '" src="' + esc(src) + '">';
-          save.href = src; save.download = 'warmth-photo.jpg'; save.hidden = false;
-          if (source && my===1) window.WarmthMotion?.expandImage(stage.firstElementChild,source);
-          if (window.YWPinch) gest = window.YWPinch.attach(stage, stage.firstElementChild, { zoom: true, backdrop: el.querySelector('.xp-view-bd'), fade: [cap, el.querySelector('.xp-view-bar')], onTap: function () { if (eat < Date.now()) shut(); }, onClose: shut });
+          watch(m.pic, src => {
+            if (!src) { fail(); return; }
+            stage.innerHTML = '<img alt="' + esc(m.text || '第 ' + (idx + 1) + ' 張照片') + '" src="' + esc(src) + '">';
+            stage.firstElementChild.onerror = fail;
+            save.href = src; save.download = 'warmth-photo.jpg'; save.hidden = false;
+            if (source && my===1) window.WarmthMotion?.expandImage(stage.firstElementChild,source);
+            if (window.YWPinch) gest = window.YWPinch.attach(stage, stage.firstElementChild, { zoom: true, backdrop: el.querySelector('.xp-view-bd'), fade: [cap, el.querySelector('.xp-view-bar')], onTap: function () { if (eat < Date.now()) shut(); }, onClose: shut });
+          });
           return;
         }
+        watch(m.pic, value => {
+          src = value;
+          const v = stage.querySelector('video');
+          if (v && src) v.poster = src;
+        });
         var body = live[m.vid.key];
         (body ? Promise.resolve(body) : VID.get(m.vid.key)).then(function (f) {
           if (my !== turnId || el.__closing) return;
@@ -652,12 +887,22 @@
           save.href = url; save.download = (f.name || 'warmth-video').replace(/[\\/:*?"<>|]/g, '_'); save.hidden = false;
         });
       }
-      function gone(m, src, why, k) {   // k：畫面還在讀，等一下再畫（最多 4 秒）
-        var fr = (m.vid.frames || [m.pic]).map(function (u) { return K.mediaURL(u); }).filter(Boolean);
-        if (!fr.length && src) fr = [src];
-        var all = (m.vid.frames || [m.pic]).length, my = turnId;
-        if (fr.length < all && (k || 0) < 20) timer = setTimeout(function () { if (my === turnId && !el.__closing) gone(m, src, why, (k || 0) + 1); }, 200);
-        stage.innerHTML = '<div class="pk-gone"><b>' + (why ? '播不出來' : '影片檔不在這台裝置') + '</b><p>' + esc(why || '影片本體只留在當初傳送的裝置（清過瀏覽資料也會不見）。這裡只剩當時給 TA 看的畫面。') + '</p><div>' + fr.map(function (u, i) { return '<img alt="第 ' + (i + 1) + ' 格畫面" src="' + esc(u) + '">'; }).join('') + '</div></div>';
+      function gone(m, src, why) {
+        const frames = m.vid.frames?.length ? m.vid.frames : [m.pic];
+        stage.innerHTML = '<div class="pk-gone"><b>' + (why ? '播不出來' : '影片檔不在這台裝置') + '</b><p>' + esc(why || '影片本體只留在當初傳送的裝置（清過瀏覽資料也會不見）。這裡只剩當時給 TA 看的畫面。') + '</p><div></div></div>';
+        const strip = stage.querySelector('.pk-gone > div');
+        frames.forEach((path, i) => {
+          const im = new Image();
+          im.alt = '第 ' + (i + 1) + ' 格畫面';
+          im.hidden = true;
+          strip.appendChild(im);
+          watch(path, value => {
+            const frame = value || (i === 0 ? src : '');
+            if (!frame) { im.remove(); return; }
+            im.src = frame;
+            im.hidden = false;
+          });
+        });
       }
       el.__esc = shut;
       document.addEventListener('keydown', keys);
@@ -669,13 +914,13 @@
       }, true);
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x]');
-        if (b) { var x = b.getAttribute('data-x'); if (x === 'close') shut(); else go(x === 'prev' ? -1 : 1); return; }
+        if (b) { var x = b.getAttribute('data-x'); if (x === 'close') shut(); else if (x === 'retry') show(); else go(x === 'prev' ? -1 : 1); return; }
         if (e.target === stage && !gest) shut();
       });
       show();
     }
 
-    inst.__pics = { open: openSheet, redraw: function () { K.refresh(); }, resend: resend, match: match, tap: tap, rowOf: function (who, id) { return who === inst.state.who && rowMap[String(id)] || String(id); } };
+    inst.__pics = { open: openSheet, holdPreviews: holdPreviews, redraw: function () { K.refresh(); }, resend: resend, match: match, tap: tap, rowOf: function (who, id) { return who === inst.state.who && rowMap[String(id)] || String(id); } };
     scheduleVideoSweep();
     K.refresh();
   });

@@ -2399,20 +2399,21 @@
   var RE = /^(?:\.\.)?(\/uploads\/[\w.-]+)$/, BG = /url\((["']?)(?:\.\.)?(\/uploads\/[\w.-]+)\1\)/g;
   // 圖片網址只在這個視窗、這個登入帳號使用。只回收已經沒有顯示的圖片。
   const cache = new Map();
-  let observingOwner=false, retired=false, observer;
+  let observingOwner=false, uploadOwner, retired=false, observer;
   // Local uploads exist in the shell, never at a public URL. A CSS variable
   // is a placeholder, so preparing a hidden profile or a long contact list
   // cannot start a download. Only renderers that mount a node call get().
   const localFill=/var\(--wos-upload-(avatar|image)-([\w-]+),\s*none\)/g;
   const bindings=new Map();
-  window.WOS.uploadFill=function(path,avatar) {
+  window.WOS.uploadFill=function(path,avatar,preview=false) {
     if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return '';
     const id=btoa(path).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-    return 'var(--wos-upload-'+(avatar?'avatar':'image')+'-'+id+',none) center / cover no-repeat';
+    return 'var(--wos-upload-'+(preview?'preview':avatar?'avatar':'image')+'-'+id+',none) center / cover no-repeat';
   };
   function stopUploads() {
     retired=true;
     observer?.disconnect();
+    stopPreviews();
     trim(true);
     bindings.clear();
   }
@@ -2439,8 +2440,10 @@
     clearTimeout(timer); timer=0;
     if (!all && !reserve && !overBudget()) return;
     const visible=new Set();
-    if (!all) for (const el of document.querySelectorAll('img[src^="blob:"],[style*="blob:"]')) {
+    if (!all) for (const el of document.querySelectorAll('img[src^="blob:"],video[poster^="blob:"],a[download][href^="blob:"],[style*="blob:"]')) {
       if (el.tagName==='IMG') visible.add(el.src);
+      if (el.tagName==='VIDEO') visible.add(el.poster);
+      if (el.tagName==='A') visible.add(el.href);
       for (const match of (el.getAttribute('style')||'').matchAll(/blob:[^"')\s]+/g)) visible.add(match[0]);
     }
     for (const [key,e] of cache) {
@@ -2453,11 +2456,17 @@
   }
   window.addEventListener('pagehide',ev=>ev.persisted ? trim(false) : stopUploads());
   window.addEventListener('wos:discard',stopUploads);
-  window.addEventListener('storage',ev=>{if (!ev.key || ev.key==='yowen_session') trim(true);});
+  window.addEventListener('storage', ev => {
+    if (!observingOwner || (ev.key && ev.key !== 'yowen_session')) return;
+    // A token refresh for this profile must not revoke displayed images.
+    // A profile change must clear their CSS as well as their object URLs.
+    if (!window.WOS.isCurrentProfile() || window.WOS.draftOwner() !== uploadOwner) stopUploads();
+  });
   document.addEventListener('wos:hidden',()=>trim(false));
   function get(p) {
     if (!observingOwner) {
       observingOwner=true;
+      uploadOwner=window.WOS.draftOwner();
       window.WOS.onOwnerChange(stopUploads);
     }
     if (retired || !window.WOS.isCurrentProfile()) return {};
@@ -2489,6 +2498,8 @@
         // A disposed consumer must not invalidate the URL for other rows.
         try { apply(e.url); } catch { /* other previews still need this blob */ }
       }
+      // A retry in the full-screen viewer may have recovered a failed bubble.
+      for (const job of failedPreviews) if (job.path===p) job.paint(e.url);
       later();
     }).catch(()=>{
       // 下次呈現可重試，避免短暫失敗永久污染快取。
@@ -2580,6 +2591,99 @@
     if (next!==style) el.setAttribute('style',next);
     if (avatar) el.style.color='transparent';
   }
+  // A photo can have a mounted button long before it reaches the chat viewport.
+  // Keep its source in the CSS variable so a recycled element can be observed
+  // again without storing a second permanent set of object URLs in the chat.
+  const previewFill = /var\((--wos-upload-preview-([\w-]+)),\s*none\)/;
+  let view, active = false, stopVisibility;
+  const previewJobs = new Map(), failedPreviews = new Set();
+  function reconnectPreviews() {
+    // Take a snapshot: an invalid path may fail immediately during sync.
+    for (const job of [...failedPreviews]) job.retry();
+  }
+  function startPreviews() {
+    if (stopVisibility) return;
+    window.addEventListener('online', reconnectPreviews);
+    if (window.IntersectionObserver) view = new IntersectionObserver(entries => {
+      for (const item of entries) {
+        const job = previewJobs.get(item.target);
+        if (job) { job.near = item.isIntersecting; job.sync(); }
+      }
+    }, { rootMargin:'240px 0px', scrollMargin:'240px 0px' });
+    stopVisibility = window.WOS.onVisibility(on => {
+      active = on;
+      for (const job of previewJobs.values()) job.sync();
+      if (!on) trim(false);
+    });
+  }
+  function stopPreviews() {
+    window.removeEventListener('online', reconnectPreviews);
+    view?.disconnect();
+    view = null;
+    stopVisibility?.();
+    stopVisibility = null;
+    for (const job of previewJobs.values()) job.cancel();
+  }
+  function preview(el, match) {
+    const old = previewJobs.get(el);
+    if (!match && !old) return;
+    if (match && old?.field === match[1]) { old.restore(); return; }
+    old?.cancel();
+    if (!match || retired) return;
+    const [,field,id] = match, path = decoded(id);
+    if (!path) return;
+    startPreviews();
+    let slots = bindings.get(el);
+    if (!slots) bindings.set(el, slots = new Map());
+    let url = '', stop, started = false;
+    const current = () => !retired && mounted(el) && previewJobs.get(el) === job &&
+      (el.getAttribute('style') || '').includes('var(' + field + ',');
+    function clear() {
+      failedPreviews.delete(job);
+      stop?.();
+      stop = null;
+      started = false;
+      if (url) el.style.removeProperty(field);
+      url = '';
+    }
+    function restore() {
+      // Resizing a bubble can rewrite style even though the image did not change.
+      if (url && !el.style.getPropertyValue(field).includes(url))
+        el.style.setProperty(field, 'url("' + url + '")');
+    }
+    const job = {
+      path, field, near:!view, restore,
+      retry() { clear(); job.sync(); },
+      paint(src) {
+        if (!current() || !active || !job.near) return;
+        if (!src) {
+          failedPreviews.add(job);
+          return;
+        }
+        failedPreviews.delete(job);
+        url = src;
+        restore();
+        el.dispatchEvent(new CustomEvent('wos:photo', { bubbles:true, detail:{ path, url } }));
+      },
+      cancel() {
+        view?.unobserve(el);
+        clear();
+        previewJobs.delete(el);
+        slots.delete('preview');
+        if (!slots.size) bindings.delete(el);
+      },
+      sync() {
+        if (!active || !job.near || !current()) { clear(); return; }
+        if (started) return;
+        started = true;
+        stop = window.WOS.watchUpload(path, job.paint);
+      }
+    };
+    slots.set('preview', job);
+    previewJobs.set(el, job);
+    if (view) view.observe(el);
+    else job.sync();
+  }
   function fixBg(el) {
     const style=el.getAttribute('style')||'';
     let paths;
@@ -2592,9 +2696,11 @@
       for (const match of style.matchAll(BG)) paths.add(match[2]);
     }
     const slots=bindings.size && bindings.get(el);
+    if (mounted(el) && (style.includes('--wos-upload-preview-') || previewJobs.has(el)))
+      preview(el,previewFill.exec(style));
     if ((!paths && !slots) || !mounted(el)) return;
     if (slots) for (const [key,job] of slots) {
-      if (key!=='src' && !paths?.has(key)) job.cancel();
+      if (key!=='src' && key!=='preview' && !paths?.has(key)) job.cancel();
     }
     if (paths) for (const p of paths) bind(el,p,p,url=>paintBg(el,p,url));
   }

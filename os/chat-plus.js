@@ -52,31 +52,54 @@
     wallet().then(function (w) { if (w) refresh(); });
     function shown(yuan) { var v = (+yuan || 0) * cur.per; return v % 1 ? v.toFixed(2) : v.toFixed(2); }
 
-    // ---------- 圖片：/uploads/ 的檔案在外殼的記憶體裡，iframe 裡要先拿回來變成 blob 網址 ----------
-    var media = {}, dims = {};
-    function measure(key, url) {
-      if (dims[key] || !url) return;
-      dims[key] = { w: 0, h: 0 };
-      var im = new Image();
-      im.onload = function () { dims[key] = { w: im.naturalWidth || 1, h: im.naturalHeight || 1 }; refresh(); };
-      im.onerror = function () { dims[key] = { w: 1, h: 1, err: true }; refresh(); };
+    // A row can be prepared before it has a DOM node. Resolve local files only
+    // when their preview approaches the viewport. Bound the size metadata too.
+    const dims = new Map(), direct = new WeakMap();
+    let refreshFrame = 0;
+    function measure(key, url, row) {
+      const cache = row ? direct : dims;
+      const id = row || key;
+      if (!url || cache.get(id)?.key === key) return;
+      if (!row && dims.size >= 384) dims.delete(dims.keys().next().value);
+      const box = { key, w:0, h:0 };
+      cache.set(id, box);
+      const im = new Image();
+      im.onload = () => {
+        if (cache.get(id) !== box) return;
+        box.w = im.naturalWidth || 1;
+        box.h = im.naturalHeight || 1;
+        if (!refreshFrame) refreshFrame = requestAnimationFrame(() => {
+          refreshFrame = 0;
+          if (W.isCurrentProfile() && root.isConnected) refresh();
+        });
+      };
+      im.onerror = () => { box.err = true; };
+      im.decoding = 'async';
       im.src = url;
     }
-    function mediaURL(src) {
-      src = String(src || '').trim();
+    root.addEventListener('wos:photo', event => {
+      const { path, url } = event.detail || {};
+      if (path && url?.startsWith('blob:')) measure(path, url);
+    });
+    function local(src) { return /^\/uploads\//.test(src); }
+    function photoFill(src, row) {
       if (!src) return '';
-      if (!/^\/uploads\//.test(src)) { measure(src, src); return src; }
-      var e = media[src];
-      if (e) return e.url;
-      media[src] = { url: '' };
-      var get = host && host.fetch ? host.fetch(src) : fetch(src);
-      Promise.resolve(get).then(function (r) { if (!r || !r.ok) throw new Error('HTTP'); return r.blob(); })
-        .then(function (b) { var u = URL.createObjectURL(b); media[src] = { url: u }; measure(src, u); refresh(); })
-        .catch(function () { media[src] = { url: '', err: true }; });
-      return '';
+      if (local(src)) return W.uploadFill?.(src, false, true) || '';
+      if (row) measure(src, src, row);
+      return cssURL(src) + ' center/cover no-repeat';
     }
-    function picBox(key, maxW, maxH) {
-      var d = dims[key];
+    // A viewer subscribes to the same read as the bubble and can cancel it
+    // immediately if the user leaves or moves on to another image.
+    function watchMedia(src, paint) {
+      src = String(src || '').trim();
+      if (local(src)) {
+        if (W.watchUpload) return W.watchUpload(src, paint);
+        paint('');
+      } else paint(src);
+      return null;
+    }
+    function picBox(key, maxW, maxH, row) {
+      const d = local(key) ? dims.get(key) : direct.get(row);
       if (!d || !d.w || d.err) return { w: Math.min(maxW, 156), h: Math.min(maxH, 156) };
       var k = Math.min(maxW / d.w, maxH / d.h);
       return { w: Math.max(70, Math.round(d.w * k)), h: Math.max(56, Math.round(d.h * k)) };
@@ -132,7 +155,12 @@
 
     // ---------- 頭像 ----------
     function avHTML(who, cls) {
-      var ch = chOf(who), C = (inst.CH && inst.CH[who]) || {}, src = ch && ch.avatar ? mediaURL(ch.avatar) : '';
+      var ch = chOf(who), C = (inst.CH && inst.CH[who]) || {}, src = ch?.avatar || '';
+      if (local(src)) {
+        const bg = W.uploadFill?.(src, true);
+        if (bg) return '<span class="xp-av ' + (cls || '') + '" style="background:' + esc(bg) + '">' + esc(C.mark || 'TA') + '</span>';
+        src = '';
+      }
       if (src) return '<span class="xp-av ' + (cls || '') + '" style="background-image:' + esc(cssURL(src)) + '"></span>';
       return '<span class="xp-av ' + (cls || '') + '" style="background:' + esc(C.bg || '#8EA2FF') + ';color:' + esc(C.ink || '#fff') + '">' + esc(C.mark || Array.from(nameOf(who)).slice(-1)[0] || 'TA') + '</span>';
     }
@@ -222,8 +250,8 @@
       var k = cd.kind, nm = nameOf(who);
       if (k === 'gift' && inst.__giftVM) return inst.__giftVM(cd, m, who);   // 禮物（chat-gift.js）
       if (k === 'music') {
-        var sg = cd.song || {}, art = sg.artwork ? mediaURL(sg.artwork) : '', on = song.id === m.id;
-        return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art ? cssURL(art) + ' center/cover' : 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
+        var sg = cd.song || {}, art = photoFill(sg.artwork), on = song.id === m.id;
+        return { xCardCls: 'xp-music' + (on ? ' xp-on' : ''), xCardIc: on ? IC.pause : (sg.previewUrl ? IC.play : IC.music), xCardArt: art || 'linear-gradient(135deg, #FF8FB1, #9D8CFF)',
           xCardT: cd.title || '一首歌', xCardS: cd.artist || '分享了一首歌', xCardF: on ? '試聽中 · 點一下停止' : sg.previewUrl ? '點一下試聽' : '音樂', xCardAria: '歌曲：' + (cd.title || '') + (cd.artist ? '，' + cd.artist : '') };
       }
       if (k === 'bond') {
@@ -289,9 +317,9 @@
       if (m.sid && m.from === 'npc' && inst.__textStreams?.has(m.sid)) o.xStream = m.sid;
       // 照片
       if (m.pic || m.picGrad || m.picCap) {
-        var src = m.pic || '', url = src ? mediaURL(src) : '', box = src ? picBox(src, 176, 232) : { w: 168, h: 212 }, cap = String(m.picCap || '');
+        var src = m.pic || '', url = photoFill(src, m), box = src ? picBox(src, 176, 232, m) : { w: 168, h: 212 }, cap = String(m.picCap || '');
         var grad = m.picGrad && m.picGrad.length ? 'linear-gradient(160deg, ' + m.picGrad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)';
-        Object.assign(o, { xPic: true, xPicW: box.w, xPicH: box.h, xPicBg: (url ? cssURL(url) + ' center/cover no-repeat, ' : '') + grad, xPicCap: cap, xPicCapOn: !url && !!cap,
+        Object.assign(o, { xPic: true, xPicW: box.w, xPicH: box.h, xPicBg: (url ? url + ', ' : '') + grad, xPicCap: cap, xPicCapOn: !url && !!cap,
           xPicAria: (mine ? '我傳的照片' : nameOf(who) + ' 傳的照片') + (cap ? '：' + cap : '') + '，點開看大圖', isImg: false, bub: !!txt });
       }
       // 語音
@@ -307,8 +335,11 @@
       // 表情包：AI 的（網址）、自己傳過的（這台裝置記得是哪一張）、內建的（用名字對）
       if (m.type === 'stk' && !vm.isStk) {
         if (m.stkUrl) {
-          var su = mediaURL(m.stkUrl), sb = picBox(m.stkUrl, 124, 124);
-          Object.assign(o, { isStk: true, bub: false, stkUrl: su || BLANK, stkW: sb.w, stkH: sb.h, stkAria: '表情：' + (m.stkName || '') + '，點開看大圖', stkTap: function () { if (su) viewer({ src: su, cap: (m.stkName || '') + (m.stkMean ? '｜' + m.stkMean : ''), stk: true }); } });
+          const su = m.stkUrl, preview = local(su);
+          if (!preview) measure(su, su, m);
+          const sb = picBox(su, 124, 124, m);
+          if (preview) o.xStkFill = photoFill(su).replace('/ cover', '/ contain');
+          Object.assign(o, { isStk: true, bub: false, stkUrl: preview ? BLANK : su, stkW: sb.w, stkH: sb.h, stkAria: '表情：' + (m.stkName || '') + '，點開看大圖', stkTap: function () { if (su) viewer({ src: su, cap: (m.stkName || '') + (m.stkMean ? '｜' + m.stkMean : ''), stk: true }); } });
         } else {
           var sid = m.stkId || findStk(m.stkName);
           if (sid && typeof inst.stkVM === 'function') { var sv = inst.stkVM({ type: 'stk', sid: sid, id: m.id }, who); if (sv && sv.isStk) Object.assign(o, sv); }
@@ -492,7 +523,7 @@
       if (!m) return;
       if (b.classList.contains('xp-pic')) {
         if (inst.__pics && inst.__pics.tap(m, who, b)) return;   // 一疊裡的、影片：可以左右看、可以播放
-        var u = m.pic ? mediaURL(m.pic) : '';
+        var u = m.pic || '';
         if (u) viewer({ source:b, src: u, cap: m.text || m.picCap || '', mine: m.from === 'me' });
         else if (m.picCap) viewer({ src: '', grad: m.picGrad, cap: m.picCap });
       } else if (b.classList.contains('xp-voice')) {
@@ -596,22 +627,65 @@
     function viewer(o) {
       var bg = o.src ? '' : (o.grad && o.grad.length ? 'linear-gradient(160deg, ' + o.grad.join(', ') + ')' : 'linear-gradient(160deg, #3B4466, #1B2140)');
       var el = overlay('xp-view' + (o.stk ? ' xp-stk' : ''), '<div class="xp-view-bd" aria-hidden="true"></div><div class="xp-view-in"' + (o.src ? ' aria-label="兩指或雙擊放大，往下滑關閉"' : '') + '>' +
-        (o.src ? '<img alt="' + esc(o.cap || '圖片') + '" src="' + esc(o.src) + '">' : '<div class="xp-view-ph" style="background:' + esc(bg) + '"><span>' + esc(o.cap || '') + '</span></div>') +
+        (o.src ? '<img alt="' + esc(o.cap || '圖片') + '" hidden><span class="xp-pv-spin" role="status" aria-label="讀取中"></span>' : '<div class="xp-view-ph" style="background:' + esc(bg) + '"><span>' + esc(o.cap || '') + '</span></div>') +
         '</div>' + (o.cap && o.src ? '<p class="xp-view-cap">' + esc(o.cap) + '</p>' : '') +
         '<div class="xp-view-bar"><button type="button" data-x="close" data-focus aria-label="關閉">' + svgI('M6 6l12 12M18 6L6 18', 20) + '</button>' +
-        (o.src && !o.stk ? '<a class="xp-view-save" href="' + esc(o.src) + '" download="warmth-photo.jpg" aria-label="存到裝置">' + svgI('M12 4v11M7 10.5l5 5 5-5M5 19.5h14', 20) + '</a>' : '') + '</div>', '圖片');
+        (o.src && !o.stk ? '<a class="xp-view-save" hidden download="warmth-photo.jpg" aria-label="存到裝置">' + svgI('M12 4v11M7 10.5l5 5 5-5M5 19.5h14', 20) + '</a>' : '') + '</div>', '圖片');
       // 手勢交給 os/pinch-view.js：兩指縮放、雙擊放大、放大後拖動、往下滑關閉；圖片區的單擊也由它判斷（要先排除雙擊）
       var stage = el.querySelector('.xp-view-in'), pic = stage.firstElementChild, gest = null;
-      function shut() { if (gest) { gest.destroy(); gest = null; } closeOv(el); }
-      el.__esc = shut;
-      if (o.source && pic) window.WarmthMotion?.expandImage(pic,o.source);
-      if (window.YWPinch && pic) {
-        gest = window.YWPinch.attach(stage, pic, {
-          zoom: !!o.src, backdrop: el.querySelector('.xp-view-bd'),
-          fade: [el.querySelector('.xp-view-cap'), el.querySelector('.xp-view-bar')],
-          onTap: shut, onClose: shut
-        });
+      let cancel, offOwner;
+      const release = inst.__pics?.holdPreviews?.([o.src]);
+      const download = el.querySelector('.xp-view-save');
+      function shut() {
+        cancel?.();
+        offOwner?.();
+        if (gest) { gest.destroy(); gest = null; }
+        closeOv(el, release);
       }
+      el.__esc = shut;
+      offOwner = W.onOwnerChange(shut);
+      function ready(url) {
+        if (el.__closing) return;
+        if (o.src) {
+          if (!url) { failed(); return; }
+          pic.onerror = failed;
+          pic.src = url;
+          pic.hidden = false;
+          stage.querySelector('.xp-pv-spin')?.remove();
+          if (download) { download.href = url; download.hidden = false; }
+        }
+        if (o.source && pic) window.WarmthMotion?.expandImage(pic,o.source);
+        if (window.YWPinch && pic) {
+          gest = window.YWPinch.attach(stage, pic, {
+            zoom: !!o.src, backdrop: el.querySelector('.xp-view-bd'),
+            fade: [el.querySelector('.xp-view-cap'), el.querySelector('.xp-view-bar')],
+            onTap: shut, onClose: shut
+          });
+        }
+      }
+      function failed() {
+        if (el.__closing) return;
+        if (gest) { gest.destroy(); gest = null; }
+        if (download) { download.hidden = true; download.removeAttribute('href'); }
+        pic.onerror = null;
+        pic.hidden = true;
+        stage.querySelector('.xp-pv-spin')?.remove();
+        if (stage.querySelector('[data-retry]')) return;
+        const retry = document.createElement('button');
+        retry.type = 'button';
+        retry.dataset.retry = '';
+        retry.className = 'xp-view-retry';
+        retry.textContent = '圖片讀取失敗，點此重試';
+        retry.addEventListener('click', event => {
+          event.stopPropagation();
+          retry.remove();
+          stage.insertAdjacentHTML('beforeend', '<span class="xp-pv-spin" role="status" aria-label="讀取中"></span>');
+          cancel?.();
+          cancel = watchMedia(o.src, ready);
+        },{ once:true });
+        stage.appendChild(retry);
+      }
+      if (!el.__closing) cancel = watchMedia(o.src, ready);
       el.addEventListener('click', function (e) {
         if (e.target.closest('a')) return;
         if (gest && stage.contains(e.target)) return;   // 圖片區已經由手勢處理
@@ -680,7 +754,7 @@
       });
     }
     // 傳照片的面板、一次好幾張、影片、疊成一疊都在 chat-pics.js；這裡只留共用的工具
-    inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, mediaURL: mediaURL,
+    inst.__xpKit = { overlay: overlay, closeOv: closeOv, esc: esc, svgI: svgI, cssURL: cssURL, flash: flash, nameOf: nameOf, chOf: chOf, convOf: convOf, watchMedia: watchMedia,
       refresh: refresh, seeLib: seeLib, prepPic: prepPic, sees: sees, upload: upload, stopVoice: function () { stopVoice(); }, REDUCE: REDUCE };
     window.ywDraftImage?.('draft', function (image) {
       picSheet(inst.state.who, '', image);

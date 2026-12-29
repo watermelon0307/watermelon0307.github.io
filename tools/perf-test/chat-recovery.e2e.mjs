@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import {writeFileSync} from 'node:fs';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
-// ROOM_CASE can be media, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
+// ROOM_CASE can be media, photos, batch, lifecycle, visit, historySwitch, previews, routing, effects, motion, first, settings, panels, editFocus, display, styles, burst, delivery, voice, wallet, receipt, affection, videos, notices, stickers, sizing, scroll, windowed, search, submit, rooms, tab or local. ROOM_BASELINE=1 records missing data in a pre-fix build.
 const cases=process.env.ROOM_CASE?[process.env.ROOM_CASE]:['scroll','rooms','tab','local'];
 const baseline=process.env.ROOM_BASELINE==='1';
 const report={crashes:[],errors:[]};
 for(const mode of cases) {
-  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','media','notices','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
+  assert.ok(['switcher','lifecycle','visit','historySwitch','previews','routing','effects','motion','first','settings','panels','editFocus','display','styles','burst','delivery','voice','wallet','receipt','videos','photos','consent','batch','media','notices','affection','stickers','sizing','scroll','windowed','search','submit','rooms','tab','local'].includes(mode));
   await verify(mode);
 }
 if(process.env.ROOM_OUT) writeFileSync(process.env.ROOM_OUT,JSON.stringify(report,null,2)+'\n');
@@ -26,7 +26,7 @@ if (!baseline) for(const c of report.crashes)assert.ok(c.latest && c.groupLatest
 
 async function verify(mode) {
   const mobileTouch=mode==='switcher' || mode==='display' && process.env.DISPLAY_TOUCH==='1';
-  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,persistentWebKit:mode==='videos',desktopWebKit:mode==='scroll' || mode==='wallet'});
+  const {browser,context,page,base,srv}=await localBrowser(undefined,[],{mobileTouch,persistentWebKit:mode==='videos',desktopWebKit:mode==='photos' || mode==='scroll' || mode==='wallet'});
   try {
     if(mode==='settings' || mode==='voice' || mode==='wallet' || mode==='affection' || mode==='stickers') {
       if(mode==='settings')await page.setViewportSize({width:1180,height:700});
@@ -37,6 +37,7 @@ async function verify(mode) {
     }
     if(mode==='first'||mode==='delivery'||mode==='voice')await (await import('./chat-delivery.mjs')).installDeliveryTest(page);
     if (mode==='videos') await (await import('./chat-video-sweep.mjs')).installSweep(page);
+    if (mode==='photos') await (await import('./chat-photos.mjs')).installPhotoProbe(page);
     page.on('pageerror',e=>report.errors.push(e.message));
     await page.addInitScript(()=>{
       if(window!==top)return;
@@ -76,6 +77,7 @@ async function verify(mode) {
       await __yuwenLocal.flush();
     });
     if(lifecycle)return await lifecycle.lifecycle(page,empty,select);
+    if(mode==='batch')return await (await import('./chat-batch.mjs')).verifyPictureBatch(page);
     async function openMain() {
       await page.evaluate(()=>WarmthOS.nav('Main.dc.html'));
       await page.locator('.wos-win.top.ready iframe[src*="Main.dc.html"]').waitFor({timeout:30000});
@@ -289,9 +291,15 @@ async function verify(mode) {
     // waiting in the inbox for the driver can legitimately preload Moments
     // before the first room opens. Only time spent in chat is under test here.
     if(mode==='rooms')await page.evaluate(()=>sessionStorage.setItem('wos.openConv','room_1'));
+    if (mode==='photos') await (await import('./chat-photos.mjs')).seedPhotos(page);
     const frame=await openMain();
     if(mode==='rooms')await frame.waitForFunction(()=>WOS.instance().__viewingConv?.()==='room_1');
-    if(mode==='motion') {
+    if (mode==='consent') {
+      await select(frame,1);
+      await (await import('./chat-photo-consent.mjs')).verifyPhotoConsent(frame);
+    } else if (mode==='photos') {
+      report.photos=await (await import('./chat-photos.mjs')).verifyPhotos(page,frame,select,baseline);
+    } else if(mode==='motion') {
       await select(frame,1);
       await (await import('./chat-motion.mjs')).verifyChatMotion(page,frame);
     } else if(mode==='switcher'){

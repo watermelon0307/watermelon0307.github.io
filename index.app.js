@@ -19343,9 +19343,16 @@ function Et(e, A) {
   // performance information to a stored/synced message or its metadata.
   const event = { type: "message", message: s, generation: A.ywGeneration };
   if (Number.isFinite(A.replyStartedAt)) event.replyStartedAt = A.replyStartedAt;
-  e.bus.publish(event);
-  // Non-final prose checkpoints are not separate translatable bubbles.
-  if (!A.ywGeneration) ywNL.et1(e, s, pa, ea);
+  // A multi-photo send publishes only after all the inserts commit.
+  if (A.ywAfterBatch) A.ywAfterBatch.push(() => {
+    e.bus.publish(event);
+    ywNL.et1(e, s, pa, ea);
+  });
+  else {
+    e.bus.publish(event);
+    // Non-final prose checkpoints are not separate translatable bubbles.
+    if (!A.ywGeneration) ywNL.et1(e, s, pa, ea);
+  }
   return s;
 }
 function pa(e, A, t, i, generation) {
@@ -36120,6 +36127,35 @@ function ywHistStamp(ts, now) {
 // 一個一則 image 訊息，同一批的 meta.grp＝{ id, i, n }；影片另有 meta.video（只有取好的畫面，影片本體留在使用者的裝置）；
 // 從餘溫相簿挑的另有 meta.album（名字、時間、地點、備註、當時對話的訊息編號）。
 const ywPicMax = 9, ywPicBudget = 18, ywPicFrames = 4;
+// The operation ID is stored on the last message in an image batch. Check
+// every saved item, not just its final URL and count. Et writes with strictly
+// increasing timestamps, so the existing room/time index bounds this retry
+// to at most nine rows. Never persist a second copy of private album fields.
+function ywSamePictureBatch(db, prior, before, body, batch) {
+  const items = batch?.items || [{ url: prior.content }];
+  if ((before.grp?.n ?? 1) !== items.length ||
+      (before.caption || "") !== String(body.text ?? "").trim().slice(0, 1000)) return false;
+  const rows = items.length === 1 ? [prior] : db.all(
+    `SELECT id,sender,kind,content,meta,deleted_at FROM messages
+     WHERE conversation_id=? AND created_at<=?
+     ORDER BY created_at DESC,rowid DESC LIMIT ?`,
+    prior.conversation_id, prior.created_at, items.length).reverse();
+  if (rows.length !== items.length || rows.at(-1)?.id !== prior.id) return false;
+  return items.every((item, index) => {
+    const row = rows[index];
+    if (row.sender !== "user" || row.kind !== "image" || row.deleted_at != null || row.content !== item.url) return false;
+    let meta;
+    try { meta = JSON.parse(row.meta); } catch { return false; }
+    if (!meta || meta.recalled) return false;
+    if (items.length > 1 && (!before.grp?.id || meta.grp?.id !== before.grp.id ||
+        meta.grp.i !== index + 1 || meta.grp.n !== items.length)) return false;
+    const ocr = item.ocr || (index === items.length - 1 && typeof body.ocr === "string" ? body.ocr.trim().slice(0,4000) : "");
+    if ((meta.ocr || "") !== ocr) return false;
+    const saved = ywPicItems([{ url: row.content, video: meta.video, album: meta.album }]).items?.[0];
+    return JSON.stringify(saved?.album) === JSON.stringify(item.album) &&
+           JSON.stringify(saved?.video) === JSON.stringify(item.video);
+  });
+}
 function ywPicItems(raw) {
   if (!Array.isArray(raw) || !raw.length) return { error: "沒有收到照片" };
   if (raw.length > ywPicMax) return { error: `一次最多 ${ywPicMax} 個` };
@@ -39502,8 +39538,16 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
     /^\/(?:工作流|執行流程|建立流程)\s+\S/.test(t) && typeof globalThis.YWMcpAgent?.runFlow==="function";
   const ywQs = ywQuotesOf(e, A, s), g = ywQs[0] || null, I = { ...(ywFlowCmd || ywAgentCmd) ? { flowCommand:true, noMem:e.now().getTime() } : {}, ...r ? { crisis: true, ...ywCk !== "self" ? { crisisKind: ywCk } : {} } : {}, ...ywMn ? { minor: true } : {}, ...g ? { quote: g } : {}, ...ywQs.length > 1 ? { quotes: ywQs } : {}, ...tc2 ? { touch: tc2 } : {}, ...wh2 ? { whisper: { t: wh2 } } : {}, ...xm2?.cid ? { cid:xm2.cid } : {}, ...xm2?.operationId ? { operationId:xm2.operationId } : {}, ...xm2?.fwd ? { fwd: xm2.fwd } : {}, ...xm2?.call ? ywGcMeta(e, xm2.call) : {}, ...xm2?.more ?? {} }, ywPk = n && xm2?.batch?.length ? xm2.batch : null, ywGrp = ywPk && ywPk.length > 1 ? { id: Ze("g_"), n: ywPk.length } : null, ywPm = (x, k) => ({ ...x.ocr ? { ocr: x.ocr } : {}, ...x.video ? { video: x.video } : {}, ...x.album ? { album: x.album } : {}, ...ywGrp ? { grp: { id: ywGrp.id, i: k + 1, n: ywGrp.n } } : {} });
   // 一次傳好幾張：前面幾張各自成一則，最後一張帶著說的話、引用和操作編號；下面只跑一次回覆
-  const ywPre = ywPk ? ywPk.slice(0, -1).map((x, k) => Et(e, { conversationId: A, sender: "user", content: x.url, kind: "image", meta: ywPm(x, k) })) : [];
-  const C = n ? Et(e, { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...ywPk ? ywPm(ywPk.at(-1), ywPk.length - 1) : {}, ...I } }) : Et(e, { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I });
+  const finalMessage = n ? { conversationId: A, sender: "user", content: n, kind: "image", meta: { ...t ? { caption: t.slice(0, 1e3) } : {}, ...o10 ? { ocr: String(o10).slice(0, 4e3) } : {}, ...ywPk ? ywPm(ywPk.at(-1), ywPk.length - 1) : {}, ...I } } : { conversationId: A, sender: "user", content: xm2?.body ?? t.slice(0, 4e3), kind: i, meta: I };
+  let ywPre = [], C;
+  if (ywGrp) {
+    const ywAfterBatch = [];
+    e.db.tx(() => {
+      ywPre = ywPk.slice(0, -1).map((x, k) => Et(e, { ywAfterBatch, conversationId: A, sender: "user", content: x.url, kind: "image", meta: ywPm(x, k) }));
+      C = Et(e, { ...finalMessage, ywAfterBatch });
+    });
+    for (const publish of ywAfterBatch) publish();
+  } else C = Et(e, finalMessage);
   ywUpHeld(xm2?.more);
   if (a.type === "group") {
     if (xm2?.fwdMore && !r) return C;   // 合併轉發分成好幾張：等最後一張到了再回
@@ -51141,7 +51185,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
         if (prior.deleted_at != null || prior.content !== (d || (ywFl ? ywFdContent(ywFl, E.text) : E.text.trim().slice(0,4000))) ||
             prior.kind !== (d ? "image" : E.kind ?? "text") || before.recalled ||
             E.kind==="voice" && ((before.audio?.url || "")!==(ywVa?.[0] || "") || !!before.noText!==ywMute) ||
-            ywPx && (before.grp?.n ?? 1) !== ywPx.items.length)
+            d && !ywFw && !ywSamePictureBatch(A.db, prior, before, E, ywPx))
           return c.json({error:"這次操作已有紀錄，請先核對對話"},409);
         return c.json({...ea(prior),dup:true});
       }
