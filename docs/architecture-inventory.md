@@ -29,7 +29,7 @@
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L355](../os/Mood.dc.html#L355)、[os/char-plus.js#L121](../os/char-plus.js#L121)、[os/chat-menu.js#L218](../os/chat-menu.js#L218)、[os/hub-ui.js#L814](../os/hub-ui.js#L814)、[os/lifefile.js#L747](../os/lifefile.js#L747)、[os/me/friends.mjs#L153](../os/me/friends.mjs#L153)、[os/proactive.js#L503](../os/proactive.js#L503)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1631](../os/ta-phone.js#L1631) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapt/music.js#L1089](../os/adapt/music.js#L1089)、[os/island.js#L743](../os/island.js#L743)、[os/me/friends.mjs#L147](../os/me/friends.mjs#L147)、[os/notify-center.js#L333](../os/notify-center.js#L333)、[yw-device-android.js#L118](../yw-device-android.js#L118)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L478](../yw-device-web.js#L478)、[yw-tutorial.js#L293](../yw-tutorial.js#L293) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L168](../os/char-plus.js#L168)、[os/chat-real.js#L147](../os/chat-real.js#L147)、[os/create.js#L2068](../os/create.js#L2068)、[os/hub-views.js#L703](../os/hub-views.js#L703)、[os/me/friends.mjs#L152](../os/me/friends.mjs#L152)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385)、[os/universe.js#L249](../os/universe.js#L249) |
-| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1989](../os/Home.dc.html#L1989)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L1851](../os/album.js#L1851)、[os/gallery-archive.js#L571](../os/gallery-archive.js#L571)、[warmth-os.js#L1105](../warmth-os.js#L1105) |
+| 儲存寫入 | `localStorage setItem warmth.wallpaper` | [os/Home.dc.html#L1989](../os/Home.dc.html#L1989)、[os/IconStudio.html#L248](../os/IconStudio.html#L248)、[os/Photos.dc.html#L335](../os/Photos.dc.html#L335)、[os/album.js#L1851](../os/album.js#L1851)、[os/gallery-archive.js#L917](../os/gallery-archive.js#L917)、[warmth-os.js#L1105](../warmth-os.js#L1105) |
 | 儲存寫入 | `sessionStorage setItem an:open` | [os/classic/social.mjs#L363](../os/classic/social.mjs#L363)、[os/lifefile.js#L1150](../os/lifefile.js#L1150)、[os/me/profile.mjs#L243](../os/me/profile.mjs#L243)、[os/ta-phone.js#L1221](../os/ta-phone.js#L1221)、[os/todo-core.js#L412](../os/todo-core.js#L412)、[os/universe.js#L100](../os/universe.js#L100) |
 | 儲存寫入 | `sessionStorage setItem warmth.intro.session` | [intro/index.html#L1234](../intro/index.html#L1234)、[os/amethyst.js#L267](../os/amethyst.js#L267)、[warmth-os.js#L319](../warmth-os.js#L319)、[warmth-os.js#L903](../warmth-os.js#L903)、[warmth-os.js#L1050](../warmth-os.js#L1050)、[warmth-os.js#L3582](../warmth-os.js#L3582) |
 | 儲存寫入 | `sessionStorage setItem warmth.memory.char` | [os/char-plus.js#L145](../os/char-plus.js#L145)、[os/chat-menu.js#L1541](../os/chat-menu.js#L1541)、[os/create-edit.js#L1220](../os/create-edit.js#L1220)、[os/lifefile.js#L1427](../os/lifefile.js#L1427)、[os/memory.js#L436](../os/memory.js#L436) |
@@ -51,7 +51,7 @@
 | 儲存寫入 | `localStorage setItem warmth.coinlog` | [os/Main.dc.html#L1582](../os/Main.dc.html#L1582)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
 | 儲存寫入 | `localStorage setItem warmth.coins` | [os/Main.dc.html#L1582](../os/Main.dc.html#L1582)、[os/Wallet.dc.html#L342](../os/Wallet.dc.html#L342) |
 | 儲存寫入 | `localStorage setItem warmth.gallery` | [os/gallery-atelier.js#L1896](../os/gallery-atelier.js#L1896)、[os/gallery.js#L84](../os/gallery.js#L84) |
-| 儲存寫入 | `localStorage setItem warmth.gallery.halls` | [os/gallery-archive.js#L77](../os/gallery-archive.js#L77)、[os/gallery.js#L55](../os/gallery.js#L55) |
+| 儲存寫入 | `localStorage setItem warmth.gallery.halls` | [os/gallery-archive.js#L138](../os/gallery-archive.js#L138)、[os/gallery.js#L55](../os/gallery.js#L55) |
 | 儲存寫入 | `localStorage setItem warmth.icons` | [os/icons.js#L562](../os/icons.js#L562)、[warmth-os.js#L1111](../warmth-os.js#L1111) |
 | 儲存寫入 | `localStorage setItem warmth.profile` | [os/account.js#L298](../os/account.js#L298)、[os/me/profile.mjs#L168](../os/me/profile.mjs#L168) |
 | 儲存寫入 | `sessionStorage setItem an:compose` | [os/files.mjs#L514](../os/files.mjs#L514)、[os/hop.js#L989](../os/hop.js#L989) |
@@ -212,7 +212,7 @@
 | [Flow](../os/Flow.html) | 10 | 7 | 9 | 4 | 4 | 0 | 1 | 1 | 0 |
 | [Forum](../os/Forum.dc.html) | 5 | 10 | 60 | 6 | 7 | 22 | 0 | 1 | 0 |
 | [Frames](../os/Frames.html) | 3 | 8 | 92 | 23 | 4 | 0 | 0 | 1 | 0 |
-| [Gallery](../os/Gallery.html) | 4 | 13 | 177 | 22 | 9 | 11 | 0 | 1 | 0 |
+| [Gallery](../os/Gallery.html) | 4 | 13 | 175 | 23 | 8 | 11 | 0 | 1 | 0 |
 | [GameCreator](../os/GameCreator.html) | 1 | 3 | 198 | 110 | 3 | 1 | 0 | 1 | 0 |
 | [Games](../os/Games.html) | 6 | 3 | 14 | 1 | 1 | 1 | 0 | 1 | 0 |
 | [Gashapon](../os/Gashapon.html) | 5 | 1 | 81 | 24 | 5 | 1 | 0 | 0 | 0 |

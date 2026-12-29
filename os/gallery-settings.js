@@ -183,6 +183,7 @@
   var approvedDelete = null;
   H['dm-del'] = function () {
     if (!S.cid) return;
+    clearVersion++;clearChoice=null;
     confirmBox('清除 ' + (S.ch && !S.hideName ? S.ch.name : '這位角色') + ' 的全部心象快照與事件？歷史曲線與時間軸會變空，已收藏的作品不受影響。', 'dm-del-ok');
     approvedDelete = { cid: S.cid, button: document.querySelector('#igs-cf [data-g="dm-del-ok"]') };
   };
@@ -205,9 +206,59 @@
       if (button.isConnected) document.getElementById('igs-cf').innerHTML = '';
     });
   };
-  H['dm-clear'] = function () { confirmBox('清空全部收藏？縮圖與存下的快照、美化設定都會刪除，無法復原。', 'dm-clear-ok'); };
-  H['dm-clear-ok'] = function () { (IGX.archive ? IGX.archive.clear() : Promise.resolve()).then(function () { toast('收藏已清空'); dataStats(); var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; }); };
-  H['dm-cancel'] = function () { approvedDelete = null; var c = document.getElementById('igs-cf'); if (c) c.innerHTML = ''; };
+  // Keep the existing lost-PIN recovery path. Clearing private works
+  // requires a separate, explicit acknowledgement of the locked count.
+  var clearChoice=null, clearVersion=0;
+  H['dm-clear'] = function(button) {
+    if (!IGX.archive || !button || button.disabled) return;
+    var cid=S.cid, version=++clearVersion, box=document.getElementById('igs-cf');
+    if (!box) return;
+    approvedDelete=null;clearChoice=null;
+    button.disabled=true;
+    box.textContent='正在核對收藏…';
+    function live(){return box.isConnected && version===clearVersion && cid===S.cid && button.isConnected;}
+    return IGX.archive.prepareClear().then(function(plan){
+      if (!live()) return;
+      var privateCount=plan.locked;
+      var warning='清空所有角色共 '+plan.works.length+' 件收藏及自訂展覽？收藏的快照、縮圖與美化設定也會刪除，無法復原。';
+      if (privateCount) warning+='其中有 '+privateCount+' 件鎖定作品。';
+      confirmBox(warning,'dm-clear-ok');
+      var ok=box.querySelector('[data-g=dm-clear-ok]'), field;
+      if (privateCount) {
+        var label=document.createElement('label');
+        label.className='iga-f';
+        label.textContent='請輸入「清空收藏」確認';
+        field=document.createElement('input');
+        field.type='text';field.autocomplete='off';field.maxLength=12;
+        label.appendChild(field);
+        ok.parentNode.before(label);
+        ok.disabled=true;
+        field.addEventListener('input',function(){ok.disabled=field.value.trim()!=='清空收藏';});
+      }
+      clearChoice={button:ok,plan:plan,live:live,field:field};
+    },function(){if(live()) box.textContent='無法核對所有收藏，尚未刪除任何資料。';})
+      .finally(function(){button.disabled=false;});
+  };
+  H['dm-clear-ok'] = function(button) {
+    var choice=clearChoice;
+    if (!button || button.disabled || !choice || choice.button!==button) return;
+    function valid(){
+      return choice.live() && button.isConnected &&
+        (!choice.field || (choice.field.isConnected && choice.field.value.trim()==='清空收藏'));
+    }
+    if (!valid()) { toast('資料已切換，請重新確認'); return; }
+    clearChoice=null;button.disabled=true;
+    if (choice.field) choice.field.disabled=true;
+    return IGX.archive.clear(choice.plan,valid).then(function(){
+      if (choice.live()) { toast('收藏已清空'); dataStats(); }
+    },function(){
+      if (choice.live()) toast('收藏未清空，請重新確認後再試');
+    }).finally(function(){if(button.isConnected)document.getElementById('igs-cf').innerHTML='';});
+  };
+  H['dm-cancel'] = function () {
+    approvedDelete=null;clearChoice=null;clearVersion++;
+    var c=document.getElementById('igs-cf');if(c)c.innerHTML='';
+  };
   H.textlist = function () {
     var D = IGX.DEFS, v = S.snap.values, G = IGX.GROUPS;
     var h = '<div class="ig-k">文字總覽</div><div class="ig-h">24 項狀態（文字版）</div><ul class="igs-tl">' + D.map(function (d, i) {

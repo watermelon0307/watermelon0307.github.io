@@ -15,43 +15,104 @@
 
   // ---------- IndexedDB ----------
   var DBP = null, COLL_MAX = 60;
+  // Keep the v2 schema. A saved work spans three stores. Every mutation
+  // resolves on transaction completion, never on an individual request.
+  var activeWrites=new Set(), retired=false;
+  window.WOS?.onOwnerChange?.(function(){
+    retired=true;
+    activeWrites.forEach(function(stop){stop(Error('changed'));});
+    if (DBP) DBP.then(function(d){d.close();},function(){});
+  });
   function db() {
+    if (!currentProfile()) return Promise.reject(Error('changed'));
     if (DBP) return DBP;
-    DBP = new Promise(function (res, rej) {
-      try {
-        var q = indexedDB.open('warmth-gallery', 2);
-        q.onupgradeneeded = function () {
-          var d = q.result;
-          if (!d.objectStoreNames.contains('coll')) d.createObjectStore('coll', { keyPath: 'id' });
-          if (!d.objectStoreNames.contains('snaps')) d.createObjectStore('snaps', { keyPath: 'snapshotId' });
-          if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets', { keyPath: 'presetId' });
-          if (!d.objectStoreNames.contains('daily')) d.createObjectStore('daily', { keyPath: 'k' });
-          if (!d.objectStoreNames.contains('series')) d.createObjectStore('series', { keyPath: 'id' });
-        };
-        q.onsuccess = function () { res(q.result); }; q.onerror = function () { rej(q.error); }; q.onblocked = function () { rej(new Error('blocked')); };
-      } catch (e) { rej(e); }
+    var pending = new Promise(function (res, rej) {
+      var blocked=false, q=indexedDB.open('warmth-gallery', 2);
+      q.onupgradeneeded=function(){
+        if (blocked || !currentProfile()) { q.transaction.abort(); return; }
+        var d = q.result;
+        if (!d.objectStoreNames.contains('coll')) d.createObjectStore('coll', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('snaps')) d.createObjectStore('snaps', { keyPath: 'snapshotId' });
+        if (!d.objectStoreNames.contains('presets')) d.createObjectStore('presets', { keyPath: 'presetId' });
+        if (!d.objectStoreNames.contains('daily')) d.createObjectStore('daily', { keyPath: 'k' });
+        if (!d.objectStoreNames.contains('series')) d.createObjectStore('series', { keyPath: 'id' });
+      };
+      q.onerror=function(){rej(q.error);};
+      q.onblocked=function(){blocked=true;rej(Error('blocked'));};
+      q.onsuccess=function(){
+        var d=q.result;
+        if (blocked || !currentProfile()) { d.close(); rej(Error('changed')); return; }
+        function reset(){if (DBP===pending) DBP=null;}
+        d.onversionchange=function(){reset();d.close();};
+        d.onclose=reset;
+        res(d);
+      };
     });
-    DBP.catch(function () { DBP = null; });
-    return DBP;
+    DBP=pending;
+    pending.catch(function(){if (DBP===pending) DBP=null;});
+    return pending;
   }
-  function tx(store, mode, fn) {
+
+  function transact(stores, mode, start, valid) {
+    function live(){return currentProfile() && (!valid || valid());}
     return db().then(function (d) {
-      return new Promise(function (res, rej) {
-        var t = d.transaction(store, mode), st = t.objectStore(store), out = fn(st);
-        t.oncomplete = function () { res(out && 'result' in out ? out.result : out); }; t.onerror = function () { rej(t.error); }; t.onabort = function () { rej(t.error || new Error('abort')); };
+      if (!live()) throw Error('changed');
+      return new Promise(function (resolve,reject) {
+        var t=d.transaction(stores,mode), reason=null, result;
+        function stop(err){
+          if (reason) return;
+          reason=err;
+          try { t.abort(); } catch (_) {}
+        }
+        // IDB requests must be issued inside the active event callback.
+        // Abort the whole transaction even if a *synchronous* later call fails.
+        function read(req,consume){
+          req.onsuccess=function(){
+            if (reason) return;
+            try {
+              if (!live()) throw Error('changed');
+              consume(req.result);
+            } catch (e) { stop(e); }
+          };
+        }
+        if (mode==='readwrite') activeWrites.add(stop);
+        t.onabort=function(){
+          activeWrites.delete(stop);
+          reject(reason || t.error || Error('abort'));
+        };
+        t.oncomplete=function(){
+          activeWrites.delete(stop);
+          try { resolve(typeof result==='function' ? result() : result); }
+          catch (e) { reject(e); }
+        };
+        try { result=start(t,read); } catch (e) { stop(e); }
       });
     });
   }
-  function getAll(store) { return tx(store, 'readonly', function (st) { return st.getAll(); }).then(function (a) { return a || []; }, function () { return []; }); }
-  function getOne(store, key) { return tx(store, 'readonly', function (st) { return st.get(key); }).then(function (a) { return a || null; }, function () { return null; }); }
+  function tx(store, mode, fn) {
+    return transact(store,mode,function(t){
+      var req=fn(t.objectStore(store));
+      if (req) return function(){return req.result;};
+    });
+  }
+  function getAll(store) {
+    return tx(store,'readonly',function(st){return st.getAll();}).catch(function(){
+      if (currentProfile()) toast('暫時無法讀取典藏，請稍後再試');
+      return [];
+    });
+  }
+  function getOne(store, key) {
+    return tx(store,'readonly',function(st){return st.get(key);}).then(function(row){return row || null;},
+      function(){return null;});
+  }
   function put(store, v) { return tx(store, 'readwrite', function (st) { st.put(v); }); }
   function del(store, k) { return tx(store, 'readwrite', function (st) { st.delete(k); }); }
 
   // ---------- 編號、PIN ----------
   function lsGet(k, d) { try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }
   function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
-  function peekNo() { return (lsGet('warmth.gallery.no', 0) || 0) + 1; }
-  function takeNo() { var n = peekNo(); lsSet('warmth.gallery.no', n); return n; }
+  function peekNo() { var n=Number(lsGet('warmth.gallery.no',0)); return (Number.isSafeInteger(n) && n>0 ? n : 0)+1; }
+
   function noStr(n) { return 'No.' + String(n).padStart(3, '0'); }
   function pinHash(p) { var h = 5381; p = 'ig:' + p; for (var i = 0; i < p.length; i++) h = ((h << 5) + h + p.charCodeAt(i)) | 0; return String(h >>> 0); }
   var unlockedAt = 0;
@@ -91,27 +152,189 @@
   function list() { return getAll('coll').then(function (a) { return a.map(norm); }); }
   // Reading the count must not clone covers or thumbnail data.
   function count() { return tx('coll','readonly',function(st){return st.count();}); }
-  function clear() { return Promise.all(['coll', 'snaps', 'presets', 'series'].map(function (s) { return tx(s, 'readwrite', function (st) { st.clear(); }).catch(function () {}); })); }
+  // Compare only metadata kept for the current confirmation. Covers are
+  // never written to localStorage, diagnostic logs or DOM attributes here.
+  function identity(row) {
+    return JSON.stringify([row.id,row.cid,row.snapshotId,row.presetId,
+      !!row.locked,row.revision||0,row.at,row.artworkName,row.folder,row.series,row.tags]);
+  }
+  function readCollection(t,read,finish) {
+    var result={works:[],keys:{},locked:0};
+    var pending=4;
+    function done(){ if (--pending===0) finish(result); }
+    read(t.objectStore('coll').openCursor(),function(cur){
+      if (!cur) { done(); return; }
+      var row=norm(cur.value);
+      result.works.push(identity(row));
+      if (row.locked) result.locked++;
+      cur.continue();
+    });
+    ['snaps','presets','series'].forEach(function(name){
+      read(t.objectStore(name).getAllKeys(),function(keys){result.keys[name]=keys;done();});
+    });
+  }
+  function clearScope(plan,valid) {
+    var stores=workStores.concat(['series']);
+    return transact(stores,plan?'readwrite':'readonly',function(t,read){
+      var current;
+      readCollection(t,read,function(meta){
+        current=meta;
+        if (!plan) return;
+        if (!valid || !valid() || JSON.stringify(meta)!==JSON.stringify(plan)) throw Error('changed');
+        stores.forEach(function(name){t.objectStore(name).clear();});
+      });
+      return function(){return current;};
+    },valid);
+  }
+  function prepareClear(){return clearScope(null);}
+  function clear(plan,valid) {
+    if (!plan || typeof valid!=='function') return Promise.reject(Error('confirm'));
+    return clearScope(plan,valid).then(function(){
+      all=[];cur=null;Q.sel=null;unlockedAt=0;
+    });
+  }
+
+  // A snapshot or a preset may belong to several works. Remove just the
+  // selected rows and their *last* references in one write transaction.
+  function removeWorks(items, valid){
+    var chosen=new Map(items.map(function(x){return [x.id,identity(x)];}));
+    if (!chosen.size || chosen.size!==items.length) return Promise.reject(Error('selection'));
+    return transact(workStores,'readwrite',function(t,read){
+      var removing=[], snaps=new Set(), presets=new Set();
+      var coll=t.objectStore('coll');
+      read(coll.openCursor(),function(row){
+        if (row) {
+          var item=norm(row.value);
+          if (chosen.has(item.id)) {
+            if (!accessible(item) || chosen.get(item.id)!==identity(item)) throw Error('changed');
+            removing.push(item);
+          } else {
+            if (item.snapshotId) snaps.add(item.snapshotId);
+            if (item.presetId) presets.add(item.presetId);
+          }
+          row.continue();
+          return;
+        }
+        if (chosen.size!==removing.length || !removing.every(accessible)) throw Error('changed');
+        removing.forEach(function(x){
+          coll.delete(x.id);
+          if (x.snapshotId && !snaps.has(x.snapshotId)){
+            snaps.add(x.snapshotId);
+            t.objectStore('snaps').delete(x.snapshotId);
+          }
+          if (x.presetId && !presets.has(x.presetId)){
+            presets.add(x.presetId);
+            t.objectStore('presets').delete(x.presetId);
+          }
+        });
+      });
+    },valid);
+  }
+  var deleteChoice=null;
+  function chooseDelete(bulk){
+    var selected=bulk?selItems():[byId(cur)], box=document.getElementById(bulk?'iga-bx':'iga-cf');
+    deleteChoice=null;
+    if (!selected.length) { toast('先選幾件'); return; }
+    if (!box || !selected.every(accessible)) return;
+    var action=bulk?'ar-bdel-ok':'ar-del-ok';
+    box.innerHTML='<div class="igs-confirm" role="alertdialog"><p>刪除選取的 '+selected.length+
+      ' 件作品和不再使用的快照與美化設定？刪除後無法復原。</p><div><button class="ig-btn" data-g="'+
+      (bulk?'ar-bx-cancel':'ar-dcancel')+'">取消</button><button class="ig-btn pri" data-g="'+action+'">刪除</button></div></div>';
+    deleteChoice={button:box.querySelector('.pri'),items:selected,bulk:bulk,selection:Q.sel};
+  }
+  function confirmDelete(button){
+    var choice=deleteChoice;
+    if (!choice || !button || button!==choice.button || button.disabled || !button.isConnected) return;
+    deleteChoice=null;
+    button.disabled=true;
+    var items=choice.items;
+    function valid(){
+      return button.isConnected && (choice.bulk ?
+        Q.sel===choice.selection && Q.sel.length===items.length && items.every(function(x,i){return Q.sel[i]===x.id;}) :
+        cur===items[0].id);
+    }
+    return removeWorks(items,valid).then(function(){
+      if (!currentProfile()) return;
+      toast('已刪除 '+items.length+' 件');
+      if (!valid()) return;
+      Q.sel=null;openColl();
+    },function(){
+      if (!currentProfile()) return;
+      toast('未刪除作品，請重新確認後再試');
+      if (button.isConnected) openColl();
+    });
+  }
   function thumb(w, h) {
     var art = IGX.artCap(w, h);
     if (!art || !art.getContext) return null;
     var c = document.createElement('canvas'); c.width = w; c.height = h; var x = c.getContext('2d'); IGX.paintBg(x, w, h); x.drawImage(art, 0, 0, w, h);
     try { return c.toDataURL('image/jpeg', 0.8); } catch (e) { return null; }
   }
+  var workStores=['coll','snaps','presets'];
+  function insertWork(art,snapshot,preset) {
+    return transact(workStores,'readwrite',function(t,read){
+      var coll=t.objectStore('coll');
+      // Avoid cloning a collection of covers just to check the limit.
+      read(coll.count(),function(total){
+        if (total<COLL_MAX) { store(); return; }
+        var unlocked=0;
+        read(coll.openCursor(),function(cur){
+          if (!cur) { store(); return; }
+          if (!cur.value.locked && ++unlocked>=COLL_MAX) throw Error('full');
+          cur.continue();
+        });
+      });
+      function store(){
+        // Never overwrite another work or a still-referenced snapshot.
+        // Re-rendering a previous day can reuse an ID with different values.
+        function link(name,key,row,next){
+          var assets=t.objectStore(name);
+          read(assets.get(row[key]),function(previous){
+            if (previous && JSON.stringify(previous)!==JSON.stringify(row)){
+              row[key]+='|'+art.id;
+              art[key]=row[key];
+            }
+            if (!previous || previous[key]!==row[key]) assets.add(row);
+            next();
+          });
+        }
+        link('snaps','snapshotId',snapshot,function(){
+          link('presets','presetId',preset,function(){
+            art.no=peekNo();
+            coll.add(art);
+          });
+        });
+      }
+    });
+  }
   var favBusy = false;
   function favorite() {
-    if (!window.IG3D || !S.snap || favBusy) return;
-    favBusy = true;
-    var img = null; try { img = thumb(320, 400); } catch (e) { img = null; }
-    var snapId = S.snap.snapshotId || (S.cid + '|' + S.snap.at) + '|' + IGX.hashStr(S.snap.values.join(',')), pre = makePreset();
-    pre.presetId = presetKey(pre);
-    var snapRec = { snapshotId: snapId, characterId: S.cid, schemaVersion: 2, timestamp: S.snap.at, values: S.snap.values.slice(), eventReferences: S.snap.eventReferences || [], sourceType: S.snap.sourceType || 'derived', generationSeed: S.snap.generationSeed || null };
-    var no = takeNo(), now = Date.now();
-    var art = { id: 'c' + now, artworkId: 'c' + now, snapshotId: snapId, presetId: pre.presetId, artworkName: (S.hideName ? '無題' : S.ch.name) + ' · ' + HBY[S.hall].zh, createdAt: now, thumbnail: img, img: img, exportSettings: { fmt: 'card' }, privacySettings: { hideName: !!S.hideName, hideValues: false },
-      no: no, cid: S.cid, charName: S.ch.name, hall: S.hall, day: S.day, at: S.snap.at, v: S.snap.values.slice(), finish: finishName(), tags: [], folder: '', series: '', fav: true, locked: false };
-    Promise.all([put('snaps', snapRec), put('presets', pre), put('coll', art)]).then(function () {
-      return list().then(function (all) { all.sort(function (a, b) { return b.createdAt - a.createdAt; }); var extra = all.filter(function (x) { return !x.locked; }).slice(COLL_MAX); return Promise.all(extra.map(function (x) { return del('coll', x.id); })); });
-    }).then(function () { favBusy = false; toast('收進典藏了：' + noStr(no) + ' ' + HBY[S.hall].zh); }, function () { favBusy = false; toast('典藏空間不足，這件沒有存進去；請先刪除幾件'); });
+    if (!window.IG3D || !S.snap || favBusy || !currentProfile()) return;
+    favBusy=true;
+    var art;
+    try {
+      var img = null; try { img = thumb(320, 400); } catch (e) { img = null; }
+      var snapId = S.snap.snapshotId || (S.cid + '|' + S.snap.at) + '|' + IGX.hashStr(S.snap.values.join(',')), pre = JSON.parse(JSON.stringify(makePreset()));
+      pre.presetId = presetKey(pre);
+      var snapRec = { snapshotId: snapId, characterId: S.cid, schemaVersion: 2, timestamp: S.snap.at, values: S.snap.values.slice(), eventReferences: S.snap.eventReferences || [], sourceType: S.snap.sourceType || 'derived', generationSeed: S.snap.generationSeed || null };
+      var now = Date.now();
+      art = { id: 'c' + now, artworkId: 'c' + now, snapshotId: snapId, presetId: pre.presetId, artworkName: (S.hideName ? '無題' : S.ch.name) + ' · ' + HBY[S.hall].zh, createdAt: now, thumbnail: img, img: img, exportSettings: { fmt: 'card' }, privacySettings: { hideName: !!S.hideName, hideValues: false },
+        no: 0, cid: S.cid, charName: S.ch.name, hall: S.hall, day: S.day, at: S.snap.at, v: S.snap.values.slice(), finish: finishName(), tags: [], folder: '', series: '', fav: true, locked: false };
+    } catch (_) {
+      favBusy=false;
+      toast('目前無法建立快照，請稍後重試');
+      return;
+    }
+    return insertWork(art,snapRec,pre).then(function(){
+      if (!currentProfile()) return;
+      lsSet('warmth.gallery.no',Math.max(art.no,peekNo()-1));
+      toast('收進典藏了，'+noStr(art.no)+' '+HBY[art.hall].zh);
+    },function(e) {
+      if (!currentProfile()) return;
+      if (e.message==='full') toast('已達 '+COLL_MAX+' 件上限，舊作已保留。請先在圖錄整理空間');
+      else if (e.name==='QuotaExceededError') toast('裝置空間不足，這件作品沒有存入');
+      else toast('收藏未存入，請稍後重試');
+    }).finally(function(){favBusy=false;});
   }
   function finishName() {
     try { var i = window.IG3D.info() || {}; if (i.finish) return ({ clear: '透明水晶', frost: '磨砂冰晶', smoke: '煙霧玻璃', iris: '虹彩玻璃', champagne: '香檳玻璃', sapphire: '藍寶石玻璃', amber: '琥珀玻璃', black: '黑玻璃' })[i.finish] || i.finish; if (i.mat) return i.mat; } catch (e) { /* 略過 */ }
@@ -153,7 +376,7 @@
   var Q = { q: '', hall: '', cid: '', folder: '', series: '', sort: 'new', sel: null };
   var all = [];
   function currentProfile() {
-    return window.YWIdn?.isCurrent?.()!==false && window.WOS?.isCurrentProfile?.()!==false;
+    return !retired && window.YWIdn?.isCurrent?.()!==false && window.WOS?.isCurrentProfile?.()!==false;
   }
   function accessible(x) { return !!x && (!x.locked || isUnlocked()); }
   function redact(x,txt) {
@@ -181,9 +404,12 @@
     return a.slice().sort(f);
   }
   function sel(id, label, cur, opts) { return '<label class="iga-sel"><span>' + label + '</span><select data-f="' + id + '" aria-label="' + label + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>'; }
-  function openColl(keep) {
+  var archView=0;
+  function openColl(keep,caret) {
+    var version=++archView;
+    clearTimeout(qT);cur=null;deleteChoice=null;askPin.cb=null;
     list().then(function (a) {
-      if (!currentProfile()) return;
+      if (version!==archView || !currentProfile()) return;
       all = a;
       var chars=Object.create(null),folders=Object.create(null),series=Object.create(null);
       if (S.hideName) Q.cid='';
@@ -201,11 +427,15 @@
       if (Q.sel) h += '<div class="iga-mb"><span>已選 ' + Q.sel.length + ' 件</span><button data-g="ar-bexport">批量匯出</button><button data-g="ar-bfolder">移到資料夾</button><button data-g="ar-bseries">加入展覽</button><button data-g="ar-block">鎖定</button><button data-g="ar-bdel">刪除</button></div><div id="iga-bx"></div>';
       h += show.length ? '<div class="iga-grid">' + show.map(function (x) {
         var lk = x.locked && !isUnlocked(), img = x.cover || x.thumbnail;
-        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '" data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : titleOf(x))) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
+        return '<button class="iga-card' + (Q.sel && Q.sel.indexOf(x.id) >= 0 ? ' sel' : '') + '"' + (Q.sel ? ' aria-pressed="' + (Q.sel.indexOf(x.id)>=0) + '"' : '') + ' data-g="ar-open" data-v="' + esc(x.id) + '" aria-label="' + esc(noStr(x.no) + ' ' + (lk ? '已鎖定的作品' : titleOf(x))) + '"><span class="iga-img">' + (lk ? '<i class="iga-lock"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>私密</i>' : (img ? '<img src="' + img + '" alt="">' : '')) + '</span>' +
           '<span class="iga-meta"><b>' + noStr(x.no) + '</b>' + (x.fav ? '<em>★</em>' : '') + '<span class="iga-nm">' + (lk ? '已鎖定' : esc(titleOf(x))) + '</span><span class="iga-sub">' + (lk?'':esc((x.finish || '') + (x.finish ? ' · ' : '') + (HBY[x.hall] ? HBY[x.hall].zh : ''))) + '</span><span class="iga-sub">' + fmt(x.createdAt) + (!lk && x.series ? ' · ' + esc(labelFor(x,x.series)) : '') + '</span></span></button>';
       }).join('') + '</div>' : '<p class="ig-p" style="color:var(--sub)">' + (a.length ? '沒有符合的作品。' : '還沒有收藏。在展館裡按「收藏」，會連同當下的快照與美化設定一起收進來。') + '</p>';
       IGX.openSheet(h, '典藏', true, { opaque: true });
       var sb = document.querySelector('#igsheet .ig-sheet'); if (keep && sb) sb.scrollTop = keep;
+      if (caret!=null) {
+        var search=wrap.querySelector('[data-f="q"]');
+        if (search) {search.focus({preventScroll:true});search.setSelectionRange(caret,caret);}
+      }
     });
   }
   function sheetTop() { var sb = document.querySelector('#igsheet .ig-sheet'); return sb ? sb.scrollTop : 0; }
@@ -221,23 +451,52 @@
   var qT = null;
   wrap.addEventListener('input', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-f'); if (!f) return;
-    if (f === 'q') { Q.q = t.value; clearTimeout(qT); qT = setTimeout(function () { var pos = t.selectionStart; openColl(); setTimeout(function () { var i2 = document.querySelector('[data-f="q"]'); if (i2) { i2.focus(); try { i2.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } }, 60); }, 350); }
+    if (f === 'q' && !e.isComposing) {
+      Q.q=t.value;clearTimeout(qT);
+      qT=setTimeout(function(){
+        if (!t.isConnected) return;
+        var pos=t.selectionStart;
+        openColl(0,pos);
+      },160);
+    }
     else if (f === 'cap') { capInput(t); }
   });
   H['ar-multi'] = function () { Q.sel = Q.sel ? null : []; openColl(sheetTop()); };
   H['ar-open'] = function (b, id) {
-    var x = all.filter(function (y) { return y.id === id; })[0]; if (!x) return;
-    if (!accessible(x)) { askPin(function () { H['ar-open'](null,id); }); return; }
-    if (Q.sel) { var i = Q.sel.indexOf(id); if (i >= 0) Q.sel.splice(i, 1); else Q.sel.push(id); openColl(sheetTop()); return; }
-    openDetail(x.id);
+    var x=byId(id);
+    if (!x || (b && !b.isConnected)) return;
+    if (!accessible(x)) { askPin(function(){H['ar-open'](null,id);});return; }
+    if (Q.sel) {
+      if (savingBatch) return;
+      var i=Q.sel.indexOf(id);
+      if (i>=0) Q.sel.splice(i,1);else Q.sel.push(id);
+      // Only the pressed tile, counter and pending action change.
+      // No new list read, layout or image decoding per selection.
+      var label=wrap.querySelector('.iga-mb > span');
+      if (!b || !label) { openColl(sheetTop());return; }
+      label.textContent='已選 '+Q.sel.length+' 件';
+      b.classList.toggle('sel',i<0);
+      b.setAttribute('aria-pressed',String(i<0));
+      deleteChoice=null;note('');
+      return;
+    }
+    var version=++archView, source=b || document.getElementById('iga-pin');
+    return getOne('coll',id).then(function(data){
+      if (version!==archView || !currentProfile() || (source && !source.isConnected)) return;
+      var row=norm(data);
+      if (!accessible(row) || x.cid!==row.cid) { openColl();return; }
+      Object.assign(x,row);
+      openDetail(id);
+    });
   };
   var cur = null;
   function byId(id) { return all.filter(function (y) { return y.id === id; })[0]; }
   function openDetail(id) {
+    var version=++archView;clearTimeout(qT);deleteChoice=null;
     var x = byId(id); if (!accessible(x)) { openColl(); return; }
     cur = id;
     seriesList().then(function (rows) {
-      if (cur!==id || !currentProfile() || !accessible(x)) return;
+      if (version!==archView || cur!==id || !currentProfile() || !accessible(x)) return;
       var ser=rows.map(function(s){return s.name;});
       SERIES_DEFAULT.forEach(function(n){if(ser.indexOf(n)<0)ser.push(n);});
       if(x.series && ser.indexOf(x.series)<0)ser.push(x.series);
@@ -266,25 +525,97 @@
     if (k === 'tags') v = String(v).split(/[,，、\s]+/).filter(Boolean).slice(0, 8);
     saveField(k, k === 'artworkName' ? (String(v).trim() || x.artworkName) : v, true);
   };
-  function saveField(k, v, quiet) {
-    var x = byId(cur); if (!x) return Promise.resolve();
-    x[k] = v; return put('coll', x).then(function () { if (!quiet) openDetail(cur); });
+  // Reload the latest record in the same transaction as the field update.
+  // A stale editor may not re-create a deleted item, unlock it, overwrite
+  // another tab's cover or manufacture a different role association.
+  function changeWorks(items,key,value,newSeries,valid){
+    if (!items.length || !['artworkName','tags','folder','series','cover','fav','locked'].includes(key))
+      return Promise.reject(Error('selection'));
+    return transact(newSeries?['coll','series']:['coll'],'readwrite',function(t,read){
+      var coll=t.objectStore('coll'), changed=[];
+      if (newSeries) {
+        var now=Date.now();
+        t.objectStore('series').add({id:'s'+now,name:value,at:now});
+      }
+      items.forEach(function(item){
+        read(coll.get(item.id),function(data){
+          var row=norm(data);
+          if (!accessible(row) || row.cid!==item.cid || !!row.locked!==!!item.locked ||
+              row.snapshotId!==item.snapshotId || row.presetId!==item.presetId ||
+              JSON.stringify(row[key])!==JSON.stringify(item[key])) throw Error('changed');
+          row[key]=value;
+          row.revision=(Number(row.revision)||0)+1;
+          coll.put(row);
+          changed.push([item,row]);
+        });
+      });
+      return function(){return changed;};
+    },valid).then(function(changes){
+      if (currentProfile()) changes.forEach(function(pair){Object.assign(pair[0],pair[1]);});
+    });
   }
-  H['ar-back'] = function () { openColl(); };
+  function saveField(k, v, quiet) {
+    var x=byId(cur), panel=wrap.querySelector('.iga-hero, #iga-pin');
+    if (!accessible(x)) return Promise.resolve(false);
+    function here(){return panel && panel.isConnected && cur===x.id;}
+    return changeWorks([x],k,v).then(function(){
+      if (!currentProfile()) return false;
+      if (k==='locked' && v) {
+        unlockedAt=0;
+        if (here()) openColl();
+        toast('已鎖定作品');
+      } else if (!quiet && here()) openDetail(x.id);
+      return true;
+    },function(){
+      if (!currentProfile()) return false;
+      toast('這次修改未儲存，請重新確認後再試');
+      if (here() && !quiet) openColl();
+      return false;
+    });
+  }
+  var savingBatch=false;
+  function changeSelection(k,v,create){
+    var selection=Q.sel, items=selItems(), panel=wrap.querySelector('.iga-mb, #iga-pin');
+    if (!items.length || !panel) { toast('先選幾件'); return; }
+    if (savingBatch) return;
+    function valid() {
+      return panel.isConnected && Q.sel===selection && selection.length===items.length &&
+        items.every(function(x,i){return accessible(x) && x.id===selection[i];});
+    }
+    savingBatch=true;
+    return changeWorks(items,k,v,create,valid).then(function(){
+      if (!currentProfile()) return;
+      var here=valid();
+      if (k==='locked') unlockedAt=0;
+      if (here) { Q.sel=null; openColl(); }
+      toast('已更新 '+items.length+' 件作品');
+    },function(){
+      if (!currentProfile()) return;
+      toast('未更新所選作品，請重新確認後再試');
+      if (panel.isConnected) openColl();
+    }).finally(function(){savingBatch=false;});
+  }
+  H['ar-back'] = function () { askPin.cb=null;openColl(); };
   H['ar-newfolder'] = function () { var n = (document.getElementById('iga-nf').value || '').trim(); if (!n) { toast('先打資料夾名稱'); return; } saveField('folder', n); };
   H['ar-fav'] = function () { var x = byId(cur); if (x) saveField('fav', !x.fav); };
   H['ar-reopen'] = function () { var x = byId(cur); if (!x) return; IGX.closeSheet(); setTimeout(function () { reopen(x); }, 320); };
   H['ar-rehall'] = function (b, v) { var x = byId(cur); if (!x) return; IGX.closeSheet(); setTimeout(function () { reopen(x, v); }, 320); };
-  H['ar-del'] = function () { var c = document.getElementById('iga-cf'); if (c) c.innerHTML = '<div class="igs-confirm" role="alertdialog"><p>刪除這件作品？縮圖、存下的快照與美化設定都會一起刪除，無法復原。</p><div><button class="ig-btn" data-g="ar-dcancel">取消</button><button class="ig-btn pri" data-g="ar-del-ok">刪除</button></div></div>'; };
-  H['ar-dcancel'] = function () { var c = document.getElementById('iga-cf'); if (c) c.innerHTML = ''; };
-  H['ar-del-ok'] = function () { var x = byId(cur); if (!x) return; Promise.all([del('coll', x.id), x.snapshotId ? del('snaps', x.snapshotId) : 0]).then(function () { toast('已刪除'); openColl(); }); };
+  H['ar-del'] = function () { chooseDelete(false); };
+  H['ar-dcancel'] = function () { deleteChoice=null; var c = document.getElementById('iga-cf'); if (c) c.innerHTML = ''; };
+  H['ar-del-ok'] = confirmDelete;
   H['ar-uncover'] = function () { saveField('cover', ''); };
   function setCover(file) {
-    var fr = new FileReader();
+    var item=byId(cur), panel=wrap.querySelector('.iga-hero');
+    function valid(){return panel?.isConnected && currentProfile() && item && item.id===cur && accessible(item);}
+    var fr=new FileReader();
+    fr.onerror=function(){if(valid())toast('封面讀取失敗，請重試');};
     fr.onload = function () {
+      if (!valid()) return;
       var im = new Image(); im.onload = function () {
+        if (!valid()) return;
         var c = document.createElement('canvas'); c.width = 320; c.height = 400; var cx = c.getContext('2d'), k = Math.max(320 / im.width, 400 / im.height);
-        cx.drawImage(im, (320 - im.width * k) / 2, (400 - im.height * k) / 2, im.width * k, im.height * k); saveField('cover', c.toDataURL('image/jpeg', 0.82)); toast('封面換好了');
+        cx.drawImage(im, (320 - im.width * k) / 2, (400 - im.height * k) / 2, im.width * k, im.height * k);
+        saveField('cover',c.toDataURL('image/jpeg',0.82)).then(function(ok){if(ok) toast('封面換好了');});
       }; im.onerror = function () { toast('這張圖打不開'); }; im.src = fr.result;
     };
     fr.readAsDataURL(file);
@@ -292,7 +623,10 @@
   // 私密鎖定：本機 PIN（只擋住旁人翻看，不是加密）
   function askPin(done, setMode) {
     var has = lsGet('warmth.gallery.pin', null);
-    var set = setMode || !has;
+    if (!has && (!setMode || all.some(function(x){return x.locked;}))) {
+      toast('找不到私密鎖設定，無法存取已鎖定的作品');return;
+    }
+    var set=!has;
     var h = '<div class="ig-k">私密</div><div class="ig-h">' + (set ? '設定四到六位數密碼' : '輸入密碼') + '</div><p class="ig-note" style="margin-top:6px">' + (set ? '密碼只存在這台裝置上，用來擋住旁人翻看鎖定的作品；忘記密碼只能清空收藏。' : '解鎖後五分鐘內不用再輸入。') + '</p>' +
       '<input class="iga-pin" id="iga-pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="密碼">' + (set ? '<input class="iga-pin" id="iga-pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="再輸入一次">' : '') +
       '<p class="ig-note" id="iga-pe" style="color:#E6A3A3"></p><div class="ig-foot2"><button class="ig-btn" data-g="ar-back">取消</button><button class="ig-btn pri" data-g="ar-pin-ok">確定</button></div>';
@@ -301,15 +635,16 @@
   }
   H['ar-pin-ok'] = function () {
     var a = (document.getElementById('iga-pin') || {}).value || '', e = document.getElementById('iga-pe');
+    if (!e || !currentProfile() || !askPin.cb) return;
     if (!/^\d{4,6}$/.test(a)) { e.textContent = '要四到六位數字'; return; }
-    if (askPin.set) { var b = (document.getElementById('iga-pin2') || {}).value || ''; if (a !== b) { e.textContent = '兩次不一樣'; return; } lsSet('warmth.gallery.pin', pinHash(a)); unlockedAt = Date.now(); }
+    if (askPin.set) { var b = (document.getElementById('iga-pin2') || {}).value || ''; if (a !== b) { e.textContent = '兩次不一樣'; return; } if (lsGet('warmth.gallery.pin',null) || !lsSet('warmth.gallery.pin',pinHash(a))) {e.textContent='設定沒有儲存，請重試';return;} }
     else if (pinHash(a) !== lsGet('warmth.gallery.pin', null)) { e.textContent = '密碼不對'; return; } else unlockedAt = Date.now();
     var cb = askPin.cb; askPin.cb = null; if (cb) cb();
   };
   H['ar-lock'] = function () {
     var x = byId(cur); if (!x) return;
-    if (x.locked) { x.locked = false; put('coll', x).then(function () { openDetail(cur); }); return; }
-    var lockIt = function () { x.locked = true; put('coll', x).then(function () { openDetail(cur); toast('已鎖定：圖錄裡只會看到「私密」'); }); };
+    if (x.locked) return saveField('locked',false);
+    var lockIt=function(){if(cur===x.id) return saveField('locked',true);};
     if (!lsGet('warmth.gallery.pin', null)) askPin(lockIt, true); else lockIt();
   };
   // 批量操作
@@ -318,39 +653,31 @@
   // Read every selected work and its related records in one snapshot.
   // Authentication, selection, lock and ownership must still match at commit.
   function exportRows(ids,valid) {
-    return db().then(function(d) {
-      return new Promise(function(resolve,reject) {
-        if (!valid()) return reject(Error('stale'));
-        var tx=d.transaction(['coll','snaps','presets']);
-        var rows=new Array(ids.length);
-        function request(store,key,consume) {
-          var rq=tx.objectStore(store).get(key);
-          rq.onsuccess=function(){
-            try {
-              if (!rq.result) throw Error('missing');
-              consume(rq.result);
-            } catch (_) { try { tx.abort(); } catch (e) {} reject(Error('incomplete')); }
-          };
-        }
-        tx.onabort=function(){ reject(Error('abort')); };
-        tx.oncomplete=function(){
-          if (!valid() || rows.some(function(r){return !accessible(r.art);})) reject(Error('changed'));
-          else resolve(rows);
-        };
-        ids.forEach(function(id,index){
-          request('coll',id,function(data) {
-            var x=norm(data);
-            if (!accessible(x)) throw Error('locked');
-            var row=rows[index]={art:x,snapshot:null,preset:null};
-            if (x.snapshotId) request('snaps',x.snapshotId,function(s){
-              if (s.characterId && x.cid && x.cid!==s.characterId) throw Error('owner');
-              row.snapshot=s;
-            });
-            if (x.presetId) request('presets',x.presetId,function(p){row.preset=p;});
+    return transact(workStores,'readonly',function(t,read){
+      var rows=new Array(ids.length);
+      function request(store,key,consume) {
+        read(t.objectStore(store).get(key),function(data){
+          if (!data) throw Error('missing');
+          consume(data);
+        });
+      }
+      ids.forEach(function(id,index){
+        request('coll',id,function(data) {
+          var x=norm(data);
+          if (!accessible(x)) throw Error('locked');
+          var row=rows[index]={art:x,snapshot:null,preset:null};
+          if (x.snapshotId) request('snaps',x.snapshotId,function(s){
+            if (s.characterId && x.cid && x.cid!==s.characterId) throw Error('owner');
+            row.snapshot=s;
           });
+          if (x.presetId) request('presets',x.presetId,function(p){row.preset=p;});
         });
       });
-    });
+      return function(){
+        if (!valid() || rows.some(function(r){return !accessible(r.art);})) throw Error('changed');
+        return rows;
+      };
+    },valid);
   }
   function publicWork(row) {
     var x=row.art, s=row.snapshot, c={};
@@ -401,22 +728,29 @@
     }).finally(function(){exporting=false;if(button)button.disabled=false;});
   };
   H['ar-bfolder'] = function () { note('<div class="iga-new"><input type="text" id="iga-bf" placeholder="資料夾名稱" maxlength="20" aria-label="資料夾名稱"><button class="ig-btn" data-g="ar-bfolder-ok">放進去</button></div>'); };
-  H['ar-bfolder-ok'] = function () { var n = (document.getElementById('iga-bf').value || '').trim(); if (!n) return; Promise.all(selItems().map(function (x) { x.folder = n; return put('coll', x); })).then(function () { Q.sel = null; toast('已移到「' + n + '」'); openColl(); }); };
+  H['ar-bfolder-ok']=function(){
+    var name=document.getElementById('iga-bf')?.value.trim();
+    if (name) return changeSelection('folder',name);
+  };
   H['ar-bseries'] = function () {
     seriesList().then(function (r) {
       var names = r.map(function (s) { return s.name; }); SERIES_DEFAULT.forEach(function (n) { if (names.indexOf(n) < 0) names.push(n); });
       note('<div class="ig-row" style="margin-top:8px">' + names.map(function (n) { return '<button class="ig-chip" data-g="ar-bseries-ok" data-v="' + esc(n) + '">' + esc(labelFor(null,n)) + '</button>'; }).join('') + '</div><div class="iga-new"><input type="text" id="iga-bs" placeholder="新的展覽名稱" maxlength="20" aria-label="新的展覽名稱"><button class="ig-btn" data-g="ar-bseries-new">建立並加入</button></div>');
     });
   };
-  H['ar-bseries-ok'] = function (b, v) { Promise.all(selItems().map(function (x) { x.series = v; return put('coll', x); })).then(function () { Q.sel = null; toast('已加入《' + v + '》'); openColl(); }); };
-  H['ar-bseries-new'] = function () { var n = (document.getElementById('iga-bs').value || '').trim(); if (!n) return; put('series', { id: 's' + Date.now(), name: n, at: Date.now() }).then(function () { H['ar-bseries-ok'](null, n); }); };
+  H['ar-bseries-ok']=function(b,name){return changeSelection('series',name);};
+  H['ar-bseries-new']=function(){
+    var name=document.getElementById('iga-bs')?.value.trim();
+    if (name) return changeSelection('series',name,true);
+  };
   H['ar-block'] = function () {
-    var go = function () { Promise.all(selItems().map(function (x) { x.locked = true; return put('coll', x); })).then(function () { Q.sel = null; toast('已鎖定'); openColl(); }); };
+    if (!Q.sel?.length) { toast('先選幾件');return; }
+    var go=function(){return changeSelection('locked',true);};
     if (!lsGet('warmth.gallery.pin', null)) askPin(go, true); else go();
   };
-  H['ar-bdel'] = function () { note('<div class="igs-confirm" role="alertdialog"><p>刪除選取的 ' + (Q.sel || []).length + ' 件？無法復原。</p><div><button class="ig-btn" data-g="ar-bx-cancel">取消</button><button class="ig-btn pri" data-g="ar-bdel-ok">刪除</button></div></div>'); };
-  H['ar-bx-cancel'] = function () { note(''); };
-  H['ar-bdel-ok'] = function () { var it = selItems(); Promise.all(it.map(function (x) { return Promise.all([del('coll', x.id), x.snapshotId ? del('snaps', x.snapshotId) : 0]); })).then(function () { Q.sel = null; toast('已刪除 ' + it.length + ' 件'); openColl(); }); };
+  H['ar-bdel'] = function () { chooseDelete(true); };
+  H['ar-bx-cancel'] = function () { deleteChoice=null;note(''); };
+  H['ar-bdel-ok'] = confirmDelete;
   // 我的展覽
   H['ar-series'] = function () {
     Promise.all([seriesList(), list()]).then(function (r) {
@@ -428,7 +762,16 @@
     });
   };
   H['ar-ex'] = function (b, v) { Q.series = v; Q.hall = ''; Q.cid = ''; Q.folder = ''; Q.q = ''; openColl(); };
-  H['ar-ex-new'] = function () { var n = (document.getElementById('iga-ns').value || '').trim(); if (!n) return; put('series', { id: 's' + Date.now(), name: n, at: Date.now() }).then(function () { toast('建好了：《' + n + '》'); H['ar-series'](); }); };
+  H['ar-ex-new']=function(button){
+    var n=document.getElementById('iga-ns')?.value.trim();
+    if (!n || button.disabled) return;
+    button.disabled=true;
+    var now=Date.now();
+    return tx('series','readwrite',function(st){st.add({id:'s'+now,name:n,at:now});})
+      .then(function(){if(button.isConnected && currentProfile())H['ar-series']();},
+        function(){if(button.isConnected && currentProfile())toast('建立展覽失敗，請稍後重試');})
+      .finally(function(){button.disabled=false;});
+  };
   H['ar-export1'] = function () { var x = byId(cur); if (!x) return; IGX.closeSheet(); setTimeout(function () { reopen(x).then(function (ready) { if (!ready) return; setTimeout(function () { if (!currentProfile() || !accessible(x) || (x.cid && x.cid!==S.cid)) return; cap.art = x; openCapture(); }, 900); }); }, 320); };
 
   function dlUrl(name, url) { var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); }, 800); }
@@ -453,7 +796,10 @@
     ['.igc-guide', '.igc-dof'].forEach(function (q) { var e = st && st.querySelector(q); if (e) e.remove(); });
     if (!c) return; c.cam.fov = 34; c.cam.clearViewOffset(); c.cam.updateProjectionMatrix(); c.r.toneMappingExposure = S.day ? 1.25 : 1.05;
   }
-  H.sheet_closed = function () { if (cap.open) { cap.open = false; cap.art = null; resetLive(); } };
+  H.sheet_closed = function () {
+    ++archView;clearTimeout(qT);cur=null;deleteChoice=null;askPin.cb=null;
+    all=[];Q.sel=null;
+    if (cap.open) { cap.open = false; cap.art = null; resetLive(); } };
   function capInput(t) {
     var k = t.getAttribute('data-r2'); if (!k) { k = t.getAttribute('data-f'); }
     var m = { 'cap-fov': 'fov', 'cap-exp': 'exp', 'cap-oy': 'oy', 'cap-dof': 'dof' }, key = m[t.getAttribute('data-r2')]; if (!key) return;
@@ -601,12 +947,17 @@
       var v = S.snap.values, top = v.map(function (x, i) { return i; }).filter(function (i) { return i < 21; }).sort(function (a, b) { return v[b] - v[a]; }).slice(0, 4);
       var rec = { k: k, cid: S.cid, day: dayKey(Date.now()), at: Date.now(), img: img, top: top, vals: top.map(function (i) { return v[i]; }), values: v.slice() };
       // 每天只在第一次存；之後只更新桌面小工具用的「最新縮圖」
-      if (!r) put('daily', rec).catch(function () {});
+      if (!r) tx('daily','readwrite',function(store){store.add(rec);}).catch(function(){});
       lsSet('warmth.gallery.widget', { cid: S.cid, name: S.ch && !S.hideName ? S.ch.name : '', at: S.snap.at, updated: Date.now(), hall: S.hall, img: img, top: top.map(function (i, n) { return { zh: DEFS[i].zh, en: DEFS[i].en, c: DEFS[i].c, v: v[i] }; }), notice: WS.NOTICE });
     });
   }
   var _dm = null; H.mounted = function () { clearTimeout(_dm); _dm = setTimeout(dailyShot, 2800); };
-  function daily(cid) { return getAll('daily').then(function (a) { return a.filter(function (x) { return x.cid === cid; }); }); }
+  function daily(cid) {
+    var prefix=String(cid)+'|';
+    return tx('daily','readonly',function(st){
+      return st.getAll(IDBKeyRange.bound(prefix,prefix+'\uffff'));
+    }).then(function(a){return a.filter(function(x){return x.cid===cid;});},function(){return [];});
+  }
 
-  IGX.archive = { db: db, titleOf: titleOf, labelFor: labelFor, list: list, count: count, clear: clear, get: getOne, put: put, del: del, makePreset: makePreset, applyPreset: applyPreset, reopen: reopen, daily: daily, dayKey: dayKey, noStr: noStr, peekNo: peekNo, dailyShot: dailyShot, thumb: thumb, applyLive: applyLive, resetLive: resetLive };
+  IGX.archive = { db: db, titleOf: titleOf, labelFor: labelFor, list: list, count: count, prepareClear: prepareClear, clear: clear, get: getOne, put: put, del: del, makePreset: makePreset, applyPreset: applyPreset, reopen: reopen, daily: daily, dayKey: dayKey, noStr: noStr, peekNo: peekNo, dailyShot: dailyShot, thumb: thumb, applyLive: applyLive, resetLive: resetLive };
 })();
