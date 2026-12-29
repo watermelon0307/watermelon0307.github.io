@@ -1,9 +1,10 @@
 // 專案的工具。這裡只有定義（開機就載入），資料和規則在用到時才載入。
+import { loadDraft as D } from '../calendar/draft-loader.mjs';
 import { store } from '../../core/store.mjs';
 import { titleOf } from '../../core/registry.mjs';
 import { today, addDays, diffDays, fmtRelDay, fmtShort, fmtDuration } from '../../core/time.mjs';
 
-const P = () => import('./data.mjs'), D = () => import('../calendar/draft.mjs');
+const P = () => import('./data.mjs');
 const S = (title, more) => ({ type: 'string', title, ...more }), L = (title, items = { type: 'string' }) => ({ type: 'array', items, title });
 const pick = { id: S('專案編號'), query: S('名稱（沒有編號時用名稱找）') };
 const live = () => store.all('project', { archived: false });

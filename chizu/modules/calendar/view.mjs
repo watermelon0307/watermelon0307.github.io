@@ -14,6 +14,7 @@ import { MonthGrid, MonthSmall, YearGrid } from './month.mjs';
 import { Agenda, DayList } from './list.mjs';
 import { openCard, openTaskCard, minOf, seen } from './item.mjs';
 import { openQuick, nextSlot } from './quick.mjs';
+import { loadDraft } from './draft-loader.mjs';
 import { LayerList, importFile, exportICS, openSubscribe, refreshStale } from './layers.mjs';
 import { openFree, openRearrange, openArrange, openBackplan, loose } from './sheets.mjs';
 import { lunarOf, isFest, lunarText, festivals, solarTerm } from './lunar.mjs';
@@ -29,6 +30,18 @@ export default function Calendar({ path, query }) {
   const pane = usePane(), narrow = pane.size === 'narrow', T = today(), date = isDate(path[0]) ? path[0] : isDate(query.d) ? query.d : T, eid = path[1], key = 'cal.view.' + (narrow ? 'narrow' : 'wide'), allow = narrow ? [...SMALL, 'year'] : WIDE, want = query.view || settings.get(key, narrow ? 'day' : 'week'), view = allow.includes(want) ? want : narrow ? 'day' : 'week', root = useRef(), [focus, setFocus] = useState(null);
   const at = (d, o) => pane.go(link('calendar', d === T ? [] : [d]), o), setView = (v, d = date) => { settings.set(key, v); at(d, { replace: true }); }, turn = (n) => at(move[view](date, n), { replace: true }), onDay = (d) => { settings.set(key, 'day'); at(d); };
   const open = (o, el) => openCard(el, o), onTask = (t, el) => openTaskCard(el, t), onNew = (slot, el, live) => openQuick(el, 'a' in slot || slot.allDay ? slot : nextSlot(slot.date), live), add = (el) => onNew({ date: view === 'month' || view === 'year' ? (date.slice(0, 7) === T.slice(0, 7) ? T : date) : span(view, date).includes(T) ? T : date }, el);
+  // 只在日程畫面出現之後，利用瀏覽器的空檔準備本機解析器。省流量模式等到新增時再讀。
+  useEffect(() => {
+    const net = navigator.connection;
+    if (net?.saveData || ['slow-2g', '2g'].includes(net?.effectiveType)) return;
+    const warm = () => { loadDraft().catch(() => {}); };
+    if (window.requestIdleCallback) {
+      const id = requestIdleCallback(warm);
+      return () => cancelIdleCallback(id);
+    }
+    const id = setTimeout(warm, 0);
+    return () => clearTimeout(id);
+  }, []);
   useEffect(() => { refreshStale(); }, []); usePlace({ title: '日程', ids: [] });
   // 從提醒、搜尋、連結來的：捲到那一個並打開它的卡片
   useEffect(() => {

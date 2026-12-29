@@ -1,3 +1,4 @@
+import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { me } from '../../core/account.mjs';
 import { isOn } from '../../core/registry.mjs';
 import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
@@ -109,7 +110,7 @@ export default function Media({query={}}) {
   }
   async function save(){
     const {makeNote}=await import('../notes/data.mjs');
-    const {taskData}=await import('../calendar/draft.mjs');
+    const {taskData}=await loadCalendarDraft();
     const note=store.tx('儲存整理結果',()=>{
       const n=makeNote({title:title||mode,blocks:asBlocks(result),tags});
       for(const i of selected) store.create('task',{...taskData({title:tasks[i].title,due:tasks[i].due}),links:[{to:n.id,rel:'來源'}]});

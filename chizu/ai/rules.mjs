@@ -1,5 +1,6 @@
 // 離線規則：沒有模型可用時（沒網路、沒登入、純本機模式），用各工具自己的 match() 判斷使用者想做什麼。
 // 工具的 match(text, ctx) 回 { args, score 0–1, ask?:[{ field, text, options }], also?:[{ tool, args, score, ask }] }；ask＝還缺的資訊，先問再做；also＝同一句話裡的其他事。
+import { loadDraft as loadCalendarDraft } from '../modules/calendar/draft-loader.mjs';
 import { writingTool, writingText, commandLines, scheduleLabel, itemText, alreadyDone } from './writing.mjs';
 import { toolList, tools, quicks, isOn } from '../core/registry.mjs';
 import { search } from '../core/search.mjs';
@@ -77,7 +78,7 @@ export async function plan(text, extra = {}) {
     if (label) {
       const tool = tools.get('create_' + label.kind);
       if (tool && isOn(tool.module)) {
-        const { readItemsAs } = await import('../modules/calendar/draft.mjs');
+        const { readItemsAs } = await loadCalendarDraft();
         const group = readItemsAs(label.kind, label.text, ctx);
         for (const item of group) out.push({ tool, args: item.args, ask: item.ask || null, score: 0.96, text: line, line: n });
       }

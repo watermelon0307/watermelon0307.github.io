@@ -84,10 +84,8 @@ function prepareStart(id) {
     preload('core', ['agenda']);
     preload('cal', ['day','recur','schedule','rule','tz','busy','judge','lunar','words']);
     if (id === 'calendar') {
-      preload('modules/calendar', ['module','tools','view','grid','quick','editor','layers','list','item','lunar','month','sheets','draft']);
+      preload('modules/calendar', ['module','tools','view','grid','quick','editor','layers','list','item','lunar','month','sheets']);
       preload('modules/tasks', ['parts','tools']);
-      preload('ai', ['rules','writing']);
-      preload('nl', ['index']);
     } else {
       preload('modules/tasks', ['module','tools','view','detail','list','parts','looks','scope','plan']);
     }
