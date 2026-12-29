@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1944-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1945-social";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -87,7 +87,7 @@ const SDK_PLAYER_COPIES = [
   ["os/Developer.html",1293,"fb8dfd321fa85b183f19d5ecb55650e256aabdfd62af051e42f30c19f1fa4aad"],
   ["os/market-api.js",11213,"bc2788665029ea0fe7660d4d8f8a3c9105298975994bd6c70f2f07b17fbeb91a"],
   ["os/shared/markup.mjs",727,"b19344e398056c3bdce68069b416c74f77d5d1a3c1d0db8d76eeeec81d38ddf9"],
-  ["os/bridge.js",151876,"7c72fbd452c380cc9b654123e6c7c02a06d97beb5ffe99da7ebc65fcd56e193a"],
+  ["os/bridge.js",151885,"04510c22371841a3ba117f829ed1d902403c6ea326b397f5ae2308664728f7b4"],
   ["os/bridge.css",27298,"626771370e8d94fdb7ed99ffe9999cd426d4f1b79c3481fc621b6bdb1e813066"],
   ["os/skin/kit.css",22618,"13156138e651de55b61c764ddea7ef28fe78c2c1f79f34107dae0b70530d706e"],
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
@@ -287,6 +287,8 @@ const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call
 // Only the public friend client travels with a downloaded entry point.
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
+// Only re-open the public Social client after a visit. Never cache account RPC responses.
+const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
 // The script is embedded in the room. Only upgrade its three assets
 // on devices where the tutorial has already been opened.
 const FIRST_CHAT_BUNDLE = ["os/FirstChat.dc.html", "os/first-chat.js", "os/first-chat.css"];
@@ -307,7 +309,7 @@ const APP_REOPEN = [
   [...PLAYER_PAGE, "os/ncm-client.js", "os/music-shelf.js", "os/music-feel.js", "os/music-local.js", "os/music-net.js", "os/music-src.js"],
   [...MOMENTS_PAGE, "os/char-alts.js", "os/favorites.js"],
   COIN_SCENE, MAP_SCENE,
-  FIRST_CHAT_BUNDLE, VITALS_BUNDLE,
+  FIRST_CHAT_BUNDLE, VITALS_BUNDLE, SOCIAL_BUNDLE,
   [...LINK_BUNDLE, SHARED_REVIEW, "os/group-look.css","os/group-look.js"],
   [...MEMORY_BUNDLE, "os/state-engine.js","os/context-menu.js","os/favorites.js","vendor/three/three.min.js"],
   [...GROUP_BUNDLE, "os/favorites.js","os/ja-reading.js","os/vn.js","os/chat-files.js","os/chat-files.css","os/chat-docs.js"],
@@ -553,7 +555,7 @@ const SHELL_LIST = [
   "avatars/jiangyu.webp", "avatars/gen.webp", "avatars/zero.webp", "avatars/shenyan.webp", "avatars/guwenzhou.webp", "avatars/jiangyubai.webp",
   // 聊天
   "os/Main.dc.html", "os/adapt/chat.js", "os/look-kit.js", "os/chat-look.js", "os/chat-cover.js", "os/chat-glass.js", "os/chat-look.css", "os/bubble-shapes.js", "os/bubble-shapes.css", "os/character-theme.js", "os/character-theme.css", ...["base","letter","velvet","trial","film","campus","y2k","metro"].map(id => "os/character-themes/" + id + ".css"), "os/skin/Main.css", "os/chat-styles.css", "os/chat-styles-art.css", "os/chat-styles.js", ...["app","glass","letter","lace","pixel","rain","mono","scene","curtain","snow","street","grove","chapel","custard","pocket","soda","riso","ribbon","tide","syrup","onyx","plane","dusk","night","mint","sprout","doodle","tears","dialup","skywin","dream","scrap","crystal","bluefly","jadedesk","liquid","green","sky","ink","butter","lime"].map(id => "os/chat-styles/" + id + ".css"), "os/chat-prose.js", "os/wx.css", "os/wx-liquid.css", "os/wx-themes.js", "os/chat-plus.css",
-  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
+  "os/chat-menu.css", "os/pay-ask.js", "os/screen-chat.js", "os/wx-liquid.js", "os/bond.js", "os/together.js", "os/wx.js", ...LINK_BUNDLE, ...SOCIAL_BUNDLE, "os/link-api.js", "os/link-guests.js", "os/friends.js", "os/emoji-art.js", "os/fx.css", "os/fx.js", "os/emoji.js",
   "os/chat-scroll.js", "os/chat-reveal.js", "os/chat-topics.js", "os/chat-plus.js", "os/chat-pics.js", "os/chat-pics.css", "os/chat-vfx.js", "os/stk-plus.js", "os/sticker-names.mjs", "os/char-plus.js", ...PROFILE_SCRIPTS, "os/favorites.js", "os/archive-card.js", "os/archive-lock.js", "os/event-gifts.js", "os/event-card.js", "os/event-reply.js", "os/archive-events.js", "os/chat-menu.js", "os/chat-ops.js", "os/chat-ops.css", "os/chat-live.js", "os/chat-live.css", "os/chat-memfile.js", "os/chat-clip.js", "os/chat-memfile.css", ...FIRST_CHAT_BUNDLE, ...VITALS_BUNDLE,
   ...COIN_SCENE, MAP_SCENE[0], "os/Help.html", "os/help.js", "os/help-review.js", "os/help.css", "os/write-style.js", "os/write-style.css", "os/chat-fav-lite.js", "os/char-lib.js",
   "os/pinch-view.js",
@@ -592,7 +594,7 @@ const WARM_LIST = SHELL_LIST.filter(url => {
   if (NOTE_REVIEW.includes(path) || path===SHARED_REVIEW) return false;
   if (ACADEMY_BUNDLE.includes(path) || ACADEMY_LESSONS.has(path)) return false;
   if (SDK_BUNDLE.includes(path) || MARKET_BUNDLE.includes(path) || STAGE_CUES.includes(path) || (TRAVEL_BUNDLE.includes(path) && path !== "os/travel-steps.js") || GAMES_BUNDLE.includes(path) || HUB_BUNDLE.includes(path) || CITY_TABLE.includes(path)) return false;
-  if (LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
+  if (SOCIAL_BUNDLE.includes(path) || LINK_BUNDLE.includes(path) || GROUPCALL_BUNDLE.includes(path) || GROUP_BUNDLE.includes(path) || MEMORY_BUNDLE.includes(path)) return false;
   if (WIDGET_BUNDLE.includes(path) || LOCK_BUNDLE.includes(path) || AIR_BUNDLE.includes(path) || TABLE_BUNDLE.includes(path) || TRPG_BUNDLE.includes(path) || FILES_BUNDLE.includes(path) || GITHUB_BUNDLE.includes(path)) return false;
   if (ISLAND_SKINS.includes(path)) return false;
   if (path === "os/topics-data.js" || WORKSPACE_BUNDLE.includes(path) || ANGEL_BUNDLE.includes(path)) return false;
@@ -707,7 +709,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1944-recore";
+const STARTUP_VERSION = "2026-12-29-v1945-social";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -781,7 +783,7 @@ const STARTUP_COPIES = [
   ["os/wx-manage.js",30205,"a50c0d55d05baf9d644cad2f415eacb1f1a64094f03b7b49c25e6a5a2b31312d"],
   ["os/wx-themes.js",64544,"8bd5d2caa466680dbd72c462911bce293aabfdd3956224da10828498edcd7f39"],
   ["os/wx.css",41861,"bf9f1f7f4c42a47bd689ed85fbdb8cbcc1053045d97f57d581c460a16fa2a567"],
-  ["os/wx.js",87290,"68536e502a746928016af77e4e4c4d8664aece345aa5576767965339c4e18045"],
+  ["os/wx.js",87391,"5650a59be0e3301e738d550de104329e65b7e9962533268f1d82c73fb0116cd3"],
   ["neon-galgame.css",7762,"da2c81878d676dfcdfafbdb99fd6339a4d2968a9b478d1ae606d4b7f123f2523"],
   ["neon-galgame.js",13218,"1e4854f7877dbac9aebdcf031b1ffa6c1477fcfdd4416708a6d2ec3f4586d8e6"],
   ["neon-iso25d.css",2888,"b547a98c89b1c8668c7947e5c83a1c84289fc8b6c95e295ff2ef8891fda82e91"],
@@ -873,18 +875,18 @@ const PATCH_FILES = [
   ["os/Home.dc.html",389207,"607fda7ffbf382043c55696168d3572556f425257dd0d6f0ef540b04148e6ed1"],
   ["os/Main.dc.html",432560,"a871a7c4b181ac3f51d2cc57f292433beb8ec1db90b4f0f577e20018cea25ae7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",331071,"e59721d17670712fd78c30bddc68513ba3bf1b5df4c3e1f012af483a4fe7b6ff"],
+  ["warmth-os.js",331352,"ac57242de7b36fe2c743c0579acfa798dbdd97e3e7a00b047fcc2b558d14059f"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
-  ["os/bridge.js",151876,"7c72fbd452c380cc9b654123e6c7c02a06d97beb5ffe99da7ebc65fcd56e193a"],
+  ["os/bridge.js",151885,"04510c22371841a3ba117f829ed1d902403c6ea326b397f5ae2308664728f7b4"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",135739,"6566fc5a84dbb2efc317a49ed27a70616f7bf273edf689268097217dcfef8ec0"],
   ["os/adapt/chat.js",135070,"beb267aa2ac7f74695891aafdb8289cd173d5271691a7339f01d4d74d917d38f"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",125713,"023206a5727a545fee06237651b19d84b5d3a146016f557d7c6aa5fb68f552ef"],
   ["os/chat-plus.js",122418,"85e0ffb3876104c35e7b9d75aed3cd41b5adf5a91796632cc5d217895bd765b8"],
-  ["os/chat-styles.js",117612,"55ebd5e30f2d143740f2252ca207a63b5d2e0b78b31ca5ae288a99b1641fa857"],
+  ["os/chat-styles.js",117907,"e91d1929d649ce7dd22a4ac8cb941cee8d9afe629613bbe98b3cb7b8c92ae1b7"],
   ["os/mcp.js",104116,"86fbe750164a72a728c7151cafb6defbdd66b027214c530d3a229b8fa1547cb2"],
   ["warmth-os.css",80235,"a75ac7e8be462d3515a35537b1e32b2d5bc9778b70e2207be7a0df3362315530"],
   ["os/vecmem.js",92905,"d5749e6e1037d14593e5af2c9307b2a0e8cf0e4e4bc7141f1d8178862c2c4139"],
@@ -976,7 +978,7 @@ const PATCH_FILES = [
   ["os/language-prefs.js",1264,"a049fe3342572fe7018d59af71fb9fd002a4d0765fc4fc9c664b8c34073d4653"],
   ["os/lib/dc-runtime.js",69960,"6677e7072c8142260846da8e5fc4cfe5f3218b9fb646c5b418d4e42b0c6bb91d"],
   ["os/lib/react.production.min.js",10751,"d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd"],
-  ["os/link-api.js",33319,"d67c8063988287338e424cfc1fb2df1f91d6a1418b6fd42f9b0febc6083fcece"],
+  ["os/link-api.js",33342,"680eb9ae7622dee4a6c2dd566e2801b801f89d4b77e5d771f76367a21b40e218"],
   ["os/link-guests.js",74189,"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1"],
   ["os/liquid-glass.css",8906,"12ea8f27631bce55288af046371f4c398423bebef09f581f6411fbc8ca20dddf"],
   ["os/liquid-glass.js",10616,"9eba5a3362f55eaff460ccf38075c9a7f544c2679b1e80d70092aaf385bad7d1"],

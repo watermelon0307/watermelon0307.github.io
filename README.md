@@ -1,6 +1,10 @@
 # watermelon0307.github.io
 餘溫 WARMTH — AI 陪伴、音樂與新霓市人生沙盒
 
+## [WARMTH SOCIAL · 好友中心](https://watermelon0307.github.io/?social=friends)
+
+從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。
+
 ## [OC Studio 3D · 原創角色工坊](oc-studio/)
 
 從「形象」右上角的立方體開啟。支援參考圖、匯入 GLB 與 VRM、材質編輯、版本儲存和模型匯出。正式站透過 Supabase 串接 Tripo，需[設定伺服器金鑰與工作室存取碼](tools/oc-studio/README.md)才能生成。

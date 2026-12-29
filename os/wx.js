@@ -527,7 +527,8 @@
     function linkRow() {
       var n = 0;
       try { var lb = JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'); if (lb && lb.u === me.id && Date.now() - lb.at < 6048e5) n = (Number(lb.unread) || 0) + (Number(lb.requests) || 0); } catch (e) { n = 0; }
-      return '<button type="button" class="wx-row" data-wx="go" data-p="Link.html" aria-label="聯機好友' + (n ? '，' + n + ' 則新的' : '') + '"><span class="av sm" style="border-radius:12px">' + svg(I.people) + '</span><span class="tx"><b><span>聯機好友</span></b><small>用好友碼加真人朋友，一起聊天</small></span>' + (n ? '<span class="wx-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + svg(I.chev) + '</button>';
+      return drow('WARMTH SOCIAL', '好友中心、特別關注與分組', 'go', 'Social.html', I.star) +
+        '<button type="button" class="wx-row" data-wx="go" data-p="Link.html" aria-label="聯機好友' + (n ? '，' + n + ' 則新的' : '') + '"><span class="av sm" style="border-radius:12px">' + svg(I.people) + '</span><span class="tx"><b><span>聯機好友</span></b><small>用好友碼加真人朋友，一起聊天</small></span>' + (n ? '<span class="wx-badge">' + (n > 99 ? '99+' : n) + '</span>' : '') + svg(I.chev) + '</button>';
     }
     function drow(n, s, act, p, d) {
       return '<button type="button" class="wx-row" data-wx="' + act + '"' + (p ? ' data-p="' + p + '"' : '') + '><span class="av sm" style="border-radius:12px">' + svg(d) + '</span><span class="tx"><b><span>' + n + '</span></b><small>' + s + '</small></span>' + svg(I.chev) + '</button>';

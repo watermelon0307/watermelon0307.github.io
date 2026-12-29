@@ -225,6 +225,17 @@
       if (location.hash === '#requests' && top().v === 'home') S.nav.push({v:'reqs'});
       render();
       if (location.hash === '#qr' && S.me) qrCard();
+      // Only open a form. A social deep link never submits a change.
+      if (location.hash === '#add') addSheet();
+      const invite = /^#add=([2-9A-HJ-NP-Z]{8})$/.exec(location.hash);
+      if (invite) {
+        history.replaceState(null, '', location.pathname + location.search);
+        addSheet(invite[1]);
+      }
+      if (location.hash === '#privacy') privacy().catch(fail);
+      if (location.hash === '#profile') profileSheet();
+      if (location.hash === '#blocks') blocksSheet();
+      if (location.hash === '#newgroup') newGroup();
       var m = /room=([0-9a-f-]{36})/i.exec(String(location.hash || '')); if (m && top().v === 'home') openRoom(m[1]);
     });
   }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1944-recore" />
+    <meta name="yw-build" content="2026-12-29-v1945-social" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -568,6 +568,10 @@
     var base = location.pathname.replace(/[^/]*$/, "") || "/";
     window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
+    // 登入回來只開好友首頁。這個分頁只記短暫的到期時間，不保留好友碼、帳號或跳轉網址。
+    var socialEntry = /[?&]social=friends(&|$)/.test(q), socialKey = "warmth.launch.social.until";
+    if (socialEntry) ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
+    else if (!/[?&]from=intro(&|$)/.test(q)) ss.removeItem(socialKey);
     if (!ls.getItem("warmth.intro.v2")) {
       ls.removeItem("warmth.intro.seen");
       ls.setItem("warmth.intro.v2", "1");
@@ -598,6 +602,8 @@
       ss.setItem("warmth.intro.session", "1");
       // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
       var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
+      if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) shortcut = "?social=friends";
+      ss.removeItem(socialKey);
       history.replaceState(null, "", location.pathname + shortcut + location.hash);
       return;
     }

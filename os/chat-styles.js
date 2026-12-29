@@ -53,6 +53,7 @@
     unread: ['未讀', '未读', '未読', '안 읽음', 'Unread'],
     nUnread: ['{n} 則未讀', '{n} 条未读', '未読 {n} 件', '안 읽음 {n}개', '{n} unread'],
     link: ['聯機好友', '联机好友', 'オンラインの友だち', '온라인 친구', 'Online friends'],
+    socialSub: ['好友中心、特別關注與分組', '好友中心、特别关注与分组', '友だち・お気に入り・グループ', '친구, 즐겨찾기 및 그룹', 'Friends, favorites and groups'],
     linkSub: ['用好友碼加真人朋友，一起聊天', '用好友码加真人朋友，一起聊天', 'フレンドコードで実際の友だちを追加', '친구 코드로 실제 친구 추가', 'Add real friends with a friend code'],
     groups: ['群聊', '群聊', 'グループ', '그룹 채팅', 'Group chats'],
     groupsSub: ['和幾位角色一起聊', '和几位角色一起聊', '複数のキャラと一緒に', '여러 캐릭터와 함께', 'Talk with several characters'],
@@ -684,7 +685,8 @@
     function linkFn(book) {
       var n = 0;
       try { var lb = JSON.parse(localStorage.getItem('warmth.link.badge') || 'null'); if (lb && lb.u === x.me.id && Date.now() - lb.at < 6048e5) n = (Number(lb.unread) || 0) + (Number(lb.requests) || 0); } catch (e) { n = 0; }
-      return fn('go', 'Link.html', book ? wi('link', I.people) : I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
+      return fn('go', 'Social.html', NI.nstar[0], 'WARMTH SOCIAL', t('socialSub'), '') +
+        fn('go', 'Link.html', book ? wi('link', I.people) : I.people, t('link'), t('linkSub'), n ? '<i class="cs-badge">' + (n > 99 ? '99+' : n) + '</i>' : '');
     }
     function contacts() {
       if (st().line) return lineHome();

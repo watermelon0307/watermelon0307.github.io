@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant" data-chat-style="warmth">
+<head>
+<meta charset="utf-8">
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#f4f7fa">
+<link rel="icon" href="../icons/icon-96.png">
+<title>好友 · WARMTH SOCIAL</title>
+<link rel="stylesheet" href="bridge.css">
+<script src="bridge.js" data-page="Social" data-fit="flex"></script>
+<link rel="stylesheet" href="chat-styles.css">
+<link rel="stylesheet" href="social/style.css">
+</head>
+<body>
+<div id="social" data-wos-root>
+  <aside id="sidebar"></aside>
+  <div id="workspace">
+    <main tabindex="-1"><p role="status">正在開啟好友中心…</p></main>
+    <aside id="rail" aria-label="社交近況"></aside>
+  </div>
+  <dialog aria-labelledby="sheetTitle"></dialog>
+  <div role="status" id="toast"></div>
+</div>
+<script src="link-api.js"></script>
+<script type="module" src="social/app.mjs"></script>
+</body>
+</html>
