@@ -22210,14 +22210,17 @@ function ywRecallRows(e, id, ids=null, forChat=false) {
   const from=ids ? "json_each(?) wanted CROSS JOIN memories ON memories.id=wanted.value" : "memories";
   const args=ids ? [JSON.stringify([...new Set(ids)]),id] : [id];
   // 組裝聊天情境只需要附圖標記與圖名，不將完整圖片、卡片、引用和分享名單搬到 JavaScript。
-  const columns = forChat ? `memories.id, character_id, kind, content, state, importance, hits, pinned,
-    source, created_at, valence, arousal, why, resolved_at, kwords, title, brief, image_name,
-    CASE WHEN image IS NOT NULL AND image<>'' THEN 1 ELSE 0 END AS image, flash_at` : "memories.*";
+  const columns=forChat ? ywPromptMemoryColumns : "memories.*";
   const rows = e.db.all(`SELECT ${columns} FROM ${from} WHERE character_id=? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'') <> '待你同意'
     ${e.db.memorySourceFilter} ORDER BY pinned DESC, created_at DESC`,...args);
   return rows.filter(m=>Of(m.kind)).map(m=>({...ec(m), flashAt:m.flash_at ?? null}));
 }
+// Local and shared prompt assembly need the same lightweight fields.
+// Do not copy images, cards, private quotes or recipient lists into a reply.
+const ywPromptMemoryColumns = `memories.id, character_id, kind, content, state, importance, hits, pinned,
+    source, created_at, valence, arousal, why, resolved_at, kwords, title, brief, image_name,
+    CASE WHEN image IS NOT NULL AND image<>'' THEN 1 ELSE 0 END AS image, flash_at`;
 // ───────── 可見範圍、置頂常駐、為什麼想起 ─────────
 // 分享給這位角色的別人的記憶：每次想起時重新查原主人的設定。原主人關掉分享或長期記憶、記憶收回或改了範圍，下一句就看不到。
 // 不混進 ywRecallRows：整理、更正、去重、日記題目、向量索引都只看 TA 自己的記憶。
@@ -22235,12 +22238,26 @@ function ywSharedRows(e, id) {
     }
     return owners.get(cid);
   };
-  return e.db.all(`SELECT memories.* FROM memories WHERE scope IN ('some','all') AND character_id<>? AND retracted_at IS NULL
-    AND superseded_by IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter} ORDER BY created_at DESC LIMIT 300`,id)
-    .map(ec).filter(m=>{
-      const own=Of(m.kind) && (m.scope==="all" || selected(m)) && open(m.characterId);
-      return own && !own.locks[m.id];
-    }).map(m=>({...m,pinned:false,owner:owners.get(m.characterId).name}));
+  // Keep the original candidate order and cutoff, including items that
+  // are later excluded. Only read the content of permitted memories.
+  const candidates=e.db.all(`SELECT id, character_id, kind, scope, scope_to FROM memories
+    WHERE scope IN ('some','all') AND character_id<>? AND retracted_at IS NULL
+    AND superseded_by IS NULL AND COALESCE(state,'')<>'待你同意' ${e.db.memorySourceFilter}
+    ORDER BY created_at DESC LIMIT 300`,id);
+  const permitted=[];
+  for(const row of candidates){
+    if(!Of(row.kind) || (row.scope!=="all" && !selected(ywScopeList(row.scope_to))))continue;
+    const own=open(row.character_id);
+    if(own && !own.locks[row.id])permitted.push(row.id);
+  }
+  if(!permitted.length)return [];
+  // Both queries and all grant checks are synchronous. No prior turn or
+  // profile can lend access to this one. The primary key bounds each read.
+  return e.db.all(`SELECT ${ywPromptMemoryColumns}
+    FROM json_each(?) approved CROSS JOIN memories ON memories.id=approved.value
+    ORDER BY approved.key`,JSON.stringify(permitted)).map(row=>({
+      ...ec(row),pinned:false,owner:owners.get(row.character_id).name
+    }));
 }
 // 置頂的記憶每輪都帶著：最多 20 條，照重要程度、新舊排，總字數有上限。收藏的那句話（keep）另外在說話範例裡，不佔位子。
 const ywResidentMax = 20, ywResidentChars = 1200;

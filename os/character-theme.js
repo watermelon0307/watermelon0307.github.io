@@ -94,6 +94,9 @@
   const icon = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
   const room = (code) => `<i class="ct-pv" aria-hidden="true"><span class="cr-room ct-active ct-${code} ct-mini"><span class="cr-top"><b class="cr-back">${icon('M15 5l-7 7 7 7')}</b><span class="cr-who"><span class="cr-who-av"><b class="sf"></b></span><span class="ct-ln"></span></span><b class="cr-call">${icon('M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z')}</b></span><span class="cr-list" data-shape="def"><span class="cr-row cr-their g-first g-last"><b class="cr-av"></b><span class="cr-col"><span class="xp-bub"><span class="ct-ln"></span><span class="ct-ln s"></span></span></span></span><span class="cr-row cr-mine g-first g-last"><span class="cr-col"><span class="xp-bub"><span class="ct-ln"></span></span></span></span></span><span class="cr-inbar"><span class="cr-input"></span><b class="cr-send">${icon('M5 12h14M13 6l6 6-6 6')}</b></span></span></i>`;
 
+  // close() queues a close event. A second tap can run before the common
+  // dialog cleanup, even if the previous picker is no longer visible.
+  const currentPicker=new WeakMap();
   window.YWCharacterTheme = {
     codes,
     load,
@@ -129,33 +132,50 @@
     choose() {
       const inst = window.WOS.instance(), who = inst.state.who;
       const id = inst.__live?.charOf?.[who]?.id;
+      const previous=document.getElementById('ct-picker');
+      if (previous) {
+        if (currentPicker.get(previous)?.()) return;
+        if (previous.open) previous.close();
+        previous.remove();
+      }
       if (!id) return window.WOS.toast('找不到目前角色');
       const owner = window.WOS.draftOwner();
       const dialog = window.WOS.ui.dialog('角色聊天主題');
       dialog.id='ct-picker';
+      const current=()=>dialog.open && dialog.isConnected && window.WOS.instance()===inst &&
+        window.WOS.draftOwner()===owner && inst.state.who===who && inst.__live?.charOf?.[who]?.id===id;
+      currentPicker.set(dialog,current);
+      function dismiss(){
+        if (dialog.open) dialog.close();
+        dialog.remove();
+      }
+      const selected=read(id);
       dialog.innerHTML='<b>角色聊天主題</b><p>只換和這位的聊天。這位自己的氣泡會先收起來，選「沿用原有主題」就回來；你替這位選的背景照樣用。</p><div role="status"></div><div class="ct-grid" role="group" aria-label="主題"></div>';
       const grid = dialog.querySelector('.ct-grid');
       for (const [code,label] of themes) {
         const option=window.WOS.ui.button(code ? grid : dialog,label,()=>{
-          if (window.WOS.draftOwner()!==owner || inst.__live?.charOf?.[inst.state.who]?.id!==id) return dialog.close();
+          if (!current()) return dismiss();
           if (!prefs.setTheme(id,code)) {
             dialog.querySelector('[role=status]').textContent='無法儲存主題，請檢查本機空間。';
             return;
           }
           window.YWChatLook?.park(inst,who,!!code);
+          dismiss();
           inst.setState(inst.state.draft==='/' ? {draft:''} : {});
-          dialog.close();
         });
         option.dataset.theme=code;
-        option.setAttribute('aria-pressed',String(read(id)===code));
-        option.autofocus=read(id)===code;   // 打開時停在目前這一款，不會像同時選了兩個
+        option.setAttribute('aria-pressed',String(selected===code));
+        option.autofocus=selected===code;   // 打開時停在目前這一款，不會像同時選了兩個
         if (code) option.insertAdjacentHTML('afterbegin', room(code));
       }
       dialog.insertBefore(dialog.querySelector('[data-theme=""]'), grid);
-      window.WOS.ui.button(dialog,'取消',()=>dialog.close());
+      window.WOS.ui.button(dialog,'取消',dismiss);
       document.body.append(dialog);
-      dialog.showModal();
-      for (const code of codes) load(code).then(() => dialog.querySelector(`[data-theme="${code}"]`)?.classList.add('ready'));
+      try { dialog.showModal(); } catch (error) { dialog.remove(); throw error; }
+      for (const code of codes) load(code).then(()=>{
+        if (dialog.isConnected && dialog.open)
+          dialog.querySelector(`[data-theme="${code}"]`)?.classList.add('ready');
+      });
     }
   };
 })();

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1917-recore" />
+    <meta name="yw-build" content="2026-12-29-v1918-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -662,7 +662,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=80b2528be9cd668c7126";
+      entry.href = "./index.app.js?v=e728afed729cab9757dc";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1182,7 +1182,7 @@
     <div id="root"></div>
     <!-- 主程式與壓縮角色庫分別快取。index.app.js 放在載入畫面後面。type="module" 等整頁讀完才執行，順序和以前相同（在下面所有 defer 腳本之前）。
          以前整包內嵌在這個檔案裡（index.html 約 6.3 MB）；拆出去之後跟下面的腳本同時下載，index.html 改了也不用整包重下載。拆法見 tools/app-bundle/split.mjs -->
-    <script type="module" src="./index.app.js?v=80b2528be9cd668c7126"></script>
+    <script type="module" src="./index.app.js?v=e728afed729cab9757dc"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js" defer></script>

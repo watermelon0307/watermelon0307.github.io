@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1917-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1918-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1917-recore";
+const STARTUP_VERSION = "2026-12-29-v1918-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -868,7 +868,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3969827,"80b2528be9cd668c71264e0b3199b3d5050bef138d89be5c1ad44ad93e3a5470"],
+  ["index.app.js",3970698,"e728afed729cab9757dca823950f6a10fa4f9cc23873204b753a83c215458362"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",386972,"e70e3e6f3764e7206edfec758a64cd995f2084e95e29bc6471baffe29f31598a"],
   ["os/Main.dc.html",432560,"a871a7c4b181ac3f51d2cc57f292433beb8ec1db90b4f0f577e20018cea25ae7"],
@@ -910,7 +910,7 @@ const PATCH_FILES = [
   ["os/bridge.css",27298,"626771370e8d94fdb7ed99ffe9999cd426d4f1b79c3481fc621b6bdb1e813066"],
   ["os/call-pill.js",12462,"55b25a34885b2759d6b825f666cf3e2efc0691792fcf6d9bdc0ecd351647cb8a"],
   ["os/character-theme.css",6767,"f15275c6b36dd7442b5f1c42461199fc06e625fcac30dee2d1db5215757683f6"],
-  ["os/character-theme.js",8767,"82c32b616fd8aac0f7c342c38b00d42665087971a46d6140fac313ee3c44e458"],
+  ["os/character-theme.js",9562,"fb10440ea8cd3add99c4f1cdf359f5a1706eb0d447bb4be055b6a0aa33409648"],
   ["os/chat-agent.mjs",20616,"cfb65f99a50d9148fcc00f815054e2dd7c14b4a57e1a89e05da4cfa3829f7aeb"],
   ["os/chat-clip.js",5536,"453b44e79841d9acc4dd2e69d3dc5033f72e4043f7e515469f9e96bf735fd89b"],
   ["os/chat-cover.js",7381,"c02d1dfedfc51a5b235fc7b1e5cfd675efe95926ce5cca9a478556b24beeafa6"],
