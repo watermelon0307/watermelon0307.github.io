@@ -2257,8 +2257,8 @@
   // Local uploads exist in the shell, never at a public URL. A CSS variable
   // is a placeholder, so preparing a hidden profile or a long contact list
   // cannot start a download. Only renderers that mount a node call get().
-  const localFill=/var\(--wos-upload-(avatar|image)-([\w-]+),\s*none\)/;
-  const pendingFills=new WeakMap();
+  const localFill=/var\(--wos-upload-(avatar|image)-([\w-]+),\s*none\)/g;
+  const bindings=new Map();
   window.WOS.uploadFill=function(path,avatar) {
     if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return '';
     const id=btoa(path).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
@@ -2268,6 +2268,7 @@
     retired=true;
     observer?.disconnect();
     trim(true);
+    bindings.clear();
   }
   let maxCount, maxBytes, bytes=0, timer=0;
   function mediaBudget() {
@@ -2285,6 +2286,7 @@
     cache.delete(key);
     e.controller?.abort();
     if (e.url) { URL.revokeObjectURL(e.url); bytes-=e.size; }
+    e.wait?.forEach(apply=>apply.drop?.());
     e.wait=null;
   }
   function trim(all,reserve=false) {
@@ -2317,7 +2319,7 @@
     const owner=window.WOS.draftOwner();
     if (e && e.owner!==owner) { release(p,e); e=null; }
     if (e) { cache.delete(p); cache.set(p,e); return e; }
-    e={url:'',wait:[],owner,size:0,controller:new AbortController()};
+    e={url:'',wait:new Set(),owner,size:0,controller:new AbortController()};
     cache.set(p,e);
     Promise.resolve().then(()=>{
       if (retired || !window.WOS.isCurrentProfile() || owner!==window.WOS.draftOwner() || cache.get(p)!==e)
@@ -2337,14 +2339,17 @@
       e.size=blob.size; bytes+=e.size;
       const waiting=e.wait;
       e.wait=null;
-      for (const apply of waiting) apply(e.url);
+      for (const apply of waiting) {
+        // A disposed consumer must not invalidate the URL for other rows.
+        try { apply(e.url); } catch { /* other previews still need this blob */ }
+      }
       later();
     }).catch(()=>{
       // 下次呈現可重試，避免短暫失敗永久污染快取。
       if (cache.get(p)===e) {
         const pending=e.wait;
         release(p,e);
-        pending?.forEach(apply=>apply.failed?.());
+        pending?.forEach(apply=>{try { apply.failed?.(); } catch { /* detached view */ }});
       }
     });
     return e;
@@ -2357,79 +2362,157 @@
     if (e.url) { paint(e.url); return null; }
     if (!e.wait) { paint(''); return null; }
     e.thumbnail=true;
-    const apply=url=>paint(url);
+    const apply=url=>{if (!retired && cache.get(path)===e) paint(url);};
     apply.failed=()=>paint('');
-    e.wait.push(apply);
-    return ()=>{
-      if (!e.wait) return;
-      const i=e.wait.indexOf(apply);
-      if (i!==-1) e.wait.splice(i,1);
-      if (!e.wait.length && cache.get(path)===e) release(path,e);
-    };
+    e.wait.add(apply);
+    return ()=>unsubscribe(path,e,apply);
   };
 
-  function want(p, f) { var e = get(p); if (e.url) f(e.url); else if (e.wait) e.wait.push(f); }
-  function fixImg(el) {
-    var m = RE.exec(el.getAttribute('src') || '');
-    if (!m) return;
-    var e = get(m[1]);
-    if (e.url) { el.src = e.url; return; }
-    el.removeAttribute('src');   // 先別讓瀏覽器去要一個不存在的網址（會出現破圖）
-    el.setAttribute('data-up-src', m[1]);
-    want(m[1], function (u) { if (el.getAttribute('data-up-src') === m[1] && !el.getAttribute('src')) el.src = u; });
+  // At most one outstanding read per rendered slot. Entries exist only
+  // while the shared blob is pending. A thumbnail may still need it after
+  // its avatar was replaced, or vice versa.
+  const mounted=el=>el.isConnected && el.ownerDocument===document;
+  function unsubscribe(path,e,apply) {
+    if (e.wait?.delete(apply) && !e.wait.size && cache.get(path)===e) release(path,e);
   }
-  function fixBg(el) {
-    var s = el.getAttribute('style') || '';
-    if (s.includes('--wos-upload-')) {
-      const token = localFill.exec(s);
-      if (!token) return;
-      let path;
-      try { path=atob(token[2].replaceAll('-','+').replaceAll('_','/')); } catch { return; }
-      if (!/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return;
-      const e=get(path);
-      if (pendingFills.get(el)===e && !e.url) return;
-      function apply(url) {
-        if (pendingFills.get(el)===e) pendingFills.delete(el);
-        if (retired || !el.isConnected) return;
-        const style=el.getAttribute('style')||'';
-        if (!style.includes(token[0])) return;
-        el.setAttribute('style',style.replace(token[0],'url("'+url+'")'));
-        if (token[1]==='avatar') el.style.color='transparent';
-      }
-      if (e.url) apply(e.url);
-      else if (e.wait) { pendingFills.set(el,e); e.wait.push(apply); }
+  function bind(el,slot,path,paint) {
+    const old=bindings.get(el)?.get(slot);
+    if (old && old.path===path) return;
+    old?.cancel();
+    if (!path) return;
+    const e=get(path);
+    if (e.url) { paint(e.url); return; }
+    if (!e.wait) return;
+    let slots=bindings.get(el);
+    if (!slots) bindings.set(el,slots=new Map());
+    function drop() {
+      slots.delete(slot);
+      if (!slots.size) bindings.delete(el);
+    }
+    function apply(url) {
+      drop();
+      if (!retired && mounted(el)) paint(url);
+    }
+    apply.drop=drop;
+    slots.set(slot,{path,cancel(){drop();unsubscribe(path,e,apply);}});
+    e.wait.add(apply);
+  }
+  function fixImg(el) {
+    // Keep the local source while a virtualized row is detached. A real
+    // replacement src (including an empty one) wins over the earlier path.
+    const raw=el.getAttribute('src');
+    const path=RE.exec(raw??el.getAttribute('data-up-src')??'')?.[1];
+    if (!path) {
+      bind(el,'src',null);
+      if (raw!==null) el.removeAttribute('data-up-src');
       return;
     }
-    if (s.indexOf('/uploads/') < 0) return;
-    s.replace(BG, function (all, q, p) {
-      want(p, function (u) {
-        var cur = el.getAttribute('style') || '';
-        var next = cur.replace(BG, function (a2, q2, p2) { return p2 === p ? 'url("' + u + '")' : a2; });
-        if (next !== cur) el.setAttribute('style', next);
-      });
-      return all;
+    if (raw!==null) {
+      el.setAttribute('data-up-src',path);
+      el.removeAttribute('src');
+    }
+    bind(el,'src',path,url=>{
+      if (el.getAttribute('data-up-src')!==path || el.hasAttribute('src')) return;
+      el.removeAttribute('data-up-src');
+      el.src=url;
     });
   }
-  function scan(n) {
-    if (!n || n.nodeType !== 1) return;
-    if (n.tagName === 'IMG') fixImg(n); else if (n.hasAttribute('style')) fixBg(n);
-    if (!n.firstElementChild) return;
-    var a = n.querySelectorAll('img[src*="/uploads/"],[style*="/uploads/"],[style*="--wos-upload-"]');
-    for (var i = 0; i < a.length; i++) {
-      if (a[i].tagName==='IMG') fixImg(a[i]);
-      if (a[i].hasAttribute('style')) fixBg(a[i]);
+  function decoded(key) {
+    let path;
+    try { path=atob(key.replaceAll('-','+').replaceAll('_','/')); } catch { return; }
+    if (/^\/uploads\/(?!\.)[\w.-]{1,180}$/.test(path)) return path;
+  }
+  function paintBg(el,path,url) {
+    const style=el.getAttribute('style')||'';
+    let avatar=false;
+    const image='url("'+url+'")';
+    const next=style.replace(localFill,(all,kind,key)=>{
+      if (decoded(key)!==path) return all;
+      if (kind==='avatar') avatar=true;
+      return image;
+    }).replace(BG,(all,q,p)=>p===path?image:all);
+    if (next!==style) el.setAttribute('style',next);
+    if (avatar) el.style.color='transparent';
+  }
+  function fixBg(el) {
+    const style=el.getAttribute('style')||'';
+    let paths;
+    if (style.includes('--wos-upload-') || style.includes('/uploads/')) {
+      paths=new Set();
+      for (const [,,key] of style.matchAll(localFill)) {
+        const p=decoded(key);
+        if (p) paths.add(p);
+      }
+      for (const match of style.matchAll(BG)) paths.add(match[2]);
     }
+    const slots=bindings.size && bindings.get(el);
+    if ((!paths && !slots) || !mounted(el)) return;
+    if (slots) for (const [key,job] of slots) {
+      if (key!=='src' && !paths?.has(key)) job.cancel();
+    }
+    if (paths) for (const p of paths) bind(el,p,p,url=>paintBg(el,p,url));
+  }
+  function scan(n) {
+    if (n.tagName==='IMG') fixImg(n);
+    if (n.hasAttribute('style') || bindings.has(n)) fixBg(n);
+    if (!n.firstElementChild) return;
+    const files=n.querySelectorAll('img[src*="/uploads/"],img[data-up-src],[style*="/uploads/"],[style*="--wos-upload-"]');
+    for (const el of files) {
+      if (el.tagName==='IMG') fixImg(el);
+      if (el.hasAttribute('style')) fixBg(el);
+    }
+  }
+  function mutations(list) {
+    later();
+    // The frequent case is an isolated style change while scrolling.
+    if (list.length===1 && list[0].type==='attributes') {
+      const r=list[0], el=r.target;
+      if (r.attributeName==='style') fixBg(el);
+      else if (el.tagName==='IMG' && mounted(el)) fixImg(el);
+      return;
+    }
+    // Read only the final DOM. Track subtrees separately from leaves: a
+    // batch of adjacent rows needs no ancestor walks or selector queries.
+    let roots, styles, images, detached=false;
+    for (let i=0;i<list.length;i++) {
+      const r=list[i];
+      if (r.type==='attributes') {
+        if (r.attributeName==='style') (styles??=new Set()).add(r.target);
+        else if (r.target.tagName==='IMG') (images??=new Set()).add(r.target);
+        continue;
+      }
+      const added=r.addedNodes;
+      for (let j=0;j<added.length;j++) {
+        const el=added[j];
+        if (el.nodeType!==1) continue;
+        if (el.firstElementChild) {
+          if (mounted(el)) (roots??=new Set()).add(el);
+        } else {
+          if (el.tagName==='IMG') (images??=new Set()).add(el);
+          if (el.hasAttribute('style') || bindings.size && bindings.has(el)) (styles??=new Set()).add(el);
+        }
+      }
+      if (!detached && bindings.size) {
+        const removed=r.removedNodes;
+        for (let j=0;j<removed.length;j++) if (removed[j].nodeType===1) {detached=true;break;}
+      }
+    }
+    function covered(el) {
+      for (;el;el=el.parentElement) if (roots.has(el)) return true;
+      return false;
+    }
+    if (roots) for (const el of roots) if (roots.size===1 || !covered(el.parentElement)) scan(el);
+    // A pending style or src may have been cleared during reparenting.
+    if (images) for (const el of images)
+      if (mounted(el) && (!roots || bindings.has(el) || !covered(el))) fixImg(el);
+    if (styles) for (const el of styles)
+      if (!roots || bindings.has(el) || !covered(el)) fixBg(el);
+    if (detached) for (const [el,slots] of bindings)
+      if (!mounted(el)) for (const job of slots.values()) job.cancel();
   }
   function start() {
     scan(document.documentElement);
-    observer=new MutationObserver(function (list) {
-      later();
-      for (var i = 0; i < list.length; i++) {
-        var r = list[i];
-        if (r.type === 'attributes') { if (r.attributeName === 'src' && r.target.tagName === 'IMG') fixImg(r.target); else if (r.attributeName === 'style') fixBg(r.target); }
-        else for (var j = 0; j < r.addedNodes.length; j++) scan(r.addedNodes[j]);
-      }
-    });
+    observer=new MutationObserver(mutations);
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'style'] });
   }
   if (document.documentElement) start(); else document.addEventListener('DOMContentLoaded', start);
