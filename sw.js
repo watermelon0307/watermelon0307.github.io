@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1907-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1908-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1907-recore";
+const STARTUP_VERSION = "2026-12-29-v1908-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -872,7 +872,7 @@ const PATCH_FILES = [
   ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
   ["os/Main.dc.html",432660,"091a70f3e3b780c05ac7ba1da40a72e3ff2ad69d201fe98a791fda1bd96350e3"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",322521,"c147517eda7f506380c3cca44919f1959e81f5a89c8df0f89f989a23db08c5d9"],
+  ["warmth-os.js",322918,"dd8ebfbb56f8762f7f3c34da316db11140026c97dd78cd9be4fcb1a37d1b3201"],
   ["os/i18n.js",254823,"f22297eba89a2bf66144de2841795e30c1add9207e220e7ac203dde865058e2a"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",184122,"4783d3594965126f1ddb76162b1736a088fd5fe3a60865ef62f9445a75c1d952"],

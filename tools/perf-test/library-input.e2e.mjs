@@ -79,6 +79,15 @@ async function verify(touch) {
     const activate=loc=>touch?loc.tap():loc.click();
     await activate(open);
     assert.ok(await search.evaluate(e=>document.activeElement!==e));
+    if(touch) {
+      const geometry=await item('notes').evaluate(el=>{
+        const root=WOS.root(), box=el.closest('.hl-scroll');
+        const x=el.getBoundingClientRect().left;
+        el.scrollIntoView({block:'center',inline:'center',behavior:'instant'});
+        return [root.scrollLeft,root.scrollTop,el.getBoundingClientRect().left===x,box.scrollTop>0];
+      });
+      assert.deepEqual(geometry,[0,0,true,true],'centering a tile cannot scroll the launcher canvas');
+    }
     const close=home.locator('.hl-close');
     // A finger down during opening must land on the same control on release.
     // Seek actual transitions, including on slow renderers, without a sleep.
@@ -94,12 +103,36 @@ async function verify(touch) {
       return {down,up,large:el.offsetHeight>=44 && el.offsetWidth>=44};
     });
     assert.deepEqual(target,{down:true,up:true,large:true});
+    await home.evaluate(()=>{
+      window.retainedTile=document.querySelector('.hl-app[data-id="notes"]');
+      window.priorInput=document.querySelector('.hl-pane input');
+      document.querySelector('.hl-scroll').scrollTop=300;
+    });
+    await search.fill('__filtered__');
+    await home.locator('.hl-none.on').waitFor();
     await activate(close);
     assert.equal(await open.getAttribute('aria-expanded'),'false');
     assert.equal(await home.locator('.hl-pane').evaluate(e=>e.inert),true);
     await activate(open);
     assert.equal(await open.getAttribute('aria-expanded'),'true');
     assert.equal(await search.inputValue(),'');
+    assert.equal(await item('notes').evaluate(el=>window.retainedTile===el),true);
+    assert.equal(await home.evaluate(()=>window.priorInput.isConnected),false);
+    assert.equal(await home.locator('.hl-scroll').evaluate(el=>el.scrollTop),0);
+    assert.equal(await home.locator('.hl-g[hidden],.hl-app[hidden],.hl-none.on').count(),0);
+    // A changed launcher inventory invalidates the previous list.
+    await activate(close);
+    await home.evaluate(()=>{
+      const inst=WOS.instance();
+      window.priorOff=inst.offHome;
+      inst.offHome=function(){return {...window.priorOff?.call(this),notes:true};};
+    });
+    await activate(open);
+    assert.equal(await item('notes').count(),0);
+    await activate(close);
+    await home.evaluate(()=>{WOS.instance().offHome=window.priorOff;});
+    await activate(open);
+    assert.equal(await item('notes').count(),1);
     await search.fill('備忘錄');
     assert.equal(await item('notes').evaluate(el=>el.closest('.hl-g').dataset.g),'chizu');
     await activate(item('notes'));

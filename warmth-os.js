@@ -1236,7 +1236,7 @@
       const a = el.animate(kf, { duration, easing, fill: "backwards" });
       // For an already rendered window, begin fading on this document's
       // timeline without waiting for the first compositor acknowledgement.
-      if (start != null && document.timeline?.currentTime != null && a.timeline === document.timeline) {
+      if (Number.isFinite(start) && document.timeline?.currentTime != null && a.timeline === document.timeline) {
         // Loading a cached app can consume the first frame. Count that work
         // in the fade without skipping the opening when a device is busy.
         const now=performance.now(), phase=duration * .18;
@@ -3124,14 +3124,19 @@
   // 自動模式在載入時同步做淡入。首次進入仍有一道光，舊視窗直接接回原位置。
   const resumeEase = "cubic-bezier(.2,0,0,1)";
   const fadeDuration = 155;
+  // 快取頁已畫好，只在自動模式縮短交接。首次開啟、手勢和手選轉場各自保留原節奏。
+  const resumeDuration = 68;
   async function fadeWindow(w, target, accent = false, start) {
     if (target) resetWin(target);
     showWin(target || w);
-    const dur = target && autoTransition() ? 110 : fadeDuration;
+    const automatic = autoTransition();
+    let dur = fadeDuration;
+    if (automatic && target) dur = 85;
+    else if (automatic && start != null && w.ready) dur = resumeDuration;
     const fx = accent ? slashFx("", 1, dur, true) : null;
     try {
       await frames(w.el, target ? [{ opacity: 1 }, { opacity: 0 }] : [{ opacity: 0 }, { opacity: 1 }],
-        dur, !target && autoTransition() ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now());
+        dur, !target && automatic ? resumeEase : "ease-out", { opacity: target ? "0" : "" }, start ?? performance.now());
     } finally { fx?.remove(); }
   }
 
@@ -3205,6 +3210,7 @@
     }
   }
   async function swapTop(page, url) {
+    const start = performance.now();
     begin();
     const old = topW(), cached = unpark(page,url);
     const w = cached || makeWin(page,url);
@@ -3219,7 +3225,7 @@
       if (controller.signal.aborted) return;
       pendingTab = null;
       const automatic = autoTransition();
-      const duration = cached || automatic ? fadeDuration : 220;
+      const duration = cached ? (automatic ? resumeDuration : fadeDuration) : (automatic ? fadeDuration : 220);
       accent = slashOn() && !reduced() && !lightMotion() && !cached ? slashFx("",1,duration,true) : null;
       showWin(w);
       // 快取的分頁可能排在原頁前面。交接期間也只讓一個視窗在最上層。
@@ -3230,7 +3236,8 @@
       committed = true;
       w.el.classList.add("wos-entering");
       markTop(); relabel();
-      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,automatic ? resumeEase : "ease-out",{},automatic || !!cached);
+      if (!transOff()) await frames(w.el,[{opacity:0},{opacity:1}],duration,automatic ? resumeEase : "ease-out",{},
+        cached ? start : automatic ? performance.now() : undefined);
     } finally {
       pendingTab = null;
       accent?.remove();

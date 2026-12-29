@@ -297,10 +297,10 @@
       var col = solid(a.glow);
       return '<button type="button" class="hl-app" data-id="' + id + '" data-n="' + esc(a.n + (a.k ? ' ' + a.k : '')) + '"><span class="hl-ic" style="--c:' + col + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + esc(a.d || '') + '"/></svg></span><b>' + esc(a.n) + '</b></button>';
     }
-    var off = {};
+    var off = {}, lastLayout;
     function build() {
       off = inst.offHome ? inst.offHome() : {};
-      var used = {}, html = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div><div class="hl-scroll">';
+      var used = {}, html = '', header = '<div class="hl-top"><label class="hl-q"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg><input type="search" aria-label="搜尋 App" spellcheck="false" autocorrect="off" autocapitalize="none" maxlength="96" placeholder="搜尋 App" enterkeyhint="search" autocomplete="off"></label><button type="button" class="hl-close">完成</button></div>';
       D.groups().forEach(function (g) {
         if (g[0] === 'pick') return;   // 「常加的」是給「＋」用的，這裡照用途分就好
         var t = g[2].map(function (id) { used[id] = 1; return tile(id); }).join('');
@@ -308,8 +308,19 @@
       });
       var rest = Object.keys(inst.A).filter(function (id) { return !used[id] && inst.A[id] && inst.A[id].href && !/^tel:/.test(inst.A[id].href); }).map(tile).join('');
       if (rest) html += '<section class="hl-g" data-g="other"><h4>其他</h4><div class="hl-grid">' + rest + '</div></section>';
-      html += '<p class="hl-none">找不到這個 App</p></div>';
-      pane.innerHTML = html;
+      html += '<p class="hl-none">找不到這個 App</p>';
+      const scroll = pane.querySelector('.hl-scroll'), top = pane.querySelector('.hl-top');
+      // Reuse only app tiles, after checking every name, icon and visibility
+      // rule again. Always replace the search field so a late lookup or
+      // previous input listener cannot affect this opening.
+      if (html === lastLayout && scroll && top && !pane.querySelector('.hl-results,.hl-filters')) {
+        top.outerHTML = header;
+        for (const el of scroll.querySelectorAll('.hl-app[hidden],.hl-g[hidden]')) el.hidden = false;
+        scroll.querySelector('.hl-none').classList.remove('on');
+      } else {
+        pane.innerHTML = header + '<div class="hl-scroll">' + html + '</div>';
+        lastLayout = html;
+      }
       var input = pane.querySelector('input');
       var fold = window.top.WarmthSearch?.fold || function(s){return s.normalize('NFKC').toLowerCase();};
       var groups = Array.from(pane.querySelectorAll('.hl-g'),g=>({
@@ -371,6 +382,7 @@
       returnFocus = false;
       build();
       pane.inert = false; pane.hidden = false;
+      pane.querySelector('.hl-scroll').scrollTop = 0;
       void pane.offsetWidth;
       pane.classList.add('on');
       coverHome(true);
@@ -440,6 +452,10 @@
       '.hl-btn.hl-manor{left:18px;right:auto;width:78px;gap:5px;font-size:13px;font-weight:600;letter-spacing:1px}',
       '.hl-btn.hl-widgets{left:18px;right:auto;top:102px;width:44px;height:44px;border-radius:50%}',
       '.hl-atlas[hidden],.hl-btn[hidden]{display:none}',
+      // A centered focus/scroll request must move the app list alone. The
+      // hidden Home canvas also overflows, and snapping it back a frame later
+      // can put a different tile under a tap that is already on its way.
+      'html[data-wos-home-library] .hroot{overflow:clip!important}',
       '.hl-pane{position:absolute;left:0;top:0;width:100%;height:100%;z-index:60;box-sizing:border-box;padding:52px 20px 24px;display:flex;flex-direction:column;color:var(--wk-ink);opacity:0;transition:opacity .2s var(--wk-ease);',
       ' background:color-mix(in srgb,var(--wk-bg1) 97%,transparent)}',  // 整頁面板不做背景模糊（裡面的清單會捲動）
       '.hl-pane.on{opacity:1}.hl-pane[hidden]{display:none}',

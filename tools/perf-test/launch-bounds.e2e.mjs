@@ -50,14 +50,49 @@ try {
     await settled(0);
     return info;
   };
+  const cold=await open('');
+  assert.equal(cold.duration,155);
+  assert.equal(cold.reads,0);
   const results=[];
   for (const params of [['off'],['classic'],['classic','1'],['veil'],['']]) results.push(await open(...params));
+  // The automatic in-place handover shares the same timing. Observe
+  // real animations even when a cached tab finishes between two frames.
+  await page.evaluate(()=>{
+    const animate=Element.prototype.animate;
+    window.tabTimings=[];
+    Element.prototype.animate=function(frames,options){
+      const a=animate.call(this,frames,options);
+      if(this.classList.contains('wos-win') && this.classList.contains('wos-entering')){
+        const page=this.dataset.page;
+        queueMicrotask(()=>window.tabTimings.push({page,duration:a.effect.getTiming().duration,
+          start:a.startTime,now:performance.now()}));
+      }
+      return a;
+    };
+    window.undoAnimationProbe=()=>{Element.prototype.animate=animate;};
+    WarmthOS.nav('Settings.dc.html');
+  });
+  await settled(1);
+  const settings=page.frames().find(f=>f.url().includes('Settings.dc.html'));
+  for(const url of ['Forum.dc.html','Settings.dc.html']){
+    await page.evaluate(url=>WarmthOS.nav(url,{mode:'tab'}),url);
+    await settled(1);
+  }
+  const timings=await page.evaluate(()=>{
+    window.undoAnimationProbe();
+    return window.tabTimings;
+  });
+  assert.equal(page.frames().find(f=>f.url().includes('Settings.dc.html')),settings);
+  assert.deepEqual(timings.map(t=>[t.page,t.duration]),[['Settings',68],['Forum',155],['Settings',68]]);
+  assert.ok(timings.every(t=>Number.isFinite(t.start) && t.start<=t.now+2));
+  await page.evaluate(()=>WarmthOS.home());
+  await settled(0);
   await page.emulateMedia({reducedMotion:'reduce'});
   results.push(await open('classic'));
   console.log('Home navigation',JSON.stringify(results));
   assert.deepEqual(results.map(r=>r.reads),[0,1,0,0,0,0]);
-  assert.deepEqual(results.map(r=>r.duration),[undefined,410,undefined,430,155,undefined]);
-  assert.ok(results.slice(2,5).filter(r=>r.duration===155).every(r=>Number.isFinite(r.start)&&r.start<=r.now+2));
+  assert.deepEqual(results.map(r=>r.duration),[undefined,410,undefined,430,68,undefined]);
+  assert.ok(Number.isFinite(results[4].start)&&results[4].start<=results[4].now+2);
   assert.deepEqual(errors,[]);
   console.log('✓ Only a classic zoom measures the launch control. Fade, reduced motion and explicit effects preserved.');
 } finally {
