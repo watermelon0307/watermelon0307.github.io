@@ -244,6 +244,13 @@ function fixture(mode,crypto=webcrypto,source=src){
     assert.ok(url.startsWith(scope));
     const path=url.slice(scope.length);
     network.push(path);
+    if(path==='os/ja-reading.js'){
+      assert.equal(init.redirect,'error');
+      assert.equal(init.credentials,'omit');
+      const body=readFileSync(new URL('../../'+path,import.meta.url));
+      if(mode==='reading-stale')body[7]^=1;
+      return resource(path,body);
+    }
     if(callView.includes(path) || path==='os/stk-plus.js' || path==='os/douyin-together.js' || path==='os/vn.js' || path==='os/vn.css' || path==='yw-discover.js' || path==='os/w3d-gpu.js' || path==='yw-cohab.css' || path==='yw-cohab.js' || path==='os/pc-studio.mjs' || path==='yw-pcstudio.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
@@ -1190,6 +1197,27 @@ async function testPlayback(){
 }
 
 async function testStartup(){
+  // The reader is an optional startup file until a group is retained.
+  // The group transaction must verify it too, before changing workers.
+  for(const state of ['exact','missing','stale','private','wrong-url','unavailable']){
+    const t=fixture(state==='unavailable'?'reading-stale':'ok');
+    const path='os/ja-reading.js', key=scope+path, data=bytesOf(path);
+    const prior=t.stores.get(t.previous);
+    t.stores.get(ordinary).set(scope+groups,resource(groups,'opened'));
+    const old={exact:startupFile(path),stale:resource(path,Buffer.alloc(data.length)),
+      private:resource(path,data,{'Cache-Control':'private'}),'wrong-url':resource(path+'?profile=one',data)};
+    if(old[state])prior.set(key,old[state]);
+    if(state==='unavailable'){
+      await assert.rejects(t.dispatch('install'));
+      assert.equal(t.stores.has(current),false);
+      assert.equal(t.stores.get(t.previous),prior);
+    }else{
+      await t.dispatch('install');
+      assert.deepEqual(Buffer.from(await t.stores.get(current).get(key).clone().arrayBuffer()),data);
+    }
+    assert.equal(t.network.filter(name=>name===path).length,Number(state!=='exact'),state);
+  }
+  console.log('✓ retained groups use the verified reading helper or keep the previous worker');
   {
     const t=fixture('ok',webcrypto);
     const {WARM_LIST,STARTUP_COPIES,STARTUP_VERSION,REOPEN,PUBLIC_COPIES,APP_REOPEN}=t.required;
