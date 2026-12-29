@@ -223,6 +223,13 @@ for(const path of ['yw-angel.js','yw-angel-room.js']){
   assert.ok(code.toString('utf8').includes('registerRoomTables'),path);
   uiFiles.push([path,code.length,createHash('sha256').update(code).digest('hex')]);
 }
+const social='yw-angel-social.mjs';
+assert.ok((await readFile(new URL('yw-angel.js',root),'utf8')).includes('import("./yw-angel-social.mjs"+suffix)'));
+assert.ok(!document.includes('src="./yw-angel-social.mjs"'));
+const operations=await readFile(new URL(social,root));
+assert.ok(operations.length>0 && operations.length<=128*1024,social);
+assert.match(operations.toString('utf8'),/export function createActions\(/);
+uiFiles.push([social,operations.length,createHash('sha256').update(operations).digest('hex')]);
 const clientPath='os/models/anthropic.mjs';
 assert.ok(script.includes('import("./'+clientPath+'"+hash)'),clientPath);
 const sdk=await readFile(new URL(clientPath,root));

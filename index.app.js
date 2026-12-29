@@ -46896,6 +46896,19 @@ function ywAnApp(e) {
       return console.error("[angel2]", er), c.json({ error: "ANGEL.NET 暫時出了點問題，等一下再試" }, 500);
     }
   };
+  // Keep chat context, permissions, timelines and the social feed available
+  // even if an optional publishing/club module cannot be loaded.
+  const action = fn => wrap(async (c,N,D) => {
+    const signal=c.req.raw?.signal;
+    const raw=D.db.raw, file=ywFileEpoch;
+    const loaded=N.write || await N.prepareActions?.(signal);
+    if (signal?.aborted) return c.json({error:"已取消社群操作"},499);
+    if (A.db!==D.db || D.db.raw!==raw || file!==ywFileEpoch || gF || ywRestoreTransaction ||
+        !D.current() || globalThis.YWAngel!==N)
+      return c.json({error:"帳號或存檔已變更，請重新開啟社群"},409);
+    if (!loaded) return c.json({error:"社群功能載入失敗，請確認連線後再試"},503);
+    return fn(c,N,D);
+  });
   const out = (c, r) => r == null ? c.json({ error: "找不到，可能已經被刪除了" }, 404) : r.error ? c.json({ error: r.error }, r.status || 400) : c.json(r);
   t.get("/api/an/home", wrap((c, N, D) => c.json(N.home(D, { tab: c.req.query("tab") || "", beforeId:c.req.query("beforeId"), before: Number(c.req.query("before")) || 0 }))));
   t.post("/api/an/tick", wrap(async (c, N, D) => {
@@ -46920,68 +46933,72 @@ function ywAnApp(e) {
   t.get("/api/an/post/:id", wrap((c, N, D) => out(c, N.post(D, c.req.param("id")))));
   // These explicit user actions may be followed immediately by a reload.
   // Do not announce success before the IndexedDB transaction completes.
-  // Both publication and time changes have stable idempotency keys.
-  const commitActivity = async (c, D, write, render) => {
+  // The composer and reply drafts keep their operation IDs for retry.
+  const commitActivity = async (c, D, write, render, kind="活動") => {
     const epoch=ywFileEpoch, raw=D.db.raw;
     const valid=()=>D.current() && D.db===A.db && raw===D.db.raw &&
       epoch===ywFileEpoch && !gF && !ywRestoreTransaction;
-    const stale=()=>c.json({error:"存檔或使用身分已變更，請重新開啟活動確認。"},409);
+    const stale=()=>c.json({error:"存檔或使用身分已變更，請重新開啟"+kind+"確認。"},409);
     if(!valid())return stale();
-    if(!JE || !ywLoadOk || !raw?.key || typeof raw.flush!=="function" || raw.inTx)
+    if(c.req.raw?.signal?.aborted)return c.json({error:"已取消社群操作"},499);
+    if(!JE || !ywLoadOk || raw?.opening || !raw?.key || typeof raw.flush!=="function" || raw.inTx)
       return c.json({error:"這部裝置目前無法儲存，請先確認網站資料與儲存空間。"},503);
     const result=D.db.tx(write);
     if(result && !result.error){
       try { await raw.flush(); }
       catch {
         if(!valid())return stale();
-        return c.json({error:"活動變更仍在記憶體中。請先別離開，確認儲存空間後用原內容再試一次。"},507);
+        return c.json({error:kind+"還沒存好。請先別離開，確認儲存空間後用原內容再試一次。"},507);
       }
       if(!valid())return stale();
     }
     return render(c,result);
   };
-  t.post("/api/an/post", wrap(async (c, N, D) => {
+  t.post("/api/an/post", action(async (c, N, D) => {
     const input=await body(c);
     const render=(c,r)=>{
       if (r?.event && !r.error && D.current()) ywCalendarChanged(A);
       return r.error ? out(c, r) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
     };
-    return input?.event ? commitActivity(c,D,()=>N.write(D,input),render) :
-      render(c,D.db.tx(()=>N.write(D,input)));
+    return commitActivity(c,D,()=>N.write(D,input),render,input?.event?"活動":"貼文");
   }));
-  t.delete("/api/an/post/:id", wrap((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
+  t.delete("/api/an/post/:id", action((c, N, D) => out(c, D.db.tx(() => N.remove(D, c.req.param("id"))))));
   // 改你自己一則貼文的可見範圍（公開／熟人／只有自己）：別人的 403、活動和超過原文的引用 400（yw-angel.js 的 setVis）
-  t.post("/api/an/post/:id/vis", wrap(async (c, N, D) => {
+  t.post("/api/an/post/:id/vis", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, D.db.tx(() => N.setVis(D, c.req.param("id"), String(b.vis || ""))));
   }));
-  t.post("/api/an/post/:id/react", wrap(async (c, N, D) => {
+  t.post("/api/an/post/:id/react", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, D.db.tx(() => N.react(D, c.req.param("id"), b.kind, b.on !== false)));
   }));
-  t.post("/api/an/post/:id/comment", wrap(async (c, N, D) => {
-    const b = await body(c), r = D.db.tx(() => N.comment(D, c.req.param("id"), b)), k = r.error ? "" : ywCrisisKind(b.text);
-    return r.error ? out(c, r) : c.json(k ? { ...r, crisis: k, help: ywCrisisRes(k) } : r);
+  t.post("/api/an/post/:id/comment", action(async (c, N, D) => {
+    const b=await body(c);
+    return commitActivity(c,D,()=>N.comment(D,c.req.param("id"),b),(c,r)=>{
+      if (r.error) return out(c,r);
+      const k=ywCrisisKind(b.text);
+      return c.json(k ? { ...r, crisis:k, help:ywCrisisRes(k) } : r);
+    },"留言");
   }));
   t.get("/api/an/account/:id", wrap((c, N, D) => out(c, N.account(D, c.req.param("id")))));
   // 角色主頁（N7）：你的角色的封面和精選（設定 an:prof，yw-angel.js 的 setProf）。不是你的角色 403、rev 不對 409、精選超過 3 則或不是 TA 的貼文 400（附 field）
-  t.post("/api/an/account/:id/prof", wrap(async (c, N, D) => {
+  t.post("/api/an/account/:id/prof", action(async (c, N, D) => {
     const b = await body(c), r = D.db.tx(() => N.setProf(D, c.req.param("id"), b));
     return r == null ? out(c, r) : r.error ? c.json({ error: r.error, field: r.field || "", rev: r.rev }, r.status || 400) : c.json(r);
   }));
-  t.get("/api/an/people", wrap((c, N, D) => c.json({ people: N.people(D) })));
-  t.post("/api/an/follow", wrap(async (c, N, D) => {
+  t.get("/api/an/people", action((c, N, D) => c.json({ people: N.people(D) })));
+  t.post("/api/an/follow", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, N.follow(D, String(b.target || ""), b.on !== false));
   }));
-  t.post("/api/an/block", wrap(async (c, N, D) => {
+  t.post("/api/an/block", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, N.block(D, String(b.target || ""), String(b.kind || "")));
   }));
-  t.get("/api/an/events", wrap((c, N, D) => c.json({ events: N.events(D) })));
+  t.get("/api/an/events", action((c, N, D) => c.json({ events: N.events(D) })));
   t.get("/api/an/communities", wrap((c, N, D) => c.json({ communities: N.communities(D) })));
-  t.get("/api/an/community/:id", wrap((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: c.req.query("before") || "", beforeId: c.req.query("beforeId") || "" }))));
-  t.post("/api/an/community/:id/join", wrap(async (c, N, D) => {
+  t.get("/api/an/community/:id", action((c, N, D) => out(c, N.community(D, c.req.param("id"), { before: c.req.query("before") || "", beforeId: c.req.query("beforeId") || "" }))));
+  t.post("/api/an/community/:id/join", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, N.join(D, c.req.param("id"), b.on !== false));
   }));
@@ -46992,26 +47009,26 @@ function ywAnApp(e) {
     const b = await body(c);
     return clubOut(c, D.db.tx(() => N.createClub(D, b)));
   }));
-  t.post("/api/an/community/:id/edit", wrap(async (c, N, D) => {
+  t.post("/api/an/community/:id/edit", action(async (c, N, D) => {
     const b = await body(c);
     return clubOut(c, D.db.tx(() => N.editClub(D, c.req.param("id"), b)));
   }));
-  t.post("/api/an/community/:id/archive", wrap(async (c, N, D) => {
+  t.post("/api/an/community/:id/archive", action(async (c, N, D) => {
     const b = await body(c);
     return clubOut(c, D.db.tx(() => N.archiveClub(D, c.req.param("id"), b.on !== false)));
   }));
   // 舊版社團搬到新版（K4b，yw-angel.js 的 importV1／undoV1／v1Map；資料怎麼放見那裡）：舊版的 angel_clubs、angel_club_msgs 只讀（ywV1Club），不改不刪。
   // 清單（你加入或建立的舊版社團、搬到哪裡、舊版後來又多了幾則）、搬（按了才搬；再搬只補新的）、從新版社團頁移除帶入的紀錄（舊版不動）。
   t.get("/api/an/v1clubs", wrap((c, N, D) => (N.migrate(D.db), c.json(ywV1List(A, N.v1Map(D.db))))));
-  t.post("/api/an/v1clubs/:id/import", wrap((c, N, D) => {
+  t.post("/api/an/v1clubs/:id/import", action((c, N, D) => {
     const src = ywV1Club(A, c.req.param("id"));
     return src ? clubOut(c, D.db.tx(() => N.importV1(D, src))) : c.json({ error: "找不到這個舊版社團" }, 404);
   }));
-  t.post("/api/an/community/:id/v1undo", wrap((c, N, D) => clubOut(c, D.db.tx(() => N.undoV1(D, c.req.param("id"))))));
+  t.post("/api/an/community/:id/v1undo", action((c, N, D) => clubOut(c, D.db.tx(() => N.undoV1(D, c.req.param("id"))))));
   // 社團活動（K2，yw-angel.js 的 event／reschedule／rsvp）：讀一個活動（表態、改期版本）、改時間（帶你看到的 ver：落後的 409、同一個時間重送回 duplicate）、
   // 你的表態（yes／maybe／no）。發起活動走 POST /api/an/post（event＋community＋startsAt）。錯誤附 field 和現在的 ver，寫入都包在交易裡。
   const evOut = (c, r) => r == null ? c.json({ error: "找不到這個活動，可能已經取消了" }, 404) : r.error ? c.json({ error: r.error, field: r.field || "", ver: r.ver ?? null }, r.status || 400) : c.json(r);
-  t.post("/api/an/community/:id/slots", wrap(async (c, N, D) => {
+  t.post("/api/an/community/:id/slots", action(async (c, N, D) => {
     const input=await c.req.json().catch(()=>null);
     const personal=input?.personal===true;
     if(!personal)return out(c,N.clubSlots(D,c.req.param("id"),input));
@@ -47037,21 +47054,21 @@ function ywAnApp(e) {
     };
     return out(c,N.clubSlots(D,c.req.param("id"),input,check));
   }));
-  t.get("/api/an/event/:id", wrap((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
-  t.post("/api/an/event/:id/time", wrap(async (c, N, D) => {
+  t.get("/api/an/event/:id", action((c, N, D) => evOut(c, N.event(D, c.req.param("id")))));
+  t.post("/api/an/event/:id/time", action(async (c, N, D) => {
     const b = await body(c);
     return commitActivity(c,D,()=>N.reschedule(D,c.req.param("id"),b),evOut);
   }));
-  t.post("/api/an/event/:id/checkin", wrap(async (c, N, D) => {
+  t.post("/api/an/event/:id/checkin", action(async (c, N, D) => {
     const b=await body(c);
     return commitActivity(c,D,()=>N.checkIn(D,c.req.param("id"),b),evOut);
   }));
-  t.post("/api/an/event/:id/rsvp", wrap(async (c, N, D) => {
+  t.post("/api/an/event/:id/rsvp", action(async (c, N, D) => {
     const b = await body(c);
     return commitActivity(c,D,()=>N.rsvp(D,c.req.param("id"),b),evOut);
   }));
-  t.get("/api/an/notes", wrap((c, N, D) => c.json({ notes: N.notes(D) })));
-  t.post("/api/an/notes/read", wrap((c, N, D) => c.json(N.readNotes(D))));
+  t.get("/api/an/notes", action((c, N, D) => c.json({ notes: N.notes(D) })));
+  t.post("/api/an/notes/read", action((c, N, D) => c.json(N.readNotes(D))));
   t.get("/api/an/favs", wrap((c, N, D) => c.json({ posts: N.favs(D) })));
   // 我的空間：簡介、帳號名稱、興趣、封面、主題色（設定 an:space，yw-angel.js 的 setSpace 驗證；rev 不對回 409，不蓋掉別處的修改）
   // 還沒打開過 ANGEL.NET 就沒有「我」這個帳號：先整理一次，「我的 › 個人主頁」才讀得到
@@ -47065,18 +47082,18 @@ function ywAnApp(e) {
     return out(c, view);
   }));
   // 訪客預覽（唯讀）：?as=public｜friends｜帳號 id。和角色按讚、留言、聊天時帶的近況同一套可見規則（yw-angel.js 的 spacePreview）
-  t.get("/api/an/space/preview", wrap((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
-  t.post("/api/an/space", wrap(async (c, N, D) => {
+  t.get("/api/an/space/preview", action((c, N, D) => out(c, N.spacePreview(D, { as: c.req.query("as") || "" }))));
+  t.post("/api/an/space", action(async (c, N, D) => {
     const b = await body(c), r = D.db.tx(() => N.setSpace(D, b));
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r.crisis ? { ...r, help: ywCrisisRes(r.crisis) } : r);
   }));
   // 從舊版 ANGEL.NET 帶入：只有你按了才寫，這裡已經有簡介或帳號名稱時回 409
-  t.post("/api/an/space/import", wrap(async (c, N, D) => {
+  t.post("/api/an/space/import", action(async (c, N, D) => {
     const b = await body(c);
     return out(c, D.db.tx(() => N.importLegacy(D, b)));
   }));
   // 置頂／取消置頂一則你自己的貼文（最多 3 則，滿了回 409；只能是你的動態或引用）。整份置頂清單、區塊順序走上面的 POST /api/an/space（帶 rev）
-  t.post("/api/an/space/pin", wrap(async (c, N, D) => {
+  t.post("/api/an/space/pin", action(async (c, N, D) => {
     const b = await body(c), r = D.db.tx(() => N.pinPost(D, { post: b.post, on: b.on !== false, rev: typeof b.rev === "number" ? b.rev : undefined }));
     return r.error ? c.json({ error: r.error, field: r.field || "" }, r.status || 400) : c.json(r);
   }));

@@ -612,6 +612,10 @@ async function checkChat(expected) {
     if(expected===build && classicFiles.length){
       const loaded=await page.evaluate(async list=>Promise.all(list.map(async file=>{
         if(file==='yw-angel.js')return typeof window.YWAngel?.registerRoomTables==='function';
+        if(file==='yw-angel-social.mjs'){
+          const result=await fetch('/api/an/events');
+          return result.status===200 && typeof window.YWAngel?.write==='function';
+        }
         if(file==='yw-angel-room.js'){
           const result=await fetch('/api/an/rooms?kind=chat&limit=1');
           return result.status===200 && typeof window.YWAngelRoom?.list==='function';
@@ -1360,6 +1364,16 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('經典版聊天室拆分後，模組下載失敗仍能離線讀取原對話');
+  }
+  if(classicFiles.includes('yw-angel-social.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-angel-social.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='yw-angel-social.mjs';
+    assert.equal(await update(),'redundant','missing social operations must keep the prior build');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('社群操作程式未下載完成，保留原本聊天與可用版本');
   }
   if(classicFiles.includes('os/classic/social.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/social.mjs"')){

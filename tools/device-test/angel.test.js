@@ -1767,7 +1767,7 @@ module.exports = async function (t) {
     t.ok(/'LifeFile\.html\?c='/.test(src) && /'warmth\.life\.char'/.test(src), '「生命檔案」打開 LifeFile.html（sessionStorage 和 ?c= 都帶角色）');
     t.ok(/'TaPhone\.html\?c='/.test(src) && /'warmth\.taphone\.char'/.test(src) && !/\/phone'/.test(src), '「TA 的手機」只打開 TaPhone.html，鎖不鎖由那一頁照原本的規則決定（這裡不讀手機內容）');
     t.ok(/home\?view=conversation/.test(src) && /conversationIntent\.send/.test(src), '「和 TA 聊天」走既有的聊天室入口');
-    t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", wrap/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
+    t.ok(/\/prof'/.test(src) && /t\.post\("\/api\/an\/account\/:id\/prof", action/.test(app) && /D\.db\.tx\(\(\) => N\.setProf\(D/.test(app), '設定路由寫入包在交易裡');
     t.ok(/\.an-pf-go \{[^}]*min-height: 64px/.test(css) && /\.an-sp-blk \.an-sec \.an-link \{[^}]*min-height: 44px/.test(css), '出口按鈕、編輯主頁至少 44px');
     t.ok(/angel\/an-people\.js\?v=20261217contacts1/.test(html) && /angel\/an-core\.js\?v=20261221slots/.test(html) && /angel\/angel\.css\?v=20261222myday/.test(html), 'Angel.html 換了改到的三個檔的 ?v=');
     const worker=fs.readFileSync(path.join(t.root,'sw.js'),'utf8');
@@ -2039,10 +2039,10 @@ module.exports = async function (t) {
     t.ok(/label: '活動'/.test(src) && /\/api\/an\/event\/' \+ encodeURIComponent\(e\.id\) \+ '\/rsvp'/.test(src) && /'\/time'/.test(src) && /startsAt: at/.test(src), '社團頁有「活動」分頁，表態、改時間、發起都打真的路由');
     t.ok(/genLabel/.test(src) && /AI 生成/.test(src) && /改期前/.test(src), '角色的表態標 AI 生成；改期前的另外標');
     t.ok(/\.an-ev-seg button \{[^}]*height: 44px/.test(css) && /\.an-field \.an-ev-at \{[^}]*min-height: 46px/.test(css), '表態按鈕 44px、時間欄 46px');
-    const commit = app.slice(app.indexOf('const commitActivity = async'), app.indexOf('t.post("/api/an/post", wrap'));
+    const commit = app.slice(app.indexOf('const commitActivity = async'), app.indexOf('t.post("/api/an/post", action'));
     t.ok(/const result=D\.db\.tx\(write\);[\s\S]*await raw\.flush\(\);[\s\S]*return render\(c,result\);/.test(commit), '活動寫入先執行交易，等儲存完成才回應');
-    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
-    t.ok(/t\.post\("\/api\/an\/event\/:id\/checkin", wrap[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(app) && /input\?\.event \? commitActivity\(c,D,\(\)=>N.write\(D,input\),render\)/.test(app), '發起活動和報到也要完成交易和儲存');
+    t.ok(/t\.post\("\/api\/an\/event\/:id\/time", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.reschedule/.test(app) && /t\.post\("\/api\/an\/event\/:id\/rsvp", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.rsvp/.test(app) && /t\.get\("\/api\/an\/event\/:id"/.test(app), 'index.app.js 有三條路由，寫入包在交易裡');
+    t.ok(/t\.post\("\/api\/an\/event\/:id\/checkin", action[\s\S]{0,120}commitActivity\(c,D,\(\)=>N\.checkIn/.test(app) && /commitActivity\(c,D,\(\)=>N\.write\(D,input\),render,input\?\.event/.test(app), '發起活動和報到也要完成交易和儲存');
     t.ok(/an-club\.js\?v=20261222myday/.test(html) && /angel\.css\?v=20261222myday/.test(html), '活動分頁載入有出席功能的版本');
     t.ok(/type="datetime-local"/.test(gi) && /G\.newActivity = function/.test(gi) && /opOf\(a\)/.test(gi), '群活動：開始時間欄、改期通知帶每一版的 operationId');
     t.ok(/\(window\.GR\.newActivity \|\| startActivity\)\(\)/.test(fs.readFileSync(path.join(t.root, 'os/group.js'), 'utf8')), '群聊工具列的「群活動」也走有時間的版本');
@@ -2439,7 +2439,7 @@ module.exports = async function (t) {
       const app = src, club = fs.readFileSync(path.join(t.root, 'os/angel/an-club.js'), 'utf8');
       const classic = fs.readFileSync(path.join(t.root, 'os/classic/social.mjs'), 'utf8');
       const strs = (s) => (s.match(/'[^'\n]*'/g) || []).join('') + (s.match(/"[^"\n]*"/g) || []).join('') + (s.match(/`[^`\n]*`/g) || []).join('');
-      t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", wrap\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
+      t.ok(/t\.post\("\/api\/an\/v1clubs\/:id\/import"[\s\S]{0,200}D\.db\.tx\(\(\) => N\.importV1/.test(app) && /t\.post\("\/api\/an\/community\/:id\/v1undo", action\(\(c, N, D\) => clubOut\(c, D\.db\.tx\(\(\) => N\.undoV1/.test(app) && /t\.get\("\/api\/an\/v1clubs"/.test(app), '三條新路由，寫入包在交易裡');
       t.ok(/i\.get\("\/api\/angel\/clubs", \(c\) => c\.json\(mg\(A\)\)\)/.test(app) && /i\.get\("\/api\/angel\/clubs\/:id"/.test(app) && /\/api\/angel\/clubs\/:id\/chat/.test(app), '舊路由都還在');
       const v1c = fn('ywV1Club') + fn('ywV1List');
       t.ok(!/INSERT|UPDATE|DELETE/.test(v1c), '交資料給新版的兩個函式只讀舊表');

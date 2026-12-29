@@ -1,5 +1,6 @@
 // 只使用回環網路、合成角色與可控制的本機時鐘。讀取真正的桌面、儲存與生命排程。
 import {withAngel} from './angel-fixture.mjs';
+import {enterAngel} from './core-visit.mjs';
 import assert from 'node:assert/strict';
 const vp=process.env.ANGEL_DESKTOP?{width:1360,height:920}:{width:390,height:844};
 const H=36e5;
@@ -67,6 +68,8 @@ await withAngel(async(page,base)=>{
   await item.waitFor({state:'visible'});
   assert.match(await item.innerText(),/世界事件 · 進行中/);
   await item.locator('[data-a="event"]').click();
+  await enterAngel(page,true,{kind:'world',id});
+  await page.waitForFunction(()=>sessionStorage.getItem('an:open')===null);
   await card.locator('[data-choice="b"]').click();
   await card.getByText(/已報到 · 你選擇/).waitFor({state:'visible'});
   const joined=await page.evaluate(async id=>{

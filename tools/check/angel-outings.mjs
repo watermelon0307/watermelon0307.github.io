@@ -2,12 +2,13 @@
 // Only the role definitions, starting schedules and simulated time are fixtures.
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
+import {enterAngel} from './core-visit.mjs';
 import {join} from 'node:path';
 const H=3600000,dir=process.env.OUTING_SHOTS;
 const one='lf_book_1',two='lf_book_2';
 export async function verifyOutings(page,base,reboot){
   const dialogue=process.env.OFFLINE_DIALOGUE==='1';
-  const {now,first,second}=await page.evaluate(async({one,two,H,dialogue})=>{
+  const {now,first,second,poem}=await page.evaluate(async({one,two,H,dialogue})=>{
     const db=YWVecMemApp.db;
     for(const [id,name] of [[one,'晴子'],[two,'小禾']]){
       angelAdd(id,{likes:['閱讀'],...(dialogue?{privacyLock:{phone:false}}:{})});
@@ -22,7 +23,7 @@ export async function verifyOutings(page,base,reboot){
     const first=await invite('交換一本詩集','把想分享的詩集帶來。',H/2);
     const second=await invite('湖邊的散文課','在湖邊讀一段散文。',H*2);
     sim.now+=H*3;
-    return {now:sim.now,first:first.event,second:second.event};
+    return {now:sim.now,first:first.event,second:second.event,poem:first.id};
   },{one,two,H,dialogue});
   await page.waitForFunction(({now,one,two})=>YWVecMemApp.db.get("SELECT COUNT(*) n FROM inner_state WHERE character_id IN (?,?) AND updated_at=?",one,two,now).n===2,{now,one,two},{timeout:45000});
   const visits=()=>page.evaluate(({first,second})=>YWVecMemApp.db.all("SELECT account,peer FROM an_visits WHERE event IN (?,?) ORDER BY arrived_at,account",first,second),{first,second});
@@ -106,8 +107,10 @@ export async function verifyOutings(page,base,reboot){
   await shot('permissions');
   await f.locator('.lf-out-rights summary').click();
   await out('source').last().click();
+  await enterAngel(page,!reboot,{kind:'post',id:poem});
   const angel=page.frameLocator('.wos-win.top.ready[data-page="Angel"] iframe');
   await angel.getByText('把想分享的詩集帶來。',{exact:true}).last().waitFor({timeout:15000});
+  assert.equal(await angel.locator('article[data-full][data-post="'+poem+'"]').count(),1);
   assert.equal(await sheet.count(),0);
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),null);
   if(dir)await page.screenshot({path:join(dir,'out-source.png'),animations:'disabled',scale:'css'});

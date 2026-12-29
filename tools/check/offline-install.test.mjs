@@ -253,7 +253,7 @@ function fixture(mode,crypto=webcrypto,source=src){
       if(mode==='story-changed' || (mode==='call-cut' && path==='yw-call-l2d.js'))body[17]^=1;
       return resource(path,body);
     }
-    if(path.startsWith('os/opening/') || path.startsWith('os/classic/') || path==='yw-angel.js' || path==='yw-angel-room.js' || path==='os/models/anthropic.mjs' || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
+    if(path.startsWith('os/opening/') || entryFiles.includes(path) || path==='os/pet.js' || path==='os/pet-desktop.mjs' || path==='os/pinch-view.js'){
       assert.equal(init.redirect,'error');
       assert.equal(init.credentials,'omit');
       const body=readFileSync(new URL('../../'+path,import.meta.url));

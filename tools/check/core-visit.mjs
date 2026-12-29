@@ -4,7 +4,7 @@ import {join} from 'node:path';
 
 // Use the regular app center flow for a new profile. The event token must
 // survive the detour. An offline upgrade can also start with an installed pack.
-export async function enterAngel(page,required=false){
+export async function enterAngel(page,required=false,target=null){
   await page.waitForFunction(()=>document.querySelector(
     '.wos-win.top.ready:is([data-page="Market"],[data-page="Angel"])') &&
     !document.querySelector('.wos-moving,.wos-slash'),null,{timeout:20000});
@@ -18,11 +18,17 @@ export async function enterAngel(page,required=false){
   await open.waitFor();
   assert.ok(await open.isDisabled());
   const token=await page.evaluate(()=>sessionStorage.getItem('an:open'));
-  assert.ok(JSON.parse(token)?.visit);
+  const pending=JSON.parse(token);
+  if(target){
+    assert.ok(pending?.owner && Number.isFinite(pending.t),'valid handoff for the active user');
+    assert.equal(pending[target.kind],target.id,'the selected item must survive acquisition');
+  }else assert.ok(pending?.visit);
   await pack.locator('[data-bi="get"]').click();
   await pack.locator('[data-bi="del"]').waitFor();
   assert.equal(await page.evaluate(()=>sessionStorage.getItem('an:open')),token);
   await open.click();
+  await page.waitForFunction(()=>!!document.querySelector('.wos-win.top.ready[data-page="Angel"]') &&
+    !document.querySelector('.wos-moving,.wos-slash'),null,{timeout:20000});
 }
 
 // Two same-title posts are intentional. A search or the most recent item is
