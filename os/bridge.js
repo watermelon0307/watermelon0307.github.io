@@ -1572,11 +1572,12 @@
     try { return window.YWIdn?.isCurrent?.()!==false && TOP.YWIdn?.isCurrent?.()!==false; }
     catch { return false; }
   }
-  function draftOwner() {
-    if (!currentDraftProfile()) return '';
+  function checkedDraftOwner() {
+    if (!currentDraftProfile()) return null;
     try { return JSON.parse(localStorage.getItem('yowen_session') || '{}').id || ''; }
     catch (_) { return ''; }
   }
+  function draftOwner() { return checkedDraftOwner() || ''; }
   // The inbox can be underneath the workspace or cold. Hand off one
   // opaque receipt in this tab's live shell only. A primitive on the top
   // window avoids retaining a parked/evicted frame or persisting a preview.
@@ -1753,6 +1754,9 @@
     }
     return {count:keys.size, resume:() => resolve(true), clear:() => resolve(false)};
   }
+  function maySaveDraft(uid,prefix) {
+    return !!uid && localStorage.getItem(prefix+'enabled')==='1';
+  }
   function localDrafts(enable) {
     var uid = draftOwner();
     if (!uid) return null;
@@ -1766,7 +1770,7 @@
       draftDisk.clear(uid);
       for (var k of localDraftKeys(prefix)) localStorage.removeItem(k);
     }
-    return localStorage.getItem(flag) === '1';
+    return maySaveDraft(uid,prefix);
   }
   // 只列出這個帳號的復原項目。訊息文字只能在檢查版本後按需讀取。
   function draftRecovery() {
@@ -1880,15 +1884,24 @@
     var pending = new Map(), timer, fallback = new Map(), seen = new Map();
     var conflicts = new Map(), retryTab = new Map();
     var chat = kind === 'direct' || kind === 'group', warned = false;
-    function key(id) {
-      return tabPrefix + JSON.stringify([draftOwner(), kind, String(id)]);
+    // Use one identity for both the tab key and the optional durable
+    // prefix. Null means the frame belongs to a different profile.
+    function locate(id) {
+      if (!id) return null;
+      var name=String(id), uid=checkedDraftOwner();
+      return uid===null ? null : {uid:uid,k:tabPrefix+JSON.stringify([uid,kind,name])};
     }
-    function durable(k, value) {
-      // 未取得本機保存授權的輸入欄位，連本機舊稿也不讀取。
+    function remember(k, raw) {
+      // Outgoing IDs are unique per message. Keeping a null entry for
+      // each acknowledgement would grow for the lifetime of a chat.
+      if (kind==='outgoing' && raw===null) seen.delete(k);
+      else seen.set(k,raw);
+    }
+    function durable(slot, value) {
       if (tabOnly) return;
-      var name = draftPrefix(draftOwner()) + k;
+      var k=slot.k, prefix=draftPrefix(slot.uid), name=prefix+k;
       try {
-        if (!localDrafts()) {
+        if (!maySaveDraft(slot.uid,prefix)) {
           // A composer opened in tab-only mode has not accepted any shared
           // version. If a peer opts in and edits now, do not overwrite it.
           if (chat) seen.set(k, null);
@@ -1897,12 +1910,13 @@
         }
         var raw = localStorage.getItem(name);
         if (value === undefined) {
-          seen.set(k, raw);
+          remember(k,raw);
           if (raw === null) return;
           return decodeDraft(k, raw, max).text;
         }
         var previous = decodeDraft(k, raw, max);
-        if (seen.has(k) && seen.get(k) !== raw) {
+        // A late second receipt cannot claim an unknown peer's draft.
+        if (seen.has(k) ? seen.get(k)!==raw : kind==='outgoing' && raw!==null) {
           fallback.set(k, value);
           var first = !conflicts.has(k);
           if (value) {
@@ -1926,7 +1940,7 @@
         var next = value ? encodeDraft(k, value, chat ? previous : null) : null;
         if (next) localStorage.setItem(name, next);
         else localStorage.removeItem(name);
-        seen.set(k, next);
+        remember(k,next);
         return true;
       } catch (_) {
         toast(value === undefined ? '無法讀取本機草稿' : '本機草稿更新失敗，請保留此分頁');
@@ -1984,61 +1998,79 @@
     window.addEventListener('pagehide', flush);
     document.addEventListener('wos:hidden', flush);
     document.addEventListener('visibilitychange', function () { if (document.hidden) flush(); });
+    function read(slot) {
+      var k=slot.k;
+      if (pending.has(k)) return pending.get(k);
+      if (conflicts.has(k)) {
+        try {
+          if (sessionStorage.getItem(clashPrefix + k) !== conflicts.get(k)) {
+            conflicts.delete(k);
+            fallback.delete(k);
+          }
+        } catch (_) { /* 儲存暫不可讀時仍保留編輯文字 */ }
+      }
+      if (fallback.has(k)) return fallback.get(k);
+      var saved = durable(slot);
+      if (saved !== undefined) return saved;
+      var v = '';
+      try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
+      return (v != null ? v : draftDisk.get(k)).slice(0, max);
+    }
+    function write(slot,value) {
+      var k=slot.k;
+      fallback.delete(k);
+      retryTab.delete(k);
+      if (durable(slot, value)) {
+        draftDisk.replaced(k);
+        pending.delete(k);
+        try { sessionStorage.removeItem(k); sessionStorage.removeItem(tabStamp(k)); } catch (_) {}
+        return;
+      }
+      if (fallback.has(k)) {
+        pending.delete(k);
+        // 本機儲存空間不足時仍嘗試保留分頁副本，不將此情況算作持久化成功。
+        if (value && !conflicts.has(k)) try {
+          sessionStorage.setItem(k,value);
+          sessionStorage.setItem(tabStamp(k),String(Date.now()));
+        } catch (_) {}
+        return;
+      }
+      pending.set(k, value);
+      clearTimeout(timer);
+      // 聊天與限長的分頁草稿在輸入時就保存，避免在卸載前來不及寫入。
+      if (!value || chat || tabOnly) flushPending();
+      else timer = setTimeout(flushPending, 250);
+    }
     return {
       flush: flush,
-      // 匯入工作送出前需立即確認進度有寫入瀏覽器，不能把記憶體副本當作存檔。
+      ready: draftDisk.ready,
+      // A verified write uses two independent owner / consent snapshots.
+      // Neither the owner nor the permission survives this operation.
       saveNow: function (id, text) {
-        if (!currentDraftProfile() || !id || String(text || '').length > max) return false;
-        this.set(id, text);
+        var value=String(text || '');
+        var before=locate(id);
+        if (!before || value.length>max) return false;
+        write(before,value);
         flush();
-        return !fallback.has(key(id)) && this.get(id) === String(text || '');
+        var k=before.k, after=!fallback.has(k) && locate(id);
+        var ok=!!after && k===after.k && read(after)===value && !fallback.has(k);
+        if (!ok && kind==='outgoing' && value) {
+          // beginMessage will not hand out a rejected ID. The text is
+          // still in the composer. Never delete a saved recovery copy.
+          fallback.delete(k);
+          seen.delete(k);
+          conflicts.delete(k);
+        }
+        return ok;
       },
       get: function (id) {
-        if (!currentDraftProfile() || !id) return '';
-        var k = key(id);
-        if (pending.has(k)) return pending.get(k);
-        if (conflicts.has(k)) {
-          try {
-            if (sessionStorage.getItem(clashPrefix + k) !== conflicts.get(k)) {
-              conflicts.delete(k);
-              fallback.delete(k);
-            }
-          } catch (_) { /* 儲存暫不可讀時仍保留編輯文字 */ }
-        }
-        if (fallback.has(k)) return fallback.get(k);
-        var saved = durable(k);
-        if (saved !== undefined) return saved;
-        var v = '';
-        try { v = sessionStorage.getItem(k); } catch (e) { v = null; }
-        return (v != null ? v : draftDisk.get(k)).slice(0, max);
+        var slot=locate(id);
+        return slot ? read(slot) : '';
       },
-      ready: draftDisk.ready,
       set: function (id, text) {
-        if (!currentDraftProfile() || !id) return;
-        var value = String(text || '').slice(0, max);
-        var k = key(id);
-        fallback.delete(k);
-        retryTab.delete(k);
-        if (durable(k, value)) {
-          draftDisk.replaced(k);
-          pending.delete(k);
-          try { sessionStorage.removeItem(k); sessionStorage.removeItem(tabStamp(k)); } catch (_) {}
-          return;
-        }
-        if (fallback.has(k)) {
-          pending.delete(k);
-          // 本機儲存空間不足時仍嘗試保留分頁副本，不將此情況算作持久化成功。
-          if (value && !conflicts.has(k)) try {
-            sessionStorage.setItem(k,value);
-            sessionStorage.setItem(tabStamp(k),String(Date.now()));
-          } catch (_) {}
-          return;
-        }
-        pending.set(k, value);
-        clearTimeout(timer);
-        // 聊天與限長的分頁草稿在輸入時就保存，避免在卸載前來不及寫入。
-        if (!value || chat || tabOnly) flushPending();
-        else timer = setTimeout(flushPending, 250);
+        var value=String(text || '').slice(0,max);
+        var slot=locate(id);
+        if (slot) write(slot,value);
       }
     };
   }
