@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1924-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1925-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1924-recore";
+const STARTUP_VERSION = "2026-12-29-v1925-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -1461,7 +1461,7 @@ async function copyIfPresent(read,signal) {
 // These files are part of the normal public warm-up. Keep them in the
 // shell so warm() and versioned offline lookups see the verified bodies.
 // Nothing optional may replace a required file that was just installed.
-async function copyStartup(read,selected,signal) {
+async function copyStartup(read,selected,signal,progress) {
   if (VERSION!==STARTUP_VERSION) return;
   const allowed=new Set(WARM_LIST);
   const cache=await shellCache();
@@ -1484,6 +1484,7 @@ async function copyStartup(read,selected,signal) {
   async function store(row,pair) {
     try {
       await cache.put(...pair);
+      progress?.(true);
       if (row[0]==="os/char-plus.js" && !signal.aborted)
         card=Promise.allSettled(PROFILE_SCRIPTS.map(profile));
     } catch { /* Leave it for the regular online warm-up. */ }
@@ -1502,21 +1503,34 @@ async function copyStartup(read,selected,signal) {
     }
     if (writing) await writing;
   }
-  await Promise.all([one(),one(),one()]);
+  try { await Promise.all([one(),one(),one()]); }
+  finally { progress?.(false); }
   if (card) await card;
 }
 async function carryPublic(read,selected) {
   if (!self.crypto?.subtle) return;
-  // Do not keep the user on an outdated release for an optional local read.
+  // Normal upgrades finish immediately. A slow local cache still making
+  // verified writes gets up to two extra windows. A stalled profile fetch,
+  // failed writes or an idle reader must not keep the old worker alive.
   const control=new AbortController();
-  let timer;
+  let timer, advanced=false, extra=2;
   const expire=new Promise(resolve=>{
-    timer=setTimeout(()=>{control.abort();resolve();},1500);
+    function check() {
+      if (advanced && extra>0) {
+        --extra;
+        advanced=false;
+        timer=setTimeout(check,1500);
+        return;
+      }
+      control.abort();
+      resolve();
+    }
+    timer=setTimeout(check,1500);
   });
   async function carry() {
     const signal=control.signal;
     if (await lowSpace() || signal.aborted) return;
-    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal),copyPetFiles(read,signal,selected)]);
+    await Promise.allSettled([copyIfPresent(read,signal),copyStartup(read,selected,signal,wrote=>{advanced=wrote;}),copyPetFiles(read,signal,selected)]);
   }
   try { await Promise.race([carry(),expire]); }
   finally { clearTimeout(timer); }
