@@ -621,6 +621,7 @@ async function checkChat(expected) {
           return result.status===200 && typeof window.YWAngelRoom?.list==='function';
         }
         const mod=await import(new URL(file,location.href).href);
+        if(file==='os/douyin-player.mjs')return typeof mod.createPlayer==='function';
         if(file==='os/models/anthropic.mjs')return typeof mod.Anthropic==='function';
         return typeof mod.create==='function' && typeof mod.inputs==='string';
       })),classicFiles);
@@ -1364,6 +1365,16 @@ try {
     assert.deepEqual((await shell(old)).missing,[]);
     await checkChat(old);
     pass('經典版聊天室拆分後，模組下載失敗仍能離線讀取原對話');
+  }
+  if(classicFiles.includes('os/douyin-player.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/douyin-player.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='os/douyin-player.mjs';
+    assert.equal(await update(),'redundant','missing player must keep the prior build');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('播放器下載中斷，保留舊版與原聊天');
   }
   if(classicFiles.includes('yw-angel-social.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"yw-angel-social.mjs"')){

@@ -524,7 +524,16 @@
       else if (cd.kind === 'dyfeed') {
         var DYT = null, dch = chOf(who), dcn = convOf(who);
         try { DYT = window.top.YWDouyin; } catch (e) { DYT = null; }
-        if (DYT && DYT.open) DYT.open({ items: cd.items || [], cid: (dch && dch.id) || who, convId: (dcn && (dcn.id || dcn)) || '', name: nameOf(who), avatar: (dch && dch.avatar) || '' });
+        if (DYT && DYT.open) {
+          var owner=W.draftOwner(), frame=window.frameElement;
+          var valid=function(){
+            return voiceVisible && W.isCurrentProfile() && W.draftOwner()===owner &&
+              (!frame || frame.isConnected) && inst.state.who===who && inst.state.view==='chat' &&
+              (convOf(who)?.id || convOf(who) || '')===((dcn && (dcn.id||dcn))||'');
+          };
+          DYT.open({items:cd.items || [],cid:(dch && dch.id)||who,
+            convId:(dcn && (dcn.id||dcn))||'',name:nameOf(who),avatar:(dch && dch.avatar)||''},valid);
+        }
         else flash('一起刷抖音要在餘溫裡打開');
       }
       else if (cd.kind === 'location') flash((cd.by === 'user' ? '你' : nameOf(who)) + ' 在「' + (cd.place || '') + '」' + (cd.note ? '：' + cd.note : ''));

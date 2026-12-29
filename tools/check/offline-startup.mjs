@@ -9,7 +9,7 @@ const pet='os/pet.js';
 const probe='os/w3d-gpu.js';
 const callView=["yw-call-monitor.js","yw-call-monitor.css","yw-call-extras.js","yw-call-extras.css","yw-call-l2d.js","yw-call-l2d.css","yw-call-avatar.js"];
 const onDemand=['yw-cohab.js','yw-cohab.css','os/pc-studio.mjs',...callView];
-const viewers=['os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
+const viewers=['os/douyin-together.js','os/pinch-view.js','os/vn.js','os/vn.css','yw-discover.js','yw-pcstudio.js',probe,...onDemand];
 const city=["neon-rpg.js","neon-rpg.css","neon-iso25d.css","neon-galgame.css","yw-closet.css","neon-upgrade.js","neon-iso25d.js","neon-galgame.js","yw-closet.js","neon-upgrade.css"];
 const playback='yw-voice-out.js';
 const sound=['yw-voice-api.js','yw-moss-live.js','yw-stt.js','yw-audio.js'];
@@ -21,6 +21,7 @@ const changed=stale?[outdated,panel[0]]:[];
 export const unavailable=stale?panel[0]:null;
 export function oldVersion(path,bytes){
   return (changed.includes(path) || mode==='voice' && (path===playback||path===sound[0]||path==='yw-stt.js'||path==='yw-audio.js') ||
+    mode==='inbox' && path==='os/douyin-together.js' ||
     mode==='inbox' && inbox.includes(path) && path.endsWith('.js'))?Buffer.concat([bytes,Buffer.from('\n/* previous release */\n')]):bytes;
 }
 export function setup(source,previous=source){
