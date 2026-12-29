@@ -1,4 +1,7 @@
 import { el, div, span, small, button, icon, primary, input } from '../ui.mjs';
+import { faceArt } from './portrait.mjs';
+import { cottage } from './cottage.mjs';
+import { tint, rooms as layouts } from './outfit.mjs';
 import { symbols, coverIds, category, titleOf, planets } from './catalog.mjs';
 export const note = (text) => el('p', 'st-note', text);
 export const tag = (text, extra = '') => span('st-tag ' + extra, text);
@@ -63,7 +66,17 @@ export const fmtDate = (s) => {
 export const opt = (arr) => arr.map((v, i) => [i, v]);
 export const stamp = (glyph, text) => span('st-stamp', icon(glyph, 15), text);
 export function portrait(symbol = 0, cover = 0) {
-  return span('st-portrait ' + (coverIds[cover] || 'sky'), icon(symbols[symbol] || 'moon', 32));
+  const art = faceArt(symbol);
+  return span(
+    'st-portrait ' + coverIds[tint(cover)] + (art ? ' st-illustrated' : ''),
+    art || icon(symbols[symbol] || 'moon', 32),
+  );
+}
+export function profileClass(cover) {
+  return 'st-profile-look ' + coverIds[tint(cover)] + (layouts.read(cover) ? ' st-decorated' : '');
+}
+export function profilePicture(p) {
+  return [cottage(p.cover), portrait(p.symbol, p.cover)].filter(Boolean);
 }
 export function orb(p, scale = '') {
   const art = span(

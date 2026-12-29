@@ -7,7 +7,7 @@ const fields = {
   alias: '星友暱稱',
   intro: '簽名',
   symbol: '頭像',
-  cover: '主題',
+  cover: '主題色與小屋',
   goal: '交流目的',
   method: '聊天方式',
   style: '互動風格',

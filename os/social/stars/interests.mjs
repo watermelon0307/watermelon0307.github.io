@@ -1,4 +1,6 @@
 import { shelves, workInfo, norm } from './directory.mjs';
+import { customize } from './workshop.mjs';
+import { tint, recolor, rooms } from './outfit.mjs';
 import { reconcile } from './reconcile.mjs';
 import { workPicker } from './work-picker.mjs';
 import { el, div, span, small, button, primary, input, icon, action, toast } from '../ui.mjs';
@@ -31,7 +33,8 @@ import {
   selected,
   drop,
   check,
-  portrait,
+  profileClass,
+  profilePicture,
   opt,
   area,
   simpleTags,
@@ -482,38 +485,35 @@ export function editProfile(ctx, options, pending) {
   const look = div('st-profile-look'),
     symbolsBar = div('st-avatars'),
     covers = bar();
+  const namePreview = el('h2'),
+    bioPreview = note('');
+  function previewText() {
+    namePreview.textContent = label.value.trim() || '匿名旅人';
+    bioPreview.textContent = bio.value.trim() || '寫一段小小的自我介紹';
+  }
+  function apply(key, value) {
+    p[key] = value;
+    change();
+    show();
+  }
+  const edit = (key) => customize(ctx, key, p, (value) => apply(key, value));
+  const clearRoom = quiet('移除小屋封面', () => apply('cover', tint(p.cover)), 'x');
   const show = () => {
-    look.replaceChildren(
-      portrait(p.symbol, p.cover),
-      el('h2', '', label.value.trim() || '匿名旅人'),
-      note(bio.value.trim() || '寫一段小小的自我介紹'),
-    );
-    look.className = 'st-profile-look ' + coverIds[p.cover];
+    clearRoom.hidden = !rooms.read(p.cover);
+    look.replaceChildren(...profilePicture(p), namePreview, bioPreview);
+    look.className = profileClass(p.cover);
     symbolsBar.replaceChildren(
       ...symbols.map((g, i) =>
-        selected(
-          '頭像 ' + (i + 1),
-          p.symbol === i,
-          () => {
-            p.symbol = i;
-            change();
-            show();
-          },
-          icon(g, 23),
-        ),
+        selected('頭像 ' + (i + 1), p.symbol === i, () => apply('symbol', i), icon(g, 23)),
       ),
     );
     covers.replaceChildren(
       ...coverIds.map((name, i) => {
         const b = selected(
           '主題 ' + (i + 1),
-          p.cover === i,
-          () => {
-            p.cover = i;
-            change();
-            show();
-          },
-          p.cover === i ? icon('check', 15) : '',
+          tint(p.cover) === i,
+          () => apply('cover', recolor(p.cover, i)),
+          tint(p.cover) === i ? icon('check', 15) : '',
         );
         b.className = 'st-cover ' + name;
         return b;
@@ -525,8 +525,9 @@ export function editProfile(ctx, options, pending) {
   }
   label.oninput = bio.oninput = () => {
     change();
-    show();
+    previewText();
   };
+  previewText();
   lang.oninput = mbti.oninput = change;
   show();
   const pref = (key, values, text) =>
@@ -544,10 +545,18 @@ export function editProfile(ctx, options, pending) {
       'st-content',
       look,
       card(
-        el('h3', '', '選一個虛擬頭像'),
+        el('h3', '', '形象與小屋'),
+        div(
+          'st-studio-links',
+          soft('捏製頭像', () => edit('symbol'), 'palette'),
+          soft('佈置小屋', () => edit('cover'), 'sparkles'),
+        ),
+        clearRoom,
+        small('也可以用以下圖示取代頭像'),
         symbolsBar,
+        small('主題色'),
         covers,
-        note('不需要真人照片。頭像和簡介只用在 ANGEL.NET。'),
+        note('不用上傳照片。匿名配對和語音房仍使用臨時身分。'),
       ),
       card(
         field('星友暱稱', label),
@@ -575,7 +584,9 @@ export function editProfile(ctx, options, pending) {
             change();
           }),
         !gate && note('未完成同齡群組核驗時，檔案只對自己可見。'),
-        note('公開卡會顯示暱稱、簽名、語言、交流偏好及你指定的標籤。關閉展示會清除雙向的關注紀錄。'),
+        note(
+          '開放的星友卡會顯示頭像、小屋、暱稱、簽名、語言、交流偏好及你指定的標籤。關閉展示會清除雙向的關注紀錄。',
+        ),
         simpleTags(p.tags.filter((t) => t.show).map((t) => t.id)),
       ),
       div(

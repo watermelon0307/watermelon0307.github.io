@@ -7,6 +7,8 @@
 - 在「好友中心 → 探索 → ANGEL.NET」或 AI 角色社群的「星球」開啟。畫面沿用餘溫的字體、色彩、材質與導覽。首頁提供宇宙通話、興趣星球、星之來信、遊戲派對、匿名聊天、語音房間、深夜電台與 AI 星友。
 - 選「我的 → 你的興趣」或首頁標籤按鈕。每人最多 30 項，支援多選、搜尋、作品別名、自訂與複製。點已選標籤即可調整 0 到 5 星、目前狀態、星友卡展示和配對用途。按「儲存興趣」同步。兩台裝置同時修改時，伺服器會拒絕過期寫入。你可以回到原稿、捨棄修改或將未衝突的欄位合併到草稿。合併不會自動開啟展示、配對或邀請。合併後要再次確認並儲存。
 - 「我的 → 編輯靈魂檔案」可使用獨立暱稱、虛擬圖示、主題、簡介、語言與聊天偏好。展示星友卡及接受邀請是獨立選項。關注是單向的，不會使雙方成為餘溫好友。
+- 「我的 → 編輯靈魂檔案 → 捏製頭像」可組合髮型、髮色、膚色、眼睛、表情、服裝與配飾，共 28,800 種 2D 頭像。「佈置小屋」可挑選色調、窗景、收藏、家具和夥伴，共 1,536 種 2D 封面。可以隨機搭配、復原或直接關閉。按「套用」後仍須按「儲存檔案」才會同步。改主題色會保留家具，也可移除小屋或改用原本的圖示。
+- 星友卡只儲存兩個外觀編號。繪圖素材隨站點提供，不接受自訂網址或影像上傳。僅在開放展示後同組的適齡成員才可經由星友卡查看，匿名配對、匿名貼文和語音席位不沿用這個造型。小屋為個人頁面裝飾，尚未提供可進入的多人空間或 Live2D 同步。
 - 「探索 → 興趣話題」可從一項興趣前往星球、找同好、讀動態、看活動、找語音房或發起討論。發布預設不帶話題，從話題頁進入時會預選並顯示公開提示，可移除。附在公開內容上的話題與星友卡獨立，日後變更個人設定不會移除已發布的話題。
 - 「AI 話題助手」產生可修改的本機提問草稿。使用者自行複製、挑選 AI 角色與送出。這個入口沒有把私人對話、星友卡或興趣清單傳給模型。從「AI 星友」可前往餘溫既有的角色社群、對話、舞台和遊戲創作工具。
 
@@ -72,6 +74,7 @@
 | [20270320](../supabase/migrations/20270320_warmth_stages.sql) | 語音房、上麥權限、在場憑據與 `warmth_link_stage` |
 | [20270321](../supabase/migrations/20270321_warmth_works.sql) | 匯入 71,000 筆標準名稱與 QID |
 | [20270322](../supabase/migrations/20270322_warmth_meeting_signals.sql) | 授權範圍內的等候提示，以既有私人通知喚醒消息頁 |
+| [20270323](../supabase/migrations/20270323_warmth_star_portraits.sql) | 擴充星友卡外觀編號，保留舊圖示與主題色 |
 
 私有表位於 `warmth_stars`、`warmth_echo`，有 RLS 保護。公開函式只允許已登入角色。匿名分區須經獨立審查，不能使用自填生日、星友卡或任意裝置旗標核發群組許可。營運方須處理核驗、星球審核、違規通報與申訴，並定期複核過期的審核資料。部署不會把申請自動轉成許可。必要時可分別撤回公開函式的執行權，保留原始資料。停止新會話時應同時考慮未更新的已安裝用戶端。
 
@@ -82,13 +85,13 @@
 ```sh
 node tools/stars-test/seed.mjs
 node tools/stars-test/index-seed.mjs
-for test in profile planet boundaries directory topic orbit stage reconcile
+for test in profile planet boundaries directory topic orbit stage reconcile appearance
 do
   node "tools/stars-test/$test.test.mjs" || exit 1
 done
 node tools/stars-test/performance.mjs
 node tools/echo-test/transactional.mjs --stars
-for test in guest offline themes route people conflicts stage
+for test in guest offline themes route people conflicts stage appearance
 do
   node "tools/stars-test/$test.e2e.mjs" || exit 1
 done

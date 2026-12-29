@@ -1,10 +1,13 @@
 import { emptyProfile, presetTags, selection } from './catalog.mjs';
+import { faces, rooms, faceDefault, roomDefault } from './outfit.mjs';
 import { risky } from '../echo.mjs';
 
 const rev = 1;
 const exampleProfile = () => ({
   ...emptyProfile(),
   alias: '失眠的月亮',
+  symbol: faces.write(faceDefault),
+  cover: rooms.write(roomDefault),
   intro: '喜歡音樂、動畫和有趣的故事。',
   lang: '日語',
   mbti: 'INFP',

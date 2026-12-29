@@ -1,6 +1,6 @@
 import { el, div, span, small, icon, button, primary, row, action, toast } from '../ui.mjs';
 import { topicLabel } from './topics.mjs';
-import { coverIds, goals, methods, styles, planets, titleOf } from './catalog.mjs';
+import { goals, methods, styles, planets, titleOf } from './catalog.mjs';
 import {
   field,
   note,
@@ -13,6 +13,8 @@ import {
   selected,
   drop,
   portrait,
+  profilePicture,
+  profileClass,
   simpleTags,
   empty,
   secured,
@@ -173,8 +175,8 @@ export async function otherCard(ctx, id) {
       div(
         'st-content',
         div(
-          'st-profile-look ' + coverIds[p.cover],
-          portrait(p.symbol, p.cover),
+          profileClass(p.cover),
+          profilePicture(p),
           el('h2', '', p.alias),
           small([p.mbti, p.lang, styles[p.style], methods[p.method]].filter(Boolean).join(' · ')),
           note(p.intro || goals[p.goal]),
@@ -270,7 +272,7 @@ export async function letters(ctx) {
         action('flag', '檢舉與封鎖', () => profileActions(ctx, 'meeting', m.id, refresh)),
       ),
       m.accepted && m.waiting ? stamp('bell', decision) : el('b', '', decision),
-      small((m.accepted?'聯絡期限至 ':'邀請有效至 ') + fmtDate(m.expires)),
+      small((m.accepted ? '聯絡期限至 ' : '邀請有效至 ') + fmtDate(m.expires)),
       m.accepted
         ? note(
             m.waiting

@@ -35,6 +35,10 @@ try {
         (await caches.match('/os/social/stars/topics.mjs')) &&
         (await caches.match('/os/social/stars/duet.mjs')) &&
         (await caches.match('/os/social/stars/reconcile.mjs')) &&
+        (await caches.match('/os/social/stars/outfit.mjs')) &&
+        (await caches.match('/os/social/stars/portrait.mjs')) &&
+        (await caches.match('/os/social/stars/cottage.mjs')) &&
+        (await caches.match('/os/social/stars/workshop.mjs')) &&
         (await caches.match('/os/social/stars/universe.css'))
       )
         return true;
@@ -54,7 +58,7 @@ try {
     };
   });
   assert.equal(storage.sensitive, false);
-  assert.ok(storage.count >= 22);
+  assert.ok(storage.count >= 26);
   console.log(
     'PASS ' +
       storage.count +

@@ -1,5 +1,5 @@
 import { el, div, span, small, img, icon, input, action, button, primary, row, toast } from '../ui.mjs';
-import { planets, category, suggestions, preferred, goals, methods, styles, coverIds } from './catalog.mjs';
+import { planets, category, suggestions, preferred, goals, methods, styles } from './catalog.mjs';
 import { client } from './service.mjs';
 import {
   note,
@@ -13,6 +13,8 @@ import {
   tag,
   stamp,
   portrait,
+  profilePicture,
+  profileClass,
   orb,
   worldOf,
   empty,
@@ -289,8 +291,8 @@ function me(ctx) {
     div(
       'st-content',
       div(
-        'st-profile-look ' + coverIds[p.cover],
-        portrait(p.symbol, p.cover),
+        profileClass(p.cover),
+        profilePicture(p),
         el('h2', '', p.alias || '匿名旅人'),
         small(
           [p.mbti, p.lang, styles[p.style], goals[p.goal], methods[p.method]].filter(Boolean).join(' · '),

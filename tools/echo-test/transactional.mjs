@@ -197,14 +197,19 @@ async function work(width) {
     requireThat((await call(0, 'status')).eligible, 'unapproved fixture');
     if (angel) {
       for (const i of [0, 1]) {
+        // The two isolated peers cover the legacy and illustrated upper bounds.
+        const look = i ? { symbol: 28811, cover: 1541 } : { symbol: 11, cover: 5 };
         const profile = await call(
           i,
           'save',
-          { p_data: JSON.stringify({ version: 0, tags: [{ id: tag, show: true, match: true }] }) },
+          { p_data: JSON.stringify({ version: 0, ...look, tags: [{ id: tag, show: true, match: true }] }) },
           'stars',
         );
         requireThat(
-          profile.profile?.tags[0]?.id === tag && !profile.profile.discoverable,
+          profile.profile?.tags[0]?.id === tag &&
+            !profile.profile.discoverable &&
+            profile.profile.symbol === look.symbol &&
+            profile.profile.cover === look.cover,
           'interests failed',
         );
       }
@@ -223,6 +228,10 @@ async function work(width) {
     const room = { p_room: first.room };
     if (angel) {
       requireThat(first.common?.[0] === tag && second.common?.[0] === tag, 'interest overlap failed');
+      requireThat(
+        [first, second].every((s) => !s.card && !('symbol' in s) && !('cover' in s)),
+        'private appearance unexpectedly shared',
+      );
       const optIn = await call(0, 'share_card', room);
       requireThat(optIn.shared && !optIn.card, 'premature disclosure');
       const mutual = await call(1, 'share_card', room);
@@ -405,7 +414,7 @@ try {
       operations +
       ' RPCs · 7 isolated pairs · ' +
       (angel
-        ? '14 encrypted messages · opt-in match and cards, topic posts, seven stages'
+        ? '14 encrypted messages · private appearance, opt-in match and cards, topic posts, seven stages'
         : '42 encrypted messages') +
       ' · no persistent test users or room data',
   );

@@ -47,3 +47,19 @@ assert.equal(proposal.version, 6);
 console.log(
   'PASS three-way profile reconciliation · respects changed audience, hidden and deleted tags, 30 limit, immutable snapshots, opt-outs',
 );
+
+// Visual edits made while a card was private need explicit re-selection if
+// another device has since changed the audience or the same appearance field.
+const customized = modify(original, { cover: 1541, symbol: 28811 });
+const changedAudience = reconcile(original, customized, live);
+assert.equal(changedAudience.result.cover, live.cover);
+assert.equal(changedAudience.result.symbol, live.symbol);
+assert.deepEqual(changedAudience.review, ['頭像', '主題色與小屋']);
+const changedRoom = reconcile(original, customized, modify(original, { cover: 933, version: 1 }));
+assert.equal(changedRoom.result.cover, 933);
+assert.equal(changedRoom.result.symbol, 28811);
+assert.deepEqual(changedRoom.review, ['主題色與小屋']);
+assert.deepEqual(changedRoom.kept, ['頭像']);
+console.log(
+  'PASS avatar and room drafts do not silently follow expanded profile visibility or replace another room',
+);
