@@ -66,3 +66,21 @@ test('口述金額與計畫、數量分開',()=>{
   assert.equal(entryIntent('早餐80＋午餐120＝200'),'entry');
   assert.equal(entryIntent('午餐八十，飲料二十，總共一百'),'entry');
 });
+
+test('品名、型號與數量不充當原句明細，無價格時不攔截成記帳',()=>{
+  for(const label of ['A4 紙','2B鉛筆','3D 模型 2 個','3D生成費 2 次','1 支牙刷','1L 牛奶','B12','2 雙襪子','USB3.0 集線器','花盆 12 cm','iPhone 16 Pro']){
+    assert.equal(splitTotal(label+'，合計 180 元'),null,label);
+    assert.equal(entryIntent('買了'+label),'',label);
+  }
+  for(const label of ['便利貼 35 元','筆記本 JP￥600','筆記本 CN¥120','筆記工具 US$ 15','便利貼 ４０元'])assert.equal(notAnEntry(label),false,label);
+  assert.equal(notAnEntry('筆記本一百二十元'),false);
+  for(const cmd of ['新增筆記本 35 元','新增便利貼 80 元','便利貼：明天帶 60 元','筆記本 120 元要買嗎？','明天記得買 A4 紙 90 元'])
+    assert.equal(notAnEntry(cmd),true,cmd);
+});
+
+test('合計使用 CN¥ 或 JP¥ 時與原句交易分開，覆蓋帳本的預設幣別',()=>{
+  for(const [sign,currency,book] of [['CN¥','CNY','TWD'],['cn￥','CNY','JPY'],['JP¥','JPY','CNY'],['jp￥','JPY','USD']]){
+    const text='A4紙 60元，牙刷 40元';
+    assert.deepEqual(splitTotal(text+'，總共 '+sign+'100',book),{text,totals:[{amount:100,currency}]});
+  }
+});

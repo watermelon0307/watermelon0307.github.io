@@ -229,7 +229,7 @@ export function Batch({ rows, o, close }) {
       </div></li>`;})}</ul>`}/>
     <div ref=${end}><${Btn} size="s" kind="plain" icon="plus" onClick=${add}>再加一列</${Btn}></div>
     ${unfinished.length>0&&html`<p role="status" class="cz-dim">還有 ${unfinished.length} 筆未填完。請補上有效金額或取消勾選。</p>`}
-    ${missing>0&&html`<p class="le-warn" role="status">有 ${missing} 筆缺少匯率，會保留原幣金額，暫不計入合計。</p>`}
+    ${missing>0&&html`<p class="le-warn" role="status">有 ${missing} 筆缺少匯率，保留原幣，暫不計入 ${L.base()} 總額。</p>`}
     ${future.length>0&&html`<div class="le-hold le-import-next">
       <small role="status">這批有 ${future.length} 筆未到期。可以先保留整批，或取消勾選未到期的項目。</small>
       <${Btn} size="s" kind="plain" onClick=${()=>set(old=>old.map(r=>needsTime(r,T)?{...r,choice:false}:r))}>略過未來的交易</${Btn}>

@@ -14,7 +14,7 @@ export const rounded=(n,cur)=>{
   const scale=10**digits(cur);
   return Math.sign(n)*Math.round((Math.abs(n)+Number.EPSILON)*scale)/scale;
 };
-const alias={RMB:'CNY',CNH:'CNY','人民幣':'CNY','人民币':'CNY','新台幣':'TWD','新臺幣':'TWD','台幣':'TWD','NT$':'TWD',NTD:'TWD','美元':'USD','美金':'USD','US$':'USD','日圓':'JPY','日元':'JPY','港幣':'HKD','HK$':'HKD','韓元':'KRW','歐元':'EUR','€':'EUR','£':'GBP','₩':'KRW'};
+const alias={RMB:'CNY','CN¥':'CNY','JP¥':'JPY',CNH:'CNY','人民幣':'CNY','人民币':'CNY','新台幣':'TWD','新臺幣':'TWD','台幣':'TWD','NT$':'TWD',NTD:'TWD','美元':'USD','美金':'USD','US$':'USD','日圓':'JPY','日元':'JPY','港幣':'HKD','HK$':'HKD','韓元':'KRW','歐元':'EUR','€':'EUR','£':'GBP','₩':'KRW'};
 export const resolveCurrency=s=>{
   const key=String(s||'').trim().normalize('NFKC').toUpperCase();
   return currencyIndex.has(key)?key:Object.hasOwn(alias,key)?alias[key]:null;

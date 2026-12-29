@@ -43,6 +43,14 @@ await withBrowser(async({open,url})=>{
     await check(s,amounts);
     await back(s);
   }
+  const products='3D生成 120元、A4紙 45元、牙刷 65元，共230元';
+  await check(products,[120,45,65]);
+  assert.deepEqual(await batch.locator('li input[aria-label$=名稱]').evaluateAll(es=>es.map(e=>e.value)),['3D生成','A4紙','牙刷']);
+  assert.deepEqual(await batch.locator('.le-bat-c').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label'))),
+    ['分類：專案開發','分類：學習','分類：日用']);
+  assert.match(await batch.locator('.le-stated [role=status]').innerText(),/230.*3 筆相符/s);
+  await back(products);
+
   const sample='午餐120、車費45、茶65，共240';
   await check(sample,[120,45,65]);
   assert.deepEqual(await batch.locator('.le-bat-c').evaluateAll(es=>es.map(e=>e.getAttribute('aria-label'))),

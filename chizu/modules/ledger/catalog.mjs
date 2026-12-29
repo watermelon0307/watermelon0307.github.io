@@ -121,15 +121,19 @@ export const catalogueFor=id=>index.get(id)||[];
 // 口語簡稱只補給仍啟用的分類。單字與容易誤判的名稱要整筆相符，避免把「茶几」分成飲料。
 const aliases = new Map([
   ['food', '餐費 早飯 午飯 晚飯 外賣 飲食 茶葉蛋 包子'],
-  ['drink', '飲品 茶錢 冰茶 熱茶'],
+  ['drink', '飲品 茶錢 冰茶 熱茶 豆花'],
   ['move', '車費 車錢 地鐵 公交 巴士 打車 的士'],
-  ['daily', '生活用品 日常用品 家庭用品'],
+  ['study', 'A4紙 影印紙 複印紙'],
+  ['shop', '手機殼 保護貼'],
+  ['daily', '生活用品 日常用品 家庭用品 棉花棒 清潔刷 電動牙刷'],
+  ['beauty', '眼影刷 刷具'],
   ['pet', '寵物飲食 寵物用品 寵物玩具 寵物照護']
 ]);
 const shortNames = new Map([
   ['food', '飯'], ['drink', '茶 tea coffee'],
   ['move', 'train taxi bus metro railway'], ['study', '書'], ['digital', 'OpenAI ChatGPT iCloud iCloud+']
 ]);
+const itemKey = text => fold(text).trim().replace(/\b([ab]\d|[23]d)\s+(?=[\u3400-\u9fff])/g,'$1');
 const letter = code => code >= 97 && code <= 122;
 // AI 與 API 不該命中 Taipei、train 和 capital。中文旁的「AI服務」「API費用」仍可用。
 const boundary = (s, i, word) =>
@@ -157,7 +161,7 @@ export function categoryRules(list) {
   }
   // 只看輸入中出現過的首字。長詞優先，同長時保留帳本的分類排序。
   return text => {
-    const t = fold(text).trim();
+    const t = itemKey(text);
     if (!t) return null;
     if (byName.has(t)) return byName.get(t);
     // 數量可在品名前後，只用來辨識簡稱，不改使用者輸入的品名。
@@ -182,7 +186,7 @@ export function categoryRules(list) {
 }
 
 export function suggestPath(id,text) {
-  const t=fold(text).trim();
+  const t=itemKey(text);
   if (!t) return null;
   const contains = label => {
     const word=fold(label);

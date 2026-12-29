@@ -1,10 +1,11 @@
 // 口述「總共」是核對用的數字。只取獨立的合計，保留「兩杯咖啡一共 80 元」這類品名。
+import {itemNumber} from './entry-number.mjs';
 import { amounts, cnAmount } from '../../text/numbers.mjs';
 import { digits, resolveCurrency } from './currencies.mjs';
 
 const marker=/(?:共|[總总](?:金[額额]|[開开][銷销]|支出|收入|花[費费]|消[費费])|[總总合小][計计]|\b(?:grand )?total\b|총액|합계)/i;
 const label=/(?:(?:以上|上述|這|这)?\s{0,3}([零〇一二兩两三四五六七八九十百\d]{1,6})\s*[筆笔項项]\s*)?(?:[總总]共|[總总](?:金[額额]|[開开][銷销]|支出|收入|花[費费]|消[費费])|[總总合小][計计]|一共|共[計计]?|\b(?:grand )?total\b|총액|합계)\s*(?:花費|花费|花|支出|收入|消費|消费|付款)?\s*(?:了|是|為|为|is)?\s*[:=]?\s*([^\n]{1,44})$/i;
-const numeric=/^(?:(nt\$|us\$|hk\$|[a-z]{3}|[$¥€£₩]|新[台臺]幣|人民[幣币]|美[金元]|日幣)\s*)?(\d{1,12}(?:\.\d{1,3})?|[零〇一二兩两三四五六七八九十百千萬万億亿]{1,24})\s*(塊錢|块钱|[塊块元圓圆円]|[台臺]幣|人民[幣币]|美[金元]|日[圓圆元幣币]|港[幣币元]|[歐欧]元|[韓韩][元幣币]|[a-z]{3}|원)?$/i;
+const numeric=/^(?:(nt\$|us\$|hk\$|cn¥|jp¥|[a-z]{3}|[$¥€£₩]|新[台臺]幣|人民[幣币]|美[金元]|日幣)\s*)?(\d{1,12}(?:\.\d{1,3})?|[零〇一二兩两三四五六七八九十百千萬万億亿]{1,24})\s*(塊錢|块钱|[塊块元圓圆円]|[台臺]幣|人民[幣币]|美[金元]|日[圓圆元幣币]|港[幣币元]|[歐欧]元|[韓韩][元幣币]|[a-z]{3}|원)?$/i;
 const detailEnd=/(?:\d|[零〇一二兩两三四五六七八九十百千萬万])\s*(?:元|塊錢?|块钱?|圓|圆|円|美元|美金|日圓|日幣|港元|원)?$/;
 function endsWithPrice(head){
   if(!head||detailEnd.test(head))return true;
@@ -57,6 +58,12 @@ export function standaloneTotal(text,base){
 }
 const detailPrice=/(?:\d{1,12}(?:\.\d{1,3})?(?![\d.])|[十百千萬万][零〇一二兩两三四五六七八九]{0,10}(?![零〇一二兩两三四五六七八九十百千萬万]))(?!\s*(?:杯|瓶|碗|盒|件|份|張|本|包|袋|顆|筆|笔|項|项|天|日|年|月|號|分鐘|小時))|[一二兩两三四五六七八九]\s*[元塊块圓圆]/;
 
+// 「A4 紙，共 60 元」只有一筆。不要用型號或數量去對合計。
+function hasDetailPrice(s){
+  const label=s.replace(/\d+(?:\.\d+)?/g,(token,i)=>itemNumber(s,i,i+token.length)?'□':token);
+  return detailPrice.test(label);
+}
+
 // 拆出的是數字、幣別和筆數。核對資訊不寫進任何一筆交易。
 export function splitTotal(text,base='TWD'){
   if(!marker.test(text)&&!/[=＝]/.test(text))return null;
@@ -80,7 +87,7 @@ export function splitTotal(text,base='TWD'){
     totals.push(partTotal.stated);
   }
   // 「午餐，總共 80」沒有可供核對的明細，仍是單筆。
-  if(!totals.length||!parts.some(s=>detailPrice.test(s)))return null;
+  if(!totals.length||!parts.some(hasDetailPrice))return null;
   if(totals.length===2&&totals.filter(t=>t.amount!=null).length===1&&totals.filter(t=>t.count!=null).length===1)
     return {text:parts.join('，'),totals:[{...totals[0],...totals[1]}]};
   return {text:parts.join('，'),totals};
