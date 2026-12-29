@@ -287,21 +287,29 @@
   const visitKey=vitalKey+'.visits';
   function consent() {
     try {
+      if (ownerLeft) return null;
       if (window.YWIdn?.isCurrent?.()===false) return null;
       const id=localStorage.getItem(vitalKey);
       return /^[0-9a-f]{32}$/.test(id) ? id : null;
     } catch { return null; }
   }
+  let ownerLeft=false, revision=0, stopped=false;
   const startupConsent=consent();
   let recorder, loadFailed=false;
+  document.addEventListener('yw:owner-leaving',()=>{
+    ownerLeft=true;
+    stopVitals();
+  },{once:true});
   function stopVitals() {
+    stopped=true;
+    revision++;
     recorder?.stop();
     recorder=undefined;
   }
   function vitals() {
     const id=consent();
-    if (!id || id!==startupConsent) {
-      stopVitals();
+    if (!id || id!==startupConsent || stopped) {
+      if (recorder) stopVitals();
       return {enabled:!!id,status:id?'next':'off'};
     }
     try {
@@ -310,7 +318,7 @@
   }
   async function setVitals(enabled) {
     try {
-      if (window.YWIdn?.isCurrent?.()===false) return false;
+      if (ownerLeft || window.YWIdn?.isCurrent?.()===false) return false;
       if (!enabled) {
         stopVitals();
         localStorage.removeItem(vitalKey);
@@ -319,8 +327,9 @@
       }
       // Cache the optional bundle before committing the preference. Refuse
       // partial recordings if the module has not been downloaded offline.
+      const request=++revision;
       const {nonce}=await import('./page-vitals.mjs');
-      if (window.YWIdn?.isCurrent?.()===false) return false;
+      if (ownerLeft || request!==revision || window.YWIdn?.isCurrent?.()===false) return false;
       if (consent()) return true;
       const id=nonce();
       localStorage.removeItem(visitKey);
@@ -330,13 +339,9 @@
   }
   if (startupConsent) {
     import('./page-vitals.mjs').then(({observeVisits})=>{
-      if (consent()===startupConsent)
+      if (!stopped && consent()===startupConsent)
         recorder=observeVisits(startupConsent,visitKey,consent,()=>samples.get('home')?.[0]);
     }).catch(()=>{ loadFailed=true; });
-    document.addEventListener('yw:owner-leaving',stopVitals,{once:true});
-    window.addEventListener('storage',e=>{
-      if ((!e.key || e.key.endsWith(vitalKey)) && consent()!==startupConsent) stopVitals();
-    });
     window.addEventListener('pageshow',()=>{if (consent()!==startupConsent) stopVitals();});
   }
 
@@ -453,6 +458,9 @@
   reduced.addEventListener?.('change',apply);
   navigator.connection?.addEventListener?.('change',apply);
   window.addEventListener('storage',e=>{
+    // Another tab can grant, then revoke, while this one downloads the bundle.
+    if (!e.key || e.key.endsWith(vitalKey) && (e.newValue==null || startupConsent && consent()!==startupConsent))
+      stopVitals();
     if (!e.key || e.key.endsWith(key) || e.key.endsWith('warmth.lowpower')) { config=read(); apply(); }
   });
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stop(); });

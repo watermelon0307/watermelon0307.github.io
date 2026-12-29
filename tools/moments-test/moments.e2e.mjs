@@ -281,9 +281,34 @@ async function checkLegacyMirrors(page) {
   if (await onboarding.isVisible()) await onboarding.click();
   const post = page.locator('article.an-post').filter({ hasText: '開著的搜尋畫面驗證' });
   await post.waitFor();
-  await current.evaluate(id => WOS.instance().changeVisibility(id), id);
-  await post.waitFor({ state: 'detached', timeout: 10000 });
-  ok(await page.getByText('找不到相關貼文。', { exact: true }).isVisible(), '已開啟的 ANGEL.NET 搜尋頁會立即收起剛改為部分可見的原文');
+  // Withdrawal invalidates the displayed result immediately. Hold the real
+  // lookup so the loading state cannot be mistaken for the final empty state.
+  await page.evaluate(() => {
+    const local = window.fetch;
+    let release;
+    const wait = new Promise(resolve => { release = resolve; });
+    window.momentLookup = { ready: false, release() { window.fetch = local; release(); } };
+    window.fetch = async (input, init) => {
+      const url = new URL(input.url || input, location.href);
+      const response = await local(input, init);
+      if (url.pathname === '/api/angel/search' && url.searchParams.get('q') === '開著的搜尋畫面驗證') {
+        window.momentLookup.ready = true;
+        await wait;
+      }
+      return response;
+    };
+  });
+  try {
+    await current.evaluate(id => WOS.instance().changeVisibility(id), id);
+    await post.waitFor({ state: 'detached', timeout: 10000 });
+    await page.waitForFunction(() => window.momentLookup.ready);
+    await page.getByText('搜尋中…', { exact: true }).waitFor();
+    ok(await post.count() === 0, '搜尋更新期間已收起剛改為部分可見的原文');
+  } finally {
+    await page.evaluate(() => { window.momentLookup.release(); delete window.momentLookup; });
+  }
+  await page.getByText('找不到相關貼文。', { exact: true }).waitFor({ timeout: 10000 });
+  ok(await post.count() === 0, '已開啟的 ANGEL.NET 搜尋頁更新完成後也不再顯示原文');
 }
 
 async function checkFeedRetention(page) {

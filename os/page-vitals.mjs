@@ -48,11 +48,27 @@ export function observeVisits(epoch,key,consent,home) {
   const version=document.querySelector('meta[name="yw-build"]')?.content?.match(/^\d{4}-\d{2}-\d{2}-(v\d{3,9})(?:-|$)/)?.[1];
   if (!version) throw Error('Missing build number');
   let active=true, current={id:nonce(),version}, restored=false, failed=false;
-  const listeners=[], observers=[];
+  // INP installs a one-shot visibility handler per batch of interactions.
+  // Release its closures on either idle cleanup or native dispatch. Leaving
+  // them in the opt-out registry retains input entries until the next load.
+  const listeners=new Set(), observers=[];
+  const capture=options=>options===true || !!options?.capture;
   function listen(type,callback,options) {
     if (!active) return;
-    window.addEventListener(type,callback,options);
-    listeners.push([type,callback,options]);
+    const entry={type,callback,capture:capture(options)};
+    entry.handler=options?.once ? function(event) {
+      listeners.delete(entry);
+      if (active) callback.call(this,event);
+    } : callback;
+    window.addEventListener(type,entry.handler,options);
+    listeners.add(entry);
+  }
+  function unlisten(type,callback,options) {
+    for (const entry of listeners) {
+      if (entry.type!==type || entry.callback!==callback || entry.capture!==capture(options)) continue;
+      window.removeEventListener(type,entry.handler,entry.capture);
+      listeners.delete(entry);
+    }
   }
   // Scope the library to this opt-in. No window/observer prototype patches.
   function ScopedObserver(callback) {
@@ -66,8 +82,9 @@ export function observeVisits(epoch,key,consent,home) {
     if (!active) return;
     active=false;
     for (const observer of observers) observer.disconnect();
-    for (const args of listeners) window.removeEventListener(...args);
-    listeners.length=observers.length=0;
+    for (const entry of listeners) window.removeEventListener(entry.type,entry.handler,entry.capture);
+    listeners.clear();
+    observers.length=0;
     current=null;
   }
   function allowed() {
@@ -112,7 +129,7 @@ export function observeVisits(epoch,key,consent,home) {
         current={id:nonce(),version};
       }
     },true);
-    const {onLCP,onCLS,onINP}=createVitals(ScopedObserver,listen,window.removeEventListener.bind(window));
+    const {onLCP,onCLS,onINP}=createVitals(ScopedObserver,listen,unlisten);
     for (const observe of [onLCP,onINP,onCLS]) observe(onMetric,{reportAllChanges:true});
     listen('visibilitychange',()=>{ if (document.hidden) schedule(); },true);
     listen('pagehide',flush);
