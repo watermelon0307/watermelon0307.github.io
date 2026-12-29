@@ -4,18 +4,18 @@
 
 ## 範圍
 
-掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1505 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 163 份 HTML、142 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1523 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 163 份 HTML、142 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 675 | 257 |
+| warmth.* 鍵名或前綴 | 676 | 258 |
 | API 路徑或前綴 | 375 | 319 |
-| 建表語句中的表名 | 290 | 8 |
+| 建表語句中的表名 | 303 | 12 |
 | 常見介面函式名稱 | 11 | 11 |
 
 ## 路由、資料結構與狀態
 
-找到 74 種前端路徑、526 種 HTTP 方法與路徑組合、291 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
+找到 74 種前端路徑、526 種 HTTP 方法與路徑組合、305 種引擎與表名組合。JSON 索引另含直接讀寫、彈窗、手勢及設定入口的檔案與行號。路由參數名稱會正規化。重複建表須核對遷移版本與資料庫範圍。
 
 | 重複候選 | 名稱 | 宣告或寫入位置 |
 |---|---|---|
@@ -23,9 +23,12 @@
 | 建表 | `PostgreSQL receipts` | [supabase/migrations/20270118_warmth_table.sql#L70](../supabase/migrations/20270118_warmth_table.sql#L70)、[supabase/migrations/20270123_warmth_festival.sql#L59](../supabase/migrations/20270123_warmth_festival.sql#L59)、[supabase/migrations/20270124_warmth_studio.sql#L84](../supabase/migrations/20270124_warmth_studio.sql#L84)、[supabase/migrations/20270316_warmth_echo.sql#L74](../supabase/migrations/20270316_warmth_echo.sql#L74) |
 | 建表 | `PostgreSQL actions` | [supabase/migrations/20270120_warmth_air.sql#L57](../supabase/migrations/20270120_warmth_air.sql#L57)、[supabase/migrations/20270122_warmth_play.sql#L32](../supabase/migrations/20270122_warmth_play.sql#L32)、[supabase/migrations/20270127_warmth_casebook.sql#L53](../supabase/migrations/20270127_warmth_casebook.sql#L53) |
 | 建表 | `PostgreSQL seats` | [supabase/migrations/20270126_warmth_isles.sql#L67](../supabase/migrations/20270126_warmth_isles.sql#L67)、[supabase/migrations/20270127_warmth_casebook.sql#L38](../supabase/migrations/20270127_warmth_casebook.sql#L38)、[supabase/migrations/20270316_warmth_echo.sql#L48](../supabase/migrations/20270316_warmth_echo.sql#L48) |
+| 建表 | `PostgreSQL audience` | [supabase/migrations/20270120_warmth_air.sql#L29](../supabase/migrations/20270120_warmth_air.sql#L29)、[supabase/migrations/20270320_warmth_stages.sql#L22](../supabase/migrations/20270320_warmth_stages.sql#L22) |
 | 建表 | `PostgreSQL editions` | [supabase/migrations/20270121_warmth_table_market.sql#L8](../supabase/migrations/20270121_warmth_table_market.sql#L8)、[supabase/migrations/20270130_warmth_sdk_editions.sql#L15](../supabase/migrations/20270130_warmth_sdk_editions.sql#L15) |
 | 建表 | `PostgreSQL games` | [supabase/migrations/20270118_warmth_table.sql#L8](../supabase/migrations/20270118_warmth_table.sql#L8)、[supabase/migrations/20270122_warmth_play.sql#L9](../supabase/migrations/20270122_warmth_play.sql#L9) |
+| 建表 | `PostgreSQL marks` | [supabase/migrations/20270201_warmth_studio_takes.sql#L32](../supabase/migrations/20270201_warmth_studio_takes.sql#L32)、[supabase/migrations/20270318_warmth_planets.sql#L29](../supabase/migrations/20270318_warmth_planets.sql#L29) |
 | 建表 | `PostgreSQL passes` | [supabase/migrations/20270201_warmth_studio_takes.sql#L7](../supabase/migrations/20270201_warmth_studio_takes.sql#L7)、[supabase/migrations/20270202_warmth_coast.sql#L122](../supabase/migrations/20270202_warmth_coast.sql#L122) |
+| 建表 | `PostgreSQL responses` | [supabase/migrations/20270123_warmth_festival.sql#L52](../supabase/migrations/20270123_warmth_festival.sql#L52)、[supabase/migrations/20270318_warmth_planets.sql#L22](../supabase/migrations/20270318_warmth_planets.sql#L22) |
 | 儲存寫入 | `sessionStorage setItem warmth.charset.open` | [os/Mood.dc.html#L355](../os/Mood.dc.html#L355)、[os/char-plus.js#L121](../os/char-plus.js#L121)、[os/chat-menu.js#L218](../os/chat-menu.js#L218)、[os/hub-ui.js#L928](../os/hub-ui.js#L928)、[os/lifefile.js#L788](../os/lifefile.js#L788)、[os/me/friends.mjs#L153](../os/me/friends.mjs#L153)、[os/proactive.js#L503](../os/proactive.js#L503)、[os/recovery.js#L96](../os/recovery.js#L96)、[os/ta-phone.js#L1631](../os/ta-phone.js#L1631) |
 | 儲存寫入 | `sessionStorage setItem wos.openConv` | [os/adapt/music.js#L1089](../os/adapt/music.js#L1089)、[os/island.js#L743](../os/island.js#L743)、[os/me/friends.mjs#L147](../os/me/friends.mjs#L147)、[os/notify-center.js#L468](../os/notify-center.js#L468)、[yw-device-android.js#L118](../yw-device-android.js#L118)、[yw-device-ios.js#L81](../yw-device-ios.js#L81)、[yw-device-web.js#L479](../yw-device-web.js#L479)、[yw-tutorial.js#L293](../yw-tutorial.js#L293) |
 | 儲存寫入 | `sessionStorage setItem warmth.life.char` | [os/char-plus.js#L168](../os/char-plus.js#L168)、[os/chat-real.js#L147](../os/chat-real.js#L147)、[os/create.js#L2068](../os/create.js#L2068)、[os/hub-views.js#L703](../os/hub-views.js#L703)、[os/me/friends.mjs#L152](../os/me/friends.mjs#L152)、[os/memory-eyes.js#L385](../os/memory-eyes.js#L385)、[os/universe.js#L249](../os/universe.js#L249) |
@@ -92,7 +95,7 @@
 
 ## 共用設定
 
-偵測到 53 個含設定鍵、設定頁引用、共用服務或 data-wos 入口標記的檔案。
+偵測到 54 個含設定鍵、設定頁引用、共用服務或 data-wos 入口標記的檔案。
 
 - 設定頁、短信、網頁通知、來電與主動聯繫共用 [preferences.js](../os/preferences.js)。本機以 warmth.settings 的欄位為準，流暢優先仍由 warmth.lowpower 提供。私下聊天以後端 aiChats 的回應為準。
 - 舊短信偏好只補入缺少的欄位。來電及短信沿用同一套跨午夜時間判斷。網頁推播另保留裝置的預覽同意設定。
@@ -141,9 +144,11 @@
 | 資料表 | `receipts` | 4 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270123_warmth_festival.sql、supabase/migrations/20270124_warmth_studio.sql |
 | 資料表 | `actions` | 3 | supabase/migrations/20270120_warmth_air.sql、supabase/migrations/20270122_warmth_play.sql、supabase/migrations/20270127_warmth_casebook.sql |
 | 資料表 | `seats` | 3 | supabase/migrations/20270126_warmth_isles.sql、supabase/migrations/20270127_warmth_casebook.sql、supabase/migrations/20270316_warmth_echo.sql |
+| 資料表 | `audience` | 2 | supabase/migrations/20270120_warmth_air.sql、supabase/migrations/20270320_warmth_stages.sql |
 | 資料表 | `editions` | 2 | supabase/migrations/20270121_warmth_table_market.sql、supabase/migrations/20270130_warmth_sdk_editions.sql |
 | 資料表 | `games` | 2 | supabase/migrations/20270118_warmth_table.sql、supabase/migrations/20270122_warmth_play.sql |
 | 資料表 | `jobs` | 2 | index.app.js、supabase/functions/oc-studio/persistence.ts |
+| 資料表 | `marks` | 2 | supabase/migrations/20270201_warmth_studio_takes.sql、supabase/migrations/20270318_warmth_planets.sql |
 | 資料表 | `passes` | 2 | supabase/migrations/20270201_warmth_studio_takes.sql、supabase/migrations/20270202_warmth_coast.sql |
 | 同名介面函式 | `toast` | 98 | ncm_web/index.html、oc-studio/common.js、ops/ops.js |
 | 同名介面函式 | `sheet` | 44 | os/Read.html、os/album.js、os/alts.js |
@@ -167,16 +172,16 @@
 | [Academy](../os/Academy.html) | 8 | 6 | 86 | 12 | 1 | 3 | 0 | 1 | 0 |
 | [Account](../os/Account.dc.html) | 1 | 3 | 23 | 9 | 6 | 4 | 6 | 1 | 0 |
 | [Agent](../os/Agent.html) | 5 | 3 | 14 | 8 | 3 | 0 | 0 | 1 | 0 |
-| [Air](../os/Air.html) | 5 | 5 | 3 | 4 | 3 | 0 | 0 | 1 | 0 |
+| [Air](../os/Air.html) | 6 | 5 | 3 | 4 | 3 | 0 | 0 | 1 | 0 |
 | [Album](../os/Album.html) | 9 | 9 | 221 | 30 | 11 | 1 | 1 | 1 | 0 |
 | [Alts](../os/Alts.html) | 2 | 4 | 37 | 5 | 3 | 0 | 1 | 1 | 0 |
 | [Amethyst](../os/Amethyst.html) | 1 | 3 | 13 | 0 | 4 | 1 | 0 | 0 | 0 |
-| [Angel](../os/Angel.html) | 14 | 13 | 270 | 38 | 11 | 10 | 6 | 4 | 0 |
+| [Angel](../os/Angel.html) | 15 | 13 | 270 | 38 | 11 | 10 | 6 | 4 | 0 |
 | [Anima](../os/Anima.html) | 4 | 7 | 154 | 67 | 3 | 0 | 0 | 1 | 0 |
 | [AppLab](../os/AppLab.html) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [Arrival](../os/Arrival.dc.html) | 5 | 6 | 140 | 6 | 4 | 82 | 0 | 1 | 0 |
 | [Atlas](../os/Atlas.html) | 4 | 3 | 23 | 1 | 3 | 0 | 0 | 1 | 0 |
-| [Avatar](../os/Avatar.html) | 4 | 6 | 52 | 21 | 8 | 3 | 1 | 1 | 0 |
+| [Avatar](../os/Avatar.html) | 5 | 6 | 52 | 21 | 8 | 3 | 1 | 1 | 0 |
 | [Beta](../os/Beta.html) | 2 | 4 | 14 | 2 | 1 | 3 | 0 | 1 | 0 |
 | [Blocklist](../os/Blocklist.html) | 2 | 5 | 21 | 3 | 4 | 1 | 1 | 1 | 0 |
 | [Bluu](../os/Bluu.html) | 4 | 3 | 7 | 1 | 1 | 0 | 0 | 1 | 0 |
@@ -200,7 +205,7 @@
 | [Developer](../os/Developer.html) | 5 | 8 | 7 | 8 | 3 | 0 | 0 | 1 | 0 |
 | [Device](../os/Device.html) | 9 | 3 | 39 | 8 | 3 | 9 | 1 | 1 | 0 |
 | [Diary](../os/Diary.dc.html) | 8 | 8 | 158 | 17 | 23 | 66 | 1 | 1 | 0 |
-| [DrawParty](../os/DrawParty.html) | 3 | 24 | 194 | 30 | 14 | 9 | 0 | 1 | 0 |
+| [DrawParty](../os/DrawParty.html) | 4 | 24 | 194 | 30 | 14 | 9 | 0 | 1 | 0 |
 | [Dream](../os/Dream.html) | 5 | 5 | 116 | 11 | 5 | 0 | 2 | 1 | 0 |
 | [Eats](../os/Eats.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | [EternalNight](../os/EternalNight.html) | 1 | 9 | 68 | 6 | 6 | 10 | 0 | 1 | 0 |
@@ -213,8 +218,8 @@
 | [Forum](../os/Forum.dc.html) | 5 | 10 | 60 | 6 | 7 | 22 | 0 | 1 | 0 |
 | [Frames](../os/Frames.html) | 3 | 8 | 92 | 23 | 4 | 0 | 0 | 1 | 0 |
 | [Gallery](../os/Gallery.html) | 4 | 13 | 175 | 23 | 9 | 11 | 0 | 1 | 0 |
-| [GameCreator](../os/GameCreator.html) | 1 | 3 | 198 | 110 | 3 | 1 | 0 | 1 | 0 |
-| [Games](../os/Games.html) | 6 | 3 | 14 | 1 | 1 | 1 | 0 | 1 | 0 |
+| [GameCreator](../os/GameCreator.html) | 3 | 3 | 198 | 110 | 3 | 1 | 0 | 1 | 0 |
+| [Games](../os/Games.html) | 7 | 3 | 14 | 1 | 1 | 1 | 0 | 1 | 0 |
 | [Gashapon](../os/Gashapon.html) | 5 | 1 | 81 | 24 | 5 | 1 | 0 | 0 | 0 |
 | [Gifts](../os/Gifts.html) | 5 | 3 | 21 | 6 | 3 | 1 | 0 | 1 | 0 |
 | [GitHub](../os/GitHub.html) | 5 | 5 | 13 | 15 | 3 | 2 | 0 | 1 | 0 |
@@ -235,7 +240,7 @@
 | [Link](../os/Link.html) | 5 | 12 | 57 | 3 | 7 | 0 | 1 | 1 | 0 |
 | [LockScreen](../os/LockScreen.html) | 3 | 4 | 40 | 7 | 4 | 4 | 0 | 1 | 0 |
 | [MCP](../os/MCP.html) | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| [Main](../os/Main.dc.html) | 34 | 21 | 287 | 17 | 30 | 59 | 3 | 1 | 0 |
+| [Main](../os/Main.dc.html) | 36 | 21 | 287 | 17 | 30 | 59 | 3 | 1 | 0 |
 | [Manor](../os/Manor.html) | 3 | 3 | 10 | 1 | 1 | 0 | 0 | 1 | 0 |
 | [Market](../os/Market.html) | 17 | 19 | 127 | 31 | 5 | 4 | 1 | 1 | 0 |
 | [Me](../os/Me.dc.html) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -250,7 +255,7 @@
 | [MyApp](../os/MyApp.html) | 6 | 7 | 11 | 1 | 2 | 0 | 0 | 1 | 0 |
 | [Mystery](../os/Mystery.html) | 2 | 16 | 181 | 36 | 8 | 21 | 0 | 1 | 0 |
 | [NeonCity](../os/NeonCity.dc.html) | 9 | 17 | 174 | 9 | 7 | 128 | 0 | 1 | 0 |
-| [NeonEntry](../os/NeonEntry.html) | 2 | 39 | 162 | 21 | 22 | 9 | 0 | 0 | 0 |
+| [NeonEntry](../os/NeonEntry.html) | 3 | 39 | 162 | 21 | 22 | 9 | 0 | 0 | 0 |
 | [Nocturne](../os/Nocturne.html) | 4 | 5 | 30 | 4 | 3 | 0 | 0 | 2 | 0 |
 | [Notes](../os/Notes.dc.html) | 10 | 8 | 199 | 25 | 8 | 76 | 0 | 1 | 0 |
 | [OST](../os/OST.html) | 4 | 3 | 17 | 4 | 3 | 0 | 1 | 1 | 0 |
@@ -267,19 +272,19 @@
 | [Read](../os/Read.html) | 6 | 4 | 38 | 6 | 1 | 0 | 0 | 1 | 0 |
 | [RoundTable](../os/RoundTable.html) | 2 | 8 | 86 | 7 | 3 | 12 | 1 | 1 | 0 |
 | [Schedule](../os/Schedule.html) | 4 | 3 | 24 | 3 | 4 | 1 | 0 | 1 | 0 |
-| [Settings](../os/Settings.dc.html) | 21 | 22 | 118 | 16 | 21 | 24 | 4 | 1 | 0 |
+| [Settings](../os/Settings.dc.html) | 22 | 22 | 118 | 16 | 21 | 24 | 4 | 1 | 0 |
 | [Shadow](../os/Shadow.html) | 2 | 5 | 32 | 7 | 8 | 2 | 1 | 1 | 0 |
 | [Shortcuts](../os/Shortcuts.html) | 4 | 3 | 22 | 5 | 1 | 8 | 1 | 1 | 0 |
 | [Sing](../os/Sing.html) | 3 | 4 | 18 | 8 | 4 | 3 | 2 | 1 | 0 |
 | [SingLab](../os/SingLab.html) | 3 | 3 | 30 | 6 | 3 | 4 | 0 | 3 | 0 |
-| [Social](../os/Social.html) | 5 | 4 | 3 | 1 | 3 | 0 | 0 | 1 | 0 |
+| [Social](../os/Social.html) | 6 | 4 | 3 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [Space](../os/Space.html) | 3 | 4 | 17 | 1 | 1 | 0 | 0 | 1 | 0 |
-| [Stage](../os/Stage.html) | 7 | 7 | 4 | 2 | 16 | 0 | 1 | 1 | 0 |
+| [Stage](../os/Stage.html) | 8 | 7 | 4 | 2 | 16 | 0 | 1 | 1 | 0 |
 | [Store](../os/Store.html) | 19 | 12 | 89 | 5 | 3 | 8 | 2 | 1 | 0 |
 | [Studio](../os/Studio.dc.html) | 12 | 10 | 123 | 15 | 4 | 74 | 0 | 1 | 0 |
 | [StudioPro](../os/StudioPro.dc.html) | 0 | 9 | 192 | 30 | 2 | 100 | 0 | 1 | 0 |
 | [TaPhone](../os/TaPhone.html) | 4 | 3 | 76 | 5 | 1 | 20 | 2 | 1 | 0 |
-| [Table](../os/Table.html) | 5 | 7 | 3 | 1 | 3 | 0 | 0 | 1 | 0 |
+| [Table](../os/Table.html) | 7 | 7 | 3 | 1 | 3 | 0 | 0 | 1 | 0 |
 | [TimeLab](../os/TimeLab.html) | 7 | 12 | 264 | 49 | 20 | 1 | 1 | 1 | 0 |
 | [Travel](../os/Travel.html) | 3 | 4 | 25 | 2 | 2 | 1 | 0 | 1 | 0 |
 | [TrpgClub](../os/TrpgClub.html) | 6 | 7 | 125 | 22 | 7 | 5 | 0 | 1 | 0 |

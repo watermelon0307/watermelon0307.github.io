@@ -5,6 +5,10 @@
 
 從「我的 → 外觀與主題 → 動態效果」進入。可調整彈簧、速度與手勢，試用五個互動情境，並在裝置上量測幀間隔。[試用霧藍動效中心](https://watermelon0307.github.io/os/Motion.html)
 
+## [餘溫 × ANGEL.NET · 興趣星球](https://watermelon0307.github.io/?social=angel)
+
+從興趣標籤找到星球、動態、活動與同好。支援星之來信、適齡匿名配對及小型語音房。未登入可開啟[本機示範](https://watermelon0307.github.io/os/Social.html#angel)。真人交流需獨立核驗，請參閱[功能與隱私說明](docs/warmth-angel-social.md)。
+
 ## [WARMTH SOCIAL · 好友中心](https://watermelon0307.github.io/?social=friends)
 
 從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。

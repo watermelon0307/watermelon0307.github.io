@@ -1694,3 +1694,14 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
     gap: 8px;
   }
 }
+
+#social .echo-tools {
+ display:flex; gap:16px; align-items:start; flex-wrap:wrap;
+}
+#social .echo-tools details {flex:1 1 auto;min-width:0;}
+#social .echo-tools details[open] {flex-basis:100%}
+#social .echo-tools .echo-details[hidden],#social .echo small[hidden]{display:none}
+#social .echo-tools .echo-details summary {font-size:13px}
+#social .echo-games{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
+#social .echo-tools .soft {white-space:normal}
+#social .echo-identity b{display:block;margin-bottom:8px;user-select:text}

@@ -4464,8 +4464,9 @@
     // callback URLs or actions. Incoming calls take precedence.
     const entry = new URL(location.href);
     const bluu = entry.searchParams.get("bluu");
-    const social = entry.searchParams.get("social") === "friends";
-    const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? "Social.html" : "";
+    const socialMode = entry.searchParams.get("social");
+    const social = socialMode === "friends" || socialMode === "angel";
+    const destination = hasCall ? "" : (bluu === "travel" || bluu === "home") ? "Bluu.html#" + bluu : social ? (socialMode === "angel" ? "Social.html#angel" : "Social.html") : "";
     return { entry, social, destination };
   }
   function needsSession() {
@@ -4478,7 +4479,7 @@
     // in a window that should belong to an account.
     if (location.search && window.YowenID?.session) {
       const target = launchTarget(CALL_RE.test(location.hash)).destination;
-      if (target === "Social.html" || target === "Bluu.html#travel") return !!window.YowenID.session()?.id;
+      if (target === "Social.html" || target === "Social.html#angel" || target === "Bluu.html#travel") return !!window.YowenID.session()?.id;
     }
     return true;
   }
@@ -4545,6 +4546,7 @@
     const { entry, social, destination } = launchTarget(!!callHash);
     try {
       sessionStorage.removeItem("warmth.intro.social.until");
+      sessionStorage.removeItem("warmth.intro.social.mode");
       sessionStorage.removeItem("warmth.intro.bluu.plan");
     } catch { /* storage unavailable */ }
     if (destination) {

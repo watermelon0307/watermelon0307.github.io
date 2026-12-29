@@ -35,7 +35,7 @@ export function risky(value, anonymous) {
 
 // One panel, one login generation and one peer. Nothing in this module is
 // written to local/session storage or sent to a character, translator or model.
-export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, refresh }) {
+export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, refresh, plan, addContact }) {
   let disposed = false,
     current,
     menu = 0;
@@ -138,7 +138,7 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       );
       return;
     }
-    let choice = 'daily';
+    let choice = plan?.topic || 'daily';
     const choices = div('echo-choices');
     const choose = () => {
       choices.replaceChildren(
@@ -155,9 +155,13 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
     };
     choose();
     put(
-      hero('ghost', '匿名交流', '臨時身分 · 不展示主帳號'),
+      hero(plan?.glyph || 'ghost', plan?.title || '匿名交流', '臨時身分 · 不展示主帳號'),
       stamp('文字與語音採端對端加密'),
-      note('只與同一個已核驗同齡群組內、同時選擇相同主題的人配對。平台保留必要的帳號對應以處理檢舉。'),
+      note(
+        plan?.note ||
+          '只與同一個已核驗同齡群組內、同時選擇相同主題的人配對。平台保留必要的帳號對應以處理檢舉。',
+      ),
+      plan && note('僅限已核驗的同齡群組。平台會保留處理檢舉必需的帳號對應。'),
       protectedHere && note('保護模式僅允許同齡群組中的雙向好友文字交流。語音已關閉。'),
       blocked
         ? [
@@ -176,10 +180,16 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
               ],
           ]
         : [
-            el('h3', 'echo-label', '想聊什麼？'),
-            choices,
+            !plan && el('h3', 'echo-label', '想聊什麼？'),
+            !plan && choices,
             note('不要透露真名、學校或聯絡方式。離開視窗即結束交流，對方仍可能自行保存內容。'),
-            primary('開始配對', () => begin(choice, protectedHere), 'users-round'),
+            choice === 'voice' && (!status.voice || protectedHere)
+              ? note('此帳號沒有匿名通話權限。可返回選擇文字漫遊。')
+              : primary(
+                  choice === 'meet' ? '進入加密會話' : '開始配對',
+                  () => begin(choice, protectedHere),
+                  'users-round',
+                ),
           ],
       row('moon', '漂流瓶', '只在本機暫存，不會傳送給他人', bottles),
     );
@@ -225,7 +235,11 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
     const ttl = small('等待回應…');
     const waiting = hero(
       anonymous ? 'ghost' : 'lock-keyhole',
-      anonymous ? '尋找聊「' + subjects[topic] + '」的人' : '等待 ' + friend.name + ' 接受',
+      anonymous
+        ? topic === 'meet'
+          ? '正在等待對方進入'
+          : '尋找聊「' + (plan?.title || subjects[topic]) + '」的人'
+        : '等待 ' + friend.name + ' 接受',
       '最多等候 90 秒，不會在背景繼續配對',
     );
     const transcript = div('echo-log');
@@ -355,6 +369,83 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
         10 * 60 * 1000,
       );
     }
+    const games = [
+      ['靈魂默契', '用三個詞形容最理想的一天，我們看看有沒有重疊的詞。'],
+      ['二選一', '如果今晚有空，想去海邊看星星，還是在家聽雨？'],
+      ['故事接龍', '推開書店最後一扇門，裡面竟然是昨天的天空。下一句交給你。'],
+      ['表情猜謎', '用三個表情描述你最喜歡的故事，讓我猜猜看。'],
+      ['性格拼圖', '到了一個新地方，你會先找地圖，還是跟著好奇心走？'],
+      ['匿名問答', '最近發現了什麼有趣的小事？不想答也可以跳過。'],
+    ];
+    const ice = el(
+      'details',
+      'echo-details icebreak',
+      el('summary', '', icon('sparkles', 15), '破冰小遊戲'),
+      note('選題只會填入草稿，按傳送才交給對方。任何問題都可以跳過。'),
+    );
+    ice.append(
+      div(
+        'echo-games',
+        games.map(([title, text]) =>
+          button('soft', title, () => {
+            if (field.value.trim()) return toast('請先送出或清除輸入中的文字。');
+            field.value = text;
+            ice.open = false;
+            field.focus();
+          }),
+        ),
+      ),
+    );
+    const identity = el('details', 'echo-details echo-identity');
+    const common = small('');
+    common.hidden = true;
+    identity.hidden = true;
+    let cardVersion;
+    function identityState(state) {
+      if (!anonymous) return;
+      const people = Array.isArray(state.common)
+        ? state.common.map((t) => String(t).replace(/^[a-z]+\/(Q[0-9]+\/)?/, ''))
+        : [];
+      common.hidden = !people.length;
+      if (people.length) common.textContent = '共同興趣 · ' + people.slice(0, 6).join('、');
+      const key = JSON.stringify([state.exchange, state.shared, state.proposed, state.card]);
+      if (key === cardVersion) return;
+      cardVersion = key;
+      identity.replaceChildren();
+      identity.hidden = true;
+      if (!state.exchange || protectedHere || L.protectedMode()) return;
+      identity.hidden = false;
+      const title = state.card
+        ? '已交換名片'
+        : state.proposed
+          ? '對方想交換名片'
+          : state.shared
+            ? '等待對方同意'
+            : '交換名片';
+      const change = () => exchange(state.shared ? 'hide_card' : 'share_card');
+      identity.append(
+        el('summary', '', icon('contact-round', 15), title),
+        note('雙方都同意時，會立即向對方顯示你的聯機暱稱和好友碼。對方可以保存，事後無法收回已看過的資料。'),
+      );
+      if (state.card?.code) {
+        const { nickname, code } = state.card;
+        identity.append(el('b', '', nickname + ' · ' + code));
+        if (addContact)
+          identity.append(
+            button('soft', '查看好友申請', () => {
+              clean();
+              addContact(code);
+            }),
+          );
+      }
+      identity.append(
+        button(
+          'soft',
+          state.shared ? (state.card ? '停止展示名片' : '撤回交換意願') : '同意公開暱稱與好友碼',
+          change,
+        ),
+      );
+    }
     function showConversation() {
       transcript.append(note('只有本次連線的兩端能閱讀訊息。請勿提供個人資料。'));
       const security = el(
@@ -372,14 +463,17 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
           div(
             'echo-copy',
             el('h3', '', peerName()),
-            small(anonymous ? subjects[topic] + ' · 臨時身分' : '好友加密私聊'),
+            small(anonymous ? (plan?.title || subjects[topic]) + ' · 臨時身分' : '好友加密私聊'),
           ),
           ttl,
         ),
         security,
+        common,
+        plan?.prompt && note(plan.prompt),
         calls,
         transcript,
         secureInput,
+        div('echo-tools', ice, identity),
         div(
           'echo-bottom',
           controls(),
@@ -544,6 +638,7 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
           showConversation();
           refresh();
         } else if (state.room !== room || peer !== state.key || first !== state.first) throw new Error();
+        identityState(state);
         reconcileCall(state, action);
         for (const packet of state.messages) {
           if (!Number.isSafeInteger(packet.seq) || packet.seq <= cursor) throw new Error();
@@ -595,7 +690,17 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       primary(anonymous ? '取消配對' : '收回邀請', () => finish('已取消等待。')),
     );
     clock = setInterval(tick, 500);
-    await exchange('join', { p_topic: topic, p_pub: seat.pub, ...(friend ? { p_friend: friend.id } : {}) });
+    await exchange('join', {
+      p_topic: topic,
+      p_pub: seat.pub,
+      ...(friend
+        ? { p_friend: friend.id }
+        : plan?.meeting
+          ? { p_friend: plan.meeting }
+          : plan?.planet
+            ? { p_reason: plan.planet }
+            : {}),
+    });
   }
   void home();
   return stop;

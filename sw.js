@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1993-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1994-stars";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -289,7 +289,7 @@ const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
 // Only re-open the public Social client after a visit. Never cache account RPC responses.
-const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
+const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/catalog.mjs","os/social/stars/directory.mjs","os/social/stars/interests.mjs","os/social/stars/people.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
 // Public, locally scripted onboarding includes its offline art and audio.
 const GUIDE_BUNDLE = ["os/Onboarding.dc.html", ...[
   "app.mjs","icons.mjs","engine.mjs","motion.mjs","spring.mjs","mini.mjs","mini.css","sandbox.mjs","sample.mjs","shell.mjs","style.css","scripts.json",
@@ -732,7 +732,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1993-recore";
+const STARTUP_VERSION = "2026-12-29-v1994-stars";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -853,7 +853,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88228,"1fdd6d50749b9b00653516ccbcb9cb21af217bdd113808018e3e24dc00556acd"];
+const ENTRY_DOCUMENT = ["index.html",88489,"d14427a679ffaff039224fd22f5c662c41b1777fbc7b18883bd70629e7a67f15"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const PATCH_FILES = [
   ["os/Home.dc.html",392803,"fc1f2c46e3da4606dd2d89aaffb34f1c31958cce418538a39aab527e0aab5a7f"],
   ["os/Main.dc.html",433735,"529f216dfc81dc3593ddb273af33d16d976f47000626516a77d1d04f39adbfd7"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",357573,"668d19c63740ec3706096d11c996ee93b128708bacf447533a6842dad49a8180"],
+  ["warmth-os.js",357778,"5e5675598b39f8ffd38b4587024e2a77d8f2cda4cb22f0dd8a4754fc3208eddc"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185734,"3b36d879391ca27619d2c1b19869d87958b7fb0022beda4ff58c0880d373ea7b"],
@@ -1695,10 +1695,9 @@ async function preparePlayer() {
 }
 // First-time guests have no app shell to prepare the offline copy. Limit
 // parallel downloads and reuse only the public files from this release.
-let guideJob;
-async function prepareGuide() {
+let guideJob,socialJob;
+async function prepareGuestFiles(files) {
   const cache=await shellCache();
-  const files=["yw-idn.js", "index.html", ...GUIDE_BUNDLE];
   let cursor=0;
   async function copy() {
     while(cursor<files.length && self.navigator?.onLine!==false) {
@@ -1718,10 +1717,25 @@ self.addEventListener("message", (event) => {
     onlineAgain();
     return;
   }
+  if (d?.type==="yw-warm-social") {
+    // Only the public standalone visitor UI. Neither URLs nor data from
+    // the page are cached. Search dictionaries remain opt-in and separate.
+    if (event.source?.url?.split(/[?#]/,1)[0]!==new URL(SOCIAL_BUNDLE[0],SCOPE).href ||
+        self.navigator?.connection?.saveData) return;
+    if (!socialJob) socialJob=(async()=>{
+      if (await lowSpace()) return;
+      await prepareGuestFiles(["yw-idn.js","os/bridge.css","os/bridge.js","os/chat-styles.css",
+        "os/link-api.js","os/finder/pinyin.mjs","os/skin/kit.css","os/skin/aero.css",
+        "os/skin/motion.js","os/skin/dream-abyss.css","os/fonts/cormorant-garamond-400.woff2",
+        ...SOCIAL_BUNDLE.slice(1),SOCIAL_BUNDLE[0]]);
+    })().catch(()=>{}).finally(()=>{socialJob=null;});
+    event.waitUntil(socialJob);
+    return;
+  }
   if (d?.type==="yw-warm-guide") {
     // Never accept paths from callers, cache sign-in or request an API.
     if (event.source?.url?.split(/[?#]/,1)[0]!==new URL(GUIDE_BUNDLE[0],SCOPE).href) return;
-    if (!guideJob) guideJob=prepareGuide().catch(()=>{}).finally(()=>{guideJob=null;});
+    if (!guideJob) guideJob=prepareGuestFiles(["yw-idn.js","index.html",...GUIDE_BUNDLE]).catch(()=>{}).finally(()=>{guideJob=null;});
     event.waitUntil(guideJob);
     return;
   }

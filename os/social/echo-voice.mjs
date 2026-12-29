@@ -1,7 +1,7 @@
 // Voice never uses an ICE candidate or a direct peer connection. Realtime
 // transports only authenticated encrypted frames over a per-call capability.
 // The publishable project key is sufficient; no user JWT or presence join.
-function endpoint() {
+export function endpoint() {
   const config = window.top.YOWEN_AUTH_CONFIG;
   const url = new URL('/realtime/v1/websocket', config.supabaseUrl);
   const key = config.supabasePublishableKey;

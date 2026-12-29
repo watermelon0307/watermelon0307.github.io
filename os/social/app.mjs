@@ -56,6 +56,83 @@ let liveFeed,
   echoGeneration = 0,
   inviteGeneration = 0,
   echoInvites = [];
+const friendsTitle = document.title;
+let starsApp,
+  starGeneration = 0;
+function closeStars() {
+  ++starGeneration;
+  starsApp?.dispose();
+  starsApp = null;
+  $('#social').classList.remove('star-mode');
+  document.title = friendsTitle;
+  if (location.hash === '#angel') history.replaceState(null, '', location.pathname + location.search);
+}
+async function openStars(page = 'home') {
+  if (!valid()) return retire();
+  close();
+  if (starsApp) {
+    starsApp.open(page);
+    return;
+  }
+  if (tab === '動態') liveFeed?.reset();
+  tab = 'ANGEL.NET';
+  query = '';
+  expanded = '';
+  const version = ++starGeneration;
+  const currentStar = () => valid() && tab === 'ANGEL.NET' && version === starGeneration;
+  $('#social').classList.add('star-mode');
+  document.title = 'ANGEL.NET · 餘溫';
+  main.replaceChildren(hint('正在開啟 ANGEL.NET…'));
+  sidebar.replaceChildren();
+  rail.replaceChildren();
+  try {
+    const { mount } = await import('./stars/app.mjs');
+    if (!currentStar()) return;
+    starsApp = mount({
+      main,
+      sidebar,
+      rail,
+      dialog,
+      workspace,
+      preview,
+      L,
+      W,
+      storageKey,
+      valid: currentStar,
+      go,
+      people: () => data.friends,
+      me: () => data.me,
+      agents: () => data.agents,
+      rooms: () => data.rooms,
+      unread,
+      select,
+      profile,
+      sheet,
+      close,
+      ask,
+      avatar,
+      openRoom,
+      settings,
+      section,
+      talk: (plan) => privateChat(null, false, plan),
+      login: () => {
+        if (W.live) return go('../index.html');
+        location.href = '../?social=angel';
+      },
+    });
+    await starsApp.init(page);
+  } catch (error) {
+    if (currentStar())
+      main.replaceChildren(
+        hint(error.message || '未能載入星球'),
+        primary('重試', () => {
+          closeStars();
+          openStars(page);
+        }),
+        button('soft', '返回好友', () => select('好友')),
+      );
+  }
+}
 function forgetEcho() {
   ++echoGeneration;
   const stop = echoDispose;
@@ -85,6 +162,7 @@ function valid() {
 function retire() {
   if (retired) return;
   retired = true;
+  closeStars();
   forgetEcho();
   echoInvites = [];
   liveFeed?.reset();
@@ -175,6 +253,7 @@ W.handleBack = () => {
     sheetBack ? sheetBack() : close();
     return true;
   }
+  if (starsApp?.back()) return true;
   if (query || expanded || tab !== '好友') {
     select('好友');
     return true;
@@ -232,6 +311,7 @@ function avatar(f, size = 44, online = false) {
   return a;
 }
 function select(next) {
+  if (tab === 'ANGEL.NET') closeStars();
   if (tab === '動態' && next !== tab) liveFeed?.reset();
   tab = next;
   filter = '全部';
@@ -245,6 +325,10 @@ function select(next) {
   main.scrollTop = 0;
 }
 function navigation() {
+  if (tab === 'ANGEL.NET') {
+    starsApp?.badges();
+    return;
+  }
   const nav = el(
     'nav',
     '',
@@ -277,7 +361,9 @@ function navigation() {
     div(
       'extra',
       small('餘溫應用'),
-      apps.map(([i, title, path]) => button('navitem', title, () => go(path), icon(i, 21), title)),
+      apps.map(([i, title, path]) =>
+        button('navitem', title, () => (path === 'Angel.html' ? openStars() : go(path)), icon(i, 21), title),
+      ),
     ),
     div(
       'foot',
@@ -520,6 +606,10 @@ function showFriends() {
 function render() {
   if (!valid()) return retire();
   if (preview) data.me = { ...base.me, nickname: state.nickname || base.me.nickname, status: state.status };
+  if (tab === 'ANGEL.NET') {
+    starsApp?.badges();
+    return;
+  }
   navigation();
   if (tab === '好友') friendPage();
   if (tab === '消息') messages();
@@ -1371,7 +1461,7 @@ async function refreshEchoInvites() {
     /* Invitation hints never interrupt the ordinary friend list. */
   }
 }
-async function privateChat(f, incoming = false) {
+async function privateChat(f, incoming = false, plan = null) {
   if (!valid() || preview || L.hidden()) return;
   const host = div('echo', hint('正在開啟安全連線…'));
   sheet(f ? '加密私聊' : 'WARMTH ECHO', [host]);
@@ -1388,12 +1478,14 @@ async function privateChat(f, incoming = false) {
       exit: close,
       bottles: localBottles,
       refresh: refreshEchoInvites,
+      plan,
+      addContact: (code) => invitation(code, true),
     });
   } catch {
     if (valid() && version === echoGeneration && host.isConnected)
       host.replaceChildren(
         hint('無法開啟加密服務。請檢查網路再試。'),
-        primary('重試', () => privateChat(f, incoming)),
+        primary('重試', () => privateChat(f, incoming, plan)),
       );
   }
 }
@@ -1514,6 +1606,7 @@ function postCard(p) {
   );
 }
 function renderRail() {
+  if (tab === 'ANGEL.NET') return;
   const recent = preview && tab !== '動態';
   rail.replaceChildren(
     ...(tab === '探索' ? [] : [banner()]),
@@ -1548,7 +1641,9 @@ function discover() {
       'panel',
       row('ghost', '匿名交流', preview ? 'WARMTH ECHO · 本機體驗' : 'WARMTH ECHO · 加密配對', echo),
       row('users', '群組', '查看群聊與建立群組', groups),
-      row('orbit', 'ANGEL.NET', '興趣社群、作品與活動', () => go('Angel.html')),
+      row('orbit', 'ANGEL.NET', '興趣星球、星之來信與宇宙通話', () => openStars()),
+      row('tags', '你的興趣', '選擇標籤與配對偏好', () => openStars('interests')),
+      row('sparkles', 'AI 角色社群', '角色動態、社團與作品', () => go('Angel.html')),
     ),
     section('餘溫應用'),
     div(
@@ -1604,6 +1699,7 @@ function mine() {
     div(
       'panel',
       row('pencil', '編輯名片', '', editMe),
+      row('tags', '我的興趣', 'ANGEL.NET · 靈魂檔案', () => openStars('interests')),
       row('user-plus', '好友申請', '', requests),
       row('shield-check', '隱私與在線狀態', '', statusSheet),
       row('ban', '封鎖名單', '', blocks),
@@ -1860,9 +1956,11 @@ function observe(visible) {
     watch = null;
     liveFeed.pause();
     ++inviteGeneration;
+    starsApp?.pause();
     if (dialog.querySelector('.space, .echo')) close();
     return;
   }
+  starsApp?.resume();
   if (tab === '動態') liveFeed.show();
   watch ??= L.watchList(sync, () => toast('訊息同步中斷，稍後將重試'));
   const update = async () => {
@@ -2007,6 +2105,29 @@ function sync({ rooms, requests }) {
   if (tab === '消息') messages();
   if (changes && tab === '好友' && !query) showFriends();
 }
+// Standalone visits can precede the first OS worker installation. Ask only
+// for this origin's fixed public UI, never a profile or an API response.
+function prepareStarDemo() {
+  if (window.top !== window || location.hash !== '#angel' || !('serviceWorker' in navigator)) return;
+  const warm = async () => {
+    if (navigator.onLine === false || navigator.connection?.saveData) return;
+    try {
+      const sw = navigator.serviceWorker;
+      if (!sw.controller && !(await sw.register('../sw.js'))) return;
+      const registration = await sw.ready;
+      registration.active?.postMessage({ type: 'yw-warm-social' });
+    } catch {
+      /* The demo remains available online without persistent storage. */
+    }
+  };
+  window.addEventListener('online', warm);
+  try {
+    navigator.serviceWorker?.addEventListener('controllerchange', warm);
+  } catch {
+    return;
+  }
+  void warm();
+}
 async function boot() {
   const gate = await L.ready();
   if (!valid()) return retire();
@@ -2026,6 +2147,7 @@ async function boot() {
     toast('無法讀取本機偏好');
   }
   if (preview) {
+    prepareStarDemo();
     base = example();
     base.reason = gate.msg;
     data = project(base, state);
@@ -2066,6 +2188,11 @@ async function boot() {
     render();
     W.onVisibility(observe);
   }
+  const openEntry = () => {
+    if (location.hash === '#angel') void openStars();
+  };
+  window.addEventListener('hashchange', openEntry);
+  openEntry();
   const incoming = /^#invite=([2-9A-HJ-NP-Z]{8})$/.exec(location.hash);
   if (incoming) {
     history.replaceState(null, '', location.pathname + location.search);

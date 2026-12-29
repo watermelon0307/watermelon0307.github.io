@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1993-recore" />
+    <meta name="yw-build" content="2026-12-29-v1994-stars" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -568,10 +568,16 @@
     var base = location.pathname.replace(/[^/]*$/, "") || "/";
     window.YOWEN_GATE_URL = "/intro/?next=" + encodeURIComponent(base);
     var ls = localStorage, ss = sessionStorage, q = location.search, d = document.documentElement;
-    // 登入回來只開好友首頁。這個分頁只記短暫的到期時間，不保留好友碼、帳號或跳轉網址。
-    var socialEntry = /[?&]social=friends(&|$)/.test(q), socialKey = "warmth.intro.social.until";
-    if (socialEntry) ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
-    else if (!/[?&]from=intro(&|$)/.test(q)) ss.removeItem(socialKey);
+    // 只保留固定的社交入口和短暫期限，不保留好友碼、帳號或跳轉網址。
+    var socialEntry = /[?&]social=(friends|angel)(&|$)/.exec(q);
+    var socialKey = "warmth.intro.social.until", socialModeKey = "warmth.intro.social.mode";
+    if (socialEntry) {
+      ss.setItem(socialKey, String(Date.now() + 15 * 60 * 1000));
+      ss.setItem(socialModeKey, socialEntry[1]);
+    } else if (!/[?&]from=intro(&|$)/.test(q)) {
+      ss.removeItem(socialKey);
+      ss.removeItem(socialModeKey);
+    }
     // A Bluu travel shortcut can pass through sign-in. Retain only the
     // fixed route and an optional one-use rendezvous ID, never trip data.
     var tripKey = "warmth.intro.bluu.plan";
@@ -609,8 +615,12 @@
       ss.setItem("warmth.intro.session", "1");
       // 只傳遞捷徑名稱，不把登入、回跳參數交給應用。
       var shortcut = /[?&]pcstudio(=|&|$)/.test(q) ? "?pcstudio" : "";
-      if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) shortcut = "?social=friends";
-      if (shortcut !== "?social=friends") ss.removeItem(socialKey);
+      if (!shortcut && Number(ss.getItem(socialKey)) > Date.now()) {
+        shortcut = ss.getItem(socialModeKey) === "angel" ? "?social=angel" : "?social=friends";
+      } else {
+        ss.removeItem(socialKey);
+        ss.removeItem(socialModeKey);
+      }
       var trip = /^(\d{13}):(new|[a-f0-9]{32})?$/.exec(ss.getItem(tripKey) || "");
       ss.removeItem(tripKey);
       if (!shortcut && !location.hash && trip && Number(trip[1]) > Date.now()) {
@@ -622,7 +632,7 @@
     // Plain app links can take the early sign-in path. A cached cloud
     // nickname alone is not a session. Leave local accounts, callbacks and
     // incoming calls to their normal handlers.
-    var directApp = q === "?social=friends" || !!tripEntry;
+    var directApp = q === "?social=friends" || q === "?social=angel" || !!tripEntry;
     if (directApp) {
       try {
         var localProfile = JSON.parse(ls.getItem("yowen_session") || "null");
