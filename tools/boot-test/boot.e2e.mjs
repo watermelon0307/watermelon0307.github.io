@@ -187,14 +187,19 @@ async function caseIntro(br, BASE, net) {
   const p = o.page;
   try {
     await o.go();
+    await p.locator('[data-do="skip"]').click({timeout:12000});
     await p.waitForURL(/\/intro\//, { timeout: 10000 }).catch(() => {});
     note(`新使用者・${net}・會到開場畫面`, /\/intro\//.test(p.url()));
+    const cta = p.locator('#auth button.cta:visible').first();
+    await cta.waitFor({timeout:15000});
+    note(`新使用者・${net}・跳過教學 → 直接顯示登入卡`, await cta.isVisible());
+    // Keep the original standalone intro and its manual skip path covered.
+    await p.goto(BASE+'/intro/');
     await p.waitForFunction(() => { const h = document.getElementById('gateHint'); return h && !/載入中/.test(h.textContent || ''); }, null, { timeout: 12000 }).then(
       () => note(`新使用者・${net}・開場的「載入中…」12 秒內換成可以按的字`, true),
       () => note(`新使用者・${net}・開場的「載入中…」12 秒內換成可以按的字`, false, '還停在載入中'));
     await p.click('#gateQuiet'); await sleep(1500);
     await p.click('#skipBtn'); await sleep(3500);
-    const cta = p.locator('#auth button.cta:visible').first();
     note(`新使用者・${net}・靜音進入 → 跳過 → 看得到登入卡`, await cta.isVisible().catch(() => false));
     await p.locator('#auth input[type="email"]:visible').first().fill('tester@example.com');
     await p.locator('#auth .agree:visible .box').first().click();

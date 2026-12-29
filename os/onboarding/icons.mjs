@@ -1,0 +1,41 @@
+// Line icons use the surrounding text colour in both appearances.
+const paths = {
+  play: 'M7 4v16l12-8Z',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-6 6-6 14 0 20 6-6 6-14 0-20Z',
+  down: 'm7 10 5 5 5-5',
+  right: 'm9 6 6 6-6 6',
+  back: 'm15 5-7 7 7 7',
+  arrow: 'M3 12h17m-7-7 7 7-7 7',
+  close: 'M6 6l12 12M6 18 18 6',
+  plus: 'M5 12h14M12 5v14',
+  pause: 'M8 5v14m8-14v14',
+  on: 'M11 4 5 9H2v6h3l6 5ZM15 9q3 3 0 6M18 5q7 7 0 14',
+  off: 'M11 4 5 9H2v6h3l6 5ZM16 10l5 5m0-5-5 5',
+  check: 'm4 12 5 5L20 6',
+  search: 'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6',
+  settings: 'M4 7h8m4 0h4M4 17h3m4 0h9M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z',
+  light:
+    'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
+  dark: 'M21 14A9 9 0 0 1 10 3 9.2 9.2 0 1 0 21 14Z',
+  auto: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 3v18M15 6v12m3-10v8',
+  quick: 'M10 4q0 8 8 8-8 0-8 9 0-9-8-9 8 0 8-8Zm9-2v6m-3-3h6',
+  role: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
+  chat: 'M21 11.5a9 8.5 0 0 1-13 7.6L3 21l1.4-4.8A9 8.5 0 1 1 21 11.5ZM8 11h.1m3.9 0h.1m3.9 0h.1',
+  memory: 'M12 21C-7 9 7-1 12 7c5-8 19 2 0 14Z',
+  desk: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  wallet: 'M20 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h15V8m1 4h-5v4h5Z',
+  life: 'M3 8q0-3 3-3h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3ZM8 3v4m8-4v4M3 10h18m-13 5 2 2 5-4',
+  autoFlow: 'M14 2 4 14h7l-1 8 10-13h-7Z',
+  world: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0ZM4 12c-9 11 10 4 16-1q5-6-1-4',
+  privacy: 'M12 2 4 5v6q0 7 8 11 8-4 8-11V5Zm-4 9 3 3 5-5',
+  backup: 'M7 19H6a4 4 0 0 1-1-8 7 7 0 0 1 14-1 4.5 4.5 0 0 1-1 9h-1m-5 2V11m-4 4 4-4 4 4',
+  faq: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM9 9a3 3 0 1 1 5 2q-2 1-2 3m0 3h.01',
+  replay: 'M4 10a8 8 0 1 1 1 7M4 4v6h6',
+  book: 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1Zm0 0v14',
+  folder: 'M2 7q0-3 3-3h5l3 3h6q3 0 3 3v7q0 3-3 3H5q-3 0-3-3Z',
+  mic: 'M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0ZM5 11a7 7 0 0 0 14 0m-7 7v4',
+  send: 'M3 3l18 9-18 9 3-9Zm3 9h15',
+}
+export const icon = (name, size = 22) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`
+export const brand = `<span class="brand"><svg viewBox="0 0 44 36" width="41" height="34" aria-hidden="true"><defs><linearGradient id="petal" x2="1" y2="1"><stop stop-color="#9da6fa"/><stop offset=".55" stop-color="#8b79d8"/><stop offset="1" stop-color="#e894bc"/></linearGradient></defs><g fill="none" stroke="url(#petal)" stroke-width="4.8" stroke-linecap="round"><path d="M4 10C6 22 10 30 15 30S29 6 22 6s2 24 7 24 9-8 11-20"/></g></svg>WARMTH</span>`

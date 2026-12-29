@@ -447,6 +447,25 @@ console.log('cloud-save ok');
 }
 
 {
+  const device={
+    'warmth.intro.guide.v1':'SKIPPED',
+    'warmth.intro.guide.motion':'1',
+    'warmth.local.guide.progress':J({current:{id:'tour',step:6},questions:[1,3]}),
+    'warmth.local.guide.preferences':J({reduce:true}),
+    'warmth.local.guide.seen':J({'chat.hold':123})
+  };
+  const d=make(device);
+  assert.deepEqual({...d.lsExport()},{});
+  const key='warmth.guide.completions.v1', projection=J({'role.add':1,'desk.edit':1});
+  d.store.set(key,projection);
+  assert.deepEqual({...d.lsExport()},{[key]:projection});
+  const restored=make(device);
+  restored.lsApply({...Object.fromEntries(Object.keys(device).map(k=>[k,'foreign'])), ...d.lsExport()});
+  assert.deepEqual(Object.fromEntries(restored.store),{...device,[key]:projection});
+  console.log('✓ 指南只同步完成項目，保留這台裝置的進度、問題、提示與動效偏好');
+}
+
+{
   const key='warmth.char.src';
   const local={c:{d:{name:'原名'},wip:{name:'未完成'},wipOwner:'user',wipAt:11}};
   const {store,lsExport,lsApply}=make({[key]:J(local)});

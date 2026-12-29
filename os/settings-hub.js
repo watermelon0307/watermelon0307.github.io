@@ -23,7 +23,7 @@
     account: [['agechk'], ['security', 'identity', 'lang'], ['device', 'screenlock', 'percept', 'corehub'], ['logout']],
     service: [['#stserv'], ['music', 'sing', 'meituan', 'agent', 'phone']],
     device: [['cloud', 'localdraft', 'recovery'], ['#stfile', 'cache'], ['#stdanger']],
-    help: [['firstchat', 'firstreplay', 'guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
+    help: [['onboarding','firstchat', 'firstreplay', 'guide', 'beta', 'feedback', 'notice'], ['#stabout', 'terms', 'privacy', 'perf']]
   };
   const ALIAS = { notifications: 'notify', notification: 'notify', dnd: 'notify', sound: 'notify', appearance: 'look', theme: 'look', ui: 'look', chat: 'companion', link: 'service', cloud: 'device', data: 'device', about: 'help', black: 'friends/black', visitors: 'profile/visits' };
   // 首頁與子功能沒有自己的一列，搜尋時另外補上：[id, 名字, 分類, 小分頁, 其他說法]
@@ -131,6 +131,9 @@
       if (!engine?.startChat) { W.go('FirstChat.dc.html',b); return; }
       engine.startChat({ restart }).then(ok => { if (!ok) say(T('first.error','暫時打不開教學，請再試一次。')); });
     };
+    const guideNames = {'zh-Hant':'新手指南','zh-Hans':'新手指南',ja:'はじめてガイド',ko:'시작 가이드',en:'Getting started'};
+    const guideLang = window.WarmthI18n?.lang?.() || 'zh-Hant';
+    add(line('onboarding', 'M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1ZM12 6v14', guideNames[guideLang] || guideNames['zh-Hant'], 'WARMTH GUIDE', b => W.go('Onboarding.dc.html#center', b), { keys: '新手指南 入門 聚光 操作 餘溫助手 教學設定 onboarding guide tutorial' }));
     add(line('firstchat', 'M4 4h16v13H9l-5 4V4zm4 5h8m-8 4h5', T('first.title','新手聊天教學'), T('first.note','繼續上次進度 · 9 句固定問答，不扣虹幣'), lesson(false), { keys: '新手 聊天 教學 引導 繼續 小助手 tutorial' }));
     add(line('firstreplay', 'M4 11a8 8 0 1 1 2 6M4 4v7h6', T('first.again','重新體驗教學'), T('first.reset','從第一句重新開始'), lesson(true), { keys: '重新體驗 新手 教學 重播 replay tutorial' }));
     add(line('guide', 'M12 21s-7-4.4-7-10a4.2 4.2 0 0 1 7-3 4.2 4.2 0 0 1 7 3c0 5.6-7 10-7 10z', T('help.title', '使用指南與幫助'), T('help.sub', '新手教學、功能搜尋、小幫手、獎勵紀錄'), (b) => W.go('Help.html', b), { keys: '新手 引導 教學 說明 怎麼用 入門 幫助 使用指南 小幫手 搜尋功能 獎勵 guide tutorial help 虹幣 儲值 會員' }));

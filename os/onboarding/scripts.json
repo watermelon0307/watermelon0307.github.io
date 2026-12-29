@@ -1,0 +1,310 @@
+{
+  "version": 1,
+  "categories": {
+    "quick": {
+      "home": "Home",
+      "role": "Create",
+      "chat": "Main.dc",
+      "mic": "Voice",
+      "memory": "Memory",
+      "desk": "Home",
+      "world": "NeonEntry",
+      "life": "Workspace",
+      "wallet": "Wallet.dc",
+      "privacy": "Universe",
+      "backup": "Settings.dc#device",
+      "book": "GuideCenter"
+    },
+    "role": {
+      "center": "Main.dc",
+      "add": "Create",
+      "profile": "Create",
+      "persona": "Create",
+      "voice": "Voice",
+      "save": "Create"
+    },
+    "chat": {
+      "input": "Main.dc",
+      "send": "Main.dc",
+      "hold": "Main.dc",
+      "edit": "Main.dc",
+      "retry": "Main.dc",
+      "branch": "Main.dc",
+      "star": "Favorites",
+      "image": "Main.dc",
+      "mic": "Main.dc",
+      "read": "Voice",
+      "call": "Main.dc",
+      "model": "AI",
+      "context": "AI",
+      "length": "Settings.dc#companion",
+      "style": "Studio.dc",
+      "clear": "Main.dc"
+    },
+    "memory": {
+      "view": "Memory",
+      "edit": "Memory",
+      "star": "Memory",
+      "search": "Memory",
+      "switch": "Memory",
+      "delete": "Memory",
+      "export": "MemFile"
+    },
+    "desk": {
+      "open": "Home",
+      "swipe": "Home",
+      "edit": "Home",
+      "move": "Home",
+      "folder": "Home",
+      "rename": "Home",
+      "out": "Home",
+      "widget": "Widgets",
+      "size": "Widgets",
+      "wall": "Settings.dc#desk",
+      "dock": "Home",
+      "search": "Home",
+      "menu": "Home",
+      "hide": "Settings.dc#desk"
+    },
+    "wallet": {
+      "balance": "Wallet.dc",
+      "cost": "AI",
+      "voice": "Voice",
+      "bill": "Store#wallet-chat-bill",
+      "member": "Store#member",
+      "help": "Feedback"
+    },
+    "life": {
+      "budget": "Chizu#/ledger",
+      "calendar": "Chizu#/calendar",
+      "notes": "Notes.dc",
+      "translate": "Chizu#/translate",
+      "learn": "Academy",
+      "focus": "TimeLab",
+      "habit": "Chizu#/habits",
+      "food": "Chizu#/eat",
+      "calc": "Chizu#/calc",
+      "favorites": "Favorites",
+      "sticky": "Chizu#/sticky",
+      "packing": "Chizu#/travel",
+      "alarm": "Clock.dc",
+      "widget": "Widgets"
+    },
+    "autoFlow": {
+      "trigger": "Flow",
+      "action": "Flow",
+      "output": "Flow",
+      "mcp": "Connect",
+      "scope": "Connect#perm",
+      "expiry": "Connect#perm",
+      "revoke": "Connect#perm",
+      "confirm": "Universe"
+    },
+    "world": {
+      "lobby": "NeonEntry",
+      "identity": "NeonEntry",
+      "map": "NeonEntry",
+      "action": "NeonEntry",
+      "time": "NeonEntry",
+      "bag": "NeonEntry",
+      "credits": "NeonEntry",
+      "npc": "NeonEntry",
+      "history": "NeonEntry",
+      "save": "NeonEntry"
+    },
+    "privacy": {
+      "account": "Settings.dc#account",
+      "lock": "LockScreen",
+      "device": "Device",
+      "mic": "Device",
+      "photo": "Device",
+      "notify": "Settings.dc#notify",
+      "memory": "Memory",
+      "audit": "Universe"
+    },
+    "backup": {
+      "local": "Settings.dc#device",
+      "export": "Settings.dc#device",
+      "cloud": "Settings.dc#device",
+      "restore": "Settings.dc#device",
+      "conflict": "Settings.dc#device",
+      "verify": "Settings.dc#device"
+    },
+    "faq": {
+      "what": "GuideCenter",
+      "role": "Create",
+      "wallet": "Wallet.dc",
+      "memory": "Memory",
+      "desk": "Home",
+      "privacy": "Settings.dc#device",
+      "offline": "GuideCenter",
+      "fail": "Feedback",
+      "locked": "Market",
+      "lang": "Settings.dc#account",
+      "skip": "GuideCenter",
+      "support": "Feedback"
+    }
+  },
+  "spotlights": {
+    "role": [
+      {
+        "lesson": "role.center",
+        "target": "desktop.role",
+        "hint": "action",
+        "completeOn": "role.opened"
+      },
+      {
+        "lesson": "role.add",
+        "target": "role.add",
+        "completeOn": "role.added"
+      },
+      {
+        "lesson": "role.profile",
+        "target": "role.form",
+        "completeOn": "role.named"
+      },
+      {
+        "lesson": "role.persona",
+        "target": "role.form",
+        "completeOn": "role.described"
+      },
+      {
+        "lesson": "role.voice",
+        "target": "role.form",
+        "completeOn": "role.voiceSelected"
+      },
+      {
+        "lesson": "role.save",
+        "target": "role.form",
+        "completeOn": "role.created"
+      }
+    ],
+    "folder": [
+      {
+        "lesson": "desk.edit",
+        "target": "desktop.surface",
+        "hint": "drag",
+        "completeOn": "desktop.edit.entered"
+      },
+      {
+        "lesson": "desk.folder",
+        "target": "desktop.icons",
+        "hint": "drag",
+        "completeOn": "desktop.folder.created"
+      }
+    ],
+    "chat": [
+      {
+        "lesson": "chat.input",
+        "target": "chat.input",
+        "completeOn": "chat.composed"
+      },
+      {
+        "lesson": "chat.send",
+        "target": "chat.send",
+        "completeOn": "chat.sent"
+      }
+    ]
+  },
+  "practiceRequired": [
+    "memory.edit",
+    "memory.delete",
+    "memory.search",
+    "memory.star",
+    "memory.switch",
+    "memory.export",
+    "chat.hold",
+    "chat.edit",
+    "chat.retry",
+    "chat.branch",
+    "chat.star",
+    "chat.image",
+    "chat.read",
+    "chat.clear",
+    "wallet.bill",
+    "autoFlow.expiry",
+    "autoFlow.revoke",
+    "autoFlow.output",
+    "life.budget",
+    "world.identity",
+    "world.action",
+    "world.save"
+  ],
+  "scenes": {
+    "Home": "desk.menu",
+    "Create": "role.persona",
+    "Main": "chat.hold",
+    "Voice": "quick.mic",
+    "Memory": "quick.memory",
+    "AI": "chat.model",
+    "Widgets": "desk.widget",
+    "Flow": "autoFlow.trigger",
+    "Connect": "autoFlow.scope",
+    "NeonEntry": "world.identity",
+    "Notes": "life.notes",
+    "Workspace": "life.calendar",
+    "Clock": "life.alarm",
+    "TimeLab": "life.focus",
+    "Favorites": "life.favorites",
+    "Travel": "life.packing",
+    "Academy": "life.learn",
+    "Universe": "privacy.audit",
+    "Device": "privacy.device",
+    "Store": "wallet.cost",
+    "Wallet": "wallet.balance",
+    "LockScreen": "privacy.lock",
+    "MemFile": "memory.export"
+  },
+  "preview": [
+    "quick.home",
+    "quick.role",
+    "quick.chat",
+    "quick.memory",
+    "quick.desk",
+    "quick.world"
+  ],
+  "assistant": [
+    "quick.home",
+    "quick.role",
+    "quick.wallet",
+    "quick.memory",
+    "quick.desk",
+    "quick.privacy"
+  ],
+  "mini": {
+    "apps": [
+      "chat",
+      "role",
+      "world",
+      "life",
+      "memory",
+      "wallet"
+    ],
+    "steps": [
+      {
+        "title": "mini.hello",
+        "event": "message.sent",
+        "lesson": "chat.send"
+      },
+      {
+        "title": "mini.drag",
+        "event": "folder.created",
+        "lesson": "desk.folder"
+      },
+      {
+        "title": "mini.home",
+        "event": "home.returned",
+        "lesson": "quick.desk"
+      },
+      {
+        "title": "mini.find",
+        "event": "tools.opened",
+        "lesson": "desk.search"
+      },
+      {
+        "title": "mini.more",
+        "event": "mini.finished"
+      }
+    ]
+  }
+}

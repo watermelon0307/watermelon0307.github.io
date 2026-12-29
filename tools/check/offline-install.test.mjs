@@ -490,7 +490,13 @@ for(const mode of [...successful,...Object.keys(outage),'course-wrong','course-h
     }
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===vitals)),[vitals,vitalLib]);
     for (const path of [vitals,vitalLib]) assert.ok(!WARM_LIST.includes(scope+path)&&!REOPEN.includes(scope+path),'lazy '+path);
-    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    assert.deepEqual(Array.from(APP_REOPEN,b=>b[0]).sort(),[cityView[0],'os/pet.js','os/Voice.html','os/Letters.dc.html','os/Music.dc.html','os/Moments.dc.html',sceneMap,sceneCoin,vitals,tutorial,'os/Onboarding.dc.html',games,hub,museum,groups,linkApp,socialApp,academy,...lessons,...sdkEntries,center,notes,world,album,connect,identity,life,memfile,groupCall,routine,'os/Gifts.html',phone,nocturne,read,clock,dream,workspace,shortcuts,music,angel,air,trips,table,trpg,documents,github,stage,avatar,viewer,art,skin,designer,widgets,'os/LockScreen.html',flow,runner].sort());
+    const guide=APP_REOPEN.find(b=>b[0]==='os/Onboarding.dc.html');
+    for (const file of guide) {
+      assert.ok(listed.has(scope+file)&&statSync(new URL('../../'+file,import.meta.url)).isFile(),file);
+      assert.ok(!WARM_LIST.includes(scope+file),'guide assets are loaded on demand: '+file);
+    }
+    for (const code of ['zh-Hant','zh-Hans','ja','ko','en'])assert.ok(guide.includes('os/onboarding/'+code+'.json'));
     assert.deepEqual(Array.from(APP_REOPEN.find(b=>b[0]===academy)).sort(),[...courseFiles].sort());
     const dynamic=JSON.parse(readFileSync(new URL('../../native/scripts/offline-assets.json',import.meta.url),'utf8'));
     // A previous release could cache the page without a separate adapter.

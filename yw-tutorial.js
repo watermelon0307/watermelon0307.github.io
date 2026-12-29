@@ -676,7 +676,15 @@
       if (p && p !== 'FirstChat' && run) emit('page:' + p);
     }
     if (run) ui.track(!!p && p !== 'FirstChat');
-    if (!p || p === 'Abyss' || p === 'FirstChat' || run || st.off) return;
+    if (!p || p === 'Abyss' || p === 'FirstChat' || p === 'Onboarding' || run || st.off) return;
+    // New guide owns passive tips only on devices which opted into it.
+    // Explicit legacy chapters and the fixed nine-turn room remain available.
+    try {
+      if (localStorage.getItem('warmth.intro.guide.v1') || localStorage.getItem('warmth.local.guide.preferences')) {
+        import('./os/onboarding/shell.mjs').then(m=>m.visit(p)).catch(()=>{});
+        return;
+      }
+    } catch (_) {}
     if (resumePending && st.cur && !pillWait) {
       if (!C) { loadContent(); return; }
       pillWait = setTimeout(function () {
@@ -712,6 +720,12 @@
 
   // ---------- 對外 ----------
   window.YWTutorial = {
+    startDesktopGuide: function (resume) {
+      if (run) pause();
+      dismissResume();
+      cancelHint();
+      return import('./os/onboarding/shell.mjs').then(m=>m.launch(resume === true));
+    },
     get ready() { return loadContent(); },
     retryGuide: function () { return loadContent(true); },
     get content() { if (!C) loadContent(); return C; },

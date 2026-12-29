@@ -79,7 +79,7 @@
   try { if (!localStorage.getItem("warmth.intro.v3")) { const st = introSettings(); st.theme = "abyss"; st.v = 3; localStorage.setItem(INTRO_KEY, JSON.stringify(st)); localStorage.setItem("warmth.intro.v3", "1"); } } catch { /* 略過 */ }
   const dreamTheme = () => { let th = introSettings().theme || "abyss"; if (th === "auto") th = seasonal(); return DREAMS[th] ? th : "abyss"; };
   const NAMES = {
-    Home: "主畫面", Main: "聊天", FirstChat: "新手教學", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
+    Home: "主畫面", Main: "聊天", FirstChat: "新手教學", Onboarding: "新手指南", Messages: "通信", Moments: "朋友圈", Forum: "ANGEL TALK", Closet: "衣櫃", Mood: "心情日曆",
     Me: "我的", Photos: "相簿", Music: "音樂", Cycle: "月汐", NeonCity: "新霓市", Notes: "備忘錄", Wallet: "錢包",
     Clock: "時鐘", Settings: "我的", Favorites: "收藏夾", Read: "一起看書", Diary: "手帳", Keyboard: "鍵盤", Components: "組件", Studio: "介面工作室",
     Agent: "智能代理", Flow: "Flow Studio", StudioPro: "工作室 PRO", Letters: "信箱", Arrival: "新霓市", IconStudio: "Icon 工坊", Anima: "次元小窩", AI: "AI 服務", Frames: "頭像框工坊", Pet: "桌寵小屋", NeonEntry: "新霓市", Gashapon: "扭蛋機", Eats: "外賣", OST: "App 配樂", Camera: "相機", Create: "角色創建", Memory: "記憶館", Group: "群聊", Voice: "語音", Gallery: "心象美術館", Debate: "辯論社", Library: "角色庫", Tycoon: "餘溫大富翁", GameCreator: "遊戲工坊", Watch: "一起看", Buddy: "遊戲搭子", CharPhone: "角色手機", Store: "錢包", Paint: "流光畫室", Feedback: "錯誤回報與建議", Account: "帳號與安全", RoundTable: "圓桌會議", Werewolf: "狼人殺", PhoneAgent: "TA 與裝置", Space: "3D 房間", BoardClub: "桌遊俱樂部", BoardWorkshop: "桌遊工坊", Connect: "萬物互聯", MCP: "萬物互聯",
@@ -562,7 +562,7 @@
   let betaT = 0, betaEl = null, betaClear = 0;
   const GUIDE_KEY = "warmth.guide.offer.v1";   // 新手引導的邀請：登入後第一次回到主畫面跳一次（所有版本，不只內測）；看過引導也算
   const isBeta = () => { try { return !!window.YWDiag && window.YWDiag.channel === "beta"; } catch { return false; } };
-  const betaDue = () => { try { return (isBeta() && !localStorage.getItem(BETA_KEY)) || !(localStorage.getItem(GUIDE_KEY) || localStorage.getItem("warmth.guide.done.v1")); } catch { return false; } };
+  const betaDue = () => { try { return (isBeta() && !localStorage.getItem(BETA_KEY)) || !(localStorage.getItem("warmth.intro.guide.v1") || localStorage.getItem(GUIDE_KEY) || localStorage.getItem("warmth.guide.done.v1")); } catch { return false; } };
   function maybeBeta() {
     if (betaT || betaEl || !betaDue()) return;
     let tries = 0;
@@ -1431,6 +1431,8 @@
     w.loadStarted = null;
     w.measured = false;
     w.el.classList.add("ready");
+    // The document load event can precede a deferred adapter's ready signal.
+    if (w === topW()) frontChanged();
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
     if (w === wins[0]) {
@@ -1551,7 +1553,7 @@
     }
     return victim;
   }
-  const NO_WARM = new Set(["FirstChat", "NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
+  const NO_WARM = new Set(["Onboarding", "FirstChat", "NeonEntry", "Gashapon", "NeonCity", "Arrival", "Abyss", "Amethyst"]);   // 遊戲、3D、有自己背景音的不留
   // A screen with a failed data adapter isn't a usable snapshot. This
   // also covers immediate re-entry while its closing animation is running.
   function needsRetry(w) {
@@ -3352,6 +3354,12 @@
     if (!opt.noHistory) syncHistory(i);
     try {
       if (opt.instant || reduced() || transOff()) { resetWin(target); showWin(target); }
+      else if (i === 0 && cur.page === "Onboarding" && cur.frame.contentWindow?.WOS?.finishGuide) {
+        resetWin(target); showWin(target);
+        // Share the interruptible OS transition clock with the final guide tile.
+        try { await cur.frame.contentWindow.WOS.finishGuide(cur.frame, target.frame, cur.el, frames); }
+        catch { /* the normal pop cleanup below always restores Home */ }
+      }
       else if (!cur.el.style.transform && (lightMotion() || (target.ready && autoTransition()))) await fadeWindow(cur, target);
       else if (veil) await veilTransition(cur, target);   // 手勢拖到一半放開的，照原本的動畫收尾
       else if (i === 0) await closeZoom(cur, iconRect(cur.page));

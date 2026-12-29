@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>html{background:#e6e5fa}@media(prefers-color-scheme:dark){html{background:#25243d}}</style>
+<script src="../yw-idn.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e6e5fa">
+<title>餘溫 · WARMTH</title>
+<link rel="modulepreload" href="onboarding/engine.mjs">
+<link rel="modulepreload" href="onboarding/mini.mjs">
+<link rel="modulepreload" href="onboarding/spring.mjs">
+<link rel="modulepreload" href="onboarding/motion.mjs">
+<link rel="preload" as="fetch" href="onboarding/scripts.json" crossorigin>
+<link rel="preload" as="image" href="onboarding/sky.webp" fetchpriority="low">
+<link rel="icon" href="data:,">
+<script>
+  try {
+    const tone = localStorage.getItem('warmth.ui.tone') || 'auto';
+    const dim = /^(night|deep|graphite|darkroom)$/.test(tone) ||
+      (tone === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.classList.toggle('dark', dim);
+    if (dim) document.querySelector('meta[name="theme-color"]').content = '#25243d';
+  } catch {}
+  // Standalone lessons have no dependency on the signed-in app or its adapters.
+  if (parent !== window) document.write('<script src="bridge.js" data-page="Onboarding" data-fit="flex"><\/script>');
+</script>
+<link rel="stylesheet" href="onboarding/style.css">
+<link rel="stylesheet" href="onboarding/mini.css">
+<script type="module" src="onboarding/app.mjs"></script>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<div class="launch-glow" aria-hidden="true"></div>
+<div class="dust" aria-hidden="true"></div>
+<div id="guide" role="main" data-wos-root tabindex="-1"></div>
+<dialog id="sheet"></dialog>
+<div id="status" role="status"></div>
+<noscript><a href="../intro/">登入餘溫 · Sign in</a></noscript>
+</body>
+</html>

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1945-social" />
+    <meta name="yw-build" content="2026-12-29-v1946-guide" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -619,6 +619,18 @@
       // parser must actually enter the body before stop() or Chromium can
       // keep suppressing paint. Emit just the literal tag while parsing.
       var gate = window.YOWEN_GATE_URL;
+      // Only intercept a fresh, plain launch. Account callbacks, shortcuts,
+      // returning users and explicit sign-in keep their original routes.
+      var hasGuide = ls.getItem("warmth.intro.guide.v1");
+      var offlineGuide = navigator.onLine === false && ls.getItem("warmth.intro.guide.motion");
+      if (offlineGuide || (!ls.getItem("warmth.intro.seen") && !hasGuide &&
+          !ls.getItem("warmth.guide.offer.v1") && !ls.getItem("warmth.guide.done.v1"))) {
+        gate = base + "os/Onboarding.dc.html" + (offlineGuide && hasGuide ? "#center" : "");
+        var tone = ls.getItem("warmth.ui.tone") || "auto";
+        var dim = /^(night|deep|graphite|darkroom)$/.test(tone) || (tone === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+        d.style.setProperty("--wos-boot-bg", dim ? "#25243d" : "#e6e5fa");
+        document.querySelector('meta[name="theme-color"]').content = dim ? "#25243d" : "#e6e5fa";
+      }
       var lang = "zh-Hant";
       try { lang = ls.getItem("warmth.lang") || lang; } catch (_) {}
       try {
@@ -631,6 +643,13 @@
       link.textContent = "WARMTH · " + (labels[lang] || "開啟登入頁");
       link.href = gate;
       link.style.cssText = "position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);color:#e4ebff;border:1px solid #c2cfff55;border-radius:32px;padding:14px 22px;white-space:nowrap;text-decoration:none;font:500 15px system-ui;letter-spacing:.06em";
+      if (gate !== window.YOWEN_GATE_URL) {
+        // Keep the launch background continuous across documents. Only a
+        // stalled redirect needs the manual entry link.
+        link.textContent = "WARMTH";
+        link.style.color = dim ? "#f6f5ff" : "#494764";
+        if (link.animate && !matchMedia("(prefers-reduced-motion: reduce)").matches) link.animate([{opacity:0},{opacity:1}], {duration:220,delay:800,fill:"backwards"});
+      }
       document.body.appendChild(link);
       // A pending navigation can freeze the previous frame in WebKit.
       // Let the manual link paint first, even if sign-in is slow to load.
