@@ -634,11 +634,10 @@
     var op = window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'gf' + Date.now().toString(36) + Math.random().toString(36).slice(2, 14);
     var local = { id: 'local_' + op, sender: 'user', kind: 'text', content: '［文件］' + packed.map(function (f) { return '《' + f.name + '》'; }).join('') + (cap ? '\n' + cap : ''), createdAt: Date.now(), local: true, operationId: op, packed: packed,
       meta: { caption: cap, files: packed.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, chars: f.text.length, total: f.total }; }) } };
-    S.msgs.push(local); repaintMsgs(); scrollEnd();
+    S.msgs.push(local); appendLine(local); scrollEnd();
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: { text: cap, files: packed, operationId: op } }).then(function (msg) {
       if (!active(id) || owner !== W.draftOwner()) return;
-      var i = S.msgs.indexOf(local);
-      if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; repaintMsgs(); }
+      acknowledge(local,msg);
     }, function (e) {
       var i = S.msgs.indexOf(local); if (i >= 0) { S.msgs.splice(i, 1); if (active(id)) repaintMsgs(); }
       if (owner === W.draftOwner() && acknowledged(id,op)) return;
@@ -823,7 +822,7 @@
   function disconnectBatches() { batches?.disconnect(); batches = null; }
   function showBatch(el) {
     if (!el?.dataset.empty) return;
-    el.innerHTML = el._rows;
+    el.innerHTML = batchHtml(el._start);
     el.style.height = '';
     el.removeAttribute('tabindex');
     delete el.dataset.empty;
@@ -846,10 +845,12 @@
         el.replaceChildren();
       }
     }, {root:box,rootMargin:'700px 0px'});
-    for (const el of box.querySelectorAll('.g-batch')) watchBatch(el);
+    box.querySelectorAll('.g-batch').forEach((el,index)=>watchBatch(el,index*25));
   }
-  function watchBatch(el) {
-      el._rows = el.innerHTML;
+  function watchBatch(el,start) {
+      // A parked batch keeps only its height and offset, never a second
+      // transcript or stale copies of messages edited while out of view.
+      el._start=start;
       el.onfocus = () => { showBatch(el); el.querySelector('button,[tabindex="0"]')?.focus(); };
       batches.observe(el);
   }
@@ -858,6 +859,12 @@
     if (idx < 0) return null;
     showBatch(document.querySelectorAll('#gmsgs .g-batch')[Math.floor(idx / 25)]);
     return document.querySelector('#gmsgs .g-msg[data-mid="' + CSS.escape(id) + '"]');
+  }
+  function batchHtml(start) {
+    let h='';
+    for (let i=start; i<Math.min(start+25,S.msgs.length); i++)
+      h+=msgHtml(S.msgs[i],S.msgs[i-1],S.msgs[i+1]);
+    return h;
   }
   function msgsInner() {
     let h = olderCursor ? '<button type="button" class="g-btn g-wide" data-g="earlier">載入較早的訊息</button>' : '';
@@ -898,10 +905,6 @@
   function unlastRow(i) {
     const el=document.querySelector('#gmsgs .g-msg[data-mid="'+CSS.escape(S.msgs[i].id)+'"]');
     LK.unlast(el);
-    const batch=batches&&document.querySelectorAll('#gmsgs .g-batch')[Math.floor(i/25)];
-    if(!batch)return;
-    const from=Math.floor(i/25)*25;
-    batch._rows=S.msgs.slice(from,i+1).map((x,k)=>msgHtml(x,S.msgs[from+k-1],S.msgs[from+k+1])).join('');
   }
   // New lines do not replace the transcript or disturb an older batch.
   function appendLine(m) {
@@ -914,16 +917,15 @@
     if(n>=120&&batches) {
       if((n-1)%25===0) {
         end.insertAdjacentHTML('beforebegin','<div class="g-batch" style="display:' + batchFlow() + '" role="group" aria-label="訊息 '+n+'">'+html+'</div>');
-        watchBatch(end.previousElementSibling);
+        watchBatch(end.previousElementSibling,n-1);
       } else {
         const last=end.previousElementSibling;
         if(!last?.classList.contains('g-batch'))return repaintMsgs();
         last.setAttribute('aria-label','訊息 '+(Math.floor((n-1)/25)*25+1)+' 至 '+n);
         if(last.dataset.empty) {
-          last._rows+=html;
           showBatch(last);
           batches.unobserve(last);batches.observe(last);
-        } else {last.insertAdjacentHTML('beforeend',html);last._rows+=html;}
+        } else last.insertAdjacentHTML('beforeend',html);
       }
     } else {
       box.querySelector('.g-empty')?.remove();
@@ -947,6 +949,65 @@
     const end=R.run(m.content,text=>{node.data=text;},()=>{done=true;node.data=m.content;});
     if(!done)revealEnd=end;
   }
+  function acknowledge(local, delivered) {
+    // A live event can confirm the same optimistic row before the POST.
+    const i=S.msgs.indexOf(local);
+    if (i<0 || !delivered?.id) return;
+    if (S.msgs.some(x=>x.id===delivered.id)) {
+      S.msgs.splice(i,1);
+      if (S.view==='room') repaintMsgs();
+    } else replaceLine(i,delivered);
+  }
+  function compatibleRow(prior,m,prev,next) {
+    if (prior.sender!==m.sender || m.sender==='system' || prior.kind==='system' ||
+        m.kind==='system' || prior.meta?.recalled || m.meta?.recalled ||
+        (prior.meta?.gcall||'')!==(m.meta?.gcall||'')) return false;
+    if (prior.createdAt===m.createdAt) return true;
+    const day=t=>new Date(t).toDateString();
+    if (day(prior.createdAt)!==day(m.createdAt)) return false;
+    const header=!prev || day(prev.createdAt)!==day(m.createdAt);
+    if (header && hm(prior.createdAt)!==hm(m.createdAt)) return false;
+    const close=(a,b)=>b.createdAt-a.createdAt<300000;
+    if (prev && prev.sender===m.sender && close(prev,prior)!==close(prev,m)) return false;
+    if (next && next.sender===m.sender && close(prior,next)!==close(m,next)) return false;
+    return true;
+  }
+  function replaceLine(i,m) {
+    const prior=S.msgs[i], prev=S.msgs[i-1], next=S.msgs[i+1];
+    S.msgs[i]=m;
+    if (S.view!=='room') return;
+    const box=$('#gmsgs');
+    if (!box) return;
+    // System notices, recalls, date headers and grouping changes can
+    // alter adjacent bubbles. Only patch a stable, single-row layout.
+    if (box.__count!==S.msgs.length || !compatibleRow(prior,m,prev,next)) {
+      const keep=STK && !STK.atLatest() && captureRow(box,{has:id=>id!==prior.id});
+      repaintMsgs();
+      if (keep) restoreRow(box,keep);
+      return;
+    }
+    box.__messages=null;
+    const block=batches && box.querySelectorAll('.g-batch')[Math.floor(i/25)];
+    // A parked batch will read the current rows when it returns.
+    if (block?.dataset.empty) return;
+    const old=(block||box).querySelector('.g-msg[data-mid="'+CSS.escape(prior.id)+'"]');
+    if (!old) return repaintMsgs();
+    const html=msgHtml(m,prev,next);
+    if (prior.id===m.id && html===msgHtml(prior,prev,next)) return;
+    if (!next) finishReveal();
+    const tpl=document.createElement('template');
+    tpl.innerHTML=html;
+    const row=tpl.content.lastElementChild;
+    if (!row?.classList.contains('g-msg') || row.dataset.mid!==m.id) return repaintMsgs();
+    const focused=old.contains(document.activeElement);
+    const follow=STK ? STK.atLatest() : box.scrollHeight-box.scrollTop-box.clientHeight<160;
+    const above=!follow && old.getBoundingClientRect().bottom<=box.getBoundingClientRect().top;
+    const before=above && {height:box.scrollHeight,top:box.scrollTop};
+    old.replaceWith(row);
+    if (focused) row.querySelector('.g-bub')?.focus({preventScroll:true});
+    if (above) box.scrollTop=before.top+(box.scrollHeight-before.height);
+    if (STK) STK.follow(); else if (follow) scrollEnd();
+  }
   function repaintMsgs(typingOnly) {
     var box = $('#gmsgs'); if (!box) return;
     var near = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
@@ -954,7 +1015,10 @@
     if (typing) typing.innerHTML = typingLine();
     else {
       var html = msgsInner();
-      if (box.__messages !== html) { box.innerHTML = html; box.__messages = html; bindBatches(box); }
+      if (box.__messages !== html) {
+        box.innerHTML = html; bindBatches(box);
+        box.__messages = batches ? null : html;
+      }
     }
     if (typing) box.__messages = null;
     if (STK) STK.follow(); else if (near) scrollEnd();
@@ -1010,7 +1074,7 @@
     if (S.reply && S.reply.id && /^m_/.test(S.reply.id)) body.quoteId = S.reply.id;
     var local = { id: 'local_' + operationId, operationId, sender: 'user', kind: 'text', content: t, meta: S.reply ? { quote: { text: S.reply.text } } : {}, createdAt: Date.now(), local: true };
     S.reply = null; var rp = $('#greply'); if (rp) rp.hidden = true;
-    S.msgs.push(local); repaintMsgs(); scrollEnd();
+    S.msgs.push(local); appendLine(local); scrollEnd();
     // 會主動說話的一位都沒有，也沒有 @ 人：說一聲，不然會以為壞掉了
     var gs = S.conv.settings || {}, listed = function (k, m) { return (gs[k] || []).indexOf(m) >= 0; };
     var able = (S.conv.members || []).filter(function (m) { return !listed('muted', m); });
@@ -1019,10 +1083,7 @@
     return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }).then(function (msg) {
       if (msg?.id) W.confirmMessage(operationId, owner);
       if (!active(id) || owner !== W.draftOwner()) return;
-      // 即時事件可能比回應先到，已經換成正式訊息：indexOf 是 -1 時不能 splice（會刪到最後一則）
-      var i = S.msgs.indexOf(local);
-      if (i >= 0 && msg && msg.id) { if (S.msgs.some(function (x) { return x.id === msg.id; })) S.msgs.splice(i, 1); else S.msgs[i] = msg; }
-      repaintMsgs();
+      acknowledge(local,msg);
     }, function (e) {
       if (owner !== W.draftOwner()) return;
       if (acknowledged(id,operationId)) {
@@ -1589,12 +1650,13 @@
       if (m.sender === 'user') {
         const op=m.meta?.operationId;
         const li=S.msgs.findIndex(x=>op ? (x.local || x.localNotice) && x.operationId===op : x.local && !x.operationId && x.content===m.content);
-        if (li>=0) { S.msgs[li]=m; if (S.view==='room') repaintMsgs(); return; }
+        if (li>=0) { replaceLine(li,m); return; }
       }
       if (m.sender !== 'user') { S.typing[m.sender] = false; if (m.sender !== 'system' && !(m.meta && m.meta.gcall) && !st(S.conv).dnd) tone(st(S.conv).tone || ''); captureChain(m); }
       S.msgs.push(m); if (S.view === 'room') { if (STK && m.sender !== 'user') STK.added(1); appendLine(m); }
     } else if (ev.type === 'message_update' && ev.message) {
-      S.msgs = S.msgs.map(function (x) { return x.id === ev.message.id ? ev.message : x; }); if (S.view === 'room') repaintMsgs();
+      const index=S.msgs.findIndex(x=>x.id===ev.message.id);
+      if(index>=0) replaceLine(index,ev.message);
     } else if (ev.type === 'typing') {
       generationSeq++;
       if (!!S.typing[ev.sender] === !!ev.on) return;
