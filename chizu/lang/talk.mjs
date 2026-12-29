@@ -196,6 +196,24 @@ export default `
 下一堂 {0}{1} {2}|Next {0}{1} {2}|次 {0}{1} {2}|다음 {0}{1} {2}
 分機 {n}|ext. {n}|内線 {n}|내선 {n}
 今天的習慣|Today’s habits|今日の習慣|오늘 습관
+{0}的待辦有 {n} 件|{0} · {n} task[s]|{0}のタスク {n} 件|{0} 할 일 {n}개
+{0}完成 {n} 件待辦|{0} · {n} task[s] completed|{0}に完了したタスク {n} 件|{0} 완료한 할 일 {n}개
+{0}沒有完成的待辦|No tasks completed {0}|{0}に完了したタスクはありません|{0} 완료한 할 일이 없어요
+{0}的習慣|Habits for {0}|{0}の習慣|{0} 습관
+{0}沒有已完成的習慣|No habits completed {0}|{0}に達成した習慣はありません|{0} 완료한 습관이 없어요
+{0}的習慣都做到了|All habits done for {0}|{0}の習慣はすべて達成しました|{0} 습관을 모두 완료했어요
+{0}沒有要做的習慣|No habits scheduled for {0}|{0}に予定されている習慣はありません|{0} 예정된 습관이 없어요
+{0}已完成的習慣|Habits completed {0}|{0}に達成した習慣|{0} 완료한 습관
+{0}要做的習慣|Habits planned for {0}|{0}に予定されている習慣|{0} 예정된 습관
+{0}還沒完成的習慣|Habits left for {0}|{0}の未達成の習慣|{0} 남은 습관
+連續 {n} 天|{n} day[s] in a row|{n} 日連続|{n}일 연속
+連續 {n} 週|{n} week[s] in a row|{n} 週間連続|{n}주 연속
+請選擇還沒做或已完成|Choose either pending or completed|未達成か達成済みのどちらかを選んでください|미완료 또는 완료 중 하나를 선택해 주세요
+請指定要查看的起訖日期|Select a start and end date|開始日と終了日を指定してください|시작일과 종료일을 선택해 주세요
+請核對待辦日期，結束日不能早於開始日|Check the task dates. The end date cannot be earlier than the start date.|日付を確認してください。終了日は開始日以降にしてください。|할 일 날짜를 확인하세요. 종료일은 시작일보다 빠를 수 없어요.
+只看還沒做的|Pending only|未達成のみ|미완료만
+只看已完成|Completed only|完了済みのみ|완료만
+結束日 YYYY-MM-DD|End date YYYY-MM-DD|終了日 YYYY-MM-DD|종료일 YYYY-MM-DD
 {0}是 {1}「{2}」。|{0} is “{2}” at {1}.|{0}は {1}「{2}」です。|{0}: {1} ‘{2}’.
 一共|Total|合計|모두
 {0}進度 {1}|{0} progress {1}|{0}の進み具合 {1}|{0} 진행 {1}

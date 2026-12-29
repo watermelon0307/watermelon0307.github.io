@@ -7,7 +7,7 @@ const only = process.env.ONLY, T = (name, fn) => (only && !only.split(',').some(
 const MODS = { S: 'core/store.mjs', D: 'modules/habits/data.mjs', R: 'core/registry.mjs', T: 'core/time.mjs', L: 'ai/rules.mjs', H: 'modules/habits/tools.mjs' };
 await withTestCases(async ({ open }) => {
   const start = async (size = 'desktop', hash = '#/habits', seed) => {
-    const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.waitForTimeout(900);
+    const p = await open({ size, path: '/chizu/#/today' }); p.setDefaultTimeout(6000); await p.waitForSelector('.cz-page'); await p.locator('html[data-ready]').waitFor({ state:'attached', timeout:30000 });
     p.S = (fn, a) => p.evaluate(`Promise.all(${JSON.stringify(Object.values(MODS))}.map((u) => import('/chizu/' + u))).then((l) => { const m = Object.fromEntries(${JSON.stringify(Object.keys(MODS))}.map((k, i) => [k, l[i]])); m.S = m.S.store; m.a = ${JSON.stringify(a) ?? 'undefined'}; return (${fn})(m); })`);
     p.item = (id) => p.S(({ S, a }) => { const o = S.peek(a); return o && !o.deletedAt ? JSON.parse(JSON.stringify(o)) : null; }, id); if (seed) p.id = await p.S(seed); await p.evaluate((h) => { location.hash = h; }, typeof hash === 'function' ? hash(p.id) : hash); await p.waitForTimeout(900); return p;
   };
