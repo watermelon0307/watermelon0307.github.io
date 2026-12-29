@@ -1,0 +1,97 @@
+// Check node numbering, text-only keys and compiled output against a
+// straightforward DOM traversal. TEMPLATE_BASE optionally times a second
+// checkout, on the same page, in alternating order. No app data is loaded.
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {localBrowser} from '../check/browser-fixture.mjs';
+const read=path=>readFileSync(path,'utf8');
+function instrument(root,key) {
+  const runtime=read(join(root,'os/lib/dc-runtime.js'));
+  const marker='Vn(),Kn().then(Xn)';
+  assert(runtime.includes(marker));
+  return runtime.slice(0,runtime.indexOf(marker))+`
+    window.${key}={
+      parse:html=>Fe(new DOMParser().parseFromString(html,'text/html')).template,
+      annotate:src=>wDcAnnot(src,{draft:false}),
+      normalize:at,key:rn,
+      compile:src=>Zt(src,{draft:false,omelette:false,helmet:()=>()=>null,pseudoClass:()=>''})
+    };
+  })();`;
+}
+const base=process.env.TEMPLATE_BASE;
+const {browser,page,srv}=await localBrowser();
+const errors=[];
+page.on('pageerror',e=>errors.push(e.message));
+try {
+  const add=content=>page.addScriptTag({content});
+  await add(read('os/lib/react.production.min.js'));
+  await add(read('os/lib/react-dom.production.min.js'));
+  if(base)await add(instrument(base,'before'));
+  await add(instrument('.','current'));
+  const files=readdirSync('os').filter(f=>f.endsWith('.dc.html'));
+  const totals={count:0,numbered:0,keys:0};
+  for(const path of [...files,'sample']){
+    const html=path==='sample'?`<x-dc>
+      <!-- skip comment --><div data-dc-defer> 訊息 <b title="目錄">台北🌉</b>
+      <br><template><p>nested &amp; inert</p></template>
+      <span>  </span><i title="例">{{value}}</i>
+      <svg><g><text y="12">線索</text></g></svg>
+      <sc-if value="{{open}}"><strong>在這裡</strong></sc-if><span> 結束 </span>
+      </div></x-dc>`:read(join('os',path));
+    // A few legacy .dc.html paths are plain redirect documents.
+    if (!/<x-dc[\s>]/i.test(html))continue;
+    const result=await page.evaluate(({html,path})=>{
+      const src=current.parse(html);
+      const t=document.createElement('template');
+      t.innerHTML=current.normalize(src);
+      let numbered=0,keys=0;
+      function oldKey(el){
+        const detached=el.cloneNode(true);
+        for(const child of detached.querySelectorAll('*'))
+          for(const attr of [...child.attributes])child.removeAttribute(attr.name);
+        const s=detached.innerHTML;
+        let hash=5381;
+        for(let i=0;i<s.length;i++)hash=((hash<<5)+hash+s.charCodeAt(i))|0;
+        return s.length+'.'+(hash>>>0).toString(36);
+      }
+      function visit(node){
+        if (node.nodeType===1) {
+          node.setAttribute('data-dc-tpl',String(numbered++));
+          if(node.firstChild && (!node.firstElementChild || node.localName==='span')){
+            if(current.key(node)!==oldKey(node)) throw Error(path+' key '+node.localName);
+            keys++;
+          }
+        }
+        node.childNodes.forEach(visit);
+      }
+      visit(t.content);
+      if(t.innerHTML!==current.annotate(src)) throw Error(path+' annotation');
+      const make=version=>version.compile(src).__annotated;
+      const expected=make(current);
+      if (window.before && make(before)!==expected) throw Error(path+' output mismatch');
+      if(!window.before || !['Home.dc.html','Main.dc.html','FirstChat.dc.html','Settings.dc.html'].includes(path))
+        return {numbered,keys};
+      const data={before:[],current:[]};
+      const repeats=path==='FirstChat.dc.html'?10:2;
+      for(let i=0;i<15;i++) {
+        for(const name of i%2?['before','current']:['current','before']){
+          const version=window[name];
+          const start=performance.now();
+          for(let j=0;j<repeats;j++)make(version);
+          if(i)data[name].push((performance.now()-start)/repeats);
+        }
+      }
+      const pct=(v,p)=>+v.slice().sort((a,b)=>a-b)[Math.ceil(v.length*p)-1].toFixed(2);
+      const summary=Object.fromEntries(Object.entries(data).map(([k,v])=>[k,[pct(v,.5),pct(v,.75),pct(v,.95)]]));
+      return {numbered,keys,summary};
+    },{html,path});
+    if (result.summary) console.log(path,'compile ms p50/p75/p95',JSON.stringify(result.summary));
+    totals.count++;
+    totals.numbered+=result.numbered;
+    totals.keys+=result.keys;
+  }
+  assert.deepEqual(errors,[]);
+  assert(totals.numbered>1000 && totals.keys>500);
+  console.log('PASS templates',JSON.stringify(totals));
+} finally { await browser.close();srv.close(); }
