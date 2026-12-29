@@ -180,13 +180,35 @@
     return seen;
   }
   // 兩段文字有沒有真的共同的東西：不是常見字的兩字詞、英文字、或同一個概念（貓咪＝喵星人）
-  function shares(q, text) {
-    var a = feats(q), b = feats(text), k;
-    for (k in a) if (b[k] && (k.slice(0, 2) === 'w:' || (k.slice(0, 2) === 'b:' && a[k] >= 1))) return true;
-    var da = directConc(q), db = directConc(text);
-    for (k in da) if (db[k]) return true;
-    return false;
+  // Strict recall accepts a complete Latin/digit token, a significant
+  // Chinese bigram or a direct concept. It never consults single characters,
+  // trigrams or parent concepts, so don't construct those for each candidate.
+  function sharedWith(query) {
+    const latin=new Set(), bigrams=[];
+    for (const [term,weight] of Object.entries(feats(query))) {
+      if (term.startsWith('w:')) latin.add(term.slice(2));
+      if (term.startsWith('b:') && weight>=1) bigrams.push(term.slice(2));
+    }
+    let concepts, hints;
+    return text=>{
+      const t=normT(text);
+      if (latin.size) {
+        for (const word of t.match(/[a-z0-9]+/g)||[]) if (latin.has(word)) return true;
+      }
+      for (const pair of bigrams) if (t.includes(pair)) return true;
+      if (!concepts) {
+        concepts=directConc(query);
+        hints=CONC.filter(([,id])=>concepts[id]);
+      }
+      // A word may be part of a longer negated phrase. Confirm it with
+      // exactly the same longest-first masking used by the stored vectors.
+      if (!hints.some(([word])=>t.includes(word))) return false;
+      const present=directConc(text);
+      for (const group in concepts) if (present[group]) return true;
+      return false;
+    };
   }
+  function shares(q,text) { return sharedWith(q)(text); }
   function unit(v) {
     var n = 0, i; for (i = 0; i < v.length; i++) n += v[i] * v[i];
     n = Math.sqrt(n); if (n > 0) for (i = 0; i < v.length; i++) v[i] /= n;
@@ -1425,17 +1447,6 @@
   // the same scorer, stable ordering, strict cutoff and duplicate rules.
   function scorer(opt) {
     const types=opt.types||['mem','msg'],ex=opt.exclude;
-    let terms,concepts;
-    function shared(text) {
-      const q=opt.qtext||'';
-      terms??=Object.entries(feats(q)).filter(([k,n])=>k.startsWith('w:') || k.startsWith('b:')&&n>=1);
-      const words=feats(text);
-      for (const [k] of terms) if (words[k]) return true;
-      concepts??=directConc(q);
-      const direct=directConc(text);
-      for (const k in concepts) if (direct[k]) return true;
-      return false;
-    }
     return function consider(r,out) {
       if (!types.includes(r.type) || ex && (ex[r.id]||ex[r.k])) return;
       if (opt.from!=null && Number(r.at)<opt.from || opt.to!=null && Number(r.at)>=opt.to) return;
@@ -1448,9 +1459,10 @@
         value=similarity(opt.lq,r); rel=(value-TL)/(1-TL); via='local';
       }
       if (!(rel>0)) return;
-      if (opt.strict && via==='local' && !(value>=TS || (value>=TW && shared(r.text)))) return;
+      const verify=!!opt.strict && via==='local' && value<TS;
+      if (verify && value<TW) return;
       const boost=r.type==='mem'?1.08+0.03*((r.imp||3)-3):1;
-      out.push({r,score:Math.round(value*1000)/1000,rel:rel*boost,via});
+      out.push({r,score:Math.round(value*1000)/1000,rel:rel*boost,via,verify});
     };
   }
   function byScore(a,b) { return b.rel-a.rel; }
@@ -1474,7 +1486,7 @@
     }
     for (const rows of runs) if (rows.length) heap.push({rows,i:0,order:heap.length});
     for (let i=(heap.length>>1)-1;i>=0;i--) sink(i);
-    const cutoff=opt.strict&&heap.length?heap[0].rows[0].rel*TR:0;
+    let cutoff=0, shared;
     const keep=[],seen=new Set(),texts=[],vectors=[];
     let processed=0;
     while (heap.length && keep.length<(opt.limit||5)) {
@@ -1485,7 +1497,14 @@
         if (heap.length) heap[0]=last;
       }
       sink(0);
-      if (++processed%256===0) yield;
+      // Rank first. Only verify borderline text until the result is full.
+      // Set the cutoff from the first qualifying hit, never a rejected one.
+      if (++processed%32===0) yield;
+      if (x.verify) {
+        shared??=sharedWith(opt.qtext||'');
+        if (!shared(x.r.text)) continue;
+      }
+      if (!keep.length && opt.strict) cutoff=x.rel*TR;
       const norm=normDup(x.r.text), nd=norm.slice(0,80);
       if (seen.has(nd)) continue;
       if (keep.some((_,i)=>similarity(vectors[i],x.r)>0.9 ||
@@ -1493,7 +1512,7 @@
       seen.add(nd);
       vectors.push(dense(x.r));
       texts.push(norm);
-      keep.push(x);
+      keep.push({r:x.r,score:x.score,rel:x.rel,via:x.via});
     }
     return keep;
   }
