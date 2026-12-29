@@ -75,17 +75,25 @@ try {
   const [samples]=await Promise.all([page.waitForEvent('download'),el('#sample-csv').tap()])
   assert.equal(samples.suggestedFilename(),'WARMTH-RECORE-home-20261229.csv')
   const [header,...opened]=(await readFile(await samples.path(),'utf8')).trim().split(/\r?\n/).map(row=>row.split(','))
-  assert.equal(opened.length,48)
+  assert.equal(opened.length,64)
   assert.equal(header.length,18)
   const timing=metric=>header.indexOf(metric)
-  const versions=['1.7.46','1.9.56']
+  const versions=['1.7.46','1.9.98']
+  const medians=await el('#numbers .metrics .bar b').allTextContents()
+  assert.equal(medians.length,4)
   for (const [index,version] of versions.entries()) {
     for (const [phase,mode] of ['首開','快取重開'].entries()) {
       const group=opened.filter(row=>row[0]===version&&row[2]===mode)
-      assert.equal(group.length,12)
-      assert.equal(new Set(group.map(row=>row[1])).size,12)
+      assert.equal(group.length,16)
+      assert.equal(new Set(group.map(row=>row[1])).size,16)
+      assert.ok(group.every(row=>Number(row[timing('啟動角色數')])===[510,26][index]))
+      if(!phase){
+        const median=key=>group.map(r=>Number(r[timing(key)])).sort((a,b)=>a-b)[7]
+        assert.equal(numeric(medians[index]),median('桌面就緒ms'))
+        assert.equal(medians[index+2],(median('瀏覽器回報傳輸量B')/1e6).toFixed(2))
+      }
       for (const [column,label] of ['桌面就緒ms','遮罩消失ms'].entries()) {
-        const slow=group.map(row=>Number(row[timing(label)])).sort((a,b)=>a-b)[8]
+        const slow=group.map(row=>Number(row[timing(label)])).sort((a,b)=>a-b)[11]
         assert.equal(slow,numeric(pairs[phase*2+column][index]))
       }
     }

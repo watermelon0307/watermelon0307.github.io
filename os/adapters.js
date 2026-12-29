@@ -619,7 +619,7 @@
   W.adapt('Home', function (inst) {
     var I = window.WarmthIcons;
     if (!I) return;
-    var cfg = I.load(), imgs = {}, root = W.root();
+    var cfg, imgs, root = W.root();
     if (!root) return;
     var css = document.createElement('style');
     css.textContent =
@@ -637,12 +637,13 @@
     document.head.appendChild(css);
     // 時鐘字體：warmth.home.clockfont＝didone（粗襯線）／sans（原本的細字）；沒設＝跟著圖示：手繪灰套裝用粗襯線（介面工作室「字體」分頁可以改）
     function clockFont() {
+      if (!cfg) return;
       var k = ''; try { k = localStorage.getItem('warmth.home.clockfont') || ''; } catch (e) { k = ''; }
       var on = k === 'didone' || (k !== 'sans' && /^handdrawn/.test(cfg.style));
       document.documentElement.classList.toggle('wos-ckdid', on);
       document.documentElement.classList.toggle('wos-ddd', /^dandadan/.test(cfg.style));
     }
-    window.addEventListener('storage', function (e) { if (e.key === 'warmth.home.clockfont') clockFont(); });
+    window.addEventListener('storage', function (e) { if (e.key === 'warmth.home.clockfont') live ? clockFont() : reload(); });
     var names = Object.keys(I.NAME2ID).sort(function (a, b) { return b.length - a.length; });
     function appOf(tile) {
       var box = tile.closest('[data-app]');
@@ -652,47 +653,110 @@
       for (var i = 0; i < names.length; i++) if (label.indexOf(names[i]) === 0) return I.NAME2ID[names[i]];
       return '';
     }
-    var cache = {};
-    function urlFor(id) {
-      var key = id + '|' + (imgs[id] ? imgs[id].length : 0);
-      if (!(key in cache)) cache[key] = I.url(id, cfg, imgs);
-      return cache[key];
-    }
-    var busy = false;
-    function apply() {
-      if (busy) return;
-      busy = true;
-      try {
-        document.documentElement.classList.toggle('wos-nolabel', !cfg.label);
-        root.querySelectorAll('.tile').forEach(function (tile) {
-          var id = appOf(tile);
-          var img = tile.querySelector(':scope > img.wos-cu');
-          var u = id ? urlFor(id) : '';
-          if (!u) {
-            if (img) img.remove();
-            tile.classList.remove('wos-cu-on');
-            return;
-          }
-          if (!img) {
-            img = document.createElement('img');
-            img.className = 'wos-cu'; img.alt = ''; img.draggable = false;
-            tile.insertBefore(img, tile.firstChild);
-          }
-          var dk = u.length + ':' + id + ':' + (document.documentElement.classList.contains('wk-night') ? 'n' : 'm');
-          if (img.getAttribute('data-k') !== dk) { img.setAttribute('src', u); img.setAttribute('data-k', dk); }
-          tile.classList.add('wos-cu-on');
-        });
-      } finally { busy = false; }
-    }
-    var later = debounce(apply, 40);
+    let frame = 0, revision = 0, stale = true, live = false, ended = false;
+    let draw, retryOnShow = false;
+    const cache = new Map(), pending = new Set();
     function reload() {
-      cfg = I.load(); cache = {}; clockFont();
-      I.images.all().then(function (m) { imgs = m || {}; cache = {}; apply(); });
+      ++revision;
+      stale = true;
+      schedule();
     }
-    reload();
-    new MutationObserver(later).observe(root, { childList: true, subtree: true });
+    function schedule() {
+      if (live && !frame) frame = requestAnimationFrame(apply);
+    }
+    async function readPictures(ids, stamp) {
+      let data, failed = false;
+      try {
+        data = await (I.images.selected ? I.images.selected(ids) : I.images.all());
+      } catch (_) {
+        // Keep the artwork in storage. A failed lookup can be tried again
+        // on return to the desktop or the next Icon Studio update.
+        data = {};
+        failed = true;
+      }
+      if (!live || stamp !== revision || W.isCurrentProfile?.() === false) return;
+      if (failed) retryOnShow = true;
+      for (const id of ids) {
+        pending.delete(id);
+        imgs[id] = data[id] || '';
+        cache.delete(id);
+      }
+      schedule();
+    }
+    function apply() {
+      frame = 0;
+      if (!live || !homeVisible()) return;
+      if (stale) {
+        stale = retryOnShow = false;
+        cfg = I.load();
+        imgs = Object.create(null);
+        pending.clear();
+        cache.clear();
+        draw = I.batch ? I.batch(cfg, imgs) : id => I.url(id, cfg, imgs);
+        clockFont();
+        document.documentElement.classList.toggle('wos-nolabel', !cfg.label);
+      }
+      const wanted = [];
+      root.querySelectorAll('.tile').forEach(function (tile) {
+        const id = appOf(tile);
+        let img = tile.querySelector(':scope > img.wos-cu');
+        if (id && cfg.apps[id]?.mode === 'image' && !(id in imgs)) {
+          if (!pending.has(id)) { pending.add(id); wanted.push(id); }
+          // Don't flash the default artwork while replacing a picture.
+          if (img?.dataset.iconId === id) return;
+        }
+        if (id && !cache.has(id)) cache.set(id, draw(id));
+        const url = id && cache.get(id);
+        if (!url) {
+          if (img) img.remove();
+          tile.classList.remove('wos-cu-on');
+          return;
+        }
+        if (!img) {
+          img = document.createElement('img');
+          img.className = 'wos-cu'; img.alt = ''; img.draggable = false;
+          tile.insertBefore(img, tile.firstChild);
+        }
+        img.dataset.iconId = id;
+        // Two thumbnails or palette variants can have identical lengths.
+        if (img.getAttribute('src') !== url) img.setAttribute('src', url);
+        tile.classList.add('wos-cu-on');
+      });
+      observer.takeRecords();
+      if (wanted.length) readPictures(wanted, revision);
+    }
+    const observer = new MutationObserver(function (changes) {
+      if (frame) return;
+      for (const change of changes) {
+        if (change.type === 'attributes') {
+          if (change.target.matches('[data-app],.app') && change.target.querySelector('.tile')) return schedule();
+        } else {
+          if (change.target.matches?.('.tile')) return schedule();
+          for (const node of change.addedNodes) {
+            if (node.nodeType === 1 && (node.matches('.tile') || node.querySelector('.tile'))) return schedule();
+          }
+        }
+      }
+    });
+    function hide() {
+      live = false;
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      frame = 0;
+      if (pending.size || retryOnShow) reload();
+    }
+    function show() {
+      if (ended || live || !homeVisible()) return;
+      live = true;
+      observer.observe(root, { childList: true, subtree: true, attributeFilter: ['data-app','aria-label'] });
+      schedule();
+    }
+    homeLifetime(show, hide);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', e => { if (e.persisted) reload(); show(); });
+    W.onOwnerChange?.(() => { ended = true; hide(); });
     I.onChange(reload);
-    window.addEventListener('pageshow', reload);
+    show();
   });
 
   // 主畫面：開場主題的桌布（warmth.wallpaper 的 id 是 dream:主題）上不疊星星和光暈，看起來就是開場的那個畫面

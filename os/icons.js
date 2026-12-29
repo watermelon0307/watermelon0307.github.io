@@ -233,20 +233,22 @@
   }
   var rgba = function (c, a) { return 'rgba(' + c + ',' + a + ')'; };
   // 系統配色（localStorage warmth.ui.tone）是不是「夜」；auto＝跟著裝置的深色模式（和外殼、bridge.js 同一個判斷）
-  function nightTone() {
-    var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
-    if (k === 'auto') { try { return matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) { return false; } }
-    return k === 'night' || k === 'deep' || k === 'graphite';
+  // Snapshot the current palette once for each group of icons. Standalone
+  // previews still resolve it on every call, including the system setting.
+  function palette() {
+    var k = '';
+    try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) {}
+    var night = k === 'night' || k === 'deep' || k === 'graphite';
+    if (k === 'auto') {
+      try { night = matchMedia('(prefers-color-scheme: dark)').matches; } catch (e) {}
+    }
+    return { night: night, gray: k === 'graphite', deep: k === 'deep', ink: night ? null : TONE_INK[k] || null };
   }
-  // 深夜（原本比較黑的夜）：圖示底板也用深的那一組
-  function deepTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return k === 'deep'; }
-  // 灰（黑白灰階）：圖示底板是中性的石墨灰、線條銀白，不帶藍
-  function grayTone() { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } return k === 'graphite'; }
   // 粉、薄荷是完整主題：圖示的細線與落影換成主題色（夜和其他色調照舊）
   var TONE_INK = { sakura: ['#A04A6C', '#C2336B'], mint: ['#33715F', '#1A7A63'], aero: ['#fff', '#005396', 199], lagoon: ['#fff', '#413398', 252] };
-  function toneInk() {
-    var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; }
-    return TONE_INK[k] || null;
+  function batch(cfg, imgs) {
+    var tone = palette();
+    return function (id) { return url(id, cfg, imgs, tone); };
   }
 
   // ---------- 手繪灰套裝：四個 App 用畫好的插畫（os/art/handdrawn/），其他 App 用同一張點點灰紙＋炭黑粗線 ----------
@@ -272,7 +274,7 @@
     // 開場主題：圓角方形的玻璃底座＋細線圖示，不帶主題色、不發光（主題的顏色留給桌布本身）
     // 跟著系統配色：霧＝磨砂白玻璃、白色細邊、灰藍墨線；夜＝深色玻璃、霧白細線
     dream: function (app, P, H, shape) {
-      var sd = shape || shapeD('squircle', 12), night = nightTone(), ti = night ? null : toneInk();
+      var sd = shape || shapeD('squircle', 12), tone = P.tone || palette(), night = tone.night, ti = tone.ink;
       var defs = '<filter id="ds" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="' + (night ? 4 : 5) + '" stdDeviation="' + (night ? 5 : 7) + '" flood-color="' + (night ? '#000' : ti ? ti[1] : '#3C546E') + '" flood-opacity="' + (night ? 0.2 + 0.25 * P.shadow : 0.08 + 0.14 * P.shadow).toFixed(3) + '"/></filter>';
       // Gloss belongs to the generated default pack. Keep custom artwork untouched.
       if (ti && ti[2]) {
@@ -287,9 +289,9 @@
           '<g clip-path="url(#lens)"><ellipse cx="64" cy="32" rx="62" ry="33" fill="url(#glint)"/></g>' +
           glyph(app, P.scale * .92, 'fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"') };
       }
-      var body = '<path d="' + sd + '" fill="' + (night ? (grayTone() ? 'rgba(42,43,46,.7)' : deepTone() ? 'rgba(22,29,41,.66)' : 'rgba(46,55,70,.7)') : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
-        '<path d="' + sd + '" fill="none" stroke="' + (night ? (grayTone() ? 'rgba(232,233,237,.14)' : 'rgba(200,216,236,.14)') : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
-        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? (grayTone() ? '#E3E3E5' : deepTone() ? '#E6EBF2' : '#DDE3EB') : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
+      var body = '<path d="' + sd + '" fill="' + (night ? (tone.gray ? 'rgba(42,43,46,.7)' : tone.deep ? 'rgba(22,29,41,.66)' : 'rgba(46,55,70,.7)') : 'rgba(255,255,255,.8)') + '" filter="url(#ds)"/>' +
+        '<path d="' + sd + '" fill="none" stroke="' + (night ? (tone.gray ? 'rgba(232,233,237,.14)' : 'rgba(200,216,236,.14)') : 'rgba(255,255,255,.95)') + '" stroke-width="' + (night ? 1.4 : 2) + '"/>' +
+        glyph(app, P.scale * 0.84, 'fill="none" stroke="' + (night ? (tone.gray ? '#E3E3E5' : tone.deep ? '#E6EBF2' : '#DDE3EB') : ti ? ti[0] : '#4F6680') + '" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"');
       return { defs: defs, body: body };
     },
     clay: function (app, P, H, shape) {
@@ -568,27 +570,50 @@
   var dbp = null;
   function db() {
     if (dbp) return dbp;
-    dbp = new Promise(function (res, rej) {
+    var opening = new Promise(function (res, rej) {
       try {
         var r = indexedDB.open('warmth-os', 1);
         r.onupgradeneeded = function () { var d = r.result; if (!d.objectStoreNames.contains('icons')) d.createObjectStore('icons'); };
-        r.onsuccess = function () { res(r.result); };
+        r.onsuccess = function () {
+          var handle = r.result;
+          var release = function () { if (dbp === opening) { dbp = null; imgCache = null; } };
+          handle.onclose = release;
+          handle.onversionchange = function () { release(); handle.close(); };
+          res(handle);
+        };
         r.onerror = function () { rej(r.error); };
       } catch (e) { rej(e); }
     });
-    return dbp;
+    dbp = opening;
+    opening.catch(function () { if (dbp === opening) dbp = null; });
+    return opening;
   }
   function tx(mode, fn) {
     return db().then(function (d) {
       return new Promise(function (res, rej) {
         var t = d.transaction('icons', mode), st = t.objectStore('icons'), out = fn(st);
         t.oncomplete = function () { res(out && out.result !== undefined ? out.result : undefined); };
-        t.onerror = function () { rej(t.error); };
+        t.onabort = t.onerror = function () { rej(t.error); };
       });
     });
   }
   var imgCache = null;
   var images = {
+    // The launcher needs only the pictures used by the current tiles. Keep
+    // the full library, including unused artwork, available to Icon Studio.
+    selected: function (ids) {
+      var out = Object.create(null);
+      if (!ids.length) return Promise.resolve(out);
+      return tx('readonly', function (st) {
+        ids.forEach(function (id) {
+          var item = st.get(id);
+          item.onsuccess = function () {
+            if (typeof item.result === 'string') out[id] = item.result;
+          };
+        });
+        return { result: out };
+      });
+    },
     all: function () {
       if (imgCache) return Promise.resolve(imgCache);
       return db().then(function (d) {
@@ -596,7 +621,7 @@
           var out = {}, t = d.transaction('icons', 'readonly'), cur = t.objectStore('icons').openCursor();
           cur.onsuccess = function () { var c = cur.result; if (c) { out[c.key] = c.value; c.continue(); } };
           t.oncomplete = function () { imgCache = out; res(out); };
-          t.onerror = function () { res({}); };
+          t.onabort = t.onerror = function () { res({}); };
         });
       }).catch(function () { return {}; });
     },
@@ -631,7 +656,7 @@
     return { defs: defs, body: body };
   }
   /** 一個 App 圖示的 SVG 字串；回傳 '' 代表用設計稿原本的畫法 */
-  function svg(id, cfg, imgs) {
+  function svg(id, cfg, imgs, tone) {
     var app = APPS[id];
     if (!app) return '';
     cfg = cfg || readCfg();
@@ -644,19 +669,19 @@
       var H = baseHue(app, cfg, per), shapeId = cfg.shape;
       var autoShape = { sticker: 'none', paper: 'none', pixel: 'none' }[st];
       var sd = autoShape ? '' : shapeD(shapeId === 'none' ? (st === 'line' || st === 'chrome' || st === 'neon' || st === 'mono' ? 'none' : 'squircle') : shapeId, 12);
-      var P = { scale: cfg.scale, gloss: cfg.gloss, depth: cfg.depth, shadow: cfg.shadow, shapeId: shapeId };
+      var P = { tone: tone, scale: cfg.scale, gloss: cfg.gloss, depth: cfg.depth, shadow: cfg.shadow, shapeId: shapeId };
       part = DRAW[st](app, P, H, sd, st === 'mono' && (cfg.color ? rgb2hsl(hex2rgb(cfg.color))[2] < 50 : true));
       part.defs = (part.defs || '') + COMMON_DEFS;
     }
     var H2 = baseHue(app, cfg, per);
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><defs>' + part.defs + '</defs>' + part.body + deco(cfg.deco, H2[0]) + '</svg>';
   }
-  function url(id, cfg, imgs) {
+  function url(id, cfg, imgs, tone) {
     cfg = cfg || readCfg();
     var per = (cfg.apps && cfg.apps[id]) || {};
     var pk = HD_PACKS[per.style || cfg.style];
     if (pk && pk.art[id] && !(per.mode === 'image' && imgs && imgs[id])) return HD_BASE + pk.dir + pk.art[id];
-    var s = svg(id, cfg, imgs);
+    var s = svg(id, cfg, imgs, tone);
     return s ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s) : '';
   }
 
@@ -790,13 +815,17 @@
   function onChange(fn) { listeners.push(fn); }
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) { console.warn(e); } }); }
   if (bc) bc.onmessage = function (ev) { if (ev.data && ev.data.t === 'img') images.reset(); emit(); };
-  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons' || ((e.key === 'warmth.intro.settings' || e.key === 'warmth.ui.tone') && readCfg().style === 'dream')) emit(); });
-  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } if (k === 'auto' && readCfg().style === 'dream') emit(); }); } catch (e) { /* 舊瀏覽器 */ }
+  function usesTone() {
+    var cfg = readCfg();
+    return cfg.style === 'dream' || Object.keys(cfg.apps).some(function (id) { return cfg.apps[id].style === 'dream'; });
+  }
+  window.addEventListener('storage', function (e) { if (e.key === 'warmth.icons' || ((e.key === 'warmth.intro.settings' || e.key === 'warmth.ui.tone') && usesTone())) emit(); });
+  try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { var k = ''; try { k = localStorage.getItem('warmth.ui.tone') || ''; } catch (e) { k = ''; } if (k === 'auto' && usesTone()) emit(); }); } catch (e) { /* 舊瀏覽器 */ }
 
   window.WarmthIcons = {
     APPS: APPS, NAME2ID: NAME2ID, STYLES: STYLES, SHAPES: SHAPES, DECOS: DECOS, FRAMES: FRAMES, BORDERS: BORDERS, DEFAULTS: DEF,
     load: readCfg, save: function (c) { var ok = writeCfg(c); emit(); return ok; }, clean: clean,
-    images: images, svg: svg, url: url, shape: shapeD, HANDDRAWN: { base: HD_BASE, packs: HD_PACKS },
+    images: images, svg: svg, url: url, batch: batch, shape: shapeD, HANDDRAWN: { base: HD_BASE, packs: HD_PACKS },
     loadImage: loadImage, fileToDataURL: fileToDataURL, crop: crop, removeBackground: removeBackground,
     onChange: onChange
   };

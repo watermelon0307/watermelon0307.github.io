@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1999-stars";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v11000-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -94,7 +94,7 @@ const SDK_PLAYER_COPIES = [
   ["os/skin/aero.css",2365,"97fe8ce10afef3c6d9b7c9809d8b2ce2bccc7716fcdefa188ddb887ec58d2713"],
   ["os/skin/motion.js",12836,"439cbe531859f895d08de7074b134eacff0d506e72e7b0be0be217b1978359a6"],
   ["os/i18n.js",255865,"c700a52e77fcf686580e51caf09e3c68617bc996f4128f659098270f651a7987"],
-  ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
+  ["yw-idn.js",34220,"c888de9dc78618ad545702b02844b58769bf19d2ab4fa712593c95023f7ed5d9"],
   ["yw-sdk.js",5891,"59e6e93a0732933d782662ce34acd311c2a4a44a0b74e801acad14219a758233"],
   ["yw-release.js",8144,"0c33758e16c038e76f75faff9d4d59890b6e68e1e9cf1c9d882f5463f6eb7687"],
   ["os/developer/app.mjs",23666,"fc83c23929ab88f6ea7f8076532197124a2e0410af1312308d23977a988387a3"],
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1999-stars";
+const STARTUP_VERSION = "2026-12-29-v11000-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -854,7 +854,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",89304,"9b74dcf8f33f9075340aa3af0fda1ba7d08443fe6681ce3d80354a7fd1031be9"];
+const ENTRY_DOCUMENT = ["index.html",90296,"13900b5745de4a53959eba6e4a2ddc0609fd7c68e07c4b1686260f84cbb7bc07"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -952,7 +952,7 @@ const PATCH_FILES = [
   ["os/home-boards.css",56128,"5e88eba258f91dedeb98fc0b6ccd8a62bea110c2742a3e8676c1e5222a984ebb"],
   ["os/chat-styles.css",91186,"9c5aa7d79fed6aa3c20cf4f07d8eb69b7bbca97207741d5ebf557a9dd02d88d1"],
   ["os/adapt/settings.js",29991,"c2d066d709f9f66713b4444adbe4595bc7f3b85af000ea3f91103c223aeb5a8e"],
-  ["os/adapters.js",56894,"7e9dea03669ef59375de1793154cbe5d4ba1771b4a7f31afb5a2d43819e65efb"],
+  ["os/adapters.js",59181,"828ff45f5712cd0c423702b7b416aaa93074d2e38dd55be50f34a7e03dd5cde8"],
   ["os/agenda-availability.mjs",6254,"58970162a86516bd09cb38cd4f33eb389de7f512e9f1b980303953d8a7b85eb1"],
   ["os/agenda-browser.mjs",9706,"c91f726ad6487e957817e14dfbfa218622aba3ba0819d84b8e02d63ca655e601"],
   ["os/agenda-export.mjs",6183,"5000a3a8d278ee2745f343f7a07d5e8dd959719cdf07bb49f3868f1a2730722f"],
@@ -1028,7 +1028,7 @@ const PATCH_FILES = [
   ["os/home-chat.js",13350,"c0e74b1a49e5a93a59cbd5636da520403afbc96bb8d98faa73481ff0ab397495"],
   ["os/home-library.js",33754,"2b122270bf42fae157a7a4d6d614c4debbdffec2eec2b0382efa2b27991272d3"],
   ["os/home-sticky.js",25278,"39d385b7e9326bbe61acb8906c7c8050f48d9c16b2ad8dcaedacf22ce37c69dd"],
-  ["os/icons.js",80664,"8afd247c1fd5b1128004cc03ae2e1c5a5daab802a8f02b7a43ab9d35b766b929"],
+  ["os/icons.js",81591,"18de77906ad6035cada565651c63dd0c6443a1c4fafc08e8850f936aaf85904e"],
   ["os/ime/ime.js",59779,"2ecee82f1a46367cf9fb295c4a22f746d1f3d8d5cd2cf1c1923af1487fd6c707"],
   ["os/island-skins.js",19826,"e0e31ba9936737b86146ff520214a66097c3a89df8a638d913175719d0b764dd"],
   ["os/island.css",26985,"63b11f51ba2137d9dc600ce9a00dfb0829626cfcff9c8da8bfa2b0b8c32e1004"],
@@ -1110,7 +1110,7 @@ const PATCH_FILES = [
   ["yw-events.js",16145,"db4c68f8560687fb9f2b276fc0078a3637ddcc13446e1d4c137121ba45754dfa"],
   ["yw-extensions.js",8177,"07b3e7c1151469366ce36142cfe9b5b57ec77c989840b08e749e4bc61d7f0da5"],
   ["yw-files.js",35399,"97688e95fec66f1664cd50910c2aeb959f2da0fbf3d2e36bfaddfaa65b9abaa4"],
-  ["yw-idn.js",33230,"94e2b41d45d45634a4c32b47e0dffdd069aaf6685a36af6d6ffc9785f8fbdcdc"],
+  ["yw-idn.js",34220,"c888de9dc78618ad545702b02844b58769bf19d2ab4fa712593c95023f7ed5d9"],
   ["yw-len.js",23181,"e3aef817b234c12ea80a392722feaac34bf6d0c3e0f239e47989af1331f9984c"],
   ["yw-living-soul.js",25844,"4cc1ea09668ddb4d718582a0fe68c679d80e7653d232d734da86cd641fdd54b4"],
   ["yw-locate.js",16398,"535bb18e29c446404d0eb2119dc7f1f25be6bb5b0941bfce1a2cc9ac78f86673"],

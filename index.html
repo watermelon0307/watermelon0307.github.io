@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-29-v1999-stars" />
+    <meta name="yw-build" content="2026-12-29-v11000-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -50,14 +50,41 @@
   // local-only profile intact after the first sign-in and subsequent sign-out.
   var LOCAL_OWNER = 'local/guest';
   var ACCOUNT_SHARED = /^(yw\.idn|warmth\.(local\.screenlock\.|coins$|coinlog$|owned$|acct\.|cloud\.(on|asked|optout)$)|yw_call_)/;
-  function readObject(k) { try { return JSON.parse(rGet(k) || 'null'); } catch (e) { return null; } }
+  function readObject(k) { try { var v=rGet(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
   function validId(id) { return typeof id === 'string' && /^[a-zA-Z0-9_.@+-]{1,180}$/.test(id) ? id : ''; }
   function auth() {
     var s=readObject('yowen_supabase_auth_v1');
     return s && (s.currentSession || s);
   }
-  function sessUser() { var s=auth(); return validId(s && s.user && s.user.id); }
-  function mirrorUser() { var s=readObject('yowen_session'); return validId(s && s.id); }
+  // A render can check the same owner hundreds of times. Always read
+  // storage again: another frame can write before a storage event arrives.
+  // Reuse only the ID for identical bytes until the next microtask.
+  // Credentials, profiles and permission checks always use fresh data.
+  var ownerReads;
+  function releaseReads() { ownerReads = null; }
+  function ownerId(kind, raw) {
+    var hit = ownerReads && ownerReads[kind];
+    if (hit && hit.raw === raw) return hit.id;
+    if (hit) ownerReads[kind] = null;
+    if (!raw) return '';
+    var value = JSON.parse(raw);
+    if (kind === 'auth' && value) value = (value.currentSession || value).user;
+    var id = validId(value && value.id);
+    if (raw.length <= 65536) {
+      if (!ownerReads) {
+        ownerReads = Object.create(null);
+        Promise.resolve().then(releaseReads);
+      }
+      ownerReads[kind] = { raw: raw, id: id };
+    }
+    return id;
+  }
+  function sessUser() {
+    try { return ownerId('auth', rGet('yowen_supabase_auth_v1')); } catch (e) { return ''; }
+  }
+  function mirrorUser() {
+    try { return ownerId('mirror', rGet('yowen_session')); } catch (e) { return ''; }
+  }
   function currentUser() { return sessUser() || mirrorUser(); }
   var account=currentUser();
   var leaving=false;
@@ -161,7 +188,7 @@
   // 小號：各 App 讀登入資料時，看到的暱稱是目前身分的暱稱（AI 才會用這個身分稱呼你）
   function sessionView(v) {
     if (v && account) {
-      try { if (validId(JSON.parse(v).id)!==account) return null; }
+      try { if (ownerId('mirror', v)!==account) return null; }
       catch (e) { return null; }
     }
     if (!SCOPE || v == null) return v;
