@@ -8,7 +8,17 @@ const source = readFileSync(file('Main.dc.html'), 'utf8')
 const script = JSON.parse(readFileSync(file('first-chat.json'), 'utf8'))
 assert.ok(Number.isSafeInteger(script.version) && script.version > 0)
 assert.equal(script.ids.length, 9)
-assert.equal(new Set(script.ids).size, 9)
+// Version numbers are local data. Preserve the order of each released
+// script so interruption recovery does not need to store any message text.
+for (const v of Object.keys(script.previous)) {
+  assert.ok(/^(0|[1-9][0-9]*)$/.test(v) && Number(v)<script.version)
+}
+for (const idList of [script.ids,...Object.values(script.previous)]) {
+  assert.ok(Array.isArray(idList) && idList.length>0)
+  assert.ok(idList.every(id=>typeof id==='string' && /^[a-z][a-z0-9-]*$/.test(id)))
+  assert.equal(new Set(idList).size,idList.length)
+}
+assert.ok(script.previous[script.version-1])
 assert.deepEqual(Object.keys(script.locales).sort(), ['en','ja','ko','zh-Hans','zh-Hant'])
 for (const lang of Object.values(script.locales)) {
   assert.deepEqual(Object.keys(lang).sort(), Object.keys(script.locales['zh-Hant']).sort())
@@ -107,7 +117,7 @@ ${top}
         <button type="button" class="fc-skip" sc-camel-on-click="{{skip}}">{{ui.skip}}</button>
       </sc-if>
     </div>
-    <div class="fc-track" aria-hidden="true"><span style="transform: {{progress}}"></span></div>
+    <div class="fc-track" role="progressbar" aria-label="{{ui.title}}" aria-valuemin="0" aria-valuemax="{{total}}" aria-valuenow="{{completed}}"><span style="transform: {{progress}}"></span></div>
 ${list}
       <div class="fc-note">{{ui.note}}</div>
 ${line('list="{{msgs}}" as="m"')}

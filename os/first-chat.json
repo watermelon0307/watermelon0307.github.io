@@ -1,5 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
+  "previous": {
+    "0": ["hello","warmth","roles","style","coins","memory","folder","apps","done"],
+    "1": ["hello","warmth","roles","style","coins","memory","folder","apps","done"]
+  },
   "ids": [
     "hello",
     "warmth",

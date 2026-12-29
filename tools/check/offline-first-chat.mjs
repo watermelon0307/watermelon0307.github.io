@@ -4,10 +4,21 @@ import assert from 'node:assert/strict'
 export async function prepare(page) {
   assert.ok(await page.evaluate(()=>YWTutorial.startChat({restart:true})))
   const frame=page.frameLocator('.wos-win.top.ready iframe[src*="FirstChat.dc.html"]')
-  await frame.locator('.cr-send').click()
-  await frame.locator('.fc-reveal').click()
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.local.first-chat')).done===1)
-  await frame.locator('.fc-skip').click()
+  if (process.env.OFFLINE_LESSON_PENDING==='1') {
+    // Leave in the same task, before the 300 ms typing indicator finishes.
+    const prior=await frame.locator('.cr-send').evaluate(el=>{
+      el.click()
+      document.querySelector('.fc-skip').click()
+      const {done,pending,skipped}=JSON.parse(localStorage.getItem('warmth.local.first-chat'))
+      return {done,pending,skipped}
+    })
+    assert.deepEqual(prior,{done:0,pending:true,skipped:true})
+  } else {
+    await frame.locator('.cr-send').click()
+    await frame.locator('.fc-reveal').click()
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem('warmth.local.first-chat')).done===1)
+    await frame.locator('.fc-skip').click()
+  }
   await page.waitForFunction(()=>WarmthOS.current==='Home' && !document.querySelector('iframe[src*="FirstChat"]'))
 }
 export async function verify(page) {
@@ -27,6 +38,9 @@ export async function verify(page) {
   const frame=page.frameLocator('.wos-win.top.ready iframe[src*="FirstChat.dc.html"]')
   await frame.locator('.cr-send').waitFor()
   assert.equal(await frame.locator('.cr-mine').count(),1)
+  const version=await frame.locator('#lesson-script').evaluate(el=>JSON.parse(el.textContent).version)
+  const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('warmth.local.first-chat')))
+  assert.deepEqual([saved.version,saved.done,saved.pending],[version,1,false])
   assert.ok((await frame.locator('.cr-who-s').textContent()).includes('2/9'))
   await frame.locator('.cr-send').click()
   await frame.locator('.fc-reveal').click()

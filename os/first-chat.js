@@ -58,15 +58,22 @@
         if (obj && Number.isInteger(obj.version) && obj.version > script.version) return undefined;
         if (!obj || !Number.isInteger(obj.version) || obj.version < 0 ||
             typeof obj.attempt !== 'string' || !/^[a-z0-9]{1,12}$/.test(obj.attempt) ||
-            !Number.isInteger(obj.done) || obj.done < 0 || obj.done > length) return null;
-        if (obj.version !== script.version) {
-          // An update may move a step. Only restore an unchanged prefix.
-          const pos = ids.indexOf(obj.last);
-          // Re-reading the old record in save() must return the same attempt,
-          // or the first post-upgrade save would look like another tab's reset.
-          return { version:script.version, attempt:obj.attempt, done:pos === obj.done - 1 ? obj.done : 0 };
-        }
-        return obj;
+            !Number.isInteger(obj.done) || obj.done < 0) return null;
+        // A newer client owns its own progress. Keep unknown layouts safe
+        // on this device even if a cached copy of the room is opened.
+        const previous = obj.version === script.version ? ids : script.previous?.[obj.version];
+        if (!Array.isArray(previous)) return undefined;
+        if (obj.done > previous.length ||
+            (obj.done && obj.last !== previous[obj.done-1]) ||
+            (obj.pending != null && typeof obj.pending !== 'boolean')) return null;
+        if (obj.version === script.version) return obj;
+        // Only the common prefix is safe to restore. An earlier pair of
+        // steps may have traded places without moving the last completed ID.
+        // The tap was persisted *before* the typing animation, so it counts.
+        const through = Math.min(length, previous.length, obj.done + Number(obj.pending === true));
+        let matched = 0;
+        while (matched < through && ids[matched] === previous[matched]) ++matched;
+        return { version: script.version, attempt: obj.attempt, done: matched };
       } catch {
         // An incomplete JSON record can be repaired locally.
         return null;
@@ -307,12 +314,16 @@
       stopMotion();
       window.WOS.home();
     }
+    function describeRoom() {
+      document.title = ui.title;
+      document.documentElement.lang = script.locales[locale] ? locale : 'zh-Hant';
+    }
     function onLanguage() {
       if (lang() === locale) return;
       if (busy()) finish(true);
       locale = lang();
       ui = script.locales[locale] || script.locales['zh-Hant'];
-      document.title = ui.title;
+      describeRoom();
       announcement = '';
       redraw();
     }
@@ -368,7 +379,7 @@
       if (!e.target.closest('button') && !window.getSelection()?.toString()) reveal();
     }
     function mount() {
-      document.title = ui.title;
+      describeRoom();
       listen(true);
       const list = room('msglist');
       if (list) size?.observe(list);
@@ -435,7 +446,7 @@
         dz:{ n:off,m:off,meMark:ui.you,avR:'50%',meBg:'var(--wk-surface-solid)',meInk:'var(--wk-ink)' },
         xmic:{sendD:'flex'}, sendOp:busy() ? .42 : 1,sendT:'none',
         draft: stage === 'idle' ? ui.lines[done][0] : busy() ? ui.auto : '',
-        progress:'scaleX('+(done/length)+')', announcement,
+        completed:done, total:length, progress:'scaleX('+(done/length)+')', announcement,
         send, back:() => window.WOS.back(), skip:() => leave(true), exit:() => leave(false), restart, reveal };
     }
     return { values, mount, dispose, painted };

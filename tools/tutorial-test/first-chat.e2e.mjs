@@ -112,6 +112,11 @@ async function at(f,ui,i){
   assert.equal(await f.locator('#draft').evaluate(el=>el.readOnly&&el.inputMode==='none'),true)
   assert.ok((await f.locator('.cr-who-s').innerText()).includes((i+1)+'/9'))
   assert.equal(await f.locator('.cr-mine').count(),i)
+  const progress=f.getByRole('progressbar',{name:ui.title})
+  assert.equal(await progress.getAttribute('aria-valuenow'),String(i))
+  assert.equal(await progress.getAttribute('aria-valuemax'),String(intro.ids.length))
+  const locale=Object.keys(intro.locales).find(key=>intro.locales[key]===ui)
+  assert.equal(await f.locator('html').getAttribute('lang'),locale)
   assert.equal(await f.locator('.cr-their .xs-orig').count(),i+1)
 }
 async function turn(f,ui,i,slow=false){
@@ -159,8 +164,8 @@ async function full(){
       const fetchApp=window.fetch,wrap=window.YWCores.chatCue
       window.fetch=function(url,opt={}){
         const path=typeof url==='string'?url:url?.url||''
-        // The host still performs HEAD /index.html and its own read-only
-        // agenda refresh. A disabled notification scheduler also clears
+        // The host may refresh its own read-only agenda. A disabled
+        // notification scheduler also clears
         // its local push receipts on boot. Exempt only its empty reset.
         const name=new URL(path,location.href).pathname
         const method=(opt.method||url?.method||'GET').toUpperCase()
@@ -333,6 +338,12 @@ async function edgeCases(){
       assert.equal((await checkpoint(p)).version,intro.version)
       assert.equal((await checkpoint(p)).done,4)
       await leave(g)
+      const interrupted=await checkpointSeed({...prev,pending:true,skipped:true})
+      await at(interrupted,ui,4)
+      const resumed=await checkpoint(p)
+      assert.equal(resumed.attempt,prev.attempt)
+      assert.deepEqual([resumed.version,resumed.pending,resumed.done],[intro.version,false,4])
+      await leave(interrupted)
       const h=await checkpointSeed({...prev,last:intro.ids[6]})
       await at(h,ui,0)
       await leave(h)
@@ -552,6 +563,51 @@ async function overlap(){
 }
 // A failed read doesn't mean this account has an empty checkpoint.
 // A transient write error should not disable later saves for this lesson.
+// Exercise a locally updated script, including a refresh between the tap
+// and the last animation frame. Keep all requests on disposable loopback.
+async function upgrades(){
+  const {ctx,p,errors}=await boot(390,844,'zh-Hant',true,true)
+  try{
+    const ui=intro.locales['zh-Hant']
+    await at(p,ui,0)
+    const page=readFileSync('os/FirstChat.dc.html','utf8')
+    const original=JSON.stringify(intro).replaceAll('<','\\u003c')
+    assert.equal(page.split(original).length,2)
+    let next
+    const api=[]
+    p.on('request',r=>{if(r.url().includes('/api/'))api.push(r.method())})
+    await p.route('**/os/FirstChat.dc.html',r=>r.fulfill({contentType:'text/html; charset=utf-8',
+      body:page.replace(original,()=>JSON.stringify(next).replaceAll('<','\\u003c'))}))
+    const prior={attempt:'upgrade',version:intro.version,skipped:true,pending:true}
+    async function load(done,extra={}){
+      await p.evaluate(([key,record])=>localStorage.setItem(key,JSON.stringify(record)),
+        [KEY,{...prior,done,last:intro.ids[done-1]||'',...extra}])
+      await p.reload({waitUntil:'domcontentloaded'})
+      await p.locator('.cr-send,.fc-start').first().waitFor()
+      return checkpoint(p)
+    }
+    next={...intro,version:intro.version+1,previous:{...intro.previous,[intro.version]:intro.ids}}
+    for (const i of [0,3,8]){
+      const saved=await load(i)
+      assert.deepEqual([saved.attempt,saved.done,saved.pending,saved.last],['upgrade',i+1,false,intro.ids[i]])
+      if (i===8) await p.locator('.fc-start').waitFor()
+      else await at(p,ui,i+1)
+    }
+    // Two earlier topics change places, but the last completed ID and
+    // position still match. Only the first unchanged step can be restored.
+    next.ids=[...intro.ids]
+    ;[next.ids[1],next.ids[2]]=[next.ids[2],next.ids[1]]
+    assert.equal((await load(5,{pending:false})).done,1)
+    await at(p,ui,1)
+    await ctx.setOffline(true)
+    await p.locator('.cr-send').click()
+    await at(p,ui,2)
+    assert.deepEqual(api,[])
+    assert.deepEqual(errors,[])
+    console.log('PASS pending first/middle/final tap, reordered earlier steps, offline continuation')
+  }finally{await ctx.close()}
+}
+
 async function recovery(){
   const {ctx,p,errors,requests}=await boot(390,844,'zh-Hant',true,true)
   const ui=intro.locales['zh-Hant']
@@ -617,6 +673,7 @@ async function recovery(){
 }
 try{
   const mode=process.env.FIRST_MODE
+  if(!mode||mode==='update')await upgrades()
   if(!mode||mode==='recovery')await recovery()
   if(!mode||mode==='overlap'||mode==='peers')await overlap()
   if(mode==='motion')await motion()
