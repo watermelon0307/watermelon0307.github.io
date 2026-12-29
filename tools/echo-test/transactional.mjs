@@ -1,0 +1,295 @@
+// Bounded release acceptance. Defaults to a disposable *local* PostgreSQL DB.
+// The hosted mode has one fixed project and no endpoint/query/input parameters.
+// Test IDs are generated here. There is no password or usable session for them.
+// Every connection stays in one transaction, always rolled back.
+import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as pace } from 'node:timers/promises';
+import { newSeat, openSession } from '../../os/social/echo-keys.mjs';
+const env = process.env;
+const hosted = env.ECHO_CHECK_SITE === 'production';
+const ref = 'lsgxrixqabdtlabjqyuz';
+const requireThat = (ok, detail) => {
+  if (!ok) throw new Error(detail);
+};
+const sqlString = (x) => "'" + String(x).replaceAll("'", "''") + "'";
+const report = (s) => console.log(s);
+const quantile = (nums, q) => nums.slice().sort((a, b) => a - b)[Math.ceil(nums.length * q) - 1];
+const fixed = (n) => n.toFixed(1);
+let settings,
+  local,
+  abort = false,
+  operations = 0;
+async function target() {
+  if (!hosted) {
+    requireThat(env.PGHOST?.startsWith('/') && /^[0-9]+$/.test(env.PGPORT), 'requires a local test socket');
+    const { fixture } = await import('../social-test/database.mjs');
+    local = fixture();
+    const name = local.run('select current_database()');
+    requireThat(/^social_test_[a-f0-9]{32}$/.test(name), 'invalid local fixture');
+    return { PGHOST: env.PGHOST, PGPORT: env.PGPORT, PGDATABASE: name };
+  }
+  requireThat(
+    env.GITHUB_ACTIONS === 'true' &&
+      env.GITHUB_EVENT_NAME === 'workflow_dispatch' &&
+      env.GITHUB_REF === 'refs/heads/main' &&
+      env.GITHUB_REPOSITORY === 'watermelon0307/watermelon0307.github.io' &&
+      env.SUPABASE_ACCESS_TOKEN &&
+      env.SUPABASE_DB_PASSWORD,
+    'manual production job only',
+  );
+  const meta = await fetch('https://api.supabase.com/v1/projects/' + ref + '/config/database/pooler', {
+    headers: { Authorization: 'Bearer ' + env.SUPABASE_ACCESS_TOKEN },
+    redirect: 'error',
+    signal: AbortSignal.timeout(8000),
+  });
+  requireThat(meta.ok, 'pooler unavailable');
+  const result = await meta.json();
+  const rows = (Array.isArray(result) ? result : [result]).filter((row) => row?.db_host);
+  const cfg = rows.find((r) => r.pool_mode === 'session') || rows[0];
+  requireThat(
+    cfg && /^[a-z0-9.-]+\.pooler\.supabase\.com$/.test(cfg.db_host) && cfg.db_user === 'postgres.' + ref,
+    'unexpected project',
+  );
+  return {
+    PGHOST: cfg.db_host,
+    PGPORT: '5432',
+    PGUSER: cfg.db_user,
+    PGDATABASE: 'postgres',
+    PGSSLMODE: 'require',
+    PGPASSWORD: env.SUPABASE_DB_PASSWORD,
+  };
+}
+function connection() {
+  const p = spawn('psql', ['-X', '-qAt', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=sqlstate'], {
+    env: {
+      ...settings,
+      PATH: env.PATH,
+      LANG: 'C.UTF-8',
+      PGAPPNAME: 'warmth-echo-acceptance',
+      PGCONNECT_TIMEOUT: '6',
+    },
+    stdio: 'pipe',
+  });
+  let pending,
+    state = '',
+    broken = false;
+  const complete = () => {
+    broken = true;
+    pending?.fail(new Error('SQL failed ' + state));
+  };
+  p.stdin.on('error', complete);
+  p.on('error', complete);
+  p.on('exit', complete);
+  p.stderr.on('data', (chunk) => {
+    const match = /\b(?:ERROR|FATAL):\s+([A-Z0-9]{5})\b/.exec(chunk);
+    if (match) state = match[1];
+  });
+  const exit = new Promise((res) => p.once('close', res));
+  const output = createInterface({ input: p.stdout, terminal: false });
+  output.on('line', (line) => {
+    if (!pending) return;
+    if (line === 'READY') {
+      pending.done(pending.lines);
+      return;
+    }
+    if (line) pending.lines.push(line);
+  });
+  const query = async (sql, limit = 4000) => {
+    requireThat(!pending && !broken, 'connection unavailable');
+    let watch;
+    try {
+      return await new Promise((done, fail) => {
+        pending = { lines: [], done, fail };
+        watch = setTimeout(() => {
+          p.kill('SIGTERM');
+          fail(new Error('hard timeout'));
+        }, limit);
+        p.stdin.write(sql + ';\n\\echo READY\n');
+      });
+    } finally {
+      pending = null;
+      clearTimeout(watch);
+    }
+  };
+  const close = async () => {
+    try {
+      if (!broken) await query('rollback', 2200);
+    } finally {
+      p.stdin.end();
+      const timer = setTimeout(() => p.kill('SIGTERM'), 2000);
+      await exit;
+      clearTimeout(timer);
+      output.close();
+    }
+  };
+  return { query, close };
+}
+async function work(width) {
+  const { query, close } = connection();
+  const users = [randomUUID(), randomUUID()],
+    profiles = [randomUUID(), randomUUID()],
+    cohort = randomUUID();
+  const [a, b] = await Promise.all([newSeat(), newSeat()]);
+  const samples = [];
+  async function call(i, action, extra = {}) {
+    requireThat(!abort && ++operations <= 175, 'fixed request budget reached');
+    if (hosted) await pace(150);
+    const args = { p_ticket: i ? b.ticket : a.ticket, p_action: action, ...extra };
+    const params = Object.entries(args)
+      .map(([key, val]) => key + '=>' + sqlString(val))
+      .join(',');
+    const claims = JSON.stringify({ sub: users[i], role: 'authenticated' });
+    const start = performance.now();
+    const result = await query(
+      'set local "request.jwt.claim.sub"=' +
+        sqlString(users[i]) +
+        ';set local "request.jwt.claims"=' +
+        sqlString(claims) +
+        ';select public.warmth_link_echo(' +
+        params +
+        ')::text',
+    );
+    const took = performance.now() - start;
+    samples.push(took);
+    requireThat(took < 2000 && result.length === 1, 'latency or result guard');
+    return JSON.parse(result[0]);
+  }
+  try {
+    const ok = await query(
+      "begin;set local statement_timeout='1800ms';set local lock_timeout='350ms';set local idle_in_transaction_session_timeout='10s';" +
+        "select case when current_setting('max_connections')::int-(select count(*) from pg_stat_activity)>=" +
+        (8 + width) +
+        " and not exists(select from pg_trigger where tgrelid='auth.users'::regclass and not tgisinternal and tgenabled<>'D')" +
+        " and not has_table_privilege('authenticated','warmth_echo.seats','select') then 'ready' else 'stop' end",
+      10500,
+    );
+    requireThat(ok[0] === 'ready', 'preflight stopped: capacity, privileges or user hooks');
+    // Neither the synthetic users nor any profile or pulse is ever visible
+    // to another transaction. No email, phone, Auth API, push or chat delivery.
+    const comma = (fn) => users.map((id, i) => fn(sqlString(id), sqlString(profiles[i]))).join(',');
+    await query(
+      'insert into auth.users(id) values ' +
+        comma((u) => '(' + u + ')') +
+        ';insert into public.warmth_link_profiles(id,user_id,code,nickname) values ' +
+        comma((u, f) => '(' + f + ',' + u + ",public.warmth_link__code(),'Echo test')") +
+        ';insert into warmth_echo.members(person,cohort,band,voice,expires) values ' +
+        comma((u, f) => '(' + f + ',' + sqlString(cohort) + ",'18+',true,now()+interval '5 minutes')") +
+        ';set local role authenticated',
+    );
+    requireThat((await call(0, 'status')).eligible, 'unapproved fixture');
+    requireThat(
+      (await call(0, 'join', { p_topic: 'art', p_pub: a.pub })).state === 'waiting',
+      'unexpected initial state',
+    );
+    const second = await call(1, 'join', { p_topic: 'art', p_pub: b.pub });
+    const first = await call(0, 'poll');
+    requireThat(
+      first.state === 'paired' && first.room === second.room && first.key === b.pub && second.key === a.pub,
+      'pair isolation failed',
+    );
+    const [one, two] = await Promise.all([openSession(a, first), openSession(b, second)]);
+    const room = { p_room: first.room };
+    const invite = await call(0, 'offer', room);
+    requireThat(invite.call === 'outgoing', 'invalid offer');
+    const voice = { ...room, p_call: invite.nonce };
+    requireThat((await call(1, 'answer', voice)).call === 'live', 'consent missing');
+    let cursor = [0, 0];
+    for (let j = 0; j < 3; j++)
+      for (const i of [0, 1]) {
+        const content = 'QA · ' + randomUUID();
+        const packet = await (i ? two : one).write(content);
+        await call(i, 'send', { ...room, p_tag: packet.tag, p_box: packet.box, p_after: cursor[i] });
+        const { messages } = await call(1 - i, 'poll', { ...room, p_after: cursor[1 - i] });
+        requireThat(
+          messages.length === 1 && (await (i ? one : two).read(messages[0])) === content,
+          'message not confirmed',
+        );
+        cursor[1 - i] = messages[0].seq;
+      }
+    requireThat((await call(1, 'hangup', voice)).call === 'idle', 'hangup failed');
+    requireThat((await call(1, 'leave')).state === 'closed', 'leave failed');
+    requireThat((await call(0, 'poll')).state === 'closed', 'session not closed');
+    await query('reset role;rollback');
+    const ids = profiles.map(sqlString).join(',');
+    const roomID = sqlString(first.room);
+    const check = await query(
+      'begin read only;set local statement_timeout=1800;select ' +
+        '(select count(*) from auth.users where id in (' +
+        users.map(sqlString).join(',') +
+        '))+' +
+        '(select count(*) from public.warmth_link_profiles where id in (' +
+        ids +
+        '))+' +
+        '(select count(*) from warmth_echo.members where person in (' +
+        ids +
+        '))+' +
+        '(select count(*) from warmth_echo.seats where person in (' +
+        ids +
+        '))+' +
+        '(select count(*) from warmth_echo.rooms where id=' +
+        roomID +
+        ')+' +
+        '(select count(*) from warmth_echo.packets where room=' +
+        roomID +
+        ')+' +
+        '(select count(*) from warmth_echo.receipts where person in (' +
+        ids +
+        '))+' +
+        '(select count(*) from warmth_echo.cancelled where person in (' +
+        ids +
+        '));rollback',
+    );
+    requireThat(check[0] === '0', 'rollback check failed');
+    return samples;
+  } catch (e) {
+    abort = true;
+    throw e;
+  } finally {
+    await close();
+  }
+}
+try {
+  settings = await target();
+  report(
+    'ECHO ' + (hosted ? 'hosted' : 'local') + ' transactional check · SQL client times including round trip',
+  );
+  for (const width of [1, 2, 4]) {
+    const t = performance.now();
+    const workers = await Promise.allSettled(Array.from({ length: width }, () => work(width)));
+    const failure = workers.find((x) => x.status !== 'fulfilled');
+    if (failure) throw failure.reason;
+    const samples = workers.flatMap((x) => x.value);
+    const duration = (performance.now() - t) / 1000;
+    report(
+      'PASS ' +
+        width +
+        ' concurrent pairs · ' +
+        samples.length +
+        ' RPC · p50 ' +
+        fixed(quantile(samples, 0.5)) +
+        ' ms · p95 ' +
+        fixed(quantile(samples, 0.95)) +
+        ' ms · max ' +
+        fixed(Math.max(...samples)) +
+        ' ms · ' +
+        fixed(duration) +
+        ' s · all rolled back',
+    );
+    requireThat(quantile(samples, 0.95) < 1200, 'slow stage, no further load');
+  }
+  report(
+    'PASS ' +
+      operations +
+      ' RPCs · 7 isolated pairs · 42 encrypted messages · no persistent test users or room data',
+  );
+} catch (e) {
+  // Filter arbitrary service/connection error messages out of hosted logs.
+  console.error(
+    'Stopped: ' + (/^[a-zA-Z ,:]+(?: [A-Z0-9]{5})?$/.test(e.message) ? e.message : 'service check failed'),
+  );
+  process.exitCode = 1;
+} finally {
+  local?.drop();
+}

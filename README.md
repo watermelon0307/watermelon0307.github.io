@@ -9,6 +9,8 @@
 
 從「聊天 → 通訊錄」或「聊天 → 發現」打開。未登入可試用[本機示範](https://watermelon0307.github.io/os/Social.html)。聯機服務與本機資料的範圍請見[功能與測試說明](docs/warmth-social.md)。
 
+登入後從「好友 → 匿名交流」進入 [WARMTH ECHO](docs/warmth-echo.md)，或在雙向好友名片開啟「加密私聊」。匿名配對須經獨立核驗，語音另須雙方均具備權限並同意接聽。
+
 ## [VOX PARTY · 聲音遊樂場](https://watermelon0307.github.io/vox-party/)
 
 猜歌、盲配音、模仿與多人聲音派對。網頁可單人遊玩，或開啟最多 8 人的好友房。[多人連線與開發說明](vox-party/README.md)。

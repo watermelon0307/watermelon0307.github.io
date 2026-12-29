@@ -30,7 +30,8 @@
 | 共享內容 | 新表開啟 RLS 並撤銷直接存取權。RPC 從目前登入者取得名片，不接受自報發件人。狀態、共享文字和動態沿用 Link 的內容安全檢查。即時通知只傳變更提示，內容重新經過授權讀取。資料庫以明文儲存文字，尚未提供端對端加密。 |
 | 限制互動 | 共享空間與動態需雙向好友、雙方允許訊息和邀請、沒有封鎖且既有保護標記一致。暫時限制期間無法讀取對方內容，解除限制後原有分享可能恢復。可主動撤回或關閉。 |
 | AI 與其他應用 | 使用 OS 導覽、聊天意圖與角色清單。沒有把私人對話、動態、共享內容或匿名草稿送到模型。ANGEL.NET、新霓市、好友戰役、角色工坊和 ANGEL FM 使用原有入口及各自權限，尚未統一全部社交資料。 |
-| WARMTH ECHO | 獨立臨時暱稱與本機漂流瓶，不把主帳號資料寫入漂流瓶。重新整理後清除。匿名信箱與聯絡人是範例，檢舉不會送到管理員。沒有真人匿名私訊、語音、交換身分或轉好友服務。 |
+| WARMTH ECHO | 獨立臨時暱稱與本機漂流瓶，不把主帳號資料寫入漂流瓶。重新整理後清除。匿名信箱與聯絡人是範例，檢舉不會送到管理員。登入後從「匿名交流」進入 [ECHO 加密會話](warmth-echo.md)。真人配對須先通過獨立核驗，只有雙方都有權限且同意才開啟語音。匿名檢舉會寫入聯機檢舉佇列。未開放交換身分或轉好友。 |
+| 加密私聊 | 從雙向好友名片發出邀請，對方接受後才建立端對端加密會話。一般聊天、歷史訊息、共享空間與動態不在加密範圍內。 |
 
 ## 部署與驗證
 
@@ -38,8 +39,9 @@
 
 - [20270314_warmth_social.sql](../supabase/migrations/20270314_warmth_social.sql) 提供 social_space、social_directory、social_roster。
 - [20270315_warmth_social_feed.sql](../supabase/migrations/20270315_warmth_social_feed.sql) 提供 social_feed。
+- [20270316_warmth_echo.sql](../supabase/migrations/20270316_warmth_echo.sql) 提供 echo。
 
-上述名稱由 WarmthLink.rpc 加上 warmth_link_ 前綴。跨應用使用同一個授權介面，不要另存登入權杖。移除前端入口不需要刪表。停止對外提供服務時，可先撤銷四個公開 RPC 的 authenticated 執行權並保留資料。
+上述名稱由 WarmthLink.rpc 加上 warmth_link_ 前綴。跨應用使用同一個授權介面，不要另存登入權杖。移除前端入口不需要刪表。停止對外提供服務時，可先撤銷對應公開 RPC 的 authenticated 執行權並保留資料。
 
 在專案根目錄執行以下檢查。瀏覽器測試需要 Playwright 及 Chromium，預設網站是 http://127.0.0.1:53555 。需要 PostgreSQL 的測試只可指向可建立與刪除臨時資料庫的本機測試叢集，使用專案的 stub-auth.sql 模擬登入者。
 
@@ -50,6 +52,9 @@ python3 -m http.server 53555 --bind 127.0.0.1
 在另一個終端執行
 
 ```sh
+node tools/echo-test/protocol.test.mjs
+node tools/echo-test/database.test.mjs
+node tools/echo-test/two-browser.e2e.mjs
 node tools/social-test/appearance.e2e.mjs
 node tools/social-test/social.e2e.mjs
 node tools/social-test/space.sql.test.mjs
@@ -65,6 +70,6 @@ SOCIAL_PG 測試用本機 HTTP 攔截器把瀏覽器 RPC 對應到實際 Postgre
 
 ## 仍需獨立驗證的服務
 
-- 真人匿名交流需先有可靠的年齡分區、雙方明確同意、隨時退出、騷擾偵測、濫用稽核與兒少檢舉處理流程。未知年齡不得視為已驗證。現有漂流瓶不接收他人的內容。
+- ECHO 採核驗群組制。申請只是登記意願，沒有獨立核驗結果就無法匿名配對。擴大營運前仍需安排核驗人員與兒少檢舉處理流程。裝置端文字過濾有誤判與漏判的可能。
 - 尚未建立跨應用的全域好友圖譜、推薦引擎、好友桌面小工具、特別關注推播、完整媒體動態、共同養成或 3D 共享房間。社群多層權限與即時語音使用原有應用能力，尚未實作完整大型伺服器與 SFU 架構。
-- 擴大聯機服務前仍需用多台真機及測試帳號驗證身分切換、權限撤銷傳播、資料保留與刪除、服務中斷重試及大群組負載。端對端加密及通話全員錄音同意功能另行規劃。候選的 Redis、OpenSearch、NATS 或 Kafka、APNs 與 FCM 尚未在此版本部署。
+- 擴大聯機服務前仍需用多台真機及測試帳號驗證身分切換、權限撤銷傳播、資料保留與刪除、服務中斷重試及大群組負載。ECHO 不提供錄音。一般聊天及大型群組仍需另行設計金鑰管理。候選的 Redis、OpenSearch、NATS 或 Kafka、APNs 與 FCM 尚未在此版本部署。

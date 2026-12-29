@@ -51,7 +51,17 @@ let preview,
   filter = '全部',
   query = '',
   index;
-let liveFeed;
+let liveFeed,
+  echoDispose,
+  echoGeneration = 0,
+  inviteGeneration = 0,
+  echoInvites = [];
+function forgetEcho() {
+  ++echoGeneration;
+  const stop = echoDispose;
+  echoDispose = null;
+  stop?.();
+}
 let expanded = '',
   sheetBack,
   expiry,
@@ -75,6 +85,8 @@ function valid() {
 function retire() {
   if (retired) return;
   retired = true;
+  forgetEcho();
+  echoInvites = [];
   liveFeed?.reset();
   clearInterval(rosterTimer);
   rosterOff?.();
@@ -131,14 +143,19 @@ const badge = (n) => (n > 0 ? span('badge', n > 99 ? '99+' : n) : null);
 const empty = (t) => el('p', 'empty', t);
 const hint = (t) => el('p', 'hint', t);
 const tag = (t) => span('tag', t);
-const close = () => dialog.close();
+const close = () => {
+  forgetEcho();
+  dialog.close();
+};
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
+  forgetEcho();
   sheetBack = null;
   dialog.replaceChildren();
 });
 function sheet(title, content, back) {
   if (!valid()) return retire();
+  forgetEcho();
   sheetBack = back;
   const heading = el('h2', '', title);
   heading.id = 'sheetTitle';
@@ -444,7 +461,7 @@ function showFriends() {
           box.append(
             empty(
               i === 'ghost'
-                ? '尚無匿名聯絡人。真人匿名配對未開放。'
+                ? '匿名會話結束後不保留聯絡人。'
                 : i === 'gamepad-2'
                   ? '可在好友備註中加入遊戲好友。'
                   : '目前沒有聯絡人。',
@@ -456,6 +473,7 @@ function showFriends() {
       list.append(box);
     }
   }
+  const invitations = echoInvites.map(find).filter((f) => f?.kind === '好友');
   const pending = (data.pending || []).map(find).filter(Boolean);
   body.replaceChildren(
     div(
@@ -465,6 +483,18 @@ function showFriends() {
       shortcut('users-round', '群組', groups),
       shortcut('compass', '探索', () => select('探索')),
     ),
+    ...(invitations.length
+      ? [
+          div(
+            'panel invites',
+            invitations.map((f) =>
+              row('lock-keyhole', name(f) + ' 的加密私聊邀請', '僅限雙方同時在線', () =>
+                privateChat(f, true),
+              ),
+            ),
+          ),
+        ]
+      : []),
     ...(pending.length
       ? [
           div(
@@ -764,6 +794,8 @@ function profile(f) {
         ),
     ),
     !ai && [
+      !preview &&
+        row('lock-keyhole', '加密私聊', '雙方在線 · 端對端加密，通話依權限開放', () => privateChat(f)),
       row('notebook-pen', '好友備註', n.tags, () => editNote(f)),
       row('heart', '好友空間', '待辦、日記、日曆與收藏', () => space(f)),
       row('shield-check', '互動權限', '私訊與群組邀請', () => permissions(f)),
@@ -1317,7 +1349,7 @@ function echoContact(f) {
     [
       div('profile', avatar(f, 66), el('h2', '', f.nickname), small('獨立臨時身分')),
       div('letter', small('匿名信箱 · 範例留言'), el('p', '', message)),
-      hint('未開放真人配對、通話及身分交換。'),
+      hint('這是本機範例。登入後可在「匿名交流」申請核驗。'),
       row('flag', '檢舉', '', () => report(f)),
       row('ban', '封鎖', '', () => remove(f, true)),
       row('log-out', '結束交流', '', () => remove(f, false)),
@@ -1325,7 +1357,51 @@ function echoContact(f) {
     echo,
   );
 }
+async function refreshEchoInvites() {
+  if (preview || !valid() || L.hidden()) return;
+  const version = ++inviteGeneration;
+  try {
+    const result = await L.rpc('echo', { p_action: 'status' });
+    if (!valid() || version !== inviteGeneration || !Array.isArray(result?.invites)) return;
+    const next = result.invites;
+    if (next.join(',') === echoInvites.join(',')) return;
+    echoInvites = next;
+    if (tab === '好友' && !query) showFriends();
+  } catch {
+    /* Invitation hints never interrupt the ordinary friend list. */
+  }
+}
+async function privateChat(f, incoming = false) {
+  if (!valid() || preview || L.hidden()) return;
+  const host = div('echo', hint('正在開啟安全連線…'));
+  sheet(f ? '加密私聊' : 'WARMTH ECHO', [host]);
+  const version = echoGeneration;
+  try {
+    const { mountEcho } = await import('./echo.mjs');
+    if (!valid() || version !== echoGeneration || !host.isConnected || !dialog.open || L.hidden()) return;
+    echoDispose = mountEcho({
+      host,
+      L,
+      valid,
+      friend: f ? { id: f.id, name: name(f) } : null,
+      incoming,
+      exit: close,
+      bottles: localBottles,
+      refresh: refreshEchoInvites,
+    });
+  } catch {
+    if (valid() && version === echoGeneration && host.isConnected)
+      host.replaceChildren(
+        hint('無法開啟加密服務。請檢查網路再試。'),
+        primary('重試', () => privateChat(f, incoming)),
+      );
+  }
+}
 function echo() {
+  if (!preview) return privateChat();
+  localBottles();
+}
+function localBottles() {
   const field = input('寫下一段心情，不要留下個人資訊', '', 200);
   const topics = el(
     'select',
@@ -1335,13 +1411,18 @@ function echo() {
   topics.setAttribute('aria-label', '主題');
   sheet('WARMTH ECHO', [
     div('profile', tile('ghost'), el('h2', '', '匿名交流'), small('臨時身分 · ' + echoName)),
-    hint('僅供本機體驗。漂流瓶留在這次使用期間，重新整理即清除。沒有真人配對、身分交換或匿名通話。'),
+    preview &&
+      row('lock-keyhole', '登入使用真人配對', '需要同齡群組核驗 · 文字與語音端對端加密', () =>
+        go('../index.html'),
+      ),
+    !preview && row('ghost', '返回匿名交流', '同齡群組 · 加密配對', echo),
+    hint('漂流瓶只保留在這台裝置，重新整理即清除，不會配對或傳送給他人。'),
     topics,
     form(field, '投遞漂流瓶', () => {
       if (!field.value.trim()) return;
       if (/(https?:|www\.|[0-9]{6}|@)/i.test(field.value)) return toast('請勿在漂流瓶中留下連結或聯絡方式');
       bottles.unshift({ topic: topics.value, text: field.value.trim() });
-      echo();
+      localBottles();
     }),
     bottles.map((b, i) =>
       div(
@@ -1350,7 +1431,7 @@ function echo() {
         span('grow', b.text),
         action('trash-2', '收回漂流瓶', () => {
           bottles.splice(i, 1);
-          echo();
+          localBottles();
         }),
       ),
     ),
@@ -1465,7 +1546,7 @@ function discover() {
     section('社群與興趣'),
     div(
       'panel',
-      row('ghost', '匿名交流', 'WARMTH ECHO · 本機體驗', echo),
+      row('ghost', '匿名交流', preview ? 'WARMTH ECHO · 本機體驗' : 'WARMTH ECHO · 加密配對', echo),
       row('users', '群組', '查看群聊與建立群組', groups),
       row('orbit', 'ANGEL.NET', '興趣社群、作品與活動', () => go('Angel.html')),
     ),
@@ -1611,7 +1692,7 @@ function about() {
     hint(
       preview
         ? '本機示範中的人物、申請、消息和動態均為範例。變更只保存在這個瀏覽器。請從餘溫 OS 登入雲端帳號，以使用聯機好友。'
-        : '使用現有聯機好友服務。特別關注、自訂分組及私人筆記保存在此裝置。匿名交流只在本機體驗。',
+        : '使用現有聯機好友服務。特別關注、自訂分組及私人筆記保存在此裝置。匿名配對限已核驗的同齡群組。只有標示端對端加密的會話採用加密私聊。',
     ),
     preview && base.reason && hint(base.reason),
     primary(preview ? '前往餘溫 OS' : '開啟聯機好友', () =>
@@ -1778,13 +1859,15 @@ function observe(visible) {
     watch?.stop();
     watch = null;
     liveFeed.pause();
-    if (dialog.querySelector('.space')) close();
+    ++inviteGeneration;
+    if (dialog.querySelector('.space, .echo')) close();
     return;
   }
   if (tab === '動態') liveFeed.show();
   watch ??= L.watchList(sync, () => toast('訊息同步中斷，稍後將重試'));
   const update = async () => {
     if (!valid() || L.hidden()) return;
+    void refreshEchoInvites();
     await L.rpc('status').catch(() => {});
     if (!valid() || L.hidden()) return;
     dialog.querySelector('.space')?.revalidate?.();
@@ -1799,6 +1882,7 @@ function observe(visible) {
   rosterTimer = setInterval(update, 30000);
   rosterOff = L.listen((topic) => {
     if (!valid() || L.hidden()) return;
+    if (topic === 'echo-invite' || topic === 'sync') void refreshEchoInvites();
     if (topic === 'social-feed' || topic === 'list' || topic === 'sync') liveFeed.update();
     if (topic === 'social' || topic === 'list' || topic === 'sync') {
       dialog.querySelector('.space')?.revalidate?.();
@@ -1808,6 +1892,7 @@ function observe(visible) {
     }
   });
   L.rpc('status').catch(() => {});
+  void refreshEchoInvites();
   refreshExtras();
 }
 function statusSheet() {
