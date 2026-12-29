@@ -21,7 +21,11 @@ await withAngel(async page=>{
         const {view}=JSON.parse(init.body);
         if (view==='settings'||view==='count') reads.push('tasks:'+view);
       }
-      if (u.pathname==='/api/life/calendar'&&q.get('summary')!=='week') reads.push('calendar:'+q.get('summary'));
+      if (u.pathname==='/api/life/calendar'&&q.get('summary')!=='week') {
+        // The independent daybook reads 120 days of open entries once mounted.
+        const daybook=q.get('open')==='1'&&!q.has('summary')&&q.get('src')==='todo,plan,reminder,date,event';
+        reads.push(daybook?'daybook':'calendar:'+(q.get('view')||q.get('summary')));
+      }
       if (u.pathname==='/api/life/share') reads.push('share:'+(init?.method||'GET'));
       return start.apply(this,arguments);
     };
@@ -55,7 +59,9 @@ await withAngel(async page=>{
   const expanded=await trace();
   console.log('Full list',expanded);
   assert.equal(expanded.filter(x=>x==='tasks:settings').length,1);
-  assert.equal(expanded.filter(x=>x==='calendar:counts').length,Math.ceil(total/500));
+  assert.deepEqual(expanded.filter(x=>x.startsWith('calendar:')),['calendar:panel']);
+  assert.ok(expanded.filter(x=>x==='daybook').length<=1);
+  assert.ok(await f.evaluate(()=>WOS.instance().state.cal.items.length<=140));
   assert.equal(expanded.filter(x=>x==='share:GET').length,1);
   assert.equal(await f.evaluate(()=>WOS.instance().state.cal.total),total);
   assert.equal(await f.evaluate(()=>WOS.instance().state.todoMeta.openTotal),tasks);

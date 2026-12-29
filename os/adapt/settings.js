@@ -341,7 +341,10 @@ window.WOS?.bindPageAdapter?.('Settings', function ({
       if (W.onVisibility) W.onVisibility(function (show) {
         const resume = !lifeShown;
         inst.lifeShown = lifeShown = show;
-        if (!show) clearTimeout(inst.lifeT);
+        if (!show) {
+          clearTimeout(inst.lifeT);
+          if (inst.lv) ++inst.lv.cal;
+        }
         else if (resume || lifeDirty) { lifeDirty = false; inst.lifeLoad(); }
       });
       W.on(function (ev) {

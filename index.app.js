@@ -13556,6 +13556,7 @@ CREATE TABLE IF NOT EXISTS todos (
   id TEXT PRIMARY KEY, title TEXT NOT NULL, note TEXT, due_at INTEGER, done_at INTEGER,
   created_by TEXT NOT NULL DEFAULT 'user', created_at INTEGER NOT NULL
 );
+CREATE INDEX IF NOT EXISTS idx_todos_due_id ON todos(due_at,id) WHERE due_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS footprints (
   id TEXT PRIMARY KEY, character_id TEXT, kind TEXT NOT NULL, title TEXT NOT NULL, detail TEXT, created_at INTEGER NOT NULL,
@@ -34763,6 +34764,14 @@ function ywLifeCalendar(e, q = {}) {
   const charId = q.char == null || q.char === "" ? "" : String(q.char), only = charId ? zA(e.db, charId) : null;
   if (charId && !only) return { status: 404, error: "找不到這位角色" };
   const from = Ye(f), to = Ye(t), end = new Date(t);
+  const panelSize = q.weekPreview ? 12 : q.panel ? 20 : 0;
+  if (q.panel) {
+    if (span > 7 || q.after) return { status: 400, error: "週曆一次最多七天，請按日期翻頁" };
+    if (q.day && (!ywLifeCalYmd(q.day) || q.day < from || q.day > to))
+      return { status: 400, error: "請指定這一週的日期" };
+    if (q.offset != null && (!q.day || !/^(0|[1-9]\d{0,8})$/.test(q.offset) || Number(q.offset) % panelSize))
+      return { status: 400, error: "請指定日期和正確的分頁起點" };
+  }
   end.setDate(end.getDate() + 1);
   const t0 = f.getTime(), t1 = end.getTime(), open = !!q.open, want = (s) => srcs.includes(s);
   const chars = only ? [only] : want("schedule") || want("birthday") || want("anniversary") ? En(e.db) : [];
@@ -34775,6 +34784,17 @@ function ywLifeCalendar(e, q = {}) {
     return names.get(id);
   };
   const dayAt = (d) => ywLifeCalYmd(d)?.getTime() ?? null, nextDay = (d) => { const x = ywLifeCalYmd(d); return x ? (x.setDate(x.getDate() + 1), x.getTime()) : null; };
+  const describe = (it, d = new Date(it.at), time = it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes())) => {
+    const cn = it.char ? nameOf(it.char) ?? "TA" : null;
+    return {
+      id: it.id, src: it.src, gen: it.gen, label: ywLifeCalLabels[it.gen], title: it.title, note: it.note || "",
+      at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time,
+      who: it.who, whoName: it.who === "user" ? "你" : it.who === "both" ? `你和${cn ?? "TA"}` : it.who === "world" ? "ANGEL.NET" : cn ?? "TA",
+      char: it.char ?? null, charName: cn, editable: !!it.editable, done: !!it.done, state: it.state || "", ref: it.ref || null,
+      ...(it.event ? { event: it.event } : {}),
+      ...(it.local ? { local: it.local } : {})
+    };
+  };
   const put = (it) => {
     if (it.at == null || !Number.isFinite(it.at) || it.at < t0 || it.at >= t1) return;
     if (charId && it.char !== charId) return;   // 只看一位角色：別的角色、只屬於你的事都不給
@@ -34783,6 +34803,12 @@ function ywLifeCalendar(e, q = {}) {
     if (open && (it.done || (it.event?.answer === "no" && !it.event?.checkedIn) || (it.src !== "todo" && until <= nowMs))) return;
     // 行事曆數字沿用同一套日期、角色、跨日與完成狀態篩選。省去人名、細項與排序。
     if (q.totalOnly) { ++total; return; }
+    if (panelSize) {
+      // Only the selected rows need names and full task text. Keep the same
+      // instant and id ordering as the full calendar, including tied times.
+      items.push({ ...it, date: Ye(new Date(it.at)) });
+      return;
+    }
     const d = new Date(it.at), time = it.allDay ? "" : p2(d.getHours()) + ":" + p2(d.getMinutes());
     if (q.busyOnly) {
       // Protected in-process view for a scheduling request. No title,
@@ -34803,27 +34829,55 @@ function ywLifeCalendar(e, q = {}) {
       });
       return;
     }
-    const cn = it.char ? nameOf(it.char) ?? "TA" : null;
-    items.push({
-      id: it.id, src: it.src, gen: it.gen, label: ywLifeCalLabels[it.gen], title: it.title, note: it.note || "",
-      at: it.at, end: it.end ?? null, allDay: !!it.allDay, date: Ye(d), time,
-      who: it.who, whoName: it.who === "user" ? "你" : it.who === "both" ? `你和${cn ?? "TA"}` : it.who === "world" ? "ANGEL.NET" : cn ?? "TA",
-      char: it.char ?? null, charName: cn, editable: !!it.editable, done: !!it.done, state: it.state || "", ref: it.ref || null,
-      ...(it.event ? { event: it.event } : {}),
-      ...(it.local ? { local: it.local } : {})
-    });
+    items.push(describe(it, d, time));
   };
   // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
-  if (want("todo")) for (const row of e.db.all(
-    (q.totalOnly ? "SELECT id,due_at,done_at,created_by" : q.busyOnly ? "SELECT id,due_at,done_at" :
-      q.finder || q.weekPreview ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *") +
-    " FROM todos WHERE due_at >= ? AND due_at < ?" + (open ? " AND done_at IS NULL" : "") +
-    (charId ? " AND created_by = ?" : ""), t0, t1, ...(charId ? [charId] : []))) {
-    const td = im(row);
-    if (!td.dueAt || (q.omitNoteTasks && td.id.startsWith('td_note_'))) continue;
-    const by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
-    put({ id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, end:td.meetingMinutes?td.dueAt+td.meetingMinutes*60000:null, who: "user", char: by, editable: true,
-      done: td.doneAt != null, state: td.doneAt != null ? "done" : "", ref: { todo: td.id, by: by || "user" } });
+  const panelStart = n => !q.panel ? 0 : Math.min(Number(q.offset || 0), Math.floor(Math.max(0, n - 1) / panelSize) * panelSize);
+  const skipped = panelSize ? new Map() : null;
+  let panelTasks, skippedBefore = 0;
+  const fromTodo = row => {
+    const td = im(row), by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
+    return { id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, end:td.meetingMinutes?td.dueAt+td.meetingMinutes*60000:null, who: "user", char: by, editable: true,
+      done: td.doneAt != null, state: td.doneAt != null ? "done" : "", ref: { todo: td.id, by: by || "user" } };
+  };
+  if (want("todo") && charId !== "user") {
+    const filter = " FROM todos WHERE due_at >= ? AND due_at < ? AND due_at <> 0" + (open ? " AND done_at IS NULL" : "") +
+      (charId ? " AND created_by = ?" : "") + (q.omitNoteTasks ? " AND substr(id,1,8) <> 'td_note_'" : "");
+    const args = [t0, t1, ...(charId ? [charId] : [])];
+    if (q.totalOnly) {
+      total += e.db.get("SELECT COUNT(*) AS n" + filter, ...args).n;
+    } else if (panelSize) {
+      // Defer until the other sources are known. If there are k non-task
+      // rows on a day, task ranks outside [offset-k, offset+size) cannot
+      // appear in the requested page, even when every time stamp is tied.
+      panelTasks = (date, lo, hi, k) => {
+        const bounds = [lo, hi, ...args.slice(2)];
+        const { n, wide } = e.db.get("SELECT COUNT(*) AS n,MAX(id GLOB ?) AS wide" + filter,
+          "*[\u{10000}-\u{10ffff}]*", ...bounds);
+        if (!n) return;
+        const start = date === q.day ? panelStart(n + k) : 0;
+        const rows = (first, count) => {
+          if (count <= 0) return;
+          const slice = e.db.all("SELECT id,due_at" + filter + " ORDER BY due_at,id LIMIT ? OFFSET ?",
+            ...bounds, count, first);
+          for (const row of slice) items.push({id:"todo:" + row.id, src:"todo", at:Number(row.due_at), date});
+        };
+        // Imported non-BMP IDs can have different UTF-8 and UTF-16 order.
+        // Preserve the full viewer's ordering on that day before slicing.
+        if (wide) return rows(0, n);
+        const first = Math.min(n, panelSize);
+        rows(0, first);
+        const a = Math.min(n, Math.max(first, start - k));
+        const b = Math.min(n, start + panelSize);
+        rows(a, b - a);
+        if (a > first) skippedBefore = a - first;
+        if (n - first > b - a) skipped.set(date, n - first - (b - a));
+      };
+    } else {
+      const select = q.busyOnly ? "SELECT id,due_at,done_at" :
+        q.finder ? "SELECT id,title,due_at,done_at,created_by,created_at" : "SELECT *";
+      for (const row of e.db.all(select + filter, ...args)) put(fromTodo(row));
+    }
   }
   // 你的計畫（/api/life/plans）：照重複規則展開（TA 的手機同一套 planDays；建立前的日子不算）。
   // 停掉的重複計畫不列；停掉的一次性計畫只在那天已經過了才列（跟 TA 的手機一樣）。open：只要還在進行、還沒到、還沒打卡的
@@ -34948,6 +35002,15 @@ function ywLifeCalendar(e, q = {}) {
     }
   }
   if (q.totalOnly) return { total };
+  if (panelTasks) {
+    const other = new Map();
+    for (const it of items) other.set(it.date, (other.get(it.date) || 0) + 1);
+    for (let d = new Date(f); d < end;) {
+      const date = Ye(d), lo = d.getTime();
+      d.setHours(24, 0, 0, 0);
+      panelTasks(date, lo, d.getTime(), other.get(date) || 0);
+    }
+  }
   items.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
   const counts = {};
   for (const s of srcs) counts[s] = 0;
@@ -34956,22 +35019,53 @@ function ywLifeCalendar(e, q = {}) {
   // Preview up to 12 items *per day*. A busy Monday must not crowd all
   // later days out of the workspace. The finder filters the local projection
   // before paging. Neither internal option expands the ICS or HTTP limit.
-  const dayCounts = q.weekPreview || q.dayCounts ? {} : null;
+  const dayCounts = panelSize || q.dayCounts ? {} : null;
   const lim = q.all ? ywLifeCalMaxItems : Math.min(500, Math.max(1, Math.floor(Number(q.limit)) || 200));
   let page;
-  if (q.weekPreview) page = [];
-  if (dayCounts) for (const it of items) {
-    const n = dayCounts[it.date] = (dayCounts[it.date] || 0) + 1;
-    if (q.weekPreview && n <= 12) page.push(it);
-  }
-  if (!q.weekPreview) page = q.finder ? items : items.slice(start, start + lim);
+  if (dayCounts) for (const it of items) dayCounts[it.date] = (dayCounts[it.date] || 0) + 1;
+  let panel, nextEventAt = null;
+  if (panelSize) {
+    // Up to seven first pages and one requested page. The weekly totals and
+    // next status change still include events outside those visible pages.
+    const day = q.panel && q.day || null;
+    for (const [date, missing] of skipped) {
+      counts.todo += missing;
+      dayCounts[date] += missing;
+      total += missing;
+    }
+    const start = panelStart(dayCounts[day] || 0);
+    const shifted = start - skippedBefore;
+    const seen = new Map(), extra = [];
+    page = [];
+    for (const it of items) {
+      const i = seen.get(it.date) || 0;
+      seen.set(it.date, i + 1);
+      if (i < panelSize) page.push(it);
+      else if (it.date === day && i >= shifted && i < shifted + panelSize) extra.push(it);
+      if (it.src === "event") {
+        for (const at of [it.event?.continued ? it.event.startsAt : it.at, it.end])
+          if (at > nowMs && (nextEventAt === null || at < nextEventAt)) nextEventAt = at;
+      }
+    }
+    const ids = page.concat(extra).filter(it => it.src === "todo").map(it => it.id.slice(5));
+    const tasks = new Map();
+    if (ids.length) {
+      const columns = q.weekPreview ? "id,title,due_at,done_at,created_by,created_at" : "*";
+      const rows = e.db.all("SELECT " + columns + " FROM todos WHERE id IN (" + ids.map(() => "?").join(",") + ")", ...ids);
+      for (const row of rows) tasks.set("todo:" + row.id, fromTodo(row));
+    }
+    const expand = it => describe(it.src === "todo" ? tasks.get(it.id) : it);
+    page = page.map(expand);
+    if (q.panel) panel = { day, size: panelSize, start, items: extra.map(expand), nextEventAt };
+  } else page = q.finder ? items : items.slice(start, start + lim);
   const last = page[page.length - 1];
   let tz = null;
   try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { tz = null; }
   return {
-    from, to, tz, now: nowMs, char: charId || null, src: srcs, open, items: page, total: items.length, counts,
+    from, to, tz, now: nowMs, char: charId || null, src: srcs, open, items: page, total: items.length + total, counts,
     ...(dayCounts ? {dayCounts} : {}),
-    next: !q.weekPreview && !q.finder && start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
+    ...(panel ? {panel} : q.weekPreview ? {nextEventAt} : {}),
+    next: !q.panel && !q.weekPreview && !q.finder && start + lim < items.length && last ? `${last.at}:${last.id}` : null, notes, labels: ywLifeCalLabels,
     ics: { src: ywLifeCalIcsQuery.src, open: true, back: ywLifeCalIcsQuery.back, ahead: ywLifeCalIcsQuery.ahead }
   };
 }
@@ -35207,6 +35301,7 @@ function ywLifeCalRoute(e, c) {
     return c.json({total:result.total,due,items});
   }
   const r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
+    panel: q.view === 'panel' && q.summary === 'counts', day: q.day, offset: q.offset,
     weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts', totalOnly: q.summary === 'total' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }

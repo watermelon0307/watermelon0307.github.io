@@ -427,6 +427,24 @@ try {
     const allEvents=all(e,{src:'event',limit:500});
     eq([allEvents.items.length, allEvents.total, allEvents.pages, new Set(ids(allEvents)).size],[740,740,2,740], '超過 500 筆，混合來源同一分鐘仍可逐頁讀完，不重複');
     ok(reads<=30 && db.writes.length===startWrites,'分頁只做批次讀取，不為每場活動讀成員、不寫記憶或呼叫模型',reads);
+    // An all-day task, parties, books and the group calendar share one
+    // ordered list. Check known ties and both sides of the omitted interval.
+    const many=run("INSERT INTO todos(id,title,note,due_at,done_at,created_at) VALUES(?,'帶畫筆','筆記',?,?,?)");
+    for(let i=0;i<952;i++)many.run('td_sketch_'+i,NOW+(i%5)*M,i%6?null:NOW,NOW);
+    for(const open of [false,true]){
+      const spec={src:'todo,event',from:'2026-12-17',to:'2026-12-18',open,carry:true,dayCounts:true};
+      const full=all(e,spec), day=spec.from, dated=full.items.filter(it=>it.date===day);
+      eq(cal(e,{...spec,weekPreview:true}).nextEventAt,NOW+1,'工作區可排定未列出活動的更新時間');
+      for(const offset of [0,20,140,300,800,980,1480,2220]){
+        const now=cal(e,{...spec,panel:true,day,offset});
+        const expected=Math.min(offset,20*Math.floor((dated.length-1)/20));
+        const top=dated.slice(0,20).concat(full.items.filter(it=>it.date!==day).slice(0,20));
+        eq([now.total,now.counts,now.dayCounts,now.items,now.panel.start,now.panel.items],
+           [full.total,full.counts,full.dayCounts,top,expected,expected?dated.slice(expected,expected+20):[]],
+           '活動和待辦依時間與 ID 合併，不漏同時刻的項目 '+open+'/'+offset);
+        eq(now.panel.nextEventAt,NOW+1,'活動在首屏外也會準時更新');
+      }
+    }
     delete S.YWAngel;
     db.raw.close();
   }
@@ -475,16 +493,72 @@ try {
 
   section('七天的預覽按天取前十二筆，完整筆數與其他分頁互不影響');
   {
+    const db=build(), e=env(db);
+    const add=db.raw.prepare("INSERT INTO todos(id,title,note,due_at,done_at,created_at,created_by) VALUES(?,'繪畫','記錄',?,?,?,?)");
+    for(let i=0;i<260;i++){
+      const key=(i%2?'\uE000':'\u{1f340}')+i;
+      add.run('td_'+key,L(12,18,17),i%3?null:NOW,NOW,i%5?'c1':'c2');
+    }
+    const day='2026-12-18';
+    for(const char of ['','c1','c2'])for(const open of [true,false]){
+      const spec={from:day,to:day,char,src:'todo',open};
+      const allRows=all(e,spec), now=cal(e,{...spec,panel:true,day,offset:20});
+      eq([now.total,now.items,now.panel.items],[allRows.total,allRows.items.slice(0,20),allRows.items.slice(20,40)],
+         '匯入的補充平面文字 ID 保留原本的順序，不跨角色、已完成篩選 '+char+'/'+open);
+    }
+    db.raw.close();
+  }
+  {
     const db=mkDb(), e=env(db), call=q=>F.ywLifeCalRoute(e,{req:{query:()=>q},json:(body,status=200)=>({body,status})});
     const add=(id,day)=>seed(db,'todos',{id,title:'野餐',due_at:L(12,day,8),created_by:'user',created_at:L(12,1)});
     for(let i=0;i<3027;i++)add('td_a'+String(i).padStart(4,'0'),17);
     add('td_z',23);
     const args={from:'2026-12-17',to:'2026-12-23',src:'todo',limit:'300'};
+    db.raw.prepare("UPDATE todos SET note='私人記事' WHERE id='td_z'").run();
+    const original=db.all;
+    let captured=0;
+    db.all=(s,...args)=>{
+      const rows=original(s,...args);
+      if(/FROM todos/i.test(s)){
+        captured+=rows.length;
+        assert.ok(rows.every(r=>!('note' in r)));
+      }
+      return rows;
+    };
     const w=call({...args,summary:'week'}).body;
+    db.all=original;
+    ok(captured<=26 && !w.panel && !w.items.at(-1).note,'工作區只取摘要，不讀取備註與隱藏的待辦');
     eq([w.total,w.items.length,w.next,w.items[11].id,w.items[12].id],[3028,13,null,'todo:td_a0011','todo:td_z'],'第一天 3027 筆，第七天仍有預覽');
     eq(w.dayCounts,{'2026-12-17':3027,'2026-12-23':1},'每天都有正確總數');
     const page=call({...args,summary:'counts'}).body;
     eq([page.total,page.items.length,page.dayCounts,!!page.next],[3028,300,w.dayCounts,true],'整週筆數能和原本的分頁並用');
+    {
+      const read=(day,offset)=>call({...args,summary:'counts',view:'panel',day,offset});
+      const before=db.all;
+      let materialized=0;
+      db.all=(s,...args)=>{
+        const rows=before(s,...args);
+        if(/FROM todos/i.test(s))materialized+=rows.length;
+        return rows;
+      };
+      const first=read().body;
+      ok(materialized<=42,'三千筆待辦只投影可見的 ID 和內容',materialized);
+      materialized=0;
+      eq([first.total,first.dayCounts,first.items.length,first.next],[3028,w.dayCounts,21,null],'週曆只取每日首二十筆');
+      eq(first.items.slice(0,20),page.items.slice(0,20),'首二十筆的內容、順序和完整行事曆相同');
+      eq(first.items.at(-1).id,'todo:td_z','下半週不受大量待辦影響');
+      const date=args.from, next=read(date,'20').body.panel;
+      eq([next.day,next.size,next.start,next.items],[date,20,20,page.items.slice(20,40)],'日內下一頁');
+      const last=read(date,'3800').body.panel;
+      eq([last.start,last.items.length,last.items.at(-1).id],[3020,7,'todo:td_a3026'],'翻到兩千以後，刪除後夾回最後一頁');
+      ok(materialized<=160,'翻到末頁不讀取每個早先頁面的備註',materialized);
+      db.all=before;
+      eq(read('2026-12-16','20').status,400,'不讀取週外指定日');
+      for(const bad of ['01','-20','0.5','1e2','3','Infinity'])eq(read(date,bad).status,400,'拒絕錯誤的分頁起點');
+      eq(read(undefined,'20').status,400,'沒有日期不翻頁');
+      eq(call({...args,summary:'counts',view:'panel',to:'2026-12-24'}).status,400,'拒絕超過七天週曆');
+      eq(call({...args,summary:'counts',view:'panel',after:page.next}).status,400,'不與游標混用');
+    }
     const ordinary=call({...args,finder:true,dayCounts:true,weekPreview:true,all:'1'}).body;
     eq([ordinary.items.length,ordinary.dayCounts,ordinary.next],[300,undefined,page.next],'一般請求不能取用搜尋專用的全量資料');
     eq(call({...args,summary:'week',after:page.next}).status,400,'週預覽不可搭配其他分頁');

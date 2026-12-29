@@ -398,7 +398,7 @@
       const d = await api('/api/life/calendar?from=' + ymdOf(t0) + '&to=' + ymdOf(addDays(t0, 6)) + '&src=' + WEEK_SRC + '&limit=300&carry=1&summary=week');
       if (!ok()) return;
       S.week = { d: { items: Array.isArray(d && d.items) ? d.items : [], total: Number(d && d.total) || 0, dayCounts:d?.dayCounts } };
-      agenda.update(S.week.d.items, d?.now);
+      agenda.update(S.week.d.items, d?.now, d?.nextEventAt);
     } catch (e) { if (!ok()) return; S.week = { err: msg(e) }; }
     renderWeek(); hero();
   }

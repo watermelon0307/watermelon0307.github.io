@@ -331,11 +331,13 @@
       }
     }
     function begin() { clear(); pending = false; timerAt = 0; }
-    function update(items, now) {
+    function update(items, now, nextEventAt) {
       if (!current() || pending) return;
       var base = Number.isFinite(now) ? now : Date.now(), next = new Date(base);
       next.setHours(24, 0, 0, 0);
       var at = next.getTime();
+      // A compact panel can omit the next event while keeping its wake-up time.
+      if (Number.isFinite(nextEventAt) && nextEventAt > base && nextEventAt < at) at = nextEventAt;
       items.forEach(function (it) {
         if (it.src !== 'event') return;
         var start = it.event && it.event.continued ? it.event.startsAt : it.at;

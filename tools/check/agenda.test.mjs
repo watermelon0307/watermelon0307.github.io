@@ -29,6 +29,18 @@ function suite(){
     emit:(name,data)=>listeners.get(name)?.(data),setOwner:x=>user=x,allowStorage:b=>writes=b};
 }
 const changed={type:'refresh',scope:'life:calendar'};
+test('首屏外的活動只用一個鬧鐘，忽略過期時間並優先更新畫面上較早的活動',()=>{
+  const s=suite(),o=s.observer,t=s.T-864e5;
+  const trigger=()=>[...s.timers.values()][0].at;
+  o.update([],t,t+3500);
+  assert.equal(trigger(),s.T+3500);
+  o.update([{src:'event',at:t+1100}],t,t+3500);
+  assert.equal(trigger(),s.T+1100);
+  o.update([{src:'event',at:t+1100}],t,t-1);
+  assert.equal(trigger(),s.T+1100);
+  o.update([],t,t+1000);
+  s.step(1070);assert.deepEqual(s.counts(),[1,0,0]);
+});
 test('只有一個計時器，忽略無關事件，合併連續寫入，拒絕舊的計時回覆',()=>{
   const s=suite(), o=s.observer;
   o.update([{src:'event',at:s.T+2000,end:s.T+4000}],s.T);

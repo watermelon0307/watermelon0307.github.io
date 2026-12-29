@@ -432,6 +432,7 @@
     'ics.retry': five("讀取中斷，請重試。", "读取中断，请重试。", "読み込めません。再試行してください。", "읽기가 중단되었습니다. 다시 시도하세요.", "Couldn’t read the file. Try again."),
     // 日程總表與相遇紀念卡（os/daybook.js）
     'days.title': five("日程總表", "日程总表", "予定のまとめ", "일정 모아보기", "All dates"),
+    'set.calendar.failed': five("讀不到這一頁，請重試。", "读不到这一页，请重试。", "このページを読み込めません。もう一度お試しください。", "페이지를 불러올 수 없어요. 다시 시도해 주세요.", "Couldn’t load this page. Try again."),
     'days.unavailable': five("日程總表載入失敗。", "日程总表加载失败。", "予定のまとめを読み込めません。", "일정 모아보기를 불러올 수 없어요.", "Couldn’t load the calendar."),
     'days.sub': five("接下來的日子都在這裡", "接下来的日子都在这里", "これからの日がここに並びます", "다가오는 날이 모두 여기에 있어요", "What's coming up"),
     'days.add': five("新增", "新增", "追加", "추가", "Add"),
