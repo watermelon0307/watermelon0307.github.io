@@ -60,7 +60,9 @@ try{
   await page.goto(base+'/index.html?from=intro');
   await page.waitForFunction(()=>window.WarmthOS?.homeReady && document.querySelector('.wos-win.ready'));
   const menu=page.locator('.wos-win.top .wos-tile-button');
-  const names=['Main','Notes','WorldBook','Album','Clock'].slice(0,count);
+  // Exercise the actual five desktop shortcuts. Legacy standalone Notes
+  // workspaces are still covered separately in windows.e2e.mjs.
+  const names=['Main',baseline?'Notes':'Chizu','WorldBook','Album','Clock'].slice(0,count);
   for(const name of names){
     if(name==='Main'||name==='Clock'&&baseline)await page.evaluate(name=>WarmthOS.nav(name+'.dc.html'),name);
     else{

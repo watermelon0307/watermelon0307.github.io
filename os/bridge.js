@@ -638,8 +638,16 @@
     // size-based lookup for documents without a root marker.
     var explicit = document.querySelector('#dc-root > .sc-host > div[data-wos-root]');
     root = explicit && explicit.dataset.wosRoot === PAGE ? explicit : null;
-    // 自行排版的頁面已有根標記，不必先量測前四百個元素。
-    if (!root && FLEX) root = document.querySelector('body > div[data-wos-root]');
+    // Standalone pages with an explicit marker also have no need to
+    // measure up to 400 siblings, including when using a fixed canvas.
+    if (!root) root = document.querySelector('body > div[data-wos-root]');
+    // The DC renderer replaces x-dc with an empty container before it
+    // attaches the app. No canvas exists yet. Let the childList observer
+    // wake us when it mounts instead of measuring every temporary node.
+    if (!root && document.querySelector('script[src$="lib/dc-runtime.js"]')) {
+      var mount = document.getElementById('dc-root');
+      if (!mount || !mount.firstElementChild) return null;
+    }
     var all = !root && document.body ? document.body.querySelectorAll('div') : [];
     for (var i = 0; i < all.length && i < 400; i++) {
       var el = all[i];
@@ -656,7 +664,6 @@
       root = next;
     }
     if (root && (root.id === 'dc-root' || root.classList.contains('sc-host'))) root = null; // 還沒畫好，等下一次
-    if (!root) { var own = document.querySelector('body > div[data-wos-root]'); if (own) root = own; }
     if (root) {
       root.classList.add('wos-fit');
       sideBg();

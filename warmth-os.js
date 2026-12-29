@@ -181,7 +181,7 @@
     splash.setAttribute("data-boot", html.getAttribute("data-boot") || "");   // 載入畫面的字（index.html 開頭依語言寫好；樣式在 index.html 的 wos-boot-css）
     splash.innerHTML = "<i></i>";
     // 平板（這次不播開場）：遮罩直接鋪背景的靜態圖，遮罩淡掉時底下就是同一張圖，之後只有一次淡入場景，不會先黑一下
-    try { if (geom().tablet && !introDue()) splash.style.background = 'url("' + OS_BASE + "dream-wall/" + dreamTheme() + (innerWidth > innerHeight ? "-tab-l" : "-tab") + '.webp") center / cover no-repeat, var(--wos-boot-bg, #010208)'; } catch { /* 略過 */ }
+    try { if (tabletWidth() && !introDue()) splash.style.background = 'url("' + OS_BASE + "dream-wall/" + dreamTheme() + (innerWidth > innerHeight ? "-tab-l" : "-tab") + '.webp") center / cover no-repeat, var(--wos-boot-bg, #010208)'; } catch { /* 略過 */ }
     document.body.appendChild(splash);
   }
   function uncover() {
@@ -617,6 +617,10 @@
     if (hs.getPropertyValue("--wos-app-top") !== top) hs.setProperty("--wos-app-top", top);
     return h;
   }
+  // Width-only decisions must not read visualViewport.height. After a
+  // theme or window style change that read can synchronously lay out Home.
+  function viewportWidth() { return window.innerWidth || 390; }
+  function tabletWidth() { return viewportWidth() >= 600; }
   function geom(H = viewH()) {
     const W = window.innerWidth || 390;
     if (W < 600) return { x: 0, y: 0, w: W, h: H, s: W / 390, r: 0, tablet: false };
@@ -770,7 +774,7 @@
   function wallIsDream() {   // 主畫面的桌布還是開場主題的那張（自己選了別的桌布就不用動態的）
     try { const w = JSON.parse(localStorage.getItem("warmth.wallpaper") || "null"); return !!(w && w.id === "dream:" + dreamTheme()); } catch { return false; }
   }
-  const liveWall = () => !!layer && !artEnabled && !geom().tablet && liveOn() && wallIsDream();
+  const liveWall = () => !!layer && !artEnabled && !tabletWidth() && liveOn() && wallIsDream();
   const INTRO_AUTO = "warmth.intro.auto";   // 這台裝置播不動開場時自動記下 "off"（watchOpening）；自己在設定裡再選一次開場長度（setIntro）就清掉
   const INTRO_MISS = "warmth.intro.miss";   // 開場頁連續幾次沒載出來
   function introAutoOff() { try { return localStorage.getItem(INTRO_AUTO) === "off"; } catch { return false; } }
@@ -833,7 +837,7 @@
   function dreamQuiet() { return booted && wins.length === 1 && busy === 0 && !dreamFront && Date.now() - lastPoke >= DREAM_QUIET && !document.getElementById("ywn"); }   // 公告開著時也不載（正要按「我知道了」）
   function checkDream() {
     dreamArmT = 0;
-    if (dream || !layer || (geom().tablet ? tabletStill() : !liveWall())) return;
+    if (dream || !layer || (tabletWidth() ? tabletStill() : !liveWall())) return;
     if (!booted) { dreamArmT = setTimeout(checkDream, 1200); return; }
     if (wins.length !== 1) return;   // 開著 App：回到主畫面時 syncDream 會再排
     if (!dreamQuiet()) { dreamArmT = setTimeout(checkDream, Math.max(500, DREAM_QUIET - (Date.now() - lastPoke))); return; }
@@ -853,7 +857,7 @@
   // 靜態主題圖（平板背景）：場景還沒載、還沒畫出第一格、或不載場景時鋪在場景前面；場景畫出來就淡掉
   let still = null;
   function paintStill() {
-    const want = !!layer && !artEnabled && geom().tablet && !dreamFront && (!dream || !dreamLive);
+    const want = !!layer && !artEnabled && tabletWidth() && !dreamFront && (!dream || !dreamLive);
     if (want) {
       // 平板專用的靜態圖：從平板上的背景場景直接截的（直向、橫向各一張），月亮與花的位置、亮度跟場景一樣，淡出換場時不會跳
       const th = dreamTheme(), key = th + (innerWidth > innerHeight ? "-tab-l" : "-tab");
@@ -909,7 +913,7 @@
     if (html.classList.contains("wos-livewall") !== on) html.classList.toggle("wos-livewall", on);
     if (html.classList.contains("wos-livewall-wait") !== wait) html.classList.toggle("wos-livewall-wait", wait);
     paintStill();
-    if (on || (dreamLive && !dreamFront && geom().tablet)) watchWall();
+    if (on || (dreamLive && !dreamFront && tabletWidth())) watchWall();
   }
   // 動態桌布畫不畫得動：場景畫出來、主畫面露著的時候數外殼的 rAF。先讓場景自己降畫質（前 WALL_WARM 毫秒不算），
   // 之後連續 WALL_BAD 個 2 秒的區間都不到 WALL_FPS 格，就當這台裝置畫不動：收掉場景、改用靜態桌布，並記下來（之後開機不再載）。
@@ -918,7 +922,7 @@
   let wallRaf = 0, wallT0 = 0, wallN = 0, wallBad = 0, wallGood = 0, wallFor = null, wallDone = false;
   function wallSeen() {
     return !!dream && !dreamFront && dreamLive && !holdLive && !document.hidden && busy === 0 && wins.length === 1 &&
-      (dream.classList.contains("wall") || geom().tablet) && !dream.classList.contains("covered");
+      (dream.classList.contains("wall") || tabletWidth()) && !dream.classList.contains("covered");
   }
   function watchWall() {
     if (wallFor !== dreamFrame) { wallFor = dreamFrame; wallBad = 0; wallGood = 0; wallDone = false; }
@@ -956,7 +960,7 @@
   function syncDream() {
     artwork?.refresh();
     if (!layer || dreamFront) return;
-    const tab = geom().tablet, wall = !tab && liveWall(), tabStill = tab && tabletStill();
+    const tab = tabletWidth(), wall = !tab && liveWall(), tabStill = tab && tabletStill();
     const h = wins[0], homeHidden = !h || h.el.classList.contains("hid");
     if (dream && ((!tab && !wall) || tabStill)) { dropDream(); return; }
     // 平板：場景還在載入（還沒畫出第一格）時使用者就開了 App：先收掉，別讓後面的載入卡住剛開的 App；回到主畫面、停手後再載
@@ -1951,9 +1955,9 @@
   async function resumeDesktop(){
     try{
       bootResumeKey=resumeKey();
-      if(!bootResumeKey||wins.length!==1||layer.clientWidth<640)return;
+      if(!bootResumeKey||wins.length!==1||window.innerWidth<640)return;
       const raw=localStorage.getItem(bootResumeKey);
-      if(!raw)return;
+      if(!raw||layer.clientWidth<640)return;
       const state=readDesktop(JSON.parse(raw));
       if(!state)return;
       // 布局裡有常用五個以外的 App：等主畫面交出 App 清單（最多 4 秒）再判斷能不能打開
@@ -2639,6 +2643,7 @@
   }
   // 「最近」小鍵：手機寬度、有 2 個以上 App（開著＋背景保留）時才出現在最上面那個視窗的 Home 條右邊
   function syncRecents() {
+    if (!wins.some(w=>w.recents)) return;
     const n = wins.length - 1 + warm.size, phone = phoneWide(), on = phone && n >= 2;
     for (const w of wins) {
       if (!w.recents) continue;
@@ -2834,7 +2839,7 @@
   }
   // 手機上用得到才先載介面（第一次長按就不用等網路）；平板、電腦不載
   function warmSwitcher() {
-    if (!phoneWide() || window.WarmthSwitcher || switcherLoad) return;
+    if (!layer || window.innerWidth>=640 || window.WarmthSwitcher || switcherLoad) return;
     const go = () => {
       const policy = window.WarmthFluid?.policy;
       if (phoneWide() && !policy?.dataSaver && !policy?.lowMemory) loadSwitcher();
@@ -3013,7 +3018,7 @@
     ]);
   }
   async function openSlide(w, from) {
-    const D = 345, E = "cubic-bezier(.22,.78,.22,1)", W = geom().w;
+    const D = 345, E = "cubic-bezier(.22,.78,.22,1)", W = viewportWidth();
     showWin(w);
     w.el.classList.add("lift");
     await Promise.all([
@@ -3024,7 +3029,7 @@
     w.el.classList.remove("lift");
   }
   async function closeSlide(w, below) {
-    const D = 305, E = "cubic-bezier(.3,.72,.25,1)", W = geom().w;
+    const D = 305, E = "cubic-bezier(.3,.72,.25,1)", W = viewportWidth();
     showWin(below);
     w.el.classList.add("lift");
     const t0 = w.el.style.transform || "translate3d(0,0,0)", b0 = below.el.style.transform || `translate3d(${-0.3 * W}px,0,0)`, s0 = below.shade.style.opacity || "0.42";
@@ -3306,7 +3311,7 @@
     let g = null;
     edge.addEventListener("pointerdown", (e) => {
       if (g || busy || w !== topW() || wins.length < 2) return;
-      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false, width: Math.max(1, geom().w) };
+      g = { id: e.pointerId, x0: e.clientX, x: e.clientX, t: e.timeStamp, v: 0, on: false, width: Math.max(1, viewportWidth()) };
       try { edge.setPointerCapture(e.pointerId); } catch { /* 略過 */ }
     });
     edge.addEventListener("pointermove", (e) => {
@@ -3453,7 +3458,7 @@
     wake(below);
     resetWin(w); resetWin(below); showWin(below, true);
     w.el.classList.add("lift");
-    drag = { w, below, width: geom().w };
+    drag = { w, below, width: viewportWidth() };
     dragMove(0);
     return true;
   }
@@ -3549,7 +3554,7 @@
       wins.push(h);
       layer.appendChild(h.el);
       if (due) makeDream(true);
-      else if (geom().tablet) { holdDream(h); paintStill(); }
+      else if (tabletWidth()) { holdDream(h); paintStill(); }
       else if (liveWall()) holdDream(h);   // 手機的動態桌布：等主畫面好了、停手之後才載（開機時一起載會整段卡住）
       markTop();
     }

@@ -15,8 +15,8 @@ try{
       for(const [key,name] of [['width','offsetWidth'],['height','offsetHeight']]){
         const desc=Object.getOwnPropertyDescriptor(HTMLElement.prototype,name);
         Object.defineProperty(HTMLElement.prototype,name,{...desc,get(){
-          if(this.tagName==='DIV' && this.isConnected && document.getElementById('dc-root')?.firstElementChild &&
-             (new Error()).stack?.includes('findRoot ('))rootProbe[key]++;
+          if(this.tagName==='DIV' && this.isConnected &&
+             /\bfindRoot(?:@| \()/.test((new Error()).stack||''))rootProbe[key]++;
           return desc.get.call(this);
         }});
       }
@@ -31,7 +31,16 @@ try{
   });
   await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>window.WarmthOS?.homeReady);
-  for(const name of ['Home','Main','Notes','Settings','Moments']){
+  const common=['Home','Main','Notes','Settings','Moments','FirstChat'];
+  const groups={
+    common,
+    personal:['Clock','Closet','Diary','Forum','Keyboard'],
+    studio:['Letters','Messages','Mood','Studio','StudioPro'],
+    legacy:['Arrival','Components','Music']
+  };
+  const routes=groups[process.env.WINDOW_GROUP||'common'];
+  assert.ok(Array.isArray(routes),'unknown layout group');
+  for(const name of routes){
     if(name!=='Home')await page.evaluate(name=>WarmthOS.nav(name+'.dc.html'),name);
     await page.waitForFunction(name=>document.querySelector('.wos-win.top.ready')?.dataset.page===name &&
       !document.querySelector('.wos-moving,.wos-slash'),name);

@@ -50,7 +50,14 @@ async function run(width,height,fault=false){
     await frame.waitFor({state:'attached'});
     const album=await (await frame.elementHandle()).contentFrame();
     await album.waitForFunction(()=>window.completeRead && document.readyState==='complete');
-    await album.evaluate(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok()))));
+    // The loading iframe can have opacity 0 and WebKit can suspend its
+    // animation frames. Observe two paints in the visible shell instead,
+    // with a bounded wait. Keep the actual album database read blocked.
+    await page.evaluate(()=>{
+      window.testFrames=0;
+      requestAnimationFrame(()=>{testFrames++;requestAnimationFrame(()=>testFrames++);});
+    });
+    await page.waitForFunction(()=>window.testFrames>=2);
     const early=await page.evaluate(()=>signals.length);
     await album.evaluate(ok=>completeRead(ok),!fault);
     await page.waitForFunction(()=>document.querySelector('.wos-win.top.ready[data-page="Album"]'));
