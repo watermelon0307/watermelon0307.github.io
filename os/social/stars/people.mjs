@@ -216,13 +216,18 @@ export async function letters(ctx) {
   const messages = ctx.rooms().slice(0, 6);
   const gate = secured(ctx, '匿名邀請');
   let version = 0,
-    timer;
+    timer,
+    rendered;
   const refresh = async () => {
     if (gate || !valid() || ctx.paused) return;
     const seq = ++version;
     try {
       const data = await api.planet('meetings');
-      if (!valid() || seq !== version) return;
+      if (!valid() || seq !== version || ctx.paused) return;
+      ctx.noticeCount(data);
+      const next = JSON.stringify(data);
+      if (rendered === next) return;
+      rendered = next;
       box.replaceChildren(
         ...(data.length
           ? data.map(show)
@@ -235,7 +240,11 @@ export async function letters(ctx) {
             ]),
       );
     } catch (e) {
-      if (valid() && seq === version) box.replaceChildren(note(e.message), soft('重試', refresh));
+      if (valid() && seq === version) {
+        rendered = null;
+        ctx.noticeCount([]);
+        box.replaceChildren(note(e.message), soft('重試', refresh));
+      }
     }
   };
   const update = async (id, action) => {
@@ -247,16 +256,28 @@ export async function letters(ctx) {
   };
   function show(m) {
     const label = m.label + ' · ' + m.id.slice(0, 4).toUpperCase();
-    const decision = m.accepted ? '已同意交流' : m.incoming ? '收到交流邀請' : '等待對方確認';
+    const decision = m.accepted
+      ? m.waiting
+        ? '對方正在等你進入'
+        : '已同意交流'
+      : m.incoming
+        ? '收到交流邀請'
+        : '等待對方確認';
     return card(
       bar(
         stamp('ghost', label),
         span('grow'),
         action('flag', '檢舉與封鎖', () => profileActions(ctx, 'meeting', m.id, refresh)),
       ),
-      el('b', '', decision),
-      small('有效至 ' + fmtDate(m.expires)),
-      m.accepted ? note('雙方同時進入時才會連線。同意交流不會解除匿名。') : null,
+      m.accepted && m.waiting ? stamp('bell', decision) : el('b', '', decision),
+      small((m.accepted?'聯絡期限至 ':'邀請有效至 ') + fmtDate(m.expires)),
+      m.accepted
+        ? note(
+            m.waiting
+              ? '對方已開始等候，最長 90 秒。你可以選擇是否加入。'
+              : '雙方同時進入時才會連線。同意交流不會解除匿名。',
+          )
+        : null,
       bar(
         m.accepted
           ? primary(
@@ -266,7 +287,7 @@ export async function letters(ctx) {
                   title: '匿名會話',
                   meeting: m.id,
                   glyph: 'ghost',
-                  note: '請在雙方都在線時進入。你隨時可以結束這個聯絡。',
+                  note: '進入後，對方會在這則邀請上看到你正在等候，最長 90 秒。不會公開你的帳號或其他在線活動。',
                 }),
               'lock-keyhole',
             )
@@ -314,10 +335,12 @@ export async function letters(ctx) {
   }
   const stop = () => {
     clearInterval(timer);
+    ctx.inboxListener(null);
     ++version;
   };
   const start = () => {
     stop();
+    ctx.inboxListener(refresh);
     timer = setInterval(refresh, 15000);
     return refresh();
   };

@@ -1705,3 +1705,27 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
 #social .echo-games{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
 #social .echo-tools .soft {white-space:normal}
 #social .echo-identity b{display:block;margin-bottom:8px;user-select:text}
+
+/* Shared by the standalone friend sheet and ANGEL.NET. */
+#social .echo-quiz-launch,#social .echo-quiz,#social .echo-quiz-preview {
+ display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0
+}
+#social .echo-quiz-preview[hidden] {display:none}
+#social .echo-quiz-preview,#social .echo-quiz {
+ flex:none;font-size:14px;line-height:1.5;border-radius:var(--wk-r-sm);
+ padding:12px 14px;background:var(--wk-surface-solid);box-shadow:var(--c-edge);overflow-wrap:anywhere;
+}
+#social .echo-quiz-choices,#social .echo-quiz-pair {
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px
+}
+#social .echo-quiz-choices .soft,#social .echo-quiz-choices .quiet {
+ font-size:14px;padding:9px 6px;white-space:normal;line-height:1.4
+}
+#social .echo-quiz-title {
+ display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--accent);font-weight:550;font-size:13px
+}
+#social .echo-quiz-title .quiet{padding:6px 0;margin-left:auto;min-height:34px;font-size:13px}
+#social .echo-quiz-title small{flex:1 1 110px;}
+#social .echo-quiz-result{color:var(--accent);font-size:16px}
+#social .echo-quiz-pair span{background:var(--wash);border-radius:12px;padding:8px;text-align:center;font-weight:550}
+#social .echo-quiz-launch{margin-block:10px}

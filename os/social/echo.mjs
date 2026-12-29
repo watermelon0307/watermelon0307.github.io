@@ -1,6 +1,7 @@
 import { el, div, span, small, icon, input, button, primary, form, row, toast } from './ui.mjs';
 import { newSeat, openSession } from './echo-keys.mjs';
 import { prepareVoice, supported } from './echo-voice.mjs';
+import { duet } from './stars/duet.mjs';
 
 const subjects = { daily: '心情', anime: '動漫', gaming: '遊戲', language: '語言', art: '創作' };
 const reasons = {
@@ -252,21 +253,36 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
     field.spellcheck = false;
     field.setAttribute('autocorrect', 'off');
     field.setAttribute('autocapitalize', 'off');
-    const secureInput = form(field, '傳送', async () => {
-      if (!running()) return;
-      const value = field.value.trim();
-      if (!value) return;
+    async function sendText(value) {
+      if (!running() || !value) return false;
       if (risky(value, anonymous || protectedHere)) return toast('請勿傳送聯絡資料、敏感資訊或騷擾內容。');
       try {
         const packet = await keys.write(value);
         if (!running()) return;
         if ((await exchange('send', { p_tag: packet.tag, p_box: packet.box })) && running()) {
-          if (field.value.trim() === value) field.value = '';
           append(value, true);
+          return true;
         }
       } catch {
         if (running()) finish('無法加密訊息，已停止交流。');
       }
+      return false;
+    }
+    const secureInput = form(field, '傳送', async () => {
+      const text = field.value.trim();
+      if ((await sendText(text)) && field.value.trim() === text) field.value = '';
+    });
+    const quiz = duet({
+      first: () => first,
+      send: sendText,
+      live: running,
+      close: () => {
+        ice.open = false;
+      },
+      focus: () => {
+        transcript.scrollTop = transcript.scrollHeight;
+        transcript.focus({ preventScroll: true });
+      },
     });
     const peerName = () =>
       anonymous ? (first ? '星砂 ' : '雲川 ') + room.slice(0, 4).toUpperCase() : friend.name;
@@ -274,6 +290,12 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       const follow = self || transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 66;
       if (!count++) transcript.replaceChildren();
       const hidden = !self && risky(value, anonymous || protectedHere);
+      const round = !hidden && quiz.receive(value, self);
+      if (round) {
+        if (round.node) transcript.append(round.node);
+        if (follow) transcript.scrollTop = transcript.scrollHeight;
+        return;
+      }
       const item = el(
         'p',
         self ? 'echo-self' : hidden ? 'echo-warning' : 'echo-peer',
@@ -300,6 +322,7 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       clearInterval(clock);
       request?.abort();
       stopAudio();
+      quiz.clear();
       transcript.replaceChildren();
       calls.replaceChildren();
       field.value = '';
@@ -381,7 +404,8 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       'details',
       'echo-details icebreak',
       el('summary', '', icon('sparkles', 15), '破冰小遊戲'),
-      note('選題只會填入草稿，按傳送才交給對方。任何問題都可以跳過。'),
+      quiz.launcher,
+      note('下方六個話題會填入草稿，按傳送才交給對方。任何問題都可以跳過。'),
     );
     ice.append(
       div(
@@ -597,6 +621,7 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
       ttl.textContent = room ? waitTime(remains) : '剩餘 ' + remains + ' 秒';
       if (!remains || now() - lastOK > 13000) return finish(room ? '本次連線已結束。' : '這次未能完成配對。');
       if (L.protectedMode() && !protectedHere) return finish('帳號保護狀態已變更。');
+      quiz.refresh();
       if (voiceState !== 'idle') {
         const seconds = Math.max(0, Math.ceil((callDeadline - now()) / 1000));
         callClock.textContent = waitTime(seconds);

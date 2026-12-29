@@ -33,6 +33,8 @@ try {
         (await (await caches.open(key)).keys()).length === 6 &&
         (await caches.match('/os/Social.html')) &&
         (await caches.match('/os/social/stars/topics.mjs')) &&
+        (await caches.match('/os/social/stars/duet.mjs')) &&
+        (await caches.match('/os/social/stars/reconcile.mjs')) &&
         (await caches.match('/os/social/stars/universe.css'))
       )
         return true;
@@ -52,7 +54,7 @@ try {
     };
   });
   assert.equal(storage.sensitive, false);
-  assert.ok(storage.count >= 20);
+  assert.ok(storage.count >= 22);
   console.log(
     'PASS ' +
       storage.count +

@@ -428,7 +428,7 @@
   function watchList(cb, onError) {
     var stopped = false, timer = 0, busy = false, again = false;
     const off = listen(topic => {
-      if (['fallback','social','social-feed','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
+      if (['fallback','social','social-feed','star-meet','plans','activity','typing','isles','coast','play','casebook','studio','table','table_voice','air','air_voice'].includes(topic)) return;
       if (busy) { again=true; return; }
       clearTimeout(timer); timer=setTimeout(tick,100);
     });

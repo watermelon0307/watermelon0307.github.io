@@ -79,6 +79,13 @@ export function pairedBrowsers({ rpc }, { stars = false } = {}) {
           session: () => ({ id: uid, nick: nickname }),
           accessToken: async () => 'local-only',
           mode: 'supabase',
+          provider: async () => ({
+            watchFriends(cb) {
+              const onHint = (event) => cb(event.detail);
+              window.addEventListener('test:hint', onHint);
+              return () => window.removeEventListener('test:hint', onHint);
+            },
+          }),
         };
         window.YOWEN_AUTH_CONFIG = { supabaseUrl, supabasePublishableKey };
         Object.defineProperty(window, 'RTCPeerConnection', {

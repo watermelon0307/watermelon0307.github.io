@@ -79,6 +79,49 @@ try {
   await click(A, '傳送');
   await visible(B, draft);
   await shot(B, 'same-tag');
+  const rounds = (p) => p.locator('dialog .echo-quiz');
+  const launchGame = async (p) => {
+    const prior = Number(run('select count(*) from warmth_echo.packets'));
+    await dlg(p).locator('summary').filter({ hasText: '破冰小遊戲' }).click();
+    await click(p, '雙人默契題');
+    const title = p.locator('.echo-quiz-preview b').first();
+    const before = await title.innerText();
+    await click(p, '換一題');
+    assert.notEqual(before, await title.innerText());
+    assert.equal(Number(run('select count(*) from warmth_echo.packets')), prior);
+    await click(p, '傳送題目');
+  };
+  const answer = (p, n) => rounds(p).last().locator('.echo-quiz-choices button').nth(n).click();
+  await launchGame(A);
+  await rounds(B).first().waitFor();
+  await shot(B, 'quiz-choice');
+  const question = await rounds(B).first().getAttribute('aria-label');
+  await answer(B, 0);
+  await visible(A, '對方已回答，換你了');
+  assert.equal(await rounds(A).first().locator('.echo-quiz-pair').count(), 0);
+  await answer(A, 0);
+  await Promise.all([visible(A, '不約而同！'), visible(B, '不約而同！')]);
+  await shot(A, 'quiz-match');
+  await launchGame(B);
+  await rounds(A).nth(1).waitFor();
+  await Promise.all([answer(A, 0), answer(B, 1)]);
+  await Promise.all([visible(A, '兩種不同的選擇'), visible(B, '兩種不同的選擇')]);
+  await launchGame(B);
+  await rounds(A).nth(2).waitFor();
+  await click(A, '跳過這題');
+  await visible(A, '你跳過了這題');
+  await visible(B, '對方跳過了這題');
+  assert.equal(await rounds(B).last().getByRole('button').count(), 0);
+  assert.equal(await dlg(A).locator('.echo-quiz').count(), 3);
+  assert.equal(await dlg(B).locator('.echo-quiz').count(), 3);
+  for (const p of [A, B]) {
+    const cache = await p.evaluate(() => JSON.stringify([localStorage, sessionStorage]));
+    assert(!cache.includes(question));
+  }
+  assert(!wire.some((s) => s.includes('【默契題') || s.includes(question)));
+  console.log(
+    'PASS bilateral icebreaker · explicit launch, same and different choices, concurrent replies, skip, ciphertext-only transport',
+  );
   await dlg(A).locator('summary').filter({ hasText: '交換名片' }).click();
   await click(A, '同意公開暱稱與好友碼');
   await visible(B, '對方想交換名片');
@@ -114,13 +157,30 @@ try {
   await click(B, '邀請匿名交流');
   await click(B, '確認邀請');
   await visible(B, '等待對方確認');
+  // A pulse carries only the topic. A fresh authenticated read must be what
+  // decides whether the bell, waiting indicator or join button is displayed.
+  const pulse = async (p) =>
+    p.evaluate(() => window.dispatchEvent(new CustomEvent('test:hint', { detail: 'star-meet' })));
+  await pulse(A);
+  await A.locator('nav button[aria-label="消息"] .badge').waitFor();
   await click(A, '消息');
   await click(A, '接受邀請');
-  await click(B, '重新整理消息');
-  for (const p of [A, B]) {
-    await click(p, '進入加密會話');
-    await click(dlg(p), '進入加密會話');
-  }
+  await visible(A, '已同意交流');
+  await pulse(B);
+  await visible(B, '已同意交流');
+  await click(A, '進入加密會話');
+  await click(dlg(A), '進入加密會話');
+  await visible(A, '正在等待對方進入');
+  await pulse(B);
+  await visible(B, '對方正在等你進入');
+  await B.locator('nav button[aria-label="消息"] .badge').waitFor();
+  await shot(B, 'invite-waiting');
+  assert(!(await dlg(B).isVisible()));
+  await click(B, '進入加密會話');
+  await click(dlg(B), '進入加密會話');
+  console.log(
+    'PASS authenticated inbox refresh and pending badge, scoped waiting, no automatic session entry',
+  );
   const msg = '我最近常在下雨時聽鋼琴。';
   await send(B, msg);
   await visible(A, msg);

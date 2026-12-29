@@ -68,13 +68,51 @@ try {
     p_planet: 'music',
     p_data: { kind: 'letter', text: '今天的心情很溫暖。', subject: '心情信', receive: true },
   });
+  const signal = (u) =>
+    run("select topic||':'||rev from public.warmth_friend_pulse where pid='" + u.id + "'");
+  const otherSignal = signal(b);
   const invite = planet(c, 'invite', { p_ref: mail.id })[0];
+  const notices = (u) => planet(u, 'meetings');
+  assert.match(signal(a), /^star-meet:/);
+  assert.equal(invite.waiting, false);
   const [v, h] = await Promise.all([newSeat(), newSeat()]);
   assert.throws(() => join(c, v, 'meet', { p_friend: invite.id }), /LINK_FORBIDDEN/);
   planet(a, 'accept', { p_ref: invite.id });
+  assert.match(signal(c), /^star-meet:/);
+  const priorSignal = signal(a);
+  assert.equal(notices(a)[0].waiting, false);
   assert.throws(() => join(b, y, 'meet', { p_friend: invite.id }), /LINK_FORBIDDEN/);
   assert.equal(join(c, v, 'meet', { p_friend: invite.id }).state, 'waiting');
+  assert.match(signal(a), /^star-meet:/);
+  assert.notEqual(signal(a), priorSignal);
+  assert.equal(signal(b), otherSignal);
+  const alert = notices(a)[0];
+  assert.equal(alert.waiting, true);
+  assert.deepEqual(Object.keys(alert).sort(), [
+    'accepted',
+    'created',
+    'expires',
+    'id',
+    'incoming',
+    'label',
+    'waiting',
+  ]);
+  assert(![c.uid, c.id, c.code, c.nickname, v.pub, v.ticket].some((s) => JSON.stringify(alert).includes(s)));
+  assert.equal(notices(c)[0].waiting, false);
+  assert.deepEqual(notices(b), []);
+  run("update warmth_echo.seats set seen=now()-interval '22 seconds' where person='" + c.id + "'");
+  assert.equal(notices(a)[0].waiting, false);
+  run(
+    "update warmth_echo.seats set seen=now(),started=now()-interval '92 seconds' where person='" + c.id + "'",
+  );
+  assert.equal(notices(a)[0].waiting, false);
+  run("update warmth_echo.seats set seen=now(),started=now() where person='" + c.id + "'");
   const pair = join(a, h, 'meet', { p_friend: invite.id });
+  assert.equal(notices(a)[0].waiting, false);
+  assert.equal(notices(c)[0].waiting, false);
+  console.log(
+    'PASS private wake hints, only an accepted partner sees waiting, expiry and heartbeat, no account, seat, key or presence data',
+  );
   assert.equal(pair.key, v.pub);
   assert(!JSON.stringify(pair).includes(c.id));
   planet(c, 'decline', { p_ref: invite.id });

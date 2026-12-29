@@ -1,4 +1,5 @@
 import { shelves, workInfo, norm } from './directory.mjs';
+import { reconcile } from './reconcile.mjs';
 import { workPicker } from './work-picker.mjs';
 import { el, div, span, small, button, primary, input, icon, action, toast } from '../ui.mjs';
 import {
@@ -39,9 +40,56 @@ import {
 } from './ui.mjs';
 import { risky } from '../echo.mjs';
 const clone = (profile) => structuredClone(profile);
-export function interests(ctx, options = {}) {
+async function saveProfile(ctx, base, draft) {
+  const editor = ctx.main.querySelector('.st-content');
+  if (editor) editor.inert = true;
+  try {
+    return await storeOrReview(ctx, base, draft);
+  } finally {
+    if (editor) editor.inert = false;
+  }
+}
+async function storeOrReview(ctx, base, draft) {
+  try {
+    await ctx.api.stars('save', { p_data: draft });
+    return ctx.valid();
+  } catch (err) {
+    if (!ctx.valid()) return false;
+    if (err.code !== 'LINK_STALE') throw err;
+  }
+  await ctx.api.stars('home');
+  if (!ctx.valid()) return false;
+  const { result, kept, review } = reconcile(base, draft, ctx.api.profile);
+  const show = (candidate) => {
+    if (!ctx.valid()) return;
+    ctx.close();
+    ctx.reopenDraft(candidate);
+    if (candidate) toast('已合併至草稿，請確認後再儲存。');
+    else toast('已載入最新設定');
+  };
+  ctx.sheet('另一台裝置已更新', [
+    div(
+      'st-content',
+      note('本次修改尚未儲存。兩邊都改過的欄位以最新設定為準，不會自動開啟展示、配對或邀請。'),
+      kept.length > 0 && card(el('b', '', '可保留的變更'), note(kept.join('、'))),
+      review.length > 0 &&
+        card(
+          el('b', '', '請重新確認'),
+          note(review.join('、')),
+          note('請確認衝突的內容與公開權限。合併時新增的興趣預設不展示、不配對，總數最多 30 項。'),
+        ),
+      kept.length > 0 && primary('合併到草稿', () => show(result), 'clipboard-check'),
+      soft('捨棄草稿並載入最新設定', () => show()),
+      quiet('回到原稿', ctx.close),
+    ),
+  ]);
+  return false;
+}
+
+export function interests(ctx, options = {}, pending) {
   const { api, main, sheet, close, preview } = ctx;
-  const draft = clone(api.profile);
+  const base = api.profile;
+  const draft = pending || clone(base);
   const selectedTags = draft.tags;
   let group = options?.group || '',
     limit = 66,
@@ -381,8 +429,7 @@ export function interests(ctx, options = {}) {
   const save = primary(
     '儲存興趣',
     async () => {
-      await api.stars('save', { p_data: draft });
-      if (!ctx.valid()) return;
+      if (!(await saveProfile(ctx, base, draft))) return;
       ctx.changed(false);
       ctx.railRefresh();
       ctx.replace('me');
@@ -423,9 +470,11 @@ export function interests(ctx, options = {}) {
   filters();
   results();
 }
-export function editProfile(ctx) {
+export function editProfile(ctx, options, pending) {
   const { api, main, preview } = ctx;
-  const p = clone(api.profile);
+  const base = api.profile;
+  const p = pending || clone(base);
+  if (pending) ctx.changed(true);
   const label = input('獨立暱稱', p.alias, 20),
     bio = area('喜歡什麼樣的故事？', 120, p.intro),
     lang = input('例如日語、粵語', p.lang, 36),
@@ -545,8 +594,7 @@ export function editProfile(ctx) {
             if (p.mbti && !/^[EI][NS][TF][JP]$/.test(p.mbti)) return toast('請確認 MBTI 或留空');
             if ([p.alias, p.intro, p.lang].some((text) => risky(text, true)))
               return toast('請勿留下聯絡方式或敏感資訊');
-            await api.stars('save', { p_data: p });
-            if (ctx.valid()) {
+            if (await saveProfile(ctx, base, p)) {
               ctx.changed(false);
               ctx.replace('me');
               toast(preview ? '已儲存至本機示範' : '已更新靈魂檔案');

@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1996-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1997-stars";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -289,7 +289,7 @@ const GROUPCALL_BUNDLE = ["os/GroupCall.html","os/group-call.css","os/group-call
 // The server still authenticates the room, consent and every text post.
 const LINK_BUNDLE = ["os/Link.html","os/link.css","os/link.js","os/link-call.js","os/link-media.js","os/link-together.js","os/link-questions.mjs","os/link-practice-panel.mjs","os/link-practice.mjs","os/link-plans-panel.mjs","os/link-plans.mjs","os/link-agenda-panel.mjs","os/link-agenda.mjs","os/link-correction.mjs","os/link-correction-panel.mjs","os/link-book.mjs","os/link-book-panel.mjs","os/link-profile-review.mjs","os/finder/link.mjs","os/finder/link-panel.mjs","vendor/qrcode-generator/qrcode.js"];
 // Only re-open the public Social client after a visit. Never cache account RPC responses.
-const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/catalog.mjs","os/social/stars/directory.mjs","os/social/stars/interests.mjs","os/social/stars/people.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
+const SOCIAL_BUNDLE = ["os/Social.html","os/social/style.css","os/social/app.mjs","os/social/ui.mjs","os/social/icons.mjs","os/social/model.mjs","os/social/feed.mjs","os/social/echo.mjs","os/social/echo-keys.mjs","os/social/echo-voice.mjs","os/social/echo-worklet.js","os/social/stars/app.mjs","os/social/stars/boards.mjs","os/social/stars/catalog.mjs","os/social/stars/directory.mjs","os/social/stars/duet.mjs","os/social/stars/interests.mjs","os/social/stars/people.mjs","os/social/stars/reconcile.mjs","os/social/stars/rooms.mjs","os/social/stars/service.mjs","os/social/stars/stage-voice.mjs","os/social/stars/stage.mjs","os/social/stars/topics.mjs","os/social/stars/ui.mjs","os/social/stars/universe.css","os/social/stars/work-picker.mjs","os/social/radio.svg","os/social/cat.svg","icons/icon-96.png"];
 // Public, locally scripted onboarding includes its offline art and audio.
 const GUIDE_BUNDLE = ["os/Onboarding.dc.html", ...[
   "app.mjs","icons.mjs","engine.mjs","motion.mjs","spring.mjs","mini.mjs","mini.css","sandbox.mjs","sample.mjs","shell.mjs","style.css","scripts.json",
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1996-recore";
+const STARTUP_VERSION = "2026-12-29-v1997-stars";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -854,7 +854,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",88490,"bc6b16c3936e63fc9b47ab3e2ba4f22d718723ac0e102720b1d7b72c44cb45c8"];
+const ENTRY_DOCUMENT = ["index.html",88489,"e666b75faad953204d688a0fcfbe2ed5b93a451cc561aeba5a7cb2e91efd3e31"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -1036,7 +1036,7 @@ const PATCH_FILES = [
   ["os/language-prefs.js",1264,"a049fe3342572fe7018d59af71fb9fd002a4d0765fc4fc9c664b8c34073d4653"],
   ["os/lib/dc-runtime.js",69960,"6677e7072c8142260846da8e5fc4cfe5f3218b9fb646c5b418d4e42b0c6bb91d"],
   ["os/lib/react.production.min.js",10751,"d949f1c3687aedadcedac85261865f29b17cd273997e7f6b2bfc53b2f9d4c4dd"],
-  ["os/link-api.js",33342,"680eb9ae7622dee4a6c2dd566e2801b801f89d4b77e5d771f76367a21b40e218"],
+  ["os/link-api.js",33354,"8b6c8410781f0bcb4c27aff512b4badcaffeed39ae0f5230fb5dc1d7a1632979"],
   ["os/link-guests.js",74189,"f8f3dae9771503385243a245e93f29cb51207bc79395dc73a00b8af3f12ceac1"],
   ["os/liquid-glass.css",8906,"12ea8f27631bce55288af046371f4c398423bebef09f581f6411fbc8ca20dddf"],
   ["os/liquid-glass.js",10616,"9eba5a3362f55eaff460ccf38075c9a7f544c2679b1e80d70092aaf385bad7d1"],

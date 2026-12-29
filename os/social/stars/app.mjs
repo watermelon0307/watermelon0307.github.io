@@ -500,7 +500,49 @@ export function mount(host) {
     ready = false,
     active,
     paused = false;
-  const badge = () => (host.unread() > 0 ? span('badge', host.unread() >= 99 ? '99+' : host.unread()) : null);
+  // Never cache the invitation list in browser storage. A generic private
+  // pulse only schedules a refresh. Visible state always comes from the RPC.
+  let pendingInvites = 0,
+    inviteTimer,
+    lastCheck = -Infinity,
+    noticeVersion = 0,
+    refreshInbox;
+  const badge = () => {
+    const count = host.unread() + pendingInvites;
+    return count > 0 ? span('badge', count >= 99 ? '99+' : count) : null;
+  };
+  function noticeCount(list) {
+    const count = list.filter((m) => (m.incoming && !m.accepted) || (m.accepted && m.waiting)).length;
+    if (count === pendingInvites) return;
+    pendingInvites = count;
+    paintNav();
+  }
+  const available = () =>
+    ready && valid() && !preview && api.home.eligible && !paused && !document.hidden && !L.hidden();
+  const checkInvites = (signal = true) => {
+    if (!available() || inviteTimer != null) return;
+    const elapsed = performance.now() - lastCheck;
+    if (!signal && (refreshInbox || elapsed < 20000)) return;
+    inviteTimer = setTimeout(
+      async () => {
+        inviteTimer = null;
+        if (!available()) return;
+        lastCheck = performance.now();
+        if (refreshInbox) {
+          void refreshInbox();
+          return;
+        }
+        const current = ++noticeVersion;
+        try {
+          const list = await api.planet('meetings');
+          if (current === noticeVersion && available() && !refreshInbox) noticeCount(list);
+        } catch {
+          if (current === noticeVersion && available() && !refreshInbox) noticeCount([]);
+        }
+      },
+      Math.max(0, 1800 - elapsed),
+    );
+  };
   const activeTab = () =>
     nav.some((item) => item[0] === active?.name)
       ? active.name
@@ -568,8 +610,19 @@ export function mount(host) {
     open,
     back,
     confirmLeave: confirm,
+    inboxListener: (fn) => {
+      ++noticeVersion;
+      refreshInbox = fn;
+    },
+    noticeCount,
     replace: (name, data) => open(name, data, 'replace'),
     refreshPage: () => open(active.name, active.data, 'replace'),
+    // A version-conflict review is a one-time draft. Never store it in the
+    // navigation stack or resurrect it when another account opens this view.
+    reopenDraft: (pending) => {
+      dirty = false;
+      return open(active.name, active.data, 'replace', 0, pending);
+    },
     changed: (v) => {
       dirty = v;
     },
@@ -630,7 +683,7 @@ export function mount(host) {
     });
     return true;
   }
-  function open(name = 'home', data, method = 'push', scroll = 0) {
+  function open(name = 'home', data, method = 'push', scroll = 0, pending) {
     if (!valid() || !ready) return;
     return confirm(() => {
       if (!valid()) return;
@@ -694,7 +747,7 @@ export function mount(host) {
       main.replaceChildren(note('正在載入…'));
       workspace.scrollTop = 0;
       return Promise.resolve()
-        .then(() => live() && (handler ? handler(view, data) : destinations(view, name)))
+        .then(() => live() && (handler ? handler(view, data, pending) : destinations(view, name)))
         .then(() => {
           if (live() && scroll) workspace.scrollTop = scroll;
         })
@@ -714,6 +767,7 @@ export function mount(host) {
     } else {
       paused = false;
       resumePage?.();
+      if (!refreshInbox) checkInvites();
     }
   };
   const pause = () => {
@@ -724,6 +778,7 @@ export function mount(host) {
     if (!paused) return;
     paused = false;
     resumePage?.();
+    if (!refreshInbox) checkInvites();
   };
   document.addEventListener('visibilitychange', visibility);
   document.addEventListener('wos:hidden', pause);
@@ -735,15 +790,19 @@ export function mount(host) {
     pause,
     resume,
     badges: paintNav,
+    checkInvites,
     async init(page) {
       await Promise.all([readyStyles(), api.stars()]);
       if (!valid()) return;
       ready = true;
       await open(page);
+      checkInvites(false);
     },
     dispose() {
       clear();
       ready = false;
+      ++noticeVersion;
+      clearTimeout(inviteTimer);
       stack.length = 0;
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('wos:hidden', pause);

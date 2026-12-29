@@ -1966,6 +1966,7 @@ function observe(visible) {
   const update = async () => {
     if (!valid() || L.hidden()) return;
     void refreshEchoInvites();
+    starsApp?.checkInvites(false);
     await L.rpc('status').catch(() => {});
     if (!valid() || L.hidden()) return;
     dialog.querySelector('.space')?.revalidate?.();
@@ -1981,6 +1982,7 @@ function observe(visible) {
   rosterOff = L.listen((topic) => {
     if (!valid() || L.hidden()) return;
     if (topic === 'echo-invite' || topic === 'sync') void refreshEchoInvites();
+    if (topic === 'star-meet' || topic === 'sync') starsApp?.checkInvites();
     if (topic === 'social-feed' || topic === 'list' || topic === 'sync') liveFeed.update();
     if (topic === 'social' || topic === 'list' || topic === 'sync') {
       dialog.querySelector('.space')?.revalidate?.();

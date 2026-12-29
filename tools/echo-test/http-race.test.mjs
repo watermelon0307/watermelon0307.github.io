@@ -26,9 +26,10 @@ function token(user) {
   const msg = header + '.' + payload;
   return msg + '.' + createHmac('sha256', secret).update(msg).digest('base64url');
 }
-const uri = 'http://127.0.0.1:' + port + '/rpc/warmth_link_echo';
-async function rpc(user, action, seat, extra = {}) {
-  const res = await fetch(uri, {
+const uri = 'http://127.0.0.1:' + port + '/rpc/warmth_link_';
+async function rpc(user, action, seat, extra = {}, method = 'echo') {
+  assert(['echo', 'planet', 'stars'].includes(method));
+  const res = await fetch(uri + method, {
     method: 'POST',
     redirect: 'error',
     signal: AbortSignal.timeout(6500),
@@ -132,8 +133,12 @@ try {
     assert.equal(run('select count(*) from warmth_echo.seats'), '0');
   }
   console.log(
-    'PASS local PostgREST · signed-out denied · 8 simultaneous join pairs, exactly one room each, 16 cross-delivered encrypted texts, concurrent leaves and cleanup',
+    'PASS local PostgREST · signed-out denied · 8 rounds of two concurrent joins, exactly one room each, 16 cross-delivered encrypted texts, concurrent leaves and cleanup',
   );
+  if (process.argv[2] === '--stars') {
+    const { exerciseStars } = await import('../stars-test/endurance.mjs');
+    await exerciseStars(run, rpc);
+  }
 } finally {
   if (rest?.pid && rest.exitCode === null && rest.signalCode === null) {
     const exit = once(rest, 'exit');

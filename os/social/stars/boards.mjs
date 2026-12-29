@@ -856,6 +856,9 @@ export function party(ctx) {
     div(
       'st-content',
       card(
+        row('sparkles', '雙人默契題', '尋找遊戲搭子，在加密會話的「破冰小遊戲」裡出題與作答。', () =>
+          ctx.start('gaming'),
+        ),
         el('h2', '', '一起破冰'),
         note('挑個題目放入草稿，可編輯或跳過，確認發布後才會讓其他人看見。'),
         grid(
