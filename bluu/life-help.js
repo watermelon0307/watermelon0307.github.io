@@ -297,15 +297,25 @@ const BluuHelp=window.BluuHelp=(()=>{
     Sheet.open(o)
  };
  ACTS.lifeMinutes=n=>{if(Sheet.top()?.min){Sheet.top().min=+n;Sheet.refresh()}};
- function menu(){
-    const recipes=recoRecipe({fridge:true,calm:true,n:4}).filter(x=>!avoid(x).length);
-    const favorite=DB.pref('favr',[]).map(getRecipe).filter(x=>x&&!avoid(x).length).sort((a,b)=>haveN(b)-haveN(a))[0];
-    if(favorite&&!recipes.includes(favorite))recipes.splice(1,0,favorite);
-    const items=recipes.slice(0,3).map(r=>({
-       id:r.id,name:r.n,action:'recipe:'+r.id,sub:[haveN(r)?'現有 '+haveN(r)+' 樣':'',r.min+' 分',DB.pref('favr',[]).includes(r.id)?'已收藏':''].filter(Boolean).join(' · ')
+ function menu(query){
+    if(!A.allowed('recipes')||!A.allowed('pantry'))return say('智慧廚房','食譜或冰箱已停用',[['管理應用','dsManage']]);
+    if(BluuSpace.privateView())return say('智慧廚房','已隱藏庫存及收藏',[['瀏覽食譜','go:kitchen:recipes']]);
+    if(/不要|排除|忌|不能|避免|過敏|不含|不吃|無麩|素食/.test(query))
+      return say('先核對限制','請設定過敏原，再篩選食譜',[['過敏原設定','diet'],['食譜篩選','go:kitchen:recipes']]);
+    const {rows,filters}=BluuKitchen.suggest(query);
+    const last=Ask.log.slice(-3).reverse().find(x=>x.extra?.recipeEnd!==undefined)?.extra;
+    const match=filters.join('、'),start=last?.recipeQuery===match&&last.recipeEnd<rows.length?last.recipeEnd:0;
+    const list=rows.slice(start,start+3);
+    const items=list.map(({r,count,gaps,fav})=>({
+       id:r.id,name:r.n,action:'recipe:'+r.id,sub:[r.min+' 分',count+' 人份',
+          !gaps.length?'主料足':gaps.some(a=>a.uncertain)?'核對份量':'另備 '+gaps.length+' 樣',fav?'已收藏':''].filter(Boolean).join(' · ')
     }));
-    return say('冰箱與收藏',items.length?'挑一道加入今天的餐單':'目前沒有符合需求的食譜',
-        [['換一批','say:今天吃什麼'],['飲食需求','diet'],['看餐單','pNow']],{items},'h_report')
+    const title=match&&match.length<=20?match:'冰箱與收藏';
+    const choices=rows.length>3&&!filters.length?[['換一批','say:今天吃什麼']]:[];
+    choices.push(['挑食材','kPreview'],['飲食需求','diet']);
+    if(A.allowed('table'))choices.push(['看餐單','pNow']);
+    return say(title,items.length?'請再核對效期、調味和過敏原':'未找到符合這些條件的食譜',
+        choices,{items,recipeEnd:start+items.length,recipeQuery:match},'h_report')
  }
  const draft=(kind,title,line,values,action='編輯草稿')=>say(title,line,[],{edit:kind,payload:values,editLabel:action});
  function intent(q){
@@ -343,13 +353,14 @@ const BluuHelp=window.BluuHelp=(()=>{
        return say('白話整理','擷取日期、重點和待辦',[['貼上或讀取文字','lifePlain'],['讀取文件','lifeScan'],['收件箱','lifeList:inbox']]);
     if(/收藏.*(圖|相片|照片|影片|網址|餐廳|文章)|稍後收藏/.test(s))
        return say('稍後收藏','選擇內容並核對分類',[['新增收藏','lifeSave:later'],['收進手帳','lifeSave:inbox'],['我的收藏','go:journal:keep']]);
+    const dinner=/(?:吃|煮)(?:點|些|一點)?(?:什麼|啥)|(?:冰箱|想用|可以用|家裡有).*(?:推薦|料理|做什麼|能做|食譜)|(?:推薦|找).*食譜|(?:食材|分鐘?).{0,16}(?:料理|食譜)/.test(s);
+    if(dinner&&!/藥|不舒服|受傷|生病|感冒|疼痛|頭痛|診斷|醫師|治療|看診/.test(s))return menu(s);
     if((m=s.match(/(?:只有|我有|現在有|剩下|空檔|有空|空閒|還有|休息)(\d{1,3})分/))&&+m[1]>0){
        const n=+m[1];return say('空閒推薦',n+' 分鐘也可以放空',[...freeList(n),['調整時間','lifeFree:'+n]])
     }
     if(/(搬家|入學).*(清單|準備|任務)|準備(搬家|入學)/.test(s))
       return say('生活任務','先建立可以修改的步驟',[['編輯清單',/搬家/.test(s)?'lifeDraft:1':'lifeDraft:2']]);
     if(/生活交接|交接清單/.test(s))return say('生活交接','選擇要交接的生活事項',[['整理交接單','lifeList:handoff']]);
-    if(/今天吃什麼|晚餐吃什麼|午餐吃什麼|煮什麼|吃什麼好|冰箱.*(?:推薦|料理|能做|食譜)|推薦.*食譜/.test(s))return menu();
     if(/採買.*清單|整理.*採買|要買什麼/.test(s))
        return say('本週缺少的食材','核對後再加入採買清單',[['查看缺項','kMissing'],['採買清單','go:kitchen:shop']]);
     if((m=s.match(/(?:^|我|幫我|記錄|記下)(?:今天)?(?:走了?|步數)([\d,]+)步$/)))
@@ -370,7 +381,7 @@ const BluuHelp=window.BluuHelp=(()=>{
    return h`<div class="helpCard">
       ${x.stats?.length?h`<dl>${x.stats.map(([k,v])=>h`<div><dt>${k}</dt><dd>${v}</dd></div>`)}</dl>`:''}
       ${x.links?.map(it=>jump(it.act,it.icon,it.n,it.hint))}
-      ${x.items?.map(item=>h`<div class="helpRec">${jump(item.action,'pot',item.name,item.sub)}${icoBtn('r2p:'+item.id,'cal','加入餐單')}</div>`)}
+      ${x.items?.map(item=>h`<div class="helpRec">${jump(item.action,'pot',item.name,item.sub)}${A.allowed('table')?icoBtn('r2p:'+item.id,'cal','加入餐單'):''}</div>`)}
       ${x.edit?h`<div class="helpEdit">${m.used?K.tag('已處理','check'):btn('helpEdit:'+i,x.editLabel||'核對內容','sm','edit')}</div>`:''}
    </div>`
  }

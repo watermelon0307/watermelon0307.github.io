@@ -257,6 +257,7 @@ const BluuLens=window.BluuLens=(()=>{
       const key=node.dataset.use;
       node.setAttribute('aria-pressed',String(k===key))
     }
+    f.querySelector('.dlEdit').hidden=!isImage(file);
     const ai=f.querySelector('[data-a="dlVision"]');
     if(ai)ai.disabled=!isImage(file);
     const submit=document.querySelector('#modal footer [data-a="sub:'+f.id+'"]');
@@ -325,7 +326,7 @@ const BluuLens=window.BluuLens=(()=>{
         ${[['shot','拍照','camera','image/*'],['doc','選檔','paper',R.accepts]].map(([k,n,i,types])=>h`<label class="bkPick"><input aria-label="${n}" name="${k}" type="file" accept="${types}"${attr('capture',k==='shot'?'environment':null)}><i>${ic(i)}</i><b>${n}</b><em></em></label>`)}
         ${allowed('barcode')?h`<button type="button" data-a="dlScan">${ic('scan')}<b>掃條碼</b></button>`:''}
       </div>
-      <div class="dlChosen" hidden>${ic('paper')}<b dir="auto"></b><small></small><button class="dlClear" type="button" title="移除檔案" aria-label="移除檔案">${ic('x')}</button></div>
+      <div class="dlChosen" hidden>${ic('paper')}<b dir="auto"></b><small></small><button class="dlEdit" data-a="dlFrame" type="button" hidden>${ic('edit')}修整</button><button class="dlClear" type="button" title="移除檔案" aria-label="移除檔案">${ic('x')}</button></div>
       <div class="dlPicker">
        ${select('kind','整理到',[['','自動判斷'],...choices().map(k=>[k,kinds[k][0]])],allowed(hint)?hint:'')}
        <div class="dlChips" role="group" aria-label="常用類別">${fast.map(item=>h`<button type="button" data-use="${item}">${item?({fridge:'食材',receipt:'收據',parcel:'包裹',notice:'公告',flight:'機票',clothes:'衣物',medicine:'藥品',menu:'菜單',furniture:'家具',skin:'護膚',note:'筆記',appliance:'家電'})[item]||kinds[item][0]:'自動'}</button>`)}</div>
@@ -374,5 +375,5 @@ const BluuLens=window.BluuLens=(()=>{
       },onClose:o=>{o.clip?.abort();o.read?.abort()}})
  }
  ACTS.dyLens=hint=>open(typeof hint==='string'?hint:'');
- return {open,review,allowed,guess,extract,measures,choices,foods,kinds}
+ return {open,review,allowed,guess,extract,measures,choices,foods,kinds,take}
 })();

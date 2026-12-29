@@ -38,6 +38,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  ['dayLens','萬物相機','相機','camera','camera',7,'相片辨識、條碼與文件','dyLens'],
  ['autoLife','生活自動化','自動化','rules','tune',7,'簡報、提醒與回顧','go:rules'],
  ['library','生活庫','生活庫','memory','book',6,'生活時間軸和八種記憶','go:library'],
+ ['game','布嚕玩具箱','玩具箱','playbox','paw',2,'接球、翻牌配對、拼圖和食材猜題','playbox'],
  ['dsTools','更多應用','更多','more','apps',6,'所有已啟用的工具','go:apps:tools']
  ].forEach(v=>register(...v));
  const labels={rest:'睡眠',kitchen:'廚房',skin:'護膚',move:'活動',travel:'旅行',storage:'收納',scrap:'手帳',later:'收藏',memory:'記憶',free:'空閒',ask:'布嚕 AI',plain:'原來',handoff:'接接',resume:'續續',projects:'辦辦',colors:'色日',remind:'提醒'};
@@ -78,7 +79,7 @@ const BluuDesk=window.BluuDesk=(()=>{
      }
    }
    return {order,bar,folders,taken,wall:Object.hasOwn(skins,raw.wall)?raw.wall:'sky',photo:K.isPhoto(raw.photo)?raw.photo:'',
-     widgets:raw.widgets!==false,pair:tilePair(raw.pair),clear:raw.clear!==false}
+     widgets:raw.widgets!==false,pair:tilePair(raw.pair),groups:groupsOf(raw.groups),clear:raw.clear!==false}
  }
  const shown=k=>A.allowed(k);
  const onDesk=(cfg,k)=>cfg.folders.has(k)?cfg.folders.get(k).items.some(shown):shown(k);
@@ -86,7 +87,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  const state={page:0,edit:false,mode:'',q:'',layout:null};
  const capacity=()=>matchMedia('(min-width: 820px)').matches?18:12;
  function save(cfg,focus=''){
-   const value={dock:cfg.bar,order:cfg.order.map(k=>cfg.folders.get(k)||k),wall:cfg.wall,photo:cfg.photo,widgets:cfg.widgets,pair:tilePair(cfg.pair),clear:cfg.clear};
+   const value={dock:cfg.bar,order:cfg.order.map(k=>cfg.folders.get(k)||k),wall:cfg.wall,photo:cfg.photo,widgets:cfg.widgets,pair:tilePair(cfg.pair),groups:groupsOf(cfg.groups),clear:cfg.clear};
    const key=S.keyOf('desktop');
    if(!DB.commit([['pref/'+key,{id:key,v:value}]])){toast('沒有儲存，請檢查空間');return false}
    if(focus)state.page=Math.max(0,Math.floor(visible(cfg).indexOf(focus)/capacity()));
@@ -152,7 +153,7 @@ const BluuDesk=window.BluuDesk=(()=>{
  const app=(k,edit=false,inFolder=false)=>{
    const item=byId(k);if(!item)return '';
    const name=label(k);
-   return h`<button class="dsApp" data-key="${k}" data-a="${edit?'dsPick:'+k:item.act}" aria-label="${edit?'調整'+item.n:item.n}"${attr('draggable',false)} title="${item.n}"${UI.tab==='home'?new Raw(' aria-description="長按可調整快捷應用"'):''}>
+   return h`<button class="dsApp" data-key="${k}" data-a="${edit?'dsPick:'+k:item.act}" aria-label="${edit?'調整'+item.n:item.n}"${attr('draggable',false)} title="${item.n}"${UI.tab==='home'?new Raw(' aria-description="長按看快捷操作或調整位置" aria-haspopup="dialog"'):''}>
      <span class="dsArt">${icon(k)}</span><span>${name}</span>${edit?ic('more'):''}</button>`
  };
  const lensButton=()=>A.allowed('dayLens')?h`<button class="ico lensButton" type="button" aria-label="萬物相機" data-a="dyLens">${ic('camera')}</button>`:'';
@@ -163,8 +164,9 @@ const BluuDesk=window.BluuDesk=(()=>{
      ${next.length<8?h`<button class="dsApp" data-a="apIsland"><span class="dsArt dsPlus">${ic('plus')}</span><span>新增</span></button>`:''}
     </div>`
  }
- const folderView=f=>h`<button class="dsApp" data-key="${f.id}" data-a="${state.edit?'dsPick:':'dsFolder:'}${f.id}" aria-label="資料夾・${f.title}">
-   <span class="dsArt dsFolder">${f.items.filter(shown).slice(0,4).map(icon)}</span><span>${f.title}</span>${state.edit?ic('more'):''}</button>`;
+ const folderLabel=f=>S.privateView()?'資料夾':f.title;
+ const folderView=f=>h`<button class="dsApp" data-key="${f.id}" data-a="${state.edit?'dsPick:':'dsFolder:'}${f.id}" aria-label="資料夾・${folderLabel(f)}">
+   <span class="dsArt dsFolder">${f.items.filter(shown).slice(0,4).map(icon)}</span><span>${folderLabel(f)}</span>${state.edit?ic('more'):''}</button>`;
  const controls=()=>h`<div class="spaceBtns">
     ${icoBtn('apGlobal','search','全域搜尋')}${icoBtn('dsManage','tune','管理應用')}
     ${icoBtn('dsEdit',state.edit?'check':'edit',state.edit?'完成排列':'排列應用')}</div>`;
@@ -179,13 +181,23 @@ const BluuDesk=window.BluuDesk=(()=>{
    kitchen:['table','pantry'],health:['health','agenda'],trip:['travel','outdoor'],pet:['house','dayLens'],simple:['find','quick']
  };
  const tileOptions=()=>Object.entries(tiles).filter(([k])=>shown(k));
- // Persist only two whitelisted widget keys. A disabled tool can be restored
+ // Persist two whitelisted keys per page. A disabled tool can be restored
  // later, but its old name, count, amount and photo must not linger onscreen.
  const tilePair=(raw,check=false)=>{
     const defaults=presetTiles[S.mode()]||['agenda','ask'];
     const options=[...(Array.isArray(raw)?raw:[]),...defaults,'quick','find'];
     return [...new Set(options.filter(k=>typeof k==='string'&&Object.hasOwn(tiles,k)&&(!check||shown(k))))].slice(0,2)
  };
+ function groupsOf(raw){
+   const groups={};
+   if(raw&&typeof raw==='object'&&!Array.isArray(raw)){
+     for(const [id,pair] of Object.entries(raw)){
+       if(!/^(0|[1-9]\d?)$/.test(id)||!Array.isArray(pair)||pair.length!==2||pair[0]===pair[1])continue;
+       if(pair.every(k=>typeof k==='string'&&Object.hasOwn(tiles,k)))groups[id]=pair.slice()
+     }
+   }
+   return groups
+ }
  function tile(k,live=false){
    const d=new Date(),D=BluuDay,T=BluuTravel,secret=S.privateView(),date=today();
    const base=byId(k),art=base.picture||'dy_more',open=base.act;
@@ -198,11 +210,12 @@ const BluuDesk=window.BluuDesk=(()=>{
      case 'agenda':if(live===true){
        const start=monday(date);
        const key=secret?null:D.next();
-       return h`<div class="vwCalCard">
+       return h`<div class="vwCalCard${key?' dwBooked':''}">
          <button class="dsCal" data-tile-id="agenda" data-a="daSchedule:${date}">
             <span>生活日曆 ${ic('right')}</span>
-            <strong><b>${pad2(d.getDate())}</b><small>${d.getMonth()+1}月・週${WD[d.getDay()]}</small></strong>
-            <span>${secret?'開啟日曆':key?D.words([key.time,key.n]):'今日事項'}</span>
+            <strong><b>${pad2(d.getDate())}</b><small>${d.getMonth()+1}月<i>・</i><em>週${WD[d.getDay()]}</em></small></strong>
+            ${img('dy_'+['winter','spring','summer','autumn'][Math.floor((d.getMonth()+1)%12/3)],'','dwIsle')}
+            <span ${attr('title',key?D.words([key.time,key.n]):null)}>${secret?'開啟日曆':key?D.words([key.time,key.n]):'今日事項'}</span>
          </button>
          <div class="vwDeskWeek" role="group" aria-label="本週日曆">
           ${Array.from({length:7},(_,i)=>{
@@ -282,13 +295,22 @@ const BluuDesk=window.BluuDesk=(()=>{
    Object.assign(BluuDay.state('wallet'),{month:today().slice(0,7),book:'',account:'',q:'',filter:'',currency:'',limit:32});
    UI.go('days','wallet')
  };
- const widgets=c=>h`<div class="dsWidgets">${tilePair(c.pair,true).map(k=>tile(k,true))}</div>`;
+ const widgets=c=>h`<div class="dsWidgets" title="長按調整小組件">${tilePair(c.groups[state.page]||c.pair,true).map(k=>tile(k,true))}</div>`;
 
  function desktop(){
-   if(S.mode()!==state.mode){state.page=0;state.mode=S.mode();state.edit=false}
+   if(S.mode()!==state.mode){state.page=0;state.mode=S.mode();state.edit=false;state.layout=null}
    const c=config(),list=visible(c),per=capacity(),num=Math.max(1,Math.ceil(list.length/per));
+   // Keep the same icon through both halves of a portrait → landscape
+   // → portrait turn, even when no button has focus on a touch screen.
+   let anchor=state.layout?.page===state.page?state.layout.anchor:'';
+   if(anchor&&per!==state.layout.per){
+     anchor=document.activeElement?.closest?.('.dsPaged [data-key]')?.dataset.key||anchor;
+     const at=list.indexOf(anchor);
+     if(at>=0)state.page=Math.floor(at/per)
+   }
    state.page=clamp(state.page,0,num-1);
    const view=list.slice(per*state.page,per*(state.page+1));
+   state.layout={per,page:state.page,anchor:view.includes(anchor)?anchor:view[0]};
    const bar=c.bar.filter(shown);
    return h`<div class="dsDesk${c.widgets?' vwHasWidgets':''}${state.edit?' dsEditing':''}${c.clear?' dsGlass':''}" data-wall="${c.wall}">
       ${c.photo&&!S.privateView()?h`<div class="dsWallpaper">${K.photo(c.photo)}</div>`:''}
@@ -299,10 +321,13 @@ const BluuDesk=window.BluuDesk=(()=>{
       <div class="dsArea">
        <div class="dsApps dsPaged">${view.map(k=>c.folders.has(k)?folderView(c.folders.get(k)):app(k,state.edit))}</div>
        ${!view.length?K.empty('apps','這裡空空的','可以加入常用應用','dsManage','管理應用'):''}
+       <div class="dsPageRail">
        <div class="dsPages" aria-label="桌面分頁">
         ${num>1?icoBtn('dsPage:'+((state.page-1+num)%num),'left','上一頁'):''}
         ${Array.from({length:num},(_,i)=>h`<button data-a="dsPage:${i}" aria-label="第 ${i+1} 頁" aria-pressed="${i===state.page}"><i></i></button>`)}
         ${num>1?icoBtn('dsPage:'+((state.page+1)%num),'right','下一頁'):''}
+       </div>
+       ${num>1&&!state.edit?h`<button data-a="dsOverview" type="button" aria-haspopup="dialog" class="dsZoom" aria-label="桌面總覽，第 ${state.page+1} 頁，共 ${num} 頁">${ic('layers')}<span>${state.page+1}/${num}</span></button>`:''}
        </div>
       </div>
       ${bar.length?h`<div class="dsApps dsDock" aria-label="常用列">${bar.map(k=>app(k,state.edit))}</div>`:''}
@@ -311,10 +336,111 @@ const BluuDesk=window.BluuDesk=(()=>{
  }
  PAGES.apps=desktop;
  ACTS.dsPage=n=>{state.page=+n||0;UI.render()};
+ // The overview contains application artwork only. No screenshots of a
+ // desktop, calendar text, personal photos or amounts are copied into it.
+ function locations(){
+    const c=config(),per=capacity(),list=visible(c),places=new Map(),rows=[];
+    const place=(id,at,page,folder='')=>places.set(id,{id,at,page,folder});
+    list.forEach((id,i)=>{
+      const page=Math.floor(i/per),f=c.folders.get(id);
+      (rows[page]??=[]).push(id);
+      place(id,id,page);
+      if(f)for(const k of f.items.filter(shown))place(k,id,page,id)
+    });
+    for(const k of c.bar.filter(shown))place(k,k,-1);
+    return {c,per,places,rows}
+ }
+ function pageCards({c,per,rows}){
+    const miniature=k=>{
+       const f=c.folders.get(k);
+       return f?h`<i class="dsMiniFolder">${f.items.filter(shown).slice(0,4).map(icon)}</i>`:h`<i>${icon(k)}</i>`
+    };
+    return h`<div class="dsCards" data-cols="${per/3}">${rows.map((ids,i)=>{
+      const names=ids.map(k=>c.folders.has(k)?folderLabel(c.folders.get(k)):label(k));
+      const on=state.page===i;
+      return h`<button type="button" data-a="dsLocate:${ids[0]}" aria-current="${on?'page':'false'}"
+           aria-label="第 ${i+1} 頁，${names.join('、')}">
+         <span class="dsPageHead"><b>第 ${i+1} 頁</b>${on?ic('check'):h`<small>${ids.length} 項</small>`}</span>
+         <span class="dsMosaic" aria-hidden="true">${ids.map(miniature)}</span>
+       </button>`
+    })}</div>`
+ }
+ function mapMatches(layout,q){
+    const {c,places}=layout;
+    const terms=BluuFind.terms(q);
+    const rows=[...c.folders.keys()].filter(k=>places.has(k)&&BluuFind.match({title:folderLabel(c.folders.get(k))},terms))
+      .concat(A.findTools(q).map(x=>x.id).filter(id=>places.has(id)));
+    if(!rows.length)return h`<div class="dsNoPin">${img('dy_search')}<b>桌面上沒有這個應用</b>${btn('dsManage','管理應用','s sm','tune')}</div>`;
+    return h`<div class="dsPins">
+      ${rows.map(id=>{
+         const {page,folder}=places.get(id),f=c.folders.get(id);
+         const caption=page<0?'常用列':'第 '+(page+1)+' 頁'+(folder?' · '+folderLabel(c.folders.get(folder)):'');
+         return h`<button type="button" data-a="dsLocate:${id}">${f?ic('apps'):icon(id)}
+             <span><b>${f?folderLabel(f):byId(id).n}</b><small>${caption}</small></span>${ic('right')}</button>`
+      })}
+    </div>`
+ }
+ ACTS.dsOverview=()=>{
+    if(!inDesk()||Sheet.top())return;
+    const o={title:'桌面總覽',q:'',protected:true,
+       body:()=>h`<div class="dsMap">
+        <label class="apFind">${ic('search')}<input type="search" autocomplete="off" enterkeyhint="search" maxlength="72" data-i="dsLookup"
+          placeholder="找出應用在哪一頁" aria-label="找出應用在哪一頁" value="${o.q}"></label>
+        <div id="dsMapRows"></div></div>`,
+       after:m=>{
+         o.paint();
+         const el=$('[data-i=dsLookup]',m);
+         el.onkeydown=e=>{
+           if(e.isComposing||!['Enter','ArrowDown'].includes(e.key))return;
+           const target=$('#dsMapRows [aria-current=page]',m)||$('#dsMapRows button',m);
+           if(!target)return;
+           e.preventDefault();if(e.key==='Enter'&&o.q.trim())target.click();else target.focus()
+         }
+       },
+       paint:()=>{
+          const dest=$('#dsMapRows');if(!dest||Sheet.top()!==o)return;
+          const q=o.q.trim(),items=locations();
+          dest.innerHTML=val(q?mapMatches(items,q):pageCards(items));
+          const scroller=$('#modal .body'),current=$('[aria-current=page]',dest);
+          scroller.scrollTop=0;
+          if(current){
+            const r=current.getBoundingClientRect(),box=scroller.getBoundingClientRect();
+            if(r.bottom>box.bottom-3)scroller.scrollTop+=Math.max(0,r.top-box.top-63)
+          }
+       },
+       locate:id=>{
+          const loc=locations().places.get(id);
+          if(!loc){o.paint();return toast('桌面已更新')}
+          Sheet.closeAll(true);
+          if(loc.page>=0){state.page=loc.page;state.layout={page:loc.page,per:capacity(),anchor:loc.at}}
+          UI.render();
+          const app=$$('.dsDesk [data-key]').find(el=>el.dataset.key===loc.at);
+          if(!app)return;
+          function mark(el){
+             el.focus({preventScroll:true});
+             const box=el.getBoundingClientRect();
+             if(box.top<40||box.bottom>innerHeight-95)el.scrollIntoView({block:'center',behavior:'instant'});
+             if(o.q.trim()){
+               el.classList.add('dsHere');setTimeout(()=>el.classList.remove('dsHere'),2100)
+             }
+          }
+          mark(app);
+          if(loc.folder){
+             ACTS.dsFolder(loc.folder);
+             const inner=$$('#modal [data-key]').find(el=>el.dataset.key===id);
+             if(inner)mark(inner)
+          }
+       }
+    };
+    Sheet.open(o)
+ };
+ ACTS.dsLookup=q=>{const o=Sheet.top();if(o?.locate){o.q=q;o.paint()}};
+ ACTS.dsLocate=id=>Sheet.top()?.locate?.(id);
+
  ACTS.dsEdit=()=>{state.edit=!state.edit;UI.render()};
  ACTS.dsFolder=id=>{
    const f=config().folders.get(id);if(!f)return;
-   Sheet.open({title:f.title,body:()=>h`<div class="dsApps">${f.items.filter(shown).map(k=>app(k))}</div>`,tools:()=>icoBtn('dsPick:'+id,'edit','編輯資料夾')})
+   Sheet.open({title:folderLabel(f),body:()=>h`<div class="dsApps">${f.items.filter(shown).map(k=>app(k))}</div>`,tools:()=>icoBtn('dsPick:'+id,'edit','編輯資料夾')})
  };
  const rerender=()=>{Sheet.closeAll(true);UI.render()};
  ACTS.dsMove=(k,t,op)=>{if(move(k,t,op))rerender()};
@@ -324,7 +450,9 @@ const BluuDesk=window.BluuDesk=(()=>{
    const apps=visible(c),count=Math.ceil(apps.length/capacity());
    const order=bar?c.bar.filter(shown):apps,i=order.indexOf(id);
    const folders=[...c.folders.values()];
-   Sheet.open({title:f?.title||item.n,body:()=>h`
+   const launchFrom=!f&&!state.edit&&shown(id)?id:null;
+   Sheet.open({title:f?.title||item.n,launchFrom,body:()=>h`
+     ${launchFrom?BluuBreeze.shortcuts(id):''}
      ${row(i>0?btn('dsMove:'+id+':-1:shift','前移','s sm','left'):'',i<order.length-1?btn('dsMove:'+id+':1:shift','後移','s sm','right'):'')}
      ${count>1?h`<div class="dsChoosePage"><span>移到頁首</span>${Array.from({length:count},(_,n)=>h`<button type="button" data-a="dsMove:${id}:${n}:page" aria-label="移到第 ${n+1} 頁" aria-current="${!bar&&Math.floor(i/capacity())===n?'page':'false'}">${n+1}</button>`)}</div>`:''}
      ${f?h`${jump('dsCreate:'+id,'edit','名稱與內容',f.items.length+' 個應用')}
@@ -383,7 +511,7 @@ const BluuDesk=window.BluuDesk=(()=>{
           const exists=c.taken.has(id);
           const folder=[...c.folders.values()].find(f=>f.items.includes(id));
           return h`<div class="dsManageRow">${icon(id)}<span>${x.n}
-             <small>${off?'已停用':offAll?'已隱藏整個分類':health?'健康工具已隱藏':c.bar.includes(id)?'常用列':folder?'在「'+folder.title+'」':A.groups[A.folder(id)]}</small></span>
+             <small>${off?'已停用':offAll?'已隱藏整個分類':health?'健康工具已隱藏':c.bar.includes(id)?'常用列':folder?'在「'+folderLabel(folder)+'」':A.groups[A.folder(id)]}</small></span>
              ${shown(id)?h`<button type="button" data-a="dsPin:${id}">${exists?'移除':'加入'}</button>`:''}
              ${offAll||health?h`<button data-a="${offAll?'spaceModules':'modules'}">管理</button>`:fixed.has(id)?'':toggle(id,off)}</div>`
         })}
@@ -409,36 +537,95 @@ const BluuDesk=window.BluuDesk=(()=>{
    if(!DB.commit([['pref/spacePaused',{id:'spacePaused',v}]]))return toast('未能儲存設定');
    BluuFind.clear();Ask.clearPrivate();state.page=0;UI.render();Sheet.top()?.draw?.()
  };
- ACTS.dsWall=()=>{
-   const c=config(),pr=S.get('desktop'),slots=tilePair(c.pair,true),options=tileOptions();
+ // Keep the shared layout intact unless the user edits it. Hidden widgets
+ // can be enabled again later. Only slot IDs are saved, never their content.
+ function wallpaper(choosePage=false){
+   const c=config(),pr=S.get('desktop'),owner=S.keyOf('desktop'),options=tileOptions();
+   const count=Math.max(1,Math.ceil(visible(c).length/capacity()));
+   const groups={...c.groups,all:c.pair},changed=new Set();
+   const page=String(Math.min(count-1,state.page));
+   const showTabs=count>1||!!c.groups[0];
+   let tab=showTabs&&choosePage?page:'all';
+   const preview=id=>groups[id]||groups.all;
+   const allowed=pair=>pair.length===2&&pair[0]!==pair[1]&&pair.every(k=>Object.hasOwn(tiles,k)&&shown(k));
+   const tabs=!showTabs?['all']:['all',...Array.from({length:count},(_,n)=>String(n))];
+   const slots=tilePair(preview(tab),true);
    form('桌布與小組件',()=>h`
      <div class="dsSwatches">${Object.entries(skins).map(([k,n])=>h`<label><input type="radio" name="wall" value="${k}"${attr('checked',k===c.wall)}><i data-wall="${k}"></i>${n}</label>`)}</div>
      ${check('widgets','顯示小組件',c.widgets)}
      <div class="dsSlotOptions">
+       ${showTabs?h`<div class="dwTabs" role="group" aria-label="小組件配置">
+        ${tabs.map(id=>h`<button type="button" data-layout="${id}">${id==='all'?'共用':'第 '+(+id+1)+' 頁'}</button>`)}</div>`:''}
        ${group(select('left','左側',options,slots[0]),select('right','右側',options,slots[1]))}
        <div class="dsWidgets dsSample" inert aria-hidden="true"></div>
+       ${showTabs?h`<div class="dwHint"><span role="status"></span>
+          <button type="button" data-layout="inherit">恢復共用</button></div>`:''}
      </div>
      ${check('clear','半透明背景',c.clear)}
      ${K.filePick(c.photo,'ph','用自己的照片')}
-     ${quiet('只在本機顯示，隱私模式會隱藏照片')}`,async(v,f,o)=>{
-      const pair=[f.elements.left.value,f.elements.right.value];
-      if(v.widgets&&(pair[0]===pair[1]||pair.some(k=>!Object.hasOwn(tiles,k)||!shown(k))))throw Error('請選兩個不同的小組件');
+     ${quiet('照片保存在本機，隱私模式會隱藏')}`,async(v,f,o)=>{
+      if(v.widgets){
+        o.pull();
+        for(const id of changed)if(groups[id]&&!allowed(groups[id])){
+          if(tab!==id)o.selectGroup(id);
+          throw Error('請選兩個不同的小組件')
+        }
+      }
       const next=await K.upload(f,o,c.photo);
       if(o.closed||Sheet.top()!==o)return;
-      if(S.get('desktop')!==pr)throw Error('桌面已變更，請重新開啟');
-      if(save({...c,wall:v.wall,widgets:!!v.widgets,pair:v.widgets?pair:c.pair,clear:!!v.clear,photo:next})){
-        if(c.photo!==next)K.drop(c.photo);K.update('已更新桌布')
+      if(S.keyOf('desktop')!==owner||S.get('desktop')!==pr)throw Error('桌面已變更，請重新開啟');
+      const {all,...pages}=groups;
+      if(save({...c,wall:v.wall,widgets:!!v.widgets,pair:v.widgets?all:c.pair,groups:v.widgets?pages:c.groups,clear:!!v.clear,photo:next})){
+        if(c.photo!==next)K.drop(c.photo);K.update('已更新桌面')
       }
-    },{protected:true,after:f=>{
+    },{protected:true,after:(f,o)=>{
       const pane=f.querySelector('.dsSlotOptions'),sample=pane.querySelector('.dsSample');
+      const hint=pane.querySelector('.dwHint'),{left,right,widgets}=f.elements;
+      let initial;
       const refresh=()=>{
-        pane.hidden=!f.elements.widgets.checked;
-        sample.innerHTML=pane.hidden?'':val(h`${[f.elements.left.value,f.elements.right.value].filter(k=>shown(k)&&Object.hasOwn(tiles,k)).map(tile)}`)
+        pane.hidden=!widgets.checked;
+        if(pane.hidden){sample.replaceChildren();return}
+        const pair=[left.value,right.value];
+        sample.innerHTML=val(h`${pair.filter(k=>shown(k)&&Object.hasOwn(tiles,k)).map(k=>tile(k))}`);
+        if(!hint)return;
+        const own=tab!=='all'&&!!groups[tab];
+        hint.querySelector('button').hidden=!own;
+        hint.querySelector('span').textContent=tab==='all'?'未自訂的頁面跟隨共用':own?'本頁獨立顯示':'更換小組件即可自訂';
+        for(const el of pane.querySelectorAll('.dwTabs button')){
+          const id=el.dataset.layout,custom=id!=='all'&&!!groups[id];
+          el.setAttribute('aria-pressed',String(id===tab));
+          el.setAttribute('aria-label',el.textContent+(custom?'，已自訂':''));
+          el.classList.toggle('dwOwn',custom)
+        }
       };
-      for(const k of ['widgets','left','right'])f.elements[k].onchange=refresh;
-      refresh()
+      o.pull=()=>{
+        if(initial===left.value+'|'+right.value)return;
+        groups[tab]=[left.value,right.value];changed.add(tab);initial=left.value+'|'+right.value
+      };
+      o.selectGroup=id=>{
+        tab=id;[left.value,right.value]=changed.has(id)?groups[id]:tilePair(preview(id),true);
+        initial=left.value+'|'+right.value;
+        refresh();
+        const b=pane.querySelector('[aria-pressed=true]');
+        if(b){
+          const rect=b.getBoundingClientRect(),sc=b.parentElement,wrap=sc.getBoundingClientRect();
+          if(rect.left<wrap.left||rect.right>wrap.right)sc.scrollLeft+=(rect.left+rect.right-wrap.left-wrap.right)/2
+        }
+      };
+      pane.onclick=e=>{
+        const target=e.target.closest('[data-layout]');if(!target||o.busy)return;
+        const id=target.dataset.layout;
+        if(id==='inherit'){
+          delete groups[tab];changed.delete(tab);o.selectGroup(tab);
+          pane.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})
+        }else if(tabs.includes(id)){o.pull();o.selectGroup(id)}
+      };
+      widgets.onchange=refresh;
+      for(const input of [left,right])input.onchange=()=>{o.pull();refresh()};
+      o.selectGroup(tab)
     }})
- };
+ }
+ ACTS.dsWall=()=>wallpaper();
  ACTS.dsReset=()=>ask2('還原桌面？','還原本模式排列，保留生活紀錄','還原',()=>{
     const c=config();
     if(save(config({}))){K.drop(c.photo);state.page=0;state.edit=false;rerender()}
@@ -460,16 +647,21 @@ const BluuDesk=window.BluuDesk=(()=>{
     if(!inDesk()){state.edit=false;return}
     const host=$('.dsDesk');if(!host)return;
     host.oncontextmenu=e=>{
+      if(e.target.closest('.dsWidgets')){
+        e.preventDefault();
+        if(!Sheet.top()&&!drag&&e.pointerType!=='touch')wallpaper(true);
+        return
+      }
       if(!e.target.closest('[data-key]'))return;
       e.preventDefault();if(e.pointerType==='mouse'&&!drag)ACTS.dsPick(e.target.closest('[data-key]').dataset.key)
     };
     const pager=host.querySelector('.dsPages'),here=pager?.querySelector('[aria-pressed=true]');
-    if(here&&pager.scrollWidth>pager.clientWidth){
-       const rect=here.getBoundingClientRect();
-       pager.scrollLeft+=rect.left+rect.width/2-(pager.getBoundingClientRect().left+pager.clientWidth/2)
-    }
+    BluuView.reveal(pager,here,'center');
     host.onpointerdown=down;
     host.onkeydown=e=>{
+      if(e.target.closest('.dsWidgets')&&(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey)){
+        e.preventDefault();if(!Sheet.top())wallpaper(true);return
+      }
       const b=e.target.closest('[data-key]');if(!b||Sheet.top())return;
       if(e.key==='ContextMenu'||e.key==='F10'&&e.shiftKey){
          e.preventDefault();return ACTS.dsPick(b.dataset.key)
@@ -503,9 +695,14 @@ const BluuDesk=window.BluuDesk=(()=>{
  function down(e){
    if(!e.isPrimary||e.button!==0||Sheet.top()||drag)return;
    const el=e.target.closest('.dsDesk [data-key]'),area=e.target.closest('.dsArea');
-   if(!el&&!area)return;
+   const widget=e.target.closest('.dsDesk .dsWidgets');
+   if(!el&&!area&&!widget)return;
    const x=e.clientX,y=e.clientY;
    const d=drag={el,id:el?.dataset.key,x,y,p:e.pointerId,horizontal:!!area,edit:state.edit,start:e.timeStamp};
+   if(widget&&!d.edit)d.timer=setTimeout(()=>{
+     if(drag!==d||Sheet.top()||!widget.isConnected||document.hidden||window.BluuShell?.covered)return;
+     d.held=true;wallpaper(true)
+   },500);
    if(el&&!d.edit)d.timer=setTimeout(()=>{
      if(drag!==d||Sheet.top()||!el.isConnected)return;
      state.edit=true;d.held=true;d.edit=true;
@@ -577,9 +774,9 @@ const BluuDesk=window.BluuDesk=(()=>{
    const d=drag;if(!d||e.pointerId!==d.p)return;
    const drop=d.drop||(d.turned?[d.id,state.page,'page']:null);
    cancel();
+   if(d.held||d.moved)suppress={at:performance.now(),id:d.id};
    if(!inDesk()||Sheet.top())return;
    const dx=e.clientX-d.x,dy=e.clientY-d.y;
-   if(d.held||d.moved)suppress={at:performance.now(),id:d.id};
    if(drop){if(move(...drop))UI.render()}
    else if(!d.edit&&d.horizontal&&Math.abs(dx)>55&&Math.abs(dx)>1.6*Math.abs(dy))ACTS.dsPage(state.page+(dx<0?1:-1))
  }
@@ -592,6 +789,33 @@ const BluuDesk=window.BluuDesk=(()=>{
    suppress=null;e.stopImmediatePropagation();e.preventDefault()
  },true);
  const size=matchMedia('(min-width: 820px)');
- size.addEventListener?.('change',()=>{if(inDesk()&&!Sheet.top()){cancel();UI.render()}});
- return {resting:()=>!state.edit&&!drag,enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
+ size.addEventListener?.('change',()=>{
+   if(!inDesk())return;
+   cancel();
+   if(Sheet.top()&&!Sheet.top().locate){UI.late=true;return}
+   const active=document.activeElement?.closest?.('.dsPaged [data-key]');
+   UI.render();
+   if(Sheet.top()?.locate)Sheet.top().paint();
+   if(!Sheet.top()&&active)$$('.dsPaged [data-key]').find(el=>el.dataset.key===active.dataset.key)?.focus({preventScroll:true})
+ });
+ function bookmark(){
+   const focus=(Sheet.control||document.activeElement)?.closest?.('[data-key]')?.dataset.key;
+   return {page:state.page,mode:S.mode(),anchor:state.layout?.anchor,focus}
+ }
+ function returnTo(saved){
+   if(saved.mode!==S.mode())return;
+   const {per,places,rows}=locations(),target=places.get(saved.focus);
+   const pos=target?.page>=0?target:places.get(saved.anchor);
+   state.page=pos?.page>=0?pos.page:clamp(saved.page,0,Math.max(0,rows.length-1));
+   state.layout={page:state.page,per,anchor:pos?.at};
+   state.edit=false;
+   if(target)return ()=>{
+      const el=$$('.dsDesk [data-key]').find(el=>el.dataset.key===target.at);
+      if(!el||Sheet.top())return;
+      el.focus({preventScroll:true});
+      const box=el.getBoundingClientRect();
+      if(box.bottom>innerHeight-90||box.top<25)el.scrollIntoView({block:'center',behavior:'instant'})
+   }
+ }
+ return {bookmark,returnTo,resting:()=>!state.edit&&!drag,enabled,config,tileOptions,tilePair,section:k=>sections.get(k),label,register,icon,home,app,lensButton,mount,move,visible,save,state,capacity}
 })();

@@ -183,30 +183,42 @@ function* meshPasses(f, mn, mx, h, relax = 2) {
       g[x + nx * (y + ny * z)] = far ? c : f(mn[0] + x * h, mn[1] + y * h, mn[2] + z * h);
   }
   yield 'surface';
-  const vi = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [];
-  const o = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
-  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-    const b = x + nx * (y + ny * z); let m = 0;
-    for (let k = 0; k < 8; k++) if (g[b + o[k]] < 0) m |= 1 << k;
-    if (m === 0 || m === 255) continue;
-    let sx = 0, sy = 0, sz = 0, n = 0;
-    for (const [i, j] of E) {
-      const a = g[b + o[i]], c = g[b + o[j]]; if ((a < 0) === (c < 0)) continue;
-      const t = a / (a - c); n++;
-      sx += (i & 1) + ((j & 1) - (i & 1)) * t; sy += (i >> 1 & 1) + ((j >> 1 & 1) - (i >> 1 & 1)) * t; sz += (i >> 2) + ((j >> 2) - (i >> 2)) * t;
+  // Adjacent cells share four corners. As x advances, carry the upper
+  // x bits (1,3,5,7) into the lower ones and sample the new column only.
+  const vi = new Int32Array(nx * ny * nz).fill(-1), P = [], I = [], quads = [];
+  const stride=nx*ny, st = [1, nx, stride];
+  const o = [0,1,nx,nx+1,stride,stride+1,stride+nx,stride+nx+1];
+  const E = [0,1,2,3,4,5,6,7,0,2,1,3,4,6,5,7,0,4,1,5,2,6,3,7];
+  const column = b => (g[b]<0?2:0) | (g[b+nx]<0?8:0)
+    | (g[b+stride]<0?32:0) | (g[b+stride+nx]<0?128:0);
+  for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) {
+    const row = (y + z * ny) * nx;
+    let m = column(row);
+    for (let x = 0; x < nx - 1; x++) {
+      const b = row+x;
+      m = ((m & 0xaa) >> 1) | column(b+1);
+      if (m === 0 || m === 255) continue;
+      let sx=0,sy=0,sz=0,n=0;
+      for(let k=0;k<E.length;k+=2) {
+        const i=E[k],j=E[k+1];
+        if(!(((m>>i)^(m>>j))&1)) continue;
+        const a=g[b+o[i]], c=g[b+o[j]], t=a/(a-c);
+        sx+=(i&1)+((j&1)-(i&1))*t;
+        sy+=(i>>1&1)+((j>>1&1)-(i>>1&1))*t;
+        sz+=(i>>2)+((j>>2)-(i>>2))*t;
+        n++;
+      }
+      vi[b]=P.length/3;
+      P.push(mn[0]+(x+sx/n)*h,mn[1]+(y+sy/n)*h,mn[2]+(z+sz/n)*h);
+      // The three other cells of every quad precede b in traversal order.
+      if(x && y && z) for(let a=0;a<3;a++) if((m^(m>>(1<<a)))&1) {
+        const u=st[(a+1)%3],v=st[(a+2)%3];
+        const j=vi[b-u],k=vi[b-u-v],l=vi[b-v];
+        if(j>=0 && k>=0 && l>=0) quads.push([vi[b],j,k,l]);
+      }
     }
-    vi[b] = P.length / 3; P.push(mn[0] + (x + sx / n) * h, mn[1] + (y + sy / n) * h, mn[2] + (z + sz / n) * h);
   }
   yield 'surface';
-  const st = [1, nx, nx * ny], quads = [];
-  for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
-    const b = x + nx * (y + ny * z), s = g[b] < 0;
-    for (let a = 0; a < 3; a++) if (s !== (g[b + st[a]] < 0)) {
-      const u = st[(a + 1) % 3], v = st[(a + 2) % 3], q = [vi[b], vi[b - u], vi[b - u - v], vi[b - v]];
-      if (q.every(k => k >= 0)) quads.push(q);
-    }
-  }
   const nv = P.length / 3, N = new Array(P.length), e = h * .25;
   const project = () => {
     for (let i = 0; i < nv; i++) for (let k = 0; k < 2; k++) {
@@ -228,22 +240,30 @@ function* meshPasses(f, mn, mx, h, relax = 2) {
     project();
   }
   yield 'surface';
-  const pv = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+  // Split along the shorter diagonal. Use the sum of the four vertex
+  // normals to pick the winding, without allocating temporary vectors.
   for (const q of quads) {
-    const [a, b, c, d] = q.map(pv), n = V.cross(V.sub(c, a), V.sub(d, b)), m = [0, 1, 2].map(k => N[q[0] * 3 + k] + N[q[1] * 3 + k] + N[q[2] * 3 + k] + N[q[3] * 3 + k]);
-    const w = V.dot(n, m) < 0 ? [q[0], q[3], q[2], q[1]] : q, s = V.dist(pv(w[0]), pv(w[2])) < V.dist(pv(w[1]), pv(w[3]));
-    s ? I.push(w[0], w[1], w[2], w[0], w[2], w[3]) : I.push(w[1], w[2], w[3], w[1], w[3], w[0]);
+    const a=q[0]*3,b=q[1]*3,c=q[2]*3,d=q[3]*3;
+    const x=P[c]-P[a], y=P[c+1]-P[a+1], z=P[c+2]-P[a+2];
+    const u=P[d]-P[b], v=P[d+1]-P[b+1], w=P[d+2]-P[b+2];
+    const dot = (y*w-z*v)*(N[a]+N[b]+N[c]+N[d])
+              + (z*u-x*w)*(N[a+1]+N[b+1]+N[c+1]+N[d+1])
+              + (x*v-y*u)*(N[a+2]+N[b+2]+N[c+2]+N[d+2]);
+    const i=q[0],j=dot<0?q[3]:q[1],k=q[2],l=dot<0?q[1]:q[3];
+    if(Math.hypot(x,y,z)<Math.hypot(u,v,w)) I.push(i,j,k,i,k,l);
+    else I.push(j,k,l,j,l,i);
   }
   return { p: P, n: N, i: I, nb };
 }
 
 /* —— 參數化零件 —— */
 const Part = {
-  box(w, h, d, r = .05, s = 3) {
+  box(w, h, d, r = .05, s = 3, top = false) {
     const H = [w / 2, h / 2, d / 2]; r = Math.min(r, H[0], H[1], H[2]) * .999;
     const ax = H.map(a => { const o = []; for (let i = 0; i <= s; i++) o.push(-a + r - r * Math.tan((1 - i / s) * PI / 4)); return o.concat(o.map(v => -v).reverse()); });
     const p = [], n = [], idx = [], c = 2 * s + 2;
     for (let k = 0; k < 3; k++) for (const sg of [-1, 1]) {
+      if (top && (k !== 1 || sg < 0)) continue;
       const u = (k + 1) % 3, v = (k + 2) % 3, b = p.length / 3;
       for (let j = 0; j < c; j++) for (let i = 0; i < c; i++) {
         const q = []; q[k] = sg * H[k]; q[u] = ax[u][i]; q[v] = ax[v][j];
@@ -258,8 +278,9 @@ const Part = {
   },
   /* 只有上表面的圓邊磚片：地板、桌面用 */
   tile(w, d, r = .03, s = 1) {
-    const b = Part.box(w, r * 4, d, r, s), c = 2 * s + 2, n = c * c, k = 3 * n; /* box 的第 4 個面是 +Y */
-    const p = b.p.slice(k * 3, (k + n) * 3).map((v, i) => i % 3 === 1 ? v - r * 2 : v), nn = b.n.slice(k * 3, (k + n) * 3), i = []; for (let y = 0; y < c - 1; y++) for (let x = 0; x < c - 1; x++) { const a = y * c + x; i.push(a, a + 1, a + c + 1, a, a + c + 1, a + c); } return { p, n: nn, i };
+    const tile = Part.box(w, r * 4, d, r, s, true);
+    for(let i=1;i<tile.p.length;i+=3) tile.p[i]-=r*2;
+    return tile;
   },
   /* 帶貼圖座標的卡片，正面朝 +Z */
   card(w, h, nx = 1, ny = 1, fn) { const p = [], n = [], i = [], uv = []; for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) { const a = (x / nx - .5) * w, b = (y / ny - .5) * h, z = fn ? fn(a, b) : 0, e = .01; p.push(a, b, z); n.push(...(fn ? V.norm([(fn(a - e, b) - fn(a + e, b)) / (2 * e), (fn(a, b - e) - fn(a, b + e)) / (2 * e), 1]) : [0, 0, 1])); uv.push(x / nx, y / ny); } for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const a = y * (nx + 1) + x; i.push(a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1); } return { p, n, i, uv }; },
@@ -341,7 +362,14 @@ class Geo {
     (this.sections??=[]).push({v:this.p.length/3,i:this.i.length,piece})
   }
   partition(push){
-    if(!this.sections){push(this,'');return}
+    if (!this.sections) { push(this,''); return }
+    // Most pieces are built in their own turn. Avoid slicing all attribute
+    // arrays and rebasing a zero offset just to give one mesh its name.
+    const first=this.sections[0];
+    if (this.sections.length===1 && !first.v && !first.i) {
+      if(this.i.length) push(this, first.piece);
+      return;
+    }
     this.section('');
     let start={v:0,i:0,piece:''};
     for(const next of this.sections){
@@ -359,20 +387,64 @@ class Geo {
   /* 在 fn 內加入的零件都套用同一個擺放變換 */
   group(at, rot, fn, s = 1) { const o = this.T, t = M.trs(at, Q.ypr((rot[1] || 0) * DEG, (rot[0] || 0) * DEG, (rot[2] || 0) * DEG), s); this.T = o ? M.mul(o, t) : t; fn(this); this.T = o; return this; }
   add(part, at = [0, 0, 0], col = '#ffffff', o = {}) {
-    const r = o.rot || [0, 0, 0], q = o.q || Q.ypr(r[1] * DEG, r[0] * DEG, r[2] * DEG), s = o.scale || 1, S = s.length ? s : [s, s, s];
+    const r=o.rot, q=o.q || (r && Q.ypr(r[1]*DEG, r[0]*DEG, r[2]*DEG));
+    const s = o.scale || 1, S = s.length ? s : [s, s, s];
     const base = this.p.length / 3, nv = part.p.length / 3, cf = typeof col === 'function' ? col : null, C = cf ? null : hex(col), T = this.T;
-    for (let k = 0; k < nv; k++) {
+    if (!cf && !q && o.bone === undefined && typeof o.wind !== 'function') {
+      this.staticPart(part, at, S, C, o);
+    } else for (let k = 0; k < nv; k++) {
       const lp = [part.p[k * 3], part.p[k * 3 + 1], part.p[k * 3 + 2]], ln = [part.n[k * 3], part.n[k * 3 + 1], part.n[k * 3 + 2]];
-      let P = V.add(Q.rot(q, [lp[0] * S[0], lp[1] * S[1], lp[2] * S[2]]), at), N = V.norm(Q.rot(q, [ln[0] / S[0], ln[1] / S[1], ln[2] / S[2]]));
+      const point=[lp[0]*S[0],lp[1]*S[1],lp[2]*S[2]],normal=[ln[0]/S[0],ln[1]/S[1],ln[2]/S[2]];
+      let P = V.add(q ? Q.rot(q, point) : point, at), N = V.norm(q ? Q.rot(q, normal) : normal);
       if (T) { P = M.pt(T, P); N = V.norm(M.dir(T, N)); }
       this.p.push(P[0], P[1], P[2]); this.n.push(N[0], N[1], N[2]);
       const c = cf ? hex(cf(P, N, lp)) : C; this.c.push(c[0], c[1], c[2], o.gloss || 0);
-      this.m.push(o.emi || 0, o.sheen === undefined ? .5 : o.sheen, 1, typeof o.wind === 'function' ? o.wind(P) : o.wind || 0);
-      if (o.bone !== undefined) { const w = typeof o.bone === 'function' ? o.bone(P, lp) : [[o.bone, 1]]; const l = w.slice().sort((a, b) => b[1] - a[1]).slice(0, 4), t = l.reduce((a, b) => a + b[1], 0) || 1; for (let j = 0; j < 4; j++) { this.b.push(l[j] ? l[j][0] : 0); this.w.push(l[j] ? l[j][1] / t : 0); } }
+      this.m.push(o.emi || 0, o.sheen === undefined ? .5 : o.sheen, o.outside ? 0 : 1, typeof o.wind === 'function' ? o.wind(P) : o.wind || 0);
+      if (typeof o.bone === 'function') this.addWeights(o.bone(P, lp));
+      else if (o.bone !== undefined) {
+        this.b.push(o.bone, 0, 0, 0);
+        this.w.push(1, 0, 0, 0);
+      }
     }
     if (part.uv) this.uv.push(...part.uv);
     for (const k of part.i) this.i.push(base + k);
     return this;
+  }
+  // Retain the four strongest influences in stable order. Equal weights
+  // must keep their original order when packed to bytes for the GPU.
+  addWeights(list) {
+    let a,b,c,d;
+    for (const entry of list) {
+      if (!a || entry[1]>a[1]) { d=c; c=b; b=a; a=entry }
+      else if (!b || entry[1]>b[1]) { d=c; c=b; b=entry }
+      else if (!c || entry[1]>c[1]) { d=c; c=entry }
+      else if (!d || entry[1]>d[1]) d=entry
+    }
+    const wa=a?a[1]:0,wb=b?b[1]:0,wc=c?c[1]:0,wd=d?d[1]:0;
+    const total=wa+wb+wc+wd||1;
+    this.b.push(a?a[0]:0,b?b[0]:0,c?c[0]:0,d?d[0]:0);
+    this.w.push(wa/total,wb/total,wc/total,wd/total);
+  }
+  // Most room vertices have constant material and no local rotation.
+  // Write these directly. Only the parent transform can change direction.
+  staticPart(part, at, S, C, o) {
+    const {p,n}=part,T=this.T;
+    const gloss=o.gloss||0,emi=o.emi||0,sheen=o.sheen===undefined ? .5 : o.sheen;
+    const indoors=o.outside?0:1,wind=o.wind||0;
+    for(let i=0;i<p.length;i+=3) {
+      const x=p[i]*S[0]+at[0],y=p[i+1]*S[1]+at[1],z=p[i+2]*S[2]+at[2];
+      let a=n[i]/S[0],b=n[i+1]/S[1],c=n[i+2]/S[2];
+      const length=Math.hypot(a,b,c)||1;
+      a/=length; b/=length; c/=length;
+      if (T) {
+        const v=M.pt(T,[x,y,z]),u=V.norm(M.dir(T,[a,b,c]));
+        this.p.push(v[0],v[1],v[2]); this.n.push(u[0],u[1],u[2]);
+      } else {
+        this.p.push(x,y,z); this.n.push(a,b,c);
+      }
+      this.c.push(C[0],C[1],C[2],gloss);
+      this.m.push(emi,sheen,indoors,wind);
+    }
   }
   detail(o,base,cap) {
     const v=o&&o.seg||base;
@@ -420,6 +492,9 @@ layout(location=2) in vec4 aCol;
 layout(location=3) in vec4 aMat;
 uniform mat4 uVP; uniform vec4 uBend; uniform float uTime;
 #ifdef SKIN
+#ifdef REPLAY
+uniform bool uPosed;
+#endif
 layout(location=4) in vec4 aBi; layout(location=5) in vec4 aBw;
 uniform vec4 uB[${NB * 3}];
 uniform vec4 uFit[13]; // 頸口 24 個方向、下襬、袖長和側袋受力點
@@ -533,6 +608,16 @@ out vec3 vP; out vec3 vN; out vec4 vC; out vec4 vM; out vec3 vB; out vec2 vUV;
 #endif
 void main(){
 #ifdef SKIN
+#ifdef REPLAY
+  if (uPosed) {
+#ifndef DEPTH
+    vP=aPos; vN=aNor; vC=aCol; vM=aMat; vB=aBi.xyz;
+#endif
+    vec2 q=aPos.xz-uBend.xy; vec3 S=aPos; S.y-=dot(q,q)*uBend.z;
+    gl_Position=uVP*vec4(S,1.);
+    return;
+  }
+#endif
   ivec4 b=ivec4(aBi+.5)*3; vec4 p=vec4(aPos,1.);
   if(aMat.w>.785&&aMat.w<.815&&uFit[6].y>.5)p.xyz=fitChest(aPos);
   vec4 r0=uB[b.x]*aBw.x+uB[b.y]*aBw.y+uB[b.z]*aBw.z+uB[b.w]*aBw.w;
@@ -678,11 +763,15 @@ float shadowAt(vec3 P,vec3 N,float nl){
   float a=texelFetch(uBlue,ivec2(gl_FragCoord.xy)&63,0).r*6.2832, pen=.0016;
 #if BLK>0
   float zb=0.,n=0.;
+  // The blocker search sets penumbra width and coverage. Restrict its
+  // rotation to a fraction of one angular interval to keep both continuous.
+  float b=.436+a*(.20/float(BLK));
   float ws=1./(uShQ*uShP.x); /* 世界長度→貼圖座標 */
-  for(int i=0;i<BLK;i++){ vec2 o=vogel(i,BLK,a)*uShP.y*.17*ws; float d=texture(uShD,q.xy+o).r; if(d<q.z-.0016-length(o)*sl){zb+=d;n+=1.;} }
+  for(int i=0;i<BLK;i++){ vec2 o=vogel(i,BLK,b)*uShP.y*.15*ws; float d=texture(uShD,q.xy+o).r; if(d<q.z-.0016-length(o)*sl){zb+=d;n+=1.;} }
   if(n<.5) return 1.; float few=smoothstep(0.,.5,n/float(BLK)); /* 只碰到零星遮擋時淡一點，陰影邊緣才不會有顆粒 */
   pen=clamp((q.z-zb/n)*uShP.x*uShP.y*.27,.010,.13)*ws;
 #endif
+  a=1.43+a*(1.25/float(PCF));
   /* 先取外圈，全亮或全暗就提早結束，只有半影才多取樣 */
   float s=0.; const int O=PCF/3;
   for(int i=PCF-O;i<PCF;i++){ vec2 o=vogel(i,PCF,a)*pen; s+=texture(uShC,vec3(q.xy+o,q.z-.0009-length(o)*sl)); }
@@ -696,9 +785,11 @@ float shadowAt(vec3 P,vec3 N,float nl){
 vec3 neutral(vec3 c){ const float s=.80,d=.15; float p=max(c.r,max(c.g,c.b)); if(p<s) return c; float e=1.-s; float np=1.-e*e/(p+e-s); c*=np/p; float g=1.-1./(d*(p-np)+1.); return mix(c,vec3(np),g); }
 vec3 toLin(vec3 c){return c*(c*(c*.305306011+.682171111)+.012522878);}
 vec3 toS(vec3 c){c=max(c,0.);return max(1.055*pow(c,vec3(.416666667))-.055,0.);}
+// GLSL ES leaves reversed smoothstep edges undefined. Evaluate ordered
+// ramps, then complement for a falloff on WebGL, ANGLE and mobile Metal.
 float winPatch(vec3 P,vec4 w){
   if(w.z<=0.) return 0.; float t=(uWinD.w-P.z)/uWinD.z; if(t<0.) return 0.;
-  vec2 h=P.xy+uWinD.xy*t-w.xy; float s=.03+t*.035; vec2 e=smoothstep(w.zw+s,w.zw-s,abs(h)); float m=smoothstep(.02,.02+s*1.4,abs(h.x))*smoothstep(.02,.02+s*1.4,abs(h.y-w.w*.15)); return e.x*e.y*mix(1.,m,.75)*smoothstep(7.,2.,t);
+  vec2 h=P.xy+uWinD.xy*t-w.xy; float s=.03+t*.035; vec2 e=(1.-smoothstep(w.zw-s,w.zw+s,abs(h))); float m=smoothstep(.02,.02+s*1.4,abs(h.x))*smoothstep(.02,.02+s*1.4,abs(h.y-w.w*.15)); return e.x*e.y*mix(1.,m,.75)*(1.-smoothstep(2.,7.,t));
 }
 /* 黏土光照：包覆漫射＋暗部加飽和＋絨邊＋寬鬆高光 */
 uniform float uGlowK;
@@ -727,7 +818,7 @@ vec3 clay(vec3 P,vec3 N,vec3 G,vec3 alb,float gloss,float sheen,float emi,float 
   float fr=pow(1.-nv,3.2); c+=uRim*fr*sheen*(.35+.65*clamp(N.y*.6+.5,0.,1.))*(.35+.65*lum)*mix(vec3(1.),alb,.45);
   vec3 H=normalize(uSunDir+Vv); float nh=max(dot(N,H),0.);
   c+=uSunCol*mix(.05*pow(nh,14.),.55*pow(nh,160.)+.10*pow(nh,24.),gloss)*mix(1.,sh,.9);
-  if(gloss>.35){ vec3 Rr=reflect(-Vv,N); vec3 e=mix(uGnd*.6,uSky*1.1,smoothstep(-.3,.6,Rr.y)); vec2 b=Rr.xy/max(Rr.z+1.05,.05)-vec2(-.42,.52); float box=smoothstep(.17,.09,abs(b.x))*smoothstep(.22,.12,abs(b.y)); c+=(e*(.04+.5*pow(1.-nv,4.))+uSunCol*box*.75)*(gloss-.35)*1.4; }
+  if(gloss>.35){ vec3 Rr=reflect(-Vv,N); vec3 e=mix(uGnd*.6,uSky*1.1,smoothstep(-.3,.6,Rr.y)); vec2 b=Rr.xy/max(Rr.z+1.05,.05)-vec2(-.42,.52); float box=(1.-smoothstep(.09,.17,abs(b.x)))*(1.-smoothstep(.12,.22,abs(b.y))); c+=(e*(.04+.5*pow(1.-nv,4.))+uSunCol*box*.75)*(gloss-.35)*1.4; }
   c=mix(c,alb*(1.+emi*1.3*uGlowK),emi);
   return c;
 }
@@ -741,24 +832,57 @@ in vec3 vP; in vec3 vN; in vec4 vC; in vec4 vM; in vec3 vB; in vec2 vUV;
 layout(location=0) out vec4 o;
 uniform float uAlpha; uniform float uStudioShadow; uniform vec4 uTint; uniform float uBump;
 #ifdef SKIN
+uniform vec4 uGleam[2];
 uniform int uPart; uniform vec4 uCloth; uniform vec4 uThread; uniform vec4 uBlush; uniform vec4 uFur; /* 部位、腮紅、淋濕 */
 float el(vec2 p,vec2 c,vec2 r){vec2 q=(p-c)/r; float k=length(q); return (k-1.)*min(r.x,r.y);}
 float el3(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r)); return a*(a-1.)/b;}
 float sm(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 #else
 uniform sampler2D uTex; uniform float uTexOn; uniform vec2 uMir; uniform vec4 uSection;
+// Paw centres are the final world-space IK targets. Narrow shadows fade
+// as each pad lifts. Broad occlusion follows the trunk, even on a bed.
+// No extra render pass and no actor data baked into the room shadow map.
+uniform vec4 uPads[5];
+float seat(vec3 P,vec3 G){
+  vec3 d=P-uPads[4].xyz;
+  if(uPads[4].w==0.||G.y<.18||d.y>.075||d.y< -1.28||dot(d.xz,d.xz)>2.25)return 1.;
+  vec2 b=d.xz*(1.55+.52*clamp(d.y+.42,0.,1.));
+  float shade=.192*max(0.,1.-dot(b,b))*smoothstep(-1.25,-.14,d.y);
+  float dark=0.;
+  for(int i=0;i<4;i++){
+    vec3 h=P-uPads[i].xyz;
+    // Contact disc and soft penumbra. The sole may be on a raised mat.
+    float v=max(0.,-h.y);
+    float s=dot(h.xz,h.xz)*30.;
+    float r=max(1.-s,0.);
+    dark+=r*r*(1.-smoothstep(.015,.21,v))*(1.-smoothstep(.016,.072,h.y));
+  }
+  return 1.-min(.59,shade+.358*dark)*uPads[4].w*smoothstep(.18,.75,G.y);
+}
 #endif
 void main(){
   vec3 G=normalize(vN); if(!gl_FrontFacing) G=-G;
   vec3 alb=toLin(vC.rgb); float a=uAlpha, gloss=vC.a, sheen=vM.y, emi=vM.x;
 #ifdef SKIN
-  if(uPart==1 || (uPart==0 && sheen>.59 && sheen<.65 && vC.b>.8 && vC.r>.6)){ /* 頭：右眼周圍的深色斑（形狀照三視圖），邊緣有一圈細亮線；害羞時才有腮紅 */
+  if(uPart==4){
+    // The glint lives in the deformed surface. It shares the pupil's depth,
+    // silhouette and bone, even for a wink seen from behind the cheek.
+    vec4 lens=vB.x>0.?uGleam[0]:uGleam[1];
+    float r=length(vB.xy-lens.xy);
+    float aa=max(.00035,.5*fwidth(r));
+    if(vM.w>.01 && vM.w<.03){
+      float glint=(1.-smoothstep(lens.z-aa,lens.z+aa,r))*smoothstep(.0,max(aa,.008),lens.z);
+      alb=mix(toLin(vec3(.106,.125,.149)),alb,lens.w);
+      alb=mix(alb,toLin(vec3(.984,.992,1.)),glint);
+      emi=.5*glint;
+    }
+  } else if(uPart==1 || (uPart==0 && sheen>.59 && sheen<.65 && vC.b>.8 && vC.r>.6)){ /* 頭：右眼周圍的深色斑（形狀照三視圖），邊緣有一圈細亮線；害羞時才有腮紅 */
     vec3 q=vB-vec3(0.,1.23,0.); float aa=.55*(fwidth(q.x)+fwidth(q.y))+.0005;
     float p=sm(sm(el(q.xy,vec2(-.302,-.100),vec2(.192,.208)),el(q.xy,vec2(-.164,.018),vec2(.119,.163)),.045),el(q.xy,vec2(-.170,-.115),vec2(.105,.105)),.05);
     p=-sm(-p,length(q.xy-vec2(-.150,-.315))-.050,.035); /* 鼻子旁邊那道小凹口 */
-    float on=step(.0,q.z); alb=mix(alb,toLin(vec3(.375,.645,.790)),smoothstep(aa,-aa,p)*on);
-    alb=mix(alb,vec3(1.),smoothstep(.0036+aa,.0006,abs(p))*on*.13);
-    vec2 bl=vec2(abs(q.x)-.305,q.y+.245); float bb=smoothstep(.098,.0,length(bl*vec2(1.,1.35)))*step(.0,q.z);
+    float on=step(.0,q.z); alb=mix(alb,toLin(vec3(.352,.59,.757)),(1.-smoothstep(-aa,aa,p))*on);
+    alb=mix(alb,vec3(1.),(1.-smoothstep(.0006,.0036+aa,abs(p)))*on*.13);
+    vec2 bl=vec2(abs(q.x)-.305,q.y+.245); float bb=(1.-smoothstep(.0,.098,length(bl*vec2(1.,1.35))))*step(.0,q.z);
     alb=mix(alb,toLin(uBlush.rgb),bb*uBlush.a);
   } else if(uPart==2){ /* 身體：奶白肚皮、腳趾縫 */
     int kind=int(vM.w*10.+.5);
@@ -777,13 +901,13 @@ void main(){
       float curve=(hind?.267:.266)+.029*(1.-b.y);
       float groove=(1.-smoothstep(.001,.054+fuzz*.46,abs(u.x-curve)))*smoothstep(hind?.414:.57,hind?.73:.88,b.y);
       groove*=smoothstep(-.95,-.56,b.z)*(1.-smoothstep(.42,.89,b.z));
-      alb*=1.-.195*groove;
+      alb*=1.-.158*groove;
       sheen*=1.-.25*sole;
       gloss+=.085*sole;
     }else{
       vec3 q=vB; float aa=.55*(fwidth(q.x)+fwidth(q.y))+.0005;
       float e=el(q.xy,vec2(0.,.549),vec2(.156,.191)), on=smoothstep(.10,.13,q.z);
-      alb=mix(alb,toLin(vec3(.905,.948,.985)),smoothstep(aa,-aa,e)*on); alb=mix(alb,vec3(1.),smoothstep(.0036+aa,.0006,abs(e))*on*.25);
+      alb=mix(alb,toLin(vec3(1.,.966,.895)),(1.-smoothstep(-aa,aa,e))*on); alb=mix(alb,vec3(1.),(1.-smoothstep(.0006,.0036+aa,abs(e)))*on*.25);
     }
 
   } else if(uPart==3){ /* 獨立縫製的外衣。色版只作用於衣片，絕不套到角色皮膚。 */
@@ -825,21 +949,48 @@ void main(){
 #else
   // 剖視鏡頭。保留地板和道具，僅切開擋在鏡頭與布嚕之間的牆面、家具與窗外佈景。
   if(uSection.w>.0 && vP.y>.027 && dot(vP.xz,uSection.xy)>uSection.z)discard;
-  if(uTexOn>1.5){ /* 鏡子：以螢幕座標取反射畫面 */ vec3 t=texture(uTex,gl_FragCoord.xy*uMir.xy).rgb; float e=length(vUV*2.-1.); t=mix(t,vec3(.90,.95,1.),.10+.18*smoothstep(.75,1.,e)); t+=.10*smoothstep(.05,.0,abs(vUV.x+vUV.y-1.25)-.05); o=vec4(t,1.); return; }
+  if(uTexOn>1.5){ /* 鏡子：以螢幕座標取反射畫面 */ vec3 t=texture(uTex,gl_FragCoord.xy*uMir.xy).rgb; float e=length(vUV*2.-1.); t=mix(t,vec3(.90,.95,1.),.10+.18*smoothstep(.75,1.,e)); t+=.10*(1.-smoothstep(.0,.05,abs(vUV.x+vUV.y-1.25)-.05)); o=vec4(t,1.); return; }
   if(uTexOn>.5){ vec4 t=texture(uTex,vUV); alb=toLin(t.rgb)*alb; a*=t.a; }
 #endif
   vec3 n0=texture(uNoise,vB*.55).xyz-.5, n1=texture(uNoise,vB*2.3+.37).xyz-.5;
   vec3 N=normalize(G+(n0*.16+n1*.07)*uBump*(1.-gloss));
   alb*=1.+(n0.x+n1.y)*.05*uBump; alb=mix(alb,toLin(uTint.rgb),uTint.a);
   if(a<.004) discard;
+#ifdef SKIN
   float vis=shadowAt(vP,G,dot(G,uSunDir));
+#else
+  // Trees behind the window receive direct sky light.
+  float vis=vM.z<.5?1.:shadowAt(vP,G,dot(G,uSunDir));
+#endif
+#if PCF>8
+  // Resolve only shadow coverage within a derivative quad. Reuse the
+  // neighbouring visibility on a penumbra, never its albedo or normals.
+  // Cutaway or alpha-tested surfaces can have nonuniform discard above.
+#ifndef SKIN
+  if(uSection.w<=0.&&uTexOn<.5)
+#endif
+  {
+    vec2 parity=1.-2.*mod(floor(gl_FragCoord.xy),2.);
+    vec2 dv=vec2(dFdx(vis),dFdy(vis))*parity;
+    vec2 w=1.-smoothstep(vec2(.25),vec2(.64),abs(dv));
+    vis=clamp(vis+.31*dot(dv,w),0.,1.);
+  }
+#endif
   vec3 c=finish(clay(vP,N,G,alb,gloss,sheen,emi,vis),vP);
+#ifndef SKIN
+  float occlusion=seat(vP,G);
+  c*=occlusion;
+#endif
   if(uStudioShadow>.5 && a>=.999){
     // The daylight studio uses the fourth channel for lost direct light.
     // Blur just this term instead of the eyes, clothing and food textures.
     float d=0.;
     if(vis<.999){
       vec3 full=finish(clay(vP,N,G,alb,gloss,sheen,emi,1.),vP);
+#ifndef SKIN
+      // Contact follows the soles and is independent of the light blur.
+      full*=occlusion;
+#endif
       d=max(0.,dot(full-c,vec3(.265,.593,.142)));
     }
     o=vec4(c,1.-2.*d);
@@ -854,10 +1005,10 @@ in vec2 uv; layout(location=0) out vec4 o;
 uniform vec3 uTop,uMid,uBot; uniform vec4 uBgP; /* 地平線、星星、月亮/太陽 */ uniform vec3 uOrb; uniform vec4 uOrbC; uniform float uAsp; uniform float uTime;
 float h2(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 void main(){
-  float y=uv.y; vec3 c=y>uBgP.x?mix(uMid,uTop,smoothstep(uBgP.x,1.,y)):mix(uMid,uBot,smoothstep(uBgP.x,0.,y));
+  float y=uv.y; vec3 c=y>uBgP.x?mix(uMid,uTop,smoothstep(uBgP.x,1.,y)):mix(uMid,uBot,(1.-smoothstep(0.,uBgP.x,y)));
   float glow=0.;
-  if(uBgP.y>0.){ vec2 g=uv*vec2(uAsp,1.)*26.; vec2 i=floor(g),f=fract(g)-.5; float r=h2(i); vec2 j=(vec2(h2(i+3.),h2(i+7.))-.5)*.7; float s=smoothstep(.055*r+.012,.0,length(f-j))*step(.62,r)*(.6+.4*sin(uTime*(1.+r*2.)+r*40.)); c+=s*uBgP.y*vec3(1.,.97,.86)*smoothstep(uBgP.x,uBgP.x+.2,y); glow+=s*uBgP.y; }
-  if(uOrbC.a>0.){ float d=length((uv-uOrb.xy)*vec2(uAsp,1.)); float m=smoothstep(uOrb.z,uOrb.z-.004,d); c=mix(c,uOrbC.rgb,m*uOrbC.a); c+=uOrbC.rgb*exp(-d*7.)*.22*uOrbC.a; glow+=m*.6*uOrbC.a; }
+  if(uBgP.y>0.){ vec2 g=uv*vec2(uAsp,1.)*26.; vec2 i=floor(g),f=fract(g)-.5; float r=h2(i); vec2 j=(vec2(h2(i+3.),h2(i+7.))-.5)*.7; float s=(1.-smoothstep(.0,.055*r+.012,length(f-j)))*step(.62,r)*(.6+.4*sin(uTime*(1.+r*2.)+r*40.)); c+=s*uBgP.y*vec3(1.,.97,.86)*smoothstep(uBgP.x,uBgP.x+.2,y); glow+=s*uBgP.y; }
+  if(uOrbC.a>0.){ float d=length((uv-uOrb.xy)*vec2(uAsp,1.)); float m=(1.-smoothstep(uOrb.z-.004,uOrb.z,d)); c=mix(c,uOrbC.rgb,m*uOrbC.a); c+=uOrbC.rgb*exp(-d*7.)*.22*uOrbC.a; glow+=m*.6*uOrbC.a; }
   o=vec4(c+(ign(gl_FragCoord.xy)-.5)/255.,1.-clamp(glow,0.,1.)*.9);
 }`;
 
@@ -868,7 +1019,7 @@ uniform mat4 uVP; uniform vec3 uRt,uUp; uniform vec4 uBend; out vec2 q; out vec4
 void main(){ float s=sin(aS.x),t=cos(aS.x); vec2 r=vec2(aQ.x*t-aQ.y*s*aS.y,aQ.x*s+aQ.y*t*aS.y); vec3 P=aP.xyz+(uRt*r.x+uUp*r.y)*aP.w; vec2 z=P.xz-uBend.xy; P.y-=dot(z,z)*uBend.z; gl_Position=uVP*vec4(P,1.); q=aQ; c=aC; k=aS.z; }`;
 const GLSL_FX_F = `#version 300 es
 precision highp float; in vec2 q; in vec4 c; flat in float k; layout(location=0) out vec4 o;
-void main(){ float d=length(q),a; if(k<.5) a=smoothstep(1.,.0,d); else if(k<1.5) a=smoothstep(1.,.82,d); else if(k<2.5) a=smoothstep(1.,.88,d)*(.16+.75*smoothstep(.62,1.,d))+smoothstep(.2,.1,length(q-vec2(-.4,.45))); else if(k<3.5) a=smoothstep(1.,.2,abs(q.x))*smoothstep(1.,.6,abs(q.y)); else if(k<4.5){ vec2 e=abs(q); a=smoothstep(.1,.0,e.x*e.y*6.+d*.06)*smoothstep(1.,.3,d); } else { a=smoothstep(.16,.0,abs(d-.84)); }
+void main(){ float d=length(q),a; if(k<.5) a=(1.-smoothstep(.0,1.,d)); else if(k<1.5) a=(1.-smoothstep(.82,1.,d)); else if(k<2.5) a=(1.-smoothstep(.88,1.,d))*(.16+.75*smoothstep(.62,1.,d))+(1.-smoothstep(.1,.2,length(q-vec2(-.4,.45)))); else if(k<3.5) a=(1.-smoothstep(.2,1.,abs(q.x)))*(1.-smoothstep(.6,1.,abs(q.y))); else if(k<4.5){ vec2 e=abs(q); a=(1.-smoothstep(.0,.1,e.x*e.y*6.+d*.06))*(1.-smoothstep(.3,1.,d)); } else { a=(1.-smoothstep(.0,.16,abs(d-.84))); }
   a=clamp(a,0.,1.)*c.a; o=vec4(c.rgb*a,k>3.5&&k<4.5?0.:a*.999); }`;
 
 const GLSL_AO = `#version 300 es
@@ -938,21 +1089,25 @@ vec3 guided(vec4 v){
   }
   return smoothShadow;
 }
-// Smooth staircase edges on single-sample room canvases without a
-// separate buffer or another full-screen pass. A flat patch needs no taps.
+// Resolve only high-contrast silhouettes in single-sample rooms. Use both
+// sides of a step, including edges crossing a derivative quad boundary.
 uniform float uEdge;
-vec3 edgeResolve(vec3 center){
-   const vec3 weight=vec3(.276,.594,.13);
-   float l=dot(center,weight);
-   vec2 change=vec2(dFdx(l),dFdy(l));
-   float size=length(change);
-   if(size<.06)return center;
-   vec2 pix=1./vec2(textureSize(uT,0));
-   vec2 dir=pix*vec2(-change.y,change.x)/size;
-   vec2 offset=pix*vec2(change.x,change.y)*.18/size;
-   vec3 near1=textureLod(uT,uv+dir*.68+offset,0.).rgb;
-   vec3 near2=textureLod(uT,uv-dir*.68-offset,0.).rgb;
-   return mix(center,(near1+near2)*.5,.74*smoothstep(.06,.23,size));
+vec3 edgeResolve(vec3 c){
+   const vec3 k=vec3(.276,.594,.13);
+   vec2 h=.58/vec2(textureSize(uT,0));
+   vec3 a=texture(uT,uv+h).rgb,b=texture(uT,uv-h).rgb,
+        d=texture(uT,uv+vec2(-h.x,h.y)).rgb,e=texture(uT,uv+vec2(h.x,-h.y)).rgb;
+   float u=dot(a-b,k),v=dot(d-e,k);
+   vec2 delta=vec2(u-v,u+v);
+   float w=max(abs(delta.x),abs(delta.y));
+   if(w<.093)return c;
+   // On diagonals sample along the local tangent. Do not blur horizontal
+   // or vertical lines more than necessary, or swallow the smile.
+   float angle=min(abs(delta.x),abs(delta.y))/w;
+   vec2 tangent=h*vec2(-delta.y,delta.x)*(1.31/w);
+   vec3 t=.5*(textureLod(uT,uv+tangent,0.).rgb+textureLod(uT,uv-tangent,0.).rgb);
+   return mix(c,mix(.25*(a+b+d+e),t,.6),
+      smoothstep(.093,.31,w)*(.55+.43*angle));
 }
 void main(){ vec4 t=texture(uT,uv); vec3 c=uG.w>0.?guided(t):t.rgb;
  if(uEdge>.5&&uG.w==0.) c=edgeResolve(c);
@@ -994,17 +1149,18 @@ const G = {
     G.white = G.tex(1, 1, new Uint8Array([255, 255, 255, 255]));
     G.fxInit();
   },
-  restore() { G.roomDepth=null; G.prog = {}; G.w = G.h = 0; for (const k of ['cT', 'dT', 'aT', 'bT', 'gT', 'eT', 'msF', 'reF', 'aF', 'bF', 'gF', 'eF', 'cR', 'dR','fallbackR', 'shT', 'shF', 'mF', 'mT', 'mR', 'shM']) G[k] = null; G.start(); for (const m of G.ms) G.load(m); for (const t of G.tx) G.canvasTex(t.cv, t, 1); },
+  restore() { G.bodyStream=null; G.roomDepth=null; G.prog = {}; G.w = G.h = 0; for (const k of ['cT', 'dT', 'aT', 'bT', 'gT', 'eT', 'msF', 'reF', 'aF', 'bF', 'gF', 'eF', 'cR', 'dR','fallbackR', 'shT', 'shF', 'mF', 'mT', 'mR', 'shM']) G[k] = null; G.start(); for (const m of G.ms) G.load(m); for (const t of G.tx) G.canvasTex(t.cv, t, 1); },
   ms: [], tx: [],
   // Queue all programs before the first blocking status query. On first
   // use we can build the actor on the CPU while the GPU links its shaders.
-  compile(v, f, name) {
+  compile(v, f, name, varyings) {
     const p = gl.createProgram();
     for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
       const o = gl.createShader(t);
       gl.shaderSource(o, s); gl.compileShader(o);
       gl.attachShader(p, o); gl.deleteShader(o);
     }
+    if(varyings)gl.transformFeedbackVaryings(p,varyings,gl.INTERLEAVED_ATTRIBS);
     gl.linkProgram(p);
     return { p, name, u: null };
   },
@@ -1014,6 +1170,7 @@ const G = {
       if (target.u) continue;
       const p = target.p;
       if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) {
+        if (k==='pose') { gl.deleteProgram(p); delete G.prog[k]; continue; }
         const info = (gl.getAttachedShaders(p) || []).map(o => gl.getShaderInfoLog(o)).join(' ');
         throw new Error(target.name + ' link: ' + gl.getProgramInfoLog(p) + ' ' + info);
       }
@@ -1029,17 +1186,20 @@ const G = {
   },
   build(overlap=false) {
     const q = G.q, H = '#version 300 es\nprecision highp float; precision highp int;\n', d = `#define PCF ${q.pcf}\n#define BLK ${q.blk}\n`, E = '#version 300 es\nprecision mediump float; void main(){}';
+    const reuse=G.software&&typeof gl.createTransformFeedback==='function';
+    const extra=reuse?'#define REPLAY\n':'';
     for (const k in G.prog) gl.deleteProgram(G.prog[k].p);
     G.prog = {
       rigid: G.compile(H + GLSL_VERT, '#version 300 es\n' + d + GLSL_LIGHT + GLSL_FRAG, 'rigid'),
-      skin: G.compile(H + '#define SKIN\n' + GLSL_VERT.replace('out vec2 vUV;', ''), '#version 300 es\n#define SKIN\n' + d + GLSL_LIGHT + GLSL_FRAG.replace('in vec2 vUV;', ''), 'skin'),
+      skin: G.compile(H + extra + '#define SKIN\n' + GLSL_VERT.replace('out vec2 vUV;', ''), '#version 300 es\n#define SKIN\n' + d + GLSL_LIGHT + GLSL_FRAG.replace('in vec2 vUV;', ''), 'skin'),
       rigidD: G.compile(H + '#define DEPTH\n' + GLSL_VERT, E, 'rigidD'),
-      skinD: G.compile(H + '#define DEPTH\n#define SKIN\n' + GLSL_VERT, E, 'skinD'),
+      skinD: G.compile(H + extra + '#define DEPTH\n#define SKIN\n' + GLSL_VERT, E, 'skinD'),
       bg: G.compile(GLSL_FULL, '#version 300 es\n' + d + GLSL_LIGHT + GLSL_BG, 'bg'),
       fx: G.compile(GLSL_FX_V, GLSL_FX_F, 'fx'),
       ao: G.compile(GLSL_FULL, GLSL_AO.replace(/AON/g, String(q.aon)), 'ao'),
       blur: G.compile(GLSL_FULL, GLSL_BLUR, 'blur'), bloom: G.compile(GLSL_FULL, GLSL_BLOOM, 'bloom'), final: G.compile(GLSL_FULL, GLSL_FINAL, 'final')
     };
+    if(reuse)G.prog.pose=G.compile(H+'#define SKIN\n'+GLSL_VERT.replace('out vec2 vUV;', ''),E,'pose',['vP','vN','vB']);
     if (!overlap) runSetup(G.uniforms());
   },
   setQuality(q) { G.releaseDepth(); Object.assign(G.q, q); G.build(); G.w = 0; if (G.shT) { gl.deleteTexture(G.shT); gl.deleteFramebuffer(G.shF); G.shT = null; } },
@@ -1130,6 +1290,79 @@ const G = {
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost()) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, G.tex(s, s), 0); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); }
   },
 
+  // Only on software WebGL. Solve leg contacts and paws per unique vertex
+  // once. The light and eye still project that geometry independently.
+  skinUniforms(p, bones) {
+    const u=p.u;
+    gl.uniform4fv(u.uB, bones.mat); gl.uniform4fv(u.uSoft, bones.soft);
+    gl.uniform4fv(u.uLg, bones.lg); gl.uniform4fv(u.uTb, bones.tb);
+    if(bones.coatRoom)gl.uniform4fv(u.uFit,bones.coatRoom);
+  },
+  poseForFrame(list, bones) {
+    const target=G.prog.pose;
+    if(!target || target.unavailable || gl.isContextLost())return;
+    const row=list.find(x=>x.m===W.skin?.mb&&!x.w&&!x.blend&&
+        x.soft!==0&&!(x.alpha<.999)&&x.cast!==0);
+    if(!row)return;
+    const m=row.m;
+    if(G.bodyStream?.ref!==m.vao) {
+      G.releasePose();
+      const vao=gl.createVertexArray(),buffer=gl.createBuffer(),feedback=gl.createTransformFeedback();
+      const stride=36;
+      G.bodyStream={ref:m.vao,vao,buffer,feedback};
+      if(buffer){
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+        gl.bufferData(gl.ARRAY_BUFFER,m.nv*stride,gl.DYNAMIC_COPY);
+      }
+      if(!buffer||!vao||!feedback||
+          gl.getBufferParameter(gl.ARRAY_BUFFER,gl.BUFFER_SIZE)!==m.nv*stride){
+        gl.bindBuffer(gl.ARRAY_BUFFER,null);
+        G.releasePose();target.unavailable=true;
+        return;
+      }
+      gl.bindVertexArray(vao);
+      // Posed point, normal and paw coordinates occupy aPos, aNor and aBi.
+      for(const [loc,offset] of [[0,0],[1,12],[4,24]]) {
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc,3,gl.FLOAT,false,stride,offset);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);
+      for(const loc of [2,3]){
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc,4,gl.UNSIGNED_BYTE,true,m.st,loc===2?16:20);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER,null);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
+      gl.bindVertexArray(null);
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,feedback);
+      gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER,0,buffer);
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);
+      gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER,null);
+    }
+    gl.useProgram(target.p);
+    G.skinUniforms(target,bones);
+    gl.bindVertexArray(m.vao);
+    gl.enable(gl.RASTERIZER_DISCARD);
+    try {
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,G.bodyStream.feedback);
+      gl.beginTransformFeedback(gl.POINTS);
+      try {gl.drawArrays(gl.POINTS,0,m.nv);G.draws++}
+      finally {gl.endTransformFeedback()}
+    } finally {
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK,null);
+      gl.disable(gl.RASTERIZER_DISCARD);
+      gl.bindVertexArray(null);
+    }
+    return row;
+  },
+  releasePose() {
+    const s=G.bodyStream;
+    if(!s)return;
+    gl.deleteVertexArray(s.vao);gl.deleteBuffer(s.buffer);
+    gl.deleteTransformFeedback(s.feedback);
+    G.bodyStream=null;
+  },
+
   // Cache only the opaque room's *depth* at economical quality settings.
   // Deformed, animated and wind-affected meshes still cast every frame.
   // Compare all transforms exactly. When lighting or placement changes, draw
@@ -1159,7 +1392,9 @@ const G = {
        for(let j=0;j<16;j++)compare(x.w[j])
      }
      c.n=count;c.size=size;
-     if(!same){c.ready=false;return casters}
+     // Validate this attachment beside the other shadow targets. Waiting
+     // until the second frame would force a CPU/GPU sync immediately after
+     // the driver's first expensive draw. Still reuse only on an exact match.
      if(!c.f){
        c.f=gl.createFramebuffer();c.r=gl.createRenderbuffer();
        if(c.f&&c.r){
@@ -1173,7 +1408,9 @@ const G = {
        if(!c.f||!c.r||gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){
          G.releaseDepth();G.roomDepth={disabled:true};gl.bindFramebuffer(gl.FRAMEBUFFER,G.shF);return casters
        }
+       gl.bindFramebuffer(gl.FRAMEBUFFER,G.shF);
      }
+     if(!same){c.ready=false;return casters}
      if(!c.ready){
        gl.bindFramebuffer(gl.FRAMEBUFFER,c.f);gl.clear(gl.DEPTH_BUFFER_BIT);
        G.pass(still,G.prog.rigidD,G.prog.skinD,light,null,env,bones,true);
@@ -1196,7 +1433,9 @@ const G = {
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.shF); gl.viewport(0, 0, q.sh, q.sh); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     const casters=list.filter(x=>x.cast!==0&&!(x.alpha<.6));
-    G.pass(G.roomCasters(casters,lvp,env,bones), G.prog.rigidD, G.prog.skinD, lvp, null, env, bones, true, [f0, r * 1.5]);
+    const active=G.roomCasters(casters,lvp,env,bones);
+    const posed=G.poseForFrame(list,bones);
+    G.pass(active, G.prog.rigidD, G.prog.skinD, lvp, null, env, bones, true, posed);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     /* 主畫面 */
     gl.bindFramebuffer(gl.FRAMEBUFFER, G.msF || G.reF); gl.viewport(0, 0, G.w, G.h); gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -1210,7 +1449,7 @@ const G = {
     const vp = M.mul(cam.P, cam.V); G.shM = shM; G.range = range; G.shQ = 2 * r / range; G.vp = vp;
     const solid = [], glass = [], top = []; for (const x of list) (x.top ? top : x.alpha !== undefined && x.alpha < .999 || x.blend ? glass : solid).push(x);
     G.encodeShadow=!!env.studioShadow;
-    G.pass(solid, G.prog.rigid, G.prog.skin, vp, cam, env, bones, false);
+    G.pass(solid, G.prog.rigid, G.prog.skin, vp, cam, env, bones, false, posed);
     G.encodeShadow=false;
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     glass.sort((a, b) => (a.order || 0) - (b.order || 0)); G.pass(glass, G.prog.rigid, G.prog.skin, vp, cam, env, bones, false);
@@ -1263,29 +1502,41 @@ const G = {
     }
     return true
   },
-  pass(list, pr, ps, vp, cam, env, bones, depth) {
+  pass(list, pr, ps, vp, cam, env, bones, depth, posed) {
     const F = G.frustum(vp); let cur = null, cull = true;
     for (const x of list) {
       const m = x.m, sk = !x.w, p = sk ? ps : pr;
       if (!sk && !G.inView(x,F,depth?null:env.bend?env:null,cam?.obl?4:6))continue;
-      if (p !== cur) { cur = p; gl.useProgram(p.p); G.common(p, vp, cam, env, depth); if (sk) { gl.uniform4fv(p.u.uB, bones.mat); gl.uniform4fv(p.u.uSoft, bones.soft); gl.uniform4fv(p.u.uLg, bones.lg); gl.uniform4fv(p.u.uTb, bones.tb); if(bones.coatRoom)gl.uniform4fv(p.u.uFit,bones.coatRoom); } }
+      if (p !== cur) { cur = p; gl.useProgram(p.p); G.common(p, vp, cam, env, depth); if (sk) G.skinUniforms(p,bones); }
       const u = p.u;
       if (!sk) gl.uniformMatrix4fv(u.uModel, false, x.w);
       if (!depth) {
         gl.uniform1f(u.uAlpha, x.alpha === undefined ? 1 : x.alpha); gl.uniform4fv(u.uTint, x.tint || G.noTint); gl.uniform1f(u.uBump, x.bump === undefined ? 1 : x.bump); gl.uniform1f(u.uGlowK, x.glow === undefined ? 1 : x.glow);
+        if (sk && x.part===4) gl.uniform4fv(u.uGleam,m.gleam || BLUU.gleamBase);
         if (sk) { gl.uniform1i(u.uPart, x.part || 0);gl.uniform4fv(u.uCloth,W.jacket?.fabric||G.noTint);gl.uniform4fv(u.uThread,W.jacket?.trim||G.noTint); gl.uniform4f(u.uSoft, bones.soft[0], bones.soft[1], bones.soft[2], x.soft === 0 ? 0 : bones.soft[3]); gl.uniform4fv(u.uBlush, bones.blush); gl.uniform4f(u.uFur, bones.wet || 0, 0, 0, 0); }
         else { gl.uniform4fv(u.uSection,!cam.obl&&x.stagePiece&&env.slice?env.slice:G.noTint); gl.uniform1f(u.uTexOn, x.mir && x.tex ? 2 : x.tex ? 1 : 0); if (x.mir) gl.uniform2f(u.uMir, 1 / G.w, 1 / G.h); if (x.tex) { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, x.tex.t || x.tex); } }
       }
       const two = !!x.two; if (two === cull) { cull = !two; cull ? gl.enable(gl.CULL_FACE) : gl.disable(gl.CULL_FACE); }
-      gl.bindVertexArray(m.vao); gl.drawElements(gl.TRIANGLES, x.n || m.n, m.ty, x.indexByteOffset || 0); G.draws++; if (!depth) G.tris += (x.n || m.n) / 3;
+      if(sk&&u.uPosed)gl.uniform1i(u.uPosed,x===posed?1:0);
+      gl.bindVertexArray(x===posed?G.bodyStream.vao:m.vao); gl.drawElements(gl.TRIANGLES, x.n || m.n, m.ty, x.indexByteOffset || 0); G.draws++; if (!depth) G.tris += (x.n || m.n) / 3;
     }
     if (!cull) gl.enable(gl.CULL_FACE); gl.bindVertexArray(null);
   },
-  noTint: new Float32Array(4), _pl: new Float32Array(12), _pc: new Float32Array(9), _w: new Float32Array(8),
+  noTint: new Float32Array(4),
+  _pads:new Float32Array(20),_blankPads:new Float32Array(20),
+  contact(rig){
+    const u=G._pads;
+    u.set(rig.at('Paw.Front.L'),0);u.set(rig.at('Paw.Front.R'),4);
+    u.set(rig.at('Paw.Hind.L'),8);u.set(rig.at('Paw.Hind.R'),12);
+    for(let i=0;i<4;i++)u[i*4+1]-=i<2?HAND_Y:FOOT_Y;
+    u.set(rig.at('Spine'),16);u[19]=G.q.ao?.79:1;
+    return u
+  }, _pl: new Float32Array(12), _pc: new Float32Array(9), _w: new Float32Array(8),
   common(p, vp, cam, env, depth) {
     const u = p.u; gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform4f(u.uBend, env.focus[0], env.focus[2], depth ? 0 : env.bend || 0, 0); gl.uniform1f(u.uTime, G.time); if (depth) return;
     gl.uniform1f(u.uStudioShadow, G.encodeShadow ? 1 : 0);
     if(u.uPortrait)gl.uniform1f(u.uPortrait,env.portrait||0);
+    if(u.uPads)gl.uniform4fv(u.uPads,env.pads||G._blankPads);
     gl.uniform3fv(u.uEye, cam.eye); gl.uniform3fv(u.uSunDir, V.norm(env.sun)); gl.uniform3fv(u.uSunCol, env.sunC); gl.uniform3fv(u.uSky, env.sky); gl.uniform3fv(u.uGnd, env.gnd); gl.uniform3fv(u.uRim, env.rim);
     gl.uniformMatrix4fv(u.uShM, false, G.shM); gl.uniform1f(u.uShQ, G.shQ); gl.uniform4f(u.uShP, G.range, env.soft || 1, .022, env.shA === undefined ? 1 : env.shA);
     const a = G._pl, c = G._pc; a.fill(0); c.fill(0); (env.lamps || []).slice(0, 3).forEach((l, i) => { a.set([l.p[0], l.p[1], l.p[2], l.r], i * 4); c.set(l.c, i * 3); }); gl.uniform4fv(u.uPL, a); gl.uniform3fv(u.uPC, c);
@@ -1349,7 +1600,7 @@ const PARENT = { Pelvis: 'Root', Spine: 'Pelvis', Chest: 'Spine', Neck: 'Chest',
 for (const b of BONES) if (!PARENT[b] && b !== 'Root') { const m = b.match(/^(.*\.)0([2-9])$/); PARENT[b] = m ? m[1] + '0' + (m[2] - 1) : 'Head'; }
 
 /* 顏色：取自三視圖 */
-const COL = { body: '#b5d9f1', ear: '#5da2c7', belly: '#e6f1fb', dark: '#1b2026', line: '#1a1e24', pad: '#8cc4e4', brow: '#3b86b2' };
+const COL = { body: '#b5d9f1', ear: '#568fbe', belly: '#fff5e1', dark: '#1b2026', line: '#1a1e24', pad: '#8cc4e4', brow: '#3b86b2' };
 
 /* 尺寸 */
 const DIM = {
@@ -1462,7 +1713,10 @@ const faceSurf = (x, y) => {
 function buildSkin(h) {
   return runSetup(stageSkin(h));
 }
-function* stageSkin(h) {
+// Only the modelling tools need the editable Geo objects. In the app,
+// finish one section, upload it and drop the temporary arrays before
+// starting the next. G.mesh retains the packed data for context restore.
+function* stageSkin(h, upload = false) {
   const t = {}, k = clamp(.026 / h, .6, 1.5), I = n => BI[n]; let g = new Geo();
   /* 軀幹 */
   g.add(yield* meshPasses(torsoSDF, [-.34, .22, -.30], [.34, 1.0, .34], h), [0, 0, 0], COL.body, { sheen: 1, bone: P => { const y = P[1], c = smooth(.52, .72, y), p = 1 - smooth(.38, .56, y), s = Math.max(1 - c - p, 0), b = .7 * smooth(.26, .03, Math.hypot(P[0], y - .52)) * smooth(.05, .22, P[2]), r = 1 - b; return [[I('Belly'), b], [I('Chest'), r * c], [I('Pelvis'), r * p], [I('Spine'), r * s]]; } });
@@ -1478,10 +1732,13 @@ function* stageSkin(h) {
   yield 'body';
   /* 尾巴 */
   { const J = DIM.tailJ, w = P => { const o = []; for (let i = 0; i < 4; i++) { const m = V.lerp(J[i], J[i + 1], .5), d = V.dist(P, m); o.push([I('Tail.0' + (i + 1)), Math.exp(-d * d / .0022)]); } return o; }; g.add(tailMesh(k), [0, 0, 0], COL.body, { sheen: 1, wind: .5, bone: w }); }
-  t.body = g;
+  if (upload) t.mb = G.mesh(g); else t.body = g;
+  g = null;
   yield 'body';
   /* 頭 */
-  g = new Geo(); g.add(Muzzle.seat(yield* meshPasses(headSDF, [-.54, -.50, -.49], [.54, .50, .52], h)), DIM.head, COL.body, { sheen: 1, bone: (P, p) => { const j = jawMask(...p), a = cheekMask(p[0], p[1], p[2], 1), b = cheekMask(p[0], p[1], p[2], -1); return [[I('Head'), Math.max(1 - j - a - b, .0001)], [I('Jaw'), j], [I('Cheek.L'), a], [I('Cheek.R'), b]]; } }); t.head = g;
+  g = new Geo(); g.add(Muzzle.seat(yield* meshPasses(headSDF, [-.54, -.50, -.49], [.54, .50, .52], h)), DIM.head, COL.body, { sheen: 1, bone: (P, p) => { const j = jawMask(...p), a = cheekMask(p[0], p[1], p[2], 1), b = cheekMask(p[0], p[1], p[2], -1); return [[I('Head'), Math.max(1 - j - a - b, .0001)], [I('Jaw'), j], [I('Cheek.L'), a], [I('Cheek.R'), b]]; } });
+  if (upload) t.mh = G.mesh(g); else t.head = g;
+  g = null;
   yield 'body';
   /* 耳朵與肉墊 */
   g = new Geo();
@@ -1489,7 +1746,8 @@ function* stageSkin(h) {
     const S = sd > 0 ? 'L' : 'R', C = mirror(DIM.earC, sd), N = C.length - 1;
     g.add(earMesh(sd, k), DIM.head, COL.ear, { sheen: .9, bone: (P, p) => { let b = 9, v = 0; for (let i = 0; i < N; i++) { const d = V.sub(C[i + 1], C[i]), u = clamp(V.dot(V.sub(p, C[i]), d) / V.dot(d, d), i ? 0 : -1, i < N - 1 ? 1 : 2), e = V.dist(p, V.mad(C[i], d, u)); if (e < b) { b = e; v = (i + u) / N; } } const u = clamp(v * 5, 0, 4), i = Math.min(u | 0, 3), f = u - i; return [[I(`Ear.${S}.0${i + 1}`), 1 - f], [I(`Ear.${S}.0${i + 2}`), f]]; } });
   }
-  t.ears = g; return t;
+  if (upload) t.me = G.mesh(g); else t.ears = g;
+  return t;
 }
 
 /* —— 表情網格：眼、眉、人中、嘴，以 Shape Key 變形 —— */
@@ -1508,22 +1766,24 @@ function* stageFace() {
   };
   /* 眼睛：三視圖量得間距 ±0.205、半徑約 0.072 */
   const EY = -.134, EX = .205;
+  BLUU.gleamBase=new Float32Array(8);
+  BLUU.lenses=[];
   for (const sd of [1, -1]) {
     yield 'eye';
     const S = sd > 0 ? '_L' : '_R', bone = BI['Eye.' + S[1]];
-    const base = { w: .0705, h: .0745, c: 0, lt: 9, ls: 0, lb: -9, lc: 0, th: 0, d: .017, y: 0, ch: 0, hs: 1, hx: 0, hy: 0 };
+    const base = { w: .0705, h: .0745, c: 0, lt: 9, ls: 0, lb: -9, lc: 0, th: 0, d: .017, y: 0, ch: 0 };
     const keys = {
-      ['Eye_Blink' + S]: { w: .076, h: 0, c: -.042, th: .0112, d: .007, y: -.016, hs: 0, hy: -.044 },
-      ['Eye_Happy' + S]: { w: .076, h: 0, c: .064, th: .0122, d: .007, y: .002, hs: 0, hy: .008 },
-      ['Eye_Half' + S]: { w: .074, h: .068, lt: .010, ls: -.013 * sd, y: -.008, d: .013, hy: -.028, hs: .74 },
-      ['Eye_Wide' + S]: { w: .080, h: .091, hs: 1.18 },
-      ['Eye_Slant' + S]: { w: .073, h: .070, lt: .023, ls: .038 * sd, d: .014, hy: -.022, hx: .008 * sd, hs: .8, y: -.005 },
-      ['Eye_Sad' + S]: { w: .072, h: .073, lt: .030, ls: -.034 * sd, d: .015, hy: -.013, hs: .95, y: -.004 },
-      ['Eye_Tight' + S]: { ch: 1, th: .0126, d: .007, hs: 0, hy: -.024 },
-      ['Eye_Squint' + S]: { w: .075, h: .070, lb: -.058, lc: .046, d: .014, hy: .010, hs: .86, y: -.002 },
-      ['Eye_Drowsy'+S]: {w:.073,h:.061,lt:-.008,ls:-.005*sd,y:-.005,d:.012,hy:-.045,hs:.36},
-      ['Eye_Focus'+S]: {w:.062,h:.066,lt:.049,lb:-.062,hs:.78,hx:.008*sd,hy:-.012,d:.019},
-      ['Eye_Sparkle' + S]: { w: .077, h: .083, hs: 1.5, hx: .001, hy: -.001 }
+      ['Eye_Blink' + S]: { w: .076, h: 0, c: -.042, th: .0112, d: .007, y: -.016 },
+      ['Eye_Happy' + S]: { w: .076, h: 0, c: .064, th: .0122, d: .007, y: .002 },
+      ['Eye_Half' + S]: { w: .074, h: .068, lt: .010, ls: -.013 * sd, y: -.008, d: .013 },
+      ['Eye_Wide' + S]: { w: .080, h: .091 },
+      ['Eye_Slant' + S]: { w: .073, h: .070, lt: .023, ls: .038 * sd, d: .014, y: -.005 },
+      ['Eye_Sad' + S]: { w: .072, h: .073, lt: .030, ls: -.034 * sd, d: .015, y: -.004 },
+      ['Eye_Tight' + S]: { ch: 1, th: .0126, d: .007 },
+      ['Eye_Squint' + S]: { w: .075, h: .070, lb: -.058, lc: .046, d: .014, y: -.002 },
+      ['Eye_Drowsy'+S]: {w:.073,h:.061,lt:-.008,ls:-.005*sd,y:-.005,d:.012 },
+      ['Eye_Focus'+S]: {w:.062,h:.066,lt:.049,lb:-.062,d:.019 },
+      ['Eye_Sparkle' + S]: { w: .077, h: .083 }
     };
     const eye = (u, v, q) => {
       const X = Math.sin(u * PI / 2), C = Math.cos(u * PI / 2);
@@ -1532,9 +1792,19 @@ function* stageFace() {
       const hh = Math.max((t - b) / 2, q.th * Math.pow(C, .45)), y = (t + b) / 2 + q.c * (1 - X * X) - q.c * .5 + q.y;
       return [sd * EX + q.w * X, EY + y + v * hh, .003 + q.d * Math.sqrt(Math.max(1 - X * X - v * v * C * C, 0))];
     };
-    patch(24, 12, base, keys, eye, COL.dark, { gloss: .40, bone });
-    /* 眼神光：只有左上一顆圓點，跟三視圖一樣 */
-    patch(24, 2, base, keys, (u, v, q) => { const a = u * PI, k = (v + 1) / 2, s = q.hs * .0255 * k; return [sd * EX - .0165 + q.hx + Math.sin(a) * s, EY + .0225 + q.hy + q.y + Math.cos(a) * s, lerp(.012, .0195, clamp(q.hs)) + .003 * Math.sqrt(1 - k * k)]; }, '#fbfdff', { emi: .5, bone });
+    /* 左上眼神光黏在眼面。下緣保留一點窗光，閉眼時收回。 */
+    const off=g.count, at=BLUU.lenses.length*4;
+    patch(24,12,base,keys,eye,COL.dark,{gloss:.34,bone,wind:.02}); // surface tag below the first IK range
+    for(let j=0;j<=12;j++)for(let i=0;i<=24;i++){
+      const u=(i/24-.5)*PI,x=Math.sin(u),y=Math.cos(u)*(j/6-1);
+      const r=Math.hypot(x,y);
+      const light=smooth(.46,.75,r)*smooth(1,.77,r)*smooth(.04,-.65,y);
+      const k=4*(off+j*25+i);
+      g.c[k]+=.074*light;g.c[k+1]+=.149*light;g.c[k+2]+=.209*light;
+    }
+    const anchor=off+8*25+10;
+    BLUU.lenses.push({off,at,anchor,key:'Eye_Sparkle'+S});
+    BLUU.gleamBase.set([g.p[anchor*3],g.p[anchor*3+1],.0255,1],at);
     /* 眉毛：平常藏在皮膚下，需要表情時才浮出來 */
     const bw = { vis: 0, y: .02, r: 0, c: .012 }, bk = { ['Brow_Round'+S]: {vis:1,y:.027,r:.06,c:.030}, ['Brow_Level'+S]: {vis:1,y:.017,r:0,c:.003}, ['Brow_Up' + S]: { vis: 1, y: .050, r: -.10, c: .022 }, ['Brow_Angry' + S]: { vis: 1, y: .010, r: .40, c: .004 }, ['Brow_Sad' + S]: { vis: 1, y: .030, r: -.42, c: .008 } };
     patch(12, 4, bw, bk, (u, v, q) => { const L = .044 * (.3 + .7 * q.vis), t = .0118 * Math.sqrt(1 - Math.pow(Math.abs(u), 5)) * v * (.2 + .8 * q.vis), a = q.r * sd, x = u * L, y = q.c * (1 - u * u); return [sd * (EX + .002) + x * Math.cos(a) - (y + t) * Math.sin(a), EY + .112 + q.y + x * Math.sin(a) + (y + t) * Math.cos(a), q.vis ? .003 + .006 * Math.sqrt(1 - v * v) : -.022]; }, COL.brow, { bone: BI['Brow.' + S[1]] });
@@ -1750,14 +2020,44 @@ function* stageFace() {
     const t=new Float32Array(part.d.length);
     // On the way out the tongue must clear the rolled lip first, before
     // pointing upwards for the lick or dropping down for the blep.
+    const drop=k==='Mouth_Blep',mid=drop?geometry():null;
     for(let i=0;i<BLUU.tongue.len;i++){
-      const b=i*3,j=i*6,wt=smooth(.14,.76,(i/32|0)/22);
+      const b=i*3,j=i*6,fan=i>=23*32,row=fan?(i%2?22:0):i>>5;
+      const f=row/22,wt=smooth(.14,.76,f);
       const [x,y,d]=Muzzle.local(V.lerp(blendTongue.p.slice(b,b+3),goal.p.slice(b,b+3),.5));
-      const adj=k==='Mouth_Blep'?pt(x*1.39,y-.012*wt,d+.024*wt):pt(x*1.30,y-.012*wt,d+.022*wt);
+      let adj=drop?pt(x*1.39,y-.012*wt,d+.024*wt):pt(x*1.30,y-.012*wt,d+.022*wt);
+      if(drop){
+        // The rest and extended tips point in opposing directions. Sweep
+        // round cross-sections over the lip instead of flattening them
+        // between those keys. Compute this corrective once per face rig.
+        if(row>5){
+          const s=(row-8)/14,dy=-.033-.006*s,dz=.070-.106*s+.024*s*s;
+          const yc=-.02525-s*(.033+.003*s),dc=-.0004+s*(.070-s*(.053-.008*s));
+          const cap=Math.sqrt(Math.max(.0004,1-Math.max(0,(f-.59)/.41)**2));
+          const angle=(i%32)*TAU/32,u=fan?0:Math.cos(angle),v=fan?0:Math.sin(angle);
+          const groove=v<0?Math.exp(-38*u*u)*(1-smooth(.84,1,f)):0;
+          const r=v*.012*cap*(1-.15*groove)/Math.hypot(dy,dz);
+          adj=V.lerp(adj,pt(x*1.39,yc-dz*r,dc+dy*r-.0021*u*u*cap),smooth(5,10,row))
+        }
+        mid.p.push(...adj)
+      }
       for(let c=0;c<3;c++)t[j+c]=adj[c]-blendTongue.p[b+c]-.5*part.d[j+c]
+    }
+    if(mid){
+      mid.i.push(...goal.i);
+      const {n}=mid.finish();
+      for(let i=0;i<n.length;i++){
+        const j=6*(i/3|0)+3+i%3;
+        t[j]=n[i]-blendTongue.n[i]-.5*part.d[j]
+      }
     }
     strong[k]=t
   }
+  // Shape the lower rim before the tip arrives. A closed smile has a
+  // central cusp which otherwise cuts through the emerging tongue.
+  const lower=oral({...mb,...mk.Mouth_Blep});
+  const gap=Array.from({length:N},(_,k)=>lower.ring(Math.cos(k*TAU/N))[1]-.006);
+  const clearance=new Float32Array(N);
   BLUU.tongueCorrectives=strong;
   BLUU.fitMouth=(T,w)=>{
     let level=0,open=0,max=0;
@@ -1768,20 +2068,30 @@ function* stageFace() {
     }
     if(level<.002||(max>.999&&level<1.0001))return;
     const f=clamp(open),taper=f*(1-f)*.081;
-    const U=.75,F=Math.sqrt(1-U*U);
+    const U=.75,F=Math.sqrt(1-U*U),drop=w.Mouth_Blep||0;
+    const reach=smooth(.005,.205,drop)*(1-smooth(.35,.7,drop));
+    const raise=.0135*smooth(0,.16,drop)*(1-smooth(.26,.59,drop));
+    const rim=6*(BLUU.oral.off+11*N);
+    if(reach)for(let k=N/2+1;k<N;k++){
+      const i=rim+k*6,base=(T[i+1]-.912)*U+(T[i+2]-.39845)*F;
+      clearance[k]=reach*lipA[k]*Math.min(0,gap[k]-base+taper*lipA[k])
+    }
     for(let j=2;j<rows;j++){
       const fall=cup[j]*taper;
       let o=6*(BLUU.oral.off+j*N);
       for(let k=0;k<N;k++,o+=6){
         const x=T[o],h=T[o+1]-1.23+.318,z=T[o+2]-.39845;
-        const y=h*U+z*F-(k>N/2?fall*lipA[k]:0),d=project(x,y)+oralZ[j];
+        let y=h*U+z*F-(k>N/2?fall*lipA[k]:0);
+        if(reach&&k>N/2)y+=cup[j]*clearance[k];
+        const d=project(x,y)+oralZ[j];
         T[o+1]=.912+y*U-d*F;T[o+2]=.39845+y*F+d*U
       }
     }
     for(const k in strong){
       const a=w[k];if(!(a>.002))continue;
       const adj=strong[k],o=BLUU.tongue.off*6,amt=4*a*(1-a);
-      for(let i=0;i<adj.length;i+=6){T[o+i]+=adj[i]*amt;T[o+i+1]+=adj[i+1]*amt;T[o+i+2]+=adj[i+2]*amt}
+      for(let i=0;i<adj.length;i++)T[o+i]+=adj[i]*amt;
+      if(raise)for(let i=o+1;i<o+adj.length;i+=6){T[i]+=U*raise;T[i+1]+=F*raise}
     }
   };
   yield 'face';
@@ -1789,14 +2099,37 @@ function* stageFace() {
   BLUU.noseSDF = (x, y, z) => { const s = Math.abs(x); const d = D.smin(D.ell(s - .038, y - .018, z, .056, .043, .048), D.ell(x, y + .020, z + .003, .048, .042, .044), .050); return D.smin(d, D.ell(x, y - .020, z, .056, .041, .047), .03); };
   const nz = faceSurf(0, -.205).p[2], nose = yield* meshPasses(BLUU.noseSDF, [-.13, -.09, -.075], [.13, .09, .075], .0125);
   g.add(nose, V.add(DIM.head, [0, -.217, nz + .020]), COL.dark, { q: Q.x(-.10), gloss: .44, sheen: .5, bone: BI.Nose });
-  BLUU.noseZ = nz; BLUU.keys = Object.keys(K); BLUU.keys.forEach((k, i) => BLUU.keyIx[k] = i); BLUU.K = K; BLUU.face = g; return g;
+  BLUU.noseZ = nz; BLUU.keys = Object.keys(K); BLUU.keys.forEach((k, i) => BLUU.keyIx[k] = i); BLUU.K = K; BLUU.face = g;
+  BLUU._b = BLUU._t = null;
+  return g;
+}
+
+// Keep the neutral positions and smooth normals at the same precision as
+// the morph pass. Colour, weights and indices are already in G.mesh.
+function neutralFace(g) {
+  const n = g.count, b = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) {
+    b[i * 6 + c] = g.p[i * 3 + c];
+    b[i * 6 + 3 + c] = g.n[i * 3 + c];
+  }
+  return b;
 }
 
 /* 套用表情權重 */
 function applyFace(mesh, w) {
-  const f = mesh.f, s = mesh.s8, st = mesh.st, g = BLUU.face, n = g.count, T = BLUU._t || (BLUU._t = new Float32Array(n * 6)), B = BLUU._b || (BLUU._b = (() => { const b = new Float32Array(n * 6); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { b[i * 6 + c] = g.p[i * 3 + c]; b[i * 6 + 3 + c] = g.n[i * 3 + c]; } return b; })());
+  const f = mesh.f, s = mesh.s8, st = mesh.st, g = BLUU.face, n = g.count, T = BLUU._t || (BLUU._t = new Float32Array(n * 6)), B = BLUU._b || (BLUU._b = neutralFace(g));
   T.set(B);
   for (const k in w) { const v = w[k]; if (Math.abs(v) < .002 || !BLUU.K[k]) continue; for (const p of BLUU.K[k]) { const d = p.d, o = p.off * 6; for (let i = 0; i < d.length; i++) T[o + i] += d[i] * v; } }
+  // Measure the opening after blending, so even a partial blink over
+  // a second expression uses the actual eyelid, independently per eye.
+  const gleam=mesh.gleam||(mesh.gleam=new Float32Array(8));
+  for(const {anchor,at,key} of BLUU.lenses){
+    const a=anchor*6,h=T[a+4*25*6+1]-T[a-8*25*6+1];
+    const open=smooth(.030,.071,h);
+    gleam[at]=T[a];gleam[at+1]=T[a+1];
+    gleam[at+2]=open*Math.max(0,Math.min(.224*h,.0255+.080*(h-.148)+.0115*clamp(w[key]||0)));
+    gleam[at+3]=smooth(.034,.101,h);
+  }
   BLUU.fitMouth?.(T,w);
   for (let i = 0; i < n; i++) { const o = i * 6, b = i * st, q = b >> 2; f[q] = T[o]; f[q + 1] = T[o + 1]; f[q + 2] = T[o + 2]; const l = 127 / (Math.hypot(T[o + 3], T[o + 4], T[o + 5]) || 1); s[b + 12] = T[o + 3] * l; s[b + 13] = T[o + 4] * l; s[b + 14] = T[o + 5] * l; }
 }
@@ -2357,7 +2690,14 @@ const EMO = {
   confused: { n: '困惑', f: { wideL: .55, halfR: .35, browUpL: 1, browSadR: 1, wavy: 1 }, p: { hr: 19, hp: 2, el: 40, er: -4, tc: 8 } },
   shy: { n: '害羞', f: { sad: .45, browSad: .8, smile: .35 }, p: { hp: 15, hy: -15, hr: -7, blush: .75, elf: 14, erf: 14, el: -8, er: -8, gx: 4.5, gy: 2, wag: 7, wf: .7, tu: -12, sq: -.03 } },
   relaxed: { n: '放鬆', f: { blink: 1, smile: .75 }, p: { blush: .15, hr: 4, hp: -3, wag: 9, wf: -1.5, el: -2, er: -2, cku: .4, breath: .01 } },
-  playful: { n: '調皮', f: { happyL: 1, wideR: .25, browUpR: 1, blep: 1, smile: .45 }, p: { hr: -13, hp: -2, el: 22, er: 4, wag: 30, wf: 1.1, cku: .5, blush: .2 } }
+  playful: { n: '調皮', f: { happyL: 1, wideR: .25, browUpR: 1, blep: 1, smile: .45 }, p: { hr: -13, hp: -2, el: 22, er: 4, wag: 30, wf: 1.1, cku: .5, blush: .2 } },
+  // 圖鑑與表情面板共用，在載入模型之前也能讀取。
+  curious:{n:'好奇',im:'confused',f:{focus:.38,browRoundL:.88,browUpR:.27,restM:.7},p:{hr:16,hy:6,hz:.038,el:15,wag:14}},
+  proud:{n:'得意',im:'happy',f:{blink:.92,smirkL:.88},p:{hp:-12,hh:.035,er:15,tu:15,wag:12}},
+  intent:{n:'專注',im:'avatar',f:{focus:.9,browLevel:.72,restM:.6},p:{hp:3,hz:.043,el:9,er:9,wag:3}},
+  pondering:{n:'思考',im:'shy',f:{browRoundR:.82,half:.42,restM:.75},p:{hp:-10,hr:15,gy:4,gx:4.5,er:4,tu:10}},
+  quiet:{n:'安靜',im:'relaxed',f:{drowsy:.23,restM:.95},p:{wag:5,wf:-1.8,el:-4,er:-4,breath:.026}},
+  downcast:{n:'失落',im:'sleepy',f:{sad:.83,browSad:.93,frown:.6},p:{hp:11,hh:-.016,el:-8,er:-8,tu:-16}}
 };
 
 /* 步態：各腳相位、著地比例、步頻、抬腳高度 */
@@ -2520,8 +2860,34 @@ class Actor {
   normFace(P, bl) {
     const f = P.face;
     /* 緊閉眼先經過「閉眼」再變成「＞＜」，中途才不會出現怪形狀 */
-    for (const s of ['_L', '_R']) { for (const k of ['Eye_Blink', 'Eye_Happy']) { const q = f[k + s]; if (q > 0 && q < 1) f[k + s] = smooth(.12, .80, q); } const w = f['Eye_Tight' + s] || 0; if (w > 0) { const k = smooth(.4, 1, w); f['Eye_Tight' + s] = k; f['Eye_Blink' + s] = (f['Eye_Blink' + s] || 0) + Math.min(1, w * 1.6) * (1 - k); }
-      let t = 0; for (const k of EYE_G) t += f[k + s] || 0; const q = t > 1 ? 1 / t : 1, cl = Math.min(1, ((f['Eye_Happy' + s] || 0) + (f['Eye_Tight' + s] || 0) + (f['Eye_Blink' + s] || 0)) * q), b = bl * (1 - cl); for (const k of EYE_G) if (f[k + s]) f[k + s] *= q * (1 - b); f['Eye_Blink' + s] = (f['Eye_Blink' + s] || 0) + b; if (f['Eye_Sparkle' + s]) f['Eye_Sparkle' + s] *= (1 - cl) * (1 - b); let r = 0; for (const k of BROW_G) r += f[k + s] || 0; if (r > 1) for (const k of BROW_G) if (f[k + s]) f[k + s] /= r; }
+    for(const s of ['_L','_R']){
+      for(const k of ['Eye_Blink','Eye_Happy']){
+        const q=f[k+s];
+        if(q>0&&q<1)f[k+s]=smooth(.12,.80,q);
+      }
+      const w=f['Eye_Tight'+s]||0;
+      if(w>0){
+        const shut=smooth(0,.58,w),fold=smooth(.58,1,w);
+        for(const k of EYE_G)if(f[k+s])f[k+s]*=1-shut;
+        f['Eye_Tight'+s]=fold;
+        f['Eye_Blink'+s]=(f['Eye_Blink'+s]||0)+shut-fold;
+      }
+      // 自然眨眼只替換仍張開的部分。保留原來的笑眼和瞇眼，
+      // 否則睡著前的半瞇眼會在眨眼最高點反而重新睜開。
+      let t=0;
+      for(const k of EYE_G)t+=f[k+s]||0;
+      const q=t>1?1/t:1;
+      const shut=clamp(((f['Eye_Happy'+s]||0)+(f['Eye_Tight'+s]||0)+(f['Eye_Blink'+s]||0))*q);
+      for(const k of EYE_G)if(f[k+s]){
+        const closed=k==='Eye_Happy'||k==='Eye_Tight'||k==='Eye_Blink';
+        f[k+s]*=q*(closed?1:1-bl);
+      }
+      f['Eye_Blink'+s]=(f['Eye_Blink'+s]||0)+bl*(1-shut);
+      if(f['Eye_Sparkle'+s])f['Eye_Sparkle'+s]*=(1-shut)*(1-bl);
+      let r=0;
+      for(const k of BROW_G)r+=f[k+s]||0;
+      if(r>1)for(const k of BROW_G)if(f[k+s])f[k+s]/=r;
+    }
     // The two directions of the same tongue have to pass through rest.
     // A speech or yawning aperture already contributes its own inner tongue.
     if(f.Mouth_Blep>0||f.Mouth_Lick>0){
@@ -2606,6 +2972,9 @@ const PROPS = {}; /* id → [{m,tex,alpha,two}] 一個道具可由多片組成 *
 const ICONS = {};
 
 function buildProps(mkProp=mk) {
+  return runSetup(stageProps(mkProp));
+}
+function* stageProps(mkProp) {
   const P = (id, ...parts) => PROPS[id] = parts.map(p => p.prepare || p.vao ? { m: p } : p);
   const heartF = (s = 1) => (x, y, z) => { const a = Math.abs(x); return D.cap(a / s, y / s, z * 1.45 / s, [0, -.42, 0], [.27, .20, 0], .20, .31) * s * .75; };
   /* 立體圖示 */
@@ -2627,16 +2996,19 @@ function buildProps(mkProp=mk) {
   /* 小草帽：帽簷在耳朵那兩側往上翹，剛好讓開耳根 */
   P('straw', mkProp(g => { const yb = (x, z) => { const r = Math.hypot(x, z) || 1e-3, sd = (x / r) ** 2; return .002 + .052 * sd * smooth(.15, .25, r) - .030 * (1 - sd) * smooth(.18, .33, r); }; g.sdf((x, y, z) => { const e = (Math.hypot(x / .305, z / .345) - 1) * .30; return smaxP(Math.abs(y - yb(x, z)) - .010, e, .010) * .8; }, [-.33, -.07, -.37], [.33, .10, .37], .017, P => { const r = Math.hypot(P[0], P[2]), w = Math.sin(r * 190) * .5 + .5; return mixc('#efd49a', '#e0bf7f', w * .55); }, { sheen: .5 }); g.lathe([0, 0, 0], [[.188, -.045], [.190, .02], [.183, .095], [.162, .142], [.105, .166], [0, .170]], P => mixc('#f2d9a2', '#e3c486', (Math.sin(P[1] * 210) * .5 + .5) * .5), { seg: 40, sheen: .5 }); g.lathe([0, 0, 0], [[.190, .010], [.198, .014], [.197, .055], [.188, .060]], PAL.coral, { seg: 40, sheen: .7 }); }));
   P('crown', mkProp(g => { for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = Math.sin(a) * .160, z = Math.cos(a) * .215, y = headTop(x, z) + .030, sd = 1 - .22 * Math.sin(a) ** 2, c = ['#ffb3c1', '#fff3da', '#ffd27a', '#c9b7f2'][i % 4], n = V.norm([x / .22, y + .7, z / .17]), q = Q.from([0, 1, 0], n), at = v => V.add([x, y, z], Q.rot(q, V.mul(v, sd))); for (let k = 0; k < 5; k++) { const b = k / 5 * TAU + i; g.ball(at([Math.sin(b) * .036, .004, Math.cos(b) * .036]), [.027 * sd, .015 * sd, .027 * sd], c, { seg: 12, sheen: .7, q }); } g.ball(at([0, .014, 0]), .017 * sd, '#f2b84b', { seg: 10 }); const a2 = a + .28, x2 = Math.sin(a2) * .162, z2 = Math.cos(a2) * .217; g.ball([x2, headTop(x2, z2) + .016, z2], [.036, .013, .024], i % 2 ? '#9cc79a' : '#86b98a', { seg: 10, rot: [0, a2 / DEG + 90, 0] }); } }));
+  yield 'accessory';
   /* 睡帽：帽身跟著彈簧鏈擺動，所以是蒙皮網格（綁定座標＝模型座標） */
   { const g = new Geo(), H = V.add(DIM.head, [0, .37, -.01]); g.add(Part.torus(.255, .056, 0, TAU, 36, 12), H, '#fdf6ea', { sheen: 1, bone: BI['Accessory.Hat'] });
     const b = P => { const y = P[1] - DIM.head[1] - .50, a = 1 - smooth(-.02, .09, y), k1 = smooth(.08, .20, y), k2 = smooth(.22, .34, y); return [[BI['Accessory.Hat'], a], [BI['Cap.01'], (1 - a) * (1 - k1)], [BI['Cap.02'], (1 - a) * k1 * (1 - k2)], [BI['Cap.03'], (1 - a) * k2]]; };
     g.tube([[0, H[1] + .0, -.01], [0, H[1] + .14, -.015], [0, H[1] + .28, -.02], [0, H[1] + .42, -.02], [0, H[1] + .55, -.02]], t => lerp(.245, .035, Math.pow(t, .85)), '#8fb3e8', { seg: 24, sm: 5, sheen: .9, bone: b });
     for (let i = 0; i < 7; i++) { const y = H[1] + .10 + (i % 3) * .11, a = i * 2.4, r = lerp(.235, .06, (y - H[1]) / .5); g.add(Part.ball(.026, .026, .014, 10), [Math.sin(a) * r, y, -.015 + Math.cos(a) * r], '#fff1c2', { q: Q.y(a), emi: .1, bone: b }); }
     g.ball([0, H[1] + .60, -.02], .082, '#fdf6ea', { sheen: 1, bone: BI['Cap.03'] }); for (let i = 0; i < g.p.length; i += 3) { const k = smooth(1.75, 1.62, g.p[i + 1]); g.p[i] *= 1 - .24 * k; g.p[i + 1] += .018 * k; } PROPS.sleepcap = [{ m: G.mesh(g), skin: 1 }]; }
+  yield 'accessory';
   /* 圍巾：頸圈＋兩條會飄的尾巴 */
   { const g = new Geo(), c = '#e9776d', c2 = '#fbe3d2', st = P => Math.floor((P[1] - .3) / .055) % 3 === 0 ? c2 : c; g.add(Part.torus(.222, .066, 0, TAU, 40, 14, .072), [0, .790, .006], c, { sheen: 1, bone: BI['Accessory.Neck'], scale: [1.03, 1, .98] }); g.ball([.09, .772, .222], [.068, .060, .052], c, { sheen: 1, bone: BI['Accessory.Neck'] });
     for (const sd of [1, -1]) { const S = sd > 0 ? 'L' : 'R', b = P => { const k = smooth(.69, .60, P[1]), n = smooth(.75, .79, P[1]); return [[BI['Accessory.Neck'], n], [BI[`Scarf.${S}.01`], (1 - n) * (1 - k)], [BI[`Scarf.${S}.02`], (1 - n) * k]]; }; g.add(loft([[sd * .055 + .09, .775, .215], [sd * .058 + .09, .70, .238], [sd * .062 + .09, .62, .256], [sd * .064 + .09, .53, .268]], t => [table(t, [[0, .040], [.4, .058], [1, .066]]) * round2(t, .08, .05), .017 * round2(t, .08, .05)], 14, 16, () => [1, 0, 0]), [0, 0, 0], st, { sheen: 1, bone: b }); }
     PROPS.scarf = [{ m: G.mesh(g), skin: 1 }]; }
+  yield 'accessory';
   /* 蝴蝶結 */
   { const g = new Geo(), B = { bone: BI['Accessory.Neck'], sheen: .9 }; g.add(Part.torus(.218, .030, 0, TAU, 36, 10), [0, .795, .004], '#f3b94f', B); for (const sd of [1, -1]) g.add(sdfMesh((x, y, z) => D.cap(x, y, z * 1.7, [0, 0, 0], [sd * .11, 0, 0], .035, .072) * .7, [-.2, -.09, -.06], [.2, .09, .06], .02, 1), [0, .770, .252], '#f3b94f', B); g.ball([0, .770, .262], .036, '#e79f35', B); PROPS.bow = [{ m: G.mesh(g), skin: 1 }]; }
   /* 眼鏡（原點在兩眼中間） */
@@ -2647,6 +3019,7 @@ function buildProps(mkProp=mk) {
   /* 披風的別針（布料另外模擬） */
   { const g = new Geo(), B = { bone: BI['Accessory.Neck'], sheen: .6 }; g.add(Part.torus(.226, .024, 0, TAU, 36, 10), [0, .800, .0], '#d9574f', B); g.ball([0, .785, .232], [.042, .042, .024], '#ffd469', Object.assign({ gloss: .5 }, B)); PROPS.capepin = [{ m: G.mesh(g), skin: 1 }]; }
 
+  yield 'accessory';
   /* —— 手持道具 —— */
   const pill = (x, a, b, s, c1, c2, r) => { x.save(); x.translate(a, b); x.rotate(r); rr(x, -s, -s * .42, s * 2, s * .84, s * .42); x.fillStyle = c1; x.fill(); x.save(); x.beginPath(); x.rect(0, -s, s * 2, s * 2); x.clip(); rr(x, -s, -s * .42, s * 2, s * .84, s * .42); x.fillStyle = c2; x.fill(); x.restore(); x.restore(); };
   P('card', mkProp(g => g.box([0, 0, -.014], [.50, .37, .028], .05, '#ffffff', { sheen: .5 })), texMesh(.47, .34, paint(512, 370, (x, w, h) => { x.fillStyle = '#f3f9ff'; rr(x, 0, 0, w, h, 44); x.fill(); x.lineWidth = 10; x.strokeStyle = '#a9ccef'; rr(x, 12, 12, w - 24, h - 24, 36); x.stroke(); pill(x, 256, 138, 88, '#ff9aa8', '#ffffff', -.5); x.lineWidth = 7; x.strokeStyle = '#303c50'; x.save(); x.translate(256, 138); x.rotate(-.5); rr(x, -88, -37, 176, 74, 37); x.stroke(); x.beginPath(); x.moveTo(0, -37); x.lineTo(0, 37); x.stroke(); x.restore(); x.fillStyle = '#303c50'; x.font = FONT(62, 800); x.fillText('吃藥時間', 256, 292); }), { at: [0, 0, .0015] }));
@@ -2690,10 +3063,64 @@ const HOME = { nodes: [], furn: {}, parts: {}, lamps: [], built: false };
 function buildHome() {
   return runSetup(stageHouse());
 }
+// 一塊帶滾邊的編織毯。圖樣只畫一次，斜視沿用 mipmap，避免布面堆疊閃爍。
+function skyRug(){
+  return G.canvasTex(paint(768,480,(x,w,h)=>{
+    const cream='#fff1d4',lemon='#f4c06c',milk='#fffaea',blue='#729cc6';
+    const oval=(a,b,rx,ry,c,r=0)=>{
+      x.beginPath();x.ellipse(a,b,rx,ry,r,0,TAU);if(c){x.fillStyle=c;x.fill()}
+    };
+    const star=(a,b,r,c)=>{
+      x.save();x.translate(a,b);x.beginPath();x.moveTo(0,-r);
+      for(let i=0;i<4;i++){x.quadraticCurveTo(r*.13,-r*.12,r,0);x.rotate(PI*.5)}
+      x.fillStyle=c;x.fill();x.restore()
+    };
+    const paw=(a,b,s,r,c)=>{
+      x.save();x.translate(a,b);x.rotate(r);x.scale(s,s);
+      oval(-5,6,8,6,c,-.56);oval(5,6,8,6,c,.56);oval(0,3,8.5,7,c);
+      for(const side of [-1,1]){
+        oval(side*5,-10,3.75,5.2,c,.22*side);oval(side*13,-4,3.35,4.4,c,.57*side)
+      }
+      x.restore()
+    };
+    // 柔軟的撞色包邊、圓頭針腳和雲朵。
+    x.translate(w/2,h/2);
+    x.fillStyle='#789ec7';x.fillRect(-w/2,-h/2,w,h);
+    oval(0,0,379,236,'#98bce0');oval(0,0,370,226);
+    x.lineWidth=4.5;x.strokeStyle=milk;x.setLineDash([11,10]);x.lineCap='round';x.stroke();x.setLineDash([]);
+    oval(0,0,350,206,'#719cca');oval(0,0,346,202,cream);
+    oval(0,0,330,187,'#ffda9e');oval(0,0,318,176,milk);
+    oval(0,0,287,147,'#dcebf4');oval(0,0,278,139,'#c5dff0');
+    // 繡花跟著織物轉向，中央留給布嚕。
+    for(const side of [-1,1]){
+      x.save();x.scale(side,1);
+      for(const [u,v,t] of [[101,8,102],[154,-8,71],[64,-37,76],[38,16,97],[179,22,53]])
+        oval(u,v,t*.96,t*.98,milk);
+      paw(250,77,1.69,.42,blue);paw(300,0,1.28,.19,lemon);
+      star(280,-84,23,lemon);star(219,-121,14,milk);
+      star(170,120,22,lemon);star(197,100,10,milk);
+      oval(122,165,6,6,blue);oval(141,-170,5,5,lemon);
+      x.restore()
+    }
+    x.lineWidth=3;x.strokeStyle='#edbb7d';
+    for(const side of [-1,1]){
+      x.beginPath();x.moveTo(-75,side*158);x.quadraticCurveTo(0,side*173,75,side*158);x.stroke();
+      paw(0,side*165,1.24,side<0?PI:0,blue)
+    }
+  }))
+}
 function* stageHouse() {
   if (HOME.built) return; HOME.built = true;
   const N = HOME.nodes, F = HOME.furn, X = HOME.parts, bz = -2.1, WH = 3.5;
-  const stat = (x, f, o = {}) => { const g = new Geo(); f(g); g.partition((pieceMesh,piece)=>N.push(Object.assign({piece,m:G.mesh(pieceMesh),w:M.trs([x,0,0],Q.id())},o))); };
+  const stat = (x, f, o = {}) => { const g = new Geo(); f(g); g.partition((pieceMesh,piece)=>{
+    let tex;
+    if(piece==='rug'){
+      const p=pieceMesh.p;
+      for(let i=0;i<p.length;i+=3)pieceMesh.uv.push(.5+(p[i]-.05)/3.30,.5-(p[i+2]-.60)/2.04);
+      tex=skyRug()
+    }
+    N.push(Object.assign({piece,m:G.mesh(pieceMesh),tex,w:M.trs([x,0,0],Q.id())},o))
+  }); };
   /* 會動的零件：以鉸鏈點為原點 */
   const part = (id, at, yaw, f, o = {}) => { const g = new Geo(); f(g); const n = Object.assign({ m: G.mesh(g), at, yaw: yaw * DEG, r: [0, 0, 0], s: 1, w: M.id(), dyn: 1 }, o); n.piece=({pillow:'bed',dressL:'dress',dressR:'dress',shade:'lamp',lid:'toys',flower:'pot',disc:'record',tone:'record',dlamp:'desk',seat:'desk',deskbook:'desk',case:'case',fdoor:'fridge',ftop:'fridge',door:'door'})[id]||''; X[id] = n; N.push(n); return n; };
   const furn = (id, n, x, z, o) => F[id] = Object.assign({ id, n, x, z, y: 0, box: [.6, .6, .5], cy: .5, spot: [x, z + 1.0, PI] }, o);
@@ -2726,8 +3153,44 @@ function* stageHouse() {
   yield 'room';
   stat(0, g => { curtain(g, winB, ZONES.living.x, '#f4b9a2'); curtain(g, winA, ZONES.bed.x, '#c8b6e6'); }, { two: 1 });
   /* 窗外：天空貼圖＋丘陵與樹（壓縮成淺淺的舞台，從上面看不會穿幫） */
-  HOME.skyCv = document.createElement('canvas'); HOME.skyCv.width = 1024; HOME.skyCv.height = 256; HOME.sky = { m: null, w: M.trs([-4.2, 1.95, -3.55], Q.id()), tex: null, cast: 0, bump: 0, glow: 0 }; { const g = new Geo(); g.add(Part.card(11.6, 2.9), [0, 0, 0], '#ffffff', { emi: 1, sheen: 0 }); HOME.sky.m = G.mesh(g); } N.push(HOME.sky);
-  { const g = new Geo(), r = seeded(11); g.box([-4.2, .45, -2.95], [11.6, .5, 1.0], .1, '#b9dca0', { seg: 1 }); for (let i = 0; i < 11; i++) g.ball([-9.6 + i * 1.1 + r() * .3, .62, -3.15 - r() * .2], [.95 + r() * .3, .55 + r() * .45, .30], ['#b4daa2', '#a3cf98', '#c4e2ac'][i % 3], { seg: 20 }); for (let i = 0; i < 13; i++) { const x = -9.3 + i * .82 + r() * .3, z = -2.62 - r() * .35, s = .55 + r() * .4; g.cap([x, .7, z], [x, .75 + s * .6, z], .040, .034, '#b98a63'); g.ball([x, .85 + s * .95, z], [.27 * s + .05, .36 * s + .05, .22 * s], ['#8fc79a', '#f7c0cd', '#a4d49a'][i % 3], { seg: 16, sheen: .8 }); } N.push({ m: G.mesh(g), w: M.id(), cast: 0 }); }
+  HOME.skyCv = document.createElement('canvas'); HOME.skyCv.width = 1024; HOME.skyCv.height = 256; HOME.sky = { m: null, w: M.trs([-4.2, 1.95, -3.55], Q.id()), tex: null, cast: 0, bump: 0, glow: 0 }; { const g = new Geo(); g.add(Part.card(11.6, 2.9), [0, 0, 0], '#ffffff', { emi: 1, sheen: 0,outside:true }); HOME.sky.m = G.mesh(g); } N.push(HOME.sky);
+  // All the shaded layers share the original scenery mesh. Bake the gradient
+  // into vertex colours once, so the crowns don't need textures or new passes.
+  {
+    const g=new Geo(),r=seeded(11);
+    const crown=(at,size,dark,pale,seg)=>{
+      const start=g.count;
+      g.ball(at,size,dark,{seg,sheen:.52,outside:true});
+      const s=hex(dark),t=hex(pale);
+      for(let k=start;k<g.count;k++){
+        const light=clamp(.49+.51*g.n[k*3+1]-.14*g.n[k*3]);
+        for(let d=0;d<3;d++)g.c[k*4+d]=lerp(s[d],t[d],light)
+      }
+    };
+    g.box([-4.2,.45,-2.95],[11.6,.5,1],.1,'#8bc69a',{seg:1,outside:true});
+    for(let i=0;i<11;i++){
+      const x=-9.6+i*1.1+r()*.3,z=-3.15-r()*.2;
+      crown([x,.50,z],[.95+r()*.3,.51+r()*.42,.30],
+        ['#569995','#599d8f','#70a883'][i%3],['#a0d9bc','#a1dfbf','#ccdfad'][i%3],14)
+    }
+    const colors=[['#34776c','#80cc90','#99d895'],['#d27888','#faaabb','#ffcad3'],['#549278','#98d19b','#d5db86']];
+    for(let i=0;i<13;i++){
+      const x=-9.3+i*.82+r()*.3+(i===10?.19:0),z=-2.65-r()*.33,s=.55+r()*.4;
+      // Tuck the trunk well inside the leaves even when seen from the side.
+      const y=.85+s*.916,[base,mid,tip]=colors[i%3];
+      g.cap([x,.615,z],[x,y-.037,z],.044,.026,'#9b6845',{seg:8,outside:true});
+      const q=i%2?1:-1;
+      crown([x,y+.02*s,z],[.277*s,.407*s,.237*s],base,tip,12);
+      crown([x+q*.164*s,y-.065*s,z+.047*s],[.188*s,.244*s,.152*s],base,mid,9);
+      crown([x-q*.148*s,y-.115*s,z+.05*s],[.202*s,.223*s,.169*s],base,mid,9);
+      if(i%3===1){
+        for(const [dx,dy] of [[-.104,.13],[.054,.216],[.183,-.05],[-.188,-.11]]){
+          g.ball([x+q*dx*s,y+dy*s,z+.221*s],[.043*s,.044*s,.038*s],'#ffeddb',{seg:7,outside:true})
+        }
+      }
+    }
+    N.push({m:G.mesh(g),w:M.id(),cast:0})
+  }
 
   yield 'room';
   /* ───── 臥室 ───── */
@@ -2740,14 +3203,19 @@ function* stageHouse() {
   stat(A, g => { /* 狗窩 */
     g.section('bed');
     g.group([.30, 0, -.80], [0, 0, 0], q => { q.add(cushion, [0, 0, 0], '#f6c3a4', { sheen: 1 }); q.lathe([0, 0, 0], [[0, .02], [.74, .02], [.80, .10], [.74, .165], [.4, .180], [0, .175]], '#fff4e4', { seg: 40, sheen: 1, scale: [1.1, 1, .94] }); });
-    /* 衣櫃本體 */
+  });
+  yield 'room';
+  stat(A, g => { /* 衣櫃本體 */
     g.section('dress');
     g.group([-2.85, 0, -1.62], [0, 0, 0], q => { const c = '#f7ead9'; q.box([0, 1.26, -.36], [1.56, 2.40, .08], .03, c); for (const s of [-1, 1]) q.box([s * .75, 1.26, 0], [.09, 2.40, .84], .035, c); q.box([0, 2.45, 0], [1.66, .11, .92], .045, '#e9cfae'); q.box([0, .10, 0], [1.60, .16, .86], .04, '#e9cfae'); q.box([0, 1.26, -.30], [1.44, 2.3, .03], .01, '#d9bfa2', { sheen: .1 }); q.cap([-.70, 2.05, -.02], [.70, 2.05, -.02], .020, .020, '#c99a6b'); ['#f29a86', '#8fb8e6', '#f6d68a', '#aecbb0', '#d9a7c7', '#f3e2c8'].forEach((k, i) => { const x = -.52 + i * .208; q.tube([[x, 2.05, -.02], [x, 1.98, -.02]], .008, '#9b7a57'); q.sdf((a, b, d) => D.smin(D.box(a, b + .28, d, .045, .30, .20 + .05 * clamp(-b * 1.4), .04), D.cap(a, b, d, [0, .0, -.15], [0, .0, .15], .045, .045), .05), [-.12, -.68, -.36], [.12, .10, .36], .045, k, { at: [x, 1.92, -.02], sheen: .9 }); }); q.box([.28, 2.62, .02], [.62, .22, .5], .06, '#f2b0a0'); q.box([.28, 2.74, .02], [.66, .07, .54], .03, '#fbd2c4'); });
-    /* 鏡子架 */
+  });
+  yield 'room';
+  stat(A, g => { /* 鏡子架 */
     g.section('mirror');
     g.group([-1.42, 0, -1.56], [0, 10, 0], q => { q.group([0, 1.06, 0], [-5, 0, 0], u => u.add(Part.torus(.5, .052, 0, TAU, 56, 12), [0, 0, 0], '#e8bf8f', { rot: [90, 0, 0], sheen: .4, scale: [.96, 1, 1.86] })); for (const s of [-1, 1]) { q.cap([s * .30, .04, .20], [s * .42, .74, -.02], .038, .032, '#d9a978'); q.cap([s * .30, .04, -.24], [s * .42, .74, -.04], .034, .03, '#d9a978'); } });
-    /* 牆上層架、相框、月亮燈座 */
-    g.section('');
+  });
+  yield 'room';
+  stat(A, g => { /* 牆上層架、相框、月亮燈座 */
     g.box([-.2, 2.98, bz + .14], [1.5, .06, .28], .025, '#e2b98c'); g.box([-.62, 3.10, bz + .13], [.10, .20, .16], .02, '#8fb8e6'); g.box([-.49, 3.12, bz + .13], [.09, .24, .16], .02, '#f29a86'); g.box([-.38, 3.09, bz + .13], [.08, .18, .16], .02, '#f6d68a'); g.lathe([.15, 3.01, bz + .14], [[0, 0], [.07, 0], [.09, .10], [.075, .11], [0, .10]], '#fffaf2'); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; g.ball([.15 + Math.sin(a) * .06, 3.17 + (i % 2) * .05, bz + .14 + Math.cos(a) * .05], [.05, .07, .05], '#9ccfa4', { seg: 10 }); }
     g.box([1.62, .17, -1.62], [.52, .34, .46], .06, '#f7ead9'); g.box([1.62, .355, -1.62], [.58, .05, .52], .025, '#e2b98c');
   });
@@ -2779,23 +3247,54 @@ function* stageHouse() {
   stat(0, g => { /* 窗邊臥榻 */
     g.section('window');
     g.box([-1.0, .20, -1.74], [2.12, .40, .66], .05, '#fffaf2'); for (const x of [-1.5, -.5]) g.box([x, .20, -1.405], [.86, .26, .02], .02, '#f3e4cf'); g.box([-1.0, .455, -1.74], [2.02, .13, .60], .06, '#a7c4bd', { sheen: 1 }); g.sdf((x, y, z) => { const c = Math.max(0, 1 - (x * x / .07 + y * y / .05)); return D.box(x, y, z, .22, .20, .035 + .055 * c, .035); }, [-.27, -.25, -.13], [.27, .25, .13], .035, '#f6d68a', { at: [-1.78, .72, -1.90], rot: [-14, 14, 0], sheen: 1 });
-    /* 電視櫃與電視 */
+    for(const x of [-1.5,-.5]){
+      g.ball([x,.204,-1.386],[.076,.047,.022],'#d4ab80',{seg:10});
+      g.ball([x,.215,-1.365],[.055,.042,.036],'#ebc08f',{seg:10,gloss:.18})
+    }
+  });
+  yield 'room';
+  stat(0, g => { /* 電視櫃與電視 */
     g.section('tv');
     g.group([-3.0, 0, -1.28], [0, 34, 0], q => { q.box([0, .27, 0], [1.34, .42, .52], .05, '#c99a6b', { sheen: .3 }); for (const s of [-1, 1]) { q.box([s * .33, .27, .262], [.58, .30, .015], .012, '#dcb088'); q.ball([s * .08, .27, .28], .024, '#e2b765', { seg: 10, gloss: .4 }); for (const z of [-.18, .18]) q.cap([s * .55, 0, z], [s * .52, .08, z], .028, .034, '#a97b52'); } q.box([0, .92, -.02], [1.22, .86, .44], .13, '#f29a86', { sheen: .4, seg: 4 }); q.box([-.11, .93, .205], [.90, .68, .04], .06, '#fbe9d8'); for (const y of [1.10, .94]) q.cyl([.49, y, .19], .050, .046, .05, .012, '#fbe9d8', { rot: [90, 0, 0], seg: 18 }); for (let i = 0; i < 3; i++) q.box([.49, .80 - i * .035, .20], [.12, .013, .01], .004, '#d17b68'); for (const s of [-1, 1]) { q.cap([s * .03, 1.34, -.02], [s * .27, 1.72, -.06], .010, .008, '#8c96a5', { gloss: .4 }); q.ball([s * .27, 1.72, -.06], .022, '#f6d68a', { seg: 10 }); } });
-    /* 花盆架與盆 */
+  });
+  yield 'room';
+  stat(0, g => { /* 花盆架與盆 */
     g.section('pot');
     g.lathe([.42, 0, -1.42], [[0, 0], [.20, 0], [.225, .02], [.285, .36], [.30, .40], [.285, .425], [.262, .41], [.255, .37], [0, .37]], '#fffaf2', { gloss: .25 }); g.lathe([.42, .355, -1.42], [[0, .02], [.24, .015], [.255, 0]].reverse(), '#8a6a4f'); for (const s of [-1, 1]) g.ball([.42 + s * .075, .235, -1.157], [.016, .022, .01], '#303c50', { seg: 8 }); g.tube([[.392, .185, -1.150], [.42, .172, -1.146], [.448, .185, -1.150]], .0065, '#303c50', { seg: 6 });
-    /* 沙發 */
+  });
+  yield 'room';
+  stat(0, g => { /* 沙發 */
     g.section('sofa');
     g.group([1.86, 0, -1.34], [0, 0, 0], q => { const c = '#f3bda4', d = '#f8cdb8'; q.box([0, .27, 0], [2.0, .34, .92], .10, c, { sheen: 1 }); q.box([0, .72, -.36], [2.04, .92, .30], .14, c, { sheen: 1, seg: 4 }); for (const s of [-1, 1]) { q.box([s * .98, .44, .02], [.28, .66, .98], .13, c, { sheen: 1, seg: 4 }); q.box([s * .425, .485, .07], [.83, .19, .80], .085, d, { sheen: 1, seg: 4 }); q.box([s * .425, .84, -.19], [.80, .52, .18], .085, d, { sheen: 1, seg: 4, rot: [-9, 0, 0] }); for (const z of [-.32, .34]) q.cap([s * .84, 0, z], [s * .84, .11, z], .036, .044, '#a97b52'); } q.sdf((x, y, z) => { const e = Math.max(0, 1 - (x * x / .07 + y * y / .06)); return D.box(x, y, z, .22, .22, .035 + .055 * e, .035); }, [-.27, -.27, -.13], [.27, .27, .13], .035, '#8fb8e6', { at: [.64, .78, .06], rot: [-16, -14, 6], sheen: 1 }); });
-    /* 玩具箱本體 */
+    // Seat piping, upholstery buttons and a daisy applique on the throw.
+    // Keep them part of the sofa for the colour editor, album and room.
+    for(const x of [1.435,2.285]){
+      for(const d of [-.145,.145]){
+        g.ball([x+d,.87,-1.423],[.035,.035,.018],'#da9784',{seg:10});
+        g.ball([x+d,.875,-1.409],[.026,.026,.016],'#ffe0c5',{seg:8})
+      }
+      g.cap([x-.337,.506,-.873],[x+.337,.506,-.873],.010,.010,'#ffe6cc',{seg:8})
+    }
+    g.group([2.50,.78,-1.28],[-16,-14,6],q=>{
+      for(let k=0;k<6;k++){
+        const a=k*TAU/6;
+        q.ball([Math.sin(a)*.054,Math.cos(a)*.054,.088],[.029,.053,.009],'#fff9e9',{seg:10,rot:[0,0,-k*60]})
+      }
+      q.ball([0,0,.095],[.037,.037,.012],'#ffd07d',{seg:10})
+    })
+  });
+  yield 'room';
+  stat(0, g => { /* 玩具箱本體 */
     g.section('toys');
     g.group([3.26, 0, -1.40], [0, -10, 0], q => { const c = '#9dc7d8'; q.box([0, .05, 0], [.86, .07, .56], .025, c); q.box([0, .27, .265], [.86, .46, .055], .025, c); q.box([0, .27, -.265], [.86, .46, .055], .025, c); for (const s of [-1, 1]) q.box([s * .415, .27, 0], [.055, .46, .56], .025, c); for (let i = 0; i < 5; i++) q.ball([-.28 + i * .14, .27 + (i % 2) * .05, .296], [.045, .045, .012], ['#f6d68a', '#fffaf2', '#f29a86', '#fffaf2', '#f6d68a'][i], { seg: 14 }); q.ball([-.20, .42, .02], .15, '#f6d68a', { seg: 18, sheen: .6 }); q.box([.13, .40, -.04], [.22, .22, .22], .04, '#f29a86', { rot: [10, 25, 14] }); q.box([.27, .42, .12], [.15, .15, .15], .03, '#aecbb0', { rot: [0, 40, 20] }); });
-    /* 地毯 */
+  });
+  yield 'room';
+  stat(0, g => { /* 地毯 */
     g.section('rug');
-    g.group([.05, 0, .60], [0, 0, 0], q => { const s = [1.62, 1, 1.0]; q.lathe([0, 0, 0], [[0, .030], [.955, .030], [1.0, .018], [1.0, 0]].reverse(), '#8fa9c9', { seg: 56, sheen: 1, scale: s }); q.lathe([0, .003, 0], [[0, .030], [.86, .030]].reverse(), '#fbf1e2', { seg: 56, sheen: 1, scale: s }); q.lathe([0, .006, 0], [[0, .030], [.74, .030]].reverse(), '#f4c7ad', { seg: 56, sheen: 1, scale: s }); q.lathe([0, .009, 0], [[0, .030], [.42, .030]].reverse(), '#fbf1e2', { seg: 48, sheen: 1, scale: s }); });
-    /* 落地燈、掛畫、三角旗 */
-    g.section('');
+    g.add(Part.lathe([[1,0],[1,.006],[.996,.012],[.964,.014],[0,.014]],64),[.05,0,.60],'#ffffff',{sheen:1,scale:[1.62,1,1]});
+  });
+  yield 'room';
+  stat(0, g => { /* 落地燈、掛畫、三角旗 */
     g.lathe([2.98, 0, -1.72], [[0, 0], [.17, 0], [.18, .02], [.15, .04], [.022, .06], [.018, 1.95], [0, 1.96]], '#e8c08e', { seg: 24 });
     g.box([1.55, 2.32, bz + .03], [.74, .90, .05], .025, '#dcb088'); g.box([2.42, 2.46, bz + .03], [.52, .62, .05], .025, '#fffaf2'); g.tube([[-3.6, 3.12, bz + .06], [-2.3, 2.94, bz + .08], [-1.0, 3.10, bz + .06], [.4, 2.94, bz + .08], [1.8, 3.12, bz + .06], [3.4, 2.98, bz + .06]], .008, '#c99a6b', { seg: 6 }); for (let i = 0; i < 17; i++) { const x = -3.45 + i * .42, y = 3.03 + .085 * Math.cos((x + 3.6) / 1.35 * PI); g.add({ p: [-.12, 0, 0, 0, -.25, .012, .12, 0, 0, 0, 0, .02], n: [-.2, 0, .98, 0, -.1, .99, .2, 0, .98, 0, .1, .99], i: [0, 1, 3, 3, 1, 2] }, [x, y, bz + .075], ['#f29a86', '#f6d68a', '#8fb8e6', '#aecbb0'][i % 4], { sheen: .8 }); }
   });
@@ -2822,19 +3321,28 @@ function* stageHouse() {
   stat(Cx, g => { /* 唱片機 */
     g.section('record');
     g.group([-2.72, 0, -1.56], [0, 0, 0], q => { q.box([0, .32, 0], [1.02, .50, .62], .05, '#c99a6b', { sheen: .3 }); for (const s of [-1, 1]) { q.box([s * .245, .32, .312], [.45, .38, .015], .012, '#dcb088'); for (const z of [-.22, .22]) q.cap([s * .42, 0, z], [s * .40, .09, z], .028, .034, '#a97b52'); } q.box([0, .645, .02], [.76, .15, .52], .05, '#f6d9a8', { sheen: .4 }); q.cyl([-.10, .72, .03], .222, .222, .018, .008, '#8f98a8', { seg: 36 }); });
-    /* 書桌：桌子在前、布嚕坐在後面，看得到臉 */
+  });
+  yield 'room';
+  stat(Cx, g => { /* 書桌：桌子在前、布嚕坐在後面，看得到臉 */
     g.section('desk');
     g.group([-.90, 0, -.92], [0, 0, 0], q => { q.box([0, .60, 0], [1.72, .075, .74], .03, '#e2b98c', { sheen: .3 }); q.box([0, .49, .30], [1.60, .16, .04], .015, '#eccaa3'); for (const x of [-.78, .78]) for (const z of [-.29, .29]) q.cap([x, .02, z], [x * .985, .58, z * .97], .032, .040, '#d3a475'); q.box([-.60, .665, -.10], [.34, .055, .25], .015, '#8fb8e6'); q.box([-.58, .715, -.10], [.31, .05, .23], .015, '#f29a86', { rot: [0, 8, 0] }); q.box([-.61, .762, -.09], [.28, .045, .21], .015, '#f6d68a', { rot: [0, -6, 0] }); q.lathe([.40, .638, .16], [[0, 0], [.055, 0], [.062, .02], [.066, .14], [.056, .145], [.05, .03], [0, .03]], '#fffaf2'); for (const [a, c] of [[-.25, '#ffd469'], [.15, '#ff9aa8'], [.5, '#8fc7a8']]) q.cap([.40, .68, .16], [.40 + a * .16, .87, .15], .0105, .0105, c); q.lathe([.66, .638, -.10], [[0, 0], [.105, 0], [.11, .02], [.09, .035], [.016, .045], [0, .05]], '#a9ccef'); q.tube([[.66, .66, -.10], [.70, .86, -.12], [.64, 1.04, -.08]], .014, '#a9ccef'); });
-    /* 旅行箱本體 */
+  });
+  yield 'room';
+  stat(Cx, g => { /* 旅行箱本體 */
     g.section('case');
     g.group([.86, 0, -1.52], [0, 6, 0], q => { const c = '#c8875a'; q.box([0, .10, 0], [.98, .19, .66], .055, c, { sheen: .3 }); q.box([0, .175, 0], [.88, .06, .56], .03, '#fbe7cf'); for (const s of [-.27, .27]) q.box([s, .10, .335], [.09, .20, .02], .008, '#8c5a39'); for (const x of [-.44, .44]) for (const z of [-.28, .28]) q.ball([x, .10, z], [.075, .105, .075], '#8c5a39', { seg: 14 }); q.sdf((x, y, z) => D.smin(D.cap(x, y, z, [0, -.02, 0], [0, .05, 0], .055, .075), D.cap(x, y, z, [0, .05, 0], [0, .13, 0], .072, .01), .03), [-.12, -.12, -.12], [.12, .18, .12], .025, '#f6b8c0', { at: [-.26, .27, .04] }); q.box([.04, .235, .04], [.22, .06, .26], .02, '#8fb8e6', { rot: [0, 18, 0] }); q.add(Part.torus(.07, .022, 0, TAU, 20, 8), [.30, .235, .02], '#f6d68a'); q.ball([.30, .25, -.16], [.06, .045, .06], '#aecbb0', { seg: 12 }); });
-    /* 圓地毯與矮書櫃 */
-    g.section('');
+  });
+  yield 'room';
+  stat(Cx, g => { /* 圓地毯與矮書櫃 */
     g.lathe([.35, 0, .75], [[0, .022], [.80, .022], [.86, .012], [.86, 0]].reverse(), '#9cc3b4', { seg: 48, sheen: 1, scale: [1.35, 1, .9] }); g.lathe([.35, .004, .75], [[0, .022], [.66, .022]].reverse(), '#e6f0e6', { seg: 48, sheen: 1, scale: [1.35, 1, .9] });
+  });
+  yield 'room';
+  stat(Cx, g => {
     g.section('files');
     g.group([1.98, 0, -1.72], [0, 0, 0], q => { q.box([0, .52, -.02], [.92, 1.02, .40], .04, '#e2b98c'); for (const y of [.30, .76]) q.box([0, y, .17], [.80, .36, .06], .02, '#c89a6c', { sheen: .1 }); const c = ['#f29a86', '#8fb8e6', '#f6d68a', '#aecbb0', '#d9a7c7', '#fffaf2', '#7f9cc9']; for (let k = 0; k < 2; k++) for (let i = 0; i < 7; i++) { const h = .24 + ((i * 5 + k * 3) % 4) * .022; q.box([-.33 + i * .108, .135 + k * .46 + h / 2, .19], [.085, h, .05], .014, c[(i + k * 3) % 7]); } q.lathe([-.22, 1.03, 0], [[0, 0], [.09, 0], [.115, .13], [.10, .135], [0, .12]], '#f29a86', { seg: 20 }); for (let i = 0; i < 8; i++) { const a = i * 2.4; q.ball([-.22 + Math.sin(a) * .09, 1.22 + (i % 3) * .06, Math.cos(a) * .07], [.055, .042, .055], '#8fc79a', { seg: 10 }); } q.box([.22, 1.13, -.02], [.24, .20, .04], .015, '#fffaf2'); q.ball([.22, 1.13, .006], [.055, .05, .012], '#6fb1dd', { seg: 14 }); });
-    /* 門框、踏墊、掛勾 */
-    g.section('');
+  });
+  yield 'room';
+  stat(Cx, g => { /* 門框、踏墊、掛勾 */
     for (const s of [-1, 1]) g.box([3.05 + s * .62, 1.14, bz + .02], [.13, 2.30, .34], .05, '#fffaf2'); g.box([3.05, 2.33, bz + .02], [1.40, .15, .36], .06, '#fffaf2'); g.box([3.05, .016, -1.30], [1.02, .03, .62], .013, '#d9a978', { sheen: 1 }); g.box([3.05, .030, -1.30], [.86, .006, .46], .003, '#ecc69b', { sheen: 1 });
     /* 層架與掛鐘 */
     g.box([-1.45, 2.18, bz + .15], [1.35, .06, .28], .025, '#e2b98c'); [['#f29a86', .25], ['#8fb8e6', .30], ['#f6d68a', .22], ['#aecbb0', .28], ['#d9a7c7', .24]].forEach(([c, h], i) => g.box([-1.98 + i * .105, 2.21 + h / 2, bz + .14], [.085, h, .18], .015, c)); g.lathe([-1.12, 2.21, bz + .15], [[0, 0], [.08, 0], [.10, .12], [.085, .125], [0, .11]], '#fffaf2'); for (let i = 0; i < 9; i++) { const a = i * 2.4; g.ball([-1.12 + Math.sin(a) * .09, 2.38 + (i % 3) * .05 - .02, bz + .16 + Math.cos(a) * .06], [.05, .035, .05], '#8fc79a', { seg: 10 }); }
@@ -2976,10 +3484,73 @@ function poseParts() { for (const k in HOME.parts) { const n = HOME.parts[k]; M.
 
 /* 窗外天空：依時間與天氣重畫 */
 function paintSky(e) {
-  const c = HOME.skyCv, x = c.getContext('2d'), w = 1024, h = 256, css = v => `rgb(${v.map(k => Math.round(clamp(k) * 255)).join(',')})`, g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, css(e.skyTop)); g.addColorStop(.85, css(e.skyBot)); x.fillStyle = g; x.fillRect(0, 0, w, h); const r = seeded(5);
-  if (e.stars > .05) for (let i = 0; i < 130; i++) { x.fillStyle = `rgba(255,250,225,${(.3 + r() * .7) * e.stars})`; x.beginPath(); x.arc(r() * w, r() * h * .75, .5 + r() * 1.3, 0, TAU); x.fill(); }
-  const px = 710; if (e.orbA > .02) for (const q of [px, 165]) { x.globalAlpha = e.orbA; x.fillStyle = css(e.orbCol); x.beginPath(); x.arc(q, 88, 17, 0, TAU); x.fill(); if (e.stars > .4) { x.fillStyle = css(e.skyTop); x.beginPath(); x.arc(q + 7, 83, 15, 0, TAU); x.fill(); } x.globalAlpha = 1; }
-  x.fillStyle = `rgba(255,255,255,${e.cloud})`; for (const [a, b, s] of [[60, 80, .8], [230, 120, .7], [420, 90, 1], [610, 125, .9], [800, 85, .8], [960, 120, .7]]) for (const [dx, dy, k] of [[-20, 4, 11], [-6, -3, 15], [10, -1, 13], [24, 5, 9]]) { x.beginPath(); x.ellipse(a + dx * s, b + dy * s, k * s, k * s * .8, 0, 0, TAU); x.fill(); }
+  // The sky is shared by every window. Fixed seed, even during a fade, so
+  // the stars stay in place as the dusk layer dissolves.
+  const c=HOME.skyCv,x=c.getContext('2d'),w=c.width,h=c.height,
+    css=v=>`rgb(${v.map(k=>Math.round(clamp(k)*255)).join(',')})`,
+    g=x.createLinearGradient(0,0,0,h),dark=smooth(.12,.89,e.stars);
+  const spark=(px,py,r)=>{
+    x.beginPath();
+    for(let i=0;i<8;i++){
+      const k=i&1?.31*r:r,a=i*TAU/8;
+      x.lineTo(px+k*Math.sin(a)*.81,py-k*Math.cos(a))
+    }
+    x.closePath();x.fill()
+  };
+  x.save();
+  g.addColorStop(0,css(e.skyTop));g.addColorStop(.835,css(e.skyBot));x.fillStyle=g;
+  x.fillRect(0,0,w,h);
+  if(e.stars>.02){
+    const r=seeded(5);
+    x.fillStyle='#fffae1';
+    for(let i=0;i<130;++i){
+      x.globalAlpha=(.33+r()*.67)*e.stars;
+      const a=r()*w,b=r()*h*.75,size=.44+r()*1.15;
+      if(i%10===0)spark(a,b,size*2.42);
+      else{x.beginPath();x.arc(a,b,size,0,TAU);x.fill()}
+    }
+    x.globalAlpha=e.stars;
+    for(const [a,b] of [[766,151],[839,113],[727,84],[192,102],[258,84]])spark(a,b,3.65)
+  }
+  if(e.orbA>.02)for(const q of [741,210]){
+    const y=q>500?127:76;
+    x.globalAlpha=e.orbA;
+    const light=x.createRadialGradient(q,y,6,q,y,67);
+    light.addColorStop(0,'#fff9d991');light.addColorStop(1,'#fff6c400');
+    x.fillStyle=light;x.fillRect(q-68,y-68,136,136);
+    // Draw a real crescent silhouette with a continuous circular cut, so
+    // the gradient, stars and cloud colour remain visible through the gap.
+    x.fillStyle=css(e.orbCol);
+    const radius=14.4,shift=lerp(28.4,8.7,dark);
+    x.save();x.translate(q,y);x.rotate(-.63);x.beginPath();
+    if(!dark)x.arc(0,0,radius,0,TAU);
+    else{
+      const angle=Math.acos(shift/(radius*2));
+      x.arc(0,0,radius,angle,TAU-angle);
+      x.arc(shift,0,radius,Math.PI+angle,Math.PI-angle,true)
+    }
+    x.closePath();x.fill();x.restore()
+  }
+  // Single fill per cloud. Overlapping puffs no longer make bright discs at night.
+  for(const [a,b,s] of [[60,80,.8],[235,128,.78],[420,90,1],[610,125,.9],[815,133,.75],[686,113,.59],[960,120,.7],[762,62,.68]]){
+    const puff=x.createLinearGradient(0,b-15*s,0,b+12*s);
+    puff.addColorStop(0,'#fffef7');puff.addColorStop(1,css(V.lerp(e.skyBot,[1,1,1],.58)));
+    x.fillStyle=puff;x.globalAlpha=e.cloud*.905;x.beginPath();
+    for(const [u,v,r] of [[-23,4,9],[-11,-4,15],[4,-1,12],[16,3,9],[24,5,6]]){
+      x.moveTo(a+(u+r)*s,b+v*s);x.ellipse(a+u*s,b+v*s,r*s,r*s*.78,0,0,TAU)
+    }
+    x.fill()
+  }
+  // Two layers of low wooded hills behind the individual 3D trees.
+  for(let j=0;j<2;j++){
+    const r=seeded(72+j*13);
+    x.fillStyle=css(V.lerp(e.skyBot,j?[.34,.61,.65]:[.53,.66,.81],.38));
+    x.globalAlpha=(j?.79:.6)*(1.-.51*dark);
+    x.beginPath();x.moveTo(-20,h);
+    for(let a=-20;a<w+60;a+=51)x.quadraticCurveTo(a+24,124+j*29+r()*34,a+51,162+j*16+r()*27);
+    x.lineTo(w+58,h);x.closePath();x.fill()
+  }
+  x.restore();
   HOME.sky.tex = G.canvasTex(c, HOME.sky.tex); for (const n of HOME.skies || []) n.tex = HOME.sky.tex;
 }
 
@@ -3005,14 +3576,19 @@ function* buildHome2(E) {
     const c = '#f3c98d', c2 = '#f8dcab', W0 = -2.40, W1 = 1.98; g.box([(W0 + W1) / 2, .39, -1.76], [W1 - W0, .66, .60], .03, c, { seg: 2, sheen: .4 }); g.box([(W0 + W1) / 2, .04, -1.80], [W1 - W0 - .06, .08, .54], .01, '#b98a63', { seg: 1 }); g.box([(W0 + W1) / 2, .765, -1.75], [W1 - W0 + .06, .075, .70], .03, '#fff7ec', { gloss: .18, seg: 3 });
     for (const [x, w] of [[-2.10, .52], [-1.55, .50], [-1.03, .50], [-.45, .56], [1.24, .52], [1.74, .42]]) { g.box([x, .37, -1.452], [w - .05, .52, .03], .03, c2, { seg: 2 }); g.ball([x + (x < -.8 ? .17 : -.17), .54, -1.428], .021, '#e2b765', { seg: 10, gloss: .45 }); }
     for (let i = 0; i < 21; i++) for (let j = 0; j < 3; j++) { const x = W0 + .11 + i * .209; g.box([x, .90 + j * .165, bz + .008], [.194, .150, .03], .014, ['#cfe3ef', '#e2eef5', '#dbe9f1'][(i * 2 + j) % 3], { seg: 1, gloss: .3 }); }
-    /* 水槽 */
+  });
+  yield 'room';
+  stat(K, g => { /* 水槽 */
     g.section('sink');
     g.box([-1.30, .772, -1.72], [.80, .075, .50], .05, '#dfe8ee', { gloss: .45 }); g.box([-1.30, .806, -1.72], [.66, .03, .37], .04, '#aebfcb', { gloss: .5 }); g.tube([[-1.30, .80, -1.95], [-1.30, 1.10, -1.95], [-1.30, 1.17, -1.86], [-1.30, 1.10, -1.76]], .026, '#cfd9e0', { gloss: .55, sm: 6 }); for (const s of [-1, 1]) g.ball([-1.30 + s * .13, .835, -1.94], [.035, .025, .035], s < 0 ? '#f29a86' : '#8fb8e6', { seg: 12 });
-    /* 爐台與烤箱 */
+  });
+  yield 'room';
+  stat(K, g => { /* 爐台與烤箱 */
     g.section('stove');
     g.box([.42, .40, -1.74], [.96, .72, .66], .05, '#ef9a86', { sheen: .4, seg: 4 }); g.box([.42, .775, -1.75], [.98, .05, .68], .025, '#4a5364', { gloss: .35 }); for (const x of [.19, .65]) { g.add(Part.torus(.135, .016, 0, TAU, 30, 8), [x, .806, -1.74], '#2f3644', { gloss: .3 }); g.cyl([x, .797, -1.74], .06, .06, .012, .004, '#e8765f', { seg: 20 }); } g.box([.42, .33, -1.402], [.74, .40, .02], .05, '#fff3e4'); g.box([.42, .33, -1.391], [.60, .27, .02], .04, '#6d5a50', { gloss: .5 }); g.cap([.12, .565, -1.375], [.72, .565, -1.375], .017, .017, '#fff3e4'); for (let i = 0; i < 4; i++) g.cyl([.18 + i * .16, .665, -1.40], .033, .030, .03, .008, '#fff3e4', { rot: [90, 0, 0], seg: 14 });
-    /* 抽油煙機、掛桿 */
-    g.section('');
+  });
+  yield 'room';
+  stat(K, g => { /* 抽油煙機、掛桿 */
     g.sdf((x, y, z) => { const t = clamp((y + .22) / .44), w = lerp(.50, .19, smooth(0, .75, t)); return D.box(x, y, z, w, .22, lerp(.30, .17, smooth(0, .75, t)), .05) * .8; }, [-.58, -.28, -.36], [.58, .28, .36], .045, '#fffaf2', { at: [.42, 1.98, -1.80], sheen: .4 }); g.box([.42, 1.785, -1.80], [1.02, .07, .62], .03, '#ef9a86'); g.box([.42, 2.85, -1.92], [.38, 1.32, .30], .05, '#fffaf2');
     g.cap([-.42, 1.72, bz + .10], [-.10, 1.72, bz + .10], .014, .014, '#c99a6b'); [[-.38, '#e8c08e', 0], [-.26, '#8fb8e6', 1], [-.14, '#f29a86', 2]].forEach(([x, k, i]) => { g.cap([x, 1.71, bz + .12], [x, 1.42, bz + .12], .012, .012, '#c99a6b'); if (i === 0) g.ball([x, 1.36, bz + .13], [.052, .065, .028], k, { seg: 14 }); else if (i === 1) g.box([x, 1.35, bz + .125], [.095, .14, .014], .02, k); else for (let a = 0; a < 3; a++) g.add(Part.torus(.042, .006, 0, TAU, 18, 6, .0), [x, 1.36, bz + .125], k, { rot: [90, 0, a * 60], scale: [1, 1, 1.5] }); });
     /* 層架 */
@@ -3021,14 +3597,20 @@ function* buildHome2(E) {
     /* 食品櫃 */
     g.section('pantry');
     g.group([2.95, 0, -1.70], [0, 0, 0], q => { const a = '#8fb8d0'; q.box([0, 1.08, -.30], [1.10, 2.10, .06], .03, a); for (const s of [-1, 1]) q.box([s * .53, 1.08, -.03], [.07, 2.10, .60], .03, a); for (const y of [.06, .62, 1.10, 1.58, 2.10]) q.box([0, y, -.03], [1.06, .05, .58], .02, '#a8cadd'); q.box([0, 2.17, -.02], [1.18, .08, .66], .035, '#7aa7c1'); q.box([0, .335, .255], [.98, .50, .03], .03, '#a8cadd'); for (const s of [-1, 1]) q.ball([s * .06, .42, .28], .022, '#e2b765', { seg: 10, gloss: .4 }); const J = (x, y, r, h, k) => { q.lathe([x, y, .0], [[0, 0], [r * .92, 0], [r, .015], [r, h], [0, h]], k, { seg: 16, gloss: .35 }); q.cyl([x, y + h - .003, 0], r * .92, r * .92, .035, .01, '#c99a6b', { seg: 16 }); }; J(-.36, .65, .085, .26, '#fbe7c0'); J(-.14, .65, .085, .20, '#c87f55'); J(.08, .65, .085, .24, '#f3f0e6'); q.box([.34, .79, 0], [.20, .28, .14], .02, '#f29a86'); q.box([.34, .82, .072], [.13, .10, .01], .01, '#fffaf2'); q.box([-.33, 1.245, 0], [.24, .24, .16], .02, '#f6d68a'); q.box([-.33, 1.26, .082], [.15, .09, .01], .01, '#fffaf2'); J(-.05, 1.125, .075, .22, '#9cc979'); for (let i = 0; i < 3; i++) q.cyl([.18 + i * .145, 1.125, .02], .06, .06, .15, .015, ['#e2675f', '#8fb8e6', '#f6b94c'][i], { seg: 16, gloss: .3 }); q.sdf((x, y, z) => D.smin(D.ell(x, y, z, .17, .15, .13), D.cap(x, y, z, [0, .10, 0], [0, .20, 0], .06, .075), .05), [-.2, -.18, -.16], [.2, .3, .16], .035, '#f3e2c4', { at: [-.28, 1.76, 0], sheen: 1 }); q.sdf((x, y, z) => D.smin(D.ell(x, y, z, .15, .13, .12), D.cap(x, y, z, [0, .08, 0], [0, .17, 0], .05, .065), .05), [-.2, -.16, -.16], [.2, .27, .16], .035, '#e9d3ac', { at: [.06, 1.74, 0], sheen: 1 }); J(.34, 1.605, .08, .24, '#e8c08e'); });
-    /* 中島 */
+  });
+  yield 'room';
+  stat(K, g => { /* 中島 */
     g.section('island');
     g.group([-.20, 0, .20], [0, 0, 0], q => { /* 布嚕墊高用的小踏台 */ q.box([0, .135, -.67], [.66, .05, .44], .024, '#f3cf9c', { sheen: .3 }); for (const s of [-1, 1]) q.box([s * .27, .06, -.67], [.06, .12, .38], .02, '#d9a56f'); q.box([0, .30, 0], [2.10, .52, .54], .05, '#fff6e6', { sheen: .4, seg: 3 }); q.box([0, .585, 0], [2.30, .07, .72], .032, '#d9a56f', { gloss: .12, sheen: .3 }); for (const x of [-.70, 0, .70]) q.box([x, .30, .272], [.62, .38, .02], .03, '#fbe3bd'); q.cap([-.98, .47, .30], [-.42, .47, .30], .012, .012, '#c99a6b'); q.box([-.72, .32, .312], [.30, .32, .018], .01, '#8fb8e6', { sheen: 1 }); q.box([-.72, .22, .323], [.30, .03, .004], .002, '#fffaf2'); q.box([-.72, .40, .323], [.30, .02, .004], .002, '#fffaf2');
       q.lathe([.86, .62, -.02], [[0, .01], [.10, .01], [.12, 0], [.20, .09], [.19, .10], [.10, .035], [0, .03]], '#a9ccef', { seg: 28, gloss: .3 }); for (const [x, z, k] of [[.80, .03, '#f2766b'], [.93, .02, '#f6b94c'], [.86, -.10, '#9cc979']]) q.ball([x, .735, z], .073, k, { seg: 16, gloss: .3 }); });
-    /* 冰箱本體 */
+  });
+  yield 'room';
+  stat(K, g => { /* 冰箱本體 */
     g.section('fridge');
     g.group([-3.02, 0, -1.56], [0, 0, 0], q => { const c = '#b9ddcf'; q.box([0, 1.02, -.36], [1.04, 1.92, .10], .045, c); for (const s of [-1, 1]) q.box([s * .48, 1.02, -.02], [.09, 1.92, .74], .04, c); q.box([0, 1.94, -.02], [1.04, .11, .74], .05, c); q.box([0, .11, -.02], [1.04, .14, .74], .05, c); q.box([0, 1.40, -.02], [.94, .06, .70], .02, '#e9f5ef'); q.box([0, .98, -.31], [.90, 1.74, .03], .01, '#f6fbf8', { emi: .12 }); for (const y of [.62, 1.0]) q.box([0, y, -.04], [.88, .022, .58], .008, '#dcecf5', { gloss: .5 }); q.cyl([-.27, .635, -.02], .07, .07, .20, .025, '#fffaf2'); q.cyl([-.27, .82, -.02], .035, .035, .05, .01, '#8fb8e6'); q.ball([.02, .70, .02], .068, '#f2766b', { seg: 16, gloss: .3 }); q.ball([.16, .695, -.02], .063, '#f6b94c', { seg: 16, gloss: .3 }); q.ball([.30, .70, .02], .066, '#9cc979', { seg: 16, gloss: .3 }); q.box([-.24, 1.075, -.02], [.24, .13, .24], .03, '#ffd469'); q.lathe([.18, 1.01, 0], [[0, 0], [.15, 0], [.16, .015], [.02, .02], [0, .02]], '#ffffff'); q.sdf((x, y, z) => D.box(x, y, z, .10, .06, .10, .03), [-.14, -.1, -.14], [.14, .1, .14], .03, '#f9c6cf', { at: [.18, 1.09, 0] }); q.box([0, .25, .06], [.80, .20, .46], .04, '#dff0ea', { gloss: .4 }); for (const s of [-.4, .4]) q.cap([s, 0, .22], [s, .06, .22], .04, .04, '#8aa79c'); });
-    /* 圓餐桌與椅凳 */
+  });
+  yield 'room';
+  stat(K, g => { /* 圓餐桌與椅凳 */
     g.section('table');
     g.group([2.45, 0, .42], [0, 0, 0], q => { q.cyl([0, .455, 0], .70, .70, .06, .028, '#fffaf2', { seg: 48, sheen: .5 }); q.cyl([0, .43, 0], .66, .66, .035, .01, '#dcb088', { seg: 40 }); q.lathe([0, 0, 0], [[0, 0], [.30, 0], [.32, .03], [.10, .09], [.07, .30], [.12, .44], [0, .44]], '#d3a475', { seg: 28 }); for (const [x, z] of [[0, -.98], [.98, .10]]) { q.cyl([x, .24, z], .27, .27, .10, .045, x ? '#f6d68a' : '#f29a86', { sheen: 1, seg: 30 }); for (const [a, b] of [[.15, .15], [-.15, .15], [.15, -.15], [-.15, -.15]]) q.cap([x + a * 1.2, .02, z + b * 1.2], [x + a, .26, z + b], .026, .032, '#d3a475'); } });
   });
@@ -3049,20 +3631,32 @@ function* buildHome2(E) {
     /* 瑜伽墊 */
     g.section('mat');
     g.box([0, .014, .55], [2.35, .028, .98], .012, '#c4b2e4', { sheen: .8 }); g.box([0, .029, .55], [2.18, .004, .82], .002, '#d3c5ec', { sheen: .8 }); g.cap([-1.12, .055, .08], [-1.12, .055, 1.02], .055, .055, '#b3a0d9', { sheen: .8 });
-    /* 鏡牆框與把桿 */
-    g.section('');
+  });
+  yield 'room';
+  stat(Y, g => { /* 鏡牆框與把桿 */
     g.box([-1.62, 1.30, bz + .02], [3.02, 2.10, .06], .03, '#e2b98c'); for (const x of [-2.95, -1.62, -.30]) { g.cap([x, .98, bz + .03], [x, .98, bz + .22], .022, .022, '#c99a6b'); } g.cap([-3.10, .98, bz + .22], [-.14, .98, bz + .22], .030, .030, '#d9a56f');
-    /* 器材架 */
+  });
+  yield 'room';
+  stat(Y, g => { /* 器材架 */
     g.section('rack');
     g.group([2.05, 0, -1.76], [0, 0, 0], q => { for (const s of [-1, 1]) q.box([s * .78, .42, 0], [.07, .84, .46], .03, '#e2b98c'); for (const y of [.20, .56]) q.box([0, y, .02], [1.52, .05, .46], .02, '#eccaa3'); q.box([0, .85, 0], [1.66, .05, .50], .022, '#e2b98c'); const db = (x, y, k, s) => { for (const e of [-1, 1]) { q.cyl([x, y, .02 + e * .10], .075 * s, .075 * s, .07, .022, k, { rot: [90, 0, 0], seg: 18 }); } q.cap([x, y, -.10], [x, y, .14], .022, .022, '#f7fbfc'); }; [[-.55, '#f29a86', .8], [-.36, '#f29a86', .8], [-.10, '#f6d68a', .95], [.12, '#f6d68a', .95], [.40, '#8fb8e6', 1.1], [.63, '#8fb8e6', 1.1]].forEach(([x, k, s]) => db(x, .59 + .075 * s, k, s)); for (const [x, y, k] of [[-.50, .30, '#c4b2e4'], [-.50, .445, '#aecbb0'], [-.18, .30, '#f6d68a']]) q.box([x, y, .02], [.27, .14, .30], .03, k, { sheen: .8 }); for (let i = 0; i < 3; i++) q.cap([.14 + i * .23, .30, -.10], [.14 + i * .23, .30, .20], .072, .072, ['#fffaf2', '#a9ccef', '#fbd2c4'][i], { sheen: 1 }); q.lathe([.55, .875, 0], [[0, 0], [.06, 0], [.07, .02], [.07, .17], [.04, .21], [.04, .24], [0, .24]], '#8fc7a8', { gloss: .3, seg: 18 }); q.box([-.45, .905, 0], [.34, .06, .26], .03, '#fffaf2', { sheen: 1 }); q.box([-.45, .955, 0], [.32, .05, .25], .025, '#a9ccef', { sheen: 1 }); });
-    /* 瑜伽球、滾筒、喇叭、盆栽、掛勾彈力帶 */
+  });
+  yield 'room';
+  stat(Y, g => { /* 瑜伽球、滾筒、喇叭、盆栽、掛勾彈力帶 */
     g.section('yball');
     g.add(Part.ball(.40, .385, .40, 36), [3.08, .385, -.72], P => Math.abs(((P[1] - .385) / .385)) < .10 || Math.abs(Math.abs((P[1] - .385) / .385) - .5) < .05 ? '#f8b9aa' : '#f29a86', { sheen: .5, gloss: .12 }); g.section('roller'); g.cap([-3.10, .125, .35], [-2.45, .125, .62], .125, .125, '#8fc7a8', { sheen: .6, seg: 22 });
-    g.section('');
+  });
+  yield 'room';
+  stat(Y, g => {
     g.group([-3.38, 0, -1.45], [0, 24, 0], q => { q.box([0, .56, 0], [.42, 1.04, .38], .06, '#5b6b84', { sheen: .3 }); for (const [y, r] of [[.78, .10], [.40, .15]]) { q.cyl([0, y, .19], r, r, .02, .008, '#303c50', { rot: [90, 0, 0], seg: 28 }); q.ball([0, y, .205], [r * .45, r * .45, .03], '#a9ccef', { seg: 16 }); q.add(Part.torus(r, .016, 0, TAU, 30, 8), [0, y, .20], '#cfe0ee', { rot: [90, 0, 0] }); } });
+  });
+  yield 'room';
+  stat(Y, g => {
     g.section('leafpot');
     g.lathe([3.42, 0, -1.72], [[0, 0], [.17, 0], [.20, .02], [.24, .36], [.22, .38], [0, .34]], '#fffaf2', { seg: 26 }); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, b = i % 2 ? .95 : 1.25; g.add(Part.ball(.075, .02, .26, 12), [3.42 + Math.sin(a) * .16, .55 + (i % 3) * .13, -1.72 + Math.cos(a) * .14], ['#8fc79a', '#a4d49a'][i % 2], { q: Q.mul(Q.y(a), Q.x(-b)), wind: .25 }); }
-    g.section('');
+  });
+  yield 'room';
+  stat(Y, g => {
     for (const [x, k] of [[.18, '#f6d68a'], [.42, '#8fc7a8'], [.66, '#c4b2e4']]) { g.cap([x, 1.80, bz + .02], [x, 1.80, bz + .10], .018, .018, '#c99a6b'); g.add(Part.torus(.13, .013, 0, TAU, 30, 8), [x, 1.58, bz + .09], k, { rot: [90, 0, 0], scale: [.62, 1, 1.55] }); }
     g.box([.42, 2.52, bz + .03], [.92, .62, .05], .03, '#fffaf2');
   });
@@ -3519,16 +4113,20 @@ const W = {
     // display dimensions. Offline synchronous tools can draw immediately.
     if (!o.pump && !(G.w > 0)) G.resize(canvas.width || 300, canvas.height || 300);
     yield 'renderer';
-    const S = W.skin = yield* stageSkin(o.h || .0235);
-    S.mb = G.mesh(S.body);
-    S.mh = G.mesh(S.head);
-    S.me = G.mesh(S.ears);
+    const S = W.skin = yield* stageSkin(o.h || .0235, true);
     yield 'skin';
     yield* G.uniforms();
     W.face = G.mesh(yield* stageFace(), true);
+    BLUU._b = neutralFace(BLUU.face);
+    BLUU.face = { count: W.face.nv };
     W.tri = (S.mb.n + S.mh.n + S.me.n + W.face.n) / 3 | 0;
     yield 'expression';
-    buildProps(onDemandProp); buildProps2(onDemandProp); buildKeepsakes(onDemandProp); buildTravelKit(onDemandProp);
+    yield* stageProps(onDemandProp);
+    yield 'accessory';
+    buildProps2(onDemandProp);
+    yield 'accessory';
+    buildKeepsakes(onDemandProp);
+    buildTravelKit(onDemandProp);
     // Only simplify scenery on software renderers. Never let this setting
     // affect health widgets that can run between two pieces of the room.
     const rooms = stageHouse();
@@ -3557,7 +4155,15 @@ const W = {
     const s = st.s, R = W.A.rig, r = s.r || [0, 0, 0], sc = (s.s === undefined ? 1 : s.s), S = (sc.length ? sc : [sc, sc, sc]).map(v => Math.max(v * k, .0001)); let q = Q.ypr(r[1] * DEG, r[0] * DEG, r[2] * DEG); if (s.tilt) q = Q.mul(q, Q.z(-s.tilt * DEG)); if (s.spin) q = Q.mul(Q.mul(Q.y((r[1]) * DEG), Q.x(r[0] * DEG)), Q.y(s.spin * DEG));
     const at=s.at||[0,0,0];
     if(s.b)return R.attach(s.b,at,q,S);
-    if(s.world)return M.trs(at,q,S);
+    if(s.world){
+      const m=M.trs(at,q,S);
+      // Squash normal to the rug, independent of the toy's spin.
+      if(s.squeeze){
+        const sy=1-clamp(s.squeeze,0,.25),xz=1/Math.sqrt(sy);
+        for(let j=0;j<12;j+=4){m[j]*=xz;m[j+1]*=sy;m[j+2]*=xz}
+      }
+      return m
+    }
     const o=R.root,local=M.trs(at,q,S);
     if(s.grip&&R.wearingCoat&&window.BluuTailor){
       if(s.grip==='crate'){
@@ -3585,6 +4191,9 @@ const W = {
   },
   stepProps(dt) {
     const P = W.props, R = W.A.rig, o = window.BluuModes?.outfit(W.outfit) || W.outfit, q = W.req;
+    // Resolve a catch against the post-IK wrist positions for this frame,
+    // including the current jacket cuffs. A clip's raw pose predates IK.
+    if(q.ball?.seat)q.ball.seat(R,q.ball);
     const training=Brain.cur?.o?.tag==='coach';
     if(training)W.prop('sportsBand',HAT);
     if(window.BluuStudio)BluuStudio.dress(training?{coat:'sport'}:W.chef?{coat:'chef'}:o,false);
@@ -3719,7 +4328,10 @@ const W = {
     W.fade = skipFade ? 0 : W.fade + (W.fadeT - W.fade) * (1 - Math.exp(-16 * elapsed));
     if (W.fadeT===0 && W.fade<.008) W.fade=0;
     W.party += ((W.partyT || 0) - W.party) * k;
-    if (W.scene === 'home') { const e = W.env, key = [W.tod, W.weather, Math.round(e.skyTop[0] * 60), Math.round(e.skyBot[2] * 60)].join(); if (key !== W.skyKey && (W.skyN = (W.skyN || 0) + 1) % 4 === 1) { W.skyKey = key; paintSky(e); } W.stepHome(dt); poseParts(); } else if (window.PARK) PARK.step(dt);
+    if (W.scene === 'home') { const e = W.env, key = [W.tod, W.weather, Math.round(e.skyTop[0] * 60), Math.round(e.skyBot[2] * 60)].join();
+      // A cut or still draw may have no following frame. Paint immediately
+      // on invalidation and throttle only the intermediate lighting steps.
+      if (key !== W.skyKey && (!W.skyKey || (W.skyN = (W.skyN || 0) + 1) % 4 === 1)) { W.skyKey = key; paintSky(e); } W.stepHome(dt); poseParts(); } else if (window.PARK) PARK.step(dt);
   },
   partT: {},
   stepHome(dt) {
@@ -3736,6 +4348,7 @@ const W = {
     const S = W.skin, L = [], A = W.A, e = Object.assign({}, W.env), home = W.scene === 'home', f = W.look; e.focus = [f[0], .6, home ? -.3 : f[2] - .3]; e.shR = home ? clamp(W.dist * .62, 3.0, 5.4) : clamp(W.dist * .7, 3.4, 6.2); e.soft = 1.1; e.aoR = .34; e.aoK = 1.65; e.fade = W.fade; e.fadeC = W.tod === 'night' ? [.13, .16, .27] : [1, .99, .97]; e.orb = [.78, .80, .032]; e.orbC = home ? [0, 0, 0, 0] : [...e.orbCol, e.orbA];
     const booth=W.exhibit?.isolated;
     if(!booth){
+      if(home)e.pads=G.contact(A.rig);
       if(home&&!W.dreamStage?.active())e.portrait=clamp(.573-.80*e.sky[1],.045,.366);
       const v=V.sub(W.eye,W.look),norm=Math.hypot(v[0],v[2])||1,dx=v[0]/norm,dz=v[2]/norm;
       const delta=1-dz;
@@ -3745,7 +4358,11 @@ const W = {
         e.slice=[dx,dz,center+clearance,1]
       }
     }
-    if(booth)W.exhibit.draw(L,e);
+    if(booth){
+      if(!W.exhibit.custom&&!W.exhibit.objectOnly&&!W.exhibit.current?.garment&&!window.BluuCooking?.active)
+        e.pads=G.contact(A.rig);
+      W.exhibit.draw(L,e)
+    }
     else if (home) {
       e.fog = [1, 1, 1, 0]; e.winZ = -2.1; e.wins = HOME.wins.slice().sort((a, b) => Math.abs(a[0] - f[0]) - Math.abs(b[0] - f[0])).slice(0, 2); const lk = e.lampK; e.lamps = HOME.lampDefs.filter(l => Math.abs(l.p[0] - f[0]) < 6.2).sort((a, b) => Math.abs(a.p[0] - f[0]) - Math.abs(b.p[0] - f[0])).slice(0, 3).map(l => ({ p: l.p, r: l.r, c: l.c.map(v => v * lk) }));
       if (W.party > .02) { const p = W.party, t = W.time, col = (i) => { const h = (t * .23 + i / 3) % 1; return [0, 1 / 3, 2 / 3].map(o => .35 + .9 * Math.max(0, Math.cos((h + o) * TAU))); }; e.lamps = [0, 1, 2].map(i => ({ p: [ZONES.gym.x + Math.sin(t * .9 + i * 2.1) * 2.1, 2.0, .2 + Math.cos(t * .7 + i * 2.1) * 1.0], r: 4.6, c: col(i).map(v => v * 1.35 * p) })); e.sunC = e.sunC.map(v => v * (1 - .55 * p)); e.sky = e.sky.map(v => v * (1 - .42 * p)); e.gnd = e.gnd.map(v => v * (1 - .4 * p)); }
@@ -3754,7 +4371,7 @@ const W = {
       else if(window.BluuRooms?.extra(W.zone)&&window.BluuInteriors)BluuInteriors.draw(W.zone,L,e);
       else for (const n of HOME.nodes) { if (n.w && Math.abs(n.w[12] + n.m.bc[0] - f[0]) > n.m.br + W.dist * .75 + 3.5) continue; if (n.bump === undefined) n.bump = .7;
         n.stagePiece=1;const tint=n.piece&&W.decor?.[n.piece];
-        L.push(tint&&!n.tex?{...n,tint}:n);
+        L.push(tint&&(!n.tex||n.piece==='rug')?{...n,tint}:n);
        }
     } else { e.lamps = PARK.lamps(e.lampK); PARK.list(L); for(const n of L)n.stagePiece=1; e.bend = .010; }
     if(window.BluuStudio&&!booth&&home&&!W.dreamStage?.active())BluuStudio.shelves(L);
@@ -3762,7 +4379,7 @@ const W = {
     if(booth&&W.exhibit.current?.garment){
      BluuTailor.draw(L);
     }else if(!booth||!W.exhibit.objectOnly){
-    W.drawProps(L); const al = W.bones ? .30 : undefined; if(window.BluuTailor)BluuTailor.draw(L,al); L.push({ m: S.mb, part: 2, alpha: al, order: 1 }, { m: S.mh, part: 1, alpha: al, order: 2 }, { m: S.me, alpha: al, order: 3 }, { m: W.face, cast: 0, bump: 0, alpha: al, order: 4 }); if (W.cape) W.cape.draw(L); if (W.bones) W.drawBones(L);
+    W.drawProps(L); const al = W.bones ? .30 : undefined; if(window.BluuTailor)BluuTailor.draw(L,al); L.push({ m: S.mb, part: 2, alpha: al, order: 1 }, { m: S.mh, part: 1, alpha: al, order: 2 }, { m: S.me, alpha: al, order: 3 }, { m: W.face, part: 4, cast: 0, bump: 0, alpha: al, order: 4 }); if (W.cape) W.cape.draw(L); if (W.bones) W.drawBones(L);
     }
     if (!booth && home && !W.lowP && !W.dreamStage?.active()) for (const mr of [HOME.mirror, HOME.gmirror]) if (mr && Math.abs(mr.c[0] - f[0]) < 3.4 + W.dist * .2 && W.view.eye[2] > mr.c[2]) { e.mirC = lin(e.mid.map(v => v)); e.mirC = e.mid; G.vp = M.mul(W.view.P, W.view.V); G.reflect(L.filter(x => !x.w || (x.w[14] + x.m.bc[2] > mr.c[2] + .05 && !x.mir && !x.top)), W.view, Object.assign({}, e, { fade: 0 }), A.rig, mr); }
     window.BluuTouch?.draw(L,W.ddt||0);
@@ -4157,15 +4774,6 @@ for (const [id, n, cat] of [['sig_spin', '開心轉圈', '招牌'], ['turnspot',
  C('t_foot','碰碰腳掌','觸摸',{base:'sit',dur:1.98},(p,t,X)=>{const k=X.o?.side==='R'?'hr':'hl',e=env(t,.01,.16,.56,1.12);p[k+'_y']+=.075*e;p[k+'_z']-=.046*e;p.hp+=14*e;p.hy+=(k==='hl'?17:-17)*e;F(p,{wide:.4*e,O:.4*e})});
  C('t_highfive','擊掌','觸摸',{base:'sit2',dur:2.7},(p,t,X)=>{const e=env(t,.25,.65,1.33,1.94);arm(p,'fl',121,19,1.54,e,-12);p.hp-=7*e;p.hh+=.02*e;p.wag=31*e;F(p,{happy:e,beam:e});X.at(.72,()=>{Snd.play('pop');if(W.ok)W.puff(6)})});
  C('t_shake','握手','觸摸',{base:'sit',dur:3.4},(p,t)=>{const e=env(t,.11,.55,2.4,3);p.fl_y+=(.18+.034*S1(t,1.9))*e;p.fl_z+=.17*e;p.hp+=5*e;p.hr+=4*e;p.wag=19*e;F(p,{smile:e})});
- // 保留原有八種表情，增加可混合的反應。
- Object.assign(EMO,{
-   curious:{n:'好奇',im:'confused',f:{focus:.38,browRoundL:.88,browUpR:.27,restM:.7},p:{hr:16,hy:6,hz:.038,el:15,wag:14}},
-   proud:{n:'得意',im:'happy',f:{blink:.92,smirkL:.88},p:{hp:-12,hh:.035,er:15,tu:15,wag:12}},
-   intent:{n:'專注',im:'avatar',f:{focus:.9,browLevel:.72,restM:.6},p:{hp:3,hz:.043,el:9,er:9,wag:3}},
-   pondering:{n:'思考',im:'shy',f:{browRoundR:.82,half:.42,restM:.75},p:{hp:-10,hr:15,gy:4,gx:4.5,er:4,tu:10}},
-   quiet:{n:'安靜',im:'relaxed',f:{drowsy:.23,restM:.95},p:{wag:5,wf:-1.8,el:-4,er:-4,breath:.026}},
-   downcast:{n:'失落',im:'sleepy',f:{sad:.83,browSad:.93,frown:.6},p:{hp:11,hh:-.016,el:-8,er:-8,tu:-16}}
- });
  for(const [id,base,dur] of [['curious','stand',3.7],['proud','sit2',4],['intent','sit',4.4],['pondering','sit2',4.8],['quiet','lie',6.6],['downcast','sit',3.85]]){
   emoClip(id,base,dur,(p,t,e)=>{
    if(id==='proud')arms(p,34,61,.98,e);

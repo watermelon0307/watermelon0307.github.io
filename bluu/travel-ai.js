@@ -128,8 +128,9 @@
  }
  // Keep review details out of saved trips and out of exported guides.
  const reviews=new WeakMap();
- function review(q){
-  const {rows=[],adjusted=0,located=0,total=0}=reviews.get(q)||{};
+ function review(q,selected=null){
+  const report=reviews.get(q)||{},rows=report.rows||[],adjusted=report.adjusted||0;
+  const total=selected?selected.length:report.total||0,located=selected?selected.filter(x=>x.pin).length:report.located||0;
   return h`${total?h`<p class="trAiMap">${ic('pin')}地圖已標記 ${located} / ${total} 站</p>${located<total?quiet("其餘可在地圖補標"):""}`:''}${adjusted?quiet('已按指定時間調整 '+adjusted+' 站','time'):''}${rows.length?h`<details class="trExtra trAiCheck"><summary>略過 ${rows.reduce((s,x)=>s+x[1],0)} 站 · 查看原因</summary>
     ${rows.map(([label,n])=>h`<p>${label} · ${n} 站</p>`)}</details>`:''}`
  }
@@ -471,6 +472,28 @@
   return b==null?digits.indexOf(a):digits.indexOf(a||'一')*10+digits.indexOf(b||'零')
  }
  const lengthRE=/(?<![第\d])(\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|日(?=遊|游|行程|旅行|[一二兩三四五六七八九十\d]+夜))(?:[一二兩三四五六七八九十\d]+夜)?/;
+ // Interpret dates against the device's local calendar. All results are
+ // editable suggestions. Leave ambiguous/past dates blank for the form.
+ function relativeTrip(s,base=today()){
+  if(!T.date(base)||/下(?:個)?月|上(?:個)?(?:週|周|星期|禮拜)|或是|或者|不確定|可能|還沒決定|改到|改成|取消|明年|去年/.test(s))return null;
+  const week='(?:個)?(?:週|周|星期|禮拜)';
+  const re=new RegExp('(下下|下|本|這|这|今)?'+week+'([一二三四五六日天末1-7])(?![天日遊])(?:[～~至到–—-](下下|下|本|這|这|今)?(?:'+week+')?([一二三四五六日天1-7]))?','g');
+  const matches=Array.from(s.matchAll(re));
+  if(matches.length!==1||/(?:今天|明天|後天|後日|明日)(?:去|出發|起|到)/.test(s))return null;
+  const [raw,a,b,c,d]=matches[0];
+  if(/(?:不|別|不要|避開|不是|不含|除了|不想|不去|每|另|或)$/.test(s.slice(0,matches[0].index).replace(/在$/,'')))return null;
+  const when=(which,mark,first)=>{
+    const day=/\d/.test(mark)?+mark:mark==='末'?6:mark==='天'?7:'一二三四五六日'.indexOf(mark)+1;
+    const distance=which==='下下'?14:which==='下'?7:0;
+    const date=T.shift(monday(which?base:first),distance+day-1);
+    return date>=first||which?date:T.shift(date,7)
+  };
+  const start=when(a,b,base);
+  if(start<base)return null;
+  const end=d?when(c,d,start):null;
+  if(end&&end<start)return null;
+  return {start,end,raw,weekend:b==='末'}
+ }
  function planPrefs(text){
   const q=String(text||'').normalize('NFKC').trim().slice(0,400);
   const pref={};
@@ -489,7 +512,7 @@
   const pace=T.paces.filter(k=>s.includes(k)&&!s.includes('不要'+k)&&!s.includes('不想'+k));
   if(pace.length===1)pref.pace=pace[0];
   const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
-  const dates=s.match(stamp);
+  const dates=s.match(stamp),relative=dates?null:relativeTrip(s);
   const when=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
   if(dates){
    const [,yr,month,d,yr2,month2,d2]=dates;
@@ -504,9 +527,11 @@
      else pref.checkEnd=true
     }
    }
+  }else if(relative){
+   pref.start=relative.start;if(relative.end)pref.end=relative.end
   }else if(/(?:明天|後天)(?:出發|去|到|起)/.test(s))pref.start=T.shift(today(),s.includes('後天')?2:1);
-  const rest=s.replace(stamp,'');
-  const len=count(lengthRE.exec(rest)?.[1]),size=count(/(?<!\d)(\d{1,2}|[一二兩三四五六七八九十]{1,3})(?:個人|人|位)(?!民)/.exec(rest)?.[1]);
+  const rest=relative?s.replace(relative.raw,''):s.replace(stamp,'');
+  const len=count(lengthRE.exec(rest)?.[1])||(relative?.weekend?2:0),size=count(/(?<!\d)(\d{1,2}|[一二兩三四五六七八九十]{1,3})(?:個人|人|位)(?!民)/.exec(rest)?.[1]);
   if(len>0&&len<=730&&!pref.end&&!pref.checkEnd){
    pref.draftDays=len;
    if(pref.start)pref.end=T.shift(pref.start,len-1)
@@ -552,13 +577,14 @@
   const p=J.work();
   if(!p)return ACTS.trNewAI();
   const date=specifiedDay(p,text);
-  return consent(p,(q,selected)=>J.comparePlan(p,'AI',{rows:q.stops,ai:q.onlineNotice,dayCount:q.onlineDay,review:review(q),focus:selected?.length===1?selected[0]:null}),{existing:true,day:day||!!date,date,text})
+  return consent(p,(q,selected)=>J.comparePlan(p,'AI',{rows:q.stops,ai:q.onlineNotice,dayCount:q.onlineDay,review:stops=>review(q,stops),focus:selected?.length===1?selected[0]:null}),{existing:true,day:day||!!date,date,text})
  };
  ACTS.trPlanAI=mode=>plan(mode==='ask'?$('#trTalk')?.elements.q.value||'':'',mode==='day');
  const intent=q=>{
   const s=String(q||'').normalize('NFKC').replace(/\s+/g,'');
   if(/(?:規劃|安排|幫我排|出發|去|旅遊|旅行|前往)/.test(s)&&/\d{1,2}(?:[月.\/-])\d{1,2}/.test(s)&&(A.mentioned(s).length||/去.{2,12}(?:旅行|旅遊)/.test(s)))return true;
+  if(/(?:規劃|安排|出發|去|旅遊|旅行|前往)/.test(s)&&/(週|周|星期|禮拜)[一二三四五六日天末1-7]/.test(s)&&A.mentioned(s).length&&relativeTrip(s))return true;
   return /(?:規劃|安排|重排|排行程|設計|生成|制定|計畫|规划|计画).{0,68}(?:旅行|行程|旅遊|景點|旅程|天遊|日遊|旅游|游玩)|(?:旅行|旅遊|行程|旅程|景點|旅游).{0,16}(?:規劃|安排一下|重排|排一下|幫我排|规划)|(?:幫我|幫忙|請|帮我|请).{0,12}排.{0,8}(?:行程|旅行|旅遊)|^(?:AI\s*)?排行程|(?:重排|規劃|安排|安排一下|幫我排|帮我排|规划).{0,6}第.{1,3}[天日]|(?:行程|行程表)安排|(?:幫我|請|帮我|请)安排.{1,12}(?:天|日)(?:兩|三|四|五|六|七|八|九|十|\d+)?夜/i.test(s)||/(?:幫我排|幫我規劃|安排行程|出國|想去|旅遊|旅行|規劃|景點|行程)/.test(s)&&lengthRE.test(s)||(/(?:天|日)[一二兩三四五六七八九十\d]+夜/.test(s)&&!!A.mentioned(s).length)
  };
- Object.assign(J,{online:consent,aiAvailable:ready,planWithAI:plan,planIntent:intent,planPrefs,requestPlan,suggested,aiReview:review,offer})
+ Object.assign(J,{fixedStop:fixed,planGaps:gaps,online:consent,aiAvailable:ready,planWithAI:plan,planIntent:intent,planPrefs,relativeTrip,requestPlan,suggested,aiReview:review,offer})
 })();

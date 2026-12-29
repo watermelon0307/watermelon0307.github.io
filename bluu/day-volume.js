@@ -1,12 +1,20 @@
 'use strict';
-/* Keep one atomic localStorage write for the entire database. Only the new
-   device-only LIFE tables are paged. Older data and JSON backups retain their
-   original schema. There is no second, competing snapshot or async flushing.
-   Compression is for capacity only. It does not encrypt data. */
+/* Keep one atomic localStorage write. Format 1 remains the default. Format 2
+   adds opt-in paging for longer histories. The 1.1 reader refuses to overwrite
+   an unknown format. Exports, sync and the in-memory schema never use pages.
+   Compression is for capacity and latency. It does not encrypt data. */
 const BluuVolume=window.BluuVolume=(()=>{
  const slot='pref/spaceLifePages',pageSize=128,threshold=1000;
  const maxPage=1024*1024,maxTotal=72*1024*1024;
+ const mode='pref/spaceCompact';
+ const enabled=m=>m[mode]?.v?.v===true;
  const local=k=>k.startsWith('lifeEntry/')||k.startsWith('lifeEvent/');
+ const life=/^life(?:Entry|Event)\/[A-Za-z0-9_.-]+$/;
+ const history=/^(?:care|diary|steps|fridge|move)\/[A-Za-z0-9_.-]+$/;
+ function accepts(k,r,format){
+    return typeof k==='string'&&(life.test(k)||format===2&&history.test(k))&&
+       r&&typeof r==='object'&&(r.x||r.v&&typeof r.v==='object'&&r.v.id===k.slice(k.indexOf('/')+1))
+ }
  const encoder=new TextEncoder(),decoder=new TextDecoder('utf-8',{fatal:true});
  const valid=b=>{if(!b)throw Error('volume')};
  const previous=new WeakMap();
@@ -44,7 +52,7 @@ const BluuVolume=window.BluuVolume=(()=>{
  function fromDisk(m){
     if(!Object.hasOwn(m,slot))return m;
     const v=m[slot]?.v?.v;
-    valid(v?.format===1&&Array.isArray(v.pages)&&v.pages.length&&v.pages.length<=30000);
+    valid((v?.format===1||v?.format===2&&enabled(m))&&Array.isArray(v.pages)&&v.pages.length&&v.pages.length<=30000);
     const blocks=[];let total=0,count=0;
     for(const page of v.pages){
        valid(Number.isInteger(page?.n)&&page.n>0&&page.n<=maxPage&&(total+=page.n)<=maxTotal);
@@ -52,30 +60,39 @@ const BluuVolume=window.BluuVolume=(()=>{
        for(const item of pairs){
           valid(Array.isArray(item)&&item.length===2);
           const [k,r]=item;
-          valid(typeof k==='string'&&/^life(?:Entry|Event)\/[A-Za-z0-9_.-]+$/.test(k)&&!Object.hasOwn(m,k)&&
-             r&&typeof r==='object'&&(r.x||r.v&&typeof r.v==='object'&&r.v.id===k.split('/')[1]));
+          valid(accepts(k,r,v.format)&&!Object.hasOwn(m,k));
           m[k]=r;keys.push(k);rows.push(r);count++
        }
        blocks.push({keys,rows,page})
     }
     valid(v.count===count&&v.size===total);
     delete m[slot];
-    previous.set(m,blocks);
+    previous.set(m,{blocks,format:v.format});
     return m
  }
- function save(m,force=false){
+ // During a read-only preview the driver yields between blocks. A normal
+ // transaction drains the same generator synchronously before DB.emit.
+ function* build(m,force,format,preview,tables){
     valid(!Object.hasOwn(m,slot));
-    const last=previous.get(m);
-    if(!last&&!force){
+    const old=previous.get(m);
+    const last=old?.format===format&&old.blocks.length?old.blocks:null;
+    const raw=()=>({text:JSON.stringify({m}),format,blocks:[]});
+    if(format===1&&!last&&!force){
        let n=0;
-       for(const k in m)if(local(k)&&++n>=threshold)break;
-       if(n<threshold)return JSON.stringify({m})
+       if(tables)n=(tables.get('lifeEntry')?.keys.size||0)+(tables.get('lifeEvent')?.keys.size||0);
+       else for(const k in m){if(local(k)&&++n>=threshold)break}
+       if(n<threshold)return raw()
     }
     const keep=Object.create(null),all=[];
     for(const k of Object.keys(m)){
-       if(local(k))all.push(k);else keep[k]=m[k]
+       if(format===2?accepts(k,m[k],format):local(k))all.push(k);
+       else keep[k]=m[k]
     }
-    if(!all.length||typeof fflate==='undefined')return JSON.stringify({m});
+    if(!all.length)return raw();
+    if(typeof fflate==='undefined'){
+       if(format===2)throw Error('codec');
+       return raw()
+    }
     const blocks=[];let total=0;
     for(let i=0;i<all.length;){
        const prev=last?.[blocks.length];
@@ -87,24 +104,56 @@ const BluuVolume=window.BluuVolume=(()=>{
        do{
           keys=all.slice(i,i+len);
           rows=keys.map(k=>m[k]);
-          if(keys.some((k,j)=>!/^life(?:Entry|Event)\/[A-Za-z0-9_.-]+$/.test(k)||
-             !(rows[j]?.x||rows[j]?.v?.id===k.split('/')[1])))return JSON.stringify({m});
+          if(format===1&&keys.some((k,j)=>!accepts(k,rows[j],format)))return raw();
           bytes=encoder.encode(JSON.stringify(keys.map((k,j)=>[k,rows[j]])));
           if(bytes.length<=maxPage)break;
           len=Math.floor(len/2)
        }while(len>0);
-       if(!len)return JSON.stringify({m});
+       if(!len)return raw();
        const page={n:bytes.length,data:base64(fflate.zlibSync(bytes,{level:2,mem:5}))};
        blocks.push({keys,rows,page});
-       total+=page.n;i+=len
+       total+=page.n;i+=len;
+       if(preview){
+          valid(JSON.stringify(unpack(page))===decoder.decode(bytes));
+          yield
+       }
     }
     valid(total<=maxTotal&&blocks.length<=30000);
-    const v={format:1,size:total,count:all.length,pages:blocks.map(x=>x.page)};
+    const v={format,size:total,count:all.length,pages:blocks.map(x=>x.page)};
     keep[slot]={t:Date.now(),v:{id:'spaceLifePages',v}};
-    previous.set(m,blocks);
-    return JSON.stringify({m:keep})
+    return {text:JSON.stringify({m:keep}),format,blocks}
  }
- return {fromDisk,save,slot}
+ function save(m,force=false,tables=null){
+    const {text,format,blocks}=build(m,force,enabled(m)?2:1,false,tables).next().value;
+    if(blocks.length)previous.set(m,{format,blocks});else previous.delete(m);
+    return text
+ }
+ function preview(m,on){
+    const pref={id:mode.slice(5),v:on};
+    const copy={...m,[mode]:{v:pref,t:Date.now()}};
+    const it=build(copy,false,on?2:1,true,null);
+    const generation=DB.revision;
+    const fresh=()=>DB.revision===generation&&DB.m===m&&!DB.invalid&&!DB.stale;
+    return {fresh,next(){
+       valid(fresh());
+       const result=it.next();
+       if(!result.done)return null;
+       const {text,format,blocks}=result.value;
+       const size=s=>encoder.encode(s).byteLength;
+       return {from:size(DB.base||'{"m":{}}'),to:size(text),
+         apply(){
+           if(!fresh()||DB.outdated())return false;
+           // Only prepared blocks for the exact version being reviewed can
+           // be reused. save() still checks every key and row before reuse.
+           const old=previous.get(m);
+           if(blocks.length)previous.set(m,{blocks,format});else previous.delete(m);
+           if(DB.commit([[mode,pref]]))return true;
+           if(old)previous.set(m,old);else previous.delete(m);
+           return false
+         }}
+    }}
+ }
+ return {fromDisk,save,slot,enabled,preview,mode}
 })();
 
 /* Public files are owned by the scoped Bluu service worker. The private
@@ -206,15 +255,116 @@ const BluuVolume=window.BluuVolume=(()=>{
     </div>
     ${BluuKit.quiet('移除副本會保留個人資料')}`}`
  };
- const main=o=>h`<div class="dyDetails volPanel">
-    ${o.can?offline(o):BluuKit.quiet(location.protocol==='file:'||window.BLUU_ASSETS?'單檔素材無需另外下載':'素材管理可在餘溫使用')}
-    <section class="volLocal">
-      <h3>這台裝置</h3>
-      <small>${BluuSpace.privateView()?'已隱藏生活摘要':'生活紀錄 '+BluuDay.index().rows.length.toLocaleString('zh-TW')+' 筆'}</small>
-      <small>${DB.base?.includes('"pref/spaceLifePages":')?'大量紀錄已分段壓縮':'生活資料優先存本機'}</small>
-      ${BluuKit.quiet('壓縮不含加密，照片另存','lock')}
+ const local=()=>{
+    const enabled=BluuVolume.enabled(DB.m);
+    const size=DB.base?new TextEncoder().encode(DB.base).byteLength:0;
+    const hidden=BluuSpace.privateView();
+    return h`<section class="volLocal">
+      <div class="volSpace">
+        <div class="volInfo">
+          <div class="volFiles">${img('dy_inbox')}</div>
+          <div><small>${hidden?'隱私模式':'已儲存文字 · UTF-8'}</small>
+             <strong>${hidden?'已隱藏':showBytes(size)}</strong>
+             <span>${enabled?'精簡格式':'相容格式'} · 照片另存</span>
+          </div>
+        </div>
+      </div>
+      ${jump('volCompact','layers','精簡儲存',enabled?'已開啟 · 變更格式':'預覽儲存大小')}
       ${jump('sealedBackup','lock','建立加密備份','可包含照片與附件')}
-    </section></div>`;
+      ${jump('restore','paper','匯入備份','預覽後再合併')}
+    </section>`
+ };
+ const main=o=>h`<div class="dyDetails volPanel">
+    ${o.can?h`<div class="volArea" role="group" aria-label="管理項目">
+      <button data-a="volArea:0" aria-pressed="${!o.local}">離線素材</button>
+      <button data-a="volArea:1" aria-pressed="${o.local}">本機資料</button>
+    </div>`:BluuKit.quiet(location.protocol==='file:'||window.BLUU_ASSETS?'單檔素材無需另外下載':'素材管理可在餘溫使用')}
+    ${!o.can||o.local?local():offline(o)}
+ </div>`;
+ ACTS.volArea=id=>{
+    const o=Sheet.top(),next=id==='1';
+    if(!o?.volume||!o.can||o.local===next)return;
+    o.local=next;o.foot=!next&&o.picking?()=>actions(o):null;
+    Sheet.refresh();
+    const pane=$('#modal .body');
+    if(pane)pane.scrollTop=0
+ };
+ // Show sizes only. No record values enter the dialog, including in errors.
+ const showBytes=n=>n<1000?n+' B':n<1e6?(n/1000).toFixed(1)+' KB':(n/1e6).toFixed(2)+' MB';
+ function compactState(s){
+    const data=s.data,on=s.on,less=data&&data.from>data.to;
+    const gap=data?Math.abs(data.from-data.to):0;
+    return h`<section class="volCompact">
+       <div class="volSpace">
+         <b>本機紀錄</b>
+         <div class="volEstimate" role="status">${!data?(s.error||'正在核對紀錄…'):h`
+           <div><small>目前已儲存</small><strong>${showBytes(data.from)}</strong></div>
+           ${ic('right')}
+           <div><small>切換後約</small><strong>${showBytes(data.to)}</strong></div>`}</div>
+         ${data?h`<small>${gap?(less?'預計減少 ':'預計增加 ')+showBytes(gap):'資料大小不變'} · UTF-8</small>`:''}
+       </div>
+       <div class="volSummary">
+         <b>${on?'精簡格式':'相容格式'}</b>
+         <span>${on?'適用於大量日常紀錄':'恢復 1.1 的儲存格式'}</span>
+         <span>${on?'分段壓縮健康、活動與餐桌資料':'生活清單仍可分段保存'}</span>
+         <span>${on?'精簡格式需 1.2 以上版本':'空間不足時會保留現有格式'}</span>
+         <span>照片、附件和匯出格式不變</span>
+       </div>
+       ${BluuKit.quiet('壓縮不含加密','lock')}
+       ${data||s.error?jump('sealedBackup','lock','建立加密備份','切換前可先備份'):''}
+     </section>`
+ }
+ function compactFoot(s){
+    return h`${btn('close','取消','s')}${s.error?btn('volRecalc','重新估算'):s.data?btn('volChange',s.on?'開啟精簡':'改回相容'):''}`
+ }
+ function recalc(s){
+    cancelAnimationFrame(s.frame);
+    s.error='';s.data=null;
+    if(s.started)Sheet.refresh();
+    s.started=true;
+    let it;
+    function read(){
+       if(!alive(s))return;
+       try{
+          it||=BluuVolume.preview(DB.m,s.on);
+          const until=performance.now()+9;
+          do{
+             const data=it.next();
+             if(data){s.data=data;Sheet.refresh();return}
+          }while(performance.now()<until);
+          s.frame=requestAnimationFrame(read)
+       }catch{
+          s.error=it&&!it.fresh()?'紀錄已更新，請重算':'請先確認本機儲存狀態';
+          Sheet.refresh()
+       }
+    }
+    s.frame=requestAnimationFrame(read)
+ }
+ ACTS.volCompact=()=>{
+    if(DB.invalid||DB.outdated()||DB.unavailable)return DB.warn();
+    const s={compact:true,protected:true,on:!BluuVolume.enabled(DB.m),title:'精簡儲存',
+      body:()=>compactState(s),foot:()=>compactFoot(s),
+      onClose(){s.closed=true;cancelAnimationFrame(s.frame);s.data=null}};
+    Sheet.open(s);
+    recalc(s)
+ };
+ ACTS.volRecalc=()=>{
+    const s=Sheet.top();
+    if(!s?.compact)return;
+    if(DB.invalid||DB.outdated()||DB.unavailable)return DB.warn();
+    recalc(s)
+ };
+ ACTS.volChange=()=>{
+    const s=Sheet.top();
+    if(!s?.compact||!s.data)return;
+    const ok=s.data.apply();s.data=null;
+    if(!ok){
+       s.error=DB.stale?'請重新載入後再試':DB.full?'空間不足，已保留原格式':'紀錄已變更，請重新估算';
+       Sheet.refresh();return
+    }
+    Sheet.close();
+    toast(s.on?'已開啟精簡儲存':'已恢復相容格式')
+ };
  const actions=o=>{
     const a=marked(o),held=sum(a,'held'),left=sum(a.filter(todo),'bytes')-sum(a.filter(todo),'held');
     return h`<div class="volActions"><small role="status">已選 ${a.length} 組</small>
@@ -223,7 +373,7 @@ const BluuVolume=window.BluuVolume=(()=>{
     </div>`
  };
  ACTS.volPanel=()=>{
-    const o={volume:true,protected:true,title:'儲存管理',can:!!window.BluuShell?.offline,msg:'',items:[],
+    const o={volume:true,protected:true,local:false,title:'儲存管理',can:!!window.BluuShell?.offline,msg:'',items:[],
        filter:0,picking:false,chosen:new Set(),body:()=>main(o),onClose:()=>{o.closed=true}};
     Sheet.open(o);if(o.can)get(o)
  };

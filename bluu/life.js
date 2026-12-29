@@ -46,16 +46,17 @@ const Life={
    Brain.reduce=reduced;
    Brain.calm=reduced||isRest()||!!window.BluuModes?.prefersCalm()
  },
- change(){ this.endSlide();document.body.classList.remove('vwZen');if(this.tray&&Stage.ok)W.zmT=this.oldZoom||1;window.BluuRooms?.leave();if(UI.tab!=='kitchen'||!['fridge','shelf'].includes(UI.sub))Fz.clear(); window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
+ change(){ this.endSlide();window.BluuToys?.stopToss?.();document.body.classList.remove('vwZen');if(this.tray&&Stage.ok)W.zmT=this.oldZoom||1;window.BluuRooms?.leave();if(UI.tab!=='kitchen'||!['fridge','shelf'].includes(UI.sub))Fz.clear(); window.BluuGarden?.leave();window.BluuDrinks?.leave();window.BluuTide?.leave();window.BluuObservations?.leave();if(window.BluuCooking?.returnFrame && (UI.tab!=='kitchen'||!['food','theater','compare'].includes(UI.sub)))BluuCooking.returnFrame=null; window.BluuTouch?.clear();window.BluuShowcase?.leave();Album.leave();if(typeof Night!=='undefined')Night.leave(); this.tray=false; this.moving=true; },
  layout(stable=false){
    const b=document.body;
    if(b.dataset.sub!==UI.sub)b.dataset.sub=UI.sub;
    BluuSpace.apply();
    b.classList.toggle('compact',BluuSpace.get('mini')||BluuApps.hidden(2));
    b.classList.toggle('roomStill',UI.tab==='home'&&(DB.pref('stillWorld',false)||BluuBudget.poster()));
-   if(UI.tab==='home'){
-     const t=window.BluuRhythm?.lighting()||DB.pref('tod','auto'),d=new Date().getHours();
-     b.classList.toggle('roomDark',BluuSpace.mode()==='night'||t==='night'||t==='auto'&&(d<6||d>=19))
+   if(UI.tab==='home'||UI.tab==='house'){
+     const t=window.BluuRhythm?.lighting()||DB.pref('tod','auto'),now=new Date();
+     const d=now.getHours()+now.getMinutes()/60;
+     b.classList.toggle('roomDark',UI.tab==='home'&&BluuSpace.mode()==='night'||t==='night'||t==='auto'&&(d<6||d>=18.8))
    }
    b.classList.toggle('noScene',UI.tab==='ask'&&!!Ask.compact||!['home','house','ask','sleep'].includes(UI.tab)&&!Album.wantsStage()&&!window.BluuShowcase?.page());
    if(this.moving){
@@ -65,8 +66,11 @@ const Life={
      // transition for a retained tree or carry it into the next route.
      if(!stable&&UI.tab!=='home'&&UI.tab!=='house'&&!b.classList.contains('low')&&
         !this.reduced()&&!document.hidden&&!window.BluuShell?.covered&&page.animate){
-       const slide=this.slide=page.animate([{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
-          {duration:210,easing:'ease-out'});
+       // Transforming the desktop makes it the containing block for its
+       // fixed paper and photos. They would jump to viewport size at 210 ms.
+       const frames=UI.tab==='apps'&&!UI.sub?[{opacity:.45},{opacity:1}]:
+         [{opacity:.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}];
+       const slide=this.slide=page.animate(frames,{duration:210,easing:'ease-out'});
        if(slide)slide.onfinish=slide.oncancel=()=>{if(this.slide===slide)this.slide=null}
      }
    }
@@ -77,8 +81,12 @@ const Life={
    if(!stable)window.BluuKit?.fitSections();
    if(window.BluuJournal)BluuJournal.align();
    window.BluuApps?.mount();window.BluuDesk?.mount();if(!stable)window.BluuDay?.mount();
-   if(UI.tab==='home'){this.drag();this.split()}
-   if(UI.tab==='kitchen'&&UI.sub==='recipes')BluuCatalog.revealChips();
+   if(UI.tab==='home'){
+     const band=$('.dyRhythm')?.dataset.band||'';
+     if(b.dataset.moment!==band)b.dataset.moment=band;
+     this.drag();this.split()
+   }
+   if(!stable&&UI.tab==='kitchen'&&(UI.sub==='recipes'||UI.sub==='market'))BluuCatalog.revealChips();
    if(UI.tab==='kitchen'&&UI.sub==='fridge')Fz.align();
    if(UI.tab==='sleep')Night.display();
    if(window.BluuCooking?.timer?.items.length)BluuCooking.timer.arm();
@@ -99,7 +107,7 @@ const Life={
    const logo=$('#stage .brand b'),name=home?'布嚕的生活小屋':'bluu.';
    if(logo&&logo.textContent!==name)logo.textContent=name;
    const scene=$('#sceneUI');
-   if(!home||!scene.firstElementChild?.classList.contains('roomMini')||scene.childElementCount!==2)
+   if(!home||!scene.firstElementChild?.classList.contains('roomMini')||scene.childElementCount!==(window.BluuApps?.allowed('mem')&&!BluuSpace.privateView()?3:2))
      BluuView.controls(scene,val(home?BluuSpace.scene():house?houseControls():UI.tab==='sleep'?NightWorld.controls():''));
    const hud=$('#hud');
    // On a home summary refresh keep the focused sound button in place.
@@ -118,7 +126,7 @@ const Life={
    if(UI.tab==='home'&&window.BluuModes?.current()?.zone&&BluuModes.returnZone()!==W.zone){Brain.goZone(BluuModes.returnZone(),{p:3});return}
    if(!this.reduced())Brain.start(3,'小爪揮揮',function*(){yield* A.to('sit',1.3);yield* A.run('sig_wave');W.shot(SHOT.life)}());
  },
- fallback(){this.noGL=true;document.body.classList.add('flat');if(UI.tab==='house'&&UI.sub==='touch')UI.render();else this.scene()},
+ fallback(){this.noGL=true;window.BluuToys?.stopToss?.();document.body.classList.add('flat');if(UI.tab==='house')Stage.label();if(UI.tab==='house'&&UI.sub==='touch')UI.render();else this.scene()},
  hit(x){
    if(UI.tab==='sleep'){if(x.type==='bluu')Night.touch();return true}
    if(x.type!=='furn')return false;
@@ -268,7 +276,7 @@ ACTS.toolset=t=>{ACTS.chl(t);Sheet.refresh()};
 ACTS.recipePantry=()=>Sheet.open({title:'食材圖鑑',body:()=>h`<input type="search" class="in" data-i="findFood" placeholder="搜尋食材" aria-label="搜尋食材"><div id="foods" class="kTiles">${foodIndex('')}</div>`});
 function foodIndex(q){return [...new Set(RCP.flatMap(r=>r.ing.map(i=>i.n)))].filter(n=>n.includes(q)&&!n.includes('酒')).sort((a,b)=>a.localeCompare(b,'zh-TW')).map(n=>h`<button data-a="foodLookup:${n}">${img('f_'+fkey(n))}${n}</button>`)}
 ACTS.findFood=q=>$('#foods').innerHTML=val(foodIndex(q));
-ACTS.foodLookup=n=>{let list=RCP.filter(r=>r.ing.some(i=>i.n===n)&&!avoid(r).length);Sheet.open({title:n,body:()=>h`<p>${foodOf(n).c} · ${inFridge(n).length?'冰箱有同類食材':'庫存未登記'}</p><div class="grid2">${list.map(recCard)}</div>`})};
+ACTS.foodLookup=n=>{let list=RCP.filter(r=>r.ing.some(i=>i.n===n)&&!avoid(r).length);Sheet.open({title:n,body:()=>h`<p>${foodOf(n).c} · ${fridgeIndex().available.has(ingredientKey(n))?'冰箱有同類食材':'庫存未登記'}</p><div class="grid2">${list.map(recCard)}</div>`})};
 
 function poseList(txt=''){
   const q=txt.trim().toLowerCase(),fav=DB.pref('favoritePose',[]);
@@ -365,7 +373,7 @@ ACTS.tray=()=>{
  }
  Life.scene()
 };
-ACTS.housePanel=i=>Sheet.open({title:['混合表情','動作圖鑑','換裝','小屋設定','模型設定'][i],body:()=>h`${+i===2?jump('go:collection:closet','shirt','3D 衣帽間','服裝、配色和自由搭配'):+i===1?jump('books:move','album','動作收藏冊','自由旋轉、慢速及連續演出'):''}${toyPanel(i)}${+i===3?h`${Stage.ok?jump('vwReframe','expand','重置視角','回到布嚕正面'):''}${jump('housePanel:4','bone','模型與聲音')}`:''}${+i===1?jump('hcall','voice','叫布嚕過來'):''}`});
+ACTS.housePanel=i=>Sheet.open({title:['混合表情','動作圖鑑','換裝','小屋設定','模型設定'][i],body:()=>h`${+i===2?jump('go:collection:closet','shirt','3D 衣帽間','服裝、配色和自由搭配'):+i===1?h`${BluuApps.allowed('game')?jump('playbox','paw','布嚕玩具箱','接球、翻牌、拼圖和猜題'):''}${jump('books:move','album','動作收藏冊','自由旋轉、慢速及連續演出')}`:''}${toyPanel(i)}${+i===3?h`${Stage.ok?jump('vwReframe','expand','重置視角','回到布嚕正面'):''}${jump('housePanel:4','bone','模型與聲音')}`:''}${+i===1?jump('hcall','voice','叫布嚕過來'):''}`});
 for(const k of ['he','hclr','hc','hb','hmus','hlow','ht','hy','hw','hp','hcall','hphoto','callb','hs','hz','hsoft']){
  const old=ACTS[k];ACTS[k]=(...p)=>{
    if(!Stage.ok&&k==='hz')return ACTS.roomTools();

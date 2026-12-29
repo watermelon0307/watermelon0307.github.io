@@ -52,12 +52,9 @@ const BluuKitchen=window.BluuKitchen=(()=>{
     }
     return {items,unknown,ready}
  }
- function missing(start,single){
-    const w=week(start),day=today(),key=stamp(w,day);
-    if(!single&&cached?.key===key)return cached;
-    const {items,unknown,ready}=single
-      ?{items:scaled(single,serves(single)),unknown:[],ready:[single]}
-      :names(w,day);
+ // 合併同一名稱及單位，分開「家中已有」和「還在待買」。
+ // Shopping drafts subtract pending purchases. Recipe portions never do.
+ function checkStock(items,pending=false){
     const need=new Map(),wanted=new Set(),stock=new Map(),seen=new Set(),unquantified=new Set();
     for(const x of items){
        const foodId=food(x.n),[measure,scale]=unit(x.u),id=code(foodId,measure);
@@ -66,8 +63,6 @@ const BluuKitchen=window.BluuKitchen=(()=>{
        need.set(id,a);
        wanted.add(foodId)
     }
-    // No plan needs no stock scan. Reuse the fridge's exact identity
-    // buckets. Keep rows without units so they still require confirmation.
     const count=(x,foodId)=>{
        seen.add(foodId);
        if(!known(x)){unquantified.add(foodId);return}
@@ -75,29 +70,55 @@ const BluuKitchen=window.BluuKitchen=(()=>{
        stock.set(id,(stock.get(id)||0)+x.q*scale)
     };
     if(wanted.size){
-       const {all}=fridgeIndex();
-       for(const foodId of wanted)for(const x of all.get(foodId)||[]){
-          if(DB.isDemo('fridge',x.id)||+x.q<=0||x.exp&&x.exp<day)continue;
-          count(x,foodId)
+       const index=fridgeIndex(),day=today();
+       for(const foodId of wanted){
+          const rows=pending?index.all:index.available;
+          for(const x of rows.get(foodId)||[]){
+             if(pending&&(DB.isDemo('fridge',x.id)||+x.q<=0||x.exp&&x.exp<day))continue;
+             count(x,foodId)
+          }
        }
-       for(const x of DB.all('shop')){
+       if(pending)for(const x of DB.all('shop')){
           if(x.done||DB.isDemo('shop',x.id))continue;
           const foodId=food(x.n);
           if(wanted.has(foodId))count(x,foodId)
        }
     }
-    const list=[],sea=[],checkUnits=[];
+    const list=[],sea=[],checkUnits=[],balance=new Map();
     for(const [id,x] of need){
-       const n=x.foodId;
-       if(seen.has(n)&&(!stock.has(id)||unquantified.has(n)||!known(x)||x.notes)){
+       const n=x.foodId,has=seen.has(n);
+       const uncertain=has&&(!stock.has(id)||unquantified.has(n)||!known(x)||x.notes);
+       const diff=precise(x.q-(stock.get(id)||0));
+       const q=Math.max(0,Math.ceil(precise(diff/x.scale)*1000)/1000);
+       const enough=diff<=0&&x.q>0;
+       const r={n:x.n,u:x.u,q};
+       if(!pending)balance.set(id,{...r,key:n,has,uncertain,ok:enough&&!uncertain});
+       if(uncertain){
          if(!checkUnits.includes(x.n))checkUnits.push(x.n);
          continue
        }
-       const q=precise(x.q-(stock.get(id)||0));
-       if(q<=0&&x.q>0)continue;
-       const r={n:x.n,u:x.u,q:Math.max(0,Math.ceil(precise(q/x.scale)*1000)/1000)};
-       (foodOf(x.n).c==='調味'?sea:list).push(r)
+       if(!enough)(foodOf(x.n).c==='調味'?sea:list).push(r)
     }
+    return {list,sea,checkUnits,balance}
+ }
+ const forRecipe=(r,count=serves(r))=>checkStock(scaled(r,count)).balance;
+ function portions(r,count){
+    const balance=forRecipe(r,count);
+    return x=>{
+       const id=recipeKey(x),a=balance.get(code(id,unit(x.u)[0]));
+       if(!a)return fridgeIndex().available.has(id)?h` <span class="tag ok">有庫存</span>`:'';
+       if(!a.has)return '';
+       const text=a.ok?'份量已足':a.uncertain||!a.q?'核對單位':'差 '+nq(a.q,a.u);
+       return h` <span class="tag ${a.ok?'ok':'w'}">${text}</span>`
+    }
+ }
+ function missing(start,single){
+    const w=week(start),day=today(),key=stamp(w,day);
+    if(!single&&cached?.key===key)return cached;
+    const {items,unknown,ready}=single
+      ?{items:scaled(single,serves(single)),unknown:[],ready:[single]}
+      :names(w,day);
+    const {list,sea,checkUnits}=checkStock(items,true);
     const result={key,w,list,sea,checkUnits,unknown,ready};
     if(!single)cached=result;
     return result
@@ -211,7 +232,7 @@ const BluuKitchen=window.BluuKitchen=(()=>{
     const p=source('plan',d),meta=r?{recipe:r.id,name:n,count:portions||serves(r)}:null;
     if(p?.[k]===n&&(!r||named(p,k)?.count===meta.count&&named(p,k).r.id===r.id)){Sheet.close();if(r)offer(monday(d),r);return}
     const apply=()=>{
-       if(p!==source('plan',d)||DB.outdated())return toast('餐單已改變，請重新核對');
+       if(p!==source('plan',d)||DB.outdated()||r&&getRecipe(r.id)!==r)return toast('餐單已改變，請重新核對');
        if(r&&avoid(r).length)return toast('請重新確認飲食需求');
        const next={...p,id:d,[k]:n};
        if(meta)next['portion_'+k]=meta;else delete next['portion_'+k];
@@ -256,8 +277,6 @@ const BluuKitchen=window.BluuKitchen=(()=>{
    if(pick&&(!pick.dates.includes(d)||pick.day!==d||pick.id!==id||pick.start!==today()||pick.changed!==DB.version('plan')||pick.recipe!==DB.version('mine')))return toast('內容已變更，請重開餐單');
    saveMeal(d,k,r.n,r,pick?.count)
  };
- ACTS.pssave=(v,d,s)=>saveMeal(d,s,v.t.trim().replace(/[,，]/g,'、'));
- ACTS.psclr=(d,s)=>saveMeal(d,s,'');
  function swap(d1,s1,d2,s2){
    if(!T.date(d1)||!T.date(d2)||![s1,s2].every(s=>SLOT.some(a=>a[0]===s))||d1===d2&&s1===s2)return false;
    const a=source('plan',d1),b=source('plan',d2);
@@ -267,7 +286,7 @@ const BluuKitchen=window.BluuKitchen=(()=>{
       if(named(from,k))dest['portion_'+to]=from['portion_'+k];else delete dest['portion_'+to]
    }
    const changes=[['plan/'+d1,left]];if(d1!==d2)changes.push(['plan/'+d2,right]);
-   if(!DB.commit(changes,{title:'對調餐點'})){toast('未能儲存餐單');return false}
+   if(!DB.commit(changes,{title:'對調餐點',toast:'已對調餐點'})){toast('未能儲存餐單');return false}
    return true
  }
  function notice(w){
@@ -371,15 +390,238 @@ const BluuKitchen=window.BluuKitchen=(()=>{
         }
     })
  }
+ // A fridge pick lives only in its sheet. A recipe can be inspected or added
+ // to a plan without consuming anything or silently updating a shopping list.
+ function picks(){
+   const {available:stock,nearKeys}=fridgeIndex(),fav=new Set(DB.pref('favr',[]));
+   const dishes=[],popular=new Map();
+   for(const r of allRecipes()){
+     if(!Array.isArray(r.ing)||!r.ing.length||avoid(r).length||DB.isDemo('mine',r.id))continue;
+     const count=serves(r),uses=[...forRecipe(r,count).values()];
+     if(!uses.length)continue;
+     const found=new Set(),keys=new Set(),near=new Set(),gaps=[];
+     let hit=0;
+     for(const a of uses){
+        if(!keys.has(a.key)){
+          const i=popular.get(a.key)||{name:a.n,id:a.key,total:0,extra:Number(foodOf(a.n).c==='調味'),soon:nearKeys.has(a.key),have:stock.has(a.key)};
+          i.total++;popular.set(a.key,i)
+        }
+        keys.add(a.key);
+        if(a.has)found.add(a.key);
+        if(a.has&&nearKeys.has(a.key))near.add(a.key);
+        if(a.ok)hit++;else gaps.push(a)
+     }
+     dishes.push({r,count,hit,keys,found,near,gaps,ratio:hit/uses.length,fav:+fav.has(r.id)})
+   }
+   const sort=(a,b)=>b.have-a.have||b.soon-a.soon||a.extra-b.extra||b.total-a.total;
+   const ingredients=Array.from(popular.values()).sort(sort);
+   return {dishes,ingredients,have:ingredients.filter(x=>x.have).length}
+ }
+ function matchRows(p,q){
+    const list=p.dishes.filter(x=>!q.filled||!x.gaps.length)
+      .filter(x=>!q.limit||x.r.min>0&&x.r.min<=q.limit)
+      .filter(x=>!q.only||x.found.size>0)
+      .filter(x=>Array.from(q.ids).every(id=>x.keys.has(id)));
+    return list.sort((a,b)=>
+      Number(!b.gaps.length)-Number(!a.gaps.length)||
+      Number(!!b.found.size)-Number(!!a.found.size)||
+      b.near.size-a.near.size||b.ratio-a.ratio||b.found.size-a.found.size||
+      b.fav-a.fav||a.gaps.length-b.gaps.length||(a.r.min||1e5)-(b.r.min||1e5))
+ }
+ // Local ingredient and time matching for the same list in the assistant.
+ // Prefer a complete term ("小番茄") over a shorter overlap ("番茄").
+ function suggest(s){
+    const p=picks(),text=name(s),range=text.match(/(\d{1,3})分鐘?/);
+    const limit=range?Number(range[1]):0;
+    const terms=[];
+    const add=(n,id)=>{
+       const word=name(n);
+       if(word.length<2)return;
+       for(let start=text.indexOf(word);start>=0;start=text.indexOf(word,start+1)){
+          if(/[a-z]/.test(word)&&(/[a-z]/.test(text[start-1]||'')||/[a-z]/.test(text[start+word.length]||'')))continue;
+          terms.push({start,end:start+word.length,word,id,n})
+       }
+    };
+    for(const i of p.ingredients)add(i.name,i.id);
+    for(const d of Pantry.rows)for(const n of [d.n,d.ja,d.en,d.ko,...d.alias])add(n,'id:'+d.id);
+    const taken=[],ids=new Set();
+    for(const t of terms.sort((a,b)=>b.word.length-a.word.length||a.start-b.start)){
+       if(taken.some(x=>t.start<x.end&&x.start<t.end))continue;
+       ids.add(t.id);taken.push(t)
+    }
+    const only=/只用冰箱|用庫存|只用手邊/.test(s),filled=only||/材料齊|主料足|不用採買|不必買/.test(s);
+    const rows=matchRows(p,{ids,limit,only,filled});
+    const filters=[...ids].map(id=>p.ingredients.find(x=>x.id===id)?.name||Pantry.get(id.slice(3))?.n).filter(Boolean);
+    if(limit)filters.push(limit+' 分內');
+    if(filled)filters.push('主料足');
+    return {rows,filters}
+ }
+ const recipeFit=x=>{
+    const {r,count,keys,found,near,gaps}=x;
+    const first=Array.from(near.size?near:found);
+    const match=first.length?r.ing.find(i=>recipeKey(i)===first[0])?.n:'';
+    const ok=!gaps.length,check=gaps.some(a=>a.uncertain);
+    const detail=gaps.map(a=>[a.n,a.uncertain?'核對單位':a.q?nq(a.q,a.u):''].filter(Boolean).join(' '));
+    return h`<article class="brDish" data-rid="${r.id}">
+      <button class="brDishMain" data-a="recipe:${r.id}">
+        <span class="brDishPic">${rImg(r)}</span>
+        <span><b>${r.n}</b><small>${r.min>0?r.min+' 分 · ':''}${count} 人份 · 有 ${found.size} / ${keys.size} 樣</small>
+        <span class="brBadges">${ok?h`<em>主料份量已足</em>`:''}${near.size?h`<em class="brSoon">將到期 · ${match}</em>`:!ok&&match?h`<em>可用${match}</em>`:''}</span></span>
+      </button>
+      ${!ok?h`<details><summary>${check?'待核對':'還差'} ${gaps.length} 項 · ${detail[0]}${detail.length>1?' 等':''}</summary>
+        <ul>${detail.map(t=>h`<li>${t}</li>`)}</ul></details>`:''}
+      <div class="brPickActions">
+       ${!ok&&A.allowed('shop')?btn('r2s:'+r.id,'核對採買','sm s','pantryBag'):btn('recipe:'+r.id,'看食譜','sm s','book')}
+       ${A.allowed('table')?btn('r2p:'+r.id,'加入餐單','sm s','cal'):''}
+      </div></article>`
+ };
+ function renderPicks(ctx){
+    const {q}=ctx,p=picks();
+    ctx.data=p;
+    for(const id of q.ids)if(!p.ingredients.some(i=>i.id===id))q.ids.delete(id);
+    if(!p.have)q.only=q.filled=false;
+    const list=matchRows(p,q),total=list.length;
+    const per=6,max=Math.max(0,Math.ceil(total/per)-1);
+    q.page=Math.max(0,Math.min(q.page,max));
+    const visible=p.ingredients.filter(i=>!p.have||i.have).slice(0,8);
+    for(const i of p.ingredients)if(q.ids.has(i.id)&&!visible.includes(i))visible.push(i);
+    // After applying from the full shelf, bring those choices into view.
+    // Keep their positions stable during subsequent single taps.
+    if(ctx.front)visible.sort((a,b)=>+ctx.front.has(b.id)-+ctx.front.has(a.id));
+    const key=x=>{
+       if(!ctx.index.has(x.id)){ctx.index.set(x.id,ctx.keys.length);ctx.keys.push(x.id)}
+       return ctx.index.get(x.id)
+    };
+    const clear=q.ids.size||q.limit||q.only||q.filled;
+    return h`<section class="brIngredients">
+      <header><b>${p.have?'想用哪些食材？':'想吃什麼？'}</b>${p.ingredients.length>visible.length?h`<button class="more" data-a="brShelf">挑食材${ic('right')}</button>`:''}</header>
+      ${visible.length?h`<div class="brPickStrip" role="group" aria-label="食材配對">
+      ${visible.map(x=>h`<button data-a="brFood:${key(x)}" aria-pressed="${q.ids.has(x.id)}">${img('f_'+fkey(x.name))}<span>${x.name}</span>${x.soon?h`<i>將到期</i>`:x.have?'':h`<small>未備</small>`}</button>`)}
+      </div>`:''}
+      <div class="chips x" aria-label="篩選" role="group">
+       ${p.have?chip('brDishFilter:only','用庫存',q.only):''}${p.have?chip('brDishFilter:filled','主料足',q.filled):''}
+       ${[15,30].map(t=>chip('brDishFilter:'+t,t+' 分內',q.limit===t))}
+      </div>
+      <div class="brPickSummary"><b role="status">找到 ${total} 道</b>
+       ${clear?h`<button data-a="brDishFilter:reset">清除篩選</button>`:h`<button data-a="usefridge">全部食譜 ${ic('right')}</button>`}
+      </div>
+      <p class="brStockNote">不含常備調味，請核對效期及過敏原</p>
+      <div class="brMatch">${list.slice(q.page*per,q.page*per+per).map(recipeFit)}</div>
+      ${total?'':empty('pot','沒有相符的料理','換個食材或放寬條件')}
+      ${max?h`<div class="brPickPages">
+        <button data-a="brCookPage:-1" ${q.page?'':'disabled'}>${ic('left')}上一頁</button>
+        <span>${q.page+1} / ${max+1}</span>
+        <button data-a="brCookPage:1" ${q.page===max?'disabled':''}>下一頁${ic('right')}</button>
+      </div>`:''}
+      <div class="brExtras">
+        ${A.allowed('pantry')?jump('go:kitchen:fridge','stack','查看庫存'):''}
+        ${A.allowed('chef')?jump('go:kitchen:chef','spark','AI 小廚師'):''}
+        ${jump('diet','tune','過敏原設定')}
+      </div>
+     </section>`
+ }
+ const refreshDish=(c,top=true)=>{
+   Sheet.top()?.capture?.();
+   if(top)$('#modal .body').scrollTop=0;
+   Sheet.refresh()
+ };
+ ACTS.brDishFilter=k=>{
+   const c=Sheet.top()?.dishPick;if(!c)return;
+   const s=c.q;
+   if(k==='only'){s.only=!s.only;s.filled=false}
+   if(k==='filled'){s.filled=!s.filled;s.only=false}
+   if(k==='15'||k==='30')s.limit=s.limit===+k?0:+k;
+   if(k==='reset'){c.front=null;c.first=true;s.ids.clear();s.only=s.filled=false;s.limit=0}
+   s.page=0;refreshDish(c)
+ };
+ ACTS.brCookPage=n=>{
+   const c=Sheet.top()?.dishPick;if(!c||!['-1','1'].includes(n))return;
+   c.q.page+=+n;refreshDish(c);
+   $('#modal .brDishMain')?.focus({preventScroll:true})
+ };
+ ACTS.brFood=i=>{
+   const c=Sheet.top()?.dishPick;if(!c)return;
+   const id=c.keys[+i];if(!id||!c.data?.ingredients.some(v=>v.id===id))return;
+   if(c.q.ids.has(id))c.q.ids.delete(id);else c.q.ids.add(id);
+   c.q.page=0;refreshDish(c)
+ };
+ ACTS.brShelf=()=>{
+   const c=Sheet.top()?.dishPick;if(!c)return;
+   const selected=new Set(c.q.ids);
+   const items=c.data.ingredients,lookup=new Map(items.map((row,i)=>[row.id,i]));
+   const aliases=items.map(x=>{
+     const d=x.id.startsWith('id:')?Pantry.get(x.id.slice(3)):null;
+     return (d?[x.name,d.n,d.en,d.ja,d.ko,...d.alias]:[x.name]).filter(Boolean).map(name)
+   });
+   let term='';
+   const filtered=()=>h`<div class="brFindRows">${items.map((x,i)=>h`<label>
+      <input type="checkbox" value="${i}" ${selected.has(x.id)?'checked':''}>
+      ${img('f_'+fkey(x.name))}<span>${x.name}</span><small>${x.soon?'將到期':x.have?'有庫存':'未備'}</small></label>`)}
+    </div>`;
+   Sheet.open({title:'挑食材',protected:true,
+     body:()=>h`<div class="brPickField"><label class="apFind">${ic('search')}<input id="brFindFood" autocomplete="off" type="search" aria-label="查找食材" value="${term}" placeholder="食材名稱或別名"></label>
+       <div class="brPickTags" aria-label="已選食材" role="group"></div>
+       <p role="status" class="brCookHint"></p></div>${filtered()}<div class="brPickPairs"></div>`,
+     after:m=>{
+       const search=$('.apFind input',m),labels=$$('.brFindRows label',m);
+       const tags=$('.brPickTags',m),pairs=$('.brPickPairs',m);
+       const update=()=>{
+         tags.innerHTML=val([...selected].map(k=>{
+           const i=lookup.get(k),n=items[i].name;
+           return h`<button type="button" data-remove="${i}" title="移除${n}" aria-label="移除${n}"><span>${n}</span>${ic('x')}</button>`
+         }));
+         const submit=$('[data-a=brDishApply]',m);
+         if(submit)submit.textContent='套用選擇'+(selected.size?' · '+selected.size:'')
+       };
+       const refresh=()=>{
+         let n=0,id=food(term),word=name(term);
+         labels.forEach((label,i)=>{
+            const x=items[i];
+            label.hidden=!!term&&id!==x.id&&!aliases[i].some(alias=>alias.includes(word));
+            if(!label.hidden)n++
+         });
+         $('.brCookHint',m).textContent=n?'符合 '+n+' 樣':'沒有符合的食材';
+         if(!term||n>2||!selected.size){pairs.innerHTML='';return}
+         const list=matchRows(c.data,{...c.q,ids:selected}).slice(0,3);
+         pairs.innerHTML=val(h`<b>${list.length?'選好後可以做':'試試少選一樣食材'}</b>
+           ${list.map(({r})=>h`<div>${rImg(r)}<span>${r.n}</span><small>${r.min>0?r.min+' 分':''}</small></div>`)}`)
+       };
+       tags.onclick=e=>{
+         const child=e.target.closest('[data-remove]');if(!child)return;
+         const i=+child.dataset.remove,index=Array.from(tags.children).indexOf(child);
+         selected.delete(items[i].id);$('input',labels[i]).checked=false;
+         update();refresh();
+         (tags.children[index]||tags.lastElementChild||search).focus({preventScroll:true})
+       };
+       search.oninput=()=>{term=search.value.trim();$('.body',m).scrollTop=0;refresh()};
+       $('.brFindRows',m).onchange=e=>{
+          const x=items[Number(e.target.value)];if(!x)return;
+          if(e.target.checked)selected.add(x.id);else selected.delete(x.id);
+          update();refresh();tags.scrollLeft=tags.scrollWidth
+       };
+       update();refresh()
+     },
+     applyPick:()=>{
+       c.q.ids=selected;c.front=new Set(selected);c.q.page=0;c.first=true;
+       const parent=Sheet.st[Sheet.st.length-2];if(parent?.dishPick===c)parent.sc=0;
+       Sheet.close()},
+     foot:()=>h`${btn('brDishApply','套用選擇')}`
+   })
+ };
+ ACTS.brDishApply=()=>Sheet.top()?.applyPick?.();
  ACTS.kPreview=()=>{
-    const list=recoRecipe({fridge:true,calm:true,n:8}).filter(x=>!avoid(x).length);
-    Sheet.open({title:'用冰箱找食譜',protected:true,body:()=>h`
-       ${quiet(fridgeIndex().fresh.length?'依現有食材與偏好排序':'也可以先挑一道喜歡的料理')}
-       ${B.row(btn('go:kitchen:fridge','查看庫存','s sm','stack'),btn('go:kitchen:chef','AI 小廚師','sm','spark'))}
-       ${list.length?list.map(r=>h`<div class="kStatus">${rImg(r)}
-         <button data-a="recipe:${r.id}"><b>${r.n}</b><small>現有 ${haveN(r)} / ${needs(r).length} 樣 · ${r.min} 分</small></button>
-         ${icoBtn('r2p:'+r.id,'cal','加入餐單')}</div>`):empty('pot','沒有符合的食譜','可核對料理條件')}
-       ${quiet('過敏原與保存狀況請再核對')}`,foot:()=>btn('kMissing','確認餐單與採買','wide','pantryBag')})
+   const ctx={q:{limit:0,filled:false,only:false,page:0,ids:new Set()},keys:[],index:new Map()};
+   Sheet.open({title:'用冰箱找食譜',protected:true,dishPick:ctx,
+    body:()=>renderPicks(ctx),
+    capture:()=>{
+       ctx.x=$('#modal .brPickStrip')?.scrollLeft||0;
+       ctx.cx=$('#modal .brIngredients .chips')?.scrollLeft||0
+    },
+    after:m=>{
+       const bar=$('.brPickStrip',m),rail=$('.brIngredients .chips',m);
+       if(bar)bar.scrollLeft=ctx.first?0:ctx.x||0;if(rail)rail.scrollLeft=ctx.cx||0;
+       ctx.first=false
+    },foot:()=>A.allowed('shop')?btn('kMissing','確認餐單與採買','wide','pantryBag'):btn('close','完成')})
  };
  const brew=(id,title,im,ingredients,steps,note)=>{
    R(id,title,'飲品',5,1,'d_pudding','飲品 點心','不用開火',ingredients,steps,'現做現喝，乳品請保持冷藏',note,1);
@@ -417,5 +659,5 @@ const BluuKitchen=window.BluuKitchen=(()=>{
     <button class="ctPromo jump" data-a="ctDish:${/^\d{3}$/.test(BluuCooking.selected)?BluuCooking.selected:'003'}"><i>${ic('play')}</i><span>料理劇場</span>${ic('right')}</button>
     ${jump('go:kitchen:counter','pot','自由料理')}
     ${jump('kWorkshop:drink','drop','飲品工坊')}${jump('kWorkshop:bake','star','烘焙工坊')}</div>`;
- return {missing,usage,review,finish,offer,notice,chef,workshops,swap}
+ return {missing,saveMeal,named,portions,forRecipe,suggest,usage,review,finish,offer,notice,chef,workshops,swap}
 })();

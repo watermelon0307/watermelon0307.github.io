@@ -149,6 +149,7 @@ const BluuApps=window.BluuApps=(()=>{
  // Search by everyday words as well as the current interface label.
  // Extra terms are private to the local index and never replace user text.
  const words={
+   game:'小遊戲 玩耍 益智 翻翻好朋友 記憶配對 拼拼小屋 拼图 游戏 玩具箱 認識蔬果 日文 英文 韓文 猜一猜 game match pairs puzzle',
    h_med:'藥房 吃藥 藥盒 服藥 用藥提醒 用藥紀錄 藥物',
    h_water:'喝水 水杯 飲水紀錄 飲品',h_mood:'心情花園 情緒日記 心情日記 心情打卡',
    h_period:'經期 生理週期 月經 月汐日曆',h_vital:'量體溫 血壓 心跳 測量',
@@ -259,11 +260,12 @@ const BluuApps=window.BluuApps=(()=>{
  // The picker edits a draft. A replacement never displaces a pinned
  // tool until the user chooses a slot and applies the new arrangement.
  const candidate=(key,id)=>key==='nav'?Object.hasOwn(routes,id)&&!hidden(belongs(id)):launchable(id);
- function customize(key,pin){
+ function customize(key,pin,peek=false){
    const nav=key==='nav',picks=[...(nav?bar():shortcuts())],n=nav?5:8;
-   const o={title:nav?'五項導覽':'快捷應用',key,picks,n,picker:true,
+   peek=!!(peek&&!nav&&pin&&picks.includes(pin)&&candidate(key,pin));
+   const o={title:peek?'快捷操作':nav?'五項導覽':'快捷應用',key,picks,n,picker:true,peek,launchFrom:peek?pin:null,
      nav,q:'',group:-1,limit:12,index:-1,replace:'',
-     body:()=>h`<div class="vwPick">
+     body:()=>o.peek?peekTools(o):h`<div class="vwPick">
        ${nav?h`<div class="vwPresets">${Object.entries({life:'生活',health:'健康',classic:'運動與廚房'}).map(([k,v])=>btn('apPreset:'+k,v,'sm s'))}</div>`:''}
        <div class="vwTray">${tray(o)}</div>
        ${nav?'':h`<label class="vwFind">${ic('search')}<input id="vwPickSearch" type="search" autocomplete="off" enterkeyhint="search" maxlength="64" placeholder="搜尋工具或用途" aria-label="搜尋工具或用途" value="${o.q}"/>
@@ -273,8 +275,8 @@ const BluuApps=window.BluuApps=(()=>{
          </div>`}
        <div class="vwPickList">${choices(o)}</div>
      </div>`,
-     after:m=>wirePicker(o,m),
-     foot:()=>h`${nav?btn('close','取消','s'):btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
+     after:m=>!o.peek&&wirePicker(o,m),
+     foot:()=>o.peek?btn('brArrange','編輯首頁應用','wide s','edit'):h`${nav?btn('close','取消','s'):btn('apPreset:reset','重設','s')}${btn('apSave','套用','wide','check')}`};
    if(!nav&&pin&&candidate(key,pin)){
      if(picks.includes(pin))o.index=picks.indexOf(pin);
      else if(picks.length<n){picks.push(pin);o.index=picks.length-1}
@@ -282,6 +284,18 @@ const BluuApps=window.BluuApps=(()=>{
    }
    Sheet.open(o)
  }
+ const peekTools=o=>{
+   const i=o.index;
+   return h`<section class="brPopup">
+      ${BluuBreeze.shortcuts(o.launchFrom,true)}
+      <div class="brArrange">
+        <button data-a="apShift:${i}:-1"${K.attr('disabled',i===0)}>${ic('left')}前移</button>
+        <span>${i+1} / ${o.picks.length}</span>
+        <button data-a="apShift:${i}:1"${K.attr('disabled',i===o.picks.length-1)}>後移${ic('right')}</button>
+        <button data-a="apShift:${i}:x"${K.attr('disabled',o.picks.length===1)}>${ic('minus')}移除</button>
+      </div>
+   </section>`
+ };
  const nameOf=(o,k)=>o.nav?routes[k][0]:data.get(k)?.n||'';
  const imageOf=(o,k)=>o.nav?BluuView.tabIcon(k,routes[k][1]):art(data.get(k));
  const tray=o=>{
@@ -319,6 +333,12 @@ const BluuApps=window.BluuApps=(()=>{
  };
  function redraw(o,focus=''){
    if(o!==picker())return;
+   if(o.peek){
+     Object.assign(o,{title:'快捷應用',peek:false,launchFrom:null,sc:0});
+     Sheet.refresh();
+     $('#modal '+(focus||'[data-pos="'+Math.max(0,o.index)+'"]'))?.focus({preventScroll:true});
+     return
+   }
    const prev=Sheet.bookmark(),b=$('#modal .body');
    $('.vwTray',b).innerHTML=val(tray(o));
    showOptions(o);
@@ -385,6 +405,8 @@ const BluuApps=window.BluuApps=(()=>{
       else $('[data-pos="'+b+'"]',el).focus()
     })
  }
+ ACTS.brArrange=()=>{const o=picker();if(o?.peek)redraw(o)};
+ ACTS.brCorner=k=>{if(!Sheet.top()&&UI.tab==='home'&&shortcuts().includes(k))customize('island',k,true)};
  ACTS.apIsland=k=>customize('island',typeof k==='string'?k:'');
  ACTS.apNavigation=()=>customize('nav');
  ACTS.vwPickGroup=g=>{

@@ -175,7 +175,7 @@ const Backup={
    const blob=Photo.unpack(await this.request(db.transaction('p').objectStore('p').get(id)));
    if(!blob){if(required.has(id))throw Error('missing');continue}total+=blob.size;
    if(total>60*1024*1024)throw Error('size');
-   results.push({id,type:blob.type,bytes:SecureStore.b64(await blob.arrayBuffer())})
+   results.push({id,type:blob.type,bytes:SecureStore.b64(Photo.pixels.get(blob)||await blob.arrayBuffer())})
   }
   return results
  },
@@ -184,7 +184,7 @@ const Backup={
   const db=await Photo.open();if(!db)throw Error('photos');
   const ready=items.map(({id,type,bytes})=>{
    if(!/^l:p[a-z0-9]+$/i.test(id)||!(/^image\/(png|jpeg|webp)$/i.test(type)||type==='application/pdf'&&typeof bytes==='string'&&bytes.startsWith('JVBERi0')||type==='application/octet-stream'&&/^l:pf[0-9a-f]{24}$/.test(id)))throw Error();
-   return [id,new Blob([SecureStore.bytes(bytes)],{type})]
+   return [id,Photo.rasterFile(SecureStore.bytes(bytes),type)]
   });
   try{await Photo.store(db,ready,true)}catch{throw Error('photos')}
  },
@@ -307,7 +307,7 @@ ACTS.confirmErase=async v=>{
    const db=await Photo.open();
    if(db)await new Promise((yes,no)=>{const tx=db.transaction('p','readwrite');tx.objectStore('p').clear();tx.oncomplete=yes;tx.onabort=tx.onerror=no});
    clearTimeout(DB.sv);clearTimeout(DB.pu);DB.cloud=null;DB.dirty.clear();
-   window.BluuSafe?.lock?.('erase');window.BluuCooking?.timer?.erase();localStorage.removeItem(DB.KEY);DB.base=null;window.BluuWeather?.erase();DB.m={};DB.useDemo=false;Photo.c={};Vault.open.clear();Vault.records.clear();
+   window.BluuSafe?.lock?.('erase');window.BluuCooking?.timer?.erase();localStorage.removeItem(DB.KEY);DB.base=null;window.BluuWeather?.erase();DB.m={};DB.useDemo=false;Photo.clear();Vault.open.clear();Vault.records.clear();
    removeEventListener('pagehide',DB.saveNow);
    try{history.replaceState({tab:'home',sub:''},'','#home')}catch{}
    location.reload()

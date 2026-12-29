@@ -84,6 +84,11 @@ const BluuResume=window.BluuResume=(()=>{
         out.push({at:x.updated,element:jump('dyView:'+x.id,D.app(k).icon,x.n,message)})
      }
    }
+   if(enabled()&&A.allowed('game'))for(const [type,title] of Object.entries(window.BluuToys?.types||{})){
+      const key='toys_'+type,x=read()[key];
+      if(x?.id===type&&Number.isSafeInteger(x.at)&&Number.isInteger(x.step)&&x.step>=0&&x.step<x.total&&Number.isInteger(x.total)&&x.total<=16)
+        out.push({at:x.at,element:h`<div class="resumeLine">${jump('playbox:'+type,'paw',title,'玩具箱 · '+x.step+' / '+x.total)}${icoBtn('lifeForget:'+key,'x','移除進度')}</div>`})
+   }
    for(const key of ['cook','move']){
       const x=get(key);if(!x)continue;
       out.push({at:x.at,element:h`<div class="resumeLine">${jump('lifeContinue:'+key,key==='cook'?'pot':'move',x.n,x.sub)}${icoBtn('lifeForget:'+key,'x','移除進度')}</div>`})

@@ -1,6 +1,7 @@
 'use strict';
 /* Food, cooking and pet galleries share the existing WebGL canvas. A route owns
    the stage for one visit, including when the page is restored from history. */
+Object.assign(IC,{duo:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/><path d="M6 15h1m10-5h1"/>'});
 const BluuShowcase=window.BluuShowcase={
  live:null,pages:new Map(),points:new Map(),
  page(){if(UI.waiting)return null;const view=this.pages.get(UI.tab+'-'+UI.sub);return view?.available&&!view.available()?null:view},
@@ -238,11 +239,12 @@ const Market={
    ${this.order!=='match'?h`<button data-a="mkOff:order">${this.orders[this.order]} ${ic('x')}</button>`:''}
    ${this.onlyStock?h`<button data-a="mkOff:stock">有庫存 ${ic('x')}</button>`:''}
    ${this.onlyFav?h`<button data-a="mkOff:fav">已收藏 ${ic('x')}</button>`:''}</div>`:''}
-   ${a.length?h`<div class="produceTiles ${this.real?'photos':''}">${page.list.map((d,i)=>this.tile(d,i<(innerWidth>=660?12:6),at))}</div>${page.pager('bottom')}`:
+   ${a.length?h`<div class="produceTiles ${this.real?'photos':''}" data-shelf="${page.flip}">${this.tiles(page.list)}</div>${page.pager('bottom')}`:
    h`<div class="harvestEmpty">${greenhouse(Pantry.get('carrot'))}
      <h3>${this.cat==='已收藏'&&!this.q?'收藏第一樣食材':this.cat==='有庫存'&&!this.q?'冰箱裡還沒有這些食材':'沒找到符合的食材'}</h3>
      ${btn('marketClear','看全部食材','s sm')}</div>`}`
  },
+ tiles(list){const at=this.lang;return list.map((d,i)=>this.tile(d,i<(innerWidth>=660?12:6),at))},
  tile(d,eager=false,lang=this.lang){
    const own=this.people(d),stock=PantryStock.stock(d);
    return h`<article class="produceTile" style="--produce:${this.tone(d)}">
@@ -253,11 +255,11 @@ const Market={
  heart(d,on){return h`<button class="foodHeart" aria-label="${on?'取消收藏':'收藏'}${d.n}" aria-pressed="${on?'true':'false'}" data-a="foodFav:${d.id}">${ic('heart')}</button>`},
  repaint(){
    if(!$('#marketResult'))return;
+   const bar=$('#marketFilter'),active='marketCat:'+this.groups.indexOf(this.cat);
+   if($('[aria-pressed=true]',bar)?.dataset.a!==active){
+     BluuCatalog.reveal(BluuCatalog.choose($$('button',bar),active))
+   }
    $('#marketResult').innerHTML=val(this.results());
-   const bar=$('#marketFilter');
-   bar.innerHTML=val(this.filters());
-   const el=bar.querySelector('[aria-pressed=true]');
-   if(el.offsetLeft<bar.scrollLeft||el.offsetLeft+el.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=el.offsetLeft-16;
    const clr=$('[data-a=mkClearText]');if(clr)clr.hidden=!this.q;
    const f=$('.marketSearch [data-a=marketKinds]');f.classList.toggle('hasFilter',!!this.kind);
    f.setAttribute('aria-label',this.kind?'已篩選 '+this.kind:'細分類篩選')
@@ -502,7 +504,11 @@ ACTS.mkApply=()=>{
 };
 ACTS.marketClear=()=>{Market.order='match';Market.onlyStock=Market.onlyFav=false;Market.q=Market.kind='';Market.cat='全部';$('#ms').value='';SeasonGuide.set(-1);SeasonGuide.refresh('harvestStart')};
 ACTS.marketCat=i=>{if(!Market.groups[i])return;Market.cat=Market.groups[i];Market.kind='';Market.repaint();$('[data-a="marketCat:'+i+'"]')?.focus({preventScroll:true})};
-ACTS.marketPhoto=i=>{Market.real=!!+i;Market.repaint()};
+ACTS.marketPhoto=i=>{
+  if(Market.real===!!+i)return;
+  Market.real=!!+i;Market.repaint();
+  $('[data-a="marketPhoto:'+i+'"]')?.focus({preventScroll:true})
+};
 ACTS.marketKinds=()=>Market.kinds();
 ACTS.marketKind=k=>{
   Market.kind=k;Market.cat=Pantry.rows.find(d=>d.kind===k)?.cat||'全部';Sheet.close();Market.repaint()
@@ -547,7 +553,7 @@ addEventListener('keydown',e=>{
 ACTS.foodReset=()=>{if(!Stage.ok)return;FoodLens.finish();Market.drag();Market.dirty=true;BluuStudio.angle(...Market.pose(),Life.reduced());BluuStudio.zoom(1)};
 ACTS.foodFav=id=>{
   const d=Pantry.get(id),fav=!Market.people(d).fav;
-  if(!Health.save('produce',id,{...Market.people(d),fav}))return;
+  if(!BluuCatalog.saveHeart('market','produce',id,{...Market.people(d),fav}))return;
   if(fav&&Market.people(d).fav)window.TableToys?.keep('food',id);
   const b=document.querySelector('[data-a="foodFav:'+id+'"]');
   if(b){b.setAttribute('aria-pressed',String(fav));b.setAttribute('aria-label',(fav?'取消收藏':'收藏')+d.n);if(!Life.reduced())b.animate([{scale:.82},{scale:1.22},{scale:1}],{duration:286})}

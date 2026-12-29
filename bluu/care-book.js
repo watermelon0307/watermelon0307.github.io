@@ -123,9 +123,7 @@ const BluuCare=window.BluuCare=(()=>{
        after?.();
        for(const el of $$(selector)){
           const b=el.querySelector('[aria-pressed=true],[aria-current=page]');
-          if(!b||el.scrollWidth<=el.clientWidth)continue;
-          const outer=el.getBoundingClientRect(),r=b.getBoundingClientRect();
-          if(r.left<outer.left||r.right>outer.right)el.scrollLeft+=r.left-outer.left-(outer.width-r.width)/2
+          BluuView.reveal(el,b)
        }
     };
     // This hook aligns a scroller, without changing markup or wiring events.

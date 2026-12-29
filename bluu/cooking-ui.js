@@ -439,8 +439,8 @@
      const d=pick(UI.arg);
      show('冰箱裡有什麼',()=>h`<p class="ctNotice">對照「${d.title}」的演出食材。只讀取現有庫存。</p>
       <div class="ctStock">${d.items.map(n=>{
-        const got=inFridge(n);
-        return h`<div><strong>${n}</strong><span>${got.length?got.map(g=>nq(g.q,g.u)+' · '+g.z).join('、'):'未登記'}</span></div>`
+        const got=fridgeIndex().available.get(ingredientKey(n))||[];
+        return h`<div><strong>${n}</strong><span>${got.length?got.map(g=>nq(+g.q,g.u)+' · '+g.z).join('、'):inFridge(n).length?'請核對庫存':'未登記'}</span></div>`
       })}</div>
       ${btn('go:kitchen:fridge','打開我的冰箱','s','right')}`)
    },

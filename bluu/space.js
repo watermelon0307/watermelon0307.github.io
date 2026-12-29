@@ -159,7 +159,7 @@ const BluuSpace=window.BluuSpace=(()=>{
    const d=new Date(),name=profiles[mode()][0],mini=get('mini');
    return h`<header class="greeting spaceTop">
     <div class="spaceMark">${BluuView.wordmark()}
-     <button class="vwDate" data-a="dyBrief" title="查看本週">${d.getMonth()+1} 月 ${d.getDate()} 日<span> · 星期${WD[d.getDay()]}</span>${ic('right')}</button>
+     <button class="vwDate" data-a="dyBrief" title="查看本週" aria-label="${d.getMonth()+1} 月 ${d.getDate()} 日，查看本週"><time>${d.getMonth()+1} 月 ${d.getDate()} 日</time><time class="brMD">${d.getMonth()+1}/${d.getDate()}</time><span> · 星期${WD[d.getDay()]}</span>${ic('right')}</button>
     </div>
     <button class="modePill" data-a="space" aria-label="首頁模式，${name}模式">${name==='電子寵物'?'寵物':name}${ic('vCaret')}</button>
     ${icoBtn('apGlobal','search','全域搜尋')}${icoBtn('apSettings','tune','自訂首頁')}
@@ -170,7 +170,7 @@ const BluuSpace=window.BluuSpace=(()=>{
    return window.BluuDesk?.home()||h`${head2('生活應用','go:apps','全部應用')}${BluuApps.shortcutRow()}`
  }
  function scene(){
-   return h`<button class="roomMini" data-a="mini" aria-label="收合小屋" title="收合小屋">${ic('home')}<span>布嚕的小屋</span>${ic('vCaret')}</button><button class="enter" data-a="go:house">進入小屋${ic('vArrow')}</button>`
+   return h`<button class="roomMini" data-a="mini" aria-label="收合小屋" title="收合小屋">${ic('home')}<span>布嚕的小屋</span>${ic('vCaret')}</button>${window.BluuApps?.allowed('mem')&&!privateView()?h`<button class="brShot" data-a="brShot" aria-label="拍下布嚕" title="拍下布嚕">${ic('camera')}</button>`:''}<button class="enter" data-a="go:house">進入小屋${ic('vArrow')}</button>`
  }
  // If a custom bar omits Journal, Home or the first remaining button
  // keeps the same long-press action, announced in the navigation editor.

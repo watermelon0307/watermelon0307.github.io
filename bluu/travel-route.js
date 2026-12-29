@@ -324,13 +324,18 @@
   const pinned=p.stops.filter(x=>x.keep||fix(x)||opt.manual&&!x.auto),must=T.split(p.must).filter(n=>!pinned.some(y=>y.n===n));
   const pace=T.paces.includes(what)?what:p.pace;
   const rows=opt.rows||T.generate(p,{keep:pinned,pace,rain:what==='雨天',offset:+(opt.offset||0),must});
-  const issues=T.dates(p).flatMap(d=>T.issues({...p,stops:rows},d));
-  const note=[...(p.stops.filter(x=>!rows.some(y=>y.id===x.id)))];
   const focused=opt.focus?T.diff(p.start,opt.focus):state(p).day;
   const keep=opt.ai?new Set(p.stops.map(s=>s.id)):null;
-  const dlg={title:opt.ai?'比較 AI 行程':opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
-   body:()=>h`<div class="trPage">
-    ${opt.ai?h`${quiet(opt.ai,'spark')}${J.draftDays(p,rows,keep)}${opt.review||''}${quiet('請核對開放時間和班次')}`:''}
+  const c=opt.ai?J.stagePlan(p,rows,keep,opt.focus):null;
+  const dlg={itinerary:c,capture:()=>c?.capture(),title:opt.ai?'比較 AI 行程':opt.rows?'預覽歷史版本':'比較行程方案',kind:'plan',p,rows,what,pace,opt,
+   after:m=>{if(c)$('[data-a=trAdopt]',m).disabled=c.off.size===c.source.length},
+   body:()=>{
+    const decision=c?.result(),stops=decision?.stops||rows;
+    const next=new Set(stops.map(x=>x.id)),note=p.stops.filter(x=>!next.has(x.id));
+    const issues=T.dates(p).flatMap(d=>T.issues({...p,stops},d));
+    const selected=c?.off.size?stops.filter(x=>x.ai&&!keep.has(x.id)):null;
+    return h`<div class="trPage">
+    ${opt.ai?h`${quiet(selected?decision.notice:opt.ai,'spark')}${J.draftDays(p,c?.display()||rows,keep,c)}${typeof opt.review==='function'?opt.review(selected):opt.review||''}${quiet('請核對開放時間和班次')}`:''}
     ${!opt.rows?h`${mode('trPlanMode',[...T.paces,'雨天'].map(n=>[n,n]),what)}
     ${row(btn('trPlanShift','換一組','s sm','swap'),active('trPlanManual','保留手動行程',opt.manual!==false))}
     ${quiet('本機重排保留預約與指定站點','paw')}
@@ -339,7 +344,7 @@
     ${issues.map(x=>quiet(x.n+' · '+x.msg))}
     ${note.length?h`<details class="trExtra"><summary>將被替換的 ${note.length} 站</summary>${note.map(mini)}</details>`:''}
     ${quiet('保留票券、預約、費用與行李')}<p class="bkError" role="alert"></p>
-   </div>`,foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.ai?'採用 AI 草稿':opt.rows?'還原行程':'採用方案','','check')}`};
+   </div>`},foot:()=>h`${btn('close','返回','s')}${btn('trAdopt',opt.ai?'採用 AI 草稿':opt.rows?'還原行程':'採用方案','','check')}`};
   Sheet.open(dlg)
  }
  ACTS.trReplan=key=>{const p=work();comparePlan(p,key==='rain'?'雨天':p.pace,{manual:true})};
@@ -351,11 +356,13 @@
  ACTS.trPlanShift=()=>redisplay({offset:(Sheet.top().opt.offset||0)+1});
  ACTS.trPlanManual=()=>redisplay({manual:!Sheet.top().opt.manual});
  ACTS.trAdopt=()=>{
-  const {p,pace,rows,opt}=Sheet.top();
+  const {p,pace,rows,opt,itinerary}=Sheet.top();
+  const draft=itinerary?.result();
+  if(draft&&!draft.total)return toast('請選擇要採用的行程');
   action(q=>{
    if(!opt.rows)q.pace=pace;
-   if(opt.ai){q.mode='online';q.onlineDay=opt.dayCount;q.onlineNotice=opt.ai}
-   T.savePlan(q,opt.ai?'AI 安排前':opt.rows?'還原版本之前':'再次規劃前',rows)
+   if(opt.ai){q.mode='online';q.onlineDay=draft?.count||opt.dayCount;q.onlineNotice=itinerary?.off.size?draft.notice:opt.ai}
+   T.savePlan(q,opt.ai?'AI 安排前':opt.rows?'還原版本之前':'再次規劃前',draft?.stops||rows)
   },{p,all:true,link:true,go:'route',returnTo:opt.ai?'trPlanAI:day':opt.rows?'trHistory':'trReplan',msg:'手帳已更新'})
  };
  ACTS.trHistory=()=>{

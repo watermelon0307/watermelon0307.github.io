@@ -1,8 +1,6 @@
 'use strict';
 (()=>{
- const A=window.BluuClinics,W=A.W,M=BluuHealthIndex,K=BluuKit,H=BluuHome,U=BluuHomeUI;
- const {input,check,group,row,select,quiet,link}=K;
- const {text,fmt}=H,{line}=U;
+ const W=window.BluuClinicWorld,M=BluuHealthIndex,{quiet,link}=BluuKit;
  const chooseCountry=(action,on='',home=false)=>h`<nav class="hfCountries ${home?'hfFlags':''}" aria-label="選擇名冊地區">
   ${W.cc.map(c=>h`<button type="button" data-a="${action}:${c}" aria-pressed="${on===c}">
     <span>${c}</span><b>${W.names[c]}</b></button>`)}</nav>`;
@@ -42,6 +40,16 @@
  };
  const credit=(c,src='')=>h`<p class="hfCredit">${src?W.label(src):h`<span>${W.hint[c]}</span> · <span>${W.date[c]}</span>`}
     <button type="button" data-a="hfOrigin:${c}">來源與版本</button></p>`;
+ M.clinicCredit=credit;M.clinicLinks=consult;
+ M.chooseCountry=chooseCountry;M.institution=x=>W.label(x.src)?credit(W.source[x.src],x.src):'';
+})();
+
+/* @directory-browser */
+(()=>{
+ const A=window.BluuClinics,W=A.W,M=BluuHealthIndex,K=BluuKit,H=BluuHome,U=BluuHomeUI;
+ const {input,check,group,row,select,quiet,link}=K;
+ const {text,fmt}=H,{line}=U;
+ const {chooseCountry,clinicCredit:credit,clinicLinks:consult}=M;
  const title=x=>text(W.display(x.c,x.z),x.type?W.caption(x.type,W.types):'',x.c==='TW'?x.alt.slice(3):'');
  const kind=x=>x.depts.map(k=>W.caption(k,W.depts));
  const altLabel={KR:'郵遞區號',JP:'讀音或別名',CN:'原表英文名',US:'原表分類'};
@@ -72,10 +80,101 @@
  }
  ACTS.hfTakePlace=()=>Sheet.top()?.take?.();
 
+ // The Japanese dataset includes over a thousand distinct labels. Keep all
+ // source strings (and original indices) intact when switching language.
+ const quickDepts=32;
+ const translatedPlaces=new WeakMap();
+ function specialties(c){
+    const source=A.lib(c).depts;
+    if(!translatedPlaces.has(source)){
+       translatedPlaces.set(source,source.map((n,i)=>{
+          const zh=W.depts[n]||'';
+          return {n,i,zh,keys:[A.norm(n),A.norm(zh)]}
+       }))
+    }
+    return translatedPlaces.get(source)
+ }
+ function findDept(c,value,rows){
+    const patterns=A.words(c,value);
+    if(!patterns.length)return rows;
+    const first=[],others=[];
+    for(const row of rows){
+       if(!patterns.every(group=>group.some(word=>row.keys.some(key=>key.includes(word)))))continue;
+       const exact=patterns.length===1&&patterns[0].some(word=>row.keys.includes(word));
+       (exact?first:others).push(row)
+    }
+    return first.concat(others)
+ }
+ function deptSheet(c,selected,use){
+    const page=24;
+    let q='',start=0,filtered=[],failed=false,asked=false;
+    const hasIndex=()=>!window.BluuPacks||BluuPacks.ready(c);
+    const list=()=>{
+       const count=filtered.length,loaded=hasIndex();
+       const rows=filtered.slice(start,start+page);
+       return h`<div class="hfDeptCount" role="status">
+          <b>${loaded?count?'共 '+fmt(count)+' 個科別':'查無科別':failed?'只能查看常用科別':'正在開啟完整名冊…'}</b>
+          ${failed&&!loaded?btn('hfRetryDept','重試','s sm'):count>page?h`<div class="hmPager">
+           ${icoBtn('hfTurnDept:-1','left','上一頁')}<span>${1+Math.floor(start/page)} / ${Math.ceil(count/page)}</span>${icoBtn('hfTurnDept:1','right','下一頁')}
+          </div>`:''}
+        </div>
+        <div class="hfDeptList">${rows.map(r=>h`<button type="button" data-a="hfUseDept:${r.i}" aria-pressed="${r.n===selected}">
+            <span>${r.zh||r.n}${r.zh&&r.zh!==r.n?h`<small lang="${c==='KR'?'ko':'ja'}">${r.n}</small>`:''}</span>
+            ${ic(r.n===selected?'check':'right')}
+        </button>`)}</div>`
+    };
+    const paint=()=>{
+       if(Sheet.top()!==o)return;
+       const el=$('#hfDeptList');if(!el)return;
+       filtered=findDept(c,q,specialties(c));
+       if(start>=filtered.length)start=0;
+       const old=el.contains(document.activeElement)?document.activeElement.dataset.a:'';
+       el.innerHTML=val(list());
+       if(old){
+          const next=$$('[data-a]',el).find(x=>x.dataset.a===old);
+          (next||$('#modal [name="specialty"]'))?.focus({preventScroll:true})
+       }
+    };
+    const ensure=async()=>{
+       if(hasIndex()||asked)return;
+       asked=true;failed=false;paint();
+       try{await BluuPacks.load(c)}catch{failed=true}
+       asked=false;paint()
+    };
+    const o={title:'搜尋科別',protected:true,focus:'[name="specialty"]',
+       body:()=>h`<div class="hfDirectory">
+          ${input('specialty','中文或原文',q,'search',{input:'hfDeptWord',ph:c==='JP'?'例如　牙科、歯科':c==='KR'?'例如　皮膚科、피부과':'輸入科別',maxlength:80})}
+          <div id="hfDeptList">${list()}</div></div>`,
+       after:ensure,
+       setDeptWord:v=>{q=v;start=0;paint()},
+       deptPage:n=>{
+          if(filtered.length<=page)return;
+          start=(start+n*page+page*Math.ceil(filtered.length/page))%(page*Math.ceil(filtered.length/page));
+          paint();$('#modal .body').scrollTop=0
+       },
+       useDept:i=>{
+          const row=filtered.slice(start,start+page).find(r=>r.i===i);
+          if(!row)return;
+          use(row.n);Sheet.close()
+       },
+       retryDept:ensure,
+       onClose:()=>{q='';filtered=[]}
+    };
+    filtered=specialties(c);
+    Sheet.open(o)
+ }
+ ACTS.hfDeptWord=v=>Sheet.top()?.setDeptWord?.(v);
+ ACTS.hfTurnDept=n=>Sheet.top()?.deptPage?.(Number(n));
+ ACTS.hfUseDept=i=>Sheet.top()?.useDept?.(Number(i));
+ ACTS.hfRetryDept=()=>Sheet.top()?.retryDept?.();
+ ACTS.hfAllDepts=()=>Sheet.top()?.browseDepts?.();
  function directory(callback,preferred){
     const d={c:W.country(preferred)||'TW',mode:'phone',q:'',city:'',dept:'',type:'',page:0,phone:false};
     const per=25;
-    let job,timer,list=[],rendered=0,err='',serial=0;
+    let job,timer,list=[],rendered=0,err='',serial=0,running=0;
+    function stop(){
+       serial++;clearTimeout(timer);job?.abort?.();job=null
+    }
     function pager(){
        const count=job?.count||0,pages=Math.max(1,Math.ceil(count/per));
        d.page=clamp(d.page,0,pages-1);
@@ -101,28 +200,37 @@
        rendered=performance.now()
     }
     function fail(){
-       err='名冊未開啟，可換地區或手動新增';list=[];job=null;render()
+       stop();err='名冊未開啟，可換地區或手動新增';list=[];render()
     }
     async function step(){
-       const n=++serial;
-       if(o.closed||Sheet.top()!==o||job?.done)return;
+       if(o.closed||Sheet.top()!==o||job?.done||running&&running===serial)return;
+       const n=running=++serial;
        try{
           if(window.BluuPacks&&!window.BluuPacks.ready(d.c)){
              await window.BluuPacks.load(d.c);
              if(n!==serial||o.closed||Sheet.top()!==o)return;
              if(d.c==='TW'){Sheet.refresh();return}
           }
-          job??=A.find(d);
-          const deadline=performance.now()+12;
-          while(!job.done&&performance.now()<deadline)job.next();
+          if(!job){
+             job=A.find(d,true);
+             if(job.advance&&job.count)render()
+          }
+          const deadline=performance.now()+9;
+          while(!job.done&&performance.now()<deadline){
+             if(job.advance){
+                await job.advance();
+                if(n!==serial||o.closed||Sheet.top()!==o)return
+             }else job.next()
+          }
           if(job.done||performance.now()-rendered>240||!list.length&&job.count){
              render(list.length===per&&job.count>per*(d.page+1))
           }
           if(!job.done)timer=setTimeout(step,0)
        }catch{if(n===serial&&!o.closed)fail()}
+       finally{if(running===n)running=0}
     }
     function reset(delay=0,rebuild=false){
-       serial++;clearTimeout(timer);job=null;err='';list=[];d.page=0;
+       stop();err='';list=[];d.page=0;
        if(rebuild){o.sc=0;Sheet.draw(false);return}
        render();timer=setTimeout(step,delay)
     }
@@ -135,7 +243,10 @@
            <div id="hfFindRows">${content()}</div>${consult(c)}</div>`;
          const lib=A.lib(c),sizes=A.total(c,d.mode);
          const areas=A.zones(c).map(z=>[z,W.display(c,z)]);
-         const depts=lib.depts.map(k=>[k,W.caption(k,W.depts)]);
+         const picker=!phoneBook&&Math.max(lib.deptCount||0,lib.depts.length)>quickDepts;
+         const quick=phoneBook?[]:lib.depts.slice(0,quickDepts);
+         if(d.dept&&!quick.includes(d.dept))quick.push(d.dept);
+         const depts=quick.map(k=>[k,W.caption(k,W.depts)]);
          const tags=lib.tags.map(k=>[k,W.caption(k,W.types)]);
          return h`<div class="hfDirectory">
          ${chooseCountry('hfRegion',c)}
@@ -149,6 +260,7 @@
            !phoneBook&&depts.length?select('dept','科別',[['','全部科別'],...depts],d.dept,'hfFilter:dept'):select('type','機構類別',[['','全部類別'],...tags],d.type,'hfFilter:type'))}
          <div class="hfToggle">
            ${tags.length&&depts.length&&!phoneBook?select('type','機構類別',[['','全部類別'],...tags],d.type,'hfFilter:type'):''}
+           ${picker?h`<button class="hfHelpButton hfDeptLink" type="button" data-a="hfAllDepts">${ic('search')}搜尋科別</button>`:''}
            ${check('phoneOnly','只看有電話',d.phone,'1','hfFilter:phone')}
          </div>
          <p class="hfInfo">${W.tip[c]}</p>
@@ -163,6 +275,13 @@
        filter:(k,v)=>{
           if(!['q','city','dept','type','phone'].includes(k)||d[k]===v)return;
           d[k]=v;reset(k==='q'?180:0)
+       },
+       browseDepts:()=>{
+          const c=d.c;
+          deptSheet(c,d.dept,k=>{
+             if(d.c!==c||k===d.dept)return;
+             stop();d.dept=k;d.page=0;err='';list=[];o.sc=0
+          })
        },
        country:c=>{
           if(!W.cc.includes(c)||c===d.c)return;
@@ -179,7 +298,7 @@
        retryPack:()=>reset(),
        clean:()=>{Object.assign(d,def());reset(0,true)},
        pick:i=>{const x=list[+i];if(x)location(x,callback)},
-       onClose:()=>{clearTimeout(timer);o.closed=true;job=null;list=[];d.q=''}};
+       onClose:()=>{stop();o.closed=true;list=[];d.q=''}};
     Sheet.open(o)
  }
  ACTS.hfRetryPack=()=>Sheet.top()?.retryPack?.();
@@ -191,5 +310,5 @@
  ACTS.hfPlaceChoose=i=>Sheet.top()?.pick?.(i);
  ACTS.hfDirectory=c=>directory(null,c);
  ACTS.hfDest=c=>directory(null,c);
- M.directory=directory;M.chooseCountry=chooseCountry;M.institution=x=>W.label(x.src)?credit(W.source[x.src],x.src):'';
+ M.directory=directory;
 })();

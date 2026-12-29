@@ -67,7 +67,12 @@ const Album=window.Album={
   wrap('hy',id=>{if(id==='snow'||id==='rain')this.moment('w_'+id);if(id==='rain')this.earn('rainBoots','雨天小屋',true)});
   wrap('favr',id=>{const r=getRecipe(id);if(r&&DB.pref('favr',[]).includes(id)){const prop=dishProp(r);this.earn(prop,'廚房食譜');if(['d_pudding','d_cake','d_pancake'].includes(prop))this.earn('berryMacaron','點心食譜')}});
   wrap('favc',id=>{if(DB.pref('favc',[]).includes(id))this.earn('course_'+id,'課程收藏')});
-  ACTS.hphoto=()=>this.capture();
+  ACTS.hphoto=()=>{
+    if(!Life.noGL||UI.tab!=='house'||UI.sub)return this.capture();
+    if(BluuSpace.privateView())return toast('隱私模式已開啟');
+    if(!BluuApps.allowed('mem'))return toast('相冊已隱藏');
+    return ACTS.brShot()
+  };
   DB.subs.push(key=>{if(['sync','pref/decor2','pref/ribbons2','pref/shelfIdle'].includes(key))this.restore()});
   this.restore()
  },
@@ -258,8 +263,7 @@ const Album=window.Album={
   if(!rail)return;
   const selected=rail.querySelector('[aria-pressed=true]');
   if(!selected)return;
-  const item=selected.getBoundingClientRect(),box=rail.getBoundingClientRect();
-  rail.scrollTo({left:rail.scrollLeft+(item.left+item.right-box.left-box.right)*.5,behavior:'instant'})
+  BluuView.reveal(rail,selected,'center')
  },
  align(){
   for(const rail of $$('.shelfRail'))this.alignRail(rail);

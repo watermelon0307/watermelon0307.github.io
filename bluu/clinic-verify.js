@@ -2,7 +2,7 @@
 /* Only static public links. Never append a contact's name, address, phone or a
    user's search term. See HEALTH-DATA.md for provenance and geographic scope. */
 (()=>{
- const A=window.BluuClinics,W=A.W,M=BluuHealthIndex,K=BluuKit;
+ const W=window.BluuClinicWorld,M=BluuHealthIndex,K=BluuKit;
  const regional={
     '安徽':[["六安市政府","市直醫院地址與聯絡電話","https://www.luan.gov.cn/mslyfw/ylws/yljg/ddyljg/10185375.html"]],
     '北京':[["北京市衛健委","三級醫療機構地圖","https://wjw.beijing.gov.cn/bmfw_20143/ylfw/yljgdzdt/"]],

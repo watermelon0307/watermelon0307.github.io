@@ -21,8 +21,8 @@
  };
  async function decoded(blob){
   if(!blob||!/^image\/(png|webp|jpeg)$/.test(blob.type))return;
-  const url=URL.createObjectURL(blob);
-  try{return await loadImg(url)}finally{URL.revokeObjectURL(url)}
+  const url=Photo.src(blob);
+  try{return await loadImg(url)}finally{Photo.release(url)}
  }
  function imageFit(g,img,x,y,w,h,crop=true){
    if(!img)return;
@@ -112,7 +112,7 @@
    ${group(input('d','日期',info.d,'date',{req:true,change:'trStyle'}),input('where','地點',info.where,'text',{input:'trStyle'}))}
    ${area('note','寫一段話',info.note,'',160)}
    ${quiet('包含預覽文字和照片，不含座標欄位')}`,async(v,f,o)=>{
-    update(f);const b=await new Promise(ok=>$('#trPrintPhoto').toBlob(ok,'image/png'));if(!b)throw Error('這台裝置無法輸出照片。');
+    update(f);const b=await Photo.canvas($('#trPrintPhoto'));if(!b)throw Error('這台裝置無法輸出照片。');
     if(o.closed)return;saveLocal('BLUU-'+v.d+'-postcard.png',b);
     Album.earn('board','做一張旅行明信片');Sheet.close()
    },{button:'下載 PNG',icon:'download',after:(f,o)=>{o.update=()=>update(f);f.elements.note.oninput=o.update;update(f)}})
@@ -141,7 +141,7 @@
   go('',null);if(Stage.ok)toast('構圖後點右上角的相機。')
  };
  function photoForm(p,x=null,seed={},blob=null){
-  const a=x||seed,src=blob?URL.createObjectURL(blob):'',def=p?.id||J.nextShot||'';
+  const a=x||seed,src=blob?Photo.src(blob):'',def=p?.id||J.nextShot||'';
   let destroy=false;
   const list=T.list();
   form(x?'修改回憶':blob?'旅行明信片':'新增旅行回憶',()=>h`
@@ -174,7 +174,7 @@
       edit(q=>J.upsert(q,'photos',photo),{p:r,all:true,go:'shots',msg:'已存入旅行相冊',after:()=>{K.drop(a.photo);J.nextShot=''}})
      }
      if(blob)Album.earn('diary','旅行留影')
-    },{button:x?'儲存變更':'保存照片',icon:'camera',onClose:()=>{if(src)URL.revokeObjectURL(src)}})
+    },{button:x?'儲存變更':'保存照片',icon:'camera',onClose:()=>{if(src)Photo.release(src)}})
  }
  ACTS.trCapture=()=>{
   if(!Stage.ok||!BluuTripStage.playing)return toast('這台裝置沒有開啟即時 3D。');

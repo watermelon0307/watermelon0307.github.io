@@ -3,7 +3,6 @@
    frame. A world orbit would stack one fruit in front of another at 90°.
    Only catalogue IDs travel in the URL. Prices and notes stay local. */
 const BluuCompare=window.BluuCompare=(()=>{
- Object.assign(IC,{duo:'<rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/><path d="M6 15h1m10-5h1"/>'});
  const examples=[
    ['tomato','bell'],['broccoli','cauliflower'],['carrot','daikon'],['cabbage','napa'],
    ['blueberry','strawberry'],['potato','sweetpotato'],['onion','shallot'],['lemon','orange'],
@@ -57,6 +56,10 @@ const BluuCompare=window.BluuCompare=(()=>{
      B.set({model:this.models[0].key,back:'#eef4e9'},{still:true,reduced:true,silent:true});
      B.custom=this;B.floating=true;this.active=true;
      this.reset()
+   },
+   onPaper(){
+     // The first GL probe can fail after the text panel was already drawn.
+     if($('.duoPanel .duoHint')?.textContent!==this.hint())update()
    },
    rebind(){this.dirty=true},
    leave(){
@@ -150,8 +153,9 @@ const BluuCompare=window.BluuCompare=(()=>{
       <tbody>${lines.map(([s,content])=>h`<tr><th scope="row">${s}</th>${a.map(d=>h`<td>${content(d)}</td>`)}</tr>`)}</tbody></table>`
    },
    recap(){
-     const details=this.mode===1?'hint':this.mode===2?'cut':'look';
-     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][this.mode],d=>this.mode===3?(d.photoLabel||Market.descriptors(d)):this.mode?window.BluuCutGuide.table[d.id][details]:Market.descriptors(d))}
+     const mode=this.still?3:this.mode;
+     const details=mode===1?'hint':mode===2?'cut':'look';
+     return h`${this.block(['外觀與口感','構造小筆記','備料小筆記','實拍參考'][mode],d=>mode===3?(d.photoLabel||Market.descriptors(d)):mode?window.BluuCutGuide.table[d.id][details]:Market.descriptors(d))}
         ${this.block('名稱',d=>h`<b lang="en">${d.en}</b><span lang="ja">${d.ja}</span><span lang="ko">${d.ko}</span><small>${d.alias.join('、')}</small>`)}
         ${this.block('食材分類',d=>d.cat+' · '+d.kind)}
         ${this.block('產季',d=>d.season)}

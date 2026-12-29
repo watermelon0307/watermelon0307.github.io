@@ -183,6 +183,8 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
  },
  // Paused poses keep their exact clock while the camera finishes easing.
  idle(){
+   // Hold the exact shutter angle, even during automatic rotation.
+   if(BluuStudio.paused&&Sheet.st.some(o=>o.freezeLens))return true;
    if(!BluuStudio.paused||!BluuStudio.active||this.spin||W.snap||BluuStudio.custom)return false;
    const o=W.orbit,g=W.goal,c=W.cam;
    if(Math.abs(o.y-o.ty)+Math.abs(o.p-o.tp)+Math.abs(W.zm-W.zmT)>.0015)return false;
@@ -321,7 +323,7 @@ Object.defineProperties(Album,Object.getOwnPropertyDescriptors({
     ${look&&e.cat==='looks'&&parts.length?h`<div class="bookSection outfitParts"><b>拆件查看</b><div class="shelfRail">${parts.map(slot=>shelfTab('bookPart:'+slot,bookEntry(e.wear,slot),!!this.edited[slot],this.edited[slot]?'check':'plus'))}</div></div>`:''}
     ${look?this.textile():''}
     ${e.cat==='looks'?h`<div class="lookExtras">${shelfTitle('搭配動作','bookCue','台詞試聽')}<div class="motionLine">${matches.map(id=>h`<button data-a="runBook:${id}">${toyImg('move_'+id)}<small>${CLIPS[id].n}</small></button>`)}</div></div>`:''}
-    ${e.cat==='emo'?btn('bookEmote','在小屋使用表情','','paw'):''}
+    ${e.cat==='emo'&&!Life.noGL?btn('bookEmote','在小屋使用表情','','paw'):''}
     ${e.cat==='sound'&&!e.speech?h`<p class="bookDesc">${Snd.on?'輕觸聲音預覽，即可試聽。':'小屋音效已關閉。'}${Snd.on?'':btn('mute','開啟音效','s sm','voice')}</p>`:''}
     ${e.speech?h`<p class="bookDesc">使用本機中文朗讀，安靜模式只顯示字幕</p>`:''}
     ${display?this.scenePanel(e):''}

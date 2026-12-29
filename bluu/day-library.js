@@ -11,15 +11,16 @@ const BluuLibrary=window.BluuLibrary=(()=>{
  const art={'運動':'dy_move','步數':'s_walk','餐桌':'dy_kitchen','美食手帳':'g_k_diary','料理':'s_cook'};
  const dgroup=k=>app(k)?.g===8?'home':app(k)?.g===10?'cash':'todo';
  const byDate=(a,b)=>b.d.localeCompare(a.d)||b.t.localeCompare(a.t)||(b.at||0)-(a.at||0);
- const healthEnabled=x=>A.allowed('h_'+x.kind)&&!Vault.locked(x.kind)&&!Health.hidden(x.kind)&&!DB.isDemo('care',x.id);
+ const mayRead=k=>A.allowed('h_'+k)&&!Vault.locked(k)&&!Health.hidden(k);
+ const healthEnabled=x=>mayRead(x.kind)&&!DB.isDemo('care',x.id);
  const visible=x=>x.book?enabled(source[x.book.type]||'scrap'):x.colorDay?A.allowed('colors'):true;
  const spot=k=>app(k)?.picture||'dy_memory';
  // Time slices keep processing proportional to records, not days × days.
- function read(start=today(),end=today(),section='',recorded=false){
+ function read(start=today(),end=today(),section='',recorded=false,review=false){
    const a=[];
-   if(S.privateView()||!T.date(start)||!T.date(end)||start>end)return a;
+   if(S.privateView()&&!(review&&UI.tab==='report'&&!BluuView.withheld())||!T.date(start)||!T.date(end)||start>end)return a;
    const needs=g=>!section||section===g;
-   const contains=d=>T.date(d)&&d>=start&&d<=end;
+   const contains=d=>typeof d==='string'&&d>=start&&d<=end&&T.date(d);
    function add(d,t,g,n,caption,act,picture='',photo='',at=0,pending=false){
       if(!(recorded&&pending)&&needs(g)&&contains(d)&&n&&act)a.push({pending,d,t:T.time(t)?t:'',g,n,caption,act,picture:picture||'dy_memory',photo:K.isPhoto(photo)?photo:'',at})
    }
@@ -57,9 +58,12 @@ const BluuLibrary=window.BluuLibrary=(()=>{
       }
    }
    if(needs('health')||needs('meal')||needs('life')){
-     const records=Health.records('',start,end);
+     // Recheck permissions on each read. This temporary map contains
+     // only module flags, never decrypted entries or a saved decision.
+     const records=Health.records('',start,end),canRead=new Map();
      for(const x of records){
-        if(!contains(x.d)||!healthEnabled(x)||!visible(x)||!T.validId(x.id))continue;
+        if(!canRead.has(x.kind))canRead.set(x.kind,mayRead(x.kind));
+        if(!canRead.get(x.kind)||!contains(x.d)||DB.isDemo('care',x.id)||!visible(x)||!T.validId(x.id))continue;
         const life=x.kind==='journal',g=life?'life':'health';
         if(!needs(g))continue;
         const cmd=x.book?'lifeItem:'+x.id:x.colorDay?'lifeColor:'+x.id:'log2:'+x.kind+':'+x.id;
@@ -67,8 +71,11 @@ const BluuLibrary=window.BluuLibrary=(()=>{
         const tag=life?(x.tag||'手帳'):JOURNALS[x.kind]?.[0];
         add(x.d,x.t,g,name,tag,cmd,x.colorDay?'dy_color':healthArt[x.kind]||'dy_health')
      }
+     const show=new Map();
      if(needs('health')||needs('meal'))for(const r of BluuRecords.mix([],start,end)){
-        if(!A.allowed(alt[r.kind]||'health'))continue;
+        const id=alt[r.kind]||'health';
+        if(!show.has(id))show.set(id,A.allowed(id));
+        if(!show.get(id))continue;
         add(r.d,r.t,['運動','步數'].includes(r.kind)?'health':'meal',Health.label(r)||r.kind,r.kind,r.action,art[r.kind],r.photo)
      }
    }
@@ -178,12 +185,18 @@ const BluuLibrary=window.BluuLibrary=(()=>{
    Object.assign(state(),{date,through,limit:32});UI.render()
  };
  ACTS.lbDates=()=>ACTS.lbPick();
- ACTS.lbPick=()=>K.form('查看生活紀錄',()=>h`${K.input('d','日期',range()[0],'date',{req:true})}
-    ${K.input('end','看到哪一天？',state().through||'','date')}${K.quiet('只看一天可留空，最多一年') }`,v=>{
+ ACTS.lbPick=()=>K.form('查看生活紀錄',()=>h`<div class="brMonth"></div>
+    ${K.group(K.input('d','開始日期',range()[0],'date',{req:true}),
+       K.input('end','結束日期',range()[0]===range()[1]?'':range()[1],'date'))}
+    ${K.quiet('單日可留空結束日，最多一年')}`,v=>{
     D.assert(T.date(v.d)&&(!v.end||T.date(v.end)&&v.end>=v.d),'請檢查日期先後');
     D.assert(!v.end||T.diff(v.d,v.end)<=365,'請選擇一年內的日期');
     Object.assign(state(),{date:v.d,through:v.end||'',limit:32,q:''});K.update()
- },{button:'查看'});
+ },{button:'查看',protected:true,after:f=>{
+   const shown=state().filter||'';
+   const scope=(sections.find(s=>s[0]===shown)?.[1]||'全部')+'紀錄';
+   BluuBreeze.month(f,{end:'end',scope,read:(a,b)=>read(a,b,shown,true).map(x=>x.d)})
+ }});
  ACTS.lbPrivacy=()=>{ACTS.settings();ACTS.settingsTab('2')};
  function menu(){
     const show=entries.filter(([k])=>A.allowed(k));
@@ -208,5 +221,5 @@ const BluuLibrary=window.BluuLibrary=(()=>{
     ${title2('LIBRARY','生活庫',h`<div class="spaceBtns">${icoBtn('apGlobal','search','搜尋生活庫')}${icoBtn('quick','plus','快速紀錄')}</div>`)}
     <div class="dySplit"><aside class="vwShelf">${menu()}</aside>${trail()}</div>
    </section>`;
- return {entries,read,range,visible,healthEnabled}
+ return {entries,read,range,visible,healthEnabled,sections,line}
 })();

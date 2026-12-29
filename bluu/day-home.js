@@ -159,19 +159,150 @@ const BluuHousehold=window.BluuHousehold=(()=>{
  });
  const clothesBy=id=>get(id)?.kind==='outfits'?get(id):null;
  const setPieces=x=>x.parts.map(clothesBy).filter(Boolean);
+ // The draft owns the complete selection. The rack is a filtered, paged
+ // viewport. Only explicit save can link the garments to a date.
+ const rackDrafts=new WeakMap();
+ const rackTools=()=>h`<div class="wbDay">${['今天','明天'].map((n,i)=>h`<button type="button" data-weave="day" data-key="${i}">${n}</button>`)}</div>`;
+ const board=()=>h`<section class="wbBoard" aria-label="搭配單品">
+    <div class="wbBar"><b>挑選單品</b><output aria-live="polite"></output>
+      <button type="button" data-weave="undo" hidden>還原</button>
+      <button type="button" data-weave="suggest">${ic('spark')}<span>幫我搭</span></button></div>
+    <div class="wbPinned"></div>
+    <div class="wbFind">
+      <label>${ic('search')}<input type="search" placeholder="衣物、顏色、季節" maxlength="120" aria-label="找單品" autocomplete="off"></label>
+      <button type="button" data-weave="clean" aria-pressed="false">可以穿</button>
+    </div>
+    <div class="wbKinds" role="group" aria-label="單品分類"></div>
+    <div class="dhPick"></div>
+    <button type="button" data-weave="more" class="btn s sm" hidden>更多單品</button>
+   </section>`;
+ function bindBoard(f,o,x){
+   const el=f.querySelector('.wbBoard'),rack=el.querySelector('.dhPick'),pin=el.querySelector('.wbPinned');
+   const kind=el.querySelector('.wbKinds'),q=el.querySelector('input[type=search]'),dt=f.elements.d;
+   const more=el.querySelector('[data-weave=more]'),now=el.querySelector('output'),sug=el.querySelector('[data-weave=suggest]');
+   const all=D.all('outfits'),byId=new Map(all.map(v=>[v.id,v])),parts=new Set(x.parts||[]);
+   const cats=clothes.filter(k=>all.some(a=>a.category===k)),terms=new Map();
+   const valid=g=>byId.has(g)&&byId.get(g)===clothesBy(g);
+   let tab='',clean=false,limit=18,before=null,rotation=0,frame=0;
+   rackDrafts.set(f,()=>{
+      const selected=[...parts];
+      assert(selected.length&&selected.length<=32,'選擇 1 到 32 件衣物');
+      assert(selected.every(valid),'單品已更新，請重新選擇');
+      return selected
+   });
+   const update=()=>{
+      const entries=[...parts].map(id=>byId.get(id)),date=dt.value;
+      const concern=entries.filter(g=>g&&T.date(date)&&!readyCloth(g,date)).length;
+      now.textContent=words([entries.length+' 件',concern?concern+' 件待確認':'']);
+      pin.hidden=!entries.length;
+      pin.innerHTML=val(h`${entries.map((g,i)=>{
+         const name=g?.n||'單品已移除';
+         const wait=g&&T.date(date)&&!readyCloth(g,date);
+         return h`<button type="button" data-weave="unpin" data-key="${i}" aria-label="移除${name}">
+            ${g?D.art(g):ic('shirt')}<b>${ic('x')}</b>
+            <span>${name}</span>${wait?h`<small>${g.d>date?'尚未入櫃':g.wash}</small>`:''}
+         </button>`
+      })}`);
+      el.querySelector('[data-weave=undo]').hidden=!before;
+      sug.querySelector('span').textContent=before?'換一套':parts.size?'補單品':'幫我搭';
+      for(const b of f.querySelectorAll('.wbDay button'))b.setAttribute('aria-pressed',String(T.shift(today(),+b.dataset.key)===date));
+      for(const b of kind.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.key===tab));
+      for(const chk of rack.querySelectorAll('input'))chk.checked=parts.has(chk.value);
+      fillPhotos()
+   };
+   function list(){
+      cancelAnimationFrame(frame);
+      const chunks=BluuFind.terms(q.value),d=dt.value;
+      const filtered=all.filter(g=>{
+        if(tab&&g.category!==tab||clean&&(!T.date(d)||!readyCloth(g,d)))return false;
+        if(!chunks.length)return true;
+        if(!terms.has(g))terms.set(g,{title:g.n,detail:D.findText(g)});
+        return BluuFind.match(terms.get(g),chunks)
+      });
+      rack.innerHTML=val(h`${filtered.length?filtered.slice(0,limit).map(g=>h`<label><input type="checkbox" name="pieces" value="${g.id}"${attr('checked',parts.has(g.id))}>
+        ${D.art(g)}<span>${g.n}<small>${words([g.color,g.wash])}</small></span></label>`):h`<p class="agNone">沒有相符的單品</p>`}`);
+      more.hidden=filtered.length<=limit;
+      update()
+   }
+   kind.innerHTML=val(h`${['',...cats].map(k=>h`<button type="button" data-weave="tab" data-key="${k}">${k||'全部'}</button>`)}`);
+   function manual(){
+      before=null;rotation=0;
+      update()
+   }
+   function redate(){
+      manual();
+      if(clean)list()
+   }
+   function suggest(){
+      if(!T.date(dt.value))return toast('請先選好日期');
+      if(BluuSpace.privateView()||!enabled('outfits'))return toast('請先確認隱私設定');
+      const base=before||new Set(parts),locked=new Set([...base].map(id=>byId.get(id)?.category));
+      const alt=BluuOuting.closet(dt.value,null,'',rotation,locked);
+      const rows=alt.parts.filter(v=>valid(v.id));
+      if(!rows.length)return toast(alt.count?'保留你選好的單品':'沒有可搭配的乾淨衣物');
+      if(base.size+rows.length>32)return toast('一套最多 32 件');
+      if(before&&rows.length+base.size===parts.size&&rows.every(v=>parts.has(v.id))){
+        return toast('目前只有這組搭配')
+      }
+      if(!before)before=base;
+      rotation++;
+      parts.clear();for(const key of base)parts.add(key);
+      for(const g of rows)parts.add(g.id);
+      update()
+   }
+   f.addEventListener('click',e=>{
+     const b=e.target.closest('[data-weave]');if(!b||o.closed||Sheet.top()!==o)return;
+     const a=b.dataset.weave,k=b.dataset.key;
+     if(a==='day'){dt.value=T.shift(today(),+k);redate()}
+     if(a==='tab'){
+        tab=k;limit=18;list();
+        const rail=kind.getBoundingClientRect(),r=b.getBoundingClientRect();
+        if(r.left<rail.left+3||r.right>rail.right-3)
+          kind.scrollLeft+=(r.left+r.right-rail.left-rail.right)/2
+     }
+     if(a==='clean'){clean=!clean;b.setAttribute('aria-pressed',String(clean));limit=18;list()}
+     if(a==='more'){
+        const offset=limit;limit+=18;list();
+        rack.querySelectorAll('input')[offset]?.focus()
+     }
+     if(a==='suggest')suggest();
+     if(a==='undo'&&before){
+        parts.clear();for(const key of before)parts.add(key);
+        manual();sug.focus({preventScroll:true})
+     }
+     if(a==='unpin'){
+        const next=+k;
+        parts.delete([...parts][next]);manual();
+        (pin.children[Math.min(next,parts.size-1)]||sug).focus({preventScroll:true})
+     }
+   });
+   rack.addEventListener('change',e=>{
+     const b=e.target;
+     if(b.name!=='pieces')return;
+     if(b.checked&&parts.size>=32){b.checked=false;toast('一套最多 32 件');return}
+     if(b.checked)parts.add(b.value);else parts.delete(b.value);
+     manual()
+   });
+   dt.addEventListener('input',redate);
+   q.addEventListener('input',()=>{limit=18;cancelAnimationFrame(frame);frame=requestAnimationFrame(list)});
+   q.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();list();q.blur()}});
+   o.release=()=>{cancelAnimationFrame(frame);rackDrafts.delete(f)};
+   list()
+ }
  D.define('ensemble',{title:'穿搭',app:'outfits',name:'穿搭名稱',date:'穿搭日期',example:'例　雨天出門',agenda:true,reminders:true,
-   body:x=>h`${head2('挑選單品')}<div class="dhPick">${D.all('outfits').map(g=>h`<label><input type="checkbox" name="pieces" value="${g.id}"${attr('checked',!!x.parts?.includes(g.id))}>
-      ${D.art(g)}<span>${g.n}<small>${g.wash}</small></span></label>`)}</div>`,
-   read:(v,f)=>{const parts=new FormData(f).getAll('pieces');assert(parts.length&&parts.length<=32&&parts.every(clothesBy),'選擇 1 到 32 件衣物');return {parts}},
+   beside:rackTools,body:board,bind:bindBoard,
+   saved:x=>{if(canPlan()&&D.state('outfits').wearDay)rackSaved(x)},
+   read:(v,f)=>({parts:rackDrafts.get(f)()}),
    valid:x=>Array.isArray(x.parts)&&x.parts.length>0&&x.parts.length<=32&&new Set(x.parts).size===x.parts.length&&x.parts.every(T.validId),
    caption:x=>words([dayName(x.d),x.parts.length+' 件']),
    content:x=>h`<div class="dyStack">${setPieces(x).map(y=>item(y))}</div>`,
    complete:(x,d)=>history(x,'wear').some(e=>e.d===d),
+   actions:x=>btn('wbAgain:'+x.id,'排到別天','s wide','cal'),
    foot:x=>btn('dhWear:'+x.id,'今天穿過','wide','shirt')
  });
  ACTS.dhMatch=id=>{
    if(!D.all('outfits').length)return D.edit('outfits','',{}, {notice:'先加入第一件衣物',show:true});
-   D.edit('ensemble','',{parts:T.validId(id)?[id]:[]},{saved:()=>{D.state('outfits').filter='sets'}})
+   D.edit('ensemble','',{parts:T.validId(id)?[id]:[]},{saved:rackSaved})
  };
  ACTS.dhWash=(id,i)=>{
    const x=clothesBy(id),wash=laundry[i];if(!x||!wash||x.wash===wash)return;
@@ -278,6 +409,69 @@ const BluuHousehold=window.BluuHousehold=(()=>{
     if(!Object.hasOwn(clothesSort,v))return;
     Object.assign(D.state('outfits'),{sort:v,limit:32});D.redraw('outfits')
  };
+ // Use the same local dates as the agenda. A planned look is never a
+ // wear record. Day changes never consume, move or mark a garment as washed.
+ const wardrobeOpen=()=>UI.tab==='days'&&UI.sub==='outfits'&&enabled('outfits')&&!BluuSpace.privateView();
+ const canPlan=()=>wardrobeOpen()&&D.state('outfits').filter==='sets';
+ const setDay=d=>{
+   if(!canPlan()||d&&!T.date(d))return;
+   const s=D.state('outfits');s.wearDay=d;s.limit=32;
+   D.redraw('outfits');
+   ($('.wbStrip [aria-pressed=true]')||$('.wbRail [data-a=wbCalendar]'))?.focus({preventScroll:true})
+ };
+ ACTS.wbDay=d=>setDay(typeof d==='string'?d:'');
+ ACTS.wbSlide=n=>{
+   if(!canPlan()||![-1,1].includes(+n))return;
+   setDay(T.shift(D.state('outfits').wearDay||today(),7*n))
+ };
+ ACTS.wbCalendar=()=>{
+   if(!canPlan())return;
+   const focus=D.state('outfits').wearDay||today();
+   form('穿搭日曆',()=>h`<div class="brMonth"></div>${input('d','日期',focus,'date',{req:true})}`,v=>{
+      assert(T.date(v.d)&&canPlan(),'請檢查日期');
+      Sheet.close();setDay(v.d)
+   },{button:'查看',protected:true,after:f=>BluuBreeze.month(f,{scope:'穿搭安排',read:(a,b)=>D.range(a,b).filter(x=>x.kind==='ensemble'&&a<=x.d&&x.d<=b).map(x=>x.d)})})
+ };
+ const rackSaved=x=>Object.assign(D.state('outfits'),{filter:'sets',wearDay:x.d,q:'',limit:32});
+ ACTS.wbAgain=id=>{
+    if(!enabled('outfits'))return;
+    const x=get(id);if(x?.kind!=='ensemble'||x.parts.some(key=>!clothesBy(key)))return toast('請先確認單品');
+    // Preserve the original look. Its note, reminders and history are private
+    // to the old date and aren't a starting point for a new entry.
+    const d=T.shift(x.d>=today()?x.d:today(),1);
+    D.edit('ensemble','',{parts:x.parts.slice(),n:x.n,d:T.date(d)?d:today()},{
+       notice:'另存穿搭，保留原本安排',closeAll:true,show:true,saved:rackSaved})
+ };
+ ACTS.wbPlan=d=>{
+    if(!canPlan()||!T.date(d))return;
+    D.edit('ensemble','',{n:dayName(d)+'的穿搭',d},{saved:rackSaved})
+ };
+ function wearDays(s){
+   const selected=s.wearDay||'',d=selected||today(),idx=D.index();
+   const day=T.shift(d,-((new Date(d+'T12:00:00Z').getUTCDay()+6)%7));
+   const end=T.shift(day,6),short=t=>Number(t.slice(5,7))+'/'+Number(t.slice(8));
+   const seen=new Set();
+   for(const x of idx.eventDates.get(d)||[])if(x.kind==='outfits'&&x.op==='wear'&&clothesBy(x.ref))seen.add(x.ref);
+   const when=selected?dayName(d):'全部穿搭';
+   return h`<section class="wbRail">
+     <div class="wbTop"><button data-a="wbCalendar" aria-label="穿搭日曆">${ic('cal')}${short(day)} – ${short(end)}${ic('vCaret')}</button>
+       ${selected?h`<button data-a="wbDay">全部</button>`:''}
+       ${icoBtn('wbSlide:-1','left','上一週')}${icoBtn('wbSlide:1','right','下一週')}</div>
+     <div class="wbStrip" role="group" aria-label="本週穿搭">
+       ${Array.from({length:7},(_,i)=>{
+          const at=T.shift(day,i),w='一二三四五六日'[i];
+          const plans=(idx.dates.get(at)||[]).filter(x=>x.kind==='ensemble'),g=plans.length&&clothesBy(plans[0].parts[0]);
+          return h`<button data-a="wbDay:${at}"${attr('aria-current',at===today()?'date':null)}
+            aria-label="${at} 星期${w}，${plans.length} 套" aria-pressed="${at===selected}"${attr('disabled',!T.date(at))}>
+            <span>${at===today()?'今':w}</span><b>${+at.slice(8)}</b>
+            <i>${g?D.art(g):'·'}</i>
+          </button>`
+       })}
+     </div>
+     <div class="wbFoot"><b>${when}</b>${selected&&seen.size?h`<small>穿過 ${seen.size} 件</small>`:''}
+       ${btn('wbPlan:'+d,selected?'安排穿搭':'安排今天','s sm','plus')}</div>
+   </section>`
+ }
  D.page('outfits',()=>{
    const k='outfits',cl=D.all(k),s=D.state(k),hide=BluuSpace.privateView();
    const d=today(),dirty=cl.filter(inWash).length,ready=cl.filter(x=>readyCloth(x,d)).length,sets=outfitSets();
@@ -295,18 +489,20 @@ const BluuHousehold=window.BluuHousehold=(()=>{
      ${cl.length&&!hide?h`<button data-a="outPrep:${d}:outfits">${img('dy_wardrobe')}穿搭提案</button>`:''}
      ${A.allowed('sizes')?h`<button data-a="go:storage:size">${img('dy_jeans')}尺寸庫</button>`:''}
     </div>
-    ${cl.length?D.filter(k,[['','全部'],['today','今天穿過'],...clothes],true,'找顏色、季節或單品'):quiet('拍下衣服，試試純色去背','camera')}
+    ${cl.length&&s.filter==='sets'?h`<div class="wbSearch">${btn('dyFilter:outfits:','單品','s sm','left')}${D.filter(k,[],true,'找穿搭或單品')}</div>`:
+       cl.length?D.filter(k,[['','全部'],['today','今天穿過'],...clothes],true,'找顏色、季節或單品'):quiet('拍下衣服，試試純色去背','camera')}
     ${cl.length&&s.filter!=='sets'?h`<div class="dhDirection">
       ${select('sort','排序',Object.entries(clothesSort).map(([key,[label]])=>[key,label]),s.sort||'newest','dhSort')}</div>`:''}
     ${D.list(k,()=>{
        if(!cl.length)return '';
        if(s.filter==='sets'){
          const terms=BluuFind.terms(s.q);
-         const match=sets.filter(x=>!terms.length||BluuFind.match({title:x.n,detail:[D.findText(x),...setPieces(x).map(D.findText)].join(' ')},terms)).sort(D.recent);
-         return D.limited(k,match,list=>list.length?h`<div class="dhSets">${list.map(x=>{
-            const p=setPieces(x),worn=p.filter(piece=>!readyCloth(piece,d)).length;
+         const date=hide||terms.length?'':s.wearDay;
+         const match=sets.filter(x=>(!date||date===x.d)&&(!terms.length||BluuFind.match({title:x.n,detail:[D.findText(x),...setPieces(x).map(D.findText)].join(' ')},terms))).sort(D.recent);
+         return h`${hide||terms.length?'':wearDays(s)}${D.limited(k,match,list=>list.length?h`<div class="dhSets">${list.map(x=>{
+            const p=setPieces(x),worn=p.filter(piece=>!readyCloth(piece,x.d)).length;
             return h`<button data-a="dyView:${x.id}"><span>${p.slice(0,4).map(D.art)}</span><b>${x.n}</b><small>${dayName(x.d)} · ${x.parts.length} 件${worn?' · '+worn+' 件待確認':''}</small></button>`
-         })}</div>`:D.empty('ensemble',sets.length?'沒有相符的穿搭':'還沒有穿搭','勾選喜歡的衣物，存成一套','dhMatch'))
+         })}</div>`:date||terms.length?h`<p class="agNone">${date?'這天還沒安排穿搭':'沒有相符的穿搭'}</p>`:D.empty('ensemble','還沒有穿搭','勾選衣物，存成一套','dhMatch'))}`
        }
        const f=s.filter,rows=D.choose(k,{q:s.q,filter:x=>!f||(f==='dirty'?inWash(x):f==='ready'?readyCloth(x,d):f==='today'?datesFor(x)===d:f===x.category),order:(clothesSort[s.sort]||clothesSort.newest)[1]});
        return h`<small class="dhResult" role="status">${rows.length} 件單品</small>${D.limited(k,rows,list=>list.length?h`<div class="dyGallery">${list.map(x=>photoTile(x,words([x.category,x.wash,s.sort==='older'?(datesFor(x)||'無穿著紀錄'):''])))}</div>`:h`<p class="agNone">${s.q?'沒有相符的單品':f==='dirty'?'沒有待處理的衣物':f==='today'?'今天還沒記下穿搭':'這裡還沒有衣物'}</p>`)}`

@@ -47,8 +47,15 @@ const BluuView=window.BluuView=(()=>{
  });
  const stopHold=()=>{clearTimeout(hold?.timer);hold=null};
  const editShortcut=button=>{
-   if(button.isConnected&&!Sheet.top()&&!Life.editing&&UI.tab==='home')ACTS.apIsland(button.dataset.key)
+   if(!button.isConnected||Sheet.top()||Life.editing||UI.tab!=='home')return;
+   const prev=Sheet.control;Sheet.control=button;
+   try{ACTS.brCorner(button.dataset.key)}finally{Sheet.control=prev}
  };
+ document.addEventListener('keydown',e=>{
+   if(e.defaultPrevented||!(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10'))return;
+   const button=e.target.closest('.dsHome [data-key]');if(!button)return;
+   e.preventDefault();stopHold();editShortcut(button)
+ });
  document.addEventListener('pointerdown',e=>{
    stopHold();skip=null;
    if(!e.isPrimary||e.button!==0||UI.tab!=='home'||Sheet.top()||Life.editing)return;
@@ -89,9 +96,9 @@ const BluuView=window.BluuView=(()=>{
        ${button('go:collection:closet','shirt','換裝')}
      </div>
      <div class="vwRail vwSide" role="group" aria-label="布嚕互動">
-       ${button('housePanel:0','heart','表情')}
+       ${button(Life.noGL?'books:emo':'housePanel:0','heart','表情')}
        ${button('go:house:touch','petHand','摸摸')}
-       ${button('housePanel:1','paw','玩耍')}
+       ${button(Life.noGL?(BluuApps.allowed('game')?'playbox':'books:move'):'housePanel:1','paw','玩耍')}
      </div>
      <div class="vwBase">
        ${Life.tray?h`<div class="chips x vwTray" aria-label="屋內家具" role="group">
@@ -200,12 +207,17 @@ const BluuView=window.BluuView=(()=>{
  function closePeek(){
    if(peekVisit===-1)return;
    const cover=peekVisit===UI.visit;peekVisit=-1;
-   if(cover&&BluuSpace.privateView())UI.render()
+   if(cover&&BluuSpace.privateView()){
+     if(keepsakes()&&Sheet.st.some(x=>x.brAlbum))Sheet.closeAll();
+     UI.render()
+   }
  }
  const mealBook=()=>UI.tab==='kitchen'&&UI.sub==='diary';
+ const keepsakes=()=>UI.tab==='collection'&&UI.sub==='memory';
+ const review=()=>UI.tab==='report';
  const dateShelf=()=>UI.tab==='storage'&&UI.sub==='dates';
  ACTS.vwPeek=()=>{
-    if(!BluuSpace.privateView()||!mealBook()&&!dateShelf()&&!['skin','routine','health'].includes(UI.tab))return;
+    if(!BluuSpace.privateView()||!review()&&!mealBook()&&!keepsakes()&&!dateShelf()&&!['skin','routine','health'].includes(UI.tab))return;
     peekVisit=withheld()?UI.visit:-1;UI.render();
     $('[data-a=vwPeek]')?.focus({preventScroll:true})
  };
@@ -216,16 +228,16 @@ const BluuView=window.BluuView=(()=>{
  // A module password remains an independent gate.
  function present(page,arg){
    const k=UI.sub;
-   if(!dateShelf()&&!mealBook()&&(UI.tab!=='health'||!k||k==='med'||k==='pharmacy')||!BluuSpace.privateView()){
+   if(!review()&&!dateShelf()&&!mealBook()&&!keepsakes()&&(UI.tab!=='health'||!k||k==='med'||k==='pharmacy')||!BluuSpace.privateView()){
       if(peekVisit!==-1&&(peekVisit!==UI.visit||!BluuSpace.privateView()))peekVisit=-1;
       return page(arg)
    }
    if(Object.hasOwn(JOURNALS,k)&&Vault.locked(k)){peekVisit=-1;return Vault.gate(k)}
    if(withheld()){
-     const name=mealBook()?'美食手帳':dateShelf()?'文件效期':JOURNALS[k]?.[0]||({timeline:'健康日誌',stats:'健康報告',visitSummary:'就醫摘要'})[k]||'健康資料';
+     const name=keepsakes()?'小屋相簿':review()?'生活回顧':mealBook()?'美食手帳':dateShelf()?'文件效期':JOURNALS[k]?.[0]||({timeline:'健康日誌',stats:'健康報告',visitSummary:'就醫摘要'})[k]||'健康資料';
      return h`<section class="vwHealthCover">
-        <header class="vwToolHeading">${mealBook()?icoBtn('bk:kitchen','left','返回廚房','vwBack'):dateShelf()?icoBtn('bk:apps','left','返回','vwBack'):icoBtn('go:health','left','回到健康中心','vwBack')}${title2('PRIVATE',name)}</header>
-        <div class="pmHide">${img('hf_shield')}<h2>${mealBook()?'已隱藏手帳內容':dateShelf()?'已隱藏文件內容':'已隱藏健康內容'}</h2>
+        <header class="vwToolHeading">${keepsakes()?icoBtn('bk:collection','left','返回圖鑑','vwBack'):review()?icoBtn('bk:me','left','回到我的','vwBack'):mealBook()?icoBtn('bk:kitchen','left','返回廚房','vwBack'):dateShelf()?icoBtn('bk:apps','left','返回','vwBack'):icoBtn('go:health','left','回到健康中心','vwBack')}${title2('PRIVATE',name)}</header>
+        <div class="pmHide">${img('hf_shield')}<h2>${keepsakes()?'已隱藏相簿':review()?'已隱藏生活回顧':mealBook()?'已隱藏手帳內容':dateShelf()?'已隱藏文件內容':'已隱藏健康內容'}</h2>
         ${btn('vwPeek','暫時顯示','sm','vOpen')}<p class="note">切換頁面時會再次隱藏</p></div>
      </section>`
    }
@@ -254,6 +266,41 @@ const BluuView=window.BluuView=(()=>{
    }
    return true
  }
+ // A strip can be positioned after the browser has measured its children
+ // and before it paints. Reading offsets while building a page used to
+ // force an extra style and layout pass for the entire document.
+ let stripOf=new WeakMap();
+ function place(strips){
+   const moves=[];
+   for(const x of strips){
+     if(!x)continue;
+     const {host,item,mode}=x;
+     if(!host.isConnected||!host.contains(item)||stripOf.get(host)!==x)continue;
+     if(host.scrollWidth<=host.clientWidth)continue;
+     // Respect keyboard focus on an adjacent option when the window resizes.
+     const focus=document.activeElement;
+     if(host.contains(focus)&&focus!==host&&!item.contains(focus))continue;
+     const a=host.getBoundingClientRect(),b=item.getBoundingClientRect();
+     const right=b.right-a.right,left=b.left-a.left;
+     if(mode==='edge'){
+       if(right> -2||left<2)moves.push([host,host.scrollLeft+(right> -2?right+18:left-18)])
+     }else if(mode==='center'||left<0||right>0){
+        moves.push([host,host.scrollLeft+(left+right)*.5])
+     }
+   }
+   for(const [host,left] of moves)host.scrollLeft=left
+ }
+ const strips=new ResizeObserver(entries=>place(new Set(entries.map(e=>stripOf.get(e.target)))));
+ function clearStrips(){strips.disconnect();stripOf=new WeakMap()}
+ function reveal(host,item,mode='fit'){
+   if(!host||!item||!host.contains(item))return;
+   const prev=stripOf.get(host);
+   if(prev?.item===item&&prev.mode===mode)return;
+   if(prev){strips.unobserve(prev.item);stripOf.delete(prev.item)}
+   const x={host,item,mode};
+   stripOf.set(host,x);stripOf.set(item,x);
+   strips.observe(host);strips.observe(item)
+ }
  function paint(box,html){
    const record=UI.tab==='days'&&['agenda','wallet','outfits'].includes(UI.sub)||
       UI.tab==='health'&&['water','timeline'].includes(UI.sub)||
@@ -268,7 +315,7 @@ const BluuView=window.BluuView=(()=>{
    const same=keep&&stamp?.tab===UI.tab&&stamp.sub===UI.sub&&stamp.markup===html&&stamp.epoch===Vault.epoch&&
      stamp.demo===DB.useDemo&&stamp.revision===revision&&!observer.takeRecords().length&&(!record||pristine(box));
    clear();
-   if(!same)box.innerHTML=html;
+   if(!same){clearStrips();box.innerHTML=html}
    if(keep){
      // UI.go will focus this heading after the observer starts.
      if(!same){const h1=box.querySelector('h1');if(h1)h1.tabIndex=-1}
@@ -300,5 +347,5 @@ const BluuView=window.BluuView=(()=>{
    if(!stamp)return;
    observer.observe(box,{childList:true,subtree:true,attributes:true,characterData:true})
  }
- return {present,wordmark,tabIcon,room,restore,sheet,fitAsk,turn,withheld,curtain,closePeek,paint,watchPage,controls}
+ return {present,reveal,clearStrips,wordmark,tabIcon,room,restore,sheet,fitAsk,turn,withheld,curtain,closePeek,paint,watchPage,controls}
 })();

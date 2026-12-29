@@ -119,7 +119,13 @@ const BluuAppearance=window.BluuAppearance=(()=>{
     const dark=name==='deep';
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#142439':'#F4F8FC');
     if(dark&&!layer){
-       layer=document.createElement('style');layer.media='screen';layer.textContent=consume();document.head.append(layer);
+       layer=document.createElement('style');layer.media='screen';layer.textContent=consume();
+       // On the hosted build the first, preloaded stylesheet follows
+       // the launch cover in <body>. The derived rules must follow it
+       // in the cascade, including a reload with dark mode already on.
+       const skin=document.querySelector('link[data-entry][rel="stylesheet"]');
+       if(skin)skin.after(layer);
+       else document.head.append(layer);
     }
     if(layer)layer.disabled=!dark
  }

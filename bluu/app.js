@@ -333,7 +333,7 @@ function demoData() {
    每一筆資料一個鍵（類型/編號），先存在這台裝置，再同步到使用者自己的私人空間。
    同一筆以較新的為準；刪除留下記號，避免舊裝置把它帶回來。 */
 const bluuAsset=path=>window.BLUU_ASSETS?.[path]||path;
-const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/nightMixes','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
+const DEVICE_PREFS=new Set(['pref/spaceLifePages','pref/spaceCompact','pref/careMode','pref/notifyLog','pref/notifyDaily','pref/notifyRules','pref/cloudOptIn','pref/askOnline','pref/notify','pref/inApp','pref/privateNotify','pref/nightVoice','pref/nightMixes','pref/dreamVoice','pref/quiet','pref/askv','pref/sleepClock','pref/devicePrompt','pref/napTimer','pref/safePRF','pref/reduce','pref/low']);
 const BLUU_DEVICE_TABLES=new Set(['lifeEntry','lifeEvent','dailyPlan','journey','tripWish','tripSpot','safeFile','safeConfig','safeLog','homeThing','homeBox','homeSize','homeDate','homeBuy','homeCheck','vanity','vanityLog','skinPlan','homeShopping','homeBrand']);
 const deviceRecord=k=>k.startsWith('pref/space')||['pref/hideSummary','pref/contrast3','pref/recentTools','pref/modules3'].includes(k)||k.startsWith('remind/dr_')||DEVICE_PREFS.has(k)||BLUU_DEVICE_TABLES.has(k.split('/')[0]);
 const DB = {
@@ -381,7 +381,7 @@ const DB = {
   },
   raw(k) { const r = DB.m[k]; if (r) return r.x ? null : r.v; return DB.useDemo ? DB.demo[k] || null : null; },
   get(t, id) { return DB.raw(t + '/' + id); },
-  isDemo(t, id) { return !DB.m[t + '/' + id] && DB.useDemo && !!DB.demo[t + '/' + id]; },
+  isDemo(t, id) { return DB.useDemo && !DB.m[t + '/' + id] && !!DB.demo[t + '/' + id]; },
   all(t) {
     if(!this._tables){
       this._tables=new Map();
@@ -448,8 +448,8 @@ const DB = {
     try{
       if(DB.outdated())return;
       if(DB.saved===DB.revision&&!DB.unavailable&&!DB.full)return;
-      let text=window.BluuVolume?BluuVolume.save(DB.m):JSON.stringify({m:DB.m});
-      if(text.length>200000&&DB.outdated())return;
+      let text=window.BluuVolume?BluuVolume.save(DB.m,false,DB._tables):JSON.stringify({m:DB.m});
+      if((text.length>200000||window.BluuVolume?.enabled(DB.m))&&DB.outdated())return;
       try{localStorage.setItem(DB.KEY,text)}
       catch(e){
          if(!window.BluuVolume||e.name!=='QuotaExceededError'||text.includes('"pref/spaceLifePages":'))throw e;
@@ -489,13 +489,75 @@ const Photo = {
   c: {}, as: null, idb: null,
   async init() { try { Photo.as = DB.pref("cloudOptIn",false) && window.claude && claude.use ? await claude.use('assets') : null; } catch (e) { } },
   open() { return Photo.idb || (Photo.idb = new Promise(r => { try { const q = indexedDB.open('bluu-photos', 1); q.onupgradeneeded = () => q.result.createObjectStore('p'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch (e) { r(null); } })); },
-  // Some WebKit stores accept ArrayBuffers but cannot prepare Blob files.
-  // Keep the original format when available and retry only a failed,
-  // aborted transaction. Quota and duplicate-key errors are never retried.
+  // A browser can be offline and still display local data, even when it
+  // refuses new blob: URLs. Carry the original raster bytes across framing,
+  // IndexedDB and preview without relying on a second file read.
   bytesOnly:false,
+  pixels:new WeakMap(),
+  raster:b=>/^image\/(?:png|jpeg|webp)$/i.test(b?.type),
+  rasterFile(raw,type){
+    const bytes=raw instanceof ArrayBuffer?raw:raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
+    const b=new Blob([bytes],{type});
+    if(Photo.raster(b))Photo.pixels.set(b,bytes);
+    return b
+  },
+  canvas(c,type='image/png',quality){
+    if(navigator.onLine!==false)return new Promise(ok=>c.toBlob(ok,type,quality));
+    const data=c.toDataURL(type,quality);
+    if(!data.startsWith('data:'+type+';base64,'))throw Error('圖片轉換失敗');
+    return Promise.resolve(Photo.rasterFile(SecureStore.bytes(data.split(',')[1]),type))
+  },
+  src(b){
+    const pixels=navigator.onLine===false&&Photo.pixels.get(b);
+    return pixels?'data:'+b.type+';base64,'+SecureStore.b64(pixels):URL.createObjectURL(b)
+  },
+  release(url){if(url?.startsWith('blob:'))URL.revokeObjectURL(url)},
+  recent:new Map(),capacity:0,tidy:0,
+  cache(id,b){
+    const url=Photo.src(b);
+    if(url.startsWith('data:')){
+      // Inline previews survive eviction as long as an image owns them.
+      let total=url.length,count=1;
+      for(const k of Object.keys(Photo.c).reverse())if(k.startsWith('l:')&&Photo.c[k]?.startsWith('data:')){
+        if(++count>16||(total+=Photo.c[k].length)>8*1024*1024)delete Photo.c[k]
+      }
+    }else{
+      Photo.recent.set(id,b.size);Photo.capacity+=b.size;
+      Photo.sweepLater()
+    }
+    Photo.c[id]=url;
+    return url
+  },
+  sweepLater(){
+    // A few recent pages are enough. Avoid scanning DOM or taking away
+    // a visible image while the user is paging through their album.
+    if(!Photo.tidy&&(Photo.recent.size>48||Photo.capacity>24*1024*1024))
+      Photo.tidy=setTimeout(Photo.sweep,1200)
+  },
+  sweep(){
+    clearTimeout(Photo.tidy);Photo.tidy=0;
+    const live=new Set();
+    for(const img of document.images)if(img.src.startsWith('blob:'))live.add(img.src);
+    for(const id of Photo.recent.keys()){
+      if(Photo.recent.size<=36&&Photo.capacity<=18*1024*1024)break;
+      if(Photo.reads.has(id)||live.has(Photo.c[id]))continue;
+      Photo.forget(id)
+    }
+  },
+  forget(id){
+    Photo.capacity-=Photo.recent.get(id)||0;
+    Photo.recent.delete(id);Photo.reads.delete(id);
+    if(id.startsWith('l:'))Photo.release(Photo.c[id]);
+    delete Photo.c[id]
+  },
+  clear(){
+    clearTimeout(Photo.tidy);Photo.tidy=0;
+    for(const id of Object.keys(Photo.c))Photo.forget(id);
+    Photo.c={};Photo.recent.clear();Photo.reads.clear();Photo.capacity=0
+  },
   unpack(value){
     if(value instanceof Blob)return value;
-    if(value?.bytes instanceof ArrayBuffer&&value.kind==='bluu.bytes.1'&&typeof value.type==='string')return new Blob([value.bytes],{type:value.type});
+    if(value?.bytes instanceof ArrayBuffer&&value.kind==='bluu.bytes.1'&&typeof value.type==='string')return Photo.rasterFile(value.bytes,value.type);
     return null
   },
   async store(db,rows,missing=false){
@@ -514,25 +576,83 @@ const Photo = {
         }
       }catch(e){abort(e)}
     });
-    if(!Photo.bytesOnly)try{return await write(rows)}catch(e){
-      if(!['DataCloneError','UnknownError','NotSupportedError'].includes(e.name))throw e
+    // Photos are read by the old byte decoder as well. Leave PDF, audio
+    // and sealed data as Blobs unless this store only accepts buffers.
+    const prepared=[];
+    for(const [id,b] of rows){
+      let bytes=Photo.pixels.get(b);
+      if(!bytes&&Photo.raster(b)&&b.size<=12582912)try{bytes=await b.arrayBuffer()}catch{}
+      prepared.push([id,bytes?{kind:'bluu.bytes.1',type:b.type,bytes}:b])
+    }
+    if(!Photo.bytesOnly)try{return await write(prepared)}catch(e){
+      if(!['DataCloneError','UnknownError','NotSupportedError'].includes(e.name)||!prepared.some(r=>r[1] instanceof Blob))throw e
     }
     const files=[];
-    for(const [id,blob] of rows)files.push([id,{kind:'bluu.bytes.1',type:blob.type,bytes:await blob.arrayBuffer()}]);
+    for(const [id,b] of prepared)files.push([id,b instanceof Blob?{kind:'bluu.bytes.1',type:b.type,bytes:await b.arrayBuffer()}:b]);
     await write(files);Photo.bytesOnly=true
   },
-  async shrink(file, max = 1280) { const url = URL.createObjectURL(file); try { const im = await loadImg(url), k = Math.min(1, max / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); const layer=c.getContext('2d');layer.fillStyle='#fff';layer.fillRect(0,0,c.width,c.height);layer.drawImage(im,0,0,c.width,c.height);return await new Promise(r => c.toBlob(r, 'image/jpeg', .84)); } finally { setTimeout(() => URL.revokeObjectURL(url), 4000); } },
+  async shrink(file,max=1280){
+    const url=Photo.src(file);
+    try{
+      let im;
+      try{im=await loadImg(url)}
+      catch(err){
+        if(navigator.onLine!==false||!Photo.raster(file)||file.size>25*1024*1024)throw err;
+        // Some offline readers can read a File directly even when blob:
+        // is disabled. A failed local read must never create a blank entry.
+        try{im=await loadImg('data:'+file.type+';base64,'+SecureStore.b64(await file.arrayBuffer()))}
+        catch{throw Error('此瀏覽器離線時讀不到照片')}
+      }
+      const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.naturalWidth*k));c.height=Math.max(1,Math.round(im.naturalHeight*k));
+      const layer=c.getContext('2d');
+      layer.fillStyle='#fff';layer.fillRect(0,0,c.width,c.height);layer.drawImage(im,0,0,c.width,c.height);
+      return await Photo.canvas(c,'image/jpeg',.84)
+    }finally{Photo.release(url)}
+  },
   async add(file) {
     const b = await Photo.shrink(file); if (!b) throw new Error('讀不到這張照片');
-    if (Photo.as) try { const r = await Photo.as.upload(b); Photo.c['a:' + r.id] = r.url; return 'a:' + r.id; } catch (e) { }
+    if (Photo.as&&navigator.onLine!==false) try { const r = await Photo.as.upload(b); Photo.c['a:' + r.id] = r.url; return 'a:' + r.id; } catch (e) { }
     const id='l:'+uid('p'),db=await Photo.open();
     if(!db)throw Error('photo-storage');
     try{await Photo.store(db,[[id,b]])}catch{throw Error('photo-storage')}
-    Photo.c[id]=URL.createObjectURL(b);return id;
+    Photo.cache(id,b);return id;
   },
-  url(id) { if (!id) return ''; if (Photo.c[id]) return Photo.c[id]; if (id.startsWith('a:')) return '/_blob/' + id.slice(2); return ''; },
-  async load(id) { const u = Photo.url(id); if (u) return u; const db = await Photo.open(); if (!db) return ''; return new Promise(r => { try { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => { const file=Photo.unpack(q.result); if (!file) return r(''); r(Photo.c[id] = URL.createObjectURL(file)); }; q.onerror = () => r(''); } catch (e) { r(''); } }); },
-  async del(id) { if (!id) return; if(Photo.c[id]?.startsWith('blob:'))URL.revokeObjectURL(Photo.c[id]);delete Photo.c[id]; try { if (id.startsWith('a:')) { if (Photo.as) await Photo.as.delete(id.slice(2)); } else { const db = await Photo.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').delete(id); } } catch (e) { } }
+  url(id){
+    if(!id||typeof id!=='string')return '';
+    if(Photo.c[id]){
+      const size=Photo.recent.get(id);
+      if(size){Photo.recent.delete(id);Photo.recent.set(id,size)}
+      return Photo.c[id]
+    }
+    return id.startsWith('a:')?'/_blob/'+id.slice(2):''
+  },
+  reads:new Map(),
+  async load(id){
+    if(!id||typeof id!=='string')return '';
+    const url=Photo.url(id);
+    if(url)return url;
+    // A grid, detail view and a redraw often request the same image.
+    // One IndexedDB request and one object URL per live asset.
+    if(Photo.reads.has(id))return Photo.reads.get(id);
+    const cache=Photo.c;
+    const work=Photo.open().then(db=>!db?'':new Promise(done=>{
+      try{
+        const q=db.transaction('p').objectStore('p').get(id);
+        q.onsuccess=()=>{
+          if(cache!==Photo.c||Photo.reads.get(id)!==work)return done('');
+          try{
+            const file=Photo.unpack(q.result);
+            done(file?cache[id]||Photo.cache(id,file):'')
+          }catch{done('')}
+        };
+        q.onerror=()=>done('')
+      }catch{done('')}
+    })).catch(()=>'');
+    Photo.reads.set(id,work);
+    try{return await work}finally{if(Photo.reads.get(id)===work)Photo.reads.delete(id)}
+  },
+  async del(id) { if (!id) return; Photo.forget(id); try { if (id.startsWith('a:')) { if (Photo.as) await Photo.as.delete(id.slice(2)); } else { const db = await Photo.open(); if (db) db.transaction('p', 'readwrite').objectStore('p').delete(id); } } catch (e) { } }
 };
 const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('圖片讀取失敗')); i.src = src; });
 
@@ -604,14 +724,20 @@ const h = (t, ...v) => new Raw(t.reduce((a,s,i)=>{
   return a+s+(i<v.length?(typeof x==='boolean'&&/\baria-(?:pressed|checked|selected|expanded|hidden|disabled|busy)=["']$/.test(s)?String(x):val(x)):'')
 }, ''));
 /* 圖片包：畫面先出現，圖片讀到再補上 */
-const NOIMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', IMGS = {}, IMGW = [];
+const NOIMG = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==', IMGS = Object.create(null), IMGW = [], IMGU=Object.create(null);
 const imgSrc = id => {
   if(typeof id==='string'&&/^dy_[a-z]+$/.test(id))return bluuAsset('img/domestic/day-'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('hf_')&&window.BluuClinicalProps?.goods.includes(id.slice(3)))return bluuAsset('img/clinic/'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('hm_')&&window.BluuGoods?.goods.includes(id.slice(3)))return bluuAsset('img/domestic/'+id.slice(3)+'.webp');
   if(typeof id==='string'&&id.startsWith('f_')&&window.BluuPantry?.get(id.slice(2)))return bluuAsset(BluuPantry.picture(id.slice(2)));
   if(window.BluuArt&&Object.hasOwn(BluuArt,id))return BluuArt[id];
-  const v = IMGS[id]; if (!v) return ''; if (v[0] === 'b') return v; const s = atob(v), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return IMGS[id] = URL.createObjectURL(new Blob([a], { type: 'image/webp' })); };
+  const v=IMGS[id];
+  if(!v)return '';
+  if(navigator.onLine===false)return 'data:image/webp;base64,'+v;
+  if(IMGU[id])return IMGU[id];
+  const data=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(v):Uint8Array.from(atob(v),x=>x.charCodeAt(0));
+  return IMGU[id]=URL.createObjectURL(new Blob([data],{type:'image/webp'}))
+};
 const imgReady = id => new Promise(r => { const u = imgSrc(id); if (u||window.BluuArt) r(u||NOIMG); else IMGW.push([id, r]); });
 window.IMGPACK = o => { for (const k in o) if (!IMGS[k]) IMGS[k] = o[k]; for (const e of $$('img[data-im]')) if (IMGS[e.dataset.im]) { e.src = imgSrc(e.dataset.im); e.removeAttribute('data-im'); } for (let i = IMGW.length - 1; i >= 0; i--) if (IMGS[IMGW[i][0]]) { IMGW[i][1](imgSrc(IMGW[i][0])); IMGW.splice(i, 1); } };
 (window.IMGQ || []).forEach(window.IMGPACK);window.IMGQ=[];
@@ -647,13 +773,30 @@ document.addEventListener('input', e => { const el = e.target.closest('[data-i]'
 
 /* —— 換頁 —— */
 const PAGES = {}, UI = {
-  tab: 'home', sub: '', arg: '', keep: {}, visit:0,
+  tab: 'home', sub: '', arg: '', keep:new Map(), visit:0,
+  // A route may occur several times in one Back stack. Only a serial goes
+  // into the history entry. All scroll positions and launcher anchors are
+  // short-lived and never include form fields, messages or button labels.
+  sequence:Date.now(),spot:0,positions:new Map(),
+  initialPosition(tab,sub,arg){
+    const spot=UI.spot=++UI.sequence;
+    try{if('scrollRestoration' in history)history.scrollRestoration='manual'}catch{}
+    try{history.replaceState({tab,sub,arg,spot},'')}catch{}
+  },
+  leaveSpot(key,scroll){
+    if(!UI.spot||UI.waiting||UI.tab==='safe')return;
+    const desk=UI.tab==='apps'&&!UI.sub?window.BluuDesk?.bookmark():null;
+    UI.positions.delete(UI.spot);
+    UI.positions.set(UI.spot,{key,scroll,desk});
+    if(UI.positions.size>96)UI.positions.delete(UI.positions.keys().next().value)
+  },
   NAV: [['home', '今日', 'home'], ['move', '運動', 'move'], ['kitchen', '廚房', 'pot'], ['house', '小屋', 'paw'], ['me', '我的', 'user']],
   pushRoute(){
     const {tab,sub,arg}=UI;
     const item=tab==='travel'&&sub||tab==='collection'&&['shelf','view'].includes(sub)||tab==='kitchen'&&['food','theater','compare'].includes(sub);
     const hash='#'+tab+(sub?'-'+sub:'')+(arg&&item?'/'+encodeURIComponent(arg):'');
-    try{history.pushState({tab,sub,arg},'',hash)}catch{}
+    const spot=++UI.sequence;
+    try{history.pushState({tab,sub,arg,spot},'',hash);UI.spot=spot}catch{UI.spot=0}
   },
   hashRoute(hash = location.hash) {
     const [key, token = ''] = hash.slice(1).split('/'), [root, part] = key.split('-');
@@ -665,23 +808,46 @@ const PAGES = {}, UI = {
     return {tab,sub,arg:food || item || trip ? token : ''};
   },
   go(tab, sub = '', arg = '', o = {}) {
+    // Old entries can outlive a bundle update or refer to a removed tool.
+    // Ignore inherited object properties as well as unknown handlers.
+    if(typeof tab!=='string'||!Object.hasOwn(PAGES,tab)||typeof PAGES[tab]!=='function'){
+      if(o.hist)({tab,sub,arg}=UI.hashRoute());
+      else {tab='home';sub=arg=''}
+    }
+    if(typeof sub!=='string')sub='';
+    if(typeof arg!=='string')arg='';
     if(UI.tab==='safe'&&tab!=='safe')window.BluuSafe?.lock?.('leave');
     window.TableToys?.route(tab,sub,arg);
     const key=UI.tab+'-'+UI.sub,b=document.body;
-    const y=UI.keep[key]=scrollY,same=UI.tab===tab&&UI.sub===sub;
-    const top=o.keep?UI.keep[tab+'-'+sub]||0:same&&!o.top?y:0;
+    // Two trips or ingredients with the same view have independent offsets.
+    const from=key+'/'+UI.arg,to=tab+'-'+sub+'/'+arg;
+    const same=UI.tab===tab&&UI.sub===sub,y=Math.max(0,scrollY);
+    const resume=window.BluuFind?.move(tab,sub,arg,o.hist);
+    UI.keep.delete(from);
+    if(y&&UI.tab!=='safe')UI.keep.set(from,y);
+    if(UI.keep.size>96)UI.keep.delete(UI.keep.keys().next().value);
+    UI.leaveSpot(from,y);
+    if(o.spot!==undefined)UI.spot=Number.isSafeInteger(o.spot)?o.spot:0;
+    const saved=UI.positions.get(o.spot);
+    const at=saved?.key===to?saved:null;
+    const top=at?at.scroll:o.keep?UI.keep.get(to)||0:from===to&&!o.top?y:0;
+    const focusDesk=at?.desk&&window.BluuDesk?.returnTo(at.desk);
     if(key==='kitchen-shop'&&!same)BluuBasket.clear();
+    if(UI.tab==='ask'&&tab!=='ask')window.BluuQuestions?.leave();
     UI.visit++; UI.tab=tab;UI.sub=sub;UI.arg=arg;
     Life.change();
     if(b.dataset.tab!==tab)b.dataset.tab=tab;
     Sheet.closeAll(true);
     window.BluuSpace?.recent();
     UI.render();
+    if(tab==='ask'&&!same)window.BluuQuestions?.resume();
     if(top||y)scrollTo(0,top);
     if(!o.hist)UI.pushRoute();
     if(UI.waiting)UI.waiting.scroll=top;else if (window.Stage) Stage.onPage(tab, sub); const t = $('#page h1'); if (t && !o.quiet) { if(t.getAttribute('tabindex')!=='-1')t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    if(!resume&&focusDesk)focusDesk();
+    resume?.()
   },
-  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } if(window.BluuPacks?.gate?.())return; const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box=$('#page');
+  render() { if (Edit.on) return; if(!Sheet.st.length){clearTimeout(UI.rt);UI.late=false} if (Player.on) { Player.draw(); return; } if (Cook.on) { Cook.draw(); return; } if(window.BluuPacks?.gate?.()){BluuView.clearStrips();window.BluuBreeze?.after();return} const p = PAGES[UI.tab + (UI.sub ? '-' + UI.sub : '')] || PAGES[UI.tab], a = document.activeElement, key = a && a.closest && a.closest('#page') && (a.dataset.a || a.name); const box=$('#page');
     // Retain the live composer and its selection on a redraw of this page.
     // Never put draft questions in app storage or share them across routes.
     const input=$('#askin',box),draft=input?.dataset.page===UI.tab?input:null;
@@ -689,7 +855,7 @@ const PAGES = {}, UI = {
     const stable=BluuView.paint(box,val(BluuView.present(p,UI.arg)));
     if(purchase?.value)$('#shin',box)?.replaceWith(purchase);
     if(!stable&&draft&&draft.value)$('#askin',box)?.replaceWith(draft);
-    Life.layout(stable); if (key&&!stable) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); BluuView.watchPage(box); },
+    Life.layout(stable); if (key&&!stable) { const n = $$('[data-a],[name]', box).find(e => (e.dataset.a || e.name) === key); if (n) n.focus({ preventScroll: true }); } UI.nav(); if (UI.after) { const f = UI.after; UI.after = null; f(); } fillPhotos(); BluuView.watchPage(box);window.BluuBreeze?.after() },
   soft() { clearTimeout(UI.rt); UI.rt = setTimeout(() => { const a = document.activeElement; if (a && a.closest && a.closest('#page') && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) { UI.late = true; return; } if (UI.lock) return; UI.render(); if (Sheet.st.length && Sheet.top().live) Sheet.refresh(); }, 60); },
   nav() { if(UI.tab==='collection'){Album.nav();return}if(window.BluuApps){BluuApps.nav();return}$('#nav').setAttribute('aria-label','主要功能'); const cur = UI.tab === 'ask' ? 'home' : ['report','health','sleep'].includes(UI.tab) ? 'me' : UI.tab; $('#nav').innerHTML = val(UI.NAV.map(n => h`<button data-a="go:${n[0]}" ${n[0] === cur ? new Raw('aria-current="page"') : ''}>${ic(n[2])}<span>${n[1]}</span></button>`)); }
 };
@@ -721,7 +887,7 @@ addEventListener('popstate', e=>{
     if(Cook.on)try{history.pushState({cook:1,tab:UI.tab,sub:UI.sub,arg:UI.arg},'')}catch{}
     return
   }
-  UI.go(s.tab,s.sub,s.arg,{hist:1,keep:1,quiet:1})
+  UI.go(s.tab,s.sub,s.arg,{hist:1,keep:1,quiet:1,spot:s.spot||0})
 });
 UI.dropPlayerStep=(key='player')=>{
   if(!history.state?.[key]||UI.dismissing)return;
@@ -845,9 +1011,16 @@ ACTS.yes2 = () => { const f = Sheet.top().yes; Sheet.close(); f(); };
 const toast = (t,act) => {
   toast.dismiss();
   const e=$('#toast');
+  const shortUndo=act?.[0]==='復原'&&typeof t==='string'&&t.length<=18;
+  e.classList.toggle('undoNote',shortUndo);
+  e.classList.remove('undoAlone');
   const confirmed=/^(已儲存|已新增|已記錄|已完成|已加入|已收藏|混音已保存)/.test(t);
-  e.innerHTML=val(h`<span>${confirmed?h`<i class="vwStamp" aria-hidden="true">${ic('paw')}${ic('check')}</i>`:''}${t}</span>${act?h`<button data-a="tact">${act[0]}</button>`:''}`);
+  e.innerHTML=val(h`<span>${confirmed?h`<i class="vwStamp" aria-hidden="true">${ic('paw')}${ic('check')}</i>`:''}${t}</span>${act?h`<button data-a="tact">${shortUndo?ic('undo'):''}${act[0]}</button>`:''}`);
   toast.fn=act&&act[1];e.inert=false;e.classList.add('on');
+  window.BluuBreeze?.notice(e);
+  // Free up the screen after a short acknowledgement without shortening
+  // the undo window, moving the control or changing its spoken context.
+  if(shortUndo)toast.tiny=setTimeout(()=>e.classList.add('undoAlone'),t.length>8?2600:1850);
   const expire=()=>{
     if(e.contains(document.activeElement)){toast.t=setTimeout(expire,1500);return}
     toast.dismiss()
@@ -855,9 +1028,10 @@ const toast = (t,act) => {
   toast.t=setTimeout(expire,act?5500:2600)
 };
 toast.dismiss=()=>{
-  clearTimeout(toast.t);toast.fn=null;
+  clearTimeout(toast.t);clearTimeout(toast.tiny);toast.fn=null;
   const e=$('#toast');if(!e)return;
   e.inert=true;e.classList.remove('on');
+  window.BluuBreeze?.notice(null);
   toast.t=setTimeout(()=>{if(e.inert)e.replaceChildren()},230)
 };
 ACTS.tact=()=>{
@@ -868,7 +1042,24 @@ ACTS.tact=()=>{
 const copyText = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) { const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(a); a.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) { } a.remove(); return ok; } };
 /* 非同步照片：畫面先出現，照片讀到再補上 */
 const pimg = (id, alt = '') => { const u = Photo.url(id); return h`<img data-ph="${id}" src="${u || 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=='}" alt="${alt}" draggable="false">`; };
-const fillPhotos = () => { for (const e of $$('img[data-ph]')) if (e.src.startsWith('data:')) Photo.load(e.dataset.ph).then(u => { if (u) e.src = u; }); };
+const showPhoto=async e=>{
+  const id=e.dataset.ph,url=await Photo.load(id);
+  if(!e.isConnected||e.dataset.ph!==id)return;
+  if(url)e.src=url;
+  else if(e.hasAttribute('data-later'))e.alt='找不到照片'
+};
+const nearPhoto=window.IntersectionObserver?new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries)if(isIntersecting&&target.isConnected){
+    nearPhoto.unobserve(target);showPhoto(target)
+  }
+},{rootMargin:'240px'}):null;
+const fillPhotos=()=>{
+  nearPhoto?.disconnect();Photo.sweepLater();
+  for(const e of $$('img[data-ph]'))if(e.getAttribute('src')===NOIMG||!e.hasAttribute('src')){
+    if(nearPhoto&&e.hasAttribute('data-later'))nearPhoto.observe(e);
+    else showPhoto(e)
+  }
+};
 
 /* 首頁與「問問布嚕」 */
 const nowHM = () => { const d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
@@ -999,27 +1190,31 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 1.1</h3><p>生活大小事，交給布嚕。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 1.2</h3><p>生活大小事，交給布嚕。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {
   log: [], busy: false,
   say(t, acts = [], extra) { Ask.log.push({ b: 1, t, acts, extra }); },
   get suggest(){return window.BluuButler?.suggestions()||['今天吃什麼','我只有 15 分鐘']},
-  run(q) {
+  resolve(q) {
+    return Ask.local(q)||(window.BluuHelp?.ready()?BluuHelp.cloudCard(q):
+      ['試試這些工具',Ask.suggest.slice(0,6).map(s=>[s,'say:'+s]),'emo_confused'])
+  },
+  run(q,parts) {
     q=q.trim().slice(0,400);if(!q)return;
-    const r=Ask.local(q)||(window.BluuHelp?.ready()?BluuHelp.cloudCard(q):
-      ['試試這些工具',Ask.suggest.slice(0,6).map(s=>[s,'say:'+s]),'emo_confused']);
-    const [text,acts,clip,extra]=r;
+    const [text,acts,clip,extra]=Ask.resolve(q);
     if(extra?.title)BluuActions.note(extra.title);
     Ask.log.push({t:q,private:true});
     Ask.say(text,acts||[],extra);
     Ask.log.at(-1).private=true;
+    if(Array.isArray(parts)&&parts.length>1)BluuQuestions.link(Ask.log.at(-2),parts);
     Ask.shown=18;
     if(UI.tab!=='ask'){UI.go('ask','','',{quiet:1});Ask.last()}else Ask.draw();
     if(window.Stage)Stage.answer(clip,text)
   },
   clearPrivate(){
+    window.BluuQuestions?.clear();
     const field=$('#askin');
     if(field){Mic.onText=null;if(Mic.live)Mic.stop()}
     if(field){field.value='';window.BluuView?.fitAsk(field)}
@@ -1062,6 +1257,7 @@ function askMessages(start,end){
  return Ask.log.slice(start,end).map((m,k)=>{
    const i=start+k;
    if(!m.b)return h`<div class="msg me" data-line="${i}">
+     ${window.BluuQuestions?.rail(m,i)||''}
      ${icoBtn('vwEditQuestion:'+i,'edit','編輯這句話')}
      <div>${m.t}</div></div>`;
    return h`<div class="msg" data-reply="${i}" data-line="${i}">${img('e_avatar')}<div>
@@ -1119,7 +1315,13 @@ ACTS.vwEditQuestion=index=>{
  if(box.value&&box.value!==prompt.t)return ask2('換掉未送出的內容？','原本的對話會保留','替換',fill);
  fill()
 };
-ACTS.ask = (v, f) => { const q = v.q; if (!q.trim()) return; const i = $('#askin', f || document); if (i) { i.value = ''; i.blur(); } Ask.run(q); };
+ACTS.ask = (v, f) => {
+ const q=v.q;if(!q.trim())return;
+ const i=$('#askin',f||document);
+ if(i&&window.BluuQuestions?.open(i,q))return;
+ if(i){i.value='';i.blur()}
+ Ask.run(q)
+};
 ACTS.say = (...a) => Ask.run(a.slice(0, -1).join(':'));
 ACTS.unrestq = () => { DB.del('rest', today()); Ask.say('好，活動提醒打開了。'); Ask.draw(); };
 
@@ -1598,7 +1800,7 @@ const recList=list=>{
       <div class="tx"><b>${r.n}</b><span>${[r.cu,r.min?r.min+' 分':''].filter(Boolean).join(' · ')}</span>
       ${nd?h`<small class="rvStock">庫存 ${hv} / ${nd} 種</small>`:''}</div>
     </button>
-    <button class="rvLike" data-a="favr:${r.id}" aria-label="收藏${r.n}" aria-pressed="${favs.has(r.id)}">${ic('heart')}</button>
+    <button class="rvLike" data-a="favr:${r.id}" aria-label="${favs.has(r.id)?'取消收藏':'收藏'}${r.n}" aria-pressed="${favs.has(r.id)}">${ic('heart')}</button>
     <button class="rvPlan" data-a="r2p:${r.id}" aria-label="將${r.n}加入餐單" title="加入餐單">${ic('plus')}</button>
    </article>`
  })
@@ -1618,7 +1820,7 @@ function openRecipe(r, o = {}) {
       if(button){button.focus({preventScroll:true});if(button.getBoundingClientRect().top<$('#modal .body').getBoundingClientRect().top)button.scrollIntoView({block:'nearest'})}
     },tools: () => o.temp ? '' : icoBtn('favr:' + r.id, 'heart', '收藏食譜', DB.pref('favr', []).includes(r.id) ? 'on' : ''),
     body: () => {
-      const sv = K.sv[r.id], sq = scaleQ(r, sv), al = allergensOf(r), bad = avoid(r), nt = DB.get('rnote', r.id), hs = DB.all('cooked').filter(c => c.r === r.id).sort((a, b) => a.d < b.d ? 1 : -1);
+      const sv = K.sv[r.id], sq = scaleQ(r, sv), stock=pane===0?BluuKitchen.portions(r,sv):null, al = allergensOf(r), bad = avoid(r), nt = DB.get('rnote', r.id), hs = DB.all('cooked').filter(c => c.r === r.id).sort((a, b) => a.d < b.d ? 1 : -1);
       const source=r.src ? h`${r.by||'未標示作者'}${/^https:\/\//.test(r.src)?h` <a href="${r.src}" rel="noopener noreferrer" target="_blank">開啟原文</a>`:r.src==='-'?'':'・'+r.src}` : r.ai?'AI 料理草稿，請先核對':'布嚕家常食譜';
       return h`<article class="cookSheet">
         <section class="recipePhoto">
@@ -1639,7 +1841,7 @@ function openRecipe(r, o = {}) {
             <div class="step">${icoBtn(`rsv:${r.id}:-1`,'minus','減少人份')}<b aria-live="polite">${sv} 人份</b>${icoBtn(`rsv:${r.id}:1`,'plus','增加人份')}</div>
           </div>
           <div class="recipeItems">${r.ing.map(i=>h`<div class="ingr">
-            ${img('f_'+fkey(i.n))}<b>${i.n}${inFridge(i.n).length?h` <span class="tag ok">有庫存</span>`:''}</b>
+            ${img('f_'+fkey(i.n))}<b>${i.n}${stock(i)}</b>
             <em>${sq(i)}</em></div>`)}</div>`:pane===1?h`
           ${window.BluuCooking?.recipe(r)||''}
           <ol class="steps">${r.steps.map(s=>h`<li>${s.t}${s.m?h` <span class="tag w num">${s.m>=60?s.m/60+' 小時':s.m+' 分鐘'}</span>`:''}</li>`)}</ol>
@@ -1664,14 +1866,24 @@ ACTS.rPane=n=>Sheet.top()?.recipePane?.(+n);
 ACTS.rsv = (id, d) => { K.sv[id] = clamp((K.sv[id] || 2) + +d, 1, 12); Sheet.refresh(); }; ACTS.favr=id=>{
  if(!getRecipe(id))return;
  const ids=DB.pref('favr',[]),on=ids.includes(id),value=on?ids.filter(x=>x!==id):[...ids,id];
- if(!Health.save('pref','favr',{v:value}))return;
- if(Sheet.top())Sheet.refresh();
- else if(UI.tab==='kitchen'&&UI.sub==='recipes'){
-   const items=$$('.rvLike'),pos=items.findIndex(b=>b.dataset.a==='favr:'+id);
-   UI.render();
-   const next=$$('.rvLike'),target=next.find(b=>b.dataset.a==='favr:'+id);
-   (target||next[Math.min(pos,next.length-1)]||$('#rq'))?.focus({preventScroll:true})
+ if(!BluuCatalog.saveHeart('recipes','pref','favr',{v:value}))return;
+ const sheet=Sheet.top();
+ if(UI.tab==='kitchen'&&UI.sub==='recipes'){
+   const items=$$('.rvLike'),pos=items.findIndex(b=>b.dataset.a==='favr:'+id),item=items[pos];
+   if(K.cu==='收藏'){
+     BluuCatalog.renderRecipes();
+     const next=$$('.rvLike');
+     if(!sheet)(next.find(b=>b.dataset.a==='favr:'+id)||next[Math.min(pos,next.length-1)]||$('#rq'))?.focus({preventScroll:true})
+   }else if(item){
+     item.setAttribute('aria-pressed',String(!on));
+     item.setAttribute('aria-label',(on?'收藏':'取消收藏')+getRecipe(id).n);
+     if(!sheet){
+       item.focus({preventScroll:true});
+       if(!Life.reduced())item.querySelector('svg')?.animate?.([{scale:.88},{scale:1.22},{scale:1}],{duration:280})
+     }
+   }
  }
+ if(sheet)Sheet.refresh();
  toast(on?'已取消收藏':'已收藏食譜')
 };
 ACTS.rnote = (v, id) => { if (v.trim()) DB.put('rnote', id, { t: v.trim() }); else DB.del('rnote', id); }; ACTS.delmine = id => ask2('刪除食譜', '這道自己加的食譜會被刪掉。', '刪除', () => { DB.del('mine', id); Sheet.closeAll(); UI.soft(); });
@@ -1754,16 +1966,13 @@ const Fz=(()=>{
         batches.get(k).push(f)
       }
       return h`${page.pager('top')}${[...batches].map(([k,v])=>h`<section class="sec">
-        <header><h2>${k}</h2></header><div class="foods">${v.map(card)}</div></section>`)}
+        <header><h2>${k}</h2></header><div class="foods" data-shelf="${page.flip}">${v.map(card)}</div></section>`)}
         ${page.pager('bottom')}`
     },
     align(){
       if(!this.z)return;
       const filter=$('#fzZones'),selected=filter?.querySelector('[aria-pressed=true]');
-      if(selected&&filter.scrollWidth>filter.clientWidth){
-        const a=filter.getBoundingClientRect(),b=selected.getBoundingClientRect();
-        if(b.right>a.right||b.left<a.left)filter.scrollLeft+=b.left-a.left-(a.width-b.width)/2
-      }
+      BluuView.reveal(filter,selected)
     },
     refresh(){
       const target=$('#fzResults'),filter=$('#fzZones');if(!target||!filter)return;
@@ -1782,6 +1991,7 @@ const Fz=(()=>{
       target.innerHTML=val(this.results(groups));
       $('#fzWarn').setAttribute('aria-pressed',String(this.warn));
       const el=filter.querySelector('[aria-pressed=true]');
+      BluuView.reveal(filter,el);
       if(el&&cmd){el.focus({preventScroll:true});el.scrollIntoView({block:'nearest',inline:'nearest'})}
       fillPhotos()
     }
@@ -1795,7 +2005,7 @@ PAGES['kitchen-fridge']=()=>{
    <div class="fzTop">${back('bk:kitchen','廚房')}<div class="stockModes">
    ${!Life.noGL?h`<button class="back" data-a="shelfOpen">${ic('produceCube')}立體冰箱</button>`:''}
    <button class="back" data-a="ingredients">${ic('book')}食材大全</button></div></div>
-   <div class="fzCover"><div><h1>我的冰箱</h1><button data-a="usefridge">依庫存找食譜 ${ic('right')}</button></div>${img('dy_fridge')}</div>
+   <div class="fzCover"><div><h1>我的冰箱</h1><button data-a="kPreview">依庫存找食譜 ${ic('right')}</button></div>${img('dy_fridge')}</div>
    <div class="btns fzActions">${btn('fnew','新增食材','','plus')}${btn('fzBatch','批次入庫','s','list')}</div>
    <div class="fzRow"><label class="apFind">${ic('search')}<input type="search" aria-label="搜尋冰箱食材、品牌或日期" autocomplete="off" placeholder="食材或品牌" data-i="fzSearch" value="${Fz.q}"></label>
     <button class="chip" id="fzWarn" data-a="fzWarn" aria-pressed="${Fz.warn}">${ic('bell')}效期 ${due}</button></div>
@@ -2113,13 +2323,13 @@ const EATOUT = ['便利商店飯糰、無糖豆漿、茶葉蛋', '自助餐：�
 const BRK = ['雞蛋吐司、牛奶', '水果優格燕麥杯', '台式蛋餅、豆漿', '鮭魚飯糰、味噌湯', '鬆餅、水果', '雞蛋沙拉三明治、牛奶', '法式吐司、水果', '電鍋南瓜濃湯、麵包', '香菇瘦肉粥'];
 const SNACK = ['香蕉、優格', '水果', '飯糰', '三明治', '牛奶、餅乾', '堅果、水果', '豆漿'];
 const complete = r => { const f = r.ing.map(i => foodOf(i.n)), st = f.some(x => /^(rice|riceraw|noodle|pasta|bread|potato|dumpling|oats|tortilla|flour|cakeblock)$/.test(x.k)), vg = f.filter(x => x.c === '蔬果' && !/garlic|ginger|scallion|onion|chili|herb|lemon|lime/.test(x.k)).length; return r.n + (st ? '' : '、白飯') + (vg ? '' : '、燙青菜'); };
-function planChoice(text) {
+function planChoice(text,known) {
   const blocked = DB.pref('allergy', []);
   if(!blocked.length)return true;
   // Text matches are a second screen for composite suggestions, not an allergy guarantee.
   const cues={蛋:/雞蛋|蛋餅|鴨蛋|茶葉蛋|水煮蛋|溫泉蛋|蛋沙拉|法式吐司|鬆餅|三明治|蛋包|玉子燒/,奶:/奶|起司|乳酪|乳清|優格|鬆餅|法式吐司/,麩質:/吐司|鬆餅|麵(?!包糠)|蛋餅|麥|三明治|水餃|醬油|味噌/,大豆:/豆|味噌|醬油|豆腐/,魚:/[魚鮭鯖鱸鰹鯛鮪鯉鱈]|柴魚|壽司/,甲殼類:/[蟹蝦]/,軟體貝類:/[貝蜆蚵蚌]|花枝|魷|蛤/};
   return !text.split('、').some(t=>{
-   const recipe=planRecipe(t);
+   const recipe=known?.n===t?known:planRecipe(t);
    return (recipe&&avoid(recipe).length)||blocked.some(a=>foodOf(t).a.includes(a)||extraAll(t).includes(a)||(cues[a]?.test(t)??t.includes(a)))
   });
 }
@@ -2134,11 +2344,6 @@ function buildPlan(mode, week) {
 /* The daily view and the weekly editor share the same records in meal-page.js. */
 
 ACTS.pcopy = async () => { const M0 = Pn.w || monday(), t = Array.from({ length: 7 }, (_, i) => addDay(M0, i)).map(d => { const p = DB.get('plan', d) || {}; return `週${wdOf(d)}（${mdOf(d)}）\n` + [['b', '早'], ['l', '午'], ['t', '點'], ['d', '晚'], ['k', '飲']].filter(s => p[s[0]]).map(s => `${s[1]}・${p[s[0]]}`).join('\n'); }).join('\n\n'); toast(await copyText(t) ? '複製好了' : '這裡不能複製'); };
-ACTS.ps = (d, s) => { const p = DB.get('plan', d) || {}, v = p[s] || '', n = SLOT.find(x => x[0] === s)[1], rs = v.split('、').map(planRecipe).filter(Boolean), sg = (s === 't' ? SNACK.filter(planChoice).slice(0, 5) : s === 'k' ? ['溫開水', '熱茶', '牛奶', '豆漿', '黑咖啡'] : s === 'b' ? BRK.filter(planChoice).slice(0, 5) : recoRecipe({ n: 4, any: 1 }).map(complete)).filter(planChoice); Sheet.open({ title: `週${wdOf(d)}${n}`, body: () => h`<form data-s="pssave:${d}:${s}" id="psf"><label class="fld" style="margin-top:4px"><span>餐點以頓號分開</span><input class="in" id="psin" name="t" value="${v}" autocomplete="off" placeholder="例如 日式親子丼、味噌湯"></label></form>${rs.length ? h`<div class="list" style="margin-top:14px">${rs.map(r => h`<button class="card line" data-a="kPlanned:${d}:${s}:${r.id}" style="padding:8px 12px"><span style="width:64px">${rImg(r)}</span><div class="grow"><b>${r.n}</b><p>看食譜・${r.min} 分鐘</p></div>${ic('right')}</button>`)}</div>` : ''}<p class="lab" style="margin-top:18px">${sg.length?'換個口味':'可自行輸入餐點'}</p>${DB.pref('allergy',[]).length?h`<p class="note">餐前請再核對過敏原</p>`:''}<div class="chips">${sg.map(x => h`<button class="chip" data-a="psfill:${x}" style="white-space:normal;text-align:left;line-height:1.4;padding-top:8px;padding-bottom:8px">${x}</button>`)}</div>${v ? h`<label class="fld"><span>與別天對調</span><select class="in" data-c="psmove:${d}:${s}"><option value="">選一天</option>${Array.from({ length: 7 }, (_, i) => addDay(monday(d), i)).filter(x => x !== d).map(x => h`<option value="${x}">週${wdOf(x)}${n}</option>`)}</select></label>` : ''}`, foot: () => h`${v ? h`<button class="btn s fit" data-a="psclr:${d}:${s}">清除</button>` : ''}<button class="btn" data-a="sub:psf">存起來</button>` }); };
-ACTS.psfill = (...a) => { $('#psin').value = a.slice(0, -1).join(':'); };
-const swapSlot=(a,b)=>BluuKitchen.swap(...a.split(':'),...b.split(':'));
-ACTS.psmove = (v, d, s) => { if (!v) return; if(!swapSlot(d + ':' + s, v + ':' + s))return; Pn.day=v;Sheet.close(); toast(`和週${wdOf(v)}對調了`); };
-function bindDrag() { for (const g of $$('.slot .grab')) g.onpointerdown = e => { const sl = g.closest('.slot'), from = sl.dataset.slot, x0 = e.clientX, y0 = e.clientY; let gh = null, over = null; const mv = e => { if (!gh) { if (Math.hypot(e.clientX - x0, e.clientY - y0) < 8) return; gh = g.cloneNode(); gh.style.cssText = 'position:fixed;z-index:50;width:84px;height:72px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 6px 10px rgba(60,80,110,.3))'; document.body.appendChild(gh); sl.classList.add('drag'); UI.lock = true; } gh.style.left = e.clientX - 42 + 'px'; gh.style.top = e.clientY - 50 + 'px'; const el = document.elementFromPoint(e.clientX, e.clientY), s = el && el.closest('.slot'); if (over !== s) { if (over) over.classList.remove('over'); over = s && s !== sl ? s : null; if (over) over.classList.add('over'); } const vh = innerHeight; if (e.clientY > vh - 110) scrollBy(0, 9); if (e.clientY < 90) scrollBy(0, -9); }, up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); if (gh) { gh.remove(); sl.classList.remove('drag'); UI.lock = false; const k = e => { e.stopPropagation(); e.preventDefault(); }; addEventListener('click', k, { capture: true, once: true }); setTimeout(() => removeEventListener('click', k, true), 60); if (over) { swapSlot(from, over.dataset.slot); Snd.play('pop'); } UI.render(); } }; addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); }; }
 /* 營養師餐單：照原文放進去，不改內容 */
 ACTS.pimp = () => {let text='';Sheet.open({ title: '貼上餐單', focus: '#pit',capture(){text=$('#pit')?.value||text}, body: () => h`<p class="note">每行一餐，如「週一早餐：吐司」</p><form data-s="pimpok" id="pif"><label class="fld"><span>餐單內容</span><textarea class="in" id="pit" name="t" style="min-height:200px" required>${text}</textarea></label></form>`, foot: () => h`<button class="btn" data-a="sub:pif">預覽</button>` })};
 ACTS.pimpok = v => {const draft={};let day = null, n = 0; const M0 = Pn.w || monday(); for (const ln of v.t.split(/\n+/)) { const w = ln.match(/(?:週|周|星期|禮拜)([一二三四五六日天])/); if (w) day = addDay(M0, '一二三四五六日'.indexOf(w[1] === '天' ? '日' : w[1])); const re = /(早餐|午餐|晚餐|點心|下午茶|飲品|早|午|晚|點|飲)\s*[：:・.\s]\s*([^\n]+?)(?=\s*(?:早餐|午餐|晚餐|點心|下午茶|飲品)\s*[：:]|$)/g; let m; while (day && (m = re.exec(ln.replace(/(?:週|周|星期|禮拜)[一二三四五六日天]/, ' ')))) { const s = { 早: 'b', 午: 'l', 晚: 'd', 點: 't', 下: 't', 飲: 'k' }[m[1][0]]; (draft[day]??={})[s]=m[2].trim().replace(/[,，]/g, '、'); n++; } } if (!n) { toast('請依「週一早餐：吐司」填寫'); return; } ACTS.pPastePreview(draft); };
@@ -2379,36 +2584,6 @@ ACTS.ht = t => { DB.setPref('tod', t); Stage.env(); }; ACTS.hy = t => { DB.setPr
 ACTS.hb = () => { W.bones = !W.bones; UI.render(); }; ACTS.hsoft = v => { if(W.A)W.A.soft = +v / 100; clearTimeout(ACTS.hsoft.t); ACTS.hsoft.t = setTimeout(() => DB.setPref('soft', +v / 100), 500); }; ACTS.hlow = () => { DB.setPref('low', !DB.pref('low', false)); Stage.quality(); }; ACTS.hmus = () => { const v = !DB.pref('bgm', false); DB.setPref('bgm', v); Stage.bgm = v; Snd.unlock(); Snd.music(v ? 'home' : null); };
 ACTS.hphoto = async () => { const u = W.photo(), b = await (async () => { const s = atob(u.split(',')[1]), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: 'image/png' }); })(); Snd.play('pop'); const l = URL.createObjectURL(b); Sheet.open({ title: '拍好了', body: () => h`<img src="${l}" alt="布嚕的照片" style="border-radius:18px;width:100%;-webkit-touch-callout:default;user-select:auto"><p class="note" style="margin-top:10px">長按圖片也可以存。</p>`, foot: () => h`<button class="btn" data-a="hsave">存成圖片</button>` }); ACTS.hsave = async () => { const r = await Saver.save('布嚕-' + today() + '.png', b); toast(r === 1 ? '存好了' : r === 0 ? '沒有存' : '這裡不能直接下載，請長按圖片'); }; };
 
-/* ============ 生活週報 ============ */
-const Rp = { w: null, y: false };
-function weekStat(M0) {
-  const E = addDay(M0, 6), inn = d => d >= M0 && d <= E, dy = DB.all('diary').filter(x => inn(x.d)), ck = DB.all('cooked').filter(x => inn(x.d)), mv = DB.all('move').filter(x => inn(x.d)), rs = DB.all('rest').filter(x => inn(x.id)), first = {}; DB.all('cooked').forEach(c => { if (!first[c.n] || c.d < first[c.n]) first[c.n] = c.d; }); const nw = Object.values(first).filter(inn).length + DB.all('mine').filter(r => inn(ymd(new Date((DB.m['mine/' + r.id] || { t: 0 }).t)))).length, cu = {};
-  for (let i = 0; i < 7; i++) { const p = DB.get('plan', addDay(M0, i)) || {}; if (addDay(M0, i) <= today()) for (const s of ['l', 'd']) { const r = planRecipe((p[s] || '').split('、')[0]); if (r) cu[r.cu] = (cu[r.cu] || 0) + 1; } } [...dy.map(x => x.title), ...ck.map(x => x.n)].forEach(n => { const r = planRecipe(n); if (r) cu[r.cu] = (cu[r.cu] || 0) + 1; }); const st = Array.from({ length: 7 }, (_, i) => (DB.get('steps', addDay(M0, i)) || { n: 0 }).n); return { E, dy, ck, mv, rs, nw, cu, st };
-}
-const letter = s => {
-  if(s.ck.length) return '這週親手做了 '+s.ck.length+' 道料理。';
-  if(s.dy.length) return '這週收藏了 '+s.dy.length+' 份美食。';
-  if(s.mv.length) return '這週和布嚕一起動了動。';
-  if(s.rs.length) return '這週留了時間好好休息。';
-  return '這週安安靜靜的，也很好。';
-};
-PAGES.report = () => {
-  if (Rp.y) return yearPage(); const M0 = Rp.w || monday(), s = weekStat(M0), dm = [...s.dy.map(x => ['diary', x.id]), ...s.mv.map(x => ['move', x.id])].some(x => DB.isDemo(...x)), cu = Object.entries(s.cu).sort((a, b) => b[1] - a[1]).slice(0, 5), mx = cu.length ? cu[0][1] : 1;
-  return h`${back('go:me','我的')}<div class="row no" style="justify-content:space-between"><div><h1>這一週的生活回憶</h1><p class="lead num">${mdOf(M0)} — ${mdOf(s.E)}${dm ? '・含示範資料' : ''}</p></div><div class="row no" style="gap:0">${icoBtn('rw:-7', 'left', '上一週')}${icoBtn('rw:7', 'right', '下一週')}</div></div>
-  <div class="chips" style="margin-top:12px">${chip('ry:0', '每週', true)}${chip('ry:1', '今年', false)}</div><div class="grid2" style="margin-top:16px">${[[s.dy.length, '收藏美食', 's_eat', 'go:kitchen:diary'], [s.ck.length, '親手料理', 's_cook', 'go:kitchen:class'], [s.nw, '新食譜', 's_book', 'go:kitchen:recipes'], [s.mv.length, '活動紀錄', 's_hop', 'go:move:log']].map(x => h`<button class="card line" style="gap:6px;padding:12px" data-a="${x[3]}"><div class="grow"><b class="big num">${x[0]}</b><p>${x[1]}</p></div>${img(x[2])}</button>`)}</div>
-  ${sec('本週活動回顧', h`<div class="card"><div class="week">${Array.from({ length: 7 }, (_, i) => { const d = addDay(M0, i), L = s.mv.filter(x => x.d === d), r = isRest(d); return h`<div><div class="c">${L.map(x => h`<i style="height:${clamp(14 + x.min * 2.6, 16, 72)}px" title="${x.n}"></i>`)}${r && !L.length ? h`<i class="r" style="height:26px" title="休息日"></i>` : ''}</div>${wdOf(d)}</div>`; })}</div><p class="note" style="margin-top:10px">${s.mv.length ? `藍色是活動，越高時間越長。共 ${s.mv.reduce((a, x) => a + x.min, 0)} 分鐘。` : '這週沒有活動紀錄。'}${s.rs.length ? '紫色是休息日。' : ''}</p>${s.st.some(x => x) ? h`<p class="note num" style="margin-top:4px">有記步數的 ${s.st.filter(x => x).length} 天，總共 ${s.st.reduce((a, b) => a + b, 0).toLocaleString('en-US')} 步。</p>` : ''}</div>`)}
-  ${cu.length ? sec('本週料理風格', h`<div class="card"><div class="bars">${cu.map(([k, v]) => h`<div class="bar"><span>${k}</span><i style="--w:${100 * v / mx}%"></i><b>${v}</b></div>`)}</div></div>`) : ''}${s.dy.length ? sec('吃過的好味道', h`<div class="foods">${s.dy.slice(0, 8).map(x => h`<div class="food">${x.ph ? pimg(x.ph, x.title) : img(x.img || mealImg(x.title))}<b>${x.title}</b><span class="num">${mdOf(x.d)}</span></div>`)}</div>`) : ''}
-  ${sec('布嚕的留言', h`<div class="card line" style="align-items:flex-start">${img('s_love')}<p style="font-size:16px;color:var(--ink);line-height:1.75;padding-top:6px">${letter(s)}</p></div>`)}<div class="btns">${btn('rout:png', '存成長圖', '', 'down')}${btn('rout:pdf', '存成 PDF', 's')}</div><p class="note" style="margin-top:14px">只回顧日常，不評分</p>`;
-};
-ACTS.rw = n => { const w = addDay(Rp.w || monday(), +n); if (w > monday()) return; Rp.w = w; UI.render(); }; ACTS.ry = v => { Rp.y = v === '1'; UI.render(); };
-const yearPage = () => { const Y = today().slice(0, 4), mv = DB.all('move').filter(x => x.d.startsWith(Y)), dy = DB.all('diary').filter(x => x.d.startsWith(Y)), ck = DB.all('cooked').filter(x => x.d.startsWith(Y)), rs = DB.all('rest').filter(x => x.id.startsWith(Y)), by = (L, k, m) => L.filter(x => (x[k] || '').slice(5, 7) === pad2(m)).length, cat = {}; mv.forEach(x => cat[x.cat] = (cat[x.cat] || 0) + 1); return h`<h1>${Y} 年的回憶</h1><div class="chips" style="margin-top:12px">${chip('ry:0', '每週', false)}${chip('ry:1', '今年', true)}</div><div class="facts" style="grid-template-columns:repeat(4,1fr)"><div><span>美食</span><b>${dy.length}</b></div><div><span>料理</span><b>${ck.length}</b></div><div><span>活動</span><b>${mv.length}</b></div><div><span>休息日</span><b>${rs.length}</b></div></div>${sec('每個月', h`<div class="card" style="padding:4px 14px">${Array.from({ length: 12 }, (_, i) => i + 1).filter(m => m <= +today().slice(5, 7)).reverse().map(m => { const a = by(dy, 'd', m), b = by(ck, 'd', m), c = by(mv, 'd', m), d = by(rs, 'id', m); return h`<div class="ingr"><b style="flex:none;width:52px">${m} 月</b><span class="note" style="flex:1">${a + b + c + d ? [a && `美食 ${a}`, b && `料理 ${b}`, c && `活動 ${c}`, d && `休息 ${d}`].filter(Boolean).join('・') : '沒有紀錄'}</span></div>`; })}</div>`)}${Object.keys(cat).length ? sec('做過的活動', h`<div class="chips">${Object.entries(cat).sort((a, b) => b[1] - a[1]).map(([k, v]) => h`<span class="tag" style="font-size:15px;padding:6px 14px">${catOf(k)[1]} ${v}</span>`)}</div>`) : ''}`; };
-ACTS.rout = async t => { toast('正在輸出……'); const M0 = Rp.w || monday(), s = weekStat(M0), L = s.dy.slice(0, 6), rows = Math.ceil(L.length / 3), cu = Object.entries(s.cu).sort((a, b) => b[1] - a[1]).slice(0, 5), H = 1060 + (rows ? rows * 340 + 90 : 0) + (cu.length ? cu.length * 58 + 120 : 0) + 420, c = document.createElement('canvas'); c.width = 1080; c.height = H; const x = c.getContext('2d'), F1 = (z, w = 700) => `${w} ${z}px ${FAM.round}`, T = (t, X, Y, z, w, col = '#303c50', al = 'left') => { x.font = F1(z, w); x.fillStyle = col; x.textAlign = al; x.textBaseline = 'middle'; x.fillText(t, X, Y); }, card = (X, Y, w, q) => { x.fillStyle = '#fff'; x.beginPath(); x.roundRect(X, Y, w, q, 36); x.fill(); }, im = async (id, X, Y, w, q) => { try { const i = typeof id === 'string' ? await loadImg(id) : id, k = Math.min(w / i.naturalWidth, q / i.naturalHeight); x.drawImage(i, X + (w - i.naturalWidth * k) / 2, Y + (q - i.naturalHeight * k) / 2, i.naturalWidth * k, i.naturalHeight * k); } catch (e) { } }, wrap = (t, X, Y, w, lh) => { let l = ''; for (const q of t) { if (x.measureText(l + q).width > w) { x.fillText(l, X, Y); Y += lh; l = q; } else l += q; } x.fillText(l, X, Y); return Y; };
-  if (document.fonts) try { await document.fonts.load('800 40px "Chiron GoRound TC"', '這一週的生活回憶'); } catch (e) { } x.fillStyle = '#eff6fd'; x.fillRect(0, 0, 1080, H); T('bluu.', 72, 96, 44, 900); T('這一週的生活回憶', 72, 186, 68, 900); T(`${mdOf(M0)} — ${mdOf(s.E)}`, 72, 256, 34, 500, '#586680'); await im(await imgReady('s_wave'), 760, 40, 260, 260); let y = 320; const N = [[s.dy.length, '收藏美食'], [s.ck.length, '親手料理'], [s.nw, '新食譜'], [s.mv.length, '活動紀錄']]; N.forEach((n, i) => { const X = 60 + i * 244; card(X, y, 228, 190); T(String(n[0]), X + 114, y + 78, 76, 900, '#303c50', 'center'); T(n[1], X + 114, y + 146, 30, 700, '#586680', 'center'); }); y += 250;
-  T('本週活動', 72, y, 42, 800); y += 40; card(60, y, 960, 330); for (let i = 0; i < 7; i++) { const d = addDay(M0, i), X = 128 + i * 137; let Y = y + 250; for (const m of s.mv.filter(q => q.d === d)) { const q = clamp(26 + m.min * 5, 30, 150); x.fillStyle = '#8fbbe6'; x.beginPath(); x.roundRect(X - 36, Y - q, 72, q - 6, 16); x.fill(); Y -= q; } if (isRest(d) && Y === y + 250) { x.fillStyle = '#c9bdea'; x.beginPath(); x.roundRect(X - 36, Y - 56, 72, 50, 16); x.fill(); } T(wdOf(d), X, y + 288, 32, 700, '#586680', 'center'); } y += 400;
-  if (L.length) { T('吃過的好味道', 72, y, 42, 800); y += 40; for (let i = 0; i < L.length; i++) { const X = 60 + (i % 3) * 324, Y = y + Math.floor(i / 3) * 340; card(X, Y, 308, 320); const u = L[i].ph ? await Photo.load(L[i].ph) : await imgReady(L[i].img || mealImg(L[i].title)); await im(u, X + 24, Y + 20, 260, 210); T(L[i].title.slice(0, 9), X + 154, Y + 270, 32, 700, '#303c50', 'center'); } y += rows * 340 + 50; }
-  if (cu.length) { T('料理風格', 72, y, 42, 800); y += 40; card(60, y, 960, cu.length * 58 + 40); cu.forEach(([k, v], i) => { const Y = y + 50 + i * 58; T(k, 100, Y, 32, 700); x.fillStyle = '#eff6fd'; x.beginPath(); x.roundRect(260, Y - 13, 640, 26, 13); x.fill(); x.fillStyle = '#7fb1e0'; x.beginPath(); x.roundRect(260, Y - 13, 640 * v / cu[0][1], 26, 13); x.fill(); T(String(v), 970, Y, 32, 800, '#303c50', 'right'); }); y += cu.length * 58 + 100; }
-  card(60, y, 960, 300); await im(await imgReady('s_love'), 80, y + 30, 230, 240); T('布嚕的留言', 330, y + 62, 34, 800); x.font = F1(32, 500); x.fillStyle = '#303c50'; x.textAlign = 'left'; wrap(letter(s), 330, y + 118, 650, 48); outCanvas(c, '布嚕生活週報-' + M0, t); };
-
 /* 布嚕健康 · 舞台：把 3D 世界接到介面，處理觸摸、畫質、開場 */
 const TIER = [{ ms: 4, sh: 2048, ao: 1, pcf: 30, blk: 16, aon: 12, dpr: 2 }, { ms: 4, sh: 1536, ao: 1, pcf: 20, blk: 12, aon: 8, dpr: 1.6 }, { ms: 2, sh: 1024, ao: 1, pcf: 12, blk: 7, aon: 6, dpr: 1.3 }, { ms: 0, sh: 1024, ao: 0, pcf: 8, blk: 4, aon: 4, dpr: 1.05 }];
 const HOMEZ = { home: 'living', ask: 'living', move: 'gym', kitchen: 'kitchen', report: 'study' };
@@ -2591,7 +2766,7 @@ const Stage = window.Stage = {
     Object.assign(W.outfit,DB.pref('wear',{}));
     window.BONES_N = BONES.length; window.KEYS_N = BLUU.keys.length; W.A.soft = DB.pref('soft', 1); if (DB.pref('low', false)||window.BluuBudget?.small) W.lowP = true; Brain.init(); Brain.onSay = Stage.bubble; Brain.onChange = Stage.label; Brain.onZone = () => { if (UI.tab === 'house' && !Sheet.st.length) UI.soft(); }; Brain.onDress = () => { const w = DB.pref('wear', {}), L = WEAR.hat.slice(1, 4).map(x => x[0]); Object.assign(W.outfit, w, { hat: pick(L.filter(x => x !== w.hat)) }); }; Life.motion(); W.shot(SHOT.life); Stage.size(); W.snap = 1; Stage.ok = true;
     Stage.apply(); addEventListener('resize', Stage.size); new ResizeObserver(Stage.size).observe($('#stage')); Stage.pointer(cv);
-    Life.entrance();Stage.env();Stage.schedule();
+    Life.entrance();Stage.env();window.BluuToys?.wakeToss?.();Stage.schedule();
     setInterval(() => { if (Stage.visible())Stage.env(1); }, 60000);
   },
   /* 手機把 3D 畫面收走時先蓋上等候畫面，還回來就自動重建；等太久才請使用者按一下 */
@@ -2601,7 +2776,7 @@ const Stage = window.Stage = {
   size() { const e = $('#stage'), w = e.clientWidth, q = e.clientHeight; if (w < 2 || q < 2 || !W.ok) return; const a = W.canvas.width, b = W.canvas.height; const wide = innerWidth >= 960 && innerWidth > innerHeight; const body=document.body.classList;
     // Framing is shared with projection and picking. On short screens keep
     // Bluu's front paws above the navigation, without changing gesture zoom.
-    const inset=UI.tab==='house'&&!UI.sub&&q<690&&w/q>=1.2&&!body.contains('full')&&!body.contains('vwZen');
+    const inset=UI.tab==='house'&&!UI.sub&&q<690&&w/q>=1.2&&!body.contains('full')&&!body.contains('vwZen')&&!body.contains('pgInPlay');
     W.oy = Player.on ? 0 : body.contains('full') && !wide ? -.084 : inset?-Math.min(.216,(690-q)*.00073):0;
     // Tighter framing for the default living room portrait. The shelf,
     // gestures and activity cameras keep their own cinematic framing.
@@ -2633,7 +2808,7 @@ const Stage = window.Stage = {
     }
     // A paused lesson or a settled turntable has no work. Resume on explicit
     // invalidation, not by polling from requestAnimationFrame indefinitely.
-    if((Player.on&&Player.phase==='pause')||Stage.hold||window.BluuShowcase?.live?.idle?.()||
+    if((Player.on&&Player.phase==='pause')||Stage.hold||window.BluuToys?.tossRest?.()||window.BluuShowcase?.live?.idle?.()||
        (W.frames>Stage.openFrame&&window.Album?.live&&Album.idle?.())){
       Stage.running=false;Stage.last=ts;Stage.tms=Stage.tn=0;return
     }
@@ -2667,7 +2842,7 @@ const Stage = window.Stage = {
   /* 對話泡泡跟著頭走 */
   bubble(t, sec) { const b = $('#bubble'); b.textContent = t.length > 60 ? t.slice(0, 58) + '……' : t; b.classList.add('on'); Stage.bw = b.offsetWidth; Stage.bh = b.offsetHeight; clearTimeout(Stage.bt); Stage.bt = setTimeout(() => b.classList.remove('on'), Math.min(8, sec || 3) * 1000); },
   place() { const b = $('#bubble'); if (!b.classList.contains('on') || !W.view) return; const h0 = W.A.rig.hc; if (!h0) return; const p = [h0[0], h0[1] + .52, h0[2], 1], v = W.view.V, P = W.view.P, x = v[0] * p[0] + v[4] * p[1] + v[8] * p[2] + v[12], y = v[1] * p[0] + v[5] * p[1] + v[9] * p[2] + v[13], z = v[2] * p[0] + v[6] * p[1] + v[10] * p[2] + v[14], q = -z, sw = $('#stage').clientWidth, sh = $('#stage').clientHeight, X = ((P[0] * x + P[8] * z) / q * .5 + .5) * sw, Y = (.5 - (P[5] * y + P[9] * z) / q * .5) * sh, l = clamp(X - Stage.bw / 2, 10, sw - Stage.bw - 10), t = clamp(Y - Stage.bh - 8, 58, sh - Stage.bh - 40); b.style.left = l + 'px'; b.style.top = t + 'px'; b.style.setProperty('--tip', clamp(X - l, 20, Stage.bw - 20) + 'px'); },
-  label() { if(UI.tab==='house')Album.observe(); const e = $('#doing'),text=Brain.cur?Brain.label:'休息一下'; if(e&&e.textContent!==text)e.textContent=text;
+  label() { if(UI.tab==='house')Album.observe(); const e = $('#doing'),text=Life.noGL?'靜態模式':Brain.cur?Brain.label:'休息一下'; if(e&&e.textContent!==text)e.textContent=text;
     const stop=$('#stopAct'),hide=!(UI.tab==='house'&&Brain.cur&&Brain.cur.p>=2);if(stop.hidden!==hide)stop.hidden=hide; },
 
   /* —— 介面叫布嚕做事 —— */

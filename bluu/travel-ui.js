@@ -168,7 +168,7 @@ const BluuJournal=window.BluuJournal=(()=>{
      return terms.every(t=>title.includes(t))
    });
    const page=BluuCatalog.slice('journey',visible,[show,terms.length?queryKey:0]);
-   return h`${page.pager('top')}<div class="trTickets">${page.list.map(p=>ticket(p,false,d))}</div>${page.pager('bottom')}
+   return h`${page.pager('top')}<div class="trTickets" data-shelf="${page.flip}">${page.list.map(p=>ticket(p,false,d))}</div>${page.pager('bottom')}
     ${visible.length?'':quiet(terms.length?'找不到符合的旅行':'這一頁還沒有旅行。','book')}`
  }
  function repaint(){
@@ -207,24 +207,21 @@ const BluuJournal=window.BluuJournal=(()=>{
     <div class="trHomeLinks">${[['trWish','wishpin','願望清單'],['trCardBook','post','明信片'],['trWalk','sneaker','散步旅行'],['trOpenTools','compass','隨身工具']].map(([a,i,n])=>h`<button data-a="${a}"><i>${img('dy_'+i)}</i><span>${n}</span></button>`)}</div>
     ${hide?btn('trPeek','暫時顯示旅行','s wide','vHide'):list.length?h`<div class="trListHead"><h2>我的旅行${BluuSpace.privateView()?icoBtn('trPeek','vOpen','隱藏我的旅行'):''}</h2><div>${[['all','全部'],['next','將出發 '+n],['past','回憶']].map(([id,n])=>h`<button data-a="trFilter:${id}" aria-pressed="${show===id}">${n}</button>`)}</div></div>
     ${list.length>6?h`<div class="ask trLookup">${ic('search')}<input id="trQuery" data-i="trFindTrip" type="search" value="${query}" maxlength="100" autocomplete="off" enterkeyhint="search" aria-label="搜尋旅行" placeholder="旅行名稱、城市或日期"></div>`:''}
-    <div id="trResults">${results(d,list,query)}</div>`:(inspiration??=h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(cityCard)}</div></section>`)}
-    ${jump('go:apps','apps','全部應用')}
+    <div id="trResults">${results(d,list,query)}</div>`:(inspiration??=h`<section class="trInspire">${head2('收集想去的地方','trExplore','所有城市')}<div class="trCities">${['Tokyo','Kyoto','Seoul','Taipei','Osaka','Paris','Busan','London'].map(k=>cityCard(k))}</div></section>`)}
+    ${list.length||hide?jump('trExplore','globe','探索目的地'):''}${jump('go:apps','apps','全部應用')}
    </div>`
  }
- function cityCard(key){
+ function cityCard(key,picked=false){
    const c=A.featured.get(key);if(!c)return '';
-   return h`<button class="trCity c${key}" data-a="trCity:${key}">${cityArt(key)}<span><b>${c.name}</b><small>${key}</small></span></button>`
+   return h`<button type="button" class="trCity c${key}" data-a="trCity:${key}">
+     ${cityArt(key)}<span><b>${c.name}</b><small>${key==='HongKong'?'Hong Kong':key}</small></span>
+     ${picked?h`<i>${ic('check')}<span class="sr">已加入</span></i>`:''}
+   </button>`
  }
- // Original little cut-paper stamps. No remote images or map requests.
+ // Each miniature is a local clay vignette, independent of the world map.
  function cityArt(key){
-  const i=[...A.featured.keys()].indexOf(key),idx=Math.max(i,0)%6,c=['#d65450','#6981b1','#a6774e','#5e9d88','#628fb0','#9a73ac'][idx],b=['#fcd4ba','#deebff','#ffe2ae','#d7f0df','#cde5fc','#ede2f4'][idx];
-  const mountain=h`<path d="M3 79 46 26Q50 22 54 26L99 79Z" fill="#a1bcd7"/><path d="m31 45 15-19Q50 22 54 26l15 19-14-6-5 6-7-5Z" fill="#fffdf7"/>`;
-  const pagoda=h`<g stroke="${c}" stroke-width="3" stroke-linecap="round"><path d="M59 69V22"/><path d="M49 27h20M46 44h26M42 59h34"/></g>${[1,2,3].map(j=>h`<path d="M${49-4*j} ${11+16*j}q${10+4*j} -3 ${10+4*j} -12 4 9 ${10+4*j} 12Z" fill="${c}"/><rect x="${52-2*j}" y="${11+16*j}" width="${14+4*j}" height="9" fill="#fff4c5"/>`)}`;
-  const tower=key==='Paris'||key==='Tokyo'?h`<path d="M50 12Q49 46 26 75h11q13-25 26 0h11Q51 45 50 12Z" fill="${c}"/><path d="M42 36h16M35 54h30" stroke="#fff5df" stroke-width="5"/>`:h`<path d="M51 24V8" stroke="${c}" stroke-width="3"/><path d="M45 22h12v52H45z" fill="${c}"/>${[0,1,2,3,4].map(j=>h`<path fill="${c}" stroke="${b}" d="M41 ${22+j*10}h20l-2 10H43Z"/>`)}`;
-  return h`<svg viewBox="0 0 102 82" class="trCityArt" aria-hidden="true"><rect width="102" height="82" rx="12" fill="${b}"/><circle cx="74" cy="23" r="13" fill="#ff9884"/><g fill="#fffdf2"><rect x="9" y="17" width="29" height="7" rx="4"/><rect x="59" y="28" width="35" height="6" rx="3"/></g>
-   ${key==='Tokyo'?mountain:''}<path d="M0 56Q12 48 36 65T102 57V82H0Z" fill="#86b7af"/>
-   ${['Kyoto','Osaka','Tainan','Seoul'].includes(key)?pagoda:tower}
-   <path d="M0 70Q37 58 55 69T102 61V82H0Z" fill="${c}" opacity=".64"/><path d="M0 74Q22 70 46 75T102 72V82H0Z" fill="#ffffeb" opacity=".79"/></svg>`
+   const name=A.featured.has(key)?'stamp'+key.toLowerCase():'travel';
+   return img('dy_'+name,'','trCityArt c'+name)
  }
  const J={work,go,url,views,state,current,edit,action,item,finish,store,sub,remove,day,stamp,span,when,daysBar,proposal,ticket,cityArt,cityCard,sorted,repaint,quickText};
  PAGES.travel=home;
@@ -237,7 +234,10 @@ const BluuJournal=window.BluuJournal=(()=>{
   if(here)$('.trDays [aria-pressed=true]')?.focus({preventScroll:true})
  };
  ACTS.trDayPick=()=>{const p=work();if(!p)return;
-  K.form('跳到指定日期',input('d','旅行日期',current(p),'date',{min:p.start,max:p.end,req:true}),v=>{Sheet.close();ACTS.trDay(T.diff(p.start,v.d))},{button:'查看'})
+  const days=new Set(p.stops.map(s=>s.d));
+  K.form('跳到指定日期',h`<div class="brMonth"></div>${input('d','旅行日期',current(p),'date',{min:p.start,max:p.end,req:true})}`,
+    v=>{if(!T.date(v.d)||v.d<p.start||v.d>p.end)throw Error('請選擇旅行中的日期');Sheet.close();ACTS.trDay(T.diff(p.start,v.d))},
+    {button:'查看',after:f=>BluuBreeze.month(f,{scope:'有行程',read:(a,b)=>[...days].filter(d=>d>=a&&d<=b)})})
  };
  ACTS.trSection=K.stepSections;
  J.align=()=>{
@@ -248,8 +248,7 @@ const BluuJournal=window.BluuJournal=(()=>{
     const field=$('#trQuick');if(field)visits.set(field,UI.visit)
   }
   for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
-   const a=e.parentElement,r=e.getBoundingClientRect(),b=a.getBoundingClientRect();
-   if(r.left<b.left||r.right>b.right)a.scrollLeft+=r.left-b.left-(b.width-r.width)/2
+   BluuView.reveal(e.parentElement,e)
   }
   const p=work();if(p)views.get(UI.sub)?.mounted?.(p,state(p))
  };

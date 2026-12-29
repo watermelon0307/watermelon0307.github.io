@@ -210,3 +210,17 @@ body[data-tab=dossier] #sheet{background:transparent}
 }
 
 .hfInline:has(>b+.bkRow){flex-wrap:wrap}.hfInline>b:has(+.bkRow){white-space:nowrap;flex:none}
+
+/* Regional specialty picker. Text can span multiple lines in large type. */
+.hfToggle .hfDeptLink{min-height:42px;gap:5px;white-space:nowrap}
+.hfDeptCount,.hfDeptList button{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px}
+.hfDeptCount .hmPager{margin:0;gap:9px}
+.hfDeptCount{position:sticky;top:-4px;z-index:1;background:var(--bg);font-size:.82rem;color:var(--v-alt,#526f87);flex-wrap:wrap;margin:0 0 2px}
+.hfDeptList{display:grid;gap:2px 12px}
+.hfDeptList button{scroll-margin-top:60px;width:100%;min-width:0;text-align:left;padding:12px;font-size:.94rem;line-height:1.45;overflow-wrap:anywhere;border-radius:15px;font-weight:650}
+.hfDeptList small{display:block;font-size:.82rem;color:var(--v-alt,#526f87);margin-top:3px;font-weight:450}
+.hfDeptList button[aria-pressed=true],.hfDeptList button:focus-visible{background:#4781b31b}
+.hfDeptList button .i{flex:none;color:var(--v-alt,#526f87);width:16px}
+.hfDeptList button[aria-pressed=true] .i{color:var(--v-blue,#316897)}
+@media (hover:hover){.hfDeptList button:hover{background:#599ed410}}
+@media (min-width:640px){.hfDeptList{grid-template-columns:repeat(2,minmax(0,1fr))}}

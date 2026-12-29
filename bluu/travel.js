@@ -9,7 +9,17 @@ const split=s=>String(s||'').split(/[、，,;；\n→]+/u).map(x=>x.trim()).filt
 const num=(n,a=0,b=1e9)=>Number.isFinite(+n)?Math.min(b,Math.max(a,+n)):a;
 const copy=x=>JSON.parse(JSON.stringify(x));
 const round=x=>Math.round((x+Number.EPSILON)*100)/100;
-const date=d=>typeof d==='string'&&/^[12]\d{3}-\d\d-\d\d$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
+// The shared calendar reads many plain YYYY-MM-DD keys. Validate the
+// actual Gregorian day without parsing a timezone or allocating Date objects.
+const monthDays=[0,31,28,31,30,31,30,31,31,30,31,30,31];
+const date=d=>{
+ if(typeof d!=='string'||d.length!==10||!/^[12]\d{3}-\d\d-\d\d$/.test(d))return false;
+ const m=Number(d.slice(5,7)),n=Number(d.slice(8));
+ if(m<1||m>12||n<1)return false;
+ if(m!==2||n!==29)return n<=monthDays[m];
+ const y=Number(d.slice(0,4));
+ return y%4===0&&(y%100!==0||y%400===0)
+};
 const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
 const diff=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 const days=p=>diff(p.start,p.end)+1;
@@ -97,16 +107,30 @@ const interestNote={
 function generate(p,opt={}){
  const pinned=opt.keep||[],extras=(opt.must||split(p.must)).slice(),used=new Set(pinned.map(x=>x.pin||x.n));
  const pace=Math.max(0,paces.indexOf(opt.pace||p.pace)),stops=[];
+ // A reviewed landmark is tied to its own city. Reserve its slot even
+ // when another language was used. Unrecognised text stays a free stop.
+ const bound=new Map(),reserved=new Set(),lastDay=new Map(),allDays=dates(p);
+ for(const n of new Set(extras)){
+  let place=null;
+  for(const c of p.cities){
+   const pin=A.matchPin(c,n);if(!pin)continue;
+   if(place&&place.pin.id!==pin.id){place=null;break}
+   place={city:c.name,pin}
+  }
+  if(place){bound.set(n,place);reserved.add(place.pin.id)}
+ }
+ if(bound.size)for(const d of allDays)lastDay.set(cityAt(p,d).name,d);
  let previous='',count=0,prior=null;
- for(const [i,d]of dates(p).entries()){
+ for(const [i,d]of allDays.entries()){
   const c=cityAt(p,d),name=c.name,switched=!!previous&&previous!==name,daysLeft=days(p)-i;
   if(switched)count=0;
   const label=p.tags[(i+(opt.offset||0))%p.tags.length],same=pinned.filter(x=>x.d===d);
   const score=x=>x.interests.reduce((r,k)=>r+(k===label?5:p.tags.includes(k)?2:0),0)+(opt.rain&&/展|購物|茶|館/.test(x.n+x.kind)?4:0);
   const pins=A.pins(c).filter(x=>!used.has(x.id)&&!used.has(x.n)).sort((a,b)=>score(b)-score(a));
-  const requested=extras.length?A.matchPin(c,extras[0]):null;
+  const eligible=n=>!bound.has(n)||bound.get(n).city===name;
+  const requested=bound.get(extras.find(eligible))?.pin;
   const area=requested?.area||pins[0]?.area;
-  const options=pins.filter(x=>x.area===area&&!extras.includes(x.n));
+  const options=pins.filter(x=>x.area===area&&!reserved.has(x.id)&&!extras.includes(x.n));
   const len=(opt.pace||p.pace)==='深度'?3:pace===0?1:2;
   const sequence=pace===0?['10:00']:pace===1?['09:45','14:15']:['09:30','13:30','16:00'];
   function add(t,n,dur,kind,extra={}){
@@ -119,10 +143,13 @@ function generate(p,opt={}){
   const times=far?[]:switched?(pace===2?['14:00','16:00']:['14:00']):sequence;
   for(let j=0;j<times.length;j++){
    const t=times[j],ride=j?p.ride:'';
-   if(extras.length&&(j===0||extras.length>=daysLeft)){
-    const n=extras[0],pin=A.matchPin(c,n);
+   const endHere=lastDay.get(name)===d;
+   let pick=endHere?extras.findIndex(n=>bound.get(n)?.city===name):-1;
+   if(pick<0&&(j===0||extras.length>=daysLeft))pick=extras.findIndex(eligible);
+   if(pick>=0){
+    const n=extras[pick],pin=bound.get(n)?.pin;
     if(add(t,n,90,pin?.kind||'自由探索',{ride,keep:true,note:pin?.note||'你指定的停靠點，待核對位置與時間。',...(pin?{area:pin.area,pin:pin.id,lat:pin.lat,lng:pin.lng}:{})})){
-     extras.shift();if(pin){used.add(pin.id);const ix=options.findIndex(x=>x.id===pin.id);if(ix>=0)options.splice(ix,1)}
+     extras.splice(pick,1);if(pin){used.add(pin.id);const ix=options.findIndex(x=>x.id===pin.id);if(ix>=0)options.splice(ix,1)}
     }
     continue
    }
@@ -140,7 +167,10 @@ function generate(p,opt={}){
   add('18:30',i===days(p)-1&&days(p)>1?'回程前留白':'晚餐與自由時間',75,i===days(p)-1&&days(p)>1?'休息':'美食',{flex:true});
   previous=name;prior=c;count++
  }
- for(const n of extras)stops.push(slot(p.end,'',n,60,'自由探索',{keep:true,auto:true,note:'指定地點，時間待安排。'}));
+ for(const n of extras){
+  const match=bound.get(n),day=lastDay.get(match?.city),pin=day&&match.pin;
+  stops.push(slot(day||p.end,'',n,60,pin?.kind||'自由探索',{keep:true,auto:true,note:'指定地點，時間待安排。',...(pin?{city:match.city,area:pin.area,pin:pin.id,lat:pin.lat,lng:pin.lng}:{})}))
+ }
  return [...pinned,...stops].sort(compare)
 }
 function prep(p){

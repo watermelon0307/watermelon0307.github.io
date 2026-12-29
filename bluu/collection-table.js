@@ -38,14 +38,19 @@ const TableToys=window.TableToys=(()=>{
    byFood.set(d.id,e.id);
    for(const study of [0,1,2])keys.set(model+(study?'_'+study:''),{ingredient:d.id,study})
  }
- function art(id){
+ // Only these two namespaces are registered here. Ordinary toy thumbnails
+ // (for example the nurse in Health) must not build the collection index.
+ function tableAsset(id){
+   if(typeof id!=='string'||!(id.startsWith('harvest_')||id.startsWith('feast_')))return;
    BluuBook.init();
-   const x=keys.get(id);
+   return keys.get(id)
+ }
+ function art(id){
+   const x=tableAsset(id);
    return x?.dish?'img/feast/'+x.dish+'.webp':x?.ingredient?Pantry.picture(x.ingredient):'img/toys/'+id+'.webp'
  }
  function placedKey(slot){
-   BluuBook.init();
-   const row=keys.get(slot);
+   const row=tableAsset(slot);
    return row?.ingredient?byFood.get(row.ingredient):slot
  }
  function placedLabel(slot){
@@ -61,8 +66,7 @@ const TableToys=window.TableToys=(()=>{
  let pendingPlate=false,retryAfter=0;
  function ensure(slot){
    if(!slot||BluuStudio.items.has(slot))return;
-   BluuBook.init();
-   const spec=keys.get(slot);
+   const spec=tableAsset(slot);
    // A saved prop can be in the room before the first visit to the gallery.
    // Don't delay BLUU, interrupt the scene or retry on every animation frame.
    if(spec&&window.BluuPacks&&!BluuPacks.ready('platter')){

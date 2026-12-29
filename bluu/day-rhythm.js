@@ -65,34 +65,97 @@ const BluuRhythm=window.BluuRhythm=(()=>{
  const switcher=x=>h`<div class="dyBands" role="group" aria-label="時段">${bands.map(([name],i)=>h`<button data-a="dyBand:${i}" aria-pressed="${i===x.b}">${name}</button>`)}
    <button data-a="dyBand:auto" aria-pressed="${!x.manual}" aria-label="自動切換時段" title="自動">${ic('time')}</button></div>`;
  const sky=['dy_sunrise','dy_balloon','dy_moonlight'];
+ const large=matchMedia('(min-width:700px)');
+ large.addEventListener?.('change',()=>{if(UI.tab==='home'&&!Sheet.st.length)UI.soft()});
  const visibleWeek=()=>!S.privateView()&&A.allowed('agenda');
  const week=(d=today(),inside=false)=>{
    if(!visibleWeek())return '';
-   const now=today(),start=monday(d);
+   const now=today(),start=monday(d),marks=inside||large.matches&&BluuDay.index().groups.size>0;
    // The home strip and the sheet always reference the same occurrence.
    // Do not materialise health records just to draw these calendar marks.
    return h`<div class="vwStrip" role="group" aria-label="一週日期">
     ${Array.from({length:7},(_,i)=>{
       const date=addDay(start,i),isToday=date===now;
-      const count=inside?BluuDay.onDay(date).length:0;
+      const count=marks?BluuDay.onDay(date).length:0;
       return h`<button data-a="${inside?'dyPickDay:':'dyBrief:'}${date}" aria-label="${date} 星期${wdOf(date)}${isToday?' 今天':''}${count?' '+count+' 項':''}"
        ${K.attr('aria-current',isToday?'date':null)} ${K.attr('aria-pressed',inside?String(date===d):null)} class="${count?'vwEvent':''}">
        <span>${isToday?'今':wdOf(date)}</span><b>${Number(date.slice(-2))}</b></button>`
     })}
    </div>`
  };
+ // The home strip reflects the selected part of the day. In automatic
+ // mode the next item can also be later today. Unscheduled items belong
+ // to the whole day. Only a position is retained between swipes.
+ let pos=0,version='';
+ const scheduled=()=>rows().filter(v=>v.active).sort((a,b)=>a.time.localeCompare(b.time));
+ function bucket(time,slots){
+    for(let i=slots.length-1;i>=0;i--)if(slots[i].time<=time)return slots[i].b;
+    return slots.at(-1)?.b
+ }
+ function cards(slot){
+    if(!visibleWeek())return [];
+    const day=today(),hm=nowHM(),key=[day,UI.visit,S.mode(),slot.i,slot.b,slot.manual,DB.version('lifeEntry'),DB.version('lifeEvent'),Vault.epoch].join('/');
+    if(key!==version){pos=0;version=key}
+    const list=BluuDay.planned(day);
+    if(!list.length)return [];
+    const slots=slot.manual?scheduled():null;
+    const active=[],next=[],open=[],earlier=[];
+    for(const x of list){
+       const live=x.kind==='agenda'&&x.time&&x.time<=hm&&x.end>hm;
+       if(x.time&&slots&&bucket(x.time,slots)!==slot.b&&!(live&&bucket(hm,slots)===slot.b))continue;
+       (live?active:!x.time?open:x.time>=hm?next:earlier).push(x)
+    }
+    return active.concat(next,open,earlier)
+ }
+ ACTS.brFlip=n=>{
+    if(UI.tab!=='home'||!visibleWeek()||Sheet.top()||Life.editing||!['1','-1'].includes(n))return;
+    const total=cards(current()).length+1;
+    if(total<2)return;
+    pos=(pos+total+Number(n))%total;
+    UI.render();
+    const box=$('.vwBrief .dyMain');
+    if(box&&!Life.reduced()&&!BluuBudget.saving)
+       box.animate?.([{translate:(16*Number(n))+'px 0',opacity:.55},{translate:'0 0',opacity:1}],{duration:180,easing:'ease-out'})
+ };
+ // Vertical drags scroll normally, pinching never changes the selection.
+ let slide=null,prevent=null;
+ const cancel=()=>{slide=null};
+ addEventListener('pointerdown',e=>{
+   cancel();prevent=null;
+   if(!e.isPrimary||e.button!==0||UI.tab!=='home'||Sheet.top()||Life.editing)return;
+   const node=e.target.closest('.vwBrief');
+   if(node?.querySelector('.brFlip')&&!e.target.closest('.dyBands,.dyPeriod,.brFlip'))
+     slide={node,id:e.pointerId,x:e.clientX,y:e.clientY}
+ },{passive:true});
+ addEventListener('pointerup',e=>{
+    const s=slide;cancel();
+    if(!s||s.id!==e.pointerId||!s.node.isConnected)return;
+    const dx=s.x-e.clientX,dy=s.y-e.clientY;
+    if(Math.abs(dx)<Math.max(39,Math.abs(dy)*1.7))return;
+    prevent=performance.now()+440;
+    ACTS.brFlip(dx>0?'1':'-1')
+ },{passive:true});
+ addEventListener('click',e=>{
+   if(!prevent||performance.now()>prevent||!e.detail||!e.target.closest('.vwBrief'))return;
+   e.preventDefault();e.stopImmediatePropagation();prevent=null
+ },true);
+ for(const type of ['blur','pointercancel','pagehide','bluu:covered'])addEventListener(type,cancel);
  const brief=()=>{
    const x=current(),privateView=S.privateView(),enabled=A.allowed(x.id);
    const active=Night.session&&!S.privateView()&&A.allowed('rest')&&S.visible('sleep')&&!Vault.locked('sleep')&&S.tracked().includes('sleep');
-   const next=active||S.privateView()?null:BluuDay.next();
+   const list=active||privateView?[]:cards(x);
+   if(pos>list.length)pos=0;
+   const next=list[pos];
+   const alt=list.length?h`<button class="brFlip" type="button" data-a="brFlip:1"
+     aria-label="下一則，現在是第 ${pos+1} 則，共 ${list.length+1} 則"><span>${pos+1} / ${list.length+1}</span>${ic('right')}</button>`:'';
    const n=privateView?'管理隱私設定':next?.n?[(next.time||''),next.n].filter(Boolean).join('  '):enabled?x.tip:'生活大小事，交給布嚕。';
    const name=privateView?'生活摘要已隱藏':active?Night.session.nap?'午睡計時中':'睡眠計時中':next?(next.time&&next.time>nowHM()?'接下來':next.kind==='agenda'&&next.time&&next.end>nowHM()?'進行中':'今天的安排'):x.n;
    const poster=BluuBudget.saving?x.pic:sky[x.b];
    return h`<section class="dyRhythm" data-band="${x.b}">
       <div class="dyBrief vwBrief">
        <div class="vwLandscape${BluuBudget.saving?' vwSmall':''}">${img(poster)}</div>
-       ${switcher(x)}
-       <button class="dyMain" data-a="${privateView?'lbPrivacy':active?'go:sleep':next?'dyView:'+next.id+':'+today():enabled?A.data.get(x.id).act:'dyBrief'}">
+       <div class="brRhythmBar">${switcher(x)}${alt}</div>
+       <button class="dyMain" aria-live="polite" data-a="${privateView?'lbPrivacy':active?'go:sleep':next?'dyView:'+next.id+':'+today():enabled?A.data.get(x.id).act:'dyBrief'}">
          <span><b>${name} ${ic('right')}</b><small>${active?'回到計時與提醒':n}</small></span></button>
        <div class="dyPeriod">
         <button class="dyView" data-a="dyBrief">${ic('cal')}今日事項</button>
@@ -142,7 +205,7 @@ const BluuRhythm=window.BluuRhythm=(()=>{
  function set(v){
    const key=S.keyOf('timeSlots');
    if(!DB.commit([['pref/'+key,{id:key,v}]]))return false;
-   stamp=timeKey();
+   pos=0;stamp=timeKey();
    if(UI.tab==='home'&&Stage.ok){Stage.env(1);Stage.schedule()}
    UI.render();return true
  }

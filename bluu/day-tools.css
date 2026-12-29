@@ -227,7 +227,7 @@
 .lbLine i img[data-ph]{object-fit:cover}
 .lbLine+.lbLine:before{content:'';position:absolute;left:75px;top:-50%;height:100%;border-left:2px dashed var(--day-edge)}
 .lbLine>span{flex:1;min-width:0;display:grid;gap:2px}
-.lbLine>span>*{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lbLine>span>b,.lbLine>span>small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .lbLine>span b{font-weight:600;font-size:1rem}
 .lbLine>svg{width:16px;color:var(--ink2)}
 .lbEntries h3{display:flex;gap:10px;align-items:baseline;margin:15px 0 5px;font:700 1.0625rem var(--round)}
@@ -418,7 +418,7 @@ body[data-tab=ask] .askbar{margin-top:auto;margin-bottom:7px}
 .spTotal span,.spTotal small,.spOne small{font-size:.8125rem;color:var(--ink2);line-height:1.5}
 .spTotal div{display:flex;flex-wrap:wrap;gap:7px 17px;border-top:1px solid var(--day-edge);padding-top:10px;margin-top:6px}
 .spTotal b{color:var(--ink);display:block}
-.spTotal+div:not(.spTotal){margin-top:12px}
+.dsSpend .spTotal+div:not(.spTotal){margin-top:12px}
 .spCheck{background:var(--space-soft);margin:12px 0 8px}
 .spCheck[aria-pressed=true]{background:var(--day-pane)}
 .spOne{display:flex;align-items:center;gap:8px;border-top:1px solid var(--day-edge);padding:3px 0}

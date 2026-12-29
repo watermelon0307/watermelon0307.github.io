@@ -26,7 +26,7 @@ const BluuOuting=window.BluuOuting=(()=>{
     }
     return list
  }
- function closet(d,wx,season,rotate=0){
+ function closet(d,wx,season,rotate=0,keep){
     if(!ok(d,'outfits'))return {parts:[],plans:[],missing:[],count:0};
     const plans=all('ensemble').filter(y=>y.d===d).sort((a,b)=>b.updated-a.updated);
     const selected=new Set(plans.flatMap(x=>x.parts));
@@ -36,6 +36,10 @@ const BluuOuting=window.BluuOuting=(()=>{
     const options=ready.filter(x=>!choice||choice==='四季'||x.season===choice||x.season==='四季');
     const bins=new Map();
     for(const x of options){
+       // One-tap completion never replaces a manually chosen layer.
+       const k=x.category;
+       if(keep?.has(k)||k==='連身'&&(keep?.has('上衣')||keep?.has('下身'))
+          ||(k==='上衣'||k==='下身')&&keep?.has('連身'))continue;
        if(!bins.has(x.category))bins.set(x.category,[]);
        const wears=history(x,'wear');
        bins.get(x.category).push({x,date:wears[0]?.d||'',used:wears.length})

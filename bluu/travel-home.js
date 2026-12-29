@@ -91,25 +91,84 @@
   const dlg=Sheet.top();dlg.chosen=dlg.chosen||new Map();dlg.chosen.set(city.name,city);
   $('#trNames').replaceChildren();el.focus()
  };
+ // A duration belongs to a new draft. Manual return dates and edits of
+ // existing tickets always take precedence over the suggested length.
+ function dateButtons(){
+   const saturday=J.relativeTrip('週末')?.start;
+   return h`<div class="brTripLengths" role="group" aria-label="設定日期或天數">
+     ${saturday?h`<button type="button" data-a="brTripLen:weekend" data-start="${saturday}">${ic('cal')}<span>週末 ${+saturday.slice(5,7)}/${+saturday.slice(8)}</span></button>`:''}
+     ${[2,3,5,7].map(n=>h`<button type="button" data-a="brTripLen:${n}">${n} 天</button>`)}
+   </div>`
+ }
+ function datesHint(f){
+  const {start,end}=f.elements,a=start.value,b=end.value,n=T.date(a)&&T.date(b)?T.diff(a,b)+1:0;
+  const box=$('#trRange',f);
+  if(!box)return;
+  const days=n>0?n:!b?Number(start.dataset.days)||0:0;
+  for(const button of $$('.brTripLengths button',f)){
+    const key=button.dataset.a.split(':')[1];
+    if(key==='weekend'){
+      const sat=J.relativeTrip('週末',T.date(a)?a:today())?.start;
+      if(sat&&button.dataset.start!==sat){
+        button.dataset.start=sat;
+        $('span',button).textContent='週末 '+ +sat.slice(5,7)+'/'+ +sat.slice(8)
+      }
+      button.title=sat+' 起的週末'
+    }
+    button.setAttribute('aria-pressed',String(key==='weekend'?a===button.dataset.start&&n===2:+key===days))
+  }
+  const label=$('.brTripRangeText',f);
+  const wd=d=>'週'+'日一二三四五六'[new Date(d+'T12:00:00').getDay()];
+  const desc=n===1?'當日來回':n+' 天 '+(n-1)+' 夜';
+  const error=n<0||b&&a&&n===0||n>730;
+  box.classList.toggle('brTripCheck',!!error);
+  if(n>0&&n<=730)label.textContent=(n===1?wd(a):wd(a)+' → '+wd(b))+'　'+desc;
+  else if(error)label.textContent=n>730?'最多 730 天，請調整日期':'請確認回程日期';
+  else if(days>0)label.textContent='選出發日後帶入 '+days+' 天';
+  else label.textContent=a?'請選擇回程日期':b?'請選擇出發日期':'選日期，或先選天數';
+  return n
+ }
+ ACTS.brTripLen=(key,button)=>{
+   const f=button.closest('form'),o=Sheet.top();if(!f||o?.id!==f.id||o.busy)return;
+   const {start,end}=f.elements;
+   if(key==='weekend'){
+     const sat=button.dataset.start;
+     if(sat!==J.relativeTrip('週末',T.date(start.value)?start.value:today())?.start)return toast('日期已變更，請重新開啟');
+     start.value=sat;
+     key='2'
+   }
+   if(!['2','3','5','7'].includes(key))return;
+   if(!start.value&&T.date(end.value))start.value=T.shift(end.value,1-Number(key));
+   start.dataset.days=key;
+   if(T.date(start.value))end.value=T.shift(start.value,Number(key)-1);
+   start.dataset.lastEnd=end.value;
+   datesHint(f)
+ };
  ACTS.trRange=(v,el)=>{
   const f=el.closest('form');const {start,end}=f.elements;
-  if(!T.date(start.value))return;
-  if(el===start&&(!T.date(end.value)||end.value<start.value||start.dataset.lastEnd===end.value)){
-   end.value=T.shift(start.value,(Number(start.dataset.days)||5)-1);
-   if(start.dataset.days)start.dataset.lastEnd=end.value
-  }else if(el===end)delete start.dataset.lastEnd;
-  const n=T.diff(start.value,end.value);
-  $('#trRange').textContent=T.date(end.value)&&n>=0?(n+1)+' 天 '+n+' 夜':'請確認回程日期'
+  if(el===start&&T.date(start.value)){
+   const fixed=start.dataset.days&&start.dataset.lastEnd===end.value;
+   if(fixed||(!end.value&&!start.hasAttribute('data-edit-trip'))){
+     end.value=T.shift(start.value,(Number(start.dataset.days)||5)-1);
+     start.dataset.lastEnd=end.value
+   }
+  }else if(el===end){
+   delete start.dataset.lastEnd;delete start.dataset.days
+  }
+  datesHint(f)
  };
  const launch=(pref={},kind='new')=>{
   const orig=kind==='edit',isCopy=kind==='copy',d0=isCopy?'':pref.start;
   const defaults=(pref.cities||[]).map(c=>c.name).join('、')||pref.dest;
   const body=()=>h`<div class="trCreate">
-   ${orig||isCopy?'':select('mode','規劃方式',[['online','AI 安排行程'],['local','布嚕本機安排'],['manual','自己規劃']],pref.mode||(J.aiAvailable()?'online':'local'))}
-   ${input('dest','想去哪裡？',defaults,'text',{ph:'東京、京都',input:'trDest',req:true,maxlength:280,note:'多座城市依序用「、」隔開'})}
+   ${orig||isCopy?'':h`<div class="brTripMode">${img('dy_flight')}${select('mode','規劃方式',[['online','AI 安排行程'],['local','布嚕本機安排'],['manual','自己規劃']],pref.mode||(J.aiAvailable()?'online':'local'))}</div>`}
+   ${input('dest','想去哪裡？',defaults,'text',{ph:'多城用「、」分隔　例 東京、京都',input:'trDest',req:true,maxlength:280})}
    <div id="trNames"></div>
-   ${group(input('start','出發日期',d0,'date',{req:true,change:'trRange'}),input('end','回程日期',isCopy?'':pref.end,'date',{req:true,change:'trRange'}))}
-   <small id="trRange" aria-live="polite"></small>
+   <div class="brDateBox">
+    ${group(input('start','出發日期',d0,'date',{req:true,change:'trRange'}),input('end','回程日期',isCopy?'':pref.end,'date',{req:true,change:'trRange'}))}
+    ${orig?'':dateButtons()}
+    <small id="trRange" aria-live="polite">${ic('route')}<span class="brTripRangeText"></span></small>
+   </div>
    ${group(num('size','人數',pref.size||1,{req:true,min:1,max:60,step:1}),select('pace','節奏',T.paces,pref.pace||'經典'))}
    ${group(num('per','每人預算',pref.per||'',{ph:'選填',step:.01}),select('base','幣別',T.currencies,pref.base||'TWD'))}
    <h3>想體驗什麼？</h3>
@@ -153,10 +212,14 @@
     f.elements.mode.onchange=update;update()
    }
    const el=f.elements.start;
-   if(pref.draftDays){el.dataset.days=pref.draftDays;el.dataset.lastEnd=f.elements.end.value}
-   if(T.date(el.value)&&T.date(f.elements.end.value))ACTS.trRange(el.value,el);
-   else if(pref.checkEnd)$('#trRange').textContent='請確認回程日期';
-   else if(pref.draftDays)$('#trRange').textContent='選出發日後帶入 '+pref.draftDays+' 天'
+   const fresh=!el.dataset.draftReady;
+   if(fresh){
+     el.dataset.draftReady='1';
+     if(orig||pref.checkEnd)el.setAttribute('data-edit-trip','');
+     if(pref.draftDays&&!orig&&!isCopy){el.dataset.days=pref.draftDays;el.dataset.lastEnd=f.elements.end.value}
+   }
+   datesHint(f);
+   if(fresh&&pref.checkEnd)$('#trRange span',f).textContent='請確認回程日期';
   }})
  };
  J.launch=launch;
@@ -167,71 +230,379 @@
  ACTS.trEdit=()=>launch(work(),'edit');
  ACTS.trCopy=()=>launch(work(),'copy');
 
- function previewStop(x,kept){
+ // Allocate controls only to new suggestions. Identifiers also present
+ // in the original itinerary are immutable here, even for earlier AI days.
+ // An entire date left unchecked keeps the previous version of that date.
+ function stagePlan(p,rows,keep,focus){
+   const source=rows.filter(x=>!keep?.has(x.id)&&!J.fixedStop(x)&&(!keep||x.ai));
+   if(!source.length)return null;
+   const ids=new Map(source.map((x,i)=>[x.id,i])),off=new Set(),changes=new Map();
+   const days=[...new Set((keep?source:rows).map(x=>x.d))].sort();
+   const chosen=x=>!off.has(x.id);
+   const stop=x=>changes.get(x.id)||x;
+   const card={p,rows,keep,source,ids,off,changes,days,chosen,stop,
+      expanded:null,page:Math.max(0,Math.floor(days.indexOf(focus)/7)),
+      capture(){
+        card.expanded=new Set($$('#modal .trDraftDays details[open]').map(el=>el.dataset.d))
+      },
+      display(){return rows.map(stop)},
+      include(list){
+        // A stopped suggestion can be re-enabled after another stop moved.
+        // Check both the incoming and already-enabled rows for collisions.
+        const selecting=new Set(list.map(x=>x.id));
+        const taken=rows.filter(x=>chosen(x)||selecting.has(x.id)).map(stop);
+        for(const [id,x] of changes){
+           if(!chosen(x)&&!selecting.has(id))continue;
+           const a=T.minutes(x.t),b=a+x.dur;
+           const conflict=taken.find(y=>y.d===x.d&&y.id!==x.id&&T.time(y.t)&&a<T.minutes(y.t)+(+y.dur||0)&&T.minutes(y.t)<b);
+           if(conflict){toast('行程重疊，請先調整時間');return false}
+        }
+        for(const x of list)off.delete(x.id);
+        return true
+      },
+      result(){
+        const use=source.filter(chosen),dates=new Set(use.map(x=>x.d));
+        const list=!keep?rows.filter(chosen):[
+          ...p.stops.filter(x=>!dates.has(x.d)),
+          ...rows.filter(x=>dates.has(x.d)&&chosen(x))
+        ];
+        const stops=list.map(stop).sort(T.compare);
+        const count=new Set(use.filter(x=>x.ai).map(x=>x.d)).size;
+        return {stops,count,total:use.length,notice:count?'採用 AI 建議 '+count+' 天':'未選取 AI 建議'}
+      },
+      finalize(){
+        if(!off.size&&!changes.size)return p;
+        const q={...p},result=card.result();
+        q.stops=result.stops;
+        if(p.mode==='online'){q.onlineDay=result.count;q.onlineNotice=result.notice;if(!result.count)q.mode='manual'}
+        // Recompute only the items generated with a brand-new trip. A saved
+        // trip goes through the regular packing/notes proposal instead.
+        if(off.size){
+          for(const k of ['pack','notes','todo'])q[k]=p[k].filter(x=>!x.auto||x.keep||x.done||x.before!=null);
+          T.apply(q,T.propose(q))
+        }
+        return q
+      },
+      header(){
+        const count=source.length-off.size;
+        return h`<div class="trSelect">
+          <span role="status">已選 ${count} / ${source.length} 站</span>
+          <button data-a="trChooseAll">${off.size?'全選':'清除選取'}</button>
+          ${changes.size?h`<button data-a="trResetTimes">還原時間</button>`:''}
+        </div>`
+      }
+   };
+   return card
+ }
+ J.stagePlan=stagePlan;
+ function refreshDraft(card,what){
+   if(!card||Sheet.top()?.itinerary!==card)return;
+   card.capture();Sheet.refresh();
+   const button=what&&$('#modal [data-a="'+what+'"]');
+   button?.focus({preventScroll:true})
+ }
+ ACTS.trChooseAll=()=>{
+   const c=Sheet.top()?.itinerary;if(!c)return;
+   if(c.off.size){if(!c.include(c.source))return}else c.source.forEach(x=>c.off.add(x.id));
+   refreshDraft(c,'trChooseAll')
+ };
+ ACTS.trResetTimes=()=>{
+   const c=Sheet.top()?.itinerary;if(!c)return;
+   c.changes.clear();refreshDraft(c,'trChooseAll')
+ };
+ ACTS.trChooseDay=d=>{
+   const c=Sheet.top()?.itinerary;if(!c)return;
+   const rows=c.source.filter(x=>x.d===d),all=rows.every(c.chosen);
+   if(all)rows.forEach(x=>c.off.add(x.id));else c.include(rows);
+   refreshDraft(c,'trChooseDay:'+d)
+ };
+ ACTS.trChooseStop=i=>{
+    const c=Sheet.top()?.itinerary,x=c?.source[i];if(!x)return;
+    if(c.chosen(x))c.off.add(x.id);else c.include([x]);
+    refreshDraft(c,'trChooseStop:'+i)
+ };
+ ACTS.trDraftTime=i=>{
+    const c=Sheet.top()?.itinerary,x=c?.source[i];
+    if(!x||!c.chosen(x))return;
+    const s=c.stop(x);
+    const others=c.display().filter(r=>r.id!==x.id&&r.d===x.d&&c.chosen(r)&&T.time(r.t)).sort(T.compare);
+    const fixed=J.planGaps({...c.p,stops:c.rows.filter(r=>!c.ids.has(r.id))},x.d);
+    function checkTime(v){
+       const a=T.minutes(v.t),n=+v.dur,b=a+n;
+       if(!T.time(v.t)||!Number.isInteger(n)||n<5||n>360)return '停留時間請填 5 至 360 分鐘';
+       if(b>1440)return '這一站會跨到隔天';
+       for(const y of others){
+         const start=T.minutes(y.t),end=start+(+y.dur||0);
+         if(a<end&&b>start)return '與「'+y.n+'」重疊';
+       }
+       if(!fixed.some(([l,r])=>l<=a&&b<=r))return '請保留轉場與搭機時間';
+       return ''
+    }
+    K.form('調整時間',()=>h`<div class="trRetiming">
+      <small>${day(s.d)} · ${T.cityAt(c.p,s.d).name}</small><h3>${s.n}</h3>
+      <div class="bkFields">${input('t','到達時間',s.t,'time',{req:true})}${num('dur','停留分鐘',s.dur,{min:5,max:360,step:1,req:true})}</div>
+      <div role="status" class="trClockResult"></div>
+      ${others.length?h`<div class="trAside">${others.map(y=>h`<p><time>${y.t} – ${T.hm(T.minutes(y.t)+(+y.dur||0))||'次日'}</time>${y.n}</p>`)}</div>`:''}
+     </div>`,v=>{
+       const error=checkTime(v);if(error)throw Error(error);
+       if(x.t===v.t&&x.dur===+v.dur)c.changes.delete(x.id);
+       else c.changes.set(x.id,{...x,t:v.t,dur:+v.dur});
+       Sheet.close();
+       $('#modal [data-a="trDraftTime:'+i+'"]')?.scrollIntoView({block:'nearest'})
+     },{button:'套用到草稿',after:f=>{
+       const update=()=>{
+         const v={t:f.elements.t.value,dur:f.elements.dur.value},target=$('.trClockResult',f);
+         $('.bkError',f).textContent='';
+         const bad=checkTime(v),end=T.minutes(v.t)+Number(v.dur);
+         const tight=others.some(y=>{
+           const a=T.minutes(y.t),b=a+(+y.dur||0);
+           return T.minutes(v.t)<b+15&&end>a-15
+         });
+         target.textContent=bad||'預計離開 '+(T.hm(end)||'24:00')+(tight?' · 轉場少於 15 分鐘':'')
+       };
+       f.oninput=update;update()
+     }})
+ };
+ function previewStop(x,kept,card){
   const pin=A.coord(x.lat,x.lng),saved=kept?.has(x.id),label=saved?'保留':x.ai?'AI':x.keep?'指定':'';
-  return h`<li class="trDraftRow">
-   <time>${x.t||'待定'}</time><i>${ic(J.code(x.kind))}</i>
-   <span><b>${x.n}</b><small>${[label,x.area||x.kind,x.dur?J.minutesLabel(x.dur):''].filter(Boolean).join(' · ')}</small></span>
-   ${pin?h`<span class="trLocated" role="img" aria-label="已標記" title="已標記">${ic('pin')}</span>`:''}
+  const i=card?.ids.get(x.id),pick=i!==undefined,on=!pick||card.chosen(x);
+  const time=pick&&on?h`<button class="trTimePick" data-a="trDraftTime:${i}" aria-label="修改${x.n}的時間，${x.t}">${x.t||'待定'}</button>`:x.t||'待定';
+  return h`<li class="trDraftRow ${on?'':'trOff'}">
+   <time>${time}</time><i>${ic(J.code(x.kind))}</i>
+   <span><b>${x.n}</b><small>${[label,x.area||x.kind,x.dur?J.minutesLabel(x.dur):''].filter(Boolean).join(' · ')}${pin?h`<span class="trLocated" role="img" aria-label="已標記" title="已標記">${ic('pin')}</span>`:''}</small></span>
+   ${pick?h`<button class="trTick" data-a="trChooseStop:${i}" aria-pressed="${on}" aria-label="選擇${x.n}"><span>${on?ic('check'):''}</span></button>`:''}
   </li>`
  }
- J.draftDays=(p,rows,keep)=>{
+ ACTS.trPreviewPage=n=>{
+   const c=Sheet.top()?.itinerary;
+   if(!c||+n<0||+n*7>=(c.keep?c.days.length:T.days(c.p)))return;
+   c.page=+n;c.expanded=null;Sheet.refresh();
+   const rail=$('#modal .trPreviewRail');
+   rail?.scrollIntoView({block:'nearest'});$('.trPreviewRail button:not([disabled])')?.focus({preventScroll:true})
+ };
+ J.draftDays=(p,rows,keep,card)=>{
   const groups=new Map();
   for(const x of rows.slice().sort(T.compare)){
    if(!groups.has(x.d))groups.set(x.d,[]);
    groups.get(x.d).push(x)
   }
-  const dates=keep?[...groups.keys()].filter(d=>groups.get(d).some(x=>!keep.has(x.id))):T.dates(p);
+  const all=keep?[...groups.keys()].filter(d=>groups.get(d).some(x=>!keep.has(x.id))):T.dates(p);
+  const start=(card?.page||0)*7,dates=card?all.slice(start,start+7):all;
   const first=dates.find(d=>groups.has(d));
-  return h`<div class="trDraftDays">${dates.map(d=>{
+  return h`${card?.header()||''}${card&&all.length>7?h`<div class="trPreviewRail">
+    <button data-a="trPreviewPage:${card.page-1}" aria-label="前 7 天" ${attr('disabled',!start)}>${ic('left')}</button>
+    <span>${day(dates[0])} – ${day(dates.at(-1))}</span>
+    <button data-a="trPreviewPage:${card.page+1}" aria-label="後 7 天" ${attr('disabled',start+7>=all.length)}>${ic('right')}</button></div>`:''}
+   <div class="trDraftDays">${dates.map(d=>{
    const stops=groups.get(d)||[],label=day(d)+' · '+T.cityAt(p,d).name;
-   const list=stops.length?h`<ol>${stops.map(x=>previewStop(x,keep))}</ol>`:quiet('保留空檔');
-   return dates.length===1?h`<h3>${label}</h3>${list}`:h`<details${attr('open',first===d)}><summary>${label} <small>${stops.length} 站</small></summary>${list}</details>`
+   const optional=card?stops.filter(x=>card.ids.has(x.id)):[];
+   const total=stops.filter(x=>!card||card.chosen(x)).length;
+   const list=stops.length?h`<ol>${stops.map(x=>previewStop(x,keep,card))}</ol>
+     ${optional.length>1?h`<button class="trChooseDay" data-a="trChooseDay:${d}">${optional.every(card.chosen)?'取消這天的建議':'全選這天的建議'}</button>`:''}
+     ${keep&&optional.length&&!optional.some(card.chosen)?quiet('當天保留原行程'):''}`:quiet('保留空檔');
+   return all.length===1?h`<h3>${label}</h3>${list}`:h`<details data-d="${d}"${attr('open',card?.expanded?card.expanded.has(d):first===d)}><summary>${label} <small>${total} 站</small></summary>${list}</details>`
   })}</div>`
  };
+
  function preview(p){
    const days=T.days(p),allocated=T.stats(p).budget,ai=p.mode==='online';
-   const o={title:ai?'預覽 AI 行程':'預覽旅行計畫',trip:p,body:()=>h`<div class="trPage trPreview">
-    <span class="over">BLUU　/　${ai?'AI DRAFT':'PREVIEW'}</span>
-    <h2>${p.name}</h2><p class="trBrief"><span>${span(p)}</span><span>${days} 天${days>1?' '+(days-1)+' 夜':''} · ${p.size} 人</span></p>
-    ${p.stops.length?J.draftDays(p,p.stops):''}
-    ${ai&&days>1?quiet(p.onlineNotice||'AI 已安排 '+p.onlineDay+' 天','spark'):''}
-    ${J.aiReview(p)}
+   const c=stagePlan(p,p.stops);
+   const o={itinerary:c,capture:()=>c?.capture(),title:ai?'預覽 AI 行程':'預覽旅行計畫',trip:p,body:()=>{
+    const q=c?.finalize()||p;
+    return h`<div class="trPage trPreview">
+    <div class="trStamp">
+     <div><span class="over">BLUU ・ ${ai?'AI DRAFT':'TRIP'}</span>
+      <h2>${p.name}</h2><p class="trBrief"><span>${span(p)}</span><span>${days} 天${days>1?' '+(days-1)+' 夜':''} · ${p.size} 人</span></p></div>
+     <span aria-hidden="true">${img(p.ride==='電車'?'dy_train':'dy_flight')}</span>
+    </div>
+    ${p.stops.length?J.draftDays(p,c?.display()||p.stops,null,c):''}
+    ${ai&&days>1?quiet(q.onlineNotice||'AI 已安排 '+q.onlineDay+' 天','spark'):''}
+    ${J.aiReview(p,c?.off.size?q.stops.filter(x=>x.ai):null)}
     ${!ai&&p.cities.some(c=>!A.pins(c).length)?quiet('未收錄的地點可自行安排'):''}
     ${p.stops.length?quiet('請核對開放時間和班次'):''}
-    <div class="trNumbers">${[[p.stops.length,'行程'],[p.pack.length,'行李'],[p.notes.length,'須知']].map(([x,n])=>h`<div><strong>${x}</strong><span>${n}</span></div>`)}</div>
+    <div class="trNumbers">${[[q.stops.length,'行程'],[q.pack.length,'行李'],[q.notes.length,'須知']].map(([x,n])=>h`<div><strong>${x}</strong><span>${n}</span></div>`)}</div>
     ${p.cities.map(c=>h`<p class="trCityLine">${ic('pin')}<b>${c.name}</b>${BluuAtlas.regionOf(c)||'待確認地區'}<small>${c.zone||'時區待確認'} · ${c.currency||'幣別待確認'}</small></p>`)}
     ${allocated?h`${head2('總預算　'+T.money(allocated,p.base))}<p>每日預算 ${T.money(allocated/days,p.base)}</p>`:quiet('預算可在帳本補登','wallet')}
-   </div>`,foot:()=>h`${btn('close','回去修改','s')}${btn('trConfirm','建立這本手帳','','book')}`};
+   </div>`},foot:()=>h`${btn('close','回去修改','s')}${btn('trConfirm','建立手帳','','book')}`};
    Sheet.open(o)
  }
  J.preview=preview;
  ACTS.trConfirm=()=>{
-  const p=Sheet.top()?.trip;if(!p)return;
+  const o=Sheet.top(),p=o?.itinerary?.finalize()||o?.trip;if(!o?.trip||!p)return;
   try{J.store(p);J.show='all';go('book',p);toast('已建立「'+p.name+'」')}catch(e){toast(e.message)}
  };
- ACTS.trExplore=()=>Sheet.open({title:'探索目的地',body:()=>h`<div class="trPage"><div class="trCities all">${[...A.featured.keys()].map(J.cityCard)}</div>${quiet('也可以輸入清單外的地名')}${btn('trNew','自己輸入目的地','wide','plus')}</div>`});
- ACTS.trCity=k=>{
-  const c=A.featured.get(k);if(!c)return;
-  Sheet.open({title:c.name,body:()=>h`<div class="trSpotHead">${J.cityArt(k)}<div><h3>${k}</h3><p>${BluuAtlas.regionOf(c)} · ${c.currency}</p>${A.browse(c)?link(A.browse(c)[1],A.browse(c)[0]):''}</div></div>
-    <h3>想逛哪些地方？</h3><div class="trTagList">${A.pins(c).map(x=>check('trPin',x.n,false,x.id))}</div>${quiet('選取想去的景點，建立時可先放進行程。')}`,city:c,foot:()=>h`${btn('trAddWish:'+k,'存願望','s','heart')}${btn('trFromCity','安排旅行','','plane')}`})
+ // A draft belongs to one picker. Typing and selecting are local, even if
+ // the next screen offers online planning. No destination log is created.
+ const cityKey=c=>c.key||c.cc+' '+c.name;
+ const available=(c,rows)=>rows.find(r=>cityKey(r.c)===cityKey(c));
+ const stampQuery=(v,target,ph)=>h`<label class="brSpotSearch">${ic('search')}<input data-i="${target}" value="${v}" type="search" placeholder="${ph}" aria-label="${ph}" maxlength="86" autocomplete="off" spellcheck="false" enterkeyhint="search"></label>`;
+ const pickLabel=({c,pins},i)=>h`<article class="brPickedCity">
+    <button data-a="trSpot:${i}" type="button"><small>${i+1}</small>${J.cityArt(c.key)}<span><b>${c.name}</b><em>${pins.length?pins.length+' 個景點':'選景點'}</em></span></button>
+    <div>${i?icoBtn('trUp:'+i,'left','往前移動'+c.name):''}${icoBtn('trDropCity:'+i,'x','移除'+c.name)}</div>
+  </article>`;
+ function canPlan(rows){
+   const dest=rows.map(r=>r.c.name);
+   if(rows.length>40||dest.join('、').length>280)return toast('這條路線太長，請分開安排');
+   if(new Set(dest).size!==dest.length)return toast('同名城市請分開安排');
+   if(dest.some(n=>T.split(n).length!==1))return toast('請自行輸入城市簡稱');
+   if(rows.flatMap(r=>r.pins).map(p=>p.n).join('、').length>900)return toast('景點太多，請分開安排');
+   return true
+ }
+ function planCities(rows){
+   if(!rows?.length||canPlan(rows)!==true)return;
+   const all=rows.flatMap(r=>r.pins);
+   return launch({cities:rows.map(r=>r.c),must:all.map(x=>x.n).join('、'),tags:K.uniq(all.map(x=>x.kind))})
+ }
+ function cityResult(o){
+   const host=$('#trSpotResults');if(!host||o!==Sheet.top())return;
+   const q=o.query.trim();
+   o.choices=[];
+   if(q&&A.pending(q,host,()=>cityResult(o)))return;
+   host._atlas=null;
+   const list=q?A.search(q,28):[...A.featured.values()];
+   const cards=list.filter(c=>A.featured.has(c.key)),others=list.filter(c=>!A.featured.has(c.key));
+   o.choices=others;
+   const result=h`${cards.length?h`<div class="trCities all">${cards.map(c=>J.cityCard(c.key,!!available(c,o.cities)))}</div>`:''}
+     ${others.length?h`<div class="brOtherCities">${others.map((c,i)=>h`<button data-a="trResultCity:${i}" type="button">
+       ${ic(available(c,o.cities)?'check':'pin')}<span><b>${c.name}</b><small>${A.regionOf(c)} · ${c.zone}</small></span>${ic('right')}</button>`)}</div>`:''}
+     ${!list.length?quiet('沒有結果，也可手動填寫'):''}
+     ${q?h`<button class="brCityFree" type="button" data-a="trSpotFree">${ic('edit')}自行輸入目的地</button>`:''}`;
+   host.innerHTML=val(result)
+ }
+ ACTS.trFindCity=(v,el)=>{
+   const o=Sheet.top();if(!o?.cities||!el.isConnected)return;
+   o.query=v;
+   if(!o.composing)cityResult(o)
+ };
+ ACTS.trSpotFree=()=>{
+   const o=Sheet.top();if(!o?.cities)return;
+   const cities=o.cities.map(r=>r.c),all=o.cities.flatMap(r=>r.pins);
+   const dest=cities.map(c=>c.name).concat(o.query.trim()).filter(Boolean).join('、');
+   if(dest.length>280)return toast('城市名稱太長，請分開安排');
+   const f=launch({dest,must:all.map(x=>x.n).join('、'),tags:K.uniq(all.map(x=>x.kind))});
+   f.chosen=new Map(cities.map(c=>[c.name,c]))
+ };
+ function openAtlas(cities=[]){
+   const o={title:'探索目的地',cities,query:'',choices:[],protected:true,
+    body:()=>h`<div class="trPage brSpotHub">
+      ${stampQuery(o.query,'trFindCity','搜尋城市或地區')}
+      ${o.cities.length?h`<div class="brCityStrip" role="group" aria-label="選取的城市">${o.cities.map(pickLabel)}</div>`:''}
+      <div id="trSpotResults" aria-live="polite"></div>
+    </div>`,
+    foot:()=>o.cities.length?btn('trPlanCities','安排旅行 · '+o.cities.length+' 城','wide','route'):btn('trSpotFree','自己輸入目的地','wide s','edit'),
+    after(){
+     const el=$('#modal [data-i="trFindCity"]');
+     o.composing=false;
+     el.oncompositionstart=()=>o.composing=true;
+     el.oncompositionend=()=>{o.composing=false;ACTS.trFindCity(el.value,el)};
+     cityResult(o);
+     if(o.shiftTo!=null){
+       const strip=$('.brCityStrip');
+       const node=strip?.children[o.shiftTo];
+       if(node)strip.scrollLeft=node.offsetLeft-strip.offsetLeft;
+       o.shiftTo=null
+     }
+    },
+    onClose(){o.query='';o.cities=[];o.choices=[]}
+   };
+   Sheet.open(o)
+ }
+ ACTS.trExplore=()=>openAtlas();
+ ACTS.trUp=i=>{
+  const o=Sheet.top(),a=o?.cities;
+  if(!a?.[i]||!a[i-1])return;
+  a.splice(i-1,0,a.splice(+i,1)[0]);o.shiftTo=+i-1;Sheet.refresh();
+  const el=$('.brCityStrip')?.children[i-1];
+  if(el)$(i>1?'[data-a^="trUp:"]':'[data-a^="trSpot:"]',el)?.focus({preventScroll:true})
+ };
+ ACTS.trDropCity=i=>{
+  const o=Sheet.top();if(!o?.cities?.[i])return;
+  o.cities.splice(+i,1);o.shiftTo=Math.min(+i,o.cities.length-1);Sheet.refresh()
+ };
+ ACTS.trPlanCities=()=>planCities(Sheet.top()?.cities);
+ function paintSpots(o){
+   const box=$('#modal .brPinList');if(o!==Sheet.top()||!box)return;
+   const list=o.all.filter(x=>A.matches(x,o.filter));
+   box.innerHTML=val(h`<div class="trTagList">${list.slice(0,o.limit).map(x=>check('trPin',x.n,o.marked.has(x.id),x.id))}</div>
+     ${!list.length?quiet('找不到景點，換個名稱試試'):''}
+     ${list.length>o.limit?btn('trMorePins','更多景點 · '+(list.length-o.limit),'s sm wide','down'):''}`)
+ }
+ function showCity(c,owner){
+  if(!c)return;
+  const row=available(c,owner?.cities||[]);
+  const all=A.landmarks(c).filter(x=>T.split(x.n).length===1&&A.matchPin(c,x.n)?.id===x.id);
+  const official=A.browse(c);
+  const name=A.featured.has(c.key)?(c.key==='HongKong'?'Hong Kong':c.key):'';
+  const o={title:c.name,city:c,owner,all,limit:14,marked:new Set((row?.pins||[]).map(x=>x.id)),filter:'',protected:true,
+   body:()=>h`<section class="brSpot">
+     <div class="trSpotHead">${J.cityArt(c.key)}<div>
+       ${name&&name!==c.name?h`<h3>${name}</h3>`:''}
+       <p>${A.regionOf(c)}${c.currency?' · '+c.currency:''}</p>
+       ${!name&&c.zone?h`<p>時區 · ${c.zone}</p>`:''}
+       ${official?link(official[1],official[0].length>11?'旅遊參考資料':official[0]):''}
+     </div></div>
+     ${all.length?h`<div class="brPinHeader"><h3>想逛哪些地方？</h3><span role="status">已選 ${o.marked.size}</span></div>
+      ${all.length>10?stampQuery(o.filter,'trFindPin','找景點、區域或主題'):''}
+      <div class="brPinList"></div>`:quiet('加入後可自行填寫景點')}
+     ${!owner?h`<button data-a="trSpotAdd" class="brCityFree" type="button">${ic('plus')}再加一座城市</button>`:''}
+   </section>`,
+   foot:()=>h`${btn('trSpotWish','存願望','s','heart')}
+      ${owner?btn('trSpotAdd',row?'更新景點':'加入路線','',row?'check':'plus'):btn('trFromCity','安排旅行','','plane')}`,
+   after(){
+     if(!all.length)return;
+     paintSpots(o);
+     $('.brPinList').onchange=e=>{
+       const {value,checked,name}=e.target;if(name!=='trPin')return;
+       if(checked)o.marked.add(value);else o.marked.delete(value);
+       $('.brPinHeader span').textContent='已選 '+o.marked.size
+     }
+   }
+  };
+  Sheet.open(o)
+ }
+ const packPlace=o=>({c:o.city,pins:o.all.filter(x=>o.marked.has(x.id))});
+ ACTS.trCity=k=>showCity(A.featured.get(k),Sheet.top()?.cities?Sheet.top():null);
+ ACTS.trSpot=i=>showCity(Sheet.top()?.cities?.[i]?.c,Sheet.top());
+ ACTS.trResultCity=i=>showCity(Sheet.top()?.choices?.[i],Sheet.top());
+ ACTS.trSpotWish=()=>{const o=Sheet.top();if(o?.city)wishForm(o.city,packPlace(o).pins)};
+ ACTS.trMorePins=()=>{
+   const o=Sheet.top(),n=o.limit;o.limit+=14;paintSpots(o);
+   $$('.brPinList input')[n]?.focus()
+ };
+ ACTS.trFindPin=v=>{const o=Sheet.top();o.filter=v;o.limit=14;paintSpots(o)};
+ ACTS.trSpotAdd=()=>{
+   const o=Sheet.top();if(!o?.marked)return;
+   const item=packPlace(o),a=o.owner?.cities?.slice()||[];
+   const i=a.indexOf(available(o.city,a)),j=i<0?a.length:i;
+   a[j]=item;
+   if(canPlan(a)!==true)return;
+   if(!o.owner)return openAtlas(a);
+   o.owner.cities=a;o.owner.query='';o.owner.shiftTo=j;o.owner.sc=0;
+   Sheet.close();
+   $('.brCityStrip button[data-a="trSpot:'+j+'"]')?.focus({preventScroll:true})
  };
  ACTS.trFromCity=()=>{
-  const c=Sheet.top()?.city;if(!c)return;
-  const ids=$$('#modal input[name="trPin"]:checked').map(x=>x.value),pins=A.pins(c).filter(x=>ids.includes(x.id));
-  launch({cities:[c],tags:K.uniq(pins.map(x=>x.kind)),must:pins.map(x=>x.n).join('、')})
+   const o=Sheet.top();if(o?.marked)planCities([packPlace(o)])
  };
- function wishForm(c){
-  return K.form('旅行願望',()=>h`${input('n','想去的地方',c?.name||'','text',{req:true})}${area('note','想看的風景','','想拜訪的店、想拍的畫面…')}${input('url','參考網址',A.browse(c)?.[1]||'','url',{ph:'https://…',maxlength:1000})}`,v=>{
+ function wishForm(c,pins=[]){
+  const preserve=!!Sheet.top()?.marked;
+  return K.form('旅行願望',()=>h`${input('n','想去的地方',c?.name||'','text',{req:true})}${area('note','想看的風景',pins.map(x=>x.n).join('、'),'想拜訪的店、想拍的畫面…')}${input('url','參考網址',A.browse(c)?.[1]||'','url',{ph:'https://…',maxlength:1000})}`,v=>{
    const id=uid('wish');K.save('tripWish',{id,n:K.ensure(v.n),at:today(),note:v.note,url:K.validLink(v.url)});
+   if(preserve){Sheet.close();toast('已加入旅行願望');return}
    Sheet.closeAll(true);ACTS.trWish()
-  },{button:'加入願望清單',icon:'heart'})
+  },{button:'加入願望清單',icon:'heart',protected:true})
  }
  ACTS.trAddWish=k=>wishForm(A.featured.get(k));
- ACTS.trWish=()=>Sheet.open({title:'旅行願望清單',body:()=>{
+ ACTS.trWish=()=>Sheet.open({title:'旅行願望清單',protected:true,body:()=>{
   const list=DB.all('tripWish').filter(x=>T.validId(x.id));
   return h`${list.length?list.map(x=>h`<section class="trWish"><h3>${x.n}</h3><p>${x.note}</p>${x.url?link(x.url,'參考資料'):''}${row(btn('trWishPlan:'+x.id,'安排旅行','sm s','plane'),icoBtn('trForget:'+x.id,'trash','移除願望'))}</section>`):empty('heart','還沒有想去的地方','在這裡記下想去的城市或口袋名單。','trExplore','探索目的地')}`
- },foot:()=>btn('trAddWish','新增願望','wide','plus')});
+ },foot:()=>h`${btn('trExplore','找城市','s','globe')}${btn('trAddWish','新增願望','','plus')}`});
  ACTS.trForget=id=>ask2('移除願望？','不會影響旅行行程。','移除',()=>{DB.del('tripWish',id);Sheet.refresh()});
- ACTS.trWishPlan=id=>{const x=DB.get('tripWish',id);if(x)launch({dest:x.n})};
+ ACTS.trWishPlan=id=>{
+  const x=DB.get('tripWish',id);if(!x)return;
+  const city=[...A.featured.values()].find(c=>c.name===x.n);
+  const pins=city&&T.split(x.note).map(s=>A.matchPin(city,s)).filter(Boolean);
+  if(pins?.length&&pins.map(x=>x.n).join('、').length<=900)return planCities([{c:city,pins}]);
+  launch({dest:x.n})
+ };
 })();

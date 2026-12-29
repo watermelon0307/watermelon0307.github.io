@@ -19,12 +19,12 @@ if(!window.YWIdn?.isCurrent?.()){
 <link rel="apple-touch-icon" href="img/launcher-180.png">
 <meta name="theme-color" content="#F6F9FC">
 
-<link rel="preload" as="style" href="theme-1ac93ebc959f.css" integrity="sha384-LMrD+wPITi7dRQgNAMYPtUPfCMUoc3AifUuwxJKGifDf3a+BEMx/WYNqIiz4PfRV">
-<link rel="preload" as="script" href="bluu-f4c79a5f00ee.js" integrity="sha384-yClxqkV1e+FX8nbbmuGWFkLbK+U6pca3a1ds+c256gWlJea9ds+ERyor+r/mMADm" data-entry>
+<link rel="preload" as="style" href="theme-7c95b7bd1452.css" integrity="sha384-iw+GXEv8tQWNloAZs6LqjvnK9eqsLoHVokxePbfXILKifHOOPoyDp+70FEqFXWw9">
+<link rel="preload" as="script" href="bluu-57cf23845eec.js" integrity="sha384-C79Mrkw7j0xTV654Ax0TpH4NVPAEBcnMw1GsGWw9z8q842eV8H8LeSZZvUckbrY0" data-entry>
 
 </head>
 <body data-tab="home">
-<style>
+<style id="dayStartRules">
 body>#dayStart~*{visibility:hidden;pointer-events:none}
 #dayStart{position:fixed;inset:0;z-index:2147483600;display:grid;place-items:center;align-content:center;background:#eef6ff;color:#426183;text-align:center;font:600 15px/1.6 system-ui,sans-serif}
 #dayStart img{display:block;object-fit:contain;}
@@ -64,7 +64,10 @@ body>#dayStart~*{visibility:hidden;pointer-events:none}
    clear();
    if(el.dataset.failed)return;
    if(!document.querySelector('#page>*'))return problem('啟動未完成，請重新載入');
-   el.remove()
+   // Keep this gate through errors. A successful start can drop the
+   // sibling rule instead of testing it on every later page.
+   el.remove();
+   document.getElementById('dayStartRules')?.remove()
  }
  btn.onclick=()=>location.reload();
  timer=setTimeout(()=>problem('還在準備中，請稍候'),12000);
@@ -73,7 +76,7 @@ body>#dayStart~*{visibility:hidden;pointer-events:none}
 })();
 </script>
 
-<link rel="stylesheet" href="theme-1ac93ebc959f.css" data-entry integrity="sha384-LMrD+wPITi7dRQgNAMYPtUPfCMUoc3AifUuwxJKGifDf3a+BEMx/WYNqIiz4PfRV">
+<link rel="stylesheet" href="theme-7c95b7bd1452.css" data-entry integrity="sha384-iw+GXEv8tQWNloAZs6LqjvnK9eqsLoHVokxePbfXILKifHOOPoyDp+70FEqFXWw9">
 <script>
 /* Select a single public placeholder before the room stylesheet can fetch it.
    Deep links start on the neutral loader. UI.go validates the actual route. */
@@ -101,6 +104,6 @@ body>#dayStart~*{visibility:hidden;pointer-events:none}
 <aside id="writeNotice" role="alert" hidden></aside>
 <div id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="bluu-f4c79a5f00ee.js" integrity="sha384-yClxqkV1e+FX8nbbmuGWFkLbK+U6pca3a1ds+c256gWlJea9ds+ERyor+r/mMADm" data-entry></script>
+<script defer src="bluu-57cf23845eec.js" integrity="sha384-C79Mrkw7j0xTV654Ax0TpH4NVPAEBcnMw1GsGWw9z8q842eV8H8LeSZZvUckbrY0" data-entry></script>
 </body>
 </html>

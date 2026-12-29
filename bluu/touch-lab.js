@@ -31,71 +31,12 @@ const BluuTouch=window.BluuTouch=(()=>{
  const combo=['','自然反應','驚喜彈跳','困惑歪頭','鼓鼓臉','鼓鼓臉','果凍晃動','果凍晃動','果凍晃動','蚊香眼','蚊香眼','糰子趴下'];
  const gestures={tap:'輕點',hold:'長按',circle:'畫圈',strokeX:'左右撫摸',strokeY:'上下撫摸',pull:'輕拉耳朵',knead:'捏捏臉頰',tickle:'滑過肚皮',swipeUp:'向上滑',swipeDown:'向下滑',swipeSide:'左右滑'};
  const gesturesReply={hold:'慢慢放鬆',circle:'轉圈蹭蹭',strokeX:'跟著手指',strokeY:'軟綿綿伸縮',pull:'耳尖回彈',knead:'麻糬臉頰',tickle:'肚皮好癢',swipeUp:'抬頭站高高',swipeDown:'懶懶趴下',swipeSide:'好奇轉頭'};
- const fx={heart:'♡',spark:'✦',bubble:'○',note:'♫',query:'?',shock:'!',z:'Zz',flower:'✿',drop:'﹆',cloud:'☁',paw:'🐾'};
  const get=part=>parts[part]||parts.head;
  const onStage=()=>!!Stage.ok&&!!W.view&&!Edit.on;
  const lab=()=>UI.tab==='house'&&UI.sub==='touch';
  const theater=()=>!!window.BluuCooking?.active;
  const normal=()=>!Player.on&&!Cook.on&&!BluuStudio.active&&['home','house','ask','sleep'].includes(UI.tab);
- const projected=p=>{
-   const v=W.view,c=M.pt(v.V,p),d=-c[2];
-   return d<.01?null:[.5+(c[0]*v.P[0]/d-v.P[8])*.5,.5-(c[1]*v.P[5]/d-v.P[9])*.5,d]
- };
- // Approximate the surface by oriented ellipsoids. Small positive priorities
- // only break ties in overlapping arcs. No back-of-head nose hits at 180°.
- function volumes(r=W.A.rig){
-   const list=[],at=n=>r.p[BI[n]],p=(n,d)=>V.add(at(n),Q.rot(r.q[BI[n]],d)),l=(k,x,rad,priority=0,q=r.qh,sd=0)=>list.push({k,x,rad:Array.isArray(rad)?rad:[rad,rad,rad],priority,q,sd});
-   if(!r.hc)return list;
-   const h=x=>r.hl(x);
-   l('head',h([0,-.01,0]),[.471,.452,.434]);
-   l('head',h([0,.287,.221]),[.241,.134,.111]);
-   l('forehead',h([0,.082,.389]),[.296,.135,.07],.014);
-   l('nose',at('Nose'),[.078,.059,.06],.046);
-   l('mouth',h([0,-.313,.413]),[.132,.062,.072],.046);
-   l('chin',h([0,-.387,.236]),[.166,.082,.127],.018);
-   for(const [s,d] of [['L',1],['R',-1]]){
-     l('cheek'+s,h([.254*d,-.243,.312]),[.129,.094,.08],.013,r.qh,d);
-     l('eye',h([.205*d,-.118,.383]),[.123,.095,.052],.018,r.qh,d);
-     for(let j=2;j<=5;j++)l('ear'+s,at('Ear.'+s+'.0'+j),j<4?.112:.143,.012,r.qh,d);
-     l('ear'+s,s==='L'?r.earTip0:r.earTip1,.104,.002,r.qh,d);
-     l('paw'+s,at('Paw.Front.'+s),.127,.018,r.qh,d);
-     l('foot',at('Paw.Hind.'+s),.131,.008,r.qh,d)
-   }
-   const trunk=(k,n,d,rad,b=0)=>l(k,p(n,d),rad,b,r.q[BI[n]]);
-   trunk('neck','Neck',[0,-.022,.086],[.182,.092,.158]);
-   trunk('chest','Chest',[0,.017,.135],[.18,.111,.094],.006);
-   trunk('belly','Spine',[0,-.048,.155],[.224,.165,.144],.008);
-   trunk('back','Spine',[0,.042,-.112],[.273,.236,.137]);
-   trunk('rump','Pelvis',[0,-.104,-.063],[.242,.132,.167]);
-   trunk('back','Spine',[0,0,0],[.283,.229,.213]);
-   for(let j=2;j<=4;j++)l('tail',at('Tail.0'+j),.106,.025);
-   if(r.tailTip)l('tail',r.tailTip,.099,.014);
-   if(W.jacket||W.outfit.coat||W.chef){
-     trunk('coat','Spine',[0,.017,0],[.327,.226,.27],.024);
-     trunk('coat','Chest',[0,.02,.189],[.214,.125,.102],.016)
-   }
-   if(W.outfit.hat||W.chef||W.props.sleepcap||W.props.chefhat){
-     const tall=W.chef||['chefhat','santa','sleepcap','moonHat'].includes(W.outfit.hat);
-     l('hat',h([0,tall?.492:.427,-.032]),[.317,tall?.206:.12,.305],.008)
-   }
-   if(W.outfit.back==='backpack'||W.props.backpack)trunk('bag','Spine',[0,-.037,-.293],[.203,.181,.122],.044);
-   return list
- }
- function raycast(ray,objects=volumes()){
-   let best=Infinity,out=null;
-   for(const {k,x,rad,priority,q,sd} of objects){
-     if(!x)continue;
-     const inv=Q.inv(q),o=Q.rot(inv,V.sub(ray.o,x)),d=Q.rot(inv,ray.d);
-     let a=0,b=0,c=-1;
-     for(let i=0;i<3;i++){const u=d[i]/rad[i],v=o[i]/rad[i];a+=u*u;b+=v*u;c+=v*v}
-     const disc=b*b-a*c;if(disc<0)continue;
-     const z=(-b-Math.sqrt(disc))/a;
-     if(z<.01||z-priority>=best)continue;
-     best=z-priority;out={part:k,type:'bluu',side:sd,t:z,point:V.mad(ray.o,ray.d,z)}
-   }
-   return out
- }
- const T={zones,parts,groups,volumes,raycast,projected,last:{},points:new Map(),history:[],flakes:[],count:0,mt:-1e4,ms:-1e4,
+ const T={zones,parts,groups,inLab:lab,last:{},points:new Map(),history:[],flakes:[],count:0,mt:-1e4,ms:-1e4,
    part:'head',reply:'摸摸布嚕',kind:'tap',group:0,haptics:false,
    enabled(){return onStage()&&(lab()||theater()||normal()||Player.on||Cook.on)},
    // Never replace a live tool, exercise, cooking or voice track.
@@ -136,7 +77,7 @@ const BluuTouch=window.BluuTouch=(()=>{
      return theater()&&!!b&&b.wait&&!b.open&&!b.tool&&!b.bakePan&&!b.cut&&!b.grasp
    },
    hit(u,v){
-     const ray=W.ray(u,v),direct=raycast(ray);
+     const ray=W.ray(u,v),direct=this.raycast(ray);
      if(lab())return direct||{type:'none'};
      if(theater())return BluuCooking.hit(u,v,ray,direct);
      if(Player.on||Cook.on)return direct||{type:'none'};
@@ -206,279 +147,6 @@ const BluuTouch=window.BluuTouch=(()=>{
      return act
    },
    quietMotion(){return Life.reduced()||document.hidden},
-   poseChange(a){
-     const b=W.A,pose=b.posture,from=Brain.cur,already=from?.o.tag==='pet';
-     if(Brain.place||b.sleep>.1||b.talk||(!already&&from?.p>=3))return;
-     let target='';
-     if(a.count===11)target='flop';
-     else if(a.count>1)return;
-     else if(a.kind==='swipeUp')target='stand2';
-     else if(a.kind==='swipeDown'||a.kind==='hold'&&['head','forehead'].includes(a.part))target='lie';
-     else if(a.kind==='tickle'||a.part==='belly'&&a.v===0&&a.kind==='tap')target='back';
-     else if(a.part==='back'&&a.kind==='tap')target=a.v===1?'lie':'stand';
-     if(!target)return;
-     const restore=already?from.o.restore:pose;
-     if(already&&from.o.target===target)return;
-     Brain.start(2,a.name,function*(){
-       yield* b.to(target,1.38);
-       if(target==='back')yield* b.run('mini_roll',{dur:1.5});
-       else if(a.part==='back'&&target==='stand')yield* b.run('stretch',{dur:2.1});
-       else{yield* b.wait(1.04);while(a.held&&a===T.event)yield}
-       if(target!==restore)yield* b.to(restore,1.15)
-     }(),{tag:'pet',restore,target})
-   },
-   // Expressions, ears and soft tissue can play on top of procedural IK. No
-   // timer or database changes are made in this callback.
-   pose(actor,p,dt){
-     if(this!==window.BluuTouch||!this.event||this.event.actor!==actor)return;
-     if(lab())actor.lookK=.35;
-     const quiet=this.quietMotion();
-     const e=this.event;
-     this.spiral=0;
-     if(this.previous&&this.previous.actor===actor){
-       this.previous.t+=dt;this.previous.fade=Math.max(0,this.previous.fade-dt*5.5);
-       if(this.previous.fade>0)this.layer(this.previous,p,this.previous.fade,quiet);else this.previous=null
-     }
-     e.t+=dt;
-     if(e.take&&e.kind!=='tap')BluuTakes.finger(e,e.t*60);
-     if(e.held)e.life=Math.max(e.life,e.t+.46);
-     const w=e.w=env(e.t,0,.155,Math.max(.16,e.life-.41),e.life);
-     if(w>0)this.layer(e,p,w,quiet);
-     if(e.t>=e.life&&!e.held){this.event=null;this.spiral=0}
-   },
-   layer(e,p,w,quiet){
-     const {ctx,actor,part,kind,v,sd:s,t,count:n}=e,dress=actor.rig.wearingCoat;
-     const iso=ctx==='free',cooking=ctx==='chef',speech=!!actor.talk||ctx==='talk';
-     const idle=iso&&!actor.loco.on&&!actor.hopping&&!actor.trans;
-     const canPaw=idle&&['sit2','stand2','sit','stand'].includes(actor.posture);
-     const scale=quiet?.22:1,amp=scale*w*(iso?1:cooking?.57:.41);
-     const sway=f=>Math.sin(t*TAU*f),yelp=sway(4.7)*Math.exp(-t*1.8),party=sway(2.3);
-     const C=s<0?'ckr':'ckl',E=s<0?'er':'el',X=s<0?'erf':'elf',H=s<0?'fr':'fl';
-     const A=(key,k)=>p[key]+=amp*k;
-     const face=(f,k=1)=>{
-       if(!speech&&!['eat','drink'].includes(ctx))F(p,f,k*w);
-       else{const eyes={};for(const i in f)if(FACE2[i.replace(/[LR]$/,'')])eyes[i]=f[i];F(p,eyes,k*w)}
-     };
-     if(ctx==='sleep'||actor.sleep>.5){
-       p[E]+=w*(3.2+9*yelp)*scale;p.ts+=s*w*5*party*scale;
-       p.breath+=.025*w;p.hr+=s*1.85*w*scale;
-       if(!quiet&&t<.98)p.dreamPeek=.46*env(t,0,.3,.51,.92);
-       return
-     }
-     if(ctx==='coach'){
-       // One small greeting at a natural phase boundary. Limbs stay on the lesson.
-       const phase=actor.ct||0,k=.5+.5*Math.cos(phase*TAU);
-       face({blink:env(t,.1,.19,.26,.45),smile:.6},k);A(E,6*k);return
-     }
-     if(kindsWork(ctx)&&n===1){
-       if(ctx==='music'){A('hr',sway(1.8)*15);A('hp',party*6);A('wag',16);face({happy:.56,smile:.76})}
-       if(ctx==='bath'){A('hy',yelp*22);A('el',yelp*27);A('er',-yelp*27);face({tight:.75,smile:.7})}
-       if(ctx==='zen'){A('hp',-8*sway(.6));face({half:.45,smile:.55})}
-       if(ctx==='read'||ctx==='eat'||ctx==='drink'||ctx==='rest'){A('hh',.035);A('hp',-11);A('hr',8*s);face({blink:env(t,.02,.16,.22,.40),browRound:.5,smile:.4})}
-       if(ctx==='wake'){A('hp',-9);A('hh',.038);face({yawn:.74,drowsy:.85})}
-       if(['think','walk','run','photo','toy','trip','tool','talk','dress'].includes(ctx)){
-         A('hy',13*s);A('hr',s*11);A(E,16);A('hp',-9);A('wag',14);
-         face({browRound:.63,blink:env(t,.04,.13,.19,.36),smile:.6})
-       }
-       if(ctx!=='talk'&&ctx!=='dress')return
-     }
-     if(n>=2){
-       if(n===2){
-         const jump=env(t,.13,.33,.42,.65);
-         A('el',26);A('er',32);A('hr',s*8);A('wag',22);
-         face({wide:.96,browRound:.75,O:.85});
-         if(idle&&!dress){A('sq',-.088*env(t,0,.09,.12,.22)+jump*.04);A('lift',.136*jump)}
-       }else if(n===3){A('hr',s*(15+4*party));A(E,26);A('hy',-s*8);face({browUpL:.94,browSadR:.44,O:.54,half:.38})}
-       else if(n<6){A('ckl',.9);A('ckr',.9);A('hr',s*5);A('blush',.8);face({pout:1,focus:.58})}
-       else if(n<9){A('hr',9*sway(3.2));A('hsq',.035*sway(3.8));A('er',23*sway(3.1));A('el',-26*sway(3.1));if(idle)A('sq',(dress?.021:.063)*sway(3.8));face({happy:.93,laugh:.87})}
-       else if(n<=10){A('hy',6*sway(1.6));A('hr',9*Math.cos(t*10));A('el',15);A('er',17);face({wavy:.86,wide:.96,browUp:.8});if(!quiet&&w>.18)this.spiral=w}
-       else{A('el',-4);A('er',-4);A('wag',12);face({drowsy:.84,smile:.56})}
-       return
-     }
-     if(kind!=='tap'){
-       const y=clamp(e.dy,-1,1),x=clamp(e.dx,-1,1),f=1+e.weight*.37;
-       A('wag',16*f);A('cku',.63);A('blush',.47);
-       face({smile:.83,happy:.75});
-       if(kind==='hold'){A('hp',3);A('hr',s*(4+sway(.53)*5));A('el',3+party);A('er',4-party);A('hsq',-.025)}
-       if(kind==='circle'){A('hr',12*x+2*party);A('hy',11*x+5*sway(.65));A('hp',6*y);A('earL'===part?'el':'er',10)}
-       if(kind==='strokeX'||kind==='swipeSide'){A('hy',17*x);A('hr',-7*x);A('gx',5*x);A('el',7*x);A('er',-7*x)}
-       if(kind==='strokeY'||kind==='swipeUp'||kind==='swipeDown'){A('hp',13*y);A('hsq',-.045*y);if(idle)A('sq',(dress?-.016:-.035)*y)}
-       if(kind==='knead'){A(C,clamp(.54+x*s*.75,-.33,1.18));A('cku',-.86*y);A('blush',.4);A('hr',3*x);A('hy',x*8)}
-       if(kind==='pull'){A(E,clamp(-20*y+19*x*s+10,-7,35));A(X,13*x*s+5*party);A('hr',s*6*y);p[s<0?'earPullR':'earPullL']=amp*clamp(Math.hypot(x,y))*.095}
-       if(kind==='tickle'){A('hr',sway(2)*8);A('el',12*yelp);A('er',-12*yelp);face({laugh:1})}
-       return
-     }
-     const beat=env(t,.03,.28,.96,1.38);
-     switch(part){
-       case 'head':
-         A('wag',18+v*3);A('hr',v===0?11*sway(.75):s*3);A('hh',v===3?-.015:.009);A('hp',v===2?-13:v===3?8:-4);
-         A('cku',.75);A('blush',.39);A('el',5+party*4);A('er',6-party*3);
-         face({happy:v===2?.32:.86,smile:.94,blink:v===0?.87:0});break;
-       case 'earL':case 'earR':
-         A(E,[26+8*yelp,14+24*yelp,14+6*party,7][v]);A(X,[3,9*yelp,26*beat,-6][v]);
-         A('hr',s*(v===3?16:5));A('hy',v===3?s*16:s*3);A('wag',13);
-         face({[s<0?'blinkR':'blinkL']:v===1?.68:0,browRound:v===0?.71:.28,smile:.74});break;
-       case 'forehead':
-         A('hr',v===0?10*s:3);A('hp',v===2?-10*beat:2);A('el',8);
-         face({browUpL:v===0?.94:0,browRoundR:v===0?.57:0,blink:v===1?env(t,.07,.13,.19,.29)+env(t,.41,.46,.52,.62):0,O:v===0?.48:0,smile:.47});break;
-       case 'eye':
-         A('hy',v===1?-s*18:0);A('gx',v===1?-5*s:0);A('hp',3);
-         face({blink:v===0?env(t,.02,.09,.13,.23)+env(t,.27,.33,.46,.54):0,happy:v===2?1:.45,smile:.75});break;
-       case 'nose':{
-         const sneeze=env(t,.46,.55,.61,.86);
-         A('nx',sway(6)*.68);A('ny',v===1?sway(4):v===0?.68:.5);
-         A('hp',v===2?-11*beat+23*sneeze:v===0?-7*beat:3);A('el',v===2?24*sneeze:5);
-         A('er',v===2?22*sneeze:4);if(v===3&&!speech)p.crossEye=.8*amp;
-         face({focus:v===3?.83:.6,tight:v===2?sneeze:0,O:v===2?.6:.3,smile:v===2?0:.56});break
-       }
-       case 'mouth':
-         A('hr',s*(v===0?7:3));A('wag',12);A('cku',.43);
-         face([{smile:.8,blep:.9,happy:.44},{lick:beat,smile:.5,blink:.41},{pout:.83,half:.42,browRound:.4},{O:.94,wide:.76,browUp:.83}][v]);break;
-       case 'cheekL':case 'cheekR':{
-         const wink=part==='cheekL'?v===1:v===2;
-         A(C,wink?.55:1.08);A('cku',.3+party*.19);A('blush',wink?.98:.7);A('hr',s*(wink?9:5));A('hy',s*(v===0?7*party:5));
-         face({[s<0?'blinkR':'blinkL']:wink?1:.47,[v===2&&!wink?'pout':'smile']:.82});break
-       }
-       case 'chin':A('hp',-11-v*2);A('hh',v===2?.024:.008);A('wag',24);face({happy:v===1?.96:.56,smile:.89});break;
-       case 'neck':A('hh',v===0?-.012:.013);A('hp',v===0?5:-4);A('er',14+16*yelp);A('el',12-14*yelp);face({happy:.86,laugh:v===1?.9:.49});break;
-       case 'chest':A('breath',v===2?.07*beat:.026);A('hh',.016);A('hp',-7);A('cku',.68);if(v===1&&canPaw&&actor.posture.endsWith('2'))arms(p,62,18,1.12,amp);face({smile:.89,happy:.74});break;
-       case 'belly':
-         A('belly',dress?.009:.03);A('wag',24);A('hr',sway(2)*6);A('cku',.7);
-         if(canPaw&&v===2&&actor.posture.endsWith('2')){arm(p,'fl',52+12*party,30,1.13,amp);arm(p,'fr',52-12*party,30,1.13,amp)}
-         face({laugh:.88,happy:.96});break;
-       case 'back':A('hp',v===1?5:-6);A('er',4+party*4);A('el',4+party*5);A('wag',14);face({half:.63,smile:.76});break;
-       case 'pawL':case 'pawR':{
-         const high=part==='pawL'?v===1:v===2,wave=part==='pawL'?v===2:v===1;
-         if(cooking&&this.chefFree()){
-           const dir=BluuCooking.dir;
-           reach(p,H,s*(.429+.047*sway(1.9)),.726+.054*party,.164,w*scale*dir.a,12,s*19*sway(1.9))
-         }else if(cooking){A('hp',7*beat);A(E,11)}
-         if(canPaw){
-           // Past 90° the old shoulder abduction pulled the wrist back
-           // towards the chin. Reach in root space so a high-five opens
-           // outwards, while a handshake holds lower with a soft elbow.
-           const sit=actor.posture==='sit2',upright=sit||actor.posture==='stand2',low=actor.posture==='sit';
-           const lift=high?1:wave?.72:v===3?.88:.25;
-           const rise=smooth(.05,.39,t),easeIn=amp*(.66+.34*rise);
-           const wiggle=wave?.068*sway(1.86):v===0?.014*sway(1.52):0;
-           const dx=high?.38:wave?.455+wiggle:v===3?.431:.312;
-           if(upright){
-             const y=sit?.431:.671,z=sit?-.074:.054;
-             const yUp=high?.222:wave?.178+.031*party:v===3?(s>0?.125:.258):.014+.038*sway(1.53);
-             const zUp=high?.328:wave?.263:v===3?.234:.372;
-             reach(p,H,s*dx,y+yUp,z+zUp,easeIn,high?-9:-4);
-             A('px',-.012*s*lift);A('hr',-s*8*lift)
-           }else{
-             const dy=high?.49:wave?.423+.034*party:v===3?.394:.298;
-             reach(p,H,s*(dx+(low?.041:.076)),dy-(low?0:.045),low?.33:.392,easeIn,high?-8:0);
-             A('px',-.026*s);A('hr',-s*7*lift)
-           }
-         }
-         A('hr',s*6);A('wag',25);A('hp',-3);face({happy:high?.85:.42,smile:.82});break
-       }
-       case 'foot':{
-         // Transfer weight before the lift. Keep the planted foot in its
-         // original spot, bend the raised ankle and let the toes lead back.
-         const frontSeat=actor.posture==='sit2',seat=actor.posture==='sit',up=actor.posture==='stand2';
-         const rest=actor.posture==='lie'||actor.posture==='rest';
-         const active=canPaw||idle&&rest;
-         const c=s>0?'hl':'hr', tilt=env(t,.014,.24,1.16,1.54);
-         const lift=env(t,.125,.385,1.034,1.425);
-         const swing=env(t,.23,.437,.506,.735)+env(t,.698,.897,.982,1.20);
-         const ease=env(t,.122,.352,.62,1.12);
-         const tap=v===1?swing:v===0?ease:lift;
-         if(active){
-           const kick=v===1,settle=v===2,retract=v===0;
-           const angle=frontSeat?
-             (kick?13*lift-23*swing:retract?19*ease:-7*lift):
-             (kick?-9*lift-14*swing:retract?10*ease:-5*lift);
-           const h=frontSeat?.061:seat?.046:rest?.022:up?.085:.073;
-           const upStep=kick?.65*lift+.48*swing:retract?ease:lift*.49;
-           const extension=kick?(.088*swing-.012*lift):retract?-.049*ease:.016*lift;
-           const sideStep=settle?.056*lift:seat?.018*lift:.009*lift;
-           A(c+'_p',angle);
-           A(c+'_t',s*(settle?12*lift:kick?6*lift-8*swing:8*ease));
-           A(c+'_x',s*sideStep*(rest?.54:1));
-           A(c+'_y',h*upStep);
-           A(c+'_z',extension*(frontSeat||up?1:rest?.29:.53));
-           A('px',-s*tilt*(up?.102:rest?.009:seat?.015:.027));
-           if(frontSeat||up){
-             A('side',s*tilt*(up?8:3));A('wag',12*tap);
-             if(frontSeat){
-               // Hold the near forepaw clear of the moving knee.
-               reach(p,H,s*.427,.417,.112,amp*tilt,-3)
-             }
-           }
-         }
-         A('hp',9*tilt);A('hy',s*11*tilt);A('hr',s*(v===2?5:-4)*tilt);
-         A(s>0?'el':'er',7*tap);face({wide:v===0?.73:.39,O:v===0?.49:0,happy:v===1?.58:0,smile:v===2?.81:.53});break
-       }
-
-       case 'tail':A('ts',v===3?20*party:15*yelp);A('tu',v===3?15*Math.cos(14*t):17);A('wag',v===1?33:16);A('hy',v===2?28*s:-8*s);A('hr',s*7);face({wide:.55,smile:.87});break;
-       case 'rump':A('hy',s*18);A('hr',-s*5);A('wag',29);if(idle){A('px',.017*party);A('pz',.016*beat)}face({wide:.64,O:.43});break;
-       case 'coat':A('hp',v===2?-5:9);A('twist',idle||cooking&&this.chefFree()?sway(.71)*8:0);A('er',7);A('el',7);face({spark:.77,smile:.69});break;
-       case 'hat':A('hp',v===1?-11:6*party);A('el',7);A('er',8);A('hr',-s*5);face({browRound:.6,smile:.91});break;
-       case 'bag':A('hy',s*(18+4*v));A('twist',idle?6*s:0);A('wag',18);A('hr',6*s);face({spark:.83,smile:.85});break
-     }
-   },
-   particles(a){
-     if(!this.layerEl?.isConnected){
-       this.layerEl=document.createElement('div');this.layerEl.className='touchFx';this.layerEl.setAttribute('aria-hidden','true');$('#stage').append(this.layerEl)
-     }
-     const {part,ctx,count,kind,sd}=a;
-     const types=ctx==='sleep'?['z']:ctx==='music'?['note']:ctx==='bath'?['bubble']:count>1?[count===3?'query':count<5?'shock':'spark','bubble']:kind==='hold'?['heart','cloud']:
-       /^paw|foot/.test(part)?['paw','spark']:part==='nose'?['bubble','query']:part==='mouth'?['spark','note']:part==='belly'?['heart','flower']:/^ear/.test(part)?['spark','note']:part==='forehead'?['query','bubble']:part==='cheekL'||part==='cheekR'?['flower','heart']:part==='coat'||part==='hat'||part==='bag'?['spark','spark']:['heart','spark','heart'];
-     for(let i=0;i<(W.lowP?1:types.length);i++){
-       const type=types[i],el=document.createElement('span');
-       el.className='pt-'+type;el.textContent=fx[type];this.layerEl.append(el);
-       this.flakes.push({el,actor:a.actor,part,sd,i,t:-.11*i,duration:ctx==='sleep'?2:1.35,angle:(Math.random()-.5)*.38})
-     }
-     while(this.flakes.length>10)this.flakes.shift().el.remove()
-   },
-   draw(L,dt){
-     if(this.spiral>.13&&this.event?.actor===W.A&&!this.quietMotion()){
-       if(!this.loops||this.gl!==gl){
-         this.gl=gl;this.loops=mk(g=>{
-           for(const s of [-1,1]){
-             const pts=[];for(let i=0;i<74;i++){
-               const k=i/73,phi=k*TAU*2.26,r=.005+.056*k;
-               const p=faceSurf(s*(.205+r*Math.sin(phi)),-.134+r*Math.cos(phi));
-               pts.push(V.mad(p.p,p.n,.027))
-             }
-             g.tube(pts,.0067,'#fff7de',{seg:7})
-           }
-         })
-       }
-       const r=W.A.rig,scale=[0,1,2].map(i=>V.dist(r.hc,r.hl([+(i===0),+(i===1),+(i===2)])));
-       L.push({m:this.loops,w:M.trs(r.hc,r.qh,scale),cast:0,alpha:this.spiral})
-     }
-     if(!this.flakes.length||!W.view)return;
-     const r=W.A.rig,c=G.w/G.h,hh=projected(r.hc);
-     if(!hh)return;
-     const hhRad=clamp(W.view.P[5]/hh[2]*.26,.045,.43);
-     const anchor=(part,s)=>{
-       if(part==='earL'||part==='earR')return r['earTip'+(s>0?0:1)];
-       if(part==='pawL'||part==='pawR'||part==='foot')return r.p[BI['Paw.'+(part==='foot'?'Hind.':'Front.')+(s>0?'L':'R')]];
-       if(part==='tail')return r.tailTip;
-       if(part==='belly'||part==='coat')return r.p[BI.Belly];
-       return r.hc
-     };
-     this.flakes=this.flakes.filter(f=>{
-       const k=(f.t+=dt)/f.duration;
-       if(k<0)return true;
-       if(k>=1||f.actor!==W.A){f.el.remove();return false}
-       const p=projected(anchor(f.part,f.sd)||r.hc)||hh;
-       const dir=(f.i===1&&f.part==='head'?-1:1)*(Math.abs(p[0]-hh[0])>.016?Math.sign(p[0]-hh[0]):f.sd);
-       const wide=Math.max(.1,Math.abs(p[0]-hh[0])*c/hhRad);
-       let x=hh[0]+dir*(Math.max(1.04,wide+.28)+.24*f.i+.18*Math.sin(k*3.6))*hhRad/c;
-       let y=p[1]-(.26+k*.84+f.i*.18)*hhRad;
-       if((x<.056||x>.944)&&y>hh[1]-hhRad)y=hh[1]-hhRad*(1.04+k*.24);
-       x=clamp(x,.055,.945);y=clamp(y,.056,.932);
-       if(W.lowP&&k<.1)f.el.style.opacity='.7';
-       f.el.style.cssText=`left:${x*100}%;top:${y*100}%;opacity:${env(k,0,.12,.54,1)};transform:translate(-50%,-50%) rotate(${f.angle+dir*.12*k}rad) scale(${(.65+.46*ease.back(clamp(k/.29)))*(1-.41*k)})`;
-       return true
-     })
-   },
    bind(){
      const canvas=$('#gl'),pts=this.points,uv=e=>{const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
      const span=()=>{const [p,q]=pts.values();return [Math.max(4,Math.hypot(p.x-q.x,p.y-q.y)),Math.atan2(q.y-p.y,q.x-p.x)]};
@@ -731,7 +399,6 @@ const BluuTouch=window.BluuTouch=(()=>{
      return this.react({part:id,side},take?.kind||'tap',{preview:true,variant,take,held:!!take&&take.kind!=='tap',x:take ? .01 : 0,y:take ? .01 : 0})
    }
  };
- function kindsWork(k){return !['free','chef','coach','sleep'].includes(k)}
  Object.assign(ACTS,{
    petGroup:id=>{
      if(Life.noGL)return T.cards.byPart(zones[groups[+id][1]].id);
@@ -786,3 +453,345 @@ const BluuTouch=window.BluuTouch=(()=>{
  return T
 })();
 IC.petHand='<path d="M7 13V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v6a7 7 0 0 1-12.3 4.6L3.3 14a1.7 1.7 0 0 1 2.3-2.4L7 13Z"/><path d="M2 5h2m-1-1v2m16-4v2m-1-1h2"/>';
+
+/* @actor-touch */
+// Bind pose layers and ray tests alongside the actor in the installed app.
+// The card reader, gesture handlers and their state stay in the shell.
+(()=>{
+ const T=window.BluuTouch;
+ const fx={heart:'♡',spark:'✦',bubble:'○',note:'♫',query:'?',shock:'!',z:'Zz',flower:'✿',drop:'﹆',cloud:'☁',paw:'🐾'};
+ const projected=p=>{
+   const v=W.view,c=M.pt(v.V,p),d=-c[2];
+   return d<.01?null:[.5+(c[0]*v.P[0]/d-v.P[8])*.5,.5-(c[1]*v.P[5]/d-v.P[9])*.5,d]
+ };
+ // Approximate the surface by oriented ellipsoids. Small positive priorities
+ // only break ties in overlapping arcs. No back-of-head nose hits at 180°.
+ function volumes(r=W.A.rig){
+   const list=[],at=n=>r.p[BI[n]],p=(n,d)=>V.add(at(n),Q.rot(r.q[BI[n]],d)),l=(k,x,rad,priority=0,q=r.qh,sd=0)=>list.push({k,x,rad:Array.isArray(rad)?rad:[rad,rad,rad],priority,q,sd});
+   if(!r.hc)return list;
+   const h=x=>r.hl(x);
+   l('head',h([0,-.01,0]),[.471,.452,.434]);
+   l('head',h([0,.287,.221]),[.241,.134,.111]);
+   l('forehead',h([0,.082,.389]),[.296,.135,.07],.014);
+   l('nose',at('Nose'),[.078,.059,.06],.046);
+   l('mouth',h([0,-.313,.413]),[.132,.062,.072],.046);
+   l('chin',h([0,-.387,.236]),[.166,.082,.127],.018);
+   for(const [s,d] of [['L',1],['R',-1]]){
+     l('cheek'+s,h([.254*d,-.243,.312]),[.129,.094,.08],.013,r.qh,d);
+     l('eye',h([.205*d,-.118,.383]),[.123,.095,.052],.018,r.qh,d);
+     for(let j=2;j<=5;j++)l('ear'+s,at('Ear.'+s+'.0'+j),j<4?.112:.143,.012,r.qh,d);
+     l('ear'+s,s==='L'?r.earTip0:r.earTip1,.104,.002,r.qh,d);
+     l('paw'+s,at('Paw.Front.'+s),.127,.018,r.qh,d);
+     l('foot',at('Paw.Hind.'+s),.131,.008,r.qh,d)
+   }
+   const trunk=(k,n,d,rad,b=0)=>l(k,p(n,d),rad,b,r.q[BI[n]]);
+   trunk('neck','Neck',[0,-.022,.086],[.182,.092,.158]);
+   trunk('chest','Chest',[0,.017,.135],[.18,.111,.094],.006);
+   trunk('belly','Spine',[0,-.048,.155],[.224,.165,.144],.008);
+   trunk('back','Spine',[0,.042,-.112],[.273,.236,.137]);
+   trunk('rump','Pelvis',[0,-.104,-.063],[.242,.132,.167]);
+   trunk('back','Spine',[0,0,0],[.283,.229,.213]);
+   for(let j=2;j<=4;j++)l('tail',at('Tail.0'+j),.106,.025);
+   if(r.tailTip)l('tail',r.tailTip,.099,.014);
+   if(W.jacket||W.outfit.coat||W.chef){
+     trunk('coat','Spine',[0,.017,0],[.327,.226,.27],.024);
+     trunk('coat','Chest',[0,.02,.189],[.214,.125,.102],.016)
+   }
+   if(W.outfit.hat||W.chef||W.props.sleepcap||W.props.chefhat){
+     const tall=W.chef||['chefhat','santa','sleepcap','moonHat'].includes(W.outfit.hat);
+     l('hat',h([0,tall?.492:.427,-.032]),[.317,tall?.206:.12,.305],.008)
+   }
+   if(W.outfit.back==='backpack'||W.props.backpack)trunk('bag','Spine',[0,-.037,-.293],[.203,.181,.122],.044);
+   return list
+ }
+ function raycast(ray,objects=volumes()){
+   let best=Infinity,out=null;
+   for(const {k,x,rad,priority,q,sd} of objects){
+     if(!x)continue;
+     const inv=Q.inv(q),o=Q.rot(inv,V.sub(ray.o,x)),d=Q.rot(inv,ray.d);
+     let a=0,b=0,c=-1;
+     for(let i=0;i<3;i++){const u=d[i]/rad[i],v=o[i]/rad[i];a+=u*u;b+=v*u;c+=v*v}
+     const disc=b*b-a*c;if(disc<0)continue;
+     const z=(-b-Math.sqrt(disc))/a;
+     if(z<.01||z-priority>=best)continue;
+     best=z-priority;out={part:k,type:'bluu',side:sd,t:z,point:V.mad(ray.o,ray.d,z)}
+   }
+   return out
+ }
+ function kindsWork(k){return !['free','chef','coach','sleep'].includes(k)}
+ Object.assign(T,{volumes,raycast,projected,
+   poseChange(a){
+     const b=W.A,pose=b.posture,from=Brain.cur,already=from?.o.tag==='pet';
+     if(Brain.place||b.sleep>.1||b.talk||(!already&&from?.p>=3))return;
+     let target='';
+     if(a.count===11)target='flop';
+     else if(a.count>1)return;
+     else if(a.kind==='swipeUp')target='stand2';
+     else if(a.kind==='swipeDown'||a.kind==='hold'&&['head','forehead'].includes(a.part))target='lie';
+     else if(a.kind==='tickle'||a.part==='belly'&&a.v===0&&a.kind==='tap')target='back';
+     else if(a.part==='back'&&a.kind==='tap')target=a.v===1?'lie':'stand';
+     if(!target)return;
+     const restore=already?from.o.restore:pose;
+     if(already&&from.o.target===target)return;
+     Brain.start(2,a.name,function*(){
+       yield* b.to(target,1.38);
+       if(target==='back')yield* b.run('mini_roll',{dur:1.5});
+       else if(a.part==='back'&&target==='stand')yield* b.run('stretch',{dur:2.1});
+       else{yield* b.wait(1.04);while(a.held&&a===T.event)yield}
+       if(target!==restore)yield* b.to(restore,1.15)
+     }(),{tag:'pet',restore,target})
+   },
+   // Expressions, ears and soft tissue can play on top of procedural IK. No
+   // timer or database changes are made in this callback.
+   pose(actor,p,dt){
+     if(this!==window.BluuTouch||!this.event||this.event.actor!==actor)return;
+     if(T.inLab())actor.lookK=.35;
+     const quiet=this.quietMotion();
+     const e=this.event;
+     this.spiral=0;
+     if(this.previous&&this.previous.actor===actor){
+       this.previous.t+=dt;this.previous.fade=Math.max(0,this.previous.fade-dt*5.5);
+       if(this.previous.fade>0)this.layer(this.previous,p,this.previous.fade,quiet);else this.previous=null
+     }
+     e.t+=dt;
+     if(e.take&&e.kind!=='tap')BluuTakes.finger(e,e.t*60);
+     if(e.held)e.life=Math.max(e.life,e.t+.46);
+     const w=e.w=env(e.t,0,.155,Math.max(.16,e.life-.41),e.life);
+     if(w>0)this.layer(e,p,w,quiet);
+     if(e.t>=e.life&&!e.held){this.event=null;this.spiral=0}
+   },
+   layer(e,p,w,quiet){
+     const {ctx,actor,part,kind,v,sd:s,t,count:n}=e,dress=actor.rig.wearingCoat;
+     const iso=ctx==='free',cooking=ctx==='chef',speech=!!actor.talk||ctx==='talk';
+     const idle=iso&&!actor.loco.on&&!actor.hopping&&!actor.trans;
+     const canPaw=idle&&['sit2','stand2','sit','stand'].includes(actor.posture);
+     const scale=quiet?.22:1,amp=scale*w*(iso?1:cooking?.57:.41);
+     const sway=f=>Math.sin(t*TAU*f),yelp=sway(4.7)*Math.exp(-t*1.8),party=sway(2.3);
+     const C=s<0?'ckr':'ckl',E=s<0?'er':'el',X=s<0?'erf':'elf',H=s<0?'fr':'fl';
+     const A=(key,k)=>p[key]+=amp*k;
+     const face=(f,k=1)=>{
+       if(!speech&&!['eat','drink'].includes(ctx))F(p,f,k*w);
+       else{const eyes={};for(const i in f)if(FACE2[i.replace(/[LR]$/,'')])eyes[i]=f[i];F(p,eyes,k*w)}
+     };
+     if(ctx==='sleep'||actor.sleep>.5){
+       p[E]+=w*(3.2+9*yelp)*scale;p.ts+=s*w*5*party*scale;
+       p.breath+=.025*w;p.hr+=s*1.85*w*scale;
+       if(!quiet&&t<.98)p.dreamPeek=.46*env(t,0,.3,.51,.92);
+       return
+     }
+     if(ctx==='coach'){
+       // One small greeting at a natural phase boundary. Limbs stay on the lesson.
+       const phase=actor.ct||0,k=.5+.5*Math.cos(phase*TAU);
+       face({blink:env(t,.1,.19,.26,.45),smile:.6},k);A(E,6*k);return
+     }
+     if(kindsWork(ctx)&&n===1){
+       if(ctx==='music'){A('hr',sway(1.8)*15);A('hp',party*6);A('wag',16);face({happy:.56,smile:.76})}
+       if(ctx==='bath'){A('hy',yelp*22);A('el',yelp*27);A('er',-yelp*27);face({tight:.75,smile:.7})}
+       if(ctx==='zen'){A('hp',-8*sway(.6));face({half:.45,smile:.55})}
+       if(ctx==='read'||ctx==='eat'||ctx==='drink'||ctx==='rest'){A('hh',.035);A('hp',-11);A('hr',8*s);face({blink:env(t,.02,.16,.22,.40),browRound:.5,smile:.4})}
+       if(ctx==='wake'){A('hp',-9);A('hh',.038);face({yawn:.74,drowsy:.85})}
+       if(['think','walk','run','photo','toy','trip','tool','talk','dress'].includes(ctx)){
+         A('hy',13*s);A('hr',s*11);A(E,16);A('hp',-9);A('wag',14);
+         face({browRound:.63,blink:env(t,.04,.13,.19,.36),smile:.6})
+       }
+       if(ctx!=='talk'&&ctx!=='dress')return
+     }
+     if(n>=2){
+       if(n===2){
+         const jump=env(t,.13,.33,.42,.65);
+         A('el',26);A('er',32);A('hr',s*8);A('wag',22);
+         face({wide:.96,browRound:.75,O:.85});
+         if(idle&&!dress){A('sq',-.088*env(t,0,.09,.12,.22)+jump*.04);A('lift',.136*jump)}
+       }else if(n===3){A('hr',s*(15+4*party));A(E,26);A('hy',-s*8);face({browUpL:.94,browSadR:.44,O:.54,half:.38})}
+       else if(n<6){A('ckl',.9);A('ckr',.9);A('hr',s*5);A('blush',.8);face({pout:1,focus:.58})}
+       else if(n<9){A('hr',9*sway(3.2));A('hsq',.035*sway(3.8));A('er',23*sway(3.1));A('el',-26*sway(3.1));if(idle)A('sq',(dress?.021:.063)*sway(3.8));face({happy:.93,laugh:.87})}
+       else if(n<=10){A('hy',6*sway(1.6));A('hr',9*Math.cos(t*10));A('el',15);A('er',17);face({wavy:.86,wide:.96,browUp:.8});if(!quiet&&w>.18)this.spiral=w}
+       else{A('el',-4);A('er',-4);A('wag',12);face({drowsy:.84,smile:.56})}
+       return
+     }
+     if(kind!=='tap'){
+       const y=clamp(e.dy,-1,1),x=clamp(e.dx,-1,1),f=1+e.weight*.37;
+       A('wag',16*f);A('cku',.63);A('blush',.47);
+       face({smile:.83,happy:.75});
+       if(kind==='hold'){A('hp',3);A('hr',s*(4+sway(.53)*5));A('el',3+party);A('er',4-party);A('hsq',-.025)}
+       if(kind==='circle'){A('hr',12*x+2*party);A('hy',11*x+5*sway(.65));A('hp',6*y);A('earL'===part?'el':'er',10)}
+       if(kind==='strokeX'||kind==='swipeSide'){A('hy',17*x);A('hr',-7*x);A('gx',5*x);A('el',7*x);A('er',-7*x)}
+       if(kind==='strokeY'||kind==='swipeUp'||kind==='swipeDown'){A('hp',13*y);A('hsq',-.045*y);if(idle)A('sq',(dress?-.016:-.035)*y)}
+       if(kind==='knead'){A(C,clamp(.54+x*s*.75,-.33,1.18));A('cku',-.86*y);A('blush',.4);A('hr',3*x);A('hy',x*8)}
+       if(kind==='pull'){A(E,clamp(-20*y+19*x*s+10,-7,35));A(X,13*x*s+5*party);A('hr',s*6*y);p[s<0?'earPullR':'earPullL']=amp*clamp(Math.hypot(x,y))*.095}
+       if(kind==='tickle'){A('hr',sway(2)*8);A('el',12*yelp);A('er',-12*yelp);face({laugh:1})}
+       return
+     }
+     const beat=env(t,.03,.28,.96,1.38);
+     switch(part){
+       case 'head':
+         A('wag',18+v*3);A('hr',v===0?11*sway(.75):s*3);A('hh',v===3?-.015:.009);A('hp',v===2?-13:v===3?8:-4);
+         A('cku',.75);A('blush',.39);A('el',5+party*4);A('er',6-party*3);
+         face({happy:v===2?.32:.86,smile:.94,blink:v===0?.87:0});break;
+       case 'earL':case 'earR':
+         A(E,[26+8*yelp,14+24*yelp,14+6*party,7][v]);A(X,[3,9*yelp,26*beat,-6][v]);
+         A('hr',s*(v===3?16:5));A('hy',v===3?s*16:s*3);A('wag',13);
+         face({[s<0?'blinkR':'blinkL']:v===1?.68:0,browRound:v===0?.71:.28,smile:.74});break;
+       case 'forehead':
+         A('hr',v===0?10*s:3);A('hp',v===2?-10*beat:2);A('el',8);
+         face({browUpL:v===0?.94:0,browRoundR:v===0?.57:0,blink:v===1?env(t,.07,.13,.19,.29)+env(t,.41,.46,.52,.62):0,O:v===0?.48:0,smile:.47});break;
+       case 'eye':
+         A('hy',v===1?-s*18:0);A('gx',v===1?-5*s:0);A('hp',3);
+         face({blink:v===0?env(t,.02,.09,.13,.23)+env(t,.27,.33,.46,.54):0,happy:v===2?1:.45,smile:.75});break;
+       case 'nose':{
+         const sneeze=env(t,.46,.55,.61,.86);
+         A('nx',sway(6)*.68);A('ny',v===1?sway(4):v===0?.68:.5);
+         A('hp',v===2?-11*beat+23*sneeze:v===0?-7*beat:3);A('el',v===2?24*sneeze:5);
+         A('er',v===2?22*sneeze:4);if(v===3&&!speech)p.crossEye=.8*amp;
+         face({focus:v===3?.83:.6,tight:v===2?sneeze:0,O:v===2?.6:.3,smile:v===2?0:.56});break
+       }
+       case 'mouth':
+         A('hr',s*(v===0?7:3));A('wag',12);A('cku',.43);
+         face([{smile:.8,blep:.9,happy:.44},{lick:beat,smile:.5,blink:.41},{pout:.83,half:.42,browRound:.4},{O:.94,wide:.76,browUp:.83}][v]);break;
+       case 'cheekL':case 'cheekR':{
+         const wink=part==='cheekL'?v===1:v===2;
+         A(C,wink?.55:1.08);A('cku',.3+party*.19);A('blush',wink?.98:.7);A('hr',s*(wink?9:5));A('hy',s*(v===0?7*party:5));
+         face({[s<0?'blinkR':'blinkL']:wink?1:.47,[v===2&&!wink?'pout':'smile']:.82});break
+       }
+       case 'chin':A('hp',-11-v*2);A('hh',v===2?.024:.008);A('wag',24);face({happy:v===1?.96:.56,smile:.89});break;
+       case 'neck':A('hh',v===0?-.012:.013);A('hp',v===0?5:-4);A('er',14+16*yelp);A('el',12-14*yelp);face({happy:.86,laugh:v===1?.9:.49});break;
+       case 'chest':A('breath',v===2?.07*beat:.026);A('hh',.016);A('hp',-7);A('cku',.68);if(v===1&&canPaw&&actor.posture.endsWith('2'))arms(p,62,18,1.12,amp);face({smile:.89,happy:.74});break;
+       case 'belly':
+         A('belly',dress?.009:.03);A('wag',24);A('hr',sway(2)*6);A('cku',.7);
+         if(canPaw&&v===2&&actor.posture.endsWith('2')){arm(p,'fl',52+12*party,30,1.13,amp);arm(p,'fr',52-12*party,30,1.13,amp)}
+         face({laugh:.88,happy:.96});break;
+       case 'back':A('hp',v===1?5:-6);A('er',4+party*4);A('el',4+party*5);A('wag',14);face({half:.63,smile:.76});break;
+       case 'pawL':case 'pawR':{
+         const high=part==='pawL'?v===1:v===2,wave=part==='pawL'?v===2:v===1;
+         if(cooking&&this.chefFree()){
+           const dir=BluuCooking.dir;
+           reach(p,H,s*(.429+.047*sway(1.9)),.726+.054*party,.164,w*scale*dir.a,12,s*19*sway(1.9))
+         }else if(cooking){A('hp',7*beat);A(E,11)}
+         if(canPaw){
+           // Past 90° the old shoulder abduction pulled the wrist back
+           // towards the chin. Reach in root space so a high-five opens
+           // outwards, while a handshake holds lower with a soft elbow.
+           const sit=actor.posture==='sit2',upright=sit||actor.posture==='stand2',low=actor.posture==='sit';
+           const lift=high?1:wave?.72:v===3?.88:.25;
+           const rise=smooth(.05,.39,t),easeIn=amp*(.66+.34*rise);
+           const wiggle=wave?.068*sway(1.86):v===0?.014*sway(1.52):0;
+           const dx=high?.38:wave?.455+wiggle:v===3?.431:.312;
+           if(upright){
+             const y=sit?.431:.671,z=sit?-.074:.054;
+             const yUp=high?.222:wave?.178+.031*party:v===3?(s>0?.125:.258):.014+.038*sway(1.53);
+             const zUp=high?.328:wave?.263:v===3?.234:.372;
+             reach(p,H,s*dx,y+yUp,z+zUp,easeIn,high?-9:-4);
+             A('px',-.012*s*lift);A('hr',-s*8*lift)
+           }else{
+             const dy=high?.49:wave?.423+.034*party:v===3?.394:.298;
+             reach(p,H,s*(dx+(low?.041:.076)),dy-(low?0:.045),low?.33:.392,easeIn,high?-8:0);
+             A('px',-.026*s);A('hr',-s*7*lift)
+           }
+         }
+         A('hr',s*6);A('wag',25);A('hp',-3);face({happy:high?.85:.42,smile:.82});break
+       }
+       case 'foot':{
+         // Transfer weight before the lift. Keep the planted foot in its
+         // original spot, bend the raised ankle and let the toes lead back.
+         const frontSeat=actor.posture==='sit2',seat=actor.posture==='sit',up=actor.posture==='stand2';
+         const rest=actor.posture==='lie'||actor.posture==='rest';
+         const active=canPaw||idle&&rest;
+         const c=s>0?'hl':'hr', tilt=env(t,.014,.24,1.16,1.54);
+         const lift=env(t,.125,.385,1.034,1.425);
+         const swing=env(t,.23,.437,.506,.735)+env(t,.698,.897,.982,1.20);
+         const ease=env(t,.122,.352,.62,1.12);
+         const tap=v===1?swing:v===0?ease:lift;
+         if(active){
+           const kick=v===1,settle=v===2,retract=v===0;
+           const angle=frontSeat?
+             (kick?13*lift-23*swing:retract?19*ease:-7*lift):
+             (kick?-9*lift-14*swing:retract?10*ease:-5*lift);
+           const h=frontSeat?.061:seat?.046:rest?.022:up?.085:.073;
+           const upStep=kick?.65*lift+.48*swing:retract?ease:lift*.49;
+           const extension=kick?(.088*swing-.012*lift):retract?-.049*ease:.016*lift;
+           const sideStep=settle?.056*lift:seat?.018*lift:.009*lift;
+           A(c+'_p',angle);
+           A(c+'_t',s*(settle?12*lift:kick?6*lift-8*swing:8*ease));
+           A(c+'_x',s*sideStep*(rest?.54:1));
+           A(c+'_y',h*upStep);
+           A(c+'_z',extension*(frontSeat||up?1:rest?.29:.53));
+           A('px',-s*tilt*(up?.102:rest?.009:seat?.015:.027));
+           if(frontSeat||up){
+             A('side',s*tilt*(up?8:3));A('wag',12*tap);
+             if(frontSeat){
+               // Hold the near forepaw clear of the moving knee.
+               reach(p,H,s*.427,.417,.112,amp*tilt,-3)
+             }
+           }
+         }
+         A('hp',9*tilt);A('hy',s*11*tilt);A('hr',s*(v===2?5:-4)*tilt);
+         A(s>0?'el':'er',7*tap);face({wide:v===0?.73:.39,O:v===0?.49:0,happy:v===1?.58:0,smile:v===2?.81:.53});break
+       }
+
+       case 'tail':A('ts',v===3?20*party:15*yelp);A('tu',v===3?15*Math.cos(14*t):17);A('wag',v===1?33:16);A('hy',v===2?28*s:-8*s);A('hr',s*7);face({wide:.55,smile:.87});break;
+       case 'rump':A('hy',s*18);A('hr',-s*5);A('wag',29);if(idle){A('px',.017*party);A('pz',.016*beat)}face({wide:.64,O:.43});break;
+       case 'coat':A('hp',v===2?-5:9);A('twist',idle||cooking&&this.chefFree()?sway(.71)*8:0);A('er',7);A('el',7);face({spark:.77,smile:.69});break;
+       case 'hat':A('hp',v===1?-11:6*party);A('el',7);A('er',8);A('hr',-s*5);face({browRound:.6,smile:.91});break;
+       case 'bag':A('hy',s*(18+4*v));A('twist',idle?6*s:0);A('wag',18);A('hr',6*s);face({spark:.83,smile:.85});break
+     }
+   },
+   particles(a){
+     if(!this.layerEl?.isConnected){
+       this.layerEl=document.createElement('div');this.layerEl.className='touchFx';this.layerEl.setAttribute('aria-hidden','true');$('#stage').append(this.layerEl)
+     }
+     const {part,ctx,count,kind,sd}=a;
+     const types=ctx==='sleep'?['z']:ctx==='music'?['note']:ctx==='bath'?['bubble']:count>1?[count===3?'query':count<5?'shock':'spark','bubble']:kind==='hold'?['heart','cloud']:
+       /^paw|foot/.test(part)?['paw','spark']:part==='nose'?['bubble','query']:part==='mouth'?['spark','note']:part==='belly'?['heart','flower']:/^ear/.test(part)?['spark','note']:part==='forehead'?['query','bubble']:part==='cheekL'||part==='cheekR'?['flower','heart']:part==='coat'||part==='hat'||part==='bag'?['spark','spark']:['heart','spark','heart'];
+     for(let i=0;i<(W.lowP?1:types.length);i++){
+       const type=types[i],el=document.createElement('span');
+       el.className='pt-'+type;el.textContent=fx[type];this.layerEl.append(el);
+       this.flakes.push({el,actor:a.actor,part,sd,i,t:-.11*i,duration:ctx==='sleep'?2:1.35,angle:(Math.random()-.5)*.38})
+     }
+     while(this.flakes.length>10)this.flakes.shift().el.remove()
+   },
+   draw(L,dt){
+     if(this.spiral>.13&&this.event?.actor===W.A&&!this.quietMotion()){
+       if(!this.loops||this.gl!==gl){
+         this.gl=gl;this.loops=mk(g=>{
+           for(const s of [-1,1]){
+             const pts=[];for(let i=0;i<74;i++){
+               const k=i/73,phi=k*TAU*2.26,r=.005+.056*k;
+               const p=faceSurf(s*(.205+r*Math.sin(phi)),-.134+r*Math.cos(phi));
+               pts.push(V.mad(p.p,p.n,.027))
+             }
+             g.tube(pts,.0067,'#fff7de',{seg:7})
+           }
+         })
+       }
+       const r=W.A.rig,scale=[0,1,2].map(i=>V.dist(r.hc,r.hl([+(i===0),+(i===1),+(i===2)])));
+       L.push({m:this.loops,w:M.trs(r.hc,r.qh,scale),cast:0,alpha:this.spiral})
+     }
+     if(!this.flakes.length||!W.view)return;
+     const r=W.A.rig,c=G.w/G.h,hh=projected(r.hc);
+     if(!hh)return;
+     const hhRad=clamp(W.view.P[5]/hh[2]*.26,.045,.43);
+     const anchor=(part,s)=>{
+       if(part==='earL'||part==='earR')return r['earTip'+(s>0?0:1)];
+       if(part==='pawL'||part==='pawR'||part==='foot')return r.p[BI['Paw.'+(part==='foot'?'Hind.':'Front.')+(s>0?'L':'R')]];
+       if(part==='tail')return r.tailTip;
+       if(part==='belly'||part==='coat')return r.p[BI.Belly];
+       return r.hc
+     };
+     this.flakes=this.flakes.filter(f=>{
+       const k=(f.t+=dt)/f.duration;
+       if(k<0)return true;
+       if(k>=1||f.actor!==W.A){f.el.remove();return false}
+       const p=projected(anchor(f.part,f.sd)||r.hc)||hh;
+       const dir=(f.i===1&&f.part==='head'?-1:1)*(Math.abs(p[0]-hh[0])>.016?Math.sign(p[0]-hh[0]):f.sd);
+       const wide=Math.max(.1,Math.abs(p[0]-hh[0])*c/hhRad);
+       let x=hh[0]+dir*(Math.max(1.04,wide+.28)+.24*f.i+.18*Math.sin(k*3.6))*hhRad/c;
+       let y=p[1]-(.26+k*.84+f.i*.18)*hhRad;
+       if((x<.056||x>.944)&&y>hh[1]-hhRad)y=hh[1]-hhRad*(1.04+k*.24);
+       x=clamp(x,.055,.945);y=clamp(y,.056,.932);
+       if(W.lowP&&k<.1)f.el.style.opacity='.7';
+       f.el.style.cssText=`left:${x*100}%;top:${y*100}%;opacity:${env(k,0,.12,.54,1)};transform:translate(-50%,-50%) rotate(${f.angle+dir*.12*k}rad) scale(${(.65+.46*ease.back(clamp(k/.29)))*(1-.41*k)})`;
+       return true
+     })
+   },
+ });
+})();

@@ -443,11 +443,11 @@ const BluuButler=window.BluuButler=(()=>{
         else UI.go('days',changes[0][1].kind)
       },{protected:true,button:'確認加入',after:watchTimes})
  }
- ACTS.daPlan=()=>{
+ ACTS.daPlan=(seed='')=>{
    const list=taskOpts();
    if(!list.length)return toast('請先啟用日程或清單');
    const k=list.some(x=>x[0]==='lists')?'lists':list[0][0];
-   form('任務規劃',()=>h`${area('lines','想做哪些事？','','借圖鑑\n明天下午 3 點去畫室\n週五整理照片',1800,6,true)}
+   form('任務規劃',()=>h`${area('lines','想做哪些事？',typeof seed==='string'?seed:'','借圖鑑\n明天下午 3 點去畫室\n週五整理照片',1800,6,true)}
        ${select('kind','預設應用',list,k)}
        ${quiet('一行一項，可填日期和時間') }`,v=>{
          const rows=D.lines(v.lines,13);assert(rows.length&&rows.length<=12,'一次可整理 1 到 12 項');

@@ -26,8 +26,8 @@ window.BluuCenter=(()=>{
     const idx=new Map(shown.map(x=>[x[0],x]));
     const tools=(groups.find(g=>g[0]===selected)||groups[0])[2];
     const list=tools.length?tools.map(k=>idx.get(k)).filter(Boolean):shown;
-    return h`<div class="hcKit" id="hcShortcuts">${list.length?list.map(([k,n,a,pic,journal])=>h`<button type="button" data-a="${a}">
-     ${img(pic)}<span>${n}${journal&&Vault.locked(journal)?ic('lock'):''}</span></button>`):h`<button type="button" class="hcMissing" data-a="modules">${ic('tune')}選擇要在這裡顯示的工具</button>`}</div>`
+    return h`<div class="hcKit" id="hcShortcuts">${list.length?list.map(([k,n,a,pic,journal])=>h`<button type="button" data-a="${a}" title="${n}">
+     ${img(pic)}<span>${k==='@skin'?'護膚中心':k==='@card'?'醫療卡':n}${journal&&Vault.locked(journal)?ic('lock'):''}</span></button>`):h`<button type="button" class="hcMissing" data-a="modules">${ic('tune')}選擇要在這裡顯示的工具</button>`}</div>`
  };
  let anchor='',selected='';
  const defaults=['water','sleep','med','mood'];
@@ -37,13 +37,24 @@ window.BluuCenter=(()=>{
     return [...new Set((Array.isArray(raw)&&raw.length?raw:defaults).filter(k=>typeof k==='string'&&valid(k)))].slice(0,6)
  };
  const date=()=>selected&&selected<=today()?selected:today();
+ const noted=(start,end,active=pins())=>{
+    if(BluuSpace.privateView())return [];
+    const kinds=new Set(active.filter(k=>!Vault.locked(k)));
+    return Health.records('',start,end).filter(x=>kinds.has(x.kind)&&!x.book&&!DB.isDemo('care',x.id)).map(x=>x.d)
+ };
+ const firstDay='1900-01-01',firstEnd=addDay(firstDay,6);
+ const windowEnd=()=>anchor&&anchor<today()?(anchor<firstEnd?firstEnd:anchor):today();
+ const arrow=(n,label,off)=>h`<button type="button" class="brWeek" data-a="hcSlide:${n}" aria-label="${label}" ${BluuKit.attr('disabled',off)}>${ic(n>0?'right':'left')}</button>`;
  const todayStrip=()=>{
-    const d=date(),now=today(),end=anchor&&anchor<now?anchor:now,start=addDay(end,-6);
-    const active=pins(),rows=Health.todayInfo(d,active),mask=BluuSpace.privateView();
-    const has=mask?new Set():new Set(Health.records('',start,end).filter(x=>active.includes(x.kind)&&!Vault.locked(x.kind)&&!x.book).map(x=>x.d));
+    const d=date(),now=today(),end=windowEnd(),start=addDay(end,-6);
+    const active=pins(),rows=Health.todayInfo(d,active);
+    const has=new Set(noted(start,end,active));
     const recent=d===now;
     return h`<section class="hcDaily" aria-label="近期健康">
-      <header class="hcDays"><button class="hcWhen" data-a="hcDate">${ic('cal')}${recent?'今天 · ':''}${mdOf(d)} 週${wdOf(d)}${ic('vCaret')}</button>
+      <header class="hcDays">
+       ${arrow(-1,'上一週',start===firstDay)}
+       <button class="hcWhen" data-a="hcDate" aria-label="${d} 星期${wdOf(d)}，選擇日期">${ic('cal')}${recent?'今天 · ':d.slice(0,4)===now.slice(0,4)?'':d.slice(0,4)+'/'}${mdOf(d)}${ic('vCaret')}</button>
+       ${arrow(1,'下一週',end===now)}
        ${recent?'':h`<button data-a="hcResetDay">回今天</button>`}
        <button class="hcArrange" data-a="hcPins">${ic('edit')}自訂</button>
       </header>
@@ -57,22 +68,35 @@ window.BluuCenter=(()=>{
        </article>`)}
        ${!rows.length?h`<button class="hcPickStart" data-a="hcPins">${ic('plus')}選擇常用紀錄</button>`:''}
       </div>
-      <div class="hcBrief">${BluuModes.healthLink()}<button data-a="hcJournal">${ic('vBook')}當日日誌${ic('right')}</button></div>
     </section>`
  };
  ACTS.hcResetDay=()=>ACTS.hcDay(today());
  ACTS.hcDay=d=>{
-   if(!BluuTravel.date(d)||d>today())return;
+   if(!BluuTravel.date(d)||d>today()||d<firstDay)return;
    selected=d===today()?'':d;
-   const end=anchor||today();
+   const end=windowEnd();
    if(d===today()||d>end||d<addDay(end,-6))anchor=selected;
    if(Sheet.top()?.hcDate)Sheet.close();
    UI.render()
  };
- ACTS.hcDate=()=>Sheet.open({title:'選擇日期',hcDate:true,body:()=>h`<form id="hcWhen" data-s="hcWhen">
+ ACTS.hcSlide=n=>{
+   if(![-1,1].includes(+n)||Sheet.top()||UI.tab!=='health'||UI.sub)return;
+   const old=windowEnd(),now=today(),d=date(),next=addDay(old,7*n);
+   const end=next>now?now:next<firstEnd?firstEnd:next;
+   if(end===old)return;
+   // Retain the selected column even when less than a full week is left.
+   const days=BluuTravel.diff(d,old);
+   anchor=end===now?'':end;
+   ACTS.hcDay(addDay(end,-days));
+   const b=$('.hcDays [data-a="hcSlide:'+n+'"]');
+   if(b?.disabled)$('.hcStrip [aria-pressed=true]')?.focus({preventScroll:true})
+ };
+ ACTS.hcDate=()=>Sheet.open({title:'選擇日期',hcDate:true,protected:true,body:()=>h`<form id="hcWhen" data-s="hcWhen">
+    <div class="brMonth"></div>
     ${field2('date','健康紀錄',date(),'date','required min="1900-01-01" max="'+today()+'"')}
     <div class="chips">${[0,1,7,30].map((n,i)=>chip('hcDay:'+addDay(today(),-n),['今天','昨天','一週前','30 天前'][i],addDay(today(),-n)===date()))}</div>
-   </form>`,foot:()=>btn('sub:hcWhen','查看當日','wide')});
+   </form>`,after:m=>BluuBreeze.month($('#hcWhen',m),{input:'date',scope:'常用紀錄',read:noted}),
+    foot:()=>btn('sub:hcWhen','查看當日','wide')});
  ACTS.hcWhen=v=>ACTS.hcDay(v.date);
  ACTS.hcLog=k=>{if(valid(k)&&k!=='med')ACTS.log2(k,'',{d:date()})};
  ACTS.hcJournal=k=>{
@@ -113,7 +137,7 @@ window.BluuCenter=(()=>{
  };
  const quick=()=>h`<section class="hcQuick" aria-label="醫療聯絡簿">
     <button aria-label="醫療聯絡簿，查看院所與聯絡人" data-a="go:dossier:contact">
-       ${img('hf_book')}<span>醫療聯絡簿<small>院所查詢與常用聯絡人</small></span>${ic('right')}</button>
+       ${toyImg('look_nurse','','brCarer',true)}<span>醫療聯絡簿<small>找院所和聯絡人</small></span>${ic('right')}</button>
     <button data-a="hfAid">${img('hf_call')}<span>就醫溝通<small>救護電話</small></span></button>
     <nav aria-label="查詢當地院所">${Object.entries(BluuClinicWorld.names).map(([k,n])=>h`<button type="button" aria-label="查詢${n}院所" data-a="hfDirectory:${k}">${n}</button>`)}</nav>
     </section>`;
@@ -126,8 +150,13 @@ window.BluuCenter=(()=>{
     ${head2('健康工具箱','go:health:stats','健康報告')}
     ${BluuHomeUI.tabs(groups.map(([k,n])=>[k,h`<span>${n}</span><span>${({clinic:'醫療',daily:'日常',calm:'身心'})[k]||n}</span>`]),group,'hcShow')}
     ${tools(group)}
-    </section></div>
-    <footer>${jump('go:health:timeline','book','健康日誌')}${jump('deviceData','download','匯入裝置紀錄')}${jump('go:apps','apps','全部應用')}</footer>
+    </section>
+    <div class="hcBrief">${BluuModes.healthLink()}<button data-a="hcJournal">${ic('vBook')}當日日誌${ic('right')}</button></div>
+    </div>
+    <footer><button data-a="go:health:timeline">${ic('book')}健康日誌</button>
+      <button data-a="deviceData" aria-label="匯入裝置紀錄">${ic('download')}匯入紀錄</button>
+      <button data-a="go:apps">${ic('apps')}全部應用</button>
+    </footer>
  </div>`;
  ACTS.hcShow=(k,el)=>{
     const box=$('#hcShortcuts');

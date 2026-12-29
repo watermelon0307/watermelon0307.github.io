@@ -39,10 +39,63 @@ const BluuGuide=window.BluuGuide=(()=>{
   ['private','保護私人紀錄','s_sleep','摘要、日誌與文件','隱私 安全 加密 上鎖 密碼 隱藏 保險庫 私密 個人',
    ['隱私模式可隱藏摘要','需要保護的日誌請另設密碼','私人文件可放入保險庫','請妥善保管個人密碼'],
    [['隱私設定','vwSettings:2'],['個人資料保險庫','go:safe']]],
+  ['desk','每頁換小組件','s_tilt','桌面總覽與小組件','小組件 調整小組件 換小組件 桌布 換背景 共用 桌面總覽 分頁 桌面 排列',
+   ['在應用桌面長按小組件','選「共用」或指定一頁','挑選左右兩個工具並儲存','多頁時點頁數可開總覽'],
+   [['生活應用','go:apps'],['桌布與小組件','dsWall']]],
+  ['review','回顧這個月','s_report','週、月、年與照片','看週報 生活週報 月報 年報 匯出回顧 年度 回顧 月曆',
+   ['先挑一週、一個月或一年','點日曆查看那天的紀錄','右上角可匯出回顧','可另選加上美食照片'],
+   [['生活週報','go:report','weekly'],['生活庫','go:library','library']],'weekly'],
+  ['clothes','排一週穿搭','s_rain','挑單品和安排日期','衣櫃 穿搭 搭一套 衣物 洗衣 配衣服 造型 衣著',
+   ['放入常穿的衣物','點「搭一套」挑選單品','選擇日期，儲存穿搭','實際穿過再記錄'],
+   [['電子衣櫃','go:days:outfits','outfits']],'outfits'],
+  ['tray','安排一週餐單','s_eat','選菜和對調餐次','整週餐單 一週餐單 複製本週 換餐 對調餐次 每週餐單',
+   ['在每日餐單點「看整週」','切到「一週總覽」','點空格挑選食譜','拖曳圖片可對調餐次'],
+   [['每日餐單','go:kitchen:plan','table'],['開啟食譜','go:kitchen:recipes','recipes']],'table'],
+  ['clinic','找醫院和診所','s_book','院所名冊和科別','醫療聯絡簿 院所 科別 看診 韓國 日本 中國台灣 中國 美國 醫院 診所',
+   ['在醫療聯絡簿選地區','輸入地名或院所名稱','日本名冊可搜尋科別','聯絡前請再向院所核對'],
+   [['醫療聯絡簿','go:dossier:contact','dossierClinic']],'dossierClinic'],
+  ['atlas','一起排幾座城市','s_walk','收集景點和旅行願望','多城市 多國旅行 景點 郵票 想去的地方 目的地 願望清單',
+   ['在旅行手帳探索目的地','選城市與想去的景點','存願望或再加一座城市','安排行程前先核對順序'],
+   [['旅行手帳','go:travel','travel']],'travel'],
+  ['play','打開玩具箱','s_focus','接球、翻牌與拼圖','玩具箱 小遊戲 接球 翻牌 拼圖 食材猜一猜 記憶配對',
+   ['挑一個想玩的遊戲','拼圖可點兩片交換位置','也能試著認出不同食材','接球需要即時 3D'],
+   [['布嚕玩具箱','playbox','game']],'game'],
+  ['film','把動作拍成動圖','s_hop','GIF 和無聲短片','拍動圖 做動圖 拍成動圖 GIF WebM 影片 輸出 短片 攝影棚 錄影',
+   ['開啟圖鑑中的動作','在即時 3D 畫面點相機','選「拍成動圖」和格式','製作後可先試播再下載'],
+   [['試拍糰子彈跳','go:collection:view:move_sig_bounce','collect'],['布嚕圖鑑','go:collection','collect']],'collect'],
+  ['album','整理小屋相片','s_love','喜歡的照片與留言','小屋相簿 回憶 相冊 相框 相片 拍照 寄語 最愛 愛心',
+   ['在小屋或圖鑑拍照','選好相框後存入相冊','打開照片加愛心或編輯','在相冊搜尋寫過的文字'],
+   [['回憶相冊','go:collection:memory','mem'],['進入小屋','go:house','house']],'mem'],
+  ['camera','遮住照片裡的字','s_think','旋轉、裁切與遮蓋','裁切照片 相片裁切 轉向 遮蓋 遮住 遮擋 遮掉 馬賽克 塗黑 個資 遮字 掃描 萬物相機',
+   ['在萬物相機選擇圖片','點「修整」旋轉或裁切','畫出遮蓋區，放大檢查','核對完再決定是否送出'],
+   [['萬物相機','dyLens','dayLens']],'dayLens'],
+  ['compact','減少紀錄佔用','s_report','預覽與還原儲存格式','精簡儲存 壓縮 容量 使用量 紀錄佔用 本機資料',
+   ['先備份，再開啟儲存管理','選「本機資料」和「精簡儲存」','預覽後決定是否切換','回舊版前先恢復相容格式'],
+   [['儲存管理','volPanel'],['資料與備份','vwSettings:3']]],
   ['link','連動芝芝','s_eat','查看可連動的內容','芝芝 聯動 連動 連結 共用 chizu 連接',
    ['從餘溫開啟布嚕和芝芝','確認使用同一帳號','在芝芝連動中選擇內容','核對資料後再確認'],
    [['芝芝連動','go:chizu','chizu']],'chizu']
  ];
+ const groups=[
+  ['上手','start find desk tools ai link'],
+  ['生活','day clinic kitchen tray clothes review'],
+  ['玩樂','house play film album atlas trip'],
+  ['設定','notify display save compact private camera']
+ ].map(([title,keys])=>[title,keys.split(' ')]);
+ // Exact titles take priority over a mention in a step or troubleshooting note.
+ const matching=(list,words)=>{
+   const phrase=words.join('');
+   const rank=t=>{
+    const title=fold(t[1]),keywords=t[4].split(/\s+/).map(fold);
+    if(title===phrase)return 0;
+    if(title.includes(phrase)||keywords.includes(phrase))return 1;
+    const tags=[title,fold(t[3]),...keywords];
+    if(words.every(s=>tags.some(k=>k.includes(s))))return 2;
+    const fields=tags.concat(t[5].map(fold));
+    return words.every(s=>fields.some(k=>k.includes(s)))?3:-1
+   };
+   return list.map(t=>[t,rank(t)]).filter(([,n])=>n>=0).sort((a,b)=>a[1]-b[1]).map(([t])=>t)
+ };
  const visible=x=>!x[7]||BluuApps.allowed(x[7]);
  const topics=()=>desk().filter(visible);
  const readQuery=q=>q.replace(/^(?:請問|請|教我|布嚕|幫我)\s*/,'').replace(/^(?:(?:請)?問一下|使用指南|操作說明|怎麼|如何|在哪裡|教學)\s*(?:找到|找|開啟|看|用|使用|進入|設定)?/,'');
@@ -54,29 +107,40 @@ const BluuGuide=window.BluuGuide=(()=>{
   if(/^(?:使用指南|操作說明|怎麼|如何|在哪裡|教學)/.test(s)){
    const target=readQuery(s);
    if(target.length>1){
-    const t=topics().find(x=>fold(x[1]+' '+x[4]).includes(target));
+    const t=matching(topics(),[target])[0];
     if(t)return [t[1],'查看使用指南','vwGuideRead:'+t[0]]
    }
   }
  };
- const art={start:'dy_lodge',find:'dy_search',tools:'dy_folders',ai:'s_think',trip:'dy_travel',house:'s_hop',day:'dy_health',kitchen:'dy_kitchen',notify:'dy_alarm',display:'dy_color',save:'dy_inbox',private:'dy_pass',link:'g_k_link'};
- const results=q=>{
+ const art={start:'dy_lodge',find:'dy_search',tools:'dy_folders',ai:'s_think',trip:'dy_travel',house:'s_hop',day:'dy_health',kitchen:'dy_kitchen',notify:'dy_alarm',display:'dy_color',save:'dy_inbox',private:'dy_pass',link:'g_k_link',desk:'dy_tasks',review:'dy_popup',clothes:'dy_hangers',tray:'dy_bento',clinic:'hf_book',atlas:'dy_stamptokyo',play:'dy_playbox',film:'dy_camera',album:'dy_memory',camera:'dy_post',compact:'dy_box'};
+ const results=(q,group)=>{
    const words=readQuery(q.normalize('NFKC')).split(/\s+/).map(fold).filter(Boolean);
-   const found=topics().filter(t=>words.every(s=>[t[1],t[3],t[4],...t[5]].some(x=>fold(x).includes(s))));
+   const list=topics(),ids=groups[group][1];
+   const found=words.length?matching(list,words):ids.map(k=>list.find(t=>t[0]===k)).filter(Boolean);
    return found.length?h`<div class="vwLessons">${found.map(([k,name,pic,sub])=>h`<button data-a="vwGuideRead:${k}">${img(art[k]||pic)}<span><strong>${name}</strong><small>${sub}</small></span>${ic('right')}</button>`)}</div>`:
-     h`<div class="vwNoLesson">${img('s_empty')}<strong>換個關鍵字試試</strong><button class="btn s" data-a="vwGuideReset">顯示全部</button></div>`
+     h`<div class="vwNoLesson">${img('s_empty')}<strong>換個關鍵字試試</strong><button class="btn s" data-a="vwGuideReset">回到主題</button></div>`
  };
  ACTS.vwGuide=()=>{
-  const o={title:'使用指南',query:'',body:()=>h`<div class="vwGuide">
-    <div class="vwWelcome"><div><small>BLUU LIFE · 1.1</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
+  const lessons=new Set(topics().map(t=>t[0]));
+  const o={title:'使用指南',group:0,query:'',body:()=>h`<div class="vwGuide">
+    <div class="vwWelcome"><div><small>BLUU LIFE · 1.2</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
     <label class="vwLearnFind">${ic('search')}<input type="search" enterkeyhint="search" aria-label="搜尋操作說明" placeholder="搜尋操作說明" value="${o.query}" maxlength="48" autocomplete="off" autocapitalize="none"></label>
-    <div id="vwLearnResults">${results(o.query)}</div>
+    <div class="vwLearnGroups" role="group" aria-label="指南分類"${BluuKit.attr('hidden',!!o.query.trim())}>
+     ${groups.map(([title,keys],i)=>keys.some(k=>lessons.has(k))?h`<button type="button" data-guide="${i}" aria-pressed="${i===o.group}">${title}</button>`:'')}
+    </div>
+    <div id="vwLearnResults">${results(o.query,o.group)}</div>
    </div>`,after:m=>{
-    const input=$('.vwLearnFind input',m);
+    const input=$('.vwLearnFind input',m),bar=$('.vwLearnGroups',m);
     const show=()=>{
-      o.query=input.value;$('#vwLearnResults',m).innerHTML=val(results(o.query));
+      o.query=input.value;bar.hidden=!!o.query.trim();
+      for(const b of $$('[data-guide]',bar))b.setAttribute('aria-pressed',String(+b.dataset.guide===o.group));
+      $('#vwLearnResults',m).innerHTML=val(results(o.query,o.group));
       $('.body',m).scrollTop=0
     };
+    bar.addEventListener('click',ev=>{
+      const b=ev.target.closest('[data-guide]');if(!b||+b.dataset.guide===o.group)return;
+      o.group=+b.dataset.guide;show()
+    });
     input.addEventListener('input',show);
     input.addEventListener('keydown',ev=>{
      if(ev.key==='Enter'&&!ev.isComposing&&ev.keyCode!==229){

@@ -316,7 +316,7 @@ const BluuStudio=window.BluuStudio={
  placed(key,at,scale,yaw=0,tint=null){
    const b=this.bounds(key);if(!b)return [];
    const basis=M.mul(M.trs(at,Q.y(yaw),scale),M.trs([-b.center[0],-b.min[1],-b.center[2]],Q.id()));
-   return b.list.map(x=>({...x,w:M.mul(basis,x.w),tint:tint&&!x.tex?tint:x.tint}))
+   return b.list.map(x=>({...x,w:M.mul(basis,x.w),tint:tint&&(!x.tex||x.piece==='rug')?tint:x.tint}))
  },
  station(z){
    // 窗台、書堆和餐桌直接承托。臥室與教室使用自己的小木座。

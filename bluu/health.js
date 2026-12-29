@@ -51,9 +51,13 @@ const Health={
    return (k,d,through)=>{
     if(care!==DB.version('care')||lock!==DB.version('lock')){
       rows=[];byKind=new Map();byDay=new Map();sealed=new Map();
+      // This decision depends on the kind alone for the duration of this
+      // synchronous pass. Discard it immediately, including on any error.
+      const protectedKinds=new Map();
       for(const row of DB.all('care')){
-        if(row.vault)add(sealed,row.vault,row);
-        else if(!Vault.has(row.kind))rows.push(row)
+        if(row.vault){add(sealed,row.vault,row);continue}
+        if(!protectedKinds.has(row.kind))protectedKinds.set(row.kind,Vault.has(row.kind));
+        if(!protectedKinds.get(row.kind))rows.push(row)
       }
       rows.sort(Health.newest);
       for(const row of rows){add(byKind,row.kind,row);add(byDay,row.d,row)}

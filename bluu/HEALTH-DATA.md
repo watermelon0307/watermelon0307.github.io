@@ -76,6 +76,13 @@ Character mappings adapted for BLUU on 2026-12-27 from OpenCC by BYVoid and cont
 https://github.com/BYVoid/OpenCC<br>
 https://github.com/yichen0831/opencc-python
 
+### 1.2 搜尋索引
+
+- 日本兩份名冊沿用原有資料與合併規則。同一地區只要有任一筆列出某科別，就在該地區的位元表做記號。選科別時先略過無此科別的分區，再依名冊、院名、電話等條件逐列比對。表中沒有個人查詢，也不表示院所現在提供該項服務。
+- 重建日本名冊時一併產生這張表。網站版把表移到按需載入的搜尋程式，沿用原本的大型名冊。缺少索引的舊資料包仍能逐區查找。
+- 公開資料的院名、地址等欄位使用整段 Unicode 正規化後，再重用單字的轉換結果。搜尋字詞不寫入這份快取。
+- `node qa/clinic-index.cjs` 逐一比對 47 地區及 1,911 個科別，核對五地公開欄位與舊版名稱轉換是否相同。需驗證升級時可執行 `python3 qa/view-upgrade.py 舊版網站根目錄 新版網站根目錄`。
+
 ## 重建與驗證
 
 需 Python 3.11 以上、openpyxl、lxml、beautifulsoup4 及 opencc-python-reimplemented 0.1.7。下載對應日期原始檔到專案外 `../input`。網站可能替換舊版，請比對清單的 SHA-256。工具只接受對應欄位的原始檔。來源版本如有變更，請先另行核對日期、欄序、地區、電話角色與授權，再編譯。

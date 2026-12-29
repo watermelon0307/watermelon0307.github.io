@@ -427,7 +427,7 @@ const BluuDay=window.BluuDay=(()=>{
  function mount(){
     if(UI.tab==='days'){
       const active=$('.dyTabs [aria-pressed=true]');
-      if(active){const host=active.closest('nav');host.scrollLeft=Math.max(0,active.offsetLeft-host.clientWidth*.5+active.offsetWidth*.5)}
+      if(active)BluuView.reveal(active.closest('nav'),active,'center');
       if(enabled(UI.sub))pages.get(UI.sub)?.mount?.()
     }
  }

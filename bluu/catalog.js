@@ -3,10 +3,22 @@
 // Keep a different cursor for each shelf. Neither selection nor filters are health data.
 const BluuCatalog=(()=>{
  const banks=new Map();
+ // A heart already updates the shelf in-place. Suppress the queued full
+ // repaint only during that exact synchronous commit, never on other writes.
+ let patchKey=null;
+ function saveHeart(sub,table,id,value){
+   const previous=patchKey;
+   try{
+     if(UI.tab==='kitchen'&&UI.sub===sub)patchKey=table+'/'+id;
+     return Health.save(table,id,value)
+   }finally{patchKey=previous}
+ }
+ const boxes={journey:'#trResults',produce:'#marketResult',stock:'#fzResults',recipe:'#recipeResults'};
+ const width=()=>innerWidth>=1080?2:innerWidth>=660?1:0;
  const flag=(name,on)=>on?new Raw(' '+name):'';
  const lengths={journey:[6,8,10],stock:[12,18,24],produce:[12,18,24],recipe:[8,12,16]};
  function slice(kind,items,filter,anchor=''){
-   const cap=lengths[kind][innerWidth>=1080?2:innerWidth>=660?1:0];
+   const cap=lengths[kind][width()];
    const stamp=JSON.stringify(filter);
    let st=banks.get(kind);
    if(!st||st.stamp!==stamp)st={stamp,page:0,cap};
@@ -17,6 +29,8 @@ const BluuCatalog=(()=>{
    }
    const pages=Math.ceil(items.length/cap);
    st.page=Math.max(0,Math.min(st.page,pages-1));st.pages=pages;
+   // Only a cursor survives a turn. Never cache food matches or stock.
+   st.total=items.length;st.visit=UI.visit;st.db=DB.revision;st.date=today();
    banks.set(kind,st);
    const start=st.page*cap;
    const list=items.slice(start,start+cap);
@@ -32,18 +46,47 @@ const BluuCatalog=(()=>{
        <button data-a="catalogTurn:${kind}:1" aria-label="下一頁"${flag('disabled',n===pages)}>${ic('right')}</button>
      </div>`
    };
-   return {list,pager}
+   return {list,pager,flip:pages>1?kind:''}
  }
- function turn(kind,page){
+ // While paging a fixed selection, update just the tiles. Re-check the
+ // current list and fall back to the complete view on any data or size change.
+ function replaceTiles(kind,box,st){
+   if(!['recipe','produce'].includes(kind)||st.visit!==UI.visit||st.db!==DB.revision||
+      st.date!==today()||st.cap!==lengths[kind][width()])return false;
+   const grid=box?.querySelector('[data-shelf="'+kind+'"]'),bars=box&&$$('.catalogPages',box);
+   if(!grid||bars.length!==2)return false;
+   const rows=kind==='recipe'?selectRecipes().list:Market.choices();
+   if(rows.length!==st.total)return false;
+   const i=st.page*st.cap,part=rows.slice(i,i+st.cap);
+   grid.innerHTML=val(kind==='recipe'?recList(part):Market.tiles(part));
+   for(const bar of bars){
+      bar.firstElementChild.disabled=!i;
+      bar.lastElementChild.disabled=st.page+1===st.pages;
+      const el=$('select,input',bar);
+      if(el.tagName==='SELECT'){
+        el.selectedIndex=st.page;
+        $('span',bar).textContent=(st.page+1)+' / '+st.pages
+      }else el.value=String(st.page+1)
+   }
+   if(kind==='recipe')fillPhotos();
+   return true
+ }
+ function turn(kind,page,gesture=false){
     const st=banks.get(kind);
     if(!st||!Number.isInteger(page)||page<0||page>=st.pages||page===st.page)return;
     if(kind==='journey'?(UI.tab!=='travel'||UI.sub||!$('#trResults')):(UI.tab!=='kitchen'||({produce:'market',stock:'fridge',recipe:'recipes'})[kind]!==UI.sub))return;
+    const dir=Math.sign(page-st.page),box=$(boxes[kind]);
+    if(!box)return;
     st.page=page;
-    if(kind==='journey')BluuJournal.repaint();else if(kind==='produce')Market.repaint();else if(kind==='stock')Fz.refresh();else renderRecipes();
-    const box=$(({journey:'#trResults',produce:'#marketResult',stock:'#fzResults',recipe:'#recipeResults'})[kind]);
-    const line=box?.querySelector('.catalogPages.top');
-    line?.querySelector('select,input')?.focus({preventScroll:true});
-    if(box)box.scrollIntoView({block:'start',behavior:'instant'})
+    if(!replaceTiles(kind,box,st)){
+      if(kind==='journey')BluuJournal.repaint();else if(kind==='produce')Market.repaint();else if(kind==='stock')Fz.refresh();else renderRecipes()
+    }
+    const line=box.querySelector('.catalogPages.top');
+    if(!gesture)line?.querySelector('select,input')?.focus({preventScroll:true});
+    if(!gesture||box.getBoundingClientRect().top<0)box.scrollIntoView({block:'start',behavior:'instant'});
+    if(!Life.reduced()&&!document.body.classList.contains('low')){
+      for(const el of $$('[data-shelf="'+kind+'"]',box))el.animate?.([{translate:dir*12+'px 0',opacity:.65},{translate:'0 0',opacity:1}],{duration:195,easing:'ease-out'})
+    }
  }
  ACTS.catalogJump=(v,kind,input)=>{
    const st=banks.get(kind);if(!st)return;
@@ -115,12 +158,12 @@ const BluuCatalog=(()=>{
  }
  function recipeResults(){
    const {list,hidden}=selectRecipes(),tp=TOPIC.find(t=>t[0]===K.tp);
-   const {list:visible,pager}=slice('recipe',list,[K.cu,K.tp,K.q,K.fr,sorting,filters,DB.pref('allergy',[])]);
+   const {list:visible,pager,flip}=slice('recipe',list,[K.cu,K.tp,K.q,K.fr,sorting,filters,DB.pref('allergy',[])]);
    const reset=!!(K.cu||K.tp||K.q||K.fr||active());
    return h`<div class="catalogSummary"><span role="status">共 ${list.length} 道</span>${reset?h`<button data-a="recipeReset" aria-label="清除篩選">清除</button>`:''}${pager('top')}</div>
     ${hidden?h`<button class="cookCaution" data-a="diet">${ic('info')}已依過敏設定隱藏 ${hidden} 道 ${ic('right')}</button>`:''}
     ${tp?h`<p class="note">${tp[2]}</p>`:''}
-    <div class="grid2 rs" id="rl">${recList(visible)}</div>${pager('bottom')}
+    <div class="grid2 rs" id="rl" data-shelf="${flip}">${recList(visible)}</div>${pager('bottom')}
     ${list.length?'':h`<div class="catalogEmpty">${img('s_think')}<h3>沒有符合的食譜</h3>
      ${btn('go:kitchen:chef','問小廚師','sm','spark')}</div>`}`
  }
@@ -175,9 +218,36 @@ const BluuCatalog=(()=>{
    if(e.target?.id!=='rq'||UI.sub!=='recipes'||Sheet.top()||e.key!=='Enter'||e.defaultPrevented||e.keyCode===229||e.isComposing)return;
    e.preventDefault();$('#rl .rec')?.focus()
  });
- ACTS.rcu=c=>{K.cu=typeof c==='string'?c:'';UI.render()};
- ACTS.rtp=t=>{K.tp=K.tp===t?'':t;UI.render()};
- ACTS.rfr=()=>{K.fr=!K.fr;UI.render()};
+ // Keep both rails and the search field mounted. Replacing the whole page
+ // would discard the other rail's scroll position, caret and keyboard focus.
+ function reveal(button,initial){
+    if(!button||!button.parentElement||initial&&!button.previousElementSibling)return;
+    const bar=button.parentElement;
+    BluuView.reveal(bar,button,'edge');
+    if(initial)return;
+    const a=button.getBoundingClientRect(),b=bar.getBoundingClientRect();
+    if(a.right>b.right-2)bar.scrollLeft+=a.right-b.right+18;
+    else if(a.left<b.left+2)bar.scrollLeft-=b.left-a.left+18
+ }
+ function choose(group,action){
+   let current;
+   for(const b of group){
+     const on=b.dataset.a===action;
+     if(on)current=b;
+     if(b.getAttribute('aria-pressed')!==String(on))b.setAttribute('aria-pressed',String(on))
+   }
+   return current
+ }
+ function filter(id,action){
+   const bar=$('.recipeShelf');
+   if(!bar)return;
+   const on=choose($$('button[data-a^="'+id+'"]',bar),action);
+   if(on)reveal(on);
+   renderRecipes()
+ }
+ ACTS.rcu=c=>{K.cu=typeof c==='string'?c:'';filter('rcu:','rcu:'+K.cu)};
+ ACTS.rtp=t=>{K.tp=K.tp===t?'':t;filter('rtp:',K.tp?'rtp:'+K.tp:'')};
+ ACTS.rfr=()=>{K.fr=!K.fr;filter('rfr',K.fr?'rfr':'')};
  function recipes(){
    return h`<div class="recipeShelf">
     <div class="marketSpread">${back('bk:kitchen','小廚房')}
@@ -196,14 +266,12 @@ const BluuCatalog=(()=>{
  }
  ACTS.recipeClear=k=>{if(Object.hasOwn(filters,k)){filters[k]='';UI.render()}};
  function revealChips(){
-   for(const bar of document.querySelectorAll('.recipeShelf .chips')){
-     const selected=bar.querySelector('[data-a^="rcu:"][aria-pressed="true"],[data-a^="rtp:"][aria-pressed="true"]');
-     if(selected&&bar.scrollWidth>bar.clientWidth){
-       const a=selected.getBoundingClientRect(),b=bar.getBoundingClientRect();
-       if(a.right>b.right)bar.scrollLeft+=a.right-b.right+18;
-       if(a.left<b.left)bar.scrollLeft-=b.left-a.left+18
-     }
+   if(UI.sub==='market'){
+     if(Market.cat!=='全部')reveal($('#marketFilter [aria-pressed=true]'),true);
+     return
    }
+   if(K.cu||K.tp)for(const selected of $$('.recipeShelf .chips [data-a^="rcu:"][aria-pressed=true],.recipeShelf .chips [data-a^="rtp:"][aria-pressed=true]'))reveal(selected,true)
  }
- return {slice,recipes,revealChips}
+ const flip=(kind,step,gesture=true)=>turn(kind,(banks.get(kind)?.page||0)+step,gesture);
+ return {slice,recipes,revealChips,choose,reveal,renderRecipes,flip,saveHeart,painted:key=>patchKey!==null&&key===patchKey}
 })();

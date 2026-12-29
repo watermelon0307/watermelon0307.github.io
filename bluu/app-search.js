@@ -63,9 +63,47 @@ const BluuFind=window.BluuFind=(()=>{
  const providers=new Map();
  const enabled=k=>k==='trip'?BluuApps.allowed('travel'):k==='food'?!BluuApps.hidden(3):k==='collect'?!BluuApps.hidden(2)||!BluuApps.hidden(5):true;
  const cache=new Map();
- const clear=()=>cache.clear();
+ // Save just the current search position, never a result, callback or copy of
+ // the underlying records. A return always rebuilds against current permissions.
+ let trail=null,timer;
+ function forget(){
+   if(!trail)return;
+   clearTimeout(timer);trail=null;$('#brTrail')?.remove();window.BluuBreeze?.after()
+ }
+ function clear(){cache.clear();forget()}
+ function permitted(x){
+   return x&&x.epoch===Vault.epoch&&x.demo===DB.useDemo&&!BluuSpace.privateView()&&
+     !document.hidden&&!window.BluuShell?.covered&&Date.now()<x.until&&
+     (!x.trip||enabled('trip')&&T.root(x.trip))
+ }
+ function offer(x){
+   if(!permitted(x)||$('#apFinder')||UI.tab==='safe'||Edit.on||Player.on||Cook.on)return;
+   forget();trail=x;timer=setTimeout(forget,Math.max(0,x.until-Date.now()));
+   const node=document.createElement('div');
+   node.id='brTrail';node.className='noPrint';
+   node.innerHTML=val(h`<button type="button" data-a="brBack">${ic('left')}返回搜尋${ic('search')}</button>
+     <button type="button" data-a="brClear" aria-label="結束這次搜尋">${ic('x')}</button>`);
+   if(UI.tab==='house'&&!UI.sub||UI.tab==='home'){
+     $('#layout').append(node);node.classList.add('overStage')
+   }else $('#sheet').prepend(node)
+ }
+ function resume(x){
+   forget();if(!permitted(x)||Sheet.st.length||Edit.on||Player.on||Cook.on)return;
+   panel(x.trip?T.root(x.trip):null,x.query,x)
+ }
+ function move(tab,sub,arg,back){
+   const x=trail;if(!x)return;
+   forget();
+   if(back&&x.origin[0]===tab&&x.origin[1]===sub&&x.origin[2]===arg)return ()=>resume(x)
+ }
+ ACTS.brBack=()=>resume(trail);
+ ACTS.brClear=()=>{forget();const t=$('#page h1');if(t){t.tabIndex=-1;t.focus({preventScroll:true})}};
+ window.addEventListener('bluu:covered',clear);
  const add=(id,n,query)=>{cache.delete(id);providers.set(id,{n,query})};
- DB.subs.push(clear);
+ DB.subs.push(k=>{
+   cache.clear();
+   if(k==='sync'||k==='pref/hideSummary'||k==='pref/spacePaused'||k==='pref/hiddenTools'||trail&&!permitted(trail))forget()
+ });
  window.addEventListener('pagehide',clear);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
  const stamp=()=>[DB.revision,DB.useDemo,Vault.epoch,today(),BluuApps.data.size].join('/');
@@ -249,9 +287,11 @@ const BluuFind=window.BluuFind=(()=>{
    <h3 role="status">沒有符合的項目</h3><small>${scope?'範圍內沒有相符內容':'換個詞或減少關鍵字'}</small>
    ${scope?scopeReset():''}
    </div>`;
- function panel(p=null,q=''){
+ function panel(p=null,q='',position=null){
+  forget();
+  let saved=position;
   const dlg={
-   title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,stagePause:true,list:[],query:q,kind:'',count:PAGE,
+   title:p?'搜尋這趟旅行':'在布嚕搜尋',protected:true,stagePause:true,list:[],query:q,trip:p?.id||'',kind:saved?.kind||'',count:saved?.count||PAGE,
    body:()=>h`<form class="bkForm" data-s="apQueryFirst" id="apFinder" role="search">
     <div class="apQueryBar"><div class="vwSearchHead">
       ${ic('search')}<input name="q" type="search" data-i="apQuery" value="${dlg.query}" maxlength="120" autocomplete="off" spellcheck="false"
@@ -284,7 +324,7 @@ const BluuFind=window.BluuFind=(()=>{
     dlg.draw();
     if(!dlg.query)i.focus({preventScroll:true})
    },
-   onClose:()=>{dlg.cancel();dlg.list=[];dlg.query='';dlg.tokens=[];clear()},
+   onClose:()=>{saved=null;dlg.cancel();dlg.list=[];dlg.query='';dlg.tokens=[];clear()},
    scopes(){
     if(p)return;
     const el=$('#apScopes'),picks=[['','全部'],...[...providers].filter(([id])=>enabled(id)).map(([id,x])=>[id,id==='collect'&&BluuApps.hidden(2)?'課程':x.n])];
@@ -337,6 +377,22 @@ const BluuFind=window.BluuFind=(()=>{
      dlg.job=null;dlg.list=step.value;
      target.removeAttribute('aria-busy');
      dlg.paint(target);
+     if(saved){
+       const old=saved;saved=null;
+       if(dlg.query===old.query&&dlg.kind===old.kind&&!dlg.enter){
+         const scopes=$('#apScopes');
+         if(scopes)scopes.scrollLeft=old.left;
+         const i=Math.min(old.index,dlg.list.length-1);
+         const hit=$('[data-a="apHit:'+i+'"]',target);
+         box.scrollTop=old.scroll;
+         if(hit){
+           hit.focus({preventScroll:true});
+           const r=hit.getBoundingClientRect(),b=box.getBoundingClientRect();
+           const edge=$('.apQueryBar',box).getBoundingClientRect().bottom;
+           if(r.bottom>b.bottom||r.top<edge)box.scrollTop+=r.top-(edge+b.bottom-r.height)/2
+         }else $('#apFinder input').focus({preventScroll:true})
+       }
+     }
      if(dlg.enter&&!dlg.composing)ACTS.apQueryFirst()
     };
     advance()
@@ -418,12 +474,18 @@ const BluuFind=window.BluuFind=(()=>{
  };
  ACTS.apHit=i=>{
    const o=Sheet.top();if(!o?.fresh?.())return;
-   const r=o.list[i];if(r){Sheet.closeAll(true);r.run()}
+   const r=o.list[i];if(!r)return;
+   const x=BluuSpace.privateView()?null:{
+     origin:[UI.tab,UI.sub,UI.arg],query:o.query,trip:o.trip,kind:o.kind,count:o.count,
+     index:+i,scroll:$('#modal .body').scrollTop,left:$('#apScopes')?.scrollLeft||0,
+     epoch:Vault.epoch,demo:DB.useDemo,until:Date.now()+300000
+   };
+   Sheet.closeAll(true);r.run();offer(x)
  };
  ACTS.trSearch=()=>panel(J.work());
  document.addEventListener('keydown',e=>{
   if(e.defaultPrevented||e.isComposing||Sheet.st.length||Edit.on||Player.on||Cook.on||e.target.matches?.('input,select,textarea,[contenteditable=true]'))return;
-  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'){e.preventDefault();panel()}
+  if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='k'||e.key==='/'){e.preventDefault();if(permitted(trail))resume(trail);else panel()}
  });
- return {add,stream,result,terms,match,search,panel,commands,quickDraft,links,providers,runAction,clear}
+ return {add,stream,result,terms,match,search,panel,commands,quickDraft,links,providers,runAction,clear,move}
 })();
