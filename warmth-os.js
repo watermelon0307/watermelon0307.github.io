@@ -1357,6 +1357,7 @@
     w.readyAt = Date.now();
     w.loadMs = Number.isFinite(w.loadStarted) ? Math.max(0, performance.now() - w.loadStarted) : 0;
     w.loadStarted = null;
+    w.measured = false;
     w.el.classList.add("ready");
     w.waiters.splice(0).forEach((f) => f());
     checkCrumb(w);
@@ -1446,13 +1447,25 @@
   // 只有真的重開過才多保留。大容量快取依這次建立畫面的花費分級，每 150 ms
   // 給一次機會，最多三次。小容量仍只給一次，省電模式永遠保留最後一個。
   function revisited(w) {
-    w.chances = WARM_MAX > 2 && !window.WarmthFluid?.policy?.limited
+    const large = warmLimit() > 2;
+    if (large && !w.measured) {
+      // A nested app can still be loading when the shell first reveals its frame.
+      // Sample once on actual reuse. Limit the impact of late images and fonts.
+      try {
+        const end = w.frame.contentWindow.performance.getEntriesByType("navigation")[0]?.loadEventEnd;
+        if (end > 0) {
+          w.loadMs = Math.max(w.loadMs, Math.min(end, w.loadMs + 650));
+          w.measured = true;
+        }
+      } catch { /* no timing data, keep the shell's ready signal */ }
+    }
+    w.chances = large
       ? Math.min(3, Math.max(1, Math.ceil(w.loadMs / 150))) : 1;
     return w;
   }
   function evictionKey(cap, newest) {
     let victim = null, least = Infinity;
-    const weigh = cap > 2 && !window.WarmthFluid?.policy?.limited;
+    const weigh = cap > 2;
     for (const [key, candidate] of warm) {
       if (keepsAlive(candidate)) continue;
       if (cap === 1) return key;
@@ -1460,7 +1473,7 @@
       if (!candidate.chances) return key;
       // 先收回未曾重用或已用完保留次數的視窗。其餘優先釋放重建較快的，
       // 同級時仍按上次使用順序，偶發的長延遲不能一直佔住位置。
-      const cost = weigh ? Math.round(Math.min(candidate.loadMs, 450) / 20) : 0;
+      const cost = weigh ? Math.round(Math.min(candidate.loadMs, 2000) / 20) : 0;
       if (cost < least) { least = cost; victim = key; }
       candidate.chances = weigh ? candidate.chances - 1 : 0;
     }
