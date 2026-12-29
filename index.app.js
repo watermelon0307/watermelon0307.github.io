@@ -4016,6 +4016,49 @@ var aW;
 function fU() {
   return aW || (aW = 1, tk.exports = xIA()), tk.exports;
 }
+// The bundled renderer posts one outstanding wake-up at a time. If the
+// browser loses a port during process recovery it never posts another one.
+// Keep its normal channel path. Only a lost turn uses the timer fallback.
+function ywRenderWakeup(run,schedule,cancel) {
+  let channel=null, pending=null, missed=0;
+  function retire() {
+    if (!channel) return;
+    channel.port1.onmessage=null;
+    channel.port1.close();
+    channel.port2.close();
+    channel=null;
+  }
+  function recover() {
+    pending=null;
+    retire();
+    ++missed;
+    run();
+  }
+  return function notify() {
+    if (pending!==null) return;
+    // Two consecutive losses: use the renderer's ordinary timer transport.
+    if (missed>=2) { schedule(run,0); return; }
+    try {
+      if (!channel) {
+        const pair=channel=new MessageChannel();
+        pair.port1.onmessage=()=>{
+          if (pair!==channel || pending===null) return;
+          cancel(pending);
+          pending=null;
+          missed=0;
+          run();
+        };
+      }
+      pending=schedule(recover,450);
+      channel.port2.postMessage(null);
+    } catch {
+      if (pending!==null) cancel(pending);
+      retire();
+      // A closed port can throw synchronously. Never reenter the renderer.
+      pending=schedule(recover,0);
+    }
+  };
+}
 var M = fU(), ik = { exports: {} }, Rd = {}, nk = { exports: {} }, sk = {};
 var oW;
 function GIA() {
@@ -4126,12 +4169,8 @@ function GIA() {
     if (typeof S == "function") z = function() {
       S(P);
     };
-    else if (typeof MessageChannel < "u") {
-      var q = new MessageChannel(), H = q.port2;
-      q.port1.onmessage = P, z = function() {
-        H.postMessage(null);
-      };
-    } else z = function() {
+    else if (typeof MessageChannel < "u") z = ywRenderWakeup(P,p,y);
+    else z = function() {
       p(P, 0);
     };
     function W(_, nA) {

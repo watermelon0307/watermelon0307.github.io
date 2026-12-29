@@ -222,6 +222,10 @@ async function boot(expected) {
       sqlite:window.__yuwenLocal?.ok||false,os:!!window.WarmthOS,home:!!window.WarmthOS?.homeReady,visible:!!window.WarmthOS?.visible,
       startupStage:document.getElementById('boot')?.dataset.startupStage,failed:document.getElementById('boot')?.dataset.startupFailed==='yes',
       scripts:window.__offlineScriptFailures,local:!!window.__yuwenLocal,
+      ready:document.readyState,visibility:document.visibilityState,
+      rootChildren:document.getElementById('root')?.childElementCount,
+      frames:document.querySelectorAll('iframe').length,
+      gate:!!document.querySelector('.yid-gate'),ownerCurrent:window.YWIdn?.isCurrent?.(),
       routes:[!!window.WarmthMomentsFeed?.install,!!window.YWMusicAPI?.install,!!window.YWCohabCore?.normalizeState,!!window.YWCohabAPI?.install],
       app:!!window.YWVecMemApp,bundle:window.offlineBundle,body:document.body.innerText.slice(0,100)
     }));
@@ -912,7 +916,19 @@ async function checkChat(expected) {
         return sessionStorage.getItem(key)===text && WOS.instance().state.draft===text;
       },draft);
     } else {
-      await chat.waitForFunction(text=>document.querySelector('#draft')?.value===text && WOS.instance().state.draft===text,draft);
+      try {
+        await chat.waitForFunction(text=>document.querySelector('#draft')?.value===text && WOS.instance().state.draft===text,draft);
+      } catch (error) {
+        // Separate a lost tab/session from a missed render without logging
+        // the account, draft or message text.
+        console.log('Draft restore',await chat.evaluate(text=>{
+          const key='yw.tabDraft.'+JSON.stringify([WOS.draftOwner(),'direct','offline_room']);
+          const stored=sessionStorage.getItem(key);
+          return {absent:stored===null,tab:stored===text,model:WOS.instance()?.state?.draft===text,
+            input:document.querySelector('#draft')?.value===text,current:window.top.YWIdn?.isCurrent?.()};
+        },draft).catch(()=>({detached:true})));
+        throw error;
+      }
     }
     if (process.env.OFFLINE_SHOT && expected===build) await page.screenshot({path:process.env.OFFLINE_SHOT,animations:'disabled'});
     if (process.env.OFFLINE_SEND==='1' && expected===build) await sendWhileOffline(chat);
