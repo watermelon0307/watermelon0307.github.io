@@ -93,11 +93,38 @@
     if (k === "audio1") {
       const t = turn.t, d = (a, b) => (t[a] != null && t[b] != null ? t[a] - t[b] : null), base = t.speechEnd != null ? "speechEnd" : "sent";
       turn.ms = { stt: d("sttBack", "speechEnd"), wait: d("sent", "sttBack"), firstToken: d("first", "sent"), firstSentence: d("seg1", "first"), tts: d("tts1Back", "tts1Req"), total: d("audio1", base), from: base, hum: turn.hum || 0 };
+      try { reportTurn(t); } catch { /* metrics are optional */ }
       try { document.dispatchEvent(new CustomEvent("yw-call-timing", { detail: turn })); } catch { /* 略過 */ }
       if (lsGet("yw_call_debug") === "1") try { console.log("[call] timing", JSON.stringify(turn.ms)); } catch { /* 略過 */ }
     }
   }
-  function newTurn() { turn = { n: turns.length + 1, t: {}, ms: null, hum: 0 }; turns.push(turn); if (turns.length > 30) turns.shift(); if (S.pend) { turn.t.speechEnd = S.pend.endAt; turn.t.sttBack = S.pend.sttAt; S.pend = null; } }
+  // Use playback callbacks for end-to-end latency. No identifiers, text,
+  // wall-clock timestamps or raw turn objects go to the profiler.
+  let timingSource="";
+  function reportTurn(t) {
+    const note=window.WarmthFluid?.note;
+    if (!note || !timingSource || !Number.isFinite(t.sent) ||
+        !Number.isFinite(t.audio1) || t.audio1<t.sent) return;
+    if (timingSource==="spoken" && Number.isFinite(t.speechEnd) &&
+        t.speechEnd<=t.sttBack && t.sttBack<=t.sent)
+      note("call-spoken",t.audio1-t.speechEnd);
+    if (timingSource==="typed") note("call-typed",t.audio1-t.sent);
+    if (t.sent<=t.first && t.first<=t.audio1) note("call-first",t.first-t.sent);
+    if (t.sent<=t.tts1Req && t.tts1Req<=t.audio1) note("call-prepare",t.audio1-t.tts1Req);
+  }
+  function newTurn(options) {
+    const pending=S.pend;
+    S.pend=null;
+    timingSource=options.again || options.idle || options.byVoice==null ? "" :
+      options.byVoice ? "spoken" : "typed";
+    turn={n:(turns[turns.length-1]?.n || 0)+1,t:{},ms:null,hum:0};
+    turns.push(turn);
+    if (turns.length>30) turns.shift();
+    if (pending && timingSource==="spoken") {
+      turn.t.speechEnd=pending.endAt;
+      turn.t.sttBack=pending.sttAt;
+    }
+  }
   const dbg = (...a) => { if (lsGet("yw_call_debug") === "1") try { console.log("[call]", ...a); } catch { /* 略過 */ } };
 
   const voiceOf = () => S.voice || (S.ch && S.ch.data && S.ch.data.voice) || {};
@@ -676,7 +703,7 @@
     clearIdle(); clearTimeout(S.mergeT);
     const c = cut(), heardTxt = S.cutHeard != null ? S.cutHeard : c; S.cutHeard = null;
     const my = ++S.turnNo;
-    newTurn(); mark("sent");
+    newTurn(o); mark("sent");
     S.said = []; S.lineAll = ""; S.genDone = false; S.lastEnd = 0;
     S.asked = idleMin ? "" : text; S.hangAfter = bye ? "bye" : "";
     S.x.mine(idleMin ? "" : text); clearLine();
@@ -868,7 +895,7 @@
       } else abandon();                                          // TA 還在想：放棄那次回答，接著聽
     } else if (overlap && isEcho(t)) return;                       // TA 剛說完，回音才辨識回來
     heard(); clearTimeout(S.patientT);
-    if (meta) S.pend = { endAt: meta.endAt, sttAt: meta.sttAt };
+    S.pend=meta ? {endAt:meta.endAt,sttAt:meta.sttAt} : null;
     S.acc = join(S.acc, t);
     if (S.x) S.x.mine(join(S.prefix, S.acc));
     clearTimeout(S.mergeT);

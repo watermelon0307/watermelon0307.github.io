@@ -2,8 +2,9 @@
 // No microphone permission, remote request, model credit or personal data required.
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+const {chromium,webkit} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const browser = process.env.CHECK_WEBKIT==='1' ? await webkit.launch() :
+  await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
 const script = name => fileURLToPath(new URL('../../'+name, import.meta.url));
 const errors = [];
 try {
@@ -42,9 +43,10 @@ try {
       speak(u){ if (u.text.trim()) a.fallback.push(u.text); u.onstart?.(); queueMicrotask(() => u.onend?.()); }
     }});
     window.SpeechSynthesisUtterance = class { constructor(t){this.text=t;} };
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{}});
     navigator.mediaDevices.getUserMedia = () => new Promise(r => a.mic.push(r));
     window.YWSTT = {canListen:true, engine:'browser',use:()=>false,
-      auto(fin, part, cont, opt){ a.last = opt; if (a.syncFail) opt.onError('not-allowed'); return () => a.offs++; }};
+      auto(fin, part, cont, opt){ a.final=fin; a.last = opt; if (a.syncFail) opt.onError('not-allowed'); return () => a.offs++; }};
     window.fetch = async (url,opt={}) => {
       if (url === '/api/characters/a') return Response.json({id:'a',data:{voice:{provider:'browser'}}});
       if (url === '/api/tts') {
@@ -72,7 +74,7 @@ try {
       throw Error('unexpected '+url);
     };
   });
-  for (const name of ['os/tasks.js','yw-call-monitor.js']) await page.addScriptTag({path:script(name)});
+  for (const name of ['os/fluid.js','os/tasks.js','yw-call-monitor.js']) await page.addScriptTag({path:script(name)});
   const calls = await page.evaluate(async () => {
     const a = probe, tick = () => new Promise(r=>setTimeout(r,0)), x = a.start('one');
     const result = {}, C = YWCall;
@@ -126,6 +128,47 @@ try {
     afterPlay:1,failure:[2,0,3],noRetries:true,redial:[true,'two',true,'月亮很亮。',false],
     foreground:1,lateMic:[1,1,false],stale:[true,true,2],syncFail:[false,0,3],clean:['',0,0]
   });
+  const timing=await page.evaluate(async()=>{
+    const a=probe,C=YWCall;
+    const until=async test=>{
+      for (let i=0;i<450;i++){
+        if(test())return;
+        await new Promise(done=>setTimeout(done,10));
+      }
+      throw Error('no playback');
+    };
+    a.mode='cloud';a.play='ok';a.syncFail=false;
+    const metrics=()=>WarmthFluid.snapshot();
+    // Only the second of the overlapping test calls reached playback.
+    const first=metrics();
+    const player=window.__ywCallAud;
+    const x=a.start('private-call-id');
+    a.mode='wait';
+    await C.send(x,'中斷的回覆');
+    await until(()=>a.pending.length);
+    C.interrupt();
+    a.pending.splice(0).forEach(done=>done());
+    await new Promise(done=>setTimeout(done,0));
+    const cancelled=metrics()['call-typed']?.n;
+    a.mode='cloud';
+    C.toggleMic(x);
+    a.mic.shift()(a.audio());
+    const now=Date.now();
+    a.final('有沒有聽清楚呢？',{endAt:now-900,sttAt:now});
+    await until(()=>C.state.speaking && C.last.t.audio1!=null);
+    player.onplaying?.();
+    const spoken=metrics();
+    C.stop();
+    const keep=['call-typed','call-spoken','call-first','call-prepare'];
+    return {
+      first:keep.map(k=>first[k]?.n||0),cancelled,
+      spoken:keep.map(k=>spoken[k]?.n||0),
+      endReference:spoken['call-spoken']?.p50>=900,
+      clean:!(/private-call-id|聽清楚|中斷的回覆/.test(JSON.stringify(spoken)))
+    };
+  });
+  assert.deepEqual(timing,{first:[1,0,1,1],cancelled:1,spoken:[1,1,2,2],endReference:true,clean:true});
+  console.log('✓ Send to playback, speech end to playback, interruptions and duplicate starts',timing);
   await page.evaluate(() => {
     const a = probe;
     a.tracks=0; delete window.YWSTT;

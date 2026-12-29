@@ -67,6 +67,10 @@ window.WarmthI18n.extend({
     'fluid.stt': {'zh-Hant':'語音辨識','zh-Hans':'语音识别','ja':'音声認識','ko':'음성 인식','en':'Transcription'},
     'fluid.tts': {'zh-Hant':'語音合成','zh-Hans':'语音合成','ja':'音声合成','ko':'음성 합성','en':'Speech synthesis'},
     'fluid.callReply': {'zh-Hant':'通話回應','zh-Hans':'通话回应','ja':'通話応答','ko':'통화 응답','en':'Call reply'},
+    'fluid.call-typed': {'zh-Hant':'通話打字送出至開口','zh-Hans':'通话打字发送至开口','ja':'通話中のテキスト送信から再生','ko':'통화 입력 전송부터 재생','en':'Call · typed send to audio'},
+    'fluid.call-spoken': {'zh-Hant':'通話說完至回覆開口','zh-Hans':'通话说完至回复开口','ja':'発話終了から返答の再生','ko':'말을 마친 뒤 응답 재생','en':'Call · speech end to audio'},
+    'fluid.call-first': {'zh-Hant':'通話請求至首字','zh-Hans':'通话请求至首字','ja':'通話の最初の文字まで','ko':'통화 첫 글자까지','en':'Call · request to first text'},
+    'fluid.call-prepare': {'zh-Hant':'通話首句準備至播放','zh-Hans':'通话首句准备至播放','ja':'最初の文の準備から再生','ko':'첫 문장 준비부터 재생','en':'Call · first sentence to playback'},
     'fluid.merged': {'zh-Hant':'已合併的同時讀取','zh-Hans':'已合并的同时读取','ja':'同時読込の統合','ko':'병합된 읽기','en':'Concurrent reads merged'},
     'fluid.db': {'zh-Hant': '歷史查詢', 'zh-Hans': '历史查询', 'ja': '履歴の検索', 'ko': '기록 조회', 'en': 'History query'},
     'fluid.search-index': {'zh-Hant':'搜尋建索引','zh-Hans':'建立搜索索引',ja:'検索索引',ko:'검색 색인',en:'Search indexing'},
@@ -311,7 +315,7 @@ export function openPanel() {
     fluid.sample(true);
     timer=setTimeout(()=>{
       const data=fluid.snapshot();
-      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
+      const metrics=['home','frame','longtask','interaction','navigation','warm','api','inbox','roles','catalog','catalog-links','memories','social','stt','tts','callReply','messageWrite','call-spoken','call-typed','call-first','call-prepare','save','reply-prepare','ttft','reply-visible','db','chat-render','stream','input','send-visible','send-entry','search-index','queue','job'];
       const delivery=data['send-visible'];
       const rows=metrics.filter(k=>data[k]).map(k=>{
         const d=data[k];
