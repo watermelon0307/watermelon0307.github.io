@@ -56386,6 +56386,8 @@ function ywLocalReads(app) {
 }
 function lKA(e, A) {
   const t = window.fetch.bind(window), request = ywLocalReads(e);
+  let retired=false;
+  const canReadUpload=()=>!retired && !gF && !ywRestoreTransaction && globalThis.YWIdn?.isCurrent?.()!==false;
   window.fetch = (I, C) => {
     const B = typeof I === "string" ? I : I?.url || I?.href;
     if (typeof B !== "string") return t(I, C);
@@ -56400,7 +56402,9 @@ function lKA(e, A) {
       return c;
     }
     if (B.startsWith("/uploads/")) {
-      const c = zs.get(`${A}/uploads/${B.slice(9)}`);
+      const c = canReadUpload() && zs.get(`${A}/uploads/${B.slice(9)}`);
+      // Some WebKit versions retain the original buffer until the body is
+      // consumed. Isolate an outstanding reader from edits to the file.
       return Promise.resolve(c ? new Response(c.slice()) : new Response(null, { status: 404 }));
     }
     return t(I, C);
@@ -56455,29 +56459,141 @@ function lKA(e, A) {
     }
   }
   window.EventSource = i;
-  const n = /* @__PURE__ */ new Map(), s = (I) => {
-    const C = n.get(I);
-    if (C) return C;
-    const B = zs.get(`${A}/uploads/${I}`);
-    if (!B) return null;
-    const c = I.split(".").pop()?.toLowerCase() ?? "", E = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", mp3: "audio/mpeg", m4a: "audio/mp4", wav: "audio/wav", webm: "audio/webm" }[c] ?? "", d = URL.createObjectURL(new Blob([B.slice()], { type: E }));
-    return n.set(I, d), d;
-  }, a = /(^|[("'\s])\/(uploads|avatars|skins|icons)\/([\w.-]+)/g, r = (I) => {
-    for (const C of ["src", "style", "href", "poster"]) {
-      const B = I.getAttribute(C);
-      if (!B || !/\/(uploads|avatars|skins|icons)\//.test(B)) continue;
-      const c = B.replace(a, (E, d, f, m) => {
-        const p = f === "uploads" ? s(m) : KoA.get(`${f}/${m}`) ?? null;
-        return p ? d + p : E;
-      });
-      c !== B && I.setAttribute(C, c);
+  // Root / legacy views have a different DOM and URL lifetime from an
+  // individual OS window. Share only immutable byte revisions. The cache
+  // owns Blob URLs, never the files, IndexedDB records or backup entries.
+  const byName=new Map(), urls=new Map(), originals=new WeakMap();
+  const attrs=["src","style","href","poster"];
+  const assets=/(^|[("'\s])\/(uploads|avatars|skins|icons)\/([\w.-]+)/g;
+  const blobs=/blob:[^"'\s),;]+/g;
+  const types={jpg:"image/jpeg",jpeg:"image/jpeg",png:"image/png",gif:"image/gif",webp:"image/webp",
+    mp3:"audio/mpeg",m4a:"audio/mp4",wav:"audio/wav",webm:"audio/webm"};
+  let total=0, timer=0, limit, budget;
+  const over=()=>urls.size>limit||total>budget;
+  function drop(row) {
+    urls.delete(row.url);
+    if (byName.get(row.name)===row) byName.delete(row.name);
+    total-=row.size;
+    URL.revokeObjectURL(row.url);
+  }
+  function trim(allIdle=false) {
+    clearTimeout(timer);
+    timer=0;
+    if (!urls.size || (!allIdle && !over() && byName.size===urls.size)) return;
+    const visible=new Set();
+    for (const node of document.querySelectorAll(
+      '[src^="blob:"],[href^="blob:"],[poster^="blob:"],[style*="blob:"],video,audio')) {
+      if (node.currentSrc) visible.add(node.currentSrc);
+      for (const key of attrs) {
+        const value=node.getAttribute(key);
+        if (value) for (const match of value.matchAll(blobs)) visible.add(match[0]);
+      }
     }
-  };
-  new MutationObserver((I) => {
-    for (const C of I) C.type === "attributes" ? r(C.target) : C.addedNodes.forEach((B) => {
-      B.nodeType === 1 && (r(B), B.querySelectorAll("[src],[style],[href],[poster]").forEach(r));
+    for (const row of urls.values()) {
+      if (visible.has(row.url)) continue;
+      if (allIdle||over()||byName.get(row.name)!==row) drop(row);
+    }
+  }
+  function later() {
+    if (!timer && (over()||byName.size!==urls.size)) timer=setTimeout(()=>trim(),640);
+  }
+  function configure() {
+    const policy=window.WarmthFluid?.policy;
+    const compact=policy?.lowMemory||policy?.dataSaver||navigator.deviceMemory<=4||navigator.connection?.saveData;
+    limit=compact?24:64;
+    budget=(compact?6:16)*1048576;
+    later();
+  }
+  let allowed,released=false;
+  function preview(name) {
+    if (!(allowed??=canReadUpload())) return null;
+    const bytes=zs.get(A+"/uploads/"+name);
+    let row=byName.get(name);
+    if (row && row.source!==bytes) {
+      // The old URL may still be playing in a mounted media element.
+      byName.delete(name);
+      row.source=null;
+      row=null;
+    }
+    if (!bytes) return null;
+    if (row) urls.delete(row.url);
+    else {
+      const type=types[name.split(".").pop().toLowerCase()]||"";
+      const url=URL.createObjectURL(new Blob([bytes],{type}));
+      row={name,url,source:bytes,size:bytes.byteLength};
+      byName.set(name,row);
+      total+=row.size;
+    }
+    urls.set(row.url,row);
+    return row.url;
+  }
+  function resolve(el,key) {
+    let saved=originals.get(el);
+    const prior=saved?.get(key);
+    if (prior) released=true;
+    const raw=el.getAttribute(key);
+    if (!raw) { saved?.delete(key); return; }
+    // A detached view can be inserted again after eviction. Keep the
+    // original path only on the affected node, never hold the node alive.
+    let text=raw;
+    if (prior && raw.includes("blob:")) {
+      for (const [url,name] of prior) {
+        if (!urls.has(url)) text=text.replaceAll(url,"/uploads/"+name);
+      }
+    }
+    if (!/\/(uploads|avatars|skins|icons)\//.test(text)) {
+      if (prior && !raw.includes("blob:")) saved.delete(key);
+      return;
+    }
+    const paths=new Map();
+    const next=text.replace(assets,(all,prefix,folder,name)=>{
+      const url=folder==="uploads"?preview(name):KoA.get(folder+"/"+name);
+      if (url && folder==="uploads") paths.set(url,name);
+      return url?prefix+url:all;
     });
-  }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["src", "style", "href", "poster"] });
+    if (prior) for (const [url,name] of prior) if (next.includes(url)) paths.set(url,name);
+    if (paths.size) {
+      if (!saved) originals.set(el,saved=new Map());
+      saved.set(key,paths);
+    } else saved?.delete(key);
+    if (next!==raw) el.setAttribute(key,next);
+  }
+  function visit(el) {
+    for (const attr of attrs) if (el.hasAttribute(attr)) resolve(el,attr);
+  }
+  const observer=new MutationObserver(records=>{
+    if (retired) return;
+    // Avoid parsing the session for unrelated animations and text.
+    allowed=undefined;
+    let detached=false;
+    for (const record of records) {
+      if (record.type==="attributes") {
+        if (record.target.isConnected) resolve(record.target,record.attributeName);
+        continue;
+      }
+      if (!detached && record.removedNodes.length) {
+        for (const el of record.removedNodes) if (el.nodeType===1) {detached=true;break;}
+      }
+      for (const el of record.addedNodes) if (el.nodeType===1 && el.isConnected) {
+        visit(el);
+        if (el.firstElementChild) el.querySelectorAll("[src],[style],[href],[poster]").forEach(visit);
+      }
+    }
+    if (detached || allowed || released) later();
+    released=false;
+  });
+  function retire() {
+    retired=true;
+    observer.disconnect();
+    clearTimeout(timer);
+    for (const row of urls.values()) drop(row);
+  }
+  configure();
+  window.addEventListener("warmth:fluid",configure);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)trim(true);});
+  document.addEventListener("yw:owner-leaving",retire,{once:true});
+  window.addEventListener("pagehide",ev=>ev.persisted?trim(true):retire());
+  observer.observe(document.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:attrs});
 }
 async function IKA() {
   if (!ywLoadOk && !confirm("這次沒有讀完存檔，匯出的內容可能不完整。仍要匯出目前讀到的資料嗎？")) return;

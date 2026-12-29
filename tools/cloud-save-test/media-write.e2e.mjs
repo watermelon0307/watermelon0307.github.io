@@ -1,5 +1,7 @@
 // A fresh account and a private loopback origin. No personal files or paid calls.
-// MEDIA_QUOTA=1 also exercises a real Chromium quota with incompressible bytes.
+// MEDIA_QUOTA=1 exercises a real Chromium origin quota with incompressible
+// bytes. WebKit has no CDP quota override, so explicitly exercise a synchronous
+// QuotaExceededError there and also check that the real transaction aborted.
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
@@ -18,14 +20,15 @@ try {
       yowen_session:JSON.stringify({id:'u_test',login:'test',nick:'測試'})
     })) localStorage.setItem(k,v);
   });
-  const cdp=await context.newCDPSession(page);
+  const webkit=browser.browserType().name()==='webkit';
+  const cdp=quota&&!webkit ? await context.newCDPSession(page) : null;
   async function space(mib) {
     const quotaSize=mib*1024*1024;
     await cdp.send('Storage.overrideQuotaForOrigin',{origin:base,quotaSize});
     const result=await cdp.send('Storage.getUsageAndQuota',{origin:base});
     assert.ok(result.overrideActive && result.quota===quotaSize);
   }
-  if (quota) await space(4);
+  if (cdp) await space(4);
   async function open() {
     await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.__yuwenLocal?.ok && window.YWVecMemApp?.db && window.WarmthOS?.homeReady,null,{timeout:45000});
@@ -64,8 +67,14 @@ try {
         const tx=this.transaction, action=state.action;
         const row={key,action,outcome:'pending'};
         writes.push(row);
-        tx.addEventListener('complete',()=>row.outcome='commit');
-        tx.addEventListener('abort',()=>row.outcome=tx.error?.name||'AbortError');
+        // Observe the real event before the app's oncomplete resolves its
+        // promise. WebKit may drain microtasks between event listeners.
+        tx.addEventListener('complete',()=>row.outcome='commit',true);
+        tx.addEventListener('abort',()=>row.outcome=tx.error?.name||'AbortError',true);
+        if (action==='quota') {
+          state.declined=bytes.byteLength;
+          throw new DOMException('controlled failure','QuotaExceededError');
+        }
         if (action==='throw') throw new DOMException('controlled failure','DataCloneError');
         const req=original.apply(this,arguments);
         if (action==='abort') tx.abort();
@@ -126,15 +135,20 @@ try {
   const saved={};
   assert.equal(initial.count,0);
   if (quota) {
-    const r=await upload('audio');
+    const r=await upload('audio',webkit?'quota':'');
     rejected(r);
+    if (webkit) {
+      assert.equal(await page.evaluate(()=>media.declined),7*1024*1024);
+      await page.waitForFunction(()=>media.writes[0]?.outcome!=='pending');
+    }
     const state=await snapshot();
-    assert.deepEqual(state.writes,['QuotaExceededError']);
+    assert.deepEqual(state.writes,[webkit?'AbortError':'QuotaExceededError']);
     assert.equal(state.notified,0);
     assert.deepEqual(state.files,[]);
-    await space(48);
+    if (cdp) await space(48);
     saved[success(await upload('audio'))]=initial.audio;
-    console.log('✓ Chromium 4 MiB 空間限制確實拒絕 7 MiB 音訊，解除限制後重試同一檔案成功');
+    if (webkit) console.log('✓ WebKit 注入 QuotaExceededError，7 MiB 音訊交易中止，再試成功');
+    else console.log('✓ Chromium 4 MiB 空間限制確實拒絕 7 MiB 音訊，解除限制後重試同一檔案成功');
   } else {
     const original=success(await upload('avatar'));
     saved[original]=initial.image;
