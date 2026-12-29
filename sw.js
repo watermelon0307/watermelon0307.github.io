@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-29-v1904-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-29-v1905-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -707,7 +707,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-29-v1904-recore";
+const STARTUP_VERSION = "2026-12-29-v1905-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -770,7 +770,7 @@ const STARTUP_COPIES = [
   ["os/screen-chat.js",2996,"041455ac68fb97b9d7f065b553760f057898461734dd13f7617a437a61631d39"],
   ["os/shop-agent.js",38485,"98c5182841357a12532e5e4efe4913a32eb0566e0c221c83ec2296eff936114f"],
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
-  ["os/stk-plus.js",82318,"0588155493f7c78c6631986170c48c9bd5eb8c95a94bf09716b9fd24986b0aeb"],
+  ["os/stk-plus.js",87319,"e3ad1b0a46aff1ecdab71f25c20bfcc4edd8c51c4fc807d3e53ab72caaf5f634"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
   ["os/vn.js",235894,"31808301ebca2df38f0738b7d85c9a61b6e50f9e245dddeb21f918daa488df6f"],
   ["os/w3d-gpu.js",2266,"813baea6f9f42bbde74c34320af805622428f20e6f25d0c14951c398d00a4192"],
@@ -867,7 +867,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3958204,"6ceee4cbd3cfe7b923ea72f87b4d601ac8f962858d666e84f41a28cfbfb16798"],
+  ["index.app.js",3960953,"8eeb4dc4bbee7ce1d4212d90afa48aeabb334f05701c4a11da6320c2ff7edbdd"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",571544,"897402e997a54824c77022aca497ffcd7d5d938c18766f506cb0115583bf4bb0"],
   ["os/Main.dc.html",432660,"091a70f3e3b780c05ac7ba1da40a72e3ff2ad69d201fe98a791fda1bd96350e3"],

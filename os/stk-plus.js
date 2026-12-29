@@ -261,7 +261,7 @@
       // 新的 /api/sticker-lib 一次拿全部（每個角色的都在）＋分類；舊後端沒有的話照舊只拿共用＋這個角色的，沒有分類
       var request = W.api('/api/sticker-lib').then(function (d) {
         if (!d || !Array.isArray(d.stickers)) throw new Error('old');
-        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true };
+        return { all: d.stickers, off: d.off || [], cats: Array.isArray(d.cats) ? d.cats : [], limit: d.limit || 0, hasCats: true, atomicEdit: d.atomicEdit === true };
       }).catch(function () {
         return Promise.all([
           W.api('/api/characters/' + encodeURIComponent(cid) + '/stickers'),
@@ -279,7 +279,7 @@
         var cats = r.cats.filter(function (c) { return c && c.id; }), cid2 = {};
         cats.forEach(function (c) { cid2[c.id] = 1; });
         mine.forEach(function (s) { if (s.catId && !cid2[s.catId]) s.catId = null; });
-        lib = { mine: mine, builtin: bi, off: off, cats: cats, loaded: true, limit: r.limit || 0, hasCats: r.hasCats };
+        lib = { mine: mine, builtin: bi, off: off, cats: cats, loaded: true, limit: r.limit || 0, hasCats: r.hasCats, atomicEdit: r.atomicEdit };
         bump();
         return lib;
       }).catch(function () { return lib; }).then(function (x) { if (loading === request) loading = null; return x; });
@@ -852,12 +852,115 @@
           (st.catId && catOf(st.catId) ? '<div class="sp-mini"><button type="button" class="sp-link" data-x="cover">' + (catOf(st.catId).cover === st.id ? '已經是「' + esc(catOf(st.catId).name) + '」的封面' : '設成「' + esc(catOf(st.catId).name) + '」的封面') + '</button></div>' : '') : '') +
         '<label class="sp-sw"><span><b>角色也會用這張</b><small>關掉的話只有你自己傳</small></span><input type="checkbox" role="switch" data-on' + (on ? ' checked' : '') + '></label>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="ai">AI 看圖取名</button><button type="button" class="xp-b2 sp-del" data-x="del">刪除</button></div>' +
+        '<div class="sp-mini" data-problem role="alert" hidden><p data-message></p><div data-review hidden><div class="xp-row"><button type="button" class="xp-b2" data-x="use">載入最新內容</button><button type="button" class="xp-b2" data-x="keep">保留我的修改</button></div></div></div>' +
         '<div class="xp-row"><button type="button" class="xp-b2" data-x="send">傳這張</button><button type="button" class="xp-go" data-x="save">儲存</button></div></div>', '整理表情包：' + st.name);
       var nIn = el.querySelector('[data-n]'), mIn = el.querySelector('[data-m]'), sw = el.querySelector('[data-on]'), armed = 0;
+      var owner = W.draftOwner(), atomic = lib.atomicEdit;
+      var path = '/api/stickers/' + encodeURIComponent(st.id);
+      var baseline = { name: st.name, meaning: st.meaning || '', off: !on, catId: st.catId || null };
+      var cSel = el.querySelector('[data-c]'), saveButton = el.querySelector('[data-x=save]');
+      var warning = el.querySelector('[data-problem]'), latest = null, saving = false, namingOne = false;
+      function here() { return W.isCurrentProfile() && owner === W.draftOwner() && el.isConnected && !el.__closing; }
+      function readFields() {
+        return { name: nIn.value.trim(), meaning: mIn.value.trim(), off: !sw.checked,
+          catId: cSel ? cSel.value || null : baseline.catId };
+      }
+      function busy(value, label) {
+        saving = value;
+        el.setAttribute('aria-busy',String(value));
+        el.querySelectorAll('input,select,button').forEach(function (item) { item.disabled = value; });
+        saveButton.textContent = value ? (label || '儲存中…') : '儲存';
+      }
+      function problem(error) {
+        warning.hidden = false;
+        var msg = error && error.message || '沒有存到，請再試一次';
+        if (!atomic) msg += '。舊版逐項儲存，部分修改可能已完成，重試會接著儲存。';
+        latest = error && error.status === 409 && error.data && error.data.code === 'sticker_changed' ? error.data.current : null;
+        if (latest) {
+          var category = latest.catId && catOf(latest.catId);
+          msg += '。目前儲存的名字「' + latest.name + '」，用途「' + (latest.meaning || '未填') +
+            '」，' + (category ? category.name : latest.catId ? '其他分類' : '未分類') +
+            '，' + (latest.off ? '只有你自己傳' : '角色也能使用') + '。';
+        }
+        warning.querySelector('[data-message]').textContent = msg;
+        warning.querySelector('[data-review]').hidden = !latest;
+        saveButton.disabled = !!latest;
+        if (latest) el.querySelector('[data-x=ai]').disabled = true;
+        warning.scrollIntoView({block:'nearest'});
+      }
+      function review(keep) {
+        if (!latest) return;
+        var draft = readFields();
+        // Only keep fields the user actually changed. Applying the draft
+        // still requires a new press of Save against this fresh baseline.
+        Object.keys(draft).forEach(function (k) {
+          if (!keep || draft[k] === baseline[k]) draft[k] = latest[k];
+        });
+        Object.assign(st, {name:latest.name, meaning:latest.meaning});
+        baseline = latest;
+        load(true);
+        latest = null;
+        nIn.value = draft.name; mIn.value = draft.meaning; sw.checked = !draft.off;
+        if (cSel) {
+          if (draft.catId && !Array.from(cSel.options).some(function (o) { return o.value === draft.catId; }))
+            cSel.add(new Option('其他分類',draft.catId));
+          cSel.value = draft.catId || '';
+        }
+        var cover = el.querySelector('[data-x=cover]');
+        if (cover && baseline.catId !== (st.catId || null)) cover.hidden = true;
+        warning.hidden = true;
+        saveButton.disabled = el.querySelector('[data-x=ai]').disabled = false;
+        nIn.focus();
+      }
+      async function write(changes,expected) {
+        if (atomic) {
+          var saved = await W.api(path + '/changes',{method:'PUT',body:{ changes:changes, expected:expected }});
+          if (!saved || saved.id !== st.id) throw new Error('未能確認結果，請重試');
+          return;
+        }
+        // A previously cached shell may only understand the original APIs.
+        // Remember each successful step if the next request fails.
+        if ('name' in changes || 'meaning' in changes) {
+          var patch = {};
+          if ('name' in changes) patch.name = changes.name;
+          if ('meaning' in changes) patch.meaning = changes.meaning;
+          await W.api(path + '/edit',{method:'PUT',body:patch});
+          Object.assign(baseline,patch);
+        }
+        if ('catId' in changes && here()) {
+          await W.api('/api/stickers/move',{body:{ids:[st.id],catId:changes.catId}});
+          baseline.catId = changes.catId;
+        }
+        if ('off' in changes && here()) {
+          await W.api(path + '/off',{method:'PUT',body:{off:changes.off}});
+          baseline.off = changes.off;
+        }
+      }
+      async function save() {
+        if (namingOne || latest || saving || !here()) return;
+        var fields = readFields(), changes = {}, expected = {};
+        if (!fields.name) { flash('幫它取個名字'); nIn.focus(); return; }
+        Object.keys(fields).forEach(function (k) {
+          if (fields[k] !== baseline[k]) { changes[k] = fields[k]; expected[k] = baseline[k]; }
+        });
+        if (!Object.keys(changes).length) { close(el); return; }
+        warning.hidden = true;
+        busy(true);
+        try {
+          await write(changes,expected);
+        } catch (error) {
+          if (here()) { busy(false); problem(error); }
+          return;
+        }
+        if (!here()) return;
+        close(el); flash('存好了');
+        load(true);
+      }
       el.addEventListener('click', function (e) {
         var b = e.target.closest('[data-x]');
-        if (!b) return;
+        if (!b || saving || !here()) return;
         var x = b.getAttribute('data-x');
+        if (x === 'use' || x === 'keep') { review(x === 'keep'); return; }
         if (x === 'close') { close(el); return; }
         if (x === 'send') { close(el); sendMine(st); return; }
         if (x === 'cover') {
@@ -865,30 +968,26 @@
           return;
         }
         if (x === 'ai') {
+          if (namingOne || latest) return;
+          namingOne = saveButton.disabled = true;
           var initialName = nIn.value, initialMeaning = mIn.value;
           b.disabled = true; b.textContent = '看圖中…';
           W.api('/api/stickers/' + encodeURIComponent(st.id) + '/describe', { method: 'POST', body: {} }).then(function (r) {
+            if (!here()) return;
             if (initialName === nIn.value) nIn.value = r.name;
             if (initialMeaning === mIn.value) mIn.value = r.meaning;
-            st.name = r.name; st.meaning = r.meaning; load(true);
-          }, function (er) { flash(er && er.message ? er.message : '沒有成功'); }).then(function () { b.disabled = false; b.textContent = 'AI 看圖取名'; });
+            baseline.name = st.name = r.name; baseline.meaning = st.meaning = r.meaning || ''; load(true);
+          }, function (er) { if (here()) flash(er && er.message ? er.message : '沒有成功'); }).then(function () { if (!here()) return; namingOne = saveButton.disabled = b.disabled = false; b.textContent = 'AI 看圖取名'; });
           return;
         }
         if (x === 'del') {
+          if (namingOne) return;
           if (Date.now() - armed > 2500) { armed = Date.now(); b.textContent = '再按一次刪除'; return; }
-          W.api('/api/stickers/' + encodeURIComponent(st.id), { method: 'DELETE' }).then(function () { close(el); flash('刪掉了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有刪掉'); });
+          busy(true,'刪除中…');
+          W.api('/api/stickers/' + encodeURIComponent(st.id), { method: 'DELETE' }).then(function () { if (!here()) return; close(el); flash('刪掉了'); return load(true); }, function (er) { if (!here()) return; busy(false); flash(er && er.message ? er.message : '沒有刪掉'); });
           return;
         }
-        if (x === 'save') {
-          var nm = String(nIn.value || '').trim(), mn = String(mIn.value || '').trim(), want = sw.checked;
-          if (!nm) { flash('幫它取個名字'); nIn.focus(); return; }
-          var jobs = [];
-          if (nm !== st.name || mn !== (st.meaning || '')) jobs.push(W.api('/api/stickers/' + encodeURIComponent(st.id) + '/edit', { method: 'PUT', body: { name: nm, meaning: mn } }));
-          if (want === !!lib.off[st.id]) jobs.push(W.api('/api/stickers/' + encodeURIComponent(st.id) + '/off', { method: 'PUT', body: { off: !want } }));
-          var cSel = el.querySelector('[data-c]'), cWant = cSel ? cSel.value : (st.catId || '');
-          if (cWant !== (st.catId || '')) jobs.push(W.api('/api/stickers/move', { body: { ids: [st.id], catId: cWant || null } }));
-          Promise.all(jobs).then(function () { close(el); flash('存好了'); return load(true); }, function (er) { flash(er && er.message ? er.message : '沒有存到'); });
-        }
+        if (x === 'save') save();
       });
     }
 

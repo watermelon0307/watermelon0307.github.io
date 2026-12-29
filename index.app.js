@@ -33855,6 +33855,45 @@ function SvA(e, A, f = "normal") {
 }
 class qh extends Error {
 }
+// Save a single sticker as one unit. Only compare the fields the editor
+// touched, so an unrelated concurrent change is never overwritten. A
+// retry after a lost response is a no-op when the same values survived.
+function ywSaveSticker(A,c,id,body) {
+  const {db}=A, {changes,expected}=body;
+  const bad=()=>c.json({error:"表情包的修改資料不完整，請重新開啟整理頁"},400);
+  if (!changes || typeof changes!=="object" || Array.isArray(changes) ||
+      !expected || typeof expected!=="object" || Array.isArray(expected)) return bad();
+  const fields=Object.keys(changes);
+  if (!fields.length || fields.some(k=>!["name","meaning","catId","off"].includes(k))) return bad();
+  const valid=(k,v)=>k==="off" ? typeof v==="boolean" : typeof v==="string" || k==="catId" && v===null;
+  if (fields.some(k=>!valid(k,changes[k]) || !valid(k,expected[k]))) return bad();
+  const tuning=A.data.tuning.stickers;
+  if (changes.name!==undefined) {
+    changes.name=YiA(changes.name,tuning);
+    if (!changes.name) return c.json({error:"請幫這張表情包取個名字"},400);
+  }
+  if (changes.meaning!==undefined) changes.meaning=TiA(changes.meaning,tuning);
+  if (changes.catId==="") changes.catId=null;
+  return db.tx(()=>{
+    const row=db.get("SELECT * FROM stickers_ai WHERE id = ?",id);
+    if (!row) return c.json({error:"找不到這張表情包"},404);
+    const disabled=db.getSetting("stickers_off",[]);
+    if (!Array.isArray(disabled)) return c.json({error:"無法讀取表情包設定，尚未儲存"},500);
+    const {name,meaning,catId}=gY(row), current={name,meaning,catId,off:disabled.includes(id)};
+    if (fields.some(k=>changes[k]!==current[k] && expected[k]!==current[k]))
+      return c.json({code:"sticker_changed",error:"這張表情包已更新，請先核對變更",current},409);
+    const next={...current,...changes};
+    if (name!==next.name && db.get("SELECT id FROM stickers_ai WHERE lower(name)=lower(?) AND id!=?",next.name,id))
+      return c.json({error:"已經有一張叫「"+next.name+"」的表情包"},400);
+    if (catId!==next.catId && next.catId && !ywStkCat.has(A,next.catId))
+      return c.json({error:"這個分類已不存在，請重新選擇"},404);
+    if (name!==next.name || meaning!==next.meaning || catId!==next.catId)
+      db.run("UPDATE stickers_ai SET name=?,meaning=?,cat_id=? WHERE id=?",next.name,next.meaning,next.catId,id);
+    if (current.off!==next.off)
+      db.setSetting("stickers_off",next.off ? [...disabled,id] : disabled.filter(k=>k!==id));
+    return c.json({id,...next});
+  });
+}
 function gY(e) {
   return { id: String(e.id), characterId: e.character_id === null || e.character_id === void 0 ? null : String(e.character_id), name: String(e.name), meaning: String(e.meaning ?? ""), url: String(e.url), createdAt: Number(e.created_at), catId: e.cat_id ? String(e.cat_id) : null };
 }
@@ -33988,7 +34027,7 @@ const ywStkCat = {
   },
   // 表情包面板用：全部的表情包（每個角色的都在）＋分類
   lib(e) {
-    return { stickers: e.db.all("SELECT * FROM stickers_ai ORDER BY created_at DESC, id DESC").map(gY).map((x) => ({ ...Cb(x), createdAt: x.createdAt })), cats: this.list(e), off: e.db.getSetting("stickers_off", []) || [], limit: e.data.tuning.stickers.perCharacter, nameMax: this.NAME };
+    return { atomicEdit: true, stickers: e.db.all("SELECT * FROM stickers_ai ORDER BY created_at DESC, id DESC").map(gY).map((x) => ({ ...Cb(x), createdAt: x.createdAt })), cats: this.list(e), off: e.db.getSetting("stickers_off", []) || [], limit: e.data.tuning.stickers.perCharacter, nameMax: this.NAME };
   }
 };
 // 動圖表情包（GIF、動態 WebP、APNG）給看圖模型時改用第一格的 PNG：有些服務不收 GIF 或動圖。轉好的放在記憶體（最多 40 張）
@@ -51900,6 +51939,9 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     E.off === true ? f.add(d) : f.delete(d);
     A.db.setSetting("stickers_off", [...f]);
     return c.json({ ok: true, off: E.off === true });
+  }), i.put("/api/stickers/:id/changes", async c => {
+    const body=await c.req.json().catch(()=>null);
+    return ywSaveSticker(A,c,c.req.param("id"),body || {});
   }), i.put("/api/stickers/:id/edit", async (c) => {
     const E = await c.req.json().catch(() => null) ?? {}, d = c.req.param("id"), w = A.db.get("SELECT * FROM stickers_ai WHERE id = ?", d);
     if (!w) return c.json({ error: "找不到這張表情包" }, 404);

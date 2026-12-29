@@ -33,11 +33,14 @@ export async function verifyStickerNames(page,chat,baseline){
   const rows=()=>page.evaluate(()=>YWVecMemApp.db.all("SELECT id,name,meaning,url FROM stickers_ai WHERE url LIKE '/uploads/%'"));
   const named=async()=> (await rows()).filter(x=>x.meaning && !/^表情\d+$/.test(x.name));
   assert.equal((await rows()).length,92);
+  const editCheck=process.env.STICKER_EDIT==='1' && await import('./sticker-edit.mjs');
+  const cat=editCheck && await editCheck.createCategory(page);
   await chat.locator('.stkbtn[aria-label*="表情包"]').click();
   await chat.locator('.stkt [aria-label^="我的表情包"]').click();
   await chat.locator('.stkc[aria-label^="整理我的"]').click();
   const mgr=chat.locator('.sp-mgr'),result=chat.locator('.sp-prog .sp-more [data-b]').last();
   await chat.waitForFunction(()=>document.querySelectorAll('.sp-mgr [data-grid] [data-id]').length===92);
+  if(editCheck)return editCheck.checkEdit(page,chat,data[0],cat);
   let calls=0;
   const answer=(route,text)=>route.fulfill({contentType:'text/event-stream',body:'data: '+JSON.stringify({choices:[{delta:{content:text},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'});
   const quota=route=>route.fulfill({status:402,json:{error:{message:'今天的「AI 社交生成」額度用完了',code:'quota'}}});
