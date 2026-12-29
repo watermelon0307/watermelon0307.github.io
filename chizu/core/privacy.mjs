@@ -3,7 +3,7 @@
 // 敏感的（健康、寵物、財務）預設關閉，打開也只到「先問」。上鎖的內容沒有開關，一律不讀。
 import { computed, signal } from './lib.mjs';
 import { settings } from './settings.mjs';
-import { accessRevision } from './store.mjs';
+import { accessRevision } from './access-revision.mjs';
 
 export const AREAS = [
   { id: 'plan', name: '待辦與日程', icon: 'calendar-check', read: 'ask', write: 'ask', kinds: ['task', 'event', 'calendar', 'project', 'goal', 'habit', 'session', 'space', 'countdown', 'timer'], mods: ['tasks', 'calendar', 'planner', 'projects', 'habits', 'focus', 'today', 'countdown', 'time', 'home'] },
