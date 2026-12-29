@@ -74,44 +74,140 @@
   function when(n) { return n === 0 ? T('today', '今天') : n === 1 ? T('tomorrow', '明天') : n === 2 ? T('after', '後天') : n > 0 ? T('left', '還有 {n} 天', { n }) : T('ago', '{n} 天前', { n: -n }); }
 
   function mount(o) {
-    const W = window.WOS, inst = o.inst, S = { sel: 'all', view: 'list', month: '', day: '', all: false, past: false, days: null, cal: [], mon: null, err: '', pair: null, ver: 0, mver: 0, dead: false };
+    const W = window.WOS, inst = o.inst, S = { sel: 'all', view: 'list', month: '', day: '', all: false, past: false, pastAt: 0, days: null, book: null, err: '', pair: null, ver: 0, dead: false };
     const live = () => !S.dead && W && W.live && W.isCurrentProfile?.() !== false;
     const today = () => (S.days && S.days.today) || ymd(new Date());
 
     let visible = true, pairTurn = 0;
     const readable = () => visible && live() && inst.state.page === 'todo';
-    async function load() {
-      if (!readable()) return;
-      const v = ++S.ver;
-      if (local().cycle && !window.MoonCore) await script('cycle-core.js');
-      if (v !== S.ver || !readable()) return;
-      try {
-        const t = ymd(new Date());
-        const [days, cal] = await Promise.all([W.api('/api/life/days'), W.api('/api/life/calendar?from=' + add(t, -30) + '&to=' + add(t, 90) + '&src=todo,plan,reminder,date,event&open=1&limit=500')]);
-        if (v !== S.ver || !live()) return;
-        if (!days || !Array.isArray(days.items) || !cal || !Array.isArray(cal.items)) throw new Error((days && days.error) || (cal && cal.error) || '讀不到日程');
-        S.days = days; S.err = '';
-        // 每天、每週都有的計畫只列最近一次，不把總表塞滿
-        const seen = new Set();
-        S.cal = cal.items.map((it) => { const p = it.ref && it.ref.plan; if (p) { if (seen.has(p)) return null; seen.add(p); } return calRow(it, t); }).filter(Boolean);
-      } catch (e) {
-        if (v !== S.ver || !live()) return;
-        S.err = String((e && e.message) || '讀不到日程').slice(0, 80);
-      }
-      if (S.view === 'month') loadMonth(); else drawList();
-      drawMeet();
+    const size = 20;
+    const shows = k => S.sel === 'all' || S.sel === k;
+    const chronological = (a,b) => {
+      const x = a.date + (a.time || ''), y = b.date + (b.time || '');
+      return x < y ? -1 : x > y ? 1 : 0;
+    };
+    const label = (k, fallback) => window.WarmthI18n?.t?.(k, fallback) || fallback;
+    const initial = () => ({ remote: 0, local: 0, prev: null });
+    function query(t) {
+      const month = S.view === 'month', d = month ? dOf(S.month + '-01') : null;
+      const from = month ? S.month + '-01' : add(t, -30);
+      const to = month ? ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)) : add(t, 90);
+      const types = month ? 'todo,plan,reminder,date,birthday,anniversary,event' : 'todo,plan,reminder,date,event';
+      const src = types.split(',').filter(k => shows(SRC[k])).join(',');
+      const key = [from, to, S.sel, S.day].join('|');
+      const url = '/api/life/calendar?from=' + from + '&to=' + to + '&src=' + src + (month ? '' : '&open=1') +
+        (S.day ? '&day=' + S.day : '') + '&limit=500&view=daybook';
+      return { key, month, url: src ? url : '' };
     }
-    async function loadMonth() {
+    // Older offline shells know the original 500-row calendar. Preserve its
+    // controls and disclose incomplete results until the update is activated.
+    function legacy(r, q, remote) {
+      const days = {}, seen = new Set();
+      const entries = r.items.filter(it => {
+        if (q.month) {
+          const slots = days[it.date] ||= {};
+          slots[it.src] = (slots[it.src] || 0) + 1;
+        }
+        if (S.day) return it.date === S.day;
+        const plan = it.ref?.plan;
+        if (!plan) return true;
+        if (q.month || seen.has(plan)) return false;
+        seen.add(plan);
+        return true;
+      });
+      return { total: entries.length, items: entries.slice(remote, remote + size),
+        book: { offset: Math.min(remote, entries.length), size, days }, incomplete: !!r.next || r.total > r.items.length };
+    }
+    async function load(turn, focus = false) {
       if (!readable()) return;
-      const m = S.month || (S.month = today().slice(0, 7)), from = m + '-01', d = dOf(from), to = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)), v = ++S.mver;
-      drawList();
+      const v = ++S.ver, t = ymd(new Date()), q = query(t);
+      if (S.book?.key !== q.key) S.book = null;
+      const cursor = turn || S.book?.cursor || initial();
+      const current = () => v === S.ver && readable();
+      S.busy = true;
+      S.err = ''; S.retry = null;
+      if (!S.book || turn) drawList();
       try {
-        const r = await W.api('/api/life/calendar?from=' + from + '&to=' + to + '&src=todo,plan,reminder,date,birthday,anniversary,event&limit=500');
-        if (v !== S.mver || !live()) return;
-        if (!r || !Array.isArray(r.items)) throw new Error((r && r.error) || '讀不到這個月');
-        S.mon = { m, rows: r.items.map((it) => calRow(it, today())).filter(Boolean), more: Math.max(0, (r.total || 0) - r.items.length), err: '' };
-      } catch (e) { if (v !== S.mver || !live()) return; S.mon = { m, rows: [], more: 0, err: String((e && e.message) || '讀不到這個月').slice(0, 80) }; }
+        if (shows('cycle') && local().cycle && !window.MoonCore) await script('cycle-core.js');
+        if (!current()) return;
+        const same = turn && S.book && S.book.cursor.remote === cursor.remote;
+        const [days, raw] = await Promise.all([
+          turn && S.days ? S.days : W.api('/api/life/days'),
+          same ? S.book.raw : q.url ? W.api(q.url + '&offset=' + cursor.remote) :
+            { items: [], total: 0, book: { offset: 0, size, days: {} } }
+        ]);
+        if (!current()) return;
+        if (!Array.isArray(days?.items) || !Array.isArray(raw?.items)) throw Error('讀不到日程');
+        const r = raw.book ? raw : legacy(raw, q, cursor.remote);
+        const { offset, days: slots } = r.book;
+        if (r.book.size !== size || !Number.isSafeInteger(r.total) || r.total < 0 ||
+            offset !== Math.min(r.total, cursor.remote) || r.items.length !== Math.min(size, r.total - offset) ||
+            (q.month && !slots)) throw Error('讀不到日程');
+        S.days = days;
+        // After deletion or an edit that moves the last page, restart
+        // the merge. Never consume a cursor against a shorter prefix.
+        if (cursor.prev && (offset !== cursor.remote || r.total !== S.book?.total)) {
+          S.book = null;
+          return load(initial(), focus);
+        }
+        S.book = { key: q.key, cursor, raw: r, rows: r.items.map(it => calRow(it, t)).filter(Boolean),
+          slots, total: r.total, incomplete: r.incomplete };
+      } catch (e) {
+        if (!current()) return;
+        if (e?.status >= 400 && e.status < 500) { S.book = null; S.days = null; }
+        S.err = label('set.calendar.failed','讀不到這一頁，請重試。');
+        S.retry = turn || null;
+      }
+      S.busy = false;
       drawList();
+      if (!turn || !S.days) drawMeet();
+      if (focus && current() && (document.activeElement === document.body || o.list.contains(document.activeElement))) {
+        const target = o.list.querySelector(S.err ? '[data-a="retry"]' : '.db-row');
+        if (target) {
+          if (!target.matches('button')) target.tabIndex = -1;
+          target.focus({ preventScroll: true });
+          target.scrollIntoView({ block: 'nearest' });
+        }
+      }
+    }
+    // Keep one remote slice. The linked history stores only offsets into
+    // the two ordered streams. Note titles, dates and cycle data stay here.
+    const button = (action, name, off) => '<button type="button" class="db-btn" data-a="' + action + '" data-f="' +
+        action + '" ' + (off || S.busy ? 'disabled' : '') + '>' + esc(name) + '</button>';
+    function pageBar(start, count, length, past = false) {
+      const msg = S.busy && !past ? label('agenda.loading', '讀取中…') : label('agenda.count','第 {i}–{j} 筆，共 {n} 筆')
+        .replace('{i}', start + 1).replace('{j}', start + count).replace('{n}', length);
+      return '<div class="db-pages">' +
+        button(past ? 'past-prev' : 'back', label('agenda.prev','上一頁'), start === 0) +
+        '<small role="status">' + esc(msg) + '</small>' +
+        button(past ? 'past-next' : 'forward', label('agenda.next','下一頁'), start + count >= length) + '</div>';
+    }
+    function pageOf(personal, compact) {
+      const { rows, total, cursor } = S.book;
+      const start = cursor.remote + cursor.local;
+      const length = total + personal.length, current = [];
+      let i = 0, j = cursor.local;
+      while (current.length < (compact ? 8 : size) && (rows[i] || personal[j])) {
+        const a = personal[j], b = rows[i];
+        current.push(!b || a && chronological(a,b) <= 0 ? personal[j++] : rows[i++]);
+      }
+      S.forward = start + current.length < length && !compact ?
+        { local: j, remote: cursor.remote + i, prev: cursor } : null;
+      let controls = '';
+      if (S.err) controls += '<div class="db-msg" role="alert">' + esc(S.err) + ' ' +
+        button('retry', label('days.retry','再試一次')) + '</div>';
+      if (S.book.incomplete) controls += '<p class="db-msg">' + esc(T('limited', '舊版日程未完整載入，請在連線後更新餘溫。')) + '</p>';
+      if (compact && length > 8) {
+        controls += '<button type="button" class="db-more" data-a="all" data-f="all">' +
+          esc(length > size ? T('browse', '分頁瀏覽 {n} 筆', { n:length }) : T('showAll', '顯示全部 {n} 筆', { n:length })) + '</button>';
+      } else if (cursor.prev || S.forward) {
+        controls += pageBar(start, current.length, length);
+      }
+      return { current, controls };
+    }
+    function restart() {
+      S.all = false; S.past = false; S.pastAt = 0;
+      load(initial());
     }
 
     /* 清單：接下來的（照日期），一次性又過了的收在最後 */
@@ -124,11 +220,11 @@
         const n = Math.ceil((diff(x.date, t) + 1) / 100) * 100, at = add(x.date, n - 1);
         if (at <= add(t, 90)) up.push({ k: 'anniversary', id: x.key + ':day' + n, date: at, title: T('dayN', '在一起第 {n} 天', { n }), sub: '和' + x.charName + '・情侶空間', day: x });
       }
-      for (const r of S.cal) up.push(r);
-      if (lv.notes) up.push(...noteRows(t, add(t, 90)));
-      const c = lv.cycle ? cycleOf(t, add(t, 90)) : null;
+      // Server items merge with local rows only on the page being drawn.
+      if (lv.notes && shows('memo')) up.push(...noteRows(t, add(t, 90)));
+      const c = lv.cycle && shows('cycle') ? cycleOf(t, add(t, 90)) : null;
       if (c) up.push(...c.rows);
-      up.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.time || '') < (b.time || '') ? -1 : 1));
+      up.sort(chronological);
       return { up, past, cycleEmpty: !!(c && c.empty) };
     }
     function rowHtml(r, i) {
@@ -153,16 +249,24 @@
       if (!W || !W.live) { el.innerHTML = h + '<p class="db-msg">要從餘溫主畫面打開，才讀得到你的日程。</p>'; return; }
       h += '<div class="db-chips" role="group" aria-label="' + T('filter', '要看哪一類') + '">' + [['all', T('all', '全部')]].concat(KINDS.map((k) => [k[0], T(k[0], k[1])])).map((k) => '<button type="button" class="db-chip" data-a="kind" data-k="' + k[0] + '" data-f="k-' + k[0] + '" aria-pressed="' + (S.sel === k[0]) + '">' + (k[0] === 'all' ? '' : '<span class="db-dot"></span>') + k[1] + '</button>').join('') + '</div>';
       S.rows = [];
-      if (S.err) h += '<div class="db-msg">讀不到你的日程：' + esc(S.err) + '<br><button type="button" class="db-btn" data-a="retry">再讀一次</button></div>';
-      else if (!S.days) h += '<p class="db-msg" role="status">正在讀你的日程…</p>';
+      if (S.err && !S.book) h += '<div class="db-msg">讀不到你的日程：' + esc(S.err) + '<br><button type="button" class="db-btn" data-a="retry">'+esc(T('retry','再讀一次'))+'</button></div>';
+      else if (!S.days || (!S.book && S.view !== 'month')) h += '<p class="db-msg" role="status">正在讀你的日程…</p>';
       else if (S.view === 'month') h += monthHtml();
       else {
-        const r = rows(), pick = (l) => l.filter((x) => S.sel === 'all' || x.k === S.sel), up = pick(r.up), past = pick(r.past), max = S.all ? up.length : 8;
-        S.rows = up.slice(0, max).concat(S.past ? past : []);
-        if (up.length) h += '<ul class="db-rows">' + up.slice(0, max).map(rowHtml).join('') + '</ul>';
+        const r = rows(), pick = l => l.filter(x => shows(x.k)), past = pick(r.past);
+        const { current, controls } = pageOf(pick(r.up), !S.all);
+        S.pastAt = Math.min(S.pastAt, Math.floor(Math.max(0, past.length - 1) / size) * size);
+        const earlier = S.past ? past.slice(S.pastAt, S.pastAt + size) : [];
+        S.rows = current.concat(earlier);
+        if (current.length) h += '<ul class="db-rows">' + current.map(rowHtml).join('') + '</ul>';
         else h += '<p class="db-msg">' + ({ all: '還沒有日子。先記一個紀念日或生日吧。', anniversary: '還沒有紀念日。', birthday: '還沒有生日。先記下你自己的，TA 會記得。', plan: '接下來 90 天沒有計劃。', memo: '接下來 90 天沒有提醒。', cycle: local().cycle ? '目前沒有可以顯示的經期紀錄。' : '打開下面的開關，才會疊上月汐的紀錄。' })[S.sel] + '</p>';
-        if (up.length > max) h += '<button type="button" class="db-more" data-a="all">' + T('showAll', '顯示全部 {n} 筆', { n: up.length }) + '</button>';
-        if (past.length) h += '<button type="button" class="db-more" data-a="past" aria-expanded="' + S.past + '">' + T('past', '已經過了的 {n} 個日子', { n: past.length }) + '</button>' + (S.past ? '<ul class="db-rows">' + past.map((x, i) => rowHtml(x, up.slice(0, max).length + i)).join('') + '</ul>' : '');
+        h += controls;
+        if (past.length) h += '<button type="button" class="db-more" data-a="past" data-f="past" aria-expanded="' + S.past + '">' +
+          esc(T('past','已經過了的 {n} 個日子', { n: past.length })) + '</button>';
+        if (earlier.length) {
+          h += '<ul class="db-rows db-earlier">' + earlier.map((x,i) => rowHtml(x, current.length + i)).join('') + '</ul>';
+          if (past.length > size) h += pageBar(S.pastAt, earlier.length, past.length, true);
+        }
         h += overlay(r.cycleEmpty);
       }
       el.innerHTML = h;
@@ -170,27 +274,29 @@
       if (keep) { const f = el.querySelector('[data-f="' + keep + '"]'); if (f) f.focus({ preventScroll: true }); }
     }
     function monthHtml() {
-      const m = S.month, first = dOf(m + '-01'), len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), from = m + '-01', to = m + '-' + p2(len), lv = local(), ready = S.mon && S.mon.m === m;
-      let list = ready ? S.mon.rows.slice() : [];
-      const c = lv.cycle ? cycleOf(from, to) : null;
-      if (lv.notes) list = list.concat(noteRows(from, to));
-      list = list.filter((x) => S.sel === 'all' || x.k === S.sel);
+      const m = S.month, first = dOf(m + '-01'), len = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), from = m + '-01', to = m + '-' + p2(len), lv = local(), ready = !!S.book;
+      let list = [];
+      const c = lv.cycle && shows('cycle') ? cycleOf(from, to) : null;
+      if (lv.notes && shows('memo')) list = noteRows(from, to);
       const by = {}; list.forEach((x) => (by[x.date] = by[x.date] || []).push(x));
       const showC = c && (S.sel === 'all' || S.sel === 'cycle');
       const cm = (d) => { const q = showC && c.marks[d]; return q ? (q.per ? '經期' : q.pred || q.predPer ? '預計經期' : '') : ''; };
       let h = '<div class="db-seg"><button type="button" class="db-ib" data-a="prev" data-f="prev" aria-label="上個月">' + svg('M15 6l-6 6 6 6') + '</button><b aria-live="polite">' + first.getFullYear() + ' 年 ' + (first.getMonth() + 1) + ' 月</b><button type="button" class="db-ib" data-a="next" data-f="next" aria-label="下個月">' + svg('M9 6l6 6-6 6') + '</button></div><div class="db-grid">' + ['一', '二', '三', '四', '五', '六', '日'].map((x) => '<i aria-hidden="true">' + x + '</i>').join('') + '<i></i>'.repeat((first.getDay() + 6) % 7);
       for (let i = 1; i <= len; i++) {
-        const d = m + '-' + p2(i), ks = [...new Set((by[d] || []).map((x) => x.k))], cy = cm(d);
-        h += '<button type="button" class="db-day' + (d === today() ? ' now' : '') + (cy ? ' wash' : '') + '" data-a="day" data-d="' + d + '" data-f="d' + i + '" aria-pressed="' + (S.day === d) + '" aria-label="' + (first.getMonth() + 1) + ' 月 ' + i + ' 日' + (ks.length ? '，' + by[d].length + ' 筆' : '') + (cy ? '，' + cy : '') + '">' + i + '<span>' + ks.slice(0, 4).concat(cy ? ['cycle'] : []).map((k) => '<em data-k="' + k + '"></em>').join('') + '</span></button>';
+        const d = m + '-' + p2(i), slots = S.book?.slots?.[d] || {}, cy = cm(d);
+        const count = (by[d]?.length || 0) + Object.values(slots).reduce((n, x) => n + x, 0);
+        const ks = [...new Set(Object.keys(slots).map(src => SRC[src]).concat((by[d] || []).map(x => x.k)))];
+        h += '<button type="button" class="db-day' + (d === today() ? ' now' : '') + (cy ? ' wash' : '') + '" data-a="day" data-d="' + d + '" data-f="d' + i + '" aria-pressed="' + (S.day === d) + '" aria-label="' + (first.getMonth() + 1) + ' 月 ' + i + ' 日' + (ks.length ? '，' + count + ' 筆' : '') + (cy ? '，' + cy : '') + '">' + i + '<span>' + ks.slice(0, 4).concat(cy ? ['cycle'] : []).map((k) => '<em data-k="' + k + '"></em>').join('') + '</span></button>';
       }
       h += '</div>';
       if (!ready) return h + '<p class="db-msg" role="status">正在讀這個月…</p>';
-      if (S.mon.err) return h + '<div class="db-msg">讀不到這個月：' + esc(S.mon.err) + '<br><button type="button" class="db-btn" data-a="retry">再讀一次</button></div>';
-      const on = S.day.slice(0, 7) === m ? S.day : '', shown = (on ? by[on] || [] : list.filter((x) => x.k !== 'plan' || !(x.it && x.it.ref && x.it.ref.plan))).slice().sort((a, b) => (a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1));
+      const on = S.day, shown = (on ? by[on] || [] : list).slice();
       if (on && cm(on)) shown.push({ k: 'cycle', id: 'cycle:' + on, date: on, title: cm(on), sub: T('cycleSub', '月汐的紀錄・只在這台裝置'), go: 'Cycle.dc.html' });
-      S.rows = shown.slice(0, 60);
+      shown.sort(chronological);
+      const { current, controls } = pageOf(shown, false);
+      S.rows = current;
       h += S.rows.length ? '<ul class="db-rows">' + S.rows.map(rowHtml).join('') + '</ul>' : '<p class="db-msg">' + (on ? '這天沒有安排。' : '這個月沒有安排。') + '</p>';
-      if (S.mon.more) h += '<p class="db-msg">這個月還有 ' + S.mon.more + ' 筆沒有載入。</p>';
+      h += controls;
       return h + overlay(!!(c && c.empty));
     }
 
@@ -320,14 +426,23 @@
       const b = e.target.closest('[data-a]');
       if (!b || S.dead) return;
       const a = b.getAttribute('data-a');
-      if (a === 'kind') { S.sel = b.getAttribute('data-k'); S.all = false; drawList(); }
-      else if (a === 'view') { S.view = S.view === 'month' ? 'list' : 'month'; S.day = ''; S.month = today().slice(0, 7); if (S.view === 'month') loadMonth(); else drawList(); }
-      else if (a === 'prev' || a === 'next') { const d = dOf(S.month + '-01'); d.setMonth(d.getMonth() + (a === 'next' ? 1 : -1)); S.month = ymd(d).slice(0, 7); S.day = ''; loadMonth(); }
-      else if (a === 'day') { const d = b.getAttribute('data-d'); S.day = S.day === d ? '' : d; drawList(); }
+      if (a === 'kind') { S.sel = b.getAttribute('data-k'); restart(); }
+      else if (a === 'view') { S.view = S.view === 'month' ? 'list' : 'month'; S.day = ''; S.month = today().slice(0, 7); restart(); }
+      else if (a === 'prev' || a === 'next') { const d = dOf(S.month + '-01'); d.setMonth(d.getMonth() + (a === 'next' ? 1 : -1)); S.month = ymd(d).slice(0, 7); S.day = ''; restart(); }
+      else if (a === 'day') { const d = b.getAttribute('data-d'); S.day = S.day === d ? '' : d; restart(); }
       else if (a === 'all') { S.all = true; drawList(); }
+      else if (a === 'forward' || a === 'back') {
+        const target = a === 'forward' ? S.forward : S.book?.cursor.prev;
+        if (target && !S.busy) load(target, true);
+      }
       else if (a === 'past') { S.past = !S.past; drawList(); }
+      else if (a === 'past-prev' || a === 'past-next') {
+        S.pastAt = Math.max(0, S.pastAt + (a === 'past-prev' ? -size : size));
+        drawList();
+        o.list.querySelector('.db-earlier button')?.focus();
+      }
       else if (a === 'pair') loadPair();
-      else if (a === 'retry') { S.err = ''; load(); }
+      else if (a === 'retry' && !S.busy) load(S.retry, true);
       else if (a === 'add') { if (live()) edit(null, b); else W && W.toast && W.toast('要從餘溫主畫面打開才能新增'); }
       else if (a === 'duo') openDuo();
       else if (a === 'since') openSince();
@@ -353,21 +468,21 @@
       const k = e.target && e.target.getAttribute && e.target.getAttribute('data-ov');
       if (!k) return;
       if (!setLocal({ [k]: e.target.checked })) { W.toast('這台裝置存不了這個選擇'); drawList(); return; }
-      if (k === 'cycle' && e.target.checked && !window.MoonCore) script('cycle-core.js').then(() => { if (!window.MoonCore) W.toast('月汐的資料讀不到，稍後再試'); drawList(); }); else drawList();
+      if (k === 'cycle' && e.target.checked && !window.MoonCore) script('cycle-core.js').then(() => { if (!window.MoonCore) W.toast('月汐的資料讀不到，稍後再試'); if (readable()) restart(); }); else restart();
     }
     function openDuo() {
       const p = S.pair; if (!p || !live()) return;
       W.api('/api/characters?view=duo').then((chars) => { if (live()) window.WarmthDuo.open({ chars: chars.map((c) => ({ id: c.id, name: String(c.name || 'TA').slice(0, 10), avatar: c.avatar })), recentId: p.recent, me: { name: p.me, raw: p.raw }, changed: loadPair }); }).catch(() => W.toast('讀取角色失敗，請稍後重試'));
     }
     function openSince() { const p = S.pair; if (p && window.WarmthTogether) window.WarmthTogether.open({ id: p.id, name: p.name, done: drawMeet }); }
-    const onStore = (e) => { if (!readable()) return; if (!e.key || /^warmth\.(notes|cycle|local\.daybook)$/.test(e.key)) drawList(); if (!e.key || /^warmth\.(together\.|home\.duo)/.test(e.key)) loadPair(); };
+    const onStore = (e) => { if (!readable()) return; if (!e.key || /^warmth\.(notes|cycle|local\.daybook)$/.test(e.key)) restart(); if (!e.key || /^warmth\.(together\.|home\.duo)/.test(e.key)) loadPair(); };
     const els = [o.meet, o.list];
     els.forEach((el) => { el.addEventListener('click', onClick); el.addEventListener('change', onChange); });
     window.addEventListener('storage', onStore);
     let tm = 0;
     function cancelReads() {
       clearTimeout(tm);
-      ++S.ver; ++S.mver; ++pairTurn;
+      ++S.ver; ++pairTurn; S.busy = false;
     }
     function refresh(delay = 50) {
       clearTimeout(tm);

@@ -491,6 +491,53 @@ try {
     S.YWTaPhone = keep;
   }
 
+  section('日程總表清單與月曆按頁取出，不受五百筆截斷');
+  {
+    const db=build(), e=env(db), from='2026-12-17', to='2026-12-23';
+    const base={from,to,src:'todo,plan,reminder,date,event'};
+    const call=q=>F.ywLifeCalRoute(e,{req:{query:()=>({...base,view:'daybook',...q})},json:(body,status=200)=>({body,status})});
+    const add=db.raw.prepare("INSERT INTO todos(id,title,created_by,created_at,due_at) VALUES(?, '畫賀卡',?,?,?)");
+    for(let n=1;n<=577;n++)add.run('td_cart_'+n, n%2?'c1':'user', NOW, L(12,18+n%2,8+n%6));
+    const upcoming=all(e,{...base,open:true}), once=new Set();
+    const expected=upcoming.items.filter(x=>{
+      if(!x.ref?.plan)return true;
+      if(once.has(x.ref.plan))return false;
+      once.add(x.ref.plan);return true;
+    });
+    eq([...once].sort(),['pl_allday','pl_daily','pl_once','pl_week'],'全天、每日、單次和每週計畫各一次');
+    const collected=[];
+    for(let offset=0;offset<expected.length;offset+=20){
+      const {body}=call({open:'1',offset:String(offset)});
+      assert.equal(body.book.offset,offset);
+      assert.equal(body.total,expected.length);
+      assert.ok(body.items.length<=20);
+      collected.push(...body.items);
+    }
+    eq(collected,expected,'下一次計畫和其他來源一起分頁，不漏、不重複');
+    for(const offset of [1,17,21,512,576,999]){
+      const r=call({open:'1',offset:String(offset)}).body;
+      eq(r.items,expected.slice(offset,offset+20),'本機提醒佔位後，時間相同的行程從正確排名續讀 '+offset);
+    }
+    const month=call({}).body, raw=all(e,base);
+    eq(month.total,raw.items.filter(x=>!x.ref?.plan).length,'月概覽不鋪開重複的計畫');
+    const marks={};
+    for(const x of raw.items) {
+      const row=marks[x.date]||={};
+      row[x.src]=(row[x.src]||0)+1;
+    }
+    const sorted=days=>Object.entries(days).map(([date,slots])=>[date,Object.entries(slots).sort()]).sort();
+    eq(sorted(month.book.days),sorted(marks),'每日按來源標記所有日期，包含日曆後段與計畫');
+    const day='2026-12-19';
+    for(const char of ['','c1','c2']){
+      const visible=all(e,{...base,char}).items.filter(x=>x.date===day);
+      const r=call({char,day,offset:'11'}).body;
+      eq([r.total,r.items],[visible.length,visible.slice(11,31)],'只展開當天允許資料 '+char);
+    }
+    for(const invalid of [{offset:'01'},{offset:'-1'},{offset:'1.2'},{after:'1:task'}, {day:'2026-12-16'}, {open:'1',day},
+      {to:'2027-02-01'},{open:'1',to:'2027-06-01'}])eq(call(invalid).status,400,'拒絕不合法的總表分頁');
+    db.raw.close();
+  }
+
   section('七天的預覽按天取前十二筆，完整筆數與其他分頁互不影響');
   {
     const db=build(), e=env(db);

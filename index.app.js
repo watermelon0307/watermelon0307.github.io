@@ -34764,7 +34764,13 @@ function ywLifeCalendar(e, q = {}) {
   const charId = q.char == null || q.char === "" ? "" : String(q.char), only = charId ? zA(e.db, charId) : null;
   if (charId && !only) return { status: 404, error: "找不到這位角色" };
   const from = Ye(f), to = Ye(t), end = new Date(t);
-  const panelSize = q.weekPreview ? 12 : q.panel ? 20 : 0;
+  const panelSize = q.weekPreview ? 12 : q.panel || q.book ? 20 : 0;
+  if (q.book) {
+    if (q.after || span > (q.open ? 121 : 31) || q.offset != null && !/^(0|[1-9]\d{0,8})$/.test(q.offset))
+      return { status: 400, error: "日程總表的日期範圍或分頁起點不正確" };
+    if (q.day && (q.open || !ywLifeCalYmd(q.day) || q.day < from || q.day > to))
+      return { status: 400, error: "請指定月曆內的日期" };
+  }
   if (q.panel) {
     if (span > 7 || q.after) return { status: 400, error: "週曆一次最多七天，請按日期翻頁" };
     if (q.day && (!ywLifeCalYmd(q.day) || q.day < from || q.day > to))
@@ -34834,7 +34840,7 @@ function ywLifeCalendar(e, q = {}) {
   // 待辦（/api/todos）：有到期日的才排得進日子；TA 幫你加的（created_by 是角色）who 還是你，char 是那位 TA
   const panelStart = n => !q.panel ? 0 : Math.min(Number(q.offset || 0), Math.floor(Math.max(0, n - 1) / panelSize) * panelSize);
   const skipped = panelSize ? new Map() : null;
-  let panelTasks, skippedBefore = 0;
+  let readTasks, countTasks, skippedBefore = 0;
   const fromTodo = row => {
     const td = im(row), by = td.createdBy && td.createdBy !== "user" ? td.createdBy : null;
     return { id: `todo:${td.id}`, src: "todo", gen: "data", title: td.title, note: td.note, at: td.dueAt, end:td.meetingMinutes?td.dueAt+td.meetingMinutes*60000:null, who: "user", char: by, editable: true,
@@ -34850,12 +34856,13 @@ function ywLifeCalendar(e, q = {}) {
       // Defer until the other sources are known. If there are k non-task
       // rows on a day, task ranks outside [offset-k, offset+size) cannot
       // appear in the requested page, even when every time stamp is tied.
-      panelTasks = (date, lo, hi, k) => {
+      countTasks = (lo, hi) => e.db.get("SELECT COUNT(*) AS n" + filter, lo, hi, ...args.slice(2)).n;
+      readTasks = (date, lo, hi, k) => {
         const bounds = [lo, hi, ...args.slice(2)];
         const { n, wide } = e.db.get("SELECT COUNT(*) AS n,MAX(id GLOB ?) AS wide" + filter,
           "*[\u{10000}-\u{10ffff}]*", ...bounds);
         if (!n) return;
-        const start = date === q.day ? panelStart(n + k) : 0;
+        const start = q.book ? Number(q.offset || 0) : date === q.day ? panelStart(n + k) : 0;
         const rows = (first, count) => {
           if (count <= 0) return;
           const slice = e.db.all("SELECT id,due_at" + filter + " ORDER BY due_at,id LIMIT ? OFFSET ?",
@@ -34865,7 +34872,7 @@ function ywLifeCalendar(e, q = {}) {
         // Imported non-BMP IDs can have different UTF-8 and UTF-16 order.
         // Preserve the full viewer's ordering on that day before slicing.
         if (wide) return rows(0, n);
-        const first = Math.min(n, panelSize);
+        const first = q.book ? 0 : Math.min(n, panelSize);
         rows(0, first);
         const a = Math.min(n, Math.max(first, start - k));
         const b = Math.min(n, start + panelSize);
@@ -35002,16 +35009,65 @@ function ywLifeCalendar(e, q = {}) {
     }
   }
   if (q.totalOnly) return { total };
-  if (panelTasks) {
+  const chronological = (x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0);
+  const expandRows = selected => {
+    const ids = selected.filter(it => it.src === "todo").map(it => it.id.slice(5));
+    const tasks = new Map();
+    if (ids.length) {
+      const columns = q.weekPreview ? "id,title,due_at,done_at,created_by,created_at" : "*";
+      const rows = e.db.all("SELECT " + columns + " FROM todos WHERE id IN (" + ids.map(() => "?").join(",") + ")", ...ids);
+      for (const row of rows) tasks.set("todo:" + row.id, fromTodo(row));
+    }
+    return it => describe(it.src === "todo" ? tasks.get(it.id) : it);
+  };
+  if (q.book) {
+    // The month grid counts recurring plans on every occurrence. Its
+    // overview omits them. The upcoming list shows only the next one.
+    const days = {}, plans = new Set();
+    const mark = (date, src, n) => {
+      if (!n) return;
+      const slots = days[date] ||= {};
+      slots[src] = (slots[src] || 0) + n;
+    };
+    if (!open && countTasks) {
+      for (let d = new Date(f); d < end;) {
+        const date = Ye(d), lo = d.getTime();
+        d.setHours(24, 0, 0, 0);
+        mark(date, "todo", countTasks(lo, d.getTime()));
+      }
+    }
+    let kept = 0;
+    for (const it of items.sort(chronological)) {
+      if (!open) mark(it.date, it.src, 1);
+      if (q.day && it.date !== q.day) continue;
+      const plan = it.ref?.plan;
+      if (plan && !q.day) {
+        if (!open || plans.has(plan)) continue;
+        plans.add(plan);
+      }
+      items[kept++] = it;
+    }
+    items.length = kept;
+    const lo = q.day ? dayAt(q.day) : t0, hi = q.day ? nextDay(q.day) : t1;
+    if (readTasks) readTasks(null, lo, hi, kept);
+    const total = items.length + (skipped.get(null) || 0);
+    const offset = Math.min(Number(q.offset || 0), total), first = offset - skippedBefore;
+    const selected = items.sort(chronological).slice(first, first + panelSize);
+    return {
+      from, to, now: nowMs, total, items: selected.map(expandRows(selected)),
+      book: { size: panelSize, offset, ...(open ? {} : { days }) }
+    };
+  }
+  if (readTasks) {
     const other = new Map();
     for (const it of items) other.set(it.date, (other.get(it.date) || 0) + 1);
     for (let d = new Date(f); d < end;) {
       const date = Ye(d), lo = d.getTime();
       d.setHours(24, 0, 0, 0);
-      panelTasks(date, lo, d.getTime(), other.get(date) || 0);
+      readTasks(date, lo, d.getTime(), other.get(date) || 0);
     }
   }
-  items.sort((x, y) => x.at - y.at || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+  items.sort(chronological);
   const counts = {};
   for (const s of srcs) counts[s] = 0;
   for (const it of items) counts[it.src]++;
@@ -35047,14 +35103,7 @@ function ywLifeCalendar(e, q = {}) {
           if (at > nowMs && (nextEventAt === null || at < nextEventAt)) nextEventAt = at;
       }
     }
-    const ids = page.concat(extra).filter(it => it.src === "todo").map(it => it.id.slice(5));
-    const tasks = new Map();
-    if (ids.length) {
-      const columns = q.weekPreview ? "id,title,due_at,done_at,created_by,created_at" : "*";
-      const rows = e.db.all("SELECT " + columns + " FROM todos WHERE id IN (" + ids.map(() => "?").join(",") + ")", ...ids);
-      for (const row of rows) tasks.set("todo:" + row.id, fromTodo(row));
-    }
-    const expand = it => describe(it.src === "todo" ? tasks.get(it.id) : it);
+    const expand = expandRows(page.concat(extra));
     page = page.map(expand);
     if (q.panel) panel = { day, size: panelSize, start, items: extra.map(expand), nextEventAt };
   } else page = q.finder ? items : items.slice(start, start + lim);
@@ -35302,6 +35351,7 @@ function ywLifeCalRoute(e, c) {
   }
   const r = ywLifeCalendar(e, { from: q.from, to: q.to, char: q.char, src: q.src, open: q.open === "1" || q.open === "true", carry: q.carry === "1", limit: q.limit, after: q.after,
     panel: q.view === 'panel' && q.summary === 'counts', day: q.day, offset: q.offset,
+    book: q.view === "daybook" && !q.summary,
     weekPreview: q.summary === 'week', dayCounts: q.summary === 'counts', totalOnly: q.summary === 'total' });
   return r.error ? c.json({ error: r.error }, r.status) : c.json(r);
 }
