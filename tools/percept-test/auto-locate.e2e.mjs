@@ -27,6 +27,10 @@ try{
     window.geoAsked=0; window.geoWatched=0; window.geoMode=sessionStorage.getItem('geoMode')||'';
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
+    // Switching profiles signs in for this test. The signed-in home can
+    // display a bulletin before navigation. Its own flow has a separate
+    // test in tools/link-test/notice.e2e.mjs.
+    sessionStorage.setItem('warmth.notice.shown','1');
     for(const [k,v] of Object.entries({'warmth.intro.v2':'1','warmth.intro.seen':'1','warmth.beta.welcome.v1':'1','warmth.guide.offer.v1':'1','warmth.create.auto':'off',
       yowen_session:JSON.stringify({id:'autoloc_test',login:'tester',nick:'測試'})}))if(localStorage.getItem(k)===null)localStorage.setItem(k,v);
   },new URL(base).origin);

@@ -234,8 +234,20 @@
   }
 
   /* ================= 設定 ================= */
-  function cfg() { var c = ls(LSK) || {}; return { mode: c.mode === 'local' ? 'local' : 'auto', model: str(c.model).trim().slice(0, 80) }; }
-  function setCfg(o) { var c = cfg(); if (o && o.mode) c.mode = o.mode === 'local' ? 'local' : 'auto'; if (o && o.model !== undefined) c.model = str(o.model).trim().slice(0, 80); ls(LSK, c); return c; }
+  let sessionCfg;
+  function cfg() {
+    const c = sessionCfg || ls(LSK) || {};
+    return {mode:c.mode==='local'?'local':'auto',model:str(c.model).trim().slice(0,80)};
+  }
+  function setCfg(o) {
+    const old=cfg(), c={...old};
+    if (o?.mode) c.mode=o.mode==='local'?'local':'auto';
+    if (o?.model!==undefined) c.model=str(o.model).trim().slice(0,80);
+    // Keep an opt-out effective even when storage is full or disabled.
+    sessionCfg=ls(LSK,c)?null:c;
+    if (old.mode!==c.mode || old.model!==c.model) resetEmbeddings();
+    return {...c};
+  }
   // 每位角色的開關（預設開）：warmth.vec.on { off: { 角色 id: 1 } }
   function enabled(cid) { var o = ls(ONK); return !!cid && !(o && o.off && o.off[cid]); }
   function setEnabled(cid, on) { if (!on) { cancelBuild(cid); delete LAST[cid]; delete queue[cid]; } var o = ls(ONK) || {}; o.off = o.off || {}; if (on) delete o.off[cid]; else o.off[cid] = 1; ls(ONK, o); }
@@ -258,14 +270,13 @@
       clearTimeout(pruneTimer);
       clearTimeout(qT); qT=null;
       W.WarmthFluid?.tasks?.cancelOwner(APP);
-      for (const job of embeddingJobs) job.controller.abort();
+      resetEmbeddings();
       for (const id of Object.keys(building)) cancelBuild(id);
       queue = Object.create(null);
       releasePreview(standby);
       CACHE = Object.create(null);
       cachedCharacters.clear();
       activeIndexes.clear();
-      pendingQueries.clear();
       revisions.clear();
       LAST = Object.create(null);
       GRP = Object.create(null);
@@ -549,6 +560,17 @@
   }
   function markBad(sig, why, hard) { var b = ls(BADK) || {}; b[sig] = { at: now(), why: str(why).slice(0, 60), hard: !!hard }; ls(BADK, b); }
   const embeddingJobs = new Set();
+  let embeddingGeneration=0;
+  function resetEmbeddings() {
+    embeddingGeneration++;
+    pendingQueries.clear();
+    for (const job of embeddingJobs) job.controller.abort();
+  }
+  function sameProvider(cid,conf,gen) {
+    if (gen!==embeddingGeneration) return false;
+    const current=apiConf(cid);
+    return current.ok && current.base===conf.base && current.model===conf.model && current.key===conf.key;
+  }
   function embedApi(conf, texts, ms, cid, signal) {
     var f = (W && W.ywFx) || (W && W.fetch && W.fetch.bind(W));
     if (!f) return Promise.reject(new Error('沒有網路功能'));
@@ -558,9 +580,17 @@
     const cancel = () => ctl?.abort();
     if (ctl) embeddingJobs.add(job);
     signal?.addEventListener('abort',cancel,{once:true});
-    var run = Promise.resolve().then(()=>f(conf.base + '/embeddings', { method: 'POST', signal: ctl ? ctl.signal : undefined, headers: { 'content-type': 'application/json', authorization: 'Bearer ' + conf.key }, body: JSON.stringify({ model: conf.model, input: texts }) }))
+    const gen=embeddingGeneration;
+    const cancelled=()=>signal?.aborted || ctl?.signal.aborted || gen!==embeddingGeneration;
+    var run = Promise.resolve().then(()=>{
+      if (cancelled()) throw new Error('已取消');
+      return f(conf.base+'/embeddings',{method:'POST',signal:ctl?.signal,
+        headers:{'content-type':'application/json',authorization:'Bearer '+conf.key},
+        body:JSON.stringify({model:conf.model,input:texts})});
+    })
       .then(function (r) {
         return r.text().then(function (t) {
+          if (cancelled()) throw new Error('已取消');
           var j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
           if (!r.ok || !j || !Array.isArray(j.data)) {
             var why = r.ok ? '回應格式不對' : 'HTTP ' + r.status;
@@ -581,7 +611,7 @@
           if (invalid || out.some(x=>!x)) { markBad(conf.sig, '向量格式錯誤', true); throw new Error('向量格式錯誤'); }
           return out;
         });
-      }, function (e) { if (!(e && e.name === 'AbortError')) markBad(conf.sig, '連不上', false); throw e; });
+      }, function (e) { if (!cancelled() && !(e && e.name === 'AbortError')) markBad(conf.sig, '連不上', false); throw e; });
     if (ms) run = Promise.race([run,new Promise((_,reject)=>{
       tm=setTimeout(()=>{cancel();reject(new Error('逾時'));},ms);
     })]);
@@ -917,13 +947,15 @@
   function fillApi(cid, recs, onStep, valid) {
     var conf = apiConf(cid);
     if (!conf.ok) return Promise.resolve(0);
+    const gen=embeddingGeneration;
+    const canEmbed=()=> (!valid || valid()) && !HOLD[cid] && allowed(cid) && sameProvider(cid,conf,gen);
     var need = recs.filter(function (r) { return r.as !== conf.sig; }), done = 0, B = 64;
     function step(i) {
-      if (i >= need.length || (valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return Promise.resolve(done);
+      if (i >= need.length || !canEmbed()) return Promise.resolve(done);
       var part = need.slice(i, i + B);
       const tasks = W.WarmthFluid?.tasks;
       const request = signal => {
-        if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig)
+        if (!canEmbed())
           throw new Error('索引設定已變更');
         return embedApi(conf,part.map(r=>r.text),30000,cid,signal);
       };
@@ -932,7 +964,7 @@
       return embedding.then(function (vs) {
         // 等待雲端計算期間可能已編輯、刪除或重建，舊向量不能把過期資料寫回。
         return load(cid).then(function (m) {
-          if ((valid && !valid()) || HOLD[cid] || !allowed(cid) || apiConf(cid).sig !== conf.sig) return;
+          if (!canEmbed()) return;
           var current = part.filter(function (r, j) {
             if (m.get(r.k) !== r) return false;
             m.setEmbedding(r,vs[j],conf.sig);
@@ -1019,7 +1051,9 @@
   }
   // 這段對話算在哪幾位角色身上：一對一＝那一位；群聊＝群裡的每一位（每位只收自己和你說的話）
   function convOwners(convId) {
-    var c = APP.db.get('SELECT type, members FROM conversations WHERE id = ?', convId);
+    return ownersOf(APP.db.get('SELECT type, members FROM conversations WHERE id = ?', convId));
+  }
+  function ownersOf(c) {
     if (!c || (c.type !== 'direct' && c.type !== 'group')) return [];
     var mm = jp(c.members, []); mm = Array.isArray(mm) ? mm.map(String).filter(function (x) { return x && x !== 'user'; }) : [];
     return c.type === 'direct' ? mm.slice(0, 1) : mm;
@@ -1445,13 +1479,20 @@
   // strict（聊天時塞進提示用）：門檻高一點、要真的有共同的詞，而且只留跟最相關那條差不多相關的，不相干的不給
   // The public synchronous ranker and cancellable searches use exactly
   // the same scorer, stable ordering, strict cutoff and duplicate rules.
+  // Preflight and ranking must apply exactly the same range, source,
+  // conversation and exclusion rules before a query can leave the device.
+  function eligible(r,opt) {
+    if (opt.types ? !opt.types.includes(r.type) : r.type!=='mem' && r.type!=='msg') return false;
+    const ex=opt.exclude;
+    if (ex && (ex[r.id]||ex[r.k])) return false;
+    if (opt.from!=null && Number(r.at)<opt.from || opt.to!=null && Number(r.at)>=opt.to) return false;
+    if (r.type==='msg' && ((opt.before && r.at>=opt.before) || (opt.after && r.at<=opt.after) ||
+        (opt.conversation && r.conv!==opt.conversation))) return false;
+    return true;
+  }
   function scorer(opt) {
-    const types=opt.types||['mem','msg'],ex=opt.exclude;
     return function consider(r,out) {
-      if (!types.includes(r.type) || ex && (ex[r.id]||ex[r.k])) return;
-      if (opt.from!=null && Number(r.at)<opt.from || opt.to!=null && Number(r.at)>=opt.to) return;
-      if (r.type==='msg' && ((opt.before && r.at>=opt.before) || (opt.after && r.at<=opt.after) ||
-          (opt.conversation && r.conv!==opt.conversation))) return;
+      if (!eligible(r,opt)) return;
       let value,rel,via;
       if (opt.aq && r.av && r.as===opt.sig && r.av.length===opt.aq.length) {
         value=cos(opt.aq,r.av); rel=(value-TA)/(1-TA); via='api';
@@ -1549,24 +1590,42 @@
       }
     }
   }
-  // 確認搜到的東西都還在（訊息沒刪、記憶沒封存）；不在的順手從索引拿掉
-  function stillThere(cid, hits) {
-    if (!APP) return Promise.resolve(hits);
-    var gone = [];
-    var ok3 = hits.filter(function (h) {
-      var r = h.r;
-      var row;
-      if (r.type === 'msg') {
-        row = APP.db.get("SELECT sender, content, kind, meta FROM messages WHERE id = ? AND conversation_id = ? AND deleted_at IS NULL AND (turn_id IS NULL OR variant = (SELECT active_variant FROM turns WHERE turns.id = messages.turn_id))", r.id, r.conv);
-        if (row && (row.sender !== r.sender || convOwners(r.conv).indexOf(cid) < 0 || msgText(row) !== r.text)) row = null;
-      } else {
-        row = APP.db.get("SELECT kind, content, state FROM memories WHERE id = ? AND character_id = ? AND retracted_at IS NULL AND superseded_by IS NULL AND (state IS NULL OR state != '待你同意')" + (APP.db.memorySourceFilter||''), r.id, cid);
-        if (row && (isDream(row.kind) || memText(row) !== r.text)) row = null;
+  // Verify the winning sources against live SQLite rows, not just the
+  // cached vectors. A read failure is not evidence that a source is gone.
+  // One bounded query per type replaces a message + owner read per result.
+  function stillThere(cid,hits) {
+    if (!APP || !hits.length) return Promise.resolve(hits);
+    const db=APP.db, gone=[], kept=[];
+    const keys=ids=>JSON.stringify(ids);
+    const indexed=rows=>new Map(rows.map(row=>[String(row.id),row]));
+    for (let at=0;at<hits.length;at+=32) {
+      const batch=hits.slice(at,at+32), messages=[], memories=[];
+      for (const {r} of batch) (r.type==='msg'?messages:memories).push(r.id);
+      const msg=messages.length && indexed(db.all(`SELECT src.id,src.sender,src.content,src.kind,
+          src.meta,src.conversation_id,c.type,c.members
+        FROM messages src JOIN conversations c ON c.id=src.conversation_id
+        LEFT JOIN turns t ON t.id=src.turn_id
+        WHERE src.id IN (SELECT value FROM json_each(?)) AND src.deleted_at IS NULL
+        AND (src.turn_id IS NULL OR src.variant=t.active_variant)
+        AND NOT (${db.hiddenSourceMeta||'0'})`,keys(messages)));
+      const mem=memories.length && indexed(db.all(`SELECT id,kind,content,state FROM memories
+        WHERE id IN (SELECT value FROM json_each(?)) AND character_id=? AND retracted_at IS NULL
+        AND superseded_by IS NULL AND (state IS NULL OR state!='待你同意')${db.memorySourceFilter||''}`,
+        keys(memories),cid));
+      const ownership=new Map();
+      for (const h of batch) {
+        const r=h.r, isMessage=r.type==='msg', row=(isMessage?msg:mem).get(String(r.id));
+        if (isMessage && row && !ownership.has(row.conversation_id))
+          ownership.set(row.conversation_id,ownersOf(row).includes(cid));
+        const valid=row && (isMessage ?
+          row.conversation_id===r.conv && ownership.get(r.conv) && row.sender===r.sender &&
+          (row.sender==='user' || row.sender===cid) && msgText(row)===r.text :
+          !isDream(row.kind) && memText(row)===r.text);
+        if (valid) kept.push(h);
+        else gone.push(r.k);
       }
-      if (!row) gone.push(r.k);
-      return !!row;
-    });
-    return delKeys(cid, gone).then(function () { return ok3; });
+    }
+    return delKeys(cid,gone).then(()=>kept);
   }
   // Do not retain a plaintext search after it settles or share it across
   // characters. Explicitly cancellable searches own their request.
@@ -1585,33 +1644,43 @@
   function search(cid,q,opt) { return find(cid,q,opt); }
   function find(cid,q,opt,known) {
     opt = opt || {}; cid = String(cid || ''); q = str(q).trim().slice(0, 500);
-    const app=APP, rev=revision(cid);
+    const app=APP, rev=revision(cid), gen=embeddingGeneration;
     const active=()=>sameAccount(app) && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
     if (!cid || !q || !active()) return Promise.resolve([]);
     // Memory Bridge has fetched the authorized records already. Do not start
     // any background sync or send its query to an embedding service.
     const ready = opt.localOnly ? load(cid) :
       syncRecords(cid,false,known).catch(function () {}).then(()=>active()?load(cid):null);
-    return usingIndex(cid,ready.then(function (m) {
-      if (!m || !active()) return [];
-      const conf=opt.localOnly?{ok:false}:apiConf(cid);
-      const lq=mix(q,opt.recent?str(opt.recent).slice(-400):'');
-      let hasApi=false;
+    return usingIndex(cid,ready.then(async function (m) {
+      if (!m?.size || !active()) return [];
+      const conf=opt.localOnly || gen!==embeddingGeneration ? {ok:false}:apiConf(cid);
+      let permitted;
       if (conf.ok && m.providers.has(conf.sig)) {
-        for (const r of m.values()) {
-          if (r.as===conf.sig && (opt.from==null||r.at>=opt.from) && (opt.to==null||r.at<opt.to) &&
-              (!opt.types||opt.types.includes(r.type)) && (r.type!=='msg'||!opt.conversation||opt.conversation===r.conv)) {
-            hasApi=true;
-            break;
+        const text=secretOk(opt.recent?q+'\n'+str(opt.recent).slice(-300):q);
+        if (text) {
+          let n=0,started=now(),matched=false;
+          const size=m.size;
+          for (const r of m.values()) {
+            if (n>=size) break;
+            if (eligible(r,opt)) {
+              matched=true;
+              if (r.as===conf.sig && r.av?.length) {permitted=text;break;}
+            }
+            if (++n%128===0 && now()-started>=5) {
+              await nextTask();
+              if (!active()) return [];
+              started=now();
+            }
           }
+          if (!matched) return [];
+          if (permitted && n>=128 && !sameProvider(cid,conf,gen)) permitted=null;
         }
       }
-      const text=opt.recent?q+'\n'+str(opt.recent).slice(-300):q;
-      const permitted=hasApi&&secretOk(text);
+      const lq=mix(q,opt.recent?str(opt.recent).slice(-400):'');
       const remote=permitted?queryApi(cid,conf,permitted,opt.timeout||2500,opt.signal).catch(()=>null):Promise.resolve(null);
       return remote.then(async aq=>{
         if (!active()) return [];
-        if (aq && apiConf(cid).sig!==conf.sig) aq=null;
+        if (aq && !sameProvider(cid,conf,gen)) aq=null;
         const hits=await rankIndex(m,{...opt,lq,aq,sig:conf.sig,limit:(opt.limit||5)+3,qtext:q},active);
         if (!active()) return [];
         return stillThere(cid,hits.filter(h=>m.get(h.r.k)===h.r));
@@ -1758,6 +1827,15 @@
     self.YWVecMem = Object.freeze({embedLocal,cos,shares});
   if (W) {
     W.YWVecMem = api2;
+    W.addEventListener?.('storage',event=>{
+      if (event.key===LSK || event.key===null) {
+        sessionCfg=null;
+        resetEmbeddings();
+      }
+      if (event.key===ONK) {
+        for (const job of embeddingJobs) if (!enabled(job.cid)) job.controller.abort();
+      }
+    });
     // index.app.js 可能比這支早開機：它會把後端物件留在 YWVecMemApp
     try { if (W.YWVecMemApp) attach(W.YWVecMemApp); } catch (e) { /* 略過 */ }
   }

@@ -126,6 +126,20 @@ export async function verifyStickerNames(page,chat,baseline){
     console.log('Naming',JSON.stringify({calls,notice:text}));
     return text;
   };
+  // A sheet can be attached while the old one is sliding away. Wait for
+  // the real panel and its original node's removal, not for the absence
+  // of a transient animation class (which also matches before dismissal).
+  const nextSheet=async button=>{
+    await chat.waitForFunction(()=>{
+      const panel=document.querySelector('.sp-prog.xp-in .xp-panel');
+      return panel && getComputedStyle(panel).transform==='none';
+    });
+    const old=await chat.locator('.sp-prog.xp-in').elementHandle();
+    try {
+      await button.click();
+      await chat.waitForFunction(el=>!el.isConnected,old);
+    } finally { await old.dispose(); }
+  };
   const close=async()=>{
     await result.click();
     await chat.locator('.sp-prog').waitFor({state:'detached'});
@@ -137,8 +151,7 @@ export async function verifyStickerNames(page,chat,baseline){
   assert.equal((await named()).length,5);
   await screenshot('partial');
   mode='ok';
-  await chat.locator('.sp-prog [data-b="0"]').click();
-  await chat.locator('.sp-prog.xp-out').waitFor({state:'detached'});
+  await nextSheet(chat.locator('.sp-prog [data-b="0"]'));
   assert.match(await notice(),/87 \/ 87/);
   const saved=await named();
   assert.equal(saved.length,92);
@@ -194,13 +207,11 @@ export async function verifyStickerNames(page,chat,baseline){
   assert.equal((await rows()).length,99);
   mode='mixedStop';
   // 按名字找：上傳結果頁的按鈕數量會變，用順序會按到「好」
-  await chat.locator('.sp-prog [data-b]',{hasText:'命名'}).click();
-  await chat.locator('.sp-prog.xp-out').waitFor({state:'detached'});
+  await nextSheet(chat.locator('.sp-prog [data-b]',{hasText:'命名'}));
   assert.match(await notice(),/6 \/ 7/);
   assert.equal((await named()).length,98);
   mode='mixedContinue';
-  await chat.locator('.sp-prog [data-b="0"]').click();
-  await chat.locator('.sp-prog.xp-out').waitFor({state:'detached'});
+  await nextSheet(chat.locator('.sp-prog [data-b="0"]'));
   assert.match(await notice(),/1 \/ 1/);
   await close();
   const uploaded=await named();
