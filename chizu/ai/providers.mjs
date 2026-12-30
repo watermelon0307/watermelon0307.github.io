@@ -12,7 +12,7 @@ import { addUse, overLimit, usedIn } from './limits.mjs';
 
 export const PRESETS = [
   { id: 'warmth', type: 'warmth', name: '官方芝芝 AI', note: '用餘溫帳號登入就能用，不用自己準備金鑰；依餘溫的額度與虹幣計算', icon: 'cat', models: [{ id: 'warmth-basic', name: '基本' }, { id: 'warmth-advanced', name: '進階' }] },
-  { id: 'openai', type: 'openai', name: 'OpenAI 相容服務', note: '任何提供 /chat/completions 的服務', icon: 'plugs-connected', base: 'https://api.openai.com/v1' },
+  { id: 'openai', type: 'openai', name: 'OpenAI 相容服務', note: '支援對話或錄音轉文字的相容服務', icon: 'plugs-connected', base: 'https://api.openai.com/v1' },
   { id: 'anthropic', type: 'anthropic', name: 'Anthropic', note: '用你自己的金鑰直接連線', icon: 'plugs-connected', base: 'https://api.anthropic.com/v1' },
   { id: 'gemini', type: 'openai', name: 'Google Gemini', note: '用 Google 的 OpenAI 相容網址', icon: 'plugs-connected', base: 'https://generativelanguage.googleapis.com/v1beta/openai' },
   { id: 'deepseek', type: 'openai', name: 'DeepSeek', note: '用你自己的金鑰', icon: 'plugs-connected', base: 'https://api.deepseek.com/v1' },
@@ -20,7 +20,7 @@ export const PRESETS = [
   { id: 'ollama', type: 'openai', name: 'Ollama（本機）', note: '不離開這台電腦；要先設定 OLLAMA_ORIGINS', icon: 'desktop-tower', base: 'http://localhost:11434/v1', keyless: true },
   { id: 'lmstudio', type: 'openai', name: 'LM Studio（本機）', note: '不離開這台電腦；要先打開 CORS', icon: 'desktop-tower', base: 'http://localhost:1234/v1', keyless: true }
 ];
-// 使用者加的連線：{ id, preset, type, name, base, model, secret(機密名稱), vision, tools, effort?(思考深度，有設定才送), context?(最多帶多少字的對話), maxOut?(一次最多回多少 token), embedModel?, tested? }
+// 使用者加的連線：{ id, preset, type, name, base, model, secret(機密名稱), vision, tools, effort?(思考深度，有設定才送), context?(最多帶多少字的對話), maxOut?(一次最多回多少 token), embedModel?, audioModel?, audioFormat?, tested? }
 export const providers = () => settings.get('ai.providers', [{ id: 'warmth', preset: 'warmth', type: 'warmth', name: '官方芝芝 AI', model: 'warmth-basic', vision: true, tools: true }]);
 export const saveProvider = (p) => settings.set('ai.providers', (l = providers()) => (l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? { ...x, ...p } : x)) : [...l, { ...p, id: p.id || 'p' + shortId() }]));
 export const dropProvider = (id) => settings.set('ai.providers', providers().filter((x) => x.id !== id));

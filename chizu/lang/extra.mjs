@@ -1,5 +1,149 @@
 // 繁中|English|日本語|한국어：芝芝 AI、吃什麼、參考板、便利貼、空間、主題、自動化
 export default `
+整份校時|Shift all cues|字幕を一括調整|자막 전체 시간 이동
+撤銷校時|Undo timing|時間調整を元に戻す|시간 조정 취소
+所有字幕一起移動，音檔和標記位置不變。|Move all cues together. Audio and markers stay in place.|字幕だけを一括で移動します。音声とマーカーの位置は変わりません。|모든 자막을 함께 이동합니다. 오디오와 표식 위치는 바뀌지 않아요.
+提前|Earlier|早める|앞으로
+移動秒數|Offset in seconds|移動する秒数|이동할 초
+原始時間|Original timing|調整前|기존 시간
+調整後|After shift|調整後|조정 후
+請輸入大於零的秒數，最多三位小數。|Enter a positive number of seconds with up to three decimal places.|正の秒数を小数点以下 3 桁以内で入力してください。|0보다 큰 초 단위 숫자를 소수점 셋째 자리까지 입력하세요.
+提前後有字幕早於零秒，請縮短秒數。|A cue would start before zero. Try a smaller offset.|開始時刻が 0 秒より前になる字幕があります。秒数を減らしてください。|0초 전부터 시작하는 자막이 생깁니다. 이동할 시간을 줄이세요.
+時間超出字幕範圍。|This time is outside the supported subtitle range.|字幕の時間が範囲外です。|자막 시간 범위를 벗어났어요.
+轉文字格式|Transcript format|文字起こし形式|받아쓰기 형식
+依語音服務支援的格式選擇。無時間資訊時可另匯入字幕。|Choose a format your service supports. You can import captions separately if there are no timestamps.|サービスが対応する形式を選んでください。時刻がない場合は字幕を別途読み込めます。|서비스가 지원하는 형식을 선택하세요. 시간이 없으면 자막을 따로 가져올 수 있어요.
+逐句時間 · verbose_json|Timed segments · verbose_json|時刻付き · verbose_json|구간별 시간 · verbose_json
+文字 · JSON|Text · JSON|テキスト · JSON|텍스트 · JSON
+純文字 · TXT|Plain text · TXT|プレーンテキスト · TXT|일반 텍스트 · TXT
+重新整理這份清單？|Review this list again?|このリストをもう一度確認しますか？|이 목록을 다시 검토할까요?
+已處理過這份清單，重新建立可能造成重複。|You already processed this list. Creating items again may cause duplicates.|このリストは処理済みです。再度作成すると重複する可能性があります。|이미 처리한 목록이에요. 다시 추가하면 항목이 중복될 수 있어요.
+重新整理清單|Review again|もう一度確認|다시 검토
+核對待辦|Review tasks|タスクを確認|할 일 검토
+指定的語音服務目前無法使用，請檢查連線設定。|The selected speech service is unavailable. Check your connection settings.|指定した音声サービスを利用できません。接続設定を確認してください。|선택한 음성 서비스를 쓸 수 없어요. 연결 설정을 확인하세요.
+開始秒數|Start in seconds|開始秒数|시작 시간(초)
+調整字幕時間 {n}|Adjust caption {n}|字幕 {n} の時間を調整|자막 {n} 시간 조정
+套用時間|Apply timing|時間を適用|시간 적용
+用播放位置|Use playhead|現在の再生位置|현재 재생 위치 사용
+時間請填到毫秒，結束時間要晚於開始時間。|Use up to three decimal places. End must be after start.|小数点以下は 3 桁まで。終了時刻は開始時刻より後にしてください。|소수점 셋째 자리까지 쓸 수 있어요. 종료 시간이 시작 시간보다 뒤여야 해요.
+開始時間需介於前後兩句的開始時間之間。|The start time should stay between the adjacent caption starts.|前後の字幕の開始時刻の間に設定してください。|앞뒤 자막의 시작 시간 사이로 설정하세요.
+僅供錄音轉文字|Transcription only|文字起こし専用|녹음 받아쓰기 전용
+語音服務|Speech service|音声サービス|음성 서비스
+已停用錄音轉文字。|Transcription is off.|文字起こしをオフにしました。|녹음 받아쓰기를 껐어요.
+原本的語音服務已移除，請重新選擇。|The speech service was removed. Select another.|音声サービスが削除されました。もう一度選んでください。|기존 음성 서비스가 삭제됐어요. 다시 선택하세요.
+純本機模式下只能使用本機語音服務。|Local mode requires a local speech service.|ローカルモードではローカルの音声サービスのみ使えます。|로컬 모드에서는 로컬 음성 서비스만 쓸 수 있어요.
+錄音送出前會顯示服務與模型。|Review the service and model before sending a recording.|送信前にサービスとモデルを確認できます。|녹음을 보내기 전에 서비스와 모델을 확인할 수 있어요.
+請重新選擇|Select again|選び直す|다시 선택
+選填。只用錄音轉文字時，上方的模型可留空。請確認服務支援 /audio/transcriptions。|Optional. For transcription only, leave the model above blank. The service must support /audio/transcriptions.|任意。文字起こし専用なら上のモデルは空欄で構いません。/audio/transcriptions 対応のサービスをお使いください。|선택 사항이에요. 받아쓰기만 쓰면 위 모델은 비워 두세요. /audio/transcriptions를 지원해야 해요.
+請用 HTTPS 或本機網址，不含帳密、查詢參數或片段。|Use HTTPS or a local URL. Omit credentials, query parameters and fragments.|HTTPS またはローカル URL を使い、認証情報・クエリ・フラグメントは除いてください。|HTTPS 또는 로컬 주소로 입력하세요. 인증 정보, 쿼리, 프래그먼트는 빼 주세요.
+例如 whisper-1|e.g. whisper-1|例：whisper-1|예시 whisper-1
+支援對話或錄音轉文字的相容服務|Compatible services for chat or transcription|会話または文字起こし対応サービス|대화나 녹음 받아쓰기를 지원하는 서비스
+連續對話|Hands-free chat|連続で会話|연속 대화
+連續對話中|Hands-free chat is on|連続会話中|연속 대화 중
+朗讀完會再聽下一句。按停止或離開就會關閉。|After each reply, the mic listens again. Tap Stop or leave to turn it off.|読み上げが終わるたびにマイクが入ります。停止を押すか、画面を離れると終了します。|답변을 읽은 뒤 마이크가 다시 켜져요. 중지를 누르거나 화면을 떠나면 종료돼요.
+沒有聽到下一句，已停止收音。|Nothing heard. The microphone is off.|音声がなかったためマイクを停止しました。|다음 말이 없어 마이크를 껐어요.
+語音工作室|Voice studio|音声スタジオ|음성 스튜디오
+開啟語音工作室|Open voice studio|音声スタジオを開く|음성 스튜디오 열기
+整理逐字稿|Summarize transcript|書き起こしを整理|녹취록 정리
+字幕|Captions|字幕|자막
+字幕 {n}|Caption {n}|字幕 {n}|자막 {n}
+標記 {n}|Marker {n}|マーカー {n}|표시 {n}
+移除標記 {n}|Remove marker {n}|マーカー {n} を削除|표시 {n} 삭제
+開始聽寫|Dictate|音声入力を開始|받아쓰기 시작
+已複製文字|Text copied|テキストをコピーしました|텍스트를 복사했어요
+點選時間可跳到音檔中的位置。|Select a time to jump to that point in the audio.|時刻を押すと、その位置から再生します。|시간을 누르면 해당 지점으로 이동해요.
+字幕匯出需要每句的文字和起訖時間。|To export captions, each line needs text and start and end times.|字幕の書き出しには各行の文字と開始・終了時刻が必要です。|자막을 내보내려면 각 줄에 내용과 시작 및 종료 시간이 있어야 해요.
+搜尋逐字稿|Search transcript|書き起こしを検索|녹취록 검색
+貼上文字，或用聽寫記下想法…|Paste text or dictate a thought…|文章を貼り付けるか、声でメモを入力…|텍스트를 붙여넣거나 생각을 말해 보세요…
+目前這句|Current line|現在の行|현재 문장
+匯入字幕或文字|Import captions or text|字幕・テキストを読み込む|자막 또는 텍스트 가져오기
+本機整理|Summarize locally|端末で要約|기기에서 요약
+雙語翻譯|Bilingual view|対訳を作成|대역 번역
+沒有相符的文字|No matches|一致する文字がありません|일치하는 내용이 없어요
+整理與匯出|Review and export|整理と書き出し|정리 및 내보내기
+內容簡短，保留原文即可。|This is short enough to keep as written.|短いので原文のまま残せます。|짧아서 원문 그대로 남겨도 돼요.
+僅整理前 5 萬字。|Only the first 50,000 characters were summarized.|先頭の5万文字のみ要約しました。|처음 5만 자만 정리했어요.
+待辦建議|Suggested tasks|タスクの候補|할 일 제안
+替換|Replace|置き換える|바꾸기
+檔案是空的。|This file is empty.|ファイルが空です。|파일이 비어 있어요.
+請選擇音訊檔案。|Choose an audio file.|音声ファイルを選択してください。|오디오 파일을 선택해 주세요.
+檔案裡沒有文字。|No text found in this file.|ファイルに文字がありません。|파일에 텍스트가 없어요.
+替換逐字稿？|Replace the transcript?|書き起こしを置き換えますか？|녹취록을 바꿀까요?
+目前的逐字稿和整理結果會被替換。|This will replace the transcript and summary.|今ある書き起こしと要約が置き換わります。|현재 녹취록과 정리 내용이 교체돼요.
+轉文字中|Transcribing|書き起こし中|텍스트로 변환 중
+重新辨識錄音？|Transcribe again?|もう一度書き起こしますか？|다시 받아적을까요?
+成功後才會替換目前的逐字稿。|The current transcript stays until the new one is ready.|新しい書き起こしができるまで現在の内容を残します。|새 녹취록이 완성될 때까지 기존 내용을 유지해요.
+準備翻譯|Preparing to translate|翻訳を準備中|번역 준비 중
+整理中|Summarizing|整理中|정리 중
+儲存語音筆記|Save voice note|音声メモを保存|음성 노트 저장
+語音筆記|Voice note|音声メモ|음성 노트
+清空工作區？|Clear workspace?|作業内容を消去しますか？|작업 공간을 비울까요?
+移除音檔？|Remove audio?|音声ファイルを外しますか？|오디오를 제거할까요?
+音檔、標記和未儲存的文字會清除。|This clears the audio, markers and unsaved text.|音声、マーカー、未保存の文章を消去します。|오디오와 표시, 저장하지 않은 텍스트가 지워져요.
+會一併移除時間標記，保留逐字稿。|Time markers will be removed. The transcript stays.|時間マーカーも削除します。書き起こしは残ります。|시간 표시도 지워져요. 녹취록은 남아요.
+這個時間已超過音檔長度。|That time is past the end of the audio.|音声の長さを超えています。|오디오 길이를 넘는 시간이에요.
+請先按播放，再試一次。|Press play and try again.|再生を押してから、もう一度お試しください。|재생을 누른 뒤 다시 시도하세요.
+清空工作區|Clear workspace|作業内容を消去|작업 공간 비우기
+語音筆記標題|Voice note title|音声メモのタイトル|음성 노트 제목
+轉成逐字稿|Transcribe audio|書き起こす|녹취록 만들기
+錄音超過 24 MB，請先分段。|Split recordings larger than 24 MB first.|24 MB を超える録音は分割してください。|24MB가 넘는 녹음은 먼저 나눠 주세요.
+尚未授權 AI 處理錄音。|AI access to audio is off.|AI による音声の処理は許可されていません。|AI의 녹음 처리 권한이 꺼져 있어요.
+可在模型中心設定語音模型，或直接匯入字幕。|Set up a speech model in Models or import captions.|モデル管理で音声モデルを設定するか、字幕を読み込んでください。|모델 관리에서 음성 모델을 설정하거나 자막을 가져오세요.
+暫存於此分頁。重新整理或離開工作室 15 分鐘會清除，請先下載音檔並儲存文字。|This tab clears the draft on refresh or 15 minutes after you leave the studio. Download your audio and save the text first.|このタブの下書きは、再読み込み時またはスタジオを離れて15分後に消えます。音声と文章を先に保存してください。|이 탭을 새로 고치거나 스튜디오를 떠난 뒤 15분이 지나면 초안이 지워져요. 오디오를 내려받고 텍스트를 저장하세요.
+錄音已達轉文字容量，請先下載音檔。|Recording reached the transcription limit. Download the audio first.|書き起こしの容量上限に達しました。まず録音を保存してください。|변환 용량 한도에 도달했어요. 먼저 녹음을 내려받으세요.
+等待麥克風授權|Waiting for mic access|マイクの許可待ち|마이크 권한 대기 중
+正在結束錄音|Finishing recording|録音を終了中|녹음 종료 중
+取消錄音|Cancel recording|録音を取り消す|녹음 취소
+完成錄音|Finish recording|録音を終了|녹음 완료
+繼續錄音|Resume|録音を再開|녹음 계속
+錄音前請先取得同意。離開頁面或切到背景會停止錄音。|Get permission before recording. Recording stops when you leave or switch tabs.|録音の前に同意を得てください。ページを離れたり、別のタブに移ると停止します。|녹음하기 전에 동의를 받으세요. 페이지를 떠나거나 다른 탭으로 전환하면 녹음이 중지돼요.
+這個瀏覽器無法錄音，可以匯入音檔或字幕。|Recording isn’t available here. Import audio or captions.|このブラウザでは録音できません。音声または字幕を読み込んでください。|이 브라우저에서는 녹음할 수 없어요. 오디오나 자막을 가져오세요.
+移除音檔|Remove audio|音声ファイルを外す|오디오 제거
+錄音播放|Audio player|音声プレーヤー|오디오 재생
+下載音檔|Download audio|音声を保存|오디오 다운로드
+匯入音檔|Import audio|音声を読み込む|오디오 가져오기
+時間標記|Time markers|時間マーカー|시간 표시
+無法播放，請檢查音訊輸出或檔案格式。仍可下載原檔。|Check your audio output or file format. You can still download the original.|音声の出力先や形式を確認してください。原本はダウンロードできます。|오디오 출력이나 파일 형식을 확인하세요. 원본은 내려받을 수 있어요.
+請先貼上逐字稿。|Paste a transcript first.|まず書き起こしを貼り付けてください。|먼저 녹취록을 붙여넣으세요.
+有一段字幕缺少文字或有效時間，請檢查檔案。|A caption is missing text or valid times. Check the file.|文字または正しい時刻のない字幕があります。ファイルを確認してください。|텍스트나 시간이 잘못된 자막이 있어요. 파일을 확인하세요.
+沒有讀到字幕，請選擇 SRT 或 WebVTT 檔。|No captions found. Choose an SRT or WebVTT file.|字幕がありません。SRT または WebVTT ファイルを選択してください。|자막이 없어요. SRT 또는 WebVTT 파일을 선택하세요.
+缺少完整時間或文字，請匯出純文字。|Missing text or timing. Export as plain text.|文字または時間が足りません。テキストで書き出してください。|텍스트나 시간이 부족해요. 일반 텍스트로 내보내세요.
+錄音是空的，請再試一次。|Empty recording. Try again.|録音が空です。もう一度お試しください。|녹음이 비어 있어요. 다시 시도하세요.
+裝置沒有完成錄音，請稍後重試。|Recording didn’t finish. Try again later.|録音を終了できませんでした。後ほどお試しください。|녹음이 끝나지 않았어요. 잠시 후 다시 시도하세요.
+錄音中斷，請檢查麥克風。|Recording stopped unexpectedly. Check your microphone.|録音が中断されました。マイクをご確認ください。|녹음이 끊겼어요. 마이크를 확인하세요.
+請允許使用麥克風，或改用匯入音檔。|Allow microphone access or import audio.|マイクを許可するか、音声ファイルを読み込んでください。|마이크를 허용하거나 오디오를 가져오세요.
+語音服務的網址不正確，請先檢查模型設定。|Check the speech service URL in the model settings.|モデル設定の音声サービスの URL を確認してください。|모델 설정에서 음성 서비스 주소를 확인하세요.
+錄音是空的，請換一個檔案。|Empty recording. Choose a different file.|録音が空です。ファイルを選び直してください。|녹음이 비어 있어요. 다른 파일을 선택하세요.
+語音服務或權限已變更，請重新確認。|The speech service or permissions changed. Review before sending.|音声サービスまたは権限が変わりました。もう一度確認してください。|음성 서비스나 권한이 변경됐어요. 다시 확인하세요.
+沒有辨識出文字，請檢查錄音或匯入字幕。|No speech detected. Check your recording or import captions.|音声を認識できません。録音を確認するか字幕を読み込んでください。|음성을 인식하지 못했어요. 녹음을 확인하거나 자막을 가져오세요.
+將錄音送去轉文字？|Send audio for transcription?|音声を書き起こし用に送信しますか？|텍스트 변환을 위해 녹음을 보낼까요?
+打斷並說話|Interrupt and speak|中断して話す|멈추고 말하기
+打斷並輸入|Interrupt and type|中断して入力|멈추고 입력하기
+開始說話|Start speaking|話し始める|말하기 시작
+送出前確認|Review before sending|送信前に確認|보내기 전 확인
+說完後先核對文字，按送出才會傳送。|Check the text after speaking, then tap Send.|話し終わったら内容を確認し、送信を押してください。|말을 마치고 글을 확인한 뒤 보내기를 누르세요.
+說完會直接送出。|Sends automatically when you finish speaking.|話し終わると自動で送信します。|말을 마치면 바로 전송돼요.
+輸入想跟芝芝說的話|Type a message for Chizu|チーズーへのメッセージを入力|치즈에게 할 말을 입력하세요
+瀏覽器不支援聽寫，可以打字或用鍵盤的麥克風。|This browser has no dictation. Type or use your keyboard’s microphone.|このブラウザでは音声入力ができません。文字入力かキーボードのマイクをお使いください。|이 브라우저에서는 받아쓰기를 지원하지 않아요. 직접 입력하거나 키보드 마이크를 사용하세요.
+瀏覽器可能使用線上語音服務。|Your browser may use online voice services.|ブラウザがオンライン音声サービスを使うことがあります。|브라우저가 온라인 음성 서비스를 사용할 수 있어요.
+純本機模式只使用裝置語音。|Local mode uses only on-device speech.|ローカルモードでは端末の音声機能だけを使います。|로컬 모드에서는 기기의 음성 기능만 사용해요.
+朗讀回覆|Read replies aloud|返答を読み上げる|답변 읽어주기
+確認文字|Review text|テキストを確認|내용 확인
+朗讀中|Reading aloud|読み上げ中|읽는 중
+重說|Try again|話し直す|다시 말하기
+請在對話裡確認這一步|Review this step in the chat.|チャットでこの手順を確認してください。|채팅에서 이 단계를 확인하세요.
+用文字|Type instead|文字で入力|직접 입력
+文字對話|Text chat|テキストチャット|문자 대화
+芝芝的回覆|Chizu’s reply|チーズーの返答|치즈의 답변
+準備聽寫|Preparing dictation|音声入力を準備中|받아쓰기 준비 중
+聆聽中|Listening|聞き取り中|듣는 중
+使用瀏覽器語音辨識？|Use browser speech recognition?|ブラウザの音声認識を使いますか？|브라우저 음성 인식을 사용할까요?
+系統可能將語音傳至語音服務。會附加在原文後。|Your browser may send audio to its speech service. The transcript will be added after the original text.|音声がブラウザの音声サービスに送信される場合があります。認識した内容は原文の末尾に追加します。|음성이 브라우저의 음성 서비스로 전송될 수 있어요. 인식한 내용은 원문 뒤에 추가해요.
+麥克風正在使用中。|The microphone is in use.|マイクは使用中です。|마이크를 사용 중이에요.
+目前是純本機模式，這台裝置無法離線聽寫。可以改用鍵盤輸入。|Local mode is on. This device has no offline dictation. Try typing instead.|ローカルモードです。この端末ではオフラインで音声入力ができません。文字を入力してください。|로컬 모드예요. 이 기기는 오프라인 받아쓰기를 지원하지 않아요. 직접 입력해 주세요.
+現在無法離線聽寫，請重新選擇語音輸入。|Offline dictation is unavailable. Try voice input again.|オフライン音声入力が利用できません。もう一度音声入力を選んでください。|오프라인 받아쓰기를 사용할 수 없어요. 음성 입력을 다시 선택해 주세요.
+已改用純本機模式，已停止線上聽寫。|Online dictation stopped when you switched to local mode.|ローカルモードに切り替えたので、オンライン音声入力を停止しました。|로컬 모드로 바뀌어 온라인 받아쓰기를 중지했어요.
+聽寫沒有完成。請再試一次或改用文字。|Dictation did not finish. Try again or type instead.|音声入力が完了しませんでした。もう一度試すか、文字で入力してください。|받아쓰기가 끝나지 않았어요. 다시 시도하거나 직접 입력해 주세요.
+無法朗讀，請檢查這個語言的裝置語音。|Can’t read aloud. Check the voices installed for this language.|読み上げられません。この言語の音声が端末にあるか確認してください。|읽어줄 수 없어요. 기기에 이 언어의 음성이 있는지 확인하세요.
 想記下來，點上方訊息的筆記圖示就能編輯。|To keep this, tap the note icon under your message. You can edit it before saving.|残したいときは、元のメッセージの下にあるノートのアイコンをタップしてください。編集してから保存できます。|기록하려면 원래 메시지 아래의 노트 아이콘을 누르세요. 내용을 수정한 후 저장할 수 있어요.
 這段話沒有新增待辦或行程。|No tasks or events were added.|タスクや予定は追加していません。|할 일이나 일정은 추가하지 않았어요.
 現在是離線模式，查不到即時天氣和新聞。|Live weather and news are unavailable offline.|オフラインでは最新の天気やニュースを確認できません。|오프라인에서는 실시간 날씨와 뉴스를 확인할 수 없어요.

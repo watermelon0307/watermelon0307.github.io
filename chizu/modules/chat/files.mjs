@@ -20,7 +20,7 @@ export function statistics(text, delimiter) {
   return result.join('\n');
 }
 
-export async function readFile(file, consent = async () => false) {
+export async function readFile(file, consent = async () => false, canSend) {
   const name = file.name || '附件', ext = name.split('.').pop().toLowerCase();
   if (file.size > 25 * 1024 * 1024) throw new Error('附件超過 25 MB，請先分段。');
   let text = '', stats = '';
@@ -42,11 +42,10 @@ export async function readFile(file, consent = async () => false) {
       stats += `\n${s.name}\n${statistics(csv, ',')}\n`;
       text += `\n[${s.name}]\n${csv}`;
     }
-  } else if (file.type.startsWith('audio/') || /^(mp3|wav|aac|ogg|m4a|flac)$/.test(ext)) {
-    const { transcriber, transcribe } = await import('../../ai/audio.mjs');
-    const provider = transcriber();
-    if (provider && !(await consent(provider.name, name))) return null;
-    const result = await transcribe(file);
+  } else if (file.type.startsWith('audio/') || /^(mp3|wav|aac|ogg|m4a|flac|opus)$/.test(ext)) {
+    const { transcribe } = await import('../../ai/audio.mjs');
+    const result = await transcribe(file,{consent,canSend});
+    if (!result) return null;
     text = result.lines.map(l => `[${Math.floor(l.t / 60)}:${String(Math.floor(l.t % 60)).padStart(2,'0')}] ${l.text}`).join('\n');
   } else if (/^(html?|xhtml)$/.test(ext)) {
     const { extractArticle } = await import('../../fmt/readable.mjs');

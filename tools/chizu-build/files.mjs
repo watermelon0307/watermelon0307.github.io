@@ -26,7 +26,11 @@ const labels=Object.keys(list)
   .map(p=>readFileSync(join(dir,p),'utf8')).join('\n');
 // 搜尋可直接輸入簡體字。只取工具箱實際顯示的文字與搜尋對應字，不把關鍵字庫或註解整包收進來。
 const toolText=tools.map(({group,name,short,hint})=>group+name+short+hint).join('');
-const extraFonts=new Set(tcFaces(labels+toolText+fold(toolText)).map(face=>'fonts/'+face.name).filter(f=>!homeFonts.includes(f)));
+// 第一次斷網開語音頁時，也需要校時、權限與錯誤提示的繁簡字型。保留現有字型分包，避免逐檔請求。
+const voiceLabels=Object.keys(list)
+  .filter(p=>/^(?:modules\/voice\/[\w-]+|modules\/chat\/voice|core\/speech|ai\/audio)\.mjs$/.test(p))
+  .map(p=>readFileSync(join(dir,p),'utf8').replace(/^\s*\/\/.*$/gm,'')).join('\n');
+const extraFonts=new Set(tcFaces(labels+toolText+fold(toolText)+voiceLabels+fold(voiceLabels)).map(face=>'fonts/'+face.name).filter(f=>!homeFonts.includes(f)));
 // 卡號、外幣符號與匯入欄位也會取用等寬字型和擴展拉丁字集。
 for(const file of ['mono','mono-ext','inter-ext'])extraFonts.add('fonts/ui/'+file+'.woff2');
 for(const p of [...homeFonts,...extraFonts,...maps,'../yw-idn.js','../yw-hans.js','../vendor/fflate/fflate.umd.js','../vendor/three/three.min.js',

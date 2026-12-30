@@ -5,7 +5,7 @@ const KEY = 'chizu.settings', sigs = new Map(), pending = new Set();
 const mergers = new Map();
 export const mergeSetting = (key, merge) => { mergers.set(key, merge); };
 const legacyBrief = 'today.brief';
-const immediate = /^(?:ledger\.(?:veil|aiBooks)|ai\.(?:read|write|kinds)|perm\.(?:tool|class|space)|modules\.off)$/;
+const immediate = /^(?:ledger\.(?:veil|aiBooks)|ai\.(?:read|write|kinds|localOnly|providers|route)|voice\.(?:review|chatRead)|perm\.(?:tool|class|space)|modules\.off)$/;
 function readDisk(fallback) {
   const raw = localStorage.getItem(KEY);
   if (raw == null) return Object.create(null);

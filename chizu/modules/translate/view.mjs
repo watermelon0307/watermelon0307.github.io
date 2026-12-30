@@ -1,7 +1,8 @@
-import { html,useEffect,useMemo,useRef,useState } from '../../core/lib.mjs';
+import { html,useLayoutEffect,useMemo,useRef,useState } from '../../core/lib.mjs';
 import { Page,Btn,IconBtn,Icon,Area,Select,Field,toast,confirm,pickFiles,download,copyText } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { areaOf,readState } from '../../core/privacy.mjs';
+import { settings } from '../../core/settings.mjs';
 import { canListen,listen,localReady,canSpeak,speak,stopSpeak,speaking } from '../../core/speech.mjs';
 import { pickProvider } from '../../ai/providers.mjs';
 import { readFile } from '../chat/files.mjs';
@@ -61,8 +62,27 @@ export default function TranslatorPage({query}){
   const [terms,edit]=useState(''),[task,phase]=useState(''),[values,put]=useState({}),[ready,opened]=useState(false);
   const [limit,more]=useState(20),[issue,explain]=useState('');
   const cancel=useRef(),mic=useRef(),alive=useRef(true);
-  const stop=()=>{cancel.current?.abort();mic.current?.stop();clearSpeech();};
-  useEffect(()=>{alive.current=true;return ()=>{alive.current=false;stop();};},[]);
+  const stop=()=>{
+    cancel.current?.abort();
+    if(mic.current){
+      mic.current.ctl.abort();mic.current=null;
+      if(alive.current)phase('');
+    }
+    clearSpeech();
+  };
+  useLayoutEffect(()=>{
+    alive.current=true;
+    // 取得聽寫能力或等待確認的階段也算收音工作。一般文字翻譯可繼續。
+    const hidden=()=>{if(document.hidden&&mic.current)stop();};
+    window.addEventListener('pagehide',stop);
+    document.addEventListener('visibilitychange',hidden);
+    return ()=>{
+      alive.current=false;
+      document.removeEventListener('visibilitychange',hidden);
+      window.removeEventListener('pagehide',stop);
+      stop();
+    };
+  },[]);
   const doc=useMemo(()=>{
     try{return splitSource(raw);}catch(e){return {blocks:[],why:raw.trim()?e.message:''};}
   },[raw]);
@@ -106,7 +126,7 @@ export default function TranslatorPage({query}){
       const input=await readFile(f,async(...args)=>{
         if(readState(areaOf('know'))==='off')throw Error('尚未授權 AI 處理錄音。');
         return alive.current&&consent(...args);
-      });
+      },()=>alive.current&&isOn('translate'));
       if(alive.current&&input)setText(input.text,input.name);
     }catch(e){explain(e.message);}
     finally{phase('');}
@@ -118,19 +138,31 @@ export default function TranslatorPage({query}){
     clear();return true;
   }
   async function dictate(){
-    if(mic.current){mic.current.stop();return;}
+    if(mic.current){
+      if(mic.current.input)mic.current.input.stop();
+      else stop();
+      return;
+    }
+    if(busy||filled)return;
+    clearSpeech();
+    const job={ctl:new AbortController()},live=()=>alive.current&&mic.current===job;
     const lang=languageTag(from==='auto'?'zh-Hant':from);
-    if(!await localReady(lang)&&!await confirm({title:'使用瀏覽器語音辨識？',text:'系統可能將語音傳至語音服務。會附加在原文後。',ok:'開始說話'}))return;
-    if(!alive.current)return;
-    phase('聆聽中');explain('');
+    mic.current=job;
+    phase('準備聽寫');explain('');
     try{
-      const input=await listen({who:'translate',lang});
-      mic.current=input;
-      if(!alive.current)input.stop();
-      const speech=await input.done;
-      if(speech?.trim()&&alive.current)setText([raw,speech].filter(Boolean).join('\n'));
-    }catch(e){explain(e.message);}
-    finally{mic.current=null;phase('');}
+      // 能離線時只允許這一次使用裝置辨識。若能力後來改變，不可在未確認時退回線上服務。
+      const local=await localReady(lang);
+      if(!live())return;
+      if(!local){
+        if(settings.peek('ai.localOnly',false))throw new Error('目前是純本機模式，這台裝置無法離線聽寫。可以改用鍵盤輸入。');
+        if(!await confirm({title:'使用瀏覽器語音辨識？',text:'系統可能將語音傳至語音服務。會附加在原文後。',ok:'開始說話'})||!live())return;
+      }
+      job.input=await listen({who:'translate',lang,localOnly:local,signal:job.ctl.signal});
+      if(live())phase('聆聽中');
+      const speech=await job.input.done;
+      if(live()&&speech?.trim())setText([raw,speech].filter(Boolean).join('\n'),file);
+    }catch(e){if(live()&&e.name!=='AbortError')explain(e.message);}
+    finally{if(live()){mic.current=null;phase('');}}
   }
   function read(text){
     if(speaking.value?.id==='translate')return clearSpeech();
@@ -167,7 +199,7 @@ export default function TranslatorPage({query}){
         <div class="tx-buttons">
           ${[['file','文件與字幕','file-text'],['image','照片','camera'],['audio','錄音檔','headphones']].map(([v,t,icon])=>html`
             <${Btn} key=${v} icon=${icon} size="s" disabled=${busy} onClick=${()=>load(v)}>${t}</${Btn}>`)}
-          ${canListen()&&html`<${Btn} size="s" icon="mic" disabled=${!!filled||busy&&task!=='聆聽中'} onClick=${dictate}>${task==='聆聽中'?'說完了':'語音輸入'}</${Btn}>`}
+          ${canListen()&&html`<${Btn} size="s" icon="mic" disabled=${!!filled||busy&&!mic.current} onClick=${dictate}>${task==='聆聽中'?'說完了':mic.current?'取消聽寫':'語音輸入'}</${Btn}>`}
         </div>
         <${Field} row label="翻譯方式"><${Select} label="翻譯方式" size="s" options=${modes} value=${way} disabled=${busy} onChange=${setWay}/></${Field}>
         ${way==='ai'&&html`<${Field} row label="語氣"><${Select} label="譯文語氣" size="s" value=${style} options=${styles} disabled=${busy} onChange=${tone}/></${Field}>`}
@@ -183,7 +215,7 @@ export default function TranslatorPage({query}){
         <div class="tx-buttons">
           <${Btn} kind="primary" disabled=${busy||!doc.blocks.length||!!complete} onClick=${run}>
             ${busy?task:way==='manual'?'建立對照':filled?'繼續翻譯':'開始翻譯'}</${Btn}>
-          ${task==='翻譯中'&&html`<${Btn} onClick=${stop}>停止</${Btn}>`}
+          ${(task==='翻譯中'||task==='聆聽中')&&html`<${Btn} onClick=${stop}>停止</${Btn}>`}
           ${!busy&&ready&&html`<${Btn} kind="plain" onClick=${discard}>清空譯文</${Btn}>`}
         </div>
       </section>

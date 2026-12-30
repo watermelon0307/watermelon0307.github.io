@@ -65,6 +65,14 @@
 ### 筆記 `note`
 `type(normal|markdown|ink|sticky|list|voice|image|video|code|mindmap|sheet|reading|journal|lesson|meeting|creative|canvas|smart) blocks folderId status customProperties`
 
+### 語音對話與工作室
+
+- `core/speech.mjs` 統一處理聽寫和朗讀。只有使用者操作聽寫才查詢離線語言包，開啟語音設定時不查詢。無介面的 Chrome 沒有裝置辨識服務，遇到純本機要求時回到文字輸入。`listen()` 只允許一個擁有者。處理辨識結果時以瀏覽器的結果索引更新各段，未定稿的文字可供校稿。朗讀的分段和嘴型提示保留原文位置。切換本機模式時要檢查正在等待的請求。
+- `modules/chat/voice.mjs` 的連續對話是本次面板的選項。只允許成功完成朗讀後再次收音。遇到工具詢問回到對話，由使用者確認。不要在頁面載入時就要求麥克風。
+- `modules/voice/` 以視窗與帳號區隔暫存，不寫入儲存空間或網址。離頁停止錄音、取消尚未完成的辨識，15 分鐘後清除。下載原音和寫入筆記是兩個操作。每個工作區只在錄音或有未存出的變更時掛上 `beforeunload`。下載按鈕只表示已請求瀏覽器存出檔案，不代表檔案已落盤。分行整理透過 `openCapture` 的 `onDraft` 回傳進度，不修改 `cap.draft`。來源離開或權限改變時使用 `signal` 取消未完成的核對。時間碼以秒儲存，SRT 和 WebVTT 匯出精度為毫秒。整份校時以整數毫秒運算，拒絕部分越界。文字改變才重置核對進度。校時只保留一份上次的起訖時間，換稿後不沿用。只替本次產生、原本缺長度的 WebM 串流補長度。
+- 錄音轉文字使用相容連線的 `audioModel`。`audioFormat` 可選 `json` 或 `text`，預設 `verbose_json`。未指定 `ai.route.audio` 才使用第一個可用的語音模型，`off` 停用，指定 ID 不可用時維持停用。確認目標後不得轉送或改用別家。先核對額度。傳送前和接收後須重新檢查服務、帳號、原檔與權限。只用語音的連線不加入聊天模型清單。
+- 單元測試使用 `speech-capture`、`voice-studio`。端對端測試使用 `speech`、`voice-review`、`voice-hands-free`、`voice-language`、`dictation-pages`、`voice-record`、`voice-consent`、`voice-models`、`voice-routing`、`voice-lines` 和 `voice-studio`。測試用模擬麥克風、合成靜音與攔截的服務回應，實機支援程度仍須單獨驗證。
+
 ### 對話查筆記與確認變更
 
 - `ai/chat-phrases.mjs` 區分唯讀問句、問候和明確的新增指令。首頁和對話都用 `conversation`，快速建立的短標題規則獨立。日期條件以本機時區的日界線套用在 `updatedAt`，不要用固定毫秒數切日。

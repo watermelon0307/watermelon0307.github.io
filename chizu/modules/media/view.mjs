@@ -1,7 +1,7 @@
 import { loadDraft as loadCalendarDraft } from '../calendar/draft-loader.mjs';
 import { me } from '../../core/account.mjs';
 import { isOn } from '../../core/registry.mjs';
-import { html, useState, useRef, useEffect } from '../../core/lib.mjs';
+import { html, useState, useRef, useEffect, useLayoutEffect } from '../../core/lib.mjs';
 import { Page, Btn, IconBtn, Chip, Input, Area, Field, Select, Check, toast, confirm, download, pickFiles, copyText } from '../../core/ui.mjs';
 import { usePane } from '../../core/router.mjs';
 import { store } from '../../core/store.mjs';
@@ -24,7 +24,8 @@ export default function Media({query={}}) {
   const [draft,set]=useState(''),[result,write]=useState(''),[question,ask]=useState(''),[busy,wait]=useState(false);
   const [selected,check]=useState([]),[tasks,found]=useState([]),[tags,label]=useState([]),[title,name]=useState('');
   const ctl=useRef(),deck=useRef(),snapshot=useRef();
-  const owner=me.value.id;
+  const owner=me.value.id,alive=useRef(true);
+  useLayoutEffect(()=>{alive.current=true;return ()=>{alive.current=false;};},[]);
   snapshot.current={owner,mode,question,rows,draft};
   const localQuestion=mode==='根據來源回答';
   useEffect(()=>()=>ctl.current?.abort(),[]);
@@ -59,7 +60,9 @@ export default function Media({query={}}) {
     const picked=Array.isArray(input)?input:await pickFiles({multiple:true});
     wait(true);
     const list=[];
+    const active=()=>alive.current&&me.value.id===owner&&isOn('media');
     for (const f of picked) {
+      if(!active())break;
       try {
         if (f.type.startsWith('image/')) {
           const text=await scanImage('逐行轉錄印刷與手寫文字，保留順序。不清楚的地方標明無法辨識。',{file:f,json:false});
@@ -70,10 +73,10 @@ export default function Media({query={}}) {
           if (!await confirm({title:'辨識影片畫面？',text:f.name+' · 6 → '+p.name,ok:'傳送'})) continue;
           const text=await complete({use:'vision',provider:p,area:'know',images,prompt:note.text+'。請逐張描述可見內容並整理時間軸，勿推測聲音與未見內容。'});
           list.push({name:f.name,text:note.text+'\n'+text});
-        } else list.push(await readFile(f,consent));
+        } else list.push(await readFile(f,consent,active));
       } catch(e){fail(e);}
     }
-    append(list);wait(false);
+    if(active()){append(list);wait(false);}
   }
   async function generate(ai) {
     if (!files.length || busy) return;
@@ -142,6 +145,7 @@ export default function Media({query={}}) {
         <div class="cz-chips">
           <${Btn} icon="upload" disabled=${busy} onClick=${load}>加入檔案</${Btn}>
           ${!localOnly()&&html`<${Btn} icon="folder" disabled=${busy} onClick=${cloud}>從雲端選取</${Btn}>`}
+          ${isOn('voice')&&html`<${Btn} icon="mic" disabled=${busy} onClick=${()=>pane.go('#/voice')}>語音工作室</${Btn}>`}
           <${Btn} icon="link" disabled=${busy} onClick=${async()=>append([await webPage()])}>閱讀網頁</${Btn}>
         </div>
         <small>PDF、DOCX、XLSX、PPTX、CSV、文字、字幕、圖片、錄音與影片。連結讀不到時，可以直接貼上內容。</small>

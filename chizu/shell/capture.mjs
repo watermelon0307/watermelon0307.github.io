@@ -6,7 +6,7 @@ import { normalizeInput as normalize } from '../core/ui/form.mjs';
 export { pasteLines } from '../core/ui/form.mjs';
 import { blobs, usePreviewImage } from '../core/blobs.mjs';
 import { newId } from '../core/id.mjs';
-import { quicks, quickList, defineQuick, captureList } from '../core/registry.mjs';
+import { quicks, quickList, defineQuick, captureList, tools } from '../core/registry.mjs';
 import { go } from '../core/router.mjs';
 import { useDictation, canListen } from '../core/speech.mjs';
 import { Icon, IconBtn, Btn, Kbd, Tile, sheet, toast, pickFiles, useFileDrop, cx, isPhone, isTouch, isMac, inApp, showKey } from '../core/ui.mjs';
@@ -19,7 +19,8 @@ import { me } from '../core/account.mjs';
 export const quickKeys = inApp ? ['mod+n', 'alt+n', 'mod+shift+n'] : ['alt+n', 'mod+n', 'mod+shift+n'];
 let open = null;
 // as：'auto' 或某一格的 id　date：從某一天的頁面打開時帶進來，句子裡沒說日期就用這天
-export function openCapture({ text = '', as = 'auto', files = [], date, onDraft, list = false } = {}) {
+export function openCapture({ text = '', as = 'auto', files = [], date, onDraft, list = false, signal } = {}) {
+  if (signal?.aborted) return;
   if (open) return open;
   const controller = new AbortController();
   const active = { owner: me.peek().id, signal: controller.signal };
@@ -34,9 +35,11 @@ export function openCapture({ text = '', as = 'auto', files = [], date, onDraft,
   open = layer;
   const stop = () => { controller.abort(); layer.close(); };
   document.addEventListener('yw:owner-leaving', stop);
+  signal?.addEventListener('abort', stop, { once: true });
   layer.done.then(() => {
     controller.abort();
     document.removeEventListener('yw:owner-leaving', stop);
+    signal?.removeEventListener('abort', stop);
     if (open === layer) open = null;
   });
   return layer;
@@ -112,9 +115,13 @@ function Capture({ close, text0, as0, files0, date, draft, active, listMode, not
     || as !== 'auto' && !list.some(x => x.id === as)
     || !!files.length && !sure && !list.some(x => x.id === 'inbox');
   // 只有同一段原文、同一個工具的結果能啟用送出。選好時間後，舊的非同步回傳不再清掉選項。
-  const req = useMemo(() => ({ text: text.trim(), as, files, loading, unavailable }),
-    [text, as, files, loading, unavailable, settings.get('modules.off')]);
   const current = useRef();
+  // 已指定原文筆記時不用等其他工具。按下儲存後，背景載入完成也不能讓核對過的請求失效。
+  const selected = quicks.get(sure);
+  const plainReady = selected?.plain && (selected.run || tools.has(selected.tool));
+  const rescan = working.current ? current.current?.rescan : loading && !plainReady;
+  const req = useMemo(() => ({ text: text.trim(), as, files, rescan, unavailable }),
+    [text, as, files, rescan, unavailable, settings.get('modules.off')]);
   const got = answer?.req === req ? answer.result : empty;
   const fresh = answer?.req === req;
   const at = sure || (typed ? got.at : null), q = quicks.get(at);
