@@ -1,8 +1,14 @@
-// 從同一份 Lucide 圖庫取出小金庫首頁、匯入中心和快速記帳需要的圖形。
+// 從同一份 Lucide 圖庫取出小金庫、芝芝和影像工具首屏需要的圖形。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+const imageTools = ['images','film-strip','monitor','rows-2','image-plus','arrow-up-down','crop','redo-2','arrow-clockwise'];
+const direct = [
+  'menu','camera','caret-right','caret-left','sun','calendar-dots','squares-four','user-round',
+  'history','sparkles','plus','undo-2','eye-off','sliders-horizontal','x', ...imageTools
+];
 const icons = [
+  ...imageTools,
   'menu', 'search', 'dots-three', 'caret-left', 'caret-right', 'caret-down', 'eye', 'eye-off', 'clock',
   'plus', 'scan', 'credit-card', 'arrow-right-left', 'calendar-clock', 'piggy-bank', 'repeat', 'layout-grid',
   'mic', 'square', 'pencil', 'corner-down-left', 'book-open', 'calendar-days', 'upload',
@@ -21,12 +27,13 @@ const icons = [
 export function startIcons(dir, check) {
   const sprite = readFileSync(join(dir, 'icons/sprite.svg'), 'utf8');
   const symbols = new Map(Array.from(sprite.matchAll(/<symbol id="([^"]+)"[^>]*>.*?<\/symbol>/gs), m => [m[1], m[0]]));
-  const body = icons.map(id => {
-    const item = symbols.get(id);
-    if (!item) throw Error('找不到首頁圖示 ' + id);
-    return item.replace('id="' + id + '"', 'id="cz-i-' + id + '"');
-  }).join('\n');
-  for (const name of ['index.html', 'money.html']) {
+  // 芝芝與錢包必須共用同一段 body，範圍外的直達頁只內嵌影像工具所需的部分。
+  for (const [name, list] of [['index.html', icons], ['money.html', icons], ['../image-tools/index.html', direct]]) {
+    const body = list.map(id => {
+      const item = symbols.get(id);
+      if (!item) throw Error('找不到首頁圖示 ' + id);
+      return item.replace('id="' + id + '"', 'id="cz-i-' + id + '"');
+    }).join('\n');
     const path = join(dir, name), source = readFileSync(path, 'utf8');
     const area = /(<svg id="cz-start-icons"[^>]*>).*?(<\/svg>)/s;
     if (!area.test(source)) throw Error(name + ' 缺少首頁圖示區');
