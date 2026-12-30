@@ -7,6 +7,15 @@ import {shortId} from '../../../core/id.mjs';
 import {ensure} from './layout.mjs';
 import {guard} from './analyse.mjs';
 
+// 分界只屬於這個編輯版本，換圖或換帳號不沿用。明確另存可編輯草稿才會一起寫入本機。
+const choices=new WeakMap();
+export const cutsFor=doc=>choices.get(doc);
+export function rememberCuts(doc,config){
+  if(!config?.grid){choices.delete(doc);return;}
+  const {format,quality,width,grid}=config;
+  choices.set(doc,{format,quality,width,grid,split:'',flow:false});
+}
+
 function base(room){
   guard(()=>room.live()&&room.owner===me.peek().id&&isOn('scan'));
   return 'stitch:v1:'+encodeURIComponent(String(room.owner))+':';
@@ -47,7 +56,7 @@ export async function save(room,{name,doc,file,width,height},live=()=>true){
       entries.push([bytes(room,meta.id,i),{data,type:blob.type}]);
     }
     guard(live);
-    entries.push([index(room,meta.id),meta],[value(room,meta.id),{settings,filename:file?.name}]);
+    entries.push([index(room,meta.id),meta],[value(room,meta.id),{settings,filename:file?.name,cuts:doc?cutsFor(doc):undefined}]);
     await db.kvBatch(entries);
   }catch(e){
     if(e.name!=='QuotaExceededError')throw e;
@@ -73,7 +82,9 @@ export async function read(room,record){
     if(!settings)return new File([data],filename,{type});
     items.push({...settings.items[i],blob:new Blob([data],{type})});
   }
-  return {...settings,items:ensure(items)};
+  const doc={...settings,items:ensure(items)};
+  if(result.cuts)rememberCuts(doc,result.cuts);
+  return doc;
 }
 export async function remove(room,record){
   verify(room,record);

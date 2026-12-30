@@ -54,6 +54,26 @@ view('拖節點：跟著滑鼠走、放開後穩穩停下、別人的位置連�
   const g = await pos(p, 'gift'); await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + 60, g.y + 90, { steps: 8 }); await p.keyboard.down('Shift'); await p.mouse.up(); await p.keyboard.up('Shift'); await calm(p); await wait(p, 500); assert.ok(far(await pos(p, 'gift'), { x: g.x + 60, y: g.y + 90 }) < 2, '固定住的不會被拉走'); const pinned = (await log(p, 'layout')).at(-1)[0]; assert.equal(pinned.gift.pinned, true);
   await p.evaluate((v) => { drop(); show(shelf(), { positions: v }); }, pinned); await calm(p); const again = await p.evaluate(() => ref.current.positions()); for (const k of Object.keys(pinned)) assert.ok(far(again[k], pinned[k]) < 1, '存起來再打開要在同一個地方'); assert.equal(again.gift.pinned, true);
 });
+view('鏡頭還沒停下來先不回報定位完成，停下來的座標可直接拖曳', BOX, async (p) => {
+  await start(p);
+  const moving = await p.evaluate(() => {
+    ref.current.zoomIn();
+    return !ref.current.stats().settled;
+  });
+  assert.equal(moving, true);
+  await calm(p);
+  const a = await pos(p, 'cake');
+  await p.mouse.move(a.x, a.y);
+  await p.mouse.down();
+  await p.mouse.move(a.x + 40, a.y - 30, { steps: 6 });
+  await p.waitForFunction(({ x, y }) => {
+    const node = ref.current.screenPos('cake');
+    return Math.hypot(node.x - x - 40, node.y - y + 30) < 2;
+  }, a, { timeout: 2500 });
+  assert.equal(await p.evaluate(() => ref.current.stats().settled), false);
+  await p.mouse.up();
+  await calm(p);
+});
 view('滾輪縮放時游標底下的東西不動；拖空白處平移；按鈕與鍵盤也能縮放', BOX, async (p) => {
   await start(p); const a = await still(p, 'trip'), b = await pos(p, 'shop'), m = { x: Math.floor(a.x), y: Math.floor(a.y) }; await p.mouse.move(m.x, m.y); for (let i = 0; i < 6; i++) await p.mouse.wheel(0, -90); await wait(p, 250); const c = await pos(p, 'trip'), wide = far(c, await pos(p, 'shop')), k = wide / far(a, b); assert.ok(k > 1.3); assert.ok(far(c, { x: m.x + (a.x - m.x) * k, y: m.y + (a.y - m.y) * k }) < 0.5, '游標底下那一點不可以跑掉');
   const s = await pos(p, 'trip'); await p.mouse.move(500, 680); await p.mouse.down(); await p.mouse.move(440, 640, { steps: 6 }); await wait(p, 90); await p.mouse.up(); await wait(p, 60); const t = await pos(p, 'trip'); assert.ok(Math.abs(t.x - s.x + 60) < 6 && Math.abs(t.y - s.y + 40) < 6, JSON.stringify([s, t]));
@@ -108,7 +128,7 @@ view('嵌在長頁面裡：直向滑動捲頁面、點得到節點、滾輪不�
 });
 view('一千個節點在背景排版，過程不卡、排完一樣能操作；拿掉元件就停下來', BOX, async (p) => {
   await p.evaluate(() => show(many(1000))); await p.waitForFunction(() => document.querySelector('.gx-top')); const gaps = await p.evaluate(() => new Promise((ok) => { const out = []; let last = performance.now(); const f = () => { const t = performance.now(); out.push(t - last); last = t; if (out.length < 60) requestAnimationFrame(f); else ok(out.sort((a, b) => a - b)); }; requestAnimationFrame(f); })); assert.ok(gaps[30] < 60, `一格中位數 ${gaps[30].toFixed(0)} ms`); await calm(p); const s = await p.evaluate(() => ref.current.stats()); assert.equal(s.mode, 'worker'); assert.equal(s.nodes, 1000);
-  await p.evaluate(() => { ref.current.focus('n0'); }); await wait(p, 300); const a = await still(p, 'n0'); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x + 80, a.y + 40, { steps: 8 }); await wait(p, 100); assert.ok(far(await pos(p, 'n0'), { x: a.x + 80, y: a.y + 40 }) < 2); await p.mouse.up(); await p.evaluate(() => { drop(); }); await wait(p, 200); assert.equal(await p.locator('canvas').count(), 0); assert.equal(await p.evaluate(() => ref.current), null);
+  await p.evaluate(() => { ref.current.focus('n0'); }); await calm(p); const a = await still(p, 'n0'); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x + 80, a.y + 40, { steps: 8 }); await wait(p, 100); assert.ok(far(await pos(p, 'n0'), { x: a.x + 80, y: a.y + 40 }) < 2); await p.mouse.up(); await p.evaluate(() => { drop(); }); await wait(p, 200); assert.equal(await p.locator('canvas').count(), 0); assert.equal(await p.evaluate(() => ref.current), null);
 });
 
 test('圖譜元件', { concurrency: 4 }, async (t) => {

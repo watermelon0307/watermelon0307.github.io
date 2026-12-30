@@ -11,6 +11,27 @@ export default `
 拼接預覽|Preview|プレビュー|미리보기
 在影像工具開啟|Open in Image Tools|画像ツールで開く|이미지 도구로 열기
 拼接成品|Stitched image|連結した画像|이어 붙인 이미지
+分段預覽|Preview splits|分割プレビュー|분할 미리보기
+重設分段|Reset splits|分割をリセット|분할 초기화
+準備分段 {n} / {n}|Finding breaks {n} / {n}|分割を準備中 {n} / {n}|분할 준비 중 {n} / {n}
+上下分割|Rows|上下に分割|위아래
+左右分割|Columns|左右に分割|좌우
+上下分界 {n}|Row break {n}|行の境界 {n}|행 경계 {n}
+左右分界 {n}|Column break {n}|列の境界 {n}|열 경계 {n}
+分界|Break|境界|경계
+位置|Position|位置|위치
+{n} 段|{n} part[s]|{n} 分割|{n}개
+新增分界|Add break|境界を追加|경계 추가
+移除分界|Remove break|境界を削除|경계 삭제
+吸附留白|Snap to gap|余白に合わせる|여백 맞춤
+點 ＋ 在畫面中央分割|Tap + to split at the center|＋で画面の中央を分割|＋를 눌러 화면 중앙에서 분할
+套用分段|Apply splits|分割を適用|분할 적용
+請重新設定分界。|Please reset the breaks.|分割位置を設定し直してください。|경계를 다시 설정하세요.
+圖片太小，請加大寬度或重設分段。|Increase the width or reset the breaks.|幅を広げるか分割をリセットしてください。|너비를 키우거나 분할을 초기화하세요.
+分段過多，請移除部分分界。|Too many parts. Remove some breaks.|分割が多すぎます。境界を減らしてください。|분할이 너무 많아요. 경계를 줄여 주세요.
+單段過大，請保留這條分界或縮小寬度。|This part is too large. Keep the break or reduce the width.|大きすぎます。この境界を残すか幅を小さくしてください。|한 구간이 너무 커요. 경계를 유지하거나 너비를 줄이세요.
+沒有可再分割的範圍。|Cannot split any further.|これ以上分割できません。|더 이상 분할할 수 없어요.
+影像工具最多放 24 張，單邊最多 2,400 像素。請調整分段。|Image tools accepts up to 24 parts, each side up to 2,400 px. Adjust the breaks.|画像ツールは最大24枚、各辺2,400pxまでです。分割を調整してください。|이미지 도구는 각 변이 2,400픽셀 이하인 이미지 24장까지 지원합니다. 분할을 조정하세요.
 優先沿留白分段|Prefer breaks in blank areas|余白で優先的に分割|여백에서 우선 분할
 拼接成品 {n}|Stitched image {n}|連結した画像 {n}|이어 붙인 이미지 {n}
 {n} 張 · {n} px|{n} pages · {n} px|{n} 枚 · {n} px|{n}장 · {n}px

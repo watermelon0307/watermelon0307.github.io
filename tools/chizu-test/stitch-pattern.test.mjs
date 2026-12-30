@@ -57,6 +57,12 @@ test('分頁傾向在文字下方的空白，支援深淺背景與指定的窄�
     }
     const y=quietLine(image,45,6,83);
     assert.ok(y>54&&y<60);
+    const horizontal=pixels(image.height,image.width,bg);
+    for(let j=0;j<image.height;j++)for(let i=0;i<image.width;i++){
+      const from=(j*image.width+i)*4,to=(i*horizontal.width+j)*4;
+      horizontal.data.set(image.data.subarray(from,from+4),to);
+    }
+    assert.equal(quietLine(horizontal,45,6,83,'x'),y);
     assert.equal(quietLine(image,11,5,15),11);
     const forced=quietLine(image,43,41,45);
     assert.ok(forced>=41&&forced<=45);

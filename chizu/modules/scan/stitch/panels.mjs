@@ -3,7 +3,7 @@ import {Btn,IconBtn,Input,Field,Check,confirm,download} from '../../../core/ui.m
 import {usePreviewImage} from '../../../core/blobs.mjs';
 import {locale} from '../../../core/lang.mjs';
 import {blank,FRAMES,dimensions} from './layout.mjs';
-import {versions,save,read,remove} from './library.mjs';
+import {versions,save,read,remove,cutsFor,rememberCuts} from './library.mjs';
 import {defaults,plan,readerPlan,render} from './output.mjs';
 import {Preview} from './viewport.mjs';
 import {prepare} from './reader.mjs';
@@ -86,21 +86,37 @@ async function copyPng(ready,cached){
   }
 }
 export function Save({room,doc,art,live,close,inspect}){
-  const [config,set]=useState(defaults),[error,warn]=useState(''),[state,status]=useState(''),[msg,show]=useState('');
+  const [webp]=useState(supportsWebp);
+  const [config,set]=useState(()=>{
+    const saved=cutsFor(doc);
+    if(saved){
+      try{
+        const value=saved.format==='webp'&&!webp?{...saved,format:'png'}:saved;
+        if(qualities.includes(value.quality)){plan(art,value);return value;}
+      }catch{} // 草稿即使含有已不支援的輸出設定，仍可取回原件重新編輯。
+    }
+    return defaults();
+  }),[error,warn]=useState(''),[state,status]=useState(''),[msg,show]=useState('');
   const [file,hold]=useState(null),[name,label]=useState(room.data.peek().name||'');
-  const mounted=useRef(true),operation=useRef(0),[webp]=useState(supportsWebp);
-  useLayoutEffect(()=>()=>{mounted.current=false;operation.current++;},[]);
+  const partition=useRef(null);
+  const mounted=useRef(true),operation=useRef(0);
+  useLayoutEffect(()=>()=>{mounted.current=false;operation.current++;partition.current?.close();},[]);
   let out,issue,pages,pageIssue;
   try{out=plan(art,config);}catch(e){issue=e.message;}
+  useLayoutEffect(()=>{if(out||!config.grid)rememberCuts(doc,config);},[doc,config]);
   if(out)try{pages=readerPlan(art,config);}catch(e){pageIssue=e.message;}
   const ready=!!out&&out.parts.length===1&&out.format!=='pdf',busy=!!state;
-  const change=patch=>{if(!busy){set({...config,...patch});hold(null);warn('');show('');}};
+  function change(patch){
+    if(busy)return;
+    const next={...config,...patch};
+    set(next);hold(null);warn('');show('');
+  }
   const allowed=formats.filter(f=>f!=='webp'||webp);
   const input=(key,title,value)=>html`<${Field} label=${title}>
     <${Input} type="number" inputmode="numeric" min="1" step="1" disabled=${busy} aria-label=${title}
       placeholder=${value} value=${config[key]} onInput=${v=>change({[key]:v})}/>
   </${Field}>`;
-  const cancel=()=>{operation.current++;status('');};
+  const cancel=()=>{operation.current++;partition.current?.close();status('');};
   async function execute(action){
     if(busy||!live()||!mounted.current||!out&&action!=='draft')return;
     const n=++operation.current;
@@ -108,6 +124,14 @@ export function Save({room,doc,art,live,close,inspect}){
     const progress=s=>{if(ok())status(s);};
     warn('');show('');
     try{
+      if(action==='divide'){
+        progress('準備預覽');
+        const {divide}=await import('./dividers.mjs');
+        if(!ok())return;
+        const grid=await divide(art,out,ok,progress,panel=>{partition.current=panel;});
+        if(grid&&ok())change({grid,flow:false,split:''});
+        return;
+      }
       if(action==='inspect'){
         progress('製作圖片');
         if(!pages)throw Error(pageIssue);
@@ -161,13 +185,16 @@ export function Save({room,doc,art,live,close,inspect}){
       index=${qualities.indexOf(config.quality)} busy=${busy} select=${i=>change({quality:qualities[i],width:''})}/>
     <div class="ls-two">
       ${input('width','圖片寬度',String(out?.width||art.width))}
-      ${input('split','分段高度','自動')}
+      ${config.grid?html`<${Btn} disabled=${busy} onClick=${()=>change({grid:null,flow:true,split:''})}>重設分段</${Btn}>`:
+        input('split','分段高度','自動')}
     </div>
     ${out&&html`<div class="ls-line"><b translate="no">${out.width} × ${out.height} px</b>
       ${out.parts.length>1&&html`<small>${out.parts.length} 段 · ${out.ext.toUpperCase()}</small>`}
       ${file&&html`<small translate="no">${size(file.size)}</small>`}
+      <span class="ls-fill"></span>
+      <${Btn} size="s" disabled=${busy} onClick=${()=>execute('divide')}>分段預覽</${Btn}>
     </div>`}
-    ${config.split===''&&out&&(out.rows>1&&out.cols===1||pages?.rows>1)&&html`<div class="ls-line">
+    ${!config.grid&&config.split===''&&out&&(out.rows>1&&out.cols===1||pages?.rows>1)&&html`<div class="ls-line">
       <${Check} label="優先沿留白分段" disabled=${busy} on=${config.flow!==false} onChange=${flow=>change({flow})}/>
       <span>優先沿留白分段</span>
     </div>`}

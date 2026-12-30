@@ -125,6 +125,6 @@ function makeApi(s, patch) {
     toPNG: (o) => s.toPNG(o), toSVG: (o) => s.toSVG(o),
     screenPos: (id) => { const i = at(id), r = s.root.getBoundingClientRect(); return i < 0 ? null : { x: r.left + s.camera.sx(s.x[i]), y: r.top + s.camera.sy(s.y[i]) }; },
     nodeAt: (x, y) => { const r = s.root.getBoundingClientRect(), i = s.hit({ x: x - r.left, y: y - r.top }); return i < 0 ? null : s.scene.nodes[i].id; },
-    stats: () => ({ nodes: s.scene.nodes.length, edges: s.scene.edges.length, paintMs: s.stats.paint, settled: s.runner.settled, mode: s.runner.mode })
+    stats: () => ({ nodes: s.scene.nodes.length, edges: s.scene.edges.length, paintMs: s.stats.paint, settled: s.settled, mode: s.runner.mode })
   };
 }

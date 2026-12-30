@@ -59,6 +59,24 @@ await withBrowser(async({open})=>{
       if(piece.some((v,i)=>v!==sharp[i+row]))stats.sharp=false;
       row+=piece.length;
     }
+    // 非整數比例下的分欄、分列、銳化及遮罩須同時成立，不只核對輸出檔的尺寸。
+    const obscured=replace(doc,doc.items[0].id,f=>({...f,masks:[{x:55,y:254,w:205,h:70,type:'solid'}]}));
+    const sample=dimensions(obscured);
+    sample.style={...sample.style,sharp:true};
+    const grid={x:[0,140,366],y:[0,288,480,867,1294]},width=249;
+    const saved=await pixels(await draw(sample,{width}));
+    const segmented=await draw(sample,{width,grid});
+    const entries=unzip(new Uint8Array(await segmented.arrayBuffer()));
+    const spec=plan(sample,{...defaults(),width,grid});
+    const combined=canvas(width,spec.height).getContext('2d');
+    let index=0;
+    for(const name of Object.keys(entries).sort()){
+      const part=spec.parts[index++];
+      await decode(new Blob([entries[name]],{type:'image/png'}),im=>combined.drawImage(im,part.left,part.top));
+    }
+    const merged=combined.getImageData(0,0,width,spec.height).data;
+    const joint=combined.getImageData(spec.parts[1].left-1,spec.parts[2].top-1,2,2).data;
+    stats.scaled=[index,merged.every((v,i)=>v===saved[i]),joint.every((v,i)=>v===[27,30,35,255][i%4])];
     const rotated=await Promise.all(files.map(transpose));
     const horizontal=await read(rotated);
     const wide=dimensions(horizontal);
@@ -149,6 +167,7 @@ await withBrowser(async({open})=>{
   assert.deepEqual([next,total,accurate],[first,3000,true]);
   assert.equal(metrics.mismatch,0);
   assert.deepEqual(metrics.segments,[true,6,0]);
+  assert.deepEqual(metrics.scaled,[8,true,true]);
   assert.deepEqual(metrics.wide,['x',1294,366]);
   assert.equal(metrics.transpose,0);
   assert.equal(metrics.seam,true);assert.equal(metrics.sharp,true);

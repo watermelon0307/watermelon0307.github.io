@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {blank,history,move,connection,changeJoin,dimensions,pairKey,replace,reorder,arrange} from '../../chizu/modules/scan/stitch/layout.mjs';
 import {defaults,plan,readerPlan} from '../../chizu/modules/scan/stitch/output.mjs';
 
+import {added,removed,moved,range,gridFor,withGrid,count} from '../../chizu/modules/scan/stitch/partitions.mjs';
 import {addMasks,removeMask} from '../../chizu/modules/scan/stitch/masks.mjs';
 
 function doc(width=350,height=530){
@@ -131,5 +132,68 @@ test('交接用的每頁不超出影像工具限制，預設分段避免只剩�
     assert.equal(result.parts.reduce((n,p)=>n+p.h,0),result.height);
     assert.ok(result.parts.every(p=>p.w<=2400&&p.h<=2400&&p.w===result.width));
     assert.ok(Math.abs(result.width/width*height-result.height)<1);
+  }
+});
+
+test('自訂分段按列再按欄排列，與影像工具使用相同的整數切點',()=>{
+  const art={width:366,height:1294,layers:[{}]};
+  const out=plan(art,{...defaults(),split:'260'});
+  const grid=gridFor(out);
+  assert.deepEqual(grid,{x:[0,366],y:[0,260,520,780,1040,1294]});
+  const change=moved(grid,'y',1,288.1);
+  assert.equal(change.y[1],288);
+  assert.equal(grid.y[1],260);
+  const split=added(change,'x',127);
+  assert.equal(split.index,1);
+  const next=split.grid;
+  const cfg={...defaults(),format:'pdf',grid:next};
+  const pdf=plan(art,cfg),reader=readerPlan(art,cfg),zip=plan(art,{...cfg,format:'png'});
+  assert.deepEqual(reader.parts,pdf.parts);
+  assert.deepEqual(editedParts(zip),editedParts(pdf));
+  function editedParts(v){return v.parts.map(({top,left,w,h})=>[top,left,w,h]);}
+  assert.deepEqual(editedParts(pdf).slice(0,3),[[0,0,127,288],[0,127,239,288],[288,0,127,232]]);
+  assert.equal(zip.ext,'zip');assert.equal(pdf.ext,'pdf');assert.equal(reader.mime,'image/png');
+  assert.equal(zip.parts.length,10);assert.equal(zip.flow,false);
+  assert.deepEqual(gridFor(zip),next);
+  assert.deepEqual(removed(next,'x',1),change);
+  assert.equal(added(grid,'y',520).grid.y[1],130);
+  assert.equal(added(grid,'x',NaN).grid.x[1],183);
+  assert.equal(moved(grid,'y',1,99999).y[1],519);
+  assert.equal(moved(grid,'y',1,-120).y[1],1);
+  assert.equal(moved(grid,'y',0,1),grid);
+  assert.equal(removed(grid,'y',99),grid);
+  assert.equal(range(grid,'x',1),null);
+  const small=plan(art,{...cfg,width:300});
+  assert.deepEqual(gridFor(small),{x:[0,104,300],y:[0,236,426,639,852,1061]});
+  assert.equal(small.parts.reduce((n,p)=>n+p.w*p.h,0),small.width*small.height);
+  assert.deepEqual(gridFor(plan(art,{...cfg,quality:'hd'})),{x:[0,191,549],y:[0,432,780,1170,1560,1941]});
+  assert.deepEqual(gridFor(plan(art,cfg)),next);
+  assert.throws(()=>plan(art,{...cfg,width:1}),/圖片太小/);
+  assert.deepEqual(gridFor(plan(art,{...cfg,width:2})).x,[0,1,2]);
+  assert.deepEqual(gridFor(plan(art,{...cfg,width:4,grid:{x:[0,1,2,366],y:[0,1294]}})).x,[0,1,2,4]);
+  assert.throws(()=>added({x:[0,1],y:[0,1]},'x',1),/沒有/);
+  for(const x of [[1,366],[0,366,366],[0,366.5],[0,-2,366],[0,NaN,366],[0,,366],[0,366,200,366]]){
+    assert.throws(()=>withGrid(out,{x,y:grid.y}),/分界/);
+  }
+});
+test('分段始終符合畫布、片數和辨識上限，任何移動都保持完整覆蓋',()=>{
+  const art={width:6400,height:5001,layers:[{}]},base=plan(art,defaults());
+  const grid=gridFor(base);
+  const min=range(grid,'y',1);
+  if(min)assert.ok(min.max<=Math.floor(12000000/grid.x[1]));
+  assert.throws(()=>removed({x:[0,6400],y:[0,1500,3000]},'y',1),/單段過大/);
+  assert.throws(()=>added({x:Array.from({length:321},(_,i)=>i),y:[0,6]},'y',3),/分段過多/);
+  assert.throws(()=>readerPlan(art,{...defaults(),grid}),/24/);
+  let current=grid,rng=911;
+  const n=max=>{rng=(rng*16807)%2147483647;return rng%max;};
+  for(let i=0;i<500;i++){
+    const a=n(2)?'x':'y';
+    const size=current[a].at(-1),index=1+n(Math.max(1,current[a].length-2));
+    const next=i%16===0&&count(current)<140?added(current,a,n(size)).grid:moved(current,a,index,n(size));
+    const out=withGrid(base,next);
+    assert.deepEqual(gridFor(out),next);
+    assert.equal(out.parts.reduce((sum,p)=>sum+p.w*p.h,0),art.width*art.height);
+    assert.ok(out.parts.every(p=>p.w>=1&&p.h>=1&&p.w*p.h<=12000000));
+    current=next;
   }
 });

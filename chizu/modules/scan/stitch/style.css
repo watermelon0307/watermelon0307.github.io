@@ -217,3 +217,22 @@
 @media(hover:hover) {
   .ls-option:enabled:hover,.ls-tray button:enabled:hover,.ls-choices button:enabled:hover {color:var(--ls-gold);background:var(--ls-focus)}
 }
+
+/* 分段預覽和主編輯區共用分塊畫布與縮放控制。 */
+.ls-divide {gap:10px}
+.ls-divide .ls-stage {height:clamp(152px,calc(72dvh - 190px),540px);flex:none;border-radius:15px}
+.ls-divide .ls-divide-nav {padding:0;gap:2px}
+.ls-divide .ls-step {max-width:140px;flex:1 1 112px}
+.ls-divide .ls-option {padding-inline:9px}
+.ls-divide .ls-guide {display:block;position:absolute;pointer-events:none;opacity:.82;border:0 dashed var(--ls-line)}
+.ls-divide .ls-guide.v {left:0;right:0;border-top-width:2px}
+.ls-divide .ls-guide.h {top:0;bottom:0;border-left-width:2px}
+.ls-divide .ls-joint:not(.on) {opacity:.77}
+.ls-divide .ls-joint.on {z-index:4}
+.ls-divide .ls-joint.h span {min-width:28px}
+.ls-divide .ls-joint span {font-size:12px}
+@media (max-width:375px){
+  .ls-divide .ls-line {gap:4px}
+  .ls-divide .ls-option {font-size:.8125rem}
+  .ls-divide .ls-arrows {margin-left:-7px}
+}

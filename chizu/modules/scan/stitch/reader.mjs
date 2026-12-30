@@ -4,18 +4,13 @@ import {Btn,sheet} from '../../../core/ui.mjs';
 import {finished,blank} from '../draft.mjs';
 import {fits} from '../model.mjs';
 import {guard} from './analyse.mjs';
-import {raster} from './output.mjs';
-import {slices} from './breaks.mjs';
+import {rasterPages} from './output.mjs';
 
 // 只帶已合成的像素及尺寸。不要帶入來源物件、原圖名稱、草稿或舊的文字資料。
 export async function pagesFor(art,out,live,progress){
   const pages=[];
-  for await(const part of slices(art,out,live)){
+  for await(const {blob,width,height} of rasterPages(art,out,live,progress)){
     const i=pages.length;
-    guard(live);
-    progress('製作圖片 '+(i+1)+' / '+out.parts.length);
-    const {blob,width,height}=await raster(art,out,part,live);
-    guard(live);
     pages.push({id:newId('scan'),name:'拼接成品 '+(i+1),blob,width,height,checked:true,time:null,text:'',hidden:false});
     fits(pages);
   }

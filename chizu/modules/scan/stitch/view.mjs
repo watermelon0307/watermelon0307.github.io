@@ -151,7 +151,8 @@ function Desk({room,pane,token}){
     // 同一影像頁回到已編輯的拼接時，保留既有裁切並只加入新來源。
     if(files)receive(files.filter(f=>!f.blob||!items.some(it=>it.blob===f.blob)));
   },[token]);
-  useEffect(()=>{
+  // 首次顯示就可能收到 body 的貼上事件，不能等第一幀繪製完才接收。
+  useLayoutEffect(()=>{
     if(pane.id!=='main')return;
     const here=e=>e.target===document.body||e.target===document.documentElement||e.target===document;
     const pasteHere=e=>{if(here(e))paste(e);};
