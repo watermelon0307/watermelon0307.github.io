@@ -2,10 +2,10 @@ import {html,useState,useRef,useMemo,useLayoutEffect,useEffect} from '../../core
 import {lang} from '../../core/lang.mjs';
 import {Page,Btn,Icon,IconBtn,confirm,pickFiles,sheet,hasLayer,inField,loadCSS} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
-import {usePane} from '../../core/router.mjs';
+import {usePane,useBare,split} from '../../core/router.mjs';
 import {draftKey} from '../../core/workspace.mjs';
 import {isOn} from '../../core/registry.mjs';
-import {sessionFor,leave,blank} from './draft.mjs';
+import {sessionFor,leave,blank,finished} from './draft.mjs';
 import {LIMIT,selected} from './model.mjs';
 import {photo} from './image.mjs';
 import {screenshot} from '../chat/media.mjs';
@@ -16,7 +16,7 @@ import {Film} from './film.mjs';
 import {Words,Export} from './controls.mjs';
 
 export default function Scan({query={}}){
-  return query.tool==='stitch'?html`<${LongStitch} token=${query.from}/>`:html`<${ScanPage}/>`;
+  return query.tool==='stitch'?html`<${LongStitch} token=${query.from}/>`:html`<${ScanPage} output=${query.tool==='pages'}/>`;
 }
 
 function LongStitch({token}){
@@ -32,11 +32,13 @@ function LongStitch({token}){
     <small role="status">${issue||'載入中…'}</small>
   </${Page}>`;
 }
-function ScanPage(){
+function ScanPage({output}){
   const pane=usePane(),id=draftKey(pane),owner=me.value.id;
-  const room=useMemo(()=>sessionFor(id,owner),[id,owner]);
-  return html`<${Page} title="影像工具" class="im-page">
-    <${Studio} room=${room} key=${JSON.stringify([id,owner])} pane=${pane}/>
+  useBare(output&&pane.id==='main'&&!split.value);
+  const room=useMemo(()=>(output?finished.sessionFor:sessionFor)(id,owner),[id,owner,output]);
+  return html`<${Page} title=${output?'拼接成品':'影像工具'} class="im-page"
+    back=${output?()=>pane.go('#/scan?tool=stitch'):undefined}>
+    <${Studio} room=${room} key=${JSON.stringify([id,owner,output])} output=${output} pane=${pane}/>
   </${Page}>`;
 }
 
@@ -55,7 +57,7 @@ export async function review({initial,goal,active,limit=6}){
   try{return await modal.done;}finally{leave(room,true);}
 }
 
-function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
+function Studio({room,pane,output,initial,goal,limit,active=()=>true,done}){
   const player=useRef(null),mounted=useRef(true),first=useRef(true),root=useRef(null);
   const [task,wait]=useState(''),[result,info]=useState(''),[error,warn]=useState('');
   const {pages,current,removed,clip}=room.data.value;
@@ -65,7 +67,7 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
   const usable=()=>mounted.current&&room.live()&&isOn('scan')&&active();
   useLayoutEffect(()=>{
     mounted.current=true;
-    return ()=>{mounted.current=false;leave(room,!!goal);};
+    return ()=>{mounted.current=false;(output?finished.leave:leave)(room,!!goal);};
   },[room]);
 
   function cancel(){
@@ -124,16 +126,16 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
   function drop(e){
     e.preventDefault();e.stopPropagation();
     const files=[...(e.dataTransfer?.files||[])];
-    if(!busy&&files.length)ingest(files);
+    if(!output&&!busy&&files.length)ingest(files);
   }
   function paste(e){
-    if(e.defaultPrevented||inField(e.target)||!usable()||!goal&&hasLayer())return;
+    if(output||e.defaultPrevented||inField(e.target)||!usable()||!goal&&hasLayer())return;
     const files=[...(e.clipboardData?.files||[])];
     if(!files.length||busy)return;
     e.preventDefault();e.stopPropagation();ingest(files);
   }
   useLayoutEffect(()=>{
-    if(pane?.id!=='main'||goal)return;
+    if(output||pane?.id!=='main'||goal)return;
     // 直接開啟後，瀏覽器可能仍將貼上送給 body。只交給主畫面，避免並排或對話窗重複接收。
     const pasteHere=e=>{
       if(e.target===document.body||e.target===document.documentElement||e.target===document)paste(e);
@@ -153,13 +155,17 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
     onDragOver=${e=>e.preventDefault()} onDrop=${drop} tabindex="0" role="region" aria-label="影像編輯區">
     <div class="im-grid">
       <div class="im-column">
-        <${Intake} empty=${empty} share=${share} full=${full} busy=${busy} open=${open}/>
-        ${!goal&&html`<button class="im-stitch" type="button" disabled=${busy||!empty&&!n&&!clip} onClick=${stitch}>
+        ${output&&empty&&html`<section class="im-card">
+          <b>目前沒有拼接成品</b>
+          <${Btn} onClick=${()=>pane.go('#/scan?tool=stitch')}>回長圖拼接</${Btn}>
+        </section>`}
+        ${!output&&html`<${Intake} empty=${empty} share=${share} full=${full} busy=${busy} open=${open}/>`}
+        ${!output&&!goal&&html`<button class="im-stitch" type="button" disabled=${busy||!empty&&!n&&!clip} onClick=${stitch}>
           <i><${Icon} n="rows-2" size=${22}/></i>
           <span><b>長圖拼接</b>${(n||clip||lang!=='en')&&html`<small class=${n||clip?'':'im-english'}>${n?'已選 '+n+' 張':clip?'滾動錄影轉長圖':'Long Stitch'}</small>`}</span>
           <${Icon} n="caret-right" size=${18}/>
         </button>`}
-        ${full&&html`<small>已加入 24 張，請先匯出一部分。</small>`}
+        ${!output&&full&&html`<small>已加入 24 張，請先匯出一部分。</small>`}
         ${removed&&html`<div class="im-title im-undo">
           <small>已移除一張畫面。</small>
           <${Btn} icon="arrow-counter-clockwise" size="s" disabled=${busy||full} onClick=${()=>act('undo')}>復原移除</${Btn}>

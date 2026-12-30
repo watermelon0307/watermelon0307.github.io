@@ -2,7 +2,7 @@ import {html,useState,useRef,useLayoutEffect} from '../../../core/lib.mjs';
 import {IconBtn} from '../../../core/ui.mjs';
 
 // 容器的左上角是捲動原點。雙指縮放、觸控板捏合和縮放鈕共用同一個圖片座標錨點。
-export function useMagnifier(width,height,{fitOnly=false,free=false,canPan=false,resetKey}={}){
+export function useMagnifier(width,height,{fitOnly=false,free=false,canPan=false,resetKey,focus}={}){
   const host=useRef(),target=useRef(),geometry=useRef(),interaction=useRef();
   const [zoom,setZoom]=useState(0),[size,resize]=useState({w:0,h:0}),[hand,toggle]=useState(false);
   const pan=hand&&canPan;
@@ -67,6 +67,18 @@ export function useMagnifier(width,height,{fitOnly=false,free=false,canPan=false
     target.current=null;
     host.current.scrollTo({left:left+r.x*scale-r.cx,top:top+r.y*scale-r.cy,behavior:'instant'});
   },[scale,w,h,left,top]);
+  // 核對候選或調整舊遮罩時，先移到該區域；之後任由使用者平移、縮放。
+  const centerRegion=(r,cap=3)=>{
+    const factor=Math.min(cap,Math.max(1,w-28)*.68/r.w,Math.max(1,h-48)*.62/r.h);
+    to(Math.max(fit,factor),{x:r.x+r.w/2,y:r.y+r.h/2});
+  };
+  const initial=useRef(focus);
+  useLayoutEffect(()=>{
+    const r=initial.current;
+    if(!w||!h||!r)return;
+    initial.current=null;
+    centerRegion(r);
+  },[w,h]);
   const grab=useRef();
   const onPointerDown=e=>{
     if(!pan||e.button!==0||e.pointerType==='touch')return;
@@ -90,5 +102,5 @@ export function useMagnifier(width,height,{fitOnly=false,free=false,canPan=false
     }}>${label}</button>
     <${IconBtn} n="plus" label="放大" size="s" disabled=${scale>=limit} onClick=${()=>to(scale*1.4)}/>
   </div>`;
-  return {host,scale,w,h,left,top,pan,events,space,plane,interaction,controls};
+  return {host,scale,w,h,left,top,pan,events,space,plane,interaction,controls,centerRegion};
 }

@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {blank,history,move,connection,changeJoin,dimensions,pairKey,replace,reorder,arrange} from '../../chizu/modules/scan/stitch/layout.mjs';
-import {defaults,plan} from '../../chizu/modules/scan/stitch/output.mjs';
+import {defaults,plan,readerPlan} from '../../chizu/modules/scan/stitch/output.mjs';
 
 import {addMasks,removeMask} from '../../chizu/modules/scan/stitch/masks.mjs';
 
@@ -116,4 +116,20 @@ test('橫向遮罩換算裁切原點，且只覆蓋兩張共同可見的範圍',
   d.guesses[pairKey(a,b,'x')]={matched:true,offset:195,top:15,bottom:2};
   const r=addMasks(d,[{index:0,x:223,y:65,w:41,h:36}],'solid').items[1].masks[0];
   assert.deepEqual([r.x,r.y,r.w,r.h],[15,52,34,36]);
+});
+
+test('交接用的每頁不超出影像工具限制，預設分段避免只剩一行並保留自訂高度',()=>{
+  const art={width:560,height:2401,layers:[{}]};
+  const page=readerPlan(art,defaults());
+  assert.deepEqual(page.parts.map(p=>p.h),[1201,1200]);
+  assert.equal(page.width,560);
+  assert.deepEqual(readerPlan(art,{...defaults(),format:'pdf',split:'600'}).parts.map(p=>p.h),[600,600,600,600,1]);
+  assert.throws(()=>readerPlan(art,{...defaults(),split:'99'}),/24/);
+  for(const [width,height] of [[201,131120],[7200,2778],[2400,2400],[1294,366]]){
+    const result=readerPlan({width,height,layers:[{}]},defaults());
+    assert.ok(result.parts.length<=24);
+    assert.equal(result.parts.reduce((n,p)=>n+p.h,0),result.height);
+    assert.ok(result.parts.every(p=>p.w<=2400&&p.h<=2400&&p.w===result.width));
+    assert.ok(Math.abs(result.width/width*height-result.height)<1);
+  }
 });

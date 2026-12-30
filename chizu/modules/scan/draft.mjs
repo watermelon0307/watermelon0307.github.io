@@ -6,7 +6,7 @@ export function blank(){
     task:'ocr',question:'',answer:'',review:{},dirty:false};
 }
 
-export const {sessionFor,leave}=workspace('scan',blank,(prev,patch)=>{
+function revise(prev,patch){
   if(patch.pages)fits(patch.pages);
   const next={...prev,...patch};
   // 編輯、取消勾選或清除敏感畫面之後，不再帶出先前清單中的內容。
@@ -18,4 +18,8 @@ export const {sessionFor,leave}=workspace('scan',blank,(prev,patch)=>{
     };
   }
   return next;
-});
+}
+
+export const {sessionFor,leave}=workspace('scan',blank,revise);
+// 成品與原圖分開暫存。即使在成品頁按下「全選」，也不會勾到未裁切或未遮蔽的圖片。
+export const finished=workspace('scan',blank,revise);

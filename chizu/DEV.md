@@ -83,12 +83,14 @@
 ### 長圖拼接
 
 - `#/scan?tool=stitch` 從 `modules/scan/view.mjs` 按需載入。`core/handoff.mjs` 的一次性代碼綁定身分和開啟中的模組，影像工具只交接勾選的可見影像。不要把檔案內容、來源名稱或 OCR 文字放進網址。`useBare` 只在主頁單獨編輯時隱藏底欄。
-- `modules/scan/stitch/input.mjs` 最多 80 張、合計 192 MB，單張 32 MB、4,800 萬像素、單邊 100,000 px。滾動錄影逐次取樣，用同一個比對器檢查前進與反向捲動。單幀最多 1,600 萬像素。手機可能先碰到自己的解碼上限。
+- `modules/scan/stitch/input.mjs` 最多 80 張、合計 192 MB，單張 32 MB、4,800 萬像素、單邊 100,000 px。滾動錄影從同一張已解碼畫格取樣和存圖，`travel.mjs` 逐對估計方向、位移及是否靜止，略過回捲前再次核對新接縫。單幀最多 1,600 萬像素。手機可能先碰到自己的解碼上限。
+- `sort.mjs` 優先保留已能連接的次序。`sequence.mjs` 從相同內容挑出可能相鄰的畫面，整組排序明確、重新比對通過才調整順序，排序可獨立復原。
 - `analyse.mjs` 以原列取樣，在 worker 比對，無法啟用才在主執行緒逐組處理。單邊超過 16,384 px 時不自動比對該軸。`layout.mjs` 的圖片位置、裁切、接縫與遮罩皆用原圖像素。預覽與輸出共用 `paint.mjs`，實色遮罩最後合成。處理圖片時只保留區域和標籤，偵測候選預設不勾選。
 - 切片內容每片最多 1,200 萬像素和 14,000 px 邊長，銳化另用相鄰列。輸出最多 320 片、4.8 億像素、8 倍放大，累計編碼圖片上限 256 MB。下載不包含原始文件、檔名或編輯狀態。
-- `stitch/masks.mjs` 只在套用時按已比對的位移投影到相鄰來源，固定列與正文分開。各區域的關聯識別碼讓移除和復原保持一致。輸出與縮圖使用相同遮罩，不能用未處理的縮圖代替。
+- `stitch/breaks.mjs` 在自動縱向分段時檢查分頁點附近的橫列，尺寸以實際切點為準。`reader.mjs` 用獨立的 `finished` 暫存交接已合成的 PNG，取代舊成品前需要確認。不要附上原件、檔名、辨識文字或可復原的圖層。
+- `stitch/masks.mjs` 按已比對的位移投影到相鄰來源，固定列與正文分開。重排後可以延伸已知遮罩，不能自動縮小舊範圍。關聯識別碼讓更新、移除和復原保持一致。`find.mjs` 在未遮蔽且裁切後可見的範圍比對 8 至 512 像素的同尺寸圖案。輸出與縮圖使用相同遮罩，不能用未處理的縮圖代替。
 - 編輯歷史只在這次工作區。使用者同意另存的版本由 `library.mjs` 以 `stitch:v1` 分帳號存到本機，圖檔二進位資料、索引及設定在同一筆交易寫入或移除。草稿可還原來源，相簿只保留合成圖。兩者不進入筆記、記憶、AI 或同步資料。
-- `node --test tools/chizu-test/stitch-*.test.mjs` 檢查比對、位置與遮罩。`stitch-output.e2e.mjs` 做逐像素驗證，另跑 `stitch-ui`、`stitch-library`、`stitch-transfer`、`stitch-detection` 四支瀏覽器測試。指定 `CHIZU_TESS_FILES` 可加跑實際繁中、英文 WASM 定位。
+- `node --test tools/chizu-test/stitch-*.test.mjs` 檢查比對、位置與遮罩。`stitch-output.e2e.mjs` 做逐像素驗證，另跑 `stitch-ui`、`stitch-order`、`stitch-library`、`stitch-transfer`、`stitch-detection`、`stitch-copies`、`stitch-reader` 的瀏覽器測試。指定 `CHIZU_TESS_FILES` 可加跑實際繁中、英文 WASM 定位。
 
 ### 對話查筆記與確認變更
 

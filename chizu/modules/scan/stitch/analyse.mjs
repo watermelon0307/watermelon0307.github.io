@@ -1,4 +1,5 @@
 import {decode} from '../image.mjs';
+import {extendMasks} from './masks.mjs';
 import {BANDS,strip,match} from './match.mjs';
 import {box,pairKey,imageKey} from './layout.mjs';
 
@@ -26,7 +27,7 @@ export function sample(image,source,axis='y'){
     return strip(data.subarray(0,width*side),side);
   }finally{canvas.width=canvas.height=0;}
 }
-async function bits(item,live){
+export async function bits(item,live){
   const key=imageKey(item);
   const prev=strips.get(item.blob);
   if(prev?.key===key)return prev;
@@ -72,7 +73,7 @@ export async function withMatcher(live,signal,run){
 }
 // 取樣可能剛好略過角落的新訊息。靜態圖只有在原始位元組和裁切範圍都相同才整張略過。
 // 同時可辨識沒有線條可供比對的純色連拍，並限制一次比對的記憶體用量。
-async function identical(a,b,live){
+export async function identical(a,b,live){
   const x=box(a),y=box(b);
   if(x.x!==y.x||x.y!==y.y||x.w!==y.w||x.h!==y.h||a.blob.size!==b.blob.size)return false;
   if(a.blob===b.blob)return true;
@@ -113,6 +114,6 @@ export async function analyse(doc,live,signal,progress=()=>{}){
         if(hit.matched&&!hit.duplicate)scores[axis]+=hit.score;
       }
     }
-    return {...doc,guesses,axis:!chat&&scores.x>scores.y?'x':'y'};
+    return extendMasks({...doc,guesses,axis:!chat&&scores.x>scores.y?'x':'y'});
   });
 }

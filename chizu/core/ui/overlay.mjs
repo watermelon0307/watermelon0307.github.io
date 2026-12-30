@@ -15,6 +15,8 @@ import { Icon, IconBtn, Btn, Guard, Tile } from './base.mjs';
 
 const stack = signal([]), toasts = signal([]);
 let ignore = 0;
+// 退場的面板仍會留在堆疊 240 毫秒。連續返回時，每一步都要落在仍開著的面板上。
+const topLayer = () => stack.peek().findLast(l => !l.closing);
 // 手機的返回手勢要先關浮層：打開時多一格歷史，關閉時退掉
 if (typeof addEventListener === 'function') addEventListener('popstate', () => {
   if (ignore) {
@@ -25,7 +27,7 @@ if (typeof addEventListener === 'function') addEventListener('popstate', () => {
     else stack.peek().forEach(l => l.wait && !l.closing && mark(l));
     return;
   }
-  const top = stack.peek().at(-1);
+  const top = topLayer();
   if (top?.hist) { top.hist = false; closeLayer(top.id, undefined, true); }
 });
 // 上一層還在退的時候先等它退完再加，不然會多退一步、離開整個頁面
@@ -51,7 +53,7 @@ function closeLayer(id, value, fromPop) {
   }, 240);
 }
 export function closeTop() {
-  const top = stack.peek().filter(l => !l.closing).at(-1);
+  const top = topLayer();
   if (!top) return false;
   closeLayer(top.id);
   return true;
@@ -176,7 +178,7 @@ export function Overlays() {
   const list = stack.value;
   useEffect(() => {
     const h = (e) => {
-      const top = stack.peek().filter((l) => !l.closing).at(-1); if (!top) return;
+      const top = topLayer(); if (!top) return;
       if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); if (!top.sticky) top.close(); return; }
       if (e.key !== 'Tab') return;                                                  // 焦點留在最上層的浮層裡
       const box = [...document.querySelectorAll('.cz-sheet-w:not(.is-out) > .cz-sheet,.cz-pop:not(.is-out)')].at(-1); if (!box) return;

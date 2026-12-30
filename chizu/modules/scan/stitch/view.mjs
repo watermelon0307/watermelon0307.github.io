@@ -1,6 +1,6 @@
 import {html,useRef,useState,useLayoutEffect,useEffect,useMemo} from '../../../core/lib.mjs';
 import {active as translated} from '../../../core/lang.mjs';
-import {Page,Icon,Btn,IconBtn,sheet,pickFiles,hasLayer,inField} from '../../../core/ui.mjs';
+import {Page,Icon,Btn,IconBtn,sheet,pickFiles,hasLayer,inField,toast} from '../../../core/ui.mjs';
 import {usePane,useBare,split} from '../../../core/router.mjs';
 import {me} from '../../../core/account.mjs';
 import {isOn} from '../../../core/registry.mjs';
@@ -105,13 +105,33 @@ function Desk({room,pane,token}){
     const next=move(room.data.peek(),forward?'redo':'undo');
     room.update(next);warn('');center(null);show('');
   }
+  async function sort(next,ok,signal,progress){
+    const {byContent}=await import('./sort.mjs');
+    return byContent(next,ok,signal,progress);
+  }
+  function smartOrder(){
+    run('比對順序',async(ok,signal,progress)=>{
+      const ordered=await sort(doc,ok,signal,progress);
+      if(!ok()||room.data.peek().doc!==doc)return;
+      if(!ordered)throw Error('順序不明，請拖曳圖片調整。');
+      if(ordered!==doc){commit(ordered,ordered.items[0].id);setPair(0);center(null);}
+      toast(ordered===doc?'順序已符合內容':'已依內容排序');
+    });
+  }
   function receive(files,sorted=false){
     if(!files?.length||busy)return;
     const before=items.length;
     return run('讀取檔案',async(ok,signal,progress)=>{
       const next=await intake(doc,files,ok,signal,progress,sorted);
+      const auto=sorted&&!before&&files.length>1&&next.mode==='smart';
+      const ordered=auto?await sort(next,ok,signal,progress):null;
       if(!ok()||room.data.peek().doc!==doc)return;
       commit(next,next.items[before]?.id);
+      // 首次復原先回到檔名順序，再復原才移除匯入的圖片。
+      if(ordered&&ordered!==next){
+        commit(ordered,ordered.items[0].id);
+        toast('已依內容排序');
+      }
       setPair(0);
       show(next.mode==='free'?'arrange':'');
     });
@@ -163,7 +183,8 @@ function Desk({room,pane,token}){
       style:[Style,'外觀','palette'],library:[Library,'草稿與相簿','history']})[which];
     const panel=modal.current=sheet(({close})=>{
       if(!live()){queueMicrotask(()=>close());return null;}
-      return html`<${Content} doc=${doc} room=${room} art=${art} close=${close} live=${live} choose=${choose}
+      return html`<${Content} doc=${doc} room=${room} art=${art} close=${close} live=${live}
+        inspect=${()=>pane.go('#/scan?tool=pages')} choose=${choose}
         commit=${commit} received=${d=>{show('');center(null);room.update({...history(d,d),picked:null});}}/>`;
     },{title,icon,size:which==='library'?'m':'s',privateArea:'know',class:'ls-sheet'});
     panel.done.finally(()=>{if(modal.current===panel)modal.current=null;});
@@ -189,7 +210,7 @@ function Desk({room,pane,token}){
           <${IconBtn} size="s" n="undo-2" label="復原" disabled=${busy||!past} onClick=${()=>undo(false)}/>
           <${IconBtn} size="s" n="redo-2" label="重做" disabled=${busy||!future} onClick=${()=>undo(true)}/>`}
       </div>`;
-  const controls={header,tool,doc,active,idx,current,pick,apply,commit,art,snap,magnet,run,busy,live,pair:edge,select,panel,stop};
+  const controls={header,tool,doc,active,idx,current,pick,apply,commit,art,snap,magnet,run,busy,live,pair:edge,select,panel,stop,smartOrder};
   const actions=html`<${IconBtn} n="history" label="草稿與相簿" disabled=${busy} onClick=${()=>open('library')}/>
     <${Btn} kind="primary" size="s" disabled=${busy||!items.length||editing} onClick=${()=>open('save')}>儲存</${Btn}>`;
   return html`<${Page} title="長圖拼接" class="ls-page" wide flush back=${()=>pane.go('#/scan')} end=${false} actions=${actions}>

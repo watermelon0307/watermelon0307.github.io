@@ -1,3 +1,5 @@
+import {LIMIT,MAX_SIDE} from '../model.mjs';
+import {slices} from './breaks.mjs';
 import {pagesPDF} from '../output.mjs';
 import {guard} from './analyse.mjs';
 import {paint,release,surface} from './paint.mjs';
@@ -30,14 +32,27 @@ export function plan(art,config){
   for(let top=0;top<height;top+=th)for(let left=0;left<width;left+=tw)
     parts.push({left,top,w:Math.min(tw,width-left),h:Math.min(th,height-top)});
   const ext=parts.length>1&&format!=='pdf'?'zip':format;
-  return {width,height,scale,parts,rows,cols,format,ext,mime:names[format],quality};
+  return {width,height,scale,parts,rows,cols,format,ext,mime:names[format],quality,
+    capacity:th,flow:split===''&&config.flow!==false};
 }
+// 給文字辨識的頁面限制和下載不同。優先保留寬度，避免把整張長圖壓成看不清字的細條。
+export function readerPlan(art,config){
+  const base=plan(art,config);
+  const width=Math.min(MAX_SIDE,base.width,Math.floor(MAX_SIDE*LIMIT*art.width/art.height));
+  if(width<1)throw Error('長圖過長，請分批拼接。');
+  const height=Math.max(1,Math.round(art.height*(width/art.width)));
+  const split=config.split===''?Math.ceil(height/Math.ceil(height/MAX_SIDE)):Math.min(MAX_SIDE,+config.split);
+  const out=plan(art,{...config,format:'png',width,split});
+  if(out.parts.length>LIMIT)throw Error('成品超過 24 張，請加大分段高度或縮小寬度。');
+  return {...out,capacity:MAX_SIDE,flow:config.split===''&&config.flow!==false};
+}
+
 async function encode(canvas,type,quality){
   const blob=await new Promise(ok=>canvas.toBlob(ok,type,quality));
   if(!blob||!blob.size||blob.type!==type)throw Error('此裝置無法儲存該格式或尺寸，請改用 PNG 或縮小圖片。');
   return blob;
 }
-async function raster(art,out,part,live){
+export async function raster(art,out,part,live){
   const {w,h,left,top}=part,sharp=art.style.sharp||out.quality==='hd';
   const margin=sharp?2:0;
   let g,clean;
@@ -83,8 +98,8 @@ export async function render(art,out,live=()=>true,progress=()=>{}){
   guard(live);
   const pdf=out.format==='pdf',pack=out.ext==='zip'?await archive():null;
   const list=[];
-  let bytes=0;
-  for(const [n,part] of out.parts.entries()){
+  let bytes=0,n=0;
+  for await(const part of slices(art,out,live)){
     guard(live);
     progress('製作圖片 '+(n+1)+' / '+out.parts.length);
     const item=await raster(art,out,part,live);
@@ -93,6 +108,7 @@ export async function render(art,out,live=()=>true,progress=()=>{}){
     if(bytes>256000000)throw Error('輸出超過 256 MB，請改用壓縮或分批儲存。');
     if(pack)await pack.push('long-stitch-'+String(n+1).padStart(3,'0')+'.'+out.format,item.blob);
     else list.push(item);
+    n++;
   }
   guard(live);
   const blob=pdf?await pagesPDF(list,live):pack?pack.blob():list[0].blob;
