@@ -2,6 +2,7 @@ import {html,useLayoutEffect,useMemo,useRef,useState} from '../../core/lib.mjs';
 import {Page,Btn,IconBtn,Input,toast,confirm,pickFiles} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {settings} from '../../core/settings.mjs';
+import {draftKey} from '../../core/workspace.mjs';
 import {usePane} from '../../core/router.mjs';
 import {store} from '../../core/store.mjs';
 import {nowISO} from '../../core/time.mjs';
@@ -20,9 +21,9 @@ const textTypes='.srt,.vtt,.txt,.md,text/plain,text/vtt';
 const replace=(title,text)=>confirm({title,text,ok:'替換',danger:true});
 
 export default function Voice(){
-  const pane=usePane(),owner=me.value.id;
-  const room=useMemo(()=>roomFor(pane.id,owner),[pane.id,owner]);
-  return html`<${Studio} key=${owner} room=${room} pane=${pane}/>`;
+  const pane=usePane(),id=draftKey(pane),owner=me.value.id;
+  const room=useMemo(()=>roomFor(id,owner),[id,owner]);
+  return html`<${Studio} key=${JSON.stringify([id,owner])} room=${room} pane=${pane}/>`;
 }
 function Studio({room,pane}){
   const data=room.data.value,{title,file,rows,marks}=data,{change}=room;
@@ -83,6 +84,13 @@ function Studio({room,pane}){
       room.version++;
       const next=output.lines.some(r=>r.end>r.t)?output.lines.slice().sort((a,b)=>a.t-b.t):[{text:output.text}];
       change({rows:next,outline:null,title:title||safeName(file.name)});
+    });
+  }
+  function arrange(){
+    return run('準備文字',async live=>{
+      const {sendText}=await import('../media/transfer.mjs');
+      if(!live()||room.data.peek().rows!==rows)return;
+      sendText(pane,'voice',canExport(rows)?asCaptions(rows):plain(rows),safeName(title));
     });
   }
   async function translate(){
@@ -167,7 +175,7 @@ function Studio({room,pane}){
           setHearing=${setHearing} report=${report} upload=${()=>upload(false)} readingLang=${lang} setLang=${setLang}/>
         <${Output} room=${room} busy=${busy} summarize=${summarize}
           review=${(isOn('tasks')||isOn('calendar')||isOn('ledger'))&&review} tasks=${isOn('tasks')}
-          save=${isOn('notes')&&save} translate=${isOn('translate')&&translate}/>
+          arrange=${isOn('media')&&arrange} save=${isOn('notes')&&save} translate=${isOn('translate')&&translate}/>
       </div>
     </div>
   </${Page}>`;

@@ -10,7 +10,7 @@ export async function prepareFiles(files, s, active, left = 6) {
     if (f.type.startsWith('image/') || f.type.startsWith('video/')) {
       if (s.temporary) throw new Error('臨時對話不儲存圖片或影片，請改用文字附件。');
       if (!left) throw new Error('每次最多附六張圖片。');
-      const pack = f.type.startsWith('video/') ? await (await import('./media.mjs')).frames(f, left) : { images: [f] };
+      const pack = f.type.startsWith('video/') ? await (await import('./media.mjs')).frames(f, left, active) : { images: [f] };
       if (!active()) return;
       imgs.push(...pack.images.map(blob => ({ id: newId('blob'), blob })));
       left -= pack.images.length;

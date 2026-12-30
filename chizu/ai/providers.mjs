@@ -64,12 +64,18 @@ const host = (u) => new URL(u).hostname;
 
 // ---- OpenAI 相容（官方芝芝也走這種格式）----
 const toOpenAI = (system, messages) => [...(system ? [{ role: 'system', content: system }] : []), ...messages.map((m) => (m.role === 'tool' ? { role: 'tool', tool_call_id: m.callId, content: m.content } : m.role === 'assistant' ? { role: 'assistant', content: m.content || (m.calls?.length ? null : ''), ...(m.calls?.length ? { tool_calls: m.calls.map((c) => ({ id: c.id, type: 'function', function: { name: c.name, arguments: JSON.stringify(c.args || {}) } })) } : null), ...m.raw } : { role: 'user', content: m.images?.length ? [{ type: 'text', text: m.content }, ...m.images.map((u) => ({ type: 'image_url', image_url: { url: u } }))] : m.content }))];
+// 等待金鑰解鎖或登入憑證更新時，使用者可能已取消、切換帳號或收回來源權限。
+function readyToSend(o,owner){
+  if(o.signal?.aborted)throw new DOMException('已取消','AbortError');
+  if(owner!==me.peek().id)throw new AIError('帳號已切換，請重新確認。','auth');
+  if(o.canSend&&!o.canSend())throw new AIError('權限或來源資料已變更，請重新確認。','none');
+}
 async function openai(p, o) {
   const body = { model: p.model, messages: toOpenAI(o.system, o.messages), stream: true, ...(p.effort ? { reasoning_effort: p.effort } : null), ...(o.tools?.length ? { tools: o.tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.desc, parameters: t.params } })) } : null) };
   let res, paid = 0;
   if (p.type === 'warmth') {
     body.max_tokens = Math.min(o.maxTokens || 2048, 4096); body.warmth = { p: 'task', k: 'chizu', id: o.reqId };
-    res = await api('/v1/chat/completions', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    res = await api('/v1/chat/completions', { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },()=>readyToSend(o,o.meter.owner));
     const balance=amount(res.headers.get('x-warmth-coins'));
     if(balance!=null&&o.meter.owner===me.peek().id)coins.value=balance;
     o.meter.hold=amount(res.headers.get('x-warmth-rc'));
@@ -78,6 +84,7 @@ async function openai(p, o) {
   } else {
     if (o.maxTokens || p.maxOut) body.max_tokens = o.maxTokens || p.maxOut; body.stream_options = { include_usage: true };
     const url = p.base.replace(/\/+$/, '') + '/chat/completions', key = p.secret ? await secrets.use(p.secret, host(url)) : '';
+    if(p.secret)readyToSend(o,o.meter.owner);
     res = await fetch(url, { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', ...(key ? { Authorization: 'Bearer ' + key } : null) }, body: JSON.stringify(body) }).catch((e) => netFail(e, p));
   }
   if (!res.ok) await fail(res, p, o.meter);
@@ -105,6 +112,7 @@ function toAnthropic(messages) {
 }
 async function anthropic(p, o) {
   const url = p.base.replace(/\/+$/, '') + '/messages', key = await secrets.use(p.secret, host(url));
+  readyToSend(o,o.meter.owner);
   const own = host(url) === 'api.anthropic.com', body = { model: p.model, max_tokens: o.maxTokens || p.maxOut || 16000, stream: true, ...(p.effort ? { output_config: { effort: p.effort } } : null), system: o.system ? [{ type: 'text', text: o.system, cache_control: { type: 'ephemeral' } }] : undefined, messages: toAnthropic(o.messages), ...(o.tools?.length ? { tools: o.tools.map((t) => ({ name: t.name, description: t.desc, input_schema: t.params, ...(own ? { eager_input_streaming: true } : null) })) } : null) };
   const res = await fetch(url, { method: 'POST', signal: o.signal, headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) }).catch((e) => netFail(e, p));
   if (!res.ok) await fail(res, p);
@@ -148,9 +156,7 @@ export async function chat(o) {
   const local = (id) => isLocal(providers().find((x) => x.id === id) || {}), over = !isLocal(p) && overLimit(local); if (over) throw new AIError(over.text, 'limit');
   const owner=me.peek().id,meter={owner};
   await preflight(p,o,local,owner);
-  if(o.signal?.aborted)throw new DOMException('已取消','AbortError');
-  if(owner!==me.peek().id)throw new AIError('帳號已切換，請重新確認。','auth');
-  if(o.canSend&&!o.canSend())throw new AIError('權限或來源資料已變更，請重新確認。','none');
+  readyToSend(o,owner);
   const t0=performance.now(),entry={provider:p,purpose:o.use,owner,local:isLocal(p),walletTask:o.walletTask};
   try {
     const r = await (p.type === 'anthropic' ? anthropic : openai)(p, { reqId: shortId(12), ...o, meter });

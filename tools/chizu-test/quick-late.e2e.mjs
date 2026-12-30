@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {withBrowser, SIZES, overflow} from './browser.mjs';
 
 await withBrowser(async ({browser, url}) => {
-  const ctx = await browser.newContext({...SIZES.desktop, locale:'zh-TW', serviceWorkers:'block'});
+  const ctx = await browser.newContext({...SIZES.desktop, locale:'zh-TW', timezoneId:'Asia/Taipei', serviceWorkers:'block'});
   const p = await ctx.newPage(), errors = [];
   p.setDefaultTimeout(35000);
   p.on('pageerror', e => errors.push(e.message));
@@ -12,6 +12,8 @@ await withBrowser(async ({browser, url}) => {
   try {
     await p.route('**/modules/tasks/module.mjs', async r => { await tasks; await r.continue(); });
     await p.route('**/modules/inbox/module.mjs', async r => { await inbox; await r.continue(); });
+    // 白天說明天可以直接建立。不能讓測試主機的凌晨時刻碰巧改變這個案例。
+    await p.clock.setFixedTime(new Date('2026-12-29T12:00:00+08:00'));
     await p.goto(url + '/chizu/#/today', {waitUntil:'domcontentloaded'});
     await p.locator('.cz-page').first().waitFor();
     const cap = p.locator('.sh-cap'), box = cap.locator('textarea');
@@ -65,6 +67,22 @@ await withBrowser(async ({browser, url}) => {
     assert.deepEqual(await current(),[1,1,0]);
     const n = await p.evaluate(async () => (await import('/chizu/core/store.mjs')).store.all('inbox')[0]);
     assert.equal(n.files?.length || n.fileIds?.length,1);
+    // 凌晨說「明天」必須先選天亮後或隔天，等確認後才能新增一次。
+    await p.clock.setFixedTime(new Date('2026-12-30T01:00:00+08:00'));
+    await p.keyboard.press('Alt+t');
+    await box.fill('明天下午三點領包裹');
+    await cap.getByText(/現在還沒天亮/).waitFor();
+    await box.press('Enter');
+    assert.deepEqual(await current(),[1,1,0]);
+    assert.ok(await cap.locator('footer button').last().isDisabled());
+    await cap.locator('.sh-plan-q').getByRole('button',{name:/12\/31/}).click();
+    await box.press('Enter');
+    await cap.waitFor({state:'detached'});
+    assert.deepEqual(await current(),[2,1,0]);
+    assert.deepEqual(await p.evaluate(async () => {
+      const t=(await import('/chizu/core/store.mjs')).store.all('task').find(x=>x.title==='領包裹');
+      return [t?.due,t?.dueTime];
+    }),['2026-12-31','15:00']);
     assert.deepEqual(errors,[]);
     console.log('✓ 快速建立等到指定工具可用，提早輸入的待辦、文字和附件都留在原處');
   } finally {

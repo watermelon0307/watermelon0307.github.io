@@ -21,6 +21,21 @@ test('只有裝置讀字的明確總額可把 NTS 暫填為新臺幣，不猜數
     assert.equal(local(s).editable,undefined);
   }
 });
+test('裝置將新臺幣符號讀成 S$ 時保留原始金額和提示，不能推測缺漏的數字或混用幣別',()=>{
+  const local=text=>receiptFromText(text,{today:'2026-12-27',base:'CNY',localOCR:true});
+  const source='星河 文 具 店\n2026-12-26 14:20\n筆記 本 120\n明信 片 30\n總 計 NTS$150';
+  const {row,inferredTWD}=local(source);
+  assert.deepEqual([row.shop,row.amount,row.currency,row.date,row.time,inferredTWD],
+    ['星河文具店',150,'TWD','2026-12-26','14:20',true]);
+  assert.deepEqual(row.items.map(i=>i.amount),[120,30]);
+  assert.equal(local('總計 NTS$ 1,200').row.amount,1200);
+  assert.doesNotMatch(JSON.stringify(row),/NTS|inferredTWD/);
+  assert.equal(read(source).row,null);
+  for(const s of ['NTS$150','總計 NT S$150','總計 NTS$1S0','總計 NTS$$150','總計 NTS$150 USD',
+    '待付款\n總計 NTS$150','總計 NTS$150\n合計 TWD 160','總計 NTS$150\n合計 CNY 150']){
+    assert.equal(local(s).row,null,s);
+  }
+});
 test('收據取實際付款，略過小計、找零和卡片餘額。可解析民國年、日期、時間和發票號碼',()=>{
   const {row,sensitive,assumedDate}=read('月亮書店\n電子發票 AB-12345678\n民國115/12/26 14:03\n小計 170\n總計 NT$180\n實付 NT$150\n現金 200\n找零 50\n有效期限 2027/01/31');
   assert.deepEqual(row,{type:'out',date:'2026-12-26',time:'14:03',title:'月亮書店',shop:'月亮書店',currency:'TWD',amount:150,invoice:'AB12345678',category:'read'});

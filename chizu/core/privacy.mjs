@@ -7,7 +7,7 @@ import { accessRevision } from './access-revision.mjs';
 
 export const AREAS = [
   { id: 'plan', name: '待辦與日程', icon: 'calendar-check', read: 'ask', write: 'ask', kinds: ['task', 'event', 'calendar', 'project', 'goal', 'habit', 'session', 'space', 'countdown', 'timer'], mods: ['tasks', 'calendar', 'planner', 'projects', 'habits', 'focus', 'today', 'countdown', 'time', 'home'] },
-  { id: 'know', name: '筆記與知識庫', icon: 'library', read: 'ask', write: 'ask', kinds: [], mods: ['notes', 'inbox', 'journal', 'trash', 'spaces', 'database', 'board', 'sticky', 'files', 'media', 'cards', 'bookmarks', 'clipper', 'reader', 'brain', 'research', 'memo', 'translate', 'contacts', 'writer', 'mail', 'meeting'] },
+  { id: 'know', name: '筆記與知識庫', icon: 'library', read: 'ask', write: 'ask', kinds: [], mods: ['notes', 'inbox', 'journal', 'trash', 'spaces', 'database', 'board', 'sticky', 'files', 'media', 'voice', 'scan', 'cards', 'bookmarks', 'clipper', 'reader', 'brain', 'research', 'memo', 'translate', 'contacts', 'writer', 'mail', 'meeting'] },
   { id: 'mind', name: '個人記憶', icon: 'brain', read: 'allow', write: 'ask', each: true, kinds: [], mods: [], tools: ['remember'] },
   { id: 'health', name: '健康紀錄', icon: 'heart-pulse', read: 'off', write: 'off', secret: true, kinds: ['health', 'med', 'mood', 'cycle'], mods: ['health', 'mood'] },
   { id: 'pets', name: '寵物紀錄', icon: 'paw-print', read: 'off', write: 'off', secret: true, kinds: ['pet', 'petlog', 'petplan', 'petfood', 'petreport', 'petmoment', 'petdevice'], mods: ['pets'] },

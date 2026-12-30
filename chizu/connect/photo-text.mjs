@@ -2,6 +2,10 @@
 import {shell} from '../core/account.mjs';
 import {printAccess} from './print-access.mjs';
 
+// 只提示可能的收據。實際金額、日期、品項與敏感資料一律用錢包既有的規則處理。
+export const looksPaid = text => /[0-9０-９]/.test(text) &&
+  /(?:[總总合][計计額额]|[實实]付|付款|支付|退款|收款|金[額额]|發票|发票|收據|收据|合算|total|paid|receipt|refund|합계)/i.test(text.replace(/[ \t　]/g, ''));
+
 function runtime(){
   const native=shell()?.YWNative;
   if(native?.native&&['ios','android'].includes(native.platform)&&native.hasPlugin?.('WarmthScreen')&&native.screen)return native;
@@ -51,4 +55,21 @@ export async function readHere(photo,active){
     }finally{source.close();}
   }
   throw Error('無法使用裝置辨識。');
+}
+
+export async function readPagesHere(photos,active,progress){
+  if(!active()||!photos.length)return [];
+  if(!runtime()&&(packed()||(!canReadHere()&&(await printAccess()).state==='ready'))){
+    if(!active())return [];
+    const {readPrintedPages}=await import('./print-reader.mjs');
+    return readPrintedPages(photos,active,progress);
+  }
+  const texts=[];
+  for(const [i,photo] of photos.entries()){
+    if(!active())return [];
+    progress(i);
+    try{texts.push(await readHere(photo,active));}
+    catch{texts.push(null);}
+  }
+  return texts;
 }

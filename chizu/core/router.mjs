@@ -75,9 +75,12 @@ export function closeTab(id) {
   const rest = list.filter((t) => t.id !== id); if (!rest.length) rest.push({ id: 't' + shortId(5), hash: HOME });
   tabs.value = rest; if (activeTab.peek() === id) { const n = rest[Math.min(i, rest.length - 1)]; activeTab.value = n.id; go(n.hash, { replace: true }); } keep();
 }
+function tabRoute(hash){
+  return tabs.peek().map(t=>t.id===activeTab.peek()?{...t,hash}:t);
+}
 function apply() {
   const r = parseHash(location.hash || HOME);
-  batch(() => { route.value = r; tabs.value = tabs.peek().map((t) => (t.id === activeTab.peek() ? { ...t, hash: r.hash } : t)); });
+  batch(() => { route.value = r; tabs.value = tabRoute(r.hash); });
   keep();
 }
 if (typeof addEventListener === 'function') {
@@ -106,7 +109,11 @@ if (typeof addEventListener === 'function') {
     apply();
     direction.value = 'in';
   });
-  if (!tabs.peek().some((t) => t.id === activeTab.peek())) activeTab.value = tabs.peek()[0]?.id;
+  // 直接開啟深層連結時不一定有 hashchange。先在記憶體對齊目前分頁，
+  // 避免新開分頁後切回時錯跳到上一次的頁面。啟動本身不寫入偏好。
+  if (!tabs.peek().length) tabs.value = [{id:'t1',hash:HOME}];
+  if (!tabs.peek().some((t) => t.id === activeTab.peek())) activeTab.value = tabs.peek()[0].id;
+  if (typeof location !== 'undefined') tabs.value = tabRoute(route.peek().hash);
 }
 
 // 每一格畫面（主畫面、分割畫面、浮動視窗）自己的導覽：模組裡一律用 usePane().go，不要直接改 location

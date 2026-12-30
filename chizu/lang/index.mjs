@@ -16,6 +16,7 @@ import hub from './hub.mjs';
 import desk from './desk.mjs';
 import life from './life.mjs';
 import tables from './tables.mjs';
+import studio from './studio.mjs';
 import extra from './extra.mjs';
 import talk from './talk.mjs';
 import pets from './pets.mjs';
@@ -24,4 +25,4 @@ import focus from './focus.mjs';
 import ledger from './ledger.mjs';
 import collection from './collection.mjs';
 
-export default [brain, cards, collection, ledger, focus, isle, pets, talk, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];
+export default [brain, cards, collection, ledger, focus, isle, pets, talk, studio, extra, tables, life, desk, hub, flowtpl, flownode, flowui, system, more, data, base2, base1, mods, shell, base];

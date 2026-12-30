@@ -15,7 +15,7 @@ import { current, session, newChat, endTemporary, setPersona, keepId } from './s
 import { Acts, useActs } from './acts.mjs';
 import { History } from './history.mjs';
 export { History };
-import { Composer } from './composer.mjs';
+import { Composer, inMenu } from './composer.mjs';
 import { Thread } from './thread.mjs';
 
 // mini 小浮窗｜dock 停在右邊｜full 整頁；head 是迷你對話標題列的拖曳
@@ -28,8 +28,9 @@ export function ChatPanel({ onClose, full, dock, mini, start, head }) {
     { label: s.temporary ? '回到一般對話' : '臨時對話', icon: 'shield-check', run: () => s.temporary ? endTemporary() : newChat(s.persona.peek(), true) },
     { label: '語音對話', icon: 'headphones', run: async () => (await import('./voice.mjs')).openVoice(s) },
     { label: '芝芝的起司罐', icon: 'brain', run: () => go('#/settings/jar') },
-    isOn('voice')&&{label:'語音工作室',icon:'mic',run:()=>go('#/voice')},
-    isOn('research')&&{label:'深度研究',icon:'flask',run:()=>go('#/research')},
+    inMenu('voice')&&{label:'語音工作室',icon:'mic',run:()=>go('#/voice')},
+    inMenu('scan')&&{label:'影像工作室',icon:'scan',run:()=>go('#/scan')},
+    inMenu('research')&&{label:'深度研究',icon:'flask',run:()=>go('#/research')},
     { label: '模型中心', icon: 'cpu', run: () => go('#/ai/models') },
     { label: '之前的對話', icon: 'clock-counter-clockwise', run: () => history() }, { label: '跟誰說', icon: 'users-three', sub: whoItems(s) }, '-', ...waysHere().filter((w) => w.v !== way).map((w) => ({ label: w.label, icon: w.icon, hint: w.hint, run: () => callAI(w.v) })), '-', { label: `點芝芝時開${WAYS.find((w) => w.v === way).label}`, icon: 'check', checked: aiWay() === way, run: () => setWay(way) }, dock && wide.peek() && { label: '換成小工具', icon: 'squares-four', run: () => showKit(true) }].filter(Boolean), { title: '芝芝助手', width: 264 });
   return html`<section class=${cx('ch', full && 'is-full', dock && 'is-dock', mini && 'is-mini', msgs.length > 0 && 'has-msgs')} ref=${drop} aria-label="和芝芝對話"><header class="ch-h" ...${head}>${start && html`<${Start} />`}<button type="button" class="ch-who" onClick=${(e) => menu(e, whoItems(s), { title: '跟誰說', width: 300 })}><${Face} mood=${busy ? 'work' : 'idle'} size=${mini ? 30 : 34} persona=${who} /><span><b>${who.id === 'chizu' && !full ? '芝芝助手' : who.title}<${Icon} n="caret-down" /></b><small>${via ? (localOnly() ? '純本機・' : '') + via.name : '離線規則'}</small></span></button><span class="sp" />${full ? html`<${IconBtn} n="clock-counter-clockwise" label="之前的對話" onClick=${() => history()} /><${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />` : html`${msgs.length > 0 && html`<${IconBtn} n="note-pencil" label="開新對話" onClick=${() => newChat()} />`}<${IconBtn} n="dots-three" label="更多" onClick=${more} />`}${full && html`<${IconBtn} n="dots-three" label="更多" onClick=${more} />`}${onClose && html`<${IconBtn} n="x" label="關閉" onClick=${onClose} />`}</header>
