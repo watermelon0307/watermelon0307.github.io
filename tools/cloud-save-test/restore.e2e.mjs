@@ -1,10 +1,12 @@
-// 在獨立 Chromium 設定檔驗證真正的 IndexedDB 提交與回滾。
+// 在獨立瀏覽器設定檔驗證真正的 IndexedDB 提交與回滾。
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { resolve, sep } from 'node:path';
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+const browser = process.env.CHECK_WEBKIT==='1' ? await webkit.launch()
+  : await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
+console.log(browser.browserType().name(),browser.version());
 try {
   const page = await browser.newPage({serviceWorkers: 'block'});
   await page.route('**/*', async route => {
@@ -16,13 +18,15 @@ try {
     catch { await route.fulfill({status: 404, body: ''}); }
   });
   await page.addInitScript(() => {
+    if(window!==top || Object.getOwnPropertyDescriptor(window,'YOWEN_AUTH_CONFIG')?.configurable===false)return;
     localStorage.setItem('warmth.intro.seen', '1');
     localStorage.setItem('warmth.intro.v2', '1');
     localStorage.setItem('yowen_session', JSON.stringify({id:'restore-test', login:'test', nick:'測試'}));
     sessionStorage.setItem('warmth.intro.session', '1');
     Object.defineProperty(window, 'YOWEN_AUTH_CONFIG', { get: () => ({}), set() {} });
   });
-  page.on('pageerror', error => console.error(error.message));
+  const errors=[];
+  page.on('pageerror', error => { errors.push(error.message); console.error(error.message); });
   await page.goto('http://restore.test/index.html?from=intro');
   const ready = () => page.waitForFunction(() => window.__yuwenLocal?.ok);
   await ready();
@@ -90,8 +94,11 @@ try {
       try { await raw.flush(); } catch { failed=true; }
       raw.db.export=counted;
       await kept;
-      const fallback={failed,writes:writes-before,changed:raw.changed};
+      const warned=()=>!!document.getElementById('yw-write-failure');
+      const fallback={failed,writes:writes-before,changed:raw.changed,uncommitted:raw.saveFailed,
+        warned:warned(),inMemory:db.getSetting('large')};
       await raw.flush();
+      fallback.cleared=!warned()&&!raw.saveFailed&&!raw.changed;
       return {clean,shared,rejected,dirty,recovered,...retry,successive,staged,drained,fallback};
     } finally { proto.put=put; raw.db.export=dump; raw.close(); }
   },probePath);
@@ -107,7 +114,8 @@ try {
   // 強制存檔的當下（同一個工作）就寫好最新的一份。它已經包含還沒送出的舊快照，
   // 舊的不再先寫一次：離開頁面時，排在後面的那一筆會來不及。
   assert.equal(saves.drained,1);
-  assert.deepEqual(saves.fallback,{failed:true,writes:1,changed:true});
+  assert.deepEqual(saves.fallback,{failed:true,writes:1,changed:true,uncommitted:true,
+    warned:true,inMemory:'latest',cleared:true});
   await page.evaluate(async () => {
     const local = window.__yuwenLocal;
     await local.put('/uploads/original', Uint8Array.of(17));
@@ -166,4 +174,5 @@ try {
       assert.equal(await page.evaluate(() => window.__yuwenLocal.files.get('/uploads/after-abort')?.[0]), 63);
     }
   }
+  assert.deepEqual(errors,[]);
 } finally { await browser.close(); }

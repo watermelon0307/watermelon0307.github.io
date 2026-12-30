@@ -19,10 +19,11 @@ try {
       yowen_session:JSON.stringify({id:'u_test',login:'test',nick:'測試'})
     }))localStorage.setItem(k,v);
     const native=window.fetch;
-    const probe=window.probe={calls:[],waits:[]};
+    const probe=window.probe={calls:[],waits:[],schedules:0};
     window.fetch=function(url,options={}){
       if(!String(url?.url||url).startsWith('https://timeline.invalid/'))return native.call(this,url,options);
       const data=JSON.parse(options.body);
+      if(JSON.stringify(data.messages).includes('你負責替小說角色安排'))probe.schedules++;
       if(!data.stream)return Promise.resolve(Response.json({choices:[
         {message:{role:'assistant',content:'{}'},finish_reason:'stop'}]}));
       const input=JSON.stringify(data.messages);
@@ -31,7 +32,9 @@ try {
       const direct=input.includes('窗台上長出')&&String(data.messages[0]?.content).includes('你是「禾青」');
       if(direct)probe.calls.push({
         localMs:Math.round(performance.now()-probe.start),
-        persona:input.includes('貓咪繪本'),mood:input.includes('身體天氣')
+        persona:input.includes('貓咪繪本'),mood:input.includes('【此刻｜你的身體天氣'),
+        visible:input.includes('閱讀室整理日誌（青島分館）'),
+        private:input.includes('PRIVATE_DAY_')
       });
       const msg=JSON.stringify({choices:[{index:0,delta:{content:direct?'那是新發的嫩芽。':'{}'},finish_reason:null}]});
       const end=JSON.stringify({choices:[{index:0,delta:{},finish_reason:'stop'}]});
@@ -52,7 +55,7 @@ try {
     };
     await post('providers',{kind:'openai',name:'本機測試',baseUrl:'https://timeline.invalid/v1',
       apiKey:'local-fixture-only',model:'test-chat',makeDefault:true});
-    const made=await post('characters',{name:'禾青',data:{age:26,persona:'在圖書館工作，喜歡貓咪繪本和園藝。'}});
+    const made=await post('characters',{name:'禾青',data:{age:26,proactiveOff:true,growth:{enabled:false},timezone:'Asia/Taipei',persona:'在圖書館工作，喜歡貓咪繪本和園藝。'}});
     probe.actor=made.character.id;
     probe.room=made.conversationId;
     probe.path='conversations/'+probe.room;
@@ -65,6 +68,18 @@ try {
   const endings=['','','','？','你覺得呢','。'];
   for(const [i,end] of endings.entries()){
     await page.evaluate(async({i,end})=>{
+      // Make this a real schedule read. The first turn starts without
+      // an agenda. Follow it with an ordinary, isolated and ordinary turn.
+      const {db}=YWVecMemApp;
+      if(i===1){
+        probe.date=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Taipei'}).format(YWVecMemApp.now());
+        db.run("INSERT INTO daily(date,kind,ref,data) VALUES(?,'schedule',?,?)",
+          probe.date,probe.actor,JSON.stringify([{time:'00:00',activity:'閱讀室整理日誌',
+            place:'青島分館',mood:'PRIVATE_DAY_MOOD',inner:'PRIVATE_DAY_INNER'}]));
+      }
+      if(i===2||i===3)await post(probe.path,{settings:{noRecall:i===2,quiet:i===2}},'PUT');
+      if(i===4)db.run("UPDATE daily SET data=? WHERE date=? AND ref=? AND kind='schedule'",
+        '{unreadable',probe.date,probe.actor);
       if(i===5)await post(probe.path,{settings:{burst:'off'}},'PUT');
       probe.start=performance.now();
       await post(probe.path+'/messages',{
@@ -77,12 +92,19 @@ try {
   }
   const result=await page.evaluate(()=>{
     const summary=WarmthFluid.snapshot();
-    return {calls:probe.calls,waits:probe.waits,auto:summary['reply-batch'],prep:summary['reply-prepare'],
+    return {calls:probe.calls,waits:probe.waits,schedules:probe.schedules,
+      preserved:YWVecMemApp.db.get("SELECT data FROM daily WHERE date=? AND ref=? AND kind='schedule'",
+        probe.date,probe.actor)?.data==='{unreadable',auto:summary['reply-batch'],prep:summary['reply-prepare'],
       stored:YWVecMemApp.db.get("SELECT COUNT(*) n FROM messages WHERE meta LIKE '%batchWaitMs%' OR meta LIKE '%reply-batch%'").n};
   });
   console.log('Local submission',JSON.stringify(result));
   assert.equal(result.calls.length,endings.length);
-  assert.ok(result.calls.every(v=>v.persona&&v.mood));
+  assert.ok(result.calls.every(v=>v.persona&&!v.private));
+  assert.equal(result.schedules,0,'no implicit extra schedule request');
+  assert.equal(result.preserved,true,'unreadable original not overwritten');
+  assert.deepEqual(result.calls.map(v=>v.visible),[false,true,false,true,false,false]);
+  assert.equal(result.calls[2].mood,false,'isolated channel');
+  assert.ok(result.calls.some(v=>v.mood),'independent emotion state still available');
   assert.deepEqual(result.waits.map(v=>v.why),['','','','end','done']);
   // The timer is tested with a virtual clock in burst-recovery.test.mjs.
   // Here assert the announced deadlines rather than CI scheduling speed.

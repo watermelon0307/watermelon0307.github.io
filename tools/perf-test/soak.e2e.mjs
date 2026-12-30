@@ -1,5 +1,7 @@
 // Exercise real OS windows. SOAK_SECONDS=7200 SOAK_OPENS=600 for a 2h session.
 // Short runs never extrapolate a two-hour result.
+// SOAK_WEBKIT=1 exercises WebKit. Sample connected nodes in accessible documents
+// only. WebKit has no CDP heap, listener, detached-node, or CPU counters.
 // SOAK_CHAT=1 isolates chat reopens. SOAK_PARKED=1 waits until the closing
 // grace period ends, so a quick reopen cannot mask the cost of real parking.
 // SOAK_NESTED=1 opens and closes Moments once outside the timed section
@@ -16,7 +18,9 @@ import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const useWebKit=process.env.SOAK_WEBKIT==='1';
+assert.ok(!useWebKit || process.env.SOAK_PROFILE!=='1','SOAK_PROFILE requires Chromium CDP');
+const {chromium,webkit} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const types = {".webp":"image/webp",'.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.html':'text/html','.svg':'image/svg+xml','.wasm':'application/wasm','.json':'application/json'};
 const srv = createServer(async (req, res) => {
@@ -27,7 +31,7 @@ const srv = createServer(async (req, res) => {
     res.writeHead(200, {'content-type':types[extname(path)] || 'application/octet-stream'}).end(data);
   } catch { res.writeHead(404).end(); }
 });
-const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
+const browser = useWebKit ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--autoplay-policy=no-user-gesture-required']});
 await new Promise(ok => srv.listen(0,'127.0.0.1',ok));
 try {
   const base = 'http://127.0.0.1:' + srv.address().port;
@@ -143,8 +147,8 @@ try {
     await activate(button);
     assert.ok(await page.evaluate(()=>Number.isFinite(__navStart) && __navStart>0 && __navStart<=performance.now()+1));
   }
-  const cdp=await page.context().newCDPSession(page);
-  await cdp.send('Performance.enable');
+  const cdp=useWebKit?null:await page.context().newCDPSession(page);
+  if (cdp) await cdp.send('Performance.enable');
   await page.evaluate(()=>{window.__soakSeen = new WeakSet()});
   const started=Date.now();
   const samples=[],nav=[];
@@ -188,6 +192,8 @@ try {
     }
     const record={byRoute,seconds:(Date.now()-started)/1000, opens:nav.length, cold:group(false), warm:group(true), warmInteractive:group(true,"interactive"),coldInteractive:group(false,"interactive"),samples,errors};
     record.engine=browser.version();
+    record.browser=browser.browserType().name();
+    record.counters=cdp?'chromium-cdp':'visible-and-hidden-documents-no-gc';
     if(library){
       record.source=controls?(touch?'library-tap-controls':'library-click-controls'):'library-click-pairs';
       if (controls) {
@@ -203,16 +209,37 @@ try {
     return record;
   }
   async function collect(settled=false) {
-    await cdp.send('HeapProfiler.collectGarbage');
-    await cdp.send('HeapProfiler.collectGarbage');
-    const m=Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(v=>[v.name,v.value]));
-    const dom=await cdp.send('Memory.getDOMCounters');
+    let m,dom,connected;
+    if (cdp) {
+      await cdp.send('HeapProfiler.collectGarbage');
+      await cdp.send('HeapProfiler.collectGarbage');
+      m=await perf();
+      dom=await cdp.send('Memory.getDOMCounters');
+    } else {
+      // Count the frame tree at one instant without retaining elements or handles.
+      // These can show accumulation of parked frames, not unreachable objects.
+      connected=await page.evaluate(()=>{
+        let attachedDocs=0,attachedNodes=0,inaccessibleFrames=0;
+        const visit=doc=>{
+          if(!doc){inaccessibleFrames++;return;}
+          attachedDocs++;
+          const walk=doc.createTreeWalker(doc,NodeFilter.SHOW_ALL);
+          attachedNodes++; // document itself
+          for(let el=walk.nextNode();el;el=walk.nextNode()){
+            attachedNodes++;
+            if (el.localName==='iframe') visit(el.contentDocument);
+          }
+        };
+        visit(document);
+        return {attachedDocs,attachedNodes,inaccessibleFrames};
+      });
+    }
     const sample={opens:nav.length,sec:+((Date.now()-started)/1000).toFixed(1),
       frames:page.frames().length, wallpaper:await page.evaluate(()=>document.querySelector('.wos-stillwall:not(.gone)') ? 'still' :
         document.querySelector('.wos-dream iframe') ? 'scene' : 'other'),
-      heapMiB:+(m.JSHeapUsedSize/1048576).toFixed(2),
-      documents:dom.documents,nodes:dom.nodes,listeners:dom.jsEventListeners,
-      taskSeconds:+m.TaskDuration.toFixed(2)};
+      heapMiB:m?+(m.JSHeapUsedSize/1048576).toFixed(2):null,
+      documents:dom?.documents??null,nodes:dom?.nodes??null,listeners:dom?.jsEventListeners??null,
+      taskSeconds:m?+m.TaskDuration.toFixed(2):null,...connected};
     if (settled) sample.settled=true;
     samples.push(sample);
     console.log(JSON.stringify(sample));

@@ -87,7 +87,7 @@ async function open(o) {
   const p = await ctx.newPage(), errs = [];
   p.on('pageerror', (e) => errs.push('PAGEERR ' + String(e.message).slice(0, 240)));
   const ls = Object.assign({
-    'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.beta.welcome.v1': '1', 'warmth.notice.seen': JSON.stringify(NOTICE_SEEN),
+    'warmth.intro.v2': '1', 'warmth.intro.seen': '1', 'warmth.create.auto': 'off', 'warmth.beta.welcome.v1': '1', 'warmth.guide.offer.v1': '1', 'warmth.notice.seen': JSON.stringify(NOTICE_SEEN),
     yowen_session: JSON.stringify({ id: 'u_test', login: 'tester@example.com', nick: '測試' }),
     yowen_supabase_auth_v1: JSON.stringify({ user: { id: 'u_test' }, access_token: 'tok-app-side-test' })
   }, o.ls || {});
@@ -148,7 +148,7 @@ async function gifts(w) {
   console.log('\n— 禮物卡（' + w + ' 寬）—');
   const B = backend();
   B.gifts.push({ id: 11, coins: 500, message: '謝謝你幫忙內測！', expires_at: new Date(Date.now() + 6 * 864e5).toISOString() });
-  const o = await open({ w, B });
+  const o = await open({ w, B, notice:false });
   await o.p.waitForSelector('#ywgift', { timeout: 30000 }).catch(async (e) => {
     const st = await o.p.evaluate(() => ({ cls: document.documentElement.className, splash: !!document.getElementById('wos-splash'), lock: !!document.getElementById('ywlock'), sel: [...document.querySelectorAll('.wos-opening.front, .yid-gate, .wos-beta, #ywn, #ywcn')].map((x) => x.id || x.className), gift: !!window.YWGift, home: window.WarmthOS && window.WarmthOS.homeReady }));
     console.log('    （診斷）問了 ' + B.getGifts + ' 次', JSON.stringify(st), o.errs.slice(0, 3)); throw e;

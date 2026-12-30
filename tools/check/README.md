@@ -74,6 +74,9 @@ node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 node tools/check/burst-recovery.test.mjs # 用虛擬時鐘檢查分批等待、輸入暫緩、撤回及過期的「現在回」
 node tools/check/auto-burst.e2e.mjs # 中文輸入法、快速連發、立即回覆、換批防重與重新載入
+node tools/check/live-activity.e2e.mjs # 不同時區、鎖定、單日與每週作息、人工重排並行、靜默與隔離
+node tools/perf-test/room-context.e2e.mjs # 4,105 筆庫存，核對房間佈置、禮物來源、角色加成及實際讀出的列數
+node tools/cloud-save-test/fixed-reads.e2e.mjs # 實際 SQL.js 雙存檔、交替綁定、回滾、直接更新、觸發器、匯出、結構變更
 node tools/perf-test/reply-grouping.e2e.mjs # 本機私聊六輪，核對人格、心境、連發計時和請求準備統計。模擬供應端，localMs 不含模型推理
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
@@ -121,7 +124,17 @@ node tools/cloud-save-test/memo.e2e.mjs   # 三個隔離設定檔同步出處，
 node tools/cloud-save-test/memory.e2e.mjs # 雙裝置 SQLite 實測，涵蓋離線修改、遺失回執與舊版本延遲送達
 STUDY_LEDGER=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/memory.e2e.mjs # 衝突解決後送出訊息、主線 503、備援回覆、PostgreSQL 結算與重開驗證
 node tools/cloud-save-test/manual-transfer.e2e.mjs # 完整 App 分頁交接兩次、關閉寫入頁後接手、重送與撤回、只回覆一次
+node tools/cloud-save-test/manual-transfer.e2e.mjs --interrupted # 儲存失敗時保留寫入權，重試包含交接期間的編輯
+node tools/cloud-save-test/writer-claim.e2e.mjs # 寫入協調元件重試、拒絕、延遲取得鎖，核對舊檔
+node tools/cloud-save-test/quiet-open.e2e.mjs # 重開未修改的存檔，核對新訊息、遺失索引與中斷工作是否確實儲存
 node tools/cloud-save-test/portable.e2e.mjs # 下載、解壓雲端檔、舊版升級中斷與重試，確認連線設定留在裝置上
+node tools/cloud-save-test/backup-lifetime.e2e.mjs # 每日備份跳過重掃、主檔與附件、容量不足與切換身分、還原時插入新編輯
+node --test tools/cloud-save-test/acknowledged.test.mjs tools/cloud-save-test/cloud-save.test.mjs # 更換存檔後的舊回執不得蓋過新進度
+# 下列四項使用拋棄式本機 PostgreSQL、GoTrue、PostgREST、Storage 和靜態站。只接受 127.0.0.1 的 LOCAL_SUPABASE_URL、LOCAL_WEB_URL，並需提供測試站的 LOCAL_ANON_KEY。
+node tools/cloud-save-test/flush-receipt.e2e.mjs # 開站查版本時開啟同步，共用查詢，有新變更才新增版本
+node tools/cloud-save-test/flush-receipt.e2e.mjs --webkit
+node tools/cloud-save-test/quiet-sync.e2e.mjs # 離線寫入關頁，下次開啟時沒有任何點擊也應只同步一次
+node tools/cloud-save-test/quiet-sync.e2e.mjs --webkit
 node tools/cloud-save-test/media-write.e2e.mjs # 上傳、頭像競爭、圖片檔案提交、還原與重開後核對
 MEDIA_QUOTA=1 node tools/cloud-save-test/media-write.e2e.mjs # 暫存來源的 4 MiB 配額，解除後重試
 node tools/cloud-save-test/device-writes.e2e.mjs # 首次金鑰、連線交易中斷、舊金鑰衝突和同機雙帳號
@@ -282,6 +295,10 @@ OFFLINE_CHAT=topics OFFLINE_SEND=1 OFFLINE_WARM=1 OFFLINE_CLOUD=1 OFFLINE_GUESTS
 node --test tools/cloud-save-test/content.test.mjs
 node tools/cloud-save-test/transfer.test.mjs
 node tools/cloud-save-test/content.e2e.mjs
+node tools/cloud-save-test/snapshot.e2e.mjs # 雲端核對中改動主題與聊天，前後兩個版本保留正確配對
+node tools/cloud-save-test/files.e2e.mjs # 同一筆唯讀交易讀取七個範圍，覆蓋並行寫入、關鍵檔案確認失敗
+node tools/check/gift-session.e2e.mjs # 登出、交接、逾期與重按保護，僅接受本帳號的有效領取回執
+node tools/check/idle-shell.e2e.mjs # 背景休眠、快速切頁、內嵌頁面輸入與公告延後顯示
 node tools/cloud-save-test/session.e2e.mjs
 PROFILE_CONTENT=1 PG_BIN="$(pg_config --bindir)" node tools/cloud-save-test/profiles.e2e.mjs
 CALL_SYNC=1 node tools/call-test/call.e2e.mjs
@@ -484,6 +501,9 @@ node tools/perf-test/compare-touch.mjs --table
 ```sh
 SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_OPENS=20 SOAK_OUT=/tmp/warmth-controls.json node tools/perf-test/soak.e2e.mjs
 SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_TOUCH=1 SOAK_OPENS=20 SOAK_OUT=/tmp/warmth-taps.json node tools/perf-test/soak.e2e.mjs
+# WebKit 只計算能讀取的文件與其節點。無法取得的堆積用量、監聽器等欄位為 null。
+# 長時間測試改用 SOAK_SECONDS=7200 和 SOAK_OPENS=600。這是瀏覽器測試，不代表 iPhone 實測。
+SOAK_WEBKIT=1 SOAK_LIBRARY=1 SOAK_CONTROLS=1 SOAK_TOUCH=1 SOAK_SETTLE=1 SOAK_OPENS=10 SOAK_OUT=/tmp/warmth-webkit.json node tools/perf-test/soak.e2e.mjs
 TAB_PROBE=10 TAB_OUT=/tmp/warmth-tabs.json node tools/perf-test/tab-swap.e2e.mjs
 NOTE_PROBE=1 NOTE_COUNT=1000 NOTE_OUT=/tmp/warmth-notes.json node tools/perf-test/notes-pages.e2e.mjs
 ```

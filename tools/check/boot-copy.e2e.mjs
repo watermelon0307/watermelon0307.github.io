@@ -151,8 +151,12 @@ try {
   await check('disconnected')
   await check('offline&partial')
   await check('offline&stalled')
+  // Leave the intentionally stalled decoder before the independent
+  // refusal case. Verify that this load actually requested the full pack.
+  await page.goto(base+'/prepare.html')
   decline=true
   await check('denied','library')
+  assert.equal(requests.filter(([path])=>path===file).length,1,'one refused catalog request')
   decline=false
   await change(file,'absent')
   await check('offline&old','library')

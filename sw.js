@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11017-angel-feed";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11018-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11017-angel-feed";
+const STARTUP_VERSION = "2026-12-30-v11018-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -826,10 +826,10 @@ const STARTUP_COPIES = [
   ["yw-cohab.css",42749,"85ded5ede75b908215ff0d045f3d8984d5409d370b7ecc97618262f37847f4f1"],
   ["yw-cohab.js",50077,"e015415adb9e045fe47edf2d62f73d3f95f5f42c7ab2b22d1d052f6f02d1e259"],
   ["yw-cover-api.js",3344,"fb875dff272a1dc80a9d645974f1173aea6ecdccd16da2ed804a9ef23355e800"],
-  ["yw-diag.js",10240,"8116b706b15b3f9cfe81859ce93455c97ae647736ea0fe07c73dfbdcb0a16e7b"],
+  ["yw-diag.js",10509,"bf606e83347be9a09abd8e1b826097e7e8ca25ec97462c69a3abad8c41f909ce"],
   ["yw-discover.css",1202,"9513b1a83dd0f56e84b9fc2c09373752830f7ae0a22df372a678c323d38bdcbf"],
   ["yw-discover.js",2041,"2a9672fdb313ad8669d7815ca0cd124ac7739736f22a614e64980d1835203d97"],
-  ["yw-gift.js",10213,"ecc706ca5ad1ba61d14e829a5e44c26faeae5425be0539fb7edf31e589946be5"],
+  ["yw-gift.js",15044,"4c63fa1454c9aa0e2b891873c43230c3bad17a56d4b3866930d97ac7b0d6de47"],
   ["yw-listen-log.js",7978,"5f85277a4b0b7c8596e17be7053444d362a2843da19e7e3e711a7e17fa10bd4f"],
   ["yw-moss-live.js",30104,"66d80d85e3f2a6e6b74005f4d4faa20d45c0be7a7e569a0f6d8e4005beb0c5f5"],
   ["yw-music-account.js",14090,"26577eb5398f6a82b1e4888576e9d1f1b51f9924ca06d353dd9ee751aa48050c"],
@@ -838,7 +838,7 @@ const STARTUP_COPIES = [
   ["yw-music-core.js",5067,"6c09bc5bcc57c7524137c88d2d70bbcce7705f131df42e843c747eaf22dbfccf"],
   ["yw-native.css",482,"2c6c5ae7419fbbf668ea8281de73ba2431703312925ea2da7caa47aab66c7e53"],
   ["yw-ncm.js",7261,"a869b8a6afeadca07fade9aab665a0213b9a7ccd4390c6c00692586ad2709b01"],
-  ["yw-notice.js",25761,"93ee1ef63a610efe201b7b876b26a8a61d747b4437afc8f7fffe7a2459a120aa"],
+  ["yw-notice.js",26902,"6f9b7dc8ef6a2179373ce24f8c085ee60187d8cb8eaf2e2c69d46a54709a2d65"],
   ["yw-pcstudio.js",17995,"75c495537243f0862f21c9f0a554f34adc3ecd2002834e568eafdf719b6c0b6c"],
   ["os/pc-studio.mjs",86451,"8af074eb7828c86a30e61ae831a59096a98a0b653e7ae86ae912d55728e378f6"],
   ["yowen-id.js",48290,"5cc6bd2b6a314e43c7ff127d58f6b6c4a4fd21b2b6415ceb7a84a5994a2dee99"],
@@ -856,7 +856,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",98061,"dc3155bbe56e48122243b8ec39302355cc85b142e2353a3b18d86a08b118aacc"];
+const ENTRY_DOCUMENT = ["index.html",98126,"86e3e85bc4b34ad1e6446bbe1ccf4c2eb7e8203046ccc88c8afe36c83fcc1a58"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -909,6 +909,7 @@ const REOPEN = [
   "os/mcp-agent.js", ...FLOW_COMMON,
   "os/mcp-vault.js", "os/mcp.js", "os/link-api.js", "os/link-guests.js",
   "yw-quick-core.js", "yw-quick.css", "yw-quick.js",
+  "yw-diag.js", "yw-notice.js", "yw-gift.js",
   "yw-idn.js", "yw-lock.js", "yw-composer.js", "yw-cloud-save.js", "yw-cloud-choice.mjs", "yw-cloud-merge.mjs", "yw-cloud-text.mjs", "yw-cloud-memory.mjs", "yw-cloud-library.mjs", "yw-cloud-boards.mjs", "yw-cloud-board-view.mjs", "os/shared/widget-labels.mjs", "yw-cloud-notes.mjs", "os/notes/book.mjs", "os/shared/markup.mjs", "yw-chat-sync.js", "yw-relay.js",
   "yw-cohab-core.js", "yw-cohab-api.js", "yw-music-api.js", "yw-taphone.js", "yw-living-soul.js", "yw-events.js", "yw-todo.js", "yw-files.js", "yw-stage.js", "yw-widgets.js", "yw-sdk.js", "yw-extensions.js", "yw-shadow.js", "yw-nl.js", "yw-tone.js",
   "yw-device.js", "yw-device-web.js", "yw-native-runtime.js", "os/moments-stories.js", "os/moments-feed.js",
@@ -932,17 +933,17 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3715608,"961ce6117bd62fc355a538a37c2ee5509009ecad29dc8170e6f28be383cd0ac7"],
+  ["index.app.js",3730869,"0539d0679cc2c0426d0100621cd75e608f1949969f429d27c28d945cfcc809d6"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392296,"cd9e20d47632f8bd6e530b06d8cd59ad51d3c30585efe462d205a19f4c4821bd"],
   ["os/Main.dc.html",433819,"edf4d8c0bb03094fff081f0034e62375da8b5f1f2ab501d567e35fb257a92505"],
   ["index.app.css",383862,"b05cbc7d3977add64e94b90154ea2faefccba1985fb81da304d2e63545c9bef5"],
-  ["warmth-os.js",362637,"d90cd3c95f4bb2af03c1ee354f6cb19b5aca8d6693631049472ea62038ff4fba"],
+  ["warmth-os.js",362653,"b5737448cc49cf1dc5997ae7a0e205df46b58b868f59c4238b9cfccf1e4bfe57"],
   ["os/i18n.js",256509,"67c2515c87cef4059cc5e6a7e28b103c77e916baad90840766c73251ccbe4ec7"],
   ["vendor/supabase-js.2.119.2.js",221417,"8816af04d9915dbba1882d6f84f0b402dc40268063a63d9c66d24f52f371c263"],
   ["os/Settings.dc.html",185748,"53a07366127ce246c7b964c6fa143db54312e2478d1864b833e551ad5ec74359"],
   ["os/bridge.js",165844,"5f93c6f3d169fa0778cc14da8937a2459627d3c78521bb5d515b7450e5e1b48f"],
-  ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
+  ["yw-cloud-save.js",138729,"170ed1c4cb5c1c328933bdbc1d691a8f2913484d5aa70b94d0bd0970e2c6a529"],
   ["os/chat-menu.js",136632,"eba7ccdbce5e41f48a4e60d373e3ec17a58862653afa290c1b697993271613a2"],
   ["os/adapt/chat.js",140621,"f85121f5300623d47de73b9330377bd06163d6134679ac1f6b8de670b195a018"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
@@ -988,7 +989,7 @@ const PATCH_FILES = [
   ["os/chat-hud.css",8185,"9469c0879f59c389c8d2f36345f0d8704df8313187873acd69d8601dc46f5624"],
   ["os/chat-hud.js",17184,"67f7b247b5703ba14b74aadc58781a220b603ba1b3eb5b012cb1e4f6b4ce7aca"],
   ["os/chat-live.css",16772,"865ae2e6b2f51065c84b5249c4da5fb150595ecfea37f685e1938d36d5bb3b0d"],
-  ["os/chat-live.js",26540,"c10cc858fb26572a9ca6c2517d856fa8741b0f6f45ad96a5478451d51277fe38"],
+  ["os/chat-live.js",26561,"a6cd47b9c7538246a1b9d6d3338d9088253337815e40ee8083ae6c89a3bcda36"],
   ["os/chat-locale.css",625,"9981e1ec720daa23124bb492393dca46e7c77276418d09ad2d54f8b7a8e6e15a"],
   ["os/chat-look.css",10047,"ccd63a77a8430755aba746c48375246a7382f55a91a32ffc9bbfdab48247358e"],
   ["os/chat-look.js",14185,"2f3a0c9204ecffbc8e7311d20a09d7926a6030544def7336960319e2f5f1380d"],
@@ -1120,7 +1121,7 @@ const PATCH_FILES = [
   ["yw-len.js",23181,"e3aef817b234c12ea80a392722feaac34bf6d0c3e0f239e47989af1331f9984c"],
   ["yw-living-soul.js",25844,"4cc1ea09668ddb4d718582a0fe68c679d80e7653d232d734da86cd641fdd54b4"],
   ["yw-locate.js",16398,"535bb18e29c446404d0eb2119dc7f1f25be6bb5b0941bfce1a2cc9ac78f86673"],
-  ["yw-lock.js",14678,"ad5341b43730002a413b7d33301061fd90d51d4a85c3182bc4cbd1dd93e097e8"],
+  ["yw-lock.js",17171,"98832619a3ca7c01be928be37b927736540a23376c7d15a63af0d055e880e0b4"],
   ["yw-memfile.js",42764,"f684b2c0183443e1d7fcb1825cc7c1bbdeff1a8aa5fb7ae24a4cabfa9e7f9e96"],
   ["yw-mind.js",77368,"1b723b4fb0e1da1709666d9784a8fc22fb5ae0f24fd7906ba0e1b39d5a83b19e"],
   ["yw-music-api.js",20192,"3fb7e22250844a874cb3b76b37be2b49778f27c7fc7f0bd1936fdeaf8d4f5185"],
@@ -1152,10 +1153,11 @@ const PATCH_FILES = [
 ]; // release patches
 // Content-versioned tags must not bypass this worker's offline cache.
 // Only the exact public URLs of this release can reuse canonical entries.
-// 驗證登入與個人資料同步共用的公開程式碼，不快取憑證或 API 回覆。
-const PROFILE_ENTRY = ["yowen-id.js","yowen-supabase.js","yw-profile-sync.js"];
+// 入口直接載入的身分、診斷、公告與禮物程式必須和 HTML 同一版。
+// 僅驗證公開程式碼，不快取使用者資料、憑證或 API 回覆。
+const PROFILE_ENTRY = ["yowen-id.js","yowen-supabase.js","yw-profile-sync.js","yw-diag.js","yw-notice.js","yw-gift.js"];
 const ENTRY_ALIASES = new Map();
-for (const path of ["index.app.js","yw-device.js","yw-mind.js","yw-share.js","os/badge.js","yw-tutorial.css","yowen-id.js","yowen-supabase.js","yw-profile-sync.js"]) {
+for (const path of ["index.app.js","yw-device.js","yw-mind.js","yw-share.js","os/badge.js","yw-tutorial.css","yowen-id.js","yowen-supabase.js","yw-profile-sync.js","yw-diag.js","yw-notice.js","yw-gift.js"]) {
   const name=new URL(path,SCOPE).href;
   const identity=PROFILE_ENTRY.includes(path);
   const row=(identity ? STARTUP_COPIES : PATCH_FILES).find(row=>row[0]===path);

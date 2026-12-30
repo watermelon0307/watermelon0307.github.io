@@ -25,14 +25,14 @@ export async function createAccount(){
 }
 export async function withDevices(fn) {
   const workers=[],errors=[];
-  async function open(session,{width=1180,phone=false,lang='zh-Hant',name='桌上型電腦'}={}){
+  async function open(session,{width=1180,phone=false,lang='zh-Hant',name='桌上型電腦',intercept}={}){
     const browser=phone ? await webkit.launch() : await chromium.launch({executablePath:process.env.CHROME_PATH});
     workers.push(browser);
     const ctx=await browser.newContext({viewport:{width,height:phone?790:876},serviceWorkers:'block',hasTouch:phone,
       locale:'zh-TW',isMobile:phone,reducedMotion:'reduce'});
     const page=await ctx.newPage();
     page.setDefaultTimeout(15000);
-    const requests=[],d={page,ctx,requests,front:web,api,name};
+    const requests=[],d={page,ctx,requests,front:web,api,name,intercept};
     await ctx.route('**/*',async route=>{
       const req=route.request(),u=new URL(req.url());
       if(u.origin===web) {

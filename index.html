@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11017-angel-feed" />
+    <meta name="yw-build" content="2026-12-30-v11018-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=961ce6117bd62fc355a5";
+      entry.href = "./index.app.js?v=0539d0679cc2c0426d01";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1476,7 +1476,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=961ce6117bd62fc355a5"></script>
+    <script type="module" src="./index.app.js?v=0539d0679cc2c0426d01"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>
@@ -1484,15 +1484,15 @@
       <script src="./os/mcp-vault.js" defer></script>
       <script src="./yw-cloud-save.js" defer></script>
       <script src="./yw-profile-sync.js?v=a91d8a3ebdb94a10de09" defer></script><!-- 「我的資料」跟著帳號走：換瀏覽器登入不用再填 -->
-    <script src="./yw-diag.js" defer></script>
+    <script src="./yw-diag.js?v=bf606e83347be9a09abd" defer></script>
     <script src="./yw-official.js" defer></script>
     <script src="./yw-cores.js" defer></script><!-- 智能核心（拾光／雙星／失序）：風格調配、狀態動畫、提示音；要排在 yw-official.js 後面 -->
     <script src="./yw-share.js?v=92d37662371043192c21" defer></script><!-- 新人見面禮：轉發給 QQ／微信好友的偵測 -->
     <script src="./os/badge.js?v=2b99b16b69cd5765b00e" defer></script><!-- 新人紀念徽章（教學的見面禮那一列要畫） -->
     <script src="./yw-ads-config.js" defer></script>
     <script src="./yw-ads.js" defer></script>
-    <script src="./yw-notice.js" defer></script>
-    <script src="./yw-gift.js" defer></script><!-- 營運方送的禮物：按「收下」才入帳 -->
+    <script src="./yw-notice.js?v=6f9b7dc8ef6a2179373c" defer></script>
+    <script src="./yw-gift.js?v=4c63fa1454c9aa0e2b89" defer></script><!-- 營運方送的禮物：按「收下」才入帳 -->
     <script src="./yw-chat-sync.js" defer></script><!-- 聊天紀錄存一份到後端（營運後台的聊天監控；告知見 yowen-auth-config.js 的 chatMonitorNotice） -->
       <script src="./yw-music-account.js" defer></script>
       <script src="./yw-ncm.js" defer></script>

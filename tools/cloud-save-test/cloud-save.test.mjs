@@ -481,12 +481,13 @@ console.log('cloud-save ok');
 {
   let saved, retries=0, ls={key:'a'};
   const state=vm.createContext({
-    W:{},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
+    W:{__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me'},isOn:()=>true,scope:()=>'test',edits:1,dirty:true,lsSeen:'',
     K_REC:'receipt',lsGet:()=>JSON.stringify(saved),
     setRec:(rev,sig)=>{saved={rev,sig}},rec:()=>saved,lsExport:()=>ls,
     schedule:()=>retries++,set:()=>{},mkErr:code=>Error(code)
   });
   vm.runInContext(src.slice(src.indexOf('  let sessionEpoch ='),src.indexOf('  async function http(')),state);
+  vm.runInContext(src.slice(src.indexOf('  function local()'),src.indexOf('  async function token()')),state);
   vm.runInContext(src.slice(src.indexOf('  function settingsSignature('),src.indexOf('  function run(reason')),state);
   const snap={epoch:0,owner:'me',identity:'test',generation:1,lsObj:{key:'a'},sig:'s1'};
   state.acknowledge(snap,1);
@@ -499,6 +500,10 @@ console.log('cloud-save ok');
   state.acknowledge(snap,3);
   assert.equal(state.dirty,true);
   assert.equal(retries,2);
+  state.W.__yuwenLocal.ok=false;
+  assert.throws(()=>state.acknowledge(snap,4),/SAVE_AUTH/);
+  assert.equal(saved.rev,3);
+  state.W.__yuwenLocal.ok=true;
   state.setRec=()=>{};
   assert.throws(()=>state.acknowledge(snap,4),/SAVE_LOCAL/);
   state.S.uid='other';

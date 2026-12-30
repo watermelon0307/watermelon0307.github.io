@@ -32,6 +32,11 @@ try {
   const a=await open('A'),b=await open('B');
   const book={...originals.clean(originals.LIST[0],'custom').mod,id:'port',title:'港口'};
   await a.page.evaluate(async book=>{
+    // This case expects a single, unmodified cloud revision. A running
+    // actor can legitimately write inner_state after the first commit.
+    // Autonomous writes have their own coverage in living-soul and the
+    // follow-up sync checks in flush-receipt.
+    YWVecMemApp.db.setSetting('yw:initMode','none');
     const write=async body=>{
       const r=await fetch('/api/core/files',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
       if (!r.ok) throw Error('files '+r.status);

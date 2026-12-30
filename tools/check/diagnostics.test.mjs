@@ -18,7 +18,7 @@ function load() {
     YWOfficial: { base: 'fixture', health: { at: 123, status: 503, problem: 'unavailable', raw: secret }, usage: { used: 1, limit: 7, cat: secret } }
   };
   runInNewContext(source, { window, sessionStorage, navigator: {}, document: { querySelector: () => ({ getAttribute: () => "test" }) },
-    innerWidth: 400, innerHeight: 800, setInterval() {}, setTimeout: (fn, ms) => setTimeout(fn, ms).unref() });
+    innerWidth: 400, innerHeight: 800, setInterval() {}, clearTimeout, setTimeout: (fn, ms) => setTimeout(fn, ms).unref() });
   return { diag: window.YWDiag, listeners };
 }
 const { diag, listeners } = load();

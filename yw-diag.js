@@ -50,8 +50,16 @@
   window.addEventListener('error', function (e) { push({ m: e.message || (e.error && e.error.message) || '資源載入失敗', s: e.filename || (e.target && (e.target.src || e.target.href)) || '', l: e.lineno, p: cur() }); }, true);
   window.addEventListener('unhandledrejection', function (e) { var r = e.reason; push({ m: 'Promise：' + (r && (r.message || r)) , s: r && r.stack ? String(r.stack).split('\n')[1] : '', p: cur() }); });
   function cur() { try { return pageName(window.WarmthOS && window.WarmthOS.current); } catch (e) { return ''; } }
-  // 最近開過的畫面（每 2 秒看一次）
-  setInterval(function () { var c = cur(); if (c && pages[pages.length - 1] !== c) { pages.push(c); if (pages.length > 8) pages.shift(); } }, 2000);
+  // 記錄前景切換，短暫開啟的應用也不必等下一次輪詢。
+  function remember() {
+    var c = cur();
+    if (c && pages[pages.length - 1] !== c) {
+      pages.push(c);
+      if (pages.length > 8) pages.shift();
+    }
+  }
+  for (var event of ['wos:front','wos:shell-visible','pageshow']) window.addEventListener(event, remember);
+  remember();
   // 版本：網頁＋（App 裡才有的）App 建置編號
   function web() { var m = document.querySelector('meta[name="yw-build"]'); return m ? m.getAttribute('content') || '' : ''; }
   var appP = null;
@@ -60,9 +68,9 @@
     appP = new Promise(function (ok) {
       var C = window.Capacitor, pf = '', A = null, done = false;
       try { if (!C || typeof C.isNativePlatform !== 'function' || !C.isNativePlatform()) { ok(null); return; } pf = C.getPlatform(); A = C.Plugins && C.Plugins.App; } catch (e) { ok(null); return; }
-      var end = function (i) { if (done) return; done = true; ok({ platform: pf, build: i && i.build != null ? String(i.build) : '', version: i && i.version != null ? String(i.version) : '' }); };
+      var timer, end = function (i) { if (done) return; done = true; clearTimeout(timer); ok({ platform: pf, build: i && i.build != null ? String(i.build) : '', version: i && i.version != null ? String(i.version) : '' }); };
       if (!A || typeof A.getInfo !== 'function') { end(null); return; }
-      setTimeout(function () { end(null); }, 1500);
+      timer = setTimeout(function () { end(null); }, 1500);
       try { A.getInfo().then(end, function () { end(null); }); } catch (e) { end(null); }
     });
     return appP;
@@ -78,6 +86,14 @@
     if (c && l[l.length - 1] !== c) l.push(c);
     for (var i = l.length - 1; i >= 0; i--) if (!skip || skip.indexOf(l[i]) < 0) return l[i];
     return '';
+  }
+  async function limited(result) {
+    var timer;
+    try {
+      return await Promise.race([result, new Promise(resolve => {
+        timer = setTimeout(() => resolve(null), 1500);
+      })]);
+    } finally { clearTimeout(timer); }
   }
   async function services() {
     var report = { gateway: 'unchecked', sync: 'unknown', cache: 'unavailable', voice: 'unknown' };
@@ -101,16 +117,14 @@
     } catch { report.sync = 'unavailable'; }
     try {
       if (window.caches && web()) {
-        var names = await Promise.race([
-          window.caches.keys(),
-          new Promise(resolve => setTimeout(() => resolve(null), 1500))
-        ]);
+        var names = await limited(window.caches.keys());
         report.cache = names === null ? 'timeout' : names.includes('yw-shell-' + web()) ? 'present' : 'missing';
       }
     } catch { report.cache = 'unavailable'; }
     return report;
   }
   function snapshot() {
+    remember();
     var sc = window.screen || {};
     var s = {
       build: web(), channel: CHANNEL, at: new Date().toISOString(), ua: navigator.userAgent, lang: navigator.language,
@@ -128,7 +142,7 @@
       var official = window.YWOfficial?.is?.(d.baseUrl);
       return { name: official ? '餘溫官方' : '自訂服務', kind: ['openai', 'anthropic', 'gemini'].includes(d.kind) ? d.kind : 'other' };
     }).catch(function () { return null; });
-    return Promise.all([Promise.race([prov, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]), app(), services()]).then(function (r) {
+    return Promise.all([limited(prov), app(), services()]).then(function (r) {
       s.services = r[2];
       if (r[0]) s.ai = r[0];
       if (r[1]) s.app = r[1];   // App 版：{ platform: 'android'|'ios', build: 建置編號, version }

@@ -17,7 +17,8 @@
  */
 (function () {
   'use strict';
-  if (window.ywLock) return;
+  // A network retry may be replacing the minimal entry fallback.
+  if (window.ywLock && window.ywLock.real) return;
   var NAME = 'yuwen-html-app', TAKE = 'yw.lock.take', MOVED = 'yw.lock.moved';
   var ch = null, release = null, yielded = false, waiting = false, giveUpFn = null;
   var PING_MS = 1200;
@@ -83,34 +84,80 @@
     release = rel;
     waiting = false;
     document.dispatchEvent(new CustomEvent('yw:writer-ready'));
+    var state = '', ui;
+    try { sessionStorage.removeItem(MOVED); sessionStorage.removeItem(TAKE); } catch (e) { /* optional */ }
+    function publish(t) {
+      if (ch) try { ch.postMessage({ t:t }); } catch (e) { /* the lock is authoritative */ }
+    }
+    function done(why) {
+      state = why;
+      try { stopWrites && stopWrites(); } catch (e) { /* do not keep an obsolete writer */ }
+      var finish = release;
+      release = null;
+      if (finish) finish();
+      if (why === 'hide') return;
+      ui = card('餘溫換到另一個分頁了', why === 'lost'
+        ? '另一個分頁已接手。請到那裡核對最新訊息。這個分頁已停止寫入。'
+        : '這個分頁的資料已經存好，已停止寫入。', '想回到這裡用，按下面的按鈕。', '在這裡繼續使用');
+      ui.btn.addEventListener('click', function () {
+        try { sessionStorage.setItem(TAKE, '1'); } catch (e) { /* optional */ }
+        location.reload();
+      });
+    }
+    function drain() {
+      if (!release || state === 'saving') return;
+      state = 'saving';
+      publish(state);
+      ui = card('正在儲存最新內容', '存好後會在另一個分頁打開。', '請保持這個分頁開啟。', '正在儲存…');
+      ui.btn.disabled = true;
+      var p;
+      try { p = flushAll && flushAll(); } catch (e) { p = Promise.reject(e); }
+      Promise.resolve(p).then(function () {
+        if (release === rel) done('saved');
+      }, function () {
+        if (release !== rel) return;
+        state = 'unsaved';
+        publish(state);
+        ui.box.setAttribute('data-unsaved','1');
+        ui.title.textContent = '還沒存好，已暫停交接';
+        ui.text.textContent = '請保持這個分頁開啟。確認有足夠儲存空間後，再試一次。';
+        ui.note.textContent = '另一個分頁會等到存檔成功才接手。';
+        ui.btn.disabled = false;
+        ui.btn.textContent = '重試儲存並交接';
+        ui.btn.addEventListener('click', drain, { once:true });
+      });
+    }
     function giveUp(why) {
-      if (yielded) return;
+      if (!release) return;
+      if (yielded) {
+        if (why === 'lost') done('lost');
+        else if (why === 'other') publish(state);
+        return;
+      }
       yielded = true;
       document.dispatchEvent(new CustomEvent('yw:writer-paused'));
-      var p = null;
-      if (why !== 'lost') { try { p = flushAll && flushAll(); } catch (e) { p = null; } }   // 被收回時不存：新分頁已經在寫了   // 這一刻就開始寫（寫入的交易同步建立），不等寫完
-      try { stopWrites && stopWrites(); } catch (e) { /* 略過 */ }   // 之後不再寫，舊的這份不會蓋掉新分頁的資料
-      var done = function () { try { release && release(); } catch (e) { /* 略過 */ } release = null; };
-      if (why === 'hide') { done(); return; }   // 頁面正要被暫存：不能等
-      Promise.resolve(p).then(done, done);
-      // 接手的分頁開好之後會廣播 took：這時才重新載入成「等待」畫面（背景的排程、主動訊息全部停下來）。
-      // 不能一讓出就重新載入：兩邊會同時搶鎖
-      var ui = card('餘溫換到另一個分頁了', '你在另一個分頁按了「在這裡使用」。這個分頁的資料已經存好，不會再寫入。', '想回到這裡用，按下面的按鈕（另一個分頁會讓出來）。', '在這裡繼續使用');
-      ui.btn.addEventListener('click', function () { try { sessionStorage.setItem(TAKE, '1'); } catch (e) { /* 略過 */ } location.reload(); });
+      if (why === 'other') { drain(); return; }
+      // A page entering the back cache cannot depend on future callbacks.
+      if (why === 'hide') {
+        try { Promise.resolve(flushAll && flushAll()).catch(function () {}); } catch (e) { /* pagehide */ }
+      }
+      done(why);
     }
     giveUpFn = giveUp;
     if (ch) {
       ch.onmessage = function (ev) {
         var t = ev && ev.data && ev.data.t;
-        if (t === 'ping') { if (!yielded) { try { ch.postMessage({ t: 'pong', hidden: document.visibilityState === 'hidden' }); } catch (e) { /* 略過 */ } } }
+        if (t === 'ping' && release) {
+          try { ch.postMessage({ t:'pong', hidden:!yielded && document.visibilityState === 'hidden', state:state }); } catch (e) { /* optional */ }
+        }
         else if (t === 'takeover') giveUp('other');
-        else if (t === 'took' && yielded) { try { sessionStorage.setItem(MOVED, '1'); } catch (e) { /* 略過 */ } location.reload(); }
+        else if (t === 'took' && state === 'saved') { try { sessionStorage.setItem(MOVED, '1'); } catch (e) { /* 略過 */ } location.reload(); }
       };
       try { ch.postMessage({ t: 'took' }); } catch (e) { /* 略過 */ }   // 告訴讓出來的分頁：這裡開好了
     }
     // iPhone Safari 換頁時把整頁暫存（persisted）：存檔、放掉鎖；被叫回來就重新載入
     window.addEventListener('pagehide', function (ev) { if (ev.persisted) giveUp('hide'); });
-    window.addEventListener('pageshow', function (ev) { if (ev.persisted && yielded) location.reload(); });
+    window.addEventListener('pageshow', function (ev) { if (ev.persisted && yielded && !release) location.reload(); });
   }
 
   // 主程式拿不到鎖：另一個分頁（或被暫存的舊頁面）正在用
@@ -125,6 +172,17 @@
     ui.box.id = 'ywlock';
     ui.box.setAttribute('data-busy', '1');
     var asked = false, t = 0;
+    function progress(state) {
+      if (state !== 'saving' && state !== 'unsaved') return;
+      // A full disk or a long commit is not a reason to steal the lock.
+      clearTimeout(t);
+      stealMode = false;
+      ui.btn.disabled = true;
+      ui.btn.textContent = state === 'saving' ? '等候儲存…' : '等候另一個分頁重試';
+      ui.warn.hidden = state !== 'unsaved';
+      ui.warn.textContent = '另一個分頁還沒存好。請回到那裡重試儲存。';
+    }
+    if (ch) ch.addEventListener('message', function (e) { progress(e.data && e.data.t); });
     function ask() {
       if (!ch) { ui.warn.hidden = false; ui.warn.textContent = '這個瀏覽器沒辦法通知另一個分頁，請直接把它關掉。'; return; }
       asked = true;
@@ -157,7 +215,12 @@
         .catch(function () { location.reload(); });
     }
     // check() 已經問過、有分頁回答：直接顯示說明卡；對方在背景就請它讓出來
-    if (pong || !ch) { waitFree(); if (take || (pong && pong.hidden)) ask(); return asked; }
+    if (moved || pong || !ch) {
+      waitFree();
+      if (pong && pong.state) progress(pong.state);
+      else if (take || (!moved && pong && pong.hidden)) ask();
+      return asked;
+    }
     // （舊的流程：沒有先 check 的情況）先問一聲有沒有正在用的分頁
     ui.box.hidden = true;   // 確認期間（約 1 秒）繼續顯示開機畫面，不閃說明卡
     var answered = false;
@@ -168,7 +231,8 @@
         answered = true;
         ui.box.hidden = false;
         waitFree();                              // 另一個分頁關掉就自動打開
-        if (take || d.hidden) ask();             // 對方在背景（沒在看）→ 直接請它讓出來，換到這裡
+        if (d.state) progress(d.state);
+        else if (take || d.hidden) ask();             // 對方在背景（沒在看）→ 直接請它讓出來，換到這裡
       }
       if (prev) prev.call(ch, ev);
     };
@@ -191,9 +255,15 @@
   function check(flushAll, stopWrites) {
     return new Promise(function (resolve) {
       if (!ch || !('locks' in navigator)) { resolve('busy'); return; }
+      // This page reloaded because it just handed off successfully. Never
+      // interpret a slow or hidden new writer as a request to take it back.
+      try { if (sessionStorage.getItem(MOVED) === '1') { resolve('busy'); return; } } catch (e) { /* optional */ }
       var done = false;
       function fin(v) { if (done) return; done = true; try { ch.removeEventListener('message', onMsg); } catch (e) { /* 略過 */ } resolve(v); }
-      function onMsg(ev) { var d = ev && ev.data; if (d && d.t === 'pong') { pong = d; fin('busy'); } }
+      function onMsg(ev) { var d = ev && ev.data; if (d && (d.t === 'pong' || d.t === 'saving' || d.t === 'unsaved')) {
+        pong = d.t === 'pong' ? d : { state:d.t };
+        fin('busy');
+      } }
       ch.addEventListener('message', onMsg);
       try { ch.postMessage({ t: 'ping' }); } catch (e) { /* 略過 */ }
       setTimeout(function () {
@@ -216,13 +286,12 @@
 
   // 鎖被別的分頁收回了（這頁之前沒回應，例如被凍結）：馬上停止寫入，說明已經換到別的分頁
   function lost() {
-    if (yielded || !release) return;
-    release = null;
-    if (giveUpFn) giveUpFn('lost');
+    if (release && giveUpFn) giveUpFn('lost');
   }
 
   // Safari without Web Locks can still use the original local service.
   function writable() { return !yielded && !waiting; }
   function ready() { return writable() && (!navigator.locks || !!release || !!window.__yuwenLocal); }
-  window.ywLock = { real: true, writable: writable, ready: ready, held: held, busy: busy, lost: lost, check: check };
+  function draining() { return yielded && !!release; }
+  window.ywLock = { real: true, draining: draining, writable: writable, ready: ready, held: held, busy: busy, lost: lost, check: check };
 })();

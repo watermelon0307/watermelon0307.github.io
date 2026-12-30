@@ -12,7 +12,7 @@ function fixture(){
   const events=[],timers=new Map(),settings={a:'v1'}
   let identity='A',clock=1
   const ctx=vm.createContext({
-    W:{addEventListener(){}},S:{uid:'me',state:'idle'},comparison:null,sessionEpoch:0,
+    W:{addEventListener(){},__yuwenLocal:{ok:true,files:new Map(),flush(){},put(){}}},S:{uid:'me',state:'idle'},comparison:null,sessionEpoch:0,
     K_REC:'receipt',lsGet:()=>null,lsExport:()=>({...settings}),lsSeen:'',
     set(){},overlay(){},onErr(e){throw e},scope:()=>identity,isOn:()=>true,
     heldForReview:()=>false,assertSession(epoch){assert.equal(epoch,ctx.sessionEpoch)},
@@ -20,6 +20,7 @@ function fixture(){
     setTimeout(fn,ms){timers.set(++clock,{fn,ms});return clock},
     clearTimeout(id){timers.delete(id)}
   })
+  vm.runInContext(code.slice(code.indexOf('  function local()'),code.indexOf('  async function token()')),ctx)
   vm.runInContext(code.slice(first,last)+`
     this.snapshot=()=>({epoch:sessionEpoch,identity:scope(),owner:S.uid,
       receipt:null,generation:edits,lsObj:lsExport()})
@@ -38,6 +39,16 @@ function fixture(){
     }
   }
 }
+
+test('After local replacement a late cloud acknowledgement cannot discard a queued edit',()=>{
+  const t=fixture()
+  t.change()
+  const snap=t.ctx.snapshot()
+  t.ctx.W.__yuwenLocal.ok=false
+  assert.throws(()=>t.ctx.acknowledge(snap),/SAVE_AUTH/)
+  assert.equal(t.ctx.state().dirty,true)
+  assert.equal(t.events.length,0)
+})
 
 test('A flush already covered by the accepted snapshot cannot trigger a second sync',async()=>{
   const t=fixture()

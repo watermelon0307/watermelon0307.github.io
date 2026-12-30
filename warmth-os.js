@@ -584,7 +584,7 @@
       if (!betaDue() || ++tries > 480) return;   // 最多看 20 分鐘；下次打開再說
       let busyNow = !visible || !booted || html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || dreamFront || html.classList.contains("wos-dreaming") ||
         wins.length !== 1 || !(wins[0] && wins[0].ready) || busy > 0 || instSheet || instCard || CALL_RE.test(location.hash) || document.hidden ||
-        !!document.querySelector("#ywn, #wos-stuck, #wos-lockfail, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
+        !!document.querySelector("#ywn, #ywcn, #ywgift, #wos-stuck, #wos-lockfail, #ywlock, .yid-gate, .wos-opening.front") || !!(window.YWTutorial && window.YWTutorial.running);   // 新手教學正在跑：歡迎卡會蓋住提示卡，等教學停了再說
       if (!busyNow) { try { const id = window.YowenID, se = id && id.session ? id.session() : null; if (id && !(se && se.id)) busyNow = true; } catch { busyNow = true; } }   // 還沒登入
       if (busyNow) { betaClear = 0; betaT = setTimeout(tryBeta, 2500); return; }
       if (!betaClear) betaClear = Date.now();

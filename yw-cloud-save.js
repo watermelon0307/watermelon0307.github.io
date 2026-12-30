@@ -375,7 +375,9 @@
   async function sha(bytes) {
     const c = hcache.get(bytes); if (c) return c;
     const b = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-    let h = ''; for (let i = 0; i < b.length; i++) h += ('0' + b[i].toString(16)).slice(-2);
+    let h = '';
+    if (typeof b.toHex === 'function') h = b.toHex();
+    else for (let i = 0; i < b.length; i++) h += ('0' + b[i].toString(16)).slice(-2);
     hcache.set(bytes, h); return h;
   }
   function pipe(bytes, Stream) { return new Response(new Blob([bytes]).stream().pipeThrough(new Stream('gzip'))).arrayBuffer().then(function (b) { return new Uint8Array(b); }); }
@@ -682,6 +684,25 @@
   function manifestSignature(files, lsHash) {
     return sha(enc(files.map(function (f) { return f.p + '\n' + f.h; }).join('\n') + '\n#' + lsHash));
   }
+  // WebCrypto copies the input. Keep at most four small copies and a
+  // combined 1 MiB in flight. Larger media and SQL images run alone.
+  // Preserve path order for current and historical manifest signatures.
+  async function labelFiles(files,epoch) {
+    const small=[];
+    async function label(f) {
+      if (epoch!==sessionEpoch) throw mkErr('SAVE_AUTH');
+      f.h=await sha(f.bytes);
+    }
+    for (const f of files) {
+      f.n=f.bytes.byteLength;
+      f.h=hcache.get(f.bytes);
+      if (!f.h) {
+        if (f.n>262144) await label(f);
+        else small.push(f);
+      }
+    }
+    await pool(small,4,label);
+  }
   async function snapshot() {
     const epoch = sessionEpoch, owner = S.uid, identity = scope(), receipt = lsGet(K_REC);
     const L = local(); if (!L) throw mkErr('SAVE_LOCAL');
@@ -696,8 +717,11 @@
     const source = L.portableFiles ? L.portableFiles() : L.files;
     source.forEach(function (bytes, p) { if (String(p).indexOf('/tts/') < 0) files.push({ p: String(p), bytes: bytes }); });
     files.sort(function (a, b) { return a.p < b.p ? -1 : a.p > b.p ? 1 : 0; });
-    for (const f of files) { f.h = await sha(f.bytes); f.n = f.bytes.byteLength; }
+    // Capture settings alongside the file references, before the first
+    // asynchronous digest. Edits during hashing belong to the next revision.
     const lsObj = lsExport(), lb = enc(JSON.stringify(lsObj, Object.keys(lsObj).sort()));
+    await labelFiles(files,epoch);
+    assertSession(epoch);
     const ls = { p: '#ls', bytes: lb, h: await sha(lb), n: lb.byteLength };
     const sig = await manifestSignature(files, ls.h);
     assertSession(epoch);
@@ -783,24 +807,35 @@
   // 只算真的由人觸發的事件（程式自己派發的不算）
   function markAct(e) { if (e && e.isTrusted === false) return; actAt = Date.now(); if (actAt - actSaved > 15000) { actSaved = actAt; lsSet(K_ACT, String(actAt)); } }
   function flushAct() { if (actAt !== actSaved) { actSaved = actAt; lsSet(K_ACT, String(actAt)); } }
-  function userActive(r) { return actAt > ((r && r.at) || 0); }
-  // App 都開在同源的 iframe 裡：每個框架各掛一次監聽（換頁後視窗是新的，下一輪會補上）
+  function recentActivation() {
+    if (document.visibilityState === 'visible' && navigator.userActivation?.isActive) markAct();
+  }
+  function userActive(r) {
+    recentActivation();
+    return actAt > ((r && r.at) || 0);
+  }
+  // Observe each new frame at load time. A user can type before the
+  // previous two-second poll would have attached. Reloads have new globals.
   function hook(win, depth) {
     try {
       if (!win.__ywclAct) {
         win.__ywclAct = 1;
         win.addEventListener('pointerdown', markAct, { capture: true, passive: true });
         win.addEventListener('keydown', markAct, { capture: true, passive: true });
+        win.addEventListener('input', markAct, { capture: true, passive: true });
+        if (depth < 3) win.document.addEventListener('load', function (e) {
+          if (e.target?.localName === 'iframe') hook(e.target.contentWindow, depth + 1);
+        }, { capture: true, passive: true });
       }
       if (depth < 3) for (let i = 0; i < win.frames.length; i++) hook(win.frames[i], depth + 1);
     } catch (e) { /* 不同源的框架碰不到：靠下面的 userActivation */ }
   }
+  function attachActivity() { if (document.visibilityState !== 'hidden') hook(W, 0); }
   hook(W, 0);
-  setInterval(function () {
-    if (document.visibilityState !== 'visible') return;
-    hook(W, 0);
-    const ua = navigator.userActivation; if (ua && ua.isActive) markAct();
-  }, 2000);
+  W.addEventListener('pageshow',attachActivity);
+  W.addEventListener('wos:front',attachActivity);
+  W.addEventListener('blur',recentActivation);
+  document.addEventListener('visibilitychange',attachActivity);
 
   // ---------------------------------------------------------------- 上傳／取回
   let busy = null, again = false, timer = 0, firstDirty = 0, dirty = false, retryMs = 0;
@@ -820,7 +855,14 @@
     if (retryAt > now) { wake('retry', retryAt - now); return; }
     wake(reason, now - firstDirty > 45000 ? 0 : ms);
   }
-  let edits = 0;
+  // A local commit can outlive its page and its debounce timer. A matching
+  // remote version proves only what we last downloaded or uploaded, not
+  // that this tab has compared the current device files with that version.
+  let compared=null, edits=0;
+  function alreadyCompared(){
+    return compared && compared.epoch===sessionEpoch && compared.owner===S.uid &&
+      compared.identity===scope() && compared.receipt===lsGet(K_REC);
+  }
   function changed(ms) {
     edits++;
     const notify = !dirty && isOn() && S.state === 'idle';
@@ -847,7 +889,7 @@
   }
   function assertOwner(snap) {
     assertSession(snap.epoch);
-    if (!isOn() || snap.owner !== S.uid || snap.identity !== scope()) throw mkErr('SAVE_AUTH');
+    if (!local() || !isOn() || snap.owner !== S.uid || snap.identity !== scope()) throw mkErr('SAVE_AUTH');
     assertReceipt(snap.receipt);
   }
   function acknowledge(snap, rev) {
@@ -860,6 +902,8 @@
     }
     lsSeen = settingsSignature(lsExport());
     dirty = snap.generation !== edits || lsSeen !== settingsSignature(snap.lsObj);
+    // Retain only the confirmed receipt, never the file map or settings.
+    compared={epoch:snap.epoch,owner:snap.owner,identity:snap.identity,receipt:snap.receipt};
     if (dirty) schedule(4000);
     set('idle');
   }
@@ -962,6 +1006,10 @@
     checkVersion(found);
     return found;
   }
+  // Enabling sync while the very first version check is still on the
+  // wire can adopt that result. Never reuse a completed check, a request
+  // for another owner, or a list belonging to a restore or an upload.
+  let openingCheck = null;
   async function doSync(reason, opt) {
     const epoch = sessionEpoch;
     const tok = await token(), uid = uidOf(tok);
@@ -971,9 +1019,17 @@
     if (!SB) { set('unavailable'); return; }
     if (!local()) return;
     const sc = scope();
-    const meta = await latest(sc);
+    const opening = reason === 'boot' && !isOn() && busy
+      ? {job:busy,epoch,uid,sc,enabled:false} : null;
+    if (opening) openingCheck = opening;
+    let meta;
+    try { meta = await latest(sc); }
+    finally { if (opening && openingCheck === opening) openingCheck = null; }
     assertSession(epoch);
     if (scope() !== sc || S.uid !== uid) throw mkErr('SAVE_AUTH');
+    // Apply the same user-initiated conflict and force-check policy as
+    // enable() after startup. The snapshot and receipt checks still run.
+    if (opening?.enabled) { reason = 'manual'; opt = {...opt,force:true}; }
     S.cloud = meta;
     if (!isOn()) { set('off'); if (reason === 'boot') return offer(meta); return; }
     const r = rec(), cloudRev = meta ? Number(meta.rev) : 0;
@@ -987,7 +1043,7 @@
       return choose('first', full || meta, snap, reason);
     }
     if (meta && cloudRev === Number(r.rev) && (!r.updated || r.updated === meta.updated_at)) {
-      if (!dirty && !userActive(r) && !opt.force) { set('idle'); return; }
+      if (!dirty && !userActive(r) && !opt.force && alreadyCompared()) { set('idle'); return; }
       const snap = await snapshot();
       if (snap.sig === r.sig) { acknowledge(snap); return; }
       if (localEmpty(await summary()) && cloudHas(meta)) { console.warn('[雲端存檔] 這台是空的、雲端有資料：不自動上傳蓋掉，讓使用者選'); return choose('conflict', meta, snap, reason); }
@@ -1854,11 +1910,30 @@
   }
   // 最近一份有角色的舊版本（沒登入、伺服器還沒更新、沒有 → null）：給「這台沒有角色」的提示用
   async function goodHistory() {
-    const epoch = sessionEpoch;
-    if (!SB || !uidOf(await token()) || epoch !== sessionEpoch) return null;
-    try { const a = await rpc('warmth_save_history_list', { p_scope: scope() }); return (Array.isArray(a) ? a : []).filter(function (x) { return (Number(x && x.summary && x.summary.chars) || 0) > 0; })[0] || null; } catch (e) { return null; }
+    const epoch = sessionEpoch, sc = scope(), viewer = local();
+    if (!SB || !viewer) return null;
+    const uid = uidOf(await token());
+    const current = () => uid && (!S.uid || S.uid === uid) && epoch === sessionEpoch &&
+      sc === scope() && local() === viewer && W.YWIdn?.isCurrent?.() !== false;
+    if (!current()) return null;
+    try {
+      const rows = await rpc('warmth_save_history_list', { p_scope: sc });
+      if (!current() || !Array.isArray(rows)) return null;
+      return rows.find(row => Number(row?.summary?.chars) > 0) || null;
+    } catch (e) { return null; }
   }
-  function enable() { if (!S.uid) return; lsDel(K_OPT); lsSet(K_ON, S.uid); S.snooze = false; set('idle'); return run('manual', { force: true }); }
+  function enable() {
+    if (!S.uid) return;
+    const opening = openingCheck;
+    const join = opening && opening.job === busy && opening.epoch === sessionEpoch &&
+      opening.uid === S.uid && opening.sc === scope() && !comparison;
+    lsDel(K_OPT);
+    lsSet(K_ON, S.uid);
+    S.snooze = false;
+    if (join) opening.enabled = true;
+    set('idle');
+    return join ? opening.job : run('manual', { force: true });
+  }
   function disable() {
     if (S.uid) lsSet(K_OPT, S.uid);
     lsDel(K_ON);
@@ -1895,6 +1970,8 @@
   document.addEventListener('yowen:authenticated', function () { started = false; S.snooze = false; start(); });
   function invalidate() {
     sessionEpoch++;
+    openingCheck = null;
+    compared=null;
     stopComparison();
     clearTimeout(timer);
     firstDirty = retryMs = retryAt = throttledUntil = 0;
@@ -1943,7 +2020,9 @@
   });
   // 各 App 存在 localStorage 的東西沒有寫入通知：使用者有在用的時候，每半分鐘看一次有沒有變
   setInterval(function () {
-    if (!isOn() || busy || document.visibilityState !== 'visible' || actAt <= lsAt) return;
+    if (document.visibilityState !== 'visible' || !isOn() || busy) return;
+    recentActivation();
+    if (actAt <= lsAt) return;
     lsAt = Date.now();
     let s;
     try { s = settingsSignature(lsExport()); } catch (e) { onErr(e); return; }

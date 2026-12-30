@@ -6,6 +6,7 @@ import {localBrowser} from '../check/browser-fixture.mjs';
 
 const {browser,context,page:a,base,srv}=await localBrowser();
 const errors=[],calls=[];
+const interrupted=process.argv.includes('--interrupted');
 const path='/api/conversations/handover';
 const ready=tab=>tab.waitForFunction(()=>window.__yuwenLocal?.ok&&window.ywLock?.ready()&&
   window.YWVecMemApp?.db&&window.WarmthOS?.homeReady,null,{timeout:45000});
@@ -31,7 +32,7 @@ const install=async tab=>{
   },path);
 };
 const busy='#ywlock[data-busy="1"] button';
-const take=async (to,from)=>{
+const take=async (to,from,retry=false)=>{
   await to.locator(busy).waitFor({state:'visible',timeout:30000});
   assert.equal(await to.evaluate(()=>ywLock.writable()),false);
   await to.waitForFunction(async()=>{
@@ -39,16 +40,60 @@ const take=async (to,from)=>{
     const app=x=>x.name==='yuwen-html-app';
     return locks.held.filter(app).length===1 && locks.pending.filter(app).length===1;
   });
+  if(retry)await from.evaluate(()=>{
+    const db=YWVecMemApp.db,raw=db.raw;
+    const copy=raw.exportSnapshot,submit=raw.writeSnapshot;
+    raw.exportSnapshot=()=>{throw new DOMException('fixture full','QuotaExceededError')};
+    db.setSetting('handoff-test','first');
+    window.recoverLocal=()=>{
+      raw.exportSnapshot=copy;
+      raw.writeSnapshot=async function(...args){
+        raw.writeSnapshot=submit;
+        const ok=await submit.apply(this,args);
+        // A previously queued write completes during the transfer.
+        db.setSetting('handoff-test','during');
+        return ok;
+      };
+    };
+  });
   await to.locator(busy).click();
+  if(retry){
+    const button=from.locator('#ywlock[data-unsaved="1"] button');
+    await button.waitFor({state:'visible'});
+    await to.waitForFunction(()=>!!document.querySelector('#ywlock[data-busy="1"] .w:not([hidden])'));
+    assert.equal(await to.locator(busy).isDisabled(),true);
+    assert.deepEqual(await from.evaluate(()=>[ywLock.draining(),ywLock.writable(),YWVecMemApp.db.raw.saveFailed]),[true,false,true]);
+    assert.equal(await to.evaluate(()=>!!window.__yuwenLocal),false);
+    const locks=await from.evaluate(async()=>{
+      const state=await navigator.locks.query();
+      const db=l=>l.name==='yuwen-html-app';
+      return [state.held.filter(db).length,state.pending.filter(db).length];
+    });
+    assert.deepEqual(locks,[1,1],'failed save must retain the lock');
+    await from.evaluate(()=>recoverLocal());
+    await button.click();
+  }
   await install(to);
+  if(retry)assert.equal(await to.evaluate(()=>YWVecMemApp.db.getSetting('handoff-test')),'during');
   await from.locator(busy).waitFor({state:'visible',timeout:30000});
   assert.equal(await from.evaluate(()=>ywLock.writable()),false);
+  assert.deepEqual(await from.evaluate(()=>window.unrequestedTake),[],'previous owner tried to acquire again');
   assert.equal(await to.evaluate(()=>ywLock.writable()),true);
 };
 try{
   await context.route(u=>u.origin===base&&u.pathname==='/',r=>r.continue({url:base+'/index.html'}));
   await context.addInitScript(()=>{
     if(self!==top)return;
+    // A page reloading after a transfer must not race its successor, even
+    // when the latter is hidden or too busy to answer the first ping.
+    window.unrequestedTake=[];
+    if(sessionStorage.getItem('yw.lock.moved')==='1'){
+      const send=BroadcastChannel.prototype.postMessage;
+      BroadcastChannel.prototype.postMessage=function(msg){
+        if(this.name==='yuwen-html-app' && ['ping','takeover'].includes(msg?.t))unrequestedTake.push(msg.t);
+        return send.call(this,msg);
+      };
+    }
     const user={id:'00000000-0000-4000-8000-000000000484',login:'test',nick:'測試'};
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}});
     sessionStorage.setItem('warmth.intro.session','1');
@@ -84,7 +129,7 @@ try{
   assert.equal(original.n,2);
   assert.equal(calls.length,0);
   // Deliberately do not flush here. The product must flush before yielding.
-  await take(b,a);
+  await take(b,a,interrupted);
   const moved=await b.evaluate(async({first,next})=>{
     const waiting=await callChat('/burst');
     const replay=await callChat('/messages',{text:'只保留這句新的筆記',operationId:'handover-operation-two'});

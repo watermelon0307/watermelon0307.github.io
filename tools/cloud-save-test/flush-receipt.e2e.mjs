@@ -4,7 +4,28 @@ import assert from 'node:assert/strict'
 import { createAccount, withDevices } from './live-devices.mjs'
 const who=await createAccount()
 await withDevices(async open=>{
-  const a=await open(who.first)
+  // Make the startup race reproducible even on a fast loopback. Hold
+  // only the first version-list request. GoTrue, RLS, the response body
+  // and both later commits remain the actual local services.
+  const phone=process.argv.includes('--webkit')
+  let release,entered
+  const gate=new Promise(resolve=>{release=resolve})
+  const firstRead=new Promise(resolve=>{entered=resolve})
+  const intercept=async(_route,path)=>{
+    if(path==='/rest/v1/rpc/warmth_save_list'){
+      entered()
+      await gate
+    }
+    return false
+  }
+  const a=await open(who.first,{phone,width:phone?390:1180,intercept})
+  let deadline
+  try {
+    await Promise.race([firstRead,new Promise((_,reject)=>{
+      deadline=setTimeout(()=>reject(Error('No startup metadata read')),10000)
+    })])
+  } finally { clearTimeout(deadline) }
+  await a.page.exposeFunction('releaseInitialCheck',release)
   const hits=method=>a.requests.filter(r=>r.path.includes('/rpc/warmth_save_'+method)).length
   const first=await a.page.evaluate(async()=>{
     const local=__yuwenLocal,normal=local.flush,mark=window.__yuwenDirty
@@ -16,7 +37,11 @@ await withDevices(async open=>{
       db.run("INSERT INTO todos(id,title,created_by,created_at) VALUES(?,?,?,?)",'td_save_1','歸檔','user',Date.now())
       return normal.apply(this,args)
     }
-    try { await YWCloud.enable() }
+    try {
+      const enabled=YWCloud.enable()
+      await window.releaseInitialCheck()
+      await enabled
+    }
     finally { local.flush=normal;window.__yuwenDirty=mark }
     const {state,cloud}=YWCloud.status()
     // A later same-window notice receipt is not a database write.
@@ -27,6 +52,7 @@ await withDevices(async open=>{
   assert.equal(first.state,'idle')
   assert.equal(first.rev,1)
   const reads=hits('list')
+  assert.equal(reads,1,'enabling should adopt the pending startup check')
   assert.equal(hits('commit'),1)
   await a.page.waitForFunction(at=>Date.now()-at>8500,first.at)
   assert.equal(hits('list'),reads,'the accepted write should no longer trigger a save check')

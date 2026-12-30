@@ -16,7 +16,10 @@ const artwork = new Map(await Promise.all(JSON.parse(source.match(/const APPLE_F
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
 const chunks = new Map(await Promise.all(JSON.parse(source.match(/const (?:ENTRY_MODULE_FILES|CLASSIC_VIEW_FILES) = (\[[^\n]+\]);/)?.[1] || '[]')
   .map(async ([name])=>[name,await readFile(new URL('../../'+name,import.meta.url))])));
-const accountPaths=reference && !source.includes('const PROFILE_ENTRY =') ? [] : accountScripts;
+const accountPaths=reference
+  ? JSON.parse(source.match(/const PROFILE_ENTRY = (\[[^\n]+\]);/)?.[1] || '[]')
+  : accountScripts;
+assert.ok(accountPaths.every(path=>accountScripts.includes(path)));
 const accounts=new Map(await Promise.all(accountPaths.map(async path=>
   [path,await readFile(new URL('../../'+path,import.meta.url))])));
 const shell='yw-shell-'+build, key='os/chat-real.js',removed='os/chat-forms.css';

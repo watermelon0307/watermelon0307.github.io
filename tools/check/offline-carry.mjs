@@ -339,7 +339,7 @@ const patchPaths=[...largeShell,...smallShell];
 const patches=[];
 let patchBytes=0, smallBytes=0;
 const entryTags=new Map([['index.app.js',2],['yw-device.js',1],['yw-mind.js',1],['yw-share.js',1],['os/badge.js',1],['yw-tutorial.css',1],
-  ['yowen-id.js',1],['yowen-supabase.js',1],['yw-profile-sync.js',1]]);
+  ['yowen-id.js',1],['yowen-supabase.js',1],['yw-profile-sync.js',1],['yw-diag.js',1],['yw-notice.js',1],['yw-gift.js',1]]);
 assert.ok(src.includes('for (const path of '+JSON.stringify([...entryTags.keys()])+') {'),
   'Every content-versioned entry must have a matching offline alias');
 let entryHtml=withSettings;

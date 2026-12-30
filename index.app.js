@@ -2746,7 +2746,8 @@ function ywObserveFiles(db) {
 function ywCanReconnect(lost) {
   return !lost.stale && lost===ywDisconnected && lost.db===JE && lost.epoch===ywFileEpoch &&
     !gF && !ywRestoreTransaction && ywLoadOk && !ywGaveUp && !!lost.owner &&
-    ywBootOwnerMatches(lost.owner) && globalThis.ywLock?.writable?.()!==false;
+    ywBootOwnerMatches(lost.owner) &&
+    (globalThis.ywLock?.writable?.()!==false || globalThis.ywLock?.draining?.()===true);
 }
 function ywCheckReceipt(db) {
   const files=new Map();
@@ -2825,7 +2826,73 @@ function ywReconnect(lost) {
   }).finally(()=>{ active=false; lost.retry=null; });
   return lost.retry;
 }
-function ywReadRange(range,speech,data) {
+function ywReadRange(range,speech,store,read,remember,nextRange) {
+  // Index only synthesized clips. Read any other data in this directory
+  // normally, in key order. Keep the entire range in one readonly tx.
+  if (speech && store.getAllKeys && store.getAll) {
+    const limit=64;
+    function list(query) {
+      read(store.getAllKeys(query,limit),keys=>{
+        const next=()=>{
+          if (keys.length<limit) { nextRange(); return; }
+          list(IDBKeyRange.bound(keys[keys.length-1],range.upper,true,true));
+        };
+        if (!keys.some(ywSpeechCache.generated)) {
+          read(store.getAll(query,limit),rows=>{
+            if (rows.length!==keys.length) throw new Error("存檔鍵值數量不符");
+            rows.forEach((value,i)=>remember(keys[i],value));
+            next();
+          });
+          return;
+        }
+        for (const key of keys) {
+          if (ywSpeechCache.generated(key)) data.clips.add(key);
+          else read(store.get(key),value=>remember(key,value));
+        }
+        next();
+      });
+    }
+    list(range);
+    return;
+  }
+  // 新版瀏覽器可一起取得鍵和值。舊版在同一交易依相同範圍、順序和數量配對。
+  const records = typeof store.getAllRecords === "function";
+  if (!records && (typeof store.getAllKeys !== "function" || typeof store.getAll !== "function")) {
+    read(store.openCursor(range), cursor => {
+      if (!cursor) { nextRange(); return; }
+      remember(cursor.key, cursor.value);
+      cursor.continue();
+    });
+    return;
+  }
+  const limit = 64, budget = 2 * 1024 * 1024;
+  let count = 8;
+  function page(query) {
+    if (records) {
+      read(store.getAllRecords({query, count}), consume);
+    } else {
+      let keys;
+      read(store.getAllKeys(query, count), result => { keys = result; });
+      read(store.getAll(query, count), values => {
+        if (!keys || keys.length !== values.length) throw new Error("存檔鍵值數量不符");
+        consume(keys.map((key, i) => ({key, value: values[i]})));
+      });
+    }
+  }
+  function consume(rows) {
+    let size = 0;
+    for (const row of rows) size += remember(row.key, row.value);
+    if (rows.length < count) { nextRange(); return; }
+    const last = rows[rows.length - 1].key, upper = range.upper;
+    if (upper !== undefined && indexedDB.cmp(last, upper) === 0) { nextRange(); return; }
+    // 遇到大圖或語音時縮小下一批，避免無上限地複製整份存檔。
+    count = Math.max(1, Math.min(limit, count * 2, Math.floor(budget * count / Math.max(size, 1))));
+    page(upper === undefined ? IDBKeyRange.lowerBound(last, true)
+      : IDBKeyRange.bound(last, upper, true, range.upperOpen));
+  }
+  page(range);
+}
+function ywReadProfile(ranges,speech,data) {
   return new Promise((resolve, reject) => {
     const tx = data.db.transaction(XI, "readonly"), store = tx.objectStore(XI);
     let finished = false;
@@ -2839,7 +2906,6 @@ function ywReadRange(range,speech,data) {
     tx.onerror = event => {
       if (event.target.error?.name!=="AbortError") reject(event.target.error);
     };
-    tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));
 
     // 回呼內繼續排入下一批，維持同一個唯讀交易。讀取失敗或逾時絕不開放寫入。
     function read(request, accept) {
@@ -2862,70 +2928,32 @@ function ywReadRange(range,speech,data) {
       return bytes.byteLength;
     }
 
-    // Index only synthesized clips. Read any other data in this directory
-    // normally, in key order. Keep the entire range in one readonly tx.
-    if (speech && store.getAllKeys && store.getAll) {
-      const limit=64;
-      function list(query) {
-        read(store.getAllKeys(query,limit),keys=>{
-          const next=()=>{
-            if (keys.length<limit) { finished=true; return; }
-            list(IDBKeyRange.bound(keys[keys.length-1],range.upper,true,true));
-          };
-          if (!keys.some(ywSpeechCache.generated)) {
-            read(store.getAll(query,limit),rows=>{
-              if (rows.length!==keys.length) throw new Error("存檔鍵值數量不符");
-              rows.forEach((value,i)=>remember(keys[i],value));
-              next();
-            });
-            return;
-          }
-          for (const key of keys) {
-            if (ywSpeechCache.generated(key)) data.clips.add(key);
-            else read(store.get(key),value=>remember(key,value));
-          }
-          next();
-        });
-      }
-      list(range);
-      return;
+    // Queue every range from the preceding success callback. In particular
+    // the SQL image, device keys and uploaded files must share one snapshot.
+    // Awaiting between ranges could auto-commit a transaction in WebKit.
+    let index=0;
+    function nextRange() {
+      if (index===ranges.length) { finished=true; return; }
+      const range=ranges[index++];
+      ywReadRange(range,range===speech,store,read,remember,nextRange);
     }
-    // 新版瀏覽器可一起取得鍵和值。舊版在同一交易依相同範圍、順序和數量配對。
-    const records = typeof store.getAllRecords === "function";
-    if (!records && (typeof store.getAllKeys !== "function" || typeof store.getAll !== "function")) {
-      read(store.openCursor(range), cursor => {
-        if (!cursor) { finished = true; return; }
-        remember(cursor.key, cursor.value);
-        cursor.continue();
-      });
-      return;
-    }
-    const limit = 64, budget = 2 * 1024 * 1024;
-    let count = 8;
-    function page(query) {
-      if (records) {
-        read(store.getAllRecords({query, count}), consume);
-      } else {
-        let keys;
-        read(store.getAllKeys(query, count), result => { keys = result; });
-        read(store.getAll(query, count), values => {
-          if (!keys || keys.length !== values.length) throw new Error("存檔鍵值數量不符");
-          consume(keys.map((key, i) => ({key, value: values[i]})));
-        });
-      }
-    }
-    function consume(rows) {
-      let size = 0;
-      for (const row of rows) size += remember(row.key, row.value);
-      if (rows.length < count) { finished = true; return; }
-      const last = rows[rows.length - 1].key, upper = range.upper;
-      if (upper !== undefined && indexedDB.cmp(last, upper) === 0) { finished = true; return; }
-      // 遇到大圖或語音時縮小下一批，避免無上限地複製整份存檔。
-      count = Math.max(1, Math.min(limit, count * 2, Math.floor(budget * count / Math.max(size, 1))));
-      page(upper === undefined ? IDBKeyRange.lowerBound(last, true)
-        : IDBKeyRange.bound(last, upper, true, range.upperOpen));
-    }
-    page(range);
+    nextRange();
+    tx.oncomplete = () => finished ? resolve() : reject(new Error("存檔未完整讀取"));
+  });
+}
+// A normal db.close() need not dispatch a close event. Before granting
+// writes, verify the handle still opens and the primary keys still exist
+// exactly as they did at read time. Count exact keys, never copy the blobs.
+function ywConfirmProfile({db,files}) {
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(XI,"readonly"), store=tx.objectStore(XI);
+    const keys=["sqlite:"+Xs.join(IF.dataDir,"yuwen.db"),Xs.join(IF.dataDir,"secret.key")];
+    const counts=keys.map(key=>store.count(key));
+    tx.onabort=()=>reject(tx.error || new DOMException("存檔確認中斷","AbortError"));
+    tx.oncomplete=()=>{
+      if (counts.every((r,i)=>r.result===Number(files.has(keys[i])))) resolve();
+      else reject(new Error("讀取期間本機存檔已變更"));
+    };
   });
 }
 function ywReadInterrupted(error) {
@@ -2970,10 +2998,12 @@ async function LIA(assertOwner) {
       // 以前照鍵名順序讀，「sqlite:」排在所有「/uploads/」後面：圖片、語音越多的玩家，資料庫越晚才讀到。
       const K = IDBKeyRange;
       const speech=K.bound("/data/tts/","/data/tts0",false,true);
-      for (const range of [K.bound("sqlite:", "sqlite:\uffff"),
+      await ywReadProfile([K.bound("sqlite:", "sqlite:\uffff"),
         K.bound("/data/","/data/tts/",false,true), speech, K.bound("/data/tts0","/data/\uffff"),
-        K.upperBound("/data/",true), K.bound("/data/\uffff","sqlite:",true,true), K.lowerBound("sqlite:\uffff",true)])
-        await ywReadRange(range,range===speech,data);
+        K.upperBound("/data/",true), K.bound("/data/\uffff","sqlite:",true,true), K.lowerBound("sqlite:\uffff",true)],speech,data);
+      if (ywGaveUp) return;
+      assertOwner();
+      await ywConfirmProfile(data);
       if (ywGaveUp) return;
       assertOwner();
       if (closed) throw new DOMException("本機資料庫已中斷","InvalidStateError");
@@ -3316,6 +3346,26 @@ let gF = false;
 async function bD() {
   await Promise.all([...DD].map((e) => e.flush()));
 }
+// The old owner still holds the Web Lock during a cooperative handoff.
+// If another edit arrived while a snapshot was writing, also confirm that
+// edit before the next tab opens. A failed drain leaves the lock with us.
+async function ywDrainForHandoff() {
+  const owner=ywSessionOwner(), file=ywFileEpoch;
+  const check=()=>{
+    if (!ywBootOwnerMatches(owner) || file!==ywFileEpoch || gF || ywRestoreTransaction ||
+        globalThis.ywLock?.draining?.()===false || [...DD].some(db=>db.inTx))
+      throw Error("Local writer changed during handoff");
+  };
+  check();
+  if (ywDisconnected) await ywReconnect(ywDisconnected);
+  for (let round=0;round<8;round++) {
+    check();
+    await bD();
+    check();
+    if (![...DD].some(db=>db.changed || db.pendingSave || db.saveFailed)) return;
+  }
+  throw Error("Local edits still pending");
+}
 // A large SQLite value can still be pending in the browser when a frame
 // is discarded, even after commit(). Start while navigation is beginning.
 // Do not request confirmation. Keep pagehide/visibilitychange for phones that
@@ -3397,6 +3447,55 @@ function bz() {
   for (const e of DD) e.cancel();
 }
 const vIA = (e) => typeof e == "bigint" ? Number(e) : e === void 0 ? null : e;
+// A handful of fixed, one-parameter lookups repeatedly cross the
+// JS/Wasm boundary in a turn. Keep only compiled query plans. Each call
+// rebinds, steps SQLite and produces its own row, even inside savepoints.
+const ywFixedReads = new Map([
+  ["SELECT value FROM settings WHERE key = ?", "value"],
+  ["SELECT data FROM characters WHERE id = ?", "data"],
+  ["SELECT name FROM characters WHERE id=?", "name"],
+  ["SELECT data FROM char_state WHERE character_id = ?", "data"],
+  ["SELECT * FROM relationship WHERE character_id = ?", "*"],
+  ["SELECT id,type,title,members,settings,last_message_at,pinned FROM conversations WHERE id=?", "*"]
+]);
+const ywReadPlans = new WeakMap();
+function ywReleaseReads(engine) {
+  const plans=ywReadPlans.get(engine);
+  if (!plans) return;
+  ywReadPlans.delete(engine);
+  for (const stmt of plans.values()) stmt.free();
+}
+function ywFixedRead(engine,sql,key,column) {
+  let plans=ywReadPlans.get(engine);
+  if (!plans) ywReadPlans.set(engine,plans=new Map());
+  let stmt=plans.get(sql);
+  const params=[vIA(key)];
+  if (stmt) {
+    plans.delete(sql);
+    try { stmt.bind(params); }
+    catch (err) {
+      // A raw sql.js export invalidates even handles it reopens itself.
+      // Only a closed handle can retry, and only before any step.
+      if (err!=="Statement closed") { stmt.free(); throw err; }
+      stmt=null;
+    }
+  }
+  if (!stmt) {
+    stmt=engine.prepare(sql);
+    try { stmt.bind(params); }
+    catch (err) { stmt.free(); throw err; }
+  }
+  try {
+    if (!stmt.step()) return;
+    return column==="*" ? stmt.getAsObject() : {[column]:stmt.get()[0]};
+  } finally {
+    // sql.js reset frees the argument allocation, clears bindings and
+    // releases the cursor. A failed or reentrant statement is retired.
+    if (stmt.reset() && !plans.has(sql) && plans===ywReadPlans.get(engine))
+      plans.set(sql,stmt);
+    else stmt.free();
+  }
+}
 class RIA {
   owner;
   sql;
@@ -3437,6 +3536,8 @@ class RIA {
     return i;
   }
   get(...A) {
+    const column=A.length===1 && typeof A[0]==="string" && ywFixedReads.get(this.sql);
+    if (column) return ywFixedRead(this.owner.db,this.sql,A[0],column);
     const t = this.stmt(A);
     try {
       return t.step() ? t.getAsObject() : void 0;
@@ -3540,18 +3641,48 @@ class FIA {
       this.changed = false;
       this.searchClosed = true;
       this.forgetCharacters();
-      try { this.chatIndex?.close(); } finally { this.db.close(); }
+      try { this.chatIndex?.close(); } finally { ywReleaseReads(this.db); this.db.close(); }
       return;
     }
     if (this.key) DD.add(this);
     if (this.changed) this.armSave();
   }
-  exec(A) {
+  // The schema cookie changes on DDL. total_changes also sees data
+  // migrations and triggers. Use these only around our fixed synchronous
+  // installers, never to infer that arbitrary application SQL is harmless.
+  schemaStamp() {
+    try {
+      const rows=this.db.exec("PRAGMA main.schema_version; SELECT total_changes()");
+      const cookie=rows[0]?.values[0][0], changes=rows[1]?.values[0][0];
+      if (Number.isSafeInteger(cookie) && Number.isSafeInteger(changes) && changes>=0)
+        return cookie+":"+changes;
+    } catch {}
+    return null;
+  }
+  openingStamp() {
+    if (this.opening && this.confirmedBytes?.byteLength && ywLoadOk && JE &&
+        !this.changed && this.confirmedBytes===zs.get(this.key)) return this.schemaStamp();
+  }
+  reuseOpening(stamp) {
+    if (!stamp || !this.opening || !ywLoadOk || !JE || this.inTx || this.pendingSave ||
+        this.device!==this.savedDevice || this.confirmedBytes!==zs.get(this.key) || this.schemaStamp()!==stamp) return;
+    // The only changes so far were our connection pragmas and an empty
+    // schema transaction. Retain the exact IDB receipt. Legacy settings
+    // need their own atomic transaction. Recovered jobs and later edits
+    // still start their regular save timers.
+    this.savedBytes=this.confirmedBytes;
+    this.sqlChanged=this.changed=false;
+  }
+  exec(A, options) {
+    const prior=options?.schemaOnly===true && this.schemaStamp();
     const t = A.replace(/PRAGMA\s+(journal_mode|synchronous|busy_timeout)\s*=\s*\w+\s*;?/gi, ""), i = t.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " "), n = /\b(BEGIN|COMMIT|END|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(i);
+    let complete=false;
     try {
       t.trim() && this.db.exec(t);
+      complete=true;
     } finally {
-      n && (this.inTx = this.transactionOpen() ? 1 : 0), this.dirty(t);
+      if (n) this.inTx=this.transactionOpen()?1:0;
+      if (!complete || !prior || this.schemaStamp()!==prior) this.dirty(t);
     }
   }
   transactionOpen() {
@@ -3571,6 +3702,7 @@ class FIA {
   savedBytes = null;
   changed = false;
   saveFailed = false;
+  snapshotAttempt = 0;
   messageRevision = 0;
   // Very few rooms have an outstanding confirmation or asynchronous read.
   // Retain only a bounded revision number per room, never its messages.
@@ -3812,6 +3944,7 @@ class FIA {
       this.recallWatch=null;
       if (ywActiveProjection?.engine===this.db) ywActiveProjection=null;
     }
+    ywReleaseReads(this.db);
     const bytes = this.db.export();
     if (this.recallWatch) this.recallWatch.changes=0;
     this.db.create_function("yw_fold", ywSearchFold);
@@ -3833,6 +3966,10 @@ class FIA {
       // 只有同一份已確認寫入 IndexedDB 的資料才可重用。讀取備份不該反過來觸發同步。
       if (!this.saveFailed && this.savedBytes && this.savedBytes===zs.get(this.key)) return;
     }
+    // A newer export can fail before it even gets a promise. In that
+    // case pendingSave still points to the older fallback. Its commit
+    // confirms those bytes only, not the failed edits or their warning.
+    const attempt=++this.snapshotAttempt;
     let writing;
     try {
       const started = performance.now();
@@ -3852,7 +3989,8 @@ class FIA {
       });
       await writing;
       globalThis.WarmthFluid?.note("save",performance.now()-started);
-      if (this.pendingSave === writing && this.saveFailed && this.savedBytes === bytes) {
+      if (attempt === this.snapshotAttempt && this.pendingSave === writing &&
+          this.saveFailed && this.savedBytes === bytes) {
         this.saveFailed = false;
         if (![...DD].some(db => db.saveFailed)) document.getElementById("yw-write-failure")?.remove();
       }
@@ -3877,7 +4015,7 @@ class FIA {
   close() {
     this.searchClosed = true;
     this.chatIndex?.close();
-    this.forgetCharacters(), this.flush().catch(() => {}), DD.delete(this), this.db.close();
+    this.forgetCharacters(), this.flush().catch(() => {}), DD.delete(this), ywReleaseReads(this.db), this.db.close();
     ywWatchSaveExit();
   }
 }
@@ -6544,6 +6682,7 @@ CREATE TABLE IF NOT EXISTS inventory (
   created_at INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', data TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_inventory_at ON inventory(created_at);
+CREATE INDEX IF NOT EXISTS idx_inventory_pair ON inventory(from_id,to_id);
 
 -- v0.4 B7：角色之間的私聊（a、b 是角色 id；lines 是 [{speaker, text}] 的 JSON，speaker 是角色 id）
 CREATE TABLE IF NOT EXISTS ai_chats (
@@ -6733,6 +6872,7 @@ class dCA {
   constructor(A,prepared) {
     if (A !== ":memory:") Dn.mkdirSync(Xs.dirname(A));
     this.raw = new FIA(A,prepared);
+    const opening=prepared && this.raw.openingStamp();
     this.raw.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA foreign_keys = OFF; PRAGMA busy_timeout = 3000;");
     this.tx(() => {
       this.raw.exec(ECA);
@@ -6740,6 +6880,7 @@ class dCA {
     });
     // Legacy device settings are removed with VACUUM, outside any transaction.
     this.raw.initDeviceSettings();
+    if (opening) this.raw.reuseOpening(opening);
   }
   migrate() {
     const tables = new Map();
@@ -11226,6 +11367,9 @@ function ywPauseThaw(e, now, ids = null) {
       '$.life.moodSince', MAX(COALESCE(json_extract(data,'$.life.steppedAt'),0), ?),
       '$.dreamTriedAt', MAX(COALESCE(json_extract(data,'$.dreamTriedAt'),0), ?))
     WHERE json_valid(data) AND json_type(data,'$.life') = 'object'${filter}`, now, now, now, now, ...(ids ? [JSON.stringify(ids)] : []));
+  // A boot task may still be waiting for the home frame. Re-enabling a
+  // role must not resurrect the previous catch-up, even before its first read.
+  ywCatchups.get(e.db)?.resumed(ids);
 }
 function ywSoulMode(e, next) {
   const before = ywInitMode(e);
@@ -11538,9 +11682,9 @@ function ywMainRow(db, actor, cols = "id") {
 function ywFirstTalk(e, actor) {
   return e.db.get("SELECT MIN(created_at) t FROM messages WHERE conversation_id IN (SELECT id FROM conversations WHERE type='direct' AND members=?)", JSON.stringify([actor]))?.t ?? null;
 }
-// 只看不記／完全隔離的頻道：裡面說的話不能變成主線的關心、約定、心事或關係變化
+// 靜默與隔離也適用於主線，避免把對話變成關心、約定或角色近況。
 function ywHushRoom(conv) {
-  return conv?.type === "direct" && !!conv.settings?.branchOf && (conv.settings.quiet === true || conv.settings.noRecall === true);
+  return conv?.type === "direct" && (conv.settings?.quiet === true || conv.settings?.noRecall === true);
 }
 const ywInboxSql = `SELECT c.*,
   ${ywUnreadSql} AS yw_unread,
@@ -18773,7 +18917,7 @@ async function OJ(e, A, t, ywO) {
     else ywK && ywK.on && !ywK.sees && ywK.id === A.id && ywK.track?.readyState !== "ended" && (g[g.length - 1] = { role: "user", content: g[g.length - 1].content + (!ywSeeOn() ? "\n（對方開著鏡頭，但把「讓 TA 看見我」關掉了，所以你看不到畫面。不用主動提；對方問你看不看得到，就老實說現在看不到，不要假裝看得到，也不要描述畫面。）" : globalThis.ywCamBlindNote || "\n（對方開著鏡頭，但你看不到畫面。不用主動提；對方問你看不看得到、看到什麼，就老實說你看不到，不要假裝看得到，也不要描述畫面。）") });
   }
   const ywNoMem = st(ywMainRow(e.db, i.id, "settings")?.settings, {})?.noRecall === true, ywRs = ywNoMem ? [] : ywRecallRows(e, i.id), ywKeep = ywResident(ywRs);
-  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` }))) + (ywNoMem ? "" : ywChCall(e, i.id));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
+  const I = e.now(), C = y$({ now: I, weekday: SJ[I.getDay()], activity: ywNoMem ? null : await Cc(e, i.id, true), ...(ywNoMem ? { memories: "", facts: null, careHints: "" } : { resident: ywKeep.text, memories: Gm(e, i.id, `${t ?? ""} ${a}`, 4, { rows: ywRs.filter((m) => !ywKeep.ids.has(m.id)), cap: ywMP(e, i.id).recallMax, total: ywRecallTop }), facts: QJ(e, i.id), careHints: CiA(e, i.id) }) }) + (ywNoMem || !ywMP(e, i.id).longTerm ? "" : ywMfText(globalThis.YWMemFile?.note(e, i.id, { text: t ?? "", recent: `${A.transcript.slice(-6).map((B) => B.text).join("\n")} ${a}` }))) + (ywNoMem ? "" : ywChCall(e, i.id));   // 主線完全隔離時，通話裡也不帶記憶（收藏的那幾條、記憶檔案也不帶）
   if (ywO?.cut || ywO?.ac?.signal.aborted) return "";
   const ywLm = g[g.length - 1];
   if (Array.isArray(ywLm.content) && !ywSeeOn()) {
@@ -19328,15 +19472,21 @@ function ADA(e, A, t) {
   const i = { ...KJ(e, A), ...GyA(t, wc()) };
   return e.db.setSetting(`room:${A}`, i), i;
 }
-function HAA(e) {
+function HAA(e,actor,items) {
+  // Apply the same visibility rule as JyA before copying any payload.
+  // rowid retains the old scan order for gifts with the same timestamp.
+  const rows=e.db.all("SELECT item, from_id, to_id, created_at, data FROM inventory "+
+    "WHERE ((from_id=? AND to_id='user') OR (from_id='user' AND to_id IN ('user',?))) "+
+    (items ? "AND item IN (SELECT value FROM json_each(?)) " : "")+"ORDER BY rowid",
+    actor,actor,...items ? [JSON.stringify(items)] : []);
   const A = new Map(e.data.mall.items.map((t) => [t.id, t]));
-  return e.db.all("SELECT item, from_id, to_id, created_at, data FROM inventory").flatMap((t) => {
-    const i = st(t.data, {}), n = A.get(t.item), s = i.homeSlot ?? n?.homeSlot;
+  return rows.flatMap((t) => {
+    const i = st(t.data, {}) ?? {}, n = A.get(t.item), s = i.homeSlot ?? n?.homeSlot;
     return s ? [{ item: t.item, from: t.from_id, to: t.to_id, name: i.name ?? n?.name ?? t.item, homeSlot: s, emoji: n?.emoji, createdAt: Number(t.created_at) }] : [];
   });
 }
 function ZJ(e, A) {
-  return [...OAA().items, ...GAA(HAA(e), A)];
+  return [...OAA().items, ...GAA(HAA(e,A), A)];
 }
 function gE(e, A) {
   const t = e.db.getSetting(`home:${A}`, []), i = e.db.all("SELECT data FROM collection WHERE kind = 'home_note' AND json_extract(data, '$.characterId') = ? ORDER BY created_at DESC LIMIT 40", A).map((a) => st(a.data, {})), n = e.db.getSetting(Pm(A), null), s = n?.pending && n.pending.expiresAt > e.now().getTime() ? { ...n.pending, via: n.pending.via ?? "house" } : null;
@@ -19420,14 +19570,14 @@ const ax = (e, A) => e === "ta" ? A.ta : e === "you" || e === "own" ? A.you : nu
 function ox(e, A, t) {
   return Ic(Sn(e).sourceLabels?.[A] ?? "", { ta: t.ta });
 }
-function yc(e, A, t = []) {
+function yc(e, A, t = [], items) {
   const i = wc(), n = WAA(e, A), s = /* @__PURE__ */ new Map(), a = (r, g, I, C) => {
     const B = $yA(r, g, i.gifts, i.items, dv);
     if (!B) return;
     const c = ox(e, I, n), E = B.model === dv ? B.def.interact.lines.map((d) => Ic(d, { label: c, name: g })) : B.def.interact.lines;
     s.set(XyA(r), { ...B.def, interact: { ...B.def.interact, lines: E }, model: B.model, gift: { itemId: r, source: I, giver: ax(I, n) ?? n.you, label: c, emoji: C || "🎁" }, base: false, source: I });
   };
-  for (const r of GAA(HAA(e), A)) {
+  for (const r of GAA(HAA(e,A,items), A)) {
     const g = uZ(r.id);
     g && a(g, r.name, r.gift, r.emoji);
   }
@@ -19445,8 +19595,22 @@ function yc(e, A, t = []) {
   return s;
 }
 const VJ = (e) => (A) => !!e.get(A)?.flat, PJ = (e) => (A) => e.get(A)?.style;
+// Before someone's first visit the legacy layout may be evaluated
+// several times in a single turn. Only the placed keys can participate.
+function ywPlacedCatalog(e,id,room,placed) {
+  const keys=new Set([...room.base,...placed]);
+  const gifts=[],catalog=Object.create(null);
+  for (const key of keys) {
+    if (typeof key!=="string") continue;
+    const gift=uZ(key);
+    if (gift) gifts.push(gift);
+    const def=Object.prototype.hasOwnProperty.call(room.items,key) && room.items[key];
+    if (def && !def.template) catalog[key]=def;
+  }
+  return gifts.length ? Object.fromEntries(yc(e,id,[],gifts)) : catalog;
+}
 function iDA(e, A) {
-  const t = wc(), i = e.db.getSetting(`home:${A}`, []).map((g) => g.id), n = KJ(e, A), s = e.now().getTime(), a = Object.fromEntries(yc(e, A));
+  const t = wc(), i = e.db.getSetting(`home:${A}`, []).map((g) => g.id), n = KJ(e, A), s = e.now().getTime(), a = ywPlacedCatalog(e,A,t,i);
   return { v: 1, furniture: _yA({ base: t.base, placed: i, layout: n, catalog: a, room: t.room, grid: Sn(e).grid, now: s }), wall: [], insist: { count: 0, penalized: false }, pending: null, styleSeen: [], lastAction: null, migratedAt: s, migratedFrom: { placed: i, layout: n } };
 }
 function Dr(e, A, t = true) {
@@ -19498,8 +19662,19 @@ function xS(e, A) {
   const i = qyA(t.data.likes, Sn(e).styleWords);
   return i ? { style: i, inferred: true } : null;
 }
-function GS(e, A, t, i = yc(e, A, t.furniture)) {
-  const n = Sn(e), s = sx(t.furniture, PJ(i), n.sets.need), a = KyA(s.map((C) => C.style), n.sets), r = $J(e, A, t).length, g = VyA(t.furniture.length, s.length, a.comfortMul, n.warmth), I = PyA({ comfort: g, tidy: n.warmth.tidyDefault, frames: r }, n.warmth);
+// Once placed, style depends on the item definition, never on the
+// sender, image, name or interaction lines. Share the gift fallback
+// with the full catalog, including items no longer in the inventory.
+function ywPlacedStyle(key) {
+  if (typeof key!=="string") return;
+  const room=wc();
+  const item=Object.prototype.hasOwnProperty.call(room.items,key) && room.items[key];
+  if (item && !item.template) return item.style;
+  const gift=uZ(key);
+  if (gift) return $yA(gift,"",room.gifts,room.items,dv)?.def.style;
+}
+function GS(e, A, t, i) {
+  const n = Sn(e), s = sx(t.furniture, i ? PJ(i) : ywPlacedStyle, n.sets.need), a = KyA(s.map((C) => C.style), n.sets), r = $J(e, A, t).length, g = VyA(t.furniture.length, s.length, a.comfortMul, n.warmth), I = PyA({ comfort: g, tidy: n.warmth.tidyDefault, frames: r }, n.warmth);
   return { sets: s, bonus: a, warmth: I };
 }
 function $J(e, A, t) {
@@ -21144,15 +21319,21 @@ function Dc(e, A, t, i, promised=0) {
 }
 async function PeA(e, A, t) {
   if (!ywMemoryReady(e,A)) return [];
-  const i = e.now(), n = ryA(e, A), s = n ? { kind: "share", seed: n.seed, ref: n.ref, first: true } : { kind: "share", seed: "分享一件你今天遇到的、符合你生活的小事（你自己想一件具體的）" }, a = [{ kind: "timeOfDay", seed: bpA(i) }, s], r = await Cc(e, A);
+  // The main channel may be isolated even with proactive contact on.
+  // Do not read a diary, infer topics, or commission a schedule for it.
+  const isolated=()=>st(ywMainRow(e.db,A,"settings")?.settings,{})?.noRecall===true;
+  const greeting=()=>[{kind:"timeOfDay",seed:bpA(e.now())}];
+  if (isolated()) return greeting();
+  const share=!ywAutoOff(zA(e.db,A),"share");
+  const i = e.now(), n = share && ryA(e, A), s = n ? { kind: "share", seed: n.seed, ref: n.ref, first: true } : { kind: "share", seed: "分享一件你今天遇到的、符合你生活的小事（你自己想一件具體的）" }, a = [{ kind: "timeOfDay", seed: bpA(i) }, s], r = share ? await Cc(e, A) : null;
   if (!ywMemoryReady(e,A)) return [];
+  if (isolated()) return greeting();
   r && a.push({ kind: "schedule", seed: `你現在在：${r}。可以順手分享或問對方在幹嘛` });
-  const alone = st(ywMainRow(e.db, A, "settings")?.settings, {})?.noRecall === true;   // 主線完全隔離：主動找你時也不提記得的事
-  const g = alone ? [] : pc(e, A);
+  const g = pc(e, A);
   g.length && a.push({ kind: "unresolved", seed: `你們之間還沒結束的事：「${g[Math.floor(e.rand() * g.length)].content}」，問問後來怎樣了` });
-  const I = alone ? [] : ywRecallRows(e, A).filter((f) => f.importance >= 3);
+  const I = ywRecallRows(e, A).filter((f) => f.importance >= 3);
   I.length && a.push({ kind: "memory", seed: `你突然想起：${I[Math.floor(e.rand() * I.length)].content}` });
-  if (!alone) for (const f of ciA(e, A, "seed")) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
+  for (const f of ciA(e, A, "seed")) a.push({ kind: /計畫/.test(f) ? "plan" : "care", seed: f });
   if (t.unanswered > 0 && t.lastProactiveAt) {
     const f = Math.max(1, Math.round((i.getTime() - t.lastProactiveAt) / 36e5));
     a.push({ kind: "care", seed: `對方已經大約 ${f} 小時沒回你上一則訊息。${ywKinCalm(e, A) ? "對方大概在忙，這很正常：不要追問，也不要表現出被冷落；想分享就輕鬆說一件你自己的事。" : "依你的性格反應：黏人的會追問在幹嘛，口是心非的假裝不在意但還是想找話題"}` });
@@ -22095,7 +22276,7 @@ async function bSA(e, A) {
   if (!t) return { activity: null, reply: [] };
   const i = Rt(e, A);
   Et(e, { conversationId: i.id, sender: "user", kind: "action", content: `你戳了戳 ${t.name}`, meta: { action: { type: "poke" } } });
-  const n = await Cc(e, A), s = await Ul(e, { conv: i, character: t, directorNote: `對方在 App 裡「戳了戳」你。你現在在：${n ?? "忙自己的事"}。用你的性格回一兩則短訊息（可以說你在幹嘛）。`, mock: { kind: "poke", extra: { activity: n } } });
+  const n = i.settings?.noRecall ? null : await Cc(e, A, true), s = await Ul(e, { conv: i, character: t, directorNote: `對方在 App 裡「戳了戳」你。你現在在：${n ?? "忙自己的事"}。用你的性格回一兩則短訊息（可以說你在幹嘛）。`, mock: { kind: "poke", extra: { activity: n } } });
   return { activity: n, reply: s };
 }
 async function SSA(e, A) {
@@ -24836,7 +25017,30 @@ ${a ? `
   } else if (r[0]) r[0].source="local";
   return r;
 }
+// A conversation can use an existing plan, but must not generate a
+// second, billable model request before the first word. Read only what
+// this role can share now. Do not wait for, cancel or persist a schedule
+// that is being created in the background or in the planner.
+function ywLiveActivity(e,id) {
+  const ch=zA(e.db,id);
+  if (!ch || (pi(ch) && !QS("schedule",bg(e,ch,true,false).stage,true))) return null;
+  const wall=ywScheduleWall(e.now(),ch.data?.timezone);
+  const raw=ywDayRaw(e.db,id,wall.date);
+  // A damaged stored plan must not be replaced by an unrelated routine.
+  const rows=raw!=null ? ywDayRows(raw) : ywWeekPlan(e,ch,wall.date);
+  if (rows==null) {
+    const routine=uS(ch.data?.routine);
+    if (!routine) return null;
+    const hint=fg(c7.map(({key,label})=>({time:routine[key],activity:label})),wall.minute);
+    return hint ? hint.activity+"時段（平日作息，今天不一定照表）" : null;
+  }
+  const current=fg(rows,wall.minute);
+  if (!current) return null;
+  // Never interpolate private notes, mood, or other properties.
+  return current.activity+(typeof current.place==="string" && current.place ? "（"+current.place+"）" : "");
+}
 async function Cc(e, A, live = false) {
+  if (live) return ywLiveActivity(e,A);
   const wall=ywScheduleWall(e.now(),zA(e.db,A)?.data.timezone);
   const i=fg(await Wo(e,A,ywScheduleDay(wall.date),{live}),wall.minute);
   return i ? `${i.activity}${i.place ? `（${i.place}）` : ""}` : null;
@@ -29728,7 +29932,7 @@ async function Ul(e, A) {
   // its revision after tools and character state have finished loading.
   A = { ...A, extraContext: ((A.extraContext ?? "") + ywChatExtras(e, t, i, A, r, f) + (c && r === "chat" && !A.crisis && !A.ywVisit ? ywRepeatNote(d, i.id) : "")).trim() || void 0 };   // 思路、選項卡、聯網搜索（12/11）
   const p = d.filter((hA) => hA.sender === "user" && hA.kind !== "image").slice(-3).map((hA) => hA.content).join(" ") + " " + (A.directorNote ?? ""), y = t.settings.nowPlaying, S = (y ? `
-你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)).filter((ywT) => ywT.name !== "wallet_request_pay" || !A.crisis) : void 0, L = e.now(), activity = await Cc(e, i.id, A.live);
+你們正在一起聽：《${y.title}》${y.artist ? `（${y.artist}）` : ""}，是對方放的。可以自然地聊到這首歌。` : "") + (c && !ywIso ? ywListenCtx(e, t) : ""), b = !contact && !A.burstTurn?.resume && !importedWorld && t.type === "direct" && f.tools && !A.ywVisit ? [...await nRA(e, i, t), ...(i.data.toolsOff ? [] : ypTools(e, i, t))].filter((ywT) => ywT.name === "search_memory" ? !ywIso : ywT.name !== "remember" || !ywNoMemWhy(e, t.id)).filter((ywT) => ywT.name !== "wallet_request_pay" || !A.crisis) : void 0, L = e.now(), activity = ywIso || A.crisis || A.ywVisit ? null : await Cc(e, i.id, A.live || c);
   // Use one emotion snapshot for both prompt and delivery rhythm. It
   // belongs to this invocation only. The isolated channel still omits
   // the prompt and can read its pacing hint at the usual later point.
@@ -32522,7 +32726,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   } catch (m) {
     console.error("[outreach]", m);
   }
-  if (a.type === "direct" && (!a.settings.noRecall || r)) {
+  if (a.type === "direct" && (!ywHush || r)) {
     await T3(e, B.id, n ? "" : t, { crisis: r }).catch((m) => console.error("[emotion]", m));
     try {
       LMA(e, B.id);
@@ -32549,7 +32753,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
   } catch (m) {
     console.error("[busy]", m);
   }
-  // 連發（12/11）：你一口氣傳好幾則時，TA 等你說完再一起回。聊天設定「連發」：auto＝你停下來（不再打字）約 2.5 秒就回；
+  // 連發（12/11）：你一口氣傳好幾則時，TA 等你說完再一起回。聊天設定「連發」：auto＝一般等約 1 秒，打字中和話未說完會多等一下；
   // manual＝等你按「說完了」，不設自動送出期限。off＝每則都回。讓人擔心的話不等，馬上回。
   const ywRun = (ywB) => (async (a, B) => {
     const r = ywB.crisis, ywCk = ywB.ck, ywMn = ywB.mn, c = ywB.notes, d = ywB.d, tc2 = ywB.tc;
@@ -32557,7 +32761,7 @@ async function nnA(e, A, t, i = "text", n, s, o10 = "", tc2 = "", wh2 = "", xm2 
     ywB.n - (ywB.pics || 0) > 1 && c.push(`對方剛剛連著傳了 ${ywB.n - (ywB.pics || 0)} 則訊息，你等對方說完才回：把這幾則當成一段話一起回應，不要一則一則逐句回覆。`);
     const m = a.settings.chapterId ? e.data.story.chapters.find((y) => y.id === a.settings.chapterId) : null, p = await Ul(e, { live: true, conv: a, character: B, burstTurn:ywB.turn, batchWaitMs:ywB.waitMs, systemNotes: c, crisis: r, crisisKind: ywCk, extraContext: ywJoin(ywMn ? ywMinorNote() : "", m?.scene ? `【故事場景】${m.scene}` : [d, tc2 && !r && a.type === "direct" && !a.settings.chapterId ? ywTouchNote(tc2) : ""].filter(Boolean).join(`
 `) || void 0) });
-    a.type === "direct" && !a.settings.branchOf && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && !ywHushRoom(Xn(e.db, a.id, "route") || a) && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
+    a.type === "direct" && !ywHush && !a.settings.branchOf && await Vi.afterDateTurn(e, B.id).catch((y) => console.error("[dates]", y)), a.type === "direct" && !ywHushRoom(Xn(e.db, a.id, "route") || a) && Vi.onCharacterText(e, B.id, p.filter((y) => y.kind === "text").map((y) => y.content).join(`
 `)), ywB.rem.forEach((E) => Et(e, { conversationId: a.id, sender: B.id, kind: "action", content: `⏰ ${jF(E.at, e.now())} ${E.kind === "call" ? "打電話叫你" : "提醒你"}（${E.label}）`, meta: { action: { type: "remind", at: E.at.getTime(), kind: E.kind, note: E.label } } })), Vi.afterTurn(e, a.id, B.id);
   })(ywB.conv || a, ywB.actor || B).catch((m) => console.error("[chat]", m));
   return ywBurstPush(e, a, B, { id: C.id, crisis: r, ck: ywCk, mn: ywMn, notes: c, d, tc: tc2, rem: E ? [E] : [], t, k: ywGrp ? "image" : i, pre: ywPre.map((x) => x.id) }, ywRun), C;
@@ -36401,7 +36605,7 @@ const HFA = (e, A) => e.db.all("SELECT id, payload FROM jobs WHERE status = 'pen
 async function _FA(e, A, t, i, n) {
   if (A.type !== "direct") return false;
   const s = HFA(e, A.id);
-  if (n.crisis || n.planned || A.settings.chapterId || HRA(e, t.id)) return s && e.db.run("UPDATE jobs SET status = 'cancelled' WHERE id = ?", s.id), false;
+  if (n.crisis || n.planned || A.settings.noRecall || A.settings.chapterId || HRA(e, t.id)) return s && e.db.run("UPDATE jobs SET status = 'cancelled' WHERE id = ?", s.id), false;
   const a = () => pa(e, i.id, i.content, { ...i.meta, read: true });
   if (s) return a(), true;
   if (!t.data.busyReplies) return false;
@@ -36411,7 +36615,7 @@ async function _FA(e, A, t, i, n) {
 async function WFA(e, A, t) {
   const i = Xn(e.db, String(A.conversationId ?? "")), n = i ? zA(e.db, i.members[0]) : null;
   if (!i || !n) return;
-  const s = DFA(t, e.now().getTime(), e.data.tuning.living.busy), a = await Ul(e, { conv: i, character: n, systemNotes: [SFA(String(A.activity ?? "忙"), s)] });
+  const s = DFA(t, e.now().getTime(), e.data.tuning.living.busy), a = await Ul(e, { conv: i, character: n, systemNotes: i.settings?.noRecall ? [] : [SFA(String(A.activity ?? "忙"), s)] });
   ywHushRoom(i) || Vi.onCharacterText(e, n.id, a.filter((r) => r.kind === "text").map((r) => r.content).join(`
 `)), Vi.afterTurn(e, i.id, n.id);
 }
@@ -36773,7 +36977,12 @@ class GxA {
   onStale;
   constructor(A, t, i = () => {
   }) {
-    this.ctx = A, this.handlers = t, this.onStale = i, A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'"), h7(A);
+    this.ctx = A, this.handlers = t, this.onStale = i;
+    // Opening the scheduler is usually a read. Only a job interrupted
+    // mid-flight needs a recovery write.
+    if (A.db.get("SELECT 1 FROM jobs WHERE status = 'running' LIMIT 1"))
+      A.db.run("UPDATE jobs SET status = 'pending' WHERE status = 'running'");
+    h7(A);
   }
   start(A = 5e3) {
     this.timer || (this.timer = setInterval(() => {
@@ -37083,12 +37292,22 @@ function Tx(e,boot=false) {
       }
     }
   }
+  const skipped=new Set();
+  let skipAll=false;
+  function resumed(ids) {
+    if (!ids) { skipAll=true; skipped.clear(); }
+    else if (!skipAll) for (const id of ids) skipped.add(id);
+  }
+  function catchUpLife(id,active) {
+    const allowed=()=>!skipAll && !skipped.has(id) && active();
+    if (!skipAll && !skipped.has(id)) return LY(e,id,allowed);
+  }
   async function settle() {
     if (boot) await ywWaitForHome(ctrl.signal);
     await yieldUI();
     if (!current() || ywInitMode(e)==="none") return;
     const ids=e.db.all("SELECT id FROM characters WHERE kind<>'npc' ORDER BY pinned DESC,kind='official',created_at");
-    const runs=[each(ids,(id,active)=>LY(e,id,active),"inner-catchup",2)];
+    const runs=[each(ids,catchUpLife,"inner-catchup",2)];
     if (boot) runs.push(each(ids,id=>{
       // 延遲的補排不得覆蓋期間已建立、正在送出或已取消權限的工作。
       const next=e.db.get(`SELECT status FROM jobs WHERE character_id=? AND type='proactive'
@@ -37099,7 +37318,7 @@ function Tx(e,boot=false) {
     await Promise.all(runs);
   }
   document.addEventListener("yw:owner-leaving",cancel,{once:true});
-  const job={epoch,cancel};
+  const job={epoch,cancel,resumed};
   job.result=settle().catch(err=>{
     cancel();
     if (err?.name!=="AbortError") console.error("[inner] settle failed",err);
@@ -37419,7 +37638,8 @@ function oGA(e, A = {}) {
   }, Vi.busyDelay = _FA, Vi.afterTurn = (I, C, B) => {
     // 靜默、虛構的這一輪訊息都標了不納入記憶：不累計、不排整理（之前累計的照樣留著，回到一般聊天後一起整理）
     if (ywNoMemWhy(I, C)) {
-      LY(I, B);
+      // A quiet or fictional turn must not launch an extra AI schedule or
+      // reflection job. The independent life scheduler still checks its own grants.
       return;
     }
     const c = `extract:${C}`, E = I.db.getSetting(c, { count: 0, since: 0 });
@@ -41140,7 +41360,7 @@ CREATE TABLE IF NOT EXISTS couple_letters (
   due_at INTEGER, replied_at INTEGER,           -- 你寫的信：TA 最早什麼時候回、回了沒
   read_at INTEGER, created_at INTEGER NOT NULL, deleted_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_couple_let_char ON couple_letters(character_id, deleted_at);`);
+CREATE INDEX IF NOT EXISTS idx_couple_let_char ON couple_letters(character_id, deleted_at);`,{schemaOnly:true});
   ywCplReady.add(e.db);
 }
 function ywCplHash(s) {
@@ -50514,7 +50734,15 @@ function ywLocalBooks() {
   return text && text!=="[]" ? {format:"warmth.table.library/1",text} : undefined;
 }
 async function ywRestoreWithBooks(files,replace,snapshot) {
-  if (snapshot==null) return ywRestoreFiles(files,replace);
+  const {check}=ywBackupScope();
+  check();
+  const unchanged=ywLoadOk ? await ywBackupNow("pre") : null;
+  const install=()=>{
+    check();
+    unchanged?.();
+    return ywRestoreFiles(files,replace);
+  };
+  if (snapshot==null) return install();
   const owner=ywSessionOwner();
   const current=()=>owner && owner===ywSessionOwner() && globalThis.YWIdn?.isCurrent?.()!==false && globalThis.ywLock?.writable?.()!==false;
   const restore=async()=>{
@@ -50529,7 +50757,7 @@ async function ywRestoreWithBooks(files,replace,snapshot) {
     if (!current()) throw new Error("身分已切換或存檔正在移交");
     // Never touch the receiving shelf before SQLite commits. A concurrent
     // writer or quota error must leave the local library and backup intact.
-    await ywRestoreFiles(files,replace);
+    await install();
     if (!finish) return;
     try {
       if (!current()) throw new Error();
@@ -50542,12 +50770,13 @@ async function ywRestoreWithBooks(files,replace,snapshot) {
   return restore();
 }
 async function ywExportLocal() {
+  const {current}=ywBackupScope();
   // 磁碟寫入失敗時，檔案下載仍可從這個分頁的記憶體匯出。
   // 不把匯出的內容當成已存入 IndexedDB，保留失敗狀態和下一次重試。
   try { await bD(); } catch (error) {
     if (![...DD].some(db => db.saveFailed)) throw error;
   }
-  if (gF || ywRestoreTransaction || [...DD].some(db => db.inTx)) throw new Error("存檔正在移交或更新，請稍後再試");
+  if (!current() || [...DD].some(db => db.inTx)) throw new Error("存檔正在移交或更新，請稍後再試");
   const files = ywPortableFiles(zs);
   for (const db of DD) {
     if (db.changed || db.saveFailed || !files.has(db.key)) files.set(db.key, db.exportSnapshot());
@@ -50566,6 +50795,7 @@ function ywBeforeRestore() {
     : "這次沒有完整讀到存檔，無法先備份目前的資料。還原會覆蓋這台裝置的存檔，請先確認選對版本。");
 }
 async function cKA() {
+  const {check}=ywBackupScope();
   const e = document.createElement("input");
   e.type = "file", e.accept = "application/json,.json";
   const A = await new Promise((i) => {
@@ -50580,6 +50810,7 @@ async function cKA() {
     alert("這不是餘溫的備份檔。");
     return;
   }
+  try { check(); } catch (error) { alert(error.message); return; }
   if (confirm(`要用 ${String(t.savedAt || "").slice(0, 10)} 的備份取代目前所有資料嗎？目前的資料會被覆蓋。\n\n${ywBeforeRestore()}`)) {
     try {
       const files = Object.entries(t.files).map(([path, value]) => {
@@ -50588,7 +50819,7 @@ async function cKA() {
         if (bytes.toString("base64") !== value) throw new Error("備份檔案編碼錯誤");
         return [path, new Uint8Array(bytes)];
       });
-      if (ywLoadOk) await ywBackupNow("pre");
+      check();
       await ywRestoreWithBooks(files,true,t.tableShelf);
     } catch (error) {
       alert("沒有還原成功：" + error.message);
@@ -50603,22 +50834,65 @@ async function CKA() {
   }));
 }
 // ---------------------------------------------------------------- 自動備份（這台裝置上，另一個 IndexedDB：yuwen-html-backup）
-// 備份資料庫本體與一般設定檔（不含裝置連線設定、金鑰、上傳的圖片與語音快取）。每天第一次啟動備份一份；從檔案或備份還原前也先備份現在的。
+// 備份資料庫本體、一般設定檔與 /data/uploads 的原始附件（不含裝置連線設定、金鑰與語音快取）。每天第一次啟動備份一份；從檔案或備份還原前也先備份現在的。
 // 保留：最近 3 天的每日備份、最近 3 份其他備份，另外一定留著最新一份「有角色或有對話」的（空的資料庫不會把它擠掉）。
 // 小號：yw-idn.js 會把資料庫名稱換成 yuwen-html-backup~<身分>，各身分的備份自動分開。
+function ywBackupScope() {
+  const owner=ywSessionOwner(), epoch=ywFileEpoch;
+  const current=()=>!gF && !ywRestoreTransaction && epoch===ywFileEpoch && owner &&
+    owner===ywSessionOwner() && globalThis.YWIdn?.isCurrent?.()!==false;
+  function check() {
+    if (!current() || globalThis.ywLock?.writable?.()===false)
+      throw new Error("存檔已切換或正在移交，請重新開啟備份");
+  }
+  return {current,check};
+}
 function ywSnapDb() {
-  return new Promise((ok, no) => {
-    const q = indexedDB.open("yuwen-html-backup", 1);
-    q.onupgradeneeded = () => {
-      q.result.createObjectStore("meta", { keyPath: "id" }), q.result.createObjectStore("data", { keyPath: "id" });
-    }, q.onsuccess = () => ok(q.result), q.onerror = () => no(q.error), q.onblocked = () => no(new Error("blocked"));
+  return new Promise((ok,no)=>{
+    let blocked=false;
+    const q=indexedDB.open("yuwen-html-backup",1);
+    q.onupgradeneeded=()=>{
+      q.result.createObjectStore("meta",{keyPath:"id"});
+      q.result.createObjectStore("data",{keyPath:"id"});
+    };
+    q.onsuccess=()=>{
+      const db=q.result;
+      db.onversionchange=()=>db.close();
+      if (blocked) db.close();
+      else ok(db);
+    };
+    q.onerror=()=>no(q.error);
+    q.onblocked=()=>{ blocked=true; no(new Error("備份資料庫正在使用中，請稍後再試")); };
   });
 }
 function ywSnapTx(db, stores, mode, fn) {
-  return new Promise((ok, no) => {
-    const tx = db.transaction(stores, mode), r = fn(tx);
-    tx.oncomplete = () => ok(r && "result" in r ? r.result : r), tx.onerror = () => no(tx.error), tx.onabort = () => no(tx.error || new Error("abort"));
+  return new Promise((ok,no)=>{
+    const tx=db.transaction(stores,mode);
+    const cancel=()=>{ try { tx.abort(); } catch {} };
+    const done=()=>ywMediaWrites.delete(cancel);
+    // Never commit a metadata row alone if cloning the second value throws.
+    // A file handoff also aborts a queued backup before it reaches the store.
+    ywMediaWrites.add(cancel);
+    let result, failure;
+    tx.oncomplete=()=>{ done(); ok(result && "result" in result ? result.result : result); };
+    tx.onabort=()=>{ done(); no(failure || tx.error || new Error("備份已中斷")); };
+    try { result=fn(tx); }
+    catch (error) { failure=error; cancel(); }
   });
+}
+function ywBackupMain(files) {
+  const path="sqlite:"+Xs.join(IF.dataDir,"yuwen.db");
+  return files.get(path);
+}
+// Check the current profile, not the order of files in a multi-DB import.
+// No COUNT(*) or additional SQLite heap is needed to detect an empty account.
+function ywEmptyProfile() {
+  const db=globalThis.YWVecMemApp?.db?.raw;
+  if (!db || !DD.has(db) || !db.key || db.inTx || db.opening || gF || ywRestoreTransaction) return false;
+  try {
+    const result=db.db.exec("SELECT NOT EXISTS (SELECT 1 FROM main.characters WHERE kind!='npc') AND NOT EXISTS (SELECT 1 FROM main.conversations)");
+    return result[0]?.values?.[0]?.[0]===1;
+  } catch { return false; }
 }
 function ywSnapCount(bytes) {
   if (!_y || !bytes) return null;
@@ -50648,23 +50922,66 @@ function ywDay(t) {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+// The protective copy and an optional library merge can outlast a new
+// message. Recheck the exact file objects before replacing anything.
+// No extra byte copies or hashes on the normal chat and autosave paths.
+function ywBackupReview(shelf) {
+  const keep=path=>!ywSecretFile(path) && !path.includes("/tts/");
+  const images=new Map();
+  for (const [path,bytes] of zs) if (keep(path)) images.set(path,bytes);
+  return ()=>{
+    const changed=()=>{ throw new Error("備份期間有新的變更，已保留目前資料。請確認後再還原。"); };
+    for (const db of DD) if (db.changed || db.inTx || db.pendingSave || db.saveFailed) changed();
+    if (ywLocalBooks()?.text!==shelf?.text) changed();
+    let count=0;
+    for (const [path,bytes] of zs) {
+      if (!keep(path)) continue;
+      if (images.get(path)!==bytes) changed();
+      ++count;
+    }
+    if (count!==images.size) changed();
+  };
+}
 async function ywBackupNow(reason) {
   if (!ywLoadOk) throw new Error("尚未完整讀取存檔，無法製作本機備份");
-  if (reason !== "daily") await bD();
-  const files = [...ywPortableFiles(zs)].filter(([k]) => !/^\/(uploads|tts)\//.test(k)), main = files.find(([k]) => k.startsWith("sqlite:"));
-  if (!main) {
-    if (reason === "daily") return null;
-    throw new Error("找不到目前的資料庫，未能備份");
-  }
-  const now = Date.now(), id = reason === "daily" ? "daily|" + ywDay(now) : reason + "|" + now, db = await ywSnapDb();
+  const {check}=ywBackupScope(), daily=reason==="daily";
+  check();
+  if (!daily) await bD();
+  check();
+  const now=Date.now(), id=daily ? "daily|"+ywDay(now) : reason+"|"+now;
+  const db=await ywSnapDb();
   try {
-    if (reason === "daily" && await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").count(id))) return null;
+    check();
+    // Check the daily receipt before scanning files or sanitizing secondary
+    // databases. A previous release could leave metadata without its body.
+    if (daily) {
+      const exists=await ywSnapTx(db,["meta","data"],"readonly",t=>[
+        t.objectStore("meta").count(id), t.objectStore("data").count(id)
+      ]);
+      check();
+      if (exists.every(req=>req.result===1)) return null;
+    }
+    const source=ywPortableFiles(zs), main=ywBackupMain(source);
+    if (!main) {
+      if (daily) return null;
+      throw new Error("找不到目前的資料庫，未能備份");
+    }
+    const files=Array.from(source).filter(([k])=>!/^\/(uploads|tts)\//.test(k));
     const tableShelf=ywLocalBooks();
-    const c = ywSnapCount(main[1]) || {}, meta = { id, reason, at: now, n: files.reduce((a, [, v]) => a + v.byteLength, 0)+(tableShelf?new TextEncoder().encode(tableShelf.text).byteLength:0), chars: c.chars ?? null, convs: c.convs ?? null, msgs: c.msgs ?? null, names: c.names || [] };
+    const review=reason==="pre" ? ywBackupReview(tableShelf) : null;
+    const c = ywSnapCount(main) || {}, meta = { id, reason, at: now, n: files.reduce((a, [, v]) => a + v.byteLength, 0)+(tableShelf?new TextEncoder().encode(tableShelf.text).byteLength:0), chars: c.chars ?? null, convs: c.convs ?? null, msgs: c.msgs ?? null, names: c.names || [] };
     await ywSnapTx(db, ["meta", "data"], "readwrite", (t) => {
-      t.objectStore("meta").put(meta), t.objectStore("data").put({ id, tableShelf, files: files.map(([k, v]) => [k, v.slice()]) });
+      // IndexedDB structured-clones the payload at put(). Copy only views
+      // whose backing store could otherwise include unrelated bytes.
+      t.objectStore("meta").put(meta);
+      t.objectStore("data").put({id,tableShelf,files:files.map(([path,bytes])=>[
+        path,bytes.buffer instanceof ArrayBuffer && bytes.byteLength===bytes.buffer.byteLength
+          ? bytes : new Uint8Array(bytes)
+      ])});
     });
+    check();
     const all = (await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").getAll())) || [];
+    check();
     all.sort((a, b) => b.at - a.at);
     const keep = new Set([...all.filter((m) => m.reason === "daily").slice(0, 3), ...all.filter((m) => m.reason !== "daily").slice(0, 3)].map((m) => m.id)), full = all.find((m) => (m.chars || 0) > 0 || (m.convs || 0) > 0);
     full && keep.add(full.id);
@@ -50672,50 +50989,63 @@ async function ywBackupNow(reason) {
     drop.length && await ywSnapTx(db, ["meta", "data"], "readwrite", (t) => {
       drop.forEach((x) => (t.objectStore("meta").delete(x), t.objectStore("data").delete(x)));
     });
-    return meta;
+    check();
+    return review || meta;
   } finally {
     db.close();
   }
 }
 async function ywBackupList() {
+  const {check}=ywBackupScope();
+  check();
   const db = await ywSnapDb();
   try {
-    return ((await ywSnapTx(db, "meta", "readonly", (t) => t.objectStore("meta").getAll())) || []).sort((a, b) => b.at - a.at);
+    check();
+    const list=await ywSnapTx(db,"meta","readonly",t=>t.objectStore("meta").getAll());
+    check();
+    return (list || []).sort((a,b)=>b.at-a.at);
   } finally {
     db.close();
   }
 }
 async function ywBackupRestore(id) {
+  const {check}=ywBackupScope();
+  check();
   const db = await ywSnapDb();
   let rec;
   try {
+    check();
     rec = await ywSnapTx(db, "data", "readonly", (t) => t.objectStore("data").get(id));
+    check();
   } finally {
     db.close();
   }
   if (!rec || !Array.isArray(rec.files) || !rec.files.some(([k]) => String(k).startsWith("sqlite:"))) throw new Error("找不到這份備份");
-  if (ywLoadOk) await ywBackupNow("pre");
   await ywRestoreWithBooks(rec.files,false,rec.tableShelf);
   location.reload(), await new Promise(() => {
   });
 }
 let ywBootChecked = false;
 async function ywBackupBoot() {
-  if (!ywLoadOk) return;
+  const {current}=ywBackupScope();
+  if (!ywLoadOk || !current()) return;
   try {
-    const m = await ywBackupNow("daily");
-    if (ywBootChecked) return;
+    await ywBackupNow("daily");
+    if (ywBootChecked || !current()) return;
     ywBootChecked = true;
     // 這台現在的資料是空的，但備份裡有角色：多半是以前被蓋掉了，主動告訴玩家
-    const cur = m || ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
-    if (!cur || (cur.chars || 0) > 0 || (cur.convs || 0) > 0) return;
+    if (!ywEmptyProfile()) return;
     const full = (await ywBackupList()).find((x) => (x.chars || 0) > 0 || (x.convs || 0) > 0);
     // 有登入：雲端保留的舊版本也是一條路（這台的自動備份可能也已經是空的）
+    if (!current() || !ywEmptyProfile()) return;
     const C = window.YWCloud, cloudOk = !!(C && C.history && C.signedIn && C.signedIn());
     const hist = ["找回以前的存檔", () => C.history()];
     if (full) return ywBanner(`這台現在沒有角色，但 ${ywEsc(new Date(full.at).toLocaleString())} 的自動備份裡有 ${full.chars || 0} 位角色、${full.convs || 0} 段對話。`, [["看看備份", () => ywBackupsUI()], ...(cloudOk ? [hist] : [])]);
-    const old = C && C.goodHistory ? await C.goodHistory() : null;
-    old && ywBanner(`這台現在沒有角色，但雲端 ${ywEsc(new Date(old.created_at).toLocaleString())} 的存檔裡有 ${old.summary.chars || 0} 位角色、${old.summary.convs || 0} 段對話。`, [hist]);
+    // No speculative history request for a signed-out or retired page.
+    // An authenticated user may still be waiting for the first cloud sync.
+    if (!cloudOk && !globalThis.YowenID?.session?.()?.id) return;
+    const old = await C?.goodHistory?.();
+    old && current() && ywEmptyProfile() && ywBanner(`這台現在沒有角色，但雲端 ${ywEsc(new Date(old.created_at).toLocaleString())} 的存檔裡有 ${old.summary.chars || 0} 位角色、${old.summary.convs || 0} 段對話。`, [hist]);
   } catch (x) {
     console.warn("[備份] 自動備份沒有完成", x);
   }
@@ -50779,7 +51109,7 @@ async function ywBackupsUI() {
     } catch (x) {
       err = String(x && x.message || x);
     }
-    const cur = ywSnapCount([...zs].find(([k]) => k.startsWith("sqlite:"))?.[1]);
+    const cur = ywSnapCount(ywBackupMain(zs));
     const line = (m) => `${m.chars ?? "?"} 位角色 · ${m.convs ?? "?"} 段對話` + (m.msgs != null ? ` · ${m.msgs} 則訊息` : "");
     el.innerHTML = `<div style="background:#fff;width:100%;max-width:460px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 40px rgba(0,0,0,.18)">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:17px">存檔備份與還原</b><button type="button" data-a="x" aria-label="關閉" style="${btn};padding:6px 10px">×</button></div>
@@ -50818,7 +51148,16 @@ ${window.YWCloud && window.YWCloud.history ? `<button type="button" data-a="hist
       return;
     }
     if (a === "r") {
-      const m = (await ywBackupList()).find((x) => x.id === b.getAttribute("data-id"));
+      if (b.disabled) return;
+      let m;
+      b.disabled=true;
+      try {
+        m=(await ywBackupList()).find((x)=>x.id===b.getAttribute("data-id"));
+      } catch (error) {
+        await paint("無法讀取備份：" + error.message);
+        return;
+      } finally { b.disabled=false; }
+      if (!el.isConnected || !b.isConnected) return;
       if (!m || !confirm(`要用 ${new Date(m.at).toLocaleString()} 的備份（${m.chars ?? "?"} 位角色、${m.convs ?? "?"} 段對話）取代這台現在的資料嗎？
 
 ${ywBeforeRestore()}`)) return;
@@ -50949,7 +51288,9 @@ function ywMergeAccess() {
 }
 function uKA() {
   window.__yuwenLocal = { events: ywLiveFeed(), ensureWorker: moA, mergeAccess: ywMergeAccess, backup: IKA, restore: cKA, reset: CKA, flush: bD, halt: bz, wipe: Dz, put: AS, restoreFiles: ywRestoreFiles, files: zs, portableFiles: () => ywPortableFiles(zs), get ok() {
-    return ywLoadOk && !ywDisconnected;
+    // Restoring files stops the old writer before its IndexedDB commit.
+    // visibilitychange during reload must not push this retired session.
+    return ywLoadOk && !ywDisconnected && !gF && !ywRestoreTransaction;
   }, backups: ywBackupList, backupNow: () => ywBackupNow("manual"), restoreBackup: ywBackupRestore, openBackups: ywBackupsUI };
 }
 function ywBootOwnerMatches(owner) {
@@ -50967,20 +51308,20 @@ function ywBootOwnerMatches(owner) {
 // module. A transient fetch failure must not run BKA on a half-open
 // profile. Retry only the known local resources once, before oGA opens
 // the database. The same path lets the active worker serve its own copy.
-function ywRecoverBootAssets() {
+function ywRecoverBootAssets(lockOnly=false) {
   const paths = [];
   // Route installers are required synchronously in zUA. Check all
   // their dependencies before opening a writable profile. The installers
   // read the core only at install time, so downloads can run in parallel.
-  const required = [
+  const required = lockOnly ? [["yw-lock.js",()=>window.ywLock?.real===true]] : [
     ["os/moments-feed.js", () => typeof window.WarmthMomentsFeed?.install === "function"],
     ["yw-cohab-core.js", () => typeof window.YWCohabCore?.normalizeState === "function"],
     ["yw-cohab-api.js", () => typeof window.YWCohabAPI?.install === "function"],
     ["yw-music-api.js", () => typeof window.YWMusicAPI?.install === "function"]
   ];
   for (const [path, ready] of required) if (!ready()) paths.push(path);
-  if (!window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
-  if (!window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
+  if (!lockOnly && !window.WarmthMomentsStories?.publicItems) paths.push("os/moments-stories.js");
+  if (!lockOnly && !window.WarmthFavorites?.watchMessages) paths.push("os/favorites.js");
   if (!paths.length) return null;
   // A second tag with exactly the same URL can re-execute a stale HTTP
   // response without another GET. Only direct network retries use the
@@ -51072,7 +51413,8 @@ function ywStartupFailure() {
   const el=document.getElementById("boot");
   if(!el||el.dataset.startupFailed)return;
   const stage=el.dataset.startupStage;
-  const reason=stage==="library"?"無法讀取內建角色庫。":
+  const reason=stage==="lock"?"無法確認存檔的寫入權限，這個分頁沒有開啟存檔。":
+    stage==="library"?"無法讀取內建角色庫。":
     stage==="engine"?"無法啟動本機資料庫引擎。":
     stage==="app"?"開啟餘溫主程式時發生錯誤。":
     stage==="save"?"開啟本機存檔時發生錯誤。":"啟動餘溫時發生錯誤。";
@@ -51095,30 +51437,31 @@ function qoA(e, A) {
 }
 async function EKA() {
   if (!("locks" in navigator)) return "ok";
+  // A rejected or late claim is not permission to open a writable copy.
+  // Release a late grant without starting the application or cancelling
+  // a later owner. Old engines without Web Locks retain their legacy path.
+  if (!window.ywLock?.real) await ywRecoverBootAssets(true);
+  let retired=false, held=false, state;
   try {
-    return await qoA(new Promise((e, A) => {
-      navigator.locks.request("yuwen-html-app", { ifAvailable: true }, (t) => (e(t ? "ok" : "busy"), t ? new Promise((r) => {
-        try {
-          ywLock.held(r, bD, bz);
-        } catch {
-        }
-      }) : void 0)).catch((x) => {
-        A(x);
-        try {
-          ywLock.lost();
-        } catch {
-        }
+    state=await qoA(new Promise((resolve,reject)=>{
+      navigator.locks.request("yuwen-html-app", { ifAvailable:true }, lock=>{
+        if (retired) return;
+        if (!lock) { resolve("busy"); return; }
+        return new Promise(release=>{
+          try {
+            ywLock.held(release,ywDrainForHandoff,bz);
+            held=true;
+            resolve("ok");
+          } catch (error) { release(); reject(error); }
+        });
+      }).catch(error=>{
+        if (held) ywLock.lost();
+        else reject(error);
       });
-    }), 1500).then(async (r) => {
-      if (r === "busy" && window.ywLock && ywLock.check) try {
-        return await ywLock.check(bD, bz);
-      } catch {
-      }
-      return r;
-    });
-  } catch {
-    return "ok";
-  }
+    }),5000);
+  } finally { retired=true; }
+  if (state==="busy") return ywLock.check(ywDrainForHandoff,bz);
+  return state;
 }
 function QKA() {
   const e = /iPhone|iPad|iPod/.test(navigator.userAgent) || navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1, A = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
@@ -51213,7 +51556,8 @@ async function hKA() {
   if (window.wosStylesReady && !await window.wosStylesReady) return;
   ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
-  if (await EKA() === "busy") return clearTimeout(e), window.dispatchEvent(new Event("warmth:startup-blocked")), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
+  const writer=await EKA().catch(error=>{ clearTimeout(e); throw error; });
+  if (writer === "busy") return clearTimeout(e), window.dispatchEvent(new Event("warmth:startup-blocked")), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {
     try {
       ywLock.busy();
     } catch {

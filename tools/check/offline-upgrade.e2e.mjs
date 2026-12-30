@@ -659,6 +659,16 @@ async function checkChat(expected) {
       return db.get('SELECT content FROM messages WHERE id=?','offline_msg')?.content;
     });
     assert.equal(restored,message);
+    if(expected===build){
+      const names=['yw-diag.js','yw-notice.js','yw-gift.js'];
+      assert.deepEqual((await shell(build,names)).missing,[]);
+      const audit=await auditCache(names.map(name=>'/'+name));
+      assert.deepEqual(audit.absent,[]);
+      assert.deepEqual(audit.skipped,[]);
+      assert.equal(await page.evaluate(()=>typeof window.YWDiag?.snapshot==='function' &&
+        typeof window.YWNotice?.list==='function' && typeof window.YWGift?.check==='function'),true);
+      pass('換版立即離線可用同版本的診斷、公告與禮物程式');
+    }
     if(expected===build && process.env.OFFLINE_PET==='1'){
       const names=['desktop.mjs','rig.js','look.js','props.js','anims.js','store.js'].map(x=>'/os/pet-'+x);
       const {absent}=await auditCache(['/os/pet.js',...names]);

@@ -14,19 +14,49 @@
   var TIER = { lite: '晨曦', plus: '微光', twilight: '暮光', premium: '星語', pro: '星環', infinity: '無垠' };
   function cfg() { return W.YOWEN_AUTH_CONFIG || {}; }
   function base() { var u = String(cfg().supabaseUrl || '').replace(/\/+$/, ''); return u ? u + '/functions/v1/llm' : ''; }
-  function storedToken() {
-    try { var s = JSON.parse(localStorage.getItem('yowen_supabase_auth_v1') || 'null'); var t = s && (s.access_token || (s.currentSession && s.currentSession.access_token)); return t ? String(t) : ''; } catch (e) { return ''; }
+  // A token left in storage after logout does not authorize this page.
+  // Ask the authenticated provider for the same owner before every request.
+  var epoch = 0, owner = '', route = '', operation = null;
+  function signedIn() {
+    try {
+      var auth = W.YowenID, profile = W.YWIdn, lock = W.ywLock;
+      if (!auth || typeof auth.session !== 'function' || typeof auth.accessToken !== 'function' ||
+          (auth.mode && auth.mode !== 'supabase')) return '';
+      var id = auth.session()?.id;
+      if (!id || (profile?.account && profile.account !== id) || profile?.isCurrent?.() === false ||
+          lock?.ready?.() === false || lock?.writable?.() === false) return '';
+      return id;
+    } catch (_) { return ''; }
   }
-  function token() {
-    try { var Y = W.YowenID; if (Y && typeof Y.accessToken === 'function') return Promise.resolve(Y.accessToken()).then(function (t) { return t || storedToken(); }, storedToken); } catch (e) { /* 略過 */ }
-    return Promise.resolve(storedToken());
+  function current(generation) {
+    return generation === epoch && !!owner && owner === signedIn() && !!route && route === base();
   }
-  function call(path, body) {
-    return token().then(function (tk) {
-      if (!tk || !base()) return null;
-      return W.fetch(base() + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' })
-        .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { return { ok: r.ok, status: r.status, j: j || {} }; }); });
-    });
+  async function call(path, body, generation) {
+    if (!current(generation)) return null;
+    var ctrl = new AbortController(), timer;
+    operation = ctrl;
+    // Bound both the credential wait and the body read. A late credential
+    // must never start a second claim after the original attempt timed out.
+    async function send() {
+      var tk = await W.YowenID.accessToken({ profileOwner: owner });
+      if (!tk || ctrl.signal.aborted || !current(generation)) return null;
+      var r = await W.fetch(route + path, {
+        method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + tk },
+        body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctrl.signal
+      });
+      var j = await r.json().catch(function () { return null; });
+      return { ok: r.ok, status: r.status, j: j || {} };
+    }
+    try {
+      var stopped = new Promise(function (_, reject) {
+        ctrl.signal.addEventListener('abort', function () { reject(new Error('Gift request stopped')); }, { once: true });
+        timer = setTimeout(function () { ctrl.abort(); }, 18000);
+      });
+      return await Promise.race([send(), stopped]);
+    } finally {
+      clearTimeout(timer);
+      if (operation === ctrl) operation = null;
+    }
   }
   function esc(x) { return String(x == null ? '' : x).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nf(n) { return Number(n || 0).toLocaleString('en-US'); }
@@ -54,8 +84,8 @@
     '#ywgift button:focus-visible{outline:2px solid #F6EBD0;outline-offset:3px}';
   var list = [], idx = 0, el = null;
   function open(l) {
-    list = (l || []).slice(); idx = 0;
-    if (!list.length || document.getElementById('ywgift')) return;
+    if (!Array.isArray(l) || !l.length || document.getElementById('ywgift')) return;
+    list = l.slice(); idx = 0;
     if (!document.getElementById('ywgift-css')) { var st = document.createElement('style'); st.id = 'ywgift-css'; st.textContent = CSS; document.head.appendChild(st); }
     el = document.createElement('div'); el.id = 'ywgift'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'ywgift-t');
     el.addEventListener('click', onClick);
@@ -75,20 +105,47 @@
         : '<button type="button" class="pri" data-g="claim"' + (state === 'busy' ? ' disabled' : '') + '>' + (state === 'busy' ? '收下中…' : '收下') + '</button><button type="button" class="ghost" data-g="later">等一下再說</button>') + '</div>';
     var b = el.querySelector('.pri'); try { b.focus({ preventScroll: true }); } catch (e) { /* 略過 */ }
   }
-  function close() { if (el) { el.remove(); el = null; } }
-  function onClick(e) {
-    var b = e.target.closest && e.target.closest('[data-g]'); if (!b) return;
+  var claiming = null, dismiss = 0;
+  function close() {
+    clearTimeout(dismiss);
+    if (el) { el.remove(); el = null; }
+    list = [];
+    idx = 0;
+  }
+  async function onClick(e) {
+    var b = e.target.closest && e.target.closest('[data-g]'); if (!b || b.disabled) return;
+    if (!current(epoch)) { reset(); return; }
     var a = b.getAttribute('data-g'), g = list[idx];
     if (a === 'later') { close(); return; }
     if (a === 'next') { idx++; if (idx < list.length) draw(); else close(); return; }
-    if (a === 'claim' && g) {
-      draw('busy');
-      call('/gifts/claim', { id: g.id }).then(function (r) {
+    if (a !== 'claim' || !g || claiming) return;
+    var card = el, generation = epoch;
+    claiming = card;
+    draw('busy');
+    try {
+      var r = await call('/gifts/claim', { id: g.id }, generation);
+      if (!current(generation)) return;
+      if (r && r.ok && r.j.ok === true && (!r.j.gift || String(r.j.gift.id) === String(g.id))) {
+        if (card === el) draw('done');
+        W.dispatchEvent(new CustomEvent('yw-gift-claimed', { detail: { gift: g, already: !!r.j.already } }));
+      } else if (card === el) {
         if (!r) { draw('err', '要先登入才能收下'); return; }
-        if (r.ok) { draw('done'); try { W.dispatchEvent(new CustomEvent('yw-gift-claimed', { detail: { gift: g, already: !!r.j.already } })); } catch (er) { /* 略過 */ } return; }
-        if (r.status === 410 || r.status === 400) { draw('err', (r.j && r.j.error) || '這份禮物已經不能領了'); list.splice(idx, 1); setTimeout(function () { if (idx < list.length) draw(); else close(); }, 2400); return; }
-        draw('err', '沒有收下成功，等一下再試一次');
-      }, function () { draw('err', '連不上，等一下再試一次'); });
+        if (r.status === 410 || r.status === 400) {
+          draw('err', r.j.error || '這份禮物已經不能領了');
+          // Keep the failed item selected while its error is visible.
+          // Otherwise tapping again could claim the next, unseen gift.
+          el.querySelector('[data-g="claim"]').disabled = true;
+          dismiss = setTimeout(function () {
+            if (card !== el || !current(generation)) return;
+            idx++;
+            if (idx < list.length) draw(); else close();
+          }, 2400);
+        } else draw('err', '還沒確認是否入帳，等一下再試一次');
+      }
+    } catch (_) {
+      if (card === el && current(generation)) draw('err', '連不上，請稍後確認是否入帳');
+    } finally {
+      if (claiming === card) claiming = null;
     }
   }
 
@@ -96,30 +153,111 @@
   function blocked() {
     var h = document.documentElement.classList;
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;
-    if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate, .wos-beta')) return true;
+    if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate, .wos-inst-wrap, #ywcl.on, #ywclo.on, .wos-moving, .wos-slash')) return true;
     if (document.getElementById('ywn') || document.getElementById('ywcn')) return true;    // 官方公告、聊天告知還開著：等它關掉
     var os = W.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;
     return false;
   }
-  var askedAt = 0, waitN = 0;
+  var askedAt = 0, checking = null, waiting = null, readyTimer = 0, showTimer = 0, retries = 0;
+  function reset() {
+    epoch++;
+    if (operation) operation.abort();
+    operation = null;
+    clearTimeout(readyTimer);
+    clearTimeout(showTimer);
+    checking = waiting = claiming = null;
+    owner = route = '';
+    askedAt = retries = 0;
+    close();
+  }
+  function bind() {
+    var user = signedIn(), url = base();
+    if (owner !== user || route !== url) {
+      reset();
+      owner = user;
+      route = url;
+    }
+    return !!user && !!url;
+  }
+  function arm(ms) {
+    clearTimeout(readyTimer);
+    readyTimer = setTimeout(function () { check(false); }, ms);
+  }
+  function tutorial() {
+    var view = W.WarmthOS?.current;
+    return view === 'FirstChat' || view === 'Onboarding' || !!W.YWTutorial?.running;
+  }
+  // Keep automatic checks on the desktop. A response started there can
+  // arrive in a chat, an incoming call or the lesson. Do not poll that page.
+  function away() {
+    var os = W.WarmthOS;
+    return tutorial() || document.hidden || !!(os && (os.depth > 0 ||
+      (os.visible && os.current && os.homePage && os.current !== os.homePage)));
+  }
+  function suspend() {
+    clearTimeout(readyTimer);
+    clearTimeout(showTimer);
+    if (waiting) { waiting = null; askedAt = 0; }
+    if (tutorial() && el) close();
+  }
   function check(force) {
-    if (!base() || el) return Promise.resolve([]);
-    if (!force && Date.now() - askedAt < 10 * 60000) return Promise.resolve([]);   // 同一次打開最多 10 分鐘問一次
+    if (!bind() || el || claiming || away() || navigator.onLine === false) return Promise.resolve([]);
+    if (checking) return checking;
+    if (waiting) return Promise.resolve(waiting);
+    if (!force && Date.now() - askedAt < 10 * 60000) return Promise.resolve([]);
+    clearTimeout(readyTimer);
+    var generation = epoch;
     askedAt = Date.now();
-    return call('/gifts').then(function (r) {
-      if (r === null) { askedAt = 0; setTimeout(function () { check(false); }, 15000); return []; }   // 還沒登入：登入之後再問
-      var l = r && r.ok && Array.isArray(r.j.list) ? r.j.list : [];
-      if (l.length) show(l);
+    function retry() {
+      // No timer loop while signed out, hidden, offline or without a writer.
+      if (current(generation)) {
+        askedAt = 0;
+        if (++retries <= 2) arm(retries * 15000);
+      }
+      return [];
+    }
+    var pending = call('/gifts', null, generation).then(function (r) {
+      if (!current(generation)) return [];
+      if (!r || r.status >= 500) return retry();
+      retries = 0;
+      var l = r.ok && Array.isArray(r.j.list) ? r.j.list : [];
+      if (l.length) show(l, generation, 0);
       return l;
-    }, function () { return []; });
+    }, retry).finally(function () { if (checking === pending) checking = null; });
+    checking = pending;
+    return pending;
   }
-  function show(l) {
-    if (blocked() && waitN++ < 120) { setTimeout(function () { show(l); }, 1000); return; }
-    waitN = 0; open(l);
+  function show(l, generation, n) {
+    if (!current(generation)) return;
+    if (away() || n >= 120) { waiting = null; askedAt = 0; return; }
+    if (blocked()) {
+      waiting = l;
+      showTimer = setTimeout(function () { show(l, generation, n+1); }, 1000);
+      return;
+    }
+    waiting = null;
+    open(l);
   }
-  setTimeout(function () { check(true); }, 4000);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') check(false); });
+  function resume() { if (!document.hidden) arm(4000); }
+  arm(4000);
+  for (var name of ['yowen:logout', 'yw:owner-leaving', 'yw:writer-paused'])
+    document.addEventListener(name, reset);
+  document.addEventListener('yowen:authenticated', function () { bind(); resume(); });
+  document.addEventListener('yw:writer-ready', resume);
+  document.addEventListener('visibilitychange', function () {
+    if (owner && !current(epoch)) reset();
+    if (away()) suspend();
+    else check(false);
+  });
+  W.addEventListener('storage', function () { if (owner && !current(epoch)) reset(); });
+  W.addEventListener('wos:front', function () {
+    if (away()) { suspend(); return; }
+    if (!askedAt && !checking && !waiting && !claiming && !el && signedIn()) resume();
+  });
+  W.addEventListener('online', resume);
+  W.addEventListener('pagehide', reset);
+  W.addEventListener('pageshow', function (e) { if (e.persisted) resume(); });
 
-  W.YWGift = { check: check, open: open, tierName: function (t) { return TIER[t] || t; } };
+  W.YWGift = { check: check, open: function (items) { if (bind() && !tutorial() && !checking && !waiting && !claiming) open(items); }, tierName: function (t) { return TIER[t] || t; } };
 })();

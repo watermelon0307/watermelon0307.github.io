@@ -10,7 +10,7 @@ try {
   assert.equal(source.split(start).length,2);
   await page.route('**/index.app.js*',r=>r.fulfill({contentType:'text/javascript',
     body:source.replace(start,'(window.rhythmLab=e)')+
-      '\nwindow.rhythmProbe={ywCplTick,zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
+      '\nwindow.rhythmProbe={ywCatchups,ywCplTick,zE,EyA,ywRhythmSamples,ywInitSweep,M1,d$,ywQuietHours,ywQuietEnd,KeA,ur,EmA,fc,zA,vnA,MxA,ywScheduleRoster,ywContactMotivation,ywNextContact,ywPerceptWho};'}));
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{
     if(window!==top)return;
@@ -24,6 +24,10 @@ try {
   await page.waitForFunction(()=>window.__yuwenLocal?.ok&&window.YWVecMemApp&&window.rhythmProbe&&window.rhythmLab,null,{timeout:45000});
   const result=await page.evaluate(async()=>{
     const e=YWVecMemApp,{db}=e,p=rhythmProbe,at=new Date(2026,10,18,13,45).getTime(),day=86400000;
+    // Boot recovery runs even when the periodic scheduler is disabled. Let
+    // it finish on the empty profile before inserting the 321 test roles.
+    // Otherwise the asynchronous flush can book r2 before the missing-only query.
+    await p.ywCatchups.get(db)?.result;
     e.now=()=>new Date(at); e.rand=()=>.3;
     db.setSetting('angel:sim',false);
     db.setSetting('user',{...db.getSetting('user',{}),autoRhythm:true});
@@ -84,6 +88,8 @@ try {
       finally {restore.forEach(f=>f());}
     }
     const roster=p.ywScheduleRoster(e,true), map=p.ywContactMotivation(e,roster);
+    if (!roster.has('r2') || roster.has('r0') || roster.has('r1'))
+      throw Error('Missing-only roster must include r2 and exclude the running and pending roles');
     const compared=[...roster.values()].filter(({role})=>Number(role.id.slice(1))<22);
     const parity=compared.every(({role})=>p.MxA(e,role.id)===p.MxA(e,role.id,map) &&
       JSON.stringify(p.vnA(e,role.id))===JSON.stringify(p.vnA(e,role.id,map)));

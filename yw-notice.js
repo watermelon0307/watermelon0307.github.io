@@ -134,10 +134,7 @@
   // A request can finish after the user has already opened a chat.
   // Defer only unsolicited notices. Settings can always open them.
   function insideApp() {
-    var os = window.WarmthOS;
-    if (!os) return false;
-    if (os.legacy || os.depth > 0 || (os.visible && os.current && os.homePage && os.current !== os.homePage)) return true;
-    return !!document.querySelector('.wos-moving,.wos-slash');
+    return away() || !!document.querySelector('.wos-moving,.wos-slash');
   }
   function blocked() {
     var h = document.documentElement.classList;
@@ -145,32 +142,69 @@
     if (h.contains('wos-boot') || h.contains('wos-dreaming')) return true;          // 開機遮罩、開場動畫
     if (document.getElementById('wos-splash') || document.getElementById('ywlock') || document.querySelector('.wos-opening.front, .yid-gate')) return true;   // ywlock：另一個分頁開著的說明卡
     if (document.querySelector('#ywcl.on,#ywclo.on')) return true;
-    if (document.querySelector('.wos-beta')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
+    if (document.querySelector('#ywcn,#ywgift,.wos-inst-wrap')) return true;                            // 內測歡迎卡（warmth-os.js）還開著：等它關掉
     var os = window.WarmthOS;
     if (os && h.contains('wos-on') && os.homeReady === false) return true;           // 主畫面還沒好
     return false;
   }
-  // 主執行緒忙不忙：排一個 120 毫秒的計時器，看它晚了多久
-  function probe(cb) { var t = Date.now(); setTimeout(function () { cb(Date.now() - t - 120); }, 120); }
+  // No repeating login or background checks. One short probe chain runs
+  // only when a signed-in user could actually see a notice on the desktop.
+  var timer = 0, readingList = false, finished = false;
+  var earliest = Date.now() + 2500;
+  function schedule(ms) {
+    clearTimeout(timer);
+    if (finished || document.hidden || readingList) return;
+    timer = setTimeout(auto, Math.max(ms, earliest - Date.now()));
+  }
+  function away() {
+    var os = window.WarmthOS;
+    return !!os && (os.legacy || os.depth > 0 ||
+      (os.visible && os.current && os.homePage && os.current !== os.homePage));
+  }
   function auto() {
-    try { if (sessionStorage.getItem('warmth.notice.shown')) return; } catch (e) { /* 略過 */ }
-    if (!signedIn() || document.hidden) { calm = 0; setTimeout(auto, 2000); return; }
-    if (blocked()) { calm = 0; clear0 = 0; setTimeout(auto, insideApp() ? 2400 : 600); return; }
+    if (finished || readingList || document.hidden || away()) return;
+    try { if (sessionStorage.getItem('warmth.notice.shown')) { finished = true; return; } } catch (e) {}
+    if (!signedIn()) return;
+    if (blocked()) { calm = clear0 = 0; schedule(600); return; }
     if (!clear0) clear0 = Date.now();
-    probe(function (late) {
-      calm = late < 90 ? calm + 1 : 0;
-      if (calm < 4 && Date.now() - clear0 < MAX_WAIT) { auto(); return; }
-      if (blocked()) { auto(); return; }
+    var start = Date.now();
+    timer = setTimeout(function () {
+      if (document.hidden || away() || !signedIn()) return;
+      calm = Date.now() - start < 210 ? calm + 1 : 0;
+      if ((calm < 4 && Date.now() - clear0 < MAX_WAIT) || blocked()) { auto(); return; }
+      readingList = true;
       (deferred ? Promise.resolve(deferred) : all()).then(function (d) {
-        if (!signedIn()) { deferred = null; auto(); return; }
-        if (blocked() || document.hidden) { deferred = d; auto(); return; }
+        readingList = false;
+        if (!signedIn()) { deferred = null; return; }
+        if (blocked() || document.hidden) { deferred = d; schedule(600); return; }
         deferred = null;
         var s = seen(), n = d.notice.concat(d.update).filter(function (x) { return s.indexOf(x.id) < 0; }).length;
-        try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) { /* 略過 */ }
+        finished = true;
+        try { sessionStorage.setItem('warmth.notice.shown', '1'); } catch (e) {}
         if (n && !document.getElementById('ywn')) open(null,d);
-      });
-    });
+      }, function () { readingList = false; });
+    }, 120);
   }
-  setTimeout(auto, 2500);
+  function resume() {
+    if (finished) return;
+    calm = clear0 = 0;
+    schedule(600);
+  }
+  function stop() {
+    clearTimeout(timer);
+    deferred = null;
+    calm = clear0 = 0;
+  }
+  window.addEventListener('wos:front', resume);
+  window.addEventListener('wos:shell-visible', resume);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) resume(); });
+  window.addEventListener('pagehide', stop);
+  window.addEventListener('storage', function (e) {
+    if (e.key === 'yowen_supabase_auth_v1') resume();
+  });
+  document.addEventListener('visibilitychange', resume);
+  document.addEventListener('yowen:authenticated', resume);
+  document.addEventListener('yowen:logout', stop);
+  schedule(2500);
   window.YWNotice = { open: open, list: all, built: BUILT };
 })();

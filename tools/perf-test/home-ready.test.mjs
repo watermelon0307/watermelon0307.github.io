@@ -9,7 +9,7 @@ const source=readFileSync(new URL('../../index.app.js',import.meta.url),'utf8');
 const start=source.indexOf('const ywCatchups=new WeakMap();');
 const end=source.indexOf('async function jxA(',start);
 assert.ok(start>=0 && end>start);
-const code=source.slice(start,end)+'\nTx';
+const code=source.slice(start,end)+'\nObject.assign(Tx,{ywCatchups})';
 
 function scenario({ready=false,boot=true,legacy=false}={}) {
   const calls={read:0,inner:[],queue:[],boost:[],errors:[]};
@@ -52,10 +52,28 @@ function scenario({ready=false,boot=true,legacy=false}={}) {
       assert.equal(getEventListeners(document,key).length,count,key);
     }
   };
-  return {app,check,waiting,run:(boot=true)=>Tx(app,boot),
+  return {app,check,waiting,calls,resume:ids=>Tx.ywCatchups.get(app.db).resumed(ids),run:(boot=true)=>Tx(app,boot),
     open:()=>{context.WarmthOS.homeReady=true; document.dispatchEvent(new Event('wos:home-ready'));},
     leave:()=>document.dispatchEvent(new Event('yw:owner-leaving')),
     timeout:()=>timers.values().next().value()};
+}
+
+// Taking a role off pause while the home screen loads may schedule
+// future contact, but cannot replay an old life job or restart a provider.
+for(const ids of [['running'],null]){
+  const s=scenario();
+  const job=s.run();
+  s.resume(ids);
+  s.open();
+  await job;
+  assert.deepEqual(s.calls.inner,ids?['free','pending']:[]);
+  assert.deepEqual(s.calls.queue,['free']);
+  assert.deepEqual(s.calls.errors,[]);
+  s.waiting(0);
+  // Only that in-flight pass was skipped.
+  s.calls.inner.length=0;
+  await s.run(false);
+  assert.deepEqual(s.calls.inner,['free','running','pending']);
 }
 
 {

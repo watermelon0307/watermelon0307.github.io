@@ -150,7 +150,10 @@ await withPostgres(['20261237_warmth_fn_quota',migration,migration],async(admin,
     assert.equal(calls.length,4);
     console.log('✓ 16 個獨立 OCR 函式實例只送一張圖，競爭最後三個額度沒有超用');
     const c=workers[0],lost=randomUUID(),cancelled=randomUUID();
-    for(const id of [null,'',true,'not-a-receipt',common.replace(/-4/,'-1')]){
+    // The second UUID group can also start with 4. Change only the
+    // version digit so this rejection test cannot generate a valid receipt.
+    const wrongVersion=common.slice(0,14)+'1'+common.slice(15);
+    for(const id of [null,'',true,'not-a-receipt',wrongVersion]){
       assert.deepEqual(await invoke(c,ids[4],id),[400,'bad_dispatch']);
     }
     const prior=claims.length;

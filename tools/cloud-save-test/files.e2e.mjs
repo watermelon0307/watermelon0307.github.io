@@ -50,7 +50,7 @@ try {
       yowen_session:JSON.stringify({id:'u_test',login:'test',nick:'測試'})
     })) localStorage.setItem(k,v);
 
-    // Exercise exact boundaries of all five ranges, including the extra
+    // Exercise exact boundaries of all seven ranges, including the extra
     // callbacks needed when a batch ends exactly on a closed upper bound.
     const keys=['/data/','/data/\uffff','sqlite:','sqlite:\uffff',
                 'sqlite:\uffff-last','/data/\uffff-after','!before','zz/after'];
@@ -73,6 +73,19 @@ try {
       proto.getAllRecords=undefined;
       proto.getAllKeys=undefined;
     }
+    // Abort the cheap, final handle check after a successful full scan.
+    if(mode==='confirm'){
+      const count=proto.count;
+      proto.count=function(key){
+        const tx=this.transaction;
+        const r=count.apply(this,arguments);
+        if(!window.__yuwenLocal&&this.name==='files'&&tx.db.name.includes('yuwen-html')&&
+           key==='sqlite:/data/yuwen.db'&&!stat.aborted){
+          r.addEventListener('success',()=>{stat.aborted=true;tx.abort();},{once:true});
+        }
+        return r;
+      };
+    }
     for(const method of ['getAllRecords','getAllKeys','getAll','openCursor','put','delete','clear']){
       const orig=proto[method];
       if(typeof orig!=='function')continue;
@@ -93,6 +106,16 @@ try {
         const request=orig.apply(this,args);
         request.addEventListener('success',()=>{
           const rows=request.result;
+          // A second writer queued during the SQL range must never interleave
+          // with /data/. Neither synthetic file exists in the old snapshot.
+          if(mode==='coherent'&&!stat.queued&&query.lower==='sqlite:'){
+            stat.queued=true;
+            const change=tx.db.transaction('files','readwrite');
+            const store=change.objectStore('files');
+            store.add(new Uint8Array([11]),'sqlite:test-arrival');
+            store.add(new Uint8Array([12]),'/data/test-arrival');
+            change.oncomplete=()=>{stat.changed=true;};
+          }
           const count=method==='openCursor'?Number(!!rows):rows.length;
           stat.callbacks++;
           stat.maxBatch=Math.max(stat.maxBatch,count);
@@ -173,7 +196,7 @@ try {
     });
     assert.ok(result.records>=report.fixture.count);
     assert.ok(result.readMs>0);
-    if(!baseline)assert.ok(result.transactions>0&&result.transactions<=7,'bounded storage transactions');
+    if(!baseline)assert.equal(result.transactions,1,'all file ranges belong to one snapshot');
     if((baseline && result.methods.openCursor)||mode==='cursor')assert.ok(result.methods.openCursor);
     else {
       assert.ok(result.maxBatch>1&&result.maxBatch<=64);
@@ -201,7 +224,7 @@ try {
   if(!baseline&&faults){
     await read('pair');
     await read('cursor');
-    for(const mode of ['abort','abort-pair','abort-cursor','late-abort','mismatch']){
+    for(const mode of ['abort','abort-pair','abort-cursor','late-abort','mismatch','confirm']){
       await open(mode);
       const failure=await page.evaluate(async()=>{
         if(__yuwenLocal.ok)throw Error('partial reads allowed writes');
@@ -215,6 +238,13 @@ try {
       report.faults.push(failure);
       await read('native');
     }
+    await read('coherent');
+    await page.waitForFunction(()=>readStats.changed);
+    const arrivals=()=>page.evaluate(()=>['sqlite:test-arrival','/data/test-arrival']
+      .map(key=>__yuwenLocal.files.get(key)?.[0]??null));
+    assert.deepEqual(await arrivals(),[null,null],'new data was mixed with the old SQL snapshot');
+    await read('native');
+    assert.deepEqual(await arrivals(),[11,12],'the following open sees both new files');
   }
   assert.deepEqual(errors,[]);
   if(process.env.FILES_OUT)writeFileSync(process.env.FILES_OUT,JSON.stringify(report,null,2)+'\n');

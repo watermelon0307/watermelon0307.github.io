@@ -1,6 +1,9 @@
 // Public modules that an upgrade must validate before changing the shell.
 // Keep the expected file names independent of the generated service worker.
-export const accountScripts = Object.freeze(['yowen-id.js','yowen-supabase.js','yw-profile-sync.js']);
+export const accountScripts = Object.freeze([
+  'yowen-id.js','yowen-supabase.js','yw-profile-sync.js',
+  'yw-diag.js','yw-notice.js','yw-gift.js'
+]);
 export const entryFiles = Object.freeze([
   'os/classic/characters.mjs',
   'os/classic/daily.mjs',
