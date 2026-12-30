@@ -1,7 +1,7 @@
 // Resolve concurrent profile edits only after a version conflict. The returned
 // proposal stays in memory for review. The caller never retries a write for the
 // user. Never opt a tag, profile or invitation back in during reconciliation.
-import { titleOf } from './catalog.mjs';
+import { titleOf, maxInterests, tagKey } from './catalog.mjs';
 
 const fields = {
   alias: '星友暱稱',
@@ -17,7 +17,11 @@ const fields = {
   requests: '交流邀請',
 };
 const sameTag = (a, b) =>
-  a === b || (!!a && !!b && ['id', 'level', 'phase', 'match', 'show'].every((k) => a[k] === b[k]));
+  a === b ||
+  (!!a &&
+    !!b &&
+    !!a.friends === !!b.friends &&
+    ['id', 'level', 'phase', 'match', 'show'].every((k) => a[k] === b[k]));
 const lookup = (tags) => new Map(tags.map((t) => [t.id, t]));
 
 export function reconcile(base, draft, latest) {
@@ -56,6 +60,7 @@ export function reconcile(base, draft, latest) {
       show: !!(local.show && cloud.show && !nowPublic),
       match: !!(local.match && cloud.match && local.phase !== 2),
     };
+    if (!cloud.friends || nowPublic) delete candidate.friends;
     if (!sameTag(candidate, local)) review.push(titleOf(id));
     if (!sameTag(candidate, cloud)) {
       current.set(id, candidate);
@@ -64,14 +69,33 @@ export function reconcile(base, draft, latest) {
   }
   for (const [id, local] of edited) {
     if (before.has(id) || sameTag(local, current.get(id))) continue;
-    if (current.has(id) || current.size >= 30) {
+    if (
+      current.has(id) ||
+      current.size >= maxInterests ||
+      [...current.keys()].some((k) => tagKey(titleOf(k)) === tagKey(titleOf(id)))
+    ) {
       review.push(titleOf(id));
       continue;
     }
-    current.set(id, { ...local, show: false, match: false });
+    const privateItem = { ...local, show: false, match: false };
+    delete privateItem.friends;
+    current.set(id, privateItem);
     kept.push(titleOf(id));
-    if (local.show || local.match) review.push(titleOf(id));
+    if (local.show || local.friends || local.match) review.push(titleOf(id));
   }
+  // Only reconcile ordering when a second device did not reorder the same items.
+  const shared = (t) => before.has(t.id) && current.has(t.id) && edited.has(t.id);
+  const order = (list) => JSON.stringify(list.filter(shared).map((t) => t.id));
+  const prior = order(base.tags),
+    localOrder = order(draft.tags),
+    server = order(latest.tags);
   result.tags = [...current.values()];
+  if (prior !== localOrder && server !== localOrder) {
+    if (server === prior) {
+      const queue = draft.tags.filter(shared).map((t) => current.get(t.id));
+      result.tags = result.tags.map((t) => (shared(t) ? queue.shift() : t));
+      kept.push('興趣排序');
+    } else review.push('興趣排序');
+  }
   return { result, kept, review };
 }

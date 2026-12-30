@@ -82,7 +82,7 @@ try {
   await click(A, '主題 2');
   assert.equal(stored(), null);
   await checkCard(A);
-  await A.getByLabel('向同組的適齡成員展示星友卡').check();
+  await A.getByLabel('向適齡星友展示星友卡').check();
   await click(A, '儲存檔案');
   await btn(A, '編輯靈魂檔案').waitFor();
   assert.equal(stored().symbol, faces.write(face));
@@ -113,7 +113,7 @@ try {
   }
   await click(A, '移除小屋封面');
   await click(A, '頭像 3');
-  await A.getByLabel('向同組的適齡成員展示星友卡').uncheck();
+  await A.getByLabel('向適齡星友展示星友卡').uncheck();
   await click(A, '儲存檔案');
   await btn(A, '編輯靈魂檔案').waitFor();
   assert.equal(stored().cover, 1);

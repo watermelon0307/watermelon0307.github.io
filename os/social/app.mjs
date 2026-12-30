@@ -13,6 +13,10 @@ import {
   row,
   form,
   toast,
+  enterPage,
+  markTab,
+  moveSheet,
+  pullRefresh,
 } from './ui.mjs';
 import { example, initial, project, move, search } from './model.mjs';
 import { createFeed } from './feed.mjs';
@@ -112,6 +116,14 @@ async function openStars(page = 'home') {
       ask,
       avatar,
       openRoom,
+      roomRow,
+      groups,
+      requests,
+      activeRequests,
+      searchRooms: () => {
+        select('消息');
+        main.querySelector('input[type=search]')?.focus();
+      },
       settings,
       section,
       talk: (plan) => privateChat(null, false, plan),
@@ -241,6 +253,7 @@ function sheet(title, content, back) {
     div('sheethead', back && action('chevron-left', '返回', back), heading, action('x', '關閉', close)),
     div('inside', content),
   );
+  moveSheet(dialog);
   if (!dialog.open) dialog.showModal();
   dialog.querySelector('.inside').scrollTop = 0;
 }
@@ -311,6 +324,9 @@ function avatar(f, size = 44, online = false) {
   return a;
 }
 function select(next) {
+  const direction = Math.sign(
+    navItems.findIndex((item) => item[1] === next) - navItems.findIndex((item) => item[1] === tab),
+  );
   if (tab === 'ANGEL.NET') closeStars();
   if (tab === '動態' && next !== tab) liveFeed?.reset();
   tab = next;
@@ -323,6 +339,7 @@ function select(next) {
   render();
   workspace.scrollTop = 0;
   main.scrollTop = 0;
+  enterPage(main, direction);
 }
 function navigation() {
   if (tab === 'ANGEL.NET') {
@@ -378,6 +395,7 @@ function navigation() {
       ),
     ),
   );
+  markTab(nav);
 }
 function header(title, ...actions) {
   return el(
@@ -399,13 +417,15 @@ function section(title, side, count) {
     side,
   );
 }
-function searchBox() {
-  const box = input('搜尋好友、暱稱、餘溫 ID', query, 64, 'search');
+function searchBox(placeholder = '搜尋好友、暱稱、餘溫 ID', onSearch = showFriends) {
+  const box = input(placeholder, query, 64, 'search');
+  box.enterKeyHint = 'search';
+  box.spellcheck = false;
   box.autocomplete = 'off';
   box.oninput = (e) => {
     if (e.isComposing) return;
     query = box.value;
-    showFriends();
+    onSearch();
   };
   box.oncompositionend = box.oninput;
   return el('label', 'search', icon('search', 18), box);
@@ -608,6 +628,7 @@ function render() {
   if (preview) data.me = { ...base.me, nickname: state.nickname || base.me.nickname, status: state.status };
   if (tab === 'ANGEL.NET') {
     starsApp?.badges();
+    starsApp?.conversations();
     return;
   }
   navigation();
@@ -1277,13 +1298,20 @@ function requests() {
     !preview && row('ban', '聯機申請與封鎖', '管理申請者', () => link('requests')),
   ]);
 }
-function roomRow(r) {
+function roomAvatar(r) {
   const peer = find(r.peer?.id || r.id);
+  if (peer && r.kind !== '匿名') return avatar(peer, 48);
+  if (preview && r.id === 'assistant') return span('room-art', img('../icons/icon-96.png'));
+  if (preview && (r.id === 'anime' || r.id === 'create')) return span('room-art scene-' + r.id);
+  const glyph = { 群組: 'users-round', 匿名: 'ghost', 'AI 角色': 'bot' }[r.kind] || 'message-circle';
+  return tile(glyph);
+}
+function roomRow(r) {
   return button(
     'row room',
     r.name,
     () => openRoom(r),
-    peer ? avatar(peer, 48) : tile(r.kind === '群組' ? 'users' : r.kind === '匿名' ? 'ghost' : 'bot'),
+    roomAvatar(r),
     span(
       'copy',
       el('b', '', r.name, (r.kind === 'AI 角色' || r.ai) && tag(r.ai ? '含 AI' : 'AI')),
@@ -1328,33 +1356,68 @@ function groups() {
     row('orbit', '探索社群', 'ANGEL.NET', () => go('Angel.html')),
   ]);
 }
+// Search only the summaries that are already visible to this account. Keep
+// terms in memory and the input mounted while notifications refresh the list.
+function messageList() {
+  const results = main.querySelector('.conversations');
+  if (!results) return;
+  const normalize = (s) => (s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const term = normalize(query);
+  const list = data.rooms.filter(
+    (r) =>
+      (filter === '全部' || filter === r.kind) &&
+      (!term || [r.name, r.text].some((value) => normalize(value).includes(term))),
+  );
+  const count = main.querySelector('.room-results');
+  count.textContent = term ? '找到 ' + list.length + ' 個對話' : '';
+  results.replaceChildren(
+    ...(list.length
+      ? list.map(roomRow)
+      : [empty(term ? '找不到對話，試試其他名稱或關鍵字。' : '目前沒有這類消息')]),
+  );
+  if (!term) {
+    if (!preview && filter === 'AI 角色')
+      results.append(row('bot', '角色對話', '前往餘溫聊天', () => go('Main.dc.html')));
+    if (filter === '匿名') results.append(row('ghost', '匿名交流', 'WARMTH ECHO', echo));
+    if (!list.length && filter === '群組')
+      results.append(row('users-round', '我的群組', '查看或建立群組', groups));
+    if (!list.length && ['好友', '全部'].includes(filter))
+      results.append(row('users', '前往好友', '從名片開啟對話', () => select('好友')));
+  }
+}
 function messages() {
+  if (main.querySelector('.conversations')) return messageList();
+  const tabs = div('tabs');
   const choices = ['全部', '好友', '群組', 'AI 角色', '匿名'];
-  const list = data.rooms.filter((r) => filter === '全部' || filter === r.kind);
-  const tabs = div(
-    'tabs',
-    choices.map((t) => {
-      const b = button(filter === t ? 'selected' : '', t, () => {
-        filter = t;
-        messages();
-      });
-      b.setAttribute('aria-pressed', String(filter === t));
-      return b;
+  const options = choices.map((t) =>
+    button('', t, () => {
+      filter = t;
+      update();
     }),
   );
+  function update() {
+    options.forEach((b, i) => {
+      const selected = filter === choices[i];
+      b.classList.toggle('selected', selected);
+      b.setAttribute('aria-pressed', String(selected));
+    });
+    messageList();
+  }
+  tabs.append(...options);
   tabs.dataset.wkCapsule = 'social-filters';
   tabs.setAttribute('role', 'group');
   tabs.setAttribute('aria-label', '消息分類');
+  const count = small('');
+  count.className = 'room-results';
+  count.setAttribute('role', 'status');
   main.replaceChildren(
     header('消息', action('users', '群組', groups), action('user-plus', '添加好友', addFriend)),
+    searchBox('搜尋對話名稱或最新消息', messageList),
     tabs,
-    div(
-      'panel',
-      list.length ? list.map(roomRow) : empty('目前沒有這類消息'),
-      !preview && filter === 'AI 角色' && row('bot', '角色對話', '前往餘溫聊天', () => go('Main.dc.html')),
-      filter === '匿名' && row('ghost', '匿名交流', 'WARMTH ECHO', echo),
-    ),
+    count,
+    div('panel conversations'),
   );
+  update();
 }
 async function chatWith(f) {
   if (!preview) {
@@ -1439,7 +1502,7 @@ function echoContact(f) {
     [
       div('profile', avatar(f, 66), el('h2', '', f.nickname), small('獨立臨時身分')),
       div('letter', small('匿名信箱 · 範例留言'), el('p', '', message)),
-      hint('這是本機範例。登入後可在「匿名交流」申請核驗。'),
+      hint('這是本機範例。登入後可與雙向好友匿名交流。'),
       row('flag', '檢舉', '', () => report(f)),
       row('ban', '封鎖', '', () => remove(f, true)),
       row('log-out', '結束交流', '', () => remove(f, false)),
@@ -1480,6 +1543,7 @@ async function privateChat(f, incoming = false, plan = null) {
       refresh: refreshEchoInvites,
       plan,
       addContact: (code) => invitation(code, true),
+      addFriend,
     });
   } catch {
     if (valid() && version === echoGeneration && host.isConnected)
@@ -1504,10 +1568,10 @@ function localBottles() {
   sheet('WARMTH ECHO', [
     div('profile', tile('ghost'), el('h2', '', '匿名交流'), small('臨時身分 · ' + echoName)),
     preview &&
-      row('lock-keyhole', '登入使用真人配對', '需要同齡群組核驗 · 文字與語音端對端加密', () =>
+      row('lock-keyhole', '登入使用真人配對', '先和雙向好友體驗端對端加密文字交流', () =>
         go('../index.html'),
       ),
-    !preview && row('ghost', '返回匿名交流', '同齡群組 · 加密配對', echo),
+    !preview && row('ghost', '返回匿名交流', '依帳號權限進行加密配對', echo),
     hint('漂流瓶只保留在這台裝置，重新整理即清除，不會配對或傳送給他人。'),
     topics,
     form(field, '投遞漂流瓶', () => {
@@ -1635,15 +1699,22 @@ function appRows() {
 function discover() {
   main.replaceChildren(
     header('探索', action('user-plus', '添加好友', addFriend)),
-    banner(),
+    button(
+      'journey',
+      'ANGEL.NET',
+      () => openStars(),
+      span('line', icon('orbit', 18), 'ANGEL.NET'),
+      el('strong', '', '遇見同頻的星友'),
+      span('listen', '探索星球', icon('chevron-right', 14)),
+    ),
     section('社群與興趣'),
     div(
       'panel',
       row('ghost', '匿名交流', preview ? 'WARMTH ECHO · 本機體驗' : 'WARMTH ECHO · 加密配對', echo),
       row('users', '群組', '查看群聊與建立群組', groups),
-      row('orbit', 'ANGEL.NET', '興趣星球、星之來信與宇宙通話', () => openStars()),
       row('tags', '你的興趣', '選擇標籤與配對偏好', () => openStars('interests')),
       row('sparkles', 'AI 角色社群', '角色動態、社團與作品', () => go('Angel.html')),
+      row('radio', '深夜電台', '收聽 ANGEL FM 與語音房間', radio),
     ),
     section('餘溫應用'),
     div(
@@ -1788,7 +1859,7 @@ function about() {
     hint(
       preview
         ? '本機示範中的人物、申請、消息和動態均為範例。變更只保存在這個瀏覽器。請從餘溫 OS 登入雲端帳號，以使用聯機好友。'
-        : '使用現有聯機好友服務。特別關注、自訂分組及私人筆記保存在此裝置。匿名配對限已核驗的同齡群組。只有標示端對端加密的會話採用加密私聊。',
+        : '使用現有聯機好友服務。特別關注、自訂分組及私人筆記保存在此裝置。匿名文字預設只限雙向好友，語音和陌生配對需要有效的年齡與互動權限。只有標示端對端加密的會話採用加密私聊。',
     ),
     preview && base.reason && hint(base.reason),
     primary(preview ? '前往餘溫 OS' : '開啟聯機好友', () =>
@@ -2105,6 +2176,7 @@ function sync({ rooms, requests }) {
   if (changed) refreshFriends().then(render, () => toast('好友同步暫時中斷'));
   if (previousUnread !== unread()) navigation();
   if (tab === '消息') messages();
+  if (tab === 'ANGEL.NET') starsApp?.conversations();
   if (changes && tab === '好友' && !query) showFriends();
 }
 // Standalone visits can precede the first OS worker installation. Ask only
@@ -2130,6 +2202,27 @@ function prepareStarDemo() {
   }
   void warm();
 }
+pullRefresh(
+  workspace,
+  () =>
+    Boolean(
+      data &&
+      valid() &&
+      !dialog.open &&
+      !query &&
+      (starsApp ? starsApp.canRefresh() : ['好友', '消息', '探索', '動態', '我的'].includes(tab)) &&
+      ![...main.querySelectorAll('input[type=search],input[type=text],textarea')].some(
+        (n) => n.value || n === document.activeElement,
+      ),
+    ),
+  async () => {
+    if (starsApp) return starsApp.refresh();
+    if (preview) return render();
+    watch?.now();
+    if (tab === '動態') liveFeed?.update();
+    return refreshExtras();
+  },
+);
 async function boot() {
   const gate = await L.ready();
   if (!valid()) return retire();

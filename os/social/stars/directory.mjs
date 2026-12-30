@@ -1,12 +1,13 @@
-// The search term is never sent to a third party. The six public CC0
+// The search term is never sent to a third party. The public CC0
 // dictionaries are fetched from the app's own origin only on demand.
 export const shelves = new Map([
-  ['acg', ['動漫與漫畫', 15000]],
-  ['gaming', ['遊戲作品', 10000]],
+  ['acg', ['動漫與漫畫', 25000]],
+  ['gaming', ['遊戲作品', 20000]],
   ['music', ['音樂人與團體', 20000]],
   ['film', ['電影與影集', 15000]],
   ['books', ['書籍與文學', 10000]],
-  ['style', ['美學與風格', 1000]],
+  ['style', ['美學與風格', 2400]],
+  ['travel', ['博物館與國家公園', 3000]],
 ]);
 export const workCount = Array.from(shelves.values()).reduce((n, item) => n + item[1], 0);
 export const norm = (s) =>
@@ -51,7 +52,7 @@ async function readShelf(group) {
   const url = new URL('./index/' + group + '.tsv', import.meta.url);
   let cache;
   try {
-    cache = await globalThis.caches?.open('angel-public-cc0-20261229');
+    cache = await globalThis.caches?.open('angel-public-cc0-20261230');
     const found = await cache?.match(url);
     if (found) return parseShelf(await found.text(), group);
   } catch {

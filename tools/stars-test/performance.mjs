@@ -22,7 +22,8 @@ try {
   select person,'星友',proof from warmth_echo.members where person in(select id from seed);
  insert into warmth_stars.picks(person,pos,tag,planet,level,phase,shown,matching)
   select id,i,tag,split_part(tag,'/',1),3,0,true,true from (select id from seed) s,
-    unnest(array['music/J-POP','acg/動漫','gaming/音遊','music/鋼琴','nature/貓咪','art/插畫']) with ordinality topics(tag,i);
+    unnest(array['music/J-POP','acg/動漫','gaming/音遊','music/鋼琴','nature/貓咪','art/插畫'] ||
+      array(select id from warmth_stars.catalog where planet='food' order by id limit 44)) with ordinality topics(tag,i);
  insert into warmth_stars.posts(author,planet,proof,cohort,band,kind,body,topic_tag)
   select m.person,case when k=1 then 'daily' else 'music' end,m.proof,m.cohort,m.band,'post','本機測試',
     case when k=2 then 'music/J-POP' end from warmth_echo.members m, generate_series(1,4) k
@@ -31,7 +32,7 @@ try {
  analyze warmth_echo.members;analyze public.warmth_link_profiles;
  `);
   console.log(
-    'Local isolated fixture · 1024 cards · 6144 topic choices · 4096 posts · end-to-end PostgreSQL client times',
+    'Local isolated fixture · 1024 cards · 51200 topic choices at the 50-tag limit · 4096 posts · end-to-end PostgreSQL client times',
   );
   for (const [name, query, n] of [
     ['cards', "stars('people')", 32],

@@ -10,7 +10,7 @@ try {
   const sql =
     "select count(*)||'|'||count(distinct qid)||'|'||count(distinct label)||'|'||pg_size_pretty(pg_total_relation_size('warmth_stars.works')) from warmth_stars.works";
   const [total, unique, names, size] = run(sql).split('|');
-  assert.deepEqual([total, unique], ['71000', '71000']);
+  assert.deepEqual([total, unique], ['95400', '95400']);
   for (const [key, [, n]] of shelves)
     assert.equal(+run("select count(*) from warmth_stars.works where planet='" + key + "'"), n);
   assert.throws(() => as(a.uid, 'select * from warmth_stars.works'), /permission denied/);

@@ -7,6 +7,7 @@ import { createInterface } from 'node:readline';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as pace } from 'node:timers/promises';
 import { newSeat, openSession } from '../../os/social/echo-keys.mjs';
+import { tags as catalog } from '../../os/social/stars/catalog.mjs';
 const env = process.env;
 const hosted = env.ECHO_CHECK_SITE === 'production';
 const angel = process.argv[2] === '--stars';
@@ -178,7 +179,7 @@ async function work(width) {
     requireThat(ok[0] === 'ready', 'preflight stopped: capacity, privileges or user hooks');
     if (angel) {
       const health = await query(
-        "select (not has_table_privilege('authenticated','warmth_stars.picks','select') and not has_table_privilege('anon','warmth_stars.posts','select') and not has_table_privilege('authenticated','warmth_stars.audience','select') and (select count(*) from warmth_stars.catalog)>=2202 and (select count(*) from warmth_stars.works)>=71000)",
+        "select (not has_table_privilege('authenticated','warmth_stars.picks','select') and not has_table_privilege('anon','warmth_stars.posts','select') and not has_table_privilege('authenticated','warmth_stars.audience','select') and (select count(*) from warmth_stars.catalog)>=5168 and (select count(*) from warmth_stars.works)>=95400)",
       );
       requireThat(health[0] === 't', 'scope or catalog preflight failed');
     }
@@ -196,17 +197,33 @@ async function work(width) {
     );
     requireThat((await call(0, 'status')).eligible, 'unapproved fixture');
     if (angel) {
+      // Use the same fixed request count. Keep 49 additional interests
+      // private and verify the returned order at the selection limit.
+      const picks = [{ id: tag, show: true, match: true }];
+      const seen = new Set();
+      for (const t of catalog.values()) {
+        const key = t.label.normalize('NFKC').trim().toLowerCase();
+        if (seen.has(key)) continue;
+        seen.add(key);
+        picks.push({ id: t.id, show: false, match: false });
+        if (picks.length === 50) break;
+      }
+      requireThat(picks.length === 50, 'selection cap changed');
       for (const i of [0, 1]) {
         // The two isolated peers cover the legacy and illustrated upper bounds.
         const look = i ? { symbol: 28811, cover: 1541 } : { symbol: 11, cover: 5 };
         const profile = await call(
           i,
           'save',
-          { p_data: JSON.stringify({ version: 0, ...look, tags: [{ id: tag, show: true, match: true }] }) },
+          { p_data: JSON.stringify({ version: 0, ...look, tags: picks }) },
           'stars',
         );
         requireThat(
-          profile.profile?.tags[0]?.id === tag &&
+          profile.profile?.tags.length === picks.length &&
+            profile.profile.tags.every(
+              (t, index) =>
+                t.id === picks[index].id && t.match === picks[index].match && t.show === picks[index].show,
+            ) &&
             !profile.profile.discoverable &&
             profile.profile.symbol === look.symbol &&
             profile.profile.cover === look.cover,
@@ -414,7 +431,7 @@ try {
       operations +
       ' RPCs · 7 isolated pairs · ' +
       (angel
-        ? '14 encrypted messages · private appearance, opt-in match and cards, topic posts, seven stages'
+        ? '14 encrypted messages · 50 ordered interests per profile, private appearance, opt-in match and cards, topic posts, seven stages'
         : '42 encrypted messages') +
       ' · no persistent test users or room data',
   );

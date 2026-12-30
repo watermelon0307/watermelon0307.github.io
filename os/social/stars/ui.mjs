@@ -78,6 +78,42 @@ export function profileClass(cover) {
 export function profilePicture(p) {
   return [cottage(p.cover), portrait(p.symbol, p.cover)].filter(Boolean);
 }
+// Artwork is bundled locally. An independent club inherits its parent’s scene.
+const featured = ['music', 'daily', 'gaming', 'calm'];
+const illustrated = [
+  'acg',
+  'film',
+  'art',
+  'books',
+  'tech',
+  'language',
+  'study',
+  'style',
+  'food',
+  'nature',
+  'travel',
+  'sport',
+  'craft',
+  'fantasy',
+  'together',
+  'career',
+];
+const extra = ['photo', 'aesthetic', 'garden', 'keepsake'];
+export function landscape(p) {
+  const id = p.parent || p.id;
+  const hot = featured.includes(id);
+  const more = extra.includes(id);
+  const size = hot || more ? 2 : 4;
+  const index = (hot ? featured : more ? extra : illustrated).indexOf(id);
+  if (index < 0) return orb(p);
+  const cover = span('st-scene' + (hot ? ' featured' : more ? ' extra' : ''));
+  cover.setAttribute('aria-hidden', 'true');
+  cover.dataset.planet = id;
+  cover.style.setProperty('--col', ((index % size) * 100) / (size - 1) + '%');
+  cover.style.setProperty('--row', (Math.floor(index / size) * 100) / (size - 1) + '%');
+  cover.style.setProperty('--hue', p.hue);
+  return cover;
+}
 export function orb(p, scale = '') {
   const art = span(
     'st-orb ' + scale,
@@ -112,21 +148,24 @@ export const nextTime = () => {
 };
 export const empty = (heading, body, cta) =>
   div('st-empty', icon('orbit', 28), el('b', '', heading), note(body), cta);
-export function secured(ctx, mode = '星球交流', hint) {
-  const { api, preview, talk, login } = ctx;
+export function audience(ctx) {
+  if (ctx.preview) return '本機示範';
+  return ctx.api.home.scope === 'age' ? '適齡星友' : '雙向好友';
+}
+export function secured(ctx, mode = '星球交流') {
+  const { api, preview, login } = ctx;
   if (!preview && api.home.eligible && !(ctx.L.protectedMode() && !api.home.protected)) return null;
-  const text = preview
-    ? '這是本機示範。登入並完成同齡群組核驗後，才能與真人交流。'
-    : '只開放給已獨立核驗的同齡群組。保護模式下僅能與已互為好友的同組成員文字交流。';
   return div(
     'st-secure',
-    stamp('shield-check', mode + '需要核驗'),
-    note(hint || text),
-    primary(
-      preview ? '登入餘溫' : '查看核驗申請',
-      () => (preview ? login() : talk()),
-      preview ? 'log-out' : 'shield-check',
+    stamp('shield-check', preview ? '登入後使用' + mode : '暫時無法使用' + mode),
+    note(
+      preview
+        ? '你正在使用本機示範。登入後即可和雙向好友文字交流，語音另需年齡確認和通話權限。'
+        : '請確認帳號權限和裝置保護設定，或稍後再試。',
     ),
+    preview
+      ? primary('登入餘溫', login, 'log-out')
+      : soft('安全與隱私', () => ctx.open('safety'), 'shield-check'),
   );
 }
 export function askAuth(ctx, mode) {
@@ -176,3 +215,24 @@ export async function readyStyles() {
   });
 }
 export const lineInput = (label, value = '', max = 24) => input(label, value, max);
+
+export function segments(items, initial, change) {
+  const group = div('st-segments');
+  group.style.setProperty('--tabs', items.length);
+  let value = initial;
+  const select = (key) => {
+    const index = items.findIndex(([k]) => k === key);
+    if (index < 0) return;
+    group.style.setProperty('--current', index);
+    [...group.children].forEach((b, i) => tick(b, i === index));
+    if (key !== value) {
+      value = key;
+      change(key);
+    }
+  };
+  group.append(
+    ...items.map(([key, label, aria]) => button('st-segment', aria || label, () => select(key), label)),
+  );
+  select(initial);
+  return group;
+}

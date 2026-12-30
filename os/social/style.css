@@ -2,20 +2,48 @@
    bridge.js 負責系統配色、使用者自訂、減少透明度及動態效果。 */
 html.wk {
   --bg: var(--wk-surface-solid-2);
-  --paper: var(--c-surface);
+  --paper: color-mix(in srgb, var(--wk-surface-solid) 88%, transparent);
+  --sheet-edge: 0 0 0 1px color-mix(in srgb, var(--wk-ink) 5%, transparent);
+  --depth: var(--sheet-edge), 0 5px 18px -10px color-mix(in srgb, var(--wk-ink) 16%, transparent);
+  --highlight: color-mix(in srgb, var(--wk-btn) 27%, var(--wk-surface-solid));
+  --active-fill: var(--wk-acc);
+  --active-ink: #fff;
   --ink: var(--c-ink);
   --muted: var(--c-ink-2);
-  --line: var(--c-line);
+  --line: color-mix(in srgb, var(--wk-ink) 10%, transparent);
   --accent: var(--wk-sel-ink);
   --wash: var(--c-acc-soft);
   --sub: var(--wk-surface-2);
   --gap: clamp(22px, 2.5vw, 44px);
-  --radius: var(--wk-r);
+  --radius: clamp(14px, calc(var(--wk-r) * 0.73), 22px);
   color: var(--ink);
   background: var(--wk-bg0);
 }
+html.wk:not(.wk-night):is([data-wos-tone='mist'], :not([data-wos-tone])) #social {
+  --ink: #20344e;
+  --muted: #526984;
+  --accent: #2d629e;
+  --highlight: #e7f0fc;
+  --active-fill: #2d629e;
+  --bg: #f1f6fc;
+  --paper: #fff;
+  --line: #e4ebf4;
+  --down: #3c6ea8;
+  --sheet-edge: 0 0 0 1px #234d7d0a;
+  --depth: var(--sheet-edge), 0 4px 18px -10px #294f8024;
+}
+html.wk.wk-night {
+  --depth: var(--sheet-edge), 0 7px 20px -14px #040c2270;
+  --active-ink: var(--wk-btn-ink);
+  --highlight: color-mix(in srgb, var(--wk-btn) 16%, var(--wk-surface-solid));
+}
 html.wk body {
-  background: var(--c-bg);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--wk-surface-solid) 50%, transparent),
+      color-mix(in srgb, var(--wk-bg1) 85%, transparent)
+    ),
+    var(--c-bg);
   background-size: 100% 100%;
   color: var(--ink);
   font: 15px/1.5 var(--wk-sans);
@@ -146,7 +174,7 @@ html.wk body {
 #sidebar {
   width: clamp(205px, 18vw, 266px);
   flex: none;
-  background: var(--c-nav);
+  background: var(--paper);
   padding: calc(34px + env(safe-area-inset-top)) clamp(17px, 1.6vw, 29px) 24px;
   display: flex;
   flex-direction: column;
@@ -273,13 +301,13 @@ html.wk body {
   white-space: nowrap;
 }
 #social .primary {
-  background: var(--wk-btn);
-  color: var(--wk-btn-ink);
-  box-shadow: var(--wk-btn-shadow);
+  background: var(--active-fill);
+  color: var(--active-ink);
+  box-shadow: 0 3px 10px -5px color-mix(in srgb, var(--wk-acc) 35%, transparent);
 }
 #social .soft {
-  background: var(--wk-cap);
-  box-shadow: var(--wk-puff);
+  background: var(--highlight);
+  color: var(--accent);
 }
 #social .action {
   border-radius: 50%;
@@ -305,24 +333,22 @@ html.wk body {
 #social .panel {
   padding: 0 21px;
   background: var(--paper);
-  box-shadow: var(--c-edge), var(--c-shadow);
+  box-shadow: var(--depth);
   border-radius: var(--radius);
   overflow: hidden;
 }
 #social .search {
   height: 48px;
-  border-radius: min(var(--wk-btn-r), 22px);
-  background: var(--wk-well);
-  box-shadow: var(--wk-inset);
+  border-radius: clamp(12px, var(--wk-btn-r), 18px);
+  background: color-mix(in srgb, var(--wk-ink) 5%, var(--paper));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent);
   color: var(--c-ink-3);
   padding: 0 14px;
   gap: 10px;
   margin-bottom: 20px;
 }
 #social .search:focus-within {
-  box-shadow:
-    var(--wk-inset),
-    0 0 0 1.5px var(--wk-acc);
+  box-shadow: 0 0 0 1.5px var(--wk-acc);
 }
 #social .search input.field {
   background: transparent;
@@ -378,6 +404,48 @@ html.wk body {
   height: 42px;
   border-radius: 14px;
   color: var(--accent);
+}
+#social .tile[data-glyph] {
+  color: var(--accent);
+  background: var(--highlight);
+}
+#social .tile:is([data-glyph='ghost'], [data-glyph='orbit'], [data-glyph='moon'], [data-glyph='tags']) {
+  --tint: #9965ce;
+  --pastel: #be99ff;
+}
+#social
+  .tile:is(
+    [data-glyph='bot'],
+    [data-glyph='users-round'],
+    [data-glyph='earth'],
+    [data-glyph='leaf'],
+    [data-glyph='book-open']
+  ) {
+  --tint: #167a72;
+  --pastel: #5bdac1;
+}
+#social
+  .tile:is(
+    [data-glyph='compass'],
+    [data-glyph='gamepad-2'],
+    [data-glyph='heart'],
+    [data-glyph='sparkles'],
+    [data-glyph='radio']
+  ) {
+  --tint: #ba516c;
+  --pastel: #ff9cb2;
+}
+#social .tile:is([data-glyph='folder'], [data-glyph='star'], [data-glyph='palette']) {
+  --tint: #aa7022;
+  --pastel: #ffc960;
+}
+#social .tile[data-glyph] {
+  color: color-mix(in srgb, var(--tint, var(--accent)) 75%, var(--ink));
+  background: color-mix(in srgb, var(--pastel, var(--wk-btn)) 21%, var(--wk-surface-solid));
+}
+.wk-night #social .tile[data-glyph] {
+  color: color-mix(in srgb, var(--pastel, var(--accent)) 64%, var(--ink));
+  background: color-mix(in srgb, var(--pastel, var(--accent)) 14%, var(--wk-surface-solid));
 }
 #social .shortcut .badge {
   position: absolute;
@@ -598,8 +666,47 @@ html.wk body {
   border-radius: 20px;
   margin-top: 5px;
 }
-#social main .radio {
-  max-width: 500px;
+#social main .journey {
+  width: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  text-align: left;
+  padding: clamp(22px, 5vw, 46px) 6%;
+  color: #22375d;
+  background:
+    linear-gradient(95deg, #e2ecffed, transparent 70%),
+    url(stars/art/voyage.webp) 70% 48% / cover #ccddf6;
+  border-radius: var(--radius);
+}
+#social .journey .line {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  gap: 8px;
+}
+#social .journey strong {
+  font-size: clamp(20px, 3vw, 30px);
+  font-family: var(--c-title);
+  letter-spacing: 0.03em;
+}
+#social .journey .listen {
+  margin: 4px 0 0;
+  background: #344e80;
+  color: white;
+  border: 0;
+  font-size: 13px;
+  padding: 9px 15px;
+}
+.wk-night #social main .journey {
+  color: #f7faff;
+  background:
+    linear-gradient(95deg, #1a2654e6, transparent 70%),
+    url(stars/art/nocturne.webp) 70% 48% / cover #1c294e;
+}
+.wk-night #social .journey .listen {
+  background: #e2eaff;
+  color: #233456;
 }
 #rail {
   display: grid;
@@ -857,6 +964,48 @@ dialog::backdrop {
 #social .room {
   min-height: 80px;
 }
+#social .room :is(.tile, .room-art) {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+#social .room-art img {
+  width: 100%;
+  height: 100%;
+}
+#social .room-art[class*='scene-'] {
+  background: var(--highlight) url(stars/art/atlas.webp) no-repeat 9% 2% / 700% 400%;
+}
+#social .room-art.scene-create {
+  background-position: 62% 2%;
+}
+#social .room .end {
+  flex: none;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+#social .room-results {
+  margin: -5px 4px 12px;
+}
+#social .room-results:empty {
+  display: none;
+}
+#social .conversations .room + .room {
+  border: 0;
+  position: relative;
+}
+#social .conversations .room + .room:before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 62px;
+  height: 1px;
+  background: var(--line);
+}
 #social .room .tag {
   margin-left: 10px;
 }
@@ -963,7 +1112,7 @@ dialog::backdrop {
   }
   #social .brand span,
   #social .extra small,
-  #social .user :not(.avatar, .avatar *),
+  #social .user :not(.avatar, .avatar *, .st-portrait, .st-portrait *),
   #social .navitem > span:not(.symbol, .badge) {
     display: none;
   }
@@ -995,28 +1144,24 @@ dialog::backdrop {
     flex-direction: column-reverse;
   }
   #workspace {
-    --bar: max(18px, env(safe-area-inset-bottom));
-    padding: calc(14px + env(safe-area-inset-top)) 20px calc(86px + var(--bar));
-    scroll-padding-bottom: calc(86px + var(--bar));
+    padding: calc(12px + env(safe-area-inset-top)) clamp(16px, 4.6vw, 24px) 26px;
+    scroll-padding-bottom: 20px;
     width: 100%;
   }
   #sidebar {
-    position: absolute;
     z-index: 5;
-    bottom: max(18px, env(safe-area-inset-bottom));
-    left: 0;
-    right: 0;
-    margin: 0 auto;
-    width: min(420px, calc(100% - 40px));
-    height: 64px;
-    padding: 7px 8px;
+    width: 100%;
+    align-items: center;
     border: 0;
-    border-radius: 32px;
+    border-top: 1px solid var(--line);
     overflow: visible;
-    background: var(--c-nav);
-    box-shadow: var(--c-edge), var(--c-float);
+    padding: 7px 7px calc(6px + env(safe-area-inset-bottom));
+    background: var(--paper);
     -webkit-backdrop-filter: var(--wk-glass-blur);
     backdrop-filter: var(--wk-glass-blur);
+  }
+  #sidebar nav {
+    width: min(100%, 540px);
   }
   #social :is(.brand, .extra, .foot) {
     display: none;
@@ -1030,8 +1175,8 @@ dialog::backdrop {
     flex-direction: column;
     height: 50px;
     padding: 3px 0;
-    gap: 3px;
-    font-size: 11px;
+    gap: 4px;
+    font-size: 11.5px;
     line-height: 1.4;
   }
   #social .navitem .badge {
@@ -1046,17 +1191,17 @@ dialog::backdrop {
     width: 22px;
     height: 22px;
   }
-  #social .navitem[aria-current],
-  #sidebar .wk-cap-soft > .wk-cap {
-    background:
-      radial-gradient(34% 2.5px at 50% 100%, var(--w-warm) 40%, transparent),
-      radial-gradient(
-        60% 46% at 50% 108%,
-        color-mix(in srgb, var(--w-warm) var(--w-glow), transparent),
-        transparent
-      ),
-      var(--wash);
-    box-shadow: var(--wk-inset);
+  #social .navitem[aria-current] {
+    color: var(--accent);
+    background: transparent;
+  }
+  #social .navitem[aria-current] .symbol > svg {
+    fill: color-mix(in srgb, var(--wk-acc) 14%, transparent);
+  }
+  #social #sidebar .wk-cap-soft > .wk-cap {
+    background: none;
+    box-shadow: none;
+    border: none;
   }
   #social .navitem > span:not(.symbol, .badge) {
     display: block;
@@ -1389,11 +1534,13 @@ dialog::backdrop {
   }
 }
 @media (max-width: 700px) and (max-height: 500px) {
-  #workspace {
-    --bar: max(8px, env(safe-area-inset-bottom));
-  }
   #sidebar {
-    bottom: max(8px, env(safe-area-inset-bottom));
+    padding-block: 2px calc(2px + env(safe-area-inset-bottom));
+  }
+  #sidebar .navitem {
+    height: 43px;
+    gap: 0;
+    padding-block: 0;
   }
 }
 
@@ -1526,9 +1673,9 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
   font-weight: 500;
 }
 #social .echo-choices .soft.selected {
-  background: var(--wk-btn);
-  color: var(--wk-btn-ink);
-  box-shadow: var(--wk-btn-shadow);
+  background: var(--active-fill);
+  color: var(--active-ink);
+  box-shadow: none;
 }
 #social .echo-reasons {
   display: grid;
@@ -1696,36 +1843,255 @@ html.wk[data-dmat] #social :is(nav, .tabs) > .wk-cap {
 }
 
 #social .echo-tools {
- display:flex; gap:16px; align-items:start; flex-wrap:wrap;
+  display: flex;
+  gap: 16px;
+  align-items: start;
+  flex-wrap: wrap;
 }
-#social .echo-tools details {flex:1 1 auto;min-width:0;}
-#social .echo-tools details[open] {flex-basis:100%}
-#social .echo-tools .echo-details[hidden],#social .echo small[hidden]{display:none}
-#social .echo-tools .echo-details summary {font-size:13px}
-#social .echo-games{display:grid;grid-template-columns:1fr 1fr;gap:9px;}
-#social .echo-tools .soft {white-space:normal}
-#social .echo-identity b{display:block;margin-bottom:8px;user-select:text}
+#social .echo-tools details {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#social .echo-tools details[open] {
+  flex-basis: 100%;
+}
+#social .echo-tools .echo-details[hidden],
+#social .echo small[hidden] {
+  display: none;
+}
+#social .echo-tools .echo-details summary {
+  font-size: 13px;
+}
+#social .echo-games {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+#social .echo-tools .soft {
+  white-space: normal;
+}
+#social .echo-identity b {
+  display: block;
+  margin-bottom: 8px;
+  user-select: text;
+}
 
 /* Shared by the standalone friend sheet and ANGEL.NET. */
-#social .echo-quiz-launch,#social .echo-quiz,#social .echo-quiz-preview {
- display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-width:0
+#social .echo-quiz-launch,
+#social .echo-quiz,
+#social .echo-quiz-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  min-width: 0;
 }
-#social .echo-quiz-preview[hidden] {display:none}
-#social .echo-quiz-preview,#social .echo-quiz {
- flex:none;font-size:14px;line-height:1.5;border-radius:var(--wk-r-sm);
- padding:12px 14px;background:var(--wk-surface-solid);box-shadow:var(--c-edge);overflow-wrap:anywhere;
+#social .echo-quiz-preview[hidden] {
+  display: none;
 }
-#social .echo-quiz-choices,#social .echo-quiz-pair {
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch;gap:8px
+#social .echo-quiz-preview,
+#social .echo-quiz {
+  flex: none;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: var(--wk-r-sm);
+  padding: 12px 14px;
+  background: var(--wk-surface-solid);
+  box-shadow: var(--c-edge);
+  overflow-wrap: anywhere;
 }
-#social .echo-quiz-choices .soft,#social .echo-quiz-choices .quiet {
- font-size:14px;padding:9px 6px;white-space:normal;line-height:1.4
+#social .echo-quiz-choices,
+#social .echo-quiz-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+}
+#social .echo-quiz-choices .soft,
+#social .echo-quiz-choices .quiet {
+  font-size: 14px;
+  padding: 9px 6px;
+  white-space: normal;
+  line-height: 1.4;
 }
 #social .echo-quiz-title {
- display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--accent);font-weight:550;font-size:13px
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 13px;
 }
-#social .echo-quiz-title .quiet{padding:6px 0;margin-left:auto;min-height:34px;font-size:13px}
-#social .echo-quiz-title small{flex:1 1 110px;}
-#social .echo-quiz-result{color:var(--accent);font-size:16px}
-#social .echo-quiz-pair span{background:var(--wash);border-radius:12px;padding:8px;text-align:center;font-weight:550}
-#social .echo-quiz-launch{margin-block:10px}
+#social .echo-quiz-title .quiet {
+  padding: 6px 0;
+  margin-left: auto;
+  min-height: 34px;
+  font-size: 13px;
+}
+#social .echo-quiz-title small {
+  flex: 1 1 110px;
+}
+#social .echo-quiz-result {
+  color: var(--accent);
+  font-size: 16px;
+}
+#social .echo-quiz-pair span {
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 8px;
+  text-align: center;
+  font-weight: 550;
+}
+#social .echo-quiz-launch {
+  margin-block: 10px;
+}
+
+/* Drag handles, safe areas and redrawing gestures stay out of the message composer. */
+#social .st-nav-light,
+#social .twinkle {
+  display: none;
+}
+#social .twinkle.shown {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  top: calc(env(safe-area-inset-top) + 10px);
+  left: 50%;
+  translate: -50% 0;
+  z-index: 15;
+  pointer-events: none;
+  width: 40px;
+  height: 40px;
+  color: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 3px 18px #14254226;
+  background: var(--paper);
+}
+#social .twinkle.primed {
+  background: var(--active-fill);
+  color: var(--active-ink);
+}
+#social #workspace {
+  overscroll-behavior-y: contain;
+}
+@media (max-width: 700px) {
+  #social .sheethead.grip {
+    touch-action: none;
+    user-select: none;
+    position: relative;
+    padding-block: 16px 9px;
+  }
+  #social .sheethead.grip:before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    inset-inline: 0;
+    margin: auto;
+    width: 36px;
+    height: 4px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--ink) 20%, transparent);
+  }
+  #social dialog.tall {
+    height: 90dvh;
+  }
+  #social dialog.tall .inside {
+    flex: 1;
+  }
+  #social #sidebar nav {
+    position: relative;
+  }
+  #social #sidebar .st-nav-light {
+    display: block;
+    position: absolute;
+    translate: -50% 0;
+    top: -8px;
+    width: 21px;
+    height: 3px;
+    border-radius: 0 0 5px 5px;
+    background: var(--accent);
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-transparency: no-preference) {
+  #social dialog::backdrop {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #social
+    button:is(
+      .st-world,
+      .st-intro,
+      .st-launch,
+      .st-tune,
+      .st-theme,
+      .st-stat,
+      .st-week,
+      .favorite,
+      .st-person,
+      .row,
+      .st-cta
+    ) {
+    transition:
+      scale 0.16s var(--wk-ease),
+      background-color 0.17s ease;
+  }
+  #social
+    button:is(
+      .st-world,
+      .st-intro,
+      .st-launch,
+      .st-tune,
+      .st-theme,
+      .st-stat,
+      .st-week,
+      .favorite,
+      .st-person,
+      .row,
+      .st-cta
+    ):active {
+    scale: 0.98;
+  }
+  #social .twinkle.in-flight svg {
+    animation: twinkling 0.73s ease-in-out infinite alternate;
+  }
+  #social dialog:not(.dragging) {
+    transition: translate 0.17s ease;
+  }
+  #social dialog[open] {
+    animation: rise-sheet 0.2s ease-out;
+  }
+  #social dialog[open]::backdrop {
+    animation: soften-sheet 0.14s ease-out;
+  }
+}
+@keyframes twinkling {
+  from {
+    scale: 0.75;
+    rotate: -18deg;
+  }
+  to {
+    scale: 1.12;
+    rotate: 22deg;
+  }
+}
+@keyframes rise-sheet {
+  from {
+    translate: 0 18px;
+    opacity: 0.7;
+  }
+  to {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@keyframes soften-sheet {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

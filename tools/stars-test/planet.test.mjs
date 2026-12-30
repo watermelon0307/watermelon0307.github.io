@@ -14,7 +14,7 @@ const checkAnon = (obj, users = [a, b, c]) => {
   for (const u of users) for (const secret of [u.uid, u.id, u.nickname, u.code]) assert(!s.includes(secret));
 };
 try {
-  assert.throws(() => list(a), /LINK_FORBIDDEN/);
+  assert.deepEqual(list(a), []);
   enroll(a);
   enroll(b);
   enroll(c, randomUUID());

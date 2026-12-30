@@ -55,7 +55,10 @@ export function fixture({ references = false } = {}) {
       read('../../supabase/migrations/20270320_warmth_stages.sql') +
       (references ? read('../../supabase/migrations/20270321_warmth_works.sql') : '') +
       read('../../supabase/migrations/20270322_warmth_meeting_signals.sql') +
-      read('../../supabase/migrations/20270323_warmth_star_portraits.sql');
+      read('../../supabase/migrations/20270323_warmth_star_portraits.sql') +
+      read('../../supabase/migrations/20270324_warmth_social_access.sql') +
+      read('../../supabase/migrations/20270325_warmth_interest_catalog.sql') +
+      (references ? read('../../supabase/migrations/20270326_warmth_reference_additions.sql') : '');
     run(
       read('../link-test/stub-auth.sql') +
         'create schema if not exists extensions;create extension if not exists pgcrypto with schema extensions;\n' +

@@ -31,10 +31,10 @@ const profile = {
 };
 const rank = () => Number(run("select warmth_stars.rank_pair('" + a.id + "','" + b.id + "')"));
 try {
-  assert.equal(stars(a, 'home').eligible, false);
+  assert.equal(stars(a, 'home').scope, 'friends');
   assert.equal(Number(run('select count(*) from warmth_stars.catalog')), tags.size);
   assert.equal(Number(run('select count(*) from warmth_stars.planets')), planets.length);
-  assert.equal(Number(run('select count(distinct(planet,section)) from warmth_stars.catalog')), 250);
+  assert.equal(Number(run('select count(distinct(planet,section)) from warmth_stars.catalog')), 404);
   for (const key of [
     '原神',
     'Phigros',
@@ -61,7 +61,7 @@ try {
   assert.deepEqual(preferred(s), ['music', 'gaming', 'acg']);
   assert.equal(stars(b, 'home').profile, null);
   assert.throws(() => save(a, profile), /LINK_STALE/);
-  assert.throws(() => save(a, { ...s, discoverable: true }), /LINK_FORBIDDEN/);
+  assert.deepEqual(stars(b, 'people'), []);
   assert.deepEqual(stars(a, 'join', { p_planet: 'daily' }).joined, ['daily']);
   assert.deepEqual(stars(a, 'leave', { p_planet: 'daily' }).joined, []);
   assert.throws(() => save(a, { ...s, tags: [tag('custom/加 LINE 12345678')] }), /LINK_SAFETY/);
@@ -69,12 +69,12 @@ try {
   assert.throws(() => save(a, { ...s, tags: [tag('unknown/X')] }), /LINK_BAD/);
   assert.throws(() => save(a, { ...s, tags: [tag('music/J-POP'), tag('music/J-POP')] }), /LINK_BAD/);
   assert.throws(() => save(a, { ...s, tags: [tag('music/J-POP', 6)] }), /LINK_BAD/);
-  const picks = Array.from(tags.keys()).slice(0, 31).map(selection);
+  const picks = Array.from(tags.keys()).slice(0, 51).map(selection);
   assert.throws(() => save(a, { ...s, tags: picks }), /LINK_BAD/);
-  const cap = save(c, { ...emptyProfile(), tags: picks.slice(0, 30) });
-  assert.equal(cap.tags.length, 30);
+  const cap = save(c, { ...emptyProfile(), tags: picks.slice(0, 50) });
+  assert.equal(cap.tags.length, 50);
   console.log(
-    'PASS 20 categories, 250 secondary topics, 2202 classified labels, search, private settings, custom, levels, validation, 30-item cap and concurrent edit guard',
+    'PASS 23 categories, 404 secondary topics, 5168 classified labels, search, private settings, custom, levels, validation, 50-item cap and concurrent edit guard',
   );
   enroll(a);
   enroll(b);

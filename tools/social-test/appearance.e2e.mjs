@@ -114,7 +114,8 @@ try {
       const root = document.documentElement,
         css = getComputedStyle(root);
       const swatch = document.createElement('i');
-      swatch.style.color = 'var(--wk-btn)';
+      // Mist uses the social palette. Other tones retain their native accent.
+      swatch.style.color = root.dataset.wosTone === 'mist' ? '#2D629E' : 'var(--wk-acc)';
       document.body.append(swatch);
       const button = getComputedStyle(document.querySelector('header .primary'));
       return [
@@ -125,11 +126,15 @@ try {
         css.getPropertyValue('--w-mist').includes('data:image'),
         getComputedStyle(document.querySelector('h1')).fontFamily,
         css.getPropertyValue('--wk-serif').trim(),
+        ['--bg', '--paper', '--ink', '--accent', '--highlight'].map((name) =>
+          getComputedStyle(document.querySelector('#social')).getPropertyValue(name).trim().toLowerCase(),
+        ),
       ];
     });
     assert.equal(values[0], tone);
     assert.equal(values[1], tone === 'night');
     assert.equal(values[2], values[3]);
+    if (tone === 'mist') assert.deepEqual(values[7], ['#f1f6fc', '#fff', '#20344e', '#2d629e', '#e7f0fc']);
     colors.add(values[2]);
     assert.ok(values[4]);
     const font = (v) => v.replaceAll(/['"\s]/g, '');

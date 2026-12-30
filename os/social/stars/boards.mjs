@@ -11,11 +11,14 @@ import {
   tag,
   stamp,
   selected,
+  segments,
   drop,
   area,
   field,
   check,
   orb,
+  landscape,
+  audience,
   worldOf,
   empty,
   secured,
@@ -24,7 +27,8 @@ import {
   nextTime,
   question,
 } from './ui.mjs';
-import { profileActions, invite } from './people.mjs';
+import { profileActions, invite, personRow } from './people.mjs';
+import { rooms } from './rooms.mjs';
 import { risky } from '../echo.mjs';
 
 const kinds = {
@@ -65,7 +69,10 @@ const extraNames = {
   radio: '電台留言牆',
   party: '遊戲派對',
 };
-const publicNote = '同齡群組內符合權限的成員可以閱讀，平台可審核。請勿留下聯絡方式。';
+const publicNote = (ctx) =>
+  ctx.preview
+    ? '本機示範不會送給他人。'
+    : '對符合權限的' + audience(ctx) + '可見，平台可審核。請勿留下聯絡方式。';
 const noContent = {
   out: '尚未寄出信件',
   questions: '尚未收到提問',
@@ -180,7 +187,7 @@ function postCard(ctx, start, detail = false) {
   paint();
   return box;
 }
-function board(ctx, { planet, filter = 'all', host, topic } = {}) {
+export function board(ctx, { planet, filter = 'all', host, topic } = {}) {
   const { api, valid, preview } = ctx;
   const container = host || div('st-content');
   let version = 0,
@@ -312,7 +319,7 @@ export async function postView(ctx, id) {
       postCard(ctx, state, true),
       card(
         el('h2', '', state.kind === 'question' ? '回覆提問' : '匿名回覆'),
-        note(state.kind === 'question' ? '只限提問者與收件人查看，平台可審核。' : publicNote),
+        note(state.kind === 'question' ? '只限提問者與收件人查看，平台可審核。' : publicNote(ctx)),
         responses,
         canReply && submit,
         !canReply && note('尚無可用的回覆欄。'),
@@ -492,8 +499,8 @@ export function compose(ctx, config = {}) {
           : isPrivate
             ? '只供提問者和收件人查看，可由平台審核。'
             : letter
-              ? '匿名信會向可交流的同齡群組成員隨機展示。平台可審核，公開回覆也會對他們可見。'
-              : publicNote,
+              ? '匿名信會隨機展示給可交流的' + audience(ctx) + '。他們也能看見公開回覆，平台可審核。'
+              : publicNote(ctx),
       ),
     );
     if (!api.joined.includes(planet))
@@ -542,7 +549,7 @@ export function editWorld(ctx, current) {
       about,
       rule,
       edit && notice,
-      note('星球只開放給符合年齡與核驗範圍的成員。申請送出後由管理人員審核，可以從「我的」撤回。'),
+      note('建立新星球需經管理員審核。送出後，可從「我的」撤回申請。'),
       primary(edit ? '儲存變更' : '送出申請', async () => {
         await api.stars(edit ? 'settings' : 'request', {
           p_planet: edit ? current.id : key,
@@ -558,82 +565,174 @@ export function editWorld(ctx, current) {
     ),
   ]);
 }
+// Membership and listing a card are separate choices. A private subscription
+// never reveals a handle. A new disclosure requires the current card version.
+async function memberList(ctx, p, host) {
+  const { api, valid } = ctx;
+  const current = () => valid() && host.isConnected;
+  const visible = api.home.listed?.includes(p.id) || false;
+  const gate = secured(ctx, '成員名單');
+  if (gate) return host.replaceChildren(gate);
+  if (!api.joined.includes(p.id))
+    return host.replaceChildren(empty('加入後可查看成員', '只有主動展示名片的星友會出現在名單上。'));
+  const visibility = async (listed) => {
+    await api.stars('listing', { p_planet: p.id, p_data: { listed, version: api.profile.version } });
+    if (!current()) return;
+    ctx.close();
+    await memberList(ctx, p, host);
+  };
+  const change = () => {
+    if (visible) return visibility(false);
+    if (!api.profile.discoverable)
+      return ctx.sheet('星友卡僅自己可見', [
+        note('若要出現在這裡，請先開啟星友卡展示，再回到這個星球確認。'),
+        primary('編輯星友卡', () => ctx.open('profile'), 'pencil'),
+      ]);
+    ctx.sheet('在成員名單展示名片？', [
+      note(
+        '已加入「' + p.name + '」且符合權限的' + audience(ctx) + '會看到你選擇公開的星友卡。你可以隨時隱藏。',
+      ),
+      primary('確認展示', () => visibility(true), 'check'),
+    ]);
+  };
+  const own = card(
+    bar(
+      stamp(visible ? 'circle-user-round' : 'shield-check', visible ? '已展示星友卡' : '未列入成員名單'),
+      span('grow'),
+      quiet(visible ? '隱藏我的名片' : '展示我的名片', change),
+    ),
+    small('只顯示自願公開星友卡、且在交流範圍內的成員。'),
+  );
+  const people = div('st-content');
+  host.replaceChildren(own, people);
+  async function load(before) {
+    const result = await api.stars('members', { p_planet: p.id, p_ref: before });
+    if (!current() || !people.isConnected) return;
+    people.querySelector('.st-next')?.remove();
+    if (!result.length && !before) people.append(empty('暫時沒有其他公開名片', '可以先到動態和大家交流。'));
+    people.append(...result.map((card) => personRow(ctx, card)));
+    if (result.length === 32) {
+      const more = soft('查看更多成員', () => load(result.at(-1).id));
+      more.classList.add('st-next');
+      people.append(more);
+    }
+  }
+  await load();
+}
 export function community(ctx, id) {
-  const { api, main, open, preview } = ctx;
-  const p = worldOf(ctx, id),
-    mine = api.joined.includes(p.id);
-  const b = board(ctx, { planet: p.id });
+  const { api, main, open } = ctx;
+  const p = worldOf(ctx, id);
+  const mine = api.joined.includes(p.id);
   const join = async () => {
     await api.stars(mine ? 'leave' : 'join', { p_planet: p.id });
     if (ctx.valid()) ctx.refreshPage();
   };
   const askJoin = () =>
-    ctx.ask(
-      '退出星球？',
-      '取消訂閱並結束這個星球的配對。已公開的貼文仍會保留，請從「我的發佈」管理。',
-      '退出星球',
-      join,
-    );
-  const selectTags = () => open('interests', { group: p.parent || p.id });
-  const tabs = [
-    ['message-circle', '聊天室', () => open('chat', p.id)],
-    ['headphones', '語音房', () => open('rooms', { planet: p.id })],
-    ['bell', '活動', () => open('events', p.id)],
-    [
-      'ghost',
-      '同星配對',
-      () =>
-        mine
-          ? ctx.start('planet', {
-              title: p.name,
-              glyph: p.icon,
-              planet: p.id,
-              note: '和同一個星球裡願意配對的人交流。',
-              prompt: p.prompt,
-            })
-          : toast('請先加入星球'),
-    ],
-  ];
+    ctx.ask('退出星球？', '取消訂閱、移除成員名片並結束同星配對。已公開的貼文仍會保留。', '退出星球', join);
+  const participate = () => open('compose', { planet: p.id, text: p.prompt + '\n' });
   const header = div(
     'st-worldhead',
-    orb(p, 'large'),
-    div('grow', small(p.title), el('h2', '', p.name), note(p.about)),
-    mine ? soft('已加入', askJoin, 'check') : primary('加入星球', join, 'plus'),
+    landscape(p),
+    div('grow', el('h2', '', p.name), note(p.about)),
+    mine ? soft('已加入', askJoin, 'check') : button('primary', '加入星球', join, icon('plus', 17), '加入'),
   );
   header.style.setProperty('--hue', p.hue);
-  main.replaceChildren(
-    ctx.heading(
-      '興趣星球',
-      action('refresh-cw', '重新整理星球', b.refresh),
-      p.mine && action('settings', '管理星球', () => editWorld(ctx, p)),
-    ),
-    div(
-      'st-content',
-      header,
-      card(
-        p.notice && tag('公告'),
-        p.notice && note(p.notice),
+  const actions = () =>
+    ctx.sheet(p.name, [
+      div(
+        'st-content',
+        stamp('shield-check', '星球指南'),
         note(p.rule || '尊重彼此的喜好，不分享個資，不騷擾，不轉發他人私訊。'),
-        quiet('查看相關興趣', selectTags, 'tags'),
+        row('tags', '查看相關興趣', p.title, () => open('interests', { group: p.parent || p.id })),
+        row('ghost', '同星配對', mine ? '從本週話題開始匿名交流' : '請先加入星球', () =>
+          mine
+            ? ctx.start('planet', {
+                title: p.name,
+                glyph: p.icon,
+                planet: p.id,
+                note: '和同一個星球裡願意配對的人交流。',
+                prompt: p.prompt,
+              })
+            : toast('請先加入星球'),
+        ),
+        p.mine && row('settings', '管理星球', '公告、規則與介紹', () => editWorld(ctx, p)),
+        quiet('重新整理星球', ctx.refreshPage, 'refresh-cw'),
       ),
-      div(
-        'st-shortcuts mini',
-        tabs.map(([glyph, label, fn]) => button('st-launch', label, fn, icon(glyph, 22), label)),
-      ),
-      div(
-        'st-today',
-        stamp('sparkles', '星球話題'),
-        el('h2', '', p.prompt),
-        quiet('參與話題', () => open('compose', { planet: p.id, text: p.prompt + '\n' }), 'pencil'),
-      ),
-      ctx.section(
-        '星球動態',
-        primary('發布', () => open('compose', { planet: p.id }), 'plus'),
-      ),
-      b.container,
+    ]);
+  const stream = div('st-content st-community-stream');
+  const paint = async (mode) => {
+    const host = div('st-content');
+    stream.replaceChildren(host);
+    try {
+      if (mode === 'members') return await memberList(ctx, p, host);
+      if (mode === 'rooms') return await rooms(ctx, { inlineHost: host, planet: p.id });
+      const event = mode === 'events';
+      const b = board(
+        { ...ctx, valid: () => ctx.valid() && host.isConnected },
+        { planet: p.id, filter: event ? 'events' : 'all' },
+      );
+      if (event)
+        host.append(
+          bar(
+            el('h2', 'grow', '活動日曆'),
+            soft('發起活動', () => open('compose', { kind: 'event', planet: p.id }), 'plus'),
+          ),
+        );
+      else
+        host.append(
+          button(
+            'st-week',
+            '參與話題',
+            participate,
+            span('tile', icon('sparkles', 21)),
+            div('grow', small('本週主題'), el('b', '', p.prompt)),
+            icon('chevron-right', 16),
+          ),
+          div(
+            'st-tools',
+            quiet('聊天室', () => open('chat', p.id), 'message-circle'),
+            quiet('查看相關興趣', () => open('interests', { group: p.parent || p.id }), 'tags'),
+            span('grow'),
+            button(
+              'soft',
+              '發布星球動態',
+              () => open('compose', { planet: p.id }),
+              icon('pencil', 16),
+              '發布',
+            ),
+          ),
+        );
+      host.append(b.container);
+      await b.refresh();
+    } catch (e) {
+      if (ctx.valid() && host.isConnected)
+        host.replaceChildren(
+          note(e.message),
+          soft('重試', () => paint(mode)),
+        );
+    }
+  };
+  const menu = segments(
+    [
+      ['all', '動態'],
+      ['rooms', '語音房'],
+      ['events', '活動'],
+      ['members', '成員'],
+    ],
+    'all',
+    paint,
+  );
+  main.replaceChildren(
+    ctx.heading('興趣星球', action('ellipsis', '星球選項', actions)),
+    div(
+      'st-content st-community',
+      header,
+      p.notice && card(stamp('bell', '公告'), note(p.notice)),
+      menu,
+      stream,
     ),
   );
-  return b.refresh();
+  return paint('all');
 }
 export function events(ctx, id) {
   const topic = id?.tag;
@@ -663,15 +762,21 @@ export async function mail(ctx) {
     ctx.heading('星之來信', action('pencil', '寫信', draw)),
     div(
       'st-content',
-      bar(
+      div(
+        'st-mail-actions',
         soft('寫一封信', draw, 'pencil'),
+        span('grow'),
         quiet('寄件匣', () => open('feed', 'out')),
-        quiet('收藏', () => open('feed', 'saved')),
+        quiet('收藏', () => open('feed', 'saved'), 'star'),
       ),
       area,
       card(
-        row('moon', '匿名提問箱', '來自你允許的同齡星友', () => open('feed', 'questions')),
-        note('信件與回覆會在同齡核驗群組內展示，可由平台審核。若對方開放邀請，雙方同意後才能開始加密私聊。'),
+        row('moon', '匿名提問箱', '來自你允許的星友', () => open('feed', 'questions')),
+        note(
+          ctx.preview
+            ? '示範信件只保留在本機。'
+            : '信件與公開回覆對' + audience(ctx) + '可見，平台可審核。雙方同意後才能開始加密私聊。',
+        ),
       ),
     ),
   );
@@ -702,14 +807,16 @@ export async function mail(ctx) {
     const planet = worldOf(ctx, p.planet);
     const letter = div(
       'st-letter',
+      landscape(planet),
       div(
         'st-letter-top',
-        orb(planet),
-        stamp('star', p.subject || '星之來信'),
-        span('grow'),
+        div(
+          'grow',
+          stamp('star', p.subject || '星之來信'),
+          small('匿名旅人 · ' + planet.name + (preview ? ' · 範例' : '')),
+        ),
         action('flag', preview ? '隱藏範例' : '檢舉信件', () => profileActions(ctx, 'post', p.id, show)),
       ),
-      small('匿名旅人 · ' + planet.name + (preview ? ' · 範例' : '')),
       el('p', '', p.text),
       bar(
         quiet('讓它遠去', async () => {
@@ -761,7 +868,9 @@ export function conversation(ctx, id) {
   let timer,
     revision = 0,
     seen = '';
-  const hint = small(preview ? '本機示範，不會送給他人。' : '群組可見 · 最近 24 小時 · 平台可審核');
+  const hint = small(
+    preview ? '本機示範，不會送給他人。' : audience(ctx) + '可見 · 最近 24 小時 · 平台可審核',
+  );
   async function load() {
     if (!valid() || ctx.paused) return;
     const v = ++revision;
@@ -855,18 +964,30 @@ export function party(ctx) {
     ctx.heading('遊戲派對'),
     div(
       'st-content',
-      card(
-        row('sparkles', '雙人默契題', '尋找遊戲搭子，在加密會話的「破冰小遊戲」裡出題與作答。', () =>
-          ctx.start('gaming'),
+      button(
+        'st-poster',
+        '雙人默契題',
+        () => ctx.start('gaming'),
+        landscape(category.get('gaming')),
+        div(
+          'st-poster-copy',
+          stamp('gamepad-2', '遊戲搭子'),
+          el('h2', '', '雙人默契題'),
+          small('配對後在加密會話裡一起作答'),
         ),
+        icon('chevron-right', 21),
+      ),
+      card(
         el('h2', '', '一起破冰'),
-        note('挑個題目放入草稿，可編輯或跳過，確認發布後才會讓其他人看見。'),
+        note('選個題目開始寫，確認發布後才會分享。'),
         grid(
-          ...activities.map(([subject, text, choices]) =>
+          ...activities.map(([subject, text, choices], index) =>
             soft(
               subject,
               () => open('compose', { planet: 'together', kind: 'party', subject, text, choices }),
-              'gamepad-2',
+              ['compass', 'notebook-pen', 'moon', 'sparkles', 'tags', 'message-circle', 'cloud', 'music-2'][
+                index
+              ],
             ),
           ),
         ),

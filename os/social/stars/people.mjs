@@ -1,4 +1,4 @@
-import { el, div, span, small, icon, button, primary, row, action, toast } from '../ui.mjs';
+import { el, div, span, small, icon, button, input, primary, row, action, toast } from '../ui.mjs';
 import { topicLabel } from './topics.mjs';
 import { goals, methods, styles, planets, titleOf } from './catalog.mjs';
 import {
@@ -11,6 +11,7 @@ import {
   quiet,
   stamp,
   selected,
+  segments,
   drop,
   portrait,
   profilePicture,
@@ -75,7 +76,7 @@ export function invite(ctx, source, id) {
     ),
   ]);
 }
-function personRow(ctx, p) {
+export function personRow(ctx, p) {
   const common = p.common.map(titleOf);
   return button(
     'st-person',
@@ -142,7 +143,7 @@ export async function people(ctx, mode = 'people') {
           : [
               empty(
                 '目前沒有可見的星友',
-                '只顯示自願展示的同齡、同群組星友。可以先管理自己的興趣與展示設定。',
+                '只顯示已開放星友卡，且雙方都允許互動的星友。',
                 soft('編輯靈魂檔案', () => ctx.open('profile')),
               ),
             ]),
@@ -212,10 +213,16 @@ export async function otherCard(ctx, id) {
   };
   render(await api.stars('card', { p_ref: id }));
 }
-export async function letters(ctx) {
+export async function letters(ctx, initial = 'all') {
   const { api, main, valid, preview, open, go, select, section } = ctx;
   const box = div('st-content');
-  const messages = ctx.rooms().slice(0, 6);
+  const inbox = div('st-content st-inbox-content');
+  let pending = false,
+    current = initial,
+    notification = 'social';
+  const search = input('搜尋名稱或最新訊息', '', 64, 'search');
+  search.enterKeyHint = 'search';
+  search.autocomplete = 'off';
   const gate = secured(ctx, '匿名邀請');
   let version = 0,
     timer,
@@ -230,6 +237,7 @@ export async function letters(ctx) {
       const next = JSON.stringify(data);
       if (rendered === next) return;
       rendered = next;
+      pending = data.length > 0;
       box.replaceChildren(
         ...(data.length
           ? data.map(show)
@@ -241,11 +249,14 @@ export async function letters(ctx) {
               ),
             ]),
       );
+      draw();
     } catch (e) {
       if (valid() && seq === version) {
+        pending = false;
         rendered = null;
         ctx.noticeCount([]);
         box.replaceChildren(note(e.message), soft('重試', refresh));
+        draw();
       }
     }
   };
@@ -302,35 +313,147 @@ export async function letters(ctx) {
       ),
     );
   }
-  main.replaceChildren(
-    ctx.heading('消息', action('refresh-cw', '重新整理消息', refresh)),
-    div(
-      'st-content',
-      card(
-        row('star', '星之來信', '收信、寄件與收藏', () => open('mail')),
-        row('moon', '匿名提問箱', '收到的問題與回覆', () => open('feed', 'questions')),
-        row('users-round', '好友與群組', '聯機聊天、共享檔案與群組通話', () => select('消息')),
-      ),
-      section('匿名交流'),
-      box,
-      section(
-        preview ? '範例消息' : '好友消息',
-        quiet('全部', () => select('消息')),
-      ),
-      card(
-        messages.length
-          ? messages.map((m) =>
-              row(
-                m.kind === '群組' ? 'users' : 'message-circle',
-                m.name || '餘溫好友',
-                m.text || '查看會話',
-                () => ctx.openRoom(m),
-              ),
-            )
-          : row('message-circle', '聯絡好友', '查看好友名片與群組', () => select('好友')),
-      ),
-    ),
+  const searchBar = el('label', 'search', icon('search', 18), search);
+  const filters = segments(
+    [
+      ['all', '全部'],
+      ['好友', '好友'],
+      ['群組', '群聊'],
+      ['AI 角色', 'AI 角色'],
+      ['notice', '通知'],
+    ],
+    current,
+    (mode) => {
+      current = mode;
+      draw();
+    },
   );
+  const clean = (s) => (s || '').normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const mail = () => row('star', '星之來信', '收信、寄件與收藏', () => open('mail'));
+  const questions = () => row('moon', '匿名提問箱', '收到的問題與回覆', () => open('feed', 'questions'));
+  function notices() {
+    const requests = ctx.activeRequests();
+    const types = bar(
+      ...[
+        ['social', '社交通知'],
+        ['system', '系統通知'],
+        ['events', '活動通知'],
+      ].map(([id, name]) =>
+        selected(name, id === notification, () => {
+          notification = id;
+          draw();
+        }),
+      ),
+    );
+    const scope = api.home.scope === 'age' ? '適齡星友' : api.home.eligible ? '雙向好友' : '暫停交流';
+    const list =
+      notification === 'events'
+        ? card(
+            row('bell', '活動日曆', '查看星球活動與報名', () => open('events')),
+            row('gamepad-2', '遊戲派對', '查看最新派對', () => open('party')),
+            ...api.joined.map((id) =>
+              row('orbit', planetName(id), '查看這個星球的活動', () => open('events', id)),
+            ),
+          )
+        : notification === 'system'
+          ? card(
+              row('shield-check', '匿名交流範圍', preview ? '本機示範' : scope, () => open('safety')),
+              row(
+                'tags',
+                '興趣設定',
+                api.profile.tags.length + ' 個興趣已儲存' + (preview ? '在本機' : '至帳號'),
+                () => open('interests'),
+              ),
+              row('circle-user-round', '星友卡', api.profile.discoverable ? '已開放展示' : '僅自己可見', () =>
+                open('profile'),
+              ),
+              ...api.home.clubs
+                .filter((p) => p.mine)
+                .map((p) =>
+                  row('orbit', p.name, p.approved ? '已建立星球' : '等待審核', () =>
+                    open(p.approved ? 'world' : 'me', p.approved ? p.id : null),
+                  ),
+                ),
+            )
+          : div(
+              'st-content',
+              card(
+                row(
+                  'user-plus',
+                  '好友申請',
+                  requests.length ? requests.length + ' 則待處理' : '查看收到與送出的邀請',
+                  ctx.requests,
+                ),
+                mail(),
+                questions(),
+              ),
+              section('匿名交流'),
+              box,
+            );
+    return div('st-content', types, list);
+  }
+  const planetName = (id) =>
+    planets.find((p) => p.id === id)?.name || api.home.clubs.find((c) => c.id === id)?.name || '已加入的星球';
+  function draw() {
+    if (!valid()) return;
+    searchBar.hidden = current === 'notice';
+    if (current === 'notice') {
+      inbox.replaceChildren(notices());
+      return;
+    }
+    const term = clean(search.value);
+    const list = ctx
+      .rooms()
+      .filter(
+        (r) =>
+          (current === 'all' || r.kind === current) &&
+          (!term || [r.name, r.text].some((t) => clean(t).includes(term))),
+      );
+    const all = current === 'all' && !term;
+    let result = list.length
+      ? card(...list.map(ctx.roomRow))
+      : empty('還沒有符合的對話', term ? '試試其他名稱或關鍵字。' : '開啟一段新的對話吧。');
+    inbox.replaceChildren(
+      ...(all && pending ? [box] : []),
+      result,
+      ...(all
+        ? [
+            card(
+              mail(),
+              questions(),
+              row('users-round', '好友與群組', '聯機聊天、共享檔案與群組通話', () => select('消息')),
+            ),
+          ]
+        : []),
+      ...(all && !pending && !gate ? [section('匿名交流'), box] : []),
+      ...(current === '好友' && !term
+        ? [card(row('users', '聯絡好友', '開啟好友名單', () => select('好友')))]
+        : []),
+      ...(current === '群組' && !term
+        ? [card(row('users-round', '我的群組', '查看或建立群組', ctx.groups))]
+        : []),
+      ...(current === 'AI 角色' && !term
+        ? [card(row('bot', 'AI 星友', '開啟已標示身分的角色列表', () => open('ai')))]
+        : []),
+    );
+  }
+  search.oninput = (e) => {
+    if (!e.isComposing) draw();
+  };
+  search.oncompositionend = draw;
+  ctx.onConversations(draw);
+  main.replaceChildren(
+    ctx.heading(
+      '消息',
+      action('bell', '通知中心', () => filters.lastElementChild.click()),
+      action('refresh-cw', '重新整理消息', () => {
+        draw();
+        return refresh();
+      }),
+    ),
+    div('st-content st-inbox', filters, searchBar, inbox),
+  );
+  draw();
   if (gate) {
     box.replaceChildren(gate);
     return;

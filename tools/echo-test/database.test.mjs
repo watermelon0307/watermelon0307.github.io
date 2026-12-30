@@ -39,26 +39,24 @@ try {
   assert.throws(() => run('set role anon;select public.warmth_link_echo();'), /permission denied/);
   assert.throws(() => run('set role authenticated;select public.warmth_link_echo();'), /LINK_AUTH/);
   assert.throws(() => as(a.uid, 'update warmth_echo.members set voice=true'), /permission denied/);
-  assert.equal(call(a, 'status').eligible, false);
+  const start = call(a, 'status');
+  assert.equal(start.eligible, true);
+  assert.equal(start.scope, 'friends');
+  assert.equal(start.voice, false);
+  assert.equal(start.hasPeers, false);
+  assert(!('pending' in start));
   const first = await newSeat(),
     second = await newSeat(),
     third = await newSeat();
-  assert.equal(call(a, 'apply').pending, true);
-  assert.equal(call(a, 'status').eligible, false);
-  assert.equal(call(b, 'status').pending, false);
-  assert.equal(call(a, 'withdraw').pending, false);
-  assert.equal(call(a, 'apply').pending, true);
+  for (const action of ['apply', 'withdraw']) assert.throws(() => call(a, action), /LINK_BAD/);
   assert.throws(() => join(a, first), /LINK_FORBIDDEN/);
   assert.throws(() => join(a, first, 'friend', b), /LINK_FORBIDDEN/);
   enroll(a);
   enroll(b);
   enroll(c, randomUUID());
-  assert.equal(call(a, 'status').eligible, true);
-  assert.equal(call(a, 'status').pending, false);
+  assert.equal(call(a, 'status').scope, 'age');
   assert.equal(run('select count(*) from warmth_echo.requests'), '0');
-  console.log(
-    'PASS minimal verification request, withdrawal, no automatic approval, trusted review clears queue',
-  );
+  console.log('PASS direct access, no application, no self-grant, contacts only until trusted result');
   assert.equal(join(a, first).state, 'waiting');
   assert.equal(join(a, first).state, 'waiting');
   assert.throws(() => join(a, second), /LINK_BUSY/);
@@ -86,7 +84,7 @@ try {
   assert.equal(poll(a, first).state, 'paired');
   leave(c, third);
   console.log(
-    'PASS access control, approval required, topic + cohort filtering, private tickets and anonymous payloads',
+    'PASS access control, trusted age partitions, topic filtering, private tickets and anonymous payloads',
   );
   const alice = await openSession(first, A),
     bob = await openSession(bKey, B);
@@ -207,7 +205,7 @@ try {
   assert.throws(() => join(c, disallowed, 'friend', a), /LINK_FORBIDDEN/);
   rpc(a.uid, 'preferences', { p_friend: c.id, p_options: { messages: true } });
   run('delete from warmth_caps;delete from warmth_echo.members;delete from warmth_link_rate;');
-  assert.equal(call(c, 'status').eligible, false);
+  assert.equal(call(c, 'status').scope, 'friends');
   const direct1 = await newSeat(),
     direct2 = await newSeat();
   assert.equal(join(a, direct1, 'friend', c).state, 'waiting');

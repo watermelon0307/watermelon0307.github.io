@@ -27,7 +27,7 @@ assert.equal(live.tags.length, 1);
 const removed = modify(original, { tags: [] });
 assert.equal(reconcile(original, extended, removed).result.tags.length, 1);
 assert.deepEqual(reconcile(original, removed, live).result.tags, []);
-const full = modify(live, { tags: Array.from({ length: 30 }, (_, k) => selection('custom/題材' + k)) });
+const full = modify(live, { tags: Array.from({ length: 50 }, (_, k) => selection('custom/題材' + k)) });
 assert.deepEqual(reconcile(original, extended, full).result.tags, full.tags);
 const optIn = modify(original, {
   tags: [{ ...oldTag, match: true, show: true }],
@@ -44,8 +44,17 @@ const proposal = reconcile(optIn, disabled, latest).result;
 assert(!proposal.tags[0].match && !proposal.requests && !proposal.discoverable);
 assert.equal(proposal.cover, 4);
 assert.equal(proposal.version, 6);
+const set = ['music/J-POP', 'acg/動漫', 'gaming/遊戲'].map(selection);
+const arranged = modify(original, { tags: set }),
+  moved = modify(arranged, { tags: [set[1], set[2], set[0]] });
+assert.deepEqual(reconcile(arranged, moved, arranged).result.tags, moved.tags);
+const other = modify(arranged, { tags: [set[0], set[2], set[1]] });
+assert.deepEqual(reconcile(arranged, moved, other).result.tags, other.tags);
+assert(reconcile(arranged, moved, other).review.includes('興趣排序'));
+const friends = modify(original, { tags: [{ ...oldTag, show: false, friends: true, match: false }] });
+assert(!reconcile(original, friends, latest).result.tags[0]?.friends);
 console.log(
-  'PASS three-way profile reconciliation · respects changed audience, hidden and deleted tags, 30 limit, immutable snapshots, opt-outs',
+  'PASS three-way profile reconciliation · respects changed audience, hidden and deleted tags, 50 limit, immutable snapshots, opt-outs',
 );
 
 // Visual edits made while a card was private need explicit re-selection if

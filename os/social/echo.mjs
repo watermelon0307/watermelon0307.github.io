@@ -36,7 +36,19 @@ export function risky(value, anonymous) {
 
 // One panel, one login generation and one peer. Nothing in this module is
 // written to local/session storage or sent to a character, translator or model.
-export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, refresh, plan, addContact }) {
+export function mountEcho({
+  host,
+  L,
+  valid,
+  friend,
+  incoming,
+  exit,
+  bottles,
+  refresh,
+  plan,
+  addContact,
+  addFriend,
+}) {
   let disposed = false,
     current,
     menu = 0;
@@ -91,26 +103,14 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
     }
     if (!alive() || menu !== version) return;
     const protectedHere = !!(L.protectedMode() || status.protected);
-    const requestReview = async () => {
-      const action = status.pending ? 'withdraw' : 'apply';
-      try {
-        await rpc(action);
-        if (!alive() || version !== menu) return;
-        await home();
-      } catch (e) {
-        if (alive()) toast(friendly(e, '暫時無法更新申請，請稍後再試。'));
-      }
-    };
+    const contactsOnly = protectedHere || status.scope !== 'age';
     const supportedHere = !!globalThis.crypto?.subtle && !!globalThis.crypto?.randomUUID;
-    const blocked =
-      !supportedHere ||
-      (L.protectedMode() && !status.protected) ||
-      ((!friend || protectedHere) && !status.eligible);
+    const blocked = !supportedHere || (L.protectedMode() && !status.protected) || !status.eligible;
     const explain = !supportedHere
       ? '此瀏覽器無法建立加密連線，請使用支援 Web Crypto 的 HTTPS 頁面。'
       : L.protectedMode() && !status.protected
         ? '正在保護這個帳號。裝置和雲端的保護狀態不同，暫時無法配對。'
-        : '帳號尚未取得有效的同齡群組核驗。核驗由管理方獨立確認，無法自行填寫年齡解鎖。';
+        : '此帳號暫時無法交流。請稍後再試，或到餘溫設定尋求協助。';
     if (friend) {
       const invited = status.invites.includes(friend.id);
       if (incoming && !invited) {
@@ -157,41 +157,45 @@ export function mountEcho({ host, L, valid, friend, incoming, exit, bottles, ref
     choose();
     put(
       hero(plan?.glyph || 'ghost', plan?.title || '匿名交流', '臨時身分 · 不展示主帳號'),
-      stamp('文字與語音採端對端加密'),
-      note(
-        plan?.note ||
-          '只與同一個已核驗同齡群組內、同時選擇相同主題的人配對。平台保留必要的帳號對應以處理檢舉。',
-      ),
-      plan && note('僅限已核驗的同齡群組。平台會保留處理檢舉必需的帳號對應。'),
-      protectedHere && note('保護模式僅允許同齡群組中的雙向好友文字交流。語音已關閉。'),
+      stamp(status.voice && !protectedHere ? '文字與語音採端對端加密' : '文字採端對端加密'),
+      plan?.note && note(plan.note),
       blocked
-        ? [
-            div('echo-rule', icon('shield-check', 22), note(explain)),
-            supportedHere &&
-              !status.eligible &&
-              (!L.protectedMode() || status.protected) && [
+        ? div('echo-rule', icon('shield-check', 22), note(explain))
+        : choice === 'voice' && (!status.voice || protectedHere)
+          ? [
+              note('此帳號尚未開放匿名通話。確認年齡及語音權限後，仍需雙方同意才能開啟麥克風。'),
+              primary('返回', exit),
+            ]
+          : [
+              div(
+                'echo-rule',
+                icon('shield-check', 20),
                 note(
-                  status.pending
-                    ? '已送出核驗申請。審核前不能配對，申請 14 天後失效。'
-                    : '申請只登記帳號與時間，交由管理方審核。請勿透過聊天傳送證件。',
+                  contactsOnly
+                    ? '只和互相允許交流的雙向好友聊文字，不會顯示主帳號。好友人數少時，對方仍可能猜到你的身分。'
+                    : '只配對同年齡區間、同樣選擇這個主題的星友。',
                 ),
-                status.pending
-                  ? button('soft', '撤回核驗申請', requestReview)
-                  : primary('申請群組核驗', requestReview, 'shield-check'),
-              ],
-          ]
-        : [
-            !plan && el('h3', 'echo-label', '想聊什麼？'),
-            !plan && choices,
-            note('不要透露真名、學校或聯絡方式。離開視窗即結束交流，對方仍可能自行保存內容。'),
-            choice === 'voice' && (!status.voice || protectedHere)
-              ? note('此帳號沒有匿名通話權限。可返回選擇文字漫遊。')
-              : primary(
-                  choice === 'meet' ? '進入加密會話' : '開始配對',
-                  () => begin(choice, protectedHere),
-                  'users-round',
-                ),
-          ],
+              ),
+              contactsOnly && status.hasPeers === false
+                ? [
+                    el('h3', 'echo-label', '目前沒有可配對的雙向好友'),
+                    note('請確認你和好友都允許訊息與邀請，且帳號的保護設定相符。'),
+                    primary('添加好友', addFriend, 'user-plus'),
+                    button('quiet', '重新整理', home),
+                  ]
+                : [
+                    !plan && el('h3', 'echo-label', '想聊什麼？'),
+                    !plan && choices,
+                    note(
+                      '別透露真名、學校或聯絡方式。關閉即結束，對方仍可能保存內容。平台保留處理檢舉所需的帳號對應。',
+                    ),
+                    primary(
+                      choice === 'meet' ? '進入加密會話' : '開始配對',
+                      () => begin(choice, protectedHere),
+                      'users-round',
+                    ),
+                  ],
+            ],
       row('moon', '漂流瓶', '只在本機暫存，不會傳送給他人', bottles),
     );
   }

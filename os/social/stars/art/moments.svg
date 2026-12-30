@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="256" height="128" viewBox="0 0 256 128" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="blue" x2=".4" y2="1"><stop stop-color="#f3f9ff"/><stop offset="1" stop-color="#a1c7fc"/></linearGradient>
+    <linearGradient id="violet" x2=".2" y2="1"><stop stop-color="#ffe3f7"/><stop offset=".58" stop-color="#c7b8fb"/><stop offset="1" stop-color="#9f95ed"/></linearGradient>
+    <linearGradient id="rose" x2=".3" y2="1"><stop stop-color="#fff1f5"/><stop offset="1" stop-color="#ffc0d1"/></linearGradient>
+    <linearGradient id="peach" x2=".3" y2="1"><stop stop-color="#fffcec"/><stop offset="1" stop-color="#ffd39d"/></linearGradient>
+    <linearGradient id="aqua" x2=".3" y2="1"><stop stop-color="#efffff"/><stop offset="1" stop-color="#8fe0dc"/></linearGradient>
+    <path id="spark" d="M0 -6Q1 -1 5 0Q1 1 0 6Q-1 1 -5 0Q-1 -1 0 -6" fill="#ffcb76" stroke="none"/>
+    <path id="glint" d="M0 -4Q1 -1 3.5 0Q1 1 0 4Q-1 1 -3.5 0Q-1 -1 0 -4" fill="white" stroke="none"/>
+  </defs>
+  <!-- 宇宙通話 -->
+  <g stroke="#526fac" transform="rotate(-10 32 32)">
+    <path d="M12 38C12 2 52 2 52 38" stroke-width="6"/>
+    <path d="M12 38C12 2 52 2 52 38" stroke="#bdd8ff" stroke-width="2"/>
+    <rect x="8" y="30" width="14" height="21" rx="6" fill="url(#blue)"/>
+    <rect x="42" y="30" width="14" height="21" rx="6" fill="url(#blue)"/>
+    <path d="M18 33v14M46 34v13" stroke="#7995cc"/>
+    <path d="M30 39v-9l6-2" stroke="#627dc1"/>
+    <ellipse cx="27.5" cy="39" rx="3" ry="2" fill="#627dc1" stroke="#627dc1"/>
+    <use xlink:href="#spark" x="54" y="16"/>
+  </g>
+  <!-- 興趣星球 -->
+  <g transform="translate(64)" stroke="#826ab2">
+    <circle cx="32" cy="33" r="18.5" fill="url(#violet)"/>
+    <path d="M19 30q1-6 7-9" stroke="#fff" stroke-opacity=".85"/>
+    <path d="M39 15a10 5 -27 0 1 3 3M30 46q8-1 14-8" stroke="#9c85cf"/>
+    <path d="M14 34C1 42 4 52 31 41s34-26 18-22" stroke-width="6"/>
+    <path d="M14 34C1 42 4 52 31 41s34-26 18-22" stroke="#ffe8bc" stroke-width="2.7"/>
+    <use xlink:href="#spark" x="12" y="14"/><use xlink:href="#glint" x="35" y="24"/>
+    <circle cx="50" cy="49" r="2.2" fill="#b7a3f1" stroke="none"/>
+  </g>
+  <!-- 星之來信 -->
+  <g transform="translate(128) rotate(-8 32 32)" stroke="#b57950">
+    <path d="M10 24 29 11q3-2 6 0l19 13v21q0 5-5 5H15q-5 0-5-5Z" fill="url(#peach)"/>
+    <path d="M14 32V19q0-3 3-3h29q4 0 4 3v14" fill="#fff8f0"/>
+    <path d="M10 24l22 14 22-14v21q0 5-5 5H15q-5 0-5-5Z" fill="url(#peach)"/>
+    <path d="M13 47l13-11m12 0 13 11" stroke="#ebae7e" stroke-width="2"/>
+    <path d="m32 24 3 5.5 6 1-4.5 4.6 1 6L32 38l-5.5 3.1 1-6-4.5-4.6 6-1Z" fill="#ffb672" stroke="#bf754f" stroke-width="2"/>
+    <use xlink:href="#spark" x="52" y="9"/>
+  </g>
+  <!-- 遊戲派對 -->
+  <g transform="translate(192) rotate(8 32 32)" stroke="#ae6282">
+    <path d="M20 17q12 2 24 0 9-1 13 21c3 14-4 18-11 11l-7-6H25l-7 6C11 56 4 52 7 38q4-22 13-21Z" fill="url(#rose)"/>
+    <path d="M13 29q3-8 9-7l9 1" stroke="#fff"/>
+    <path d="M16 32h10m-5-5v10" stroke-width="3.2"/>
+    <circle cx="39" cy="34" r="2.4" fill="#ff9ca7"/><circle cx="46" cy="28" r="2.4" fill="#fff1bd"/>
+    <use xlink:href="#spark" x="11" y="13"/>
+  </g>
+  <!-- 匿名聊天 -->
+  <g transform="translate(0 64)" stroke="#438d96">
+    <path d="M12 48V31a20 20 0 1 1 40 0v17q0 5-5 3l-6-4-7 5q-2 2-4 0l-7-5-6 4q-5 2-5-3Z" fill="url(#aqua)"/>
+    <path d="M19 24q3-6 9-7" stroke="#fff"/>
+    <path d="M24 29v3m16-3v3" stroke-width="4"/>
+    <path d="M29 35q3 4 6 0" stroke-width="2"/>
+    <path d="M20 36h3m18 0h3" stroke="#ffaeb7" stroke-width="3"/>
+    <use xlink:href="#spark" x="52" y="13"/>
+  </g>
+  <!-- 語音房間 -->
+  <g transform="translate(64 64)" stroke="#6271ab">
+    <path d="M17 39h-2a7 7 0 0 1-7-7q0-5 6-6 2-15 17-15 11 0 15 10 11 1 11 11 0 7-9 7H17Z" fill="url(#blue)"/>
+    <path d="M18 27q1-8 8-10" stroke="#fff"/>
+    <path d="M19 37v4m6-9v14m7-20v26m7-21v15m6-10v6" stroke="#eff5ff" stroke-width="6.7"/>
+    <path d="M19 37v4m6-9v14m7-20v26m7-21v15m6-10v6" stroke="#6379bf" stroke-width="3.5"/>
+    <use xlink:href="#spark" x="49" y="13"/>
+  </g>
+  <!-- 深夜電台 -->
+  <g transform="translate(128 64) rotate(-4 32 32)" stroke="#7466a3">
+    <path d="M16 23 40 8" stroke-width="3"/>
+    <rect x="9" y="21" width="46" height="31" rx="7.5" fill="url(#violet)"/>
+    <path d="M16 25h21" stroke="white" stroke-opacity=".8"/>
+    <circle cx="24" cy="37" r="8.5" fill="#faf6ff"/>
+    <path d="M38 33h10m-10 5h10m-10 5h6" stroke-width="2.5"/>
+    <use xlink:href="#spark" x="50" y="12"/>
+  </g>
+  <!-- AI 星友 -->
+  <g transform="translate(192 64)" stroke="#518979">
+    <rect x="7.5" y="29" width="49" height="13" rx="5" fill="#92cfbd"/>
+    <path d="M32 18v-6"/>
+    <circle cx="32" cy="11" r="4" fill="#ffe8a5"/>
+    <rect x="12.5" y="18" width="39" height="33" rx="14" fill="url(#aqua)"/>
+    <rect x="17.5" y="26" width="29" height="18" rx="8" fill="#538384" stroke="none"/>
+    <path d="M25 33v4m14-4v4" stroke="#fff" stroke-width="3.5"/>
+    <use xlink:href="#spark" x="13" y="14"/><use xlink:href="#glint" x="48" y="22"/>
+  </g>
+</svg>

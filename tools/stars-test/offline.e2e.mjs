@@ -1,4 +1,4 @@
-// Local PWA install. Go offline before reopening the app. The six public
+// Local PWA install. Go offline before reopening the app. The seven public
 // dictionaries stay optional. No API requests, credentials or profile caches.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -18,7 +18,7 @@ try {
   const pick = async () => {
     await page.locator('.st-hero').waitFor();
     await click('你的興趣');
-    await page.getByPlaceholder('搜尋興趣、作品或類別').fill('Kenshi Yonezu');
+    await page.getByPlaceholder('搜尋作品、遊戲與興趣').fill('Kenshi Yonezu');
     await page.getByRole('button', { name: '米津玄師', exact: true }).waitFor();
   };
   await page.goto(url);
@@ -26,11 +26,11 @@ try {
   // Wait for activation and actual writes. A Promise object alone is truthy.
   const ready = await page.evaluate(async () => {
     for (let n = 0; n < 180; n++) {
-      const key = (await caches.keys()).find((k) => k.startsWith('angel-public-cc0-'));
+      const key = (await caches.keys()).find((k) => k === 'angel-public-cc0-20261230');
       if (
         navigator.serviceWorker.controller &&
         key &&
-        (await (await caches.open(key)).keys()).length === 6 &&
+        (await (await caches.open(key)).keys()).length === 7 &&
         (await caches.match('/os/Social.html')) &&
         (await caches.match('/os/social/stars/topics.mjs')) &&
         (await caches.match('/os/social/stars/duet.mjs')) &&
@@ -39,6 +39,12 @@ try {
         (await caches.match('/os/social/stars/portrait.mjs')) &&
         (await caches.match('/os/social/stars/cottage.mjs')) &&
         (await caches.match('/os/social/stars/workshop.mjs')) &&
+        (await caches.match('/os/social/stars/picker.mjs')) &&
+        (await caches.match('/os/social/stars/tag-words.mjs')) &&
+        (await caches.match('/os/social/stars/library.mjs')) &&
+        (await caches.match('/os/social/stars/art/moments.svg')) &&
+        (await caches.match('/os/social/stars/art/extra.webp')) &&
+        (await caches.match('/os/social/stars/art/voyage.webp')) &&
         (await caches.match('/os/social/stars/universe.css'))
       )
         return true;
@@ -62,14 +68,14 @@ try {
   console.log(
     'PASS ' +
       storage.count +
-      ' cached ANGEL.NET files including all six public dictionaries, no private API or search keys',
+      ' cached ANGEL.NET files including all seven public dictionaries, no private API or search keys',
   );
   await ctx.setOffline(true);
   const response = await page.reload({ waitUntil: 'domcontentloaded' });
   assert.ok(response.fromServiceWorker() && response.status() === 200);
   await pick();
   await click('米津玄師');
-  await click('儲存興趣');
+  await click('完成');
   await click('興趣話題');
   await click('米津玄師');
   await click('同好動態');

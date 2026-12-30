@@ -25,7 +25,7 @@ try {
   await dlg(A).getByLabel('在我的星友卡展示').uncheck();
   await dlg(A).getByLabel('用於同好配對與推薦').uncheck();
   await click(A, '套用變更');
-  await click(A, '儲存興趣');
+  await click(A, '完成');
   await btn(A, '編輯靈魂檔案').waitFor();
   await click(B, '編輯 動漫');
   await click(B, '5 星 · 核心興趣');
@@ -35,7 +35,7 @@ try {
   await dlg(B).getByLabel('在我的星友卡展示').check();
   await dlg(B).getByLabel('用於同好配對與推薦').check();
   await click(B, '套用變更');
-  await click(B, '儲存興趣');
+  await click(B, '完成');
   await visible(B, '另一台裝置已更新');
   await shot(B, 'merge');
   await click(B, '合併到草稿');
@@ -45,7 +45,7 @@ try {
   for (const label of ['在我的星友卡展示', '用於同好配對與推薦'])
     assert(!(await dlg(B).getByLabel(label).isChecked()));
   await click(B, '套用變更');
-  await click(B, '儲存興趣');
+  await click(B, '完成');
   await btn(B, '編輯靈魂檔案').waitFor();
   const merged = latest();
   assert.equal(merged.tags.length, 2);
@@ -59,7 +59,7 @@ try {
   await field(A, '獨立暱稱').fill('新名字');
   await field(A, '喜歡什麼樣的故事？').fill('想在星球上聊聊宇宙。');
   await field(B, '獨立暱稱').fill('遠方的島');
-  await B.getByLabel('向同組的適齡成員展示星友卡').uncheck();
+  await B.getByLabel('向適齡星友展示星友卡').uncheck();
   await B.getByLabel('接收星友邀請及匿名提問').uncheck();
   await click(B, '儲存檔案');
   await visible(B.locator('main'), '遠方的島');

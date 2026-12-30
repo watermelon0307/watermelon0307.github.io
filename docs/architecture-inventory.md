@@ -4,11 +4,11 @@
 
 ## 範圍
 
-掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1536 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 163 份 HTML、142 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
+掃描根目錄、os、oc-studio、theme-studio、cyber-life-neon-city、design-system、intro、legal、ncm_web、ops、preview、roles、native、supabase、deploy/server、music-server、phone_mcp 的 1541 個 HTML、JavaScript、TypeScript 與 SQL 檔案，包含 163 份 HTML、142 個 OS 頁面。排除工具、第三方函式庫及建置產物。按檔案統計字面引用。註解與範本可能重複出現，動態路徑、執行中產生的介面及遠端資料表需要另行驗證。多處引用只代表共用或重複的候選，刪除前仍須逐個確認依賴。
 
 | 檢查項目 | 不同名稱 | 跨檔案出現 |
 |---|---:|---:|
-| warmth.* 鍵名或前綴 | 676 | 258 |
+| warmth.* 鍵名或前綴 | 678 | 258 |
 | API 路徑或前綴 | 375 | 319 |
 | 建表語句中的表名 | 304 | 12 |
 | 常見介面函式名稱 | 11 | 11 |
@@ -121,7 +121,7 @@
 | 種類 | 名稱 | 檔案數 | 前三處引用 |
 |---|---|---:|---|
 | 設定 | `warmth.lowpower` | 38 | index.html、os/Forum.dc.html、os/Moments.dc.html |
-| 設定 | `warmth.lang` | 36 | index.app.js、index.html、os/Abyss.html |
+| 設定 | `warmth.lang` | 37 | index.app.js、index.html、os/Abyss.html |
 | 設定 | `warmth.ui.tone` | 24 | index.html、os/Home.dc.html、os/IconStudio.html |
 | 設定 | `warmth.wallpaper` | 18 | os/Home.dc.html、os/IconStudio.html、os/Photos.dc.html |
 | 設定 | `warmth.chat.look` | 16 | os/IconStudio.html、os/Main.dc.html、os/Studio.dc.html |
@@ -151,8 +151,8 @@
 | 資料表 | `marks` | 2 | supabase/migrations/20270201_warmth_studio_takes.sql、supabase/migrations/20270318_warmth_planets.sql |
 | 資料表 | `passes` | 2 | supabase/migrations/20270201_warmth_studio_takes.sql、supabase/migrations/20270202_warmth_coast.sql |
 | 同名介面函式 | `toast` | 98 | ncm_web/index.html、oc-studio/common.js、ops/ops.js |
-| 同名介面函式 | `sheet` | 44 | os/Read.html、os/album.js、os/alts.js |
-| 同名介面函式 | `toggle` | 20 | ncm_web/index.html、oc-studio/pro/dock.js、os/Percept.html |
+| 同名介面函式 | `sheet` | 45 | os/Read.html、os/album.js、os/alts.js |
+| 同名介面函式 | `toggle` | 22 | ncm_web/index.html、oc-studio/pro/dock.js、os/Percept.html |
 | 同名介面函式 | `button` | 17 | os/agenda-browser.mjs、os/agenda-import-panel.mjs、os/agenda-sheet.mjs |
 | 同名介面函式 | `menu` | 11 | os/bg-play.js、os/bgw-app.js、os/connect.js |
 | 同名介面函式 | `input` | 9 | os/agenda-browser.mjs、os/bgw-app.js、os/link-book-panel.mjs |

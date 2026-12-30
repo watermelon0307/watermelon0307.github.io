@@ -1,4 +1,5 @@
 import { el, div, span, small, icon, action, input, button, primary, row, toast } from '../ui.mjs';
+import { faces } from './outfit.mjs';
 import { topicLabel } from './topics.mjs';
 import { category, planets, preferred, titleOf, personal, publicGroup } from './catalog.mjs';
 import {
@@ -14,8 +15,11 @@ import {
   drop,
   check,
   secured,
+  portrait,
   empty,
   worldOf,
+  landscape,
+  selected,
 } from './ui.mjs';
 export const kinds = {
   talk: '自由聊天',
@@ -29,16 +33,139 @@ export const kinds = {
   sing: '清唱交流',
 };
 const channels = Object.entries(kinds);
+const formats = {
+  talk: ['message-circle', 'together', '先聽大家聊，也可以申請上麥。'],
+  radio: ['radio', 'daily', '聽主播分享故事，在聊天室留言。'],
+  study: ['notebook-pen', 'study', '和同伴進入一段專注的自習時間。'],
+  game: ['gamepad-2', 'gaming', '約好一起玩的遊戲，邊玩邊聊。'],
+  debate: ['users', 'books', '輪流分享想法，為支持的選項投票。'],
+  language: ['earth', 'language', '找一段想練習的日常對話。'],
+  trpg: ['sparkles', 'fantasy', '選個角色，一起推進故事。'],
+  blind: ['ghost', 'travel', '同意後隨機加入一間開放中的多人房。'],
+  sing: ['music-2', 'music', '輪流清唱自己的原創作品。'],
+};
+function roomPreview(preset) {
+  const banner = div('st-poster');
+  const choices = div('st-formats');
+  const show = (kind) => {
+    const [, world, description] = formats[kind];
+    banner.replaceChildren(
+      landscape(category.get(world)),
+      div(
+        'st-poster-copy',
+        stamp('headphones', '宇宙語音聊天室'),
+        el('h2', '', kinds[kind]),
+        small(description),
+      ),
+    );
+    for (const button of choices.children) {
+      const active = button.dataset.kind === kind;
+      button.classList.toggle('active', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+  };
+  for (const [key, name] of channels) {
+    const item = selected(name, false, () => show(key), [icon(formats[key][0], 19), name]);
+    item.dataset.kind = key;
+    choices.append(item);
+  }
+  show(Object.hasOwn(formats, preset) ? preset : 'radio');
+  return [banner, choices];
+}
+// The illustration is local and deliberately has no microphone, network or
+// audio object. Only an eligible, explicitly joined stage can create those.
+function sampleStage(ctx) {
+  const names = [
+    ['月白', '房主', [2, 5, 1, 1, 0, 2, 2]],
+    ['星野', '發言中', [0, 0, 1, 1, 1, 0, 3]],
+    ['水母', '聽眾', [3, 2, 0, 2, 0, 3, 1]],
+    ['小川', '嘉賓', [4, 1, 2, 0, 1, 1, 0]],
+  ];
+  const seats = div('st-seats');
+  const own = names[1];
+  const draw = () => {
+    seats.replaceChildren(
+      ...names.map(([name, role, parts], i) =>
+        div(
+          'st-seat' + (role === '發言中' ? ' speaking' : ''),
+          portrait(faces.write(parts), [0, 1, 2, 3][i]),
+          el('b', '', name),
+          small(role),
+        ),
+      ),
+      ...[0, 1].map(() => div('st-seat vacant', span('st-empty-seat', icon('plus', 17)), small('空麥位'))),
+    );
+  };
+  draw();
+  const messages = div(
+    'st-stream',
+    div('st-line', el('b', '', '月白'), span('', '今天的主題是日系音樂。')),
+    div('st-line', el('b', '', '水母'), span('', '分享歌單吧！')),
+  );
+  const chat = input('本機試寫一句留言', '', 120);
+  const talk = () => {
+    const send = () => {
+      const line = chat.value.trim();
+      if (!line) return;
+      messages.append(div('st-line', el('b', '', '我'), span('', line)));
+      chat.value = '';
+      ctx.close();
+      messages.scrollTop = messages.scrollHeight;
+    };
+    chat.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing) send();
+    };
+    ctx.sheet('聊天示範', [div('st-content', chat, primary('加入本機示範', send, 'message-circle'))]);
+    chat.focus();
+  };
+  const tray = div('st-stage-tray');
+  const tools = () => {
+    const muted = own[1] === '靜音';
+    const on = own[1] !== '聽眾';
+    const toggle = (role) => {
+      own[1] = role;
+      draw();
+      tools();
+    };
+    const tool = (symbol, label, fn) => button('st-launch', label, fn, icon(symbol, 20), label);
+    tray.replaceChildren(
+      tool(muted ? 'mic-off' : 'mic', muted ? '取消靜音' : '靜音', () =>
+        on ? toggle(muted ? '發言中' : '靜音') : toast('上麥後才能切換靜音'),
+      ),
+      tool('audio-lines', on ? '下麥' : '上麥', () => toggle(on ? '聽眾' : '靜音')),
+      tool('message-circle', '聊天', talk),
+      tool('music-2', '音樂', () => ctx.open('world', 'music')),
+      tool('phone-off', '離開', ctx.back),
+    );
+  };
+  tools();
+  return div(
+    'st-stage-top st-sample-room',
+    bar(stamp('headphones', '月球音樂室'), span('grow'), tag('本機示範 · 無音訊')),
+    el('h2', '', '今晚的音樂'),
+    small('公開音樂交流房'),
+    seats,
+    messages,
+    tray,
+  );
+}
 const disclaimer =
   '加入後收聽加密語音。聲音可能透露身分，請勿錄音或轉播。開啟麥克風需要你另外同意。房間文字可由平台審核。';
 export async function rooms(ctx, config = {}) {
-  const { main, api, valid, preview, sheet, L, close } = ctx;
+  const { api, valid, preview, sheet, L, close } = ctx;
+  const main = config?.inlineHost || ctx.main;
   const gate = secured(ctx, '真人語音房間');
   const preset = typeof config === 'string' ? config : '';
   const topic = config?.tag;
   let filter = preset,
     planet = config?.planet || '';
-  const title = ctx.heading('語音房間', action('refresh-cw', '重新整理房間', ctx.refreshPage));
+  const title = config?.inlineHost
+    ? bar(
+        stamp('headphones', worldOf(ctx, planet).name),
+        span('grow'),
+        quiet('所有房間', () => ctx.open('rooms'), 'chevron-right'),
+      )
+    : ctx.heading('語音房間', action('refresh-cw', '重新整理房間', ctx.refreshPage));
   const call = async (action, body = {}) => {
     if (!valid() || L.hidden()) throw new Error('房間已關閉');
     const state = await L.rpc('stage', { p_action: action, ...body });
@@ -50,15 +177,15 @@ export async function rooms(ctx, config = {}) {
       title,
       div(
         'st-content',
-        card(
-          stamp('headphones', '宇宙語音聊天室'),
-          note('6、8 或 12 個麥位，可先收聽，由主持人依序邀請上麥。'),
-          ...channels.map(([k, name]) =>
-            bar(icon(k === 'radio' ? 'radio' : 'audio-lines', 16), span('grow', name)),
+        preview && (!preset || preset === 'radio') && (!planet || planet === 'music') && sampleStage(ctx),
+        ...roomPreview(preset),
+        gate ||
+          card(
+            stamp('lock-keyhole', '此帳號尚未開放語音'),
+            note('語音房需要年齡確認及語音權限。你可以先和好友文字交流。'),
+            soft('文字漫遊', () => ctx.start('daily'), 'message-circle'),
           ),
-        ),
-        gate || note('目前帳號未取得語音許可。可以繼續使用允許的文字功能。'),
-        row('orbit', '興趣星球', '瀏覽主題與討論', () => ctx.open('planets')),
+        !config?.inlineHost && row('orbit', '興趣星球', '瀏覽主題與討論', () => ctx.open('planets')),
       ),
     );
     return;
@@ -153,7 +280,7 @@ export async function rooms(ctx, config = {}) {
         ),
         field('房間密碼', pass),
         check('只限雙向好友', friends, (v) => (friends = v)),
-        note('房間最多持續 60 分鐘，主持人離開時關閉。只開放同一核驗群組內有語音許可的成員。'),
+        note('房間最多持續 60 分鐘，主持人離開時關閉。只限已確認年齡並取得語音許可的星友。'),
         note(disclaimer),
         primary(
           '同意並開房',
@@ -180,7 +307,7 @@ export async function rooms(ctx, config = {}) {
       const data = await call('list', { p_data: { kind: filter, world: planet, tag: topic } });
       if (!valid() || v !== seq) return;
       if (!data.length) {
-        list.replaceChildren(empty('目前沒有開放的房間', '可開啟房間邀請同組的朋友，或稍後再看看。'));
+        list.replaceChildren(empty('目前沒有開放的房間', '可以開房邀請朋友，或稍後再看看。'));
         return;
       }
       list.replaceChildren(

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { newSeat, openSession } from '../../os/social/echo-keys.mjs';
-import { emptyProfile, presetTags, selection } from '../../os/social/stars/catalog.mjs';
+import { emptyProfile, presetTags, selection, tags, maxInterests } from '../../os/social/stars/catalog.mjs';
 
 export async function exerciseStars(run, rpc) {
   assert.ok(process.env.PGHOST?.startsWith('/'));
@@ -51,11 +51,18 @@ export async function exerciseStars(run, rpc) {
       people.map((u) => "('" + u.id + "','" + group + "','18+',now()+interval '1 hour')").join(',') +
       ';',
   );
+  // All clients carry a full list. Only their shared first tag may affect a match.
+  const extras = Array.from(tags.values())
+    .filter((t) => t.group === 'travel')
+    .slice(0, maxInterests - 1)
+    .map((t) => selection(t.id));
+  assert.equal(extras.length, 49);
   await all(people, async (u) => {
     u.seat = await newSeat();
     const tag = presetTags[u.pair % 8];
-    const profile = { ...emptyProfile(), tags: [{ ...selection(tag), match: true, show: true }] };
-    await call(u, 'save', { p_data: profile }, 'stars');
+    const profile = { ...emptyProfile(), tags: [{ ...selection(tag), match: true, show: true }, ...extras] };
+    const saved = await call(u, 'save', { p_data: profile }, 'stars');
+    assert.deepEqual(saved.profile.tags, profile.tags);
   });
   await all(sources, async (u) => {
     await call(u, 'join', { p_planet: 'music' }, 'stars');

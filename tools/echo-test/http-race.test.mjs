@@ -98,11 +98,14 @@ try {
     });
   });
   await rpc(null, 'status');
-  assert.equal((await rpc(a, 'status')).eligible, false);
+  const access = await Promise.all(Array.from({ length: 5 }, () => rpc(a, 'status')));
+  assert(access.every((v) => v.eligible && v.scope === 'friends' && !v.voice && !v.hasPeers));
+  assert.equal(run("select count(*) from warmth_echo.members where band='contacts'"), '1');
   const cohort = randomUUID();
   run(
     'insert into warmth_echo.members(person,cohort,band,expires) values ' +
-      [a, b].map((p) => "('" + p.id + "','" + cohort + "','18+',now()+interval '1 hour')").join(','),
+      [a, b].map((p) => "('" + p.id + "','" + cohort + "','18+',now()+interval '1 hour')").join(',') +
+      ' on conflict(person) do update set band=excluded.band,cohort=excluded.cohort,expires=excluded.expires',
   );
   for (let round = 0; round < 8; round++) {
     const users = round % 2 ? [a, b] : [b, a];

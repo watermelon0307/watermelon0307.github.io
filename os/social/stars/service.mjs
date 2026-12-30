@@ -1,18 +1,18 @@
-import { emptyProfile, presetTags, selection } from './catalog.mjs';
+import { emptyProfile, maxInterests, exampleInterests, selection } from './catalog.mjs';
 import { faces, rooms, faceDefault, roomDefault } from './outfit.mjs';
 import { risky } from '../echo.mjs';
 
 const rev = 1;
 const exampleProfile = () => ({
   ...emptyProfile(),
-  alias: '失眠的月亮',
+  alias: '星野',
   symbol: faces.write(faceDefault),
   cover: rooms.write(roomDefault),
-  intro: '喜歡音樂、動畫和有趣的故事。',
+  intro: '把日常收藏在星星裡。',
   lang: '日語',
   mbti: 'INFP',
   style: 1,
-  tags: presetTags.slice(0, 3).map((id) => ({ ...selection(id), match: true })),
+  tags: exampleInterests.map((id) => ({ ...selection(id), match: true })),
 });
 export const exampleMail = [
   ['music', '音樂信', '如果可以把今天的心情變成一首歌，你會選擇哪一首？'],
@@ -39,6 +39,22 @@ function device() {
   const posts = [
     sample('s1', 'music', 'post', '', '最近開始整理自己的深夜歌單，有沒有適合雨天聽的日文歌？'),
     sample('s2', 'daily', 'post', '', '隔著車窗看城市的燈慢慢亮起來，像在看星圖。'),
+    {
+      ...sample(
+        's4',
+        'acg',
+        'post',
+        '本週主題',
+        '最近開始整理自己的動畫收藏！最喜歡的是那些畫著海邊車站的場景。',
+      ),
+      alias: '白瀨',
+      likes: 128,
+    },
+    {
+      ...sample('s5', 'art', 'post', '', '畫了一扇月光照進來的窗，替小屋添了一盆新葉子。'),
+      mine: true,
+      alias: '星野',
+    },
     sample('s3', 'gaming', 'party', '故事接龍', '當最後一班列車開往星空時，窗外忽然出現了一座圖書館。'),
     ...exampleMail.map(([planet, topic, text], i) => sample('letter' + i, planet, 'letter', topic, text)),
   ];
@@ -86,11 +102,39 @@ export function client({ preview, L, valid, storageKey }) {
     guard();
     if (!data || !Array.isArray(data.joined)) throw new Error('暫時無法載入星球，請重試。');
     home = { ...data, profile: { ...emptyProfile(), ...(data.profile || {}) } };
+    if (preview)
+      home.counts = {
+        following: 256,
+        followers: 384,
+        posts: local.posts.filter((p) => p.mine && !['chat', 'letter', 'question'].includes(p.kind)).length,
+      };
     return home;
   };
   const remote = async (fn, action, args) => {
     guard();
-    const data = await L.rpc(fn, { p_action: action, ...args });
+    const remoteData = { p_action: action, ...args };
+    if (
+      home?.scope &&
+      ['planet', 'stars'].includes(fn) &&
+      [
+        'post',
+        'reply',
+        'invite',
+        'accept',
+        'attend',
+        'like',
+        'vote',
+        'save',
+        'follow',
+        'request',
+        'join',
+        'settings',
+        'listing',
+      ].includes(action)
+    ) {
+      remoteData.p_data = { ...args.p_data, expected_scope: home.scope };
+    }
+    const data = await L.rpc(fn, remoteData);
     guard();
     return data;
   };
@@ -98,12 +142,14 @@ export function client({ preview, L, valid, storageKey }) {
     guard();
     if (!preview) {
       const data = await remote('stars', action, args);
-      return ['home', 'save', 'join', 'leave', 'request', 'settings', 'cancel'].includes(action)
+      return ['home', 'save', 'join', 'leave', 'request', 'settings', 'cancel', 'listing'].includes(action)
         ? confirm(data)
         : data;
     }
     const { p_data: profile, p_planet: planet } = args;
     if (action === 'save') {
+      if (!Array.isArray(profile.tags) || profile.tags.length > maxInterests)
+        throw new Error('最多可選 ' + maxInterests + ' 項興趣');
       safe(profile.alias, 20);
       safe(profile.intro, 120);
       safe(profile.lang, 36);
@@ -116,7 +162,7 @@ export function client({ preview, L, valid, storageKey }) {
     } else if (action === 'join') {
       if (!local.home.joined.includes(planet)) local.home.joined.push(planet);
     } else if (action === 'leave') local.home.joined = local.home.joined.filter((k) => k !== planet);
-    else if (['people', 'followers', 'following'].includes(action)) return [];
+    else if (['people', 'followers', 'following', 'members'].includes(action)) return [];
     else if (action !== 'home') throw new Error('登入餘溫後才可使用聯機服務');
     if (action !== 'home') save();
     return confirm(structuredClone(local.home));

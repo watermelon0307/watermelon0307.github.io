@@ -1,7 +1,7 @@
 import { el, div, span, small, icon, button, primary, row, action, toast } from '../ui.mjs';
 import { category, levels, phases, tags, titleOf, personal, presetTags } from './catalog.mjs';
 import { workInfo } from './directory.mjs';
-import { card, note, bar, stamp, orb, quiet, soft, area, empty } from './ui.mjs';
+import { card, note, bar, stamp, landscape, quiet, soft, area, empty } from './ui.mjs';
 
 // This index can be explored without publishing a profile. Never derive a
 // public topic from a follow, a search string or someone's profile settings.
@@ -53,7 +53,7 @@ export function topic(ctx, id) {
     p = category.get(t.group);
   const info = div(
     'st-worldhead',
-    orb(p, 'large'),
+    landscape(p),
     div(
       'grow',
       small(p.title + ' · ' + t.section),

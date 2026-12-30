@@ -17,19 +17,19 @@ const send = async (p, text) => {
 };
 async function config(p, alias) {
   await click(p, '你的興趣');
-  await field(p, '搜尋興趣、作品或類別').fill('Kenshi Yonezu');
+  await field(p, '搜尋作品、遊戲與興趣').fill('Kenshi Yonezu');
   await click(p, '米津玄師');
   await click(p, '編輯 米津玄師');
   await dlg(p).getByLabel('在我的星友卡展示', { exact: true }).check();
   await dlg(p).getByLabel('用於同好配對與推薦', { exact: true }).check();
   await click(p, '套用變更');
-  await click(p, '儲存興趣');
+  await click(p, '完成');
   await click(p, '編輯靈魂檔案');
   await field(p, '獨立暱稱').fill(alias);
   await field(p, '喜歡什麼樣的故事？').fill('想和大家聊聊最近發現的樂團。');
   await click(p, '頭像 3');
   await click(p, '主題 2');
-  await p.getByLabel('向同組的適齡成員展示星友卡').check();
+  await p.getByLabel('向適齡星友展示星友卡').check();
   await p.getByLabel('接收星友邀請及匿名提問').check();
   await click(p, '儲存檔案');
   await visible(p.locator('main'), alias);
@@ -204,7 +204,9 @@ try {
   await visible(C, '還沒有用於配對的興趣。請選擇標籤，按「配對設定」勾選，再儲存。');
   await click(C, '關閉');
   await click(C, '宇宙通話');
-  await visible(C, '宇宙通話需要核驗');
+  await dlg(C)
+    .getByText(/此帳號尚未開放匿名通話/)
+    .waitFor();
   assert.equal(await btn(C, '開始配對').count(), 0);
   await click(C, '關閉');
   await click(C, '首頁');

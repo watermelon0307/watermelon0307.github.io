@@ -25,19 +25,22 @@ try {
   A = await launch(a, 'chromium');
   B = await launch(b, V, true);
   await click(A, '匿名交流');
-  await A.getByText(/帳號尚未取得有效/).waitFor();
+  await visible(A, '目前沒有可配對的雙向好友');
   await shot(A, 'permission');
   assert.equal(await btn(A, '開始配對').count(), 0);
-  await click(A, '申請群組核驗');
-  await btn(A, '撤回核驗申請').waitFor();
-  assert.equal(await btn(A, '開始配對').count(), 0);
-  await click(A, '撤回核驗申請');
-  await btn(A, '申請群組核驗').waitFor();
+  assert.equal(
+    await dlg(A)
+      .getByRole('button', { name: /核驗|入組/ })
+      .count(),
+    0,
+  );
+  await btn(dlg(A), '添加好友').waitFor();
   assert.equal(run('select count(*) from warmth_echo.requests'), '0');
   await click(A, '關閉');
   run(
     'insert into warmth_echo.members(person,cohort,band,voice,expires) values ' +
-      [a, b].map((u) => "('" + u.id + "','" + pool + "','18+',true,now()+interval '1 hour')").join(','),
+      [a, b].map((u) => "('" + u.id + "','" + pool + "','18+',true,now()+interval '1 hour')").join(',') +
+      ' on conflict(person) do update set band=excluded.band,cohort=excluded.cohort,expires=excluded.expires,voice=true',
   );
   for (const p of [A, B]) {
     await click(p, '匿名交流');
@@ -94,7 +97,7 @@ try {
   assert(!JSON.stringify(wire).includes('海邊的貓'));
   assert(!run('select box from warmth_echo.packets').includes('水彩'));
   console.log(
-    'PASS two separate sessions, closed enrollment, same-topic match, peer name hidden, matching safety codes, private text and local filtering',
+    'PASS two separate sessions, no application required, same-topic match, peer name hidden, matching safety codes, private text and local filtering',
   );
   await click(A, '邀請語音');
   await visible(B, '接聽');
