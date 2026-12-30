@@ -123,7 +123,9 @@ export function startOffline(service, onWaiting, host = window, onStatus = () =>
           sw.addEventListener('statechange', inspect);
         }
         const installed = r.active && r.active.state !== 'redundant' && r.active.state !== 'activating';
-        if (installed && r.waiting && service.controller) {
+        // 影像工具直達頁可先開新版網頁，尚未由芝芝的 worker 控制。
+        // 有已啟用和等待中的兩版，才需讓使用者決定何時套用。
+        if (installed && r.waiting) {
           if (offered !== r.waiting) { offered = r.waiting; onWaiting(r); }
           return report('waiting');
         }

@@ -176,6 +176,11 @@ self.addEventListener('install', (e) => e.waitUntil(install()));
 self.addEventListener('activate', (e) => e.waitUntil((async () => { for (const k of await caches.keys()) if ((/^chizu-[0-9a-f]+$/.test(k) && k !== CACHE) ||
     (PRINT && /^chizu-print-[0-9a-f]{64}$/.test(k) && k !== PRINT_CACHE)) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('message', (e) => { if (e.data?.type === 'cz-skip') self.skipWaiting(); });
+// 直達頁只詢問目前控制芝芝的版本能否打開拼接器。回覆不含版本、帳號或檔案。
+self.addEventListener('message', e => {
+  if (e.data?.type === 'cz-image-tools' && e.ports?.[0] &&
+      KNOWN.has(abs('modules/scan/stitch/view.mjs'))) e.ports[0].postMessage('cz-image-tools');
+});
 
 // 繁中及英文讀字包由使用者另行下載。只接收操作名稱，沒有附件、文字或個人設定。
 const PRINT=FILES.reader, PRINT_CACHE=PRINT&&'chizu-print-'+PRINT.hash;

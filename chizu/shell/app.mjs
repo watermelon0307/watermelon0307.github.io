@@ -6,13 +6,13 @@ import { tr } from '../core/lang.mjs';
 import { modules, commandList } from '../core/registry.mjs';
 import { Overlays, hasLayer } from '../core/ui/overlay.mjs';
 import { DragLayer } from '../core/ui/sort.mjs';
-import { IconBtn } from '../core/ui/base.mjs';
+import { Btn, IconBtn } from '../core/ui/base.mjs';
 import { headEnd } from '../core/ui/layout.mjs';
 import { matchKey, inField, cx, isTouch } from '../core/ui/hooks.mjs';
 import { Face } from '../core/ui/face.mjs';
 import { store } from '../core/store.mjs';
 import { toast } from '../core/ui/overlay.mjs';
-import { wide, mid, tiny, solo, aiHere, kitHere, showAI, showKit, callAI, askOn, navOver, navMode, helper } from './state.mjs';
+import { wide, mid, tiny, solo, aiHere, kitHere, showAI, showKit, callAI, askOn, navOver, navMode, helper, update } from './state.mjs';
 import { noteHub } from '../core/entries.mjs';
 import { Sidebar, BottomBar, TopBar, NavFoot } from './nav.mjs';
 import { studio, StudioNav, StudioBar, noteBefore } from './studio.mjs';
@@ -26,7 +26,13 @@ import { keysOf } from './palette.mjs';
 
 // 收起懸浮按鈕、或畫面放不下它的時候（小視窗、自動化畫布），標題列右上角還有一顆
 export const AskBtn = () => (solo || aiHere.value || askOn.value || (fabOn.value && !studio.value?.rail) || route.value.id === 'chat' ? null : html`<button type="button" class="cz-ib sh-cat" aria-label="問芝芝" title="問芝芝" onClick=${() => callAI()}><${Face} size=${26} /></button>`);
-headEnd.value = AskBtn;
+headEnd.value = () => {
+  // 小視窗的側邊欄預設收起。只在影像工具首頁提供更新，不佔用拼接編輯器。
+  const r = route.value;
+  if (r.id === 'scan' && !r.query.tool && update.value && navMode.value !== 'full')
+    return html`<${Btn} size="s" icon="arrow-clockwise" onClick=${() => update.value?.()}>更新</${Btn}>`;
+  return html`<${AskBtn} />`;
+};
 // 沉浸時滑鼠靠到最左邊，側邊欄浮出來；移開就收回去（還開著選單時先不收）
 function Edge() { const t = useRef(), stop = () => clearTimeout(t.current); useEffect(() => stop, []); return html`<div class="sh-edge" onPointerEnter=${(e) => { if (e.pointerType === 'mouse') t.current = setTimeout(() => { navOver.value = 'peek'; }, 140); }} onPointerLeave=${stop} onPointerDown=${stop} />`; }
 function Drawer({ how }) {

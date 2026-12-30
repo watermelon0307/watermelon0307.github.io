@@ -268,6 +268,7 @@ export default `
 匯入螢幕截圖|Import a screenshot|スクリーンショットを追加|스크린샷 가져오기
 支援拖放或貼上圖片|Drop or paste images|画像のドロップ・貼り付けも可能|이미지를 놓거나 붙여넣으세요
 長圖拼接|Long Stitch|画像の連結|긴 이미지 연결
+拼接截圖、照片與滾動錄影|Join screenshots, photos and scrolling recordings|スクリーンショット、写真、スクロール録画を連結|스크린샷, 사진, 스크롤 녹화 연결
 裝置記憶體不足，請先縮小影片。|Not enough memory. Try a smaller video.|メモリが不足しています。動画を小さくしてください。|메모리가 부족해요. 작은 동영상으로 시도하세요.
 影片尺寸有變化，請分段匯入。|Video dimensions change. Import separate clips.|動画のサイズが変わるため、分けて読み込んでください。|영상 크기가 달라져요. 구간을 나눠 가져오세요.
 滾動錄影轉長圖|Stitch a scrolling video|スクロール録画を連結|스크롤 녹화 연결
