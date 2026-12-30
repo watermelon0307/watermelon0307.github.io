@@ -73,6 +73,10 @@ await withAngel(
       );
     const threadTools = ['chat-files.js', 'chat-forms.js', 'chat-taisho.js', 'chat-sing.js', 'chat-call.js'];
     const optional = [...threadTools, 'ime.js', 'chat-cover.js', 'chat-glass.js'];
+    // The calendar needs to observe incoming role replies even if a thread
+    // has never been opened. Only the per-thread tools may wait for intent.
+    await chat.waitForFunction(() => window.WarmthState?.watch?.on && !!window.YWMoodStore);
+    assert.equal((await assets(chat)).filter((name) => name === 'state-engine.js').length, 1);
     assert.deepEqual(
       (await assets(chat)).filter((url) => optional.includes(url)),
       [],
@@ -217,6 +221,7 @@ await withAngel(
     );
     const files = await assets(chat);
     for (const file of threadTools) assert.ok(files.includes(file), file);
+    assert.equal(files.filter((name) => name === 'state-engine.js').length, 1);
     assert.ok(!files.includes('ime.js'));
     await chat.evaluate(() => {
       const box = document.createElement('div');

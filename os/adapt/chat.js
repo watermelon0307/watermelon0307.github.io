@@ -2025,6 +2025,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     // even when a user never opens a one-to-one conversation.
     style('../yw-quick.css');
     style('quick-chat.css');
+    // Role replies can arrive while the user stays in the inbox. Subscribe
+    // independently of the thread tools, without holding the first paint.
+    loadScript('state-engine.js').then(function (ok) {
+      if (ok && W.isCurrentProfile()) window.WarmthState?.watch(W);
+    });
     const quickCore = loadScript('../yw-quick-core.js');
     loadScript('chat-real.js').then(() => quickCore)
       .then(() => loadScript('quick-chat.js')).then(() => loadScript('quick-list.js'));
@@ -2122,11 +2127,8 @@ window.WOS?.bindPageAdapter?.('Main', function ({
       // together, preserving script order and the voice → singing dependency.
       basic.then(() => ordered([
         'chat-more.js','chat-files.js','chat-docs.js','chat-tidy.js','chat-channels.js',
-        'voice-skin.js','write-style.js','chat-voice.js','vn.js','state-engine.js'
-      ])).then(function () {
-        if (window.WarmthState) window.WarmthState.watch(W);
-        return ordered(['sing-client.js', 'chat-sing.js']);
-      });
+        'voice-skin.js','write-style.js','chat-voice.js','vn.js'
+      ])).then(() => ordered(['sing-client.js', 'chat-sing.js']));
     };
     if (inst.state.view === 'chat') startThreadTools();
     else {
