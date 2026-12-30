@@ -1,5 +1,6 @@
 import {html,useState,useRef,useMemo,useLayoutEffect,useEffect} from '../../core/lib.mjs';
-import {Page,Btn,Icon,IconBtn,confirm,pickFiles,sheet,hasLayer,inField} from '../../core/ui.mjs';
+import {lang} from '../../core/lang.mjs';
+import {Page,Btn,Icon,IconBtn,confirm,pickFiles,sheet,hasLayer,inField,loadCSS} from '../../core/ui.mjs';
 import {me} from '../../core/account.mjs';
 import {usePane} from '../../core/router.mjs';
 import {draftKey} from '../../core/workspace.mjs';
@@ -14,10 +15,27 @@ import {Intake,Board} from './board.mjs';
 import {Film} from './film.mjs';
 import {Words,Export} from './controls.mjs';
 
-export default function Scan(){
+export default function Scan({query={}}){
+  return query.tool==='stitch'?html`<${LongStitch} token=${query.from}/>`:html`<${ScanPage}/>`;
+}
+
+function LongStitch({token}){
+  const pane=usePane(),[page,show]=useState(null),[issue,warn]=useState('');
+  useEffect(()=>{
+    let live=true;
+    Promise.all([import('./stitch/view.mjs'),loadCSS(new URL('./stitch/style.css',import.meta.url).href)])
+      .then(([module])=>{if(live)show(module);},()=>{if(live)warn('無法打開長圖拼接，請重新整理。');});
+    return ()=>{live=false;};
+  },[]);
+  if(page)return html`<${page.default} token=${token}/>`;
+  return html`<${Page} title="長圖拼接" back=${()=>pane.go('#/scan')}>
+    <small role="status">${issue||'載入中…'}</small>
+  </${Page}>`;
+}
+function ScanPage(){
   const pane=usePane(),id=draftKey(pane),owner=me.value.id;
   const room=useMemo(()=>sessionFor(id,owner),[id,owner]);
-  return html`<${Page} title="影像工作室" class="im-page">
+  return html`<${Page} title="影像工具" class="im-page">
     <${Studio} room=${room} key=${JSON.stringify([id,owner])} pane=${pane}/>
   </${Page}>`;
 }
@@ -33,7 +51,7 @@ export async function review({initial,goal,active,limit=6}){
     }
     return html`<${Studio} room=${room} initial=${initial} goal=${goal}
       limit=${limit} active=${active} done=${close}/>`;
-  },{title:'影像工作室',size:'l',icon:'scan'});
+  },{title:'影像工具',size:'l',icon:'scan'});
   try{return await modal.done;}finally{leave(room,true);}
 }
 
@@ -80,7 +98,7 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
   },[]);
   async function open(key){
     if(busy||!usable()||full)return;
-    if(key==='screen'){
+    if(key==='screen'&&share){
       // 在使用者點擊的這次事件內要求一次螢幕授權。導覽離開時，晚到的串流仍會立即關閉。
       return run('等待分享畫面',async(live,signal,progress)=>{
         const file=await screenshot(live);
@@ -94,6 +112,14 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
       key==='camera'?{accept:'image/*',capture:'environment'}:{accept:'image/*',multiple:true};
     const files=await pickFiles(input);
     if(usable())ingest(files);
+  }
+  function stitch(){
+    if(busy||!pane||!usable())return;
+    if(!n&&!clip)return pane.go('#/scan?tool=stitch');
+    return run('準備拼接',async live=>{
+      const {start}=await import('./stitch/draft.mjs');
+      if(live())start(pane,n?selected(pages):[clip.file]);
+    });
   }
   function drop(e){
     e.preventDefault();e.stopPropagation();
@@ -115,8 +141,8 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
     document.addEventListener('paste',pasteHere);
     return ()=>document.removeEventListener('paste',pasteHere);
   },[room,busy,goal,pane?.id]);
-  const clear=()=>run('清空工作室',async live=>{
-    if(!await confirm({title:'清空工作室？',text:'會清除這裡的畫面、影片和文字。已儲存的筆記與原始檔案會保留。',ok:'清空',danger:true}))return;
+  const clear=()=>run('清空畫面',async live=>{
+    if(!await confirm({title:'清空畫面？',text:'會清除這裡的畫面、影片和文字。已儲存的筆記與原始檔案會保留。',ok:'清空',danger:true}))return;
     if(live())room.update(blank());
   });
   const remove=()=>run('關閉影片',async live=>{
@@ -128,6 +154,11 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
     <div class="im-grid">
       <div class="im-column">
         <${Intake} empty=${empty} share=${share} full=${full} busy=${busy} open=${open}/>
+        ${!goal&&html`<button class="im-stitch" type="button" disabled=${busy||!empty&&!n&&!clip} onClick=${stitch}>
+          <i><${Icon} n="rows-2" size=${22}/></i>
+          <span><b>長圖拼接</b>${(n||clip||lang!=='en')&&html`<small class=${n||clip?'':'im-english'}>${n?'已選 '+n+' 張':clip?'滾動錄影轉長圖':'Long Stitch'}</small>`}</span>
+          <${Icon} n="caret-right" size=${18}/>
+        </button>`}
         ${full&&html`<small>已加入 24 張，請先匯出一部分。</small>`}
         ${removed&&html`<div class="im-title im-undo">
           <small>已移除一張畫面。</small>
@@ -139,22 +170,17 @@ function Studio({room,pane,initial,goal,limit,active=()=>true,done}){
           <${Btn} disabled=${busy||!n||n>limit} kind="primary" icon="check" onClick=${()=>deliver('images')}>加入對話草稿 · ${n} 張</${Btn}>
           <small>還能放 ${limit} 張。只有勾選的畫面會加入草稿，送出前仍可移除。</small>
         </section>`}
-        ${!goal&&empty&&html`<section class="im-guide">
-          <div><${Icon} n="shield-check" size=${22}/><div><b>先在裝置處理</b>
-            <small>離線也可校對，AI 看圖前會先確認。</small></div></div>
-          <div><${Icon} n="eye-off" size=${22}/><div><b>只保留需要的部分</b>
-            <small>遮蔽會產生新圖，原檔保持不變。</small></div></div>
-        </section>`}
+
       </div>
       ${page&&goal!=='images'&&html`<div class="im-column">
         <${Words} room=${room} page=${page} run=${run} busy=${busy} pane=${pane} standalone=${!goal}/>
         <${Export} room=${room} busy=${busy} goal=${goal} deliver=${deliver} reviewList=${reviewList}/>
       </div>`}
     </div>
-    <div class="im-tray">
+    ${(!empty||removed)&&html`<div class="im-tray">
       <small>${goal?'離開視窗後，這裡的暫存內容會清除。':'重新整理或離開 15 分鐘後清除暫存，請先儲存。'}</small>
-      ${(!empty||removed)&&html`<${Btn} disabled=${busy} kind="ghost" size="s" icon="trash" onClick=${clear}>清空工作室</${Btn}>`}
-    </div>
+      <${Btn} disabled=${busy} kind="ghost" size="s" icon="trash" onClick=${clear}>清空畫面</${Btn}>
+    </div>`}
     <div class="im-notice" aria-live="polite">
       ${busy&&html`<div role="status"><span>${task}…</span>
         <${Btn} size="s" icon="stop" onClick=${cancel}>停止</${Btn}></div>`}

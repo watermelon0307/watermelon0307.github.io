@@ -16,14 +16,18 @@ export const safeName=(name,fallback='語音筆記')=>String(name||'')
   .replace(/[\x00-\x1f\\/:*?"<>|\u202a-\u202e\u2066-\u2069]/g,'_')
   .replace(/\.[\w]{2,6}$/,'').replace(/^\.+|\.+$/g,'').trim().slice(0,96)||fallback;
 
-export function rowsOf(source){
-  const text=String(source).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
+export function rowsOf(source,{ranges=false}={}){
+  const normalized=String(source).replace(/\r\n?/g,'\n');
+  const text=normalized.trim();
+  let cursor=normalized.length-normalized.trimStart().length;
   if(text.length>TEXT_LIMIT)throw new Error('文字超過 50 萬字，請先分段。');
   if(!text)throw new Error('檔案裡沒有文字。');
   const rows=[];
   const vtt=/^WEBVTT(?:$|\s)/.test(text);
   const parts=text.split(/\n[ \t]*\n+/);
   for(const block of parts){
+    const start=ranges?normalized.indexOf(block,cursor):0;
+    cursor=start+block.length;
     const body=block.trim();
     if(!body)continue;
     if(vtt&&/^(?:NOTE|STYLE|REGION)(?:$|\s)/.test(body))continue;
@@ -39,7 +43,9 @@ export function rowsOf(source){
     const text=lines.slice(i+1).join('\n').trim();
     if(!code||!Number.isFinite(t)||!Number.isFinite(end)||end<=t||!text)
       throw new Error('有一段字幕缺少文字或有效時間，請檢查檔案。');
-    rows.push({t,end,text});
+    // 保留來源位置後才能排序。相同台詞可出現多次，不能用全文搜尋定位。
+    const from=ranges?start+block.lastIndexOf(text):0;
+    rows.push(ranges?{t,end,text,from,to:from+text.length}:{t,end,text});
   }
   if(!rows.length)throw new Error('沒有讀到字幕，請選擇 SRT 或 WebVTT 檔。');
   return rows.sort((a,b)=>a.t-b.t);

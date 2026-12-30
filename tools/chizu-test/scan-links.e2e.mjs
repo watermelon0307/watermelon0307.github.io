@@ -21,7 +21,7 @@ await withBrowser(async({open})=>{
   });
   await field('訊息').fill('還沒寫完的草稿');
   await button('更多',p.locator('.ch-h')).click();
-  await p.locator('.cz-menu button').filter({hasText:'影像工作室'}).last().click();
+  await p.locator('.cz-menu button').filter({hasText:'影像工具'}).last().click();
   await scan.waitFor();
   await attach(scan.locator('.im-choices button').first());
   await field('逐頁文字',scan).fill('只給筆記');
@@ -32,7 +32,7 @@ await withBrowser(async({open})=>{
   assert.equal(await p.locator('.ch-th').count(),1);
   await button('移除圖片').click();
   await button('附上東西').click();
-  await p.locator('.cz-menu button').filter({hasText:'影像工作室'}).last().click();
+  await p.locator('.cz-menu button').filter({hasText:'影像工具'}).last().click();
   await scan.locator('.im-landing').waitFor();
   await attach(scan.locator('.im-choices button').first());
   await button('遮蔽',scan).click();

@@ -3,6 +3,7 @@ import {Btn,IconBtn,Input,Check,Search,pickFiles} from '../../core/ui.mjs';
 import {clock,activeCue,rowsOf} from '../voice/transcript.mjs';
 import {seek,sampleVideo} from '../chat/media.mjs';
 import {position,samples,LIMIT,captionAt} from './model.mjs';
+import {editCaption,saveCaptions} from './captions.mjs';
 import {still} from './image.mjs';
 
 // 播放進度與區間只跟著這次開啟的本機影片，清除或更換後不沿用。回到畫面不自動播放。
@@ -26,7 +27,7 @@ function Steps({time,duration,jump,disabled}){
   </details>`;
 }
 
-function Cues({cues,time,jump,duration,busy}){
+function Cues({cues,time,jump,duration,busy,edit}){
   const [term,set]=useState(''),[limit,show]=useState(40);
   const matches=useMemo(()=>{
     const word=term.trim().toLowerCase();
@@ -37,10 +38,10 @@ function Cues({cues,time,jump,duration,busy}){
     <summary>查看字幕 · ${cues.length} 段</summary>
     <${Search} value=${term} placeholder="搜尋字幕" aria-label="搜尋字幕" onInput=${v=>{set(v);show(40);}}/>
     <div>
-      ${matches.slice(0,limit).map((c,i)=>html`<button key=${i} class="im-cue" type="button" disabled=${busy||c.t>=duration}
+      ${matches.slice(0,limit).map((c,i)=>html`<div class="im-row" key=${i}><button class="im-cue" type="button" disabled=${busy||c.t>=duration}
         aria-current=${c===cues[idx]?'true':undefined} onClick=${()=>jump(c.t)}>
         <time>${clock(c.t,Math.round(c.t*1000)%1000!==0)}</time><span translate="no">${c.text}</span>
-      </button>`)}
+      </button><${IconBtn} n="pencil" label="編輯字幕" disabled=${busy} onClick=${()=>edit(cues.indexOf(c))}/></div>`)}
       ${!matches.length&&html`<small>沒有相符的字幕。</small>`}
       ${matches.length>limit&&html`<${Btn} onClick=${()=>show(limit+40)}>更多字幕</${Btn}>`}
     </div>
@@ -100,6 +101,16 @@ export function Film({room,run,busy,append,player,remove}){
       if(live())refresh();
     });
   }
+  function edit(index=-1){
+    if(disabled)return;
+    run(index<0?'新增字幕':'編輯字幕',async(live,signal)=>{
+      const at=player.current?.currentTime??time;
+      const next=await editCaption({rows:cues,index,at,end:duration,live,signal});
+      if(!live()||!next||room.data.peek().cues!==cues)return;
+      room.update({cues:next,dirty:true});
+      if(!next.length)link(false);
+    });
+  }
   function subtitle(){
     if(busy)return;
     pickFiles({accept:'.srt,.vtt,text/vtt'}).then(([file])=>{
@@ -157,7 +168,12 @@ export function Film({room,run,busy,append,player,remove}){
           <span>擷取時帶入字幕</span>
           <${IconBtn} n="x" label="移除字幕" disabled=${busy} onClick=${()=>{room.update({cues:[]});link(false);}}/>`:html`<small>SRT / WebVTT</small>`}
       </div>
-      ${!!cues.length&&html`<${Cues} cues=${cues} time=${time} jump=${jump} duration=${duration} busy=${disabled}/>`}
+      <div class="im-line">
+        <${Btn} size="s" icon="plus" disabled=${disabled} onClick=${()=>edit()}>新增字幕</${Btn}>
+        ${!!cues.length&&['srt','vtt'].map(type=>html`<${Btn} size="s" disabled=${busy} icon="download"
+          onClick=${()=>saveCaptions(cues,type)}>${type.toUpperCase()}</${Btn}>`)}
+      </div>
+      ${!!cues.length&&html`<${Cues} edit=${edit} cues=${cues} time=${time} jump=${jump} duration=${duration} busy=${disabled}/>`}
       <details class="im-batch"><summary>批次擷取</summary>
         <div class="im-pair">${edge('開始秒數',start,from,'0')}${edge('結束秒數',stop,to,String(limit))}</div>
         <div class="im-title"><label><span>張數</span> <input class="im-count" aria-label="擷取張數" type="number" min="1" max="6"

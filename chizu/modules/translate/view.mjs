@@ -56,7 +56,7 @@ function Exports({doc,values,from,to,title,disabled}){
 }
 
 export default function TranslatorPage({query}){
-  const [seed]=useState(()=>query.draft&&receive()),pane=usePane(),[raw,write]=useState(seed?.text||''),[file,label]=useState(seed?.title||'');
+  const [seed]=useState(()=>query.draft&&receive(query.draft)),pane=usePane(),[raw,write]=useState(seed?.text||''),[file,label]=useState(seed?.title||'');
   const [from,source]=useState('auto'),[to,target]=useState('zh-Hant'),[style,tone]=useState(styles[0]);
   const provider=pickProvider('write'),[way,setWay]=useState(()=>provider?'ai':globalThis.Translator?'device':'manual');
   const [terms,edit]=useState(''),[task,phase]=useState(''),[values,put]=useState({}),[ready,opened]=useState(false);

@@ -5,8 +5,10 @@ import {canReadHere} from './photo-text.mjs';
 import {printAccess} from './print-access.mjs';
 
 // 已能用裝置、瀏覽器或可攜版讀取時，直接顯示原本的操作。
-export function PrintChoice({manage=false,children,disabled=false,unsupported=null}){
-  if(canReadHere())return manage?null:children;
+export function PrintChoice({manage=false,children,disabled=false,unsupported=null,locations=false}){
+  // 部分原生外掛只回傳純文字，無法用來畫遮罩。
+  const available=locations?globalThis.TextDetector||(document.documentElement.hasAttribute('data-bundled-text')&&globalThis.Worker&&globalThis.WebAssembly):canReadHere();
+  if(available)return manage?null:children;
   if(!globalThis.Worker||!globalThis.WebAssembly||!navigator.serviceWorker)return unsupported;
   return html`<${OptionalReader} manage=${manage} disabled=${disabled} unsupported=${unsupported}>${children}</${OptionalReader}>`;
 }

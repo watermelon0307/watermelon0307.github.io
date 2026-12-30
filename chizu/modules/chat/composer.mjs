@@ -7,7 +7,8 @@ import { settings } from '../../core/settings.mjs';
 import { isOn, modules, titleOf } from '../../core/registry.mjs';
 import { useDictation, canListen } from '../../core/speech.mjs';
 import { IconBtn, Chip, ObjChip, menu, toast, pickFiles, pickObject, isPhone, isTouch } from '../../core/ui.mjs';
-import { booting } from '../../shell/state.mjs';
+import { booting, hushAI } from '../../shell/state.mjs';
+import { usePane } from '../../core/router.mjs';
 import { openCapture } from '../../shell/capture.mjs';
 import { commandLines } from '../../ai/writing.mjs';
 import { current, ask } from './session.mjs';
@@ -23,7 +24,8 @@ function Preview({ image, remove, disabled }) {
 // 第一次點「更多」時，背景模組可能還在排隊。只提前顯示已知入口，操作前仍由模組檢查開關。
 export const inMenu=id=>isOn(id)||booting.peek()&&!modules.has(id)&&!settings.peek('modules.off',[]).includes(id);
 
-export function Composer({ s, busy, api, at, onSend, hint }) {
+export function Composer({ s, busy, api, at, onSend, hint, floating }) {
+  const pane=usePane();
   const draft = compose(s).data, { text, imgs, refs, docs } = draft.value;
   const [reading, loading] = useState(false), [saving, lock] = useState(false);
   const ta = useRef(), live = useRef(false), pending = useRef(false), base = useRef('');
@@ -120,6 +122,21 @@ export function Composer({ s, busy, api, at, onSend, hint }) {
   const web = async () => {
     try { append(await (await import('./media.mjs')).webPage()); } catch (e) { fail(e); }
   };
+  const compare = async () => {
+    if (!active() || pending.current || picking.current || s.temporary || busy || docs.length !== 2) return;
+    const value = draft.peek();
+    picking.current = true;
+    loading(true);
+    cancelDictation();
+    try {
+      if (!modules.has('media')) await import('../media/module.mjs');
+      const { sendPair } = await import('../media/transfer.mjs');
+      if (!active() || draft.peek() !== value || !isOn('media') || s.busy.peek()) return;
+      sendPair(pane, value.docs);
+      if (floating) hushAI();
+    } catch (e) { fail(e); }
+    finally { picking.current = false; if (active()) loading(false); }
+  };
   const send = async () => {
     if (!active() || pending.current || s.busy.peek() || picking.current) return;
     const value = draft.peek();
@@ -161,6 +178,9 @@ export function Composer({ s, busy, api, at, onSend, hint }) {
   return html`<footer class="ch-f">
     ${(waiting || reading || saving) && html`<small role="status">${waiting ? '正在載入工具，可隨時停止。' : saving ? '正在儲存圖片…' : '正在讀取附件…'}</small>`}
     ${docs.length > 0 && html`<div class="ch-att">${docs.map((d,i) => html`<${Chip} icon="file" onRemove=${() => documents(a => a.filter((_,j) => j !== i))}>${d.name}</${Chip}>`)}</div>`}
+    ${docs.length === 2 && !s.temporary && inMenu('media') && html`<div class="ch-arrange">
+      <span>只用兩份文字附件</span><button type="button" disabled=${busy || saving || reading} class="cz-link" onClick=${compare}>比較這兩份</button>
+    </div>`}
     ${(refs.length > 0 || imgs.length > 0) && html`<div class="ch-att">
       ${refs.map(r => html`<${ObjChip} key=${r} id=${r} onRemove=${() => setRefs(l => l.filter(x => x !== r))} />`)}
       ${imgs.length > 0 && html`<${Chip} icon="scan" disabled=${saving || reading || busy} onClick=${async () => {
@@ -174,7 +194,7 @@ export function Composer({ s, busy, api, at, onSend, hint }) {
     </div>`}
     <div class="ch-in">
       <${IconBtn} n="plus" label="附上東西" disabled=${saving || reading} onClick=${e => menu(e, [
-        !s.temporary && inMenu('scan') && {label:'影像工作室',icon:'scan',hint:'先裁切、遮蔽或選取畫面',run:()=>pictures('studio')},
+        !s.temporary && inMenu('scan') && {label:'影像工具',icon:'scan',hint:'先裁切、遮蔽或選取畫面',run:()=>pictures('studio')},
         !s.temporary && { label: '擷取一次分享畫面', icon: 'monitor', run: ()=>pictures('screen') },
         { label: '閱讀網頁', icon: 'link', run: web },
         { label: '錄音、影片或字幕', icon: 'video', run: async () => add(await pickFiles({ accept: 'audio/*,video/*,.srt,.vtt', multiple: true })) },

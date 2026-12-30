@@ -8,7 +8,8 @@ import {workspace,draftKey} from '../../core/workspace.mjs';
 import {store} from '../../core/store.mjs';
 import {localOnly} from '../../ai/providers.mjs';
 import {webPage} from '../chat/media.mjs';
-import {modes,empty,revise,sources,append,remove,previous} from './model.mjs';
+import {modes,empty,revise,sources,append,remove,previous,pairDraft} from './model.mjs';
+import {looksTimed as hasTimes} from './markers.mjs';
 import {generate,readSources,fail} from './processing.mjs';
 
 const {sessionFor,leave}=workspace('media',empty,revise);
@@ -23,9 +24,28 @@ function Workspace({query,pane,room}){
   const {rows,index,mode,draft,result,question,title,tasks,tags,selected,deck}=data;
   const {update}=room,read=()=>room.data.peek(),source=rows[index];
   const [busy,wait]=useState(false),alive=useRef(true),report=useRef(null);
-  const files=useMemo(()=>sources(data),[rows,draft,data.includeDraft]);
+  const files=useMemo(()=>sources(data),[rows,draft,data.includeDraft,mode,data.reverse]);
+  const [guide,setGuide]=useState(null),[back,setBack]=useState(null);
+  const area=useRef(),extra=useRef(),compareStart=useRef(),fromChat=useRef(false);
+  // 來源更動或結果已換掉，立即釋放先前的按鈕，避免留住被刪除的私密文字。
+  useLayoutEffect(()=>setBack(null),[data.comparison,data.references]);
+  const compare=mode==='版本比較',timed=mode==='時間軸與章節',showGuide=timed||compare||!!data.comparison||!!data.references.length;
+  useEffect(()=>{
+    if(!showGuide||guide)return;
+    let active=true;
+    import('./review.mjs').then(m=>{if(active)setGuide(m);},e=>{if(active)fail(e);});
+    return ()=>{active=false;};
+  },[showGuide,guide]);
+  useLayoutEffect(()=>{
+    if(!guide||!compare||!fromChat.current)return;
+    fromChat.current=false;
+    compareStart.current?.scrollIntoView({block:'center'});
+  },[guide,compare,rows]);
   const all=rows.filter(f=>f.text.trim()).length+(draft.trim()?1:0);
   const localQuestion=mode==='根據來源回答';
+  const looksTimed=useMemo(()=>files.some(f=>hasTimes(f.text)),[files]);
+  const localTitle=({'版本比較':'本機逐行比較','時間軸與章節':'建立本機時間軸','會議紀錄':'整理會議紀錄','課堂筆記':'整理課堂筆記',
+    '簡報大綱':'整理簡報大綱','研究報告':'擷取來源重點','程式解釋':'檢視程式結構'})[mode]||'本機摘要與比較';
   const permitted=()=>alive.current&&room.live()&&isOn('media');
   useLayoutEffect(()=>{
     alive.current=true;
@@ -50,7 +70,7 @@ function Workspace({query,pane,room}){
     }
   }
   useEffect(()=>{
-    const tool=query.scan?'scan':query.voice?'voice':query.deck?'deck':'';
+    const tool=query.chat?'chat':query.scan?'scan':query.voice?'voice':query.deck?'deck':'';
     if(!tool)return;
     const token=query[tool];
     if(read().received[tool]===token)return;
@@ -66,7 +86,8 @@ function Workspace({query,pane,room}){
         if(!saved)return toast('簡報草稿已開啟或逾時，請重新製作。');
         const local={current:saved};
         editSlides({text:saved.source,title:saved.name,draft:local,apply:(title,result)=>{
-          if(live())update({title,result,deck:local,previous:previous(read())});
+          if(live())update({title,result,deck:local,previous:previous(read()),comparison:null,references:[],
+            tags:[],tasks:[],selected:[],generated:false,stale:false});
         }});
         return;
       }
@@ -75,11 +96,15 @@ function Workspace({query,pane,room}){
       const file=takeText(tool,token);
       seen();
       if(!file)return toast('這份文字已開啟或逾時，請回原工作室重新選取。');
-      add([file]);
+      if(tool==='chat'){
+        room.controller?.abort();
+        fromChat.current=true;
+        update(pairDraft(read(),file));
+      }else add([file]);
     }
     receive().catch(e=>{if(live())fail(e);});
     return ()=>{active=false;};
-  },[query.scan,query.voice,query.deck]);
+  },[query.chat,query.scan,query.voice,query.deck]);
 
   function load(picked){
     if(!picked?.length||!permitted())return;
@@ -129,7 +154,7 @@ function Workspace({query,pane,room}){
       const note=store.tx('儲存整理結果',()=>{
         const n=makeNote({title:title||mode,blocks:mdToBlocks(result,{takeTitle:false}).blocks,tags});
         for(const i of selected)store.create('task',{
-          ...taskData({title:tasks[i].title,due:tasks[i].due}),links:[{to:n.id,rel:'來源'}]
+          ...taskData(tasks[i]),links:[{to:n.id,rel:'來源'}]
         });
         return n;
       });
@@ -143,7 +168,7 @@ function Workspace({query,pane,room}){
       if(!live()||read()!==data)return;
       const text=result.trim()||files.map(f=>f.text.trim()).join('\n\n');
       editSlides({text,title,draft:deck,apply:(heading,md)=>{
-        if(permitted()&&read()===data)update({title:heading,result:md,previous:previous(data)});
+        if(permitted()&&read()===data)update({title:heading,result:md,previous:previous(data),comparison:null,references:[]});
       }});
     });
   }
@@ -158,7 +183,10 @@ function Workspace({query,pane,room}){
   function translate(){
     return run(async live=>{
       const {openText}=await import('../translate/draft.mjs');
-      if(live()&&read()===data&&isOn('translate'))openText(pane,source?.text||draft,source?.name||'');
+      if(!live()||read()!==data||!isOn('translate')||!files.length)return;
+      const text=files.map(f=>f.text).join('\n\n');
+      if(text.length>500000)throw Error('文字超過 50 萬字，請先分段。');
+      openText(pane,'media',text,files.length===1?files[0].name:'');
     });
   }
   function clear(){
@@ -166,6 +194,48 @@ function Workspace({query,pane,room}){
       const yes=await confirm({title:'清空文件工作室？',text:'會清除這裡的來源、文字和簡報草稿。原始檔案與已存的筆記會保留。',ok:'清空',danger:true,signal});
       if(yes&&live()&&read()===data)update({...empty(),received:data.received});
     });
+  }
+  function keepDraft(){
+    if(!permitted()||busy||!draft.trim())return;
+    if(draft.length>500000)return fail(Error('文字超過 50 萬字，請先分段。'));
+    let n=1;
+    const names=new Set(rows.map(f=>f.name));
+    while(names.has('貼上文字 '+n))n++;
+    const change=append(read(),[{text:draft,name:'貼上文字 '+n}]);
+    update({...change,draft:'',includeDraft:true});
+    requestAnimationFrame(()=>{if(permitted())extra.current?.focus();});
+  }
+  function locate(k,part,origin){
+    if(busy||!permitted()||read()!==data)return;
+    const file=files[k],at=rows.indexOf(file);
+    if(!file)return;
+    if(at>=0&&at!==index)update({index:at});
+    setBack({at,origin});
+    requestAnimationFrame(()=>{
+      const el=at<0?extra.current:area.current;
+      if(!permitted()||!el?.isConnected||read().rows!==rows||read().draft!==draft||
+        at>=0&&read().index!==at||read().comparison!==data.comparison||read().references!==data.references)return;
+      if(el.value.slice(part.from,part.to)!==part.text)return fail(Error('來源已變更，請重新查詢。'));
+      el.focus({preventScroll:true});
+      el.setSelectionRange(part.from,part.to,'backward');
+      if(el.scrollHeight>el.clientHeight){
+        // 先量前文的實際折行高度。依字數估算，在有長短行或中文標點時會偏離原文。
+        const mirror=el.cloneNode(false);
+        mirror.removeAttribute('id');mirror.setAttribute('aria-hidden','true');mirror.tabIndex=-1;
+        mirror.style.cssText='position:fixed;left:0;top:0;visibility:hidden;height:1px;min-height:0;max-height:none;width:'+el.offsetWidth+'px;overflow-y:scroll';
+        mirror.value=el.value.slice(0,part.from)+' ';
+        el.after(mirror);
+        el.scrollTop=Math.max(0,mirror.scrollHeight-el.clientHeight*.42);
+        mirror.remove();
+      }
+      el.scrollIntoView({block:'center'});
+    });
+  }
+  function resume(){
+    const target=back.origin?.isConnected&&report.current?.contains(back.origin)?back.origin:report.current;
+    setBack(null);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:'center'});
   }
   function toggle(i,patch){
     update({rows:rows.map((f,n)=>i===n?{...f,...patch}:f)});
@@ -187,7 +257,7 @@ function Workspace({query,pane,room}){
         <div class="cz-chips studio-intake">
           <${Btn} icon="upload" disabled=${busy} onClick=${async()=>load(await pickFiles({multiple:true}))}>加入檔案</${Btn}>
           ${!localOnly()&&html`<${Btn} icon="folder" disabled=${busy} onClick=${cloud}>從雲端選取</${Btn}>`}
-          ${isOn('scan')&&html`<${Btn} icon="scan" disabled=${busy} onClick=${()=>pane.go('#/scan')}>影像工作室</${Btn}>`}
+          ${isOn('scan')&&html`<${Btn} icon="scan" disabled=${busy} onClick=${()=>pane.go('#/scan')}>影像工具</${Btn}>`}
           ${isOn('voice')&&html`<${Btn} icon="mic" disabled=${busy} onClick=${()=>pane.go('#/voice')}>語音工作室</${Btn}>`}
           <${Btn} icon="link" disabled=${busy} onClick=${web}>閱讀網頁</${Btn}>
         </div>
@@ -203,39 +273,55 @@ function Workspace({query,pane,room}){
           </div>`)}
         </div>`}
         ${source&&html`<${Field} label="來源內容">
-          <${Area} rows=${6} value=${source.text} disabled=${busy} onInput=${text=>toggle(index,{text,stats:''})}/>
+          <${Area} areaRef=${area} rows=${6} value=${source.text} disabled=${busy} onInput=${text=>toggle(index,{text,stats:''})}/>
         </${Field}>`}
+        ${back?.at===index&&html`<${Btn} icon="arrow-u-up-left" size="s" onClick=${resume}>返回整理結果</${Btn}>`}
         <${Field} label="補充文字">
-          <${Area} rows=${4} value=${draft} disabled=${busy} onInput=${draft=>update({draft,includeDraft:draft.trim()?data.includeDraft:true})}/>
+          <${Area} areaRef=${extra} rows=${4} value=${draft} disabled=${busy} onInput=${draft=>update({draft,includeDraft:draft.trim()?data.includeDraft:true})}/>
         </${Field}>
         ${!!draft.trim()&&html`<div class="studio-inclusion">
           <${Check} on=${data.includeDraft} disabled=${busy} label="納入補充文字" onChange=${includeDraft=>update({includeDraft})}/>
           <small>納入補充文字</small>
+          <${Btn} size="s" icon="plus" disabled=${busy} onClick=${keepDraft}>加入來源</${Btn}>
         </div>`}
+        ${back?.at<0&&html`<${Btn} icon="arrow-u-up-left" size="s" onClick=${resume}>返回整理結果</${Btn}>`}
         <${Field} label="AI 整理">
           <${Select} value=${mode} options=${modes} disabled=${busy} onChange=${mode=>update({mode})} label="AI 整理"/>
         </${Field}>
+        ${files.length===2&&!compare&&html`<${Btn} size="s" icon="arrow-right-left" disabled=${busy} onClick=${()=>update({mode:'版本比較'})}>比較這兩份</${Btn}>`}
+        ${looksTimed&&!timed&&html`<${Btn} size="s" icon="clock" disabled=${busy} onClick=${()=>update({mode:'時間軸與章節'})}>整理時間軸</${Btn}>`}
+        ${timed&&guide&&html`<${guide.ChapterSetup} interval=${data.interval} busy=${busy} update=${update}/>`}
+        ${compare&&guide&&html`<${guide.VersionSetup} startRef=${compareStart} files=${files} reverse=${data.reverse} trim=${data.trim} update=${update} busy=${busy}/>`}
         <${Input} value=${question} disabled=${busy} onInput=${question=>update({question})} placeholder="問題、目標語言或格式" aria-label="補充要求"/>
-        ${!localQuestion&&html`<${Btn} disabled=${!files.length||busy} onClick=${()=>arrange(false)}>本機摘要與比較</${Btn}>`}
+        ${!localQuestion&&mode!=='雙語翻譯'&&html`<${Btn} disabled=${!files.length||busy||compare&&files.length!==2} onClick=${()=>arrange(false)}>${localTitle}</${Btn}>`}
         ${localQuestion&&isOn('brain')&&html`<${Btn} icon="file-search" disabled=${!files.length||busy||!question.trim()} onClick=${()=>arrange(false)}>在文件中找原文</${Btn}>`}
-        ${isOn('translate')&&html`<${Btn} icon="translate" disabled=${busy||!(source?.text||draft).trim()} onClick=${translate}>翻譯原文</${Btn}>`}
-        <${Btn} disabled=${!files.length||busy} kind="primary" onClick=${()=>arrange(true)}>交給芝芝整理</${Btn}>
+        ${isOn('translate')&&html`<${Btn} icon="translate" disabled=${busy||!files.length} onClick=${translate}>${files.length>1?'翻譯已選文字':'翻譯原文'}</${Btn}>`}
+        <${Btn} disabled=${!files.length||busy||compare&&files.length!==2} kind="primary" onClick=${()=>arrange(true)}>交給芝芝整理</${Btn}>
         ${busy&&html`<${Btn} icon="stop" onClick=${()=>room.controller?.abort()}>停止</${Btn}>`}
       </section>
-      <section class="cz-form" ref=${report}>
+      <section class="cz-form" ref=${report} tabindex="-1">
         <div class="studio-heading"><b>整理與匯出</b>
           ${data.previous&&html`<${Btn} icon="arrow-counter-clockwise" size="s" disabled=${busy}
             onClick=${()=>update({...data.previous,previous:null,deck:{current:null}})}>還原上次結果</${Btn}>`}
         </div>
         ${data.stale&&html`<small role="status" class="studio-reminder">來源或要求已變更，這是上次的整理結果。</small>`}
+        ${guide&&data.comparison&&html`<${guide.Differences} d=${data.comparison} busy=${busy} open=${locate}/>`}
+        ${guide&&!!data.references.length&&html`<${guide.References} mode=${mode} interval=${data.interval} items=${data.references} files=${files} busy=${busy} open=${locate}/>`}
         <${Field} label="標題"><${Input} value=${title} disabled=${busy} onInput=${title=>update({title})}/></${Field}>
         <${Field} label="整理結果"><${Area} value=${result} disabled=${busy} rows=${10} max=${600} onInput=${result=>update({result})}/></${Field}>
         ${!!tags.length&&html`<div class="cz-chips">${tags.map(t=>html`<${Chip} onRemove=${()=>update({tags:tags.filter(x=>x!==t)})}>${t}</${Chip}>`)}</div>`}
         ${canTask&&tasks.length>0&&html`<b>勾選要建立的待辦</b>
-          ${tasks.map((t,i)=>html`<label class="studio-todo">
+          ${tasks.map((t,i)=>html`<div class="studio-check"><label class="studio-todo">
             <input type="checkbox" disabled=${busy} checked=${selected.includes(i)}
               onChange=${e=>update({selected:e.target.checked?[...selected,i]:selected.filter(x=>x!==i)})}/>
-            <span translate="no">${t.title}</span></label>`)}`}
+            <span translate="no" dir="auto" data-private>${t.title}
+              ${(t.due||t.dueTime||t.assignee)&&html`<small>${[t.due,t.dueTime,t.assignee].filter(Boolean).join(' · ')}</small>`}
+              ${t.priority==='high'&&html`<small translate="yes">高優先</small>`}
+            </span></label>
+            ${t.origin&&html`<button type="button" class="vr-link" disabled=${busy} onClick=${e=>locate(t.origin.index,t.origin,e.currentTarget)}>
+              <small translate="no">[${t.origin.index+1}] ${t.origin.stamp}</small><span>查看原文</span>
+            </button>`}
+          </div>`)}`}
         <div class="cz-chips">
           ${canSave&&html`<${Btn} icon="note-pencil" disabled=${busy||!result.trim()} onClick=${save}>存成筆記</${Btn}>`}
           <${Btn} icon="presentation-chart" disabled=${busy} onClick=${slides}>製作簡報</${Btn}>

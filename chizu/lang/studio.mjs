@@ -1,21 +1,216 @@
 // 影像、影片與文件工作室
 export default `
-影像工作室|Image studio|画像スタジオ|이미지 스튜디오
-圖片讀字、遮蔽與裁切、影片擷取、轉成 PDF|Read text, redact, crop, capture frames, and make PDFs|文字認識、塗りつぶし、切り抜き、動画の切り出し、PDF 化|문자 인식, 가리기, 자르기, 영상 캡처 및 PDF 저장
-開啟影像工作室|Open image studio|画像スタジオを開く|이미지 스튜디오 열기
-想從哪裡開始？|Choose what to open|何を開きますか？|어디서 시작할까요?
-裁切、遮蔽、讀字，或存成 PDF。|Crop, redact, read text or save a PDF.|切り抜き、塗りつぶし、文字認識、PDF 保存。|자르기, 가리기, 문자 인식, PDF 저장을 할 수 있어요.
-支援多張照片與截圖|Photos and screenshots|写真やスクリーンショット|사진과 스크린샷
-拍攝文件或手寫筆記|Paper and handwriting|書類や手書きのメモ|문서와 손글씨
-挑選影格、搭配字幕|Frames and captions|画面と字幕を選択|장면과 자막 선택
+智能拼接|Smart|自動|스마트
+拼接方式|Stitch mode|連結方法|연결 방식
+拼接預覽|Preview|プレビュー|미리보기
+垂直|Vertical|縦|세로
+水平|Horizontal|横|가로
+拼接匯入|Add|追加|추가
+拼接排序|Sort|順序|정렬
+拼接裁切|Crop|切抜|자르기
+拼接隱私|Mask|保護|가리기
+拼接外觀|Style|外観|효과
+拼接排列|Layout|配置|배치
+檢查接縫 · {n}|Check seams · {n}|境目を確認 · {n}|경계 확인 · {n}
+重複圖片 · {n}|Duplicates · {n}|重複 · {n}|중복 · {n}
+排列與尺寸|Position & size|位置とサイズ|위치와 크기
+匯入圖片|Add images|画像を追加|이미지 추가
+草稿與相簿|Drafts & album|下書きとアルバム|초안 및 앨범
+圖片順序|Image order|画像の順序|이미지 순서
+選取圖片 {n}|Select image {n}|画像 {n} を選択|이미지 {n} 선택
+移動圖片 {n}|Move image {n}|画像 {n} を移動|이미지 {n} 이동
+調整圖片大小|Resize image|画像のサイズを変更|이미지 크기 조절
+平移畫面|Pan|移動|화면 이동
+符合視窗|Fit to view|全体を表示|화면에 맞춤
+上一個|Previous|前へ|이전
+直排|Column|縦一列|세로 정렬
+橫排|Row|横一列|가로 정렬
+雙欄|Two columns|2 列|두 열
+反轉順序|Reverse|逆順|순서 뒤집기
+接縫|Seams|境目|경계
+接縫 {n}|Seam {n}|境目 {n}|경계 {n}
+聊天模式|Chat|チャット|채팅
+吸附|Snap|吸着|맞춤
+重複圖片，已略過後一張。|Duplicate. The second image was skipped.|重複した後の画像をスキップしました。|중복된 뒤쪽 이미지를 건너뛰었어요.
+上圖底部|Trim above|上の画像の下端|위 이미지 하단
+左圖右側|Trim left|左の画像の右端|왼쪽 이미지 우측
+下圖頂部|Trim below|下の画像の上端|아래 이미지 상단
+右圖左側|Trim right|右の画像の左端|오른쪽 이미지 좌측
+重複圖片|Duplicate|重複画像|중복 이미지
+重疊 {n} px|Overlap {n} px|重なり {n} px|겹침 {n} px
+未偵測到可靠的接縫|No clear overlap|重なりを特定できません|겹치는 부분을 찾지 못했어요
+自動對齊|Align|自動整列|자동 정렬
+保留整張|Keep both|全体を残す|전체 유지
+{n} 張圖片|{n} image[s]|画像 {n} 枚|이미지 {n}장
+隱私|Privacy|保護|가리기
+隱私遮罩|Redact|マスク|정보 가리기
+實色|Solid|塗りつぶし|단색
+馬賽克|Pixelate|モザイク|모자이크
+模糊|Blur|ぼかし|흐림
+候選|Match|候補|후보
+加入遮罩|Mask this area|マスクする|가림 추가
+第 {n} 張|Image {n}|画像 {n}|{n}번째 이미지
+辨識可能有遺漏，請逐張核對。|Check each image for missed details.|見落としがないか各画像を確認してください。|누락이 없는지 한 장씩 확인하세요.
+套用遮罩 · {n}|Apply masks · {n}|マスクを適用 · {n}|가림 적용 · {n}
+裁切全部圖片？|Crop all images?|すべての画像を切り抜きますか？|모든 이미지를 자를까요?
+遮蔽全部圖片？|Mask all images?|すべての画像をマスクしますか？|모든 이미지를 가릴까요?
+同一相對位置會套用到每張圖片。|Each image will use the same relative area.|各画像の同じ相対位置に適用されます。|각 이미지에서 같은 비율의 위치에 적용돼요.
+核對遮罩|Review masks|マスクを確認|가림 확인
+全圖|Full image|全体|전체
+移除上一個|Remove|戻す|제거
+批次偵測|Detect all|一括検出|일괄 감지
+敏感文字建議使用實色。|Use a solid mask for sensitive text.|機密情報には塗りつぶしをお勧めします。|민감한 텍스트는 단색으로 가리세요.
+微調範圍|Fine-tune|範囲を調整|범위 조정
+套用全部圖片|Apply to all|すべてに適用|모두 적용
+電話或號碼|Phone or number|電話・番号|전화번호 또는 숫자
+檢查圖片|Checking images|画像を確認中|이미지 확인 중
+人像|Face|顔|얼굴
+這台裝置暫時無法定位文字，請手動框選。|This device cannot locate text. Select the area manually.|文字の位置を特定できません。手動で範囲を選択してください。|텍스트 위치를 찾을 수 없어요. 직접 선택하세요.
+部分圖片無法讀取，請手動檢查。|Some images could not be read. Check them manually.|読み取れない画像があります。手動で確認してください。|일부 이미지를 읽을 수 없어요. 직접 확인하세요.
+沒有找到可標記的範圍，請自行核對。|No areas found. Check each image manually.|候補がありません。各画像を確認してください。|가릴 부분을 찾지 못했어요. 직접 확인하세요.
+白色|White|白|흰색
+無|None|なし|없음
+手機|Phone|スマホ|휴대폰
+平板|Tablet|タブレット|태블릿
+桌面|Desktop|デスクトップ|데스크톱
+背景色|Background color|背景色|배경색
+裝置外框|Device frame|端末の枠|기기 프레임
+留白|Padding|余白|여백
+間距|Spacing|間隔|간격
+陰影|Shadow|影|그림자
+文字銳化|Sharpen text|文字を鮮明に|글자 선명하게
+重設|Reset|リセット|초기화
+儲存可編輯草稿？|Save an editable draft?|編集できる下書きを保存しますか？|편집 가능한 초안을 저장할까요?
+草稿會在這台裝置保留未裁切、未遮蔽的原圖。|This draft keeps the original images on this device, including cropped and masked areas.|この端末に切り抜きやマスクを適用する前の元画像を保存します。|이 기기에 자르거나 가리기 전 원본 이미지도 보관해요.
+已儲存草稿|Draft saved|下書きを保存しました|초안을 저장했어요
+已存到本機相簿|Saved to local album|ローカルアルバムに保存しました|로컬 앨범에 저장했어요
+複製圖片請選擇單張 PNG。|Choose a single PNG to copy.|コピーするには単一の PNG を選択してください。|복사하려면 단일 PNG를 선택하세요.
+已複製圖片|Image copied|画像をコピーしました|이미지를 복사했어요
+此裝置無法直接分享這個檔案，請先下載。|Download the file first. This device cannot share it directly.|直接共有できません。ファイルをダウンロードしてください。|직접 공유할 수 없어요. 먼저 다운로드하세요.
+請允許存取剪貼簿，或改用下載。|Allow clipboard access or download the file.|クリップボードへのアクセスを許可するか、ダウンロードしてください。|클립보드 접근을 허용하거나 파일을 다운로드하세요.
+原始畫質|Original|元の画質|원본
+高清|HD|高画質|고화질
+壓縮|Compact|圧縮|압축
+畫質|Quality|画質|화질
+圖片寬度|Image width|画像の幅|이미지 너비
+分段高度|Slice height|分割の高さ|분할 높이
+{n} 段 · {s}|{n} part[s] · {s}|{n} 分割 · {s}|{n}개 · {s}
+下載 {1}|Download {1}|{1} をダウンロード|{1} 다운로드
+存至本機相簿|Save to album|アルバムに保存|앨범에 저장
+複製圖片|Copy image|画像をコピー|이미지 복사
+系統分享|Share|共有|공유
+準備分享|Prepare to share|共有の準備|공유 준비
+清空拼接？|Clear canvas?|キャンバスを消去しますか？|캔버스를 비울까요?
+會清除目前編輯與復原紀錄，已儲存的草稿和圖片會保留。|This clears current edits and undo history. Saved drafts and images stay in your library.|編集中の内容と履歴を消去します。保存済みの下書きと画像は残ります。|현재 편집 내용과 실행 취소 기록이 지워져요. 저장한 초안과 이미지는 남아요.
+刪除這張圖片？|Delete this image?|この画像を削除しますか？|이 이미지를 삭제할까요?
+刪除這份草稿？|Delete this draft?|この下書きを削除しますか？|이 초안을 삭제할까요?
+開啟這份草稿？|Open this draft?|この下書きを開きますか？|이 초안을 열까요?
+目前未儲存的修改會被取代。|This replaces your unsaved edits.|未保存の編集内容が置き換わります。|저장하지 않은 편집 내용이 바뀌어요.
+歷史草稿|Saved drafts|下書き|저장한 초안
+本機相簿|Local album|ローカルアルバム|로컬 앨범
+關閉預覽|Close preview|プレビューを閉じる|미리보기 닫기
+還沒有儲存的草稿。|No saved drafts.|保存した下書きはありません。|저장한 초안이 없어요.
+相簿裡還沒有圖片。|Your album is empty.|アルバムに画像はありません。|앨범이 비어 있어요.
+清空拼接|Clear canvas|キャンバスを消去|캔버스 비우기
+圖片尺寸無法比對。|These image sizes cannot be compared.|この画像サイズは比較できません。|이미지 크기를 비교할 수 없어요.
+一次最多拼接 80 張圖片。|Add up to 80 images at a time.|一度に 80 枚まで連結できます。|한 번에 최대 80장까지 연결할 수 있어요.
+圖片合計超過 192 MB，請分批拼接。|These images exceed 192 MB. Use smaller batches.|合計が 192 MB を超えました。分けて連結してください。|총 192MB를 초과했어요. 나누어 연결하세요.
+操作已停止|Stopped|停止しました|중지했어요
+比對接縫|Matching seams|境目を検索中|경계 비교 중
+比對接縫 {n} / {p}|Matching seams {n} / {p}|境目を検索中 {n} / {p}|경계 비교 중 {n} / {p}
+單張圖片超過 4,800 萬像素或邊長限制，請先縮小。|Reduce the image to 48 MP or less and at most 100,000 pixels per side.|画像を 4,800 万画素以下、各辺 10 万ピクセル以内に縮小してください。|4,800만 화소 이하, 한 변 10만 픽셀 이내로 줄이세요.
+影片解析度太高，請先縮小。|Lower the video resolution first.|動画の解像度を下げてください。|영상 해상도를 낮춰 주세요.
+錄影需要超過 80 張畫面，請分段匯入。|The recording needs over 80 frames. Import shorter clips.|80 フレームを超えます。録画を分けて読み込んでください。|80프레임을 초과해요. 녹화를 나눠 가져오세요.
+這段影片無法自動比對，請改用擷取畫面。|No automatic match. Try capturing individual frames.|自動比較できません。フレームを取り込んでください。|자동 비교가 어려워요. 개별 화면을 캡처하세요.
+擷取錄影 {n} / {p}|Sampling video {n} / {p}|録画を取込中 {n} / {p}|녹화 캡처 중 {n} / {p}
+滾動錄影請一次匯入一部影片。|Add one scrolling video at a time.|スクロール録画は 1 本ずつ読み込んでください。|스크롤 녹화를 한 번에 하나씩 가져오세요.
+檢查圖片 {n} / {p}|Checking images {n} / {p}|画像を確認中 {n} / {p}|이미지 확인 중 {n} / {p}
+裝置記憶體不足，請減小輸出尺寸。|Not enough memory. Reduce the output size.|メモリが不足しています。出力サイズを小さくしてください。|메모리가 부족해요. 출력 크기를 줄이세요.
+請先加入圖片。|Add images first.|先に画像を追加してください。|먼저 이미지를 추가하세요.
+無法使用這個格式。|This format is unavailable.|この形式は使用できません。|이 형식을 사용할 수 없어요.
+請填入有效的圖片寬度。|Enter a valid image width.|有効な画像の幅を入力してください。|올바른 이미지 너비를 입력하세요.
+分段高度請填入正整數。|Slice height must be a positive integer.|分割の高さに正の整数を入力してください。|분할 높이를 양의 정수로 입력하세요.
+輸出尺寸太大，請改用較小的寬度。|Output too large. Reduce the width.|出力サイズが大きすぎます。幅を小さくしてください。|출력이 너무 커요. 너비를 줄이세요.
+分段過多，請加大分段高度或縮小寬度。|Too many slices. Increase their height or reduce the image width.|分割数が多すぎます。高さを増やすか幅を減らしてください。|조각이 너무 많아요. 분할 높이를 늘리거나 너비를 줄이세요.
+此裝置無法儲存該格式或尺寸，請改用 PNG 或縮小圖片。|This device cannot save that size or format. Try PNG or a smaller image.|この形式・サイズで保存できません。PNG または小さな画像をお試しください。|이 형식이나 크기로 저장할 수 없어요. PNG로 바꾸거나 크기를 줄이세요.
+製作圖片|Rendering|書き出し中|이미지 생성 중
+製作圖片 {n} / {p}|Rendering {n} / {p}|書き出し中 {n} / {p}|이미지 생성 중 {n} / {p}
+輸出超過 256 MB，請改用壓縮或分批儲存。|Output exceeds 256 MB. Compress or save in batches.|256 MB を超えました。圧縮するか、分割して保存してください。|256MB를 초과해요. 압축하거나 나누어 저장하세요.
+這份紀錄無法開啟。|Unable to open this item.|この記録を開けません。|이 기록을 열 수 없어요.
+相簿只接受單張圖片。|Only single images can be saved to this album.|アルバムには単一の画像のみ保存できます。|앨범에 단일 이미지만 저장할 수 있어요.
+目前無法保留本機草稿或相簿，請改用下載。|Local storage unavailable. Download your image instead.|端末に保存できません。画像をダウンロードしてください。|로컬 저장소를 사용할 수 없어요. 이미지를 다운로드하세요.
+本機空間不足，請先下載成品或清理舊草稿。|Out of space. Download your work or remove older drafts.|容量が不足しています。ダウンロードするか古い下書きを整理してください。|공간이 부족해요. 결과를 다운로드하거나 이전 초안을 정리하세요.
+這份紀錄已經移除。|This item has been removed.|この記録は削除されています。|이미 삭제된 기록이에요.
+編輯字幕|Edit caption|字幕を編集|자막 편집
+新增字幕|Add caption|字幕を追加|자막 추가
+刪除這段字幕？|Delete this caption?|この字幕を削除しますか？|이 자막을 삭제할까요?
+字幕文字|Caption text|字幕テキスト|자막 내용
+套用字幕|Apply caption|字幕を適用|자막 적용
+字幕超出影片長度。|The caption extends beyond the video.|字幕が動画の範囲外です。|자막이 영상 길이를 초과해요.
+高優先|High priority|優先度 高|높은 우선순위
+時間軸與章節|Timeline and chapters|タイムラインとチャプター|타임라인과 챕터
+本機分章間隔|Chapter length on device|端末での分割間隔|기기에서 나눌 챕터 간격
+自動分章|Group automatically|自動で分割|자동으로 나누기
+每 30 秒|Every 30 seconds|30 秒ごと|30초마다
+每分鐘|Every minute|1 分ごと|1분마다
+每 3 分鐘|Every 3 minutes|3 分ごと|3분마다
+每 5 分鐘|Every 5 minutes|5 分ごと|5분마다
+每 10 分鐘|Every 10 minutes|10 分ごと|10분마다
+依字幕或影格的開始時間分組。每份來源各自計時，沒有時間的段落不推算秒數。|Group by caption or frame start time within each source. Missing times are never estimated.|字幕やフレームの開始時刻で資料ごとに区切ります。時刻のない段落の秒数は推定しません。|자료별로 자막이나 장면의 시작 시각에 따라 구분해요. 시간이 없는 문단의 초 수는 추정하지 않아요.
+找不到有效時間。請加入字幕、選格筆記或帶時間的逐字稿。|No timestamps found. Add captions, frame notes or a transcript with timestamps.|時刻が見つかりません。字幕、フレームのメモ、時刻付きの書き起こしを追加してください。|유효한 시각이 없어요. 자막, 장면 메모 또는 시간이 표시된 녹취록을 추가하세요.
+逐段時間軸|Timeline by passage|区間別タイムライン|구간별 타임라인
+匯出完整時間軸|Export full timeline|タイムライン全体を書き出す|전체 타임라인 내보내기
+篩選來源|Filter sources|資料を絞り込む|자료 필터링
+搜尋原文片段|Search passages|原文を検索|원문 검색
+第 {n} 章|Chapter {n}|第 {n} 章|제{n}장
+整理時間軸|Make a timeline|タイムラインを作る|타임라인 만들기
+建立本機時間軸|Build timeline on device|端末でタイムラインを作成|기기에서 타임라인 만들기
+整理會議紀錄|Prepare minutes|議事録をまとめる|회의록 정리
+整理課堂筆記|Prepare class notes|授業ノートをまとめる|수업 노트 정리
+整理簡報大綱|Build slide outline|スライドの構成を作る|슬라이드 개요 만들기
+擷取來源重點|Extract key passages|資料から要点を抜き出す|자료에서 요점 추출
+檢視程式結構|View code structure|コードの構造を確認|코드 구조 보기
+翻譯已選文字|Translate selected text|選択した文章を翻訳|선택한 텍스트 번역
+無法整理這些來源。|Unable to process these sources.|この資料を処理できません。|이 자료를 처리할 수 없어요.
+原稿|Original|原稿|원본
+新稿|Revision|改訂稿|수정본
+比較這兩份|Compare these two|2つを比較|두 문서 비교
+只用兩份文字附件|Only the two text attachments|添付した2件のテキストだけ|텍스트 첨부 파일 두 개만 사용
+本機逐行比較|Compare lines on device|端末上で行ごとに比較|기기에서 줄별로 비교
+逐行比較|Line comparison|行ごとの比較|줄별 비교
+對調原稿與新稿|Swap versions|原稿と改訂稿を入れ替え|원본과 수정본 바꾸기
+本機比較時略過行首尾空白|Ignore outer spaces on each line locally|端末上の比較で行頭・行末の空白を無視|기기에서 비교할 때 각 줄 앞뒤 공백 무시
+已略過行首和行尾的空白。|Leading and trailing spaces on each line were ignored.|行頭と行末の空白を無視しました。|각 줄 앞뒤 공백을 무시했어요.
+請勾選兩份來源。也能貼上原稿，按「加入來源」後再貼新稿。|Select two sources. You can also paste the original, choose “Add as source”, then paste the revision.|資料を2つ選んでください。原稿を貼り付けて「資料に追加」を押し、改訂稿を貼り付けることもできます。|자료 두 개를 선택하세요. 원본을 붙여 넣어 ‘자료에 추가’를 누르고 수정본을 붙여 넣어도 돼요.
+第 {n} 行|Line {n}|{n} 行目|{n}번째 줄
+第 {n}–{o} 行|Lines {n}–{o}|{n}〜{o} 行目|{n}~{o}번째 줄
+查看原文|View source|原文を見る|원문 보기
+回到原文|Go to source|原文に戻る|원문으로 이동
+返回整理結果|Back to results|結果に戻る|결과로 돌아가기
+空白行|Blank line|空行|빈 줄
+匯出全部差異|Export all changes|すべての差分を書き出す|전체 변경 내용 내보내기
+搜尋差異|Search changes|差分を検索|변경 내용 검색
+沒有符合的差異。|No matching changes.|一致する差分はありません。|일치하는 변경 내용이 없어요.
+下方文字是摘要，完整差異可另存為文字檔。|The text below is a summary. Export all changes for the full text.|下は要約です。差分全体をテキストで保存できます。|아래는 요약본이에요. 전체 변경 내용은 텍스트 파일로 저장할 수 있어요.
+兩份內容相同。|These documents match.|2つの資料は同じ内容です。|두 문서의 내용이 같아요.
+貼上文字 {n}|Pasted text {n}|貼り付けた文章 {n}|붙여 넣은 텍스트 {n}
+影像工具|Image tools|画像ツール|이미지 도구
+開啟影像工具|Open image tools|画像ツールを開く|이미지 도구 열기
+選擇影像來源|Choose a source|画像の選択|이미지 소스 선택
+裁切、遮蔽、文字辨識、轉 PDF|Crop, redact, read text or save as PDF|切り抜き、塗りつぶし、文字認識、PDF 保存|자르기, 가리기, 문자 인식, PDF 저장
+匯入照片或截圖|Photos and screenshots|写真やスクリーンショット|사진 및 스크린샷
+拍攝照片或文件|Photos and documents|写真や書類を撮影|사진 및 문서 촬영
+擷取畫面、編輯字幕|Frames and captions|画面の保存、字幕の編集|장면 캡처 및 자막 편집
 螢幕|Screen|画面|화면
-授權擷取一張畫面|Share one still|許可して一枚撮影|권한을 주고 한 장 캡처
-也可以拖入檔案，或在這裡貼上圖片。|You can also drop files or paste an image here.|ファイルをドロップするか、画像を貼り付けることもできます。|여기에 파일을 끌어 놓거나 이미지를 붙여 넣을 수도 있어요.
-無法分享螢幕時，可以上傳或貼上截圖。|If sharing is unavailable, upload or paste a screenshot.|共有できない場合はスクリーンショットを追加してください。|화면을 공유할 수 없다면 스크린샷을 추가하세요.
-先在裝置處理|Start on this device|まずは端末内で|기기에서 먼저 처리
-離線也可校對，AI 看圖前會先確認。|Edit offline. Review before sending to AI.|オフラインで校正でき、AI への送信前に確認します。|오프라인으로 교정하고 AI에 보내기 전에 확인하세요.
-只保留需要的部分|Keep what you need|必要な部分だけ残す|필요한 부분만 남겨요
-遮蔽會產生新圖，原檔保持不變。|Redaction creates a copy and leaves the original intact.|塗りつぶした画像を新しく作り、元のファイルは残します。|가린 부분은 복사본에만 적용되며 원본은 유지돼요.
+擷取螢幕畫面|Capture a still|画面を撮影|화면 캡처
+匯入螢幕截圖|Import a screenshot|スクリーンショットを追加|스크린샷 가져오기
+支援拖放或貼上圖片|Drop or paste images|画像のドロップ・貼り付けも可能|이미지를 놓거나 붙여넣으세요
+長圖拼接|Long Stitch|画像の連結|긴 이미지 연결
+滾動錄影轉長圖|Stitch a scrolling video|スクロール録画を連結|스크롤 녹화 연결
+準備拼接|Preparing images|画像を準備中|이미지 준비 중
+無法打開長圖拼接，請重新整理。|Could not open Long Stitch. Reload and try again.|画像の連結を開けません。再読み込みしてください。|긴 이미지 연결을 열 수 없어요. 새로 고침해 주세요.
+清空畫面|Clear images|画像をすべて消去|이미지 지우기
+清空畫面？|Clear images?|画像をすべて消去しますか？|이미지를 지울까요?
 重新整理或離開 15 分鐘後清除暫存，請先儲存。|Save your work. Reloading or leaving for 15 minutes clears this draft.|再読み込み時、または退出から15分後に下書きが消えるので先に保存してください。|새로 고치거나 15분간 자리를 비우면 임시 내용이 지워져요. 먼저 저장하세요.
 離開視窗後，這裡的暫存內容會清除。|Closing this window clears the draft.|この画面を閉じると下書きが消えます。|창을 닫으면 임시 내용이 지워져요.
 影像編輯區|Image editor|画像編集|이미지 편집기
@@ -139,9 +334,9 @@ AI 看圖|Ask AI about images|AI 画像認識|AI 이미지 분석
 勾選第 {n} 張|Select image {n}|{n} 枚目を選択|{n}번째 이미지 선택
 檢視第 {n} 張 · {0}|View image {n} · {0}|{n} 枚目を表示 · {0}|{n}번째 이미지 보기 · {0}
 裝置讀字 · {n} 張|Read {n} image[s] on device|{n} 枚を端末で読み取る|기기에서 {n}장 읽기
-裝置讀字 {n} / {m}|Reading {n} of {m}|文字認識中 {n} / {m}|기기에서 읽는 중 {n} / {m}
-處理圖片 {n} / {m}|Preparing image {n} of {m}|画像の準備中 {n} / {m}|이미지 처리 중 {n} / {m}
-擷取畫面 {n} / {m}|Capturing frame {n} of {m}|画面を取得中 {n} / {m}|장면 캡처 중 {n} / {m}
+裝置讀字 {n} / {p}|Reading {n} of {p}|文字認識中 {n} / {p}|기기에서 읽는 중 {n} / {p}
+處理圖片 {n} / {p}|Preparing image {n} of {p}|画像の準備中 {n} / {p}|이미지 처리 중 {n} / {p}
+擷取畫面 {n} / {p}|Capturing frame {n} of {p}|画面を取得中 {n} / {p}|장면 캡처 중 {n} / {p}
 送出 {n} 張圖片？|Send {n} image[s]?|画像を {n} 枚送信しますか？|이미지 {n}장을 보낼까요?
 查看字幕 · {n} 段|Captions · {n}|字幕を見る · {n} 件|자막 보기 · {n}개
 一次請選一部影片。|Choose one video at a time.|動画を1本選択してください。|동영상을 하나씩 선택하세요.
@@ -191,7 +386,7 @@ AI 看圖|Ask AI about images|AI 画像認識|AI 이미지 분석
 一次可帶入一到六張圖片。|Choose one to six images.|1〜6 枚の画像を選択してください。|한 번에 1~6장의 사진을 선택하세요.
 加入 {n} 張已勾選的圖片。原本的草稿會保留，要按下送出才會交給芝芝。|Add {n} selected image[s] and keep the existing draft. Tap Send to share with Chizhi.|選択した {n} 枚を今の下書きに追加します。送信ボタンで芝芝に送ります。|현재 초안을 유지하고 선택한 이미지 {n}장을 추가합니다. 보내기를 눌러야 전달됩니다.
 加入 {n} 張已勾選的圖片與對應時間。原本的草稿會保留，要按下送出才會交給芝芝。|Add {n} selected image[s] and timestamps to the existing draft. Tap Send to share with Chizhi.|今の下書きに選択した画像 {n} 枚と時刻を追加します。送信ボタンで芝芝に送ります。|현재 초안에 선택한 이미지 {n}장과 시간을 추가합니다. 보내기를 눌러야 전달됩니다.
-這份影像筆記已開啟或逾時，請回影像工作室重新選取。|This image note was already opened or expired. Select it again in Image studio.|この画像メモは開封済みか期限切れです。画像スタジオで選び直してください。|이 이미지 노트는 이미 열었거나 만료되었어요. 이미지 스튜디오에서 다시 선택하세요.
+這份影像筆記已開啟或逾時，請回影像工具重新選取。|This image note was already opened or expired. Select it again in Image tools.|この画像メモは開封済みか期限切れです。画像ツールで選び直してください。|이 이미지 노트는 이미 열었거나 만료되었어요. 이미지 도구에서 다시 선택하세요.
 臨時對話不儲存圖片，請先切回一般對話。|Temporary chats cannot save images. Switch to a regular chat.|一時チャットでは画像を保存できません。通常のチャットに戻ってください。|임시 대화에서는 이미지를 저장할 수 없어요. 일반 대화로 전환하세요.
 請等目前的回答結束再加入圖片。|Wait for the current reply before adding images.|返答が終わってから画像を追加してください。|답변이 끝난 후 이미지를 추가하세요.
 內容需在 50 萬字以內，請分批加入。|Add up to 500,000 characters at a time.|50 万文字以内に分けてください。|한 번에 50만 자 이내로 추가하세요.

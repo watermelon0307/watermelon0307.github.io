@@ -68,7 +68,8 @@ async function ask(files,mode,question,active,signal){
   return withSource({use:'write',provider:p,signal,active},async({canSend,check,signal:stop})=>{
     const [{wrapData},{complete,confirmBudget}]=await Promise.all([import('../../ai/context.mjs'),import('../../ai/agent.mjs')]);
     check();
-    const layout=mode==='簡報大綱'?'第一行用 # 寫總標題，每一頁用 ## 開頭標示標題，其後每個重點各寫一行。':'';
+    const layout=mode==='簡報大綱'?'第一行用 # 寫總標題，每一頁用 ## 開頭標示標題，其後每個重點各寫一行。':
+      mode==='版本比較'?'[1] 是原稿，[2] 是新稿。請依此方向列出新增、移除與修改。':'';
     const prompt=mode+'。'+layout+question+'\n僅根據以下資料，使用 [1]、[2] 等編號標明出處。不能確定的說明缺少哪些證據。\n'+
       files.map((f,i)=>wrapData('['+(i+1)+']',f.text)).join('\n');
     if(prompt.length>(p.context||(p.type==='warmth'?9000:60000)))throw Error('附件超出模型可讀範圍，請減少附件或分段送出。');
@@ -77,13 +78,13 @@ async function ask(files,mode,question,active,signal){
     return complete({provider:p,prompt,area:'know',signal:stop,canSend,budgetCheck:confirmBudget});
   });
 }
-export async function generate(files,{mode,question},ai,active,signal){
+export async function generate(files,{mode,question,trim=false,interval=0},ai,active,signal){
   if(!files.length||!active())return;
   const localQuestion=!ai&&mode==='根據來源回答';
-  if(!ai&&mode==='版本比較'&&files.length!==2)throw Error('版本比較請勾選兩份來源。');
-  const size=files.reduce((n,f)=>n+f.text.length+1,-1);
-  if(size>500000)throw Error('文字超過 50 萬字，請先分段。');
+  if(mode==='版本比較'&&files.length!==2)throw Error('版本比較請勾選兩份來源。');
+  if(files.reduce((n,f)=>n+f.text.length+1,-1)>500000)throw Error('文字超過 50 萬字，請先分段。');
   let output;
+  const references=[];
   if(ai){
     output=await ask(files,mode,question,active,signal);
     if(output===undefined)return;
@@ -91,21 +92,20 @@ export async function generate(files,{mode,question},ai,active,signal){
     if(!isOn('brain'))throw Error('請先開啟知識問答。');
     const {fileAnswer}=await import('../brain/library.mjs');
     if(!active())return;
-    output=await fileAnswer(files,question,signal);
-  }else{
-    const {localReport}=await import('../chat/files.mjs');
-    if(!active())return;
-    output=localReport(files,mode);
+    output=await fileAnswer(files,question,signal,references);
   }
   if(!active())return;
-  if(typeof output!=='string'||!output.trim())throw Error('沒有收到整理結果，請確認來源再試。');
-  const [{extractTasks},{keywords}]=await Promise.all([import('../../text/tasks.mjs'),import('../../text/keywords.mjs')]);
+  const {runReport}=await import('./run-report.mjs');
   if(!active())return;
-  const excerpt=files.map(f=>f.text).join('\n').slice(0,50000);
+  const input=files.map(({name,text,stats})=>({name,text,stats}));
+  const extra=await runReport(input,{mode,now:nowISO(),trim,interval,extrasOnly:ai||localQuestion},signal);
+  if(!active())return;
+  if(!ai&&!localQuestion)output=extra.text;
+  if(typeof output!=='string'||!output.trim())throw Error('沒有收到整理結果，請確認來源再試。');
   return {
-    tasks:extractTasks(excerpt,{now:nowISO()}).slice(0,30),selected:[],
-    tags:keywords(excerpt,{top:5}).map(k=>k.word),
-    result:localQuestion?output:output+'\n\n'+files.map((f,i)=>'['+(i+1)+'] '+f.name).join('\n'),
+    tasks:extra.tasks,selected:[],tags:extra.tags,comparison:extra.comparison,
+    references:localQuestion?references:extra.references,
+    result:ai?output+'\n\n'+files.map((f,i)=>'['+(i+1)+'] '+f.name).join('\n'):output,
     generated:true,stale:false
   };
 }

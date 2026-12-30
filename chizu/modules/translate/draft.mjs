@@ -1,13 +1,8 @@
-// 原文只在兩個頁面之間交接一次。切換未完成時清空，不放進網址、持久設定或歷史訊息。
-let sent=null;
-export function openText(pane,text,title){
-  const item={text,title,at:Date.now()};
-  sent=item;
-  setTimeout(()=>{if(sent===item)sent=null;},30000);
-  pane.go('#/translate?draft=1');
+// 兩個工作分頁同時送件時各自收取，不會讀到另一份原稿。
+import {handoff} from '../../core/handoff.mjs';
+const {stage,take}=handoff('translate',['voice','media'],30000);
+export function openText(pane,source,text,title){
+  const token=stage(source,{text,title});
+  if(token)pane.go('#/translate?draft='+token);
 }
-export function receive(){
-  const item=sent;
-  sent=null;
-  return item&&Date.now()-item.at<30000?item:null;
-}
+export const receive=token=>take(token);

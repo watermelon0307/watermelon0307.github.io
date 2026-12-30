@@ -29,7 +29,7 @@ export function ChatPanel({ onClose, full, dock, mini, start, head }) {
     { label: '語音對話', icon: 'headphones', run: async () => (await import('./voice.mjs')).openVoice(s) },
     { label: '芝芝的起司罐', icon: 'brain', run: () => go('#/settings/jar') },
     inMenu('voice')&&{label:'語音工作室',icon:'mic',run:()=>go('#/voice')},
-    inMenu('scan')&&{label:'影像工作室',icon:'scan',run:()=>go('#/scan')},
+    inMenu('scan')&&{label:'影像工具',icon:'scan',run:()=>go('#/scan')},
     inMenu('research')&&{label:'深度研究',icon:'flask',run:()=>go('#/research')},
     { label: '模型中心', icon: 'cpu', run: () => go('#/ai/models') },
     { label: '之前的對話', icon: 'clock-counter-clockwise', run: () => history() }, { label: '跟誰說', icon: 'users-three', sub: whoItems(s) }, '-', ...waysHere().filter((w) => w.v !== way).map((w) => ({ label: w.label, icon: w.icon, hint: w.hint, run: () => callAI(w.v) })), '-', { label: `點芝芝時開${WAYS.find((w) => w.v === way).label}`, icon: 'check', checked: aiWay() === way, run: () => setWay(way) }, dock && wide.peek() && { label: '換成小工具', icon: 'squares-four', run: () => showKit(true) }].filter(Boolean), { title: '芝芝助手', width: 264 });
@@ -37,7 +37,7 @@ export function ChatPanel({ onClose, full, dock, mini, start, head }) {
     ${s.temporary && html`<div class="ch-temp"><span>臨時對話不存紀錄、不讀寫記憶、不執行工具。模型服務仍有自己的資料政策。</span><${Btn} size="s" onClick=${endTemporary}>結束</${Btn}></div>`}
     <${Thread} key=${s} s=${s} latest=${latest}>${!msgs.length && (s.temporary ? html`<div class="ch-hello"><${Face} mood="idle" size=${64} /><h3>臨時對話</h3></div>` : html`<${Hello} who=${who} s=${s} via=${via} acts=${acts} slim=${mini} comp=${comp} full=${full} />`)}</${Thread}>
     ${!s.temporary && msgs.length > 0 && !busy && html`<${Acts} acts=${acts} s=${s} row />`}
-    <${Composer} key=${s} s=${s} busy=${busy} api=${comp} at=${at} hint=${mini || dock ? '問芝芝，或直接輸入指令……' : '跟芝芝說'} onSend=${() => latest.current?.()} /></section>`;
+    <${Composer} key=${s} s=${s} floating=${!full} busy=${busy} api=${comp} at=${at} hint=${mini || dock ? '問芝芝，或直接輸入指令……' : '跟芝芝說'} onSend=${() => latest.current?.()} /></section>`;
 }
 // 只在該工具變成可用時更新按鈕。文字指令仍要等所有工具載好才分流。
 const daily = computed(() => isOn('today') && (isOn('calendar') || isOn('tasks')));

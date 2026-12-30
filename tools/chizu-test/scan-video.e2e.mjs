@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
 import {withBrowser,overflow} from './browser.mjs';
 
 // 自製 160×96 的無聲測試片，每兩秒換色，依序紅、綠、藍。兩種封裝都不需測試機安裝轉檔工具。
@@ -111,6 +112,43 @@ await withBrowser(async({open})=>{
     });
     assert.ok(sample[i]>215&&sample.filter((_,j)=>i!==j).every(n=>n<40),JSON.stringify({i,sample}));
   }
+  // 字幕可以編輯時間、文字與新增、刪除。已經擷取的三張畫面維持當時的內容。
+  await film.locator('.im-cues summary').click();
+  await term.fill('第二段綠色');
+  const edit=p.locator('.im-caption-edit'),text=edit.getByRole('textbox',{name:'字幕文字'});
+  const setTime=(name,n)=>edit.locator('input[aria-label="'+name+'"]').fill(n);
+  async function apply(){
+    await btn('套用字幕',edit).click();await edit.waitFor({state:'detached'});
+  }
+  async function exportText(type){
+    const pending=p.waitForEvent('download');
+    await btn(type,film).click();
+    const result=await pending;
+    assert.equal(result.suggestedFilename(),'captions.'+type.toLowerCase());
+    return readFile(await result.path(),'utf8');
+  }
+  await btn('編輯字幕',film).click();
+  await text.fill('第二段修訂');
+  await setTime('結束秒數','99');
+  assert.equal(await btn('套用字幕',edit).isDisabled(),true);
+  await setTime('結束秒數','1.5');
+  assert.equal(await btn('套用字幕',edit).isDisabled(),true);
+  await setTime('結束秒數','3.9');await setTime('開始秒數','2.125');await apply();
+  const srt=await exportText('SRT');
+  assert.match(srt,/00:00:02,125 --> 00:00:03,900\r?\n第二段修訂/);
+  assert.ok(!srt.includes('第二段綠色'));
+  await btn('新增字幕',film).click();
+  await text.fill('補充一句');
+  await setTime('開始秒數','01.1');await setTime('結束秒數','1.8');await apply();
+  const vtt=await exportText('VTT');
+  assert.match(vtt,/^WEBVTT/);
+  assert.match(vtt,/00:00:01\.100 --> 00:00:01\.800\r?\n補充一句/);
+  assert.ok(vtt.indexOf('補充一句')<vtt.indexOf('第二段修訂'));
+  await term.fill('補充一句');
+  await btn('編輯字幕',film).click();
+  await btn('刪除',edit).click();await btn('刪除',p.locator('.cz-ask')).click();
+  await edit.waitFor({state:'detached'});
+  assert.equal(await exportText('SRT'),srt);
   await btn('關閉影片',film).click();
   await btn('關閉影片',p.locator('.cz-ask')).click();
   await film.waitFor({state:'hidden'});

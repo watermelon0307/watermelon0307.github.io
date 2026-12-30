@@ -9,7 +9,7 @@ export function assertImage(file){
   if(!file.size||file.size>MAX_INPUT)throw Error('一張照片最多 32 MB，請縮小後重試。');
 }
 
-async function decode(file,paint){
+export async function decode(file,paint){
   let bmp,url;
   try{
     if(globalThis.createImageBitmap){

@@ -5,26 +5,26 @@ import {selected,LIMIT,labelOf} from './model.mjs';
 
 export function Intake({busy,full,open,empty,share}){
   const options=[
-    ['image','images','圖片','支援多張照片與截圖'],
-    ['camera','camera','拍照','拍攝文件或手寫筆記'],
-    ['video','film-strip','影片','挑選影格、搭配字幕'],
-    ['screen','monitor','螢幕','授權擷取一張畫面']
+    ['image','images','圖片','匯入照片或截圖'],
+    ['camera','camera','拍照','拍攝照片或文件'],
+    ['video','film-strip','影片','擷取畫面、編輯字幕'],
+    ['screen','monitor','螢幕','擷取螢幕畫面']
   ];
-  const items=share?options:options.slice(0,3);
+  if(!share)options[3][3]='匯入螢幕截圖';
   return html`<div class=${empty?'im-landing im-card':'im-source'}>
     ${empty&&html`<div class="im-welcome">
-      <div class="im-emblem" aria-hidden="true"><i></i><i></i><${Face} size=${80} mood="idle"/></div>
-      <h2>想從哪裡開始？</h2>
-      <p>裁切、遮蔽、讀字，或存成 PDF。</p>
+      <div class="im-emblem" aria-hidden="true"><i></i><i></i><${Face} size=${62} mood="idle"/></div>
+      <h2>選擇影像來源</h2>
+      <p>裁切、遮蔽、文字辨識、轉 PDF</p>
     </div>`}
-    <div class=${'im-choices'+(share?'':' three')} aria-label="加入畫面">
-      ${items.map(([key,icon,title,sub])=>html`<button key=${key} type="button" disabled=${busy||full} onClick=${()=>open(key)}>
+    <div class="im-choices" aria-label="加入畫面">
+      ${options.map(([key,icon,title,sub])=>html`<button key=${key} type="button" disabled=${busy||full} onClick=${()=>open(key)}>
         <i aria-hidden="true"><${Icon} n=${icon} size=${empty?26:20}/></i>
         <b>${title}</b>
         ${empty&&html`<small>${sub}</small>`}
       </button>`)}
     </div>
-    ${empty&&html`<small class="im-help">${share?'也可以拖入檔案，或在這裡貼上圖片。':'無法分享螢幕時，可以上傳或貼上截圖。'}</small>`}
+    ${empty&&html`<small class="im-help">支援拖放或貼上圖片</small>`}
   </div>`;
 }
 
