@@ -127,26 +127,27 @@
     const app = document.getElementById("app"), root = document.documentElement;
     const atGate = () => app?.dataset.state === "gate";
     const visible = () => root.classList.contains("cb-on");
+    if (!app) return;
+    // The title installs its preparation promise at DOMContentLoaded.
+    if (document.readyState === "loading")
+      await new Promise(done => document.addEventListener("DOMContentLoaded", done, {once:true}));
     const preparing = window.__ywCrystalFront;
-    let ready = false;
-    if (atGate() && preparing) {
-      let limit;
-      ready = await Promise.race([preparing, new Promise(done => {
-        limit = setTimeout(done, 1600, false);
-      })]).catch(() => false);
-      clearTimeout(limit);
-    }
-    if (!app || (!ready && !visible())) return;
-    // A quiet tap can arrive before either worker has reported failure.
+    if (!visible() && !(atGate() && preparing)) return;
+    // Slow title compilation is not a failure. Let the title's own worker
+    // deadline decide. Skip and navigation must still release the lake
+    // even if the original preparation was cancelled and never settles.
     await new Promise(done => {
+      let title = !!preparing, ended = false;
       const observer = new MutationObserver(check);
       function check() {
-        if (atGate() || visible()) return;
+        if (ended || (atGate() && title) || visible()) return;
+        ended = true;
         observer.disconnect();
-        requestAnimationFrame(() => requestAnimationFrame(() => done()));
+        requestAnimationFrame(() => requestAnimationFrame(done));
       }
       observer.observe(root, {attributes:true, attributeFilter:["class"]});
       observer.observe(app, {attributes:true, attributeFilter:["data-state"]});
+      if (preparing) preparing.catch(() => false).then(ok => { title = !!ok; check(); });
       check();
     });
   }

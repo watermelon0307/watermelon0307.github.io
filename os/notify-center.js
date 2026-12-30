@@ -1292,8 +1292,7 @@
     // 開機時看一次有沒有 App 關著時 TA 加的待辦（本機資料庫，不連網）
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 2500));
     idle(() => { if (current()) checkTodos(); }, { timeout: 6000 });
-    // 返回（iOS 左緣滑回、Android 返回鍵）只收起面板：外殼的 popstate 先問這裡（開著 App 時補回被退掉的那格），主畫面時這裡收
-    window.addEventListener("popstate", () => { if (openNow) close(true); });
+    // 由外殼統一辨認返回手勢，避免較早的回桌面操作收起剛開啟的面板。
     // 借舊介面的畫面（來電…）、開機遮罩、身分切換：立刻收起
     new MutationObserver(() => { if (ui && !ui.root.hidden && (html.classList.contains("wos-legacy") || html.classList.contains("wos-boot") || html.classList.contains("wos-locked"))) close(true); })
       .observe(html, { attributes: true, attributeFilter: ["class"] });

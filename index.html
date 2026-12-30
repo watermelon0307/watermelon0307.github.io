@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#070d1f" />
-    <meta name="yw-build" content="2026-12-30-v11010-recore" />
+    <meta name="yw-build" content="2026-12-30-v11011-recore" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>餘溫 · WARMTH OS 預覽</title>
     <style>html.wos-dream{background:var(--wos-boot-bg,#010208)}</style>
@@ -747,7 +747,7 @@
       // module on the desktop path, before the other shell scripts.
       var entry = document.createElement("link");
       entry.rel = "modulepreload";
-      entry.href = "./index.app.js?v=cf7ef8144f8ff1d48631";
+      entry.href = "./index.app.js?v=2ff0282ac59801533689";
       entry.fetchPriority = "high";
       document.head.appendChild(entry);
       if (!/^https?:$/.test(location.protocol) || !window.fetch || !window.AbortController) return;
@@ -1087,10 +1087,23 @@
           expired=true;
           for (const finish of pending) finish({type:"timeout"});
         },45000);
-        return Promise.all(sheets.map(load)).finally(()=>{
+        // A stalled feature dialog stylesheet cannot hold the main desktop
+        // hostage. Keep its position in the cascade and its original retries.
+        const desktop=["","#","#/"].includes(location.hash);
+        const extras=new Set(["./yw-sing.css","./yw-audio.css","./yw-discover.css","./yw-music-companion.css"]);
+        const critical=[];
+        const all=sheets.map(node=>{
+          const file=node.dataset.wosSheet.split("?")[0];
+          const task=load(node);
+          if (!desktop || !extras.has(file)) critical.push(task);
+          return task;
+        });
+        const clear=()=>{
           clearTimeout(slow);
           clearTimeout(deadline);
-        });
+        };
+        Promise.all(all).then(clear,clear);
+        return Promise.all(critical);
       }).then(results=>{
         if (results.includes(false)) return false;
         d.classList.remove("wos-styles");
@@ -1463,7 +1476,7 @@
       <meta name="yw-cohab-styles" content="lazy" />
       <link rel="stylesheet" href="./yw-native.css" />
     <!-- 主程式與壓縮角色庫分別快取。模組會等文件讀完、#boot 與 #root 就位後，依原順序執行。 -->
-    <script type="module" src="./index.app.js?v=cf7ef8144f8ff1d48631"></script>
+    <script type="module" src="./index.app.js?v=2ff0282ac59801533689"></script>
       <script src="./yowen-auth-config.js" defer></script>
       <script src="./yw-visit.js" defer></script><!-- 訪問人數（匿名，營運後台看） -->
       <script src="./yowen-supabase.js?v=3bbb2e619f84f9d15cb7" defer></script>

@@ -17,5 +17,6 @@ export const entryFiles = Object.freeze([
   'yw-angel-room.js',
   'yw-angel-social.mjs',
   'os/douyin-player.mjs',
-  'os/models/anthropic.mjs'
+  'os/models/anthropic.mjs',
+  'os/classic/renderer.mjs'
 ]);

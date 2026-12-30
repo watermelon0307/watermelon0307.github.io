@@ -43,7 +43,7 @@ const {page,browser,srv,base}=await localBrowser({width:390,height:844},
       // Add test exports to the original page module. The production entry
       // exposes no React or GL globals for the test to attach to.
       res.writeHead(200,{'content-type':type});
-      res.end(main+'\nexport {M,OIA,wjA,deferredScene,zI};\n');
+      res.end(main+'\nexport {M,ywGetRenderer,wjA,deferredScene,zI};\n');
       return true;
     }
   });
@@ -69,7 +69,8 @@ try {
   });
   if(!capable)assert.equal(process.env.CHECK_WEBKIT,'1','Chromium should exercise real GL');
   await page.evaluate(async ()=>{
-    const {M,OIA,wjA,deferredScene,zI}=await import('/index.app.js');
+    const {M,ywGetRenderer,wjA,deferredScene,zI}=await import('/index.app.js');
+    const OIA=await ywGetRenderer();
     // The city route is now lazy. Use its production factory without pulling
     // the full city UI and profile data into the isolated WebGL fixture.
     const City=deferredScene('city'), Room=deferredScene('home');

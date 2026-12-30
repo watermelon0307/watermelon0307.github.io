@@ -1441,6 +1441,16 @@ try {
     await checkChat(old);
     pass('更新時模型連線元件下載失敗，仍可離線開啟舊版本與原聊天');
   }
+  if(classicFiles.includes('os/classic/renderer.mjs') &&
+      !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/renderer.mjs"')){
+    await page.goto(base+'/check.html');
+    drop='os/classic/renderer.mjs';
+    assert.equal(await update(),'redundant','missing account or call renderer must preserve the current version');
+    assert.equal((await shell(build)).files,0);
+    assert.deepEqual((await shell(old)).missing,[]);
+    await checkChat(old);
+    pass('舊版畫面渲染器下載中斷時仍能離線讀取原對話');
+  }
   if(classicFiles.includes('os/classic/chat.mjs') &&
       !(await readFile(resolve(previous,'sw.js'),'utf8')).includes('"os/classic/chat.mjs"')){
     await page.goto(base+'/check.html');

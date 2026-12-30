@@ -21,6 +21,7 @@
   var W = self, D = inWorker ? { fonts: self.fonts, createElement: function () { return new OffscreenCanvas(1, 1); } } : document;
   var script = !inWorker && D.currentScript && D.currentScript.src;
   var worker = null, drawing = false, dprOverride = 0, threadUnavailable = false;
+  var prepareTimer = 0, pendingTime = 0;
   if (W.__ywCrystal) return;
   W.__ywCrystal = 1;
   var Q;
@@ -580,6 +581,8 @@
   }
   function releaseWorker() {
     if (!worker) return;
+    clearTimeout(prepareTimer);
+    pendingTime = 0;
     worker.terminate();
     worker = null; drawing = false; ready = null; prepared = false;
     var next = cv.cloneNode(false);
@@ -603,12 +606,16 @@
     renderer.onmessage = function (e) {
       if (worker !== renderer) return;
       if (e.data.failed) { fail(); return; }
-      if (e.data.ready) { prepared = true; done(true); }
+      if (e.data.ready) { clearTimeout(prepareTimer); prepared = true; done(true); }
       if (e.data.drawn) drawing = false;
     };
     var canvas = cv.transferControlToOffscreen();
     Promise.resolve(W.WarmthSceneFonts.ready).then(function () {
-      if (worker === renderer) renderer.postMessage({canvas:canvas, fonts:W.WarmthSceneFonts(true)}, [canvas]);
+      if (worker !== renderer) return;
+      // A suspended or failed graphics worker may never send error/ready.
+      // Bound the handoff itself, not the time taken to download fonts.
+      prepareTimer = setTimeout(fail, 3800);
+      renderer.postMessage({canvas:canvas, fonts:W.WarmthSceneFonts(true)}, [canvas]);
     }).catch(fail);
   }
   function prepare() {
@@ -680,7 +687,7 @@
     if (worker) {
       if (!drawing) {
         sampleDraw();
-        drawing = true;
+        drawing = true; pendingTime = S.T;
         worker.postMessage({time:T, short:P === SHORT, w:innerWidth, h:innerHeight, dpr:Math.min(W.devicePixelRatio || 1, pixelLimit)});
       }
       drawHud(P, T);
@@ -883,6 +890,12 @@
   }
   function frame(now) {
     if (!S || !S.started) return;
+    // Count visible animation time, not time suspended in a background tab.
+    if (drawing && S.T - pendingTime > 2.5) {
+      threadUnavailable = true;
+      stop(true);
+      return;
+    }
     var dt = Math.min(0.12, Math.max(0, (now - S.last) / 1000)); S.last = now;   // 慢的裝置照實際時間走（跳格也不拖長）；分頁切走再回來不會一下跳完
     S.T += dt * S.speed;
     var T = FREEZE !== null ? FREEZE : S.T, P = S.P;

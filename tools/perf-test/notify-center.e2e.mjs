@@ -222,9 +222,26 @@ const shot=async(page,name)=>{ if (SHOTS) await page.screenshot({path:join(SHOTS
     assert.equal((await stored(page)).list.find(e=>e.key==='msg:nc_cv_yan').mid,'nc_m2','正在看的聊天不記新的');
 
     // 5. 回主畫面打開：沈硯那段已經在聊天裡讀過，自己拿掉；點日光那則打開日光的聊天
-    await page.evaluate(()=>WarmthOS.home());
+    // A native history traversal can finish after the home animation.
+    // Hold that real traversal until the new drawer is already in front.
+    await page.evaluate(()=>{
+      const go=history.go;
+      history.go=function(delta){
+        delete history.go;
+        window.finishHomeHistory=()=>go.call(history,delta);
+      };
+      WarmthOS.home();
+    });
     await page.waitForFunction(()=>WarmthOS.current==='Home');
     await page.evaluate(()=>WarmthNotify.open('n'));
+    await page.evaluate(()=>new Promise((resolve,reject)=>{
+      if (!window.finishHomeHistory) return reject(new Error('missing home traversal'));
+      const clock=setTimeout(()=>reject(new Error('home traversal did not finish')),3000);
+      addEventListener('popstate',()=>{clearTimeout(clock);resolve();},{once:true});
+      window.finishHomeHistory();
+      delete window.finishHomeHistory;
+    }));
+    assert.ok(await ncOpen(page),'返回桌面的歷程延後送達，不能關掉剛打開的通知中心');
     await waitOpen(page,'n');
     await page.waitForFunction(()=>document.querySelectorAll('#wos-nc .wos-nc-card').length===1,null,{timeout:8000});
     assert.match(await page.locator('#wos-nc .wos-nc-card').textContent(),/日光/);

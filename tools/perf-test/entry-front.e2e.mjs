@@ -44,6 +44,7 @@ await page.addInitScript(()=>{
           sent=()=>original(...args);
         }else if(crystal&&args[0]?.time!=null){
           stats.limits.push(args[0].dpr);
+          if(stats.stall) return;
           // Simulate a congested graphics worker while UI callbacks stay fast.
           if(auto)setTimeout(()=>original(...args),65);
           else original(...args);
@@ -77,6 +78,18 @@ try{
     console.log(path,'opening draws before the lake, then resumes after skip and resize',await page.evaluate(()=>probe));
     await page.setViewportSize({width:390,height:844});
   }
+  // A renderer can acknowledge preparation and then stop answering. The
+  // login page must still take over without a tap on an invisible animation.
+  await page.goto(base+'/intro/index.html',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>probe.started&&probe.crystal&&document.querySelector('#gateSound:not(.wait)'));
+  await page.evaluate(()=>{probe.stall=true;});
+  await page.locator('#gateQuiet').tap();
+  await page.waitForFunction(()=>probe.limits.length===1 && window.__ywGLHold);
+  await page.waitForFunction(()=>!window.__ywGLHold&&!document.querySelector('#cb.on')&&
+    ['login','auth','welcome'].includes(document.querySelector('#app').dataset.state),null,{timeout:8500});
+  assert.deepEqual(await page.evaluate(()=>[probe.limits.length,probe.draws]),[1,0]);
+  await page.evaluate(()=>window.releaseLake());
+  await page.waitForFunction(()=>probe.lake&&probe.frames>0);
   assert.deepEqual(errors,[]);
 }finally{
   await browser.close();

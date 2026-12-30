@@ -253,6 +253,14 @@ const sdk=await readFile(new URL(clientPath,root));
 assert.ok(sdk.length>0 && sdk.length<=512*1024,clientPath);
 assert.ok(sdk.toString('utf8').includes('export { BdA as Anthropic };'),clientPath);
 uiFiles.push([clientPath,sdk.length,createHash('sha256').update(sdk).digest('hex')]);
+// The desktop can start without the legacy React DOM client. Keep it
+// available for offline calls, account recovery and direct classic routes.
+const rendererPath='os/classic/renderer.mjs';
+assert.ok(script.includes('new URL("./'+rendererPath+'", import.meta.url)'));
+const renderer=await readFile(new URL(rendererPath,root));
+assert.ok(renderer.length>0 && renderer.length<=384*1024,rendererPath);
+assert.ok(renderer.toString('utf8').includes('export function create({M,fU,UIA,JIA})'));
+uiFiles.push([rendererPath,renderer.length,createHash('sha256').update(renderer).digest('hex')]);
 const marker=/^const ENTRY_MODULE_FILES = \[[^\n]+\];$/m;
 assert.match(layout,marker);
 const opening=[];

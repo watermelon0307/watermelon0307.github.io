@@ -67,6 +67,30 @@ try {
   await page.reload({waitUntil:'domcontentloaded'});
   await home();
   assert.equal(attempts,2);
+  {
+    let resume,requested;
+    const busy=new Promise(ok=>{resume=ok;});
+    const request=new Promise(ok=>{requested=ok;});
+    const dialog='**/yw-sing.css*';
+    mode='ready';
+    await page.route(dialog,async route=>{
+      requested();
+      await busy;
+      await route.continue();
+    });
+    try{
+      await page.reload({waitUntil:'commit'});
+      await Promise.race([request,page.waitForTimeout(6500)]);
+      await page.waitForFunction(()=>!!document.querySelector('link[href="./yw-sing.css"]') &&
+        !document.querySelector('link[href="./yw-sing.css"]').sheet && !window.wosStylesReady,
+        null,{timeout:6000});
+      await home();
+      assert.equal(await page.evaluate(()=>!!document.querySelector('link[href="./yw-sing.css"]').sheet),false);
+    }finally{resume();}
+    await page.waitForFunction(()=>!!document.querySelector('link[href="./yw-sing.css"]')?.sheet);
+    await page.unroute(dialog);
+    console.log('PASS desktop ready before slow auxiliary sheet, late styles still applied');
+  }
   // A full stylesheet in the wrong version or a single corrupt byte in the
   // active shell must never make it into the document.
   const css=await readFile(new URL('../../index.app.css',import.meta.url),'utf8');

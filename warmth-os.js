@@ -3796,7 +3796,12 @@
   window.addEventListener("popstate", (e) => {
     if (ignorePop > 0) { ignorePop--; return; }
     if (traversal) { completeTraversal(false); return; }
-    if (!visible || !booted || wins.length < 2) return;
+    // history.go may finish after Home is visible. Only a new Back may
+    // dismiss a drawer opened after the previous navigation.
+    if (!visible || !booted || wins.length < 2) {
+      if (window.WarmthNotify?.isOpen()) window.WarmthNotify.close(true);
+      return;
+    }
     const d = e.state && typeof e.state.wos === "number" ? e.state.wos : 0;
     // 多工切換器開著時，返回（iOS 左緣滑回、Android 返回鍵）只收起切換器，不退出 App
     if (switcherOpen()) { switcherUI.close(true); if (d === wins.length - 2) { pushHistory(); return; } }
