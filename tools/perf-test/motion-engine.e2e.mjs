@@ -78,8 +78,12 @@ try {
   assert.deepEqual(limits,[12,44,2,true]);
   const scrub=await page.evaluate(async()=>{
     const field=document.querySelector('#stiffness'),out=document.querySelector('output[for=stiffness]');
-    let updates=0;
-    const update=()=>updates++;
+    // Battery / network changes can trigger policy notifications even
+    // when the slider did not commit any new motion settings.
+    let updates=0,config=WarmthMotion.config;
+    const update=()=>{
+      if (config!==WarmthMotion.config) {updates++;config=WarmthMotion.config;}
+    };
     const fire=type=>field.dispatchEvent(new PointerEvent(type,{bubbles:true,pointerId:7,isPrimary:true}));
     const results=[];
     addEventListener('warmth:motion',update);
@@ -288,7 +292,34 @@ try {
     assert.ok(await page.evaluate(()=>!localStorage.getItem('warmth.motion.v1') &&
       !!localStorage.getItem('warmth.demo.v1.warmth.motion.v1')));
     console.log('✓ No external resources, preferences isolated from WARMTH');
-  } else await verifyShell();
+  } else {
+    await verifyPreviousHost();
+    await verifyShell();
+  }
+
+  async function verifyPreviousHost() {
+    // A tab with an older shell can fetch a newer centre after an update.
+    // Expose only the older single-axis API to that one page.
+    await page.route('**/os/motion-engine.js',async route=>{
+      const source=await route.fetch();
+      const shim='\nwindow.WarmthMotion=Object.create(window.WarmthMotion,{track2D:{value:undefined}});';
+      await route.fulfill({response:source,body:await source.text()+shim});
+    },{times:1});
+    await page.reload();
+    await page.locator('#ball').waitFor();
+    assert.equal(await page.evaluate(()=>typeof WarmthMotion.track2D),'undefined');
+    await page.locator('#replay').click();
+    await page.waitForFunction(()=>!!document.getElementById('ball').style.transform);
+    await page.locator('[data-scene="chat"]').click();
+    await page.locator('#scene .compose').waitFor();
+    await page.locator('[data-scene="physics"]').click();
+    await page.locator('#scene #ball').waitFor();
+    await page.locator('#damping').fill('18');
+    await page.waitForFunction(()=>WarmthMotion.config.damping===18);
+    await page.locator('#reset').click();
+    assert.deepEqual(errors,[]);
+    console.log('✓ A new motion centre remains interactive in a still-open single-axis desktop');
+  }
 
   async function verifyShell() {
     await page.addInitScript(()=>{

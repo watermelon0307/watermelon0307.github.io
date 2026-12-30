@@ -213,7 +213,7 @@
   function grow(node,from,to,time=145) {
     const previous=animations.get(node), state=growing.get(previous);
     let slope=.6;
-    if (state && state.to===from && previous.playState!=='idle') {
+    if (state && state.to===from && (previous.playState==='running' || previous.playState==='paused')) {
       const {progress,duration}=previous.effect.getComputedTiming();
       const t=clamp(previous.currentTime/duration,0,1), u=1-t;
       const speed=state.delta*3*u*(state.slope*u+2*(1-state.slope)*t)/duration;

@@ -71,7 +71,23 @@ export async function verifyChatMotion(page,frame) {
         const h=sample(a,33);
         rate=sample(a,34)-h;
       }
-      animation().finish();await next();
+      // A completed animation can still be in the engine until its promise
+      // handler runs. Its entire height is already visible.
+      animation().finish();
+      const current=window.WarmthMotion;
+      const complete=item.getBoundingClientRect().height;
+      const after=current.grow(item,132,158);
+      errors.push(Math.abs(sample(after,0)-complete*132/158));
+      after.finish();await next();
+      // A new chat may share the single-axis engine of a pre-update tab.
+      try {
+        window.WarmthMotion=Object.create(current,{grow:{value:undefined}});
+        await resize(158);
+        const legacy=animation();
+        if (!legacy) throw Error('Missing previous-host wrap');
+        errors.push(Math.abs(sample(legacy,0)-complete));
+        legacy.finish();await next();
+      } finally {window.WarmthMotion=current;}
       return {errors,speeds,left:!!animation(),following:WOS.chatScroll.atLatest()};
     } finally {item.remove();}
   });

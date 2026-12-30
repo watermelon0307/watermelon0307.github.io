@@ -213,6 +213,20 @@
     $('.playground').style.touchAction=M.gestures()?'none':'pan-y';
     $('.playground').style.cursor=M.gestures()?'grab':'auto';
   }
+  function previewPoint(paint) {
+    if (M.track2D) return M.track2D(0,0,paint,()=>sliderProfile || M.config);
+    // A service worker can update this page while a previous desktop is
+    // still open. Reuse its scalar tracks until the next normal app launch.
+    const draw=()=>paint(x.x,y.x);
+    const x=M.track(0,draw), y=M.track(0,draw);
+    return {
+      get x(){return x.x;}, get y(){return y.x;},
+      get vx(){return x.velocity;}, get vy(){return y.velocity;},
+      stop(){x.stop();y.stop();},
+      set(px,py,vx,vy){x.set(px,vx);y.set(py,vy);},
+      to(px,py,vx,vy){x.to(px,vx);y.to(py,vy);}
+    };
+  }
   function physics(resume) {
     scene.innerHTML=`<div class="playground" data-no-press>
       <svg class="track" viewBox="0 0 700 300" preserveAspectRatio="none" aria-hidden="true">
@@ -226,10 +240,10 @@
     </div>`;
     const box=$('.playground'), ball=$('#ball'), shadow=$('#shadow');
     let drag=null;
-    const position=M.track2D(0,0,(x,y)=>{
+    const position=previewPoint((x,y)=>{
       ball.style.transform='translate3d('+x+'px,'+y+'px,0)';
       shadow.style.transform='translate3d('+x+'px,0,0) scale('+Math.max(.4,1+y/240)+')';
-    },()=>sliderProfile || M.config);
+    });
     onSettings=physicsHint;
     physicsHint();
     box.onpointerdown=e=>{
