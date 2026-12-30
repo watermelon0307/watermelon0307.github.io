@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11013-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11014-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11013-recore";
+const STARTUP_VERSION = "2026-12-30-v11014-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -856,7 +856,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",98057,"eb285d123b8e54dc4ee6dca9bc2ee34ef924fe6b76d78b212bc7c435feb0c345"];
+const ENTRY_DOCUMENT = ["index.html",98057,"b89f3b9228e8a3b5a2ad2d3f3f7c064766834d2595ad5e371bcd1a5c644b2b46"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3706222,"2ff0282ac59801533689a07d8ed6ad307c4ff171d67748fb3dd57e770e3f2bda"],
+  ["index.app.js",3708268,"d72bcc598c9e4536a2f7b9abdc017ace51b61a89276cf1f7ba8dd60db7bd1d94"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392296,"cd9e20d47632f8bd6e530b06d8cd59ad51d3c30585efe462d205a19f4c4821bd"],
   ["os/Main.dc.html",433819,"edf4d8c0bb03094fff081f0034e62375da8b5f1f2ab501d567e35fb257a92505"],
@@ -1004,8 +1004,8 @@ const PATCH_FILES = [
   ["os/chat-prose.js",15742,"967233f18bd5041a227e70eefc33964cd3984b36658948396a6e06ee8e9f4562"],
   ["os/chat-reveal.js",3919,"3e5bacd9209aac216edbb4d2bd9553280b87bb377ada41965d1d41c88da5f2e0"],
   ["os/chat-scroll.js",50154,"2f0ba1e018b567318bcb5efcc708c3d992dc8ba689ad7ba8a6a04e346fec112e"],
-  ["os/chat-search-index.mjs",17802,"7423c07a2ab655928ea3bc335c55ed3ad86f5036dbfb63cd50b65e0779698f57"],
-  ["os/chat-search-worker.js",9121,"729d33fd0245d2a828d7fe7f13c8627960cf2a9b9d336edc9ab869062fef208b"],
+  ["os/chat-search-index.mjs",20342,"318759549a7a83bf12f3c0a1545549f8991a7c87e0e21571c4c9da19785cad9d"],
+  ["os/chat-search-worker.js",10491,"058c7ebe4b38d9bf0f340c556fbb3fb2ea202d93c529c7a6154a21c3be1fd9d0"],
   ["os/quick-chat.js",99076,"e37cc29fe950ebf78d65d88c447b81e5583c97edfc9f020ce0e39242861137a7"],
   ["os/chat-search.js",7700,"f79d7eb2f2d348df2226e65826e7274652ae18a9f848976a3c56ab02e4949862"],
   ["os/chat-styles-art.css",32258,"a76d68c13e64104ba5ce42939ede40a7dc8f062b5bbbf62e06cf5c11fde9b12e"],

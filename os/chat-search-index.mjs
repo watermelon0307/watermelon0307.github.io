@@ -141,6 +141,15 @@ class HistoryPages {
   }
 }
 
+// Only the owner and current revision may reuse the capacity hint. Never
+// put search terms, message text or results into persistent storage.
+const largeThreads=new WeakMap();
+function large(owner,conversation) {
+  const saved=largeThreads.get(owner);
+  return !!saved && saved.conversation===conversation && saved.revision===owner.messageRevision &&
+    saved.epoch===owner.chatSearchEpoch;
+}
+
 class ThreadIndex {
   constructor(db, conversation) {
     this.owner = db.raw;
@@ -159,6 +168,24 @@ class ThreadIndex {
     // Leave the caller a turn before starting the first SQLite batch.
     this.ready = new Promise(done => setTimeout(done,0)).then(() => this.build(db))
       .catch(() => { this.close(); return false; });
+  }
+  watchQuery(needle,includeCaption,signal) {
+    if (this.closed || this.count!=null || this.probe) return;
+    this.probe={needle,includeCaption,scanOnly:large(this.owner,this.conversation)};
+    this.signal=signal;
+    if (this.probe.scanOnly) this.watchScan();
+  }
+  watchScan() {
+    const signal=this.signal;
+    if (!signal || this.stopScan) return;
+    if (signal.aborted) { this.close(); return; }
+    const cancel=()=>this.close();
+    signal.addEventListener('abort',cancel,{once:true});
+    this.stopScan=()=>signal.removeEventListener('abort',cancel);
+  }
+  releaseQuery() {
+    this.stopScan?.();
+    this.signal=this.stopScan=this.probe=null;
   }
   // Keep at most one short tail of *IDs* next to an immutable index. New
   // text, including streaming checkpoints, stays in SQLite. Unknown writes,
@@ -203,6 +230,7 @@ class ThreadIndex {
   close() {
     if (this.closed) return;
     this.closed = true;
+    this.releaseQuery();
     this.unwatch?.();
     clearTimeout(this.timer);
     this.worker.terminate();
@@ -224,14 +252,29 @@ class ThreadIndex {
     });
   }
   async build(db) {
+    if (this.closed || this.owner.searchClosed || globalThis.YWIdn?.isCurrent?.()===false) {
+      this.close(); return false;
+    }
     const started=performance.now(), inflight=[];
     const pages=new HistoryPages(db,this.conversation);
+    const small=globalThis.navigator?.deviceMemory<=2 || globalThis.WarmthFluid?.policy?.preload===false;
+    const target=(small?128:256)*1024;
+    const slots=small?2:3;
+    let queued=0;
     let buffers=[], keys=[], bytes=0;
     let count=0,since=started;
     const consume=async()=>{
-      const result=await inflight.shift();
+      const batch=inflight.shift();
+      const result=await batch.response;
+      queued-=batch.bytes;
+      if (result?.layout===2 && result.limited && !this.closed) {
+        largeThreads.set(this.owner,{conversation:this.conversation,
+          revision:this.owner.messageRevision,epoch:this.owner.chatSearchEpoch});
+        this.limited=true;
+        this.watchScan();
+      }
       if (result?.layout!==2 || !Number.isInteger(result.visible)) {
-        if (!this.closed) this.owner.chatIndexTooLarge=this.conversation;
+        if (!this.closed && !this.limited) this.owner.chatIndexTooLarge=this.conversation;
         this.close();
         return;
       }
@@ -253,15 +296,16 @@ class ThreadIndex {
         }
         // Transfer up to four small pages in one call. Never concatenate
         // buffers or hold extra large pages while the worker is behind.
-        if (buffers.length && (!pages.more || buffers.length===4 || bytes>=128*1024)) {
-          inflight.push(this.send({buffers,keys}));
+        if (buffers.length && (!pages.more || buffers.length===4 || bytes>=target)) {
+          queued+=bytes;
+          inflight.push({bytes,response:this.send({buffers,keys,bounded:true,probe:this.probe})});
           buffers=[];
           keys=[];
           bytes=0;
         }
-        // At most two batches cross the thread boundary. Preserve order, do
-        // not poll, and never wait on an index superseded by a write.
-        if (inflight.length===2) {
+        // Pipeline short messages without queuing extra large batches.
+        // Saturation by bytes also applies to a single very long page.
+        while (inflight.length>=slots || queued>=target*2) {
           // A worker response already yields to browser input. Avoid adding
           // a second clamped timer while still bounding CPU-only stretches.
           const turns=this.received;
@@ -278,6 +322,7 @@ class ThreadIndex {
     } finally { pages.release(); }
     while (inflight.length && !this.closed) await consume();
     if (this.closed) return false;
+    if (!this.limited) this.releaseQuery();
     this.count=count;
     this.buildMs=performance.now()-started;
     globalThis.WarmthFluid?.note?.('search-index',this.buildMs);
@@ -289,7 +334,7 @@ class ThreadIndex {
 export function prepare(db,conversation,signal) {
   const owner=db?.raw;
   if (!owner || owner.inTx || owner.searchClosed || owner.chatIndex ||
-      owner.chatIndexTooLarge===conversation || !conversation || !signal || signal.aborted ||
+      owner.chatIndexTooLarge===conversation || large(owner,conversation) || !conversation || !signal || signal.aborted ||
       !globalThis.Worker || !globalThis.WarmthSearch?.fold || document.hidden ||
       globalThis.WarmthFluid?.policy?.preload===false || globalThis.YWIdn?.isCurrent?.()===false) return;
   // An index-only probe keeps short rooms on the inexpensive direct path.
@@ -318,7 +363,10 @@ export async function candidates(db, conversation, needle, includeCaption, signa
   // initiating sheet is dismissed later.
   index.unwatch?.();
   index.touch();
-  if (index.count == null) return null;
+  if (index.count == null) {
+    index.watchQuery(needle,includeCaption,signal);
+    return null;
+  }
   const ids = await untilAborted(index.send({needle,includeCaption}),signal);
   return owner.chatIndex === index ? index.withTail(db,ids) : null;
 }
@@ -341,6 +389,11 @@ export async function findPositions(db, conversation, plan) {
   let buildAfterPage = false;
   let index = null;
   if (mayIndex) {
+    const active=owner.chatIndex;
+    if (active?.limited || active?.probe?.scanOnly) {
+      if (active.probe?.needle!==needle || active.probe?.includeCaption!==includeCaption)
+        active.close();
+    }
     if (owner.chatIndex?.conversation === conversation) {
       try {
         const ids = await candidates(db,conversation,needle,includeCaption,signal);
@@ -388,6 +441,7 @@ export async function findPositions(db, conversation, plan) {
       if (signal.aborted || expired()) return [];
       try {
         index = owner.chatIndex = new ThreadIndex(db, conversation);
+        index.watchQuery(needle,includeCaption,signal);
       } catch { /* A missing Worker must not prevent a search. */ }
     }
     if (index) {
@@ -395,7 +449,13 @@ export async function findPositions(db, conversation, plan) {
       if (signal.aborted || expired()) return [];
       if (ready && index===owner.chatIndex) {
         const hits = await untilAborted(index.send({needle,includeCaption}),signal);
-        if (hits && index===owner.chatIndex) return index.withTail(db,hits);
+        if (signal.aborted || expired()) return [];
+        if (index===owner.chatIndex) {
+          // A streaming search is valid for exactly one query. Terminate
+          // the worker instead of keeping that query or its candidates.
+          try { if (hits) return index.withTail(db,hits); }
+          finally { if (index.limited) index.close(); }
+        }
       }
       index = null;
     }

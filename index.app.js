@@ -9141,11 +9141,14 @@ const ywLocalJSON = Object.freeze({
 });
 // A large static file has a known decoded length. Preserve that bound even
 // for chunked responses and compressed HTTP transfers.
-async function ywFixedBytes(stream,size) {
+async function ywFixedBytes(stream,size,signal) {
   const reader=stream.getReader();
   const bytes=new Uint8Array(size);
   let offset=0;
+  const cancel=()=>reader.cancel().catch(()=>{});
+  signal?.addEventListener("abort",cancel,{once:true});
   try {
+    if(signal?.aborted) throw new Error("Cancelled boot asset");
     for (;;) {
       const {done,value}=await reader.read();
       if (done) break;
@@ -9154,9 +9157,9 @@ async function ywFixedBytes(stream,size) {
       offset+=value.length;
     }
   } catch (error) {
-    reader.cancel().catch(()=>{});
+    cancel();
     throw error;
-  } finally { reader.releaseLock(); }
+  } finally { signal?.removeEventListener("abort",cancel); reader.releaseLock(); }
   if (offset!==size) throw new Error("Incomplete boot asset");
   return bytes;
 }
@@ -9165,12 +9168,24 @@ async function ywUnpackRoles(input) {
   const footer=new DataView(input.buffer,input.byteOffset+input.byteLength-8,8);
   const size=footer.getUint32(4,true);
   if (!size || size>32*1024*1024) throw new Error("Invalid role size");
-  let inflater;
-  if (typeof DecompressionStream==="function" && typeof Blob.prototype.stream==="function") {
+  // Some WebViews expose gzip but fail part way through a stream. Feed
+  // the exact verified bytes directly (no Blob copy), then try the local
+  // decoder once if the stream errors, stalls or ends prematurely.
+  if (typeof DecompressionStream==="function" && typeof ReadableStream==="function") {
+    let inflater;
     try { inflater=new DecompressionStream("gzip"); } catch { /* older WebView */ }
-  }
-  if (inflater) {
-    return ywFixedBytes(new Blob([input]).stream().pipeThrough(inflater),size);
+    if (inflater) {
+      const ctrl=new AbortController();
+      try {
+        const inputStream=new ReadableStream({start(s){s.enqueue(input);s.close();}});
+        const stream=inputStream.pipeThrough(inflater);
+        return await qoA(ywFixedBytes(stream,size,ctrl.signal),3500);
+      } catch (error) {
+        ctrl.abort();
+        // Do not recover a failed native decode with an unverified body.
+        if (!globalThis.crypto?.subtle) throw error;
+      }
+    }
   }
   // The bundled UMD module also serves the workflow importer. No CDN fallback.
   if (!globalThis.fflate?.gunzipSync) await import("./vendor/fflate/fflate.umd.js");
@@ -50975,40 +50990,63 @@ function ywBootEngine() {
 }
 async function ywBootAsset(path,size,hash,kind) {
   const canVerify=!!globalThis.crypto?.subtle;
+  let denied=false;
+  const verify=async(response,signal,cached=false)=>{
+    if (response.status!==200 || response.redirected || response.headers.has("Content-Range")) {
+      if (!cached) denied=response.status>=400 && response.status<500 && response.status!==408;
+      throw new Error("Unavailable boot asset: "+kind);
+    }
+    if (+response.headers.get("Content-Length")>size*2) throw new Error("Oversize boot asset: "+kind);
+    const bytes=response.body?.getReader ? await ywFixedBytes(response.body,size,signal)
+      : new Uint8Array(await response.arrayBuffer());
+    if (bytes.length!==size) throw new Error("Incomplete boot asset: "+kind);
+    if (canVerify) {
+      const fingerprint=await crypto.subtle.digest("SHA-256",bytes);
+      const id=Array.from(new Uint8Array(fingerprint),v=>v.toString(16).padStart(2,"0")).join("");
+      if (id!==hash) throw new Error("Unexpected boot asset: "+kind);
+    }
+    if (kind==="engine" && new DataView(bytes.buffer,bytes.byteOffset).getUint32(0)!==0x0061736d)
+      throw new Error("Invalid database engine");
+    if (kind==="roles" && Array.from(bytes.subarray(-8),v=>v.toString(16).padStart(2,"0")).join("")!==ywRoleTrailer)
+      throw new Error("Invalid role archive");
+    return bytes;
+  };
+  // The worker or browser may fail to deliver a body even while the
+  // pinned copy exists. Never look through older caches or retry a
+  // refusal. The same byte count, digest and format checks apply.
+  async function fromShell(signal) {
+    const build=document.querySelector('meta[name="yw-build"]')?.content;
+    if(!/^[\w.-]{1,96}$/.test(build||"") || !globalThis.caches) return;
+    const url=new URL(path,import.meta.url);
+    if(url.origin!==location.origin || url.search || url.hash) return;
+    const hit=await caches.match(url.href,{cacheName:"yw-shell-"+build});
+    if(signal.aborted || !hit || (hit.url && hit.url!==url.href) ||
+        /\b(?:private|no-store)\b/i.test(hit.headers.get("Cache-Control")||"") ||
+        /(?:^|,)\s*(?:\*|cookie|authorization|proxy-authorization|x-api-key|x-goog-api-key)\s*(?:,|$)/i.test(hit.headers.get("Vary")||"")) return;
+    return verify(hit,signal,true);
+  }
   for (let retry=0; ; retry++) {
     const first = !retry && window.__ywTakeBoot?.(path);
     const ctrl=first ? first.ctrl : new AbortController();
-    let denied=false;
     const load=async()=>{
       const response=retry ? await fetch(path+"?recover-"+kind+"="+hash.slice(0,16),{
         signal:ctrl.signal,cache:"no-store",credentials:"omit",mode:"same-origin",
         redirect:"error",referrerPolicy:"no-referrer"
       }) : first ? await first.response : await fetch(path,{signal:ctrl.signal,credentials:"omit",
         mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer"});
-      if (response.status!==200 || response.redirected || response.headers.has("Content-Range")) {
-        denied=response.status>=400 && response.status<500 && response.status!==408;
-        throw new Error("Unavailable boot asset: "+kind);
-      }
-      if (+response.headers.get("Content-Length")>size*2) throw new Error("Oversize boot asset: "+kind);
-      const bytes=response.body?.getReader ? await ywFixedBytes(response.body,size)
-        : new Uint8Array(await response.arrayBuffer());
-      if (bytes.length!==size) throw new Error("Incomplete boot asset: "+kind);
-      if (canVerify) {
-        const fingerprint=await crypto.subtle.digest("SHA-256",bytes);
-        const id=Array.from(new Uint8Array(fingerprint),v=>v.toString(16).padStart(2,"0")).join("");
-        if (id!==hash) throw new Error("Unexpected boot asset: "+kind);
-      }
-      if (kind==="engine" && new DataView(bytes.buffer,bytes.byteOffset).getUint32(0)!==0x0061736d)
-        throw new Error("Invalid database engine");
-      if (kind==="roles" && Array.from(bytes.subarray(-8),v=>v.toString(16).padStart(2,"0")).join("")!==ywRoleTrailer)
-        throw new Error("Invalid role archive");
-      return bytes;
+      return verify(response,ctrl.signal);
     };
     try { return await qoA(load(),retry?10000:22000); }
     catch (error) {
       ctrl.abort();
-      if (retry || denied || !canVerify || navigator.onLine===false || !/^https?:$/.test(location.protocol))
-        throw error;
+      if (retry || denied || !canVerify || !/^https?:$/.test(location.protocol)) throw error;
+      const local=new AbortController();
+      try {
+        const bytes=await qoA(fromShell(local.signal),2200);
+        if(bytes) return bytes;
+      } catch { /* A missing or invalid local copy is never installed. */ }
+      finally { local.abort(); }
+      if(navigator.onLine===false) throw error;
     }
   }
 }

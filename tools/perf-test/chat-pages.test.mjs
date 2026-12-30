@@ -253,3 +253,57 @@ console.log('✓ Complete v2 pages only, exact control characters, raw labels, h
   }
   console.log('✓ Plain and mixed pages preserve search boundaries, Unicode, captions and 53-bit positions');
 }
+
+// The 12 MiB low-memory worker can finish one query across many batches,
+// even when the full normalized thread won't fit. A speculative picker has
+// no query, and a broad or different term must never see partial results.
+{
+  const probe={needle:'atlas',includeCaption:true};
+  function plainPage(page,hit=false) {
+    const ids=Array.from({length:512},(_,i)=>page*512+i+1);
+    const width=298;
+    const bytes=new Uint8Array(width*ids.length-1).fill(97);
+    for (let i=0;i<ids.length;i++) {
+      if (i) bytes[width*i-1]=255;
+      bytes[width*i]=84;
+    }
+    if (hit) bytes.set(new TextEncoder().encode('atlas'),1);
+    return {keys:[JSON.stringify(ids)],buffers:[bytes],bounded:true};
+  }
+  const scan=worker(2);
+  const background=worker(2);
+  let firstLimit;
+  for (let i=0;i<48;i++) {
+    const page=scan({...plainPage(i,i===0||i===46),probe});
+    assert.equal(page.visible,512);
+    if (!firstLimit) {
+      const passive=background(plainPage(i));
+      if (page.limited) {
+        firstLimit=i;
+        assert.equal(passive.limited,true);
+        assert.equal(passive.visible,undefined);
+        assert.equal(background(probe),null);
+      } else assert.equal(passive.visible,512);
+    }
+  }
+  assert.ok(firstLimit>35 && firstLimit<46);
+  const extra=scan({...compact(['D','L',JSON.stringify(['A','注釋','ＡＴＬＡＳ'])],
+    [60001,60002,60003]),bounded:true,probe});
+  assert.equal(extra.visible,1);
+  assert.equal(extra.limited,true);
+  assert.deepEqual(scan(probe),[1,46*512+1,60002,60003]);
+  assert.equal(scan({needle:'atlas',includeCaption:false}),null);
+  assert.equal(scan({needle:'different',includeCaption:true}),null);
+  // A damaged page invalidates the whole result, including earlier batches.
+  scan({...compact(['Tbroken'],[60004,60005]),bounded:true,probe});
+  assert.equal(scan(probe),null);
+  const broad=worker(2);
+  const common={needle:'a',includeCaption:false,scanOnly:true};
+  for(let i=0;i<3;i++) {
+    const value=broad({...plainPage(i),probe:common});
+    if (i<2) assert.equal(value.limited,true);
+    else assert.ok(!value.visible);
+  }
+  assert.equal(broad(common),null);
+  console.log('✓ Fixed-space scans, hidden rows, caption isolation, speculative and invalid batches');
+}

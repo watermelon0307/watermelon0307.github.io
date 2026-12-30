@@ -58,6 +58,9 @@ node tools/check/offline-warm.test.mjs # 預載核對的有效期限、版本、
 node tools/check/offline-delay.e2e.mjs # 連線仍在但沒有回應時的前景讀取
 node tools/check/asset-recovery.test.mjs # 同版快取、重試條件、退避、取消及跨視窗共用上限
 node tools/check/asset-recovery.e2e.mjs # 502／503／504 後套用 CSS、僅執行一次程式、離線比對檔案
+node tools/check/boot-copy.e2e.mjs # 啟動下載與解壓中斷、同版快取復原、拒絕舊版與損壞的副本
+OFFLINE_BOOT_REOPEN=1 node tools/check/offline-upgrade.e2e.mjs # 真實離線換版，角色庫與資料庫引擎同時中斷
+ROOM_CASE=oversize node tools/perf-test/chat-recovery.e2e.mjs # 十萬則長文、分批查詢、取消及可見範圍
 node tools/check/document-recovery.e2e.mjs # 首次打開生活頁、無憑證重試、既有快取與不重送 API
 node tools/check/offline-resume.test.mjs # 換版暫存、當前版本隔離、空間限制、網路錯誤與無效回應
 node tools/check/offline-resume.e2e.mjs # 最後一個檔案連續兩次中斷，重新核對主程式

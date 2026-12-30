@@ -11,8 +11,36 @@ const MAX_ROWS=128000;
 const MiB=1024*1024;
 const limit=(self.navigator?.deviceMemory<=2?12:24)*MiB;
 const normalText=/^[\t\n\r\x20-\x40\x5b-\x7e\u3001\u3002\u3041-\u3096\u3400-\u9fff]*$/;
+
+// A picker may prepare an index before there is a search term. Never turn
+// that background work into an unbounded scan. An explicit search can finish
+// in fixed space: keep only short rowid hints and discard processed pages.
+let probe=null, partial=null, capacity=false;
+function discard() {
+  pages.length=outliers.length=footprint=count=0;
+}
+function collect() {
+  if (!probe || typeof probe.includeCaption!=='boolean') return false;
+  const {needle,includeCaption}=probe;
+  const ids=search(needle,includeCaption);
+  if (!ids) return false;
+  partial={needle,includeCaption,ids};
+  discard();
+  return true;
+}
+function reserve(n,bytes) {
+  if (overflow || bytes>limit) return false;
+  if (footprint+bytes>limit || count+n>MAX_ROWS) {
+    capacity=true;
+    if (!collect()) return false;
+  }
+  footprint+=bytes;
+  count+=n;
+  return true;
+}
+
 function append(batch) {
-  if (overflow || count+batch.length>MAX_ROWS || batch.length>512) return false;
+  if (overflow || batch.length>512) return false;
   if (!batch.length) return true;
   const ids=new Float64Array(batch.length);
   // [start of plain, end of plain, start with captions] and one final
@@ -20,7 +48,7 @@ function append(batch) {
   const offsets=new Uint32Array(batch.length*3+1);
   let size=0;
   const strings=[];
-  footprint+=ids.byteLength+offsets.byteLength+256;
+  const metadata=ids.byteLength+offsets.byteLength+256;
   for (let i=0; i<batch.length; i++) {
     const {pos,content,sub,caption}=batch[i];
     if (!Number.isSafeInteger(pos)) return false;
@@ -46,17 +74,18 @@ function append(batch) {
       strings.push(full);
       size+=full.length;
     }
-    if (footprint+2*size>limit) return false;
+    if (metadata+2*size>limit) return false;
   }
   offsets[batch.length*3]=size;
-  footprint+=size*2;
+  if (!reserve(batch.length,metadata+size*2)) return false;
   pages.push({ids,offsets,text:strings.join('')});
-  count+=batch.length;
   return true;
 }
 function search(needle,withCaption) {
   if (overflow || typeof needle!=='string' || !needle) return null;
-  const result=outliers.slice();
+  if (partial && (needle!==partial.needle || withCaption!==partial.includeCaption)) return null;
+  const result=partial ? partial.ids.concat(outliers) : outliers.slice();
+  if (result.length>1500) return null;
   for (const {ids,offsets,text} of pages) {
     const plain=offsets.length===ids.length+1;
     let at=text.indexOf(needle);
@@ -127,7 +156,7 @@ function appendPlain(packed,keys) {
   }
   const ids=new Float64Array(n), offsets=new Uint32Array(n+1);
   const bytes=ids.byteLength+offsets.byteLength+256+2*text.length;
-  if (overflow || footprint+bytes>limit || count+n>MAX_ROWS) return false;
+  if (!reserve(n,bytes)) return false;
   let start=0;
   for (let i=0;i<n;i++) {
     if (!Number.isSafeInteger(keys[i])) return false;
@@ -139,8 +168,6 @@ function appendPlain(packed,keys) {
   }
   offsets[n]=text.length;
   pages.push({ids,offsets,text});
-  footprint+=bytes;
-  count+=n;
   return {visible:n};
 }
 function appendCompact(bytes,keys) {
@@ -196,6 +223,7 @@ onmessage=({data})=>{
           throw Error('invalid page count');
         const compact=data.keys!==undefined;
         if (compact && (!Array.isArray(data.keys) || data.keys.length!==data.buffers.length)) throw Error('incomplete page');
+        probe=compact && data.bounded===true ? data.probe : null;
         let visible=0, index=0;
         for(const part of data.buffers) {
           if (!(part instanceof Uint8Array) || !part.length) throw Error('invalid page');
@@ -203,10 +231,19 @@ onmessage=({data})=>{
           if (!page) throw Error('invalid search block');
           visible+=page.visible;
         }
-        value=compact ? {visible,layout:2} : {visible};
+        // After spilling, release every subsequent batch before replying.
+        // A mismatched request or a broad result must fall back to SQL.
+        if ((partial || probe?.scanOnly) && !collect()) throw Error('incomplete scan');
+        value=compact ? {visible,layout:2,limited:!!partial} : {visible};
       } else value=batch ? append(batch) : appendPage(data.separated ? data.packed.replaceAll('\x1e',',') : data.packed);
     } catch { /* Reject the entire hint on bad UTF-8. SQL remains authoritative. */ }
-    if (!value) { overflow=true;pages.length=0;outliers.length=0; }
+    probe=null;
+    if (!value) {
+      overflow=true;
+      discard();
+      partial=null;
+      if (data.bounded===true && capacity) value={layout:2,limited:true};
+    }
     postMessage({id,value});
   } else postMessage({id,value:search(needle,includeCaption)});
 };

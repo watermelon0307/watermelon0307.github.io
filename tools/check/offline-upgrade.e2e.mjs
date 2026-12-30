@@ -192,6 +192,24 @@ await page.addInitScript(()=>{
     if(u.origin===location.origin)missing.push(u.pathname)
   },true)
 })
+// Read both public bodies from the installed service worker, then
+// simulate the page losing the stream before either reader finishes.
+const interruptBoot=process.env.OFFLINE_BOOT_REOPEN==='1';
+if (interruptBoot) await page.addInitScript(()=>{
+  if (window!==top || !new URL(location.href).searchParams.has('interruptBoot')) return;
+  localStorage.setItem('warmth.roles.preload','1');
+  const send=window.fetch.bind(window);
+  const dropped=window.__interruptedBoot=[];
+  window.fetch=async(input,init)=>{
+    const u=new URL(input?.url||input,location.href);
+    const kind=u.pathname==='/yw-sqlite.wasm'?'engine':u.pathname.startsWith('/roles/packs/')?'roles':'';
+    const response=await send(input,init);
+    if (!kind || u.origin!==location.origin || u.search || !response.ok || dropped.includes(kind)) return response;
+    dropped.push(kind);
+    await response.body?.cancel().catch(()=>{});
+    return new Response(new ReadableStream({start(s){s.error(new Error('interrupted startup body'));}}));
+  };
+});
 const fallbackRoles=process.env.OFFLINE_ROLES_LEGACY==='1';
 if (fallbackRoles) await page.addInitScript(()=>{
   if(window!==top)return;
@@ -200,7 +218,8 @@ if (fallbackRoles) await page.addInitScript(()=>{
 });
 async function boot(expected) {
   loadFailures.length=0
-  const response=await page.goto(base+'/index.html?from=intro',{waitUntil:'domcontentloaded'});
+  const interrupt=interruptBoot && offline && expected===build;
+  const response=await page.goto(base+'/index.html?from=intro'+(interrupt?'&interruptBoot':''),{waitUntil:'domcontentloaded'});
   assert.equal(response.status(),200);
   if(offline && fallbackRoles && expected===build){
     await page.waitForFunction(()=>typeof window.fflate?.gunzipSync==='function'&&window.YWVecMemApp?.data.officials?.length>0);
@@ -234,6 +253,10 @@ async function boot(expected) {
       build:expected,interrupted:drop,scriptFailures:loadFailures,errors:errors.slice(-5),shell:await shell(expected)
     }));
     throw e;
+  }
+  if (interrupt) {
+    assert.deepEqual(await page.evaluate(()=>window.__interruptedBoot.slice().sort()),['engine','roles']);
+    pass('離線啟動時兩份回應中斷，從同版快取驗證角色庫與資料庫引擎並開啟桌面');
   }
   const ids=await page.evaluate(()=>[document.querySelector('meta[name="yw-build"]').content,window.offlineBundle]);
   assert.deepEqual(ids,[expected,expected],'文件與主程式必須來自同一版');
