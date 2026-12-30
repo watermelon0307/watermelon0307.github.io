@@ -682,7 +682,7 @@ const BluuHousehold=window.BluuHousehold=(()=>{
           })}</div>`)}`
     }
     const links=h`<div class="vwCareLinks">
-        ${unit?h`${blind?'':go('scenes','go:days:scenes','home','智慧家庭')}
+        ${unit?h`${blind?'':go('appliances','go:days:scenes','home','智慧家庭')}
             ${go('expires','go:storage:dates','cal','保固日曆')}`:
           !garden&&BluuChizu.hosted&&A.allowed('chizu')?h`
             ${blind?'':jump('czPet','paw','從 Mofutopia 帶回')}

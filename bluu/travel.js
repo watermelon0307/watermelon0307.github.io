@@ -76,6 +76,11 @@ const guide=['行程與交通','機票和住宿','證件與入境','行李打包
 const timeline=[
  [60,'確認護照、入境資格及文件辦理時間'],[30,'核對住宿與預約的取消期限'],[14,'確認保險、交通與網路方案'],[7,'核對文件、行李限制和目的地須知'],[3,'查看預報並下載地圖、票券和語言包'],[1,'確認交通異動與明天出門時間'],[0,'證件、票券和隨身包最後確認'],[-1,'檢查房間、寄放行李與回程安排']
 ];
+// The amount is denominated in the trip currency. Keep a stated party
+// total intact even when splitting it into cents would leave a remainder.
+// Older readers still have the rounded per-person value for display.
+const fixedBudget=p=>Number.isFinite(p.totalBudget)&&p.totalBudget>=0&&p.totalBudget<=1e9;
+const budgetOf=p=>round(fixedBudget(p)?p.totalBudget:p.per*p.size);
 function plan(v){
  if(!date(v.start)||!date(v.end)||days(v)<1||days(v)>730)throw Error('每趟旅行請選 1 至 730 天');
  const cities=(Array.isArray(v.cities)?v.cities:split(v.dest)).map(x=>typeof x==='string'?A.get(x):x).filter(x=>x?.name);
@@ -91,6 +96,11 @@ function plan(v){
    border:['境內','跨境','待核對'].includes(v.border)?v.border:'待核對',climate:str(v.climate)||'依月份參考',areas:{},rates:{},allocation:{},stops:[],pack:[],notes:[],todo:[],checks:[],ledger:[],files:[],photos:[],members:[],history:[],wishlist:[],
    bins:['隨身包','登機箱','托運箱'].map((n,i)=>({id:'b'+i,n,limit:0,empty:0})),mode:v.mode==='manual'?'manual':'local'};
  if(!p.tags.length)p.tags=['自由探索'];
+ if(v.totalBudget!=null){
+   if(!fixedBudget(v))throw Error('請確認總預算');
+   p.totalBudget=round(v.totalBudget);
+   p.per=round(p.totalBudget/size)
+ }
  p.members=Array.from({length:size},(_,i)=>({id:'m'+i,n:i?'旅伴 '+i:'我'}));
  p.todo=timeline.map(([before,n],i)=>({id:'t'+i,before,d:before===-1?shift(p.end,-1):shift(p.start,-before),n,done:false,auto:true}));
  p.checks=guide.map((n,i)=>({id:'c'+i,n,done:false,auto:true}));
@@ -277,6 +287,8 @@ function update(p,v,move=false){
  if(q.size<p.size)for(const x of p.notes)if(x.readBy)x.readBy=x.readBy.filter(id=>q.members.some(m=>m.id===id));
  if(q.size!==p.size)p.members=q.members.map((m,i)=>p.members[i]||m);
  for(const k of ['start','end','cities','base','per','ride','size','name','origin','pace','must','tags','needs','border','climate'])p[k]=q[k];
+ if(fixedBudget(q))p.totalBudget=q.totalBudget;
+ else delete p.totalBudget;
  if(move&&by){
   p.stops=p.stops.map(s=>s.booking||s.file?s:{...s,d:shift(s.d,by)});
   p.areas=Object.fromEntries(Object.entries(p.areas).map(([d,k])=>[shift(d,by),k]))
@@ -324,7 +336,7 @@ function route(rows){
  return out
 }
 const stats=p=>{
- const sum=rows=>round(rows.reduce((a,v)=>a+v,0)),budget=round(p.per*p.size);
+ const sum=rows=>round(rows.reduce((a,v)=>a+v,0)),budget=budgetOf(p);
  const paid=p.ledger.filter(x=>x.mode!=='exchange'&&x.mode!=='transfer'),spent=sum(paid.map(x=>x.value));
  const planned=sum([...p.stops.filter(x=>!x.viaTicket),...p.files.filter(x=>!['取消','已退款'].includes(x.status))].map(x=>+x.cost||0)),shared={};
  for(const m of p.members)shared[m.id]=0;
@@ -347,5 +359,5 @@ function shares(value,weights){
  }
  return out
 }
-return {str,num,round,split,copy,days,date,dates,shift,diff,time,minutes,hm,validId,hasPlan,root,list,commit,currencies,money,expenseTypes,paces,transports,interests,kinds,compare,cityAt,slot,guide,timeline,plan,generate,prep,packGroups,climate,propose,apply,update,issues,savePlan,route,stats,shares}
+return {str,num,round,split,copy,days,date,dates,shift,diff,time,minutes,hm,validId,hasPlan,root,list,commit,currencies,money,fixedBudget,budgetOf,expenseTypes,paces,transports,interests,kinds,compare,cityAt,slot,guide,timeline,plan,generate,prep,packGroups,climate,propose,apply,update,issues,savePlan,route,stats,shares}
 })();

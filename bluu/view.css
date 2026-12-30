@@ -1525,12 +1525,24 @@ body:is([data-tab=home],[data-tab=ask]) #toast:not(.on),
 .trLobby .trPlanner{display:grid;gap:10px;margin-bottom:15px}
 .trPlanLine,.trPlanHint,.trLaunch,.trDayBar,.trClay i small,.trDays small{display:flex;align-items:center}
 .trPlanLine{gap:8px;background:var(--v-pane);border-radius:21px;box-shadow:var(--v-shadow);border:1px solid var(--v-border);min-height:51px;padding:8px 13px}
-.trPlanLine:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+@supports selector(:has(*)){
+ .trPlanLine:has(textarea:focus){outline:2px solid var(--v-blue);outline-offset:2px}
+ .trPlanLine #trQuick:focus{outline:none;box-shadow:none}
+}
+:root.moreContrast .trPlanLine{border:2px solid var(--line)}
 .trPlanLine .i{color:var(--v-blue);width:19px;height:19px;flex:none}
-.trPlanLine input{width:100%;min-width:0;line-height:1.45;font-size:16px;padding:3px 0;background:none;color:var(--ink);border:0;box-shadow:none;outline:none}
-.trPlanLine input::placeholder{color:var(--ink2);opacity:1}
+.trPlanLine textarea{display:block;field-sizing:content;flex:1;width:100%;min-width:0;min-height:calc(1.45em + 6px);max-height:132px;margin:0;resize:none;overflow-wrap:anywhere;line-height:1.45;font-size:max(16px,1rem);padding:3px 0;background:none;color:var(--ink);border:0;box-shadow:none}
+.trPlanLine textarea:placeholder-shown+button{display:none}
+.trPlanLine .ico{flex:none;background:transparent;box-shadow:none;width:42px;height:42px;margin:-5px -8px -5px 0}
+.trPlanLine textarea::placeholder{color:var(--ink2);opacity:1}
 .trPlanHint{color:var(--v-blue);font-size:.8125rem;flex-wrap:wrap;gap:5px;overflow-wrap:anywhere}
 .trPlanHint:empty{display:none}
+/* Keep actions in a stable row as the number of extracted chips grows. */
+@media(max-width:794px){
+ .trLobby .trPlanner{grid-template-columns:minmax(0,1fr)}
+ .trLobby .trLaunch{grid-row:2;margin:2px 0}
+ .trLobby .trPlanLine{scroll-margin-block:12px 70px}
+}
 .trPlanHint span{background:var(--v-focus);padding:6px 10px;border-radius:15px;max-width:100%;font-weight:500}
 .trLaunch{gap:7px}
 .trLaunch .btn{padding:9px 13px;min-height:47px;flex:1;border-radius:16px;white-space:nowrap}
@@ -1580,7 +1592,7 @@ body:is([data-tab=home],[data-tab=ask]) #toast:not(.on),
 :root[data-tint=deep] body[data-tab=travel][data-sub=""]{background:linear-gradient(160deg,#243f5c,var(--bg))}
 :root[data-tint=deep] .trTicket{--ticket:#20384e!important}
 :root[data-tint=deep] .trTicket .trTicketCore,:root[data-tint=deep] .trTicket .trStub{background-image:linear-gradient(120deg,#3755775c,#213449a3)}
-:root[data-tint=deep] .trPlanLine input{background:transparent}
+:root[data-tint=deep] .trPlanLine textarea{background:transparent}
 :root[data-tint=deep] .trPlanLine{background:var(--v-pane)}
 
 /* Movement course browser */
@@ -2466,6 +2478,13 @@ body[data-tab=collection] #nav[aria-label="布嚕收藏冊"] [aria-current=page]
 /* Optional resources and documents live in separate stores. */
 .volSpace{background:linear-gradient(120deg,var(--space-soft),var(--v-wash));padding:14px 16px;border-radius:23px}
 .volSpace .volTop{margin:0}
+.volProgress{display:block;width:100%;height:7px;margin-top:10px;border:0;accent-color:var(--v-solid);border-radius:10px;overflow:hidden;color:var(--v-solid);background:var(--v-face)}
+.volProgress::-webkit-progress-bar{background:var(--v-face)}
+.volProgress::-webkit-progress-value{background-color:var(--v-solid);border-radius:10px}
+.volProgress::-moz-progress-bar{background:var(--v-solid);border-radius:10px}
+.volSpace .btn[data-a=volResume],.volSpace .btn[data-a=volPause],.volSpace .btn[data-a=volJob]{margin-top:10px;width:100%;min-height:44px}
+#modal .panel .btn:is([data-a=volPause],[data-a=bwPause])[hidden]{display:none!important}
+.volSpace .volInfo b{overflow-wrap:anywhere}
 .volSpace .volTop .btn{min-height:40px;background:var(--v-face);color:var(--v-blue)}
 .volInfo{display:flex;align-items:center;gap:18px;margin:10px 0 14px;line-height:1.34}
 .volInfo>div:last-child,.volLocal{display:grid;gap:3px}
@@ -3548,6 +3567,7 @@ body.low .vwModel.working img{animation:none!important}
 .vwTopic li{display:flex;gap:12px;padding:9px 0;align-items:center;font-size:.9375rem;color:var(--ink);line-height:1.55}
 .vwTopic li i{width:31px;height:31px;display:grid;place-items:center;flex:none;font:700 .875rem system-ui;background:var(--space-soft);color:var(--v-blue);border-radius:13px}
 .vwTry{width:100%;display:flex;flex-wrap:wrap;gap:6px}
+.vwTry a.btn{text-decoration:none;text-align:center}
 .vwTry .btn{padding:9px 11px;min-width:max-content;flex:1;min-height:44px}
 .vwConnection{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--v-face);padding:14px;border-radius:20px;margin-top:14px;color:var(--ink)}
 .vwConnection .btn{min-height:40px;padding:7px 14px}

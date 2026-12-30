@@ -25,6 +25,7 @@
  function valid(q){
   try{
    if(!legal(q)||!T.hasPlan(q)||!q.name.trim()||!Number.isInteger(q.size)||q.members.length!==q.size||q.size>60||q.cities.length>40||!Number.isFinite(q.per))return false;
+   if('totalBudget' in q&&(!T.fixedBudget(q)||q.totalBudget!==T.round(q.totalBudget)||q.per!==T.round(q.totalBudget/q.size)))return false;
    if(!plain(q.rates)||!plain(q.areas)||!plain(q.allocation)||!q.tags.every(x=>typeof x==='string'))return false;
    if(!Object.entries(q.rates).every(([k,r])=>/^[A-Z]{3}_[A-Z]{3}$/.test(k)&&Array.isArray(r)&&r.every(x=>T.date(x?.d)&&x.rate>0)))return false;
    const series=['members','stops','pack','bins','notes','todo','checks','ledger','files','photos','entries','places','pilgrims','posts','cards','ballots','team','finds','orders'];

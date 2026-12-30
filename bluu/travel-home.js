@@ -157,6 +157,40 @@
   }
   datesHint(f)
  };
+ // One editable amount. Changing the basis always keeps the number the
+ // user typed. Show its consequence beside the switch before saving.
+ function amounts(pref){
+   const total=T.fixedBudget(pref);
+   const field=h`<div class="trAmount fld bkField">
+     <div role="group" aria-label="預算方式">
+      ${[['per','每人預算'],['all','總預算']].map(([k,title])=>h`<button type="button" data-a="trBasis:${k}" aria-label="${title}" aria-pressed="${String((k==='all')===total)}">${title}</button>`)}
+     </div>
+     <input type="hidden" name="budgetBasis" value="${total?'all':'per'}">
+     <input class="in" name="per" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="旅行預算" aria-label="${total?'總預算':'每人預算'}" value="${total?pref.totalBudget:pref.per||''}" autocomplete="off" aria-describedby="trEstimate">
+   </div>`;
+   return h`<div class="trFunds">${group(field,select('base','幣別',T.currencies,pref.base||'TWD'))}
+      <small id="trEstimate" aria-live="polite"></small></div>`
+ }
+ function estimate(f){
+   const {budgetBasis,per,size,base}=f.elements;
+   const all=budgetBasis.value==='all',amount=Number(per.value),n=Number(size.value);
+   let text='';
+   if(!per.validity.valid)text='請核對預算';
+   else if(!per.value)text=per.dataset.conflict?'請確認預算':'';
+   else if(size.validity.valid&&n>1){
+     text=all?'每人約 '+T.money(amount/n,base.value):'共 '+T.money(amount*n,base.value)
+   }
+   const output=$('#trEstimate',f);
+   if(output.textContent!==text)output.textContent=text
+ }
+ ACTS.trBasis=(k,el)=>{
+   const f=el.closest('form'),o=Sheet.top();
+   if(!f||o?.id!==f.id||o.busy||!['all','per'].includes(k))return;
+   f.elements.budgetBasis.value=k;
+   f.elements.per.setAttribute('aria-label',k==='all'?'總預算':'每人預算');
+   for(const b of $$('.trAmount button',f))b.setAttribute('aria-pressed',String(el===b));
+   estimate(f)
+ };
  const launch=(pref={},kind='new')=>{
   const orig=kind==='edit',isCopy=kind==='copy',d0=isCopy?'':pref.start;
   const defaults=(pref.cities||[]).map(c=>c.name).join('、')||pref.dest;
@@ -169,8 +203,8 @@
     ${orig?'':dateButtons()}
     <small id="trRange" aria-live="polite">${ic('route')}<span class="brTripRangeText"></span></small>
    </div>
-   ${group(num('size','人數',pref.size||1,{req:true,min:1,max:60,step:1}),select('pace','節奏',T.paces,pref.pace||'經典'))}
-   ${group(num('per','每人預算',pref.per||'',{ph:'選填',step:.01}),select('base','幣別',T.currencies,pref.base||'TWD'))}
+   ${group(num('size','人數',pref.checkSize?'':pref.size||1,{req:true,min:1,max:60,step:1}),select('pace','節奏',T.paces,pref.pace||'經典'))}
+   ${amounts(pref)}
    <h3>想體驗什麼？</h3>
    <div class="trTags">${T.interests.map(t=>check('theme',t,pref.tags?.includes(t),t))}</div>
    ${input('name','手帳名稱',isCopy?'':pref.name,'text',{ph:'例如東京春日旅行',maxlength:66})}
@@ -186,12 +220,12 @@
   return K.form(orig?'編輯旅行':isCopy?'複製旅行':'開始一趟旅行',body,async(v,f,o)=>{
    const stops=T.split(v.dest),known=n=>o.chosen?.get(n)||pref.cities?.find(c=>c.name===n);
    if(A.needCities(stops.filter(n=>!known(n)))&&!await A.resolveForm(f))return;
-   const args={...v,cities:stops.map(n=>known(n)||A.get(n)),tags:new FormData(f).getAll('theme')};
+   const args={...v,totalBudget:v.budgetBasis==='all'&&v.per!==''?Number(v.per):null,cities:stops.map(n=>known(n)||A.get(n)),tags:new FormData(f).getAll('theme')};
    if(orig){
     const p=T.update(T.copy(pref),args,!!v.move);
-    if(v.start!==pref.start||v.end!==pref.end||v.dest!==defaults||args.size!=pref.size||args.per!=pref.per){
+    if(v.start!==pref.start||v.end!==pref.end||v.dest!==defaults||p.size!==pref.size||p.per!==pref.per||p.totalBudget!==pref.totalBudget||p.base!==pref.base){
       const count=p.stops.filter(x=>x.d<p.start||x.d>p.end).length;
-      return J.proposal(p,{confirm:h`<p>${span(pref)} → ${span(p)}</p><p>${p.size} 人 · 總預算 ${T.money(p.size*p.per,p.base)}</p>${count?quiet(count+' 站在新日期範圍外，會留在待安排清單。'):''}`,msg:'旅行資料已更新'})
+      return J.proposal(p,{confirm:h`<p>${span(pref)} → ${span(p)}</p><p>${p.size} 人 · 總預算 ${T.money(T.budgetOf(p),p.base)}</p>${count?quiet(count+' 站在新日期範圍外，會留在待安排清單。'):''}`,msg:'旅行資料已更新'})
     }
     return J.proposal(p,{all:true,msg:'旅行資料已更新'})
    }
@@ -214,12 +248,15 @@
    const el=f.elements.start;
    const fresh=!el.dataset.draftReady;
    if(fresh){
+     if(pref.checkBudget)f.elements.per.dataset.conflict='1';
+     for(const key of ['size','per','base'])f.elements[key].addEventListener('input',()=>estimate(f));
      el.dataset.draftReady='1';
      if(orig||pref.checkEnd)el.setAttribute('data-edit-trip','');
      if(pref.draftDays&&!orig&&!isCopy){el.dataset.days=pref.draftDays;el.dataset.lastEnd=f.elements.end.value}
    }
+   estimate(f);
    datesHint(f);
-   if(fresh&&pref.checkEnd)$('#trRange span',f).textContent='請確認回程日期';
+   if(fresh&&(pref.checkDate||pref.checkEnd))$('#trRange span',f).textContent=pref.checkDate?'請確認日期':'請確認回程日期';
   }})
  };
  J.launch=launch;

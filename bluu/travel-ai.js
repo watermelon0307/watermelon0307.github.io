@@ -223,9 +223,10 @@
   return code
  }
  const problems={
-  stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定可用模型，請查看 AI 設定',
+  stale:'手帳或帳號變更，請重新開啟',demo:'尚未設定模型，請開啟 AI 設定',
+  paused_check:'已停止檢查，需求尚未送出',
   unavailable:'預設模型無法使用，請查看 AI 設定',
-  login:'請登入餘溫，再連接官方模型',link:'尚未設定模型，可連接餘溫',
+  login:'請登入餘溫，再連接官方模型',link:'請連接餘溫模型',
   save_model:'模型未儲存，請檢查 AI 設定',lookup_timeout:'讀取模型逾時，請重新檢查',
   service:'餘溫服務暫時無法使用',upstream:'模型服務暫時無法使用',
   provider_config:'請檢查服務網址和模型名稱',provider:'模型回覆異常，請檢查服務',
@@ -286,7 +287,7 @@
   return h`<div class="trAiHandoff">
     ${carry?h`<div class="trPaper">${details.join(' · ')}</div>
      ${quiet('只帶上方資料，原手帳不變')}
-     ${btn('trAiContinue','帶入餘溫接續規劃','wide','spark')}
+     ${btn('trAiContinue','連接餘溫 AI 並帶入','wide','spark')}
      <small role="status" class="trCarryStatus"></small>`:''}
     <a class="btn wide ${carry?'s sm':''}" target="_blank" rel="noopener noreferrer" href="${osUrl()+'&bluuPlan=new'}">${carry?'開啟空白表單':h`${ic('spark')}開啟餘溫 AI 規劃`}</a>
   </div>`
@@ -379,7 +380,7 @@
  function payload(p,days,user,budget,places){
   const s=offer(p);
   return {cities:[...new Set(days.map(x=>x.city))],pace:s.pace,themes:s.themes,transport:s.transport,days,
-   ...(budget?{people:p.size,...(p.per?{perPerson:p.per,currency:p.base,tripDays:T.days(p)}:{})}:{}),
+   ...(budget?{people:p.size,...(T.budgetOf(p)?{...(T.fixedBudget(p)?{totalBudget:p.totalBudget}:{perPerson:p.per}),currency:p.base,tripDays:T.days(p)}:{})}:{}),
    ...(places?.length?{alreadyPlanned:places}:{}),...(user?{request:user}:{})}
  }
  function consent(p,next,opt={}){
@@ -437,14 +438,15 @@
    if(!submit)return;
    const can=!!model&&!lookup&&ready(),open=slots(f).some(x=>x.free.length);
    submit.disabled=!!run||!can;
-   submit.textContent=run?'規劃中…':lookup?'確認模型…':message&&can?'重新送出':'確認送出';
-   submit.hidden=(!can&&!lookup)||!open;
-   $('#modal [data-a="trAiCancel"]').hidden=!run;
+   submit.textContent=run?'規劃中…':message&&can?'重新送出':'確認送出';
+   submit.hidden=!can||!open;
+   const cancel=$('#modal [data-a="trAiCancel"]');
+   cancel.hidden=!run&&!lookup;cancel.textContent=lookup?'停止檢查':'停止';
    const local=$('#modal [data-a="trLocalDraft"]');if(local)local.hidden=!!run;
    const {mode,provider,model:id}=model||{};
-   dev.innerHTML=val(h`<div class="trAssistantTitle">${img(run?'s_think':'s_sit')}<span>
+   dev.innerHTML=val(h`<div class="trAssistantTitle">${img(run||lookup?'s_think':'s_sit')}<span>
      <b>${lookup?'正在確認餘溫模型':mode==='own'||mode==='official'?[provider,id].filter(Boolean).join(' · ')||'餘溫預設模型':mode==='legacy'?'裝置提供的 AI':hst?'餘溫 AI':'請在餘溫內使用 AI'}</b>
-     <small>${mode==='official'?'官方服務可能使用虹幣':mode==='own'?'自訂服務依供應商計費':mode==='legacy'?'依裝置服務計費':hst?'沿用你的預設模型':'僅在確認後送出'}</small>
+     <small>${lookup?'尚未送出行程':mode==='official'?'官方服務可能使用虹幣':mode==='own'?'自訂服務依供應商計費':mode==='legacy'?'依裝置服務計費':hst?'沿用你的預設模型':'僅在確認後送出'}</small>
      </span>${hst&&!run?btn('trAiSetup','AI 設定','s sm'):''}</div>
      ${!ready()?goOnline(p):''}
      ${hst&&!can&&!lookup?h`<div class="trAiRecovery">
@@ -470,12 +472,18 @@
     if(!hst.current())throw fault('stale');
     const route=await AI.until(request.signal,()=>hst.planningRoute?
       hst.planningRoute(request.signal,connect):hst.route(request.signal));
+    if(request!==lookup||request.signal.aborted)return;
     if(!hst.current())throw fault('stale');
     if(!['own','official'].includes(route?.mode))throw fault('demo');
     model=route
-   }catch(e){describe(request.signal.aborted?'lookup_timeout':reason(e))}
-   finally{clearTimeout(timer);if(lookup===request){lookup=null;paint(f,o)}}
+   }catch(e){
+     if(request===lookup)describe(request.signal.aborted?'lookup_timeout':reason(e))
+   }finally{
+     clearTimeout(timer);
+     if(lookup===request){lookup=null;paint(document.getElementById(o.id)||f,o)}
+   }
   }
+  const partyLabel=()=>p.size+' 人'+(T.fixedBudget(p)&&p.totalBudget?' · 共 '+T.money(p.totalBudget,p.base):p.per?' · 每人 '+T.money(p.per,p.base):'');
   function summary(f){
    const {parts,selected,all,available,done,hints,text}=prepare(f),s=offer(p);
    f.hasRequest=!!text;
@@ -491,6 +499,7 @@
     ${!available.length?h`<p>已無空檔，不會送出</p>`:done.size?h`<p>已保留 ${done.size} 天回覆，僅補送其餘日期</p>`:
       resume?.blocks.length&&model?h`<p>需求已變更，將重新規劃</p>`:''}
     <details${attr('open',expanded)}><summary>查看送出內容 · ${parts.length} 次請求</summary>
+    ${parts.length&&f.elements.budget.checked?h`<p class="trAiSpending">${partyLabel()}</p>`:''}
     ${all.map(x=>h`<p>第 ${x.day} 天　${x.city} · ${x.month} 月週${x.weekday}<small>${done.has(x.day)?'已收到回覆':x.free.join('、')||'已排滿，不送出'}</small>${hints&&hints.has(x.day)?h`<small>參考景點　${hints.get(x.day).join('、')}</small>`:''}</p>`)}
     ${names.length?h`<p>可選景點　${names.join('、')}</p>`:''}
     </details>`);
@@ -514,7 +523,24 @@
    if(needsRefresh&&o===dlg){needsRefresh=false;refresh(document.getElementById(o.id),o)}
    else modelReady()
   }
-  function stop(){if(run){run.user=true;run.abort()}}
+  // Detach before aborting. A slow host adapter may still resolve after
+  // a cancel or a quick round trip to Settings. It cannot replace a newer
+  // model, erase an explanation or turn a status check into a submission.
+  function detach(code=''){
+   const old=lookup;if(!old)return;
+   lookup=null;old.abort();
+   if(code&&alive(dlg)){
+     describe(code);
+     paint(document.getElementById(dlg.id),dlg)
+   }
+  }
+  function offline(){
+   if(lookup)detach('offline')
+  }
+  function stop(){
+   if(run){run.user=true;run.abort()}
+   else if(lookup)detach('paused_check')
+  }
   const privateSource=Sheet.st.some(o=>o.protected);
   const dlg=form('AI 安排行程',()=>h`<div class="trPlanner">
    <div class="trAiModel"></div><div role="status" aria-live="polite" class="trAiStatus"></div>
@@ -526,7 +552,7 @@
    ${imported?h`${check('shareRequest','附上這段文字')}<small class="trShareHint" role="status"></small>`:h`<small>會附上文字，請勿填寫個資</small>`}
    <div class="trPaper trAiShare"></div>
    ${T.days(p)>1?check('separate','逐天送出，適合較慢的模型'):''}
-   ${check('budget','附上 '+p.size+' 人'+(p.per?' · 每人 '+T.money(p.per,p.base):''))}
+   ${check('budget','附上 '+partyLabel())}
    ${p.stops.some(x=>x.keep)?check('includePlaces','附上已指定景點'):''}
    ${quiet('不自動附上完整日期、預約或健康紀錄','safePin')}
    ${quiet('資料會傳送給所選服務商')}
@@ -539,7 +565,7 @@
     o.local=()=>{if(!run&&!existing)next(p)};
     o.planSettings=(account=false)=>{
      if(run||!hst)return;
-     lookup?.abort();
+     detach();
      needsRefresh=true;
      // A protected question is cleared on backgrounding. Come back to a
      // fresh consent sheet, never restoring its text or transmitting it.
@@ -570,10 +596,13 @@
     summary(f);
     if(!model||needsRefresh){needsRefresh=false;refresh(f,o)}else paint(f,o)
    },
-   onClose(){unwatch?.();removeEventListener('online',modelReady);removeEventListener('bluu:visible',onReturn);removeEventListener('pagehide',stop);lookup?.abort();stop()}
+   onClose(){
+    unwatch?.();removeEventListener('online',modelReady);removeEventListener('offline',offline);
+    removeEventListener('bluu:visible',onReturn);removeEventListener('pagehide',stop);detach();stop()
+   }
   });
   unwatch=hst?.onModelReady?.(modelReady);
-  addEventListener('online',modelReady);
+  addEventListener('online',modelReady);addEventListener('offline',offline);
   addEventListener('bluu:visible',onReturn);addEventListener('pagehide',stop);
 
 
@@ -674,30 +703,75 @@
   if(end&&end<start)return null;
   return {start,end,raw,weekend:b==='末'}
  }
+ // The quick field mixes dates, budgets, durations and people. Mask quantities
+ // before reading the calendar so "2.5 萬" cannot turn into a February trip.
+ const numeral='(?:\\d{1,2}|[一二兩三四五六七八九十]{1,3})';
+ const adults=new RegExp('(?<!\\d)('+numeral+')(?:位|個|名)?(?:大人|成人|大)(?!學生|學|型|床|早|街|景|樓|隊|廳)','g');
+ const children=new RegExp('(?<!\\d)('+numeral+')(?:位|個|名)?(?:小朋友|小孩|兒童|孩子|嬰兒|幼兒|小(?!時|月|組|學|鎮|費|型|站|島|吃|店|段|早))','g');
+ const parties=new RegExp('(?<!\\d)('+numeral+')(?:個人|人|位)(?!民|大人|成人|兒童|孩子|小|嬰兒|幼兒)','g');
+ function party(text){
+  const given=re=>Array.from(text.matchAll(re),m=>count(m[1]));
+  const grown=given(adults),young=given(children),group=given(parties);
+  const specified=grown.length===1?grown[0]+young.reduce((sum,n)=>sum+n,0):0;
+  if(group.length>1||grown.length>1||group.length&&specified&&group[0]!==specified)return -1;
+  return group[0]||specified
+ }
+ function tripDates(s,base){
+  const year=+base.slice(0,4),month=+base.slice(5,7);
+  const word=/[一二兩三四五六七八九十]{1,3}(?=月|日(?!遊|游|行程|旅行)|號)/g;
+  const money=/(?:總?預算|旅費|費用|每天|每晚|每日|每人|人均|約|NT\$|US\$|台幣|日圓|日元|美元|人民幣|[¥$€£₩])(?:共|是|為|:|約)?\d[\d,]*\.\d+(?![\d年月號日])|(?<!\d)\d[\d,]*\.\d+(?=萬|千|元|塊|台幣|日圓|美元|人民幣|[a-z]{3})/gi;
+  const span=/(?<![\d\/.月])(?:\d{1,3}|[一二兩三四五六七八九十]{1,3})[~至到–—-](?:\d{1,3}|[一二兩三四五六七八九十]{1,3})(?:天|晚|夜|日遊|位|人)/g;
+  return s.replace(money,'，').replace(span,'，')
+   .replace(/(這|本|下下|下)(?:個)?月(?:的)?(?=[\d一二兩三四五六七八九十]{1,3}[日號])/g,(_,k)=>{
+     const at=month-1+(k==='下'?1:k==='下下'?2:0);
+     return (year+Math.floor(at/12))+'年'+(at%12+1)+'月'
+   })
+   .replace(word,m=>String(count(m)))
+   .replace(/(今|明|後)年(?:的)?(?=\d{1,2}[月.\/-])/g,(_,when)=>String(year+['今','明','後'].indexOf(when))+'年')
+ }
+ // These short regional names are useful even before the optional city
+ // index is open. Do not infer a destination from arbitrary private text.
+ const regions=new Set('沖繩 福岡 札幌 北海道 那霸 別府 神戶 奈良 橫濱 仙台 名古屋 長崎 由布院 廣島 金澤 鎌倉 沖繩島 大阪府 濟州島 濟州 釜山 仁川 慶州 大邱 香港 澳門 上海 杭州 北京 南京 蘇州 青島 成都 廣州 深圳 重慶 西安 廈門 高雄 台南 宜蘭 花蓮 台中 新竹 台東 新北 台北 桃園 新加坡 倫敦 紐約 西雅圖 洛杉磯 舊金山 巴黎 羅馬 柏林 河內 峴港 胡志明市 曼谷 清邁 吉隆坡'.split(' '));
+ const regionNames=new RegExp([...regions].sort((a,b)=>b.length-a.length).join('|'),'g');
+ const ambiguousDates=/(?:\d{1,2}[日號]?)(?:還是|或者|或是|或|改到|改成|改為)(?:改成)?(?:\d|下|這|本|明)/;
  function planPrefs(text){
   const q=String(text||'').normalize('NFKC').trim().slice(0,400);
   const pref={};
   // Only a stated per-person amount belongs in this field. A group or
   // daily budget must never silently be multiplied by the party size.
   const codes={'台幣':'TWD','新台幣':'TWD','日幣':'JPY','日圓':'JPY','日元':'JPY','美元':'USD','美金':'USD','人民幣':'CNY','韓元':'KRW','韓圓':'KRW','歐元':'EUR','港幣':'HKD','英鎊':'GBP','NT$':'TWD','US$':'USD'};
+  const amounts=[];
   const s=q.replace(/臺/g,'台').replace(/(\d)\s+(?=\d)/g,'$1，').replace(/\s+/g,'').replace(
-   /(?:每人|一人|人均)(?:旅費|預算|費用)?(?:約|是|為|:)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|NT\$|US\$|[a-z]{3})?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(萬|千)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|[a-z]{3})?(?![\d.年月日天個人位晚夜\/~至到–—-])/i,
-   (whole,a,n,f,unit,b)=>{
+   /(每人|一人|人均|總預算|總旅費|總費用|預算(?:總共|共計|共|合計)|旅費(?:總共|共計|共|合計))(?:旅費|預算|費用)?(?:約|是|為|:|共)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|NT\$|US\$|[a-z]{3})?(\d{1,3}(?:,\d{3})+|\d+)(\.\d{1,2})?(萬|千)?(新?台幣|日幣|日圓|日元|美元|美金|人民幣|韓元|韓圓|歐元|港幣|英鎊|[a-z]{3})?(?![\d.萬千年月日天個人位晚夜\/~至到–—-]|或|改[為成])/gi,
+   (whole,kind,a,n,f,unit,b,at,src)=>{
+    if(/(?:每日|每天|每晚|每月|住宿|機票|餐費|交通|房間|不是|不要|不含|別用)$/.test(src.slice(0,at)))return whole;
     const currency=(a||b||'TWD').toUpperCase(),code=codes[currency]||currency;
     const price=Math.round(Number(n.replaceAll(',','')+(f||''))*(unit==='萬'?10000:unit==='千'?1000:1)*100)/100;
     if(!T.currencies.includes(code)||price<=0||price>1e9||a&&b)return whole;
-    pref.per=price;pref.base=code;
+    amounts.push({[/^(每人|一人|人均)$/.test(kind)?'per':'totalBudget']:price,base:code});
     return '，'
    });
+  if(amounts.length===1)Object.assign(pref,amounts[0]);
+  else if(amounts.length>1)pref.checkBudget=true;
   const pace=T.paces.filter(k=>s.includes(k)&&!s.includes('不要'+k)&&!s.includes('不想'+k));
   if(pace.length===1)pref.pace=pace[0];
-  const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
-  const dates=s.match(stamp),relative=dates?null:relativeTrip(s);
+  const base=today(),raw=tripDates(s,base);
+  const stamp=/(?<!\d)(?:(\d{4})[.年\/-])?(\d{1,2})[.月\/-](\d{1,2})(?!\d)[日號]?(?:[~至到–—-](?:(\d{4})[.年\/-])?(?:(\d{1,2})[.月\/-])?(\d{1,2})[日號]?(?!\d))?/;
+  const conflict=ambiguousDates.test(raw);
+  const dates=conflict?null:raw.match(stamp),relative=dates||conflict?null:relativeTrip(raw,base);
   const when=(y,m,d)=>[y,String(m).padStart(2,'0'),String(d).padStart(2,'0')].join('-');
-  if(dates){
-   const [,yr,month,d,yr2,month2,d2]=dates;
-   let year=Number(yr||today().slice(0,4));
-   if(!yr&&when(year,month,d)<today())year++;
+  if(conflict)pref.checkDate=true;
+  else if(dates){
+   let [,yr,month,d,yr2,month2,d2]=dates;
+   // Accept a separated return only when it is clearly labelled. A second
+   // date may instead be a hotel, event or flight inside the trip.
+   if(!d2){
+    const after=raw.slice(dates.index+dates[0].length);
+    const back=after.match(stamp);
+    if(back&&!back[4]&&!back[6]&&(/(?:回程|回來|回國|回家|返回|回去|回台|回港|飛回|返程|回$)/.test(after.slice(back.index+back[0].length).slice(0,5))||/(?:回程|回國|返程)(?:是|在|:)?$/.test(after.slice(0,back.index))))[,yr2,month2,d2]=back
+   }
+   let year=Number(yr||base.slice(0,4));
+   if(!yr&&when(year,month,d)<base)year++;
    const start=when(year,month,d);
    if(T.date(start)){
     pref.start=start;
@@ -706,28 +780,34 @@
      if(T.date(end)&&T.diff(start,end)>=0&&T.diff(start,end)<730)pref.end=end;
      else pref.checkEnd=true
     }
-   }
+   }else pref.checkDate=true
   }else if(relative){
    pref.start=relative.start;if(relative.end)pref.end=relative.end
-  }else if(/(?:明天|後天)(?:出發|去|到|起)/.test(s))pref.start=T.shift(today(),s.includes('後天')?2:1);
-  const rest=relative?s.replace(relative.raw,''):s.replace(stamp,'');
-  const len=count(lengthRE.exec(rest)?.[1])||(relative?.weekend?2:0),size=count(/(?<!\d)(\d{1,2}|[一二兩三四五六七八九十]{1,3})(?:個人|人|位)(?!民)/.exec(rest)?.[1]);
+  }else if(/(?:明天|後天|明日|後日)(?:出發|去|到|起)/.test(raw)){
+   pref.start=T.shift(base,/後天|後日/.test(raw)?2:1)
+  }
+  const rest=relative?raw.replace(relative.raw,''):raw.replace(stamp,'');
+  const nights=count(/(?:住宿|住|過夜)(\d{1,3}|[一二兩三四五六七八九十]{1,3})[晚夜]/.exec(rest)?.[1]);
+  const len=count(lengthRE.exec(rest)?.[1])||(nights?nights+1:relative?.weekend?2:0);
   if(len>0&&len<=730&&!pref.end&&!pref.checkEnd){
    pref.draftDays=len;
    if(pref.start)pref.end=T.shift(pref.start,len-1)
   }
+  const size=party(rest);
   if(size>0&&size<=60)pref.size=size;
+  else if(size||/(?:\d|[一二兩三四五六七八九十])[~至到–—-](?:\d|[一二兩三四五六七八九十]){1,2}(?:人|位)/.test(s))pref.checkSize=true;
   const positive=rest.replace(/(?:不去|不要|不想|排除|避開|不含)[^,。!;、，]{1,16}/g,'');
   const origin=positive.match(/(?:從|由)([\p{Script=Han}]{2,10}?)(?:前往|出發|到|去|飛往|飛|至)/u);
   if(origin)pref.origin=origin[1];
   const route=origin?positive.replace(origin[0],'去'):positive;
-  const places=A.mentioned(route);
+  const places=A.mentioned(route),regional=route.match(regionNames);
   // Prefer a short explicit destination for non-featured cities. Resolve its
   // exact country and timezone with the usual picker *after* the user opens it.
   const other=route.match(/(?:^(?:去|想去|旅行|旅遊)|前往|去|安排|規劃)(?:到|去)?([\p{Script=Han}]{2,8}?)(?=出發|旅行|旅遊|行程|(?:[一二兩三四五六七八九十]|\d)+[日天]|$)/u)?.[1]?.replace(/的$/,'');
   const multi=route.replace(/^.*?(?:前往|去|安排|規劃)(?:到|去)?/,'').match(/^([\p{Script=Han}]{2,6}(?:[、→][\p{Script=Han}]{2,6}?)+)(?:的)?(?:出發|旅行|旅遊|行程|(?:[一二兩三四五六七八九十]|\d)+[日天]|$)/u)?.[1];
   if(multi&&!/規劃|幫我|安排|準備|行程|景點|前往|出發|旅行|旅遊|想去|目的地|人|希望/.test(multi))pref.dest=multi.replaceAll('→','、');
   else if(places.length)pref.dest=places.map(c=>c.name).join('、');
+  else if(regional)pref.dest=[...new Set(regional)].join('、');
   else if(other&&other.length>=2&&!/(?:規劃|行程|旅行|安排|旅遊|出國|景點|一下|這趟|日期|天|我的|明年|下週|明日|下個|本週|個人|出發|希望|我們)/.test(other))pref.dest=other;
   pref.tags=T.interests.filter(k=>positive.includes(k));
   return pref
@@ -747,7 +827,7 @@
  function offerSetup(pref,source='quick',local){
   const planStart=sharedFields(pref);
   Sheet.open({title:'AI 安排行程',localDraft:pref,planStart,local,
-   body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>在餘溫接續規劃</b><small>沿用你的模型，確認後才送出</small></span></div>
+   body:()=>h`<div class="trAssistantTitle">${img('s_think')}<span><b>連接餘溫 AI</b><small>沿用你的模型，確認後才送出</small></span></div>
     ${goOnline(planStart)}`,
    foot:()=>source==='stored'?btn('close','返回手帳','s wide'):
     source==='draft'?btn('trLocalDraft','改用本機','s wide','plane'):btn('trNew','本機新增旅行','s wide','plane'),
@@ -767,9 +847,13 @@
  };
  ACTS.trPlanAI=mode=>plan(mode==='ask'?$('#trTalk')?.elements.q.value||'':'',mode==='day');
  const intent=q=>{
+  if(window.BluuGuide?.connection(q))return false;
   const s=String(q||'').normalize('NFKC').replace(/\s+/g,'');
-  if(/(?:規劃|安排|幫我排|出發|去|旅遊|旅行|前往)/.test(s)&&/\d{1,2}(?:[月.\/-])\d{1,2}/.test(s)&&(A.mentioned(s).length||/去.{2,12}(?:旅行|旅遊)/.test(s)))return true;
-  if(/(?:規劃|安排|出發|去|旅遊|旅行|前往)/.test(s)&&/(週|周|星期|禮拜)[一二三四五六日天末1-7]/.test(s)&&A.mentioned(s).length&&relativeTrip(s))return true;
+  if(/(?:規劃|安排|幫我排|出發|去|旅遊|旅行|前往)/.test(s)&&!/(?:不要|不想|取消|避免)(?:去|旅行|規劃|安排)/.test(s)){
+   const dated=/(?:\d{1,2}[月.\/-]\d{1,2}|月(?:的)?[\d一二兩三四五六七八九十]{1,3}[日號]|住[\d一二兩三四五六七八九十]{1,3}[晚夜])/.test(s)
+     ||/(?:週|周|星期|禮拜)[一二三四五六日天末1-7]/.test(s)&&relativeTrip(s);
+   if(dated&&(A.mentioned(s).length||s.replaceAll('臺','台').search(regionNames)>=0||/去.{2,12}(?:旅行|旅遊)/.test(s)))return true
+  }
   return /(?:規劃|安排|重排|排行程|設計|生成|制定|計畫|规划|计画).{0,68}(?:旅行|行程|旅遊|景點|旅程|天遊|日遊|旅游|游玩)|(?:旅行|旅遊|行程|旅程|景點|旅游).{0,16}(?:規劃|安排一下|重排|排一下|幫我排|规划)|(?:幫我|幫忙|請|帮我|请).{0,12}排.{0,8}(?:行程|旅行|旅遊)|^(?:AI\s*)?排行程|(?:重排|規劃|安排|安排一下|幫我排|帮我排|规划).{0,6}第.{1,3}[天日]|(?:行程|行程表)安排|(?:幫我|請|帮我|请)安排.{1,12}(?:天|日)(?:兩|三|四|五|六|七|八|九|十|\d+)?夜/i.test(s)||/(?:幫我排|幫我規劃|安排行程|出國|想去|旅遊|旅行|規劃|景點|行程)/.test(s)&&lengthRE.test(s)||(/(?:天|日)[一二兩三四五六七八九十\d]+夜/.test(s)&&!!A.mentioned(s).length)
  };
  Object.assign(J,{fixedStop:fixed,planGaps:gaps,online:consent,aiAvailable:ready,planWithAI:plan,planIntent:intent,planPrefs,relativeTrip,requestPlan,suggested,aiReview:review,offer})

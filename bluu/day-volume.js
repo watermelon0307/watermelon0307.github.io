@@ -183,41 +183,57 @@ const BluuVolume=window.BluuVolume=(()=>{
  const alive=o=>o&&!o.closed&&Sheet.top()===o;
  const show=(o,text)=>{
     o.msg=text;
-    if(alive(o)){const box=$('#volStatus');if(box)box.textContent=text}
+    if(alive(o)){const box=$('#volStatus');if(box&&box.textContent!==text)box.textContent=text}
  };
+ // Keep progress when the sheet is put away. No filenames or profile
+ // data are persisted by the panel. The worker is the source of truth.
+ let running=null,lastSelection=null;
+ const drawer=o=>o.local?null:o.job?.op==='get'?()=>h`<button class="btn s" data-a="close">繼續使用</button>
+    <button class="btn" data-a="volPause"${BluuKit.attr('hidden',!o.job.canPause)}>暫停下載</button>`:
+    o.picking?()=>actions(o):null;
  const get=async(o,op='list',part='')=>{
     if(o.busy)return;
     o.busy=true;o.failure=false;
     const tick=op==='remove'?'移除中':op==='get'?'下載中':'計算中';
-    show(o,tick+'…');
-    if(alive(o)&&o.items.length)Sheet.refresh()
-    let channel,t;
-    try{
-       const reg=await navigator.serviceWorker.getRegistration('./');
-       if(!reg?.active||reg.scope!==new URL('./',location.href).href)throw Error('unavailable');
-       channel=new MessageChannel();
-       const items=await new Promise((resolve,reject)=>{
-          const wait=()=>{clearTimeout(t);t=setTimeout(()=>reject(Error('timeout')),op==='list'?9000:180000)};
-          wait();
-          channel.port1.onmessage=({data})=>{
-             if(data.error)return reject(Error(data.error));
-             if(Array.isArray(data.items))return resolve(data.items);
-             wait();show(o,tick+' '+data.at+' / '+data.total)
-          };
-          reg.active.postMessage({type:'bluu:parts',op,part},[channel.port2])
-       });
+    const job=o.job={op,part,controller:new AbortController(),canPause:op==='get'};
+    if(op==='get')running=o;
+    const read=items=>{
        const a=items.filter(x=>Object.hasOwn(choices,x.part)&&['count','have','bytes','held'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0));
-       o.items=Object.keys(choices).map(id=>a.find(y=>y.part===id)).filter(Boolean);
-       if(op!=='list'){o.chosen.clear();o.picking=false;o.foot=null}
+       o.items=Object.keys(choices).map(id=>a.find(y=>y.part===id)).filter(Boolean)
+    };
+    const track=()=>{
+       show(o,job.controller.signal.aborted?'正在暫停…':tick+(job.total?' '+job.at+' / '+job.total:'…'));
+       if(!alive(o)||o.local)return;
+       const pause=$('#modal [data-a=volPause]'),bar=$('#volBar');
+       if(pause)pause.hidden=!job.canPause;
+       if(bar){bar.max=job.total||1;bar.value=job.at||0}
+    };
+    track();o.foot=drawer(o);
+    if(alive(o)&&o.items.length){
+       if(op==='get')$('#modal .body').scrollTop=0;
+       Sheet.refresh()
+    }
+    try{
+       read(await BluuShell.materials(job,track));
+       if(op!=='list'){
+          o.chosen.clear();o.picking=false;
+          if(op==='get')lastSelection=null
+       }
+       if(lastSelection&&!o.items.some(x=>lastSelection.includes(x.part)&&todo(x)))lastSelection=null;
        show(o,op==='list'?'僅計選用素材':op==='get'?'已儲存離線副本':'已移除所選副本')
     }catch(e){
-       o.failure=true;
-       show(o,e.message==='busy'?'另有素材處理中，請稍後更新':op==='list'?'素材清單尚未就緒':op==='get'?'下載中斷，請更新後重試':'未完成，請更新清單')
-    }finally{
-       o.busy=false;clearTimeout(t);channel?.port1.close();
-       if(alive(o)){
-          const y=$('#modal .body')?.scrollTop||0;Sheet.refresh();if($('#modal .body'))$('#modal .body').scrollTop=y
+       o.failure=e.message!=='paused';
+       if(op==='get'&&e.message!=='busy'){
+          lastSelection=Array.isArray(part)?part:[part];
+          o.picking=false;o.chosen.clear();
+          try{read(await BluuShell.materials({op:'list',controller:new AbortController()},()=>{}))}catch{}
        }
+       const msg={paused:'已暫停，完成的素材會保留',quota:'空間不足，可先移除部分素材',busy:'另有素材處理中，請稍後更新'};
+       show(o,msg[e.message]||(op==='list'?'素材清單尚未就緒':op==='get'?'下載中斷，已保留進度':'未完成，請更新清單'))
+    }finally{
+       if(o===running)running=null;
+       o.busy=false;o.job=null;o.foot=drawer(o);
+       if(alive(o))Sheet.refresh()
     }
  };
  const view=(o,x)=>{
@@ -231,17 +247,33 @@ const BluuVolume=window.BluuVolume=(()=>{
       ${done?'':icoBtn('volPart:get:'+id,'download','下載'+n)}
       ${x.have?icoBtn('volPart:remove:'+id,'trash','移除'+n):''}</div>`
  };
+ const state=()=>window.BluuInstall?(document.documentElement.dataset.offline||'installing'):'';
  const offline=o=>{
+    const status=state(),update=document.documentElement.dataset.offlineUpdate;
+    if(status&&status!=='ready'){
+      const failed=status==='unavailable';
+      return h`<section class="volSpace">
+        <div class="volInfo"><div class="volFigure" aria-hidden="true" style="--done:0deg">${img('dy_box')}</div>
+          <div role="status"><b>${failed?'離線安裝未完成':'正在準備離線版'}</b>
+            <small>${failed?'連線後可重試，保留現有紀錄':'可以先使用其他功能'}</small></div>
+        </div>
+        ${failed?btn('volRetry','重試安裝','s sm','download'):''}
+      </section>`
+    }
     const all=sum(o.items,'bytes'),held=sum(o.items,'held');
     const pts=visible(o),groups=new Set(pts.map(x=>choices[x.part][2]));
     return h`<section class="volSpace">
       <div class="volTop"><b>離線素材</b>${btn('volRefresh','更新','g sm')}</div>
-      <div class="volInfo">
+      ${status?h`<small role="status">${update==='waiting'?'新版就緒，關閉全部布嚕分頁再開啟':update==='loading'?'離線版可用，正在更新':'離線版可用'}</small>`:''}
+      ${o.items.length?h`<div class="volInfo">
         <div class="volFigure" style="--done:${all?360*held/all:0}deg" aria-hidden="true">${img('dy_box')}</div>
         <div><small>已儲存</small><strong>${sizes(held)}</strong>
          <span>共 ${sizes(all)} · ${o.items.filter(x=>!todo(x)).length} / ${o.items.length} 組</span></div>
-      </div>
+      </div>`:''}
       <small id="volStatus" role="status">${o.msg}</small>
+      ${o.job?.op==='get'?h`<progress class="volProgress" id="volBar" aria-label="素材進度" max="${o.job.total||1}" value="${o.job.at||0}"></progress>`:
+        window.BluuShell?.downloading?btn('volJob','查看下載進度','s sm'):
+        !o.busy&&lastSelection&&o.items.some(x=>lastSelection.includes(x.part)&&todo(x))?btn('volResume','繼續下載','s sm','download'):''}
     </section>
     ${!o.items.length?'':h`<div class="volTabs">
        <div role="group" aria-label="顯示素材">${filters.map((n,i)=>h`<button data-a="volFilter:${i}" aria-pressed="${o.filter===i}" ${flag(o.busy)}>${n}</button>`)}</div>
@@ -284,7 +316,7 @@ const BluuVolume=window.BluuVolume=(()=>{
  ACTS.volArea=id=>{
     const o=Sheet.top(),next=id==='1';
     if(!o?.volume||!o.can||o.local===next)return;
-    o.local=next;o.foot=!next&&o.picking?()=>actions(o):null;
+    o.local=next;o.foot=drawer(o);
     Sheet.refresh();
     const pane=$('#modal .body');
     if(pane)pane.scrollTop=0
@@ -373,11 +405,40 @@ const BluuVolume=window.BluuVolume=(()=>{
     </div>`
  };
  ACTS.volPanel=()=>{
+    if(running){
+       if(Sheet.st.includes(running))return;
+       running.closed=false;running.local=false;running.foot=drawer(running);Sheet.open(running);return
+    }
     const o={volume:true,protected:true,local:false,title:'儲存管理',can:!!window.BluuShell?.offline,msg:'',items:[],
        filter:0,picking:false,chosen:new Set(),body:()=>main(o),onClose:()=>{o.closed=true}};
-    Sheet.open(o);if(o.can)get(o)
+    Sheet.open(o);
+    if(o.can&&(!state()||state()==='ready'))get(o)
  };
+ window.addEventListener('bluu:offline',()=>{
+    const o=Sheet.top();
+    if(!o?.volume||!o.can||o.busy||o.closed)return;
+    if(state()==='ready'&&!o.items.length){
+       if(!o.local)Sheet.refresh();
+       get(o)
+    }else if(!o.local){
+       const y=$('#modal .body')?.scrollTop||0;
+       Sheet.refresh();if($('#modal .body'))$('#modal .body').scrollTop=y
+    }
+ });
+ ACTS.volRetry=()=>{if(owner()&&state()==='unavailable')window.BluuInstall?.retry()};
  const owner=()=>{const o=Sheet.top();return o?.volume&&o.can&&!o.busy?o:null};
+ ACTS.volJob=()=>window.BluuShell?.revealJob?.();
+ ACTS.volPause=()=>{
+    const o=Sheet.top();
+    if(o&&o===running&&o.job?.canPause)o.job.controller.abort()
+ };
+ ACTS.volResume=()=>{
+    const o=owner();
+    if(o&&lastSelection)prompt(o,'get',o.items.filter(x=>lastSelection.includes(x.part)))
+ };
+ window.addEventListener('bluu:library',()=>{
+    const o=owner();if(o)get(o)
+ });
  ACTS.volRefresh=()=>{const o=owner();if(o)get(o)};
  ACTS.volFilter=k=>{
     const o=owner();if(!o||!filters[+k])return;

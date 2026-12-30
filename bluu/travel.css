@@ -809,3 +809,20 @@ body[data-tab=travel]:not(.full) #stage{margin:calc(12px + env(safe-area-inset-t
 .trAiHandoff .trCarryStatus{text-align:center}
 .trAiHandoff .trCarryStatus:empty{display:none}
 .trAiHandoff a{text-decoration:none}
+
+/* Keep the two budget bases in the same row as the currency selector. */
+.trCreate .trFunds .bkFields{align-items:end;gap:0 9px}
+.trCreate .trFunds .fld{margin-top:6px;min-width:0}
+.trCreate .trAmount [role=group]{
+ display:flex;gap:2px;border-radius:14px;background:var(--v-focus);
+ margin-bottom:5px;padding:2px;width:100%;max-width:18rem
+}
+.trCreate .trAmount button{
+ flex:1 1 0;min-width:0;text-align:center;font:650 .84rem/1.3 var(--round);color:var(--ink2);
+ min-height:34px;border:0;padding:3px;border-radius:12px;background:transparent
+}
+.trCreate .trAmount button[aria-pressed=true]{color:var(--deep);background:var(--v-pane);box-shadow:0 1px 4px #45668918}
+.trCreate .trAmount button:focus-visible{outline:2px solid var(--deep);outline-offset:1px}
+.trCreate #trEstimate:not(:empty){display:block;color:var(--ink2);font-size:.83rem;line-height:1.4;margin:.35rem 0 .25rem;overflow-wrap:anywhere}
+:root.moreContrast .trAmount button[aria-pressed=true]{outline:2px solid currentColor;outline-offset:-2px}
+@media(forced-colors:active){.trAmount button[aria-pressed=true]{outline:2px solid Highlight}}

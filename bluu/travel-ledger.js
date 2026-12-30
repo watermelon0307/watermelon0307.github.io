@@ -81,7 +81,7 @@
     ${[...byCity].map(([n,v])=>h`<div class="trSum"><span>${n}</span><b>${money(v,p.base)}</b></div>`)}
     ${head2('每天的支出')}${[...by].sort().map(([d,v])=>h`<div class="trSum"><span>${day(d)}</span><b>${money(v,p.base)}</b></div>`)}
     ${by.size?'':quiet('新增支出後可以看見統計。')}
-    ${jump('trEdit','edit','人數與每人預算',p.size+' 人 · '+money(p.per,p.base)+' / 人')}
+    ${jump('trEdit','edit','人數與旅行預算',p.size+' 人 · '+(T.fixedBudget(p)?'共 '+money(p.totalBudget,p.base):money(p.per,p.base)+' / 人'))}
    </div></div>`
  }
  function divide(p,a){

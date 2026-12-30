@@ -102,7 +102,7 @@ async function verify(custom,direct=false){
     const sizes=await fr.evaluate(()=>{const b=document.querySelector('#modal .body');return [innerWidth,document.documentElement.scrollWidth,b?.clientWidth,b?.scrollWidth]});
     assert.ok(sizes[0]+1>=sizes[1]&&(!sizes[2]||sizes[2]+1>=sizes[3]),'width '+sizes)
    }
-   if(shots)await page.screenshot({path:shots+'/'+name+'.png'})
+   if(shots)await page.screenshot({path:shots+'/'+name+'.png',animations:'disabled'})
   }
   page.setDefaultTimeout(18000);
   page.on('pageerror',e=>errors.push(e.message.slice(0,124)));
@@ -214,7 +214,17 @@ async function verify(custom,direct=false){
    await begin();
    await wait(()=>document.querySelector('.trAiModel')?.textContent.includes('正在確認'));
    await fill('request','公園與博物館');
-   assert.equal(await fr.locator('#modal button.wide:visible').isEnabled(),false);
+   // The 2.1 planner leaves the local option and stop control available
+   // while the provider check is pending. Target the submit itself, not
+   // the next visible wide button after an eventual provider timeout.
+   const confirmPlan=fr.locator('#modal footer button[data-a^="sub:"]');
+   const cancelCheck=fr.locator('#modal [data-a="trAiCancel"]');
+   assert.equal(await confirmPlan.count(),1);
+   assert.equal(await confirmPlan.isDisabled(),true);
+   assert.equal(await confirmPlan.isVisible(),false);
+   assert.equal(await cancelCheck.isVisible(),true);
+   assert.equal(await cancelCheck.isEnabled(),true);
+   assert.equal(await cancelCheck.innerText(),'停止檢查');
 
    assert.equal(calls.length,0);
    release();

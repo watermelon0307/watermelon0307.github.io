@@ -362,6 +362,19 @@ body:not(.reduce,.low) .leFolders details[open] .apIcons{animation:leOpen 210ms 
 @container leCard (min-width:136px) and (max-aspect-ratio:2.55) and (min-height:70px){
  .leTile .leCopy small{display:block}
 }
+/* On shallow personalised tiles a second title line takes priority. */
+.leTile .leCopy.leMulti b{white-space:normal;text-wrap:balance;line-height:1.25}
+@container leCard (max-width:13rem) and (max-height:5.9rem){
+ .leTile .leCopy.leMulti small{display:none}
+}
+@container leCard (max-width:9.6rem) and (max-height:8rem){
+ .leGrid .leTile .leCopy{width:62%;margin-left:6%}
+ .leGrid .leTile .leArt{width:31%;right:1%}
+}
+@container leCard (max-width:7rem){
+ .leGrid .leTile .leCopy{width:66%;margin-left:5%}
+ .leGrid .leTile .leArt{width:27%}
+}
 @media(min-width:700px) and (max-width:940px) and (orientation:landscape){
  @container leCard (min-height:142px){
   .leTile .leCopy{gap:3px;align-self:flex-start;margin-top:13px;width:86%}
@@ -610,4 +623,32 @@ body:not(.reduce,.low) #modal .panel:has(>header h2 .leBadge){animation-name:fad
 @media(max-width:420px){
  .dsWidgets .leLaunch img{height:74%;bottom:-9%;right:-7%;width:52%}
  .dsWidgets .leLaunch>span:first-child{max-width:100%;font-size:.8125rem}
+}
+
+/* Paint the shared sky once behind the workspace, independent of the moving
+   stage, lists and sheets. Limit its surface even on a long journal page.
+   The desktop's own wallpaper and immersive rooms keep separate backdrops. */
+@media screen{
+ body:is(.flat,.softGL,.low):not(.full):is([data-tab=home],[data-tab=health],[data-tab=journal],[data-tab=library],[data-tab=days],[data-tab=me],[data-tab=kitchen][data-sub=""]){
+   isolation:isolate;background:var(--bg)
+ }
+ body:is(.flat,.softGL,.low):not(.full):is([data-tab=home],[data-tab=health],[data-tab=journal],[data-tab=library],[data-tab=days],[data-tab=me],[data-tab=kitchen][data-sub=""])::before{
+   content:"";position:absolute;pointer-events:none;inset:0 0 auto;height:min(55vh,524px);
+   z-index:-1;transform:translateZ(0);background:var(--v-sky)
+ }
+ /* Keep the edges of pills and tile gradients. Skip the stacked shadows
+    and per-image saturation passes on software and low power surfaces. */
+ :root:not(.moreContrast) body:is(.low,.softGL,.flat):not(.full) :is(
+   #nav,#stage,#stage .roomMini,#stage .enter,#stage .brShot,#stage .ico,
+   #layout .leTop>button,#page .heading .ico,.leGrid .leTile,#page form.ask,
+   #page form.ask .ico,#page .kitchenHero,#page .kitchenHero .btn,#page .vwAddDish,
+   #page .vwMenu,#page .recordSwitch,#page .lifeColorHead,
+   #page .dsCal,#page .dsAI,#page .dsDock,.leAreas button,#page .apFind
+ ):not(:focus-visible){box-shadow:none!important}
+ :root:not(.moreContrast) body:is(.low,.softGL,.flat) #nav{
+   outline:1px solid var(--v-border);outline-offset:-1px
+ }
+ body:is(.low,.softGL,.flat) :is(.leClock img,.leTile .leArt>img,.leAreas button>img,.vwChef,.bkCover){
+   filter:none!important
+ }
 }

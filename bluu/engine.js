@@ -214,7 +214,7 @@ function* meshPasses(f, mn, mx, h, relax = 2) {
       if(x && y && z) for(let a=0;a<3;a++) if((m^(m>>(1<<a)))&1) {
         const u=st[(a+1)%3],v=st[(a+2)%3];
         const j=vi[b-u],k=vi[b-u-v],l=vi[b-v];
-        if(j>=0 && k>=0 && l>=0) quads.push([vi[b],j,k,l]);
+        if(j>=0 && k>=0 && l>=0) quads.push(vi[b],j,k,l);
       }
     }
   }
@@ -230,30 +230,58 @@ function* meshPasses(f, mn, mx, h, relax = 2) {
   };
   yield 'surface';
   project();
-  const nb = Array.from({ length: nv }, () => []);
-  for (const q of quads) for (let k = 0; k < 4; k++) nb[q[k]].push(q[(k + 1) & 3]);
-  for (const q of quads) for (let k = 0; k < 4; k++) nb[q[(k + 1) & 3]].push(q[k]);
+  // A flat face list and a compressed row per vertex keep the temporary
+  // smoothing graph off the object heap. Each corner contributes exactly
+  // two edges. Keep forward edges before reverse edges, including repeats,
+  // so sums round in the same order as the original per-vertex lists.
+  const offsets = new Uint32Array(nv + 1);
+  for (let i = 0; i < quads.length; i++) offsets[quads[i] + 1] += 2;
+  for (let i = 1; i <= nv; i++) offsets[i] += offsets[i - 1];
+  const cursor = offsets.slice(), adjacent = new Uint32Array(offsets[nv]);
+  for (let i = 0; i < quads.length; i++) {
+    const j = (i & 3) === 3 ? i - 3 : i + 1;
+    adjacent[cursor[quads[i]]++] = quads[j] * 3;
+  }
+  for (let i = 0; i < quads.length; i++) {
+    const j = (i & 3) === 3 ? i - 3 : i + 1;
+    adjacent[cursor[quads[j]]++] = quads[i] * 3;
+  }
+  const original = new Float64Array(P.length);
   for (let r = 0; r < relax; r++) {
-    const o = P.slice();
-    for (let i = 0; i < nv; i++) { const l = nb[i]; if (!l.length) continue; for (let c = 0; c < 3; c++) { let s = 0; for (const j of l) s += o[j * 3 + c]; P[i * 3 + c] = lerp(o[i * 3 + c], s / l.length, .7); } }
+    original.set(P);
+    for (let i = 0; i < nv; i++) {
+      const begin = offsets[i], end = offsets[i + 1], degree = end - begin;
+      if (!degree) continue;
+      let sx = 0, sy = 0, sz = 0;
+      for (let edge = begin; edge < end; edge++) {
+        const p = adjacent[edge];
+        sx += original[p];
+        sy += original[p + 1];
+        sz += original[p + 2];
+      }
+      const p = i * 3;
+      P[p] = lerp(original[p], sx / degree, .7);
+      P[p + 1] = lerp(original[p + 1], sy / degree, .7);
+      P[p + 2] = lerp(original[p + 2], sz / degree, .7);
+    }
     yield 'surface';
     project();
   }
   yield 'surface';
   // Split along the shorter diagonal. Use the sum of the four vertex
   // normals to pick the winding, without allocating temporary vectors.
-  for (const q of quads) {
-    const a=q[0]*3,b=q[1]*3,c=q[2]*3,d=q[3]*3;
+  for (let q = 0; q < quads.length; q += 4) {
+    const a=quads[q]*3,b=quads[q+1]*3,c=quads[q+2]*3,d=quads[q+3]*3;
     const x=P[c]-P[a], y=P[c+1]-P[a+1], z=P[c+2]-P[a+2];
     const u=P[d]-P[b], v=P[d+1]-P[b+1], w=P[d+2]-P[b+2];
     const dot = (y*w-z*v)*(N[a]+N[b]+N[c]+N[d])
               + (z*u-x*w)*(N[a+1]+N[b+1]+N[c+1]+N[d+1])
               + (x*v-y*u)*(N[a+2]+N[b+2]+N[c+2]+N[d+2]);
-    const i=q[0],j=dot<0?q[3]:q[1],k=q[2],l=dot<0?q[1]:q[3];
+    const i=quads[q],j=quads[q+(dot<0?3:1)],k=quads[q+2],l=quads[q+(dot<0?1:3)];
     if(Math.hypot(x,y,z)<Math.hypot(u,v,w)) I.push(i,j,k,i,k,l);
     else I.push(j,k,l,j,l,i);
   }
-  return { p: P, n: N, i: I, nb };
+  return { p: P, n: N, i: I };
 }
 
 /* —— 參數化零件 —— */
@@ -2966,7 +2994,7 @@ const mk = f => { const g = new Geo(); f(g); return G.mesh(g); };
 // Build a catalog entry without tessellating it. The very first access to
 // its bounds, vertices or GPU handle resolves the same mesh used by mk().
 // Only static props and album pedestals use this path. Dynamic face buffers,
-// apparel fitting and room geometry remain eager.
+// apparel fitting and the initial room remain eager.
 const propFields={};
 for(const field of ['vao','vb','ib','n','ty','st','sk','dyn','buf','f','s8','ix','uv','bc','br','nv']){
   Object.defineProperty(propFields,field,{get(){
@@ -3132,20 +3160,52 @@ function skyRug(){
     }
   }))
 }
-function* stageHouse() {
+function* stageHouse(stream=false, record=null) {
   if (HOME.built) return; HOME.built = true;
   const N = HOME.nodes, F = HOME.furn, X = HOME.parts, bz = -2.1, WH = 3.5;
-  const stat = (x, f, o = {}) => { const g = new Geo(); f(g); g.partition((pieceMesh,piece)=>{
-    let tex;
-    if(piece==='rug'){
-      const p=pieceMesh.p;
-      for(let i=0;i<p.length;i+=3)pieceMesh.uv.push(.5+(p[i]-.05)/3.30,.5-(p[i+2]-.60)/2.04);
-      tex=skyRug()
-    }
-    N.push(Object.assign({piece,m:G.mesh(pieceMesh),tex,w:M.trs([x,0,0],Q.id())},o))
-  }); };
+  // Conservative local x and bounding radius for each single-mesh
+  // furnishing. Generated from both detail levels with tools/room-index.js.
+  // Textures, grouped sections and near furniture take the normal path.
+  const index=/* @room-index */[["",0,6.52],["",0,6.512],["",0,6.481],["",0,20.516],["",0,19.318],["",-4.05,4.267],["",-4.05,4.717],["bed",0.299,1.198],["dress",-2.85,1.638],["mirror",-1.42,1.118],["",0.48,2.165],["dress",0.375,1.145],["dress",-0.375,1.145],["bed",0,0.393],["",-0.001,0.202],["tent",0,1.555],["tent",0,0.907],["window",-1,1.196],["tv",-3,1.072],["pot",0.42,0.368],["sofa",1.86,1.251],["toys",3.26,0.577],0,["",-0.1,3.855],["lamp",0,0.369],["toys",0,0.552],["pot",0.017,0.417],["record",-2.72,0.641],["desk",-0.9,1.013],["case",0.86,0.618],["",0.35,1.172],["files",1.98,0.841],["",0.813,3.279],["",-2.45,0.588],["record",0,0.217],["record",-0.057,0.185],["desk",0,0.167],["desk",0,0.398],["desk",0,0.381],["case",0,0.585],["fridge",0.5,0.771],["fridge",0.5,0.554],["door",0.54,1.241],["",0,0.076],["",0,0.106],0,0,["camera",-1.465,0.288],0,["",0,6.45],["",0.285,14.516],["",0.077,14.745],["",-0.21,2.323],["sink",-1.3,0.513],["stove",0.42,0.707],0,["island",-0.2,1.321],["fridge",-3.02,1.185],["table",2.725,1.124],["",0,0.64],["",0,6.58],["mat",0,1.281],["",-1.62,1.841],["rack",2.05,1.009],0,["",-3.38,0.575],["leafpot",3.402,0.6],["",0.42,0.869],["",0,0.562],["cooler",0,0.803]];
+  const lite=Geo.scenery;
+  let group=0;
+  const defer=(draw,at)=>{
+    const row=index?.[group++];
+    // The usual 27° home lens frames from about 5.1 units out.
+    // Keep the initial camera's culling margin in the cooperative pump.
+    if(!stream||!row||Math.abs(at+row[1])<=row[2]+8.5)return;
+    const m=onDemandProp(g=>{
+      const prev=Geo.scenery;
+      try{Geo.scenery=lite;draw(g)}
+      finally{Geo.scenery=prev}
+    });
+    return {m,range:row,piece:row[0]}
+  };
+  const stat = (x, f, o = {}) => {
+    const pending=defer(f,x);
+    if(pending){N.push(Object.assign({w:M.trs([x,0,0],Q.id())},pending,o));return}
+    const g=new Geo();f(g);
+    const begin=N.length;
+    g.partition((pieceMesh,piece)=>{
+      let tex;
+      if(piece==='rug'){
+        const p=pieceMesh.p;
+        for(let i=0;i<p.length;i+=3)pieceMesh.uv.push(.5+(p[i]-.05)/3.30,.5-(p[i+2]-.60)/2.04);
+        tex=skyRug()
+      }
+      N.push(Object.assign({piece,m:G.mesh(pieceMesh),tex,w:M.trs([x,0,0],Q.id())},o))
+    });
+    if(record)record.push(N.length===begin+1&&(!g.sections||g.sections.length===1&&!g.sections[0].v&&!g.sections[0].i)?N[begin]:null)
+  };
   /* 會動的零件：以鉸鏈點為原點 */
-  const part = (id, at, yaw, f, o = {}) => { const g = new Geo(); f(g); const n = Object.assign({ m: G.mesh(g), at, yaw: yaw * DEG, r: [0, 0, 0], s: 1, w: M.id(), dyn: 1 }, o); n.piece=({pillow:'bed',dressL:'dress',dressR:'dress',shade:'lamp',lid:'toys',flower:'pot',disc:'record',tone:'record',dlamp:'desk',seat:'desk',deskbook:'desk',case:'case',fdoor:'fridge',ftop:'fridge',door:'door'})[id]||''; X[id] = n; N.push(n); return n; };
+  const part = (id, at, yaw, f, o = {}) => {
+    const pending=defer(f,at[0]);
+    const m=pending?.m||mk(f);
+    const n = Object.assign({ m, at, yaw: yaw * DEG, r: [0, 0, 0], s: 1, w: M.id(), dyn: 1 }, o); n.piece=({pillow:'bed',dressL:'dress',dressR:'dress',shade:'lamp',lid:'toys',flower:'pot',disc:'record',tone:'record',dlamp:'desk',seat:'desk',deskbook:'desk',case:'case',fdoor:'fridge',ftop:'fridge',door:'door'})[id]||''; if(pending)n.range=pending.range;
+    X[id]=n;N.push(n);
+    if(record)record.push(n);
+    return n
+  };
   const furn = (id, n, x, z, o) => F[id] = Object.assign({ id, n, x, z, y: 0, box: [.6, .6, .5], cy: .5, spot: [x, z + 1.0, PI] }, o);
 
   /* —— 屋殼 —— */
@@ -4152,7 +4212,7 @@ const W = {
     buildTravelKit(onDemandProp);
     // Only simplify scenery on software renderers. Never let this setting
     // affect health widgets that can run between two pieces of the room.
-    const rooms = stageHouse();
+    const rooms = stageHouse(o.streamRooms);
     for (;;) {
       let item;
       Geo.scenery = G.software;
@@ -4392,7 +4452,15 @@ const W = {
       if (W.tvOn) e.lamps = [{ p: [-2.5, 1.0, -.6], r: 2.8, c: [.5, .75, .95].map(v => v * (.75 + .25 * Math.sin(W.time * 9))) }, ...e.lamps].slice(0, 3);
       if(W.dreamStage?.active()) W.dreamStage.draw(L,e);
       else if(window.BluuRooms?.extra(W.zone)&&window.BluuInteriors)BluuInteriors.draw(W.zone,L,e);
-      else for (const n of HOME.nodes) { if (n.w && Math.abs(n.w[12] + n.m.bc[0] - f[0]) > n.m.br + W.dist * .75 + 3.5) continue; if (n.bump === undefined) n.bump = .7;
+      else for (const n of HOME.nodes) {
+        // Coarse rejection does not touch the lazy GPU handle. The tighter
+        // original test still runs before a node enters the shadow list.
+        if(n.w){
+          const x=n.w[12]-f[0],span=W.dist*.75+3.5;
+          if(n.range&&Math.abs(x+n.range[1])>n.range[2]+span)continue;
+          if(Math.abs(n.w[12]+n.m.bc[0]-f[0])>n.m.br+W.dist*.75+3.5)continue
+        }
+        if (n.bump === undefined) n.bump = .7;
         n.stagePiece=1;const tint=n.piece&&W.decor?.[n.piece];
         L.push(tint&&(!n.tex||n.piece==='rug')?{...n,tint}:n);
        }
@@ -4619,11 +4687,22 @@ const Brain = window.Brain = {
 /* —— 行為腳本 —— */
 const B = {
   *down() { const p = Brain.place; if (!p) return; const A = W.A; yield* A.to('stand', 1.5); Brain.place = null; yield* A.hop(p.x, 0, p.z, p.yaw || 0, { land: () => { Snd.play('land'); W.puff(6); } }); },
+  // Use the existing transition, never an independent timer or animation
+  // loop. Stop when the shot changes or the current frame has no spare time.
+  warmRoom(z) {
+    if(window.BluuRooms?.extra(z))return;
+    const to=ZONES[z].x,until=performance.now()+4;
+    for(const n of HOME.nodes){
+      if(!n.range||!n.m.prepare||Math.abs((n.at?.[0]??n.w[12])+n.range[1]-to)>n.range[2]+8.5)continue;
+      void n.m.bc;
+      if(performance.now()>=until)break
+    }
+  },
   /* 換房間：短暫淡出，從另一側走進來 */
   *withZone(z, fn) {
     const A = W.A; yield* B.down(); if (W.scene !== 'home' || W.zone !== z) {
       const from = z==='kitchen' ? -1 : W.scene === 'park' ? 1 : Math.sign(ZONES[W.zone].x - ZONES[z].x) || 1; let ok = false; W.cut(() => { if (W.scene === 'park' && window.PARK) PARK.picnic = null; W.scene = 'home'; W.zone = z; const r = A.root; r.x = ZONES[z].x + from * (z==='gym'&&Brain.mode==='x'?1.2:2.35); r.z = z === 'kitchen' ? 1.37 : z==='bed'?1.04:.75; r.y = 0; r.yaw = from > 0 ? -PI / 2 : PI / 2; A.loco.feet = {}; A.loco.on = false; A.loco.W = 0; A.clip = null; A.posture = 'stand'; POSTURE.stand(A.last); A.ft = 9; W.shot(SHOT.life); W.env = mixEnv({}, W.wantEnv(), 1); W.skyKey = ''; ok = true; if (Brain.onZone) Brain.onZone(); });
-      let g = 0; while (!ok && g++ < 90) yield;
+      let g = 0; while (!ok && g++ < 90) {B.warmRoom(z);yield}
     } yield* fn();
   },
   *stand(x, z, yaw = 0, gait = 'trot') { const c = ZONES[W.zone].x, A = W.A, d = Math.hypot(A.root.x - c - x, A.root.z - z); yield* A.walk(c + x, z, { gait: d > 1.1 ? gait : 'walk', yaw }); },

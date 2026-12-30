@@ -28,7 +28,7 @@ const BluuGuide=window.BluuGuide=(()=>{
   ['ai','AI 連不上','s_think','檢查餘溫設定','連接 連線 模型 帳號 登入 網路 離線 AI 重試 語音 安排行程 無法使用',
    ['從餘溫開啟 Bluu.','檢查帳號與 AI 模型設定','回到原工具，重新確認模型','看過內容與費用提示再送出'],[]],
   ['trip','用 AI 安排行程','s_walk','先看草稿，再加入手帳','旅行 行李 海外 行程規劃 旅遊 交通 旅遊規劃 AI',
-   ['填入地點、人數與日期','選擇要安排的天數','確認送給 AI 的內容','核對草稿與預約再加入手帳'],
+   ['試試「下個月三號去京都住三晚」','核對日期和人數','確認送給 AI 的內容','核對草稿與預約再加入手帳'],
    [['安排行程','trNewAI','tripAI'],['旅行手帳','go:travel','travel'],['連線說明','vwGuideRead:ai']],'travel'],
   ['house','陪布嚕玩','s_hop','鏡頭、互動與換裝','狗狗 3D 摸摸 旋轉 互動 服裝 衣服 換裝 小屋 暫停 攝影 放大',
    ['滑動畫面空白處轉動鏡頭','雙指捏合調整遠近','點耳朵、臉頰或小爪試試','想看全景時，點「沉浸」'],
@@ -46,7 +46,7 @@ const BluuGuide=window.BluuGuide=(()=>{
    ['在一般設定調大文字','需要時可開啟高對比','勾選「減少動態效果」','低耗電時點場景載入 3D'],
    [['一般設定','settings'],['首頁模式','space']]],
   ['save','離線與備份','s_report','保留紀錄和照片','儲存 空間 離線 素材 下載 匯出 匯入 還原 同步 備份 跨裝置 資料',
-   ['儲存管理可檢查離線素材','備份時可選擇包含附件','先確認檔案能讀取再換機','別在備份前清除網站資料'],
+   ['儲存管理可檢查離線素材','素材下載可暫停及接續','備份可選擇包含附件','先確認檔案能讀取再換機'],
    [['儲存管理','volPanel'],['資料與備份','vwSettings:3']]],
   ['private','保護私人紀錄','s_sleep','摘要、日誌與文件','隱私 安全 加密 上鎖 密碼 隱藏 保險庫 私密 個人',
    ['隱私模式可隱藏摘要','需要保護的日誌請另設密碼','私人文件可放入保險庫','請妥善保管個人密碼'],
@@ -95,8 +95,14 @@ const BluuGuide=window.BluuGuide=(()=>{
   ['設定','notify rules display save compact private camera']
  ].map(([title,keys])=>[title,keys.split(' ')]);
  // Exact titles take priority over a mention in a step or troubleshooting note.
+ // A connection question can also contain a travel command.
+ const connection=t=>{
+   const s=fold(t);
+   return /(?:ai|模型)/.test(s)&&/(?:連不(?:上|到)|(?:沒有|沒|不能|無法|未)連(?:線|上|接)|(?:模型|連接|連線|連結|載入|檢查)(?:逾時|超時|失敗|中斷|異常)|無法使用(?:ai|模型)|(?:沒|未|尚未)設定(?:ai|模型)|(?:提示|叫我|要)回(?:餘|余)溫|模型讀不到|找不到(?:ai|模型)|ai(?:無法使用|不能用|用不了|沒反應|沒有回應|無回應))/.test(s)
+ };
  const matching=(list,words)=>{
    const phrase=words.join('');
+   if(connection(phrase))return list.filter(t=>t[0]==='ai');
    const rank=t=>{
     const title=fold(t[1]),keywords=t[4].split(/\s+/).map(fold);
     if(title===phrase)return 0;
@@ -115,7 +121,7 @@ const BluuGuide=window.BluuGuide=(()=>{
  const intent=t=>{
   const s=fold(t).replace(/^(?:請問|請|幫我|教我|布嚕)+/g,'');
   if(/^(?:(?:bluu|bluulife|布嚕|功能)?(?:使用|操作|入門|新手|上手|說明)?(?:指南|說明|教學|手冊|幫助)|怎麼用|如何使用|help)$/.test(s))return ['使用指南','找操作說明與設定','vwGuide'];
-  if(/^(?:檢查|確認|設定|查看)?(?:餘溫|連上)?(?:ai|模型)(?:怎麼|無法|不能|連不上|沒|沒有|未|不會|不|用不了|斷線|失敗|連線|連接|連上|設定|連結|開啟|問題|檢查|怎麼辦|網路|起來)+$/.test(s))return ['AI 連線說明','檢查餘溫模型設定','vwGuideRead:ai'];
+  if(connection(s)||/^(?:檢查|確認|設定|查看)?(?:餘溫|連上)?(?:ai|模型)(?:怎麼|無法|不能|連不上|沒|沒有|未|不會|不|用不了|斷線|失敗|連線|連接|連上|設定|連結|開啟|問題|檢查|怎麼辦|網路|起來)+$/.test(s))return ['AI 連線說明','檢查餘溫模型設定','vwGuideRead:ai'];
   if(/^(?:使用指南|操作說明|怎麼|如何|在哪裡|教學)/.test(s)){
    const target=readQuery(s);
    if(target.length>1){
@@ -135,7 +141,7 @@ const BluuGuide=window.BluuGuide=(()=>{
  ACTS.vwGuide=()=>{
   const lessons=new Set(topics().map(t=>t[0]));
   const o={title:'使用指南',group:0,query:'',body:()=>h`<div class="vwGuide">
-    <div class="vwWelcome"><div><small>BLUU LIFE · 2.0</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
+    <div class="vwWelcome"><div><small>BLUU LIFE · 2.1</small><h3>想先試試什麼？</h3></div>${img('s_book')}</div>
     <label class="vwLearnFind">${ic('search')}<input type="search" enterkeyhint="search" aria-label="搜尋操作說明" placeholder="搜尋操作說明" value="${o.query}" maxlength="48" autocomplete="off" autocapitalize="none"></label>
     <div class="vwLearnGroups" role="group" aria-label="指南分類"${BluuKit.attr('hidden',!!o.query.trim())}>
      ${groups.map(([title,keys],i)=>keys.some(k=>lessons.has(k))?h`<button type="button" data-guide="${i}" aria-pressed="${i===o.group}">${title}</button>`:'')}
@@ -239,13 +245,17 @@ const BluuGuide=window.BluuGuide=(()=>{
      const rows=(get(k)?.[6]||[]).filter(r=>!r[2]||BluuApps.allowed(r[2]));
      if(k==='ai'){
       if(bridge()?.settings)rows.push(['餘溫 AI 設定','vwGuideSetup']);
+      if(bridge()&&BluuApps.allowed('tripAI'))rows.push(['AI 安排行程','trNewAI']);
       if(BluuApps.allowed('ask'))rows.push(['問問布嚕','go:ask'])
      }
      if(!rows.length)rows.push(['全部工具','go:apps:tools']);
-     return h`<div class="vwTry">${rows.map(([label,a],i)=>h`<button class="btn ${i?'s':''}" data-a="${a}">${label}</button>`)}</div>`
+     const os=k==='ai'&&!bridge()&&!AI.ok;
+     const url='https://watermelon0307.github.io/?bluu=';
+     return h`<div class="vwTry">${os?h`<a class="btn" target="_blank" rel="noopener noreferrer" href="${url+'home'}">開啟餘溫 Bluu.</a>
+       ${BluuApps.allowed('tripAI')?h`<a class="btn s" target="_blank" rel="noopener noreferrer" href="${url+'travel&bluuPlan=new'}">AI 安排行程</a>`:''}`:''}${rows.map(([label,a],i)=>h`<button class="btn ${os||i?'s':''}" data-a="${a}">${label}</button>`)}</div>`
    }};
    if(k==='ai')provider(o);
    Sheet.open(o)
  };
- return {intent,topics}
+ return {intent,topics,connection}
 })();

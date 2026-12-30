@@ -176,7 +176,7 @@ const BluuView=window.BluuView=(()=>{
  });
  document.addEventListener('compositionend',e=>{if(e.target.id==='askin')fitAsk(e.target)});
  document.addEventListener('keydown',e=>{
-   if(e.key==='Enter'&&!e.defaultPrevented&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&e.target.matches?.('textarea#askin')){
+   if(e.key==='Enter'&&!e.defaultPrevented&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&e.target.matches?.('textarea#askin,textarea#trQuick')){
      e.preventDefault();if(!e.repeat)e.target.form.requestSubmit()
    }
  });

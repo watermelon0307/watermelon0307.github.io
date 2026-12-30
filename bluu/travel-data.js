@@ -176,10 +176,15 @@ const featuredAliases=new Map([...featured.values()].map(c=>[c,[]]));
 for(const [k,c] of names)featuredAliases.get(c).push(k);
 // Do not scan or load the long-tail city pack while a person is typing.
 const placeWords=Array.from(names.keys()).sort((a,b)=>b.length-a.length);
+const byFirst=new Map();
+for(const n of placeWords){
+ if(!byFirst.has(n[0]))byFirst.set(n[0],[]);
+ byFirst.get(n[0]).push(n)
+}
 function mentioned(text){
  const s=norm(text),found=new Set();
  for(let i=0;i<s.length;){
-  const word=placeWords.find(n=>s.startsWith(n,i));
+  const word=byFirst.get(s[i])?.find(n=>s.startsWith(n,i));
   if(word){found.add(names.get(word));i+=word.length}
   else i++
  }

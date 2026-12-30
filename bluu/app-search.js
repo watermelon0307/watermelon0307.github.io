@@ -200,6 +200,7 @@ const BluuFind=window.BluuFind=(()=>{
  const commands=q=>{
   const a=[],t=clean(q),draft=quickDraft(q),how=window.BluuGuide?.intent(q);
   if(how)a.push(result('操作說明','vHelp',how[0],how[1],()=>runAction(how[2])));
+  if(how?.[2]==='vwGuideRead:ai')return a;
   if(draft)a.push(result('快捷草稿',draft.icon,draft.title,draft.detail,()=>draft.open()));
   const m=t.match(/^(?:剛剛)?(?:喝了?|飲水|喝水|水)\s*(\d{1,4})\s*(?:ml|毫升|cc|ml的水)?\s*水?$/i);
   if(m&&Number(m[1])>0&&Number(m[1])<=3000&&!Health.hidden('water'))a.push(result('快捷草稿','drop','飲水 · '+m[1]+' mL','先確認時間與容量，再儲存',()=>ACTS.cup(m[1])));

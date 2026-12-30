@@ -1195,7 +1195,7 @@ function submitMeal(k,text,clear=false,diary=false){
 ACTS.savemeal=(v,k)=>submitMeal(k,v.t);
 ACTS.clrmeal=k=>submitMeal(k,'',true);
 ACTS.toDiary=k=>submitMeal(k,$('#mealin')?.value||'',false,true);
-ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 2.0</h3><p>讓生活中的每一件小事，都變得簡單一點。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
+ACTS.about = () => Sheet.open({ title: '關於 Bluu.', body: () => h`<div class="hero">${img('s_sit')}</div><h3>BLUU LIFE 2.1</h3><p>讓生活中的每一件小事，都變得簡單一點。</p>${jump('vwGuide','vHelp','使用指南')}<ul style="padding-left:20px;margin-top:16px;display:grid;gap:10px;font-size:15.5px"><li>課程未經專業審核，不適請停下</li><li>有傷病、懷孕或術後請先諮詢醫師</li><li>特殊飲食需求請依醫師或營養師建議</li><li>過敏原請核對完整包裝標示</li><li>不評分，也不會依用餐內容增加運動</li><li>${DB.cloud ? '已授權資料同步至私人空間' : '紀錄保存在這個瀏覽器'}</li><li>生活帳本與日程保存在本機</li><li>雲端問答會傳送提問與授權內容</li></ul>` });
 
 /* ============ 問問布嚕 ============ */
 const Ask = {
@@ -2698,9 +2698,10 @@ const Stage = window.Stage = {
       Stage.openFrame=W.frames;Stage.last=performance.now();Stage.tms=Stage.tn=Stage.bad=Stage.slowFrames=0;
       Stage.running=true;requestAnimationFrame(Stage.loop);
     }else if(!Stage.initialized){
-      // In the OS, allow a quick back gesture before the first home draw.
-      // The delay uses document time. Returning never pays it twice.
+      // A direct WARMTH link already selects this destination. A launch
+      // from its desktop still has a grace period for an immediate back.
       const inDesktop=window.frameElement?.id==='bw-app';
+      const directHome=inDesktop&&location.hash==='#home'&&parent.location.hash==='#home';
       Stage.loading=true;
       requestAnimationFrame(()=>setTimeout(async()=>{
         if(!Stage.visible()||Stage.offscreen&&!Player.on&&!Cook.on){Stage.loading=false;return}
@@ -2729,7 +2730,7 @@ const Stage = window.Stage = {
         Stage.loading=false;
         if(!Stage.visible()||Stage.initialized||Stage.surfaceLost||context?.isContextLost()||Stage.offscreen&&!Player.on&&!Cook.on)return;
         Stage.initialized=true;Stage.boot(context)
-      },inDesktop&&UI.tab==='home'&&!Player.on&&!Cook.on?Math.max(32,850-performance.now()):32))
+      },inDesktop&&!directHome&&UI.tab==='home'&&!Player.on&&!Cook.on?Math.max(32,850-performance.now()):32))
     }
   },
   still(){
@@ -2766,7 +2767,7 @@ const Stage = window.Stage = {
     const cv = $('#gl'), mb = Math.min(innerWidth, innerHeight), px = $('#stage').clientWidth * $('#stage').clientHeight * Math.pow(Math.min(devicePixelRatio || 1, 2), 2); Stage.tier = DB.pref('low', false)||window.BluuBudget?.small ? 3 : px > 1.7e6 ? 1 : 0; Object.assign(G.q, TIER[Stage.tier]); W.lowP = Stage.tier === 3;
     const tod = DB.pref('tod', 'auto'); W.todAuto = tod === 'auto'; if (!W.todAuto) W.tod = tod; W.weather = DB.pref('weather', 'clear'); Object.assign(W.outfit, DB.pref('wear', {})); let ok = false;
     Stage.watchSurface(cv);Stage.preparing=true;
-    try { ok = await W.init(cv, { h: .022, context, pump:Stage.pump, beforeShaders:soft=>{
+    try { ok = await W.init(cv, { h: .022, context, streamRooms:true, pump:Stage.pump, beforeShaders:soft=>{
       document.body.classList.toggle('softGL',!!soft);
       if(soft){
         Stage.tier=3;

@@ -185,12 +185,54 @@ const BluuJournal=window.BluuJournal=(()=>{
  function previewPrefs(q){
    if(!q.trim())return '';
    const v=J.planPrefs(q),n=v.start&&v.end?T.days(v):v.draftDays;
-   const details=[v.dest||'',v.start?stamp(v.start)+' 出發':'',n?n+' 天':'',v.size?v.size+' 人':'',v.per?'每人 '+T.money(v.per,v.base):'',v.pace,...v.tags].filter(Boolean);
+   const date=(d,y)=>d.slice(0,4)===y?stamp(d):d.replaceAll('-','.');
+   const different=v.end&&v.end.slice(0,4)!==v.start.slice(0,4);
+   const range=v.start?date(v.start,different?'':today().slice(0,4))+
+    (v.end&&!different&&v.end!==v.start?'–'+stamp(v.end):' 出發'):'';
+   const details=[v.dest||'',v.checkDate?'請確認日期':range,different?date(v.end,'')+' 回程':'',v.checkEnd?'請確認回程':'',n?n+' 天':'',v.size?v.size+' 人':v.checkSize?'請確認人數':'',v.per?'每人 '+T.money(v.per,v.base):v.totalBudget?'共 '+T.money(v.totalBudget,v.base):v.checkBudget?'請確認預算':'',v.pace,...v.tags].filter(Boolean);
    return details.length?details.map(t=>h`<span>${t}</span>`):'下一步可補上城市和日期'
  }
+ const needFit=()=>!CSS.supports('field-sizing','content');
+ function fitTrip(field){
+   if(!field||!needFit())return;
+   if(field.value)BluuView.fitAsk(field);
+   else field.style.removeProperty('height')
+ }
+ // The keyboard changes the visual viewport on mobile, often without a
+ // layout resize. Keep the two actions in reach, only while actively typing.
+ let nextView=0;
+ function showTripEditor(){
+   if(document.activeElement?.id!=='trQuick'||nextView)return;
+   nextView=requestAnimationFrame(()=>{
+     nextView=0;
+     const el=document.activeElement,view=window.visualViewport;
+     if(el?.id!=='trQuick'||Sheet.top()||!el.form||view&&view.scale>1.05)return;
+     const top=(view?.offsetTop||0)+12,nav=$('#nav')?.getBoundingClientRect();
+     const edge=nav&&nav.bottom>0&&nav.height<innerHeight*.4?nav.top:innerHeight;
+     const bottom=Math.min(edge,(view?.offsetTop||0)+(view?.height||innerHeight))-12;
+     const a=el.parentElement.getBoundingClientRect(),b=$('.trLaunch',el.form).getBoundingClientRect();
+     if(bottom<=top||b.bottom<top||a.top>bottom)return;
+     const delta=Math.min(a.top-top,Math.max(0,b.bottom-bottom));
+     if(Math.abs(delta)>1)window.scrollBy(0,Math.round(delta))
+   })
+ }
+ document.addEventListener('focusin',e=>{if(e.target.id==='trQuick')showTripEditor()});
+ window.visualViewport?.addEventListener('resize',showTripEditor);
+ window.addEventListener('resize',()=>{
+   if(UI.tab!=='travel'||UI.sub)return;
+   fitTrip($('#trQuick'));showTripEditor()
+ });
+ ACTS.trClearPlan=el=>{
+   const field=el.form?.elements.trip;
+   if(!field)return;
+   field.value='';
+   ACTS.trPreviewPrefs('',field);
+   field.focus({preventScroll:true})
+ };
  ACTS.trPreviewPrefs=(q,el)=>{
    const box=el.closest('form')?.querySelector('.trPlanHint');
-   if(box)box.innerHTML=val(previewPrefs(q))
+   if(box)box.innerHTML=val(previewPrefs(q));
+   fitTrip(el);showTripEditor()
  };
  ACTS.trQuick=(_,f)=>ACTS.trNewAI(f);
  function home(){
@@ -200,7 +242,10 @@ const BluuJournal=window.BluuJournal=(()=>{
    const draft=quickText($('#trQuick'));
    return h`<div class="trPage trLobby"><div class="trTitle"><div><small class="over">BLUU　/　TRAVEL JOURNAL</small><h1>布嚕旅行手帳</h1></div>${icoBtn('trAbout','info','手帳說明與資料來源')}</div>
     <form class="trPlanner" data-s="trQuick">
-    <label class="trPlanLine">${ic('pin')}<input type="text" id="trQuick" name="trip" value="${draft}" data-i="trPreviewPrefs" placeholder="想去哪裡？例　東京 4 天 2 人" aria-label="目的地、天數與人數" maxlength="240" autocomplete="off" enterkeyhint="next"></label>
+    <div class="trPlanLine">${ic('pin')}
+     <textarea id="trQuick" name="trip" rows="1" data-i="trPreviewPrefs" placeholder="想去哪裡？例　東京 4 天 2 人" aria-label="目的地、日期與人數" maxlength="240" autocomplete="off" enterkeyhint="next">${draft}</textarea>
+     <button type="button" class="ico" data-a="trClearPlan" aria-label="清除旅行需求">${ic('x')}</button>
+    </div>
     <div class="trPlanHint" role="status" aria-live="polite">${previewPrefs(draft)}</div>
     <div class="trLaunch">${btn('trNewAI','AI 安排行程','','spark')}${btn('trNew','新增旅行','s','plane')}${icoBtn('trImportRoot','download','匯入旅行行程')}</div>
     </form>
@@ -246,7 +291,7 @@ const BluuJournal=window.BluuJournal=(()=>{
   if(!UI.sub){
     // Keep the visit boundary even when an empty form was reused.
     const field=$('#trQuick');
-    if(field){visits.set(field,UI.visit);J.resumePlanner?.(field)}
+    if(field){visits.set(field,UI.visit);fitTrip(field);J.resumePlanner?.(field)}
   }
   for(const e of $$('.trDays [aria-pressed=true],.trMode [aria-pressed=true]')){
    BluuView.reveal(e.parentElement,e)

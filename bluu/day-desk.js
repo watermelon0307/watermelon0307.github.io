@@ -168,8 +168,39 @@ const BluuDesk=window.BluuDesk=(()=>{
  const painted={
    agenda:['今日安排','日程與待辦','today','dyBrief'],
    kitchen:['小廚房','今天吃什麼','stew'],
-   diary:['健康日記','記錄生活狀態','heartbook'],
-   later:['我的收藏','發現生活靈感','starbox']
+   diary:['健康日記','近期紀錄','heartbook'],
+   later:['我的收藏','生活靈感','starbox']
+ };
+ // Pin captions describe the action. The directory keeps each full hint.
+ const captions={
+   move:'探索課程',rest:'睡眠與音景',travel:'行程與行李',tripAI:'規劃旅程',apps:'搜尋工具',
+   photo:'拍下美食',ask:'查詢與記錄',health:'健康工具',house:'佈置房間',touch:'互動與動作',
+   pal:'外觀與個性',closet:'更換造型',collect:'造型與回憶',mem:'照片與貼紙',walk:'漫步探索',
+   wish:'想去的地方',card:'旅行紀念',kit:'旅行工具',recipes:'找道料理',pantry:'庫存與效期',
+   food:'風味圖鑑',table:'安排三餐',theater:'布嚕做菜',counter:'搭配食材',shop:'要買什麼',
+   ledger:'餐飲支出',mealbook:'照片與心得',chizu:'選擇資料',weekly:'本週回顧',stats:'查詢與匯出',
+   settings:'偏好與隱私',remind:'提醒與靜音',device:'匯入紀錄',h_water:'喝了什麼',h_med:'核對紀錄',
+   h_sleep:'作息與感受',h_mood:'今天的感受',h_period:'生理週期',h_symptom:'記下不適',h_vital:'新增讀數',
+   h_visit:'門診與預約',h_gut:'消化日誌',h_eyes:'螢幕與休息',h_oral:'刷牙與牙線',h_skin:'保養日誌',
+   h_habit:'記錄日常',h_relax:'呼吸與音景',h_dream:'昨夜的夢',h_environment:'天氣與空氣',h_journal:'寫下心情',
+   storage:'位置與借出',storageRoom:'按房間找',storageBox:'箱號與標籤',supplies:'庫存與回購',expires:'提醒與續約',
+   sizes:'儲存尺寸',safe:'文件與照片',skin:'保養與相簿',vanity:'產品與效期',inci:'查詢成分',
+   packCheck:'比對標示',dossier:'病歷與文件',dossierClinic:'查詢院所',dossierBill:'收據與理賠',
+   dossierLab:'歷次數據',dossierEmergency:'聯絡與過敏',daily:'清潔與保養',dentist:'位置與紀錄',eyeCare:'眼鏡與檢查',
+   washCare:'清潔與用品',linenCare:'床單與毛巾',myRitual:'早晚安排',clinicWords:'掛號與口譯',modes:'切換情境',
+   quick:'新增與補記',find:'工具與紀錄',relax:'休息一下',sleepClock:'記下作息',nap:'設定時間',
+   night:'試聽台詞',gear:'管理器材',moveAI:'安排活動',activity:'運動與散步',surprise:'探索活動',
+   skinPlan:'早晚流程',chef:'用現有食材',classes:'跟著做菜',imports:'照片與文字',ktools:'設備清單',
+   scrap:'照片與日記',colors:'今天的顏色',projects:'分步清單',handoff:'交代家務',resume:'回到進度',
+   batch:'一次記多項',inbox:'照片與文件',plain:'整理重點',memory:'查詢過去',free:'找點事做',
+   historyAI:'查看與復原',roomTools:'小屋捷徑',flows:'設定條件',drink:'調製步驟',bake:'製作糕點',cookTimer:'設定時間',
+   wallet:'收支與分類',outfits:'穿搭與洗衣',parcels:'配送與取件',plants:'植物照護',gardenBook:'認識植物',
+   gardenCare:'澆水與修剪',gardenAlbum:'比較照片',pets:'照護與用品',shopping:'採購與比價',chores:'清潔與分工',
+   study:'課程與專注',documents:'分類與效期',lists:'安排任務',templates:'套用清單',lifeTags:'掃描與設定',
+   outdoor:'出門前核對',appliances:'保固與維修',progress:'接續工作',deadline:'重要日子',waiting:'申請與送修',
+   last:'上次是哪天',subscription:'費用與續訂',returns:'期限與退款',prices:'比較單價',coupon:'點數與效期',
+   gift:'對象與心意',accounts:'帳戶與餘額',shares:'代墊與結清',trWords:'文字與語音',dayLens:'照片與條碼',
+   autoLife:'簡報與提醒',library:'生活回憶',game:'玩個遊戲',dsTools:'搜尋工具'
  };
  const badge=k=>{
     if(!k||!Object.hasOwn(painted,k)||!S.simpleDay()||DB.pref('appIcon','clay')!=='clay')return '';
@@ -177,13 +208,13 @@ const BluuDesk=window.BluuDesk=(()=>{
  };
  function homeCell(k){
     const item=byId(k);
-    const [name,tip,art,act]=painted[k]||[item.n,A.description(item)||label(k)];
+    const [name,tip,art,act]=painted[k]||[k==='safe'?'資料保險庫':item.n,captions[k]||label(k)];
     const count=k==='agenda'&&!S.privateView()&&A.allowed('agenda')?BluuDay.planned(today()).length:0;
-    const subtitle=count?count+' 項待辦':tip;
+    const subtitle=count?(count>99?'99+':count)+' 項安排':tip;
     const icon=art&&DB.pref('appIcon','clay')==='clay'?img('dy_'+art):A.art(item);
     return h`<button class="leTile" type="button" data-key="${k}" data-a="${act||item.act}" aria-haspopup="${act?'dialog':'false'}"
         aria-description="長按開啟快捷操作" title="${name} · ${subtitle}">
-      <span class="leCopy"><b>${name}</b><small>${subtitle}</small></span>
+      <span class="leCopy${name.length>4?' leMulti':''}"><b>${name}</b><small>${subtitle}</small></span>
       <span class="leArt">${icon}</span></button>`
  }
  function home(){
