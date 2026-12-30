@@ -896,8 +896,14 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         }
       },0);
     }
+    let groupsTimer, groupsRead, groupsDirty=false, groupsLoading=false, preempted=false;
     W.onVisibility(on=>{
+      if (!on && affVisible) {
+        groupsDirty=true;
+        cancelGroups();
+      }
       affVisible=on;
+      if (on && groupsDirty) refreshGroups();
       if (on) schedulePreview(inst.__viewingConv?.());
       else cancelPreview();
       clearTimeout(midnight);
@@ -909,6 +915,9 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     });
     W.onOwnerChange(()=>{
       affRevision++;
+      cancelGroups();
+      groupsDirty=false;
+      inst.__inboxGroups=[];
       affReceipt=null;
       affVisible=false;
       affRequest?.abort();
@@ -1197,28 +1206,57 @@ window.WOS?.bindPageAdapter?.('Main', function ({
     function groupRows(convs) {
       return convs.filter(c=>c.type==='group').map(c=>({
           key:'aigroup:'+c.id,id:c.id,name:c.title||'AI 群聊',avatar:c.settings?.avatar || '',
-          isGroup:true,threads:[],pinned:!!c.pinned,unread:c.settings?.mute?0:Number(c.unread)||0,
+          isGroup:true,threads:[],pinned:!!c.pinned,unread:(c.settings?.mute || c.settings?.dnd)?0:Number(c.unread)||0,
           ts:Number(c.lastMessageAt)||0,sig:String(c.preview||c.settings?.intro||'').slice(0,80)
         }));
     }
-    let groupsTimer;
-    function refreshGroups() {
+    function cancelGroups() {
       clearTimeout(groupsTimer);
-      const round=loadRound;
+      groupsTimer=null;
+      groupsRead?.abort();
+      groupsRead=null;
+      preempted=false;
+    }
+    function refreshGroups() {
+      groupsDirty=true;
+      if (!affVisible || groupsLoading || groupsTimer || !W.isCurrentProfile()) return;
+      // Supersede one slow read, then let the replacement finish even
+      // when another burst arrives. Drain one trailing refresh afterwards.
+      if (groupsRead && preempted) return;
+      if (groupsRead) { preempted=true; groupsRead.abort(); groupsRead=null; }
       groupsTimer=setTimeout(async()=>{
+        groupsTimer=null;
+        if (!affVisible || !W.isCurrentProfile()) return;
+        const request=groupsRead=new AbortController();
+        groupsDirty=false;
         try {
-          const convs=await W.api('/api/conversations');
-          if (round!==loadRound || !Array.isArray(convs)) return;
-          inst.__inboxGroups=groupRows(convs);
+          const rows=await W.api('/api/conversations?view=group-cards',{signal:request.signal});
+          if (groupsRead!==request || !affVisible || !W.isCurrentProfile() || !Array.isArray(rows)) return;
+          const before=inst.__inboxGroups, next=groupRows(rows);
+          if (before && before.length===next.length && before.every((a,i)=>{
+            const b=next[i];
+            return a.id===b.id && a.name===b.name && a.avatar===b.avatar && a.pinned===b.pinned &&
+              a.unread===b.unread && a.ts===b.ts && a.sig===b.sig;
+          })) return;
+          inst.__inboxGroups=next;
           if (inst.state.view==='inbox') W.refresh();
-        } catch { /* retry on return */ }
+        } catch { /* keep the last successful rows until the next change */ }
+        finally {
+          if (groupsRead===request) {
+            groupsRead=null;
+            preempted=false;
+            if (groupsDirty) refreshGroups();
+          }
+        }
       },180);
     }
-    document.addEventListener('wos:shown',refreshGroups);
     function load() {
       var round = ++loadRound;
+      cancelGroups();
+      groupsLoading=true;
+      groupsDirty=false;
       return Promise.all([W.api('/api/characters'), W.api('/api/conversations?latest=1')]).then(function (r) {
-        if (round !== loadRound) return;
+        if (round !== loadRound || !W.isCurrentProfile()) return;
         var previous = {};
         Object.keys(convOf).forEach(function (k) { previous[k] = convOf[k].id; });
         var chars = Array.isArray(r[0]) ? r[0] : [], convs = Array.isArray(r[1]) ? r[1] : [];
@@ -1293,6 +1331,11 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         return Promise.allSettled(Array.from(wanted,loadThread)).then(function () {
           if (round===loadRound) { orderKeys(); W.refresh(); }
         });
+      }).finally(()=>{
+        if (round===loadRound) {
+          groupsLoading=false;
+          if (groupsDirty) refreshGroups();
+        }
       });
     }
 
@@ -1470,9 +1513,18 @@ window.WOS?.bindPageAdapter?.('Main', function ({
         if (store && keyOfConv[ev.conversationId]) store.accept(ev);
         return;
       }
+      if (ev.type==='group_index' || ev.type==='refresh' && ev.scope==='group_members') {
+        refreshGroups();
+        return;
+      }
+      if (ev.type==='messages_removed' || ev.type==='inbox_read' ||
+          ev.type==='message_update' && (!ev.generation || ev.message?.meta?.edited || ev.message?.meta?.recalled)) {
+        const id=ev.conversationId || ev.message?.conversationId;
+        if (!keyOfConv[id] && inst.__inboxGroups?.some(g=>g.id===id)) refreshGroups();
+      }
       if (ev.type === 'message' && ev.message) {
         var m = ev.message, key = keyOfConv[m.conversationId];
-        if (!key && inst.__inboxGroups?.some(g=>g.id===m.conversationId)) refreshGroups();
+        if (!key && (ev.roomType==='group' || inst.__inboxGroups?.some(g=>g.id===m.conversationId))) refreshGroups();
         if (key && m.sender==='user') refreshAff(key,m.id);
         if (!key || seenSid.has(m.id) || inst.state.threads[key]?.some(x=>x.sid===m.id)) return;
         var mm = mapMsg(m);

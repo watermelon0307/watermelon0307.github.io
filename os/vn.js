@@ -485,9 +485,15 @@
         });
       },
       typing: function () { var c = src.char(); return inst.state.typing && inst.state.typing === inst.state.who ? [c ? c.id : inst.state.who] : []; },
-      send: function (text) { inst.send(text); },
+      send: function (text) { return inst.send(text); },
       getDraft: function () { return String(inst.state.draft || ''); },
-      setDraft: function (t) { try { inst.setState({ draft: t }); } catch (e) { /* 略過 */ } },
+      refreshDraft: function () { inst.__refreshComposer?.(); },
+      setDraft: function (text) {
+        // The regular adapter already handles per-tab and local conflicts.
+        // Update just the hidden composer, not the entire message list.
+        if (!inst.__editDraft?.(text)) inst.setState({draft:text});
+        return inst.state.draft === text;
+      },
       settings: function () { var c = src.conv(); return (c && c.settings) || {}; },
       saveSettings: function (patch, expected) {
         var c = src.conv(); if (!c) return Promise.reject(new Error('這段聊天還沒有接上'));
@@ -556,9 +562,10 @@
         }).filter(Boolean);
       },
       typing: function () { return Object.keys(S.typing || {}).filter(function (k) { return S.typing[k]; }); },
-      send: function (text) { GR.send(text); },
+      send: function (text) { return GR.send(text); },
       getDraft: function () { var d = document.getElementById('gdraft'); return d ? d.value : String(S.draft || ''); },
-      setDraft: function (t) { S.draft = t; var d = document.getElementById('gdraft'); if (d) d.value = t; },
+      setDraft: function (text) { return GR.editDraft(text); },
+      refreshDraft: function () { GR.refreshDraft(); },
       settings: function () { return (S.conv && S.conv.settings) || {}; },
       saveSettings: function (patch, expected) {
         const id = src.convId();
@@ -591,8 +598,8 @@
   function open(src, opts) {
     opts = opts || {};
     if (V) { if (V.src === src && V.conv === src.convId()) return; close({ quick: true }); }
-    var conv = src.convId();
-    if (!conv) return;
+    var conv = src.convId(), owner = W.draftOwner();
+    if (!conv || !W.isCurrentProfile()) return;
     // 頭像徽章先讀好（肖像窗要用它的顏色、字、圖案；插畫頭像要換成照片肖像），最多等 1.5 秒
     var badges = new Promise(function (res) { var cs = src.chars(), n = cs.length; if (!n) { res(); return; } cs.forEach(function (ch) { badgeInfo(ch, function () { if (--n <= 0) res(); }); }); setTimeout(res, 1500); });
     var stages = src.group ? Promise.resolve() : Promise.race([loadStages(src.chars()).then(function () {
@@ -602,7 +609,7 @@
     var skins = Promise.race([skinPrep(), new Promise(function (res) { setTimeout(res, 2500); })]);
     Promise.all([loadArt(), packs, badges, stages, skins]).then(function (r) { var ok = r[0];
       if (!ok) { W.toast('視覺小說模式載入失敗，先用一般聊天'); return; }
-      if (!src.active() || src.convId() !== conv || (V && V.conv === conv)) return;
+      if (!W.isCurrentProfile() || W.draftOwner() !== owner || !src.active() || src.convId() !== conv || V) return;
       build(src, opts);
     });
   }
@@ -634,7 +641,7 @@
         '<button type="button" class="vn-more" data-a="more" aria-label="更多：隱藏介面、選項、回檔、立繪、回到一般聊天" aria-haspopup="menu">' + DOTS + '</button>' +
         '<div class="vn-main">' +
           '<div class="vn-say" aria-hidden="true"></div><div class="vn-say vn-meas" aria-hidden="true"></div>' +
-          '<div class="vn-in"><div class="vn-ctx" aria-live="off"></div><label class="sr" for="vn-ta-' + esc(conv) + '">想說的話</label><textarea id="vn-ta-' + esc(conv) + '" rows="2" enterkeyhint="send" autocomplete="off"></textarea>' +
+          '<div class="vn-in"><div class="vn-ctx" aria-live="off"></div><label class="sr" for="vn-ta-' + esc(conv) + '">想說的話</label><textarea id="vn-ta-' + esc(conv) + '" rows="2" maxlength="4000" enterkeyhint="send" autocomplete="off"></textarea>' +
             '<div class="vn-inbar"><button type="button" class="vn-tbtn" data-a="opts">給我選項</button><span class="grow"></span>' +
             '<button type="button" class="vn-ib vn-mic" data-a="mic" aria-label="用說的輸入" aria-pressed="false" hidden>' + icon(IC.mic) + '</button>' +
             '<button type="button" class="vn-send" data-a="send" aria-label="送出" disabled><span>' + icon(IC.send) + '</span></button></div></div>' +
@@ -648,7 +655,7 @@
       '<div class="vn-veil"></div>';
     var q = function (s) { return el.querySelector(s); };
     var v = V = {
-      src: src, conv: conv, el: el, q: q, A: A,
+      src: src, conv: conv, owner: W.draftOwner(), el: el, q: q, A: A,
       sayEl: q('.vn-say:not(.vn-meas)'), measEl: q('.vn-meas'), nameEl: q('.vn-name'), ta: q('textarea'), cue: q('.vn-cue'), cast: q('.vn-cast'),
       lines: [], idx: -1, page: 0, pages: [], cur: null, mode: 'play',
       tw: { t: 0, i: 0, cs: null, done: true }, timers: [], auto: false, skip: false, bare: false, review: false,
@@ -656,7 +663,7 @@
       lineMemo: typeof WeakMap === 'function' ? new WeakMap() : null, sceneTs: 0, amb: A.ambient ? A.ambient() : null, split: p.split
     };
     // 草稿：一般聊天裡打到一半的字接著用
-    v.ta.value = src.getDraft();
+    v.ta.value = v.saved = src.getDraft();
     v.ta.placeholder = src.group ? '想對大家說的話……' : '想對' + src.title() + '說的話……';
     el.style.setProperty('--vn-arch', A.archMask());
     applySkin(v);
@@ -673,6 +680,7 @@
     var wide = canWide();
     el.style.opacity = '0';
     var reveal = function () {
+      if (V !== v || !sameRoom(v)) return;
       el.classList.add('enter');
       requestAnimationFrame(function () { el.style.opacity = ''; });
       later(1800, function () { el.classList.remove('enter'); });
@@ -707,8 +715,9 @@
     Object.keys(v.sprites).forEach(function (id) { l2dDrop(v.sprites[id]); });
     if (v.amb) v.amb.stop();
     if (v.src.group) hookBanner(false);
-    // 打到一半的字放回一般聊天
-    try { if (v.ta && v.src.active()) v.src.setDraft(v.ta.value); } catch (e) { /* 略過 */ }
+    // The normal editor owns the latest draft. Never copy text during
+    // teardown: its room may have changed underneath this view.
+    if (sameRoom(v)) v.src.refreshDraft?.();
     document.documentElement.classList.remove('vn-on');
     ostSub(false);
     var done = function () {
@@ -716,7 +725,7 @@
       if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
       syncToggle();
       // 回到一般聊天時停在最新的訊息（舞台開著時一般聊天沒有在捲動）
-      requestAnimationFrame(function () { try { if (v.src.active() && v.src.toBottom) v.src.toBottom(); } catch (e) { /* 略過 */ } });
+      requestAnimationFrame(function () { try { if (!V && sameRoom(v) && v.src.toBottom) v.src.toBottom(); } catch (e) { /* 略過 */ } });
     };
     if (opts.quick) { if (isWide()) setWide(false, null, true); done(); return; }
     if (isWide()) {
@@ -2027,7 +2036,8 @@
   function sync() {
     var v = V; if (!v) return;
     var src = v.src;
-    if (!src.active() || src.convId() !== v.conv) { close({ quick: !src.active() ? false : true }); return; }
+    if (!sameRoom(v)) { close({ quick: src.active() }); return; }
+    readDraft(v);
     var under = !!src.under();
     if (under !== !!v.under) {
       v.under = under; v.el.classList.toggle('under', under);
@@ -2089,6 +2099,32 @@
     }
     paintCue();
   }
+  // Both editors represent one draft. Capture the original room and owner
+  // before loading artwork. A notification may switch the underlying
+  // conversation without ever returning to its regular editor.
+  function sameRoom(v) {
+    return W.isCurrentProfile() && W.draftOwner() === v.owner &&
+      v.src.active() && v.src.convId() === v.conv;
+  }
+  function writeDraft(v) {
+    if (v !== V || !sameRoom(v)) return false;
+    var text = v.ta.value;
+    if (text.length > 4000) {
+      toast('一則最多 4,000 字，請分段傳送');
+      return false;
+    }
+    if (text === v.saved) return v.src.getDraft() === text;
+    if (!v.src.setDraft(text)) return false;
+    v.saved = text;
+    return true;
+  }
+  function readDraft(v) {
+    if (v !== V || !sameRoom(v) || v.ta.value !== v.saved) return;
+    var text = v.src.getDraft();
+    if (text === v.saved) return;
+    v.ta.value = v.saved = text;
+    autosize(); updateSend();
+  }
   function draft() { return V ? String(V.ta.value || '').trim() : ''; }
   function showNewer(n) {
     var v = V, b = v.q('.vn-newer');
@@ -2101,17 +2137,25 @@
   function autosize() { var t = V && V.ta; if (!t) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 200) + 'px'; }
   function updateSend() { var v = V; if (!v) return; v.q('.vn-send').disabled = !draft(); }
   function send(text) {
-    var v = V; if (!v) return;
-    var t = String(text != null ? text : v.ta.value || '').trim();
-    if (!t) return;
+    var v = V;
+    if (!v || !sameRoom(v)) return;
+    var typed = text == null;
+    var t = String(typed ? v.ta.value : text).trim();
+    if (!t || t.length > 4000) return;
+    // Use the normal send path for typing. Only that path knows whether
+    // recovery was written, a command stayed local or sending was denied.
+    if (typed && !writeDraft(v)) { readDraft(v); return; }
     unlockAudio();
     stopMic(v);
-    if (text == null) v.ta.value = '';
-    autosize(); updateSend(); hideChoices(); hideNewer();
+    var result = v.src.send(typed ? undefined : t);
+    readDraft(v);
+    if (typed && v.ta.value) return;
+    hideChoices(); hideNewer();
     v.el.classList.remove('recap');
     v.typingAt = 0;
-    v.src.send(t);
-    try { v.src.setDraft(''); } catch (e) { /* 略過 */ }
+    // A failed group send may restore the draft after the local echo.
+    // Keep input typed while the delivery was pending.
+    if (result?.then) result.then(function () { readDraft(v); }, function () { readDraft(v); });
     setTimeout(function () { if (V === v) sync(); }, 30);
   }
 
@@ -2220,21 +2264,40 @@
   // ---------- 用說的輸入（外殼的 YWSTT：雲端或瀏覽器辨識，自動挑） ----------
   function stt() { var T = topWin(); try { return T && T.YWSTT ? T.YWSTT : null; } catch (e) { return null; } }
   function micOK() { var Y = stt(); return !!(Y && Y.canListen); }
-  function stopMic(v) { v = v || V; if (!v || !v.mic) return; try { v.mic(); } catch (e) { /* 略過 */ } v.mic = null; var b = v.q('.vn-mic'); if (b) b.setAttribute('aria-pressed', 'false'); }
+  function stopMic(v) {
+    v = v || V;
+    if (!v) return;
+    var stop = v.mic;
+    v.micTicket = v.mic = null;
+    if (!stop) return;
+    try { stop(); } catch (e) { /* Stale recognizer */ }
+    var b = v.q('.vn-mic'); if (b) b.setAttribute('aria-pressed', 'false');
+  }
   function toggleMic() {
-    var v = V, Y = stt(); if (!v || !Y) return;
+    var v = V, Y = stt(); if (!v || !Y || !sameRoom(v)) return;
     if (v.mic) { stopMic(v); return; }
     unlockAudio();
     var base = v.ta.value ? v.ta.value.replace(/\s+$/, '') + (/[，。！？,.!?]$/.test(v.ta.value.trim()) ? '' : '，') : '';
     var b = v.q('.vn-mic'); b.setAttribute('aria-pressed', 'true');
-    v.mic = Y.auto(function (fin) {
-      if (V !== v) return;
+    var token = v.micTicket = {};
+    function current() { return V === v && v.micTicket === token && sameRoom(v); }
+    var cancel = Y.auto(function (fin) {
+      if (!current()) return;
       var t = Y.cleanFinal ? Y.cleanFinal(fin) : fin;
-      v.ta.value = (base + t).replace(/^，/, ''); base = v.ta.value; autosize(); updateSend();
+      v.ta.value = (base + t).replace(/^，/, '');
       stopMic(v);
-    }, function (mid) { if (V !== v) return; v.ta.value = (base + mid).replace(/^，/, ''); autosize(); }, false, {
-      onError: function (code) { stopMic(v); var Yh = stt(); toast(Yh && Yh.hint ? Yh.hint(code) : '語音辨識沒有成功'); }
+      writeDraft(v); autosize(); updateSend();
+    }, function (mid) {
+      if (!current()) return;
+      v.ta.value = (base + mid).replace(/^，/, ''); autosize();
+    }, false, {
+      onError: function (code) {
+        if (!current()) return;
+        stopMic(v); var Yh = stt(); toast(Yh && Yh.hint ? Yh.hint(code) : '語音辨識沒有成功');
+      }
     });
+    if (current()) v.mic = cancel;
+    else try { cancel?.(); } catch (e) { /* Already finished */ }
   }
 
   // ---------- 選項的位置：像乙女遊戲那樣排在臉下面、對話框上面，不擋臉 ----------
@@ -3165,7 +3228,7 @@
       case 'optx': hideChoices(); break;
       case 'recap': showRecap(); break;
       case 'tipcast': { b.classList.remove('on'); b.hidden = true; openCast(); break; }
-      case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) { v.ta.value = ''; send(t); } break; }
+      case 'pick': { var c = v.q('.vn-choices'), t = c.__opts && c.__opts[+b.getAttribute('data-i')]; if (t) send(t); break; }
       case 'newer': hideNewer(); show(v.idx + 1); break;
       case 'l2dask': l2dAsk(); break;
       case 'saymore': setMode('input'); setTimeout(function () { try { v.ta.focus(); } catch (e) { /* 略過 */ } }, 60); break;
@@ -3219,9 +3282,21 @@
       g = null;
     };
     box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up); box.addEventListener('pointerleave', up);
-    v.ta.addEventListener('input', function () { autosize(); updateSend(); });
+    v.ta.addEventListener('input', function () {
+      if (V !== v || !sameRoom(v)) return;
+      stopMic(v);
+      writeDraft(v);
+      autosize(); updateSend();
+    });
+    v.ta.addEventListener('paste', function (e) {
+      var text = e.clipboardData?.getData('text/plain');
+      if (text && v.ta.value.length + text.replace(/\r\n?/g,'\n').length - (v.ta.selectionEnd - v.ta.selectionStart) > 4000) {
+        e.preventDefault();
+        toast('一次最多貼上 4,000 字，請分段貼上');
+      }
+    });
     v.ta.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); send(); }
+      if (V === v && e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); if (!e.repeat) send(); }
     });
     var onKey = function (e) {
       if (V !== v || e.target.closest?.('.warmth-context')) return;

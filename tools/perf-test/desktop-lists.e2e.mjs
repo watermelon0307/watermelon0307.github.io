@@ -17,13 +17,29 @@ const close=async()=>{
   await page.waitForFunction(()=>WarmthOS.visible && !location.hash && !document.querySelector('#root .tabbar'))
 }
 const reads=()=>page.evaluate(()=>[readsQA.characters,readsQA.conversations])
-const refresh=async()=>{
-  await page.evaluate(()=>{
-    for(let i=0;i<7;i++)YWVecMemApp.bus.publish({type:'refresh',scope:'characters'})
-  })
-  // Cross the legacy 400ms list debounce. Check both visible and parked
-  // routes so a broken subscription cannot pass the no-read assertion.
-  await page.waitForTimeout(700)
+// Observe the end of the same local SSE burst as the app, instead of
+// starting a runner-side sleep while WebKit is still receiving messages.
+// The last callback runs before the next task (including timers).
+const refresh=async({settle=true}={})=>{
+  return page.evaluate(async settle=>{
+    const batch=(readsQA.batch||0)+1
+    readsQA.batch=batch
+    const cancelled=await new Promise((resolve,reject)=>{
+      const timeout=setTimeout(()=>{off();reject(Error('missing refresh burst'))},10000)
+      const off=__yuwenLocal.events(event=>{
+        const data=JSON.parse(event.data)
+        if(data.batch!==batch || data.last!==true)return
+        clearTimeout(timeout)
+        off()
+        resolve(!!readsQA.signal?.aborted)
+      })
+      for(let i=0;i<7;i++)
+        YWVecMemApp.bus.publish({type:'refresh',scope:'characters',batch,last:i===6})
+    })
+    // Cross the foreground coalescing window on the same event loop.
+    if(settle)await new Promise(resolve=>setTimeout(resolve,500))
+    return cancelled
+  },settle)
 }
 try {
   await page.addInitScript(()=>{
@@ -105,19 +121,20 @@ try {
   await opened()
   assert.deepEqual(await reads(),[4,4])
   console.log('✓ 快速切頁共用進行中的清單讀取')
+  // No old value may flash when we reopen before the 400ms timer.
   await close()
-  await refresh()
+  await refresh({settle:false})
   await page.evaluate(()=>{readsQA.hold=true;delete readsQA.release})
   await launch()
   await page.waitForFunction(()=>!!readsQA.release)
   await page.evaluate(()=>{
     WarmthOS.leaveLegacy()
   })
-  await refresh()
-  assert.equal(await page.evaluate(()=>readsQA.signal?.aborted),true)
+  assert.equal(await refresh({settle:false}),true,'a parked refresh must abort the pending request immediately')
   await page.evaluate(()=>readsQA.release())
   await launch()
   await opened()
+  await page.evaluate(()=>new Promise(resolve=>setTimeout(resolve,500)))
   assert.deepEqual(await reads(),[6,6])
   console.log('✓ 收起後資料變動會取消舊查詢，重新開啟讀取最新清單')
   await close()

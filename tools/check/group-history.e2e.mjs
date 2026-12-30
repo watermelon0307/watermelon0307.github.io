@@ -29,6 +29,15 @@ await withAngel(async page=>{
   const win=page.locator('.wos-win.top.ready[data-page="Group"] iframe');
   const f=await (await win.elementHandle({timeout:30000})).contentFrame();
   await f.waitForFunction(id=>window.GR?.S?.groups?.some(g=>g.id===id),rooms[0].id);
+  if (process.env.GROUP_OBSERVER==='missing') await f.evaluate(()=>{window.IntersectionObserver=undefined});
+  if (process.env.GROUP_OBSERVER==='delayed') await f.evaluate(()=>{
+    const IO=window.IntersectionObserver;
+    window.IntersectionObserver=class extends IO{
+      constructor(callback,options){
+        super(options?.root?.id==='gmsgs'?()=>{}:callback,options);
+      }
+    };
+  });
   const runs=[];
   for (const room of rooms){
     const {id,count,prefix}=room;

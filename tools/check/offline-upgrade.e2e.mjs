@@ -161,6 +161,26 @@ async function serve(req,res,path,type){
   return true;
 }
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',persistentWebKit:disconnect,serve,timezoneId:process.env.OFFLINE_PHONE_CLOCKS==='1'?'UTC':undefined});
+// Fault injection for a still-connected WebKit device. Keep the
+// browser's network stack online but take the entire loopback origin
+// down. Repeatedly accepting and tearing down requests in mid-flight
+// can restart WPE's network process and discard all tab storage.
+const port=srv.address().port;
+async function setConnection(up){
+  if(!disconnect)return context.setOffline(!up);
+  if(srv.listening===up)return;
+  if(!up){
+    const done=new Promise(ok=>srv.close(ok));
+    srv.closeAllConnections();
+    await done;
+    assert.equal(srv.listening,false);
+    return;
+  }
+  await new Promise((ok,fail)=>{
+    const started=()=>{srv.off('error',fail);ok();};
+    srv.once('error',fail).listen(port,'127.0.0.1',started);
+  });
+}
 report.browser=browser.version();
 const errors=report.errors;
 const missing=new Set(),loadFailures=[];
@@ -630,7 +650,7 @@ const audioChat=process.env.OFFLINE_AUDIO_CHAT==='1'?await import('./offline-aud
 const firstChat=process.env.OFFLINE_FIRST_CHAT==='1'?await import('./offline-first-chat.mjs'):null;
 async function checkChat(expected) {
   offline=true;
-  await context.setOffline(!disconnect);
+  await setConnection(false);
   try {
     await boot(expected);
     console.log('offline app opened',expected);
@@ -1046,7 +1066,7 @@ async function checkChat(expected) {
     }
   } finally {
     offline=false;
-    await context.setOffline(false);
+    await setConnection(true);
   }
 }
 async function warmCache(name,files,request=true){
@@ -1388,7 +1408,7 @@ try {
     // Simulate a first visit followed by closing the app and reconnecting.
     // No fixture cache injection or update is allowed before this check.
     offline=true;
-    await context.setOffline(true);
+    await setConnection(false);
     let reconnected;
     try{
       const before=loaded;
@@ -1397,9 +1417,12 @@ try {
       assert.equal(loaded,before,'星圖應可離線打開');
     }finally{
       offline=false;
-      await context.setOffline(false);
+      await setConnection(true);
     }
     await page.waitForFunction(()=>navigator.onLine);
+    // A socket failure has no browser transition. Exercise the shell's
+    // existing reconnection signal after the server is reachable again.
+    if(disconnect)await page.evaluate(()=>navigator.serviceWorker.controller.postMessage({type:'yw-online'}));
     await reconnected();
   }
   // Main can have a different island skin from Home or Shortcuts. Let
@@ -1649,9 +1672,16 @@ try {
     assert.deepEqual(await shell(old),report.original);
     assert.equal((await shell(build)).files,0);
     offline=true;
-    await context.setOffline(true);
-    try {await boot(old);if(drop==='os/memory-eyes.js')await groups.notebook(page);await groups.rollback(page);}
-    finally {offline=false;await context.setOffline(false);}
+    // Under setOffline(true) WebKit bypasses even the controlling worker.
+    const before=loaded;
+    await setConnection(false);
+    try {
+      await boot(old);
+      if(drop==='os/memory-eyes.js')await groups.notebook(page);
+      await groups.rollback(page);
+      assert.equal(loaded,before,'離線回退不得用到伺服器資料');
+    }
+    finally {offline=false;await setConnection(true);}
     await page.goto(base+'/check.html');
     pass(drop+' 更新中斷時，角色群保留原有訊息及草稿');
   }
@@ -2016,8 +2046,9 @@ try {
   const active=await update();
   // Cut the app server off before reading any cache inventory or result.
   // By default also take the browser offline. OFFLINE_DROP_TEST leaves
-  // navigator.onLine true while the fixture closes every socket (WebKit).
+  // navigator.onLine true with the test origin stopped (WebKit).
   offline=true;
+  if(disconnect)await setConnection(false);
   console.log('worker:',active);
   report.upgraded={state:active,cache:await shell(build)};
   log('upgrade');

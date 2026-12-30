@@ -271,8 +271,11 @@
       if (readingUp(el.scrollTop)) stick = false;
       else toEnd(el);
     }
-    function onScroll() {
-      var el = box; if (!el) return;
+    function onScroll(event) {
+      // A removed room may still deliver its last compositor event.
+      // Its empty dimensions must not restore follow mode in a new room.
+      var el = box;
+      if (!el?.isConnected || event.currentTarget!==el) return;
       if (trip) return;
       var g = gapOf(el), top = el.scrollTop;
       if (g <= EDGE) { if (!stick || unseen) dbg('回到最新'); stick = true; unseen = 0; }

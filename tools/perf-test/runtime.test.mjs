@@ -455,9 +455,10 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
 
 {
   const pending=[];
-  let refreshes=0;
+  let refreshes=0,parked=false;
   const handle=vm.runInNewContext('let Hv=null;'+section('function Zq()', 'function KsA(')+'UjA',{
     window:{setTimeout(fn){pending.push(fn);return pending.length;}},
+    ywDeferParkedLists:()=>parked,
     _A:{refreshLists(){refreshes++;}}
   });
   const message={kind:'text'};
@@ -477,6 +478,10 @@ console.log('✓ 10,000 次寫入合併、離頁補寫與監聽釋放、強制�
     assert.equal(pending.length,1);
     pending.shift()();
   }
+  assert.equal(refreshes,6);
+  parked=true;
+  for(let i=0;i<100;i++)handle({type:'message',message});
+  assert.equal(pending.length,0,'no delayed list work can escape the desktop burst');
   assert.equal(refreshes,6);
   console.log('✓ 串流中間存檔不重讀清單，首則、結尾、編輯、撤回、語音及刪除仍更新');
 }

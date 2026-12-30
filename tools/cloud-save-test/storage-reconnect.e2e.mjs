@@ -1,5 +1,5 @@
 // Real file ranges and SQL under an isolated loopback origin. Fault only
-// the storage process boundary, after the SQL range has already succeeded.
+// the storage process boundary, both before and after the SQL range.
 import assert from 'node:assert/strict';
 import {localBrowser} from '../check/browser-fixture.mjs';
 
@@ -36,7 +36,29 @@ try {
         seen.add(db);
         stat.attempts=seen.size;
         if(mode==='normal'||(stat.faults&&mode!=='permanent'))return request;
-        if(mode==='closed'){
+        if(mode.startsWith('early-') && range.lower==='sqlite:'){
+          // Suppress delivery of the very first result to the reader while
+          // the transaction is active, even on WebKit.
+          request.addEventListener('success',event=>{
+            event.stopImmediatePropagation();
+            // The open request succeeded, but the first SQL result never
+            // arrived. Replace only this isolated test profile's backing data.
+            stat.faults++;
+            if(mode!=='early-intact'){
+              stat.fixture=true;
+              const adjust=db.transaction('files','readwrite');
+              const files=adjust.objectStore('files');
+              if(mode==='early-empty')files.clear();
+              if(mode==='early-key')files.delete('/data/secret.key');
+              if(mode==='early-sql')files.put(new Uint8Array(0),'sqlite:/data/yuwen.db');
+              adjust.oncomplete=()=>{stat.adjusted=true;};
+              stat.fixture=false;
+            }
+            Object.defineProperty(tx,'error',{value:new DOMException('Storage stopped before reading','UnknownError')});
+            tx.abort();
+            db.close();
+          },{once:true});
+        }else if(mode==='closed'){
           if(range.lower==='sqlite:')tx.addEventListener('complete',()=>{
             stat.faults++;
             db.close();
@@ -101,6 +123,13 @@ try {
     });
   }
   await seed();
+  assert.equal((await open('early-intact')).value,'保存完整');
+  for(const mode of ['early-empty','early-sql','early-key']){
+    const result=await open(mode,false);
+    assert.equal(result.adjusted,true,mode);
+    if(mode==='early-key')assert.equal(result.value,'保存完整');
+    await seed();
+  }
   const changed=await open('changed');
   assert.ok(changed.adjusted&&!changed.stale);
   assert.equal(changed.value,'保存完整');

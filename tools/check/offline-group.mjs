@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 
+const disconnect=process.env.OFFLINE_DROP_TEST==='1';
+const liteMode=disconnect?'lite:network':'lite:offline';
 const last='舊群裡的觀星筆記',draft='尚未送出的行程',room='offline_group';
 const html=await readFile(new URL('../../os/Group.html',import.meta.url),'utf8');
 const files=new Set(['os/Group.html','os/finder/group.mjs','os/finder/catalog.mjs','os/finder/panel.mjs','os/group-turns.mjs','os/skin/Group.css','os/skin/kit.css','os/skin/aero.css','os/skin/motion.js',...[...html.matchAll(/(?:href|src)="([^"]+\.(?:js|css))"/g)]
@@ -25,14 +27,14 @@ export async function notebook(page,{offlineMap=false}={}){
   if(offlineMap){
     // The previous build can be missing this renderer, so assert it on
     // the installed candidate, with all network access still disabled.
-    await frame.locator('html[data-mm3d="lite:offline"]').waitFor({state:'attached',timeout:10000});
+    await frame.locator('html[data-mm3d="'+liteMode+'"]').waitFor({state:'attached',timeout:10000});
     const target=await frame.locator('html').elementHandle();
     const scope=await target.ownerFrame();
     assert.ok(scope);
-    await scope.waitForFunction(()=>!navigator.onLine && !!window.MM3DLite,null,{timeout:8000});
+    await scope.waitForFunction(expected=>navigator.onLine===expected && !!window.MM3DLite,disconnect,{timeout:8000});
     assert.deepEqual(await scope.evaluate(()=>performance.getEntriesByType('resource')
-      .filter(r=>/\/(?:core|specimens)\.glb$/.test(r.name)).map(r=>r.name)),[]);
-    console.log('✓ 記憶館離線直接載入星圖，未嘗試抓取兩份大型模型');
+      .filter(r=>/\/(?:core\.glb|specimens\.glb|w3d\.js)$/.test(r.name)).map(r=>r.name)),[]);
+    console.log('✓ 記憶館離線直接載入星圖，未嘗試抓取大型模型或 3D 引擎');
   }
   await frame.locator('[data-m="go"][data-v="notes"]').first().click({timeout:10000});
   const row=frame.locator('[data-m="rule-del"][data-id="offline_ooc"]');
@@ -62,16 +64,16 @@ export async function firstMap(page){
   await back.click();
   await stars.click();
   await frame.locator('#mview.mm-starsv').waitFor();
-  assert.equal(await frame.locator('html').getAttribute('data-mm3d'),'lite:offline');
+  assert.equal(await frame.locator('html').getAttribute('data-mm3d'),liteMode);
   // Hardware-free CI still verifies the renderer and the text path.
   if(process.env.OFFLINE_MAP_GL==='1')await frame.locator('#mstage canvas').waitFor({state:'attached',timeout:8000});
   console.log('✓ 首次斷網重開星圖，切換角色時保留各自的觀察手記');
   return async()=>{
     // Reconnecting by itself must not switch the current scene.
-    assert.equal(await frame.locator('html').getAttribute('data-mm3d'),'lite:offline');
+    assert.equal(await frame.locator('html').getAttribute('data-mm3d'),liteMode);
     await back.click();
     await stars.waitFor();
-    await frame.locator('html[data-mm3d="lite:offline"]').waitFor({state:'detached',timeout:8000});
+    await frame.locator('html[data-mm3d="'+liteMode+'"]').waitFor({state:'detached',timeout:8000});
     assert.equal(await name.innerText(),'南星 的記憶館');
     console.log('✓ 重連不打斷正在看的星圖，返回核心時才重試完整版');
   };
@@ -116,7 +118,7 @@ export async function prepare(page,old){
 }
 
 export async function rollback(page){
-  assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  assert.equal(await page.evaluate(()=>navigator.onLine),disconnect);
   const f=await visit(page);
   assert.equal(await f.locator('#gdraft').inputValue(),draft);
   assert.deepEqual(await page.evaluate(room=>{
@@ -157,6 +159,9 @@ export async function verify(page,build,boot){
   await f.locator('.g-history .g-hit').filter({hasText:last}).click({timeout:10000});
   await f.locator('.g-msg.flash').filter({hasText:last}).waitFor({timeout:7000});
   assert.equal(await f.locator('#gdraft').inputValue(),draft);
+  // A cached frame can still show the previous two-second highlight.
+  // The Home search must complete its own jump, not match that old row.
+  await f.locator('.g-msg.flash').filter({hasText:last}).first().evaluate(el=>{window.__previousGroupHit=el;});
   await page.evaluate(()=>WarmthOS.home());
   await page.waitForFunction(()=>!WarmthOS.depth&&!document.querySelector('.wos-moving'));
   const home=page.frameLocator('.wos-win.top[data-page="Home"] iframe').first();
@@ -164,7 +169,13 @@ export async function verify(page,build,boot){
   await home.locator('[data-find=groups]').click();
   await home.locator('.hl-pane.on input').fill('觀星筆記');
   await home.locator('.hl-hit').filter({hasText:last}).click({timeout:9000});
+  await page.waitForFunction(last=>{
+    const w=document.querySelector('.wos-win.top.ready[data-page="Group"] iframe')?.contentWindow;
+    const hit=w?.document.querySelector('.g-msg.flash');
+    return hit && hit!==w.__previousGroupHit && hit.textContent.includes(last);
+  },last,{timeout:9000});
   await f.locator('.g-msg.flash').filter({hasText:last}).waitFor({timeout:9000});
+  await f.locator('html').evaluate(()=>{delete window.__previousGroupHit;});
   assert.equal(await f.locator('#gdraft').inputValue(),draft);
   console.log('✓ 斷網後首次使用群聊與主畫面搜尋，原文定位和草稿皆保留');
   await f.locator('[data-g=list]').first().click();

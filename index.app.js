@@ -2949,8 +2949,6 @@ async function LIA(assertOwner) {
       if (retryOpen) throw Object.assign(Error("本機存檔尚未開啟"),{code:"SAVE_REOPEN",cause:error});
       if (expected || !ywReadInterrupted(error)) throw error;
       retryOpen=true;
-      required=["sqlite:"+Xs.join(IF.dataDir,"yuwen.db")];
-      if (!IF.appSecret) required.push(Xs.join(IF.dataDir,"secret.key"));
       await new Promise(resolve=>setTimeout(resolve,120));
       continue;
     }
@@ -2979,9 +2977,18 @@ async function LIA(assertOwner) {
       if (ywGaveUp) return;
       assertOwner();
       if (closed) throw new DOMException("本機資料庫已中斷","InvalidStateError");
-      if (required?.some(key=>!data.files.has(key) || (retryOpen && !data.files.get(key)?.byteLength)) ||
-          requiredDevices?.some(key=>!data.devices.has(key)))
-        throw Error("重新連線後找不到原存檔");
+      // An open handle does not mean the first read succeeded. In both
+      // retry paths verify the primary image and the device key even if
+      // the interrupted request returned no keys at all. A normal first
+      // launch (no retry) can still create a new profile.
+      if (expected || retryOpen) {
+        const image=data.files.get("sqlite:"+Xs.join(IF.dataDir,"yuwen.db"));
+        const secret=data.files.get(Xs.join(IF.dataDir,"secret.key"));
+        if (!image?.byteLength || (!IF.appSecret && !secret?.byteLength) ||
+            required?.some(key=>!data.files.has(key)) ||
+            requiredDevices?.some(key=>!data.devices.has(key)))
+          throw Error("重新連線後找不到原存檔");
+      }
       adopt();
       ywObserveFiles(db);
       ywLoadOk=true;
@@ -9163,6 +9170,42 @@ async function ywFixedBytes(stream,size,signal) {
   if (offset!==size) throw new Error("Incomplete boot asset");
   return bytes;
 }
+// A failed import() can poison this URL for the rest of the document.
+// The shared UMD decoder is a classic script. Request its canonical public
+// URL once more on a load error, with the same integrity pin each time.
+// No new URL, injected source text or unversioned CDN fallback.
+const ywInflatePin="sha256-w7NPLp9edNTX1k4BysegwBlUxsQGQU1CGFx7U9aHXd8=";
+let ywInflatePending;
+function ywRoleInflater() {
+  if (typeof globalThis.fflate?.gunzipSync==="function") return Promise.resolve(globalThis.fflate);
+  if (ywInflatePending) return ywInflatePending;
+  const load=()=>new Promise((resolve,reject)=>{
+    const tag=document.createElement("script");
+    tag.async=true;
+    tag.integrity=ywInflatePin;
+    tag.src=new URL("./vendor/fflate/fflate.umd.js",import.meta.url).href;
+    const cleanup=()=>{
+      clearTimeout(timer);
+      tag.onload=tag.onerror=null;
+      tag.remove();
+    };
+    // A stalled transfer may still complete in the browser. Do not
+    // start a parallel copy or hold every subsequent call open.
+    const timer=setTimeout(()=>{
+      cleanup();
+      reject(Error("Local role decoder timed out"));
+    },10000);
+    tag.onload=()=>{cleanup();resolve(true);};
+    tag.onerror=()=>{cleanup();resolve(false);};
+    document.head.appendChild(tag);
+  });
+  ywInflatePending=(async()=>{
+    if (!await load() && typeof globalThis.fflate?.gunzipSync!=="function") await load();
+    if (typeof globalThis.fflate?.gunzipSync!=="function") throw Error("Local role decoder unavailable");
+    return globalThis.fflate;
+  })().finally(()=>{ywInflatePending=undefined;});
+  return ywInflatePending;
+}
 async function ywUnpackRoles(input) {
   if (input.length<18 || input[0]!==31 || input[1]!==139 || input[2]!==8) throw new Error("Invalid role archive");
   const footer=new DataView(input.buffer,input.byteOffset+input.byteLength-8,8);
@@ -9187,9 +9230,8 @@ async function ywUnpackRoles(input) {
       }
     }
   }
-  // The bundled UMD module also serves the workflow importer. No CDN fallback.
-  if (!globalThis.fflate?.gunzipSync) await import("./vendor/fflate/fflate.umd.js");
-  const bytes=globalThis.fflate.gunzipSync(input);
+  const decoder=await ywRoleInflater();
+  const bytes=decoder.gunzipSync(input);
   // gunzipSync handles the payload but does not verify the gzip trailer.
   const table=new Uint32Array(256);
   for (let i=0;i<256;i++) {
@@ -11899,10 +11941,57 @@ function Xn(e, A, use) {
 // The role picker never needs the inbox joins, attachment metadata or preview.
 // No actor selects main threads only. A selected role can also list its
 // branches, or verify a single thread without enumerating unrelated titles.
+// Parse only fields that can change group availability or the picker.
+// Use numeric block timestamps and the same pause / restriction rules as
+// the full profile. A malformed record is never an available recipient.
+const ywRecipientPaths="'$.blocked.at','$.blockedMe.at','$.blockedMe.until','$.rel','$.sandbox'";
+function ywRecipient(fields) {
+  const [at,other,until,rel,sandbox]=fields;
+  return {blocked:ywBlkN({at}),blockedMe:ywBlkN({at:other,until}),rel:ywRelN(rel),sandbox:sandbox===true};
+}
+function ywGroupRoles(ctx) {
+  return ctx.db.all(`SELECT id,name,kind,avatar,created_at,
+      CASE WHEN json_valid(data) THEN CASE WHEN json_type(data)='object' THEN
+        json_extract(data,${ywRecipientPaths},'$.occupation','$.relation','$.nativeLang','$.familyLock')
+      END END AS fields
+    FROM characters ORDER BY pinned DESC,kind='official',created_at`).map(row=>{
+    const {id,kind,name,avatar}=row, fields=st(row.fields,null);
+    const available=!!fields && ywStageAvailable(ctx,{kind,data:ywRecipient(fields)});
+    const actor={id:String(id),name:String(name),avatar:avatar??null,createdAt:Number(row.created_at),available,data:{}};
+    if (available) {
+      const data=ywKinFix(id,{occupation:fields[5]??undefined,relation:fields[6],nativeLang:fields[7],familyLock:fields[8]});
+      const lang=ywNL.norm(data.nativeLang);
+      const relation=data.familyLock===true && !ywKinRelOk(data.relation)?"家人":data.relation??"";
+      actor.data={occupation:data.occupation,relation,nativeLang:typeof lang==="string"?lang:lang?.code};
+    }
+    return actor;
+  });
+}
 function ywPrivateLabels(e,c) {
   c.header("Cache-Control","private, no-store");
   if(!ywRoleRequest(e,c.req.raw)()||window.YWPhoneAgent?.locked)return c.json({error:"請重新確認帳號"},409);
   const actor=c.req.query("actor"), room=c.req.query("id");
+  // Fetch only valid recipients on an explicit forwarding action.
+  // Never send a draft, preview or relationship record to the picker.
+  if (c.req.query("view")==="forward") {
+    if (actor!==undefined || room!==undefined) return c.json({error:"請重新開啟轉發選單"},400);
+    const rows=e.db.all(`SELECT c.id, a.id AS actor, a.name, c.title,
+        ${ywSideOf("c.settings")} AS side,
+        json_extract(a.data,${ywRecipientPaths}) AS fields
+      FROM conversations c JOIN characters a ON a.id=(
+        CASE WHEN json_valid(c.members) THEN CASE
+          WHEN json_type(c.members)='array' AND json_array_length(c.members)=1 AND json_type(c.members,'$[0]')='text'
+          THEN json_extract(c.members,'$[0]') END END)
+      WHERE c.type='direct' AND a.kind<>'npc' AND CASE WHEN json_valid(a.data)
+        THEN json_type(a.data)='object' ELSE 0 END
+      ORDER BY side,c.pinned DESC,c.last_message_at DESC`);
+    return c.json({rooms:rows.filter(row=>{
+      const fields=st(row.fields,null);
+      if (!fields || fields[4]===true) return false;
+      const rule=ywRelOf(e,{data:ywRecipient(fields)});
+      return rule.dm && !rule.hidden;
+    }).map(({id,actor,name,title,side})=>({id,actor,title:side && title?name+" · "+title:name}))});
+  }
   if (actor!==undefined&&!actor || room!==undefined&&(!room||!actor))
     return c.json({error:"請先選擇角色和對話"},400);
   const args=[];
@@ -11920,6 +12009,22 @@ function ywPrivateLabels(e,c) {
     FROM rooms c WHERE actor IS NOT NULL AND actor<>'' ${extra}
     ORDER BY ${actor&&!room?ywSideOf("c.settings")+",":""} c.pinned DESC,c.last_message_at DESC`,...args);
   return c.json({rooms:rows});
+}
+// Group lists never need a private chat preview, its title or a single
+// message from a personal branch. Filter before joining the latest row.
+function ywGroupInbox(ctx,c,cards) {
+  c.header("Cache-Control","private, no-store");
+  if(!ywRoleRequest(ctx,c.req.raw)() || window.YWPhoneAgent?.locked) return c.json({error:"請重新確認帳號"},409);
+  const rows=ctx.db.all(ywInboxSql+" WHERE c.type='group' ORDER BY "+
+    ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
+  return c.json(rows.map(row=>{
+    const item=oJ(ctx.db,row);
+    if(!cards) return item;
+    const {id,type,title,pinned,unread,lastMessageAt,preview,settings}=item;
+    const {avatar,mute,dnd,intro}=settings||{};
+    return {id,type,title,pinned,unread,lastMessageAt,preview:String(preview||intro||"").slice(0,80),
+      settings:{avatar:typeof avatar==="string"?avatar:"",mute:!!(mute||dnd)}};
+  }));
 }
 function p3(e, includeLast=false) {
   const rows=e.all(ywInboxSql+" WHERE c.type != 'story' OR c.last_message_at > 0 ORDER BY "+ywSideOf("c.settings")+",c.pinned DESC,c.last_message_at DESC");
@@ -33100,7 +33205,7 @@ async function ywCreateGroup(e,c,requireTicket=false){
       return {room:Xn(db,id),duplicate:false,notice:ea(db.get("SELECT * FROM messages WHERE id=?",noticeId))};
     });
     if(!duplicate){
-      e.bus.publish({type:"message",message:notice});
+      e.bus.publish({type:"message",message:notice,roomType:"group"});
       if(opening&&valid())bQ(e,room,null,{opening}).catch(err=>console.error('[群組開場]',err?.name));
     }
     return c.json(duplicate?{...room,duplicate:true}:room);
@@ -42737,16 +42842,9 @@ function zUA(e) {
         })));
     }
     if (view==="group") {
-      if (globalThis.YWIdn?.isCurrent?.()===false) return c.json({error:"已切換帳號"},409);
-      // Names are needed to read existing threads, including old NPC messages.
-      // Drafts and invitations only need a small subset of an eligible profile.
-      return c.json(En(A.db,{includeNpc:true}).map(ch=>{
-        const available=ywStageAvailable(A,ch);
-        const {occupation,relation,nativeLang}=ch.data;
-        const code=typeof nativeLang==="string"?nativeLang:nativeLang?.code;
-        return {id:ch.id,name:ch.name,avatar:ch.avatar,createdAt:ch.createdAt,available,
-          data:available?{occupation,relation,nativeLang:code}:{}};
-      }));
+      c.header("Cache-Control","private, no-store");
+      if(!ywRoleRequest(A,c.req.raw)() || window.YWPhoneAgent?.locked) return c.json({error:"請重新確認帳號"},409);
+      return c.json(ywGroupRoles(A));
     }
     if (view==="labels") return c.json(A.db.all("SELECT id,name FROM characters ORDER BY pinned DESC,kind='official',created_at"));
     if (view==="frames") return c.json(A.db.all(`SELECT id,name,avatar FROM characters
@@ -43655,7 +43753,11 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
   }), i.get("/api/core/direct-rooms",c=>ywPrivateLabels(A,c)),
   i.get("/api/conversations/:id/hud",c=>ywHudHistory(A,c)),
   i.get("/api/conversations/:id/excerpts",c=>ywToolHistory(A,c)),
-  i.get("/api/conversations", (c) => c.json(p3(A.db, c.req.query("latest")==="1"))),
+  i.get("/api/conversations", (c) => {
+    const view=c.req.query("view");
+    if(view==="group-cards" || view==="groups") return ywGroupInbox(A,c,view==="group-cards");
+    return c.json(p3(A.db,c.req.query("latest")==="1"));
+  }),
   i.post("/api/conversations",c=>ywCreateGroup(A,c)),
   i.post("/api/core/groups/create",c=>ywCreateGroup(A,c,true)),
   i.get("/api/conversations/:id", (c) => {
@@ -43749,6 +43851,7 @@ ${past ? past + "\n" : ""}${mem ? `你記得的事：\n${String(mem).slice(0, 60
     }
     return f ? (d.title !== void 0 && A.db.run("UPDATE conversations SET title = ? WHERE id = ?", d.title, E), d.settings && (I(d.settings.background) && delete d.settings.background, I(d.settings.bubbleMine?.preset) && delete d.settings.bubbleMine, I(d.settings.bubbleTheirs?.preset) && delete d.settings.bubbleTheirs, d.settings.style !== void 0 && !fb(d.settings.style) && delete d.settings.style, d.settings.styleScan !== void 0 && (d.settings.styleScan = !!d.settings.styleScan), A.db.run("UPDATE conversations SET settings = ? WHERE id = ?", JSON.stringify({ ...f.settings, ...d.settings }), E), d.settings.burst === "manual" && ywBurstHold(A, E), d.settings.sealAt && ywBurstTrim(A, E)), d.pinned !== void 0 && A.db.run("UPDATE conversations SET pinned = ? WHERE id = ?", d.pinned ? 1 : 0, E),
       f.type === "group" && (d.settings?.activities !== undefined || (d.title !== undefined && f.settings?.activities?.length)) && ywCalendarChanged(A),
+      f.type === "group" && A.bus.publish({type:"group_index",conversationId:E}),
       c.json(Xn(A.db, E))) : c.json({ error: "not found" }, 404);
   }), i.delete("/api/conversations/:id", async (c) => {
     const E = c.req.param("id");
@@ -46841,7 +46944,7 @@ function ywParkedInbox(path) {
 function ywDesktopBoot() {
   return /^#?\/?$/.test(location.hash) && ywParkedInbox("/");
 }
-let ywListsJob, ywBootSerial=0;
+let ywListsJob, Hv=null, ywBootSerial=0;
 function ywDropListRead() {
   const job=ywListsJob;
   ywListsJob=null;
@@ -46849,8 +46952,26 @@ function ywDropListRead() {
 }
 for (const event of ["yw:owner-leaving","yw:writer-paused","yowen:logout","yw:guest-changed"])
   document.addEventListener(event,()=>{ if (ywDisconnected) ywDisconnected.stale=true; });
+// A change received while on the desktop is an invalidation, not a
+// scheduled fetch. Retire the old read now, before a quick reopen can
+// show its result or a foreground timeout can issue a second request.
+function ywCancelListTimer() {
+  if (Hv!==null) clearTimeout(Hv);
+  Hv=null;
+}
+function ywDeferParkedLists() {
+  if (Cs.needLogin || !Cs.boot?.user?.onboarded || !ywDesktopBoot()) return false;
+  ywCancelListTimer();
+  if (ywListsJob) ywDropListRead();
+  if (!Cs.boot.listsDeferred) {
+    const {characters,conversations,...rest}=Cs.boot;
+    gr({boot:{...rest,listsDeferred:true}});
+  }
+  return true;
+}
 function ywEndListReads() {
   ++ywBootSerial;
+  ywCancelListTimer();
   ywDropListRead();
   const db=globalThis.YWVecMemApp?.db?.raw;
   if (db) {
@@ -46914,16 +47035,7 @@ const _A = { get: () => Cs, set: gr, async load(keepLocal=false) {
   }
 }, async refreshLists(background=false) {
   if (!Cs.boot || Cs.needLogin) return;
-  if (background && Cs.boot.user.onboarded && ywDesktopBoot()) {
-    // A new message invalidates the parked snapshot. No SQL read, even
-    // if a burst spans several debounce windows or a reconnect.
-    ywDropListRead();
-    if (!Cs.boot.listsDeferred) {
-      const {characters,conversations,...rest}=Cs.boot;
-      gr({boot:{...rest,listsDeferred:true}});
-    }
-    return;
-  }
+  if (background && ywDeferParkedLists()) return;
   try { await ywReadLists(); }
   catch (err) { if (!background) throw err; }
 }, async saveUser(e) {
@@ -46973,7 +47085,7 @@ function WsA(e = FjA()) {
 function Kq(e) {
   WsA(Eu(e.ui)), document.documentElement.dataset.scanlines = e.scanlines ? "on" : "off";
 }
-let ey = null, Hv = null;
+let ey = null;
 // One transport per local database. A window can stop listening without
 // tearing down the main inbox, and an obsolete error cannot close its successor.
 function ywLiveFeed() {
@@ -47060,6 +47172,7 @@ function GjA() {
   });
 }
 function Zq() {
+  if (ywDeferParkedLists()) return;
   Hv || (Hv = window.setTimeout(() => {
     Hv = null, _A.refreshLists(true);
   }, 400));
@@ -49958,11 +50071,13 @@ const zHA = ywClassicServices("zHA");
 // Leave the route listener mounted for incoming calls. Suspend the inbox
 // and its unread subscription together when returning to the desktop.
 function useClassicLists(path) {
-  const parked=pG("class",()=>ywParkedInbox(path));
+  // The OS class changes synchronously. A React route transition can
+  // still contain the previous pathname until the next commit.
+  const parked=pG("class",()=>ywParkedInbox(path) || ywDesktopBoot());
   const deferred=Lt(state=>state.boot?.listsDeferred===true);
   const [failed,fail]=M.useState(false);
   M.useEffect(()=>{
-    if (parked || !deferred) { fail(false); return; }
+    if (parked || !deferred || ywDesktopBoot()) { fail(false); return; }
     if (failed) return;
     let active=true;
     _A.refreshLists().catch(()=>{ if (active) fail(true); });

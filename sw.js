@@ -12,7 +12,7 @@
    5. 打開頁面時連不上網路、這台也沒存過那一頁：給一頁「現在連不上餘溫」（有重試鈕），不是瀏覽器的錯誤頁
    6. 歌曲封面（網易雲的圖片）：看過的存在這台（最多 120 張，空間不夠就不存），見下面 cover()
    只管同一個網站的 GET（封面圖片例外）；外部的 API（官方聊天、錢包、雲端存檔、登入）完全不經過這裡，離線時照原本的方式馬上失敗、顯示原本的訊息。 */
-const VERSION = "2026-12-30-v11014-recore";            // 改了下面的規則或 SHELL 清單就換一個字
+const VERSION = "2026-12-30-v11015-recore";            // 改了下面的規則或 SHELL 清單就換一個字
 const SHELL = "yw-shell-" + VERSION;      // 外殼、開場、主畫面、聊天要的檔案（頁面閒下來時整批存一次：yw-warm）
 const PAGES = "yw-pages-" + VERSION;      // 其他用過的畫面與檔案（最多 MAX_PAGES 個，舊的先丟）
 const OFFLINE_CACHE = "yw-offline-v1";
@@ -733,7 +733,7 @@ const PUBLIC_COPIES = [
 ]; // public copies
 // From tools/check/offline-carry.mjs. If a later release skips regeneration,
 // skip these optional copies as well. Never substitute stale program code.
-const STARTUP_VERSION = "2026-12-30-v11014-recore";
+const STARTUP_VERSION = "2026-12-30-v11015-recore";
 const STARTUP_COPIES = [
   ["os/char-plus.js",18581,"41196ef5edd00e8b9fb16265abb31c03bfaf6bd68573cd20f3c76572a3057fe0"],
   ["os/mcp-chat.js",3258,"9befc51fea77ed7b9c5f1079228ff53c5037b31cad57f3658dd6185a0089670b"],
@@ -798,7 +798,7 @@ const STARTUP_COPIES = [
   ["os/snoop.js",29464,"aa2bcf058c929b2603035193d6d5e4c68c652e1ef64f2cbca8991510b2220e3e"],
   ["os/stk-plus.js",87319,"e3ad1b0a46aff1ecdab71f25c20bfcc4edd8c51c4fc807d3e53ab72caaf5f634"],
   ["os/together.js",12701,"5464155e7a876a55a8ce581274008837a9b6c8428deabf395675068d7d85e90f"],
-  ["os/vn.js",235894,"31808301ebca2df38f0738b7d85c9a61b6e50f9e245dddeb21f918daa488df6f"],
+  ["os/vn.js",238601,"504ca7fd32a4fdea10b8dc9ed849c2cc0faf86a509f6fbe67daefaf72624bbf5"],
   ["os/w3d-gpu.js",2266,"813baea6f9f42bbde74c34320af805622428f20e6f25d0c14951c398d00a4192"],
   ["os/write-style.css",6704,"de31b313f4910afcfb2801291c6edc3f6a70204b997449248ebfa0c9a6ebf918"],
   ["os/write-style.js",33503,"26dc3130125ffdbf10a0da9f32604292d82f4dd9a1b8860d4c6808bcf70f38f9"],
@@ -856,7 +856,7 @@ const ROOT_DOC = new URL("index.html", SCOPE).href;
 // Only the launch documents for this exact release get a short fast path.
 // Validate decoded bytes, not just the CDN tag or file length. Never turn a
 // reload, an old cached copy or a response variant into a cache-only visit.
-const ENTRY_DOCUMENT = ["index.html",98057,"b89f3b9228e8a3b5a2ad2d3f3f7c064766834d2595ad5e371bcd1a5c644b2b46"];
+const ENTRY_DOCUMENT = ["index.html",98057,"c33cb838b8f7280a3ae26b407b620824b92e818c4785cb198a7cede2c21f8aad"];
 const ENTRY_TTL = 30000;
 async function useRecentDocument(event, key, hit, req) {
   if (inflight.has(key)) return true;
@@ -932,7 +932,7 @@ const REOPEN = [
 // Keep these separate from immutable artwork: a later online version of
 // index.html must still be able to request newer scripts.
 const PATCH_FILES = [
-  ["index.app.js",3708268,"d72bcc598c9e4536a2f7b9abdc017ace51b61a89276cf1f7ba8dd60db7bd1d94"],
+  ["index.app.js",3714170,"fd29ac8fe09638aa8f662816bccb05f052b551697bcfab576d41eddc6a97368b"],
   ["yw-sqlite.wasm",659806,"0734155c83e493983d1f2ff5b09a4fab6e35a32e9449c7e4e545756439f62d73"],
   ["os/Home.dc.html",392296,"cd9e20d47632f8bd6e530b06d8cd59ad51d3c30585efe462d205a19f4c4821bd"],
   ["os/Main.dc.html",433819,"edf4d8c0bb03094fff081f0034e62375da8b5f1f2ab501d567e35fb257a92505"],
@@ -944,7 +944,7 @@ const PATCH_FILES = [
   ["os/bridge.js",165741,"82e30ab8db187f58e048bbe697aac7e9c980f2af5bc24afd9e976ac1ddbe851f"],
   ["yw-cloud-save.js",135395,"f7fc33153e62fb61a8db7127564a32a83373e87afd8fcfec6c02cbef1edecbbb"],
   ["os/chat-menu.js",136588,"4ed3c3cdf2e1c66b22be2da7b240c18d10f8a955766f8cc2ad460f348fa80fdd"],
-  ["os/adapt/chat.js",138327,"076b008abf890dd7c834906e5fa33714086b9f8ef56d5c2aa71fd87e766e54f9"],
+  ["os/adapt/chat.js",140621,"f85121f5300623d47de73b9330377bd06163d6134679ac1f6b8de670b195a018"],
   ["os/lib/react-dom.production.min.js",131835,"35f4f974f4b2bcd44da73963347f8952e341f83909e4498227d4e26b98f66f0d"],
   ["os/phone-agent.js",129676,"d3b1b05b3c8f47eded99dae7789eada6ad077f785d38a51427c406abded9080f"],
   ["os/chat-plus.js",126131,"57967f0dbdf3f12616110ae57cd584c82bd526d8ea1d43e048c1d1e4fcaef095"],
@@ -1003,7 +1003,7 @@ const PATCH_FILES = [
   ["os/chat-plus.css",40951,"39885a1d7295730b7944b0eaea7edd0ddbe8ec2444d9a1b6eb85aefb8c8fb9b7"],
   ["os/chat-prose.js",15742,"967233f18bd5041a227e70eefc33964cd3984b36658948396a6e06ee8e9f4562"],
   ["os/chat-reveal.js",3919,"3e5bacd9209aac216edbb4d2bd9553280b87bb377ada41965d1d41c88da5f2e0"],
-  ["os/chat-scroll.js",50154,"2f0ba1e018b567318bcb5efcc708c3d992dc8ba689ad7ba8a6a04e346fec112e"],
+  ["os/chat-scroll.js",50349,"c61a6ccbaaf39f103c1a8de6b29f3954c0d42cd68b9c5425064735d457e2ace2"],
   ["os/chat-search-index.mjs",20342,"318759549a7a83bf12f3c0a1545549f8991a7c87e0e21571c4c9da19785cad9d"],
   ["os/chat-search-worker.js",10491,"058c7ebe4b38d9bf0f340c556fbb3fb2ea202d93c529c7a6154a21c3be1fd9d0"],
   ["os/quick-chat.js",99076,"e37cc29fe950ebf78d65d88c447b81e5583c97edfc9f020ce0e39242861137a7"],
@@ -1727,6 +1727,20 @@ self.addEventListener("message", (event) => {
   const d = event.data;
   if (d?.type === "yw-online" && event.source?.type === "window" && event.source.url?.startsWith(SCOPE)) {
     onlineAgain();
+    return;
+  }
+  // A device can still report Wi-Fi after the origin stops responding.
+  // Expose only a short-lived hint to the notebook, never the URL that
+  // failed. No network probe or long-lived per-client state is needed.
+  if (d?.type === "yw-memory-link") {
+    const port=event.ports?.[0];
+    if (!port) return;
+    try {
+      const from=event.source;
+      if (from?.type!=="window" || from.url?.split(/[?#]/,1)[0]!==new URL("os/Memory.html",SCOPE).href) return;
+      const age=linkDownAt===null ? Infinity : Date.now()-linkDownAt;
+      port.postMessage(self.navigator?.onLine===false || age>=0 && age<30000);
+    } finally { port.close(); }
     return;
   }
   if (d?.type==="yw-warm-social") {

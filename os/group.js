@@ -43,7 +43,7 @@
   var REACTS = ['❤️', '😆', '👍', '😮', '🥺', '‼️'];
 
   // ---------- 狀態 ----------
-  var S = { view: 'list', chars: [], byId: {}, groups: [], directs: [], conv: null, msgs: [], typing: {}, mock: false, loading: true, q: '' };
+  var S = { view: 'list', chars: [], byId: {}, groups: [], conv: null, msgs: [], typing: {}, mock: false, loading: true, q: '' };
   var toastT = 0;
   function toast(t) { var el = $('#gtoast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function api(p, o) { return W.api(p, o); }
@@ -63,20 +63,127 @@
   function themed() { return !!LK && (S.view === 'list' || (S.view === 'create' ? !cd || cd.themeOwn !== true : follows(S.conv))); }
 
   // ---------- 資料 ----------
-  function loadAll() {
-    return Promise.all([api('/api/characters?view=group'), api('/api/conversations'), api('/api/providers').catch(function () { return null; }),labelsReady]).then(function (r) {
-      if(S.view==='retired'||!W.isCurrentProfile())return;
-      const profiles = (Array.isArray(r[0]) ? r[0] : []).filter(c=>c&&c.id);
-      S.byId = Object.fromEntries(profiles.map(c=>[c.id,c]));
-      S.chars = profiles.filter(c=>c.available);
-      var convs = Array.isArray(r[1]) ? r[1] : [];
-      S.groups = convs.filter(function (c) { return c.type === 'group'; });
-      S.directs = convs.filter(function (c) { return c.type === 'direct'; });
-      S.ownModel = r[2]?.groupIndependent === true;
-      S.mock = !r[2]?.active?.provider || ['mock','sandbox'].includes(r[2].active.provider);
-      S.loading = false;
-      if (S.conv) { var fresh = S.groups.filter(function (g) { return g.id === S.conv.id; })[0]; if (fresh) S.conv = fresh; }
+  // Keep the heavy roster and provider lookup out of the message path.
+  // A parked list retains just one invalidation. It is refreshed when
+  // foregrounded. The last committed list stays visible through a failure.
+  const indexPath='/api/conversations?view=groups';
+  let listTimer, listRead, changes=0, indexVersion=0, openingIndex=false;
+  function stopList() {
+    cancelAnimationFrame(filterFrame);
+    filterFrame=0;
+    clearTimeout(listTimer);
+    listTimer=null;
+    if (listRead) {
+      changes=Math.max(changes,listRead.level);
+      listRead.request.abort();
+      listRead=null;
+    }
+  }
+  function restoreList() {
+    const input=$('[data-in="lq"]');
+    if (!input || input!==document.activeElement) { rerenderKeep(); return; }
+    if (composingList) return;
+    // Keep the actual search field attached, including its keyboard,
+    // native undo stack and any in-progress IME selection.
+    const scroll=$('.g-scroll'), top=scroll.scrollTop;
+    const template=document.createElement('template');
+    template.innerHTML=listHtml();
+    const next=template.content.querySelector('.g-scroll');
+    const currentBox=scroll.querySelector('.wx-sbox, .g-search');
+    const nextBox=next?.querySelector('.wx-sbox, .g-search');
+    if (!currentBox || !nextBox) { rerenderKeep(); return; }
+    while (currentBox.nextSibling) currentBox.nextSibling.remove();
+    while (nextBox.nextSibling) scroll.append(nextBox.nextSibling);
+    const title=next.querySelector('.cs-title'), old=scroll.querySelector('.cs-title');
+    if (title && old) old.replaceWith(title);
+    const intro=next.querySelector('.g-hero'), prior=scroll.querySelector('.g-hero');
+    if (intro && !prior) currentBox.before(intro);
+    else if (!intro && prior) prior.remove();
+    scroll.scrollTop=top;
+  }
+  let filterFrame=0;
+  function filterGroups() {
+    if (filterFrame) return;
+    filterFrame=requestAnimationFrame(()=>{
+      filterFrame=0;
+      if (visible && S.view==='list' && W.isCurrentProfile()) restoreList();
     });
+  }
+  function updateGroups(level=0) {
+    changes=Math.max(changes,level);
+    if (!changes || !visible || S.view!=='list' || openingIndex || listTimer || listRead) return;
+    listTimer=setTimeout(async()=>{
+      listTimer=null;
+      if (!visible || S.view!=='list' || !W.isCurrentProfile()) return;
+      const task=listRead={level:retryIndex?2:changes,request:new AbortController()};
+      changes=0;
+      try {
+        const data=await fetchIndex(task.level===2,task.request.signal);
+        if (task!==listRead || !visible || S.view!=='list' || !W.isCurrentProfile()) return;
+        // Render this read before draining newer events. A fast room
+        // should not starve the list while another read is in progress.
+        installIndex(data);
+        restoreList();
+      } catch {
+        if (task===listRead && visible && S.view==='list' && W.isCurrentProfile()) {
+          toast('群組清單更新失敗，已保留上一次的內容');
+          retryIndex=true;
+        }
+      } finally {
+        if (task===listRead) {
+          listRead=null;
+          updateGroups();
+        }
+      }
+    },180);
+  }
+  let retryIndex=false, composingList=false;
+  document.addEventListener('compositionstart',e=>{
+    if(e.target.matches?.('[data-in="lq"]'))composingList=true;
+  });
+  document.addEventListener('compositionend',e=>{
+    if(!e.target.matches?.('[data-in="lq"]'))return;
+    composingList=false;
+    S.q=e.target.value.trim();
+    if(S.view==='list')filterGroups();
+  });
+  async function fetchIndex(full,signal) {
+    const opts={signal};
+    const [groups,profiles,provider]=await Promise.all([
+      api(indexPath,opts),
+      full && api('/api/characters?view=group',opts),
+      full && api('/api/providers',opts).catch(()=>null),
+      labelsReady
+    ]);
+    if (!Array.isArray(groups) || full && !Array.isArray(profiles)) throw Error('群組資料不完整');
+    return {groups,profiles,provider};
+  }
+  function installIndex({groups,profiles,provider}) {
+    S.groups=groups.filter(c=>c.type==='group');
+    if (profiles) {
+      S.byId=Object.fromEntries(profiles.filter(c=>c?.id).map(c=>[c.id,c]));
+      S.chars=profiles.filter(c=>c?.id && c.available);
+      S.ownModel=provider?.groupIndependent===true;
+      S.mock=!provider?.active?.provider || ['mock','sandbox'].includes(provider.active.provider);
+    }
+    if (S.conv) S.conv=S.groups.find(g=>g.id===S.conv.id)||S.conv;
+    S.loading=false;
+    if (profiles) retryIndex=!provider;
+  }
+  async function loadAll() {
+    stopList();
+    const revision=++indexVersion;
+    changes=0;
+    openingIndex=true;
+    try {
+      const data=await fetchIndex(true);
+      if (revision===indexVersion && S.view!=='retired' && W.isCurrentProfile()) installIndex(data);
+    } finally {
+      if (revision===indexVersion) {
+        openingIndex=false;
+        updateGroups();
+      }
+    }
   }
   var drafts = W.draftStore('group', 4000);
   var loadSeq = 0, olderCursor = null, fetchingOlder = false;
@@ -285,9 +392,15 @@
     disconnectBatches();
     r.classList.toggle('gk', gk);
     v.className = 'g-view' + (gk ? S.view === 'room' ? ' gkr cr-room' : ' gk-page' : '');
+    if (S.view!=='list') { stopList(); composingList=false; }
     if (S.view === 'list') v.innerHTML = listHtml();
     else if (S.view === 'create') v.innerHTML = createHtml();
-    else if (S.view === 'room') { var again = v.getAttribute('data-view') === 'room'; var top = $('#gmsgs')?.scrollTop; v.innerHTML = roomHtml(); bindBatches($('#gmsgs')); if (again && top != null) $('#gmsgs').scrollTop = top; if (again && STK) STK.follow(); else scrollEnd(); }   // 聊天室裡重畫（公告列變了）：正在看舊訊息就不拉走
+    else if (S.view === 'room') { var again = v.getAttribute('data-view') === 'room'; var top = $('#gmsgs')?.scrollTop; v.innerHTML = roomHtml();
+      // HTML drops an initial line feed after <textarea>. Set the value
+      // as text so reopening, changing the theme and editing agree.
+      var field = $('#gdraft');
+      if (field) field.value = S.draft || '';
+      bindBatches($('#gmsgs')); if (again && top != null) $('#gmsgs').scrollTop = top; if (again && STK) STK.follow(); else scrollEnd(); }   // 聊天室裡重畫（公告列變了）：正在看舊訊息就不拉走
     else if (S.view === 'info' && window.GR && GR.infoHtml) { v.innerHTML = GR.infoHtml(); }
     v.setAttribute('data-view', S.view);
     applyTheme();
@@ -320,6 +433,9 @@
     return WarmthI18n.chatDate(ts, 'list');
   }
   // 跟著聊天主題的列表：節點用消息分頁那一套（.cs-*）
+  function showListFilter() {
+    return S.groups.length>3 || S.q || document.activeElement?.matches?.('[data-in="lq"]');
+  }
   function lookList() {
     var n = S.groups.reduce(function (a, g) { return a + (st(g).dnd ? 0 : +g.unread || 0); }, 0), W3 = window.WCS;
     var h = '<div class="cs-on gk-list"><div class="wos-pane wx-pane" data-pane="wx-inbox"><main class="wx-scroll g-scroll">' +
@@ -327,9 +443,9 @@
       '<h1 class="cs-title"><span>' + esc(W3.t('groups')) + '</span>' + (n ? '<small>' + esc(W3.t('nUnread', n)) + '</small>' : '') + '</h1><span class="cs-acts"><button type="button" class="cs-ib cs-add g-new" data-g="new" aria-label="發起群聊">' + ico(I.plus) + '</button></span></div>';
     if (S.loading) return h + W.ui.loading('讀取中…', 'cs-empty') + '</main></div></div>';
     if (S.groups.length < 4) h += '<section class="g-hero gk-hero"><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。</p></section>';
-    if (S.groups.length > 3) h += '<div class="wx-sbox"><label class="wx-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label></div>' +
+    if (showListFilter()) h += '<div class="wx-sbox"><label class="wx-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label></div>' +
       '<div class="wf-tabs ns" role="group" aria-label="' + esc(W3.t('groups')) + '">' + ['all', 'unread', 'pinned'].map(function (k) { return '<button type="button" data-g="l-filter" data-v="' + k + '" aria-pressed="' + (k === (S.lf || 'all')) + '">' + esc(LK.t('f_' + k)) + '</button>'; }).join('') + '</div>';
-    var lf = S.groups.length > 3 ? S.lf : '';
+    var lf = showListFilter() ? S.lf : '';
     if (!S.groups.length) return h + '<div class="cs-empty"><b>還沒有群組</b><p>先挑兩位以上的角色，名字之後再取也可以。</p><button type="button" class="cs-empty-go" data-g="new">發起第一個群聊</button></div></main></div></div>';
     var list = S.groups.filter(function (g) { return (!S.q || String(g.title).indexOf(S.q) >= 0) && (lf === 'unread' ? +g.unread > 0 : lf === 'pinned' ? g.pinned : true); });
     h += '<div class="cs-list">' + (list.length ? list.map(function (g) {
@@ -346,7 +462,7 @@
     h += '<main class="g-scroll">';
     if (S.loading) return h + W.ui.loading('讀取中…','g-empty') + '</main>';
     h += '<section class="g-hero"><h2>讓 TA 們聚在一起</h2><p>拉幾位角色進同一個群，每個人用自己的個性說話、彼此接話。群組有自己的公告、群規和共同記憶。</p></section>';
-    if (S.groups.length > 3) h += '<label class="g-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label>';
+    if (showListFilter()) h += '<label class="g-search">' + ico(I.search) + '<input type="search" data-in="lq" placeholder="搜尋群組" value="' + esc(S.q) + '"></label>';
     var list = S.groups.filter(function (g) { return !S.q || String(g.title).indexOf(S.q) >= 0; });
     if (!S.groups.length) h += '<div class="g-card g-empty"><p>還沒有群組</p><button type="button" class="g-btn p" data-g="new">發起第一個群聊</button></div>';
     else h += '<div class="g-list">' + list.map(function (g) {
@@ -751,7 +867,7 @@
     return '<footer class="cr-foot"><div class="gk-pop gk-at" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" class="cr-chip" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(labels?.mentionLabel(id) || nameOf(id)) + '</button>'; }).join('') + '<button type="button" class="cr-chip" data-g="at" data-id="*">所有人</button></div>' +
       '<div class="gls cr-sheet gk-pop gk-tools" id="gtools" hidden>' + TOOLS.map(function (x) { return '<button type="button" class="cr-tool" data-g="' + x[0] + '"><span class="cr-tool-ic" style="flex:none">' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>' +
       '<div class="g-replying cr-reply" id="greply" hidden></div>' +
-      '<div class="cr-inbar"><button type="button" class="cr-plus" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" class="cr-input" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea>' +
+      '<div class="cr-inbar"><button type="button" class="cr-plus" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" class="cr-input" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…"></textarea>' +
       '<button type="button" class="stkbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button>' + TOOLS.slice(0, 2).map(function (x) { return '<button type="button" class="stkbtn gk-qt" data-g="' + x[0] + '" aria-label="' + x[1] + '">' + ico(x[2]) + '</button>'; }).join('') + '<button type="button" class="cr-send" data-g="send" aria-label="送出">' + ico('M12 19V5M6 11l6-6 6 6') + '</button></div></footer>';
   }
   function roomHtml() {
@@ -774,7 +890,7 @@
     h += '<div class="g-mention" id="gment" hidden>' + g.members.map(function (id) { return '<button type="button" data-g="at" data-id="' + esc(id) + '">' + av(S.byId[id], 26) + esc(labels?.mentionLabel(id)||nameOf(id)) + '</button>'; }).join('') + '<button type="button" data-g="at" data-id="*">所有人</button></div>';
     h += '<div class="g-tools" id="gtools" hidden>' + TOOLS.map(function (x) { return '<button type="button" data-g="' + x[0] + '"><span>' + ico(x[2]) + '</span>' + x[1] + '</button>'; }).join('') + '<input type="file" accept="image/*" data-in="t-file" hidden></div>';
     h += '<div class="g-replying" id="greply" hidden></div>';
-    h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…">' + esc(S.draft || '') + '</textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
+    h += '<footer class="g-composer"><button type="button" class="g-cbtn" data-g="tools" aria-label="更多功能">' + ico(I.plus) + '</button><textarea id="gdraft" aria-label="群聊訊息" rows="1" maxlength="4000" placeholder="傳訊息到 ' + esc(g.title || '群組') + '…"></textarea><button type="button" class="g-cbtn" data-g="atmenu" aria-label="提到某人">' + ico(I.at) + '</button><button type="button" class="g-send" data-g="send" aria-label="送出">' + ico(I.send) + '</button></footer>';
     return h;
   }
   // ---------- AI 回覆沒送出的錯誤卡 ----------
@@ -860,12 +976,30 @@
       el.replaceChildren();
     }
   }
-  // Explicit findRow calls, keyboard focus and playing media can mount
-  // or retain a block without ever crossing an intersection threshold.
+  // A fast jump can reach a different page between an intersection
+  // sample and delivery. Reconcile once on settle, including when the
+  // observer missed an edge. Use actual block offsets; prepended pages
+  // need not be a multiple of the block size.
+  function settleBatches(box) {
+    if (!box.isConnected || !visible || document.hidden || !box.clientHeight) return;
+    const blocks=box.getElementsByClassName('g-batch'), needed=[];
+    const {top,bottom}=box.getBoundingClientRect();
+    let left=0,right=blocks.length;
+    while(left<right) {
+      const mid=(left+right)>>>1;
+      if(blocks[mid].getBoundingClientRect().bottom<top-overscan) left=mid+1;
+      else right=mid;
+    }
+    for(let i=left;i<blocks.length;i++) {
+      const block=blocks[i];
+      if(block.getBoundingClientRect().top>bottom+overscan) break;
+      if(block.dataset.empty)needed.push(block);
+    }
+    parkDistant(box,box.querySelectorAll('.g-batch:not([data-empty])'));
+    for(const block of needed)showBatch(block);
+  }
   function recheck(el) {
-    if (!batches || !el?.isConnected || el.dataset.empty) return;
-    batches.unobserve(el);
-    batches.observe(el);
+    if (el?.isConnected && !el.dataset.empty) batches?.queue();
   }
   function recheckHeld(e) {
     const el=e.target.closest?.('.g-batch');
@@ -877,7 +1011,21 @@
     if (!box?.querySelector('.g-batch')) return;
     box.addEventListener('focusout',recheckHeld);
     box.addEventListener('pause',recheckHeld,true);
-    batches = new IntersectionObserver(entries => {
+    let timer,frame,stopped=false;
+    function queue() {
+      if (stopped || frame || !visible || document.hidden) return;
+      frame=requestAnimationFrame(()=>{
+        frame=0;
+        if (!stopped) settleBatches(box);
+      });
+    }
+    function onScroll() {
+      if (!observer) { queue(); return; }
+      clearTimeout(timer);
+      timer=setTimeout(queue,110);
+    }
+    const observer=typeof IntersectionObserver!=='function'?null:new IntersectionObserver(entries=>{
+      if (stopped || !visible || document.hidden) return;
       const outside=[];
       for (const {target:el,isIntersecting} of entries) {
         if (!el.isConnected) continue;
@@ -886,7 +1034,24 @@
       }
       if (outside.length) parkDistant(box,outside);
     }, {root:box,rootMargin:overscan+'px 0px'});
+    batches={
+      queue,
+      observe(el) { if (observer) observer.observe(el); else queue(); },
+      disconnect() {
+        stopped=true;
+        observer?.disconnect();
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        box.removeEventListener('focusout',recheckHeld);
+        box.removeEventListener('pause',recheckHeld,true);
+        box.removeEventListener('scroll',onScroll);
+        window.removeEventListener('resize',onScroll);
+      }
+    };
+    box.addEventListener('scroll',onScroll,{passive:true});
+    window.addEventListener('resize',onScroll);
     box.querySelectorAll('.g-batch').forEach((el,index)=>watchBatch(el,index*25));
+    queue();
   }
   function spanBatch(el,start,end) {
       el._start=start;
@@ -933,7 +1098,7 @@
   function msgsInner() {
     let h = olderCursor ? '<button type="button" class="g-btn g-wide" data-g="earlier">載入較早的訊息</button>' : '';
     if (!S.msgs.length && !olderCursor) h += '<p class="g-empty">說點什麼，讓 TA 們開始聊吧</p>';
-    const virtual = (olderCursor || S.msgs.length >= 120) && typeof IntersectionObserver==='function';
+    const virtual = olderCursor || S.msgs.length>=120;
     h += virtual ? blocksHtml(S.msgs.length) : batchHtml(0,S.msgs.length);
     return h + '<div id="gtyping">' + typingLine() + '</div>';
   }
@@ -991,7 +1156,7 @@
   document.addEventListener('keydown',e=>{
     if (e.target.id !== 'gmsgs' || e.isComposing || e.defaultPrevented) return;
     if (['Home','PageUp','ArrowUp'].includes(e.key)) STK?.release();
-    if (e.key === 'Home') { e.preventDefault(); e.target.scrollTop = 0; }
+    if (e.key === 'Home') { e.preventDefault(); e.target.scrollTop = 0; batches?.queue(); }
     if (e.key === 'End') { e.preventDefault(); scrollEnd(); }
   });
   function scrollEnd() { if (STK) { STK.force(); return; } var box = $('#gmsgs'); if (box) box.scrollTop = box.scrollHeight; }
@@ -1133,6 +1298,17 @@
     updateStop();
   }
   function refreshStrip() { if (S.view !== 'room') return; var d = $('#gdraft'); S.draft = d ? d.value : S.draft; render(); }
+  function editDraft(text) {
+    if (S.view !== 'room' || !S.conv || !W.isCurrentProfile() || typeof text !== 'string' || text.length > 4000) return false;
+    var box = $('#gdraft');
+    if (!box) return false;
+    if (box.value !== text) box.value = text;
+    if (S.draft !== text) {
+      S.draft = text;
+      drafts.set(S.conv.id, text);
+    }
+    return true;
+  }
   function openGroup(id, source) {
     var g = S.groups.filter(function (x) { return x.id === id; })[0];
     if (!g) return;
@@ -1392,18 +1568,46 @@
     if (!favP) favP = new Promise(function (res) { var sc = document.createElement('script'); sc.src = 'favorites.js'; sc.onload = function () { res(window.WarmthFavorites || null); }; sc.onerror = function () { res(null); }; document.head.appendChild(sc); });
     return favP;
   }
-  function forward(txt, m) {
-    var targets = S.directs.map(function (c) { var ch = S.byId[c.members[0]]; return { id: c.id, name: ch ? ch.name : c.title, ic: av(ch, 36) }; }).concat(S.groups.filter(function (g) { return !S.conv || g.id !== S.conv.id; }).map(function (g) { return { id: g.id, name: g.title, ic: gIcon(g, 36), grp: true }; }));
+  // Do not fetch private destinations just to draw the group list.
+  async function forward(txt, m) {
+    const source=S.conv?.id,owner=W.draftOwner(),request=new AbortController();
+    if (!source || !W.isCurrentProfile() || !visible) return;
+    const current=()=>visible && S.view==='room' && active(source) && W.isCurrentProfile() &&
+      W.draftOwner()===owner && msgById(m.id)===m && !m.meta?.recalled;
+    const validate=()=>{
+      if (current()) return true;
+      closeSheet(true);
+      if (W.isCurrentProfile() && W.draftOwner()===owner) toast('訊息或群組已更新，請重新選擇要轉發的內容');
+      return false;
+    };
+    if (!validate()) return;
+    const sh=sheet(sheetHead('轉發給…','')+'<div class="g-sbody"><p class="g-empty" role="status">正在取得可轉發的對話…</p></div>','轉發',()=>{});
+    const status=$('[role="status"]',sh);
+    dismissLookup=()=>request.abort();
+    let rooms;
+    try {
+      const data=await api('/api/core/direct-rooms?view=forward',{signal:request.signal});
+      if (!Array.isArray(data?.rooms)) throw Error('missing recipients');
+      rooms=data.rooms;
+    } catch {
+      if (!request.signal.aborted && status.isConnected && validate())
+        status.textContent='暫時無法讀取對話，請關閉後重新轉發。';
+      return;
+    }
+    if (request.signal.aborted || !status.isConnected || !validate()) return;
+    var targets = rooms.map(function (c) { var ch = S.byId[c.actor]; return { id: c.id, name: c.title, ic: av(ch, 36) }; }).concat(S.groups.filter(function (g) { return !S.conv || g.id !== S.conv.id; }).map(function (g) { return { id: g.id, name: g.title, ic: gIcon(g, 36), grp: true }; }));
     var from = S.conv ? S.conv.title || '群組' : '聊天';
     sheet(sheetHead('轉發給…', '「' + txt.slice(0, 24) + (txt.length > 24 ? '…' : '') + '」') + '<div class="g-sbody"><div class="g-fwlist">' + (targets.length ? targets.map(function (t) { return '<button type="button" class="g-fwi" data-sx="to" data-id="' + esc(t.id) + '">' + t.ic + '<b>' + esc(t.name) + '</b>' + (t.grp ? '<em>群組</em>' : '') + '</button>'; }).join('') : '<p class="g-empty">沒有其他聊天可以轉發</p>') + '</div></div>', '轉發', function (k, b) {
-      if (k !== 'to') return;
+      if (k !== 'to' || !validate()) return;
       var id = b.getAttribute('data-id'), who = m.sender === 'user' ? '我' : realName(m.sender);
+      if (!targets.some(t=>t.id===id)) return;
       closeSheet();
       var note = '［轉發自「' + from + '」］' + who + '：';
       (Array.isArray(m.meta && m.meta.files) && !m.local
         ? api('/api/messages/' + encodeURIComponent(m.id) + '/files').then(function (r) { return { text: note + (m.meta.caption || '傳了文件'), files: r.files.map(function (f) { return { name: f.name, kind: f.kind, size: f.size, total: f.total, text: f.text }; }) }; })
-        : Promise.resolve({ text: note + txt })).then(function (body) { return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }); }).then(function () { toast('已轉發'); }, function (e) { toast('轉發失敗：' + e.message); });
+        : Promise.resolve({ text: note + txt })).then(function (body) { if (!current()) throw Error('訊息、群組或身分已變更'); return api('/api/conversations/' + encodeURIComponent(id) + '/messages', { body: body }); }).then(function () { toast('已轉發'); }, function (e) { toast('轉發失敗：' + e.message); });
     });
+    dismissLookup=()=>request.abort();
   }
   var TL = [['zh-Hant', '繁體中文'], ['en', 'English'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '简体中文']];
   function translate(txt) {
@@ -1633,7 +1837,7 @@
     if (a === 'fwd-open') { openFwd(msgById(b.getAttribute('data-id'))); return; }
     if (a === 'new') { cd = newDraft(); S.view = 'create'; render(); return; }
     if (cd?.busy && S.view==='create')return;
-    if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); return; }
+    if (a === 'cancel-new') { cd = null; S.view = 'list'; render(); updateGroups(2); return; }
     if (cd && /^c-/.test(a)) {
       readDraft();
       if(a==='c-pick'||a==='c-all'){cd.greet=false;cd.first=null;}
@@ -1659,7 +1863,7 @@
       rerenderKeep(); return;
     }
     if (a === 'open') { openGroup(b.getAttribute('data-id')); return; }
-    if (a === 'list') { S.view = 'list'; S.conv = null; render(); loadAll().then(render); return; }
+    if (a === 'list') { S.view = 'list'; S.conv = null; render(); updateGroups(2); return; }
     if (a === 'send') { send(); return; }
     if (a === 'unreply') { S.reply = null; $('#greply').hidden = true; return; }
     if (a === 'ai') { W.go('AI.html', b); return; }
@@ -1669,7 +1873,17 @@
     if (a === 'tools') { var tl = $('#gtools'); $('#gment').hidden = true; if (tl) tl.hidden = !tl.hidden; b.classList.toggle('on', !tl.hidden); return; }
     if (a === 'at') {
       var ta = $('#gdraft'), nm = b.getAttribute('data-id') === '*' ? '所有人' : (memberLabels(S.conv)?.mentionLabel(b.dataset.id)||nameOf(b.dataset.id));
-      if (ta) { var pos = ta.selectionStart || ta.value.length; ta.value = ta.value.slice(0, pos) + '@' + nm + ' ' + ta.value.slice(pos); ta.dispatchEvent(new Event('input', { bubbles: true })); ta.focus(); var np = pos + nm.length + 2; ta.setSelectionRange(np, np); autosize(ta); }
+      if (ta) {
+        var start = ta.selectionStart ?? ta.value.length, end = ta.selectionEnd ?? start;
+        var mention = '@' + nm + ' ';
+        if (ta.value.length - (end - start) + mention.length > ta.maxLength) {
+          toast('已達訊息長度上限，請先分段');
+          return;
+        }
+        ta.setRangeText(mention, start, end, 'end');
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        ta.focus();
+      }
       $('#gment').hidden = true; return;
     }
     if (a === 'search') { if ($('#gtools')) $('#gtools').hidden = true; openSearch(''); return; }
@@ -1690,8 +1904,12 @@
   });
   document.addEventListener('input', function (e) {
     var t = e.target;
-    if (t.id === 'gdraft') { S.draft = t.value; if (S.conv) drafts.set(S.conv.id, t.value); autosize(t); return; }
-    if (t.matches('[data-in="lq"]')) { S.q = t.value.trim(); var pos = t.selectionStart; render(); var ni = $('[data-in="lq"]'); if (ni) { ni.focus(); try { ni.setSelectionRange(pos, pos); } catch (er) { /* 略過 */ } } return; }
+    if (t.id === 'gdraft') { if (editDraft(t.value)) autosize(t); return; }
+    if (t.matches('[data-in="lq"]')) {
+      S.q=t.value.trim();
+      if (!composingList && !e.isComposing) filterGroups();
+      return;
+    }
     if (t.matches('[data-in="cq"]') && cd) { cd.q = t.value.trim(); var pos2 = t.selectionStart; rerenderKeep(); var ni2 = $('[data-in="cq"]'); if (ni2) { ni2.focus(); try { ni2.setSelectionRange(pos2, pos2); } catch (er) { /* 略過 */ } } }
   });
   document.addEventListener('keydown', function (e) {
@@ -1736,7 +1954,7 @@
     $: $, $$: $$, esc: esc, api: api, toast: toast, ico: ico, av: av, gIcon: gIcon, st: st, theme: ownTheme, tint: theme, lookPick: lookPick, owns: g => !follows(g), typeOf: typeOf, groupNo: groupNo,
     nameOf: nameOf, realName: realName, render: render, bar: bar, backBtn: backBtn, sw: sw, sheet: sheet, closeSheet: closeSheet, sheetHead: sheetHead,
     groupTurns:()=>import('./group-turns.mjs'), editTies:()=>editTies(false), saveSettings: saveSettings, addHistory: addHistory, groupEvent: groupEvent, loadAll: loadAll, loadMsgs: loadMsgs, findRow: findRow, repaintMsgs: repaintMsgs,
-    docHost: docHost, sendFiles: sendFiles, uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
+    docHost: docHost, sendFiles: sendFiles, uploadImage: uploadImage, openSearch: openSearch, openGroup: openGroup, editDraft: editDraft, refreshDraft: function () { autosize($('#gdraft')); }, send: send, tone: tone, annTop: annTop, dayLabel: dayLabel, hm: hm, copy: copy
   });
 
   // 換了聊天主題、氣泡、日夜：正在看的那一頁就地換（固定用自己顏色的群不動）
@@ -1751,7 +1969,17 @@
   W.on(function (ev) {
     if (!ev) return;
     var cid = ev.conversationId || (ev.message && ev.message.conversationId);
-    if (S.view === 'list' && (ev.type === 'message' || ev.type === 'refresh')) { loadAll().then(function () { if (S.view === 'list') render(); }); return; }
+    if (S.view==='list') {
+      if (ev.type==='refresh') {
+        if (!ev.scope || ['all','characters','conversations','providers','group_members','core'].includes(ev.scope)) updateGroups(2);
+      } else if (ev.type==='group_index') {
+        updateGroups(1);
+      } else if (['message','message_update','messages_removed','inbox_read'].includes(ev.type)) {
+        const checkpoint=ev.type==='message_update' && ev.generation && !ev.message?.meta?.edited && !ev.message?.meta?.recalled;
+        if (!checkpoint && (ev.roomType==='group' || S.groups.some(g=>g.id===cid))) updateGroups(1);
+      }
+      return;
+    }
     if (ev.type === 'refresh' && ev.reconnected && ev.scope === 'conversations' && S.conv) {
       if (ev.session) {
         generationSeq++;
@@ -1804,24 +2032,30 @@
   W.onVisibility(show=>{
     visible=show;
     if(!show){
+      stopList();
       ++findSeq;
       pending=null;
       if(dismissLookup)closeSheet(true);
       return;
     }
     if(S.loading||S.view==='retired')return;
+    if(S.view==='list')updateGroups(retryIndex?2:0);
+    if(S.view==='room')batches?.queue();
     if(S.view==='room'&&S.conv&&window.YWGroupCall)refreshCall();
     const token=pending||W.findIntent?.take();
     pending=null;
     if(token)visitResult(token);
   });
   W.onOwnerChange(()=>{
+    ++indexVersion;
+    stopList();
+    changes=0;
     releaseTone();
     ++findSeq;
     pending=null;
     cd=null;
     retries.clear();
-    S.conv=null;S.chars=[];S.groups=[];S.byId={};S.directs=[];S.msgs=[];S.reply=null;S.draft='';
+    S.conv=null;S.chars=[];S.groups=[];S.byId={};S.msgs=[];S.reply=null;S.draft='';
     S.view='retired';
     disconnectBatches();
     closeSheet();

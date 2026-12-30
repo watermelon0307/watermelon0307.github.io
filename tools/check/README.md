@@ -74,6 +74,14 @@ node tools/relay-test/stream-reader.test.mjs # 首字等待、保活訊號、語
 node tools/relay-test/chat-burst.test.mjs # 重送「說完了」、不同資料庫、重疊批次、計時器與失敗復原
 ROOM_CASE=burst node tools/perf-test/chat-recovery.e2e.mjs # 手動連發、舊回執、封檔、刪除及兩次重開，核對等待數和操作按鈕
 PERF_ONLY=stream PERF_CPU=1 node tools/perf-test/perf.mjs # 在聊天室驗證斷線、逾時保留部分回覆、手動接續與過時寫入
+node tools/check/group-index.e2e.mjs # 群名單權限、暫停到期、連發合併、群組異動、輸入法、失敗恢復、撤回及切換帳號
+node tools/perf-test/group-index.e2e.mjs # 500 個本機角色及私聊、10 個群聊。交錯讀取 16 輪並列出回傳大小與 P50、P75、P95 毫秒數
+node tools/perf-test/chat-jump.e2e.mjs # 中斷回到最新訊息、快速換房與舊捲動事件
+node tools/check/group-history.e2e.mjs # 1,141 則和 343 則。另以 GROUP_OBSERVER=delayed、GROUP_OBSERVER=missing 測試延遲通知與無通知環境
+OFFLINE_GROUP=1 node tools/check/offline-upgrade.e2e.mjs # 群聊離線升級、舊草稿及檔案缺漏時回退
+node tools/check/offline-link.test.mjs # 快取文件斷線、連線狀態有效期限與限記憶館使用的提示
+OFFLINE_GROUP=1 OFFLINE_DROP_TEST=1 CHECK_WEBKIT=1 node tools/check/offline-upgrade.e2e.mjs # 保持聯網訊號，回退時關閉本機伺服器，驗證星圖、群組與舊草稿
+node tools/check/vn-draft.e2e.mjs # 切換私聊與群聊、取消聽寫、換行與提及、寫入失敗、雙模式草稿復原
 node tools/check/angel-events.test.mjs # 社團日期、時長、參與、關係、權限與讀取次數
 node tools/check/angel-events-guard.e2e.mjs # 交易中斷、撤回、恢復與背景邀約判斷
 node tools/check/agenda.test.mjs # 行事曆更新的時限、帳號與可見範圍

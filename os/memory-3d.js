@@ -148,7 +148,30 @@ function defineEnv() {
 }
 
 /* ───────────────────────── 建立常駐場景（只做一次） ───────────────────────── */
+// A warm browser can lose the origin before navigator.onLine changes.
+// Ask the controlling worker about recent document failures before
+// downloading the renderer and both meshes. Older workers time out once.
+function memoryLinkDown() {
+  let worker;
+  try { worker=navigator.serviceWorker?.controller; } catch { return false; }
+  if (!worker || typeof MessageChannel!=='function') return false;
+  if (navigator.onLine===false) return true;
+  return new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel();
+    const finish=down=>{
+      clearTimeout(timer);
+      port1.close();
+      resolve(down);
+    };
+    const timer=setTimeout(()=>finish(false),160);
+    port1.onmessage=e=>finish(e.data===true);
+    port1.onmessageerror=()=>finish(false);
+    try { worker.postMessage({type:'yw-memory-link'},[port2]); }
+    catch { port2.close(); finish(false); }
+  });
+}
 async function build(el) {
+  if (await memoryLinkDown()) return null;
   const mod = await import('./w3d.js');
   W3D = mod.default; T = W3D.T;
   if (!W3D.supported) throw new Error('no webgl2');
@@ -604,8 +627,16 @@ function mount(el, mode, graph, cb) {
     return liteMount(my);
   }
   if (rt) { try { attach(rt, el, mode, graph, cb); return 'async'; } catch (e) { console.warn('[MM3D]', e); return toLite('attach') && 'async'; } }
-  if (!building) building = build(el).then((R) => { rt = R; backend = 'w3d'; building = null; return R; }, (e) => { building = null; throw e; });
+  if (!building) building = build(el).then((R) => {
+    building=null;
+    if (R) { rt=R; backend='w3d'; }
+    return R;
+  }, (e) => { building = null; throw e; });
   building.then((R) => {
+    if (!R) {
+      if (my===seq && last?.el.isConnected) toLite('network');
+      return;
+    }
     // Older awaiters must never dispose a newer active scene.
     if (my !== seq) {
       if (!last || !last.el.isConnected) parkSoon();
@@ -641,7 +672,7 @@ function fly() {
 
 /* ───────────────────────── 退路：輕量版 ───────────────────────── */
 function toLite(why) {
-  offlineLite = why === 'offline';
+  offlineLite = why === 'offline' || why === 'network';
   backend = 'lite'; destroy();
   try { document.documentElement.setAttribute('data-mm3d', 'lite:' + why); } catch (e) { /* 略過 */ }
   if (last && last.el && last.el.isConnected) liteMount(seq);

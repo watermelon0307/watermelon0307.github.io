@@ -11,6 +11,10 @@ const {file,cards}=readLibrary(read('index.app.js'))
 const expected=createHash('sha256').update(JSON.stringify(cards)).digest('hex')
 const build=read('index.html').match(/name="yw-build" content="([^"]+)"/)[1]
 const files=['yw-sqlite.wasm',file]
+const decoder='vendor/fflate/fflate.umd.js'
+const pin='sha256-'+createHash('sha256').update(read(decoder)).digest('base64')
+assert.ok(read('index.app.js').includes('ywInflatePin="'+pin+'"'),'update the local decoder integrity pin')
+let decoding='',tries=0
 let blocked=false,decline=false
 const requests=[]
 const {page,browser,srv,base}=await localBrowser(undefined,[],{
@@ -18,6 +22,23 @@ const {page,browser,srv,base}=await localBrowser(undefined,[],{
   serve(req,res,path) {
     if (path==='prepare.html') {
       res.writeHead(200,{'Content-Type':'text/html'}).end('<title>Local cache</title>')
+      return true
+    }
+    if (path===decoder && decoding) {
+      tries++
+      // Test transport interruption and an intact HTTP body with the
+      // wrong digest. Neither case should overwrite the existing save.
+      if(decoding==='retry' && tries===1 || decoding==='missing') {
+        res.writeHead(503,{'cache-control':'no-store'}).end()
+        return true
+      }
+      if(decoding==='damaged'){
+        res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-store'})
+        res.end('window.changedDecoder=true;')
+        return true
+      }
+      res.writeHead(200,{'content-type':'application/javascript','cache-control':'no-store'})
+      res.end(read(decoder))
       return true
     }
     if (!files.includes(path)) return false
@@ -34,6 +55,7 @@ try {
     Object.defineProperty(window,'YOWEN_AUTH_CONFIG',{get:()=>({}),set(){}})
     const flags=new URL(location.href).searchParams
     if (flags.has('offline')) Object.defineProperty(navigator,'onLine',{get:()=>false})
+    if (flags.has('decoder')) Object.defineProperty(window,'DecompressionStream',{value:undefined})
     if (flags.has('partial') || flags.has('stalled')) {
       // Support exists and construction succeeds, but a body stops early.
       window.DecompressionStream=class {
@@ -113,6 +135,18 @@ try {
   }
   await check('ready')
   blocked=true
+  for(const mode of ['retry','damaged','missing','restored']){
+    decoding=mode
+    tries=0
+    const works=mode==='retry'||mode==='restored'
+    await check('offline&decoder='+mode,works?'':'library')
+    assert.equal(tries,mode==='restored'?1:2,mode)
+    assert.deepEqual(await page.evaluate(()=>[
+      !!window.changedDecoder,typeof window.fflate?.gunzipSync,
+      document.querySelectorAll('script[src*="fflate.umd.js"]').length
+    ]),[false,works?'function':'undefined',0])
+  }
+  decoding=''
   await check('offline')
   await check('disconnected')
   await check('offline&partial')

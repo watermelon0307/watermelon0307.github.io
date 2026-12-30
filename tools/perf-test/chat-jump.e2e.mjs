@@ -68,12 +68,19 @@ try {
     const released=state(), at=list.scrollTop;
     await older();
     press();
+    const detached=list;
     list.remove();
     list=mount('group');
     controller.release();
-    state();
     list.scrollTop=520;
+    // WebKit can deliver a queued scroll for a discarded room before
+    // the next frame binds its replacement. Its zero height isn't a
+    // return to the latest message in the new room.
+    detached.dispatchEvent(new Event('scroll'));
+    const lateFollow=controller.atLatest();
+    controller.follow();
     await frames(4);
+    if (lateFollow || Math.abs(list.scrollTop-520)>1) throw Error('obsolete scroll pulled the new room to the latest message');
     const groupStart=list.scrollTop;
     controller.added(1);
     await frames();
