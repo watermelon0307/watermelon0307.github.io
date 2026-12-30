@@ -178,8 +178,62 @@
 
   // ---------- 3. 想起相關的事 ----------
   // 每輪只分詞一次。兩個查詢共用詞頻和正規化文字，不跨角色保留原文。
-  function queryParts(text) {
-    return { words: Array.from(new Set(terms(text))), phrases: phrases(text) };
+  function queryParts(text, count) {
+    const list = phrases(text);
+    return { words: Array.from(new Set(terms(text))), phrases: list, match:phraseMatcher(list,count) };
+  }
+  // Long prompts can contain hundreds of overlapping 3- and 4-character
+  // phrases. Aho–Corasick counts every matching phrase once per document
+  // in one pass. Small queries keep native substring search. The trie is
+  // local to this rank call and never contains a document or a score.
+  function phraseMatcher(phrases, count) {
+    if (count < 64 || phrases.length < 96) return null;
+    const root = {next:new Map()};
+    for (const phrase of phrases) {
+      let node = root;
+      for (let i=0; i<phrase.length; i++) {
+        const code = phrase.charCodeAt(i);
+        const edges = node.next || (node.next = new Map());
+        let child = edges.get(code);
+        if (!child) edges.set(code, child={});
+        node = child;
+      }
+      node.length = phrase.length;
+    }
+    // Breadth-first construction ensures each proper suffix was already
+    // visited. 'hit' links directly to the next matching shorter phrase.
+    const queue = [root];
+    for (let i=0; i<queue.length; i++) {
+      const node = queue[i];
+      if (!node.next) continue;
+      for (const [code, child] of node.next) {
+        let parent = node.fail;
+        while (parent && !parent.next?.has(code)) parent = parent.fail;
+        const suffix = child.fail = parent ? parent.next.get(code) : root;
+        child.hit = suffix.length ? suffix : suffix.hit;
+        queue.push(child);
+      }
+    }
+    let serial = 0;
+    return function score(text) {
+      let node = root, points = 0;
+      ++serial;
+      for (let i=0; i<text.length; i++) {
+        const code = text.charCodeAt(i);
+        let next = node.next?.get(code);
+        while (!next && node!==root) {
+          node = node.fail;
+          next = node.next?.get(code);
+        }
+        node = next || root;
+        // An already seen phrase also visited all of its suffixes.
+        for (let hit = node.length ? node : node.hit; hit && hit.seen!==serial; hit = hit.hit) {
+          hit.seen = serial;
+          points += hit.length;
+        }
+      }
+      return points;
+    };
   }
   // The caller owns one short-lived index for a single profile and role.
   // Recheck the exact current input on every read. Only tokenisation and
@@ -277,22 +331,35 @@
     const {docs, df, avg} = index, N = docs.length, k1 = 1.2, b = 0.75;
     const out = Object.create(null);
     if (!query.words.length || !N) return out;
-    const weights = query.words.map(function (w) {
+    // Absent words cannot contribute. For a long query, visit the few
+    // matches in this row in the original query order to preserve BM25
+    // addition order, including exact ties. A secondary focus may have
+    // its own keywords in the same term-frequency table.
+    const candidates = query.words.length >= 48 ? query.words.filter(w => df[w]) : query.words;
+    const weights = candidates.map(function (w) {
       const p = df[w] || 0, idf = Math.log(1 + (N - p + 0.5) / (p + 0.5));
       return [w, (w.length >= 2 ? 2 : 1) * idf];
     });
+    const positions = weights.length >= 48 ? new Map(weights.map(([w],i)=>[w,i])) : null;
+    function relevant(tf) {
+      const keys = Object.keys(tf);
+      if (keys.length * 4 >= weights.length) return weights;
+      const indexes = [];
+      for (const key of keys) if (positions.has(key)) indexes.push(positions.get(key));
+      return indexes.sort((a,b)=>a-b).map(i=>weights[i]);
+    }
     for (const doc of docs) {
       if (!doc.tf) continue;
       let score = 0, multi = false, single = 0;
       const den = k1 * (1 - b + b * doc.length / avg);
-      for (const [word, weight] of weights) {
+      for (const [word, weight] of (positions ? relevant(doc.tf) : weights)) {
         const freq = doc.tf[word];
         if (!freq) continue;
         score += weight * (freq * (k1 + 1) / (freq + den));
         if (word.length >= 2) multi = true;
         else single++;
       }
-      if (score > 0 && (multi || single >= 3 || query.phrases.some(p=>doc.normal.includes(p))))
+      if (score > 0 && (multi || single >= 3 || (query.match ? query.match(doc.normal) : query.phrases.some(p=>doc.normal.includes(p)))))
         out[doc.id] = score;
     }
     return out;
@@ -308,8 +375,8 @@
     var now = num(opts.now, Date.now()), K = opts.k || 60;
     var docs = (mems || []).map(function (m) { return { id: m.id, text: docText(m), body: str(m.content) }; });
     var lists = [];
-    const main = queryParts(query);
-    const focus = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? queryParts(opts.focus) : null;
+    const main = queryParts(query, docs.length);
+    const focus = opts.focus && str(opts.focus).trim() && str(opts.focus).trim() !== str(query).trim() ? queryParts(opts.focus, docs.length) : null;
     const index = indexTerms(docs, main, focus, opts.termIndex);
     var lex = bm25(index, main), maxLex = 0, id0;
     for (id0 in lex) if (lex[id0] > maxLex) maxLex = lex[id0];
@@ -327,7 +394,12 @@
     var ph = main.phrases;
     if (ph.length) {
       var ps = Object.create(null);
-      docs.forEach(function (d) { var n = d.normal, c = 0; ph.forEach(function (p) { if (n.indexOf(p) >= 0) c += p.length; }); if (c) ps[d.id] = c; });
+      for (const d of docs) {
+        let points = 0;
+        if (main.match) points = main.match(d.normal);
+        else for (const p of ph) if (d.normal.includes(p)) points += p.length;
+        if (points) ps[d.id] = points;
+      }
       lists.push(order(ps));
     }
     // 第三路：「現在的狀態」和「為什麼記得」單獨比一次（狀態常常就是對方問的那件事的結果）

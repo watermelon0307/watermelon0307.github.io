@@ -1297,7 +1297,10 @@
       } catch { /* the animation may already have been cancelled */ }
     }
     if (!held.length) return;
-    const timer = setTimeout(release, 320);
+    // A deliberate touch can stay down through a long press. The old
+    // 320 ms timeout would resume the slide under a stationary finger.
+    // Release on actual input first, with a last resort for a lost pointer.
+    const timer = setTimeout(release, 1200);
     const controller = new AbortController();
     const options = {capture:true, passive:true, signal:controller.signal};
     function release() {
@@ -1312,11 +1315,20 @@
     }
     function track(p) {
       if (p.pointerId !== e.pointerId) return;
-      if (p.type !== 'pointermove' || Math.hypot(p.screenX-e.screenX, p.screenY-e.screenY) > 9) release();
+      // WebKit can suppress both screen coordinates. Compare in this
+      // frame's viewport while its animation is held. Entering the parent
+      // document already means the pointer has moved off this control.
+      if (p.type !== 'pointermove' || p.currentTarget !== win ||
+          Math.hypot(p.clientX-e.clientX, p.clientY-e.clientY) > 9) release();
     }
     releaseTap = release;
-    for (const name of ['pointerup','pointercancel','pointermove']) win.addEventListener(name,track,options);
+    // Mouse or pen may leave the frame before pointerup. Listen on the
+    // parent as well without capturing the pointer or disabling scrolling.
+    for (const host of [win,window]) {
+      for (const name of ['pointerup','pointercancel','pointermove']) host.addEventListener(name,track,options);
+    }
     for (const name of ['blur','pagehide']) win.addEventListener(name,release,{signal:controller.signal});
+    document.addEventListener('visibilitychange',release,{signal:controller.signal});
   }
   function watchTaps(w) {
     // The ready signal can come before or after load. Identical listeners
@@ -4579,6 +4591,7 @@
     bootTimer=setTimeout(boot,ms);
   }
   async function boot() {
+    if (window.wosStylesReady && !await window.wosStylesReady) return;
     stopWaitingForApp();
     if (booted) return;
     cover();

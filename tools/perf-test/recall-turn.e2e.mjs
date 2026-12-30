@@ -23,7 +23,7 @@ try {
     jfA=timed('rank',jfA);
     ywPMProfile=timed('profile',ywPMProfile);
     ywMindFixNote=timed('fix',ywMindFixNote);
-    window.memProbe={Ul,Xn,zA,sc,ywRecallRows,ywResident,Gm,jfA,ec,Of,ywPMProfile,ywMindFixNote,
+    window.memProbe={Ul,Xn,zA,sc,ywMP,ywRecallRows,ywResident,Gm,jfA,ec,Of,ywPMProfile,ywMindFixNote,
       terms:()=>ywActiveTerms,ensureTerms:ywChatTerms,changed:ywMemoryChanged};
   `;
   page.on('pageerror',e=>errors.push(e.message));
@@ -81,15 +81,19 @@ try {
       write('了解。');
       return '了解。';
     }});
-    const all=db.all.bind(db);
-    db.all=(sql,...args)=>{
-      const start=performance.now(),r=all(sql,...args);
-      if(window.timings && /\bmemories\b/.test(sql)) {
-        timings.db=(timings.db||0)+performance.now()-start;
-        timings.count=(timings.count||0)+r.length;
-      }
-      return r;
-    };
+    let projections=0;
+    for(const method of ['all','project']){
+      const read=db[method].bind(db);
+      db[method]=(sql,...args)=>{
+        const start=performance.now(),r=read(sql,...args);
+        if(window.timings && /\bmemories\b/.test(sql)) {
+          if(method==='project') projections++;
+          timings.db=(timings.db||0)+performance.now()-start;
+          timings.count=(timings.count||0)+r.length;
+        }
+        return r;
+      };
+    }
     for(let i=0;i<turns;i++){
       db.run("INSERT INTO messages(id,conversation_id,sender,kind,content,meta,created_at) VALUES(?,?,'user','text',?,'{}',?)",
         'turn_'+i,room,'還記得雪杉讀書會嗎？',e.now().getTime());
@@ -120,6 +124,14 @@ try {
     ]) db.run("INSERT INTO memories(id,character_id,kind,content,state,scope,created_at) VALUES(?,?,?,'不得出現',?,?,?)",id,owner,kind,state,scope,now);
     const latest=()=>f.ywRecallRows(e,cid,null,true);
     const full=f.ywRecallRows(e,cid),projection=latest();
+    if(projections<turns)throw Error('expected one or more live SQL projections per prompt');
+    const project=db.project;
+    try {
+      // Compare every normalized field, including image markers, imported
+      // keywords and defaults, with the adapter that returns named columns.
+      db.project=null;
+      if(JSON.stringify(latest())!==JSON.stringify(projection))throw Error('direct row decoding diverged');
+    } finally { db.project=project; }
     const fact=projection.find(m=>m.id==='fact');
     const query='週末還記得雪杉嗎？';
     const describe=rows=>JSON.stringify({
@@ -177,6 +189,65 @@ try {
       await new Promise(done=>setTimeout(done,100));
       if(f.terms() || close.rows || close.words)throw Error('paused account restored a pending index');
     }
+    const prior=db.get('SELECT data FROM characters WHERE id = ?',cid).data;
+    const update=data=>db.run('UPDATE characters SET data=? WHERE id=?',data,cid);
+    const read=()=>latest().length>0;
+    const denied={};
+    try {
+      update(JSON.stringify({memoryPrefs:{longTerm:false}}));
+      denied.optedOut=read();
+      const get=db.get;
+      db.raw.forgetCharacters();
+      try{
+        db.get=function(sql,...args){
+          if(/FROM characters/i.test(sql))throw new Error('interrupted local profile read');
+          return get.call(this,sql,...args);
+        };
+        denied.failed=read();
+      } finally { db.get=get; }
+      update('[data incomplete');
+      denied.damaged=read();
+      update('{"memoryPrefs":"unavailable"}');
+      denied.invalid=read();
+      update('{}');
+      denied.legacy=read();
+    } finally {update(prior);}
+    if(!read())throw Error('profile restore failed');
+    if (denied.failed||denied.optedOut||denied.damaged||denied.invalid||!denied.legacy)
+      throw Error('memory eligibility '+JSON.stringify(denied));
+    // Never carry a temporary grant into a new reader, task, transaction,
+    // a failed savepoint or a different character.
+    const rawGet=db.get;
+    let checks=0;
+    db.get=function(sql,...args){
+      if(/SELECT data FROM characters WHERE id = \?/i.test(sql))checks++;
+      return rawGet.call(this,sql,...args);
+    };
+    try {
+      const grant=()=>f.ywMP(e,cid);
+      const p=grant();
+      if(!p.longTerm)throw Error('valid profile blocked');
+      p.longTerm=false;
+      if(!grant().longTerm||checks!==1)throw Error('policy reused an object or re-read a synchronous grant');
+      if(f.ywMP(e,'missing-profile').longTerm)throw Error('missing profile authorized');
+      await Promise.resolve();
+      const at=checks;
+      if(!grant().longTerm||checks!==at+1)throw Error('profile checked too late');
+      const measured=db.get;
+      db.get=function(){throw Error('reader swapped');};
+      try { if(grant().longTerm)throw Error('stale grant'); }
+      finally { db.get=measured; }
+      if(!grant().longTerm)throw Error('reader did not recover');
+      try {
+        db.tx(()=>{
+          update('{"memoryPrefs":{"longTerm":false}}');
+          if(grant().longTerm)throw Error('ignored role opt-out');
+          throw Error('cancel change');
+        });
+      } catch (error) {if(error.message!=='cancel change')throw error;}
+      if(!grant().longTerm||db.get('SELECT data FROM characters WHERE id = ?',cid).data!==prior)
+        throw Error('rolled back role did not recover');
+    } finally { db.get=rawGet; }
     return answer.map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,typeof v==='number'?Math.round(v*10)/10:v])));
   },{size,turns,cache});
   console.log(JSON.stringify({size,results}));

@@ -107,6 +107,7 @@ try {
           fault=kind;
           const response=await remove(id,wipe).catch(e=>{throw Error("remove "+id+" "+e.message);});
           const dirty=raw.changed&&raw.saveFailed;
+          const queued=!!raw.pendingSave || raw.idleSave!=null;
           const onDisk=await committed(id);
           const live=remaining(id);
           fault=null;
@@ -114,7 +115,7 @@ try {
           try {await raw.flush();} catch(e){throw Error("retry "+id+" "+e.message);}
           const saved=await committed(id);
           const recovered=!raw.saveFailed;
-          results.push({id,response,start,onDisk,dirty,live,saved,recovered,caches:caches(id)});
+          results.push({id,response,start,onDisk,dirty,queued,live,saved,recovered,caches:caches(id)});
         }
       }
       const races=[];
@@ -146,8 +147,9 @@ try {
   console.log(JSON.stringify({browser:browser.version(),...result,reload,errors}));
   assert.deepEqual(errors,[]);
   assert.equal(result.results.length,6);
-  for(const {id,response,start,onDisk,dirty,live,saved,recovered,caches} of result.results){
+  for(const {id,response,start,onDisk,dirty,queued,live,saved,recovered,caches} of result.results){
     assert.deepEqual(response,{status:507,code:'MEMORY_SAVE',ok:false},id);
+    assert.equal(queued,false,id+" already attempted its save");
     assert.deepEqual({start,onDisk,dirty,live,saved,recovered},{start:2,onDisk:2,dirty:true,live:1,saved:1,recovered:true},id);
     const wipe=id.startsWith('wipe_');
     assert.deepEqual(caches,{dates:wipe?[]:['2026-12-15'],rights:true,skipped:true,links:wipe?['hook_'+id]:['other']},id);

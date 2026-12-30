@@ -97,4 +97,51 @@ for(let i=0;i<144;i++){
   assert(!termIndex.rows.has('large') && !termIndex.rows.has('long'));
   run();
 }
+// A long prompt must preserve the old ordering, including overlapping
+// phrases, repeated prefixes, normalisation, focus-only words, and ties.
+// Appending unique absent terms changes neither an IDF for a hit nor its
+// score. This compares both matching paths without shipping a test switch.
+{
+  const suffix=Array.from({length:155},(_,n)=>'missing'+(10000+n)).join(' ');
+  const queries=[
+    '消失的圖書館 圖書館 記得我說過那間咖啡廳嗎',
+    'classroom room class roomroom ROOMroom school',
+    '今天下雨了今天下雨 昨天也是下雨天',
+    '天気予報 臺北市立圖書館 㐀度記錄 豈﨑天氣',
+    '共同創作計畫的朋友 謝謝你幫忙',
+    'read readme reader readmeagain 1208 𠀀🌳'
+  ];
+  const extension=queries.map(s=>s+' '+suffix);
+  const rows=Array.from({length:256},(_,i)=>({
+    id:'note'+i,kind:'event',importance:3,createdAt:now-i%4,
+    content:[queries[i%queries.length],line(),i%5?'重複重複':'ＲｅａｄＭｅ'].join(' '),
+    state:i%4===1?'今天下雨 模擬考試':'',why:i%7?'':'喜歡圖書館'
+  }));
+  for (const lexicalOnly of [true,false]) {
+    for (const [i,query] of queries.entries()) {
+      const j=(i+1)%queries.length;
+      const focus=queries[j],opts={now,lexicalOnly,focus};
+      const expected=ids((baseline||mind).rank(rows,query,opts));
+      assert.ok(expected.length>20);
+      const long=extension[i],deferred=[];
+      const termIndex={defer(fn){deferred.push(fn);}};
+      const rank=()=>ids(mind.rank(rows,long,{...opts,focus:extension[j],termIndex}));
+      assert.deepEqual(rank(),expected);
+      for(const next of deferred)while(next()){}
+      assert.deepEqual(rank(),expected);
+    }
+  }
+  const words=Array.from({length:180},(_,n)=>'word'+(n+1000));
+  const many=words.map((content,i)=>({id:'hit'+i,content,createdAt:now,importance:3}));
+  const input=words.slice().reverse().join(' ');
+  assert.deepEqual(ids(mind.rank(many,input,{now})),ids(many).sort());
+  if(baseline){
+    for(let n=0;n<32;n++){
+      const rows=many.map(m=>({...m,content:[m.content,line(),sample(words),sample(words)].join(' ')}));
+      const text=Array.from({length:10},line).join(' ')+' '+input;
+      const opts={now,focus:sample(extension),lexicalOnly:n%2===0};
+      assert.deepEqual(ids(mind.rank(rows,text,opts)),ids(baseline.rank(rows,text,opts)));
+    }
+  }
+}
 console.log('lexical selection',{checked,reference:!!baseline});

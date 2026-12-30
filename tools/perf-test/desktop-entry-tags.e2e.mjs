@@ -39,8 +39,18 @@ try {
     for(const k of ['warmth.intro.v2','warmth.intro.seen','warmth.beta.welcome.v1','warmth.guide.offer.v1'])localStorage.setItem(k,'1')
     const tags=()=>Array.from(document.querySelectorAll('script[src],link[rel=stylesheet]'),
       el=>el.getAttribute(el.localName==='link'?'href':'src'))
-    addEventListener('DOMContentLoaded',()=>{
-      window.entrySnapshot={tags:tags(),len:typeof window.YWLen?.get,hans:typeof window.YWHans?.conv,
+    addEventListener('DOMContentLoaded',async()=>{
+      // DOMContentLoaded is allowed to reveal the inline cover while
+      // styles are still downloading. All scripts must remain in order,
+      // and neither the account nor desktop can open during that wait.
+      const early={len:typeof window.YWLen?.get,hans:typeof window.YWHans?.conv,
+        issuer:!!window.YowenID,root:!!window.WarmthOS};
+      const active=()=>!!window.__yuwenLocal || !!window.WarmthOS?.homeReady ||
+        !!document.querySelector('#root input,iframe');
+      const pending=window.wosStylesReady;
+      const unsafe=pending && active();
+      if(pending)await pending;
+      window.entrySnapshot={tags:tags(),early,unsafe:!!(unsafe || pending && active()),len:typeof window.YWLen?.get,hans:typeof window.YWHans?.conv,
         ready:Array.from(document.querySelectorAll('link[rel=stylesheet]')).filter(node=>node.sheet&&!node.disabled)
           .map(node=>node.getAttribute('href')),
         pending:document.querySelectorAll('link[data-wos-sheet]').length,issuer:!!window.YowenID,root:!!window.WarmthOS,
@@ -52,6 +62,10 @@ try {
   await page.waitForFunction(()=>window.WarmthOS?.visible&&WarmthOS.homeReady&&window.__yuwenLocal?.ok,
     null,{timeout:60000})
   const {tags,ready,...state}=await page.evaluate(()=>window.entrySnapshot)
+  assert.deepEqual(state.early,{len:'function',hans:'function',issuer:true,root:true})
+  assert.equal(state.unsafe,false)
+  delete state.early
+  delete state.unsafe
   assert.deepEqual(ready.filter(x=>sheets.includes(x)),sheets)
   for(const sheet of sheets)assert.equal(requested.get(new URL(sheet,base+'/').href),1,sheet)
   assert.deepEqual(state,{pending:0,len:'function',hans:'function',issuer:true,root:true,templates:0,modules:1})

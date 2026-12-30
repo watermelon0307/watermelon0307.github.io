@@ -94,13 +94,24 @@ await withAngel(async page=>{
   };
   const back=await enter();
   const start=await back.boundingBox();
-  await page.waitForTimeout(115);
+  // Hold past the long-press threshold while the underlying card is moving.
+  await page.waitForTimeout(480);
   assert(Math.abs((await back.boundingBox()).x-start.x)<2,'stationary press must stay on Back');
+  assert.equal(await page.evaluate(()=>entrySlide.playState),'paused');
   await page.mouse.up();
   await page.waitForFunction(()=>WarmthOS.depth===1 && WarmthOS.current==='Main' && !document.querySelector('.wos-moving'));
-  await enter();
+  const departing=await enter();
+  await departing.evaluate(el=>{
+    // Window capture runs before document capture. Record the result of
+    // the real pointermove rather than sampling an intermediate frame
+    // later, when a loaded renderer may already have finished the slide.
+    top.dragState=null;
+    el.ownerDocument.addEventListener('pointermove',()=>{
+      top.dragState=top.entrySlide.playState;
+    },{capture:true,once:true});
+  });
   await page.mouse.move(310,323);
-  await page.waitForFunction(()=>entrySlide.playState==='running');
+  assert.equal(await page.evaluate(()=>dragState),'running','drag must release the slide during the move');
   await page.mouse.up();
   await page.waitForFunction(()=>!document.querySelector('.wos-moving'));
   assert.equal(await page.evaluate(()=>WarmthOS.current),'Agent','drag must not click Back');

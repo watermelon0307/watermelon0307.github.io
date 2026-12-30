@@ -3373,8 +3373,15 @@ function ywWaitForSave(event) {
   resume().catch(() => console.warn("[存檔] 已取消這次換頁，請重新開啟。"));
 }
 // 寫入型 API 只要求排入存檔。備份、換帳號、離開頁面仍然走 bD 的立即快照。
-function ywAutoSave() {
-  for (const db of DD) db.autoFlush();
+function ywAutoSave(response) {
+  // A route returning 507 has already tried to commit. In WebKit
+  // autoFlush may start immediately, clearing the dirty flag before
+  // the caller even sees the failure. Keep the failed snapshot dirty.
+  // Later edits, explicit retries, exports and page exits still flush.
+  for (const db of DD) {
+    if (response?.status===507 && db.saveFailed) continue;
+    db.autoFlush();
+  }
 }
 function bz() {
   gF = true;
@@ -3391,7 +3398,13 @@ class RIA {
   }
   stmt(A) {
     const t = this.owner.db.prepare(this.sql);
-    return A.length && t.bind(A.map(vIA)), t;
+    try {
+      if (A.length) t.bind(A.map(vIA));
+      return t;
+    } catch (error) {
+      t.free();
+      throw error;
+    }
   }
   all(...A) {
     const t = this.stmt(A), i = [];
@@ -3451,6 +3464,7 @@ class FIA {
   turnCharacter = null;
   forgetCharacters() {
     this.characterRows.clear();
+    this.memoryPolicyBatch = null;
     this.roleBatch = this.turnCharacter = null;
   }
   borrowCharacter(row) {
@@ -3561,6 +3575,61 @@ class FIA {
     entry.until=now+120000;
     return entry.revision;
   }
+  roomInsert(sql) {
+    return /^INSERT\s+INTO\s+(messages|turns)\s*\(\s*id\s*,\s*conversation_id(?:\s*,\s*\w+)*\s*\)\s*VALUES\s*\(\s*\?\s*,\s*\?(?:\s*,\s*(?:\?|'system'))*\s*\)\s*;?\s*$/i.exec(sql.trim());
+  }
+  // Only created after the first writable local memory index is read.
+  // Track a small set of ordinary message writes between reads. Never
+  // collect text or do extra SQL on the send/streaming path. Unknown
+  // statements, room edits and rollbacks invalidate every cached pass.
+  recallStamp() {
+    const watch=this.recallWatch;
+    if (watch) {
+      try {
+        const refs=watch.messages.size && this.prepare(
+          "SELECT 1 FROM json_each(?) x WHERE EXISTS (SELECT 1 FROM memories m WHERE m.source_message_id=x.value) OR EXISTS (SELECT 1 FROM memory_inputs i WHERE i.message_id=x.value) LIMIT 1"
+        ).get(JSON.stringify([...watch.messages]));
+        // A new turn can make an existing imported message active.
+        const linked=watch.turns.size && this.prepare(
+          "SELECT 1 FROM json_each(?) x WHERE EXISTS (SELECT 1 FROM messages m WHERE m.turn_id=x.value AND (EXISTS (SELECT 1 FROM memories a WHERE a.source_message_id=m.id) OR EXISTS (SELECT 1 FROM memory_inputs i WHERE i.message_id=m.id))) LIMIT 1"
+        ).get(JSON.stringify([...watch.turns]));
+        if (!refs && !linked) {
+          watch.messages.clear();
+          watch.turns.clear();
+          return watch.token;
+        }
+      } catch { /* read the full catalog next */ }
+    }
+    this.recallWatch={token:{},messages:new Set(),turns:new Set()};
+    return this.recallWatch.token;
+  }
+  noteRecallWrite(sql,values) {
+    // A successful recall changes the keyword score and no other
+    // selection constraint. These two fixed statements cannot change
+    // the vector's source, text, visibility, importance or timestamp.
+    if (sql==="UPDATE memories SET hits = hits + 1, last_hit_at = ? WHERE id = ?" ||
+        sql==="UPDATE memories SET hits = hits + 1, last_hit_at = ?, flash_at = ? WHERE id = ?") return;
+    const watch=this.recallWatch;
+    if (sql && sql.length<=512 && values) {
+      if (/^UPDATE\s+conversations\s+SET\s+last_(?:message|read)_at\s*=\s*\?(?:\s*,\s*last_read_at\s*=\s*\?)?\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim())) return;
+      if (watch.messages.size+watch.turns.size<32) {
+        const insert=this.roomInsert(sql);
+        let id, target;
+        if (insert) {
+          target=insert[1].toLowerCase()==="messages"?watch.messages:watch.turns;
+          id=values[0];
+        } else if (/^UPDATE\s+messages\s+SET\s+(?:content|meta|kind)\s*=\s*\?(?:\s*,\s*(?:content|meta|kind)\s*=\s*\?)*\s+WHERE\s+id\s*=\s*\?\s*;?\s*$/i.test(sql.trim())) {
+          target=watch.messages;
+          id=values[values.length-1];
+        }
+        if (typeof id==="string" && /^[A-Za-z0-9_.:-]{1,192}$/.test(id)) {
+          target.add(id);
+          return;
+        }
+      }
+    }
+    this.recallWatch=null;
+  }
   changedRoom(sql,values) {
     const watched=this.watchedRooms;
     const now=Date.now();
@@ -3571,7 +3640,7 @@ class FIA {
     // unknown SQL or a failed lookup still invalidate every pending guard.
     let room;
     if (sql && sql.length<=512 && values && this.db.getRowsModified()===1) {
-      const insert=/^INSERT\s+INTO\s+(messages|turns)\s*\(\s*id\s*,\s*conversation_id(?:\s*,\s*\w+)*\s*\)\s*VALUES\s*\(\s*\?\s*,\s*\?(?:\s*,\s*(?:\?|'system'))*\s*\)\s*;?\s*$/i.exec(sql.trim());
+      const insert=this.roomInsert(sql);
       if (insert) {
         if (insert[1].toLowerCase()==="messages") {
           room=this.prepare("SELECT conversation_id FROM messages WHERE rowid=last_insert_rowid()").get();
@@ -3619,6 +3688,9 @@ class FIA {
     if (!sql || /\b(todos|yw_todo_revisions|plans|jobs|characters|conversations|couple_spaces|an_(events|communities|members|posts|rsvp|visits|books)|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.agendaRevision;
     if (!sql || /\b(characters|conversations|messages|turns|os_documents|rollback|attach|detach|vacuum)\b/i.test(sql)) ++this.findRevision;
     if (!sql || /\b(characters|conversations|messages|turns|rollback)\b/i.test(sql)) ++this.listRevision;
+    if (this.recallWatch && (!sql || /\b(conversations|messages|turns|rollback|attach|detach|vacuum|memories|memory_inputs)\b/i.test(sql))) {
+      try { this.noteRecallWrite(sql,values); } catch { this.recallWatch=null; }
+    }
     if (!sql || /\b(memories|memory_inputs|pets|attach|detach|vacuum)\b/i.test(sql) ||
         (!deviceOnly && /\bsettings\b/i.test(sql) && (values?.[0]==="user" || !values || !/INSERT INTO settings\(key, value\)/i.test(sql)))) ++this.asrRevision;
     if (!sql || /\b(messages|turns|rollback|attach|detach|vacuum)\b/i.test(sql)) {
@@ -14249,6 +14321,24 @@ class dCA {
     try { this.raw.prepare(A).run(...t); }
     finally { measure("run", performance.now() - start); }
   }
+  // For a fixed column list, consume one row before stepping to the
+  // next one. Do not build a second array of objects just to discard it.
+  project(sql,params,read) {
+    const measure=window.ywMeasureSQL, start=measure && performance.now();
+    const result=[];
+    let statement;
+    try {
+      statement=this.raw.prepare(sql).stmt(params);
+      while (statement.step()) {
+        const row=read(statement.get());
+        if (row!=null) result.push(row);
+      }
+      return result;
+    } finally {
+      statement?.free();
+      if (measure) measure("all",performance.now()-start);
+    }
+  }
   txDepth = 0;
   tx(A) {
     const t = this.txDepth > 0, i = `sp_${this.txDepth}`, device = this.raw.device;
@@ -21198,15 +21288,43 @@ function ywMemoryHall(e, actor, direct) {
 function Kl(e, A, t = false) {
   return e.db.all(`SELECT * FROM memories WHERE character_id = ? ${t ? "" : "AND retracted_at IS NULL"} ORDER BY pinned DESC, created_at DESC`, A).map(ec);
 }
-function ywMP(e, A) {
-  let d = null;
-  try {
-    d = zA(e.db, A)?.data?.memoryPrefs ?? null;
-  } catch (x) {
-    d = null;
+// Valid older profiles omit memoryPrefs. A missing role, a failed read
+// or damaged settings are not permission to use a private memory.
+function ywPolicyFromData(json) {
+  const data = st(json, null);
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  const p = data.memoryPrefs === undefined ? {} : data.memoryPrefs;
+  if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+  for (const key of ["longTerm","share","prefs","sensitive"]) {
+    if (p[key] !== undefined && typeof p[key] !== "boolean") return null;
   }
-  d = d || {};
-  return { longTerm: d.longTerm !== false, prefs: d.prefs !== false, sensitive: d.sensitive !== false, share: d.share === true, recallMax: ywRecallMaxOf(d.recallMax) };
+  if (p.recallMax != null && !["number","string"].includes(typeof p.recallMax)) return null;
+  return {longTerm:p.longTerm!==false, prefs:p.prefs!==false, sensitive:p.sensitive!==false,
+    share:p.share===true, recallMax:ywRecallMaxOf(p.recallMax)};
+}
+function ywMP(e, A) {
+  const denied = {longTerm:false,prefs:false,sensitive:true,share:false,recallMax:0};
+  if (!A) return denied;
+  try {
+    const db=e.db, raw=db.raw;
+    // The same SQLite reader may answer several synchronous questions
+    // while assembling one prompt. Keep only the normalised flags and
+    // re-read after an await, edit, transaction, rollback or reader swap.
+    const stable=raw?.db && !raw.opening && !raw.inTx && !db.txDepth && Number.isSafeInteger(raw.roleRevision);
+    let batch=stable && raw.memoryPolicyBatch;
+    if (batch && batch.db===raw.db && batch.get===db.get && batch.rev===raw.roleRevision) {
+      const seen=batch.entries.get(A);
+      if (seen) return {...seen};
+    } else if (stable) {
+      batch=raw.memoryPolicyBatch={db:raw.db,get:db.get,rev:raw.roleRevision,entries:new Map()};
+      queueMicrotask(()=>{ if (raw.memoryPolicyBatch===batch) raw.memoryPolicyBatch=null; });
+    }
+    const row=db.get("SELECT data FROM characters WHERE id = ?",A);
+    const policy=ywPolicyFromData(row?.data);
+    if (!policy) return denied;
+    if (batch && batch.entries.size<32) batch.entries.set(A,policy);
+    return {...policy};
+  } catch { return denied; }
 }
 const ywSens = /(健康|生病|病史|疾病|看醫生|看診|吃藥|藥物|診斷|憂鬱|抑鬱|焦慮症|恐慌|自殘|輕生|懷孕|流產|性向|出櫃|宗教|信仰|政治|薪水|月薪|年薪|存款|負債|欠債|貸款|身分證|身份證|護照|住址|地址|電話號碼|手機號碼|密碼)/;
 // 「敏感資訊需要同意」開著（12/14）：記憶本身會放進「等你同意」；未完的事不另外記、對話摘要（上次聊到、每日摘要）去掉提到這些的句子，
@@ -22507,10 +22625,23 @@ function ywRecallRows(e, id, ids=null, forChat=false) {
   const args=ids ? [JSON.stringify([...new Set(ids)]),id] : [id];
   // 組裝聊天情境只需要附圖標記與圖名，不將完整圖片、卡片、引用和分享名單搬到 JavaScript。
   const columns=forChat ? ywPromptMemoryColumns : "memories.*";
-  const rows = e.db.all(`SELECT ${columns} FROM ${from} WHERE character_id=? AND retracted_at IS NULL
+  const sql=`SELECT ${columns} FROM ${from} WHERE character_id=? AND retracted_at IS NULL
     AND superseded_by IS NULL AND COALESCE(state,'') <> '待你同意'
-    ${e.db.memorySourceFilter} ORDER BY pinned DESC, created_at DESC`,...args);
+    ${e.db.memorySourceFilter} ORDER BY pinned DESC, created_at DESC`;
+  if (forChat && e.db.project) return e.db.project(sql,args,ywPromptMemoryRow);
+  const rows=e.db.all(sql,...args);
   return rows.filter(m=>Of(m.kind)).map(m=>({...ec(m), flashAt:m.flash_at ?? null}));
+}
+// Mirrors ywPromptMemoryColumns in order. Reuse the normal decoder, so
+// missing fields, keyword lists and imported data have identical defaults.
+function ywPromptMemoryRow(values) {
+  const [id,character_id,kind,content,state,importance,hits,pinned,
+    source,created_at,valence,arousal,why,resolved_at,kwords,title,brief,image_name,image,flash_at]=values;
+  if (!Of(kind)) return null;
+  const m=ec({id,character_id,kind,content,state,importance,hits,pinned,
+    source,created_at,valence,arousal,why,resolved_at,kwords,title,brief,image_name,image});
+  m.flashAt=flash_at??null;
+  return m;
 }
 // Local and shared prompt assembly need the same lightweight fields.
 // Do not copy images, cards, private quotes or recipient lists into a reply.
@@ -36837,8 +36968,9 @@ async function Ul(e, A) {
   const recalled = await ywRecall;
   if (contact && !contact.current()) return [];
   // 完全隔離的頻道：TA 照樣是同一個人（人設、關係、世界書），只是不帶別處的記憶和近況進來
-  const mayRecall=c && !ywIso && !A.ywVisit && t.members.length===1 && t.members[0]===i.id && ywMP(e,i.id).longTerm;
-  const rows=mayRecall ? ywRecallRows(e,i.id,null,true) : [], recallMax=mayRecall ? ywMP(e,i.id).recallMax : 0;
+  const policy=c && !ywIso && !A.ywVisit && t.members.length===1 && t.members[0]===i.id && ywMP(e,i.id);
+  const mayRecall=policy?.longTerm===true;
+  const rows=mayRecall ? ywRecallRows(e,i.id,null,true) : [], recallMax=mayRecall ? policy.recallMax : 0;
   const resident=ywResident(rows), loose=resident.ids.size ? rows.filter(m=>!resident.ids.has(m.id)) : rows;
   // 向量記憶也有找到時，三條裡留一條的位子給它
   const recallTop=recallMax || ywRecallTop, vectorRoom=recallTop===ywRecallTop && recalled && validRecall?.() ? 1 : 0;
@@ -47567,13 +47699,17 @@ function ywAnApp(e) {
     // Existing opt-ins can schedule a live room on a social tick before
     // anyone has visited the list. Register the planner before making a
     // decision. Never trigger a tick merely because the module finished.
-    if (!globalThis.YWAngelRoom && D.db.getSetting("an:live.cfg",null)?.auto?.on===true) {
-      const R=await ywRoomEngine(c.req.raw.signal);
-      if (c.req.raw.signal?.aborted) return c.json({ error: "已取消社群更新" }, 499);
-      if (!D.current()) return c.json({ error: "帳號或存檔已變更，請重新開啟房間" }, 409);
-      if (!R) return c.json({ error: "無法載入房間排程，請確認網路後再試" }, 503);
-    }
-    const result=await N.tick(D,{signal:c.req.raw.signal,force:b.force===true,sync:b.sync===true,syncOnly:b.syncOnly===true});
+    const result = await N.tick(D, {
+      signal:c.req.raw.signal, force:b.force===true, sync:b.sync===true, syncOnly:b.syncOnly===true,
+      prepareSlots(signal) {
+        if (!globalThis.YWAngelRoom && D.db.getSetting("an:live.cfg",null)?.auto?.on===true)
+          return ywRoomEngine(signal);
+      }
+    });
+    if (c.req.raw.signal?.aborted) return c.json({error:"已取消社群更新"},499);
+    if (!D.current() || globalThis.YWAngel!==N)
+      return c.json({error:"帳號或存檔已變更，請重新開啟社群"},409);
+    if (result.error) return out(c,result);
     if (result.decisions && D.current())A.bus.publish({type:"refresh",scope:"an:events"});
     if (result.world && D.current())ywWorldChanged(A,result.world);
     return c.json(result);
@@ -58048,6 +58184,7 @@ function BKA(officials,prepared) {
   globalThis.YWMomentsFeed = window.WarmthMomentsFeed.install(e.ctx, G1, writeAngelBackupTable,
     id => !!ywMomentAuthor(e.ctx,id));
   globalThis.YWChatToolSource = m => ywChatToolSource(e.ctx,m);
+  e.ctx.decodeMemoryPolicy = ywPolicyFromData;
   globalThis.YWVecMemApp = e.ctx, globalThis.YWVecMem?.attach?.(e.ctx);
   globalThis.YWDreamDB = ywDreamDB(e.ctx);   // 夢境的存檔（os/dream-store.js 讀寫這個身分的 dl_lines、dl_msgs；見 ywDreamStore）   // 向量記憶（os/vecmem.js）：新訊息自動建索引、讀記憶表與 AI 設定
   globalThis.YWRoleIdentity = ywRoleIdentity(e.ctx);
@@ -58197,6 +58334,7 @@ async function dKA() {
   return t;
 }
 async function hKA() {
+  if (window.wosStylesReady && !await window.wosStylesReady) return;
   ywStartupStage("lock");
   const e = setTimeout(() => wG("一直打不開嗎？<br>請用 <b>Chrome、Edge 或 Safari</b> 直接打開這個檔案，<br>不要用聊天 App 或檔案 App 的「預覽」。"), 15e3);
   if (await EKA() === "busy") return clearTimeout(e), window.dispatchEvent(new Event("warmth:startup-blocked")), wG("餘溫已經在另一個分頁開著了。<br>請關掉這頁，回到那個分頁。"), void (() => {

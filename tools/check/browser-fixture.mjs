@@ -52,3 +52,31 @@ export async function localBrowser(viewport={width:390,height:844},args=[],{serv
     return {...await launch(),base,srv,restart};
   } catch (e) { await (browser||context)?.close();srv.close();throw e; }
 }
+
+// Playwright observes a returned Promise as truthy before it settles.
+// Poll the resolved value so an unfinished CacheStorage write cannot pass.
+export async function waitForPageState(page,check,arg,{timeout=30000,polling=40}={}){
+  const until=performance.now()+timeout;
+  do {
+    if(await page.evaluate(check,arg))return;
+    await new Promise(resolve=>setTimeout(resolve,polling));
+  } while(performance.now()<until);
+  throw new Error('Timed out waiting for local browser state');
+}
+
+// WebKit 26.5 short-circuits even a controlling worker's local response
+// under setOffline(true). Stop the origin in that engine. Chromium still
+// runs native offline emulation and also tests the disconnected server.
+export const disconnectOrigin=process.env.OFFLINE_DROP_TEST==='1'||
+  (process.env.CHECK_WEBKIT==='1'&&process.env.OFFLINE_DROP_TEST!=='0');
+export async function goOffline({page,context,srv}){
+  if(disconnectOrigin){
+    srv.close();
+    srv.closeAllConnections();
+  }else await context.setOffline(true);
+  const stopped=await page.evaluate(async()=>{
+    try{await fetch('/api/unavailable',{cache:'no-store'});return false;}
+    catch{return !!navigator.serviceWorker.controller;}
+  });
+  if(!stopped)throw new Error('Network must be unavailable with an active worker');
+}

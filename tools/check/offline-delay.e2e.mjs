@@ -1,14 +1,15 @@
-// Header stalls: a real Chromium worker must serve the committed copy
+// Header stalls: a real browser worker must serve the committed copy
 // without making a cache miss, uncached request or manual refresh disappear.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {localBrowser} from './browser-fixture.mjs';
+import {localBrowser,waitForPageState} from './browser-fixture.mjs';
 const worker=await readFile(new URL('../../sw.js',import.meta.url),'utf8');
 const build=worker.match(/const VERSION = "([^"]+)"/)[1];
 const shell='yw-shell-'+build;
 let mode='ready';
 const paths=['index.html','index.app.js'];
 const waiting=Promise.withResolvers(),history=[];
+const late=Promise.withResolvers(), probes=[];
 const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',
   async serve(req,res,path,type){
     if(path==='sw.js'){
@@ -26,6 +27,11 @@ const {browser,context,page,base,srv}=await localBrowser(undefined,[],{serviceWo
       res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache',
         ETag:'"'+tag+'"',Date:new Date(Date.now()-7200000).toUTCString()}).end(body);
     };
+    if(path==='late.js'){
+      late.resolve(finish);
+      return true;
+    }
+    if(phase==='probe')probes.push(path);
     if(phase==='miss'){
       const timer=setTimeout(finish,2500);
       res.once('close',()=>clearTimeout(timer));
@@ -55,7 +61,14 @@ async function visit(tab,cache) {
   const duration=Math.round(performance.now()-since);
   return {ms:duration,script,doc:document.status(),title:await tab.title()};
 }
+async function within(job,message){
+  const deadline=AbortSignal.timeout(15000);
+  return Promise.race([job,new Promise((_,reject)=>deadline.addEventListener('abort',()=>reject(Error(message)),{once:true}))]);
+}
 try {
+  // Chromium routing forces Request.cache to reload even on a plain fetch.
+  // This fixture serves only synthetic, same-origin pages and scripts.
+  await context.unrouteAll({behavior:'wait'});
   await page.goto(base+'/empty.html');
   await page.evaluate(async key=>{
     await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
@@ -67,8 +80,19 @@ try {
   const tab=await context.newPage();
   await tab.goto(base+'/empty.html');
   await tab.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await page.evaluate(()=>{
+    window.pendingAsset=fetch('/late.js',{cache:'reload'}).then(r=>r.text());
+  });
+  const release=await within(late.promise,'late request did not start');
   mode='stalled';
   const blocked=await visit(tab,'no-cache');
+  // A request already in flight when the connection failed must not
+  // reactivate the origin. A later confirmed fetch should do so at once.
+  mode='probe';
+  release();
+  assert.equal(await page.evaluate(()=>pendingAsset),'/* stored */');
+  assert.equal(await page.evaluate(()=>fetch('/index.app.js').then(r=>r.text())),'/* stored */');
+  assert.deepEqual(probes,[]);
   mode='miss';
   const miss=await page.evaluate(async()=>{
     const r=await fetch('/not-yet-cached.js');
@@ -76,15 +100,14 @@ try {
   });
   mode='live';
   const live=await visit(tab,'reload');
-  await page.waitForFunction(async name=>{
+  await waitForPageState(page,async name=>{
     const files=await caches.open(name);
     return (await files.match('/index.app.js'))?.headers.get('ETag')==='"fresh"'&&
       (await files.match('/index.html'))?.headers.get('ETag')==='"fresh"';
   },shell);
   mode='warm';
   await page.evaluate(()=>navigator.serviceWorker.controller.postMessage({type:'yw-warm'}));
-  const deadline=AbortSignal.timeout(15000);
-  await Promise.race([waiting.promise,new Promise((_,reject)=>deadline.addEventListener('abort',()=>reject(Error('preload did not run')),{once:true}))]);
+  await within(waiting.promise,'preload did not run');
   const warming=await visit(tab,'default');
   console.log(JSON.stringify({browser:browser.version(),blocked,miss,live,warming,history}));
   for(const [result,tag] of [[blocked,'stored'],[live,'fresh'],[warming,'fresh']]){

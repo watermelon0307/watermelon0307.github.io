@@ -495,7 +495,7 @@
   function build() {
     if (root || !document.body) return;
     const st = document.createElement("style");
-    st.id = "ywp-css";
+    st.id = "ywp-agent-css";
     st.textContent = CSS;
     document.head.appendChild(st);
     root = document.createElement("div");
@@ -503,7 +503,7 @@
     themeSync();
     window.addEventListener("storage", (e) => { if (e.key === "warmth.intro.settings") themeSync(); });
     document.addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.indexOf("Arrow") === 0) root.removeAttribute("data-ptr"); }, true);
-    document.addEventListener("pointerdown", () => root.setAttribute("data-ptr", "1"), true);
+    root.addEventListener("pointerdown", () => root.setAttribute("data-ptr", "1"), true);
     root.setAttribute("data-ptr", "1");
     stage = document.createElement("div");
     stage.className = "ywp-stage";
@@ -671,7 +671,7 @@
       }
       const a = call.action, line = describe(a, g.params);
       const doIt = () => run(a.id, g.params, { by }).then((res) => { log(a.cat === "lock" ? "lock" : "act", by, line + (res.ok ? "" : "（" + res.text + "）"), res.ok); return res; });
-      if (S.confirm === "auto" && !opts.ask && !autoPaused && a.id !== "openRealApp") {   // 一鍵暫停中一律先問你
+      if (S.confirm === "auto" && !opts.ask && canAutoAct() && a.id !== "openRealApp") {   // 一鍵暫停中一律先問你
         doIt().then((res) => showCard({ by, result: res }));
       } else {
         showCard({ by, ask: true, line, title: who(by).name + (a.cat === "lock" ? " 想先幫你把手機收起來" : a.id === "openRealApp" ? " 想幫妳" : " 想幫你"),
@@ -1138,9 +1138,12 @@
     if (a.tmp) { o.tmp = true; o.src = Math.floor(Number(a.src)) || 0; }
     return o;
   }
-  function ckRead() {
-    let raw = null, o = null;
-    try { raw = localStorage.getItem(CK); } catch { raw = null; }
+  let checkedMinute = null;
+  function ckRaw() {
+    try { return localStorage.getItem(CK); } catch { return null; }
+  }
+  function ckRead(raw = ckRaw()) {
+    let o = null;
     if (raw) { try { o = JSON.parse(raw); } catch { o = null; } }
     const ok = !!o && typeof o === "object" && Array.isArray(o.list);
     const seen = new Set(), list = [];
@@ -1157,6 +1160,7 @@
     try {
       if (st.bad && !ckBak) { localStorage.setItem(CK + ".bak", st.bad.slice(0, 20000)); ckBak = true; }
       localStorage.setItem(CK, JSON.stringify(out));
+      checkedMinute = null;
     } catch {
       return { ok: false, code: "storage", text: "鬧鐘沒有存起來：裝置空間不足" };
     }
@@ -1234,25 +1238,111 @@
   /* ---------- 一鍵暫停所有自主活動（os/Proactive.html；後端 GET /api/autonomy/pause，存在這個身分的資料庫）----------
      暫停中：TA 設的鬧鐘到點不響、之後也不補響（只跟你說一聲沒響）；TA 回覆裡的手機動作一律先問你（不照「直接執行」）。
      你自己在時鐘設的鬧鐘、夜間門禁照常。狀態在開機、後端發 autonomy 事件、TA 的鬧鐘快到的時候重讀。 */
-  let autoPaused = false, pauseAsk = null, pauseReadAt = 0;
+  // Only confirmed, current state may release an automatic action. The
+  // database publishes the new value after a successful write. An older
+  // request (even a fetch adapter that ignores abort) must not undo it.
+  let autoPaused = false, pauseAsk = null, pauseReadAt = 0, retryPauseAt = 0;
+  const expiredDuringPause = new WeakSet();
+  let pauseEpoch = 0, pauseLeft = false;
+  function pauseOwner() {
+    if (pauseLeft) return false;
+    if (window.YWIdn?.isCurrent) return window.YWIdn.isCurrent() === true;
+    return !!initialAccount && account() === initialAccount;
+  }
+  function pauseKnown() {
+    const age = Date.now() - pauseReadAt;
+    return !pauseAsk && !!pauseReadAt && age >= 0 && age < 60000 && pauseOwner();
+  }
+  function cancelPause() {
+    const ask = pauseAsk;
+    if (!ask) return;
+    pauseAsk = null;
+    clearTimeout(ask.timer);
+    ask.ctrl.abort();
+    ask.finish(autoPaused);
+  }
+  function setPauseState(value) {
+    if (value) pauseEpoch++;
+    if (autoPaused && !value) {
+      // A page can sleep through the whole pause. Don't release a missed
+      // reminder when the user resumes just before the next clock tick.
+      const now = Date.now();
+      for (const a of S.alarms) if (a.at <= now) expiredDuringPause.add(a);
+    }
+    autoPaused = value;
+    pauseReadAt = Date.now();
+    retryPauseAt = 0;
+  }
+  function resetPause() {
+    pauseEpoch++;
+    pauseReadAt = retryPauseAt = 0;
+    cancelPause();
+  }
   function readPause() {
-    if (pauseAsk) return pauseAsk;
-    try {
-      pauseAsk = window.fetch("/api/autonomy/pause").then((r) => (r.ok ? r.json() : null))
-        .then((j) => { if (j && typeof j.paused === "boolean") autoPaused = j.paused; return autoPaused; }, () => autoPaused)
-        .finally(() => { pauseAsk = null; pauseReadAt = Date.now(); });
-    } catch { pauseReadAt = Date.now(); return Promise.resolve(autoPaused); }
-    return pauseAsk;
+    if (pauseAsk) return pauseAsk.promise;
+    if (!pauseOwner()) return Promise.resolve(autoPaused);
+    const ask = { ctrl: new AbortController() };
+    ask.promise = new Promise(done => { ask.finish = done; });
+    pauseAsk = ask;
+    const failed = () => {
+      if (pauseAsk !== ask) return;
+      pauseReadAt = 0;
+      retryPauseAt = Date.now() + 10000;
+      cancelPause();
+    };
+    ask.timer = setTimeout(failed, 8000);
+    (async () => {
+      const r = await window.fetch("/api/autonomy/pause", { cache: "no-store", signal: ask.ctrl.signal });
+      if (pauseAsk !== ask) return;
+      const j = r.ok && await r.json();
+      if (pauseAsk !== ask) return;
+      if (!pauseOwner() || typeof j?.paused !== "boolean") return failed();
+      setPauseState(j.paused);
+      clearTimeout(ask.timer);
+      pauseAsk = null;
+      ask.finish(autoPaused);
+    })().catch(failed);
+    return ask.promise;
+  }
+  function syncPause(ev) {
+    if (!pauseOwner()) { resetPause(); return; }
+    if (ev?.type === "autonomy" && typeof ev.paused === "boolean") {
+      setPauseState(ev.paused);
+      cancelPause();
+    } else {
+      resetPause();
+      readPause();
+    }
+  }
+  function canAutoAct() {
+    if (pauseKnown()) return !autoPaused;
+    if (Date.now() >= retryPauseAt) readPause();
+    return false;
+  }
+  // The foreground clock calls claim() synchronously. An unavailable pause
+  // check must neither start nor discard a role alarm, nor block a personal one.
+  function alarmsReady(now) {
+    if (!S.alarms.some(a => !a.off && a.at - now < 120000)) return true;
+    if (pauseKnown()) return true;
+    if (!pauseAsk && Date.now() >= retryPauseAt && pauseOwner()) readPause();
+    if (pauseAsk && !pauseAsk.forAlarm) {
+      pauseAsk.forAlarm = true;
+      pauseAsk.promise.then(() => { if (pauseKnown()) alarmTick(); });
+    }
+    return false;
   }
   /** 現在該響的那一個（TA 設的先）＋錯過的；拿走就記成響過 */
   function claimDue(now) {
     now = Number(now) || Date.now();
+    if (!pauseOwner()) return { hit: null, missed: [], held: [], text: "" };
     let hit = null, changed = false;
     const missed = [], held = [];
     // TA 設的
     const keep = [];
+    const ready = alarmsReady(now);
     for (const a of S.alarms) {
-      if (autoPaused && a.at <= now) {   // 暫停中到點的：不響、不補響，拿掉並說一聲（關掉的就安靜拿掉）
+      if (!ready && !a.off && a.at <= now) { keep.push(a); continue; }
+      if ((autoPaused || expiredDuringPause.has(a)) && a.at <= now) {   // 暫停中到點的：不響、不補響，拿掉並說一聲（關掉的就安靜拿掉）
         changed = true;
         if (!a.off) held.push((a.name || "TA") + " 幫你設的 " + hm(a.at));
         continue;
@@ -1266,8 +1356,19 @@
       if (!a.off && now - a.at < CK_MISS) missed.push(hm(a.at));
     }
     if (changed) { S.alarms = keep; persist(); }
-    // 你設的
-    const st = ckRead();
+    hit = claimPersonal(now, hit, missed);
+    const text = [held.length ? (autoPaused ? "所有自主活動暫停中：" : "先前暫停期間：") + held.join("、") + " 鬧鐘沒有響" : "", missed.length ? missTxt(missed) : ""].filter(Boolean).join("。");
+    return { hit, missed, held, text };
+  }
+  function claimPersonal(now, hit, missed) {
+    // Times are minute-granular. Compare the actual string on every poll,
+    // including same-window imports which don't produce a storage event.
+    const raw = ckRaw(), minute = Math.floor(now / 60000), offset = new Date(now).getTimezoneOffset();
+    if (checkedMinute && checkedMinute.minute === minute && checkedMinute.offset === offset &&
+        checkedMinute.raw === raw) return hit;
+    checkedMinute = null;
+    if (!raw) return hit;
+    const st = ckRead(raw);
     let dirty = false;
     for (const a of st.list.slice()) {
       if (!a.on) continue;
@@ -1287,8 +1388,9 @@
       const w = ckWrite(st);
       if (!w.ok && !ckWarned) { ckWarned = true; toast(w.text); }   // 存不進去也不會一直重響：ckMem 記著
     }
-    const text = [held.length ? "所有自主活動暫停中：" + held.join("、") + " 鬧鐘沒有響" : "", missed.length ? missTxt(missed) : ""].filter(Boolean).join("。");
-    return { hit, missed, held, text };
+    // Never memoize a tick where another due alarm could still be pending.
+    if (!dirty && !hit && raw.length <= 65536) checkedMinute = { minute, offset, raw };
+    return hit;
   }
   function missTxt(list) {
     return list.length === 1 ? list[0] + " 的鬧鐘沒響：那時餘溫不在畫面上" : "有 " + list.length + " 個鬧鐘沒響：那時餘溫不在畫面上";
@@ -1314,11 +1416,7 @@
   let alarmEl = null, alarmRing = null, alarmBusy = false;
   function alarmTick() {
     if (alarmEl || alarmBusy) return;
-    // TA 設的鬧鐘兩分鐘內要響：先重讀一次暫停狀態（換了身分、雲端還原、別的分頁改了都跟得上）。
-    // 已經到點、暫停狀態卻還沒讀到（剛開機）或超過一分鐘沒讀：讀完再決定響不響
-    const soon = S.alarms.filter((a) => !a.off && a.at - Date.now() < 120000);
-    if (soon.length && (pauseAsk || Date.now() - pauseReadAt > 60000) && soon.some((a) => a.at <= Date.now())) { readPause().then(() => alarmTick()); return; }
-    if (soon.length && !pauseAsk) readPause();
+    // Both foreground and background use the same per-role pause gate.
     if (clockFront() && Date.now() - ckBeat < 4000) return;   // 時鐘就在畫面上：它自己響（一樣用 claimDue 拿，不會兩邊都響）
     const r = claimDue(Date.now());
     if (r.text) toast(r.text);
@@ -1326,11 +1424,13 @@
   }
   function ringAlarm(a) {
     alarmBusy = true;
+    const epoch = pauseEpoch;
     // 角色名單最多等 1.5 秒：網路卡住也要響
     Promise.race([loadChars(), new Promise((r) => setTimeout(r, 1500))]).catch(() => null).then(() => {
       alarmBusy = false;
       if (alarmEl) return;
       const mine = a.kind === "user", label = a.label || "鬧鐘";
+      if (!pauseOwner() || (!mine && (epoch !== pauseEpoch || autoPaused))) return;
       const c = mine ? charOfKey(a.who) : who(a.by);
       const el = layer("ywp-alarm");
       alarmEl = el;
@@ -1518,10 +1618,11 @@
     if (started) return;
     if (!O || !document.body) { setTimeout(start, 400); return; }
     started = true;
-    build();
+    // layer() builds the panel the first time a card actually needs it.
     readPause();
     O.subscribe((ev) => {
-      if (ev && (ev.type === "autonomy" || (ev.type === "refresh" && (!ev.scope || ev.scope === "all")))) { readPause(); return; }
+      if (ev && (ev.type === "autonomy" || (ev.type === "refresh" &&
+          (ev.reconnected || !ev.scope || ev.scope === "all")))) { syncPause(ev); return; }
       if (!ev || ev.type !== "message" || !ev.message) return;
       const m = ev.message;
       if (m.createdAt && Date.now() - Number(m.createdAt) > 120000) return;   // 舊訊息不重跑
@@ -1540,6 +1641,18 @@
       lockEpoch++;
       if (S.lock?.auto) unlock("cancel", "已登出");
     }
+    const leavePause = () => {
+      pauseLeft = true;
+      autoPaused = false;
+      checkedMinute = null;
+      resetPause();
+    };
+    document.addEventListener("yw:owner-leaving", leavePause);
+    document.addEventListener("yowen:logout", leavePause);
+    document.addEventListener("yowen:authenticated", () => {
+      pauseLeft = false;
+      syncPause();
+    });
     document.addEventListener("yw:owner-leaving", leaveBreak);
     document.addEventListener("yowen:logout", leaveBreak);
     document.addEventListener("yowen:authenticated", checkBreak);

@@ -1,7 +1,7 @@
 // Test real navigations. No user data, account, model or external requests.
 import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
-import {localBrowser} from './browser-fixture.mjs';
+import {localBrowser,waitForPageState,goOffline,disconnectOrigin as disconnect} from './browser-fixture.mjs';
 
 const build=(await readFile(new URL('../../sw.js',import.meta.url),'utf8')).match(/^const VERSION = "([^"]+)"/m)[1];
 const shell='yw-shell-'+build;
@@ -10,7 +10,7 @@ const paths=['os/Angel.html','os/Workspace.html','os/LifeFile.html'];
 const skip=['os/TaPhone.html?c=local','os/Settings.dc.html?build=test','os/Help.html','os/WorldBook.html'];
 const extra='os/Settings.dc.html';
 const calls=[];
-const {page,context,browser,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',mobileTouch:true,
+const {page,context,browser,base,srv}=await localBrowser(undefined,[],{serviceWorkers:'allow',mobileTouch:true,persistentWebKit:disconnect,
   async serve(req,res,path){
     if(path==='check.html'){
       res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'}).end('<!doctype html><title>local</title>');
@@ -26,12 +26,19 @@ const {page,context,browser,base,srv}=await localBrowser(undefined,[],{serviceWo
     return true;
   }
 });
-const report={build,control,calls,chromium:browser.version()};
-const request=async key=>page.evaluate(key=>new Promise(resolve=>{
+const report={build,control,calls,disconnect,browser:browser.version()};
+if(!process.env.CHECK_WEBKIT)report.chromium=report.browser;
+const request=async key=>page.evaluate(key=>new Promise((resolve,reject)=>{
   const frame=document.createElement('iframe');
-  frame.onload=()=>{
-    resolve(frame.contentDocument?.querySelector('main')?.textContent||'missing');
+  const timer=setTimeout(()=>{
     frame.remove();
+    reject(Error('No navigation response for '+key));
+  },12000);
+  frame.onload=()=>{
+    clearTimeout(timer);
+    try{resolve(frame.contentDocument?.querySelector('main')?.textContent||'missing');}
+    catch(error){reject(error);}
+    finally{frame.remove();}
   };
   frame.src='/'+key;
   document.body.append(frame);
@@ -71,7 +78,7 @@ try{
   await request(extra);
   assert.deepEqual(attempts(extra).map(c=>c.status),[503],'retry budget across all frames');
   if(!control){
-    await page.waitForFunction(async({paths,shell})=>{
+    await waitForPageState(page,async({paths,shell})=>{
       const cache=await caches.open(shell);
       for(const path of paths)if(!(await cache.match('/'+path))?.ok)return false;
       return true;
@@ -80,7 +87,7 @@ try{
     assert.equal(await request(paths[0]),'recovered');
     assert.deepEqual(attempts(paths[0]).map(c=>c.status),[503,200,503]);
     const count=calls.length;
-    await context.setOffline(true);
+    await goOffline({page,context,srv});
     for(const key of paths)assert.equal(await request(key),'recovered');
     assert.equal(calls.length,count);
   }
@@ -89,5 +96,5 @@ try{
 }finally{
   if(process.env.ASSET_OUT)await writeFile(process.env.ASSET_OUT,JSON.stringify(report,null,2)+'\n');
   await browser.close();
-  srv.close();
+  if(srv.listening)srv.close();
 }

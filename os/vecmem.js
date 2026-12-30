@@ -382,10 +382,45 @@
   function longTermOn(cid) {
     if (!APP) return true;
     const r=q1('SELECT data FROM characters WHERE id = ?',cid);
+    if (typeof APP.decodeMemoryPolicy==='function') {
+      try { return APP.decodeMemoryPolicy(r?.data)?.longTerm===true; }
+      catch { return false; }
+    }
+    // Standalone builds can attach to a previous local adapter.
     const data=r && jp(r.data,null);
-    return !!data && typeof data==='object' && !Array.isArray(data) && data.memoryPrefs?.longTerm!==false;
+    if (!data || typeof data!=='object' || Array.isArray(data)) return false;
+    const p=data.memoryPrefs;
+    return p===undefined || !!p && typeof p==='object' && !Array.isArray(p) &&
+      (p.longTerm===undefined || p.longTerm===true);
   }
   function allowed(cid) { return enabled(cid) && longTermOn(cid); }
+  function stableDatabase() {
+    const db=APP?.db, raw=db?.raw;
+    return raw?.db && typeof raw.db==='object' && !raw.opening && !raw.inTx && !db.txDepth ? raw : null;
+  }
+  // Use an opaque per-handle token so the LRU never pins a retired database.
+  const databases=new WeakMap();
+  function identity(raw) {
+    let id=databases.get(raw.db);
+    if (!id) databases.set(raw.db,id={});
+    return id;
+  }
+  // Every operation must first read its own permission from the character.
+  // Reuse only within that operation. Re-check on writes, transaction
+  // boundaries, reader replacement, or when using an older adapter.
+  function recallPermission(cid) {
+    let grant;
+    return function canRead() {
+      if (!enabled(cid)) return false;
+      const raw=stableDatabase(), rev=raw?.roleRevision;
+      if (raw && grant && grant.db===identity(raw) && grant.rev===rev &&
+          grant.read===APP.db.get && grant.version===revision(cid)) return true;
+      grant=null;
+      if (!longTermOn(cid)) return false;
+      if (Number.isSafeInteger(rev)) grant={db:identity(raw),rev,read:APP.db.get,version:revision(cid)};
+      return true;
+    };
+  }
   // 從外殼的 /api 讀（沒有 attach 的時候，例如單獨打開記憶館）
   function api(path) {
     var f = null;
@@ -704,6 +739,7 @@
     }
     set(k,r) {
       const previous=this.get(k);
+      if (previous?.type==='mem' || r.type==='mem') this.checked=null;
       if (previous) {
         this.track(previous,-1);
         this.bytes-=footprint(previous);
@@ -719,12 +755,13 @@
     delete(k) {
       const old=this.get(k);
       if (!old) return false;
+      if (old.type==='mem') this.checked=null;
       this.track(old,-1);
       this.bytes-=footprint(old);
       this.memories.delete(k);
       return super.delete(k);
     }
-    clear(){super.clear();this.memories.clear();this.providers.clear();this.bytes=0;}
+    clear(){super.clear();this.checked=null;this.memories.clear();this.providers.clear();this.bytes=0;}
   }
   var CACHE = Object.create(null);   // 角色 id → Promise<Vectors>
   // Keep the original LRU order. A null value represents a demand read
@@ -1019,16 +1056,41 @@
     for (const k of existing) if (!want.has(k)) drop.push(k);
     return {put,drop,size:want.size};
   }
+  // Keep only the revision of a completed, unchanged catalog pass on
+  // its existing per-role LRU. The SQLite stamp covers memory and
+  // input edits, source messages, turns, rooms, seals and rollbacks.
+  // Fall back to the coarse counters on older databases.
+  function memoryPass(cid) {
+    const raw=stableDatabase();
+    if (!raw) return null;
+    const stamp=raw.recallStamp?.();
+    if (stamp) return {db:identity(raw),revision:revision(cid),list:stamp};
+    return Number.isSafeInteger(raw.asrRevision) && Number.isSafeInteger(raw.listRevision)
+      ? {db:identity(raw),revision:revision(cid),memory:raw.asrRevision,list:raw.listRevision} : null;
+  }
+  function samePass(a,b) {
+    return !!a && !!b && a.db===b.db && a.revision===b.revision &&
+      a.memory===b.memory && a.list===b.list;
+  }
   function syncMem(cid,force) { return syncRecords(cid,force); }
-  function syncRecords(cid,force,known) {
-    if (!sameAccount(APP) || !allowed(cid)) return Promise.resolve({added:0,dropped:0});
+  function syncRecords(cid,force,known,canRead=recallPermission(cid)) {
+    if (!sameAccount(APP) || !canRead()) return Promise.resolve({added:0,dropped:0});
     if (force) delete HOLD[cid];
     if (syncing[cid]) return syncing[cid];
     const session=APP, version=revision(cid), pool=syncing;
+    const pass=!known && !force && !HOLD[cid] && memoryPass(cid);
+    if (pass && samePass(cachedCharacters.get(cid)?.checked,pass)) {
+      touch(cid);
+      return Promise.resolve({added:0,dropped:0});
+    }
     const valid=()=>sameAccount(session) && revision(cid)===version && !HOLD[cid];
     const pending=syncing[cid] = Promise.all([load(cid), known || activeMems(cid)]).then(function (r) {
       if (!valid()) return {added:0,dropped:0};
-      const {put:add2,drop}=memoryChanges(cid,r[1],r[0],r[0].memories,allowed(cid) && !HOLD[cid]);
+      const {put:add2,drop}=memoryChanges(cid,r[1],r[0],r[0].memories,canRead() && !HOLD[cid]);
+      // A pass with writes must first settle in IndexedDB. Verify it on
+      // the next read, even if storage or a delayed write failed.
+      if (pass && !add2.length && !drop.length && samePass(pass,memoryPass(cid)) &&
+          cachedCharacters.get(cid)===r[0] && canRead()) r[0].checked=pass;
       return delKeys(cid, drop).then(function () { return putAll(cid, add2,valid); }).then(function () {
         if (add2.length && valid()) fillApi(cid, add2.filter(function (x) { return !x.av; }),null,valid).catch(function () {});
         return { added: add2.length, dropped: drop.length };
@@ -1595,6 +1657,11 @@
   // One bounded query per type replaces a message + owner read per result.
   function stillThere(cid,hits) {
     if (!APP || !hits.length) return Promise.resolve(hits);
+    const {kept,gone}=checkedRows(cid,hits,false);
+    return delKeys(cid,gone).then(() => kept);
+  }
+  function checkedRows(cid,hits,preview) {
+    const matches=(r,text)=>!!text && (preview?cut(text,r.limit):text)===r.text;
     const db=APP.db, gone=[], kept=[];
     const keys=ids=>JSON.stringify(ids);
     const indexed=rows=>new Map(rows.map(row=>[String(row.id),row]));
@@ -1619,13 +1686,14 @@
           ownership.set(row.conversation_id,ownersOf(row).includes(cid));
         const valid=row && (isMessage ?
           row.conversation_id===r.conv && ownership.get(r.conv) && row.sender===r.sender &&
-          (row.sender==='user' || row.sender===cid) && msgText(row)===r.text :
-          !isDream(row.kind) && memText(row)===r.text);
+          (row.sender==='user' || row.sender===cid) && matches(r,msgText(row)) &&
+          (!preview || !db.inactiveSourceFor?.(cid,r.id)) :
+          !isDream(row.kind) && matches(r,memText(row)));
         if (valid) kept.push(h);
         else gone.push(r.k);
       }
     }
-    return delKeys(cid,gone).then(()=>kept);
+    return {kept,gone};
   }
   // Do not retain a plaintext search after it settles or share it across
   // characters. Explicitly cancellable searches own their request.
@@ -1642,15 +1710,15 @@
   // search(cid, '使用者這句', { recent: '最近幾句', limit, types, exclude: { id: 1 }, before: 時間, timeout })
   // → [{ type, id, text, at, conv, sender, score, via }]
   function search(cid,q,opt) { return find(cid,q,opt); }
-  function find(cid,q,opt,known) {
+  function find(cid,q,opt,known,canRead=recallPermission(cid)) {
     opt = opt || {}; cid = String(cid || ''); q = str(q).trim().slice(0, 500);
     const app=APP, rev=revision(cid), gen=embeddingGeneration;
-    const active=()=>sameAccount(app) && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && allowed(cid);
+    const active=()=>sameAccount(app) && !opt.signal?.aborted && rev===revision(cid) && !HOLD[cid] && canRead();
     if (!cid || !q || !active()) return Promise.resolve([]);
     // Memory Bridge has fetched the authorized records already. Do not start
     // any background sync or send its query to an embedding service.
     const ready = opt.localOnly ? load(cid) :
-      syncRecords(cid,false,known).catch(function () {}).then(()=>active()?load(cid):null);
+      syncRecords(cid,false,known,canRead).catch(function () {}).then(()=>active()?load(cid):null);
     return usingIndex(cid,ready.then(async function (m) {
       if (!m?.size || !active()) return [];
       const conf=opt.localOnly || gen!==embeddingGeneration ? {ok:false}:apiConf(cid);
@@ -1724,7 +1792,7 @@
     return GRP[id];
   }
   // used：已經寫進去的訊息 id（一問一答兩句都被找到時，只寫一行）
-  function line(h, cid, used, seal, before) {
+  function line(h, cid, used, seal, before, related) {
     if (h.type === 'mem') return '- ' + when(h.at) + ' 記得：' + cut(h.text, 110);
     if (used && used[h.id] || APP?.db?.inactiveSourceFor?.(cid,h.id)) return '';
     var who = function (s) { return s === 'user' ? '對方說' : '你說'; };
@@ -1732,6 +1800,7 @@
     if (nb && (used?.[nb.id] || APP?.db?.inactiveSourceFor?.(cid,nb.id))) nb=null;
     if (nb) a = h.sender === 'user' ? a + '，你回「' + cut(nb.text, 50) + '」' : '對方說「' + cut(nb.text, 50) + '」，' + a;
     if (used) { used[h.id] = 1; if (nb) used[nb.id] = 1; }
+    if (nb && related) related.push({r:{id:nb.id,type:'msg',sender:nb.sender,conv:h.conv,text:cut(nb.text,50),limit:50}});
     return '- ' + when(h.at) + (grpConv(h.conv) ? ' 在群聊裡聊過：' : ' 聊過：') + a;
   }
   // 最近一次聊天時想起了什麼（記憶館顯示給你看，只放在記憶體裡）
@@ -1740,7 +1809,39 @@
     var note = LAST[cid];
     if (note && ids.some(function (id) { return note.sources.indexOf(String(id)) >= 0; })) delete LAST[cid];
   }
-  function lastNote(cid) { return LAST[cid] || null; }
+  // A preview or queued prompt can outlive the search that produced it.
+  // Keep only the excerpts already displayed (at most three pairs), and
+  // recheck those rows, never the entire character, after a relevant edit.
+  const noteProofs=new WeakMap();
+  function proofRevision() {
+    const raw=stableDatabase();
+    return raw && Number.isSafeInteger(raw.asrRevision) && Number.isSafeInteger(raw.listRevision)
+      ? {db:identity(raw),memory:raw.asrRevision,list:raw.listRevision} : null;
+  }
+  function quoted(cid,note) {
+    const proof=noteProofs.get(note);
+    if (!proof) return true;
+    try {
+      const next=proofRevision();
+      if (samePass(next,proof.rev)) return true;
+      const check=checkedRows(cid,proof.refs,true);
+      if (check.gone.length) return false;
+      if (proof.room) {
+        const room=q1("SELECT type,members,settings FROM conversations WHERE id=?",proof.room);
+        if (room?.type!=='direct' || !ownersOf(room).includes(cid) ||
+            (Number(jp(room.settings,null)?.sealAt)||0)!==proof.seal) return false;
+      }
+      proof.rev=next;
+      return true;
+    } catch { return false; }
+  }
+  function lastNote(cid) {
+    const note=LAST[cid];
+    if (!note) return null;
+    if (sameAccount(APP) && allowed(cid) && !HOLD[cid] && quoted(cid,note)) return note;
+    delete LAST[cid];
+    return null;
+  }
   // 頁內後端在組系統提示時呼叫：note(app, 角色, 對話, 最近的訊息)
   // 回傳要接在系統提示後面的一段文字（沒有就回空字串）。整段最多 2.8 秒，超過就算了，不拖慢回覆。
   function note(app, ch, conv, hist, opt) {
@@ -1748,7 +1849,8 @@
     try {
       attach(app);
       var cid = ch && ch.id ? String(ch.id) : '';
-      if (!cid || !conv || conv.type !== 'direct' || !allowed(cid) || HOLD[cid]) return Promise.resolve('');
+      const canRead=recallPermission(cid);
+      if (!cid || !conv || conv.type !== 'direct' || !canRead() || HOLD[cid]) return Promise.resolve('');
       const seal=Number(conv.settings?.sealAt)||0, rev=revision(cid);
       const controller=typeof AbortController==='function' ? new AbortController() : null;
       hist = Array.isArray(hist) ? hist : [];
@@ -1760,6 +1862,7 @@
       var oldest = hist.reduce(function (a, m) { var t = Number(m && m.createdAt) || 0; return t && (!a || t < a) ? t : a; }, 0);
       var seenTxt = normDup(hist.map(function (m) { return str(m && m.content); }).join(''));
       // 原本的關鍵字想起（ywMind.rank，系統提示裡「記憶」那段）多半已經挑到的，這裡就不重複塞
+      const proofStart=proofRevision();
       let known, kwP=Promise.resolve();
       var M = W && W.ywMind;
       if (opt.perTurn && M && M.rank) {
@@ -1772,29 +1875,34 @@
       var timer, expired = false;
       var work = kwP.then(function () {
         if (!sameAccount(app) || expired || revision(cid)!==rev) return [];
-        return find(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true }, known);
+        return find(cid, msgText(last), { recent: recent, limit: 5, exclude: ex, before: oldest || undefined, after:seal, conversation:conv.id, signal:controller?.signal, timeout: 2200, strict: true },known,canRead);
       }).then(function (hits) {
         // 已經在最近對話裡出現過的就不再塞
         hits = hits.filter(function (h) {
           var nd = normDup(h.text).slice(0, 24);
           return !(nd && seenTxt.indexOf(nd) >= 0);
         });
-        const evidence=[], budget=opt.chars||460;
+        const evidence=[], refs=[], budget=opt.chars||460;
         let used=0, done=Object.create(null);
         for (const h of hits) {
           if (evidence.length>=3) break;
           const trial=Object.assign(Object.create(null),done);
-          const value=line(h,cid,trial,seal,oldest);
+          const related=[];
+          const value=line(h,cid,trial,seal,oldest,related);
           if (!value || used + value.length > budget) continue;
           done=trial; done[h.id]=1;
           evidence.push({line:value,id:h.id,type:h.type});
+          const limit=h.type==='mem'?110:70;
+          refs.push({r:{id:h.id,type:h.type,conv:h.conv,sender:h.sender,text:cut(h.text,limit),limit}},...related);
           used+=value.length;
         }
-        if (!sameAccount(app) || revision(cid)!==rev || !allowed(cid) || HOLD[cid] || expired) return '';
+        if (!sameAccount(app) || revision(cid)!==rev || !canRead() || HOLD[cid] || expired) return '';
         done[last.id] = 1;
         const snapshot = LAST[cid] = {at:now(),query:msgText(last),lines:evidence.map(x=>x.line),sources:Object.keys(done)};
+        if (refs.length) noteProofs.set(snapshot,{refs,rev:proofStart,seal,
+          room:refs.some(x=>x.r.type==='msg')?conv.id:null});
         const valid=()=>sameAccount(app) && snapshot===LAST[cid] && revision(cid)===rev &&
-          allowed(cid) && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal;
+          canRead() && !HOLD[cid] && !expired && (Number(conv.settings?.sealAt)||0)===seal && quoted(cid,snapshot);
         // Use the actual keyword picks from this turn, including pinned entries
         // and flashbacks. The UI and model see the very same selected evidence.
         const select=(ids,max=3)=>{

@@ -2388,8 +2388,27 @@
       if (o.syncOnly) { res.synced = true; return res; }   // 第一次打開：只整理帳號，不寫內容（很快，畫面先出來）
       // K2：你自己活動的開始前提醒（你的行程，跟「你設的提醒」一樣，生成暫停時照送；關了通知、安靜時段 eventReminders 自己先不送）
       evtCols(db); res.reminded = eventReminders(D);
-      if (c.freq === 'off' || (D.canGenerate && !D.canGenerate())) { res.paused = true; return res; }
-      if (quietNow(c, now)) { res.quiet = true; return res; }
+      // Reminders belong to the calendar. They still work when optional
+      // planning code is unavailable, and do not start a model or a room.
+      const inactive = () => {
+        if (c.freq === 'off' || (D.canGenerate && !D.canGenerate())) { res.paused = true; return true; }
+        if (quietNow(c, now)) { res.quiet = true; return true; }
+        return false;
+      };
+      if (inactive()) return res;
+      const tickDB = db.raw, planner = o.prepareSlots?.(o.signal);
+      if (planner) {
+        // Keep the busy guard while loading. Permissions, time, account,
+        // database and today's remaining budget can all change meanwhile.
+        const ready = await planner;
+        if (o.signal?.aborted || D.db !== db || db.raw !== tickDB || !current(D))
+          return Object.assign(res,{cancelled:true});
+        now = D.now(); c = cfg(db);
+        if (inactive()) return res;
+        if (!ready) return Object.assign(res,{error:'無法載入房間排程，請確認網路後再試',status:503});
+        if (db.getSetting('an:castDirty',false)) sync(D);
+        s = st(db, now);
+      }
       if (c.participate)res.decisions=db.tx(()=>decideEvents(D));
       if (c.world)res.world=db.tx(()=>advanceWorld(D));
       res.told = eventNotices(D);   // K2：改期通知（每位成員只收最新那一版）；暫停時不送，恢復後只送那時最新的一版
