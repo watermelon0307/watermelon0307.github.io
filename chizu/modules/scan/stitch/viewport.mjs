@@ -79,7 +79,7 @@ function stretch(width,height,dx,dy){
   return (scaleX*Math.abs(dx)+scaleY*Math.abs(dy))/Math.max(1,Math.abs(dx)+Math.abs(dy));
 }
 const pixels=values=>Object.fromEntries(Object.entries(values).map(([k,v])=>[k,v+'px']));
-function Handle({children,interaction,disabled,onDrop,onPick,position,sizing,label,name,kind}){
+export function Handle({children,interaction,disabled,onDrop,onPick,onKeyDown,position,sizing,label,name,kind}){
   const drag=useRef(null),moved=useRef(false);
   const begin=e=>{
     if(disabled||drag.current||e.isPrimary===false||e.button!==0)return;
@@ -112,7 +112,7 @@ function Handle({children,interaction,disabled,onDrop,onPick,position,sizing,lab
     if(!cancel&&!disabled&&moved.current)onDrop(dx,dy);
   };
   return html`<button type="button" class=${name} disabled=${disabled} aria-label=${label} style=${pixels(position)}
-    onPointerDown=${begin} onPointerMove=${move} onPointerUp=${e=>end(e)}
+    onKeyDown=${onKeyDown} onPointerDown=${begin} onPointerMove=${move} onPointerUp=${e=>end(e)}
     onLostPointerCapture=${e=>end(e,true)} onPointerCancel=${e=>end(e,true)} onClick=${e=>{if(!e.detail||!moved.current)onPick?.();}}>${children}</button>`;
 }
 
@@ -150,16 +150,20 @@ function Guides({interaction,pan,doc,art,scale,tool,active,pick,pair,select,comm
 }
 
 export function Preview(props){
-  const {art,aim,live,warn,header,tool}=props;
+  const {art,aim,live,warn,header,tool,layer,center}=props;
   const output=useRef();
   const {host,w,h,scale,left,top,controls,space,plane,events,pan,interaction}=useMagnifier(
-    art.width,art.height,{free:art.free,resetKey:art.free,canPan:tool==='seams'||(art.free&&tool!=='sample')});
+    art.width,art.height,{free:art.free,resetKey:art.free,canPan:tool==='parts'||tool==='seams'||(art.free&&tool!=='sample')});
   useLayoutEffect(()=>{
     if(!aim||!w||!h)return;
     const p=aim.at(art);
     if(!p)return;
     host.current.scrollTo({left:left+(art.left+p.x)*scale-w/2,top:top+(art.top+p.y)*scale-h/2,behavior:'instant'});
   },[aim,w,h]);
+  if(center)center.current=()=>({
+    x:(host.current.scrollLeft+w/2-left)/scale,
+    y:(host.current.scrollTop+h/2-top)/scale
+  });
   useWindow(host,output,art,scale,w,h,live,warn);
   return html`${header?.(controls)}
     <div class="ls-stage">
@@ -167,7 +171,7 @@ export function Preview(props){
         <div class="ls-space" style=${space}>
           <div class="ls-art" style=${plane}>
             <canvas ref=${output} data-private hidden></canvas>
-            <${Guides} ...${props} scale=${scale} pan=${pan} interaction=${interaction}/>
+            ${layer?layer({scale,pan,interaction}):html`<${Guides} ...${props} scale=${scale} pan=${pan} interaction=${interaction}/>`}
           </div>
         </div>
       </div>

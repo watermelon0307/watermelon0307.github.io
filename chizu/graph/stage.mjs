@@ -32,6 +32,11 @@ export class Stage {
   destroy() { cancelAnimationFrame(this.awake); clearTimeout(this.intent); clearTimeout(this.saving); clearTimeout(this.sharpen); this.dead = true; this.runner.destroy(); for (const off of this.offs) off(); }
   alloc(n) { Object.assign(this, { x: new Float32Array(n), y: new Float32Array(n), tx: new Float32Array(n), ty: new Float32Array(n), mood: new Float32Array(n) }); this.tone = new Float32Array(0); }
 
+  // 排版器算完時，鏡頭或節點還可能在移動。只有畫面也定下來，取到的座標才適合點選。
+  get settled() {
+    return !this.scene.nodes.length || (this.ready && !this.waiting && !this.stale && !this.shift &&
+      !this.grabbed && !this.camera.moving && (!this.floating || this.runner.settled));
+  }
   get floating() { return !this.options.layout || this.options.layout === 'force'; }
 
   // ---------- 資料 ----------
@@ -138,12 +143,12 @@ export class Stage {
   tick(now) {
     this.awake = 0;
     if (this.dead || !this.visible || !this.k) return;
-    const dt = clamp(now - this.last, 1, 50), t0 = performance.now(); this.last = now;
+    const elapsed = Math.max(1, now - this.last), dt = Math.min(50, elapsed), t0 = performance.now(); this.last = now;
     if (Math.min(3, window.devicePixelRatio || 1) !== this.fine) { this.resize(); return; }              // 搬到另一個螢幕、瀏覽器縮放
     this.runner.pump(dt);
     const flying = this.camera.step(now), playing = !this.waiting && (this.clock.on || this.clock.born) ? this.runClock(dt) : false;
     if (this.shift && (this.shift.t += dt / MOVE) >= 1) { this.shift = null; this.stale = true; }
-    this.place(); const fading = this.lighten(dt), following = this.stale && this.auto && this.follow(dt); this.stale = following;
+    this.place(); const fading = this.lighten(dt), following = this.stale && this.auto && this.follow(elapsed); this.stale = following;
     const moving = playing || fading || following || !!this.shift || !this.runner.settled || !!this.grabbed;
     this.watchLoad(dt);
     if (this.changed || moving || !this.glance()) this.render(dt, moving);
@@ -179,6 +184,10 @@ export class Stage {
     for (let i = 0; i < x.length; i++) { const from = s && s.x[i] === s.x[i]; x[i] = from ? lerp(s.x[i], tx[i], k) : tx[i]; y[i] = from ? lerp(s.y[i], ty[i], k) : ty[i]; }
     // 剛出生的從鄰居身邊滑到自己的位置
     if (born && parent) for (let i = 0; i < x.length; i++) if (born[i] < 1 && parent[i] >= 0) { const q = easeOut(born[i]), j = parent[i]; x[i] = lerp(tx[j], x[i], q); y[i] = lerp(ty[j], y[i], q); }
+    if (this.grabbed) {
+      const i = this.grabbed.i;
+      x[i] = tx[i]; y[i] = ty[i];
+    }
   }
   runClock(dt) { const was = this.clock.t, moving = this.clock.step(dt, this.theme.calm); if (this.clock.t !== was || !this.clock.playing) this.on.time?.(this.clock); return moving; }
   // 亮暗慢慢變：goal 是目標，mood 是現在
@@ -285,7 +294,13 @@ export class Stage {
     const cam = this.camera, stop = () => { this.auto = false; };
     return {
       down: () => { cam.stop(); this.root.dataset.by = 'pointer'; this.root.focus({ preventScroll: true }); },          // 用指標點的不用亮外框，鍵盤才要
-      grab: (p) => { const i = this.hit(p); return i < 0 ? null : { i, id: this.scene.nodes[i].id, dx: this.painter.px[i] - p.x, dy: this.painter.py[i] - p.y }; },
+      grab: (p) => {
+        const i = this.hit(p);
+        if (i < 0) return null;
+        // 按下和開始拖曳之間也不要讓鏡頭繼續追趕已經完成的排版。
+        if (!this.floating || this.runner.settled) this.stale = false;
+        return { i, id: this.scene.nodes[i].id, dx: this.painter.px[i] - p.x, dy: this.painter.py[i] - p.y };
+      },
       // 手指很粗：點太密的時候，沒先選到的節點不會被誤抓，那一劃是要平移
       lift: (t, p) => this.options.drag !== false && (!p.touch || t.i === this.select || (this.painter.pr[t.i] + 8 > Math.hypot(t.dx, t.dy) && (this.scene.nodes.length <= 80 || this.painter.pr[t.i] > 14))),
       dragStart: (t, p) => { stop(); this.drag(t, p); this.canvas.style.cursor = 'grabbing'; this.hover = t.i; this.aim(); },
@@ -313,7 +328,11 @@ export class Stage {
   drag(t, p) {
     const i = this.scene.at.get(t.id); if (i === undefined) return;
     const w = this.camera.toWorld(p.x + t.dx, p.y + t.dy);
-    this.grabbed = { i, x: w.x, y: w.y }; this.tx[i] = w.x; this.ty[i] = w.y;
+    this.grabbed = { i, x: w.x, y: w.y };
+    // 觸控筆和滑鼠的取樣可能快於重繪。拖曳時即時提供座標給 screenPos 與放開手勢。
+    this.x[i] = this.tx[i] = w.x; this.y[i] = this.ty[i] = w.y;
+    // 排版切換時立即接管手中的節點；放開後從新位置接續，不彈回舊的動畫起點。
+    if (this.shift) { this.shift.x[i] = w.x; this.shift.y[i] = w.y; }
     if (this.floating) this.runner.hold(t.id, w.x, w.y);
     this.redraw();
   }
