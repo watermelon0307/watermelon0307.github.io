@@ -2,20 +2,39 @@
 <html lang="zh-Hant-TW" data-image-entry>
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' https: http://localhost:* http://127.0.0.1:* data: blob:; media-src 'self' https: data: blob:; font-src 'self' data: blob:; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* data: blob:; frame-src 'self' https: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-8nBQqXJENbuZ4aVqzCsKpB0jxlH0+02QCr646f9z85s='; style-src 'self' 'unsafe-inline'; img-src 'self' https: http://localhost:* http://127.0.0.1:* data: blob:; media-src 'self' https: data: blob:; font-src 'self' data: blob:; connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:* data: blob:; frame-src 'self' https: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>影像工具・芝芝</title>
 <meta name="theme-color" content="#fcf7ea">
 <link rel="icon" href="../chizu/icons/app.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../chizu/icons/apple-touch-180.png">
+<!-- 由 tools/chizu-build/files.mjs 產生。必須在預載模組前指定共用程式的版本。 -->
+<script type="importmap">
+{
+  "imports": {
+    "../chizu/shell/main.mjs?images=1": "../chizu/shell/main.mjs?images=246623be51",
+    "../chizu/shell/app.mjs": "../chizu/shell/app.mjs?images=56aed89be7",
+    "../chizu/shell/offline.mjs": "../chizu/shell/offline.mjs?images=11584ca1dc",
+    "../chizu/core/entries.mjs": "../chizu/core/entries.mjs?images=aaf501ba0f",
+    "../chizu/core/router.mjs": "../chizu/core/router.mjs?images=620754822a",
+    "../chizu/core/account.mjs": "../chizu/core/account.mjs?images=a7d1adbe5f",
+    "../chizu/core/ui/overlay.mjs": "../chizu/core/ui/overlay.mjs?images=386254a66e",
+    "../chizu/core/workspace.mjs": "../chizu/core/workspace.mjs?images=7490479144",
+    "../chizu/modules/scan/module.mjs?images=1": "../chizu/modules/scan/module.mjs?images=0e4f58b707",
+    "../chizu/modules/apps/view.mjs": "../chizu/modules/apps/view.mjs?images=98e24cba5e",
+    "../chizu/modules/chat/media.mjs": "../chizu/modules/chat/media.mjs?images=62f84cced7",
+    "../chizu/modules/voice/transcript.mjs": "../chizu/modules/voice/transcript.mjs?images=6070599481"
+  }
+}
+</script>
 <link rel="modulepreload" href="./start.mjs">
 <script src="../yw-idn.js" data-account-root></script>
 <script src="../chizu/shell/boot.js?images=1"></script>
 <link rel="stylesheet" href="../chizu/fonts/ui.css">
 <link rel="stylesheet" href="../chizu/css/tokens.css">
 <link rel="stylesheet" href="../chizu/css/themes.css">
-<link rel="stylesheet" href="../chizu/css/base.css">
+<link rel="stylesheet" href="../chizu/css/base.css?images=1">
 <link rel="stylesheet" href="../chizu/css/ui.css">
 <link rel="stylesheet" href="../chizu/css/shell.css">
 <link rel="stylesheet" href="../chizu/css/helper.css">

@@ -32,6 +32,10 @@ await withBrowser(async({browser,url})=>{
   await old.evaluate(()=>{window.unsaved='保留手邊的編輯';});
   legacy=false;
   const p=await context.newPage();
+  // 舊的 HTTP 快取和離線版可以同時存在。未指定版本的選單及搜尋沒有新版入口。
+  // 只在這個分頁重現，讓離線安裝仍可正常取得完整檔案。
+  const stale=/\/chizu\/(?:shell\/app|core\/entries)\.mjs$/;
+  await p.route(stale, route=>route.fulfill({contentType:'text/javascript',body:'export {};'}));
   const button=name=>p.getByRole('button',{name,exact:true}).first();
   const launch=p.locator('.im-stitch');
   const icons=async(selector,n)=>{
@@ -50,6 +54,13 @@ await withBrowser(async({browser,url})=>{
   };
   await p.goto(url+'/image-tools/?sw&tool=stitch');
   await p.locator('.ls-desk').waitFor();
+  await p.unroute(stale);
+  // 不能為相同的程式又預載一份舊檔。實際引用也要在未套用更新前就能搜尋。
+  assert.deepEqual(await p.evaluate(async()=>{
+    const {PARTS}=await import('/chizu/core/entries.mjs');
+    const hints=[...document.querySelectorAll('link[rel="modulepreload"]')].map(link=>new URL(link.href));
+    return [PARTS.stitch?.href,hints.filter(u=>/\/(?:core\/workspace|chat\/media|voice\/transcript|scan\/module)\.mjs$/.test(u.pathname)&&!u.search).length];
+  }),['#/scan?tool=stitch',0]);
   await icons('.ls-tray svg use',6);
   assert.match(p.url(),/\/image-tools\/\?sw#\/scan\?tool=stitch$/);
   // 在直達頁確實存入一組可編輯的原圖，切換版本後再從離線版開回來。
